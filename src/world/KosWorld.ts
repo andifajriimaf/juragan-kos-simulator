@@ -295,6 +295,7 @@ export class KosWorld {
   private occludingMeshes = new Set<THREE.Mesh>();
   private occlusionCandidates: THREE.Mesh[] = [];
   private occlusionCacheDirty = true;
+  private lastOcclusionLayoutKey = '';
   private lastOccCamPos = new THREE.Vector3(999, 999, 999);
   private lastOccPlayerPos = new THREE.Vector3(999, 999, 999);
   private occFrameCount = 0;
@@ -1021,6 +1022,10 @@ export class KosWorld {
     spin: number;
   }[] = [];
 
+  private feedbackCashGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.022, 8);
+  private feedbackDustGeo = new THREE.SphereGeometry(0.065, 6, 5);
+  private feedbackSparkGeo = new THREE.OctahedronGeometry(0.06, 0);
+
   public spawnFeedbackBurst(pos: THREE.Vector3, kind: FeedbackBurstKind) {
     const palette: Record<FeedbackBurstKind, number[]> = {
       cash: [0xfacc15, 0x22c55e, 0xfef08a],
@@ -1030,14 +1035,14 @@ export class KosWorld {
       alert: [0xef4444, 0xf97316, 0xfef08a],
     };
     const colors = palette[kind];
-    const count = kind === 'dust' ? 10 : 12;
+    const count = this.isMobileGpu ? 6 : kind === 'dust' ? 10 : 12;
+    const geo =
+      kind === 'cash'
+        ? this.feedbackCashGeo
+        : kind === 'dust'
+          ? this.feedbackDustGeo
+          : this.feedbackSparkGeo;
     for (let i = 0; i < count; i++) {
-      const geo =
-        kind === 'cash'
-          ? new THREE.CylinderGeometry(0.065, 0.065, 0.022, 10)
-          : kind === 'dust'
-            ? new THREE.SphereGeometry(0.065, 7, 6)
-            : new THREE.OctahedronGeometry(0.06, 0);
       const mat = new THREE.MeshBasicMaterial({
         color: colors[i % colors.length],
         transparent: true,
@@ -4484,7 +4489,14 @@ export class KosWorld {
   }
 
   public syncState(state: GameState) {
-    this.occlusionCacheDirty = true;
+    // Only rebuild architectural occlusion cache when actual building layout changes (avoids full-scene traversal freeze on trash clean!)
+    const yd = state.yardDecor || {};
+    const ydKey = Object.keys(yd).filter((k) => Boolean((yd as Record<string, boolean>)[k])).sort().join(',');
+    const layoutKey = `${state.upgrades.lantai_2 ? 1 : 0}|${state.upgrades.lahan_baru ? 1 : 0}|${state.upgrades.blok_b_lantai_2 ? 1 : 0}|${state.upgrades.taman_mewah ? 1 : 0}|${state.upgrades.kolam_mewah ? 1 : 0}|${state.upgrades.fasad_mewah ? 1 : 0}|${state.sideBusiness || ''}|${ydKey}`;
+    if (layoutKey !== this.lastOcclusionLayoutKey) {
+      this.lastOcclusionLayoutKey = layoutKey;
+      this.occlusionCacheDirty = true;
+    }
     // Sync luxury & property expansion upgrades
     const hasKolamMewah = Boolean(state.upgrades.kolam_mewah) && Boolean(state.upgrades.lahan_baru);
     this.tamanMewahGroup.visible = Boolean(state.upgrades.taman_mewah) && !hasKolamMewah;
@@ -8230,6 +8242,49 @@ export class KosWorld {
     }
   }
 
+  private resolveNpcColliderPushout(pos: THREE.Vector3, state: GameState, skipBench = false) {
+    // Prevent tenant/staff/visitor NPCs from walking through benches, tables, koi ponds, pillars, gazebo, or warung!
+    if (pos.y > 1.8) return; // Ground-floor yard & veranda props only (never blocks stairs/balcony)
+    const r = 0.34;
+    for (let i = 0; i < this.colliders.length; i++) {
+      const c = this.colliders[i];
+      if (c.floor === 2) continue;
+      if (c.maxZ < -2.75) continue; // Keep room interiors & doorways unobstructed for tenant pathing
+      if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
+      if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
+      if (c.requireTaman && (!state.upgrades.taman_mewah || state.upgrades.kolam_mewah)) continue;
+      if (c.requireKolamMewah && !state.upgrades.kolam_mewah) continue;
+      if (c.requireNoKolamMewah && state.upgrades.kolam_mewah) continue;
+      if (c.requireLaundry && state.sideBusiness !== 'laundry') continue;
+      if (c.isLaundryDoor && state.laundry?.doorOpen) continue;
+      // Allow a tenant whose active destination IS the garden bench to step onto the bench seat
+      if (skipBench && c.minZ >= 3.5 && c.maxZ <= 4.7 && c.minX >= -5.5 && c.maxX <= -3.1) continue;
+      const closestX = Math.max(c.minX, Math.min(pos.x, c.maxX));
+      const closestZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
+      const dx = pos.x - closestX;
+      const dz = pos.z - closestZ;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < r * r) {
+        if (dSq > 1e-6) {
+          const d = Math.sqrt(dSq);
+          const push = r - d;
+          pos.x += (dx / d) * push;
+          pos.z += (dz / d) * push;
+        } else {
+          const toL = Math.abs(pos.x - c.minX);
+          const toR = Math.abs(c.maxX - pos.x);
+          const toT = Math.abs(pos.z - c.minZ);
+          const toB = Math.abs(c.maxZ - pos.z);
+          const m = Math.min(toL, toR, toT, toB);
+          if (m === toL) pos.x = c.minX - r;
+          else if (m === toR) pos.x = c.maxX + r;
+          else if (m === toT) pos.z = c.minZ - r;
+          else pos.z = c.maxZ + r;
+        }
+      }
+    }
+  }
+
   private resolvePlayerActorCollisions(playerPos: THREE.Vector3) {
     // Solid circle-vs-circle pushout so Ibu Kos / Bapak Kos never walks through or clips into any NPC!
     const px = playerPos.x;
@@ -8591,7 +8646,6 @@ export class KosWorld {
       p.age += dt;
       if (p.age >= p.life) {
         this.scene.remove(p.mesh);
-        p.mesh.geometry.dispose();
         (p.mesh.material as THREE.Material).dispose();
         this.feedbackParticles.splice(i, 1);
         continue;
@@ -8784,6 +8838,7 @@ export class KosWorld {
                 pos.x += dirX * horizStep;
                 pos.z += dirZ * horizStep;
                 pos.y += (dy / dist3) * step;
+                this.resolveNpcColliderPushout(pos, state, Boolean(roam.benchSeat));
                 const targetYaw = Math.atan2(dirX, dirZ);
                 let diff = targetYaw - rv.tenantRig.group.rotation.y;
                 while (diff > Math.PI) diff -= Math.PI * 2;
@@ -9153,6 +9208,7 @@ export class KosWorld {
           sp.x += nx * step;
           sp.z += nz * step;
           sp.y = 0.02;
+          this.resolveNpcColliderPushout(sp, state, false);
 
           const targetYaw = Math.atan2(nx, nz);
           let diff = targetYaw - this.staffRig.group.rotation.y;
@@ -9234,6 +9290,7 @@ export class KosWorld {
           pos.x += dirX * step;
           pos.z += dirZ * step;
           pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
+          this.resolveNpcColliderPushout(pos, state, false);
           pr.group.rotation.y = Math.atan2(dirX, dirZ);
           pr.setWalking(true);
         }
@@ -9273,6 +9330,7 @@ export class KosWorld {
           const horizStep = (horiz / dist) * step;
           pos.x += dirX * horizStep;
           pos.z += dirZ * horizStep;
+          this.resolveNpcColliderPushout(pos, state, false);
           pos.y += (dy / dist) * step;
           mt.rig.group.rotation.y = Math.atan2(dirX, dirZ);
         } else {

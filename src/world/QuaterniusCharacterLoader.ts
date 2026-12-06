@@ -710,21 +710,28 @@ class QuaterniusCharacterManager {
         if (sitting) {
           wasSitting = true;
           cloned.position.y = baseClonedY - 0.34;
-          if (bThighL) bThighL.rotation.x = isMixamoRig ? -1.32 : restThighLX - 1.25;
-          if (bThighR) bThighR.rotation.x = isMixamoRig ? -1.32 : restThighRX - 1.25;
-          if (bShinL && bShinL !== bThighL) bShinL.rotation.x = isMixamoRig ? 1.32 : restShinLX + 1.22;
-          if (bShinR && bShinR !== bThighR) bShinR.rotation.x = isMixamoRig ? 1.32 : restShinRX + 1.22;
-          if (bArmL) bArmL.rotation.x = isMixamoRig ? 0.55 : restArmLX - 0.55;
-          if (bArmR) bArmR.rotation.x = isMixamoRig ? 0.55 : restArmRX - 0.55;
+          // Rig-independent sitting pose: works cleanly on ALL tenant GLBs, Ibu Kos, Bapak Kos, & riders!
+          aimBoneToward(bThighL, bShinL, 0.04, -0.06, 0.99);
+          aimBoneToward(bThighR, bShinR, -0.04, -0.06, 0.99);
+          aimBoneToward(bShinL, bFootL, 0.0, -0.98, 0.18);
+          aimBoneToward(bShinR, bFootR, 0.0, -0.98, 0.18);
+          aimBoneToward(bArmL, bForeL, 0.12, -0.82, 0.55);
+          aimBoneToward(bArmR, bForeR, -0.12, -0.82, 0.55);
+          aimBoneToward(bForeL, bHandL, -0.22, -0.35, 0.91);
+          aimBoneToward(bForeR, bHandR, 0.22, -0.35, 0.91);
         } else if (wasSitting) {
           wasSitting = false;
           cloned.position.y = baseClonedY;
-          if (bThighL) bThighL.rotation.x = restThighLX;
-          if (bThighR) bThighR.rotation.x = restThighRX;
-          if (bShinL && bShinL !== bThighL) bShinL.rotation.x = restShinLX;
-          if (bShinR && bShinR !== bThighR) bShinR.rotation.x = restShinRX;
-          if (bArmL) bArmL.rotation.x = restArmLX;
-          if (bArmR) bArmR.rotation.x = restArmRX;
+          if (!walking && !actIdle) {
+            resetToStandPose();
+          } else {
+            if (bThighL) bThighL.rotation.x = restThighLX;
+            if (bThighR) bThighR.rotation.x = restThighRX;
+            if (bShinL && bShinL !== bThighL) bShinL.rotation.x = restShinLX;
+            if (bShinR && bShinR !== bThighR) bShinR.rotation.x = restShinRX;
+            if (bArmL) bArmL.rotation.x = restArmLX;
+            if (bArmR) bArmR.rotation.x = restArmRX;
+          }
         }
 
         // Smooth, rig-independent arm pose:

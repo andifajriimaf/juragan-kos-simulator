@@ -1041,10 +1041,20 @@ class JuraganKosGame {
       new ResizeObserver(syncViewportSize).observe(canvasHost);
     }
 
+    window.addEventListener('pagehide', () => this.flushSaveNow());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.flushSaveNow();
+    });
     this.animate();
   }
 
-  private save() {
+  private saveDebounceTimer: number | null = null;
+
+  private flushSaveNow() {
+    if (this.saveDebounceTimer !== null) {
+      window.clearTimeout(this.saveDebounceTimer);
+      this.saveDebounceTimer = null;
+    }
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
       const now = new Date();
@@ -1057,6 +1067,17 @@ class JuraganKosGame {
     } catch {
       // ignore storage quota errors
     }
+  }
+
+  private save() {
+    // Debounce synchronous localStorage writes so rapid actions (cleaning trash, doors, etc.) never freeze mobile frames!
+    if (this.saveDebounceTimer !== null) {
+      window.clearTimeout(this.saveDebounceTimer);
+    }
+    this.saveDebounceTimer = window.setTimeout(() => {
+      this.saveDebounceTimer = null;
+      this.flushSaveNow();
+    }, 220);
   }
 
   private toast(msg: string, variant: 'ok' | 'warn' | 'danger' = 'ok') {
