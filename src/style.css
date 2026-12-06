@@ -2112,43 +2112,47 @@ body.on-title-screen #desktop-hints {
 
 @media (max-width: 720px), (max-height: 540px) {
   #rpg-dialogue-overlay {
-    padding: 0 10px 8px;
+    padding: 6px 10px 6px;
   }
   .rpg-dialogue-stage {
-    width: min(720px, 100%);
+    width: min(740px, 100%);
+    max-height: calc(100dvh - 12px);
   }
   .rpg-portrait-wrap {
-    flex: 0 0 118px;
-    height: 145px;
-    margin-right: -16px;
-    margin-bottom: -2px;
+    flex: 0 0 92px;
+    height: 112px;
+    margin-right: -10px;
+    margin-bottom: 0;
   }
   #rpg-portrait-canvas {
-    width: 118px;
-    height: 145px;
+    width: 92px;
+    height: 112px;
   }
   .rpg-dialogue-box {
-    padding: 14px 12px 9px 22px;
-    max-height: 62vh;
+    padding: 10px 36px 10px 14px;
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     display: flex;
     flex-direction: column;
   }
   .rpg-nameplate-row {
-    top: -14px;
-    left: 20px;
+    position: static;
+    margin-bottom: 5px;
+    flex-wrap: wrap;
   }
   .rpg-speaker-name {
-    font-size: 12.5px;
-    padding: 2px 11px;
+    font-size: 12px;
+    padding: 2px 10px;
   }
   .rpg-speaker-role {
-    font-size: 10.5px;
-    padding: 2px 8px;
+    font-size: 10px;
+    padding: 2px 7px;
   }
   .rpg-dialogue-text {
     font-size: 12.5px;
-    line-height: 1.35;
-    margin-bottom: 5px;
+    line-height: 1.38;
+    margin-bottom: 6px;
   }
   .rpg-dialogue-meta {
     font-size: 11px;
@@ -2156,18 +2160,35 @@ body.on-title-screen #desktop-hints {
     margin-bottom: 6px;
   }
   .rpg-dialogue-choices {
-    max-height: 108px;
+    max-height: none;
+    overflow-y: visible;
     gap: 4px;
-    -webkit-overflow-scrolling: touch;
   }
   .rpg-choice-btn {
-    padding: 5px 8px;
+    padding: 6px 9px;
   }
   .rpg-choice-label {
     font-size: 12px;
   }
   .rpg-choice-sub {
     font-size: 10.5px;
+  }
+  #modal-box {
+    max-height: calc(100dvh - 16px);
+  }
+}
+
+/* Remove expensive per-frame CSS backdrop-filter over WebGL on mobile/Android GPUs for big FPS gain */
+@media (pointer: coarse) {
+  #hud-topbar,
+  #hud-objective,
+  #modal-backdrop,
+  #pause-overlay,
+  .rpg-dialogue-box,
+  .start-card,
+  .phone-shell {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 }
 

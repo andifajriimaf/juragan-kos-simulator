@@ -874,8 +874,9 @@ class JuraganKosGame {
     });
     const calcPixelRatio = (w: number, h: number) => {
       if (!this.isMobileDevice) return Math.min(window.devicePixelRatio, 2.0);
-      // Keep in-game resolution sharp (>= 1.0x) on all phones & tablets (never blurry),
-      // while capping ultra-high DPI (2x/3x) to 1.0x on large tablets and 1.15x on phones
+      // Keep in-game resolution sharp (1.0x native CSS pixels, never blurry),
+      // while capping Android to 1.0x (saves ~32% GPU fill-rate vs 1.15x on Android phones)
+      if (this.isAndroidDevice) return Math.min(window.devicePixelRatio, 1.0);
       const isLargeScreen = w * h >= 550_000;
       return Math.min(window.devicePixelRatio, isLargeScreen ? 1.0 : 1.15);
     };
@@ -891,7 +892,7 @@ class JuraganKosGame {
       this.renderer.shadowMap.needsUpdate = true;
     }
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.9;
+    this.renderer.toneMappingExposure = 1.18;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(this.renderer.domElement);
 

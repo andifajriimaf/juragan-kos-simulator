@@ -9850,42 +9850,42 @@ export class KosWorld {
   }
 
   private updateDayNightLighting(hour: number, isRaining = false) {
-    let sunIntensity = 1.55;
-    let hemiIntensity = 0.44;
+    let sunIntensity = 1.85;
+    let hemiIntensity = 0.68;
     let nightLampIntensity = 0;
 
     if (hour >= 6 && hour < 9) {
       const t = (hour - 6) / 3;
       this.currentSky.copy(this.skyColorMorning).lerp(this.skyColorDay, t);
-      sunIntensity = 1.05 + t * 0.5;
-      hemiIntensity = 0.34 + t * 0.12;
+      sunIntensity = 1.35 + t * 0.5;
+      hemiIntensity = 0.56 + t * 0.12;
     } else if (hour >= 9 && hour < 16) {
       this.currentSky.copy(this.skyColorDay);
-      sunIntensity = 1.55;
-      hemiIntensity = 0.44;
+      sunIntensity = 1.85;
+      hemiIntensity = 0.68;
     } else if (hour >= 16 && hour < 19) {
       const t = (hour - 16) / 3;
       this.currentSky.copy(this.skyColorDay).lerp(this.skyColorEvening, t);
-      sunIntensity = 1.55 - t * 0.95;
-      hemiIntensity = 0.44 - t * 0.2;
+      sunIntensity = 1.85 - t * 0.95;
+      hemiIntensity = 0.68 - t * 0.24;
       nightLampIntensity = t * 1.65;
     } else if (hour >= 19 && hour < 21) {
       const t = (hour - 19) / 2;
       this.currentSky.copy(this.skyColorEvening).lerp(this.skyColorNight, t);
-      sunIntensity = 0.6 - t * 0.42;
-      hemiIntensity = 0.24 - t * 0.09;
+      sunIntensity = 0.9 - t * 0.42;
+      hemiIntensity = 0.44 - t * 0.08;
       nightLampIntensity = 1.65 + t * 0.75;
     } else {
       this.currentSky.copy(this.skyColorNight);
-      sunIntensity = 0.18;
-      hemiIntensity = 0.15;
+      sunIntensity = 0.48;
+      hemiIntensity = 0.36;
       nightLampIntensity = 2.4;
     }
 
     if (isRaining) {
-      this.currentSky.lerp(this.skyColorRain, 0.65);
-      sunIntensity *= 0.5;
-      hemiIntensity *= 0.85;
+      this.currentSky.lerp(this.skyColorRain, 0.58);
+      sunIntensity *= 0.65;
+      hemiIntensity *= 0.92;
       nightLampIntensity = Math.max(nightLampIntensity, 1.55);
     }
 
@@ -9918,7 +9918,7 @@ export class KosWorld {
     );
     this.sunLight.intensity = sunIntensity;
     this.hemiLight.intensity = hemiIntensity;
-    this.fillLight.intensity = nightLampIntensity > 1 ? 0.08 : 0.14;
+    this.fillLight.intensity = nightLampIntensity > 1 ? 0.28 : 0.36;
 
     // Sync atmospheric sky dome gradient + sun halo with time of day & weather
     if (this.skyDomeMat) {
