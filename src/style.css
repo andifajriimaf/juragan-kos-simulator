@@ -508,6 +508,8 @@ html, body {
   align-items: stretch;
   justify-content: center;
   padding: max(22px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   z-index: 50;
 }
 
@@ -3494,9 +3496,11 @@ body.auto-landscape-rotated #modal-body {
 #hud-objective,
 #hud-dock,
 #interact-prompt,
-#start-overlay,
 #laundry-serve-bar {
   touch-action: none;
+}
+#start-overlay {
+  touch-action: pan-y;
 }
 
 /* Compact HUD inside rotated portrait phones (where @media max-height:500px doesn't trigger) */
