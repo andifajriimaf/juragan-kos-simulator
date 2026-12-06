@@ -331,6 +331,110 @@ export const LAUNDRY_OPEN_HOUR = 8;
 export const LAUNDRY_CLOSE_HOUR = 18;
 export const LAUNDRY_WASH_SECONDS = 9;
 
+export interface KosThemeCatalogItem {
+  id: 'klasik' | 'minimalis' | 'industrial' | 'japandi' | 'sultan';
+  name: string;
+  price: number;
+  unlockLevel: number;
+  rentBonusPct: number;
+  ratingBonus: number;
+  wallHex: number;
+  trimHex: number;
+  roofHex: number;
+  description: string;
+}
+
+export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
+  {
+    id: 'klasik',
+    name: 'Klasik Kampung',
+    price: 0,
+    unlockLevel: 1,
+    rentBonusPct: 0,
+    ratingBonus: 0,
+    wallHex: 0xf4e4c9,
+    trimHex: 0x8d5524,
+    roofHex: 0x9a3412,
+    description: 'Tema bawaan kosan rumahan yang hangat dan akrab.',
+  },
+  {
+    id: 'minimalis',
+    name: 'Minimalis Putih-Abu',
+    price: 950_000,
+    unlockLevel: 2,
+    rentBonusPct: 5,
+    ratingBonus: 0.2,
+    wallHex: 0xf8fafc,
+    trimHex: 0x334155,
+    roofHex: 0x1e293b,
+    description: 'Fasad bersih putih-abu modern kesukaan mahasiswa & karyawan (+5% sewa).',
+  },
+  {
+    id: 'industrial',
+    name: 'Industrial Beton & Bata',
+    price: 1_850_000,
+    unlockLevel: 3,
+    rentBonusPct: 8,
+    ratingBonus: 0.3,
+    wallHex: 0x94a3b8,
+    trimHex: 0x18181b,
+    roofHex: 0x27272a,
+    description: 'Gaya kafe estetik beton ekspos & aksen hitam doff (+8% sewa).',
+  },
+  {
+    id: 'japandi',
+    name: 'Japandi Kayu Hangat',
+    price: 3_200_000,
+    unlockLevel: 4,
+    rentBonusPct: 12,
+    ratingBonus: 0.45,
+    wallHex: 0xf5f0e6,
+    trimHex: 0xb45309,
+    roofHex: 0x44403c,
+    description: 'Nuansa Jepang-Skandinavia krem lembut & aksen kayu oak hangat (+12% sewa).',
+  },
+  {
+    id: 'sultan',
+    name: 'Kos Sultan Marmer & Emas',
+    price: 6_500_000,
+    unlockLevel: 5,
+    rentBonusPct: 18,
+    ratingBonus: 0.65,
+    wallHex: 0xfffbeb,
+    trimHex: 0xd97706,
+    roofHex: 0x0f172a,
+    description: 'Fasad mewah marmer krem & list emas eksklusif (+18% sewa & daya tarik VIP!).',
+  },
+];
+
+export interface YardDecorCatalogItem {
+  id: 'motor_canopy' | 'gazebo_taman';
+  name: string;
+  price: number;
+  unlockLevel: number;
+  ratingBonus: number;
+  description: string;
+}
+
+export const YARD_DECOR_CATALOG: YardDecorCatalogItem[] = [
+  {
+    id: 'motor_canopy',
+    name: 'Kanopi Parkiran Motor',
+    price: 550_000,
+    unlockLevel: 2,
+    ratingBonus: 0.3,
+    description: 'Atap baja ringan teduh buat parkiran motor anak kos biar tidak kehujanan (+0,3★).',
+  },
+  {
+    id: 'gazebo_taman',
+    name: 'Gazebo Nongkrong Taman',
+    price: 1_350_000,
+    unlockLevel: 3,
+    ratingBonus: 0.45,
+    description: 'Gazebo kayu estetik di halaman untuk anak kos nongkrong & masak bareng (+0,45★).',
+  },
+];
+
 export const LAUNDRY_CUSTOMER_POOL = [
   { name: 'Mbak Rina', isFemale: true, hasHijab: true, shirtColor: 0xf472b6, pantsColor: 0x1e293b, skinColor: 0xf1c27d, hairColor: 0x1f2937 },
   { name: 'Mas Dimas', isFemale: false, hasHijab: false, shirtColor: 0x38bdf8, pantsColor: 0x334155, skinColor: 0xe0ac69, hairColor: 0x1c1917 },

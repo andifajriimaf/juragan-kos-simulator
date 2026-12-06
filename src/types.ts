@@ -420,6 +420,58 @@ export interface GameState {
   risk?: DebtAndRiskState;
   chapterCheckpointJson?: string; // Save otomatis awal bab untuk opsi ulang saat bangkrut
   chapterCheckpointLevel?: number;
+  // ===== 5 Fitur Anti-Bosen + Level Unlock (opsional agar 100% kompatibel save lama) =====
+  kosTheme?: KosThemeId;
+  unlockedThemes?: KosThemeId[];
+  yardDecor?: Partial<Record<YardDecorId, boolean>>;
+  activeDrama?: SocialDramaState | null;
+  activeSeasonEvent?: SeasonEventState | null;
+  cariKosReviews?: CariKosReview[];
+  weeklyChallenge?: WeeklyChallengeState;
+}
+
+export type KosThemeId = 'klasik' | 'minimalis' | 'industrial' | 'japandi' | 'sultan';
+export type YardDecorId = 'motor_canopy' | 'gazebo_taman';
+
+export interface SocialDramaState {
+  id: string;
+  kind: 'musik_malam' | 'rebutan_kamar_mandi' | 'jemuran_hilang' | 'masak_bareng';
+  title: string;
+  desc: string;
+  roomIndex: number;
+  tenantA: string;
+  tenantB: string;
+  dayTriggered: number;
+  resolved: boolean;
+}
+
+export interface SeasonEventState {
+  kind: 'normal' | 'tanggal_tua' | 'musim_maba' | 'hujan_ekstrem' | 'lebaran';
+  label: string;
+  desc: string;
+  dayStarted: number;
+  thrPaid?: boolean;
+}
+
+export interface CariKosReview {
+  id: string;
+  author: string;
+  stars: number; // 1..5
+  text: string;
+  day: number;
+  tag: string;
+}
+
+export interface WeeklyChallengeState {
+  week: number;
+  kind: 'collect_rent' | 'resolve_drama' | 'jastip_warung' | 'repair_or_clean';
+  title: string;
+  target: number;
+  progress: number;
+  rewardMoney: number;
+  rewardRating: number;
+  rewardLabel: string;
+  claimed: boolean;
 }
 
 export interface InteractableInfo {

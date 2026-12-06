@@ -2,8 +2,10 @@ import {
   FurnitureType,
   GameState,
   GlobalUpgradeType,
+  KosThemeId,
   RoomState,
   WallPaintId,
+  YardDecorId,
 } from '../types';
 import {
   computeRoomRent,
@@ -12,11 +14,20 @@ import {
   formatRp,
   FURNITURE_CATALOG,
   GLOBAL_UPGRADES,
+  KOS_THEME_CATALOG,
   SIDE_BUSINESS_CATALOG,
   WALL_PAINT_CATALOG,
+  YARD_DECOR_CATALOG,
 } from '../data';
 import { sfx } from '../audio';
-import { ACHIEVEMENTS, CHARACTER_ARCS, ensureStoryProgress, getDailyVillageGossip, getRivalStats } from '../story';
+import {
+  ACHIEVEMENTS,
+  CHARACTER_ARCS,
+  ensureStoryProgress,
+  getCurrentPlayerLevel,
+  getDailyVillageGossip,
+  getRivalStats,
+} from '../story';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../economyConfig';
 
 export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'rival';
@@ -116,6 +127,10 @@ export interface PhoneCallbacks {
   onEmergencySellFurniture: () => void;
   onEmergencyDailyRent: () => void;
   onEmergencyAdvanceRent: () => void;
+  onBuyKosTheme?: (themeId: KosThemeId) => void;
+  onBuyYardDecor?: (decorId: YardDecorId) => void;
+  onClaimWeeklyChallenge?: () => void;
+  onPayLebaranThr?: () => void;
   onClose: () => void;
 }
 
@@ -469,6 +484,53 @@ export class JuraganPhoneUI {
           <div style="font-weight:700;font-size:12px;color:#92400e;margin-bottom:3px;">📰 Gosip Kampung RT 04</div>
           <div class="cal-detail-desc" style="color:#78350f;">${getDailyVillageGossip(st)}</div>
         </div>
+        ${(() => {
+          const ev = st.activeSeasonEvent;
+          const wc = st.weeklyChallenge;
+          const reviews = st.cariKosReviews || [];
+          const evHtml = ev
+            ? `<div class="cal-detail-card" style="background:#eff6ff;border-color:#93c5fd;margin-bottom:8px;">
+                <div class="cal-detail-title" style="color:#1e3a8a;">Event Musiman: ${ev.label}</div>
+                <div class="cal-detail-desc" style="color:#1e40af;">${ev.desc}</div>
+                ${
+                  ev.kind === 'lebaran' && !ev.thrPaid
+                    ? `<button id="phone-pay-thr" class="phone-shop-btn buy" style="margin-top:6px;width:100%;">Bagi THR Lebaran (Rp 150.000 · +0,20★)</button>`
+                    : ''
+                }
+              </div>`
+            : '';
+          const wcHtml = wc
+            ? `<div class="cal-detail-card" style="background:#f0fdf4;border-color:#86efac;margin-bottom:8px;">
+                <div class="cal-detail-title" style="color:#166534;">Target Mingguan #${wc.week} (${wc.progress}/${wc.target})</div>
+                <div class="cal-detail-desc" style="color:#15803d;">${wc.title} · Hadiah: <b>${wc.rewardLabel}</b></div>
+                ${
+                  wc.claimed
+                    ? `<div style="font-size:11px;font-weight:700;color:#15803d;margin-top:4px;">Sudah diklaim!</div>`
+                    : wc.progress >= wc.target
+                      ? `<button id="phone-claim-weekly" class="phone-shop-btn buy" style="margin-top:6px;width:100%;">Klaim Hadiah Mingguan</button>`
+                      : ''
+                }
+              </div>`
+            : '';
+          const revRows =
+            reviews.length === 0
+              ? `<div class="phone-empty" style="padding:8px;">Belum ada ulasan CariKos. Layani penghuni dengan baik agar review bintang 5 bermunculan!</div>`
+              : reviews
+                  .slice(0, 6)
+                  .map(
+                    (rv) => `
+                  <div class="cal-detail-card" style="background:#ffffff;border-color:#e7e5e4;margin-bottom:6px;padding:8px 10px;">
+                    <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:#1c1917;">
+                      <span>${rv.author} · <span style="color:#0284c7;">${rv.tag}</span></span>
+                      <span style="color:#d97706;">${'★'.repeat(rv.stars)}${'☆'.repeat(5 - rv.stars)}</span>
+                    </div>
+                    <div style="font-size:11.5px;color:#57534e;margin-top:2px;">"${rv.text}"</div>
+                  </div>
+                `
+                  )
+                  .join('');
+          return `${evHtml}${wcHtml}<div class="phone-sub-heading">Review Aplikasi CariKos (${st.rating.toFixed(2)}★)</div>${revRows}`;
+        })()}
         <div class="phone-sub-heading">Daftar Pencapaian (${claimedCount}/${ACHIEVEMENTS.length})</div>
         <div class="shop-tabs" style="margin:6px 0 8px;">
           <button type="button" class="shop-tab ${this.rivalAchTab === 'active' ? 'active' : ''}" data-ach-tab="active">Aktif (${activeCount})</button>
@@ -482,6 +544,18 @@ export class JuraganPhoneUI {
     document.getElementById('phone-buy-melati')?.addEventListener('click', () => {
       sfx.playClick();
       this.cb.onBuyKosMelati();
+    });
+
+    document.getElementById('phone-claim-weekly')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.cb.onClaimWeeklyChallenge?.();
+      this.render();
+    });
+
+    document.getElementById('phone-pay-thr')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.cb.onPayLebaranThr?.();
+      this.render();
     });
 
     document.getElementById('phone-go-home')?.addEventListener('click', () => {
@@ -1401,7 +1475,44 @@ export class JuraganPhoneUI {
           ${placedPlants > 0 ? `<button id="phone-remove-nearest-plant" class="phone-shop-btn" style="margin-top:5px;width:100%;background:#fee2e2;color:#b91c1c;">Cabut Tanaman Terdekat</button>` : ''}
         </div>
       ` : '';
-      const specialCards = `${plantCards}${showStaff ? `
+      const playerLvl = st.testMode ? 10 : getCurrentPlayerLevel(st);
+      const unlockedThemes = st.unlockedThemes ?? ['klasik'];
+      const themeCards = showFasadPlants
+        ? KOS_THEME_CATALOG.filter((t) => t.id !== 'klasik')
+            .map((t) => {
+              const isOwned = unlockedThemes.includes(t.id);
+              const isActive = (st.kosTheme ?? 'klasik') === t.id;
+              const isLocked = playerLvl < t.unlockLevel;
+              const canBuy = !isLocked && (isOwned || st.testMode || st.money >= t.price);
+              return `
+                <div class="phone-shop-card ${isActive ? 'installed' : ''}">
+                  <span class="phone-renov-tag tag-fasad">Tema Fasad · Lv.${t.unlockLevel}</span>
+                  <div class="phone-shop-card-name">${t.name}</div>
+                  <div class="phone-shop-card-meta">${t.description}</div>
+                  <button data-kos-theme="${t.id}" class="phone-shop-btn ${isActive ? 'done' : isLocked ? 'locked' : canBuy ? 'buy' : 'locked'}" ${isActive || !canBuy ? 'disabled' : ''}>
+                    ${isActive ? 'Aktif' : isLocked ? `Terkunci (Lv.${t.unlockLevel})` : isOwned ? 'Pakai Tema' : formatRp(t.price)}
+                  </button>
+                </div>
+              `;
+            })
+            .join('') +
+          YARD_DECOR_CATALOG.map((d) => {
+            const isOwned = Boolean(st.yardDecor?.[d.id]);
+            const isLocked = playerLvl < d.unlockLevel;
+            const canBuy = !isOwned && !isLocked && (st.testMode || st.money >= d.price);
+            return `
+              <div class="phone-shop-card ${isOwned ? 'installed' : ''}">
+                <span class="phone-renov-tag tag-fasad">Hiasan Halaman · Lv.${d.unlockLevel}</span>
+                <div class="phone-shop-card-name">${d.name}</div>
+                <div class="phone-shop-card-meta">${d.description}</div>
+                <button data-yard-decor="${d.id}" class="phone-shop-btn ${isOwned ? 'done' : isLocked ? 'locked' : canBuy ? 'buy' : 'locked'}" ${isOwned || !canBuy ? 'disabled' : ''}>
+                  ${isOwned ? 'Terpasang' : isLocked ? `Terkunci (Lv.${d.unlockLevel})` : formatRp(d.price)}
+                </button>
+              </div>
+            `;
+          }).join('')
+        : '';
+      const specialCards = `${themeCards}${plantCards}${showStaff ? `
         <div class="phone-shop-card ${catOwned ? 'installed' : ''}">
           <span class="phone-renov-tag tag-staf">Peliharaan</span>
           <div class="phone-shop-card-name">${catOwned && st.petCatName ? `Kucing (${st.petCatName})` : 'Kucing Peliharaan'}</div>
@@ -1597,6 +1708,18 @@ export class JuraganPhoneUI {
     });
     document.getElementById('phone-remove-nearest-plant')?.addEventListener('click', () => {
       this.cb.onRemoveNearestPlant();
+    });
+    this.screenEl.querySelectorAll<HTMLButtonElement>('[data-kos-theme]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.cb.onBuyKosTheme?.(btn.dataset.kosTheme as KosThemeId);
+        this.render();
+      });
+    });
+    this.screenEl.querySelectorAll<HTMLButtonElement>('[data-yard-decor]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.cb.onBuyYardDecor?.(btn.dataset.yardDecor as YardDecorId);
+        this.render();
+      });
     });
   }
 }

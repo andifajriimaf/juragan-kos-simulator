@@ -7,7 +7,42 @@ import {
   PlayerAppearance,
   WallPaintId,
 } from '../types';
-import { EXTERIOR_PAINT_CATALOG, getWallPaint } from '../data';
+import { EXTERIOR_PAINT_CATALOG, getWallPaint, KOS_THEME_CATALOG } from '../data';
+
+const SMOOTH_FEMALE_GLBS = [
+  './models/sari.glb',
+  './models/smooth/gadis-hijab.glb',
+  './models/smooth/karyawati.glb',
+  './models/smooth/kreator.glb',
+];
+const SMOOTH_MALE_GLBS = [
+  './models/smooth/mahasiswa.glb',
+  './models/smooth/karyawan.glb',
+  './models/smooth/gamer.glb',
+  './models/smooth/atlet.glb',
+  './models/smooth/gitaris.glb',
+  './models/smooth/pekerja.glb',
+];
+
+function pickDynamicTenantGlb(
+  name: string,
+  female: boolean,
+  archetype?: string
+): { url: string; height: number } {
+  if (female) {
+    if (archetype === 'kreator') return { url: './models/smooth/kreator.glb', height: 1.63 };
+    if (archetype === 'karyawan') return { url: './models/smooth/karyawati.glb', height: 1.62 };
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+    return { url: SMOOTH_FEMALE_GLBS[h % SMOOTH_FEMALE_GLBS.length], height: 1.62 };
+  }
+  if (archetype === 'gamer') return { url: './models/smooth/gamer.glb', height: 1.68 };
+  if (archetype === 'mahasiswa') return { url: './models/smooth/mahasiswa.glb', height: 1.69 };
+  if (archetype === 'karyawan') return { url: './models/smooth/karyawan.glb', height: 1.7 };
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  return { url: SMOOTH_MALE_GLBS[h % SMOOTH_MALE_GLBS.length], height: 1.69 };
+}
 import {
   makeAsphaltBumpTexture,
   makeAsphaltTexture,
@@ -303,6 +338,10 @@ export class KosWorld {
   private warungCustomersGroup = new THREE.Group();
   private warungTendaGroup = new THREE.Group();
   private warungTendaBuilt: 'none' | 'sign' | 'open' = 'none';
+  private buDewiRig: AnimatedFbxCharacter | null = null;
+  private motorCanopyGroup: THREE.Group | null = null;
+  private gazeboTamanGroup: THREE.Group | null = null;
+  private dramaBadgeSprite: THREE.Sprite | null = null;
   private pakRtRig: AnimatedFbxCharacter | null = null;
   private pakRtBadge: THREE.Sprite | null = null;
   private pakRtPhase: 'idle' | 'approach' | 'talking' | 'leaving_sidestep' | 'leaving_gate' | 'leaving_sidewalk' | 'done' = 'done';
@@ -4450,15 +4489,34 @@ export class KosWorld {
       state.exteriorPaint && state.exteriorPaint !== 'default'
         ? EXTERIOR_PAINT_CATALOG.find((p) => p.id === state.exteriorPaint)
         : null;
+    const activeTheme =
+      state.kosTheme && state.kosTheme !== 'klasik'
+        ? KOS_THEME_CATALOG.find((t) => t.id === state.kosTheme)
+        : null;
     if (this.starterWallMat) {
-      this.starterWallMat.color.setHex(extPaint ? extPaint.hex : hasLuxFacade ? 0xffffff : 0xb5ab9a);
+      this.starterWallMat.color.setHex(
+        activeTheme ? activeTheme.wallHex : extPaint ? extPaint.hex : hasLuxFacade ? 0xffffff : 0xb5ab9a
+      );
     }
     if (this.exteriorFenceMat) {
-      this.exteriorFenceMat.color.setHex(extPaint ? extPaint.hex : hasLuxFacade ? 0xf8fafc : 0xf0dfd0);
+      this.exteriorFenceMat.color.setHex(
+        activeTheme ? activeTheme.wallHex : extPaint ? extPaint.hex : hasLuxFacade ? 0xf8fafc : 0xf0dfd0
+      );
     }
-    if (this.starterVerandaMat) this.starterVerandaMat.color.setHex(hasLuxFacade ? 0xffffff : 0x9ca3af);
-    if (this.starterRoofMat) this.starterRoofMat.color.setHex(hasLuxFacade ? 0xffffff : 0x856a5a);
-    if (this.starterRibMat) this.starterRibMat.color.setHex(hasLuxFacade ? 0xd45a2c : 0x6b4c38);
+    if (this.starterVerandaMat) {
+      this.starterVerandaMat.color.setHex(activeTheme ? activeTheme.trimHex : hasLuxFacade ? 0xffffff : 0x9ca3af);
+    }
+    if (this.starterRoofMat) {
+      this.starterRoofMat.color.setHex(activeTheme ? activeTheme.roofHex : hasLuxFacade ? 0xffffff : 0x856a5a);
+    }
+    if (this.starterRibMat) {
+      this.starterRibMat.color.setHex(activeTheme ? activeTheme.trimHex : hasLuxFacade ? 0xd45a2c : 0x6b4c38);
+    }
+
+    // 3D Hiasan Halaman Late-Game (Kanopi Parkiran Motor & Gazebo Taman)
+    this.syncYardDecor3D(state);
+    // 3D Emosi Bubble Drama Sosial Antar Anak Kos
+    this.syncDramaBadge3D(state);
     const hasFloor2 = Boolean(state.upgrades.lantai_2);
     this.secondFloorGroup.visible = hasFloor2;
     this.roofGroup.position.y = hasFloor2 ? 3.18 : 0;
@@ -4545,6 +4603,8 @@ export class KosWorld {
           pantsColor: 0x1e293b,
           bodyBuild: 58,
           heightRatio: 50,
+          customGlbUrl: './models/smooth/montir-staff.glb',
+          customGlbHeight: 1.7,
         })
         .then((rig) => {
           this.staffSpawning = false;
@@ -4587,6 +4647,8 @@ export class KosWorld {
           pantsColor: 0x1e293b,
           bodyBuild: 46,
           heightRatio: 48,
+          customGlbUrl: './models/smooth/laundry-staff.glb',
+          customGlbHeight: 1.62,
         })
         .then((rig) => {
           this.laundryStaffSpawning = false;
@@ -4744,9 +4806,7 @@ export class KosWorld {
               : 'polo';
           const bodyBuild = 20 + ((t.name.length * 17) % 68);
           const heightRatio = 30 + ((t.name.charCodeAt(0) * 13) % 55);
-          const customGlb = female
-            ? { url: './models/sari.glb', height: 1.62 }
-            : undefined;
+          const customGlb = pickDynamicTenantGlb(t.name, female, t.archetype);
           quaterniusChars
             .createAsync({
               gender: female ? 'female' : 'male',
@@ -4758,8 +4818,8 @@ export class KosWorld {
               hairColor: t.hairColor,
               shirtColor: t.shirtColor,
               pantsColor: t.pantsColor,
-              customGlbUrl: customGlb?.url,
-              customGlbHeight: customGlb?.height,
+              customGlbUrl: customGlb.url,
+              customGlbHeight: customGlb.height,
             })
             .then((rig) => {
               if (this.tenantIds[idx] !== wantedId) return;
@@ -5106,9 +5166,7 @@ export class KosWorld {
         const bodyBuild = 20 + ((pt.name.length * 17) % 68);
         const heightRatio = 30 + ((pt.name.charCodeAt(0) * 13) % 55);
         const entryDir: -1 | 1 = Math.random() < 0.5 ? -1 : 1;
-        const customGlb = female
-          ? { url: './models/sari.glb', height: 1.62 }
-          : undefined;
+        const customGlb = pickDynamicTenantGlb(pt.name, female, pt.archetype);
         quaterniusChars
           .createAsync({
             gender: female ? 'female' : 'male',
@@ -5120,8 +5178,8 @@ export class KosWorld {
             hairColor: pt.hairColor,
             shirtColor: pt.shirtColor,
             pantsColor: pt.pantsColor,
-            customGlbUrl: customGlb?.url,
-            customGlbHeight: customGlb?.height,
+            customGlbUrl: customGlb.url,
+            customGlbHeight: customGlb.height,
           })
           .then((rig) => {
             if (this.prospectiveId !== pId) return;
@@ -6122,6 +6180,74 @@ export class KosWorld {
     }
   }
 
+  private syncYardDecor3D(state: GameState) {
+    const wantCanopy = Boolean(state.yardDecor?.motor_canopy);
+    if (wantCanopy && !this.motorCanopyGroup) {
+      const g = new THREE.Group();
+      g.position.set(5.1, 0, 2.7);
+      const steel = this.mat(0x334155, 0.5);
+      const roof = this.mat(0x1e293b, 0.45);
+      for (const px of [-1.45, 1.45]) {
+        for (const pz of [-1.05, 1.05]) {
+          this.addBox(0.09, 2.25, 0.09, px, 1.12, pz, steel, g);
+        }
+      }
+      const top = this.addBox(3.35, 0.08, 2.55, 0, 2.28, 0, roof, g);
+      top.rotation.x = 0.08;
+      this.scene.add(g);
+      this.motorCanopyGroup = g;
+    }
+    if (this.motorCanopyGroup) this.motorCanopyGroup.visible = wantCanopy;
+
+    const wantGazebo = Boolean(state.yardDecor?.gazebo_taman);
+    if (wantGazebo && !this.gazeboTamanGroup) {
+      const g = new THREE.Group();
+      g.position.set(-5.15, 0, 2.8);
+      const wood = this.mat(0x92400e, 0.78);
+      const darkWood = this.mat(0x5c2b0e, 0.8);
+      const thatch = this.mat(0xb45309, 0.88);
+      this.addBox(2.4, 0.24, 2.4, 0, 0.12, 0, darkWood, g);
+      for (const px of [-1.05, 1.05]) {
+        for (const pz of [-1.05, 1.05]) {
+          this.addBox(0.11, 2.15, 0.11, px, 1.2, pz, wood, g);
+        }
+      }
+      this.addBox(2.0, 0.08, 0.45, 0, 0.52, -0.85, wood, g);
+      this.addBox(2.0, 0.08, 0.45, 0, 0.52, 0.85, wood, g);
+      this.addBox(0.9, 0.42, 0.65, 0, 0.44, 0, darkWood, g);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(2.05, 0.95, 4), thatch);
+      roof.position.set(0, 2.7, 0);
+      roof.rotation.y = Math.PI / 4;
+      g.add(roof);
+      this.scene.add(g);
+      this.gazeboTamanGroup = g;
+    }
+    if (this.gazeboTamanGroup) this.gazeboTamanGroup.visible = wantGazebo;
+  }
+
+  private syncDramaBadge3D(state: GameState) {
+    const drama = state.activeDrama && !state.activeDrama.resolved ? state.activeDrama : null;
+    if (!drama) {
+      if (this.dramaBadgeSprite) this.dramaBadgeSprite.visible = false;
+      return;
+    }
+    if (!this.dramaBadgeSprite) {
+      this.dramaBadgeSprite = makeBadgeSprite('DRAMA!', '#dc2626');
+      this.dramaBadgeSprite.scale.set(0.85, 0.85, 1);
+      this.scene.add(this.dramaBadgeSprite);
+    }
+    const rv = this.rooms[drama.roomIndex];
+    if (rv) {
+      const pos = rv.tenantRig?.group.position;
+      if (pos && rv.tenantRig?.group.parent === this.scene) {
+        this.dramaBadgeSprite.position.set(pos.x, pos.y + 2.45, pos.z);
+      } else {
+        this.dramaBadgeSprite.position.set(rv.centerX, rv.baseY + 2.75, -3.2);
+      }
+      this.dramaBadgeSprite.visible = true;
+    }
+  }
+
   private syncWarungTendaVisual(_state: GameState) {
     if (this.warungTendaBuilt === 'open') return;
     this.warungTendaBuilt = 'open';
@@ -6139,129 +6265,77 @@ export class KosWorld {
 
     const g = this.warungTendaGroup;
 
-    // === WARUNG TENDA PECEL AYAM BU DEWI (NPC) ===
-    // 4 steel tent poles
-    const poleMat = this.mat(0x475569, 0.55);
-    for (const px of [-2.2, 2.2]) {
-      for (const pz of [-1.1, 1.1]) {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 2.55, 8), poleMat);
-        pole.position.set(px, 1.27, pz);
-        g.add(pole);
-      }
-    }
-    // Striped orange-yellow tarpaulin tent roof
-    const roofTex = makeCanvasTexture(256, 128, (ctx, w, h) => {
-      for (let i = 0; i < 8; i++) {
-        ctx.fillStyle = i % 2 === 0 ? '#ea580c' : '#facc15';
-        ctx.fillRect((w / 8) * i, 0, w / 8 + 1, h);
-      }
-    });
-    const roofMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(4.75, 0.12, 2.55),
-      new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.72 })
+    // === WARUNG TENDA PECEL AYAM BU DEWI (Custom 3D GLB Tent + Bu Dewi GLB!) ===
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.load(
+      './models/smooth/warung-pecel-lele.glb',
+      (gltf) => {
+        const model = gltf.scene;
+        const box = new THREE.Box3().setFromObject(model);
+        const sz = new THREE.Vector3();
+        const ctr = new THREE.Vector3();
+        box.getSize(sz);
+        box.getCenter(ctr);
+        const sc = sz.y > 0.01 ? 2.85 / sz.y : 1;
+        model.scale.setScalar(sc);
+        model.position.set(-ctr.x * sc, -box.min.y * sc, -ctr.z * sc);
+        model.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            obj.castShadow = !this.isAndroidGpu;
+            obj.receiveShadow = true;
+          }
+        });
+        g.add(model);
+      },
+      undefined,
+      (err) => console.error('Gagal memuat warung-pecel-lele.glb:', err)
     );
-    roofMesh.position.set(0, 2.56, 0);
-    roofMesh.rotation.x = 0.07;
-    g.add(roofMesh);
 
-    // Classic hand-painted cloth spanduk banner — Warung Pecel Bu Dewi!
-    const bannerTex = makeCanvasTexture(768, 192, (ctx, w, h) => {
-      const grad = ctx.createLinearGradient(0, 0, w, 0);
-      grad.addColorStop(0, '#dc2626');
-      grad.addColorStop(0.5, '#f97316');
-      grad.addColorStop(1, '#dc2626');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(8, 8, w - 16, h - 16);
-      ctx.fillStyle = '#fef9c3';
-      ctx.font = 'bold 46px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('WARUNG PECEL BU DEWI', w / 2, 74);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 28px sans-serif';
-      ctx.fillText('PECEL AYAM · LELE · SATE USUS & KULIT · ES TEH · KOPI · SUSU', w / 2, 138);
-    });
-    const frontBanner = new THREE.Mesh(
-      new THREE.BoxGeometry(4.56, 0.72, 0.04),
-      new THREE.MeshBasicMaterial({ map: bannerTex })
-    );
-    frontBanner.position.set(0, 2.15, 1.12);
-    g.add(frontBanner);
-
-    // Back cloth wall curtain (warm cream-orange tarpaulin)
-    this.addBox(4.52, 2.35, 0.05, 0, 1.2, -1.1, this.mat(0xffedd5, 0.85), g);
     // Warm incandescent hanging bulb under the tent
     const bulb = new THREE.Mesh(
       new THREE.SphereGeometry(0.09, 10, 8),
       new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.8 })
     );
-    bulb.position.set(0, 2.28, 0.15);
+    bulb.position.set(0, 2.38, 0.25);
     g.add(bulb);
 
-    // Gerobak Etalase Kaca (left side: displaying fried chicken, lele, sate usus/kulit, lalapan)
-    this.addBox(1.55, 0.92, 0.68, -1.25, 0.46, 0.15, this.mat(0x9a3412, 0.75), g);
-    this.addBox(1.5, 0.58, 0.62, -1.25, 1.21, 0.15, new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.48, roughness: 0.1 }), g);
-    this.addBox(0.32, 0.1, 0.36, -1.68, 0.98, 0.15, this.mat(0xd97706, 0.65), g);
-    this.addBox(0.32, 0.1, 0.36, -1.28, 0.98, 0.15, this.mat(0x78350f, 0.7), g);
-    this.addBox(0.28, 0.1, 0.34, -0.88, 0.98, 0.15, this.mat(0x22c55e, 0.75), g);
-    this.addBox(0.22, 0.08, 0.22, -0.62, 0.97, 0.15, this.mat(0xef4444, 0.6), g);
-
-    // Panggangan Sate Usus & Kulit (right side: charcoal grill with glowing embers + satay skewers!)
-    this.addBox(1.05, 0.84, 0.46, 1.38, 0.42, 0.25, this.mat(0x334155, 0.6), g);
+    // Glowing embers marker (toggled 19:00-03:00)
     const embers = new THREE.Mesh(
-      new THREE.BoxGeometry(0.92, 0.08, 0.34),
+      new THREE.BoxGeometry(0.55, 0.06, 0.25),
       new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.5, roughness: 0.5 })
     );
-    embers.position.set(1.38, 0.87, 0.25);
+    embers.position.set(0.95, 0.92, 0.35);
     embers.name = 'warung_embers';
     g.add(embers);
-    for (let s = 0; s < 6; s++) {
-      this.addBox(0.04, 0.04, 0.38, 1.0 + s * 0.15, 0.94, 0.25, this.mat(0x92400e, 0.75), g);
-    }
 
-    // Long dining counter table + 3 plastic stools in front
-    this.addBox(1.85, 0.76, 0.62, 0.15, 0.38, 0.35, this.mat(0x16a34a, 0.75), g);
-    this.addBox(1.88, 0.05, 0.66, 0.15, 0.78, 0.35, this.mat(0xfef3c7, 0.7), g);
-    for (const sx of [-0.55, 0.15, 0.85]) {
-      const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, 0.46, 10), this.mat(0xef4444, 0.65));
-      stool.position.set(sx, 0.23, 0.95);
-      g.add(stool);
-    }
-
-    // 3D NPC Bu Dewi standing warmly behind the counter (wearing hijab & orange warung apron)
+    // 3D NPC Bu Dewi (Custom Smooth GLB!) — visible 19:00-03:00
     const buDewi = new THREE.Group();
     buDewi.name = 'bu_dewi_npc';
-    buDewi.position.set(0.15, 0, -0.45);
-    const skinMat = this.mat(0xdba882, 0.78);
-    const dressMat = this.mat(0x0f766e, 0.8);
-    const apronMat = this.mat(0xea580c, 0.75);
-    const hijabMat = this.mat(0xf59e0b, 0.75);
-    // Skirt/body + torso + apron
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.85, 10), dressMat);
-    body.position.set(0, 0.88, 0);
-    buDewi.add(body);
-    this.addBox(0.28, 0.55, 0.06, 0, 0.88, 0.17, apronMat, buDewi);
-    // Head + hijab
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), skinMat);
-    head.position.set(0, 1.48, 0);
-    buDewi.add(head);
-    const hijab = new THREE.Mesh(new THREE.SphereGeometry(0.185, 12, 10), hijabMat);
-    hijab.position.set(0, 1.5, -0.025);
-    buDewi.add(hijab);
-    // Arms
-    for (const ax of [-0.24, 0.24]) {
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.48, 8), dressMat);
-      arm.position.set(ax, 1.05, 0.08);
-      arm.rotation.x = -0.35;
-      buDewi.add(arm);
-    }
+    buDewi.position.set(0.1, 0, -0.35);
     const buBadge = makeBadgeSprite('BU DEWI', '#ea580c');
     buBadge.scale.set(0.62, 0.62, 1);
-    buBadge.position.set(0, 1.96, 0);
+    buBadge.position.set(0, 2.05, 0);
     buDewi.add(buBadge);
     g.add(buDewi);
+
+    quaterniusChars
+      .createAsync({
+        gender: 'female',
+        outfitStyle: 'batik',
+        accessory: 'none',
+        skinColor: 0xdba882,
+        hairColor: 0x1c1917,
+        shirtColor: 0x0f766e,
+        pantsColor: 0x1e293b,
+        customGlbUrl: './models/smooth/bu-dewi.glb',
+        customGlbHeight: 1.62,
+      })
+      .then((rig) => {
+        rig.setWalking(false);
+        this.buDewiRig = rig;
+        buDewi.add(rig.group);
+      })
+      .catch((err) => console.error('Gagal memuat bu-dewi.glb:', err));
 
     const closedBadge = makeBadgeSprite('WARUNG TUTUP (19:00-03:00)', '#b91c1c');
     closedBadge.name = 'warung_closed_badge';
@@ -9526,6 +9600,12 @@ export class KosWorld {
     }
 
     // On mobile/tablet GPUs (Android & iOS), cull distant room interiors to slash draw calls as kos expands to Floor 2 & Blok B
+    if (this.buDewiRig) {
+      this.buDewiRig.update(dt);
+    }
+    if (this.dramaBadgeSprite && this.dramaBadgeSprite.visible) {
+      this.dramaBadgeSprite.position.y += Math.sin(elapsed * 5.2) * 0.0025;
+    }
     this.mobileCullFrame++;
     if (this.isMobileGpu && this.rooms.length > 0 && (!this.isAndroidGpu || this.mobileCullFrame % 4 === 0)) {
       const cullDistSq = this.isAndroidGpu ? 132 : 196;

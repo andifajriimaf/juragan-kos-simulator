@@ -5,6 +5,7 @@ import {
   GameState,
   GlobalUpgradeType,
   InteractableInfo,
+  KosThemeId,
   LaundryState,
   RoomState,
   SideBusinessType,
@@ -12,6 +13,8 @@ import {
   TenantComplaint,
   TrashSpotState,
   WallPaintId,
+  WeeklyChallengeState,
+  YardDecorId,
 } from './types';
 import {
   computeRoomRent,
@@ -22,6 +25,7 @@ import {
   generateProspectiveTenant,
   getWallPaint,
   GLOBAL_UPGRADES,
+  KOS_THEME_CATALOG,
   LAUNDRY_CLOSE_HOUR,
   LAUNDRY_CUSTOMER_POOL,
   LAUNDRY_OPEN_HOUR,
@@ -30,6 +34,7 @@ import {
   roomHasBed,
   SIDE_BUSINESS_CATALOG,
   WALL_PAINT_CATALOG,
+  YARD_DECOR_CATALOG,
 } from './data';
 import {
   ACHIEVEMENTS,
@@ -857,6 +862,18 @@ class JuraganKosGame {
         this.toast(`${target.tenant.name} bayar di muka +${formatRupiah(advance)}, tapi kepuasannya turun!`, 'warn');
         this.syncAndSave();
       },
+      onBuyKosTheme: (themeId) => {
+        this.buyOrEquipKosTheme(themeId);
+      },
+      onBuyYardDecor: (decorId) => {
+        this.buyYardDecor(decorId);
+      },
+      onClaimWeeklyChallenge: () => {
+        this.claimWeeklyChallenge();
+      },
+      onPayLebaranThr: () => {
+        this.payLebaranThr();
+      },
       onClose: () => {
         this.modalOpen = false;
         if (this.started) this.controls.enabled = true;
@@ -1079,6 +1096,410 @@ class JuraganKosGame {
     const lvl = getActiveChapter(this.state)?.id ?? 6;
     const mult = [1.0, 1.25, 1.6, 2.0, 2.5, 3.0][Math.max(0, Math.min(5, lvl - 1))] ?? 1.0;
     return Math.round((baseRp * mult) / 500) * 500;
+  }
+
+  private getEffectiveUnlockLevel(): number {
+    if (this.state.testMode) return 10;
+    return getCurrentPlayerLevel(this.state);
+  }
+
+  private ensureWeeklyChallenge(): WeeklyChallengeState {
+    const week = Math.floor((Math.max(1, this.state.day) - 1) / 7) + 1;
+    if (!this.state.weeklyChallenge || this.state.weeklyChallenge.week !== week) {
+      const pool: Array<Omit<WeeklyChallengeState, 'week' | 'progress' | 'claimed'>> = [
+        {
+          kind: 'repair_or_clean',
+          title: 'Juragan Rajin: Perbaiki / Bersihkan 4× minggu ini',
+          target: 4,
+          rewardMoney: 55_000,
+          rewardRating: 0.1,
+          rewardLabel: 'Rp 55.000 + 0,10★',
+        },
+        {
+          kind: 'collect_rent',
+          title: 'Tagih Sewa Tepat Waktu 3× minggu ini',
+          target: 3,
+          rewardMoney: 65_000,
+          rewardRating: 0.12,
+          rewardLabel: 'Rp 65.000 + 0,12★',
+        },
+        {
+          kind: 'resolve_drama',
+          title: 'Mediator Andal: Selesaikan 2 Drama Anak Kos',
+          target: 2,
+          rewardMoney: 75_000,
+          rewardRating: 0.15,
+          rewardLabel: 'Rp 75.000 + 0,15★',
+        },
+        {
+          kind: 'jastip_warung',
+          title: 'Sahabat Malam: Antar 2× Titipan Warung Bu Dewi',
+          target: 2,
+          rewardMoney: 50_000,
+          rewardRating: 0.1,
+          rewardLabel: 'Rp 50.000 + 0,10★',
+        },
+      ];
+      const pick = pool[(week - 1) % pool.length];
+      this.state.weeklyChallenge = {
+        week,
+        ...pick,
+        progress: 0,
+        claimed: false,
+      };
+    }
+    return this.state.weeklyChallenge;
+  }
+
+  private recordWeeklyProgress(kind: WeeklyChallengeState['kind'], amount = 1) {
+    const wc = this.ensureWeeklyChallenge();
+    if (wc.kind === kind && !wc.claimed && wc.progress < wc.target) {
+      wc.progress = Math.min(wc.target, wc.progress + amount);
+      if (wc.progress >= wc.target) {
+        this.toast(`Target Mingguan selesai! Klaim hadiahnya di HP → CariKos & Mingguan.`);
+      }
+    }
+  }
+
+  private claimWeeklyChallenge() {
+    const wc = this.ensureWeeklyChallenge();
+    if (wc.claimed || wc.progress < wc.target) return;
+    wc.claimed = true;
+    this.state.money += wc.rewardMoney;
+    this.state.totalEarned += wc.rewardMoney;
+    this.clampRating(wc.rewardRating);
+    this.logBankTx(`Hadiah Target Mingguan #${wc.week}`, wc.rewardMoney, 'lainnya');
+    sfx.playCash();
+    this.toast(`Hadiah Mingguan diklaim: +${formatRupiah(wc.rewardMoney)} & +${wc.rewardRating.toFixed(2)}★!`);
+    this.syncAndSave();
+  }
+
+  private addCariKosReview(author: string, stars: number, text: string, tag: string) {
+    this.state.cariKosReviews ??= [];
+    this.state.cariKosReviews.unshift({
+      id: `rev_${this.state.day}_${Math.random().toString(36).slice(2, 6)}`,
+      author,
+      stars: Math.max(1, Math.min(5, Math.round(stars))),
+      text,
+      day: this.state.day,
+      tag,
+    });
+    if (this.state.cariKosReviews.length > 18) {
+      this.state.cariKosReviews.length = 18;
+    }
+  }
+
+  private updateSeasonEventOnNewDay(events: string[]) {
+    const lvl = this.getEffectiveUnlockLevel();
+    const calDate = ((this.state.day - 1) % 30) + 1;
+    if (lvl < 3) {
+      this.state.activeSeasonEvent = {
+        kind: 'normal',
+        label: 'Hari Biasa (Terbuka Event Musiman di Lv. 3)',
+        desc: 'Naik ke Level 3 untuk membuka Event Musiman (Tanggal Tua, Musim Maba, Hujan Ekstrem, & Lebaran).',
+        dayStarted: this.state.day,
+      };
+      return;
+    }
+    if (calDate >= 25) {
+      this.state.activeSeasonEvent = {
+        kind: 'tanggal_tua',
+        label: 'Tanggal Tua',
+        desc: 'Akhir bulan! Anak kos lagi irit dan kadang minta kelonggaran tempo sewa.',
+        dayStarted: this.state.day,
+      };
+      if (calDate === 25) {
+        events.push('📅 Memasuki Tanggal Tua (tgl 25–30): anak kos lagi hemat, siapkan manajemen kas ya!');
+      }
+      return;
+    }
+    if (lvl >= 5 && this.state.day % 28 === 0) {
+      this.state.activeSeasonEvent = {
+        kind: 'lebaran',
+        label: 'Pekan Lebaran & Mudik',
+        desc: 'Suasana Lebaran! Kamu bisa bagi THR Staf (Rp 150.000) di HP untuk bonus +0,20★ rating.',
+        dayStarted: this.state.day,
+        thrPaid: false,
+      };
+      events.push('🌙 Pekan Lebaran tiba! Cek HP → CariKos & Event buat bagi THR staf & raih rating tinggi.');
+      return;
+    }
+    const cycle = Math.floor((this.state.day - 1) / 4) % 3;
+    if (cycle === 1) {
+      this.state.activeSeasonEvent = {
+        kind: 'musim_maba',
+        label: 'Musim Mahasiswa Baru',
+        desc: 'Banyak maba cari kos! Calon penyewa lebih cepat datang & berani sewa sedikit lebih tinggi.',
+        dayStarted: this.state.day,
+      };
+      if ((this.state.day - 1) % 4 === 0) {
+        events.push('🎓 Musim Mahasiswa Baru dimulai! Peluang calon penghuni datang ke gerbang meningkat.');
+      }
+    } else if (cycle === 2) {
+      this.state.activeSeasonEvent = {
+        kind: 'hujan_ekstrem',
+        label: 'Musim Hujan Ekstrem',
+        desc: 'Hujan sering turun — anak kos lebih sering lapar malam & nitip Warung Bu Dewi!',
+        dayStarted: this.state.day,
+      };
+      this.state.weather = Math.random() < 0.75 ? 'rain' : 'sunny';
+      if ((this.state.day - 1) % 4 === 0) {
+        events.push('🌧️ Musim Hujan Ekstrem! Bawa payung & cek jastip Warung Pecel Bu Dewi malam ini.');
+      }
+    } else {
+      this.state.activeSeasonEvent = {
+        kind: 'normal',
+        label: 'Cuaca Cerah Normal',
+        desc: 'Suasana kosan kondusif, cocok buat renovasi kamar atau kembangkan usaha.',
+        dayStarted: this.state.day,
+      };
+    }
+  }
+
+  private maybeTriggerSocialDrama(events: string[]) {
+    const lvl = this.getEffectiveUnlockLevel();
+    if (lvl < 2) return;
+    if (this.state.activeDrama && !this.state.activeDrama.resolved) return;
+    const occupied = this.state.rooms
+      .map((r, idx) => ({ r, idx }))
+      .filter((x) => x.r.tenant !== null);
+    if (occupied.length < 2) return;
+    if (this.state.day - (this.state.lastDramaDay ?? 0) < 2) return;
+    if (Math.random() > 0.65) return;
+
+    const a = occupied[Math.floor(Math.random() * occupied.length)];
+    const others = occupied.filter((x) => x.idx !== a.idx);
+    const b = others[Math.floor(Math.random() * others.length)];
+    const templates: Array<{
+      kind: 'musik_malam' | 'rebutan_kamar_mandi' | 'jemuran_hilang' | 'masak_bareng';
+      title: string;
+      desc: string;
+    }> = [
+      {
+        kind: 'musik_malam',
+        title: 'Musik Kencang Tengah Malam',
+        desc: `${a.r.tenant!.name} (Kamar ${a.r.id}) menyetel musik terlalu kencang sampai ${b.r.tenant!.name} tidak bisa tidur!`,
+      },
+      {
+        kind: 'rebutan_kamar_mandi',
+        title: 'Antre Panjang Kamar Mandi',
+        desc: `${a.r.tenant!.name} & ${b.r.tenant!.name} cekcok soal jadwal pemakaian kamar mandi pagi!`,
+      },
+      {
+        kind: 'jemuran_hilang',
+        title: 'Kaos Kesayangan Tertukar',
+        desc: `Baju ${a.r.tenant!.name} tertukar dengan milik ${b.r.tenant!.name} dan keduanya saling nuduh!`,
+      },
+      {
+        kind: 'masak_bareng',
+        title: 'Patungan Masak Bareng Halaman',
+        desc: `${a.r.tenant!.name} & ${b.r.tenant!.name} mengajak bikin acara masak mie bareng di halaman kos!`,
+      },
+    ];
+    const pick = templates[Math.floor(Math.random() * templates.length)];
+    this.state.lastDramaDay = this.state.day;
+    this.state.activeDrama = {
+      id: `drama_${this.state.day}_${pick.kind}`,
+      kind: pick.kind,
+      title: pick.title,
+      desc: pick.desc,
+      roomIndex: a.idx,
+      tenantA: a.r.tenant!.name,
+      tenantB: b.r.tenant!.name,
+      dayTriggered: this.state.day,
+      resolved: false,
+    };
+    this.state.whatsappMessages ??= [];
+    this.state.whatsappMessages.push({
+      id: `wa_drama_${this.state.day}_${Date.now()}`,
+      roomIndex: a.idx,
+      roomId: a.r.id,
+      senderName: a.r.tenant!.name,
+      senderRole: 'Grup WA Kos',
+      avatarUrl: this.portraitImageForTenant(a.r.tenant!),
+      day: this.state.day,
+      timeLabel: '07.15',
+      text: `[DRAMA KOS] ${pick.title}: ${pick.desc} Yuk temui ${a.r.tenant!.name} di Kamar ${a.r.id} untuk mediasi!`,
+      read: false,
+    });
+    events.push(`💬 Drama Anak Kos: ${pick.title} — temui ${a.r.tenant!.name} (Kamar ${a.r.id})!`);
+  }
+
+  private openDramaMediation(room: RoomState) {
+    const drama = this.state.activeDrama;
+    if (!drama || drama.resolved) return;
+    const isPositive = drama.kind === 'masak_bareng';
+    this.openModal(
+      `Mediasi Drama: ${drama.title}`,
+      `
+        <div class="dialog-bubble" style="margin-bottom:12px;">
+          <b>${drama.title}</b><br/>${drama.desc}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button id="btn-drama-a" class="btn-primary" style="text-align:left;padding:10px 12px;">
+            <b>${isPositive ? 'Ikut Nimbrung & Sumbang Telur/Kopi (-Rp 15.000)' : 'Damaikan dengan Bijak & Buat Jadwal Adil'}</b><br/>
+            <span style="font-size:11.5px;opacity:0.9;">${isPositive ? 'Semua anak kos makin akrab (+12% kepuasan, +0,12★)' : 'Win-win solution (+8% kepuasan semua, +0,08★)'}</span>
+          </button>
+          <button id="btn-drama-b" class="btn-secondary" style="text-align:left;padding:10px 12px;">
+            <b>${isPositive ? 'Izinkan Pakai Halaman (Gratis)' : 'Tegur Tegas Sesuai Tata Tertib Kos'}</b><br/>
+            <span style="font-size:11.5px;opacity:0.85;">${isPositive ? 'Tetap ramah tanpa keluar biaya (+5% kepuasan, +0,05★)' : 'Kos jadi tertib (+0,06★, kepuasan pelaku -5%)'}</span>
+          </button>
+        </div>
+      `
+    );
+
+    const resolve = (choice: 'a' | 'b') => {
+      if (choice === 'a' && isPositive) {
+        if (this.state.money < 15_000) {
+          sfx.playAlert();
+          this.toast('Saldo kurang Rp 15.000 untuk ikut patungan.', 'danger');
+          return;
+        }
+        this.state.money -= 15_000;
+        this.logBankTx('Patungan Masak Bareng Anak Kos', -15_000, 'lainnya');
+        this.state.rooms.forEach((r) => {
+          if (r.tenant) r.tenant.satisfaction = Math.min(100, (r.tenant.satisfaction ?? 80) + 12);
+        });
+        this.clampRating(0.12);
+        this.addCariKosReview(
+          drama.tenantA,
+          5,
+          `Juragan ikut patungan masak bareng di halaman, serasa keluarga sendiri!`,
+          'Suasana Akrab'
+        );
+      } else if (choice === 'a') {
+        this.state.rooms.forEach((r) => {
+          if (r.tenant) r.tenant.satisfaction = Math.min(100, (r.tenant.satisfaction ?? 80) + 8);
+        });
+        this.clampRating(0.08);
+        this.addCariKosReview(
+          drama.tenantB,
+          5,
+          `Kemarin sempat ada drama ${drama.title.toLowerCase()}, tapi Juragan nengahin dengan adil.`,
+          'Juragan Bijak'
+        );
+      } else if (isPositive) {
+        this.state.rooms.forEach((r) => {
+          if (r.tenant) r.tenant.satisfaction = Math.min(100, (r.tenant.satisfaction ?? 80) + 5);
+        });
+        this.clampRating(0.05);
+      } else {
+        if (room.tenant) room.tenant.satisfaction = Math.max(20, (room.tenant.satisfaction ?? 80) - 5);
+        this.clampRating(0.06);
+        this.addCariKosReview(
+          drama.tenantB,
+          4,
+          `Kosnya tertib banget, Juragan langsung tegas kalau ada yang bikin ribut.`,
+          'Tertib'
+        );
+      }
+      drama.resolved = true;
+      this.recordWeeklyProgress('resolve_drama', 1);
+      sfx.playCash();
+      this.closeModal();
+      this.toast(`Drama "${drama.title}" berhasil diselesaikan!`);
+      this.syncAndSave();
+    };
+
+    document.getElementById('btn-drama-a')?.addEventListener('click', () => resolve('a'));
+    document.getElementById('btn-drama-b')?.addEventListener('click', () => resolve('b'));
+  }
+
+  private buyOrEquipKosTheme(themeId: KosThemeId) {
+    const item = KOS_THEME_CATALOG.find((t) => t.id === themeId);
+    if (!item) return;
+    const lvl = this.getEffectiveUnlockLevel();
+    if (lvl < item.unlockLevel) {
+      sfx.playAlert();
+      this.toast(`Tema ${item.name} terbuka di Level ${item.unlockLevel}!`, 'warn');
+      return;
+    }
+    this.state.unlockedThemes ??= ['klasik'];
+    if (!this.state.unlockedThemes.includes(themeId)) {
+      if (!this.state.testMode && this.state.money < item.price) {
+        sfx.playAlert();
+        this.toast(`Saldo kurang! Butuh ${formatRupiah(item.price)} untuk tema ${item.name}.`, 'danger');
+        return;
+      }
+      if (!this.state.testMode) {
+        this.state.money -= item.price;
+        this.logBankTx(`Renovasi Tema Fasad: ${item.name}`, -item.price, 'belanja');
+      }
+      this.state.unlockedThemes.push(themeId);
+      this.clampRating(item.ratingBonus);
+      this.addCariKosReview(
+        'Calon Penyewa CariKos',
+        5,
+        `Kosan makin estetik pakai tema ${item.name}! Langsung masuk wishlist.`,
+        item.name
+      );
+    }
+    this.state.kosTheme = themeId;
+    sfx.playCash();
+    this.toast(`Tema Fasad "${item.name}" aktif! Sewa naik +${item.rentBonusPct}%.`);
+    this.syncAndSave();
+  }
+
+  private buyYardDecor(decorId: YardDecorId) {
+    const item = YARD_DECOR_CATALOG.find((d) => d.id === decorId);
+    if (!item) return;
+    const lvl = this.getEffectiveUnlockLevel();
+    if (lvl < item.unlockLevel) {
+      sfx.playAlert();
+      this.toast(`${item.name} terbuka di Level ${item.unlockLevel}!`, 'warn');
+      return;
+    }
+    this.state.yardDecor ??= {};
+    if (this.state.yardDecor[decorId]) {
+      this.toast(`${item.name} sudah terpasang di halaman!`);
+      return;
+    }
+    if (!this.state.testMode && this.state.money < item.price) {
+      sfx.playAlert();
+      this.toast(`Saldo kurang! Butuh ${formatRupiah(item.price)}.`, 'danger');
+      return;
+    }
+    if (!this.state.testMode) {
+      this.state.money -= item.price;
+      this.logBankTx(`Bangun ${item.name}`, -item.price, 'belanja');
+    }
+    this.state.yardDecor[decorId] = true;
+    this.clampRating(item.ratingBonus);
+    this.addCariKosReview(
+      'Anak Kos',
+      5,
+      `Keren sekarang ada ${item.name} di halaman! Makin betah ngekos di sini.`,
+      'Fasilitas Halaman'
+    );
+    sfx.playCash();
+    this.toast(`${item.name} selesai dibangun di halaman (+${item.ratingBonus.toFixed(2)}★)!`);
+    this.syncAndSave();
+  }
+
+  private payLebaranThr() {
+    const ev = this.state.activeSeasonEvent;
+    if (!ev || ev.kind !== 'lebaran' || ev.thrPaid) return;
+    const cost = 150_000;
+    if (!this.state.testMode && this.state.money < cost) {
+      sfx.playAlert();
+      this.toast(`Saldo kurang Rp 150.000 untuk bagi THR.`, 'danger');
+      return;
+    }
+    if (!this.state.testMode) {
+      this.state.money -= cost;
+      this.logBankTx('Bagi THR Lebaran Staf & Anak Kos', -cost, 'lainnya');
+    }
+    ev.thrPaid = true;
+    this.clampRating(0.2);
+    this.addCariKosReview(
+      'Penghuni & Staf',
+      5,
+      `Alhamdulillah Juragan baik banget bagi THR Lebaran! Berkah selalu kosannya.`,
+      'Lebaran'
+    );
+    sfx.playCash();
+    this.toast('THR Lebaran dibagikan! Rating +0,20★ & semua penghuni senang.');
+    this.syncAndSave();
   }
 
   private recordDailyActivity() {
@@ -1833,34 +2254,121 @@ class JuraganKosGame {
     });
   }
 
-  private openQuickRepairMinigame(title: string, desc: string, onDone: () => void) {
-    let taps = 0;
-    const total = 3;
+  private openQuickRepairMinigame(
+    title: string,
+    desc: string,
+    onDone: (perfect?: boolean) => void
+  ) {
+    let progress = 0;
+    let perfectHits = 0;
+    let pos = 10;
+    let dir = 1;
+    let rafId = 0;
+    let lastTs = performance.now();
+    let finished = false;
+
+    const cleanup = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+    };
+
     this.openModal(
       title,
       `
-        <div class="dialog-bubble" style="margin-bottom:12px;">${desc}</div>
-        <div style="background:#e2e8f0;border-radius:999px;height:14px;overflow:hidden;margin-bottom:12px;">
-          <div id="repair-bar-fill" style="height:100%;width:0%;background:linear-gradient(90deg,#f59e0b,#22c55e);transition:width 0.15s;"></div>
+        <div class="dialog-bubble" style="margin-bottom:10px;">${desc}</div>
+        <div style="font-size:12px;color:#57534e;margin-bottom:6px;text-align:center;">
+          Ketuk tepat saat jarum berada di <strong>Zona Hijau</strong> untuk bonus rapi (+0,04★ &amp; hemat Rp 3.000)!
         </div>
-        <div class="btn-row">
-          <button id="btn-repair-tap" class="btn-success" style="width:100%;font-size:15px;padding:12px;">
-            Ketuk Perbaiki (0 / ${total})
+        <div style="position:relative;height:26px;border-radius:999px;background:#e2e8f0;overflow:hidden;border:2px solid #cbd5e1;margin-bottom:10px;">
+          <div style="position:absolute;left:36%;width:28%;top:0;bottom:0;background:rgba(34,197,94,0.38);border-left:2px solid #16a34a;border-right:2px solid #16a34a;"></div>
+          <div id="repair-needle" style="position:absolute;left:10%;top:2px;bottom:2px;width:8px;margin-left:-4px;border-radius:4px;background:#ea580c;box-shadow:0 0 6px rgba(234,88,12,0.7);"></div>
+        </div>
+        <div style="background:#e2e8f0;border-radius:999px;height:12px;overflow:hidden;margin-bottom:10px;">
+          <div id="repair-bar-fill" style="height:100%;width:0%;background:linear-gradient(90deg,#f59e0b,#22c55e);transition:width 0.14s;"></div>
+        </div>
+        <div id="repair-feedback" style="text-align:center;font-size:12px;font-weight:700;min-height:18px;color:#0f766e;margin-bottom:8px;"></div>
+        <div class="btn-row" style="gap:8px;">
+          <button id="btn-repair-tap" class="btn-success" style="flex:1;font-size:14px;padding:11px;">
+            Kerjakan Sekarang! (0%)
           </button>
+          ${
+            this.state.staffHired
+              ? `<button id="btn-repair-skip" class="btn-secondary" style="font-size:12.5px;padding:10px 12px;">Serahkan Kang Ujang</button>`
+              : ''
+          }
         </div>
       `
     );
-    const btn = document.getElementById('btn-repair-tap') as HTMLButtonElement | null;
+
+    const needle = document.getElementById('repair-needle') as HTMLElement | null;
     const bar = document.getElementById('repair-bar-fill') as HTMLElement | null;
-    btn?.addEventListener('click', () => {
-      taps += 1;
-      sfx.playClick();
-      if (bar) bar.style.width = `${Math.min(100, (taps / total) * 100)}%`;
-      if (btn) btn.textContent = `Ketuk Perbaiki (${taps} / ${total})`;
-      if (taps >= total) {
-        this.closeModal();
-        onDone();
+    const fb = document.getElementById('repair-feedback') as HTMLElement | null;
+    const btn = document.getElementById('btn-repair-tap') as HTMLButtonElement | null;
+    const skipBtn = document.getElementById('btn-repair-skip') as HTMLButtonElement | null;
+
+    const tick = (now: number) => {
+      if (finished || !this.modalOpen || !document.getElementById('repair-needle')) {
+        cleanup();
+        return;
       }
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      pos += dir * dt * 118;
+      if (pos >= 96) {
+        pos = 96;
+        dir = -1;
+      } else if (pos <= 4) {
+        pos = 4;
+        dir = 1;
+      }
+      if (needle) needle.style.left = `${pos.toFixed(1)}%`;
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+
+    const finishAction = (isPerfect: boolean) => {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      this.closeModal();
+      this.recordWeeklyProgress('repair_or_clean', 1);
+      if (isPerfect) {
+        this.state.money += 3_000;
+        this.clampRating(0.04);
+        this.logBankTx('Hemat Biaya Tukang (Kerja Rapi)', 3_000, 'lainnya');
+      }
+      onDone(isPerfect);
+    };
+
+    btn?.addEventListener('click', () => {
+      const inZone = pos >= 36 && pos <= 64;
+      if (inZone) {
+        progress += 50;
+        perfectHits += 1;
+        sfx.playCash();
+        if (fb) {
+          fb.style.color = '#15803d';
+          fb.textContent = 'PAS SEMPURNA! Kerja super rapi!';
+        }
+      } else {
+        progress += 34;
+        sfx.playClick();
+        if (fb) {
+          fb.style.color = '#b45309';
+          fb.textContent = 'Lumayan! Coba pas di zona hijau ya.';
+        }
+      }
+      const pct = Math.min(100, Math.round(progress));
+      if (bar) bar.style.width = `${pct}%`;
+      if (btn) btn.textContent = `Kerjakan Sekarang! (${pct}%)`;
+      if (progress >= 100) {
+        finishAction(perfectHits >= 2);
+      }
+    });
+
+    skipBtn?.addEventListener('click', () => {
+      sfx.playClick();
+      finishAction(false);
     });
   }
 
@@ -3491,6 +3999,26 @@ class JuraganKosGame {
         tone: 'danger',
         onSelect: () => {
           this.openFurnitureRepairModal(roomIndex, fId);
+        },
+      });
+    }
+
+    const dramaRoomIdx = this.state.rooms.indexOf(room);
+    const activeDramaHere =
+      this.state.activeDrama &&
+      !this.state.activeDrama.resolved &&
+      this.state.activeDrama.roomIndex === dramaRoomIdx
+        ? this.state.activeDrama
+        : null;
+    if (activeDramaHere) {
+      metaHtml += `<br/><b>💬 Drama Kos:</b> ${activeDramaHere.title} — ${activeDramaHere.desc}`;
+      choices.push({
+        label: `Selesaikan Drama: ${activeDramaHere.title}`,
+        sublabel: 'Mediasi sekarang biar suasana kos tetap rukun (+rating & review CariKos)',
+        tone: 'danger',
+        onSelect: () => {
+          this.dialogue.close();
+          this.openDramaMediation(room);
         },
       });
     }
@@ -7009,6 +7537,24 @@ class JuraganKosGame {
     this.state.day += 1;
     this.state.timeOfDay = 7.0;
     this.state.weather = Math.random() < 0.35 ? 'rain' : 'sunny';
+    this.ensureWeeklyChallenge();
+    this.updateSeasonEventOnNewDay(events);
+    this.maybeTriggerSocialDrama(events);
+    if (this.state.day % 3 === 0) {
+      const occForRev = this.state.rooms.filter((r) => r.tenant);
+      if (occForRev.length > 0) {
+        const pickR = occForRev[Math.floor(Math.random() * occForRev.length)];
+        const sat = pickR.tenant!.satisfaction ?? 80;
+        const stars = sat >= 85 ? 5 : sat >= 70 ? 4 : sat >= 50 ? 3 : 2;
+        const msg =
+          stars >= 5
+            ? `Kamar ${pickR.id} bersih, nyaman, dan Juragan ramah banget! Recommended di CariKos.`
+            : stars === 4
+              ? `Kosan enak & lokasi strategis, tinggal tambah fasilitas biar makin mantap.`
+              : `Lumayan oke, semoga fasilitas & respon perbaikannya bisa makin cepat ya.`;
+        this.addCariKosReview(pickR.tenant!.name, stars, msg, `Kamar ${pickR.id}`);
+      }
+    }
     if (this.state.weather === 'rain') {
       events.push('Hari ini turun hujan! Warga & anak kos di luar memakai payung.');
     }

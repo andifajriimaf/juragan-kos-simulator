@@ -452,7 +452,7 @@ class QuaterniusCharacterManager {
     if (this.ojolCache) return this.ojolCache;
     if (this.ojolLoading) return this.ojolLoading;
     const gltfLoader = new GLTFLoader();
-    this.ojolLoading = gltfLoader.loadAsync('./models/ojol.glb').then((gltf) => {
+    this.ojolLoading = gltfLoader.loadAsync('./models/smooth/ojol-smooth.glb').then((gltf) => {
       this.ojolCache = { scene: gltf.scene, clips: gltf.animations ?? [] };
       return this.ojolCache;
     });
@@ -484,31 +484,61 @@ class QuaterniusCharacterManager {
     cloned.position.set(-center.x * sc, baseClonedY, -center.z * sc);
     root.add(cloned);
 
-    const bThighL = cloned.getObjectByName('thigh.L') ?? null;
-    const bThighR = cloned.getObjectByName('thigh.R') ?? null;
-    const bShinL = cloned.getObjectByName('shin.L') ?? null;
-    const bShinR = cloned.getObjectByName('shin.R') ?? null;
-    const bArmL = cloned.getObjectByName('upper_arm.L') ?? null;
-    const bArmR = cloned.getObjectByName('upper_arm.R') ?? null;
+    const findBone = (...names: string[]) => {
+      for (const n of names) {
+        const found = cloned.getObjectByName(n);
+        if (found) return found;
+      }
+      return null;
+    };
+
+    const bThighL = findBone('thigh.L', 'LeftUpLeg', 'LeftLeg', 'mixamorigLeftUpLeg');
+    const bThighR = findBone('thigh.R', 'RightUpLeg', 'RightLeg', 'mixamorigRightUpLeg');
+    const bShinL = findBone('shin.L', 'LeftLowerLeg', 'LeftLeg', 'mixamorigLeftLeg');
+    const bShinR = findBone('shin.R', 'RightLowerLeg', 'RightLeg', 'mixamorigRightLeg');
+    const bArmL = findBone('upper_arm.L', 'LeftArm', 'mixamorigLeftArm');
+    const bArmR = findBone('upper_arm.R', 'RightArm', 'mixamorigRightArm');
+    const bForeL = findBone('forearm.L', 'LeftForearm', 'LeftForeArm', 'mixamorigLeftForeArm');
+    const bForeR = findBone('forearm.R', 'RightForearm', 'RightForeArm', 'mixamorigRightForeArm');
 
     const mixer = new THREE.AnimationMixer(cloned);
-    const clipIdle = bundle.clips.find((c) => /^idle/i.test(c.name)) ?? bundle.clips[0];
-    const clipWalk = bundle.clips.find((c) => /walk/i.test(c.name)) ?? clipIdle;
-    const clipAction =
-      bundle.clips.find((c) => /wave|lookphone|lookaround|talk|greet/i.test(c.name)) ?? clipIdle;
+    const explicitIdle = bundle.clips.find((c) => /^idle/i.test(c.name)) ?? null;
+    const clipWalk = bundle.clips.find((c) => /walk/i.test(c.name)) ?? null;
+    const explicitSpecial =
+      bundle.clips.find((c) => /wave|lookphone|lookaround|talk|greet/i.test(c.name)) ?? null;
 
-    const actIdle = clipIdle ? mixer.clipAction(clipIdle) : null;
+    const actIdle = explicitIdle ? mixer.clipAction(explicitIdle) : null;
     const actWalk = clipWalk ? mixer.clipAction(clipWalk) : null;
-    const actSpecial = clipAction ? mixer.clipAction(clipAction) : null;
+    const actSpecial = explicitSpecial ? mixer.clipAction(explicitSpecial) : null;
 
     let currentAct: THREE.AnimationAction | null = null;
     const switchAction = (next: THREE.AnimationAction | null, fade = 0.22) => {
-      if (!next || next === currentAct) return;
+      if (next === currentAct) {
+        if (next) next.paused = false;
+        return;
+      }
+      if (!next) {
+        if (currentAct) {
+          currentAct.fadeOut(fade);
+          currentAct = null;
+        }
+        return;
+      }
       next.reset().setEffectiveWeight(1).play();
+      next.paused = false;
       if (currentAct) currentAct.crossFadeTo(next, fade, false);
       currentAct = next;
     };
-    switchAction(actIdle, 0.01);
+    if (actIdle) {
+      switchAction(actIdle, 0.01);
+    } else if (actWalk) {
+      // Walk-only GLB: freeze smoothly at neutral standing pose until walking === true
+      actWalk.reset().setEffectiveWeight(1).play();
+      actWalk.time = 0;
+      actWalk.paused = true;
+      currentAct = actWalk;
+      mixer.update(0);
+    }
 
     const restThighLX = bThighL?.rotation.x ?? 0;
     const restThighRX = bThighR?.rotation.x ?? 0;
@@ -516,29 +546,56 @@ class QuaterniusCharacterManager {
     const restShinRX = bShinR?.rotation.x ?? 0;
     const restArmLX = bArmL?.rotation.x ?? 0;
     const restArmRX = bArmR?.rotation.x ?? 0;
+    const restForeLX = bForeL?.rotation.x ?? 0;
+    const restForeRX = bForeR?.rotation.x ?? 0;
 
     let walking = false;
     let sitting = false;
+    let carrying = false;
+    let hasUmbrella = false;
     let wasSitting = false;
+    let wasCarrying = false;
     let gestureTimer = 0;
+    let idleClock = Math.random() * Math.PI * 2;
     let umbrellaGroup: THREE.Group | null = null;
     let umbrellaCanopyMat: THREE.MeshStandardMaterial | null = null;
+
+    const applyWalkState = (w: boolean) => {
+      if (actIdle) {
+        switchAction(w ? actWalk : actIdle, 0.2);
+      } else if (actWalk) {
+        if (w) {
+          actWalk.paused = false;
+          actWalk.setEffectiveWeight(1);
+          if (!actWalk.isRunning()) actWalk.play();
+        } else {
+          actWalk.time = 0;
+          actWalk.paused = true;
+          mixer.update(0);
+        }
+      }
+    };
 
     const character: AnimatedFbxCharacter = {
       group: root,
       isWalking: false,
       isSitting: false,
       setWalking(w: boolean) {
+        if (walking === w) return;
         walking = w;
         character.isWalking = w;
-        if (gestureTimer <= 0) switchAction(w ? actWalk : actIdle);
+        if (gestureTimer <= 0) applyWalkState(w);
       },
       setSitting(s: boolean) {
         sitting = s;
         character.isSitting = s;
+        if (s) applyWalkState(false);
       },
-      setCarrying(_c: boolean) {},
+      setCarrying(c: boolean) {
+        carrying = c;
+      },
       setUmbrella(visible: boolean, canopyHex = 0x2563eb) {
+        hasUmbrella = visible;
         if (visible && !umbrellaGroup) {
           umbrellaGroup = new THREE.Group();
           const pole = new THREE.Mesh(
@@ -554,7 +611,8 @@ class QuaterniusCharacterManager {
           );
           canopy.position.y = 0.92;
           umbrellaGroup.add(canopy);
-          umbrellaGroup.position.set(0.32, 0.92, 0.14);
+          umbrellaGroup.position.set(0.28, 0.96, 0.16);
+          umbrellaGroup.rotation.z = 0.08;
           root.add(umbrellaGroup);
         }
         if (umbrellaGroup) {
@@ -565,23 +623,37 @@ class QuaterniusCharacterManager {
       setBuildAndHeight(_bodyBuild: number, _heightRatio: number) {},
       playGesture(_gesture: CharacterGesture, duration = 1.6) {
         gestureTimer = duration;
-        switchAction(actSpecial, 0.16);
+        if (actSpecial) switchAction(actSpecial, 0.16);
       },
       update(dt: number) {
+        idleClock += dt;
         if (gestureTimer > 0) {
           gestureTimer = Math.max(0, gestureTimer - dt);
           if (gestureTimer <= 0) {
-            switchAction(walking ? actWalk : actIdle, 0.22);
+            applyWalkState(walking && !sitting);
           }
         }
-        mixer.update(dt);
+        if (walking && !sitting) {
+          mixer.update(dt);
+        } else if (actIdle || (gestureTimer > 0 && actSpecial)) {
+          mixer.update(dt);
+        }
+
+        // Subtle natural breathing when standing idle (Walk-only GLBs never freeze stiff or walk in place!)
+        if (!walking && !sitting) {
+          const breathe = 1 + Math.sin(idleClock * 2.2) * 0.008;
+          cloned.scale.set(sc, sc * breathe, sc);
+        } else {
+          cloned.scale.setScalar(sc);
+        }
+
         if (sitting) {
           wasSitting = true;
           cloned.position.y = baseClonedY - 0.34;
           if (bThighL) bThighL.rotation.x = restThighLX - 1.25;
           if (bThighR) bThighR.rotation.x = restThighRX - 1.25;
-          if (bShinL) bShinL.rotation.x = restShinLX + 1.22;
-          if (bShinR) bShinR.rotation.x = restShinRX + 1.22;
+          if (bShinL && bShinL !== bThighL) bShinL.rotation.x = restShinLX + 1.22;
+          if (bShinR && bShinR !== bThighR) bShinR.rotation.x = restShinRX + 1.22;
           if (bArmL) bArmL.rotation.x = restArmLX - 0.55;
           if (bArmR) bArmR.rotation.x = restArmRX - 0.55;
         } else if (wasSitting) {
@@ -589,10 +661,35 @@ class QuaterniusCharacterManager {
           cloned.position.y = baseClonedY;
           if (bThighL) bThighL.rotation.x = restThighLX;
           if (bThighR) bThighR.rotation.x = restThighRX;
-          if (bShinL) bShinL.rotation.x = restShinLX;
-          if (bShinR) bShinR.rotation.x = restShinRX;
+          if (bShinL && bShinL !== bThighL) bShinL.rotation.x = restShinLX;
+          if (bShinR && bShinR !== bThighR) bShinR.rotation.x = restShinRX;
           if (bArmL) bArmL.rotation.x = restArmLX;
           if (bArmR) bArmR.rotation.x = restArmRX;
+        }
+
+        // Smooth arm pose when carrying package/laundry or holding umbrella or waving!
+        if (!sitting && carrying) {
+          wasCarrying = true;
+          if (bArmL) bArmL.rotation.x = restArmLX - 0.72;
+          if (bArmR) bArmR.rotation.x = restArmRX - 0.72;
+          if (bForeL) bForeL.rotation.x = restForeLX - 0.65;
+          if (bForeR) bForeR.rotation.x = restForeRX - 0.65;
+        } else if (!sitting && hasUmbrella) {
+          wasCarrying = true;
+          if (bArmR) bArmR.rotation.x = restArmRX - 0.78;
+          if (bForeR) bForeR.rotation.x = restForeRX - 0.58;
+        } else if (!sitting && gestureTimer > 0 && !actSpecial) {
+          wasCarrying = true;
+          if (bArmR) bArmR.rotation.x = restArmRX - 1.35 + Math.sin(idleClock * 11) * 0.22;
+          if (bForeR) bForeR.rotation.x = restForeRX - 0.5;
+        } else if (wasCarrying && !sitting) {
+          wasCarrying = false;
+          if (!walking) {
+            if (bArmL) bArmL.rotation.x = restArmLX;
+            if (bArmR) bArmR.rotation.x = restArmRX;
+            if (bForeL) bForeL.rotation.x = restForeLX;
+            if (bForeR) bForeR.rotation.x = restForeRX;
+          }
         }
       },
     };
