@@ -679,6 +679,20 @@ export class KosWorld {
     return Math.hypot(this.laundryStaffTargetX - pos.x, this.laundryStaffTargetZ - pos.z) <= 0.14;
   }
 
+  public despawnNightGuestImmediate() {
+    this.nightGuestReqId++;
+    this.nightGuestSpawning = false;
+    if (this.nightGuestRig) {
+      this.removeInteractable(this.nightGuestRig.group);
+      this.scene.remove(this.nightGuestRig.group);
+      this.nightGuestRig = null;
+    }
+    if (this.departingNightGuest) {
+      this.scene.remove(this.departingNightGuest.rig.group);
+      this.departingNightGuest = null;
+    }
+  }
+
   public isStaffNearNightGuest(): boolean {
     if (!this.staffRig || !this.staffRig.group.visible || !this.nightGuestRig) return false;
     const sp = this.staffRig.group.position;

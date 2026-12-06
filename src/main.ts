@@ -7550,8 +7550,35 @@ class JuraganKosGame {
     }
     if (this.state.nightGuest.active) {
       this.state.nightGuest.active = false;
+      this.world.despawnNightGuestImmediate();
       this.clampRating(-0.15, 'routine');
-      events.push('Tamu jam malam gak ditegur, tetangga komplain (−0,15★ Rating).');
+      const occRooms = this.state.rooms
+        .map((r, idx) => ({ r, idx }))
+        .filter((x) => Boolean(x.r.tenant));
+      if (occRooms.length > 0) {
+        const complainer = occRooms[Math.floor(Math.random() * occRooms.length)];
+        this.adjustTenantSatisfaction(complainer.r.tenant!, -6);
+        this.state.whatsappMessages ??= [];
+        this.state.whatsappMessages.push({
+          id: `wa_ng_${this.state.day}_${Date.now()}`,
+          roomIndex: complainer.idx,
+          roomId: complainer.r.id,
+          senderName: complainer.r.tenant!.name,
+          senderRole: complainer.r.tenant!.archetypeLabel || 'Anak Kos',
+          avatarUrl: this.portraitImageForTenant(complainer.r.tenant!),
+          day: this.state.day + 1,
+          timeLabel: '07.05',
+          text: `Juragan, semalam ada tamu lewat jam malam di teras kok nggak diusir? Berisik banget sampai subuh jadi susah tidur nih 😔`,
+          read: false,
+        });
+        this.addCariKosReview(
+          complainer.r.tenant!.name,
+          2,
+          'Semalam ada tamu jam malam dibiarkan di teras sampai pagi, agak berisik.',
+          'Ketertiban Malam'
+        );
+      }
+      events.push('Tamu jam malam tidak diusir semalam — paginya sudah pergi, tapi penghuni protes di WA & Rating turun (−0,15★).');
     }
 
     // Overnight: tenant picks up any package left at their door
