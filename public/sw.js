@@ -1,9 +1,12 @@
-const CACHE_NAME = 'juragan-kos-v68';
+const CACHE_NAME = 'juragan-kos-v69';
 const CORE_ASSETS = ['./', './index.html', './manifest.json', './icon-512.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(CORE_ASSETS).catch(() => {}))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -36,7 +39,10 @@ self.addEventListener('fetch', (event) => {
           .then((res) => {
             if (res && res.ok) {
               const copy = res.clone();
-              caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+              caches
+                .open(CACHE_NAME)
+                .then((c) => c.put(req, copy))
+                .catch(() => {});
             }
             return res;
           })
@@ -68,7 +74,10 @@ self.addEventListener('fetch', (event) => {
           clearTimeout(timer);
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+            caches
+              .open(CACHE_NAME)
+              .then((c) => c.put(req, copy))
+              .catch(() => {});
             if (!settled) {
               settled = true;
               resolve(res);

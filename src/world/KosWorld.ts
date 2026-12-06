@@ -5919,8 +5919,8 @@ export class KosWorld {
           stool.position.set(sx, 0.24, 1.75);
           g.add(stool);
         }
-        // Serve 3D Ramen bowls on the Warung counter (lightweight procedural bowls on mobile to save 7.3MB VRAM!)
-        if (this.isMobileGpu) {
+        // Serve lightweight procedural steaming ramen bowls on the Warung counter (removed 7.3MB ramen.glb!)
+        {
           const bowlMat = this.mat(0x1e293b, 0.35);
           const brothMat = this.mat(0xd97706, 0.3);
           for (const [rx, rz] of [
@@ -5933,28 +5933,6 @@ export class KosWorld {
             broth.position.set(rx, 1.08, rz);
             g.add(bowl, broth);
           }
-        } else {
-          new GLTFLoader().load('./models/props/ramen.glb', (gltf) => {
-            const tpl = gltf.scene;
-            const b = new THREE.Box3().setFromObject(tpl);
-            const sz = b.getSize(new THREE.Vector3());
-            const sc = 0.28 / Math.max(sz.x, sz.z, 0.01);
-            for (const [rx, rz] of [
-              [0.35, 1.0],
-              [0.88, 1.0],
-            ] as [number, number][]) {
-              const bowl = tpl.clone(true);
-              bowl.scale.setScalar(sc);
-              bowl.position.set(rx, 0.99, rz);
-              bowl.traverse((c) => {
-                if (c instanceof THREE.Mesh) {
-                  c.castShadow = true;
-                  c.receiveShadow = true;
-                }
-              });
-              g.add(bowl);
-            }
-          });
         }
       } else if (type === 'laundry') {
         // 3 hyper-detailed front-loading commercial washing machines placed tightly side-by-side along back wall!

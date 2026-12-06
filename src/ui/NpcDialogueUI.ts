@@ -70,10 +70,10 @@ export class NpcDialogueUI {
     }
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(27, 240 / 290, 0.1, 20);
-    // Tight close-up bust framing: shoulders + expressive face centered cleanly
-    this.camera.position.set(0.08, 1.54, 1.52);
-    this.camera.lookAt(0, 1.44, 0);
+    this.camera = new THREE.PerspectiveCamera(29, 240 / 290, 0.05, 20);
+    // Clean bust framing: full head, hair accessories, & shoulders centered without clipping
+    this.camera.position.set(0.08, 1.48, 1.82);
+    this.camera.lookAt(0, 1.38, 0);
 
     // Warm 3-point portrait studio lighting so the NPC looks vivid and lifelike
     const hemi = new THREE.HemisphereLight(0xfff7e6, 0x475569, 1.2);
@@ -178,6 +178,14 @@ export class NpcDialogueUI {
         rig.setWalking(false);
         this.scene.add(rig.group);
         this.activeRig = rig;
+        // Auto-frame portrait camera to the rig's actual top height so Ibu Kos & all GLBs never clip their face/head!
+        rig.group.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(rig.group);
+        if (Number.isFinite(box.max.y) && box.max.y > 0.8) {
+          const headY = Math.max(1.15, box.max.y - 0.22);
+          this.camera.position.set(0.08, headY + 0.06, 1.84);
+          this.camera.lookAt(0, headY - 0.02, 0);
+        }
       })
       .catch(() => {});
   }

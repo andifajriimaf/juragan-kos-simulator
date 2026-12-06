@@ -7,6 +7,15 @@ import {
   WallPaintId,
   YardDecorId,
 } from '../types';
+
+function escHtml(s: string): string {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 import {
   computeRoomRent,
   EXTERIOR_PAINT_CATALOG,
@@ -269,7 +278,7 @@ export class JuraganPhoneUI {
         ${guideHtml}
         <div class="phone-hero-widget">
           <div class="phone-hero-date">${cal.date} ${cal.monthName} · Hari ${st.day}</div>
-          <div class="phone-hero-kos">${st.kosName || 'Kos Berkah'}</div>
+          <div class="phone-hero-kos">${escHtml(st.kosName || 'Kos Berkah')}</div>
           <div class="phone-hero-bal">${formatRp(st.money)}</div>
         </div>
         <div class="phone-app-grid">
@@ -467,7 +476,7 @@ export class JuraganPhoneUI {
         </div>
         <div class="bill-card" style="background:linear-gradient(135deg,#eef2ff,#f5f3ff);border-color:#c4b5fd;">
           <div class="cal-detail-top">
-            <strong>${st.kosName || 'Kos Berkah'} vs ${rival.rivalKosName}</strong>
+            <strong>${escHtml(st.kosName || 'Kos Berkah')} vs ${escHtml(rival.rivalKosName)}</strong>
             <span class="cal-pill ${rival.isWinning ? 'event' : 'due'}">${rival.bought ? 'Diakuisisi!' : rival.isWinning ? 'Unggul!' : 'Tertinggal'}</span>
           </div>
           <div class="cal-detail-desc">

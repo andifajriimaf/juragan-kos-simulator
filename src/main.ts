@@ -1049,10 +1049,26 @@ class JuraganKosGame {
 
   private saveDebounceTimer: number | null = null;
 
+  private escHtml(s: string): string {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   private flushSaveNow() {
     if (this.saveDebounceTimer !== null) {
       window.clearTimeout(this.saveDebounceTimer);
       this.saveDebounceTimer = null;
+    }
+    // Mode Tes runs in-memory only so it NEVER overwrites the player's real progress save!
+    if (this.state.testMode) {
+      if (this.elPauseSaveNote) {
+        this.elPauseSaveNote.textContent = 'Mode Tes aktif · progres aslimu tetap aman (tidak tertimpa).';
+      }
+      return;
     }
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
@@ -1064,7 +1080,9 @@ class JuraganKosGame {
         this.elPauseSaveNote.textContent = `Tersimpan otomatis · terakhir pukul ${this.lastSavedClockText}. Dimuat lagi di tempat yang sama.`;
       }
     } catch {
-      // ignore storage quota errors
+      if (this.elPauseSaveNote) {
+        this.elPauseSaveNote.textContent = 'Peringatan: gagal menyimpan ke penyimpanan browser (kuota penuh).';
+      }
     }
   }
 
@@ -2515,16 +2533,8 @@ class JuraganKosGame {
   }
 
   private enterPhotoMode() {
-    const ids = ['hud-topbar', 'hud-bottom', 'hud-action-wrap', 'mobile-controls', 'hud-quest-card', 'hud-phone-btn'];
-    const hiddenEls: HTMLElement[] = [];
-    for (const id of ids) {
-      const el = document.getElementById(id);
-      if (el && el.style.display !== 'none') {
-        hiddenEls.push(el);
-        el.dataset.prevDisplay = el.style.display || '';
-        el.style.display = 'none';
-      }
-    }
+    document.body.classList.add('photo-mode');
+    document.getElementById('btn-exit-photo-mode')?.remove();
     const exitBtn = document.createElement('button');
     exitBtn.id = 'btn-exit-photo-mode';
     exitBtn.textContent = 'Keluar Mode Foto';
@@ -2532,9 +2542,7 @@ class JuraganKosGame {
       'position:fixed;bottom:18px;right:18px;z-index:9999;padding:10px 16px;border-radius:999px;border:none;background:rgba(15,23,42,0.82);color:#fff;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.35);';
     exitBtn.addEventListener('click', () => {
       sfx.playClick();
-      for (const el of hiddenEls) {
-        el.style.display = el.dataset.prevDisplay ?? '';
-      }
+      document.body.classList.remove('photo-mode');
       exitBtn.remove();
     });
     document.body.appendChild(exitBtn);
@@ -4709,7 +4717,7 @@ class JuraganKosGame {
         <div class="setting-row" style="margin-bottom:8px;">
           <div class="setting-top"><span>Nama Kos (Papan Depan &amp; Fasad)</span></div>
           <div style="display:flex; gap:8px; margin-top:6px;">
-            <input id="inp-kos-name" type="text" maxlength="18" value="${this.state.kosName || 'Kos Berkah'}" style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid #d6d3d1; font-weight:600;" />
+            <input id="inp-kos-name" type="text" maxlength="18" value="${this.escHtml(this.state.kosName || 'Kos Berkah')}" style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid #d6d3d1; font-weight:600;" />
             <button id="btn-save-kos-name" class="btn-primary">Simpan</button>
           </div>
         </div>
@@ -4883,9 +4891,42 @@ class JuraganKosGame {
         try {
           const text = await file.text();
           const parsed = JSON.parse(text) as GameState;
-          if (!parsed || typeof parsed.money !== 'number' || !Array.isArray(parsed.rooms)) {
+          if (
+            !parsed ||
+            typeof parsed !== 'object' ||
+            typeof parsed.money !== 'number' ||
+            !Number.isFinite(parsed.money) ||
+            !Array.isArray(parsed.rooms) ||
+            parsed.rooms.length === 0 ||
+            parsed.rooms.length > 24
+          ) {
             throw new Error('Format file save tidak valid');
           }
+          // Reject duplicate room IDs and sanitize/clamp imported fields against XSS & extreme values
+          const seenRoomIds = new Set<number>();
+          for (const r of parsed.rooms) {
+            if (!r || typeof r.id !== 'number' || !Number.isInteger(r.id) || seenRoomIds.has(r.id)) {
+              throw new Error('ID kamar tidak valid atau duplikat');
+            }
+            seenRoomIds.add(r.id);
+          }
+          parsed.money = Math.max(-50_000_000, Math.min(999_000_000, Math.round(parsed.money)));
+          parsed.day =
+            typeof parsed.day === 'number' && Number.isFinite(parsed.day)
+              ? Math.max(1, Math.min(9999, Math.floor(parsed.day)))
+              : 1;
+          parsed.rating =
+            typeof parsed.rating === 'number' && Number.isFinite(parsed.rating)
+              ? Math.max(1.0, Math.min(5.0, parsed.rating))
+              : 2.5;
+          parsed.kosName = String(parsed.kosName || 'Kos Berkah')
+            .replace(/[<>"'&]/g, '')
+            .trim()
+            .slice(0, 18) || 'Kos Berkah';
+          if (parsed.player && typeof parsed.player.name === 'string') {
+            parsed.player.name = parsed.player.name.replace(/[<>"'&]/g, '').trim().slice(0, 20) || 'Juragan';
+          }
+          parsed.testMode = false;
           localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
           const loaded = loadState();
           if (!loaded) throw new Error('Gagal memuat data save');
@@ -6313,7 +6354,7 @@ class JuraganKosGame {
       if (method === 'qris') {
         payHtml = `
           <div style="background:linear-gradient(135deg,#f0f9ff,#e0f2fe); border:2px solid #0284c7; border-radius:14px; padding:14px; text-align:center; margin-bottom:10px;">
-            <div style="font-weight:800; color:#0369a1; font-size:13px; letter-spacing:0.06em;">QRIS · ${(this.state.kosName || 'JURAGAN KOS').toUpperCase()} LAUNDRY</div>
+            <div style="font-weight:800; color:#0369a1; font-size:13px; letter-spacing:0.06em;">QRIS · ${this.escHtml((this.state.kosName || 'JURAGAN KOS').toUpperCase())} LAUNDRY</div>
             <div style="display:inline-grid; grid-template-columns:repeat(5,14px); gap:3px; background:#fff; padding:12px; border-radius:10px; border:2px solid #0f172a; margin:10px auto;">
               ${[1,1,1,0,1, 1,0,1,1,0, 1,1,0,1,1, 0,1,1,0,1, 1,0,1,1,1]
                 .map((c) => `<span style="width:14px;height:14px;border-radius:2px;background:${c ? '#0f172a' : '#f1f5f9'};display:block;"></span>`)
@@ -9502,7 +9543,7 @@ class JuraganKosGame {
     sp.epilogueSeen = true;
     sp.endingSeen = true;
     this.save();
-    const kosName = this.state.kosName || 'Kos Berkah';
+    const kosName = this.escHtml(this.state.kosName || 'Kos Berkah');
     const tenants = this.state.rooms.filter((r) => r.tenant).map((r) => r.tenant!);
     const avgSat = tenants.length
       ? Math.round(tenants.reduce((acc, t) => acc + (t.satisfaction ?? 80), 0) / tenants.length)

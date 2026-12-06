@@ -3510,6 +3510,17 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
   100% { transform: rotate(0deg); }
 }
 
+/* Mode Foto: hide all HUD & touch overlays cleanly via one body class */
+body.photo-mode #hud-topbar,
+body.photo-mode #hud-objective,
+body.photo-mode #hud-dock,
+body.photo-mode #touch-controls,
+body.photo-mode #interact-prompt,
+body.photo-mode #desktop-hints,
+body.photo-mode #toast-container {
+  display: none !important;
+}
+
 @media (orientation: portrait) and (pointer: coarse),
   (orientation: portrait) and (max-width: 900px) {
   #rotate-landscape-overlay {
