@@ -6308,6 +6308,17 @@ export class KosWorld {
           if (obj instanceof THREE.Mesh) {
             obj.castShadow = !this.isAndroidGpu;
             obj.receiveShadow = true;
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (const mat of mats) {
+              const std = mat as THREE.MeshStandardMaterial;
+              if (std && std.map) {
+                // Flip spanduk "PECEL LELE LAMONGAN" horizontally so it reads left-to-right from the road!
+                std.map.wrapS = THREE.RepeatWrapping;
+                std.map.repeat.x = -1;
+                std.map.offset.x = 1;
+                std.map.needsUpdate = true;
+              }
+            }
           }
         });
         g.add(model);
