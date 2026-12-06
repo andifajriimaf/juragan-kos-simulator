@@ -3536,6 +3536,24 @@ body.photo-mode #toast-container {
   }
 }
 
+/* Auto-landscape ala Mobile Legends: automatically rotate stage 90deg on portrait phones without any rotate popup */
+body.auto-landscape-rotated {
+  position: fixed !important;
+  top: 0 !important;
+  left: 100vw !important;
+  width: 100dvh !important;
+  height: 100vw !important;
+  transform: rotate(90deg);
+  transform-origin: top left;
+  overflow: hidden !important;
+}
+
+/* Sleep button locked/dimmed before 21:00 */
+#btn-sleep.sleep-locked {
+  opacity: 0.44;
+  filter: grayscale(0.55);
+}
+
 @media (orientation: portrait) and (pointer: coarse),
   (orientation: portrait) and (max-width: 900px) {
   #rotate-landscape-overlay {

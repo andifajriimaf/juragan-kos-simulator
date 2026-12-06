@@ -260,9 +260,15 @@ export class PlayerControls {
       if (joyKnob) joyKnob.style.transform = 'translate(-50%, -50%)';
     };
 
+    const mapTouch = (t: Touch) =>
+      document.body.classList.contains('auto-landscape-rotated')
+        ? { x: t.clientY, y: window.innerWidth - t.clientX, w: window.innerHeight }
+        : { x: t.clientX, y: t.clientY, w: window.innerWidth };
+
     const updateFloatingJoy = (touch: Touch) => {
-      let dx = touch.clientX - joyOriginX;
-      let dy = touch.clientY - joyOriginY;
+      const pt = mapTouch(touch);
+      let dx = pt.x - joyOriginX;
+      let dy = pt.y - joyOriginY;
       const dist = Math.hypot(dx, dy);
       if (!joyActivated) {
         if (dist < 7) return;
@@ -301,17 +307,18 @@ export class PlayerControls {
           return;
         }
         for (const t of Array.from(e.changedTouches)) {
-          const isLeftHalf = t.clientX < window.innerWidth * 0.48;
+          const pt = mapTouch(t);
+          const isLeftHalf = pt.x < pt.w * 0.48;
           if (isLeftHalf && this.joyTouchId === null) {
             this.joyTouchId = t.identifier;
-            joyOriginX = t.clientX;
-            joyOriginY = t.clientY;
+            joyOriginX = pt.x;
+            joyOriginY = pt.y;
             joyActivated = false;
             this.wasDragging = false;
           } else if (this.lookTouchId === null && t.identifier !== this.joyTouchId) {
             this.lookTouchId = t.identifier;
-            this.lastLookX = t.clientX;
-            this.lastLookY = t.clientY;
+            this.lastLookX = pt.x;
+            this.lastLookY = pt.y;
             touchDragDist = 0;
             this.wasDragging = false;
           }
@@ -338,10 +345,11 @@ export class PlayerControls {
             updateFloatingJoy(t);
             if (joyActivated) e.preventDefault();
           } else if (t.identifier === this.lookTouchId) {
-            const dx = t.clientX - this.lastLookX;
-            const dy = t.clientY - this.lastLookY;
-            this.lastLookX = t.clientX;
-            this.lastLookY = t.clientY;
+            const pt = mapTouch(t);
+            const dx = pt.x - this.lastLookX;
+            const dy = pt.y - this.lastLookY;
+            this.lastLookX = pt.x;
+            this.lastLookY = pt.y;
             touchDragDist += Math.hypot(dx, dy);
             if (touchDragDist > 5) {
               e.preventDefault();

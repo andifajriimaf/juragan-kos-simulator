@@ -215,4 +215,13 @@ export class NpcDialogueUI {
       this.rafId = 0;
     }
   }
+
+  public dispose() {
+    this.stopLoop();
+    if (this.renderer) {
+      this.renderer.dispose();
+      this.renderer.forceContextLoss();
+      this.renderer = null;
+    }
+  }
 }

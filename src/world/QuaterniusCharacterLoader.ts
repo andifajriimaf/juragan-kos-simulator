@@ -423,8 +423,6 @@ class QuaterniusCharacterManager {
     return p;
   }
 
-  private animeIbuKosCache: THREE.Group | null = null;
-  private animeIbuKosLoading: Promise<THREE.Group> | null = null;
   private pakBudiCache: THREE.Group | null = null;
   private pakBudiLoading: Promise<THREE.Group> | null = null;
   private pakRwCache: { scene: THREE.Group; clips: THREE.AnimationClip[] } | null = null;
@@ -1088,17 +1086,6 @@ class QuaterniusCharacterManager {
       },
     };
     return character;
-  }
-
-  private async loadAnimeIbuKos(): Promise<THREE.Group> {
-    if (this.animeIbuKosCache) return this.animeIbuKosCache;
-    if (this.animeIbuKosLoading) return this.animeIbuKosLoading;
-    const gltfLoader = new GLTFLoader();
-    this.animeIbuKosLoading = gltfLoader.loadAsync('./models/characters/ibu_kos_anime.glb').then((gltf) => {
-      this.animeIbuKosCache = gltf.scene;
-      return gltf.scene;
-    });
-    return this.animeIbuKosLoading;
   }
 
   private createAnimeIbuKos(source: THREE.Group, opts: QuaterniusCharOptions): AnimatedFbxCharacter {

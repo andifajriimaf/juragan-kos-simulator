@@ -1024,9 +1024,15 @@ class JuraganKosGame {
     }
 
     const syncViewportSize = () => {
+      const shouldAutoRotate = this.isMobileDevice && window.innerHeight > window.innerWidth;
+      document.body.classList.toggle('auto-landscape-rotated', shouldAutoRotate);
       const container = document.getElementById('game-container') || document.body;
-      const w = Math.max(1, container.clientWidth || window.innerWidth);
-      const h = Math.max(1, container.clientHeight || window.innerHeight);
+      const w = shouldAutoRotate
+        ? Math.max(1, window.innerHeight)
+        : Math.max(1, container.clientWidth || window.innerWidth);
+      const h = shouldAutoRotate
+        ? Math.max(1, window.innerWidth)
+        : Math.max(1, container.clientHeight || window.innerHeight);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderer.setPixelRatio(calcPixelRatio(w, h));
@@ -1044,9 +1050,18 @@ class JuraganKosGame {
       new ResizeObserver(syncViewportSize).observe(canvasHost);
     }
 
-    window.addEventListener('pagehide', () => this.flushSaveNow());
+    window.addEventListener('pagehide', () => {
+      this.flushSaveNow();
+      this.dialogue.dispose();
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.flushSaveNow();
+    });
+    window.addEventListener('error', (ev) => {
+      if (ev?.message) this.toast(`Gangguan ringan terdeteksi (${String(ev.message).slice(0, 60)}).`, 'warn');
+    });
+    window.addEventListener('unhandledrejection', () => {
+      this.toast('Terjadi gangguan jaringan/memori ringan — game tetap lanjut.', 'warn');
     });
     this.animate();
   }
@@ -1618,8 +1633,20 @@ class JuraganKosGame {
       this.elStartOverlay.classList.add('hidden');
       this.controls.showTouchControlsIfMobile();
       sfx.startBgm();
-      const orient = screen.orientation as unknown as { lock?: (m: string) => Promise<void> };
-      orient?.lock?.('landscape').catch(() => {});
+      const lockLandscapeNow = () => {
+        const docEl = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
+        const reqFs = docEl.requestFullscreen?.bind(docEl) ?? docEl.webkitRequestFullscreen?.bind(docEl);
+        const tryOrient = () => {
+          const orient = screen.orientation as unknown as { lock?: (m: string) => Promise<void> };
+          orient?.lock?.('landscape').catch(() => {});
+        };
+        if (this.isMobileDevice && reqFs && !document.fullscreenElement) {
+          Promise.resolve(reqFs()).then(tryOrient).catch(tryOrient);
+        } else {
+          tryOrient();
+        }
+      };
+      lockLandscapeNow();
       const sp = ensureStoryProgress(this.state);
       if (!sp.prologueSeen) {
         this.startIntroCutscene();
@@ -1765,6 +1792,15 @@ class JuraganKosGame {
 
     document.getElementById('btn-sleep')!.addEventListener('click', () => {
       sfx.playClick();
+      const canSleepNow =
+        this.state.timeOfDay >= 21 ||
+        this.state.timeOfDay < 5 ||
+        (this.state.energy ?? 100) <= 0 ||
+        Boolean(this.state.testMode);
+      if (!canSleepNow) {
+        this.toast('Belum malam — tombol Tidur aktif mulai jam 21.00 (atau saat Energi 0%).', 'warn');
+        return;
+      }
       this.startSleepSequence();
     });
 
@@ -1810,9 +1846,18 @@ class JuraganKosGame {
       this.closePauseMenu();
     });
     document.getElementById('btn-pause-save')?.addEventListener('click', () => {
+      if (this.state.testMode) {
+        sfx.playClick();
+        this.toast('Mode Tes aktif — progres tes tidak menimpa save asli.', 'warn');
+        return;
+      }
       sfx.playCash();
       this.save();
       this.toast(`Progres disimpan (${this.lastSavedClockText || 'barusan'})!`);
+    });
+    document.getElementById('btn-pause-exit-test')?.addEventListener('click', () => {
+      sfx.playClick();
+      window.location.reload();
     });
     document.getElementById('btn-pause-guide')?.addEventListener('click', () => {
       sfx.playClick();
@@ -1852,10 +1897,16 @@ class JuraganKosGame {
 
       if (this.controls.cameraMode === 'isometric') {
         const rect = this.renderer.domElement.getBoundingClientRect();
-        const ndc = new THREE.Vector2(
-          ((e.clientX - rect.left) / rect.width) * 2 - 1,
-          -((e.clientY - rect.top) / rect.height) * 2 + 1
-        );
+        const isRot = document.body.classList.contains('auto-landscape-rotated');
+        const ndc = isRot
+          ? new THREE.Vector2(
+              ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1,
+              ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1
+            )
+          : new THREE.Vector2(
+              ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+              -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1
+            );
         this.raycaster.setFromCamera(ndc, this.camera);
         this.raycaster.far = 45;
 
@@ -8793,11 +8844,19 @@ class JuraganKosGame {
       hudObjEl.style.cursor = 'pointer';
       hudObjEl.classList.toggle('obj-ready', chapReady);
     }
-    const sleepRemind = this.state.timeOfDay >= 21;
+    const canSleepNow =
+      this.state.timeOfDay >= 21 ||
+      this.state.timeOfDay < 5 ||
+      (this.state.energy ?? 100) <= 0 ||
+      Boolean(this.state.testMode);
+    const sleepRemind = this.state.timeOfDay >= 21 || this.state.timeOfDay < 5;
     const sleepBtnEl = this.elSleepBtn;
-    if (sleepBtnEl && sleepRemind !== this.hudCache.sleepRemind) {
-      this.hudCache.sleepRemind = sleepRemind;
-      sleepBtnEl.classList.toggle('sleep-remind', sleepRemind);
+    if (sleepBtnEl) {
+      sleepBtnEl.classList.toggle('sleep-locked', !canSleepNow);
+      if (sleepRemind !== this.hudCache.sleepRemind) {
+        this.hudCache.sleepRemind = sleepRemind;
+        sleepBtnEl.classList.toggle('sleep-remind', sleepRemind);
+      }
     }
 
     const readyArcRoom = this.state.rooms.find(
@@ -9217,9 +9276,12 @@ class JuraganKosGame {
     if (elDay) elDay.textContent = `Hari ${this.state.day}`;
     if (elLvl) elLvl.textContent = `Lv.${getCurrentPlayerLevel(this.state)} · ★${this.state.rating.toFixed(1)}`;
     if (elMoney) elMoney.textContent = formatRupiah(this.state.money);
-    this.elPauseSaveNote.textContent = this.lastSavedClockText
-      ? `Tersimpan otomatis · terakhir pukul ${this.lastSavedClockText}. Dimuat lagi di tempat yang sama.`
-      : 'Tersimpan otomatis · Dimuat lagi di tempat yang sama.';
+    this.elPauseSaveNote.textContent = this.state.testMode
+      ? 'Mode Tes aktif — progres tes hanya di memori & tidak menimpa save asli.'
+      : this.lastSavedClockText
+        ? `Tersimpan otomatis · terakhir pukul ${this.lastSavedClockText}. Dimuat lagi di tempat yang sama.`
+        : 'Tersimpan otomatis · Dimuat lagi di tempat yang sama.';
+    document.getElementById('btn-pause-exit-test')?.classList.toggle('hidden', !this.state.testMode);
     this.elPauseOverlay.classList.remove('hidden');
   }
 

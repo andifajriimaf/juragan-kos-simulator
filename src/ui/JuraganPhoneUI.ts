@@ -673,7 +673,7 @@ export class JuraganPhoneUI {
         actionHtml += `
           <div class="wa-action-card">
             <div class="wa-action-title">${isLate ? 'Sewa Menunggak!' : 'Sewa Jatuh Tempo'}</div>
-            <div class="wa-action-sub">Kirim penagihan lewat WA agar ${room.tenant.name} langsung transfer ke m-Banking.</div>
+            <div class="wa-action-sub">Kirim penagihan lewat WA agar ${escHtml(room.tenant.name)} langsung transfer ke m-Banking.</div>
             <button id="wa-btn-chase-rent" class="phone-btn-primary">${
               isLate ? 'Tagih Ulang Tunggakan via WA' : 'Tagih Sewa via WA (Transfer Bank)'
             }</button>
@@ -687,23 +687,23 @@ export class JuraganPhoneUI {
             ? `
               ${
                 m.replyText
-                  ? `<div class="wa-bubble outgoing"><div class="wa-bubble-text">${m.replyText}</div><div class="wa-bubble-time">Juragan ✓✓</div></div>`
+                  ? `<div class="wa-bubble outgoing"><div class="wa-bubble-text">${escHtml(m.replyText)}</div><div class="wa-bubble-time">Juragan ✓✓</div></div>`
                   : ''
               }
               ${
                 m.text
-                  ? `<div class="wa-bubble incoming"><div class="wa-bubble-text">${m.text}</div><div class="wa-bubble-time">Hari ${m.day} · ${m.timeLabel}</div></div>`
+                  ? `<div class="wa-bubble incoming"><div class="wa-bubble-text">${escHtml(m.text)}</div><div class="wa-bubble-time">Hari ${m.day} · ${escHtml(m.timeLabel)}</div></div>`
                   : ''
               }
             `
             : `
               <div class="wa-bubble incoming">
-                <div class="wa-bubble-text">${m.text}</div>
-                <div class="wa-bubble-time">Hari ${m.day} · ${m.timeLabel}</div>
+                <div class="wa-bubble-text">${escHtml(m.text)}</div>
+                <div class="wa-bubble-time">Hari ${m.day} · ${escHtml(m.timeLabel)}</div>
               </div>
               ${
                 m.replyText
-                  ? `<div class="wa-bubble outgoing"><div class="wa-bubble-text">${m.replyText}</div><div class="wa-bubble-time">Juragan ✓✓</div></div>`
+                  ? `<div class="wa-bubble outgoing"><div class="wa-bubble-text">${escHtml(m.replyText)}</div><div class="wa-bubble-time">Juragan ✓✓</div></div>`
                   : ''
               }
             `
@@ -720,10 +720,10 @@ export class JuraganPhoneUI {
       this.screenEl.innerHTML = `
         <div class="phone-app-header wa-header">
           <button id="wa-back" class="phone-back-btn">←</button>
-          <img class="wa-avatar-sm" src="${avatarSrc}" alt="${latest.senderName}" />
+          <img class="wa-avatar-sm" src="${avatarSrc}" alt="${escHtml(latest.senderName)}" />
           <div>
-            <div class="wa-chat-name">${latest.senderName}</div>
-            <div class="wa-chat-sub">${latest.roomId > 0 ? `Kamar ${latest.roomId} · ` : ''}${latest.senderRole}</div>
+            <div class="wa-chat-name">${escHtml(latest.senderName)}</div>
+            <div class="wa-chat-sub">${latest.roomId > 0 ? `Kamar ${latest.roomId} · ` : ''}${escHtml(latest.senderRole)}</div>
           </div>
         </div>
         <div class="wa-thread" id="wa-thread-scroll">
@@ -1078,7 +1078,7 @@ export class JuraganPhoneUI {
           <div class="bill-card">
             <div class="bill-card-top">
               <div>
-                <div class="bill-room">Kamar ${r.id} · ${t.name}</div>
+                <div class="bill-room">Kamar ${r.id} · ${escHtml(t.name)}</div>
                 <div class="bill-meta">${itemCount} barang terpasang · ${formatRp(rent)}/bulan</div>
               </div>
               ${statusBadge}
