@@ -408,7 +408,6 @@ class JuraganKosGame {
   private elPhase = document.getElementById('hud-phase-badge')!;
   private elRating = document.getElementById('hud-rating-val')!;
   private elObj = document.getElementById('obj-text')!;
-  private elCrosshair = document.getElementById('crosshair')!;
   private elPrompt = document.getElementById('interact-prompt')!;
   private elPromptLabel = document.getElementById('interact-label')!;
   private elTouchInteract = document.getElementById('touch-interact-btn')!;
@@ -9217,7 +9216,7 @@ class JuraganKosGame {
       hairColor: 0x1c1917,
       shirtColor: 0x7f1d1d,
       pantsColor: 0x0f172a,
-      customGlbUrl: './models/smooth/karyawan-smooth.glb',
+      customGlbUrl: './models/smooth/karyawan.glb',
     };
     const finishStage = (nextStage: number, ratingDelta: number, satDelta: number, toastMsg: string) => {
       sp.rivalSomadStage = nextStage;
@@ -9785,7 +9784,6 @@ class JuraganKosGame {
 
   private updateRaycast() {
     const isIso = this.controls.cameraMode === 'isometric';
-    this.elCrosshair.classList.toggle('hidden', isIso || !this.started || this.modalOpen);
 
     if (!this.started || this.modalOpen) {
       this.currentTarget = null;

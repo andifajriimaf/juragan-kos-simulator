@@ -4690,7 +4690,7 @@ export class KosWorld {
           pantsColor: 0x0f172a,
           bodyBuild: 60,
           heightRatio: 54,
-          customGlbUrl: './models/smooth/karyawan-smooth.glb',
+          customGlbUrl: './models/smooth/karyawan.glb',
           customGlbHeight: 1.74,
         })
         .then((rig) => {
@@ -7325,10 +7325,10 @@ export class KosWorld {
     riderGroup.name = 'BikeRider';
     const isOjolBike = helmetColor === 0x16a34a;
     const riderPool = [
-      './models/smooth/mahasiswa-smooth.glb',
-      './models/smooth/pekerja-smooth.glb',
-      './models/smooth/atlet-smooth.glb',
-      './models/smooth/karyawan-smooth.glb',
+      './models/smooth/mahasiswa.glb',
+      './models/smooth/pekerja.glb',
+      './models/smooth/atlet.glb',
+      './models/smooth/karyawan.glb',
     ];
     const riderGlbUrl = isOjolBike
       ? './models/smooth/ojol-smooth.glb'
