@@ -4,7 +4,7 @@
   "description": "Game simulasi 3D mengelola dan mengembangkan kos Indonesia dari kos kumuh menjadi juragan properti sukses.",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#1e293b",
   "theme_color": "#ea580c",

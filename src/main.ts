@@ -1660,6 +1660,20 @@ class JuraganKosGame {
   }
 
   private bindUI() {
+    const lockLandscapeNow = () => {
+      if (!this.isMobileDevice) return;
+      const docEl = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
+      const reqFs = docEl.requestFullscreen?.bind(docEl) ?? docEl.webkitRequestFullscreen?.bind(docEl);
+      const tryOrient = () => {
+        const orient = screen.orientation as unknown as { lock?: (m: string) => Promise<void> };
+        orient?.lock?.('landscape').catch(() => {});
+      };
+      if (reqFs && !document.fullscreenElement) {
+        Promise.resolve(reqFs()).then(tryOrient).catch(tryOrient);
+      } else {
+        tryOrient();
+      }
+    };
     const enterGame = () => {
       document.body.classList.remove('on-title-screen');
       this.started = true;
@@ -1667,19 +1681,6 @@ class JuraganKosGame {
       this.elStartOverlay.classList.add('hidden');
       this.controls.showTouchControlsIfMobile();
       sfx.startBgm();
-      const lockLandscapeNow = () => {
-        const docEl = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
-        const reqFs = docEl.requestFullscreen?.bind(docEl) ?? docEl.webkitRequestFullscreen?.bind(docEl);
-        const tryOrient = () => {
-          const orient = screen.orientation as unknown as { lock?: (m: string) => Promise<void> };
-          orient?.lock?.('landscape').catch(() => {});
-        };
-        if (this.isMobileDevice && reqFs && !document.fullscreenElement) {
-          Promise.resolve(reqFs()).then(tryOrient).catch(tryOrient);
-        } else {
-          tryOrient();
-        }
-      };
       lockLandscapeNow();
       const sp = ensureStoryProgress(this.state);
       if (!sp.prologueSeen) {
@@ -1759,6 +1760,7 @@ class JuraganKosGame {
     });
 
     document.getElementById('btn-play')!.addEventListener('click', () => {
+      lockLandscapeNow();
       sfx.playClick();
       if (this.hasExistingSave) {
         enterGame();
@@ -1777,6 +1779,7 @@ class JuraganKosGame {
     });
 
     document.getElementById('btn-sandbox-start')!.addEventListener('click', () => {
+      lockLandscapeNow();
       sfx.playCash();
       if (!this.hasExistingSave) {
         this.world.setPlayerAppearance(this.state.player);
@@ -1787,6 +1790,7 @@ class JuraganKosGame {
     });
 
     document.getElementById('btn-reset-save')!.addEventListener('click', () => {
+      lockLandscapeNow();
       sfx.playClick();
       localStorage.removeItem(SAVE_KEY);
       localStorage.removeItem('juragan_kos_hud_tour_v2');
