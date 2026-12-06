@@ -7333,6 +7333,8 @@ export class KosWorld {
     const riderGlbUrl = isOjolBike
       ? './models/smooth/ojol-smooth.glb'
       : riderPool[Math.abs(helmetColor) % riderPool.length];
+    // Keep bike hidden until its 3D GLB rider is seated on it (no riderless ghost bikes ever!)
+    bike.visible = false;
     quaterniusChars
       .createAsync({
         gender: 'male',
@@ -7344,18 +7346,25 @@ export class KosWorld {
         pantsColor: 0x1e293b,
         isOjol: isOjolBike,
         customGlbUrl: isOjolBike ? undefined : riderGlbUrl,
-        customGlbHeight: 1.66,
+        customGlbHeight: 1.68,
       })
       .then((rig) => {
         rig.setWalking(false);
         rig.setSitting(true);
         rig.update(0.016);
-        rig.group.position.set(-0.2, 0.42, 0);
+        rig.group.traverse((obj) => {
+          obj.frustumCulled = false;
+        });
+        rig.group.position.set(-0.22, 0.56, 0);
         rig.group.rotation.y = Math.PI / 2;
         rig.group.rotation.z = -0.14;
         riderGroup.add(rig.group);
+        bike.visible = true;
       })
-      .catch(() => {});
+      .catch(() => {
+        // Keep riderless bike hidden if GLB fails to load
+        bike.visible = false;
+      });
     bike.add(riderGroup);
 
     return { group: bike, wheels };
@@ -8378,7 +8387,9 @@ export class KosWorld {
     selfObj: THREE.Object3D,
     pos: THREE.Vector3,
     goalDx: number,
-    goalDz: number
+    goalDz: number,
+    state?: GameState,
+    skipBench = false
   ): { dirX: number; dirZ: number } {
     const len = Math.hypot(goalDx, goalDz);
     if (len < 0.001) return { dirX: 0, dirZ: 0 };
@@ -8409,6 +8420,52 @@ export class KosWorld {
         }
       }
     }
+    // Steer NPCs smoothly around static ground-floor props (benches, chairs, ponds, gazebo, pillars, warung) so they curve around instead of walking in place!
+    if (state && pos.y < 1.8) {
+      const lookX = pos.x + fx * 0.85;
+      const lookZ = pos.z + fz * 0.85;
+      for (let i = 0; i < this.colliders.length; i++) {
+        const c = this.colliders[i];
+        if (c.floor === 2 || c.maxZ < -2.75) continue;
+        if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
+        if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
+        if (c.requireTaman && (!state.upgrades.taman_mewah || state.upgrades.kolam_mewah)) continue;
+        if (c.requireKolamMewah && !state.upgrades.kolam_mewah) continue;
+        if (c.requireNoKolamMewah && state.upgrades.kolam_mewah) continue;
+        if (c.requireLaundry && state.sideBusiness !== 'laundry') continue;
+        if (c.isLaundryDoor && state.laundry?.doorOpen) continue;
+        if (skipBench && c.minZ >= 3.5 && c.maxZ <= 4.7 && c.minX >= -5.5 && c.maxX <= -3.1) continue;
+
+        const clX = Math.max(c.minX, Math.min(lookX, c.maxX));
+        const clZ = Math.max(c.minZ, Math.min(lookZ, c.maxZ));
+        const ld = Math.hypot(lookX - clX, lookZ - clZ);
+        const curClX = Math.max(c.minX, Math.min(pos.x, c.maxX));
+        const curClZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
+        const cd = Math.hypot(pos.x - curClX, pos.z - curClZ);
+
+        if (ld < 0.58 || cd < 0.62) {
+          const cx = (c.minX + c.maxX) * 0.5;
+          const cz = (c.minZ + c.maxZ) * 0.5;
+          const ox = cx - pos.x;
+          const oz = cz - pos.z;
+          const od = Math.hypot(ox, oz) || 1;
+          const outX = -ox / od;
+          const outZ = -oz / od;
+          // Pick whichever tangent (CW or CCW) aligns with intended travel direction so NPC glides cleanly around the bench/prop!
+          const t1x = -outZ;
+          const t1z = outX;
+          const t2x = outZ;
+          const t2z = -outX;
+          const useT1 = t1x * fx + t1z * fz >= t2x * fx + t2z * fz;
+          const tanX = useT1 ? t1x : t2x;
+          const tanZ = useT1 ? t1z : t2z;
+          const urgency = cd < 0.48 ? 2.4 : 1.45;
+          steerX += tanX * urgency + outX * (cd < 0.46 ? 1.15 : 0.45);
+          steerZ += tanZ * urgency + outZ * (cd < 0.46 ? 1.15 : 0.45);
+        }
+      }
+    }
+
     // Steer NPCs smoothly around the central luxury koi pond without stuttering (tangent matches travel direction!)
     if (this.kolamMewahGroup.visible && pos.y < 1.8) {
       const px = 7.45 - pos.x;
@@ -8890,7 +8947,7 @@ export class KosWorld {
               const step = Math.min(dist3, speed * dt);
               const horiz = Math.hypot(dx, dz);
               if (horiz > 0.04) {
-                const { dirX, dirZ } = this.steerAroundActors(rv.tenantRig.group, pos, dx, dz);
+                const { dirX, dirZ } = this.steerAroundActors(rv.tenantRig.group, pos, dx, dz, state, Boolean(roam.benchSeat));
                 const horizStep = (horiz / dist3) * step;
                 pos.x += dirX * horizStep;
                 pos.z += dirZ * horizStep;
@@ -9253,7 +9310,7 @@ export class KosWorld {
         const speed = chasingGuest ? 2.25 : 1.28;
         const isMoving = !waiting && dStaff > 0.18;
         if (isMoving) {
-          const { dirX, dirZ } = this.steerAroundActors(this.staffRig.group, sp, dx, dz);
+          const { dirX, dirZ } = this.steerAroundActors(this.staffRig.group, sp, dx, dz, state, false);
           const blend = Math.min(1, dt * 6.5);
           this.staffDirX += (dirX - this.staffDirX) * blend;
           this.staffDirZ += (dirZ - this.staffDirZ) * blend;
@@ -9347,7 +9404,7 @@ export class KosWorld {
           }
         } else {
           const step = Math.min(dist, dt * 2.15);
-          const { dirX, dirZ } = this.steerAroundActors(pr.group, pos, dx, dz);
+          const { dirX, dirZ } = this.steerAroundActors(pr.group, pos, dx, dz, state, false);
           pos.x += dirX * step;
           pos.z += dirZ * step;
           pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
@@ -9387,7 +9444,7 @@ export class KosWorld {
         const step = Math.min(dist, dt * 2.25);
         const horiz = Math.hypot(dx, dz);
         if (horiz > 0.05) {
-          const { dirX, dirZ } = this.steerAroundActors(mt.rig.group, pos, dx, dz);
+          const { dirX, dirZ } = this.steerAroundActors(mt.rig.group, pos, dx, dz, state, false);
           const horizStep = (horiz / dist) * step;
           pos.x += dirX * horizStep;
           pos.z += dirZ * horizStep;
@@ -9420,7 +9477,7 @@ export class KosWorld {
         }
       } else {
         const step = Math.min(dist, dt * 2.1);
-        const { dirX, dirZ } = this.steerAroundActors(dp.rig.group, pos, dx, dz);
+        const { dirX, dirZ } = this.steerAroundActors(dp.rig.group, pos, dx, dz, state, false);
         pos.x += dirX * step;
         pos.z += dirZ * step;
         pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
