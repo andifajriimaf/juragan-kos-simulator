@@ -1,0 +1,202 @@
+import * as THREE from 'three';
+import {
+  AnimatedFbxCharacter,
+  quaterniusChars,
+  QuaterniusCharOptions,
+} from '../world/QuaterniusCharacterLoader';
+
+export interface DialogueChoice {
+  label: string;
+  sublabel?: string;
+  tone?: 'default' | 'primary' | 'success' | 'danger';
+  disabled?: boolean;
+  onSelect: () => void;
+}
+
+export interface DialogueOpenConfig {
+  speakerName: string;
+  speakerRole?: string;
+  text: string;
+  metaHtml?: string;
+  portrait: QuaterniusCharOptions;
+  portraitImage?: string;
+  choices: DialogueChoice[];
+  onClose?: () => void;
+}
+
+export class NpcDialogueUI {
+  private rootEl: HTMLElement;
+  private portraitCanvas: HTMLCanvasElement;
+  private portraitImg: HTMLImageElement;
+  private nameplateEl: HTMLElement;
+  private roleEl: HTMLElement;
+  private textEl: HTMLElement;
+  private metaEl: HTMLElement;
+  private choicesEl: HTMLElement;
+
+  private renderer: THREE.WebGLRenderer | null = null;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private activeRig: AnimatedFbxCharacter | null = null;
+  private loadSeq = 0;
+  private rafId = 0;
+  private clock = new THREE.Clock();
+  private isOpen = false;
+  private onCloseCb: (() => void) | null = null;
+
+  constructor() {
+    this.rootEl = document.getElementById('rpg-dialogue-overlay')!;
+    this.portraitCanvas = document.getElementById('rpg-portrait-canvas') as HTMLCanvasElement;
+    this.portraitImg = document.getElementById('rpg-portrait-img') as HTMLImageElement;
+    this.nameplateEl = document.getElementById('rpg-speaker-name')!;
+    this.roleEl = document.getElementById('rpg-speaker-role')!;
+    this.textEl = document.getElementById('rpg-dialogue-text')!;
+    this.metaEl = document.getElementById('rpg-dialogue-meta')!;
+    this.choicesEl = document.getElementById('rpg-dialogue-choices')!;
+
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: this.portraitCanvas,
+        alpha: true,
+        antialias: true,
+      });
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      this.renderer.setSize(240, 290, false);
+      this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = 1.18;
+    } catch {
+      this.renderer = null;
+    }
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(27, 240 / 290, 0.1, 20);
+    // Tight close-up bust framing: shoulders + expressive face centered cleanly
+    this.camera.position.set(0.08, 1.54, 1.52);
+    this.camera.lookAt(0, 1.44, 0);
+
+    // Warm 3-point portrait studio lighting so the NPC looks vivid and lifelike
+    const hemi = new THREE.HemisphereLight(0xfff7e6, 0x475569, 1.2);
+    this.scene.add(hemi);
+    const key = new THREE.DirectionalLight(0xfff1d6, 1.85);
+    key.position.set(1.6, 2.6, 2.2);
+    this.scene.add(key);
+    const rim = new THREE.DirectionalLight(0xfbbf24, 1.0);
+    rim.position.set(-1.8, 2.1, -1.6);
+    this.scene.add(rim);
+
+    document.getElementById('rpg-dialogue-close')?.addEventListener('click', () => {
+      this.close();
+    });
+  }
+
+  public get visible(): boolean {
+    return this.isOpen;
+  }
+
+  public open(cfg: DialogueOpenConfig) {
+    this.isOpen = true;
+    this.onCloseCb = cfg.onClose ?? null;
+    this.nameplateEl.textContent = cfg.speakerName;
+    if (cfg.speakerRole) {
+      this.roleEl.textContent = cfg.speakerRole;
+      this.roleEl.classList.remove('hidden');
+    } else {
+      this.roleEl.classList.add('hidden');
+    }
+    this.textEl.textContent = cfg.text;
+
+    if (cfg.metaHtml) {
+      this.metaEl.innerHTML = cfg.metaHtml;
+      this.metaEl.classList.remove('hidden');
+    } else {
+      this.metaEl.innerHTML = '';
+      this.metaEl.classList.add('hidden');
+    }
+
+    this.choicesEl.innerHTML = '';
+    cfg.choices.forEach((choice) => {
+      const btn = document.createElement('button');
+      btn.className = `rpg-choice-btn tone-${choice.tone ?? 'default'}`;
+      if (choice.disabled) btn.disabled = true;
+      btn.innerHTML = `
+        <span class="rpg-choice-arrow">▸</span>
+        <span class="rpg-choice-body">
+          <span class="rpg-choice-label">${choice.label}</span>
+          ${choice.sublabel ? `<span class="rpg-choice-sub">${choice.sublabel}</span>` : ''}
+        </span>
+      `;
+      btn.addEventListener('click', () => {
+        if (!choice.disabled) {
+          choice.onSelect();
+        }
+      });
+      this.choicesEl.appendChild(btn);
+    });
+
+    this.rootEl.classList.remove('hidden');
+    if (cfg.portraitImage) {
+      this.portraitImg.src = cfg.portraitImage;
+      this.portraitImg.classList.remove('hidden');
+      this.portraitCanvas.classList.add('hidden');
+      this.stopLoop();
+    } else {
+      this.portraitImg.classList.add('hidden');
+      this.portraitCanvas.classList.remove('hidden');
+      this.loadPortrait(cfg.portrait);
+      this.startLoop();
+    }
+  }
+
+  public close(silent = false) {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+    this.rootEl.classList.add('hidden');
+    this.stopLoop();
+    const cb = this.onCloseCb;
+    this.onCloseCb = null;
+    if (!silent) cb?.();
+  }
+
+  private loadPortrait(opts: QuaterniusCharOptions) {
+    const seq = ++this.loadSeq;
+    quaterniusChars
+      .createAsync(opts)
+      .then((rig) => {
+        if (seq !== this.loadSeq) return;
+        if (this.activeRig) {
+          this.scene.remove(this.activeRig.group);
+        }
+        rig.group.position.set(0, 0, 0);
+        // Angle slightly toward the dialogue box (3/4 bust portrait like RPG/VN games!)
+        rig.group.rotation.y = 0.28;
+        rig.setWalking(false);
+        this.scene.add(rig.group);
+        this.activeRig = rig;
+      })
+      .catch(() => {});
+  }
+
+  private startLoop() {
+    if (this.rafId) return;
+    this.clock.getDelta();
+    const tick = () => {
+      if (!this.isOpen) {
+        this.rafId = 0;
+        return;
+      }
+      this.rafId = requestAnimationFrame(tick);
+      const dt = Math.min(this.clock.getDelta(), 0.05);
+      this.activeRig?.update(dt);
+      this.renderer?.render(this.scene, this.camera);
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  private stopLoop() {
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+  }
+}

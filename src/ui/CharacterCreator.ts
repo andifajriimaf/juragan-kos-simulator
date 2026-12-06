@@ -1,0 +1,167 @@
+import { PlayerAppearance } from '../types';
+import { sfx } from '../audio';
+
+export const IBU_KOS_APPEARANCE: PlayerAppearance = {
+  name: 'Ibu Kos',
+  gender: 'female',
+  useIbuKosModel: true,
+  bodyBuild: 76,
+  heightRatio: 44,
+  accessory: 'none',
+  skinColor: 0xf1c29b,
+  hairStyle: 'long',
+  hairColor: 0x1c1917,
+  outfitStyle: 'batik',
+  shirtColor: 0x991b1b, // Daster batik merah marun-biru
+  pantsColor: 0x1e3a8a,
+};
+
+export const IBU_KOS_CASUAL_APPEARANCE: PlayerAppearance = {
+  name: 'Ibu Kos',
+  gender: 'female',
+  useIbuKosModel: false,
+  bodyBuild: 52,
+  heightRatio: 48,
+  accessory: 'none',
+  skinColor: 0xf1c29b,
+  hairStyle: 'long',
+  hairColor: 0x1c1917,
+  outfitStyle: 'polo',
+  shirtColor: 0xbe185d,
+  pantsColor: 0x1e293b,
+};
+
+export const BAPAK_KOS_APPEARANCE: PlayerAppearance = {
+  name: 'Bapak Kos',
+  gender: 'male',
+  useIbuKosModel: false,
+  bodyBuild: 70,
+  heightRatio: 52,
+  accessory: 'peci',
+  skinColor: 0xe6b58a,
+  hairStyle: 'short',
+  hairColor: 0x27272a,
+  outfitStyle: 'polo',
+  shirtColor: 0xf8fafc, // Kaos putih santai
+  pantsColor: 0x166534, // Sarung kotak-kotak hijau-merah
+};
+
+export const DEFAULT_APPEARANCE: PlayerAppearance = { ...BAPAK_KOS_APPEARANCE };
+
+export class CharacterCreatorUI {
+  private overlay: HTMLElement;
+  private controlsHost: HTMLElement;
+  private titleEl: HTMLElement;
+  private confirmBtn: HTMLButtonElement;
+
+  private selectedRole: 'ibu_daster' | 'bapak' = 'ibu_daster';
+  private customName = 'Ibu Kos';
+  private customKosName = 'Kos Berkah';
+  private onComplete: ((a: PlayerAppearance, kosName: string) => void) | null = null;
+
+  constructor() {
+    this.overlay = document.getElementById('creator-overlay')!;
+    this.controlsHost = document.getElementById('creator-controls')!;
+    this.titleEl = document.getElementById('creator-title')!;
+    this.confirmBtn = document.getElementById('btn-creator-confirm') as HTMLButtonElement;
+
+    this.confirmBtn.addEventListener('click', () => {
+      sfx.playCash();
+      const base = this.selectedRole === 'ibu_daster' ? IBU_KOS_APPEARANCE : BAPAK_KOS_APPEARANCE;
+      const fallbackName = this.selectedRole === 'bapak' ? 'Bapak Kos' : 'Ibu Kos';
+      const result: PlayerAppearance = {
+        ...base,
+        name: this.customName.trim() || fallbackName,
+      };
+      const kosName = this.customKosName.trim().slice(0, 18) || 'Kos Berkah';
+      this.close();
+      this.onComplete?.(result, kosName);
+    });
+  }
+
+  public open(
+    initial: PlayerAppearance,
+    isEdit: boolean,
+    onComplete: (a: PlayerAppearance, kosName: string) => void,
+    initialKosName = 'Kos Berkah'
+  ) {
+    this.selectedRole = initial.gender === 'female' ? 'ibu_daster' : 'bapak';
+    this.customName =
+      initial.name && initial.name !== 'Juragan'
+        ? initial.name
+        : this.selectedRole === 'bapak'
+          ? 'Bapak Kos'
+          : 'Ibu Kos';
+    this.customKosName = initialKosName || 'Kos Berkah';
+    this.onComplete = onComplete;
+    this.titleEl.textContent = isEdit ? 'Ganti Juragan Kos' : 'Pilih Juragan Kos';
+    this.confirmBtn.textContent = isEdit
+      ? 'Simpan Pilihan Juragan'
+      : `Mulai Jadi ${this.selectedRole === 'bapak' ? 'Bapak Kos' : 'Ibu Kos'}`;
+    this.overlay.classList.remove('hidden');
+    this.renderPicker(isEdit);
+  }
+
+  public close() {
+    this.overlay.classList.add('hidden');
+  }
+
+  private renderPicker(isEdit: boolean) {
+    this.controlsHost.innerHTML = `
+      <p class="picker-sub">Pilih mau jadi <b>Ibu Kos</b> atau <b>Bapak Kos</b>!</p>
+      <div class="picker-grid" style="grid-template-columns: repeat(2, 1fr);">
+        <button type="button" class="picker-card ${this.selectedRole === 'ibu_daster' ? 'active' : ''}" data-role="ibu_daster">
+          <div class="picker-img-wrap">
+            <img src="/portraits/ibu_kos.jpg?v=4" alt="Ibu Kos" />
+          </div>
+          <div class="picker-card-title">Ibu Kos</div>
+          <div class="picker-card-desc">Daster batik merah, rambut bob, &amp; tas selempang!</div>
+        </button>
+        <button type="button" class="picker-card ${this.selectedRole === 'bapak' ? 'active' : ''}" data-role="bapak">
+          <div class="picker-img-wrap">
+            <img src="/portraits/bapak_kos.jpg?v=3" alt="Bapak Kos" />
+          </div>
+          <div class="picker-card-title">Bapak Kos</div>
+          <div class="picker-card-desc">Kaos putih, sarung kotak-kotak, peci hitam, &amp; sandal jepit!</div>
+        </button>
+      </div>
+      <div class="picker-name-row">
+        <label for="picker-name-input">Nama Juragan</label>
+        <input id="picker-name-input" type="text" maxlength="18" value="${this.customName.replace(/"/g, '&quot;')}" placeholder="Contoh: Bu Siti / Pak Haji" />
+      </div>
+      ${
+        isEdit
+          ? `<div class="picker-name-row" style="margin-top:8px;">
+        <label for="picker-kos-input">Nama Kosanmu</label>
+        <input id="picker-kos-input" type="text" maxlength="18" value="${this.customKosName.replace(/"/g, '&quot;')}" placeholder="Contoh: Kos Melati / Kos Sultan" />
+      </div>`
+          : ''
+      }
+    `;
+
+    const nameInput = document.getElementById('picker-name-input') as HTMLInputElement | null;
+    nameInput?.addEventListener('input', () => {
+      this.customName = nameInput.value;
+    });
+    const kosInput = document.getElementById('picker-kos-input') as HTMLInputElement | null;
+    kosInput?.addEventListener('input', () => {
+      this.customKosName = kosInput.value;
+    });
+
+    this.controlsHost.querySelectorAll('.picker-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        sfx.playClick();
+        const role = (card as HTMLElement).dataset.role as 'ibu_daster' | 'bapak';
+        const prevDefault = this.selectedRole === 'bapak' ? 'Bapak Kos' : 'Ibu Kos';
+        this.selectedRole = role;
+        if (!this.customName.trim() || this.customName === prevDefault) {
+          this.customName = role === 'bapak' ? 'Bapak Kos' : 'Ibu Kos';
+        }
+        this.confirmBtn.textContent = isEdit
+          ? 'Simpan Pilihan Juragan'
+          : `Mulai Jadi ${role === 'bapak' ? 'Bapak Kos' : 'Ibu Kos'}`;
+        this.renderPicker(isEdit);
+      });
+    });
+  }
+}

@@ -1,0 +1,461 @@
+export type FurnitureType =
+  | 'kasur'
+  | 'kasur_mewah'
+  | 'kipas'
+  | 'meja'
+  | 'meja_bagus'
+  | 'lemari'
+  | 'ac'
+  | 'karpet'
+  | 'tanaman'
+  | 'poster'
+  | 'kloset'
+  | 'shower'
+  | 'wastafel';
+
+export type WallPaintId = 'krem' | 'pink' | 'sage' | 'biru' | 'lavender' | 'modern';
+
+export interface WallPaintCatalogItem {
+  id: WallPaintId;
+  name: string;
+  hex: number;
+  cssHex: string;
+  price: number;
+  ratingBonus: number;
+  description: string;
+}
+
+export interface FurnitureCatalogItem {
+  id: FurnitureType;
+  name: string;
+  price: number;
+  rentBonus: number;
+  ratingBonus: number;
+  description: string;
+  category: 'utama' | 'dekorasi';
+}
+
+export type GlobalUpgradeType =
+  | 'rak_sepatu'
+  | 'dispenser_bersama'
+  | 'jemuran_bersama'
+  | 'wifi_pro'
+  | 'cctv_gerbang'
+  | 'talang_air'
+  | 'mcb_baru'
+  | 'taman_mewah'
+  | 'fasad_mewah'
+  | 'lantai_2'
+  | 'lahan_baru'
+  | 'blok_b_lantai_2'
+  | 'kolam_mewah'
+  | 'laundry_mewah';
+
+export type TenantTrait = 'rapi' | 'jorok' | 'berisik' | 'pelit' | 'ramah';
+
+export type NamedArcId = 'dimas' | 'sari' | 'ucok' | 'rina_tono' | 'mbah_darmi';
+
+export interface GlobalUpgradeItem {
+  id: GlobalUpgradeType;
+  name: string;
+  price: number;
+  ratingBonus: number;
+  description: string;
+}
+
+export type TenantArchetype =
+  | 'mahasiswa'
+  | 'karyawan'
+  | 'gamer'
+  | 'anak_rantau'
+  | 'kreator'
+  | 'desainer'
+  | 'wfh';
+
+export type RentStatus = 'paid' | 'due' | 'late';
+
+export type TenantActivity =
+  | 'in_room'
+  | 'sleeping'
+  | 'out'
+  | 'garden_bench'
+  | 'waiting_ojol'
+  | 'shopping_kios'
+  | 'chatting_yard'
+  | 'strolling_yard';
+
+export interface TenantComplaint {
+  id: string;
+  kind: 'ac' | 'paint' | 'wifi_pro' | 'mati_lampu' | 'atap_bocor' | 'pipa_bocor' | 'ac_bocor' | 'plafon_rusak';
+  targetPaint?: WallPaintId;
+  message: string;
+  rewardMoney: number;
+  repairCost?: number; // Uang keluar / pengeluaran darurat Juragan!
+  resolved: boolean;
+}
+
+export interface WhatsAppMessage {
+  id: string;
+  roomIndex: number;
+  roomId: number;
+  senderName: string;
+  senderRole: string;
+  avatarUrl: string;
+  day: number;
+  timeLabel: string;
+  text: string;
+  read: boolean;
+  complaintId?: string;
+  replyText?: string;
+  isReminder?: boolean;
+}
+
+export interface BankTransaction {
+  id: string;
+  day: number;
+  title: string;
+  amount: number; // positive = masuk, negative = keluar
+  category: 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya';
+}
+
+export interface OjolOrderState {
+  active: boolean;
+  roomIndex: number;
+  tenantName: string;
+  itemLabel: string; // e.g. 'Nasi Goreng & Es Teh' or 'Paket Shopee'
+  orderType: 'food' | 'package';
+  pickedUp: boolean;
+  placedAtDoor?: boolean;
+  notifiedViaWa?: boolean;
+}
+
+export interface TenantData {
+  id: string;
+  name: string;
+  archetype: TenantArchetype;
+  archetypeLabel: string;
+  bio: string;
+  wishSummary: string;
+  preferredPaint?: WallPaintId;
+  preferredFurniture: FurnitureType[];
+  excuse: string;
+  dailyBudget: number;
+  shirtColor: number;
+  pantsColor: number;
+  skinColor: number;
+  hairColor: number;
+  hasHijab: boolean;
+  hasCap: boolean;
+  needsAC: boolean;
+  wifiSensitive: boolean;
+  messiness: number; // 0..1
+  lateChance: number; // 0..1
+  rentStatus: RentStatus;
+  daysStayed: number;
+  missedPayments: number;
+  agreedRent: number;
+  nextBillDay?: number; // Hari jatuh tempo tagihan bulanan berikutnya (30 hari sekali)
+  matchScore: number; // number of wishes matched on move-in
+  activity?: TenantActivity;
+  complaint?: TenantComplaint | null;
+  // Sistem Cerita Anak Kos, Sifat, Kepuasan, Deposit & Penagihan
+  trait?: TenantTrait;
+  satisfaction?: number; // 0..100 (default 72)
+  lastSatisfactionDelta?: number; // Perubahan kepuasan hari ini untuk ringkasan malam
+  depositPaid?: number; // Deposit 1 bulan saat masuk sebagai pengaman
+  storyArcId?: NamedArcId;
+  storyArcStep?: number; // 0..3 (3 = selesai)
+  storyArcDone?: boolean;
+  storyArcFailed?: boolean;
+  storyArcOutcome?: string;
+  politePayDay?: number; // Hari janji bayar jika ditagih baik-baik / dikasih tempo
+  graceBonusEligible?: boolean; // Peluang tip/review bagus kalau dikasih tempo
+  contractBonusMonths?: number; // Perpanjangan kontrak 6 bulan (mis. Sari)
+  lastArcTriggerDay?: number;
+  lastSideStoryDay?: number;
+}
+
+export interface RoomState {
+  id: number; // 101-103, 201-203 (Lantai 2), 301-303 (Blok B / Lahan Baru)
+  name: string;
+  floor: 1 | 2;
+  block?: 'A' | 'B';
+  wallPaint: WallPaintId;
+  doorOpen: boolean;
+  bathDoorOpen?: boolean;
+  invitedIn?: boolean;
+  lampBroken: boolean;
+  lampOn?: boolean;
+  bathLampOn?: boolean;
+  fanOn?: boolean;
+  furniture: Record<FurnitureType, boolean>;
+  furnitureCondition?: Partial<Record<FurnitureType, number>>; // 0..100% kondisi barang
+  cheapRepairRiskUntilDay?: Partial<Record<FurnitureType, number>>; // Risiko rusak lagi dalam 3 hari (tukang murah)
+  tenant: TenantData | null;
+}
+
+export interface TrashSpotState {
+  id: string;
+  x: number;
+  z: number;
+  roomIndex: number | null;
+  active: boolean;
+}
+
+export interface NightGuestState {
+  active: boolean;
+  roomIndex: number;
+  name: string;
+}
+
+export type HairStyle = 'short' | 'parted' | 'long' | 'ponytail' | 'hijab' | 'cap';
+export type OutfitStyle = 'polo' | 'shirt' | 'hoodie' | 'batik';
+export type BodyType = 'kurus' | 'normal' | 'berisi' | 'gendut';
+export type BodyHeight = 'pendek' | 'sedang' | 'tinggi';
+export type HeadAccessory = 'none' | 'glasses' | 'cap' | 'peci';
+
+export interface PlayerAppearance {
+  name: string;
+  gender: 'male' | 'female';
+  useIbuKosModel?: boolean; // Optional: explicit Ibu Kos (daster batik + rol rambut) 3D model!
+  bodyBuild?: number; // 0 (Ramping) .. 100 (Berisi)
+  heightRatio?: number; // 0 (Mungil) .. 100 (Tinggi)
+  bodyType?: BodyType; // legacy fallback
+  bodyHeight?: BodyHeight; // legacy fallback
+  accessory?: HeadAccessory;
+  skinColor: number;
+  hairStyle: HairStyle;
+  hairColor: number;
+  outfitStyle: OutfitStyle;
+  shirtColor: number;
+  pantsColor: number;
+}
+
+export type SideBusinessType = 'none' | 'warung' | 'laundry' | 'kios';
+
+export interface LaundryCustomer {
+  id: string;
+  name: string;
+  clothesCount: number; // 1..4 pakaian (Rp 5.000 per pakaian)
+  status: 'waiting_dropoff' | 'waiting_pickup';
+  machineIndex?: number;
+  paymentMethod?: 'cash' | 'qris'; // Tunai (butuh kembalian) atau QRIS
+  cashGiven?: number; // Uang tunai yang diserahkan pelanggan (misal Rp 20.000 / 50.000 / 100.000)
+  shirtColor: number;
+  pantsColor: number;
+  skinColor: number;
+  hairColor: number;
+  isFemale: boolean;
+  hasHijab: boolean;
+}
+
+export interface LaundryMachineState {
+  status: 'idle' | 'prep_wash' | 'washing' | 'washed' | 'drying' | 'done';
+  customerId: string | null;
+  customerName: string;
+  clothesCount: number;
+  progress: number; // 0..1 (untuk fase washing atau drying)
+  hasDetergent?: boolean; // Sudah masukkan detergen ke laci mesin cuci bawah
+  hasSoftener?: boolean; // Sudah masukkan pewangi ke laci mesin cuci bawah (+bonus tip wangi!)
+  condition?: number; // 0..100% kondisi mesin cuci
+  cheapRepairRiskUntilDay?: number;
+}
+
+export interface LaundryHeldBundle {
+  customerId: string;
+  customerName: string;
+  clothesCount: number;
+  clean: boolean;
+  fragrant?: boolean; // Pakai pewangi -> bonus tip pelanggan
+}
+
+export interface LaundryState {
+  customers: LaundryCustomer[];
+  machines: LaundryMachineState[];
+  held: LaundryHeldBundle | null;
+  doorOpen?: boolean;
+  manuallyClosed?: boolean;
+  todayCustomersServed: number;
+  todayClothesWashed: number;
+  todayRevenue: number;
+  totalRevenue: number;
+}
+
+export interface WarungCustomer {
+  id: string;
+  name: string;
+  itemName: string;
+  price: number;
+  paymentMethod?: 'cash' | 'qris';
+  cashGiven?: number;
+  shirtColor: number;
+  pantsColor: number;
+  skinColor: number;
+  hairColor: number;
+  isFemale: boolean;
+  hasHijab: boolean;
+}
+
+export interface WarungState {
+  customers: WarungCustomer[];
+  todayServed: number;
+  todayRevenue: number;
+  totalRevenue: number;
+}
+
+export interface StoryProgress {
+  prologueSeen: boolean;
+  claimedChapters: number[];
+  completedSideStories: string[];
+  complaintsResolvedCount: number;
+  rentsCollectedCount: number;
+  claimedAchievements?: string[];
+  warungServedCount?: number;
+  laundryServedCount?: number;
+  passersbyGreetedCount?: number;
+  waOpenedCount?: number;
+  dailyActivityCount?: number;
+  lastComplaintDay?: number;
+  lastEventDay?: number;
+  seenMilestones?: string[];
+  completedCharacterArcs?: NamedArcId[];
+  failedCharacterArcs?: NamedArcId[];
+  spawnedNamedTenants?: NamedArcId[];
+  lastDilemmaDay?: number;
+  completedDilemmas?: string[];
+  lastWeeklyEventDay?: number;
+  seenWeeklyEvents?: string[];
+  lastIncidentDay?: number;
+  kosMelatiBought?: boolean;
+  kosMelatiDefeated?: boolean;
+  endingSeen?: boolean;
+  mbahDarmiRecipeUnlocked?: boolean;
+  ucokCourierActive?: boolean;
+  curfewAllowedForUcok?: boolean;
+}
+
+export interface DebtAndRiskState {
+  loanBalance: number;
+  loanSource?: 'none' | 'bank' | 'rentenir';
+  loanInterestRate?: number;
+  criticalDebtStartDay?: number | null; // Masa kritis 14 hari misi "Lunasi Utang"
+  powerCutUntilDay?: number; // Listrik diputus 1 hari saat saldo minus
+  staffStrikeUntilDay?: number; // Staf mogok 1 hari saat gaji gagal dibayar
+  forceCollectDates?: number[]; // Daftar hari menagih paksa (untuk cek >=3x/bulan)
+  badReviewPenaltyUntilDay?: number; // Penalti review jelek di WA grup kampung
+  evictDisciplineUntilDay?: number; // 14 hari peluang telat bayar penghuni lain turun
+  emergencyRescueStartDay?: number | null; // Misi darurat <1.5★ "Selamatkan Nama Kos" (7 hari)
+  lateRepairsCount?: number; // Statistik penyebab bangkrut
+  forceCollectTotalCount?: number;
+  laundrySupplies?: number; // Stok deterjen/pewangi (satuan pakaian)
+  warungSupplies?: number; // Stok bahan baku warung (satuan porsi)
+  rentMarkupPct?: number; // Kenaikan sewa global dari dilema (mis. +10%)
+  bonusStarterRecipe?: boolean; // Bonus 1 resep warung saat mulai baru pasca bangkrut
+}
+
+export interface GameState {
+  kosName: string;
+  player: PlayerAppearance;
+  money: number;
+  day: number;
+  timeOfDay: number; // 0..24 (starts 7.0)
+  weather?: 'sunny' | 'rain' | 'snow';
+  branchCount?: number; // New Game+ Prestige branch multiplier (1 = Cabang 1, 2 = Cabang 2 +25% rent, etc.)
+  bannerInstalled?: boolean; // Spanduk "TERIMA KOS" di pagar depan (mempercepat calon penghuni di awal game)
+  plantStock?: { bonsai: number; maple: number };
+  customPlants?: { id: string; kind: 'bonsai' | 'maple'; x: number; z: number }[];
+  story?: StoryProgress;
+  rating: number; // 1.0..5.0
+  rooms: RoomState[];
+  inventory: Record<FurnitureType, number>;
+  upgrades: Record<GlobalUpgradeType, boolean>;
+  sideBusiness: SideBusinessType;
+  warungTendaOwned?: boolean; // Warung Tenda Pecel Ayam, Lele & Sate di trotoar seberang kos (bisa jalan barengan sama Laundry!)
+  laundry?: LaundryState;
+  warung?: WarungState;
+  wifiBroken: boolean;
+  trashSpots: TrashSpotState[];
+  prospectiveTenant: TenantData | null;
+  nightGuest: NightGuestState;
+  ojolOrder: OjolOrderState;
+  buDewiOrder?: {
+    roomIndex: number;
+    tenantName: string;
+    itemLabel: string;
+    cost: number;
+    tip: number;
+    pickedUp: boolean;
+    day: number;
+  } | null;
+  whatsappMessages?: WhatsAppMessage[];
+  bankHistory?: BankTransaction[];
+  totalEarned: number;
+  totalSpent?: number;
+  tenantsServed: number;
+  energy?: number; // 0..100 stamina
+  dailyChores?: {
+    day: number;
+    sweptMorning: boolean;
+    wateredAfternoon: boolean;
+    codDelivered: boolean;
+    coffeeSoldCount: number;
+    galonRefilled: boolean;
+    comboCount?: number;
+    bonusClaimed?: boolean;
+  };
+  happyStreakDays?: number;
+  hasPetCat?: boolean; // 3D Kucing Peliharaan
+  petCatName?: string;
+  petCatPettedDay?: number;
+  hasPetDog?: boolean; // 3D Anjing Pug
+  petDogName?: string;
+  petDogPettedDay?: number;
+  staffHired?: boolean; // 3D Kang Ujang (Penjaga & Kebersihan Kos)!
+  laundryStaffHired?: boolean; // 3D Mbak Rini (Staf Penjaga Laundry Rp 1.500.000)!
+  lastDramaDay?: number;
+  exteriorPaint?: 'default' | 'putih' | 'sage' | 'terakota' | 'biru' | 'krem_cerah';
+  promoDiscountActive?: boolean;
+  testMode?: boolean; // Mode Tes aktif (kebal bangkrut & bebas uang)
+  reputation?: number; // 0..100 reputasi moral/sosial Juragan (untuk ending & dilema)
+  risk?: DebtAndRiskState;
+  chapterCheckpointJson?: string; // Save otomatis awal bab untuk opsi ulang saat bangkrut
+  chapterCheckpointLevel?: number;
+}
+
+export interface InteractableInfo {
+  id: string;
+  kind:
+    | 'door'
+    | 'bath_door'
+    | 'trash'
+    | 'wifi'
+    | 'lamp'
+    | 'prospective'
+    | 'tenant'
+    | 'night_guest'
+    | 'furniture_slot'
+    | 'bed_sleep'
+    | 'garden_bench'
+    | 'ojol_courier'
+    | 'side_business'
+    | 'laundry_customer'
+    | 'laundry_machine'
+    | 'laundry_door'
+    | 'warung_customer'
+    | 'warung_tenda'
+    | 'pet_cat'
+    | 'pet_dog'
+    | 'staff_npc'
+    | 'street_npc'
+    | 'banner_kos'
+    | 'dispenser_galon'
+    | 'yard_chore';
+  label: string;
+  roomIndex?: number;
+  trashId?: string;
+  slotType?: FurnitureType;
+  laundryIndex?: number;
+  warungIndex?: number;
+  npcName?: string;
+  npcRole?: string;
+}
