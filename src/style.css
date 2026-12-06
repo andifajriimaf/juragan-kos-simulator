@@ -958,10 +958,13 @@ body.on-title-screen #desktop-hints {
   border-radius: 20px;
   max-width: 720px;
   width: 100%;
-  max-height: 92vh;
+  max-height: calc(100% - 16px);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
 }
 
@@ -989,7 +992,9 @@ body.on-title-screen #desktop-hints {
   grid-template-columns: 230px 1fr;
   gap: 14px;
   padding: 12px 14px;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
   flex: 1;
   min-height: 0;
 }
@@ -1112,15 +1117,6 @@ body.on-title-screen #desktop-hints {
 
 .creator-confirm-btn {
   width: 100%;
-}
-
-@media (max-width: 600px) and (orientation: portrait) {
-  .creator-body {
-    grid-template-columns: 1fr;
-  }
-  #creator-preview-canvas {
-    height: 190px;
-  }
 }
 
 @media (max-height: 460px) and (orientation: landscape) {
@@ -3469,6 +3465,16 @@ body.auto-landscape-rotated > #phone-overlay,
 body.auto-landscape-rotated > #creator-overlay,
 body.auto-landscape-rotated > #boot-loader {
   position: absolute !important;
+}
+
+body.auto-landscape-rotated .creator-card,
+body.auto-landscape-rotated .modal-card,
+body.auto-landscape-rotated .pause-card,
+body.auto-landscape-rotated #modal-backdrop > div {
+  max-height: calc(100% - 16px) !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
 }
 
 /* Lock all HUD & touch actions during Pak RT/RW intro cutscene so player finishes talking first */

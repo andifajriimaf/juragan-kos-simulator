@@ -1712,6 +1712,11 @@ class JuraganKosGame {
       const cur = Math.round(this.state.energy ?? 100);
       const coffeePrice = this.state.testMode ? 0 : 15_000;
       const canBuy = this.state.money >= coffeePrice;
+      const canSleepModal =
+        this.state.timeOfDay >= 21 ||
+        this.state.timeOfDay < 5 ||
+        cur <= 0 ||
+        Boolean(this.state.testMode);
       this.openModal(
         '☕ Istirahat & Pulihkan Energi',
         `
@@ -1723,7 +1728,9 @@ class JuraganKosGame {
             <button class="btn-success" id="btn-opt-buy-coffee" ${canBuy && cur < 98 ? '' : 'disabled'}>
               ☕ Beli Kopi Panas (+45% Energi · ${coffeePrice === 0 ? 'GRATIS · Mode Tes' : `Bayar ${formatRupiah(coffeePrice)}`})${cur >= 98 ? ' — Energi Penuh' : !canBuy ? ' — Saldo Kurang' : ''}
             </button>
-            <button class="btn-primary" id="btn-opt-go-sleep">🛏️ Tidur / Pulang (Pulih 100% → Ganti Hari)</button>
+            <button class="btn-primary" id="btn-opt-go-sleep" ${canSleepModal ? '' : 'disabled style="opacity:0.5;"'}>
+              ${canSleepModal ? '🛏️ Tidur / Pulang (Pulih 100% → Ganti Hari)' : '🛏️ Tidur Aktif Mulai Jam 21.00 (atau Energi 0%)'}
+            </button>
             <button class="btn-secondary" id="btn-opt-cancel-coffee">Nanti dulu</button>
           </div>
         `
@@ -1788,6 +1795,9 @@ class JuraganKosGame {
       localStorage.removeItem('juragan_kos_wa_guide_v1');
       this.state = createInitialState();
       this.hasExistingSave = false;
+      this.pakRtIntroLocked = false;
+      this.isSleepingWalk = false;
+      document.body.classList.remove('cutscene-locked');
       this.world.resetTransientActors();
       this.world.syncState(this.state);
       this.updateHUD();
@@ -1815,30 +1825,25 @@ class JuraganKosGame {
     });
 
     document.getElementById('btn-shop')?.addEventListener('click', () => {
+      if (this.pakRtIntroLocked) return;
       sfx.playClick();
       this.openPhone('shop');
     });
 
     document.getElementById('btn-rooms')!.addEventListener('click', () => {
+      if (this.pakRtIntroLocked) return;
       sfx.playClick();
       this.openRoomsModal();
     });
 
     document.getElementById('btn-sleep')!.addEventListener('click', () => {
+      if (this.pakRtIntroLocked) return;
       sfx.playClick();
-      const canSleepNow =
-        this.state.timeOfDay >= 21 ||
-        this.state.timeOfDay < 5 ||
-        (this.state.energy ?? 100) <= 0 ||
-        Boolean(this.state.testMode);
-      if (!canSleepNow) {
-        this.toast('Belum malam — tombol Tidur aktif mulai jam 21.00 (atau saat Energi 0%).', 'warn');
-        return;
-      }
       this.startSleepSequence();
     });
 
     document.getElementById('btn-settings')!.addEventListener('click', () => {
+      if (this.pakRtIntroLocked) return;
       sfx.playClick();
       this.openPauseMenu();
     });
@@ -2952,7 +2957,9 @@ class JuraganKosGame {
         const tokenSold = chores.tokenSoldCount ?? 0;
         const galonStock = this.state.galonStock ?? 0;
         const tokenQuota = this.state.tokenQuota ?? 0;
-        const galonPay = this.scaleRewardByLevel(15_000);
+        const occupiedCount = this.state.rooms.filter((r) => Boolean(r.tenant)).length;
+        const galonPay = Math.min(30_000, occupiedCount * 5_000);
+        const canRefillCommunal = !chores.galonRefilled && occupiedCount > 0 && (galonStock > 0 || Boolean(this.state.testMode));
         const galonSellPrice = 22_000; // Harga realistis galon Rp 22rb (modal Rp 14rb -> untung Rp 8rb/galon)
         const galonRestockCost = this.state.testMode ? 0 : 70_000; // 5 galon @ Rp 14rb
         const tokenSellPrice = 25_000; // Token PLN 20rb + admin Rp 5rb -> untung bersih Rp 5rb/transaksi
@@ -2966,8 +2973,16 @@ class JuraganKosGame {
             <div>⚡ Kuota Token: <b>${tokenQuota} transaksi</b></div>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
-            <button id="btn-kios-refill" class="btn-primary" ${chores.galonRefilled ? 'disabled style="opacity:0.55;"' : ''}>
-              ${chores.galonRefilled ? '✓ Galon Bersama Hari Ini Sudah Penuh' : `💧 Isi Ulang Galon Bersama (+${formatRupiah(galonPay)} & +0,06★)`}
+            <button id="btn-kios-refill" class="btn-primary" ${canRefillCommunal ? '' : 'disabled style="opacity:0.55;"'}>
+              ${
+                chores.galonRefilled
+                  ? '✓ Galon Bersama Hari Ini Sudah Penuh'
+                  : occupiedCount === 0
+                    ? '💧 Isi Galon Bersama (Menunggu ada penghuni kos)'
+                    : galonStock <= 0 && !this.state.testMode
+                      ? '💧 Isi Galon Bersama (Butuh 1 stok galon — Kulakan dulu)'
+                      : `💧 Isi Ulang Galon Bersama (${occupiedCount} penghuni · +${formatRupiah(galonPay)} · −1 stok · +0,06★)`
+              }
             </button>
             <div style="display:flex;gap:6px;">
               <button id="btn-kios-buy-galon" class="btn-primary" style="flex:1;background:#0f766e;font-size:12px;">
@@ -3027,12 +3042,16 @@ class JuraganKosGame {
           this.performInteraction(target);
         });
         document.getElementById('btn-kios-refill')?.addEventListener('click', () => {
+          if (!canRefillCommunal) return;
           this.closeModal();
           this.openQuickRepairMinigame(
             '💧 Isi Ulang Galon Bersama',
             `Ketuk saat jarum di zona hijau untuk ganti galon bersama (+${formatRupiah(galonPay)} & +0,06★ Rating)!`,
             () => {
               chores.galonRefilled = true;
+              if (!this.state.testMode) {
+                this.state.galonStock = Math.max(0, (this.state.galonStock ?? 0) - 1);
+              }
               this.state.money += galonPay;
               this.state.totalEarned += galonPay;
               this.logBankTx('Iuran Galon Air Minum Bersama', galonPay, 'lainnya');
@@ -3514,7 +3533,7 @@ class JuraganKosGame {
         const kosName = this.state.kosName || 'Kos Berkah';
         const bizHint =
           this.state.sideBusiness === 'warung'
-            ? 'Warung makan di sebelahnya rame terus ya, bau nasi gorengnya bikin laper!'
+            ? 'Warung pecel di seberang rame terus ya, bau pecel ayam sama sate ususnya bikin laper!'
             : this.state.sideBusiness === 'laundry'
             ? 'Enak sekarang ada laundry kiloan di sebelah, warga sini pada nyuci di situ!'
             : this.state.sideBusiness === 'kios'
@@ -3528,8 +3547,9 @@ class JuraganKosGame {
         ];
         const greeting = lines[Math.floor(Math.random() * lines.length)];
         const hasReadyRoom = this.state.rooms.some((r) => !r.tenant && roomHasBed(r));
-        const canHelpToday = this.streetHelpDay !== this.state.day || this.streetHelpCount < 3;
-        const canStreetDeal = this.streetDealDay !== this.state.day;
+        const streetChores = this.ensureDailyChores();
+        const canHelpToday = (streetChores.streetHelpCount ?? 0) < 3;
+        const canStreetDeal = !streetChores.streetDealUsed;
         const dealItem = FURNITURE_CATALOG[this.state.day % FURNITURE_CATALOG.length];
         const dealPrice = Math.round((dealItem.price * 0.7) / 5000) * 5000;
         this.openRpgDialogue({
@@ -3547,6 +3567,7 @@ class JuraganKosGame {
                     disabled: this.state.money < dealPrice,
                     onSelect: () => {
                       if (this.state.money < dealPrice) return;
+                      streetChores.streetDealUsed = true;
                       this.streetDealDay = this.state.day;
                       this.state.money -= dealPrice;
                       this.state.inventory[dealItem.id] = (this.state.inventory[dealItem.id] ?? 0) + 1;
@@ -3602,11 +3623,9 @@ class JuraganKosGame {
                         this.toast('Energi kurang! Ngopi (☕) atau duduk sebentar di kursi taman dulu.', 'warn');
                         return;
                       }
-                      if (this.streetHelpDay !== this.state.day) {
-                        this.streetHelpDay = this.state.day;
-                        this.streetHelpCount = 0;
-                      }
-                      this.streetHelpCount++;
+                      streetChores.streetHelpCount = (streetChores.streetHelpCount ?? 0) + 1;
+                      this.streetHelpDay = this.state.day;
+                      this.streetHelpCount = streetChores.streetHelpCount;
                       this.state.energy = Math.max(0, (this.state.energy ?? 100) - 10);
                       this.state.money += 15_000;
                       this.state.totalEarned += 15_000;
@@ -6242,8 +6261,11 @@ class JuraganKosGame {
       }
     } else {
       // Laundry closed (18:00 - 08:00): ALL remaining customers go home ("Yah tutup, besok lagi deh") & reset leftover machines
-      if (laundry.customers.length > 0) {
+      if (laundry.customers.length > 0 || laundry.held || this.laundryStaffJob.phase !== 'idle') {
         laundry.customers = [];
+        laundry.held = null;
+        this.laundryStaffJob.phase = 'idle';
+        this.laundryStaffJob.customerId = null;
         laundry.machines.forEach((m) => {
           if (m.status !== 'idle') {
             m.status = 'idle';
@@ -6288,7 +6310,10 @@ class JuraganKosGame {
           this.world.setLaundryStaffTask(19.72, slotZs[doneIdx % 3], Math.PI / 2, 'none');
         } else if (this.isLaundryOpen()) {
           // Priority 2: Walk to a waiting customer at the counter to collect dirty laundry
-          const waitIdx = laundry.customers.findIndex((c) => c.status === 'waiting_dropoff');
+          const risk = this.ensureRisk();
+          const waitIdx = laundry.customers.findIndex(
+            (c) => c.status === 'waiting_dropoff' && (this.state.testMode || (risk.laundrySupplies ?? 0) >= c.clothesCount)
+          );
           const idleIdx = laundry.machines.findIndex((m) => m.status === 'idle');
           if (waitIdx >= 0 && idleIdx >= 0) {
             const wc = laundry.customers[waitIdx];
@@ -6364,11 +6389,21 @@ class JuraganKosGame {
           }
         } else if (job.phase === 'to_cust_deliver') {
           const cIdx = laundry.customers.findIndex((c) => c.id === job.customerId);
+          if (cIdx < 0) {
+            job.phase = 'idle';
+            job.customerId = null;
+            this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
+            return;
+          }
+          const risk = this.ensureRisk();
           const count = job.clothesCount || 1;
+          if (!this.state.testMode) {
+            risk.laundrySupplies = Math.max(0, (risk.laundrySupplies ?? 0) - count);
+          }
           const pricePerItem = this.state.upgrades.laundry_mewah ? 7_000 : LAUNDRY_PRICE_PER_ITEM;
           const revenue = count * pricePerItem;
           const custName = job.customerName || 'Pelanggan';
-          if (cIdx >= 0) laundry.customers.splice(cIdx, 1);
+          laundry.customers.splice(cIdx, 1);
 
           laundry.todayCustomersServed += 1;
           laundry.todayClothesWashed += count;
@@ -7060,8 +7095,18 @@ class JuraganKosGame {
     });
   }
 
-  private startSleepSequence() {
-    if (this.modalOpen || this.isSleepingWalk) return;
+  private startSleepSequence(force = false) {
+    if (this.modalOpen || this.isSleepingWalk || this.pakRtIntroLocked) return;
+    const canSleepNow =
+      force ||
+      this.state.timeOfDay >= 21 ||
+      this.state.timeOfDay < 5 ||
+      (this.state.energy ?? 100) <= 0 ||
+      Boolean(this.state.testMode);
+    if (!canSleepNow) {
+      this.toast('Belum malam — tidur baru bisa mulai jam 21.00 (atau saat Energi 0%).', 'warn');
+      return;
+    }
     this.isSleepingWalk = true;
     this.toast(`${this.state.player.name} berjalan pulang beristirahat...`);
     this.controls.startDepartureWalk(() => {

@@ -7354,7 +7354,10 @@ export class KosWorld {
       .then((rig) => {
         rig.setWalking(false);
         rig.setSitting(true);
-        rig.update(0.016);
+        // Advance past the 0.38s sit crossfade so the rider is 100% seated, never standing!
+        rig.update(0.25);
+        rig.update(0.25);
+        rig.update(0.25);
         rig.group.traverse((obj) => {
           obj.frustumCulled = false;
         });

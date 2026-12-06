@@ -411,6 +411,8 @@ export interface GameState {
     galonRefilled: boolean;
     galonSoldCount?: number;
     tokenSoldCount?: number;
+    streetHelpCount?: number;
+    streetDealUsed?: boolean;
     comboCount?: number;
     bonusClaimed?: boolean;
   };
