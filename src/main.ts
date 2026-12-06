@@ -748,24 +748,43 @@ class JuraganKosGame {
           return;
         }
         const tier = getRatingTierInfo(this.state.rating);
-        if (kind === 'bank' && !tier.loanAllowed) {
+        if ((kind === 'bank' || kind === 'kur') && !tier.loanAllowed) {
           sfx.playAlert();
           this.toast('Bank menolak pinjaman karena Rating < 2,5★! Tersisa opsi Rentenir (20%/bln).', 'danger');
           return;
         }
-        const amt = kind === 'bank' ? ECONOMY_CONFIG.debt.bankLoanAmount : ECONOMY_CONFIG.debt.sharkLoanAmount;
-        const rate = kind === 'bank' ? ECONOMY_CONFIG.debt.bankMonthlyInterestRate : ECONOMY_CONFIG.debt.sharkMonthlyInterestRate;
+        const amt =
+          kind === 'kur'
+            ? 1_500_000
+            : kind === 'bank'
+              ? ECONOMY_CONFIG.debt.bankLoanAmount
+              : ECONOMY_CONFIG.debt.sharkLoanAmount;
+        const rate =
+          kind === 'kur'
+            ? 0.05
+            : kind === 'bank'
+              ? ECONOMY_CONFIG.debt.bankMonthlyInterestRate
+              : ECONOMY_CONFIG.debt.sharkMonthlyInterestRate;
         this.state.money += amt;
         risk.loanBalance = Math.round(amt * (1 + rate));
         risk.loanSource = kind;
         risk.loanInterestRate = rate;
         this.logBankTx(
-          kind === 'bank' ? 'Pencairan Pinjaman Bank/RT (Bunga 10%/bln)' : 'Pinjaman Rentenir Darurat (Bunga 20%/bln)',
+          kind === 'kur'
+            ? 'Pencairan Kredit KUR Modal Lantai 2 (Bunga 5%/bln)'
+            : kind === 'bank'
+              ? 'Pencairan Pinjaman Bank/RT (Bunga 10%/bln)'
+              : 'Pinjaman Rentenir Darurat (Bunga 20%/bln)',
           amt,
           'lainnya'
         );
         sfx.playCash();
-        this.toast(`Pinjaman ${formatRupiah(amt)} cair! Total kewajiban: ${formatRupiah(risk.loanBalance)}.`, 'warn');
+        this.toast(
+          kind === 'kur'
+            ? `Kredit KUR ${formatRupiah(amt)} cair! Langsung bangun Lantai 2 di Toko, total cicilan ${formatRupiah(risk.loanBalance)}.`
+            : `Pinjaman ${formatRupiah(amt)} cair! Total kewajiban: ${formatRupiah(risk.loanBalance)}.`,
+          kind === 'kur' ? 'ok' : 'warn'
+        );
         this.syncAndSave();
       },
       onRepayLoan: () => {
@@ -2929,32 +2948,89 @@ class JuraganKosGame {
       }
       case 'dispenser_galon': {
         const chores = this.ensureDailyChores();
-        if (chores.galonRefilled) {
-          sfx.playClick();
-          this.toast('Galon dispenser hari ini sudah penuh! Bisa isi ulang lagi besok.');
-          break;
-        }
-        const galonPay = this.scaleRewardByLevel(5_000);
-        this.openQuickRepairMinigame(
-          '💧 Isi Ulang Galon Bersama',
-          `Ketuk 3× untuk mengganti galon air minum bersama (+${formatRupiah(galonPay)} iuran anak kos & +0,06★ Rating)!`,
-          () => {
-            chores.galonRefilled = true;
-            this.state.money += galonPay;
-            this.state.totalEarned += galonPay;
-            this.logBankTx('Iuran Galon Air Minum Bersama', galonPay, 'lainnya');
-            this.clampRating(0.06, 'satisfaction');
-            this.recordDailyActivity();
-            for (const r of this.state.rooms) {
-              if (r.tenant) this.adjustTenantSatisfaction(r.tenant, 4);
-            }
-            sfx.playCash();
-            this.world.playPlayerGesture('celebrate', 0.9);
-            this.world.spawnPlayerFeedback('cash');
-            this.toast(`Galon terpasang! Terima iuran anak kos +${formatRupiah(galonPay)} & +0,06★ Rating.`);
-            this.syncAndSave();
-          }
+        const galonSold = chores.galonSoldCount ?? 0;
+        const tokenSold = chores.tokenSoldCount ?? 0;
+        const galonPay = this.scaleRewardByLevel(15_000);
+        const galonProfit = this.scaleRewardByLevel(30_000);
+        const tokenProfit = this.scaleRewardByLevel(45_000);
+        this.openModal(
+          '💧 Kios Teras: Galon & Token Listrik',
+          `
+          <p class="modal-desc">Isi galon bersama anak kos atau layani beli <b>Galon &amp; Token Listrik PLN</b> buat nambah pemasukan harian menuju Lantai 2!</p>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+            <button id="btn-kios-refill" class="btn-primary" ${chores.galonRefilled ? 'disabled style="opacity:0.55;"' : ''}>
+              ${chores.galonRefilled ? '✓ Galon Bersama Hari Ini Sudah Penuh' : `💧 Isi Ulang Galon Bersama (+${formatRupiah(galonPay)} & +0,06★)`}
+            </button>
+            <button id="btn-kios-galon" class="btn-primary" style="background:linear-gradient(135deg,#0284c7,#0369a1);${galonSold >= 4 ? 'opacity:0.55;' : ''}" ${galonSold >= 4 ? 'disabled' : ''}>
+              ${galonSold >= 4 ? '✓ Stok Jual Galon Hari Ini Habis (4/4)' : `🧊 Layani Beli Galon Warga/Anak Kos (${galonSold}/4 · Untung +${formatRupiah(galonProfit)} · −8⚡)`}
+            </button>
+            <button id="btn-kios-token" class="btn-primary" style="background:linear-gradient(135deg,#d97706,#b45309);${tokenSold >= 4 ? 'opacity:0.55;' : ''}" ${tokenSold >= 4 ? 'disabled' : ''}>
+              ${tokenSold >= 4 ? '✓ Kuota Jual Token PLN Hari Ini Penuh (4/4)' : `⚡ Jual Token Listrik PLN (${tokenSold}/4 · Untung +${formatRupiah(tokenProfit)} · −6⚡)`}
+            </button>
+          </div>
+          `
         );
+        document.getElementById('btn-kios-refill')?.addEventListener('click', () => {
+          this.closeModal();
+          this.openQuickRepairMinigame(
+            '💧 Isi Ulang Galon Bersama',
+            `Ketuk saat jarum di zona hijau untuk ganti galon bersama (+${formatRupiah(galonPay)} & +0,06★ Rating)!`,
+            () => {
+              chores.galonRefilled = true;
+              this.state.money += galonPay;
+              this.state.totalEarned += galonPay;
+              this.logBankTx('Iuran Galon Air Minum Bersama', galonPay, 'lainnya');
+              this.clampRating(0.06, 'satisfaction');
+              this.recordDailyActivity();
+              for (const r of this.state.rooms) {
+                if (r.tenant) this.adjustTenantSatisfaction(r.tenant, 4);
+              }
+              sfx.playCash();
+              this.world.playPlayerGesture('celebrate', 0.9);
+              this.world.spawnPlayerFeedback('cash');
+              this.toast(`Galon terpasang! Terima iuran +${formatRupiah(galonPay)} & +0,06★ Rating.`);
+              this.syncAndSave();
+            }
+          );
+        });
+        document.getElementById('btn-kios-galon')?.addEventListener('click', () => {
+          if ((this.state.energy ?? 100) < 8) {
+            sfx.playAlert();
+            this.toast('Energi kurang untuk angkat galon! Ngopi dulu atau istirahat ya.', 'warn');
+            return;
+          }
+          this.spendEnergy(8);
+          chores.galonSoldCount = galonSold + 1;
+          this.state.money += galonProfit;
+          this.state.totalEarned += galonProfit;
+          this.logBankTx(`Jual Galon Teras (${chores.galonSoldCount}/4)`, galonProfit, 'lainnya');
+          this.recordDailyActivity();
+          sfx.playCash();
+          this.world.playPlayerGesture('celebrate', 0.8);
+          this.world.spawnPlayerFeedback('cash');
+          this.toast(`Laris! Jual 1 galon air minum, untung bersih +${formatRupiah(galonProfit)} (${chores.galonSoldCount}/4 hari ini).`);
+          this.syncAndSave();
+          this.closeModal();
+        });
+        document.getElementById('btn-kios-token')?.addEventListener('click', () => {
+          if ((this.state.energy ?? 100) < 6) {
+            sfx.playAlert();
+            this.toast('Energi kurang untuk layani token! Ngopi dulu atau istirahat ya.', 'warn');
+            return;
+          }
+          this.spendEnergy(6);
+          chores.tokenSoldCount = tokenSold + 1;
+          this.state.money += tokenProfit;
+          this.state.totalEarned += tokenProfit;
+          this.logBankTx(`Jual Token Listrik PLN (${chores.tokenSoldCount}/4)`, tokenProfit, 'lainnya');
+          this.recordDailyActivity();
+          sfx.playCash();
+          this.world.playPlayerGesture('nod', 0.8);
+          this.world.spawnPlayerFeedback('cash');
+          this.toast(`Transaksi token PLN sukses! Untung bersih +${formatRupiah(tokenProfit)} (${chores.tokenSoldCount}/4 hari ini).`);
+          this.syncAndSave();
+          this.closeModal();
+        });
         break;
       }
       case 'wifi': {

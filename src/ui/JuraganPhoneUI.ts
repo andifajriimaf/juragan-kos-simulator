@@ -130,7 +130,7 @@ export interface PhoneCallbacks {
   onPlacePlant: (kind: 'bonsai' | 'maple') => void;
   onRemoveNearestPlant: () => void;
   onBuyKosMelati: () => void;
-  onTakeLoan: (kind: 'bank' | 'rentenir') => void;
+  onTakeLoan: (kind: 'bank' | 'rentenir' | 'kur') => void;
   onRepayLoan: () => void;
   onBuySupplies: (kind: 'laundry' | 'warung') => void;
   onEmergencySellFurniture: () => void;
@@ -1237,14 +1237,18 @@ export class JuraganPhoneUI {
             🏦 Pinjaman &amp; Penyelamatan Kas ${criticalLeft !== null ? `· KRITIS ${criticalLeft} HARI LAGI!` : ''}
           </div>
           <div class="cal-detail-desc">
-            Utang Aktif: <b>${formatRp(loanBal)}</b>${loanBal > 0 ? ` (${loanSource === 'rentenir' ? 'Rentenir 20%/bln' : 'Bank/RT 10%/bln'})` : ' (Bebas utang)'}
+            Utang Aktif: <b>${formatRp(loanBal)}</b>${loanBal > 0 ? ` (${loanSource === 'rentenir' ? 'Rentenir 20%/bln' : loanSource === 'kur' ? 'KUR Ekspansi 5%/bln' : 'Bank/RT 10%/bln'})` : ' (Bebas utang)'}
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
             ${
               loanBal > 0
                 ? `<button id="phone-repay-loan" class="phone-shop-btn buy" style="flex:1;">Lunasi / Cicil Utang</button>`
                 : tier.loanAllowed
-                ? `<button id="phone-loan-bank" class="phone-shop-btn buy" style="flex:1;">Pinjam Bank +${formatRp(ECONOMY_CONFIG.debt.bankLoanAmount)} (10%/bln)</button>`
+                ? `${
+                    !st.upgrades.lantai_2 && occRooms.length >= 3
+                      ? `<button id="phone-loan-kur" class="phone-shop-btn buy" style="flex:1;background:linear-gradient(135deg,#15803d,#16a34a);">🏗️ Kredit KUR Lantai 2 +Rp 1.500.000 (5%/bln)</button>`
+                      : ''
+                  }<button id="phone-loan-bank" class="phone-shop-btn buy" style="flex:1;">Pinjam Bank +${formatRp(ECONOMY_CONFIG.debt.bankLoanAmount)} (10%/bln)</button>`
                 : `<button id="phone-loan-shark" class="phone-shop-btn buy" style="flex:1;background:#b91c1c;">Bank Menolak! Pinjam Rentenir +${formatRp(ECONOMY_CONFIG.debt.sharkLoanAmount)} (20%/bln)</button>`
             }
           </div>
@@ -1284,6 +1288,10 @@ export class JuraganPhoneUI {
     document.getElementById('phone-buy-supplies')?.addEventListener('click', () => {
       sfx.playClick();
       this.cb.onBuySupplies(st.sideBusiness === 'laundry' ? 'laundry' : 'warung');
+    });
+    document.getElementById('phone-loan-kur')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.cb.onTakeLoan('kur');
     });
     document.getElementById('phone-loan-bank')?.addEventListener('click', () => {
       sfx.playClick();

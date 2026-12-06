@@ -341,7 +341,7 @@ export interface StoryProgress {
 
 export interface DebtAndRiskState {
   loanBalance: number;
-  loanSource?: 'none' | 'bank' | 'rentenir';
+  loanSource?: 'none' | 'bank' | 'rentenir' | 'kur';
   loanInterestRate?: number;
   criticalDebtStartDay?: number | null; // Masa kritis 14 hari misi "Lunasi Utang"
   powerCutUntilDay?: number; // Listrik diputus 1 hari saat saldo minus
@@ -407,6 +407,8 @@ export interface GameState {
     codDelivered: boolean;
     coffeeSoldCount: number;
     galonRefilled: boolean;
+    galonSoldCount?: number;
+    tokenSoldCount?: number;
     comboCount?: number;
     bonusClaimed?: boolean;
   };
