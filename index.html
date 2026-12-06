@@ -32,7 +32,7 @@
       var el = document.getElementById('boot-loader');
       window.addEventListener('load', function(){
         if(bar){ bar.style.animation = 'none'; bar.style.width = '100%'; }
-        if(txt) txt.textContent = 'Siap dimainkan!';
+        if(txt) txt.textContent = 'Membuka layar utama...';
         setTimeout(function(){ if(el){ el.style.opacity = '0'; setTimeout(function(){ el.remove(); }, 360); } }, 160);
         if('serviceWorker' in navigator && location.hostname !== 'localhost'){
           navigator.serviceWorker.register('./sw.js').catch(function(){});
