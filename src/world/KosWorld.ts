@@ -24,7 +24,7 @@ const SMOOTH_MALE_GLBS = [
   './models/smooth/pekerja.glb',
 ];
 
-function pickDynamicTenantGlb(
+export function pickDynamicTenantGlb(
   name: string,
   female: boolean,
   archetype?: string
@@ -6279,7 +6279,9 @@ export class KosWorld {
         box.getCenter(ctr);
         const sc = sz.y > 0.01 ? 2.85 / sz.y : 1;
         model.scale.setScalar(sc);
-        model.position.set(-ctr.x * sc, -box.min.y * sc, -ctr.z * sc);
+        // Putar 180° agar spanduk tulisan Pecel menghadap jalanan & penggorengan di belakang!
+        model.rotation.y = Math.PI;
+        model.position.set(ctr.x * sc, -box.min.y * sc, ctr.z * sc);
         model.traverse((obj) => {
           if (obj instanceof THREE.Mesh) {
             obj.castShadow = !this.isAndroidGpu;

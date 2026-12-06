@@ -59,7 +59,7 @@ import {
 } from './story';
 import { ECONOMY_CONFIG, getRatingTierInfo } from './economyConfig';
 import { sfx } from './audio';
-import { AABB, KosWorld } from './world/KosWorld';
+import { AABB, KosWorld, pickDynamicTenantGlb } from './world/KosWorld';
 import { PlayerControls } from './controls/PlayerControls';
 import { CharacterCreatorUI, DEFAULT_APPEARANCE } from './ui/CharacterCreator';
 import { DialogueChoice, NpcDialogueUI } from './ui/NpcDialogueUI';
@@ -2186,9 +2186,11 @@ class JuraganKosGame {
     return makeUniqueNpcAvatar(t.name, t.archetypeLabel || '', t.shirtColor, t.skinColor);
   }
 
-  private portraitForTenant(t: { name: string; shirtColor: number }): QuaterniusCharOptions {
+  private portraitForTenant(t: { name: string; shirtColor: number; archetype?: string }): QuaterniusCharOptions {
     const femaleNames = /dinda|siti|rina|ayu|putri|lestari|nadia|sari|tari|bella|mega|maya|citra|dewi|intan|wulan|nisa|tiara|fitri|zahra/i;
-    const gender: 'male' | 'female' = femaleNames.test(t.name) ? 'female' : 'male';
+    const female = femaleNames.test(t.name);
+    const gender: 'male' | 'female' = female ? 'female' : 'male';
+    const glb = pickDynamicTenantGlb(t.name, female, t.archetype);
     return {
       gender,
       outfitStyle: gender === 'female' ? 'polo' : 'shirt',
@@ -2199,6 +2201,8 @@ class JuraganKosGame {
       hairColor: 0x1c1917,
       shirtColor: t.shirtColor,
       pantsColor: 0x334155,
+      customGlbUrl: glb.url,
+      customGlbHeight: glb.height,
     };
   }
 
@@ -2228,6 +2232,35 @@ class JuraganKosGame {
     this.modalOpen = true;
     this.controls.enabled = false;
     this.controls.releasePointerLock();
+    // Ensure every speaker's 3D dialogue portrait uses the EXACT same GLB model as in-world!
+    const spName = (cfg.speakerName || '').toLowerCase();
+    const spRole = (cfg.speakerRole || '').toLowerCase();
+    const p = { ...cfg.portrait };
+    if (!p.customGlbUrl && !p.isPakRw && !p.isOjol && !p.isIbuKos && !p.isBapakKos) {
+      if (spName.includes('pak rt') || spName.includes('pak rw') || spName.includes('hendra')) {
+        p.isPakRw = true;
+      } else if (spName.includes('ojol') || spRole.includes('kurir') || spRole.includes('ojol')) {
+        p.isOjol = true;
+      } else if (spName.includes('bu dewi') || spRole.includes('warung')) {
+        p.customGlbUrl = './models/smooth/bu-dewi.glb';
+        p.customGlbHeight = 1.62;
+      } else if (spName.includes('kang ujang') || spRole.includes('penjaga kos')) {
+        p.customGlbUrl = './models/smooth/montir-staff.glb';
+        p.customGlbHeight = 1.7;
+      } else if (spName.includes('mbak rini') || spRole.includes('laundry')) {
+        p.customGlbUrl = './models/smooth/laundry-staff.glb';
+        p.customGlbHeight = 1.62;
+      } else if (spName.includes('ibu kos') || (spRole.includes('juragan') && this.state.player.useIbuKosModel)) {
+        p.isIbuKos = true;
+      } else if (spName.includes('bapak kos') || (spRole.includes('juragan') && !this.state.player.useIbuKosModel)) {
+        p.isBapakKos = true;
+      } else {
+        const glb = pickDynamicTenantGlb(cfg.speakerName || 'Warga', p.gender === 'female');
+        p.customGlbUrl = glb.url;
+        p.customGlbHeight = glb.height;
+      }
+    }
+    cfg = { ...cfg, portrait: p };
     const voiceGender = cfg.portrait?.gender === 'female' ? 'female' : 'male';
     const voiceMood = cfg.speakerRole?.toLowerCase().includes('keluhan')
       ? 'angry'
@@ -4145,7 +4178,7 @@ class JuraganKosGame {
           this.syncAndSave();
         },
       });
-    } else if (!bdOrder || bdOrder.day !== this.state.day) {
+    } else if (this.isBuDewiOpen() && (!bdOrder || bdOrder.day !== this.state.day)) {
       choices.push({
         label: `🍢 Tanya ${t.name} Mau Titip Warung Pecel Bu Dewi?`,
         sublabel: `Warung buka 19:00–03:00 · dapat uang ganti + tip & +12% kepuasan`,

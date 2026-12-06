@@ -135,16 +135,21 @@ export class NpcDialogueUI {
     });
 
     this.rootEl.classList.remove('hidden');
-    if (cfg.portraitImage) {
+    // Always prefer the live 3D GLB portrait matching the exact in-world character model!
+    if (this.renderer && cfg.portrait) {
+      this.portraitImg.classList.add('hidden');
+      this.portraitCanvas.classList.remove('hidden');
+      this.loadPortrait(cfg.portrait);
+      this.startLoop();
+    } else if (cfg.portraitImage) {
       this.portraitImg.src = cfg.portraitImage;
       this.portraitImg.classList.remove('hidden');
       this.portraitCanvas.classList.add('hidden');
       this.stopLoop();
     } else {
       this.portraitImg.classList.add('hidden');
-      this.portraitCanvas.classList.remove('hidden');
-      this.loadPortrait(cfg.portrait);
-      this.startLoop();
+      this.portraitCanvas.classList.add('hidden');
+      this.stopLoop();
     }
   }
 

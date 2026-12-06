@@ -529,15 +529,21 @@ class QuaterniusCharacterManager {
       if (currentAct) currentAct.crossFadeTo(next, fade, false);
       currentAct = next;
     };
+    const resetToStandPose = () => {
+      cloned.traverse((obj) => {
+        if (obj instanceof THREE.SkinnedMesh && obj.skeleton) {
+          obj.skeleton.pose();
+        }
+      });
+    };
+
     if (actIdle) {
       switchAction(actIdle, 0.01);
     } else if (actWalk) {
-      // Walk-only GLB: freeze smoothly at neutral standing pose until walking === true
-      actWalk.reset().setEffectiveWeight(1).play();
-      actWalk.time = 0;
-      actWalk.paused = true;
-      currentAct = actWalk;
-      mixer.update(0);
+      // Walk-only GLB: stand naturally in bind/rest pose (both feet straight, never frozen mid-step!)
+      actWalk.stop();
+      resetToStandPose();
+      currentAct = null;
     }
 
     const restThighLX = bThighL?.rotation.x ?? 0;
@@ -565,13 +571,13 @@ class QuaterniusCharacterManager {
         switchAction(w ? actWalk : actIdle, 0.2);
       } else if (actWalk) {
         if (w) {
+          actWalk.reset().setEffectiveWeight(1).play();
           actWalk.paused = false;
-          actWalk.setEffectiveWeight(1);
-          if (!actWalk.isRunning()) actWalk.play();
+          currentAct = actWalk;
         } else {
-          actWalk.time = 0;
-          actWalk.paused = true;
-          mixer.update(0);
+          actWalk.stop();
+          currentAct = null;
+          resetToStandPose();
         }
       }
     };
@@ -1378,8 +1384,8 @@ class QuaterniusCharacterManager {
       return this.createRiggedGlbNpc(pakBudiBundle, 1.68);
     }
     if (opts.isIbuKos) {
-      const animeSource = await this.loadAnimeIbuKos();
-      return this.createAnimeIbuKos(animeSource, opts);
+      const ibuBundle = await this.loadRiggedGlb('./models/ibu_kos.glb');
+      return this.createRiggedGlbNpc(ibuBundle, 1.62);
     }
     const key = this.getKey(opts.gender, opts.outfitStyle);
     const [source, clips] = await Promise.all([
