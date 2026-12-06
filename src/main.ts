@@ -2950,26 +2950,82 @@ class JuraganKosGame {
         const chores = this.ensureDailyChores();
         const galonSold = chores.galonSoldCount ?? 0;
         const tokenSold = chores.tokenSoldCount ?? 0;
+        const galonStock = this.state.galonStock ?? 0;
+        const tokenQuota = this.state.tokenQuota ?? 0;
         const galonPay = this.scaleRewardByLevel(15_000);
-        const galonProfit = this.scaleRewardByLevel(30_000);
-        const tokenProfit = this.scaleRewardByLevel(45_000);
+        const galonSellPrice = this.scaleRewardByLevel(40_000); // Beli kulakan Rp 10rb/galon -> untung bersih Rp 30rb
+        const galonRestockCost = this.state.testMode ? 0 : 50_000; // 5 galon @ Rp 10rb
+        const tokenSellPrice = this.scaleRewardByLevel(60_000); // Modal kuota Rp 15rb/transaksi -> untung bersih Rp 45rb
+        const tokenRestockCost = this.state.testMode ? 0 : 75_000; // 5 kuota @ Rp 15rb
         this.openModal(
           '💧 Kios Teras: Galon & Token Listrik',
           `
-          <p class="modal-desc">Isi galon bersama anak kos atau layani beli <b>Galon &amp; Token Listrik PLN</b> buat nambah pemasukan harian menuju Lantai 2!</p>
+          <p class="modal-desc">Kulakan stok <b>Galon</b> &amp; <b>Kuota Agen Token PLN</b> dulu, lalu layani anak kos &amp; warga untuk pemasukan harian!</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;padding:8px 10px;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;font-size:12px;">
+            <div>🧊 Stok Galon: <b>${galonStock} galon</b></div>
+            <div>⚡ Kuota Token: <b>${tokenQuota} transaksi</b></div>
+          </div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
             <button id="btn-kios-refill" class="btn-primary" ${chores.galonRefilled ? 'disabled style="opacity:0.55;"' : ''}>
               ${chores.galonRefilled ? '✓ Galon Bersama Hari Ini Sudah Penuh' : `💧 Isi Ulang Galon Bersama (+${formatRupiah(galonPay)} & +0,06★)`}
             </button>
-            <button id="btn-kios-galon" class="btn-primary" style="background:linear-gradient(135deg,#0284c7,#0369a1);${galonSold >= 4 ? 'opacity:0.55;' : ''}" ${galonSold >= 4 ? 'disabled' : ''}>
-              ${galonSold >= 4 ? '✓ Stok Jual Galon Hari Ini Habis (4/4)' : `🧊 Layani Beli Galon Warga/Anak Kos (${galonSold}/4 · Untung +${formatRupiah(galonProfit)} · −8⚡)`}
+            <div style="display:flex;gap:6px;">
+              <button id="btn-kios-buy-galon" class="btn-primary" style="flex:1;background:#0f766e;font-size:12px;">
+                🛒 Kulakan +5 Galon (${galonRestockCost === 0 ? 'GRATIS' : formatRupiah(galonRestockCost)})
+              </button>
+              <button id="btn-kios-buy-token" class="btn-primary" style="flex:1;background:#7c3aed;font-size:12px;">
+                🛒 Isi +5 Kuota Token (${tokenRestockCost === 0 ? 'GRATIS' : formatRupiah(tokenRestockCost)})
+              </button>
+            </div>
+            <button id="btn-kios-galon" class="btn-primary" style="background:linear-gradient(135deg,#0284c7,#0369a1);${galonSold >= 4 || galonStock <= 0 ? 'opacity:0.55;' : ''}" ${galonSold >= 4 || galonStock <= 0 ? 'disabled' : ''}>
+              ${
+                galonSold >= 4
+                  ? '✓ Pembeli Galon Hari Ini Selesai (4/4)'
+                  : galonStock <= 0
+                    ? '🧊 Stok Galon Habis — Kulakan Dulu!'
+                    : `🧊 Jual 1 Galon (${galonSold}/4 · Terima ${formatRupiah(galonSellPrice)} · −1 stok · −8⚡)`
+              }
             </button>
-            <button id="btn-kios-token" class="btn-primary" style="background:linear-gradient(135deg,#d97706,#b45309);${tokenSold >= 4 ? 'opacity:0.55;' : ''}" ${tokenSold >= 4 ? 'disabled' : ''}>
-              ${tokenSold >= 4 ? '✓ Kuota Jual Token PLN Hari Ini Penuh (4/4)' : `⚡ Jual Token Listrik PLN (${tokenSold}/4 · Untung +${formatRupiah(tokenProfit)} · −6⚡)`}
+            <button id="btn-kios-token" class="btn-primary" style="background:linear-gradient(135deg,#d97706,#b45309);${tokenSold >= 4 || tokenQuota <= 0 ? 'opacity:0.55;' : ''}" ${tokenSold >= 4 || tokenQuota <= 0 ? 'disabled' : ''}>
+              ${
+                tokenSold >= 4
+                  ? '✓ Pembeli Token PLN Hari Ini Selesai (4/4)'
+                  : tokenQuota <= 0
+                    ? '⚡ Kuota Token Habis — Isi Saldo Agen Dulu!'
+                    : `⚡ Jual 1 Token PLN (${tokenSold}/4 · Terima ${formatRupiah(tokenSellPrice)} · −1 kuota · −6⚡)`
+              }
             </button>
           </div>
           `
         );
+        document.getElementById('btn-kios-buy-galon')?.addEventListener('click', () => {
+          if (this.state.money < galonRestockCost) {
+            sfx.playAlert();
+            this.toast(`Saldo belum cukup ${formatRupiah(galonRestockCost)} untuk kulakan galon!`, 'warn');
+            return;
+          }
+          this.state.money -= galonRestockCost;
+          this.state.galonStock = (this.state.galonStock ?? 0) + 5;
+          if (galonRestockCost > 0) this.logBankTx('Kulakan 5 Galon Air Minum (Kios Teras)', -galonRestockCost, 'belanja');
+          sfx.playCash();
+          this.toast(`Stok +5 galon masuk! Total stok sekarang: ${this.state.galonStock} galon.`);
+          this.syncAndSave();
+          this.performInteraction(target);
+        });
+        document.getElementById('btn-kios-buy-token')?.addEventListener('click', () => {
+          if (this.state.money < tokenRestockCost) {
+            sfx.playAlert();
+            this.toast(`Saldo belum cukup ${formatRupiah(tokenRestockCost)} untuk isi kuota token!`, 'warn');
+            return;
+          }
+          this.state.money -= tokenRestockCost;
+          this.state.tokenQuota = (this.state.tokenQuota ?? 0) + 5;
+          if (tokenRestockCost > 0) this.logBankTx('Isi Saldo Agen 5 Kuota Token PLN', -tokenRestockCost, 'belanja');
+          sfx.playCash();
+          this.toast(`Kuota +5 token PLN aktif! Total kuota sekarang: ${this.state.tokenQuota} transaksi.`);
+          this.syncAndSave();
+          this.performInteraction(target);
+        });
         document.getElementById('btn-kios-refill')?.addEventListener('click', () => {
           this.closeModal();
           this.openQuickRepairMinigame(
@@ -2994,40 +3050,52 @@ class JuraganKosGame {
           );
         });
         document.getElementById('btn-kios-galon')?.addEventListener('click', () => {
+          if ((this.state.galonStock ?? 0) <= 0) {
+            sfx.playAlert();
+            this.toast('Stok galon habis! Kulakan dulu di tombol hijau ya.', 'warn');
+            return;
+          }
           if ((this.state.energy ?? 100) < 8) {
             sfx.playAlert();
             this.toast('Energi kurang untuk angkat galon! Ngopi dulu atau istirahat ya.', 'warn');
             return;
           }
           this.spendEnergy(8);
+          this.state.galonStock = Math.max(0, (this.state.galonStock ?? 0) - 1);
           chores.galonSoldCount = galonSold + 1;
-          this.state.money += galonProfit;
-          this.state.totalEarned += galonProfit;
-          this.logBankTx(`Jual Galon Teras (${chores.galonSoldCount}/4)`, galonProfit, 'lainnya');
+          this.state.money += galonSellPrice;
+          this.state.totalEarned += galonSellPrice;
+          this.logBankTx(`Jual Galon Teras (${chores.galonSoldCount}/4)`, galonSellPrice, 'lainnya');
           this.recordDailyActivity();
           sfx.playCash();
           this.world.playPlayerGesture('celebrate', 0.8);
           this.world.spawnPlayerFeedback('cash');
-          this.toast(`Laris! Jual 1 galon air minum, untung bersih +${formatRupiah(galonProfit)} (${chores.galonSoldCount}/4 hari ini).`);
+          this.toast(`Laris! Jual 1 galon (+${formatRupiah(galonSellPrice)}, sisa stok ${this.state.galonStock}).`);
           this.syncAndSave();
           this.closeModal();
         });
         document.getElementById('btn-kios-token')?.addEventListener('click', () => {
+          if ((this.state.tokenQuota ?? 0) <= 0) {
+            sfx.playAlert();
+            this.toast('Kuota token PLN habis! Isi saldo agen dulu ya.', 'warn');
+            return;
+          }
           if ((this.state.energy ?? 100) < 6) {
             sfx.playAlert();
             this.toast('Energi kurang untuk layani token! Ngopi dulu atau istirahat ya.', 'warn');
             return;
           }
           this.spendEnergy(6);
+          this.state.tokenQuota = Math.max(0, (this.state.tokenQuota ?? 0) - 1);
           chores.tokenSoldCount = tokenSold + 1;
-          this.state.money += tokenProfit;
-          this.state.totalEarned += tokenProfit;
-          this.logBankTx(`Jual Token Listrik PLN (${chores.tokenSoldCount}/4)`, tokenProfit, 'lainnya');
+          this.state.money += tokenSellPrice;
+          this.state.totalEarned += tokenSellPrice;
+          this.logBankTx(`Jual Token Listrik PLN (${chores.tokenSoldCount}/4)`, tokenSellPrice, 'lainnya');
           this.recordDailyActivity();
           sfx.playCash();
           this.world.playPlayerGesture('nod', 0.8);
           this.world.spawnPlayerFeedback('cash');
-          this.toast(`Transaksi token PLN sukses! Untung bersih +${formatRupiah(tokenProfit)} (${chores.tokenSoldCount}/4 hari ini).`);
+          this.toast(`Token PLN terjual (+${formatRupiah(tokenSellPrice)}, sisa kuota ${this.state.tokenQuota}).`);
           this.syncAndSave();
           this.closeModal();
         });
