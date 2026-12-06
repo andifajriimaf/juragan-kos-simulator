@@ -2244,9 +2244,34 @@ class JuraganKosGame {
     // Ensure every speaker's 3D dialogue portrait uses the EXACT same GLB model as in-world!
     const spName = (cfg.speakerName || '').toLowerCase();
     const spRole = (cfg.speakerRole || '').toLowerCase();
+    const isPlayerOrObjectDialog =
+      spName.startsWith('saklar') ||
+      spName.startsWith('pintu') ||
+      spName.startsWith('kamar ') ||
+      spName.startsWith('kejadian') ||
+      spName.startsWith('info') ||
+      spName.startsWith('notifikasi') ||
+      spName.startsWith('mesin') ||
+      spName.startsWith('sapu') ||
+      spName.includes('ibu kos') ||
+      spName.includes('bapak kos') ||
+      spName.includes('juragan') ||
+      spRole.includes('saklar') ||
+      spRole.includes('insiden') ||
+      spRole.includes('juragan') ||
+      spName === (this.state.player.name || '').toLowerCase();
+
     const p = { ...cfg.portrait };
     if (!p.customGlbUrl && !p.isPakRw && !p.isOjol && !p.isIbuKos && !p.isBapakKos) {
-      if (spName.includes('pak rt') || spName.includes('pak rw') || spName.includes('hendra')) {
+      if (isPlayerOrObjectDialog) {
+        if (this.state.player.useIbuKosModel || this.state.player.gender === 'female') {
+          p.isIbuKos = true;
+          p.gender = 'female';
+        } else {
+          p.isBapakKos = true;
+          p.gender = 'male';
+        }
+      } else if (spName.includes('pak rt') || spName.includes('pak rw') || spName.includes('hendra')) {
         p.isPakRw = true;
       } else if (spName.includes('ojol') || spRole.includes('kurir') || spRole.includes('ojol')) {
         p.isOjol = true;
@@ -2259,10 +2284,6 @@ class JuraganKosGame {
       } else if (spName.includes('mbak rini') || spRole.includes('laundry')) {
         p.customGlbUrl = './models/smooth/laundry-staff.glb';
         p.customGlbHeight = 1.62;
-      } else if (spName.includes('ibu kos') || (spRole.includes('juragan') && this.state.player.useIbuKosModel)) {
-        p.isIbuKos = true;
-      } else if (spName.includes('bapak kos') || (spRole.includes('juragan') && !this.state.player.useIbuKosModel)) {
-        p.isBapakKos = true;
       } else {
         const glb = pickDynamicTenantGlb(cfg.speakerName || 'Warga', p.gender === 'female');
         p.customGlbUrl = glb.url;
