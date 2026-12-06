@@ -1,4 +1,4 @@
-const CACHE_NAME = 'juragan-kos-v85';
+const CACHE_NAME = 'juragan-kos-v86';
 const CORE_ASSETS = ['./', './index.html', './manifest.json', './icon-512.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -69,7 +69,7 @@ self.addEventListener('fetch', (event) => {
 
       const timer = setTimeout(fallback, 2500);
 
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           clearTimeout(timer);
           if (res && res.ok) {
