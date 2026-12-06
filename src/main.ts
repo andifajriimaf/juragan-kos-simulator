@@ -192,6 +192,7 @@ function createDefaultRiskState() {
 
 function createInitialState(): GameState {
   return {
+    saveVersion: 1,
     kosName: 'Kos Berkah',
     player: { ...DEFAULT_APPEARANCE },
     money: 350_000,
@@ -268,6 +269,7 @@ function loadState(): GameState | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as GameState;
     if (!parsed || !Array.isArray(parsed.rooms) || parsed.rooms.length < 3) return null;
+    parsed.saveVersion = typeof parsed.saveVersion === 'number' ? parsed.saveVersion : 1;
 
     // Migrate rooms cleanly
     parsed.rooms = parsed.rooms.map((r, i) => {

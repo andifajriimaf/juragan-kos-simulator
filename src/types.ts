@@ -368,6 +368,7 @@ export interface GameState {
   branchCount?: number; // New Game+ Prestige branch multiplier (1 = Cabang 1, 2 = Cabang 2 +25% rent, etc.)
   bannerInstalled?: boolean; // Spanduk "TERIMA KOS" di pagar depan (mempercepat calon penghuni di awal game)
   plantStock?: { bonsai: number; maple: number };
+  saveVersion?: number; // Schema version untuk migrasi save yang aman
   galonStock?: number; // Stok galon siap jual di Kios Teras
   tokenQuota?: number; // Kuota saldo agen Token Listrik PLN
   customPlants?: { id: string; kind: 'bonsai' | 'maple'; x: number; z: number }[];

@@ -3,6 +3,8 @@ name: Deploy Web PWA to GitHub Pages
 on:
   push:
     branches: ["main"]
+  pull_request:
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -24,13 +26,16 @@ jobs:
           node-version: 22
           cache: npm
       - uses: actions/configure-pages@v5
+        if: github.event_name != 'pull_request'
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
         with:
           path: ./dist
 
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
