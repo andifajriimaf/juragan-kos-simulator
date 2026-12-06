@@ -7352,12 +7352,6 @@ export class KosWorld {
         customGlbHeight: 1.68,
       })
       .then((rig) => {
-        rig.setWalking(false);
-        rig.setSitting(true);
-        // Advance past the 0.38s sit crossfade so the rider is 100% seated, never standing!
-        rig.update(0.25);
-        rig.update(0.25);
-        rig.update(0.25);
         rig.group.traverse((obj) => {
           obj.frustumCulled = false;
         });
@@ -7365,6 +7359,13 @@ export class KosWorld {
         rig.group.rotation.y = Math.PI / 2;
         rig.group.rotation.z = -0.14;
         riderGroup.add(rig.group);
+        bike.updateMatrixWorld(true);
+        rig.setWalking(false);
+        rig.setSitting(true);
+        // safeDt is clamped to 0.05s inside rig.update(), so step 25x after attaching to reach 100% seated pose!
+        for (let step = 0; step < 25; step++) {
+          rig.update(0.05);
+        }
         bike.visible = true;
       })
       .catch(() => {

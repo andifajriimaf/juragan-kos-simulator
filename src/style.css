@@ -557,14 +557,17 @@ html, body {
 
 .title-logo-main {
   font-size: clamp(36px, 7.5vw, 56px);
-  font-weight: 950;
+  font-weight: 900;
   letter-spacing: 0.03em;
   color: #fffbeb;
   text-shadow:
+    -1.5px -1.5px 0 #7c2d12,
+     1.5px -1.5px 0 #7c2d12,
+    -1.5px  1.5px 0 #7c2d12,
+     1.5px  1.5px 0 #7c2d12,
     0 3px 0 #c2410c,
     0 6px 0 #7c2d12,
     0 12px 26px rgba(0, 0, 0, 0.55);
-  -webkit-text-stroke: 1.5px #7c2d12;
 }
 
 .title-logo-sub {
