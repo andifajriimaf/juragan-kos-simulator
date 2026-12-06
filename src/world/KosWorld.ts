@@ -7355,9 +7355,9 @@ export class KosWorld {
         rig.group.traverse((obj) => {
           obj.frustumCulled = false;
         });
-        rig.group.position.set(-0.16, 0.22, 0);
+        rig.group.position.set(-0.36, -0.06, 0);
         rig.group.rotation.y = Math.PI / 2;
-        rig.group.rotation.z = -0.14;
+        rig.group.rotation.z = -0.22;
         riderGroup.add(rig.group);
         bike.updateMatrixWorld(true);
         rig.setWalking(false);
@@ -8220,7 +8220,7 @@ export class KosWorld {
       ctx.fillText(text, w / 2, (h - 20) / 2 + 4);
     });
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-    sp.scale.set(4.1, 0.98, 1);
+    sp.scale.set(1.95, 0.46, 1);
     return sp;
   }
 
