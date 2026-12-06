@@ -570,11 +570,11 @@ export class KosWorld {
 
     this.sunLight = new THREE.DirectionalLight(0xffe8cc, 2.05);
     this.sunLight.position.set(16, 24, 18);
-    this.sunLight.castShadow = true;
     const isMobileGpu =
       (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) ||
       (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
     this.isMobileGpu = isMobileGpu;
+    this.sunLight.castShadow = !isMobileGpu;
     this.sunLight.shadow.mapSize.set(isMobileGpu ? 512 : 2048, isMobileGpu ? 512 : 2048);
     if (isMobileGpu) {
       this.mobileRoomLight = new THREE.PointLight(0xffe9bd, 0.0, 7.5);
@@ -6626,6 +6626,11 @@ export class KosWorld {
       this.playerCarryKresekGroup = kg;
     }
     this.playerCarryKresekGroup.visible = carryingKresek && !held && !carryingPkg;
+    if (this.playerCarryKresekGroup.visible) {
+      // Rain: right hand (-X) holds umbrella, left hand (+X) holds kresek bag cleanly!
+      const isRainKresek = state.weather === 'rain' && this.playerRoot.position.z > -3.15;
+      this.playerCarryKresekGroup.position.set(isRainKresek ? 0.24 : 0.0, 0.68, 0.30);
+    }
 
     if (!this.doorDroppedKresekGroup) {
       const dkg = buildKresekMesh();

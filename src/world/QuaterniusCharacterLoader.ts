@@ -465,10 +465,13 @@ class QuaterniusCharacterManager {
   ): AnimatedFbxCharacter {
     const root = new THREE.Group();
     const cloned = SkeletonUtils.clone(bundle.scene) as THREE.Group;
+    const isMobileDevice =
+      (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) ||
+      (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
     cloned.traverse((obj) => {
       const m = obj as THREE.Mesh;
       if (m.isMesh) {
-        m.castShadow = true;
+        m.castShadow = !isMobileDevice;
         m.receiveShadow = true;
       }
     });
@@ -517,7 +520,9 @@ class QuaterniusCharacterManager {
     const _qLocalDelta = new THREE.Quaternion();
     const aimBoneToward = (bone: THREE.Object3D | null, child: THREE.Object3D | null, dx: number, dy: number, dz: number) => {
       if (!bone || !child || !bone.parent) return;
-      root.updateMatrixWorld(true);
+      // Only update the local arm chain (avoid full 65-bone skeleton traversal per frame for cool mobile CPU!)
+      bone.parent.updateWorldMatrix(true, false);
+      bone.updateWorldMatrix(false, true);
       bone.getWorldPosition(_vA);
       child.getWorldPosition(_vB);
       _vCur.subVectors(_vB, _vA);
@@ -666,8 +671,8 @@ class QuaterniusCharacterManager {
           );
           canopy.position.y = 0.92;
           umbrellaGroup.add(canopy);
-          umbrellaGroup.position.set(0.28, 0.96, 0.16);
-          umbrellaGroup.rotation.z = 0.08;
+          umbrellaGroup.position.set(-0.24, 1.02, 0.24);
+          umbrellaGroup.rotation.z = -0.08;
           root.add(umbrellaGroup);
         }
         if (umbrellaGroup) {
@@ -754,6 +759,12 @@ class QuaterniusCharacterManager {
           if (!walking && !actIdle) {
             resetToStandPose();
           }
+        }
+        if (hasUmbrella && umbrellaGroup && bHandR && !sitting) {
+          bHandR.updateWorldMatrix(true, false);
+          bHandR.getWorldPosition(_vA);
+          root.worldToLocal(_vA);
+          umbrellaGroup.position.set(_vA.x, _vA.y - 0.02, _vA.z + 0.04);
         }
       },
     };
