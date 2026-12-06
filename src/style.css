@@ -1180,7 +1180,7 @@ body.on-title-screen #desktop-hints {
 
 @media (max-width: 700px) and (orientation: portrait) {
   #rotate-overlay:not(.dismissed) {
-    display: flex;
+    display: none;
   }
 }
 
@@ -3513,7 +3513,7 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
 @media (orientation: portrait) and (pointer: coarse),
   (orientation: portrait) and (max-width: 900px) {
   #rotate-landscape-overlay {
-    display: flex;
+    display: none;
   }
 }
 
