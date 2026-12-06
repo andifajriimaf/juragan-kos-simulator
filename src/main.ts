@@ -1428,6 +1428,14 @@ class JuraganKosGame {
       );
     }
     this.state.kosTheme = themeId;
+    for (const r of this.state.rooms) {
+      if (r.tenant) {
+        const updatedRent = computeRoomRent(r.furniture, r.wallPaint, this.state.upgrades.fasad_mewah, themeId);
+        if (updatedRent > (r.tenant.agreedRent || 0)) {
+          r.tenant.agreedRent = updatedRent;
+        }
+      }
+    }
     sfx.playCash();
     this.toast(`Tema Fasad "${item.name}" aktif! Sewa naik +${item.rentBonusPct}%.`);
     this.syncAndSave();
@@ -2119,6 +2127,7 @@ class JuraganKosGame {
       this.state.money += totalPaid;
       this.state.totalEarned += totalPaid;
       t.rentStatus = 'paid';
+      this.recordWeeklyProgress('collect_rent', 1);
       t.missedPayments = 0;
       t.nextBillDay = this.state.day + 30;
       ensureStoryProgress(this.state).rentsCollectedCount += 1;
@@ -3551,7 +3560,7 @@ class JuraganKosGame {
     }
 
     this.state.rooms.forEach((r, rIdx) => {
-      const baseRent = computeRoomRent(r.furniture, r.wallPaint, this.state.upgrades.fasad_mewah);
+      const baseRent = computeRoomRent(r.furniture, r.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
       const rent = Math.round((baseRent * tierInfo.rentMultiplier * (1 + markupPct / 100)) / 5_000) * 5_000;
       const installedList = ALL_FURNITURE_TYPES.filter((f) => r.furniture[f]);
       const furnNames =
@@ -3837,7 +3846,7 @@ class JuraganKosGame {
       });
     } else {
       for (const { room, rIdx } of readyRooms) {
-        const baseRentRaw = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah);
+        const baseRentRaw = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
         const tierMult = getRatingTierInfo(this.state.rating).rentMultiplier;
         const markupMult = 1 + (this.state.risk?.rentMarkupPct ?? 0) / 100;
         const baseRent = Math.round((baseRentRaw * tierMult * markupMult) / 5_000) * 5_000;
@@ -4166,6 +4175,7 @@ class JuraganKosGame {
           this.state.money += totalBack;
           this.state.totalEarned += bdOrder.tip;
           this.logBankTx(`Titip Beli Bu Dewi (${t.name})`, totalBack, 'usaha');
+          this.recordWeeklyProgress('jastip_warung', 1);
           this.adjustTenantSatisfaction(t, 12);
           this.clampRating(0.06, 'satisfaction');
           this.recordDailyActivity();
@@ -4279,6 +4289,7 @@ class JuraganKosGame {
         tone: 'success',
         onSelect: () => {
           t.rentStatus = 'paid';
+      this.recordWeeklyProgress('collect_rent', 1);
           t.nextBillDay = this.state.day + 30;
           this.state.money += rent;
           this.state.totalEarned += rent;
@@ -4344,6 +4355,7 @@ class JuraganKosGame {
         tone: 'danger',
         onSelect: () => {
           t.rentStatus = 'paid';
+      this.recordWeeklyProgress('collect_rent', 1);
           t.missedPayments = 0;
           t.politePayDay = undefined;
           t.nextBillDay = this.state.day + 30;
@@ -7742,6 +7754,7 @@ class JuraganKosGame {
       if (t.rentStatus === 'late' && t.politePayDay && this.state.day >= t.politePayDay) {
         const rent = t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, this.state.upgrades.fasad_mewah);
         t.rentStatus = 'paid';
+      this.recordWeeklyProgress('collect_rent', 1);
         t.missedPayments = 0;
         t.politePayDay = undefined;
         t.nextBillDay = this.state.day + 30;

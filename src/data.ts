@@ -2,6 +2,7 @@ import {
   FurnitureCatalogItem,
   FurnitureType,
   GlobalUpgradeItem,
+  KosThemeId,
   RoomState,
   TenantArchetype,
   TenantData,
@@ -772,7 +773,8 @@ export function generateProspectiveTenant(
 export function computeRoomRent(
   furniture: Record<FurnitureType, boolean>,
   wallPaint?: WallPaintId,
-  isModernLuxury = false
+  isModernLuxury = false,
+  kosTheme?: KosThemeId
 ): number {
   let total = BASE_ROOM_RENT;
   for (const item of FURNITURE_CATALOG) {
@@ -788,6 +790,12 @@ export function computeRoomRent(
   }
   if (isModernLuxury) {
     total = Math.round(total * 1.25);
+  }
+  if (kosTheme && kosTheme !== 'klasik') {
+    const theme = KOS_THEME_CATALOG.find((t) => t.id === kosTheme);
+    if (theme && theme.rentBonusPct > 0) {
+      total = Math.round(total * (1 + theme.rentBonusPct / 100));
+    }
   }
   return Math.min(MAX_ROOM_RENT, Math.round(total / 5_000) * 5_000);
 }

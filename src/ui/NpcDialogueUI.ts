@@ -185,13 +185,16 @@ export class NpcDialogueUI {
   private startLoop() {
     if (this.rafId) return;
     this.clock.getDelta();
-    const tick = () => {
+    let lastDraw = 0;
+    const tick = (now = performance.now()) => {
       if (!this.isOpen) {
         this.rafId = 0;
         return;
       }
       this.rafId = requestAnimationFrame(tick);
-      const dt = Math.min(this.clock.getDelta(), 0.05);
+      if (now - lastDraw < 50) return; // Cap 3D bust portrait to ~20 FPS to keep mobile phones cool
+      lastDraw = now;
+      const dt = Math.min(this.clock.getDelta(), 0.08);
       this.activeRig?.update(dt);
       this.renderer?.render(this.scene, this.camera);
     };

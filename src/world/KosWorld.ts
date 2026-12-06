@@ -342,6 +342,7 @@ export class KosWorld {
   private motorCanopyGroup: THREE.Group | null = null;
   private gazeboTamanGroup: THREE.Group | null = null;
   private dramaBadgeSprite: THREE.Sprite | null = null;
+  private dramaBadgeBaseY = 2.6;
   private pakRtRig: AnimatedFbxCharacter | null = null;
   private pakRtBadge: THREE.Sprite | null = null;
   private pakRtPhase: 'idle' | 'approach' | 'talking' | 'leaving_sidestep' | 'leaving_gate' | 'leaving_sidewalk' | 'done' = 'done';
@@ -6255,9 +6256,11 @@ export class KosWorld {
     if (rv) {
       const pos = rv.tenantRig?.group.position;
       if (pos && rv.tenantRig?.group.parent === this.scene) {
-        this.dramaBadgeSprite.position.set(pos.x, pos.y + 2.45, pos.z);
+        this.dramaBadgeBaseY = pos.y + 2.45;
+        this.dramaBadgeSprite.position.set(pos.x, this.dramaBadgeBaseY, pos.z);
       } else {
-        this.dramaBadgeSprite.position.set(rv.centerX, rv.baseY + 2.75, -3.2);
+        this.dramaBadgeBaseY = rv.baseY + 2.75;
+        this.dramaBadgeSprite.position.set(rv.centerX, this.dramaBadgeBaseY, -3.2);
       }
       this.dramaBadgeSprite.visible = true;
     }
@@ -9621,7 +9624,7 @@ export class KosWorld {
       this.buDewiRig.update(dt);
     }
     if (this.dramaBadgeSprite && this.dramaBadgeSprite.visible) {
-      this.dramaBadgeSprite.position.y += Math.sin(elapsed * 5.2) * 0.0025;
+      this.dramaBadgeSprite.position.y = this.dramaBadgeBaseY + Math.sin(elapsed * 4.2) * 0.08;
     }
     this.mobileCullFrame++;
     if (this.isMobileGpu && this.rooms.length > 0 && (!this.isAndroidGpu || this.mobileCullFrame % 4 === 0)) {
