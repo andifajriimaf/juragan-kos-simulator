@@ -415,21 +415,25 @@ export class PlayerControls {
     );
   }
 
+  private readonly _desiredCam = {
+    pos: new THREE.Vector3(),
+    look: new THREE.Vector3(),
+  };
+
   private computeDesiredCamera(state?: GameState): { pos: THREE.Vector3; look: THREE.Vector3 } {
+    const { pos, look } = this._desiredCam;
     if (this.isInsideLaundry(state)) {
       if (this.laundryCamView === 'counter') {
         // Fixed Warteg-style serving camera in front of the machines (unobstructed view of counter & 3 customers!)
-        return {
-          pos: new THREE.Vector3(19.35, 1.65, 2.55),
-          look: new THREE.Vector3(16.85, 1.28, 2.55),
-        };
+        pos.set(19.35, 1.65, 2.55);
+        look.set(16.85, 1.28, 2.55);
+        return this._desiredCam;
       }
       if (this.laundryCamView === 'machines') {
         // Fixed Warteg-style machine camera framing all 3 stacked Washer-Dryer towers cleanly!
-        return {
-          pos: new THREE.Vector3(18.18, 1.62, 2.55),
-          look: new THREE.Vector3(20.42, 1.18, 2.55),
-        };
+        pos.set(18.18, 1.62, 2.55);
+        look.set(20.42, 1.18, 2.55);
+        return this._desiredCam;
       }
       // Free 360° orbit POV inside Laundry when player chooses 'Kamera Bebas'
       const dist = 3.1 * Math.max(0.45, Math.min(2.2, this.isoZoom));
@@ -437,17 +441,17 @@ export class PlayerControls {
       const horiz = Math.cos(pitch) * dist;
       const height = Math.sin(pitch) * dist;
       const yawAngle = this.cameraMode === 'isometric' ? this.isoYaw : this.yaw;
-      const pos = new THREE.Vector3(
+      pos.set(
         this.playerPos.x + Math.sin(yawAngle) * horiz,
         Math.max(1.15, this.playerPos.y + 1.15 + height * 0.72),
         this.playerPos.z + Math.cos(yawAngle) * horiz
       );
-      const look = new THREE.Vector3(
+      look.set(
         this.playerPos.x - Math.sin(yawAngle) * 1.45,
         this.playerPos.y + 1.25,
         this.playerPos.z - Math.cos(yawAngle) * 1.45
       );
-      return { pos, look };
+      return this._desiredCam;
     }
     if (this.cameraMode === 'isometric') {
       const inRoom = this.playerPos.z < -3.35;
@@ -456,17 +460,17 @@ export class PlayerControls {
       const pitch = inRoom ? Math.max(0.58, Math.min(0.88, this.isoPitch)) : this.isoPitch;
       const horiz = Math.cos(pitch) * dist;
       const height = Math.sin(pitch) * dist;
-      const pos = new THREE.Vector3(
+      pos.set(
         this.playerPos.x + Math.sin(this.isoYaw) * horiz,
         this.playerPos.y + height,
         this.playerPos.z + Math.cos(this.isoYaw) * horiz
       );
-      const look = new THREE.Vector3(
+      look.set(
         this.playerPos.x,
         this.playerPos.y + (inRoom ? 0.85 : 1.0),
         this.playerPos.z + (inRoom ? -0.15 : 0)
       );
-      return { pos, look };
+      return this._desiredCam;
     }
 
     // Third-person over-the-shoulder fallback (also supports zoom!)
@@ -476,17 +480,17 @@ export class PlayerControls {
     const cosY = Math.cos(this.yaw);
     const cosP = Math.cos(this.pitch);
     const sinP = Math.sin(this.pitch);
-    const pos = new THREE.Vector3(
+    pos.set(
       Math.max(-7.5, Math.min(7.5, this.playerPos.x + sinY * cosP * dist + cosY * 0.25)),
       Math.max(0.9, Math.min(inRoom ? 2.85 : 4.2, this.playerPos.y + 1.55 - sinP * dist)),
       Math.max(-7.1, Math.min(9.5, this.playerPos.z + cosY * cosP * dist - sinY * 0.25))
     );
-    const look = new THREE.Vector3(
+    look.set(
       this.playerPos.x - sinY * 3.0,
       this.playerPos.y + 1.38 + Math.sin(this.pitch) * 2.0,
       this.playerPos.z - cosY * 3.0
     );
-    return { pos, look };
+    return this._desiredCam;
   }
 
   private syncCameraImmediate() {

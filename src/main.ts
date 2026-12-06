@@ -4208,7 +4208,7 @@ class JuraganKosGame {
         speakerName: pt.name,
         speakerRole: pt.archetypeLabel,
         text: `"${q}"`,
-        metaHtml: `<b>Yang dicari:</b> ${pt.wishSummary} &bull; Budget maks <b>${formatRupiah(pt.dailyBudget)}/bln</b>`,
+        metaHtml: `<b>Yang dicari:</b> ${this.escHtml(pt.wishSummary)} &bull; Budget maks <b>${formatRupiah(pt.dailyBudget)}/bln</b>`,
         portrait,
         portraitImage,
         choices: [
@@ -4354,7 +4354,7 @@ class JuraganKosGame {
       speakerName: pt.name,
       speakerRole: `Pilih Kamar · ${pt.archetypeLabel}`,
       text: `"Siap Juragan! Saya mau masuk kamar yang mana nih?"`,
-      metaHtml: `<b>Permintaan Khusus:</b> ${pt.wishSummary}`,
+      metaHtml: `<b>Permintaan Khusus:</b> ${this.escHtml(pt.wishSummary)}`,
       portrait,
       choices,
     });
