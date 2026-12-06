@@ -1097,10 +1097,21 @@ class JuraganKosGame {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.flushSaveNow();
     });
+    let lastErrToastAt = 0;
     window.addEventListener('error', (ev) => {
-      if (ev?.message) this.toast(`Gangguan ringan terdeteksi (${String(ev.message).slice(0, 60)}).`, 'warn');
+      const msg = String(ev?.message || '');
+      if (!msg || msg === 'Script error.') return;
+      const now = performance.now();
+      if (now - lastErrToastAt < 5000) return;
+      lastErrToastAt = now;
+      this.toast(`Gangguan ringan terdeteksi (${msg.slice(0, 60)}).`, 'warn');
     });
-    window.addEventListener('unhandledrejection', () => {
+    window.addEventListener('unhandledrejection', (ev) => {
+      const reason = String((ev as PromiseRejectionEvent)?.reason || '');
+      if (reason.includes('NotAllowedError') || reason.includes('AudioContext')) return;
+      const now = performance.now();
+      if (now - lastErrToastAt < 5000) return;
+      lastErrToastAt = now;
       this.toast('Terjadi gangguan jaringan/memori ringan — game tetap lanjut.', 'warn');
     });
     this.animate();
