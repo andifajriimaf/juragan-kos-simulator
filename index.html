@@ -38,6 +38,15 @@
         if('serviceWorker' in navigator && location.hostname !== 'localhost'){
           navigator.serviceWorker.register('./sw.js').catch(function(){});
         }
+        var tryLockLandscape = function(){
+          if(screen.orientation && screen.orientation.lock){
+            screen.orientation.lock('landscape').catch(function(){});
+          }
+        };
+        if('ontouchstart' in window || navigator.maxTouchPoints > 0){
+          tryLockLandscape();
+          window.addEventListener('pointerdown', tryLockLandscape, { once: true });
+        }
       });
     })();
   </script>
@@ -320,6 +329,15 @@
         <button id="modal-close" class="modal-close-btn">✕</button>
       </div>
       <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Landscape-only Guard for Mobile Portrait -->
+  <div id="rotate-landscape-overlay" aria-live="polite">
+    <div class="rotate-card">
+      <div class="rotate-phone-icon">📱</div>
+      <div class="rotate-title">Putar HP ke Mode Landscape</div>
+      <div class="rotate-desc">Juragan Kos Simulator 3D dimainkan dalam posisi layar mendatar (miring) supaya kontrol dan tampilan kosan lebih lega.</div>
     </div>
   </div>
 
