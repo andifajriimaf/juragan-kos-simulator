@@ -3388,6 +3388,12 @@ class JuraganKosGame {
       }
       case 'ojol_courier': {
         const order = this.state.ojolOrder;
+        if (!order || !order.active || order.pickedUp) break;
+        if (!this.world.isOjolReadyForPickup()) {
+          sfx.playAlert();
+          this.toast('Tunggu ojol turun dari motor & buka bagasi belakang dulu ya!', 'warn');
+          break;
+        }
         if (order && order.active && !order.pickedUp) {
           order.pickedUp = true;
           order.placedAtDoor = false;
@@ -10225,15 +10231,18 @@ class JuraganKosGame {
       if (this.controls.playerPos.z < wallZ) return true;
     }
     if (info.kind === 'lamp') {
-      // Saklar lampu ada di dinding dalam kamar — pakai jarak horizontal (bukan 3D yg kena tinggi y=1.2m) agar bar interaksi tidak hilang!
-      const wallZ = worldPos ? worldPos.z + 0.14 : -3.48;
-      if (this.controls.playerPos.z > wallZ) return true;
+      // Saklar lampu ada di dinding DALAM kamar — hanya muncul saat Juragan benar-benar di dalam kamar,
+      // bukan dari teras/veranda (dulu margin 0.14 membuat bar muncul dari luar pintu).
+      if (this.controls.playerPos.z > -3.62) return true;
       if (worldPos) {
         const dx = worldPos.x - this.controls.playerPos.x;
-        const dz = worldPos.z - this.controls.playerPos.z;
-        if (Math.abs(dx) > 2.2) return true;
-        if (Math.hypot(dx, dz) > 2.25) return true;
+        if (Math.abs(dx) > 2.0) return true;
+        if (Math.hypot(dx, worldPos.z - this.controls.playerPos.z) > 2.2) return true;
       }
+    }
+    if (info.kind === 'ojol_courier' && !this.world.isOjolReadyForPickup()) {
+      // Jangan tampilkan "Terima paket" saat ojol masih melaju / turun / buka bagasi
+      return true;
     }
     return false;
   }
@@ -10252,8 +10261,10 @@ class JuraganKosGame {
       // - Standing idle >1.5s: ~22 FPS (45ms)
       // - Walking / camera drag: ~30 FPS (33ms) -> cuts GPU heat ~50% vs 60/120Hz!
       const isIdleView = !this.started || this.phone.visible || this.modalOpen;
+      // Dialog/cutscene tetap ~30 FPS agar jalan & animasi NPC tidak ngadat-ngadat
+      const isDialogueView = this.dialogue.visible || this.pakRtIntroLocked;
       const isStandingIdle = now - this.lastPlayerInputAt > 1500;
-      const minFrameMs = isIdleView ? 125 : isStandingIdle ? 45 : 33;
+      const minFrameMs = isDialogueView ? 33 : isIdleView ? 125 : isStandingIdle ? 45 : 33;
       if (now - this.lastRenderTime < minFrameMs) return;
       this.lastRenderTime = now;
     }

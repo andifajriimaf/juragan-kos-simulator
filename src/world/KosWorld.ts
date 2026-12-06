@@ -703,6 +703,11 @@ export class KosWorld {
     }
   }
 
+  /** Ojol baru boleh diambil paketnya setelah parkir, turun, buka bagasi, & berdiri di spot tunggu */
+  public isOjolReadyForPickup(): boolean {
+    return this.ojolPhase === 'waiting' && Boolean(this.ojolRig) && Boolean(this.ojolPkgBox?.visible);
+  }
+
   public isStaffNearNightGuest(): boolean {
     if (!this.staffRig || !this.staffRig.group.visible || !this.nightGuestRig) return false;
     const sp = this.staffRig.group.position;
@@ -6612,7 +6617,7 @@ export class KosWorld {
     const carryingKresek = Boolean(state.buDewiOrder && state.buDewiOrder.pickedUp && !state.buDewiOrder.placedAtDoor);
     if (!this.playerCarryPkgGroup) {
       const pg = new THREE.Group();
-      pg.position.set(0, 0.9, 0.36);
+      pg.position.set(0, 0.84, 0.32);
       const box = new THREE.Mesh(
         new THREE.BoxGeometry(0.32, 0.22, 0.26),
         this.mat(0xd99b52, 0.82)
@@ -6638,7 +6643,7 @@ export class KosWorld {
     if (this.playerCarryPkgGroup.visible) {
       // Rain: right hand holds umbrella, left hand holds package slightly on the left; Dry: both hands center!
       const isRainCarry = state.weather === 'rain' && this.playerRoot.position.z > -3.15;
-      this.playerCarryPkgGroup.position.set(isRainCarry ? 0.16 : 0, 0.92, 0.34);
+      this.playerCarryPkgGroup.position.set(isRainCarry ? 0.16 : 0, 0.84, 0.32);
     }
 
     const buildKresekMesh = () => {
