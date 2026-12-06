@@ -1133,57 +1133,6 @@ body.on-title-screen #desktop-hints {
   }
 }
 
-/* Portrait-to-Landscape Mobile Prompt */
-#rotate-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  background: rgba(24, 18, 15, 0.92);
-  backdrop-filter: blur(8px);
-  z-index: 90;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-}
-
-#rotate-overlay.dismissed {
-  display: none !important;
-}
-
-.rotate-card {
-  background: #fffbeb;
-  border: 3px solid #d4a373;
-  border-radius: 20px;
-  padding: 22px 18px;
-  max-width: 320px;
-  text-align: center;
-}
-
-.rotate-icon {
-  font-size: 40px;
-  color: #ea580c;
-  margin-bottom: 6px;
-}
-
-.rotate-card h2 {
-  font-size: 18px;
-  color: #1c1917;
-  margin-bottom: 6px;
-}
-
-.rotate-card p {
-  font-size: 12.5px;
-  color: #57534e;
-  line-height: 1.45;
-  margin-bottom: 14px;
-}
-
-@media (max-width: 700px) and (orientation: portrait) {
-  #rotate-overlay:not(.dismissed) {
-    display: none;
-  }
-}
-
 /* Compact Mobile Landscape Tweaks (iPhone / Android Landscape) */
 @media (max-height: 500px) and (orientation: landscape) {
   #desktop-hints {
@@ -3465,51 +3414,6 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
   cursor: default;
 }
 
-/* Force Landscape-only on phones/tablets */
-#rotate-landscape-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 100000;
-  background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 100%);
-  color: #fff;
-  align-items: center;
-  justify-content: center;
-  padding: 28px;
-  text-align: center;
-}
-
-#rotate-landscape-overlay .rotate-card {
-  max-width: 320px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-
-#rotate-landscape-overlay .rotate-phone-icon {
-  font-size: 56px;
-  animation: rotatePhoneHint 2s ease-in-out infinite;
-}
-
-#rotate-landscape-overlay .rotate-title {
-  font-size: 20px;
-  font-weight: 800;
-  color: #fde68a;
-}
-
-#rotate-landscape-overlay .rotate-desc {
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: #cbd5e1;
-}
-
-@keyframes rotatePhoneHint {
-  0%, 20% { transform: rotate(0deg); }
-  55%, 80% { transform: rotate(-90deg); }
-  100% { transform: rotate(0deg); }
-}
-
 /* Mode Foto: hide all HUD & touch overlays cleanly via one body class */
 body.photo-mode #hud-topbar,
 body.photo-mode #hud-objective,
@@ -3552,13 +3456,6 @@ body.auto-landscape-rotated {
 #btn-sleep.sleep-locked {
   opacity: 0.44;
   filter: grayscale(0.55);
-}
-
-@media (orientation: portrait) and (pointer: coarse),
-  (orientation: portrait) and (max-width: 900px) {
-  #rotate-landscape-overlay {
-    display: none;
-  }
 }
 
 

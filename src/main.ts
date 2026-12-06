@@ -395,6 +395,11 @@ class JuraganKosGame {
 
   private currentTarget: InteractableInfo | null = null;
   private modalOpen = false;
+  private isSleepingWalk = false;
+  private waMsgSeq = 0;
+  private readonly _rayNdc = new THREE.Vector2(0, 0);
+  private readonly _rayWorldPos = new THREE.Vector3();
+  private readonly _rayHits: THREE.Intersection[] = [];
   private graphicsLite = false;
   private timeSpeed: 1 | 2 | 3 = 1;
   private started = false;
@@ -2190,7 +2195,7 @@ class JuraganKosGame {
       // Tenant is asleep in their room — send Juragan's WA first without an unrealistic instant reply;
       // they will reply & transfer the tip once they wake up and pick up the package!
       this.state.whatsappMessages.push({
-        id: `wa_pkg_${this.state.day}_${Date.now()}`,
+        id: `wa_pkg_${this.state.day}_${Date.now()}_${++this.waMsgSeq}`,
         roomIndex: order.roomIndex,
         roomId: room?.id ?? 101,
         senderName: order.tenantName,
@@ -2223,7 +2228,7 @@ class JuraganKosGame {
       : `Makasih banyak Juragan! Sebentar lagi saya buka pintu ambil paketnya. Ini saya transfer tip ${formatRupiah(tip)} ya!`;
 
     this.state.whatsappMessages.push({
-      id: `wa_pkg_${this.state.day}_${Date.now()}`,
+      id: `wa_pkg_${this.state.day}_${Date.now()}_${++this.waMsgSeq}`,
       roomIndex: order.roomIndex,
       roomId: room?.id ?? 101,
       senderName: order.tenantName,
@@ -2261,7 +2266,7 @@ class JuraganKosGame {
       );
       if (wasLate && !alreadyChasedLate && Math.random() < 0.35) {
         this.state.whatsappMessages.push({
-          id: `wa_rem_${Date.now()}_${room.id}`,
+          id: `wa_rem_${Date.now()}_${++this.waMsgSeq}_${room.id}`,
           roomIndex,
           roomId: room.id,
           senderName: t.name,
@@ -2300,7 +2305,7 @@ class JuraganKosGame {
       );
 
       this.state.whatsappMessages.push({
-        id: `wa_rem_${Date.now()}_${room.id}`,
+        id: `wa_rem_${Date.now()}_${++this.waMsgSeq}_${room.id}`,
         roomIndex,
         roomId: room.id,
         senderName: t.name,
@@ -2326,7 +2331,7 @@ class JuraganKosGame {
 
     // Tenant already paid — send friendly upcoming schedule reminder only
     this.state.whatsappMessages.push({
-      id: `wa_rem_${Date.now()}_${room.id}`,
+      id: `wa_rem_${Date.now()}_${++this.waMsgSeq}_${room.id}`,
       roomIndex,
       roomId: room.id,
       senderName: t.name,
@@ -6897,9 +6902,11 @@ class JuraganKosGame {
   }
 
   private startSleepSequence() {
-    if (this.modalOpen) return;
+    if (this.modalOpen || this.isSleepingWalk) return;
+    this.isSleepingWalk = true;
     this.toast(`${this.state.player.name} berjalan pulang beristirahat...`);
     this.controls.startDepartureWalk(() => {
+      this.isSleepingWalk = false;
       this.controls.resetToYard();
       this.advanceToNextDay();
     });
@@ -9902,9 +9909,11 @@ class JuraganKosGame {
     let found: InteractableInfo | null = null;
 
     if (!isIso) {
-      this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
+      this._rayNdc.set(0, 0);
+      this.raycaster.setFromCamera(this._rayNdc, this.camera);
       this.raycaster.far = 7.2;
-      const hits = this.raycaster.intersectObjects(this.world.interactables, true);
+      this._rayHits.length = 0;
+      const hits = this.raycaster.intersectObjects(this.world.interactables, true, this._rayHits);
       for (const hit of hits) {
         let visible = true;
         let cur: THREE.Object3D | null = hit.object;
@@ -9918,10 +9927,10 @@ class JuraganKosGame {
         if (!visible) continue;
 
         const info = hit.object.userData.interactable as InteractableInfo | undefined;
-        if (info && !this.isInteractableSkipped(info)) {
-          const worldPos = new THREE.Vector3();
-          hit.object.getWorldPosition(worldPos);
-          if (worldPos.distanceTo(this.controls.playerPos) <= 4.5) {
+        if (info) {
+          hit.object.getWorldPosition(this._rayWorldPos);
+          const d = this._rayWorldPos.distanceTo(this.controls.playerPos);
+          if (d <= 4.5 && !this.isInteractableSkipped(info, this._rayWorldPos, d)) {
             found = info;
             break;
           }
@@ -9932,7 +9941,7 @@ class JuraganKosGame {
     // Proximity interactable check around the Juragan character (works great in Isometric & Third-Person!)
     if (!found) {
       let bestDist = isIso ? 2.65 : 2.1;
-      const worldPos = new THREE.Vector3();
+      const worldPos = this._rayWorldPos;
       for (const obj of this.world.interactables) {
         let visible = true;
         let cur: THREE.Object3D | null = obj;
@@ -9977,17 +9986,16 @@ class JuraganKosGame {
 
   private isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean {
     if (info.kind === 'banner_kos' && this.state.bannerInstalled) return true;
-    if (info.kind === 'lamp' && this.controls.playerPos.z > -3.35) {
-      // Saklar lampu ada di dalam kamar — jangan pernah kepencet dari luar/teras/halaman!
-      return true;
-    }
-    if (info.kind === 'wifi' && this.controls.playerPos.z < -3.55) {
-      // Router is mounted outside on the veranda wall — never trigger it from inside Kamar 102/202!
-      return true;
+    if (info.kind === 'wifi') {
+      // Router is mounted on the exterior veranda wall — never trigger from inside a room behind it
+      const wallZ = worldPos ? worldPos.z - 0.12 : -3.55;
+      if (this.controls.playerPos.z < wallZ) return true;
     }
     if (info.kind === 'lamp') {
-      // Only show the twin wall switch when Juragan is INSIDE the room, close to the switch, AND facing toward the switch!
-      if (this.controls.playerPos.z > -3.55) return true;
+      // Saklar lampu ada di dinding dalam kamar — cek relatif terhadap posisi saklar & batas X kamar (aman untuk Blok A & B!)
+      const wallZ = worldPos ? worldPos.z + 0.06 : -3.55;
+      if (this.controls.playerPos.z > wallZ) return true;
+      if (worldPos && Math.abs(this.controls.playerPos.x - worldPos.x) > 2.2) return true;
       if (worldPos && dist !== undefined) {
         if (dist > 1.45) return true;
         const dx = worldPos.x - this.controls.playerPos.x;
