@@ -2310,25 +2310,25 @@ class JuraganKosGame {
     this.openModal(
       title,
       `
-        <div class="dialog-bubble" style="margin-bottom:10px;">${desc}</div>
-        <div style="font-size:12px;color:#57534e;margin-bottom:6px;text-align:center;">
-          Ketuk tepat saat jarum berada di <strong>Zona Hijau</strong> untuk bonus kerja rapi (+0,04★ Rating)!
+        <div style="font-size:12px;color:#44403c;margin-bottom:6px;line-height:1.35;">${desc}</div>
+        <div style="font-size:11.5px;color:#15803d;font-weight:700;margin-bottom:4px;text-align:center;">
+          Ketuk tepat saat jarum di <strong>Zona Hijau</strong> (+0,04★ Rating)!
         </div>
-        <div id="repair-track" style="position:relative;height:26px;border-radius:999px;background:#e2e8f0;overflow:hidden;border:2px solid #cbd5e1;margin-bottom:10px;">
-          <div style="position:absolute;left:36%;width:28%;top:0;bottom:0;background:rgba(34,197,94,0.38);border-left:2px solid #16a34a;border-right:2px solid #16a34a;"></div>
-          <div id="repair-needle" style="position:absolute;left:0;top:2px;bottom:2px;width:8px;border-radius:4px;background:#ea580c;will-change:transform;transform:translate3d(20px,0,0);"></div>
+        <div id="repair-track" style="position:relative;height:30px;border-radius:999px;background:#cbd5e1;overflow:hidden;border:2px solid #94a3b8;margin-bottom:6px;">
+          <div style="position:absolute;left:35%;width:30%;top:0;bottom:0;background:rgba(34,197,94,0.55);border-left:2px solid #15803d;border-right:2px solid #15803d;"></div>
+          <div id="repair-needle" style="position:absolute;left:0;top:2px;bottom:2px;width:10px;border-radius:5px;background:#dc2626;box-shadow:0 0 6px rgba(220,38,38,0.8);will-change:transform;transform:translate3d(20px,0,0);"></div>
         </div>
-        <div style="background:#e2e8f0;border-radius:999px;height:12px;overflow:hidden;margin-bottom:10px;">
+        <div style="background:#e2e8f0;border-radius:999px;height:10px;overflow:hidden;margin-bottom:6px;">
           <div id="repair-bar-fill" style="height:100%;width:0%;background:linear-gradient(90deg,#f59e0b,#22c55e);transition:width 0.14s;"></div>
         </div>
-        <div id="repair-feedback" style="text-align:center;font-size:12px;font-weight:700;min-height:18px;color:#0f766e;margin-bottom:8px;"></div>
-        <div class="btn-row" style="gap:8px;">
-          <button id="btn-repair-tap" class="btn-success" style="flex:1;font-size:14px;padding:11px;">
+        <div id="repair-feedback" style="text-align:center;font-size:11.5px;font-weight:700;min-height:16px;color:#0f766e;margin-bottom:6px;"></div>
+        <div class="btn-row" style="gap:6px;">
+          <button id="btn-repair-tap" class="btn-success" style="flex:1;font-size:13.5px;padding:9px 10px;">
             Kerjakan Sekarang! (0%)
           </button>
           ${
             this.state.staffHired
-              ? `<button id="btn-repair-skip" class="btn-secondary" style="font-size:12.5px;padding:10px 12px;">Serahkan Kang Ujang</button>`
+              ? `<button id="btn-repair-skip" class="btn-secondary" style="font-size:12px;padding:9px 10px;">Serahkan Kang Ujang</button>`
               : ''
           }
         </div>

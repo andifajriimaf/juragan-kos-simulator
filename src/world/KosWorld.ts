@@ -6237,6 +6237,7 @@ export class KosWorld {
       g.add(roof);
       this.scene.add(g);
       this.gazeboTamanGroup = g;
+      this.colliders.push({ minX: -6.38, maxX: -3.92, minZ: 1.56, maxZ: 4.04, floor: 1 });
     }
     if (this.gazeboTamanGroup) this.gazeboTamanGroup.visible = wantGazebo;
   }
@@ -6275,6 +6276,8 @@ export class KosWorld {
       this.warungTendaGroup.position.set(4.7, 0.0, 20.6);
       this.warungTendaGroup.rotation.y = Math.PI;
       this.scene.add(this.warungTendaGroup);
+      // Solid collider for Warung Pecel Bu Dewi so Ibu Kos / Bapak Kos never clips through the stall
+      this.colliders.push({ minX: 2.85, maxX: 6.55, minZ: 19.35, maxZ: 21.9, floor: 1 });
     }
     this.removeInteractable(this.warungTendaGroup);
     while (this.warungTendaGroup.children.length > 0) {
@@ -8126,6 +8129,48 @@ export class KosWorld {
       const p = vis.root.position;
       arr.push({ obj: vis.root, x: p.x, y: p.y, z: p.z });
     }
+    if (this.nightGuestRig && this.nightGuestRig.group.visible) {
+      const p = this.nightGuestRig.group.position;
+      arr.push({ obj: this.nightGuestRig.group, x: p.x, y: p.y, z: p.z });
+    }
+    for (const sw of this.streetWalkers) {
+      if (sw.rig.group.visible) {
+        const p = sw.rig.group.position;
+        arr.push({ obj: sw.rig.group, x: p.x, y: p.y, z: p.z });
+      }
+    }
+  }
+
+  private resolvePlayerActorCollisions(playerPos: THREE.Vector3) {
+    // Solid circle-vs-circle pushout so Ibu Kos / Bapak Kos never walks through or clips into any NPC!
+    const px = playerPos.x;
+    const py = playerPos.y;
+    const pz = playerPos.z;
+    const minDist = 0.62;
+    let nx = px;
+    let nz = pz;
+    for (let i = 1; i < this.actorPositions.length; i++) {
+      const a = this.actorPositions[i];
+      if (Math.abs(a.y - py) > 1.2) continue;
+      const dx = nx - a.x;
+      const dz = nz - a.z;
+      const d = Math.hypot(dx, dz);
+      if (d < minDist) {
+        if (d > 0.001) {
+          const push = minDist - d;
+          nx += (dx / d) * push;
+          nz += (dz / d) * push;
+        } else {
+          nz += minDist;
+        }
+      }
+    }
+    if (nx !== px || nz !== pz) {
+      playerPos.x = nx;
+      playerPos.z = nz;
+      this.playerRoot.position.x = nx;
+      this.playerRoot.position.z = nz;
+    }
   }
 
   private steerAroundActors(
@@ -8201,6 +8246,7 @@ export class KosWorld {
     isIsometric: boolean
   ) {
     this.refreshActorPositions();
+    this.resolvePlayerActorCollisions(playerPos);
     // Animate temporary 3D hand prop (broom, watering can, coffee mug)
     if (this.playerHandPropGroup && this.playerHandPropTimer > 0) {
       this.playerHandPropTimer -= dt;

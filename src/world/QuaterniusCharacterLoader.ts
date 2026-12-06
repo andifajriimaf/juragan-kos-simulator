@@ -479,7 +479,7 @@ class QuaterniusCharacterManager {
     box.getSize(size);
     box.getCenter(center);
     const sc = size.y > 0.01 ? targetHeight / size.y : 1;
-    const baseClonedY = -box.min.y * sc;
+    let baseClonedY = -box.min.y * sc;
     cloned.scale.setScalar(sc);
     cloned.position.set(-center.x * sc, baseClonedY, -center.z * sc);
     root.add(cloned);
@@ -492,14 +492,17 @@ class QuaterniusCharacterManager {
       return null;
     };
 
-    const bThighL = findBone('thigh.L', 'LeftUpLeg', 'LeftLeg', 'mixamorigLeftUpLeg');
-    const bThighR = findBone('thigh.R', 'RightUpLeg', 'RightLeg', 'mixamorigRightUpLeg');
-    const bShinL = findBone('shin.L', 'LeftLowerLeg', 'LeftLeg', 'mixamorigLeftLeg');
-    const bShinR = findBone('shin.R', 'RightLowerLeg', 'RightLeg', 'mixamorigRightLeg');
-    const bArmL = findBone('upper_arm.L', 'LeftArm', 'mixamorigLeftArm');
-    const bArmR = findBone('upper_arm.R', 'RightArm', 'mixamorigRightArm');
-    const bForeL = findBone('forearm.L', 'LeftForearm', 'LeftForeArm', 'mixamorigLeftForeArm');
-    const bForeR = findBone('forearm.R', 'RightForearm', 'RightForeArm', 'mixamorigRightForeArm');
+    const bThighL = findBone('thigh.L', 'LeftUpLeg', 'LeftLeg', 'mixamorigLeftUpLeg', 'mixamorig:LeftUpLeg');
+    const bThighR = findBone('thigh.R', 'RightUpLeg', 'RightLeg', 'mixamorigRightUpLeg', 'mixamorig:RightUpLeg');
+    const bShinL = findBone('shin.L', 'LeftLowerLeg', 'LeftLeg', 'mixamorigLeftLeg', 'mixamorig:LeftLeg');
+    const bShinR = findBone('shin.R', 'RightLowerLeg', 'RightLeg', 'mixamorigRightLeg', 'mixamorig:RightLeg');
+    const bArmL = findBone('upper_arm.L', 'LeftArm', 'mixamorigLeftArm', 'mixamorig:LeftArm');
+    const bArmR = findBone('upper_arm.R', 'RightArm', 'mixamorigRightArm', 'mixamorig:RightArm');
+    const bForeL = findBone('forearm.L', 'LeftForearm', 'LeftForeArm', 'mixamorigLeftForeArm', 'mixamorig:LeftForeArm');
+    const bForeR = findBone('forearm.R', 'RightForearm', 'RightForeArm', 'mixamorigRightForeArm', 'mixamorig:RightForeArm');
+    const bFootL = findBone('foot.L', 'LeftFoot', 'mixamorigLeftFoot', 'mixamorig:LeftFoot', 'mixamorig:LeftToeBase');
+    const bFootR = findBone('foot.R', 'RightFoot', 'mixamorigRightFoot', 'mixamorig:RightFoot', 'mixamorig:RightToeBase');
+    const isMixamoRig = Boolean(bArmL?.name.includes('mixamorig') || bThighL?.name.includes('mixamorig'));
 
     const mixer = new THREE.AnimationMixer(cloned);
     const explicitIdle = bundle.clips.find((c) => /^idle/i.test(c.name)) ?? null;
@@ -539,6 +542,25 @@ class QuaterniusCharacterManager {
 
     if (actIdle) {
       switchAction(actIdle, 0.01);
+      // Evaluate 1 frame of Idle so hip-bone Y shift (e.g. Mixamo ibu_kos.glb) is measured accurately
+      // and shoes ALWAYS stand flush on top of the road/floor instead of sinking below y=0!
+      mixer.update(0.016);
+      root.updateMatrixWorld(true);
+      const footPos = new THREE.Vector3();
+      let minFootY = Infinity;
+      for (const fb of [bFootL, bFootR]) {
+        if (fb) {
+          fb.getWorldPosition(footPos);
+          if (footPos.y < minFootY) minFootY = footPos.y;
+        }
+      }
+      if (Number.isFinite(minFootY)) {
+        const desiredAnkleY = 0.095;
+        if (minFootY < desiredAnkleY - 0.015 || minFootY > desiredAnkleY + 0.14) {
+          baseClonedY += desiredAnkleY - minFootY;
+          cloned.position.y = baseClonedY;
+        }
+      }
     } else if (actWalk) {
       // Walk-only GLB: stand naturally in bind/rest pose (both feet straight, never frozen mid-step!)
       actWalk.stop();
@@ -656,12 +678,12 @@ class QuaterniusCharacterManager {
         if (sitting) {
           wasSitting = true;
           cloned.position.y = baseClonedY - 0.34;
-          if (bThighL) bThighL.rotation.x = restThighLX - 1.25;
-          if (bThighR) bThighR.rotation.x = restThighRX - 1.25;
-          if (bShinL && bShinL !== bThighL) bShinL.rotation.x = restShinLX + 1.22;
-          if (bShinR && bShinR !== bThighR) bShinR.rotation.x = restShinRX + 1.22;
-          if (bArmL) bArmL.rotation.x = restArmLX - 0.55;
-          if (bArmR) bArmR.rotation.x = restArmRX - 0.55;
+          if (bThighL) bThighL.rotation.x = isMixamoRig ? -1.32 : restThighLX - 1.25;
+          if (bThighR) bThighR.rotation.x = isMixamoRig ? -1.32 : restThighRX - 1.25;
+          if (bShinL && bShinL !== bThighL) bShinL.rotation.x = isMixamoRig ? 1.32 : restShinLX + 1.22;
+          if (bShinR && bShinR !== bThighR) bShinR.rotation.x = isMixamoRig ? 1.32 : restShinRX + 1.22;
+          if (bArmL) bArmL.rotation.x = isMixamoRig ? 0.55 : restArmLX - 0.55;
+          if (bArmR) bArmR.rotation.x = isMixamoRig ? 0.55 : restArmRX - 0.55;
         } else if (wasSitting) {
           wasSitting = false;
           cloned.position.y = baseClonedY;
@@ -676,18 +698,18 @@ class QuaterniusCharacterManager {
         // Smooth arm pose when carrying package/laundry or holding umbrella or waving!
         if (!sitting && carrying) {
           wasCarrying = true;
-          if (bArmL) bArmL.rotation.x = restArmLX - 0.72;
-          if (bArmR) bArmR.rotation.x = restArmRX - 0.72;
-          if (bForeL) bForeL.rotation.x = restForeLX - 0.65;
-          if (bForeR) bForeR.rotation.x = restForeRX - 0.65;
+          if (bArmL) bArmL.rotation.x = isMixamoRig ? 0.78 : restArmLX - 0.72;
+          if (bArmR) bArmR.rotation.x = isMixamoRig ? 0.78 : restArmRX - 0.72;
+          if (bForeL) bForeL.rotation.x = isMixamoRig ? 0.62 : restForeLX - 0.65;
+          if (bForeR) bForeR.rotation.x = isMixamoRig ? 0.62 : restForeRX - 0.65;
         } else if (!sitting && hasUmbrella) {
           wasCarrying = true;
-          if (bArmR) bArmR.rotation.x = restArmRX - 0.78;
-          if (bForeR) bForeR.rotation.x = restForeRX - 0.58;
+          if (bArmR) bArmR.rotation.x = isMixamoRig ? 0.85 : restArmRX - 0.78;
+          if (bForeR) bForeR.rotation.x = isMixamoRig ? 0.58 : restForeRX - 0.58;
         } else if (!sitting && gestureTimer > 0 && !actSpecial) {
           wasCarrying = true;
-          if (bArmR) bArmR.rotation.x = restArmRX - 1.35 + Math.sin(idleClock * 11) * 0.22;
-          if (bForeR) bForeR.rotation.x = restForeRX - 0.5;
+          if (bArmR) bArmR.rotation.x = (isMixamoRig ? 1.25 : restArmRX - 1.35) + Math.sin(idleClock * 11) * 0.22;
+          if (bForeR) bForeR.rotation.x = isMixamoRig ? 0.45 : restForeRX - 0.5;
         } else if (wasCarrying && !sitting) {
           wasCarrying = false;
           if (!walking) {
