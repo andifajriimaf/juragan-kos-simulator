@@ -107,7 +107,8 @@ export class PlayerControls {
       this.departureWaypoints.push({ x: -6.85, z: 1.8 });
     }
     this.departureWaypoints.push({ x: 0, z: 3.8 });
-    this.departureWaypoints.push({ x: 0, z: 11.2 });
+    this.departureWaypoints.push({ x: 0, z: 7.45 });
+    this.departureWaypoints.push({ x: 4.5, z: 7.45 });
     this.onDepartureDone = onDone;
   }
 

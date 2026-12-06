@@ -5011,10 +5011,10 @@ export class KosWorld {
                     [10.88, 2.02, -Math.PI / 2],
                   ]
                 : [
-                    [-4.95, 4.08, Math.PI],
-                    [-4.15, 4.08, Math.PI],
-                    [-5.55, 3.35, Math.PI * 0.72],
-                    [-3.45, 3.45, -Math.PI * 0.72],
+                    [-4.85, 3.88, Math.PI],
+                    [-3.95, 3.88, Math.PI],
+                    [-5.55, 3.25, Math.PI * 0.72],
+                    [-3.25, 3.35, -Math.PI * 0.72],
                   ];
               const seat = benchSpots[idx % benchSpots.length];
               const sitOnBench = state.upgrades.kolam_mewah ? true : idx % benchSpots.length < 2;
@@ -5068,7 +5068,7 @@ export class KosWorld {
               // Spread tenants widely across Blok A & Blok B yards/verandas (never clumping in one spot or inside the central pond!)
               const chatSpots: [number, number, number][] = state.upgrades.lahan_baru
                 ? [
-                    [-5.1, 4.4, Math.PI * 0.28],
+                    [-2.35, 3.85, Math.PI * 0.28],
                     [11.8, 4.5, Math.PI * 0.72],
                     [-3.1, -0.25, 0.12],
                     [15.2, 4.2, -Math.PI * 0.75],
@@ -5082,7 +5082,7 @@ export class KosWorld {
                     [7.45, 5.15, Math.PI],
                   ]
                 : [
-                    [-5.1, 4.4, Math.PI * 0.28],
+                    [-2.35, 3.85, Math.PI * 0.28],
                     [3.1, 4.5, -Math.PI * 0.65],
                     [-3.1, -0.25, 0.12],
                     [2.4, -0.25, -0.2],
@@ -5323,7 +5323,7 @@ export class KosWorld {
         })
         .then((ng) => {
           this.nightGuestSpawning = false;
-          if (ngReqId !== this.nightGuestReqId) return;
+          if (ngReqId !== this.nightGuestReqId || !state.nightGuest.active) return;
           ng.group.position.set(rx + 0.8, 0.14, -2.2);
           const badge = makeBadgeSprite('!', '#ea580c');
           badge.position.set(0, 2.15, 0);
@@ -6297,7 +6297,7 @@ export class KosWorld {
       g.add(roof);
       this.scene.add(g);
       this.gazeboTamanGroup = g;
-      this.colliders.push({ minX: -6.38, maxX: -3.92, minZ: 1.56, maxZ: 4.04, floor: 1 });
+      this.colliders.push({ minX: -6.38, maxX: -3.92, minZ: 1.56, maxZ: 3.55, floor: 1, requireTaman: true });
     }
     if (this.gazeboTamanGroup) this.gazeboTamanGroup.visible = wantGazebo;
   }
@@ -8986,17 +8986,22 @@ export class KosWorld {
                 const rAny = roam as unknown as { stuckSec?: number };
                 if (moved < horizStep * 0.25) {
                   rAny.stuckSec = (rAny.stuckSec ?? 0) + dt;
-                  if (rAny.stuckSec > 1.0) {
-                    // Anti-stuck smooth detour: insert a clear side waypoint and walk around (NEVER teleport or vanish!)
+                  if (rAny.stuckSec > 0.75) {
+                    // Anti-stuck smooth detour: step out into open yard space so tenants never stay stuck on a bench/chair!
                     rAny.stuckSec = 0;
-                    if (roam.mode === 'returning_yard') {
+                    if (pos.y < 1.8 && pos.x < -2.6 && pos.z > 2.6) {
+                      roam.waypoints.splice(roam.wpIdx, 0, { x: -2.2, y: 0.0, z: 2.2 });
+                    } else if (roam.mode === 'returning_yard') {
                       const fresh = pickYardSpot();
                       roam.faceYaw = fresh[2];
-                      roam.waypoints = [{ x: fresh[0], y: 0.0, z: fresh[1] }];
+                      roam.waypoints = [
+                        { x: 0.0, y: 0.0, z: 2.2 },
+                        { x: fresh[0], y: 0.0, z: fresh[1] },
+                      ];
                       roam.wpIdx = 0;
                     } else {
-                      const detourX = Math.max(-5.8, Math.min(15.5, pos.x + (-dz / horiz) * 1.35));
-                      const detourZ = Math.max(-1.6, Math.min(5.2, pos.z + (dx / horiz) * 1.35));
+                      const detourX = Math.max(-5.8, Math.min(15.5, pos.x + (-dz / horiz) * 1.45));
+                      const detourZ = Math.max(-1.6, Math.min(5.2, pos.z + (dx / horiz) * 1.45));
                       roam.waypoints.splice(roam.wpIdx, 0, { x: detourX, y: pos.y, z: detourZ });
                     }
                   }

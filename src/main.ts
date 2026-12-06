@@ -2592,7 +2592,8 @@ class JuraganKosGame {
         pos = 4;
         dir = 1;
       }
-      needle.style.transform = `translate3d(${((pos / 100) * trackW).toFixed(1)}px,0,0)`;
+      const curTrackW = Math.max(120, (track?.clientWidth || trackW || 260) - 10);
+      needle.style.transform = `translate3d(${((pos / 100) * curTrackW).toFixed(1)}px,0,0)`;
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
@@ -8136,6 +8137,9 @@ class JuraganKosGame {
         );
       }
       events.push('Tamu jam malam tidak diusir semalam — paginya sudah pergi, tapi penghuni protes di WA & Rating turun (−0,15★).');
+    } else {
+      // Pastikan model 3D tamu malam selalu bersih saat ganti hari pagi
+      this.world.despawnNightGuestImmediate();
     }
 
     // Overnight: tenant picks up any package or Bu Dewi kresek left at their door
@@ -10210,19 +10214,14 @@ class JuraganKosGame {
       if (this.controls.playerPos.z < wallZ) return true;
     }
     if (info.kind === 'lamp') {
-      // Saklar lampu ada di dinding dalam kamar — cek relatif terhadap posisi saklar & batas X kamar (aman untuk Blok A & B!)
-      const wallZ = worldPos ? worldPos.z + 0.06 : -3.55;
+      // Saklar lampu ada di dinding dalam kamar — pakai jarak horizontal (bukan 3D yg kena tinggi y=1.2m) agar bar interaksi tidak hilang!
+      const wallZ = worldPos ? worldPos.z + 0.14 : -3.48;
       if (this.controls.playerPos.z > wallZ) return true;
-      if (worldPos && Math.abs(this.controls.playerPos.x - worldPos.x) > 2.2) return true;
-      if (worldPos && dist !== undefined) {
-        if (dist > 1.45) return true;
+      if (worldPos) {
         const dx = worldPos.x - this.controls.playerPos.x;
         const dz = worldPos.z - this.controls.playerPos.z;
-        const len = Math.hypot(dx, dz) || 1;
-        const fx = Math.sin(this.controls.charFacingYaw);
-        const fz = Math.cos(this.controls.charFacingYaw);
-        const facingDot = (dx * fx + dz * fz) / len;
-        if (facingDot < 0.35) return true;
+        if (Math.abs(dx) > 2.2) return true;
+        if (Math.hypot(dx, dz) > 2.25) return true;
       }
     }
     return false;
@@ -10273,6 +10272,12 @@ class JuraganKosGame {
       this.tickWarung(dt);
       this.tickProspectiveArrival(dt);
       this.tickSpontaneousComplaint(dt);
+
+      // Tamu malam tidak boleh tersisa di pagi/siang hari (06:00-19:30)
+      if (this.state.nightGuest.active && this.state.timeOfDay >= 6 && this.state.timeOfDay < 19.5) {
+        this.state.nightGuest.active = false;
+        this.world.despawnNightGuestImmediate();
+      }
 
       // Night patrol event at 20:00 if tenants exist
       if (prevHour < 20 && curHour >= 20 && !this.state.nightGuest.active) {
