@@ -7241,40 +7241,42 @@ export class KosWorld {
     shock.rotation.z = -0.25;
     bike.add(shock);
 
-    // Rider: jacket, jeans, shoes, glossy full-face helmet with tinted visor (kept when swapping realistic GLB bike)
+    // Rider: real smooth 3D GLB character seated on the motorcycle (ojol-smooth.glb / smooth civilian riders!)
     const riderGroup = new THREE.Group();
     riderGroup.name = 'BikeRider';
-    const jacketMat = this.mat(helmetColor === 0x16a34a ? 0x15803d : 0x334155, 0.72);
-    const pantsMat = this.mat(0x1e293b, 0.84);
-    const shoeMat = this.mat(0x0f172a, 0.7);
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.34, 8, 14), jacketMat);
-    torso.position.set(-0.14, 1.17, 0);
-    torso.rotation.z = -0.22;
-    riderGroup.add(torso);
-    for (const lz of [-0.15, 0.15]) {
-      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.36, 6, 10), pantsMat);
-      leg.position.set(0.06, 0.66, lz);
-      leg.rotation.z = 0.28;
-      riderGroup.add(leg);
-      this.addBox(0.16, 0.08, 0.09, 0.18, 0.4, lz, shoeMat, riderGroup, false, false);
-      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.34, 6, 10), jacketMat);
-      arm.position.set(0.16, 1.13, lz * 1.45);
-      arm.rotation.z = -1.08;
-      riderGroup.add(arm);
-    }
-    const helmet = new THREE.Mesh(
-      new THREE.SphereGeometry(0.175, 16, 14),
-      new THREE.MeshPhysicalMaterial({ color: helmetColor, roughness: 0.14, metalness: 0.3, clearcoat: 0.9 })
-    );
-    helmet.position.set(-0.04, 1.56, 0);
-    riderGroup.add(helmet);
-    const visor = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 14, 10, -0.75, 1.5, 1.0, 0.8),
-      new THREE.MeshPhysicalMaterial({ color: 0x090d16, roughness: 0.06, metalness: 0.4, clearcoat: 1.0 })
-    );
-    visor.rotation.y = Math.PI / 2;
-    visor.position.set(-0.04, 1.56, 0);
-    riderGroup.add(visor);
+    const isOjolBike = helmetColor === 0x16a34a;
+    const riderPool = [
+      './models/smooth/mahasiswa-smooth.glb',
+      './models/smooth/pekerja-smooth.glb',
+      './models/smooth/atlet-smooth.glb',
+      './models/smooth/karyawan-smooth.glb',
+    ];
+    const riderGlbUrl = isOjolBike
+      ? './models/smooth/ojol-smooth.glb'
+      : riderPool[Math.abs(helmetColor) % riderPool.length];
+    quaterniusChars
+      .createAsync({
+        gender: 'male',
+        outfitStyle: 'polo',
+        accessory: 'none',
+        skinColor: 0xe6b89c,
+        hairColor: 0x1c1917,
+        shirtColor: isOjolBike ? 0x15803d : 0x334155,
+        pantsColor: 0x1e293b,
+        isOjol: isOjolBike,
+        customGlbUrl: isOjolBike ? undefined : riderGlbUrl,
+        customGlbHeight: 1.66,
+      })
+      .then((rig) => {
+        rig.setWalking(false);
+        rig.setSitting(true);
+        rig.update(0.016);
+        rig.group.position.set(-0.2, 0.42, 0);
+        rig.group.rotation.y = Math.PI / 2;
+        rig.group.rotation.z = -0.14;
+        riderGroup.add(rig.group);
+      })
+      .catch(() => {});
     bike.add(riderGroup);
 
     return { group: bike, wheels };
