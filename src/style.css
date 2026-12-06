@@ -3489,17 +3489,56 @@ body.auto-landscape-rotated #modal-body {
   -webkit-overflow-scrolling: touch;
 }
 
-/* Prevent accidental double-tap / pinch zoom on HUD & overlay controls */
+/* Prevent accidental double-tap & pinch zoom on HUD & overlay controls */
 #hud-topbar,
 #hud-objective,
 #hud-dock,
 #interact-prompt,
 #start-overlay,
 #laundry-serve-bar {
-  touch-action: manipulation;
+  touch-action: none;
+}
+
+/* Compact HUD inside rotated portrait phones (where @media max-height:500px doesn't trigger) */
+body.auto-landscape-rotated #desktop-hints {
+  display: none;
+}
+body.auto-landscape-rotated .clock-block,
+body.auto-landscape-rotated .stat-block,
+body.auto-landscape-rotated .money-block {
+  padding: 4px 10px;
+  border-radius: 10px;
+}
+body.auto-landscape-rotated #hud-clock-val {
+  font-size: 15px;
+}
+body.auto-landscape-rotated #hud-money-val {
+  font-size: 13.5px;
+}
+body.auto-landscape-rotated .stat-rating {
+  font-size: 12px;
+}
+body.auto-landscape-rotated .icon-menu-btn {
+  width: 36px;
+  height: 36px;
+  font-size: 17px;
+}
+body.auto-landscape-rotated #hud-objective {
+  top: calc(max(8px, env(safe-area-inset-top)) + 74px);
+  padding: 4px 10px;
+  font-size: 11px;
+  max-width: 260px;
+}
+body.auto-landscape-rotated .dock-btn {
+  padding: 7px 11px;
+  font-size: 11.5px;
 }
 
 /* Lock all HUD & touch actions during Pak RT/RW intro cutscene so player finishes talking first */
+body.cutscene-locked #rpg-dialogue-close,
+body.cutscene-locked #modal-close {
+  display: none !important;
+}
 body.cutscene-locked #hud-topbar,
 body.cutscene-locked #hud-objective,
 body.cutscene-locked #hud-dock,

@@ -195,6 +195,8 @@ function createInitialState(): GameState {
     kosName: 'Kos Berkah',
     player: { ...DEFAULT_APPEARANCE },
     money: 350_000,
+    galonStock: 3,
+    tokenQuota: 3,
     day: 1,
     timeOfDay: 7.5,
     rating: 2.0,
@@ -1080,6 +1082,7 @@ class JuraganKosGame {
     window.addEventListener('resize', syncViewportSize);
     window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 150));
     window.visualViewport?.addEventListener('resize', syncViewportSize);
+    window.visualViewport?.addEventListener('scroll', syncViewportSize);
     const canvasHost = document.getElementById('game-container');
     if (canvasHost && typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(syncViewportSize).observe(canvasHost);
@@ -2960,8 +2963,8 @@ class JuraganKosGame {
         const chores = this.ensureDailyChores();
         const galonSold = chores.galonSoldCount ?? 0;
         const tokenSold = chores.tokenSoldCount ?? 0;
-        const galonStock = this.state.galonStock ?? 0;
-        const tokenQuota = this.state.tokenQuota ?? 0;
+        const galonStock = this.state.galonStock ?? (this.state.galonStock = 2);
+        const tokenQuota = this.state.tokenQuota ?? (this.state.tokenQuota = 2);
         const occupiedCount = this.state.rooms.filter((r) => Boolean(r.tenant)).length;
         const galonPay = Math.min(30_000, occupiedCount * 5_000);
         const canRefillCommunal = !chores.galonRefilled && occupiedCount > 0 && (galonStock > 0 || Boolean(this.state.testMode));

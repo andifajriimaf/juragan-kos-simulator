@@ -86,6 +86,7 @@ export class NpcDialogueUI {
     this.scene.add(rim);
 
     document.getElementById('rpg-dialogue-close')?.addEventListener('click', () => {
+      if (document.body.classList.contains('cutscene-locked')) return;
       this.close();
     });
   }
