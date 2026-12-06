@@ -644,14 +644,14 @@ export class JuraganPhoneUI {
               <div class="wa-action-card">
                 <div class="wa-action-title">Permintaan Sudah Terpenuhi!</div>
                 <button id="wa-btn-claim" class="btn-success">
-                  Konfirmasi &amp; Terima Bonus (+${formatRp(complaint.rewardMoney)})
+                  Konfirmasi Selesai (+0,25★ Rating &amp; Sewa Naik)
                 </button>
               </div>
             `
             : `
               <div class="wa-action-card">
                 <div class="wa-action-title">Permintaan Upgrade Kamar ${room.id}</div>
-                <div class="wa-action-sub">Buka Toko untuk pasang barang/cat yang diminta (Bonus +${formatRp(complaint.rewardMoney)})</div>
+                <div class="wa-action-sub">Buka Toko untuk pasang barang/cat yang diminta (+0,25★ Rating &amp; sewa kamar naik)</div>
                 <button id="wa-btn-shop" class="btn-primary">Buka Toko [B]</button>
               </div>
             `;

@@ -2000,14 +2000,14 @@ class JuraganKosGame {
     if (!t || !c || c.resolved) return;
     c.resolved = true;
     ensureStoryProgress(this.state).complaintsResolvedCount += 1;
-    this.state.money += c.rewardMoney;
-    this.state.totalEarned += c.rewardMoney;
-    this.logBankTx(`Bonus permintaan Kamar ${room.id} (${t.name})`, c.rewardMoney, 'sewa');
+    const newRent = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
+    if (newRent > (t.agreedRent || 0)) t.agreedRent = newRent;
+    this.adjustTenantSatisfaction(t, 15);
     const wa = (this.state.whatsappMessages || []).find((m) => m.complaintId === c.id);
     if (wa) wa.replyText = 'Sudah saya pasang/ganti sesuai permintaan ya, semoga makin betah!';
     this.clampRating(0.25);
     sfx.playCash();
-    this.toast(`${t.name} super senang! Bonus +${formatRupiah(c.rewardMoney)} & +0.25 Rating!`);
+    this.toast(`${t.name} super senang! Kepuasan +15%, Rating +0,25★, & sewa Kamar ${room.id} jadi ${formatRupiah(t.agreedRent || newRent)}/bln!`);
     this.syncAndSave();
     this.phone.refresh(this.state);
   }
@@ -2312,7 +2312,7 @@ class JuraganKosGame {
       `
         <div class="dialog-bubble" style="margin-bottom:10px;">${desc}</div>
         <div style="font-size:12px;color:#57534e;margin-bottom:6px;text-align:center;">
-          Ketuk tepat saat jarum berada di <strong>Zona Hijau</strong> untuk bonus rapi (+0,04★ &amp; hemat Rp 3.000)!
+          Ketuk tepat saat jarum berada di <strong>Zona Hijau</strong> untuk bonus kerja rapi (+0,04★ Rating)!
         </div>
         <div id="repair-track" style="position:relative;height:26px;border-radius:999px;background:#e2e8f0;overflow:hidden;border:2px solid #cbd5e1;margin-bottom:10px;">
           <div style="position:absolute;left:36%;width:28%;top:0;bottom:0;background:rgba(34,197,94,0.38);border-left:2px solid #16a34a;border-right:2px solid #16a34a;"></div>
@@ -2370,9 +2370,7 @@ class JuraganKosGame {
       this.closeModal();
       this.recordWeeklyProgress('repair_or_clean', 1);
       if (isPerfect) {
-        this.state.money += 3_000;
         this.clampRating(0.04);
-        this.logBankTx('Hemat Biaya Tukang (Kerja Rapi)', 3_000, 'lainnya');
       }
       onDone(isPerfect);
     };
@@ -2716,16 +2714,14 @@ class JuraganKosGame {
         if (this.state.wifiBroken) {
           this.openQuickRepairMinigame(
             'Restart Router WiFi',
-            'Ketuk tombol 3× dengan cepat untuk merestart router & bonus Tukang Handal (+Rp 10.000)!',
+            'Ketuk saat jarum di zona hijau untuk merestart router agar internet kos lancar lagi (+0,15★ Rating)!',
             () => {
               this.state.wifiBroken = false;
-              this.state.money += 10_000;
-              this.logBankTx('Bonus Tukang Handal (Restart WiFi)', 10_000, 'lainnya');
               this.clampRating(0.15);
               sfx.playRepair();
               this.world.playPlayerGesture('repair', 1.15);
               this.world.spawnPlayerFeedback('sparkle');
-              this.toast('Router WiFi lancar lagi! Bonus Tukang Handal +Rp 10.000 masuk Bank.');
+              this.toast('Router WiFi lancar lagi! Rating +0,15★ & penghuni kembali tenang.');
               this.syncAndSave();
             }
           );
@@ -2763,10 +2759,9 @@ class JuraganKosGame {
               }
               this.openQuickRepairMinigame(
                 `Pasang Bohlam Kamar ${room.id}`,
-                'Ketuk tombol 3× dengan cepat untuk memasang bohlam baru (+bonus Tukang Handal Rp 10.000)!',
+                `Pasang bohlam baru (biaya −${formatRupiah(cost)}) supaya kamar terang & nyaman lagi (+0,15★ Rating)!`,
                 () => {
                   this.state.money -= cost;
-                  this.state.money += 10_000;
                   room.lampBroken = false;
                   room.lampOn = true;
                   if (lampComplaint) {
@@ -2774,12 +2769,11 @@ class JuraganKosGame {
                     ensureStoryProgress(this.state).complaintsResolvedCount += 1;
                   }
                   this.logBankTx(`Ganti Bohlam Kamar ${room.id}`, -cost, 'perbaikan');
-                  this.logBankTx(`Bonus Tukang Handal (Bohlam K.${room.id})`, 10_000, 'lainnya');
                   this.clampRating(0.15);
                   sfx.playRepair();
                   this.world.playPlayerGesture('repair', 1.1);
                   this.world.spawnRoomFeedback(target.roomIndex!, 'sparkle');
-                  this.toast(`Bohlam Kamar ${room.id} menyala terang! (+Rp 10.000 bonus Tukang Handal)`);
+                  this.toast(`Bohlam Kamar ${room.id} menyala terang (−${formatRupiah(cost)}, +0,15★ Rating)!`);
                   this.syncAndSave();
                   this.scheduleFirstProspectiveAfterLamp();
                 }
@@ -4109,18 +4103,19 @@ class JuraganKosGame {
         metaHtml += `<br/><b>💬 Keluhan:</b> "${c.message}"`;
         if (fulfilled) {
           choices.push({
-            label: `Selesaikan permintaan & terima bonus (+${formatRupiah(c.rewardMoney)})`,
-            sublabel: 'Permintaan sudah terpenuhi! +0.25 Rating',
+            label: `Konfirmasi permintaan selesai (+0,25★ Rating & Sewa Naik)`,
+            sublabel: 'Fasilitas sudah terpasang — kepuasan penghuni +15% & sewa kamar ikut naik!',
             tone: 'success',
             onSelect: () => {
               if (t.complaint && !t.complaint.resolved) {
                 t.complaint.resolved = true;
                 ensureStoryProgress(this.state).complaintsResolvedCount += 1;
-                this.state.money += t.complaint.rewardMoney;
-                this.state.totalEarned += t.complaint.rewardMoney;
+                const newRent = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
+                if (newRent > (t.agreedRent || 0)) t.agreedRent = newRent;
+                this.adjustTenantSatisfaction(t, 15);
                 this.clampRating(0.25);
                 sfx.playCash();
-                this.toast(`${t.name} super senang! Bonus +${formatRupiah(t.complaint.rewardMoney)} & +0.25 Rating!`);
+                this.toast(`${t.name} super senang! +0,25★ Rating & sewa kamar naik jadi ${formatRupiah(t.agreedRent || newRent)}/bln!`);
                 this.syncAndSave();
                 this.closeModal();
               }
@@ -4128,7 +4123,7 @@ class JuraganKosGame {
           });
         } else {
           choices.push({
-            label: `Penuhi permintaan lewat Toko [B] dulu (Bonus ${formatRupiah(c.rewardMoney)})`,
+            label: `Penuhi permintaan lewat Toko [B] dulu (+0,25★ & Sewa Naik)`,
             sublabel: 'Buka Toko untuk pasang AC / ganti cat / upgrade WiFi Pro',
             tone: 'primary',
             onSelect: () => {

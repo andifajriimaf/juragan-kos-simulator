@@ -1,5 +1,70 @@
+import * as THREE from 'three';
 import { PlayerAppearance } from '../types';
 import { sfx } from '../audio';
+import { quaterniusChars } from '../world/QuaterniusCharacterLoader';
+
+let cachedIbuSnapshot: string | null = null;
+let cachedBapakSnapshot: string | null = null;
+let snapshotPromise: Promise<void> | null = null;
+
+async function ensureRoleSnapshots(): Promise<void> {
+  if (cachedIbuSnapshot && cachedBapakSnapshot) return;
+  if (snapshotPromise) return snapshotPromise;
+  snapshotPromise = (async () => {
+    try {
+      const canvas = document.createElement('canvas');
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(2);
+      renderer.setSize(280, 320, false);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(28, 280 / 320, 0.1, 20);
+      camera.position.set(0.12, 1.02, 3.15);
+      camera.lookAt(0, 0.88, 0);
+
+      scene.add(new THREE.HemisphereLight(0xfff7e6, 0x64748b, 1.25));
+      const key = new THREE.DirectionalLight(0xfff1d6, 1.8);
+      key.position.set(1.6, 2.8, 2.6);
+      scene.add(key);
+      const rim = new THREE.DirectionalLight(0xfbbf24, 0.9);
+      rim.position.set(-1.6, 2.0, -1.5);
+      scene.add(rim);
+
+      const snap = async (isIbu: boolean) => {
+        const rig = await quaterniusChars.createAsync({
+          gender: isIbu ? 'female' : 'male',
+          outfitStyle: isIbu ? 'batik' : 'polo',
+          accessory: isIbu ? 'none' : 'peci',
+          skinColor: 0xe6b58a,
+          hairColor: 0x1c1917,
+          shirtColor: isIbu ? 0x991b1b : 0xf8fafc,
+          pantsColor: isIbu ? 0x1e3a8a : 0x166534,
+          isIbuKos: isIbu,
+          isBapakKos: !isIbu,
+        });
+        rig.setWalking(false);
+        rig.group.position.set(0, 0, 0);
+        rig.group.rotation.y = 0.16;
+        rig.update(0.016);
+        scene.add(rig.group);
+        renderer.render(scene, camera);
+        const url = canvas.toDataURL('image/png');
+        scene.remove(rig.group);
+        return url;
+      };
+
+      cachedIbuSnapshot = await snap(true);
+      cachedBapakSnapshot = await snap(false);
+      renderer.dispose();
+    } catch {
+      // Fallback to static images if WebGL snapshot fails
+    }
+  })();
+  return snapshotPromise;
+}
 
 export const IBU_KOS_APPEARANCE: PlayerAppearance = {
   name: 'Ibu Kos',
@@ -100,6 +165,14 @@ export class CharacterCreatorUI {
       : `Mulai Jadi ${this.selectedRole === 'bapak' ? 'Bapak Kos' : 'Ibu Kos'}`;
     this.overlay.classList.remove('hidden');
     this.renderPicker(isEdit);
+    if (!cachedIbuSnapshot || !cachedBapakSnapshot) {
+      ensureRoleSnapshots().then(() => {
+        const imgIbu = document.getElementById('picker-img-ibu') as HTMLImageElement | null;
+        const imgBapak = document.getElementById('picker-img-bapak') as HTMLImageElement | null;
+        if (imgIbu && cachedIbuSnapshot) imgIbu.src = cachedIbuSnapshot;
+        if (imgBapak && cachedBapakSnapshot) imgBapak.src = cachedBapakSnapshot;
+      });
+    }
   }
 
   public close() {
@@ -112,17 +185,17 @@ export class CharacterCreatorUI {
       <div class="picker-grid" style="grid-template-columns: repeat(2, 1fr);">
         <button type="button" class="picker-card ${this.selectedRole === 'ibu_daster' ? 'active' : ''}" data-role="ibu_daster">
           <div class="picker-img-wrap">
-            <img src="./portraits/ibu_kos.jpg?v=4" alt="Ibu Kos" />
+            <img id="picker-img-ibu" src="${cachedIbuSnapshot || './portraits/ibu_kos.jpg?v=4'}" alt="Ibu Kos" />
           </div>
           <div class="picker-card-title">Ibu Kos</div>
-          <div class="picker-card-desc">Daster batik merah, rambut bob, &amp; tas selempang!</div>
+          <div class="picker-card-desc">Model 3D Ibu Kos terbaru (animasi lengkap)!</div>
         </button>
         <button type="button" class="picker-card ${this.selectedRole === 'bapak' ? 'active' : ''}" data-role="bapak">
           <div class="picker-img-wrap">
-            <img src="./portraits/bapak_kos.jpg?v=3" alt="Bapak Kos" />
+            <img id="picker-img-bapak" src="${cachedBapakSnapshot || './portraits/bapak_kos.jpg?v=3'}" alt="Bapak Kos" />
           </div>
           <div class="picker-card-title">Bapak Kos</div>
-          <div class="picker-card-desc">Kaos putih, sarung kotak-kotak, peci hitam, &amp; sandal jepit!</div>
+          <div class="picker-card-desc">Model 3D Bapak Kos terbaru (animasi lengkap)!</div>
         </button>
       </div>
       <div class="picker-name-row">
