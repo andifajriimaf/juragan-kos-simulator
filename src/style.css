@@ -3442,7 +3442,7 @@ body.photo-mode #toast-container {
 /* Auto-landscape ala Mobile Legends: automatically rotate stage 90deg on portrait phones without any rotate popup */
 body.auto-landscape-rotated {
   position: fixed !important;
-  top: 0 !important;
+  top: 0;
   left: 100vw;
   width: 100dvh;
   height: 100vw;
@@ -3470,14 +3470,33 @@ body.auto-landscape-rotated > #boot-loader {
   position: absolute !important;
 }
 
+body.auto-landscape-rotated #modal-box,
+body.auto-landscape-rotated .phone-device,
+body.auto-landscape-rotated .rpg-dialogue-box,
 body.auto-landscape-rotated .creator-card,
 body.auto-landscape-rotated .modal-card,
 body.auto-landscape-rotated .pause-card,
 body.auto-landscape-rotated #modal-backdrop > div {
-  max-height: calc(100% - 16px) !important;
+  max-height: calc(100% - 14px) !important;
   overflow-y: auto !important;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
+}
+
+body.auto-landscape-rotated #modal-body {
+  max-height: calc(100% - 64px) !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Prevent accidental double-tap / pinch zoom on HUD & overlay controls */
+#hud-topbar,
+#hud-objective,
+#hud-dock,
+#interact-prompt,
+#start-overlay,
+#laundry-serve-bar {
+  touch-action: manipulation;
 }
 
 /* Lock all HUD & touch actions during Pak RT/RW intro cutscene so player finishes talking first */
