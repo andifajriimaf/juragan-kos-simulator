@@ -1934,22 +1934,23 @@ export class KosWorld {
     {
       const cx = -5.85;
       const cz = -2.25;
-      // Sapu lidi bersandar + gembor siram hijau
+      this.yardChoreGroup.position.set(cx, 0, cz);
+      // Sapu lidi bersandar + gembor siram hijau (posisi lokal di dalam yardChoreGroup agar deteksi jarak akurat!)
       const broomStick = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.15, 6), woodMat);
-      broomStick.position.set(cx, 0.62, cz);
+      broomStick.position.set(0, 0.62, 0);
       broomStick.rotation.z = -0.14;
       this.yardChoreGroup.add(broomStick);
       const broomHead = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.28, 7), this.mat(0xa16207, 0.9));
-      broomHead.position.set(cx + 0.08, 0.16, cz);
+      broomHead.position.set(0.08, 0.16, 0);
       this.yardChoreGroup.add(broomHead);
       const canMat = this.mat(0x16a34a, 0.5);
       const canBody = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.24, 8), canMat);
-      canBody.position.set(cx + 0.34, 0.16, cz + 0.08);
+      canBody.position.set(0.34, 0.16, 0.08);
       this.yardChoreGroup.add(canBody);
       tagInteractable(this.yardChoreGroup, {
         id: 'yard_chore',
         kind: 'yard_chore',
-        label: 'Sapu Halaman / Siram Tanaman (+Rp 15.000)',
+        label: 'Sapu Halaman / Siram Tanaman',
       });
       this.scene.add(this.yardChoreGroup);
       this.interactables.push(this.yardChoreGroup);
@@ -9991,31 +9992,32 @@ export class KosWorld {
     } else if (hour >= 16 && hour < 19) {
       const t = (hour - 16) / 3;
       this.currentSky.copy(this.skyColorDay).lerp(this.skyColorEvening, t);
-      sunIntensity = 2.05 - t * 0.85;
-      hemiIntensity = 0.88 - t * 0.16;
-      ambientIntensity = 0.42 + t * 0.06;
-      nightLampIntensity = t * 4.2;
+      sunIntensity = 2.05 - t * 1.1;
+      hemiIntensity = 0.88 - t * 0.42;
+      ambientIntensity = 0.38 - t * 0.14;
+      nightLampIntensity = t * 4.8;
     } else if (hour >= 19 && hour < 21) {
       const t = (hour - 19) / 2;
       this.currentSky.copy(this.skyColorEvening).lerp(this.skyColorNight, t);
-      sunIntensity = 1.2 - t * 0.42;
-      hemiIntensity = 0.72 - t * 0.1;
-      ambientIntensity = 0.48 + t * 0.06;
-      nightLampIntensity = 4.2 + t * 2.3;
+      sunIntensity = 0.95 - t * 0.73;
+      hemiIntensity = 0.46 - t * 0.24;
+      ambientIntensity = 0.24 - t * 0.1;
+      nightLampIntensity = 4.8 + t * 3.7;
     } else {
+      // Realistic atmospheric Indonesian night: dark moonlit sky + warm golden porch & street lamps!
       this.currentSky.copy(this.skyColorNight);
-      sunIntensity = 0.78;
-      hemiIntensity = 0.62;
-      ambientIntensity = 0.54;
-      nightLampIntensity = 6.5;
+      sunIntensity = 0.22;
+      hemiIntensity = 0.22;
+      ambientIntensity = 0.14;
+      nightLampIntensity = 8.5;
     }
 
     if (isRaining) {
       this.currentSky.lerp(this.skyColorRain, 0.52);
-      sunIntensity *= 0.72;
-      hemiIntensity *= 0.94;
-      ambientIntensity = Math.max(ambientIntensity, 0.46);
-      nightLampIntensity = Math.max(nightLampIntensity, 3.6);
+      sunIntensity *= 0.68;
+      hemiIntensity *= 0.9;
+      ambientIntensity = Math.max(ambientIntensity, 0.22);
+      nightLampIntensity = Math.max(nightLampIntensity, 4.2);
     }
 
     // Cozy warm amber window glow & glowing porch bulbs during rain, dusk, or night!
@@ -10046,10 +10048,11 @@ export class KosWorld {
       15
     );
     this.sunLight.intensity = sunIntensity;
+    this.sunLight.color.setHex(nightLampIntensity > 4.0 ? 0x93c5fd : hour >= 16.5 && hour < 19.5 ? 0xffc88a : 0xfff5e4);
     this.hemiLight.intensity = hemiIntensity;
     this.ambientLight.intensity = ambientIntensity;
-    this.ambientLight.color.setHex(nightLampIntensity > 2.5 ? 0xb8cef5 : 0xeef4ff);
-    this.fillLight.intensity = nightLampIntensity > 2.5 ? 0.52 : 0.48;
+    this.ambientLight.color.setHex(nightLampIntensity > 4.0 ? 0x3b5998 : 0xeef4ff);
+    this.fillLight.intensity = nightLampIntensity > 4.0 ? 0.10 : 0.42;
 
     // Sync atmospheric sky dome gradient + sun halo with time of day & weather (zero-allocation scratch colors)
     if (this.skyDomeMat) {

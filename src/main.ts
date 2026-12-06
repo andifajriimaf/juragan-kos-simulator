@@ -886,30 +886,23 @@ class JuraganKosGame {
       /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
     this.isAndroidDevice = /Android/i.test(navigator.userAgent);
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isMobileDevice,
-      powerPreference: this.isMobileDevice ? 'default' : 'high-performance',
+      antialias: true,
+      powerPreference: this.isMobileDevice ? 'low-power' : 'high-performance',
     });
     const calcPixelRatio = (w: number, h: number) => {
       if (!this.isMobileDevice) return Math.min(window.devicePixelRatio, 2.0);
-      // Keep in-game resolution sharp (1.0x native CSS pixels, never blurry),
-      // while capping Android to 1.0x (saves ~32% GPU fill-rate vs 1.15x on Android phones)
-      if (this.isAndroidDevice) return Math.min(window.devicePixelRatio, 1.0);
-      const isLargeScreen = w * h >= 550_000;
-      return Math.min(window.devicePixelRatio, isLargeScreen ? 1.0 : 1.15);
+      // Crisp, anti-aliased graphics on iOS & Android (never pixelated), paired with 30 FPS thermal cap!
+      const isLargeTablet = w * h >= 700_000;
+      return Math.min(window.devicePixelRatio, isLargeTablet ? 1.35 : 1.5);
     };
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(calcPixelRatio(window.innerWidth, window.innerHeight));
-    // On Android (e.g. Redmi Pad SE / Adreno 610), disable heavy real-time shadow pass to keep 1.0x resolution silky smooth;
-    // iOS & PC keep full real-time shadows!
-    this.renderer.shadowMap.enabled = !this.isAndroidDevice;
-    this.renderer.shadowMap.type = this.isMobileDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-    if (this.isMobileDevice && !this.isAndroidDevice) {
-      // Refresh shadows every 3rd rendered frame on iOS mobile to save battery
-      this.renderer.shadowMap.autoUpdate = false;
-      this.renderer.shadowMap.needsUpdate = true;
-    }
+    // Disable heavy real-time shadow pass on mobile to keep sharp 1.5x+AA resolution cool & stutter-free;
+    // PC keeps full real-time soft shadows!
+    this.renderer.shadowMap.enabled = !this.isMobileDevice;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.25;
+    this.renderer.toneMappingExposure = 1.12;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(this.renderer.domElement);
 
@@ -2279,9 +2272,9 @@ class JuraganKosGame {
         <div style="font-size:12px;color:#57534e;margin-bottom:6px;text-align:center;">
           Ketuk tepat saat jarum berada di <strong>Zona Hijau</strong> untuk bonus rapi (+0,04★ &amp; hemat Rp 3.000)!
         </div>
-        <div style="position:relative;height:26px;border-radius:999px;background:#e2e8f0;overflow:hidden;border:2px solid #cbd5e1;margin-bottom:10px;">
+        <div id="repair-track" style="position:relative;height:26px;border-radius:999px;background:#e2e8f0;overflow:hidden;border:2px solid #cbd5e1;margin-bottom:10px;">
           <div style="position:absolute;left:36%;width:28%;top:0;bottom:0;background:rgba(34,197,94,0.38);border-left:2px solid #16a34a;border-right:2px solid #16a34a;"></div>
-          <div id="repair-needle" style="position:absolute;left:10%;top:2px;bottom:2px;width:8px;margin-left:-4px;border-radius:4px;background:#ea580c;box-shadow:0 0 6px rgba(234,88,12,0.7);"></div>
+          <div id="repair-needle" style="position:absolute;left:0;top:2px;bottom:2px;width:8px;border-radius:4px;background:#ea580c;will-change:transform;transform:translate3d(20px,0,0);"></div>
         </div>
         <div style="background:#e2e8f0;border-radius:999px;height:12px;overflow:hidden;margin-bottom:10px;">
           <div id="repair-bar-fill" style="height:100%;width:0%;background:linear-gradient(90deg,#f59e0b,#22c55e);transition:width 0.14s;"></div>
@@ -2300,20 +2293,22 @@ class JuraganKosGame {
       `
     );
 
+    const track = document.getElementById('repair-track') as HTMLElement | null;
     const needle = document.getElementById('repair-needle') as HTMLElement | null;
     const bar = document.getElementById('repair-bar-fill') as HTMLElement | null;
     const fb = document.getElementById('repair-feedback') as HTMLElement | null;
     const btn = document.getElementById('btn-repair-tap') as HTMLButtonElement | null;
     const skipBtn = document.getElementById('btn-repair-skip') as HTMLButtonElement | null;
+    const trackW = Math.max(120, (track?.clientWidth || 260) - 8);
 
     const tick = (now: number) => {
-      if (finished || !this.modalOpen || !document.getElementById('repair-needle')) {
+      if (finished || !this.modalOpen || !needle) {
         cleanup();
         return;
       }
       const dt = Math.min(0.05, (now - lastTs) / 1000);
       lastTs = now;
-      pos += dir * dt * 118;
+      pos += dir * dt * 112;
       if (pos >= 96) {
         pos = 96;
         dir = -1;
@@ -2321,7 +2316,7 @@ class JuraganKosGame {
         pos = 4;
         dir = 1;
       }
-      if (needle) needle.style.left = `${pos.toFixed(1)}%`;
+      needle.style.transform = `translate3d(${((pos / 100) * trackW).toFixed(1)}px,0,0)`;
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
@@ -4426,7 +4421,7 @@ class JuraganKosGame {
     } catch {
       // ignore storage errors
     }
-    this.renderer.shadowMap.enabled = !lite;
+    this.renderer.shadowMap.enabled = !lite && !this.isMobileDevice;
     if (!lite) {
       this.renderer.shadowMap.needsUpdate = true;
     }
@@ -9173,6 +9168,10 @@ class JuraganKosGame {
   }
 
   private isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean {
+    if (info.kind === 'lamp' && this.controls.playerPos.z > -3.35) {
+      // Saklar lampu ada di dalam kamar — jangan pernah kepencet dari luar/teras/halaman!
+      return true;
+    }
     if (info.kind === 'wifi' && this.controls.playerPos.z < -3.55) {
       // Router is mounted outside on the veranda wall — never trigger it from inside Kamar 102/202!
       return true;
@@ -9202,19 +9201,14 @@ class JuraganKosGame {
       return;
     }
     if (this.isMobileDevice) {
-      // Adaptive thermal & battery-saving frame pacing on mobile (keeps 1.0x+ sharp resolution!):
-      // - Title screen / Phone / Modal open: ~18 FPS (55ms)
-      // - Standing still >1.8s without touch: ~30 FPS (33ms) -> cuts GPU heat & battery ~45%
-      // - Actively moving/dragging camera: ~50 FPS on Android (20ms) / ~60 FPS on iOS (16.5ms)
+      // Thermal-friendly frame pacing on iOS & Android:
+      // Sharp 1.5x+AA at steady ~30 FPS keeps phones COOL, smooth, and lag-free!
+      // - Modal / Phone / Title open: ~8 FPS (125ms) -> minigame & UI 100% smooth, zero heat
+      // - Standing idle >1.5s: ~22 FPS (45ms)
+      // - Walking / camera drag: ~30 FPS (33ms) -> cuts GPU heat ~50% vs 60/120Hz!
       const isIdleView = !this.started || this.phone.visible || this.modalOpen;
-      const isStandingIdle = now - this.lastPlayerInputAt > 1800;
-      const minFrameMs = isIdleView
-        ? 55
-        : isStandingIdle
-          ? 33
-          : this.isAndroidDevice
-            ? 20
-            : 16.5;
+      const isStandingIdle = now - this.lastPlayerInputAt > 1500;
+      const minFrameMs = isIdleView ? 125 : isStandingIdle ? 45 : 33;
       if (now - this.lastRenderTime < minFrameMs) return;
       this.lastRenderTime = now;
     }

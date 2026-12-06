@@ -1,4 +1,4 @@
-const CACHE_NAME = 'juragan-kos-v50';
+const CACHE_NAME = 'juragan-kos-v51';
 const CORE_ASSETS = ['./', './index.html', './manifest.json', './icon-512.svg'];
 
 self.addEventListener('install', (event) => {
