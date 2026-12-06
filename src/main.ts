@@ -2953,10 +2953,10 @@ class JuraganKosGame {
         const galonStock = this.state.galonStock ?? 0;
         const tokenQuota = this.state.tokenQuota ?? 0;
         const galonPay = this.scaleRewardByLevel(15_000);
-        const galonSellPrice = this.scaleRewardByLevel(40_000); // Beli kulakan Rp 10rb/galon -> untung bersih Rp 30rb
-        const galonRestockCost = this.state.testMode ? 0 : 50_000; // 5 galon @ Rp 10rb
-        const tokenSellPrice = this.scaleRewardByLevel(60_000); // Modal kuota Rp 15rb/transaksi -> untung bersih Rp 45rb
-        const tokenRestockCost = this.state.testMode ? 0 : 75_000; // 5 kuota @ Rp 15rb
+        const galonSellPrice = 22_000; // Harga realistis galon Rp 22rb (modal Rp 14rb -> untung Rp 8rb/galon)
+        const galonRestockCost = this.state.testMode ? 0 : 70_000; // 5 galon @ Rp 14rb
+        const tokenSellPrice = 25_000; // Token PLN 20rb + admin Rp 5rb -> untung bersih Rp 5rb/transaksi
+        const tokenRestockCost = this.state.testMode ? 0 : 100_000; // 5 kuota token 20rb @ Rp 20rb
         this.openModal(
           '💧 Kios Teras: Galon & Token Listrik',
           `
