@@ -8147,9 +8147,9 @@ class JuraganKosGame {
     const portraitImage =
       p.gender === 'female'
         ? p.useIbuKosModel !== false
-          ? '/portraits/ibu_kos.jpg'
-          : '/portraits/ibu_kos.png'
-        : '/portraits/bapak_kos.png';
+          ? './portraits/ibu_kos.jpg'
+          : './portraits/ibu_kos.png'
+        : './portraits/bapak_kos.png';
     this.openRpgDialogue({
       speakerName: p.name,
       speakerRole: `Juragan ${this.state.kosName || 'Kos Berkah'}`,

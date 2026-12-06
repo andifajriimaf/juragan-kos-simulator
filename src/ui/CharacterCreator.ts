@@ -112,14 +112,14 @@ export class CharacterCreatorUI {
       <div class="picker-grid" style="grid-template-columns: repeat(2, 1fr);">
         <button type="button" class="picker-card ${this.selectedRole === 'ibu_daster' ? 'active' : ''}" data-role="ibu_daster">
           <div class="picker-img-wrap">
-            <img src="/portraits/ibu_kos.jpg?v=4" alt="Ibu Kos" />
+            <img src="./portraits/ibu_kos.jpg?v=4" alt="Ibu Kos" />
           </div>
           <div class="picker-card-title">Ibu Kos</div>
           <div class="picker-card-desc">Daster batik merah, rambut bob, &amp; tas selempang!</div>
         </button>
         <button type="button" class="picker-card ${this.selectedRole === 'bapak' ? 'active' : ''}" data-role="bapak">
           <div class="picker-img-wrap">
-            <img src="/portraits/bapak_kos.jpg?v=3" alt="Bapak Kos" />
+            <img src="./portraits/bapak_kos.jpg?v=3" alt="Bapak Kos" />
           </div>
           <div class="picker-card-title">Bapak Kos</div>
           <div class="picker-card-desc">Kaos putih, sarung kotak-kotak, peci hitam, &amp; sandal jepit!</div>
