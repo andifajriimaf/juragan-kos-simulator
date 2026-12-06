@@ -8832,8 +8832,7 @@ class JuraganKosGame {
     this.checkTenantRoomPrivacy(dt);
     if (this.controls.isSitting && (this.state.energy ?? 100) < 100) {
       this.state.energy = Math.min(100, (this.state.energy ?? 100) + dt * 5.5);
-      const energyFill = document.getElementById('hud-energy-fill');
-      if (energyFill) energyFill.style.width = `${Math.round(this.state.energy)}%`;
+      if (this.elEnergyFill) this.elEnergyFill.style.width = `${Math.round(this.state.energy)}%`;
     }
     this.world.setPlayerSitting(this.controls.isSitting);
     this.world.update(
@@ -8845,7 +8844,7 @@ class JuraganKosGame {
       this.controls.cameraMode === 'isometric'
     );
     this.raycastTimer += dt;
-    if (this.raycastTimer >= (this.isMobileDevice ? 0.16 : 0.1)) {
+    if (this.raycastTimer >= (this.isAndroidDevice ? 0.22 : this.isMobileDevice ? 0.16 : 0.1)) {
       this.raycastTimer = 0;
       this.updateRaycast();
     }

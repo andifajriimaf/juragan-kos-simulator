@@ -248,6 +248,15 @@ export class KosWorld {
   private occDir = new THREE.Vector3();
   private occTarget = new THREE.Vector3();
   private occWorldPos = new THREE.Vector3();
+  private tmpTenantWorld = new THREE.Vector3();
+  private tmpSkyHorizon = new THREE.Color();
+  private tmpSkyZenith = new THREE.Color();
+  private lastLitHour = -999;
+  private lastLitRain: boolean | null = null;
+  private mobileCullFrame = 0;
+  private pakRtReqId = 0;
+  private nightGuestReqId = 0;
+  private ojolReqId = 0;
   private occludingMeshes = new Set<THREE.Mesh>();
   private occlusionCandidates: THREE.Mesh[] = [];
   private occlusionCacheDirty = true;
@@ -643,6 +652,12 @@ export class KosWorld {
   }
 
   public resetTransientActors() {
+    this.pakRtReqId++;
+    this.nightGuestReqId++;
+    this.ojolReqId++;
+    this.prospectiveId = null;
+    this.nightGuestSpawning = false;
+    this.ojolSpawning = false;
     if (this.movingInTenant) {
       this.scene.remove(this.movingInTenant.rig.group);
       this.movingInTenant = null;
@@ -656,7 +671,6 @@ export class KosWorld {
       this.scene.remove(this.prospectiveRig.group);
       this.prospectiveRig = null;
       this.prospectiveBadge = null;
-      this.prospectiveId = null;
     }
     if (this.departingOjol) {
       this.scene.remove(this.departingOjol.rig.group);
@@ -682,6 +696,12 @@ export class KosWorld {
       this.removeInteractable(this.nightGuestRig.group);
       this.scene.remove(this.nightGuestRig.group);
       this.nightGuestRig = null;
+    }
+    if (this.pakRtRig) {
+      this.scene.remove(this.pakRtRig.group);
+      this.pakRtRig = null;
+      this.pakRtBadge = null;
+      this.pakRtPhase = 'idle';
     }
   }
 
@@ -754,6 +774,7 @@ export class KosWorld {
     this.pakRtOnArrived = onArrived;
     this.pakRtOnLeft = null;
     this.pakRtLeftNotified = false;
+    const reqId = ++this.pakRtReqId;
     quaterniusChars
       .createAsync({
       gender: 'male',
@@ -768,6 +789,7 @@ export class KosWorld {
       isPakRw: true,
     })
       .then((rig) => {
+        if (reqId !== this.pakRtReqId) return;
         rig.group.position.set(0.2, 0.02, -0.45);
         rig.group.rotation.y = 0;
         rig.setWalking(true);
@@ -5128,6 +5150,7 @@ export class KosWorld {
 
     if (state.nightGuest.active && !this.nightGuestRig && !this.nightGuestSpawning) {
       this.nightGuestSpawning = true;
+      const ngReqId = ++this.nightGuestReqId;
       const rx = this.rooms[state.nightGuest.roomIndex]?.centerX ?? 0;
       const guestName = state.nightGuest.name;
       quaterniusChars
@@ -5144,6 +5167,7 @@ export class KosWorld {
         })
         .then((ng) => {
           this.nightGuestSpawning = false;
+          if (ngReqId !== this.nightGuestReqId) return;
           ng.group.position.set(rx + 0.8, 0.14, -2.2);
           const badge = makeBadgeSprite('!', '#ea580c');
           badge.position.set(0, 2.15, 0);
@@ -5174,6 +5198,7 @@ export class KosWorld {
     const ojolActive = Boolean(state.ojolOrder?.active && !state.ojolOrder.pickedUp);
     if (ojolActive && !this.ojolRig && !this.ojolSpawning) {
       this.ojolSpawning = true;
+      const ojolReqId = ++this.ojolReqId;
       const orderLabel = state.ojolOrder.itemLabel;
       const tName = state.ojolOrder.tenantName;
       // Always ride in from the left along the north asphalt lane (dir = +1) so Ojol never rides against traffic or on the sidewalk!
@@ -5193,6 +5218,7 @@ export class KosWorld {
         })
         .then((oj) => {
           this.ojolSpawning = false;
+          if (ojolReqId !== this.ojolReqId) return;
           const scooter = this.buildOjolScooter();
           const startX = -22.5;
           const rideZ = 8.45; // Real asphalt road lane (sidewalk ends at z=7.72)!
@@ -8363,10 +8389,9 @@ export class KosWorld {
       if (rv.tenantRig && this.talkingTenantRoomIndex === idx && act !== 'sleeping') {
         // Tenant stops walking & turns politely toward Juragan during conversation!
         rv.tenantRig.setWalking(false);
-        const tWorld = new THREE.Vector3();
-        rv.tenantRig.group.getWorldPosition(tWorld);
-        const dx = playerPos.x - tWorld.x;
-        const dz = playerPos.z - tWorld.z;
+        rv.tenantRig.group.getWorldPosition(this.tmpTenantWorld);
+        const dx = playerPos.x - this.tmpTenantWorld.x;
+        const dz = playerPos.z - this.tmpTenantWorld.z;
         if (Math.hypot(dx, dz) > 0.05) {
           const targetYaw = Math.atan2(dx, dz);
           let diff = targetYaw - rv.tenantRig.group.rotation.y;
@@ -9501,14 +9526,17 @@ export class KosWorld {
     }
 
     // On mobile/tablet GPUs (Android & iOS), cull distant room interiors to slash draw calls as kos expands to Floor 2 & Blok B
-    if (this.isMobileGpu && this.rooms.length > 0) {
+    this.mobileCullFrame++;
+    if (this.isMobileGpu && this.rooms.length > 0 && (!this.isAndroidGpu || this.mobileCullFrame % 4 === 0)) {
       const cullDistSq = this.isAndroidGpu ? 132 : 196;
       for (const rv of this.rooms) {
         const dx = playerPos.x - rv.centerX;
         const dy = (playerPos.y - rv.baseY) * 2.2;
         const dz = playerPos.z - -6.0;
         const showInterior = dx * dx + dy * dy + dz * dz < cullDistSq;
-        for (const fg of Object.values(rv.furnitureMeshes)) {
+        const fm = rv.furnitureMeshes as Record<string, THREE.Group>;
+        for (const k in fm) {
+          const fg = fm[k];
           if (fg.userData.installed) {
             fg.visible = showInterior;
           }
@@ -9858,6 +9886,12 @@ export class KosWorld {
   }
 
   private updateDayNightLighting(hour: number, isRaining = false) {
+    if (Math.abs(hour - this.lastLitHour) < 0.015 && isRaining === this.lastLitRain) {
+      return;
+    }
+    this.lastLitHour = hour;
+    this.lastLitRain = isRaining;
+
     let sunIntensity = 2.05;
     let hemiIntensity = 0.88;
     let ambientIntensity = 0.42;
@@ -9937,10 +9971,10 @@ export class KosWorld {
     this.ambientLight.color.setHex(nightLampIntensity > 2.5 ? 0xb8cef5 : 0xeef4ff);
     this.fillLight.intensity = nightLampIntensity > 2.5 ? 0.52 : 0.48;
 
-    // Sync atmospheric sky dome gradient + sun halo with time of day & weather
+    // Sync atmospheric sky dome gradient + sun halo with time of day & weather (zero-allocation scratch colors)
     if (this.skyDomeMat) {
-      const horizon = this.currentSky.clone();
-      const zenith = this.currentSky.clone();
+      const horizon = this.tmpSkyHorizon.copy(this.currentSky);
+      const zenith = this.tmpSkyZenith.copy(this.currentSky);
       if (hour >= 9 && hour < 16 && !isRaining) {
         zenith.setHex(0x3a8fd9);
         horizon.setHex(0xffe9cf);

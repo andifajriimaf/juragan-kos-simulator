@@ -510,8 +510,16 @@ class QuaterniusCharacterManager {
     };
     switchAction(actIdle, 0.01);
 
+    const restThighLX = bThighL?.rotation.x ?? 0;
+    const restThighRX = bThighR?.rotation.x ?? 0;
+    const restShinLX = bShinL?.rotation.x ?? 0;
+    const restShinRX = bShinR?.rotation.x ?? 0;
+    const restArmLX = bArmL?.rotation.x ?? 0;
+    const restArmRX = bArmR?.rotation.x ?? 0;
+
     let walking = false;
     let sitting = false;
+    let wasSitting = false;
     let gestureTimer = 0;
     let umbrellaGroup: THREE.Group | null = null;
     let umbrellaCanopyMat: THREE.MeshStandardMaterial | null = null;
@@ -568,15 +576,23 @@ class QuaterniusCharacterManager {
         }
         mixer.update(dt);
         if (sitting) {
+          wasSitting = true;
           cloned.position.y = baseClonedY - 0.34;
-          if (bThighL) bThighL.rotation.x -= 1.25;
-          if (bThighR) bThighR.rotation.x -= 1.25;
-          if (bShinL) bShinL.rotation.x += 1.22;
-          if (bShinR) bShinR.rotation.x += 1.22;
-          if (bArmL) bArmL.rotation.x -= 0.55;
-          if (bArmR) bArmR.rotation.x -= 0.55;
-        } else {
+          if (bThighL) bThighL.rotation.x = restThighLX - 1.25;
+          if (bThighR) bThighR.rotation.x = restThighRX - 1.25;
+          if (bShinL) bShinL.rotation.x = restShinLX + 1.22;
+          if (bShinR) bShinR.rotation.x = restShinRX + 1.22;
+          if (bArmL) bArmL.rotation.x = restArmLX - 0.55;
+          if (bArmR) bArmR.rotation.x = restArmRX - 0.55;
+        } else if (wasSitting) {
+          wasSitting = false;
           cloned.position.y = baseClonedY;
+          if (bThighL) bThighL.rotation.x = restThighLX;
+          if (bThighR) bThighR.rotation.x = restThighRX;
+          if (bShinL) bShinL.rotation.x = restShinLX;
+          if (bShinR) bShinR.rotation.x = restShinRX;
+          if (bArmL) bArmL.rotation.x = restArmLX;
+          if (bArmR) bArmR.rotation.x = restArmRX;
         }
       },
     };
