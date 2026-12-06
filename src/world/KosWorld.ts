@@ -564,9 +564,13 @@ export class KosWorld {
     this.buildRainSystem();
   }
 
-  public setPlayerAppearance(appearance: PlayerAppearance) {
+  public setPlayerAppearance(appearance: PlayerAppearance): Promise<void> {
     const reqId = ++this.playerReqId;
-    quaterniusChars
+    if (this.playerRig) {
+      this.playerRoot.remove(this.playerRig.group);
+      this.playerRig = null;
+    }
+    return quaterniusChars
       .createAsync(quaterniusOptsFromPlayer(appearance))
       .then((char) => {
         if (reqId !== this.playerReqId) return;

@@ -996,7 +996,9 @@ class JuraganKosGame {
       (walking) => this.world.setPlayerWalking(walking)
     );
 
-    this.world.setPlayerAppearance(this.state.player);
+    if (this.hasExistingSave) {
+      this.world.setPlayerAppearance(this.state.player);
+    }
     this.world.syncState(this.state);
     this.updateHUD();
     this.bindUI();
@@ -1230,13 +1232,13 @@ class JuraganKosGame {
         enterGame();
       } else {
         this.elStartOverlay.classList.add('hidden');
-        this.creator.open(this.state.player, false, (appearance, kosName) => {
+        this.creator.open(this.state.player, false, async (appearance, kosName) => {
           this.state.player = appearance;
           this.state.kosName = kosName;
-          this.world.setPlayerAppearance(appearance);
           this.world.setKosName(kosName);
           this.hasExistingSave = true;
           this.save();
+          await this.world.setPlayerAppearance(appearance);
           enterGame();
         }, this.state.kosName);
       }
@@ -1244,6 +1246,9 @@ class JuraganKosGame {
 
     document.getElementById('btn-sandbox-start')!.addEventListener('click', () => {
       sfx.playCash();
+      if (!this.hasExistingSave) {
+        this.world.setPlayerAppearance(this.state.player);
+      }
       this.unlockAllForTesting();
       this.hasExistingSave = true;
       enterGame();
@@ -1262,13 +1267,13 @@ class JuraganKosGame {
       this.world.syncState(this.state);
       this.updateHUD();
       this.elStartOverlay.classList.add('hidden');
-      this.creator.open(this.state.player, false, (appearance, kosName) => {
+      this.creator.open(this.state.player, false, async (appearance, kosName) => {
         this.state.player = appearance;
         this.state.kosName = kosName;
-        this.world.setPlayerAppearance(appearance);
         this.world.setKosName(kosName);
         this.hasExistingSave = true;
         this.save();
+        await this.world.setPlayerAppearance(appearance);
         enterGame();
       }, this.state.kosName);
     });
