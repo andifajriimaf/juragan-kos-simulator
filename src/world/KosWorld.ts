@@ -6577,6 +6577,11 @@ export class KosWorld {
       this.playerCarryPkgGroup = pg;
     }
     this.playerCarryPkgGroup.visible = carryingPkg && !held;
+    if (this.playerCarryPkgGroup.visible) {
+      // Rain: right hand holds umbrella, left hand holds package slightly on the left; Dry: both hands center!
+      const isRainCarry = state.weather === 'rain' && this.playerRoot.position.z > -3.15;
+      this.playerCarryPkgGroup.position.set(isRainCarry ? 0.16 : 0, 0.92, 0.34);
+    }
 
     const buildKresekMesh = () => {
       const kg = new THREE.Group();

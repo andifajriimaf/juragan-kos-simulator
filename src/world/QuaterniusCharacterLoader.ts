@@ -500,9 +500,36 @@ class QuaterniusCharacterManager {
     const bArmR = findBone('upper_arm.R', 'RightArm', 'mixamorigRightArm', 'mixamorig:RightArm');
     const bForeL = findBone('forearm.L', 'LeftForearm', 'LeftForeArm', 'mixamorigLeftForeArm', 'mixamorig:LeftForeArm');
     const bForeR = findBone('forearm.R', 'RightForearm', 'RightForeArm', 'mixamorigRightForeArm', 'mixamorig:RightForeArm');
+    const bHandL = findBone('hand.L', 'LeftHand', 'mixamorigLeftHand', 'mixamorig:LeftHand');
+    const bHandR = findBone('hand.R', 'RightHand', 'mixamorigRightHand', 'mixamorig:RightHand');
     const bFootL = findBone('foot.L', 'LeftFoot', 'mixamorigLeftFoot', 'mixamorig:LeftFoot', 'mixamorig:LeftToeBase');
     const bFootR = findBone('foot.R', 'RightFoot', 'mixamorigRightFoot', 'mixamorig:RightFoot', 'mixamorig:RightToeBase');
     const isMixamoRig = Boolean(bArmL?.name.includes('mixamorig') || bThighL?.name.includes('mixamorig'));
+
+    // Rig-agnostic helper: aims a limb bone cleanly in character-root space (never flips upside down on Mixamo/Blender rigs!)
+    const _vA = new THREE.Vector3();
+    const _vB = new THREE.Vector3();
+    const _vCur = new THREE.Vector3();
+    const _vDes = new THREE.Vector3();
+    const _qRootInv = new THREE.Quaternion();
+    const _qParWorld = new THREE.Quaternion();
+    const _qDelta = new THREE.Quaternion();
+    const _qLocalDelta = new THREE.Quaternion();
+    const aimBoneToward = (bone: THREE.Object3D | null, child: THREE.Object3D | null, dx: number, dy: number, dz: number) => {
+      if (!bone || !child || !bone.parent) return;
+      root.updateMatrixWorld(true);
+      bone.getWorldPosition(_vA);
+      child.getWorldPosition(_vB);
+      _vCur.subVectors(_vB, _vA);
+      if (_vCur.lengthSq() < 1e-6) return;
+      _vCur.normalize();
+      root.getWorldQuaternion(_qRootInv);
+      _vDes.set(dx, dy, dz).normalize().applyQuaternion(_qRootInv);
+      _qDelta.setFromUnitVectors(_vCur, _vDes);
+      bone.parent.getWorldQuaternion(_qParWorld);
+      _qLocalDelta.copy(_qParWorld).invert().multiply(_qDelta).multiply(_qParWorld);
+      bone.quaternion.premultiply(_qLocalDelta);
+    };
 
     const mixer = new THREE.AnimationMixer(cloned);
     const explicitIdle = bundle.clips.find((c) => /^idle/i.test(c.name)) ?? null;
@@ -695,28 +722,37 @@ class QuaterniusCharacterManager {
           if (bArmR) bArmR.rotation.x = restArmRX;
         }
 
-        // Smooth arm pose when carrying package/laundry or holding umbrella or waving!
-        if (!sitting && carrying) {
+        // Smooth, rig-independent arm pose:
+        // - Dry + carrying: BOTH hands reach forward & slightly inward to hold the package/basket in front of chest/waist
+        // - Rain + carrying: RIGHT hand holds umbrella up, LEFT hand holds the package/kresek at left-front!
+        // - Rain only: RIGHT hand holds umbrella up!
+        if (!sitting && carrying && hasUmbrella) {
           wasCarrying = true;
-          if (bArmL) bArmL.rotation.x = isMixamoRig ? 0.78 : restArmLX - 0.72;
-          if (bArmR) bArmR.rotation.x = isMixamoRig ? 0.78 : restArmRX - 0.72;
-          if (bForeL) bForeL.rotation.x = isMixamoRig ? 0.62 : restForeLX - 0.65;
-          if (bForeR) bForeR.rotation.x = isMixamoRig ? 0.62 : restForeRX - 0.65;
+          // Left arm holds package/kresek in front-left
+          aimBoneToward(bArmL, bForeL, 0.12, -0.72, 0.68);
+          aimBoneToward(bForeL, bHandL, -0.1, -0.05, 0.99);
+          // Right arm holds umbrella handle forward-up
+          aimBoneToward(bArmR, bForeR, -0.08, -0.45, 0.89);
+          aimBoneToward(bForeR, bHandR, 0.0, 0.55, 0.83);
+        } else if (!sitting && carrying) {
+          wasCarrying = true;
+          // Both arms hold package/basket cleanly in front of waist/chest
+          aimBoneToward(bArmL, bForeL, 0.08, -0.72, 0.69);
+          aimBoneToward(bForeL, bHandL, -0.32, -0.05, 0.94);
+          aimBoneToward(bArmR, bForeR, -0.08, -0.72, 0.69);
+          aimBoneToward(bForeR, bHandR, 0.32, -0.05, 0.94);
         } else if (!sitting && hasUmbrella) {
           wasCarrying = true;
-          if (bArmR) bArmR.rotation.x = isMixamoRig ? 0.85 : restArmRX - 0.78;
-          if (bForeR) bForeR.rotation.x = isMixamoRig ? 0.58 : restForeRX - 0.58;
+          aimBoneToward(bArmR, bForeR, -0.08, -0.45, 0.89);
+          aimBoneToward(bForeR, bHandR, 0.0, 0.55, 0.83);
         } else if (!sitting && gestureTimer > 0 && !actSpecial) {
           wasCarrying = true;
           if (bArmR) bArmR.rotation.x = (isMixamoRig ? 1.25 : restArmRX - 1.35) + Math.sin(idleClock * 11) * 0.22;
           if (bForeR) bForeR.rotation.x = isMixamoRig ? 0.45 : restForeRX - 0.5;
         } else if (wasCarrying && !sitting) {
           wasCarrying = false;
-          if (!walking) {
-            if (bArmL) bArmL.rotation.x = restArmLX;
-            if (bArmR) bArmR.rotation.x = restArmRX;
-            if (bForeL) bForeL.rotation.x = restForeLX;
-            if (bForeR) bForeR.rotation.x = restForeRX;
+          if (!walking && !actIdle) {
+            resetToStandPose();
           }
         }
       },
