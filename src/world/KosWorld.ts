@@ -463,7 +463,11 @@ export class KosWorld {
   private mobileRoomLight: THREE.PointLight | null = null;
   private mobileBathLight: THREE.PointLight | null = null;
   private streetLight: THREE.PointLight;
-  private clouds: THREE.Group[] = [];
+  private shadowDirty = true;
+  private cloudInstanced: THREE.InstancedMesh | null = null;
+  private cloudData: { x: number; y: number; z: number; scale: number; puffs: [number, number, number, number][] }[] = [];
+  private cloudTmpObj = new THREE.Object3D();
+  private rainMaxVerts = 0;
   private rooms: RoomVisuals[] = [];
 
   private wifiLedMat!: THREE.MeshStandardMaterial;
@@ -4383,31 +4387,37 @@ export class KosWorld {
   }
 
   private buildClouds() {
-    // Place clouds high & far in the background sky so they NEVER block the camera when zooming out!
+    // Place clouds high & far in the background sky using a single InstancedMesh (32 spheres -> 1 draw call!)
     const cloudMat = new THREE.MeshStandardMaterial({
       color: 0xfffaf3,
       roughness: 1,
       metalness: 0,
       flatShading: false,
     });
-    for (let i = 0; i < 8; i++) {
-      const g = new THREE.Group();
-      g.position.set(-48 + i * 15, 34 + (i % 3) * 3.8, -50 - (i % 3) * 14);
-      g.scale.setScalar(2.15);
-      const puffs = [
-        [0, 0, 0, 1.25],
-        [-1.0, -0.15, 0.1, 0.95],
-        [1.05, -0.1, -0.1, 0.98],
-        [0.35, 0.45, 0.15, 0.85],
-      ];
-      for (const [px, py, pz, r] of puffs) {
-        const s = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), cloudMat);
-        s.position.set(px, py, pz);
-        g.add(s);
-      }
-      this.scene.add(g);
-      this.clouds.push(g);
+    const puffs: [number, number, number, number][] = [
+      [0, 0, 0, 1.25],
+      [-1.0, -0.15, 0.1, 0.95],
+      [1.05, -0.1, -0.1, 0.98],
+      [0.35, 0.45, 0.15, 0.85],
+    ];
+    const cloudCount = 8;
+    const totalInstances = cloudCount * puffs.length;
+    const sphereGeo = new THREE.SphereGeometry(1, 12, 10);
+    const inst = new THREE.InstancedMesh(sphereGeo, cloudMat, totalInstances);
+    inst.frustumCulled = false;
+    this.cloudData = [];
+    for (let i = 0; i < cloudCount; i++) {
+      this.cloudData.push({
+        x: -48 + i * 15,
+        y: 34 + (i % 3) * 3.8,
+        z: -50 - (i % 3) * 14,
+        scale: 2.15,
+        puffs,
+      });
     }
+    this.cloudInstanced = inst;
+    this.updateCloudMatrices();
+    this.scene.add(inst);
 
     // Iconic Indonesian roadside PLN concrete utility poles & sagging power lines (Warung Life Simulator vibe!)
     const poleMat = this.mat(0x9ca3af, 0.88);
@@ -4505,6 +4515,7 @@ export class KosWorld {
       this.lastOcclusionLayoutKey = layoutKey;
       this.occlusionCacheDirty = true;
     }
+    this.shadowDirty = true;
     // Sync luxury & property expansion upgrades
     const hasKolamMewah = Boolean(state.upgrades.kolam_mewah) && Boolean(state.upgrades.lahan_baru);
     this.tamanMewahGroup.visible = Boolean(state.upgrades.taman_mewah) && !hasKolamMewah;
@@ -6981,7 +6992,7 @@ export class KosWorld {
   }
 
   private buildRainSystem() {
-    const count = 650;
+    const count = this.isMobileGpu ? 650 : 1150;
     const positions = new Float32Array(count * 6); // 2 vertices per streak
     const vels = new Float32Array(count);
     for (let i = 0; i < count; i++) {
@@ -6998,6 +7009,7 @@ export class KosWorld {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    this.rainMaxVerts = count * 2;
     const mat = new THREE.LineBasicMaterial({
       color: 0xdbeafe,
       transparent: true,
@@ -7014,21 +7026,34 @@ export class KosWorld {
   private buildRealisticCar(color: number, isMpv: boolean): { group: THREE.Group; wheels: THREE.Object3D[] } {
     const car = new THREE.Group();
     const wheels: THREE.Object3D[] = [];
-    const paintMat = new THREE.MeshPhysicalMaterial({
-      color,
-      roughness: 0.16,
-      metalness: 0.42,
-      clearcoat: 0.9,
-      clearcoatRoughness: 0.1,
-      envMapIntensity: 1.5,
-    });
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0x0b1628,
-      roughness: 0.06,
-      metalness: 0.2,
-      clearcoat: 1.0,
-      envMapIntensity: 2.0,
-    });
+    // Use lightweight MeshStandardMaterial on mobile GPUs; reserve clearcoat MeshPhysicalMaterial for desktop!
+    const paintMat = this.isMobileGpu
+      ? new THREE.MeshStandardMaterial({
+          color,
+          roughness: 0.22,
+          metalness: 0.42,
+        })
+      : new THREE.MeshPhysicalMaterial({
+          color,
+          roughness: 0.16,
+          metalness: 0.42,
+          clearcoat: 0.9,
+          clearcoatRoughness: 0.1,
+          envMapIntensity: 1.5,
+        });
+    const glassMat = this.isMobileGpu
+      ? new THREE.MeshStandardMaterial({
+          color: 0x0b1628,
+          roughness: 0.12,
+          metalness: 0.28,
+        })
+      : new THREE.MeshPhysicalMaterial({
+          color: 0x0b1628,
+          roughness: 0.06,
+          metalness: 0.2,
+          clearcoat: 1.0,
+          envMapIntensity: 2.0,
+        });
     const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.15, metalness: 0.88, envMapIntensity: 1.8 });
     const bumperMat = this.mat(0x181c22, 0.72);
     const tireMat = this.mat(0x121418, 0.88);
@@ -7523,11 +7548,25 @@ export class KosWorld {
       this.snowGeo = new THREE.BufferGeometry();
       this.snowGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       this.snowSpeeds = speeds;
+      // Soft radial snowflake sprite so snow looks gentle on high-DPR displays instead of harsh square dots
+      const sc = document.createElement('canvas');
+      sc.width = 32;
+      sc.height = 32;
+      const sctx = sc.getContext('2d')!;
+      const sg = sctx.createRadialGradient(16, 16, 2, 16, 16, 15);
+      sg.addColorStop(0, 'rgba(255,255,255,1)');
+      sg.addColorStop(0.55, 'rgba(241,245,249,0.75)');
+      sg.addColorStop(1, 'rgba(255,255,255,0)');
+      sctx.fillStyle = sg;
+      sctx.fillRect(0, 0, 32, 32);
+      const snowSpriteTex = new THREE.CanvasTexture(sc);
       const snowMat = new THREE.PointsMaterial({
         color: 0xffffff,
-        size: 0.19,
+        map: snowSpriteTex,
+        size: 0.3,
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.92,
+        alphaTest: 0.04,
         depthWrite: false,
       });
       const snowPoints = new THREE.Points(this.snowGeo, snowMat);
@@ -9007,8 +9046,29 @@ export class KosWorld {
         const hiddenAway = act === 'out' || rv.tenantRoam?.mode === 'away_outside';
         // Hide static room tenantRig while the newly accepted tenant is still walking into the room or away outside!
         rv.tenantRig.group.visible = !hiddenAway && !(this.movingInTenant && this.movingInTenant.roomIndex === idx);
+        if (rv.tenantRig.group.visible) {
+          // Cull bone updates for indoor tenants behind closed doors when Juragan is outside!
+          const tp = rv.tenantRig.group.position;
+          const closedIndoor =
+            !isIsometric &&
+            tp.z < -3.65 &&
+            !rState?.doorOpen &&
+            rv.door.currentAngle < 0.15 &&
+            playerPos.z > -3.15 &&
+            this.talkingTenantRoomIndex !== idx;
+          if (!closedIndoor) {
+            // Subtle head look-at when Juragan is talking or standing nearby!
+            const nearJuragan =
+              act !== 'sleeping' &&
+              Math.abs(tp.y - playerPos.y) < 1.2 &&
+              Math.hypot(tp.x - playerPos.x, tp.z - playerPos.z) < 4.0;
+            rv.tenantRig.setLookTarget?.(
+              this.talkingTenantRoomIndex === idx || nearJuragan ? playerPos : null
+            );
+            rv.tenantRig.update(dt);
+          }
+        }
       }
-      rv.tenantRig?.update(dt);
     });
 
     // Live outdoor anti-stacking separation pass so tenants, prospective tenant, Kang Ujang, & Juragan NEVER overlap!
@@ -10083,6 +10143,8 @@ export class KosWorld {
       this.playerRig.setUmbrella(raining && playerOutdoors, playerUmbColor);
     }
     if (raining && this.rainGeo && this.rainVelocities) {
+      const heavyRain = state.activeSeasonEvent?.kind === 'hujan_ekstrem';
+      this.rainGeo.setDrawRange(0, heavyRain ? this.rainMaxVerts : Math.floor(this.rainMaxVerts * 0.62));
       const posAttr = this.rainGeo.getAttribute('position') as THREE.BufferAttribute;
       const arr = posAttr.array as Float32Array;
       for (let i = 0; i < this.rainVelocities.length; i++) {
@@ -10199,12 +10261,33 @@ export class KosWorld {
       this.wifiAlertSprite.position.y = 0.65 + pulse * 0.12;
     }
 
-    for (const c of this.clouds) {
-      c.position.x += dt * 0.4;
-      if (c.position.x > 36) c.position.x = -36;
+    for (const c of this.cloudData) {
+      c.x += dt * 0.4;
+      if (c.x > 36) c.x = -36;
     }
+    this.updateCloudMatrices();
 
     this.updateDayNightLighting(state.timeOfDay, raining);
+  }
+
+  public consumeShadowDirty(): boolean {
+    if (!this.shadowDirty) return false;
+    this.shadowDirty = false;
+    return true;
+  }
+
+  private updateCloudMatrices() {
+    if (!this.cloudInstanced) return;
+    let idx = 0;
+    for (const c of this.cloudData) {
+      for (const [px, py, pz, r] of c.puffs) {
+        this.cloudTmpObj.position.set(c.x + px * c.scale, c.y + py * c.scale, c.z + pz * c.scale);
+        this.cloudTmpObj.scale.setScalar(r * c.scale);
+        this.cloudTmpObj.updateMatrix();
+        this.cloudInstanced.setMatrixAt(idx++, this.cloudTmpObj.matrix);
+      }
+    }
+    this.cloudInstanced.instanceMatrix.needsUpdate = true;
   }
 
   private updateCameraOcclusionFade(cameraPos: THREE.Vector3, playerPos: THREE.Vector3) {
@@ -10360,19 +10443,20 @@ export class KosWorld {
       nightLampIntensity = Math.max(nightLampIntensity, 4.2);
     }
 
-    // Cozy warm amber window glow & glowing porch bulbs during rain, dusk, or night!
+    // Cozy warm amber window glow & glowing porch bulbs (balanced for ACES so bulbs stay warm golden, not clipped white!)
     const cozyGlow = this.isRaining
-      ? 0.58
+      ? 0.46
       : hour >= 17.5 || hour < 6.2
-      ? 0.68
+      ? 0.54
       : 0;
     for (const wm of this.cozyWindowMats) {
       wm.emissiveIntensity = cozyGlow;
     }
-    const bulbGlow = this.isRaining || hour >= 17.5 || hour < 6.2 ? 2.1 : 0.45;
+    const bulbGlow = this.isRaining || hour >= 17.5 || hour < 6.2 ? 1.22 : 0.35;
     for (const bm of this.porchBulbMats) {
       bm.emissiveIntensity = bulbGlow;
     }
+    this.shadowDirty = true;
 
     this.scene.background = this.currentSky;
     if (this.scene.fog instanceof THREE.Fog) {

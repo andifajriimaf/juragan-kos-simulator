@@ -1,5 +1,11 @@
 import * as THREE from 'three';
 
+let maxTexAnisotropy = 4;
+
+export function setTextureMaxAnisotropy(maxSupported: number) {
+  maxTexAnisotropy = Math.max(1, Math.min(4, Math.floor(maxSupported || 1)));
+}
+
 function createCanvasTex(
   w: number,
   h: number,
@@ -17,7 +23,7 @@ function createCanvasTex(
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
-  tex.anisotropy = 4;
+  tex.anisotropy = maxTexAnisotropy;
   return tex;
 }
 
@@ -40,14 +46,14 @@ export function makeBumpTexture(repeatX = 4, repeatY = 4, grain = 28): THREE.Can
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
-  tex.anisotropy = 4;
+  tex.anisotropy = maxTexAnisotropy;
   return tex;
 }
 
 export function makeGrassTexture(): THREE.CanvasTexture {
   return createCanvasTex(
-    256,
-    256,
+    512,
+    512,
     (ctx, w, h) => {
       ctx.fillStyle = '#5a9e44';
       ctx.fillRect(0, 0, w, h);

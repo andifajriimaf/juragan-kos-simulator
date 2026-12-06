@@ -11,9 +11,15 @@ export type FootstepSurface = 'tile' | 'road' | 'grass';
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private limiter: DynamicsCompressorNode | null = null;
+  private bgmBus: GainNode | null = null;
+  private ambienceBus: GainNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
   private bgmTimer: number | null = null;
+  private nextBgmTime = 0;
   private bgmStep = 0;
+  private bgmDucked = false;
   private currentTimeOfDay = 8;
   private isRaining = false;
   private isSnowing = false;
@@ -70,10 +76,59 @@ class SoundEngine {
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AC) this.ctx = new AC();
     }
+    if (this.ctx && !this.masterGain) {
+      const ctx = this.ctx;
+      const master = ctx.createGain();
+      master.gain.value = 1.0;
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -10;
+      comp.knee.value = 14;
+      comp.ratio.value = 6;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.14;
+      master.connect(comp);
+      comp.connect(ctx.destination);
+
+      const bgmBus = ctx.createGain();
+      bgmBus.gain.value = this.bgmDucked ? 0.5 : 1.0;
+      bgmBus.connect(master);
+
+      const ambBus = ctx.createGain();
+      ambBus.gain.value = 1.0;
+      ambBus.connect(master);
+
+      this.masterGain = master;
+      this.limiter = comp;
+      this.bgmBus = bgmBus;
+      this.ambienceBus = ambBus;
+    }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  /** Smoothly duck BGM by ~6 dB while dialogs, phone, or modals are open */
+  public setDucking(ducked: boolean) {
+    if (this.bgmDucked === ducked) return;
+    this.bgmDucked = ducked;
+    if (this.ctx && this.bgmBus) {
+      this.bgmBus.gain.setTargetAtTime(ducked ? 0.5 : 1.0, this.ctx.currentTime, 0.12);
+    }
+  }
+
+  private getDestNode(bus: 'sfx' | 'bgm' | 'ambience'): AudioNode | null {
+    if (!this.ctx) return null;
+    if (bus === 'bgm') return this.bgmBus ?? this.masterGain ?? this.ctx.destination;
+    if (bus === 'ambience') return this.ambienceBus ?? this.masterGain ?? this.ctx.destination;
+    return this.masterGain ?? this.ctx.destination;
+  }
+
+  private effectiveAmbienceVol(base: number): number {
+    if (this.settings.muted) return 0;
+    // Dedicated ambience level stays alive even when BGM music is muted (scales with master * sfx/bgm floor)
+    const ambScale = Math.max(this.settings.sfx * 0.72, this.settings.bgm);
+    return base * this.settings.master * ambScale;
   }
 
   private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -116,9 +171,17 @@ class SoundEngine {
     delay = 0,
     slideTo?: number,
     isBgm = false,
-    filterHz?: number
+    filterHz?: number,
+    busOverride?: 'sfx' | 'bgm' | 'ambience',
+    pan?: number
   ) {
-    const vol = isBgm ? this.effectiveBgmVol(volume) : this.effectiveSfxVol(volume);
+    const bus: 'sfx' | 'bgm' | 'ambience' = busOverride ?? (isBgm ? 'bgm' : 'sfx');
+    const vol =
+      bus === 'bgm'
+        ? this.effectiveBgmVol(volume)
+        : bus === 'ambience'
+        ? this.effectiveAmbienceVol(volume)
+        : this.effectiveSfxVol(volume);
     if (vol <= 0.001) return;
     const ctx = this.ensure();
     if (!ctx) return;
@@ -131,7 +194,7 @@ class SoundEngine {
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
     }
     gain.gain.setValueAtTime(0.0005, now);
-    gain.gain.linearRampToValueAtTime(vol, now + (isBgm ? 0.05 : 0.01));
+    gain.gain.linearRampToValueAtTime(vol, now + (bus === 'bgm' ? 0.05 : 0.01));
     gain.gain.exponentialRampToValueAtTime(0.0005, now + duration);
 
     if (filterHz) {
@@ -143,7 +206,15 @@ class SoundEngine {
     } else {
       osc.connect(gain);
     }
-    gain.connect(ctx.destination);
+    const dest = this.getDestNode(bus)!;
+    if (typeof pan === 'number' && typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, pan)), now);
+      gain.connect(panner);
+      panner.connect(dest);
+    } else {
+      gain.connect(dest);
+    }
     osc.start(now);
     osc.stop(now + duration + 0.04);
   }
@@ -155,9 +226,17 @@ class SoundEngine {
     freq: number,
     q = 1.2,
     delay = 0,
-    isBgm = false
+    isBgm = false,
+    busOverride?: 'sfx' | 'bgm' | 'ambience',
+    pan?: number
   ) {
-    const vol = isBgm ? this.effectiveBgmVol(volume) : this.effectiveSfxVol(volume);
+    const bus: 'sfx' | 'bgm' | 'ambience' = busOverride ?? (isBgm ? 'bgm' : 'sfx');
+    const vol =
+      bus === 'bgm'
+        ? this.effectiveBgmVol(volume)
+        : bus === 'ambience'
+        ? this.effectiveAmbienceVol(volume)
+        : this.effectiveSfxVol(volume);
     if (vol <= 0.001) return;
     const ctx = this.ensure();
     if (!ctx) return;
@@ -174,7 +253,15 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.0005, now + duration);
     src.connect(flt);
     flt.connect(gain);
-    gain.connect(ctx.destination);
+    const dest = this.getDestNode(bus)!;
+    if (typeof pan === 'number' && typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, pan)), now);
+      gain.connect(panner);
+      panner.connect(dest);
+    } else {
+      gain.connect(dest);
+    }
     src.start(now, Math.random() * 0.8);
     src.stop(now + duration + 0.03);
   }
@@ -183,9 +270,9 @@ class SoundEngine {
     if (!this.ctx || !this.rainGain || !this.rainFilter) return;
     const now = this.ctx.currentTime;
     const targetVol = this.isRaining
-      ? this.effectiveBgmVol(this.isIndoors ? 0.14 : 0.34)
+      ? this.effectiveAmbienceVol(this.isIndoors ? 0.14 : 0.34)
       : this.isSnowing
-      ? this.effectiveBgmVol(this.isIndoors ? 0.04 : 0.11)
+      ? this.effectiveAmbienceVol(this.isIndoors ? 0.04 : 0.11)
       : 0.0001;
     this.rainGain.gain.setTargetAtTime(Math.max(0.0001, targetVol), now, 0.35);
     this.rainFilter.frequency.setTargetAtTime(
@@ -208,7 +295,7 @@ class SoundEngine {
     gain.gain.value = 0.0001;
     src.connect(flt);
     flt.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.getDestNode('ambience')!);
     src.start();
     this.rainSource = src;
     this.rainFilter = flt;
@@ -222,7 +309,9 @@ class SoundEngine {
     weather: 'sunny' | 'rain' | 'snow',
     isWalking: boolean,
     isIndoors: boolean,
-    surface: FootstepSurface
+    surface: FootstepSurface,
+    moveSpeedRatio = 1,
+    timeSpeed = 1
   ) {
     this.currentTimeOfDay = timeOfDay;
     const rainingNow = weather === 'rain';
@@ -240,12 +329,13 @@ class SoundEngine {
 
     if (!this.ctx || this.ctx.state !== 'running' || this.settings.muted) return;
 
-    // Rhythmic footsteps while walking
+    // Rhythmic footsteps synced to actual walking speed & timeSpeed
     if (isWalking) {
       this.footstepTimer -= dt;
       if (this.footstepTimer <= 0) {
         this.playFootstep(surface);
-        this.footstepTimer = 0.34;
+        const speedMult = Math.max(0.55, Math.min(1.85, moveSpeedRatio * Math.min(1.35, Math.max(0.85, timeSpeed))));
+        this.footstepTimer = Math.max(0.18, Math.min(0.48, 0.34 / speedMult));
       }
     } else {
       this.footstepTimer = 0.08;
@@ -320,45 +410,59 @@ class SoundEngine {
     const rainMelody = [659.25, 587.33, 523.25, 493.88, 440.0, 392.0, 440.0, 523.25];
     const nightMelody = [392.0, 440.0, 329.63, 392.0, 349.23, 329.63, 293.66, 329.63];
 
+    // Lookahead scheduler (25ms tick scheduling 150ms ahead on AudioContext clock — zero rhythm drift under heavy frames!)
+    const BEAT_SEC = 0.68;
+    const LOOKAHEAD_SEC = 0.15;
+    this.nextBgmTime = 0;
     this.bgmTimer = window.setInterval(() => {
       if (this.settings.muted || this.settings.bgm <= 0.01 || !this.ctx || this.ctx.state !== 'running') {
+        this.nextBgmTime = 0;
         return;
       }
-      const isNight = this.currentTimeOfDay >= 18.5 || this.currentTimeOfDay < 5.5;
-      const isSunset = !isNight && this.currentTimeOfDay >= 15.5 && this.currentTimeOfDay < 18.5;
-      const activeChords = this.isRaining ? rainChords : isSunset ? sunsetChords : dayChords;
-      const bar = Math.floor(this.bgmStep / 4) % activeChords.length;
-      const beat = this.bgmStep % 4;
-      const chord = activeChords[bar];
+      const now = this.ctx.currentTime;
+      if (this.nextBgmTime < now - 0.5) this.nextBgmTime = now + 0.05;
+      while (this.nextBgmTime < now + LOOKAHEAD_SEC) {
+        const delay = Math.max(0, this.nextBgmTime - now);
+        const isNight = this.currentTimeOfDay >= 18.5 || this.currentTimeOfDay < 5.5;
+        const isSunset = !isNight && this.currentTimeOfDay >= 15.5 && this.currentTimeOfDay < 18.5;
+        const activeChords = this.isRaining ? rainChords : isSunset ? sunsetChords : dayChords;
+        const bar = Math.floor(this.bgmStep / 4) % activeChords.length;
+        const beat = this.bgmStep % 4;
+        const chord = activeChords[bar];
 
-      // Soft warm strummed pad on beat 0
-      if (beat === 0) {
-        const padFilter = this.isRaining ? 720 : isNight ? 780 : 950;
-        chord.forEach((freq, idx) => {
-          this.tone(freq, 2.25, 'triangle', isNight || this.isRaining ? 0.022 : 0.028, idx * 0.048, undefined, true, padFilter);
-        });
-        // Warm sub bass
-        this.tone(chord[0] * 0.5, 2.3, 'sine', 0.04, 0, undefined, true, 320);
+        // Soft warm strummed pad on beat 0
+        if (beat === 0) {
+          const padFilter = this.isRaining ? 720 : isNight ? 780 : 950;
+          chord.forEach((freq, idx) => {
+            this.tone(freq, 2.25, 'triangle', isNight || this.isRaining ? 0.022 : 0.028, delay + idx * 0.048, undefined, true, padFilter, 'bgm');
+          });
+          // Warm sub bass
+          this.tone(chord[0] * 0.5, 2.3, 'sine', 0.04, delay, undefined, true, 320, 'bgm');
+        }
+
+        // Gentle pentatonic plucked melody note (skips some beats for cozy breathing room)
+        const mel = this.isRaining ? rainMelody : isNight ? nightMelody : isSunset ? sunsetMelody : dayMelody;
+        if (beat === 0 || beat === 2 || (beat === 3 && !isNight && !this.isRaining)) {
+          const note = mel[this.bgmStep % mel.length];
+          this.tone(note, isNight || this.isRaining ? 0.98 : 0.65, 'sine', isNight || this.isRaining ? 0.03 : 0.042, delay + 0.02, undefined, true, 1500, 'bgm');
+        }
+
+        this.bgmStep++;
+        this.nextBgmTime += BEAT_SEC;
       }
-
-      // Gentle pentatonic plucked melody note (skips some beats for cozy breathing room)
-      const mel = this.isRaining ? rainMelody : isNight ? nightMelody : isSunset ? sunsetMelody : dayMelody;
-      if (beat === 0 || beat === 2 || (beat === 3 && !isNight && !this.isRaining)) {
-        const note = mel[this.bgmStep % mel.length];
-        this.tone(note, isNight || this.isRaining ? 0.98 : 0.65, 'sine', isNight || this.isRaining ? 0.03 : 0.042, 0.02, undefined, true, 1500);
-      }
-
-      this.bgmStep++;
-    }, 680);
+    }, 25);
   }
 
-  /** Realistic FM-synthesized Indonesian neighborhood songbird (burung gereja / kutilang) — natural soft trills, never a cartoon whistle */
+  /** Realistic FM-synthesized Indonesian neighborhood songbird (burung gereja / kutilang) — stereo panned & independent of BGM mute */
   private playBirdChirp() {
-    if (!this.ctx || this.settings.muted || this.settings.bgm <= 0.01) return;
+    const volScale = this.effectiveAmbienceVol(0.022);
+    if (!this.ctx || volScale <= 0.001) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
     const syllables = 2 + Math.floor(Math.random() * 2); // 2–3 crisp natural chirps
     const baseFreq = 3500 + Math.random() * 1100; // Real songbird syrinx register (3.5–4.6 kHz)
+    const pan = (Math.random() * 2 - 1) * 0.6;
+    const distAtten = 0.72 + Math.random() * 0.28;
     let offset = 0;
 
     for (let i = 0; i < syllables; i++) {
@@ -391,12 +495,20 @@ class SoundEngine {
 
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t0);
-      env.gain.linearRampToValueAtTime(0.017 * this.settings.bgm, t0 + 0.01);
+      env.gain.linearRampToValueAtTime(volScale * distAtten, t0 + 0.01);
       env.gain.exponentialRampToValueAtTime(0.0001, t1);
 
       osc.connect(bp);
       bp.connect(env);
-      env.connect(ctx.destination);
+      const dest = this.getDestNode('ambience')!;
+      if (typeof ctx.createStereoPanner === 'function') {
+        const panner = ctx.createStereoPanner();
+        panner.pan.setValueAtTime(pan, t0);
+        env.connect(panner);
+        panner.connect(dest);
+      } else {
+        env.connect(dest);
+      }
 
       osc.start(t0);
       mod.start(t0);
@@ -409,42 +521,50 @@ class SoundEngine {
 
   /** Iconic distant Indonesian tukang bakso / mie ayam ceramic bowl clink ("ting-ting-ting!") */
   private playBaksoClink() {
-    if (!this.ctx || this.settings.muted || this.settings.bgm <= 0.01) return;
+    if (!this.ctx || this.settings.muted) return;
+    const pan = (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.25);
     const hits = [0, 0.17, 0.34, 0.68, 0.85];
     for (const d of hits) {
-      this.tone(2480 + Math.random() * 60, 0.085, 'sine', 0.016, d, 2420, true, 3200);
-      this.tone(4960, 0.045, 'triangle', 0.007, d, 4880, true, 5400);
+      this.tone(2480 + Math.random() * 60, 0.085, 'sine', 0.016, d, 2420, false, 3200, 'ambience', pan);
+      this.tone(4960, 0.045, 'triangle', 0.007, d, 4880, false, 5400, 'ambience', pan);
     }
   }
 
   /** Soft distant Indonesian night patrol bamboo kentongan ("tok-tok-tok") */
   private playKentongan() {
-    if (!this.ctx || this.settings.muted || this.settings.bgm <= 0.01) return;
+    if (!this.ctx || this.settings.muted) return;
+    const pan = (Math.random() * 2 - 1) * 0.55;
     const hits = [0, 0.24, 0.48];
     for (const d of hits) {
-      this.tone(360, 0.09, 'triangle', 0.022, d, 290, true, 750);
+      this.tone(360, 0.09, 'triangle', 0.022, d, 290, false, 750, 'ambience', pan);
     }
   }
 
   /** Soft distant Indonesian morning rooster crow (kukuruyuk!) */
   private playRoosterCrow() {
-    if (!this.ctx || this.settings.muted || this.settings.bgm <= 0.01) return;
-    this.tone(540, 0.14, 'sawtooth', 0.022, 0, 620, true, 1400);
-    this.tone(680, 0.13, 'sawtooth', 0.025, 0.16, 760, true, 1500);
-    this.tone(720, 0.12, 'sawtooth', 0.024, 0.31, 660, true, 1400);
-    this.tone(860, 0.52, 'sawtooth', 0.028, 0.45, 580, true, 1550);
+    if (!this.ctx || this.settings.muted) return;
+    const pan = (Math.random() * 2 - 1) * 0.6;
+    this.tone(540, 0.14, 'sawtooth', 0.022, 0, 620, false, 1400, 'ambience', pan);
+    this.tone(680, 0.13, 'sawtooth', 0.025, 0.16, 760, false, 1500, 'ambience', pan);
+    this.tone(720, 0.12, 'sawtooth', 0.024, 0.31, 660, false, 1400, 'ambience', pan);
+    this.tone(860, 0.52, 'sawtooth', 0.028, 0.45, 580, false, 1550, 'ambience', pan);
   }
 
   private playCricketChirp() {
     const f = 3850 + Math.random() * 250;
+    const pan = (Math.random() * 2 - 1) * 0.6;
     for (let i = 0; i < 3; i++) {
-      this.tone(f, 0.045, 'sine', 0.018, i * 0.075, f * 0.98, true);
+      this.tone(f, 0.045, 'sine', 0.018, i * 0.075, f * 0.98, false, undefined, 'ambience', pan);
     }
   }
 
   private playSoftThunder() {
-    this.noiseBurst(1.9, 0.24, 'lowpass', 145, 0.8, 0, true);
-    this.tone(62, 1.4, 'sine', 0.06, 0.08, 36, true, 120);
+    const pan = (Math.random() * 2 - 1) * 0.45;
+    // Crisp 1–3 kHz upper crack audible on phone speakers, followed by warm deep rumble!
+    this.noiseBurst(0.11, 0.16, 'bandpass', 2100, 1.4, 0, false, 'ambience', pan);
+    this.noiseBurst(0.32, 0.14, 'bandpass', 950, 0.9, 0.06, false, 'ambience', pan);
+    this.noiseBurst(1.9, 0.24, 'lowpass', 180, 0.8, 0.1, false, 'ambience', pan);
+    this.tone(68, 1.4, 'sine', 0.06, 0.14, 38, false, 150, 'ambience', pan);
   }
 
   playFootstep(surface: FootstepSurface = 'tile') {

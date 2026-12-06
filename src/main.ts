@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
+import { setTextureMaxAnisotropy } from './world/stylized';
 import {
   FurnitureType,
   GameState,
@@ -899,6 +900,8 @@ class JuraganKosGame {
     // Disable heavy real-time shadow pass on mobile to keep sharp 1.5x+AA resolution cool & stutter-free;
     // PC keeps full real-time soft shadows!
     this.renderer.shadowMap.enabled = !this.isMobileDevice;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
@@ -934,6 +937,7 @@ class JuraganKosGame {
       220
     );
 
+    setTextureMaxAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
     this.world = new KosWorld();
     let savedGfx: string | null = null;
     try {
@@ -10106,7 +10110,19 @@ class JuraganKosGame {
     const pxNow = this.controls.playerPos.x;
     const isIndoorsNow = pzNow < -3.55 || (pxNow > 16.0 && pxNow < 21.3 && pzNow > 0.7 && pzNow < 4.4);
     const surfaceNow = isIndoorsNow || pzNow < -1.1 ? 'tile' : pzNow >= 5.9 ? 'road' : 'grass';
-    sfx.updateAmbience(dt, this.state.timeOfDay, this.state.weather ?? 'sunny', isWalkingNow, isIndoorsNow, surfaceNow);
+    const moveSpeedRatio = dt > 0.001 ? (moveStep / dt) / 3.8 : 1;
+    sfx.updateAmbience(
+      dt,
+      this.state.timeOfDay,
+      this.state.weather ?? 'sunny',
+      isWalkingNow,
+      isIndoorsNow,
+      surfaceNow,
+      moveSpeedRatio,
+      this.timeSpeed
+    );
+    const uiOverlayOpen = this.modalOpen || this.dialogue.visible || this.phone.visible;
+    sfx.setDucking(uiOverlayOpen);
     const passingVeh = this.started && !isIndoorsNow && pzNow >= 2.2
       ? this.world.getPassingVehicleSound(pxNow, pzNow)
       : null;
@@ -10138,11 +10154,8 @@ class JuraganKosGame {
       this.camera.position.set(Math.sin(angle) * radius - 1.1, 7.6, 2.4 + Math.cos(angle) * radius);
       this.camera.lookAt(0.2, 1.85, -1.6);
     }
-    if (this.isMobileDevice && !this.isAndroidDevice) {
-      this.mobileFrameCount++;
-      if (this.mobileFrameCount % 6 === 0) {
-        this.renderer.shadowMap.needsUpdate = true;
-      }
+    if (!this.isMobileDevice && this.world.consumeShadowDirty()) {
+      this.renderer.shadowMap.needsUpdate = true;
     }
     this.renderer.render(this.scene(), this.camera);
   };

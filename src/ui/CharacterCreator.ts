@@ -13,7 +13,7 @@ async function ensureRoleSnapshots(): Promise<void> {
   snapshotPromise = (async () => {
     try {
       const canvas = document.createElement('canvas');
-      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
       renderer.setPixelRatio(2);
       renderer.setSize(280, 320, false);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -59,6 +59,7 @@ async function ensureRoleSnapshots(): Promise<void> {
       cachedIbuSnapshot = await snap(true);
       cachedBapakSnapshot = await snap(false);
       renderer.dispose();
+      renderer.forceContextLoss();
     } catch {
       // Fallback to static images if WebGL snapshot fails
     }

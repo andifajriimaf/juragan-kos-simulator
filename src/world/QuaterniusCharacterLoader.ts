@@ -42,6 +42,7 @@ export interface AnimatedFbxCharacter {
   setRaincoat?: (visible: boolean, colorHex?: number) => void;
   setBuildAndHeight: (bodyBuild: number, heightRatio: number) => void;
   playGesture?: (gesture: CharacterGesture, duration?: number) => void;
+  setLookTarget?: (worldPos: THREE.Vector3 | null) => void;
   update: (dt: number) => void;
 }
 
@@ -507,9 +508,10 @@ class QuaterniusCharacterManager {
     const bHandR = findBone('hand.R', 'RightHand', 'mixamorigRightHand', 'mixamorig:RightHand');
     const bFootL = findBone('foot.L', 'LeftFoot', 'mixamorigLeftFoot', 'mixamorig:LeftFoot', 'mixamorig:LeftToeBase');
     const bFootR = findBone('foot.R', 'RightFoot', 'mixamorigRightFoot', 'mixamorig:RightFoot', 'mixamorig:RightToeBase');
+    const bHead = findBone('head', 'Head', 'mixamorigHead', 'mixamorig:Head');
     const isMixamoRig = Boolean(bArmL?.name.includes('mixamorig') || bThighL?.name.includes('mixamorig'));
 
-    // Rig-agnostic helper: aims a limb bone cleanly in character-root space (never flips upside down on Mixamo/Blender rigs!)
+    // Rig-agnostic helper: aims a limb bone cleanly in character-root space with optional slerp blend weight (zero arm pop!)
     const _vA = new THREE.Vector3();
     const _vB = new THREE.Vector3();
     const _vCur = new THREE.Vector3();
@@ -518,8 +520,16 @@ class QuaterniusCharacterManager {
     const _qParWorld = new THREE.Quaternion();
     const _qDelta = new THREE.Quaternion();
     const _qLocalDelta = new THREE.Quaternion();
-    const aimBoneToward = (bone: THREE.Object3D | null, child: THREE.Object3D | null, dx: number, dy: number, dz: number) => {
-      if (!bone || !child || !bone.parent) return;
+    const _qIdent = new THREE.Quaternion();
+    const aimBoneToward = (
+      bone: THREE.Object3D | null,
+      child: THREE.Object3D | null,
+      dx: number,
+      dy: number,
+      dz: number,
+      weight = 1
+    ) => {
+      if (!bone || !child || !bone.parent || weight <= 0.005) return;
       // Only update the local arm chain (avoid full 65-bone skeleton traversal per frame for cool mobile CPU!)
       bone.parent.updateWorldMatrix(true, false);
       bone.updateWorldMatrix(false, true);
@@ -533,6 +543,9 @@ class QuaterniusCharacterManager {
       _qDelta.setFromUnitVectors(_vCur, _vDes);
       bone.parent.getWorldQuaternion(_qParWorld);
       _qLocalDelta.copy(_qParWorld).invert().multiply(_qDelta).multiply(_qParWorld);
+      if (weight < 0.995) {
+        _qLocalDelta.slerp(_qIdent, 1 - weight);
+      }
       bone.quaternion.premultiply(_qLocalDelta);
     };
 
@@ -613,12 +626,24 @@ class QuaterniusCharacterManager {
     let sitting = false;
     let carrying = false;
     let hasUmbrella = false;
+    let sitBlend = 0;
+    let carryBlend = 0;
+    let umbrellaBlend = 0;
     let wasSitting = false;
     let wasCarrying = false;
     let gestureTimer = 0;
     let idleClock = Math.random() * Math.PI * 2;
+    let lookTarget: THREE.Vector3 | null = null;
+    let headYawCur = 0;
+    let lastPosX = root.position.x;
+    let lastPosZ = root.position.z;
+    let hasLastPos = false;
     let umbrellaGroup: THREE.Group | null = null;
     let umbrellaCanopyMat: THREE.MeshStandardMaterial | null = null;
+    if (actIdle && explicitIdle && explicitIdle.duration > 0.1) {
+      // Randomize idle clip starting phase so nearby NPCs never bob in robotic unison
+      actIdle.time = Math.random() * explicitIdle.duration;
+    }
 
     const applyWalkState = (w: boolean) => {
       if (actIdle) {
@@ -685,21 +710,41 @@ class QuaterniusCharacterManager {
         gestureTimer = duration;
         if (actSpecial) switchAction(actSpecial, 0.16);
       },
+      setLookTarget(worldPos: THREE.Vector3 | null) {
+        lookTarget = worldPos;
+      },
       update(dt: number) {
-        idleClock += dt;
+        const safeDt = Math.min(dt, 0.05);
+        idleClock += safeDt;
         if (gestureTimer > 0) {
-          gestureTimer = Math.max(0, gestureTimer - dt);
+          gestureTimer = Math.max(0, gestureTimer - safeDt);
           if (gestureTimer <= 0) {
             applyWalkState(walking && !sitting);
           }
         }
+        // Match walk cycle speed to actual world displacement so feet never slide!
+        if (walking && !sitting && actWalk && safeDt > 0.001) {
+          if (hasLastPos) {
+            const moved = Math.hypot(root.position.x - lastPosX, root.position.z - lastPosZ);
+            const speed = moved / safeDt;
+            if (speed > 0.12) {
+              const targetTs = Math.max(0.72, Math.min(1.65, speed / 1.48));
+              actWalk.setEffectiveTimeScale(targetTs);
+            }
+          }
+          lastPosX = root.position.x;
+          lastPosZ = root.position.z;
+          hasLastPos = true;
+        } else {
+          hasLastPos = false;
+        }
         if (walking && !sitting) {
-          mixer.update(dt);
+          mixer.update(safeDt);
         } else if (actIdle || (gestureTimer > 0 && actSpecial)) {
-          mixer.update(dt);
+          mixer.update(safeDt);
         }
 
-        // Subtle natural breathing when standing idle (Walk-only GLBs never freeze stiff or walk in place!)
+        // Subtle natural breathing + gentle weight shift when standing idle (Walk-only GLBs never freeze stiff!)
         if (!walking && !sitting) {
           const breathe = 1 + Math.sin(idleClock * 2.2) * 0.008;
           cloned.scale.set(sc, sc * breathe, sc);
@@ -707,18 +752,23 @@ class QuaterniusCharacterManager {
           cloned.scale.setScalar(sc);
         }
 
-        if (sitting) {
+        // Smooth blends for sitting (~0.38s), carrying, & umbrella so limbs never pop abruptly!
+        sitBlend += ((sitting ? 1 : 0) - sitBlend) * Math.min(1, safeDt * 6.5);
+        carryBlend += ((!sitting && carrying ? 1 : 0) - carryBlend) * Math.min(1, safeDt * 10);
+        umbrellaBlend += ((!sitting && hasUmbrella ? 1 : 0) - umbrellaBlend) * Math.min(1, safeDt * 10);
+
+        if (sitBlend > 0.01) {
           wasSitting = true;
-          cloned.position.y = baseClonedY - 0.34;
+          cloned.position.y = baseClonedY - 0.34 * sitBlend;
           // Rig-independent sitting pose: works cleanly on ALL tenant GLBs, Ibu Kos, Bapak Kos, & riders!
-          aimBoneToward(bThighL, bShinL, 0.04, -0.06, 0.99);
-          aimBoneToward(bThighR, bShinR, -0.04, -0.06, 0.99);
-          aimBoneToward(bShinL, bFootL, 0.0, -0.98, 0.18);
-          aimBoneToward(bShinR, bFootR, 0.0, -0.98, 0.18);
-          aimBoneToward(bArmL, bForeL, 0.12, -0.82, 0.55);
-          aimBoneToward(bArmR, bForeR, -0.12, -0.82, 0.55);
-          aimBoneToward(bForeL, bHandL, -0.22, -0.35, 0.91);
-          aimBoneToward(bForeR, bHandR, 0.22, -0.35, 0.91);
+          aimBoneToward(bThighL, bShinL, 0.04, -0.06, 0.99, sitBlend);
+          aimBoneToward(bThighR, bShinR, -0.04, -0.06, 0.99, sitBlend);
+          aimBoneToward(bShinL, bFootL, 0.0, -0.98, 0.18, sitBlend);
+          aimBoneToward(bShinR, bFootR, 0.0, -0.98, 0.18, sitBlend);
+          aimBoneToward(bArmL, bForeL, 0.12, -0.82, 0.55, sitBlend);
+          aimBoneToward(bArmR, bForeR, -0.12, -0.82, 0.55, sitBlend);
+          aimBoneToward(bForeL, bHandL, -0.22, -0.35, 0.91, sitBlend);
+          aimBoneToward(bForeR, bHandR, 0.22, -0.35, 0.91, sitBlend);
         } else if (wasSitting) {
           wasSitting = false;
           cloned.position.y = baseClonedY;
@@ -734,29 +784,26 @@ class QuaterniusCharacterManager {
           }
         }
 
-        // Smooth, rig-independent arm pose:
-        // - Dry + carrying: BOTH hands reach forward & slightly inward to hold the package/basket in front of chest/waist
-        // - Rain + carrying: RIGHT hand holds umbrella up, LEFT hand holds the package/kresek at left-front!
-        // - Rain only: RIGHT hand holds umbrella up!
-        if (!sitting && carrying && hasUmbrella) {
+        // Smooth, rig-independent arm pose with slerp blend:
+        // - Dry + carrying: BOTH hands reach forward & slightly inward to hold the package/basket
+        // - Rain + carrying: RIGHT hand holds umbrella up, LEFT hand holds package/kresek
+        // - Rain only: RIGHT hand holds umbrella up
+        if (sitBlend < 0.2 && (carryBlend > 0.01 || umbrellaBlend > 0.01)) {
           wasCarrying = true;
-          // Left arm holds package/kresek in front-left
-          aimBoneToward(bArmL, bForeL, 0.12, -0.72, 0.68);
-          aimBoneToward(bForeL, bHandL, -0.1, -0.05, 0.99);
-          // Right arm holds umbrella handle forward-up
-          aimBoneToward(bArmR, bForeR, -0.08, -0.45, 0.89);
-          aimBoneToward(bForeR, bHandR, 0.0, 0.55, 0.83);
-        } else if (!sitting && carrying) {
-          wasCarrying = true;
-          // Both arms hold package/basket cleanly in front of waist/chest
-          aimBoneToward(bArmL, bForeL, 0.08, -0.72, 0.69);
-          aimBoneToward(bForeL, bHandL, -0.32, -0.05, 0.94);
-          aimBoneToward(bArmR, bForeR, -0.08, -0.72, 0.69);
-          aimBoneToward(bForeR, bHandR, 0.32, -0.05, 0.94);
-        } else if (!sitting && hasUmbrella) {
-          wasCarrying = true;
-          aimBoneToward(bArmR, bForeR, -0.08, -0.45, 0.89);
-          aimBoneToward(bForeR, bHandR, 0.0, 0.55, 0.83);
+          if (carryBlend > 0.01 && umbrellaBlend > 0.01) {
+            aimBoneToward(bArmL, bForeL, 0.12, -0.72, 0.68, carryBlend);
+            aimBoneToward(bForeL, bHandL, -0.1, -0.05, 0.99, carryBlend);
+            aimBoneToward(bArmR, bForeR, -0.08, -0.45, 0.89, umbrellaBlend);
+            aimBoneToward(bForeR, bHandR, 0.0, 0.55, 0.83, umbrellaBlend);
+          } else if (carryBlend > 0.01) {
+            aimBoneToward(bArmL, bForeL, 0.08, -0.72, 0.69, carryBlend);
+            aimBoneToward(bForeL, bHandL, -0.32, -0.05, 0.94, carryBlend);
+            aimBoneToward(bArmR, bForeR, -0.08, -0.72, 0.69, carryBlend);
+            aimBoneToward(bForeR, bHandR, 0.32, -0.05, 0.94, carryBlend);
+          } else if (umbrellaBlend > 0.01) {
+            aimBoneToward(bArmR, bForeR, -0.08, -0.45, 0.89, umbrellaBlend);
+            aimBoneToward(bForeR, bHandR, 0.0, 0.55, 0.83, umbrellaBlend);
+          }
         } else if (!sitting && gestureTimer > 0 && !actSpecial) {
           wasCarrying = true;
           if (bArmR) bArmR.rotation.x = (isMixamoRig ? 1.25 : restArmRX - 1.35) + Math.sin(idleClock * 11) * 0.22;
@@ -765,6 +812,27 @@ class QuaterniusCharacterManager {
           wasCarrying = false;
           if (!walking && !actIdle) {
             resetToStandPose();
+          }
+        }
+        // Natural clamped head look-at (±35°) when Juragan is nearby or conversing!
+        if (bHead) {
+          let desiredYaw = 0;
+          if (lookTarget) {
+            root.getWorldPosition(_vA);
+            const dx = lookTarget.x - _vA.x;
+            const dz = lookTarget.z - _vA.z;
+            if (dx * dx + dz * dz > 0.04) {
+              let rel = Math.atan2(dx, dz) - root.rotation.y;
+              while (rel > Math.PI) rel -= Math.PI * 2;
+              while (rel < -Math.PI) rel += Math.PI * 2;
+              if (Math.abs(rel) < Math.PI * 0.65) {
+                desiredYaw = Math.max(-0.61, Math.min(0.61, rel));
+              }
+            }
+          }
+          headYawCur += (desiredYaw - headYawCur) * Math.min(1, safeDt * 7);
+          if (Math.abs(headYawCur) > 0.005) {
+            bHead.rotation.y += headYawCur;
           }
         }
         if (hasUmbrella && umbrellaGroup && bHandR && !sitting) {
@@ -1713,6 +1781,9 @@ class QuaterniusCharacterManager {
     if (idleAction) {
       idleAction.enabled = true;
       idleAction.setEffectiveWeight(1);
+      if (idleClip && idleClip.duration > 0.1) {
+        idleAction.time = Math.random() * idleClip.duration;
+      }
       idleAction.play();
     }
     if (walkAction) {
@@ -1776,6 +1847,7 @@ class QuaterniusCharacterManager {
 
     let walkBlend = 0;
     let sitBlend = 0;
+    let carryBlend = 0;
     let carrying = false;
     let umbrellaVisible = false;
     let umbrellaGroup: THREE.Group | null = null;
@@ -1962,7 +2034,8 @@ class QuaterniusCharacterManager {
         const targetWalk = inst.isWalking && !inst.isSitting ? 1 : 0;
         walkBlend += (targetWalk - walkBlend) * Math.min(1, clampedDt * 10);
         const targetSit = inst.isSitting ? 1 : 0;
-        sitBlend += (targetSit - sitBlend) * Math.min(1, clampedDt * 12);
+        sitBlend += (targetSit - sitBlend) * Math.min(1, clampedDt * 6.5);
+        carryBlend += ((carrying && !inst.isSitting ? 1 : 0) - carryBlend) * Math.min(1, clampedDt * 9.5);
 
         if (sitAction) {
           sitAction.setEffectiveWeight(sitBlend);
@@ -2018,14 +2091,13 @@ class QuaterniusCharacterManager {
           }
         }
 
-        if (carrying && !inst.isSitting) {
-          // Relaxed natural two-handed basket carry: upper arms stay comfortably down by the sides (-0.22 rad),
-          // elbows bend smoothly forward at waist height (-0.74 rad) so hands grip the basket handles naturally!
-          rotateBonesAroundCharX('UpperArm.L', -0.22);
-          rotateBonesAroundCharX('LowerArm.L', -0.74);
+        if (carryBlend > 0.01) {
+          // Relaxed natural two-handed basket carry with smooth blend (no arm popping!)
+          rotateBonesAroundCharX('UpperArm.L', -0.22 * carryBlend);
+          rotateBonesAroundCharX('LowerArm.L', -0.74 * carryBlend);
           if (!umbrellaVisible) {
-            rotateBonesAroundCharX('UpperArm.R', -0.22);
-            rotateBonesAroundCharX('LowerArm.R', -0.74);
+            rotateBonesAroundCharX('UpperArm.R', -0.22 * carryBlend);
+            rotateBonesAroundCharX('LowerArm.R', -0.74 * carryBlend);
           }
         }
 
