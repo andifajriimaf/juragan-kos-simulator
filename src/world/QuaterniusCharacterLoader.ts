@@ -755,7 +755,7 @@ class QuaterniusCharacterManager {
         // Smooth blends for sitting (~0.38s), carrying, & umbrella so limbs never pop abruptly!
         sitBlend += ((sitting ? 1 : 0) - sitBlend) * Math.min(1, safeDt * 6.5);
         carryBlend += ((!sitting && carrying ? 1 : 0) - carryBlend) * Math.min(1, safeDt * 10);
-        umbrellaBlend += ((!sitting && hasUmbrella ? 1 : 0) - umbrellaBlend) * Math.min(1, safeDt * 10);
+        umbrellaBlend += ((hasUmbrella ? 1 : 0) - umbrellaBlend) * Math.min(1, safeDt * 10);
 
         if (sitBlend > 0.01) {
           wasSitting = true;
@@ -766,9 +766,15 @@ class QuaterniusCharacterManager {
           aimBoneToward(bShinL, bFootL, 0.0, -0.98, 0.18, sitBlend);
           aimBoneToward(bShinR, bFootR, 0.0, -0.98, 0.18, sitBlend);
           aimBoneToward(bArmL, bForeL, 0.12, -0.82, 0.55, sitBlend);
-          aimBoneToward(bArmR, bForeR, -0.12, -0.82, 0.55, sitBlend);
           aimBoneToward(bForeL, bHandL, -0.22, -0.35, 0.91, sitBlend);
-          aimBoneToward(bForeR, bHandR, 0.22, -0.35, 0.91, sitBlend);
+          if (umbrellaBlend <= 0.01) {
+            aimBoneToward(bArmR, bForeR, -0.12, -0.82, 0.55, sitBlend);
+            aimBoneToward(bForeR, bHandR, 0.22, -0.35, 0.91, sitBlend);
+          } else {
+            // Keep right hand holding umbrella handle cleanly even while sitting in rain!
+            aimBoneToward(bArmR, bForeR, -0.08, -0.45, 0.89, umbrellaBlend);
+            aimBoneToward(bForeR, bHandR, 0.0, 0.55, 0.83, umbrellaBlend);
+          }
         } else if (wasSitting) {
           wasSitting = false;
           cloned.position.y = baseClonedY;
@@ -835,7 +841,7 @@ class QuaterniusCharacterManager {
             bHead.rotation.y += headYawCur;
           }
         }
-        if (hasUmbrella && umbrellaGroup && bHandR && !sitting) {
+        if (hasUmbrella && umbrellaGroup && bHandR) {
           bHandR.updateWorldMatrix(true, false);
           bHandR.getWorldPosition(_vA);
           root.worldToLocal(_vA);

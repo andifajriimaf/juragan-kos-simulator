@@ -8982,8 +8982,8 @@ export class KosWorld {
                 const rAny = roam as unknown as { stuckSec?: number };
                 if (moved < horizStep * 0.25) {
                   rAny.stuckSec = (rAny.stuckSec ?? 0) + dt;
-                  if (rAny.stuckSec > 1.1) {
-                    // Anti-stuck escape: slide tangentially around obstacle or skip unreachable yard spot
+                  if (rAny.stuckSec > 1.0) {
+                    // Anti-stuck smooth detour: insert a clear side waypoint and walk around (NEVER teleport or vanish!)
                     rAny.stuckSec = 0;
                     if (roam.mode === 'returning_yard') {
                       const fresh = pickYardSpot();
@@ -8991,9 +8991,9 @@ export class KosWorld {
                       roam.waypoints = [{ x: fresh[0], y: 0.0, z: fresh[1] }];
                       roam.wpIdx = 0;
                     } else {
-                      pos.x += (-dz / horiz) * 0.65;
-                      pos.z += (dx / horiz) * 0.65;
-                      this.resolveNpcColliderPushout(pos, state, Boolean(roam.benchSeat));
+                      const detourX = Math.max(-5.8, Math.min(15.5, pos.x + (-dz / horiz) * 1.35));
+                      const detourZ = Math.max(-1.6, Math.min(5.2, pos.z + (dx / horiz) * 1.35));
+                      roam.waypoints.splice(roam.wpIdx, 0, { x: detourX, y: pos.y, z: detourZ });
                     }
                   }
                 } else {
