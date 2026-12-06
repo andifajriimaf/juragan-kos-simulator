@@ -7355,7 +7355,7 @@ export class KosWorld {
         rig.group.traverse((obj) => {
           obj.frustumCulled = false;
         });
-        rig.group.position.set(-0.22, 0.56, 0);
+        rig.group.position.set(-0.16, 0.22, 0);
         rig.group.rotation.y = Math.PI / 2;
         rig.group.rotation.z = -0.14;
         riderGroup.add(rig.group);
