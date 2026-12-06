@@ -168,10 +168,14 @@ export class CharacterCreatorUI {
     this.renderPicker(isEdit);
     if (!cachedIbuSnapshot || !cachedBapakSnapshot) {
       ensureRoleSnapshots().then(() => {
-        const imgIbu = document.getElementById('picker-img-ibu') as HTMLImageElement | null;
-        const imgBapak = document.getElementById('picker-img-bapak') as HTMLImageElement | null;
-        if (imgIbu && cachedIbuSnapshot) imgIbu.src = cachedIbuSnapshot;
-        if (imgBapak && cachedBapakSnapshot) imgBapak.src = cachedBapakSnapshot;
+        const wrapIbu = document.getElementById('picker-wrap-ibu');
+        const wrapBapak = document.getElementById('picker-wrap-bapak');
+        if (wrapIbu && cachedIbuSnapshot) {
+          wrapIbu.innerHTML = `<img id="picker-img-ibu" src="${cachedIbuSnapshot}" alt="Ibu Kos" />`;
+        }
+        if (wrapBapak && cachedBapakSnapshot) {
+          wrapBapak.innerHTML = `<img id="picker-img-bapak" src="${cachedBapakSnapshot}" alt="Bapak Kos" />`;
+        }
       });
     }
   }
@@ -181,19 +185,20 @@ export class CharacterCreatorUI {
   }
 
   private renderPicker(isEdit: boolean) {
+    const loadingPlaceholder = `<div style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:12px;font-weight:700;color:#9a3412;background:linear-gradient(135deg,#ffedd5,#fef3c7);">Memuat 3D...</div>`;
     this.controlsHost.innerHTML = `
       <p class="picker-sub">Pilih mau jadi <b>Ibu Kos</b> atau <b>Bapak Kos</b>!</p>
       <div class="picker-grid" style="grid-template-columns: repeat(2, 1fr);">
         <button type="button" class="picker-card ${this.selectedRole === 'ibu_daster' ? 'active' : ''}" data-role="ibu_daster">
-          <div class="picker-img-wrap">
-            <img id="picker-img-ibu" src="${cachedIbuSnapshot || './portraits/ibu_kos.jpg?v=4'}" alt="Ibu Kos" />
+          <div class="picker-img-wrap" id="picker-wrap-ibu">
+            ${cachedIbuSnapshot ? `<img id="picker-img-ibu" src="${cachedIbuSnapshot}" alt="Ibu Kos" />` : loadingPlaceholder}
           </div>
           <div class="picker-card-title">Ibu Kos</div>
           <div class="picker-card-desc">Model 3D Ibu Kos terbaru (animasi lengkap)!</div>
         </button>
         <button type="button" class="picker-card ${this.selectedRole === 'bapak' ? 'active' : ''}" data-role="bapak">
-          <div class="picker-img-wrap">
-            <img id="picker-img-bapak" src="${cachedBapakSnapshot || './portraits/bapak_kos.jpg?v=3'}" alt="Bapak Kos" />
+          <div class="picker-img-wrap" id="picker-wrap-bapak">
+            ${cachedBapakSnapshot ? `<img id="picker-img-bapak" src="${cachedBapakSnapshot}" alt="Bapak Kos" />` : loadingPlaceholder}
           </div>
           <div class="picker-card-title">Bapak Kos</div>
           <div class="picker-card-desc">Model 3D Bapak Kos terbaru (animasi lengkap)!</div>

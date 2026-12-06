@@ -3444,12 +3444,40 @@ body.photo-mode #toast-container {
 body.auto-landscape-rotated {
   position: fixed !important;
   top: 0 !important;
-  left: 100vw !important;
-  width: 100dvh !important;
-  height: 100vw !important;
+  left: 100vw;
+  width: 100dvh;
+  height: 100vw;
   transform: rotate(90deg);
   transform-origin: top left;
   overflow: hidden !important;
+}
+
+/* Ensure all fixed overlays/canvas stay anchored inside the rotated landscape body on iOS Safari & Android WebViews */
+body.auto-landscape-rotated > #game-container,
+body.auto-landscape-rotated > #hud-topbar,
+body.auto-landscape-rotated > #hud-objective,
+body.auto-landscape-rotated > #hud-dock,
+body.auto-landscape-rotated > #touch-controls,
+body.auto-landscape-rotated > #interact-prompt,
+body.auto-landscape-rotated > #toast-container,
+body.auto-landscape-rotated > #start-overlay,
+body.auto-landscape-rotated > #pause-overlay,
+body.auto-landscape-rotated > #modal-backdrop,
+body.auto-landscape-rotated > #npc-dialogue-overlay,
+body.auto-landscape-rotated > #phone-overlay,
+body.auto-landscape-rotated > #creator-overlay,
+body.auto-landscape-rotated > #boot-loader {
+  position: absolute !important;
+}
+
+/* Lock all HUD & touch actions during Pak RT/RW intro cutscene so player finishes talking first */
+body.cutscene-locked #hud-topbar,
+body.cutscene-locked #hud-objective,
+body.cutscene-locked #hud-dock,
+body.cutscene-locked #touch-controls,
+body.cutscene-locked #interact-prompt {
+  pointer-events: none !important;
+  opacity: 0.55;
 }
 
 /* Sleep button locked/dimmed before 21:00 */

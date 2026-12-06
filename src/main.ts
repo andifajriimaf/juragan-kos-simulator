@@ -395,6 +395,7 @@ class JuraganKosGame {
 
   private currentTarget: InteractableInfo | null = null;
   private modalOpen = false;
+  private pakRtIntroLocked = false;
   private isSleepingWalk = false;
   private waMsgSeq = 0;
   private readonly _rayNdc = new THREE.Vector2(0, 0);
@@ -1038,6 +1039,15 @@ class JuraganKosGame {
       const h = shouldAutoRotate
         ? Math.max(1, window.innerWidth)
         : Math.max(1, container.clientHeight || window.innerHeight);
+      if (shouldAutoRotate) {
+        document.body.style.width = `${w}px`;
+        document.body.style.height = `${h}px`;
+        document.body.style.left = `${h}px`;
+      } else {
+        document.body.style.width = '';
+        document.body.style.height = '';
+        document.body.style.left = '';
+      }
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderer.setPixelRatio(calcPixelRatio(w, h));
@@ -1888,17 +1898,22 @@ class JuraganKosGame {
     });
 
     document.getElementById('modal-close')!.addEventListener('click', () => {
+      if (this.pakRtIntroLocked) {
+        this.toast('Selesaikan obrolan dengan Pak RT dulu ya!', 'warn');
+        return;
+      }
       sfx.playClick();
       this.closeModal();
     });
 
     this.elModalBackdrop.addEventListener('click', (e) => {
+      if (this.pakRtIntroLocked) return;
       if (e.target === this.elModalBackdrop) this.closeModal();
     });
 
     // Click / Tap on 3D world: interact directly or walk to clicked ground point!
     this.renderer.domElement.addEventListener('click', (e) => {
-      if (!this.started || this.modalOpen || this.controls.wasDragging) return;
+      if (!this.started || this.modalOpen || this.pakRtIntroLocked || this.controls.wasDragging) return;
 
       if (this.controls.cameraMode === 'isometric') {
         const rect = this.renderer.domElement.getBoundingClientRect();
@@ -1974,7 +1989,7 @@ class JuraganKosGame {
 
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
-      if (!this.started) return;
+      if (!this.started || this.pakRtIntroLocked) return;
       if (e.code === 'Escape') {
         if (!this.elPauseOverlay.classList.contains('hidden')) {
           this.closePauseMenu();
@@ -8970,6 +8985,8 @@ class JuraganKosGame {
 
   private startIntroCutscene() {
     // Juragan starts outside on the front sidewalk and walks into the kos yard while Pak RT approaches!
+    this.pakRtIntroLocked = true;
+    document.body.classList.add('cutscene-locked');
     this.controls.enabled = false;
     this.controls.playerPos.set(0.0, 0.02, 7.05);
     this.controls.charFacingYaw = Math.PI;
@@ -9169,6 +9186,8 @@ class JuraganKosGame {
           tone: 'success',
           onSelect: () => {
             sfx.playBell();
+            this.pakRtIntroLocked = false;
+            document.body.classList.remove('cutscene-locked');
             this.closeModal();
             this.controls.enabled = true;
             this.world.playPlayerGesture('celebrate', 1.0);
