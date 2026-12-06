@@ -8718,8 +8718,37 @@ class JuraganKosGame {
             : 'Panduan 3/3 · '
         : '';
 
+    const heldOjol =
+      this.state.ojolOrder?.active && this.state.ojolOrder.pickedUp && !this.state.ojolOrder.placedAtDoor
+        ? this.state.ojolOrder
+        : null;
+    const heldKresek =
+      this.state.buDewiOrder && this.state.buDewiOrder.pickedUp && !this.state.buDewiOrder.placedAtDoor
+        ? this.state.buDewiOrder
+        : null;
+    const waPendingOjol =
+      this.state.ojolOrder?.active && this.state.ojolOrder.placedAtDoor && !this.state.ojolOrder.notifiedViaWa
+        ? this.state.ojolOrder
+        : null;
+    const waPendingKresek =
+      this.state.buDewiOrder && this.state.buDewiOrder.pickedUp && this.state.buDewiOrder.placedAtDoor && !this.state.buDewiOrder.notifiedViaWa
+        ? this.state.buDewiOrder
+        : null;
+
     let nextObjText = 'Semua Bab Cerita tamat! Kamu adalah Juragan Sultan Kos Berkah!';
-    if (chapReady && activeChap) {
+    if (heldOjol) {
+      const rId = this.state.rooms[heldOjol.roomIndex]?.id ?? '';
+      nextObjText = `📦 Bawa Paket (${heldOjol.itemLabel}) → Antar ke Kamar ${rId} (${heldOjol.tenantName})!`;
+    } else if (heldKresek) {
+      const rId = this.state.rooms[heldKresek.roomIndex]?.id ?? '';
+      nextObjText = `🛍️ Bawa Kresek (${heldKresek.itemLabel}) → Antar ke Kamar ${rId} (${heldKresek.tenantName})!`;
+    } else if (waPendingOjol) {
+      const rId = this.state.rooms[waPendingOjol.roomIndex]?.id ?? '';
+      nextObjText = `📱 Paket ditaruh di depan Kamar ${rId} → Buka HP (WA) kabari ${waPendingOjol.tenantName}!`;
+    } else if (waPendingKresek) {
+      const rId = this.state.rooms[waPendingKresek.roomIndex]?.id ?? '';
+      nextObjText = `📱 Kresek ditaruh di depan Kamar ${rId} → Buka HP (WA) kabari ${waPendingKresek.tenantName}!`;
+    } else if (chapReady && activeChap) {
       nextObjText = `Selesai! Ketuk kotak ini untuk KLAIM ${activeChap.title} (+${formatRupiah(activeChap.rewardMoney)})`;
     } else if (this.state.nightGuest.active) {
       nextObjText = 'Ada tamu lewat jam malam di teras! Segera tegur & usir.';
