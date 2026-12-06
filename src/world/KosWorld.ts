@@ -487,6 +487,8 @@ export class KosWorld {
   private ojolPkgBox: THREE.Mesh | null = null;
   private playerCarryPkgGroup: THREE.Group | null = null;
   private doorDroppedPkgGroup: THREE.Group | null = null;
+  private playerCarryKresekGroup: THREE.Group | null = null;
+  private doorDroppedKresekGroup: THREE.Group | null = null;
   private playerHandPropGroup: THREE.Group | null = null;
   private playerHandPropMeshes: Record<'broom' | 'watering' | 'coffee', THREE.Group> | null = null;
   private playerHandPropKind: 'broom' | 'watering' | 'coffee' | null = null;
@@ -6538,6 +6540,7 @@ export class KosWorld {
     }
     const held = state.laundry?.held ?? null;
     const carryingPkg = Boolean(state.ojolOrder?.active && state.ojolOrder.pickedUp && !state.ojolOrder.placedAtDoor);
+    const carryingKresek = Boolean(state.buDewiOrder && state.buDewiOrder.pickedUp && !state.buDewiOrder.placedAtDoor);
     if (!this.playerCarryPkgGroup) {
       const pg = new THREE.Group();
       pg.position.set(0, 0.9, 0.36);
@@ -6563,6 +6566,69 @@ export class KosWorld {
       this.playerCarryPkgGroup = pg;
     }
     this.playerCarryPkgGroup.visible = carryingPkg && !held;
+
+    const buildKresekMesh = () => {
+      const kg = new THREE.Group();
+      const bagMat = new THREE.MeshStandardMaterial({
+        color: 0xef4444,
+        roughness: 0.42,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.92,
+      });
+      const knotMat = this.mat(0xdc2626, 0.45);
+      const boxMat = this.mat(0xf8fafc, 0.72);
+      // Lower bulging plastic bag body
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.145, 0.24, 10), bagMat);
+      body.position.y = 0.12;
+      body.scale.set(1.08, 1.0, 0.78);
+      kg.add(body);
+      // Subtle white styrofoam meal box silhouette visible inside
+      const styro = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.14), boxMat);
+      styro.position.y = 0.08;
+      kg.add(styro);
+      // Tied plastic bag neck & handles on top
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.075, 0.06, 8), knotMat);
+      neck.position.y = 0.255;
+      kg.add(neck);
+      const handleL = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.011, 6, 10, Math.PI), bagMat);
+      handleL.position.set(-0.025, 0.29, 0);
+      handleL.rotation.z = 0.25;
+      kg.add(handleL);
+      const handleR = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.011, 6, 10, Math.PI), bagMat);
+      handleR.position.set(0.025, 0.29, 0);
+      handleR.rotation.z = -0.25;
+      kg.add(handleR);
+      return kg;
+    };
+
+    if (!this.playerCarryKresekGroup) {
+      const kg = buildKresekMesh();
+      kg.position.set(0.24, 0.66, 0.28);
+      kg.visible = false;
+      this.playerRoot.add(kg);
+      this.playerCarryKresekGroup = kg;
+    }
+    this.playerCarryKresekGroup.visible = carryingKresek && !held && !carryingPkg;
+
+    if (!this.doorDroppedKresekGroup) {
+      const dkg = buildKresekMesh();
+      dkg.visible = false;
+      this.scene.add(dkg);
+      this.doorDroppedKresekGroup = dkg;
+    }
+    const showDoorKresek = Boolean(state.buDewiOrder && state.buDewiOrder.placedAtDoor);
+    if (showDoorKresek && state.buDewiOrder) {
+      const targetRv = this.rooms[state.buDewiOrder.roomIndex];
+      if (targetRv) {
+        this.doorDroppedKresekGroup.position.set(targetRv.centerX - 0.56, targetRv.baseY + 0.16, -3.12);
+        this.doorDroppedKresekGroup.visible = true;
+      } else {
+        this.doorDroppedKresekGroup.visible = false;
+      }
+    } else {
+      this.doorDroppedKresekGroup.visible = false;
+    }
 
     if (!this.doorDroppedPkgGroup) {
       const dg = new THREE.Group();
@@ -6602,7 +6668,7 @@ export class KosWorld {
     }
 
     this.playerLaundryBasket.visible = Boolean(held);
-    this.playerRig?.setCarrying(Boolean(held) || carryingPkg);
+    this.playerRig?.setCarrying(Boolean(held) || carryingPkg || carryingKresek);
     if (held && this.playerBasketDirtyGroup && this.playerBasketCleanGroup) {
       this.playerBasketDirtyGroup.visible = !held.clean;
       this.playerBasketCleanGroup.visible = held.clean;
@@ -8277,6 +8343,9 @@ export class KosWorld {
 
         if (state.ojolOrder?.active && state.ojolOrder.pickedUp && !state.ojolOrder.placedAtDoor) {
           const rv = this.rooms[state.ojolOrder.roomIndex];
+          if (rv) target = { x: rv.centerX, y: rv.baseY + 2.55, z: -3.15 };
+        } else if (state.buDewiOrder && state.buDewiOrder.pickedUp && !state.buDewiOrder.placedAtDoor) {
+          const rv = this.rooms[state.buDewiOrder.roomIndex];
           if (rv) target = { x: rv.centerX, y: rv.baseY + 2.55, z: -3.15 };
         } else if (isEarlyTutorial && activeTrash) {
           target = { x: activeTrash.x, y: 1.25, z: activeTrash.z };

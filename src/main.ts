@@ -2013,6 +2013,72 @@ class JuraganKosGame {
   }
 
   private notifyDoorPackageWa() {
+    // Support BOTH Ojol packages AND Bu Dewi kresek food orders dropped at the room door!
+    const bdOrder = this.state.buDewiOrder;
+    if (bdOrder && bdOrder.pickedUp && bdOrder.placedAtDoor && !bdOrder.notifiedViaWa) {
+      const room = this.state.rooms[bdOrder.roomIndex];
+      const t = room?.tenant;
+      bdOrder.notifiedViaWa = true;
+      this.recordDailyActivity();
+      const totalBack = bdOrder.cost + bdOrder.tip;
+      const isSleeping = t?.activity === 'sleeping';
+      const isOut = t?.activity === 'out';
+      const hh = String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0');
+      const mm = String(Math.floor((this.state.timeOfDay % 1) * 60)).padStart(2, '0');
+      if (!this.state.whatsappMessages) this.state.whatsappMessages = [];
+
+      if (isSleeping) {
+        this.state.whatsappMessages.push({
+          id: `wa_bdpkg_${this.state.day}_${Date.now()}`,
+          roomIndex: bdOrder.roomIndex,
+          roomId: room?.id ?? 101,
+          senderName: bdOrder.tenantName,
+          senderRole: t?.archetypeLabel || 'Anak Kos',
+          avatarUrl: t ? this.portraitImageForTenant(t) : '',
+          day: this.state.day,
+          timeLabel: `${hh}.${mm}`,
+          text: '',
+          replyText: `Halo ${bdOrder.tenantName}, titipan ${bdOrder.itemLabel} dari Warung Bu Dewi sudah saya taruh rapi di kresek depan pintu Kamar ${room?.id ?? ''} ya!`,
+          isReminder: true,
+          read: true,
+        });
+        sfx.playClick();
+        this.toast(`Chat info makanan terkirim ke WA ${bdOrder.tenantName}! Nanti pas bangun dia ambil kreseknya & transfer ${formatRupiah(totalBack)}.`);
+        this.syncAndSave();
+        this.phone.refresh(this.state);
+        return;
+      }
+
+      this.state.money += totalBack;
+      this.state.totalEarned += bdOrder.tip;
+      this.logBankTx(`Titip Beli Bu Dewi Depan Pintu (${bdOrder.tenantName})`, totalBack, 'usaha');
+      this.recordWeeklyProgress('jastip_warung', 1);
+      if (t) this.adjustTenantSatisfaction(t, 12);
+      this.clampRating(0.06, 'satisfaction');
+      const replyBody = isOut
+        ? `Makasih banyak Juragan! Begitu sampai kos langsung saya ambil kresek ${bdOrder.itemLabel}-nya. Ini saya transfer ${formatRupiah(totalBack)} (termasuk tip) ya!`
+        : `Makasih banyak Juragan! Sebentar lagi saya buka pintu ambil kresek ${bdOrder.itemLabel}-nya. Ini saya transfer ${formatRupiah(totalBack)} (termasuk tip) ya!`;
+      this.state.whatsappMessages.push({
+        id: `wa_bdpkg_${this.state.day}_${Date.now()}`,
+        roomIndex: bdOrder.roomIndex,
+        roomId: room?.id ?? 101,
+        senderName: bdOrder.tenantName,
+        senderRole: t?.archetypeLabel || 'Anak Kos',
+        avatarUrl: t ? this.portraitImageForTenant(t) : '',
+        day: this.state.day,
+        timeLabel: `${hh}.${mm}`,
+        text: replyBody,
+        replyText: `Halo ${bdOrder.tenantName}, titipan ${bdOrder.itemLabel} dari Warung Bu Dewi sudah saya taruh rapi di kresek depan pintu Kamar ${room?.id ?? ''} ya!`,
+        isReminder: true,
+        read: true,
+      });
+      sfx.playCash();
+      this.toast(`Info kresek makanan terkirim ke WA ${bdOrder.tenantName}! Ditransfer ${formatRupiah(totalBack)} (termasuk tip).`);
+      this.syncAndSave();
+      this.phone.refresh(this.state);
+      return;
+    }
+
     const order = this.state.ojolOrder;
     if (!order || !order.active || !order.placedAtDoor || order.notifiedViaWa) return;
     const room = this.state.rooms[order.roomIndex];
@@ -2499,6 +2565,63 @@ class JuraganKosGame {
         const room = this.state.rooms[target.roomIndex!];
         if (!room) break;
         const isOutsideRoom = this.controls.playerPos.z > -3.55;
+        const carryingKresekForThisRoom = Boolean(
+          this.state.buDewiOrder &&
+            this.state.buDewiOrder.pickedUp &&
+            !this.state.buDewiOrder.placedAtDoor &&
+            this.state.buDewiOrder.roomIndex === target.roomIndex
+        );
+        if (carryingKresekForThisRoom && isOutsideRoom && this.state.buDewiOrder) {
+          const bdOrder = this.state.buDewiOrder;
+          const act = room.tenant?.activity || 'in_room';
+          if (!room.doorOpen) {
+            sfx.playClick();
+            this.openModal(
+              `🛍️ Antar ${bdOrder.itemLabel} — Kamar ${room.id}`,
+              `
+                <div class="dialog-bubble">
+                  <strong>${bdOrder.tenantName} (Kamar ${room.id})</strong>
+                  <p style="margin:6px 0 0;font-size:13.5px;">
+                    ${
+                      act === 'sleeping'
+                        ? `${bdOrder.tenantName} sedang tidur & pintu terkunci. Kamu bisa taruh kresek makanannya rapi di depan pintu lalu kabari lewat WA HP.`
+                        : act === 'out'
+                        ? `${bdOrder.tenantName} sedang keluar kos & pintu terkunci. Taruh kresek makanannya di depan pintu lalu kabari lewat WA HP!`
+                        : `Pintu Kamar ${room.id} tertutup. Mau taruh kresek makanan di depan pintu atau ketuk pintu dulu?`
+                    }
+                  </p>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+                  <button class="btn-success" id="btn-drop-kresek-door">🛍️ Taruh Kresek di Depan Pintu Kamar ${room.id} (lalu kabari lewat HP)</button>
+                  ${
+                    act !== 'sleeping' && act !== 'out'
+                      ? `<button class="btn-secondary" id="btn-open-door-kresek">🚪 Ketuk &amp; Buka Pintu Kamar</button>`
+                      : ''
+                  }
+                </div>
+              `
+            );
+            document.getElementById('btn-drop-kresek-door')?.addEventListener('click', () => {
+              bdOrder.placedAtDoor = true;
+              bdOrder.notifiedViaWa = false;
+              sfx.playPlace();
+              this.world.playPlayerGesture('repair', 0.8);
+              this.closeModal();
+              this.toast(
+                `Kresek ${bdOrder.itemLabel} ditaruh rapi di depan pintu Kamar ${room.id}! Buka HP → WhatsApp untuk kabari ${bdOrder.tenantName}.`
+              );
+              this.syncAndSave();
+            });
+            document.getElementById('btn-open-door-kresek')?.addEventListener('click', () => {
+              room.doorOpen = true;
+              sfx.playDoor(true);
+              this.closeModal();
+              this.syncAndSave();
+            });
+            return;
+          }
+        }
+
         const carryingForThisRoom = Boolean(
           this.state.ojolOrder?.active &&
             this.state.ojolOrder.pickedUp &&
@@ -4180,7 +4303,7 @@ class JuraganKosGame {
     }
 
     const bdOrder = this.state.buDewiOrder;
-    if (bdOrder && bdOrder.roomIndex === roomIndex && bdOrder.pickedUp) {
+    if (bdOrder && bdOrder.roomIndex === roomIndex && bdOrder.pickedUp && !bdOrder.placedAtDoor) {
       const totalBack = bdOrder.cost + bdOrder.tip;
       choices.unshift({
         label: `🍢 Serahkan Titipan Warung Bu Dewi (${bdOrder.itemLabel})`,
@@ -6709,6 +6832,40 @@ class JuraganKosGame {
         changed = true;
       }
     }
+    // Also handle Bu Dewi kresek food left at a locked/sleeping tenant's door!
+    const doorKresek = this.state.buDewiOrder;
+    if (doorKresek && doorKresek.pickedUp && doorKresek.placedAtDoor) {
+      const kRoom = this.state.rooms[doorKresek.roomIndex];
+      const kTenant = kRoom?.tenant;
+      if (kTenant && kTenant.activity !== 'sleeping' && kTenant.activity !== 'out') {
+        const totalBack = doorKresek.cost + doorKresek.tip;
+        const pendingWa = (this.state.whatsappMessages || []).find(
+          (m) => m.id.startsWith('wa_bdpkg_') && m.roomIndex === doorKresek.roomIndex && !m.text
+        );
+        if (pendingWa) {
+          const hh = String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0');
+          const mm = String(Math.floor((this.state.timeOfDay % 1) * 60)).padStart(2, '0');
+          pendingWa.text = `Baru bangun tidur Juragan! Makasih banyak, kresek ${doorKresek.itemLabel} sudah saya ambil masuk ke Kamar ${kRoom.id}. Ini saya transfer ${formatRupiah(totalBack)} (termasuk tip) ya!`;
+          pendingWa.timeLabel = `${hh}.${mm}`;
+          pendingWa.read = false;
+          this.state.money += totalBack;
+          this.state.totalEarned += doorKresek.tip;
+          this.logBankTx(`Titip Beli Bu Dewi Depan Pintu (${kTenant.name})`, totalBack, 'usaha');
+          this.recordWeeklyProgress('jastip_warung', 1);
+          this.adjustTenantSatisfaction(kTenant, 12);
+          this.clampRating(0.06, 'satisfaction');
+          sfx.playCash();
+        }
+        const label = doorKresek.itemLabel;
+        this.state.buDewiOrder = null;
+        this.toast(
+          pendingWa
+            ? `${kTenant.name} sudah bangun, mengambil kresek ${label} masuk ke Kamar ${kRoom.id}, & transfer ${formatRupiah(totalBack)}!`
+            : `${kTenant.name} sudah bangun/pulang dan mengambil kresek ${label} dari depan pintu masuk ke Kamar ${kRoom.id}!`
+        );
+        changed = true;
+      }
+    }
     if (changed) {
       this.world.syncState(this.state);
     }
@@ -7609,11 +7766,20 @@ class JuraganKosGame {
       events.push('Tamu jam malam tidak diusir semalam — paginya sudah pergi, tapi penghuni protes di WA & Rating turun (−0,15★).');
     }
 
-    // Overnight: tenant picks up any package left at their door
+    // Overnight: tenant picks up any package or Bu Dewi kresek left at their door
     if (this.state.ojolOrder?.active && this.state.ojolOrder.placedAtDoor) {
       this.state.ojolOrder.active = false;
       this.state.ojolOrder.placedAtDoor = false;
       this.state.ojolOrder.notifiedViaWa = false;
+    }
+    if (this.state.buDewiOrder && this.state.buDewiOrder.placedAtDoor) {
+      if (!this.state.buDewiOrder.notifiedViaWa) {
+        const totalBack = this.state.buDewiOrder.cost + this.state.buDewiOrder.tip;
+        this.state.money += totalBack;
+        this.state.totalEarned += this.state.buDewiOrder.tip;
+        this.logBankTx(`Titip Beli Bu Dewi (${this.state.buDewiOrder.tenantName})`, totalBack, 'usaha');
+      }
+      this.state.buDewiOrder = null;
     }
 
     // Advance day & weather

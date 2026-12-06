@@ -784,16 +784,24 @@ export class JuraganPhoneUI {
 
     const pendingPkg =
       st.ojolOrder?.active && st.ojolOrder.placedAtDoor && !st.ojolOrder.notifiedViaWa
-        ? st.ojolOrder
-        : null;
+        ? { kind: 'ojol' as const, roomIndex: st.ojolOrder.roomIndex, tenantName: st.ojolOrder.tenantName, itemLabel: st.ojolOrder.itemLabel, rewardText: 'Tip' }
+        : st.buDewiOrder && st.buDewiOrder.pickedUp && st.buDewiOrder.placedAtDoor && !st.buDewiOrder.notifiedViaWa
+          ? {
+              kind: 'kresek' as const,
+              roomIndex: st.buDewiOrder.roomIndex,
+              tenantName: st.buDewiOrder.tenantName,
+              itemLabel: st.buDewiOrder.itemLabel,
+              rewardText: `${formatRp(st.buDewiOrder.cost + st.buDewiOrder.tip)}`,
+            }
+          : null;
     const pkgRoom = pendingPkg ? st.rooms[pendingPkg.roomIndex] : null;
     const pkgBannerHtml = pendingPkg
       ? `
         <div class="wa-action-card" style="margin:8px 10px 4px;background:#ecfdf5;border:1px solid #86efac;">
-          <div class="wa-action-title" style="color:#166534;">📦 Paket di Depan Pintu Kamar ${pkgRoom?.id ?? ''}</div>
+          <div class="wa-action-title" style="color:#166534;">${pendingPkg.kind === 'kresek' ? '🛍️ Kresek Makanan' : '📦 Paket'} di Depan Pintu Kamar ${pkgRoom?.id ?? ''}</div>
           <div class="wa-action-sub" style="color:#15803d;"><b>${pendingPkg.itemLabel}</b> untuk <b>${pendingPkg.tenantName}</b> sudah kamu taruh di depan pintu.</div>
           <button id="wa-btn-notify-pkg" class="btn-success" style="margin-top:6px;">
-            📱 Kabari ${pendingPkg.tenantName} via WA (+Rp 20.000 Tip)
+            📱 Kabari ${pendingPkg.tenantName} via WA (${pendingPkg.kind === 'kresek' ? `Ganti + Tip ${pendingPkg.rewardText}` : 'Dapat Tip'})
           </button>
         </div>
       `

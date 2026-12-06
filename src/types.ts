@@ -385,6 +385,8 @@ export interface GameState {
     cost: number;
     tip: number;
     pickedUp: boolean;
+    placedAtDoor?: boolean;
+    notifiedViaWa?: boolean;
     day: number;
   } | null;
   whatsappMessages?: WhatsAppMessage[];
