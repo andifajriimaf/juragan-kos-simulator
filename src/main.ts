@@ -9910,6 +9910,7 @@ class JuraganKosGame {
   }
 
   private isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean {
+    if (info.kind === 'banner_kos' && this.state.bannerInstalled) return true;
     if (info.kind === 'lamp' && this.controls.playerPos.z > -3.35) {
       // Saklar lampu ada di dalam kamar — jangan pernah kepencet dari luar/teras/halaman!
       return true;

@@ -8421,25 +8421,31 @@ export class KosWorld {
         const curClZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
         const cd = Math.hypot(pos.x - curClX, pos.z - curClZ);
 
-        if (ld < 0.58 || cd < 0.62) {
+        if (ld < 0.62 || cd < 0.66) {
           const cx = (c.minX + c.maxX) * 0.5;
           const cz = (c.minZ + c.maxZ) * 0.5;
-          const ox = cx - pos.x;
-          const oz = cz - pos.z;
-          const od = Math.hypot(ox, oz) || 1;
-          const outX = -ox / od;
-          const outZ = -oz / od;
-          // Pick whichever tangent (CW or CCW) aligns with intended travel direction so NPC glides cleanly around the bench/prop!
-          const t1x = -outZ;
-          const t1z = outX;
-          const t2x = outZ;
-          const t2z = -outX;
-          const useT1 = t1x * fx + t1z * fz >= t2x * fx + t2z * fz;
+          // Use true surface normal from closest box edge (fallback to center) so rectangular benches push cleanly outward
+          const nx = cd > 0.001 ? (pos.x - curClX) / cd : (pos.x - cx) / (Math.hypot(pos.x - cx, pos.z - cz) || 1);
+          const nz = cd > 0.001 ? (pos.z - curClZ) / cd : (pos.z - cz) / (Math.hypot(pos.x - cx, pos.z - cz) || 1);
+          const t1x = -nz;
+          const t1z = nx;
+          const t2x = nz;
+          const t2z = -nx;
+          const dot1 = t1x * fx + t1z * fz;
+          const dot2 = t2x * fx + t2z * fz;
+          // Deterministic tie-breaker when approaching dead-center of a bench: commit to the closer end of the box (no left/right flip-flop!)
+          let useT1: boolean;
+          if (Math.abs(dot1 - dot2) > 0.18) {
+            useT1 = dot1 >= dot2;
+          } else {
+            const sideBias = (pos.x - cx) * t1x + (pos.z - cz) * t1z;
+            useT1 = sideBias >= 0;
+          }
           const tanX = useT1 ? t1x : t2x;
           const tanZ = useT1 ? t1z : t2z;
-          const urgency = cd < 0.48 ? 2.4 : 1.45;
-          steerX += tanX * urgency + outX * (cd < 0.46 ? 1.15 : 0.45);
-          steerZ += tanZ * urgency + outZ * (cd < 0.46 ? 1.15 : 0.45);
+          const urgency = cd < 0.5 ? 3.2 : 1.75;
+          steerX += tanX * urgency + nx * (cd < 0.45 ? 1.25 : 0.45);
+          steerZ += tanZ * urgency + nz * (cd < 0.45 ? 1.25 : 0.45);
         }
       }
     }
@@ -8793,7 +8799,7 @@ export class KosWorld {
             [1.35, 3.45, Math.PI * 0.72],
             [-1.45, 2.15, Math.PI * 0.25],
             [-2.75, 2.65, -Math.PI * 0.3],
-            [-4.6, 4.2, Math.PI * 0.28],
+            [-3.05, 2.95, Math.PI * 0.28],
             [-0.45, 3.65, Math.PI],
           ];
           if (state.upgrades.lahan_baru) {
@@ -8925,12 +8931,35 @@ export class KosWorld {
               const step = Math.min(dist3, speed * dt);
               const horiz = Math.hypot(dx, dz);
               if (horiz > 0.04) {
+                const prevX = pos.x;
+                const prevZ = pos.z;
                 const { dirX, dirZ } = this.steerAroundActors(rv.tenantRig.group, pos, dx, dz, state, Boolean(roam.benchSeat));
                 const horizStep = (horiz / dist3) * step;
                 pos.x += dirX * horizStep;
                 pos.z += dirZ * horizStep;
                 pos.y += (dy / dist3) * step;
                 this.resolveNpcColliderPushout(pos, state, Boolean(roam.benchSeat));
+                const moved = Math.hypot(pos.x - prevX, pos.z - prevZ);
+                const rAny = roam as unknown as { stuckSec?: number };
+                if (moved < horizStep * 0.25) {
+                  rAny.stuckSec = (rAny.stuckSec ?? 0) + dt;
+                  if (rAny.stuckSec > 1.1) {
+                    // Anti-stuck escape: slide tangentially around obstacle or skip unreachable yard spot
+                    rAny.stuckSec = 0;
+                    if (roam.mode === 'returning_yard') {
+                      const fresh = pickYardSpot();
+                      roam.faceYaw = fresh[2];
+                      roam.waypoints = [{ x: fresh[0], y: 0.0, z: fresh[1] }];
+                      roam.wpIdx = 0;
+                    } else {
+                      pos.x += (-dz / horiz) * 0.65;
+                      pos.z += (dx / horiz) * 0.65;
+                      this.resolveNpcColliderPushout(pos, state, Boolean(roam.benchSeat));
+                    }
+                  }
+                } else {
+                  rAny.stuckSec = 0;
+                }
                 const targetYaw = Math.atan2(dirX, dirZ);
                 let diff = targetYaw - rv.tenantRig.group.rotation.y;
                 while (diff > Math.PI) diff -= Math.PI * 2;
