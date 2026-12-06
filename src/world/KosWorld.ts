@@ -383,6 +383,8 @@ export class KosWorld {
   private staffDirX = 0;
   private staffDirZ = 1;
   private staffSpawning = false;
+  private rivalSomadRig: AnimatedFbxCharacter | null = null;
+  private rivalSomadSpawning = false;
   private laundryStaffRig: AnimatedFbxCharacter | null = null;
   private laundryStaffSpawning = false;
   private laundryStaffBasketDirty: THREE.Group | null = null;
@@ -759,6 +761,12 @@ export class KosWorld {
       this.pakRtRig = null;
       this.pakRtBadge = null;
       this.pakRtPhase = 'idle';
+    }
+    if (this.rivalSomadRig) {
+      this.removeInteractable(this.rivalSomadRig.group);
+      this.scene.remove(this.rivalSomadRig.group);
+      this.rivalSomadRig = null;
+      this.rivalSomadSpawning = false;
     }
   }
 
@@ -4660,6 +4668,55 @@ export class KosWorld {
       this.removeInteractable(this.staffRig.group);
       this.scene.remove(this.staffRig.group);
       this.staffRig = null;
+    }
+
+    // Sync 3D Rival Juragan Somad (Kos Melati) visiting outside the gate on 3 key story beats!
+    const claimedCnt = state.story?.claimedChapters?.length ?? 0;
+    const somadStage = state.story?.rivalSomadStage ?? 0;
+    const somadShouldVisit =
+      (somadStage === 0 && claimedCnt >= 2) ||
+      (somadStage === 1 && (claimedCnt >= 5 || Boolean(state.upgrades.lahan_baru))) ||
+      (somadStage === 2 && claimedCnt >= 6 && state.rating >= 4.25);
+    if (somadShouldVisit && !this.rivalSomadRig && !this.rivalSomadSpawning) {
+      this.rivalSomadSpawning = true;
+      quaterniusChars
+        .createAsync({
+          gender: 'male',
+          outfitStyle: 'batik',
+          accessory: 'glasses',
+          skinColor: 0xd69e72,
+          hairColor: 0x1c1917,
+          shirtColor: 0x7f1d1d,
+          pantsColor: 0x0f172a,
+          bodyBuild: 60,
+          heightRatio: 54,
+          customGlbUrl: './models/smooth/karyawan-smooth.glb',
+          customGlbHeight: 1.74,
+        })
+        .then((rig) => {
+          this.rivalSomadSpawning = false;
+          rig.group.position.set(-1.15, 0.02, 6.45);
+          rig.group.rotation.y = Math.PI;
+          rig.setWalking(false);
+          const badge = makeBadgeSprite('RIVAL!', '#dc2626');
+          badge.position.set(0, 2.38, 0);
+          rig.group.add(badge);
+          tagInteractable(rig.group, {
+            id: 'rival_somad',
+            kind: 'rival_somad',
+            label: 'Temui Juragan Somad (Rival Kos Melati)',
+          });
+          this.interactables.push(rig.group);
+          this.scene.add(rig.group);
+          this.rivalSomadRig = rig;
+        })
+        .catch(() => {
+          this.rivalSomadSpawning = false;
+        });
+    } else if (!somadShouldVisit && this.rivalSomadRig) {
+      this.removeInteractable(this.rivalSomadRig.group);
+      this.scene.remove(this.rivalSomadRig.group);
+      this.rivalSomadRig = null;
     }
 
     // Sync 3D Mbak Rini (Staf Penjaga Laundry) behind the Laundry counter in Blok B
@@ -9225,6 +9282,10 @@ export class KosWorld {
         this.staffRig.setUmbrella(state.weather === 'rain', 0x15803d);
         this.staffRig.update(dt);
       }
+    }
+    if (this.rivalSomadRig) {
+      this.rivalSomadRig.setUmbrella(state.weather === 'rain', 0x991b1b);
+      this.rivalSomadRig.update(dt);
     }
 
     // Animate 3D Mbak Rini (Staf Penjaga Laundry): works 08:00-18:00, goes home when Laundry is closed!

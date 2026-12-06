@@ -316,6 +316,11 @@ export interface StoryProgress {
   waOpenedCount?: number;
   dailyActivityCount?: number;
   lastComplaintDay?: number;
+  rivalSomadStage?: number;
+  buDewiEpisode?: number;
+  kangUjangEpisode?: number;
+  celebratedChapters?: number[];
+  epilogueSeen?: boolean;
   lastEventDay?: number;
   seenMilestones?: string[];
   completedCharacterArcs?: NamedArcId[];
@@ -500,6 +505,7 @@ export interface InteractableInfo {
     | 'pet_cat'
     | 'pet_dog'
     | 'staff_npc'
+    | 'rival_somad'
     | 'street_npc'
     | 'banner_kos'
     | 'dispenser_galon'
