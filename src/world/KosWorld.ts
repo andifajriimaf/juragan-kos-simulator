@@ -406,6 +406,7 @@ export class KosWorld {
   private sunLight: THREE.DirectionalLight;
   private fillLight: THREE.DirectionalLight;
   private hemiLight: THREE.HemisphereLight;
+  private ambientLight: THREE.AmbientLight;
   private porchLights: THREE.PointLight[] = [];
   private mobileRoomLight: THREE.PointLight | null = null;
   private mobileBathLight: THREE.PointLight | null = null;
@@ -509,11 +510,14 @@ export class KosWorld {
     skyDome.renderOrder = -1;
     this.scene.add(skyDome);
 
-    // Grounded high-contrast realistic daylight (deep shadows under eaves/trees, crisp warm sunlight — no washed-out pastel!)
-    this.hemiLight = new THREE.HemisphereLight(0xcbe2f8, 0x5c4938, 0.45);
+    // Bright, pleasant stylized daylight & clear moonlit night (never pitch black on mobile/Android!)
+    this.ambientLight = new THREE.AmbientLight(0xeef4ff, 0.42);
+    this.scene.add(this.ambientLight);
+
+    this.hemiLight = new THREE.HemisphereLight(0xdbeeff, 0x9c8b78, 0.85);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xffe1bc, 1.55);
+    this.sunLight = new THREE.DirectionalLight(0xffe8cc, 2.05);
     this.sunLight.position.set(16, 24, 18);
     this.sunLight.castShadow = true;
     const isMobileGpu =
@@ -542,7 +546,7 @@ export class KosWorld {
     this.fillLight.position.set(-16, 14, -12);
     this.scene.add(this.fillLight);
 
-    this.streetLight = new THREE.PointLight(0xffcf77, 0, 14);
+    this.streetLight = new THREE.PointLight(0xffcf77, 0, 24, 1);
     this.streetLight.position.set(-6.5, 4.3, 7.2);
     this.scene.add(this.streetLight);
 
@@ -1718,7 +1722,7 @@ export class KosWorld {
       this.scene.add(lantern);
 
       if (!this.isMobileGpu || lx === 0) {
-        const pLight = new THREE.PointLight(0xffb85c, 0.0, this.isMobileGpu ? 16 : 12);
+        const pLight = new THREE.PointLight(0xffb85c, 0.0, this.isMobileGpu ? 20 : 18, 1);
         pLight.position.set(lx, 2.75, -1.6);
         this.scene.add(pLight);
         this.porchLights.push(pLight);
@@ -9850,43 +9854,50 @@ export class KosWorld {
   }
 
   private updateDayNightLighting(hour: number, isRaining = false) {
-    let sunIntensity = 1.85;
-    let hemiIntensity = 0.68;
+    let sunIntensity = 2.05;
+    let hemiIntensity = 0.88;
+    let ambientIntensity = 0.42;
     let nightLampIntensity = 0;
 
     if (hour >= 6 && hour < 9) {
       const t = (hour - 6) / 3;
       this.currentSky.copy(this.skyColorMorning).lerp(this.skyColorDay, t);
-      sunIntensity = 1.35 + t * 0.5;
-      hemiIntensity = 0.56 + t * 0.12;
+      sunIntensity = 1.55 + t * 0.5;
+      hemiIntensity = 0.74 + t * 0.14;
+      ambientIntensity = 0.42;
     } else if (hour >= 9 && hour < 16) {
       this.currentSky.copy(this.skyColorDay);
-      sunIntensity = 1.85;
-      hemiIntensity = 0.68;
+      sunIntensity = 2.05;
+      hemiIntensity = 0.88;
+      ambientIntensity = 0.42;
     } else if (hour >= 16 && hour < 19) {
       const t = (hour - 16) / 3;
       this.currentSky.copy(this.skyColorDay).lerp(this.skyColorEvening, t);
-      sunIntensity = 1.85 - t * 0.95;
-      hemiIntensity = 0.68 - t * 0.24;
-      nightLampIntensity = t * 1.65;
+      sunIntensity = 2.05 - t * 0.85;
+      hemiIntensity = 0.88 - t * 0.16;
+      ambientIntensity = 0.42 + t * 0.06;
+      nightLampIntensity = t * 4.2;
     } else if (hour >= 19 && hour < 21) {
       const t = (hour - 19) / 2;
       this.currentSky.copy(this.skyColorEvening).lerp(this.skyColorNight, t);
-      sunIntensity = 0.9 - t * 0.42;
-      hemiIntensity = 0.44 - t * 0.08;
-      nightLampIntensity = 1.65 + t * 0.75;
+      sunIntensity = 1.2 - t * 0.42;
+      hemiIntensity = 0.72 - t * 0.1;
+      ambientIntensity = 0.48 + t * 0.06;
+      nightLampIntensity = 4.2 + t * 2.3;
     } else {
       this.currentSky.copy(this.skyColorNight);
-      sunIntensity = 0.48;
-      hemiIntensity = 0.36;
-      nightLampIntensity = 2.4;
+      sunIntensity = 0.78;
+      hemiIntensity = 0.62;
+      ambientIntensity = 0.54;
+      nightLampIntensity = 6.5;
     }
 
     if (isRaining) {
-      this.currentSky.lerp(this.skyColorRain, 0.58);
-      sunIntensity *= 0.65;
-      hemiIntensity *= 0.92;
-      nightLampIntensity = Math.max(nightLampIntensity, 1.55);
+      this.currentSky.lerp(this.skyColorRain, 0.52);
+      sunIntensity *= 0.72;
+      hemiIntensity *= 0.94;
+      ambientIntensity = Math.max(ambientIntensity, 0.46);
+      nightLampIntensity = Math.max(nightLampIntensity, 3.6);
     }
 
     // Cozy warm amber window glow & glowing porch bulbs during rain, dusk, or night!
@@ -9906,8 +9917,8 @@ export class KosWorld {
     this.scene.background = this.currentSky;
     if (this.scene.fog instanceof THREE.Fog) {
       this.scene.fog.color.copy(this.currentSky);
-      this.scene.fog.near = this.isRaining ? 20 : 30;
-      this.scene.fog.far = this.isRaining ? 58 : 82;
+      this.scene.fog.near = this.isRaining ? 22 : 34;
+      this.scene.fog.far = this.isRaining ? 62 : 88;
     }
 
     const sunAngle = ((hour - 6) / 12) * Math.PI;
@@ -9918,7 +9929,9 @@ export class KosWorld {
     );
     this.sunLight.intensity = sunIntensity;
     this.hemiLight.intensity = hemiIntensity;
-    this.fillLight.intensity = nightLampIntensity > 1 ? 0.28 : 0.36;
+    this.ambientLight.intensity = ambientIntensity;
+    this.ambientLight.color.setHex(nightLampIntensity > 2.5 ? 0xb8cef5 : 0xeef4ff);
+    this.fillLight.intensity = nightLampIntensity > 2.5 ? 0.52 : 0.48;
 
     // Sync atmospheric sky dome gradient + sun halo with time of day & weather
     if (this.skyDomeMat) {

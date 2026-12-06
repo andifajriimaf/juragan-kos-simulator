@@ -2240,14 +2240,17 @@ body.on-title-screen #desktop-hints {
   max-height: 250px;
   border-radius: 14px;
   overflow: hidden;
-  background: #fef3c7;
+  background: linear-gradient(180deg, #fef9c3 0%, #fde68a 100%);
   margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .picker-img-wrap img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center top;
+  object-fit: contain;
+  object-position: center bottom;
   display: block;
 }
 .picker-card-title {
@@ -2302,22 +2305,27 @@ body.on-title-screen #desktop-hints {
   display: block;
 }
 @media (max-height: 540px) {
+  .creator-picker-card {
+    max-height: calc(100dvh - 14px);
+  }
   .picker-body {
     padding: 8px 14px 4px;
   }
   .picker-sub {
-    margin-bottom: 8px;
-    font-size: 12.5px;
+    margin-bottom: 6px;
+    font-size: 12px;
   }
   .picker-img-wrap {
-    max-height: 128px;
+    aspect-ratio: auto;
+    height: clamp(120px, 34dvh, 165px);
+    max-height: 165px;
     margin-bottom: 6px;
   }
   .picker-card {
     padding: 8px;
   }
   .picker-card-title {
-    font-size: 14.5px;
+    font-size: 14px;
   }
   .picker-card-desc {
     font-size: 11px;
