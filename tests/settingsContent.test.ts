@@ -1,0 +1,66 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { renderSettingsModalHtml, type SettingsContentInput } from '../src/ui/settingsContent.ts';
+
+function input(overrides: Partial<SettingsContentInput> = {}): SettingsContentInput {
+  return {
+    activeTab: 'audio',
+    audio: { master: 0.8, sfx: 0.5, bgm: 0.25, muted: false },
+    kosName: 'Kos Berkah',
+    cameraMode: 'isometric',
+    graphicsLite: false,
+    weather: 'clear',
+    branchCount: 1,
+    rating: 3.2,
+    hasLandUpgrade: false,
+    ...overrides,
+  };
+}
+
+test('all four tabs are always present and only the active one is highlighted', () => {
+  for (const tab of ['audio', 'kos', 'save', 'tes'] as const) {
+    const html = renderSettingsModalHtml(input({ activeTab: tab }));
+    assert.match(html, new RegExp(`class="settings-tab active" data-set-tab="${tab}"`));
+    for (const other of ['audio', 'kos', 'save', 'tes'] as const) {
+      if (other !== tab) assert.doesNotMatch(html, new RegExp(`class="settings-tab active" data-set-tab="${other}"`));
+    }
+  }
+});
+
+test('audio tab renders volume percentages and mute state', () => {
+  const html = renderSettingsModalHtml(input());
+  assert.match(html, /Volume Utama \(Master\)<\/span>\s*<span id="lbl-vol-master">80%/);
+  assert.match(html, /id="lbl-vol-sfx">50%/);
+  assert.match(html, /id="lbl-vol-bgm">25%/);
+  assert.match(html, /Suara: NYALA/);
+  assert.match(renderSettingsModalHtml(input({ audio: { ...input().audio, muted: true } })), /Suara: MATI/);
+});
+
+test('kos name is escaped before it reaches the input value', () => {
+  const html = renderSettingsModalHtml(input({ activeTab: 'kos', kosName: `Kos "Mawar" <script>` }));
+  assert.match(html, /value="Kos &quot;Mawar&quot; &lt;script&gt;"/);
+  assert.doesNotMatch(html, /<script>/);
+});
+
+test('camera, graphics and weather labels follow their state', () => {
+  const iso = renderSettingsModalHtml(input({ activeTab: 'kos' }));
+  assert.match(iso, /Kamera: Diorama Isometrik/);
+  assert.match(iso, /Grafis: Standar/);
+  assert.match(iso, /Cuaca: Cerah/);
+
+  const close = renderSettingsModalHtml(input({ activeTab: 'kos', cameraMode: 'third-person', graphicsLite: true, weather: 'rain' }));
+  assert.match(close, /Kamera: Third-Person Dekat/);
+  assert.match(close, /Grafis: Ringan/);
+  assert.match(close, /Hujan Deras/);
+
+  assert.match(renderSettingsModalHtml(input({ activeTab: 'kos', weather: 'snow' })), /Musim Salju/);
+});
+
+test('new branch button only unlocks with the land upgrade and 4.8 rating', () => {
+  const locked = renderSettingsModalHtml(input({ activeTab: 'save', hasLandUpgrade: true, rating: 4.7 }));
+  assert.match(locked, /id="btn-prestige-branch" class="btn-secondary"/);
+
+  const unlocked = renderSettingsModalHtml(input({ activeTab: 'save', hasLandUpgrade: true, rating: 4.8, branchCount: 2 }));
+  assert.match(unlocked, /id="btn-prestige-branch" class="btn-success"/);
+  assert.match(unlocked, /Buka Cabang #3/);
+});

@@ -77,6 +77,7 @@ import { JuraganPhoneUI, makeUniqueNpcAvatar } from './ui/JuraganPhoneUI';
 import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
 import { playCinematic } from './ui/cinematic';
 import { renderHelpModalHtml, type HelpTab } from './ui/helpContent';
+import { renderSettingsModalHtml, type SettingsTab } from './ui/settingsContent';
 import { runSelfTests, showSelfTestResults } from './selftest';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
@@ -4735,7 +4736,7 @@ class JuraganKosGame {
     });
   }
 
-  private settingsTab: 'audio' | 'kos' | 'save' | 'tes' = 'audio';
+  private settingsTab: SettingsTab = 'audio';
 
   private applyGraphicsPreset(lite: boolean, showToast = false) {
     this.graphicsLite = lite;
@@ -4758,130 +4759,30 @@ class JuraganKosGame {
     }
   }
 
-  private openSettingsModal(tab?: 'audio' | 'kos' | 'save' | 'tes') {
+  private openSettingsModal(tab?: SettingsTab) {
     if (tab) this.settingsTab = tab;
     const activeTab = this.settingsTab;
     const s = sfx.settings;
 
-    const tabsHtml = `
-      <div class="settings-tabs">
-        <button class="settings-tab ${activeTab === 'audio' ? 'active' : ''}" data-set-tab="audio">Audio</button>
-        <button class="settings-tab ${activeTab === 'kos' ? 'active' : ''}" data-set-tab="kos">Kos &amp; Kamera</button>
-        <button class="settings-tab ${activeTab === 'save' ? 'active' : ''}" data-set-tab="save">Save &amp; Panduan</button>
-        <button class="settings-tab ${activeTab === 'tes' ? 'active' : ''}" data-set-tab="tes">Mode Tes</button>
-      </div>
-    `;
-
-    let bodyHtml = '';
-    if (activeTab === 'audio') {
-      bodyHtml = `
-        <div class="shop-section-title">Volume &amp; Suara</div>
-        <div class="setting-row">
-          <div class="setting-top">
-            <span>Volume Utama (Master)</span>
-            <span id="lbl-vol-master">${Math.round(s.master * 100)}%</span>
-          </div>
-          <input id="rng-master" type="range" min="0" max="100" value="${Math.round(s.master * 100)}" />
-        </div>
-        <div class="setting-row">
-          <div class="setting-top">
-            <span>Efek Suara (SFX)</span>
-            <span id="lbl-vol-sfx">${Math.round(s.sfx * 100)}%</span>
-          </div>
-          <input id="rng-sfx" type="range" min="0" max="100" value="${Math.round(s.sfx * 100)}" />
-        </div>
-        <div class="setting-row">
-          <div class="setting-top">
-            <span>Musik Latar Santai (BGM)</span>
-            <span id="lbl-vol-bgm">${Math.round(s.bgm * 100)}%</span>
-          </div>
-          <input id="rng-bgm" type="range" min="0" max="100" value="${Math.round(s.bgm * 100)}" />
-        </div>
-        <div class="btn-row">
-          <button id="btn-toggle-mute" class="${s.muted ? 'btn-danger' : 'btn-secondary'}">
-            ${s.muted ? 'Suara: MATI (Klik Nyalakan)' : 'Suara: NYALA (Klik Bisu)'}
-          </button>
-          <button id="btn-test-sfx" class="btn-success">Tes Suara</button>
-        </div>
-      `;
-    } else if (activeTab === 'kos') {
-      bodyHtml = `
-        <div class="shop-section-title">Identitas Kos &amp; Karakter</div>
-        <div class="setting-row" style="margin-bottom:8px;">
-          <div class="setting-top"><span>Nama Kos (Papan Depan &amp; Fasad)</span></div>
-          <div style="display:flex; gap:8px; margin-top:6px;">
-            <input id="inp-kos-name" type="text" maxlength="18" value="${this.escHtml(this.state.kosName || 'Kos Berkah')}" style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid #d6d3d1; font-weight:600;" />
-            <button id="btn-save-kos-name" class="btn-primary">Simpan</button>
-          </div>
-        </div>
-        <div class="btn-row" style="margin-bottom:10px;">
-          <button id="btn-edit-char" class="btn-primary">Ubah Karakter Juragan</button>
-        </div>
-
-        <div class="shop-section-title">Tampilan Kamera, Grafis &amp; Cuaca</div>
-        <div class="btn-row">
-          <button id="btn-set-cam" class="btn-secondary">
-            Kamera: ${this.controls.cameraMode === 'isometric' ? 'Diorama Isometrik' : 'Third-Person Dekat'}
-          </button>
-          <button id="btn-toggle-gfx" class="${this.graphicsLite ? 'btn-primary' : 'btn-secondary'}">
-            Grafis: ${this.graphicsLite ? 'Ringan (Hemat HP/Android)' : 'Standar (Penuh)'}
-          </button>
-        </div>
-        <div class="btn-row" style="margin-top:8px;">
-          <button id="btn-toggle-weather" class="${this.state.weather === 'rain' || this.state.weather === 'snow' ? 'btn-primary' : 'btn-secondary'}">
-            Cuaca: ${this.state.weather === 'rain' ? 'Hujan Deras (Ganti Salju)' : this.state.weather === 'snow' ? 'Musim Salju (Ganti Cerah)' : 'Cerah (Tes Hujan/Salju)'}
-          </button>
-          <button id="btn-photo-mode" class="btn-secondary">Mode Foto Estetik</button>
-        </div>
-      `;
-    } else if (activeTab === 'save') {
-      bodyHtml = `
-        <div class="shop-section-title">Panduan Bermain</div>
-        <div class="btn-row" style="margin-bottom:10px;">
-          <button id="btn-open-help" class="btn-secondary">Panduan Main</button>
-          <button id="btn-replay-tour" class="btn-primary">Tur Panduan HUD (4 Langkah)</button>
-        </div>
-
-        <div class="shop-section-title">Backup &amp; Data Save</div>
-        <div class="btn-row" style="margin-bottom:6px;">
-          <button id="btn-download-save-json" class="btn-primary">Unduh File Save (.json)</button>
-          <button id="btn-upload-save-json" class="btn-secondary">Muat File (.json)</button>
-        </div>
-        <div class="btn-row" style="margin-bottom:10px;">
-          <button id="btn-export-save" class="btn-secondary">Salin Teks Save</button>
-          <button id="btn-import-save" class="btn-secondary">Tempel Teks Save</button>
-        </div>
-
-        <div class="shop-section-title">Cabang Baru (Prestige · Cabang #${this.state.branchCount ?? 1})</div>
-        <div class="btn-row" style="margin-bottom:10px;">
-          <button id="btn-prestige-branch" class="${this.state.upgrades.lahan_baru && this.state.rating >= 4.8 ? 'btn-success' : 'btn-secondary'}">
-            ${this.state.upgrades.lahan_baru && this.state.rating >= 4.8 ? `Buka Cabang #${(this.state.branchCount ?? 1) + 1} (+25% Sewa Permanen!)` : 'Buka Cabang Baru (Syarat: Blok B & Rating 4.8)'}
-          </button>
-        </div>
-
-        <div class="shop-section-title">Zona Bahaya</div>
-        <div class="btn-row">
-          <button id="btn-reset-in-menu" class="btn-danger">Reset Game ke Hari 1</button>
-        </div>
-      `;
-    } else {
-      bodyHtml = `
-        <div class="shop-section-title">Mode Tes / Sandbox</div>
-        <div class="dialog-bubble" style="margin-bottom:10px; font-size:13px;">
-          Buka instan semua upgrade (Fasad Mewah, Taman Air Mancur, Lantai 2, Blok B &amp; Lantai 2 Blok B, furnitur lengkap, saldo Rp 50jt, &amp; Rating 5.0) untuk mengetes fitur game dengan cepat.
-        </div>
-        <div class="btn-row">
-          <button id="btn-unlock-all" class="btn-success">Mode Tes: Buka Semua Fitur</button>
-        </div>
-      `;
-    }
-
-    this.openModal('Pengaturan', `${tabsHtml}${bodyHtml}`);
+    this.openModal(
+      'Pengaturan',
+      renderSettingsModalHtml({
+        activeTab,
+        audio: { master: s.master, sfx: s.sfx, bgm: s.bgm, muted: s.muted },
+        kosName: this.state.kosName || 'Kos Berkah',
+        cameraMode: this.controls.cameraMode,
+        graphicsLite: this.graphicsLite,
+        weather: this.state.weather,
+        branchCount: this.state.branchCount ?? 1,
+        rating: this.state.rating,
+        hasLandUpgrade: Boolean(this.state.upgrades.lahan_baru),
+      })
+    );
 
     this.elModalBody.querySelectorAll<HTMLButtonElement>('[data-set-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         sfx.playClick();
-        this.openSettingsModal(btn.dataset.setTab as 'audio' | 'kos' | 'save' | 'tes');
+        this.openSettingsModal(btn.dataset.setTab as SettingsTab);
       });
     });
 
