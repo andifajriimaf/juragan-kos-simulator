@@ -127,6 +127,11 @@ class JuraganKosGame {
   private introWalkActive = false;
   private firstProspectScheduled = false;
   private elapsed = 0;
+  // Adaptive render quality: lower the pixel ratio when actual GPU frame time stays over budget.
+  private basePixelRatio = 1;
+  private dynQualityScale = 1;
+  private renderCostAccum = 0;
+  private renderCostSamples = 0;
 
   // DOM refs
   private elMoney = document.getElementById('hud-money-val')!;
@@ -641,7 +646,8 @@ class JuraganKosGame {
       return Math.min(window.devicePixelRatio, isLargeTablet ? 1.35 : 1.5);
     };
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(calcPixelRatio(window.innerWidth, window.innerHeight));
+    this.basePixelRatio = calcPixelRatio(window.innerWidth, window.innerHeight);
+    this.renderer.setPixelRatio(this.basePixelRatio * this.dynQualityScale);
     // Disable heavy real-time shadow pass on mobile to keep sharp 1.5x+AA resolution cool & stutter-free;
     // PC keeps full real-time soft shadows!
     this.renderer.shadowMap.enabled = !this.isMobileDevice;
@@ -790,7 +796,7 @@ class JuraganKosGame {
       }
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
-      this.renderer.setPixelRatio(calcPixelRatio(w, h));
+      this.renderer.setPixelRatio((this.basePixelRatio = calcPixelRatio(w, h)) * this.dynQualityScale);
       this.renderer.setSize(w, h, false);
       this.renderer.domElement.style.width = '100%';
       this.renderer.domElement.style.height = '100%';
@@ -10237,8 +10243,29 @@ class JuraganKosGame {
     if (!this.isMobileDevice && this.world.consumeShadowDirty()) {
       this.renderer.shadowMap.needsUpdate = true;
     }
+    const renderStart = performance.now();
     this.renderer.render(this.scene(), this.camera);
+    this.sampleRenderCost(performance.now() - renderStart);
   };
+
+  /**
+   * Adaptive quality: if the average cost of drawing a frame stays above the device budget,
+   * lower the pixel ratio in steps (never below 70%) instead of letting the game lag.
+   */
+  private sampleRenderCost(ms: number) {
+    if (!this.started) return;
+    this.renderCostAccum += ms;
+    this.renderCostSamples++;
+    if (this.renderCostSamples < 120) return;
+    const avg = this.renderCostAccum / this.renderCostSamples;
+    this.renderCostAccum = 0;
+    this.renderCostSamples = 0;
+    const budgetMs = this.isMobileDevice ? 20 : 11;
+    if (avg > budgetMs && this.dynQualityScale > 0.7) {
+      this.dynQualityScale = Math.max(0.7, this.dynQualityScale - 0.15);
+      this.renderer.setPixelRatio(this.basePixelRatio * this.dynQualityScale);
+    }
+  }
 
   private passedDoors = new Set<string>();
   private greetedStreetNpcIds = new Set<string>();
