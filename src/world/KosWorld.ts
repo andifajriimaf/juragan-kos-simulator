@@ -7939,9 +7939,33 @@ export class KosWorld {
       { name: 'Nadia', role: 'Mahasiswi Sekitar', gender: 'female', shirt: 0xf59e0b, x: -6, laneZ: 16.47, dir: 1, speed: 1.35, glb: './models/smooth/gadis-hijab.glb', glbHeight: 1.62 },
       { name: 'Mas Raka', role: 'Karyawan Kantor', gender: 'male', shirt: 0x10b981, x: 12, laneZ: 16.47, dir: -1, speed: 1.3, glb: './models/smooth/karyawan.glb', glbHeight: 1.7 },
     ];
-    // Pedestrians are decoration: let the core scene become playable before
-    // fetching their heavy GLB models.
-    window.setTimeout(() => walkerSpecs.forEach((w, idx) => {
+    const mountWalker = (rig: AnimatedFbxCharacter, w: (typeof walkerSpecs)[number], idx: number) => {
+      rig.group.position.set(w.x, 0.12, w.laneZ);
+      rig.group.rotation.y = w.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
+      rig.setWalking(true);
+      tagInteractable(rig.group, {
+        id: `street_npc_${idx}`,
+        kind: 'street_npc',
+        label: `Ngobrol dengan ${w.name} (${w.role})`,
+        npcName: w.name,
+        npcRole: w.role,
+      });
+      const umbrellaColors = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981];
+      const umbrellaColor = umbrellaColors[idx % umbrellaColors.length];
+      rig.setUmbrella(this.isRaining, umbrellaColor);
+      this.scene.add(rig.group);
+      this.interactables.push(rig.group);
+      this.streetWalkers.push({
+        id: `street_npc_${idx}`,
+        rig,
+        umbrellaColor,
+        speed: w.speed,
+        dir: w.dir,
+        laneZ: w.laneZ,
+        zOffset: 0,
+      });
+    };
+    const spawnWalker = (w: (typeof walkerSpecs)[number], idx: number, useGlb = true) => {
       quaterniusChars
         .createAsync({
           gender: w.gender,
@@ -7953,37 +7977,17 @@ export class KosWorld {
           hairColor: 0x1c1917,
           shirtColor: w.shirt,
           pantsColor: 0x334155,
-          customGlbUrl: w.glb,
-          customGlbHeight: w.glbHeight,
+          ...(useGlb ? { customGlbUrl: w.glb, customGlbHeight: w.glbHeight } : {}),
         })
-        .then((rig) => {
-          rig.group.position.set(w.x, 0.12, w.laneZ);
-          rig.group.rotation.y = w.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
-          rig.setWalking(true);
-          tagInteractable(rig.group, {
-            id: `street_npc_${idx}`,
-            kind: 'street_npc',
-            label: `Ngobrol dengan ${w.name} (${w.role})`,
-            npcName: w.name,
-            npcRole: w.role,
-          });
-          const umbrellaColors = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981];
-          const umbrellaColor = umbrellaColors[idx % umbrellaColors.length];
-          rig.setUmbrella(this.isRaining, umbrellaColor);
-          this.scene.add(rig.group);
-          this.interactables.push(rig.group);
-          this.streetWalkers.push({
-            id: `street_npc_${idx}`,
-            rig,
-            umbrellaColor,
-            speed: w.speed,
-            dir: w.dir,
-            laneZ: w.laneZ,
-            zOffset: 0,
-          });
-        })
-        .catch(() => {});
-    }), 2500);
+        .then((rig) => mountWalker(rig, w, idx))
+        .catch(() => {
+          if (!useGlb) return;
+          // A missing/broken GLB must never make the NPC disappear silently.
+          console.warn(`Model untuk ${w.name} gagal dimuat, memakai karakter cadangan.`);
+          spawnWalker(w, idx, false);
+        });
+    };
+    window.setTimeout(() => walkerSpecs.forEach((w, idx) => spawnWalker(w, idx)), 2500);
   }
 
   /** Zero-allocation combined collider fill for PlayerControls.update() (avoids per-frame array/object GC churn). */
