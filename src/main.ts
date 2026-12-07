@@ -1386,7 +1386,7 @@ class JuraganKosGame {
     const others = occupied.filter((x) => x.idx !== a.idx);
     const b = others[Math.floor(Math.random() * others.length)];
     const templates: Array<{
-      kind: 'musik_malam' | 'rebutan_kamar_mandi' | 'jemuran_hilang' | 'masak_bareng';
+      kind: 'musik_malam' | 'parkir_motor' | 'jemuran_hilang' | 'masak_bareng';
       title: string;
       desc: string;
     }> = [
@@ -1396,9 +1396,9 @@ class JuraganKosGame {
         desc: `${a.r.tenant!.name} (Kamar ${a.r.id}) menyetel musik terlalu kencang sampai ${b.r.tenant!.name} tidak bisa tidur!`,
       },
       {
-        kind: 'rebutan_kamar_mandi',
-        title: 'Antre Panjang Kamar Mandi',
-        desc: `${a.r.tenant!.name} & ${b.r.tenant!.name} cekcok soal jadwal pemakaian kamar mandi pagi!`,
+        kind: 'parkir_motor',
+        title: 'Parkir Motor Saling Menghalangi',
+        desc: `${a.r.tenant!.name} & ${b.r.tenant!.name} cekcok soal posisi parkir motor di halaman kos yang saling menghalangi!`,
       },
       {
         kind: 'jemuran_hilang',
@@ -3590,7 +3590,8 @@ class JuraganKosGame {
         const greeting = lines[Math.floor(Math.random() * lines.length)];
         const hasReadyRoom = this.state.rooms.some((r) => !r.tenant && roomHasBed(r));
         const streetChores = this.ensureDailyChores();
-        const canHelpToday = (streetChores.streetHelpCount ?? 0) < 3;
+        const helpedIds = streetChores.helpedStreetNpcIds ?? [];
+        const canHelpToday = !helpedIds.includes(target.id) && (streetChores.streetHelpCount ?? 0) < 3;
         const canStreetDeal = !streetChores.streetDealUsed;
         const dealItem = FURNITURE_CATALOG[this.state.day % FURNITURE_CATALOG.length];
         const dealPrice = Math.round((dealItem.price * 0.7) / 5000) * 5000;
@@ -3665,6 +3666,12 @@ class JuraganKosGame {
                         this.toast('Energi kurang! Ngopi (☕) atau duduk sebentar di kursi taman dulu.', 'warn');
                         return;
                       }
+                      streetChores.helpedStreetNpcIds ??= [];
+                      if (streetChores.helpedStreetNpcIds.includes(target.id)) {
+                        this.closeModal();
+                        return;
+                      }
+                      streetChores.helpedStreetNpcIds.push(target.id);
                       streetChores.streetHelpCount = (streetChores.streetHelpCount ?? 0) + 1;
                       this.streetHelpDay = this.state.day;
                       this.streetHelpCount = streetChores.streetHelpCount;
@@ -9623,17 +9630,17 @@ class JuraganKosGame {
         choices: [
           {
             label: 'Tolak tegas! Kosan ini bakal lebih besar dari Kos Melati!',
-            sublabel: 'Tunjukkan tekadmu (+0,08★ Rating)',
+            sublabel: 'Tunjukkan tekadmu menghadapi rival',
             tone: 'primary',
             onSelect: () =>
-              finishStage(1, 0.08, 0, 'Juragan Somad pergi sambil mendengus! Rating naik +0,08★.'),
+              finishStage(1, 0, 0, 'Juragan Somad pergi sambil mendengus! Persaingan resmi dimulai.'),
           },
           {
             label: 'Senyumin aja: "Doain aja ya Pak, rezeki nggak ketukar."',
-            sublabel: 'Anak kos yang dengar jadi makin respek (+4% kepuasan semua penghuni)',
+            sublabel: 'Tanggapi dengan santai & ramah (+4% kepuasan penghuni)',
             tone: 'success',
             onSelect: () =>
-              finishStage(1, 0.04, 4, 'Sikap tenangnya bikin anak kos makin hormat! (+4% kepuasan & +0,04★ Rating)'),
+              finishStage(1, 0, 4, 'Sikap tenangnya bikin anak kos makin hormat! (+4% kepuasan penghuni)'),
           },
         ],
       });
@@ -9649,17 +9656,17 @@ class JuraganKosGame {
         choices: [
           {
             label: 'Fokus jaga kualitas & kenyamanan kamar kami!',
-            sublabel: 'Tidak ikut perang harga (+0,10★ Rating)',
+            sublabel: 'Tidak ikut perang harga',
             tone: 'primary',
             onSelect: () =>
-              finishStage(2, 0.1, 2, 'Kualitas bicara! Reputasi kosmu makin kokoh (+0,10★ Rating).'),
+              finishStage(2, 0, 2, 'Kualitas bicara! Kamu tetap fokus menjaga kenyamanan kos.'),
           },
           {
             label: 'Traktir ngopi bareng anak kos biar makin kompak!',
             sublabel: 'Pererat suasana kekeluargaan (+8% kepuasan semua penghuni)',
             tone: 'success',
             onSelect: () =>
-              finishStage(2, 0.05, 8, 'Anak kos makin betah & solid mendukung kosmu! (+8% kepuasan)'),
+              finishStage(2, 0, 8, 'Anak kos makin betah & solid mendukung kosmu! (+8% kepuasan)'),
           },
         ],
       });
@@ -9674,10 +9681,10 @@ class JuraganKosGame {
       choices: [
         {
           label: 'Tentu Pak Somad! Mari sama-sama majuin lingkungan sini!',
-          sublabel: 'Rivalitas berakhir damai · +0,15★ Rating & +6% kepuasan penghuni',
+          sublabel: 'Rivalitas berakhir damai · +6% kepuasan penghuni',
           tone: 'success',
           onSelect: () =>
-            finishStage(3, 0.15, 6, 'Juragan Somad resmi mengakui kehebatanmu! Rivalitas berakhir penuh hormat (+0,15★ Rating).'),
+            finishStage(3, 0, 6, 'Juragan Somad resmi mengakui kehebatanmu! Rivalitas berakhir penuh hormat.'),
         },
       ],
     });
