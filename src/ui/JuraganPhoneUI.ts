@@ -154,6 +154,7 @@ export class JuraganPhoneUI {
   private renovasiFilter: 'all' | 'fasad' | 'ekspansi' | 'fasilitas' | 'staf' = 'all';
   private shopRoomIdx = 0;
   private showPhoneGuide = false;
+  private showShopGuide = false;
   private showInstallmentForm = false;
   private phoneTheme: 'daylight' | 'glass' | 'superapp' = 'daylight';
   private deviceEl: HTMLElement | null = null;
@@ -1496,7 +1497,7 @@ export class JuraganPhoneUI {
       .map(
         (r, i) => `
           <button class="phone-room-pill ${i === this.shopRoomIdx ? 'active' : ''}" data-shop-room="${i}">
-            K.${r.id}
+            <span class="room-pill-dot ${r.tenant ? 'occ' : 'empty'}"></span>K.${r.id}
           </button>
         `
       )
@@ -1522,6 +1523,22 @@ export class JuraganPhoneUI {
     const decorIds: FurnitureType[] = ['karpet', 'tanaman', 'poster'];
     const furnIds: FurnitureType[] = ['kasur', 'kasur_mewah', 'kipas', 'meja', 'meja_bagus', 'lemari', 'ac'];
 
+    const furnIcons: Record<FurnitureType, string> = {
+      kasur: '🛏️',
+      kasur_mewah: '🛌',
+      kipas: '🌀',
+      meja: '🪑',
+      meja_bagus: '💻',
+      lemari: '🚪',
+      ac: '❄️',
+      kloset: '🚽',
+      shower: '🚿',
+      wastafel: '🚰',
+      karpet: '🧶',
+      tanaman: '🪴',
+      poster: '🖼️',
+    };
+
     const renderCatalogCards = (ids: FurnitureType[]) => {
       const items = FURNITURE_CATALOG.filter((c) => ids.includes(c.id));
       return `
@@ -1533,7 +1550,7 @@ export class JuraganPhoneUI {
               const canBuy = !installed && st.money >= item.price;
               let btnHtml = '';
               if (installed) {
-                btnHtml = `<button class="phone-shop-btn done" disabled>Terpasang</button>`;
+                btnHtml = `<button class="phone-shop-btn done" disabled>✓ Terpasang</button>`;
               } else if (stock > 0) {
                 btnHtml = `<button class="phone-shop-btn stock" data-shop-stock="${item.id}">Pasang (${stock})</button>`;
               } else {
@@ -1541,8 +1558,11 @@ export class JuraganPhoneUI {
               }
               return `
                 <div class="phone-shop-card ${installed ? 'installed' : ''}">
+                  <div class="phone-shop-card-top">
+                    <span class="phone-shop-card-ico" aria-hidden="true">${furnIcons[item.id] || '📦'}</span>
+                    <span class="phone-shop-card-meta">+${formatRp(item.rentBonus * 4)}/bln</span>
+                  </div>
                   <div class="phone-shop-card-name">${item.name}</div>
-                  <div class="phone-shop-card-meta">+${formatRp(item.rentBonus * 4)}/bln</div>
                   ${btnHtml}
                 </div>
               `;
@@ -1762,18 +1782,16 @@ export class JuraganPhoneUI {
       bodyHtml = `${bizCard}${filterBar}${extPaintHtml}<div class="phone-shop-grid">${upgCards}${specialCards}</div>`;
     }
 
-    const shopGuideSeen =
-      typeof localStorage !== 'undefined' && localStorage.getItem('juragan_kos_shop_guide_v1') === '1';
-    const shopGuideHtml = !shopGuideSeen
+    const shopGuideHtml = this.showShopGuide
       ? `
-        <div class="phone-guide-card" style="margin-bottom:8px;">
+        <div class="phone-guide-card shop-guide-card">
           <h4>Panduan Toko Online</h4>
           <ul class="phone-guide-list">
-            <li><b>1. Pilih Kamar:</b> Ketuk <b>K.101 / K.102 / K.103</b> di atas (K.102 &amp; K.103 butuh Kasur dulu biar bisa dihuni).</li>
-            <li><b>2. Beli &amp; Langsung Pasang:</b> Ketuk tombol harga pada furnitur/cat — barang otomatis terpasang di kamar yang dipilih!</li>
-            <li><b>3. Tab Renovasi:</b> Beli upgrade murah awal (Rak Sepatu, Dispenser Galon, Jemuran) sampai Lantai 2 &amp; Blok B.</li>
+            <li><b>1. Pilih Kamar:</b> Ketuk <b>K.101 / K.102 / K.103</b> di atas (kamar kosong butuh Kasur dulu biar bisa dihuni).</li>
+            <li><b>2. Beli &amp; Langsung Pasang:</b> Ketuk tombol harga — barang otomatis terpasang di kamar terpilih!</li>
+            <li><b>3. Tab Renovasi:</b> Beli upgrade fasilitas, peliharaan, staf, sampai Lantai 2 &amp; Blok B.</li>
           </ul>
-          <button type="button" class="phone-btn-primary" id="btn-dismiss-shop-guide" style="margin-top:6px;">Mengerti ✓</button>
+          <button type="button" class="phone-guide-btn" id="btn-dismiss-shop-guide">Tutup Panduan</button>
         </div>
       `
       : '';
@@ -1783,15 +1801,16 @@ export class JuraganPhoneUI {
         <button id="phone-go-home" class="phone-back-btn">←</button>
         <div style="flex:1; min-width:0;">
           <div class="wa-chat-name">Toko Online</div>
-          <div class="wa-chat-sub">Saldo: ${formatRp(st.money)}</div>
         </div>
+        <div class="shop-bal-pill">${formatRp(st.money)}</div>
+        <button id="btn-toggle-shop-guide" class="phone-back-btn shop-help-btn" title="Panduan Toko">?</button>
       </div>
       <div class="phone-shop-tabs">${tabsHtml}</div>
       ${
         this.shopCategory !== 'renovasi'
           ? `
             <div class="phone-room-bar">
-              <span class="phone-room-bar-lbl">Pasang ke:</span>
+              <span class="phone-room-bar-lbl">Kamar:</span>
               <div class="phone-room-pills">${roomPills}</div>
             </div>
           `
@@ -1803,13 +1822,14 @@ export class JuraganPhoneUI {
       </div>
     `;
 
+    document.getElementById('btn-toggle-shop-guide')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.showShopGuide = !this.showShopGuide;
+      this.render();
+    });
     document.getElementById('btn-dismiss-shop-guide')?.addEventListener('click', () => {
       sfx.playClick();
-      try {
-        localStorage.setItem('juragan_kos_shop_guide_v1', '1');
-      } catch {
-        // ignore
-      }
+      this.showShopGuide = false;
       this.render();
     });
 
