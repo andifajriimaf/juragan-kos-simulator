@@ -23,6 +23,7 @@ import { backupCurrentSave, SAVE_BACKUP_KEYS } from './game/saveBackup';
 import { decodeSaveCode, encodeSaveCode, isValidSaveState } from './game/saveCode';
 import { getWarungOrderSpec } from './game/warungOrders';
 import { createRandomComplaintForRoom } from './game/complaints';
+import { applySatisfactionChange, shouldWarnMoveOut } from './game/tenantRules';
 import {
   computeRoomRent,
   evaluateTenantRoomMatch,
@@ -1429,10 +1430,9 @@ class JuraganKosGame {
   }
 
   private adjustTenantSatisfaction(t: NonNullable<RoomState['tenant']>, delta: number) {
-    const cur = t.satisfaction ?? 74;
-    const next = Math.max(0, Math.min(100, Math.round(cur + delta)));
-    t.lastSatisfactionDelta = (t.lastSatisfactionDelta ?? 0) + (next - cur);
-    t.satisfaction = next;
+    const { satisfaction, applied } = applySatisfactionChange(t.satisfaction, delta);
+    t.lastSatisfactionDelta = (t.lastSatisfactionDelta ?? 0) + applied;
+    t.satisfaction = satisfaction;
   }
 
   private clampRating(
@@ -7990,10 +7990,16 @@ class JuraganKosGame {
       // Kos Melati rivalry / low-rating move-out threat (1.5-2.4★ or losing to Kos Melati)
       const tierNow = getRatingTierInfo(this.state.rating);
       if (
-        !this.state.testMode &&
-        (tierNow.id === 'crisis' || (rival.kosMelatiActive && !rival.isWinning && this.state.rating < rival.rivalRating)) &&
-        this.state.day % 7 === 3 &&
-        (t.satisfaction ?? 74) < 65
+        shouldWarnMoveOut({
+          testMode: Boolean(this.state.testMode),
+          tierId: tierNow.id,
+          rivalActive: rival.kosMelatiActive,
+          rivalWinning: rival.isWinning,
+          rating: this.state.rating,
+          rivalRating: rival.rivalRating,
+          day: this.state.day,
+          satisfaction: t.satisfaction,
+        })
       ) {
         this.pushWaSimple(
           rIdx,
