@@ -13,6 +13,14 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules/three')) return 'three';
+          if (
+            id.includes('/src/story.ts') ||
+            id.includes('/src/data.ts') ||
+            id.includes('/src/economyConfig.ts')
+          ) {
+            return 'game-content';
+          }
+          if (id.includes('/src/ui/JuraganPhoneUI.ts')) return 'phone-ui';
         },
       },
     },

@@ -4583,3 +4583,58 @@ body.auto-landscape-rotated > #hud-alerts {
   padding: 8px;
   box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
 }
+
+/* ── Floating 3D Feedback Popups (+Rp, +★, +⚡) ──────────── */
+#float-feedback-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 48;
+  overflow: hidden;
+}
+body.on-title-screen #float-feedback-layer,
+body.photo-mode #float-feedback-layer { display: none !important; }
+.float-pop {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translate3d(-50%, 0, 0);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.34);
+  will-change: transform, opacity;
+  animation: floatPopRise 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.float-pop.cash {
+  background: linear-gradient(135deg, #15803d, #22c55e);
+  color: #fff;
+  border: 1px solid rgba(187, 247, 208, 0.7);
+}
+.float-pop.rating {
+  background: linear-gradient(135deg, #d97706, #f59e0b);
+  color: #fff;
+  border: 1px solid rgba(254, 240, 138, 0.75);
+}
+.float-pop.energy {
+  background: linear-gradient(135deg, #0284c7, #38bdf8);
+  color: #fff;
+  border: 1px solid rgba(186, 230, 253, 0.75);
+}
+@keyframes floatPopRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 10px, 0) scale(0.86);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(-50%, -6px, 0) scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -56px, 0) scale(0.96);
+  }
+}

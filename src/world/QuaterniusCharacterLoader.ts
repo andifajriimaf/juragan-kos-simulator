@@ -11,6 +11,55 @@ import {
 const batikTexLoader = new THREE.TextureLoader();
 let cachedIbuKosBatikTex: THREE.Texture | null = null;
 let cachedIbuKosFaceTex: THREE.Texture | null = null;
+
+// Shared lightweight radial contact shadow (1 texture + 1 geometry + 1 material for all characters/vehicles)
+let sharedContactShadowGeo: THREE.PlaneGeometry | null = null;
+let sharedContactShadowMat: THREE.MeshBasicMaterial | null = null;
+
+export function attachContactShadow(
+  parent: THREE.Object3D,
+  radiusX = 0.44,
+  radiusZ = 0.44,
+  yOffset = 0.022
+): THREE.Mesh {
+  if (!sharedContactShadowGeo) {
+    sharedContactShadowGeo = new THREE.PlaneGeometry(2, 2);
+    sharedContactShadowGeo.rotateX(-Math.PI / 2);
+  }
+  if (!sharedContactShadowMat) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const grad = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+      grad.addColorStop(0, 'rgba(15, 23, 42, 0.56)');
+      grad.addColorStop(0.55, 'rgba(15, 23, 42, 0.24)');
+      grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 64);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    sharedContactShadowMat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.78,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+  }
+  const mesh = new THREE.Mesh(sharedContactShadowGeo, sharedContactShadowMat);
+  mesh.name = '__contactShadow';
+  mesh.scale.set(radiusX, 1, radiusZ);
+  mesh.position.set(0, yOffset, 0);
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.renderOrder = 1;
+  parent.add(mesh);
+  return mesh;
+}
 function getIbuKosBatikTexture(): THREE.Texture {
   if (!cachedIbuKosBatikTex) {
     cachedIbuKosBatikTex = batikTexLoader.load('./textures/ibu_kos_batik_swatch.jpg');
@@ -1202,32 +1251,34 @@ class QuaterniusCharacterManager {
   }
 
   public async createAsync(opts: QuaterniusCharOptions): Promise<AnimatedFbxCharacter> {
+    let ch: AnimatedFbxCharacter;
     if (opts.customGlbUrl) {
       const bundle = await this.loadRiggedGlb(opts.customGlbUrl);
-      return this.createRiggedGlbNpc(bundle, opts.customGlbHeight ?? 1.66);
-    }
-    if (opts.isOjol) {
+      ch = this.createRiggedGlbNpc(bundle, opts.customGlbHeight ?? 1.66);
+    } else if (opts.isOjol) {
       const ojolBundle = await this.loadOjol();
-      return this.createRiggedGlbNpc(ojolBundle, 1.68);
-    }
-    if (opts.isPakRw) {
+      ch = this.createRiggedGlbNpc(ojolBundle, 1.68);
+    } else if (opts.isPakRw) {
       const pakRwBundle = await this.loadPakRw();
-      return this.createPakRw(pakRwBundle, opts);
-    }
-    if (opts.isBapakKos) {
+      ch = this.createPakRw(pakRwBundle, opts);
+    } else if (opts.isBapakKos) {
       const pakBudiBundle = await this.loadRiggedGlb('./models/pak-budi-3d.glb?v=2');
-      return this.createRiggedGlbNpc(pakBudiBundle, 1.68);
-    }
-    if (opts.isIbuKos) {
+      ch = this.createRiggedGlbNpc(pakBudiBundle, 1.68);
+    } else if (opts.isIbuKos) {
       const ibuBundle = await this.loadRiggedGlb('./models/ibu_kos.glb');
-      return this.createRiggedGlbNpc(ibuBundle, 1.62);
+      ch = this.createRiggedGlbNpc(ibuBundle, 1.62);
+    } else {
+      const key = this.getKey(opts.gender, opts.outfitStyle);
+      const [source, clips] = await Promise.all([
+        this.loadModel(key),
+        this.loadSharedAnimations(),
+      ]);
+      ch = this.instantiate(source, clips, opts);
     }
-    const key = this.getKey(opts.gender, opts.outfitStyle);
-    const [source, clips] = await Promise.all([
-      this.loadModel(key),
-      this.loadSharedAnimations(),
-    ]);
-    return this.instantiate(source, clips, opts);
+    if (!ch.group.getObjectByName('__contactShadow')) {
+      attachContactShadow(ch.group, 0.42, 0.42, 0.022);
+    }
+    return ch;
   }
 
   private instantiate(

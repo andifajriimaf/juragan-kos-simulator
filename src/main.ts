@@ -25,6 +25,7 @@ import { getWarungOrderSpec } from './game/warungOrders';
 import { createRandomComplaintForRoom } from './game/complaints';
 import { applySatisfactionChange, shouldWarnMoveOut } from './game/tenantRules';
 import { describeJuraganLevel } from './game/progression';
+import { clampCustomRentDelta, computeEffectiveRoomRent, computeHudAlerts } from './game/roomRent';
 import {
   computeRoomRent,
   evaluateTenantRoomMatch,
@@ -159,6 +160,8 @@ class JuraganKosGame {
   private elSleepBtn = document.getElementById('btn-sleep');
   private elSleepFade = document.getElementById('sleep-fade-overlay');
   private elSleepFadeLabel = document.getElementById('sleep-fade-label');
+  private elFloatLayer = document.getElementById('float-feedback-layer');
+  private readonly _floatProj = new THREE.Vector3();
 
   // Cached HUD values & reusable buffers to eliminate per-frame DOM thrashing & GC churn
   private hudCache = {
@@ -1423,7 +1426,39 @@ class JuraganKosGame {
     delta: number,
     source: 'routine' | 'upgrade' | 'story' | 'cleanliness' | 'satisfaction' = 'routine'
   ) {
+    const prev = this.state.rating;
     this.state.rating = applyRatingDelta(this.state.rating, delta, source);
+    const applied = +(this.state.rating - prev).toFixed(2);
+    if (applied >= 0.05 && this.started) {
+      this.spawnFloatingFeedback(`+${applied.toFixed(2).replace(/0$/, '')}★`, 'rating');
+    }
+  }
+
+  private spawnFloatingFeedback(text: string, kind: 'cash' | 'rating' | 'energy' = 'cash') {
+    const layer = this.elFloatLayer;
+    if (!layer || !this.started) return;
+    if (layer.childElementCount >= 6) {
+      layer.firstElementChild?.remove();
+    }
+    const el = document.createElement('div');
+    el.className = `float-pop ${kind}`;
+    el.textContent = text;
+    // Project player head into viewport when camera is ready; otherwise center-top
+    let xPct = 50 + (Math.random() - 0.5) * 10;
+    let yPct = 40;
+    if (this.camera && this.world?.playerRoot) {
+      this._floatProj.copy(this.world.playerRoot.position);
+      this._floatProj.y += 2.05;
+      this._floatProj.project(this.camera);
+      if (this._floatProj.z > -1 && this._floatProj.z < 1) {
+        xPct = Math.max(18, Math.min(82, (this._floatProj.x * 0.5 + 0.5) * 100 + (Math.random() - 0.5) * 6));
+        yPct = Math.max(18, Math.min(72, (-this._floatProj.y * 0.5 + 0.5) * 100));
+      }
+    }
+    el.style.left = `${xPct.toFixed(1)}%`;
+    el.style.top = `${yPct.toFixed(1)}%`;
+    el.addEventListener('animationend', () => el.remove(), { once: true });
+    layer.appendChild(el);
   }
 
   private bindUI() {
@@ -1837,7 +1872,9 @@ class JuraganKosGame {
       amount,
       category,
     });
-    if (amount < 0) {
+    if (amount > 0 && this.started) {
+      this.spawnFloatingFeedback(`+${formatRupiah(amount)}`, 'cash');
+    } else if (amount < 0) {
       this.state.totalSpent = (this.state.totalSpent || 0) + Math.abs(amount);
     }
     if (this.state.bankHistory.length > 60) {
@@ -3834,11 +3871,8 @@ class JuraganKosGame {
 
     this.state.rooms.forEach((r, rIdx) => {
       const baseRent = computeRoomRent(r.furniture, r.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
-      const customDelta = Math.max(-100_000, Math.min(150_000, r.customRentDelta ?? 0));
-      const rent = Math.max(
-        250_000,
-        Math.round((baseRent * tierInfo.rentMultiplier * (1 + markupPct / 100)) / 5_000) * 5_000 + customDelta
-      );
+      const customDelta = clampCustomRentDelta(r.customRentDelta);
+      const rent = computeEffectiveRoomRent(baseRent, tierInfo.rentMultiplier, markupPct, customDelta);
       const deltaLabel =
         customDelta === 0
           ? 'Standar'
@@ -4166,11 +4200,11 @@ class JuraganKosGame {
       for (const { room, rIdx } of readyRooms) {
         const baseRentRaw = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
         const tierMult = getRatingTierInfo(this.state.rating).rentMultiplier;
-        const markupMult = 1 + (this.state.risk?.rentMarkupPct ?? 0) / 100;
-        const customDelta = Math.max(-100_000, Math.min(150_000, room.customRentDelta ?? 0));
-        const baseRent = Math.max(
-          250_000,
-          Math.round((baseRentRaw * tierMult * markupMult) / 5_000) * 5_000 + customDelta
+        const baseRent = computeEffectiveRoomRent(
+          baseRentRaw,
+          tierMult,
+          this.state.risk?.rentMarkupPct ?? 0,
+          room.customRentDelta
         );
         const match = evaluateTenantRoomMatch(pt, room);
         const finalRent = Math.round((baseRent + match.bonusRent) * rentMultiplier);
@@ -8882,29 +8916,21 @@ class JuraganKosGame {
     // Compact live alert pills below objective (zero DOM work unless state changes)
     const alertsEl = this.elHudAlerts;
     if (alertsEl) {
-      const complaintCount = this.state.rooms.filter(
-        (r) => (r.tenant?.complaint && !r.tenant.complaint.resolved) || r.lampBroken
-      ).length;
-      const dueCount = this.state.rooms.filter(
-        (r) => r.tenant && (r.tenant.rentStatus === 'due' || r.tenant.rentStatus === 'late')
-      ).length;
-      const hasProspective = Boolean(this.state.prospectiveTenant);
-      const hasOjol = Boolean(this.state.ojolOrder?.active && !this.state.ojolOrder.pickedUp);
-      const alertsKey = `${hasProspective ? 1 : 0}|${hasOjol ? 1 : 0}|${complaintCount}|${dueCount}`;
-      if (alertsKey !== this.hudCache.alertsKey) {
-        this.hudCache.alertsKey = alertsKey;
+      const alerts = computeHudAlerts(this.state);
+      if (alerts.key !== this.hudCache.alertsKey) {
+        this.hudCache.alertsKey = alerts.key;
         const pills: string[] = [];
-        if (hasProspective) {
+        if (alerts.hasProspective) {
           pills.push(`<button type="button" class="hud-alert-pill gate" data-alert-act="gate">🚪 Calon di Gerbang</button>`);
         }
-        if (hasOjol) {
+        if (alerts.hasOjol) {
           pills.push(`<button type="button" class="hud-alert-pill ojol" data-alert-act="ojol">📦 Paket Ojol</button>`);
         }
-        if (complaintCount > 0) {
-          pills.push(`<button type="button" class="hud-alert-pill complaint" data-alert-act="wa">🔧 ${complaintCount} Keluhan</button>`);
+        if (alerts.complaintCount > 0) {
+          pills.push(`<button type="button" class="hud-alert-pill complaint" data-alert-act="wa">🔧 ${alerts.complaintCount} Keluhan</button>`);
         }
-        if (dueCount > 0) {
-          pills.push(`<button type="button" class="hud-alert-pill due" data-alert-act="billing">💸 ${dueCount} Tagihan</button>`);
+        if (alerts.dueCount > 0) {
+          pills.push(`<button type="button" class="hud-alert-pill due" data-alert-act="billing">💸 ${alerts.dueCount} Tagihan</button>`);
         }
         alertsEl.innerHTML = pills.join('');
         alertsEl.querySelectorAll<HTMLButtonElement>('[data-alert-act]').forEach((btn) => {
