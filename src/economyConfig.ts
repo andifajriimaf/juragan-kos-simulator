@@ -152,6 +152,52 @@ export const ECONOMY_CONFIG = {
   },
 };
 
+export interface MonthlyBillInput {
+  /** In-game day, used to decide the yearly PBB tax. */
+  day: number;
+  /** Occupied rooms, which drive water and electricity. */
+  occupiedRooms: number;
+  /** Occupied rooms that have an AC. */
+  acRooms: number;
+  /** Occupied rooms with a fan/TV (or block B). */
+  fanOrTvRooms: number;
+}
+
+export interface MonthlyBillBreakdown {
+  electricity: number;
+  water: number;
+  rt: number;
+  pbb: number;
+  total: number;
+}
+
+/** Tanggal 1 monthly bills: electricity, water, RT/trash, plus yearly PBB. */
+export function computeMonthlyBills(input: MonthlyBillInput): MonthlyBillBreakdown {
+  const mb = ECONOMY_CONFIG.monthlyBills;
+  const electricity =
+    mb.baseElectricity + input.acRooms * mb.perAcElectricity + input.fanOrTvRooms * mb.perFanOrTvElectricity;
+  const water = mb.baseWater + input.occupiedRooms * mb.perOccupiedRoomWater;
+  const rt = mb.rtAndTrashFee;
+  const pbb = input.day % 360 === 1 ? mb.annualPbbTax : 0;
+  return { electricity, water, rt, pbb, total: electricity + water + rt + pbb };
+}
+
+/** Loan balance right after disbursement: principal plus the first month's interest. */
+export function loanBalanceAfterBorrow(amount: number, monthlyRate: number): number {
+  return Math.round(amount * (1 + monthlyRate));
+}
+
+/** Monthly interest added to an outstanding loan balance. */
+export function loanMonthlyInterest(balance: number, monthlyRate: number): { interest: number; newBalance: number } {
+  const interest = Math.round(balance * monthlyRate);
+  return { interest, newBalance: balance + interest };
+}
+
+/** Security deposit held when a tenant moves in. */
+export function computeDeposit(monthlyRent: number): number {
+  return Math.round(monthlyRent * ECONOMY_CONFIG.rentAndArrears.depositMonths);
+}
+
 export interface RatingTierInfo {
   id: 'sultan' | 'normal' | 'slump' | 'crisis' | 'emergency';
   label: string;

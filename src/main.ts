@@ -64,7 +64,7 @@ import {
   TRAIT_LABELS,
   WEEKLY_EVENTS,
 } from './story';
-import { ECONOMY_CONFIG, getRatingTierInfo } from './economyConfig';
+import { computeDeposit, computeMonthlyBills, ECONOMY_CONFIG, getRatingTierInfo, loanBalanceAfterBorrow, loanMonthlyInterest } from './economyConfig';
 import { sfx } from './audio';
 import { AABB, KosWorld, pickDynamicTenantGlb } from './world/KosWorld';
 import { PlayerControls } from './controls/PlayerControls';
@@ -484,7 +484,7 @@ class JuraganKosGame {
               ? ECONOMY_CONFIG.debt.bankMonthlyInterestRate
               : ECONOMY_CONFIG.debt.sharkMonthlyInterestRate;
         this.state.money += amt;
-        risk.loanBalance = Math.round(amt * (1 + rate));
+        risk.loanBalance = loanBalanceAfterBorrow(amt, rate);
         risk.loanSource = kind;
         risk.loanInterestRate = rate;
         this.logBankTx(
@@ -4120,7 +4120,7 @@ class JuraganKosGame {
           tone: canAccept ? 'success' : 'default',
           disabled: !canAccept,
           onSelect: () => {
-            const depositAmt = Math.round(finalRent * ECONOMY_CONFIG.rentAndArrears.depositMonths);
+            const depositAmt = computeDeposit(finalRent);
             room.tenant = {
               ...pt,
               rentStatus: 'paid',
@@ -8034,11 +8034,17 @@ class JuraganKosGame {
       const occRooms = this.state.rooms.filter((r) => r.tenant);
       const acCount = occRooms.filter((r) => r.furniture.ac).length;
       const fanTvCount = occRooms.filter((r) => r.furniture.kipas || r.block === 'B').length;
-      const elecBill = mb.baseElectricity + acCount * mb.perAcElectricity + fanTvCount * mb.perFanOrTvElectricity;
-      const waterBill = mb.baseWater + occRooms.length * mb.perOccupiedRoomWater;
-      const rtBill = mb.rtAndTrashFee;
-      const pbbBill = this.state.day % 360 === 1 ? mb.annualPbbTax : 0;
-      monthlyBillTotal = elecBill + waterBill + rtBill + pbbBill;
+      const bill = computeMonthlyBills({
+        day: this.state.day,
+        occupiedRooms: occRooms.length,
+        acRooms: acCount,
+        fanOrTvRooms: fanTvCount,
+      });
+      const elecBill = bill.electricity;
+      const waterBill = bill.water;
+      const rtBill = bill.rt;
+      const pbbBill = bill.pbb;
+      monthlyBillTotal = bill.total;
       this.state.money -= monthlyBillTotal;
       this.logBankTx(
         `Tagihan Bulanan Tgl 1 (Listrik ${formatRupiah(elecBill)}, Air ${formatRupiah(waterBill)}, RT ${formatRupiah(rtBill)}${pbbBill > 0 ? `, PBB ${formatRupiah(pbbBill)}` : ''})`,
@@ -8066,8 +8072,8 @@ class JuraganKosGame {
       // Monthly Loan Interest (10% Bank / 20% Rentenir)
       if (risk.loanBalance > 0) {
         const rate = risk.loanInterestRate || ECONOMY_CONFIG.debt.bankMonthlyInterestRate;
-        const interest = Math.round(risk.loanBalance * rate);
-        risk.loanBalance += interest;
+        const { interest, newBalance } = loanMonthlyInterest(risk.loanBalance, rate);
+        risk.loanBalance = newBalance;
         events.push(`🏦 Bunga pinjaman bulanan (${Math.round(rate * 100)}%): utang naik +${formatRupiah(interest)} → Total ${formatRupiah(risk.loanBalance)}.`);
       }
     }
