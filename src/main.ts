@@ -78,6 +78,7 @@ import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
 import { playCinematic } from './ui/cinematic';
 import { renderHelpModalHtml, type HelpTab } from './ui/helpContent';
 import { renderSettingsModalHtml, type SettingsTab } from './ui/settingsContent';
+import { renderBankruptcyModalHtml } from './ui/bankruptcyModal';
 import { runSelfTests, showSelfTestResults } from './selftest';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
@@ -7362,43 +7363,18 @@ class JuraganKosGame {
   private openBankruptcyModal(reasonTitle: string) {
     if (this.state.testMode) return;
     const risk = this.ensureRisk();
-    const causes: string[] = [];
-    if ((risk.forceCollectTotalCount ?? 0) >= 3) {
-      causes.push(`Terlalu sering tagih paksa (${risk.forceCollectTotalCount}×) sehingga reputasi kos anjlok.`);
-    }
-    if ((risk.lateRepairsCount ?? 0) >= 2) {
-      causes.push(`Servis barang & keluhan kamar sering ditunda (${risk.lateRepairsCount}×).`);
-    }
-    if (this.state.rating < 2.5) {
-      causes.push(`Rating kos jatuh terlalu rendah (★${this.state.rating.toFixed(2)}), calon penghuni menjauh.`);
-    }
-    if (risk.loanBalance > 0 || this.state.money < 0) {
-      causes.push(`Utang & saldo minus (${formatRupiah(this.state.money)}, Utang ${formatRupiah(risk.loanBalance)}) melewati batas 14 hari.`);
-    }
-    if (causes.length === 0) {
-      causes.push('Arus kas tidak seimbang dengan biaya operasional bulanan kos.');
-    }
-    const causesHtml = causes.map((c) => `<li>${c}</li>`).join('');
-    const hasCheckpoint = Boolean(this.state.chapterCheckpointJson);
+    const ctx = {
+      reasonTitle,
+      rating: this.state.rating,
+      money: this.state.money,
+      loanBalance: risk.loanBalance,
+      forceCollectTotalCount: risk.forceCollectTotalCount,
+      lateRepairsCount: risk.lateRepairsCount,
+      hasCheckpoint: Boolean(this.state.chapterCheckpointJson),
+      checkpointLevel: this.state.chapterCheckpointLevel,
+    };
 
-    this.openModal(
-      '💸 JURAGAN BANGKRUT — Kos Disita!',
-      `
-        <div class="dialog-bubble" style="background:#fef2f2;border:2px solid #dc2626;">
-          <strong style="color:#991b1b;">${reasonTitle}</strong>
-          <p style="margin:6px 0 4px;font-size:13px;">Ringkasan Penyebab:</p>
-          <ul style="margin:4px 0 0 18px;font-size:13px;line-height:1.55;">${causesHtml}</ul>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
-          ${
-            hasCheckpoint
-              ? `<button class="btn-primary" id="btn-bankrupt-retry">Ulang dari Save Otomatis Awal Bab (Bab ${this.state.chapterCheckpointLevel ?? 1})</button>`
-              : ''
-          }
-          <button class="btn-success" id="btn-bankrupt-new">Mulai Baru (+Bonus 1 Resep Warung Terbuka!)</button>
-        </div>
-      `
-    );
+    this.openModal('💸 JURAGAN BANGKRUT — Kos Disita!', renderBankruptcyModalHtml(ctx));
     document.getElementById('btn-bankrupt-retry')?.addEventListener('click', () => {
       if (this.state.chapterCheckpointJson) {
         try {
