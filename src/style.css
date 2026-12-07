@@ -2244,28 +2244,28 @@ body.auto-landscape-rotated .title-btn-reset {
     gap: 4px;
   }
   .rpg-choice-btn {
-    padding: clamp(4px, 1.2dvh, 6px) 8px;
+    padding: 5px 8px;
   }
   .rpg-choice-label {
-    font-size: clamp(11px, 2.7dvh, 12px);
+    font-size: 11.5px;
   }
   .rpg-choice-sub {
-    font-size: clamp(9.5px, 2.3dvh, 10.5px);
+    font-size: 10px;
   }
   #modal-box {
-    width: clamp(300px, 78dvw, 520px);
-    max-height: 82dvh;
-    padding: clamp(10px, 2.4dvh, 14px);
-    font-size: clamp(11.5px, 2.8dvh, 13px);
+    width: min(520px, calc(100% - 20px));
+    max-height: calc(100% - 16px);
+    padding: 12px;
+    font-size: 12.5px;
   }
   #modal-box h2,
   #modal-title {
-    font-size: clamp(13.5px, 3.4dvh, 16px);
+    font-size: 15px;
     margin-bottom: 6px;
   }
   #modal-box .dialog-bubble {
     padding: 8px 10px;
-    font-size: clamp(11px, 2.7dvh, 12.5px);
+    font-size: 12px;
     line-height: 1.35;
   }
 }
@@ -3893,12 +3893,12 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
   .modal-card,
   .creator-card,
   .pause-card {
-    max-height: calc(100dvh - 16px) !important;
+    max-height: calc(100% - 16px) !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch;
   }
   #modal-body {
-    max-height: calc(100dvh - 82px) !important;
+    max-height: calc(100% - 82px) !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch;
   }
@@ -3911,7 +3911,7 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
   }
   .rpg-dialogue-box,
   .npc-dialogue-box {
-    max-height: calc(100dvh - 16px) !important;
+    max-height: calc(100% - 16px) !important;
     overflow-y: auto !important;
     padding: 10px 14px !important;
     -webkit-overflow-scrolling: touch;
