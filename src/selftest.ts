@@ -214,6 +214,16 @@ export function runSelfTests(): SelfTestResult[] {
   );
 
   check(
+    'Arc Fajar & Lintang tersedia dengan 3 langkah',
+    () => {
+      const fajar = CHARACTER_ARCS.fajar;
+      const lintang = CHARACTER_ARCS.lintang;
+      return Boolean(fajar && fajar.steps.length === 3 && lintang && lintang.steps.length === 3);
+    },
+    'CHARACTER_ARCS harus memuat fajar & lintang dengan 3 langkah'
+  );
+
+  check(
     'createNamedArcTenant membuat tenant untuk arc baru',
     () => {
       const t = createNamedArcTenant('anggita');

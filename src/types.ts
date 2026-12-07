@@ -53,7 +53,16 @@ export type GlobalUpgradeType =
 
 export type TenantTrait = 'rapi' | 'jorok' | 'berisik' | 'pelit' | 'ramah';
 
-export type NamedArcId = 'dimas' | 'sari' | 'ucok' | 'rina_tono' | 'mbah_darmi' | 'bayu' | 'anggita';
+export type NamedArcId =
+  | 'dimas'
+  | 'sari'
+  | 'ucok'
+  | 'rina_tono'
+  | 'mbah_darmi'
+  | 'bayu'
+  | 'anggita'
+  | 'fajar'
+  | 'lintang';
 
 export interface GlobalUpgradeItem {
   id: GlobalUpgradeType;
