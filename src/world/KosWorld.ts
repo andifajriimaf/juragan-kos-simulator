@@ -300,6 +300,7 @@ export class KosWorld {
     dir: 1 | -1;
     laneZ: number;
     zOffset: number;
+    spawnT: number;
   }[] = [];
   private talkingStreetNpcId: string | null = null;
   private talkingTenantRoomIndex: number | null = null;
@@ -7963,6 +7964,7 @@ export class KosWorld {
         dir: w.dir,
         laneZ: w.laneZ,
         zOffset: 0,
+        spawnT: 0,
       });
     };
     const spawnWalker = (w: (typeof walkerSpecs)[number], idx: number, useGlb = true) => {
@@ -8963,7 +8965,11 @@ export class KosWorld {
             rv.tenantRig.setLookTarget?.(
               this.talkingTenantRoomIndex === idx || nearJuragan ? playerPos : null
             );
-            rv.tenantRig.update(dt);
+            // Distant tenants animate at half rate; motion stays correct via doubled dt.
+            const tenantDist = Math.hypot(tp.x - playerPos.x, tp.z - playerPos.z);
+            if (tenantDist < 18 || this.animFrameParity === 0) {
+              rv.tenantRig.update(tenantDist < 18 ? dt : dt * 2);
+            }
           }
         }
       }
@@ -10100,6 +10106,12 @@ export class KosWorld {
     for (let i = 0; i < this.streetWalkers.length; i++) {
       const w = this.streetWalkers[i];
       if (!w.rig.group.visible) continue;
+      if (w.spawnT < 1) {
+        // Soft grow-in instead of an abrupt pop when the deferred GLB finishes loading.
+        w.spawnT = Math.min(1, w.spawnT + dt / 0.35);
+        const ease = 1 - (1 - w.spawnT) * (1 - w.spawnT);
+        w.rig.group.scale.setScalar(0.01 + 0.99 * ease);
+      }
       if (this.talkingStreetNpcId && w.id === this.talkingStreetNpcId) {
         // Stop strolling & turn politely toward Juragan during conversation!
         w.rig.setWalking(false);
