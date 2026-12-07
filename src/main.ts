@@ -22,6 +22,7 @@ import { createDefaultLaundryState, createDefaultRiskState, createInitialState, 
 import { backupCurrentSave, SAVE_BACKUP_KEYS } from './game/saveBackup';
 import { decodeSaveCode, encodeSaveCode, isValidSaveState } from './game/saveCode';
 import { getWarungOrderSpec } from './game/warungOrders';
+import { createRandomComplaintForRoom } from './game/complaints';
 import {
   computeRoomRent,
   evaluateTenantRoomMatch,
@@ -8103,7 +8104,7 @@ class JuraganKosGame {
     ) {
       const targetRoom = activeRooms[Math.floor(Math.random() * activeRooms.length)];
       const targetIdx = this.state.rooms.indexOf(targetRoom);
-      const cmp = this.createRandomComplaintForRoom(targetRoom);
+      const cmp = createRandomComplaintForRoom(targetRoom, this.state.day);
       targetRoom.tenant!.complaint = cmp;
       sp.lastComplaintDay = this.state.day;
       this.pushWaComplaint(targetIdx, cmp);
@@ -10220,43 +10221,6 @@ class JuraganKosGame {
   private roomPrivacyPermitted = new Set<number>();
   private roomPrivacyCooldown = 0;
 
-  private createRandomComplaintForRoom(targetRoom: RoomState): TenantComplaint {
-    const emergencies: Omit<TenantComplaint, 'id' | 'resolved'>[] = [
-      {
-        kind: 'mati_lampu',
-        message: 'Juragan! Lampu kamar saya mati & MCB jepret, butuh tukang listrik nih!',
-        rewardMoney: 0,
-        repairCost: 95_000,
-      },
-      {
-        kind: 'plafon_rusak',
-        message: 'Aduh Juragan, plafon kamar saya rusak & bocor netes air! Tolong segera dibetulin!',
-        rewardMoney: 0,
-        repairCost: 175_000,
-      },
-      {
-        kind: 'paint',
-        targetPaint: 'sage',
-        message: 'Juragan, saya pengen ganti cat tembok kamar jadi Sage Green biar adem. Saya ganti biaya cat + bonus Rp 10.000!',
-        rewardMoney: getWallPaint('sage').price + 10_000,
-      },
-    ];
-    if (targetRoom.furniture.ac) {
-      emergencies.push({
-        kind: 'ac_bocor',
-        message: 'Juragan, AC kamar saya bocor netes air nih! Tolong panggil teknisi AC ya.',
-        rewardMoney: 0,
-        repairCost: 135_000,
-      });
-    }
-    const pick = emergencies[Math.floor(Math.random() * emergencies.length)];
-    return {
-      ...pick,
-      id: `emg_${this.state.day}_${targetRoom.id}_${Math.floor(Math.random() * 999)}`,
-      resolved: false,
-    };
-  }
-
   private tickSpontaneousComplaint(dt: number) {
     if (this.state.timeOfDay < 9.5 || this.state.timeOfDay > 18.5) return;
     this.spontaneousComplaintTimer -= dt;
@@ -10275,7 +10239,7 @@ class JuraganKosGame {
 
     const targetRoom = candidates[Math.floor(Math.random() * candidates.length)];
     const targetIdx = this.state.rooms.indexOf(targetRoom);
-    const cmp = this.createRandomComplaintForRoom(targetRoom);
+    const cmp = createRandomComplaintForRoom(targetRoom, this.state.day);
     targetRoom.tenant!.complaint = cmp;
     sp.lastComplaintDay = this.state.day;
     this.pushWaComplaint(targetIdx, cmp);
