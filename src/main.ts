@@ -10474,6 +10474,14 @@ class JuraganKosGame {
       this.state.energy = Math.min(100, (this.state.energy ?? 100) + dt * 5.5);
       if (this.elEnergyFill) this.elEnergyFill.style.width = `${Math.round(this.state.energy)}%`;
     }
+    const onTitleScreen = !this.started && !this.elStartOverlay.classList.contains('hidden');
+    const savedTime = this.state.timeOfDay;
+    const savedWeather = this.state.weather;
+    if (onTitleScreen) {
+      // Tampilkan pencahayaan pagi cerah pada layar menu utama tanpa mengubah save pemain
+      this.state.timeOfDay = 10.2;
+      this.state.weather = 'sunny';
+    }
     this.world.setPlayerSitting(this.controls.isSitting);
     this.world.update(
       dt,
@@ -10483,17 +10491,21 @@ class JuraganKosGame {
       this.camera.position,
       this.controls.cameraMode === 'isometric'
     );
+    if (onTitleScreen) {
+      this.state.timeOfDay = savedTime;
+      this.state.weather = savedWeather;
+    }
     this.raycastTimer += dt;
     if (this.raycastTimer >= (this.isAndroidDevice ? 0.22 : this.isMobileDevice ? 0.16 : 0.1)) {
       this.raycastTimer = 0;
       this.updateRaycast();
     }
-    if (!this.started && !this.elStartOverlay.classList.contains('hidden')) {
-      // Live cinematic 3D kosan showcase orbit on Title Screen — framed cleanly so gate & building sit between header & bottom buttons!
-      const angle = Math.sin(this.elapsed * 0.18) * 0.34 - 0.14;
-      const radius = 17.8;
-      this.camera.position.set(Math.sin(angle) * radius - 1.1, 7.6, 2.4 + Math.cos(angle) * radius);
-      this.camera.lookAt(0.2, 1.85, -1.6);
+    if (onTitleScreen) {
+      // Opsi A (Split Kiri Sinematik): geser titik lihat ke kiri agar kosan & gerbang tampil penuh di 65% kanan layar!
+      const angle = Math.sin(this.elapsed * 0.16) * 0.28 - 0.12;
+      const radius = 18.6;
+      this.camera.position.set(Math.sin(angle) * radius - 3.6, 7.8, 2.6 + Math.cos(angle) * radius);
+      this.camera.lookAt(-3.6, 1.9, -1.6);
     }
     if (!this.isMobileDevice && this.world.consumeShadowDirty()) {
       this.renderer.shadowMap.needsUpdate = true;
