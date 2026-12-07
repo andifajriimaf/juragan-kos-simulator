@@ -1408,6 +1408,9 @@ class QuaterniusCharacterManager {
     // Evaluate Idle pose ONCE BEFORE snapshotting restQuats so un-keyed bones reset to the relaxed arms-down Idle pose (NEVER T-pose/senam!)
     mixer.update(0.01);
     const proceduralBoneNames = [
+      'Hips',
+      'Abdomen',
+      'Torso',
       'Head',
       'Neck',
       'Shoulder.L',
@@ -1462,6 +1465,10 @@ class QuaterniusCharacterManager {
     let carrying = false;
     let umbrellaVisible = false;
     let umbrellaGroup: THREE.Group | null = null;
+    let lifeClock = Math.random() * Math.PI * 2;
+    let lookTarget: THREE.Vector3 | null = null;
+    let headYawCur = 0;
+    const _lookVec = new THREE.Vector3();
     let umbrellaCanopyMat: THREE.MeshStandardMaterial | null = null;
     let raincoatActive = false;
     let cachedRaincoatTex: THREE.CanvasTexture | null = null;
@@ -1634,6 +1641,9 @@ class QuaterniusCharacterManager {
       setBuildAndHeight(bodyBuild: number, heightRatio: number) {
         applyBuildAndHeight(bodyBuild, heightRatio);
       },
+      setLookTarget(worldPos: THREE.Vector3 | null) {
+        lookTarget = worldPos;
+      },
       playGesture(gesture: CharacterGesture, duration = 1.15) {
         activeGesture = gesture;
         gestureElapsed = 0;
@@ -1690,6 +1700,37 @@ class QuaterniusCharacterManager {
         }
 
         mixer.update(clampedDt);
+
+        // Living idle: slow weight shift, breathing and head glances make characters feel alive.
+        lifeClock += clampedDt;
+        const idleWeightBase = (1 - walkBlend) * (1 - sitBlend);
+        if (idleWeightBase > 0.01) {
+          const sway = Math.sin(lifeClock * 1.05) * 0.028 * idleWeightBase;
+          rotateBonesAroundCharAxis('Torso', 0, 0, 1, sway);
+          rotateBonesAroundCharAxis('Hips', 0, 0, 1, -sway * 0.6);
+          rotateBonesAroundCharX('Torso', (Math.sin(lifeClock * 2.1) * 0.008 + 0.012) * idleWeightBase);
+        }
+        if (walkBlend > 0.01) {
+          // Lean slightly into the walk instead of staying bolt upright.
+          rotateBonesAroundCharX('Torso', 0.055 * walkBlend);
+        }
+        // Head look-at, clamped, with a lazy wander when there is nothing to look at.
+        let targetYaw = Math.sin(lifeClock * 0.37) * 0.18 + Math.sin(lifeClock * 0.83) * 0.08;
+        if (lookTarget) {
+          root.getWorldPosition(_lookVec);
+          const ldx = lookTarget.x - _lookVec.x;
+          const ldz = lookTarget.z - _lookVec.z;
+          if (ldx * ldx + ldz * ldz > 0.04) {
+            let rel = Math.atan2(ldx, ldz) - root.rotation.y;
+            while (rel > Math.PI) rel -= Math.PI * 2;
+            while (rel < -Math.PI) rel += Math.PI * 2;
+            if (Math.abs(rel) < Math.PI * 0.7) targetYaw = Math.max(-0.55, Math.min(0.55, rel));
+          }
+        }
+        headYawCur += (targetYaw - headYawCur) * Math.min(1, clampedDt * 5);
+        if (Math.abs(headYawCur) > 0.004) {
+          rotateBonesAroundCharAxis('Head', 0, 1, 0, headYawCur);
+        }
 
         if (profile.armSpread > 0) {
           for (const shL of getBones('Shoulder.L')) shL.rotation.z += Math.min(0.12, profile.armSpread);
