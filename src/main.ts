@@ -688,9 +688,9 @@ class JuraganKosGame {
     });
     const calcPixelRatio = (w: number, h: number) => {
       if (!this.isMobileDevice) return Math.min(window.devicePixelRatio, 2.0);
-      // Crisp, anti-aliased graphics on iOS & Android (never pixelated), paired with 30 FPS thermal cap!
+      // Crisp, anti-aliased graphics on iOS & Android (never pixelated) with lower GPU thermal load
       const isLargeTablet = w * h >= 700_000;
-      return Math.min(window.devicePixelRatio, isLargeTablet ? 1.35 : 1.5);
+      return Math.min(window.devicePixelRatio, isLargeTablet ? 1.25 : 1.35);
     };
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.basePixelRatio = calcPixelRatio(window.innerWidth, window.innerHeight);
@@ -3435,9 +3435,10 @@ class JuraganKosGame {
         const streetChores = this.ensureDailyChores();
         const helpedIds = streetChores.helpedStreetNpcIds ?? [];
         const promotedIds = streetChores.promotedStreetNpcIds ?? [];
-        const canHelpToday = !helpedIds.includes(target.id) && (streetChores.streetHelpCount ?? 0) < 3;
-        const canPromoteNpc = !promotedIds.includes(target.id);
-        const canStreetDeal = !streetChores.streetDealUsed;
+        const alreadyInteractedNpc = helpedIds.includes(target.id) || promotedIds.includes(target.id);
+        const canHelpToday = !alreadyInteractedNpc && (streetChores.streetHelpCount ?? 0) < 3;
+        const canPromoteNpc = !alreadyInteractedNpc;
+        const canStreetDeal = !alreadyInteractedNpc && !streetChores.streetDealUsed;
         const dealItem = FURNITURE_CATALOG[this.state.day % FURNITURE_CATALOG.length];
         const dealPrice = Math.round((dealItem.price * 0.7) / 5000) * 5000;
         this.openRpgDialogue({
@@ -3456,6 +3457,10 @@ class JuraganKosGame {
                     onSelect: () => {
                       if (this.state.money < dealPrice) return;
                       streetChores.streetDealUsed = true;
+                      streetChores.promotedStreetNpcIds ??= [];
+                      if (!streetChores.promotedStreetNpcIds.includes(target.id)) {
+                        streetChores.promotedStreetNpcIds.push(target.id);
+                      }
                       this.streetDealDay = this.state.day;
                       this.state.money -= dealPrice;
                       this.state.inventory[dealItem.id] = (this.state.inventory[dealItem.id] ?? 0) + 1;
@@ -10031,15 +10036,27 @@ class JuraganKosGame {
       return;
     }
     if (this.isMobileDevice) {
+      // Pause 3D world completely while full-screen Phone or non-dialogue Modal is open -> 0% 3D GPU heat!
+      const isOpaqueUiOpen =
+        this.started &&
+        (this.phone.visible || (this.modalOpen && !this.dialogue.visible && !this.laundryPanelOpen));
+      if (isOpaqueUiOpen) {
+        this.clock.getDelta();
+        return;
+      }
       // Thermal-friendly frame pacing on iOS & Android:
-      // Sharp 1.5x+AA at steady ~30 FPS keeps phones COOL, smooth, and lag-free!
-      // - Modal / Phone / Title open: ~8 FPS (125ms) -> minigame & UI 100% smooth, zero heat
-      // - Standing idle >1.5s: ~22 FPS (45ms)
-      // - Walking / camera drag: ~30 FPS (33ms) -> cuts GPU heat ~50% vs 60/120Hz!
-      const isIdleView = !this.started || this.phone.visible || this.modalOpen;
+      // - Title screen: ~12 FPS (83ms)
+      // - Dialogue open: ~24 FPS (42ms) so background 3D stays smooth (no choppy 8 FPS stutter!)
+      // - Standing idle >1.5s: ~20 FPS (50ms)
+      // - Walking / camera drag: ~28 FPS (36ms)
       const isStandingIdle = now - this.lastPlayerInputAt > 1500;
-      // Dialog/cutscene: dunia 3D di belakang overlay cukup 8 FPS (hemat GPU) — portrait dialog sendiri 30 FPS
-      const minFrameMs = isIdleView ? 125 : isStandingIdle ? 45 : 33;
+      const minFrameMs = !this.started
+        ? 83
+        : this.dialogue.visible
+          ? 42
+          : isStandingIdle
+            ? 50
+            : 36;
       if (now - this.lastRenderTime < minFrameMs) return;
       this.lastRenderTime = now;
     }

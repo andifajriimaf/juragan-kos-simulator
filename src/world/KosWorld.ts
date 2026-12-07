@@ -95,6 +95,7 @@ interface RoomVisuals {
     doorAutoClose: boolean;
     benchSeat?: [number, number, number];
     sitAtHangout?: boolean;
+    returningForActivity?: 'sleeping' | 'in_room';
   };
 }
 
@@ -4946,13 +4947,63 @@ export class KosWorld {
         }
 
         // Dynamic tenant activity placement (in_room, sleeping, out, garden_bench, shopping_kios, chatting_yard, strolling_yard, waiting_ojol)
+        let walkingBackToRoom = false;
         if (act !== 'chatting_yard' && act !== 'garden_bench' && act !== 'strolling_yard' && act !== 'shopping_kios') {
-          rv.tenantRoam = undefined;
+          if (
+            (act === 'sleeping' || act === 'in_room') &&
+            rv.tenantRoam &&
+            (rv.tenantRoam.returningForActivity || rv.tenantRig.group.position.z > -3.5)
+          ) {
+            walkingBackToRoom = true;
+            if (rv.tenantRoam.returningForActivity !== act) {
+              rv.tenantRoam.returningForActivity = act;
+              rv.tenantRoam.mode = 'walking_to_room';
+              const curPos = rv.tenantRig.group.position;
+              const wps: { x: number; y: number; z: number }[] = [];
+              if (curPos.z > 5.9) {
+                wps.push({ x: 0.0, y: 0.0, z: 6.85 });
+                wps.push({ x: 0.0, y: 0.0, z: 4.35 });
+              }
+              const startX = wps.length > 0 ? wps[wps.length - 1].x : curPos.x;
+              const startZ = wps.length > 0 ? wps[wps.length - 1].z : curPos.z;
+              if (rv.floor === 2) {
+                this.pushKolamSafeWaypoints(wps, startX, startZ, -6.82, 2.05);
+                wps.push({ x: -6.82, y: 0.0, z: 2.05 });
+                wps.push({ x: -6.82, y: 0.24, z: 1.5 });
+                wps.push({ x: -6.82, y: 3.24, z: -1.3 });
+                wps.push({ x: -6.82, y: 3.28, z: -2.22 });
+                if (rv.block === 'B') wps.push({ x: 7.25, y: 3.28, z: -2.22 });
+                wps.push({ x: rv.centerX, y: 3.28, z: -2.22 });
+                wps.push({ x: rv.centerX, y: 3.28, z: -5.1 });
+              } else {
+                const entryX = rv.block === 'B' ? 11.8 : rv.centerX;
+                const entryZ = rv.block === 'B' ? -0.35 : -1.95;
+                this.pushKolamSafeWaypoints(wps, startX, startZ, entryX, entryZ);
+                if (rv.block === 'B') wps.push({ x: 11.8, y: 0.0, z: -0.35 });
+                wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
+                wps.push({ x: rv.centerX, y: 0.14, z: -5.1 });
+              }
+              rv.tenantRoam.waypoints = wps;
+              rv.tenantRoam.wpIdx = 0;
+            }
+          } else {
+            rv.tenantRoam = undefined;
+          }
         }
         if (act === 'out') {
           rv.tenantRig.group.visible = false;
           rv.tenantRig.setSitting(false);
           rv.tenantRig.setWalking(false);
+        } else if (walkingBackToRoom) {
+          // Let tenant visibly walk back into their own room instead of popping/vanishing in the yard!
+          if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
+          rv.tenantRig.group.visible = true;
+          rv.tenantRig.group.rotation.x = 0;
+          rv.tenantRig.group.rotation.z = 0;
+          rv.tenantRig.setSitting(false);
+          rv.tenantRig.setWalking(true);
+          const phoneProp = rv.tenantRig.group.getObjectByName('tenant_phone_prop');
+          if (phoneProp) phoneProp.visible = false;
         } else {
           rv.tenantRig.group.visible = true;
           const chillingOnBed = act === 'in_room' && !rState.invitedIn;
@@ -8900,7 +8951,15 @@ export class KosWorld {
           while (diff < -Math.PI) diff += Math.PI * 2;
           rv.tenantRig.group.rotation.y += diff * Math.min(1, dt * 8);
         }
-      } else if (rv.tenantRig && (act === 'chatting_yard' || act === 'garden_bench' || act === 'strolling_yard' || act === 'shopping_kios') && rv.tenantRoam) {
+      } else if (
+        rv.tenantRig &&
+        rv.tenantRoam &&
+        (act === 'chatting_yard' ||
+          act === 'garden_bench' ||
+          act === 'strolling_yard' ||
+          act === 'shopping_kios' ||
+          Boolean(rv.tenantRoam.returningForActivity))
+      ) {
         const roam = rv.tenantRoam;
         const pos = rv.tenantRig.group.position;
         if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
@@ -9103,7 +9162,37 @@ export class KosWorld {
               roam.wpIdx += 1;
               if (roam.wpIdx >= roam.waypoints.length) {
                 rv.tenantRig.setWalking(false);
-                if (roam.mode === 'walking_to_room') {
+                if (roam.mode === 'walking_to_room' && roam.returningForActivity) {
+                  const targetAct = roam.returningForActivity;
+                  if (roam.doorAutoClose) {
+                    rv.door.targetAngle = rState?.doorOpen ? Math.PI * 0.55 : 0;
+                  }
+                  rv.tenantRoam = undefined;
+                  const parentObj =
+                    rv.floor === 2
+                      ? rv.block === 'B'
+                        ? this.blockBSecondFloorGroup
+                        : this.secondFloorGroup
+                      : rv.block === 'B'
+                        ? this.blockBGroup
+                        : this.scene;
+                  if (rv.tenantRig.group.parent !== parentObj) parentObj.add(rv.tenantRig.group);
+                  const bedZ = rv.block === 'B' ? -8.3 : -7.1;
+                  if (targetAct === 'sleeping') {
+                    rv.tenantRig.setSitting(false);
+                    rv.tenantRig.group.position.set(rv.centerX - 1.07, rv.baseY + 0.68, bedZ + 0.85);
+                    rv.tenantRig.group.rotation.set(-Math.PI / 2, 0, 0);
+                  } else {
+                    const chilling = !rState?.invitedIn;
+                    rv.tenantRig.setSitting(chilling);
+                    rv.tenantRig.group.position.set(
+                      rv.centerX - (chilling ? 0.62 : 0.25),
+                      rv.baseY + (chilling ? 0.14 : 0.08),
+                      chilling ? bedZ + 0.35 : -5.1
+                    );
+                    rv.tenantRig.group.rotation.set(0, chilling ? Math.PI * 0.45 : 0, 0);
+                  }
+                } else if (roam.mode === 'walking_to_room') {
                   roam.mode = 'in_room_brief';
                   roam.timer = 7 + Math.random() * 6;
                 } else if (roam.mode === 'walking_out_gate') {

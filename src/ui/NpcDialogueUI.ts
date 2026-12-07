@@ -55,13 +55,17 @@ export class NpcDialogueUI {
     this.metaEl = document.getElementById('rpg-dialogue-meta')!;
     this.choicesEl = document.getElementById('rpg-dialogue-choices')!;
 
+    const isMobile =
+      window.matchMedia?.('(pointer: coarse)').matches ||
+      /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
     try {
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.portraitCanvas,
         alpha: true,
         antialias: true,
+        powerPreference: isMobile ? 'low-power' : 'high-performance',
       });
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.25 : 2));
       this.renderer.setSize(240, 290, false);
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -202,7 +206,7 @@ export class NpcDialogueUI {
         return;
       }
       this.rafId = requestAnimationFrame(tick);
-      if (now - lastDraw < 33) return; // Cap 3D bust portrait ~30 FPS (halus, tidak berat)
+      if (now - lastDraw < 50) return; // Cap 3D bust portrait ~20 FPS (halus & adem di HP)
       lastDraw = now;
       const dt = Math.min(this.clock.getDelta(), 0.08);
       this.activeRig?.update(dt);
