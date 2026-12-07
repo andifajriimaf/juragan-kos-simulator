@@ -83,6 +83,7 @@ import { renderSettingsModalHtml, type SettingsTab } from './ui/settingsContent'
 import { escapeHtml } from './ui/html';
 import { renderBankruptcyModalHtml } from './ui/bankruptcyModal';
 import { HUD_TOUR_STEPS, renderHudTourCard } from './ui/hudTour';
+import { pauseMenuText } from './ui/pauseMenu';
 import { runSelfTests, showSelfTestResults } from './selftest';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
@@ -891,10 +892,6 @@ class JuraganKosGame {
   }
 
   private saveDebounceTimer: number | null = null;
-
-  private escHtml(s: string): string {
-    return escapeHtml(s);
-  }
 
   private flushSaveNow() {
     if (this.saveDebounceTimer !== null) {
@@ -4050,7 +4047,7 @@ class JuraganKosGame {
         speakerName: pt.name,
         speakerRole: pt.archetypeLabel,
         text: `"${q}"`,
-        metaHtml: `<b>Yang dicari:</b> ${this.escHtml(pt.wishSummary)} &bull; Budget maks <b>${formatRupiah(pt.dailyBudget)}/bln</b>`,
+        metaHtml: `<b>Yang dicari:</b> ${escapeHtml(pt.wishSummary)} &bull; Budget maks <b>${formatRupiah(pt.dailyBudget)}/bln</b>`,
         portrait,
         portraitImage,
         choices: [
@@ -4196,7 +4193,7 @@ class JuraganKosGame {
       speakerName: pt.name,
       speakerRole: `Pilih Kamar · ${pt.archetypeLabel}`,
       text: `"Siap Juragan! Saya mau masuk kamar yang mana nih?"`,
-      metaHtml: `<b>Permintaan Khusus:</b> ${this.escHtml(pt.wishSummary)}`,
+      metaHtml: `<b>Permintaan Khusus:</b> ${escapeHtml(pt.wishSummary)}`,
       portrait,
       choices,
     });
@@ -6333,7 +6330,7 @@ class JuraganKosGame {
       if (method === 'qris') {
         payHtml = `
           <div style="background:linear-gradient(135deg,#f0f9ff,#e0f2fe); border:2px solid #0284c7; border-radius:14px; padding:14px; text-align:center; margin-bottom:10px;">
-            <div style="font-weight:800; color:#0369a1; font-size:13px; letter-spacing:0.06em;">QRIS · ${this.escHtml((this.state.kosName || 'JURAGAN KOS').toUpperCase())} LAUNDRY</div>
+            <div style="font-weight:800; color:#0369a1; font-size:13px; letter-spacing:0.06em;">QRIS · ${escapeHtml((this.state.kosName || 'JURAGAN KOS').toUpperCase())} LAUNDRY</div>
             <div style="display:inline-grid; grid-template-columns:repeat(5,14px); gap:3px; background:#fff; padding:12px; border-radius:10px; border:2px solid #0f172a; margin:10px auto;">
               ${[1,1,1,0,1, 1,0,1,1,0, 1,1,0,1,1, 0,1,1,0,1, 1,0,1,1,1]
                 .map((c) => `<span style="width:14px;height:14px;border-radius:2px;background:${c ? '#0f172a' : '#f1f5f9'};display:block;"></span>`)
@@ -9094,18 +9091,22 @@ class JuraganKosGame {
   private openPauseMenu() {
     this.modalOpen = true;
     this.controls.enabled = false;
+    const info = pauseMenuText({
+      day: this.state.day,
+      level: getCurrentPlayerLevel(this.state),
+      rating: this.state.rating,
+      money: this.state.money,
+      testMode: Boolean(this.state.testMode),
+      lastSavedClockText: this.lastSavedClockText,
+    });
     const elDay = document.getElementById('pause-stat-day');
     const elLvl = document.getElementById('pause-stat-lvl');
     const elMoney = document.getElementById('pause-stat-money');
-    if (elDay) elDay.textContent = `Hari ${this.state.day}`;
-    if (elLvl) elLvl.textContent = `Lv.${getCurrentPlayerLevel(this.state)} · ★${this.state.rating.toFixed(1)}`;
-    if (elMoney) elMoney.textContent = formatRupiah(this.state.money);
-    this.elPauseSaveNote.textContent = this.state.testMode
-      ? 'Mode Tes aktif — progres tes hanya di memori & tidak menimpa save asli.'
-      : this.lastSavedClockText
-        ? `Tersimpan otomatis · terakhir pukul ${this.lastSavedClockText}. Dimuat lagi di tempat yang sama.`
-        : 'Tersimpan otomatis · Dimuat lagi di tempat yang sama.';
-    document.getElementById('btn-pause-exit-test')?.classList.toggle('hidden', !this.state.testMode);
+    if (elDay) elDay.textContent = info.day;
+    if (elLvl) elLvl.textContent = info.level;
+    if (elMoney) elMoney.textContent = info.money;
+    this.elPauseSaveNote.textContent = info.saveNote;
+    document.getElementById('btn-pause-exit-test')?.classList.toggle('hidden', !info.showExitTest);
     this.elPauseOverlay.classList.remove('hidden');
   }
 
@@ -9433,7 +9434,7 @@ class JuraganKosGame {
     sp.epilogueSeen = true;
     sp.endingSeen = true;
     this.save();
-    const kosName = this.escHtml(this.state.kosName || 'Kos Berkah');
+    const kosName = escapeHtml(this.state.kosName || 'Kos Berkah');
     const tenants = this.state.rooms.filter((r) => r.tenant).map((r) => r.tenant!);
     const avgSat = tenants.length
       ? Math.round(tenants.reduce((acc, t) => acc + (t.satisfaction ?? 80), 0) / tenants.length)
