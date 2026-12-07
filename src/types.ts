@@ -344,6 +344,10 @@ export interface StoryProgress {
   kosMelatiDefeated?: boolean;
   endingSeen?: boolean;
   seenEndings?: string[];
+  /** Snapshot nama penghuni per kamar untuk mendeteksi alumni yang pindah */
+  tenantRoster?: Record<string, string>;
+  /** Riwayat alumni kos (penghuni yang sudah pindah/keluar) */
+  alumni?: { name: string; roomId: number; day: number; archetype: string }[];
   mbahDarmiRecipeUnlocked?: boolean;
   ucokCourierActive?: boolean;
   curfewAllowedForUcok?: boolean;

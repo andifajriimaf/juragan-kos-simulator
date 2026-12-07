@@ -7,6 +7,7 @@ import {
   getEndingSummary,
   recordEndingIfNeeded,
   STORY_CHAPTERS,
+  syncAlumni,
   TENANT_SIDE_STORIES,
 } from './story';
 import { ECONOMY_CONFIG, getRatingTierInfo } from './economyConfig';
@@ -239,6 +240,20 @@ export function runSelfTests(): SelfTestResult[] {
       return ids.has('staf_mbak_rini_lembur') && ids.has('staf_kang_ujang_libur') && ids.has('alumni_kembali');
     },
     'TENANT_SIDE_STORIES harus memuat cerita staf & alumni'
+  );
+
+  check(
+    'Alumni mencatat penghuni yang pindah sekali saja',
+    () => {
+      const st = baseState();
+      st.rooms[0].tenant = { name: 'Tamu Lama' } as never;
+      syncAlumni(st);
+      st.rooms[0].tenant = null;
+      const first = syncAlumni(st);
+      const second = syncAlumni(st);
+      return first?.name === 'Tamu Lama' && second === null && (st.story?.alumni?.length ?? 0) === 1;
+    },
+    'syncAlumni harus mencatat alumni sekali & idempoten'
   );
 
   return results;

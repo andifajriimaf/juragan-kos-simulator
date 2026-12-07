@@ -56,6 +56,7 @@ import {
   recordEndingIfNeeded,
   STORY_CHAPTERS,
   STORY_MILESTONES,
+  syncAlumni,
   TENANT_SIDE_STORIES,
   TRAIT_LABELS,
   WEEKLY_EVENTS,
@@ -8985,6 +8986,10 @@ class JuraganKosGame {
         holdMs: 3400,
       });
       this.toast(`🏁 Ending "${catalog?.title ?? summary.title}" masuk koleksi!`, 'ok');
+    }
+    const newAlumnus = syncAlumni(this.state);
+    if (newAlumnus) {
+      this.toast(`🎓 ${newAlumnus.name} (Kamar ${newAlumnus.roomId}) pindah & tercatat sebagai alumni kos.`, 'ok');
     }
     this.ensureRoomsAligned();
     this.world.syncState(this.state);

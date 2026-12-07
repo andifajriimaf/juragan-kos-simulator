@@ -63,6 +63,8 @@ export function ensureStoryProgress(state: GameState): StoryProgress {
   state.story.completedDilemmas ??= [];
   state.story.seenWeeklyEvents ??= [];
   state.story.seenEndings ??= [];
+  state.story.tenantRoster ??= {};
+  state.story.alumni ??= [];
   return state.story;
 }
 
@@ -3265,4 +3267,34 @@ export function recordEndingIfNeeded(state: GameState): EndingId | null {
   if (sp.seenEndings!.includes(id)) return null;
   sp.seenEndings!.push(id);
   return id;
+}
+
+
+// ============================================================================
+// 6) ALUMNI KOS (deteksi penghuni pindah lewat snapshot per kamar)
+// ============================================================================
+
+/**
+ * Bandingkan snapshot penghuni per kamar dengan kondisi sekarang.
+ * Penghuni yang hilang dari kamar dicatat sebagai alumni.
+ * Mengembalikan alumni baru (atau null).
+ */
+export function syncAlumni(state: GameState): { name: string; roomId: number; day: number; archetype: string } | null {
+  const sp = ensureStoryProgress(state);
+  const roster = sp.tenantRoster!;
+  let newest: { name: string; roomId: number; day: number; archetype: string } | null = null;
+  for (const room of state.rooms) {
+    const key = String(room.id);
+    const current = room.tenant?.name ?? null;
+    const prev = roster[key] ?? null;
+    if (prev && prev !== current) {
+      const entry = { name: prev, roomId: room.id, day: state.day, archetype: 'anak_kos' };
+      sp.alumni!.push(entry);
+      if (sp.alumni!.length > 20) sp.alumni!.splice(0, sp.alumni!.length - 20);
+      newest = entry;
+    }
+    if (current) roster[key] = current;
+    else delete roster[key];
+  }
+  return newest;
 }

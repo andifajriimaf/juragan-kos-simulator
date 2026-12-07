@@ -500,6 +500,22 @@ export class JuraganPhoneUI {
             </div>`;
           }).join('')}
         </div>
+        <div class="bill-card">
+          <div style="font-weight:800;font-size:12px;color:#0f172a;margin-bottom:4px;">🎓 Alumni Kos (${sp.alumni?.length ?? 0})</div>
+          ${
+            (sp.alumni?.length ?? 0) === 0
+              ? `<div style="font-size:11.5px;color:#78716c;">Belum ada alumni. Penghuni yang pindah akan tercatat di sini & tetap merekomendasikan kos.</div>`
+              : (sp.alumni ?? [])
+                  .slice(-5)
+                  .reverse()
+                  .map(
+                    (a) => `<div style="display:flex;justify-content:space-between;font-size:11.5px;color:#44403c;padding:3px 0;border-bottom:1px dashed #e2e8f0;">
+                      <b>${escHtml(a.name)}</b><span>K.${a.roomId} · Hari ${a.day}</span>
+                    </div>`
+                  )
+                  .join('')
+          }
+        </div>
         <div class="bill-card" style="background:#fffbeb;border-color:#fde68a;">
           <div style="font-weight:700;font-size:12px;color:#92400e;margin-bottom:3px;">📰 Gosip Kampung RT 04</div>
           <div class="cal-detail-desc" style="color:#78350f;">${getDailyVillageGossip(st)}</div>
