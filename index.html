@@ -2,6 +2,10 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'"
+  />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -34,8 +38,33 @@
         if(bar){ bar.style.animation = 'none'; bar.style.width = '100%'; }
         if(txt) txt.textContent = 'Membuka layar utama...';
         setTimeout(function(){ if(el){ el.style.opacity = '0'; setTimeout(function(){ el.remove(); }, 360); } }, 160);
-        if('serviceWorker' in navigator && location.hostname !== 'localhost'){
-          navigator.serviceWorker.register('./sw.js').catch(function(){});
+        var banner = document.getElementById('pwa-update-banner');
+        var reloading = false;
+        if('serviceWorker' in navigator){
+          navigator.serviceWorker.addEventListener('controllerchange', function(){
+            if (reloading) return;
+            reloading = true;
+            location.reload();
+          });
+          if(location.hostname !== 'localhost'){
+            navigator.serviceWorker.register('./sw.js').then(function(reg){
+              var showUpdate = function(){
+                if(banner) banner.classList.remove('hidden');
+                if(banner) banner.onclick = function(){
+                  if(reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                  else location.reload();
+                };
+              };
+              if(reg.waiting && navigator.serviceWorker.controller) showUpdate();
+              reg.addEventListener('updatefound', function(){
+                var nw = reg.installing;
+                if(!nw) return;
+                nw.addEventListener('statechange', function(){
+                  if(nw.state === 'installed' && navigator.serviceWorker.controller) showUpdate();
+                });
+              });
+            }).catch(function(){});
+          }
         }
         var tryLockLandscape = function(){
           if(screen.orientation && screen.orientation.lock){
@@ -51,13 +80,16 @@
   </script>
   <div id="game-container"></div>
 
+  <!-- PWA update: muncul otomatis kalau ada versi baru di GitHub Pages -->
+  <button id="pwa-update-banner" class="hidden" type="button">🔄 Versi baru tersedia — tap untuk muat ulang</button>
+
   <!-- Sleek Single-Row Warung Life Style Top Bar (No Overlap!) -->
   <header id="hud-topbar">
     <div class="hud-left">
       <div class="clock-block">
         <div class="clock-top-row">
           <div id="hud-clock-val">07.30</div>
-          <button id="btn-time-speed" class="time-speed-btn" type="button" title="Percepat Waktu (1× / 2× / 3×)">1×</button>
+          <button id="btn-time-speed" class="time-speed-btn" type="button" title="Percepat Waktu (1× / 2× / 3×)" aria-label="Percepat waktu">1×</button>
         </div>
         <div class="clock-sub">
           <span id="hud-day-val">Hari 1</span> &bull; <span id="hud-phase-badge">Pagi</span>
@@ -69,7 +101,7 @@
         <div class="energy-row" title="Energi Juragan — klik untuk ngopi (+45⚡ Rp 10rb)">
           <span class="energy-bolt">⚡</span>
           <div class="energy-track"><div id="hud-energy-fill" class="energy-fill" style="width:100%"></div></div>
-          <button id="btn-coffee" class="energy-coffee-btn" type="button" title="Ngopi (+45 Energi, Rp 10.000)">☕</button>
+          <button id="btn-coffee" class="energy-coffee-btn" type="button" title="Ngopi (+45 Energi, Rp 10.000)" aria-label="Ngopi, tambah 45 energi">☕</button>
         </div>
       </div>
     </div>
@@ -79,7 +111,7 @@
         <div class="stat-label">SALDO JURAGAN</div>
         <div id="hud-money-val">Rp 1.200.000</div>
       </div>
-      <button id="btn-settings" class="icon-menu-btn" title="Jeda / Menu Pause (Esc)">⏸</button>
+      <button id="btn-settings" class="icon-menu-btn" title="Jeda / Menu Pause (Esc)" aria-label="Menu Pause">⏸</button>
     </div>
   </header>
 
@@ -154,9 +186,9 @@
 
   <!-- Bottom-Right Sleek Action Dock (Warung Life style) -->
   <nav id="hud-dock">
-    <button id="btn-rooms" class="dock-btn" title="Status Kamar (Tab)">Kamar</button>
-    <button id="btn-cam" class="dock-btn" title="Ganti Kamera (V)">Kamera</button>
-    <button id="btn-sleep" class="dock-btn dock-accent" title="Lanjut Hari Berikutnya">Tidur</button>
+    <button id="btn-rooms" class="dock-btn" title="Status Kamar (Tab)" aria-label="Status kamar">Kamar</button>
+    <button id="btn-cam" class="dock-btn" title="Ganti Kamera (V)" aria-label="Ganti kamera">Kamera</button>
+    <button id="btn-sleep" class="dock-btn dock-accent" title="Lanjut Hari Berikutnya" aria-label="Tidur, lanjut hari">Tidur</button>
   </nav>
 
   <!-- Floating Interact Prompt -->
@@ -262,7 +294,7 @@
   </div>
 
   <!-- Pause Menu Overlay (Pilihan A — Cozy Krem & Terakota) -->
-  <div id="pause-overlay" class="hidden">
+  <div id="pause-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="Menu Pause">
     <div class="pause-card">
       <div class="pause-header">
         <div class="pause-header-eyebrow">JURAGAN KOS</div>
@@ -306,12 +338,13 @@
         <div id="pause-save-note" class="pause-footer-note">
           Tersimpan otomatis · Dimuat lagi di tempat yang sama.
         </div>
+        <div id="app-version" class="pause-footer-note" style="opacity:0.7;">v0.2.0</div>
       </div>
     </div>
   </div>
 
   <!-- Dynamic Modal Container -->
-  <div id="modal-backdrop" class="hidden">
+  <div id="modal-backdrop" class="hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div id="modal-box">
       <div class="modal-header">
         <h2 id="modal-title">Judul</h2>

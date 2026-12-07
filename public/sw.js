@@ -1,4 +1,4 @@
-const CACHE_NAME = 'juragan-kos-v95';
+const CACHE_NAME = 'juragan-kos-v96';
 const CORE_ASSETS = ['./', './index.html', './manifest.json', './icon-512.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -8,6 +8,12 @@ self.addEventListener('install', (event) => {
       .then((cache) => cache.addAll(CORE_ASSETS).catch(() => {}))
       .then(() => self.skipWaiting())
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {

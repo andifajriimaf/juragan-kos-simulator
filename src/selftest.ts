@@ -1,0 +1,157 @@
+import type { GameState } from './types';
+import { ensureStoryProgress, STORY_CHAPTERS } from './story';
+import { ECONOMY_CONFIG, getRatingTierInfo } from './economyConfig';
+
+export interface SelfTestResult {
+  name: string;
+  pass: boolean;
+  detail: string;
+}
+
+/**
+ * Cek logika inti game tanpa dependency test runner.
+ * Jalankan dengan membuka game dengan query `?selftest=1`.
+ */
+export function runSelfTests(): SelfTestResult[] {
+  const results: SelfTestResult[] = [];
+  const check = (name: string, fn: () => boolean, detail: string) => {
+    let pass = false;
+    let info = detail;
+    try {
+      pass = fn();
+    } catch (err) {
+      info = `${detail} (error: ${String(err)})`;
+    }
+    results.push({ name, pass, detail: info });
+  };
+
+  const baseState = (): GameState =>
+    ({
+      kosName: 'Kos Berkah',
+      player: { name: 'Juragan', gender: 'male' },
+      money: 1_000_000,
+      day: 1,
+      timeOfDay: 7.5,
+      rating: 3.0,
+      rooms: [
+        { id: 101, floor: 1, block: 'A', tenant: null, furniture: {}, trashSpots: [] },
+        { id: 102, floor: 1, block: 'A', tenant: null, furniture: {}, trashSpots: [] },
+        { id: 103, floor: 1, block: 'A', tenant: null, furniture: {}, trashSpots: [] },
+      ],
+      inventory: {},
+      upgrades: {},
+      sideBusiness: 'none',
+      wifiBroken: false,
+      trashSpots: [],
+      prospectiveTenant: null,
+      nightGuest: { active: false },
+      ojolOrder: { active: false },
+      totalEarned: 0,
+      tenantsServed: 0,
+    }) as unknown as GameState;
+
+  const chapter = (id: number) => STORY_CHAPTERS.find((c) => c.id === id)!;
+  const mission = (chapterId: number, missionId: string) =>
+    chapter(chapterId).missions.find((m) => m.id === missionId)!;
+
+  check(
+    'Level 3: tanam tanaman hias menyelesaikan misi renovasi',
+    () => {
+      const st = baseState();
+      st.plantStock = { bonsai: 0, maple: 1 };
+      return mission(3, 'l3_renovate').isDone(st);
+    },
+    'plantStock.maple = 1 harus dihitung sebagai renovasi'
+  );
+
+  check(
+    'Level 3: cat luar / tema fasad menyelesaikan misi renovasi',
+    () => {
+      const st = baseState();
+      st.exteriorPaint = 'sage';
+      return mission(3, 'l3_renovate').isDone(st);
+    },
+    'exteriorPaint != default harus dihitung'
+  );
+
+  check(
+    'Level 3: renovasi belum selesai pada save baru',
+    () => mission(3, 'l3_renovate').isDone(baseState()) === false,
+    'save baru tidak boleh dianggap sudah renovasi'
+  );
+
+  check(
+    'Level 1: misi furnitur selesai dengan 2 barang',
+    () => {
+      const st = baseState();
+      st.rooms[0].furniture = { kasur: true, lemari: true } as never;
+      return mission(1, 'l1_upgrade').isDone(st);
+    },
+    '2 furnitur di satu kamar cukup'
+  );
+
+  check(
+    'Level 3: isi 3 kamar Lantai 1 menyelesaikan misi full_f1',
+    () => {
+      const st = baseState();
+      st.rooms.forEach((r) => {
+        r.tenant = { name: 'Tamu', rentStatus: 'paid' } as never;
+      });
+      return mission(3, 'l3_full_f1').isDone(st);
+    },
+    '3 kamar terisi dianggap penuh'
+  );
+
+  check(
+    'Story progress lama dimigrasikan tanpa error',
+    () => {
+      const st = baseState();
+      const sp = ensureStoryProgress(st);
+      return Array.isArray(sp.completedSideStories) && Array.isArray(sp.claimedChapters);
+    },
+    'ensureStoryProgress harus mengisi field lama'
+  );
+
+  check(
+    'Tier rating 1.0-5.0 konsisten',
+    () => {
+      const tiers = [1.0, 2.4, 2.5, 3.2, 4.4, 5.0].map((r) => getRatingTierInfo(r));
+      return tiers.every((t) => typeof t.loanAllowed === 'boolean');
+    },
+    'getRatingTierInfo harus mengembalikan tier untuk semua rating'
+  );
+
+  check(
+    'Angka ekonomi positif & konsisten',
+    () =>
+      ECONOMY_CONFIG.debt.bankMonthlyInterestRate > 0 &&
+      ECONOMY_CONFIG.debt.sharkMonthlyInterestRate > ECONOMY_CONFIG.debt.bankMonthlyInterestRate &&
+      ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays > 0,
+    'bunga rentenir > bank dan fleeAfterLateDays > 0'
+  );
+
+  return results;
+}
+
+/** Tampilkan hasil self-test di console, toast, dan modal sederhana. */
+export function showSelfTestResults(
+  results: SelfTestResult[],
+  onToast: (msg: string, variant?: 'ok' | 'warn' | 'danger') => void
+) {
+  // eslint-disable-next-line no-console
+  console.table(results);
+  const failed = results.filter((r) => !r.pass);
+  onToast(
+    failed.length === 0
+      ? `Self-test lolos semua (${results.length} cek).`
+      : `Self-test: ${failed.length}/${results.length} gagal — cek console.`,
+    failed.length === 0 ? 'ok' : 'danger'
+  );
+  const rows = results
+    .map(
+      (r) =>
+        `<div style="padding:6px 8px;border-radius:8px;background:${r.pass ? '#f0fdf4' : '#fef2f2'};color:${r.pass ? '#166534' : '#991b1b'};font-size:12.5px;font-weight:700;margin-bottom:4px;">${r.pass ? '✓' : '✗'} ${r.name}<div style="font-weight:400;font-size:11.5px;color:#57534e;">${r.detail}</div></div>`
+    )
+    .join('');
+  return rows;
+}

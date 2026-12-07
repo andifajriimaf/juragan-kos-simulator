@@ -1,2 +1,89 @@
-# juragan-kos-simulator
-Juragan Kos Simulator 3D - Game simulator kelola kos 3D (Web PWA untuk iOS &amp; Android)
+# Juragan Kos Simulator 3D
+
+Game simulasi 3D santai: mulai dari kos warisan yang kumuh, rapikan lingkungan, terima anak kos, buka Warung Pecel & Laundry, sampai jadi Juragan properti di dua blok. Dibuat sebagai PWA (bisa dipasang di iOS & Android) dengan Three.js.
+
+## Fitur
+
+- Diorama kos 3D: 3 kamar Lantai 1 + ekspansi Lantai 2, Blok B, taman, kolam koi, dan warung.
+- Anak kos 3D dengan animasi jalan, duduk, memegang paket, dan payung (rig Quaternius/Mixamo).
+- HP Juragan: Toko Online, WhatsApp anak kos, Kalender & Tagihan, m-Banking, KUR, Rival Kos Somad.
+- Usaha sampingan: Warung Pecel, Laundry Kiloan, Kios Teras (galon & token PLN).
+- Bab cerita, 100 level, misi harian, drama sosial, weekly challenge, side-story, dan ending.
+- Ekonomi: sewa, tagihan bulanan, perawatan barang, pinjaman bank/rentenir/KUR, rating & reputasi.
+- Suara prosedural penuh (Web Audio): BGM pagi/sore/malam/hujan, burung, jangkrik, kentongan, thunder, footstep.
+- Mode Tes (sandbox) yang tidak menimpa save asli, Mode Foto, dan preset Grafis Ringan untuk HP.
+
+## Kontrol
+
+**PC**
+- `WASD` / panah: jalan
+- `Q` / `R` atau klik kanan + geser: putar kamera
+- Scroll mouse: zoom
+- `E` atau klik objek: interaksi
+- `Esc`: menu Pause
+- `V`: ganti kamera, `P`: buka HP, `Tab`: status kamar
+
+**HP (landscape, kontrol sentuh)**
+- Joystick kiri: jalan
+- Geser setengah kanan: putar kamera
+- Cubit 2 jari: zoom
+- Tombol Interaksi: interaksi objek
+- Titik HP kanan bawah: buka HP Juragan
+- Tombol Tidur aktif mulai jam 21.00 (atau saat Energi 0%)
+
+Game otomatis meminta orientasi landscape di HP dan memakai preset Grafis Ringan (bisa diubah di Pengaturan → Kos & Kamera).
+
+## Menjalankan
+
+```bash
+npm ci
+npm run dev      # http://localhost:5173
+npm run build    # typecheck (tsc --noEmit) + build ke dist/
+npm run preview  # cek hasil build
+```
+
+Butuh Node 22+ (Vite 8 dan TypeScript 5.9).
+
+## PWA & update
+
+- Publikasi otomatis ke GitHub Pages lewat `.github/workflows/deploy-pages.yml` setiap push ke `main`; pull request hanya menjalankan build check.
+- Di HP: buka situs → Bagikan (iOS) / menu (Android) → "Tambahkan ke Layar Utama".
+- Service worker menyimpan aset untuk offline. Saat ada versi baru, muncul tombol **"Versi baru tersedia"** — tap untuk memuat ulang.
+- Nama cache di `public/sw.js` (`CACHE_NAME`) di-bump manual setiap rilis besar.
+
+## Simpan & backup
+
+- Progres tersimpan otomatis di `localStorage` (debounce 220 ms, plus saat tab disembunyikan/ditutup).
+- Menu Pause → Pengaturan → tab **Save & Panduan**: ekspor `.json` dan impor kembali.
+- **Penting untuk iOS:** penyimpanan browser bisa dibersihkan OS. Ekspor save berkala, lalu impor lagi kalau progres hilang.
+- `GameState.saveVersion` dipakai untuk memigrasikan save lama.
+
+## Tes mandiri
+
+Tidak ada test runner pihak ketiga (supaya `package-lock.json` tetap sinkron). Cek logika inti langsung di browser:
+
+```
+https://<alamat-game>/?selftest=1
+```
+
+Hasil tiap cek muncul di toast, modal, dan `console.table`. CI menjalankan `tsc --noEmit` + `vite build` di setiap push dan pull request.
+
+## Struktur
+
+```
+index.html             # shell HUD, overlay, boot loader
+public/                # aset 3D, ikon PWA, service worker
+src/main.ts            # game loop, interaksi, ekonomi, HUD, simpan
+src/world/KosWorld.ts   # diorama 3D, NPC, cuaca, properti
+src/story.ts           # bab cerita, misi, side-story, dilemma
+src/economyConfig.ts   # semua angka balancing
+src/ui/                # HP Juragan, dialog RPG, pembuat karakter
+src/audio.ts           # suara prosedural (Web Audio)
+src/selftest.ts        # cek logika inti (?selftest=1)
+CREDITS.md             # sumber & lisensi aset 3D
+LICENSE                # lisensi kode (MIT)
+```
+
+## Lisensi
+
+Kode: MIT — lihat [LICENSE](LICENSE). Aset 3D punya lisensi masing-masing dari pembuatnya — lihat [CREDITS.md](CREDITS.md).

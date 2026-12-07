@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "Juragan Kos Simulator 3D",
   "short_name": "Juragan Kos",
   "description": "Game simulasi 3D mengelola dan mengembangkan kos Indonesia dari kos kumuh menjadi juragan properti sukses.",
@@ -8,6 +9,8 @@
   "orientation": "landscape",
   "background_color": "#1e293b",
   "theme_color": "#ea580c",
+  "lang": "id",
+  "categories": ["games", "simulation"],
   "icons": [
     {
       "src": "./icon-192.png",

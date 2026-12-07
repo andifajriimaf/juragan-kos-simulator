@@ -66,9 +66,11 @@ import { CharacterCreatorUI, DEFAULT_APPEARANCE } from './ui/CharacterCreator';
 import { DialogueChoice, NpcDialogueUI } from './ui/NpcDialogueUI';
 import { JuraganPhoneUI, makeUniqueNpcAvatar } from './ui/JuraganPhoneUI';
 import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
+import { runSelfTests, showSelfTestResults } from './selftest';
 
 const SAVE_KEY = 'juragan_kos_save_v1';
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
+const APP_VERSION = '0.2.0';
 
 const TRASH_CANDIDATES: Omit<TrashSpotState, 'active'>[] = [
   { id: 't_yard1', roomIndex: null, x: -1.8, z: 2.1 },
@@ -1114,6 +1116,15 @@ class JuraganKosGame {
       lastErrToastAt = now;
       this.toast('Terjadi gangguan jaringan/memori ringan — game tetap lanjut.', 'warn');
     });
+    const versionEl = document.getElementById('app-version');
+    if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
+    if (new URLSearchParams(window.location.search).get('selftest') === '1') {
+      window.setTimeout(() => {
+        const results = runSelfTests();
+        const rows = showSelfTestResults(results, (msg, variant) => this.toast(msg, variant));
+        this.openModal('Self-test Logika', rows);
+      }, 1200);
+    }
     this.animate();
   }
 

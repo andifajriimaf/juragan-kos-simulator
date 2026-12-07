@@ -1,4 +1,4 @@
-import { GameState, NamedArcId, StoryProgress, TenantData, TenantTrait } from './types';
+import type { GameState, NamedArcId, StoryProgress, TenantData, TenantTrait } from './types';
 import { ECONOMY_CONFIG } from './economyConfig';
 
 export interface StoryMission {
