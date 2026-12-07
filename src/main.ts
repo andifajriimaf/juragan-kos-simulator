@@ -3397,7 +3397,9 @@ class JuraganKosGame {
         const hasReadyRoom = this.state.rooms.some((r) => !r.tenant && roomHasBed(r));
         const streetChores = this.ensureDailyChores();
         const helpedIds = streetChores.helpedStreetNpcIds ?? [];
+        const promotedIds = streetChores.promotedStreetNpcIds ?? [];
         const canHelpToday = !helpedIds.includes(target.id) && (streetChores.streetHelpCount ?? 0) < 3;
+        const canPromoteNpc = !promotedIds.includes(target.id);
         const canStreetDeal = !streetChores.streetDealUsed;
         const dealItem = FURNITURE_CATALOG[this.state.day % FURNITURE_CATALOG.length];
         const dealPrice = Math.round((dealItem.price * 0.7) / 5000) * 5000;
@@ -3431,36 +3433,47 @@ class JuraganKosGame {
                   },
                 ]
               : []),
-            {
-              label: `Promosikan ${kosName} & bagikan info kamar`,
-              sublabel: hasReadyRoom && !this.state.prospectiveTenant
-                ? '-8⚡ Energi · Calon penyewa cepat datang (~5 dtk) + Rating'
-                : '-8⚡ Energi · +Rating lingkungan',
-              tone: 'success',
-              onSelect: () => {
-                if ((this.state.energy ?? 100) < 8) {
-                  this.toast('Energi menipis! Ngopi (☕) atau duduk di kursi taman dulu ya.', 'warn');
-                  return;
-                }
-                this.state.energy = Math.max(0, (this.state.energy ?? 100) - 8);
-                sfx.playCash();
-                this.clampRating(0.05);
-                this.world.playPlayerGesture('wave', 1.0);
-                this.world.spawnPlayerFeedback('sparkle');
-                this.closeModal();
-                if (!hasReadyRoom) {
-                  this.toast(`${npcName}: "Beres Juragan! Jangan lupa isi Kasur di kamar kosong dulu biar calon bisa langsung masuk."`);
-                } else if (this.state.prospectiveTenant) {
-                  this.toast(`${npcName}: "Di gerbang sudah ada yang nunggu tuh Juragan, samperin dulu!"`);
-                } else if (this.state.timeOfDay < 8 || this.state.timeOfDay >= 20) {
-                  this.toast(`${npcName}: "Siap Juragan, besok pagi jam 08.00 saya kabarin temen yang cari kos!"`);
-                } else {
-                  this.prospectiveSpawnTimer = Math.min(this.prospectiveSpawnTimer, 4.5);
-                  this.toast(`${npcName}: "Kebetulan temen saya lagi dekat sini — beberapa detik lagi dia mampir ke gerbang!"`);
-                }
-                this.syncAndSave();
-              },
-            },
+            ...(canPromoteNpc
+              ? [
+                  {
+                    label: `Promosikan ${kosName} & bagikan info kamar`,
+                    sublabel: hasReadyRoom && !this.state.prospectiveTenant
+                      ? '-8⚡ Energi · Calon penyewa cepat datang (~5 dtk) + Rating (1×/orang/hari)'
+                      : '-8⚡ Energi · +Rating lingkungan (1×/orang/hari)',
+                    tone: 'success' as const,
+                    onSelect: () => {
+                      streetChores.promotedStreetNpcIds ??= [];
+                      if (streetChores.promotedStreetNpcIds.includes(target.id)) {
+                        this.toast(`Kamu sudah promosi ke ${npcName} hari ini.`, 'warn');
+                        this.closeModal();
+                        return;
+                      }
+                      if ((this.state.energy ?? 100) < 8) {
+                        this.toast('Energi menipis! Ngopi (☕) atau duduk di kursi taman dulu ya.', 'warn');
+                        return;
+                      }
+                      streetChores.promotedStreetNpcIds.push(target.id);
+                      this.state.energy = Math.max(0, (this.state.energy ?? 100) - 8);
+                      sfx.playCash();
+                      this.clampRating(0.05);
+                      this.world.playPlayerGesture('wave', 1.0);
+                      this.world.spawnPlayerFeedback('sparkle');
+                      this.closeModal();
+                      if (!hasReadyRoom) {
+                        this.toast(`${npcName}: "Beres Juragan! Jangan lupa isi Kasur di kamar kosong dulu biar calon bisa langsung masuk."`);
+                      } else if (this.state.prospectiveTenant) {
+                        this.toast(`${npcName}: "Di gerbang sudah ada yang nunggu tuh Juragan, samperin dulu!"`);
+                      } else if (this.state.timeOfDay < 8 || this.state.timeOfDay >= 20) {
+                        this.toast(`${npcName}: "Siap Juragan, besok pagi jam 08.00 saya kabarin temen yang cari kos!"`);
+                      } else {
+                        this.prospectiveSpawnTimer = Math.min(this.prospectiveSpawnTimer, 4.5);
+                        this.toast(`${npcName}: "Kebetulan temen saya lagi dekat sini — beberapa detik lagi dia mampir ke gerbang!"`);
+                      }
+                      this.syncAndSave();
+                    },
+                  },
+                ]
+              : []),
             ...(canHelpToday
               ? [
                   {

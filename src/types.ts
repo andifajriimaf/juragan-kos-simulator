@@ -428,6 +428,7 @@ export interface GameState {
     tokenSoldCount?: number;
     streetHelpCount?: number;
     helpedStreetNpcIds?: string[];
+    promotedStreetNpcIds?: string[];
     streetDealUsed?: boolean;
     comboCount?: number;
     bonusClaimed?: boolean;
