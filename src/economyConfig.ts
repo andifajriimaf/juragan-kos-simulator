@@ -198,6 +198,31 @@ export function computeDeposit(monthlyRent: number): number {
   return Math.round(monthlyRent * ECONOMY_CONFIG.rentAndArrears.depositMonths);
 }
 
+/** Day the next rent bill is due after paying today. */
+export function nextRentBillDay(currentDay: number): number {
+  return currentDay + 30;
+}
+
+/** A tenant who has been late this many days leaves without paying. */
+export function shouldTenantFlee(missedPayments: number): boolean {
+  return missedPayments > ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
+}
+
+/** Chance a tenant is late, by trait, reduced while the eviction discipline is active. */
+export function effectiveLateChance(trait: string | undefined, fallback: number, disciplineActive: boolean): number {
+  const byTrait = ECONOMY_CONFIG.rentAndArrears.traitLateChance as Record<string, number>;
+  const base = byTrait[trait ?? 'ramah'] ?? fallback;
+  return disciplineActive ? base * ECONOMY_CONFIG.collection.evictDisciplineLateMultiplier : base;
+}
+
+/** Days a polite reminder buys, from a 0..1 random roll. */
+export function politePayDelayDays(randomValue: number): number {
+  const c = ECONOMY_CONFIG.collection;
+  const span = c.politePayDelayMaxDays - c.politePayDelayMinDays + 1;
+  const roll = Math.max(0, Math.min(0.999999, randomValue));
+  return c.politePayDelayMinDays + Math.floor(roll * span);
+}
+
 export interface RatingTierInfo {
   id: 'sultan' | 'normal' | 'slump' | 'crisis' | 'emergency';
   label: string;

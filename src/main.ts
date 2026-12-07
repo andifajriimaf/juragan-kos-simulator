@@ -64,7 +64,7 @@ import {
   TRAIT_LABELS,
   WEEKLY_EVENTS,
 } from './story';
-import { computeDeposit, computeMonthlyBills, ECONOMY_CONFIG, getRatingTierInfo, loanBalanceAfterBorrow, loanMonthlyInterest } from './economyConfig';
+import { computeDeposit, computeMonthlyBills, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, loanMonthlyInterest, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
 import { sfx } from './audio';
 import { AABB, KosWorld, pickDynamicTenantGlb } from './world/KosWorld';
 import { PlayerControls } from './controls/PlayerControls';
@@ -4563,9 +4563,7 @@ class JuraganKosGame {
         sublabel: 'Kepuasan tetap · Aman untuk reputasi kos',
         tone: 'primary',
         onSelect: () => {
-          const delay =
-            cc.politePayDelayMinDays +
-            Math.floor(Math.random() * (cc.politePayDelayMaxDays - cc.politePayDelayMinDays + 1));
+          const delay = politePayDelayDays(Math.random());
           t.politePayDay = this.state.day + delay;
           if (Math.random() < cc.politePartialChance) {
             const half = Math.round(rent * 0.5);
@@ -8123,7 +8121,7 @@ class JuraganKosGame {
       if (!r.tenant) return;
       const t = r.tenant;
       t.daysStayed += 1;
-      if (!t.nextBillDay) t.nextBillDay = this.state.day + 30;
+      if (!t.nextBillDay) t.nextBillDay = nextRentBillDay(this.state.day);
 
       if (roomHasBroken) {
         this.adjustTenantSatisfaction(t, -ECONOMY_CONFIG.maintenance.brokenSatisfactionDropPerDay);
@@ -8142,7 +8140,7 @@ class JuraganKosGame {
       this.recordWeeklyProgress('collect_rent', 1);
         t.missedPayments = 0;
         t.politePayDay = undefined;
-        t.nextBillDay = this.state.day + 30;
+        t.nextBillDay = nextRentBillDay(this.state.day);
         this.state.money += rent;
         this.state.totalEarned += rent;
         this.logBankTx(`Pelunasan Sewa Kamar ${r.id} (${t.name})`, rent, 'sewa');
@@ -8159,7 +8157,7 @@ class JuraganKosGame {
       } else if (t.rentStatus === 'late') {
         t.missedPayments += 1;
         // Fleeing after > 7 days unpaid!
-        if (t.missedPayments > ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays) {
+        if (shouldTenantFlee(t.missedPayments)) {
           const deposit = t.depositPaid ?? 0;
           if (deposit > 0) {
             this.state.money += deposit;
@@ -8173,10 +8171,7 @@ class JuraganKosGame {
           return;
         }
       } else if (this.state.day >= t.nextBillDay) {
-        const traitLate = ECONOMY_CONFIG.rentAndArrears.traitLateChance[t.trait ?? 'ramah'] ?? t.lateChance;
-        const effLate = disciplineActive
-          ? traitLate * ECONOMY_CONFIG.collection.evictDisciplineLateMultiplier
-          : traitLate;
+        const effLate = effectiveLateChance(t.trait, t.lateChance, disciplineActive);
         const isLate = Math.random() < effLate;
         t.rentStatus = isLate ? 'late' : 'due';
         t.missedPayments = isLate ? 1 : 0;

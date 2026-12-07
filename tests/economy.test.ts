@@ -4,9 +4,24 @@ import {
   computeDeposit,
   computeMonthlyBills,
   ECONOMY_CONFIG,
+  effectiveLateChance,
   loanBalanceAfterBorrow,
   loanMonthlyInterest,
+  nextRentBillDay,
+  politePayDelayDays,
+  shouldTenantFlee,
 } from '../src/economyConfig.ts';
+import {
+  BASE_ROOM_RENT,
+  computeRoomRent,
+  FURNITURE_CATALOG,
+  KOS_THEME_CATALOG,
+  MAX_ROOM_RENT,
+  WALL_PAINT_CATALOG,
+} from '../src/data.ts';
+import type { FurnitureType } from '../src/types.ts';
+
+const emptyFurniture = Object.fromEntries(FURNITURE_CATALOG.map((i) => [i.id, false])) as Record<FurnitureType, boolean>;
 
 const mb = ECONOMY_CONFIG.monthlyBills;
 
@@ -66,4 +81,73 @@ test('monthly loan interest grows the balance and never shrinks it', () => {
 test('deposit follows the configured number of months', () => {
   assert.equal(computeDeposit(500_000), Math.round(500_000 * ECONOMY_CONFIG.rentAndArrears.depositMonths));
   assert.ok(computeDeposit(800_000) > computeDeposit(400_000));
+});
+
+test('bare room rent is the base rent', () => {
+  assert.equal(computeRoomRent(emptyFurniture), Math.min(MAX_ROOM_RENT, BASE_ROOM_RENT));
+});
+
+test('each owned furniture item raises the rent', () => {
+  const item = FURNITURE_CATALOG.find((i) => i.rentBonus > 0)!;
+  const withItem = computeRoomRent({ ...emptyFurniture, [item.id]: true });
+  assert.equal(withItem, computeRoomRent(emptyFurniture) + item.rentBonus * 4);
+});
+
+test('painted walls, luxury facade and premium theme each add rent', () => {
+  const base = computeRoomRent(emptyFurniture);
+  const painted = WALL_PAINT_CATALOG.find((p) => p.id !== 'krem')!;
+  assert.equal(computeRoomRent(emptyFurniture, painted.id), base + 100_000);
+
+  const luxury = computeRoomRent(emptyFurniture, 'krem', true);
+  assert.equal(luxury, Math.round(Math.round(base * 1.25) / 5_000) * 5_000);
+
+  const theme = KOS_THEME_CATALOG.find((t) => t.rentBonusPct > 0)!;
+  const themed = computeRoomRent(emptyFurniture, 'krem', false, theme.id);
+  assert.ok(themed > base);
+  assert.equal(themed, Math.round(Math.round(base * (1 + theme.rentBonusPct / 100)) / 5_000) * 5_000);
+});
+
+test('rent is always capped and rounded to 5.000', () => {
+  const allFurniture = Object.fromEntries(FURNITURE_CATALOG.map((i) => [i.id, true])) as Record<FurnitureType, boolean>;
+  const premiumTheme = KOS_THEME_CATALOG.reduce((a, b) => (b.rentBonusPct > a.rentBonusPct ? b : a));
+  for (const rent of [
+    computeRoomRent(allFurniture, 'krem', true, premiumTheme.id),
+    computeRoomRent(emptyFurniture),
+    computeRoomRent({ ...emptyFurniture, kasur: true }),
+  ]) {
+    assert.ok(rent <= MAX_ROOM_RENT);
+    assert.equal(rent % 5_000, 0);
+  }
+});
+
+test('next rent bill is one month later', () => {
+  assert.equal(nextRentBillDay(1), 31);
+  assert.equal(nextRentBillDay(45), 75);
+});
+
+test('tenants flee only after more than the allowed late days', () => {
+  const limit = ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
+  assert.equal(shouldTenantFlee(limit), false);
+  assert.equal(shouldTenantFlee(limit + 1), true);
+  assert.equal(shouldTenantFlee(0), false);
+});
+
+test('discipline lowers late chance but never changes which trait is riskier', () => {
+  const rapi = effectiveLateChance('rapi', 0.15, false);
+  const pelit = effectiveLateChance('pelit', 0.15, false);
+  assert.ok(pelit > rapi);
+  assert.ok(effectiveLateChance('pelit', 0.15, true) < pelit);
+  assert.equal(effectiveLateChance(undefined, 0.2, false), ECONOMY_CONFIG.rentAndArrears.traitLateChance.ramah);
+  assert.equal(effectiveLateChance('tidak-dikenal', 0.2, false), 0.2);
+});
+
+test('polite reminder delay stays inside its configured range', () => {
+  const c = ECONOMY_CONFIG.collection;
+  for (const roll of [0, 0.25, 0.5, 0.75, 0.999999]) {
+    const days = politePayDelayDays(roll);
+    assert.ok(days >= c.politePayDelayMinDays);
+    assert.ok(days <= c.politePayDelayMaxDays);
+  }
+  assert.equal(politePayDelayDays(0), c.politePayDelayMinDays);
+  assert.equal(politePayDelayDays(0.999999), c.politePayDelayMaxDays);
 });
