@@ -52,6 +52,7 @@ import {
   getTomorrowTargets,
   MAX_STORY_LEVEL,
   pickNextNamedArcForChapter,
+  recordEndingIfNeeded,
   STORY_CHAPTERS,
   STORY_MILESTONES,
   TENANT_SIDE_STORIES,
@@ -8963,6 +8964,10 @@ class JuraganKosGame {
   }
 
   private syncAndSave() {
+    const newEnding = recordEndingIfNeeded(this.state);
+    if (newEnding) {
+      this.toast('🏁 Ending baru masuk koleksi! Cek HP → Rival & Pencapaian.', 'ok');
+    }
     this.ensureRoomsAligned();
     this.world.syncState(this.state);
     this.updateHUD();

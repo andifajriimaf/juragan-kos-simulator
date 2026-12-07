@@ -334,6 +334,7 @@ export interface StoryProgress {
   kosMelatiBought?: boolean;
   kosMelatiDefeated?: boolean;
   endingSeen?: boolean;
+  seenEndings?: string[];
   mbahDarmiRecipeUnlocked?: boolean;
   ucokCourierActive?: boolean;
   curfewAllowedForUcok?: boolean;

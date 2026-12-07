@@ -32,6 +32,7 @@ import { sfx } from '../audio';
 import {
   ACHIEVEMENTS,
   CHARACTER_ARCS,
+  ENDING_CATALOG,
   ensureStoryProgress,
   getCurrentPlayerLevel,
   getDailyVillageGossip,
@@ -488,6 +489,16 @@ export class JuraganPhoneUI {
         <div class="bill-card">
           <div style="font-weight:800;font-size:12px;color:#0f172a;margin-bottom:4px;">📖 Cerita Pribadi Anak Kos (${sp.completedCharacterArcs?.length ?? 0}/5)</div>
           ${arcBadges}
+        </div>
+        <div class="bill-card">
+          <div style="font-weight:800;font-size:12px;color:#0f172a;margin-bottom:4px;">🏁 Koleksi Ending (${sp.seenEndings?.length ?? 0}/${ENDING_CATALOG.length})</div>
+          ${ENDING_CATALOG.map((e) => {
+            const seen = (sp.seenEndings ?? []).includes(e.id);
+            return `<div style="display:flex;gap:6px;padding:4px 0;border-bottom:1px dashed #e2e8f0;font-size:11.5px;color:${seen ? '#166534' : '#78716c'};">
+              <span>${seen ? '✅' : '🔒'}</span>
+              <div><b>${seen ? e.title : 'Ending belum tercapai'}</b><div style="font-size:11px;color:#57534e;">${seen ? 'Sudah tercapai' : e.hint}</div></div>
+            </div>`;
+          }).join('')}
         </div>
         <div class="bill-card" style="background:#fffbeb;border-color:#fde68a;">
           <div style="font-weight:700;font-size:12px;color:#92400e;margin-bottom:3px;">📰 Gosip Kampung RT 04</div>

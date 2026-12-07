@@ -1,5 +1,5 @@
 import type { GameState } from './types';
-import { ensureStoryProgress, getEndingSummary, STORY_CHAPTERS } from './story';
+import { ensureStoryProgress, getEndingSummary, recordEndingIfNeeded, STORY_CHAPTERS } from './story';
 import { ECONOMY_CONFIG, getRatingTierInfo } from './economyConfig';
 
 export interface SelfTestResult {
@@ -165,6 +165,20 @@ export function runSelfTests(): SelfTestResult[] {
       return ch.title.includes('Papan Nama') && !ch.narrative.includes('Terus kembangkan kerajaan kosanmu');
     },
     'Level 16 harus memakai EARLY_MASTER_BEATS'
+  );
+
+  check(
+    'Koleksi ending mencatat ending sekali saja',
+    () => {
+      const st = baseState();
+      st.money = -100_000;
+      st.risk = { loanBalance: 500_000 } as never;
+      ensureStoryProgress(st).endingSeen = true;
+      const first = recordEndingIfNeeded(st);
+      const second = recordEndingIfNeeded(st);
+      return first === 'bangkrut' && second === null && (st.story?.seenEndings?.length ?? 0) === 1;
+    },
+    'recordEndingIfNeeded harus mencatat sekali & idempoten'
   );
 
   return results;

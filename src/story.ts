@@ -62,6 +62,7 @@ export function ensureStoryProgress(state: GameState): StoryProgress {
   state.story.spawnedNamedTenants ??= [];
   state.story.completedDilemmas ??= [];
   state.story.seenWeeklyEvents ??= [];
+  state.story.seenEndings ??= [];
   return state.story;
 }
 
@@ -2710,4 +2711,34 @@ export function getEndingSummary(state: GameState): EndingSummary {
     subtitle: 'Bisnis Lancar · Reputasi Terjaga',
     body: `Dari kos kumuh warisan, kamu berhasil membawa ${state.kosName} jadi kos idaman di RT 04${boughtMelati ? ' hingga mengambil alih Kos Melati' : ''}! Kamu tetap bisa lanjut bermain & ekspansi cabang baru.`,
   };
+}
+
+
+// ============================================================================
+// 5) KOLEKSI ENDING (ditampilkan di HP Juragan → Rival & Pencapaian)
+// ============================================================================
+
+export interface EndingCatalogEntry {
+  id: EndingId;
+  title: string;
+  hint: string;
+}
+
+export const ENDING_CATALOG: EndingCatalogEntry[] = [
+  { id: 'emas', title: 'Ending Emas: Juragan Panutan', hint: 'Reputasi ≥ 75 & 3 cerita pribadi selesai' },
+  { id: 'seimbang', title: 'Ending Seimbang: Juragan Sukses', hint: 'Bisnis lancar & reputasi terjaga' },
+  { id: 'bisnis', title: 'Ending Bisnis: Taipan Bertangan Besi', hint: 'Reputasi < 40 atau 3 cerita pribadi gagal' },
+  { id: 'sahabat', title: 'Ending Sahabat: Keluarga Besar Kos', hint: '5 arc & 8 cerita pribadi tuntas' },
+  { id: 'kalah_rival', title: 'Ending Kalah Rival: Kos Melati Unggul', hint: 'Kos Melati unggul & Rating < 3,4' },
+  { id: 'bangkrut', title: 'Ending Bangkrut: Kos Disita', hint: 'Kas minus dengan utang menumpuk' },
+];
+
+/** Catat ending yang baru pertama kali tercapai (hanya setelah ending benar-benar tampil). */
+export function recordEndingIfNeeded(state: GameState): EndingId | null {
+  const sp = ensureStoryProgress(state);
+  if (!sp.endingSeen) return null;
+  const id = getEndingSummary(state).id;
+  if (sp.seenEndings!.includes(id)) return null;
+  sp.seenEndings!.push(id);
+  return id;
 }
