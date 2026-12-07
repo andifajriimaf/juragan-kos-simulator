@@ -5325,6 +5325,8 @@ export class KosWorld {
           hairColor: 0x1c1917,
           shirtColor: 0x27272a,
           pantsColor: 0x3f3f46,
+          customGlbUrl: './models/smooth/gamer.glb',
+          customGlbHeight: 1.68,
         })
         .then((ng) => {
           this.nightGuestSpawning = false;
@@ -6910,6 +6912,7 @@ export class KosWorld {
         this.laundryCustomerVisuals.set(cust.id, vis);
         this.interactables.push(root);
 
+        const custGlb = pickDynamicTenantGlb(cust.name, cust.isFemale);
         void quaterniusChars
           .createAsync({
             gender: cust.isFemale ? 'female' : 'male',
@@ -6918,6 +6921,8 @@ export class KosWorld {
             skinColor: cust.skinColor,
             hairColor: cust.hairColor,
             outfitStyle: 'polo',
+            customGlbUrl: custGlb.url,
+            customGlbHeight: custGlb.height,
           })
           .then((rig) => {
             if (!this.laundryCustomerVisuals.has(cust.id)) return;
@@ -8057,11 +8062,13 @@ export class KosWorld {
       laneZ: number;
       dir: 1 | -1;
       speed: number;
+      glb: string;
+      glbHeight: number;
     }[] = [
-      { name: 'Bu Sari', role: 'Warga Tetangga', gender: 'female', shirt: 0xec4899, x: -16, laneZ: 6.92, dir: 1, speed: 1.45 },
-      { name: 'Pak Budi', role: 'Bapak Ojek Pangkalan', gender: 'male', shirt: 0x0ea5e9, x: 18, laneZ: 6.92, dir: -1, speed: 1.25 },
-      { name: 'Nadia', role: 'Mahasiswi Sekitar', gender: 'female', shirt: 0xf59e0b, x: -6, laneZ: 16.47, dir: 1, speed: 1.35 },
-      { name: 'Mas Raka', role: 'Karyawan Kantor', gender: 'male', shirt: 0x10b981, x: 12, laneZ: 16.47, dir: -1, speed: 1.3 },
+      { name: 'Bu Sari', role: 'Warga Tetangga', gender: 'female', shirt: 0xec4899, x: -16, laneZ: 6.92, dir: 1, speed: 1.45, glb: './models/sari.glb', glbHeight: 1.62 },
+      { name: 'Pak Budi', role: 'Bapak Ojek Pangkalan', gender: 'male', shirt: 0x0ea5e9, x: 18, laneZ: 6.92, dir: -1, speed: 1.25, glb: './models/smooth/ojol-smooth.glb', glbHeight: 1.68 },
+      { name: 'Nadia', role: 'Mahasiswi Sekitar', gender: 'female', shirt: 0xf59e0b, x: -6, laneZ: 16.47, dir: 1, speed: 1.35, glb: './models/smooth/gadis-hijab.glb', glbHeight: 1.62 },
+      { name: 'Mas Raka', role: 'Karyawan Kantor', gender: 'male', shirt: 0x10b981, x: 12, laneZ: 16.47, dir: -1, speed: 1.3, glb: './models/smooth/karyawan.glb', glbHeight: 1.7 },
     ];
     walkerSpecs.forEach((w, idx) => {
       quaterniusChars
@@ -8075,6 +8082,8 @@ export class KosWorld {
           hairColor: 0x1c1917,
           shirtColor: w.shirt,
           pantsColor: 0x334155,
+          customGlbUrl: w.glb,
+          customGlbHeight: w.glbHeight,
         })
         .then((rig) => {
           rig.group.position.set(w.x, 0.12, w.laneZ);

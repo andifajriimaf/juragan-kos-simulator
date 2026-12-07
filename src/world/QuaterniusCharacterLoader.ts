@@ -205,9 +205,12 @@ function recolorModularMaterial(
   if (mName.includes('skin')) {
     const shade = mName.includes('darker') ? 0.92 : 1.0;
     std.color.setHex(opts.skinColor).multiplyScalar(shade);
-    std.roughness = 0.48;
-    std.emissive.setHex(opts.skinColor).multiplyScalar(0.06);
-    applyStylizedRim(std, 0.24);
+    // Softer, less plastic skin: a touch more roughness and only a hint of fill light
+    // so faces keep shape instead of looking flat.
+    std.roughness = 0.56;
+    std.metalness = 0.0;
+    std.emissive.setHex(opts.skinColor).multiplyScalar(0.035);
+    applyStylizedRim(std, 0.3);
   } else if (mName.includes('eyebrow')) {
     if (opts.gender === 'female') {
       // Softer warm-brown eyebrows for female characters instead of harsh blocky male brows
@@ -548,10 +551,23 @@ class QuaterniusCharacterManager {
     };
 
     const mixer = new THREE.AnimationMixer(cloned);
-    const explicitIdle = bundle.clips.find((c) => /^idle/i.test(c.name)) ?? null;
-    const clipWalk = bundle.clips.find((c) => /walk/i.test(c.name)) ?? null;
+    // Keep only tracks whose target bone exists on this skeleton: unmatched tracks spam
+    // "No target node found" and leave parts of the body unanimated.
+    const boneNames = new Set<string>();
+    cloned.traverse((o) => boneNames.add(o.name));
+    const clips = bundle.clips.map((clip) => {
+      const copy = clip.clone();
+      copy.tracks = copy.tracks.filter((t) => {
+        const dot = t.name.lastIndexOf('.');
+        const node = dot > 0 ? t.name.slice(0, dot) : t.name;
+        return boneNames.has(node);
+      });
+      return copy;
+    });
+    const explicitIdle = clips.find((c) => /^idle/i.test(c.name)) ?? null;
+    const clipWalk = clips.find((c) => /walk/i.test(c.name)) ?? null;
     const explicitSpecial =
-      bundle.clips.find((c) => /wave|lookphone|lookaround|talk|greet/i.test(c.name)) ?? null;
+      clips.find((c) => /wave|lookphone|lookaround|talk|greet/i.test(c.name)) ?? null;
 
     const actIdle = explicitIdle ? mixer.clipAction(explicitIdle) : null;
     const actWalk = clipWalk ? mixer.clipAction(clipWalk) : null;
@@ -636,6 +652,7 @@ class QuaterniusCharacterManager {
     let lastPosX = root.position.x;
     let lastPosZ = root.position.z;
     let hasLastPos = false;
+    let walkTimeScale = 1;
     let umbrellaGroup: THREE.Group | null = null;
     let umbrellaCanopyMat: THREE.MeshStandardMaterial | null = null;
     if (actIdle && explicitIdle && explicitIdle.duration > 0.1) {
@@ -645,7 +662,8 @@ class QuaterniusCharacterManager {
 
     const applyWalkState = (w: boolean) => {
       if (actIdle) {
-        switchAction(w ? actWalk : actIdle, 0.2);
+        // Never fade to nothing when a walk clip is missing: stay in Idle instead of T-pose.
+        switchAction(w && actWalk ? actWalk : actIdle, 0.2);
       } else if (actWalk) {
         if (w) {
           actWalk.reset().setEffectiveWeight(1).play();
@@ -705,6 +723,8 @@ class QuaterniusCharacterManager {
       },
       setBuildAndHeight(_bodyBuild: number, _heightRatio: number) {},
       playGesture(_gesture: CharacterGesture, duration = 1.6) {
+        // While walking, keep the locomotion clip: swapping it for a gesture makes the feet slide.
+        if (walking) return;
         gestureTimer = duration;
         if (actSpecial) switchAction(actSpecial, 0.16);
       },
@@ -727,7 +747,8 @@ class QuaterniusCharacterManager {
             const speed = moved / safeDt;
             if (speed > 0.12) {
               const targetTs = Math.max(0.72, Math.min(1.65, speed / 1.48));
-              actWalk.setEffectiveTimeScale(targetTs);
+              walkTimeScale += (targetTs - walkTimeScale) * Math.min(1, safeDt * 8);
+              actWalk.setEffectiveTimeScale(walkTimeScale);
             }
           }
           lastPosX = root.position.x;
@@ -1333,23 +1354,34 @@ class QuaterniusCharacterManager {
     const mixer = new THREE.AnimationMixer(cloned);
     // Prefer native embedded clips (Smooth_Female_*.fbx has its own Idle/Walk/Sitting), falling back to shared Modular_Animations
     const sourceClips = source.animations || [];
+    // Shared FBX clips target a different skeleton: drop tracks for bones this model doesn't have.
+    const shareBoneNames = new Set<string>();
+    cloned.traverse((o) => shareBoneNames.add(o.name));
+    const sharedClips = clips.map((clip) => {
+      const copy = clip.clone();
+      copy.tracks = copy.tracks.filter((t) => {
+        const dot = t.name.lastIndexOf('.');
+        return shareBoneNames.has(dot > 0 ? t.name.slice(0, dot) : t.name);
+      });
+      return copy;
+    });
     const preferNative = sourceClips.length >= 2;
     const idleClip = preferNative
-      ? sourceClips.find((c) => /idle/i.test(c.name)) || clips.find((c) => c.name.endsWith('|Idle_Neutral')) || clips[0] || null
-      : clips.find((c) => c.name.endsWith('|Idle_Neutral')) ||
-        clips.find((c) => c.name.endsWith('|Idle')) ||
+      ? sourceClips.find((c) => /idle/i.test(c.name)) || sharedClips.find((c) => c.name.endsWith('|Idle_Neutral')) || sharedClips[0] || null
+      : sharedClips.find((c) => c.name.endsWith('|Idle_Neutral')) ||
+        sharedClips.find((c) => c.name.endsWith('|Idle')) ||
         sourceClips.find((c) => /idle/i.test(c.name)) ||
-        clips[0] ||
+        sharedClips[0] ||
         null;
     const walkClip = preferNative
       ? sourceClips.find((c) => /walk/i.test(c.name)) || sourceClips.find((c) => /run/i.test(c.name)) || idleClip
-      : clips.find((c) => c.name.endsWith('|Walk')) ||
+      : sharedClips.find((c) => c.name.endsWith('|Walk')) ||
         sourceClips.find((c) => /walk/i.test(c.name)) ||
-        clips.find((c) => c.name.endsWith('|Run')) ||
+        sharedClips.find((c) => c.name.endsWith('|Run')) ||
         idleClip;
     const sitClip =
       sourceClips.find((c) => /sit/i.test(c.name)) ||
-      clips.find((c) => /sit/i.test(c.name)) ||
+      sharedClips.find((c) => /sit/i.test(c.name)) ||
       null;
 
     const idleAction = idleClip ? mixer.clipAction(idleClip) : null;
@@ -1379,6 +1411,9 @@ class QuaterniusCharacterManager {
     // Evaluate Idle pose ONCE BEFORE snapshotting restQuats so un-keyed bones reset to the relaxed arms-down Idle pose (NEVER T-pose/senam!)
     mixer.update(0.01);
     const proceduralBoneNames = [
+      'Hips',
+      'Abdomen',
+      'Torso',
       'Head',
       'Neck',
       'Shoulder.L',
@@ -1426,9 +1461,17 @@ class QuaterniusCharacterManager {
     let walkBlend = 0;
     let sitBlend = 0;
     let carryBlend = 0;
+    let walkTimeScale = 1.12;
+    let lastPosX = 0;
+    let lastPosZ = 0;
+    let hasLastPos = false;
     let carrying = false;
     let umbrellaVisible = false;
     let umbrellaGroup: THREE.Group | null = null;
+    let lifeClock = Math.random() * Math.PI * 2;
+    let lookTarget: THREE.Vector3 | null = null;
+    let headYawCur = 0;
+    const _lookVec = new THREE.Vector3();
     let umbrellaCanopyMat: THREE.MeshStandardMaterial | null = null;
     let raincoatActive = false;
     let cachedRaincoatTex: THREE.CanvasTexture | null = null;
@@ -1601,6 +1644,9 @@ class QuaterniusCharacterManager {
       setBuildAndHeight(bodyBuild: number, heightRatio: number) {
         applyBuildAndHeight(bodyBuild, heightRatio);
       },
+      setLookTarget(worldPos: THREE.Vector3 | null) {
+        lookTarget = worldPos;
+      },
       playGesture(gesture: CharacterGesture, duration = 1.15) {
         activeGesture = gesture;
         gestureElapsed = 0;
@@ -1614,6 +1660,26 @@ class QuaterniusCharacterManager {
         const targetSit = inst.isSitting ? 1 : 0;
         sitBlend += (targetSit - sitBlend) * Math.min(1, clampedDt * 6.5);
         carryBlend += ((carrying && !inst.isSitting ? 1 : 0) - carryBlend) * Math.min(1, clampedDt * 9.5);
+
+        // Match the walk cycle to real world displacement so feet plant instead of sliding.
+        if (walkAction && walkBlend > 0.01) {
+          if (hasLastPos) {
+            const moved = Math.hypot(root.position.x - lastPosX, root.position.z - lastPosZ);
+            if (moved < 2.5) {
+              const speed = moved / Math.max(0.001, clampedDt);
+              if (speed > 0.05) {
+                const targetTs = Math.max(0.75, Math.min(1.6, speed / 1.35));
+                walkTimeScale += (targetTs - walkTimeScale) * Math.min(1, clampedDt * 8);
+              }
+            }
+          }
+          lastPosX = root.position.x;
+          lastPosZ = root.position.z;
+          hasLastPos = true;
+          walkAction.setEffectiveTimeScale(walkTimeScale);
+        } else {
+          hasLastPos = false;
+        }
 
         if (sitAction) {
           sitAction.setEffectiveWeight(sitBlend);
@@ -1637,6 +1703,37 @@ class QuaterniusCharacterManager {
         }
 
         mixer.update(clampedDt);
+
+        // Living idle: slow weight shift, breathing and head glances make characters feel alive.
+        lifeClock += clampedDt;
+        const idleWeightBase = (1 - walkBlend) * (1 - sitBlend);
+        if (idleWeightBase > 0.01) {
+          const sway = Math.sin(lifeClock * 1.05) * 0.028 * idleWeightBase;
+          rotateBonesAroundCharAxis('Torso', 0, 0, 1, sway);
+          rotateBonesAroundCharAxis('Hips', 0, 0, 1, -sway * 0.6);
+          rotateBonesAroundCharX('Torso', (Math.sin(lifeClock * 2.1) * 0.008 + 0.012) * idleWeightBase);
+        }
+        if (walkBlend > 0.01) {
+          // Lean slightly into the walk instead of staying bolt upright.
+          rotateBonesAroundCharX('Torso', 0.055 * walkBlend);
+        }
+        // Head look-at, clamped, with a lazy wander when there is nothing to look at.
+        let targetYaw = Math.sin(lifeClock * 0.37) * 0.18 + Math.sin(lifeClock * 0.83) * 0.08;
+        if (lookTarget) {
+          root.getWorldPosition(_lookVec);
+          const ldx = lookTarget.x - _lookVec.x;
+          const ldz = lookTarget.z - _lookVec.z;
+          if (ldx * ldx + ldz * ldz > 0.04) {
+            let rel = Math.atan2(ldx, ldz) - root.rotation.y;
+            while (rel > Math.PI) rel -= Math.PI * 2;
+            while (rel < -Math.PI) rel += Math.PI * 2;
+            if (Math.abs(rel) < Math.PI * 0.7) targetYaw = Math.max(-0.55, Math.min(0.55, rel));
+          }
+        }
+        headYawCur += (targetYaw - headYawCur) * Math.min(1, clampedDt * 5);
+        if (Math.abs(headYawCur) > 0.004) {
+          rotateBonesAroundCharAxis('Head', 0, 1, 0, headYawCur);
+        }
 
         if (profile.armSpread > 0) {
           for (const shL of getBones('Shoulder.L')) shL.rotation.z += Math.min(0.12, profile.armSpread);
