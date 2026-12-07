@@ -699,54 +699,58 @@ class JuraganKosGame {
     }
     this.graphicsLite = savedGfx ? savedGfx === 'lite' : this.isAndroidDevice;
     this.applyGraphicsPreset(this.graphicsLite, false);
-    // Procedural HDRI Sky Environment Map via PMREMGenerator (skip on Android GPUs to avoid per-pixel cubemap fillrate bottleneck)
-    if (!this.isAndroidDevice) try {
-      const pmrem = new THREE.PMREMGenerator(this.renderer);
-      pmrem.compileEquirectangularShader();
-      const envScene = new THREE.Scene();
-      const envGeo = new THREE.SphereGeometry(20, 24, 16);
-      const envMat = new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        uniforms: {
-          topColor: { value: new THREE.Color(0x5ea9e8) },
-          horizonColor: { value: new THREE.Color(0xfff1dc) },
-          bottomColor: { value: new THREE.Color(0x7c6550) },
-          sunDir: { value: new THREE.Vector3(0.5, 0.72, 0.48).normalize() },
-        },
-        vertexShader: `
-          varying vec3 vWorldPos;
-          void main() {
-            vWorldPos = position;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
-        fragmentShader: `
-          uniform vec3 topColor;
-          uniform vec3 horizonColor;
-          uniform vec3 bottomColor;
-          uniform vec3 sunDir;
-          varying vec3 vWorldPos;
-          void main() {
-            vec3 dir = normalize(vWorldPos);
-            float h = dir.y;
-            vec3 col = h >= 0.0
-              ? mix(horizonColor, topColor, pow(clamp(h, 0.0, 1.0), 0.55))
-              : mix(horizonColor, bottomColor, pow(clamp(-h, 0.0, 1.0), 0.5));
-            float sunDot = max(dot(dir, sunDir), 0.0);
-            col += vec3(1.0, 0.92, 0.76) * pow(sunDot, 24.0) * 1.6;
-            gl_FragColor = vec4(col, 1.0);
-          }
-        `,
-      });
-      envScene.add(new THREE.Mesh(envGeo, envMat));
-      const envRT = pmrem.fromScene(envScene, 0.04);
-      this.world.scene.environment = envRT.texture;
-      (this.world.scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = 0.36;
-      envGeo.dispose();
-      envMat.dispose();
-      pmrem.dispose();
-    } catch {
-      // Fallback safely on restricted WebGL contexts
+    // Procedural HDRI Sky Environment Map via PMREMGenerator (deferred after first frame so boot loader stays smooth; skip on Android GPUs)
+    if (!this.isAndroidDevice) {
+      window.setTimeout(() => {
+        try {
+          const pmrem = new THREE.PMREMGenerator(this.renderer);
+          pmrem.compileEquirectangularShader();
+          const envScene = new THREE.Scene();
+          const envGeo = new THREE.SphereGeometry(20, 24, 16);
+          const envMat = new THREE.ShaderMaterial({
+            side: THREE.BackSide,
+            uniforms: {
+              topColor: { value: new THREE.Color(0x5ea9e8) },
+              horizonColor: { value: new THREE.Color(0xfff1dc) },
+              bottomColor: { value: new THREE.Color(0x7c6550) },
+              sunDir: { value: new THREE.Vector3(0.5, 0.72, 0.48).normalize() },
+            },
+            vertexShader: `
+              varying vec3 vWorldPos;
+              void main() {
+                vWorldPos = position;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+              }
+            `,
+            fragmentShader: `
+              uniform vec3 topColor;
+              uniform vec3 horizonColor;
+              uniform vec3 bottomColor;
+              uniform vec3 sunDir;
+              varying vec3 vWorldPos;
+              void main() {
+                vec3 dir = normalize(vWorldPos);
+                float h = dir.y;
+                vec3 col = h >= 0.0
+                  ? mix(horizonColor, topColor, pow(clamp(h, 0.0, 1.0), 0.55))
+                  : mix(horizonColor, bottomColor, pow(clamp(-h, 0.0, 1.0), 0.5));
+                float sunDot = max(dot(dir, sunDir), 0.0);
+                col += vec3(1.0, 0.92, 0.76) * pow(sunDot, 24.0) * 1.6;
+                gl_FragColor = vec4(col, 1.0);
+              }
+            `,
+          });
+          envScene.add(new THREE.Mesh(envGeo, envMat));
+          const envRT = pmrem.fromScene(envScene, 0.04);
+          this.world.scene.environment = envRT.texture;
+          (this.world.scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = 0.36;
+          envGeo.dispose();
+          envMat.dispose();
+          pmrem.dispose();
+        } catch {
+          // Fallback safely on restricted WebGL contexts
+        }
+      }, 150);
     }
     this.world.onOjolParked = () => {
       sfx.playHorn('motor');
@@ -10250,7 +10254,13 @@ class JuraganKosGame {
     const renderStart = performance.now();
     this.renderer.render(this.scene(), this.camera);
     this.sampleRenderCost(performance.now() - renderStart);
+    if (!this.bootLoaderDismissed) {
+      this.bootLoaderDismissed = true;
+      (window as Window & { __finishBootLoader?: () => void }).__finishBootLoader?.();
+    }
   };
+
+  private bootLoaderDismissed = false;
 
   /**
    * Keep pixel ratio sharp (user preference: never downgrade rendering resolution dynamically).
@@ -10542,4 +10552,8 @@ class JuraganKosGame {
   }
 }
 
-new JuraganKosGame();
+requestAnimationFrame(() => {
+  requestAnimationFrame(() => {
+    new JuraganKosGame();
+  });
+});
