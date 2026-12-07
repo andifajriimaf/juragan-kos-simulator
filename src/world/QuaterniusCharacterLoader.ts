@@ -88,6 +88,45 @@ const MODEL_PATHS: Record<ModelKey, string> = {
 
 const ANIMATIONS_PATH = './models/chars/Modular_Animations.fbx';
 
+/**
+ * If a GLB texture fails to load (CSP, 404, decode error) the material stays plain white.
+ * Give such materials a sensible fallback color based on what they represent.
+ */
+function applyTextureFallbacks(root: THREE.Object3D) {
+  const rules: [RegExp, number][] = [
+    [/hair|beard|brow|mustache/, 0x2a1d17],
+    [/eye|pupil|iris/, 0x181412],
+    [/skin|face|head|hand|ear|neck/, 0xd9a066],
+    [/shirt|top|torso|jacket|dress|batik/, 0x4f7cac],
+    [/pant|short|leg|jean|skirt/, 0x2f3b4a],
+    [/shoe|sneaker|sandal|foot|boot/, 0x1f2937],
+    [/hat|cap|peci|helmet/, 0x334155],
+  ];
+  let texturedMaterials = 0;
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const mat of mats) {
+      if (mat instanceof THREE.MeshStandardMaterial && mat.map) texturedMaterials++;
+    }
+  });
+  // If at least one texture loaded, plain white materials are intentional: leave them alone.
+  if (texturedMaterials > 0) return;
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const mat of mats) {
+      if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
+      if (mat.map || mat.vertexColors || mat.color.getHex() !== 0xffffff) continue;
+      const key = `${mesh.name} ${mat.name}`.toLowerCase();
+      const hit = rules.find(([re]) => re.test(key));
+      mat.color.setHex(hit ? hit[1] : 0xb08968);
+    }
+  });
+}
+
 // Respect the OS "reduce motion" setting for decorative 3D motion (idle sway, head wander).
 const PREFERS_REDUCED_MOTION =
   typeof window !== 'undefined' &&
@@ -447,6 +486,7 @@ class QuaterniusCharacterManager {
     if (inflight) return inflight;
     const gltfLoader = new GLTFLoader();
     const p = gltfLoader.loadAsync(url).then((gltf) => {
+      applyTextureFallbacks(gltf.scene);
       const bundle = { scene: gltf.scene, clips: gltf.animations ?? [] };
       this.customGlbCache.set(url, bundle);
       return bundle;
@@ -460,6 +500,7 @@ class QuaterniusCharacterManager {
     if (this.ojolLoading) return this.ojolLoading;
     const gltfLoader = new GLTFLoader();
     this.ojolLoading = gltfLoader.loadAsync('./models/smooth/ojol-smooth.glb').then((gltf) => {
+      applyTextureFallbacks(gltf.scene);
       this.ojolCache = { scene: gltf.scene, clips: gltf.animations ?? [] };
       return this.ojolCache;
     });
@@ -881,6 +922,7 @@ class QuaterniusCharacterManager {
     if (this.pakRwLoading) return this.pakRwLoading;
     const gltfLoader = new GLTFLoader();
     this.pakRwLoading = gltfLoader.loadAsync('./models/pak_rw.glb?v=2').then((gltf) => {
+      applyTextureFallbacks(gltf.scene);
       this.pakRwCache = { scene: gltf.scene, clips: gltf.animations ?? [] };
       return this.pakRwCache;
     });
@@ -972,6 +1014,7 @@ class QuaterniusCharacterManager {
     if (this.pakBudiLoading) return this.pakBudiLoading;
     const gltfLoader = new GLTFLoader();
     this.pakBudiLoading = gltfLoader.loadAsync('./models/pak-budi-3d.glb').then((gltf) => {
+      applyTextureFallbacks(gltf.scene);
       this.pakBudiCache = gltf.scene;
       return gltf.scene;
     });
