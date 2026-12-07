@@ -8041,7 +8041,9 @@ export class KosWorld {
       { name: 'Nadia', role: 'Mahasiswi Sekitar', gender: 'female', shirt: 0xf59e0b, x: -6, laneZ: 16.47, dir: 1, speed: 1.35, glb: './models/smooth/gadis-hijab.glb', glbHeight: 1.62 },
       { name: 'Mas Raka', role: 'Karyawan Kantor', gender: 'male', shirt: 0x10b981, x: 12, laneZ: 16.47, dir: -1, speed: 1.3, glb: './models/smooth/karyawan.glb', glbHeight: 1.7 },
     ];
-    walkerSpecs.forEach((w, idx) => {
+    // Pedestrians are decoration: let the core scene become playable before
+    // fetching their heavy GLB models.
+    window.setTimeout(() => walkerSpecs.forEach((w, idx) => {
       quaterniusChars
         .createAsync({
           gender: w.gender,
@@ -8083,7 +8085,7 @@ export class KosWorld {
           });
         })
         .catch(() => {});
-    });
+    }), 2500);
   }
 
   /** Zero-allocation combined collider fill for PlayerControls.update() (avoids per-frame array/object GC churn). */
