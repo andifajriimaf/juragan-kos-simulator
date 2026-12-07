@@ -21,6 +21,7 @@ Game simulasi 3D santai: mulai dari kos warisan yang kumuh, rapikan lingkungan, 
 - **Dilema (11 kartu)**: tarif sewa 10%/20%, tamu malam berbayar, tamu VIP, jam malam Warung, aturan merokok, utang vs renovasi, tukang murah vs teknisi, perang harga, WiFi hemat, dan lainnya.
 - **6 ending**: Emas, Seimbang, Bisnis, Sahabat (semua cerita pribadi tuntas), Kalah Rival, Bangkrut.
 - **Koleksi Ending** di HP → **Rival & Pencapaian**: semua ending yang pernah tercapai tercatat (`seenEndings` di save), sisanya tampil dengan petunjuk cara mencapainya.
+- **Cutscene ending**: saat ending pertama kali tercapai, layar berubah sinematik (letterbox + judul besar + ringkasan cerita) sebelum kembali ke modal ending — tap untuk mempercepat, dan otomatis redup kalau perangkat memakai "kurangi animasi".
 
 ## Kontrol
 

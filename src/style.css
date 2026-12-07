@@ -3605,3 +3605,119 @@ select:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+
+/* ===== Cutscene sinematik (ending / akuisisi Kos Melati) ===== */
+.cinematic-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100001;
+  pointer-events: auto;
+  cursor: pointer;
+  background: rgba(8, 6, 4, 0.72);
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.cinematic-overlay.show {
+  opacity: 1;
+}
+
+.cinematic-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 12vh;
+  background: #08060a;
+  transform: scaleY(0);
+  transition: transform 0.55s ease;
+}
+
+.cinematic-bar-top {
+  top: 0;
+  transform-origin: top;
+}
+
+.cinematic-bar-bottom {
+  bottom: 0;
+  transform-origin: bottom;
+}
+
+.cinematic-overlay.show .cinematic-bar {
+  transform: scaleY(1);
+}
+
+.cinematic-stage {
+  max-width: 620px;
+  padding: 0 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transform: translateY(8px);
+  opacity: 0;
+  transition: transform 0.6s ease 0.15s, opacity 0.6s ease 0.15s;
+}
+
+.cinematic-overlay.show .cinematic-stage {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.cinematic-eyebrow {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.24em;
+  color: #fb923c;
+  text-transform: uppercase;
+}
+
+.cinematic-title {
+  font-size: clamp(24px, 6.4vw, 38px);
+  font-weight: 900;
+  line-height: 1.15;
+  text-shadow: 0 4px 22px rgba(0, 0, 0, 0.65);
+}
+
+.cinematic-sub {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #e7e5e4;
+}
+
+.cinematic-body {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #d6d3d1;
+  max-height: 34vh;
+  overflow-y: auto;
+}
+
+.cinematic-hint {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #a8a29e;
+  animation: cinematicPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes cinematicPulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.95; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cinematic-overlay,
+  .cinematic-bar,
+  .cinematic-stage {
+    transition-duration: 0.001ms !important;
+  }
+  .cinematic-hint {
+    animation: none;
+    opacity: 0.8;
+  }
+}

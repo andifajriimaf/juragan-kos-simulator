@@ -42,6 +42,7 @@ import {
   CHARACTER_ARCS,
   createNamedArcTenant,
   DILEMMA_CARDS,
+  ENDING_CATALOG,
   ensureStoryProgress,
   getActiveChapter,
   getCurrentPlayerLevel,
@@ -67,6 +68,7 @@ import { CharacterCreatorUI, DEFAULT_APPEARANCE } from './ui/CharacterCreator';
 import { DialogueChoice, NpcDialogueUI } from './ui/NpcDialogueUI';
 import { JuraganPhoneUI, makeUniqueNpcAvatar } from './ui/JuraganPhoneUI';
 import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
+import { playCinematic } from './ui/cinematic';
 import { runSelfTests, showSelfTestResults } from './selftest';
 
 const SAVE_KEY = 'juragan_kos_save_v1';
@@ -8966,7 +8968,16 @@ class JuraganKosGame {
   private syncAndSave() {
     const newEnding = recordEndingIfNeeded(this.state);
     if (newEnding) {
-      this.toast('🏁 Ending baru masuk koleksi! Cek HP → Rival & Pencapaian.', 'ok');
+      const summary = getEndingSummary(this.state);
+      const catalog = ENDING_CATALOG.find((e) => e.id === newEnding);
+      playCinematic({
+        title: summary.title,
+        subtitle: summary.subtitle,
+        body: summary.body,
+        accent: newEnding === 'emas' || newEnding === 'sahabat' ? '#fde047' : newEnding === 'bangkrut' || newEnding === 'kalah_rival' ? '#fca5a5' : '#fde68a',
+        holdMs: 3400,
+      });
+      this.toast(`🏁 Ending "${catalog?.title ?? summary.title}" masuk koleksi!`, 'ok');
     }
     this.ensureRoomsAligned();
     this.world.syncState(this.state);
