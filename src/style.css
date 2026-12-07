@@ -212,40 +212,58 @@ html, body {
   bottom: max(14px, env(safe-area-inset-bottom));
   right: max(14px, env(safe-area-inset-right));
   display: flex;
-  gap: 7px;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34);
   z-index: 25;
 }
 
 .dock-btn {
-  background: rgba(24, 18, 15, 0.84);
-  backdrop-filter: blur(8px);
-  border: 1.5px solid rgba(251, 191, 36, 0.42);
-  color: #fffbeb;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
   font-weight: 700;
-  font-size: 12.5px;
-  padding: 9px 14px;
-  border-radius: 12px;
+  font-size: 12px;
+  padding: 7px 12px;
+  border-radius: 999px;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-  transition: transform 0.1s ease, background 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dock-ico {
+  font-size: 13px;
+  line-height: 1;
 }
 
 .dock-btn:hover {
-  background: rgba(54, 41, 33, 0.95);
+  background: rgba(255, 255, 255, 0.2);
   transform: translateY(-1px);
 }
 
+.dock-btn:active {
+  transform: scale(0.95);
+}
+
 .dock-accent {
-  background: #c2410c;
-  border-color: #fb923c;
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  border-color: rgba(253, 186, 116, 0.65);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.38);
 }
 
 .dock-accent:hover {
-  background: #ea580c;
+  background: linear-gradient(135deg, #fb923c, #f97316);
 }
 
 .dock-accent.sleep-remind {
-  background: #ea580c;
+  background: linear-gradient(135deg, #f97316, #ea580c);
   border-color: #fde047;
   animation: sleepPulse 1.4s ease-in-out infinite;
 }
@@ -3151,6 +3169,119 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 9px;
 }
+.phone-shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.phone-shop-row {
+  background: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  border-radius: 15px;
+  padding: 10px 11px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.045);
+}
+.phone-shop-row.installed {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+.phone-shop-row-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+.shop-row-cta {
+  width: auto !important;
+  margin-top: 0 !important;
+  flex-shrink: 0;
+  min-width: 92px;
+  padding: 8px 11px !important;
+  text-align: center;
+}
+
+/* Shared Sub-Tabs for m-Banking & Rival */
+.rival-header {
+  background: linear-gradient(135deg, #6d28d9, #4f46e5);
+  color: #fff;
+  padding: 9px 11px !important;
+  gap: 8px !important;
+}
+.phone-sub-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 7px 10px;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+.phone-sub-tab {
+  border: none;
+  background: #f8fafc;
+  color: #64748b;
+  border-radius: 10px;
+  padding: 6px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.bank-tabs .phone-sub-tab.active {
+  background: #eff6ff;
+  color: #1d4ed8;
+  box-shadow: inset 0 0 0 1.5px #93c5fd;
+}
+.rival-tabs .phone-sub-tab.active {
+  background: #f5f3ff;
+  color: #6d28d9;
+  box-shadow: inset 0 0 0 1.5px #c4b5fd;
+}
+.sub-tab-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: #f59e0b;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+.sub-tab-dot.danger {
+  background: #ef4444;
+}
+.phone-clean-body {
+  background: #f1f5f9;
+  padding: 11px !important;
+  gap: 9px !important;
+}
+.rival-vs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.rival-vs-col {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(196, 181, 253, 0.55);
+  border-radius: 11px;
+  padding: 8px 9px;
+}
+.rival-vs-lbl { font-size: 10px; font-weight: 700; color: #64748b; }
+.rival-vs-val { font-size: 15px; font-weight: 900; color: #4c1d95; margin: 2px 0; }
+.rival-vs-sub { font-size: 10px; color: #475569; line-height: 1.3; }
 .phone-shop-card {
   background: #ffffff;
   border: 1px solid rgba(226, 232, 240, 0.9);
@@ -3948,7 +4079,6 @@ body.photo-mode #toast-container {
   .stat-block,
   .money-block,
   #hud-objective,
-  #hud-dock,
   #interact-prompt,
   .toast {
     backdrop-filter: none !important;
@@ -4072,8 +4202,11 @@ body.cutscene-locked #interact-prompt {
 
 /* Sleep button locked/dimmed before 21:00 */
 #btn-sleep.sleep-locked {
-  opacity: 0.44;
-  filter: grayscale(0.55);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: rgba(226, 232, 240, 0.62);
+  box-shadow: none;
+  opacity: 0.72;
 }
 
 

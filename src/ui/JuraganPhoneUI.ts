@@ -151,6 +151,8 @@ export class JuraganPhoneUI {
   private activeWaMsgId: string | null = null;
   private selectedCalDate: number | null = null;
   private shopCategory: ShopCategoryTab = 'furnitur';
+  private bankTab: 'ringkasan' | 'pinjaman' | 'mutasi' = 'ringkasan';
+  private rivalTab: 'rival' | 'cerita' | 'prestasi' = 'rival';
   private renovasiFilter: 'all' | 'fasad' | 'ekspansi' | 'fasilitas' | 'staf' = 'all';
   private shopRoomIdx = 0;
   private showPhoneGuide = false;
@@ -547,123 +549,159 @@ export class JuraganPhoneUI {
         ? `<div style="margin-top:6px;font-size:11.5px;font-weight:700;color:#15803d;">✓ Lahan Kos Melati resmi milikmu!</div>`
         : '';
 
-    this.screenEl.innerHTML = `
-      <div class="phone-app-header" style="background:#5b21b6;">
-        <button id="phone-go-home" class="phone-back-btn">←</button>
-        <div>
-          <div class="wa-chat-name">Rival &amp; Prestasi</div>
-          <div class="wa-chat-sub">Kos Melati, Arc Anak Kos &amp; Rating</div>
-        </div>
-      </div>
-      <div class="phone-scroll-body">
-        <div class="bill-card" style="border-left:4px solid ${tier.badgeColor};">
-          <div class="cal-detail-top">
-            <strong style="color:${tier.badgeColor};">Level Rating: ${tier.label}</strong>
-            <span class="bill-badge" style="background:${tier.badgeColor};color:#fff;">★ ${st.rating.toFixed(2)}</span>
+    const claimableAchCount = enriched.filter((x) => x.unlocked && !x.claimed).length;
+
+    const rivalTabContent =
+      this.rivalTab === 'rival'
+        ? `
+          <div class="bill-card" style="background:linear-gradient(135deg,#eef2ff,#f5f3ff);border-color:#c4b5fd;">
+            <div class="cal-detail-top">
+              <strong>${escHtml(st.kosName || 'Kos Berkah')} vs ${escHtml(rival.rivalKosName)}</strong>
+              <span class="cal-pill ${rival.isWinning ? 'event' : 'due'}">${rival.bought ? 'Diakuisisi!' : rival.isWinning ? 'Unggul!' : 'Tertinggal'}</span>
+            </div>
+            <div class="rival-vs-grid">
+              <div class="rival-vs-col">
+                <div class="rival-vs-lbl">Kos Kamu</div>
+                <div class="rival-vs-val">★ ${st.rating.toFixed(2)}</div>
+                <div class="rival-vs-sub">${rival.playerOccupied} penghuni · Skor ${rival.playerScore}</div>
+              </div>
+              <div class="rival-vs-col">
+                <div class="rival-vs-lbl">${escHtml(rival.rivalName)}</div>
+                <div class="rival-vs-val">★ ${rival.rivalRating.toFixed(2)}</div>
+                <div class="rival-vs-sub">${rival.rivalOccupied} penghuni · ${formatRp(rival.rivalRent)}/bln</div>
+              </div>
+            </div>
+            ${buyMelatiBtn}
           </div>
-          <div class="cal-detail-desc">${tier.effectsSummary}</div>
-        </div>
-        <div class="bill-card" style="background:linear-gradient(135deg,#eef2ff,#f5f3ff);border-color:#c4b5fd;">
-          <div class="cal-detail-top">
-            <strong>${escHtml(st.kosName || 'Kos Berkah')} vs ${escHtml(rival.rivalKosName)}</strong>
-            <span class="cal-pill ${rival.isWinning ? 'event' : 'due'}">${rival.bought ? 'Diakuisisi!' : rival.isWinning ? 'Unggul!' : 'Tertinggal'}</span>
+          <div class="bill-card" style="border-left:4px solid ${tier.badgeColor};">
+            <div class="cal-detail-top">
+              <strong style="color:${tier.badgeColor};">${tier.label}</strong>
+              <span class="bill-badge" style="background:${tier.badgeColor};color:#fff;">Reputasi ${st.reputation ?? 60}/100</span>
+            </div>
+            <div class="cal-detail-desc">${tier.effectsSummary}</div>
           </div>
-          <div class="cal-detail-desc">
-            <b>Kamu:</b> ★ ${st.rating.toFixed(2)} · ${rival.playerOccupied} penghuni (Skor ${rival.playerScore}) · Reputasi ${st.reputation ?? 60}/100<br/>
-            <b>${rival.rivalName}:</b> ★ ${rival.rivalRating.toFixed(2)} · ${rival.rivalOccupied} penghuni · Tarif ${formatRp(rival.rivalRent)}/bln
+          <div class="bill-card" style="background:#fffbeb;border-color:#fde68a;">
+            <div style="font-weight:800;font-size:12px;color:#92400e;margin-bottom:3px;">📰 Gosip Kampung RT 04</div>
+            <div class="cal-detail-desc" style="color:#78350f;">${getDailyVillageGossip(st)}</div>
           </div>
-          ${buyMelatiBtn}
-        </div>
-        <div class="bill-card">
-          <div style="font-weight:800;font-size:12px;color:#0f172a;margin-bottom:4px;">📖 Cerita Pribadi Anak Kos (${sp.completedCharacterArcs?.length ?? 0}/${Object.keys(CHARACTER_ARCS).length})</div>
-          ${arcBadges}
-        </div>
-        <div class="bill-card">
-          <div style="font-weight:800;font-size:12px;color:#0f172a;margin-bottom:4px;">🏁 Koleksi Ending (${sp.seenEndings?.length ?? 0}/${ENDING_CATALOG.length})</div>
-          ${ENDING_CATALOG.map((e) => {
-            const seen = (sp.seenEndings ?? []).includes(e.id);
-            return `<div style="display:flex;gap:6px;padding:4px 0;border-bottom:1px dashed #e2e8f0;font-size:11.5px;color:${seen ? '#166534' : '#78716c'};">
-              <span>${seen ? '✅' : '🔒'}</span>
-              <div><b>${seen ? e.title : 'Ending belum tercapai'}</b><div style="font-size:11px;color:#57534e;">${seen ? 'Sudah tercapai' : e.hint}</div></div>
-            </div>`;
-          }).join('')}
-        </div>
-        <div class="bill-card">
-          <div style="font-weight:800;font-size:12px;color:#0f172a;margin-bottom:4px;">🎓 Alumni Kos (${sp.alumni?.length ?? 0})</div>
-          ${
-            (sp.alumni?.length ?? 0) === 0
-              ? `<div style="font-size:11.5px;color:#78716c;">Belum ada alumni. Penghuni yang pindah akan tercatat di sini & tetap merekomendasikan kos.</div>`
-              : (sp.alumni ?? [])
-                  .slice(-5)
-                  .reverse()
-                  .map(
-                    (a) => `<div style="display:flex;justify-content:space-between;font-size:11.5px;color:#44403c;padding:3px 0;border-bottom:1px dashed #e2e8f0;">
-                      <b>${escHtml(a.name)}</b><span>K.${a.roomId} · Hari ${a.day}</span>
-                    </div>`
-                  )
-                  .join('')
-          }
-        </div>
-        <div class="bill-card" style="background:#fffbeb;border-color:#fde68a;">
-          <div style="font-weight:700;font-size:12px;color:#92400e;margin-bottom:3px;">📰 Gosip Kampung RT 04</div>
-          <div class="cal-detail-desc" style="color:#78350f;">${getDailyVillageGossip(st)}</div>
-        </div>
-        ${(() => {
-          const ev = st.activeSeasonEvent;
-          const wc = st.weeklyChallenge;
-          const reviews = st.cariKosReviews || [];
-          const evHtml = ev
-            ? `<div class="cal-detail-card" style="background:#eff6ff;border-color:#93c5fd;margin-bottom:8px;">
-                <div class="cal-detail-title" style="color:#1e3a8a;">Event Musiman: ${ev.label}</div>
-                <div class="cal-detail-desc" style="color:#1e40af;">${ev.desc}</div>
-                ${
-                  ev.kind === 'lebaran' && !ev.thrPaid
-                    ? `<button id="phone-pay-thr" class="phone-shop-btn buy" style="margin-top:6px;width:100%;">Bagi THR Lebaran (Rp 150.000 · +0,20★)</button>`
-                    : ''
-                }
-              </div>`
-            : '';
-          const wcHtml = wc
-            ? `<div class="cal-detail-card" style="background:#f0fdf4;border-color:#86efac;margin-bottom:8px;">
-                <div class="cal-detail-title" style="color:#166534;">Target Mingguan #${wc.week} (${wc.progress}/${wc.target})</div>
-                <div class="cal-detail-desc" style="color:#15803d;">${wc.title} · Hadiah: <b>${wc.rewardLabel}</b></div>
-                ${
-                  wc.claimed
-                    ? `<div style="font-size:11px;font-weight:700;color:#15803d;margin-top:4px;">Sudah diklaim!</div>`
-                    : wc.progress >= wc.target
-                      ? `<button id="phone-claim-weekly" class="phone-shop-btn buy" style="margin-top:6px;width:100%;">Klaim Hadiah Mingguan</button>`
-                      : ''
-                }
-              </div>`
-            : '';
-          const revRows =
-            reviews.length === 0
-              ? `<div class="phone-empty" style="padding:8px;">Belum ada ulasan CariKos. Layani penghuni dengan baik agar review bintang 5 bermunculan!</div>`
-              : reviews
-                  .slice(0, 6)
-                  .map(
-                    (rv) => `
-                  <div class="cal-detail-card" style="background:#ffffff;border-color:#e7e5e4;margin-bottom:6px;padding:8px 10px;">
-                    <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:#1c1917;">
-                      <span>${rv.author} · <span style="color:#0284c7;">${rv.tag}</span></span>
-                      <span style="color:#d97706;">${'★'.repeat(rv.stars)}${'☆'.repeat(5 - rv.stars)}</span>
+          ${(() => {
+            const reviews = st.cariKosReviews || [];
+            const revRows =
+              reviews.length === 0
+                ? `<div class="phone-empty" style="padding:10px;">Belum ada ulasan CariKos. Layani penghuni dengan baik agar review bintang 5 bermunculan!</div>`
+                : reviews
+                    .slice(0, 6)
+                    .map(
+                      (rv) => `
+                    <div class="cal-detail-card" style="background:#ffffff;border-color:#e7e5e4;margin-bottom:6px;padding:9px 11px;">
+                      <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:#1c1917;">
+                        <span>${rv.author} · <span style="color:#0284c7;">${rv.tag}</span></span>
+                        <span style="color:#d97706;">${'★'.repeat(rv.stars)}${'☆'.repeat(5 - rv.stars)}</span>
+                      </div>
+                      <div style="font-size:11.5px;color:#57534e;margin-top:3px;">"${rv.text}"</div>
                     </div>
-                    <div style="font-size:11.5px;color:#57534e;margin-top:2px;">"${rv.text}"</div>
-                  </div>
-                `
-                  )
-                  .join('');
-          return `${evHtml}${wcHtml}<div class="phone-sub-heading">Review Aplikasi CariKos (${st.rating.toFixed(2)}★)</div>${revRows}`;
-        })()}
-        <div class="phone-sub-heading">Daftar Pencapaian (${claimedCount}/${ACHIEVEMENTS.length})</div>
-        <div class="shop-tabs" style="margin:6px 0 8px;">
-          <button type="button" class="shop-tab ${this.rivalAchTab === 'active' ? 'active' : ''}" data-ach-tab="active">Aktif (${activeCount})</button>
-          <button type="button" class="shop-tab ${this.rivalAchTab === 'claimed' ? 'active' : ''}" data-ach-tab="claimed">Selesai (${claimedCount})</button>
-          <button type="button" class="shop-tab ${this.rivalAchTab === 'all' ? 'active' : ''}" data-ach-tab="all">Semua</button>
+                  `
+                    )
+                    .join('');
+            return `<div class="phone-sub-heading">Review CariKos (${st.rating.toFixed(2)}★)</div>${revRows}`;
+          })()}
+        `
+        : this.rivalTab === 'cerita'
+        ? `
+          <div class="bill-card">
+            <div style="font-weight:800;font-size:12px;color:#0f172a;margin-bottom:6px;">📖 Cerita Pribadi Anak Kos (${sp.completedCharacterArcs?.length ?? 0}/${Object.keys(CHARACTER_ARCS).length})</div>
+            ${arcBadges}
+          </div>
+          <div class="bill-card">
+            <div style="font-weight:800;font-size:12px;color:#0f172a;margin-bottom:6px;">🏁 Koleksi Ending (${sp.seenEndings?.length ?? 0}/${ENDING_CATALOG.length})</div>
+            ${ENDING_CATALOG.map((e) => {
+              const seen = (sp.seenEndings ?? []).includes(e.id);
+              return `<div style="display:flex;gap:7px;padding:5px 0;border-bottom:1px dashed #e2e8f0;font-size:11.5px;color:${seen ? '#166534' : '#78716c'};">
+                <span>${seen ? '✅' : '🔒'}</span>
+                <div><b>${seen ? e.title : 'Ending belum tercapai'}</b><div style="font-size:11px;color:#57534e;">${seen ? 'Sudah tercapai' : e.hint}</div></div>
+              </div>`;
+            }).join('')}
+          </div>
+          <div class="bill-card">
+            <div style="font-weight:800;font-size:12px;color:#0f172a;margin-bottom:6px;">🎓 Alumni Kos (${sp.alumni?.length ?? 0})</div>
+            ${
+              (sp.alumni?.length ?? 0) === 0
+                ? `<div style="font-size:11.5px;color:#78716c;">Belum ada alumni. Penghuni yang pindah baik-baik akan tercatat di sini &amp; merekomendasikan kos.</div>`
+                : (sp.alumni ?? [])
+                    .slice(-6)
+                    .reverse()
+                    .map(
+                      (a) => `<div style="display:flex;justify-content:space-between;font-size:11.5px;color:#44403c;padding:4px 0;border-bottom:1px dashed #e2e8f0;">
+                        <b>${escHtml(a.name)}</b><span>K.${a.roomId} · Hari ${a.day}</span>
+                      </div>`
+                    )
+                    .join('')
+            }
+          </div>
+        `
+        : `
+          ${(() => {
+            const ev = st.activeSeasonEvent;
+            const wc = st.weeklyChallenge;
+            const evHtml = ev
+              ? `<div class="cal-detail-card" style="background:#eff6ff;border-color:#93c5fd;margin-bottom:8px;">
+                  <div class="cal-detail-title" style="color:#1e3a8a;">Event Musiman: ${ev.label}</div>
+                  <div class="cal-detail-desc" style="color:#1e40af;">${ev.desc}</div>
+                  ${
+                    ev.kind === 'lebaran' && !ev.thrPaid
+                      ? `<button id="phone-pay-thr" class="phone-shop-btn buy" style="margin-top:6px;width:100%;">Bagi THR Lebaran (Rp 150.000 · +0,20★)</button>`
+                      : ''
+                  }
+                </div>`
+              : '';
+            const wcHtml = wc
+              ? `<div class="cal-detail-card" style="background:#f0fdf4;border-color:#86efac;margin-bottom:8px;">
+                  <div class="cal-detail-title" style="color:#166534;">Target Mingguan #${wc.week} (${wc.progress}/${wc.target})</div>
+                  <div class="cal-detail-desc" style="color:#15803d;">${wc.title} · Hadiah: <b>${wc.rewardLabel}</b></div>
+                  ${
+                    wc.claimed
+                      ? `<div style="font-size:11px;font-weight:700;color:#15803d;margin-top:4px;">Sudah diklaim!</div>`
+                      : wc.progress >= wc.target
+                        ? `<button id="phone-claim-weekly" class="phone-shop-btn buy" style="margin-top:6px;width:100%;">Klaim Hadiah Mingguan</button>`
+                        : ''
+                  }
+                </div>`
+              : '';
+            return `${evHtml}${wcHtml}`;
+          })()}
+          <div class="shop-tabs" style="margin:2px 0 8px;">
+            <button type="button" class="shop-tab ${this.rivalAchTab === 'active' ? 'active' : ''}" data-ach-tab="active">Aktif (${activeCount})</button>
+            <button type="button" class="shop-tab ${this.rivalAchTab === 'claimed' ? 'active' : ''}" data-ach-tab="claimed">Selesai (${claimedCount})</button>
+            <button type="button" class="shop-tab ${this.rivalAchTab === 'all' ? 'active' : ''}" data-ach-tab="all">Semua</button>
+          </div>
+          ${achRows}
+        `;
+
+    this.screenEl.innerHTML = `
+      <div class="phone-app-header rival-header">
+        <button id="phone-go-home" class="phone-back-btn">←</button>
+        <div style="flex:1;min-width:0;">
+          <div class="wa-chat-name">Rival &amp; Prestasi</div>
         </div>
-        ${achRows}
+        <div class="shop-bal-pill">★ ${st.rating.toFixed(2)}</div>
+      </div>
+      <div class="phone-sub-tabs rival-tabs">
+        <button type="button" class="phone-sub-tab ${this.rivalTab === 'rival' ? 'active' : ''}" data-rival-tab="rival">Rival</button>
+        <button type="button" class="phone-sub-tab ${this.rivalTab === 'cerita' ? 'active' : ''}" data-rival-tab="cerita">Cerita</button>
+        <button type="button" class="phone-sub-tab ${this.rivalTab === 'prestasi' ? 'active' : ''}" data-rival-tab="prestasi">Prestasi${claimableAchCount > 0 ? ` <span class="sub-tab-dot">${claimableAchCount}</span>` : ''}</button>
+      </div>
+      <div class="phone-scroll-body phone-clean-body">
+        ${rivalTabContent}
       </div>
     `;
+
+    this.screenEl.querySelectorAll<HTMLButtonElement>('[data-rival-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sfx.playClick();
+        this.rivalTab = btn.dataset.rivalTab as 'rival' | 'cerita' | 'prestasi';
+        this.render();
+      });
+    });
 
     document.getElementById('phone-buy-melati')?.addEventListener('click', () => {
       sfx.playClick();
@@ -1286,143 +1324,172 @@ export class JuraganPhoneUI {
             )
             .join('');
 
-    this.screenEl.innerHTML = `
-      <div class="phone-app-header bank-header">
-        <button id="phone-go-home" class="phone-back-btn">←</button>
-        <div>
-          <div class="wa-chat-name">m-Banking &amp; Keuangan</div>
-          <div class="wa-chat-sub">Rekening ${st.player.name}</div>
+    const loanCardHtml = `
+      <div class="bill-card" style="background:${loanBal > 0 || st.money < 0 ? '#fef2f2' : '#ffffff'};border-color:${loanBal > 0 || st.money < 0 ? '#fca5a5' : '#e2e8f0'};">
+        <div style="font-weight:800;font-size:12.5px;color:${loanBal > 0 || st.money < 0 ? '#991b1b' : '#0f172a'};margin-bottom:4px;">
+          🏦 Pinjaman &amp; Penyelamatan Kas ${criticalLeft !== null ? `· KRITIS ${criticalLeft} HARI LAGI!` : ''}
         </div>
-      </div>
-      <div class="phone-scroll-body">
-        <div class="bank-card">
-          <div class="bank-card-lbl">SALDO REKENING AKTIF</div>
-          <div class="bank-card-bal">${formatRp(st.money)}</div>
-          <div class="bank-card-stats">
-            <span>Masuk: <b>${formatRp(st.totalEarned)}</b></span>
-            <span>Keluar: <b>${formatRp(totalOut)}</b></span>
-          </div>
+        <div class="cal-detail-desc">
+          Utang Aktif: <b>${formatRp(loanBal)}</b>${loanBal > 0 ? ` (${loanSource === 'rentenir' ? 'Rentenir 20%/bln' : loanSource === 'kur' ? 'KUR Ekspansi 5%/bln' : 'Bank/RT 10%/bln'})` : ' (Bebas utang)'}
         </div>
-        <div class="bank-report-grid">
-          <div class="bank-report-box">
-            <div class="bank-report-lbl">Sewa Kos</div>
-            <div class="bank-report-val in">+${formatRp(sewaIn)}</div>
-          </div>
-          <div class="bank-report-box">
-            <div class="bank-report-lbl">Usaha &amp; Bonus</div>
-            <div class="bank-report-val in">+${formatRp(usahaIn)}</div>
-          </div>
-          <div class="bank-report-box">
-            <div class="bank-report-lbl">Laba Bersih</div>
-            <div class="bank-report-val ${netProfit >= 0 ? 'in' : 'out'}">${netProfit >= 0 ? '+' : '−'}${formatRp(Math.abs(netProfit))}</div>
-          </div>
-        </div>
-        <div class="bill-card" style="border-left:4px solid ${tier.badgeColor};margin-bottom:8px;">
-          <div class="cal-detail-top">
-            <strong style="color:${tier.badgeColor};">${tier.label}</strong>
-            <span style="font-size:11px;font-weight:700;color:#475569;">Reputasi ${st.reputation ?? 60}/100</span>
-          </div>
-          <div class="cal-detail-desc">${tier.effectsSummary}</div>
-        </div>
-        <div class="bill-card" style="background:#f8fafc;margin-bottom:8px;">
-          <div style="font-weight:800;font-size:12px;color:#0f172a;margin-bottom:4px;">⚡ Estimasi Tagihan Tgl 1 (Bulanan)</div>
-          <div class="cal-detail-desc" style="line-height:1.5;">
-            Listrik (${acCount} AC, ${fanCount} Kipas/TV): <b>${formatRp(estElec)}</b><br/>
-            Air (${occRooms.length} kamar terisi): <b>${formatRp(estWater)}</b> · Iuran RT: <b>${formatRp(mb.rtAndTrashFee)}</b><br/>
-            ${estStaff > 0 ? `Gaji Staf Bulanan: <b>${formatRp(estStaff)}</b><br/>` : ''}
-            PBB Tahunan (tiap 12 bln): <b>${formatRp(mb.annualPbbTax)}</b><br/>
-            <b>Total Bulanan: ${formatRp(estMonthlyTotal)}</b>
-          </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+          ${
+            loanBal > 0
+              ? (() => {
+                  const minCicil = Math.min(
+                    loanBal,
+                    Math.max(50_000, Math.ceil((loanBal * 0.1) / 10_000) * 10_000)
+                  );
+                  const defaultCicil = Math.min(loanBal, Math.max(minCicil, Math.min(Math.max(0, st.money), minCicil)));
+                  const quarter = Math.min(loanBal, Math.max(minCicil, Math.round((loanBal * 0.25) / 10_000) * 10_000));
+                  const half = Math.min(loanBal, Math.max(minCicil, Math.round((loanBal * 0.5) / 10_000) * 10_000));
+                  return `
+                    <button id="phone-repay-full" class="phone-shop-btn buy" style="flex:1;background:linear-gradient(135deg,#16a34a,#15803d);">Lunasin (${formatRp(loanBal)})</button>
+                    <button id="phone-toggle-installment" class="phone-shop-btn" style="flex:1;background:${this.showInstallmentForm ? '#0f172a' : '#ea580c'};color:#fff;">${this.showInstallmentForm ? 'Tutup Cicilan' : 'Nyicil Utang'}</button>
+                    ${
+                      this.showInstallmentForm
+                        ? `
+                          <div class="loan-installment-box" style="width:100%;margin-top:6px;padding:8px;border-radius:10px;background:#fff;border:1px solid #fecaca;">
+                            <div style="font-size:11px;color:#475569;margin-bottom:5px;display:flex;justify-content:space-between;gap:6px;">
+                              <span>Minimal cicil: <b style="color:#b91c1c;">${formatRp(minCicil)}</b></span>
+                              <span>Kas: <b style="color:#0f172a;">${formatRp(Math.max(0, st.money))}</b></span>
+                            </div>
+                            <div style="display:flex;gap:6px;align-items:center;">
+                              <input id="phone-installment-input" type="number" inputmode="numeric" min="${minCicil}" max="${loanBal}" step="10000" value="${defaultCicil}" style="flex:1;min-width:0;padding:7px 9px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:700;color:#0f172a;" />
+                              <button id="phone-repay-custom" class="phone-shop-btn buy" style="white-space:nowrap;width:auto;padding:8px 12px;">Bayar Cicilan</button>
+                            </div>
+                            <div style="display:flex;gap:5px;margin-top:6px;">
+                              <button type="button" class="loan-quick-chip" data-cicil="${minCicil}">Min (${formatRp(minCicil)})</button>
+                              <button type="button" class="loan-quick-chip" data-cicil="${quarter}">25%</button>
+                              <button type="button" class="loan-quick-chip" data-cicil="${half}">50%</button>
+                            </div>
+                          </div>
+                        `
+                        : ''
+                    }
+                  `;
+                })()
+              : tier.loanAllowed
+              ? `${
+                  !st.upgrades.lantai_2 && occRooms.length >= 3
+                    ? `<button id="phone-loan-kur" class="phone-shop-btn buy" style="flex:1;background:linear-gradient(135deg,#15803d,#16a34a);">🏗️ KUR Lantai 2 +Rp 1.500.000 (5%/bln)</button>`
+                    : ''
+                }<button id="phone-loan-bank" class="phone-shop-btn buy" style="flex:1;">Pinjam Bank +${formatRp(ECONOMY_CONFIG.debt.bankLoanAmount)} (10%/bln)</button>`
+              : `<button id="phone-loan-shark" class="phone-shop-btn buy" style="flex:1;background:#b91c1c;">Bank Menolak! Pinjam Rentenir +${formatRp(ECONOMY_CONFIG.debt.sharkLoanAmount)} (20%/bln)</button>`
+          }
         </div>
         ${
-          st.sideBusiness !== 'none'
-            ? `<div class="bill-card" style="background:#ecfeff;border-color:#a5f3fc;margin-bottom:8px;">
-                <div style="font-weight:800;font-size:12px;color:#155e75;margin-bottom:4px;">📦 Stok Bahan Usaha (${st.story?.ucokCourierActive ? 'Diskon Kurir Bang Ucok 20%!' : 'Untung bersih ±30%'})</div>
-                <div class="cal-detail-desc">
-                  ${st.sideBusiness === 'laundry' ? `Stok Deterjen &amp; Pewangi: <b>${risk?.laundrySupplies ?? 0} pakaian</b>` : `Stok Bahan Baku Warung: <b>${risk?.warungSupplies ?? 0} porsi</b>${st.story?.mbahDarmiRecipeUnlocked ? ' · Resep Mbah Darmi Aktif!' : ''}`}
-                </div>
-                <button id="phone-buy-supplies" class="phone-shop-btn buy" style="margin-top:6px;width:100%;">
-                  ${st.sideBusiness === 'laundry' ? `Beli Stok Deterjen +${ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits} pcs (${st.testMode ? 'GRATIS' : formatRp(laundryPackCost)})` : `Beli Bahan Warung +${ECONOMY_CONFIG.sideBusiness.warungSupplyPackUnits} porsi (${st.testMode ? 'GRATIS' : formatRp(warungPackCost)})`}
-                </button>
+          st.money < 0 || criticalLeft !== null || loanBal > 0
+            ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:7px;">
+                <button id="phone-emg-sell" class="phone-shop-btn" style="flex:1;background:#f59e0b;color:#fff;font-size:10.5px;">Jual Barang (50%)</button>
+                <button id="phone-emg-daily" class="phone-shop-btn" style="flex:1;background:#0284c7;color:#fff;font-size:10.5px;">Sewa Harian</button>
+                <button id="phone-emg-advance" class="phone-shop-btn" style="flex:1;background:#7c3aed;color:#fff;font-size:10.5px;">Bayar Muka</button>
               </div>`
             : ''
         }
-        <div class="bill-card" style="background:${loanBal > 0 || st.money < 0 ? '#fef2f2' : '#f8fafc'};border-color:${loanBal > 0 || st.money < 0 ? '#fca5a5' : '#e2e8f0'};margin-bottom:8px;">
-          <div style="font-weight:800;font-size:12px;color:${loanBal > 0 || st.money < 0 ? '#991b1b' : '#0f172a'};margin-bottom:4px;">
-            🏦 Pinjaman &amp; Penyelamatan Kas ${criticalLeft !== null ? `· KRITIS ${criticalLeft} HARI LAGI!` : ''}
+      </div>
+    `;
+
+    const bankTabContent =
+      this.bankTab === 'ringkasan'
+        ? `
+          <div class="bank-card">
+            <div class="bank-card-lbl">SALDO REKENING AKTIF</div>
+            <div class="bank-card-bal">${formatRp(st.money)}</div>
+            <div class="bank-card-stats">
+              <span>Masuk: <b>${formatRp(st.totalEarned)}</b></span>
+              <span>Keluar: <b>${formatRp(totalOut)}</b></span>
+            </div>
           </div>
-          <div class="cal-detail-desc">
-            Utang Aktif: <b>${formatRp(loanBal)}</b>${loanBal > 0 ? ` (${loanSource === 'rentenir' ? 'Rentenir 20%/bln' : loanSource === 'kur' ? 'KUR Ekspansi 5%/bln' : 'Bank/RT 10%/bln'})` : ' (Bebas utang)'}
+          <div class="bank-report-grid">
+            <div class="bank-report-box">
+              <div class="bank-report-lbl">Sewa Kos</div>
+              <div class="bank-report-val in">+${formatRp(sewaIn)}</div>
+            </div>
+            <div class="bank-report-box">
+              <div class="bank-report-lbl">Usaha &amp; Bonus</div>
+              <div class="bank-report-val in">+${formatRp(usahaIn)}</div>
+            </div>
+            <div class="bank-report-box">
+              <div class="bank-report-lbl">Laba Bersih</div>
+              <div class="bank-report-val ${netProfit >= 0 ? 'in' : 'out'}">${netProfit >= 0 ? '+' : '−'}${formatRp(Math.abs(netProfit))}</div>
+            </div>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-            ${
-              loanBal > 0
-                ? (() => {
-                    const minCicil = Math.min(
-                      loanBal,
-                      Math.max(50_000, Math.ceil((loanBal * 0.1) / 10_000) * 10_000)
-                    );
-                    const defaultCicil = Math.min(loanBal, Math.max(minCicil, Math.min(Math.max(0, st.money), minCicil)));
-                    const quarter = Math.min(loanBal, Math.max(minCicil, Math.round((loanBal * 0.25) / 10_000) * 10_000));
-                    const half = Math.min(loanBal, Math.max(minCicil, Math.round((loanBal * 0.5) / 10_000) * 10_000));
-                    return `
-                      <button id="phone-repay-full" class="phone-shop-btn buy" style="flex:1;background:linear-gradient(135deg,#16a34a,#15803d);">Lunasin (${formatRp(loanBal)})</button>
-                      <button id="phone-toggle-installment" class="phone-shop-btn" style="flex:1;background:${this.showInstallmentForm ? '#0f172a' : '#ea580c'};color:#fff;">${this.showInstallmentForm ? 'Tutup Cicilan' : 'Nyicil Utang'}</button>
-                      ${
-                        this.showInstallmentForm
-                          ? `
-                            <div class="loan-installment-box" style="width:100%;margin-top:6px;padding:8px;border-radius:10px;background:#fff;border:1px solid #fecaca;">
-                              <div style="font-size:11px;color:#475569;margin-bottom:5px;display:flex;justify-content:space-between;gap:6px;">
-                                <span>Minimal cicil: <b style="color:#b91c1c;">${formatRp(minCicil)}</b></span>
-                                <span>Kas: <b style="color:#0f172a;">${formatRp(Math.max(0, st.money))}</b></span>
-                              </div>
-                              <div style="display:flex;gap:6px;align-items:center;">
-                                <input id="phone-installment-input" type="number" inputmode="numeric" min="${minCicil}" max="${loanBal}" step="10000" value="${defaultCicil}" style="flex:1;min-width:0;padding:7px 9px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:700;color:#0f172a;" />
-                                <button id="phone-repay-custom" class="phone-shop-btn buy" style="white-space:nowrap;padding:8px 12px;">Bayar Cicilan</button>
-                              </div>
-                              <div style="display:flex;gap:5px;margin-top:6px;">
-                                <button type="button" class="loan-quick-chip" data-cicil="${minCicil}">Min (${formatRp(minCicil)})</button>
-                                <button type="button" class="loan-quick-chip" data-cicil="${quarter}">25%</button>
-                                <button type="button" class="loan-quick-chip" data-cicil="${half}">50%</button>
-                              </div>
-                            </div>
-                          `
-                          : ''
-                      }
-                    `;
-                  })()
-                : tier.loanAllowed
-                ? `${
-                    !st.upgrades.lantai_2 && occRooms.length >= 3
-                      ? `<button id="phone-loan-kur" class="phone-shop-btn buy" style="flex:1;background:linear-gradient(135deg,#15803d,#16a34a);">🏗️ Kredit KUR Lantai 2 +Rp 1.500.000 (5%/bln)</button>`
-                      : ''
-                  }<button id="phone-loan-bank" class="phone-shop-btn buy" style="flex:1;">Pinjam Bank +${formatRp(ECONOMY_CONFIG.debt.bankLoanAmount)} (10%/bln)</button>`
-                : `<button id="phone-loan-shark" class="phone-shop-btn buy" style="flex:1;background:#b91c1c;">Bank Menolak! Pinjam Rentenir +${formatRp(ECONOMY_CONFIG.debt.sharkLoanAmount)} (20%/bln)</button>`
-            }
+          <div class="bill-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+              <strong style="font-size:12px;color:#0f172a;">⚡ Estimasi Tagihan Tgl 1</strong>
+              <span style="font-size:12px;font-weight:800;color:#1d4ed8;">${formatRp(estMonthlyTotal)}/bln</span>
+            </div>
+            <div class="cal-detail-desc" style="line-height:1.55;">
+              Listrik (${acCount} AC, ${fanCount} Kipas): <b>${formatRp(estElec)}</b> · Air: <b>${formatRp(estWater)}</b><br/>
+              Iuran RT: <b>${formatRp(mb.rtAndTrashFee)}</b>${estStaff > 0 ? ` · Staf: <b>${formatRp(estStaff)}</b>` : ''} · PBB/thn: <b>${formatRp(mb.annualPbbTax)}</b>
+            </div>
           </div>
           ${
-            st.money < 0 || criticalLeft !== null || loanBal > 0
-              ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">
-                  <button id="phone-emg-sell" class="phone-shop-btn" style="flex:1;background:#f59e0b;color:#fff;font-size:11px;">Jual Barang (50%)</button>
-                  <button id="phone-emg-daily" class="phone-shop-btn" style="flex:1;background:#0284c7;color:#fff;font-size:11px;">Sewa Harian</button>
-                  <button id="phone-emg-advance" class="phone-shop-btn" style="flex:1;background:#7c3aed;color:#fff;font-size:11px;">Minta Bayar Muka</button>
+            st.sideBusiness !== 'none'
+              ? `<div class="bill-card" style="background:#ecfeff;border-color:#a5f3fc;">
+                  <div style="font-weight:800;font-size:12px;color:#155e75;margin-bottom:4px;">📦 Stok Bahan Usaha (${st.story?.ucokCourierActive ? 'Diskon 20%!' : 'Untung ±30%'})</div>
+                  <div class="cal-detail-desc">
+                    ${st.sideBusiness === 'laundry' ? `Stok Deterjen: <b>${risk?.laundrySupplies ?? 0} pakaian</b>` : `Stok Warung: <b>${risk?.warungSupplies ?? 0} porsi</b>`}
+                  </div>
+                  <button id="phone-buy-supplies" class="phone-shop-btn buy" style="margin-top:6px;width:100%;">
+                    ${st.sideBusiness === 'laundry' ? `Beli Stok Deterjen +${ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits} pcs (${st.testMode ? 'GRATIS' : formatRp(laundryPackCost)})` : `Beli Bahan Warung +${ECONOMY_CONFIG.sideBusiness.warungSupplyPackUnits} porsi (${st.testMode ? 'GRATIS' : formatRp(warungPackCost)})`}
+                  </button>
                 </div>`
               : ''
           }
-        </div>
-        <div class="bank-promo-card ${promoOn ? 'active' : ''}">
-          <div>
-            <div class="phone-shop-card-name">Promo Diskon 15% Kamar Kosong</div>
-            <div class="phone-shop-card-meta">${promoOn ? 'Aktif — calon anak kos datang 2× lebih cepat!' : 'Tarik calon penghuni 2× lebih cepat (diskon bulan ke-1)'}</div>
+          <div class="bank-promo-card ${promoOn ? 'active' : ''}">
+            <div style="min-width:0;">
+              <div class="phone-shop-card-name">Promo Diskon 15% Kamar</div>
+              <div style="font-size:10.5px;color:#64748b;margin-top:2px;">${promoOn ? 'Aktif — calon penyewa 2× lebih cepat!' : 'Tarik calon penghuni 2× lebih cepat'}</div>
+            </div>
+            <button id="phone-toggle-promo" class="phone-shop-btn ${promoOn ? 'done' : 'buy'}" style="width:auto;padding:7px 12px;margin-top:0;">
+              ${promoOn ? 'Aktif ✓' : 'Aktifkan'}
+            </button>
           </div>
-          <button id="phone-toggle-promo" class="phone-shop-btn ${promoOn ? 'done' : 'buy'}">
-            ${promoOn ? 'Aktif ✓' : 'Aktifkan'}
-          </button>
+        `
+        : this.bankTab === 'pinjaman'
+        ? `
+          ${loanCardHtml}
+          <div class="bill-card" style="border-left:4px solid ${tier.badgeColor};">
+            <div class="cal-detail-top">
+              <strong style="color:${tier.badgeColor};">${tier.label}</strong>
+              <span style="font-size:11px;font-weight:700;color:#475569;">Reputasi ${st.reputation ?? 60}/100</span>
+            </div>
+            <div class="cal-detail-desc">${tier.effectsSummary}</div>
+          </div>
+        `
+        : `
+          <div class="phone-sub-heading" style="margin-top:0;">Riwayat Mutasi (${history.length})</div>
+          ${txHtml}
+        `;
+
+    this.screenEl.innerHTML = `
+      <div class="phone-app-header bank-header">
+        <button id="phone-go-home" class="phone-back-btn">←</button>
+        <div style="flex:1;min-width:0;">
+          <div class="wa-chat-name">m-Banking</div>
+          <div class="wa-chat-sub">${escHtml(st.player.name)}</div>
         </div>
-        <div class="phone-sub-heading">Mutasi Terakhir</div>
-        ${txHtml}
+        <div class="shop-bal-pill">${formatRp(st.money)}</div>
+      </div>
+      <div class="phone-sub-tabs bank-tabs">
+        <button type="button" class="phone-sub-tab ${this.bankTab === 'ringkasan' ? 'active' : ''}" data-bank-tab="ringkasan">Ringkasan</button>
+        <button type="button" class="phone-sub-tab ${this.bankTab === 'pinjaman' ? 'active' : ''}" data-bank-tab="pinjaman">Pinjaman${loanBal > 0 ? ' <span class="sub-tab-dot danger">!</span>' : ''}</button>
+        <button type="button" class="phone-sub-tab ${this.bankTab === 'mutasi' ? 'active' : ''}" data-bank-tab="mutasi">Mutasi</button>
+      </div>
+      <div class="phone-scroll-body phone-clean-body">
+        ${bankTabContent}
       </div>
     `;
+
+    this.screenEl.querySelectorAll<HTMLButtonElement>('[data-bank-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sfx.playClick();
+        this.bankTab = btn.dataset.bankTab as 'ringkasan' | 'pinjaman' | 'mutasi';
+        this.render();
+      });
+    });
 
     document.getElementById('phone-go-home')?.addEventListener('click', () => {
       sfx.playClick();
@@ -1542,7 +1609,7 @@ export class JuraganPhoneUI {
     const renderCatalogCards = (ids: FurnitureType[]) => {
       const items = FURNITURE_CATALOG.filter((c) => ids.includes(c.id));
       return `
-        <div class="phone-shop-grid">
+        <div class="phone-shop-list">
           ${items
             .map((item) => {
               const installed = !!activeRoom.furniture[item.id];
@@ -1550,19 +1617,19 @@ export class JuraganPhoneUI {
               const canBuy = !installed && st.money >= item.price;
               let btnHtml = '';
               if (installed) {
-                btnHtml = `<button class="phone-shop-btn done" disabled>✓ Terpasang</button>`;
+                btnHtml = `<button class="phone-shop-btn done shop-row-cta" disabled>✓ Terpasang</button>`;
               } else if (stock > 0) {
-                btnHtml = `<button class="phone-shop-btn stock" data-shop-stock="${item.id}">Pasang (${stock})</button>`;
+                btnHtml = `<button class="phone-shop-btn stock shop-row-cta" data-shop-stock="${item.id}">Pasang (${stock})</button>`;
               } else {
-                btnHtml = `<button class="phone-shop-btn ${canBuy ? 'buy' : 'locked'}" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>${formatRp(item.price)}</button>`;
+                btnHtml = `<button class="phone-shop-btn ${canBuy ? 'buy' : 'locked'} shop-row-cta" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>${formatRp(item.price)}</button>`;
               }
               return `
-                <div class="phone-shop-card ${installed ? 'installed' : ''}">
-                  <div class="phone-shop-card-top">
-                    <span class="phone-shop-card-ico" aria-hidden="true">${furnIcons[item.id] || '📦'}</span>
+                <div class="phone-shop-row ${installed ? 'installed' : ''}">
+                  <span class="phone-shop-card-ico" aria-hidden="true">${furnIcons[item.id] || '📦'}</span>
+                  <div class="phone-shop-row-info">
+                    <div class="phone-shop-card-name">${item.name}</div>
                     <span class="phone-shop-card-meta">+${formatRp(item.rentBonus * 4)}/bln</span>
                   </div>
-                  <div class="phone-shop-card-name">${item.name}</div>
                   ${btnHtml}
                 </div>
               `;

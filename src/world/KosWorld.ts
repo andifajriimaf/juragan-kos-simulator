@@ -1373,11 +1373,11 @@ export class KosWorld {
       this.scene.add(g);
     }
 
-    // Lush tropical trees around perimeter (clear of Blok B & its yard!)
+    // Lush tropical trees around perimeter (kept clear of room walls, bathrooms, & Blok B yard)
     const treeCoords = [
-      [-10.5, 4.5], [-10.5, -2], [-11, -9],
-      [23.2, 4.2], [23.5, -1.5], [22.8, -9],
-      [-5, -12], [2, -13], [14.5, -11.5],
+      [-12.8, 4.8], [-13.2, -2.5], [-13.2, -10.5],
+      [23.5, 4.2], [23.8, -1.5], [23.2, -9.5],
+      [-5.5, -14.2], [2.0, -14.5], [14.5, -13.8],
       [-7.0, 19.3], [4.7, 19.3],
     ];
     for (const [tx, tz] of treeCoords) {
