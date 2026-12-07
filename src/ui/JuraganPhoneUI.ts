@@ -132,7 +132,7 @@ export interface PhoneCallbacks {
   onRemoveNearestPlant: () => void;
   onBuyKosMelati: () => void;
   onTakeLoan: (kind: 'bank' | 'rentenir' | 'kur') => void;
-  onRepayLoan: () => void;
+  onRepayLoan: (amount?: number) => void;
   onBuySupplies: (kind: 'laundry' | 'warung') => void;
   onEmergencySellFurniture: () => void;
   onEmergencyDailyRent: () => void;
@@ -154,6 +154,9 @@ export class JuraganPhoneUI {
   private renovasiFilter: 'all' | 'fasad' | 'ekspansi' | 'fasilitas' | 'staf' = 'all';
   private shopRoomIdx = 0;
   private showPhoneGuide = false;
+  private showInstallmentForm = false;
+  private phoneTheme: 'daylight' | 'glass' | 'superapp' = 'daylight';
+  private deviceEl: HTMLElement | null = null;
   private state: GameState | null = null;
   private cb: PhoneCallbacks;
 
@@ -161,6 +164,15 @@ export class JuraganPhoneUI {
     this.cb = cb;
     this.overlay = document.getElementById('phone-overlay')!;
     this.screenEl = document.getElementById('phone-screen-body')!;
+    this.deviceEl = document.getElementById('phone-device');
+    try {
+      const savedTheme = localStorage.getItem('juragan_kos_phone_theme_v1');
+      if (savedTheme === 'glass' || savedTheme === 'daylight' || savedTheme === 'superapp') {
+        this.phoneTheme = savedTheme;
+      }
+    } catch {
+      // ignore storage errors
+    }
 
     document.getElementById('phone-close-btn')?.addEventListener('click', () => {
       sfx.playClick();
@@ -227,6 +239,7 @@ export class JuraganPhoneUI {
     if (statusTime) statusTime.textContent = formatClock(st.timeOfDay);
     const statusWeather = document.getElementById('phone-status-weather');
     if (statusWeather) statusWeather.textContent = st.weather === 'rain' ? 'Hujan' : st.weather === 'snow' ? 'Salju' : 'Cerah';
+    if (this.deviceEl) this.deviceEl.dataset.phoneTheme = this.phoneTheme;
 
     if (this.activeTab === 'home') {
       this.renderHome(st);
@@ -254,6 +267,11 @@ export class JuraganPhoneUI {
     const claimedSetHome = new Set(spHome.claimedAchievements || []);
     const claimableAchCount = ACHIEVEMENTS.filter((a) => !claimedSetHome.has(a.id) && a.isUnlocked(st)).length;
     const cal = this.getCalendarDate(st.day);
+    const occCount = st.rooms.filter((r) => !!r.tenant).length;
+    const totalRooms = st.rooms.length;
+    const weatherLabel = st.weather === 'rain' ? 'Hujan' : st.weather === 'snow' ? 'Salju' : 'Cerah';
+    const kosTitle = escHtml(st.kosName || 'Kos Berkah');
+    const theme = this.phoneTheme;
 
     const guideSeen = typeof localStorage !== 'undefined' && localStorage.getItem('juragan_kos_phone_tour_v1') === '1';
     const guideHtml =
@@ -265,7 +283,7 @@ export class JuraganPhoneUI {
               <li><b>Kalender:</b> Lihat jadwal event RT &amp; tanggal jatuh tempo sewa (tiap tanggal bisa diklik).</li>
               <li><b>WhatsApp:</b> Baca chat, kabar, &amp; keluhan dari anak kos.</li>
               <li><b>Tagihan:</b> Cek siapa yang jatuh tempo sewa &amp; kirim pengingat WA.</li>
-              <li><b>m-Banking:</b> Cek saldo &amp; riwayat uang masuk/keluar.</li>
+              <li><b>m-Banking:</b> Cek saldo, riwayat kas, &amp; cicil/lunasi pinjaman.</li>
               <li><b>Toko Online:</b> Beli kasur, AC, cat, kamar mandi, Peliharaan (Kucing / Anjing Pug), Staf Kang Ujang, &amp; renovasi besar.</li>
               <li><b>Rival &amp; Prestasi:</b> Saingi Juragan Somad &amp; klaim bonus uang prestasi!</li>
             </ul>
@@ -274,90 +292,159 @@ export class JuraganPhoneUI {
         `
         : '';
 
-    this.screenEl.innerHTML = `
-      <div class="phone-home">
-        ${guideHtml}
-        <div class="phone-hero-widget">
-          <div class="phone-hero-date">${cal.date} ${cal.monthName} · Hari ${st.day}</div>
-          <div class="phone-hero-kos">${escHtml(st.kosName || 'Kos Berkah')}</div>
-          <div class="phone-hero-bal">${formatRp(st.money)}</div>
-        </div>
-        <div class="phone-app-grid">
-          <button class="phone-app-icon app-wa" data-app="wa">
-            <span class="phone-app-glyph" aria-hidden="true">
-              <svg viewBox="0 0 36 36" width="34" height="34" fill="none">
-                <path d="M18 4.5C10.55 4.5 4.5 10.35 4.5 17.56c0 2.66.83 5.14 2.25 7.2L5.2 30.8l6.3-1.62A13.6 13.6 0 0 0 18 30.62c7.45 0 13.5-5.85 13.5-13.06C31.5 10.35 25.45 4.5 18 4.5Z" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>
-                <path d="M14.3 12.6c-.35-.75-.72-.77-1.05-.78h-.9c-.32 0-.82.12-1.25.6-.43.47-1.64 1.6-1.64 3.9s1.68 4.52 1.91 4.83c.24.31 3.24 5.15 8.01 7.01 3.96 1.55 4.77 1.24 5.63 1.16.86-.08 2.77-1.13 3.16-2.22.39-1.09.39-2.03.27-2.22-.12-.2-.43-.31-.9-.55-.47-.23-2.77-1.36-3.2-1.52-.43-.16-.74-.23-1.05.24-.31.47-1.21 1.52-1.48 1.83-.27.31-.55.35-1.01.12-.47-.24-1.98-.73-3.77-2.32-1.39-1.24-2.34-2.77-2.61-3.24-.27-.47-.03-.72.2-.95.21-.21.47-.55.7-.82.24-.27.31-.47.47-.78.16-.31.08-.58-.04-.82-.12-.23-1.02-2.53-1.43-3.44Z" fill="#fff"/>
-              </svg>
-            </span>
-            ${unreadWa > 0 ? `<span class="phone-app-badge">${unreadWa}</span>` : ''}
-            <span class="phone-app-label">WhatsApp</span>
-          </button>
-          <button class="phone-app-icon app-cal" data-app="calendar">
-            <span class="phone-app-glyph" aria-hidden="true">
-              <svg viewBox="0 0 36 36" width="34" height="34" fill="none">
-                <rect x="5" y="7" width="26" height="24" rx="5" fill="#fff" fill-opacity="0.18" stroke="#fff" stroke-width="2.2"/>
-                <path d="M5 13.5h26" stroke="#fff" stroke-width="2.2"/>
-                <path d="M12 4.5v5M24 4.5v5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
-                <text x="18" y="25.5" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="800" font-family="system-ui, sans-serif">${cal.date}</text>
-              </svg>
-            </span>
-            <span class="phone-app-label">Kalender</span>
-          </button>
-          <button class="phone-app-icon app-bill" data-app="billing">
-            <span class="phone-app-glyph" aria-hidden="true">
-              <svg viewBox="0 0 36 36" width="34" height="34" fill="none">
-                <path d="M8 5.5h20a1.5 1.5 0 0 1 1.5 1.5v23.5l-3.8-2.4-3.8 2.4-3.9-2.4-3.9 2.4-3.8-2.4-3.8 2.4V7A1.5 1.5 0 0 1 8 5.5Z" fill="#fff" fill-opacity="0.18" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/>
-                <path d="M12 12.5h12M12 17.5h8M12 22.5h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
-                <circle cx="24.5" cy="18.5" r="4.2" fill="#fde047" stroke="#fff" stroke-width="1.4"/>
-              </svg>
-            </span>
-            ${dueCount > 0 ? `<span class="phone-app-badge">${dueCount}</span>` : ''}
-            <span class="phone-app-label">Tagihan Kos</span>
-          </button>
-          <button class="phone-app-icon app-bank" data-app="bank">
-            <span class="phone-app-glyph" aria-hidden="true">
-              <svg viewBox="0 0 36 36" width="34" height="34" fill="none">
-                <path d="M18 5.5 5.5 12v2.5h25V12L18 5.5Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/>
-                <path d="M9.5 15v10.5M15 15v10.5M21 15v10.5M26.5 15v10.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
-                <rect x="5.5" y="26.5" width="25" height="3.5" rx="1.5" fill="#fff"/>
-              </svg>
-            </span>
-            <span class="phone-app-label">m-Banking</span>
-          </button>
-          <button class="phone-app-icon app-shop app-wide" data-app="shop">
-            <span class="phone-app-glyph" aria-hidden="true">
-              <svg viewBox="0 0 36 36" width="34" height="34" fill="none">
-                <path d="M8.5 13h19l-1.6 16.5a2.2 2.2 0 0 1-2.2 2H12.3a2.2 2.2 0 0 1-2.2-2L8.5 13Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>
-                <path d="M13 13v-2.2a5 5 0 0 1 10 0V13" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/>
-                <path d="M14.5 19.5h7M18 16v7" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
-              </svg>
-            </span>
-            <span class="phone-app-wide-text">
+    const svgWa = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M18 4.5C10.55 4.5 4.5 10.35 4.5 17.56c0 2.66.83 5.14 2.25 7.2L5.2 30.8l6.3-1.62A13.6 13.6 0 0 0 18 30.62c7.45 0 13.5-5.85 13.5-13.06C31.5 10.35 25.45 4.5 18 4.5Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M14.3 12.6c-.35-.75-.72-.77-1.05-.78h-.9c-.32 0-.82.12-1.25.6-.43.47-1.64 1.6-1.64 3.9s1.68 4.52 1.91 4.83c.24.31 3.24 5.15 8.01 7.01 3.96 1.55 4.77 1.24 5.63 1.16.86-.08 2.77-1.13 3.16-2.22.39-1.09.39-2.03.27-2.22-.12-.2-.43-.31-.9-.55-.47-.23-2.77-1.36-3.2-1.52-.43-.16-.74-.23-1.05.24-.31.47-1.21 1.52-1.48 1.83-.27.31-.55.35-1.01.12-.47-.24-1.98-.73-3.77-2.32-1.39-1.24-2.34-2.77-2.61-3.24-.27-.47-.03-.72.2-.95.21-.21.47-.55.7-.82.24-.27.31-.47.47-.78.16-.31.08-.58-.04-.82-.12-.23-1.02-2.53-1.43-3.44Z" fill="#fff"/></svg>`;
+    const svgCal = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><rect x="5" y="7" width="26" height="24" rx="5" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.2"/><path d="M5 13.5h26" stroke="#fff" stroke-width="2.2"/><path d="M12 4.5v5M24 4.5v5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><text x="18" y="25.5" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="800" font-family="system-ui, sans-serif">${cal.date}</text></svg>`;
+    const svgBill = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M8 5.5h20a1.5 1.5 0 0 1 1.5 1.5v23.5l-3.8-2.4-3.8 2.4-3.9-2.4-3.9 2.4-3.8-2.4-3.8 2.4V7A1.5 1.5 0 0 1 8 5.5Z" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M12 12.5h12M12 17.5h8M12 22.5h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="24.5" cy="18.5" r="4.2" fill="#fde047" stroke="#fff" stroke-width="1.4"/></svg>`;
+    const svgBank = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M18 5.5 5.5 12v2.5h25V12L18 5.5Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M9.5 15v10.5M15 15v10.5M21 15v10.5M26.5 15v10.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><rect x="5.5" y="26.5" width="25" height="3.5" rx="1.5" fill="#fff"/></svg>`;
+    const svgShop = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M8.5 13h19l-1.6 16.5a2.2 2.2 0 0 1-2.2 2H12.3a2.2 2.2 0 0 1-2.2-2L8.5 13Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M13 13v-2.2a5 5 0 0 1 10 0V13" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/><path d="M14.5 19.5h7M18 16v7" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+    const svgRival = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M12 7h12v7a6 6 0 0 1-12 0V7Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M12 10H8.5a3 3 0 0 0 3.5 5M24 10h3.5a3 3 0 0 1-3.5 5M18 20v5.5M13 28.5h10" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/></svg>`;
+
+    const heroHtml =
+      theme === 'superapp'
+        ? `
+          <div class="phone-hero-widget">
+            <div class="phone-hero-top">
+              <div class="phone-hero-date">${cal.date} ${cal.monthName} · Hari ${st.day} · ${weatherLabel}</div>
+              <span class="phone-hero-rating">★ ${st.rating.toFixed(1)}</span>
+            </div>
+            <div class="phone-hero-bal">${formatRp(st.money)}</div>
+            <div class="phone-hero-meta">${kosTitle} · ${occCount}/${totalRooms} Kamar Terisi</div>
+          </div>
+        `
+        : theme === 'glass'
+        ? `
+          <div class="phone-hero-widget">
+            <div class="phone-hero-top">
+              <div class="phone-hero-date">${cal.date} ${cal.monthName} · Hari ${st.day} · ${weatherLabel}</div>
+              <span class="phone-hero-rating">★ ${st.rating.toFixed(1)}</span>
+            </div>
+            <div class="phone-hero-kos">${kosTitle}</div>
+            <div class="phone-hero-bal">${formatRp(st.money)}</div>
+            <div class="phone-hero-meta">
+              <span>${occCount}/${totalRooms} Kamar</span>
+              <span>·</span>
+              <span>${unreadWa > 0 ? `${unreadWa} WA Baru` : 'Semua WA Terbaca'}</span>
+            </div>
+          </div>
+        `
+        : `
+          <div class="phone-hero-widget">
+            <div class="phone-hero-top">
+              <div class="phone-hero-date">${cal.date} ${cal.monthName} · Hari ${st.day}</div>
+              <span class="phone-hero-rating">${weatherLabel} · ★ ${st.rating.toFixed(1)}</span>
+            </div>
+            <div class="phone-hero-kos">Dompet ${kosTitle}</div>
+            <div class="phone-hero-bal">${formatRp(st.money)}</div>
+            <div class="phone-hero-meta">${occCount}/${totalRooms} Kamar Terisi${unreadWa > 0 ? ` · ${unreadWa} WA Baru` : ''}</div>
+          </div>
+        `;
+
+    const appsHtml =
+      theme === 'superapp'
+        ? `
+          <div class="phone-app-quick-row">
+            <button class="phone-app-icon phone-app-mini" data-app="wa">
+              <span class="phone-app-glyph app-wa" aria-hidden="true">${svgWa}</span>
+              ${unreadWa > 0 ? `<span class="phone-app-badge">${unreadWa}</span>` : ''}
+              <span class="phone-app-label">WA</span>
+            </button>
+            <button class="phone-app-icon phone-app-mini" data-app="calendar">
+              <span class="phone-app-glyph app-cal" aria-hidden="true">${svgCal}</span>
+              <span class="phone-app-label">Kalender</span>
+            </button>
+            <button class="phone-app-icon phone-app-mini" data-app="billing">
+              <span class="phone-app-glyph app-bill" aria-hidden="true">${svgBill}</span>
+              ${dueCount > 0 ? `<span class="phone-app-badge">${dueCount}</span>` : ''}
+              <span class="phone-app-label">Tagihan</span>
+            </button>
+            <button class="phone-app-icon phone-app-mini" data-app="bank">
+              <span class="phone-app-glyph app-bank" aria-hidden="true">${svgBank}</span>
+              <span class="phone-app-label">Bank</span>
+            </button>
+          </div>
+          <div class="phone-app-feature-row">
+            <button class="phone-app-feature app-shop" data-app="shop">
+              <span class="phone-app-feature-ico" aria-hidden="true">${svgShop}</span>
+              <span class="phone-app-feature-title">Toko Online</span>
+              <span class="phone-app-feature-sub">Furnitur, Cat, Pet &amp; Renovasi</span>
+            </button>
+            <button class="phone-app-feature app-rival" data-app="rival">
+              ${claimableAchCount > 0 ? `<span class="phone-app-badge">${claimableAchCount}</span>` : ''}
+              <span class="phone-app-feature-ico" aria-hidden="true">${svgRival}</span>
+              <span class="phone-app-feature-title">Rival &amp; Misi</span>
+              <span class="phone-app-feature-sub">Saingi Somad &amp; Klaim Bonus</span>
+            </button>
+          </div>
+        `
+        : `
+          <div class="phone-app-grid">
+            <button class="phone-app-icon" data-app="wa">
+              <span class="phone-app-glyph app-wa" aria-hidden="true">${svgWa}</span>
+              ${unreadWa > 0 ? `<span class="phone-app-badge">${unreadWa}</span>` : ''}
+              <span class="phone-app-label">WhatsApp</span>
+            </button>
+            <button class="phone-app-icon" data-app="calendar">
+              <span class="phone-app-glyph app-cal" aria-hidden="true">${svgCal}</span>
+              <span class="phone-app-label">Kalender</span>
+            </button>
+            <button class="phone-app-icon" data-app="billing">
+              <span class="phone-app-glyph app-bill" aria-hidden="true">${svgBill}</span>
+              ${dueCount > 0 ? `<span class="phone-app-badge">${dueCount}</span>` : ''}
+              <span class="phone-app-label">Tagihan</span>
+            </button>
+            <button class="phone-app-icon" data-app="bank">
+              <span class="phone-app-glyph app-bank" aria-hidden="true">${svgBank}</span>
+              <span class="phone-app-label">m-Banking</span>
+            </button>
+            <button class="phone-app-icon" data-app="shop">
+              <span class="phone-app-glyph app-shop" aria-hidden="true">${svgShop}</span>
               <span class="phone-app-label">Toko Online</span>
-              <span class="phone-app-sub">Furnitur · Kamar Mandi · Cat · Renovasi</span>
-            </span>
-          </button>
-          <button class="phone-app-icon phone-app-wide" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);" data-app="rival">
-            ${claimableAchCount > 0 ? `<span class="phone-app-badge">${claimableAchCount}</span>` : ''}
-            <span class="phone-app-glyph" aria-hidden="true">
-              <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
-                <path d="M12 7h12v7a6 6 0 0 1-12 0V7Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/>
-                <path d="M12 10H8.5a3 3 0 0 0 3.5 5M24 10h3.5a3 3 0 0 1-3.5 5M18 20v5.5M13 28.5h10" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/>
-              </svg>
-            </span>
-            <span class="phone-app-wide-text">
-              <span class="phone-app-label">Rival &amp; Prestasi</span>
-              <span class="phone-app-sub">Saingi Juragan Somad · Klaim Bonus</span>
-            </span>
-          </button>
-        </div>
-        <div class="phone-quick-note">
-          Belanja furnitur, cek chat anak kos, tagihan bulanan, dan mutasi bank langsung dari HP Juragan.
-          <button type="button" class="phone-help-link" id="btn-open-phone-guide">Lihat Panduan Fungsi Aplikasi HP</button>
+            </button>
+            <button class="phone-app-icon" data-app="rival">
+              <span class="phone-app-glyph app-rival" aria-hidden="true">${svgRival}</span>
+              ${claimableAchCount > 0 ? `<span class="phone-app-badge">${claimableAchCount}</span>` : ''}
+              <span class="phone-app-label">Rival &amp; Misi</span>
+            </button>
+          </div>
+        `;
+
+    this.screenEl.innerHTML = `
+      <div class="phone-home theme-${theme}">
+        ${guideHtml}
+        ${heroHtml}
+        ${appsHtml}
+        <div class="phone-bottom-dock">
+          <div class="phone-theme-switcher" role="group" aria-label="Pilih Tema HP">
+            <span class="phone-theme-lbl">Tema</span>
+            <button type="button" class="phone-theme-chip ${theme === 'glass' ? 'active' : ''}" data-phone-theme="glass">Glass</button>
+            <button type="button" class="phone-theme-chip ${theme === 'daylight' ? 'active' : ''}" data-phone-theme="daylight">Daylight</button>
+            <button type="button" class="phone-theme-chip ${theme === 'superapp' ? 'active' : ''}" data-phone-theme="superapp">Pro</button>
+          </div>
+          <div class="phone-quick-note">
+            <div class="phone-quick-text">
+              <div class="phone-quick-title">Panduan HP Juragan</div>
+              <div class="phone-quick-sub">Tips belanja, tagihan &amp; keluhan anak kos</div>
+            </div>
+            <button type="button" class="phone-help-link" id="btn-open-phone-guide">Lihat</button>
+          </div>
         </div>
       </div>
     `;
+
+    this.screenEl.querySelectorAll<HTMLButtonElement>('[data-phone-theme]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.phoneTheme as 'daylight' | 'glass' | 'superapp';
+        if (next === this.phoneTheme) return;
+        sfx.playClick();
+        this.phoneTheme = next;
+        try {
+          localStorage.setItem('juragan_kos_phone_theme_v1', next);
+        } catch {
+          // ignore
+        }
+        this.render();
+      });
+    });
 
     document.getElementById('btn-dismiss-phone-guide')?.addEventListener('click', () => {
       sfx.playClick();
@@ -1269,7 +1356,40 @@ export class JuraganPhoneUI {
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
             ${
               loanBal > 0
-                ? `<button id="phone-repay-loan" class="phone-shop-btn buy" style="flex:1;">Lunasi / Cicil Utang</button>`
+                ? (() => {
+                    const minCicil = Math.min(
+                      loanBal,
+                      Math.max(50_000, Math.ceil((loanBal * 0.1) / 10_000) * 10_000)
+                    );
+                    const defaultCicil = Math.min(loanBal, Math.max(minCicil, Math.min(Math.max(0, st.money), minCicil)));
+                    const quarter = Math.min(loanBal, Math.max(minCicil, Math.round((loanBal * 0.25) / 10_000) * 10_000));
+                    const half = Math.min(loanBal, Math.max(minCicil, Math.round((loanBal * 0.5) / 10_000) * 10_000));
+                    return `
+                      <button id="phone-repay-full" class="phone-shop-btn buy" style="flex:1;background:linear-gradient(135deg,#16a34a,#15803d);">Lunasin (${formatRp(loanBal)})</button>
+                      <button id="phone-toggle-installment" class="phone-shop-btn" style="flex:1;background:${this.showInstallmentForm ? '#0f172a' : '#ea580c'};color:#fff;">${this.showInstallmentForm ? 'Tutup Cicilan' : 'Nyicil Utang'}</button>
+                      ${
+                        this.showInstallmentForm
+                          ? `
+                            <div class="loan-installment-box" style="width:100%;margin-top:6px;padding:8px;border-radius:10px;background:#fff;border:1px solid #fecaca;">
+                              <div style="font-size:11px;color:#475569;margin-bottom:5px;display:flex;justify-content:space-between;gap:6px;">
+                                <span>Minimal cicil: <b style="color:#b91c1c;">${formatRp(minCicil)}</b></span>
+                                <span>Kas: <b style="color:#0f172a;">${formatRp(Math.max(0, st.money))}</b></span>
+                              </div>
+                              <div style="display:flex;gap:6px;align-items:center;">
+                                <input id="phone-installment-input" type="number" inputmode="numeric" min="${minCicil}" max="${loanBal}" step="10000" value="${defaultCicil}" style="flex:1;min-width:0;padding:7px 9px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:700;color:#0f172a;" />
+                                <button id="phone-repay-custom" class="phone-shop-btn buy" style="white-space:nowrap;padding:8px 12px;">Bayar Cicilan</button>
+                              </div>
+                              <div style="display:flex;gap:5px;margin-top:6px;">
+                                <button type="button" class="loan-quick-chip" data-cicil="${minCicil}">Min (${formatRp(minCicil)})</button>
+                                <button type="button" class="loan-quick-chip" data-cicil="${quarter}">25%</button>
+                                <button type="button" class="loan-quick-chip" data-cicil="${half}">50%</button>
+                              </div>
+                            </div>
+                          `
+                          : ''
+                      }
+                    `;
+                  })()
                 : tier.loanAllowed
                 ? `${
                     !st.upgrades.lantai_2 && occRooms.length >= 3
@@ -1328,9 +1448,30 @@ export class JuraganPhoneUI {
       sfx.playClick();
       this.cb.onTakeLoan('rentenir');
     });
-    document.getElementById('phone-repay-loan')?.addEventListener('click', () => {
+    document.getElementById('phone-repay-full')?.addEventListener('click', () => {
       sfx.playClick();
+      this.showInstallmentForm = false;
       this.cb.onRepayLoan();
+    });
+    document.getElementById('phone-toggle-installment')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.showInstallmentForm = !this.showInstallmentForm;
+      this.render();
+    });
+    document.getElementById('phone-repay-custom')?.addEventListener('click', () => {
+      sfx.playClick();
+      const inputEl = document.getElementById('phone-installment-input') as HTMLInputElement | null;
+      const val = inputEl ? Number(inputEl.value) : 0;
+      this.cb.onRepayLoan(val);
+    });
+    this.screenEl.querySelectorAll<HTMLButtonElement>('.loan-quick-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        sfx.playClick();
+        const inputEl = document.getElementById('phone-installment-input') as HTMLInputElement | null;
+        if (inputEl && chip.dataset.cicil) {
+          inputEl.value = chip.dataset.cicil;
+        }
+      });
     });
     document.getElementById('phone-emg-sell')?.addEventListener('click', () => {
       sfx.playClick();

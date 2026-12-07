@@ -505,19 +505,51 @@ class JuraganKosGame {
         );
         this.syncAndSave();
       },
-      onRepayLoan: () => {
+      onRepayLoan: (amount?: number) => {
         const risk = this.ensureRisk();
         if (risk.loanBalance <= 0) return;
-        const pay = Math.min(risk.loanBalance, Math.max(0, this.state.money));
-        if (pay <= 0) {
-          sfx.playAlert();
-          this.toast('Saldo kas masih kosong/minus untuk mencicil utang!', 'warn');
-          return;
+        const minInstallment = Math.min(
+          risk.loanBalance,
+          Math.max(50_000, Math.ceil((risk.loanBalance * 0.1) / 10_000) * 10_000)
+        );
+        let pay: number;
+        if (typeof amount === 'number' && Number.isFinite(amount)) {
+          const requested = Math.round(amount);
+          if (requested <= 0) {
+            sfx.playAlert();
+            this.toast('Masukkan nominal cicilan yang valid!', 'warn');
+            return;
+          }
+          pay = Math.min(requested, risk.loanBalance);
+          if (pay < minInstallment) {
+            sfx.playAlert();
+            this.toast(`Minimal cicilan ${formatRupiah(minInstallment)}!`, 'warn');
+            return;
+          }
+          if (this.state.money < pay) {
+            sfx.playAlert();
+            this.toast(
+              `Saldo kas kurang (${formatRupiah(Math.max(0, this.state.money))}) untuk cicil ${formatRupiah(pay)}!`,
+              'warn'
+            );
+            return;
+          }
+        } else {
+          if (this.state.money < risk.loanBalance) {
+            sfx.playAlert();
+            this.toast(
+              `Saldo kas belum cukup untuk melunasi ${formatRupiah(risk.loanBalance)}. Pilih Nyicil dulu ya!`,
+              'warn'
+            );
+            return;
+          }
+          pay = risk.loanBalance;
         }
         this.state.money -= pay;
         risk.loanBalance -= pay;
-        this.logBankTx('Pembayaran / Cicilan Utang', -pay, 'lainnya');
-        if (risk.loanBalance <= 0) {
+        const isFull = risk.loanBalance <= 0;
+        this.logBankTx(isFull ? 'Pelunasan Utang' : 'Cicilan Utang', -pay, 'lainnya');
+        if (isFull) {
           risk.loanBalance = 0;
           risk.loanSource = 'none';
           if (this.state.money >= 0) risk.criticalDebtStartDay = null;
@@ -1733,20 +1765,12 @@ class JuraganKosGame {
                 : 3.6;
             if (dist <= maxDist) {
               this.performInteraction(info);
-            } else {
-              this.controls.setWalkTarget(wp.x, wp.z);
-              this.toast(`Berjalan menuju ${info.label.split(':')[0]}...`);
             }
             return;
           }
         }
 
-        // 2. Otherwise walk smoothly to clicked ground spot!
-        const groundHits = this.raycaster.intersectObject(this.world.groundPlane, false);
-        if (groundHits.length > 0) {
-          const pt = groundHits[0].point;
-          this.controls.setWalkTarget(pt.x, pt.z);
-        }
+        // Tap-to-walk dihapus — pergerakan karakter murni lewat joystick / WASD
         return;
       }
 
