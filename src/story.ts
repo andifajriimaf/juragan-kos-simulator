@@ -1805,14 +1805,14 @@ export const CHARACTER_ARCS: Record<NamedArcId, CharacterArcDef> = {
         dialogIntro: () =>
           `"Juragan, berkat kamar yang tenang & rapi, kerjaan saya lancar banget! Saya mau kunci kontrak 6 bulan langsung biar gak usah pindah-pindah!"`,
         optionA: {
-          label: 'Setujui kontrak 6 bulan + bonus loyalitas!',
-          sublabel: '+Rp 350.000 bonus kontrak · Rating +0,25★ · Sari dijamin betah 6 bulan',
-          moneyDelta: 350_000,
+          label: 'Setujui kontrak 6 bulan (bayar lunas di muka)!',
+          sublabel: 'Bayar lunas 6× sewa kamar sekaligus · Jatuh tempo maju +180 hari · Rating +0,25★',
+          moneyDelta: 0,
           ratingDelta: 0.25,
           satisfactionDelta: 20,
           reputationDelta: 10,
           grantsFlag: 'sari_contract6',
-          outcomeText: 'Arc Sari SELESAI! Sari resmi perpanjang kontrak 6 bulan & transfer bonus DP Rp 350.000!',
+          outcomeText: 'Arc Sari SELESAI! Sari resmi perpanjang kontrak 6 bulan lunas di muka!',
         },
         optionB: {
           label: 'Bayar bulanan biasa aja biar fleksibel',
@@ -1821,7 +1821,6 @@ export const CHARACTER_ARCS: Record<NamedArcId, CharacterArcDef> = {
           ratingDelta: 0.15,
           satisfactionDelta: 10,
           reputationDelta: 6,
-          grantsFlag: 'sari_contract6',
           outcomeText: 'Arc Sari SELESAI! Sari tetap loyal ngekos di sini dan rutin bayar tepat waktu.',
         },
       },

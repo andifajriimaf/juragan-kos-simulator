@@ -7170,6 +7170,12 @@ class JuraganKosGame {
     const step = def?.steps[stepIdx];
     if (!step) return;
 
+    const roomMonthlyRent =
+      t.agreedRent ||
+      computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
+    const isSariContract6OptA = 'grantsFlag' in step.optionA && step.optionA.grantsFlag === 'sari_contract6';
+    const sariContractTotal = roomMonthlyRent * 6;
+
     const applyChoice = (opt: typeof step.optionA | typeof step.optionB, isB: boolean) => {
       const cost = this.state.testMode ? 0 : (opt.cost ?? 0);
       if (cost > 0 && this.state.money < cost) {
@@ -7181,7 +7187,15 @@ class JuraganKosGame {
         this.state.money -= cost;
         this.logBankTx(`Cerita ${def.name}: ${step.title}`, -cost, 'lainnya');
       }
-      if (opt.moneyDelta) {
+      const isContract6 = !isB && 'grantsFlag' in opt && opt.grantsFlag === 'sari_contract6';
+      if (isContract6) {
+        this.state.money += sariContractTotal;
+        this.state.totalEarned += sariContractTotal;
+        this.logBankTx(`Kontrak 6 Bulan ${def.name} (6× ${formatRupiah(roomMonthlyRent)})`, sariContractTotal, 'sewa');
+        t.nextBillDay = Math.max(t.nextBillDay ?? this.state.day, this.state.day) + 180;
+        t.rentStatus = 'paid';
+        t.contractBonusMonths = 6;
+      } else if (opt.moneyDelta) {
         this.state.money += opt.moneyDelta;
         if (opt.moneyDelta > 0) this.state.totalEarned += opt.moneyDelta;
         this.logBankTx(`Cerita ${def.name}: ${step.title}`, opt.moneyDelta, 'lainnya');
@@ -7213,7 +7227,10 @@ class JuraganKosGame {
         room.tenant = null;
       }
       sfx.playCash();
-      this.toast(opt.outcomeText, isB && 'failsArc' in opt && opt.failsArc ? 'danger' : 'ok');
+      const outcomeMsg = isContract6
+        ? `Arc Sari SELESAI! Kontrak 6 bulan lunas +${formatRupiah(sariContractTotal)} & jatuh tempo maju +180 hari!`
+        : opt.outcomeText;
+      this.toast(outcomeMsg, isB && 'failsArc' in opt && opt.failsArc ? 'danger' : 'ok');
       this.syncAndSave();
       this.closeModal();
     };
@@ -7228,7 +7245,9 @@ class JuraganKosGame {
       choices: [
         {
           label: step.optionA.label,
-          sublabel: step.optionA.sublabel,
+          sublabel: isSariContract6OptA
+            ? `+${formatRupiah(sariContractTotal)} (6× ${formatRupiah(roomMonthlyRent)}) · Jatuh tempo maju +180 hari · Rating +0,25★`
+            : step.optionA.sublabel,
           tone: 'success',
           onSelect: () => applyChoice(step.optionA, false),
         },
