@@ -70,7 +70,7 @@ import {
 } from './story';
 import { applyRatingDelta, computeDeposit, computeMonthlyBills, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, loanMonthlyInterest, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
 import { sfx } from './audio';
-import { AABB, KosWorld, pickDynamicTenantGlb } from './world/KosWorld';
+import { AABB, isFemaleTenantName, KosWorld, pickDynamicTenantGlb } from './world/KosWorld';
 import { PlayerControls } from './controls/PlayerControls';
 import { CharacterCreatorUI, DEFAULT_APPEARANCE } from './ui/CharacterCreator';
 import { DialogueChoice, NpcDialogueUI } from './ui/NpcDialogueUI';
@@ -2184,9 +2184,8 @@ class JuraganKosGame {
     return makeUniqueNpcAvatar(t.name, t.archetypeLabel || '', t.shirtColor, t.skinColor);
   }
 
-  private portraitForTenant(t: { name: string; shirtColor: number; archetype?: string }): QuaterniusCharOptions {
-    const femaleNames = /dinda|siti|rina|ayu|putri|lestari|nadia|sari|tari|bella|mega|maya|citra|dewi|intan|wulan|nisa|tiara|fitri|zahra/i;
-    const female = femaleNames.test(t.name);
+  private portraitForTenant(t: { name: string; shirtColor: number; archetype?: string; hasHijab?: boolean }): QuaterniusCharOptions {
+    const female = isFemaleTenantName(t.name, t.hasHijab);
     const gender: 'male' | 'female' = female ? 'female' : 'male';
     const glb = pickDynamicTenantGlb(t.name, female, t.archetype);
     return {

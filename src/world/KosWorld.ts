@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { pickDynamicTenantGlb } from './tenantModels';
+import { isFemaleTenantName, pickDynamicTenantGlb } from './tenantModels';
 import { disposeSprite, makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox2D, tagInteractable } from './kosUtils';
-export { pickDynamicTenantGlb };
+export { isFemaleTenantName, pickDynamicTenantGlb };
 import {
   FurnitureType,
   GameState,
@@ -4382,9 +4382,7 @@ export class KosWorld {
   }
 
   private isFemaleName(name: string, hasHijab: boolean): boolean {
-    if (hasHijab) return true;
-    const femaleNames = ['Rina', 'Nabila', 'Putri', 'Dinda', 'Siska', 'Ayu', 'Citra', 'Maya', 'Tia', 'Vina', 'Dewi', 'Lestari', 'Fitri', 'Tasya', 'Bella', 'Nadia'];
-    return femaleNames.includes(name);
+    return isFemaleTenantName(name, hasHijab);
   }
 
   private syncCustomPlants(list: { id: string; kind: 'bonsai' | 'maple'; x: number; z: number }[]) {

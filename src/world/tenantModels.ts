@@ -16,6 +16,14 @@ export const SMOOTH_MALE_GLBS = [
   './models/smooth/pekerja.glb',
 ];
 
+const FEMALE_NAME_RE =
+  /\b(rina|nabila|putri|dinda|siska|ayu|citra|maya|tia|vina|dewi|lestari|fitri|tasya|bella|nadia|sari|tari|mega|intan|wulan|nisa|tiara|zahra|anggita|lintang|darmi|rini|ibu|bu|mbak|mbah)\b/i;
+
+export function isFemaleTenantName(name: string, hasHijab?: boolean): boolean {
+  if (hasHijab) return true;
+  return FEMALE_NAME_RE.test(name);
+}
+
 export function pickDynamicTenantGlb(
   name: string,
   female: boolean,
