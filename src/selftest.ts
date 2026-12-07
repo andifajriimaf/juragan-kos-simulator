@@ -1,5 +1,13 @@
 import type { GameState } from './types';
-import { ACHIEVEMENTS, ensureStoryProgress, getEndingSummary, recordEndingIfNeeded, STORY_CHAPTERS } from './story';
+import {
+  ACHIEVEMENTS,
+  CHARACTER_ARCS,
+  createNamedArcTenant,
+  ensureStoryProgress,
+  getEndingSummary,
+  recordEndingIfNeeded,
+  STORY_CHAPTERS,
+} from './story';
 import { ECONOMY_CONFIG, getRatingTierInfo } from './economyConfig';
 
 export interface SelfTestResult {
@@ -192,6 +200,25 @@ export function runSelfTests(): SelfTestResult[] {
       return Boolean(first?.isUnlocked(st) && gold?.isUnlocked(st) && !sahabat?.isUnlocked(st));
     },
     'achievement ending_first & ending_gold terbuka, ending_sahabat belum'
+  );
+
+  check(
+    'Arc baru Bayu & Anggita punya 3 langkah',
+    () => {
+      const bayu = CHARACTER_ARCS.bayu;
+      const anggita = CHARACTER_ARCS.anggita;
+      return Boolean(bayu && bayu.steps.length === 3 && anggita && anggita.steps.length === 3);
+    },
+    'CHARACTER_ARCS harus memuat bayu & anggita dengan 3 langkah'
+  );
+
+  check(
+    'createNamedArcTenant membuat tenant untuk arc baru',
+    () => {
+      const t = createNamedArcTenant('anggita');
+      return t.storyArcId === 'anggita' && t.name === 'Anggita' && t.daysStayed === 0;
+    },
+    'preset Anggita harus membuat TenantData valid'
   );
 
   return results;

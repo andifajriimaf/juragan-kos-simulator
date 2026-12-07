@@ -1471,7 +1471,16 @@ export interface CharacterArcStepDef {
     satisfactionDelta: number;
     reputationDelta: number;
     outcomeText: string;
-    grantsFlag?: 'dimas_recommend' | 'sari_contract6' | 'ucok_curfew_ok' | 'ucok_courier' | 'rina_reconcile' | 'mbah_recipe';
+    grantsFlag?:
+      | 'dimas_recommend'
+      | 'sari_contract6'
+      | 'ucok_curfew_ok'
+      | 'ucok_courier'
+      | 'rina_reconcile'
+      | 'mbah_recipe'
+      | 'bayu_champion'
+      | 'anggita_internet'
+      | 'anggita_partner';
   };
   optionB: {
     label: string;
@@ -1484,7 +1493,16 @@ export interface CharacterArcStepDef {
     outcomeText: string;
     causesMoveOut?: boolean;
     failsArc?: boolean;
-    grantsFlag?: 'dimas_recommend' | 'sari_contract6' | 'ucok_curfew_ok' | 'ucok_courier' | 'rina_reconcile' | 'mbah_recipe';
+    grantsFlag?:
+      | 'dimas_recommend'
+      | 'sari_contract6'
+      | 'ucok_curfew_ok'
+      | 'ucok_courier'
+      | 'rina_reconcile'
+      | 'mbah_recipe'
+      | 'bayu_champion'
+      | 'anggita_internet'
+      | 'anggita_partner';
   };
 }
 
@@ -1951,6 +1969,185 @@ export const CHARACTER_ARCS: Record<NamedArcId, CharacterArcDef> = {
       },
     ],
   },
+
+  bayu: {
+    id: 'bayu',
+    name: 'Bayu',
+    roleLabel: 'Mahasiswa Baru Rantau',
+    trait: 'ramah',
+    sensitive: false,
+    bandel: false,
+    unlockChapter: 2,
+    steps: [
+      {
+        step: 1,
+        title: 'Bayu Bingung Cari Kamar Pertama',
+        waTeaser: 'Halo Juragan! Saya Bayu, maba dari luar kota. Boleh tanya-tanya soal kamar & lingkungan kos dulu?',
+        minDaysStayed: 1,
+        dialogIntro: (roomId) =>
+          `"Juragan, saya Bayu (Kamar ${roomId}), maba rantau dari luar kota. Masih bingung cari makan, laundry, & warung terdekat — boleh dibantujelasin?"`,
+        optionA: {
+          label: 'Antar keliling kos & kenalkan fasilitas (gratis)',
+          sublabel: 'Gratis · Kepuasan +16 · Rating +0,14★ · Reputasi +6',
+          ratingDelta: 0.14,
+          satisfactionDelta: 16,
+          reputationDelta: 6,
+          outcomeText: 'Bayu langsung betah! Dia mengajak teman satu angkatannya ikut survei kosmu.',
+        },
+        optionB: {
+          label: 'Beri peta kos & nomor WA Juragan',
+          sublabel: 'Gratis · Kepuasan +8 · Rating +0,06★',
+          ratingDelta: 0.06,
+          satisfactionDelta: 8,
+          reputationDelta: 2,
+          outcomeText: 'Bayu mengangguk paham dan mulai menyesuaikan diri perlahan.',
+        },
+      },
+      {
+        step: 2,
+        title: 'Bayu Kangen Masakan Kampung',
+        waTeaser: 'Juragan, saya kangen masakan ibu di kampung. Boleh masak bareng di dapur teras?',
+        minDaysStayed: 3,
+        dialogIntro: () =>
+          `"Juragan, saya Bayu! Boleh ikut masak bareng anak kos lain di teras? Saya bawa resep sambal kampung dari Mama."`,
+        optionA: {
+          label: 'Ayo masak bareng & sediakan bahan (Rp 20.000)',
+          sublabel: 'Biaya Rp 20.000 · Kepuasan +18 · Rating +0,18★ · Reputasi +8',
+          cost: 20_000,
+          ratingDelta: 0.18,
+          satisfactionDelta: 18,
+          reputationDelta: 8,
+          outcomeText: 'Masak bareng Bayu jadi acara mingguan favorit di kos! Semua anak kos makin akrab.',
+        },
+        optionB: {
+          label: 'Pinjamkan dapur & alat masak saja',
+          sublabel: 'Gratis · Kepuasan +8 · Rating +0,08★',
+          ratingDelta: 0.08,
+          satisfactionDelta: 8,
+          reputationDelta: 3,
+          outcomeText: 'Bayu masak sendiri dan berbagi sepiring buat Juragan.',
+        },
+      },
+      {
+        step: 3,
+        title: 'Bayu Ikut Lomba & Bawa Nama Kos',
+        waTeaser: 'JURAGAN! Saya lolos final lomba debat antar kampus! Boleh Juragan dukung & pasang banner kos di acara?',
+        minDaysStayed: 5,
+        dialogIntro: () =>
+          `"Juragan, saya Bayu! Alhamdulillah lolos final lomba debat antar kampus. Boleh kos kita jadi sponsor kecil & Juragan datang nonton?"`,
+        optionA: {
+          label: 'Dukung & pasang banner kos (Rp 40.000)',
+          sublabel: 'Biaya Rp 40.000 · +Rp 120.000 hadiah · Rating +0,28★ · Reputasi +12',
+          cost: 40_000,
+          moneyDelta: 120_000,
+          ratingDelta: 0.28,
+          satisfactionDelta: 22,
+          reputationDelta: 12,
+          grantsFlag: 'bayu_champion',
+          outcomeText: 'Arc Bayu SELESAI! Banner kos tampil di acara kampus & Bayu jadi duta kos di kampusnya!',
+        },
+        optionB: {
+          label: 'Doakan & bagikan info ke grup kos (gratis)',
+          sublabel: 'Gratis · Rating +0,16★ · Reputasi +6',
+          ratingDelta: 0.16,
+          satisfactionDelta: 12,
+          reputationDelta: 6,
+          grantsFlag: 'bayu_champion',
+          outcomeText: 'Arc Bayu SELESAI! Dia bangga dan rajin merekomendasikan kos ke teman kampusnya.',
+        },
+      },
+    ],
+  },
+
+  anggita: {
+    id: 'anggita',
+    name: 'Anggita',
+    roleLabel: 'Karyawati Pindah Tugas',
+    trait: 'rapi',
+    sensitive: true,
+    bandel: false,
+    unlockChapter: 3,
+    steps: [
+      {
+        step: 1,
+        title: 'Anggita Butuh Kamar Dekat Kantor',
+        waTeaser: 'Halo Juragan, saya Anggita, baru pindah tugas ke kantor dekat kos. Boleh tanya kamar yang paling tenang?',
+        minDaysStayed: 2,
+        dialogIntro: (roomId) =>
+          `"Juragan, saya Anggita (Kamar ${roomId}). Saya baru dipindahtugaskan ke kantor dekat sini, butuh kamar yang rapi & tenang buat istirahat."`,
+        optionA: {
+          label: 'Bantu rapikan kamar & jelaskan area tenang (gratis)',
+          sublabel: 'Gratis · Kepuasan +18 · Rating +0,14★ · Reputasi +8',
+          ratingDelta: 0.14,
+          satisfactionDelta: 18,
+          reputationDelta: 8,
+          outcomeText: 'Anggita puas dengan kamar rapi & area tenang. Dia langsung betah dan berencana lama tinggal.',
+        },
+        optionB: {
+          label: 'Tawarkan kamar yang tersedia apa adanya',
+          sublabel: 'Gratis · Kepuasan +6 · Rating +0,04★',
+          ratingDelta: 0.04,
+          satisfactionDelta: 6,
+          reputationDelta: 2,
+          outcomeText: 'Anggita menerima kamar yang ada, walau masih berharap bisa lebih tenang.',
+        },
+      },
+      {
+        step: 2,
+        title: 'Anggita Lembur & Butuh WiFi Kencang',
+        waTeaser: 'Juragan, kantor saya penuh deadline. Bisa pasang WiFi Pro biar meeting online dari kamar lancar?',
+        minDaysStayed: 4,
+        dialogIntro: () =>
+          `"Juragan, maaf nih, minggu ini saya lembur & meeting online tiap malam. Kalau WiFi kos bisa di-upgrade, saya siap bayar iurannya."`,
+        optionA: {
+          label: 'Pasang WiFi Pro & iuran dibagi (Rp 60.000)',
+          sublabel: 'Biaya Rp 60.000 · Kepuasan +20 · Rating +0,18★ · Reputasi +10',
+          cost: 60_000,
+          ratingDelta: 0.18,
+          satisfactionDelta: 20,
+          reputationDelta: 10,
+          grantsFlag: 'anggita_internet',
+          outcomeText: 'Meeting online Anggita lancar! Anak kos lain ikut memuji WiFi kos yang kencang.',
+        },
+        optionB: {
+          label: 'Minta tethering HP & sabar sedikit',
+          sublabel: 'Gratis · Kepuasan −6 · Rating −0,04★',
+          ratingDelta: -0.04,
+          satisfactionDelta: -6,
+          reputationDelta: -2,
+          outcomeText: 'Anggita agak kecewa karena meeting online tetap tersendat.',
+        },
+      },
+      {
+        step: 3,
+        title: 'Anggita Resign & Buka Usaha Sendiri',
+        waTeaser: 'JURAGAN! Saya Anggita, mau resign & buka katering sehat. Boleh kerja sama dengan Warung kos?',
+        minDaysStayed: 6,
+        dialogIntro: () =>
+          `"Juragan, saya sudah mantap resign dan buka katering sehat. Kalau Warung kos mau jadi mitra pertama, untungnya bisa dibagi!"`,
+        optionA: {
+          label: 'Jadi mitra katering & sediakan stan Warung (Rp 50.000)',
+          sublabel: 'Biaya Rp 50.000 · +Rp 100.000 bonus · Rating +0,26★ · Reputasi +12',
+          cost: 50_000,
+          moneyDelta: 100_000,
+          ratingDelta: 0.26,
+          satisfactionDelta: 22,
+          reputationDelta: 12,
+          grantsFlag: 'anggita_partner',
+          outcomeText: 'Arc Anggita SELESAI! Katering sehatnya jadi mitra Warung kos & omset naik permanen.',
+        },
+        optionB: {
+          label: 'Beri selamat & pesan katering tiap Jumat (gratis)',
+          sublabel: 'Gratis · Rating +0,16★ · Reputasi +6',
+          ratingDelta: 0.16,
+          satisfactionDelta: 12,
+          reputationDelta: 6,
+          grantsFlag: 'anggita_partner',
+          outcomeText: 'Arc Anggita SELESAI! Anak kos tiap Jumat dapat makan sehat dari katering Anggita.',
+        },
+      },
+    ],
+  },
 };
 
 export function createNamedArcTenant(arcId: NamedArcId, availableRents?: number[]): TenantData {
@@ -2059,6 +2256,38 @@ export function createNamedArcTenant(arcId: NamedArcId, availableRents?: number[
       needsAC: false,
       wifiSensitive: false,
       messiness: 0.08,
+    },
+    bayu: {
+      archetype: 'mahasiswa',
+      bio: 'Mahasiswa baru rantau dari luar kota. Ramah, antusias, tapi masih bingung soal kos & lingkungan barunya.',
+      wishSummary: 'Cari kamar dekat kampus dengan meja belajar & WiFi lancar',
+      preferredFurniture: ['kasur', 'meja', 'kipas'],
+      excuse: 'Kiriman dari orang tua baru masuk besok Juragan, sabar ya!',
+      shirtColor: 0x0ea5e9,
+      pantsColor: 0x1e293b,
+      skinColor: 0xe6b89c,
+      hairColor: 0x1c1917,
+      hasHijab: false,
+      hasCap: true,
+      needsAC: false,
+      wifiSensitive: true,
+      messiness: 0.35,
+    },
+    anggita: {
+      archetype: 'karyawan',
+      bio: 'Karyawati yang baru pindah tugas ke kantor dekat kos. Rapi, disiplin, dan butuh kamar tenang untuk lembur.',
+      wishSummary: 'Cari kamar rapi & tenang, kalau bisa ada AC / WiFi Pro',
+      preferredFurniture: ['kasur', 'lemari', 'ac'],
+      excuse: 'Payroll kantor baru cair tanggal 5 Juragan, saya transfer tepat waktu.',
+      shirtColor: 0x8b5cf6,
+      pantsColor: 0x334155,
+      skinColor: 0xf1c27d,
+      hairColor: 0x292524,
+      hasHijab: true,
+      hasCap: false,
+      needsAC: true,
+      wifiSensitive: true,
+      messiness: 0.12,
     },
   };
   const p = presets[arcId];

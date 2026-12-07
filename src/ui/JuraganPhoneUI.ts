@@ -487,7 +487,7 @@ export class JuraganPhoneUI {
           ${buyMelatiBtn}
         </div>
         <div class="bill-card">
-          <div style="font-weight:800;font-size:12px;color:#0f172a;margin-bottom:4px;">📖 Cerita Pribadi Anak Kos (${sp.completedCharacterArcs?.length ?? 0}/5)</div>
+          <div style="font-weight:800;font-size:12px;color:#0f172a;margin-bottom:4px;">📖 Cerita Pribadi Anak Kos (${sp.completedCharacterArcs?.length ?? 0}/${Object.keys(CHARACTER_ARCS).length})</div>
           ${arcBadges}
         </div>
         <div class="bill-card">

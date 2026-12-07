@@ -16,7 +16,7 @@ Game simulasi 3D santai: mulai dari kos warisan yang kumuh, rapikan lingkungan, 
 ## Cerita & karakter (isi)
 
 - **15 bab inti** + **Level 16–30 punya cerita khusus** (papan nama & fasad, antrean booking, kolam koi viral, kerja sama katering, ujian rival banting harga, kerja bakti, musim mahasiswa baru, perbaikan musim hujan, staf tetap, percontohan RT, fasilitas bersama, lomba kelurahan, lahan Kos Melati, kerja sama kampus, panutan kecamatan). Level 31–100 memakai mode master berjenjang.
-- **5 cerita pribadi bernama**: Dimas, Sari, Ucok, Rina & Tono, Mbah Darmi. Plus cerita umum: skripsi & wisuda, masak bareng, room tour, rendang kampung, galau malam minggu, latihan akustik, kipas mati, kucing hilang, laundry akhir pekan.
+- **7 cerita pribadi bernama**: Dimas, Sari, Ucok, Rina & Tono, Mbah Darmi, **Bayu** (mahasiswa baru rantau), dan **Anggita** (karyawati pindah tugas). Plus cerita umum: skripsi & wisuda, masak bareng, room tour, rendang kampung, galau malam minggu, latihan akustik, kipas mati, kucing hilang, laundry akhir pekan.
 - **Event mingguan (6)**: kerja bakti, mati listrik, 17-an, banjir musim hujan, posyandu & donor darah, bazar UMKM.
 - **Dilema (11 kartu)**: tarif sewa 10%/20%, tamu malam berbayar, tamu VIP, jam malam Warung, aturan merokok, utang vs renovasi, tukang murah vs teknisi, perang harga, WiFi hemat, dan lainnya.
 - **6 ending**: Emas, Seimbang, Bisnis, Sahabat (semua cerita pribadi tuntas), Kalah Rival, Bangkrut.
