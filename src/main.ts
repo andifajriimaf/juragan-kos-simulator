@@ -144,6 +144,11 @@ class JuraganKosGame {
   private elPrompt = document.getElementById('interact-prompt')!;
   private elPromptLabel = document.getElementById('interact-label')!;
   private elTouchInteract = document.getElementById('touch-interact-btn')!;
+  private elCarryPlantBar = document.getElementById('carry-plant-bar')!;
+  private elCarryPlantLabel = document.getElementById('carry-plant-label')!;
+  private btnPlaceCarriedPlant = document.getElementById('btn-place-carried-plant')!;
+  private btnCancelCarriedPlant = document.getElementById('btn-cancel-carried-plant')!;
+  private carriedPlantKind: 'bonsai' | 'maple' | null = null;
   private elModalBackdrop = document.getElementById('modal-backdrop')!;
   private elModalTitle = document.getElementById('modal-title')!;
   private elModalBody = document.getElementById('modal-body')!;
@@ -395,10 +400,12 @@ class JuraganKosGame {
         this.state.plantStock[kind] = (this.state.plantStock[kind] || 0) + 1;
         this.logBankTx(kind === 'maple' ? 'Beli Japanese Maple' : 'Beli Pohon Bonsai', -price, 'belanja');
         sfx.playCash();
-        this.toast(
-          `${kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai'} masuk stok! Jalan ke titik halaman lalu klik "Taruh Sini".`
-        );
         this.syncAndSave();
+        this.phone.close();
+        this.startCarryingPlant(kind);
+        this.toast(
+          `${kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai'} sudah di tangan! Jalan ke titik halaman lalu klik "Taruh di Sini".`
+        );
       },
       onPlacePlant: (kind) => {
         if (!this.state.plantStock || (this.state.plantStock[kind] || 0) <= 0) {
@@ -406,26 +413,11 @@ class JuraganKosGame {
           this.toast('Stok tanaman habis — beli dulu di Toko Online!', 'warn');
           return;
         }
-        const yaw = this.world.playerRoot.rotation.y;
-        const px = this.controls.playerPos.x + Math.sin(yaw) * 1.15;
-        const pz = this.controls.playerPos.z + Math.cos(yaw) * 1.15;
-        if (pz < -2.2 || pz > 5.6 || px < -7.4 || px > 20.8 || this.controls.playerPos.y > 0.5) {
-          sfx.playAlert();
-          this.toast('Taruh tanaman hias di area halaman Lantai 1 ya (di dalam pagar kos)!', 'warn');
-          return;
-        }
-        this.state.plantStock[kind] -= 1;
-        if (!this.state.customPlants) this.state.customPlants = [];
-        this.state.customPlants.push({
-          id: `plant_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          kind,
-          x: Number(px.toFixed(2)),
-          z: Number(pz.toFixed(2)),
-        });
-        sfx.playRepair();
-        this.world.spawnPlayerFeedback('sparkle');
-        this.toast(`${kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai'} berhasil ditaruh di posisimu!`);
-        this.syncAndSave();
+        this.phone.close();
+        this.startCarryingPlant(kind);
+        this.toast(
+          `Membawa ${kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai'} — jalan ke lokasi halaman lalu klik "Taruh di Sini"!`
+        );
       },
       onRemoveNearestPlant: () => {
         const list = this.state.customPlants || [];
@@ -1769,6 +1761,12 @@ class JuraganKosGame {
         this.performInteraction(this.currentTarget);
       }
     });
+    this.btnPlaceCarriedPlant.addEventListener('click', () => {
+      this.placeCarriedPlant();
+    });
+    this.btnCancelCarriedPlant.addEventListener('click', () => {
+      this.cancelCarryingPlant();
+    });
 
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
@@ -2178,11 +2176,11 @@ class JuraganKosGame {
   }
 
   private portraitForStreetNpc(name: string): QuaterniusCharOptions {
-    const map: Record<string, { gender: 'male' | 'female'; shirt: number }> = {
-      'Bu Sari': { gender: 'female', shirt: 0xec4899 },
-      'Pak Budi': { gender: 'male', shirt: 0x0ea5e9 },
-      Nadia: { gender: 'female', shirt: 0xf59e0b },
-      'Mas Raka': { gender: 'male', shirt: 0x10b981 },
+    const map: Record<string, { gender: 'male' | 'female'; shirt: number; glb?: string; glbHeight?: number }> = {
+      'Bu Sari': { gender: 'female', shirt: 0xec4899, glb: './models/sari.glb', glbHeight: 1.62 },
+      'Pak Budi': { gender: 'male', shirt: 0x0ea5e9, glb: './models/smooth/ojol-smooth.glb', glbHeight: 1.68 },
+      Nadia: { gender: 'female', shirt: 0xf59e0b, glb: './models/smooth/gadis-hijab.glb', glbHeight: 1.62 },
+      'Mas Raka': { gender: 'male', shirt: 0x10b981, glb: './models/smooth/karyawan.glb', glbHeight: 1.7 },
     };
     const m = map[name] || { gender: 'female', shirt: 0xec4899 };
     return {
@@ -2195,7 +2193,62 @@ class JuraganKosGame {
       hairColor: 0x1c1917,
       shirtColor: m.shirt,
       pantsColor: 0x334155,
+      ...(m.glb ? { customGlbUrl: m.glb, customGlbHeight: m.glbHeight } : {}),
     };
+  }
+
+  private startCarryingPlant(kind: 'bonsai' | 'maple') {
+    this.carriedPlantKind = kind;
+    this.world.setPlayerCarriedPlant(kind);
+    const left = this.state.plantStock?.[kind] ?? 0;
+    const label = kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai';
+    this.elCarryPlantLabel.textContent = `🪴 Bawa ${label} (Stok: ${left})`;
+    this.elCarryPlantBar.classList.remove('hidden');
+  }
+
+  private cancelCarryingPlant() {
+    this.carriedPlantKind = null;
+    this.world.setPlayerCarriedPlant(null);
+    this.elCarryPlantBar.classList.add('hidden');
+    sfx.playClick();
+  }
+
+  private placeCarriedPlant() {
+    const kind = this.carriedPlantKind;
+    if (!kind) return;
+    if (!this.state.plantStock || (this.state.plantStock[kind] || 0) <= 0) {
+      this.cancelCarryingPlant();
+      this.toast('Stok tanaman habis — beli dulu di Toko Online!', 'warn');
+      return;
+    }
+    const yaw = this.world.playerRoot.rotation.y;
+    const px = this.controls.playerPos.x + Math.sin(yaw) * 1.15;
+    const pz = this.controls.playerPos.z + Math.cos(yaw) * 1.15;
+    if (pz < -2.2 || pz > 5.6 || px < -7.4 || px > 20.8 || this.controls.playerPos.y > 0.5) {
+      sfx.playAlert();
+      this.toast('Taruh tanaman hias di area halaman Lantai 1 ya (di dalam pagar kos)!', 'warn');
+      return;
+    }
+    this.state.plantStock[kind] -= 1;
+    if (!this.state.customPlants) this.state.customPlants = [];
+    this.state.customPlants.push({
+      id: `plant_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      kind,
+      x: Number(px.toFixed(2)),
+      z: Number(pz.toFixed(2)),
+    });
+    sfx.playRepair();
+    this.world.spawnPlayerFeedback('sparkle');
+    const name = kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai';
+    this.toast(`${name} berhasil ditaruh di posisimu!`);
+    if ((this.state.plantStock[kind] || 0) > 0) {
+      this.startCarryingPlant(kind);
+    } else {
+      this.carriedPlantKind = null;
+      this.world.setPlayerCarriedPlant(null);
+      this.elCarryPlantBar.classList.add('hidden');
+    }
+    this.syncAndSave();
   }
 
   private openRpgDialogue(cfg: Parameters<NpcDialogueUI['open']>[0]) {
@@ -2235,7 +2288,7 @@ class JuraganKosGame {
         }
       } else if (spName.includes('pak rt') || spName.includes('pak rw') || spName.includes('hendra')) {
         p.isPakRw = true;
-      } else if (spName.includes('ojol') || spRole.includes('kurir') || spRole.includes('ojol')) {
+      } else if (spName.includes('ojol') || spRole.includes('kurir') || spRole.includes('ojol') || spRole.includes('ojek')) {
         p.isOjol = true;
       } else if (spName.includes('bu dewi') || spRole.includes('warung')) {
         p.customGlbUrl = './models/smooth/bu-dewi.glb';
@@ -4609,7 +4662,7 @@ class JuraganKosGame {
       sublabel:
         t.rentStatus === 'late'
           ? `Rating ${ECONOMY_CONFIG.collection.evictRatingPenalty}★ · Deposit dipakai bayar utang · Penghuni lain disiplin 2 minggu`
-          : 'Kosongkan kamar',
+          : 'Kosongkan kamar · Rating turun (−0,25★)',
       tone: 'danger',
       onSelect: () => {
         const name = t.name;
@@ -4625,9 +4678,12 @@ class JuraganKosGame {
             'warn'
           );
         } else {
-          this.clampRating(-0.12, 'routine');
-          this.toast(`${name} keluar dari Kamar ${room.id}.`, 'danger');
+          this.clampRating(-0.25, 'routine');
+          this.toast(`${name} dikeluarkan dari Kamar ${room.id}. Rating turun (−0,25★).`, 'danger');
         }
+        // Evicted/kicked-out tenants must NEVER be counted as happy alumni recommending the kos!
+        const spEvict = ensureStoryProgress(this.state);
+        if (spEvict.tenantRoster) delete spEvict.tenantRoster[String(room.id)];
         room.tenant = null;
         sfx.playAlert();
         this.syncAndSave();
@@ -7379,6 +7435,8 @@ class JuraganKosGame {
         }
       }
       if (isB && 'causesMoveOut' in opt && opt.causesMoveOut) {
+        const spMove = ensureStoryProgress(this.state);
+        if (spMove.tenantRoster) delete spMove.tenantRoster[String(room.id)];
         room.tenant = null;
       }
       sfx.playCash();
@@ -9946,8 +10004,19 @@ class JuraganKosGame {
     }
 
     // Proximity interactable check around the Juragan character (works great in Isometric & Third-Person!)
+    // Also override low-priority raycast hits (bench vs uninstalled banner, or healthy light switch vs room door)
+    if (found && found.kind === 'garden_bench' && !this.state.bannerInstalled) {
+      found = null;
+    } else if (found && found.kind === 'lamp') {
+      const rIdx = found.roomIndex ?? -1;
+      const rm = this.state.rooms[rIdx];
+      if (!rm?.lampBroken && this.controls.playerPos.z > -4.75) {
+        found = null;
+      }
+    }
     if (!found) {
-      let bestDist = isIso ? 2.65 : 2.1;
+      const maxRange = isIso ? 2.65 : 2.1;
+      let bestScore = Infinity;
       const worldPos = this._rayWorldPos;
       for (const obj of this.world.interactables) {
         let visible = true;
@@ -9969,11 +10038,25 @@ class JuraganKosGame {
           worldPos.x - this.controls.playerPos.x,
           worldPos.z - this.controls.playerPos.z
         );
-        if (d < bestDist) {
+        if (d < maxRange) {
           const info = obj.userData.interactable as InteractableInfo | undefined;
           if (info && !this.isInteractableSkipped(info, worldPos, d)) {
-            bestDist = d;
-            found = info;
+            let bias = 0;
+            if (info.kind === 'banner_kos') {
+              bias = -1.35; // Pasang Papan Kos always beats nearby bench/sit!
+            } else if (info.kind === 'door') {
+              bias = -0.65; // Room door beats healthy light switch when standing near doorway!
+            } else if (info.kind === 'lamp') {
+              const rm = info.roomIndex !== undefined ? this.state.rooms[info.roomIndex] : undefined;
+              bias = rm?.lampBroken ? -0.95 : 0.45; // Broken lamp wins for quick repair; healthy switch yields to door
+            } else if (info.kind === 'garden_bench') {
+              bias = 0.7; // Sitting never steals focus from banner, door, trash, or NPCs
+            }
+            const score = d + bias;
+            if (score < bestScore) {
+              bestScore = score;
+              found = info;
+            }
           }
         }
       }

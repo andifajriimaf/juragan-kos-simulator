@@ -301,7 +301,13 @@ export class KosWorld {
     laneZ: number;
     zOffset: number;
     spawnT: number;
+    kresekMesh: THREE.Group;
+    pecelPhase: 'walk' | 'to_warung' | 'waiting' | 'from_warung';
+    pecelTimer: number;
+    pecelCooldown: number;
   }[] = [];
+  private playerCarriedPlantGroup: THREE.Group | null = null;
+  private playerCarriedPlantKind: 'bonsai' | 'maple' | null = null;
   private talkingStreetNpcId: string | null = null;
   private talkingTenantRoomIndex: number | null = null;
   private rainGroup = new THREE.Group();
@@ -689,6 +695,51 @@ export class KosWorld {
       this.playerHandPropMeshes.watering.visible = kind === 'watering';
       this.playerHandPropMeshes.coffee.visible = kind === 'coffee';
     }
+  }
+
+  public setPlayerCarriedPlant(kind: 'bonsai' | 'maple' | null) {
+    this.playerCarriedPlantKind = kind;
+    if (!kind) {
+      if (this.playerCarriedPlantGroup) this.playerCarriedPlantGroup.visible = false;
+      return;
+    }
+    if (!this.playerCarriedPlantGroup) {
+      this.playerCarriedPlantGroup = new THREE.Group();
+      this.playerCarriedPlantGroup.position.set(0, 0.88, 0.46);
+      this.playerRoot.add(this.playerCarriedPlantGroup);
+    }
+    const g = this.playerCarriedPlantGroup;
+    g.clear();
+    const tpl = kind === 'maple' ? this.mapleTemplate : this.bonsaiTemplate;
+    if (tpl) {
+      const clone = tpl.clone(true);
+      clone.scale.setScalar(kind === 'maple' ? 0.36 : 0.45);
+      clone.position.set(0, -0.05, 0);
+      g.add(clone);
+    } else {
+      const pot = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.1, 0.18, 10),
+        this.mat(0xb45309, 0.78)
+      );
+      pot.position.y = 0.09;
+      const soil = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.125, 0.125, 0.02, 10),
+        this.mat(0x451a03, 0.95)
+      );
+      soil.position.y = 0.18;
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.025, 0.035, 0.24, 6),
+        this.mat(0x78350f, 0.85)
+      );
+      trunk.position.y = 0.28;
+      const foliage = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.19, 1),
+        this.mat(kind === 'maple' ? 0xdc2626 : 0x15803d, 0.7)
+      );
+      foliage.position.y = 0.46;
+      g.add(pot, soil, trunk, foliage);
+    }
+    g.visible = true;
   }
 
   public playTenantGesture(roomIndex: number, gesture: CharacterGesture, duration = 1.15) {
@@ -5407,6 +5458,66 @@ export class KosWorld {
     return false;
   }
 
+  private createKresekBag(): THREE.Group {
+    const bag = new THREE.Group();
+    const bagMat = new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      roughness: 0.35,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.9,
+    });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.45 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.11), bagMat);
+    body.position.y = -0.14;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.184, 0.045, 0.114), stripeMat);
+    stripe.position.y = -0.13;
+    const handleL = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.08, 0.022), bagMat);
+    handleL.position.set(-0.045, -0.01, 0);
+    const handleR = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.08, 0.022), bagMat);
+    handleR.position.set(0.045, -0.01, 0);
+    bag.add(body, stripe, handleL, handleR);
+    bag.position.set(0.24, 0.78, 0.08);
+    bag.visible = false;
+    return bag;
+  }
+
+  private pushKolamSafeWaypoints(
+    wps: { x: number; y: number; z: number }[],
+    fromX: number,
+    fromZ: number,
+    toX: number,
+    toZ: number
+  ) {
+    if (!this.kolamMewahGroup.visible) return;
+    // Central Koi Pond + flanking teak benches span x ∈ [3.65, 11.25], z ∈ [-1.15, 4.45]
+    const dx = toX - fromX;
+    const dz = toZ - fromZ;
+    const steps = 8;
+    let crosses = false;
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps;
+      const sx = fromX + dx * t;
+      const sz = fromZ + dz * t;
+      if (sx > 3.65 && sx < 11.25 && sz > -1.15 && sz < 4.45) {
+        crosses = true;
+        break;
+      }
+    }
+    if (!crosses) return;
+    const goNorth = (fromZ + toZ) * 0.5 <= 1.65;
+    const corridorZ = goNorth ? -1.75 : 4.95;
+    if ((fromX < 3.65 && toX > 11.25) || (fromX > 11.25 && toX < 3.65)) {
+      const firstX = fromX < toX ? 3.25 : 11.65;
+      const secondX = fromX < toX ? 11.65 : 3.25;
+      wps.push({ x: firstX, y: 0.0, z: corridorZ });
+      wps.push({ x: secondX, y: 0.0, z: corridorZ });
+    } else {
+      const midX = Math.max(3.25, Math.min(11.65, (fromX + toX) * 0.5));
+      wps.push({ x: midX, y: 0.0, z: corridorZ });
+    }
+  }
+
   private buildExitRoomWaypoints(rv: RoomVisuals, spot: [number, number, number]): { x: number; y: number; z: number }[] {
     const wps: { x: number; y: number; z: number }[] = [];
     if (rv.floor === 2) {
@@ -5422,21 +5533,10 @@ export class KosWorld {
       wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
       if (rv.block === 'B') wps.push({ x: 11.8, y: 0.0, z: -0.35 });
     }
-    // If central Koi Pond is active, insert a clean detour waypoint when direct path crosses the pond footprint (7.45, 1.65)
+    // If central Koi Pond is active, insert clean detour waypoints around pond + flank benches
     if (this.kolamMewahGroup.visible && wps.length > 0) {
       const prev = wps[wps.length - 1];
-      const dx = spot[0] - prev.x;
-      const dz = spot[1] - prev.z;
-      const lenSq = dx * dx + dz * dz;
-      if (lenSq > 0.25) {
-        const t = Math.max(0, Math.min(1, ((7.45 - prev.x) * dx + (1.65 - prev.z) * dz) / lenSq));
-        const nearX = prev.x + dx * t;
-        const nearZ = prev.z + dz * t;
-        if (Math.hypot(nearX - 7.45, nearZ - 1.65) < 3.05) {
-          const goNorth = (prev.z + spot[1]) * 0.5 <= 1.65;
-          wps.push({ x: 7.45, y: 0.0, z: goNorth ? -1.35 : 4.75 });
-        }
-      }
+      this.pushKolamSafeWaypoints(wps, prev.x, prev.z, spot[0], spot[1]);
     }
     wps.push({ x: spot[0], y: 0.0, z: spot[1] });
     return wps;
@@ -7954,6 +8054,8 @@ export class KosWorld {
       const umbrellaColors = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981];
       const umbrellaColor = umbrellaColors[idx % umbrellaColors.length];
       rig.setUmbrella(this.isRaining, umbrellaColor);
+      const kresekMesh = this.createKresekBag();
+      rig.group.add(kresekMesh);
       this.scene.add(rig.group);
       this.interactables.push(rig.group);
       this.streetWalkers.push({
@@ -7965,6 +8067,10 @@ export class KosWorld {
         laneZ: w.laneZ,
         zOffset: 0,
         spawnT: 0,
+        kresekMesh,
+        pecelPhase: 'walk',
+        pecelTimer: 0,
+        pecelCooldown: 0,
       });
     };
     const spawnWalker = (w: (typeof walkerSpecs)[number], idx: number, useGlb = true) => {
@@ -8844,11 +8950,13 @@ export class KosWorld {
               const spot = pickYardSpot();
               roam.mode = 'returning_yard';
               roam.faceYaw = spot[2];
-              roam.waypoints = [
+              const wps: { x: number; y: number; z: number }[] = [
                 { x: 0.0, y: 0.0, z: 6.95 },
                 { x: 0.0, y: 0.0, z: 4.35 },
-                { x: spot[0], y: 0.0, z: spot[1] },
               ];
+              this.pushKolamSafeWaypoints(wps, 0.0, 4.35, spot[0], spot[1]);
+              wps.push({ x: spot[0], y: 0.0, z: spot[1] });
+              roam.waypoints = wps;
               roam.wpIdx = 0;
             }
           }
@@ -8877,18 +8985,22 @@ export class KosWorld {
                 const rAny = roam as unknown as { stuckSec?: number };
                 if (moved < horizStep * 0.25) {
                   rAny.stuckSec = (rAny.stuckSec ?? 0) + dt;
-                  if (rAny.stuckSec > 0.75) {
-                    // Anti-stuck smooth detour: step out into open yard space so tenants never stay stuck on a bench/chair!
+                  if (rAny.stuckSec > 0.65) {
+                    // Anti-stuck smooth detour: step out into open yard space so tenants never stay stuck on a bench/chair/central pond!
                     rAny.stuckSec = 0;
-                    if (pos.y < 1.8 && pos.x < -2.6 && pos.z > 2.6) {
+                    if (this.kolamMewahGroup.visible && pos.y < 1.8 && pos.x > 3.2 && pos.x < 11.6 && pos.z > -1.35 && pos.z < 4.75) {
+                      const escZ = pos.z < 1.65 ? -1.75 : 4.95;
+                      const escX = pos.x < 5.5 ? 3.1 : pos.x > 9.4 ? 11.8 : pos.x;
+                      roam.waypoints.splice(roam.wpIdx, 0, { x: escX, y: 0.0, z: escZ });
+                    } else if (pos.y < 1.8 && pos.x < -2.6 && pos.z > 2.6) {
                       roam.waypoints.splice(roam.wpIdx, 0, { x: -2.2, y: 0.0, z: 2.2 });
                     } else if (roam.mode === 'returning_yard') {
                       const fresh = pickYardSpot();
                       roam.faceYaw = fresh[2];
-                      roam.waypoints = [
-                        { x: 0.0, y: 0.0, z: 2.2 },
-                        { x: fresh[0], y: 0.0, z: fresh[1] },
-                      ];
+                      const wps: { x: number; y: number; z: number }[] = [{ x: 0.0, y: 0.0, z: 2.2 }];
+                      this.pushKolamSafeWaypoints(wps, 0.0, 2.2, fresh[0], fresh[1]);
+                      wps.push({ x: fresh[0], y: 0.0, z: fresh[1] });
+                      roam.waypoints = wps;
                       roam.wpIdx = 0;
                     } else {
                       const detourX = Math.max(-5.8, Math.min(15.5, pos.x + (-dz / horiz) * 1.45));
@@ -10124,6 +10236,61 @@ export class KosWorld {
         continue;
       }
 
+      if (w.pecelCooldown > 0) w.pecelCooldown = Math.max(0, w.pecelCooldown - dt);
+      const warungOpenNow = state.timeOfDay >= 19 || state.timeOfDay < 3;
+      const anyoneAtWarung = this.streetWalkers.some(
+        (other) => other !== w && (other.pecelPhase === 'to_warung' || other.pecelPhase === 'waiting')
+      );
+      if (
+        w.pecelPhase === 'walk' &&
+        warungOpenNow &&
+        w.laneZ > 12 &&
+        w.pecelCooldown <= 0 &&
+        !anyoneAtWarung &&
+        Math.abs(w.rig.group.position.x - 4.7) < 1.15
+      ) {
+        w.pecelPhase = 'to_warung';
+        w.pecelTimer = 0;
+      }
+
+      if (w.pecelPhase !== 'walk') {
+        const targetX = 4.7;
+        const targetZ = w.pecelPhase === 'from_warung' ? w.laneZ : 18.55;
+        if (w.pecelPhase === 'waiting') {
+          w.rig.setWalking(false);
+          w.rig.group.rotation.y = 0; // Face Bu Dewi at the stall (+Z)
+          w.pecelTimer += dt;
+          if (w.pecelTimer >= 3.2 || !warungOpenNow) {
+            if (warungOpenNow) w.kresekMesh.visible = true;
+            w.pecelPhase = 'from_warung';
+            w.pecelCooldown = 36;
+          }
+          w.rig.update(dt);
+          continue;
+        }
+        const dxW = targetX - w.rig.group.position.x;
+        const dzW = targetZ - w.rig.group.position.z;
+        const distW = Math.hypot(dxW, dzW);
+        if (distW > 0.14) {
+          const stepW = Math.min(distW, w.speed * dt);
+          w.rig.group.position.x += (dxW / distW) * stepW;
+          w.rig.group.position.z += (dzW / distW) * stepW;
+          w.rig.group.rotation.y = Math.atan2(dxW, dzW);
+          w.rig.setWalking(true);
+        } else {
+          w.rig.group.position.set(targetX, 0.12, targetZ);
+          if (w.pecelPhase === 'to_warung') {
+            w.pecelPhase = 'waiting';
+            w.pecelTimer = 0;
+            w.rig.setWalking(false);
+          } else {
+            w.pecelPhase = 'walk';
+          }
+        }
+        w.rig.update(dt);
+        continue;
+      }
+
       // Check for oncoming / nearby sidewalk pedestrians or Juragan and smoothly sidestep so nobody clips through anyone!
       let desiredOffset = 0;
       const wx = w.rig.group.position.x;
@@ -10161,8 +10328,14 @@ export class KosWorld {
       } else if ((i & 1) === this.animFrameParity) {
         w.rig.update(dt * 2);
       }
-      if (w.dir === 1 && w.rig.group.position.x > 28) w.rig.group.position.x = -28;
-      if (w.dir === -1 && w.rig.group.position.x < -28) w.rig.group.position.x = 28;
+      if (w.dir === 1 && w.rig.group.position.x > 28) {
+        w.rig.group.position.x = -28;
+        w.kresekMesh.visible = false;
+      }
+      if (w.dir === -1 && w.rig.group.position.x < -28) {
+        w.rig.group.position.x = 28;
+        w.kresekMesh.visible = false;
+      }
     }
 
     if (state.wifiBroken) {

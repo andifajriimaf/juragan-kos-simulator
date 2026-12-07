@@ -3829,3 +3829,50 @@ select:focus-visible {
     opacity: 0.8;
   }
 }
+
+#carry-plant-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  z-index: 82;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid rgba(74, 222, 128, 0.55);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 700;
+  touch-action: none;
+}
+
+body.auto-landscape-rotated > #carry-plant-bar {
+  position: absolute !important;
+  bottom: 56px;
+}
+
+#btn-place-carried-plant {
+  border: none;
+  border-radius: 10px;
+  padding: 7px 13px;
+  background: linear-gradient(135deg, #22c55e, #15803d);
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#btn-cancel-carried-plant {
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  border-radius: 10px;
+  padding: 7px 11px;
+  background: rgba(30, 41, 59, 0.85);
+  color: #cbd5e1;
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+}
