@@ -62,6 +62,8 @@ export interface QuaterniusCharOptions {
   isOjol?: boolean;
   customGlbUrl?: string;
   customGlbHeight?: number;
+  /** Keep the feet planted every frame (used by the player). */
+  dynamicGrounding?: boolean;
 }
 
 type ModelKey =
@@ -588,6 +590,16 @@ class QuaterniusCharacterManager {
     const bFootL = findBone('foot.L', 'LeftFoot', 'mixamorigLeftFoot', 'mixamorig:LeftFoot', 'mixamorig:LeftToeBase');
     const bFootR = findBone('foot.R', 'RightFoot', 'mixamorigRightFoot', 'mixamorig:RightFoot', 'mixamorig:RightToeBase');
     const bHead = findBone('head', 'Head', 'mixamorigHead', 'mixamorig:Head');
+    // Bone naming differs between rigs: fall back to any left/right foot or toe bone.
+    let footLBone = bFootL;
+    let footRBone = bFootR;
+    if (!footLBone || !footRBone) {
+      cloned.traverse((o) => {
+        if (!(o as THREE.Bone).isBone) return;
+        if (!footLBone && /left.*(foot|toe)|foot.*l$/i.test(o.name)) footLBone = o;
+        if (!footRBone && /right.*(foot|toe)|foot.*r$/i.test(o.name)) footRBone = o;
+      });
+    }
     const isMixamoRig = Boolean(bArmL?.name.includes('mixamorig') || bThighL?.name.includes('mixamorig'));
 
     // Rig-agnostic helper: aims a limb bone cleanly in character-root space with optional slerp blend weight (zero arm pop!)
@@ -685,7 +697,7 @@ class QuaterniusCharacterManager {
       root.updateMatrixWorld(true);
       const footPos = new THREE.Vector3();
       let minFootY = Infinity;
-      for (const fb of [bFootL, bFootR]) {
+      for (const fb of [footLBone, footRBone]) {
         if (fb) {
           fb.getWorldPosition(footPos);
           if (footPos.y < minFootY) minFootY = footPos.y;
@@ -1605,6 +1617,7 @@ class QuaterniusCharacterManager {
     };
     const tmpAxis = new THREE.Vector3();
     const tmpHandPos = new THREE.Vector3();
+    const tmpFootPos = new THREE.Vector3();
     const tmpParentQuat = new THREE.Quaternion();
     const tmpRootQuat = new THREE.Quaternion();
     const tmpDeltaQuat = new THREE.Quaternion();
@@ -1958,6 +1971,24 @@ class QuaterniusCharacterManager {
           // Tilt canopy slightly inward (+Z roll) so it centers right above the character's head
           umbrellaGroup.rotation.set(-0.04, 0, 0.14);
         }
+
+        // Keep the player's feet planted through EVERY animation, not just Idle.
+        // Only lift when a foot would sink below the floor; never push the body down,
+        // so a foot raised mid-step does not make the whole character bob.
+        if (opts.dynamicGrounding && sitBlend < 0.2) {
+          root.updateMatrixWorld(true);
+          let minFootY = Infinity;
+          for (const bn of ['Foot.L', 'Foot.R']) {
+            for (const fb of getBones(bn)) {
+              fb.getWorldPosition(tmpFootPos);
+              if (tmpFootPos.y < minFootY) minFootY = tmpFootPos.y;
+            }
+          }
+          if (Number.isFinite(minFootY)) {
+            const deficit = 0.09 - minFootY;
+            if (deficit > 0.005) cloned.position.y += Math.min(deficit, 0.12);
+          }
+        }
       },
     };
 
@@ -1998,5 +2029,6 @@ export function quaterniusOptsFromPlayer(p: PlayerAppearance): QuaterniusCharOpt
     pantsColor: p.pantsColor,
     isIbuKos: Boolean(p.useIbuKosModel),
     isBapakKos: !p.useIbuKosModel && p.gender === 'male',
+    dynamicGrounding: true,
   };
 }
