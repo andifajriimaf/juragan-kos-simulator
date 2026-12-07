@@ -1458,6 +1458,27 @@ class QuaterniusCharacterManager {
 
     // Evaluate Idle pose ONCE BEFORE snapshotting restQuats so un-keyed bones reset to the relaxed arms-down Idle pose (NEVER T-pose/senam!)
     mixer.update(0.01);
+
+    // Ground the Idle pose: several Idle clips lower the hips, which sank the player's legs into the floor.
+    // Measure the actual foot bones and lift the model so the ankles sit just above y = 0.
+    if (idleAction) {
+      cloned.updateMatrixWorld(true);
+      const footPos = new THREE.Vector3();
+      let minFootY = Infinity;
+      for (const bn of ['Foot.L', 'Foot.R']) {
+        for (const fb of getBones(bn)) {
+          fb.getWorldPosition(footPos);
+          if (footPos.y < minFootY) minFootY = footPos.y;
+        }
+      }
+      if (Number.isFinite(minFootY)) {
+        const desiredAnkleY = 0.09;
+        if (minFootY < desiredAnkleY - 0.015 || minFootY > desiredAnkleY + 0.14) {
+          baseGroundOffsetY += desiredAnkleY - minFootY;
+          cloned.position.y = baseGroundOffsetY;
+        }
+      }
+    }
     const proceduralBoneNames = [
       'Hips',
       'Abdomen',
