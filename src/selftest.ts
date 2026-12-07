@@ -1,5 +1,5 @@
 import type { GameState } from './types';
-import { ensureStoryProgress, STORY_CHAPTERS } from './story';
+import { ensureStoryProgress, getEndingSummary, STORY_CHAPTERS } from './story';
 import { ECONOMY_CONFIG, getRatingTierInfo } from './economyConfig';
 
 export interface SelfTestResult {
@@ -128,6 +128,43 @@ export function runSelfTests(): SelfTestResult[] {
       ECONOMY_CONFIG.debt.sharkMonthlyInterestRate > ECONOMY_CONFIG.debt.bankMonthlyInterestRate &&
       ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays > 0,
     'bunga rentenir > bank dan fleeAfterLateDays > 0'
+  );
+
+  check(
+    'Ending Bangkrut dipilih saat kas minus & ada utang',
+    () => {
+      const st = baseState();
+      st.money = -100_000;
+      st.risk = { loanBalance: 500_000 } as never;
+      return getEndingSummary(st).id === 'bangkrut';
+    },
+    'uang minus + pinjaman aktif harus memicu ending bangkrut'
+  );
+
+  check(
+    'Ending Sahabat dipilih saat 5 arc & 8 cerita pribadi tuntas',
+    () => {
+      const st = baseState();
+      st.story = {
+        prologueSeen: true,
+        claimedChapters: [],
+        completedSideStories: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
+        complaintsResolvedCount: 0,
+        rentsCollectedCount: 0,
+        completedCharacterArcs: ['dimas', 'sari', 'ucok', 'rina_tono', 'mbah_darmi'],
+      } as never;
+      return getEndingSummary(st).id === 'sahabat';
+    },
+    'arc dan cerita pribadi lengkap harus memicu ending sahabat'
+  );
+
+  check(
+    'Level 16 punya cerita khusus, bukan template angka',
+    () => {
+      const ch = chapter(16);
+      return ch.title.includes('Papan Nama') && !ch.narrative.includes('Terus kembangkan kerajaan kosanmu');
+    },
+    'Level 16 harus memakai EARLY_MASTER_BEATS'
   );
 
   return results;

@@ -567,10 +567,107 @@ const MASTER_TIER_TITLES = [
   'Konglomerat Properti Kos',
 ];
 
+/** Cerita nyata untuk Level 16-30, supaya tidak langsung jadi template angka */
+const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: string; objective: string }> = {
+  16: {
+    title: 'Papan Nama Baru & Fasad Kebanggaan',
+    narrative:
+      'Kosmu mulai dikenal se-kecamatan. Pak RT menantangmu memasang papan nama permanen & merapikan fasad depan biar tamu pertama langsung jatuh hati.',
+    objective: 'Rapikan fasad & sambut 3 calon penghuni baru',
+  },
+  17: {
+    title: 'Antrean di Gerbang & Sistem Booking',
+    narrative:
+      'Pencari kos mulai antre di gerbang tiap sore. Kamu harus mulai mengatur jadwal survei kamar biar tidak bentrok dengan jam tenang anak kos.',
+    objective: 'Layani 5 calon penghuni & jaga ketenangan kos',
+  },
+  18: {
+    title: 'Kolam Koi & Teras Jadi Spot Foto',
+    narrative:
+      'Teras kosmu jadi tempat foto favorit warga sekitar. Jaga kebersihan & keindahan taman supaya kos makin viral tanpa biaya iklan.',
+    objective: 'Bersihkan halaman & capai Rating 4.4',
+  },
+  19: {
+    title: 'Kerja Sama Warung & Katering Kampung',
+    narrative:
+      'Bu Dewi menawarkan kerja sama katering untuk anak kos. Kalau cocok, Warung kosmu bisa menyediakan menu harian tetap.',
+    objective: 'Layani 30 pelanggan Warung/Laundry',
+  },
+  20: {
+    title: 'Ujian: Kos Seberang Pasang Tarif Murah',
+    narrative:
+      'Kos Melati di seberang banting harga untuk merebut pencari kos. Kamu harus memilih: ikut turunkan harga atau pertahankan kualitas pelayanan.',
+    objective: 'Pertahankan minimal 8 penghuni & Rating 4.5',
+  },
+  21: {
+    title: 'Warga Minta Kos Ikut Kerja Bakti',
+    narrative:
+      'RT 04 mengadakan kerja bakti besar-besaran. Ikut turun atau cukup kirim konsumsi — pilihanmu memengaruhi reputasi kos di mata warga.',
+    objective: 'Selesaikan 3 kegiatan warga & jaga reputasi',
+  },
+  22: {
+    title: 'Anak Kos Baru dari Luar Kota',
+    narrative:
+      'Musim mahasiswa baru datang! Banyak anak rantau mencari kos. Siapkan kamar-kamar kosong biar tidak kehilangan momentum.',
+    objective: 'Isi minimal 10 kamar & sapa 15 warga',
+  },
+  23: {
+    title: 'Perbaikan Besar: Atap & Saluran Air',
+    narrative:
+      'Musim hujan mulai datang. Atap & saluran air kos butuh perhatian sebelum ada yang bocor dan mengeluh di grup WA.',
+    objective: 'Selesaikan 6 perbaikan & jaga kepuasan penghuni',
+  },
+  24: {
+    title: 'Kos Mulai Punya Staf Tetap',
+    narrative:
+      'Kang Ujang dan Mbak Rini mulai kewalahan. Waktunya memikirkan pembagian tugas & kesejahteraan staf kos.',
+    objective: 'Rekrut staf kedua & capai omset Rp 45 juta',
+  },
+  25: {
+    title: 'Rapat Warga: Kos Jadi Percontohan',
+    narrative:
+      'Pak RT mengusulkan kosmu jadi percontohan RT 04. Semua mata tertuju pada kebersihan, keamanan, dan keramahan kosanmu.',
+    objective: 'Capai Rating 4.6 & reputasi 80',
+  },
+  26: {
+    title: 'Anak Kos Minta Fasilitas Bersama',
+    narrative:
+      'Penghuni mengusulkan dispenser, jemuran, dan WiFi bersama. Keputusanmu menentukan kenyamanan jangka panjang mereka.',
+    objective: 'Pasang 2 fasilitas bersama & layani 35 pelanggan',
+  },
+  27: {
+    title: 'Lomba Kebersihan Tingkat Kelurahan',
+    narrative:
+      'Kosmu didaftarkan lomba kebersihan kelurahan. Juri akan datang melihat halaman, kamar, dan keramahan penghuni.',
+    objective: 'Bersihkan semua sampah & capai Rating 4.7',
+  },
+  28: {
+    title: 'Kos Seberang Bangkrut & Lahan Kosong',
+    narrative:
+      'Kos Melati mulai sepi. Lahan di seberang ditawarkan kepadamu — peluang ekspansi besar kalau kamu siap menanggung risikonya.',
+    objective: 'Siapkan dana Rp 20 juta & tahan Rating 4.7',
+  },
+  29: {
+    title: 'Kontrak Kerja Sama dengan Kampus',
+    narrative:
+      'Kampus sekitar menawarkan kerja sama penyediaan kos mahasiswa. Syaratnya ketat: kebersihan, keamanan, dan laporan penghuni rapi.',
+    objective: 'Selesaikan 8 keluhan & isi 11 kamar',
+  },
+  30: {
+    title: 'Juragan Kini Jadi Panutan Kecamatan',
+    narrative:
+      'Namamu mulai disebut di rapat kecamatan. Jaga warisan kos ini tetap hangat, atau kejar ekspansi berikutnya menuju Level 31-100.',
+    objective: 'Capai omset Rp 55 juta & Rating 4.8',
+  },
+};
+
 function buildMasterLevel(level: number): StoryChapter {
   const step = Math.max(1, level - CORE_LEVELS.length);
   const tierIdx = Math.min(MASTER_TIER_TITLES.length - 1, Math.floor((step - 1) / 13));
+  const beat = EARLY_MASTER_BEATS[level];
   const titleName = level === MAX_STORY_LEVEL ? 'Legenda Abadi Juragan Kos' : MASTER_TIER_TITLES[tierIdx];
+  const title = beat ? `Level ${level}: ${beat.title}` : `Level ${level}: ${titleName}`;
+  const narrative = beat ? beat.narrative : `Terus kembangkan kerajaan kosanmu menuju puncak Level ${MAX_STORY_LEVEL}!`;
   const targetIncome = 35_000_000 + step * 4_000_000;
   const targetGreets = 10 + step * 2;
   const targetServed = 25 + step * 3;
@@ -639,9 +736,9 @@ function buildMasterLevel(level: number): StoryChapter {
   const rewardMoney = 300_000 + Math.min(2_500_000, step * 50_000);
   return makeChapter({
     id: level,
-    title: `Level ${level}: ${titleName}`,
-    narrative: `Terus kembangkan kerajaan kosanmu menuju puncak Level ${MAX_STORY_LEVEL}!`,
-    objectiveLabel: `Selesaikan 3 misi kenaikan Level ${level}`,
+    title,
+    narrative,
+    objectiveLabel: beat ? beat.objective : `Selesaikan 3 misi kenaikan Level ${level}`,
     rewardMoney,
     rewardRating: 0.1,
     missions: [m1, m2, m3],
@@ -879,6 +976,71 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
       rewardRating: 0.15,
       outcome: (name) =>
         `${name} mengedit video dengan rapi dan tetap memuji kenyamanan kos.`,
+    },
+  },
+  {
+    id: 'kipas_mati_siang',
+    title: 'Kipas Kamar Mati Siang Bolong',
+    intro: (name, roomId) =>
+      `"Juragan, kipas di Kamar ${roomId} mendadak mati pas siang bolong. Saya (${name}) mau kerja tapi gerah banget, bisa dibantu cek?"`,
+    optionA: {
+      label: 'Panggil tukang & pasang kipas cadangan',
+      sublabel: 'Biaya Rp 45.000 · +0.22 Rating · Kamar kembali adem',
+      cost: 45_000,
+      rewardRating: 0.22,
+      outcome: (name) =>
+        `Kipas diganti cepat! ${name} bisa kerja tenang lagi dan memuji respons Juragan (+0.22 Rating).`,
+    },
+    optionB: {
+      label: 'Pinjamkan kipas portabel darurat',
+      sublabel: 'Gratis · +0.10 Rating',
+      rewardRating: 0.1,
+      outcome: (name) =>
+        `${name} berterima kasih, walau tetap berharap kipas kamarnya segera diperbaiki.`,
+    },
+  },
+  {
+    id: 'kucing_kos_hilang',
+    title: 'Kucing Kos Hilang Dua Hari',
+    intro: (name) =>
+      `"Juragan... kucing kesayangan saya (${name}) belum pulang dua hari. Boleh bantu cari di sekitar pagar & warung sebelah?"`,
+    optionA: {
+      label: 'Cari keliling kampung & pasang poster',
+      sublabel: 'Biaya Rp 20.000 · +Rp 50.000 tanda kasih · +0.30 Rating',
+      cost: 20_000,
+      rewardMoney: 50_000,
+      rewardRating: 0.3,
+      outcome: (name) =>
+        `Kucingnya ditemukan di warung sebelah! ${name} menangis haru & memberi Rp 50.000 (+0.30 Rating).`,
+    },
+    optionB: {
+      label: 'Sarankan cek pos ronda & grup WA kampung',
+      sublabel: 'Gratis · +0.10 Rating',
+      rewardRating: 0.1,
+      outcome: (name) =>
+        `${name} berterima kasih atas saran grup WA; kucingnya muncul keesokan harinya.`,
+    },
+  },
+  {
+    id: 'laundry_numpuk_akhir_pekan',
+    title: 'Laundry Numpuk Akhir Pekan',
+    intro: (name) =>
+      `"Juragan, akhir pekan ini cucian saya (${name}) numpuk banget. Bisa bantu prioritaskan mesin Laundry biar Senin sudah wangi?"`,
+    optionA: {
+      label: 'Prioritaskan cucian & tambah staf lembur',
+      sublabel: 'Biaya Rp 25.000 · +Rp 60.000 omset · +0.25 Rating',
+      cost: 25_000,
+      rewardMoney: 60_000,
+      rewardRating: 0.25,
+      outcome: (name) =>
+        `Cucian ${name} selesai cepat! Dia langsung promosi Laundry ke teman kantornya (+Rp 60.000 & +0.25 Rating).`,
+    },
+    optionB: {
+      label: 'Minta tunggu jadwal normal saja',
+      sublabel: 'Gratis · +0.06 Rating',
+      rewardRating: 0.06,
+      outcome: (name) =>
+        `${name} mengangguk paham, walau sempat kecewa karena Senin belum bisa pakai baju favoritnya.`,
     },
   },
   {
@@ -2094,6 +2256,129 @@ export const DILEMMA_CARDS: DilemmaCardDef[] = [
       outcome: 'Internet ngebut lancar jaya! Anak kos memuji WiFi kos yang stabil.',
     },
   },
+  {
+    id: 'naik_sewa_20',
+    title: 'Dilema Tarif: Naikkan 20% atau Bertahap?',
+    speaker: 'Catatan Keuangan',
+    role: 'Keputusan Juragan',
+    text: 'Biaya air & listrik naik dua kali lipat bulan ini. Naikkan sewa 20% sekaligus biar kas aman, atau bertahap 5% supaya anak kos tidak kabur?',
+    minDay: 7,
+    optionA: {
+      label: 'Naikkan 20% sekaligus (kas langsung aman)',
+      sublabel: 'Sewa +20% · Kepuasan −22 · Rating −0,18★ · Reputasi −10',
+      ratingDelta: -0.18,
+      satisfactionAllDelta: -22,
+      reputationDelta: -10,
+      rentMarkupDeltaPct: 20,
+      outcome: 'Kas kos aman, tapi grup WA anak kos ramai membahas kenaikan tarif yang mendadak.',
+    },
+    optionB: {
+      label: 'Naikkan bertahap 5% per 2 bulan',
+      sublabel: 'Sewa tetap dulu · Kepuasan +4 · Rating +0,06★ · Reputasi +8',
+      ratingDelta: 0.06,
+      satisfactionAllDelta: 4,
+      reputationDelta: 8,
+      outcome: 'Anak kos menghargai kenaikan bertahap yang masuk akal. Kas tetap sehat.',
+    },
+  },
+  {
+    id: 'tamu_vip_dua_hari',
+    title: 'Dilema Tamu: VIP Ingin Menginap 2 Hari',
+    speaker: 'Kolega Pak RT',
+    role: 'Keputusan Juragan',
+    text: 'Kolega Pak RT ingin menginap 2 hari di kamar kosong dengan bayaran Rp 400.000, tapi tanpa lapor buku tamu dan minta jangan diganggu.',
+    minDay: 9,
+    optionA: {
+      label: 'Terima Rp 400.000 & siapkan kamar terbaik',
+      sublabel: '+Rp 400.000 · Rating −0,10★ · Reputasi −8 (aturan buku tamu dilanggar)',
+      moneyDelta: 400_000,
+      ratingDelta: -0.1,
+      satisfactionAllDelta: -6,
+      reputationDelta: -8,
+      outcome: 'Uang masuk, tapi Pak RT sempat menegur soal buku tamu yang kosong.',
+    },
+    optionB: {
+      label: 'Tolak halus, minta lapor buku tamu dulu',
+      sublabel: 'Reputasi +10 · Rating +0,08★ · Aman aturan',
+      ratingDelta: 0.08,
+      satisfactionAllDelta: 6,
+      reputationDelta: 10,
+      outcome: 'Pak RT memuji ketertiban kos. Koleganya menginap lewat prosedur resmi.',
+    },
+  },
+  {
+    id: 'warung_buka_malam',
+    title: 'Dilema Warung: Buka Sampai Jam 1 Malam?',
+    speaker: 'Bu Dewi',
+    role: 'Keputusan Juragan',
+    text: 'Anak kos minta Warung buka sampai jam 1 malam biar bisa pesan makan setelah lembur. Tapi tetangga mulai terganggu suara & lampu terang.',
+    minDay: 11,
+    optionA: {
+      label: 'Buka sampai 01.00 (omset ekstra)',
+      sublabel: '+Rp 150.000 omset · Rating −0,12★ · Reputasi −6 (tetangga protes)',
+      moneyDelta: 150_000,
+      ratingDelta: -0.12,
+      satisfactionAllDelta: 12,
+      reputationDelta: -6,
+      outcome: 'Omset Warung naik, tapi tetangga mengeluh lampu terang sampai larut malam.',
+    },
+    optionB: {
+      label: 'Tutup seperti biasa jam 22.00',
+      sublabel: 'Reputasi +8 · Rating +0,05★ · Tetangga tenang',
+      ratingDelta: 0.05,
+      satisfactionAllDelta: -4,
+      reputationDelta: 8,
+      outcome: 'Jam tenang terjaga. Anak kos yang lembur memesan lewat layanan antar saja.',
+    },
+  },
+  {
+    id: 'anak_kos_merokok',
+    title: 'Dilema Aturan: Anak Kos Merokok di Teras',
+    speaker: 'Anak Kos Lantai 1',
+    role: 'Keputusan Juragan',
+    text: 'Seorang anak kos merokok di teras tengah malam. Kalau ditegur tegas dia bisa pindah, kalau dibiarkan anak kos lain mulai tidak nyaman.',
+    minDay: 13,
+    optionA: {
+      label: 'Tegur tegas & buat aturan tertulis',
+      sublabel: 'Reputasi +8 · Rating +0,08★ · Risiko penghuni tersinggung pindah',
+      ratingDelta: 0.08,
+      satisfactionAllDelta: -6,
+      reputationDelta: 8,
+      outcome: 'Aturan kos jadi jelas. Anak kos lain lega, tapi yang merokok sempat terlihat bete.',
+    },
+    optionB: {
+      label: 'Tegur halus & siapkan area merokok jauh dari kamar',
+      sublabel: 'Kepuasan +10 · Rating +0,10★ · Reputasi +4',
+      ratingDelta: 0.1,
+      satisfactionAllDelta: 10,
+      reputationDelta: 4,
+      outcome: 'Semua senang: yang merokok tetap dihormati, penghuni lain tidak terganggu asap.',
+    },
+  },
+  {
+    id: 'utang_vs_renovasi',
+    title: 'Dilema Kas: Bayar Utang atau Renovasi?',
+    speaker: 'Catatan Keuangan',
+    role: 'Keputusan Juragan',
+    text: 'Ada utang Modal Lantai 2 yang bunganya jalan terus, tapi kamar mulai rusak dan AC butuh servis. Kas hanya cukup untuk satu.',
+    minDay: 15,
+    optionA: {
+      label: 'Lunasi utang Modal Lantai 2 dulu',
+      sublabel: 'Reputasi +10 · Rating +0,06★ · Bunga berhenti, perawatan tertunda',
+      ratingDelta: 0.06,
+      satisfactionAllDelta: 4,
+      reputationDelta: 10,
+      outcome: 'Bunga utang berhenti! Beberapa kamar perlu perbaikan kecil minggu depan.',
+    },
+    optionB: {
+      label: 'Perbaiki kamar & AC dulu',
+      sublabel: 'Kepuasan +14 · Rating +0,12★ · Utang tetap berjalan',
+      ratingDelta: 0.12,
+      satisfactionAllDelta: 14,
+      reputationDelta: 2,
+      outcome: 'Anak kos betah karena kamar sejuk dan rapi, tapi utang tetap berbunga.',
+    },
+  },
 ];
 
 // ============================================================================
@@ -2101,7 +2386,13 @@ export const DILEMMA_CARDS: DilemmaCardDef[] = [
 // ============================================================================
 
 export interface WeeklyEventDef {
-  id: 'kerja_bakti' | 'mati_listrik' | 'tujuh_belasan';
+  id:
+    | 'kerja_bakti'
+    | 'mati_listrik'
+    | 'tujuh_belasan'
+    | 'banjir_kampung'
+    | 'posyandu_donor'
+    | 'bazar_umkm';
   title: string;
   speaker: string;
   text: string;
@@ -2198,6 +2489,78 @@ export const WEEKLY_EVENTS: WeeklyEventDef[] = [
       outcome: 'Suasana 17-an tetap terasa dari jalan raya, kas kos aman terkendali.',
     },
   },
+  {
+    id: 'banjir_kampung',
+    title: 'Event Mingguan: Banjir Musim Hujan!',
+    speaker: 'Pos Ronda RT 04',
+    text: 'Hujan deras tiga hari bikin saluran depan kos meluap! Bisa ikut gotong royong bersihkan saluran + bantu warga yang kebanjiran?',
+    optionA: {
+      label: 'Gotong royong + bantu sembako warga (Rp 80.000)',
+      sublabel: 'Biaya Rp 80.000 · Reputasi +18 · Rating +0,14★ · Halaman kos bersih',
+      cost: 80_000,
+      ratingDelta: 0.14,
+      reputationDelta: 18,
+      satisfactionAllDelta: 8,
+      outcome: 'Warga RT 04 menyebut namamu di depan kelurahan! Kos jadi panutan gotong royong.',
+    },
+    optionB: {
+      label: 'Bersihkan saluran halaman sendiri saja (Rp 25.000)',
+      sublabel: 'Biaya Rp 25.000 · Reputasi +4 · Rating +0,04★',
+      cost: 25_000,
+      ratingDelta: 0.04,
+      reputationDelta: 4,
+      satisfactionAllDelta: 2,
+      outcome: 'Halaman kos aman, tapi beberapa warga sempat berharap bantuanmu.',
+    },
+  },
+  {
+    id: 'posyandu_donor',
+    title: 'Event Mingguan: Posyandu & Donor Darah!',
+    speaker: 'Kader Posyandu',
+    text: '"Juragan, minggu ini Posyandu RT 04 juga buka donor darah & cek kesehatan gratis. Kosanmu mau ikut jadi relawan?"',
+    optionA: {
+      label: 'Jadi relawan & sumbang konsumsi (Rp 70.000)',
+      sublabel: 'Biaya Rp 70.000 · Reputasi +16 · Rating +0,15★ · Kepuasan semua +12',
+      cost: 70_000,
+      ratingDelta: 0.15,
+      reputationDelta: 16,
+      satisfactionAllDelta: 12,
+      outcome: 'Anak kos & warga ikut donor. Nama kos baik di mata kader, Pak RT sampai bangga.',
+    },
+    optionB: {
+      label: 'Sumbang air mineral saja',
+      sublabel: 'Gratis · Reputasi +4 · Rating +0,04★',
+      cost: 0,
+      ratingDelta: 0.04,
+      reputationDelta: 4,
+      satisfactionAllDelta: 2,
+      outcome: 'Bantuan kecil tetap dihargai warga.',
+    },
+  },
+  {
+    id: 'bazar_umkm',
+    title: 'Event Mingguan: Bazar UMKM Kampung!',
+    speaker: 'Bu Dewi',
+    text: '"Juragan! Bazar UMKM minggu ini ada di lapangan RT 04. Warung Pecel kita bisa ikut jualan di stan, atau lakukan promo untuk warga?"',
+    optionA: {
+      label: 'Ikut stan bazar & sediakan promo (Rp 90.000)',
+      sublabel: 'Biaya Rp 90.000 · Reputasi +15 · Rating +0,18★ · Omset +Rp 180.000',
+      cost: 90_000,
+      ratingDelta: 0.18,
+      reputationDelta: 15,
+      satisfactionAllDelta: 10,
+      outcome: 'Stan bazar Warung Pecel paling ramai dikunjungi! Omset dan nama kos makin naik.',
+    },
+    optionB: {
+      label: 'Layani seperti biasa, tanpa bazar',
+      sublabel: 'Gratis · Rating +0,02★ · Rehat sebentar',
+      cost: 0,
+      ratingDelta: 0.02,
+      reputationDelta: 0,
+      satisfactionAllDelta: -2,
+      outcome: 'Kamu fokus istirahat. Warga sedikit kecewa karena Warung tidak ikut meramaikan bazar.',
+    },
+  },
 ];
 
 // ============================================================================
@@ -2272,25 +2635,77 @@ export function getNightCliffhanger(state: GameState): string {
   return 'Suasana malam kampung mulai sepi... kira-kira kejutan apa yang menunggu besok pagi?';
 }
 
-export function getEndingSummary(state: GameState): { title: string; subtitle: string; body: string } {
+export type EndingId = 'bangkrut' | 'kalah_rival' | 'sahabat' | 'emas' | 'bisnis' | 'seimbang';
+
+export interface EndingSummary {
+  id: EndingId;
+  title: string;
+  subtitle: string;
+  body: string;
+}
+
+export function getEndingSummary(state: GameState): EndingSummary {
   const rep = state.reputation ?? 60;
+  const sp = ensureStoryProgress(state);
   const arcsDone = state.story?.completedCharacterArcs?.length ?? 0;
+  const arcsFailed = state.story?.failedCharacterArcs?.length ?? 0;
+  const sideDone = sp.completedSideStories.length;
   const boughtMelati = Boolean(state.story?.kosMelatiBought);
+  const rival = getRivalStats(state);
+
+  // 1) Bangkrut / kos disita karena utang kritis
+  if ((state.money < 0 && (state.risk?.loanBalance ?? 0) > 0) || state.risk?.criticalDebtStartDay) {
+    return {
+      id: 'bangkrut',
+      title: 'Ending Pahit: Kos Disita Penagih Utang',
+      subtitle: 'Kas Minus · Kepercayaan Warga Hilang',
+      body: `Utang yang dibiarkan menumpuk akhirnya menenggelamkan ${state.kosName}. Kamar satu per satu kosong, dan papan nama kos akhirnya diturunkan. Pelajaran mahal: jaga kas, tagih sewa tepat waktu, dan jangan pakai rentenir untuk menutup utang.`,
+    };
+  }
+
+  // 2) Kalah dari Kos Melati
+  if (rival.kosMelatiActive && rival.isWinning && state.rating < 3.4) {
+    return {
+      id: 'kalah_rival',
+      title: 'Ending Rival: Kalah dari Kos Melati',
+      subtitle: 'Anak Kos Berpindah Seberang Jalan',
+      body: `Satu per satu penghuni ${state.kosName} pindah ke ${rival.rivalKosName} karena tarif dan pelayanan lebih menarik. Juragan Somad menang tanpa perlu sombong — kali ini kesabaran dan pelayanan yang menentukan.`,
+    };
+  }
+
+  // 3) Sahabat anak kos: semua cerita pribadi tuntas
+  if (arcsDone >= 5 && sideDone >= 8) {
+    return {
+      id: 'sahabat',
+      title: 'Ending Hangat: Keluarga Besar Kos',
+      subtitle: 'Semua Cerita Pribadi Tuntas',
+      body: `${state.kosName} bukan cuma bisnis — semua anak kos punya cerita yang tuntas: skripsi, wisuda, sampai Mbah Darmi dan cucu-cucunya. Warga RT 04 menyebut kosmu sebagai rumah kedua sejati${boughtMelati ? ', bahkan Kos Melati ikut jadi bagian keluarga besar ini' : ''}.`,
+    };
+  }
+
+  // 4) Ending Emas
   if (rep >= 75 && arcsDone >= 3) {
     return {
+      id: 'emas',
       title: 'Ending Emas: Juragan Panutan RT 04!',
       subtitle: 'Reputasi Tinggi · Dicintai Anak Kos & Warga',
       body: `Berkat kebijaksanaanmu, ${state.kosName} bukan cuma sukses besar${boughtMelati ? ' dan berhasil mengakuisisi Kos Melati' : ' mengalahkan Kos Melati'}, tapi juga jadi rumah kedua yang dirindukan semua anak kos!`,
     };
   }
-  if (rep < 40) {
+
+  // 5) Ending bisnis keras
+  if (rep < 40 || arcsFailed >= 3) {
     return {
+      id: 'bisnis',
       title: 'Ending Bisnis: Taipan Kos Bertangan Besi',
       subtitle: 'Kaya Raya · Tegas Tanpa Kompromi',
-      body: `Kosanmu merajai bisnis properti RT 04 dan ${boughtMelati ? 'membeli Kos Melati' : 'menumbangkan saingan'}, meski warga mengenalmu sebagai juragan yang super ketat soal uang.`,
+      body: `Kosanmu merajai bisnis properti RT 04 dan ${boughtMelati ? 'membeli Kos Melati' : 'menumbangkan saingan'}, meski warga mengenalmu sebagai juragan yang super ketat soal uang — beberapa anak kos pergi dengan cerita kurang enak.`,
     };
   }
+
+  // 6) Ending seimbang
   return {
+    id: 'seimbang',
     title: 'Ending Seimbang: Juragan Properti Sukses!',
     subtitle: 'Bisnis Lancar · Reputasi Terjaga',
     body: `Dari kos kumuh warisan, kamu berhasil membawa ${state.kosName} jadi kos idaman di RT 04${boughtMelati ? ' hingga mengambil alih Kos Melati' : ''}! Kamu tetap bisa lanjut bermain & ekspansi cabang baru.`,
