@@ -1124,15 +1124,18 @@ export class KosWorld {
     if (useBump && !this.sharedBumpMap) {
       this.sharedBumpMap = makeBumpTexture(4, 4, 24);
     }
-    return new THREE.MeshStandardMaterial({
+    const params: THREE.MeshStandardMaterialParameters = {
       color,
-      map,
-      bumpMap: useBump ? this.sharedBumpMap! : undefined,
-      bumpScale: useBump ? 0.025 : 0,
       roughness,
       metalness: 0.04,
       flatShading: false,
-    });
+    };
+    if (map) params.map = map;
+    if (useBump && this.sharedBumpMap) {
+      params.bumpMap = this.sharedBumpMap;
+      params.bumpScale = 0.025;
+    }
+    return new THREE.MeshStandardMaterial(params);
   }
 
   /** Disables shadow casting on small static decor meshes for mobile/tablet GPUs (characters keep their shadows). */
