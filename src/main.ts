@@ -79,6 +79,7 @@ import { playCinematic } from './ui/cinematic';
 import { renderHelpModalHtml, type HelpTab } from './ui/helpContent';
 import { renderSettingsModalHtml, type SettingsTab } from './ui/settingsContent';
 import { renderBankruptcyModalHtml } from './ui/bankruptcyModal';
+import { HUD_TOUR_STEPS, renderHudTourCard } from './ui/hudTour';
 import { runSelfTests, showSelfTestResults } from './selftest';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
@@ -9024,28 +9025,7 @@ class JuraganKosGame {
         // ignore
       }
     }
-    const steps: { selector: string; title: string; desc: string }[] = [
-      {
-        selector: '#hud-objective',
-        title: '1. Kotak Misi & Klaim Hadiah',
-        desc: 'Kotak ini selalu memandu tugasmu sekarang. Kalau misi Bab selesai, kotak akan menyala hijau — ketuk langsung kotak ini untuk melihat 8 Bab Cerita & klaim hadiah uang!',
-      },
-      {
-        selector: '#hud-topbar',
-        title: '2. Jam, Reputasi Kos, Saldo & Energi',
-        desc: 'Di atas ada jam harian, Level & Rating bintang kos, saldo uang, serta bar ⚡ Energi. Kalau energi menipis, ketuk ☕ untuk ngopi atau duduk santai gratis di kursi taman!',
-      },
-      {
-        selector: '#btn-phone',
-        title: '3. HP Juragan (Pusat Kendali)',
-        desc: 'Ketuk gambar HP di kanan bawah untuk belanja furnitur & renovasi, baca WA anak kos, cek Kalender Event, Tagihan Sewa, m-Banking, & Rival Prestasi!',
-      },
-      {
-        selector: '#hud-dock',
-        title: '4. Kamera, Zoom 2 Jari & Tidur',
-        desc: 'Gunakan cubit 2 jari di layar (atau scroll mouse di PC) untuk Zoom In / Zoom Out kamera. Dekati objek atau NPC untuk interaksi, dan ketuk Tidur saat malam untuk ganti hari & pulihkan Energi 100%!',
-      },
-    ];
+    const steps = HUD_TOUR_STEPS;
 
     let idx = 0;
     let highlighted: HTMLElement | null = null;
@@ -9081,17 +9061,7 @@ class JuraganKosGame {
         target.classList.add('hud-tour-highlight');
       }
       const isLast = idx === steps.length - 1;
-      backdrop.innerHTML = `
-        <div class="hud-tour-card">
-          <div class="hud-tour-step">Panduan Awal (${idx + 1}/${steps.length})</div>
-          <div class="hud-tour-title">${s.title}</div>
-          <p class="hud-tour-desc">${s.desc}</p>
-          <div class="hud-tour-actions">
-            <button type="button" class="btn-secondary" id="hud-tour-skip">Lewati</button>
-            <button type="button" class="btn-primary" id="hud-tour-next">${isLast ? 'Siap Main!' : 'Lanjut →'}</button>
-          </div>
-        </div>
-      `;
+      backdrop.innerHTML = renderHudTourCard(s, idx, steps.length);
       document.getElementById('hud-tour-skip')?.addEventListener('click', () => {
         sfx.playClick();
         finish();
