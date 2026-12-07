@@ -3574,7 +3574,9 @@ body.auto-landscape-rotated > #rpg-dialogue-overlay,
 body.auto-landscape-rotated > #laundry-serve-bar,
 body.auto-landscape-rotated > #phone-overlay,
 body.auto-landscape-rotated > #creator-overlay,
-body.auto-landscape-rotated > #boot-loader {
+body.auto-landscape-rotated > #boot-loader,
+body.auto-landscape-rotated > #pwa-update-banner,
+body.auto-landscape-rotated > .cinematic-overlay {
   position: absolute !important;
 }
 
@@ -3737,7 +3739,7 @@ select:focus-visible {
   position: absolute;
   left: 0;
   right: 0;
-  height: 12vh;
+  height: 12%;
   background: #08060a;
   transform: scaleY(0);
   transition: transform 0.55s ease;

@@ -1652,10 +1652,12 @@ class QuaterniusCharacterManager {
         if (walkAction && walkBlend > 0.01) {
           if (hasLastPos) {
             const moved = Math.hypot(root.position.x - lastPosX, root.position.z - lastPosZ);
-            const speed = moved / Math.max(0.001, clampedDt);
-            if (speed > 0.05) {
-              const targetTs = Math.max(0.75, Math.min(1.6, speed / 1.35));
-              walkTimeScale += (targetTs - walkTimeScale) * Math.min(1, clampedDt * 8);
+            if (moved < 2.5) {
+              const speed = moved / Math.max(0.001, clampedDt);
+              if (speed > 0.05) {
+                const targetTs = Math.max(0.75, Math.min(1.6, speed / 1.35));
+                walkTimeScale += (targetTs - walkTimeScale) * Math.min(1, clampedDt * 8);
+              }
             }
           }
           lastPosX = root.position.x;

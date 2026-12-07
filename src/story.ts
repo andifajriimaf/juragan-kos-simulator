@@ -3280,20 +3280,22 @@ export function recordEndingIfNeeded(state: GameState): EndingId | null {
  * Mengembalikan alumni baru (atau null).
  */
 export function syncAlumni(state: GameState): { name: string; roomId: number; day: number; archetype: string } | null {
+  if (state.testMode) return null;
   const sp = ensureStoryProgress(state);
   const roster = sp.tenantRoster!;
   let newest: { name: string; roomId: number; day: number; archetype: string } | null = null;
   for (const room of state.rooms) {
     const key = String(room.id);
     const current = room.tenant?.name ?? null;
-    const prev = roster[key] ?? null;
-    if (prev && prev !== current) {
-      const entry = { name: prev, roomId: room.id, day: state.day, archetype: 'anak_kos' };
+    const prevRaw = roster[key] ?? null;
+    const [prevName, prevArchetype] = prevRaw ? prevRaw.split('|') : [null, 'anak_kos'];
+    if (prevName && prevName !== current) {
+      const entry = { name: prevName, roomId: room.id, day: state.day, archetype: prevArchetype || 'anak_kos' };
       sp.alumni!.push(entry);
       if (sp.alumni!.length > 20) sp.alumni!.splice(0, sp.alumni!.length - 20);
       newest = entry;
     }
-    if (current) roster[key] = current;
+    if (room.tenant) roster[key] = `${room.tenant.name}|${room.tenant.archetype || 'anak_kos'}`;
     else delete roster[key];
   }
   return newest;
