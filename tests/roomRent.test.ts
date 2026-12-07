@@ -47,10 +47,12 @@ test('computeHudAlerts counts active complaints, broken lamps, due rent, gate, a
     rooms,
     prospectiveTenant: { name: 'Vina' } as any,
     ojolOrder: { active: true, pickedUp: false } as any,
+    story: { claimedChapters: [1, 2], rivalSomadStage: 0 } as any,
   });
   assert.equal(summary.hasProspective, true);
   assert.equal(summary.hasOjol, true);
+  assert.equal(summary.hasRival, true);
   assert.equal(summary.complaintCount, 2);
   assert.equal(summary.dueCount, 2);
-  assert.equal(summary.key, '1|1|2|2');
+  assert.equal(summary.key, '1|1|1|2|2');
 });

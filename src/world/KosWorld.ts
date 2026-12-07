@@ -423,6 +423,7 @@ export class KosWorld {
     exitX: number;
   } | null = null;
   public onOjolParked: (() => void) | null = null;
+  public onRivalArrived: ((stage: number) => void) | null = null;
   public onTrafficHonk: ((kind: 'car' | 'motor') => void) | null = null;
   private ojolHonkCooldown = 0;
   private tenantIds: (string | null)[] = Array(9).fill(null);
@@ -4714,6 +4715,7 @@ export class KosWorld {
           this.interactables.push(rig.group);
           this.scene.add(rig.group);
           this.rivalSomadRig = rig;
+          this.onRivalArrived?.(somadStage);
         })
         .catch(() => {
           this.rivalSomadSpawning = false;

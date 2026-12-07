@@ -482,9 +482,9 @@ export class PlayerControls {
     const cosP = Math.cos(this.pitch);
     const sinP = Math.sin(this.pitch);
     pos.set(
-      Math.max(-7.5, Math.min(7.5, this.playerPos.x + sinY * cosP * dist + cosY * 0.25)),
-      Math.max(0.9, Math.min(inRoom ? 2.85 : 4.2, this.playerPos.y + 1.55 - sinP * dist)),
-      Math.max(-7.1, Math.min(9.5, this.playerPos.z + cosY * cosP * dist - sinY * 0.25))
+      Math.max(-11.5, Math.min(25.0, this.playerPos.x + sinY * cosP * dist + cosY * 0.25)),
+      Math.max(0.9, Math.min(inRoom ? 2.85 : 6.2, this.playerPos.y + 1.55 - sinP * dist)),
+      Math.max(-14.0, Math.min(25.5, this.playerPos.z + cosY * cosP * dist - sinY * 0.25))
     );
     look.set(
       this.playerPos.x - sinY * 3.0,

@@ -801,6 +801,20 @@ class JuraganKosGame {
     this.world.onOjolParked = () => {
       sfx.playHorn('motor');
     };
+    let lastNotifiedRivalStage = -1;
+    this.world.onRivalArrived = (stage: number) => {
+      if (!this.started || stage === lastNotifiedRivalStage) return;
+      lastNotifiedRivalStage = stage;
+      sfx.playBell();
+      const msg =
+        stage === 0
+          ? 'Juragan Somad (Rival Kos Melati) datang di gerbang depan! Temui dia di gerbang.'
+          : stage === 1
+            ? 'Juragan Somad (Rival Kos Melati) datang lagi di gerbang depan!'
+            : 'Juragan Somad datang di gerbang depan ingin bicara denganmu!';
+      this.toast(msg);
+      this.updateHUD();
+    };
     this.world.onTrafficHonk = (kind) => {
       sfx.playHorn(kind);
     };
@@ -8923,6 +8937,9 @@ class JuraganKosGame {
       if (alerts.key !== this.hudCache.alertsKey) {
         this.hudCache.alertsKey = alerts.key;
         const pills: string[] = [];
+        if (alerts.hasRival) {
+          pills.push(`<button type="button" class="hud-alert-pill rival" data-alert-act="rival">😠 Rival di Gerbang</button>`);
+        }
         if (alerts.hasProspective) {
           pills.push(`<button type="button" class="hud-alert-pill gate" data-alert-act="gate">🚪 Calon di Gerbang</button>`);
         }
@@ -8943,6 +8960,7 @@ class JuraganKosGame {
             if (act === 'wa') this.openPhone('wa');
             else if (act === 'billing') this.openPhone('billing');
             else if (act === 'gate') this.toast('Calon anak kos sedang menunggu di depan gerbang kos!');
+            else if (act === 'rival') this.toast('Juragan Somad (Rival Kos Melati) menunggu di depan gerbang — dekati untuk bicara!');
             else if (act === 'ojol') this.toast('Kurir Ojol sedang menunggu di depan gerbang — ambil paketnya!');
           });
         });

@@ -24,13 +24,27 @@ export function computeEffectiveRoomRent(
 export interface HudAlertSummary {
   hasProspective: boolean;
   hasOjol: boolean;
+  hasRival: boolean;
   complaintCount: number;
   dueCount: number;
   key: string;
 }
 
+export function isRivalSomadAtGate(
+  state: Pick<GameState, 'story' | 'upgrades' | 'rating'>
+): boolean {
+  const claimedCnt = state.story?.claimedChapters?.length ?? 0;
+  const somadStage = state.story?.rivalSomadStage ?? 0;
+  return (
+    (somadStage === 0 && claimedCnt >= 2) ||
+    (somadStage === 1 && (claimedCnt >= 5 || Boolean(state.upgrades?.lahan_baru))) ||
+    (somadStage === 2 && claimedCnt >= 6 && (state.rating ?? 0) >= 4.25)
+  );
+}
+
 export function computeHudAlerts(
-  state: Pick<GameState, 'rooms' | 'prospectiveTenant' | 'ojolOrder'>
+  state: Pick<GameState, 'rooms' | 'prospectiveTenant' | 'ojolOrder'> &
+    Partial<Pick<GameState, 'story' | 'upgrades' | 'rating'>>
 ): HudAlertSummary {
   const complaintCount = state.rooms.filter(
     (r: RoomState) => Boolean((r.tenant?.complaint && !r.tenant.complaint.resolved) || r.lampBroken)
@@ -40,11 +54,17 @@ export function computeHudAlerts(
   ).length;
   const hasProspective = Boolean(state.prospectiveTenant);
   const hasOjol = Boolean(state.ojolOrder?.active && !state.ojolOrder.pickedUp);
+  const hasRival = isRivalSomadAtGate({
+    story: state.story,
+    upgrades: state.upgrades ?? ({} as GameState['upgrades']),
+    rating: state.rating ?? 0,
+  });
   return {
     hasProspective,
     hasOjol,
+    hasRival,
     complaintCount,
     dueCount,
-    key: `${hasProspective ? 1 : 0}|${hasOjol ? 1 : 0}|${complaintCount}|${dueCount}`,
+    key: `${hasProspective ? 1 : 0}|${hasOjol ? 1 : 0}|${hasRival ? 1 : 0}|${complaintCount}|${dueCount}`,
   };
 }
