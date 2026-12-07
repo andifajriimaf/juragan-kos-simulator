@@ -205,9 +205,12 @@ function recolorModularMaterial(
   if (mName.includes('skin')) {
     const shade = mName.includes('darker') ? 0.92 : 1.0;
     std.color.setHex(opts.skinColor).multiplyScalar(shade);
-    std.roughness = 0.48;
-    std.emissive.setHex(opts.skinColor).multiplyScalar(0.06);
-    applyStylizedRim(std, 0.24);
+    // Softer, less plastic skin: a touch more roughness and only a hint of fill light
+    // so faces keep shape instead of looking flat.
+    std.roughness = 0.56;
+    std.metalness = 0.0;
+    std.emissive.setHex(opts.skinColor).multiplyScalar(0.035);
+    applyStylizedRim(std, 0.3);
   } else if (mName.includes('eyebrow')) {
     if (opts.gender === 'female') {
       // Softer warm-brown eyebrows for female characters instead of harsh blocky male brows
