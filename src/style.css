@@ -4638,3 +4638,20 @@ body.photo-mode #float-feedback-layer { display: none !important; }
     transform: translate3d(-50%, -56px, 0) scale(0.96);
   }
 }
+
+/* ── Smooth GPU Pop-In for Phone & Modals ────────────────── */
+@keyframes uiPopIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+#phone-overlay:not(.hidden) .phone-device,
+#modal-backdrop:not(.hidden) #modal-box {
+  animation: uiPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}

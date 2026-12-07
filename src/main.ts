@@ -119,6 +119,7 @@ class JuraganKosGame {
   private waMsgSeq = 0;
   private readonly _rayNdc = new THREE.Vector2(0, 0);
   private readonly _rayWorldPos = new THREE.Vector3();
+  private readonly _highlightPos = new THREE.Vector3();
   private readonly _rayHits: THREE.Intersection[] = [];
   private graphicsLite = false;
   private timeSpeed: 1 | 2 | 3 = 1;
@@ -9857,12 +9858,14 @@ class JuraganKosGame {
 
     if (!this.started || this.modalOpen) {
       this.currentTarget = null;
+      this.world.setInteractHighlight(null);
       this.elPrompt.classList.add('hidden');
       this.elTouchInteract.classList.add('hidden');
       return;
     }
 
     let found: InteractableInfo | null = null;
+    let hasFoundPos = false;
 
     if (!isIso) {
       this._rayNdc.set(0, 0);
@@ -9888,6 +9891,8 @@ class JuraganKosGame {
           const d = this._rayWorldPos.distanceTo(this.controls.playerPos);
           if (d <= 4.5 && !this.isInteractableSkipped(info, this._rayWorldPos, d)) {
             found = info;
+            this._highlightPos.copy(this._rayWorldPos);
+            hasFoundPos = true;
             break;
           }
         }
@@ -9947,6 +9952,8 @@ class JuraganKosGame {
             if (score < bestScore) {
               bestScore = score;
               found = info;
+              this._highlightPos.copy(this._rayWorldPos);
+              hasFoundPos = true;
             }
           }
         }
@@ -9954,6 +9961,7 @@ class JuraganKosGame {
     }
 
     this.currentTarget = found;
+    this.world.setInteractHighlight(found && hasFoundPos ? this._highlightPos : null);
     if (found) {
       this.elPromptLabel.textContent = found.label;
       this.elPrompt.classList.remove('hidden');
