@@ -178,6 +178,7 @@ export interface TenantData {
   storyArcFailed?: boolean;
   storyArcOutcome?: string;
   politePayDay?: number; // Hari janji bayar jika ditagih baik-baik / dikasih tempo
+  partialRentPaid?: number; // Cicilan 50% yang sudah dibayar agar pelunasan hanya menagih sisa
   graceBonusEligible?: boolean; // Peluang tip/review bagus kalau dikasih tempo
   contractBonusMonths?: number; // Perpanjangan kontrak 6 bulan (mis. Sari)
   lastArcTriggerDay?: number;
@@ -430,6 +431,8 @@ export interface GameState {
     helpedStreetNpcIds?: string[];
     promotedStreetNpcIds?: string[];
     streetDealUsed?: boolean;
+    emergencyDailyRentUsed?: boolean;
+    emergencyAdvanceRentUsed?: boolean;
     comboCount?: number;
     bonusClaimed?: boolean;
   };

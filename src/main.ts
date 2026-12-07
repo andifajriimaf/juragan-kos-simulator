@@ -614,11 +614,17 @@ class JuraganKosGame {
         this.toast('Tidak ada furnitur non-kasur yang bisa dijual.', 'warn');
       },
       onEmergencyDailyRent: () => {
+        const chores = this.ensureDailyChores();
+        if (chores.emergencyDailyRentUsed) {
+          this.toast('Sewa harian darurat sudah dipakai hari ini (maks. 1×/hari).', 'warn');
+          return;
+        }
         const emptyRoom = this.state.rooms.find((r) => !r.tenant && roomHasBed(r));
         if (!emptyRoom) {
           this.toast('Butuh minimal 1 kamar kosong berkasur untuk sewa harian darurat.', 'warn');
           return;
         }
+        chores.emergencyDailyRentUsed = true;
         const income = ECONOMY_CONFIG.debt.dailyRentalMinIncome + (emptyRoom.furniture.ac ? 35_000 : 0);
         this.state.money += income;
         this.state.totalEarned += income;
@@ -629,11 +635,22 @@ class JuraganKosGame {
         this.syncAndSave();
       },
       onEmergencyAdvanceRent: () => {
-        const target = this.state.rooms.find((r) => r.tenant && r.tenant.rentStatus === 'paid');
-        if (!target?.tenant) {
-          this.toast('Tidak ada penghuni aktif yang bisa dimintai bayar di muka.', 'warn');
+        const chores = this.ensureDailyChores();
+        if (chores.emergencyAdvanceRentUsed) {
+          this.toast('Minta bayar di muka sudah dipakai hari ini (maks. 1×/hari).', 'warn');
           return;
         }
+        const target = this.state.rooms.find(
+          (r) =>
+            r.tenant &&
+            r.tenant.rentStatus === 'paid' &&
+            ((r.tenant.nextBillDay ?? this.state.day + 30) - this.state.day) <= 30
+        );
+        if (!target?.tenant) {
+          this.toast('Tidak ada penghuni aktif (jatuh tempo ≤30 hari) yang bisa dimintai bayar di muka.', 'warn');
+          return;
+        }
+        chores.emergencyAdvanceRentUsed = true;
         const advance = Math.round((target.tenant.agreedRent || 250_000) * 0.5);
         this.state.money += advance;
         this.state.totalEarned += advance;
@@ -4583,58 +4600,64 @@ class JuraganKosGame {
       const arcDef = t.storyArcId ? CHARACTER_ARCS[t.storyArcId] : null;
       const isSensitive = Boolean(arcDef?.sensitive || t.trait === 'ramah');
       const isBandel = Boolean(arcDef?.bandel || t.trait === 'berisik' || t.trait === 'pelit');
-      choices.push({
-        label: '1. Tagih baik-baik (bayar 1–3 hari, bisa dicicil)',
-        sublabel: 'Kepuasan tetap · Aman untuk reputasi kos',
-        tone: 'primary',
-        onSelect: () => {
-          const delay = politePayDelayDays(Math.random());
-          t.politePayDay = this.state.day + delay;
-          if (Math.random() < cc.politePartialChance) {
-            const half = Math.round(rent * 0.5);
-            this.state.money += half;
-            this.state.totalEarned += half;
-            this.logBankTx(`Cicilan 50% Kamar ${room.id} (${t.name})`, half, 'sewa');
-            sfx.playCash();
-            this.toast(`${t.name} bayar cicilan ${formatRupiah(half)} dulu, sisanya ${delay} hari lagi.`);
-          } else {
+      const alreadyGivenGrace = Boolean(t.politePayDay && t.politePayDay >= this.state.day);
+      const remainingLateRent = Math.max(0, rent - (t.partialRentPaid ?? 0));
+      if (!alreadyGivenGrace) {
+        choices.push({
+          label: '1. Tagih baik-baik (bayar 1–3 hari, bisa dicicil)',
+          sublabel: 'Kepuasan tetap · Aman untuk reputasi kos',
+          tone: 'primary',
+          onSelect: () => {
+            const delay = politePayDelayDays(Math.random());
+            t.politePayDay = this.state.day + delay;
+            if (Math.random() < cc.politePartialChance && remainingLateRent > 0) {
+              const half = Math.round(remainingLateRent * 0.5);
+              t.partialRentPaid = (t.partialRentPaid ?? 0) + half;
+              this.state.money += half;
+              this.state.totalEarned += half;
+              this.logBankTx(`Cicilan 50% Kamar ${room.id} (${t.name})`, half, 'sewa');
+              sfx.playCash();
+              this.toast(`${t.name} bayar cicilan ${formatRupiah(half)} dulu, sisanya ${delay} hari lagi.`);
+            } else {
+              sfx.playClick();
+              this.toast(`${t.name} janji melunasi dalam ${delay} hari ke depan.`);
+            }
+            this.syncAndSave();
+            this.closeModal();
+          },
+        });
+        choices.push({
+          label: '2. Kasih tempo +3 hari (peluang tip & review bagus)',
+          sublabel: `Kepuasan +${cc.graceSatisfactionGain} · Rating +${cc.graceRatingGain.toFixed(2)}★`,
+          tone: 'success',
+          onSelect: () => {
+            t.politePayDay = this.state.day + cc.graceExtraDays;
+            t.graceBonusEligible = true;
+            this.adjustTenantSatisfaction(t, cc.graceSatisfactionGain);
+            this.clampRating(cc.graceRatingGain, 'satisfaction');
+            this.adjustReputation(4);
             sfx.playClick();
-            this.toast(`${t.name} janji melunasi dalam ${delay} hari ke depan.`);
-          }
-          this.syncAndSave();
-          this.closeModal();
-        },
-      });
+            this.toast(`${t.name} sangat lega dikasih tempo 3 hari! Kepuasan naik +${cc.graceSatisfactionGain}%.`);
+            this.syncAndSave();
+            this.closeModal();
+          },
+        });
+      }
       choices.push({
-        label: '2. Kasih tempo +3 hari (peluang tip & review bagus)',
-        sublabel: `Kepuasan +${cc.graceSatisfactionGain} · Rating +${cc.graceRatingGain.toFixed(2)}★`,
-        tone: 'success',
-        onSelect: () => {
-          t.politePayDay = this.state.day + cc.graceExtraDays;
-          t.graceBonusEligible = true;
-          this.adjustTenantSatisfaction(t, cc.graceSatisfactionGain);
-          this.clampRating(cc.graceRatingGain, 'satisfaction');
-          this.adjustReputation(4);
-          sfx.playClick();
-          this.toast(`${t.name} sangat lega dikasih tempo 3 hari! Kepuasan naik +${cc.graceSatisfactionGain}%.`);
-          this.syncAndSave();
-          this.closeModal();
-        },
-      });
-      choices.push({
-        label: `3. Tagih paksa / gedor pintu (+${formatRupiah(rent)} langsung)`,
-        sublabel: `Rating ${cc.forceRatingPenalty}★ · Kepuasan turun drastis${isSensitive ? ' (Sensitif: arc bisa gagal!)' : isBandel ? ' (Bandel: kapok telat)' : ''}`,
+        label: `3. Tagih paksa / gedor pintu (+${formatRupiah(remainingLateRent)} langsung)`,
+        sublabel: `${alreadyGivenGrace ? `Sudah diberi tempo s/d Hari ${t.politePayDay} · ` : ''}Rating ${cc.forceRatingPenalty}★ · Kepuasan turun drastis${isSensitive ? ' (Sensitif: arc bisa gagal!)' : isBandel ? ' (Bandel: kapok telat)' : ''}`,
         tone: 'danger',
         onSelect: () => {
           t.rentStatus = 'paid';
-      this.recordWeeklyProgress('collect_rent', 1);
+          this.recordWeeklyProgress('collect_rent', 1);
           t.missedPayments = 0;
           t.politePayDay = undefined;
+          t.partialRentPaid = 0;
           t.nextBillDay = this.state.day + 30;
-          this.state.money += rent;
-          this.state.totalEarned += rent;
+          this.state.money += remainingLateRent;
+          this.state.totalEarned += remainingLateRent;
           ensureStoryProgress(this.state).rentsCollectedCount += 1;
-          this.logBankTx(`Tagih Paksa Kamar ${room.id} (${t.name})`, rent, 'sewa');
+          this.logBankTx(`Tagih Paksa Kamar ${room.id} (${t.name})`, remainingLateRent, 'sewa');
 
           // Penalties & personality effects
           this.clampRating(cc.forceRatingPenalty, 'routine');
@@ -7187,11 +7210,29 @@ class JuraganKosGame {
       this.adjustReputation(opt.reputationDelta);
 
       const sp = ensureStoryProgress(this.state);
-      if (!isB && 'grantsFlag' in opt && opt.grantsFlag) {
+      if ('grantsFlag' in opt && opt.grantsFlag) {
         if (opt.grantsFlag === 'mbah_recipe') sp.mbahDarmiRecipeUnlocked = true;
         if (opt.grantsFlag === 'ucok_courier') sp.ucokCourierActive = true;
-        if (opt.grantsFlag === 'ucok_curfew_ok') sp.curfewAllowedForUcok = true;
-        if (opt.grantsFlag === 'sari_contract6') t.contractBonusMonths = 6;
+        if (opt.grantsFlag === 'ucok_curfew_ok' && !isB) sp.curfewAllowedForUcok = true;
+        if (opt.grantsFlag === 'sari_contract6' && !isB) t.contractBonusMonths = 6;
+        if (opt.grantsFlag === 'dimas_recommend') {
+          this.state.cariKosReviews = this.state.cariKosReviews || [];
+          this.state.cariKosReviews.unshift({
+            id: `rev_dimas_${this.state.day}`,
+            author: 'Dimas (Cum Laude)',
+            stars: 5,
+            tag: 'Alumni Kampus',
+            text: 'Juragannya sabar banget waktu saya skripsi! Kos nyaman, tenang, recommended banget buat mahasiswa!',
+            day: this.state.day,
+          });
+          this.state.cariKosReviews = this.state.cariKosReviews.slice(0, 12);
+        }
+      }
+      if (!isB && arcId === 'dimas' && stepIdx === 0) {
+        t.nextBillDay = (t.nextBillDay ?? this.state.day + 30) + 3;
+      }
+      if (!isB && arcId === 'sari' && stepIdx === 1) {
+        t.agreedRent = (t.agreedRent || roomMonthlyRent) + 50_000;
       }
       if (isB && 'failsArc' in opt && opt.failsArc) {
         t.storyArcFailed = true;
@@ -7886,16 +7927,18 @@ class JuraganKosGame {
 
       // Check polite-pay / grace period fulfillment
       if (t.rentStatus === 'late' && t.politePayDay && this.state.day >= t.politePayDay) {
-        const rent = t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, this.state.upgrades.fasad_mewah);
+        const fullRent = t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, this.state.upgrades.fasad_mewah);
+        const rent = Math.max(0, fullRent - (t.partialRentPaid ?? 0));
         t.rentStatus = 'paid';
-      this.recordWeeklyProgress('collect_rent', 1);
+        this.recordWeeklyProgress('collect_rent', 1);
         t.missedPayments = 0;
         t.politePayDay = undefined;
+        t.partialRentPaid = 0;
         t.nextBillDay = nextRentBillDay(this.state.day);
         this.state.money += rent;
         this.state.totalEarned += rent;
         this.logBankTx(`Pelunasan Sewa Kamar ${r.id} (${t.name})`, rent, 'sewa');
-        events.push(`✅ ${t.name} (Kamar ${r.id}) menepati janji melunasi sewa +${formatRupiah(rent)}!`);
+        events.push(`✅ ${t.name} (Kamar ${r.id}) menepati janji melunasi sisa sewa +${formatRupiah(rent)}!`);
         if (t.graceBonusEligible && Math.random() < ECONOMY_CONFIG.collection.graceTipBonusChance) {
           const tip = ECONOMY_CONFIG.collection.graceTipBonusAmount;
           this.state.money += tip;
