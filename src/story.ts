@@ -1045,6 +1045,69 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
     },
   },
   {
+    id: 'staf_mbak_rini_lembur',
+    title: 'Mbak Rini Kewalahan Laundry Sendirian',
+    intro: (name) =>
+      `"Juragan, saya (${name}) lihat Mbak Rini sampai lembur sendirian tiap malam di Laundry. Boleh kami bantu jaga konter & lipat pakaian biar dia tidak kecapekan?"`,
+    optionA: {
+      label: 'Terima bantuan & beri upah harian ke anak kos',
+      sublabel: 'Biaya Rp 30.000 · +Rp 70.000 omset · +0.24 Rating · Staf lebih semangat',
+      cost: 30_000,
+      rewardMoney: 70_000,
+      rewardRating: 0.24,
+      outcome: (name) =>
+        `Mbak Rini sangat terbantu! ${name} & teman-temannya bergantian bantu lipat pakaian (+Rp 70.000 & +0.24 Rating).`,
+    },
+    optionB: {
+      label: 'Minta Mbak Rini tetap urus sendiri dulu',
+      sublabel: 'Gratis · Reputasi +2 · Kepuasan −4',
+      rewardRating: 0.02,
+      outcome: (name) =>
+        `${name} mengangguk, walau sempat kasihan melihat Mbak Rini lembur sendiri.`,
+    },
+  },
+  {
+    id: 'staf_kang_ujang_libur',
+    title: 'Kang Ujang Minta Libur Sehari',
+    intro: (name) =>
+      `"Juragan, Kang Ujang sudah jaga kos & bersih-bersih tiap hari. Kami (${name}) dengar dia minta libur sehari buat urus keluarga. Boleh kita gantian jaga gerbang?"`,
+    optionA: {
+      label: 'Izinkan libur & bagi jadwal jaga gerbang',
+      sublabel: 'Reputasi +10 · +0,12 Rating · Staf lebih loyal',
+      rewardRating: 0.12,
+      outcome: (name) =>
+        `Kang Ujang sangat menghargai liburnya & kembali dengan semangat baru. ${name} memuji kepedulianmu (+0.12 Rating).`,
+    },
+    optionB: {
+      label: 'Minta tunda libur sampai akhir minggu',
+      sublabel: 'Gratis · +0,02 Rating · Staf sedikit kecewa',
+      rewardRating: 0.02,
+      outcome: (name) =>
+        `${name} mengangguk, walau Kang Ujang sempat terlihat kecewa karena liburnya ditunda.`,
+    },
+  },
+  {
+    id: 'alumni_kembali',
+    title: 'Alumni Kos Mampir Bawa Teman Baru',
+    intro: (name) =>
+      `"Juragan!! Saya (${name}) alumni kos yang dulu pernah ngekos di sini! Kamar saya dulu rapi & pelayanannya enak, jadi saya bawa teman cari kos baru ke sini. Masih ada kamar kosong?"`,
+    optionA: {
+      label: 'Sambut hangat & tunjukkan kamar kosong',
+      sublabel: 'Gratis · +Rp 90.000 jastip alumni · +0.28 Rating · +Reputasi',
+      rewardMoney: 90_000,
+      rewardRating: 0.28,
+      outcome: (name) =>
+        `Teman ${name} langsung ambil kamar yang kosong! Alumni yang baik tidak pernah lupa kos yang nyaman (+Rp 90.000 & +0.28 Rating).`,
+    },
+    optionB: {
+      label: 'Terima kunjungan & tawarkan promo mingguan',
+      sublabel: 'Gratis · Rating +0,18★ · Reputasi +6',
+      rewardRating: 0.18,
+      outcome: (name) =>
+        `${name} tersenyum senang dan berjanji akan merekomendasikan kos ke alumni lain.`,
+    },
+  },
+  {
     id: 'akhir_bulan_mie',
     title: 'Tragedi Akhir Bulan Anak Kos',
     intro: (name) =>

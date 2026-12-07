@@ -7,6 +7,7 @@ import {
   getEndingSummary,
   recordEndingIfNeeded,
   STORY_CHAPTERS,
+  TENANT_SIDE_STORIES,
 } from './story';
 import { ECONOMY_CONFIG, getRatingTierInfo } from './economyConfig';
 
@@ -219,6 +220,15 @@ export function runSelfTests(): SelfTestResult[] {
       return t.storyArcId === 'anggita' && t.name === 'Anggita' && t.daysStayed === 0;
     },
     'preset Anggita harus membuat TenantData valid'
+  );
+
+  check(
+    'Cerita staf (Mbak Rini & Kang Ujang) dan alumni tersedia',
+    () => {
+      const ids = new Set(TENANT_SIDE_STORIES.map((s) => s.id));
+      return ids.has('staf_mbak_rini_lembur') && ids.has('staf_kang_ujang_libur') && ids.has('alumni_kembali');
+    },
+    'TENANT_SIDE_STORIES harus memuat cerita staf & alumni'
   );
 
   return results;
