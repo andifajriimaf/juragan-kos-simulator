@@ -74,6 +74,16 @@ function makeChapter(def: Omit<StoryChapter, 'isComplete'>): StoryChapter {
   };
 }
 
+/** Renovasi apa pun dianggap sah: upgrade, cat luar, tema fasad, atau tanaman hias (stok/terpasang) */
+function hasAnyRenovation(st: GameState): boolean {
+  if (Object.values(st.upgrades).some(Boolean)) return true;
+  if (st.exteriorPaint && st.exteriorPaint !== 'default') return true;
+  if (st.kosTheme && st.kosTheme !== 'klasik') return true;
+  if ((st.plantStock?.bonsai ?? 0) + (st.plantStock?.maple ?? 0) > 0) return true;
+  if ((st.customPlants?.length ?? 0) > 0) return true;
+  return false;
+}
+
 const CORE_LEVELS: StoryChapter[] = [
   makeChapter({
     id: 1,
@@ -195,9 +205,10 @@ const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l3_renovate',
-        label: 'Beli 1 Upgrade Kos apa saja (CCTV, WiFi Fiber, Taman, atau Fasad di Toko → Renovasi)',
-        progressText: (st) => (Object.values(st.upgrades).some(Boolean) ? '1/1' : '0/1'),
-        isDone: (st) => Object.values(st.upgrades).some(Boolean),
+        label:
+          'Beli 1 Upgrade / Renovasi apa saja (CCTV, WiFi, Taman, Fasad, Cat luar, Tema, atau Tanaman Hias di Toko → Renovasi)',
+        progressText: (st) => (hasAnyRenovation(st) ? '1/1' : '0/1'),
+        isDone: (st) => hasAnyRenovation(st),
       },
     ],
   }),

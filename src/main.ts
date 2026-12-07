@@ -10261,10 +10261,9 @@ class JuraganKosGame {
       // - Standing idle >1.5s: ~22 FPS (45ms)
       // - Walking / camera drag: ~30 FPS (33ms) -> cuts GPU heat ~50% vs 60/120Hz!
       const isIdleView = !this.started || this.phone.visible || this.modalOpen;
-      // Dialog/cutscene tetap ~30 FPS agar jalan & animasi NPC tidak ngadat-ngadat
-      const isDialogueView = this.dialogue.visible || this.pakRtIntroLocked;
       const isStandingIdle = now - this.lastPlayerInputAt > 1500;
-      const minFrameMs = isDialogueView ? 33 : isIdleView ? 125 : isStandingIdle ? 45 : 33;
+      // Dialog/cutscene: dunia 3D di belakang overlay cukup 8 FPS (hemat GPU) — portrait dialog sendiri 30 FPS
+      const minFrameMs = isIdleView ? 125 : isStandingIdle ? 45 : 33;
       if (now - this.lastRenderTime < minFrameMs) return;
       this.lastRenderTime = now;
     }

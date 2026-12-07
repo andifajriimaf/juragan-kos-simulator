@@ -201,7 +201,7 @@ export class NpcDialogueUI {
         return;
       }
       this.rafId = requestAnimationFrame(tick);
-      if (now - lastDraw < 50) return; // Cap 3D bust portrait to ~20 FPS to keep mobile phones cool
+      if (now - lastDraw < 33) return; // Cap 3D bust portrait ~30 FPS (halus, tidak berat)
       lastDraw = now;
       const dt = Math.min(this.clock.getDelta(), 0.08);
       this.activeRig?.update(dt);

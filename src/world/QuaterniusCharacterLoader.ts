@@ -682,19 +682,19 @@ class QuaterniusCharacterManager {
         if (visible && !umbrellaGroup) {
           umbrellaGroup = new THREE.Group();
           const pole = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.014, 0.014, 1.05, 6),
+            new THREE.CylinderGeometry(0.014, 0.014, 0.85, 6),
             new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
           );
-          pole.position.y = 0.52;
+          pole.position.y = 0.42;
           umbrellaGroup.add(pole);
           umbrellaCanopyMat = new THREE.MeshStandardMaterial({ color: canopyHex, roughness: 0.55 });
           const canopy = new THREE.Mesh(
-            new THREE.SphereGeometry(0.56, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45),
+            new THREE.SphereGeometry(0.44, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45),
             umbrellaCanopyMat
           );
-          canopy.position.y = 0.92;
+          canopy.position.y = 0.72;
           umbrellaGroup.add(canopy);
-          umbrellaGroup.position.set(-0.24, 1.02, 0.24);
+          umbrellaGroup.position.set(-0.22, 0.92, 0.22);
           umbrellaGroup.rotation.z = -0.08;
           root.add(umbrellaGroup);
         }
@@ -1019,19 +1019,19 @@ class QuaterniusCharacterManager {
         if (visible && !umbrellaGroup) {
           umbrellaGroup = new THREE.Group();
           const pole = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.014, 0.014, 1.05, 6),
+            new THREE.CylinderGeometry(0.014, 0.014, 0.85, 6),
             new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
           );
-          pole.position.y = 0.52;
+          pole.position.y = 0.42;
           umbrellaGroup.add(pole);
           umbrellaCanopyMat = new THREE.MeshStandardMaterial({ color: canopyHex, roughness: 0.55 });
           const canopy = new THREE.Mesh(
-            new THREE.SphereGeometry(0.56, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45),
+            new THREE.SphereGeometry(0.44, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45),
             umbrellaCanopyMat
           );
-          canopy.position.y = 0.92;
+          canopy.position.y = 0.72;
           umbrellaGroup.add(canopy);
-          umbrellaGroup.position.set(0.32, 0.92, 0.14);
+          umbrellaGroup.position.set(0.3, 0.92, 0.14);
           root.add(umbrellaGroup);
         }
         if (umbrellaGroup) {
@@ -1476,8 +1476,8 @@ class QuaterniusCharacterManager {
         );
         handle.position.y = -0.02;
         ug.add(handle);
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.92, 8), poleMat);
-        pole.position.y = 0.44;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.85, 8), poleMat);
+        pole.position.y = 0.42;
         ug.add(pole);
         umbrellaCanopyMat = new THREE.MeshStandardMaterial({
           color: canopyHex,
@@ -1485,14 +1485,14 @@ class QuaterniusCharacterManager {
           side: THREE.DoubleSide,
         });
         const canopy = new THREE.Mesh(
-          new THREE.SphereGeometry(0.62, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45),
+          new THREE.SphereGeometry(0.46, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45),
           umbrellaCanopyMat
         );
-        canopy.position.y = 0.62;
+        canopy.position.y = 0.52;
         canopy.castShadow = true;
         ug.add(canopy);
-        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.09, 8), poleMat);
-        tip.position.y = 1.25;
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.08, 8), poleMat);
+        tip.position.y = 1.02;
         ug.add(tip);
         ug.visible = false;
         root.add(ug);
