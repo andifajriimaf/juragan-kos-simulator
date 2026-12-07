@@ -20,6 +20,7 @@ import {
 import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrateFurniture } from './game/furniture';
 import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
 import { backupCurrentSave, SAVE_BACKUP_KEYS } from './game/saveBackup';
+import { decodeSaveCode, encodeSaveCode, isValidSaveState } from './game/saveCode';
 import {
   computeRoomRent,
   evaluateTenantRoomMatch,
@@ -7089,8 +7090,7 @@ class JuraganKosGame {
   private openExportSaveModal() {
     let code = '';
     try {
-      const json = JSON.stringify(this.state);
-      code = btoa(unescape(encodeURIComponent(json)));
+      code = encodeSaveCode(this.state);
     } catch {
       this.toast('Gagal membuat kode backup save.', 'danger');
       return;
@@ -7151,9 +7151,8 @@ class JuraganKosGame {
         return;
       }
       try {
-        const json = decodeURIComponent(escape(atob(raw)));
-        const parsed = JSON.parse(json) as GameState;
-        if (!parsed || !Array.isArray(parsed.rooms) || parsed.rooms.length < 3) {
+        const parsed = decodeSaveCode(raw) as GameState;
+        if (!isValidSaveState(parsed)) {
           throw new Error('invalid');
         }
         localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
