@@ -79,6 +79,7 @@ import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
 import { playCinematic } from './ui/cinematic';
 import { renderHelpModalHtml, type HelpTab } from './ui/helpContent';
 import { renderSettingsModalHtml, type SettingsTab } from './ui/settingsContent';
+import { escapeHtml } from './ui/html';
 import { renderBankruptcyModalHtml } from './ui/bankruptcyModal';
 import { HUD_TOUR_STEPS, renderHudTourCard } from './ui/hudTour';
 import { runSelfTests, showSelfTestResults } from './selftest';
@@ -905,12 +906,7 @@ class JuraganKosGame {
   private saveDebounceTimer: number | null = null;
 
   private escHtml(s: string): string {
-    return String(s ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+    return escapeHtml(s);
   }
 
   private flushSaveNow() {

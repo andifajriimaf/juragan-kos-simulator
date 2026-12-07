@@ -1,3 +1,5 @@
+import { escapeHtml } from './html.ts';
+
 export type SettingsTab = 'audio' | 'kos' | 'save' | 'tes';
 
 export interface SettingsContentInput {
@@ -10,15 +12,6 @@ export interface SettingsContentInput {
   branchCount: number;
   rating: number;
   hasLandUpgrade: boolean;
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 /** Tabs and body of the settings modal. Pure: every value comes from the input. */
