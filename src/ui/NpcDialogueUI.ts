@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   AnimatedFbxCharacter,
+  computeSkinnedBox3,
   quaterniusChars,
   QuaterniusCharOptions,
 } from '../world/QuaterniusCharacterLoader';
@@ -181,7 +182,7 @@ export class NpcDialogueUI {
         this.activeRig = rig;
         // Auto-frame portrait camera to the rig's actual top height so Ibu Kos & all GLBs never clip their face/head!
         rig.group.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(rig.group);
+        const box = computeSkinnedBox3(rig.group);
         if (Number.isFinite(box.max.y) && box.max.y > 0.8) {
           const headY = Math.max(1.15, box.max.y - 0.22);
           this.camera.position.set(0.08, headY + 0.06, 1.84);

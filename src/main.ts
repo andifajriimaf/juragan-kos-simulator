@@ -19,7 +19,7 @@ import {
 } from './types';
 import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrateFurniture } from './game/furniture';
 import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
-import { backupCurrentSave } from './game/saveBackup';
+import { backupCurrentSave, SAVE_BACKUP_KEYS } from './game/saveBackup';
 import {
   computeRoomRent,
   evaluateTenantRoomMatch,
@@ -1543,6 +1543,7 @@ class JuraganKosGame {
       lockLandscapeNow();
       sfx.playClick();
       localStorage.removeItem(SAVE_KEY);
+      for (const bk of SAVE_BACKUP_KEYS) localStorage.removeItem(bk);
       localStorage.removeItem('juragan_kos_hud_tour_v2');
       localStorage.removeItem('juragan_kos_phone_tour_v1');
       localStorage.removeItem('juragan_kos_shop_guide_v1');
@@ -5002,6 +5003,7 @@ class JuraganKosGame {
     document.getElementById('btn-reset-in-menu')?.addEventListener('click', () => {
       sfx.playAlert();
       localStorage.removeItem(SAVE_KEY);
+      for (const bk of SAVE_BACKUP_KEYS) localStorage.removeItem(bk);
       localStorage.removeItem('juragan_kos_hud_tour_v2');
       localStorage.removeItem('juragan_kos_phone_tour_v1');
       localStorage.removeItem('juragan_kos_shop_guide_v1');
@@ -10251,22 +10253,10 @@ class JuraganKosGame {
   };
 
   /**
-   * Adaptive quality: if the average cost of drawing a frame stays above the device budget,
-   * lower the pixel ratio in steps (never below 70%) instead of letting the game lag.
+   * Keep pixel ratio sharp (user preference: never downgrade rendering resolution dynamically).
    */
-  private sampleRenderCost(ms: number) {
-    if (!this.started) return;
-    this.renderCostAccum += ms;
-    this.renderCostSamples++;
-    if (this.renderCostSamples < 120) return;
-    const avg = this.renderCostAccum / this.renderCostSamples;
-    this.renderCostAccum = 0;
-    this.renderCostSamples = 0;
-    const budgetMs = this.isMobileDevice ? 20 : 11;
-    if (avg > budgetMs && this.dynQualityScale > 0.7) {
-      this.dynQualityScale = Math.max(0.7, this.dynQualityScale - 0.15);
-      this.renderer.setPixelRatio(this.basePixelRatio * this.dynQualityScale);
-    }
+  private sampleRenderCost(_ms: number) {
+    // Intentionally a no-op so rendering stays crisp at basePixelRatio.
   }
 
   private passedDoors = new Set<string>();

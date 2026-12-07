@@ -89,6 +89,38 @@ const MODEL_PATHS: Record<ModelKey, string> = {
 const ANIMATIONS_PATH = './models/chars/Modular_Animations.fbx';
 
 /**
+ * Compute an accurate world-space bounding box for both static meshes and quantized SkinnedMeshes.
+ * Plain THREE.Box3.setFromObject() reads unskinned vertex attributes, which are shifted when a GLB
+ * uses KHR_mesh_quantization (offset baked into inverseBindMatrices), causing characters to sink!
+ */
+export function computeSkinnedBox3(root: THREE.Object3D): THREE.Box3 {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const meshBox = new THREE.Box3();
+  root.traverse((obj) => {
+    const sm = obj as THREE.SkinnedMesh;
+    if (sm.isSkinnedMesh && sm.skeleton) {
+      sm.skeleton.update();
+      sm.computeBoundingBox();
+      if (sm.boundingBox && !sm.boundingBox.isEmpty()) {
+        meshBox.copy(sm.boundingBox).applyMatrix4(sm.matrixWorld);
+        box.union(meshBox);
+      }
+      return;
+    }
+    const m = obj as THREE.Mesh;
+    if (m.isMesh && m.geometry) {
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      if (m.geometry.boundingBox && !m.geometry.boundingBox.isEmpty()) {
+        meshBox.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
+        box.union(meshBox);
+      }
+    }
+  });
+  return box.isEmpty() ? new THREE.Box3().setFromObject(root) : box;
+}
+
+/**
  * If a GLB texture fails to load (CSP, 404, decode error) the material stays plain white.
  * Give such materials a sensible fallback color based on what they represent.
  */
@@ -524,7 +556,7 @@ class QuaterniusCharacterManager {
       }
     });
 
-    const box = new THREE.Box3().setFromObject(cloned);
+    const box = computeSkinnedBox3(cloned);
     const size = new THREE.Vector3();
     const center = new THREE.Vector3();
     box.getSize(size);
@@ -944,7 +976,7 @@ class QuaterniusCharacterManager {
     });
 
     // Normalize Pak RW to 1.70m standing height and ground feet cleanly at y = 0
-    const box = new THREE.Box3().setFromObject(cloned);
+    const box = computeSkinnedBox3(cloned);
     const size = new THREE.Vector3();
     const center = new THREE.Vector3();
     box.getSize(size);
@@ -1034,7 +1066,7 @@ class QuaterniusCharacterManager {
     });
 
     // Normalize Pak Budi to exact 1.68m standing height and ground feet cleanly at y = 0
-    const box = new THREE.Box3().setFromObject(cloned);
+    const box = computeSkinnedBox3(cloned);
     const size = new THREE.Vector3();
     const center = new THREE.Vector3();
     box.getSize(size);
@@ -1259,7 +1291,7 @@ class QuaterniusCharacterManager {
     cloned.position.set(0, 0, 0);
     cloned.scale.setScalar(0.01);
     cloned.updateMatrixWorld(true);
-    const rawBox = new THREE.Box3().setFromObject(cloned);
+    const rawBox = computeSkinnedBox3(cloned);
     const rawHeight = Math.max(0.1, rawBox.getSize(new THREE.Vector3()).y);
     const rawMinYAt001 = rawBox.min.y;
     const baseH = opts.gender === 'female' ? 1.66 : 1.74;
