@@ -1386,7 +1386,7 @@ class JuraganKosGame {
     const others = occupied.filter((x) => x.idx !== a.idx);
     const b = others[Math.floor(Math.random() * others.length)];
     const templates: Array<{
-      kind: 'musik_malam' | 'parkir_motor' | 'jemuran_hilang' | 'masak_bareng';
+      kind: 'musik_malam' | 'teras_berantakan' | 'jemuran_hilang' | 'masak_bareng';
       title: string;
       desc: string;
     }> = [
@@ -1396,9 +1396,9 @@ class JuraganKosGame {
         desc: `${a.r.tenant!.name} (Kamar ${a.r.id}) menyetel musik terlalu kencang sampai ${b.r.tenant!.name} tidak bisa tidur!`,
       },
       {
-        kind: 'parkir_motor',
-        title: 'Parkir Motor Saling Menghalangi',
-        desc: `${a.r.tenant!.name} & ${b.r.tenant!.name} cekcok soal posisi parkir motor di halaman kos yang saling menghalangi!`,
+        kind: 'teras_berantakan',
+        title: 'Sandal & Sampah di Teras',
+        desc: `${a.r.tenant!.name} & ${b.r.tenant!.name} cekcok soal sandal dan bungkus makanan yang berserakan di teras depan kamar!`,
       },
       {
         kind: 'jemuran_hilang',

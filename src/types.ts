@@ -451,7 +451,7 @@ export type YardDecorId = 'motor_canopy' | 'gazebo_taman';
 
 export interface SocialDramaState {
   id: string;
-  kind: 'musik_malam' | 'rebutan_kamar_mandi' | 'parkir_motor' | 'jemuran_hilang' | 'masak_bareng';
+  kind: 'musik_malam' | 'rebutan_kamar_mandi' | 'parkir_motor' | 'teras_berantakan' | 'jemuran_hilang' | 'masak_bareng';
   title: string;
   desc: string;
   roomIndex: number;
