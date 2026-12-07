@@ -19,6 +19,7 @@ import {
 } from './types';
 import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrateFurniture } from './game/furniture';
 import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
+import { backupCurrentSave } from './game/saveBackup';
 import {
   computeRoomRent,
   evaluateTenantRoomMatch,
@@ -872,6 +873,7 @@ class JuraganKosGame {
       return;
     }
     try {
+      backupCurrentSave();
       localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
       const now = new Date();
       const hh = String(now.getHours()).padStart(2, '0');

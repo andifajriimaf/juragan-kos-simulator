@@ -2,8 +2,9 @@ import type { GameState, GlobalUpgradeType, LaundryState, RoomState, TrashSpotSt
 import { computeRoomRent, WALL_PAINT_CATALOG } from '../data';
 import { DEFAULT_APPEARANCE } from '../ui/CharacterCreator';
 import { createEmptyFurniture, createEmptyInventory, migrateFurniture } from './furniture';
+import { SAVE_BACKUP_KEYS, SAVE_KEY } from './saveBackup';
 
-export const SAVE_KEY = 'juragan_kos_save_v1';
+export { SAVE_BACKUP_KEYS, SAVE_KEY };
 
 export const TRASH_CANDIDATES: Omit<TrashSpotState, 'active'>[] = [
   { id: 't_yard1', roomIndex: null, x: -1.8, z: 2.1 },
@@ -133,9 +134,25 @@ export function createInitialState(): GameState {
 }
 
 export function loadState(): GameState | null {
+  let candidates: (string | null)[] = [];
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return null;
+    candidates = [
+      localStorage.getItem(SAVE_KEY),
+      ...SAVE_BACKUP_KEYS.map((k) => localStorage.getItem(k)),
+    ];
+  } catch {
+    return null;
+  }
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const state = migrateSave(raw);
+    if (state) return state;
+  }
+  return null;
+}
+
+function migrateSave(raw: string): GameState | null {
+  try {
     const parsed = JSON.parse(raw) as GameState;
     if (!parsed || !Array.isArray(parsed.rooms) || parsed.rooms.length < 3) return null;
     parsed.saveVersion = typeof parsed.saveVersion === 'number' ? parsed.saveVersion : 1;
