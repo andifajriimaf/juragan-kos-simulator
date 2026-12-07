@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  applyRatingDelta,
   computeDeposit,
   computeMonthlyBills,
   ECONOMY_CONFIG,
@@ -150,4 +151,24 @@ test('polite reminder delay stays inside its configured range', () => {
   }
   assert.equal(politePayDelayDays(0), c.politePayDelayMinDays);
   assert.equal(politePayDelayDays(0.999999), c.politePayDelayMaxDays);
+});
+
+test('rating gains are slowed by source, losses are not', () => {
+  const raw = 0.5;
+  const routine = applyRatingDelta(3.0, raw, 'routine') - 3.0;
+  const story = applyRatingDelta(3.0, raw, 'story') - 3.0;
+  assert.ok(routine > 0 && routine < raw);
+  assert.ok(story > routine);
+
+  assert.equal(applyRatingDelta(4.5, -0.2, 'story'), 4.3);
+});
+
+test('gains are damped above 4.0 stars and the rating stays in 1..5', () => {
+  const low = applyRatingDelta(3.99, 0.5) - 3.99;
+  const high = applyRatingDelta(4.0, 0.5) - 4.0;
+  assert.ok(high < low);
+
+  assert.equal(applyRatingDelta(4.99, 5), 5);
+  assert.equal(applyRatingDelta(1.01, -5), 1);
+  assert.equal(applyRatingDelta(3.456, 0), 3.46);
 });

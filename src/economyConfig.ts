@@ -223,6 +223,34 @@ export function politePayDelayDays(randomValue: number): number {
   return c.politePayDelayMinDays + Math.floor(roll * span);
 }
 
+export type RatingSource = 'routine' | 'upgrade' | 'story' | 'cleanliness' | 'satisfaction';
+
+/**
+ * Apply a rating change: gains are slowed per source and damped above 4.0★,
+ * losses stay full strength. Result is clamped to 1.0–5.0 and rounded to 2 decimals.
+ */
+export function applyRatingDelta(currentRating: number, delta: number, source: RatingSource = 'routine'): number {
+  const rp = ECONOMY_CONFIG.ratingPacing;
+  let scaled = delta;
+  if (delta > 0) {
+    const mult =
+      source === 'story'
+        ? rp.storyArcGainScale
+        : source === 'cleanliness'
+          ? rp.cleanlinessGainScale
+          : source === 'satisfaction'
+            ? rp.satisfactionGainScale
+            : source === 'upgrade'
+              ? rp.upgradeGainScale
+              : rp.routineGainScale;
+    const highRatingDamp = currentRating >= 4.0 ? 0.72 : 1.0;
+    scaled = Math.max(0.01, delta * mult * highRatingDamp);
+  } else {
+    scaled = delta * rp.lossScale;
+  }
+  return Math.max(1.0, Math.min(5.0, +(currentRating + scaled).toFixed(2)));
+}
+
 export interface RatingTierInfo {
   id: 'sultan' | 'normal' | 'slump' | 'crisis' | 'emergency';
   label: string;

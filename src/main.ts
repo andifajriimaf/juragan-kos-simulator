@@ -67,7 +67,7 @@ import {
   TRAIT_LABELS,
   WEEKLY_EVENTS,
 } from './story';
-import { computeDeposit, computeMonthlyBills, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, loanMonthlyInterest, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
+import { applyRatingDelta, computeDeposit, computeMonthlyBills, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, loanMonthlyInterest, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
 import { sfx } from './audio';
 import { AABB, KosWorld, pickDynamicTenantGlb } from './world/KosWorld';
 import { PlayerControls } from './controls/PlayerControls';
@@ -1422,26 +1422,7 @@ class JuraganKosGame {
     delta: number,
     source: 'routine' | 'upgrade' | 'story' | 'cleanliness' | 'satisfaction' = 'routine'
   ) {
-    // Naik pelan (terutama dari arc cerita, kepuasan, & kebersihan), turun cepat!
-    const rp = ECONOMY_CONFIG.ratingPacing;
-    let scaled = delta;
-    if (delta > 0) {
-      const mult =
-        source === 'story'
-          ? rp.storyArcGainScale
-          : source === 'cleanliness'
-          ? rp.cleanlinessGainScale
-          : source === 'satisfaction'
-          ? rp.satisfactionGainScale
-          : source === 'upgrade'
-          ? rp.upgradeGainScale
-          : rp.routineGainScale;
-      const highRatingDamp = this.state.rating >= 4.0 ? 0.72 : 1.0;
-      scaled = Math.max(0.01, delta * mult * highRatingDamp);
-    } else {
-      scaled = delta * rp.lossScale;
-    }
-    this.state.rating = Math.max(1.0, Math.min(5.0, +(this.state.rating + scaled).toFixed(2)));
+    this.state.rating = applyRatingDelta(this.state.rating, delta, source);
   }
 
   private bindUI() {
