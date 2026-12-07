@@ -2369,6 +2369,8 @@ class JuraganKosGame {
       ...cfg,
       onClose: () => {
         this.modalOpen = false;
+        this.world.setTalkingStreetNpc(null);
+        this.world.setTalkingTenantRoom(null);
         if (this.started) this.controls.enabled = true;
         cfg.onClose?.();
       },
@@ -8902,12 +8904,12 @@ class JuraganKosGame {
     ) {
       nextObjText =
         'Panduan Aktivitas Harian: sapu halaman dekat pilar teras kiri atau tawarkan kopi saat ngobrol anak kos (+Rp 15–20 rb)!';
-    } else if (readyArcRoom?.tenant) {
-      nextObjText = `★! ${readyArcRoom.tenant.name} (Kamar ${readyArcRoom.id}) mau bicara soal ceritanya — dekati & ajak ngobrol!`;
     } else if (this.state.timeOfDay >= 21.5) {
       nextObjText = 'Sudah malam — ketuk tombol Tidur di kanan bawah untuk istirahat, ganti hari, & pulihkan Energi 100%!';
     } else if (activeChap) {
       nextObjText = `${activeChap.title}: ${activeChap.objectiveLabel} (ketuk kotak ini)`;
+    } else if (readyArcRoom?.tenant) {
+      nextObjText = `★! ${readyArcRoom.tenant.name} (Kamar ${readyArcRoom.id}) mau bicara soal ceritanya — dekati & ajak ngobrol!`;
     }
     if (nextObjText !== this.hudCache.obj) {
       this.hudCache.obj = nextObjText;
@@ -9989,6 +9991,12 @@ class JuraganKosGame {
         if (Math.abs(dx) > 2.0) return true;
         if (Math.hypot(dx, worldPos.z - this.controls.playerPos.z) > 2.2) return true;
       }
+    }
+    if (info.kind === 'street_npc') {
+      // Jangan ajak ngobrol warga trotoar saat Juragan sedang duduk di bangku, terlalu jauh, atau terhalang pagar depan!
+      if (this.controls.isSitting) return true;
+      if (dist !== undefined && dist > 2.3) return true;
+      if (worldPos && this.controls.playerPos.z < 5.95 && worldPos.z > 6.35) return true;
     }
     if (info.kind === 'ojol_courier' && !this.world.isOjolReadyForPickup()) {
       // Jangan tampilkan "Terima paket" saat ojol masih melaju / turun / buka bagasi

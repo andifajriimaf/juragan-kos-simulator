@@ -338,10 +338,6 @@ export class KosWorld {
   private nightLampHalos: THREE.Sprite[] = [];
   private interactRing: THREE.Mesh | null = null;
   private interactRingMat: THREE.MeshBasicMaterial | null = null;
-  private firefliesPoints: THREE.Points | null = null;
-  private firefliesBasePos: Float32Array | null = null;
-  private firefliesPhase: Float32Array | null = null;
-  private firefliesLiteHidden = false;
 
   private addNightLampHalo(x: number, y: number, z: number, scale = 1.65) {
     if (!this.nightLampHaloMat) {
@@ -536,11 +532,11 @@ export class KosWorld {
     this.buildClouds();
     this.buildStreetLife();
     this.buildRainSystem();
-    this.buildInteractRingAndFireflies();
+    this.buildInteractRing();
   }
 
-  private buildInteractRingAndFireflies() {
-    // 1) Lightweight golden ground ring highlighting the currently targeted interactable
+  private buildInteractRing() {
+    // Lightweight golden ground ring highlighting the currently targeted interactable
     const ringGeo = new THREE.RingGeometry(0.42, 0.56, 28);
     ringGeo.rotateX(-Math.PI / 2);
     this.interactRingMat = new THREE.MeshBasicMaterial({
@@ -554,40 +550,6 @@ export class KosWorld {
     this.interactRing.visible = false;
     this.interactRing.renderOrder = 2;
     this.scene.add(this.interactRing);
-
-    // 2) Lightweight evening/night fireflies (1 Points draw call, 20 particles, auto-off in Lite mode & daytime)
-    const count = 20;
-    const positions = new Float32Array(count * 3);
-    const base = new Float32Array(count * 3);
-    const phases = new Float32Array(count);
-    for (let i = 0; i < count; i++) {
-      const bx = -7.5 + (i % 5) * 3.8 + (Math.random() - 0.5) * 1.4;
-      const by = 0.85 + Math.random() * 1.35;
-      const bz = -1.2 + Math.floor(i / 5) * 2.15 + (Math.random() - 0.5) * 1.2;
-      base[i * 3] = bx;
-      base[i * 3 + 1] = by;
-      base[i * 3 + 2] = bz;
-      positions[i * 3] = bx;
-      positions[i * 3 + 1] = by;
-      positions[i * 3 + 2] = bz;
-      phases[i] = Math.random() * Math.PI * 2;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const mat = new THREE.PointsMaterial({
-      color: 0xfef08a,
-      size: 0.14,
-      transparent: true,
-      opacity: 0.78,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    this.firefliesPoints = new THREE.Points(geo, mat);
-    this.firefliesPoints.visible = false;
-    this.firefliesPoints.frustumCulled = false;
-    this.firefliesBasePos = base;
-    this.firefliesPhase = phases;
-    this.scene.add(this.firefliesPoints);
   }
 
   public setInteractHighlight(worldPos: THREE.Vector3 | null) {
@@ -639,10 +601,6 @@ export class KosWorld {
 
   /** Toggle lightweight graphics preset (reduces street walkers & traffic vehicles without lowering 1.0x resolution) */
   public setGraphicsLite(lite: boolean) {
-    this.firefliesLiteHidden = lite;
-    if (lite && this.firefliesPoints) {
-      this.firefliesPoints.visible = false;
-    }
     this.streetWalkers.forEach((w, idx) => {
       w.rig.group.visible = !lite || idx < 2;
     });
@@ -8663,25 +8621,6 @@ export class KosWorld {
       this.interactRing.scale.set(pulse, 1, pulse);
       this.interactRingMat.opacity = 0.56 + Math.sin(elapsed * 5.2) * 0.18;
     }
-    // Gentle drift for evening/night fireflies (throttled to every 2nd frame, 20 points)
-    if (
-      this.animFrameParity === 0 &&
-      this.firefliesPoints?.visible &&
-      this.firefliesBasePos &&
-      this.firefliesPhase
-    ) {
-      const attr = this.firefliesPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const arr = attr.array as Float32Array;
-      const base = this.firefliesBasePos;
-      const ph = this.firefliesPhase;
-      for (let i = 0; i < ph.length; i++) {
-        const p = ph[i];
-        arr[i * 3] = base[i * 3] + Math.sin(elapsed * 0.75 + p) * 0.35;
-        arr[i * 3 + 1] = base[i * 3 + 1] + Math.sin(elapsed * 1.15 + p * 1.7) * 0.22;
-        arr[i * 3 + 2] = base[i * 3 + 2] + Math.cos(elapsed * 0.65 + p * 1.3) * 0.35;
-      }
-      attr.needsUpdate = true;
-    }
     // Update bobbing 3D Quest Waypoint Marker (throttle target scan to 4Hz, keep 60fps smooth bobbing!)
     if (this.questMarker) {
       this.questTargetTimer -= dt;
@@ -10735,14 +10674,6 @@ export class KosWorld {
       this.nightLampHaloMat.opacity = haloOpacity;
       for (const sp of this.nightLampHalos) {
         sp.visible = lampOn && haloOpacity > 0.02;
-      }
-    }
-    if (this.firefliesPoints) {
-      const showFireflies = !this.firefliesLiteHidden && !this.isRaining && nightLampIntensity > 1.5;
-      this.firefliesPoints.visible = showFireflies;
-      if (showFireflies) {
-        const mat = this.firefliesPoints.material as THREE.PointsMaterial;
-        mat.opacity = Math.min(0.82, (nightLampIntensity / 8.5) * 0.85);
       }
     }
   }

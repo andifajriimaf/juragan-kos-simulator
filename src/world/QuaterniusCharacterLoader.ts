@@ -839,19 +839,19 @@ class QuaterniusCharacterManager {
         if (visible && !umbrellaGroup) {
           umbrellaGroup = new THREE.Group();
           const pole = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.014, 0.014, 0.85, 6),
+            new THREE.CylinderGeometry(0.014, 0.014, 0.62, 6),
             new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
           );
-          pole.position.y = 0.42;
+          pole.position.y = 0.31;
           umbrellaGroup.add(pole);
           umbrellaCanopyMat = new THREE.MeshStandardMaterial({ color: canopyHex, roughness: 0.55 });
           const canopy = new THREE.Mesh(
             new THREE.SphereGeometry(0.44, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45),
             umbrellaCanopyMat
           );
-          canopy.position.y = 0.72;
+          canopy.position.y = 0.48;
           umbrellaGroup.add(canopy);
-          umbrellaGroup.position.set(-0.22, 0.92, 0.22);
+          umbrellaGroup.position.set(-0.22, 0.84, 0.22);
           umbrellaGroup.rotation.z = -0.08;
           root.add(umbrellaGroup);
         }
@@ -1003,7 +1003,7 @@ class QuaterniusCharacterManager {
           bHandR.updateWorldMatrix(true, false);
           bHandR.getWorldPosition(_vA);
           root.worldToLocal(_vA);
-          umbrellaGroup.position.set(_vA.x, _vA.y - 0.02, _vA.z + 0.04);
+          umbrellaGroup.position.set(_vA.x, _vA.y - 0.14, _vA.z + 0.04);
         }
       },
     };
@@ -1684,8 +1684,8 @@ class QuaterniusCharacterManager {
         );
         handle.position.y = -0.02;
         ug.add(handle);
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.85, 8), poleMat);
-        pole.position.y = 0.42;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.66, 8), poleMat);
+        pole.position.y = 0.33;
         ug.add(pole);
         umbrellaCanopyMat = new THREE.MeshStandardMaterial({
           color: canopyHex,
@@ -1696,11 +1696,11 @@ class QuaterniusCharacterManager {
           new THREE.SphereGeometry(0.46, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45),
           umbrellaCanopyMat
         );
-        canopy.position.y = 0.52;
+        canopy.position.y = 0.36;
         canopy.castShadow = true;
         ug.add(canopy);
         const tip = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.08, 8), poleMat);
-        tip.position.y = 1.02;
+        tip.position.y = 0.74;
         ug.add(tip);
         ug.visible = false;
         root.add(ug);
@@ -2015,9 +2015,9 @@ class QuaterniusCharacterManager {
             handR.getWorldPosition(tmpHandPos);
             root.worldToLocal(tmpHandPos);
             // Offset +0.095 forward from wrist joint straight into the center of the palm!
-            umbrellaGroup.position.set(tmpHandPos.x + 0.01, tmpHandPos.y - 0.01, tmpHandPos.z + 0.095);
+            umbrellaGroup.position.set(tmpHandPos.x + 0.01, tmpHandPos.y - 0.12, tmpHandPos.z + 0.095);
           } else {
-            umbrellaGroup.position.set(-0.18, 1.16, 0.31);
+            umbrellaGroup.position.set(-0.18, 1.04, 0.31);
           }
           // Tilt canopy slightly inward (+Z roll) so it centers right above the character's head
           umbrellaGroup.rotation.set(-0.04, 0, 0.14);
