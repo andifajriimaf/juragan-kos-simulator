@@ -662,6 +662,66 @@ const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: string; obj
       'Namamu mulai disebut di rapat kecamatan. Jaga warisan kos ini tetap hangat, atau kejar ekspansi berikutnya menuju Level 31-100.',
     objective: 'Capai omset Rp 55 juta & Rating 4.8',
   },
+  31: {
+    title: 'Kos Mulai Dikenal Se-Kota',
+    narrative:
+      'Antrean pencari kos makin panjang setelah kolam koi viral. Warga kota mulai membandingkan kosmu dengan kos besar di pusat kota.',
+    objective: 'Isi 12 kamar & sapa 20 warga',
+  },
+  32: {
+    title: 'Tawaran Kerja Sama Katering Kampus',
+    narrative:
+      'Katering kampus menawarkan kerja sama penyediaan makan anak kos. Keputusanmu menentukan pemasukan Warung jangka panjang.',
+    objective: 'Layani 45 pelanggan Warung/Laundry',
+  },
+  33: {
+    title: 'Musim Liburan & Kos Sepi',
+    narrative:
+      'Libur semester bikin sebagian anak kos pulang kampung. Kamu harus jaga kas tetap sehat dan kamar tidak kosong terlalu lama.',
+    objective: 'Pertahankan 8 penghuni & omset Rp 60 juta',
+  },
+  34: {
+    title: 'Renovasi Besar: Fasad & Papan Nama Baru',
+    narrative:
+      'Pak RT menyarankan renovasi fasad depan biar kos makin terlihat megah dari jalan raya. Warga ikut menilai hasilnya.',
+    objective: 'Pasang fasad mewah & capai Rating 4.8',
+  },
+  35: {
+    title: 'Anak Kos Minta Fasilitas Gym Kecil',
+    narrative:
+      'Penghuni yang rajin olahraga minta area gym sederhana di halaman. Bisa jadi daya tarik baru buat pencari kos.',
+    objective: 'Bangun dekor halaman & isi 13 kamar',
+  },
+  36: {
+    title: 'Banjir Musim Hujan & Saluran Air',
+    narrative:
+      'Hujan deras kembali datang. Saluran air & talang kos perlu dirawat sebelum ada yang bocor dan mengeluh.',
+    objective: 'Selesaikan 8 perbaikan & jaga kepuasan penghuni',
+  },
+  37: {
+    title: 'Kos Seberang Buka Cabang Baru',
+    narrative:
+      'Kos Melati membuka cabang di sisi lain jalan. Persaingan makin ketat — kamu harus pertahankan pelayanan & harga.',
+    objective: 'Pertahankan Rating 4.6 & 10 penghuni',
+  },
+  38: {
+    title: 'Pak RT Pensiun & Pengurus Baru',
+    narrative:
+      'Pak RT Hendra mulai pensiun dan pengurus baru RT 04 akan menilai kosmu. Jaga hubungan baik warga & kebersihan lingkungan.',
+    objective: 'Selesaikan 4 kegiatan warga & jaga reputasi',
+  },
+  39: {
+    title: 'Lomba Kos Terbaik Tingkat Kota',
+    narrative:
+      'Kosmu masuk nominasi lomba kos terbaik tingkat kota! Juri akan melihat fasilitas, kebersihan, dan kenyamanan penghuni.',
+    objective: 'Bersihkan semua sampah & capai Rating 4.8',
+  },
+  40: {
+    title: 'Juragan Properti Sejati',
+    narrative:
+      'Dari kos kumuh warisan, kosmu kini jadi rujukan se-kota. Kamu bisa terus ekspansi, atau jaga warisan ini tetap hangat menuju Level 41-100.',
+    objective: 'Capai omset Rp 70 juta & Rating 4.9',
+  },
 };
 
 function buildMasterLevel(level: number): StoryChapter {

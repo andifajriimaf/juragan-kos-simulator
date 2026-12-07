@@ -178,6 +178,20 @@ export function runSelfTests(): SelfTestResult[] {
   );
 
   check(
+    'Level 31 & 40 punya cerita khusus',
+    () => {
+      const l31 = chapter(31);
+      const l40 = chapter(40);
+      return (
+        l31.title.includes('Se-Kota') &&
+        l40.title.includes('Juragan Properti Sejati') &&
+        !l40.narrative.includes('Terus kembangkan kerajaan kosanmu')
+      );
+    },
+    'Level 31 & 40 harus memakai EARLY_MASTER_BEATS'
+  );
+
+  check(
     'Koleksi ending mencatat ending sekali saja',
     () => {
       const st = baseState();
