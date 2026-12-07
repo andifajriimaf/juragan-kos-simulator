@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { pickDynamicTenantGlb } from './tenantModels';
+export { pickDynamicTenantGlb };
 import {
   FurnitureType,
   GameState,
@@ -9,40 +11,6 @@ import {
 } from '../types';
 import { EXTERIOR_PAINT_CATALOG, getWallPaint, KOS_THEME_CATALOG } from '../data';
 
-const SMOOTH_FEMALE_GLBS = [
-  './models/sari.glb',
-  './models/smooth/gadis-hijab.glb',
-  './models/smooth/karyawati.glb',
-  './models/smooth/kreator.glb',
-];
-const SMOOTH_MALE_GLBS = [
-  './models/smooth/mahasiswa.glb',
-  './models/smooth/karyawan.glb',
-  './models/smooth/gamer.glb',
-  './models/smooth/atlet.glb',
-  './models/smooth/gitaris.glb',
-  './models/smooth/pekerja.glb',
-];
-
-export function pickDynamicTenantGlb(
-  name: string,
-  female: boolean,
-  archetype?: string
-): { url: string; height: number } {
-  if (female) {
-    if (archetype === 'kreator') return { url: './models/smooth/kreator.glb', height: 1.63 };
-    if (archetype === 'karyawan') return { url: './models/smooth/karyawati.glb', height: 1.62 };
-    let h = 0;
-    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-    return { url: SMOOTH_FEMALE_GLBS[h % SMOOTH_FEMALE_GLBS.length], height: 1.62 };
-  }
-  if (archetype === 'gamer') return { url: './models/smooth/gamer.glb', height: 1.68 };
-  if (archetype === 'mahasiswa') return { url: './models/smooth/mahasiswa.glb', height: 1.69 };
-  if (archetype === 'karyawan') return { url: './models/smooth/karyawan.glb', height: 1.7 };
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  return { url: SMOOTH_MALE_GLBS[h % SMOOTH_MALE_GLBS.length], height: 1.69 };
-}
 import {
   makeAsphaltBumpTexture,
   makeAsphaltTexture,
@@ -1124,15 +1092,18 @@ export class KosWorld {
     if (useBump && !this.sharedBumpMap) {
       this.sharedBumpMap = makeBumpTexture(4, 4, 24);
     }
-    return new THREE.MeshStandardMaterial({
+    const params: THREE.MeshStandardMaterialParameters = {
       color,
-      map,
-      bumpMap: useBump ? this.sharedBumpMap! : undefined,
-      bumpScale: useBump ? 0.025 : 0,
       roughness,
       metalness: 0.04,
       flatShading: false,
-    });
+    };
+    if (map) params.map = map;
+    if (useBump && this.sharedBumpMap) {
+      params.bumpMap = this.sharedBumpMap;
+      params.bumpScale = 0.025;
+    }
+    return new THREE.MeshStandardMaterial(params);
   }
 
   /** Disables shadow casting on small static decor meshes for mobile/tablet GPUs (characters keep their shadows). */
@@ -8070,7 +8041,9 @@ export class KosWorld {
       { name: 'Nadia', role: 'Mahasiswi Sekitar', gender: 'female', shirt: 0xf59e0b, x: -6, laneZ: 16.47, dir: 1, speed: 1.35, glb: './models/smooth/gadis-hijab.glb', glbHeight: 1.62 },
       { name: 'Mas Raka', role: 'Karyawan Kantor', gender: 'male', shirt: 0x10b981, x: 12, laneZ: 16.47, dir: -1, speed: 1.3, glb: './models/smooth/karyawan.glb', glbHeight: 1.7 },
     ];
-    walkerSpecs.forEach((w, idx) => {
+    // Pedestrians are decoration: let the core scene become playable before
+    // fetching their heavy GLB models.
+    window.setTimeout(() => walkerSpecs.forEach((w, idx) => {
       quaterniusChars
         .createAsync({
           gender: w.gender,
@@ -8112,7 +8085,7 @@ export class KosWorld {
           });
         })
         .catch(() => {});
-    });
+    }), 2500);
   }
 
   /** Zero-allocation combined collider fill for PlayerControls.update() (avoids per-frame array/object GC churn). */

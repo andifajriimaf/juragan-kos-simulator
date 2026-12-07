@@ -88,6 +88,11 @@ const MODEL_PATHS: Record<ModelKey, string> = {
 
 const ANIMATIONS_PATH = './models/chars/Modular_Animations.fbx';
 
+// Respect the OS "reduce motion" setting for decorative 3D motion (idle sway, head wander).
+const PREFERS_REDUCED_MOTION =
+  typeof window !== 'undefined' &&
+  (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
@@ -1707,7 +1712,7 @@ class QuaterniusCharacterManager {
         // Living idle: slow weight shift, breathing and head glances make characters feel alive.
         lifeClock += clampedDt;
         const idleWeightBase = (1 - walkBlend) * (1 - sitBlend);
-        if (idleWeightBase > 0.01) {
+        if (!PREFERS_REDUCED_MOTION && idleWeightBase > 0.01) {
           const sway = Math.sin(lifeClock * 1.05) * 0.028 * idleWeightBase;
           rotateBonesAroundCharAxis('Torso', 0, 0, 1, sway);
           rotateBonesAroundCharAxis('Hips', 0, 0, 1, -sway * 0.6);
@@ -1718,7 +1723,9 @@ class QuaterniusCharacterManager {
           rotateBonesAroundCharX('Torso', 0.055 * walkBlend);
         }
         // Head look-at, clamped, with a lazy wander when there is nothing to look at.
-        let targetYaw = Math.sin(lifeClock * 0.37) * 0.18 + Math.sin(lifeClock * 0.83) * 0.08;
+        let targetYaw = PREFERS_REDUCED_MOTION
+          ? 0
+          : Math.sin(lifeClock * 0.37) * 0.18 + Math.sin(lifeClock * 0.83) * 0.08;
         if (lookTarget) {
           root.getWorldPosition(_lookVec);
           const ldx = lookTarget.x - _lookVec.x;
