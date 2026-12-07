@@ -1,5 +1,5 @@
 import type { GameState } from './types';
-import { ensureStoryProgress, getEndingSummary, recordEndingIfNeeded, STORY_CHAPTERS } from './story';
+import { ACHIEVEMENTS, ensureStoryProgress, getEndingSummary, recordEndingIfNeeded, STORY_CHAPTERS } from './story';
 import { ECONOMY_CONFIG, getRatingTierInfo } from './economyConfig';
 
 export interface SelfTestResult {
@@ -179,6 +179,19 @@ export function runSelfTests(): SelfTestResult[] {
       return first === 'bangkrut' && second === null && (st.story?.seenEndings?.length ?? 0) === 1;
     },
     'recordEndingIfNeeded harus mencatat sekali & idempoten'
+  );
+
+  check(
+    'Achievement ending terbuka dari koleksi ending',
+    () => {
+      const st = baseState();
+      ensureStoryProgress(st).seenEndings = ['emas'];
+      const first = ACHIEVEMENTS.find((a) => a.id === 'ending_first');
+      const gold = ACHIEVEMENTS.find((a) => a.id === 'ending_gold');
+      const sahabat = ACHIEVEMENTS.find((a) => a.id === 'ending_sahabat');
+      return Boolean(first?.isUnlocked(st) && gold?.isUnlocked(st) && !sahabat?.isUnlocked(st));
+    },
+    'achievement ending_first & ending_gold terbuka, ending_sahabat belum'
   );
 
   return results;

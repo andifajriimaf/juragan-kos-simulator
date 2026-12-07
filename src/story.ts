@@ -1381,6 +1381,30 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     rewardRating: 0.25,
     isUnlocked: (st) => getCurrentPlayerLevel(st) >= 50,
   },
+  {
+    id: 'ending_first',
+    title: 'Penutup Cerita Pertama',
+    desc: 'Capai ending pertamamu dan simpan di Koleksi Ending (HP → Rival & Pencapaian).',
+    rewardMoney: 250_000,
+    rewardRating: 0.1,
+    isUnlocked: (st) => (st.story?.seenEndings?.length ?? 0) >= 1,
+  },
+  {
+    id: 'ending_gold',
+    title: 'Ending Emas Juragan Panutan',
+    desc: 'Capai Ending Emas: reputasi ≥75 & 3 cerita pribadi selesai.',
+    rewardMoney: 500_000,
+    rewardRating: 0.15,
+    isUnlocked: (st) => Boolean(st.story?.seenEndings?.includes('emas')),
+  },
+  {
+    id: 'ending_sahabat',
+    title: 'Ending Sahabat Keluarga Besar Kos',
+    desc: 'Capai Ending Sahabat: semua 5 arc & 8 cerita pribadi tuntas.',
+    rewardMoney: 600_000,
+    rewardRating: 0.2,
+    isUnlocked: (st) => Boolean(st.story?.seenEndings?.includes('sahabat')),
+  },
 ];
 
 export function getRivalStats(state: GameState) {
