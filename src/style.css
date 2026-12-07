@@ -497,70 +497,74 @@ html, body {
   }
 }
 
-/* Game Title Screen Overlay (Live 3D Kosan Showcase Behind!) */
+/* Game Title Screen Overlay — Opsi A: Split Kiri Sinematik (Live 3D Kosan Showcase on Right!) */
 #start-overlay {
   position: fixed;
   inset: 0;
-  background:
-    radial-gradient(ellipse at 50% 42%, rgba(15, 23, 42, 0.04) 0%, rgba(15, 23, 42, 0.48) 100%),
-    linear-gradient(180deg, rgba(15, 23, 42, 0.36) 0%, rgba(15, 23, 42, 0.04) 38%, rgba(15, 23, 42, 0.62) 100%);
+  background: linear-gradient(
+    90deg,
+    rgba(15, 23, 42, 0.88) 0%,
+    rgba(15, 23, 42, 0.66) 34%,
+    rgba(15, 23, 42, 0.18) 58%,
+    rgba(15, 23, 42, 0) 78%
+  );
   display: flex;
   align-items: stretch;
-  justify-content: center;
-  padding: max(22px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
+  justify-content: flex-start;
+  padding: max(22px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(30px, env(safe-area-inset-left));
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   z-index: 50;
 }
 
 .title-stage {
-  width: 100%;
-  max-width: 540px;
+  width: min(390px, 46%);
+  min-width: 280px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  align-items: center;
-  text-align: center;
+  align-items: flex-start;
+  text-align: left;
+  gap: 14px;
 }
 
 .title-hero {
-  margin-top: 1.5vh;
-  padding: 12px 24px 16px;
-  border-radius: 22px;
-  background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.52) 0%, rgba(15, 23, 42, 0.24) 65%, transparent 100%);
+  margin-top: 1vh;
+  padding: 4px 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
 }
 
 .title-eyebrow {
   display: inline-flex;
   align-items: center;
-  padding: 5px 14px;
+  padding: 5px 13px;
   border-radius: 999px;
-  background: rgba(254, 243, 199, 0.92);
+  background: rgba(254, 243, 199, 0.94);
   color: #9a3412;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 900;
   letter-spacing: 0.14em;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
-  border: 1.5px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
 }
 
 .title-logo {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 2px 0 0;
   line-height: 1;
 }
 
 .title-logo-main {
-  font-size: clamp(36px, 7.5vw, 56px);
+  font-size: clamp(32px, 5.2vw, 54px);
   font-weight: 900;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
+  line-height: 1.02;
   color: #fffbeb;
   text-shadow:
     -1.5px -1.5px 0 #7c2d12,
@@ -569,31 +573,30 @@ html, body {
      1.5px  1.5px 0 #7c2d12,
     0 3px 0 #c2410c,
     0 6px 0 #7c2d12,
-    0 12px 26px rgba(0, 0, 0, 0.55);
+    0 12px 26px rgba(0, 0, 0, 0.58);
 }
 
 .title-logo-sub {
   display: inline-block;
-  margin-top: 2px;
-  padding: 4px 16px;
+  padding: 4px 15px;
   border-radius: 999px;
   background: linear-gradient(135deg, #f59e0b, #ea580c);
   color: #ffffff;
-  font-size: clamp(12px, 2.2vw, 15px);
+  font-size: clamp(11px, 1.6vw, 14px);
   font-weight: 900;
   letter-spacing: 0.22em;
-  box-shadow: 0 6px 16px rgba(124, 45, 18, 0.45);
-  border: 1.5px solid rgba(255, 251, 235, 0.65);
+  box-shadow: 0 6px 16px rgba(124, 45, 18, 0.48);
+  border: 1.5px solid rgba(255, 251, 235, 0.72);
 }
 
 .title-tagline {
-  max-width: 420px;
-  font-size: 13.5px;
+  max-width: 340px;
+  font-size: 13px;
   font-weight: 600;
   color: #fef3c7;
   line-height: 1.45;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72);
-  margin: 4px 0 0;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.78);
+  margin: 2px 0 0;
 }
 
 .title-menu {
@@ -601,38 +604,52 @@ html, body {
   max-width: 340px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-bottom: 1.5vh;
+  align-items: stretch;
+  gap: 9px;
+  margin-bottom: 1vh;
 }
 
 .title-save-pill {
-  align-self: center;
-  padding: 6px 14px;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.64);
+  background: rgba(15, 23, 42, 0.76);
   backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.24);
+  border: 1px solid rgba(251, 191, 36, 0.48);
   color: #fef3c7;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
+}
+
+.title-save-pill::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #facc15;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.8);
+  flex-shrink: 0;
 }
 
 .title-btn-play {
   width: 100%;
-  padding: 15px 22px;
-  border-radius: 16px;
+  padding: 14px 20px;
+  border-radius: 15px;
   border: 2px solid #fed7aa;
   background: linear-gradient(180deg, #fb923c 0%, #ea580c 55%, #c2410c 100%);
   color: #ffffff;
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 900;
   letter-spacing: 0.04em;
   cursor: pointer;
   box-shadow:
     0 5px 0 #7c2d12,
-    0 12px 28px rgba(0, 0, 0, 0.42);
+    0 12px 26px rgba(0, 0, 0, 0.45);
   transition: transform 0.12s ease, filter 0.15s ease;
 }
 
@@ -657,8 +674,8 @@ html, body {
 .title-btn-test,
 .title-btn-reset {
   flex: 1;
-  padding: 11px 14px;
-  border-radius: 13px;
+  padding: 10px 12px;
+  border-radius: 12px;
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
@@ -671,7 +688,7 @@ html, body {
   border: 1.5px solid #bbf7d0;
   box-shadow:
     0 4px 0 #14532d,
-    0 8px 18px rgba(0, 0, 0, 0.32);
+    0 8px 18px rgba(0, 0, 0, 0.34);
 }
 
 .title-btn-test:hover {
@@ -680,13 +697,13 @@ html, body {
 }
 
 .title-btn-reset {
-  background: rgba(255, 251, 235, 0.9);
+  background: rgba(255, 251, 235, 0.94);
   backdrop-filter: blur(8px);
   color: #44403c;
-  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
   box-shadow:
     0 4px 0 rgba(68, 64, 60, 0.45),
-    0 8px 18px rgba(0, 0, 0, 0.25);
+    0 8px 18px rgba(0, 0, 0, 0.28);
 }
 
 .title-btn-reset:hover {
@@ -704,22 +721,111 @@ body.on-title-screen #desktop-hints {
 }
 
 @media (max-height: 500px) {
+  #start-overlay {
+    padding: max(12px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+  }
+  .title-stage {
+    width: min(320px, 44%);
+    min-width: 245px;
+    gap: 8px;
+  }
   .title-hero {
     margin-top: 0;
-    gap: 4px;
+    gap: 5px;
+  }
+  .title-eyebrow {
+    padding: 3px 10px;
+    font-size: 9.5px;
+  }
+  .title-logo-main {
+    font-size: clamp(26px, 4.8vw, 38px);
+  }
+  .title-logo-sub {
+    padding: 3px 12px;
+    font-size: 10.5px;
   }
   .title-tagline {
-    display: none;
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .title-menu {
+    gap: 7px;
+    margin-bottom: 0;
+  }
+  .title-save-pill {
+    padding: 4px 10px;
+    font-size: 11px;
   }
   .title-btn-play {
-    padding: 11px 18px;
-    font-size: 15px;
+    padding: 11px 16px;
+    font-size: 14.5px;
   }
   .title-btn-test,
   .title-btn-reset {
-    padding: 9px 12px;
+    padding: 8px 10px;
     font-size: 12px;
   }
+}
+
+@media (max-width: 640px) and (orientation: portrait) {
+  body:not(.auto-landscape-rotated) #start-overlay {
+    background: linear-gradient(
+      180deg,
+      rgba(15, 23, 42, 0.72) 0%,
+      rgba(15, 23, 42, 0.14) 42%,
+      rgba(15, 23, 42, 0.84) 100%
+    );
+    padding: max(22px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  }
+  body:not(.auto-landscape-rotated) .title-stage {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+body.auto-landscape-rotated #start-overlay {
+  padding: 12px 18px 12px max(24px, env(safe-area-inset-top));
+}
+body.auto-landscape-rotated .title-stage {
+  width: min(310px, 44%);
+  min-width: 240px;
+  gap: 8px;
+}
+body.auto-landscape-rotated .title-hero {
+  margin-top: 0;
+  gap: 4px;
+}
+body.auto-landscape-rotated .title-eyebrow {
+  padding: 3px 10px;
+  font-size: 9px;
+}
+body.auto-landscape-rotated .title-logo-main {
+  font-size: 30px;
+}
+body.auto-landscape-rotated .title-logo-sub {
+  padding: 3px 11px;
+  font-size: 10px;
+}
+body.auto-landscape-rotated .title-tagline {
+  font-size: 11px;
+  line-height: 1.3;
+}
+body.auto-landscape-rotated .title-menu {
+  gap: 6px;
+  margin-bottom: 0;
+}
+body.auto-landscape-rotated .title-save-pill {
+  padding: 4px 10px;
+  font-size: 10.5px;
+}
+body.auto-landscape-rotated .title-btn-play {
+  padding: 10px 14px;
+  font-size: 14px;
+}
+body.auto-landscape-rotated .title-btn-test,
+body.auto-landscape-rotated .title-btn-reset {
+  padding: 8px 10px;
+  font-size: 11.5px;
 }
 
 .btn-primary {
