@@ -24,6 +24,7 @@ import { decodeSaveCode, encodeSaveCode, isValidSaveState } from './game/saveCod
 import { getWarungOrderSpec } from './game/warungOrders';
 import { createRandomComplaintForRoom } from './game/complaints';
 import { applySatisfactionChange, shouldWarnMoveOut } from './game/tenantRules';
+import { describeJuraganLevel } from './game/progression';
 import {
   computeRoomRent,
   evaluateTenantRoomMatch,
@@ -88,21 +89,7 @@ const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 const APP_VERSION = '0.2.0';
 
 function getJuraganLevel(state: GameState): { level: number; title: string; nextHint: string } {
-  const active = getActiveChapter(state);
-  const level = getCurrentPlayerLevel(state);
-  if (!active) {
-    return {
-      level: MAX_STORY_LEVEL,
-      title: 'Legenda Abadi Juragan Kos',
-      nextHint: `Maksimal! Semua ${MAX_STORY_LEVEL} Level tuntas!`,
-    };
-  }
-  const cleanTitle = active.title.replace(/^Level \d+:\s*/, '');
-  return {
-    level,
-    title: cleanTitle,
-    nextHint: active.objectiveLabel,
-  };
+  return describeJuraganLevel(getActiveChapter(state), getCurrentPlayerLevel(state), MAX_STORY_LEVEL);
 }
 
 class JuraganKosGame {
