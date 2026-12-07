@@ -21,6 +21,7 @@ import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrat
 import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
 import { backupCurrentSave, SAVE_BACKUP_KEYS } from './game/saveBackup';
 import { decodeSaveCode, encodeSaveCode, isValidSaveState } from './game/saveCode';
+import { getWarungOrderSpec } from './game/warungOrders';
 import {
   computeRoomRent,
   evaluateTenantRoomMatch,
@@ -5665,39 +5666,6 @@ class JuraganKosGame {
     // Warung Tenda is now operated by NPC Bu Dewi across the street.
   }
 
-  private getWarungOrderSpec(itemName: string): {
-    mainId: 'ayam' | 'lele' | 'sate_usus' | 'sate_kulit';
-    mainLabel: string;
-    isGrill: boolean;
-    drinkId: 'es_teh' | 'kopi' | 'susu';
-    drinkLabel: string;
-  } {
-    const mainId: 'ayam' | 'lele' | 'sate_usus' | 'sate_kulit' = /Pecel Ayam/i.test(itemName)
-      ? 'ayam'
-      : /Pecel Lele/i.test(itemName)
-        ? 'lele'
-        : /Sate Usus/i.test(itemName)
-          ? 'sate_usus'
-          : 'sate_kulit';
-    const mainLabel =
-      mainId === 'ayam'
-        ? '🍗 Pecel Ayam'
-        : mainId === 'lele'
-          ? '🐟 Pecel Lele'
-          : mainId === 'sate_usus'
-            ? '🍢 Sate Usus'
-            : '🍢 Sate Kulit Ayam';
-    const isGrill = mainId === 'sate_usus' || mainId === 'sate_kulit';
-    const drinkId: 'es_teh' | 'kopi' | 'susu' = /Kopi/i.test(itemName)
-      ? 'kopi'
-      : /Susu/i.test(itemName)
-        ? 'susu'
-        : 'es_teh';
-    const drinkLabel =
-      drinkId === 'kopi' ? '☕ Kopi' : drinkId === 'susu' ? '🥛 Susu' : '🧊 Es Teh Manis';
-    return { mainId, mainLabel, isGrill, drinkId, drinkLabel };
-  }
-
   private spawnWarungCustomer() {
     const w = this.ensureWarung();
     if (w.customers.length >= 3) return;
@@ -5753,7 +5721,7 @@ class JuraganKosGame {
       return;
     }
 
-    const spec = this.getWarungOrderSpec(cust.itemName);
+    const spec = getWarungOrderSpec(cust.itemName);
     let cookState: 'raw' | 'cooking' | 'done' | 'burnt' = 'raw';
     let cookPct = 0; // 0..100; Golden perfect zone = 68..90!
     let flipped = false;
