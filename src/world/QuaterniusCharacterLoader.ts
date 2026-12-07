@@ -548,10 +548,23 @@ class QuaterniusCharacterManager {
     };
 
     const mixer = new THREE.AnimationMixer(cloned);
-    const explicitIdle = bundle.clips.find((c) => /^idle/i.test(c.name)) ?? null;
-    const clipWalk = bundle.clips.find((c) => /walk/i.test(c.name)) ?? null;
+    // Keep only tracks whose target bone exists on this skeleton: unmatched tracks spam
+    // "No target node found" and leave parts of the body unanimated.
+    const boneNames = new Set<string>();
+    cloned.traverse((o) => boneNames.add(o.name));
+    const clips = bundle.clips.map((clip) => {
+      const copy = clip.clone();
+      copy.tracks = copy.tracks.filter((t) => {
+        const dot = t.name.lastIndexOf('.');
+        const node = dot > 0 ? t.name.slice(0, dot) : t.name;
+        return boneNames.has(node);
+      });
+      return copy;
+    });
+    const explicitIdle = clips.find((c) => /^idle/i.test(c.name)) ?? null;
+    const clipWalk = clips.find((c) => /walk/i.test(c.name)) ?? null;
     const explicitSpecial =
-      bundle.clips.find((c) => /wave|lookphone|lookaround|talk|greet/i.test(c.name)) ?? null;
+      clips.find((c) => /wave|lookphone|lookaround|talk|greet/i.test(c.name)) ?? null;
 
     const actIdle = explicitIdle ? mixer.clipAction(explicitIdle) : null;
     const actWalk = clipWalk ? mixer.clipAction(clipWalk) : null;
@@ -636,6 +649,7 @@ class QuaterniusCharacterManager {
     let lastPosX = root.position.x;
     let lastPosZ = root.position.z;
     let hasLastPos = false;
+    let walkTimeScale = 1;
     let umbrellaGroup: THREE.Group | null = null;
     let umbrellaCanopyMat: THREE.MeshStandardMaterial | null = null;
     if (actIdle && explicitIdle && explicitIdle.duration > 0.1) {
@@ -645,7 +659,8 @@ class QuaterniusCharacterManager {
 
     const applyWalkState = (w: boolean) => {
       if (actIdle) {
-        switchAction(w ? actWalk : actIdle, 0.2);
+        // Never fade to nothing when a walk clip is missing: stay in Idle instead of T-pose.
+        switchAction(w && actWalk ? actWalk : actIdle, 0.2);
       } else if (actWalk) {
         if (w) {
           actWalk.reset().setEffectiveWeight(1).play();
@@ -705,6 +720,8 @@ class QuaterniusCharacterManager {
       },
       setBuildAndHeight(_bodyBuild: number, _heightRatio: number) {},
       playGesture(_gesture: CharacterGesture, duration = 1.6) {
+        // While walking, keep the locomotion clip: swapping it for a gesture makes the feet slide.
+        if (walking) return;
         gestureTimer = duration;
         if (actSpecial) switchAction(actSpecial, 0.16);
       },
@@ -727,7 +744,8 @@ class QuaterniusCharacterManager {
             const speed = moved / safeDt;
             if (speed > 0.12) {
               const targetTs = Math.max(0.72, Math.min(1.65, speed / 1.48));
-              actWalk.setEffectiveTimeScale(targetTs);
+              walkTimeScale += (targetTs - walkTimeScale) * Math.min(1, safeDt * 8);
+              actWalk.setEffectiveTimeScale(walkTimeScale);
             }
           }
           lastPosX = root.position.x;
@@ -1333,23 +1351,34 @@ class QuaterniusCharacterManager {
     const mixer = new THREE.AnimationMixer(cloned);
     // Prefer native embedded clips (Smooth_Female_*.fbx has its own Idle/Walk/Sitting), falling back to shared Modular_Animations
     const sourceClips = source.animations || [];
+    // Shared FBX clips target a different skeleton: drop tracks for bones this model doesn't have.
+    const shareBoneNames = new Set<string>();
+    cloned.traverse((o) => shareBoneNames.add(o.name));
+    const sharedClips = clips.map((clip) => {
+      const copy = clip.clone();
+      copy.tracks = copy.tracks.filter((t) => {
+        const dot = t.name.lastIndexOf('.');
+        return shareBoneNames.has(dot > 0 ? t.name.slice(0, dot) : t.name);
+      });
+      return copy;
+    });
     const preferNative = sourceClips.length >= 2;
     const idleClip = preferNative
-      ? sourceClips.find((c) => /idle/i.test(c.name)) || clips.find((c) => c.name.endsWith('|Idle_Neutral')) || clips[0] || null
-      : clips.find((c) => c.name.endsWith('|Idle_Neutral')) ||
-        clips.find((c) => c.name.endsWith('|Idle')) ||
+      ? sourceClips.find((c) => /idle/i.test(c.name)) || sharedClips.find((c) => c.name.endsWith('|Idle_Neutral')) || sharedClips[0] || null
+      : sharedClips.find((c) => c.name.endsWith('|Idle_Neutral')) ||
+        sharedClips.find((c) => c.name.endsWith('|Idle')) ||
         sourceClips.find((c) => /idle/i.test(c.name)) ||
-        clips[0] ||
+        sharedClips[0] ||
         null;
     const walkClip = preferNative
       ? sourceClips.find((c) => /walk/i.test(c.name)) || sourceClips.find((c) => /run/i.test(c.name)) || idleClip
-      : clips.find((c) => c.name.endsWith('|Walk')) ||
+      : sharedClips.find((c) => c.name.endsWith('|Walk')) ||
         sourceClips.find((c) => /walk/i.test(c.name)) ||
-        clips.find((c) => c.name.endsWith('|Run')) ||
+        sharedClips.find((c) => c.name.endsWith('|Run')) ||
         idleClip;
     const sitClip =
       sourceClips.find((c) => /sit/i.test(c.name)) ||
-      clips.find((c) => /sit/i.test(c.name)) ||
+      sharedClips.find((c) => /sit/i.test(c.name)) ||
       null;
 
     const idleAction = idleClip ? mixer.clipAction(idleClip) : null;
@@ -1426,6 +1455,10 @@ class QuaterniusCharacterManager {
     let walkBlend = 0;
     let sitBlend = 0;
     let carryBlend = 0;
+    let walkTimeScale = 1.12;
+    let lastPosX = 0;
+    let lastPosZ = 0;
+    let hasLastPos = false;
     let carrying = false;
     let umbrellaVisible = false;
     let umbrellaGroup: THREE.Group | null = null;
@@ -1614,6 +1647,24 @@ class QuaterniusCharacterManager {
         const targetSit = inst.isSitting ? 1 : 0;
         sitBlend += (targetSit - sitBlend) * Math.min(1, clampedDt * 6.5);
         carryBlend += ((carrying && !inst.isSitting ? 1 : 0) - carryBlend) * Math.min(1, clampedDt * 9.5);
+
+        // Match the walk cycle to real world displacement so feet plant instead of sliding.
+        if (walkAction && walkBlend > 0.01) {
+          if (hasLastPos) {
+            const moved = Math.hypot(root.position.x - lastPosX, root.position.z - lastPosZ);
+            const speed = moved / Math.max(0.001, clampedDt);
+            if (speed > 0.05) {
+              const targetTs = Math.max(0.75, Math.min(1.6, speed / 1.35));
+              walkTimeScale += (targetTs - walkTimeScale) * Math.min(1, clampedDt * 8);
+            }
+          }
+          lastPosX = root.position.x;
+          lastPosZ = root.position.z;
+          hasLastPos = true;
+          walkAction.setEffectiveTimeScale(walkTimeScale);
+        } else {
+          hasLastPos = false;
+        }
 
         if (sitAction) {
           sitAction.setEffectiveWeight(sitBlend);
