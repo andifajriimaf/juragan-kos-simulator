@@ -8989,7 +8989,12 @@ class JuraganKosGame {
     }
     const newAlumnus = syncAlumni(this.state);
     if (newAlumnus) {
-      this.toast(`🎓 ${newAlumnus.name} (Kamar ${newAlumnus.roomId}) pindah & tercatat sebagai alumni kos.`, 'ok');
+      // Alumni yang baik merekomendasikan kos ke teman/kantornya: bonus reputasi kecil
+      this.clampRating(0.05, 'satisfaction');
+      this.toast(
+        `🎓 ${newAlumnus.name} (Kamar ${newAlumnus.roomId}) pindah, tercatat sebagai alumni & merekomendasikan kos ke temannya (+0,05★).`,
+        'ok'
+      );
     }
     this.ensureRoomsAligned();
     this.world.syncState(this.state);
