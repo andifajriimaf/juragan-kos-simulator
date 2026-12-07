@@ -155,7 +155,10 @@ class JuraganKosGame {
   private elEnergyFill = document.getElementById('hud-energy-fill');
   private elPhoneUnreadBadge = document.getElementById('phone-unread-badge');
   private elHudObjective = document.getElementById('hud-objective');
+  private elHudAlerts = document.getElementById('hud-alerts');
   private elSleepBtn = document.getElementById('btn-sleep');
+  private elSleepFade = document.getElementById('sleep-fade-overlay');
+  private elSleepFadeLabel = document.getElementById('sleep-fade-label');
 
   // Cached HUD values & reusable buffers to eliminate per-frame DOM thrashing & GC churn
   private hudCache = {
@@ -167,6 +170,7 @@ class JuraganKosGame {
     energy: -1,
     notif: -1,
     obj: '',
+    alertsKey: '',
     chapReady: false,
     sleepRemind: false,
   };
@@ -3830,7 +3834,17 @@ class JuraganKosGame {
 
     this.state.rooms.forEach((r, rIdx) => {
       const baseRent = computeRoomRent(r.furniture, r.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
-      const rent = Math.round((baseRent * tierInfo.rentMultiplier * (1 + markupPct / 100)) / 5_000) * 5_000;
+      const customDelta = Math.max(-100_000, Math.min(150_000, r.customRentDelta ?? 0));
+      const rent = Math.max(
+        250_000,
+        Math.round((baseRent * tierInfo.rentMultiplier * (1 + markupPct / 100)) / 5_000) * 5_000 + customDelta
+      );
+      const deltaLabel =
+        customDelta === 0
+          ? 'Standar'
+          : customDelta > 0
+            ? `+${formatRupiah(customDelta)}`
+            : `−${formatRupiah(Math.abs(customDelta))}`;
       const installedList = ALL_FURNITURE_TYPES.filter((f) => r.furniture[f]);
       const furnNames =
         installedList.length > 0
@@ -3870,6 +3884,14 @@ class JuraganKosGame {
             <span class="paint-dot" style="background:${paint.cssHex}; width:12px; height:12px; display:inline-block;"></span>
             Cat: <b>${paint.name}</b> &bull; Isi: ${furnNames} ${r.lampBroken ? ' &bull; <b style="color:#dc2626;">Lampu Mati!</b>' : ''}
           </p>
+          <div class="room-rent-adj-row">
+            <span class="room-rent-adj-lbl">Tarif khusus: <b>${deltaLabel}</b></span>
+            <div class="room-rent-adj-btns">
+              <button type="button" class="room-adj-btn" data-room-delta="${rIdx}" data-delta="-25000" ${customDelta <= -100_000 ? 'disabled' : ''}>−25rb</button>
+              <button type="button" class="room-adj-btn" data-room-delta="${rIdx}" data-delta="0" ${customDelta === 0 ? 'disabled' : ''}>Reset</button>
+              <button type="button" class="room-adj-btn" data-room-delta="${rIdx}" data-delta="25000" ${customDelta >= 150_000 ? 'disabled' : ''}>+25rb</button>
+            </div>
+          </div>
           ${installBtns ? `<div class="btn-row">${installBtns}</div>` : ''}
         </div>
       `;
@@ -3898,6 +3920,33 @@ class JuraganKosGame {
     document.getElementById('btn-rent-down')?.addEventListener('click', () => setMarkup(markupPct - 5));
     document.getElementById('btn-rent-reset')?.addEventListener('click', () => setMarkup(0));
     document.getElementById('btn-rent-up')?.addEventListener('click', () => setMarkup(markupPct + 5));
+
+    this.elModalBody.querySelectorAll<HTMLButtonElement>('[data-room-delta]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const rIdx = Number(btn.dataset.roomDelta);
+        const step = Number(btn.dataset.delta);
+        const room = this.state.rooms[rIdx];
+        if (!room) return;
+        const prevDelta = room.customRentDelta ?? 0;
+        const nextDelta = step === 0 ? 0 : Math.max(-100_000, Math.min(150_000, prevDelta + step));
+        if (nextDelta === prevDelta) return;
+        const deltaDiff = nextDelta - prevDelta;
+        room.customRentDelta = nextDelta;
+        if (room.tenant) {
+          room.tenant.agreedRent = Math.max(250_000, (room.tenant.agreedRent || 350_000) + deltaDiff);
+          if (deltaDiff > 0) this.adjustTenantSatisfaction(room.tenant, -3);
+          else this.adjustTenantSatisfaction(room.tenant, 2);
+        }
+        sfx.playClick();
+        this.toast(
+          nextDelta === 0
+            ? `Tarif khusus Kamar ${room.id} dikembalikan ke standar.`
+            : `Tarif Kamar ${room.id} diatur ${nextDelta > 0 ? `+${formatRupiah(nextDelta)}` : `−${formatRupiah(Math.abs(nextDelta))}`}.`
+        );
+        this.syncAndSave();
+        this.openRoomsModal();
+      });
+    });
 
     this.elModalBody.querySelectorAll<HTMLButtonElement>('[data-install-room]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -4118,7 +4167,11 @@ class JuraganKosGame {
         const baseRentRaw = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
         const tierMult = getRatingTierInfo(this.state.rating).rentMultiplier;
         const markupMult = 1 + (this.state.risk?.rentMarkupPct ?? 0) / 100;
-        const baseRent = Math.round((baseRentRaw * tierMult * markupMult) / 5_000) * 5_000;
+        const customDelta = Math.max(-100_000, Math.min(150_000, room.customRentDelta ?? 0));
+        const baseRent = Math.max(
+          250_000,
+          Math.round((baseRentRaw * tierMult * markupMult) / 5_000) * 5_000 + customDelta
+        );
         const match = evaluateTenantRoomMatch(pt, room);
         const finalRent = Math.round((baseRent + match.bonusRent) * rentMultiplier);
         const hasAC = Boolean(room.furniture.ac);
@@ -6832,9 +6885,27 @@ class JuraganKosGame {
     this.isSleepingWalk = true;
     this.toast(`${this.state.player.name} berjalan pulang beristirahat...`);
     this.controls.startDepartureWalk(() => {
-      this.isSleepingWalk = false;
-      this.controls.resetToYard();
-      this.advanceToNextDay();
+      const fadeEl = this.elSleepFade;
+      const labelEl = this.elSleepFadeLabel;
+      const finishWake = () => {
+        this.isSleepingWalk = false;
+        this.controls.resetToYard();
+        this.advanceToNextDay();
+        if (labelEl) labelEl.textContent = `☀️ Selamat Pagi · Hari ${this.state.day}`;
+        sfx.playBell();
+        if (fadeEl) {
+          window.setTimeout(() => {
+            fadeEl.classList.remove('visible');
+          }, 420);
+        }
+      };
+      if (fadeEl) {
+        if (labelEl) labelEl.textContent = '🌙 Beristirahat...';
+        fadeEl.classList.add('visible');
+        window.setTimeout(finishWake, 340);
+      } else {
+        finishWake();
+      }
     });
   }
 
@@ -8806,6 +8877,47 @@ class JuraganKosGame {
     if (nextObjText !== this.hudCache.obj) {
       this.hudCache.obj = nextObjText;
       this.elObj.textContent = nextObjText;
+    }
+
+    // Compact live alert pills below objective (zero DOM work unless state changes)
+    const alertsEl = this.elHudAlerts;
+    if (alertsEl) {
+      const complaintCount = this.state.rooms.filter(
+        (r) => (r.tenant?.complaint && !r.tenant.complaint.resolved) || r.lampBroken
+      ).length;
+      const dueCount = this.state.rooms.filter(
+        (r) => r.tenant && (r.tenant.rentStatus === 'due' || r.tenant.rentStatus === 'late')
+      ).length;
+      const hasProspective = Boolean(this.state.prospectiveTenant);
+      const hasOjol = Boolean(this.state.ojolOrder?.active && !this.state.ojolOrder.pickedUp);
+      const alertsKey = `${hasProspective ? 1 : 0}|${hasOjol ? 1 : 0}|${complaintCount}|${dueCount}`;
+      if (alertsKey !== this.hudCache.alertsKey) {
+        this.hudCache.alertsKey = alertsKey;
+        const pills: string[] = [];
+        if (hasProspective) {
+          pills.push(`<button type="button" class="hud-alert-pill gate" data-alert-act="gate">🚪 Calon di Gerbang</button>`);
+        }
+        if (hasOjol) {
+          pills.push(`<button type="button" class="hud-alert-pill ojol" data-alert-act="ojol">📦 Paket Ojol</button>`);
+        }
+        if (complaintCount > 0) {
+          pills.push(`<button type="button" class="hud-alert-pill complaint" data-alert-act="wa">🔧 ${complaintCount} Keluhan</button>`);
+        }
+        if (dueCount > 0) {
+          pills.push(`<button type="button" class="hud-alert-pill due" data-alert-act="billing">💸 ${dueCount} Tagihan</button>`);
+        }
+        alertsEl.innerHTML = pills.join('');
+        alertsEl.querySelectorAll<HTMLButtonElement>('[data-alert-act]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            sfx.playClick();
+            const act = btn.dataset.alertAct;
+            if (act === 'wa') this.openPhone('wa');
+            else if (act === 'billing') this.openPhone('billing');
+            else if (act === 'gate') this.toast('Calon anak kos sedang menunggu di depan gerbang kos!');
+            else if (act === 'ojol') this.toast('Kurir Ojol sedang menunggu di depan gerbang — ambil paketnya!');
+          });
+        });
+      }
     }
   }
 

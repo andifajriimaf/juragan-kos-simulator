@@ -157,6 +157,7 @@ export class JuraganPhoneUI {
   private shopRoomIdx = 0;
   private showPhoneGuide = false;
   private showShopGuide = false;
+  private showWaGuide = false;
   private showInstallmentForm = false;
   private phoneTheme: 'daylight' | 'glass' | 'superapp' = 'daylight';
   private deviceEl: HTMLElement | null = null;
@@ -969,9 +970,8 @@ export class JuraganPhoneUI {
       `
       : '';
 
-    const waGuideSeen =
-      typeof localStorage !== 'undefined' && localStorage.getItem('juragan_kos_wa_guide_v1') === '1';
-    const waGuideHtml = !waGuideSeen
+    const unreadCount = allMsgs.filter((m) => !m.read).length;
+    const waGuideHtml = this.showWaGuide
       ? `
         <div class="phone-guide-card" style="margin:8px 10px 4px;">
           <h4>Panduan WhatsApp Juragan</h4>
@@ -980,7 +980,7 @@ export class JuraganPhoneUI {
             <li><b>Keluhan &amp; Tagihan:</b> Ketuk chat bertanda <b>!</b> lalu tekan tombol tindakan di bawah ruang chat.</li>
             <li><b>Info Paket COD:</b> Saat kamu taruh paket di depan pintu kamar terkunci, tombol <b>Kabari via WA (+Tip)</b> muncul di sini.</li>
           </ul>
-          <button type="button" class="phone-btn-primary" id="btn-dismiss-wa-guide" style="margin-top:6px;">Mengerti ✓</button>
+          <button type="button" class="phone-btn-primary" id="btn-dismiss-wa-guide" style="margin-top:6px;">Tutup ✓</button>
         </div>
       `
       : '';
@@ -988,23 +988,26 @@ export class JuraganPhoneUI {
     this.screenEl.innerHTML = `
       <div class="phone-app-header wa-header">
         <button id="phone-go-home" class="phone-back-btn">←</button>
-        <div>
+        <div style="flex:1;min-width:0;">
           <div class="wa-chat-name">WhatsApp Juragan</div>
-          <div class="wa-chat-sub">Keluhan &amp; chat anak kos</div>
+          <div class="wa-chat-sub">${unreadCount > 0 ? `${unreadCount} pesan belum dibaca` : `${threads.length} ruang chat aktif`}</div>
         </div>
+        <button id="btn-toggle-wa-guide" class="shop-help-btn ${this.showWaGuide ? 'active' : ''}" type="button" title="Panduan WhatsApp">?</button>
       </div>
       ${waGuideHtml}
       ${pkgBannerHtml}
       <div class="wa-list">${listHtml}</div>
     `;
 
+    document.getElementById('btn-toggle-wa-guide')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.showWaGuide = !this.showWaGuide;
+      this.render();
+    });
+
     document.getElementById('btn-dismiss-wa-guide')?.addEventListener('click', () => {
       sfx.playClick();
-      try {
-        localStorage.setItem('juragan_kos_wa_guide_v1', '1');
-      } catch {
-        // ignore
-      }
+      this.showWaGuide = false;
       this.render();
     });
 
@@ -1210,6 +1213,9 @@ export class JuraganPhoneUI {
         computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah);
       return acc + rent;
     }, 0);
+    const lateCount = occupied.filter((r) => r.tenant!.rentStatus === 'late').length;
+    const dueCount = occupied.filter((r) => r.tenant!.rentStatus === 'due').length;
+    const paidCount = occupied.length - lateCount - dueCount;
 
     const rowsHtml = occupied
       .map((r) => {
@@ -1226,23 +1232,29 @@ export class JuraganPhoneUI {
             ? `<span class="bill-badge late">Nunggak</span>`
             : t.rentStatus === 'due'
               ? `<span class="bill-badge due">Jatuh Tempo</span>`
-              : `<span class="bill-badge paid">Lunas (${remain} hr lagi)</span>`;
+              : `<span class="bill-badge paid">Lunas · ${remain} hr</span>`;
+        const btnCls =
+          t.rentStatus === 'late'
+            ? 'bill-remind-btn urgent'
+            : t.rentStatus === 'due'
+              ? 'bill-remind-btn warn'
+              : 'bill-remind-btn';
         return `
-          <div class="bill-card">
+          <div class="bill-card ${t.rentStatus}">
             <div class="bill-card-top">
-              <div>
+              <div class="bill-room-col">
                 <div class="bill-room">Kamar ${r.id} · ${escHtml(t.name)}</div>
-                <div class="bill-meta">${itemCount} barang terpasang · ${formatRp(rent)}/bulan</div>
+                <div class="bill-meta">${itemCount} barang · <b>${formatRp(rent)}</b>/bln</div>
               </div>
               ${statusBadge}
             </div>
-            <button class="bill-remind-btn" data-remind="${roomIdx}">
+            <button class="${btnCls}" data-remind="${roomIdx}">
               ${
                 t.rentStatus === 'late'
-                  ? 'Tagih Ulang Tunggakan via WA'
+                  ? '🔔 Tagih Tunggakan via WA'
                   : t.rentStatus === 'due'
-                    ? 'Tagih via WA (Transfer m-Banking)'
-                    : 'Kirim Pengingat Jadwal WA'
+                    ? '💳 Tagih Sewa via WA'
+                    : '📅 Kirim Pengingat Jadwal'
               }
             </button>
           </div>
@@ -1254,11 +1266,20 @@ export class JuraganPhoneUI {
       <div class="phone-app-header bill-header">
         <button id="phone-go-home" class="phone-back-btn">←</button>
         <div>
-          <div class="wa-chat-name">Pengingat Tagihan Kos</div>
-          <div class="wa-chat-sub">Potensi ${formatRp(totalMonthly)}/bulan</div>
+          <div class="wa-chat-name">Tagihan &amp; Sewa Kos</div>
+          <div class="wa-chat-sub">${occupied.length} kamar terisi</div>
         </div>
       </div>
       <div class="phone-scroll-body">
+        <div class="bill-hero-card">
+          <div class="bill-hero-lbl">POTENSI SEWA BULANAN</div>
+          <div class="bill-hero-val">${formatRp(totalMonthly)}</div>
+          <div class="bill-hero-pills">
+            <span class="bill-hero-pill paid">✓ ${paidCount} Lunas</span>
+            ${dueCount > 0 ? `<span class="bill-hero-pill due">⏳ ${dueCount} Jatuh Tempo</span>` : ''}
+            ${lateCount > 0 ? `<span class="bill-hero-pill late">⚠ ${lateCount} Nunggak</span>` : ''}
+          </div>
+        </div>
         ${rowsHtml || '<div class="phone-empty">Belum ada anak kos yang menempati kamar.</div>'}
       </div>
     `;

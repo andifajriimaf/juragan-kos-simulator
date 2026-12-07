@@ -201,6 +201,7 @@ export interface RoomState {
   furniture: Record<FurnitureType, boolean>;
   furnitureCondition?: Partial<Record<FurnitureType, number>>; // 0..100% kondisi barang
   cheapRepairRiskUntilDay?: Partial<Record<FurnitureType, number>>; // Risiko rusak lagi dalam 3 hari (tukang murah)
+  customRentDelta?: number; // Penyesuaian tarif khusus per kamar (-100rb .. +150rb)
   tenant: TenantData | null;
 }
 
