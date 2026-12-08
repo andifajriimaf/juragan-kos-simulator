@@ -52,6 +52,20 @@ function autoVersionServiceWorker(): Plugin {
           hash.update(f);
         }
       }
+      const modelsDir = path.join(distPath, 'models');
+      const walkModels = (dir: string) => {
+        if (!fs.existsSync(dir)) return;
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+            walkModels(full);
+          } else {
+            const st = fs.statSync(full);
+            hash.update(`${path.relative(distPath, full)}:${st.size}`);
+          }
+        }
+      };
+      walkModels(modelsDir);
       const versionTag = hash.digest('hex').slice(0, 8);
       const raw = fs.readFileSync(swPath, 'utf8');
       const updated = raw.replace(
