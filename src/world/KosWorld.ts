@@ -311,7 +311,30 @@ export class KosWorld {
     pecelPhase: 'walk' | 'to_warung' | 'waiting' | 'from_warung';
     pecelTimer: number;
     pecelCooldown: number;
+    poolIdx: number;
+    swapping?: boolean;
   }[] = [];
+  private streetWalkerCursor = 4;
+  private readonly streetWalkerPool: {
+    name: string;
+    role: string;
+    gender: 'male' | 'female';
+    shirt: number;
+    tint: number;
+    glb: string;
+    glbHeight: number;
+  }[] = [
+    { name: 'Bu Sari', role: 'Warga Tetangga', gender: 'female', shirt: 0xec4899, tint: 0xfde8ef, glb: './models/smooth/kreator.glb', glbHeight: 1.62 },
+    { name: 'Pak Budi', role: 'Warga Sekitar', gender: 'male', shirt: 0x0ea5e9, tint: 0xe2f1ff, glb: './models/smooth/pekerja.glb', glbHeight: 1.68 },
+    { name: 'Nadia', role: 'Mahasiswi Sekitar', gender: 'female', shirt: 0xf59e0b, tint: 0xfef3d6, glb: './models/smooth/gadis-hijab.glb', glbHeight: 1.62 },
+    { name: 'Mas Raka', role: 'Pemuda Komplek', gender: 'male', shirt: 0x10b981, tint: 0xe2fae8, glb: './models/smooth/gitaris.glb', glbHeight: 1.7 },
+    { name: 'Bang Fajar', role: 'Pelari Pagi', gender: 'male', shirt: 0xf97316, tint: 0xffe4d6, glb: './models/smooth/atlet.glb', glbHeight: 1.7 },
+    { name: 'Mbak Intan', role: 'Karyawati Komplek', gender: 'female', shirt: 0x8b5cf6, tint: 0xf3e8ff, glb: './models/smooth/karyawati.glb', glbHeight: 1.62 },
+    { name: 'Mas Galih', role: 'Mahasiswa Tetangga', gender: 'male', shirt: 0x06b6d4, tint: 0xe0f7fa, glb: './models/smooth/mahasiswa.glb', glbHeight: 1.69 },
+    { name: 'Bu Tini', role: 'Ibu Rumah Tangga', gender: 'female', shirt: 0xeab308, tint: 0xfef0d5, glb: './models/sari.glb', glbHeight: 1.62 },
+    { name: 'Mas Yoga', role: 'Desainer Grafis', gender: 'male', shirt: 0x6366f1, tint: 0xe8eaf6, glb: './models/smooth/gamer.glb', glbHeight: 1.68 },
+    { name: 'Pak Hendra', role: 'Pegawai Bank', gender: 'male', shirt: 0x22c55e, tint: 0xe8f5e9, glb: './models/smooth/karyawan.glb', glbHeight: 1.7 },
+  ];
   private playerCarriedPlantGroup: THREE.Group | null = null;
   private playerCarriedPlantKind: 'bonsai' | 'maple' | null = null;
   private talkingStreetNpcId: string | null = null;
@@ -8230,39 +8253,20 @@ export class KosWorld {
     );
 
     // 2. Friendly pedestrian NPCs walking along the sidewalk in front of & across the kos (clickable to chat!)
-    const walkerSpecs: {
-      name: string;
-      role: string;
-      gender: 'male' | 'female';
-      shirt: number;
-      tint: number;
-      x: number;
-      laneZ: number;
-      dir: 1 | -1;
-      speed: number;
-      glb: string;
-      glbHeight: number;
-    }[] = [
-      { name: 'Bu Sari', role: 'Warga Tetangga', gender: 'female', shirt: 0xec4899, tint: 0xfde8ef, x: -16, laneZ: 6.92, dir: 1, speed: 1.45, glb: './models/smooth/kreator.glb', glbHeight: 1.62 },
-      { name: 'Pak Budi', role: 'Warga Sekitar', gender: 'male', shirt: 0x0ea5e9, tint: 0xe2f1ff, x: 18, laneZ: 6.92, dir: -1, speed: 1.25, glb: './models/smooth/pekerja.glb', glbHeight: 1.68 },
-      { name: 'Nadia', role: 'Mahasiswi Sekitar', gender: 'female', shirt: 0xf59e0b, tint: 0xfef3d6, x: -6, laneZ: 16.47, dir: 1, speed: 1.35, glb: './models/smooth/gadis-hijab.glb', glbHeight: 1.62 },
-      { name: 'Mas Raka', role: 'Pemuda Komplek', gender: 'male', shirt: 0x10b981, tint: 0xe2fae8, x: 12, laneZ: 16.47, dir: -1, speed: 1.3, glb: './models/smooth/gitaris.glb', glbHeight: 1.7 },
+    // Keep 4 active walkers on-screen for mobile thermals, rotating through 10 distinct neighborhood citizens on each wrap.
+    const walkerLanes: { x: number; laneZ: number; dir: 1 | -1; speed: number }[] = [
+      { x: -16, laneZ: 6.92, dir: 1, speed: 1.45 },
+      { x: 18, laneZ: 6.92, dir: -1, speed: 1.25 },
+      { x: -6, laneZ: 16.47, dir: 1, speed: 1.35 },
+      { x: 12, laneZ: 16.47, dir: -1, speed: 1.3 },
     ];
+    const walkerSpecs = walkerLanes.map((lane, idx) => ({
+      ...this.streetWalkerPool[idx],
+      ...lane,
+      poolIdx: idx,
+    }));
     const mountWalker = (rig: AnimatedFbxCharacter, w: (typeof walkerSpecs)[number], idx: number) => {
-      const tintColor = new THREE.Color(w.tint);
-      rig.group.traverse((obj) => {
-        if (!(obj instanceof THREE.Mesh) || !obj.material) return;
-        const applyTint = (m: THREE.Material) => {
-          const cloned = m.clone();
-          if ('color' in cloned && cloned.color instanceof THREE.Color) {
-            cloned.color.multiply(tintColor);
-          }
-          return cloned;
-        };
-        obj.material = Array.isArray(obj.material)
-          ? obj.material.map(applyTint)
-          : applyTint(obj.material);
-      });
+      this.applyWalkerTint(rig.group, w.tint);
       rig.group.position.set(w.x, 0.12, w.laneZ);
       rig.group.rotation.y = w.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
       rig.setWalking(true);
@@ -8293,6 +8297,7 @@ export class KosWorld {
         pecelPhase: 'walk',
         pecelTimer: 0,
         pecelCooldown: 0,
+        poolIdx: w.poolIdx,
       });
     };
     const spawnWalker = (w: (typeof walkerSpecs)[number], idx: number, useGlb = true) => {
@@ -8318,6 +8323,92 @@ export class KosWorld {
         });
     };
     window.setTimeout(() => walkerSpecs.forEach((w, idx) => spawnWalker(w, idx)), 2500);
+  }
+
+  private applyWalkerTint(root: THREE.Object3D, tintHex: number) {
+    const tintColor = new THREE.Color(tintHex);
+    root.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh) || !obj.material) return;
+      const applyTint = (m: THREE.Material) => {
+        const cloned = m.clone();
+        if ('color' in cloned && cloned.color instanceof THREE.Color) {
+          cloned.color.multiply(tintColor);
+        }
+        return cloned;
+      };
+      obj.material = Array.isArray(obj.material)
+        ? obj.material.map(applyTint)
+        : applyTint(obj.material);
+    });
+  }
+
+  private rotateStreetWalker(w: (typeof this.streetWalkers)[number], spawnX: number) {
+    if (w.swapping || this.talkingStreetNpcId === w.id) return;
+    const activePoolIdxs = new Set(this.streetWalkers.map((item) => item.poolIdx));
+    let nextIdx = -1;
+    for (let step = 0; step < this.streetWalkerPool.length; step++) {
+      const candidate = (this.streetWalkerCursor + step) % this.streetWalkerPool.length;
+      if (!activePoolIdxs.has(candidate)) {
+        nextIdx = candidate;
+        this.streetWalkerCursor = (candidate + 1) % this.streetWalkerPool.length;
+        break;
+      }
+    }
+    if (nextIdx < 0) return;
+
+    const spec = this.streetWalkerPool[nextIdx];
+    w.swapping = true;
+    quaterniusChars
+      .createAsync({
+        gender: spec.gender,
+        outfitStyle: spec.gender === 'female' ? 'polo' : 'shirt',
+        bodyBuild: 42,
+        heightRatio: 48,
+        accessory: 'none',
+        skinColor: 0xe6b89c,
+        hairColor: 0x1c1917,
+        shirtColor: spec.shirt,
+        pantsColor: 0x334155,
+        customGlbUrl: spec.glb,
+        customGlbHeight: spec.glbHeight,
+      })
+      .then((newRig) => {
+        w.swapping = false;
+        if (this.talkingStreetNpcId === w.id) return;
+        this.applyWalkerTint(newRig.group, spec.tint);
+        // Remove previous rig cleanly (dispose only cloned materials; geometries & textures are shared in cache)
+        const oldGroup = w.rig.group;
+        this.removeInteractable(oldGroup);
+        oldGroup.remove(w.kresekMesh);
+        this.scene.remove(oldGroup);
+        oldGroup.traverse((obj) => {
+          if (obj instanceof THREE.Mesh && obj.material) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach((m) => m.dispose());
+          }
+        });
+
+        newRig.group.position.set(spawnX, 0.12, w.laneZ);
+        newRig.group.rotation.y = w.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
+        newRig.setWalking(true);
+        newRig.setUmbrella(this.isRaining, w.umbrellaColor);
+        tagInteractable(newRig.group, {
+          id: w.id,
+          kind: 'street_npc',
+          label: `Ngobrol dengan ${spec.name} (${spec.role})`,
+          npcName: spec.name,
+          npcRole: spec.role,
+        });
+        newRig.group.add(w.kresekMesh);
+        this.scene.add(newRig.group);
+        this.interactables.push(newRig.group);
+        w.rig = newRig;
+        w.poolIdx = nextIdx;
+        w.spawnT = 1;
+      })
+      .catch(() => {
+        w.swapping = false;
+      });
   }
 
   /** Zero-allocation combined collider fill for PlayerControls.update() (avoids per-frame array/object GC churn). */
@@ -10652,10 +10743,12 @@ export class KosWorld {
       if (w.dir === 1 && w.rig.group.position.x > 28) {
         w.rig.group.position.x = -28;
         w.kresekMesh.visible = false;
+        this.rotateStreetWalker(w, -28);
       }
       if (w.dir === -1 && w.rig.group.position.x < -28) {
         w.rig.group.position.x = 28;
         w.kresekMesh.visible = false;
+        this.rotateStreetWalker(w, 28);
       }
     }
 
