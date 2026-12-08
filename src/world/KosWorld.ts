@@ -1457,14 +1457,23 @@ export class KosWorld {
       }
 
       this.scene.add(g);
+
+      // Solid collider for every neighbor house + front porch so player cannot walk through them
+      this.colliders.push({
+        minX: h.x - h.w / 2 - 0.18,
+        maxX: h.x + h.w / 2 + 0.18,
+        minZ: h.faceRoad ? h.z - h.d / 2 - 1.45 : h.z - h.d / 2 - 0.18,
+        maxZ: h.faceRoad ? h.z + h.d / 2 + 0.18 : h.z + h.d / 2 + 1.45,
+        floor: 1,
+      });
     }
 
-    // Lush tropical trees around perimeter (kept clear of room walls, bathrooms, & Blok B yard)
+    // Lush tropical trees around perimeter (kept clear of room walls, bathrooms, Warung Pecel, & Blok B yard)
     const treeCoords = [
       [-12.8, 4.8], [-13.2, -2.5], [-13.2, -10.5],
       [23.5, 4.2], [23.8, -1.5], [23.2, -9.5],
       [-5.5, -14.2], [2.0, -14.5], [14.5, -13.8],
-      [-7.0, 19.3], [4.7, 19.3],
+      [-7.0, 19.3], [17.2, 20.5],
     ];
     for (const [tx, tz] of treeCoords) {
       this.addFluffyTree(tx, tz, 0.95 + Math.random() * 0.35);
@@ -6501,6 +6510,38 @@ export class KosWorld {
           }
         });
         g.add(model);
+
+        // Front-facing crisp spanduk "PECEL LELE & AYAM BU DEWI" on the road-facing tent fascia (+Z in local group space)
+        const bannerW = Math.min(3.15, Math.max(2.5, sz.x * sc * 0.94));
+        const bannerZ = (sz.z * sc) * 0.5 + 0.05;
+        const spandukTex = makeCanvasTexture(512, 112, (ctx, w, h) => {
+          ctx.fillStyle = '#fffbeb';
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(0, 0, w, 12);
+          ctx.fillStyle = '#eab308';
+          ctx.fillRect(0, h - 12, w, 12);
+          ctx.strokeStyle = '#b91c1c';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(4, 4, w - 8, h - 8);
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#b91c1c';
+          ctx.font = '900 32px Arial, sans-serif';
+          ctx.fillText('WARUNG PECEL BU DEWI', w / 2, 52);
+          ctx.fillStyle = '#15803d';
+          ctx.font = '800 18px Arial, sans-serif';
+          ctx.fillText('PECEL LELE · AYAM GORENG · LALAPAN · SAMBAL TERASI', w / 2, 84);
+        });
+        const spandukMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(bannerW, 0.58),
+          new THREE.MeshStandardMaterial({
+            map: spandukTex,
+            roughness: 0.72,
+            side: THREE.DoubleSide,
+          })
+        );
+        spandukMesh.position.set(0, 2.28, bannerZ);
+        g.add(spandukMesh);
       },
       undefined,
       (err) => console.error('Gagal memuat warung-pecel-lele.glb:', err)
