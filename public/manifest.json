@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Juragan Kos Simulator 3D",
-  "short_name": "Juragan Kos",
-  "description": "Game simulasi 3D mengelola dan mengembangkan kos Indonesia dari kos kumuh menjadi juragan properti sukses.",
+  "name": "Kos & Laundry Tycoon",
+  "short_name": "Kos & Laundry",
+  "description": "Game simulasi 3D mengelola kosan & bisnis laundry Indonesia dari kos sederhana menjadi juragan properti sukses.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
