@@ -42,3 +42,16 @@ test('formatErrorReport includes metadata and entries cleanly', () => {
   );
   assert.match(report, /1\. \[2026-12-08T07:00:00Z\] \(rejection\) Network failed \| fetch \/x/);
 });
+
+test('recordRuntimeError deduplicates repeated identical errors with a count', () => {
+  const store = makeStore();
+  recordRuntimeError({ source: 'error', message: 'WebGL context lost', at: '2026-12-08T07:00:01Z' }, store);
+  recordRuntimeError({ source: 'error', message: 'WebGL context lost', at: '2026-12-08T07:00:02Z' }, store);
+  recordRuntimeError({ source: 'error', message: 'WebGL context lost', at: '2026-12-08T07:00:03Z' }, store);
+  const list = loadErrorLog(store);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].count, 3);
+  assert.equal(list[0].at, '2026-12-08T07:00:03Z');
+  const report = formatErrorReport(list, { appVersion: '0.2.0', saveVersion: 2, day: 5 });
+  assert.match(report, /\(×3\) WebGL context lost/);
+});

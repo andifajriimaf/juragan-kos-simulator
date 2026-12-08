@@ -1584,9 +1584,17 @@ class JuraganKosGame {
       }
     };
 
-    document.getElementById('hud-objective')?.addEventListener('click', () => {
+    const openObjectiveModal = () => {
       sfx.playClick();
       this.openStoryChaptersModal();
+    };
+    const hudObjEl = document.getElementById('hud-objective');
+    hudObjEl?.addEventListener('click', openObjectiveModal);
+    hudObjEl?.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        openObjectiveModal();
+      }
     });
 
     const btnTimeSpeed = document.getElementById('btn-time-speed');
@@ -1795,6 +1803,9 @@ class JuraganKosGame {
         });
         document.getElementById(`btn-title-slot-del-${i}`)?.addEventListener('click', () => {
           sfx.playClick();
+          const meta = slots[i - 1];
+          const desc = meta ? `"${meta.kosName}" (Hari ${meta.day})` : `Slot ${i}`;
+          if (!window.confirm(`Yakin hapus permanen Slot ${i}: ${desc}?`)) return;
           deleteSlot(localStorage, i);
           this.toast(`Slot ${i} dikosongkan.`);
           openTitleSlotPicker();
@@ -5272,6 +5283,9 @@ class JuraganKosGame {
       });
       document.getElementById(`btn-slot-delete-${i}`)?.addEventListener('click', () => {
         sfx.playClick();
+        const meta = listSaveSlots(localStorage)[i - 1];
+        const desc = meta ? `"${meta.kosName}" (Hari ${meta.day})` : `Slot ${i}`;
+        if (!window.confirm(`Yakin hapus permanen Slot ${i}: ${desc}?`)) return;
         deleteSlot(localStorage, i);
         this.toast(`Slot ${i} berhasil dikosongkan.`);
         this.openSettingsModal('save');

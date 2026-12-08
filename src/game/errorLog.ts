@@ -9,6 +9,7 @@ export interface RuntimeErrorEntry {
   source: 'error' | 'rejection';
   message: string;
   detail?: string;
+  count?: number;
 }
 
 export function loadErrorLog(storage?: Pick<Storage, 'getItem'>): RuntimeErrorEntry[] {
@@ -33,13 +34,26 @@ export function recordRuntimeError(
   const cleanMsg = entry.message.trim().slice(0, 260);
   if (!cleanMsg) return loadErrorLog(storage);
   const cleanDetail = entry.detail ? entry.detail.trim().slice(0, 320) : undefined;
+  const at = entry.at ?? new Date().toISOString();
   const list = loadErrorLog(storage);
-  list.push({
-    at: entry.at ?? new Date().toISOString(),
-    source: entry.source,
-    message: cleanMsg,
-    ...(cleanDetail ? { detail: cleanDetail } : {}),
-  });
+  const existingIdx = list.findIndex(
+    (e) => e.source === entry.source && e.message === cleanMsg && e.detail === cleanDetail
+  );
+  if (existingIdx >= 0) {
+    const prev = list.splice(existingIdx, 1)[0];
+    list.push({
+      ...prev,
+      at,
+      count: (prev.count ?? 1) + 1,
+    });
+  } else {
+    list.push({
+      at,
+      source: entry.source,
+      message: cleanMsg,
+      ...(cleanDetail ? { detail: cleanDetail } : {}),
+    });
+  }
   const trimmed = list.slice(-MAX_ERROR_LOG_ENTRIES);
   try {
     storage?.setItem(ERROR_LOG_KEY, JSON.stringify(trimmed));
@@ -73,7 +87,8 @@ export function formatErrorReport(
     return header.join('\n');
   }
   const lines = entries.map(
-    (e, idx) => `${idx + 1}. [${e.at}] (${e.source}) ${e.message}${e.detail ? ` | ${e.detail}` : ''}`
+    (e, idx) =>
+      `${idx + 1}. [${e.at}] (${e.source})${e.count && e.count > 1 ? ` (×${e.count})` : ''} ${e.message}${e.detail ? ` | ${e.detail}` : ''}`
   );
   return [...header, ...lines].join('\n');
 }

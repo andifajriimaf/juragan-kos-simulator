@@ -4847,7 +4847,8 @@ body.text-scale-kecil .setting-grid-2 button { font-size: 11px; }
 body.text-scale-kecil .setting-hint { font-size: 10.5px; }
 body.text-scale-kecil .rpg-dialogue-text { font-size: 13px; }
 body.text-scale-kecil .rpg-dialogue-choices button { font-size: 12px; }
-body.text-scale-kecil #phone-screen-body { font-size: 11.5px; zoom: 0.92; }
+body.text-scale-kecil #phone-screen-body { font-size: 11px; }
+body.text-scale-kecil #phone-screen-body [style*="font-size"] { font-size: 10px !important; }
 
 body.text-scale-besar #hud-objective { font-size: 14px; line-height: 1.38; }
 body.text-scale-besar .hud-alert-pill { font-size: 12.5px; }
@@ -4868,7 +4869,9 @@ body.text-scale-besar .setting-grid-2 button { font-size: 13.5px; }
 body.text-scale-besar .setting-hint { font-size: 13px; }
 body.text-scale-besar .rpg-dialogue-text { font-size: 17px; line-height: 1.55; }
 body.text-scale-besar .rpg-dialogue-choices button { font-size: 15px; padding: 10px 14px; }
-body.text-scale-besar #phone-screen-body { font-size: 14.5px; zoom: 1.15; }
+body.text-scale-besar #phone-screen-body { font-size: 14px; line-height: 1.45; }
+body.text-scale-besar #phone-screen-body [style*="font-size"] { font-size: 13px !important; line-height: 1.4; }
+body.text-scale-besar #phone-screen-body button { font-size: 12.5px !important; }
 body.text-scale-besar #phone-screen-body .cal-detail-desc,
 body.text-scale-besar #phone-screen-body .phone-shop-card-meta,
 body.text-scale-besar #phone-screen-body .bank-tx-sub { font-size: 12.5px !important; line-height: 1.4; }
