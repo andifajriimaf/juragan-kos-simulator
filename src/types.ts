@@ -425,6 +425,7 @@ export interface GameState {
     wateredAfternoon: boolean;
     codDelivered: boolean;
     coffeeSoldCount: number;
+    coffeeTenantIds?: string[];
     galonRefilled: boolean;
     galonSoldCount?: number;
     tokenSoldCount?: number;
