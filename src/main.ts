@@ -10099,7 +10099,8 @@ class JuraganKosGame {
     }
 
     // Proximity interactable check around the Juragan character (works great in Isometric & Third-Person!)
-    // Also override low-priority raycast hits (bench vs uninstalled banner, or healthy light switch vs room door)
+    // Also override low-priority raycast hits (bench vs uninstalled banner, healthy light switch vs room door,
+    // or a far object when standing right in front of a room door!)
     if (found && found.kind === 'garden_bench' && !this.state.bannerInstalled) {
       found = null;
     } else if (found && found.kind === 'lamp') {
@@ -10108,9 +10109,15 @@ class JuraganKosGame {
       if (!rm?.lampBroken && this.controls.playerPos.z > -4.75) {
         found = null;
       }
+    } else if (found && found.kind !== 'door' && this.controls.playerPos.z < -3.65 && this.controls.playerPos.z > -5.15) {
+      // Standing right behind a room's front door from inside: let proximity check weigh the door fairly!
+      const hitDist = this._highlightPos.distanceTo(this.controls.playerPos);
+      if (hitDist > 1.75) {
+        found = null;
+      }
     }
     if (!found) {
-      const maxRange = isIso ? 2.65 : 2.1;
+      const maxRange = isIso ? 2.65 : 2.35;
       let bestScore = Infinity;
       const worldPos = this._rayWorldPos;
       for (const obj of this.world.interactables) {
@@ -10140,7 +10147,7 @@ class JuraganKosGame {
             if (info.kind === 'banner_kos') {
               bias = -1.35; // Pasang Papan Kos always beats nearby bench/sit!
             } else if (info.kind === 'door') {
-              bias = -0.65; // Room door beats healthy light switch when standing near doorway!
+              bias = -0.85; // Room door always easy to grab from inside or outside doorway!
             } else if (info.kind === 'lamp') {
               const rm = info.roomIndex !== undefined ? this.state.rooms[info.roomIndex] : undefined;
               bias = rm?.lampBroken ? -0.95 : 0.45; // Broken lamp wins for quick repair; healthy switch yields to door
@@ -10192,6 +10199,16 @@ class JuraganKosGame {
 
   private isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean {
     if (info.kind === 'banner_kos' && this.state.bannerInstalled) return true;
+    // When Juragan is inside a room (behind the front wall z < -3.75), never let exterior objects
+    // (sapu halaman, bangku, galon, warga luar, dll.) steal focus through the wall instead of the room door!
+    if (
+      info.kind !== 'door' &&
+      this.controls.playerPos.z < -3.75 &&
+      worldPos &&
+      worldPos.z > -3.25
+    ) {
+      return true;
+    }
     if (info.kind === 'wifi') {
       // Router is mounted on the exterior veranda wall — never trigger from inside a room behind it
       const wallZ = worldPos ? worldPos.z - 0.12 : -3.55;
