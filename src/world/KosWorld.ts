@@ -8235,6 +8235,7 @@ export class KosWorld {
       role: string;
       gender: 'male' | 'female';
       shirt: number;
+      tint: number;
       x: number;
       laneZ: number;
       dir: 1 | -1;
@@ -8242,12 +8243,26 @@ export class KosWorld {
       glb: string;
       glbHeight: number;
     }[] = [
-      { name: 'Bu Sari', role: 'Warga Tetangga', gender: 'female', shirt: 0xec4899, x: -16, laneZ: 6.92, dir: 1, speed: 1.45, glb: './models/sari.glb', glbHeight: 1.62 },
-      { name: 'Pak Budi', role: 'Bapak Ojek Pangkalan', gender: 'male', shirt: 0x0ea5e9, x: 18, laneZ: 6.92, dir: -1, speed: 1.25, glb: './models/smooth/ojol-smooth.glb', glbHeight: 1.68 },
-      { name: 'Nadia', role: 'Mahasiswi Sekitar', gender: 'female', shirt: 0xf59e0b, x: -6, laneZ: 16.47, dir: 1, speed: 1.35, glb: './models/smooth/gadis-hijab.glb', glbHeight: 1.62 },
-      { name: 'Mas Raka', role: 'Karyawan Kantor', gender: 'male', shirt: 0x10b981, x: 12, laneZ: 16.47, dir: -1, speed: 1.3, glb: './models/smooth/karyawan.glb', glbHeight: 1.7 },
+      { name: 'Bu Sari', role: 'Warga Tetangga', gender: 'female', shirt: 0xec4899, tint: 0xfde8ef, x: -16, laneZ: 6.92, dir: 1, speed: 1.45, glb: './models/smooth/kreator.glb', glbHeight: 1.62 },
+      { name: 'Pak Budi', role: 'Warga Sekitar', gender: 'male', shirt: 0x0ea5e9, tint: 0xe2f1ff, x: 18, laneZ: 6.92, dir: -1, speed: 1.25, glb: './models/smooth/pekerja.glb', glbHeight: 1.68 },
+      { name: 'Nadia', role: 'Mahasiswi Sekitar', gender: 'female', shirt: 0xf59e0b, tint: 0xfef3d6, x: -6, laneZ: 16.47, dir: 1, speed: 1.35, glb: './models/smooth/gadis-hijab.glb', glbHeight: 1.62 },
+      { name: 'Mas Raka', role: 'Pemuda Komplek', gender: 'male', shirt: 0x10b981, tint: 0xe2fae8, x: 12, laneZ: 16.47, dir: -1, speed: 1.3, glb: './models/smooth/gitaris.glb', glbHeight: 1.7 },
     ];
     const mountWalker = (rig: AnimatedFbxCharacter, w: (typeof walkerSpecs)[number], idx: number) => {
+      const tintColor = new THREE.Color(w.tint);
+      rig.group.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh) || !obj.material) return;
+        const applyTint = (m: THREE.Material) => {
+          const cloned = m.clone();
+          if ('color' in cloned && cloned.color instanceof THREE.Color) {
+            cloned.color.multiply(tintColor);
+          }
+          return cloned;
+        };
+        obj.material = Array.isArray(obj.material)
+          ? obj.material.map(applyTint)
+          : applyTint(obj.material);
+      });
       rig.group.position.set(w.x, 0.12, w.laneZ);
       rig.group.rotation.y = w.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
       rig.setWalking(true);
