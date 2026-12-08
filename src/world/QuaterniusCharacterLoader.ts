@@ -1239,6 +1239,13 @@ class QuaterniusCharacterManager {
     return ch;
   }
 
+  /**
+   * @deprecated TIDAK DIPAKAI LAGI. Sejak aset FBX dihapus, semua karakter lewat
+   * `createRiggedGlbNpc()` (jalur GLB di atas). Method ini hanya menyisakan jalur FBX
+   * lama (mixamo `sitAction`, recolour pakaian) dan disimpan sebagai referensi.
+   * Jangan panggil dari kode baru: perilakunya tidak lagi diuji & pose duduknya
+   * sudah disamakan manual dengan jalur GLB.
+   */
   private instantiate(
     source: THREE.Group,
     clips: THREE.AnimationClip[],
@@ -1713,6 +1720,11 @@ class QuaterniusCharacterManager {
           inst.isWalking = false;
           shadow.visible = false;
         } else {
+          // Snap ke pose berdiri (sama seperti jalur GLB yang aktif) supaya karakter ini
+          // tidak pernah melayang/geser dalam pose duduk saat bangun dari bangku.
+          sitBlend = 0;
+          cloned.position.y = baseGroundOffsetY;
+          cloned.position.z = 0;
           shadow.visible = true;
         }
       },
