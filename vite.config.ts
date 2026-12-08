@@ -66,8 +66,9 @@ function autoVersionServiceWorker(): Plugin {
         }
       };
       walkModels(modelsDir);
-      const versionTag = hash.digest('hex').slice(0, 8);
       const raw = fs.readFileSync(swPath, 'utf8');
+      hash.update(raw);
+      const versionTag = hash.digest('hex').slice(0, 8);
       const updated = raw.replace(
         /const\s+CACHE_NAME\s*=\s*['"][^'"]+['"]/,
         `const CACHE_NAME = 'juragan-kos-${versionTag}'`

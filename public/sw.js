@@ -42,7 +42,7 @@ self.addEventListener('fetch', (event) => {
       caches.open(CACHE_NAME).then((cache) =>
         cache.match(req, { ignoreSearch: false }).then((cached) => {
           if (cached) return cached;
-          return fetch(req)
+          return fetch(req, { cache: 'no-cache' })
             .then((res) => {
               if (res && res.ok) {
                 cache.put(req, res.clone()).catch(() => {});
