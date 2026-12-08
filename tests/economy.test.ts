@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   applyRatingDelta,
   computeDeposit,
+  computeMinInstallment,
   computeMonthlyBills,
   ECONOMY_CONFIG,
   effectiveLateChance,
@@ -77,6 +78,14 @@ test('monthly loan interest grows the balance and never shrinks it', () => {
     balance = newBalance;
   }
   assert.ok(balance > start);
+});
+
+test('computeMinInstallment enforces 10% rounded up to 10k, floor 50k, capped at balance', () => {
+  assert.equal(computeMinInstallment(0), 0);
+  assert.equal(computeMinInstallment(-50_000), 0);
+  assert.equal(computeMinInstallment(30_000), 30_000);
+  assert.equal(computeMinInstallment(200_000), 50_000);
+  assert.equal(computeMinInstallment(1_250_000), 130_000);
 });
 
 test('deposit follows the configured number of months', () => {

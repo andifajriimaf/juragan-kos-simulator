@@ -39,7 +39,7 @@ import {
   getDailyVillageGossip,
   getRivalStats,
 } from '../story';
-import { ECONOMY_CONFIG, getRatingTierInfo } from '../economyConfig';
+import { computeMinInstallment, ECONOMY_CONFIG, getRatingTierInfo } from '../economyConfig';
 import {
   canNegotiateStaffSalary,
   getStaffMorale,
@@ -284,9 +284,25 @@ export class JuraganPhoneUI {
     };
   }
 
+  private lastRenderedTab: PhoneAppTab | null = null;
+
   private render() {
     const st = this.state;
     if (!st) return;
+
+    // Pertahankan posisi scroll & angka cicilan yang sedang diketik saat refresh() dipanggil pada tab yang sama
+    const sameTab = this.lastRenderedTab === this.activeTab;
+    const prevScreenScroll = sameTab ? this.screenEl.scrollTop : 0;
+    const prevBodyScroll = sameTab
+      ? (this.screenEl.querySelector<HTMLElement>('.phone-scroll-body')?.scrollTop ?? 0)
+      : 0;
+    const prevInst = sameTab
+      ? (document.getElementById('phone-installment-input') as HTMLInputElement | null)
+      : null;
+    const prevInstVal = prevInst ? prevInst.value : null;
+    const prevInstFocused = Boolean(prevInst && document.activeElement === prevInst);
+    const prevSelStart = prevInstFocused ? prevInst!.selectionStart : null;
+    const prevSelEnd = prevInstFocused ? prevInst!.selectionEnd : null;
 
     const statusTime = document.getElementById('phone-status-time');
     if (statusTime) statusTime.textContent = formatClock(st.timeOfDay);
@@ -308,6 +324,32 @@ export class JuraganPhoneUI {
       this.renderShop(st);
     } else if (this.activeTab === 'rival') {
       this.renderRivalAndAchievements(st);
+    }
+
+    this.lastRenderedTab = this.activeTab;
+
+    if (sameTab) {
+      if (prevScreenScroll > 0) this.screenEl.scrollTop = prevScreenScroll;
+      if (prevBodyScroll > 0 && !(this.activeTab === 'wa' && this.activeWaMsgId)) {
+        const nextBody = this.screenEl.querySelector<HTMLElement>('.phone-scroll-body');
+        if (nextBody) nextBody.scrollTop = prevBodyScroll;
+      }
+      if (prevInstVal !== null) {
+        const nextInst = document.getElementById('phone-installment-input') as HTMLInputElement | null;
+        if (nextInst) {
+          nextInst.value = prevInstVal;
+          if (prevInstFocused) {
+            nextInst.focus({ preventScroll: true });
+            if (prevSelStart !== null && prevSelEnd !== null) {
+              try {
+                nextInst.setSelectionRange(prevSelStart, prevSelEnd);
+              } catch {
+                /* abaikan pada input type="number" yang tidak mendukung selectionRange */
+              }
+            }
+          }
+        }
+      }
     }
   }
 
@@ -1243,13 +1285,10 @@ export class JuraganPhoneUI {
           ${
             loanBal > 0
               ? (() => {
-                  const minCicil = Math.min(
-                    loanBal,
-                    Math.max(50_000, Math.ceil((loanBal * 0.1) / 10_000) * 10_000)
-                  );
-                  const defaultCicil = Math.min(loanBal, Math.max(minCicil, Math.min(Math.max(0, st.money), minCicil)));
+                  const minCicil = computeMinInstallment(loanBal);
                   const quarter = Math.min(loanBal, Math.max(minCicil, Math.round((loanBal * 0.25) / 10_000) * 10_000));
                   const half = Math.min(loanBal, Math.max(minCicil, Math.round((loanBal * 0.5) / 10_000) * 10_000));
+                  const defaultCicil = Math.min(loanBal, Math.max(minCicil, Math.min(Math.max(0, st.money), quarter)));
                   return `
                     <button id="phone-repay-full" class="phone-shop-btn buy" style="flex:1;background:linear-gradient(135deg,#16a34a,#15803d);">Lunasin (${formatRp(loanBal)})</button>
                     <button id="phone-toggle-installment" class="phone-shop-btn" style="flex:1;background:${this.showInstallmentForm ? '#0f172a' : '#ea580c'};color:#fff;">${this.showInstallmentForm ? 'Tutup Cicilan' : 'Nyicil Utang'}</button>

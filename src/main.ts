@@ -73,7 +73,7 @@ import {
   TRAIT_LABELS,
   WEEKLY_EVENTS,
 } from './story';
-import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
+import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
 import { sfx } from './audio';
 import { AABB, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
 import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, resolveStreetNpcPortraitProfile } from './world/streetWalkers';
@@ -578,10 +578,7 @@ class JuraganKosGame {
       onRepayLoan: (amount?: number) => {
         const risk = this.ensureRisk();
         if (risk.loanBalance <= 0) return;
-        const minInstallment = Math.min(
-          risk.loanBalance,
-          Math.max(50_000, Math.ceil((risk.loanBalance * 0.1) / 10_000) * 10_000)
-        );
+        const minInstallment = computeMinInstallment(risk.loanBalance);
         let pay: number;
         if (typeof amount === 'number' && Number.isFinite(amount)) {
           const requested = Math.round(amount);

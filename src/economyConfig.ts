@@ -193,6 +193,12 @@ export function loanMonthlyInterest(balance: number, monthlyRate: number): { int
   return { interest, newBalance: balance + interest };
 }
 
+/** Minimal cicilan pinjaman: 10% saldo dibulatkan ke atas per Rp 10.000, minimal Rp 50.000 (atau sisa saldo). */
+export function computeMinInstallment(loanBalance: number): number {
+  if (!Number.isFinite(loanBalance) || loanBalance <= 0) return 0;
+  return Math.min(loanBalance, Math.max(50_000, Math.ceil((loanBalance * 0.1) / 10_000) * 10_000));
+}
+
 /** Security deposit held when a tenant moves in. */
 export function computeDeposit(monthlyRent: number): number {
   return Math.round(monthlyRent * ECONOMY_CONFIG.rentAndArrears.depositMonths);
