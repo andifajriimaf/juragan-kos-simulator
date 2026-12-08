@@ -32,6 +32,32 @@ export function findStreetWalkerByName(name: string): StreetWalkerSpec | undefin
   return STREET_WALKER_POOL.find((w) => w.name.toLowerCase() === clean);
 }
 
+export function resolveNonHumanSpeakerIcon(name: string): { emoji: string; bg: string } | null {
+  const clean = name.trim().toLowerCase();
+  if (!clean) return null;
+  if (clean.includes('anjing') || clean.includes('pug')) return { emoji: '🐶', bg: '#fef3c7' };
+  if (clean.includes('kucing')) return { emoji: '🐱', bg: '#ffedd5' };
+  if (clean.includes('pln') || clean.includes('listrik') || clean.includes('pdam')) return { emoji: '⚡', bg: '#fef9c3' };
+  if (clean.includes('catatan') || clean.includes('keuangan') || clean.includes('kas ') || clean.includes('pajak')) {
+    return { emoji: '📒', bg: '#dcfce7' };
+  }
+  if (
+    clean.includes('berita') ||
+    clean.includes('pengumuman') ||
+    clean.includes('edaran') ||
+    clean.includes('warta') ||
+    clean.includes('kabar kampung')
+  ) {
+    return { emoji: '📰', bg: '#dbeafe' };
+  }
+  return null;
+}
+
+export function makeSpeakerIconDataUrl(emoji: string, bg: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="20" fill="${bg}"/><text x="64" y="82" text-anchor="middle" font-size="64">${emoji}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 export function resolveStreetNpcPortraitProfile(name: string): {
   gender: 'male' | 'female';
   shirt: number;

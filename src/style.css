@@ -4848,7 +4848,8 @@ body.text-scale-kecil .setting-hint { font-size: 10.5px; }
 body.text-scale-kecil .rpg-dialogue-text { font-size: 13px; }
 body.text-scale-kecil .rpg-dialogue-choices button { font-size: 12px; }
 body.text-scale-kecil #phone-screen-body { font-size: 11px; }
-body.text-scale-kecil #phone-screen-body .wa-msg,
+body.text-scale-kecil #phone-screen-body .wa-bubble-text,
+body.text-scale-kecil #phone-screen-body .wa-list-preview,
 body.text-scale-kecil #phone-screen-body .cal-detail-desc,
 body.text-scale-kecil #phone-screen-body .phone-shop-card-meta,
 body.text-scale-kecil #phone-screen-body .bank-tx-sub { font-size: 10px !important; }
@@ -4873,8 +4874,8 @@ body.text-scale-besar .setting-hint { font-size: 13px; }
 body.text-scale-besar .rpg-dialogue-text { font-size: 17px; line-height: 1.55; }
 body.text-scale-besar .rpg-dialogue-choices button { font-size: 15px; padding: 10px 14px; }
 body.text-scale-besar #phone-screen-body { font-size: 14px; line-height: 1.45; }
-body.text-scale-besar #phone-screen-body .wa-msg,
-body.text-scale-besar #phone-screen-body .wa-preview,
+body.text-scale-besar #phone-screen-body .wa-bubble-text,
+body.text-scale-besar #phone-screen-body .wa-list-preview,
 body.text-scale-besar #phone-screen-body .phone-shop-card-name,
 body.text-scale-besar #phone-screen-body .bank-tx-title { font-size: 13.5px !important; line-height: 1.4; }
 body.text-scale-besar #phone-screen-body .cal-detail-desc,

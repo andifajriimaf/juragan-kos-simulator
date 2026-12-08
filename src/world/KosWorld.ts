@@ -8287,7 +8287,7 @@ export class KosWorld {
   private applyWalkerTint(root: THREE.Object3D, tintHex: number) {
     const tintColor = new THREE.Color(tintHex);
     root.traverse((obj) => {
-      if (!(obj instanceof THREE.Mesh) || !obj.material) return;
+      if (!(obj instanceof THREE.Mesh) || !obj.material || obj.name === '__contactShadow') return;
       const applyTint = (m: THREE.Material) => {
         const cloned = m.clone();
         if ('color' in cloned && cloned.color instanceof THREE.Color) {
@@ -10278,8 +10278,8 @@ export class KosWorld {
       let leadSpeed = v.baseSpeed;
       for (const other of this.trafficVehicles) {
         if (other === v || !other.group.visible || other.dir !== v.dir || Math.abs(other.laneZ - v.laneZ) > 0.75) continue;
-        let dx = v.dir === 1 ? other.group.position.x - vx : vx - other.group.position.x;
-        if (dx < -40) dx += 84; // wrap-around check
+        const dx = v.dir === 1 ? other.group.position.x - vx : vx - other.group.position.x;
+        if (dx <= 0) continue; // only brake for vehicles genuinely ahead in the same lane
         const bumperGap = dx - (v.halfLen + other.halfLen);
         if (bumperGap > -1.0 && bumperGap < minGapAhead) {
           minGapAhead = bumperGap;

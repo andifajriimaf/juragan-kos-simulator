@@ -20,7 +20,7 @@ export interface DialogueOpenConfig {
   speakerRole?: string;
   text: string;
   metaHtml?: string;
-  portrait: QuaterniusCharOptions;
+  portrait?: QuaterniusCharOptions;
   portraitImage?: string;
   choices: DialogueChoice[];
   onClose?: () => void;

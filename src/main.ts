@@ -76,7 +76,7 @@ import {
 import { applyRatingDelta, computeDeposit, computeMonthlyBills, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, loanMonthlyInterest, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
 import { sfx } from './audio';
 import { AABB, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
-import { resolveStreetNpcPortraitProfile } from './world/streetWalkers';
+import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, resolveStreetNpcPortraitProfile } from './world/streetWalkers';
 import { PlayerControls } from './controls/PlayerControls';
 import { CharacterCreatorUI, DEFAULT_APPEARANCE } from './ui/CharacterCreator';
 import { DialogueChoice, NpcDialogueUI } from './ui/NpcDialogueUI';
@@ -2611,6 +2611,21 @@ class JuraganKosGame {
       spRole.includes('insiden') ||
       spRole.includes('juragan') ||
       spName === (this.state.player.name || '').toLowerCase();
+
+    const nonHumanIcon = resolveNonHumanSpeakerIcon(cfg.speakerName || '');
+    if (nonHumanIcon) {
+      this.dialogue.open({
+        ...cfg,
+        portrait: undefined,
+        portraitImage: cfg.portraitImage ?? makeSpeakerIconDataUrl(nonHumanIcon.emoji, nonHumanIcon.bg),
+      });
+      return;
+    }
+
+    if (!cfg.portrait) {
+      this.dialogue.open(cfg);
+      return;
+    }
 
     const p = { ...cfg.portrait };
     if (!p.customGlbUrl && !p.isPakRw && !p.isOjol && !p.isIbuKos && !p.isBapakKos) {

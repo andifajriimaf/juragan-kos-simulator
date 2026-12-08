@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  makeSpeakerIconDataUrl,
+  resolveNonHumanSpeakerIcon,
   resolveStreetNpcPortraitProfile,
   STREET_WALKER_POOL,
 } from '../src/world/streetWalkers.ts';
@@ -35,4 +37,14 @@ test('female event NPCs still resolve to female portraits', () => {
     const profile = resolveStreetNpcPortraitProfile(name);
     assert.equal(profile.gender, 'female', `expected female portrait for ${name}`);
   }
+});
+
+test('non-human speakers resolve to themed icons instead of human portraits', () => {
+  assert.equal(resolveNonHumanSpeakerIcon('Anjing Pug')?.emoji, '🐶');
+  assert.equal(resolveNonHumanSpeakerIcon('Catatan Keuangan')?.emoji, '📒');
+  assert.equal(resolveNonHumanSpeakerIcon('Berita Kampung')?.emoji, '📰');
+  assert.equal(resolveNonHumanSpeakerIcon('Pengumuman PLN RT 04')?.emoji, '⚡');
+  assert.equal(resolveNonHumanSpeakerIcon('Pak RT Hendra'), null);
+  const url = makeSpeakerIconDataUrl('🐶', '#fef3c7');
+  assert.ok(url.startsWith('data:image/svg+xml;charset=utf-8,'));
 });
