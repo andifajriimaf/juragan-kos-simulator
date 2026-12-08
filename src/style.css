@@ -1239,13 +1239,34 @@ body.auto-landscape-rotated .title-btn-reset {
 }
 
 .creator-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 10px 14px;
   border-top: 1.5px solid #e7d5b8;
   background: #fef9e7;
 }
 
+.creator-back-btn {
+  flex: 0 0 auto;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1.5px solid #d6c2a3;
+  background: #fffbeb;
+  color: #57371a;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.creator-back-btn:hover {
+  background: #fef3c7;
+}
+
 .creator-confirm-btn {
-  width: 100%;
+  flex: 1 1 auto;
+  width: auto;
 }
 
 @media (max-height: 460px) and (orientation: landscape) {

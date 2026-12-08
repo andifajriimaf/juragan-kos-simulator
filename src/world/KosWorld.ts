@@ -5071,13 +5071,18 @@ export class KosWorld {
                     [10.88, 2.02, -Math.PI / 2],
                   ]
                 : [
-                    [-4.85, 3.88, Math.PI],
-                    [-3.95, 3.88, Math.PI],
-                    [-5.55, 3.25, Math.PI * 0.72],
-                    [-3.25, 3.35, -Math.PI * 0.72],
+                    [-4.85, 3.92, Math.PI],
+                    [-3.75, 3.92, Math.PI],
                   ];
-              const seat = benchSpots[idx % benchSpots.length];
-              const sitOnBench = state.upgrades.kolam_mewah ? true : idx % benchSpots.length < 2;
+              const takenSeat = (s: [number, number, number]) =>
+                this.rooms.some(
+                  (other, oIdx) =>
+                    oIdx !== idx &&
+                    other.tenantRoam?.benchSeat &&
+                    Math.hypot(other.tenantRoam.benchSeat[0] - s[0], other.tenantRoam.benchSeat[1] - s[1]) < 0.45
+                );
+              const seat = benchSpots.find((s) => !takenSeat(s)) ?? benchSpots[idx % benchSpots.length];
+              const sitOnBench = !takenSeat(seat);
               rv.tenantRig.setSitting(false);
               rv.tenantRig.setWalking(true);
               rv.tenantRig.group.position.set(rv.centerX, rv.baseY + 0.14, -5.1);
@@ -5087,10 +5092,10 @@ export class KosWorld {
                 mode: 'returning_yard',
                 waypoints: this.buildExitRoomWaypoints(rv, seat),
                 wpIdx: 0,
-                timer: 4.5 + ((idx * 2.9) % 7.5),
+                timer: 8.5 + ((idx * 2.9) % 6.5),
                 faceYaw: seat[2],
                 doorAutoClose: true,
-                benchSeat: seat,
+                benchSeat: sitOnBench ? seat : undefined,
                 sitAtHangout: sitOnBench,
               };
             }
@@ -9075,28 +9080,56 @@ export class KosWorld {
           }
           if (roam.timer <= 0) {
             if (roam.mode === 'hangout') {
+              const benchSeats: [number, number, number][] = state.upgrades.kolam_mewah
+                ? [
+                    [4.02, 1.28, Math.PI / 2],
+                    [4.02, 2.02, Math.PI / 2],
+                    [10.88, 1.28, -Math.PI / 2],
+                    [10.88, 2.02, -Math.PI / 2],
+                  ]
+                : [
+                    [-4.85, 3.92, Math.PI],
+                    [-3.75, 3.92, Math.PI],
+                  ];
+              const freeBench = benchSeats.find(
+                (s) =>
+                  !this.rooms.some(
+                    (other, oIdx) =>
+                      oIdx !== idx &&
+                      other.tenantRoam?.benchSeat &&
+                      Math.hypot(other.tenantRoam.benchSeat[0] - s[0], other.tenantRoam.benchSeat[1] - s[1]) < 0.45
+                  )
+              );
               const roll = Math.random();
-              if (roll < 0.48) {
-                // Walk back to their own room (including climbing stairs to Floor 2!)
-                roam.mode = 'walking_to_room';
-                roam.waypoints = buildToRoomWaypoints();
+              if (!atBenchSeat && freeBench && roll < 0.4) {
+                // Walk over to the garden bench and sit down to relax!
+                roam.mode = 'returning_yard';
+                roam.faceYaw = freeBench[2];
+                roam.benchSeat = freeBench;
+                roam.sitAtHangout = true;
+                const wps: { x: number; y: number; z: number }[] = [];
+                this.pushKolamSafeWaypoints(wps, pos.x, pos.z, freeBench[0], freeBench[1]);
+                wps.push({ x: freeBench[0], y: 0.0, z: freeBench[1] });
+                roam.waypoints = wps;
                 roam.wpIdx = 0;
               } else if (roll < 0.8) {
-                // Walk out through the front gate and stroll down the sidewalk!
-                const side = Math.random() < 0.5 ? -1 : 1;
-                roam.mode = 'walking_out_gate';
-                roam.waypoints = [
-                  { x: 0.0, y: 0.0, z: 4.35 },
-                  { x: 0.0, y: 0.0, z: 6.95 },
-                  { x: side * 21.0, y: 0.0, z: 7.1 },
-                ];
-                roam.wpIdx = 0;
-              } else {
-                // Stroll to a fresh yard hangout spot
+                // Stroll to a fresh spot inside the kos yard (never leaves through the gate)
                 const spot = pickYardSpot();
                 roam.mode = 'returning_yard';
                 roam.faceYaw = spot[2];
-                roam.waypoints = [{ x: spot[0], y: 0.0, z: spot[1] }];
+                roam.benchSeat = undefined;
+                roam.sitAtHangout = false;
+                const wps: { x: number; y: number; z: number }[] = [];
+                this.pushKolamSafeWaypoints(wps, pos.x, pos.z, spot[0], spot[1]);
+                wps.push({ x: spot[0], y: 0.0, z: spot[1] });
+                roam.waypoints = wps;
+                roam.wpIdx = 0;
+              } else {
+                // Briefly walk back to their own room (including climbing stairs to Floor 2!)
+                roam.mode = 'walking_to_room';
+                roam.benchSeat = undefined;
+                roam.sitAtHangout = false;
+                roam.waypoints = buildToRoomWaypoints();
                 roam.wpIdx = 0;
               }
             } else if (roam.mode === 'in_room_brief') {
@@ -9225,7 +9258,7 @@ export class KosWorld {
                   roam.timer = 8 + Math.random() * 6;
                 } else {
                   roam.mode = 'hangout';
-                  roam.timer = 6 + Math.random() * 7;
+                  roam.timer = roam.sitAtHangout && roam.benchSeat ? 10 + Math.random() * 6 : 6 + Math.random() * 6;
                 }
               }
             }

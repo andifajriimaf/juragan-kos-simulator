@@ -1582,15 +1582,23 @@ class JuraganKosGame {
         enterGame();
       } else {
         this.elStartOverlay.classList.add('hidden');
-        this.creator.open(this.state.player, false, async (appearance, kosName) => {
-          this.state.player = appearance;
-          this.state.kosName = kosName;
-          this.world.setKosName(kosName);
-          this.hasExistingSave = true;
-          this.save();
-          await this.world.setPlayerAppearance(appearance);
-          enterGame();
-        }, this.state.kosName);
+        this.creator.open(
+          this.state.player,
+          false,
+          async (appearance, kosName) => {
+            this.state.player = appearance;
+            this.state.kosName = kosName;
+            this.world.setKosName(kosName);
+            this.hasExistingSave = true;
+            this.save();
+            await this.world.setPlayerAppearance(appearance);
+            enterGame();
+          },
+          this.state.kosName,
+          () => {
+            this.elStartOverlay.classList.remove('hidden');
+          }
+        );
       }
     });
 
@@ -1608,31 +1616,39 @@ class JuraganKosGame {
     document.getElementById('btn-reset-save')!.addEventListener('click', () => {
       lockLandscapeNow();
       sfx.playClick();
-      localStorage.removeItem(SAVE_KEY);
-      for (const bk of SAVE_BACKUP_KEYS) localStorage.removeItem(bk);
-      clearCheckpoint(localStorage);
-      localStorage.removeItem('juragan_kos_hud_tour_v2');
-      localStorage.removeItem('juragan_kos_phone_tour_v1');
-      localStorage.removeItem('juragan_kos_shop_guide_v1');
-      localStorage.removeItem('juragan_kos_wa_guide_v1');
-      this.state = createInitialState();
-      this.hasExistingSave = false;
-      this.pakRtIntroLocked = false;
-      this.isSleepingWalk = false;
-      document.body.classList.remove('cutscene-locked');
-      this.world.resetTransientActors();
-      this.world.syncState(this.state);
-      this.updateHUD();
+      const freshState = createInitialState();
       this.elStartOverlay.classList.add('hidden');
-      this.creator.open(this.state.player, false, async (appearance, kosName) => {
-        this.state.player = appearance;
-        this.state.kosName = kosName;
-        this.world.setKosName(kosName);
-        this.hasExistingSave = true;
-        this.save();
-        await this.world.setPlayerAppearance(appearance);
-        enterGame();
-      }, this.state.kosName);
+      this.creator.open(
+        freshState.player,
+        false,
+        async (appearance, kosName) => {
+          localStorage.removeItem(SAVE_KEY);
+          for (const bk of SAVE_BACKUP_KEYS) localStorage.removeItem(bk);
+          clearCheckpoint(localStorage);
+          localStorage.removeItem('juragan_kos_hud_tour_v2');
+          localStorage.removeItem('juragan_kos_phone_tour_v1');
+          localStorage.removeItem('juragan_kos_shop_guide_v1');
+          localStorage.removeItem('juragan_kos_wa_guide_v1');
+          this.state = freshState;
+          this.state.player = appearance;
+          this.state.kosName = kosName;
+          this.pakRtIntroLocked = false;
+          this.isSleepingWalk = false;
+          document.body.classList.remove('cutscene-locked');
+          this.world.resetTransientActors();
+          this.world.setKosName(kosName);
+          this.world.syncState(this.state);
+          this.updateHUD();
+          this.hasExistingSave = true;
+          this.save();
+          await this.world.setPlayerAppearance(appearance);
+          enterGame();
+        },
+        freshState.kosName,
+        () => {
+          this.elStartOverlay.classList.remove('hidden');
+        }
+      );
     });
 
     document.getElementById('btn-phone')!.addEventListener('click', () => {
@@ -5019,17 +5035,25 @@ class JuraganKosGame {
       sfx.playClick();
       this.closeModal();
       this.controls.enabled = false;
-      this.creator.open(this.state.player, true, (appearance, kosName) => {
-        this.state.player = appearance;
-        this.state.kosName = kosName;
-        this.world.setPlayerAppearance(appearance);
-        this.world.setKosName(kosName);
-        const h1 = document.querySelector('#start-overlay h1');
-        if (h1) h1.textContent = kosName;
-        this.save();
-        this.controls.enabled = true;
-        this.toast(`Karakter ${appearance.name} & nama "${kosName}" berhasil disimpan!`);
-      }, this.state.kosName);
+      this.creator.open(
+        this.state.player,
+        true,
+        (appearance, kosName) => {
+          this.state.player = appearance;
+          this.state.kosName = kosName;
+          this.world.setPlayerAppearance(appearance);
+          this.world.setKosName(kosName);
+          const h1 = document.querySelector('#start-overlay h1');
+          if (h1) h1.textContent = kosName;
+          this.save();
+          this.controls.enabled = true;
+          this.toast(`Karakter ${appearance.name} & nama "${kosName}" berhasil disimpan!`);
+        },
+        this.state.kosName,
+        () => {
+          this.controls.enabled = true;
+        }
+      );
     });
     document.getElementById('btn-set-cam')?.addEventListener('click', () => {
       sfx.playClick();
@@ -7053,7 +7077,8 @@ class JuraganKosGame {
 
   private refreshTenantActivities() {
     const h = this.state.timeOfDay;
-    let benchTaken = false;
+    let benchCount = 0;
+    const maxBenchSitters = this.state.upgrades.kolam_mewah ? 3 : 2;
     let chattingCount = 0;
     let shoppingCount = 0;
     let changed = false;
@@ -7071,12 +7096,12 @@ class JuraganKosGame {
         // Makan / jajan di Warung sebelah (khusus saat usahanya Warung, bukan Laundry!)
         next = 'shopping_kios';
         shoppingCount++;
-      } else if (!benchTaken && (this.state.upgrades.taman_mewah || h >= 16.5) && (idx % 5 === 4 || (h >= 16.5 && idx % 3 === 2))) {
-        // Duduk santai di kursi taman kolam mini (lebih sering saat sore/malam!)
+      } else if (benchCount < maxBenchSitters && (idx % 3 === 0 || h >= 16.0)) {
+        // Duduk santai di kursi taman & sesekali jalan-jalan di halaman
         next = 'garden_bench';
-        benchTaken = true;
+        benchCount++;
       } else if (chattingCount < (h >= 16.5 ? 3 : 2) && (idx % 3 === 1 || h >= 16.5)) {
-        // Ngobrol santai bareng penghuni lain (ramai nongkrong saat sore/malam 16:30–21:00!)
+        // Jalan-jalan & ngobrol santai di halaman kos (bisa mampir duduk di kursi juga)
         next = 'chatting_yard';
         chattingCount++;
       } else if (h >= 13 && h < 16 && idx % 3 === 0) {
@@ -10494,10 +10519,12 @@ class JuraganKosGame {
           sublabel: 'Minta izin sopan ke penghuni kamar',
           tone: 'primary',
           onSelect: () => {
+            const hasUrgentIssue = Boolean(room.lampBroken || (t!.complaint && !t!.complaint.resolved));
             const wantsPrivacy =
-              act === 'sleeping' ||
-              this.state.timeOfDay >= 20.8 ||
-              ((!t!.complaint || t!.complaint.resolved) && Math.random() < 0.22);
+              !hasUrgentIssue &&
+              (act === 'sleeping' ||
+                this.state.timeOfDay >= 20.8 ||
+                Math.random() < 0.22);
             if (wantsPrivacy) {
               sfx.playClick();
               this.world.playTenantGesture(roomIdx, 'shake', 1.0);
@@ -10569,11 +10596,11 @@ class JuraganKosGame {
 
       const t = room.tenant;
       const act = t.activity || 'in_room';
-      const hasUnresolvedComplaint = Boolean(t.complaint && !t.complaint.resolved);
+      const hasUrgentIssue = Boolean(room.lampBroken || (t.complaint && !t.complaint.resolved));
       const isBedtime = act === 'sleeping' || this.state.timeOfDay >= 20.8;
-      const wantsAlone = !hasUnresolvedComplaint && this.state.timeOfDay >= 13.0 && this.state.timeOfDay <= 14.0 && !room.invitedIn;
+      const wantsAlone = this.state.timeOfDay >= 13.0 && this.state.timeOfDay <= 14.0 && !room.invitedIn;
 
-      if (isBedtime || wantsAlone) {
+      if (!hasUrgentIssue && (isBedtime || wantsAlone)) {
         const title = this.getJuraganCallName();
         this.roomPrivacyCooldown = 12;
         sfx.playClick();

@@ -119,17 +119,26 @@ export class CharacterCreatorUI {
   private controlsHost: HTMLElement;
   private titleEl: HTMLElement;
   private confirmBtn: HTMLButtonElement;
+  private backBtn: HTMLButtonElement | null;
 
   private selectedRole: 'ibu_daster' | 'bapak' = 'ibu_daster';
   private customName = 'Ibu Kos';
   private customKosName = 'Kos Berkah';
   private onComplete: ((a: PlayerAppearance, kosName: string) => void) | null = null;
+  private onCancel: (() => void) | null = null;
 
   constructor() {
     this.overlay = document.getElementById('creator-overlay')!;
     this.controlsHost = document.getElementById('creator-controls')!;
     this.titleEl = document.getElementById('creator-title')!;
     this.confirmBtn = document.getElementById('btn-creator-confirm') as HTMLButtonElement;
+    this.backBtn = document.getElementById('btn-creator-back') as HTMLButtonElement | null;
+
+    this.backBtn?.addEventListener('click', () => {
+      sfx.playClick();
+      this.close();
+      this.onCancel?.();
+    });
 
     this.confirmBtn.addEventListener('click', () => {
       sfx.playCash();
@@ -149,7 +158,8 @@ export class CharacterCreatorUI {
     initial: PlayerAppearance,
     isEdit: boolean,
     onComplete: (a: PlayerAppearance, kosName: string) => void,
-    initialKosName = 'Kos Berkah'
+    initialKosName = 'Kos Berkah',
+    onCancel?: () => void
   ) {
     this.selectedRole = initial.gender === 'female' ? 'ibu_daster' : 'bapak';
     this.customName =
@@ -160,6 +170,7 @@ export class CharacterCreatorUI {
           : 'Ibu Kos';
     this.customKosName = initialKosName || 'Kos Berkah';
     this.onComplete = onComplete;
+    this.onCancel = onCancel ?? null;
     this.titleEl.textContent = isEdit ? 'Ganti Juragan Kos' : 'Pilih Juragan Kos';
     this.confirmBtn.textContent = isEdit
       ? 'Simpan Pilihan Juragan'
