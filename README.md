@@ -80,7 +80,7 @@ Butuh Node 22.18+ (Vite 8, TypeScript 5.9, dan `node --experimental-strip-types`
 
 Dua lapis, tanpa dependency test pihak ketiga:
 
-- **Unit test** — `npm test` menjalankan `node --experimental-strip-types --test tests/*.test.ts`. Ada 36 file di `tests/` untuk logika murni: ekonomi & sewa, simulasi balance 300 hari, tagihan/gaji/tunggakan/bunga bulanan (`dayTick`), preset kesulitan, save & migrasi versi (`saveMigration`/state/code/backup/slot/checkpoint), log error lokal, gaji & moral staf, kecepatan & skala teks, pencahayaan siang-malam (`lighting`), keluhan, furnitur, aturan penghuni & pemilihan model, pesanan Warung, konten bantuan/pengaturan, HUD tour, pause menu, modal bangkrut, util HTML/Kos, dan progresi/cerita. Ini yang dijalankan CI di setiap push dan pull request.
+- **Unit test** — `npm test` menjalankan `node --experimental-strip-types --test tests/*.test.ts`. Ada 37 file di `tests/` untuk logika murni: ekonomi & sewa, simulasi balance 300 hari, tagihan/gaji/tunggakan/bunga bulanan (`dayTick`), preset kesulitan, save & migrasi versi (`saveMigration`/state/code/backup/slot/checkpoint), log error lokal, gaji & moral staf, kecepatan & skala teks, pencahayaan siang-malam (`lighting`), keluhan, furnitur, aturan penghuni, pemilihan model & warga trotoar (`streetWalkers`), pesanan Warung, konten bantuan/pengaturan, HUD tour, pause menu, modal bangkrut, util HTML/Kos, dan progresi/cerita. Ini yang dijalankan CI di setiap push dan pull request.
 - **Self-test di browser** — buka `https://<alamat-game>/?selftest=1` untuk cek cerita, misi, ending, alumni, tier rating, dan angka ekonomi pada build yang sedang jalan. Hasil muncul di toast, modal, dan `console.table`.
 
 CI (`.github/workflows/deploy-pages.yml`) menjalankan `npm ci` → `npm test` → `npm run build`; job deploy hanya jalan di `main`.
@@ -91,9 +91,9 @@ CI (`.github/workflows/deploy-pages.yml`) menjalankan `npm ci` → `npm test` �
 index.html             # shell HUD, overlay, boot loader
 public/                # aset 3D, ikon PWA, service worker
 src/main.ts            # game loop, interaksi, HUD, orkestrasi
-src/game/              # logika murni: ekonomi, sewa, save, furnitur, keluhan, aturan penghuni, gaji staf, tagihan harian, kesulitan
-src/world/KosWorld.ts   # diorama 3D, NPC, cuaca, properti
-src/world/lighting.ts   # pencahayaan & langit siang-malam (fungsi murni, ada unit test)
+src/game/              # logika murni: ekonomi, sewa, save/saveMigration/errorLog, furnitur, keluhan, aturan & jadwal penghuni (tenantSchedule), gaji staf, tagihan harian (dayTick), kesulitan
+src/world/KosWorld.ts  # diorama 3D, NPC, cuaca, properti
+src/world/             # modul murni 3D: lighting, occlusion, disposeObject, tenantModels, tenantRoam, streetWalkers, kosUtils
 src/story.ts           # bab cerita, misi, side-story, dilemma, ending
 src/economyConfig.ts   # semua angka balancing
 src/ui/                # HP Juragan, dialog RPG, pembuat karakter, konten menu

@@ -76,6 +76,7 @@ import {
 import { applyRatingDelta, computeDeposit, computeMonthlyBills, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, loanMonthlyInterest, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
 import { sfx } from './audio';
 import { AABB, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
+import { resolveStreetNpcPortraitProfile } from './world/streetWalkers';
 import { PlayerControls } from './controls/PlayerControls';
 import { CharacterCreatorUI, DEFAULT_APPEARANCE } from './ui/CharacterCreator';
 import { DialogueChoice, NpcDialogueUI } from './ui/NpcDialogueUI';
@@ -2496,9 +2497,10 @@ class JuraganKosGame {
     const gender: 'male' | 'female' = female ? 'female' : 'male';
     const roomIdx = this.state.rooms.findIndex((r) => r.tenant && r.tenant.name === t.name);
     const glb =
-      roomIdx >= 0
+      (roomIdx >= 0 ? this.world.getTenantGlbForRoom(roomIdx) : null) ??
+      (roomIdx >= 0
         ? pickUniqueTenantGlbForRoom(this.state.rooms, roomIdx)
-        : pickDynamicTenantGlb(t.name, female, t.archetype);
+        : pickDynamicTenantGlb(t.name, female, t.archetype));
     return {
       gender,
       outfitStyle: gender === 'female' ? 'polo' : 'shirt',
@@ -2515,13 +2517,7 @@ class JuraganKosGame {
   }
 
   private portraitForStreetNpc(name: string): QuaterniusCharOptions {
-    const map: Record<string, { gender: 'male' | 'female'; shirt: number; glb?: string; glbHeight?: number }> = {
-      'Bu Sari': { gender: 'female', shirt: 0xec4899, glb: './models/sari.glb', glbHeight: 1.62 },
-      'Pak Budi': { gender: 'male', shirt: 0x0ea5e9, glb: './models/smooth/ojol-smooth.glb', glbHeight: 1.68 },
-      Nadia: { gender: 'female', shirt: 0xf59e0b, glb: './models/smooth/gadis-hijab.glb', glbHeight: 1.62 },
-      'Mas Raka': { gender: 'male', shirt: 0x10b981, glb: './models/smooth/karyawan.glb', glbHeight: 1.7 },
-    };
-    const m = map[name] || { gender: 'female', shirt: 0xec4899 };
+    const m = resolveStreetNpcPortraitProfile(name);
     return {
       gender: m.gender,
       outfitStyle: m.gender === 'female' ? 'polo' : 'shirt',
@@ -2532,7 +2528,8 @@ class JuraganKosGame {
       hairColor: 0x1c1917,
       shirtColor: m.shirt,
       pantsColor: 0x334155,
-      ...(m.glb ? { customGlbUrl: m.glb, customGlbHeight: m.glbHeight } : {}),
+      customGlbUrl: m.glb,
+      customGlbHeight: m.glbHeight,
     };
   }
 

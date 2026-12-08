@@ -6,6 +6,7 @@ import { computeLighting } from './lighting';
 import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion';
 import { removeAndDispose } from './disposeObject';
 import { findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam';
+import { STREET_WALKER_POOL } from './streetWalkers';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -315,26 +316,8 @@ export class KosWorld {
     swapping?: boolean;
   }[] = [];
   private streetWalkerCursor = 4;
-  private readonly streetWalkerPool: {
-    name: string;
-    role: string;
-    gender: 'male' | 'female';
-    shirt: number;
-    tint: number;
-    glb: string;
-    glbHeight: number;
-  }[] = [
-    { name: 'Bu Sari', role: 'Warga Tetangga', gender: 'female', shirt: 0xec4899, tint: 0xfde8ef, glb: './models/smooth/kreator.glb', glbHeight: 1.62 },
-    { name: 'Pak Budi', role: 'Warga Sekitar', gender: 'male', shirt: 0x0ea5e9, tint: 0xe2f1ff, glb: './models/smooth/pekerja.glb', glbHeight: 1.68 },
-    { name: 'Nadia', role: 'Mahasiswi Sekitar', gender: 'female', shirt: 0xf59e0b, tint: 0xfef3d6, glb: './models/smooth/gadis-hijab.glb', glbHeight: 1.62 },
-    { name: 'Mas Raka', role: 'Pemuda Komplek', gender: 'male', shirt: 0x10b981, tint: 0xe2fae8, glb: './models/smooth/gitaris.glb', glbHeight: 1.7 },
-    { name: 'Bang Fajar', role: 'Pelari Pagi', gender: 'male', shirt: 0xf97316, tint: 0xffe4d6, glb: './models/smooth/atlet.glb', glbHeight: 1.7 },
-    { name: 'Mbak Intan', role: 'Karyawati Komplek', gender: 'female', shirt: 0x8b5cf6, tint: 0xf3e8ff, glb: './models/smooth/karyawati.glb', glbHeight: 1.62 },
-    { name: 'Mas Galih', role: 'Mahasiswa Tetangga', gender: 'male', shirt: 0x06b6d4, tint: 0xe0f7fa, glb: './models/smooth/mahasiswa.glb', glbHeight: 1.69 },
-    { name: 'Bu Tini', role: 'Ibu Rumah Tangga', gender: 'female', shirt: 0xeab308, tint: 0xfef0d5, glb: './models/sari.glb', glbHeight: 1.62 },
-    { name: 'Mas Yoga', role: 'Desainer Grafis', gender: 'male', shirt: 0x6366f1, tint: 0xe8eaf6, glb: './models/smooth/gamer.glb', glbHeight: 1.68 },
-    { name: 'Pak Hendra', role: 'Pegawai Bank', gender: 'male', shirt: 0x22c55e, tint: 0xe8f5e9, glb: './models/smooth/karyawan.glb', glbHeight: 1.7 },
-  ];
+  private readonly streetWalkerPool = STREET_WALKER_POOL;
+  private tenantGlbByRoom: ({ url: string; height: number } | null)[] = [];
   private playerCarriedPlantGroup: THREE.Group | null = null;
   private playerCarriedPlantKind: 'bonsai' | 'maple' | null = null;
   private talkingStreetNpcId: string | null = null;
@@ -628,6 +611,10 @@ export class KosWorld {
 
   public setTalkingStreetNpc(npcId: string | null) {
     this.talkingStreetNpcId = npcId;
+  }
+
+  public getTenantGlbForRoom(roomIdx: number): { url: string; height: number } | null {
+    return this.tenantGlbByRoom[roomIdx] ?? null;
   }
 
   public setTalkingTenantRoom(roomIndex: number | null) {
@@ -4943,6 +4930,9 @@ export class KosWorld {
           rv.tenantBadge = null;
         }
         this.tenantIds[idx] = wantedId;
+        if (!rState.tenant) {
+          this.tenantGlbByRoom[idx] = null;
+        }
         if (rState.tenant) {
           const t = rState.tenant;
           const female = this.isFemaleName(t.name, t.hasHijab);
@@ -4957,6 +4947,7 @@ export class KosWorld {
           const bodyBuild = 20 + ((t.name.length * 17) % 68);
           const heightRatio = 30 + ((t.name.charCodeAt(0) * 13) % 55);
           const customGlb = pickUniqueTenantGlbForRoom(state.rooms, idx);
+          this.tenantGlbByRoom[idx] = customGlb;
           quaterniusChars
             .createAsync({
               gender: female ? 'female' : 'male',
