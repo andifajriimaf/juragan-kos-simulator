@@ -19,7 +19,7 @@ import {
   YardDecorId,
 } from './types';
 import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrateFurniture } from './game/furniture';
-import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
+import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createDefaultUpgrades, createInitialState, createRoom, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
 import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/saveBackup';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/checkpoint';
 import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from './game/saveSlots';
@@ -945,9 +945,15 @@ class JuraganKosGame {
     window.addEventListener('pagehide', () => {
       this.flushSaveNow();
       this.dialogue.dispose();
+      sfx.dispose();
     });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.flushSaveNow();
+      if (document.hidden) {
+        this.flushSaveNow();
+        sfx.pauseForBackground();
+      } else {
+        sfx.resumeFromBackground();
+      }
     });
     let lastErrToastAt = 0;
     window.addEventListener('error', (ev) => {
@@ -5658,23 +5664,8 @@ class JuraganKosGame {
     riskTes.laundrySupplies = 999;
     riskTes.warungSupplies = 999;
 
-    // Unlock ALL upgrades (WiFi Pro, CCTV, Talang Air, MCB Baru, Taman Mewah, Fasad Mewah, Lantai 2, Lahan Baru Blok B)
-    this.state.upgrades = {
-      rak_sepatu: true,
-      dispenser_bersama: true,
-      jemuran_bersama: true,
-      wifi_pro: true,
-      cctv_gerbang: true,
-      talang_air: true,
-      mcb_baru: true,
-      taman_mewah: true,
-      fasad_mewah: true,
-      lantai_2: true,
-      lahan_baru: true,
-      blok_b_lantai_2: true,
-      kolam_mewah: true,
-      laundry_mewah: false,
-    };
+    // Unlock ALL upgrades except laundry_mewah in Mode Tes
+    this.state.upgrades = createDefaultUpgrades(true, { laundry_mewah: false });
 
     // Ensure rooms 201-203 (Lantai 2), 301-303 (Blok B Lt.1), and 401-403 (Blok B Lt.2) exist
     for (const id of [201, 202, 203]) {

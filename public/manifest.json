@@ -5,7 +5,7 @@
   "description": "Game simulasi 3D mengelola kosan & bisnis laundry Indonesia dari kos sederhana menjadi juragan properti sukses.",
   "start_url": "./",
   "scope": "./",
-  "display": "fullscreen",
+  "display": "standalone",
   "orientation": "landscape",
   "background_color": "#1e293b",
   "theme_color": "#ea580c",

@@ -112,6 +112,34 @@ export function createDefaultRiskState() {
   };
 }
 
+export const ALL_GLOBAL_UPGRADES: readonly GlobalUpgradeType[] = [
+  'rak_sepatu',
+  'dispenser_bersama',
+  'jemuran_bersama',
+  'wifi_pro',
+  'cctv_gerbang',
+  'talang_air',
+  'mcb_baru',
+  'taman_mewah',
+  'fasad_mewah',
+  'lantai_2',
+  'lahan_baru',
+  'blok_b_lantai_2',
+  'kolam_mewah',
+  'laundry_mewah',
+];
+
+export function createDefaultUpgrades(
+  defaultValue = false,
+  overrides?: Partial<Record<GlobalUpgradeType, boolean>>
+): Record<GlobalUpgradeType, boolean> {
+  const out = {} as Record<GlobalUpgradeType, boolean>;
+  for (const key of ALL_GLOBAL_UPGRADES) {
+    out[key] = overrides && key in overrides ? Boolean(overrides[key]) : defaultValue;
+  }
+  return out;
+}
+
 export function createInitialState(difficulty: DifficultyId = 'normal'): GameState {
   const preset = DIFFICULTY_PRESETS[difficulty];
   return {
@@ -134,22 +162,7 @@ export function createInitialState(difficulty: DifficultyId = 'normal'): GameSta
       createRoom(103, 1, 'A', false, true),
     ],
     inventory: createEmptyInventory(),
-    upgrades: {
-      rak_sepatu: false,
-      dispenser_bersama: false,
-      jemuran_bersama: false,
-      wifi_pro: false,
-      cctv_gerbang: false,
-      talang_air: false,
-      mcb_baru: false,
-      taman_mewah: false,
-      fasad_mewah: false,
-      lantai_2: false,
-      lahan_baru: false,
-      blok_b_lantai_2: false,
-      kolam_mewah: false,
-      laundry_mewah: false,
-    },
+    upgrades: createDefaultUpgrades(false),
     sideBusiness: 'none',
     laundry: createDefaultLaundryState(),
     wifiBroken: false,
@@ -251,22 +264,7 @@ export function migrateSave(raw: string): GameState | null {
     // Migrate inventory & upgrades
     parsed.inventory = { ...createEmptyInventory(), ...(parsed.inventory ?? {}) };
     const savedUpg = (parsed.upgrades ?? {}) as Partial<Record<GlobalUpgradeType, boolean>>;
-    parsed.upgrades = {
-      rak_sepatu: Boolean(savedUpg.rak_sepatu),
-      dispenser_bersama: Boolean(savedUpg.dispenser_bersama),
-      jemuran_bersama: Boolean(savedUpg.jemuran_bersama),
-      wifi_pro: Boolean(savedUpg.wifi_pro),
-      cctv_gerbang: Boolean(savedUpg.cctv_gerbang),
-      talang_air: Boolean(savedUpg.talang_air),
-      mcb_baru: Boolean(savedUpg.mcb_baru),
-      taman_mewah: Boolean(savedUpg.taman_mewah),
-      fasad_mewah: Boolean(savedUpg.fasad_mewah),
-      lantai_2: Boolean(savedUpg.lantai_2),
-      lahan_baru: Boolean(savedUpg.lahan_baru),
-      blok_b_lantai_2: Boolean(savedUpg.blok_b_lantai_2),
-      kolam_mewah: Boolean(savedUpg.kolam_mewah),
-      laundry_mewah: Boolean(savedUpg.laundry_mewah),
-    };
+    parsed.upgrades = createDefaultUpgrades(false, savedUpg);
     parsed.reputation = parsed.reputation ?? 60;
     parsed.testMode = Boolean(parsed.testMode);
     // Save lama belum punya difficulty → Normal (angka & perilaku tetap seperti sebelumnya).

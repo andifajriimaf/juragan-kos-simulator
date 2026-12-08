@@ -16,6 +16,23 @@ import {
   WallPaintId,
 } from '../types';
 import { EXTERIOR_PAINT_CATALOG, getWallPaint, KOS_THEME_CATALOG } from '../data';
+import { recordRuntimeError } from '../game/errorLog';
+
+function logAssetError(context: string, err: unknown): void {
+  console.error(context, err);
+  try {
+    recordRuntimeError(
+      {
+        source: 'error',
+        message: context,
+        detail: err instanceof Error ? err.message : String(err ?? ''),
+      },
+      typeof localStorage !== 'undefined' ? localStorage : undefined
+    );
+  } catch {
+    /* abaikan jika storage tidak tersedia */
+  }
+}
 
 import {
   makeAsphaltBumpTexture,
@@ -614,7 +631,7 @@ export class KosWorld {
         this.playerRig = char;
         this.playerRoot.add(char.group);
       })
-      .catch((err) => console.error('Gagal memuat karakter pemain:', err));
+      .catch((err) => logAssetError('Gagal memuat karakter pemain:', err));
   }
 
   public setPlayerWalking(walking: boolean) {
@@ -5140,7 +5157,7 @@ export class KosWorld {
               this.interactables.push(rig.group);
               rv.tenantRig = rig;
             })
-            .catch((err) => console.error('Gagal memuat anak kos:', err));
+            .catch((err) => logAssetError('Gagal memuat anak kos:', err));
         }
       }
 
@@ -5600,7 +5617,7 @@ export class KosWorld {
             this.prospectiveEntryDir = entryDir;
             this.prospectivePhase = 'arriving_sidewalk';
           })
-          .catch((err) => console.error('Gagal memuat calon anak kos:', err));
+          .catch((err) => logAssetError('Gagal memuat calon anak kos:', err));
       }
     }
 
@@ -6720,7 +6737,7 @@ export class KosWorld {
         g.add(model);
       },
       undefined,
-      (err) => console.error('Gagal memuat warung-pecel-lele.glb:', err)
+      (err) => logAssetError('Gagal memuat warung-pecel-lele.glb:', err)
     );
 
     // Warm incandescent hanging bulb under the tent
@@ -6767,7 +6784,7 @@ export class KosWorld {
         this.buDewiRig = rig;
         buDewi.add(rig.group);
       })
-      .catch((err) => console.error('Gagal memuat bu-dewi.glb:', err));
+      .catch((err) => logAssetError('Gagal memuat bu-dewi.glb:', err));
 
     const closedBadge = makeBadgeSprite('WARUNG TUTUP (19:00-03:00)', '#b91c1c');
     closedBadge.name = 'warung_closed_badge';

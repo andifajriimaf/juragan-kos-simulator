@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ALL_GLOBAL_UPGRADES,
   clearAllSaveProgress,
+  createDefaultUpgrades,
   createInitialState,
   CURRENT_SAVE_VERSION,
   GUIDE_STORAGE_KEYS,
@@ -166,4 +168,16 @@ test('clearAllSaveProgress membersihkan save utama, backup, checkpoint, dan semu
   assert.equal(storage.getItem(CHECKPOINT_KEY), null);
   for (const gk of GUIDE_STORAGE_KEYS) assert.equal(storage.getItem(gk), null);
   assert.equal(storage.getItem('unrelated_setting'), 'keep-me');
+});
+
+test('createDefaultUpgrades mencakup seluruh 14 upgrade global dan menghormati overrides', () => {
+  const allFalse = createDefaultUpgrades(false);
+  assert.equal(Object.keys(allFalse).length, ALL_GLOBAL_UPGRADES.length);
+  for (const key of ALL_GLOBAL_UPGRADES) {
+    assert.equal(allFalse[key], false);
+  }
+  const testMode = createDefaultUpgrades(true, { laundry_mewah: false });
+  assert.equal(testMode.wifi_pro, true);
+  assert.equal(testMode.kolam_mewah, true);
+  assert.equal(testMode.laundry_mewah, false);
 });

@@ -166,7 +166,7 @@ export interface TenantData {
   daysStayed: number;
   missedPayments: number;
   agreedRent: number;
-  nextBillDay?: number; // Hari jatuh tempo tagihan bulanan berikutnya (30 hari sekali)
+  nextBillDay?: number; // Hari jatuh tempo tagihan sewa berikutnya (tiap BILLING_CYCLE_DAYS = 10 hari)
   matchScore: number; // number of wishes matched on move-in
   activity?: TenantActivity;
   complaint?: TenantComplaint | null;
