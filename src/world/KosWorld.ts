@@ -6964,7 +6964,7 @@ export class KosWorld {
       })
       .catch((err) => logAssetError('Gagal memuat bu-dewi.glb:', err));
 
-    const closedBadge = makeBadgeSprite('WARUNG TUTUP (19:00-03:00)', '#b91c1c');
+    const closedBadge = makeBadgeSprite('WARUNG TUTUP (17:00-03:00)', '#b91c1c');
     closedBadge.name = 'warung_closed_badge';
     closedBadge.scale.set(1.45, 0.42, 1);
     closedBadge.position.set(0.15, 1.55, 0.42);
@@ -6974,13 +6974,13 @@ export class KosWorld {
     tagInteractable(g, {
       id: 'warung_tenda',
       kind: 'warung_tenda',
-      label: 'Warung Pecel Bu Dewi (Buka 19:00–03:00)',
+      label: 'Warung Pecel Bu Dewi (Buka 17:00–03:00)',
     });
     this.interactables.push(g);
   }
 
   private syncWarungVisuals(state: GameState) {
-    // Warung Tenda is operated by NPC Bu Dewi across the street (open 19:00 - 03:00); clear any legacy player-warung customers.
+    // Warung Tenda is operated by NPC Bu Dewi across the street (open 17:00 - 03:00); clear any legacy player-warung customers.
     if (this.warungCustomerVisuals.size > 0) {
       for (const [, vis] of this.warungCustomerVisuals.entries()) {
         this.removeInteractable(vis.root);
@@ -6989,7 +6989,7 @@ export class KosWorld {
       this.warungCustomerVisuals.clear();
     }
     const h = ((state.timeOfDay % 24) + 24) % 24;
-    const isOpen = h >= 19 || h < 3;
+    const isOpen = h >= 17 || h < 3;
     const buDewi = this.warungTendaGroup.getObjectByName('bu_dewi_npc');
     if (buDewi) buDewi.visible = isOpen;
     const embers = this.warungTendaGroup.getObjectByName('warung_embers');
@@ -7000,7 +7000,7 @@ export class KosWorld {
     if (tag) {
       tag.label = isOpen
         ? 'Warung Pecel Bu Dewi (Buka · Beli Makan / Titipan)'
-        : 'Warung Pecel Bu Dewi (TUTUP · Buka 19:00–03:00)';
+        : 'Warung Pecel Bu Dewi (TUTUP · Buka 17:00–03:00)';
     }
   }
 
@@ -11139,7 +11139,7 @@ export class KosWorld {
       }
 
       if (w.pecelCooldown > 0) w.pecelCooldown = Math.max(0, w.pecelCooldown - dt);
-      const warungOpenNow = state.timeOfDay >= 19 || state.timeOfDay < 3;
+      const warungOpenNow = state.timeOfDay >= 17 || state.timeOfDay < 3;
       const anyoneAtWarung = this.streetWalkers.some(
         (other) => other !== w && (other.pecelPhase === 'to_warung' || other.pecelPhase === 'waiting')
       );
