@@ -53,6 +53,8 @@ import {
   quaterniusOptsFromPlayer,
 } from './QuaterniusCharacterLoader';
 
+export const FLOOR2_Y = 3.28;
+
 export type FeedbackBurstKind = 'cash' | 'sparkle' | 'heart' | 'dust' | 'alert';
 
 export interface AABB {
@@ -1208,12 +1210,12 @@ export class KosWorld {
       waypoints.push({ x: -6.82, y: 0.02, z: 2.05 });
       waypoints.push({ x: -6.82, y: 0.24, z: 1.5 });
       waypoints.push({ x: -6.82, y: 3.24, z: -1.3 });
-      waypoints.push({ x: -6.82, y: 3.28, z: -2.22 });
+      waypoints.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
       if (rv.block === 'B') {
-        waypoints.push({ x: 7.25, y: 3.28, z: -2.22 });
+        waypoints.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
       }
-      waypoints.push({ x: rv.centerX, y: 3.28, z: -2.22 });
-      waypoints.push({ x: rv.centerX, y: 3.28, z: -5.2 });
+      waypoints.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
+      waypoints.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.2 });
     } else if (rv.block === 'B') {
       this.pushKolamSafeWaypoints(waypoints, rig.group.position.x, rig.group.position.z, 11.8, -0.35);
       waypoints.push({ x: 11.8, y: 0.04, z: -0.35 });
@@ -1912,7 +1914,7 @@ export class KosWorld {
       0.16,
       4.2,
       0,
-      3.28,
+      FLOOR2_Y,
       -5.5,
       this.mat(0xfdf5e8),
       this.scene,
@@ -5191,18 +5193,18 @@ export class KosWorld {
               if (rv.floor === 2) {
                 // If already upstairs on Floor 2 balcony/stairs, walk directly along balcony into room — NEVER fly down to ground!
                 if (curPos.y > 1.8) {
-                  if (rv.block === 'B' && curPos.x < 7.25) wps.push({ x: 7.25, y: 3.28, z: -2.22 });
-                  wps.push({ x: rv.centerX, y: 3.28, z: -2.22 });
-                  wps.push({ x: rv.centerX, y: 3.28, z: -5.1 });
+                  if (rv.block === 'B' && curPos.x < 7.25) wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+                  wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
+                  wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.1 });
                 } else {
                   this.pushKolamSafeWaypoints(wps, startX, startZ, -6.82, 2.05);
                   wps.push({ x: -6.82, y: 0.0, z: 2.05 });
                   wps.push({ x: -6.82, y: 0.24, z: 1.5 });
                   wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-                  wps.push({ x: -6.82, y: 3.28, z: -2.22 });
-                  if (rv.block === 'B') wps.push({ x: 7.25, y: 3.28, z: -2.22 });
-                  wps.push({ x: rv.centerX, y: 3.28, z: -2.22 });
-                  wps.push({ x: rv.centerX, y: 3.28, z: -5.1 });
+                  wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
+                  if (rv.block === 'B') wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+                  wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
+                  wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.1 });
                 }
               } else {
                 const entryX = rv.block === 'B' ? 11.8 : rv.centerX;
@@ -5227,11 +5229,11 @@ export class KosWorld {
               const wps: { x: number; y: number; z: number }[] = [];
               if (curPos.z < -3.2) {
                 rv.door.targetAngle = Math.PI * 0.56;
-                wps.push({ x: rv.centerX, y: wasUpstairs ? 3.28 : 0.08, z: wasUpstairs ? -2.22 : -1.95 });
+                wps.push({ x: rv.centerX, y: wasUpstairs ? FLOOR2_Y : 0.08, z: wasUpstairs ? -2.22 : -1.95 });
               }
               if (wasUpstairs) {
-                if (rv.block === 'B' || curPos.x > 7.25) wps.push({ x: 7.25, y: 3.28, z: -2.22 });
-                wps.push({ x: -6.82, y: 3.28, z: -2.22 });
+                if (rv.block === 'B' || curPos.x > 7.25) wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+                wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
                 wps.push({ x: -6.82, y: 3.24, z: -1.3 });
                 wps.push({ x: -6.82, y: 0.24, z: 1.5 });
                 wps.push({ x: -6.82, y: 0.0, z: 2.05 });
@@ -5913,11 +5915,11 @@ export class KosWorld {
   private buildExitRoomWaypoints(rv: RoomVisuals, spot: [number, number, number]): { x: number; y: number; z: number }[] {
     const wps: { x: number; y: number; z: number }[] = [];
     if (rv.floor === 2) {
-      wps.push({ x: rv.centerX, y: 3.28, z: -2.22 });
+      wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
       if (rv.block === 'B') {
-        wps.push({ x: 7.25, y: 3.28, z: -2.22 });
+        wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
       }
-      wps.push({ x: -6.82, y: 3.28, z: -2.22 });
+      wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
       wps.push({ x: -6.82, y: 3.24, z: -1.3 });
       wps.push({ x: -6.82, y: 0.24, z: 1.5 });
       wps.push({ x: -6.82, y: 0.0, z: 2.05 });
@@ -9400,12 +9402,12 @@ export class KosWorld {
             wps.push({ x: -6.82, y: 0.0, z: 2.05 });
             wps.push({ x: -6.82, y: 0.24, z: 1.5 });
             wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-            wps.push({ x: -6.82, y: 3.28, z: -2.22 });
+            wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
             if (rv.block === 'B') {
-              wps.push({ x: 7.25, y: 3.28, z: -2.22 });
+              wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
             }
-            wps.push({ x: rv.centerX, y: 3.28, z: -2.22 });
-            wps.push({ x: rv.centerX, y: 3.28, z: -5.1 });
+            wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
+            wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.1 });
           } else {
             const entryX = rv.block === 'B' ? 11.8 : rv.centerX;
             const entryZ = rv.block === 'B' ? -0.35 : -1.95;
@@ -9420,11 +9422,11 @@ export class KosWorld {
         const buildFromRoomToYardWaypoints = (spot: [number, number, number]): { x: number; y: number; z: number }[] => {
           const wps: { x: number; y: number; z: number }[] = [];
           if (rv.floor === 2) {
-            wps.push({ x: rv.centerX, y: 3.28, z: -2.22 });
+            wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
             if (rv.block === 'B') {
-              wps.push({ x: 7.25, y: 3.28, z: -2.22 });
+              wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
             }
-            wps.push({ x: -6.82, y: 3.28, z: -2.22 });
+            wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
             wps.push({ x: -6.82, y: 3.24, z: -1.3 });
             wps.push({ x: -6.82, y: 0.24, z: 1.5 });
             wps.push({ x: -6.82, y: 0.0, z: 2.05 });

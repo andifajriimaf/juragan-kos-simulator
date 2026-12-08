@@ -81,12 +81,15 @@ export class PlayerControls {
     this.playerPos.z += Math.cos(this.charFacingYaw) * 0.85;
   }
 
+  private lastHasBlockB = false;
+
   public setWalkTarget(x: number, z: number) {
     this.standUpForward();
+    const maxX = this.lastHasBlockB ? 21.0 : 7.35;
     this.walkTarget = new THREE.Vector3(
-      Math.max(-7.55, Math.min(21.0, x)),
+      Math.max(-7.55, Math.min(maxX, x)),
       0,
-      Math.max(-7.05, Math.min(21.2, z))
+      Math.max(-12.35, Math.min(21.2, z))
     );
   }
 
@@ -664,15 +667,10 @@ export class PlayerControls {
         }
         this.playerPos.x = nextX;
         this.playerPos.z = nextZ;
-        const pushed = this.resolveCollisions(colliders, state);
-        if (pushed && this.walkTarget) {
-          const movedDist = Math.hypot(this.playerPos.x - curX, this.playerPos.z - curZ);
-          if (movedDist < Math.hypot(vx, vz) * 0.15) {
-            this.walkTarget = null;
-          }
-        }
+        this.resolveCollisions(colliders, state);
 
-        const maxX = state.upgrades.lahan_baru ? 21.0 : 7.35;
+        this.lastHasBlockB = Boolean(state.upgrades.lahan_baru);
+        const maxX = this.lastHasBlockB ? 21.0 : 7.35;
         this.playerPos.x = Math.max(-7.55, Math.min(maxX, this.playerPos.x));
         this.playerPos.z = Math.max(-12.35, Math.min(21.2, this.playerPos.z));
 
@@ -693,6 +691,15 @@ export class PlayerControls {
           // Back edge of stair landing (no floor behind z = -2.42 when x < -5.85)
           if (this.playerPos.x < -5.85 && this.playerPos.z < -2.42) {
             this.playerPos.z = -2.42;
+          }
+        }
+
+        // Cancel tap-to-walk if collision or world/balcony boundary stopped forward progress (prevents walking in place)
+        if (this.walkTarget) {
+          const movedDist = Math.hypot(this.playerPos.x - curX, this.playerPos.z - curZ);
+          const intendedDist = Math.hypot(vx, vz);
+          if (intendedDist > 0.001 && movedDist < intendedDist * 0.15) {
+            this.walkTarget = null;
           }
         }
 

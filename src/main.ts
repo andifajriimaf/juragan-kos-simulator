@@ -75,7 +75,7 @@ import {
 } from './story';
 import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
 import { sfx } from './audio';
-import { AABB, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
+import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
 import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, resolveStreetNpcPortraitProfile } from './world/streetWalkers';
 import { PlayerControls } from './controls/PlayerControls';
 import { CharacterCreatorUI, DEFAULT_APPEARANCE } from './ui/CharacterCreator';
@@ -11284,7 +11284,7 @@ class JuraganKosGame {
   private stepOutOfRoom(roomIdx: number) {
     const room = this.state.rooms[roomIdx];
     const cx = this.getRoomCenterX(roomIdx);
-    const outY = room.floor === 2 ? 3.28 : 0;
+    const outY = room.floor === 2 ? FLOOR2_Y : 0;
     this.controls.playerPos.set(cx, outY, -1.95);
     this.controls.setWalkTarget(cx, -1.95);
     room.doorOpen = false;
