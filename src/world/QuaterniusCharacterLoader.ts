@@ -639,6 +639,8 @@ class QuaterniusCharacterManager {
     const bFootL = findBone('foot.L', 'LeftFoot', 'mixamorigLeftFoot', 'mixamorig:LeftFoot', 'mixamorig:LeftToeBase');
     const bFootR = findBone('foot.R', 'RightFoot', 'mixamorigRightFoot', 'mixamorig:RightFoot', 'mixamorig:RightToeBase');
     const bHead = findBone('head', 'Head', 'mixamorigHead', 'mixamorig:Head');
+    const bCharMotion = findBone('CharacterMotion');
+    const bLaptop = findBone('Laptop');
     // Bone naming differs between rigs: fall back to any left/right foot or toe bone.
     let footLBone = bFootL;
     let footRBone = bFootR;
@@ -774,6 +776,18 @@ class QuaterniusCharacterManager {
     const restArmRX = bArmR?.rotation.x ?? 0;
     const restForeLX = bForeL?.rotation.x ?? 0;
     const restForeRX = bForeR?.rotation.x ?? 0;
+    const isSmoothWalkRig = Boolean(
+      !actIdle &&
+        bCharMotion &&
+        bThighL?.name === 'LeftLeg' &&
+        bThighR?.name === 'RightLeg' &&
+        bShinL?.name === 'LeftLowerLeg' &&
+        bShinR?.name === 'RightLowerLeg'
+    );
+    const restThighLQ = bThighL ? bThighL.quaternion.clone() : null;
+    const restThighRQ = bThighR ? bThighR.quaternion.clone() : null;
+    const smoothKneeQ = new THREE.Quaternion();
+    const smoothXAxis = new THREE.Vector3(1, 0, 0);
 
     let walking = false;
     let sitting = false;
@@ -885,7 +899,8 @@ class QuaterniusCharacterManager {
             const moved = Math.hypot(root.position.x - lastPosX, root.position.z - lastPosZ);
             const speed = moved / safeDt;
             if (speed > 0.12) {
-              const targetTs = Math.max(0.72, Math.min(1.65, speed / 1.48));
+              const strideDivisor = isSmoothWalkRig ? 1.72 : 1.48;
+              const targetTs = Math.max(0.68, Math.min(1.55, speed / strideDivisor));
               walkTimeScale += (targetTs - walkTimeScale) * Math.min(1, safeDt * 8);
               actWalk.setEffectiveTimeScale(walkTimeScale);
             }
@@ -898,6 +913,31 @@ class QuaterniusCharacterManager {
         }
         if (walking && !sitting) {
           mixer.update(safeDt);
+          // Soften stiff goose-step/marching walk on walk-only smooth GLBs (e.g. gadis-hijab.glb):
+          // dampen exaggerated straight-leg kick, add natural swing knee flexion, and add relaxed hip/torso sway.
+          if (isSmoothWalkRig && actWalk && clipWalk && clipWalk.duration > 0.05) {
+            const phase = (actWalk.time / clipWalk.duration) * Math.PI * 2;
+            const thighDampen = bLaptop ? 0.34 : 0.22;
+            if (bThighL && restThighLQ) bThighL.quaternion.slerp(restThighLQ, thighDampen);
+            if (bThighR && restThighRQ) bThighR.quaternion.slerp(restThighRQ, thighDampen);
+            const extraKneeL = 0.08 + Math.max(0, -Math.sin(phase)) * 0.28;
+            const extraKneeR = 0.08 + Math.max(0, Math.sin(phase)) * 0.28;
+            if (bShinL) {
+              smoothKneeQ.setFromAxisAngle(smoothXAxis, extraKneeL);
+              bShinL.quaternion.multiply(smoothKneeQ);
+            }
+            if (bShinR) {
+              smoothKneeQ.setFromAxisAngle(smoothXAxis, extraKneeR);
+              bShinR.quaternion.multiply(smoothKneeQ);
+            }
+            if (bCharMotion) {
+              bCharMotion.rotation.y += Math.sin(phase) * 0.05;
+              bCharMotion.rotation.z += Math.cos(phase) * 0.022;
+            }
+            if (bLaptop) {
+              bLaptop.rotation.z += Math.sin(phase) * 0.032;
+            }
+          }
         } else if (actIdle || (gestureTimer > 0 && actSpecial)) {
           mixer.update(safeDt);
         }
