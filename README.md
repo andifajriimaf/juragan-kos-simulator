@@ -14,7 +14,7 @@ Game simulasi 3D santai: mulai dari kos warisan yang kumuh, rapikan lingkungan, 
 - Suara prosedural penuh (Web Audio): BGM pagi/sore/malam/hujan, burung, jangkrik, kentongan, thunder, footstep.
 - Mode Tes (sandbox) yang tidak menimpa save asli, Mode Foto, dan preset Grafis Ringan untuk HP.
 - **3 preset kesulitan** (Santai / Normal / Ketat) yang dipilih saat awal main atau lewat **Mulai Baru** (tampil terkunci di Pengaturan selama save berjalan). Preset mengubah modal awal, rating awal, pengali tagihan tanggal 1, dan peluang penghuni telat bayar.
-- **Kecepatan & skala teks** bisa diatur di Pengaturan → Kos & Kamera: Kecepatan Teks (Instan / Cepat / Normal / Lambat) & Ukuran Teks aksesibilitas (Kecil / Normal / Besar) yang mencakup HUD, dialog, modal, & HP Juragan.
+- **Kecepatan & skala teks** bisa diatur di Pengaturan → Kos & Kamera: Kecepatan Teks (Instan / Cepat / Normal / Lambat), Ukuran Teks aksesibilitas (Kecil / Normal / Besar) yang mencakup HUD, dialog, modal, & HP Juragan, serta **Animasi UI** (Ikut HP / Kurangi) untuk mematikan transisi & animasi menu tanpa mengubah setelan HP.
 
 ## Cerita & karakter (isi)
 
@@ -80,7 +80,7 @@ Butuh Node 22.18+ (Vite 8, TypeScript 5.9, dan `node --experimental-strip-types`
 
 Dua lapis, tanpa dependency test pihak ketiga:
 
-- **Unit test** — `npm test` menjalankan `node --experimental-strip-types --test tests/*.test.ts`. Ada 37 file di `tests/` untuk logika murni: ekonomi & sewa, simulasi balance 300 hari, tagihan/gaji/tunggakan/bunga bulanan (`dayTick`), preset kesulitan, save & migrasi versi (`saveMigration`/state/code/backup/slot/checkpoint), log error lokal, gaji & moral staf, kecepatan & skala teks, pencahayaan siang-malam (`lighting`), keluhan, furnitur, aturan penghuni, pemilihan model & warga trotoar (`streetWalkers`), pesanan Warung, konten bantuan/pengaturan, HUD tour, pause menu, modal bangkrut, util HTML/Kos, dan progresi/cerita. Ini yang dijalankan CI di setiap push dan pull request.
+- **Unit test** — `npm test` menjalankan `node --experimental-strip-types --test tests/*.test.ts`. Ada 38 file di `tests/` untuk logika murni: ekonomi & sewa, simulasi balance 300 hari, tagihan/gaji/tunggakan/bunga bulanan (`dayTick`), preset kesulitan, save & migrasi versi (`saveMigration`/state/code/backup/slot/checkpoint), log error lokal, preferensi animasi UI (`motionPref`), gaji & moral staf, kecepatan & skala teks, pencahayaan siang-malam (`lighting`), keluhan, furnitur, aturan penghuni, pemilihan model & warga trotoar (`streetWalkers`), pesanan Warung, konten bantuan/pengaturan, HUD tour, pause menu, modal bangkrut, util HTML/Kos, dan progresi/cerita. Ini yang dijalankan CI di setiap push dan pull request.
 - **Self-test di browser** — buka `https://<alamat-game>/?selftest=1` untuk cek cerita, misi, ending, alumni, tier rating, dan angka ekonomi pada build yang sedang jalan. Hasil muncul di toast, modal, dan `console.table`.
 
 CI (`.github/workflows/deploy-pages.yml`) menjalankan `npm ci` → `npm test` → `npm run build`; job deploy hanya jalan di `main`.

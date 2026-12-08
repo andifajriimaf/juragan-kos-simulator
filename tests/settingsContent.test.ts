@@ -84,3 +84,13 @@ test('difficulty chips mark the active preset and stay locked mid-game', () => {
   assert.match(ketat, /id="btn-difficulty-ketat" class="btn-primary" disabled/);
   assert.match(ketat, /Modal tipis, tagihan lebih besar/);
 });
+
+test('motion row defaults to following the phone and can be reduced', () => {
+  const auto = renderSettingsModalHtml(input({ activeTab: 'kos' }));
+  assert.match(auto, /id="btn-motion-auto" class="btn-primary"/);
+  assert.match(auto, /id="btn-motion-reduce" class="btn-secondary"/);
+
+  const reduced = renderSettingsModalHtml(input({ activeTab: 'kos', motion: 'reduce' }));
+  assert.match(reduced, /id="btn-motion-reduce" class="btn-primary"/);
+  assert.match(reduced, /id="btn-motion-auto" class="btn-secondary"/);
+});

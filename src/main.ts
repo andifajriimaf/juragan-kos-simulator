@@ -115,6 +115,13 @@ import {
 } from './game/difficulty';
 import { getTextSpeedId, setTextSpeed, TEXT_SPEED_ORDER, TEXT_SPEEDS } from './ui/textSpeed';
 import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, TEXT_SCALES } from './ui/textScale';
+import {
+  applyReducedMotionToBody,
+  getMotionPreference,
+  resolveReducedMotion,
+  setMotionPreference,
+  type MotionPreference,
+} from './ui/motionPref';
 import { clearErrorLog, formatErrorReport, loadErrorLog, recordRuntimeError } from './game/errorLog';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
@@ -219,6 +226,13 @@ class JuraganKosGame {
 
   constructor() {
     applyTextScaleToBody(getTextScaleId(localStorage), document.body.classList);
+    applyReducedMotionToBody(
+      resolveReducedMotion(
+        getMotionPreference(localStorage),
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+      ),
+      document.body.classList
+    );
     const saved = loadState();
     this.hasExistingSave = saved !== null;
     document.body.classList.add('on-title-screen');
@@ -5242,6 +5256,7 @@ class JuraganKosGame {
         saveSlots: listSaveSlots(localStorage),
         textSpeed: getTextSpeedId(localStorage),
         textScale: getTextScaleId(localStorage),
+        motion: getMotionPreference(localStorage),
         difficulty: getDifficulty(this.state).id,
         errorLogCount: loadErrorLog(localStorage).length,
       })
@@ -5262,6 +5277,26 @@ class JuraganKosGame {
         setTextScale(id, localStorage);
         applyTextScaleToBody(id, document.body.classList);
         this.toast(`Ukuran teks UI: ${TEXT_SCALES[id].label}.`);
+        this.openSettingsModal('kos');
+      });
+    }
+
+    for (const pref of ['auto', 'reduce'] as MotionPreference[]) {
+      document.getElementById(`btn-motion-${pref}`)?.addEventListener('click', () => {
+        sfx.playClick();
+        setMotionPreference(pref, localStorage);
+        const reduced = resolveReducedMotion(
+          pref,
+          window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+        );
+        applyReducedMotionToBody(reduced, document.body.classList);
+        this.toast(
+          pref === 'reduce'
+            ? 'Animasi UI dikurangi (transisi & animasi menu dimatikan).'
+            : reduced
+              ? 'Animasi UI ikut setelan HP — HP kamu meminta animasi dikurangi.'
+              : 'Animasi UI kembali normal.'
+        );
         this.openSettingsModal('kos');
       });
     }

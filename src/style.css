@@ -4439,6 +4439,17 @@ select:focus-visible {
   }
 }
 
+/* Toggle "Kurangi" di Pengaturan → Kos & Kamera (tanpa mengubah setelan HP).
+   Gerak 3D karakter tidak diatur di sini, hanya transisi/animasi UI. */
+body.reduce-motion *,
+body.reduce-motion *::before,
+body.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
 
 /* ===== Cutscene sinematik (ending / akuisisi Kos Melati) ===== */
 .cinematic-overlay {

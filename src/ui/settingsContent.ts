@@ -2,6 +2,7 @@ import { escapeHtml } from './html.ts';
 import { TEXT_SPEED_ORDER, TEXT_SPEEDS, type TextSpeedId } from './textSpeed.ts';
 import { TEXT_SCALE_ORDER, TEXT_SCALES, type TextScaleId } from './textScale.ts';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../game/difficulty.ts';
+import type { MotionPreference } from './motionPref.ts';
 
 export type SettingsTab = 'audio' | 'kos' | 'save' | 'tes';
 
@@ -31,6 +32,8 @@ export interface SettingsContentInput {
   textScale?: TextScaleId;
   /** Preset kesulitan aktif (berlaku untuk game baru / reset). */
   difficulty?: DifficultyId;
+  /** Preferensi animasi UI: ikut setelan HP atau dikurangi. */
+  motion?: MotionPreference;
   /** Jumlah catatan error runtime yang tersimpan lokal. */
   errorLogCount?: number;
 }
@@ -129,6 +132,15 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
               }).join('')}
             </div>
           </div>
+
+          <div class="setting-inline-row">
+            <span class="setting-inline-lbl">Animasi UI</span>
+            <div class="setting-seg">
+              <button id="btn-motion-auto" class="${(input.motion ?? 'auto') === 'auto' ? 'btn-primary' : 'btn-secondary'}">Ikut HP</button>
+              <button id="btn-motion-reduce" class="${(input.motion ?? 'auto') === 'reduce' ? 'btn-primary' : 'btn-secondary'}">Kurangi</button>
+            </div>
+          </div>
+          <div class="setting-hint">"Kurangi" mematikan transisi &amp; animasi menu/HUD tanpa mengubah setelan HP. Gerak 3D karakter tetap wajar.</div>
 
           <div class="setting-inline-row">
             <span class="setting-inline-lbl">Kesulitan <span class="setting-lock-tag">Terkunci</span></span>
