@@ -5,8 +5,9 @@ import { createEmptyFurniture, createEmptyInventory, migrateFurniture } from './
 import { SAVE_BACKUP_KEYS, SAVE_KEY } from './saveBackup';
 import { stripLegacyCheckpoint, writeCheckpoint } from './checkpoint';
 import { DIFFICULTY_PRESETS, isDifficultyId, type DifficultyId } from './difficulty';
+import { applyVersionedSaveMigrations, CURRENT_SAVE_VERSION, detectSaveVersion } from './saveMigration';
 
-export { SAVE_BACKUP_KEYS, SAVE_KEY };
+export { CURRENT_SAVE_VERSION, SAVE_BACKUP_KEYS, SAVE_KEY };
 
 export const TRASH_CANDIDATES: Omit<TrashSpotState, 'active'>[] = [
   { id: 't_yard1', roomIndex: null, x: -1.8, z: 2.1 },
@@ -79,7 +80,7 @@ export function createDefaultRiskState() {
 export function createInitialState(difficulty: DifficultyId = 'normal'): GameState {
   const preset = DIFFICULTY_PRESETS[difficulty];
   return {
-    saveVersion: 1,
+    saveVersion: CURRENT_SAVE_VERSION,
     kosName: 'Kos Berkah',
     player: { ...DEFAULT_APPEARANCE },
     money: preset.startingMoney,
@@ -173,12 +174,12 @@ function migrateSave(raw: string): GameState | null {
   try {
     const parsed = JSON.parse(raw) as GameState;
     if (!parsed || !Array.isArray(parsed.rooms) || parsed.rooms.length < 3) return null;
-    parsed.saveVersion = typeof parsed.saveVersion === 'number' ? parsed.saveVersion : 1;
+    const fromVersion = detectSaveVersion(parsed);
 
     // Migrate rooms cleanly
     parsed.rooms = parsed.rooms.map((r, i) => {
       const id = r.id ?? 101 + i;
-      const floor: 1 | 2 = r.floor ?? (id >= 200 && id < 300 ? 2 : 1);
+      const floor: 1 | 2 = r.floor ?? ((id >= 200 && id < 300) || (id >= 400 && id < 500) ? 2 : 1);
       const block: 'A' | 'B' = r.block ?? (id >= 300 ? 'B' : 'A');
       const furn = migrateFurniture(r.furniture);
       const t = r.tenant
@@ -261,7 +262,7 @@ function migrateSave(raw: string): GameState | null {
         matchScore: parsed.prospectiveTenant.matchScore ?? 0,
       };
     }
-    return parsed;
+    return applyVersionedSaveMigrations(parsed, fromVersion);
   } catch {
     return null;
   }

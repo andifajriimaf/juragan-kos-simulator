@@ -31,6 +31,8 @@ export interface SettingsContentInput {
   textScale?: TextScaleId;
   /** Preset kesulitan aktif (berlaku untuk game baru / reset). */
   difficulty?: DifficultyId;
+  /** Jumlah catatan error runtime yang tersimpan lokal. */
+  errorLogCount?: number;
 }
 
 /** Tabs and body of the settings modal. Pure: every value comes from the input. */
@@ -142,10 +144,11 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
       `;
   } else if (activeTab === 'save') {
     bodyHtml = `
-        <div class="shop-section-title">Panduan Bermain</div>
+        <div class="shop-section-title">Panduan Bermain &amp; Laporan Bug</div>
         <div class="btn-row" style="margin-bottom:10px;">
           <button id="btn-open-help" class="btn-secondary">Panduan Main</button>
           <button id="btn-replay-tour" class="btn-primary">Tur Panduan HUD (4 Langkah)</button>
+          <button id="btn-copy-error-log" class="btn-secondary">Salin Log Error (${input.errorLogCount ?? 0})</button>
         </div>
 
         <div class="shop-section-title">Backup &amp; Data Save</div>

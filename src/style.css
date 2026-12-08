@@ -4788,24 +4788,42 @@ body.photo-mode #float-feedback-layer { display: none !important; }
 /* ── Accessibility: UI Text Scale (Kecil / Normal / Besar) ── */
 body.text-scale-kecil #hud-objective { font-size: 10.5px; }
 body.text-scale-kecil .hud-alert-pill { font-size: 10px; }
+body.text-scale-kecil .dock-btn { font-size: 10.5px; }
+body.text-scale-kecil #hud-topbar .clock-sub { font-size: 10px; }
+body.text-scale-kecil #hud-money-val { font-size: 13px; }
+body.text-scale-kecil #hud-rating-val { font-size: 12px; }
 body.text-scale-kecil #interact-prompt { font-size: 11.5px; }
 body.text-scale-kecil .toast { font-size: 11.5px; }
 body.text-scale-kecil #modal-title { font-size: 15px; }
 body.text-scale-kecil #modal-body,
 body.text-scale-kecil #modal-body p,
-body.text-scale-kecil #modal-body .setting-top { font-size: 12px; }
+body.text-scale-kecil #modal-body .setting-top,
+body.text-scale-kecil .setting-inline-lbl,
+body.text-scale-kecil .dialog-bubble { font-size: 12px; }
+body.text-scale-kecil .setting-seg button,
+body.text-scale-kecil .setting-grid-2 button { font-size: 11px; }
+body.text-scale-kecil .setting-hint { font-size: 10.5px; }
 body.text-scale-kecil .rpg-dialogue-text { font-size: 13px; }
 body.text-scale-kecil .rpg-dialogue-choices button { font-size: 12px; }
 body.text-scale-kecil #phone-screen-body { font-size: 11.5px; }
 
 body.text-scale-besar #hud-objective { font-size: 14px; line-height: 1.38; }
 body.text-scale-besar .hud-alert-pill { font-size: 12.5px; }
+body.text-scale-besar .dock-btn { font-size: 13.5px; }
+body.text-scale-besar #hud-topbar .clock-sub { font-size: 12.5px; }
+body.text-scale-besar #hud-money-val { font-size: 17px; }
+body.text-scale-besar #hud-rating-val { font-size: 15.5px; }
 body.text-scale-besar #interact-prompt { font-size: 15px; }
 body.text-scale-besar .toast { font-size: 14.5px; }
 body.text-scale-besar #modal-title { font-size: 20px; }
 body.text-scale-besar #modal-body,
 body.text-scale-besar #modal-body p,
-body.text-scale-besar #modal-body .setting-top { font-size: 15.5px; line-height: 1.5; }
+body.text-scale-besar #modal-body .setting-top,
+body.text-scale-besar .setting-inline-lbl,
+body.text-scale-besar .dialog-bubble { font-size: 15px; line-height: 1.5; }
+body.text-scale-besar .setting-seg button,
+body.text-scale-besar .setting-grid-2 button { font-size: 13.5px; }
+body.text-scale-besar .setting-hint { font-size: 13px; }
 body.text-scale-besar .rpg-dialogue-text { font-size: 17px; line-height: 1.55; }
 body.text-scale-besar .rpg-dialogue-choices button { font-size: 15px; padding: 10px 14px; }
 body.text-scale-besar #phone-screen-body { font-size: 14.5px; }

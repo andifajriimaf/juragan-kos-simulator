@@ -114,6 +114,7 @@ import {
 } from './game/difficulty';
 import { getTextSpeedId, setTextSpeed, TEXT_SPEED_ORDER, TEXT_SPEEDS } from './ui/textSpeed';
 import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, TEXT_SCALES } from './ui/textScale';
+import { formatErrorReport, loadErrorLog, recordRuntimeError } from './game/errorLog';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 const APP_VERSION = '0.2.0';
@@ -142,6 +143,7 @@ class JuraganKosGame {
 
   private currentTarget: InteractableInfo | null = null;
   private modalOpen = false;
+  private lastFocusedBeforeModal: HTMLElement | null = null;
   private pakRtIntroLocked = false;
   private isSleepingWalk = false;
   private waMsgSeq = 0;
@@ -916,6 +918,14 @@ class JuraganKosGame {
     window.addEventListener('error', (ev) => {
       const msg = String(ev?.message || '');
       if (!msg || msg === 'Script error.') return;
+      recordRuntimeError(
+        {
+          source: 'error',
+          message: msg,
+          detail: ev?.filename ? `${ev.filename}:${ev.lineno ?? 0}:${ev.colno ?? 0}` : undefined,
+        },
+        localStorage
+      );
       const now = performance.now();
       if (now - lastErrToastAt < 5000) return;
       lastErrToastAt = now;
@@ -924,10 +934,30 @@ class JuraganKosGame {
     window.addEventListener('unhandledrejection', (ev) => {
       const reason = String((ev as PromiseRejectionEvent)?.reason || '');
       if (reason.includes('NotAllowedError') || reason.includes('AudioContext')) return;
+      recordRuntimeError({ source: 'rejection', message: reason || 'Unhandled promise rejection' }, localStorage);
       const now = performance.now();
       if (now - lastErrToastAt < 5000) return;
       lastErrToastAt = now;
       this.toast('Terjadi gangguan jaringan/memori ringan — game tetap lanjut.', 'warn');
+    });
+    // Modal keyboard focus trap (Tab / Shift+Tab stays inside open modal)
+    this.elModalBackdrop.addEventListener('keydown', (ev) => {
+      if (!this.modalOpen || ev.key !== 'Tab') return;
+      const focusables = Array.from(
+        this.elModalBackdrop.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (ev.shiftKey && document.activeElement === first) {
+        ev.preventDefault();
+        last.focus();
+      } else if (!ev.shiftKey && document.activeElement === last) {
+        ev.preventDefault();
+        first.focus();
+      }
     });
     const versionEl = document.getElementById('app-version');
     if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
@@ -2600,12 +2630,17 @@ class JuraganKosGame {
 
   private openModal(title: string, html: string) {
     this.dialogue.close(true);
+    if (!this.modalOpen && document.activeElement instanceof HTMLElement) {
+      this.lastFocusedBeforeModal = document.activeElement;
+    }
     this.modalOpen = true;
     this.controls.enabled = false;
     this.controls.releasePointerLock();
     this.elModalTitle.textContent = title;
     this.elModalBody.innerHTML = html;
     this.elModalBackdrop.classList.remove('hidden');
+    const closeBtn = document.getElementById('modal-close');
+    if (closeBtn instanceof HTMLElement) closeBtn.focus({ preventScroll: true });
   }
 
   private closeModal() {
@@ -2615,6 +2650,10 @@ class JuraganKosGame {
     this.world.setTalkingStreetNpc(null);
     this.world.setTalkingTenantRoom(null);
     this.elModalBackdrop.classList.add('hidden');
+    if (this.lastFocusedBeforeModal && document.contains(this.lastFocusedBeforeModal)) {
+      this.lastFocusedBeforeModal.focus({ preventScroll: true });
+    }
+    this.lastFocusedBeforeModal = null;
     if (this.started) {
       this.controls.enabled = true;
     }
@@ -5001,6 +5040,7 @@ class JuraganKosGame {
         textSpeed: getTextSpeedId(localStorage),
         textScale: getTextScaleId(localStorage),
         difficulty: getDifficulty(this.state).id,
+        errorLogCount: loadErrorLog(localStorage).length,
       })
     );
 
@@ -5289,6 +5329,25 @@ class JuraganKosGame {
       sfx.playClick();
       this.closeModal();
       this.startHudOnboardingTour(true);
+    });
+    document.getElementById('btn-copy-error-log')?.addEventListener('click', async () => {
+      sfx.playClick();
+      const report = formatErrorReport(loadErrorLog(localStorage), {
+        appVersion: APP_VERSION,
+        saveVersion: this.state.saveVersion ?? 2,
+        day: this.state.day,
+        userAgent: navigator.userAgent,
+      });
+      try {
+        await navigator.clipboard.writeText(report);
+        this.toast('Log error disalin ke clipboard — siap ditempel di laporan bug!');
+      } catch {
+        this.openModal(
+          'Laporan Log Error',
+          `<div class="dialog-bubble" style="font-size:12px;margin-bottom:8px;">Salin teks di bawah ini untuk dikirim saat lapor bug:</div>
+           <textarea readonly style="width:100%;height:170px;font-family:monospace;font-size:11px;padding:8px;border-radius:8px;border:1px solid #d6d3d1;">${report.replace(/</g, '&lt;')}</textarea>`
+        );
+      }
     });
     document.getElementById('btn-export-save')?.addEventListener('click', () => {
       sfx.playClick();

@@ -127,7 +127,7 @@
 
   <!-- Compact Objective Pill + Alert Chips Stack (Top-Left below topbar, never overlaps) -->
   <div id="hud-left-stack">
-    <div id="hud-objective">
+    <div id="hud-objective" role="button" tabindex="0" aria-label="Buka detail misi saat ini">
       <span class="obj-dot"></span>
       <span id="obj-text">Bersihkan sampah di halaman, lalu wawancara calon anak kos di gerbang.</span>
     </div>
@@ -305,7 +305,7 @@
         <div class="rpg-nameplate-row">
           <span id="rpg-speaker-name" class="rpg-speaker-name">NPC</span>
           <span id="rpg-speaker-role" class="rpg-speaker-role hidden">Warga</span>
-          <button id="rpg-dialogue-close" class="rpg-close-btn" title="Tutup">✕</button>
+          <button id="rpg-dialogue-close" class="rpg-close-btn" title="Tutup" aria-label="Tutup dialog">✕</button>
         </div>
         <div id="rpg-dialogue-text" class="rpg-dialogue-text"></div>
         <div id="rpg-dialogue-meta" class="rpg-dialogue-meta hidden"></div>
@@ -388,7 +388,7 @@
     <div id="modal-box">
       <div class="modal-header">
         <h2 id="modal-title">Judul</h2>
-        <button id="modal-close" class="modal-close-btn">✕</button>
+        <button id="modal-close" class="modal-close-btn" aria-label="Tutup jendela">✕</button>
       </div>
       <div id="modal-body"></div>
     </div>
