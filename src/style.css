@@ -4862,13 +4862,26 @@ body.text-scale-besar .setting-hint { font-size: 13px; }
 body.text-scale-besar .rpg-dialogue-text { font-size: 17px; line-height: 1.55; }
 body.text-scale-besar .rpg-dialogue-choices button { font-size: 15px; padding: 10px 14px; }
 body.text-scale-besar #phone-screen-body { font-size: 14px; line-height: 1.45; }
+body.text-scale-besar #phone-screen-body .wa-chat-name,
+body.text-scale-besar #phone-screen-body .wa-list-name,
+body.text-scale-besar #phone-screen-body .phone-hero-kos { font-size: 15.5px; }
+body.text-scale-besar #phone-screen-body .phone-hero-bal,
+body.text-scale-besar #phone-screen-body .bank-card-bal { font-size: 24px; }
+body.text-scale-besar #phone-screen-body .phone-hero-rating { font-size: 13px; }
 body.text-scale-besar #phone-screen-body .wa-bubble-text,
 body.text-scale-besar #phone-screen-body .wa-list-preview,
 body.text-scale-besar #phone-screen-body .phone-shop-card-name,
-body.text-scale-besar #phone-screen-body .bank-tx-title { font-size: 13.5px !important; line-height: 1.4; }
+body.text-scale-besar #phone-screen-body .bank-tx-title,
+body.text-scale-besar #phone-screen-body .cal-cell-num { font-size: 13.5px !important; line-height: 1.4; }
+body.text-scale-besar #phone-screen-body .wa-chat-sub,
+body.text-scale-besar #phone-screen-body .phone-hero-date,
+body.text-scale-besar #phone-screen-body .phone-hero-meta,
+body.text-scale-besar #phone-screen-body .bank-card-lbl,
+body.text-scale-besar #phone-screen-body .bank-card-stats,
 body.text-scale-besar #phone-screen-body .cal-detail-desc,
 body.text-scale-besar #phone-screen-body .phone-shop-card-meta,
 body.text-scale-besar #phone-screen-body .bank-tx-sub { font-size: 12.2px !important; line-height: 1.38; }
+body.text-scale-besar #phone-screen-body .wa-bubble-time { font-size: 11.2px; }
 
 /* ── Compact Grouped Settings Cards (Kos & Kamera) ───────── */
 .setting-card {

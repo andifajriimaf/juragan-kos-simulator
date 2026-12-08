@@ -8319,6 +8319,7 @@ export class KosWorld {
       if (!(obj instanceof THREE.Mesh) || !obj.material || obj.name === '__contactShadow') return;
       const applyTint = (m: THREE.Material) => {
         const cloned = m.clone();
+        cloned.userData.__walkerTintClone = true;
         if ('color' in cloned && cloned.color instanceof THREE.Color) {
           cloned.color.multiply(tintColor);
         }
@@ -8370,9 +8371,11 @@ export class KosWorld {
         oldGroup.remove(w.kresekMesh);
         this.scene.remove(oldGroup);
         oldGroup.traverse((obj) => {
-          if (obj instanceof THREE.Mesh && obj.material) {
+          if (obj instanceof THREE.Mesh && obj.material && obj.name !== '__contactShadow') {
             const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            mats.forEach((m) => m.dispose());
+            mats.forEach((m) => {
+              if (m.userData?.__walkerTintClone) m.dispose();
+            });
           }
         });
 
