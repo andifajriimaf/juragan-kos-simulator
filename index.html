@@ -48,6 +48,9 @@
       setTimeout(window.__finishBootLoader, 6000);
       window.addEventListener('load', function(){
         setTimeout(window.__finishBootLoader, 1800);
+        if (navigator.storage && typeof navigator.storage.persist === 'function') {
+          navigator.storage.persist().catch(function(){});
+        }
         var banner = document.getElementById('pwa-update-banner');
         var reloading = false;
         if('serviceWorker' in navigator){

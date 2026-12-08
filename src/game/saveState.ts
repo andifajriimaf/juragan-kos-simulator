@@ -1,13 +1,46 @@
-import type { GameState, GlobalUpgradeType, LaundryState, RoomState, TrashSpotState } from '../types';
-import { computeRoomRent, WALL_PAINT_CATALOG } from '../data';
-import { DEFAULT_APPEARANCE } from '../ui/CharacterCreator';
-import { createEmptyFurniture, createEmptyInventory, migrateFurniture } from './furniture';
-import { SAVE_BACKUP_KEYS, SAVE_KEY } from './saveBackup';
-import { stripLegacyCheckpoint, writeCheckpoint } from './checkpoint';
-import { DIFFICULTY_PRESETS, isDifficultyId, type DifficultyId } from './difficulty';
-import { applyVersionedSaveMigrations, CURRENT_SAVE_VERSION, detectSaveVersion } from './saveMigration';
+import type { GameState, GlobalUpgradeType, LaundryState, PlayerAppearance, RoomState, TrashSpotState } from '../types.ts';
+import { computeRoomRent, WALL_PAINT_CATALOG } from '../data.ts';
+import { createEmptyFurniture, createEmptyInventory, migrateFurniture } from './furniture.ts';
+import { SAVE_BACKUP_KEYS, SAVE_KEY } from './saveBackup.ts';
+import { clearCheckpoint, stripLegacyCheckpoint, writeCheckpoint, type CheckpointStorage } from './checkpoint.ts';
+import { DIFFICULTY_PRESETS, isDifficultyId, type DifficultyId } from './difficulty.ts';
+import { applyVersionedSaveMigrations, CURRENT_SAVE_VERSION, detectSaveVersion } from './saveMigration.ts';
+
+const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
+  name: 'Bapak Kos',
+  gender: 'male',
+  useIbuKosModel: false,
+  bodyBuild: 70,
+  heightRatio: 52,
+  accessory: 'peci',
+  skinColor: 0xe6b58a,
+  hairStyle: 'short',
+  hairColor: 0x27272a,
+  outfitStyle: 'polo',
+  shirtColor: 0xf8fafc,
+  pantsColor: 0x166534,
+};
 
 export { CURRENT_SAVE_VERSION, SAVE_BACKUP_KEYS, SAVE_KEY };
+
+export const GUIDE_STORAGE_KEYS = [
+  'juragan_kos_hud_tour_v2',
+  'juragan_kos_phone_tour_v1',
+  'juragan_kos_shop_guide_v1',
+  'juragan_kos_wa_guide_v1',
+] as const;
+
+/** Hapus seluruh save utama, backup, checkpoint bab, dan penanda panduan sekaligus. */
+export function clearAllSaveProgress(storage: CheckpointStorage = localStorage): void {
+  try {
+    storage.removeItem(SAVE_KEY);
+    for (const bk of SAVE_BACKUP_KEYS) storage.removeItem(bk);
+    clearCheckpoint(storage);
+    for (const gk of GUIDE_STORAGE_KEYS) storage.removeItem(gk);
+  } catch {
+    /* abaikan jika storage diblokir */
+  }
+}
 
 export const TRASH_CANDIDATES: Omit<TrashSpotState, 'active'>[] = [
   { id: 't_yard1', roomIndex: null, x: -1.8, z: 2.1 },
@@ -84,7 +117,7 @@ export function createInitialState(difficulty: DifficultyId = 'normal'): GameSta
   return {
     saveVersion: CURRENT_SAVE_VERSION,
     kosName: 'Kos Berkah',
-    player: { ...DEFAULT_APPEARANCE },
+    player: { ...DEFAULT_PLAYER_APPEARANCE },
     money: preset.startingMoney,
     galonStock: 3,
     tokenQuota: 3,
@@ -172,7 +205,7 @@ export function migrateLegacyCheckpoint(state: GameState): GameState {
   return stripLegacyCheckpoint(state);
 }
 
-function migrateSave(raw: string): GameState | null {
+export function migrateSave(raw: string): GameState | null {
   try {
     const parsed = JSON.parse(raw) as GameState;
     if (!parsed || !Array.isArray(parsed.rooms) || parsed.rooms.length < 3) return null;

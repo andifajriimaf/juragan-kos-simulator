@@ -6,22 +6,25 @@ import {
   detectSaveVersion,
 } from '../src/game/saveMigration.ts';
 import type { GameState } from '../src/types.ts';
+import { createEmptyFurniture, createEmptyInventory } from '../src/game/furniture.ts';
 
 function makeMinimalState(overrides: Partial<GameState> = {}): GameState {
   return {
     saveVersion: 1,
     kosName: 'Kos Lama',
     player: {
-      role: 'ibu',
       name: 'Bu Siti',
-      skinTone: '#e8be9e',
-      shirtColor: '#e07a5f',
-      pantsColor: '#3d405b',
-      hairColor: '#1f1b18',
-      hairStyle: 'bun',
-      hijab: false,
-      hijabColor: '#f4a261',
-      glasses: false,
+      gender: 'female',
+      useIbuKosModel: true,
+      bodyBuild: 52,
+      heightRatio: 48,
+      accessory: 'none',
+      skinColor: 0xe8be9e,
+      shirtColor: 0xe07a5f,
+      pantsColor: 0x3d405b,
+      hairColor: 0x1f1b18,
+      hairStyle: 'long',
+      outfitStyle: 'polo',
     },
     money: 2_500_000,
     galonStock: 3,
@@ -31,10 +34,10 @@ function makeMinimalState(overrides: Partial<GameState> = {}): GameState {
     rating: 4.3,
     reputation: 72,
     rooms: [
-      { id: 101, name: 'Kamar 101', floor: 1, block: 'A', wallPaint: 'krem', doorOpen: false, lampBroken: false, furniture: { bed: 'basic', wardrobe: 'none', desk: 'none', fan: 'none', ac: 'none', tv: 'none' }, tenant: null },
-      { id: 401, name: 'Kamar 401', floor: 1, block: 'B', wallPaint: 'krem', doorOpen: false, lampBroken: false, furniture: { bed: 'basic', wardrobe: 'none', desk: 'none', fan: 'none', ac: 'none', tv: 'none' }, tenant: null },
+      { id: 101, name: 'Kamar 101', floor: 1, block: 'A', wallPaint: 'krem', doorOpen: false, lampBroken: false, furniture: createEmptyFurniture(true), tenant: null },
+      { id: 401, name: 'Kamar 401', floor: 1, block: 'B', wallPaint: 'krem', doorOpen: false, lampBroken: false, furniture: createEmptyFurniture(true), tenant: null },
     ],
-    inventory: { bed_basic: 0, bed_premium: 0, wardrobe_basic: 0, desk_basic: 0, fan_basic: 0, ac_basic: 0, tv_basic: 0 },
+    inventory: createEmptyInventory(),
     upgrades: {
       rak_sepatu: false,
       dispenser_bersama: false,

@@ -19,7 +19,7 @@ import {
   YardDecorId,
 } from './types';
 import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrateFurniture } from './game/furniture';
-import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
+import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
 import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/saveBackup';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/checkpoint';
 import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from './game/saveSlots';
@@ -1902,13 +1902,7 @@ class JuraganKosGame {
           freshState.player,
           false,
           async (appearance, kosName) => {
-            localStorage.removeItem(SAVE_KEY);
-            for (const bk of SAVE_BACKUP_KEYS) localStorage.removeItem(bk);
-            clearCheckpoint(localStorage);
-            localStorage.removeItem('juragan_kos_hud_tour_v2');
-            localStorage.removeItem('juragan_kos_phone_tour_v1');
-            localStorage.removeItem('juragan_kos_shop_guide_v1');
-            localStorage.removeItem('juragan_kos_wa_guide_v1');
+            clearAllSaveProgress(localStorage);
             this.state = freshState;
             this.state.player = appearance;
             this.state.kosName = kosName;
@@ -5642,13 +5636,7 @@ class JuraganKosGame {
     });
     document.getElementById('btn-reset-in-menu')?.addEventListener('click', () => {
       sfx.playAlert();
-      localStorage.removeItem(SAVE_KEY);
-      for (const bk of SAVE_BACKUP_KEYS) localStorage.removeItem(bk);
-      clearCheckpoint(localStorage);
-      localStorage.removeItem('juragan_kos_hud_tour_v2');
-      localStorage.removeItem('juragan_kos_phone_tour_v1');
-      localStorage.removeItem('juragan_kos_shop_guide_v1');
-      localStorage.removeItem('juragan_kos_wa_guide_v1');
+      clearAllSaveProgress(localStorage);
       this.state = createInitialState(getDifficulty(this.state).id);
       this.syncAndSave();
       this.closeModal();

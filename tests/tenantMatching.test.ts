@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluateTenantRoomMatch, generateProspectiveTenant, roomHasBed } from '../src/data.ts';
+import { createEmptyFurniture } from '../src/game/furniture.ts';
 import type { RoomState, TenantData } from '../src/types.ts';
 
 function room(overrides: Partial<RoomState> = {}): RoomState {
@@ -44,7 +45,7 @@ test('upgraded furniture satisfies the basic wish', () => {
 test('partial match pays per item, full match adds the completion bonus', () => {
   const partial = evaluateTenantRoomMatch(
     tenant({ preferredFurniture: ['kasur', 'ac'] }),
-    room({ furniture: { kasur: true } })
+    room({ furniture: { ...createEmptyFurniture(), kasur: true } })
   );
   assert.equal(partial.matchedCount, 1);
   assert.equal(partial.totalWishes, 2);
@@ -52,16 +53,16 @@ test('partial match pays per item, full match adds the completion bonus', () => 
 
   const full = evaluateTenantRoomMatch(
     tenant({ preferredFurniture: ['kasur', 'ac'] }),
-    room({ furniture: { kasur: true, ac: true } })
+    room({ furniture: { ...createEmptyFurniture(), kasur: true, ac: true } })
   );
   assert.equal(full.matchedCount, 2);
   assert.equal(full.bonusRent, 2 * 15_000 + 25_000);
 });
 
 test('roomHasBed accepts a basic or upgraded bed only', () => {
-  assert.equal(roomHasBed(room({ furniture: { kasur: true } })), true);
-  assert.equal(roomHasBed(room({ furniture: { kasur_mewah: true } })), true);
-  assert.equal(roomHasBed(room({ furniture: { meja: true } })), false);
+  assert.equal(roomHasBed(room({ furniture: { ...createEmptyFurniture(), kasur: true } })), true);
+  assert.equal(roomHasBed(room({ furniture: { ...createEmptyFurniture(), kasur_mewah: true } })), true);
+  assert.equal(roomHasBed(room({ furniture: { ...createEmptyFurniture(), meja: true } })), false);
 });
 
 test('prospective tenants stay within game bounds and never demand AC when no AC room exists', () => {

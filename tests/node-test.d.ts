@@ -1,0 +1,29 @@
+declare module 'node:test' {
+  export interface TestContext {
+    name: string;
+    test(name: string, fn: (t: TestContext) => void | Promise<void>): Promise<void>;
+  }
+  export function test(name: string, fn: (t: TestContext) => void | Promise<void>): Promise<void>;
+  export function describe(name: string, fn: () => void | Promise<void>): Promise<void>;
+  export function it(name: string, fn: (t: TestContext) => void | Promise<void>): Promise<void>;
+  export default test;
+}
+
+declare module 'node:assert/strict' {
+  function assert(value: unknown, message?: string | Error): asserts value;
+  namespace assert {
+    function ok(value: unknown, message?: string | Error): asserts value;
+    function equal<T>(actual: unknown, expected: T, message?: string | Error): asserts actual is T;
+    function notEqual(actual: unknown, expected: unknown, message?: string | Error): void;
+    function strictEqual<T>(actual: unknown, expected: T, message?: string | Error): asserts actual is T;
+    function notStrictEqual(actual: unknown, expected: unknown, message?: string | Error): void;
+    function deepEqual<T>(actual: unknown, expected: T, message?: string | Error): asserts actual is T;
+    function notDeepEqual(actual: unknown, expected: unknown, message?: string | Error): void;
+    function match(string: string, regexp: RegExp, message?: string | Error): void;
+    function doesNotMatch(string: string, regexp: RegExp, message?: string | Error): void;
+    function throws(fn: () => unknown, error?: unknown, message?: string | Error): void;
+    function doesNotThrow(fn: () => unknown, message?: string | Error): void;
+    function fail(message?: string | Error): never;
+  }
+  export default assert;
+}

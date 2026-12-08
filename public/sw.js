@@ -1,10 +1,11 @@
-const CACHE_NAME = 'juragan-kos-v150';
+const APP_CACHE = 'juragan-kos-app-v151';
+const MODELS_CACHE = 'juragan-kos-models-v1';
 const CORE_ASSETS = ['./', './index.html', './manifest.json', './icon-512.svg?v=2', './apple-touch-icon.png?v=2', './icon-192.png?v=2', './icon-512.png?v=2'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
-      .open(CACHE_NAME)
+      .open(APP_CACHE)
       .then((cache) => cache.addAll(CORE_ASSETS).catch(() => {}))
   );
 });
@@ -18,7 +19,11 @@ self.addEventListener('message', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(
+        keys
+          .filter((k) => k !== APP_CACHE && k !== MODELS_CACHE)
+          .map((k) => caches.delete(k))
+      )
     ).then(() => self.clients.claim())
   );
 });
@@ -29,16 +34,22 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Cache-first for all static assets (Vite JS/CSS bundles, 3D models, textures, icons)
-  const isStaticAsset =
-    url.pathname.includes('/assets/') ||
+  // Separate persistent cache for heavy 3D models (~67 MB) so code-only deploys never re-download them
+  const isModelAsset =
     url.pathname.includes('/models/') ||
+    /\.(?:glb|fbx)$/i.test(url.pathname);
+
+  // Cache-first for static app assets (Vite JS/CSS bundles, textures, icons)
+  const isStaticAsset =
+    isModelAsset ||
+    url.pathname.includes('/assets/') ||
     url.pathname.includes('/textures/') ||
-    /\.(?:js|css|glb|fbx|png|jpg|jpeg|webp|svg|woff2?)$/i.test(url.pathname);
+    /\.(?:js|css|png|jpg|jpeg|webp|svg|woff2?)$/i.test(url.pathname);
 
   if (isStaticAsset) {
+    const targetCache = isModelAsset ? MODELS_CACHE : APP_CACHE;
     event.respondWith(
-      caches.open(CACHE_NAME).then((cache) =>
+      caches.open(targetCache).then((cache) =>
         cache.match(req, { ignoreSearch: false }).then((cached) => {
           if (cached) return cached;
           return fetch(req, { cache: 'no-cache' })
@@ -78,7 +89,7 @@ self.addEventListener('fetch', (event) => {
           if (res && res.ok) {
             const copy = res.clone();
             caches
-              .open(CACHE_NAME)
+              .open(APP_CACHE)
               .then((c) => c.put(req, copy))
               .catch(() => {});
             if (!settled) {
