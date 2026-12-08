@@ -1,12 +1,12 @@
 // Logika rollover harian yang murni: tagihan tanggal 1, gaji staf, bunga pinjaman,
 // dan bonus streak kos ramah. Dipisah dari main.ts supaya bisa diuji tanpa DOM/THREE.
 
-import { computeMonthlyBills, loanMonthlyInterest, type MonthlyBillBreakdown } from '../economyConfig.ts';
+import { BILLING_CYCLE_DAYS, computeMonthlyBills, loanMonthlyInterest, type MonthlyBillBreakdown } from '../economyConfig.ts';
 
-/** Tanggal 1 tiap bulan in-game (hari ke-2 dst), saat tagihan & gaji dipotong. */
+/** Hari tagihan periodik tiap siklus 10 hari (hari ke-11, 21, 31, dst), saat tagihan & gaji dipotong. */
 export function isMonthlyBillDay(day: number): boolean {
   if (day <= 1) return false;
-  return ((day - 1) % 30) + 1 === 1;
+  return (day - 1) % BILLING_CYCLE_DAYS === 0;
 }
 
 export interface MonthlySettlementInput {

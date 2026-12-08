@@ -198,9 +198,12 @@ export function computeDeposit(monthlyRent: number): number {
   return Math.round(monthlyRent * ECONOMY_CONFIG.rentAndArrears.depositMonths);
 }
 
+/** Panjang 1 siklus tagihan sewa & tagihan rutin (10 hari in-game agar progres tycoon di HP terasa hidup). */
+export const BILLING_CYCLE_DAYS = 10;
+
 /** Day the next rent bill is due after paying today. */
 export function nextRentBillDay(currentDay: number): number {
-  return currentDay + 30;
+  return currentDay + BILLING_CYCLE_DAYS;
 }
 
 /** A tenant who has been late this many days leaves without paying. */

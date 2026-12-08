@@ -73,7 +73,7 @@ import {
   TRAIT_LABELS,
   WEEKLY_EVENTS,
 } from './story';
-import { applyRatingDelta, computeDeposit, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
+import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
 import { sfx } from './audio';
 import { AABB, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
 import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, resolveStreetNpcPortraitProfile } from './world/streetWalkers';
@@ -390,9 +390,14 @@ class JuraganKosGame {
             );
           }
           this.ensureRoomsAligned();
-          sfx.playRepair();
-          this.toast(`${upg.name} selesai dibangun! Selamat Juragan!`);
           this.syncAndSave();
+          if (id === 'lantai_2' || id === 'lahan_baru' || id === 'blok_b_lantai_2') {
+            this.phone.close();
+            this.triggerExpansionConstruction(id, upg.name);
+          } else {
+            sfx.playRepair();
+            this.toast(`${upg.name} selesai dibangun! Selamat Juragan!`);
+          }
           this.phone.refresh(this.state);
         }
       },
@@ -702,17 +707,17 @@ class JuraganKosGame {
           (r) =>
             r.tenant &&
             r.tenant.rentStatus === 'paid' &&
-            ((r.tenant.nextBillDay ?? this.state.day + 30) - this.state.day) <= 30
+            ((r.tenant.nextBillDay ?? nextRentBillDay(this.state.day)) - this.state.day) <= BILLING_CYCLE_DAYS
         );
         if (!target?.tenant) {
-          this.toast('Tidak ada penghuni aktif (jatuh tempo ≤30 hari) yang bisa dimintai bayar di muka.', 'warn');
+          this.toast(`Tidak ada penghuni aktif (jatuh tempo ≤${BILLING_CYCLE_DAYS} hari) yang bisa dimintai bayar di muka.`, 'warn');
           return;
         }
         chores.emergencyAdvanceRentUsed = true;
         const advance = Math.round((target.tenant.agreedRent || 250_000) * 0.5);
         this.state.money += advance;
         this.state.totalEarned += advance;
-        target.tenant.nextBillDay = (target.tenant.nextBillDay ?? this.state.day + 30) + 15;
+        target.tenant.nextBillDay = (target.tenant.nextBillDay ?? nextRentBillDay(this.state.day)) + Math.ceil(BILLING_CYCLE_DAYS / 2);
         this.adjustTenantSatisfaction(target.tenant, ECONOMY_CONFIG.debt.advanceRentSatisfactionPenalty);
         this.logBankTx(`Minta Bayar di Muka Kamar ${target.id} (${target.tenant.name})`, advance, 'sewa');
         sfx.playCash();
@@ -2453,7 +2458,7 @@ class JuraganKosGame {
       t.rentStatus = 'paid';
       this.recordWeeklyProgress('collect_rent', 1);
       t.missedPayments = 0;
-      t.nextBillDay = this.state.day + 30;
+      t.nextBillDay = nextRentBillDay(this.state.day);
       ensureStoryProgress(this.state).rentsCollectedCount += 1;
 
       this.logBankTx(
@@ -2916,15 +2921,15 @@ class JuraganKosGame {
                   <p style="margin:6px 0 0;font-size:13.5px;">
                     ${
                       act === 'sleeping'
-                        ? `${bdOrder.tenantName} sedang tidur & pintu terkunci. Kamu bisa taruh kresek makanannya rapi di depan pintu lalu kabari lewat WA HP.`
+                        ? `${bdOrder.tenantName} sedang tidur & pintu terkunci. Taruh kresek makanannya di depan pintu — nanti pas bangun langsung dia ambil sendiri & kirim WA makasih.`
                         : act === 'out'
-                        ? `${bdOrder.tenantName} sedang keluar kos & pintu terkunci. Taruh kresek makanannya di depan pintu lalu kabari lewat WA HP!`
-                        : `Pintu Kamar ${room.id} tertutup. Mau taruh kresek makanan di depan pintu atau ketuk pintu dulu?`
+                        ? `${bdOrder.tenantName} sedang keluar kos & pintu terkunci. Taruh kresek makanannya di depan pintu — begitu pulang langsung dia ambil sendiri & kirim WA makasih!`
+                        : `Pintu Kamar ${room.id} tertutup. Taruh kresek di depan pintu (nanti dia langsung ambil sendiri) atau ketuk pintu dulu?`
                     }
                   </p>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-                  <button class="btn-success" id="btn-drop-kresek-door">🛍️ Taruh Kresek di Depan Pintu Kamar ${room.id} (lalu kabari lewat HP)</button>
+                  <button class="btn-success" id="btn-drop-kresek-door">🛍️ Taruh Kresek di Depan Pintu Kamar ${room.id}</button>
                   ${
                     act !== 'sleeping' && act !== 'out'
                       ? `<button class="btn-secondary" id="btn-open-door-kresek">🚪 Ketuk &amp; Buka Pintu Kamar</button>`
@@ -2935,14 +2940,18 @@ class JuraganKosGame {
             );
             document.getElementById('btn-drop-kresek-door')?.addEventListener('click', () => {
               bdOrder.placedAtDoor = true;
-              bdOrder.notifiedViaWa = false;
+              bdOrder.notifiedViaWa = true;
               sfx.playPlace();
               this.world.playPlayerGesture('repair', 0.8);
               this.closeModal();
+              const isAwakeHere = room.tenant && room.tenant.activity !== 'sleeping' && room.tenant.activity !== 'out';
               this.toast(
-                `Kresek ${bdOrder.itemLabel} ditaruh rapi di depan pintu Kamar ${room.id}! Buka HP → WhatsApp untuk kabari ${bdOrder.tenantName}.`
+                isAwakeHere
+                  ? `Kresek ${bdOrder.itemLabel} ditaruh rapi di depan pintu Kamar ${room.id}! ${bdOrder.tenantName} langsung ambil sendiri & kirim WA makasih.`
+                  : `Kresek ${bdOrder.itemLabel} ditaruh rapi di depan pintu Kamar ${room.id}! Begitu ${bdOrder.tenantName} bangun/pulang, langsung dia ambil sendiri & kirim WA makasih.`
               );
               this.syncAndSave();
+              if (isAwakeHere) this.refreshTenantActivities();
             });
             document.getElementById('btn-open-door-kresek')?.addEventListener('click', () => {
               room.doorOpen = true;
@@ -2974,15 +2983,15 @@ class JuraganKosGame {
                   <p style="margin:6px 0 0;font-size:13.5px;">
                     ${
                       act === 'sleeping'
-                        ? `${order.tenantName} sedang tidur & pintu terkunci. Kamu bisa taruh paketnya rapi di depan pintu lalu kabari lewat WA HP.`
+                        ? `${order.tenantName} sedang tidur & pintu terkunci. Taruh paketnya di depan pintu — nanti pas bangun langsung dia ambil sendiri & kirim WA makasih.`
                         : act === 'out'
-                        ? `${order.tenantName} sedang keluar kos & pintu terkunci. Taruh paket di depan pintu lalu kabari lewat WA HP!`
-                        : `Pintu Kamar ${room.id} tertutup. Mau taruh paket di depan pintu atau ketuk pintu dulu?`
+                        ? `${order.tenantName} sedang keluar kos & pintu terkunci. Taruh paket di depan pintu — begitu pulang langsung dia ambil sendiri & kirim WA makasih!`
+                        : `Pintu Kamar ${room.id} tertutup. Taruh paket di depan pintu (nanti dia langsung ambil sendiri) atau ketuk pintu dulu?`
                     }
                   </p>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-                  <button class="btn-success" id="btn-drop-pkg-door">📦 Taruh di Depan Pintu Kamar ${room.id} (lalu kabari lewat HP)</button>
+                  <button class="btn-success" id="btn-drop-pkg-door">📦 Taruh di Depan Pintu Kamar ${room.id}</button>
                   ${
                     act !== 'sleeping' && act !== 'out'
                       ? `<button class="btn-secondary" id="btn-open-door-pkg">🚪 Ketuk &amp; Buka Pintu Kamar</button>`
@@ -2993,14 +3002,18 @@ class JuraganKosGame {
             );
             document.getElementById('btn-drop-pkg-door')?.addEventListener('click', () => {
               order.placedAtDoor = true;
-              order.notifiedViaWa = false;
+              order.notifiedViaWa = true;
               sfx.playPlace();
               this.world.playPlayerGesture('repair', 0.8);
               this.closeModal();
+              const isAwakeHere = room.tenant && room.tenant.activity !== 'sleeping' && room.tenant.activity !== 'out';
               this.toast(
-                `Paket ditaruh rapi di depan pintu Kamar ${room.id}! Buka HP → WhatsApp untuk kabari ${order.tenantName}.`
+                isAwakeHere
+                  ? `Paket ditaruh rapi di depan pintu Kamar ${room.id}! ${order.tenantName} langsung ambil sendiri & kirim WA makasih.`
+                  : `Paket ditaruh rapi di depan pintu Kamar ${room.id}! Begitu ${order.tenantName} bangun/pulang, langsung dia ambil sendiri & kirim WA makasih.`
               );
               this.syncAndSave();
+              if (isAwakeHere) this.refreshTenantActivities();
             });
             document.getElementById('btn-open-door-pkg')?.addEventListener('click', () => {
               this.closeModal();
@@ -3627,6 +3640,27 @@ class JuraganKosGame {
         this.handleWarungCustomerInteract(target.warungIndex ?? 0);
         break;
       }
+      case 'placed_plant': {
+        if (this.carriedPlantKind) {
+          this.toast('Taruh dulu tanaman yang sedang kamu bawa!', 'warn');
+          break;
+        }
+        const plantId = target.id.replace(/^plant_/, '');
+        const list = this.state.customPlants || [];
+        const idx = list.findIndex((p) => p.id === plantId);
+        if (idx < 0) break;
+        const [removed] = list.splice(idx, 1);
+        if (!this.state.plantStock) this.state.plantStock = { bonsai: 0, maple: 0 };
+        this.state.plantStock[removed.kind] = (this.state.plantStock[removed.kind] || 0) + 1;
+        sfx.playClick();
+        this.world.playPlayerGesture('repair', 0.6);
+        this.syncAndSave();
+        this.startCarryingPlant(removed.kind);
+        const pName = removed.kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai';
+        this.toast(`${pName} diangkat! Jalan ke lokasi baru lalu klik "Taruh di Sini".`);
+        break;
+      }
+
       case 'pet_cat': {
         this.world.playPlayerGesture('wave', 1.0);
         const catPos = this.world.getPetCatPos();
@@ -4165,11 +4199,15 @@ class JuraganKosGame {
             );
           }
           this.ensureRoomsAligned();
-
-          sfx.playRepair();
-          this.toast(`${upg.name} selesai dibangun! Selamat Juragan!`);
           this.syncAndSave();
-          this.openShopModal();
+          if (id === 'lantai_2' || id === 'lahan_baru' || id === 'blok_b_lantai_2') {
+            this.closeModal();
+            this.triggerExpansionConstruction(id, upg.name);
+          } else {
+            sfx.playRepair();
+            this.toast(`${upg.name} selesai dibangun! Selamat Juragan!`);
+            this.openShopModal();
+          }
         }
       });
     });
@@ -4581,7 +4619,7 @@ class JuraganKosGame {
               ...pt,
               rentStatus: 'paid',
               daysStayed: 1,
-              nextBillDay: this.state.day + 30,
+              nextBillDay: nextRentBillDay(this.state.day),
               agreedRent: finalRent,
               depositPaid: depositAmt,
               satisfaction: pt.satisfaction ?? 76,
@@ -5009,7 +5047,7 @@ class JuraganKosGame {
         onSelect: () => {
           t.rentStatus = 'paid';
       this.recordWeeklyProgress('collect_rent', 1);
-          t.nextBillDay = this.state.day + 30;
+          t.nextBillDay = nextRentBillDay(this.state.day);
           this.state.money += rent;
           this.state.totalEarned += rent;
           ensureStoryProgress(this.state).rentsCollectedCount += 1;
@@ -5018,7 +5056,7 @@ class JuraganKosGame {
           this.world.playPlayerGesture('celebrate', 1.1);
           this.world.playTenantGesture(roomIndex, 'nod', 1.1);
           this.world.spawnRoomFeedback(roomIndex, 'cash');
-          this.toast(`Terima sewa bulanan dari ${t.name} +${formatRupiah(rent)}! Tagihan berikut 30 hari lagi.`);
+          this.toast(`Terima sewa dari ${t.name} +${formatRupiah(rent)}! Tagihan berikut ${BILLING_CYCLE_DAYS} hari lagi.`);
           this.syncAndSave();
           this.closeModal();
         },
@@ -5081,7 +5119,7 @@ class JuraganKosGame {
           t.missedPayments = 0;
           t.politePayDay = undefined;
           t.partialRentPaid = 0;
-          t.nextBillDay = this.state.day + 30;
+          t.nextBillDay = nextRentBillDay(this.state.day);
           this.state.money += remainingLateRent;
           this.state.totalEarned += remainingLateRent;
           ensureStoryProgress(this.state).rentsCollectedCount += 1;
@@ -7546,27 +7584,47 @@ class JuraganKosGame {
 
   private refreshTenantActivities() {
     let changed = updateTenantActivities(this.state);
-    // When a package was left at a locked/sleeping tenant's door and the tenant wakes up or returns home, they take it inside!
+    // When a package was left at a tenant's door and the tenant is awake/returns home, they take it inside & send a thank-you WA!
     const doorOrder = this.state.ojolOrder;
     if (doorOrder && doorOrder.active && doorOrder.placedAtDoor) {
       const pkgRoom = this.state.rooms[doorOrder.roomIndex];
       const pkgTenant = pkgRoom?.tenant;
       if (pkgTenant && pkgTenant.activity !== 'sleeping' && pkgTenant.activity !== 'out') {
         const label = doorOrder.itemLabel;
-        const pendingWa = (this.state.whatsappMessages || []).find(
+        if (!this.state.whatsappMessages) this.state.whatsappMessages = [];
+        const pendingWa = this.state.whatsappMessages.find(
           (m) => m.id.startsWith('wa_pkg_') && m.roomIndex === doorOrder.roomIndex && !m.text
         );
-        let wokenTip = 0;
-        if (pendingWa) {
-          wokenTip = this.scaleRewardByLevel(4_000);
+        const alreadyPaidLegacy = this.state.whatsappMessages.some(
+          (m) => m.id.startsWith(`wa_pkg_${this.state.day}_`) && m.roomIndex === doorOrder.roomIndex && Boolean(m.text)
+        );
+        let tipPaid = 0;
+        if (!alreadyPaidLegacy) {
+          tipPaid = this.scaleRewardByLevel(4_000);
           const hh = String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0');
           const mm = String(Math.floor((this.state.timeOfDay % 1) * 60)).padStart(2, '0');
-          pendingWa.text = `Hoaaam baru bangun tidur Juragan! Makasih banyak, ${label} sudah saya ambil masuk ke Kamar ${pkgRoom.id}. Ini saya transfer tip ${formatRupiah(wokenTip)} ya!`;
-          pendingWa.timeLabel = `${hh}.${mm}`;
-          pendingWa.read = false;
-          this.state.money += wokenTip;
-          this.state.totalEarned += wokenTip;
-          this.logBankTx(`Tip Paket Depan Pintu (${pkgTenant.name})`, wokenTip, 'lainnya');
+          const thankText = `Makasih banyak Juragan! ${label} di depan pintu sudah saya ambil masuk ke Kamar ${pkgRoom.id}. Ini saya transfer tip ${formatRupiah(tipPaid)} ya!`;
+          if (pendingWa) {
+            pendingWa.text = thankText;
+            pendingWa.timeLabel = `${hh}.${mm}`;
+            pendingWa.read = false;
+          } else {
+            this.state.whatsappMessages.push({
+              id: `wa_pkg_${this.state.day}_${Date.now()}_${++this.waMsgSeq}`,
+              roomIndex: doorOrder.roomIndex,
+              roomId: pkgRoom.id,
+              senderName: pkgTenant.name,
+              senderRole: pkgTenant.archetypeLabel || 'Anak Kos',
+              avatarUrl: this.portraitImageForTenant(pkgTenant),
+              day: this.state.day,
+              timeLabel: `${hh}.${mm}`,
+              text: thankText,
+              read: false,
+            });
+          }
+          this.state.money += tipPaid;
+          this.state.totalEarned += tipPaid;
+          this.logBankTx(`Tip Paket Depan Pintu (${pkgTenant.name})`, tipPaid, 'lainnya');
           this.adjustTenantSatisfaction(pkgTenant, 5);
           this.clampRating(0.15, 'satisfaction');
           sfx.playCash();
@@ -7575,29 +7633,49 @@ class JuraganKosGame {
         doorOrder.pickedUp = false;
         doorOrder.placedAtDoor = false;
         this.toast(
-          pendingWa
-            ? `${pkgTenant.name} sudah bangun, mengambil ${label} masuk ke Kamar ${pkgRoom.id}, & balas WA sambil transfer tip ${formatRupiah(wokenTip)}!`
-            : `${pkgTenant.name} sudah bangun/pulang dan mengambil ${label} dari depan pintu masuk ke Kamar ${pkgRoom.id}!`
+          tipPaid > 0
+            ? `${pkgTenant.name} sudah mengambil ${label} di depan pintu Kamar ${pkgRoom.id} & kirim WA makasih (+tip ${formatRupiah(tipPaid)})!`
+            : `${pkgTenant.name} sudah mengambil ${label} dari depan pintu masuk ke Kamar ${pkgRoom.id}!`
         );
         changed = true;
       }
     }
-    // Also handle Bu Dewi kresek food left at a locked/sleeping tenant's door!
+    // Also handle Bu Dewi kresek food left at a tenant's door — auto-pickup + thank-you WA without manual WA prompt!
     const doorKresek = this.state.buDewiOrder;
     if (doorKresek && doorKresek.pickedUp && doorKresek.placedAtDoor) {
       const kRoom = this.state.rooms[doorKresek.roomIndex];
       const kTenant = kRoom?.tenant;
       if (kTenant && kTenant.activity !== 'sleeping' && kTenant.activity !== 'out') {
         const totalBack = doorKresek.cost + doorKresek.tip;
-        const pendingWa = (this.state.whatsappMessages || []).find(
+        if (!this.state.whatsappMessages) this.state.whatsappMessages = [];
+        const pendingWa = this.state.whatsappMessages.find(
           (m) => m.id.startsWith('wa_bdpkg_') && m.roomIndex === doorKresek.roomIndex && !m.text
         );
-        if (pendingWa) {
+        const alreadyPaidLegacy = this.state.whatsappMessages.some(
+          (m) => m.id.startsWith(`wa_bdpkg_${this.state.day}_`) && m.roomIndex === doorKresek.roomIndex && Boolean(m.text)
+        );
+        if (!alreadyPaidLegacy) {
           const hh = String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0');
           const mm = String(Math.floor((this.state.timeOfDay % 1) * 60)).padStart(2, '0');
-          pendingWa.text = `Baru bangun tidur Juragan! Makasih banyak, kresek ${doorKresek.itemLabel} sudah saya ambil masuk ke Kamar ${kRoom.id}. Ini saya transfer ${formatRupiah(totalBack)} (termasuk tip) ya!`;
-          pendingWa.timeLabel = `${hh}.${mm}`;
-          pendingWa.read = false;
+          const thankText = `Makasih banyak Juragan! Kresek ${doorKresek.itemLabel} di depan pintu sudah saya ambil masuk ke Kamar ${kRoom.id}. Ini saya transfer ${formatRupiah(totalBack)} (termasuk tip) ya!`;
+          if (pendingWa) {
+            pendingWa.text = thankText;
+            pendingWa.timeLabel = `${hh}.${mm}`;
+            pendingWa.read = false;
+          } else {
+            this.state.whatsappMessages.push({
+              id: `wa_bdpkg_${this.state.day}_${Date.now()}_${++this.waMsgSeq}`,
+              roomIndex: doorKresek.roomIndex,
+              roomId: kRoom.id,
+              senderName: kTenant.name,
+              senderRole: kTenant.archetypeLabel || 'Anak Kos',
+              avatarUrl: this.portraitImageForTenant(kTenant),
+              day: this.state.day,
+              timeLabel: `${hh}.${mm}`,
+              text: thankText,
+              read: false,
+            });
+          }
           this.state.money += totalBack;
           this.state.totalEarned += doorKresek.tip;
           this.logBankTx(`Titip Beli Bu Dewi Depan Pintu (${kTenant.name})`, totalBack, 'usaha');
@@ -7609,9 +7687,9 @@ class JuraganKosGame {
         const label = doorKresek.itemLabel;
         this.state.buDewiOrder = null;
         this.toast(
-          pendingWa
-            ? `${kTenant.name} sudah bangun, mengambil kresek ${label} masuk ke Kamar ${kRoom.id}, & transfer ${formatRupiah(totalBack)}!`
-            : `${kTenant.name} sudah bangun/pulang dan mengambil kresek ${label} dari depan pintu masuk ke Kamar ${kRoom.id}!`
+          !alreadyPaidLegacy
+            ? `${kTenant.name} sudah mengambil kresek ${label} di depan pintu Kamar ${kRoom.id} & kirim WA makasih (+${formatRupiah(totalBack)})!`
+            : `${kTenant.name} sudah mengambil kresek ${label} dari depan pintu masuk ke Kamar ${kRoom.id}!`
         );
         changed = true;
       }
@@ -7619,6 +7697,42 @@ class JuraganKosGame {
     if (changed) {
       this.world.syncState(this.state);
     }
+  }
+
+  private triggerExpansionConstruction(kind: 'lantai_2' | 'lahan_baru' | 'blok_b_lantai_2', label: string) {
+    this.world.playConstructionAnimation(kind);
+    sfx.playRepair();
+
+    // Floating 4-second construction progress banner on HUD
+    document.getElementById('hud-build-progress')?.remove();
+    const banner = document.createElement('div');
+    banner.id = 'hud-build-progress';
+    banner.className = 'hud-build-progress';
+    banner.innerHTML = `
+      <div class="hud-build-title">🏗️ Membangun ${escapeHtml(label)}...</div>
+      <div class="hud-build-track"><div class="hud-build-fill" id="hud-build-fill"></div></div>
+    `;
+    document.body.appendChild(banner);
+
+    const startAt = performance.now();
+    const durationMs = 4000;
+    const hammerDelays = [350, 1150, 1950, 2750];
+    for (const ms of hammerDelays) {
+      window.setTimeout(() => sfx.playPlace(), ms);
+    }
+    const tickBar = () => {
+      const pct = Math.min(100, Math.round(((performance.now() - startAt) / durationMs) * 100));
+      const fill = document.getElementById('hud-build-fill');
+      if (fill) fill.style.width = `${pct}%`;
+      if (pct < 100) {
+        window.requestAnimationFrame(tickBar);
+      } else {
+        banner.remove();
+        sfx.playBell();
+        this.toast(`🎉 ${label} resmi selesai dibangun! Kamar baru siap disewakan, Juragan!`);
+      }
+    };
+    window.requestAnimationFrame(tickBar);
   }
 
   private openExportSaveModal() {
@@ -7844,7 +7958,7 @@ class JuraganKosGame {
         this.state.money += sariContractTotal;
         this.state.totalEarned += sariContractTotal;
         this.logBankTx(`Kontrak 6 Bulan ${def.name} (6× ${formatRupiah(roomMonthlyRent)})`, sariContractTotal, 'sewa');
-        t.nextBillDay = Math.max(t.nextBillDay ?? this.state.day, this.state.day) + 180;
+        t.nextBillDay = Math.max(t.nextBillDay ?? this.state.day, this.state.day) + 6 * BILLING_CYCLE_DAYS;
         t.rentStatus = 'paid';
         t.contractBonusMonths = 6;
       } else if (opt.moneyDelta) {
@@ -7876,7 +7990,7 @@ class JuraganKosGame {
         }
       }
       if (!isB && arcId === 'dimas' && stepIdx === 0) {
-        t.nextBillDay = (t.nextBillDay ?? this.state.day + 30) + 3;
+        t.nextBillDay = (t.nextBillDay ?? nextRentBillDay(this.state.day)) + 3;
       }
       if (!isB && arcId === 'sari' && stepIdx === 1) {
         t.agreedRent = (t.agreedRent || roomMonthlyRent) + 50_000;
@@ -7936,9 +8050,10 @@ class JuraganKosGame {
     const t = room?.tenant;
     const itemDef = FURNITURE_CATALOG.find((f) => f.id === fId);
     const basePrice = itemDef?.price ?? 250_000;
+    const isEarlyLevel = getCurrentPlayerLevel(this.state) <= 5;
     const officialCost = this.state.testMode
       ? 0
-      : Math.round((basePrice * 0.3) / 5_000) * 5_000;
+      : Math.max(20_000, Math.round((basePrice * (isEarlyLevel ? 0.15 : 0.3)) / 5_000) * 5_000);
     const cheapCost = this.state.testMode
       ? 0
       : Math.round((officialCost * ECONOMY_CONFIG.maintenance.cheapTechCostRatio) / 5_000) * 5_000;
@@ -8154,9 +8269,12 @@ class JuraganKosGame {
       return;
     }
 
-    // 2) Random Unlucky Incident (1x per 3-5 days; preventable by CCTV, Talang Air, MCB Baru!)
+    // 2) Random Unlucky Incident (gentler in Lv 1–5 so players can save for Lantai 2; preventable by CCTV, Talang Air, MCB Baru!)
+    const isEarlyChapter = getCurrentPlayerLevel(this.state) <= 5;
     const daysSinceInc = this.state.day - (sp.lastIncidentDay ?? 0);
-    if (daysSinceInc >= ECONOMY_CONFIG.incidents.minDaysBetween && Math.random() < 0.55) {
+    const minIncDays = isEarlyChapter ? 7 : ECONOMY_CONFIG.incidents.minDaysBetween;
+    const incChance = isEarlyChapter ? 0.25 : 0.55;
+    if ((!isEarlyChapter || this.state.day >= 5) && daysSinceInc >= minIncDays && Math.random() < incChance) {
       sp.lastIncidentDay = this.state.day;
       const ic = ECONOMY_CONFIG.incidents;
       const incidentPool: { id: string; title: string; msg: string; cost: number; preventedBy?: string }[] = [
@@ -8208,7 +8326,8 @@ class JuraganKosGame {
         this.syncAndSave();
         return;
       }
-      const officialCost = this.state.testMode ? 0 : Math.round(inc.cost / 5_000) * 5_000;
+      const incCostScale = isEarlyChapter ? 0.35 : 1;
+      const officialCost = this.state.testMode ? 0 : Math.max(30_000, Math.round((inc.cost * incCostScale) / 5_000) * 5_000);
       const cheapCost = this.state.testMode ? 0 : Math.round((officialCost * 0.5) / 5_000) * 5_000;
       this.openRpgDialogue({
         speakerName: 'Kejadian Darurat Kos',
@@ -8499,7 +8618,7 @@ class JuraganKosGame {
         unpaidStaffSalary: unpaidCarry,
         loanBalance: risk.loanBalance,
         loanRate: risk.loanInterestRate || ECONOMY_CONFIG.debt.bankMonthlyInterestRate,
-        billMultiplier: getDifficulty(this.state).billMultiplier,
+        billMultiplier: getDifficulty(this.state).billMultiplier * (getCurrentPlayerLevel(this.state) <= 5 ? 0.65 : 1),
       });
       const bill = settle.bills!;
       const elecBill = bill.electricity;
@@ -8597,14 +8716,16 @@ class JuraganKosGame {
       // Furniture wear & cheap-repair rebreak check
       if (!r.furnitureCondition) r.furnitureCondition = {};
       let roomHasBroken = false;
+      const earlyWearScale = getCurrentPlayerLevel(this.state) <= 5 ? 0.4 : 1;
       for (const fId of ALL_FURNITURE_TYPES) {
         if (!r.furniture[fId]) continue;
         const cur = r.furnitureCondition[fId] ?? 100;
         const wear =
-          fId === 'ac'
+          (fId === 'ac'
             ? ECONOMY_CONFIG.maintenance.acDailyWear
             : ECONOMY_CONFIG.maintenance.dailyWearMin +
-              Math.random() * (ECONOMY_CONFIG.maintenance.dailyWearMax - ECONOMY_CONFIG.maintenance.dailyWearMin);
+              Math.random() * (ECONOMY_CONFIG.maintenance.dailyWearMax - ECONOMY_CONFIG.maintenance.dailyWearMin)) *
+          earlyWearScale;
         let nextCond = Math.max(0, +(cur - wear).toFixed(1));
         if (
           r.cheapRepairRiskUntilDay?.[fId] &&
@@ -8624,7 +8745,12 @@ class JuraganKosGame {
       if (!r.tenant) return;
       const t = r.tenant;
       t.daysStayed += 1;
-      if (!t.nextBillDay) t.nextBillDay = nextRentBillDay(this.state.day);
+      if (!t.nextBillDay) {
+        t.nextBillDay = nextRentBillDay(this.state.day);
+      } else if (!t.contractBonusMonths && t.nextBillDay > this.state.day + BILLING_CYCLE_DAYS) {
+        // Clamp legacy 30-day saves so existing tenants switch smoothly to the 10-day billing cycle
+        t.nextBillDay = this.state.day + BILLING_CYCLE_DAYS;
+      }
 
       if (roomHasBroken) {
         this.adjustTenantSatisfaction(t, -ECONOMY_CONFIG.maintenance.brokenSatisfactionDropPerDay);
@@ -8758,7 +8884,7 @@ class JuraganKosGame {
     ) {
       const targetRoom = activeRooms[Math.floor(Math.random() * activeRooms.length)];
       const targetIdx = this.state.rooms.indexOf(targetRoom);
-      const cmp = createRandomComplaintForRoom(targetRoom, this.state.day);
+      const cmp = createRandomComplaintForRoom(targetRoom, this.state.day, Math.random, getCurrentPlayerLevel(this.state));
       targetRoom.tenant!.complaint = cmp;
       sp.lastComplaintDay = this.state.day;
       this.pushWaComplaint(targetIdx, cmp);
@@ -9506,6 +9632,13 @@ class JuraganKosGame {
       nextObjText = `Tagih uang sewa ke ${dueTenant.tenant!.name} di Kamar ${dueTenant.id}!`;
     } else if (this.state.prospectiveTenant && this.state.rooms.some((r) => !r.tenant && roomHasBed(r))) {
       nextObjText = `${day1Prefix}Temui calon anak kos (${this.state.prospectiveTenant.name}) di gerbang depan.`;
+    } else if (
+      !this.state.rooms.some((r) => !r.tenant && roomHasBed(r)) &&
+      this.state.rooms.some((r) => !r.tenant && !roomHasBed(r)) &&
+      (this.state.prospectiveTenant || (activeChap && activeChap.id <= 2))
+    ) {
+      const needBedRoom = this.state.rooms.find((r) => !r.tenant && !roomHasBed(r));
+      nextObjText = `🛏️ Buka HP → Toko Online → Furnitur, pilih Kamar ${needBedRoom?.id ?? 101} & beli Kasur dulu biar calon penyewa bisa masuk!`;
     } else if (activeTrash > 0) {
       const yardCount = this.state.trashSpots.filter((t) => t.active && t.roomIndex === null).length;
       const roomNums = this.state.trashSpots
@@ -10586,10 +10719,12 @@ class JuraganKosGame {
     } else if (found && found.kind === 'lamp') {
       const rIdx = found.roomIndex ?? -1;
       const rm = this.state.rooms[rIdx];
-      if (!rm?.lampBroken && this.controls.playerPos.z > -4.75) {
+      const hitDist = this._highlightPos.distanceTo(this.controls.playerPos);
+      // Healthy light switch yields to room door unless player walks right up to the switch
+      if (!rm?.lampBroken && (this.controls.playerPos.z > -5.8 || hitDist > 1.15)) {
         found = null;
       }
-    } else if (found && found.kind !== 'door' && this.controls.playerPos.z < -3.65 && this.controls.playerPos.z > -5.15) {
+    } else if (found && found.kind !== 'door' && this.controls.playerPos.z < -3.65 && this.controls.playerPos.z > -5.45) {
       // Standing right behind a room's front door from inside: let proximity check weigh the door fairly!
       const hitDist = this._highlightPos.distanceTo(this.controls.playerPos);
       if (hitDist > 1.75) {
@@ -10627,12 +10762,14 @@ class JuraganKosGame {
             if (info.kind === 'banner_kos') {
               bias = -1.35; // Pasang Papan Kos always beats nearby bench/sit!
             } else if (info.kind === 'door') {
-              bias = -0.85; // Room door always easy to grab from inside or outside doorway!
+              bias = -1.15; // Room door always easy to grab from inside or outside doorway!
             } else if (info.kind === 'lamp') {
               const rm = info.roomIndex !== undefined ? this.state.rooms[info.roomIndex] : undefined;
-              bias = rm?.lampBroken ? -0.95 : 0.45; // Broken lamp wins for quick repair; healthy switch yields to door
+              bias = rm?.lampBroken ? -0.95 : 0.85; // Broken lamp wins for quick repair; healthy switch yields to door
             } else if (info.kind === 'garden_bench') {
               bias = 0.7; // Sitting never steals focus from banner, door, trash, or NPCs
+            } else if (info.kind === 'placed_plant') {
+              bias = 0.45; // Easy to pick up when standing near plant, never steals from doors/NPCs
             } else if (info.kind === 'street_npc') {
               const dc = this.state.dailyChores;
               const doneToday =
@@ -10679,6 +10816,7 @@ class JuraganKosGame {
 
   private isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean {
     if (info.kind === 'banner_kos' && this.state.bannerInstalled) return true;
+    if (info.kind === 'placed_plant' && this.carriedPlantKind) return true;
     // When Juragan is inside a room (behind the front wall z < -3.75), never let exterior objects
     // (sapu halaman, bangku, galon, warga luar, dll.) steal focus through the wall instead of the room door!
     if (
@@ -11027,7 +11165,7 @@ class JuraganKosGame {
 
     const targetRoom = candidates[Math.floor(Math.random() * candidates.length)];
     const targetIdx = this.state.rooms.indexOf(targetRoom);
-    const cmp = createRandomComplaintForRoom(targetRoom, this.state.day);
+    const cmp = createRandomComplaintForRoom(targetRoom, this.state.day, Math.random, getCurrentPlayerLevel(this.state));
     targetRoom.tenant!.complaint = cmp;
     sp.lastComplaintDay = this.state.day;
     this.pushWaComplaint(targetIdx, cmp);

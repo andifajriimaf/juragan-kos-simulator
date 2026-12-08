@@ -204,7 +204,7 @@ const CORE_LEVELS: StoryChapter[] = [
         id: 'l3_rating',
         label: 'Capai Rating Kos minimal 3.2',
         progressText: (st) => `★${st.rating.toFixed(1)}/3.2`,
-        isDone: (st) => st.rating >= 3.2,
+        isDone: (st) => Number(st.rating.toFixed(1)) >= 3.2,
       },
       {
         id: 'l3_renovate',
@@ -240,7 +240,7 @@ const CORE_LEVELS: StoryChapter[] = [
         id: 'l4_rating',
         label: 'Capai Rating Kos minimal 3.8',
         progressText: (st) => `★${st.rating.toFixed(1)}/3.8`,
-        isDone: (st) => st.rating >= 3.8,
+        isDone: (st) => Number(st.rating.toFixed(1)) >= 3.8,
       },
     ],
   }),
@@ -335,7 +335,7 @@ const CORE_LEVELS: StoryChapter[] = [
         id: 'l7_rating',
         label: 'Capai Rating Kos minimal 4.4',
         progressText: (st) => `★${st.rating.toFixed(1)}/4.4`,
-        isDone: (st) => st.rating >= 4.4,
+        isDone: (st) => Number(st.rating.toFixed(1)) >= 4.4,
       },
     ],
   }),
@@ -373,7 +373,7 @@ const CORE_LEVELS: StoryChapter[] = [
         id: 'l8_rating',
         label: 'Capai Rating Kos minimal 4.8',
         progressText: (st) => `★${st.rating.toFixed(1)}/4.8`,
-        isDone: (st) => st.rating >= 4.8,
+        isDone: (st) => Number(st.rating.toFixed(1)) >= 4.8,
       },
     ],
   }),
@@ -548,7 +548,7 @@ const CORE_LEVELS: StoryChapter[] = [
         id: 'l15_rating',
         label: 'Capai Rating Kos minimal 4.9',
         progressText: (st) => `★${st.rating.toFixed(1)}/4.9`,
-        isDone: (st) => st.rating >= 4.9,
+        isDone: (st) => Number(st.rating.toFixed(1)) >= 4.9,
       },
       {
         id: 'l15_side',
@@ -850,7 +850,7 @@ function buildBeatMissions(level: number, objective: string): StoryMission[] {
       id: `l${level}_rating`,
       label: `Capai Rating kos minimal ${targetRating.toFixed(1)}★`,
       progressText: (st) => `${Math.min(targetRating, st.rating).toFixed(1)}/${targetRating.toFixed(1)}★`,
-      isDone: (st) => st.rating >= targetRating - 0.001,
+      isDone: (st) => Number(st.rating.toFixed(1)) >= targetRating,
     });
   }
 
@@ -3534,9 +3534,8 @@ export function getNightCliffhanger(state: GameState): string {
       return `Besok ${t.name} (Kamar ${r.id}) kelihatannya mau ngomong sesuatu yang penting...`;
     }
   }
-  const calNext = (state.day % 30) + 1;
-  if (calNext === 1) {
-    return 'Besok tanggal 1! Tagihan listrik, air, iuran RT, & gaji staf siap jatuh tempo...';
+  if (state.day % 10 === 0) {
+    return 'Besok hari tagihan 10 harian! Tagihan listrik, air, iuran RT, & gaji staf siap jatuh tempo...';
   }
   const rival = getRivalStats(state);
   if (rival.kosMelatiActive && !rival.bought && !rival.isWinning) {

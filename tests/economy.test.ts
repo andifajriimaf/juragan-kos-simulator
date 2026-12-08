@@ -122,8 +122,8 @@ test('rent is always capped and rounded to 5.000', () => {
 });
 
 test('next rent bill is one month later', () => {
-  assert.equal(nextRentBillDay(1), 31);
-  assert.equal(nextRentBillDay(45), 75);
+  assert.equal(nextRentBillDay(1), 11);
+  assert.equal(nextRentBillDay(45), 55);
 });
 
 test('tenants flee only after more than the allowed late days', () => {
