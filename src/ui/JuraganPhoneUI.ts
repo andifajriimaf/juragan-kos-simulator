@@ -17,32 +17,6 @@ function escHtml(s: string): string {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
-
-/** Kartu gaji staf yang sudah direkrut: gaji sekarang, moral, dan 4 pilihan tawaran. */
-function staffSalaryPanel(id: StaffId, st: GameState): string {
-  const salary = getStaffSalary(st, id);
-  const morale = getStaffMorale(st, id);
-  const moraleColor = morale >= 65 ? '#15803d' : morale >= 40 ? '#b45309' : '#b91c1c';
-  const moraleLabel = morale >= 85 ? 'Sangat senang' : morale >= 65 ? 'Senang' : morale >= 40 ? 'Biasa' : 'Kurang senang';
-  const offers = salaryOfferOptions(id, salary);
-  return `
-    <div class="cal-detail-desc" style="margin-top:4px;">
-      Gaji: <b>${formatRp(salary)}</b>/bln · Moral: <b style="color:${moraleColor};">${morale}% (${moraleLabel})</b>
-    </div>
-    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">
-      ${offers
-        .map((offer) => {
-          const diff = offer - salary;
-          const label =
-            diff === 0 ? 'Tetap' : `${diff > 0 ? '+' : '−'}${formatRp(Math.abs(diff))}`;
-          return `<button data-staff-salary="${id}" data-staff-offer="${offer}" class="phone-shop-btn ${diff > 0 ? 'buy' : diff === 0 ? 'done' : 'locked'}" style="flex:1;min-width:0;font-size:10.5px;">
-            ${label}
-          </button>`;
-        })
-        .join('')}
-    </div>
-  `;
-}
 import {
   computeRoomRent,
   EXTERIOR_PAINT_CATALOG,
@@ -74,6 +48,31 @@ import {
 
 export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'rival';
 export type ShopCategoryTab = 'furnitur' | 'kamar_mandi' | 'dekor_cat' | 'renovasi';
+
+/** Kartu gaji staf yang sudah direkrut: gaji sekarang, moral, dan 4 pilihan tawaran. */
+function staffSalaryPanel(id: StaffId, st: GameState): string {
+  const salary = getStaffSalary(st, id);
+  const morale = getStaffMorale(st, id);
+  const moraleColor = morale >= 65 ? '#15803d' : morale >= 40 ? '#b45309' : '#b91c1c';
+  const moraleLabel = morale >= 85 ? 'Sangat senang' : morale >= 65 ? 'Senang' : morale >= 40 ? 'Biasa' : 'Kurang senang';
+  const offers = salaryOfferOptions(id, salary);
+  return `
+    <div class="cal-detail-desc" style="margin-top:4px;">
+      Gaji: <b>${formatRp(salary)}</b>/bln · Moral: <b style="color:${moraleColor};">${morale}% (${moraleLabel})</b>
+    </div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">
+      ${offers
+        .map((offer) => {
+          const diff = offer - salary;
+          const label = diff === 0 ? 'Tetap' : `${diff > 0 ? '+' : '−'}${formatRp(Math.abs(diff))}`;
+          return `<button data-staff-salary="${id}" data-staff-offer="${offer}" class="phone-shop-btn ${diff > 0 ? 'buy' : diff === 0 ? 'done' : 'locked'}" style="flex:1;min-width:0;font-size:10.5px;">
+            ${label}
+          </button>`;
+        })
+        .join('')}
+    </div>
+  `;
+}
 
 const FEMALE_NAME_RE =
   /dinda|siti|rina|ayu|putri|lestari|nadia|sari|tari|bella|mega|maya|citra|dewi|intan|wulan|nisa|tia|tiara|fitri|zahra|mbah|darmi|dina|luna|rani|siska|vivi|linda|sinta|ani|yuni|laila|farah|amel|cinta|nina|ibu|nenek/i;
