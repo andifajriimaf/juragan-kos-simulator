@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { createGltfLoader } from './gltfLoader';
 import { isFemaleTenantName, pickDynamicTenantGlb } from './tenantModels';
 import { disposeSprite, makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox2D, tagInteractable } from './kosUtils';
 import { computeLighting } from './lighting';
@@ -920,7 +920,7 @@ export class KosWorld {
       metalness: 0.02,
     });
 
-    new GLTFLoader().load('./models/pets/cat_oyen.glb', (gltf) => {
+    createGltfLoader().load('./models/pets/cat_oyen.glb', (gltf) => {
       const cat = gltf.scene;
       cat.traverse((child) => {
         if (child instanceof THREE.Mesh) {
@@ -959,7 +959,7 @@ export class KosWorld {
       metalness: 0.02,
     });
 
-    new GLTFLoader().load('./models/pets/pug_dog.glb', (gltf) => {
+    createGltfLoader().load('./models/pets/pug_dog.glb', (gltf) => {
       const pug = gltf.scene;
       pug.traverse((child) => {
         if (child instanceof THREE.Mesh) {
@@ -6476,7 +6476,7 @@ export class KosWorld {
     const g = this.warungTendaGroup;
 
     // === WARUNG TENDA PECEL AYAM BU DEWI (Custom 3D GLB Tent + Bu Dewi GLB!) ===
-    const gltfLoader = new GLTFLoader();
+    const gltfLoader = createGltfLoader();
     gltfLoader.load(
       './models/smooth/warung-pecel-lele.glb',
       (gltf) => {
@@ -7510,7 +7510,7 @@ export class KosWorld {
   }
 
   private loadRealisticProps() {
-    const loader = new GLTFLoader();
+    const loader = createGltfLoader();
 
     // 1. Realistic Air Conditioner (.glb) centered & scaled cleanly inside every room's AC slot
     loader.load('./models/props/ac.glb', (gltf) => {
@@ -7877,7 +7877,7 @@ export class KosWorld {
       }
     }
 
-    const gltfLoader = new GLTFLoader();
+    const gltfLoader = createGltfLoader();
     const splitCarWheelsIntoPivots = (root: THREE.Object3D): THREE.Object3D[] => {
       const tireMesh = root.getObjectByName('Tire') as THREE.Mesh | undefined;
       const rimsMesh = root.getObjectByName('Rims') as THREE.Mesh | undefined;

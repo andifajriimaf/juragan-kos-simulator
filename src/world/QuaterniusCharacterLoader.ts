@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { createGltfLoader } from './gltfLoader';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
   HeadAccessory,
@@ -25,6 +25,7 @@ export function attachContactShadow(
   if (!sharedContactShadowGeo) {
     sharedContactShadowGeo = new THREE.PlaneGeometry(2, 2);
     sharedContactShadowGeo.rotateX(-Math.PI / 2);
+    sharedContactShadowGeo.userData.shared = true;
   }
   if (!sharedContactShadowMat) {
     const canvas = document.createElement('canvas');
@@ -41,6 +42,7 @@ export function attachContactShadow(
     }
     const tex = new THREE.CanvasTexture(canvas);
     tex.needsUpdate = true;
+    tex.userData.shared = true;
     sharedContactShadowMat = new THREE.MeshBasicMaterial({
       map: tex,
       transparent: true,
@@ -49,6 +51,7 @@ export function attachContactShadow(
       polygonOffset: true,
       polygonOffsetFactor: -1,
     });
+    sharedContactShadowMat.userData.shared = true;
   }
   const mesh = new THREE.Mesh(sharedContactShadowGeo, sharedContactShadowMat);
   mesh.name = '__contactShadow';
@@ -567,7 +570,7 @@ class QuaterniusCharacterManager {
     if (cached) return cached;
     const inflight = this.customGlbLoading.get(url);
     if (inflight) return inflight;
-    const gltfLoader = new GLTFLoader();
+    const gltfLoader = createGltfLoader();
     const p = gltfLoader.loadAsync(url).then((gltf) => {
       applyTextureFallbacks(gltf.scene);
       const bundle = { scene: gltf.scene, clips: gltf.animations ?? [] };
@@ -581,7 +584,7 @@ class QuaterniusCharacterManager {
   private async loadOjol(): Promise<{ scene: THREE.Group; clips: THREE.AnimationClip[] }> {
     if (this.ojolCache) return this.ojolCache;
     if (this.ojolLoading) return this.ojolLoading;
-    const gltfLoader = new GLTFLoader();
+    const gltfLoader = createGltfLoader();
     this.ojolLoading = gltfLoader.loadAsync('./models/smooth/ojol-smooth.glb').then((gltf) => {
       applyTextureFallbacks(gltf.scene);
       this.ojolCache = { scene: gltf.scene, clips: gltf.animations ?? [] };
@@ -1018,7 +1021,7 @@ class QuaterniusCharacterManager {
   private async loadPakRw(): Promise<{ scene: THREE.Group; clips: THREE.AnimationClip[] }> {
     if (this.pakRwCache) return this.pakRwCache;
     if (this.pakRwLoading) return this.pakRwLoading;
-    const gltfLoader = new GLTFLoader();
+    const gltfLoader = createGltfLoader();
     this.pakRwLoading = gltfLoader.loadAsync('./models/pak_rw.glb?v=2').then((gltf) => {
       applyTextureFallbacks(gltf.scene);
       this.pakRwCache = { scene: gltf.scene, clips: gltf.animations ?? [] };
@@ -1110,7 +1113,7 @@ class QuaterniusCharacterManager {
   private async loadPakBudi(): Promise<THREE.Group> {
     if (this.pakBudiCache) return this.pakBudiCache;
     if (this.pakBudiLoading) return this.pakBudiLoading;
-    const gltfLoader = new GLTFLoader();
+    const gltfLoader = createGltfLoader();
     this.pakBudiLoading = gltfLoader.loadAsync('./models/pak-budi-3d.glb').then((gltf) => {
       applyTextureFallbacks(gltf.scene);
       this.pakBudiCache = gltf.scene;
@@ -1273,12 +1276,12 @@ class QuaterniusCharacterManager {
       const ibuBundle = await this.loadRiggedGlb('./models/ibu_kos.glb');
       ch = this.createRiggedGlbNpc(ibuBundle, 1.62);
     } else {
-      const key = this.getKey(opts.gender, opts.outfitStyle);
-      const [source, clips] = await Promise.all([
-        this.loadModel(key),
-        this.loadSharedAnimations(),
-      ]);
-      ch = this.instantiate(source, clips, opts);
+      // Fallback to lightweight smooth GLB characters instead of legacy 18 MB FBX assets
+      const fallbackUrl =
+        opts.gender === 'female' ? './models/smooth/karyawati.glb' : './models/smooth/mahasiswa.glb';
+      const fallbackHeight = opts.gender === 'female' ? 1.62 : 1.68;
+      const bundle = await this.loadRiggedGlb(fallbackUrl);
+      ch = this.createRiggedGlbNpc(bundle, fallbackHeight);
     }
     if (!ch.group.getObjectByName('__contactShadow')) {
       attachContactShadow(ch.group, 0.42, 0.42, 0.022);
