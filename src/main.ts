@@ -2098,6 +2098,7 @@ class JuraganKosGame {
             const dist = Math.hypot(wp.x - this.controls.playerPos.x, wp.z - this.controls.playerPos.z);
             const maxDist =
               info.kind === 'garden_bench' ||
+              info.kind === 'elevator' ||
               info.kind === 'side_business' ||
               info.kind === 'laundry_customer' ||
               info.kind === 'laundry_machine' ||
@@ -3590,6 +3591,23 @@ class JuraganKosGame {
           this.controls.sitAt(seat[0], seatY, seat[1], seat[2]);
           this.world.setPlayerSitting(true);
           this.toast(seatToast);
+        }
+        break;
+      }
+      case 'elevator': {
+        if (!this.state.upgrades.lantai_2 || !this.state.upgrades.lahan_baru) break;
+        const goingUp = target.id === 'elevator_f1' || this.controls.playerPos.y < 1.8;
+        sfx.playCash();
+        this.world.setPlayerSitting(false);
+        if (goingUp) {
+          this.world.setElevatorTargetFloor(2);
+          const destX = this.state.upgrades.blok_b_lantai_2 ? 7.25 : 5.45;
+          this.controls.teleportTo(destX, FLOOR2_Y, -2.15, 0);
+          this.toast('Ding! Lift tiba di Lantai 2.');
+        } else {
+          this.world.setElevatorTargetFloor(1);
+          this.controls.teleportTo(7.25, 0, -2.2, 0);
+          this.toast('Ding! Lift tiba di Lantai 1.');
         }
         break;
       }
@@ -10901,6 +10919,12 @@ class JuraganKosGame {
 
   private isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean {
     if (info.kind === 'furniture_slot') return true; // Pasang furnitur lewat HP Toko Online saja (berlaku semua blok)
+    if (info.kind === 'elevator') {
+      if (!this.state.upgrades.lantai_2 || !this.state.upgrades.lahan_baru) return true;
+      const onFloor2 = this.controls.playerPos.y > 1.8;
+      if (info.id === 'elevator_f1' && onFloor2) return true;
+      if (info.id === 'elevator_f2' && !onFloor2) return true;
+    }
     if (info.kind === 'banner_kos' && (this.state.bannerInstalled || this.state.rooms.every((r) => r.tenant !== null))) return true;
     if (info.kind === 'placed_plant' && this.carriedPlantKind) return true;
     // When Juragan is inside a room (behind the front wall z < -3.75), never let exterior objects

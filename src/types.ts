@@ -540,6 +540,7 @@ export interface InteractableInfo {
     | 'bed_sleep'
     | 'placed_plant'
     | 'garden_bench'
+    | 'elevator'
     | 'ojol_courier'
     | 'side_business'
     | 'laundry_customer'

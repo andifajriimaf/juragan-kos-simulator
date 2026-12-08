@@ -105,6 +105,14 @@ export class PlayerControls {
     this.charFacingYaw = facingYaw;
   }
 
+  public teleportTo(x: number, y: number, z: number, facingYaw?: number) {
+    this.isSitting = false;
+    this.walkTarget = null;
+    this.playerPos.set(x, y, z);
+    if (facingYaw !== undefined) this.charFacingYaw = facingYaw;
+    this.syncCameraImmediate();
+  }
+
   public startDepartureWalk(onDone: () => void) {
     this.standUpForward();
     this.walkTarget = null;

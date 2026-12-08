@@ -165,6 +165,9 @@ export class KosWorld {
   private blockBFloor2LuxPillars = new THREE.Group();
   private blockBLuxGroup = new THREE.Group();
   private blockBRoof = new THREE.Group();
+  private elevatorGroup = new THREE.Group();
+  private elevatorCabinGroup: THREE.Group | null = null;
+  private elevatorTargetY = 0;
   private constructionAnim: {
     kind: 'lantai_2' | 'lahan_baru' | 'blok_b_lantai_2';
     elapsed: number;
@@ -1399,18 +1402,27 @@ export class KosWorld {
     const distWallMat = this.mat(0xd6cfc2, 0.9);
     const distRoofMat = this.mat(0x8c3b20, 0.86);
     const distantTrees: [number, number, number][] = [
-      [-34, -22, 1.35], [-26, -26, 1.5], [-18, -28, 1.4], [-9, -29, 1.6], [2, -30, 1.45],
-      [12, -29, 1.55], [22, -28, 1.4], [32, -26, 1.5], [42, -22, 1.35],
-      [-38, -10, 1.45], [-36, 2, 1.3], [42, -8, 1.5], [44, 4, 1.35],
+      [-36, -24, 1.05], [-26, -28, 1.15], [-16, -30, 1.05], [-6, -31, 1.15], [5, -31, 1.1],
+      [16, -30, 1.15], [26, -28, 1.05], [36, -25, 1.1], [44, -22, 1.05],
+      [-40, -10, 1.1], [-38, 2, 1.0], [44, -8, 1.1], [46, 4, 1.0],
     ];
+    const distCrownGeo = new THREE.DodecahedronGeometry(1, 1);
     distantTrees.forEach(([tx, tz, sc], ti) => {
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * sc, 0.32 * sc, 2.8 * sc, 7), distTrunkMat);
-      trunk.position.set(tx, 1.4 * sc, tz);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * sc, 0.24 * sc, 2.4 * sc, 7), distTrunkMat);
+      trunk.position.set(tx, 1.2 * sc, tz);
       this.scene.add(trunk);
-      const crown = new THREE.Mesh(new THREE.SphereGeometry(2.1 * sc, 9, 7), distLeafMats[ti % distLeafMats.length]);
-      crown.scale.set(1.15, 0.85, 1.05);
-      crown.position.set(tx, 3.4 * sc, tz);
-      this.scene.add(crown);
+      const leafMat = distLeafMats[ti % distLeafMats.length];
+      for (const [ox, oy, oz, rx, ry, rz] of [
+        [0, 2.75, 0, 1.35, 1.0, 1.3],
+        [-0.75, 2.45, 0.35, 0.92, 0.78, 0.9],
+        [0.72, 2.52, -0.3, 0.95, 0.8, 0.92],
+        [0.12, 3.35, 0.1, 0.85, 0.72, 0.85],
+      ]) {
+        const crown = new THREE.Mesh(distCrownGeo, leafMat);
+        crown.position.set(tx + ox * sc, oy * sc, tz + oz * sc);
+        crown.scale.set(rx * sc, ry * sc, rz * sc);
+        this.scene.add(crown);
+      }
     });
     const distantHouses: [number, number, number, number][] = [
       [-28, -22, 6.2, 4.4], [-14, -24, 7.0, 4.8], [6, -25, 6.8, 4.6], [26, -23, 6.4, 4.5],
@@ -1601,8 +1613,8 @@ export class KosWorld {
     const futureLotBackMat = this.mat(0x64748b, 0.78);
     const futureLotGroundMat = this.mat(0x65a30d, 0.94);
     for (const lot of [
-      { cx: -14.8, cz: -1.6, w: 10.6, d: 13.4, signX: -13.4, signZ: 4.35, rotY: 0.14 },
-      { cx: 28.4, cz: -1.6, w: 10.6, d: 13.4, signX: 27.0, signZ: 4.35, rotY: -0.14 },
+      { cx: -14.8, cz: -1.6, w: 10.6, d: 13.4, signX: -14.8, signZ: 4.55, rotY: 0.12 },
+      { cx: 28.4, cz: -1.6, w: 10.6, d: 13.4, signX: 28.4, signZ: 4.55, rotY: -0.12 },
     ]) {
       const lotGroup = new THREE.Group();
       this.addBox(lot.w, 0.06, lot.d, lot.cx, 0.03, lot.cz, futureLotGroundMat, lotGroup, false, true);
@@ -1624,15 +1636,15 @@ export class KosWorld {
         this.addBox(0.14, 1.05, 0.14, minX, 0.52, pz, futureLotPostMat, lotGroup, false, false);
         this.addBox(0.14, 1.05, 0.14, maxX, 0.52, pz, futureLotPostMat, lotGroup, false, false);
       }
-      // Prominent "TANAH DIJUAL" signboard facing the road
+      // Prominent elevated "TANAH DIJUAL" signboard sitting cleanly above the fence so zero wood rails block the text!
       const signPivot = new THREE.Group();
       signPivot.position.set(lot.signX, 0, lot.signZ);
       signPivot.rotation.y = lot.rotY;
-      this.addBox(0.12, 2.3, 0.12, -0.88, 1.15, 0, futureLotPostMat, signPivot, true, false);
-      this.addBox(0.12, 2.3, 0.12, 0.88, 1.15, 0, futureLotPostMat, signPivot, true, false);
-      this.addBox(2.2, 1.22, 0.09, 0, 1.85, 0, futureLotBackMat, signPivot, true, false);
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(2.12, 1.14), futureLotSignMat);
-      face.position.set(0, 1.85, 0.052);
+      this.addBox(0.12, 2.75, 0.12, -0.88, 1.38, 0, futureLotPostMat, signPivot, true, false);
+      this.addBox(0.12, 2.75, 0.12, 0.88, 1.38, 0, futureLotPostMat, signPivot, true, false);
+      this.addBox(2.35, 1.3, 0.09, 0, 2.28, 0, futureLotBackMat, signPivot, true, false);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 1.22), futureLotSignMat);
+      face.position.set(0, 2.28, 0.052);
       signPivot.add(face);
       lotGroup.add(signPivot);
       this.scene.add(lotGroup);
@@ -1727,10 +1739,10 @@ export class KosWorld {
       });
     }
 
-    // Lush tropical trees around perimeter (kept far clear of Blok A & Blok B room walls, bathrooms, Warung Pecel, & yard)
+    // Lush tropical trees around perimeter (kept completely clear of Blok A, Blok B, & both empty expansion lots!)
     const treeCoords = [
-      [-12.8, 4.8], [-13.2, -2.5], [-13.2, -11.5],
-      [24.2, 4.2], [24.8, -1.5], [25.2, -11.2],
+      [-22.2, 2.6], [-22.5, -7.8], [-15.0, -14.8],
+      [35.6, 2.6], [35.8, -7.8], [28.4, -14.8],
       [-5.5, -16.2], [2.0, -16.5], [14.5, -17.2],
       [-7.0, 19.3], [17.2, 20.5],
     ];
@@ -3069,6 +3081,8 @@ export class KosWorld {
     }
     this.addBox(12.6, 0.07, 0.07, bx, floor2Y + 2.96, -1.08, ledStripMat, this.blockBFloor2LuxPillars);
     this.blockBSecondFloorGroup.add(this.blockBFloor2LuxPillars);
+    // LUXURY PANORAMIC GLASS ELEVATOR (Lift Kaca Mewah) in the center corridor between Blok A & Blok B!
+    this.buildLuxuryElevator(floor2Y);
     // Blok B Lantai 2 rooms 401, 402, 403 (indices 9, 10, 11)
     [-4.0, 0.0, 4.0].forEach((ox, i) => {
       this.buildRoomFrontAndInterior(bx + ox, 9 + i, 401 + i, wallCream, woodMat, darkWoodMat, this.blockBSecondFloorGroup, floor2Y, true, 2, 'B');
@@ -4852,6 +4866,7 @@ export class KosWorld {
     this.adjacentLotSign.visible = !hasBlockB;
     this.blockBGroup.visible = hasBlockB;
     this.blockBSecondFloorGroup.visible = hasBlockBFloor2;
+    this.elevatorGroup.visible = hasBlockB && Boolean(state.upgrades.lantai_2);
     this.blockBRoof.position.y = hasBlockBFloor2 ? 3.18 : 0;
     if (this.rightFenceMesh) {
       this.rightFenceMesh.visible = !hasBlockB;
@@ -6685,6 +6700,102 @@ export class KosWorld {
     if (type !== 'laundry') {
       this.interactables.push(g);
     }
+  }
+
+  public setElevatorTargetFloor(floor: 1 | 2) {
+    this.elevatorTargetY = floor === 2 ? FLOOR2_Y : 0;
+  }
+
+  private buildLuxuryElevator(floor2Y: number) {
+    const g = this.elevatorGroup;
+    g.visible = false;
+    g.position.set(7.25, 0, -4.05);
+    const frameMat = this.mat(0x1e293b, 0.35);
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.28, metalness: 0.65 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0xbae6fd,
+      roughness: 0.12,
+      metalness: 0.25,
+      transparent: true,
+      opacity: 0.34,
+    });
+    const doorMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.55 });
+    const ledWarm = new THREE.MeshStandardMaterial({
+      color: 0xfef08a,
+      emissive: 0xfacc15,
+      emissiveIntensity: 0.9,
+      roughness: 0.25,
+    });
+    const shaftH = floor2Y + 3.35;
+    for (const sx of [-0.96, 0.96]) {
+      for (const sz of [-0.82, 0.82]) {
+        this.addBox(0.14, shaftH, 0.14, sx, shaftH / 2, sz, frameMat, g);
+      }
+    }
+    this.addBox(2.08, 0.24, 1.8, 0, shaftH + 0.1, 0, frameMat, g);
+    this.addBox(2.12, 0.07, 1.84, 0, shaftH - 0.04, 0, goldMat, g);
+    this.addBox(1.92, shaftH, 0.12, 0, shaftH / 2, -0.82, frameMat, g);
+    this.addBox(0.05, shaftH - 0.2, 1.56, -0.96, shaftH / 2, 0, glassMat, g, false, false);
+    this.addBox(0.05, shaftH - 0.2, 1.56, 0.96, shaftH / 2, 0, glassMat, g, false, false);
+
+    const liftSignTex = makeCanvasTexture(220, 72, (ctx, w, h) => {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('▲ LIFT ▼', w / 2, 48);
+    });
+    const liftSignMat = new THREE.MeshStandardMaterial({
+      map: liftSignTex,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.25,
+      roughness: 0.35,
+    });
+
+    for (const f of [
+      { floor: 1 as const, baseY: 0, id: 'elevator_f1', label: 'Naik Lift ke Lantai 2' },
+      { floor: 2 as const, baseY: floor2Y, id: 'elevator_f2', label: 'Turun Lift ke Lantai 1' },
+    ]) {
+      this.addBox(2.04, 0.16, 1.8, 0, f.baseY + 0.08, 0, frameMat, g);
+      this.addBox(2.04, 0.28, 0.16, 0, f.baseY + 2.48, 0.82, frameMat, g);
+      this.addBox(1.56, 0.06, 0.18, 0, f.baseY + 2.34, 0.82, goldMat, g);
+      const doorL = this.addBox(0.68, 2.16, 0.07, -0.36, f.baseY + 1.24, 0.81, doorMat, g);
+      const doorR = this.addBox(0.68, 2.16, 0.07, 0.36, f.baseY + 1.24, 0.81, doorMat, g);
+      const panel = this.addBox(0.2, 0.38, 0.08, 0.84, f.baseY + 1.28, 0.88, frameMat, g);
+      this.addBox(0.08, 0.08, 0.04, 0.84, f.baseY + 1.35, 0.93, ledWarm, g, false, false);
+      this.addBox(0.08, 0.08, 0.04, 0.84, f.baseY + 1.21, 0.93, ledWarm, g, false, false);
+      const signFace = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.38), liftSignMat);
+      signFace.position.set(0, f.baseY + 2.52, 0.91);
+      g.add(signFace);
+
+      const info = { kind: 'elevator' as const, id: f.id, label: f.label };
+      tagInteractable(doorL, info);
+      tagInteractable(doorR, info);
+      tagInteractable(panel, info);
+      this.interactables.push(doorL, doorR, panel);
+    }
+
+    const cabin = new THREE.Group();
+    this.addBox(1.66, 0.14, 1.48, 0, 0.18, 0, goldMat, cabin);
+    this.addBox(1.66, 0.12, 1.48, 0, 2.26, 0, frameMat, cabin);
+    this.addBox(1.3, 0.05, 1.1, 0, 2.19, 0, ledWarm, cabin, false, false);
+    this.addBox(1.6, 2.02, 0.04, 0, 1.22, 0.72, glassMat, cabin, false, false);
+    g.add(cabin);
+    this.elevatorCabinGroup = cabin;
+
+    this.scene.add(g);
+    this.colliders.push({
+      minX: 6.22,
+      maxX: 8.28,
+      minZ: -4.96,
+      maxZ: -3.14,
+      floor: 1,
+      requireBlockB: true,
+    });
   }
 
   private syncYardDecor3D(state: GameState) {
@@ -9122,6 +9233,15 @@ export class KosWorld {
   ) {
     this.refreshActorPositions();
     this.resolvePlayerActorCollisions(playerPos);
+    // Smoothly glide luxury elevator cabin between Floor 1 & Floor 2
+    if (this.elevatorCabinGroup && this.elevatorGroup.visible) {
+      const diffY = this.elevatorTargetY - this.elevatorCabinGroup.position.y;
+      if (Math.abs(diffY) > 0.005) {
+        this.elevatorCabinGroup.position.y += diffY * Math.min(1, dt * 6.5);
+      } else {
+        this.elevatorCabinGroup.position.y = this.elevatorTargetY;
+      }
+    }
     // Animate temporary 3D hand prop (broom, watering can, coffee mug)
     if (this.playerHandPropGroup && this.playerHandPropTimer > 0) {
       this.playerHandPropTimer -= dt;
