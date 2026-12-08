@@ -21,6 +21,7 @@ import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrat
 import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
 import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/saveBackup';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/checkpoint';
+import { listSaveSlots, readSlot, saveToSlot } from './game/saveSlots';
 import { decodeSaveCode, encodeSaveCode, isValidSaveState } from './game/saveCode';
 import { getWarungOrderSpec } from './game/warungOrders';
 import { createRandomComplaintForRoom } from './game/complaints';
@@ -4941,8 +4942,52 @@ class JuraganKosGame {
         branchCount: this.state.branchCount ?? 1,
         rating: this.state.rating,
         hasLandUpgrade: Boolean(this.state.upgrades.lahan_baru),
+        saveSlots: listSaveSlots(localStorage),
       })
     );
+
+    for (const i of [1, 2, 3]) {
+      document.getElementById(`btn-slot-save-${i}`)?.addEventListener('click', () => {
+        sfx.playCash();
+        this.save();
+        if (saveToSlot(localStorage, i)) {
+          this.toast(`Progres disimpan ke Slot ${i} (Hari ${this.state.day}).`);
+        } else {
+          sfx.playAlert();
+          this.toast('Belum ada save aktif untuk disalin ke slot.', 'warn');
+        }
+        this.openSettingsModal('save');
+      });
+      document.getElementById(`btn-slot-load-${i}`)?.addEventListener('click', () => {
+        const raw = readSlot(localStorage, i);
+        if (!raw) {
+          sfx.playAlert();
+          this.toast(`Slot ${i} kosong.`, 'warn');
+          return;
+        }
+        try {
+          const parsed = JSON.parse(raw) as GameState;
+          if (!isValidSaveState(parsed)) throw new Error('invalid');
+          // Simpan progres sekarang ke ring backup dulu supaya salah muat masih bisa dipulihkan.
+          this.save();
+          rotateBackup(localStorage);
+          localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
+          const loaded = loadState();
+          if (!loaded) throw new Error('invalid');
+          this.state = loaded;
+          this.hasExistingSave = true;
+          this.world.setPlayerAppearance(this.state.player);
+          this.world.setKosName(this.state.kosName || 'Kos Berkah');
+          this.syncAndSave();
+          sfx.playCash();
+          this.closeModal();
+          this.toast(`Slot ${i} dimuat: "${this.state.kosName}" (Hari ${this.state.day}).`);
+        } catch {
+          sfx.playAlert();
+          this.toast(`Slot ${i} rusak atau tidak valid.`, 'danger');
+        }
+      });
+    }
 
     this.elModalBody.querySelectorAll<HTMLButtonElement>('[data-set-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {

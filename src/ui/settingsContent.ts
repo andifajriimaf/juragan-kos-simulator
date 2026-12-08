@@ -2,6 +2,14 @@ import { escapeHtml } from './html.ts';
 
 export type SettingsTab = 'audio' | 'kos' | 'save' | 'tes';
 
+export interface SettingsSaveSlotInfo {
+  index: number;
+  kosName: string;
+  day: number;
+  rating: number;
+  savedAt: number;
+}
+
 export interface SettingsContentInput {
   activeTab: SettingsTab;
   audio: { master: number; sfx: number; bgm: number; muted: boolean };
@@ -12,6 +20,8 @@ export interface SettingsContentInput {
   branchCount: number;
   rating: number;
   hasLandUpgrade: boolean;
+  /** Isi 3 slot save (null = kosong). Opsional agar kompatibel dengan pemanggil lama. */
+  saveSlots?: (SettingsSaveSlotInfo | null)[];
 }
 
 /** Tabs and body of the settings modal. Pure: every value comes from the input. */
@@ -105,6 +115,27 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
         <div class="btn-row" style="margin-bottom:10px;">
           <button id="btn-export-save" class="btn-secondary">Salin Teks Save</button>
           <button id="btn-import-save" class="btn-secondary">Tempel Teks Save</button>
+        </div>
+
+        <div class="shop-section-title">Slot Save Manual (3 Slot)</div>
+        <div class="btn-row" style="margin-bottom:10px;">
+          ${[1, 2, 3]
+            .map((i) => {
+              const slot = input.saveSlots?.[i - 1] ?? null;
+              const label = slot
+                ? `${slot.kosName} · Hari ${slot.day} · ★${slot.rating.toFixed(2)}`
+                : 'Kosong';
+              return `<button id="btn-slot-load-${i}" class="btn-secondary" style="text-align:left;flex-direction:column;align-items:flex-start;gap:2px;" ${slot ? '' : 'disabled'}>
+                <span style="font-weight:800;">Slot ${i}: ${escapeHtml(label)}</span>
+                <span style="font-size:10.5px;opacity:0.75;">Ketuk untuk memuat</span>
+              </button>`;
+            })
+            .join('')}
+        </div>
+        <div class="btn-row" style="margin-bottom:10px;">
+          ${[1, 2, 3]
+            .map((i) => `<button id="btn-slot-save-${i}" class="btn-primary">Simpan ke Slot ${i}</button>`)
+            .join('')}
         </div>
 
         <div class="shop-section-title">Cabang Baru (Prestige · Cabang #${input.branchCount})</div>
