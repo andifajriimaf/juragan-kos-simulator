@@ -5,6 +5,7 @@ import { disposeSprite, makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox
 import { computeLighting } from './lighting';
 import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion';
 import { removeAndDispose } from './disposeObject';
+import { findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam';
 export { isFemaleTenantName, pickDynamicTenantGlb };
 import {
   FurnitureType,
@@ -5067,26 +5068,12 @@ export class KosWorld {
             // Dynamic garden bench hangout — ALWAYS walks out from their own room first (never teleports straight into the yard!)
             if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
             if (!rv.tenantRoam) {
-              const benchSpots: [number, number, number][] = state.upgrades.kolam_mewah
-                ? [
-                    [4.02, 1.28, Math.PI / 2],
-                    [4.02, 2.02, Math.PI / 2],
-                    [10.88, 1.28, -Math.PI / 2],
-                    [10.88, 2.02, -Math.PI / 2],
-                  ]
-                : [
-                    [-4.85, 3.92, Math.PI],
-                    [-3.75, 3.92, Math.PI],
-                  ];
-              const takenSeat = (s: [number, number, number]) =>
-                this.rooms.some(
-                  (other, oIdx) =>
-                    oIdx !== idx &&
-                    other.tenantRoam?.benchSeat &&
-                    Math.hypot(other.tenantRoam.benchSeat[0] - s[0], other.tenantRoam.benchSeat[1] - s[1]) < 0.45
-                );
-              const seat = benchSpots.find((s) => !takenSeat(s)) ?? benchSpots[idx % benchSpots.length];
-              const sitOnBench = !takenSeat(seat);
+              const benchSpots = getYardBenchSeats(Boolean(state.upgrades.kolam_mewah));
+              const occupiedSeats = this.rooms
+                .filter((_, oIdx) => oIdx !== idx)
+                .map((other) => other.tenantRoam?.benchSeat);
+              const seat = findFreeBenchSeat(benchSpots, occupiedSeats) ?? benchSpots[idx % benchSpots.length];
+              const sitOnBench = !isBenchSeatTaken(seat, occupiedSeats);
               rv.tenantRig.setSitting(false);
               rv.tenantRig.setWalking(true);
               rv.tenantRig.group.position.set(rv.centerX, rv.baseY + 0.14, -5.1);
@@ -9084,26 +9071,11 @@ export class KosWorld {
           }
           if (roam.timer <= 0) {
             if (roam.mode === 'hangout') {
-              const benchSeats: [number, number, number][] = state.upgrades.kolam_mewah
-                ? [
-                    [4.02, 1.28, Math.PI / 2],
-                    [4.02, 2.02, Math.PI / 2],
-                    [10.88, 1.28, -Math.PI / 2],
-                    [10.88, 2.02, -Math.PI / 2],
-                  ]
-                : [
-                    [-4.85, 3.92, Math.PI],
-                    [-3.75, 3.92, Math.PI],
-                  ];
-              const freeBench = benchSeats.find(
-                (s) =>
-                  !this.rooms.some(
-                    (other, oIdx) =>
-                      oIdx !== idx &&
-                      other.tenantRoam?.benchSeat &&
-                      Math.hypot(other.tenantRoam.benchSeat[0] - s[0], other.tenantRoam.benchSeat[1] - s[1]) < 0.45
-                  )
-              );
+              const benchSeats = getYardBenchSeats(Boolean(state.upgrades.kolam_mewah));
+              const occupiedSeats = this.rooms
+                .filter((_, oIdx) => oIdx !== idx)
+                .map((other) => other.tenantRoam?.benchSeat);
+              const freeBench = findFreeBenchSeat(benchSeats, occupiedSeats);
               const roll = Math.random();
               if (!atBenchSeat && freeBench && roll < 0.4) {
                 // Walk over to the garden bench and sit down to relax!
