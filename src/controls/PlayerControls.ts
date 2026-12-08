@@ -76,6 +76,11 @@ export class PlayerControls {
   private standUpForward() {
     if (!this.isSitting) return;
     this.isSitting = false;
+    // If seated inside Gazebo Taman, step cleanly onto the yard right outside its east entrance (never trapped inside gazebo collider)
+    if (this.playerPos.x >= -6.4 && this.playerPos.x <= -3.9 && this.playerPos.z >= 1.55 && this.playerPos.z <= 4.05) {
+      this.playerPos.set(-3.55, 0, 2.8);
+      return;
+    }
     // Step cleanly off the FRONT of the bench/chair along facing direction so Juragan NEVER gets pushed behind the backrest!
     this.playerPos.x += Math.sin(this.charFacingYaw) * 0.85;
     this.playerPos.z += Math.cos(this.charFacingYaw) * 0.85;
@@ -801,6 +806,7 @@ export class PlayerControls {
         if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
         if (c.requireTaman && (!state.upgrades.taman_mewah || state.upgrades.kolam_mewah)) continue;
         if (c.requireFasadMewah && !state.upgrades.fasad_mewah) continue;
+        if (c.requireGazebo && !state.yardDecor?.gazebo_taman) continue;
         if (c.requireKolamMewah && !state.upgrades.kolam_mewah) continue;
         if (c.requireNoKolamMewah && state.upgrades.kolam_mewah && state.upgrades.lahan_baru) continue;
         if (c.requireLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry')) continue;

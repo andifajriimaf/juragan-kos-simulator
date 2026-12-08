@@ -3572,7 +3572,13 @@ class JuraganKosGame {
             return dA <= dB ? a : b;
           };
           let seat: [number, number, number];
-          if (target.id === 'garden_bench_pond_l') {
+          let seatY = 0.0;
+          let seatToast = 'Duduk santai di kursi tepi kolam. Tekan E/klik lagi atau gerakkan joystick untuk berdiri.';
+          if (target.id === 'gazebo_taman') {
+            seat = pickSideSeat([-5.15, 3.62, Math.PI], [-5.15, 1.98, 0]);
+            seatY = 0.24;
+            seatToast = 'Duduk santai di Gazebo Taman. Tekan E/klik lagi atau gerakkan joystick untuk berdiri.';
+          } else if (target.id === 'garden_bench_pond_l') {
             seat = pickSideSeat([4.64, 1.25, Math.PI / 2], [4.64, 2.05, Math.PI / 2]);
           } else if (target.id === 'garden_bench_pond_r') {
             seat = pickSideSeat([10.26, 1.25, -Math.PI / 2], [10.26, 2.05, -Math.PI / 2]);
@@ -3581,9 +3587,9 @@ class JuraganKosGame {
           } else {
             seat = pickSideSeat([-4.95, 4.02, Math.PI], [-4.15, 4.02, Math.PI]);
           }
-          this.controls.sitAt(seat[0], 0.0, seat[1], seat[2]);
+          this.controls.sitAt(seat[0], seatY, seat[1], seat[2]);
           this.world.setPlayerSitting(true);
-          this.toast('Duduk santai di kursi tepi kolam. Tekan E/klik lagi atau gerakkan joystick untuk berdiri.');
+          this.toast(seatToast);
         }
         break;
       }
