@@ -58,11 +58,21 @@ function staffSalaryPanel(id: StaffId, st: GameState): string {
   const moraleLabel = morale >= 85 ? 'Sangat senang' : morale >= 65 ? 'Senang' : morale >= 40 ? 'Biasa' : 'Kurang senang';
   const offers = salaryOfferOptions(id, salary);
   const cd = canNegotiateStaffSalary(st, id, st.day);
+  const arrears = st.risk?.unpaidStaffSalary ?? 0;
+  const canPayArrears = arrears > 0 && st.money >= arrears;
+  const arrearsHtml =
+    arrears > 0
+      ? `<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:11px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+          <span>⚠️ Tunggakan gaji: <b>${formatRp(arrears)}</b></span>
+          <button data-pay-staff-arrears="1" class="phone-shop-btn ${canPayArrears ? 'buy' : 'locked'}" style="padding:4px 8px;font-size:10.5px;" ${canPayArrears ? '' : 'disabled'}>Lunasi</button>
+        </div>`
+      : '';
   return `
     <div class="cal-detail-desc" style="margin-top:4px;">
       Gaji: <b>${formatRp(salary)}</b>/bln · Moral: <b style="color:${moraleColor};">${morale}% (${moraleLabel})</b>
       ${!cd.allowed ? `<br/><span style="color:#b45309;font-size:10.5px;">Negosiasi berikutnya dalam ${cd.daysLeft} hari</span>` : ''}
     </div>
+    ${arrearsHtml}
     <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">
       ${offers
         .map((offer) => {
@@ -162,6 +172,7 @@ export interface PhoneCallbacks {
   onHireStaff: () => void;
   onHireLaundryStaff: () => void;
   onNegotiateStaffSalary?: (id: StaffId, offer: number) => void;
+  onPayStaffArrears?: () => void;
   onBuyPlant: (kind: 'bonsai' | 'maple') => void;
   onPlacePlant: (kind: 'bonsai' | 'maple') => void;
   onRemoveNearestPlant: () => void;
@@ -1185,6 +1196,7 @@ export class JuraganPhoneUI {
     const risk = st.risk;
     const loanBal = risk?.loanBalance ?? 0;
     const loanSource = risk?.loanSource ?? 'none';
+    const unpaidStaffArrears = risk?.unpaidStaffSalary ?? 0;
     const discountMult = st.story?.ucokCourierActive ? 0.8 : 1;
     const laundryPackCost = Math.round(ECONOMY_CONFIG.sideBusiness.laundrySupplyPackCost * discountMult);
     const warungPackCost = Math.round(ECONOMY_CONFIG.sideBusiness.warungSupplyPackCost * discountMult);
@@ -1219,6 +1231,14 @@ export class JuraganPhoneUI {
         <div class="cal-detail-desc">
           Utang Aktif: <b>${formatRp(loanBal)}</b>${loanBal > 0 ? ` (${loanSource === 'rentenir' ? 'Rentenir 20%/bln' : loanSource === 'kur' ? 'KUR Ekspansi 5%/bln' : 'Bank/RT 10%/bln'})` : ' (Bebas utang)'}
         </div>
+        ${
+          unpaidStaffArrears > 0
+            ? `<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:11px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <span>⚠️ Tunggakan Gaji Staf: <b>${formatRp(unpaidStaffArrears)}</b></span>
+                <button data-pay-staff-arrears="1" class="phone-shop-btn ${st.money >= unpaidStaffArrears ? 'buy' : 'locked'}" style="padding:4px 10px;font-size:11px;" ${st.money >= unpaidStaffArrears ? '' : 'disabled'}>Lunasi Gaji</button>
+              </div>`
+            : ''
+        }
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
           ${
             loanBal > 0
@@ -2061,6 +2081,13 @@ export class JuraganPhoneUI {
         salaryBtn.dataset.staffSalary as StaffId,
         Number(salaryBtn.dataset.staffOffer ?? 0)
       );
+      this.render();
+      return;
+    }
+    const payArrearsBtn = pick('[data-pay-staff-arrears]');
+    if (payArrearsBtn) {
+      click();
+      this.cb.onPayStaffArrears?.();
       this.render();
       return;
     }

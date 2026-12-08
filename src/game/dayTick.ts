@@ -18,6 +18,8 @@ export interface MonthlySettlementInput {
   fanOrTvRooms: number;
   /** Total gaji staf bulan ini (0 kalau tidak ada staf). */
   staffDue: number;
+  /** Tunggakan gaji staf dari bulan sebelumnya (default 0). */
+  unpaidStaffSalary?: number;
   loanBalance: number;
   loanRate: number;
   /** Pengali tagihan dari preset kesulitan (default 1). */
@@ -30,6 +32,10 @@ export interface MonthlySettlementResult {
   money: number;
   bills: MonthlyBillBreakdown | null;
   staffDue: number;
+  /** Total gaji staf bulan ini + tunggakan sebelumnya. */
+  totalStaffDue: number;
+  /** Sisa tunggakan gaji staf setelah settlement (0 bila lunas). */
+  unpaidStaffSalary: number;
   staffPaid: boolean;
   /** Saldo tidak cukup membayar gaji → staf mogok. */
   staffStrike: boolean;
@@ -42,6 +48,8 @@ const EMPTY: MonthlySettlementResult = {
   money: 0,
   bills: null,
   staffDue: 0,
+  totalStaffDue: 0,
+  unpaidStaffSalary: 0,
   staffPaid: false,
   staffStrike: false,
   interest: 0,
@@ -50,12 +58,19 @@ const EMPTY: MonthlySettlementResult = {
 
 /**
  * Hitung & terapkan potongan bulanan berurutan: tagihan (selalu dipotong, boleh
- * sampai minus), gaji staf (hanya kalau saldo cukup, kalau tidak staf mogok),
- * lalu bunga pinjaman.
+ * sampai minus), gaji staf + tunggakan (hanya kalau saldo cukup, kalau tidak
+ * dicatat sebagai tunggakan & staf mogok), lalu bunga pinjaman.
  */
 export function settleMonthlyCharges(input: MonthlySettlementInput): MonthlySettlementResult {
+  const unpaidCarry = Math.max(0, input.unpaidStaffSalary ?? 0);
   if (!isMonthlyBillDay(input.day)) {
-    return { ...EMPTY, money: input.money, loanBalance: input.loanBalance, staffDue: input.staffDue };
+    return {
+      ...EMPTY,
+      money: input.money,
+      loanBalance: input.loanBalance,
+      staffDue: input.staffDue,
+      unpaidStaffSalary: unpaidCarry,
+    };
   }
 
   const raw = computeMonthlyBills({
@@ -76,9 +91,11 @@ export function settleMonthlyCharges(input: MonthlySettlementInput): MonthlySett
 
   let money = input.money - bills.total;
 
-  const staffPaid = input.staffDue > 0 && money >= input.staffDue;
-  const staffStrike = input.staffDue > 0 && !staffPaid;
-  if (staffPaid) money -= input.staffDue;
+  const totalStaffDue = Math.max(0, input.staffDue) + unpaidCarry;
+  const staffPaid = totalStaffDue > 0 && money >= totalStaffDue;
+  const staffStrike = totalStaffDue > 0 && !staffPaid;
+  if (staffPaid) money -= totalStaffDue;
+  const unpaidStaffSalary = staffPaid ? 0 : totalStaffDue;
 
   let loanBalance = input.loanBalance;
   let interest = 0;
@@ -93,6 +110,8 @@ export function settleMonthlyCharges(input: MonthlySettlementInput): MonthlySett
     money,
     bills,
     staffDue: input.staffDue,
+    totalStaffDue,
+    unpaidStaffSalary,
     staffPaid,
     staffStrike,
     interest,

@@ -99,6 +99,29 @@ test('Level 26, 34, 35 special clauses and monotonic income curve Lv.16..100', (
 
   const ch35 = STORY_CHAPTERS[34];
   assert.ok(ch35.objectiveLabel.includes('12 kamar'), 'Lv.35 objective must match max 12 rooms');
+  assert.ok(ch35.missions.some((m) => m.id === 'l35_decor'), 'Lv.35 must include dekor halaman mission');
+  assert.equal(
+    ch35.missions.find((m) => m.id === 'l35_decor')!.isDone({ ...rich, yardDecor: {}, customPlants: [] }),
+    false
+  );
+
+  const ch21 = STORY_CHAPTERS[20];
+  const m21 = ch21.missions.find((m) => m.id === 'l21_community');
+  assert.ok(m21, 'Lv.21 must track kegiatan warga (greet + kerja bakti)');
+  assert.equal(
+    m21!.isDone({ ...rich, story: { ...rich.story!, passersbyGreetedCount: 1, communityEventsDone: 2 } }),
+    true
+  );
+  assert.equal(
+    m21!.isDone({ ...rich, story: { ...rich.story!, passersbyGreetedCount: 1, communityEventsDone: 1 } }),
+    false
+  );
+
+  const ch60 = STORY_CHAPTERS[59];
+  const m60 = ch60.missions.find((m) => m.id === 'l60_refill');
+  assert.ok(m60, 'Lv.60 must track isi ulang kamar via tenantsServed rather than trivial 4 occupied');
+  assert.equal(m60!.isDone({ ...rich, tenantsServed: 12 }), false);
+  assert.equal(m60!.isDone({ ...rich, tenantsServed: 16 }), true);
 
   let prevIncomeJt = 0;
   for (let lvl = 16; lvl <= 100; lvl++) {

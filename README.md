@@ -1,4 +1,4 @@
-# Juragan Kos Simulator 3D
+# Kos & Laundry Tycoon
 
 Game simulasi 3D santai: mulai dari kos warisan yang kumuh, rapikan lingkungan, terima anak kos, buka Warung Pecel & Laundry, sampai jadi Juragan properti di dua blok. Dibuat sebagai PWA (bisa dipasang di iOS & Android) dengan Three.js.
 
@@ -13,8 +13,8 @@ Game simulasi 3D santai: mulai dari kos warisan yang kumuh, rapikan lingkungan, 
 - Ekonomi: sewa, tagihan bulanan, perawatan barang, pinjaman bank/rentenir/KUR, rating & reputasi.
 - Suara prosedural penuh (Web Audio): BGM pagi/sore/malam/hujan, burung, jangkrik, kentongan, thunder, footstep.
 - Mode Tes (sandbox) yang tidak menimpa save asli, Mode Foto, dan preset Grafis Ringan untuk HP.
-- **3 preset kesulitan** (Santai / Normal / Ketat) yang dipilih di layar judul atau Pengaturan → Kos & Kamera. Preset mengubah modal awal, rating awal, pengali tagihan tanggal 1, dan peluang penghuni telat bayar.
-- **Kecepatan teks dialog** bisa diatur (Instan / Cepat / Normal / Lambat) di Pengaturan → Kos & Kamera; ketuk kotak dialog untuk langsung menampilkan seluruh teks.
+- **3 preset kesulitan** (Santai / Normal / Ketat) yang dipilih saat awal main atau lewat **Mulai Baru** (tampil terkunci di Pengaturan selama save berjalan). Preset mengubah modal awal, rating awal, pengali tagihan tanggal 1, dan peluang penghuni telat bayar.
+- **Kecepatan & skala teks** bisa diatur di Pengaturan → Kos & Kamera: Kecepatan Teks (Instan / Cepat / Normal / Lambat) & Ukuran Teks aksesibilitas (Kecil / Normal / Besar) yang mencakup HUD, dialog, modal, & HP Juragan.
 
 ## Cerita & karakter (isi)
 
@@ -71,7 +71,7 @@ Butuh Node 22.18+ (Vite 8, TypeScript 5.9, dan `node --experimental-strip-types`
 ## Simpan & backup
 
 - Progres tersimpan otomatis di `localStorage` (debounce 220 ms, plus saat tab disembunyikan/ditutup).
-- **3 slot save manual**: Menu Pause → Pengaturan → tab **Save & Panduan** → "Simpan ke Slot 1/2/3" dan "Slot N" untuk memuat. Memuat slot otomatis mem-backup save aktif dulu, jadi salah muat masih bisa dipulihkan.
+- **3 slot save manual + Pilih Slot di layar utama**: klik **📂 Pilih Slot** di layar utama untuk melanjutkan dari Autosave atau Slot 1–3, atau kelola (`Muat`, `Simpan`, `Hapus`) di Pengaturan → **Save & Panduan**. Memuat slot otomatis mem-backup save aktif dulu.
 - Menu Pause → Pengaturan → tab **Save & Panduan**: ekspor `.json` dan impor kembali (impor juga mem-backup save aktif lebih dulu).
 - **Penting untuk iOS:** penyimpanan browser bisa dibersihkan OS. Ekspor save berkala, lalu impor lagi kalau progres hilang.
 - `GameState.saveVersion` dipakai untuk memigrasikan save lama. Checkpoint awal bab disimpan terpisah (`juragan_kos_checkpoint_v1`), bukan di dalam save, supaya save tidak dobel ukurannya.
@@ -80,7 +80,7 @@ Butuh Node 22.18+ (Vite 8, TypeScript 5.9, dan `node --experimental-strip-types`
 
 Dua lapis, tanpa dependency test pihak ketiga:
 
-- **Unit test** — `npm test` menjalankan `node --experimental-strip-types --test tests/*.test.ts`. Ada 27 file di `tests/` untuk logika murni: ekonomi & sewa, tagihan/gaji/bunga bulanan (`dayTick`), preset kesulitan, save (state/code/backup/slot/checkpoint), gaji & moral staf, kecepatan teks dialog, pencahayaan siang-malam (`lighting`), keluhan, furnitur, aturan penghuni & pemilihan model, pesanan Warung, konten bantuan/pengaturan, HUD tour, pause menu, modal bangkrut, util HTML/Kos, dan progresi. Ini yang dijalankan CI di setiap push dan pull request.
+- **Unit test** — `npm test` menjalankan `node --experimental-strip-types --test tests/*.test.ts`. Ada 33 file di `tests/` untuk logika murni: ekonomi & sewa, simulasi balance 300 hari, tagihan/gaji/tunggakan/bunga bulanan (`dayTick`), preset kesulitan, save & migrasi versi (`saveMigration`/state/code/backup/slot/checkpoint), log error lokal, gaji & moral staf, kecepatan & skala teks, pencahayaan siang-malam (`lighting`), keluhan, furnitur, aturan penghuni & pemilihan model, pesanan Warung, konten bantuan/pengaturan, HUD tour, pause menu, modal bangkrut, util HTML/Kos, dan progresi/cerita. Ini yang dijalankan CI di setiap push dan pull request.
 - **Self-test di browser** — buka `https://<alamat-game>/?selftest=1` untuk cek cerita, misi, ending, alumni, tier rating, dan angka ekonomi pada build yang sedang jalan. Hasil muncul di toast, modal, dan `console.table`.
 
 CI (`.github/workflows/deploy-pages.yml`) menjalankan `npm ci` → `npm test` → `npm run build`; job deploy hanya jalan di `main`.

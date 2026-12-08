@@ -64,7 +64,45 @@ test('saldo kurang untuk gaji: tagihan tetap dipotong & staf mogok', () => {
   });
   assert.equal(res.staffPaid, false);
   assert.equal(res.staffStrike, true);
+  assert.equal(res.unpaidStaffSalary, 450_000);
+  assert.equal(res.totalStaffDue, 450_000);
   assert.equal(res.money, 100_000);
+});
+
+test('tunggakan gaji staf menumpuk saat 2 bulan gagal bayar dan lunas penuh saat saldo cukup', () => {
+  const bills = computeMonthlyBills({ day: 61, occupiedRooms: 2, acRooms: 0, fanOrTvRooms: 0 });
+  const month2 = settleMonthlyCharges({
+    day: 61,
+    money: bills.total + 200_000,
+    occupiedRooms: 2,
+    acRooms: 0,
+    fanOrTvRooms: 0,
+    staffDue: 450_000,
+    unpaidStaffSalary: 450_000,
+    loanBalance: 0,
+    loanRate: 0,
+  });
+  assert.equal(month2.staffPaid, false);
+  assert.equal(month2.staffStrike, true);
+  assert.equal(month2.totalStaffDue, 900_000);
+  assert.equal(month2.unpaidStaffSalary, 900_000);
+
+  const month3 = settleMonthlyCharges({
+    day: 91,
+    money: bills.total + 2_000_000,
+    occupiedRooms: 2,
+    acRooms: 0,
+    fanOrTvRooms: 0,
+    staffDue: 450_000,
+    unpaidStaffSalary: month2.unpaidStaffSalary,
+    loanBalance: 0,
+    loanRate: 0,
+  });
+  assert.equal(month3.staffPaid, true);
+  assert.equal(month3.staffStrike, false);
+  assert.equal(month3.totalStaffDue, 1_350_000);
+  assert.equal(month3.unpaidStaffSalary, 0);
+  assert.equal(month3.money, 2_000_000 - 1_350_000);
 });
 
 test('pengali tagihan dari preset kesulitan ikut dihitung', () => {

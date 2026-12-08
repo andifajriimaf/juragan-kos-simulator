@@ -1,6 +1,6 @@
 {
-  "name": "juragan-kos-simulator",
-  "version": "0.1.0",
+  "name": "kos-laundry-tycoon",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {

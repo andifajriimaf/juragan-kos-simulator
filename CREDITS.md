@@ -8,9 +8,6 @@ Kode game: MIT (lihat `LICENSE`).
 
 | Aset | Sumber | Catatan lisensi |
 | --- | --- | --- |
-| `models/chars/Adventurer.fbx`, `Casual.fbx`, `Casual2.fbx`, `Suit.fbx` | Quaternius (quaternius.com) | Umumnya dirilis CC0; cek ulang halaman paket "Ultimate Modular Characters". |
-| `models/chars/Smooth_Female_*.fbx` | Quaternius | Sama seperti di atas. |
-| `models/chars/Modular_Animations.fbx` | Quaternius / Mixamo | Clip animasi bersama; pastikan izin pakai animasi. |
 | `models/smooth/*.glb` (mahasiswa, karyawan, gadis-hijab, ojol-smooth, dll) | Quaternius | CC0 pada umumnya; verifikasi tiap file. |
 | `models/ibu_kos.glb`, `pak-budi-3d.glb`, `pak_rw.glb` | Aset karakter (Rigify / Blender) | Rigify adalah bagian dari Blender (GPL). Hasil ekspor rig bisa dipakai di game, tapi jangan mendistribusikan file rig/rigify itu sendiri sebagai bagian dari library Blender. |
 | `models/pets/cat_oyen.glb`, `pug_dog.glb` | Quaternius (pets pack) | Cek ulang lisensi paket pets. |

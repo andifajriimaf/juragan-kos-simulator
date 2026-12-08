@@ -64,6 +64,8 @@ export function createDefaultRiskState() {
     criticalDebtStartDay: null as number | null,
     powerCutUntilDay: 0,
     staffStrikeUntilDay: 0,
+    unpaidStaffSalary: 0,
+    staffSalaryNegotiatedDay: {} as Partial<Record<'ujang' | 'rini', number>>,
     forceCollectDates: [] as number[],
     badReviewPenaltyUntilDay: 0,
     evictDisciplineUntilDay: 0,

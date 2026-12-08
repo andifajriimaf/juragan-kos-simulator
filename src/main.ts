@@ -433,6 +433,9 @@ class JuraganKosGame {
       onNegotiateStaffSalary: (id, offer) => {
         this.negotiateStaffSalary(id, offer);
       },
+      onPayStaffArrears: () => {
+        this.payStaffArrears();
+      },
       onBuyPlant: (kind) => {
         const price = kind === 'maple' ? 180_000 : 75_000;
         if (this.state.money < price) {
@@ -1797,41 +1800,84 @@ class JuraganKosGame {
     });
 
     document.getElementById('btn-reset-save')!.addEventListener('click', () => {
-      lockLandscapeNow();
       sfx.playClick();
-      const freshState = createInitialState(loadDifficultyPreference(localStorage));
-      this.elStartOverlay.classList.add('hidden');
-      this.creator.open(
-        freshState.player,
-        false,
-        async (appearance, kosName) => {
-          localStorage.removeItem(SAVE_KEY);
-          for (const bk of SAVE_BACKUP_KEYS) localStorage.removeItem(bk);
-          clearCheckpoint(localStorage);
-          localStorage.removeItem('juragan_kos_hud_tour_v2');
-          localStorage.removeItem('juragan_kos_phone_tour_v1');
-          localStorage.removeItem('juragan_kos_shop_guide_v1');
-          localStorage.removeItem('juragan_kos_wa_guide_v1');
-          this.state = freshState;
-          this.state.player = appearance;
-          this.state.kosName = kosName;
-          this.pakRtIntroLocked = false;
-          this.isSleepingWalk = false;
-          document.body.classList.remove('cutscene-locked');
-          this.world.resetTransientActors();
-          this.world.setKosName(kosName);
-          this.world.syncState(this.state);
-          this.updateHUD();
-          this.hasExistingSave = true;
-          this.save();
-          await this.world.setPlayerAppearance(appearance);
-          enterGame();
-        },
-        freshState.kosName,
-        () => {
-          this.elStartOverlay.classList.remove('hidden');
-        }
+      let chosenDiff: DifficultyId = loadDifficultyPreference(localStorage);
+      const cardsHtml = DIFFICULTY_ORDER.map((id) => {
+        const p = DIFFICULTY_PRESETS[id];
+        return `<button type="button" data-newgame-diff="${id}" class="btn-secondary" style="text-align:left;padding:10px 12px;border-radius:10px;border:2px solid ${id === chosenDiff ? '#ea580c' : '#e5d4be'};background:${id === chosenDiff ? '#fff7ed' : '#fff'};display:flex;flex-direction:column;gap:2px;">
+          <span style="font-weight:800;font-size:13.5px;color:#3b281c;">${p.label} — Modal ${formatRupiah(p.startingMoney)} · ★${p.startingRating.toFixed(1)}</span>
+          <span style="font-size:11.5px;color:#6b523e;">${p.desc}</span>
+        </button>`;
+      }).join('');
+      this.openModal(
+        'Mulai Permainan Baru',
+        `<div class="setting-card">
+          <div class="setting-card-head">Pilih Tingkat Kesulitan (berlaku untuk run baru ini)</div>
+          <div id="newgame-diff-list" style="display:flex;flex-direction:column;gap:8px;">${cardsHtml}</div>
+          <p class="setting-hint">Autosave aktif akan diganti saat karakter selesai dibuat (Slot 1–3 manual tetap aman).</p>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
+            <button id="btn-newgame-cancel" class="btn-secondary" type="button">Batal</button>
+            <button id="btn-newgame-confirm" class="btn-primary" type="button">Lanjut Buat Karakter →</button>
+          </div>
+        </div>`
       );
+      const diffBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-newgame-diff]'));
+      for (const btn of diffBtns) {
+        btn.addEventListener('click', () => {
+          const picked = btn.dataset.newgameDiff as DifficultyId;
+          if (!DIFFICULTY_PRESETS[picked]) return;
+          sfx.playClick();
+          chosenDiff = picked;
+          for (const b of diffBtns) {
+            const active = b.dataset.newgameDiff === chosenDiff;
+            b.style.borderColor = active ? '#ea580c' : '#e5d4be';
+            b.style.background = active ? '#fff7ed' : '#fff';
+          }
+        });
+      }
+      document.getElementById('btn-newgame-cancel')?.addEventListener('click', () => {
+        sfx.playClick();
+        this.closeModal();
+      });
+      document.getElementById('btn-newgame-confirm')?.addEventListener('click', () => {
+        lockLandscapeNow();
+        sfx.playClick();
+        saveDifficultyPreference(chosenDiff, localStorage);
+        this.closeModal();
+        const freshState = createInitialState(chosenDiff);
+        this.elStartOverlay.classList.add('hidden');
+        this.creator.open(
+          freshState.player,
+          false,
+          async (appearance, kosName) => {
+            localStorage.removeItem(SAVE_KEY);
+            for (const bk of SAVE_BACKUP_KEYS) localStorage.removeItem(bk);
+            clearCheckpoint(localStorage);
+            localStorage.removeItem('juragan_kos_hud_tour_v2');
+            localStorage.removeItem('juragan_kos_phone_tour_v1');
+            localStorage.removeItem('juragan_kos_shop_guide_v1');
+            localStorage.removeItem('juragan_kos_wa_guide_v1');
+            this.state = freshState;
+            this.state.player = appearance;
+            this.state.kosName = kosName;
+            this.pakRtIntroLocked = false;
+            this.isSleepingWalk = false;
+            document.body.classList.remove('cutscene-locked');
+            this.world.resetTransientActors();
+            this.world.setKosName(kosName);
+            this.world.syncState(this.state);
+            this.updateHUD();
+            this.hasExistingSave = true;
+            this.save();
+            await this.world.setPlayerAppearance(appearance);
+            enterGame();
+          },
+          freshState.kosName,
+          () => {
+            this.elStartOverlay.classList.remove('hidden');
+          }
+        );
+      });
     });
 
     document.getElementById('btn-phone')!.addEventListener('click', () => {
@@ -6644,6 +6690,27 @@ class JuraganKosGame {
     }
   }
 
+  /** Lunasi tunggakan gaji staf kapan saja dari HP Juragan (juga mencabut status mogok karena telat gaji). */
+  private payStaffArrears() {
+    const risk = this.ensureRisk();
+    const arrears = risk.unpaidStaffSalary ?? 0;
+    if (arrears <= 0) return;
+    if (this.state.money < arrears) {
+      sfx.playAlert();
+      this.toast(`Saldo belum cukup untuk lunasi tunggakan gaji (${formatRupiah(arrears)}).`, 'warn');
+      return;
+    }
+    this.state.money -= arrears;
+    risk.unpaidStaffSalary = 0;
+    if ((risk.staffStrikeUntilDay ?? 0) >= this.state.day) {
+      risk.staffStrikeUntilDay = 0;
+    }
+    this.logBankTx('Pelunasan Tunggakan Gaji Staf', -arrears, 'lainnya');
+    sfx.playCash();
+    this.syncAndSave();
+    this.toast(`Tunggakan gaji staf (${formatRupiah(arrears)}) lunas! Staf siap bekerja kembali.`);
+  }
+
   /** Negosiasi gaji staf: naik = moral naik, turun = hemat tapi bisa ditolak & bikin mogok (cooldown 7 hari/staf) */
   private negotiateStaffSalary(id: StaffId, offer: number) {
     const hired = id === 'ujang' ? this.state.staffHired : this.state.laundryStaffHired;
@@ -7965,6 +8032,8 @@ class JuraganKosGame {
           if (r.tenant) this.adjustTenantSatisfaction(r.tenant, opt.satisfactionAllDelta);
         });
         if (ev.id === 'kerja_bakti' && isA) {
+          const sp = ensureStoryProgress(this.state);
+          sp.communityEventsDone = (sp.communityEventsDone ?? 0) + 1;
           this.state.trashSpots.forEach((s) => {
             if (s.roomIndex === null) s.active = false;
           });
@@ -8321,7 +8390,8 @@ class JuraganKosGame {
         (this.state.laundryStaffHired && this.state.sideBusiness === 'laundry'
           ? getStaffSalary(this.state, 'rini')
           : 0);
-      // Tagihan, gaji staf, lalu bunga pinjaman dihitung di modul murni dayTick.
+      // Tagihan, gaji staf (+ tunggakan), lalu bunga pinjaman dihitung satu pintu di dayTick.
+      const unpaidCarry = risk.unpaidStaffSalary ?? 0;
       const settle = settleMonthlyCharges({
         day: this.state.day,
         money: this.state.money,
@@ -8329,6 +8399,7 @@ class JuraganKosGame {
         acRooms: acCount,
         fanOrTvRooms: fanTvCount,
         staffDue,
+        unpaidStaffSalary: unpaidCarry,
         loanBalance: risk.loanBalance,
         loanRate: risk.loanInterestRate || ECONOMY_CONFIG.debt.bankMonthlyInterestRate,
         billMultiplier: getDifficulty(this.state).billMultiplier,
@@ -8339,7 +8410,8 @@ class JuraganKosGame {
       const rtBill = bill.rt;
       const pbbBill = bill.pbb;
       monthlyBillTotal = bill.total;
-      this.state.money -= monthlyBillTotal;
+      this.state.money = settle.money;
+      risk.unpaidStaffSalary = settle.unpaidStaffSalary;
       this.logBankTx(
         `Tagihan Bulanan Tgl 1 (Listrik ${formatRupiah(elecBill)}, Air ${formatRupiah(waterBill)}, RT ${formatRupiah(rtBill)}${pbbBill > 0 ? `, PBB ${formatRupiah(pbbBill)}` : ''})`,
         -monthlyBillTotal,
@@ -8348,32 +8420,24 @@ class JuraganKosGame {
       monthlyBillSummaryHtml = `<div class="ds-bill-note" style="background:#fef2f2;border-color:#fca5a5;color:#991b1b;">⚡ <b>Tagihan Tgl 1:</b> Listrik ${formatRupiah(elecBill)} · Air ${formatRupiah(waterBill)} · RT ${formatRupiah(rtBill)}${pbbBill > 0 ? ` · PBB ${formatRupiah(pbbBill)}` : ''} = <b>−${formatRupiah(monthlyBillTotal)}</b></div>`;
       events.push(`Tagihan Bulanan Tgl 1 terpotong otomatis: −${formatRupiah(monthlyBillTotal)}.`);
 
-      // Monthly Staff Salaries + unpaid carry-over (if balance insufficient -> record arrears & strike 1 day!)
-      const unpaidCarry = risk.unpaidStaffSalary ?? 0;
-      const totalStaffDue = staffDue + unpaidCarry;
-      if (totalStaffDue > 0) {
-        if (this.state.money >= totalStaffDue) {
-          this.state.money -= totalStaffDue;
-          risk.unpaidStaffSalary = 0;
-          this.logBankTx(
-            unpaidCarry > 0
-              ? 'Gaji Bulanan + Tunggakan Staf (Kang Ujang / Mbak Rini)'
-              : 'Gaji Bulanan Staf (Kang Ujang / Mbak Rini)',
-            -totalStaffDue,
-            'lainnya'
-          );
-          events.push(
-            unpaidCarry > 0
-              ? `Gaji bulanan + tunggakan staf dibayarkan: −${formatRupiah(totalStaffDue)}.`
-              : `Gaji bulanan staf dibayarkan: −${formatRupiah(totalStaffDue)}.`
-          );
-        } else {
-          risk.unpaidStaffSalary = totalStaffDue;
-          risk.staffStrikeUntilDay = this.state.day + ECONOMY_CONFIG.staff.strikeDaysOnUnpaid;
-          events.push(
-            `⚠️ Saldo tidak cukup bayar gaji staf (${formatRupiah(totalStaffDue)})! Dicatat sebagai tunggakan & staf mogok kerja 1 hari.`
-          );
-        }
+      if (settle.staffPaid) {
+        this.logBankTx(
+          unpaidCarry > 0
+            ? 'Gaji Bulanan + Tunggakan Staf (Kang Ujang / Mbak Rini)'
+            : 'Gaji Bulanan Staf (Kang Ujang / Mbak Rini)',
+          -settle.totalStaffDue,
+          'lainnya'
+        );
+        events.push(
+          unpaidCarry > 0
+            ? `Gaji bulanan + tunggakan staf dibayarkan: −${formatRupiah(settle.totalStaffDue)}.`
+            : `Gaji bulanan staf dibayarkan: −${formatRupiah(settle.totalStaffDue)}.`
+        );
+      } else if (settle.staffStrike) {
+        risk.staffStrikeUntilDay = this.state.day + ECONOMY_CONFIG.staff.strikeDaysOnUnpaid;
+        events.push(
+          `⚠️ Saldo tidak cukup bayar gaji staf (${formatRupiah(settle.totalStaffDue)})! Dicatat sebagai tunggakan & staf mogok kerja 1 hari. Bisa dilunasi kapan saja lewat HP.`
+        );
       }
 
       // Monthly Loan Interest (10% Bank / 20% Rentenir)
@@ -8956,6 +9020,8 @@ class JuraganKosGame {
         aLabel: 'Ikut Kerja Bakti & Traktir Gorengan (Rp 35.000)',
         aSub: 'Semua sampah halaman bersih +0,20★ Rating',
         onA: () => {
+          const sp = ensureStoryProgress(this.state);
+          sp.communityEventsDone = (sp.communityEventsDone ?? 0) + 1;
           if (this.state.money >= 35_000) {
             this.state.money -= 35_000;
             this.state.trashSpots.forEach((t) => {

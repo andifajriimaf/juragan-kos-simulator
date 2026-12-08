@@ -327,6 +327,7 @@ export interface StoryProgress {
   warungServedCount?: number;
   laundryServedCount?: number;
   passersbyGreetedCount?: number;
+  communityEventsDone?: number;
   waOpenedCount?: number;
   dailyActivityCount?: number;
   lastComplaintDay?: number;

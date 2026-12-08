@@ -855,15 +855,15 @@ function buildBeatMissions(level: number, objective: string): StoryMission[] {
   }
 
   const decorMatch = objective.match(/(\d+)\s+dekor/i);
-  if (decorMatch) {
-    const count = Number(decorMatch[1]);
+  const decorCount = decorMatch ? Number(decorMatch[1]) : lower.includes('dekor halaman') ? 1 : 0;
+  if (decorCount > 0) {
     const getDecor = (st: GameState) =>
       Object.values(st.yardDecor ?? {}).filter(Boolean).length + (st.customPlants?.length ?? 0);
     out.push({
       id: `l${level}_decor`,
-      label: `Pasang minimal ${count} dekor/tanaman halaman`,
-      progressText: (st) => `${Math.min(count, getDecor(st))}/${count}`,
-      isDone: (st) => getDecor(st) >= count,
+      label: `Pasang minimal ${decorCount} dekor/tanaman halaman`,
+      progressText: (st) => `${Math.min(decorCount, getDecor(st))}/${decorCount}`,
+      isDone: (st) => getDecor(st) >= decorCount,
     });
   }
 
@@ -988,36 +988,63 @@ function buildBeatMissions(level: number, objective: string): StoryMission[] {
     });
   }
 
-  const greetMatch = objective.match(/(?:sapa|selesaikan)\s+(\d+)\s+(?:warga|kegiatan warga)/i);
-  if (greetMatch) {
-    const count = Number(greetMatch[1]);
+  const communityMatch = objective.match(/selesaikan\s+(\d+)\s+kegiatan\s+warga/i);
+  if (communityMatch) {
+    const count = Number(communityMatch[1]);
+    const getCommunity = (st: GameState) => {
+      const sp = ensureStoryProgress(st);
+      return (sp.passersbyGreetedCount ?? 0) + (sp.communityEventsDone ?? 0);
+    };
     out.push({
-      id: `l${level}_greet`,
-      label: `Sapa/bantu total ${count} warga sekitar`,
-      progressText: (st) => `${Math.min(count, ensureStoryProgress(st).passersbyGreetedCount ?? 0)}/${count}`,
-      isDone: (st) => (ensureStoryProgress(st).passersbyGreetedCount ?? 0) >= count,
-    });
-  }
-
-  const tenantMatch = objective.match(/(?:minimal\s+|isi(?:\s+ulang)?\s+|pertahankan\s+|&\s*)(\d+)\s+(?:penghuni|kamar)/i);
-  if (tenantMatch) {
-    const count = Math.min(12, Number(tenantMatch[1]));
-    out.push({
-      id: `l${level}_tenants`,
-      label: `Pertahankan minimal ${count} penghuni aktif`,
-      progressText: (st) => `${Math.min(count, st.rooms.filter((r) => r.tenant !== null).length)}/${count}`,
-      isDone: (st) => st.rooms.filter((r) => r.tenant !== null).length >= count,
+      id: `l${level}_community`,
+      label: `Sapa warga / ikut kerja bakti total ${count}×`,
+      progressText: (st) => `${Math.min(count, getCommunity(st))}/${count}`,
+      isDone: (st) => getCommunity(st) >= count,
     });
   } else {
-    const prospectMatch = objective.match(/(?:sambut|layani)\s+(\d+)\s+calon penghuni/i);
-    if (prospectMatch) {
-      const count = Number(prospectMatch[1]);
+    const greetMatch = objective.match(/sapa\s+(\d+)\s+warga/i);
+    if (greetMatch) {
+      const count = Number(greetMatch[1]);
       out.push({
-        id: `l${level}_prospects`,
-        label: `Terima/layani total ${count} penghuni di kos`,
-        progressText: (st) => `${Math.min(count, st.tenantsServed)}/${count}`,
-        isDone: (st) => st.tenantsServed >= count,
+        id: `l${level}_greet`,
+        label: `Sapa/bantu total ${count} warga sekitar`,
+        progressText: (st) => `${Math.min(count, ensureStoryProgress(st).passersbyGreetedCount ?? 0)}/${count}`,
+        isDone: (st) => (ensureStoryProgress(st).passersbyGreetedCount ?? 0) >= count,
       });
+    }
+  }
+
+  const refillMatch = objective.match(/isi\s+ulang\s+(\d+)\s+kamar/i);
+  if (refillMatch) {
+    const extra = Number(refillMatch[1]);
+    const targetServed = 12 + extra;
+    out.push({
+      id: `l${level}_refill`,
+      label: `Isi ulang kamar (total ${targetServed} penghuni dilayani)`,
+      progressText: (st) => `${Math.min(targetServed, st.tenantsServed)}/${targetServed}`,
+      isDone: (st) => st.tenantsServed >= targetServed,
+    });
+  } else {
+    const tenantMatch = objective.match(/(?:minimal\s+|isi\s+|pertahankan\s+|&\s*)(\d+)\s+(?:penghuni|kamar)/i);
+    if (tenantMatch) {
+      const count = Math.min(12, Number(tenantMatch[1]));
+      out.push({
+        id: `l${level}_tenants`,
+        label: `Pertahankan minimal ${count} penghuni aktif`,
+        progressText: (st) => `${Math.min(count, st.rooms.filter((r) => r.tenant !== null).length)}/${count}`,
+        isDone: (st) => st.rooms.filter((r) => r.tenant !== null).length >= count,
+      });
+    } else {
+      const prospectMatch = objective.match(/(?:sambut|layani)\s+(\d+)\s+calon penghuni/i);
+      if (prospectMatch) {
+        const count = Number(prospectMatch[1]);
+        out.push({
+          id: `l${level}_prospects`,
+          label: `Terima/layani total ${count} penghuni di kos`,
+          progressText: (st) => `${Math.min(count, st.tenantsServed)}/${count}`,
+          isDone: (st) => st.tenantsServed >= count,
+        });
+      }
     }
   }
 
