@@ -470,9 +470,9 @@ export class PlayerControls {
         return this._desiredCam;
       }
       if (this.laundryCamView === 'machines') {
-        // Pulled back cleanly behind the open counter window so all 3 stacked Washer-Dryer towers fit comfortably without zooming in!
-        pos.set(16.55, 1.72, 2.55);
-        look.set(20.42, 1.08, 2.55);
+        // Positioned at the inner edge of the counter (clear of outside customers/umbrellas) with 58° interior FOV so all 3 Washer-Dryer towers fit cleanly!
+        pos.set(17.95, 1.56, 2.55);
+        look.set(20.42, 1.12, 2.55);
         return this._desiredCam;
       }
       // Free 360° orbit POV inside Laundry when player chooses 'Kamera Bebas'
@@ -794,6 +794,12 @@ export class PlayerControls {
       this.isoPitch = this.savedOutdoorPitch;
     }
     this.wasInsideLaundry = nowInLaundry;
+
+    const targetFov = nowInLaundry ? 58 : this.cameraMode === 'isometric' ? 35 : 58;
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 8);
+      this.camera.updateProjectionMatrix();
+    }
 
     const { pos, look } = this.computeDesiredCamera(state);
     this.smoothCamPos.lerp(pos, Math.min(1, dt * 8));
