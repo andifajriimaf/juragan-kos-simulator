@@ -270,13 +270,13 @@ class SoundEngine {
     if (!this.ctx || !this.rainGain || !this.rainFilter) return;
     const now = this.ctx.currentTime;
     const targetVol = this.isRaining
-      ? this.effectiveAmbienceVol(this.isIndoors ? 0.14 : 0.34)
+      ? this.effectiveAmbienceVol(this.isIndoors ? 0.075 : 0.18)
       : this.isSnowing
-      ? this.effectiveAmbienceVol(this.isIndoors ? 0.04 : 0.11)
+      ? this.effectiveAmbienceVol(this.isIndoors ? 0.03 : 0.08)
       : 0.0001;
     this.rainGain.gain.setTargetAtTime(Math.max(0.0001, targetVol), now, 0.35);
     this.rainFilter.frequency.setTargetAtTime(
-      this.isSnowing ? (this.isIndoors ? 260 : 420) : this.isIndoors ? 520 : 1250,
+      this.isSnowing ? (this.isIndoors ? 260 : 420) : this.isIndoors ? 480 : 980,
       now,
       0.3
     );
@@ -561,10 +561,10 @@ class SoundEngine {
   private playSoftThunder() {
     const pan = (Math.random() * 2 - 1) * 0.45;
     // Crisp 1–3 kHz upper crack audible on phone speakers, followed by warm deep rumble!
-    this.noiseBurst(0.11, 0.16, 'bandpass', 2100, 1.4, 0, false, 'ambience', pan);
-    this.noiseBurst(0.32, 0.14, 'bandpass', 950, 0.9, 0.06, false, 'ambience', pan);
-    this.noiseBurst(1.9, 0.24, 'lowpass', 180, 0.8, 0.1, false, 'ambience', pan);
-    this.tone(68, 1.4, 'sine', 0.06, 0.14, 38, false, 150, 'ambience', pan);
+    this.noiseBurst(0.11, 0.1, 'bandpass', 1900, 1.4, 0, false, 'ambience', pan);
+    this.noiseBurst(0.32, 0.09, 'bandpass', 900, 0.9, 0.06, false, 'ambience', pan);
+    this.noiseBurst(1.9, 0.16, 'lowpass', 180, 0.8, 0.1, false, 'ambience', pan);
+    this.tone(68, 1.4, 'sine', 0.045, 0.14, 38, false, 150, 'ambience', pan);
   }
 
   playFootstep(surface: FootstepSurface = 'tile') {
