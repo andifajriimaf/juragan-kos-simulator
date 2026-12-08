@@ -639,8 +639,6 @@ class QuaterniusCharacterManager {
     const bFootL = findBone('foot.L', 'LeftFoot', 'mixamorigLeftFoot', 'mixamorig:LeftFoot', 'mixamorig:LeftToeBase');
     const bFootR = findBone('foot.R', 'RightFoot', 'mixamorigRightFoot', 'mixamorig:RightFoot', 'mixamorig:RightToeBase');
     const bHead = findBone('head', 'Head', 'mixamorigHead', 'mixamorig:Head');
-    const bCharMotion = findBone('CharacterMotion');
-    const bLaptop = findBone('Laptop');
     // Bone naming differs between rigs: fall back to any left/right foot or toe bone.
     let footLBone = bFootL;
     let footRBone = bFootR;
@@ -776,20 +774,6 @@ class QuaterniusCharacterManager {
     const restArmRX = bArmR?.rotation.x ?? 0;
     const restForeLX = bForeL?.rotation.x ?? 0;
     const restForeRX = bForeR?.rotation.x ?? 0;
-    const isSmoothWalkRig = Boolean(
-      !actIdle &&
-        bCharMotion &&
-        bThighL?.name === 'LeftLeg' &&
-        bThighR?.name === 'RightLeg' &&
-        bShinL?.name === 'LeftLowerLeg' &&
-        bShinR?.name === 'RightLowerLeg'
-    );
-    const restThighLQ = bThighL ? bThighL.quaternion.clone() : null;
-    const restThighRQ = bThighR ? bThighR.quaternion.clone() : null;
-    const restShinLQ = bShinL ? bShinL.quaternion.clone() : null;
-    const restShinRQ = bShinR ? bShinR.quaternion.clone() : null;
-    const smoothLegQ = new THREE.Quaternion();
-    const smoothXAxis = new THREE.Vector3(1, 0, 0);
 
     let walking = false;
     let sitting = false;
@@ -901,8 +885,7 @@ class QuaterniusCharacterManager {
             const moved = Math.hypot(root.position.x - lastPosX, root.position.z - lastPosZ);
             const speed = moved / safeDt;
             if (speed > 0.12) {
-              const strideDivisor = isSmoothWalkRig ? 1.72 : 1.48;
-              const targetTs = Math.max(0.68, Math.min(1.55, speed / strideDivisor));
+              const targetTs = Math.max(0.72, Math.min(1.65, speed / 1.48));
               walkTimeScale += (targetTs - walkTimeScale) * Math.min(1, safeDt * 8);
               actWalk.setEffectiveTimeScale(walkTimeScale);
             }
@@ -915,35 +898,6 @@ class QuaterniusCharacterManager {
         }
         if (walking && !sitting) {
           mixer.update(safeDt);
-          // Replace the inverted high-knee marching leg tracks on walk-only smooth GLBs (e.g. gadis-hijab.glb)
-          // with a natural human stride: straight leg on forward heel strike, gentle knee bend only during swing.
-          if (isSmoothWalkRig && actWalk && clipWalk && clipWalk.duration > 0.05) {
-            const phaseL = (actWalk.time / clipWalk.duration) * Math.PI * 2;
-            const phaseR = phaseL + Math.PI;
-            const thighL = -Math.cos(phaseL) * 0.28;
-            const thighR = -Math.cos(phaseR) * 0.28;
-            const kneeL = Math.max(0, -Math.sin(phaseL)) * 0.28;
-            const kneeR = Math.max(0, -Math.sin(phaseR)) * 0.28;
-            if (bThighL && restThighLQ) {
-              bThighL.quaternion.copy(restThighLQ).multiply(smoothLegQ.setFromAxisAngle(smoothXAxis, thighL));
-            }
-            if (bThighR && restThighRQ) {
-              bThighR.quaternion.copy(restThighRQ).multiply(smoothLegQ.setFromAxisAngle(smoothXAxis, thighR));
-            }
-            if (bShinL && restShinLQ) {
-              bShinL.quaternion.copy(restShinLQ).multiply(smoothLegQ.setFromAxisAngle(smoothXAxis, kneeL));
-            }
-            if (bShinR && restShinRQ) {
-              bShinR.quaternion.copy(restShinRQ).multiply(smoothLegQ.setFromAxisAngle(smoothXAxis, kneeR));
-            }
-            if (bCharMotion) {
-              bCharMotion.rotation.y += Math.sin(phaseL) * 0.04;
-              bCharMotion.rotation.z += Math.cos(phaseL) * 0.018;
-            }
-            if (bLaptop) {
-              bLaptop.rotation.z += Math.sin(phaseL) * 0.025;
-            }
-          }
         } else if (actIdle || (gestureTimer > 0 && actSpecial)) {
           mixer.update(safeDt);
         }
