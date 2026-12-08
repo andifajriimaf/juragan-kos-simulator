@@ -4952,7 +4952,8 @@ class JuraganKosGame {
     if (this.dailySideStoryTopics.day !== this.state.day) {
       this.dailySideStoryTopics = { day: this.state.day, ids: new Set<string>() };
     }
-    const nextSideStory = alreadySocializedToday
+    const alreadyDidSideStoryToday = (t.lastSideStoryDay ?? -1) >= this.state.day;
+    const nextSideStory = alreadyDidSideStoryToday
       ? undefined
       : TENANT_SIDE_STORIES.find((s) => {
           if (spTenant.completedSideStories.includes(`${s.id}_${t.name}`)) return false;
