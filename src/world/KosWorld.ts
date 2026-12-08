@@ -2130,15 +2130,14 @@ export class KosWorld {
 
     this.dispenserGroup.visible = false;
     {
-      // Place dispenser clearly on the front veranda/teras outside the front wall (wall is at z=-3.55)
-      const dx = 5.45;
-      const dz = -3.08;
+      // Place dispenser group origin right on the dispenser on the front veranda/teras (so yellow ring & interaction sit on the dispenser, not at world 0,0,0!)
+      this.dispenserGroup.position.set(5.45, 0, -3.08);
       const bodyMat = this.mat(0xf8fafc, 0.32);
       const galonMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 });
-      this.addBox(0.36, 0.86, 0.36, dx, 0.56, dz, bodyMat, this.dispenserGroup);
-      this.addBox(0.28, 0.16, 0.04, dx, 0.76, dz + 0.17, this.mat(0x1e293b, 0.5), this.dispenserGroup);
+      this.addBox(0.36, 0.86, 0.36, 0, 0.56, 0, bodyMat, this.dispenserGroup);
+      this.addBox(0.28, 0.16, 0.04, 0, 0.76, 0.17, this.mat(0x1e293b, 0.5), this.dispenserGroup);
       const galon = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.44, 10), galonMat);
-      galon.position.set(dx, 1.21, dz);
+      galon.position.set(0, 1.21, 0);
       this.dispenserGroup.add(galon);
       tagInteractable(this.dispenserGroup, {
         id: 'dispenser_galon',
@@ -3191,9 +3190,10 @@ export class KosWorld {
 
     if (addColliders) {
       const reqB = block === 'B' ? true : undefined;
-      // Bedroom side-extension colliders
-      this.colliders.push({ minX: cx - 2.04, maxX: cx - 1.8, minZ: backZ - 0.15, maxZ: -7.4, floor, requireBlockB: reqB });
-      this.colliders.push({ minX: cx + 1.8, maxX: cx + 2.04, minZ: backZ - 0.15, maxZ: -7.4, floor, requireBlockB: reqB });
+      // Full-depth bedroom & bathroom side-wall colliders (Blok B needs up to -3.4 since only Blok A had global partition colliders!)
+      const sideMaxZ = block === 'B' ? -3.4 : -7.4;
+      this.colliders.push({ minX: cx - 2.04, maxX: cx - 1.8, minZ: backZ - 0.15, maxZ: sideMaxZ, floor, requireBlockB: reqB });
+      this.colliders.push({ minX: cx + 1.8, maxX: cx + 2.04, minZ: backZ - 0.15, maxZ: sideMaxZ, floor, requireBlockB: reqB });
       // Divider left & right of wide 1.04m bathroom doorway (cx - 0.16 .. cx + 0.88 is OPEN!)
       this.colliders.push({ minX: cx - 2.0, maxX: cx - 0.22, minZ: divZ - 0.1, maxZ: divZ + 0.1, floor, requireBlockB: reqB });
       this.colliders.push({ minX: cx + 0.92, maxX: cx + 2.0, minZ: divZ - 0.1, maxZ: divZ + 0.1, floor, requireBlockB: reqB });

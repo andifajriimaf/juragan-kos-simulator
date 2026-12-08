@@ -10849,10 +10849,11 @@ class JuraganKosGame {
             if (info.kind === 'banner_kos') {
               bias = -1.35; // Pasang Papan Kos always beats nearby bench/sit!
             } else if (info.kind === 'door') {
-              bias = -1.55; // Room door (Blok A & Blok B) always easy to grab from inside or outside doorway!
+              // Door wins cleanly when centered at the doorway or outside; yields when Juragan steps right up to the side switch
+              bias = -0.65;
             } else if (info.kind === 'lamp') {
               const rm = info.roomIndex !== undefined ? this.state.rooms[info.roomIndex] : undefined;
-              bias = rm?.lampBroken ? -0.95 : 1.35; // Broken lamp wins for quick repair; healthy switch always yields to door
+              bias = rm?.lampBroken ? -0.95 : -0.35; // Broken lamp wins for repair; healthy switch wins when standing right in front of it
             } else if (info.kind === 'garden_bench') {
               bias = 0.7; // Sitting never steals focus from banner, door, trash, or NPCs
             } else if (info.kind === 'placed_plant') {
@@ -10928,7 +10929,7 @@ class JuraganKosGame {
       if (worldPos) {
         const dx = worldPos.x - this.controls.playerPos.x;
         if (Math.abs(dx) > 1.85) return true;
-        const maxLampDist = isBroken ? 2.2 : 1.15;
+        const maxLampDist = isBroken ? 2.2 : 1.65;
         if (Math.hypot(dx, worldPos.z - this.controls.playerPos.z) > maxLampDist) return true;
       }
     }
