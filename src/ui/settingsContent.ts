@@ -131,67 +131,70 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
           </div>
 
           <div class="setting-inline-row">
-            <span class="setting-inline-lbl">Kesulitan</span>
-            <div class="setting-seg">
+            <span class="setting-inline-lbl">Kesulitan <span class="setting-lock-tag">Terkunci</span></span>
+            <div class="setting-seg setting-seg-locked">
               ${DIFFICULTY_ORDER.map((id) => {
                 const active = (input.difficulty ?? 'normal') === id;
-                return `<button id="btn-difficulty-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${DIFFICULTY_PRESETS[id].label}</button>`;
+                return `<button id="btn-difficulty-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}" disabled aria-disabled="true">${DIFFICULTY_PRESETS[id].label}</button>`;
               }).join('')}
             </div>
           </div>
-          <div class="setting-hint">${escapeHtml(DIFFICULTY_PRESETS[input.difficulty ?? 'normal'].desc)}</div>
+          <div class="setting-hint">${escapeHtml(DIFFICULTY_PRESETS[input.difficulty ?? 'normal'].desc)} Hanya bisa dipilih saat awal main baru.</div>
         </div>
       `;
   } else if (activeTab === 'save') {
     bodyHtml = `
-        <div class="shop-section-title">Panduan Bermain &amp; Laporan Bug</div>
-        <div class="btn-row" style="margin-bottom:10px;">
-          <button id="btn-open-help" class="btn-secondary">Panduan Main</button>
-          <button id="btn-replay-tour" class="btn-primary">Tur Panduan HUD (4 Langkah)</button>
-          <button id="btn-copy-error-log" class="btn-secondary">Salin Log Error (${input.errorLogCount ?? 0})</button>
+        <div class="setting-card">
+          <div class="setting-card-head">Panduan &amp; Laporan Bug</div>
+          <div class="setting-grid-3">
+            <button id="btn-open-help" class="btn-secondary">Panduan Main</button>
+            <button id="btn-replay-tour" class="btn-primary">Tur HUD</button>
+            <button id="btn-copy-error-log" class="btn-secondary">Log Error (${input.errorLogCount ?? 0})</button>
+          </div>
         </div>
 
-        <div class="shop-section-title">Backup &amp; Data Save</div>
-        <div class="btn-row" style="margin-bottom:6px;">
-          <button id="btn-download-save-json" class="btn-primary">Unduh File Save (.json)</button>
-          <button id="btn-upload-save-json" class="btn-secondary">Muat File (.json)</button>
-        </div>
-        <div class="btn-row" style="margin-bottom:10px;">
-          <button id="btn-export-save" class="btn-secondary">Salin Teks Save</button>
-          <button id="btn-import-save" class="btn-secondary">Tempel Teks Save</button>
-        </div>
-
-        <div class="shop-section-title">Slot Save Manual (3 Slot)</div>
-        <div class="btn-row" style="margin-bottom:10px;">
-          ${[1, 2, 3]
-            .map((i) => {
-              const slot = input.saveSlots?.[i - 1] ?? null;
-              const label = slot
-                ? `${slot.kosName} · Hari ${slot.day} · ★${slot.rating.toFixed(2)}`
-                : 'Kosong';
-              return `<button id="btn-slot-load-${i}" class="btn-secondary" style="text-align:left;flex-direction:column;align-items:flex-start;gap:2px;" ${slot ? '' : 'disabled'}>
-                <span style="font-weight:800;">Slot ${i}: ${escapeHtml(label)}</span>
-                <span style="font-size:10.5px;opacity:0.75;">Ketuk untuk memuat</span>
-              </button>`;
-            })
-            .join('')}
-        </div>
-        <div class="btn-row" style="margin-bottom:10px;">
-          ${[1, 2, 3]
-            .map((i) => `<button id="btn-slot-save-${i}" class="btn-primary">Simpan ke Slot ${i}</button>`)
-            .join('')}
+        <div class="setting-card">
+          <div class="setting-card-head">Backup &amp; Transfer Save</div>
+          <div class="setting-grid-2">
+            <button id="btn-download-save-json" class="btn-primary">Unduh File (.json)</button>
+            <button id="btn-upload-save-json" class="btn-secondary">Muat File (.json)</button>
+            <button id="btn-export-save" class="btn-secondary">Salin Teks Save</button>
+            <button id="btn-import-save" class="btn-secondary">Tempel Teks Save</button>
+          </div>
         </div>
 
-        <div class="shop-section-title">Cabang Baru (Prestige · Cabang #${input.branchCount})</div>
-        <div class="btn-row" style="margin-bottom:10px;">
-          <button id="btn-prestige-branch" class="${input.hasLandUpgrade && input.rating >= 4.8 ? 'btn-success' : 'btn-secondary'}">
-            ${input.hasLandUpgrade && input.rating >= 4.8 ? `Buka Cabang #${input.branchCount + 1} (+25% Sewa Permanen!)` : 'Buka Cabang Baru (Syarat: Blok B & Rating 4.8)'}
-          </button>
+        <div class="setting-card">
+          <div class="setting-card-head">Slot Save Manual (3 Slot)</div>
+          <div class="setting-slot-list">
+            ${[1, 2, 3]
+              .map((i) => {
+                const slot = input.saveSlots?.[i - 1] ?? null;
+                const label = slot
+                  ? `${slot.kosName} · Hari ${slot.day} · ★${slot.rating.toFixed(2)}`
+                  : 'Kosong';
+                return `<div class="setting-slot-row">
+                  <div class="setting-slot-info">
+                    <span class="setting-slot-title">Slot ${i}</span>
+                    <span class="setting-slot-meta">${escapeHtml(label)}</span>
+                  </div>
+                  <div class="setting-slot-actions">
+                    <button id="btn-slot-load-${i}" class="btn-secondary" ${slot ? '' : 'disabled'}>Muat</button>
+                    <button id="btn-slot-save-${i}" class="btn-primary">Simpan</button>
+                  </div>
+                </div>`;
+              })
+              .join('')}
+          </div>
         </div>
 
-        <div class="shop-section-title">Zona Bahaya</div>
-        <div class="btn-row">
-          <button id="btn-reset-in-menu" class="btn-danger">Reset Game ke Hari 1</button>
+        <div class="setting-card">
+          <div class="setting-card-head">Cabang Baru (Cabang #${input.branchCount}) &amp; Reset</div>
+          <div class="setting-grid-2">
+            <button id="btn-prestige-branch" class="${input.hasLandUpgrade && input.rating >= 4.8 ? 'btn-success' : 'btn-secondary'}">
+              ${input.hasLandUpgrade && input.rating >= 4.8 ? `Buka Cabang #${input.branchCount + 1} (+25% Sewa!)` : 'Cabang Baru (Blok B & ★4.8)'}
+            </button>
+            <button id="btn-reset-in-menu" class="btn-danger">Reset Game ke Hari 1</button>
+          </div>
         </div>
       `;
   } else {

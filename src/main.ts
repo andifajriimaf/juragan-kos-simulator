@@ -5063,19 +5063,6 @@ class JuraganKosGame {
       });
     }
 
-    for (const id of DIFFICULTY_ORDER) {
-      document.getElementById(`btn-difficulty-${id}`)?.addEventListener('click', () => {
-        sfx.playClick();
-        const preset = setDifficulty(this.state, id);
-        saveDifficultyPreference(id, localStorage);
-        this.toast(
-          `Kesulitan: ${preset.label}. Pengali tagihan & risiko telat langsung berlaku; modal/rating awal untuk main baru.`
-        );
-        this.save();
-        this.openSettingsModal('kos');
-      });
-    }
-
     for (const i of [1, 2, 3]) {
       document.getElementById(`btn-slot-save-${i}`)?.addEventListener('click', () => {
         sfx.playCash();

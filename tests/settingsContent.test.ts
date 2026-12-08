@@ -75,12 +75,12 @@ test('text speed chips mark the active preset', () => {
   assert.match(slow, /id="btn-text-speed-lambat" class="btn-primary"/);
 });
 
-test('difficulty chips mark the active preset and describe it', () => {
+test('difficulty chips mark the active preset and stay locked mid-game', () => {
   const normal = renderSettingsModalHtml(input({ activeTab: 'kos' }));
-  assert.match(normal, /id="btn-difficulty-normal" class="btn-primary"/);
+  assert.match(normal, /id="btn-difficulty-normal" class="btn-primary" disabled/);
   assert.match(normal, /Keseimbangan standar game/);
 
   const ketat = renderSettingsModalHtml(input({ activeTab: 'kos', difficulty: 'ketat' }));
-  assert.match(ketat, /id="btn-difficulty-ketat" class="btn-primary"/);
+  assert.match(ketat, /id="btn-difficulty-ketat" class="btn-primary" disabled/);
   assert.match(ketat, /Modal tipis, tagihan lebih besar/);
 });
