@@ -786,7 +786,9 @@ class QuaterniusCharacterManager {
     );
     const restThighLQ = bThighL ? bThighL.quaternion.clone() : null;
     const restThighRQ = bThighR ? bThighR.quaternion.clone() : null;
-    const smoothKneeQ = new THREE.Quaternion();
+    const restShinLQ = bShinL ? bShinL.quaternion.clone() : null;
+    const restShinRQ = bShinR ? bShinR.quaternion.clone() : null;
+    const smoothLegQ = new THREE.Quaternion();
     const smoothXAxis = new THREE.Vector3(1, 0, 0);
 
     let walking = false;
@@ -913,29 +915,33 @@ class QuaterniusCharacterManager {
         }
         if (walking && !sitting) {
           mixer.update(safeDt);
-          // Soften stiff goose-step/marching walk on walk-only smooth GLBs (e.g. gadis-hijab.glb):
-          // dampen exaggerated straight-leg kick, add natural swing knee flexion, and add relaxed hip/torso sway.
+          // Replace the inverted high-knee marching leg tracks on walk-only smooth GLBs (e.g. gadis-hijab.glb)
+          // with a natural human stride: straight leg on forward heel strike, gentle knee bend only during swing.
           if (isSmoothWalkRig && actWalk && clipWalk && clipWalk.duration > 0.05) {
-            const phase = (actWalk.time / clipWalk.duration) * Math.PI * 2;
-            const thighDampen = bLaptop ? 0.34 : 0.22;
-            if (bThighL && restThighLQ) bThighL.quaternion.slerp(restThighLQ, thighDampen);
-            if (bThighR && restThighRQ) bThighR.quaternion.slerp(restThighRQ, thighDampen);
-            const extraKneeL = 0.08 + Math.max(0, -Math.sin(phase)) * 0.28;
-            const extraKneeR = 0.08 + Math.max(0, Math.sin(phase)) * 0.28;
-            if (bShinL) {
-              smoothKneeQ.setFromAxisAngle(smoothXAxis, extraKneeL);
-              bShinL.quaternion.multiply(smoothKneeQ);
+            const phaseL = (actWalk.time / clipWalk.duration) * Math.PI * 2;
+            const phaseR = phaseL + Math.PI;
+            const thighL = -Math.cos(phaseL) * 0.28;
+            const thighR = -Math.cos(phaseR) * 0.28;
+            const kneeL = Math.max(0, -Math.sin(phaseL)) * 0.28;
+            const kneeR = Math.max(0, -Math.sin(phaseR)) * 0.28;
+            if (bThighL && restThighLQ) {
+              bThighL.quaternion.copy(restThighLQ).multiply(smoothLegQ.setFromAxisAngle(smoothXAxis, thighL));
             }
-            if (bShinR) {
-              smoothKneeQ.setFromAxisAngle(smoothXAxis, extraKneeR);
-              bShinR.quaternion.multiply(smoothKneeQ);
+            if (bThighR && restThighRQ) {
+              bThighR.quaternion.copy(restThighRQ).multiply(smoothLegQ.setFromAxisAngle(smoothXAxis, thighR));
+            }
+            if (bShinL && restShinLQ) {
+              bShinL.quaternion.copy(restShinLQ).multiply(smoothLegQ.setFromAxisAngle(smoothXAxis, kneeL));
+            }
+            if (bShinR && restShinRQ) {
+              bShinR.quaternion.copy(restShinRQ).multiply(smoothLegQ.setFromAxisAngle(smoothXAxis, kneeR));
             }
             if (bCharMotion) {
-              bCharMotion.rotation.y += Math.sin(phase) * 0.05;
-              bCharMotion.rotation.z += Math.cos(phase) * 0.022;
+              bCharMotion.rotation.y += Math.sin(phaseL) * 0.04;
+              bCharMotion.rotation.z += Math.cos(phaseL) * 0.018;
             }
             if (bLaptop) {
-              bLaptop.rotation.z += Math.sin(phase) * 0.032;
+              bLaptop.rotation.z += Math.sin(phaseL) * 0.025;
             }
           }
         } else if (actIdle || (gestureTimer > 0 && actSpecial)) {
