@@ -560,8 +560,18 @@ export class KosWorld {
       this.interactRing.visible = false;
       return;
     }
-    // Snap cleanly to the floor level of the target (Lt.1 = 0.04, Lt.2 = 3.24)
-    const floorY = worldPos.y > 2.6 ? 3.24 : 0.04;
+    // Snap cleanly above the actual floor slab at (x, z, y) so the ring is never buried
+    // underneath raised veranda tiles, room slabs, Blok B marble porch, or sidewalks.
+    let floorY = 0.045;
+    if (worldPos.y > 2.6) {
+      floorY = 3.26;
+    } else if (worldPos.z < -1.0 && worldPos.x > 9.8 && worldPos.x < 23.0) {
+      floorY = 0.24;
+    } else if (worldPos.z < -1.0 && worldPos.x >= -6.7 && worldPos.x <= 6.7) {
+      floorY = worldPos.z < -3.5 ? 0.185 : 0.165;
+    } else if ((worldPos.z >= 6.0 && worldPos.z <= 8.3) || (worldPos.z >= 15.1 && worldPos.z <= 17.9)) {
+      floorY = 0.145;
+    }
     this.interactRing.position.set(worldPos.x, floorY, worldPos.z);
     this.interactRing.visible = true;
   }
@@ -5245,7 +5255,15 @@ export class KosWorld {
       activeIds.add(spot.id);
       if (!this.trashMeshes.has(spot.id)) {
         const tg = new THREE.Group();
-        tg.position.set(spot.x, spot.roomIndex !== null ? 0.17 : 0.04, spot.z);
+        const trashY =
+          spot.roomIndex !== null
+            ? 0.17
+            : spot.z < -1.0 && spot.x > 9.8
+              ? 0.215
+              : spot.z < -1.0 && spot.x >= -6.6 && spot.x <= 6.6
+                ? 0.145
+                : 0.04;
+        tg.position.set(spot.x, trashY, spot.z);
         const bag = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), this.mat(0x475569));
         bag.scale.set(1, 0.85, 1);
         bag.position.set(0, 0.18, 0);
