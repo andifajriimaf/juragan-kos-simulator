@@ -1024,6 +1024,31 @@ body.auto-landscape-rotated .title-btn-reset {
   border-bottom: 2px solid #d4a373;
 }
 
+.modal-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.modal-back-btn {
+  background: rgba(254, 243, 199, 0.16);
+  color: #fef3c7;
+  border: 1.5px solid rgba(254, 215, 170, 0.45);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, transform 0.12s ease;
+}
+
+.modal-back-btn:hover {
+  background: rgba(254, 243, 199, 0.28);
+  transform: translateX(-1px);
+}
+
 .modal-header h2 {
   font-size: 16.5px;
   color: #fef3c7;

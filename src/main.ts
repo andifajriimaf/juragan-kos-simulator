@@ -143,6 +143,7 @@ class JuraganKosGame {
 
   private currentTarget: InteractableInfo | null = null;
   private modalOpen = false;
+  private modalBackToPause = false;
   private lastFocusedBeforeModal: HTMLElement | null = null;
   private pakRtIntroLocked = false;
   private isSleepingWalk = false;
@@ -181,6 +182,7 @@ class JuraganKosGame {
   private elModalBackdrop = document.getElementById('modal-backdrop')!;
   private elModalTitle = document.getElementById('modal-title')!;
   private elModalBody = document.getElementById('modal-body')!;
+  private elModalBack = document.getElementById('modal-back');
   private elToastContainer = document.getElementById('toast-container')!;
   private elStartOverlay = document.getElementById('start-overlay')!;
   private elPauseOverlay = document.getElementById('pause-overlay')!;
@@ -1920,12 +1922,19 @@ class JuraganKosGame {
     document.getElementById('btn-pause-guide')?.addEventListener('click', () => {
       sfx.playClick();
       this.closePauseMenu();
+      this.modalBackToPause = true;
       this.openHelpModal();
     });
     document.getElementById('btn-pause-settings')?.addEventListener('click', () => {
       sfx.playClick();
       this.closePauseMenu();
+      this.modalBackToPause = true;
       this.openSettingsModal();
+    });
+    this.elModalBack?.addEventListener('click', () => {
+      sfx.playClick();
+      this.closeModal();
+      this.openPauseMenu();
     });
     document.getElementById('btn-pause-mainmenu')?.addEventListener('click', () => {
       sfx.playClick();
@@ -2734,6 +2743,7 @@ class JuraganKosGame {
     this.controls.releasePointerLock();
     this.elModalTitle.textContent = title;
     this.elModalBody.innerHTML = html;
+    this.elModalBack?.classList.toggle('hidden', !this.modalBackToPause);
     this.elModalBackdrop.classList.remove('hidden');
     const closeBtn = document.getElementById('modal-close');
     if (closeBtn instanceof HTMLElement) closeBtn.focus({ preventScroll: true });
@@ -2742,6 +2752,8 @@ class JuraganKosGame {
   private closeModal() {
     this.dialogue.close(true);
     this.modalOpen = false;
+    this.modalBackToPause = false;
+    this.elModalBack?.classList.add('hidden');
     this.laundryPanelOpen = false;
     this.world.setTalkingStreetNpc(null);
     this.world.setTalkingTenantRoom(null);
