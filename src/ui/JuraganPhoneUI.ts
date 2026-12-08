@@ -69,7 +69,7 @@ function staffSalaryPanel(id: StaffId, st: GameState): string {
       : '';
   return `
     <div class="cal-detail-desc" style="margin-top:4px;">
-      Gaji: <b>${formatRp(salary)}</b>/bln · Moral: <b style="color:${moraleColor};">${morale}% (${moraleLabel})</b>
+      Gaji: <b>${formatRp(salary)}</b>/10 hari · Moral: <b style="color:${moraleColor};">${morale}% (${moraleLabel})</b>
       ${!cd.allowed ? `<br/><span style="color:#b45309;font-size:10.5px;">Negosiasi berikutnya dalam ${cd.daysLeft} hari</span>` : ''}
     </div>
     ${arrearsHtml}
@@ -1324,8 +1324,8 @@ export class JuraganPhoneUI {
           </div>
           <div class="bill-card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-              <strong style="font-size:12px;color:#0f172a;">⚡ Estimasi Tagihan Tgl 1</strong>
-              <span style="font-size:12px;font-weight:800;color:#1d4ed8;">${formatRp(estMonthlyTotal)}/bln</span>
+              <strong style="font-size:12px;color:#0f172a;">⚡ Estimasi Tagihan (10 Hari)</strong>
+              <span style="font-size:12px;font-weight:800;color:#1d4ed8;">${formatRp(estMonthlyTotal)}/10 hari</span>
             </div>
             <div class="cal-detail-desc" style="line-height:1.55;">
               Listrik (${acCount} AC, ${fanCount} Kipas): <b>${formatRp(estElec)}</b> · Air: <b>${formatRp(estWater)}</b><br/>

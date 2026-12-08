@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { areAllTenantsHappy, isMonthlyBillDay, nextHappyStreak, settleMonthlyCharges } from '../src/game/dayTick.ts';
 import { computeMonthlyBills } from '../src/economyConfig.ts';
 
-test('tanggal 1 dihitung dari siklus 30 hari, hari pertama tidak dihitung', () => {
+test('hari tagihan dihitung dari siklus 10 hari, hari pertama tidak dihitung', () => {
   assert.equal(isMonthlyBillDay(1), false);
   assert.equal(isMonthlyBillDay(2), false);
   assert.equal(isMonthlyBillDay(11), true);

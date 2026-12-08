@@ -5,7 +5,7 @@
  */
 
 export const ECONOMY_CONFIG = {
-  /** Tagihan bulanan otomatis setiap tanggal 1 (day % 30 === 1, mulai bulan ke-2 / hari > 1) */
+  /** Tagihan rutin otomatis tiap siklus 10 hari (hari ke-11, 21, 31, dst; mulai hari ke-2) */
   monthlyBills: {
     baseElectricity: 150_000,
     perAcElectricity: 75_000,
@@ -19,7 +19,7 @@ export const ECONOMY_CONFIG = {
     dailyMinorOpCost: 15_000,
   },
 
-  /** Gaji staf bulanan (dipotong otomatis tiap tanggal 1). Jika saldo kurang -> mogok 1 hari */
+  /** Gaji staf per siklus 10 hari (dipotong bersama tagihan rutin). Jika saldo kurang -> mogok 1 hari */
   staff: {
     kangUjangMonthlySalary: 450_000,
     mbakRiniMonthlySalary: 500_000,

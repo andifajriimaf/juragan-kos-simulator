@@ -6870,16 +6870,16 @@ class JuraganKosGame {
       );
     } else if (result.reason === 'naik') {
       sfx.playCash();
-      this.toast(`${label} senang! Gaji naik jadi ${formatRupiah(result.salary)}/bln. Moral ${morale}%.`);
+      this.toast(`${label} senang! Gaji naik jadi ${formatRupiah(result.salary)}/10 hari. Moral ${morale}%.`);
     } else if (result.reason === 'turun') {
       sfx.playClick();
       this.toast(
-        `${label} menerima gaji ${formatRupiah(result.salary)}/bln, tapi moral turun jadi ${morale}%. Hati-hati mogok kerja.`,
+        `${label} menerima gaji ${formatRupiah(result.salary)}/10 hari, tapi moral turun jadi ${morale}%. Hati-hati mogok kerja.`,
         'warn'
       );
     } else {
       sfx.playClick();
-      this.toast(`${label} tetap digaji ${formatRupiah(result.salary)}/bln. Moral ${morale}%.`);
+      this.toast(`${label} tetap digaji ${formatRupiah(result.salary)}/10 hari. Moral ${morale}%.`);
     }
     this.syncAndSave();
     this.phone.refresh(this.state);
@@ -8594,7 +8594,7 @@ class JuraganKosGame {
       );
     }
 
-    // Monthly Bills on Tgl 1 (day % 30 === 1, starting Month 2+)!
+    // Tagihan & gaji rutin tiap siklus 10 hari (hari ke-11, 21, 31, dst; Mode Tes dilewati)!
     let monthlyBillTotal = 0;
     let monthlyBillSummaryHtml = '';
     if (isMonthlyBillDay(this.state.day) && !this.state.testMode) {
@@ -8629,25 +8629,25 @@ class JuraganKosGame {
       this.state.money = settle.money;
       risk.unpaidStaffSalary = settle.unpaidStaffSalary;
       this.logBankTx(
-        `Tagihan Bulanan Tgl 1 (Listrik ${formatRupiah(elecBill)}, Air ${formatRupiah(waterBill)}, RT ${formatRupiah(rtBill)}${pbbBill > 0 ? `, PBB ${formatRupiah(pbbBill)}` : ''})`,
+        `Tagihan Rutin 10 Hari (Listrik ${formatRupiah(elecBill)}, Air ${formatRupiah(waterBill)}, RT ${formatRupiah(rtBill)}${pbbBill > 0 ? `, PBB ${formatRupiah(pbbBill)}` : ''})`,
         -monthlyBillTotal,
         'lainnya'
       );
-      monthlyBillSummaryHtml = `<div class="ds-bill-note" style="background:#fef2f2;border-color:#fca5a5;color:#991b1b;">⚡ <b>Tagihan Tgl 1:</b> Listrik ${formatRupiah(elecBill)} · Air ${formatRupiah(waterBill)} · RT ${formatRupiah(rtBill)}${pbbBill > 0 ? ` · PBB ${formatRupiah(pbbBill)}` : ''} = <b>−${formatRupiah(monthlyBillTotal)}</b></div>`;
-      events.push(`Tagihan Bulanan Tgl 1 terpotong otomatis: −${formatRupiah(monthlyBillTotal)}.`);
+      monthlyBillSummaryHtml = `<div class="ds-bill-note" style="background:#fef2f2;border-color:#fca5a5;color:#991b1b;">⚡ <b>Tagihan 10 Hari:</b> Listrik ${formatRupiah(elecBill)} · Air ${formatRupiah(waterBill)} · RT ${formatRupiah(rtBill)}${pbbBill > 0 ? ` · PBB ${formatRupiah(pbbBill)}` : ''} = <b>−${formatRupiah(monthlyBillTotal)}</b></div>`;
+      events.push(`Tagihan rutin 10 hari terpotong otomatis: −${formatRupiah(monthlyBillTotal)}.`);
 
       if (settle.staffPaid) {
         this.logBankTx(
           unpaidCarry > 0
-            ? 'Gaji Bulanan + Tunggakan Staf (Kang Ujang / Mbak Rini)'
-            : 'Gaji Bulanan Staf (Kang Ujang / Mbak Rini)',
+            ? 'Gaji Staf 10 Hari + Tunggakan (Kang Ujang / Mbak Rini)'
+            : 'Gaji Staf 10 Hari (Kang Ujang / Mbak Rini)',
           -settle.totalStaffDue,
           'lainnya'
         );
         events.push(
           unpaidCarry > 0
-            ? `Gaji bulanan + tunggakan staf dibayarkan: −${formatRupiah(settle.totalStaffDue)}.`
-            : `Gaji bulanan staf dibayarkan: −${formatRupiah(settle.totalStaffDue)}.`
+            ? `Gaji staf + tunggakan dibayarkan: −${formatRupiah(settle.totalStaffDue)}.`
+            : `Gaji staf dibayarkan: −${formatRupiah(settle.totalStaffDue)}.`
         );
       } else if (settle.staffStrike) {
         risk.staffStrikeUntilDay = this.state.day + ECONOMY_CONFIG.staff.strikeDaysOnUnpaid;
@@ -8656,11 +8656,11 @@ class JuraganKosGame {
         );
       }
 
-      // Monthly Loan Interest (10% Bank / 20% Rentenir)
+      // Bunga pinjaman per siklus (10% Bank / 20% Rentenir)
       if (settle.interest > 0) {
         risk.loanBalance = settle.loanBalance;
         events.push(
-          `🏦 Bunga pinjaman bulanan (${Math.round((risk.loanInterestRate || ECONOMY_CONFIG.debt.bankMonthlyInterestRate) * 100)}%): utang naik +${formatRupiah(settle.interest)} → Total ${formatRupiah(risk.loanBalance)}.`
+          `🏦 Bunga pinjaman per siklus (${Math.round((risk.loanInterestRate || ECONOMY_CONFIG.debt.bankMonthlyInterestRate) * 100)}%): utang naik +${formatRupiah(settle.interest)} → Total ${formatRupiah(risk.loanBalance)}.`
         );
       }
     }

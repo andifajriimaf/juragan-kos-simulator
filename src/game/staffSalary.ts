@@ -1,6 +1,6 @@
 // Negosiasi gaji staf (Kang Ujang & Mbak Rini).
-// Gaji bulanan bisa dinaikkan (moral naik → bonus rating harian) atau
-// diturunkan (hemat kas, tapi staf bisa menolak dan mogok kerja).
+// Gaji dipotong tiap siklus tagihan 10 hari dan bisa dinaikkan (moral naik →
+// bonus rating harian) atau diturunkan (hemat kas, tapi staf bisa menolak & mogok).
 // Bebas dependency DOM/THREE supaya bisa diuji dengan state tiruan.
 
 import { ECONOMY_CONFIG } from '../economyConfig.ts';
