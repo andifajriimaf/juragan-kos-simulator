@@ -857,7 +857,7 @@ class QuaterniusCharacterManager {
           canopy.position.y = 0.36;
           umbrellaGroup.add(canopy);
           umbrellaGroup.position.set(-0.18, 0.98, 0.16);
-          umbrellaGroup.rotation.set(-0.14, 0, 0.12);
+          umbrellaGroup.rotation.set(-0.14, 0, 0.16);
           root.add(umbrellaGroup);
         }
         if (umbrellaGroup) {
@@ -1008,7 +1008,7 @@ class QuaterniusCharacterManager {
           bHandR.updateWorldMatrix(true, false);
           bHandR.getWorldPosition(_vA);
           root.worldToLocal(_vA);
-          umbrellaGroup.position.set(_vA.x - 0.01, _vA.y + 0.05, _vA.z + 0.06);
+          umbrellaGroup.position.set(_vA.x + 0.025, _vA.y + 0.05, _vA.z + 0.045);
         }
       },
     };

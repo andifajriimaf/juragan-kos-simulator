@@ -7092,34 +7092,68 @@ class JuraganKosGame {
 
   private refreshTenantActivities() {
     const h = this.state.timeOfDay;
+    const day = this.state.day;
     let benchCount = 0;
     const maxBenchSitters = this.state.upgrades.kolam_mewah ? 3 : 2;
     let chattingCount = 0;
     let shoppingCount = 0;
     let changed = false;
+    // Deterministic per-day, per-tenant pseudo-random in [0, 1) so tenants have varied schedules
+    // (sometimes overlapping, usually staggered) without flipping every frame.
+    const tenantRand = (seed: number) => {
+      const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+      return x - Math.floor(x);
+    };
     this.state.rooms.forEach((room, idx) => {
       const t = room.tenant;
       if (!t) return;
       const prev = t.activity || 'in_room';
+      let nameHash = 0;
+      for (let i = 0; i < t.name.length; i++) nameHash = (nameHash * 31 + t.name.charCodeAt(i)) | 0;
+      const baseSeed = day * 97 + idx * 31 + (Math.abs(nameHash) % 53);
+
+      // Each tenant wakes up & goes to sleep at slightly different times (no synchronized marching!)
+      const wakeHour = 6.15 + tenantRand(baseSeed + 1) * 2.1; // 06:09 .. 08:21
+      const sleepHour = 21.15 + tenantRand(baseSeed + 2) * 0.45; // 21:09 .. 21:36
+      const phaseOffset = tenantRand(baseSeed + 3) * 1.8; // Staggered slot transitions per tenant
+      const slot = Math.floor((h + phaseOffset) / 2.4);
+      const roll = tenantRand(baseSeed + slot * 19 + 7);
+      const isNearBedtime = h >= 20.25; // Mendekati jam tidur: jangan keluar kamar lagi!
+
       let next: TenantActivity = prev;
-      if (h >= 21.5 || h < 6) {
+      if (h >= sleepHour || h < wakeHour) {
         next = 'sleeping';
-      } else if (h >= 9 && h < 14 && idx % 4 === 3) {
-        // Pergi keluar kos (kuliah / kerja / main)
+      } else if (isNearBedtime) {
+        // Kalau sudah di dalam kamar / tidur menjelang malam, tetap di dalam (jangan baru keluar lalu langsung masuk!)
+        if (prev === 'in_room' || prev === 'sleeping') {
+          next = 'in_room';
+        } else if (prev === 'out') {
+          next = 'in_room';
+        } else {
+          // Yang sudah terlanjur nongkrong di luar tetap santai sampai jam tidurnya tiba
+          next = prev;
+        }
+      } else if (h >= 8.5 + tenantRand(baseSeed + 4) * 1.5 && h < 13.5 + tenantRand(baseSeed + 5) * 1.5 && tenantRand(baseSeed + 6) < 0.24) {
+        // Sebagian penghuni pergi kuliah / kerja / main dengan jam berangkat & pulang berbeda-beda
         next = 'out';
-      } else if (shoppingCount < 2 && this.state.upgrades.lahan_baru && this.state.sideBusiness === 'warung' && idx % 4 === 2) {
+      } else if (
+        shoppingCount < 2 &&
+        this.state.upgrades.lahan_baru &&
+        this.state.sideBusiness === 'warung' &&
+        roll < 0.22
+      ) {
         // Makan / jajan di Warung sebelah (khusus saat usahanya Warung, bukan Laundry!)
         next = 'shopping_kios';
         shoppingCount++;
-      } else if (benchCount < maxBenchSitters && (idx % 3 === 0 || h >= 16.0)) {
+      } else if (benchCount < maxBenchSitters && roll < (h >= 16.0 ? 0.56 : 0.42)) {
         // Duduk santai di kursi taman & sesekali jalan-jalan di halaman
         next = 'garden_bench';
         benchCount++;
-      } else if (chattingCount < (h >= 16.5 ? 3 : 2) && (idx % 3 === 1 || h >= 16.5)) {
+      } else if (chattingCount < (h >= 16.5 ? 3 : 2) && roll < (h >= 16.5 ? 0.82 : 0.68)) {
         // Jalan-jalan & ngobrol santai di halaman kos (bisa mampir duduk di kursi juga)
         next = 'chatting_yard';
         chattingCount++;
-      } else if (h >= 13 && h < 16 && idx % 3 === 0) {
+      } else if (h >= 13.0 && h < 15.8 && roll > 0.84) {
         // Tidur siang di kamar (pintu tertutup, harus ketok dulu!)
         next = 'sleeping';
       } else {
