@@ -80,59 +80,64 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
       `;
   } else if (activeTab === 'kos') {
     bodyHtml = `
-        <div class="shop-section-title">Identitas Kos &amp; Karakter</div>
-        <div class="setting-row" style="margin-bottom:8px;">
-          <div class="setting-top"><span>Nama Kos (Papan Depan &amp; Fasad)</span></div>
-          <div style="display:flex; gap:8px; margin-top:6px;">
-            <input id="inp-kos-name" type="text" maxlength="18" value="${escapeHtml(input.kosName)}" style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid #d6d3d1; font-weight:600;" />
+        <div class="setting-card">
+          <div class="setting-card-head">Identitas Kos &amp; Juragan</div>
+          <div class="setting-name-row">
+            <input id="inp-kos-name" type="text" maxlength="18" value="${escapeHtml(input.kosName)}" placeholder="Nama kos..." />
             <button id="btn-save-kos-name" class="btn-primary">Simpan</button>
+            <button id="btn-edit-char" class="btn-secondary">Ubah Karakter</button>
           </div>
         </div>
-        <div class="btn-row" style="margin-bottom:10px;">
-          <button id="btn-edit-char" class="btn-primary">Ubah Karakter Juragan</button>
+
+        <div class="setting-card">
+          <div class="setting-card-head">Kamera, Grafis &amp; Cuaca</div>
+          <div class="setting-grid-2">
+            <button id="btn-set-cam" class="btn-secondary">
+              Kamera: ${input.cameraMode === 'isometric' ? 'Diorama Isometrik' : 'Third-Person Dekat'}
+            </button>
+            <button id="btn-toggle-gfx" class="${input.graphicsLite ? 'btn-primary' : 'btn-secondary'}">
+              Grafis: ${input.graphicsLite ? 'Ringan (Hemat HP)' : 'Standar (Penuh)'}
+            </button>
+            <button id="btn-toggle-weather" class="${input.weather === 'rain' || input.weather === 'snow' ? 'btn-primary' : 'btn-secondary'}">
+              Cuaca: ${input.weather === 'rain' ? 'Hujan Deras' : input.weather === 'snow' ? 'Musim Salju' : 'Cerah'}
+            </button>
+            <button id="btn-photo-mode" class="btn-secondary">Mode Foto Estetik</button>
+          </div>
         </div>
 
-        <div class="shop-section-title">Tampilan Kamera, Grafis &amp; Cuaca</div>
-        <div class="btn-row">
-          <button id="btn-set-cam" class="btn-secondary">
-            Kamera: ${input.cameraMode === 'isometric' ? 'Diorama Isometrik' : 'Third-Person Dekat'}
-          </button>
-          <button id="btn-toggle-gfx" class="${input.graphicsLite ? 'btn-primary' : 'btn-secondary'}">
-            Grafis: ${input.graphicsLite ? 'Ringan (Hemat HP/Android)' : 'Standar (Penuh)'}
-          </button>
-        </div>
-        <div class="btn-row" style="margin-top:8px;">
-          <button id="btn-toggle-weather" class="${input.weather === 'rain' || input.weather === 'snow' ? 'btn-primary' : 'btn-secondary'}">
-            Cuaca: ${input.weather === 'rain' ? 'Hujan Deras (Ganti Salju)' : input.weather === 'snow' ? 'Musim Salju (Ganti Cerah)' : 'Cerah (Tes Hujan/Salju)'}
-          </button>
-          <button id="btn-photo-mode" class="btn-secondary">Mode Foto Estetik</button>
-        </div>
+        <div class="setting-card">
+          <div class="setting-card-head">Teks &amp; Kesulitan</div>
 
-        <div class="shop-section-title">Kecepatan Teks Dialog</div>
-        <div class="btn-row" style="margin-bottom:10px;">
-          ${TEXT_SPEED_ORDER.map((id) => {
-            const active = (input.textSpeed ?? 'cepat') === id;
-            return `<button id="btn-text-speed-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${TEXT_SPEEDS[id].label}</button>`;
-          }).join('')}
-        </div>
+          <div class="setting-inline-row">
+            <span class="setting-inline-lbl">Kecepatan Teks</span>
+            <div class="setting-seg">
+              ${TEXT_SPEED_ORDER.map((id) => {
+                const active = (input.textSpeed ?? 'cepat') === id;
+                return `<button id="btn-text-speed-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${TEXT_SPEEDS[id].label}</button>`;
+              }).join('')}
+            </div>
+          </div>
 
-        <div class="shop-section-title">Ukuran Teks (Aksesibilitas)</div>
-        <div class="btn-row" style="margin-bottom:10px;">
-          ${TEXT_SCALE_ORDER.map((id) => {
-            const active = (input.textScale ?? 'normal') === id;
-            return `<button id="btn-text-scale-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${TEXT_SCALES[id].label}</button>`;
-          }).join('')}
-        </div>
+          <div class="setting-inline-row">
+            <span class="setting-inline-lbl">Ukuran Teks</span>
+            <div class="setting-seg">
+              ${TEXT_SCALE_ORDER.map((id) => {
+                const active = (input.textScale ?? 'normal') === id;
+                return `<button id="btn-text-scale-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${TEXT_SCALES[id].label}</button>`;
+              }).join('')}
+            </div>
+          </div>
 
-        <div class="shop-section-title">Kesulitan (untuk Game Baru)</div>
-        <div class="btn-row" style="margin-bottom:6px;">
-          ${DIFFICULTY_ORDER.map((id) => {
-            const active = (input.difficulty ?? 'normal') === id;
-            return `<button id="btn-difficulty-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${DIFFICULTY_PRESETS[id].label}</button>`;
-          }).join('')}
-        </div>
-        <div class="dialog-bubble" style="margin-bottom:10px;font-size:12px;">
-          ${escapeHtml(DIFFICULTY_PRESETS[input.difficulty ?? 'normal'].desc)} Berlaku saat mulai main baru / reset.
+          <div class="setting-inline-row">
+            <span class="setting-inline-lbl">Kesulitan</span>
+            <div class="setting-seg">
+              ${DIFFICULTY_ORDER.map((id) => {
+                const active = (input.difficulty ?? 'normal') === id;
+                return `<button id="btn-difficulty-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${DIFFICULTY_PRESETS[id].label}</button>`;
+              }).join('')}
+            </div>
+          </div>
+          <div class="setting-hint">${escapeHtml(DIFFICULTY_PRESETS[input.difficulty ?? 'normal'].desc)}</div>
         </div>
       `;
   } else if (activeTab === 'save') {
