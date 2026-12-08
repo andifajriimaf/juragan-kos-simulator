@@ -68,9 +68,10 @@ Butuh Node 22.18+ (Vite 8, TypeScript 5.9, dan `node --experimental-strip-types`
 ## Simpan & backup
 
 - Progres tersimpan otomatis di `localStorage` (debounce 220 ms, plus saat tab disembunyikan/ditutup).
-- Menu Pause → Pengaturan → tab **Save & Panduan**: ekspor `.json` dan impor kembali.
+- **3 slot save manual**: Menu Pause → Pengaturan → tab **Save & Panduan** → "Simpan ke Slot 1/2/3" dan "Slot N" untuk memuat. Memuat slot otomatis mem-backup save aktif dulu, jadi salah muat masih bisa dipulihkan.
+- Menu Pause → Pengaturan → tab **Save & Panduan**: ekspor `.json` dan impor kembali (impor juga mem-backup save aktif lebih dulu).
 - **Penting untuk iOS:** penyimpanan browser bisa dibersihkan OS. Ekspor save berkala, lalu impor lagi kalau progres hilang.
-- `GameState.saveVersion` dipakai untuk memigrasikan save lama.
+- `GameState.saveVersion` dipakai untuk memigrasikan save lama. Checkpoint awal bab disimpan terpisah (`juragan_kos_checkpoint_v1`), bukan di dalam save, supaya save tidak dobel ukurannya.
 
 ## Test
 
