@@ -761,9 +761,28 @@ class QuaterniusCharacterManager {
         if (gestureTimer <= 0) applyWalkState(w);
       },
       setSitting(s: boolean) {
+        const was = sitting;
         sitting = s;
         character.isSitting = s;
-        if (s) applyWalkState(false);
+        if (s) {
+          applyWalkState(false);
+        } else if (was) {
+          // Snap immediately back to standing pose when getting up so the character
+          // never floats/glides off the bench in a sitting pose before standing.
+          sitBlend = 0;
+          wasSitting = false;
+          cloned.position.y = baseClonedY;
+          if (!walking && !actIdle) {
+            resetToStandPose();
+          } else {
+            if (bThighL) bThighL.rotation.x = restThighLX;
+            if (bThighR) bThighR.rotation.x = restThighRX;
+            if (bShinL && bShinL !== bThighL) bShinL.rotation.x = restShinLX;
+            if (bShinR && bShinR !== bThighR) bShinR.rotation.x = restShinRX;
+            if (bArmL) bArmL.rotation.x = restArmLX;
+            if (bArmR) bArmR.rotation.x = restArmRX;
+          }
+        }
       },
       setCarrying(c: boolean) {
         carrying = c;
