@@ -172,7 +172,7 @@ export function runSelfTests(): SelfTestResult[] {
     'Level 16 punya cerita khusus, bukan template angka',
     () => {
       const ch = chapter(16);
-      return ch.title.includes('Papan Nama') && !ch.narrative.includes('Terus kembangkan kerajaan kosanmu');
+      return ch.title.includes('Papan Nama') && ch.narrative.length > 40;
     },
     'Level 16 harus memakai EARLY_MASTER_BEATS'
   );
@@ -182,13 +182,36 @@ export function runSelfTests(): SelfTestResult[] {
     () => {
       const l31 = chapter(31);
       const l40 = chapter(40);
-      return (
-        l31.title.includes('Se-Kota') &&
-        l40.title.includes('Juragan Properti Sejati') &&
-        !l40.narrative.includes('Terus kembangkan kerajaan kosanmu')
-      );
+      return l31.title.includes('Se-Kota') && l40.title.includes('Juragan Properti Sejati');
     },
     'Level 31 & 40 harus memakai EARLY_MASTER_BEATS'
+  );
+
+  check(
+    'Level 41-100 punya beat cerita tiap 5 level',
+    () => {
+      const l45 = chapter(45);
+      const l75 = chapter(75);
+      const l100 = chapter(100);
+      return (
+        l45.title.includes('Gang Seberang') &&
+        l75.title.includes('Lokasi Foto') &&
+        l100.title.includes('Seratus Level') &&
+        l45.narrative.length > 40 &&
+        l100.narrative.length > 40
+      );
+    },
+    'Level 45, 75, dan 100 harus memakai LATE_MASTER_BEATS'
+  );
+
+  check(
+    'Level master tanpa beat memakai narasi jenjang yang berbeda',
+    () => {
+      const l43 = chapter(43);
+      const l61 = chapter(61);
+      return l43.narrative.length > 40 && l43.narrative !== l61.narrative;
+    },
+    'MASTER_TIER_NARRATIVES harus dipakai per jenjang'
   );
 
   check(

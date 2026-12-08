@@ -570,7 +570,18 @@ const MASTER_TIER_TITLES = [
   'Konglomerat Properti Kos',
 ];
 
-/** Cerita nyata untuk Level 16-30, supaya tidak langsung jadi template angka */
+/** Narasi cadangan per jenjang untuk level master yang tidak punya beat khusus */
+const MASTER_TIER_NARRATIVES = [
+  'Kosmu sudah berdiri sendiri. Sekarang soal menjaga ritme: sewa lancar, penghuni betah, dan kas tidak bocor.',
+  'Nama kosmu mulai disebut di rapat kecamatan. Jaga kualitas pelayanan supaya kepercayaan warga tidak hilang.',
+  'Pencari kos se-kota sudah tahu kosmu. Tinggal pertahankan fasilitas dan kebersihan setiap hari.',
+  'Bisnis kosmu sudah sebesar ini — sekarang soal sistem: staf, jadwal, dan perawatan yang jalan tanpa kamu awasi terus.',
+  'Properti dan usaha sampinganmu saling menopang. Fokus ke efisiensi biaya dan kepuasan penghuni.',
+  'Kamu bukan lagi pemilik kos biasa, tapi penggerak ekonomi kampung. Jaga nama baik dan hubungan dengan warga.',
+  'Semua mata tertuju ke kosmu sebagai contoh. Tinggal satu hal: buktikan warisan ini tetap hangat sampai akhir.',
+];
+
+/** Cerita nyata untuk Level 16-40, supaya tidak langsung jadi template angka */
 const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: string; objective: string }> = {
   16: {
     title: 'Papan Nama Baru & Fasad Kebanggaan',
@@ -724,13 +735,93 @@ const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: string; obj
   },
 };
 
+/**
+ * Beat cerita untuk Level 41-100, satu tiap 5 level.
+ * Level di antaranya memakai MASTER_TIER_NARRATIVES sesuai jenjangnya,
+ * jadi tidak ada lagi puluhan level dengan teks yang sama persis.
+ */
+const LATE_MASTER_BEATS: Record<number, { title: string; narrative: string; objective: string }> = {
+  45: {
+    title: 'Tawaran Mengelola Kos Gang Seberang',
+    narrative:
+      'Nama kosmu mulai dikenal di kecamatan. Ada tawaran mengelola rumah kos kosong di gang seberang, tapi butuh modal dan tenaga ekstra.',
+    objective: 'Capai omset Rp 45 juta & isi 11 kamar',
+  },
+  50: {
+    title: 'Syukuran Setengah Abad RT 04',
+    narrative:
+      'Warga RT 04 mengusulkan syukuran kecil-kecilan untuk kosmu yang makin ramai. Kesempatan menjaga hubungan baik sekaligus promosi gratis.',
+    objective: 'Selesaikan 6 kegiatan warga & Rating 4.7',
+  },
+  55: {
+    title: 'Kang Ujang & Mbak Rini Minta Kenaikan Upah',
+    narrative:
+      'Kedua staf sudah setahun bekerja hampir tanpa libur panjang. Mereka berharap upah naik — kalau diabaikan, pelayanan bisa melorot.',
+    objective: 'Pertahankan 12 penghuni & kepuasan rata-rata 75%',
+  },
+  60: {
+    title: 'Musim Wisuda & Kamar Mulai Kosong',
+    narrative:
+      'Penghuni angkatan lama wisuda lalu pindah kerja. Kamar akan banyak kosong kalau kamu tidak cepat mencari pengganti.',
+    objective: 'Isi ulang 4 kamar kosong dalam 20 hari',
+  },
+  65: {
+    title: 'Kos Melati Menawar Bagi Hasil',
+    narrative:
+      'Rival lama mengajak kerja sama: dia urus gedung, kamu urus pelayanan. Menarik, tapi reputasimu ikut jadi taruhannya.',
+    objective: 'Capai Rating 4.8 & omset Rp 65 juta',
+  },
+  70: {
+    title: 'Warung & Laundry Mulai Banjir Pelanggan',
+    narrative:
+      'Pelanggan Warung Pecel mulai berdatangan dari luar komplek. Usaha sampinganmu sudah waktunya punya cabang sendiri.',
+    objective: 'Layani 120 pelanggan Warung/Laundry',
+  },
+  75: {
+    title: 'Kos Jadi Lokasi Foto Warga',
+    narrative:
+      'Taman dan fasadmu sering dipakai foto prewedding warga. Bisa jadi pemasukan baru — asal tidak mengganggu kenyamanan penghuni.',
+    objective: 'Pasang 3 dekor halaman & jaga Rating 4.8',
+  },
+  80: {
+    title: 'Investor Masuk, Minta Jatah Suara',
+    narrative:
+      'Seorang investor properti tertarik menanam modal besar, tapi dia minta ikut menentukan keputusan kos. Hati-hati memilih.',
+    objective: 'Kumpulkan omset Rp 80 juta & 12 penghuni',
+  },
+  85: {
+    title: 'Komplek Ramai, Penghuni Komplain Bising',
+    narrative:
+      'Kendaraan yang lewat makin padat. Penghuni mengeluh bising dan minta kamar lebih kedap suara.',
+    objective: 'Selesaikan 10 perbaikan & kepuasan 80%',
+  },
+  90: {
+    title: 'Masuk Nominasi Juragan Kos Nasional',
+    narrative:
+      'Kosmu masuk daftar peserta lomba tingkat nasional. Juri menilai dari cerita, fasilitas, sampai kepuasan penghuni.',
+    objective: 'Capai Rating 4.9 & omset Rp 90 juta',
+  },
+  95: {
+    title: 'Kos Warisan untuk Generasi Kedua',
+    narrative:
+      'Keluarga mulai membicarakan siapa yang meneruskan kos ini. Kamu ingin membuktikan warisan ini ada di tangan yang tepat.',
+    objective: 'Pertahankan 12 penghuni aktif & 3 alumni',
+  },
+  100: {
+    title: 'Legenda Kosan: Seratus Level',
+    narrative:
+      'Dari kos kumuh warisan sampai jadi legenda se-kota. Warga, penghuni, dan staf menunggu pidato singkatmu di halaman.',
+    objective: 'Capai Rating 5.0 & omset Rp 100 juta',
+  },
+};
+
 function buildMasterLevel(level: number): StoryChapter {
   const step = Math.max(1, level - CORE_LEVELS.length);
   const tierIdx = Math.min(MASTER_TIER_TITLES.length - 1, Math.floor((step - 1) / 13));
-  const beat = EARLY_MASTER_BEATS[level];
+  const beat = EARLY_MASTER_BEATS[level] ?? LATE_MASTER_BEATS[level];
   const titleName = level === MAX_STORY_LEVEL ? 'Legenda Abadi Juragan Kos' : MASTER_TIER_TITLES[tierIdx];
   const title = beat ? `Level ${level}: ${beat.title}` : `Level ${level}: ${titleName}`;
-  const narrative = beat ? beat.narrative : `Terus kembangkan kerajaan kosanmu menuju puncak Level ${MAX_STORY_LEVEL}!`;
+  const narrative = beat ? beat.narrative : MASTER_TIER_NARRATIVES[tierIdx];
   const targetIncome = 35_000_000 + step * 4_000_000;
   const targetGreets = 10 + step * 2;
   const targetServed = 25 + step * 3;
