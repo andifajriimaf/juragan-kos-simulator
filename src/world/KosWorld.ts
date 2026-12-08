@@ -2945,10 +2945,10 @@ export class KosWorld {
       ctx.fillText('BLOK B · VIP RESIDENCE', w / 2, h / 2 + 2);
     });
     const blokBSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.1, 0.82),
+      new THREE.PlaneGeometry(2.72, 0.72),
       new THREE.MeshBasicMaterial({ map: blokBTex, transparent: true })
     );
-    blokBSign.position.set(bx, 3.45, -1.0);
+    blokBSign.position.set(bx, 3.45, -0.84);
     this.blockBGroup.add(blokBSign);
 
     // Modern Minimalist Flat Overhanging Roof for Blok B (sleek charcoal slate slab + stepped penthouse + gold LED strip!)
@@ -8889,6 +8889,7 @@ export class KosWorld {
     let steerZ = 0;
     for (const a of this.actorPositions) {
       if (a.obj === selfObj) continue;
+      if (skipBench) continue; // Approaching a reserved bench seat: never bounce off seated neighbors!
       if (Math.abs(a.y - pos.y) > 1.2) continue;
       const ox = a.x - pos.x;
       const oz = a.z - pos.z;
@@ -9324,24 +9325,42 @@ export class KosWorld {
             return roam.benchSeat;
           }
           const spots: [number, number, number][] = [
-            [2.05, 1.85, Math.PI * 0.35],
-            [2.65, 4.35, -Math.PI * 0.65],
-            [2.8, 3.25, Math.PI],
-            [1.35, 3.45, Math.PI * 0.72],
-            [-1.45, 2.15, Math.PI * 0.25],
-            [-2.75, 2.65, -Math.PI * 0.3],
-            [-3.05, 2.95, Math.PI * 0.28],
-            [-0.45, 3.65, Math.PI],
+            [2.4, 0.3, Math.PI * 0.35],
+            [2.8, 3.85, -Math.PI * 0.65],
+            [-1.85, 0.45, Math.PI * 0.25],
+            [-3.4, 0.55, -Math.PI * 0.25],
+            [-3.5, 4.65, Math.PI * 0.75],
+            [1.6, 4.55, Math.PI],
+            [-5.2, 0.2, Math.PI * 0.2],
+            [3.15, -0.45, Math.PI * 0.4],
           ];
           if (state.upgrades.lahan_baru) {
             spots.push(
-              [12.4, 4.35, Math.PI * 0.75],
-              [13.4, 2.35, Math.PI * 0.45],
-              [15.4, 3.9, -Math.PI * 0.7],
-              [12.8, -0.25, 0.15]
+              [12.4, 4.45, Math.PI * 0.75],
+              [13.6, 2.25, Math.PI * 0.45],
+              [15.6, 4.1, -Math.PI * 0.7],
+              [12.6, -0.35, 0.15],
+              [15.2, 0.6, -Math.PI * 0.35],
+              [7.45, 4.65, Math.PI],
+              [7.45, -1.15, 0]
             );
           }
-          return spots[Math.floor(Math.random() * spots.length)];
+          // Prefer spots at least 1.8m away from every other tenant's position & destination so NPCs spread out instead of piling up!
+          const takenCoords: [number, number][] = [];
+          this.rooms.forEach((other, oIdx) => {
+            if (oIdx === idx || !other.tenantRig || !other.tenantRig.group.visible) return;
+            takenCoords.push([other.tenantRig.group.position.x, other.tenantRig.group.position.z]);
+            const oWps = other.tenantRoam?.waypoints;
+            if (oWps && oWps.length > 0) {
+              const last = oWps[oWps.length - 1];
+              takenCoords.push([last.x, last.z]);
+            }
+          });
+          const freeSpots = spots.filter(
+            (s) => !takenCoords.some(([tx, tz]) => Math.hypot(s[0] - tx, s[1] - tz) < 1.8)
+          );
+          const pool = freeSpots.length > 0 ? freeSpots : spots;
+          return pool[Math.floor(Math.random() * pool.length)];
         };
 
         const buildToRoomWaypoints = (): { x: number; y: number; z: number }[] => {

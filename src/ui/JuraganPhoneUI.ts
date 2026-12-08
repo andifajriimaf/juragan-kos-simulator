@@ -48,7 +48,7 @@ import {
 } from '../game/staffSalary';
 
 export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'rival';
-export type ShopCategoryTab = 'furnitur' | 'kamar_mandi' | 'dekor_cat' | 'renovasi';
+export type ShopCategoryTab = 'furnitur' | 'kamar_mandi' | 'dekor_cat' | 'renovasi' | 'peliharaan' | 'staf';
 
 /** Kartu gaji staf yang sudah direkrut: gaji sekarang, moral, dan 4 pilihan tawaran. */
 function staffSalaryPanel(id: StaffId, st: GameState): string {
@@ -73,12 +73,12 @@ function staffSalaryPanel(id: StaffId, st: GameState): string {
       ${!cd.allowed ? `<br/><span style="color:#b45309;font-size:10.5px;">Negosiasi berikutnya dalam ${cd.daysLeft} hari</span>` : ''}
     </div>
     ${arrearsHtml}
-    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">
+    <div class="phone-staff-offers">
       ${offers
         .map((offer) => {
           const diff = offer - salary;
           const label = diff === 0 ? 'Tetap' : `${diff > 0 ? '+' : '−'}${formatRp(Math.abs(diff))}`;
-          return `<button data-staff-salary="${id}" data-staff-offer="${offer}" class="phone-shop-btn ${!cd.allowed ? 'locked' : diff > 0 ? 'buy' : diff === 0 ? 'done' : 'locked'}" style="flex:1;min-width:0;font-size:10.5px;" ${cd.allowed ? '' : 'disabled'}>
+          return `<button data-staff-salary="${id}" data-staff-offer="${offer}" class="phone-shop-btn ${!cd.allowed ? 'locked' : diff > 0 ? 'buy' : diff === 0 ? 'done' : 'locked'}" style="font-size:11px;padding:7px 6px;" ${cd.allowed ? '' : 'disabled'}>
             ${label}
           </button>`;
         })
@@ -199,7 +199,7 @@ export class JuraganPhoneUI {
   private shopCategory: ShopCategoryTab = 'furnitur';
   private bankTab: 'ringkasan' | 'pinjaman' | 'mutasi' = 'ringkasan';
   private rivalTab: 'rival' | 'cerita' | 'prestasi' = 'rival';
-  private renovasiFilter: 'all' | 'fasad' | 'ekspansi' | 'fasilitas' | 'peliharaan' | 'staf' = 'all';
+  private renovasiFilter: 'all' | 'fasad' | 'ekspansi' | 'fasilitas' = 'all';
   private shopRoomIdx = 0;
   private showPhoneGuide = false;
   private showShopGuide = false;
@@ -1411,6 +1411,8 @@ export class JuraganPhoneUI {
       { id: 'kamar_mandi', label: 'K. Mandi' },
       { id: 'dekor_cat', label: 'Dekor & Cat' },
       { id: 'renovasi', label: 'Renovasi' },
+      { id: 'peliharaan', label: 'Peliharaan' },
+      { id: 'staf', label: 'Staf' },
     ];
     const tabsHtml = tabs
       .map(
@@ -1500,7 +1502,7 @@ export class JuraganPhoneUI {
         <div class="phone-sub-heading" style="margin-top:10px;">Dekorasi K.${activeRoom.id}</div>
         ${renderCatalogCards(decorIds)}
       `;
-    } else {
+    } else if (this.shopCategory === 'renovasi') {
       const curBiz = SIDE_BUSINESS_CATALOG.find((b) => b.id === st.sideBusiness);
       const bizCard = st.upgrades.lahan_baru
         ? `
@@ -1527,8 +1529,6 @@ export class JuraganPhoneUI {
           <button class="phone-renov-chip ${rf === 'fasad' ? 'active' : ''}" data-renov-filter="fasad">Fasad &amp; Taman</button>
           <button class="phone-renov-chip ${rf === 'ekspansi' ? 'active' : ''}" data-renov-filter="ekspansi">Ekspansi</button>
           <button class="phone-renov-chip ${rf === 'fasilitas' ? 'active' : ''}" data-renov-filter="fasilitas">Fasilitas</button>
-          <button class="phone-renov-chip ${rf === 'peliharaan' ? 'active' : ''}" data-renov-filter="peliharaan">Peliharaan</button>
-          <button class="phone-renov-chip ${rf === 'staf' ? 'active' : ''}" data-renov-filter="staf">Staf</button>
         </div>
       `;
       const filteredUpgrades = GLOBAL_UPGRADES.filter((u) => rf === 'all' || upgCategoryOf(u.id) === rf);
@@ -1557,40 +1557,29 @@ export class JuraganPhoneUI {
           </div>
         `;
       }).join('');
-      const catOwned = Boolean(st.hasPetCat);
-      const canBuyCat = !catOwned && st.money >= 150_000;
-      const dogOwned = Boolean(st.hasPetDog);
-      const canBuyDog = !dogOwned && st.money >= 150_000;
-      const staffOwned = Boolean(st.staffHired);
-      const canBuyStaff = !staffOwned && st.money >= 2_500_000;
-      const laundryStaffOwned = Boolean(st.laundryStaffHired);
-      const hasLaundry = st.sideBusiness === 'laundry';
-      const canBuyLaundryStaff = !laundryStaffOwned && hasLaundry && st.money >= 1_500_000;
-      const showPets = rf === 'all' || rf === 'peliharaan';
-      const showStaff = rf === 'all' || rf === 'staf';
       const bonsaiStock = st.plantStock?.bonsai ?? 0;
       const mapleStock = st.plantStock?.maple ?? 0;
       const placedPlants = st.customPlants?.length ?? 0;
       const showFasadPlants = rf === 'all' || rf === 'fasad';
       const plantCards = showFasadPlants ? `
         <div class="phone-shop-card">
-          <span class="phone-renov-tag tag-fasad">Tanaman Hias Bebas</span>
+          <span class="phone-renov-tag tag-fasad">Tanaman Hias</span>
           <div class="phone-shop-card-name">Pohon Bonsai (${bonsaiStock} stok)</div>
-          <div class="phone-shop-card-meta">Beli lalu taruh bebas di posisimu di halaman</div>
+          <div class="phone-shop-card-meta">Taruh bebas di halaman</div>
           <div style="display:flex;gap:5px;margin-top:4px;">
             <button data-buy-plant="bonsai" class="phone-shop-btn ${st.money >= 75_000 ? 'buy' : 'locked'}" style="flex:1;" ${st.money >= 75_000 ? '' : 'disabled'}>Beli ${formatRp(75_000)}</button>
             <button data-place-plant="bonsai" class="phone-shop-btn ${bonsaiStock > 0 ? 'install' : 'locked'}" style="flex:1;" ${bonsaiStock > 0 ? '' : 'disabled'}>Taruh Sini</button>
           </div>
         </div>
         <div class="phone-shop-card">
-          <span class="phone-renov-tag tag-fasad">Tanaman Hias Bebas</span>
+          <span class="phone-renov-tag tag-fasad">Tanaman Hias</span>
           <div class="phone-shop-card-name">Japanese Maple (${mapleStock} stok)</div>
-          <div class="phone-shop-card-meta">Pohon merah estetik · Terpasang: ${placedPlants}</div>
+          <div class="phone-shop-card-meta">Terpasang: ${placedPlants} pohon</div>
           <div style="display:flex;gap:5px;margin-top:4px;">
             <button data-buy-plant="maple" class="phone-shop-btn ${st.money >= 180_000 ? 'buy' : 'locked'}" style="flex:1;" ${st.money >= 180_000 ? '' : 'disabled'}>Beli ${formatRp(180_000)}</button>
             <button data-place-plant="maple" class="phone-shop-btn ${mapleStock > 0 ? 'install' : 'locked'}" style="flex:1;" ${mapleStock > 0 ? '' : 'disabled'}>Taruh Sini</button>
           </div>
-          ${placedPlants > 0 ? `<button id="phone-remove-nearest-plant" class="phone-shop-btn" style="margin-top:5px;width:100%;background:#fee2e2;color:#b91c1c;">Cabut Tanaman Terdekat</button>` : ''}
+          ${placedPlants > 0 ? `<button id="phone-remove-nearest-plant" class="phone-shop-btn" style="margin-top:5px;width:100%;background:#fee2e2;color:#b91c1c;">Cabut Terdekat</button>` : ''}
         </div>
       ` : '';
       const playerLvl = st.testMode ? 10 : getCurrentPlayerLevel(st);
@@ -1630,49 +1619,7 @@ export class JuraganPhoneUI {
             `;
           }).join('')
         : '';
-      const specialCards = `${themeCards}${plantCards}${showPets ? `
-        <div class="phone-shop-card ${catOwned ? 'installed' : ''}">
-          <span class="phone-renov-tag tag-pet">Peliharaan</span>
-          <div class="phone-shop-card-name">${catOwned && st.petCatName ? `Kucing (${escHtml(st.petCatName)})` : 'Kucing Peliharaan'}</div>
-          <div class="phone-shop-card-meta">Bisa pilih nama · Elus +Rating &amp; Energi</div>
-          <button id="phone-adopt-cat" class="phone-shop-btn ${catOwned ? 'done' : canBuyCat ? 'buy' : 'locked'}" ${canBuyCat ? '' : 'disabled'}>
-            ${catOwned ? 'Diadopsi' : formatRp(150_000)}
-          </button>
-        </div>
-        <div class="phone-shop-card ${dogOwned ? 'installed' : ''}">
-          <span class="phone-renov-tag tag-pet">Peliharaan</span>
-          <div class="phone-shop-card-name">${dogOwned && st.petDogName ? `Anjing Pug (${escHtml(st.petDogName)})` : 'Anjing Pug'}</div>
-          <div class="phone-shop-card-meta">Bisa pilih nama · Elus +Rating &amp; Energi</div>
-          <button id="phone-adopt-dog" class="phone-shop-btn ${dogOwned ? 'done' : canBuyDog ? 'buy' : 'locked'}" ${canBuyDog ? '' : 'disabled'}>
-            ${dogOwned ? 'Diadopsi' : formatRp(150_000)}
-          </button>
-        </div>
-      ` : ''}${showStaff ? `
-        <div class="phone-shop-card ${staffOwned ? 'installed' : ''}">
-          <span class="phone-renov-tag tag-staf">Staf Kos</span>
-          <div class="phone-shop-card-name">Kang Ujang (Staf Kos)</div>
-          <div class="phone-shop-card-meta">Auto sapu halaman &amp; jaga kos</div>
-          ${
-            staffOwned
-              ? staffSalaryPanel('ujang', st)
-              : `<button id="phone-hire-staff" class="phone-shop-btn ${canBuyStaff ? 'buy' : 'locked'}" ${canBuyStaff ? '' : 'disabled'}>
-            ${formatRp(2_500_000)}
-          </button>`
-          }
-        </div>
-        <div class="phone-shop-card ${laundryStaffOwned ? 'installed' : ''}">
-          <span class="phone-renov-tag tag-staf">Staf &amp; Maskot</span>
-          <div class="phone-shop-card-name">Mbak Rini (Staf Laundry)</div>
-          <div class="phone-shop-card-meta">Auto terima, cuci &amp; serahkan laundry</div>
-          ${
-            laundryStaffOwned
-              ? staffSalaryPanel('rini', st)
-              : `<button id="phone-hire-laundry-staff" class="phone-shop-btn ${canBuyLaundryStaff ? 'buy' : 'locked'}" ${canBuyLaundryStaff ? '' : 'disabled'}>
-            ${!hasLaundry ? 'Buka Laundry dulu' : formatRp(1_500_000)}
-          </button>`
-          }
-        </div>
-      ` : ''}`;
+      const specialCards = `${themeCards}${plantCards}`;
       const curExtPaint = st.exteriorPaint || 'default';
       const showExtPaint = rf === 'all' || rf === 'fasad';
       const extPaintHtml = showExtPaint
@@ -1694,6 +1641,65 @@ export class JuraganPhoneUI {
         `
         : '';
       bodyHtml = `${bizCard}${filterBar}${extPaintHtml}<div class="phone-shop-grid">${upgCards}${specialCards}</div>`;
+    } else if (this.shopCategory === 'peliharaan') {
+      const catOwned = Boolean(st.hasPetCat);
+      const canBuyCat = !catOwned && st.money >= 150_000;
+      const dogOwned = Boolean(st.hasPetDog);
+      const canBuyDog = !dogOwned && st.money >= 150_000;
+      bodyHtml = `
+        <div class="phone-shop-grid">
+          <div class="phone-shop-card ${catOwned ? 'installed' : ''}">
+            <span class="phone-renov-tag tag-pet">Peliharaan</span>
+            <div class="phone-shop-card-name">${catOwned && st.petCatName ? `Kucing (${escHtml(st.petCatName)})` : 'Kucing Peliharaan'}</div>
+            <div class="phone-shop-card-meta">Elus +Rating &amp; Energi</div>
+            <button id="phone-adopt-cat" class="phone-shop-btn ${catOwned ? 'done' : canBuyCat ? 'buy' : 'locked'}" ${canBuyCat ? '' : 'disabled'}>
+              ${catOwned ? 'Diadopsi' : formatRp(150_000)}
+            </button>
+          </div>
+          <div class="phone-shop-card ${dogOwned ? 'installed' : ''}">
+            <span class="phone-renov-tag tag-pet">Peliharaan</span>
+            <div class="phone-shop-card-name">${dogOwned && st.petDogName ? `Anjing Pug (${escHtml(st.petDogName)})` : 'Anjing Pug'}</div>
+            <div class="phone-shop-card-meta">Elus +Rating &amp; Energi</div>
+            <button id="phone-adopt-dog" class="phone-shop-btn ${dogOwned ? 'done' : canBuyDog ? 'buy' : 'locked'}" ${canBuyDog ? '' : 'disabled'}>
+              ${dogOwned ? 'Diadopsi' : formatRp(150_000)}
+            </button>
+          </div>
+        </div>
+      `;
+    } else if (this.shopCategory === 'staf') {
+      const staffOwned = Boolean(st.staffHired);
+      const canBuyStaff = !staffOwned && st.money >= 2_500_000;
+      const laundryStaffOwned = Boolean(st.laundryStaffHired);
+      const hasLaundry = st.sideBusiness === 'laundry';
+      const canBuyLaundryStaff = !laundryStaffOwned && hasLaundry && st.money >= 1_500_000;
+      bodyHtml = `
+        <div class="phone-shop-staff-grid">
+          <div class="phone-shop-card ${staffOwned ? 'installed' : ''}">
+            <span class="phone-renov-tag tag-staf">Staf Kos</span>
+            <div class="phone-shop-card-name">Kang Ujang (Staf Kos)</div>
+            <div class="phone-shop-card-meta">Auto sapu halaman &amp; jaga kos</div>
+            ${
+              staffOwned
+                ? staffSalaryPanel('ujang', st)
+                : `<button id="phone-hire-staff" class="phone-shop-btn ${canBuyStaff ? 'buy' : 'locked'}" ${canBuyStaff ? '' : 'disabled'}>
+              ${formatRp(2_500_000)}
+            </button>`
+            }
+          </div>
+          <div class="phone-shop-card ${laundryStaffOwned ? 'installed' : ''}">
+            <span class="phone-renov-tag tag-staf">Staf Laundry</span>
+            <div class="phone-shop-card-name">Mbak Rini (Staf Laundry)</div>
+            <div class="phone-shop-card-meta">Auto terima &amp; cuci laundry</div>
+            ${
+              laundryStaffOwned
+                ? staffSalaryPanel('rini', st)
+                : `<button id="phone-hire-laundry-staff" class="phone-shop-btn ${canBuyLaundryStaff ? 'buy' : 'locked'}" ${canBuyLaundryStaff ? '' : 'disabled'}>
+              ${!hasLaundry ? 'Buka Laundry dulu' : formatRp(1_500_000)}
+            </button>`
+            }
+          </div>
+        </div>
+      `;
     }
 
     const shopGuideHtml = this.showShopGuide
@@ -1703,8 +1709,7 @@ export class JuraganPhoneUI {
           <ul class="phone-guide-list">
             <li><b>1. Pilih Kamar:</b> Ketuk <b>K.101 / K.102 / K.103</b> di atas (kamar kosong butuh Kasur dulu biar bisa dihuni).</li>
             <li><b>2. Beli &amp; Langsung Pasang:</b> Ketuk tombol harga — barang otomatis terpasang di kamar terpilih!</li>
-            <li><b>3. Tab Renovasi:</b> Beli upgrade fasilitas, peliharaan, staf, sampai Lantai 2 &amp; Blok B.</li>
-            <li><b>4. Gaji Staf:</b> Setelah staf direkrut, atur gajinya di kartu staf (Renovasi → filter Staf). Naikkan gaji untuk menaikkan moral, atau potong untuk hemat kas — potongan besar bisa ditolak &amp; bikin mogok.</li>
+            <li><b>3. Tab Renovasi, Peliharaan, &amp; Staf:</b> Upgrade bangunan &amp; tema di Renovasi, adopsi hewan di Peliharaan, dan rekrut/atur gaji staf di tab Staf.</li>
           </ul>
           <button type="button" class="phone-guide-btn" id="btn-dismiss-shop-guide">Tutup Panduan</button>
         </div>
@@ -1722,7 +1727,7 @@ export class JuraganPhoneUI {
       </div>
       <div class="phone-shop-tabs">${tabsHtml}</div>
       ${
-        this.shopCategory !== 'renovasi'
+        this.shopCategory !== 'renovasi' && this.shopCategory !== 'peliharaan' && this.shopCategory !== 'staf'
           ? `
             <div class="phone-room-bar">
               <span class="phone-room-bar-lbl">Kamar:</span>
@@ -2018,7 +2023,7 @@ export class JuraganPhoneUI {
     const renovBtn = pick('[data-renov-filter]');
     if (renovBtn) {
       click();
-      this.renovasiFilter = renovBtn.dataset.renovFilter as 'all' | 'fasad' | 'ekspansi' | 'fasilitas' | 'peliharaan' | 'staf';
+      this.renovasiFilter = renovBtn.dataset.renovFilter as 'all' | 'fasad' | 'ekspansi' | 'fasilitas';
       this.render();
       return;
     }

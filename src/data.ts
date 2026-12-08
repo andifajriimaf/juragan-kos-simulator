@@ -368,7 +368,7 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
     wallHex: 0xf8fafc,
     trimHex: 0x334155,
     roofHex: 0x1e293b,
-    description: 'Fasad bersih putih-abu modern kesukaan mahasiswa & karyawan (+5% sewa).',
+    description: 'Fasad putih-abu modern (+5% sewa).',
   },
   {
     id: 'industrial',
@@ -380,7 +380,7 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
     wallHex: 0x94a3b8,
     trimHex: 0x18181b,
     roofHex: 0x27272a,
-    description: 'Gaya kafe estetik beton ekspos & aksen hitam doff (+8% sewa).',
+    description: 'Beton ekspos & hitam doff (+8% sewa).',
   },
   {
     id: 'japandi',
@@ -392,7 +392,7 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
     wallHex: 0xf5f0e6,
     trimHex: 0xb45309,
     roofHex: 0x44403c,
-    description: 'Nuansa Jepang-Skandinavia krem lembut & aksen kayu oak hangat (+12% sewa).',
+    description: 'Krem lembut & kayu oak (+12% sewa).',
   },
   {
     id: 'sultan',
@@ -404,7 +404,7 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
     wallHex: 0xfffbeb,
     trimHex: 0xd97706,
     roofHex: 0x0f172a,
-    description: 'Fasad mewah marmer krem & list emas eksklusif (+18% sewa & daya tarik VIP!).',
+    description: 'Marmer krem & list emas (+18% sewa).',
   },
 ];
 
@@ -424,7 +424,7 @@ export const YARD_DECOR_CATALOG: YardDecorCatalogItem[] = [
     price: 1_350_000,
     unlockLevel: 3,
     ratingBonus: 0.45,
-    description: 'Gazebo kayu estetik di halaman untuk anak kos nongkrong & masak bareng (+0,45★).',
+    description: 'Gazebo kayu buat nongkrong (+0,45★).',
   },
 ];
 
