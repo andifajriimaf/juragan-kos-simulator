@@ -166,12 +166,24 @@ html, body {
   transform: scale(1.05);
 }
 
-/* Compact Objective Strip (below top-left, never overlaps) */
-#hud-objective {
+/* Compact Objective Strip + Alert Chips Stack (below top-left, never overlaps) */
+#hud-left-stack {
   position: fixed;
   top: calc(max(10px, env(safe-area-inset-top)) + 86px);
   left: max(12px, env(safe-area-inset-left));
   max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  z-index: 25;
+  pointer-events: none;
+}
+#hud-left-stack:has(.hud-tour-highlight) {
+  z-index: 125 !important;
+}
+#hud-objective {
+  max-width: 100%;
   background: rgba(24, 18, 15, 0.72);
   backdrop-filter: blur(6px);
   color: #fef3c7;
@@ -183,7 +195,6 @@ html, body {
   gap: 8px;
   font-size: 12px;
   line-height: 1.3;
-  z-index: 25;
   pointer-events: auto;
   cursor: pointer;
   transition: transform 0.14s ease, background 0.15s ease, box-shadow 0.2s ease;
@@ -488,11 +499,13 @@ html, body {
 
 /* Mobile Portrait: zero overlap between top HUD, mission pill, joystick, dock, & phone */
 @media (max-width: 600px) {
-  #hud-objective {
+  #hud-left-stack {
     top: calc(max(10px, env(safe-area-inset-top)) + 106px);
     left: max(10px, env(safe-area-inset-left));
     right: max(10px, env(safe-area-inset-right));
     max-width: none;
+  }
+  #hud-objective {
     font-size: 11px;
     padding: 5px 10px;
   }
@@ -1362,11 +1375,13 @@ body.auto-landscape-rotated .title-btn-reset {
     height: 36px;
     font-size: 17px;
   }
-  #hud-objective {
+  #hud-left-stack {
     top: calc(max(8px, env(safe-area-inset-top)) + 78px);
+    max-width: 260px;
+  }
+  #hud-objective {
     padding: 4px 10px;
     font-size: 11px;
-    max-width: 260px;
   }
   .dock-btn {
     padding: 7px 11px;
@@ -4223,7 +4238,7 @@ body.auto-landscape-rotated {
 /* Ensure all fixed overlays/canvas stay anchored inside the rotated landscape body on iOS Safari & Android WebViews */
 body.auto-landscape-rotated > #game-container,
 body.auto-landscape-rotated > #hud-topbar,
-body.auto-landscape-rotated > #hud-objective,
+body.auto-landscape-rotated > #hud-left-stack,
 body.auto-landscape-rotated > #hud-dock,
 body.auto-landscape-rotated > #touch-controls,
 body.auto-landscape-rotated > #interact-prompt,
@@ -4309,11 +4324,14 @@ body.auto-landscape-rotated .icon-menu-btn {
   height: 36px;
   font-size: 17px;
 }
-body.auto-landscape-rotated #hud-objective {
+body.auto-landscape-rotated #hud-left-stack {
   top: calc(max(8px, env(safe-area-inset-top)) + 74px);
+  left: max(10px, env(safe-area-inset-left));
+  max-width: 260px;
+}
+body.auto-landscape-rotated #hud-objective {
   padding: 4px 10px;
   font-size: 11px;
-  max-width: 260px;
 }
 body.auto-landscape-rotated .dock-btn {
   padding: 7px 11px;
@@ -4556,25 +4574,16 @@ body.auto-landscape-rotated > #carry-plant-bar {
 
 /* ── Compact HUD Alert Pills ─────────────────────────────── */
 #hud-alerts {
-  position: fixed;
-  top: calc(max(10px, env(safe-area-inset-top)) + 126px);
-  left: max(12px, env(safe-area-inset-left));
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  max-width: 340px;
-  z-index: 24;
+  width: 100%;
   pointer-events: none;
 }
 #hud-alerts:empty { display: none; }
 body.on-title-screen #hud-alerts,
 body.photo-mode #hud-alerts,
 body.cutscene-locked #hud-alerts { display: none !important; }
-body.auto-landscape-rotated > #hud-alerts {
-  position: absolute !important;
-  top: 94px;
-  left: 10px;
-}
 .hud-alert-pill {
   pointer-events: auto;
   border: 1px solid rgba(255, 255, 255, 0.22);

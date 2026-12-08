@@ -125,12 +125,14 @@
     </div>
   </header>
 
-  <!-- Compact Objective Pill (Top-Left below topbar, never overlaps) -->
-  <div id="hud-objective">
-    <span class="obj-dot"></span>
-    <span id="obj-text">Bersihkan sampah di halaman, lalu wawancara calon anak kos di gerbang.</span>
+  <!-- Compact Objective Pill + Alert Chips Stack (Top-Left below topbar, never overlaps) -->
+  <div id="hud-left-stack">
+    <div id="hud-objective">
+      <span class="obj-dot"></span>
+      <span id="obj-text">Bersihkan sampah di halaman, lalu wawancara calon anak kos di gerbang.</span>
+    </div>
+    <div id="hud-alerts" aria-live="polite"></div>
   </div>
-  <div id="hud-alerts" aria-live="polite"></div>
 
   <!-- Smooth Sleep Transition Overlay -->
   <div id="sleep-fade-overlay" class="sleep-fade-overlay" aria-hidden="true">
