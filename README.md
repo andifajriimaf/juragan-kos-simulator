@@ -51,11 +51,12 @@ Game otomatis meminta orientasi landscape di HP dan memakai preset Grafis Ringan
 ```bash
 npm ci
 npm run dev      # http://localhost:5173
+npm test         # unit test (node:test, tanpa dependency tambahan)
 npm run build    # typecheck (tsc --noEmit) + build ke dist/
 npm run preview  # cek hasil build
 ```
 
-Butuh Node 22+ (Vite 8 dan TypeScript 5.9).
+Butuh Node 22.18+ (Vite 8, TypeScript 5.9, dan `node --experimental-strip-types` untuk test).
 
 ## PWA & update
 
@@ -71,28 +72,29 @@ Butuh Node 22+ (Vite 8 dan TypeScript 5.9).
 - **Penting untuk iOS:** penyimpanan browser bisa dibersihkan OS. Ekspor save berkala, lalu impor lagi kalau progres hilang.
 - `GameState.saveVersion` dipakai untuk memigrasikan save lama.
 
-## Tes mandiri
+## Test
 
-Tidak ada test runner pihak ketiga (supaya `package-lock.json` tetap sinkron). Cek logika inti langsung di browser:
+Dua lapis, tanpa dependency test pihak ketiga:
 
-```
-https://<alamat-game>/?selftest=1
-```
+- **Unit test** — `npm test` menjalankan `node --experimental-strip-types --test tests/*.test.ts`. Ada 20 file di `tests/` untuk logika murni: ekonomi & sewa, save (state/code/backup), keluhan, furnitur, aturan penghuni & pemilihan model, pesanan Warung, konten bantuan/pengaturan, HUD tour, pause menu, modal bangkrut, util HTML/Kos, dan progresi. Ini yang dijalankan CI di setiap push dan pull request.
+- **Self-test di browser** — buka `https://<alamat-game>/?selftest=1` untuk cek cerita, misi, ending, alumni, tier rating, dan angka ekonomi pada build yang sedang jalan. Hasil muncul di toast, modal, dan `console.table`.
 
-Hasil tiap cek muncul di toast, modal, dan `console.table`. CI menjalankan `tsc --noEmit` + `vite build` di setiap push dan pull request.
+CI (`.github/workflows/deploy-pages.yml`) menjalankan `npm ci` → `npm test` → `npm run build`; job deploy hanya jalan di `main`.
 
 ## Struktur
 
 ```
 index.html             # shell HUD, overlay, boot loader
 public/                # aset 3D, ikon PWA, service worker
-src/main.ts            # game loop, interaksi, ekonomi, HUD, simpan
+src/main.ts            # game loop, interaksi, HUD, orkestrasi
+src/game/              # logika murni: ekonomi, sewa, save, furnitur, keluhan, aturan penghuni
 src/world/KosWorld.ts   # diorama 3D, NPC, cuaca, properti
-src/story.ts           # bab cerita, misi, side-story, dilemma
+src/story.ts           # bab cerita, misi, side-story, dilemma, ending
 src/economyConfig.ts   # semua angka balancing
-src/ui/                # HP Juragan, dialog RPG, pembuat karakter
+src/ui/                # HP Juragan, dialog RPG, pembuat karakter, konten menu
 src/audio.ts           # suara prosedural (Web Audio)
 src/selftest.ts        # cek logika inti (?selftest=1)
+tests/                 # unit test node:test (npm test)
 CREDITS.md             # sumber & lisensi aset 3D
 LICENSE                # lisensi kode (MIT)
 ```

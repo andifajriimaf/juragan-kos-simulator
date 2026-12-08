@@ -5,7 +5,9 @@ export default defineConfig({
   server: {
     host: '0.0.0.0',
     port: 5173,
-    allowedHosts: true,
+    // Hanya localhost + alamat IP (akses dari HP di WiFi yang sama) yang dilayani,
+    // supaya dev server tidak menjawab Host header sembarang (DNS rebinding).
+    allowedHosts: ['localhost', '127.0.0.1'],
   },
   build: {
     chunkSizeWarningLimit: 900,
