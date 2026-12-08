@@ -1633,6 +1633,7 @@ class JuraganKosGame {
     // Pilih kesulitan di layar judul: hanya berlaku untuk game baru (belum ada save).
     const syncDifficultyChips = () => {
       const current = this.hasExistingSave ? getDifficulty(this.state).id : loadDifficultyPreference(localStorage);
+      document.getElementById('title-difficulty')?.classList.toggle('hidden', this.hasExistingSave);
       document.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((chip) => {
         chip.classList.toggle('active', chip.dataset.difficulty === current);
       });
@@ -9588,6 +9589,7 @@ class JuraganKosGame {
     this.controls.enabled = false;
     this.hasExistingSave = true;
     document.body.classList.add('on-title-screen');
+    document.getElementById('title-difficulty')?.classList.add('hidden');
     document.getElementById('btn-reset-save')?.classList.remove('hidden');
     const playBtn = document.getElementById('btn-play');
     if (playBtn) playBtn.textContent = '▶ Lanjutkan Main';
