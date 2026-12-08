@@ -6926,7 +6926,7 @@ export class KosWorld {
     bulb.position.set(0, 2.38, 0.25);
     g.add(bulb);
 
-    // Glowing embers marker (toggled 19:00-03:00)
+    // Glowing embers marker (toggled 17:00-03:00)
     const embers = new THREE.Mesh(
       new THREE.BoxGeometry(0.55, 0.06, 0.25),
       new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.5, roughness: 0.5 })
@@ -6935,7 +6935,7 @@ export class KosWorld {
     embers.name = 'warung_embers';
     g.add(embers);
 
-    // 3D NPC Bu Dewi (Custom Smooth GLB!) — visible 19:00-03:00
+    // 3D NPC Bu Dewi (Custom Smooth GLB!) — visible 17:00-03:00
     const buDewi = new THREE.Group();
     buDewi.name = 'bu_dewi_npc';
     buDewi.position.set(0.1, 0, -0.35);

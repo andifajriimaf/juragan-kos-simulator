@@ -4972,7 +4972,7 @@ class JuraganKosGame {
     } else if (this.isBuDewiOpen() && (!bdOrder || bdOrder.day !== this.state.day)) {
       choices.push({
         label: `🍢 Tanya ${t.name} Mau Titip Warung Pecel Bu Dewi?`,
-        sublabel: `Warung buka 19:00–03:00 · dapat uang ganti + tip & +12% kepuasan`,
+        sublabel: `Warung buka 17:00–03:00 · dapat uang ganti + tip & +12% kepuasan`,
         tone: 'primary',
         onSelect: () => {
           const combos = [
@@ -6082,7 +6082,7 @@ class JuraganKosGame {
 
   private isBuDewiOpen(): boolean {
     const h = ((this.state.timeOfDay % 24) + 24) % 24;
-    return h >= 19 || h < 3;
+    return h >= 17 || h < 3;
   }
 
   private openBuDewiWarungModal() {
@@ -6098,8 +6098,8 @@ class JuraganKosGame {
             <div style="font-size:15px;font-weight:800;color:#b91c1c;margin-bottom:6px;">Warung Tutup</div>
             <div style="font-size:13px;color:#475569;line-height:1.5;margin-bottom:14px;">
               Sekarang masih jam <b>${clockStr}</b>.<br/>
-              Warung Pecel Bu Dewi buka setiap malam jam <b>19:00 – 03:00 pagi</b>.<br/>
-              Mampir lagi nanti malam ya, Juragan!
+              Warung Pecel Bu Dewi buka setiap sore–malam jam <b>17:00 – 03:00 pagi</b>.<br/>
+              Mampir lagi nanti sore ya, Juragan!
             </div>
             <button id="btn-budewi-closed-ok" class="btn-primary" style="width:100%;">Oke, Nanti Malam ke Sini</button>
           </div>
