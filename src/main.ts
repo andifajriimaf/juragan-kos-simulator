@@ -73,7 +73,7 @@ import {
   TRAIT_LABELS,
   WEEKLY_EVENTS,
 } from './story';
-import { applyRatingDelta, computeDeposit, computeMonthlyBills, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, loanMonthlyInterest, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
+import { applyRatingDelta, computeDeposit, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
 import { sfx } from './audio';
 import { AABB, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
 import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, resolveStreetNpcPortraitProfile } from './world/streetWalkers';
@@ -115,7 +115,7 @@ import {
 } from './game/difficulty';
 import { getTextSpeedId, setTextSpeed, TEXT_SPEED_ORDER, TEXT_SPEEDS } from './ui/textSpeed';
 import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, TEXT_SCALES } from './ui/textScale';
-import { formatErrorReport, loadErrorLog, recordRuntimeError } from './game/errorLog';
+import { clearErrorLog, formatErrorReport, loadErrorLog, recordRuntimeError } from './game/errorLog';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 const APP_VERSION = '0.2.0';
@@ -1004,17 +1004,30 @@ class JuraganKosGame {
     try {
       backupCurrentSave();
       localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, '0');
-      const mm = String(now.getMinutes()).padStart(2, '0');
-      this.lastSavedClockText = `${hh}.${mm}`;
-      if (this.elPauseSaveNote) {
-        this.elPauseSaveNote.textContent = `Tersimpan otomatis · terakhir pukul ${this.lastSavedClockText}. Dimuat lagi di tempat yang sama.`;
-      }
+      this.markSavedNow();
     } catch {
-      if (this.elPauseSaveNote) {
-        this.elPauseSaveNote.textContent = 'Peringatan: gagal menyimpan ke penyimpanan browser (kuota penuh).';
+      // Kuota localStorage bisa penuh karena save aktif + 3 cadangan + 3 slot + checkpoint + log error.
+      // Log error paling tidak berharga, jadi kosongkan dulu lalu coba simpan sekali lagi.
+      clearErrorLog(localStorage);
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
+        this.markSavedNow();
+      } catch {
+        if (this.elPauseSaveNote) {
+          this.elPauseSaveNote.textContent = 'Peringatan: gagal menyimpan ke penyimpanan browser (kuota penuh).';
+        }
       }
+    }
+  }
+
+  /** Catat jam simpan terakhir di catatan menu Pause. */
+  private markSavedNow() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    this.lastSavedClockText = `${hh}.${mm}`;
+    if (this.elPauseSaveNote) {
+      this.elPauseSaveNote.textContent = `Tersimpan otomatis · terakhir pukul ${this.lastSavedClockText}. Dimuat lagi di tempat yang sama.`;
     }
   }
 
