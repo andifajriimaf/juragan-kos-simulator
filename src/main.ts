@@ -8517,7 +8517,7 @@ class JuraganKosGame {
         unpaidStaffSalary: unpaidCarry,
         loanBalance: risk.loanBalance,
         loanRate: risk.loanInterestRate || ECONOMY_CONFIG.debt.bankMonthlyInterestRate,
-        billMultiplier: getDifficulty(this.state).billMultiplier,
+        billMultiplier: getDifficulty(this.state).billMultiplier * (getCurrentPlayerLevel(this.state) <= 5 ? 0.65 : 1),
       });
       const bill = settle.bills!;
       const elecBill = bill.electricity;
@@ -8615,14 +8615,16 @@ class JuraganKosGame {
       // Furniture wear & cheap-repair rebreak check
       if (!r.furnitureCondition) r.furnitureCondition = {};
       let roomHasBroken = false;
+      const earlyWearScale = getCurrentPlayerLevel(this.state) <= 5 ? 0.4 : 1;
       for (const fId of ALL_FURNITURE_TYPES) {
         if (!r.furniture[fId]) continue;
         const cur = r.furnitureCondition[fId] ?? 100;
         const wear =
-          fId === 'ac'
+          (fId === 'ac'
             ? ECONOMY_CONFIG.maintenance.acDailyWear
             : ECONOMY_CONFIG.maintenance.dailyWearMin +
-              Math.random() * (ECONOMY_CONFIG.maintenance.dailyWearMax - ECONOMY_CONFIG.maintenance.dailyWearMin);
+              Math.random() * (ECONOMY_CONFIG.maintenance.dailyWearMax - ECONOMY_CONFIG.maintenance.dailyWearMin)) *
+          earlyWearScale;
         let nextCond = Math.max(0, +(cur - wear).toFixed(1));
         if (
           r.cheapRepairRiskUntilDay?.[fId] &&
