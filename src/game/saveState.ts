@@ -3,6 +3,7 @@ import { computeRoomRent, WALL_PAINT_CATALOG } from '../data';
 import { DEFAULT_APPEARANCE } from '../ui/CharacterCreator';
 import { createEmptyFurniture, createEmptyInventory, migrateFurniture } from './furniture';
 import { SAVE_BACKUP_KEYS, SAVE_KEY } from './saveBackup';
+import { stripLegacyCheckpoint, writeCheckpoint } from './checkpoint';
 
 export { SAVE_BACKUP_KEYS, SAVE_KEY };
 
@@ -146,9 +147,23 @@ export function loadState(): GameState | null {
   for (const raw of candidates) {
     if (!raw) continue;
     const state = migrateSave(raw);
-    if (state) return state;
+    if (state) return migrateLegacyCheckpoint(state);
   }
   return null;
+}
+
+/**
+ * Save lama menaruh salinan SELURUH state di dalam state (`chapterCheckpointJson`).
+ * Pindahkan ke kunci sendiri sekali, lalu bersihkan dari state supaya save tidak dobel.
+ */
+export function migrateLegacyCheckpoint(state: GameState): GameState {
+  if (!state.chapterCheckpointJson) return state;
+  try {
+    writeCheckpoint(localStorage, state.chapterCheckpointLevel ?? 1, state.chapterCheckpointJson);
+  } catch {
+    /* storage penuh: tetap lanjut tanpa checkpoint */
+  }
+  return stripLegacyCheckpoint(state);
 }
 
 function migrateSave(raw: string): GameState | null {
