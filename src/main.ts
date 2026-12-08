@@ -1581,15 +1581,23 @@ class JuraganKosGame {
         enterGame();
       } else {
         this.elStartOverlay.classList.add('hidden');
-        this.creator.open(this.state.player, false, async (appearance, kosName) => {
-          this.state.player = appearance;
-          this.state.kosName = kosName;
-          this.world.setKosName(kosName);
-          this.hasExistingSave = true;
-          this.save();
-          await this.world.setPlayerAppearance(appearance);
-          enterGame();
-        }, this.state.kosName);
+        this.creator.open(
+          this.state.player,
+          false,
+          async (appearance, kosName) => {
+            this.state.player = appearance;
+            this.state.kosName = kosName;
+            this.world.setKosName(kosName);
+            this.hasExistingSave = true;
+            this.save();
+            await this.world.setPlayerAppearance(appearance);
+            enterGame();
+          },
+          this.state.kosName,
+          () => {
+            this.elStartOverlay.classList.remove('hidden');
+          }
+        );
       }
     });
 
@@ -1607,31 +1615,39 @@ class JuraganKosGame {
     document.getElementById('btn-reset-save')!.addEventListener('click', () => {
       lockLandscapeNow();
       sfx.playClick();
-      localStorage.removeItem(SAVE_KEY);
-      for (const bk of SAVE_BACKUP_KEYS) localStorage.removeItem(bk);
-      clearCheckpoint(localStorage);
-      localStorage.removeItem('juragan_kos_hud_tour_v2');
-      localStorage.removeItem('juragan_kos_phone_tour_v1');
-      localStorage.removeItem('juragan_kos_shop_guide_v1');
-      localStorage.removeItem('juragan_kos_wa_guide_v1');
-      this.state = createInitialState();
-      this.hasExistingSave = false;
-      this.pakRtIntroLocked = false;
-      this.isSleepingWalk = false;
-      document.body.classList.remove('cutscene-locked');
-      this.world.resetTransientActors();
-      this.world.syncState(this.state);
-      this.updateHUD();
+      const freshState = createInitialState();
       this.elStartOverlay.classList.add('hidden');
-      this.creator.open(this.state.player, false, async (appearance, kosName) => {
-        this.state.player = appearance;
-        this.state.kosName = kosName;
-        this.world.setKosName(kosName);
-        this.hasExistingSave = true;
-        this.save();
-        await this.world.setPlayerAppearance(appearance);
-        enterGame();
-      }, this.state.kosName);
+      this.creator.open(
+        freshState.player,
+        false,
+        async (appearance, kosName) => {
+          localStorage.removeItem(SAVE_KEY);
+          for (const bk of SAVE_BACKUP_KEYS) localStorage.removeItem(bk);
+          clearCheckpoint(localStorage);
+          localStorage.removeItem('juragan_kos_hud_tour_v2');
+          localStorage.removeItem('juragan_kos_phone_tour_v1');
+          localStorage.removeItem('juragan_kos_shop_guide_v1');
+          localStorage.removeItem('juragan_kos_wa_guide_v1');
+          this.state = freshState;
+          this.state.player = appearance;
+          this.state.kosName = kosName;
+          this.pakRtIntroLocked = false;
+          this.isSleepingWalk = false;
+          document.body.classList.remove('cutscene-locked');
+          this.world.resetTransientActors();
+          this.world.setKosName(kosName);
+          this.world.syncState(this.state);
+          this.updateHUD();
+          this.hasExistingSave = true;
+          this.save();
+          await this.world.setPlayerAppearance(appearance);
+          enterGame();
+        },
+        freshState.kosName,
+        () => {
+          this.elStartOverlay.classList.remove('hidden');
+        }
+      );
     });
 
     document.getElementById('btn-phone')!.addEventListener('click', () => {
@@ -4974,17 +4990,25 @@ class JuraganKosGame {
       sfx.playClick();
       this.closeModal();
       this.controls.enabled = false;
-      this.creator.open(this.state.player, true, (appearance, kosName) => {
-        this.state.player = appearance;
-        this.state.kosName = kosName;
-        this.world.setPlayerAppearance(appearance);
-        this.world.setKosName(kosName);
-        const h1 = document.querySelector('#start-overlay h1');
-        if (h1) h1.textContent = kosName;
-        this.save();
-        this.controls.enabled = true;
-        this.toast(`Karakter ${appearance.name} & nama "${kosName}" berhasil disimpan!`);
-      }, this.state.kosName);
+      this.creator.open(
+        this.state.player,
+        true,
+        (appearance, kosName) => {
+          this.state.player = appearance;
+          this.state.kosName = kosName;
+          this.world.setPlayerAppearance(appearance);
+          this.world.setKosName(kosName);
+          const h1 = document.querySelector('#start-overlay h1');
+          if (h1) h1.textContent = kosName;
+          this.save();
+          this.controls.enabled = true;
+          this.toast(`Karakter ${appearance.name} & nama "${kosName}" berhasil disimpan!`);
+        },
+        this.state.kosName,
+        () => {
+          this.controls.enabled = true;
+        }
+      );
     });
     document.getElementById('btn-set-cam')?.addEventListener('click', () => {
       sfx.playClick();
