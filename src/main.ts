@@ -19,7 +19,8 @@ import {
 } from './types';
 import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrateFurniture } from './game/furniture';
 import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
-import { backupCurrentSave, SAVE_BACKUP_KEYS } from './game/saveBackup';
+import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/saveBackup';
+import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/checkpoint';
 import { decodeSaveCode, encodeSaveCode, isValidSaveState } from './game/saveCode';
 import { getWarungOrderSpec } from './game/warungOrders';
 import { createRandomComplaintForRoom } from './game/complaints';
@@ -715,12 +716,8 @@ class JuraganKosGame {
       this.world.syncState(this.state);
       this.renderer.render(this.scene(), this.camera);
     });
-    window.addEventListener('pagehide', () => {
-      if (this.started) this.save();
-    });
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden && this.started) this.save();
-    });
+    // pagehide/visibilitychange sudah ditangani sekali di bawah lewat flushSaveNow() (simpan sinkron),
+    // jadi tidak didaftarkan lagi di sini agar tidak menulis save dua kali.
     const markInputActive = () => {
       this.lastPlayerInputAt = performance.now();
     };
@@ -1612,6 +1609,7 @@ class JuraganKosGame {
       sfx.playClick();
       localStorage.removeItem(SAVE_KEY);
       for (const bk of SAVE_BACKUP_KEYS) localStorage.removeItem(bk);
+      clearCheckpoint(localStorage);
       localStorage.removeItem('juragan_kos_hud_tour_v2');
       localStorage.removeItem('juragan_kos_phone_tour_v1');
       localStorage.removeItem('juragan_kos_shop_guide_v1');
@@ -5068,6 +5066,8 @@ class JuraganKosGame {
             parsed.player.name = parsed.player.name.replace(/[<>"'&]/g, '').trim().slice(0, 20) || 'Juragan';
           }
           parsed.testMode = false;
+          // Simpan save yang sekarang ke ring backup dulu, supaya salah impor masih bisa dipulihkan.
+          rotateBackup(localStorage);
           localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
           const loaded = loadState();
           if (!loaded) throw new Error('Gagal memuat data save');
@@ -5138,6 +5138,7 @@ class JuraganKosGame {
       sfx.playAlert();
       localStorage.removeItem(SAVE_KEY);
       for (const bk of SAVE_BACKUP_KEYS) localStorage.removeItem(bk);
+      clearCheckpoint(localStorage);
       localStorage.removeItem('juragan_kos_hud_tour_v2');
       localStorage.removeItem('juragan_kos_phone_tour_v1');
       localStorage.removeItem('juragan_kos_shop_guide_v1');
@@ -7191,6 +7192,8 @@ class JuraganKosGame {
         if (!isValidSaveState(parsed)) {
           throw new Error('invalid');
         }
+        // Simpan progres sekarang ke ring backup dulu, supaya salah tempel masih bisa dipulihkan.
+        rotateBackup(localStorage);
         localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
         const loaded = loadState();
         if (!loaded) throw new Error('invalid');
@@ -7513,10 +7516,11 @@ class JuraganKosGame {
 
   private saveChapterCheckpoint() {
     const lvl = getCurrentPlayerLevel(this.state);
-    if ((this.state.chapterCheckpointLevel ?? 0) < lvl || !this.state.chapterCheckpointJson) {
-      const copy = { ...this.state, chapterCheckpointJson: undefined };
-      this.state.chapterCheckpointLevel = lvl;
-      this.state.chapterCheckpointJson = JSON.stringify(copy);
+    const existing = readCheckpoint(localStorage);
+    if (!existing || existing.level < lvl) {
+      // Simpan ringkas di kunci sendiri (bukan di dalam GameState) agar save utama tidak dobel.
+      const { chapterCheckpointJson: _ignoredJson, chapterCheckpointLevel: _ignoredLevel, ...rest } = this.state;
+      writeCheckpoint(localStorage, lvl, JSON.stringify(rest));
     }
   }
 
@@ -7552,6 +7556,7 @@ class JuraganKosGame {
   private openBankruptcyModal(reasonTitle: string) {
     if (this.state.testMode) return;
     const risk = this.ensureRisk();
+    const checkpoint = readCheckpoint(localStorage);
     const ctx = {
       reasonTitle,
       rating: this.state.rating,
@@ -7559,15 +7564,16 @@ class JuraganKosGame {
       loanBalance: risk.loanBalance,
       forceCollectTotalCount: risk.forceCollectTotalCount,
       lateRepairsCount: risk.lateRepairsCount,
-      hasCheckpoint: Boolean(this.state.chapterCheckpointJson),
-      checkpointLevel: this.state.chapterCheckpointLevel,
+      hasCheckpoint: Boolean(checkpoint),
+      checkpointLevel: checkpoint?.level,
     };
 
     this.openModal('💸 JURAGAN BANGKRUT — Kos Disita!', renderBankruptcyModalHtml(ctx));
     document.getElementById('btn-bankrupt-retry')?.addEventListener('click', () => {
-      if (this.state.chapterCheckpointJson) {
+      const saved = readCheckpoint(localStorage);
+      if (saved) {
         try {
-          const restored = JSON.parse(this.state.chapterCheckpointJson) as GameState;
+          const restored = JSON.parse(saved.state) as GameState;
           this.state = {
             ...restored,
             risk: { ...createDefaultRiskState(), ...(restored.risk ?? {}), criticalDebtStartDay: null, emergencyRescueStartDay: null },
@@ -7592,6 +7598,7 @@ class JuraganKosGame {
       ensureStoryProgress(fresh).prologueSeen = true;
       ensureStoryProgress(fresh).mbahDarmiRecipeUnlocked = true;
       this.state = fresh;
+      clearCheckpoint(localStorage);
       this.toast('Mulai baru dengan bonus 1 Resep Warung Rahasia sudah terbuka!');
       this.closeModal();
       this.syncAndSave();
