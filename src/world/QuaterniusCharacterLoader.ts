@@ -838,21 +838,26 @@ class QuaterniusCharacterManager {
         hasUmbrella = visible;
         if (visible && !umbrellaGroup) {
           umbrellaGroup = new THREE.Group();
+          // Pivot (0, 0, 0) sits right in the palm so tilting never pulls the shaft out of the hand!
           const pole = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.014, 0.014, 0.62, 6),
+            new THREE.CylinderGeometry(0.014, 0.014, 1.0, 6),
             new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
           );
-          pole.position.y = 0.31;
+          pole.position.y = 0.36;
           umbrellaGroup.add(pole);
-          umbrellaCanopyMat = new THREE.MeshStandardMaterial({ color: canopyHex, roughness: 0.55 });
+          umbrellaCanopyMat = new THREE.MeshStandardMaterial({
+            color: canopyHex,
+            roughness: 0.55,
+            side: THREE.DoubleSide,
+          });
           const canopy = new THREE.Mesh(
             new THREE.SphereGeometry(0.52, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45),
             umbrellaCanopyMat
           );
-          canopy.position.y = 0.48;
+          canopy.position.y = 0.36;
           umbrellaGroup.add(canopy);
-          umbrellaGroup.position.set(-0.18, 0.84, 0.16);
-          umbrellaGroup.rotation.set(-0.32, 0, 0.16);
+          umbrellaGroup.position.set(-0.18, 0.98, 0.16);
+          umbrellaGroup.rotation.set(-0.28, 0, 0.14);
           root.add(umbrellaGroup);
         }
         if (umbrellaGroup) {
@@ -1003,7 +1008,7 @@ class QuaterniusCharacterManager {
           bHandR.updateWorldMatrix(true, false);
           bHandR.getWorldPosition(_vA);
           root.worldToLocal(_vA);
-          umbrellaGroup.position.set(_vA.x, _vA.y - 0.14, _vA.z);
+          umbrellaGroup.position.set(_vA.x - 0.01, _vA.y + 0.02, _vA.z + 0.03);
         }
       },
     };
@@ -1684,8 +1689,8 @@ class QuaterniusCharacterManager {
         );
         handle.position.y = -0.02;
         ug.add(handle);
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.66, 8), poleMat);
-        pole.position.y = 0.33;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.92, 8), poleMat);
+        pole.position.y = 0.42;
         ug.add(pole);
         umbrellaCanopyMat = new THREE.MeshStandardMaterial({
           color: canopyHex,
