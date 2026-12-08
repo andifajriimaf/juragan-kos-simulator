@@ -4533,16 +4533,22 @@ class JuraganKosGame {
       }
     }
 
-    // Check if tenant has an uncompleted personal Side-Story!
+    // Check if tenant has an uncompleted personal Side-Story / daily social chat (1× social interaction per tenant per day)
     const spTenant = ensureStoryProgress(this.state);
+    const choresToday = this.ensureDailyChores();
+    const coffeeTenantIds = (choresToday.coffeeTenantIds ??= []);
+    const coffeeKey = `${room.id}:${t.name}`;
+    const alreadySocializedToday =
+      t.lastSideStoryDay === this.state.day || coffeeTenantIds.includes(coffeeKey);
     const isHangout = t.activity === 'chatting_yard' || t.activity === 'garden_bench';
-    if (isHangout && this.hangoutDay !== this.state.day) {
+    if (!alreadySocializedToday && isHangout && this.hangoutDay !== this.state.day) {
       choices.push({
         label: `Nimbrung nongkrong santai bareng ${t.name} & anak kos`,
         sublabel: 'Gratis · +10⚡ Energi & +0.08★ Rating (1×/hari)',
         tone: 'success',
         onSelect: () => {
           this.hangoutDay = this.state.day;
+          t.lastSideStoryDay = this.state.day;
           this.state.energy = Math.min(100, (this.state.energy ?? 100) + 10);
           this.clampRating(0.08);
           sfx.playCash();
@@ -4618,10 +4624,7 @@ class JuraganKosGame {
       });
     }
 
-    const choresToday = this.ensureDailyChores();
-    const coffeeTenantIds = (choresToday.coffeeTenantIds ??= []);
-    const coffeeKey = `${room.id}:${t.name}`;
-    if (choresToday.coffeeSoldCount < 3 && !coffeeTenantIds.includes(coffeeKey)) {
+    if (!alreadySocializedToday && choresToday.coffeeSoldCount < 3) {
       const coffeeCost = 5_000;
       choices.push({
         label: `Tawarkan / Traktir Kopi Panas ke ${t.name} (−${formatRupiah(coffeeCost)})`,
@@ -4643,6 +4646,7 @@ class JuraganKosGame {
               }
               choresToday.coffeeSoldCount += 1;
               if (!coffeeTenantIds.includes(coffeeKey)) coffeeTenantIds.push(coffeeKey);
+              t.lastSideStoryDay = this.state.day;
               this.state.money -= coffeeCost;
               this.logBankTx(`Traktir Kopi ke ${t.name}`, -coffeeCost, 'lainnya');
               this.adjustTenantSatisfaction(t, 8);
@@ -4663,8 +4667,7 @@ class JuraganKosGame {
     if (this.dailySideStoryTopics.day !== this.state.day) {
       this.dailySideStoryTopics = { day: this.state.day, ids: new Set<string>() };
     }
-    const alreadyChattedSideStoryToday = t.lastSideStoryDay === this.state.day;
-    const nextSideStory = alreadyChattedSideStoryToday
+    const nextSideStory = alreadySocializedToday
       ? undefined
       : TENANT_SIDE_STORIES.find((s) => {
           if (spTenant.completedSideStories.includes(`${s.id}_${t.name}`)) return false;
