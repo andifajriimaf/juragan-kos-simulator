@@ -26,6 +26,7 @@ export interface HudAlertSummary {
   hasOjol: boolean;
   hasRival: boolean;
   complaintCount: number;
+  brokenLampCount: number;
   dueCount: number;
   key: string;
 }
@@ -47,8 +48,9 @@ export function computeHudAlerts(
     Partial<Pick<GameState, 'story' | 'upgrades' | 'rating'>>
 ): HudAlertSummary {
   const complaintCount = state.rooms.filter(
-    (r: RoomState) => Boolean((r.tenant?.complaint && !r.tenant.complaint.resolved) || r.lampBroken)
+    (r: RoomState) => Boolean(r.tenant?.complaint && !r.tenant.complaint.resolved)
   ).length;
+  const brokenLampCount = state.rooms.filter((r: RoomState) => Boolean(r.lampBroken)).length;
   const dueCount = state.rooms.filter(
     (r: RoomState) => Boolean(r.tenant && (r.tenant.rentStatus === 'due' || r.tenant.rentStatus === 'late'))
   ).length;
@@ -64,7 +66,8 @@ export function computeHudAlerts(
     hasOjol,
     hasRival,
     complaintCount,
+    brokenLampCount,
     dueCount,
-    key: `${hasProspective ? 1 : 0}|${hasOjol ? 1 : 0}|${hasRival ? 1 : 0}|${complaintCount}|${dueCount}`,
+    key: `${hasProspective ? 1 : 0}|${hasOjol ? 1 : 0}|${hasRival ? 1 : 0}|${complaintCount}|${brokenLampCount}|${dueCount}`,
   };
 }

@@ -8994,6 +8994,9 @@ class JuraganKosGame {
         if (alerts.complaintCount > 0) {
           pills.push(`<button type="button" class="hud-alert-pill complaint" data-alert-act="wa">🔧 ${alerts.complaintCount} Keluhan</button>`);
         }
+        if (alerts.brokenLampCount > 0) {
+          pills.push(`<button type="button" class="hud-alert-pill complaint" data-alert-act="lamp">💡 ${alerts.brokenLampCount} Lampu Rusak</button>`);
+        }
         if (alerts.dueCount > 0) {
           pills.push(`<button type="button" class="hud-alert-pill due" data-alert-act="billing">💸 ${alerts.dueCount} Tagihan</button>`);
         }
@@ -9003,6 +9006,14 @@ class JuraganKosGame {
             sfx.playClick();
             const act = btn.dataset.alertAct;
             if (act === 'wa') this.openPhone('wa');
+            else if (act === 'lamp') {
+              const brokenIds = this.state.rooms.filter((r) => r.lampBroken).map((r) => `Kamar ${r.id}`);
+              this.toast(
+                brokenIds.length > 0
+                  ? `Lampu rusak di ${brokenIds.join(', ')} — masuk kamar & ketuk saklar lampu di dinding untuk perbaiki!`
+                  : 'Semua lampu kamar sudah menyala normal.'
+              );
+            }
             else if (act === 'billing') this.openPhone('billing');
             else if (act === 'gate') this.toast('Calon anak kos sedang menunggu di depan gerbang kos!');
             else if (act === 'rival') this.toast('Juragan Somad (Rival Kos Melati) menunggu di depan gerbang — dekati untuk bicara!');
