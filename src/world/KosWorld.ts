@@ -1468,12 +1468,12 @@ export class KosWorld {
 
       this.scene.add(g);
 
-      // Solid collider for every neighbor house + front porch so player cannot walk through them
+      // Solid collider covering neighbor house, porch, & front yard fence (fenceZ = frontZ + 2.05)
       this.colliders.push({
         minX: h.x - h.w / 2 - 0.18,
         maxX: h.x + h.w / 2 + 0.18,
-        minZ: h.faceRoad ? h.z - h.d / 2 - 1.45 : h.z - h.d / 2 - 0.18,
-        maxZ: h.faceRoad ? h.z + h.d / 2 + 0.18 : h.z + h.d / 2 + 1.45,
+        minZ: h.faceRoad ? h.z - h.d / 2 - 2.22 : h.z - h.d / 2 - 0.18,
+        maxZ: h.faceRoad ? h.z + h.d / 2 + 0.18 : h.z + h.d / 2 + 2.22,
         floor: 1,
       });
     }
