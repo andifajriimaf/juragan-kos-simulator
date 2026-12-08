@@ -100,7 +100,7 @@ interface RoomVisuals {
     doorAutoClose: boolean;
     benchSeat?: [number, number, number];
     sitAtHangout?: boolean;
-    returningForActivity?: 'sleeping' | 'in_room';
+    returningForActivity?: 'sleeping' | 'in_room' | 'out';
   };
 }
 
@@ -5194,14 +5194,21 @@ export class KosWorld {
               const startX = wps.length > 0 ? wps[wps.length - 1].x : curPos.x;
               const startZ = wps.length > 0 ? wps[wps.length - 1].z : curPos.z;
               if (rv.floor === 2) {
-                this.pushKolamSafeWaypoints(wps, startX, startZ, -6.82, 2.05);
-                wps.push({ x: -6.82, y: 0.0, z: 2.05 });
-                wps.push({ x: -6.82, y: 0.24, z: 1.5 });
-                wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-                wps.push({ x: -6.82, y: 3.28, z: -2.22 });
-                if (rv.block === 'B') wps.push({ x: 7.25, y: 3.28, z: -2.22 });
-                wps.push({ x: rv.centerX, y: 3.28, z: -2.22 });
-                wps.push({ x: rv.centerX, y: 3.28, z: -5.1 });
+                // If already upstairs on Floor 2 balcony/stairs, walk directly along balcony into room — NEVER fly down to ground!
+                if (curPos.y > 1.8) {
+                  if (rv.block === 'B' && curPos.x < 7.25) wps.push({ x: 7.25, y: 3.28, z: -2.22 });
+                  wps.push({ x: rv.centerX, y: 3.28, z: -2.22 });
+                  wps.push({ x: rv.centerX, y: 3.28, z: -5.1 });
+                } else {
+                  this.pushKolamSafeWaypoints(wps, startX, startZ, -6.82, 2.05);
+                  wps.push({ x: -6.82, y: 0.0, z: 2.05 });
+                  wps.push({ x: -6.82, y: 0.24, z: 1.5 });
+                  wps.push({ x: -6.82, y: 3.24, z: -1.3 });
+                  wps.push({ x: -6.82, y: 3.28, z: -2.22 });
+                  if (rv.block === 'B') wps.push({ x: 7.25, y: 3.28, z: -2.22 });
+                  wps.push({ x: rv.centerX, y: 3.28, z: -2.22 });
+                  wps.push({ x: rv.centerX, y: 3.28, z: -5.1 });
+                }
               } else {
                 const entryX = rv.block === 'B' ? 11.8 : rv.centerX;
                 const entryZ = rv.block === 'B' ? -0.35 : -1.95;
@@ -5213,11 +5220,49 @@ export class KosWorld {
               rv.tenantRoam.waypoints = wps;
               rv.tenantRoam.wpIdx = 0;
             }
+          } else if (
+            act === 'out' &&
+            (rv.tenantRoam?.returningForActivity === 'out' || rv.tenantRig.group.visible)
+          ) {
+            // Walk out of room -> down the stairs (if Floor 2) -> out the front gate instead of vanishing on the spot!
+            walkingBackToRoom = true;
+            if (rv.tenantRoam?.returningForActivity !== 'out') {
+              const curPos = rv.tenantRig.group.position;
+              const wasUpstairs = curPos.y > 1.8 || (rv.floor === 2 && curPos.z < -3.0);
+              const wps: { x: number; y: number; z: number }[] = [];
+              if (curPos.z < -3.2) {
+                rv.door.targetAngle = Math.PI * 0.56;
+                wps.push({ x: rv.centerX, y: wasUpstairs ? 3.28 : 0.08, z: wasUpstairs ? -2.22 : -1.95 });
+              }
+              if (wasUpstairs) {
+                if (rv.block === 'B' || curPos.x > 7.25) wps.push({ x: 7.25, y: 3.28, z: -2.22 });
+                wps.push({ x: -6.82, y: 3.28, z: -2.22 });
+                wps.push({ x: -6.82, y: 3.24, z: -1.3 });
+                wps.push({ x: -6.82, y: 0.24, z: 1.5 });
+                wps.push({ x: -6.82, y: 0.0, z: 2.05 });
+              } else if (rv.block === 'B' && curPos.z < -1.0) {
+                wps.push({ x: 11.8, y: 0.0, z: -0.35 });
+              }
+              const lastPt = wps.length > 0 ? wps[wps.length - 1] : curPos;
+              this.pushKolamSafeWaypoints(wps, lastPt.x, lastPt.z, 0.0, 4.35);
+              wps.push({ x: 0.0, y: 0.0, z: 4.35 });
+              wps.push({ x: 0.0, y: 0.0, z: 7.45 });
+              if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
+              rv.tenantRoam = {
+                mode: 'walking_out_gate',
+                returningForActivity: 'out',
+                waypoints: wps,
+                wpIdx: 0,
+                timer: 0,
+                faceYaw: 0,
+                doorAutoClose: true,
+              };
+            }
           } else {
             rv.tenantRoam = undefined;
           }
         }
-        if (act === 'out') {
+        if (act === 'out' && !walkingBackToRoom) {
           rv.tenantRig.group.visible = false;
           rv.tenantRig.setSitting(false);
           rv.tenantRig.setWalking(false);
@@ -9493,15 +9538,20 @@ export class KosWorld {
               if (horiz > 0.04) {
                 const prevX = pos.x;
                 const prevZ = pos.z;
-                const { dirX, dirZ } = this.steerAroundActors(rv.tenantRig.group, pos, dx, dz, state, Boolean(roam.benchSeat));
+                const onStairsOrBalcony = pos.y > 0.2 || wp.y > 0.2;
+                const { dirX, dirZ } = onStairsOrBalcony
+                  ? { dirX: dx / horiz, dirZ: dz / horiz }
+                  : this.steerAroundActors(rv.tenantRig.group, pos, dx, dz, state, Boolean(roam.benchSeat));
                 const horizStep = (horiz / dist3) * step;
                 pos.x += dirX * horizStep;
                 pos.z += dirZ * horizStep;
                 pos.y += (dy / dist3) * step;
-                this.resolveNpcColliderPushout(pos, state, Boolean(roam.benchSeat));
+                if (!onStairsOrBalcony) {
+                  this.resolveNpcColliderPushout(pos, state, Boolean(roam.benchSeat));
+                }
                 const moved = Math.hypot(pos.x - prevX, pos.z - prevZ);
                 const rAny = roam as unknown as { stuckSec?: number };
-                if (moved < horizStep * 0.25) {
+                if (!onStairsOrBalcony && moved < horizStep * 0.25) {
                   rAny.stuckSec = (rAny.stuckSec ?? 0) + dt;
                   if (rAny.stuckSec > 0.65) {
                     // Anti-stuck smooth detour: step out into open yard space so tenants never stay stuck on a bench/chair/central pond!
@@ -9577,6 +9627,12 @@ export class KosWorld {
                 } else if (roam.mode === 'walking_to_room') {
                   roam.mode = 'in_room_brief';
                   roam.timer = 7 + Math.random() * 6;
+                } else if (roam.mode === 'walking_out_gate' && roam.returningForActivity === 'out') {
+                  if (roam.doorAutoClose) {
+                    rv.door.targetAngle = rState?.doorOpen ? Math.PI * 0.55 : 0;
+                  }
+                  rv.tenantRoam = undefined;
+                  rv.tenantRig.group.visible = false;
                 } else if (roam.mode === 'walking_out_gate') {
                   roam.mode = 'away_outside';
                   roam.timer = 8 + Math.random() * 6;
