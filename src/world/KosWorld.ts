@@ -8769,8 +8769,8 @@ export class KosWorld {
     this.blockBLuxGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofB;
     this.blockBFloor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah);
 
-    // Animate luxury centerpiece koi pond (swimming koi + expanding ripples) when owned!
-    if (this.kolamMewahGroup.visible) {
+    // Animate luxury centerpiece koi pond (swimming koi + expanding ripples) when owned & near camera!
+    if (this.kolamMewahGroup.visible && Math.hypot(playerPos.x - 7.45, playerPos.z - 1.65) < 20) {
       const cxK = 7.45;
       const czK = 1.65;
       for (const koi of this.kolamMewahKoi) {
@@ -8807,8 +8807,12 @@ export class KosWorld {
       }
     }
 
-    // Animate sparkling water fountain arcs + cascading lower-ring splashes + expanding pond ripples!
-    if (this.tamanMewahGroup.visible && this.fountainDrops.length > 0) {
+    // Animate sparkling water fountain arcs + cascading lower-ring splashes + expanding pond ripples when nearby!
+    if (
+      this.tamanMewahGroup.visible &&
+      this.fountainDrops.length > 0 &&
+      Math.hypot(playerPos.x - -4.3, playerPos.z - 1.35) < 19
+    ) {
       const half = Math.floor(this.fountainDrops.length / 2);
       for (let i = 0; i < this.fountainDrops.length; i++) {
         const drop = this.fountainDrops[i];
@@ -9586,12 +9590,28 @@ export class KosWorld {
         }
         this.staffRig.setWalking(isMoving);
         this.staffRig.setUmbrella(state.weather === 'rain', 0x15803d);
-        this.staffRig.update(dt);
+        const staffDist = Math.hypot(
+          this.staffRig.group.position.x - playerPos.x,
+          this.staffRig.group.position.z - playerPos.z
+        );
+        if (staffDist < 15) {
+          this.staffRig.update(dt);
+        } else if (staffDist < 24 && this.animFrameParity === 0) {
+          this.staffRig.update(dt * 2);
+        }
       }
     }
     if (this.rivalSomadRig) {
       this.rivalSomadRig.setUmbrella(state.weather === 'rain', 0x991b1b);
-      this.rivalSomadRig.update(dt);
+      const rivalDist = Math.hypot(
+        this.rivalSomadRig.group.position.x - playerPos.x,
+        this.rivalSomadRig.group.position.z - playerPos.z
+      );
+      if (rivalDist < 15) {
+        this.rivalSomadRig.update(dt);
+      } else if (rivalDist < 24 && this.animFrameParity === 0) {
+        this.rivalSomadRig.update(dt * 2);
+      }
     }
 
     // Animate 3D Mbak Rini (Staf Penjaga Laundry): works 08:00-18:00, goes home when Laundry is closed!
@@ -9627,7 +9647,12 @@ export class KosWorld {
         if (this.laundryStaffBasketClean) {
           this.laundryStaffBasketClean.visible = this.laundryStaffCarry === 'clean';
         }
-        this.laundryStaffRig.update(dt);
+        const laundryStaffDist = Math.hypot(pos.x - playerPos.x, pos.z - playerPos.z);
+        if (laundryStaffDist < 15) {
+          this.laundryStaffRig.update(dt);
+        } else if (laundryStaffDist < 24 && this.animFrameParity === 0) {
+          this.laundryStaffRig.update(dt * 2);
+        }
       }
     }
 
@@ -10171,11 +10196,13 @@ export class KosWorld {
       }
 
       v.group.position.x += v.dir * v.currentSpeed * dt;
-      for (const w of v.wheels) {
-        if (w.userData.spinAxis === 'x') {
-          w.rotation.x += (w.userData.spinDir ?? 1) * v.currentSpeed * dt * 2.8;
-        } else {
-          w.rotation.z -= v.currentSpeed * dt * 2.8;
+      if (Math.abs(v.group.position.x - playerPos.x) < 22) {
+        for (const w of v.wheels) {
+          if (w.userData.spinAxis === 'x') {
+            w.rotation.x += (w.userData.spinDir ?? 1) * v.currentSpeed * dt * 2.8;
+          } else {
+            w.rotation.z -= v.currentSpeed * dt * 2.8;
+          }
         }
       }
       if (v.dir === 1 && v.group.position.x > 42) v.group.position.x = -42;
@@ -10184,7 +10211,15 @@ export class KosWorld {
 
     // On mobile/tablet GPUs (Android & iOS), cull distant room interiors to slash draw calls as kos expands to Floor 2 & Blok B
     if (this.buDewiRig) {
-      this.buDewiRig.update(dt);
+      const buDewiDist = Math.hypot(
+        this.buDewiRig.group.position.x - playerPos.x,
+        this.buDewiRig.group.position.z - playerPos.z
+      );
+      if (buDewiDist < 15) {
+        this.buDewiRig.update(dt);
+      } else if (buDewiDist < 24 && this.animFrameParity === 0) {
+        this.buDewiRig.update(dt * 2);
+      }
     }
     if (this.dramaBadgeSprite && this.dramaBadgeSprite.visible) {
       this.dramaBadgeSprite.position.y = this.dramaBadgeBaseY + Math.sin(elapsed * 4.2) * 0.08;
@@ -10239,43 +10274,47 @@ export class KosWorld {
 
     // Rain weather system + realistic hand-held umbrellas for Ibu/Bapak Kos & ALL outdoor NPCs!
     const raining = state.weather === 'rain';
-    // Smoothly wet the asphalt road, courtyard tiles, & rain puddles when raining (and dry gradually when clear!)
+    // Smoothly wet the asphalt road, courtyard tiles, & rain puddles only while raining or drying (skip on dry sunny frames!)
     const targetWet = raining ? 1 : 0;
-    this.wetness += (targetWet - this.wetness) * Math.min(1, dt * (raining ? 0.9 : 0.45));
-    const w = this.wetness;
-    this.rainPuddlesGroup.visible = w > 0.08;
-    for (const child of this.rainPuddlesGroup.children) {
-      const m = (child as THREE.Mesh).material;
-      if (m instanceof THREE.MeshStandardMaterial) {
-        m.opacity = 0.88 * w;
+    const prevWet = this.wetness;
+    if (raining || prevWet > 0.001) {
+      this.wetness += (targetWet - this.wetness) * Math.min(1, dt * (raining ? 0.9 : 0.45));
+      if (!raining && this.wetness < 0.002) this.wetness = 0;
+      const w = this.wetness;
+      this.rainPuddlesGroup.visible = w > 0.08;
+      for (const child of this.rainPuddlesGroup.children) {
+        const m = (child as THREE.Mesh).material;
+        if (m instanceof THREE.MeshStandardMaterial) {
+          m.opacity = 0.88 * w;
+        }
       }
-    }
-    // Animate expanding concentric raindrop ripples across every puddle while raining!
-    for (const rp of this.puddleRipples) {
-      if (raining && w > 0.15) {
-        rp.phase = (rp.phase + dt * rp.speed) % 1;
-        const sc = 0.35 + rp.phase * rp.maxScale;
-        rp.mesh.scale.set(sc, sc, 1);
-        (rp.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - rp.phase) * 0.52 * w;
-      } else {
-        (rp.mesh.material as THREE.MeshBasicMaterial).opacity = 0;
+      // Animate expanding concentric raindrop ripples across every puddle while raining!
+      for (const rp of this.puddleRipples) {
+        if (raining && w > 0.15) {
+          rp.phase = (rp.phase + dt * rp.speed) % 1;
+          const sc = 0.35 + rp.phase * rp.maxScale;
+          rp.mesh.scale.set(sc, sc, 1);
+          (rp.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - rp.phase) * 0.52 * w;
+        } else {
+          (rp.mesh.material as THREE.MeshBasicMaterial).opacity = 0;
+        }
       }
-    }
-    if (this.roadMat) {
-      this.roadMat.roughness = 0.92 - w * 0.72;
-      this.roadMat.metalness = 0.03 + w * 0.24;
-      this.roadMat.color.setRGB(1 - w * 0.3, 1 - w * 0.27, 1 - w * 0.21);
-    }
-    if (this.roadTileMat) {
-      this.roadTileMat.roughness = 0.92 - w * 0.72;
-      this.roadTileMat.metalness = 0.03 + w * 0.24;
-      this.roadTileMat.color.setRGB(1 - w * 0.3, 1 - w * 0.27, 1 - w * 0.21);
-    }
-    for (const ym of [this.yardFloorMat, this.yardBMat]) {
-      if (ym) {
-        ym.roughness = 0.72 - w * 0.46;
-        ym.metalness = 0.04 + w * 0.16;
-        ym.color.setRGB(1 - w * 0.15, 1 - w * 0.13, 1 - w * 0.1);
+      if (this.roadMat) {
+        this.roadMat.roughness = 0.92 - w * 0.72;
+        this.roadMat.metalness = 0.03 + w * 0.24;
+        this.roadMat.color.setRGB(1 - w * 0.3, 1 - w * 0.27, 1 - w * 0.21);
+      }
+      if (this.roadTileMat) {
+        this.roadTileMat.roughness = 0.92 - w * 0.72;
+        this.roadTileMat.metalness = 0.03 + w * 0.24;
+        this.roadTileMat.color.setRGB(1 - w * 0.3, 1 - w * 0.27, 1 - w * 0.21);
+      }
+      for (const ym of [this.yardFloorMat, this.yardBMat]) {
+        if (ym) {
+          ym.roughness = 0.72 - w * 0.46;
+          ym.metalness = 0.04 + w * 0.16;
+          ym.color.setRGB(1 - w * 0.15, 1 - w * 0.13, 1 - w * 0.1);
+        }
       }
     }
     if (raining !== this.isRaining) {
@@ -10487,11 +10526,14 @@ export class KosWorld {
       const maxSafeZ = w.laneZ < 10 ? 7.38 : 17.9;
       w.rig.group.position.z = Math.max(minSafeZ, Math.min(maxSafeZ, w.laneZ + w.zOffset));
       w.rig.group.rotation.y = w.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
-      // Throttle distant sidewalk pedestrian skeletal animation (>18m away) to every other frame
-      const isFarWalker = Math.abs(w.rig.group.position.x - playerPos.x) > 18;
-      if (!isFarWalker) {
+      // Cull off-screen sidewalk pedestrian bone updates (>22m away) & throttle mid-distance (14..22m) without touching resolution!
+      const walkerDist = Math.hypot(
+        w.rig.group.position.x - playerPos.x,
+        w.rig.group.position.z - playerPos.z
+      );
+      if (walkerDist < 14) {
         w.rig.update(dt);
-      } else if ((i & 1) === this.animFrameParity) {
+      } else if (walkerDist < 22 && (i & 1) === this.animFrameParity) {
         w.rig.update(dt * 2);
       }
       if (w.dir === 1 && w.rig.group.position.x > 28) {
@@ -10514,7 +10556,9 @@ export class KosWorld {
       c.x += dt * 0.4;
       if (c.x > 36) c.x = -36;
     }
-    this.updateCloudMatrices();
+    if (this.animFrameParity === 0) {
+      this.updateCloudMatrices();
+    }
 
     this.updateDayNightLighting(state.timeOfDay, raining);
   }
