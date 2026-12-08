@@ -7570,10 +7570,28 @@ export class KosWorld {
     treeUrls.forEach((url, variantIdx) => {
       loader.load(url, (gltf) => {
         const tpl = gltf.scene;
+        // Strip tiny stray specks (< 0.25m) & re-center tree_2/tree_3 whose GLB pivots are 7–9m off-center
+        if (tpl.children.length > 1) {
+          const childSize = new THREE.Vector3();
+          const strayChildren = tpl.children.filter((child) => {
+            new THREE.Box3().setFromObject(child).getSize(childSize);
+            return Math.max(childSize.x, childSize.y, childSize.z) < 0.25;
+          });
+          if (strayChildren.length < tpl.children.length) {
+            strayChildren.forEach((child) => tpl.remove(child));
+          }
+        }
+        const treeBox = new THREE.Box3().setFromObject(tpl);
+        const treeCtr = new THREE.Vector3();
+        treeBox.getCenter(treeCtr);
+        const normalizedTpl = new THREE.Group();
+        tpl.position.set(-treeCtr.x, -treeBox.min.y, -treeCtr.z);
+        normalizedTpl.add(tpl);
+
         this.treeModelMounts.forEach((mount, mountIdx) => {
           if (mountIdx % treeUrls.length !== variantIdx) return;
           mount.group.clear();
-          const clone = tpl.clone(true);
+          const clone = normalizedTpl.clone(true);
           clone.scale.setScalar(mount.scale);
           clone.rotation.y = (mountIdx * 1.7) % (Math.PI * 2);
           clone.traverse((c) => {

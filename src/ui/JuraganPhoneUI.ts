@@ -1720,10 +1720,13 @@ export class JuraganPhoneUI {
   // ulang listener tiap kali innerHTML diganti.
   private handleScreenClick(ev: MouseEvent): void {
     const st = this.state;
-    const start = ev.target as HTMLElement | null;
+    const start = ev.target instanceof Element ? ev.target : (ev.target as Node | null)?.parentElement ?? null;
     if (!st || !start) return;
 
-    const pick = (sel: string) => start.closest<HTMLElement>(sel);
+    const pick = (sel: string): HTMLElement | null => {
+      const el = start.closest<HTMLElement>(sel);
+      return el && this.screenEl.contains(el) ? el : null;
+    };
     const click = () => sfx.playClick();
     const goHome = () => {
       this.activeTab = 'home';
