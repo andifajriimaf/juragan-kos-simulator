@@ -10409,8 +10409,12 @@ export class KosWorld {
           }
         }
       }
-      if (v.dir === 1 && v.group.position.x > 42) v.group.position.x = -42;
-      if (v.dir === -1 && v.group.position.x < -42) v.group.position.x = 42;
+      if (v.dir === 1 && v.group.position.x > 48) {
+        v.group.position.x = -(78 + Math.random() * 62);
+      }
+      if (v.dir === -1 && v.group.position.x < -48) {
+        v.group.position.x = 78 + Math.random() * 62;
+      }
     }
 
     // On mobile/tablet GPUs (Android & iOS), cull distant room interiors to slash draw calls as kos expands to Floor 2 & Blok B
