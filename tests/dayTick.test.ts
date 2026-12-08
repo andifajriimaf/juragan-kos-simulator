@@ -6,8 +6,11 @@ import { computeMonthlyBills } from '../src/economyConfig.ts';
 test('tanggal 1 dihitung dari siklus 30 hari, hari pertama tidak dihitung', () => {
   assert.equal(isMonthlyBillDay(1), false);
   assert.equal(isMonthlyBillDay(2), false);
+  assert.equal(isMonthlyBillDay(11), true);
+  assert.equal(isMonthlyBillDay(21), true);
   assert.equal(isMonthlyBillDay(31), true);
   assert.equal(isMonthlyBillDay(61), true);
+  assert.equal(isMonthlyBillDay(10), false);
   assert.equal(isMonthlyBillDay(30), false);
   assert.equal(isMonthlyBillDay(32), false);
 });

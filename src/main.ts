@@ -73,7 +73,7 @@ import {
   TRAIT_LABELS,
   WEEKLY_EVENTS,
 } from './story';
-import { applyRatingDelta, computeDeposit, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
+import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
 import { sfx } from './audio';
 import { AABB, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
 import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, resolveStreetNpcPortraitProfile } from './world/streetWalkers';
@@ -376,9 +376,14 @@ class JuraganKosGame {
             );
           }
           this.ensureRoomsAligned();
-          sfx.playRepair();
-          this.toast(`${upg.name} selesai dibangun! Selamat Juragan!`);
           this.syncAndSave();
+          if (id === 'lantai_2' || id === 'lahan_baru' || id === 'blok_b_lantai_2') {
+            this.phone.close();
+            this.triggerExpansionConstruction(id, upg.name);
+          } else {
+            sfx.playRepair();
+            this.toast(`${upg.name} selesai dibangun! Selamat Juragan!`);
+          }
           this.phone.refresh(this.state);
         }
       },
@@ -688,17 +693,17 @@ class JuraganKosGame {
           (r) =>
             r.tenant &&
             r.tenant.rentStatus === 'paid' &&
-            ((r.tenant.nextBillDay ?? this.state.day + 30) - this.state.day) <= 30
+            ((r.tenant.nextBillDay ?? nextRentBillDay(this.state.day)) - this.state.day) <= BILLING_CYCLE_DAYS
         );
         if (!target?.tenant) {
-          this.toast('Tidak ada penghuni aktif (jatuh tempo ≤30 hari) yang bisa dimintai bayar di muka.', 'warn');
+          this.toast(`Tidak ada penghuni aktif (jatuh tempo ≤${BILLING_CYCLE_DAYS} hari) yang bisa dimintai bayar di muka.`, 'warn');
           return;
         }
         chores.emergencyAdvanceRentUsed = true;
         const advance = Math.round((target.tenant.agreedRent || 250_000) * 0.5);
         this.state.money += advance;
         this.state.totalEarned += advance;
-        target.tenant.nextBillDay = (target.tenant.nextBillDay ?? this.state.day + 30) + 15;
+        target.tenant.nextBillDay = (target.tenant.nextBillDay ?? nextRentBillDay(this.state.day)) + Math.ceil(BILLING_CYCLE_DAYS / 2);
         this.adjustTenantSatisfaction(target.tenant, ECONOMY_CONFIG.debt.advanceRentSatisfactionPenalty);
         this.logBankTx(`Minta Bayar di Muka Kamar ${target.id} (${target.tenant.name})`, advance, 'sewa');
         sfx.playCash();
@@ -2439,7 +2444,7 @@ class JuraganKosGame {
       t.rentStatus = 'paid';
       this.recordWeeklyProgress('collect_rent', 1);
       t.missedPayments = 0;
-      t.nextBillDay = this.state.day + 30;
+      t.nextBillDay = nextRentBillDay(this.state.day);
       ensureStoryProgress(this.state).rentsCollectedCount += 1;
 
       this.logBankTx(
@@ -4159,11 +4164,15 @@ class JuraganKosGame {
             );
           }
           this.ensureRoomsAligned();
-
-          sfx.playRepair();
-          this.toast(`${upg.name} selesai dibangun! Selamat Juragan!`);
           this.syncAndSave();
-          this.openShopModal();
+          if (id === 'lantai_2' || id === 'lahan_baru' || id === 'blok_b_lantai_2') {
+            this.closeModal();
+            this.triggerExpansionConstruction(id, upg.name);
+          } else {
+            sfx.playRepair();
+            this.toast(`${upg.name} selesai dibangun! Selamat Juragan!`);
+            this.openShopModal();
+          }
         }
       });
     });
@@ -4575,7 +4584,7 @@ class JuraganKosGame {
               ...pt,
               rentStatus: 'paid',
               daysStayed: 1,
-              nextBillDay: this.state.day + 30,
+              nextBillDay: nextRentBillDay(this.state.day),
               agreedRent: finalRent,
               depositPaid: depositAmt,
               satisfaction: pt.satisfaction ?? 76,
@@ -5003,7 +5012,7 @@ class JuraganKosGame {
         onSelect: () => {
           t.rentStatus = 'paid';
       this.recordWeeklyProgress('collect_rent', 1);
-          t.nextBillDay = this.state.day + 30;
+          t.nextBillDay = nextRentBillDay(this.state.day);
           this.state.money += rent;
           this.state.totalEarned += rent;
           ensureStoryProgress(this.state).rentsCollectedCount += 1;
@@ -5012,7 +5021,7 @@ class JuraganKosGame {
           this.world.playPlayerGesture('celebrate', 1.1);
           this.world.playTenantGesture(roomIndex, 'nod', 1.1);
           this.world.spawnRoomFeedback(roomIndex, 'cash');
-          this.toast(`Terima sewa bulanan dari ${t.name} +${formatRupiah(rent)}! Tagihan berikut 30 hari lagi.`);
+          this.toast(`Terima sewa dari ${t.name} +${formatRupiah(rent)}! Tagihan berikut ${BILLING_CYCLE_DAYS} hari lagi.`);
           this.syncAndSave();
           this.closeModal();
         },
@@ -5075,7 +5084,7 @@ class JuraganKosGame {
           t.missedPayments = 0;
           t.politePayDay = undefined;
           t.partialRentPaid = 0;
-          t.nextBillDay = this.state.day + 30;
+          t.nextBillDay = nextRentBillDay(this.state.day);
           this.state.money += remainingLateRent;
           this.state.totalEarned += remainingLateRent;
           ensureStoryProgress(this.state).rentsCollectedCount += 1;
@@ -7634,6 +7643,42 @@ class JuraganKosGame {
     }
   }
 
+  private triggerExpansionConstruction(kind: 'lantai_2' | 'lahan_baru' | 'blok_b_lantai_2', label: string) {
+    this.world.playConstructionAnimation(kind);
+    sfx.playRepair();
+
+    // Floating 4-second construction progress banner on HUD
+    document.getElementById('hud-build-progress')?.remove();
+    const banner = document.createElement('div');
+    banner.id = 'hud-build-progress';
+    banner.className = 'hud-build-progress';
+    banner.innerHTML = `
+      <div class="hud-build-title">🏗️ Membangun ${escapeHtml(label)}...</div>
+      <div class="hud-build-track"><div class="hud-build-fill" id="hud-build-fill"></div></div>
+    `;
+    document.body.appendChild(banner);
+
+    const startAt = performance.now();
+    const durationMs = 4000;
+    const hammerDelays = [350, 1150, 1950, 2750];
+    for (const ms of hammerDelays) {
+      window.setTimeout(() => sfx.playPlace(), ms);
+    }
+    const tickBar = () => {
+      const pct = Math.min(100, Math.round(((performance.now() - startAt) / durationMs) * 100));
+      const fill = document.getElementById('hud-build-fill');
+      if (fill) fill.style.width = `${pct}%`;
+      if (pct < 100) {
+        window.requestAnimationFrame(tickBar);
+      } else {
+        banner.remove();
+        sfx.playBell();
+        this.toast(`🎉 ${label} resmi selesai dibangun! Kamar baru siap disewakan, Juragan!`);
+      }
+    };
+    window.requestAnimationFrame(tickBar);
+  }
+
   private openExportSaveModal() {
     let code = '';
     try {
@@ -7857,7 +7902,7 @@ class JuraganKosGame {
         this.state.money += sariContractTotal;
         this.state.totalEarned += sariContractTotal;
         this.logBankTx(`Kontrak 6 Bulan ${def.name} (6× ${formatRupiah(roomMonthlyRent)})`, sariContractTotal, 'sewa');
-        t.nextBillDay = Math.max(t.nextBillDay ?? this.state.day, this.state.day) + 180;
+        t.nextBillDay = Math.max(t.nextBillDay ?? this.state.day, this.state.day) + 6 * BILLING_CYCLE_DAYS;
         t.rentStatus = 'paid';
         t.contractBonusMonths = 6;
       } else if (opt.moneyDelta) {
@@ -7889,7 +7934,7 @@ class JuraganKosGame {
         }
       }
       if (!isB && arcId === 'dimas' && stepIdx === 0) {
-        t.nextBillDay = (t.nextBillDay ?? this.state.day + 30) + 3;
+        t.nextBillDay = (t.nextBillDay ?? nextRentBillDay(this.state.day)) + 3;
       }
       if (!isB && arcId === 'sari' && stepIdx === 1) {
         t.agreedRent = (t.agreedRent || roomMonthlyRent) + 50_000;
@@ -8644,7 +8689,12 @@ class JuraganKosGame {
       if (!r.tenant) return;
       const t = r.tenant;
       t.daysStayed += 1;
-      if (!t.nextBillDay) t.nextBillDay = nextRentBillDay(this.state.day);
+      if (!t.nextBillDay) {
+        t.nextBillDay = nextRentBillDay(this.state.day);
+      } else if (!t.contractBonusMonths && t.nextBillDay > this.state.day + BILLING_CYCLE_DAYS) {
+        // Clamp legacy 30-day saves so existing tenants switch smoothly to the 10-day billing cycle
+        t.nextBillDay = this.state.day + BILLING_CYCLE_DAYS;
+      }
 
       if (roomHasBroken) {
         this.adjustTenantSatisfaction(t, -ECONOMY_CONFIG.maintenance.brokenSatisfactionDropPerDay);

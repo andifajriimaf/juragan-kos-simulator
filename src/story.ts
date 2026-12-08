@@ -3534,9 +3534,8 @@ export function getNightCliffhanger(state: GameState): string {
       return `Besok ${t.name} (Kamar ${r.id}) kelihatannya mau ngomong sesuatu yang penting...`;
     }
   }
-  const calNext = (state.day % 30) + 1;
-  if (calNext === 1) {
-    return 'Besok tanggal 1! Tagihan listrik, air, iuran RT, & gaji staf siap jatuh tempo...';
+  if (state.day % 10 === 0) {
+    return 'Besok hari tagihan 10 harian! Tagihan listrik, air, iuran RT, & gaji staf siap jatuh tempo...';
   }
   const rival = getRivalStats(state);
   if (rival.kosMelatiActive && !rival.bought && !rival.isWinning) {

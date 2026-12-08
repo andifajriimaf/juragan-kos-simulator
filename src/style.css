@@ -1717,6 +1717,45 @@ body.auto-landscape-rotated .title-btn-reset {
   color: #be185d;
 }
 
+.hud-build-progress {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  width: min(300px, calc(100vw - 32px));
+  background: rgba(28, 25, 23, 0.9);
+  border: 1.5px solid rgba(251, 146, 60, 0.7);
+  border-radius: 14px;
+  padding: 10px 14px;
+  color: #fff7ed;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.hud-build-title {
+  font-size: 13px;
+  font-weight: 800;
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.hud-build-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.hud-build-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f97316, #fbbf24);
+  transition: width 80ms linear;
+}
+
 /* m-Banking Financial Report & Promo Card */
 .bank-report-grid {
   display: grid;
