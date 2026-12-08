@@ -10,9 +10,18 @@ export function decodeSaveCode(code: string): unknown {
   return JSON.parse(json);
 }
 
-/** Minimal shape check before replacing the running game state. */
+/** Shape check before replacing the running game state. */
 export function isValidSaveState(value: unknown): boolean {
-  if (!value || typeof value !== 'object') return false;
-  const rooms = (value as { rooms?: unknown }).rooms;
-  return Array.isArray(rooms) && rooms.length >= 3;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const obj = value as {
+    rooms?: unknown;
+    day?: unknown;
+    money?: unknown;
+    player?: unknown;
+  };
+  if (!Array.isArray(obj.rooms) || obj.rooms.length < 3) return false;
+  if (typeof obj.day !== 'number' || !Number.isFinite(obj.day) || obj.day < 1) return false;
+  if (typeof obj.money !== 'number' || !Number.isFinite(obj.money)) return false;
+  if (!obj.player || typeof obj.player !== 'object' || Array.isArray(obj.player)) return false;
+  return true;
 }

@@ -91,8 +91,12 @@ import { pauseMenuText } from './ui/pauseMenu';
 import { runSelfTests, showSelfTestResults } from './selftest';
 import {
   applySalaryOffer,
+  canNegotiateStaffSalary,
   getStaffMorale,
   getStaffSalary,
+  isStaffOnStrike,
+  markStaffSalaryNegotiated,
+  setStaffStrikeUntil,
   staffProductivityRatingBonus,
   staffStrikeChance,
 } from './game/staffSalary';
@@ -6310,7 +6314,7 @@ class JuraganKosGame {
     }
 
     // 2.5 Realistic physical Laundry Staff (Mbak Rini): walks to customer -> takes dirty basket -> walks to machine -> loads -> unloads clean clothes -> walks back & hands to customer!
-    if (this.state.laundryStaffHired && this.state.day > (this.ensureRisk().staffStrikeUntilDay ?? 0)) {
+    if (this.state.laundryStaffHired && !isStaffOnStrike(this.state, 'rini', this.state.day)) {
       const slotZs = [2.55 - 1.55, 2.55, 2.55 + 1.55];
       const job = this.laundryStaffJob;
       if (job.pauseTimer > 0) {
@@ -6463,13 +6467,20 @@ class JuraganKosGame {
     }
   }
 
-  /** Negosiasi gaji staf: naik = moral naik, turun = hemat tapi bisa ditolak & bikin mogok */
+  /** Negosiasi gaji staf: naik = moral naik, turun = hemat tapi bisa ditolak & bikin mogok (cooldown 7 hari/staf) */
   private negotiateStaffSalary(id: StaffId, offer: number) {
     const hired = id === 'ujang' ? this.state.staffHired : this.state.laundryStaffHired;
     if (!hired) return;
+    const label = id === 'ujang' ? 'Kang Ujang' : 'Mbak Rini';
+    const cd = canNegotiateStaffSalary(this.state, id, this.state.day);
+    if (!cd.allowed) {
+      sfx.playAlert();
+      this.toast(`${label} baru saja negosiasi gaji. Bisa ajukan lagi dalam ${cd.daysLeft} hari.`, 'warn');
+      return;
+    }
     const before = getStaffSalary(this.state, id);
     const result = applySalaryOffer(this.state, id, offer);
-    const label = id === 'ujang' ? 'Kang Ujang' : 'Mbak Rini';
+    markStaffSalaryNegotiated(this.state, id, this.state.day);
     const morale = getStaffMorale(this.state, id);
 
     if (!result.accepted) {
@@ -6491,7 +6502,6 @@ class JuraganKosGame {
       sfx.playClick();
       this.toast(`${label} tetap digaji ${formatRupiah(result.salary)}/bln. Moral ${morale}%.`);
     }
-    this.logBankTx(`Negosiasi gaji ${label} → ${formatRupiah(result.salary)}/bln`, 0, 'lainnya');
     this.syncAndSave();
     this.phone.refresh(this.state);
   }
@@ -8236,15 +8246,31 @@ class JuraganKosGame {
       monthlyBillSummaryHtml = `<div class="ds-bill-note" style="background:#fef2f2;border-color:#fca5a5;color:#991b1b;">⚡ <b>Tagihan Tgl 1:</b> Listrik ${formatRupiah(elecBill)} · Air ${formatRupiah(waterBill)} · RT ${formatRupiah(rtBill)}${pbbBill > 0 ? ` · PBB ${formatRupiah(pbbBill)}` : ''} = <b>−${formatRupiah(monthlyBillTotal)}</b></div>`;
       events.push(`Tagihan Bulanan Tgl 1 terpotong otomatis: −${formatRupiah(monthlyBillTotal)}.`);
 
-      // Monthly Staff Salaries (if balance insufficient -> staff strike 1 day!)
-      if (staffDue > 0) {
-        if (settle.staffPaid) {
-          this.state.money -= staffDue;
-          this.logBankTx('Gaji Bulanan Staf (Kang Ujang / Mbak Rini)', -staffDue, 'lainnya');
-          events.push(`Gaji bulanan staf dibayarkan: −${formatRupiah(staffDue)}.`);
+      // Monthly Staff Salaries + unpaid carry-over (if balance insufficient -> record arrears & strike 1 day!)
+      const unpaidCarry = risk.unpaidStaffSalary ?? 0;
+      const totalStaffDue = staffDue + unpaidCarry;
+      if (totalStaffDue > 0) {
+        if (this.state.money >= totalStaffDue) {
+          this.state.money -= totalStaffDue;
+          risk.unpaidStaffSalary = 0;
+          this.logBankTx(
+            unpaidCarry > 0
+              ? 'Gaji Bulanan + Tunggakan Staf (Kang Ujang / Mbak Rini)'
+              : 'Gaji Bulanan Staf (Kang Ujang / Mbak Rini)',
+            -totalStaffDue,
+            'lainnya'
+          );
+          events.push(
+            unpaidCarry > 0
+              ? `Gaji bulanan + tunggakan staf dibayarkan: −${formatRupiah(totalStaffDue)}.`
+              : `Gaji bulanan staf dibayarkan: −${formatRupiah(totalStaffDue)}.`
+          );
         } else {
+          risk.unpaidStaffSalary = totalStaffDue;
           risk.staffStrikeUntilDay = this.state.day + ECONOMY_CONFIG.staff.strikeDaysOnUnpaid;
-          events.push(`⚠️ Saldo tidak cukup bayar gaji staf (${formatRupiah(staffDue)})! Staf mogok kerja 1 hari!`);
+          events.push(
+            `⚠️ Saldo tidak cukup bayar gaji staf (${formatRupiah(totalStaffDue)})! Dicatat sebagai tunggakan & staf mogok kerja 1 hari.`
+          );
         }
       }
 
@@ -8257,29 +8283,35 @@ class JuraganKosGame {
       }
     }
 
-    // Moral staf: yang gajinya dipotong bisa mogok kerja (Kang Ujang & Mbak Rini)
+    // Moral staf: yang gajinya dipotong bisa mogok kerja secara terpisah (tidak menghentikan staf lainnya)
     if (this.state.day > (risk.staffStrikeUntilDay ?? 0)) {
       const struckToday: string[] = [];
-      if (this.state.staffHired && Math.random() < staffStrikeChance(this.state, 'ujang')) {
+      if (
+        this.state.staffHired &&
+        !isStaffOnStrike(this.state, 'ujang', this.state.day) &&
+        Math.random() < staffStrikeChance(this.state, 'ujang')
+      ) {
+        setStaffStrikeUntil(this.state, 'ujang', this.state.day);
         struckToday.push('Kang Ujang');
       }
       if (
         this.state.laundryStaffHired &&
         this.state.sideBusiness === 'laundry' &&
+        !isStaffOnStrike(this.state, 'rini', this.state.day) &&
         Math.random() < staffStrikeChance(this.state, 'rini')
       ) {
+        setStaffStrikeUntil(this.state, 'rini', this.state.day);
         struckToday.push('Mbak Rini');
       }
       if (struckToday.length > 0) {
-        risk.staffStrikeUntilDay = this.state.day;
         events.push(
           `😤 ${struckToday.join(' & ')} tidak masuk kerja hari ini — moralnya rendah karena gajinya dipotong. Naikkan gajinya di HP → Toko Online → Renovasi → Staf.`
         );
       }
     }
 
-    // Kang Ujang yard sweeping (skipped if on strike!)
-    if (this.state.staffHired && this.state.day > (risk.staffStrikeUntilDay ?? 0)) {
+    // Kang Ujang yard sweeping (skipped if Kang Ujang is on strike!)
+    if (this.state.staffHired && !isStaffOnStrike(this.state, 'ujang', this.state.day)) {
       this.state.trashSpots.forEach((s) => {
         if (s.roomIndex === null) s.active = false;
       });
@@ -8473,8 +8505,8 @@ class JuraganKosGame {
     // Reset Energy to 100% after sleep
     this.state.energy = 100;
 
-    // Random yard trash (if no Kang Ujang or on strike)
-    if ((!this.state.staffHired || this.state.day <= (risk.staffStrikeUntilDay ?? 0)) && Math.random() < 0.6) {
+    // Random yard trash (if no Kang Ujang or Kang Ujang on strike)
+    if ((!this.state.staffHired || isStaffOnStrike(this.state, 'ujang', this.state.day)) && Math.random() < 0.6) {
       const yardSpots = this.state.trashSpots.filter((s) => s.roomIndex === null && !s.active);
       if (yardSpots.length > 0) yardSpots[Math.floor(Math.random() * yardSpots.length)].active = true;
     }
@@ -10882,7 +10914,6 @@ class JuraganKosGame {
     const py = this.controls.playerPos.y;
     const pz = this.controls.playerPos.z;
     const playerFloor = py > 1.8 ? 2 : 1;
-    const roomXs = [-4.0, 0, 4.0, -4.0, 0, 4.0, 10.5, 14.5, 18.5];
     let anyClosed = false;
 
     const checkDoor = (key: string, dx: number, dz: number, doorFloor: 1 | 2, isOpen: boolean, closeFn: () => void) => {
@@ -10903,8 +10934,8 @@ class JuraganKosGame {
     };
 
     this.state.rooms.forEach((room, i) => {
-      const cx = roomXs[i];
-      const floor: 1 | 2 = i >= 3 && i <= 5 ? 2 : 1;
+      const cx = this.getRoomCenterX(i);
+      const floor: 1 | 2 = room.floor === 2 ? 2 : 1;
       checkDoor(`room_${i}`, cx, -2.4, floor, room.doorOpen, () => {
         room.doorOpen = false;
         room.invitedIn = false;

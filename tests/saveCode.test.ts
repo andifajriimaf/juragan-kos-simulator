@@ -6,6 +6,7 @@ const sample = {
   kosName: 'Kos Berkah',
   day: 12,
   money: 1_250_000,
+  player: { name: 'Ibu Kos', gender: 'female' },
   rooms: [{ id: 101 }, { id: 102 }, { id: 103 }],
 };
 
@@ -15,10 +16,13 @@ test('a save code round-trips, including non-ASCII text', () => {
   assert.deepEqual(decoded, state);
 });
 
-test('imported saves need at least three rooms', () => {
+test('imported saves need rooms, day, money, and player', () => {
   assert.equal(isValidSaveState(sample), true);
   assert.equal(isValidSaveState({ ...sample, rooms: [] }), false);
   assert.equal(isValidSaveState({ ...sample, rooms: undefined }), false);
+  assert.equal(isValidSaveState({ ...sample, player: undefined }), false);
+  assert.equal(isValidSaveState({ ...sample, day: 0 }), false);
+  assert.equal(isValidSaveState({ ...sample, money: Number.NaN }), false);
   assert.equal(isValidSaveState(null), false);
   assert.equal(isValidSaveState('bukan save'), false);
 });

@@ -2,11 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applySalaryOffer,
+  canNegotiateStaffSalary,
   clampSalary,
   getStaffMorale,
   getStaffSalary,
+  isStaffOnStrike,
+  markStaffSalaryNegotiated,
   salaryOfferOptions,
+  setStaffStrikeUntil,
   STAFF_MORALE_DEFAULT,
+  STAFF_NEGOTIATION_COOLDOWN_DAYS,
   STAFF_SALARY,
   staffProductivityRatingBonus,
   staffStrikeChance,
@@ -90,4 +95,38 @@ test('moral rendah menaikkan peluang mogok dan menurunkan bonus rating', () => {
   assert.equal(staffProductivityRatingBonus(state({ staffMorale: { ujang: 90 } }), 'ujang'), 0.03);
   assert.equal(staffProductivityRatingBonus(state({ staffMorale: { ujang: 70 } }), 'ujang'), 0.01);
   assert.equal(staffProductivityRatingBonus(state({ staffMorale: { ujang: 30 } }), 'ujang'), 0);
+});
+
+test('cooldown negosiasi gaji mencegah spam per staf secara independen', () => {
+  const st = state();
+  assert.deepEqual(canNegotiateStaffSalary(st, 'ujang', 10), { allowed: true, daysLeft: 0 });
+  markStaffSalaryNegotiated(st, 'ujang', 10);
+  assert.deepEqual(canNegotiateStaffSalary(st, 'ujang', 10), {
+    allowed: false,
+    daysLeft: STAFF_NEGOTIATION_COOLDOWN_DAYS,
+  });
+  assert.deepEqual(canNegotiateStaffSalary(st, 'ujang', 13), {
+    allowed: false,
+    daysLeft: STAFF_NEGOTIATION_COOLDOWN_DAYS - 3,
+  });
+  assert.deepEqual(canNegotiateStaffSalary(st, 'ujang', 10 + STAFF_NEGOTIATION_COOLDOWN_DAYS), {
+    allowed: true,
+    daysLeft: 0,
+  });
+  // Mbak Rini tetap bisa negosiasi meskipun Kang Ujang sedang cooldown
+  assert.deepEqual(canNegotiateStaffSalary(st, 'rini', 10), { allowed: true, daysLeft: 0 });
+});
+
+test('mogok moral staf terpisah antara Kang Ujang dan Mbak Rini, sementara mogok global berlaku untuk keduanya', () => {
+  const st = state();
+  setStaffStrikeUntil(st, 'ujang', 15);
+  assert.equal(isStaffOnStrike(st, 'ujang', 15), true);
+  assert.equal(isStaffOnStrike(st, 'rini', 15), false);
+  assert.equal(isStaffOnStrike(st, 'ujang', 16), false);
+
+  // Global strike karena gaji tidak terbayar berlaku untuk kedua staf
+  st.risk = { staffStrikeUntilDay: 20 };
+  assert.equal(isStaffOnStrike(st, 'ujang', 20), true);
+  assert.equal(isStaffOnStrike(st, 'rini', 20), true);
+  assert.equal(isStaffOnStrike(st, 'rini', 21), false);
 });

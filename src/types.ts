@@ -364,7 +364,8 @@ export interface DebtAndRiskState {
   loanInterestRate?: number;
   criticalDebtStartDay?: number | null; // Masa kritis 14 hari misi "Lunasi Utang"
   powerCutUntilDay?: number; // Listrik diputus 1 hari saat saldo minus
-  staffStrikeUntilDay?: number; // Staf mogok 1 hari saat gaji gagal dibayar
+  staffStrikeUntilDay?: number; // Staf mogok saat gaji gagal dibayar / saldo minus
+  unpaidStaffSalary?: number; // Tunggakan gaji staf yang belum terbayar dari bulan lalu
   forceCollectDates?: number[]; // Daftar hari menagih paksa (untuk cek >=3x/bulan)
   badReviewPenaltyUntilDay?: number; // Penalti review jelek di WA grup kampung
   evictDisciplineUntilDay?: number; // 14 hari peluang telat bayar penghuni lain turun
@@ -454,7 +455,8 @@ export interface GameState {
   laundryStaffHired?: boolean; // 3D Mbak Rini (Staf Penjaga Laundry Rp 1.500.000)!
   staffSalary?: Partial<Record<StaffId, number>>; // Gaji bulanan hasil negosiasi
   staffMorale?: Partial<Record<StaffId, number>>; // 0..100, dari hasil negosiasi & gaji
-  staffStrikeDays?: Partial<Record<StaffId, number>>; // Hari terakhir mogok (day-based)
+  staffStrikeDays?: Partial<Record<StaffId, number>>; // Hari mogok masing-masing staf (day-based)
+  staffSalaryNegotiatedDay?: Partial<Record<StaffId, number>>; // Hari terakhir negosiasi gaji per staf (cooldown)
   lastDramaDay?: number;
   exteriorPaint?: 'default' | 'putih' | 'sage' | 'terakota' | 'biru' | 'krem_cerah';
   promoDiscountActive?: boolean;

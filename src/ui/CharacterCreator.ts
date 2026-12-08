@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PlayerAppearance } from '../types';
 import { sfx } from '../audio';
 import { quaterniusChars } from '../world/QuaterniusCharacterLoader';
+import { escapeHtml as escHtml } from '../ui/html';
 
 let cachedIbuSnapshot: string | null = null;
 let cachedBapakSnapshot: string | null = null;
@@ -217,13 +218,13 @@ export class CharacterCreatorUI {
       </div>
       <div class="picker-name-row">
         <label for="picker-name-input">Nama Juragan</label>
-        <input id="picker-name-input" type="text" maxlength="18" value="${this.customName.replace(/"/g, '&quot;')}" placeholder="Contoh: Bu Siti / Pak Haji" />
+        <input id="picker-name-input" type="text" maxlength="18" value="${escHtml(this.customName)}" placeholder="Contoh: Bu Siti / Pak Haji" />
       </div>
       ${
         isEdit
           ? `<div class="picker-name-row" style="margin-top:8px;">
         <label for="picker-kos-input">Nama Kosanmu</label>
-        <input id="picker-kos-input" type="text" maxlength="18" value="${this.customKosName.replace(/"/g, '&quot;')}" placeholder="Contoh: Kos Melati / Kos Sultan" />
+        <input id="picker-kos-input" type="text" maxlength="18" value="${escHtml(this.customKosName)}" placeholder="Contoh: Kos Melati / Kos Sultan" />
       </div>`
           : ''
       }

@@ -41,6 +41,7 @@ import {
 } from '../story';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../economyConfig';
 import {
+  canNegotiateStaffSalary,
   getStaffMorale,
   getStaffSalary,
   salaryOfferOptions,
@@ -56,16 +57,18 @@ function staffSalaryPanel(id: StaffId, st: GameState): string {
   const moraleColor = morale >= 65 ? '#15803d' : morale >= 40 ? '#b45309' : '#b91c1c';
   const moraleLabel = morale >= 85 ? 'Sangat senang' : morale >= 65 ? 'Senang' : morale >= 40 ? 'Biasa' : 'Kurang senang';
   const offers = salaryOfferOptions(id, salary);
+  const cd = canNegotiateStaffSalary(st, id, st.day);
   return `
     <div class="cal-detail-desc" style="margin-top:4px;">
       Gaji: <b>${formatRp(salary)}</b>/bln · Moral: <b style="color:${moraleColor};">${morale}% (${moraleLabel})</b>
+      ${!cd.allowed ? `<br/><span style="color:#b45309;font-size:10.5px;">Negosiasi berikutnya dalam ${cd.daysLeft} hari</span>` : ''}
     </div>
     <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">
       ${offers
         .map((offer) => {
           const diff = offer - salary;
           const label = diff === 0 ? 'Tetap' : `${diff > 0 ? '+' : '−'}${formatRp(Math.abs(diff))}`;
-          return `<button data-staff-salary="${id}" data-staff-offer="${offer}" class="phone-shop-btn ${diff > 0 ? 'buy' : diff === 0 ? 'done' : 'locked'}" style="flex:1;min-width:0;font-size:10.5px;">
+          return `<button data-staff-salary="${id}" data-staff-offer="${offer}" class="phone-shop-btn ${!cd.allowed ? 'locked' : diff > 0 ? 'buy' : diff === 0 ? 'done' : 'locked'}" style="flex:1;min-width:0;font-size:10.5px;" ${cd.allowed ? '' : 'disabled'}>
             ${label}
           </button>`;
         })
@@ -1608,7 +1611,7 @@ export class JuraganPhoneUI {
       const specialCards = `${themeCards}${plantCards}${showStaff ? `
         <div class="phone-shop-card ${catOwned ? 'installed' : ''}">
           <span class="phone-renov-tag tag-staf">Peliharaan</span>
-          <div class="phone-shop-card-name">${catOwned && st.petCatName ? `Kucing (${st.petCatName})` : 'Kucing Peliharaan'}</div>
+          <div class="phone-shop-card-name">${catOwned && st.petCatName ? `Kucing (${escHtml(st.petCatName)})` : 'Kucing Peliharaan'}</div>
           <div class="phone-shop-card-meta">Bisa pilih nama · Elus +Rating &amp; Energi</div>
           <button id="phone-adopt-cat" class="phone-shop-btn ${catOwned ? 'done' : canBuyCat ? 'buy' : 'locked'}" ${canBuyCat ? '' : 'disabled'}>
             ${catOwned ? 'Diadopsi' : formatRp(150_000)}
@@ -1616,7 +1619,7 @@ export class JuraganPhoneUI {
         </div>
         <div class="phone-shop-card ${dogOwned ? 'installed' : ''}">
           <span class="phone-renov-tag tag-staf">Peliharaan</span>
-          <div class="phone-shop-card-name">${dogOwned && st.petDogName ? `Anjing Pug (${st.petDogName})` : 'Anjing Pug'}</div>
+          <div class="phone-shop-card-name">${dogOwned && st.petDogName ? `Anjing Pug (${escHtml(st.petDogName)})` : 'Anjing Pug'}</div>
           <div class="phone-shop-card-meta">Bisa pilih nama · Elus +Rating &amp; Energi</div>
           <button id="phone-adopt-dog" class="phone-shop-btn ${dogOwned ? 'done' : canBuyDog ? 'buy' : 'locked'}" ${canBuyDog ? '' : 'disabled'}>
             ${dogOwned ? 'Diadopsi' : formatRp(150_000)}

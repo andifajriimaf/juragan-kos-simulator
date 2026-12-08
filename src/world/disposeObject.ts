@@ -1,0 +1,72 @@
+import * as THREE from 'three';
+
+export interface DisposeOptions {
+  /** Optional set of shared textures/materials/geometries that must NOT be disposed. */
+  skip?: ReadonlySet<unknown>;
+}
+
+/**
+ * Recursively disposes GPU resources (geometries, materials, and non-shared CanvasTextures)
+ * inside an Object3D subtree before or after removing it from the scene.
+ *
+ * SkinnedMesh geometries/materials/textures are preserved because SkeletonUtils.clone()
+ * shares buffers with cached GLTF templates in QuaterniusCharacterLoader.
+ */
+export function disposeObject3D(root: THREE.Object3D | null | undefined, options?: DisposeOptions): void {
+  if (!root) return;
+  const skip = options?.skip;
+  const seenGeo = new Set<THREE.BufferGeometry>();
+  const seenMat = new Set<THREE.Material>();
+  const seenTex = new Set<THREE.Texture>();
+
+  root.traverse((obj) => {
+    const isSkinned = (obj as THREE.SkinnedMesh).isSkinnedMesh === true;
+
+    const meshLike = obj as THREE.Mesh;
+    if (!isSkinned && meshLike.geometry && !seenGeo.has(meshLike.geometry)) {
+      const geo = meshLike.geometry;
+      if (!skip?.has(geo) && !geo.userData?.shared) {
+        seenGeo.add(geo);
+        geo.dispose();
+      }
+    }
+
+    const rawMat = (obj as THREE.Mesh | THREE.Sprite).material;
+    if (!rawMat || isSkinned) return;
+    const mats = Array.isArray(rawMat) ? rawMat : [rawMat];
+    for (const mat of mats) {
+      if (!mat || seenMat.has(mat) || skip?.has(mat) || mat.userData?.shared) continue;
+      seenMat.add(mat);
+
+      const map = (mat as THREE.MeshStandardMaterial | THREE.SpriteMaterial).map;
+      if (
+        map &&
+        !seenTex.has(map) &&
+        !skip?.has(map) &&
+        !map.userData?.shared &&
+        map instanceof THREE.CanvasTexture
+      ) {
+        seenTex.add(map);
+        map.dispose();
+      }
+      mat.dispose();
+    }
+  });
+}
+
+/**
+ * Removes a child from its parent (or the given parent) and disposes its GPU resources.
+ */
+export function removeAndDispose(
+  parent: THREE.Object3D | null | undefined,
+  child: THREE.Object3D | null | undefined,
+  options?: DisposeOptions
+): void {
+  if (!child) return;
+  if (parent) {
+    parent.remove(child);
+  } else {
+    child.parent?.remove(child);
+  }
+  disposeObject3D(child, options);
+}

@@ -36,9 +36,14 @@ export const STAFF_SALARY: Record<StaffId, StaffSalaryConfig> = {
 export const STAFF_MORALE_DEFAULT = 60;
 export const STAFF_MORALE_MIN = 0;
 export const STAFF_MORALE_MAX = 100;
+/** Cooldown negosiasi gaji per staf (hari) agar moral tidak bisa di-spam dalam 1 hari */
+export const STAFF_NEGOTIATION_COOLDOWN_DAYS = 7;
 
 /** Bagian GameState yang dipakai modul ini */
-export type StaffState = Pick<GameState, 'staffSalary' | 'staffMorale'>;
+export type StaffState = Pick<
+  GameState,
+  'staffSalary' | 'staffMorale' | 'staffStrikeDays' | 'staffSalaryNegotiatedDay' | 'risk'
+>;
 
 /** Tawaran gaji dibulatkan ke Rp 10.000 dan dijepit ke rentang wajar staf */
 export function clampSalary(id: StaffId, value: number): number {
@@ -134,6 +139,41 @@ export function staffProductivityRatingBonus(state: StaffState, id: StaffId): nu
   if (morale >= 85) return 0.03;
   if (morale >= 65) return 0.01;
   return 0;
+}
+
+/** Cek apakah staf boleh dinegosiasi gajinya hari ini (cooldown per staf) */
+export function canNegotiateStaffSalary(
+  state: StaffState,
+  id: StaffId,
+  day: number
+): { allowed: boolean; daysLeft: number } {
+  const lastDay = state.staffSalaryNegotiatedDay?.[id];
+  if (typeof lastDay !== 'number' || !Number.isFinite(lastDay)) {
+    return { allowed: true, daysLeft: 0 };
+  }
+  const elapsed = day - lastDay;
+  if (elapsed >= STAFF_NEGOTIATION_COOLDOWN_DAYS) {
+    return { allowed: true, daysLeft: 0 };
+  }
+  return { allowed: false, daysLeft: Math.max(1, STAFF_NEGOTIATION_COOLDOWN_DAYS - elapsed) };
+}
+
+/** Catat hari negosiasi gaji staf */
+export function markStaffSalaryNegotiated(state: StaffState, id: StaffId, day: number): void {
+  state.staffSalaryNegotiatedDay = { ...(state.staffSalaryNegotiatedDay ?? {}), [id]: day };
+}
+
+/** Cek apakah staf tertentu sedang mogok hari ini (mogok individu atau mogok global gagal bayar) */
+export function isStaffOnStrike(state: StaffState, id: StaffId, day: number): boolean {
+  const globalStrikeUntil = state.risk?.staffStrikeUntilDay ?? 0;
+  if (day <= globalStrikeUntil) return true;
+  const personalStrikeUntil = state.staffStrikeDays?.[id] ?? 0;
+  return day <= personalStrikeUntil;
+}
+
+/** Set mogok khusus satu staf tanpa menghentikan staf lainnya */
+export function setStaffStrikeUntil(state: StaffState, id: StaffId, untilDay: number): void {
+  state.staffStrikeDays = { ...(state.staffStrikeDays ?? {}), [id]: untilDay };
 }
 
 /** Peluang staf tidak masuk kerja karena moralnya rendah */

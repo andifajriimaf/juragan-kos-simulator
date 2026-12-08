@@ -1,5 +1,5 @@
 import type { GameState, NamedArcId, StoryProgress, TenantData, TenantTrait } from './types';
-import { ECONOMY_CONFIG } from './economyConfig';
+import { ECONOMY_CONFIG } from './economyConfig.ts';
 
 export interface StoryMission {
   id: string;
@@ -815,6 +815,180 @@ const LATE_MASTER_BEATS: Record<number, { title: string; narrative: string; obje
   },
 };
 
+function buildBeatMissions(level: number, objective: string): StoryMission[] {
+  const out: StoryMission[] = [];
+  const lower = objective.toLowerCase();
+
+  const omsetMatch = objective.match(/omset\s+Rp\s*(\d+(?:[.,]\d+)?)\s*juta/i);
+  if (omsetMatch) {
+    const jt = Number(omsetMatch[1].replace(',', '.'));
+    const target = Math.round(jt * 1_000_000);
+    out.push({
+      id: `l${level}_income`,
+      label: `Capai total omset Rp ${jt} juta`,
+      progressText: (st) => `${Math.min(jt, st.totalEarned / 1_000_000).toFixed(1)}/${jt}jt`,
+      isDone: (st) => st.totalEarned >= target,
+    });
+  }
+
+  const cashMatch = objective.match(/dana\s+Rp\s*(\d+(?:[.,]\d+)?)\s*juta/i);
+  if (cashMatch) {
+    const jt = Number(cashMatch[1].replace(',', '.'));
+    const target = Math.round(jt * 1_000_000);
+    out.push({
+      id: `l${level}_cash`,
+      label: `Siapkan saldo kas Rp ${jt} juta`,
+      progressText: (st) => `${Math.min(jt, Math.max(0, st.money) / 1_000_000).toFixed(1)}/${jt}jt`,
+      isDone: (st) => st.money >= target,
+    });
+  }
+
+  const ratingMatch = objective.match(/Rating\s+(\d+(?:[.,]\d+)?)/i);
+  if (ratingMatch) {
+    const targetRating = Number(ratingMatch[1].replace(',', '.'));
+    out.push({
+      id: `l${level}_rating`,
+      label: `Capai Rating kos minimal ${targetRating.toFixed(1)}★`,
+      progressText: (st) => `${Math.min(targetRating, st.rating).toFixed(1)}/${targetRating.toFixed(1)}★`,
+      isDone: (st) => st.rating >= targetRating - 0.001,
+    });
+  }
+
+  const decorMatch = objective.match(/(\d+)\s+dekor/i);
+  if (decorMatch) {
+    const count = Number(decorMatch[1]);
+    const getDecor = (st: GameState) =>
+      Object.values(st.yardDecor ?? {}).filter(Boolean).length + (st.customPlants?.length ?? 0);
+    out.push({
+      id: `l${level}_decor`,
+      label: `Pasang minimal ${count} dekor/tanaman halaman`,
+      progressText: (st) => `${Math.min(count, getDecor(st))}/${count}`,
+      isDone: (st) => getDecor(st) >= count,
+    });
+  }
+
+  if (lower.includes('rapikan fasad')) {
+    const isDone = (st: GameState) =>
+      Boolean(st.bannerInstalled || (st.exteriorPaint && st.exteriorPaint !== 'default') || st.upgrades.fasad_mewah);
+    out.push({
+      id: `l${level}_facade`,
+      label: 'Rapikan fasad depan (pasang spanduk / cat luar / fasad mewah)',
+      progressText: (st) => (isDone(st) ? '1/1' : '0/1'),
+      isDone,
+    });
+  }
+
+  if (lower.includes('bersihkan')) {
+    out.push({
+      id: `l${level}_clean`,
+      label: 'Bersihkan semua sampah di kosan',
+      progressText: (st) => {
+        const active = st.trashSpots.filter((s) => s.active).length;
+        return active === 0 ? 'Bersih' : `Sisa ${active}`;
+      },
+      isDone: (st) => st.trashSpots.filter((s) => s.active).length === 0,
+    });
+  }
+
+  const satMatch = objective.match(/kepuasan(?:\s+rata-rata)?\s+(\d+)%/i);
+  if (satMatch) {
+    const pct = Number(satMatch[1]);
+    const avgSat = (st: GameState) => {
+      const occ = st.rooms.filter((r) => r.tenant !== null);
+      if (occ.length === 0) return 0;
+      return Math.round(occ.reduce((s, r) => s + (r.tenant!.satisfaction ?? 74), 0) / occ.length);
+    };
+    out.push({
+      id: `l${level}_satisfaction`,
+      label: `Jaga kepuasan rata-rata penghuni ≥ ${pct}%`,
+      progressText: (st) => `${avgSat(st)}%/${pct}%`,
+      isDone: (st) => avgSat(st) >= pct,
+    });
+  }
+
+  const alumniMatch = objective.match(/(\d+)\s+alumni/i);
+  if (alumniMatch) {
+    const count = Number(alumniMatch[1]);
+    out.push({
+      id: `l${level}_alumni`,
+      label: `Miliki minimal ${count} alumni kos`,
+      progressText: (st) => `${Math.min(count, ensureStoryProgress(st).alumni?.length ?? 0)}/${count}`,
+      isDone: (st) => (ensureStoryProgress(st).alumni?.length ?? 0) >= count,
+    });
+  }
+
+  if (lower.includes('rekrut staf')) {
+    const isDone = (st: GameState) => Boolean(st.staffHired && st.laundryStaffHired);
+    out.push({
+      id: `l${level}_staff`,
+      label: 'Rekrut kedua staf (Kang Ujang & Mbak Rini)',
+      progressText: (st) => `${(st.staffHired ? 1 : 0) + (st.laundryStaffHired ? 1 : 0)}/2`,
+      isDone,
+    });
+  }
+
+  const servedMatch = objective.match(/(\d+)\s+pelanggan/i);
+  if (servedMatch) {
+    const count = Number(servedMatch[1]);
+    const getServed = (st: GameState) => {
+      const sp = ensureStoryProgress(st);
+      return (sp.warungServedCount ?? 0) + (sp.laundryServedCount ?? 0) + (st.laundry?.todayCustomersServed ?? 0);
+    };
+    out.push({
+      id: `l${level}_served`,
+      label: `Layani total ${count} pelanggan Warung/Laundry`,
+      progressText: (st) => `${Math.min(count, getServed(st))}/${count}`,
+      isDone: (st) => getServed(st) >= count,
+    });
+  }
+
+  const complaintMatch = objective.match(/(\d+)\s+(?:perbaikan|keluhan)/i);
+  if (complaintMatch) {
+    const count = Number(complaintMatch[1]);
+    out.push({
+      id: `l${level}_complaints`,
+      label: `Selesaikan total ${count} keluhan/perbaikan`,
+      progressText: (st) => `${Math.min(count, ensureStoryProgress(st).complaintsResolvedCount)}/${count}`,
+      isDone: (st) => ensureStoryProgress(st).complaintsResolvedCount >= count,
+    });
+  }
+
+  const greetMatch = objective.match(/(?:sapa|selesaikan)\s+(\d+)\s+(?:warga|kegiatan warga)/i);
+  if (greetMatch) {
+    const count = Number(greetMatch[1]);
+    out.push({
+      id: `l${level}_greet`,
+      label: `Sapa/bantu total ${count} warga sekitar`,
+      progressText: (st) => `${Math.min(count, ensureStoryProgress(st).passersbyGreetedCount ?? 0)}/${count}`,
+      isDone: (st) => (ensureStoryProgress(st).passersbyGreetedCount ?? 0) >= count,
+    });
+  }
+
+  const tenantMatch = objective.match(/(?:minimal\s+|isi(?:\s+ulang)?\s+|pertahankan\s+|&\s*)(\d+)\s+(?:penghuni|kamar)/i);
+  if (tenantMatch) {
+    const count = Math.min(12, Number(tenantMatch[1]));
+    out.push({
+      id: `l${level}_tenants`,
+      label: `Pertahankan minimal ${count} penghuni aktif`,
+      progressText: (st) => `${Math.min(count, st.rooms.filter((r) => r.tenant !== null).length)}/${count}`,
+      isDone: (st) => st.rooms.filter((r) => r.tenant !== null).length >= count,
+    });
+  } else {
+    const prospectMatch = objective.match(/(?:sambut|layani)\s+(\d+)\s+calon penghuni/i);
+    if (prospectMatch) {
+      const count = Number(prospectMatch[1]);
+      out.push({
+        id: `l${level}_prospects`,
+        label: `Terima/layani total ${count} penghuni di kos`,
+        progressText: (st) => `${Math.min(count, st.tenantsServed)}/${count}`,
+        isDone: (st) => st.tenantsServed >= count,
+      });
+    }
+  }
+
+  return out;
+}
+
 function buildMasterLevel(level: number): StoryChapter {
   const step = Math.max(1, level - CORE_LEVELS.length);
   const tierIdx = Math.min(MASTER_TIER_TITLES.length - 1, Math.floor((step - 1) / 13));
@@ -822,7 +996,8 @@ function buildMasterLevel(level: number): StoryChapter {
   const titleName = level === MAX_STORY_LEVEL ? 'Legenda Abadi Juragan Kos' : MASTER_TIER_TITLES[tierIdx];
   const title = beat ? `Level ${level}: ${beat.title}` : `Level ${level}: ${titleName}`;
   const narrative = beat ? beat.narrative : MASTER_TIER_NARRATIVES[tierIdx];
-  const targetIncome = 35_000_000 + step * 4_000_000;
+  // Smooth income curve from Rp 36 jt (Lv.16) to Rp 100 jt (Lv.100) so it matches late milestones
+  const targetIncome = Math.round((35 + (step / 85) * 65) * 2) * 500_000;
   const targetGreets = 10 + step * 2;
   const targetServed = 25 + step * 3;
   const targetComplaints = 5 + Math.ceil(step * 0.5);
@@ -887,6 +1062,9 @@ function buildMasterLevel(level: number): StoryChapter {
             isDone: (st) => st.day >= targetDays,
           };
 
+  const beatMissions = beat ? buildBeatMissions(level, beat.objective) : [];
+  const missions = beatMissions.length > 0 ? beatMissions : [m1, m2, m3];
+
   const rewardMoney = 300_000 + Math.min(2_500_000, step * 50_000);
   return makeChapter({
     id: level,
@@ -895,7 +1073,7 @@ function buildMasterLevel(level: number): StoryChapter {
     objectiveLabel: beat ? beat.objective : `Selesaikan 3 misi kenaikan Level ${level}`,
     rewardMoney,
     rewardRating: 0.1,
-    missions: [m1, m2, m3],
+    missions,
   });
 }
 
