@@ -6523,52 +6523,9 @@ export class KosWorld {
           if (obj instanceof THREE.Mesh) {
             obj.castShadow = !this.isAndroidGpu;
             obj.receiveShadow = true;
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            for (const mat of mats) {
-              const std = mat as THREE.MeshStandardMaterial;
-              if (std && std.map) {
-                // Flip spanduk "PECEL LELE LAMONGAN" horizontally so it reads left-to-right from the road!
-                std.map.wrapS = THREE.RepeatWrapping;
-                std.map.repeat.x = -1;
-                std.map.offset.x = 1;
-                std.map.needsUpdate = true;
-              }
-            }
           }
         });
         g.add(model);
-
-        // Front-facing crisp spanduk "PECEL LELE & AYAM BU DEWI" on the road-facing tent fascia (+Z in local group space)
-        const bannerW = Math.min(3.15, Math.max(2.5, sz.x * sc * 0.94));
-        const bannerZ = (sz.z * sc) * 0.5 + 0.05;
-        const spandukTex = makeCanvasTexture(512, 112, (ctx, w, h) => {
-          ctx.fillStyle = '#fffbeb';
-          ctx.fillRect(0, 0, w, h);
-          ctx.fillStyle = '#dc2626';
-          ctx.fillRect(0, 0, w, 12);
-          ctx.fillStyle = '#eab308';
-          ctx.fillRect(0, h - 12, w, 12);
-          ctx.strokeStyle = '#b91c1c';
-          ctx.lineWidth = 4;
-          ctx.strokeRect(4, 4, w - 8, h - 8);
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#b91c1c';
-          ctx.font = '900 32px Arial, sans-serif';
-          ctx.fillText('WARUNG PECEL BU DEWI', w / 2, 52);
-          ctx.fillStyle = '#15803d';
-          ctx.font = '800 18px Arial, sans-serif';
-          ctx.fillText('PECEL LELE · AYAM GORENG · LALAPAN · SAMBAL TERASI', w / 2, 84);
-        });
-        const spandukMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(bannerW, 0.58),
-          new THREE.MeshStandardMaterial({
-            map: spandukTex,
-            roughness: 0.72,
-            side: THREE.DoubleSide,
-          })
-        );
-        spandukMesh.position.set(0, 2.28, bannerZ);
-        g.add(spandukMesh);
       },
       undefined,
       (err) => console.error('Gagal memuat warung-pecel-lele.glb:', err)
