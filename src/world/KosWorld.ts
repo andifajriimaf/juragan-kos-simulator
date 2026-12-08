@@ -9067,26 +9067,19 @@ export class KosWorld {
         this.questMarker.visible = false;
       }
     }
-    // Auto-hide roofs, ceilings, AND Floor 2 when player walks inside a Floor 1 room OR when the camera is behind/inside the roof looking toward the player!
+    // The Sims-style deterministic cutaway: consistently hide roofs & upper floor above the player's current room/veranda
+    // (for BOTH Blok A & Blok B, Floor 1 & Floor 2, rooms & bathrooms) so rotating the camera NEVER flickers!
+    const inBuilding = playerPos.z < -2.35;
     const inRoom = playerPos.z < -3.25;
     const inBlockB = playerPos.x > 7.8;
     const playerFloor: 1 | 2 = playerPos.y > 1.8 ? 2 : 1;
-    const camInRoofA =
-      cameraPos.x >= -8.2 &&
-      cameraPos.x <= 8.2 &&
-      cameraPos.z <= 0.8 &&
-      cameraPos.z < playerPos.z - 0.15;
-    const camInRoofB =
-      cameraPos.x >= 8.0 &&
-      cameraPos.x <= 19.2 &&
-      cameraPos.z <= 0.8 &&
-      cameraPos.z < playerPos.z - 0.15;
-    const showRoofA = (!isIsometric || !(inRoom && !inBlockB)) && !camInRoofA;
-    const showRoofB = (!isIsometric || !(inRoom && inBlockB)) && !camInRoofB;
+    const camBehindRoof = cameraPos.z < -2.5 && playerPos.z > cameraPos.z + 1.2;
+    const showRoofA = !isIsometric || (!(inBuilding && !inBlockB) && !camBehindRoof);
+    const showRoofB = !isIsometric || (!(inBuilding && inBlockB) && !camBehindRoof);
     this.roofGroup.visible = showRoofA;
     this.ceilingMesh.visible = showRoofA;
     this.blockBRoof.visible = showRoofB;
-    // Laundry interior roof cutaway + camera-through-roof cutaway + smooth swinging entry door!
+    // Laundry interior roof cutaway + smooth swinging entry door!
     const inLaundry =
       state.upgrades.lahan_baru &&
       state.sideBusiness === 'laundry' &&
@@ -9094,32 +9087,27 @@ export class KosWorld {
       playerPos.x <= 20.95 &&
       playerPos.z >= 0.08 &&
       playerPos.z <= 4.98;
-    const camInLaundryRoof =
-      cameraPos.x >= 17.5 &&
-      cameraPos.x <= 21.8 &&
-      cameraPos.z >= -0.4 &&
-      cameraPos.z <= 5.5 &&
-      cameraPos.y >= 2.1 &&
-      cameraPos.y <= 5.2;
     if (this.laundryRoofGroup) {
-      this.laundryRoofGroup.visible = !inLaundry && !camInLaundryRoof;
+      this.laundryRoofGroup.visible = !inLaundry;
     }
     if (this.laundryDoorPivot) {
       const targetAngle = state.laundry?.doorOpen ? Math.PI * 0.52 : 0;
       this.laundryDoorAngle += (targetAngle - this.laundryDoorAngle) * Math.min(1, dt * 8);
       this.laundryDoorPivot.rotation.y = this.laundryDoorAngle;
     }
-    // CRITICAL: When inside a Floor 1 room of Block A, hide Floor 2 completely so its slab never blocks the room view!
-    const hideFloor2ForRoom1 = isIsometric && inRoom && !inBlockB && playerFloor === 1;
-    this.secondFloorGroup.visible = Boolean(state.upgrades.lantai_2) && !hideFloor2ForRoom1;
+    // CRITICAL: When inside a Floor 1 room/veranda of Blok A OR Blok B, hide Floor 2 of that block cleanly ala The Sims!
+    const hideFloor2A = isIsometric && inBuilding && !inBlockB && playerFloor === 1;
+    const hideFloor2B = isIsometric && inBuilding && inBlockB && playerFloor === 1;
+    this.secondFloorGroup.visible = Boolean(state.upgrades.lantai_2) && !hideFloor2A;
+    this.blockBSecondFloorGroup.visible = Boolean(state.upgrades.blok_b_lantai_2) && !hideFloor2B;
     if (this.floor2RightRailMesh) {
       this.floor2RightRailMesh.visible = !state.upgrades.blok_b_lantai_2;
     }
-    // Also hide the front kos residence sign when inside a Block A room so it never obscures the room!
+    // Also hide the front kos residence sign when inside a room so it never obscures the view!
     this.fasadMewahGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofA;
-    this.floor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah);
+    this.floor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah) && !hideFloor2A;
     this.blockBLuxGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofB;
-    this.blockBFloor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah);
+    this.blockBFloor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah) && !hideFloor2B;
 
     // Animate luxury centerpiece koi pond (swimming koi + expanding ripples) when owned & near camera!
     if (this.kolamMewahGroup.visible && Math.hypot(playerPos.x - 7.45, playerPos.z - 1.65) < 20) {
@@ -11044,7 +11032,30 @@ export class KosWorld {
     }
     const candidates = this.occlusionCandidates;
 
-    // Cast 1 fast center ray on mobile (3 on desktop) from camera to Juragan so walls/pillars never block view without lag!
+    // The Sims-style deterministic front-wall & bathroom-wall cutaway when player is inside a room/bathroom!
+    // Never flickers when rotating the camera!
+    const inRoomCutaway = playerPos.z < -3.25;
+    if (inRoomCutaway) {
+      const pFloorY = playerPos.y > 1.8 ? 3.18 : 0;
+      const inBathroom = playerPos.z < -7.5;
+      for (let i = 0; i < candidates.length; i++) {
+        const m = candidates[i];
+        m.getWorldPosition(this.occWorldPos);
+        // Same floor band as player
+        if (this.occWorldPos.y < pFloorY - 0.3 || this.occWorldPos.y > pFloorY + 3.25) continue;
+        // Same block & near player's room horizontally
+        if (Math.abs(this.occWorldPos.x - playerPos.x) > 3.6) continue;
+        // Always hide front room wall (z ≈ -3.5) and bathroom divider wall (when inside bathroom)
+        const isFrontWall = this.occWorldPos.z >= -3.85 && this.occWorldPos.z <= -3.05;
+        const isBathWall = inBathroom && this.occWorldPos.z >= -8.65 && this.occWorldPos.z <= -7.15;
+        if (isFrontWall || isBathWall) {
+          m.visible = false;
+          this.occludingMeshes.add(m);
+        }
+      }
+    }
+
+    // Cast fast rays from camera to Juragan so pillars/side walls never block view without lag!
     const side = sideAxis(cameraPos, playerPos);
     const offsets = occlusionRayOffsets(this.isMobileGpu);
     for (const offset of offsets) {

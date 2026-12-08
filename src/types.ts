@@ -405,6 +405,8 @@ export interface GameState {
   wifiBroken: boolean;
   trashSpots: TrashSpotState[];
   prospectiveTenant: TenantData | null;
+  prospectiveArrivedHour?: number;
+  prospectiveArrivedDay?: number;
   nightGuest: NightGuestState;
   ojolOrder: OjolOrderState;
   buDewiOrder?: {

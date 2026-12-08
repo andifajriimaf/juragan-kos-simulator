@@ -1982,8 +1982,9 @@ class JuraganKosGame {
       if (target.dataset.lbarExit) {
         sfx.playClick();
         this.controls.laundryCamView = 'counter';
-        this.controls.playerPos.set(17.1, 0, 5.55);
-        this.controls.charFacingYaw = 0;
+        // Step right outside the side door of Laundry (19.22, 0.05) into Blok B yard, not teleported to front fence!
+        this.controls.playerPos.set(19.15, 0, -0.95);
+        this.controls.charFacingYaw = Math.PI;
         this.controls.clearWalkTarget();
         this.updateLaundryServeBar();
         return;
@@ -8980,6 +8981,8 @@ class JuraganKosGame {
       const nextNamed = pickNextNamedArcForChapter(this.state);
       if (nextNamed) {
         this.state.prospectiveTenant = createNamedArcTenant(nextNamed, this.getAvailableRoomRents());
+        this.state.prospectiveArrivedDay = this.state.day;
+        this.state.prospectiveArrivedHour = this.state.timeOfDay;
         events.push(`⭐ Calon anak kos spesial (${this.state.prospectiveTenant.name} — ${CHARACTER_ARCS[nextNamed].roleLabel}) menunggu di gerbang!`);
       } else {
         this.state.prospectiveTenant = generateProspectiveTenant(
@@ -8987,6 +8990,8 @@ class JuraganKosGame {
           this.getAvailableRoomRents(),
           this.getExistingTenantNames()
         );
+        this.state.prospectiveArrivedDay = this.state.day;
+        this.state.prospectiveArrivedHour = this.state.timeOfDay;
         events.push(`Calon anak kos baru (${this.state.prospectiveTenant.name}) menunggu di gerbang!`);
       }
       sfx.playBell();
@@ -9879,6 +9884,25 @@ class JuraganKosGame {
   private tickProspectiveArrival(dt: number) {
     // Anti-numpuk: ALWAYS at most 1 prospective tenant at the gate at a time!
     if (this.state.prospectiveTenant) {
+      if (this.state.prospectiveArrivedDay === undefined || this.state.prospectiveArrivedHour === undefined) {
+        this.state.prospectiveArrivedDay = this.state.day;
+        this.state.prospectiveArrivedHour = this.state.timeOfDay;
+      }
+      const waitedHours =
+        (this.state.day - this.state.prospectiveArrivedDay) * 24 +
+        (this.state.timeOfDay - this.state.prospectiveArrivedHour);
+      if (waitedHours >= 3 && !this.modalOpen && !this.dialogue.visible) {
+        const leftName = this.state.prospectiveTenant.name;
+        this.state.prospectiveTenant = null;
+        this.state.prospectiveArrivedDay = undefined;
+        this.state.prospectiveArrivedHour = undefined;
+        this.clampRating(-0.15);
+        sfx.playAlert();
+        this.toast(`⚠️ ${leftName} pulang karena menunggu > 3 jam tidak dilayani! Rating kos turun -0,15★.`, 'warn');
+        this.prospectiveSpawnTimer = (26 + Math.random() * 10) * this.getKosAttractivenessDelayFactor();
+        this.syncAndSave();
+        return;
+      }
       this.prospectiveSpawnTimer = (26 + Math.random() * 10) * this.getKosAttractivenessDelayFactor();
       return;
     }
@@ -9899,6 +9923,8 @@ class JuraganKosGame {
         this.getAvailableRoomRents(),
         this.getExistingTenantNames()
       );
+      this.state.prospectiveArrivedDay = this.state.day;
+      this.state.prospectiveArrivedHour = this.state.timeOfDay;
       this.prospectiveSpawnTimer = (26 + Math.random() * 10) * this.getKosAttractivenessDelayFactor();
       sfx.playBell();
       this.toast(`Calon anak kos baru (${this.state.prospectiveTenant.name}) berjalan mendekati gerbang depan!`);
@@ -9920,6 +9946,8 @@ class JuraganKosGame {
       if (this.state.prospectiveTenant) return;
       const hasACRoom = this.state.rooms.some((r) => !r.tenant && Boolean(r.furniture.ac));
       this.state.prospectiveTenant = generateProspectiveTenant(hasACRoom, this.getAvailableRoomRents());
+      this.state.prospectiveArrivedDay = this.state.day;
+      this.state.prospectiveArrivedHour = this.state.timeOfDay;
       sfx.playBell();
       this.toast(`Calon anak kos pertama (${this.state.prospectiveTenant.name}) berjalan mendekati gerbang depan!`);
       this.syncAndSave();
@@ -10736,8 +10764,11 @@ class JuraganKosGame {
       let bestScore = Infinity;
       const worldPos = this._rayWorldPos;
       for (const obj of this.world.interactables) {
+        const objInfo = obj.userData.interactable as InteractableInfo | undefined;
         let visible = true;
-        let cur: THREE.Object3D | null = obj;
+        // Room doors may have their mesh hidden by Sims-style wall cutaway while inside the room,
+        // so check parent hierarchy visibility (block/floor) instead of the cutaway mesh itself!
+        let cur: THREE.Object3D | null = objInfo?.kind === 'door' ? obj.parent : obj;
         while (cur) {
           if (!cur.visible) {
             visible = false;
@@ -10762,10 +10793,10 @@ class JuraganKosGame {
             if (info.kind === 'banner_kos') {
               bias = -1.35; // Pasang Papan Kos always beats nearby bench/sit!
             } else if (info.kind === 'door') {
-              bias = -1.15; // Room door always easy to grab from inside or outside doorway!
+              bias = -1.55; // Room door (Blok A & Blok B) always easy to grab from inside or outside doorway!
             } else if (info.kind === 'lamp') {
               const rm = info.roomIndex !== undefined ? this.state.rooms[info.roomIndex] : undefined;
-              bias = rm?.lampBroken ? -0.95 : 0.85; // Broken lamp wins for quick repair; healthy switch yields to door
+              bias = rm?.lampBroken ? -0.95 : 1.35; // Broken lamp wins for quick repair; healthy switch always yields to door
             } else if (info.kind === 'garden_bench') {
               bias = 0.7; // Sitting never steals focus from banner, door, trash, or NPCs
             } else if (info.kind === 'placed_plant') {
@@ -10815,6 +10846,7 @@ class JuraganKosGame {
   }
 
   private isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean {
+    if (info.kind === 'furniture_slot') return true; // Pasang furnitur lewat HP Toko Online saja (berlaku semua blok)
     if (info.kind === 'banner_kos' && this.state.bannerInstalled) return true;
     if (info.kind === 'placed_plant' && this.carriedPlantKind) return true;
     // When Juragan is inside a room (behind the front wall z < -3.75), never let exterior objects
@@ -10833,13 +10865,15 @@ class JuraganKosGame {
       if (this.controls.playerPos.z < wallZ) return true;
     }
     if (info.kind === 'lamp') {
-      // Saklar lampu ada di dinding DALAM kamar — hanya muncul saat Juragan benar-benar di dalam kamar,
-      // bukan dari teras/veranda (dulu margin 0.14 membuat bar muncul dari luar pintu).
-      if (this.controls.playerPos.z > -3.62) return true;
+      // Saklar lampu ada di dinding DALAM kamar — hanya muncul saat Juragan benar-benar di dalam kamar.
+      if (this.controls.playerPos.z > -3.72) return true;
+      const rm = info.roomIndex !== undefined ? this.state.rooms[info.roomIndex] : undefined;
+      const isBroken = Boolean(rm?.lampBroken);
       if (worldPos) {
         const dx = worldPos.x - this.controls.playerPos.x;
-        if (Math.abs(dx) > 2.0) return true;
-        if (Math.hypot(dx, worldPos.z - this.controls.playerPos.z) > 2.2) return true;
+        if (Math.abs(dx) > 1.85) return true;
+        const maxLampDist = isBroken ? 2.2 : 1.15;
+        if (Math.hypot(dx, worldPos.z - this.controls.playerPos.z) > maxLampDist) return true;
       }
     }
     if (info.kind === 'street_npc') {
