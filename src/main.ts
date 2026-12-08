@@ -2902,15 +2902,15 @@ class JuraganKosGame {
                   <p style="margin:6px 0 0;font-size:13.5px;">
                     ${
                       act === 'sleeping'
-                        ? `${bdOrder.tenantName} sedang tidur & pintu terkunci. Kamu bisa taruh kresek makanannya rapi di depan pintu lalu kabari lewat WA HP.`
+                        ? `${bdOrder.tenantName} sedang tidur & pintu terkunci. Taruh kresek makanannya di depan pintu — nanti pas bangun langsung dia ambil sendiri & kirim WA makasih.`
                         : act === 'out'
-                        ? `${bdOrder.tenantName} sedang keluar kos & pintu terkunci. Taruh kresek makanannya di depan pintu lalu kabari lewat WA HP!`
-                        : `Pintu Kamar ${room.id} tertutup. Mau taruh kresek makanan di depan pintu atau ketuk pintu dulu?`
+                        ? `${bdOrder.tenantName} sedang keluar kos & pintu terkunci. Taruh kresek makanannya di depan pintu — begitu pulang langsung dia ambil sendiri & kirim WA makasih!`
+                        : `Pintu Kamar ${room.id} tertutup. Taruh kresek di depan pintu (nanti dia langsung ambil sendiri) atau ketuk pintu dulu?`
                     }
                   </p>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-                  <button class="btn-success" id="btn-drop-kresek-door">🛍️ Taruh Kresek di Depan Pintu Kamar ${room.id} (lalu kabari lewat HP)</button>
+                  <button class="btn-success" id="btn-drop-kresek-door">🛍️ Taruh Kresek di Depan Pintu Kamar ${room.id}</button>
                   ${
                     act !== 'sleeping' && act !== 'out'
                       ? `<button class="btn-secondary" id="btn-open-door-kresek">🚪 Ketuk &amp; Buka Pintu Kamar</button>`
@@ -2921,14 +2921,18 @@ class JuraganKosGame {
             );
             document.getElementById('btn-drop-kresek-door')?.addEventListener('click', () => {
               bdOrder.placedAtDoor = true;
-              bdOrder.notifiedViaWa = false;
+              bdOrder.notifiedViaWa = true;
               sfx.playPlace();
               this.world.playPlayerGesture('repair', 0.8);
               this.closeModal();
+              const isAwakeHere = room.tenant && room.tenant.activity !== 'sleeping' && room.tenant.activity !== 'out';
               this.toast(
-                `Kresek ${bdOrder.itemLabel} ditaruh rapi di depan pintu Kamar ${room.id}! Buka HP → WhatsApp untuk kabari ${bdOrder.tenantName}.`
+                isAwakeHere
+                  ? `Kresek ${bdOrder.itemLabel} ditaruh rapi di depan pintu Kamar ${room.id}! ${bdOrder.tenantName} langsung ambil sendiri & kirim WA makasih.`
+                  : `Kresek ${bdOrder.itemLabel} ditaruh rapi di depan pintu Kamar ${room.id}! Begitu ${bdOrder.tenantName} bangun/pulang, langsung dia ambil sendiri & kirim WA makasih.`
               );
               this.syncAndSave();
+              if (isAwakeHere) this.refreshTenantActivities();
             });
             document.getElementById('btn-open-door-kresek')?.addEventListener('click', () => {
               room.doorOpen = true;
@@ -2960,15 +2964,15 @@ class JuraganKosGame {
                   <p style="margin:6px 0 0;font-size:13.5px;">
                     ${
                       act === 'sleeping'
-                        ? `${order.tenantName} sedang tidur & pintu terkunci. Kamu bisa taruh paketnya rapi di depan pintu lalu kabari lewat WA HP.`
+                        ? `${order.tenantName} sedang tidur & pintu terkunci. Taruh paketnya di depan pintu — nanti pas bangun langsung dia ambil sendiri & kirim WA makasih.`
                         : act === 'out'
-                        ? `${order.tenantName} sedang keluar kos & pintu terkunci. Taruh paket di depan pintu lalu kabari lewat WA HP!`
-                        : `Pintu Kamar ${room.id} tertutup. Mau taruh paket di depan pintu atau ketuk pintu dulu?`
+                        ? `${order.tenantName} sedang keluar kos & pintu terkunci. Taruh paket di depan pintu — begitu pulang langsung dia ambil sendiri & kirim WA makasih!`
+                        : `Pintu Kamar ${room.id} tertutup. Taruh paket di depan pintu (nanti dia langsung ambil sendiri) atau ketuk pintu dulu?`
                     }
                   </p>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-                  <button class="btn-success" id="btn-drop-pkg-door">📦 Taruh di Depan Pintu Kamar ${room.id} (lalu kabari lewat HP)</button>
+                  <button class="btn-success" id="btn-drop-pkg-door">📦 Taruh di Depan Pintu Kamar ${room.id}</button>
                   ${
                     act !== 'sleeping' && act !== 'out'
                       ? `<button class="btn-secondary" id="btn-open-door-pkg">🚪 Ketuk &amp; Buka Pintu Kamar</button>`
@@ -2979,14 +2983,18 @@ class JuraganKosGame {
             );
             document.getElementById('btn-drop-pkg-door')?.addEventListener('click', () => {
               order.placedAtDoor = true;
-              order.notifiedViaWa = false;
+              order.notifiedViaWa = true;
               sfx.playPlace();
               this.world.playPlayerGesture('repair', 0.8);
               this.closeModal();
+              const isAwakeHere = room.tenant && room.tenant.activity !== 'sleeping' && room.tenant.activity !== 'out';
               this.toast(
-                `Paket ditaruh rapi di depan pintu Kamar ${room.id}! Buka HP → WhatsApp untuk kabari ${order.tenantName}.`
+                isAwakeHere
+                  ? `Paket ditaruh rapi di depan pintu Kamar ${room.id}! ${order.tenantName} langsung ambil sendiri & kirim WA makasih.`
+                  : `Paket ditaruh rapi di depan pintu Kamar ${room.id}! Begitu ${order.tenantName} bangun/pulang, langsung dia ambil sendiri & kirim WA makasih.`
               );
               this.syncAndSave();
+              if (isAwakeHere) this.refreshTenantActivities();
             });
             document.getElementById('btn-open-door-pkg')?.addEventListener('click', () => {
               this.closeModal();
@@ -7511,27 +7519,47 @@ class JuraganKosGame {
 
   private refreshTenantActivities() {
     let changed = updateTenantActivities(this.state);
-    // When a package was left at a locked/sleeping tenant's door and the tenant wakes up or returns home, they take it inside!
+    // When a package was left at a tenant's door and the tenant is awake/returns home, they take it inside & send a thank-you WA!
     const doorOrder = this.state.ojolOrder;
     if (doorOrder && doorOrder.active && doorOrder.placedAtDoor) {
       const pkgRoom = this.state.rooms[doorOrder.roomIndex];
       const pkgTenant = pkgRoom?.tenant;
       if (pkgTenant && pkgTenant.activity !== 'sleeping' && pkgTenant.activity !== 'out') {
         const label = doorOrder.itemLabel;
-        const pendingWa = (this.state.whatsappMessages || []).find(
+        if (!this.state.whatsappMessages) this.state.whatsappMessages = [];
+        const pendingWa = this.state.whatsappMessages.find(
           (m) => m.id.startsWith('wa_pkg_') && m.roomIndex === doorOrder.roomIndex && !m.text
         );
-        let wokenTip = 0;
-        if (pendingWa) {
-          wokenTip = this.scaleRewardByLevel(4_000);
+        const alreadyPaidLegacy = this.state.whatsappMessages.some(
+          (m) => m.id.startsWith(`wa_pkg_${this.state.day}_`) && m.roomIndex === doorOrder.roomIndex && Boolean(m.text)
+        );
+        let tipPaid = 0;
+        if (!alreadyPaidLegacy) {
+          tipPaid = this.scaleRewardByLevel(4_000);
           const hh = String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0');
           const mm = String(Math.floor((this.state.timeOfDay % 1) * 60)).padStart(2, '0');
-          pendingWa.text = `Hoaaam baru bangun tidur Juragan! Makasih banyak, ${label} sudah saya ambil masuk ke Kamar ${pkgRoom.id}. Ini saya transfer tip ${formatRupiah(wokenTip)} ya!`;
-          pendingWa.timeLabel = `${hh}.${mm}`;
-          pendingWa.read = false;
-          this.state.money += wokenTip;
-          this.state.totalEarned += wokenTip;
-          this.logBankTx(`Tip Paket Depan Pintu (${pkgTenant.name})`, wokenTip, 'lainnya');
+          const thankText = `Makasih banyak Juragan! ${label} di depan pintu sudah saya ambil masuk ke Kamar ${pkgRoom.id}. Ini saya transfer tip ${formatRupiah(tipPaid)} ya!`;
+          if (pendingWa) {
+            pendingWa.text = thankText;
+            pendingWa.timeLabel = `${hh}.${mm}`;
+            pendingWa.read = false;
+          } else {
+            this.state.whatsappMessages.push({
+              id: `wa_pkg_${this.state.day}_${Date.now()}_${++this.waMsgSeq}`,
+              roomIndex: doorOrder.roomIndex,
+              roomId: pkgRoom.id,
+              senderName: pkgTenant.name,
+              senderRole: pkgTenant.archetypeLabel || 'Anak Kos',
+              avatarUrl: this.portraitImageForTenant(pkgTenant),
+              day: this.state.day,
+              timeLabel: `${hh}.${mm}`,
+              text: thankText,
+              read: false,
+            });
+          }
+          this.state.money += tipPaid;
+          this.state.totalEarned += tipPaid;
+          this.logBankTx(`Tip Paket Depan Pintu (${pkgTenant.name})`, tipPaid, 'lainnya');
           this.adjustTenantSatisfaction(pkgTenant, 5);
           this.clampRating(0.15, 'satisfaction');
           sfx.playCash();
@@ -7540,29 +7568,49 @@ class JuraganKosGame {
         doorOrder.pickedUp = false;
         doorOrder.placedAtDoor = false;
         this.toast(
-          pendingWa
-            ? `${pkgTenant.name} sudah bangun, mengambil ${label} masuk ke Kamar ${pkgRoom.id}, & balas WA sambil transfer tip ${formatRupiah(wokenTip)}!`
-            : `${pkgTenant.name} sudah bangun/pulang dan mengambil ${label} dari depan pintu masuk ke Kamar ${pkgRoom.id}!`
+          tipPaid > 0
+            ? `${pkgTenant.name} sudah mengambil ${label} di depan pintu Kamar ${pkgRoom.id} & kirim WA makasih (+tip ${formatRupiah(tipPaid)})!`
+            : `${pkgTenant.name} sudah mengambil ${label} dari depan pintu masuk ke Kamar ${pkgRoom.id}!`
         );
         changed = true;
       }
     }
-    // Also handle Bu Dewi kresek food left at a locked/sleeping tenant's door!
+    // Also handle Bu Dewi kresek food left at a tenant's door — auto-pickup + thank-you WA without manual WA prompt!
     const doorKresek = this.state.buDewiOrder;
     if (doorKresek && doorKresek.pickedUp && doorKresek.placedAtDoor) {
       const kRoom = this.state.rooms[doorKresek.roomIndex];
       const kTenant = kRoom?.tenant;
       if (kTenant && kTenant.activity !== 'sleeping' && kTenant.activity !== 'out') {
         const totalBack = doorKresek.cost + doorKresek.tip;
-        const pendingWa = (this.state.whatsappMessages || []).find(
+        if (!this.state.whatsappMessages) this.state.whatsappMessages = [];
+        const pendingWa = this.state.whatsappMessages.find(
           (m) => m.id.startsWith('wa_bdpkg_') && m.roomIndex === doorKresek.roomIndex && !m.text
         );
-        if (pendingWa) {
+        const alreadyPaidLegacy = this.state.whatsappMessages.some(
+          (m) => m.id.startsWith(`wa_bdpkg_${this.state.day}_`) && m.roomIndex === doorKresek.roomIndex && Boolean(m.text)
+        );
+        if (!alreadyPaidLegacy) {
           const hh = String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0');
           const mm = String(Math.floor((this.state.timeOfDay % 1) * 60)).padStart(2, '0');
-          pendingWa.text = `Baru bangun tidur Juragan! Makasih banyak, kresek ${doorKresek.itemLabel} sudah saya ambil masuk ke Kamar ${kRoom.id}. Ini saya transfer ${formatRupiah(totalBack)} (termasuk tip) ya!`;
-          pendingWa.timeLabel = `${hh}.${mm}`;
-          pendingWa.read = false;
+          const thankText = `Makasih banyak Juragan! Kresek ${doorKresek.itemLabel} di depan pintu sudah saya ambil masuk ke Kamar ${kRoom.id}. Ini saya transfer ${formatRupiah(totalBack)} (termasuk tip) ya!`;
+          if (pendingWa) {
+            pendingWa.text = thankText;
+            pendingWa.timeLabel = `${hh}.${mm}`;
+            pendingWa.read = false;
+          } else {
+            this.state.whatsappMessages.push({
+              id: `wa_bdpkg_${this.state.day}_${Date.now()}_${++this.waMsgSeq}`,
+              roomIndex: doorKresek.roomIndex,
+              roomId: kRoom.id,
+              senderName: kTenant.name,
+              senderRole: kTenant.archetypeLabel || 'Anak Kos',
+              avatarUrl: this.portraitImageForTenant(kTenant),
+              day: this.state.day,
+              timeLabel: `${hh}.${mm}`,
+              text: thankText,
+              read: false,
+            });
+          }
           this.state.money += totalBack;
           this.state.totalEarned += doorKresek.tip;
           this.logBankTx(`Titip Beli Bu Dewi Depan Pintu (${kTenant.name})`, totalBack, 'usaha');
@@ -7574,9 +7622,9 @@ class JuraganKosGame {
         const label = doorKresek.itemLabel;
         this.state.buDewiOrder = null;
         this.toast(
-          pendingWa
-            ? `${kTenant.name} sudah bangun, mengambil kresek ${label} masuk ke Kamar ${kRoom.id}, & transfer ${formatRupiah(totalBack)}!`
-            : `${kTenant.name} sudah bangun/pulang dan mengambil kresek ${label} dari depan pintu masuk ke Kamar ${kRoom.id}!`
+          !alreadyPaidLegacy
+            ? `${kTenant.name} sudah mengambil kresek ${label} di depan pintu Kamar ${kRoom.id} & kirim WA makasih (+${formatRupiah(totalBack)})!`
+            : `${kTenant.name} sudah mengambil kresek ${label} dari depan pintu masuk ke Kamar ${kRoom.id}!`
         );
         changed = true;
       }
