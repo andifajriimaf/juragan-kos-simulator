@@ -1,5 +1,5 @@
 const CACHE_NAME = 'juragan-kos-v150';
-const CORE_ASSETS = ['./', './index.html', './manifest.json', './icon-512.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
+const CORE_ASSETS = ['./', './index.html', './manifest.json', './icon-512.svg?v=2', './apple-touch-icon.png?v=2', './icon-192.png?v=2', './icon-512.png?v=2'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
