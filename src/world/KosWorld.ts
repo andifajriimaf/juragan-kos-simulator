@@ -7915,14 +7915,56 @@ export class KosWorld {
     }
 
     const gltfLoader = createGltfLoader();
+    const bakeMeshToParentGeo = (mesh: THREE.Mesh): THREE.BufferGeometry => {
+      mesh.updateMatrix();
+      const src = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
+      const posAttr = src.getAttribute('position');
+      const normAttr = src.getAttribute('normal');
+      const uvAttr = src.getAttribute('uv');
+      const count = posAttr.count;
+      const posOut = new Float32Array(count * 3);
+      const normOut = normAttr ? new Float32Array(count * 3) : null;
+      const uvOut = uvAttr ? new Float32Array(count * 2) : null;
+      const v = new THREE.Vector3();
+      const n = new THREE.Vector3();
+      const uv = new THREE.Vector2();
+      const normalMat = new THREE.Matrix3().getNormalMatrix(mesh.matrix);
+      for (let i = 0; i < count; i++) {
+        // fromBufferAttribute automatically de-normalizes KHR_mesh_quantization Int16 attributes
+        v.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrix);
+        posOut[i * 3] = v.x;
+        posOut[i * 3 + 1] = v.y;
+        posOut[i * 3 + 2] = v.z;
+        if (normAttr && normOut) {
+          n.fromBufferAttribute(normAttr, i).applyMatrix3(normalMat).normalize();
+          normOut[i * 3] = n.x;
+          normOut[i * 3 + 1] = n.y;
+          normOut[i * 3 + 2] = n.z;
+        }
+        if (uvAttr && uvOut) {
+          uv.fromBufferAttribute(uvAttr as THREE.BufferAttribute, i);
+          uvOut[i * 2] = uv.x;
+          uvOut[i * 2 + 1] = uv.y;
+        }
+      }
+      const baked = new THREE.BufferGeometry();
+      baked.setAttribute('position', new THREE.BufferAttribute(posOut, 3));
+      if (normOut) baked.setAttribute('normal', new THREE.BufferAttribute(normOut, 3));
+      else baked.computeVertexNormals();
+      if (uvOut) baked.setAttribute('uv', new THREE.BufferAttribute(uvOut, 2));
+      return baked;
+    };
+
     const splitCarWheelsIntoPivots = (root: THREE.Object3D): THREE.Object3D[] => {
       const tireMesh = root.getObjectByName('Tire') as THREE.Mesh | undefined;
       const rimsMesh = root.getObjectByName('Rims') as THREE.Mesh | undefined;
       if (!tireMesh || !tireMesh.geometry || !tireMesh.parent) return [];
 
       const parentObj = tireMesh.parent;
-      const tireNonIdx = tireMesh.geometry.index ? tireMesh.geometry.toNonIndexed() : tireMesh.geometry;
-      const tPos = tireNonIdx.getAttribute('position');
+      // Bake both Tire & Rims into parentObj Float32 space so quantized Int16 scales/offsets match 1:1
+      const tireBaked = bakeMeshToParentGeo(tireMesh);
+      const rimsBaked = rimsMesh?.geometry ? bakeMeshToParentGeo(rimsMesh) : null;
+      const tPos = tireBaked.getAttribute('position');
 
       // Step 1: Detect the 4 true circular wheel cylinders from each quadrant's bottom ground-contact patch.
       // This cleanly separates round tires from merged black fender flares / mudguards / underbody skirts!
@@ -8025,8 +8067,10 @@ export class KosWorld {
         };
       };
 
-      const splitTires = splitMeshByWheels(tireMesh.geometry, 1.07);
-      const splitRims = rimsMesh?.geometry ? splitMeshByWheels(rimsMesh.geometry, 1.04) : { wheels: [null, null, null, null], rest: null };
+      const splitTires = splitMeshByWheels(tireBaked, 1.07);
+      const splitRims = rimsBaked ? splitMeshByWheels(rimsBaked, 1.04) : { wheels: [null, null, null, null], rest: null };
+      tireBaked.dispose();
+      rimsBaked?.dispose();
 
       if (splitTires.rest) {
         const staticTireMesh = new THREE.Mesh(splitTires.rest, tireMesh.material);
@@ -8162,40 +8206,25 @@ export class KosWorld {
             const mapped = mats.map((m) => (m?.name === 'BikePaint' ? paintMat : m));
             child.material = Array.isArray(child.material) ? mapped : mapped[0];
           });
-          // Extract front & rear wheel pivots (pneu+enjoliveur and pneu_arr+enjoliveur_ar) so bike tires spin smoothly!
+          // Extract front & rear wheel pivots (pneu & pneu_arr are Groups containing tire + rim) so bike tires spin smoothly!
+          clone.updateMatrixWorld(true);
           const bikeWheels: THREE.Object3D[] = [];
-          const wheelPairs: [string, string][] = [
-            ['pneu', 'enjoliveur'],
-            ['pneu_arr', 'enjoliveur_ar'],
-          ];
-          for (const [tireName, rimName] of wheelPairs) {
-            const tMesh = clone.getObjectByName(tireName) as THREE.Mesh | undefined;
-            const rMesh = clone.getObjectByName(rimName) as THREE.Mesh | undefined;
-            if (!tMesh || !tMesh.geometry || !tMesh.parent) continue;
-            const tGeo = tMesh.geometry.clone();
-            tGeo.computeBoundingBox();
-            const c = new THREE.Vector3();
-            tGeo.boundingBox!.getCenter(c);
+          for (const wheelGroupName of ['pneu', 'pneu_arr']) {
+            const wObj = clone.getObjectByName(wheelGroupName);
+            if (!wObj || !wObj.parent) continue;
+            const parentObj = wObj.parent;
+            const box = new THREE.Box3().setFromObject(wObj);
+            if (box.isEmpty()) continue;
+            const worldCenter = new THREE.Vector3();
+            box.getCenter(worldCenter);
+            const localCenter = parentObj.worldToLocal(worldCenter.clone());
             const pivot = new THREE.Group();
-            pivot.position.copy(c);
+            pivot.position.copy(localCenter);
             pivot.userData.spinAxis = 'x';
             pivot.userData.spinDir = -1;
-            tGeo.translate(-c.x, -c.y, -c.z);
-            const tm = new THREE.Mesh(tGeo, tMesh.material);
-            tm.castShadow = !this.isMobileGpu;
-            tm.receiveShadow = true;
-            pivot.add(tm);
-            tMesh.visible = false;
-            if (rMesh && rMesh.geometry) {
-              const rGeo = rMesh.geometry.clone();
-              rGeo.translate(-c.x, -c.y, -c.z);
-              const rm = new THREE.Mesh(rGeo, rMesh.material);
-              rm.castShadow = !this.isMobileGpu;
-              rm.receiveShadow = true;
-              pivot.add(rm);
-              rMesh.visible = false;
-            }
-            tMesh.parent.add(pivot);
+            parentObj.add(pivot);
+            pivot.updateMatrixWorld(true);
+            pivot.attach(wObj);
             bikeWheels.push(pivot);
           }
           const rider = slot.group.getObjectByName('BikeRider');
