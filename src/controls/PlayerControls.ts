@@ -770,6 +770,7 @@ export class PlayerControls {
         if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
         if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
         if (c.requireTaman && (!state.upgrades.taman_mewah || state.upgrades.kolam_mewah)) continue;
+        if (c.requireFasadMewah && !state.upgrades.fasad_mewah) continue;
         if (c.requireKolamMewah && !state.upgrades.kolam_mewah) continue;
         if (c.requireNoKolamMewah && state.upgrades.kolam_mewah && state.upgrades.lahan_baru) continue;
         if (c.requireLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry')) continue;

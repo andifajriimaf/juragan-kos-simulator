@@ -3566,11 +3566,11 @@ class JuraganKosGame {
           };
           let seat: [number, number, number];
           if (target.id === 'garden_bench_pond_l') {
-            seat = pickSideSeat([4.02, 1.28, Math.PI / 2], [4.02, 2.02, Math.PI / 2]);
+            seat = pickSideSeat([4.64, 1.25, Math.PI / 2], [4.64, 2.05, Math.PI / 2]);
           } else if (target.id === 'garden_bench_pond_r') {
-            seat = pickSideSeat([10.88, 1.28, -Math.PI / 2], [10.88, 2.02, -Math.PI / 2]);
+            seat = pickSideSeat([10.26, 1.25, -Math.PI / 2], [10.26, 2.05, -Math.PI / 2]);
           } else if (this.state.upgrades.kolam_mewah) {
-            seat = pickSideSeat([4.02, 1.28, Math.PI / 2], [4.02, 2.02, Math.PI / 2]);
+            seat = pickSideSeat([4.64, 1.25, Math.PI / 2], [4.64, 2.05, Math.PI / 2]);
           } else {
             seat = pickSideSeat([-4.95, 4.02, Math.PI], [-4.15, 4.02, Math.PI]);
           }

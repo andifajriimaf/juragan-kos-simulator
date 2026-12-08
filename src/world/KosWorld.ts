@@ -51,6 +51,7 @@ export interface AABB {
   requireNoBlockB?: boolean;
   requireBlockB?: boolean;
   requireTaman?: boolean;
+  requireFasadMewah?: boolean;
   requireKolamMewah?: boolean;
   requireNoKolamMewah?: boolean;
   requireLaundry?: boolean;
@@ -1647,11 +1648,11 @@ export class KosWorld {
       });
     }
 
-    // Lush tropical trees around perimeter (kept clear of room walls, bathrooms, Warung Pecel, & Blok B yard)
+    // Lush tropical trees around perimeter (kept far clear of Blok A & Blok B room walls, bathrooms, Warung Pecel, & yard)
     const treeCoords = [
-      [-12.8, 4.8], [-13.2, -2.5], [-13.2, -10.5],
-      [23.5, 4.2], [23.8, -1.5], [23.2, -9.5],
-      [-5.5, -14.2], [2.0, -14.5], [14.5, -13.8],
+      [-12.8, 4.8], [-13.2, -2.5], [-13.2, -11.5],
+      [24.2, 4.2], [24.8, -1.5], [25.2, -11.2],
+      [-5.5, -16.2], [2.0, -16.5], [14.5, -17.2],
       [-7.0, 19.3], [17.2, 20.5],
     ];
     for (const [tx, tz] of treeCoords) {
@@ -2066,38 +2067,6 @@ export class KosWorld {
     });
     this.scene.add(wifiGroup);
     this.interactables.push(wifiGroup);
-
-    // Authentic Indonesian Kos Corner: Wooden Shelf with Blue 19L Water Gallons + Green Gas Melon!
-    const pantry = new THREE.Group();
-    pantry.position.set(5.45, 0.14, -2.55);
-    this.addBox(0.75, 0.08, 1.5, 0, 0.06, 0, woodMat, pantry);
-    const galonMat = new THREE.MeshStandardMaterial({
-      color: 0x1d78c2,
-      roughness: 0.22,
-      metalness: 0.08,
-      transparent: true,
-      opacity: 0.88,
-    });
-    for (const gz of [-0.42, 0.02]) {
-      const galon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.44, 16), galonMat);
-      galon.position.set(0, 0.32, gz);
-      galon.castShadow = true;
-      pantry.add(galon);
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, 0.1, 14), galonMat);
-      neck.position.set(0, 0.58, gz);
-      pantry.add(neck);
-    }
-    // Green 3kg LPG cylinder (gas melon!)
-    const gasMat = this.mat(0x65a30d, 0.4);
-    const gas = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.34, 16), gasMat);
-    gas.position.set(0, 0.27, 0.46);
-    gas.castShadow = true;
-    pantry.add(gas);
-    const gasRing = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.022, 8, 14), gasMat);
-    gasRing.rotation.x = Math.PI / 2;
-    gasRing.position.set(0, 0.46, 0.46);
-    pantry.add(gasRing);
-    this.scene.add(pantry);
 
     // Build luxury & expansion groups (hidden until purchased so kos starts humble!)
     this.buildLuxuryAndExpansionUpgrades(wallCream, woodMat, darkWoodMat, roofTileMat);
@@ -2715,6 +2684,14 @@ export class KosWorld {
     for (const px of [-4.0]) {
       this.addBox(1.15, 0.44, 0.46, px, 0.28, -0.78, marbleMat, this.fasadMewahGroup);
       this.addBox(1.18, 0.05, 0.48, px, 0.48, -0.78, goldMat, this.fasadMewahGroup);
+      this.colliders.push({
+        minX: px - 0.62,
+        maxX: px + 0.62,
+        minZ: -1.06,
+        maxZ: -0.5,
+        floor: 1,
+        requireFasadMewah: true,
+      });
       for (const ox of [-0.32, 0, 0.32]) {
         const bush = new THREE.Mesh(
           new THREE.SphereGeometry(0.24, 12, 10),
@@ -2923,8 +2900,8 @@ export class KosWorld {
     // Modern horizontal charcoal fascia & warm LED cove strip along Blok B Lt.1 front canopy
     this.addBox(12.7, 0.24, 0.36, bx, 3.12, -1.16, modSlateMat, this.blockBGroup);
     this.addBox(12.5, 0.05, 0.06, bx, 2.98, -1.04, modLedWarm, this.blockBGroup, false, false);
-    // Exclusive Blok B VIP Suite signboard (navy-charcoal & gold frame)
-    const blokBTex = makeCanvasTexture(360, 96, (ctx, w, h) => {
+    // Exclusive Blok B VIP Suite signboard (navy-charcoal & gold frame — wide 512px canvas so text never clips!)
+    const blokBTex = makeCanvasTexture(512, 96, (ctx, w, h) => {
       const g = ctx.createLinearGradient(0, 0, w, h);
       g.addColorStop(0, '#0f172a');
       g.addColorStop(1, '#1e293b');
@@ -2938,13 +2915,13 @@ export class KosWorld {
       ctx.roundRect(5, 5, w - 10, h - 10, 10);
       ctx.stroke();
       ctx.fillStyle = '#fef3c7';
-      ctx.font = 'bold 34px sans-serif';
+      ctx.font = 'bold 28px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('BLOK B · VIP RESIDENCE', w / 2, h / 2 + 2);
+      ctx.fillText('BLOK B · VIP RESIDENCE', w / 2, h / 2 + 2, w - 36);
     });
     const blokBSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.72, 0.72),
+      new THREE.PlaneGeometry(3.0, 0.62),
       new THREE.MeshBasicMaterial({ map: blokBTex, transparent: true })
     );
     blokBSign.position.set(bx, 3.45, -0.84);
@@ -8853,6 +8830,7 @@ export class KosWorld {
       if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
       if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
       if (c.requireTaman && (!state.upgrades.taman_mewah || state.upgrades.kolam_mewah)) continue;
+      if (c.requireFasadMewah && !state.upgrades.fasad_mewah) continue;
       if (c.requireKolamMewah && !state.upgrades.kolam_mewah) continue;
       if (c.requireNoKolamMewah && state.upgrades.kolam_mewah) continue;
       if (c.requireLaundry && state.sideBusiness !== 'laundry') continue;
@@ -8966,6 +8944,7 @@ export class KosWorld {
         if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
         if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
         if (c.requireTaman && (!state.upgrades.taman_mewah || state.upgrades.kolam_mewah)) continue;
+      if (c.requireFasadMewah && !state.upgrades.fasad_mewah) continue;
         if (c.requireKolamMewah && !state.upgrades.kolam_mewah) continue;
         if (c.requireNoKolamMewah && state.upgrades.kolam_mewah) continue;
         if (c.requireLaundry && state.sideBusiness !== 'laundry') continue;
