@@ -1,5 +1,6 @@
 import { escapeHtml } from './html.ts';
 import { TEXT_SPEED_ORDER, TEXT_SPEEDS, type TextSpeedId } from './textSpeed.ts';
+import { TEXT_SCALE_ORDER, TEXT_SCALES, type TextScaleId } from './textScale.ts';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../game/difficulty.ts';
 
 export type SettingsTab = 'audio' | 'kos' | 'save' | 'tes';
@@ -26,6 +27,8 @@ export interface SettingsContentInput {
   saveSlots?: (SettingsSaveSlotInfo | null)[];
   /** Kecepatan efek ketik dialog. Opsional agar kompatibel dengan pemanggil lama. */
   textSpeed?: TextSpeedId;
+  /** Skala ukuran teks UI (Kecil / Normal / Besar). */
+  textScale?: TextScaleId;
   /** Preset kesulitan aktif (berlaku untuk game baru / reset). */
   difficulty?: DifficultyId;
 }
@@ -110,6 +113,14 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
           ${TEXT_SPEED_ORDER.map((id) => {
             const active = (input.textSpeed ?? 'cepat') === id;
             return `<button id="btn-text-speed-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${TEXT_SPEEDS[id].label}</button>`;
+          }).join('')}
+        </div>
+
+        <div class="shop-section-title">Ukuran Teks (Aksesibilitas)</div>
+        <div class="btn-row" style="margin-bottom:10px;">
+          ${TEXT_SCALE_ORDER.map((id) => {
+            const active = (input.textScale ?? 'normal') === id;
+            return `<button id="btn-text-scale-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${TEXT_SCALES[id].label}</button>`;
           }).join('')}
         </div>
 

@@ -113,6 +113,7 @@ import {
   type DifficultyId,
 } from './game/difficulty';
 import { getTextSpeedId, setTextSpeed, TEXT_SPEED_ORDER, TEXT_SPEEDS } from './ui/textSpeed';
+import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, TEXT_SCALES } from './ui/textScale';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 const APP_VERSION = '0.2.0';
@@ -210,6 +211,7 @@ class JuraganKosGame {
   private lastSavedClockText = '';
 
   constructor() {
+    applyTextScaleToBody(getTextScaleId(localStorage), document.body.classList);
     const saved = loadState();
     this.hasExistingSave = saved !== null;
     document.body.classList.add('on-title-screen');
@@ -4997,6 +4999,7 @@ class JuraganKosGame {
         hasLandUpgrade: Boolean(this.state.upgrades.lahan_baru),
         saveSlots: listSaveSlots(localStorage),
         textSpeed: getTextSpeedId(localStorage),
+        textScale: getTextScaleId(localStorage),
         difficulty: getDifficulty(this.state).id,
       })
     );
@@ -5006,6 +5009,16 @@ class JuraganKosGame {
         sfx.playClick();
         setTextSpeed(id, localStorage);
         this.toast(`Kecepatan teks dialog: ${TEXT_SPEEDS[id].label}.`);
+        this.openSettingsModal('kos');
+      });
+    }
+
+    for (const id of TEXT_SCALE_ORDER) {
+      document.getElementById(`btn-text-scale-${id}`)?.addEventListener('click', () => {
+        sfx.playClick();
+        setTextScale(id, localStorage);
+        applyTextScaleToBody(id, document.body.classList);
+        this.toast(`Ukuran teks UI: ${TEXT_SCALES[id].label}.`);
         this.openSettingsModal('kos');
       });
     }

@@ -4784,3 +4784,28 @@ body.photo-mode #float-feedback-layer { display: none !important; }
   animation: uiPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
+
+/* ── Accessibility: UI Text Scale (Kecil / Normal / Besar) ── */
+body.text-scale-kecil #hud-objective { font-size: 10.5px; }
+body.text-scale-kecil .hud-alert-pill { font-size: 10px; }
+body.text-scale-kecil #interact-prompt { font-size: 11.5px; }
+body.text-scale-kecil .toast { font-size: 11.5px; }
+body.text-scale-kecil #modal-title { font-size: 15px; }
+body.text-scale-kecil #modal-body,
+body.text-scale-kecil #modal-body p,
+body.text-scale-kecil #modal-body .setting-top { font-size: 12px; }
+body.text-scale-kecil .rpg-dialogue-text { font-size: 13px; }
+body.text-scale-kecil .rpg-dialogue-choices button { font-size: 12px; }
+body.text-scale-kecil #phone-screen-body { font-size: 11.5px; }
+
+body.text-scale-besar #hud-objective { font-size: 14px; line-height: 1.38; }
+body.text-scale-besar .hud-alert-pill { font-size: 12.5px; }
+body.text-scale-besar #interact-prompt { font-size: 15px; }
+body.text-scale-besar .toast { font-size: 14.5px; }
+body.text-scale-besar #modal-title { font-size: 20px; }
+body.text-scale-besar #modal-body,
+body.text-scale-besar #modal-body p,
+body.text-scale-besar #modal-body .setting-top { font-size: 15.5px; line-height: 1.5; }
+body.text-scale-besar .rpg-dialogue-text { font-size: 17px; line-height: 1.55; }
+body.text-scale-besar .rpg-dialogue-choices button { font-size: 15px; padding: 10px 14px; }
+body.text-scale-besar #phone-screen-body { font-size: 14.5px; }
