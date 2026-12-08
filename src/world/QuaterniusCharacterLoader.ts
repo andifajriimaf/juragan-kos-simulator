@@ -846,13 +846,13 @@ class QuaterniusCharacterManager {
           umbrellaGroup.add(pole);
           umbrellaCanopyMat = new THREE.MeshStandardMaterial({ color: canopyHex, roughness: 0.55 });
           const canopy = new THREE.Mesh(
-            new THREE.SphereGeometry(0.44, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45),
+            new THREE.SphereGeometry(0.52, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45),
             umbrellaCanopyMat
           );
           canopy.position.y = 0.48;
           umbrellaGroup.add(canopy);
-          umbrellaGroup.position.set(-0.22, 0.84, 0.22);
-          umbrellaGroup.rotation.z = -0.08;
+          umbrellaGroup.position.set(-0.18, 0.84, 0.16);
+          umbrellaGroup.rotation.set(-0.32, 0, 0.16);
           root.add(umbrellaGroup);
         }
         if (umbrellaGroup) {
@@ -929,9 +929,9 @@ class QuaterniusCharacterManager {
             aimBoneToward(bArmR, bForeR, -0.12, -0.82, 0.55, sitBlend);
             aimBoneToward(bForeR, bHandR, 0.22, -0.35, 0.91, sitBlend);
           } else {
-            // Keep right hand holding umbrella handle cleanly even while sitting in rain!
-            aimBoneToward(bArmR, bForeR, -0.08, -0.45, 0.89, umbrellaBlend);
-            aimBoneToward(bForeR, bHandR, 0.0, 0.55, 0.83, umbrellaBlend);
+            // Keep right hand holding umbrella handle close to shoulder so canopy centers over head!
+            aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
+            aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
           }
         } else if (wasSitting) {
           wasSitting = false;
@@ -957,16 +957,16 @@ class QuaterniusCharacterManager {
           if (carryBlend > 0.01 && umbrellaBlend > 0.01) {
             aimBoneToward(bArmL, bForeL, 0.12, -0.72, 0.68, carryBlend);
             aimBoneToward(bForeL, bHandL, -0.1, -0.05, 0.99, carryBlend);
-            aimBoneToward(bArmR, bForeR, -0.08, -0.45, 0.89, umbrellaBlend);
-            aimBoneToward(bForeR, bHandR, 0.0, 0.55, 0.83, umbrellaBlend);
+            aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
+            aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
           } else if (carryBlend > 0.01) {
             aimBoneToward(bArmL, bForeL, 0.08, -0.72, 0.69, carryBlend);
             aimBoneToward(bForeL, bHandL, -0.32, -0.05, 0.94, carryBlend);
             aimBoneToward(bArmR, bForeR, -0.08, -0.72, 0.69, carryBlend);
             aimBoneToward(bForeR, bHandR, 0.32, -0.05, 0.94, carryBlend);
           } else if (umbrellaBlend > 0.01) {
-            aimBoneToward(bArmR, bForeR, -0.08, -0.45, 0.89, umbrellaBlend);
-            aimBoneToward(bForeR, bHandR, 0.0, 0.55, 0.83, umbrellaBlend);
+            aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
+            aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
           }
         } else if (!sitting && gestureTimer > 0 && !actSpecial) {
           wasCarrying = true;
@@ -1003,7 +1003,7 @@ class QuaterniusCharacterManager {
           bHandR.updateWorldMatrix(true, false);
           bHandR.getWorldPosition(_vA);
           root.worldToLocal(_vA);
-          umbrellaGroup.position.set(_vA.x, _vA.y - 0.14, _vA.z + 0.04);
+          umbrellaGroup.position.set(_vA.x, _vA.y - 0.14, _vA.z);
         }
       },
     };
@@ -1693,7 +1693,7 @@ class QuaterniusCharacterManager {
           side: THREE.DoubleSide,
         });
         const canopy = new THREE.Mesh(
-          new THREE.SphereGeometry(0.46, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45),
+          new THREE.SphereGeometry(0.52, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45),
           umbrellaCanopyMat
         );
         canopy.position.y = 0.36;
@@ -2019,8 +2019,8 @@ class QuaterniusCharacterManager {
           } else {
             umbrellaGroup.position.set(-0.18, 1.04, 0.31);
           }
-          // Tilt canopy slightly inward (+Z roll) so it centers right above the character's head
-          umbrellaGroup.rotation.set(-0.04, 0, 0.14);
+          // Tilt canopy slightly back & inward so it centers right above the character's head
+          umbrellaGroup.rotation.set(-0.24, 0, 0.16);
         }
 
         // Keep the player's feet planted through EVERY animation, not just Idle.
