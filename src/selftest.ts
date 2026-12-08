@@ -11,6 +11,7 @@ import {
   TENANT_SIDE_STORIES,
 } from './story';
 import { ECONOMY_CONFIG, getRatingTierInfo } from './economyConfig';
+import { applySalaryOffer, getStaffMorale, getStaffSalary } from './game/staffSalary';
 
 export interface SelfTestResult {
   name: string;
@@ -212,6 +213,24 @@ export function runSelfTests(): SelfTestResult[] {
       return l43.narrative.length > 40 && l43.narrative !== l61.narrative;
     },
     'MASTER_TIER_NARRATIVES harus dipakai per jenjang'
+  );
+
+  check(
+    'Negosiasi gaji staf: naik diterima, potongan besar bisa ditolak',
+    () => {
+      const st = baseState();
+      const naik = applySalaryOffer(st, 'ujang', 560_000, () => 0.99);
+      const ditolak = applySalaryOffer(st, 'ujang', 300_000, () => 0);
+      return (
+        naik.accepted &&
+        naik.reason === 'naik' &&
+        getStaffSalary(st, 'ujang') === 560_000 &&
+        getStaffMorale(st, 'ujang') > 60 &&
+        !ditolak.accepted &&
+        ditolak.salary === 560_000
+      );
+    },
+    'applySalaryOffer harus menaikkan gaji/moral & menolak potongan ekstrem'
   );
 
   check(

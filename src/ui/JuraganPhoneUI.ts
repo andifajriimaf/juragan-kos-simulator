@@ -4,6 +4,7 @@ import {
   GlobalUpgradeType,
   KosThemeId,
   RoomState,
+  StaffId,
   WallPaintId,
   YardDecorId,
 } from '../types';
@@ -15,6 +16,32 @@ function escHtml(s: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+/** Kartu gaji staf yang sudah direkrut: gaji sekarang, moral, dan 4 pilihan tawaran. */
+function staffSalaryPanel(id: StaffId, st: GameState): string {
+  const salary = getStaffSalary(st, id);
+  const morale = getStaffMorale(st, id);
+  const moraleColor = morale >= 65 ? '#15803d' : morale >= 40 ? '#b45309' : '#b91c1c';
+  const moraleLabel = morale >= 85 ? 'Sangat senang' : morale >= 65 ? 'Senang' : morale >= 40 ? 'Biasa' : 'Kurang senang';
+  const offers = salaryOfferOptions(id, salary);
+  return `
+    <div class="cal-detail-desc" style="margin-top:4px;">
+      Gaji: <b>${formatRp(salary)}</b>/bln · Moral: <b style="color:${moraleColor};">${morale}% (${moraleLabel})</b>
+    </div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">
+      ${offers
+        .map((offer) => {
+          const diff = offer - salary;
+          const label =
+            diff === 0 ? 'Tetap' : `${diff > 0 ? '+' : '−'}${formatRp(Math.abs(diff))}`;
+          return `<button data-staff-salary="${id}" data-staff-offer="${offer}" class="phone-shop-btn ${diff > 0 ? 'buy' : diff === 0 ? 'done' : 'locked'}" style="flex:1;min-width:0;font-size:10.5px;">
+            ${label}
+          </button>`;
+        })
+        .join('')}
+    </div>
+  `;
 }
 import {
   computeRoomRent,
@@ -39,6 +66,11 @@ import {
   getRivalStats,
 } from '../story';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../economyConfig';
+import {
+  getStaffMorale,
+  getStaffSalary,
+  salaryOfferOptions,
+} from '../game/staffSalary';
 
 export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'rival';
 export type ShopCategoryTab = 'furnitur' | 'kamar_mandi' | 'dekor_cat' | 'renovasi';
@@ -127,6 +159,7 @@ export interface PhoneCallbacks {
   onAdoptPetDog: () => void;
   onHireStaff: () => void;
   onHireLaundryStaff: () => void;
+  onNegotiateStaffSalary?: (id: StaffId, offer: number) => void;
   onBuyPlant: (kind: 'bonsai' | 'maple') => void;
   onPlacePlant: (kind: 'bonsai' | 'maple') => void;
   onRemoveNearestPlant: () => void;
@@ -1144,8 +1177,8 @@ export class JuraganPhoneUI {
     const estElec = mb.baseElectricity + acCount * mb.perAcElectricity + fanCount * mb.perFanOrTvElectricity;
     const estWater = mb.baseWater + occRooms.length * mb.perOccupiedRoomWater;
     const estStaff =
-      (st.staffHired ? ECONOMY_CONFIG.staff.kangUjangMonthlySalary : 0) +
-      (st.laundryStaffHired && st.sideBusiness === 'laundry' ? ECONOMY_CONFIG.staff.mbakRiniMonthlySalary : 0);
+      (st.staffHired ? getStaffSalary(st, 'ujang') : 0) +
+      (st.laundryStaffHired && st.sideBusiness === 'laundry' ? getStaffSalary(st, 'rini') : 0);
     const estMonthlyTotal = estElec + estWater + mb.rtAndTrashFee + estStaff;
     const risk = st.risk;
     const loanBal = risk?.loanBalance ?? 0;
@@ -1594,17 +1627,25 @@ export class JuraganPhoneUI {
           <span class="phone-renov-tag tag-staf">Staf &amp; Maskot</span>
           <div class="phone-shop-card-name">Kang Ujang (Staf Kos)</div>
           <div class="phone-shop-card-meta">Auto sapu halaman &amp; jaga kos</div>
-          <button id="phone-hire-staff" class="phone-shop-btn ${staffOwned ? 'done' : canBuyStaff ? 'buy' : 'locked'}" ${canBuyStaff ? '' : 'disabled'}>
-            ${staffOwned ? 'Bekerja' : formatRp(2_500_000)}
-          </button>
+          ${
+            staffOwned
+              ? staffSalaryPanel('ujang', st)
+              : `<button id="phone-hire-staff" class="phone-shop-btn ${canBuyStaff ? 'buy' : 'locked'}" ${canBuyStaff ? '' : 'disabled'}>
+            ${formatRp(2_500_000)}
+          </button>`
+          }
         </div>
         <div class="phone-shop-card ${laundryStaffOwned ? 'installed' : ''}">
           <span class="phone-renov-tag tag-staf">Staf &amp; Maskot</span>
           <div class="phone-shop-card-name">Mbak Rini (Staf Laundry)</div>
           <div class="phone-shop-card-meta">Auto terima, cuci &amp; serahkan laundry</div>
-          <button id="phone-hire-laundry-staff" class="phone-shop-btn ${laundryStaffOwned ? 'done' : canBuyLaundryStaff ? 'buy' : 'locked'}" ${canBuyLaundryStaff ? '' : 'disabled'}>
-            ${laundryStaffOwned ? 'Bekerja' : !hasLaundry ? 'Buka Laundry dulu' : formatRp(1_500_000)}
-          </button>
+          ${
+            laundryStaffOwned
+              ? staffSalaryPanel('rini', st)
+              : `<button id="phone-hire-laundry-staff" class="phone-shop-btn ${canBuyLaundryStaff ? 'buy' : 'locked'}" ${canBuyLaundryStaff ? '' : 'disabled'}>
+            ${!hasLaundry ? 'Buka Laundry dulu' : formatRp(1_500_000)}
+          </button>`
+          }
         </div>
       ` : ''}`;
       const curExtPaint = st.exteriorPaint || 'default';
@@ -1638,6 +1679,7 @@ export class JuraganPhoneUI {
             <li><b>1. Pilih Kamar:</b> Ketuk <b>K.101 / K.102 / K.103</b> di atas (kamar kosong butuh Kasur dulu biar bisa dihuni).</li>
             <li><b>2. Beli &amp; Langsung Pasang:</b> Ketuk tombol harga — barang otomatis terpasang di kamar terpilih!</li>
             <li><b>3. Tab Renovasi:</b> Beli upgrade fasilitas, peliharaan, staf, sampai Lantai 2 &amp; Blok B.</li>
+            <li><b>4. Gaji Staf:</b> Setelah staf direkrut, atur gajinya di kartu staf (Renovasi → filter Staf). Naikkan gaji untuk menaikkan moral, atau potong untuk hemat kas — potongan besar bisa ditolak &amp; bikin mogok.</li>
           </ul>
           <button type="button" class="phone-guide-btn" id="btn-dismiss-shop-guide">Tutup Panduan</button>
         </div>
@@ -2005,6 +2047,16 @@ export class JuraganPhoneUI {
     }
     if (pick('#phone-hire-laundry-staff')) {
       this.cb.onHireLaundryStaff();
+      return;
+    }
+    const salaryBtn = pick('[data-staff-salary]');
+    if (salaryBtn) {
+      click();
+      this.cb.onNegotiateStaffSalary?.(
+        salaryBtn.dataset.staffSalary as StaffId,
+        Number(salaryBtn.dataset.staffOffer ?? 0)
+      );
+      this.render();
       return;
     }
     const buyPlantBtn = pick('[data-buy-plant]');

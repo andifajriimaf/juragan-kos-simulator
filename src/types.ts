@@ -244,6 +244,9 @@ export interface PlayerAppearance {
 
 export type SideBusinessType = 'none' | 'warung' | 'laundry' | 'kios';
 
+/** Staf yang bisa digaji & dinegosiasikan upahnya */
+export type StaffId = 'ujang' | 'rini';
+
 export interface LaundryCustomer {
   id: string;
   name: string;
@@ -447,6 +450,9 @@ export interface GameState {
   petDogPettedDay?: number;
   staffHired?: boolean; // 3D Kang Ujang (Penjaga & Kebersihan Kos)!
   laundryStaffHired?: boolean; // 3D Mbak Rini (Staf Penjaga Laundry Rp 1.500.000)!
+  staffSalary?: Partial<Record<StaffId, number>>; // Gaji bulanan hasil negosiasi
+  staffMorale?: Partial<Record<StaffId, number>>; // 0..100, dari hasil negosiasi & gaji
+  staffStrikeDays?: Partial<Record<StaffId, number>>; // Hari terakhir mogok (day-based)
   lastDramaDay?: number;
   exteriorPaint?: 'default' | 'putih' | 'sage' | 'terakota' | 'biru' | 'krem_cerah';
   promoDiscountActive?: boolean;

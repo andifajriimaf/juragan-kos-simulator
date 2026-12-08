@@ -10,6 +10,7 @@ import {
   LaundryState,
   RoomState,
   SideBusinessType,
+  StaffId,
   TenantActivity,
   TenantComplaint,
   TrashSpotState,
@@ -88,6 +89,13 @@ import { renderBankruptcyModalHtml } from './ui/bankruptcyModal';
 import { HUD_TOUR_STEPS, renderHudTourCard } from './ui/hudTour';
 import { pauseMenuText } from './ui/pauseMenu';
 import { runSelfTests, showSelfTestResults } from './selftest';
+import {
+  applySalaryOffer,
+  getStaffMorale,
+  getStaffSalary,
+  staffProductivityRatingBonus,
+  staffStrikeChance,
+} from './game/staffSalary';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 const APP_VERSION = '0.2.0';
@@ -394,6 +402,9 @@ class JuraganKosGame {
       },
       onHireLaundryStaff: () => {
         this.hireLaundryStaff();
+      },
+      onNegotiateStaffSalary: (id, offer) => {
+        this.negotiateStaffSalary(id, offer);
       },
       onBuyPlant: (kind) => {
         const price = kind === 'maple' ? 180_000 : 75_000;
@@ -6240,7 +6251,7 @@ class JuraganKosGame {
     }
 
     // 2.5 Realistic physical Laundry Staff (Mbak Rini): walks to customer -> takes dirty basket -> walks to machine -> loads -> unloads clean clothes -> walks back & hands to customer!
-    if (this.state.laundryStaffHired) {
+    if (this.state.laundryStaffHired && this.state.day > (this.ensureRisk().staffStrikeUntilDay ?? 0)) {
       const slotZs = [2.55 - 1.55, 2.55, 2.55 + 1.55];
       const job = this.laundryStaffJob;
       if (job.pauseTimer > 0) {
@@ -6391,6 +6402,39 @@ class JuraganKosGame {
     if (needsSync) {
       this.world.syncState(this.state);
     }
+  }
+
+  /** Negosiasi gaji staf: naik = moral naik, turun = hemat tapi bisa ditolak & bikin mogok */
+  private negotiateStaffSalary(id: StaffId, offer: number) {
+    const hired = id === 'ujang' ? this.state.staffHired : this.state.laundryStaffHired;
+    if (!hired) return;
+    const before = getStaffSalary(this.state, id);
+    const result = applySalaryOffer(this.state, id, offer);
+    const label = id === 'ujang' ? 'Kang Ujang' : 'Mbak Rini';
+    const morale = getStaffMorale(this.state, id);
+
+    if (!result.accepted) {
+      sfx.playAlert();
+      this.toast(
+        `${label} menolak gaji ${formatRupiah(result.salary)} — terlalu rendah! Gaji tetap ${formatRupiah(before)}. Moral turun jadi ${morale}%.`,
+        'warn'
+      );
+    } else if (result.reason === 'naik') {
+      sfx.playCash();
+      this.toast(`${label} senang! Gaji naik jadi ${formatRupiah(result.salary)}/bln. Moral ${morale}%.`);
+    } else if (result.reason === 'turun') {
+      sfx.playClick();
+      this.toast(
+        `${label} menerima gaji ${formatRupiah(result.salary)}/bln, tapi moral turun jadi ${morale}%. Hati-hati mogok kerja.`,
+        'warn'
+      );
+    } else {
+      sfx.playClick();
+      this.toast(`${label} tetap digaji ${formatRupiah(result.salary)}/bln. Moral ${morale}%.`);
+    }
+    this.logBankTx(`Negosiasi gaji ${label} → ${formatRupiah(result.salary)}/bln`, 0, 'lainnya');
+    this.syncAndSave();
+    this.phone.refresh(this.state);
   }
 
   private hireLaundryStaff() {
@@ -8131,8 +8175,10 @@ class JuraganKosGame {
 
       // Monthly Staff Salaries (if balance insufficient -> staff strike 1 day!)
       const staffDue =
-        (this.state.staffHired ? ECONOMY_CONFIG.staff.kangUjangMonthlySalary : 0) +
-        (this.state.laundryStaffHired && this.state.sideBusiness === 'laundry' ? ECONOMY_CONFIG.staff.mbakRiniMonthlySalary : 0);
+        (this.state.staffHired ? getStaffSalary(this.state, 'ujang') : 0) +
+        (this.state.laundryStaffHired && this.state.sideBusiness === 'laundry'
+          ? getStaffSalary(this.state, 'rini')
+          : 0);
       if (staffDue > 0) {
         if (this.state.money >= staffDue) {
           this.state.money -= staffDue;
@@ -8153,13 +8199,39 @@ class JuraganKosGame {
       }
     }
 
+    // Moral staf: yang gajinya dipotong bisa mogok kerja (Kang Ujang & Mbak Rini)
+    if (this.state.day > (risk.staffStrikeUntilDay ?? 0)) {
+      const struckToday: string[] = [];
+      if (this.state.staffHired && Math.random() < staffStrikeChance(this.state, 'ujang')) {
+        struckToday.push('Kang Ujang');
+      }
+      if (
+        this.state.laundryStaffHired &&
+        this.state.sideBusiness === 'laundry' &&
+        Math.random() < staffStrikeChance(this.state, 'rini')
+      ) {
+        struckToday.push('Mbak Rini');
+      }
+      if (struckToday.length > 0) {
+        risk.staffStrikeUntilDay = this.state.day;
+        events.push(
+          `😤 ${struckToday.join(' & ')} tidak masuk kerja hari ini — moralnya rendah karena gajinya dipotong. Naikkan gajinya di HP → Toko Online → Renovasi → Staf.`
+        );
+      }
+    }
+
     // Kang Ujang yard sweeping (skipped if on strike!)
     if (this.state.staffHired && this.state.day > (risk.staffStrikeUntilDay ?? 0)) {
       this.state.trashSpots.forEach((s) => {
         if (s.roomIndex === null) s.active = false;
       });
-      this.clampRating(0.03, 'cleanliness');
-      events.push('Kang Ujang menyapu bersih halaman kos pagi ini.');
+      const moraleBonus = staffProductivityRatingBonus(this.state, 'ujang');
+      this.clampRating(0.03 + moraleBonus, 'cleanliness');
+      events.push(
+        moraleBonus > 0
+          ? `Kang Ujang menyapu bersih halaman kos & tampak bersemangat (moral ${getStaffMorale(this.state, 'ujang')}%).`
+          : 'Kang Ujang menyapu bersih halaman kos pagi ini.'
+      );
     }
 
     this.greetedStreetNpcIds.clear();
