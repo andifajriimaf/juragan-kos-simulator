@@ -3584,6 +3584,7 @@ class JuraganKosGame {
   private raycastTimer = 0;
   private laundryNotifiedOpenDay = -1;
   private laundryNotifiedCloseDay = -1;
+  private buDewiRemindDay = -1;
   private warungSpawnTimer = 2.5;
   private prospectiveSpawnTimer = 24;
   private streetHelpDay = 0;
@@ -5710,7 +5711,18 @@ class JuraganKosGame {
       sfx.playSizzle('fry');
       sfx.playCash();
       this.world.playPlayerGesture('wave', 0.9);
-      this.toast(`Bu Dewi: "Ini bungkusannya Juragan!" Antar ${order.itemLabel} ke ${order.tenantName} di kos.`);
+      const isPastBedtime = this.state.timeOfDay >= 21.5 || this.state.timeOfDay < 6;
+      if (isPastBedtime) {
+        const tRoom = this.state.rooms[order.roomIndex];
+        if (tRoom?.tenant) this.adjustTenantSatisfaction(tRoom.tenant, -4);
+        this.clampRating(-0.08, 'routine');
+        this.toast(
+          `Titipan ${order.tenantName} baru dibeli lewat jam tidur (21:30)! Rating turun (−0,08★). Tetap taruh di depan pintunya ya.`,
+          'warn'
+        );
+      } else {
+        this.toast(`Bu Dewi: "Ini bungkusannya Juragan!" Antar ${order.itemLabel} ke ${order.tenantName} sebelum jam tidur (21:30).`);
+      }
       this.syncAndSave();
       this.closeModal();
     });
@@ -7948,6 +7960,19 @@ class JuraganKosGame {
         this.logBankTx(`Titip Beli Bu Dewi (${this.state.buDewiOrder.tenantName})`, totalBack, 'usaha');
       }
       this.state.buDewiOrder = null;
+    } else if (this.state.buDewiOrder) {
+      const missed = this.state.buDewiOrder;
+      const missedRoom = this.state.rooms[missed.roomIndex];
+      if (missedRoom?.tenant) {
+        this.adjustTenantSatisfaction(missedRoom.tenant, -10);
+      }
+      this.clampRating(-0.15, 'routine');
+      this.pushWaSimple(
+        missed.roomIndex,
+        `Juragan, titipan ${missed.itemLabel} semalam nggak jadi diantar ya? Saya tunggu sampai ketiduran 😔`
+      );
+      events.push(`Titipan Warung Bu Dewi (${missed.itemLabel}) buat ${missed.tenantName} tidak diantar semalam — Rating turun (−0,15★).`);
+      this.state.buDewiOrder = null;
     }
 
     // Advance day & weather
@@ -9026,6 +9051,13 @@ class JuraganKosGame {
         if (alerts.hasOjol) {
           pills.push(`<button type="button" class="hud-alert-pill ojol" data-alert-act="ojol">📦 Paket Ojol</button>`);
         }
+        if (alerts.buDewiStatus === 'buy') {
+          pills.push(`<button type="button" class="hud-alert-pill ojol" data-alert-act="budewi">🍢 Beli Titipan (&lt;21:30)</button>`);
+        } else if (alerts.buDewiStatus === 'deliver') {
+          pills.push(`<button type="button" class="hud-alert-pill ojol" data-alert-act="budewi">🍢 Antar Titipan (&lt;21:30)</button>`);
+        } else if (alerts.buDewiStatus === 'wa') {
+          pills.push(`<button type="button" class="hud-alert-pill ojol" data-alert-act="wa">🍢 Kabari Titipan WA</button>`);
+        }
         if (alerts.complaintCount > 0) {
           pills.push(`<button type="button" class="hud-alert-pill complaint" data-alert-act="wa">🔧 ${alerts.complaintCount} Keluhan</button>`);
         }
@@ -9053,6 +9085,17 @@ class JuraganKosGame {
             else if (act === 'gate') this.toast('Calon anak kos sedang menunggu di depan gerbang kos!');
             else if (act === 'rival') this.toast('Juragan Somad (Rival Kos Melati) menunggu di depan gerbang — dekati untuk bicara!');
             else if (act === 'ojol') this.toast('Kurir Ojol sedang menunggu di depan gerbang — ambil paketnya!');
+            else if (act === 'budewi') {
+              const bd = this.state.buDewiOrder;
+              if (bd) {
+                const rmId = this.state.rooms[bd.roomIndex]?.id ?? bd.roomIndex + 101;
+                this.toast(
+                  !bd.pickedUp
+                    ? `Pengingat: ${bd.tenantName} (Kamar ${rmId}) titip ${bd.itemLabel} di Warung Bu Dewi seberang — beli & antar sebelum jam tidur (21:30)!`
+                    : `Pengingat: Antar bungkusan ${bd.itemLabel} ke ${bd.tenantName} (Kamar ${rmId}) sebelum jam tidur (21:30)!`
+                );
+              }
+            }
           });
         });
       }
@@ -10185,6 +10228,21 @@ class JuraganKosGame {
       if (curHour > prevHour && !this.controls.isSitting) {
         this.spendEnergy(5);
         this.updateHUD();
+      }
+      if (
+        this.state.buDewiOrder &&
+        !this.state.buDewiOrder.placedAtDoor &&
+        this.state.timeOfDay >= 21.0 &&
+        this.state.timeOfDay < 21.5 &&
+        this.buDewiRemindDay !== this.state.day
+      ) {
+        this.buDewiRemindDay = this.state.day;
+        sfx.playBell();
+        const bd = this.state.buDewiOrder;
+        this.toast(
+          `⏰ Pengingat: Titipan ${bd.itemLabel} buat ${bd.tenantName} belum diantar! Sebentar lagi jam tidur (21:30).`,
+          'warn'
+        );
       }
       this.tickLaundry(dt);
       this.tickWarung(dt);

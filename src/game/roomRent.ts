@@ -25,6 +25,7 @@ export interface HudAlertSummary {
   hasProspective: boolean;
   hasOjol: boolean;
   hasRival: boolean;
+  buDewiStatus: 'none' | 'buy' | 'deliver' | 'wa';
   complaintCount: number;
   brokenLampCount: number;
   dueCount: number;
@@ -45,7 +46,7 @@ export function isRivalSomadAtGate(
 
 export function computeHudAlerts(
   state: Pick<GameState, 'rooms' | 'prospectiveTenant' | 'ojolOrder'> &
-    Partial<Pick<GameState, 'story' | 'upgrades' | 'rating'>>
+    Partial<Pick<GameState, 'story' | 'upgrades' | 'rating' | 'buDewiOrder'>>
 ): HudAlertSummary {
   const complaintCount = state.rooms.filter(
     (r: RoomState) => Boolean(r.tenant?.complaint && !r.tenant.complaint.resolved)
@@ -61,13 +62,24 @@ export function computeHudAlerts(
     upgrades: state.upgrades ?? ({} as GameState['upgrades']),
     rating: state.rating ?? 0,
   });
+  const bd = state.buDewiOrder;
+  const buDewiStatus: HudAlertSummary['buDewiStatus'] = !bd
+    ? 'none'
+    : !bd.pickedUp
+      ? 'buy'
+      : !bd.placedAtDoor
+        ? 'deliver'
+        : !bd.notifiedViaWa
+          ? 'wa'
+          : 'none';
   return {
     hasProspective,
     hasOjol,
     hasRival,
+    buDewiStatus,
     complaintCount,
     brokenLampCount,
     dueCount,
-    key: `${hasProspective ? 1 : 0}|${hasOjol ? 1 : 0}|${hasRival ? 1 : 0}|${complaintCount}|${brokenLampCount}|${dueCount}`,
+    key: `${hasProspective ? 1 : 0}|${hasOjol ? 1 : 0}|${hasRival ? 1 : 0}|${buDewiStatus}|${complaintCount}|${brokenLampCount}|${dueCount}`,
   };
 }
