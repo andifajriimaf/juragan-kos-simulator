@@ -4671,6 +4671,7 @@ export class KosWorld {
     const validIds = new Set(list.map((p) => p.id));
     for (const [id, grp] of this.customPlantMeshes.entries()) {
       if (!validIds.has(id)) {
+        this.removeInteractable(grp);
         this.customPlantsGroup.remove(grp);
         this.customPlantMeshes.delete(id);
       }
@@ -4680,10 +4681,18 @@ export class KosWorld {
       if (!grp) {
         grp = new THREE.Group();
         grp.userData.plantKind = p.kind;
+        grp.userData.plantId = p.id;
         grp.position.set(p.x, 0, p.z);
         this.customPlantsGroup.add(grp);
         this.customPlantMeshes.set(p.id, grp);
         this.populateCustomPlantMesh(grp);
+        const plantLabel = p.kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai';
+        tagInteractable(grp, {
+          id: `plant_${p.id}`,
+          kind: 'placed_plant',
+          label: `Angkat / Pindahkan ${plantLabel}`,
+        });
+        this.interactables.push(grp);
       } else {
         grp.position.set(p.x, 0, p.z);
       }
@@ -4693,6 +4702,9 @@ export class KosWorld {
   private refreshCustomPlantModels() {
     for (const grp of this.customPlantMeshes.values()) {
       this.populateCustomPlantMesh(grp);
+      if (grp.userData.interactable) {
+        tagInteractable(grp, grp.userData.interactable);
+      }
     }
   }
 

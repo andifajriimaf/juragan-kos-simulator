@@ -3626,6 +3626,27 @@ class JuraganKosGame {
         this.handleWarungCustomerInteract(target.warungIndex ?? 0);
         break;
       }
+      case 'placed_plant': {
+        if (this.carriedPlantKind) {
+          this.toast('Taruh dulu tanaman yang sedang kamu bawa!', 'warn');
+          break;
+        }
+        const plantId = target.id.replace(/^plant_/, '');
+        const list = this.state.customPlants || [];
+        const idx = list.findIndex((p) => p.id === plantId);
+        if (idx < 0) break;
+        const [removed] = list.splice(idx, 1);
+        if (!this.state.plantStock) this.state.plantStock = { bonsai: 0, maple: 0 };
+        this.state.plantStock[removed.kind] = (this.state.plantStock[removed.kind] || 0) + 1;
+        sfx.playClick();
+        this.world.playPlayerGesture('repair', 0.6);
+        this.syncAndSave();
+        this.startCarryingPlant(removed.kind);
+        const pName = removed.kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai';
+        this.toast(`${pName} diangkat! Jalan ke lokasi baru lalu klik "Taruh di Sini".`);
+        break;
+      }
+
       case 'pet_cat': {
         this.world.playPlayerGesture('wave', 1.0);
         const catPos = this.world.getPetCatPos();
@@ -9576,6 +9597,13 @@ class JuraganKosGame {
       nextObjText = `Tagih uang sewa ke ${dueTenant.tenant!.name} di Kamar ${dueTenant.id}!`;
     } else if (this.state.prospectiveTenant && this.state.rooms.some((r) => !r.tenant && roomHasBed(r))) {
       nextObjText = `${day1Prefix}Temui calon anak kos (${this.state.prospectiveTenant.name}) di gerbang depan.`;
+    } else if (
+      !this.state.rooms.some((r) => !r.tenant && roomHasBed(r)) &&
+      this.state.rooms.some((r) => !r.tenant && !roomHasBed(r)) &&
+      (this.state.prospectiveTenant || (activeChap && activeChap.id <= 2))
+    ) {
+      const needBedRoom = this.state.rooms.find((r) => !r.tenant && !roomHasBed(r));
+      nextObjText = `🛏️ Buka HP → Toko Online → Furnitur, pilih Kamar ${needBedRoom?.id ?? 101} & beli Kasur dulu biar calon penyewa bisa masuk!`;
     } else if (activeTrash > 0) {
       const yardCount = this.state.trashSpots.filter((t) => t.active && t.roomIndex === null).length;
       const roomNums = this.state.trashSpots
@@ -10705,6 +10733,8 @@ class JuraganKosGame {
               bias = rm?.lampBroken ? -0.95 : 0.85; // Broken lamp wins for quick repair; healthy switch yields to door
             } else if (info.kind === 'garden_bench') {
               bias = 0.7; // Sitting never steals focus from banner, door, trash, or NPCs
+            } else if (info.kind === 'placed_plant') {
+              bias = 0.45; // Easy to pick up when standing near plant, never steals from doors/NPCs
             } else if (info.kind === 'street_npc') {
               const dc = this.state.dailyChores;
               const doneToday =
@@ -10751,6 +10781,7 @@ class JuraganKosGame {
 
   private isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean {
     if (info.kind === 'banner_kos' && this.state.bannerInstalled) return true;
+    if (info.kind === 'placed_plant' && this.carriedPlantKind) return true;
     // When Juragan is inside a room (behind the front wall z < -3.75), never let exterior objects
     // (sapu halaman, bangku, galon, warga luar, dll.) steal focus through the wall instead of the room door!
     if (

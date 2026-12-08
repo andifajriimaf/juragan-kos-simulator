@@ -533,6 +533,7 @@ export interface InteractableInfo {
     | 'night_guest'
     | 'furniture_slot'
     | 'bed_sleep'
+    | 'placed_plant'
     | 'garden_bench'
     | 'ojol_courier'
     | 'side_business'
