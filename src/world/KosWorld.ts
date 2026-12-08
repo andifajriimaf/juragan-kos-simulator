@@ -5,7 +5,7 @@ import { disposeSprite, makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox
 import { computeLighting } from './lighting';
 import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion';
 import { removeAndDispose } from './disposeObject';
-import { findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam';
+import { chooseObstacleTurnSign, computeSideDetour, findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam';
 import { STREET_WALKER_POOL } from './streetWalkers';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
@@ -8916,6 +8916,8 @@ export class KosWorld {
     }
   }
 
+  private npcAvoidTurn = new WeakMap<THREE.Object3D, { sign: 1 | -1; expiresAt: number }>();
+
   private steerAroundActors(
     selfObj: THREE.Object3D,
     pos: THREE.Vector3,
@@ -8979,10 +8981,10 @@ export class KosWorld {
         const curClZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
         const cd = Math.hypot(pos.x - curClX, pos.z - curClZ);
 
-        if (ld < 0.62 || cd < 0.66) {
+        if (ld < 0.72 || cd < 0.70) {
           const cx = (c.minX + c.maxX) * 0.5;
           const cz = (c.minZ + c.maxZ) * 0.5;
-          // Use true surface normal from closest box edge (fallback to center) so rectangular benches push cleanly outward
+          // Use true surface normal from closest box edge (fallback to center) so rectangular benches/pillars/planters push cleanly outward
           const nx = cd > 0.001 ? (pos.x - curClX) / cd : (pos.x - cx) / (Math.hypot(pos.x - cx, pos.z - cz) || 1);
           const nz = cd > 0.001 ? (pos.z - curClZ) / cd : (pos.z - cz) / (Math.hypot(pos.x - cx, pos.z - cz) || 1);
           const t1x = -nz;
@@ -8991,19 +8993,25 @@ export class KosWorld {
           const t2z = -nx;
           const dot1 = t1x * fx + t1z * fz;
           const dot2 = t2x * fx + t2z * fz;
-          // Deterministic tie-breaker when approaching dead-center of a bench: commit to the closer end of the box (no left/right flip-flop!)
-          let useT1: boolean;
-          if (Math.abs(dot1 - dot2) > 0.18) {
-            useT1 = dot1 >= dot2;
-          } else {
-            const sideBias = (pos.x - cx) * t1x + (pos.z - cz) * t1z;
-            useT1 = sideBias >= 0;
+          const sideBias = (pos.x - cx) * t1x + (pos.z - cz) * t1z;
+          const nowMs = performance.now();
+          const prevTurn = this.npcAvoidTurn.get(selfObj);
+          const lockedSign = prevTurn && prevTurn.expiresAt > nowMs ? prevTurn.sign : undefined;
+          const turnSign = chooseObstacleTurnSign(dot1, dot2, sideBias, lockedSign);
+          // Lock turn direction for 1.4s so the NPC commits to curving cleanly around the obstacle (never left-right shuffling!)
+          this.npcAvoidTurn.set(selfObj, { sign: turnSign, expiresAt: nowMs + 1400 });
+          const tanX = turnSign === 1 ? t1x : t2x;
+          const tanZ = turnSign === 1 ? t1z : t2z;
+          if (cd < 0.56) {
+            // Very close to obstacle: decisively turn 90° along the edge instead of pushing nose into the obstacle
+            const outX = tanX * 0.92 + nx * 0.39;
+            const outZ = tanZ * 0.92 + nz * 0.39;
+            const oLen = Math.hypot(outX, outZ) || 1;
+            return { dirX: outX / oLen, dirZ: outZ / oLen };
           }
-          const tanX = useT1 ? t1x : t2x;
-          const tanZ = useT1 ? t1z : t2z;
-          const urgency = cd < 0.5 ? 3.2 : 1.75;
-          steerX += tanX * urgency + nx * (cd < 0.45 ? 1.25 : 0.45);
-          steerZ += tanZ * urgency + nz * (cd < 0.45 ? 1.25 : 0.45);
+          const urgency = cd < 0.64 ? 3.6 : 2.1;
+          steerX += tanX * urgency + nx * (cd < 0.58 ? 1.35 : 0.5);
+          steerZ += tanZ * urgency + nz * (cd < 0.58 ? 1.35 : 0.5);
         }
       }
     }
@@ -9549,34 +9557,48 @@ export class KosWorld {
                   this.resolveNpcColliderPushout(pos, state, Boolean(roam.benchSeat));
                 }
                 const moved = Math.hypot(pos.x - prevX, pos.z - prevZ);
-                const rAny = roam as unknown as { stuckSec?: number };
-                if (!onStairsOrBalcony && moved < horizStep * 0.25) {
+                const newDist3 = Math.hypot(wp.x - pos.x, wp.y - pos.y, wp.z - pos.z);
+                const rAny = roam as unknown as {
+                  stuckSec?: number;
+                  bestDist?: number;
+                  stuckCount?: number;
+                };
+                if (rAny.bestDist === undefined || newDist3 < rAny.bestDist - 0.06) {
+                  rAny.bestDist = newDist3;
+                  rAny.stuckSec = 0;
+                } else if (!onStairsOrBalcony && (moved < horizStep * 0.35 || newDist3 >= rAny.bestDist - 0.03)) {
                   rAny.stuckSec = (rAny.stuckSec ?? 0) + dt;
-                  if (rAny.stuckSec > 0.65) {
-                    // Anti-stuck smooth detour: step out into open yard space so tenants never stay stuck on a bench/chair/central pond!
+                  if (rAny.stuckSec > 0.5) {
+                    // Anti-shuffle & anti-stuck detour: commit to a clear side turn around the obstacle!
                     rAny.stuckSec = 0;
+                    rAny.bestDist = undefined;
+                    rAny.stuckCount = (rAny.stuckCount ?? 0) + 1;
+                    const cachedTurn = this.npcAvoidTurn.get(rv.tenantRig.group);
+                    const turnSign: 1 | -1 = cachedTurn
+                      ? (rAny.stuckCount % 2 === 1 ? cachedTurn.sign : (cachedTurn.sign === 1 ? -1 : 1))
+                      : (rAny.stuckCount % 2 === 1 ? 1 : -1);
+                    this.npcAvoidTurn.set(rv.tenantRig.group, { sign: turnSign, expiresAt: performance.now() + 1800 });
                     if (this.kolamMewahGroup.visible && pos.y < 1.8 && pos.x > 3.9 && pos.x < 11.0 && pos.z > -0.7 && pos.z < 4.0) {
                       const escZ = pos.z < 1.65 ? -1.15 : 4.45;
                       const escX = pos.x < 5.6 ? 3.75 : pos.x > 9.3 ? 11.15 : pos.x;
                       roam.waypoints.splice(roam.wpIdx, 0, { x: escX, y: 0.0, z: escZ });
                     } else if (pos.y < 1.8 && pos.x < -2.6 && pos.z > 2.6) {
                       roam.waypoints.splice(roam.wpIdx, 0, { x: -2.2, y: 0.0, z: 2.2 });
-                    } else if (roam.mode === 'returning_yard') {
+                    } else if (roam.mode === 'returning_yard' && rAny.stuckCount >= 2) {
                       const fresh = pickYardSpot();
                       roam.faceYaw = fresh[2];
+                      roam.benchSeat = undefined;
                       const wps: { x: number; y: number; z: number }[] = [{ x: 0.0, y: 0.0, z: 2.2 }];
                       this.pushKolamSafeWaypoints(wps, 0.0, 2.2, fresh[0], fresh[1]);
                       wps.push({ x: fresh[0], y: 0.0, z: fresh[1] });
                       roam.waypoints = wps;
                       roam.wpIdx = 0;
+                      rAny.stuckCount = 0;
                     } else {
-                      const detourX = Math.max(-5.8, Math.min(15.5, pos.x + (-dz / horiz) * 1.45));
-                      const detourZ = Math.max(-1.6, Math.min(5.2, pos.z + (dx / horiz) * 1.45));
-                      roam.waypoints.splice(roam.wpIdx, 0, { x: detourX, y: pos.y, z: detourZ });
+                      const detour = computeSideDetour(pos.x, pos.z, dx, dz, turnSign, 1.65, Boolean(state.upgrades.lahan_baru));
+                      roam.waypoints.splice(roam.wpIdx, 0, { x: detour.x, y: pos.y, z: detour.z });
                     }
                   }
-                } else {
-                  rAny.stuckSec = 0;
                 }
                 const targetYaw = Math.atan2(dirX, dirZ);
                 let diff = targetYaw - rv.tenantRig.group.rotation.y;
@@ -9591,6 +9613,10 @@ export class KosWorld {
             } else {
               pos.set(wp.x, wp.y, wp.z);
               roam.wpIdx += 1;
+              const rReset = roam as unknown as { stuckSec?: number; bestDist?: number; stuckCount?: number };
+              rReset.stuckSec = 0;
+              rReset.bestDist = undefined;
+              rReset.stuckCount = 0;
               if (roam.wpIdx >= roam.waypoints.length) {
                 rv.tenantRig.setWalking(false);
                 if (roam.mode === 'walking_to_room' && roam.returningForActivity) {
