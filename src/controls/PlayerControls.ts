@@ -117,9 +117,15 @@ export class PlayerControls {
     this.walkTarget = null;
     this.departureWaypoints = [];
     this.onDepartureDone = null;
+    this.keys.clear();
+    this.enabled = true;
     this.playerPos.set(0, 0, 2.8);
     this.charFacingYaw = Math.PI;
     this.syncCameraImmediate();
+  }
+
+  public clearKeys() {
+    this.keys.clear();
   }
 
   public clearWalkTarget() {
@@ -166,10 +172,27 @@ export class PlayerControls {
 
   private bindDesktopEvents() {
     window.addEventListener('keydown', (e) => {
+      if (!this.enabled) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       this.keys.add(e.code);
     });
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
+    });
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.keys.clear();
     });
 
     // Mouse wheel zoom in BOTH isometric and third_person modes

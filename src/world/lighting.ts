@@ -39,11 +39,11 @@ export interface LightingState {
  * Nilai dikembalikan apa adanya; pemanggil yang menerapkan ke THREE.
  */
 export function computeLighting(hour: number, isRaining = false): LightingState {
-  let phase: SkyPhase = 'night';
-  let t = 0;
-  let sunIntensity = 2.05;
-  let hemiIntensity = 0.88;
-  let ambientIntensity = 0.42;
+  let phase: SkyPhase;
+  let t: number;
+  let sunIntensity: number;
+  let hemiIntensity: number;
+  let ambientIntensity: number;
   let nightLampIntensity = 0;
 
   if (hour >= 6 && hour < 9) {
