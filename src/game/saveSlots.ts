@@ -2,7 +2,7 @@
 // Slot hanya menyalin isi save aktif, jadi save aktif tetap satu sumber kebenaran.
 // Bebas dependency agar bisa diuji dengan storage tiruan.
 
-import { SAVE_KEY, type SaveStorage } from './saveBackup';
+import { SAVE_KEY, type SaveStorage } from './saveBackup.ts';
 
 export const SAVE_SLOT_KEYS = [
   'juragan_kos_slot_1',
