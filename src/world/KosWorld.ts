@@ -7476,8 +7476,8 @@ export class KosWorld {
           obj.frustumCulled = false;
         });
         rig.group.position.set(-0.34, 0.32, 0);
-        rig.group.rotation.y = Math.PI / 2;
-        rig.group.rotation.z = -0.14;
+        rig.group.rotation.order = 'YXZ';
+        rig.group.rotation.set(0.1, Math.PI / 2, 0);
         riderGroup.add(rig.group);
         bike.updateMatrixWorld(true);
         rig.setWalking(false);
