@@ -635,7 +635,7 @@ const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: string; obj
     title: 'Kos Mulai Punya Staf Tetap',
     narrative:
       'Kang Ujang dan Mbak Rini mulai kewalahan. Waktunya memikirkan pembagian tugas & kesejahteraan staf kos.',
-    objective: 'Rekrut staf kedua & capai omset Rp 45 juta',
+    objective: 'Rekrut staf kedua & capai omset Rp 42 juta',
   },
   25: {
     title: 'Rapat Warga: Kos Jadi Percontohan',
@@ -671,7 +671,7 @@ const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: string; obj
     title: 'Juragan Kini Jadi Panutan Kecamatan',
     narrative:
       'Namamu mulai disebut di rapat kecamatan. Jaga warisan kos ini tetap hangat, atau kejar ekspansi berikutnya menuju Level 31-100.',
-    objective: 'Capai omset Rp 55 juta & Rating 4.8',
+    objective: 'Capai omset Rp 46 juta & Rating 4.8',
   },
   31: {
     title: 'Kos Mulai Dikenal Se-Kota',
@@ -689,7 +689,7 @@ const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: string; obj
     title: 'Musim Liburan & Kos Sepi',
     narrative:
       'Libur semester bikin sebagian anak kos pulang kampung. Kamu harus jaga kas tetap sehat dan kamar tidak kosong terlalu lama.',
-    objective: 'Pertahankan 8 penghuni & omset Rp 60 juta',
+    objective: 'Pertahankan 8 penghuni & omset Rp 49 juta',
   },
   34: {
     title: 'Renovasi Besar: Fasad & Papan Nama Baru',
@@ -701,7 +701,7 @@ const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: string; obj
     title: 'Anak Kos Minta Fasilitas Gym Kecil',
     narrative:
       'Penghuni yang rajin olahraga minta area gym sederhana di halaman. Bisa jadi daya tarik baru buat pencari kos.',
-    objective: 'Bangun dekor halaman & isi 13 kamar',
+    objective: 'Bangun dekor halaman & isi 12 kamar',
   },
   36: {
     title: 'Banjir Musim Hujan & Saluran Air',
@@ -731,7 +731,7 @@ const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: string; obj
     title: 'Juragan Properti Sejati',
     narrative:
       'Dari kos kumuh warisan, kosmu kini jadi rujukan se-kota. Kamu bisa terus ekspansi, atau jaga warisan ini tetap hangat menuju Level 41-100.',
-    objective: 'Capai omset Rp 70 juta & Rating 4.9',
+    objective: 'Capai omset Rp 54 juta & Rating 4.9',
   },
 };
 
@@ -745,7 +745,7 @@ const LATE_MASTER_BEATS: Record<number, { title: string; narrative: string; obje
     title: 'Tawaran Mengelola Kos Gang Seberang',
     narrative:
       'Nama kosmu mulai dikenal di kecamatan. Ada tawaran mengelola rumah kos kosong di gang seberang, tapi butuh modal dan tenaga ekstra.',
-    objective: 'Capai omset Rp 45 juta & isi 11 kamar',
+    objective: 'Capai omset Rp 58 juta & isi 11 kamar',
   },
   50: {
     title: 'Syukuran Setengah Abad RT 04',
@@ -769,7 +769,7 @@ const LATE_MASTER_BEATS: Record<number, { title: string; narrative: string; obje
     title: 'Kos Melati Menawar Bagi Hasil',
     narrative:
       'Rival lama mengajak kerja sama: dia urus gedung, kamu urus pelayanan. Menarik, tapi reputasimu ikut jadi taruhannya.',
-    objective: 'Capai Rating 4.8 & omset Rp 65 juta',
+    objective: 'Capai Rating 4.8 & omset Rp 73 juta',
   },
   70: {
     title: 'Warung & Laundry Mulai Banjir Pelanggan',
@@ -787,7 +787,7 @@ const LATE_MASTER_BEATS: Record<number, { title: string; narrative: string; obje
     title: 'Investor Masuk, Minta Jatah Suara',
     narrative:
       'Seorang investor properti tertarik menanam modal besar, tapi dia minta ikut menentukan keputusan kos. Hati-hati memilih.',
-    objective: 'Kumpulkan omset Rp 80 juta & 12 penghuni',
+    objective: 'Kumpulkan omset Rp 85 juta & 12 penghuni',
   },
   85: {
     title: 'Komplek Ramai, Penghuni Komplain Bising',
@@ -799,7 +799,7 @@ const LATE_MASTER_BEATS: Record<number, { title: string; narrative: string; obje
     title: 'Masuk Nominasi Juragan Kos Nasional',
     narrative:
       'Kosmu masuk daftar peserta lomba tingkat nasional. Juri menilai dari cerita, fasilitas, sampai kepuasan penghuni.',
-    objective: 'Capai Rating 4.9 & omset Rp 90 juta',
+    objective: 'Capai Rating 4.9 & omset Rp 92 juta',
   },
   95: {
     title: 'Kos Warisan untuk Generasi Kedua',
@@ -875,6 +875,41 @@ function buildBeatMissions(level: number, objective: string): StoryMission[] {
       label: 'Rapikan fasad depan (pasang spanduk / cat luar / fasad mewah)',
       progressText: (st) => (isDone(st) ? '1/1' : '0/1'),
       isDone,
+    });
+  }
+
+  if (lower.includes('fasad mewah')) {
+    const isDone = (st: GameState) => Boolean(st.upgrades.fasad_mewah);
+    out.push({
+      id: `l${level}_fasad_mewah`,
+      label: 'Pasang upgrade Fasad Mewah kos',
+      progressText: (st) => (isDone(st) ? '1/1' : '0/1'),
+      isDone,
+    });
+  }
+
+  const sharedFacMatch = objective.match(/(\d+)\s+fasilitas\s+bersama/i);
+  if (sharedFacMatch) {
+    const count = Number(sharedFacMatch[1]);
+    const sharedKeys = [
+      'rak_sepatu',
+      'dispenser_bersama',
+      'jemuran_bersama',
+      'wifi_pro',
+      'cctv_gerbang',
+      'talang_air',
+      'mcb_baru',
+      'taman_mewah',
+      'kolam_mewah',
+      'laundry_mewah',
+    ] as const;
+    const getSharedCount = (st: GameState) =>
+      sharedKeys.filter((k) => Boolean(st.upgrades[k])).length;
+    out.push({
+      id: `l${level}_shared_facilities`,
+      label: `Pasang minimal ${count} fasilitas bersama`,
+      progressText: (st) => `${Math.min(count, getSharedCount(st))}/${count}`,
+      isDone: (st) => getSharedCount(st) >= count,
     });
   }
 

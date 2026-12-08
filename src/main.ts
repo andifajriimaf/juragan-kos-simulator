@@ -5014,7 +5014,9 @@ class JuraganKosGame {
         sfx.playClick();
         const preset = setDifficulty(this.state, id);
         saveDifficultyPreference(id, localStorage);
-        this.toast(`Kesulitan: ${preset.label}. Berlaku saat mulai main baru / reset.`);
+        this.toast(
+          `Kesulitan: ${preset.label}. Pengali tagihan & risiko telat langsung berlaku; modal/rating awal untuk main baru.`
+        );
         this.save();
         this.openSettingsModal('kos');
       });

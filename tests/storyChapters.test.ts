@@ -66,10 +66,10 @@ test('Level 75, 80, and 100 missions match their stated objectiveLabel requireme
   assert.equal(isDone(ch75, { ...rich, yardDecor: {} }), false);
 
   const ch80 = STORY_CHAPTERS[79];
-  assert.ok(ch80.missions.some((m) => m.id === 'l80_income'), 'Lv.80 must check omset Rp 80 juta');
+  assert.ok(ch80.missions.some((m) => m.id === 'l80_income'), 'Lv.80 must check omset Rp 85 juta');
   assert.ok(ch80.missions.some((m) => m.id === 'l80_tenants'), 'Lv.80 must check 12 tenants');
-  assert.equal(isDone(ch80, { ...rich, totalEarned: 80_000_000 }), true);
-  assert.equal(isDone(ch80, { ...rich, totalEarned: 79_000_000 }), false);
+  assert.equal(isDone(ch80, { ...rich, totalEarned: 85_000_000 }), true);
+  assert.equal(isDone(ch80, { ...rich, totalEarned: 84_000_000 }), false);
 
   const ch100 = STORY_CHAPTERS[99];
   assert.ok(ch100.missions.some((m) => m.id === 'l100_rating'), 'Lv.100 must check Rating 5.0');
@@ -77,4 +77,41 @@ test('Level 75, 80, and 100 missions match their stated objectiveLabel requireme
   assert.equal(isDone(ch100, { ...rich, totalEarned: 100_000_000, rating: 5.0 }), true);
   assert.equal(isDone(ch100, { ...rich, totalEarned: 99_000_000, rating: 5.0 }), false);
   assert.equal(isDone(ch100, { ...rich, totalEarned: 100_000_000, rating: 4.9 }), false);
+});
+
+test('Level 26, 34, 35 special clauses and monotonic income curve Lv.16..100', () => {
+  const rich = mockRichState();
+  const ch26 = STORY_CHAPTERS[25];
+  assert.ok(ch26.missions.some((m) => m.id === 'l26_shared_facilities'));
+  assert.equal(ch26.missions.every((m) => m.isDone(rich)), true);
+  assert.equal(
+    ch26.missions.every((m) => m.isDone({ ...rich, upgrades: { ...rich.upgrades, wifi_pro: false, kolam_mewah: false } })),
+    false
+  );
+
+  const ch34 = STORY_CHAPTERS[33];
+  assert.ok(ch34.missions.some((m) => m.id === 'l34_fasad_mewah'));
+  assert.equal(ch34.missions.every((m) => m.isDone(rich)), true);
+  assert.equal(
+    ch34.missions.every((m) => m.isDone({ ...rich, upgrades: { ...rich.upgrades, fasad_mewah: false } })),
+    false
+  );
+
+  const ch35 = STORY_CHAPTERS[34];
+  assert.ok(ch35.objectiveLabel.includes('12 kamar'), 'Lv.35 objective must match max 12 rooms');
+
+  let prevIncomeJt = 0;
+  for (let lvl = 16; lvl <= 100; lvl++) {
+    const ch = STORY_CHAPTERS[lvl - 1];
+    const m = ch.missions.find((x) => x.id.endsWith('_income') || x.id.endsWith('_inc'));
+    if (!m) continue;
+    const match = m.label.match(/Rp\s*(\d+(?:\.\d+)?)\s*juta/i);
+    if (!match) continue;
+    const jt = Number(match[1]);
+    assert.ok(
+      jt >= prevIncomeJt,
+      `Level ${lvl} income (${jt}jt) must not regress below previous (${prevIncomeJt}jt)`
+    );
+    prevIncomeJt = jt;
+  }
 });

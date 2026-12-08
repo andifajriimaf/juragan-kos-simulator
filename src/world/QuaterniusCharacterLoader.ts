@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { createGltfLoader } from './gltfLoader';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
@@ -127,20 +126,6 @@ type ModelKey =
   | 'female_shirt'
   | 'female_hoodie'
   | 'female_batik';
-
-// Quaternius Ultimate Modular Characters (sculpted creases, sneakers, collars, layered hair!)
-const MODEL_PATHS: Record<ModelKey, string> = {
-  male_polo: './models/chars/Casual.fbx',
-  male_shirt: './models/chars/Casual2.fbx',
-  male_hoodie: './models/chars/Adventurer.fbx',
-  male_batik: './models/chars/Suit.fbx',
-  female_polo: './models/chars/Smooth_Female_TankTop.fbx',
-  female_shirt: './models/chars/Smooth_Female_Casual.fbx',
-  female_hoodie: './models/chars/Smooth_Female_Alternative.fbx',
-  female_batik: './models/chars/Smooth_Female_Dress.fbx',
-};
-
-const ANIMATIONS_PATH = './models/chars/Modular_Animations.fbx';
 
 /**
  * Compute an accurate world-space bounding box for both static meshes and quantized SkinnedMeshes.
@@ -502,60 +487,6 @@ function buildHeadAccessory(accessory: HeadAccessory, accentColor: number): THRE
 }
 
 class QuaterniusCharacterManager {
-  private loader = new FBXLoader();
-  private cache = new Map<ModelKey, THREE.Group>();
-  private loading = new Map<ModelKey, Promise<THREE.Group>>();
-  private sharedAnims: THREE.AnimationClip[] | null = null;
-  private animLoading: Promise<THREE.AnimationClip[]> | null = null;
-
-  private getKey(gender: 'male' | 'female', outfitStyle: OutfitStyle): ModelKey {
-    return `${gender}_${outfitStyle}` as ModelKey;
-  }
-
-  private async loadSharedAnimations(): Promise<THREE.AnimationClip[]> {
-    if (this.sharedAnims) return this.sharedAnims;
-    if (this.animLoading) return this.animLoading;
-    this.animLoading = this.loader.loadAsync(ANIMATIONS_PATH).then((fbx) => {
-      const clips = (fbx.animations || []).map((clip) => {
-        const cloned = clip.clone();
-        // Strip scale, position, and Foot bone tracks (Modular_Animations Foot roll is 180° inverted vs character mesh rest pose!)
-        cloned.tracks = cloned.tracks.filter(
-          (t) =>
-            !t.name.endsWith('.scale') &&
-            !t.name.endsWith('.position') &&
-            !t.name.includes('Foot')
-        );
-        return cloned;
-      });
-      this.sharedAnims = clips;
-      return clips;
-    });
-    return this.animLoading;
-  }
-
-  public async preloadCore(): Promise<void> {
-    await Promise.all([
-      this.loadSharedAnimations(),
-      this.loadModel('male_polo'),
-      this.loadModel('female_polo'),
-    ]);
-  }
-
-  public async loadModel(key: ModelKey): Promise<THREE.Group> {
-    const existing = this.cache.get(key);
-    if (existing) return existing;
-
-    const inflight = this.loading.get(key);
-    if (inflight) return inflight;
-
-    const p = this.loader.loadAsync(MODEL_PATHS[key]).then((fbx) => {
-      this.cache.set(key, fbx);
-      return fbx;
-    });
-    this.loading.set(key, p);
-    return p;
-  }
-
   private pakBudiCache: THREE.Group | null = null;
   private pakBudiLoading: Promise<THREE.Group> | null = null;
   private pakRwCache: { scene: THREE.Group; clips: THREE.AnimationClip[] } | null = null;
