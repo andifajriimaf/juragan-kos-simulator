@@ -3095,20 +3095,30 @@ class JuraganKosGame {
         break;
       }
       case 'banner_kos': {
+        if (this.state.rooms.every((r) => r.tenant !== null)) {
+          sfx.playClick();
+          this.toast('Semua kamar sudah penuh! Spanduk "TERIMA KOS" baru perlu dipasang saat ada kamar kosong.');
+          break;
+        }
         if (this.state.bannerInstalled) {
           sfx.playClick();
           this.toast('Spanduk "TERIMA KOS" sudah terpasang rapi — calon penghuni makin cepat datang!');
           break;
         }
         this.state.bannerInstalled = true;
-        this.clampRating(0.05);
+        const firstTimeBanner = this.state.tenantsServed === 0;
+        if (firstTimeBanner) this.clampRating(0.05);
         sfx.playRepair();
         this.world.playPlayerGesture('celebrate', 1.0);
         this.world.spawnPlayerFeedback('sparkle');
         if (!this.state.prospectiveTenant && this.state.rooms.some((r) => !r.tenant && r.floor === 1 && (r.block ?? 'A') === 'A')) {
           this.scheduleFirstProspectiveAfterLamp();
         }
-        this.toast('Spanduk "TERIMA KOS" terpasang! Calon penghuni segera berdatangan (+0.05 Rating)!');
+        this.toast(
+          firstTimeBanner
+            ? 'Spanduk "TERIMA KOS" terpasang! Calon penghuni segera berdatangan (+0.05 Rating)!'
+            : 'Spanduk "TERIMA KOS" dipasang lagi! Calon penyewa makin cepat berdatangan.'
+        );
         this.syncAndSave();
         break;
       }
@@ -9408,6 +9418,11 @@ class JuraganKosGame {
   }
 
   private syncAndSave() {
+    // Auto-take down "TERIMA KOS" banner whenever every unlocked room is occupied; Juragan puts it back up once a room frees up!
+    if (this.state.bannerInstalled && this.state.rooms.length > 0 && this.state.rooms.every((r) => r.tenant !== null)) {
+      this.state.bannerInstalled = false;
+      this.toast('Semua kamar sudah penuh! Spanduk "TERIMA KOS" dilepas dulu — pasang lagi nanti kalau ada kamar kosong.');
+    }
     const newEnding = recordEndingIfNeeded(this.state);
     if (newEnding) {
       const summary = getEndingSummary(this.state);
@@ -10904,7 +10919,7 @@ class JuraganKosGame {
 
   private isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean {
     if (info.kind === 'furniture_slot') return true; // Pasang furnitur lewat HP Toko Online saja (berlaku semua blok)
-    if (info.kind === 'banner_kos' && this.state.bannerInstalled) return true;
+    if (info.kind === 'banner_kos' && (this.state.bannerInstalled || this.state.rooms.every((r) => r.tenant !== null))) return true;
     if (info.kind === 'placed_plant' && this.carriedPlantKind) return true;
     // When Juragan is inside a room (behind the front wall z < -3.75), never let exterior objects
     // (sapu halaman, bangku, galon, warga luar, dll.) steal focus through the wall instead of the room door!

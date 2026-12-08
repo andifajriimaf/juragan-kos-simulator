@@ -4717,8 +4717,9 @@ export class KosWorld {
     this.tamanMewahGroup.visible = Boolean(state.upgrades.taman_mewah) && !hasKolamMewah;
     this.kolamMewahGroup.visible = hasKolamMewah;
     if (this.oldGardenBench) this.oldGardenBench.visible = !hasKolamMewah;
-    if (this.gateBannerMesh) this.gateBannerMesh.visible = Boolean(state.bannerInstalled);
-    if (this.gateBannerPlaceholder) this.gateBannerPlaceholder.visible = !state.bannerInstalled;
+    const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant);
+    if (this.gateBannerMesh) this.gateBannerMesh.visible = Boolean(state.bannerInstalled) && hasEmptyRoomForBanner;
+    if (this.gateBannerPlaceholder) this.gateBannerPlaceholder.visible = !state.bannerInstalled && hasEmptyRoomForBanner;
     this.kumuhDecalGroup.visible =
       !state.upgrades.fasad_mewah && (!state.exteriorPaint || state.exteriorPaint === 'default');
     this.syncCustomPlants(state.customPlants ?? []);
