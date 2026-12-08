@@ -4802,12 +4802,26 @@ class JuraganKosGame {
       });
     }
 
+    const evictionDeposit = t.depositPaid ?? 0;
+    const evictionRefund =
+      t.rentStatus === 'paid'
+        ? evictionDeposit > 0
+          ? evictionDeposit
+          : Math.round((rent * 0.5) / 5_000) * 5_000
+        : 0;
     choices.push({
-      label: t.rentStatus === 'late' ? '4. Usir dari Kos (Deposit tutup utang)' : 'Keluarkan dari Kamar',
+      label:
+        t.rentStatus === 'late'
+          ? '4. Usir dari Kos (Deposit tutup utang)'
+          : evictionRefund > 0
+            ? `Keluarkan dari Kamar (Kembalikan −${formatRupiah(evictionRefund)})`
+            : 'Keluarkan dari Kamar',
       sublabel:
         t.rentStatus === 'late'
           ? `Rating ${ECONOMY_CONFIG.collection.evictRatingPenalty}★ · Deposit dipakai bayar utang · Penghuni lain disiplin 2 minggu`
-          : 'Kosongkan kamar · Rating turun (−0,25★)',
+          : evictionRefund > 0
+            ? `Pengembalian deposit/sisa sewa −${formatRupiah(evictionRefund)} · Rating turun (−0,25★)`
+            : 'Masa sewa sudah jatuh tempo · Kosongkan kamar · Rating turun (−0,25★)',
       tone: 'danger',
       onSelect: () => {
         const name = t.name;
@@ -4823,8 +4837,24 @@ class JuraganKosGame {
             'warn'
           );
         } else {
+          if (evictionRefund > 0) {
+            if (this.state.money < evictionRefund) {
+              this.toast(
+                `Saldo kurang! Butuh ${formatRupiah(evictionRefund)} untuk mengembalikan deposit/sisa sewa ${name}.`,
+                'warn'
+              );
+              return;
+            }
+            this.state.money -= evictionRefund;
+            this.logBankTx(`Pengembalian Deposit/Sewa Kamar ${room.id} (${name})`, -evictionRefund, 'lainnya');
+          }
           this.clampRating(-0.25, 'routine');
-          this.toast(`${name} dikeluarkan dari Kamar ${room.id}. Rating turun (−0,25★).`, 'danger');
+          this.toast(
+            evictionRefund > 0
+              ? `${name} dikeluarkan dari Kamar ${room.id}. Pengembalian −${formatRupiah(evictionRefund)} & rating turun (−0,25★).`
+              : `${name} dikeluarkan dari Kamar ${room.id}. Rating turun (−0,25★).`,
+            'danger'
+          );
         }
         // Evicted/kicked-out tenants must NEVER be counted as happy alumni recommending the kos!
         const spEvict = ensureStoryProgress(this.state);
