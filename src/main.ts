@@ -96,6 +96,18 @@ import {
   staffProductivityRatingBonus,
   staffStrikeChance,
 } from './game/staffSalary';
+import { areAllTenantsHappy, isMonthlyBillDay, nextHappyStreak, settleMonthlyCharges } from './game/dayTick';
+import {
+  DIFFICULTY_ORDER,
+  DIFFICULTY_PRESETS,
+  getDifficulty,
+  loadDifficultyPreference,
+  saveDifficultyPreference,
+  scaleLateChance,
+  setDifficulty,
+  type DifficultyId,
+} from './game/difficulty';
+import { getTextSpeedId, setTextSpeed, TEXT_SPEED_ORDER, TEXT_SPEEDS } from './ui/textSpeed';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 const APP_VERSION = '0.2.0';
@@ -208,7 +220,7 @@ class JuraganKosGame {
         savePill.classList.remove('hidden');
       }
     } else {
-      this.state = createInitialState();
+      this.state = createInitialState(loadDifficultyPreference(localStorage));
     }
 
     this.creator = new CharacterCreatorUI();
@@ -1613,6 +1625,30 @@ class JuraganKosGame {
       }
     });
 
+    // Pilih kesulitan di layar judul: hanya berlaku untuk game baru (belum ada save).
+    const syncDifficultyChips = () => {
+      const current = this.hasExistingSave ? getDifficulty(this.state).id : loadDifficultyPreference(localStorage);
+      document.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((chip) => {
+        chip.classList.toggle('active', chip.dataset.difficulty === current);
+      });
+    };
+    document.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const id = chip.dataset.difficulty as DifficultyId;
+        sfx.playClick();
+        saveDifficultyPreference(id, localStorage);
+        if (!this.hasExistingSave) {
+          this.state = createInitialState(id);
+        } else {
+          setDifficulty(this.state, id);
+          this.save();
+        }
+        syncDifficultyChips();
+        this.toast(`Kesulitan ${DIFFICULTY_PRESETS[id].label}: ${DIFFICULTY_PRESETS[id].desc}`, 'ok');
+      });
+    });
+    syncDifficultyChips();
+
     document.getElementById('btn-sandbox-start')!.addEventListener('click', () => {
       lockLandscapeNow();
       sfx.playCash();
@@ -1627,7 +1663,7 @@ class JuraganKosGame {
     document.getElementById('btn-reset-save')!.addEventListener('click', () => {
       lockLandscapeNow();
       sfx.playClick();
-      const freshState = createInitialState();
+      const freshState = createInitialState(loadDifficultyPreference(localStorage));
       this.elStartOverlay.classList.add('hidden');
       this.creator.open(
         freshState.player,
@@ -4954,8 +4990,30 @@ class JuraganKosGame {
         rating: this.state.rating,
         hasLandUpgrade: Boolean(this.state.upgrades.lahan_baru),
         saveSlots: listSaveSlots(localStorage),
+        textSpeed: getTextSpeedId(localStorage),
+        difficulty: getDifficulty(this.state).id,
       })
     );
+
+    for (const id of TEXT_SPEED_ORDER) {
+      document.getElementById(`btn-text-speed-${id}`)?.addEventListener('click', () => {
+        sfx.playClick();
+        setTextSpeed(id, localStorage);
+        this.toast(`Kecepatan teks dialog: ${TEXT_SPEEDS[id].label}.`);
+        this.openSettingsModal('kos');
+      });
+    }
+
+    for (const id of DIFFICULTY_ORDER) {
+      document.getElementById(`btn-difficulty-${id}`)?.addEventListener('click', () => {
+        sfx.playClick();
+        const preset = setDifficulty(this.state, id);
+        saveDifficultyPreference(id, localStorage);
+        this.toast(`Kesulitan: ${preset.label}. Berlaku saat mulai main baru / reset.`);
+        this.save();
+        this.openSettingsModal('kos');
+      });
+    }
 
     for (const i of [1, 2, 3]) {
       document.getElementById(`btn-slot-save-${i}`)?.addEventListener('click', () => {
@@ -5187,7 +5245,8 @@ class JuraganKosGame {
       const nextBranch = (this.state.branchCount ?? 1) + 1;
       const keepPlayer = { ...this.state.player };
       const keepName = this.state.kosName;
-      this.state = createInitialState();
+      const keepDifficulty = getDifficulty(this.state).id;
+      this.state = createInitialState(keepDifficulty);
       this.state.player = keepPlayer;
       this.state.kosName = keepName;
       this.state.branchCount = nextBranch;
@@ -5227,7 +5286,7 @@ class JuraganKosGame {
       localStorage.removeItem('juragan_kos_phone_tour_v1');
       localStorage.removeItem('juragan_kos_shop_guide_v1');
       localStorage.removeItem('juragan_kos_wa_guide_v1');
-      this.state = createInitialState();
+      this.state = createInitialState(getDifficulty(this.state).id);
       this.syncAndSave();
       this.closeModal();
       this.toast('Game dimulai ulang dari Hari 1!', 'warn');
@@ -7753,7 +7812,7 @@ class JuraganKosGame {
       this.closeModal();
     });
     document.getElementById('btn-bankrupt-new')?.addEventListener('click', () => {
-      const fresh = createInitialState();
+      const fresh = createInitialState(getDifficulty(this.state).id);
       fresh.kosName = this.state.kosName;
       fresh.player = { ...this.state.player };
       fresh.risk = { ...createDefaultRiskState(), bonusStarterRecipe: true };
@@ -8126,39 +8185,43 @@ class JuraganKosGame {
 
     // Happy Streak Bonus: reward consecutive days of keeping all tenants happy (>=75%) with zero unresolved complaints!
     const activeTenantsNow = this.state.rooms.filter((r) => r.tenant).map((r) => r.tenant!);
-    const allHappyNow =
-      activeTenantsNow.length > 0 &&
-      activeTenantsNow.every((t) => (t.satisfaction ?? 80) >= 75 && (!t.complaint || t.complaint.resolved));
-    if (allHappyNow) {
-      this.state.happyStreakDays = (this.state.happyStreakDays ?? 0) + 1;
-      if (this.state.happyStreakDays >= 2) {
-        const streakBonus = this.scaleRewardByLevel(4_000) * Math.min(5, this.state.happyStreakDays);
-        this.state.money += streakBonus;
-        this.state.totalEarned += streakBonus;
-        this.logBankTx(`Bonus Streak Kos Ramah (${this.state.happyStreakDays} Hari)`, streakBonus, 'lainnya');
-        events.push(
-          `Streak Kos Ramah ${this.state.happyStreakDays} hari berturut-turut! Anak kos kasih bonus apresiasi +${formatRupiah(streakBonus)}!`
-        );
-      }
-    } else if (activeTenantsNow.length > 0) {
-      this.state.happyStreakDays = 0;
+    const allHappyNow = areAllTenantsHappy(activeTenantsNow);
+    this.state.happyStreakDays = nextHappyStreak(this.state.happyStreakDays ?? 0, allHappyNow);
+    if (allHappyNow && this.state.happyStreakDays >= 2) {
+      const streakBonus = this.scaleRewardByLevel(4_000) * Math.min(5, this.state.happyStreakDays);
+      this.state.money += streakBonus;
+      this.state.totalEarned += streakBonus;
+      this.logBankTx(`Bonus Streak Kos Ramah (${this.state.happyStreakDays} Hari)`, streakBonus, 'lainnya');
+      events.push(
+        `Streak Kos Ramah ${this.state.happyStreakDays} hari berturut-turut! Anak kos kasih bonus apresiasi +${formatRupiah(streakBonus)}!`
+      );
     }
 
     // Monthly Bills on Tgl 1 (day % 30 === 1, starting Month 2+)!
-    const calDateNow = ((this.state.day - 1) % 30) + 1;
     let monthlyBillTotal = 0;
     let monthlyBillSummaryHtml = '';
-    if (calDateNow === 1 && this.state.day > 1 && !this.state.testMode) {
-      const mb = ECONOMY_CONFIG.monthlyBills;
+    if (isMonthlyBillDay(this.state.day) && !this.state.testMode) {
       const occRooms = this.state.rooms.filter((r) => r.tenant);
       const acCount = occRooms.filter((r) => r.furniture.ac).length;
       const fanTvCount = occRooms.filter((r) => r.furniture.kipas || r.block === 'B').length;
-      const bill = computeMonthlyBills({
+      const staffDue =
+        (this.state.staffHired ? getStaffSalary(this.state, 'ujang') : 0) +
+        (this.state.laundryStaffHired && this.state.sideBusiness === 'laundry'
+          ? getStaffSalary(this.state, 'rini')
+          : 0);
+      // Tagihan, gaji staf, lalu bunga pinjaman dihitung di modul murni dayTick.
+      const settle = settleMonthlyCharges({
         day: this.state.day,
+        money: this.state.money,
         occupiedRooms: occRooms.length,
         acRooms: acCount,
         fanOrTvRooms: fanTvCount,
+        staffDue,
+        loanBalance: risk.loanBalance,
+        loanRate: risk.loanInterestRate || ECONOMY_CONFIG.debt.bankMonthlyInterestRate,
+        billMultiplier: getDifficulty(this.state).billMultiplier,
       });
+      const bill = settle.bills!;
       const elecBill = bill.electricity;
       const waterBill = bill.water;
       const rtBill = bill.rt;
@@ -8174,13 +8237,8 @@ class JuraganKosGame {
       events.push(`Tagihan Bulanan Tgl 1 terpotong otomatis: −${formatRupiah(monthlyBillTotal)}.`);
 
       // Monthly Staff Salaries (if balance insufficient -> staff strike 1 day!)
-      const staffDue =
-        (this.state.staffHired ? getStaffSalary(this.state, 'ujang') : 0) +
-        (this.state.laundryStaffHired && this.state.sideBusiness === 'laundry'
-          ? getStaffSalary(this.state, 'rini')
-          : 0);
       if (staffDue > 0) {
-        if (this.state.money >= staffDue) {
+        if (settle.staffPaid) {
           this.state.money -= staffDue;
           this.logBankTx('Gaji Bulanan Staf (Kang Ujang / Mbak Rini)', -staffDue, 'lainnya');
           events.push(`Gaji bulanan staf dibayarkan: −${formatRupiah(staffDue)}.`);
@@ -8191,11 +8249,11 @@ class JuraganKosGame {
       }
 
       // Monthly Loan Interest (10% Bank / 20% Rentenir)
-      if (risk.loanBalance > 0) {
-        const rate = risk.loanInterestRate || ECONOMY_CONFIG.debt.bankMonthlyInterestRate;
-        const { interest, newBalance } = loanMonthlyInterest(risk.loanBalance, rate);
-        risk.loanBalance = newBalance;
-        events.push(`🏦 Bunga pinjaman bulanan (${Math.round(rate * 100)}%): utang naik +${formatRupiah(interest)} → Total ${formatRupiah(risk.loanBalance)}.`);
+      if (settle.interest > 0) {
+        risk.loanBalance = settle.loanBalance;
+        events.push(
+          `🏦 Bunga pinjaman bulanan (${Math.round((risk.loanInterestRate || ECONOMY_CONFIG.debt.bankMonthlyInterestRate) * 100)}%): utang naik +${formatRupiah(settle.interest)} → Total ${formatRupiah(risk.loanBalance)}.`
+        );
       }
     }
 
@@ -8238,6 +8296,7 @@ class JuraganKosGame {
 
     // Furniture condition degradation + Tenant billing, polite-pay, fleeing >7 days, & WA arc teasers!
     const disciplineActive = this.state.day <= (risk.evictDisciplineUntilDay ?? 0);
+    const difficulty = getDifficulty(this.state);
     const rival = getRivalStats(this.state);
     this.state.rooms.forEach((r, rIdx) => {
       // Furniture wear & cheap-repair rebreak check
@@ -8322,7 +8381,10 @@ class JuraganKosGame {
           return;
         }
       } else if (this.state.day >= t.nextBillDay) {
-        const effLate = effectiveLateChance(t.trait, t.lateChance, disciplineActive);
+        const effLate = scaleLateChance(
+          effectiveLateChance(t.trait, t.lateChance, disciplineActive),
+          difficulty
+        );
         const isLate = Math.random() < effLate;
         t.rentStatus = isLate ? 'late' : 'due';
         t.missedPayments = isLate ? 1 : 0;

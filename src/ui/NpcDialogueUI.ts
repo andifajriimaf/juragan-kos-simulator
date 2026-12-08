@@ -5,6 +5,7 @@ import {
   quaterniusChars,
   QuaterniusCharOptions,
 } from '../world/QuaterniusCharacterLoader';
+import { getTextSpeed, visibleChars } from './textSpeed';
 
 export interface DialogueChoice {
   label: string;
@@ -44,6 +45,8 @@ export class NpcDialogueUI {
   private clock = new THREE.Clock();
   private isOpen = false;
   private onCloseCb: (() => void) | null = null;
+  private typingTimer = 0;
+  private fullText = '';
 
   constructor() {
     this.rootEl = document.getElementById('rpg-dialogue-overlay')!;
@@ -94,6 +97,8 @@ export class NpcDialogueUI {
       if (document.body.classList.contains('cutscene-locked')) return;
       this.close();
     });
+    // Ketuk kotak dialog untuk langsung menampilkan seluruh teks (skip efek ketik)
+    this.textEl.addEventListener('click', () => this.finishTyping());
   }
 
   public get visible(): boolean {
@@ -111,6 +116,7 @@ export class NpcDialogueUI {
       this.roleEl.classList.add('hidden');
     }
     this.textEl.textContent = cfg.text;
+    this.startTyping(cfg.text);
 
     if (cfg.metaHtml) {
       this.metaEl.innerHTML = cfg.metaHtml;
@@ -162,11 +168,44 @@ export class NpcDialogueUI {
   public close(silent = false) {
     if (!this.isOpen) return;
     this.isOpen = false;
+    this.stopTyping();
     this.rootEl.classList.add('hidden');
     this.stopLoop();
     const cb = this.onCloseCb;
     this.onCloseCb = null;
     if (!silent) cb?.();
+  }
+
+  private stopTyping() {
+    if (this.typingTimer) {
+      clearInterval(this.typingTimer);
+      this.typingTimer = 0;
+    }
+  }
+
+  /** Tampilkan teks sedikit-sedikit sesuai setelan kecepatan; ketuk untuk langsung penuh. */
+  private startTyping(text: string) {
+    this.stopTyping();
+    this.fullText = text;
+    const msPerChar = getTextSpeed(typeof localStorage !== 'undefined' ? localStorage : undefined).msPerChar;
+    if (msPerChar <= 0 || text.length === 0) {
+      this.textEl.textContent = text;
+      return;
+    }
+    const started = performance.now();
+    this.textEl.textContent = text.slice(0, visibleChars(0, text.length, msPerChar));
+    this.typingTimer = window.setInterval(() => {
+      const shown = visibleChars(performance.now() - started, text.length, msPerChar);
+      this.textEl.textContent = text.slice(0, shown);
+      if (shown >= text.length) this.stopTyping();
+    }, Math.max(16, msPerChar));
+  }
+
+  /** Ketuk kotak dialog: seluruh teks langsung tampil. */
+  private finishTyping() {
+    if (!this.typingTimer) return;
+    this.stopTyping();
+    this.textEl.textContent = this.fullText;
   }
 
   private loadPortrait(opts: QuaterniusCharOptions) {

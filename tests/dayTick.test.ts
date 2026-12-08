@@ -1,0 +1,104 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { areAllTenantsHappy, isMonthlyBillDay, nextHappyStreak, settleMonthlyCharges } from '../src/game/dayTick.ts';
+import { computeMonthlyBills } from '../src/economyConfig.ts';
+
+test('tanggal 1 dihitung dari siklus 30 hari, hari pertama tidak dihitung', () => {
+  assert.equal(isMonthlyBillDay(1), false);
+  assert.equal(isMonthlyBillDay(2), false);
+  assert.equal(isMonthlyBillDay(31), true);
+  assert.equal(isMonthlyBillDay(61), true);
+  assert.equal(isMonthlyBillDay(30), false);
+  assert.equal(isMonthlyBillDay(32), false);
+});
+
+test('bukan tanggal 1: tidak ada potongan sama sekali', () => {
+  const res = settleMonthlyCharges({
+    day: 5,
+    money: 1_000_000,
+    occupiedRooms: 3,
+    acRooms: 1,
+    fanOrTvRooms: 1,
+    staffDue: 450_000,
+    loanBalance: 0,
+    loanRate: 0.1,
+  });
+  assert.equal(res.applied, false);
+  assert.equal(res.money, 1_000_000);
+  assert.equal(res.bills, null);
+  assert.equal(res.staffPaid, false);
+});
+
+test('tanggal 1 memotong tagihan, gaji staf, lalu bunga pinjaman', () => {
+  const bills = computeMonthlyBills({ day: 31, occupiedRooms: 3, acRooms: 1, fanOrTvRooms: 1 });
+  const res = settleMonthlyCharges({
+    day: 31,
+    money: 2_000_000,
+    occupiedRooms: 3,
+    acRooms: 1,
+    fanOrTvRooms: 1,
+    staffDue: 450_000,
+    loanBalance: 1_000_000,
+    loanRate: 0.1,
+  });
+  assert.equal(res.applied, true);
+  assert.equal(res.bills?.total, bills.total);
+  assert.equal(res.money, 2_000_000 - bills.total - 450_000);
+  assert.equal(res.staffPaid, true);
+  assert.equal(res.staffStrike, false);
+  assert.equal(res.interest, 100_000);
+  assert.equal(res.loanBalance, 1_100_000);
+});
+
+test('saldo kurang untuk gaji: tagihan tetap dipotong & staf mogok', () => {
+  const bills = computeMonthlyBills({ day: 31, occupiedRooms: 3, acRooms: 0, fanOrTvRooms: 0 });
+  const res = settleMonthlyCharges({
+    day: 31,
+    money: bills.total + 100_000,
+    occupiedRooms: 3,
+    acRooms: 0,
+    fanOrTvRooms: 0,
+    staffDue: 450_000,
+    loanBalance: 0,
+    loanRate: 0,
+  });
+  assert.equal(res.staffPaid, false);
+  assert.equal(res.staffStrike, true);
+  assert.equal(res.money, 100_000);
+});
+
+test('pengali tagihan dari preset kesulitan ikut dihitung', () => {
+  const base = settleMonthlyCharges({
+    day: 31,
+    money: 5_000_000,
+    occupiedRooms: 2,
+    acRooms: 1,
+    fanOrTvRooms: 0,
+    staffDue: 0,
+    loanBalance: 0,
+    loanRate: 0,
+  });
+  const ketat = settleMonthlyCharges({
+    day: 31,
+    money: 5_000_000,
+    occupiedRooms: 2,
+    acRooms: 1,
+    fanOrTvRooms: 0,
+    staffDue: 0,
+    loanBalance: 0,
+    loanRate: 0,
+    billMultiplier: 1.3,
+  });
+  assert.ok((ketat.bills?.total ?? 0) > (base.bills?.total ?? 0));
+  assert.equal(ketat.money, 5_000_000 - (ketat.bills?.total ?? 0));
+});
+
+test('streak bahagia hanya jalan kalau semua penghuni puas & tanpa keluhan', () => {
+  assert.equal(areAllTenantsHappy([]), false);
+  assert.equal(areAllTenantsHappy([{ satisfaction: 80 }, { satisfaction: 90 }]), true);
+  assert.equal(areAllTenantsHappy([{ satisfaction: 60 }]), false);
+  assert.equal(areAllTenantsHappy([{ satisfaction: 90, complaint: { resolved: false } }]), false);
+  assert.equal(areAllTenantsHappy([{ satisfaction: 90, complaint: { resolved: true } }]), true);
+  assert.equal(nextHappyStreak(3, true), 4);
+  assert.equal(nextHappyStreak(3, false), 0);
+});

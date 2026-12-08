@@ -689,6 +689,50 @@ html, body {
   width: 100%;
 }
 
+/* Pilih kesulitan di layar judul (Santai / Normal / Ketat) */
+.title-difficulty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: rgba(28, 25, 23, 0.42);
+  border: 1.5px solid rgba(253, 230, 200, 0.22);
+}
+
+.title-difficulty-lbl {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fed7aa;
+  margin-right: 2px;
+}
+
+.title-difficulty-chip {
+  flex: 1;
+  padding: 6px 4px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(253, 230, 200, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fef3c7;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.title-difficulty-chip:active {
+  transform: translateY(1px);
+}
+
+.title-difficulty-chip.active {
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+  border-color: #fed7aa;
+  color: #ffffff;
+}
+
 .title-btn-test,
 .title-btn-reset {
   flex: 1;

@@ -64,3 +64,23 @@ test('new branch button only unlocks with the land upgrade and 4.8 rating', () =
   assert.match(unlocked, /id="btn-prestige-branch" class="btn-success"/);
   assert.match(unlocked, /Buka Cabang #3/);
 });
+
+test('text speed chips mark the active preset', () => {
+  const html = renderSettingsModalHtml(input({ activeTab: 'kos' }));
+  // Default ke Cepat saat input tidak diisi
+  assert.match(html, /id="btn-text-speed-cepat" class="btn-primary"/);
+  assert.match(html, /id="btn-text-speed-instan" class="btn-secondary"/);
+
+  const slow = renderSettingsModalHtml(input({ activeTab: 'kos', textSpeed: 'lambat' }));
+  assert.match(slow, /id="btn-text-speed-lambat" class="btn-primary"/);
+});
+
+test('difficulty chips mark the active preset and describe it', () => {
+  const normal = renderSettingsModalHtml(input({ activeTab: 'kos' }));
+  assert.match(normal, /id="btn-difficulty-normal" class="btn-primary"/);
+  assert.match(normal, /Keseimbangan standar game/);
+
+  const ketat = renderSettingsModalHtml(input({ activeTab: 'kos', difficulty: 'ketat' }));
+  assert.match(ketat, /id="btn-difficulty-ketat" class="btn-primary"/);
+  assert.match(ketat, /Modal tipis, tagihan lebih besar/);
+});

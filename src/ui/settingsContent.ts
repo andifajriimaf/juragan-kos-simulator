@@ -1,4 +1,6 @@
 import { escapeHtml } from './html.ts';
+import { TEXT_SPEED_ORDER, TEXT_SPEEDS, type TextSpeedId } from './textSpeed.ts';
+import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../game/difficulty.ts';
 
 export type SettingsTab = 'audio' | 'kos' | 'save' | 'tes';
 
@@ -22,6 +24,10 @@ export interface SettingsContentInput {
   hasLandUpgrade: boolean;
   /** Isi 3 slot save (null = kosong). Opsional agar kompatibel dengan pemanggil lama. */
   saveSlots?: (SettingsSaveSlotInfo | null)[];
+  /** Kecepatan efek ketik dialog. Opsional agar kompatibel dengan pemanggil lama. */
+  textSpeed?: TextSpeedId;
+  /** Preset kesulitan aktif (berlaku untuk game baru / reset). */
+  difficulty?: DifficultyId;
 }
 
 /** Tabs and body of the settings modal. Pure: every value comes from the input. */
@@ -97,6 +103,25 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
             Cuaca: ${input.weather === 'rain' ? 'Hujan Deras (Ganti Salju)' : input.weather === 'snow' ? 'Musim Salju (Ganti Cerah)' : 'Cerah (Tes Hujan/Salju)'}
           </button>
           <button id="btn-photo-mode" class="btn-secondary">Mode Foto Estetik</button>
+        </div>
+
+        <div class="shop-section-title">Kecepatan Teks Dialog</div>
+        <div class="btn-row" style="margin-bottom:10px;">
+          ${TEXT_SPEED_ORDER.map((id) => {
+            const active = (input.textSpeed ?? 'cepat') === id;
+            return `<button id="btn-text-speed-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${TEXT_SPEEDS[id].label}</button>`;
+          }).join('')}
+        </div>
+
+        <div class="shop-section-title">Kesulitan (untuk Game Baru)</div>
+        <div class="btn-row" style="margin-bottom:6px;">
+          ${DIFFICULTY_ORDER.map((id) => {
+            const active = (input.difficulty ?? 'normal') === id;
+            return `<button id="btn-difficulty-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${DIFFICULTY_PRESETS[id].label}</button>`;
+          }).join('')}
+        </div>
+        <div class="dialog-bubble" style="margin-bottom:10px;font-size:12px;">
+          ${escapeHtml(DIFFICULTY_PRESETS[input.difficulty ?? 'normal'].desc)} Berlaku saat mulai main baru / reset.
         </div>
       `;
   } else if (activeTab === 'save') {

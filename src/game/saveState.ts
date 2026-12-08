@@ -4,6 +4,7 @@ import { DEFAULT_APPEARANCE } from '../ui/CharacterCreator';
 import { createEmptyFurniture, createEmptyInventory, migrateFurniture } from './furniture';
 import { SAVE_BACKUP_KEYS, SAVE_KEY } from './saveBackup';
 import { stripLegacyCheckpoint, writeCheckpoint } from './checkpoint';
+import { DIFFICULTY_PRESETS, isDifficultyId, type DifficultyId } from './difficulty';
 
 export { SAVE_BACKUP_KEYS, SAVE_KEY };
 
@@ -75,19 +76,21 @@ export function createDefaultRiskState() {
   };
 }
 
-export function createInitialState(): GameState {
+export function createInitialState(difficulty: DifficultyId = 'normal'): GameState {
+  const preset = DIFFICULTY_PRESETS[difficulty];
   return {
     saveVersion: 1,
     kosName: 'Kos Berkah',
     player: { ...DEFAULT_APPEARANCE },
-    money: 350_000,
+    money: preset.startingMoney,
     galonStock: 3,
     tokenQuota: 3,
     day: 1,
     timeOfDay: 7.5,
-    rating: 2.0,
+    rating: preset.startingRating,
     reputation: 60,
     testMode: false,
+    difficulty,
     risk: createDefaultRiskState(),
     rooms: [
       createRoom(101, 1, 'A', true, false),
@@ -230,6 +233,8 @@ function migrateSave(raw: string): GameState | null {
     };
     parsed.reputation = parsed.reputation ?? 60;
     parsed.testMode = Boolean(parsed.testMode);
+    // Save lama belum punya difficulty → Normal (angka & perilaku tetap seperti sebelumnya).
+    if (!isDifficultyId(parsed.difficulty)) parsed.difficulty = 'normal';
     parsed.risk = { ...createDefaultRiskState(), ...(parsed.risk ?? {}) };
     parsed.kosName = parsed.kosName || 'Kos Berkah';
     parsed.sideBusiness = parsed.sideBusiness || 'none';

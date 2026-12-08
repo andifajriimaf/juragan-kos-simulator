@@ -13,6 +13,8 @@ Game simulasi 3D santai: mulai dari kos warisan yang kumuh, rapikan lingkungan, 
 - Ekonomi: sewa, tagihan bulanan, perawatan barang, pinjaman bank/rentenir/KUR, rating & reputasi.
 - Suara prosedural penuh (Web Audio): BGM pagi/sore/malam/hujan, burung, jangkrik, kentongan, thunder, footstep.
 - Mode Tes (sandbox) yang tidak menimpa save asli, Mode Foto, dan preset Grafis Ringan untuk HP.
+- **3 preset kesulitan** (Santai / Normal / Ketat) yang dipilih di layar judul atau Pengaturan → Kos & Kamera. Preset mengubah modal awal, rating awal, pengali tagihan tanggal 1, dan peluang penghuni telat bayar.
+- **Kecepatan teks dialog** bisa diatur (Instan / Cepat / Normal / Lambat) di Pengaturan → Kos & Kamera; ketuk kotak dialog untuk langsung menampilkan seluruh teks.
 
 ## Cerita & karakter (isi)
 
@@ -78,7 +80,7 @@ Butuh Node 22.18+ (Vite 8, TypeScript 5.9, dan `node --experimental-strip-types`
 
 Dua lapis, tanpa dependency test pihak ketiga:
 
-- **Unit test** — `npm test` menjalankan `node --experimental-strip-types --test tests/*.test.ts`. Ada 23 file di `tests/` untuk logika murni: ekonomi & sewa, save (state/code/backup/slot/checkpoint), gaji & moral staf, keluhan, furnitur, aturan penghuni & pemilihan model, pesanan Warung, konten bantuan/pengaturan, HUD tour, pause menu, modal bangkrut, util HTML/Kos, dan progresi. Ini yang dijalankan CI di setiap push dan pull request.
+- **Unit test** — `npm test` menjalankan `node --experimental-strip-types --test tests/*.test.ts`. Ada 27 file di `tests/` untuk logika murni: ekonomi & sewa, tagihan/gaji/bunga bulanan (`dayTick`), preset kesulitan, save (state/code/backup/slot/checkpoint), gaji & moral staf, kecepatan teks dialog, pencahayaan siang-malam (`lighting`), keluhan, furnitur, aturan penghuni & pemilihan model, pesanan Warung, konten bantuan/pengaturan, HUD tour, pause menu, modal bangkrut, util HTML/Kos, dan progresi. Ini yang dijalankan CI di setiap push dan pull request.
 - **Self-test di browser** — buka `https://<alamat-game>/?selftest=1` untuk cek cerita, misi, ending, alumni, tier rating, dan angka ekonomi pada build yang sedang jalan. Hasil muncul di toast, modal, dan `console.table`.
 
 CI (`.github/workflows/deploy-pages.yml`) menjalankan `npm ci` → `npm test` → `npm run build`; job deploy hanya jalan di `main`.
@@ -89,8 +91,9 @@ CI (`.github/workflows/deploy-pages.yml`) menjalankan `npm ci` → `npm test` �
 index.html             # shell HUD, overlay, boot loader
 public/                # aset 3D, ikon PWA, service worker
 src/main.ts            # game loop, interaksi, HUD, orkestrasi
-src/game/              # logika murni: ekonomi, sewa, save, furnitur, keluhan, aturan penghuni, gaji staf
+src/game/              # logika murni: ekonomi, sewa, save, furnitur, keluhan, aturan penghuni, gaji staf, tagihan harian, kesulitan
 src/world/KosWorld.ts   # diorama 3D, NPC, cuaca, properti
+src/world/lighting.ts   # pencahayaan & langit siang-malam (fungsi murni, ada unit test)
 src/story.ts           # bab cerita, misi, side-story, dilemma, ending
 src/economyConfig.ts   # semua angka balancing
 src/ui/                # HP Juragan, dialog RPG, pembuat karakter, konten menu

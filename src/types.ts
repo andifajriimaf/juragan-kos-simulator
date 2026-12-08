@@ -421,6 +421,8 @@ export interface GameState {
   totalEarned: number;
   totalSpent?: number;
   tenantsServed: number;
+  /** Preset kesulitan yang dipilih saat mulai main (save lama = Normal) */
+  difficulty?: 'santai' | 'normal' | 'ketat';
   energy?: number; // 0..100 stamina
   dailyChores?: {
     day: number;
