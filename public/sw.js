@@ -6,6 +6,7 @@ self.addEventListener('install', (event) => {
     caches
       .open(CACHE_NAME)
       .then((cache) => cache.addAll(CORE_ASSETS).catch(() => {}))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -38,21 +39,19 @@ self.addEventListener('fetch', (event) => {
 
   if (isStaticAsset) {
     event.respondWith(
-      caches.match(req, { ignoreSearch: false }).then((cached) => {
-        if (cached) return cached;
-        return fetch(req)
-          .then((res) => {
-            if (res && res.ok) {
-              const copy = res.clone();
-              caches
-                .open(CACHE_NAME)
-                .then((c) => c.put(req, copy))
-                .catch(() => {});
-            }
-            return res;
-          })
-          .catch(() => caches.match(req, { ignoreSearch: true }));
-      })
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req, { ignoreSearch: false }).then((cached) => {
+          if (cached) return cached;
+          return fetch(req)
+            .then((res) => {
+              if (res && res.ok) {
+                cache.put(req, res.clone()).catch(() => {});
+              }
+              return res;
+            })
+            .catch(() => cache.match(req, { ignoreSearch: true }));
+        })
+      )
     );
     return;
   }
