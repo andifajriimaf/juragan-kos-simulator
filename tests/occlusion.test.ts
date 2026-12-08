@@ -1,0 +1,58 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  isOccluderCandidate,
+  OCCLUDER_MIN_DIM,
+  occlusionRayOffsets,
+  rayTarget,
+  sideAxis,
+} from '../src/world/occlusion.ts';
+
+test('HP memakai 1 ray, desktop 3 ray yang simetris', () => {
+  const mobile = occlusionRayOffsets(true);
+  assert.equal(mobile.length, 1);
+  assert.deepEqual([...mobile[0]], [0, 1.25]);
+
+  const desktop = occlusionRayOffsets(false);
+  assert.equal(desktop.length, 3);
+  const sides = desktop.map((o) => o[0]);
+  assert.equal(sides.filter((s) => s > 0).length, 1);
+  assert.equal(sides.filter((s) => s < 0).length, 1);
+  assert.equal(sides.filter((s) => s === 0).length, 1);
+  assert.equal(desktop[1][0], -desktop[2][0]);
+});
+
+test('sumbu samping tegak lurus dengan arah pandang dan ternormalisasi', () => {
+  const cam = { x: 0, z: 0 };
+  const player = { x: 0, z: 5 }; // pemain tepat di depan kamera (+Z)
+  const { rx, rz } = sideAxis(cam, player);
+  assert.ok(Math.abs(rx) > 0.99);
+  assert.ok(Math.abs(rz) < 1e-9);
+  assert.ok(Math.abs(Math.hypot(rx, rz) - 1) < 1e-9);
+
+  // Tegak lurus terhadap arah kamera→pemain
+  const dx = player.x - cam.x;
+  const dz = player.z - cam.z;
+  assert.ok(Math.abs(rx * dx + rz * dz) < 1e-9);
+});
+
+test('sumbu samping aman saat kamera dan pemain berimpit', () => {
+  const { rx, rz } = sideAxis({ x: 2, z: 2 }, { x: 2, z: 2 });
+  assert.ok(Number.isFinite(rx) && Number.isFinite(rz));
+  assert.ok(Math.abs(Math.hypot(rx, rz) - 1) < 1e-9);
+});
+
+test('rayTarget menggeser titik sesuai offset samping dan tinggi', () => {
+  const player = { x: 1, y: 0, z: 2 };
+  const side = { rx: 1, rz: 0 };
+  assert.deepEqual(rayTarget(player, side, [0, 1.2]), { x: 1, y: 1.2, z: 2 });
+  assert.deepEqual(rayTarget(player, side, [0.5, 1.35]), { x: 1.5, y: 1.35, z: 2 });
+  assert.deepEqual(rayTarget(player, side, [-0.5, 1.35]), { x: 0.5, y: 1.35, z: 2 });
+});
+
+test('mesh kecil tidak dianggap penghalang, mesh besar di dalam area dianggap', () => {
+  assert.equal(isOccluderCandidate({ width: 0.2, height: 0.2, depth: 0.2, x: 0, z: 0 }), false);
+  assert.equal(isOccluderCandidate({ width: OCCLUDER_MIN_DIM, height: 0.1, depth: 0.1, x: 0, z: 0 }), true);
+  assert.equal(isOccluderCandidate({ width: 3, height: 3, depth: 3, x: 100, z: 0 }), false);
+  assert.equal(isOccluderCandidate({ width: 3, height: 3, depth: 3, x: 0, z: -50 }), false);
+});

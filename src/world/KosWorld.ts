@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { isFemaleTenantName, pickDynamicTenantGlb } from './tenantModels';
 import { disposeSprite, makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox2D, tagInteractable } from './kosUtils';
+import { computeLighting } from './lighting';
+import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion';
 export { isFemaleTenantName, pickDynamicTenantGlb };
 import {
   FurnitureType,
@@ -10678,17 +10680,17 @@ export class KosWorld {
         }
         if (obj instanceof THREE.Mesh && obj.geometry instanceof THREE.BoxGeometry) {
           const p = obj.geometry.parameters;
-          const maxDim = Math.max(p.width, p.height, p.depth);
-          if (maxDim >= 0.65) {
-            obj.getWorldPosition(this.occWorldPos);
-            if (
-              this.occWorldPos.x >= -24 &&
-              this.occWorldPos.x <= 26 &&
-              this.occWorldPos.z >= -12 &&
-              this.occWorldPos.z <= 8.5
-            ) {
-              this.occlusionCandidates.push(obj);
-            }
+          obj.getWorldPosition(this.occWorldPos);
+          if (
+            isOccluderCandidate({
+              width: p.width,
+              height: p.height,
+              depth: p.depth,
+              x: this.occWorldPos.x,
+              z: this.occWorldPos.z,
+            })
+          ) {
+            this.occlusionCandidates.push(obj);
           }
         }
         for (const child of obj.children) {
@@ -10702,20 +10704,11 @@ export class KosWorld {
     const candidates = this.occlusionCandidates;
 
     // Cast 1 fast center ray on mobile (3 on desktop) from camera to Juragan so walls/pillars never block view without lag!
-    const rightX = -(playerPos.z - cameraPos.z);
-    const rightZ = playerPos.x - cameraPos.x;
-    const rLen = Math.hypot(rightX, rightZ) || 1;
-    const rx = rightX / rLen;
-    const rz = rightZ / rLen;
-    const offsets: [number, number][] = this.isMobileGpu
-      ? [[0, 1.25]]
-      : [
-          [0, 1.2],
-          [0.85, 1.35],
-          [-0.85, 1.35],
-        ];
-    for (const [side, dy] of offsets) {
-      this.occTarget.set(playerPos.x + rx * side, playerPos.y + dy, playerPos.z + rz * side);
+    const side = sideAxis(cameraPos, playerPos);
+    const offsets = occlusionRayOffsets(this.isMobileGpu);
+    for (const offset of offsets) {
+      const target = rayTarget(playerPos, side, offset);
+      this.occTarget.set(target.x, target.y, target.z);
       this.occDir.subVectors(this.occTarget, cameraPos);
       const dist = this.occDir.length();
       if (dist < 0.7) continue;
@@ -10743,63 +10736,40 @@ export class KosWorld {
     this.lastLitHour = hour;
     this.lastLitRain = isRaining;
 
-    let sunIntensity = 2.05;
-    let hemiIntensity = 0.88;
-    let ambientIntensity = 0.42;
-    let nightLampIntensity = 0;
+    // Semua angka pencahayaan dihitung di modul murni lighting.ts (mudah diuji & diatur).
+    const light = computeLighting(hour, isRaining);
+    const {
+      sunIntensity,
+      hemiIntensity,
+      ambientIntensity,
+      nightLampIntensity,
+      cozyGlow,
+      bulbGlow,
+      sunAngle,
+    } = light;
 
-    if (hour >= 6 && hour < 9) {
-      const t = (hour - 6) / 3;
-      this.currentSky.copy(this.skyColorMorning).lerp(this.skyColorDay, t);
-      sunIntensity = 1.55 + t * 0.5;
-      hemiIntensity = 0.74 + t * 0.14;
-      ambientIntensity = 0.42;
-    } else if (hour >= 9 && hour < 16) {
+    // Warna langit: lerp antar palet sesuai fase hari.
+    if (light.phase === 'morning') {
+      this.currentSky.copy(this.skyColorMorning).lerp(this.skyColorDay, light.t);
+    } else if (light.phase === 'day') {
       this.currentSky.copy(this.skyColorDay);
-      sunIntensity = 2.05;
-      hemiIntensity = 0.88;
-      ambientIntensity = 0.42;
-    } else if (hour >= 16 && hour < 19) {
-      const t = (hour - 16) / 3;
-      this.currentSky.copy(this.skyColorDay).lerp(this.skyColorEvening, t);
-      sunIntensity = 2.05 - t * 1.1;
-      hemiIntensity = 0.88 - t * 0.42;
-      ambientIntensity = 0.38 - t * 0.14;
-      nightLampIntensity = t * 4.8;
-    } else if (hour >= 19 && hour < 21) {
-      const t = (hour - 19) / 2;
-      this.currentSky.copy(this.skyColorEvening).lerp(this.skyColorNight, t);
-      sunIntensity = 0.95 - t * 0.73;
-      hemiIntensity = 0.46 - t * 0.24;
-      ambientIntensity = 0.24 - t * 0.1;
-      nightLampIntensity = 4.8 + t * 3.7;
+    } else if (light.phase === 'evening') {
+      this.currentSky.copy(this.skyColorDay).lerp(this.skyColorEvening, light.t);
+    } else if (light.phase === 'dusk') {
+      this.currentSky.copy(this.skyColorEvening).lerp(this.skyColorNight, light.t);
     } else {
       // Realistic atmospheric Indonesian night: dark moonlit sky + warm golden porch & street lamps!
       this.currentSky.copy(this.skyColorNight);
-      sunIntensity = 0.22;
-      hemiIntensity = 0.22;
-      ambientIntensity = 0.14;
-      nightLampIntensity = 8.5;
     }
 
     if (isRaining) {
       this.currentSky.lerp(this.skyColorRain, 0.52);
-      sunIntensity *= 0.68;
-      hemiIntensity *= 0.9;
-      ambientIntensity = Math.max(ambientIntensity, 0.22);
-      nightLampIntensity = Math.max(nightLampIntensity, 4.2);
     }
 
     // Cozy warm amber window glow & glowing porch bulbs (balanced for ACES so bulbs stay warm golden, not clipped white!)
-    const cozyGlow = this.isRaining
-      ? 0.46
-      : hour >= 17.5 || hour < 6.2
-      ? 0.54
-      : 0;
     for (const wm of this.cozyWindowMats) {
       wm.emissiveIntensity = cozyGlow;
     }
-    const bulbGlow = this.isRaining || hour >= 17.5 || hour < 6.2 ? 1.22 : 0.35;
     for (const bm of this.porchBulbMats) {
       bm.emissiveIntensity = bulbGlow;
     }
@@ -10812,43 +10782,32 @@ export class KosWorld {
       this.scene.fog.far = this.isRaining ? 62 : 88;
     }
 
-    const sunAngle = ((hour - 6) / 12) * Math.PI;
     this.sunLight.position.set(
       Math.cos(sunAngle) * 20,
       Math.max(5, Math.sin(sunAngle) * 24),
       15
     );
     this.sunLight.intensity = sunIntensity;
-    this.sunLight.color.setHex(nightLampIntensity > 4.0 ? 0x93c5fd : hour >= 16.5 && hour < 19.5 ? 0xffc88a : 0xfff5e4);
+    this.sunLight.color.setHex(light.sunColorHex);
     this.hemiLight.intensity = hemiIntensity;
     this.ambientLight.intensity = ambientIntensity;
-    this.ambientLight.color.setHex(nightLampIntensity > 4.0 ? 0x3b5998 : 0xeef4ff);
-    this.fillLight.intensity = nightLampIntensity > 4.0 ? 0.10 : 0.42;
+    this.ambientLight.color.setHex(light.ambientColorHex);
+    this.fillLight.intensity = light.fillLightIntensity;
 
     // Sync atmospheric sky dome gradient + sun halo with time of day & weather (zero-allocation scratch colors)
     if (this.skyDomeMat) {
       const horizon = this.tmpSkyHorizon.copy(this.currentSky);
       const zenith = this.tmpSkyZenith.copy(this.currentSky);
-      if (hour >= 9 && hour < 16 && !isRaining) {
-        zenith.setHex(0x3a8fd9);
-        horizon.setHex(0xffe9cf);
-      } else if (hour >= 16 && hour < 19 && !isRaining) {
-        zenith.setHex(0x4b5c9e);
-        horizon.setHex(0xf9a466);
-      } else if (hour >= 6 && hour < 9 && !isRaining) {
-        zenith.setHex(0x63a4de);
-        horizon.setHex(0xffe1b8);
-      } else if (hour >= 19 || hour < 6) {
-        zenith.setHex(0x0b132b);
-        horizon.setHex(0x1f2e4f);
+      if (light.zenithHex !== null && light.horizonHex !== null) {
+        zenith.setHex(light.zenithHex);
+        horizon.setHex(light.horizonHex);
       } else {
         zenith.multiplyScalar(0.76);
       }
       this.skyDomeMat.uniforms.topColor.value.copy(zenith);
       this.skyDomeMat.uniforms.horizonColor.value.copy(horizon);
       this.skyDomeMat.uniforms.sunDir.value.copy(this.sunLight.position).normalize();
-      this.skyDomeMat.uniforms.sunStrength.value =
-        isRaining || hour >= 19 || hour < 6 ? 0.05 : 1.0;
+      this.skyDomeMat.uniforms.sunStrength.value = light.sunStrength;
     }
 
     const lampOn = nightLampIntensity > 0.02;
@@ -10859,10 +10818,9 @@ export class KosWorld {
     this.streetLight.intensity = nightLampIntensity * 1.4;
     this.streetLight.visible = lampOn;
     if (this.nightLampHaloMat) {
-      const haloOpacity = Math.min(0.62, (nightLampIntensity / 8.5) * 0.62);
-      this.nightLampHaloMat.opacity = haloOpacity;
+      this.nightLampHaloMat.opacity = light.haloOpacity;
       for (const sp of this.nightLampHalos) {
-        sp.visible = lampOn && haloOpacity > 0.02;
+        sp.visible = lampOn && light.haloOpacity > 0.02;
       }
     }
   }

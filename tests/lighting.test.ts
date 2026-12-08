@@ -1,0 +1,68 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { computeLighting } from '../src/world/lighting.ts';
+
+test('fase hari mengikuti jam: pagi, siang, sore, senja, malam', () => {
+  assert.equal(computeLighting(7).phase, 'morning');
+  assert.equal(computeLighting(12).phase, 'day');
+  assert.equal(computeLighting(17).phase, 'evening');
+  assert.equal(computeLighting(20).phase, 'dusk');
+  assert.equal(computeLighting(23).phase, 'night');
+  assert.equal(computeLighting(3).phase, 'night');
+});
+
+test('matahari paling terang saat siang dan paling redup saat malam', () => {
+  const day = computeLighting(12);
+  const night = computeLighting(23);
+  assert.ok(day.sunIntensity > night.sunIntensity * 4);
+  assert.ok(day.ambientIntensity > night.ambientIntensity);
+  assert.ok(day.hemiIntensity > night.hemiIntensity);
+});
+
+test('lampu teras menyala sore/malam dan padam saat siang', () => {
+  assert.equal(computeLighting(12).nightLampIntensity, 0);
+  assert.ok(computeLighting(18).nightLampIntensity > 0);
+  assert.equal(computeLighting(23).nightLampIntensity, 8.5);
+  assert.ok(computeLighting(23).haloOpacity > 0);
+});
+
+test('jendela hangat & bohlam teras menyala saat gelap atau hujan', () => {
+  assert.equal(computeLighting(12).cozyGlow, 0);
+  assert.ok(computeLighting(20).cozyGlow > 0);
+  assert.ok(computeLighting(12, true).cozyGlow > 0);
+  assert.equal(computeLighting(12).bulbGlow, 0.35);
+  assert.equal(computeLighting(12, true).bulbGlow, 1.22);
+});
+
+test('hujan meredupkan matahari dan menyalakan lampu', () => {
+  const dry = computeLighting(12);
+  const rain = computeLighting(12, true);
+  assert.ok(rain.sunIntensity < dry.sunIntensity);
+  assert.ok(rain.nightLampIntensity >= 4.2);
+  assert.equal(rain.rainMix, 0.52);
+  assert.equal(dry.rainMix, 0);
+});
+
+test('kubah langit: warna siang/sore/pagi/malam dan redup saat hujan', () => {
+  assert.equal(computeLighting(12).zenithHex, 0x3a8fd9);
+  assert.equal(computeLighting(17).horizonHex, 0xf9a466);
+  assert.equal(computeLighting(7).horizonHex, 0xffe1b8);
+  assert.equal(computeLighting(23).zenithHex, 0x0b132b);
+  // Siang tapi hujan: warna khusus dimatikan (null = pakai warna langit redup)
+  assert.equal(computeLighting(12, true).zenithHex, null);
+});
+
+test('halo matahari redup saat malam atau hujan', () => {
+  assert.equal(computeLighting(12).sunStrength, 1.0);
+  assert.equal(computeLighting(12, true).sunStrength, 0.05);
+  assert.equal(computeLighting(22).sunStrength, 0.05);
+});
+
+test('sudut matahari naik dari pagi ke siang lalu turun lagi', () => {
+  const morning = computeLighting(7).sunAngle;
+  const noon = computeLighting(12).sunAngle;
+  const evening = computeLighting(18).sunAngle;
+  assert.ok(noon > morning);
+  assert.ok(evening > noon);
+  assert.ok(Math.abs(noon - Math.PI / 2) < 1e-9);
+});
