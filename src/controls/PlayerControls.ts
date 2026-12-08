@@ -465,14 +465,14 @@ export class PlayerControls {
     if (this.isInsideLaundry(state)) {
       if (this.laundryCamView === 'counter') {
         // Fixed Warteg-style serving camera in front of the machines (unobstructed view of counter & 3 customers!)
-        pos.set(19.35, 1.65, 2.55);
-        look.set(16.85, 1.28, 2.55);
+        pos.set(19.75, 1.72, 2.55);
+        look.set(16.65, 1.22, 2.55);
         return this._desiredCam;
       }
       if (this.laundryCamView === 'machines') {
-        // Fixed Warteg-style machine camera framing all 3 stacked Washer-Dryer towers cleanly!
-        pos.set(18.18, 1.62, 2.55);
-        look.set(20.42, 1.18, 2.55);
+        // Pulled back cleanly behind the open counter window so all 3 stacked Washer-Dryer towers fit comfortably without zooming in!
+        pos.set(16.55, 1.72, 2.55);
+        look.set(20.42, 1.08, 2.55);
         return this._desiredCam;
       }
       // Free 360° orbit POV inside Laundry when player chooses 'Kamera Bebas'
