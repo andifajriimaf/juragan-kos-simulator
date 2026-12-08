@@ -222,6 +222,7 @@ class JuraganKosGame {
       this.state = saved;
       this.ensureRoomsAligned();
       document.getElementById('btn-reset-save')?.classList.remove('hidden');
+      document.getElementById('btn-load-slot-title')?.classList.remove('hidden');
       document.getElementById('btn-play')!.textContent = '▶ Lanjutkan Main';
       const savePill = document.getElementById('title-save-pill');
       if (savePill) {
@@ -230,6 +231,9 @@ class JuraganKosGame {
       }
     } else {
       this.state = createInitialState(loadDifficultyPreference(localStorage));
+      if (listSaveSlots(localStorage).some(Boolean)) {
+        document.getElementById('btn-load-slot-title')?.classList.remove('hidden');
+      }
     }
 
     this.creator = new CharacterCreatorUI();
@@ -1696,6 +1700,98 @@ class JuraganKosGame {
       this.unlockAllForTesting();
       this.hasExistingSave = true;
       enterGame();
+    });
+
+    const openTitleSlotPicker = () => {
+      const slots = listSaveSlots(localStorage);
+      const autosaveCard = this.hasExistingSave
+        ? `<div class="setting-card">
+            <div class="setting-card-head">Autosave Terakhir</div>
+            <div class="setting-slot-row">
+              <div class="setting-slot-info">
+                <span class="setting-slot-title">${escapeHtml(this.state.kosName || 'Kos Berkah')}</span>
+                <span class="setting-slot-meta">Hari ${this.state.day} · Lv.${getCurrentPlayerLevel(this.state)} · ★${this.state.rating.toFixed(1)} · ${formatRupiah(this.state.money)}</span>
+              </div>
+              <div class="setting-slot-actions">
+                <button id="btn-title-play-autosave" class="btn-primary">Mainkan</button>
+              </div>
+            </div>
+          </div>`
+        : '';
+      const slotsHtml = [1, 2, 3]
+        .map((i) => {
+          const slot = slots[i - 1];
+          const label = slot
+            ? `${slot.kosName} · Hari ${slot.day} · ★${slot.rating.toFixed(2)}`
+            : 'Kosong';
+          return `<div class="setting-slot-row">
+            <div class="setting-slot-info">
+              <span class="setting-slot-title">Slot ${i}</span>
+              <span class="setting-slot-meta">${escapeHtml(label)}</span>
+            </div>
+            <div class="setting-slot-actions">
+              <button id="btn-title-slot-play-${i}" class="btn-primary" ${slot ? '' : 'disabled'}>Mainkan</button>
+              <button id="btn-title-slot-del-${i}" class="btn-danger" aria-label="Hapus Slot ${i}" ${slot ? '' : 'disabled'}>Hapus</button>
+            </div>
+          </div>`;
+        })
+        .join('');
+      this.openModal(
+        'Pilih Save untuk Dilanjutkan',
+        `${autosaveCard}
+         <div class="setting-card">
+           <div class="setting-card-head">Slot Save Manual (3 Slot)</div>
+           <div class="setting-slot-list">${slotsHtml}</div>
+         </div>`
+      );
+      document.getElementById('btn-title-play-autosave')?.addEventListener('click', () => {
+        lockLandscapeNow();
+        sfx.playClick();
+        this.closeModal();
+        enterGame();
+      });
+      for (const i of [1, 2, 3]) {
+        document.getElementById(`btn-title-slot-play-${i}`)?.addEventListener('click', async () => {
+          const raw = readSlot(localStorage, i);
+          if (!raw) return;
+          try {
+            const parsed = JSON.parse(raw) as GameState;
+            if (!isValidSaveState(parsed)) throw new Error('invalid');
+            if (this.hasExistingSave) {
+              this.save();
+              rotateBackup(localStorage);
+            }
+            localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
+            const loaded = loadState();
+            if (!loaded) throw new Error('invalid');
+            this.state = loaded;
+            this.hasExistingSave = true;
+            this.ensureRoomsAligned();
+            this.world.setKosName(this.state.kosName || 'Kos Berkah');
+            await this.world.setPlayerAppearance(this.state.player);
+            this.syncAndSave();
+            lockLandscapeNow();
+            sfx.playCash();
+            this.closeModal();
+            enterGame();
+            this.toast(`Melanjutkan dari Slot ${i}: "${this.state.kosName}" (Hari ${this.state.day}).`);
+          } catch {
+            sfx.playAlert();
+            this.toast(`Slot ${i} rusak atau tidak valid.`, 'danger');
+          }
+        });
+        document.getElementById(`btn-title-slot-del-${i}`)?.addEventListener('click', () => {
+          sfx.playClick();
+          deleteSlot(localStorage, i);
+          this.toast(`Slot ${i} dikosongkan.`);
+          openTitleSlotPicker();
+        });
+      }
+    };
+
+    document.getElementById('btn-load-slot-title')?.addEventListener('click', () => {
+      sfx.playClick();
+      openTitleSlotPicker();
     });
 
     document.getElementById('btn-reset-save')!.addEventListener('click', () => {
@@ -9656,6 +9752,7 @@ class JuraganKosGame {
     document.body.classList.add('on-title-screen');
     document.getElementById('title-difficulty')?.classList.add('hidden');
     document.getElementById('btn-reset-save')?.classList.remove('hidden');
+    document.getElementById('btn-load-slot-title')?.classList.remove('hidden');
     const playBtn = document.getElementById('btn-play');
     if (playBtn) playBtn.textContent = '▶ Lanjutkan Main';
     const savePill = document.getElementById('title-save-pill');
