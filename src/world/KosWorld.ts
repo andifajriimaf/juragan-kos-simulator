@@ -1977,23 +1977,28 @@ export class KosWorld {
       this.scene.add(this.jemuranGroup);
     }
 
-    // Titik Sapu & Siram Halaman (tersedia sejak Hari 1 biar awal game ada kegiatan harian!)
+    // Titik Sapu & Siram Halaman (di teras depan antara Kamar 102–103 agar langsung terlihat & tidak ketutupan tangga!)
     {
-      const cx = -5.85;
-      const cz = -2.25;
-      this.yardChoreGroup.position.set(cx, 0, cz);
+      const cx = 2.05;
+      const cz = -3.12;
+      this.yardChoreGroup.position.set(cx, 0.16, cz);
       // Sapu lidi bersandar + gembor siram hijau (posisi lokal di dalam yardChoreGroup agar deteksi jarak akurat!)
-      const broomStick = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.15, 6), woodMat);
-      broomStick.position.set(0, 0.62, 0);
-      broomStick.rotation.z = -0.14;
+      const broomStick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.18, 6), woodMat);
+      broomStick.position.set(-0.04, 0.62, -0.05);
+      broomStick.rotation.x = -0.14;
+      broomStick.rotation.z = -0.12;
       this.yardChoreGroup.add(broomStick);
-      const broomHead = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.28, 7), this.mat(0xa16207, 0.9));
-      broomHead.position.set(0.08, 0.16, 0);
+      const broomHead = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.30, 7), this.mat(0xa16207, 0.9));
+      broomHead.position.set(0.03, 0.15, 0.02);
       this.yardChoreGroup.add(broomHead);
       const canMat = this.mat(0x16a34a, 0.5);
       const canBody = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.24, 8), canMat);
-      canBody.position.set(0.34, 0.16, 0.08);
+      canBody.position.set(0.32, 0.12, 0.06);
       this.yardChoreGroup.add(canBody);
+      const canSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.24, 6), this.mat(0x15803d, 0.5));
+      canSpout.position.set(0.45, 0.19, 0.12);
+      canSpout.rotation.z = -0.95;
+      this.yardChoreGroup.add(canSpout);
       tagInteractable(this.yardChoreGroup, {
         id: 'yard_chore',
         kind: 'yard_chore',
