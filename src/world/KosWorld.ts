@@ -2642,8 +2642,11 @@ export class KosWorld {
     // 4. ADJACENT LAND PLOT ("TANAH DIJUAL") -> Transforms into KOS BLOK B (Rooms 301–303)!
     this.adjacentLotSign.visible = true;
     const postMat = this.mat(0x78350f, 0.85);
-    this.addBox(0.14, 1.9, 0.14, 11.2, 0.95, 1.5, postMat, this.adjacentLotSign);
-    this.addBox(0.14, 1.9, 0.14, 13.4, 0.95, 1.5, postMat, this.adjacentLotSign);
+    const saleSignPivot = new THREE.Group();
+    saleSignPivot.position.set(12.3, 0, 1.5);
+    saleSignPivot.rotation.y = -0.25;
+    this.addBox(0.14, 1.9, 0.14, -1.0, 0.95, -0.09, postMat, saleSignPivot);
+    this.addBox(0.14, 1.9, 0.14, 1.0, 0.95, -0.09, postMat, saleSignPivot);
     const saleTex = makeCanvasTexture(360, 180, (ctx, w, h) => {
       ctx.fillStyle = '#fef3c7';
       ctx.fillRect(0, 0, w, h);
@@ -2662,9 +2665,9 @@ export class KosWorld {
       new THREE.BoxGeometry(2.6, 1.25, 0.12),
       new THREE.MeshStandardMaterial({ map: saleTex, roughness: 0.75 })
     );
-    saleBoard.position.set(12.3, 1.65, 1.5);
-    saleBoard.rotation.y = -0.25;
-    this.adjacentLotSign.add(saleBoard);
+    saleBoard.position.set(0, 1.65, 0);
+    saleSignPivot.add(saleBoard);
+    this.adjacentLotSign.add(saleSignPivot);
     this.scene.add(this.adjacentLotSign);
 
     // KOS BLOK B (hidden until 'lahan_baru' is bought!)
