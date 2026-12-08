@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
-import { isFemaleTenantName, pickDynamicTenantGlb } from './tenantModels';
+import { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './tenantModels';
 import { disposeSprite, makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox2D, tagInteractable } from './kosUtils';
 import { computeLighting } from './lighting';
 import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion';
 import { removeAndDispose } from './disposeObject';
 import { findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam';
-export { isFemaleTenantName, pickDynamicTenantGlb };
+export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
   GameState,
@@ -4933,7 +4933,7 @@ export class KosWorld {
               : 'polo';
           const bodyBuild = 20 + ((t.name.length * 17) % 68);
           const heightRatio = 30 + ((t.name.charCodeAt(0) * 13) % 55);
-          const customGlb = pickDynamicTenantGlb(t.name, female, t.archetype);
+          const customGlb = pickUniqueTenantGlbForRoom(state.rooms, idx);
           quaterniusChars
             .createAsync({
               gender: female ? 'female' : 'male',
@@ -5342,7 +5342,11 @@ export class KosWorld {
         const bodyBuild = 20 + ((pt.name.length * 17) % 68);
         const heightRatio = 30 + ((pt.name.charCodeAt(0) * 13) % 55);
         const entryDir: -1 | 1 = Math.random() < 0.5 ? -1 : 1;
-        const customGlb = pickDynamicTenantGlb(pt.name, female, pt.archetype);
+        const usedRoomGlbs = new Set<string>();
+        state.rooms.forEach((rm, rIdx) => {
+          if (rm.tenant) usedRoomGlbs.add(pickUniqueTenantGlbForRoom(state.rooms, rIdx).url);
+        });
+        const customGlb = pickDynamicTenantGlb(pt.name, female, pt.archetype, usedRoomGlbs);
         quaterniusChars
           .createAsync({
             gender: female ? 'female' : 'male',

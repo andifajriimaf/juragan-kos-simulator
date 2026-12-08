@@ -711,7 +711,8 @@ export function evaluateTenantRoomMatch(
 
 export function generateProspectiveTenant(
   hasACRoom: boolean,
-  availableRents?: number[]
+  availableRents?: number[],
+  existingNames?: Iterable<string>
 ): TenantData {
   // Never spawn AC-demanding prospective tenants when no empty AC room exists yet (prevents impossible Day 1 demands!)
   const isNonAcStory = (s: { needsAC?: boolean; preferredFurniture: FurnitureType[] }) =>
@@ -719,12 +720,29 @@ export function generateProspectiveTenant(
   const pool = hasACRoom
     ? ARCHETYPES
     : ARCHETYPES.filter((a) => a.stories.some(isNonAcStory));
+  const usedNames = new Set(
+    Array.from(existingNames ?? [], (n) => n.trim().toLowerCase()).filter(Boolean)
+  );
   const tpl = pick(pool.length ? pool : ARCHETYPES);
   const validStories = hasACRoom ? tpl.stories : tpl.stories.filter(isNonAcStory);
   const story = pick(validStories.length ? validStories : tpl.stories);
-  const isFemale =
+  let isFemale =
     tpl.archetype === 'kreator' ? Math.random() < 0.78 : Math.random() < 0.5;
-  const name = isFemale ? pick(tpl.namesFemale) : pick(tpl.namesMale);
+  const pickUnused = (list: string[]) => {
+    const fresh = list.filter((n) => !usedNames.has(n.trim().toLowerCase()));
+    return fresh.length > 0 ? pick(fresh) : null;
+  };
+  let name = pickUnused(isFemale ? tpl.namesFemale : tpl.namesMale);
+  if (!name) {
+    isFemale = !isFemale;
+    name = pickUnused(isFemale ? tpl.namesFemale : tpl.namesMale);
+  }
+  if (!name) {
+    const allPool = (pool.length ? pool : ARCHETYPES).flatMap((a) =>
+      isFemale ? a.namesFemale : a.namesMale
+    );
+    name = pickUnused(allPool) ?? pick(isFemale ? tpl.namesFemale : tpl.namesMale);
+  }
 
   // Match prospective tenant's requested monthly budget to available rooms in the kos!
   let monthlyBudget: number;

@@ -75,7 +75,7 @@ import {
 } from './story';
 import { applyRatingDelta, computeDeposit, computeMonthlyBills, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, loanMonthlyInterest, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
 import { sfx } from './audio';
-import { AABB, isFemaleTenantName, KosWorld, pickDynamicTenantGlb } from './world/KosWorld';
+import { AABB, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
 import { PlayerControls } from './controls/PlayerControls';
 import { CharacterCreatorUI, DEFAULT_APPEARANCE } from './ui/CharacterCreator';
 import { DialogueChoice, NpcDialogueUI } from './ui/NpcDialogueUI';
@@ -2483,7 +2483,11 @@ class JuraganKosGame {
   private portraitForTenant(t: { name: string; shirtColor: number; archetype?: string; hasHijab?: boolean }): QuaterniusCharOptions {
     const female = isFemaleTenantName(t.name, t.hasHijab);
     const gender: 'male' | 'female' = female ? 'female' : 'male';
-    const glb = pickDynamicTenantGlb(t.name, female, t.archetype);
+    const roomIdx = this.state.rooms.findIndex((r) => r.tenant && r.tenant.name === t.name);
+    const glb =
+      roomIdx >= 0
+        ? pickUniqueTenantGlbForRoom(this.state.rooms, roomIdx)
+        : pickDynamicTenantGlb(t.name, female, t.archetype);
     return {
       gender,
       outfitStyle: gender === 'female' ? 'polo' : 'shirt',
@@ -5706,7 +5710,11 @@ class JuraganKosGame {
 
     // Keep a prospective tenant waiting at the gate so interview & wishlist matching can be tested immediately
     if (!this.state.prospectiveTenant) {
-      this.state.prospectiveTenant = generateProspectiveTenant(true, this.getAvailableRoomRents());
+      this.state.prospectiveTenant = generateProspectiveTenant(
+        true,
+        this.getAvailableRoomRents(),
+        this.getExistingTenantNames()
+      );
     }
 
     // Activate Laundry Simulator at 10:30 pagi with 2 customers ready at Blok B; Warung Bu Dewi is always open across the street!
@@ -5725,6 +5733,12 @@ class JuraganKosGame {
     const vacantWithBed = this.state.rooms.filter((r) => !r.tenant && roomHasBed(r));
     const source = vacantWithBed.length > 0 ? vacantWithBed : this.state.rooms;
     return source.map((r) => computeRoomRent(r.furniture, r.wallPaint, lux));
+  }
+
+  private getExistingTenantNames(): string[] {
+    return this.state.rooms
+      .map((r) => r.tenant?.name)
+      .filter((n): n is string => Boolean(n));
   }
 
   private ensureLaundry(): LaundryState {
@@ -8767,7 +8781,11 @@ class JuraganKosGame {
         this.state.prospectiveTenant = createNamedArcTenant(nextNamed, this.getAvailableRoomRents());
         events.push(`⭐ Calon anak kos spesial (${this.state.prospectiveTenant.name} — ${CHARACTER_ARCS[nextNamed].roleLabel}) menunggu di gerbang!`);
       } else {
-        this.state.prospectiveTenant = generateProspectiveTenant(hasACRoom, this.getAvailableRoomRents());
+        this.state.prospectiveTenant = generateProspectiveTenant(
+          hasACRoom,
+          this.getAvailableRoomRents(),
+          this.getExistingTenantNames()
+        );
         events.push(`Calon anak kos baru (${this.state.prospectiveTenant.name}) menunggu di gerbang!`);
       }
       sfx.playBell();
@@ -9668,7 +9686,11 @@ class JuraganKosGame {
     this.prospectiveSpawnTimer -= dt * (this.state.promoDiscountActive ? 2.0 : 1.0);
     if (this.prospectiveSpawnTimer <= 0) {
       const hasACRoom = this.state.rooms.some((r) => !r.tenant && Boolean(r.furniture.ac));
-      this.state.prospectiveTenant = generateProspectiveTenant(hasACRoom, this.getAvailableRoomRents());
+      this.state.prospectiveTenant = generateProspectiveTenant(
+        hasACRoom,
+        this.getAvailableRoomRents(),
+        this.getExistingTenantNames()
+      );
       this.prospectiveSpawnTimer = (26 + Math.random() * 10) * this.getKosAttractivenessDelayFactor();
       sfx.playBell();
       this.toast(`Calon anak kos baru (${this.state.prospectiveTenant.name}) berjalan mendekati gerbang depan!`);
