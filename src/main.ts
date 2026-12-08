@@ -1573,6 +1573,7 @@ class JuraganKosGame {
       this.elStartOverlay.classList.add('hidden');
       this.controls.showTouchControlsIfMobile();
       sfx.startBgm();
+      sfx.setDucking(false);
       lockLandscapeNow();
       const sp = ensureStoryProgress(this.state);
       if (!sp.prologueSeen) {
@@ -9821,12 +9822,14 @@ class JuraganKosGame {
     this.elPauseSaveNote.textContent = info.saveNote;
     document.getElementById('btn-pause-exit-test')?.classList.toggle('hidden', !info.showExitTest);
     this.elPauseOverlay.classList.remove('hidden');
+    sfx.setDucking(true);
   }
 
   private closePauseMenu() {
     this.elPauseOverlay.classList.add('hidden');
     this.modalOpen = false;
     this.controls.enabled = true;
+    sfx.setDucking(false);
   }
 
   private returnToMainMenu() {
@@ -9835,6 +9838,7 @@ class JuraganKosGame {
     this.titleBootFramesLeft = 1;
     this.modalOpen = false;
     this.controls.enabled = false;
+    sfx.setDucking(true);
     this.hasExistingSave = true;
     document.body.classList.add('on-title-screen');
     document.getElementById('title-difficulty')?.classList.add('hidden');
@@ -10828,7 +10832,7 @@ class JuraganKosGame {
       moveSpeedRatio,
       this.timeSpeed
     );
-    const uiOverlayOpen = this.modalOpen || this.dialogue.visible || this.phone.visible;
+    const uiOverlayOpen = !this.started || this.modalOpen || this.dialogue.visible || this.phone.visible;
     sfx.setDucking(uiOverlayOpen);
     const passingVeh = this.started && !isIndoorsNow && pzNow >= 2.2
       ? this.world.getPassingVehicleSound(pxNow, pzNow)
