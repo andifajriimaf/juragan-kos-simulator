@@ -3426,13 +3426,15 @@ class JuraganKosGame {
           `Selamat beraktivitas Juragan! ${bizHint}`,
           `Hati-hati kalau nyebrang jalan raya depan ya Juragan, mobil sama angkot lumayan kenceng lewat sini.`,
         ];
-        const greeting = lines[Math.floor(Math.random() * lines.length)];
         const hasReadyRoom = this.state.rooms.some((r) => !r.tenant && roomHasBed(r));
         const streetChores = this.ensureDailyChores();
         const helpedIds = streetChores.helpedStreetNpcIds ?? [];
         const promotedIds = streetChores.promotedStreetNpcIds ?? [];
         const alreadyInteractedNpc = helpedIds.includes(target.id) || promotedIds.includes(target.id);
-        const canHelpToday = !alreadyInteractedNpc && (streetChores.streetHelpCount ?? 0) < 3;
+        const greeting = alreadyInteractedNpc
+          ? `Tadi kita sudah ngobrol & beres ya Juragan ${kosName}! Sampai ketemu besok ya.`
+          : lines[Math.floor(Math.random() * lines.length)];
+        const canHelpToday = !alreadyInteractedNpc && (streetChores.streetHelpCount ?? 0) < 4;
         const canPromoteNpc = !alreadyInteractedNpc;
         const canStreetDeal = !alreadyInteractedNpc && !streetChores.streetDealUsed;
         const dealItem = FURNITURE_CATALOG[this.state.day % FURNITURE_CATALOG.length];
@@ -3516,7 +3518,7 @@ class JuraganKosGame {
               ? [
                   {
                     label: `Bantu ${npcName} (angkat belanjaan / tunjukkan alamat)`,
-                    sublabel: '-10⚡ Energi · Dapat tip +Rp 15.000 & +Rating (maks. 3×/hari)',
+                    sublabel: '-10⚡ Energi · Dapat tip +Rp 15.000 & +Rating (1×/orang/hari)',
                     tone: 'primary' as const,
                     onSelect: () => {
                       if ((this.state.energy ?? 100) < 10) {
@@ -3541,7 +3543,7 @@ class JuraganKosGame {
                       this.world.playPlayerGesture('celebrate', 0.9);
                       this.world.spawnPlayerFeedback('sparkle');
                       this.closeModal();
-                      this.toast(`Makasih banyak Juragan! ${npcName} kasih tip +Rp 15.000 (${this.streetHelpCount}/3 hari ini).`);
+                      this.toast(`Makasih banyak Juragan! ${npcName} kasih tip +Rp 15.000 (${this.streetHelpCount}/4 warga hari ini).`);
                       this.syncAndSave();
                     },
                   },
@@ -8999,6 +9001,9 @@ class JuraganKosGame {
         if (alerts.complaintCount > 0) {
           pills.push(`<button type="button" class="hud-alert-pill complaint" data-alert-act="wa">🔧 ${alerts.complaintCount} Keluhan</button>`);
         }
+        if (alerts.brokenLampCount > 0) {
+          pills.push(`<button type="button" class="hud-alert-pill complaint" data-alert-act="lamp">💡 ${alerts.brokenLampCount} Lampu Rusak</button>`);
+        }
         if (alerts.dueCount > 0) {
           pills.push(`<button type="button" class="hud-alert-pill due" data-alert-act="billing">💸 ${alerts.dueCount} Tagihan</button>`);
         }
@@ -9008,6 +9013,14 @@ class JuraganKosGame {
             sfx.playClick();
             const act = btn.dataset.alertAct;
             if (act === 'wa') this.openPhone('wa');
+            else if (act === 'lamp') {
+              const brokenIds = this.state.rooms.filter((r) => r.lampBroken).map((r) => `Kamar ${r.id}`);
+              this.toast(
+                brokenIds.length > 0
+                  ? `Lampu rusak di ${brokenIds.join(', ')} — masuk kamar & ketuk saklar lampu di dinding untuk perbaiki!`
+                  : 'Semua lampu kamar sudah menyala normal.'
+              );
+            }
             else if (act === 'billing') this.openPhone('billing');
             else if (act === 'gate') this.toast('Calon anak kos sedang menunggu di depan gerbang kos!');
             else if (act === 'rival') this.toast('Juragan Somad (Rival Kos Melati) menunggu di depan gerbang — dekati untuk bicara!');
@@ -10017,6 +10030,14 @@ class JuraganKosGame {
               bias = rm?.lampBroken ? -0.95 : 0.45; // Broken lamp wins for quick repair; healthy switch yields to door
             } else if (info.kind === 'garden_bench') {
               bias = 0.7; // Sitting never steals focus from banner, door, trash, or NPCs
+            } else if (info.kind === 'street_npc') {
+              const dc = this.state.dailyChores;
+              const doneToday =
+                dc &&
+                dc.day === this.state.day &&
+                ((dc.helpedStreetNpcIds?.includes(info.id) ?? false) ||
+                  (dc.promotedStreetNpcIds?.includes(info.id) ?? false));
+              if (doneToday) bias = 0.65; // Fresh street NPC always wins over one already talked to today
             }
             const score = d + bias;
             if (score < bestScore) {
@@ -10033,9 +10054,19 @@ class JuraganKosGame {
     this.currentTarget = found;
     this.world.setInteractHighlight(found && hasFoundPos ? this._highlightPos : null);
     if (found) {
-      this.elPromptLabel.textContent = found.label;
+      let promptLabel = found.label;
+      if (found.kind === 'street_npc') {
+        const dc = this.state.dailyChores;
+        const doneToday =
+          dc &&
+          dc.day === this.state.day &&
+          ((dc.helpedStreetNpcIds?.includes(found.id) ?? false) ||
+            (dc.promotedStreetNpcIds?.includes(found.id) ?? false));
+        if (doneToday) promptLabel = `${found.label} · Sudah hari ini`;
+      }
+      this.elPromptLabel.textContent = promptLabel;
       this.elPrompt.classList.remove('hidden');
-      this.elTouchInteract.textContent = found.label.split(':')[0].slice(0, 22);
+      this.elTouchInteract.textContent = promptLabel.split(':')[0].slice(0, 22);
       this.elTouchInteract.classList.remove('hidden');
     } else {
       this.elPrompt.classList.add('hidden');
