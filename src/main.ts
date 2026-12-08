@@ -7007,7 +7007,8 @@ class JuraganKosGame {
 
   private refreshTenantActivities() {
     const h = this.state.timeOfDay;
-    let benchTaken = false;
+    let benchCount = 0;
+    const maxBenchSitters = this.state.upgrades.kolam_mewah ? 3 : 2;
     let chattingCount = 0;
     let shoppingCount = 0;
     let changed = false;
@@ -7025,12 +7026,12 @@ class JuraganKosGame {
         // Makan / jajan di Warung sebelah (khusus saat usahanya Warung, bukan Laundry!)
         next = 'shopping_kios';
         shoppingCount++;
-      } else if (!benchTaken && (this.state.upgrades.taman_mewah || h >= 16.5) && (idx % 5 === 4 || (h >= 16.5 && idx % 3 === 2))) {
-        // Duduk santai di kursi taman kolam mini (lebih sering saat sore/malam!)
+      } else if (benchCount < maxBenchSitters && (idx % 3 === 0 || h >= 16.0)) {
+        // Duduk santai di kursi taman & sesekali jalan-jalan di halaman
         next = 'garden_bench';
-        benchTaken = true;
+        benchCount++;
       } else if (chattingCount < (h >= 16.5 ? 3 : 2) && (idx % 3 === 1 || h >= 16.5)) {
-        // Ngobrol santai bareng penghuni lain (ramai nongkrong saat sore/malam 16:30–21:00!)
+        // Jalan-jalan & ngobrol santai di halaman kos (bisa mampir duduk di kursi juga)
         next = 'chatting_yard';
         chattingCount++;
       } else if (h >= 13 && h < 16 && idx % 3 === 0) {
@@ -10442,10 +10443,12 @@ class JuraganKosGame {
           sublabel: 'Minta izin sopan ke penghuni kamar',
           tone: 'primary',
           onSelect: () => {
+            const hasUrgentIssue = Boolean(room.lampBroken || (t!.complaint && !t!.complaint.resolved));
             const wantsPrivacy =
-              act === 'sleeping' ||
-              this.state.timeOfDay >= 20.8 ||
-              ((!t!.complaint || t!.complaint.resolved) && Math.random() < 0.22);
+              !hasUrgentIssue &&
+              (act === 'sleeping' ||
+                this.state.timeOfDay >= 20.8 ||
+                Math.random() < 0.22);
             if (wantsPrivacy) {
               sfx.playClick();
               this.world.playTenantGesture(roomIdx, 'shake', 1.0);
@@ -10517,11 +10520,11 @@ class JuraganKosGame {
 
       const t = room.tenant;
       const act = t.activity || 'in_room';
-      const hasUnresolvedComplaint = Boolean(t.complaint && !t.complaint.resolved);
+      const hasUrgentIssue = Boolean(room.lampBroken || (t.complaint && !t.complaint.resolved));
       const isBedtime = act === 'sleeping' || this.state.timeOfDay >= 20.8;
-      const wantsAlone = !hasUnresolvedComplaint && this.state.timeOfDay >= 13.0 && this.state.timeOfDay <= 14.0 && !room.invitedIn;
+      const wantsAlone = this.state.timeOfDay >= 13.0 && this.state.timeOfDay <= 14.0 && !room.invitedIn;
 
-      if (isBedtime || wantsAlone) {
+      if (!hasUrgentIssue && (isBedtime || wantsAlone)) {
         const title = this.getJuraganCallName();
         this.roomPrivacyCooldown = 12;
         sfx.playClick();
