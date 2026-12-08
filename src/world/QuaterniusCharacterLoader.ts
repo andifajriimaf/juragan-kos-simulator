@@ -840,10 +840,10 @@ class QuaterniusCharacterManager {
           umbrellaGroup = new THREE.Group();
           // Pivot (0, 0, 0) sits right in the palm so tilting never pulls the shaft out of the hand!
           const pole = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.014, 0.014, 1.0, 6),
+            new THREE.CylinderGeometry(0.014, 0.014, 0.94, 6),
             new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
           );
-          pole.position.y = 0.36;
+          pole.position.y = 0.41;
           umbrellaGroup.add(pole);
           umbrellaCanopyMat = new THREE.MeshStandardMaterial({
             color: canopyHex,
@@ -857,7 +857,7 @@ class QuaterniusCharacterManager {
           canopy.position.y = 0.36;
           umbrellaGroup.add(canopy);
           umbrellaGroup.position.set(-0.18, 0.98, 0.16);
-          umbrellaGroup.rotation.set(-0.28, 0, 0.14);
+          umbrellaGroup.rotation.set(-0.14, 0, 0.12);
           root.add(umbrellaGroup);
         }
         if (umbrellaGroup) {
@@ -1008,7 +1008,7 @@ class QuaterniusCharacterManager {
           bHandR.updateWorldMatrix(true, false);
           bHandR.getWorldPosition(_vA);
           root.worldToLocal(_vA);
-          umbrellaGroup.position.set(_vA.x - 0.01, _vA.y + 0.02, _vA.z + 0.03);
+          umbrellaGroup.position.set(_vA.x - 0.01, _vA.y + 0.05, _vA.z + 0.06);
         }
       },
     };
