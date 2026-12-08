@@ -7949,9 +7949,10 @@ class JuraganKosGame {
     const t = room?.tenant;
     const itemDef = FURNITURE_CATALOG.find((f) => f.id === fId);
     const basePrice = itemDef?.price ?? 250_000;
+    const isEarlyLevel = getCurrentPlayerLevel(this.state) <= 5;
     const officialCost = this.state.testMode
       ? 0
-      : Math.round((basePrice * 0.3) / 5_000) * 5_000;
+      : Math.max(20_000, Math.round((basePrice * (isEarlyLevel ? 0.15 : 0.3)) / 5_000) * 5_000);
     const cheapCost = this.state.testMode
       ? 0
       : Math.round((officialCost * ECONOMY_CONFIG.maintenance.cheapTechCostRatio) / 5_000) * 5_000;
@@ -8167,9 +8168,12 @@ class JuraganKosGame {
       return;
     }
 
-    // 2) Random Unlucky Incident (1x per 3-5 days; preventable by CCTV, Talang Air, MCB Baru!)
+    // 2) Random Unlucky Incident (gentler in Lv 1–5 so players can save for Lantai 2; preventable by CCTV, Talang Air, MCB Baru!)
+    const isEarlyChapter = getCurrentPlayerLevel(this.state) <= 5;
     const daysSinceInc = this.state.day - (sp.lastIncidentDay ?? 0);
-    if (daysSinceInc >= ECONOMY_CONFIG.incidents.minDaysBetween && Math.random() < 0.55) {
+    const minIncDays = isEarlyChapter ? 7 : ECONOMY_CONFIG.incidents.minDaysBetween;
+    const incChance = isEarlyChapter ? 0.25 : 0.55;
+    if ((!isEarlyChapter || this.state.day >= 5) && daysSinceInc >= minIncDays && Math.random() < incChance) {
       sp.lastIncidentDay = this.state.day;
       const ic = ECONOMY_CONFIG.incidents;
       const incidentPool: { id: string; title: string; msg: string; cost: number; preventedBy?: string }[] = [
@@ -8221,7 +8225,8 @@ class JuraganKosGame {
         this.syncAndSave();
         return;
       }
-      const officialCost = this.state.testMode ? 0 : Math.round(inc.cost / 5_000) * 5_000;
+      const incCostScale = isEarlyChapter ? 0.35 : 1;
+      const officialCost = this.state.testMode ? 0 : Math.max(30_000, Math.round((inc.cost * incCostScale) / 5_000) * 5_000);
       const cheapCost = this.state.testMode ? 0 : Math.round((officialCost * 0.5) / 5_000) * 5_000;
       this.openRpgDialogue({
         speakerName: 'Kejadian Darurat Kos',
@@ -8771,7 +8776,7 @@ class JuraganKosGame {
     ) {
       const targetRoom = activeRooms[Math.floor(Math.random() * activeRooms.length)];
       const targetIdx = this.state.rooms.indexOf(targetRoom);
-      const cmp = createRandomComplaintForRoom(targetRoom, this.state.day);
+      const cmp = createRandomComplaintForRoom(targetRoom, this.state.day, Math.random, getCurrentPlayerLevel(this.state));
       targetRoom.tenant!.complaint = cmp;
       sp.lastComplaintDay = this.state.day;
       this.pushWaComplaint(targetIdx, cmp);
@@ -11042,7 +11047,7 @@ class JuraganKosGame {
 
     const targetRoom = candidates[Math.floor(Math.random() * candidates.length)];
     const targetIdx = this.state.rooms.indexOf(targetRoom);
-    const cmp = createRandomComplaintForRoom(targetRoom, this.state.day);
+    const cmp = createRandomComplaintForRoom(targetRoom, this.state.day, Math.random, getCurrentPlayerLevel(this.state));
     targetRoom.tenant!.complaint = cmp;
     sp.lastComplaintDay = this.state.day;
     this.pushWaComplaint(targetIdx, cmp);
