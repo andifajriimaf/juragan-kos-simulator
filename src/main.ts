@@ -3197,15 +3197,12 @@ class JuraganKosGame {
       }
       case 'night_guest': {
         this.state.nightGuest.active = false;
-        this.state.money += 25_000;
-        this.state.totalEarned += 25_000;
-        this.logBankTx('Denda Ketertiban Tamu Jam Malam', 25_000, 'lainnya');
         this.clampRating(0.2);
-        sfx.playCash();
+        sfx.playBell();
         this.world.playPlayerGesture('shake', 1.1);
         this.world.playNightGuestGesture('shake', 1.1);
-        this.world.spawnPlayerFeedback('alert');
-        this.toast('Tamu jam malam berhasil ditegur & pulang! Denda ketertiban +Rp 25.000');
+        this.world.spawnPlayerFeedback('sparkle');
+        this.toast('Tamu jam malam berhasil ditegur & pulang! Keamanan kos terjaga (+Rating).');
         this.syncAndSave();
         break;
       }
@@ -10161,14 +10158,11 @@ class JuraganKosGame {
         this.world.isStaffNearNightGuest()
       ) {
         this.state.nightGuest.active = false;
-        this.state.money += 25_000;
-        this.state.totalEarned += 25_000;
-        this.logBankTx('Denda Ketertiban (Diusir Kang Ujang)', 25_000, 'lainnya');
         this.clampRating(0.15);
-        sfx.playCash();
+        sfx.playBell();
         this.world.playStaffGesture('shake', 1.1);
         this.world.playNightGuestGesture('shake', 1.1);
-        this.toast('Kang Ujang berhasil mengusir tamu bukan penghuni kos! Denda +Rp 25.000 masuk Bank.');
+        this.toast('Kang Ujang berhasil menertibkan & memulangkan tamu jam malam! (+Rating)');
         this.syncAndSave();
       }
 
