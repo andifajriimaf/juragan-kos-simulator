@@ -22,7 +22,7 @@ import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrat
 import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
 import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/saveBackup';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/checkpoint';
-import { listSaveSlots, readSlot, saveToSlot } from './game/saveSlots';
+import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from './game/saveSlots';
 import { decodeSaveCode, encodeSaveCode, isValidSaveState } from './game/saveCode';
 import { getWarungOrderSpec } from './game/warungOrders';
 import { createRandomComplaintForRoom } from './game/complaints';
@@ -5103,6 +5103,12 @@ class JuraganKosGame {
           sfx.playAlert();
           this.toast(`Slot ${i} rusak atau tidak valid.`, 'danger');
         }
+      });
+      document.getElementById(`btn-slot-delete-${i}`)?.addEventListener('click', () => {
+        sfx.playClick();
+        deleteSlot(localStorage, i);
+        this.toast(`Slot ${i} berhasil dikosongkan.`);
+        this.openSettingsModal('save');
       });
     }
 

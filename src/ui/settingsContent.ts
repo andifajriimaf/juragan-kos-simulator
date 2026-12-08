@@ -180,6 +180,7 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
                   <div class="setting-slot-actions">
                     <button id="btn-slot-load-${i}" class="btn-secondary" ${slot ? '' : 'disabled'}>Muat</button>
                     <button id="btn-slot-save-${i}" class="btn-primary">Simpan</button>
+                    <button id="btn-slot-delete-${i}" class="btn-danger" aria-label="Hapus Slot ${i}" ${slot ? '' : 'disabled'}>Hapus</button>
                   </div>
                 </div>`;
               })
