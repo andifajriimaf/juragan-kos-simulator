@@ -1712,6 +1712,11 @@ body.auto-landscape-rotated .title-btn-reset {
   color: #6b21a8;
 }
 
+.phone-renov-tag.tag-pet {
+  background: #fce7f3;
+  color: #be185d;
+}
+
 /* m-Banking Financial Report & Promo Card */
 .bank-report-grid {
   display: grid;

@@ -199,7 +199,7 @@ export class JuraganPhoneUI {
   private shopCategory: ShopCategoryTab = 'furnitur';
   private bankTab: 'ringkasan' | 'pinjaman' | 'mutasi' = 'ringkasan';
   private rivalTab: 'rival' | 'cerita' | 'prestasi' = 'rival';
-  private renovasiFilter: 'all' | 'fasad' | 'ekspansi' | 'fasilitas' | 'staf' = 'all';
+  private renovasiFilter: 'all' | 'fasad' | 'ekspansi' | 'fasilitas' | 'peliharaan' | 'staf' = 'all';
   private shopRoomIdx = 0;
   private showPhoneGuide = false;
   private showShopGuide = false;
@@ -1527,6 +1527,7 @@ export class JuraganPhoneUI {
           <button class="phone-renov-chip ${rf === 'fasad' ? 'active' : ''}" data-renov-filter="fasad">Fasad &amp; Taman</button>
           <button class="phone-renov-chip ${rf === 'ekspansi' ? 'active' : ''}" data-renov-filter="ekspansi">Ekspansi</button>
           <button class="phone-renov-chip ${rf === 'fasilitas' ? 'active' : ''}" data-renov-filter="fasilitas">Fasilitas</button>
+          <button class="phone-renov-chip ${rf === 'peliharaan' ? 'active' : ''}" data-renov-filter="peliharaan">Peliharaan</button>
           <button class="phone-renov-chip ${rf === 'staf' ? 'active' : ''}" data-renov-filter="staf">Staf</button>
         </div>
       `;
@@ -1565,6 +1566,7 @@ export class JuraganPhoneUI {
       const laundryStaffOwned = Boolean(st.laundryStaffHired);
       const hasLaundry = st.sideBusiness === 'laundry';
       const canBuyLaundryStaff = !laundryStaffOwned && hasLaundry && st.money >= 1_500_000;
+      const showPets = rf === 'all' || rf === 'peliharaan';
       const showStaff = rf === 'all' || rf === 'staf';
       const bonsaiStock = st.plantStock?.bonsai ?? 0;
       const mapleStock = st.plantStock?.maple ?? 0;
@@ -1628,9 +1630,9 @@ export class JuraganPhoneUI {
             `;
           }).join('')
         : '';
-      const specialCards = `${themeCards}${plantCards}${showStaff ? `
+      const specialCards = `${themeCards}${plantCards}${showPets ? `
         <div class="phone-shop-card ${catOwned ? 'installed' : ''}">
-          <span class="phone-renov-tag tag-staf">Peliharaan</span>
+          <span class="phone-renov-tag tag-pet">Peliharaan</span>
           <div class="phone-shop-card-name">${catOwned && st.petCatName ? `Kucing (${escHtml(st.petCatName)})` : 'Kucing Peliharaan'}</div>
           <div class="phone-shop-card-meta">Bisa pilih nama · Elus +Rating &amp; Energi</div>
           <button id="phone-adopt-cat" class="phone-shop-btn ${catOwned ? 'done' : canBuyCat ? 'buy' : 'locked'}" ${canBuyCat ? '' : 'disabled'}>
@@ -1638,15 +1640,16 @@ export class JuraganPhoneUI {
           </button>
         </div>
         <div class="phone-shop-card ${dogOwned ? 'installed' : ''}">
-          <span class="phone-renov-tag tag-staf">Peliharaan</span>
+          <span class="phone-renov-tag tag-pet">Peliharaan</span>
           <div class="phone-shop-card-name">${dogOwned && st.petDogName ? `Anjing Pug (${escHtml(st.petDogName)})` : 'Anjing Pug'}</div>
           <div class="phone-shop-card-meta">Bisa pilih nama · Elus +Rating &amp; Energi</div>
           <button id="phone-adopt-dog" class="phone-shop-btn ${dogOwned ? 'done' : canBuyDog ? 'buy' : 'locked'}" ${canBuyDog ? '' : 'disabled'}>
             ${dogOwned ? 'Diadopsi' : formatRp(150_000)}
           </button>
         </div>
+      ` : ''}${showStaff ? `
         <div class="phone-shop-card ${staffOwned ? 'installed' : ''}">
-          <span class="phone-renov-tag tag-staf">Staf &amp; Maskot</span>
+          <span class="phone-renov-tag tag-staf">Staf Kos</span>
           <div class="phone-shop-card-name">Kang Ujang (Staf Kos)</div>
           <div class="phone-shop-card-meta">Auto sapu halaman &amp; jaga kos</div>
           ${
@@ -2015,7 +2018,7 @@ export class JuraganPhoneUI {
     const renovBtn = pick('[data-renov-filter]');
     if (renovBtn) {
       click();
-      this.renovasiFilter = renovBtn.dataset.renovFilter as 'all' | 'fasad' | 'ekspansi' | 'fasilitas' | 'staf';
+      this.renovasiFilter = renovBtn.dataset.renovFilter as 'all' | 'fasad' | 'ekspansi' | 'fasilitas' | 'peliharaan' | 'staf';
       this.render();
       return;
     }

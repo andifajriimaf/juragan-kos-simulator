@@ -538,6 +538,8 @@ class QuaterniusCharacterManager {
       if (m.isMesh) {
         m.castShadow = !isMobileDevice;
         m.receiveShadow = true;
+        // Prevent SkinnedMesh bind-pose bounding spheres from falsely culling walking/carrying NPCs (e.g. Ojol)
+        m.frustumCulled = false;
       }
     });
 

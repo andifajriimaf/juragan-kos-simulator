@@ -10551,10 +10551,12 @@ class JuraganKosGame {
     } else if (found && found.kind === 'lamp') {
       const rIdx = found.roomIndex ?? -1;
       const rm = this.state.rooms[rIdx];
-      if (!rm?.lampBroken && this.controls.playerPos.z > -4.75) {
+      const hitDist = this._highlightPos.distanceTo(this.controls.playerPos);
+      // Healthy light switch yields to room door unless player walks right up to the switch
+      if (!rm?.lampBroken && (this.controls.playerPos.z > -5.8 || hitDist > 1.15)) {
         found = null;
       }
-    } else if (found && found.kind !== 'door' && this.controls.playerPos.z < -3.65 && this.controls.playerPos.z > -5.15) {
+    } else if (found && found.kind !== 'door' && this.controls.playerPos.z < -3.65 && this.controls.playerPos.z > -5.45) {
       // Standing right behind a room's front door from inside: let proximity check weigh the door fairly!
       const hitDist = this._highlightPos.distanceTo(this.controls.playerPos);
       if (hitDist > 1.75) {
@@ -10592,10 +10594,10 @@ class JuraganKosGame {
             if (info.kind === 'banner_kos') {
               bias = -1.35; // Pasang Papan Kos always beats nearby bench/sit!
             } else if (info.kind === 'door') {
-              bias = -0.85; // Room door always easy to grab from inside or outside doorway!
+              bias = -1.15; // Room door always easy to grab from inside or outside doorway!
             } else if (info.kind === 'lamp') {
               const rm = info.roomIndex !== undefined ? this.state.rooms[info.roomIndex] : undefined;
-              bias = rm?.lampBroken ? -0.95 : 0.45; // Broken lamp wins for quick repair; healthy switch yields to door
+              bias = rm?.lampBroken ? -0.95 : 0.85; // Broken lamp wins for quick repair; healthy switch yields to door
             } else if (info.kind === 'garden_bench') {
               bias = 0.7; // Sitting never steals focus from banner, door, trash, or NPCs
             } else if (info.kind === 'street_npc') {
