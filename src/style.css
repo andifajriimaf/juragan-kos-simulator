@@ -1655,18 +1655,11 @@ body.auto-landscape-rotated .title-btn-reset {
 /* Sub-filter chips & category badges inside HP Toko Online -> Renovasi */
 .phone-renov-filters {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 5px;
   margin: 0 0 8px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-x;
-  scrollbar-width: none;
   flex-shrink: 0;
   padding-bottom: 2px;
-}
-.phone-renov-filters::-webkit-scrollbar {
-  display: none;
 }
 
 .phone-renov-chip {
@@ -3248,22 +3241,17 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
 }
 .phone-shop-tabs {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 5px;
   padding: 7px 10px;
   background: #ffffff;
   border-bottom: 1px solid #f1f5f9;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-x;
-  scrollbar-width: none;
   flex-shrink: 0;
 }
-.phone-shop-tabs::-webkit-scrollbar {
-  display: none;
-}
 .phone-shop-tab {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
   border: none;
   background: #f8fafc;
   color: #64748b;
@@ -4874,13 +4862,26 @@ body.text-scale-besar .setting-hint { font-size: 13px; }
 body.text-scale-besar .rpg-dialogue-text { font-size: 17px; line-height: 1.55; }
 body.text-scale-besar .rpg-dialogue-choices button { font-size: 15px; padding: 10px 14px; }
 body.text-scale-besar #phone-screen-body { font-size: 14px; line-height: 1.45; }
+body.text-scale-besar #phone-screen-body .wa-chat-name,
+body.text-scale-besar #phone-screen-body .wa-list-name,
+body.text-scale-besar #phone-screen-body .phone-hero-kos { font-size: 15.5px; }
+body.text-scale-besar #phone-screen-body .phone-hero-bal,
+body.text-scale-besar #phone-screen-body .bank-card-bal { font-size: 24px; }
+body.text-scale-besar #phone-screen-body .phone-hero-rating { font-size: 13px; }
 body.text-scale-besar #phone-screen-body .wa-bubble-text,
 body.text-scale-besar #phone-screen-body .wa-list-preview,
 body.text-scale-besar #phone-screen-body .phone-shop-card-name,
-body.text-scale-besar #phone-screen-body .bank-tx-title { font-size: 13.5px !important; line-height: 1.4; }
+body.text-scale-besar #phone-screen-body .bank-tx-title,
+body.text-scale-besar #phone-screen-body .cal-cell-num { font-size: 13.5px !important; line-height: 1.4; }
+body.text-scale-besar #phone-screen-body .wa-chat-sub,
+body.text-scale-besar #phone-screen-body .phone-hero-date,
+body.text-scale-besar #phone-screen-body .phone-hero-meta,
+body.text-scale-besar #phone-screen-body .bank-card-lbl,
+body.text-scale-besar #phone-screen-body .bank-card-stats,
 body.text-scale-besar #phone-screen-body .cal-detail-desc,
 body.text-scale-besar #phone-screen-body .phone-shop-card-meta,
 body.text-scale-besar #phone-screen-body .bank-tx-sub { font-size: 12.2px !important; line-height: 1.38; }
+body.text-scale-besar #phone-screen-body .wa-bubble-time { font-size: 11.2px; }
 
 /* HP Juragan: teks utama (nama chat, judul kartu) & sekunder ikut menyesuaikan.
    Angka besar (saldo hero, saldo bank, sel kalender) sengaja TIDAK diubah. */
