@@ -155,6 +155,8 @@ class JuraganKosGame {
   private graphicsLite = false;
   private timeSpeed: 1 | 2 | 3 = 1;
   private started = false;
+  private titleScreenFrozen = false;
+  private titleBootFramesLeft = 45;
   private introWalkActive = false;
   private firstProspectScheduled = false;
   private elapsed = 0;
@@ -905,6 +907,10 @@ class JuraganKosGame {
       this.renderer.domElement.style.width = '100%';
       this.renderer.domElement.style.height = '100%';
       this.renderer.domElement.style.display = 'block';
+      if (!this.started && this.titleScreenFrozen) {
+        this.titleScreenFrozen = false;
+        this.titleBootFramesLeft = 2;
+      }
     };
     syncViewportSize();
     window.addEventListener('resize', syncViewportSize);
@@ -1561,6 +1567,7 @@ class JuraganKosGame {
     };
     const enterGame = () => {
       document.body.classList.remove('on-title-screen');
+      this.titleScreenFrozen = false;
       this.started = true;
       this.controls.enabled = true;
       this.elStartOverlay.classList.add('hidden');
@@ -9824,6 +9831,8 @@ class JuraganKosGame {
 
   private returnToMainMenu() {
     this.started = false;
+    this.titleScreenFrozen = false;
+    this.titleBootFramesLeft = 1;
     this.modalOpen = false;
     this.controls.enabled = false;
     this.hasExistingSave = true;
@@ -10640,7 +10649,7 @@ class JuraganKosGame {
       this.lastRenderTime = now;
     }
     const isPaused = this.started && !this.elPauseOverlay.classList.contains('hidden');
-    if (isPaused) {
+    if (isPaused || (!this.started && this.titleScreenFrozen)) {
       this.clock.getDelta();
       return;
     }
@@ -10858,8 +10867,8 @@ class JuraganKosGame {
       this.updateRaycast();
     }
     if (onTitleScreen) {
-      // Opsi A (Split Kiri Sinematik): geser titik lihat ke kiri agar kosan & gerbang tampil penuh di 65% kanan layar!
-      const angle = Math.sin(this.elapsed * 0.16) * 0.28 - 0.12;
+      // Opsi A (Split Kiri Sinematik): sudut statis agar kosan & gerbang tampil penuh di kanan lalu dibekukan (hemat baterai)
+      const angle = -0.12;
       const radius = 18.6;
       this.camera.position.set(Math.sin(angle) * radius - 3.6, 7.8, 2.6 + Math.cos(angle) * radius);
       this.camera.lookAt(-3.6, 1.9, -1.6);
@@ -10870,6 +10879,12 @@ class JuraganKosGame {
     const renderStart = performance.now();
     this.renderer.render(this.scene(), this.camera);
     this.sampleRenderCost(performance.now() - renderStart);
+    if (onTitleScreen) {
+      this.titleBootFramesLeft -= 1;
+      if (this.titleBootFramesLeft <= 0) {
+        this.titleScreenFrozen = true;
+      }
+    }
     if (!this.bootLoaderDismissed) {
       this.bootLoaderDismissed = true;
       (window as Window & { __finishBootLoader?: () => void }).__finishBootLoader?.();
