@@ -2445,7 +2445,7 @@ export class KosWorld {
     const pondBenchIron = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.34, metalness: 0.8 });
     for (const side of [-1, 1]) {
       const pb = new THREE.Group();
-      const pbx = cxK + side * 2.68;
+      const pbx = cxK + side * 2.95;
       pb.position.set(pbx, 0, czK);
       pb.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
       for (const sz of [-0.18, -0.06, 0.06, 0.18]) {
@@ -2476,10 +2476,10 @@ export class KosWorld {
       this.kolamMewahGroup.add(pb);
       this.interactables.push(pb);
       this.colliders.push({
-        minX: pbx - 0.36,
-        maxX: pbx + 0.36,
-        minZ: czK - 0.84,
-        maxZ: czK + 0.84,
+        minX: pbx - 0.22,
+        maxX: pbx + 0.22,
+        minZ: czK - 0.82,
+        maxZ: czK + 0.82,
         floor: 1,
         requireKolamMewah: true,
       });
@@ -5842,7 +5842,7 @@ export class KosWorld {
     toZ: number
   ) {
     if (!this.kolamMewahGroup.visible) return;
-    // Compact Central Koi Pond + flanking teak benches span x ∈ [4.25, 10.65], z ∈ [-0.45, 3.75]
+    // Compact Central Koi Pond + flanking teak benches span x ∈ [3.95, 10.95], z ∈ [-0.45, 3.75]
     const dx = toX - fromX;
     const dz = toZ - fromZ;
     const steps = 10;
@@ -5851,7 +5851,7 @@ export class KosWorld {
       const t = s / steps;
       const sx = fromX + dx * t;
       const sz = fromZ + dz * t;
-      if (sx > 4.25 && sx < 10.65 && sz > -0.45 && sz < 3.75) {
+      if (sx > 3.95 && sx < 10.95 && sz > -0.45 && sz < 3.75) {
         crosses = true;
         break;
       }
@@ -5859,13 +5859,13 @@ export class KosWorld {
     if (!crosses) return;
     const goNorth = (fromZ + toZ) * 0.5 <= 1.65;
     const corridorZ = goNorth ? -1.15 : 4.45;
-    if ((fromX < 4.25 && toX > 10.65) || (fromX > 10.65 && toX < 4.25)) {
-      const firstX = fromX < toX ? 3.85 : 11.05;
-      const secondX = fromX < toX ? 11.05 : 3.85;
+    if ((fromX < 3.95 && toX > 10.95) || (fromX > 10.95 && toX < 3.95)) {
+      const firstX = fromX < toX ? 3.45 : 11.45;
+      const secondX = fromX < toX ? 11.45 : 3.45;
       wps.push({ x: firstX, y: 0.0, z: corridorZ });
       wps.push({ x: secondX, y: 0.0, z: corridorZ });
     } else {
-      const midX = Math.max(3.85, Math.min(11.05, (fromX + toX) * 0.5));
+      const midX = Math.max(3.45, Math.min(11.45, (fromX + toX) * 0.5));
       wps.push({ x: midX, y: 0.0, z: corridorZ });
     }
   }
@@ -8812,9 +8812,9 @@ export class KosWorld {
       if (c.requireNoKolamMewah && state.upgrades.kolam_mewah) continue;
       if (c.requireLaundry && state.sideBusiness !== 'laundry') continue;
       if (c.isLaundryDoor && state.laundry?.doorOpen) continue;
-      // Allow a tenant whose active destination IS a garden/poolside bench to step onto the bench seat
-      if (skipBench && c.minZ >= 3.5 && c.maxZ <= 4.7 && c.minX >= -5.5 && c.maxX <= -3.1) continue;
-      if (skipBench && c.requireKolamMewah && c.maxX - c.minX < 1.2) continue;
+      // Never pinch NPCs against yard/poolside benches (benches still collide for the player, while NPCs route cleanly around them!)
+      if (c.minZ >= 3.5 && c.maxZ <= 4.7 && c.minX >= -5.5 && c.maxX <= -3.1) continue;
+      if (c.requireKolamMewah && c.maxX - c.minX < 1.2) continue;
       const closestX = Math.max(c.minX, Math.min(pos.x, c.maxX));
       const closestZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
       const dx = pos.x - closestX;

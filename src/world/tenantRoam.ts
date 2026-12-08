@@ -1,10 +1,10 @@
 export type YardSeat = [number, number, number];
 
 const KOLAM_MEWAH_SEATS: readonly YardSeat[] = [
-  [4.88, 1.22, Math.PI / 2],
-  [4.88, 2.08, Math.PI / 2],
-  [10.02, 1.22, -Math.PI / 2],
-  [10.02, 2.08, -Math.PI / 2],
+  [4.64, 1.2, Math.PI / 2],
+  [4.64, 2.1, Math.PI / 2],
+  [10.26, 1.2, -Math.PI / 2],
+  [10.26, 2.1, -Math.PI / 2],
 ];
 
 const STANDARD_BENCH_SEATS: readonly YardSeat[] = [

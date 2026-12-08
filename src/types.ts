@@ -136,6 +136,9 @@ export interface OjolOrderState {
   pickedUp: boolean;
   placedAtDoor?: boolean;
   notifiedViaWa?: boolean;
+  price?: number;
+  arrivedDay?: number;
+  arrivedHour?: number;
 }
 
 export interface TenantData {

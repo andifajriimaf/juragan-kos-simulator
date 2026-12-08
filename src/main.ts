@@ -9881,6 +9881,62 @@ class JuraganKosGame {
     return Math.max(0.42, Math.min(1.25, factor));
   }
 
+  private tickOjolTimeout() {
+    const ojol = this.state.ojolOrder;
+    if (!ojol || !ojol.active || ojol.placedAtDoor) return;
+    if (ojol.arrivedDay === undefined || ojol.arrivedHour === undefined) {
+      ojol.arrivedDay = this.state.day;
+      ojol.arrivedHour = this.state.timeOfDay;
+      return;
+    }
+    const waitedHours =
+      (this.state.day - ojol.arrivedDay) * 24 +
+      (this.state.timeOfDay - ojol.arrivedHour);
+    if (waitedHours < 3 || this.modalOpen || this.dialogue.visible) return;
+
+    const rm = this.state.rooms[ojol.roomIndex];
+    const tenantName = ojol.tenantName || rm?.tenant?.name || 'Anak Kos';
+    const itemLabel = ojol.itemLabel || 'Paket';
+    const refund = ojol.price ?? (ojol.orderType === 'food' ? 35000 : 85000);
+    const wasPickedUp = ojol.pickedUp;
+
+    ojol.active = false;
+    ojol.pickedUp = false;
+    ojol.placedAtDoor = false;
+    ojol.notifiedViaWa = false;
+
+    this.state.money = Math.max(0, this.state.money - refund);
+    this.logBankTx(`Ganti Rugi ${itemLabel} (${tenantName})`, -refund, 'lainnya');
+    this.clampRating(-0.12);
+    if (rm?.tenant) {
+      this.adjustTenantSatisfaction(rm.tenant, -12);
+      const hr = Math.floor(this.state.timeOfDay);
+      const mn = Math.floor((this.state.timeOfDay - hr) * 60);
+      const timeLabel = `${String(hr).padStart(2, '0')}.${String(mn).padStart(2, '0')}`;
+      this.state.whatsappMessages ??= [];
+      this.state.whatsappMessages.push({
+        id: `wa_ojol_missed_${Date.now()}`,
+        roomIndex: ojol.roomIndex,
+        roomId: rm.id,
+        senderName: tenantName,
+        senderRole: rm.tenant.archetypeLabel || 'Anak Kos',
+        avatarUrl: this.portraitImageForTenant(rm.tenant),
+        day: this.state.day,
+        timeLabel,
+        text: wasPickedUp
+          ? `Juragan, ${itemLabel} saya udah diambil dari kurir kok nggak dianter ke kamar sampai > 3 jam?! Saya minta ganti rugi ${formatRupiah(refund)} ya 😠`
+          : `Juragan! ${itemLabel} saya ditungguin kurir > 3 jam nggak diambil-ambil sampai kurirnya pulang lagi! Tolong ganti rugi ${formatRupiah(refund)} ya 😠`,
+        read: false,
+      });
+    }
+    sfx.playAlert();
+    this.toast(
+      `⚠️ Kurir Ojol pulang karena > 3 jam tidak diurus! ${tenantName} ngomel & kamu ganti rugi ${formatRupiah(refund)} (-0,12★).`,
+      'danger'
+    );
+    this.syncAndSave();
+  }
+
   private tickProspectiveArrival(dt: number) {
     // Anti-numpuk: ALWAYS at most 1 prospective tenant at the gate at a time!
     if (this.state.prospectiveTenant) {
@@ -11013,31 +11069,48 @@ class JuraganKosGame {
           sfx.playAlert();
           this.toast('Sudah larut malam (23.00) & Juragan mulai mengantuk! Yuk ketuk tombol Tidur sekarang.', 'danger');
         }
-        // Random morning/midday/afternoon Ojol food/package delivery for one of the tenants!
+        // Random morning/midday/afternoon Ojol food/package delivery — spread fairly across ALL occupied rooms!
         if ((curHour === 9 || curHour === 12 || curHour === 16) && !this.state.ojolOrder.active) {
-          const occupied = this.state.rooms.filter((r) => r.tenant && r.tenant.activity !== 'out');
+          const occupied = this.state.rooms.filter((r) => r.tenant !== null);
           if (occupied.length > 0 && Math.random() < 0.75) {
-            const picked = occupied[Math.floor(Math.random() * occupied.length)];
+            const lastIdx = this.state.ojolOrder.roomIndex;
+            const otherRooms = occupied.filter((r) => this.state.rooms.indexOf(r) !== lastIdx);
+            const pool = otherRooms.length > 0 ? otherRooms : occupied;
+            const picked = pool[Math.floor(Math.random() * pool.length)];
             const pIdx = this.state.rooms.indexOf(picked);
             const isFood = Math.random() < 0.55;
-            const foods = ['Nasi Goreng & Es Teh', 'Mie Ayam Bakso', 'Ayam Geprek Sambal Matah', 'Kopi Susu Gula Aren'];
-            const pkgs = ['Paket Belanja Online', 'Paket COD Skincare', 'Paket Aksesoris Gaming'];
+            const foods: [string, number][] = [
+              ['Nasi Goreng & Es Teh', 32000],
+              ['Mie Ayam Bakso', 28000],
+              ['Ayam Geprek Sambal Matah', 35000],
+              ['Kopi Susu Gula Aren', 26000],
+            ];
+            const pkgs: [string, number][] = [
+              ['Paket Belanja Online', 85000],
+              ['Paket COD Skincare', 115000],
+              ['Paket Aksesoris Gaming', 135000],
+            ];
+            const chosen = isFood
+              ? foods[Math.floor(Math.random() * foods.length)]
+              : pkgs[Math.floor(Math.random() * pkgs.length)];
             this.state.ojolOrder = {
               active: true,
               roomIndex: pIdx,
               tenantName: picked.tenant!.name,
-              itemLabel: isFood
-                ? `${foods[Math.floor(Math.random() * foods.length)]} (Ojol)`
-                : `${pkgs[Math.floor(Math.random() * pkgs.length)]} (Kurir)`,
+              itemLabel: `${chosen[0]} (${isFood ? 'Ojol' : 'Kurir'})`,
               orderType: isFood ? 'food' : 'package',
               pickedUp: false,
+              price: chosen[1],
+              arrivedDay: this.state.day,
+              arrivedHour: this.state.timeOfDay,
             };
             sfx.playBell();
-            this.toast(`Kurir Ojol tiba di gerbang bawa pesanan untuk ${picked.tenant!.name}!`);
+            this.toast(`Kurir Ojol tiba di gerbang bawa pesanan untuk ${picked.tenant!.name} (Kamar ${picked.id})!`);
             this.world.syncState(this.state);
           }
         }
       }
+      this.tickOjolTimeout();
 
       if (curHour !== prevHour || Math.floor(this.elapsed * 2) !== Math.floor((this.elapsed - dt) * 2)) {
         this.updateHUD();
