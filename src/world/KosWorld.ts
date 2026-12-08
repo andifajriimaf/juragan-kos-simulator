@@ -1197,7 +1197,8 @@ export class KosWorld {
       waypoints.push({ x: rv.centerX, y: 3.28, z: -2.22 });
       waypoints.push({ x: rv.centerX, y: 3.28, z: -5.2 });
     } else if (rv.block === 'B') {
-      waypoints.push({ x: 8.5, y: 0.02, z: 2.2 });
+      this.pushKolamSafeWaypoints(waypoints, rig.group.position.x, rig.group.position.z, 11.8, -0.35);
+      waypoints.push({ x: 11.8, y: 0.04, z: -0.35 });
       waypoints.push({ x: rv.centerX, y: 0.12, z: -1.9 });
       waypoints.push({ x: rv.centerX, y: 0.14, z: -5.2 });
     } else {
@@ -2277,13 +2278,13 @@ export class KosWorld {
     const luxGoldMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.24, metalness: 0.85 });
     const luxDarkStoneMat = this.mat(0x334155, 0.65);
 
-    // Octagonal grand marble plinth & coping rim
-    const kBase = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.5, 0.22, 8), luxDarkStoneMat);
+    // Octagonal marble plinth & coping rim (compact ~25% smaller so courtyard corridors stay spacious)
+    const kBase = new THREE.Mesh(new THREE.CylinderGeometry(1.74, 1.85, 0.22, 8), luxDarkStoneMat);
     kBase.position.set(cxK, 0.11, czK);
     kBase.receiveShadow = true;
     this.kolamMewahGroup.add(kBase);
 
-    const kRim = new THREE.Mesh(new THREE.TorusGeometry(2.12, 0.17, 10, 8), luxMarbleMat);
+    const kRim = new THREE.Mesh(new THREE.TorusGeometry(1.57, 0.14, 10, 8), luxMarbleMat);
     kRim.rotation.x = Math.PI / 2;
     kRim.rotation.z = Math.PI / 8;
     kRim.position.set(cxK, 0.3, czK);
@@ -2291,13 +2292,13 @@ export class KosWorld {
     kRim.receiveShadow = true;
     this.kolamMewahGroup.add(kRim);
 
-    const kBasin = new THREE.Mesh(new THREE.CylinderGeometry(1.98, 1.95, 0.08, 16), basinFloorMat);
+    const kBasin = new THREE.Mesh(new THREE.CylinderGeometry(1.46, 1.44, 0.08, 16), basinFloorMat);
     kBasin.position.set(cxK, 0.2, czK);
     this.kolamMewahGroup.add(kBasin);
 
     // Crystal glowing aqua water surface
     const kWater = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.0, 2.0, 0.06, 20),
+      new THREE.CylinderGeometry(1.48, 1.48, 0.06, 20),
       new THREE.MeshPhysicalMaterial({
         color: 0x0ea5e9,
         emissive: 0x0284c7,
@@ -2378,7 +2379,7 @@ export class KosWorld {
     // Expanding water ripples
     for (let ri = 0; ri < 3; ri++) {
       const rp = new THREE.Mesh(
-        new THREE.RingGeometry(0.75, 0.84, 24),
+        new THREE.RingGeometry(0.55, 0.62, 24),
         new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.5, depthWrite: false })
       );
       rp.rotation.x = -Math.PI / 2;
@@ -2402,7 +2403,7 @@ export class KosWorld {
       this.kolamMewahGroup.add(kg);
       this.kolamMewahKoi.push({
         mesh: kg,
-        radius: 0.95 + (ki % 3) * 0.32,
+        radius: 0.68 + (ki % 3) * 0.24,
         speed: (ki % 2 === 0 ? 1 : -1) * (0.45 + ki * 0.08),
         phase: (ki * Math.PI * 2) / luxKoiColors.length,
       });
@@ -2412,16 +2413,16 @@ export class KosWorld {
     const luxPadMat = this.mat(0x16a34a, 0.72);
     const luxLotusMat = this.mat(0xf472b6, 0.5);
     [
-      [cxK - 1.25, czK + 0.9],
-      [cxK + 1.3, czK - 0.85],
-      [cxK - 1.15, czK - 1.05],
-      [cxK + 1.1, czK + 1.05],
+      [cxK - 0.92, czK + 0.68],
+      [cxK + 0.95, czK - 0.64],
+      [cxK - 0.85, czK - 0.78],
+      [cxK + 0.82, czK + 0.78],
     ].forEach(([lx, lz], idx) => {
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 10), luxPadMat);
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 10), luxPadMat);
       pad.position.set(lx, 0.32, lz);
       this.kolamMewahGroup.add(pad);
       if (idx % 2 === 0) {
-        const flower = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.12, 6), luxLotusMat);
+        const flower = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.11, 6), luxLotusMat);
         flower.position.set(lx, 0.37, lz);
         this.kolamMewahGroup.add(flower);
       }
@@ -2429,8 +2430,8 @@ export class KosWorld {
     const bollardLampMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xf59e0b, emissiveIntensity: 0.9 });
     for (let bi = 0; bi < 4; bi++) {
       const a = (bi * Math.PI) / 2 + Math.PI / 4;
-      const bx = cxK + Math.cos(a) * 2.48;
-      const bz = czK + Math.sin(a) * 2.48;
+      const bx = cxK + Math.cos(a) * 1.84;
+      const bz = czK + Math.sin(a) * 1.84;
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.56, 8), luxDarkStoneMat);
       post.position.set(bx, 0.28, bz);
       this.kolamMewahGroup.add(post);
@@ -2444,20 +2445,20 @@ export class KosWorld {
     const pondBenchIron = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.34, metalness: 0.8 });
     for (const side of [-1, 1]) {
       const pb = new THREE.Group();
-      const pbx = cxK + side * 3.55;
+      const pbx = cxK + side * 2.68;
       pb.position.set(pbx, 0, czK);
       pb.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
       for (const sz of [-0.18, -0.06, 0.06, 0.18]) {
-        this.addBox(1.86, 0.045, 0.095, 0, 0.45, sz, pondBenchWood, pb);
+        this.addBox(1.62, 0.045, 0.095, 0, 0.45, sz, pondBenchWood, pb);
       }
       for (let bi = 0; bi < 3; bi++) {
-        const slat = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.095, 0.04), pondBenchWood);
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.095, 0.04), pondBenchWood);
         slat.position.set(0, 0.62 + bi * 0.125, -0.24 - bi * 0.025);
         slat.rotation.x = -0.18;
         slat.castShadow = true;
         pb.add(slat);
       }
-      for (const lx of [-0.76, 0.76]) {
+      for (const lx of [-0.66, 0.66]) {
         this.addBox(0.055, 0.44, 0.055, lx, 0.22, 0.2, pondBenchIron, pb);
         this.addBox(0.055, 0.44, 0.055, lx, 0.22, -0.2, pondBenchIron, pb);
         this.addBox(0.05, 0.045, 0.48, lx, 0.42, 0, pondBenchIron, pb, false, false);
@@ -2475,22 +2476,22 @@ export class KosWorld {
       this.kolamMewahGroup.add(pb);
       this.interactables.push(pb);
       this.colliders.push({
-        minX: pbx - 0.38,
-        maxX: pbx + 0.38,
-        minZ: czK - 0.96,
-        maxZ: czK + 0.96,
+        minX: pbx - 0.36,
+        maxX: pbx + 0.36,
+        minZ: czK - 0.84,
+        maxZ: czK + 0.84,
         floor: 1,
         requireKolamMewah: true,
       });
     }
 
     this.scene.add(this.kolamMewahGroup);
-    // Solid anti-penetration collider for the central luxury koi pond (covers full 2.5m octagonal marble base)
+    // Solid anti-penetration collider for the compact central luxury koi pond (covers full 1.85m octagonal base)
     this.colliders.push({
-      minX: cxK - 2.56,
-      maxX: cxK + 2.56,
-      minZ: czK - 2.56,
-      maxZ: czK + 2.56,
+      minX: cxK - 1.92,
+      maxX: cxK + 1.92,
+      minZ: czK - 1.92,
+      maxZ: czK + 1.92,
       floor: 1,
       requireKolamMewah: true,
     });
@@ -5841,30 +5842,30 @@ export class KosWorld {
     toZ: number
   ) {
     if (!this.kolamMewahGroup.visible) return;
-    // Central Koi Pond + flanking teak benches span x ∈ [3.65, 11.25], z ∈ [-1.15, 4.45]
+    // Compact Central Koi Pond + flanking teak benches span x ∈ [4.25, 10.65], z ∈ [-0.45, 3.75]
     const dx = toX - fromX;
     const dz = toZ - fromZ;
-    const steps = 8;
+    const steps = 10;
     let crosses = false;
     for (let s = 1; s < steps; s++) {
       const t = s / steps;
       const sx = fromX + dx * t;
       const sz = fromZ + dz * t;
-      if (sx > 3.65 && sx < 11.25 && sz > -1.15 && sz < 4.45) {
+      if (sx > 4.25 && sx < 10.65 && sz > -0.45 && sz < 3.75) {
         crosses = true;
         break;
       }
     }
     if (!crosses) return;
     const goNorth = (fromZ + toZ) * 0.5 <= 1.65;
-    const corridorZ = goNorth ? -1.75 : 4.95;
-    if ((fromX < 3.65 && toX > 11.25) || (fromX > 11.25 && toX < 3.65)) {
-      const firstX = fromX < toX ? 3.25 : 11.65;
-      const secondX = fromX < toX ? 11.65 : 3.25;
+    const corridorZ = goNorth ? -1.15 : 4.45;
+    if ((fromX < 4.25 && toX > 10.65) || (fromX > 10.65 && toX < 4.25)) {
+      const firstX = fromX < toX ? 3.85 : 11.05;
+      const secondX = fromX < toX ? 11.05 : 3.85;
       wps.push({ x: firstX, y: 0.0, z: corridorZ });
       wps.push({ x: secondX, y: 0.0, z: corridorZ });
     } else {
-      const midX = Math.max(3.25, Math.min(11.65, (fromX + toX) * 0.5));
+      const midX = Math.max(3.85, Math.min(11.05, (fromX + toX) * 0.5));
       wps.push({ x: midX, y: 0.0, z: corridorZ });
     }
   }
@@ -6585,23 +6586,9 @@ export class KosWorld {
   }
 
   private syncYardDecor3D(state: GameState) {
-    const wantCanopy = Boolean(state.yardDecor?.motor_canopy);
-    if (wantCanopy && !this.motorCanopyGroup) {
-      const g = new THREE.Group();
-      g.position.set(5.1, 0, 2.7);
-      const steel = this.mat(0x334155, 0.5);
-      const roof = this.mat(0x1e293b, 0.45);
-      for (const px of [-1.45, 1.45]) {
-        for (const pz of [-1.05, 1.05]) {
-          this.addBox(0.09, 2.25, 0.09, px, 1.12, pz, steel, g);
-        }
-      }
-      const top = this.addBox(3.35, 0.08, 2.55, 0, 2.28, 0, roof, g);
-      top.rotation.x = 0.08;
-      this.scene.add(g);
-      this.motorCanopyGroup = g;
+    if (this.motorCanopyGroup) {
+      this.motorCanopyGroup.visible = false;
     }
-    if (this.motorCanopyGroup) this.motorCanopyGroup.visible = wantCanopy;
 
     const wantGazebo = Boolean(state.yardDecor?.gazebo_taman);
     if (wantGazebo && !this.gazeboTamanGroup) {
@@ -8825,8 +8812,9 @@ export class KosWorld {
       if (c.requireNoKolamMewah && state.upgrades.kolam_mewah) continue;
       if (c.requireLaundry && state.sideBusiness !== 'laundry') continue;
       if (c.isLaundryDoor && state.laundry?.doorOpen) continue;
-      // Allow a tenant whose active destination IS the garden bench to step onto the bench seat
+      // Allow a tenant whose active destination IS a garden/poolside bench to step onto the bench seat
       if (skipBench && c.minZ >= 3.5 && c.maxZ <= 4.7 && c.minX >= -5.5 && c.maxX <= -3.1) continue;
+      if (skipBench && c.requireKolamMewah && c.maxX - c.minX < 1.2) continue;
       const closestX = Math.max(c.minX, Math.min(pos.x, c.maxX));
       const closestZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
       const dx = pos.x - closestX;
@@ -8937,6 +8925,7 @@ export class KosWorld {
         if (c.requireLaundry && state.sideBusiness !== 'laundry') continue;
         if (c.isLaundryDoor && state.laundry?.doorOpen) continue;
         if (skipBench && c.minZ >= 3.5 && c.maxZ <= 4.7 && c.minX >= -5.5 && c.maxX <= -3.1) continue;
+        if (skipBench && c.requireKolamMewah && c.maxX - c.minX < 1.2) continue;
 
         const clX = Math.max(c.minX, Math.min(lookX, c.maxX));
         const clZ = Math.max(c.minZ, Math.min(lookZ, c.maxZ));
@@ -8974,12 +8963,12 @@ export class KosWorld {
       }
     }
 
-    // Steer NPCs smoothly around the central luxury koi pond without stuttering (tangent matches travel direction!)
+    // Steer NPCs smoothly around the compact central luxury koi pond without stuttering (tangent matches travel direction!)
     if (this.kolamMewahGroup.visible && pos.y < 1.8) {
       const px = 7.45 - pos.x;
       const pz = 1.65 - pos.z;
       const pd = Math.hypot(px, pz);
-      if (pd > 0.001 && pd < 3.45) {
+      if (pd > 0.001 && pd < 2.65) {
         const outX = -px / pd;
         const outZ = -pz / pd;
         // Pick whichever tangent (CW or CCW) aligns with the NPC's intended forward direction so it NEVER fights itself!
@@ -8989,9 +8978,9 @@ export class KosWorld {
           tangX = -tangX;
           tangZ = -tangZ;
         }
-        const tRamp = 1 - pd / 3.45;
-        const pushTang = tRamp * 1.65;
-        const pushOut = pd < 2.85 ? ((2.85 - pd) / 0.55) * 1.85 : 0;
+        const tRamp = 1 - pd / 2.65;
+        const pushTang = tRamp * 1.75;
+        const pushOut = pd < 2.25 ? ((2.25 - pd) / 0.45) * 1.9 : 0;
         steerX += tangX * pushTang + outX * pushOut;
         steerZ += tangZ * pushTang + outZ * pushOut;
       }
@@ -9358,6 +9347,7 @@ export class KosWorld {
         const buildToRoomWaypoints = (): { x: number; y: number; z: number }[] => {
           const wps: { x: number; y: number; z: number }[] = [];
           if (rv.floor === 2) {
+            this.pushKolamSafeWaypoints(wps, pos.x, pos.z, -6.82, 2.05);
             wps.push({ x: -6.82, y: 0.0, z: 2.05 });
             wps.push({ x: -6.82, y: 0.24, z: 1.5 });
             wps.push({ x: -6.82, y: 3.24, z: -1.3 });
@@ -9368,6 +9358,9 @@ export class KosWorld {
             wps.push({ x: rv.centerX, y: 3.28, z: -2.22 });
             wps.push({ x: rv.centerX, y: 3.28, z: -5.1 });
           } else {
+            const entryX = rv.block === 'B' ? 11.8 : rv.centerX;
+            const entryZ = rv.block === 'B' ? -0.35 : -1.95;
+            this.pushKolamSafeWaypoints(wps, pos.x, pos.z, entryX, entryZ);
             if (rv.block === 'B') wps.push({ x: 11.8, y: 0.0, z: -0.35 });
             wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
             wps.push({ x: rv.centerX, y: 0.14, z: -5.1 });
@@ -9386,10 +9379,13 @@ export class KosWorld {
             wps.push({ x: -6.82, y: 3.24, z: -1.3 });
             wps.push({ x: -6.82, y: 0.24, z: 1.5 });
             wps.push({ x: -6.82, y: 0.0, z: 2.05 });
+            this.pushKolamSafeWaypoints(wps, -6.82, 2.05, spot[0], spot[1]);
             wps.push({ x: spot[0], y: 0.0, z: spot[1] });
           } else {
             wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
             if (rv.block === 'B') wps.push({ x: 11.8, y: 0.0, z: -0.35 });
+            const prev = wps[wps.length - 1];
+            this.pushKolamSafeWaypoints(wps, prev.x, prev.z, spot[0], spot[1]);
             wps.push({ x: spot[0], y: 0.0, z: spot[1] });
           }
           return wps;
@@ -9503,9 +9499,9 @@ export class KosWorld {
                   if (rAny.stuckSec > 0.65) {
                     // Anti-stuck smooth detour: step out into open yard space so tenants never stay stuck on a bench/chair/central pond!
                     rAny.stuckSec = 0;
-                    if (this.kolamMewahGroup.visible && pos.y < 1.8 && pos.x > 3.2 && pos.x < 11.6 && pos.z > -1.35 && pos.z < 4.75) {
-                      const escZ = pos.z < 1.65 ? -1.75 : 4.95;
-                      const escX = pos.x < 5.5 ? 3.1 : pos.x > 9.4 ? 11.8 : pos.x;
+                    if (this.kolamMewahGroup.visible && pos.y < 1.8 && pos.x > 3.9 && pos.x < 11.0 && pos.z > -0.7 && pos.z < 4.0) {
+                      const escZ = pos.z < 1.65 ? -1.15 : 4.45;
+                      const escX = pos.x < 5.6 ? 3.75 : pos.x > 9.3 ? 11.15 : pos.x;
                       roam.waypoints.splice(roam.wpIdx, 0, { x: escX, y: 0.0, z: escZ });
                     } else if (pos.y < 1.8 && pos.x < -2.6 && pos.z > 2.6) {
                       roam.waypoints.splice(roam.wpIdx, 0, { x: -2.2, y: 0.0, z: 2.2 });

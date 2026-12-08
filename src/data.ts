@@ -419,14 +419,6 @@ export interface YardDecorCatalogItem {
 
 export const YARD_DECOR_CATALOG: YardDecorCatalogItem[] = [
   {
-    id: 'motor_canopy',
-    name: 'Kanopi Parkiran Motor',
-    price: 550_000,
-    unlockLevel: 2,
-    ratingBonus: 0.3,
-    description: 'Atap baja ringan teduh buat parkiran motor anak kos biar tidak kehujanan (+0,3★).',
-  },
-  {
     id: 'gazebo_taman',
     name: 'Gazebo Nongkrong Taman',
     price: 1_350_000,
