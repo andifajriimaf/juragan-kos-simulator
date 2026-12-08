@@ -4883,40 +4883,32 @@ body.text-scale-besar #phone-screen-body .phone-shop-card-meta,
 body.text-scale-besar #phone-screen-body .bank-tx-sub { font-size: 12.2px !important; line-height: 1.38; }
 body.text-scale-besar #phone-screen-body .wa-bubble-time { font-size: 11.2px; }
 
-/* HP Juragan: teks utama (nama chat, judul kartu) & sekunder ikut menyesuaikan.
-   Angka besar (saldo hero, saldo bank, sel kalender) sengaja TIDAK diubah. */
-body.text-scale-besar #phone-screen-body .wa-chat-name,
-body.text-scale-besar #phone-screen-body .wa-list-name,
+/* HP Juragan: label yang belum tersentuh aturan di atas (tagihan, aksi WA,
+   laporan bank, label aplikasi). Nama chat & saldo besar sudah diatur di atas. */
 body.text-scale-besar #phone-screen-body .bill-room,
 body.text-scale-besar #phone-screen-body .cal-detail-title,
+body.text-scale-besar #phone-screen-body .cal-num,
 body.text-scale-besar #phone-screen-body .wa-action-title { font-size: 13.5px !important; line-height: 1.35; }
 
-body.text-scale-besar #phone-screen-body .wa-chat-sub,
 body.text-scale-besar #phone-screen-body .wa-list-time,
-body.text-scale-besar #phone-screen-body .wa-bubble-time,
 body.text-scale-besar #phone-screen-body .wa-action-sub,
 body.text-scale-besar #phone-screen-body .wa-resolved-pill,
 body.text-scale-besar #phone-screen-body .bill-meta,
-body.text-scale-besar #phone-screen-body .bank-card-lbl,
 body.text-scale-besar #phone-screen-body .bank-report-lbl,
 body.text-scale-besar #phone-screen-body .bank-report-val,
 body.text-scale-besar #phone-screen-body .bank-tx-amt,
-body.text-scale-besar #phone-screen-body .phone-hero-date,
-body.text-scale-besar #phone-screen-body .phone-hero-meta,
 body.text-scale-besar #phone-screen-body .phone-sub-heading,
 body.text-scale-besar #phone-screen-body .phone-app-label,
 body.text-scale-besar #phone-screen-body .shop-bal-pill,
 body.text-scale-besar #phone-screen-body .phone-empty { font-size: 12.2px !important; line-height: 1.38; }
 
-body.text-scale-kecil #phone-screen-body .wa-chat-name,
-body.text-scale-kecil #phone-screen-body .wa-list-name,
 body.text-scale-kecil #phone-screen-body .bill-room,
 body.text-scale-kecil #phone-screen-body .cal-detail-title,
+body.text-scale-kecil #phone-screen-body .cal-num,
 body.text-scale-kecil #phone-screen-body .wa-action-title { font-size: 11px !important; }
 
 body.text-scale-kecil #phone-screen-body .wa-chat-sub,
 body.text-scale-kecil #phone-screen-body .wa-list-time,
-body.text-scale-kecil #phone-screen-body .wa-bubble-time,
 body.text-scale-kecil #phone-screen-body .wa-action-sub,
 body.text-scale-kecil #phone-screen-body .wa-resolved-pill,
 body.text-scale-kecil #phone-screen-body .bill-meta,
