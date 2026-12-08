@@ -973,6 +973,7 @@ class JuraganKosGame {
         wateredAfternoon: false,
         codDelivered: false,
         coffeeSoldCount: 0,
+        coffeeTenantIds: [],
         galonRefilled: false,
         comboCount: 0,
         bonusClaimed: false,
@@ -4605,30 +4606,40 @@ class JuraganKosGame {
     }
 
     const choresToday = this.ensureDailyChores();
-    if (choresToday.coffeeSoldCount < 3) {
-      const coffeePay = this.scaleRewardByLevel(4_000);
+    const coffeeTenantIds = (choresToday.coffeeTenantIds ??= []);
+    const coffeeKey = `${room.id}:${t.name}`;
+    if (choresToday.coffeeSoldCount < 3 && !coffeeTenantIds.includes(coffeeKey)) {
+      const coffeeCost = 5_000;
       choices.push({
-        label: `Tawarkan Kopi Panas / Mie Instan ke ${t.name} (+${formatRupiah(coffeePay)})`,
-        sublabel: `Sampingan harian (${choresToday.coffeeSoldCount}/3 hari ini) · +4% kepuasan`,
-        tone: 'success',
+        label: `Tawarkan / Traktir Kopi Panas ke ${t.name} (−${formatRupiah(coffeeCost)})`,
+        sublabel: `Traktir 1×/penghuni (${choresToday.coffeeSoldCount}/3 hari ini) · +8% kepuasan & +0,08★ rating`,
+        tone: 'primary',
         onSelect: () => {
+          if (this.state.money < coffeeCost) {
+            this.toast(`Uang kurang! Butuh ${formatRupiah(coffeeCost)} untuk traktir kopi.`, 'warn');
+            return;
+          }
           this.closeModal();
           this.openQuickRepairMinigame(
-            `☕ Seduh Kopi & Mie buat ${t.name}`,
-            `Ketuk 3× untuk menyeduh kopi panas & mie instan buat ${t.name} (untung bersih +${formatRupiah(coffeePay)} & +4% kepuasan)!`,
+            `☕ Seduh Kopi Panas buat ${t.name}`,
+            `Ketuk 3× untuk menyeduh kopi panas & traktir ${t.name} (biaya −${formatRupiah(coffeeCost)} → +8% kepuasan & +0,08★ rating)!`,
             () => {
+              if (this.state.money < coffeeCost) {
+                this.toast(`Uang kurang! Butuh ${formatRupiah(coffeeCost)} untuk traktir kopi.`, 'warn');
+                return;
+              }
               choresToday.coffeeSoldCount += 1;
-              this.state.money += coffeePay;
-              this.state.totalEarned += coffeePay;
-              this.logBankTx(`Jual Kopi & Mie ke ${t.name}`, coffeePay, 'usaha');
-              this.adjustTenantSatisfaction(t, 4);
-              this.clampRating(0.03, 'satisfaction');
+              if (!coffeeTenantIds.includes(coffeeKey)) coffeeTenantIds.push(coffeeKey);
+              this.state.money -= coffeeCost;
+              this.logBankTx(`Traktir Kopi ke ${t.name}`, -coffeeCost, 'lainnya');
+              this.adjustTenantSatisfaction(t, 8);
+              this.clampRating(0.08, 'satisfaction');
               this.recordDailyActivity();
-              sfx.playCash();
+              sfx.playBell();
               this.world.playPlayerGesture('celebrate', 0.9);
               this.world.setPlayerHandProp('coffee', 1.8);
-              this.world.spawnRoomFeedback(roomIndex, 'cash');
-              this.toast(`${t.name} senang banget! Untung bersih +${formatRupiah(coffeePay)} & kepuasan +4%.`);
+              this.world.spawnRoomFeedback(roomIndex, 'heart');
+              this.toast(`${t.name} senang banget ditraktir kopi! −${formatRupiah(coffeeCost)}, kepuasan +8% & rating naik.`);
               this.syncAndSave();
             }
           );
@@ -8922,7 +8933,7 @@ class JuraganKosGame {
       (ensureStoryProgress(this.state).dailyActivityCount ?? 0) < 1
     ) {
       nextObjText =
-        'Panduan Aktivitas Harian: sapu halaman dekat pilar teras kiri atau tawarkan kopi saat ngobrol anak kos (+Rp 15–20 rb)!';
+        'Panduan Aktivitas Harian: sapu halaman dekat pilar teras kiri atau traktir kopi saat ngobrol anak kos (+Rating & Kepuasan)!';
     } else if (this.state.timeOfDay >= 21.5) {
       nextObjText = 'Sudah malam — ketuk tombol Tidur di kanan bawah untuk istirahat, ganti hari, & pulihkan Energi 100%!';
     } else if (activeChap) {
