@@ -6923,26 +6923,28 @@ class JuraganKosGame {
         }
       }
     } else {
-      // Laundry closed (18:00 - 08:00): ALL remaining customers go home ("Yah tutup, besok lagi deh") & reset leftover machines
-      if (laundry.customers.length > 0 || laundry.held || this.laundryStaffJob.phase !== 'idle') {
-        laundry.customers = [];
-        laundry.held = null;
-        this.laundryStaffJob.phase = 'idle';
-        this.laundryStaffJob.customerId = null;
-        laundry.machines.forEach((m) => {
-          if (m.status !== 'idle') {
-            m.status = 'idle';
-            m.progress = 0;
-            m.customerId = null;
-            m.customerName = '';
-            m.clothesCount = 0;
-          }
-        });
+      // Laundry closed for NEW orders (18:00 - 08:00): send home only unserved waiting customers,
+      // NEVER wipe clothes that are already being washed/dried/held so Juragan can finish active orders!
+      const activeCustomerIds = new Set<string>();
+      laundry.machines.forEach((m) => {
+        if (m.status !== 'idle' && m.customerId) activeCustomerIds.add(m.customerId);
+      });
+      if (laundry.held?.customerId) activeCustomerIds.add(laundry.held.customerId);
+      if (this.laundryStaffJob.phase !== 'idle' && this.laundryStaffJob.customerId) {
+        activeCustomerIds.add(this.laundryStaffJob.customerId);
+      }
+      const beforeCount = laundry.customers.length;
+      laundry.customers = laundry.customers.filter((c) => activeCustomerIds.has(c.id));
+      if (laundry.customers.length !== beforeCount) {
         needsSync = true;
       }
       if (this.state.timeOfDay >= LAUNDRY_CLOSE_HOUR && this.laundryNotifiedCloseDay !== this.state.day) {
         this.laundryNotifiedCloseDay = this.state.day;
-        this.toast('Laundry tutup (18:00) — omzet hari ini tercatat di HP → Bank.', 'warn');
+        if (activeCustomerIds.size > 0) {
+          this.toast('Laundry tutup order baru (18:00) — selesaikan cucian yang sedang berjalan ya!', 'warn');
+        } else {
+          this.toast('Laundry tutup (18:00) — omzet hari ini tercatat di HP → Bank.', 'warn');
+        }
       }
     }
 
