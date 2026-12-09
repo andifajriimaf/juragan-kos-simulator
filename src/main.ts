@@ -527,6 +527,7 @@ class JuraganKosGame {
         sfx.playCash();
         this.toast('Lahan Kos Melati resmi diakuisisi! Kamu sekarang penguasa properti RT 04!');
         this.syncAndSave();
+        this.phone.refresh(this.state);
         this.maybeShowBab6Ending();
       },
       onTakeLoan: (kind) => {
