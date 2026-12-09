@@ -169,6 +169,8 @@ export class KosWorld {
   private elevatorGroup = new THREE.Group();
   private elevatorCabinGroup: THREE.Group | null = null;
   private elevatorTargetY = 0;
+  private elevatorDoorHoldTimer = 0;
+  private elevatorDoors: { floor: 1 | 2; baseY: number; doorL: THREE.Mesh; doorR: THREE.Mesh; open: number }[] = [];
   private constructionAnim: {
     kind: 'lantai_2' | 'lahan_baru' | 'blok_b_lantai_2';
     elapsed: number;
@@ -6724,6 +6726,7 @@ export class KosWorld {
 
   public setElevatorTargetFloor(floor: 1 | 2) {
     this.elevatorTargetY = floor === 2 ? FLOOR2_Y : 0;
+    this.elevatorDoorHoldTimer = 1.9;
   }
 
   private buildLuxuryElevator(floor2Y: number) {
@@ -6788,6 +6791,7 @@ export class KosWorld {
       this.addBox(1.56, 0.06, 0.18, 0, f.baseY + 2.34, 0.82, goldMat, g);
       const doorL = this.addBox(0.68, 2.16, 0.07, -0.36, f.baseY + 1.24, 0.81, doorMat, g);
       const doorR = this.addBox(0.68, 2.16, 0.07, 0.36, f.baseY + 1.24, 0.81, doorMat, g);
+      this.elevatorDoors.push({ floor: f.floor, baseY: f.baseY, doorL, doorR, open: 0 });
       const panel = this.addBox(0.2, 0.38, 0.08, 0.84, f.baseY + 1.28, 0.88, frameMat, g);
       this.addBox(0.08, 0.08, 0.04, 0.84, f.baseY + 1.35, 0.93, ledWarm, g, false, false);
       this.addBox(0.08, 0.08, 0.04, 0.84, f.baseY + 1.21, 0.93, ledWarm, g, false, false);
@@ -9252,13 +9256,53 @@ export class KosWorld {
   ) {
     this.refreshActorPositions();
     this.resolvePlayerActorCollisions(playerPos);
-    // Smoothly glide luxury elevator cabin between Floor 1 & Floor 2
+    // Smoothly glide luxury elevator cabin between Floor 1 & Floor 2 + slide doors open when Juragan or tenants use it
     if (this.elevatorCabinGroup && this.elevatorGroup.visible) {
       const diffY = this.elevatorTargetY - this.elevatorCabinGroup.position.y;
       if (Math.abs(diffY) > 0.005) {
         this.elevatorCabinGroup.position.y += diffY * Math.min(1, dt * 6.5);
       } else {
         this.elevatorCabinGroup.position.y = this.elevatorTargetY;
+      }
+      if (this.elevatorDoorHoldTimer > 0) {
+        this.elevatorDoorHoldTimer = Math.max(0, this.elevatorDoorHoldTimer - dt);
+      }
+      const cabinY = this.elevatorCabinGroup.position.y;
+      const cabinMoving = Math.abs(this.elevatorTargetY - cabinY) > 0.14;
+      for (const ed of this.elevatorDoors) {
+        const cabinAtFloor = !cabinMoving && Math.abs(cabinY - ed.baseY) < 0.16;
+        let wantOpen = false;
+        if (cabinAtFloor) {
+          if (this.elevatorDoorHoldTimer > 0 && Math.abs(this.elevatorTargetY - ed.baseY) < 0.2) {
+            wantOpen = true;
+          } else if (
+            Math.abs(playerPos.x - 7.25) < 1.35 &&
+            playerPos.z < -2.35 &&
+            playerPos.z > -4.35 &&
+            Math.abs(playerPos.y - ed.baseY) < 0.8
+          ) {
+            wantOpen = true;
+          } else {
+            for (const rv of this.rooms) {
+              const tPos = rv.tenantRig?.group.position;
+              if (
+                tPos &&
+                rv.tenantRig?.group.parent === this.scene &&
+                Math.abs(tPos.x - 7.25) < 1.25 &&
+                tPos.z < -2.2 &&
+                tPos.z > -4.55 &&
+                Math.abs(tPos.y - ed.baseY) < 0.65
+              ) {
+                wantOpen = true;
+                break;
+              }
+            }
+          }
+        }
+        const targetOpen = wantOpen ? 1 : 0;
+        ed.open += (targetOpen - ed.open) * Math.min(1, dt * 5.5);
+        ed.doorL.position.x = -0.36 - ed.open * 0.44;
+        ed.doorR.position.x = 0.36 + ed.open * 0.44;
       }
     }
     // Animate temporary 3D hand prop (broom, watering can, coffee mug)

@@ -1,7 +1,7 @@
 // Logika rollover harian yang murni: tagihan tanggal 1, gaji staf, bunga pinjaman,
 // dan bonus streak kos ramah. Dipisah dari main.ts supaya bisa diuji tanpa DOM/THREE.
 
-import { BILLING_CYCLE_DAYS, computeMonthlyBills, loanMonthlyInterest, type MonthlyBillBreakdown } from '../economyConfig.ts';
+import { BILLING_CYCLE_DAYS, computeMinInstallment, computeMonthlyBills, loanMonthlyInterest, type MonthlyBillBreakdown } from '../economyConfig.ts';
 
 /** Hari bunga pinjaman bulanan (hari 31, 61, 91, ... = awal bulan ke-2 dst). */
 export function isLoanInterestDay(day: number): boolean {
@@ -27,6 +27,8 @@ export interface MonthlySettlementInput {
   unpaidStaffSalary?: number;
   loanBalance: number;
   loanRate: number;
+  /** Potong otomatis cicilan minimal tiap bulan (hari 31, 61, ...) jika saldo cukup. */
+  loanAutoDebit?: boolean;
   /** Pengali tagihan dari preset kesulitan (default 1). */
   billMultiplier?: number;
 }
@@ -44,6 +46,10 @@ export interface MonthlySettlementResult {
   staffPaid: boolean;
   /** Saldo tidak cukup membayar gaji → staf mogok. */
   staffStrike: boolean;
+  /** Nominal cicilan pinjaman yang berhasil dipotong lewat auto-debit (0 jika tidak). */
+  loanAutoDebitPaid: number;
+  /** True bila auto-debit aktif di hari bunga tapi saldo tidak cukup untuk cicilan minimal. */
+  loanAutoDebitFailed: boolean;
   interest: number;
   loanBalance: number;
 }
@@ -57,6 +63,8 @@ const EMPTY: MonthlySettlementResult = {
   unpaidStaffSalary: 0,
   staffPaid: false,
   staffStrike: false,
+  loanAutoDebitPaid: 0,
+  loanAutoDebitFailed: false,
   interest: 0,
   loanBalance: 0,
 };
@@ -103,13 +111,27 @@ export function settleMonthlyCharges(input: MonthlySettlementInput): MonthlySett
   const unpaidStaffSalary = staffPaid ? 0 : totalStaffDue;
 
   let loanBalance = input.loanBalance;
+  let loanAutoDebitPaid = 0;
+  let loanAutoDebitFailed = false;
   let interest = 0;
   // Bunga pinjaman tetap ditagih sebulan sekali (hari 31, 61, ...), walau tagihan
   // rutin jalan tiap 10 hari, supaya label "10%/bln" dan "20%/bln" tetap benar.
   if (loanBalance > 0 && isLoanInterestDay(input.day)) {
-    const applied = loanMonthlyInterest(loanBalance, input.loanRate);
-    interest = applied.interest;
-    loanBalance = applied.newBalance;
+    if (input.loanAutoDebit) {
+      const minPay = computeMinInstallment(loanBalance);
+      if (money >= minPay) {
+        money -= minPay;
+        loanBalance = Math.max(0, loanBalance - minPay);
+        loanAutoDebitPaid = minPay;
+      } else {
+        loanAutoDebitFailed = true;
+      }
+    }
+    if (loanBalance > 0) {
+      const applied = loanMonthlyInterest(loanBalance, input.loanRate);
+      interest = applied.interest;
+      loanBalance = applied.newBalance;
+    }
   }
 
   return {
@@ -121,6 +143,8 @@ export function settleMonthlyCharges(input: MonthlySettlementInput): MonthlySett
     unpaidStaffSalary,
     staffPaid,
     staffStrike,
+    loanAutoDebitPaid,
+    loanAutoDebitFailed,
     interest,
     loanBalance,
   };

@@ -208,15 +208,24 @@ export class NpcDialogueUI {
     this.textEl.textContent = this.fullText;
   }
 
+  private clearPortraitRig() {
+    if (this.activeRig) {
+      this.scene.remove(this.activeRig.group);
+      this.activeRig = null;
+      if (this.renderer) {
+        this.renderer.render(this.scene, this.camera);
+      }
+    }
+  }
+
   private loadPortrait(opts: QuaterniusCharOptions) {
     const seq = ++this.loadSeq;
+    this.clearPortraitRig();
     quaterniusChars
       .createAsync(opts)
       .then((rig) => {
         if (seq !== this.loadSeq) return;
-        if (this.activeRig) {
-          this.scene.remove(this.activeRig.group);
-        }
+        this.clearPortraitRig();
         rig.group.position.set(0, 0, 0);
         // Angle slightly toward the dialogue box (3/4 bust portrait like RPG/VN games!)
         rig.group.rotation.y = 0.28;

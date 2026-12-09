@@ -141,6 +141,41 @@ test('bunga pinjaman hanya ditagih sekali per bulan, bukan tiap siklus 10 hari',
   assert.equal(monthly.loanBalance, 1_100_000);
 });
 
+test('auto-debit pinjaman memotong cicilan minimal sebelum bunga jika saldo cukup, dan memberi tanda gagal jika kurang', () => {
+  const paid = settleMonthlyCharges({
+    day: 31,
+    money: 5_000_000,
+    occupiedRooms: 2,
+    acRooms: 0,
+    fanOrTvRooms: 0,
+    staffDue: 0,
+    loanBalance: 1_000_000,
+    loanRate: 0.1,
+    loanAutoDebit: true,
+  });
+  assert.equal(paid.loanAutoDebitPaid, 100_000);
+  assert.equal(paid.loanAutoDebitFailed, false);
+  // Bunga 10% dihitung dari sisa 900.000 = 90.000 → 990.000
+  assert.equal(paid.interest, 90_000);
+  assert.equal(paid.loanBalance, 990_000);
+
+  const failed = settleMonthlyCharges({
+    day: 31,
+    money: 200_000,
+    occupiedRooms: 2,
+    acRooms: 0,
+    fanOrTvRooms: 0,
+    staffDue: 0,
+    loanBalance: 1_000_000,
+    loanRate: 0.1,
+    loanAutoDebit: true,
+  });
+  assert.equal(failed.loanAutoDebitPaid, 0);
+  assert.equal(failed.loanAutoDebitFailed, true);
+  assert.equal(failed.interest, 100_000);
+  assert.equal(failed.loanBalance, 1_100_000);
+});
+
 test('pengali tagihan dari preset kesulitan ikut dihitung', () => {
   const base = settleMonthlyCharges({
     day: 31,

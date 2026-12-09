@@ -167,6 +167,7 @@ export interface TenantData {
   missedPayments: number;
   agreedRent: number;
   nextBillDay?: number; // Hari jatuh tempo tagihan sewa berikutnya (tiap BILLING_CYCLE_DAYS = 10 hari)
+  lastScheduleReminderBillDay?: number; // Siklus jatuh tempo terakhir yang sudah dikirimi pengingat jadwal WA
   matchScore: number; // number of wishes matched on move-in
   activity?: TenantActivity;
   complaint?: TenantComplaint | null;
@@ -366,6 +367,7 @@ export interface DebtAndRiskState {
   loanBalance: number;
   loanSource?: 'none' | 'bank' | 'rentenir' | 'kur';
   loanInterestRate?: number;
+  loanAutoDebit?: boolean; // Auto-debit cicilan minimal tiap 30 hari jika saldo cukup
   criticalDebtStartDay?: number | null; // Masa kritis 14 hari misi "Lunasi Utang"
   powerCutUntilDay?: number; // Listrik diputus 1 hari saat saldo minus
   staffStrikeUntilDay?: number; // Staf mogok saat gaji gagal dibayar / saldo minus
@@ -418,6 +420,7 @@ export interface GameState {
     itemLabel: string;
     cost: number;
     tip: number;
+    paidUpfront?: boolean;
     pickedUp: boolean;
     placedAtDoor?: boolean;
     notifiedViaWa?: boolean;
@@ -445,6 +448,7 @@ export interface GameState {
     helpedStreetNpcIds?: string[];
     promotedStreetNpcIds?: string[];
     streetDealUsed?: boolean;
+    ojolArrivedToday?: number;
     emergencyDailyRentUsed?: boolean;
     emergencyAdvanceRentUsed?: boolean;
     comboCount?: number;

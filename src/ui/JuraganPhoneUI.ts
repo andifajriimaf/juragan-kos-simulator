@@ -179,6 +179,7 @@ export interface PhoneCallbacks {
   onBuyKosMelati: () => void;
   onTakeLoan: (kind: 'bank' | 'rentenir' | 'kur') => void;
   onRepayLoan: (amount?: number) => void;
+  onToggleLoanAutoDebit?: () => void;
   onBuySupplies: (kind: 'laundry' | 'warung') => void;
   onEmergencySellFurniture: () => void;
   onEmergencyDailyRent: () => void;
@@ -818,7 +819,7 @@ export class JuraganPhoneUI {
               <div class="wa-action-card">
                 <div class="wa-action-title">Permintaan Upgrade Kamar ${room.id}</div>
                 <div class="wa-action-sub">Buka Toko untuk pasang barang/cat yang diminta (+0,25★ Rating &amp; sewa kamar naik)</div>
-                <button data-wa-action="shop" class="btn-primary">Buka Toko [B]</button>
+                <button data-wa-action="shop" data-wa-room="${latest.roomIndex}" data-wa-kind="${complaint.kind}" class="btn-primary">Buka Toko [B]</button>
               </div>
             `;
         }
@@ -1164,12 +1165,17 @@ export class JuraganPhoneUI {
             : t.rentStatus === 'due'
               ? `<span class="bill-badge due">Jatuh Tempo</span>`
               : `<span class="bill-badge paid">Lunas · ${remain} hr</span>`;
+        const reminderSent = t.rentStatus === 'paid' && t.lastScheduleReminderBillDay === billDay;
+        const reminderTooEarly = t.rentStatus === 'paid' && remain > 2;
+        const reminderDisabled = reminderSent || reminderTooEarly;
         const btnCls =
           t.rentStatus === 'late'
             ? 'bill-remind-btn urgent'
             : t.rentStatus === 'due'
               ? 'bill-remind-btn warn'
-              : 'bill-remind-btn';
+              : reminderDisabled
+                ? 'bill-remind-btn sent'
+                : 'bill-remind-btn';
         return `
           <div class="bill-card ${t.rentStatus}">
             <div class="bill-card-top">
@@ -1179,13 +1185,17 @@ export class JuraganPhoneUI {
               </div>
               ${statusBadge}
             </div>
-            <button class="${btnCls}" data-remind="${roomIdx}">
+            <button class="${btnCls}" data-remind="${roomIdx}"${reminderDisabled ? ' disabled' : ''}>
               ${
                 t.rentStatus === 'late'
                   ? '🔔 Tagih Tunggakan via WA'
                   : t.rentStatus === 'due'
                     ? '💳 Tagih Sewa via WA'
-                    : '📅 Kirim Pengingat Jadwal'
+                    : reminderSent
+                      ? '✓ Pengingat Terkirim'
+                      : reminderTooEarly
+                        ? '📅 Pengingat aktif H-2'
+                        : '📅 Kirim Pengingat Jadwal'
               }
             </button>
           </div>
@@ -1289,7 +1299,15 @@ export class JuraganPhoneUI {
                   const quarter = Math.min(loanBal, Math.max(minCicil, Math.round((loanBal * 0.25) / 10_000) * 10_000));
                   const half = Math.min(loanBal, Math.max(minCicil, Math.round((loanBal * 0.5) / 10_000) * 10_000));
                   const defaultCicil = Math.min(loanBal, Math.max(minCicil, Math.min(Math.max(0, st.money), quarter)));
+                  const autoDebitOn = Boolean(risk?.loanAutoDebit);
                   return `
+                    <div style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:9px;background:${autoDebitOn ? '#f0fdf4' : '#f8fafc'};border:1px solid ${autoDebitOn ? '#86efac' : '#cbd5e1'};margin-bottom:4px;">
+                      <div style="font-size:11px;line-height:1.35;color:#1e293b;">
+                        <b>Auto-Debit Bulanan:</b> <span style="color:${autoDebitOn ? '#15803d' : '#64748b'};font-weight:800;">${autoDebitOn ? 'AKTIF' : 'NONAKTIF'}</span><br/>
+                        <span style="color:#64748b;font-size:10px;">Potong otomatis min. ${formatRp(minCicil)} tiap 30 hari jika saldo cukup</span>
+                      </div>
+                      <button type="button" id="phone-toggle-loan-autodebit" class="phone-shop-btn ${autoDebitOn ? 'buy' : ''}" style="white-space:nowrap;width:auto;padding:5px 10px;font-size:11px;${autoDebitOn ? 'background:#16a34a;' : 'background:#e2e8f0;color:#334155;'}">${autoDebitOn ? 'ON' : 'OFF'}</button>
+                    </div>
                     <button id="phone-repay-full" class="phone-shop-btn buy" style="flex:1;background:linear-gradient(135deg,#16a34a,#15803d);">Lunasin (${formatRp(loanBal)})</button>
                     <button id="phone-toggle-installment" class="phone-shop-btn" style="flex:1;background:${this.showInstallmentForm ? '#0f172a' : '#ea580c'};color:#fff;">${this.showInstallmentForm ? 'Tutup Cicilan' : 'Nyicil Utang'}</button>
                     ${
@@ -1318,7 +1336,7 @@ export class JuraganPhoneUI {
               : tier.loanAllowed
               ? `${
                   !st.upgrades.lantai_2 && occRooms.length >= 3
-                    ? `<button id="phone-loan-kur" class="phone-shop-btn buy" style="flex:1;background:linear-gradient(135deg,#15803d,#16a34a);">🏗️ KUR Lantai 2 +Rp 1.500.000 (5%/bln)</button>`
+                    ? `<button id="phone-loan-kur" class="phone-shop-btn buy" style="flex:1;background:linear-gradient(135deg,#15803d,#16a34a);">🏗️ KUR Lantai 2 +Rp 2.500.000 (5%/bln)</button>`
                     : ''
                 }<button id="phone-loan-bank" class="phone-shop-btn buy" style="flex:1;">Pinjam Bank +${formatRp(ECONOMY_CONFIG.debt.bankLoanAmount)} (10%/bln)</button>`
               : `<button id="phone-loan-shark" class="phone-shop-btn buy" style="flex:1;background:#b91c1c;">Bank Menolak! Pinjam Rentenir +${formatRp(ECONOMY_CONFIG.debt.sharkLoanAmount)} (20%/bln)</button>`
@@ -1435,14 +1453,35 @@ export class JuraganPhoneUI {
     const activeRoom = st.rooms[this.shopRoomIdx];
     const ownedCount = (id: FurnitureType) => st.inventory[id] ?? 0;
 
+    const activeReq = activeRoom.tenant?.complaint;
+    const requestedPaint =
+      activeReq && !activeReq.resolved && activeReq.kind === 'paint' && activeRoom.wallPaint !== activeReq.targetPaint
+        ? activeReq.targetPaint
+        : null;
+    const requestedAc = Boolean(
+      activeReq && !activeReq.resolved && activeReq.kind === 'ac' && !activeRoom.furniture.ac
+    );
+    const requestedWifiRoom = !st.upgrades.wifi_pro
+      ? st.rooms.find(
+          (r) => r.tenant?.complaint && !r.tenant.complaint.resolved && r.tenant.complaint.kind === 'wifi_pro'
+        )
+      : undefined;
+
     const roomPills = st.rooms
-      .map(
-        (r, i) => `
-          <button class="phone-room-pill ${i === this.shopRoomIdx ? 'active' : ''}" data-shop-room="${i}">
-            <span class="room-pill-dot ${r.tenant ? 'occ' : 'empty'}"></span>K.${r.id}
+      .map((r, i) => {
+        const c = r.tenant?.complaint;
+        const hasReq = Boolean(
+          c &&
+            !c.resolved &&
+            ((c.kind === 'paint' && r.wallPaint !== c.targetPaint) ||
+              (c.kind === 'ac' && !r.furniture.ac))
+        );
+        return `
+          <button class="phone-room-pill ${i === this.shopRoomIdx ? 'active' : ''}${hasReq ? ' has-req' : ''}" data-shop-room="${i}">
+            <span class="room-pill-dot ${r.tenant ? 'occ' : 'empty'}"></span>K.${r.id}${hasReq ? ' ★' : ''}
           </button>
-        `
-      )
+        `;
+      })
       .join('');
 
     const tabs: { id: ShopCategoryTab; label: string }[] = [
@@ -1500,12 +1539,13 @@ export class JuraganPhoneUI {
               } else {
                 btnHtml = `<button class="phone-shop-btn ${canBuy ? 'buy' : 'locked'} shop-row-cta" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>${formatRp(item.price)}</button>`;
               }
+              const isReqItem = item.id === 'ac' && requestedAc;
               return `
-                <div class="phone-shop-row ${installed ? 'installed' : ''}">
+                <div class="phone-shop-row ${installed ? 'installed' : ''}${isReqItem ? ' shop-requested' : ''}">
                   <span class="phone-shop-card-ico" aria-hidden="true">${furnIcons[item.id] || '📦'}</span>
                   <div class="phone-shop-row-info">
-                    <div class="phone-shop-card-name">${item.name}</div>
-                    <span class="phone-shop-card-meta">+${formatRp(item.rentBonus * 4)}/bln</span>
+                    <div class="phone-shop-card-name">${item.name}${isReqItem ? ` <span class="shop-req-badge">Diminta K.${activeRoom.id}</span>` : ''}</div>
+                    <span class="phone-shop-card-meta">+${formatRp(item.rentBonus * 4)}/10 hari</span>
                   </div>
                   ${btnHtml}
                 </div>
@@ -1524,13 +1564,15 @@ export class JuraganPhoneUI {
     } else if (this.shopCategory === 'dekor_cat') {
       const paintHtml = WALL_PAINT_CATALOG.map((p) => {
         const isCurrent = activeRoom.wallPaint === p.id;
+        const isReqPaint = p.id === requestedPaint;
         const canBuy = !isCurrent && st.money >= p.price;
         return `
-          <button class="phone-paint-chip ${isCurrent ? 'active' : ''}" data-shop-paint="${p.id}" ${isCurrent || !canBuy ? 'disabled' : ''}>
+          <button class="phone-paint-chip ${isCurrent ? 'active' : ''}${isReqPaint ? ' shop-requested' : ''}" data-shop-paint="${p.id}" ${isCurrent || !canBuy ? 'disabled' : ''}>
             <span class="phone-paint-dot" style="background:${p.cssHex};"></span>
             <span class="phone-paint-info">
               <b>${p.name}</b>
               <small>${isCurrent ? 'Aktif' : p.price === 0 ? 'Gratis' : formatRp(p.price)}</small>
+              ${isReqPaint ? `<span class="shop-req-badge">Diminta K.${activeRoom.id}</span>` : ''}
             </span>
           </button>
         `;
@@ -1585,14 +1627,17 @@ export class JuraganPhoneUI {
             : needsBlockBPre
               ? 'Butuh Lt.2 & Blok B'
               : formatRp(upg.price);
+        const isReqUpg = upg.id === 'wifi_pro' && Boolean(requestedWifiRoom);
+        const showLoanHint = upg.id === 'lantai_2' && !bought && !lockedByPre && !canBuy;
         return `
-          <div class="phone-shop-card ${bought ? 'installed' : ''}">
+          <div class="phone-shop-card ${bought ? 'installed' : ''}${isReqUpg ? ' shop-requested' : ''}">
             <span class="phone-renov-tag tag-${cat}">${upgBadgeLabel(cat)}</span>
-            <div class="phone-shop-card-name">${upg.name}</div>
+            <div class="phone-shop-card-name">${upg.name}${isReqUpg && requestedWifiRoom ? ` <span class="shop-req-badge">Diminta K.${requestedWifiRoom.id}</span>` : ''}</div>
             <div class="phone-shop-card-meta">+${upg.ratingBonus.toFixed(2)} Rating</div>
             <button class="phone-shop-btn ${bought ? 'done' : canBuy ? 'buy' : 'locked'}" data-shop-upg="${upg.id}" ${canBuy ? '' : 'disabled'}>
               ${btnText}
             </button>
+            ${showLoanHint ? `<button type="button" class="phone-shop-btn" data-open-bank-loan="1" style="margin-top:4px;background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd;font-size:10.5px;">🏦 Uang kurang? Pinjam di Bank</button>` : ''}
           </div>
         `;
       }).join('');
@@ -1889,11 +1934,26 @@ export class JuraganPhoneUI {
         case 'claim':
           this.cb.onClaimWishReward(roomIdx);
           break;
-        case 'shop':
+        case 'shop': {
           click();
-          this.close();
-          this.cb.onOpenShop();
+          const kind = waAction.dataset.waKind;
+          this.shopRoomIdx = roomIdx;
+          if (kind === 'paint') {
+            this.shopCategory = 'dekor_cat';
+          } else if (kind === 'ac') {
+            this.shopCategory = 'furnitur';
+          } else if (kind === 'wifi_pro') {
+            this.shopCategory = 'renovasi';
+            this.renovasiFilter = 'fasilitas';
+          }
+          this.activeTab = 'shop';
+          this.render();
+          requestAnimationFrame(() => {
+            const hl = this.screenEl.querySelector('.shop-requested');
+            if (hl) hl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
           break;
+        }
       }
       return;
     }
@@ -1985,6 +2045,13 @@ export class JuraganPhoneUI {
       this.render();
       return;
     }
+    if (pick('[data-open-bank-loan]')) {
+      click();
+      this.activeTab = 'bank';
+      this.bankTab = 'pinjaman';
+      this.render();
+      return;
+    }
     if (pick('#phone-toggle-promo')) {
       click();
       this.cb.onTogglePromo();
@@ -2008,6 +2075,12 @@ export class JuraganPhoneUI {
     if (pick('#phone-loan-shark')) {
       click();
       this.cb.onTakeLoan('rentenir');
+      return;
+    }
+    if (pick('#phone-toggle-loan-autodebit')) {
+      click();
+      this.cb.onToggleLoanAutoDebit?.();
+      this.render();
       return;
     }
     if (pick('#phone-repay-full')) {
