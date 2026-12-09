@@ -12,6 +12,7 @@ export interface SettingsSaveSlotInfo {
   day: number;
   rating: number;
   savedAt: number;
+  note?: string;
 }
 
 export interface SettingsContentInput {
@@ -184,9 +185,10 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
                 const label = slot
                   ? `${slot.kosName} · Hari ${slot.day} · ★${slot.rating.toFixed(2)}`
                   : 'Kosong';
+                const title = slot?.note ? `Slot ${i} — ${slot.note}` : `Slot ${i}`;
                 return `<div class="setting-slot-row">
                   <div class="setting-slot-info">
-                    <span class="setting-slot-title">Slot ${i}</span>
+                    <span class="setting-slot-title">${escapeHtml(title)}</span>
                     <span class="setting-slot-meta">${escapeHtml(label)}</span>
                   </div>
                   <div class="setting-slot-actions">
