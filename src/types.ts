@@ -367,6 +367,7 @@ export interface DebtAndRiskState {
   loanBalance: number;
   loanSource?: 'none' | 'bank' | 'rentenir' | 'kur';
   loanInterestRate?: number;
+  loanAutoDebit?: boolean; // Auto-debit cicilan minimal tiap 30 hari jika saldo cukup
   criticalDebtStartDay?: number | null; // Masa kritis 14 hari misi "Lunasi Utang"
   powerCutUntilDay?: number; // Listrik diputus 1 hari saat saldo minus
   staffStrikeUntilDay?: number; // Staf mogok saat gaji gagal dibayar / saldo minus

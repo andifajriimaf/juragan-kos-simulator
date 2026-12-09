@@ -179,6 +179,7 @@ export interface PhoneCallbacks {
   onBuyKosMelati: () => void;
   onTakeLoan: (kind: 'bank' | 'rentenir' | 'kur') => void;
   onRepayLoan: (amount?: number) => void;
+  onToggleLoanAutoDebit?: () => void;
   onBuySupplies: (kind: 'laundry' | 'warung') => void;
   onEmergencySellFurniture: () => void;
   onEmergencyDailyRent: () => void;
@@ -1298,7 +1299,15 @@ export class JuraganPhoneUI {
                   const quarter = Math.min(loanBal, Math.max(minCicil, Math.round((loanBal * 0.25) / 10_000) * 10_000));
                   const half = Math.min(loanBal, Math.max(minCicil, Math.round((loanBal * 0.5) / 10_000) * 10_000));
                   const defaultCicil = Math.min(loanBal, Math.max(minCicil, Math.min(Math.max(0, st.money), quarter)));
+                  const autoDebitOn = Boolean(risk?.loanAutoDebit);
                   return `
+                    <div style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:9px;background:${autoDebitOn ? '#f0fdf4' : '#f8fafc'};border:1px solid ${autoDebitOn ? '#86efac' : '#cbd5e1'};margin-bottom:4px;">
+                      <div style="font-size:11px;line-height:1.35;color:#1e293b;">
+                        <b>Auto-Debit Bulanan:</b> <span style="color:${autoDebitOn ? '#15803d' : '#64748b'};font-weight:800;">${autoDebitOn ? 'AKTIF' : 'NONAKTIF'}</span><br/>
+                        <span style="color:#64748b;font-size:10px;">Potong otomatis min. ${formatRp(minCicil)} tiap 30 hari jika saldo cukup</span>
+                      </div>
+                      <button type="button" id="phone-toggle-loan-autodebit" class="phone-shop-btn ${autoDebitOn ? 'buy' : ''}" style="white-space:nowrap;width:auto;padding:5px 10px;font-size:11px;${autoDebitOn ? 'background:#16a34a;' : 'background:#e2e8f0;color:#334155;'}">${autoDebitOn ? 'ON' : 'OFF'}</button>
+                    </div>
                     <button id="phone-repay-full" class="phone-shop-btn buy" style="flex:1;background:linear-gradient(135deg,#16a34a,#15803d);">Lunasin (${formatRp(loanBal)})</button>
                     <button id="phone-toggle-installment" class="phone-shop-btn" style="flex:1;background:${this.showInstallmentForm ? '#0f172a' : '#ea580c'};color:#fff;">${this.showInstallmentForm ? 'Tutup Cicilan' : 'Nyicil Utang'}</button>
                     ${
@@ -2066,6 +2075,12 @@ export class JuraganPhoneUI {
     if (pick('#phone-loan-shark')) {
       click();
       this.cb.onTakeLoan('rentenir');
+      return;
+    }
+    if (pick('#phone-toggle-loan-autodebit')) {
+      click();
+      this.cb.onToggleLoanAutoDebit?.();
+      this.render();
       return;
     }
     if (pick('#phone-repay-full')) {

@@ -575,6 +575,16 @@ class JuraganKosGame {
         );
         this.syncAndSave();
       },
+      onToggleLoanAutoDebit: () => {
+        const risk = this.ensureRisk();
+        risk.loanAutoDebit = !risk.loanAutoDebit;
+        this.toast(
+          risk.loanAutoDebit
+            ? '🏦 Auto-Debit Cicilan Bulanan AKTIF — cicilan minimal otomatis terpotong tiap 30 hari jika saldo cukup.'
+            : '🏦 Auto-Debit Cicilan Bulanan dimatikan (kembali bayar manual di m-Banking).'
+        );
+        this.syncAndSave();
+      },
       onRepayLoan: (amount?: number) => {
         const risk = this.ensureRisk();
         if (risk.loanBalance <= 0) return;
@@ -8725,6 +8735,7 @@ class JuraganKosGame {
         unpaidStaffSalary: unpaidCarry,
         loanBalance: risk.loanBalance,
         loanRate: risk.loanInterestRate || ECONOMY_CONFIG.debt.bankMonthlyInterestRate,
+        loanAutoDebit: Boolean(risk.loanAutoDebit),
         billMultiplier: getDifficulty(this.state).billMultiplier * (getCurrentPlayerLevel(this.state) <= 5 ? 0.65 : 1),
       });
       const bill = settle.bills!;
@@ -8763,11 +8774,32 @@ class JuraganKosGame {
         );
       }
 
-      // Bunga pinjaman per siklus (10% Bank / 20% Rentenir)
+      // Auto-debit cicilan + bunga pinjaman bulanan (tiap 30 hari)
+      if (settle.loanAutoDebitPaid > 0) {
+        risk.loanBalance = settle.loanBalance;
+        this.logBankTx('Auto-Debit Cicilan Pinjaman Bulanan', -settle.loanAutoDebitPaid, 'lainnya');
+        if (risk.loanBalance <= 0) {
+          risk.loanBalance = 0;
+          risk.loanSource = 'none';
+          risk.loanInterestRate = 0;
+          risk.criticalDebtStartDay = null;
+          events.push(
+            `🏦 Auto-Debit cicilan terakhir −${formatRupiah(settle.loanAutoDebitPaid)} berhasil — pinjaman LUNAS!`
+          );
+        } else {
+          events.push(
+            `🏦 Auto-Debit cicilan bulanan terpotong −${formatRupiah(settle.loanAutoDebitPaid)} (sisa utang: ${formatRupiah(risk.loanBalance)}).`
+          );
+        }
+      } else if (settle.loanAutoDebitFailed) {
+        events.push(
+          `⚠️ Auto-Debit cicilan gagal karena saldo kurang — segera cicil manual lewat HP → m-Banking → Pinjaman.`
+        );
+      }
       if (settle.interest > 0) {
         risk.loanBalance = settle.loanBalance;
         events.push(
-          `🏦 Bunga pinjaman per siklus (${Math.round((risk.loanInterestRate || ECONOMY_CONFIG.debt.bankMonthlyInterestRate) * 100)}%): utang naik +${formatRupiah(settle.interest)} → Total ${formatRupiah(risk.loanBalance)}.`
+          `🏦 Bunga pinjaman bulanan (${Math.round((risk.loanInterestRate || ECONOMY_CONFIG.debt.bankMonthlyInterestRate) * 100)}%): utang naik +${formatRupiah(settle.interest)} → Total ${formatRupiah(risk.loanBalance)}.`
         );
       }
     }
