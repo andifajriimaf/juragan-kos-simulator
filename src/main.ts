@@ -4960,17 +4960,15 @@ class JuraganKosGame {
     const choresToday = this.ensureDailyChores();
     const coffeeTenantIds = (choresToday.coffeeTenantIds ??= []);
     const coffeeKey = `${room.id}:${t.name}`;
-    const alreadySocializedToday =
-      t.lastSideStoryDay === this.state.day || coffeeTenantIds.includes(coffeeKey);
+    const alreadyCoffeeToday = coffeeTenantIds.includes(coffeeKey);
     const isHangout = t.activity === 'chatting_yard' || t.activity === 'garden_bench';
-    if (!alreadySocializedToday && isHangout && this.hangoutDay !== this.state.day) {
+    if (isHangout && this.hangoutDay !== this.state.day) {
       choices.push({
         label: `Nimbrung nongkrong santai bareng ${t.name} & anak kos`,
         sublabel: 'Gratis · +10⚡ Energi & +0.08★ Rating (1×/hari)',
         tone: 'success',
         onSelect: () => {
           this.hangoutDay = this.state.day;
-          t.lastSideStoryDay = this.state.day;
           this.state.energy = Math.min(100, (this.state.energy ?? 100) + 10);
           this.clampRating(0.08);
           sfx.playCash();
@@ -5052,7 +5050,7 @@ class JuraganKosGame {
       });
     }
 
-    if (!alreadySocializedToday && choresToday.coffeeSoldCount < 3) {
+    if (!alreadyCoffeeToday && choresToday.coffeeSoldCount < 3) {
       const coffeeCost = 5_000;
       choices.push({
         label: `Tawarkan / Traktir Kopi Panas ke ${t.name} (−${formatRupiah(coffeeCost)})`,
@@ -5074,7 +5072,6 @@ class JuraganKosGame {
               }
               choresToday.coffeeSoldCount += 1;
               if (!coffeeTenantIds.includes(coffeeKey)) coffeeTenantIds.push(coffeeKey);
-              t.lastSideStoryDay = this.state.day;
               this.state.money -= coffeeCost;
               this.logBankTx(`Traktir Kopi ke ${t.name}`, -coffeeCost, 'lainnya');
               this.adjustTenantSatisfaction(t, 8);
