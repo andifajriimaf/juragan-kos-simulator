@@ -82,7 +82,7 @@ Butuh Node 22.18+ (Vite 8, TypeScript 5.9, dan `node --experimental-strip-types`
 
 Dua lapis, tanpa dependency test pihak ketiga:
 
-- **Unit test** — `npm test` menjalankan `node --experimental-strip-types --test tests/*.test.ts`. Ada 45 file di `tests/` untuk logika murni: ekonomi & sewa, simulasi balance 365 hari, tagihan/gaji/tunggakan tiap 10 hari & bunga pinjaman bulanan (`dayTick`), preset kesulitan, save & migrasi versi (`saveMigration`/state/code/backup/slot/checkpoint), sesi 40 hari dengan save/load berulang (`sessionSave`), wiring tombol `data-*` (`uiWiring`), batas area jalan (`walkArea`), aturan objek bisa dipakai (`interactionRules`), RNG ber-seed (`rng`), log error lokal, preferensi animasi UI (`motionPref`), gaji & moral staf, kecepatan & skala teks, pencahayaan siang-malam (`lighting`), keluhan, furnitur, aturan penghuni, pemilihan model & warga trotoar (`streetWalkers`), pesanan Warung, konten bantuan/pengaturan, HUD tour, pause menu, modal bangkrut, util HTML/Kos, dan progresi/cerita. Ini yang dijalankan CI di setiap push dan pull request.
+- **Unit test** — `npm test` menjalankan `node --experimental-strip-types --test tests/*.test.ts`. Ada 46 file di `tests/` untuk logika murni: ekonomi & sewa, simulasi balance 365 hari, tagihan/gaji/tunggakan tiap 10 hari & bunga pinjaman bulanan (`dayTick`), preset kesulitan, save & migrasi versi (`saveMigration`/state/code/backup/slot/checkpoint), sesi 40 hari dengan save/load berulang (`sessionSave`), wiring tombol `data-*` (`uiWiring`), batas area jalan (`walkArea`), aturan objek bisa dipakai (`interactionRules`), teks petunjuk objektif HUD (`objectiveHint`), RNG ber-seed (`rng`), log error lokal, preferensi animasi UI (`motionPref`), gaji & moral staf, kecepatan & skala teks, pencahayaan siang-malam (`lighting`), keluhan, furnitur, aturan penghuni, pemilihan model & warga trotoar (`streetWalkers`), pesanan Warung, konten bantuan/pengaturan, HUD tour, pause menu, modal bangkrut, util HTML/Kos, dan progresi/cerita. Ini yang dijalankan CI di setiap push dan pull request.
 - **Self-test di browser** — buka `https://<alamat-game>/?selftest=1` untuk cek cerita, misi, ending, alumni, tier rating, dan angka ekonomi pada build yang sedang jalan. Hasil muncul di toast, modal, dan `console.table`.
 - **Reproduksi bug** — tambahkan `?seed=123` (mis. `?seed=123&selftest=1`) untuk mengulang urutan acak yang sama persis; tanpa `seed`, permainan tetap acak seperti biasa.
 
@@ -94,7 +94,7 @@ CI (`.github/workflows/deploy-pages.yml`) menjalankan `npm ci` → `npm test` �
 index.html             # shell HUD, overlay, boot loader
 public/                # aset 3D, ikon PWA, service worker
 src/main.ts            # game loop, interaksi, HUD, orkestrasi
-src/game/              # logika murni: ekonomi, sewa, save/saveMigration/errorLog, furnitur, keluhan, aturan & jadwal penghuni (tenantSchedule), gaji staf, tagihan harian (dayTick), kesulitan, aturan objek bisa dipakai (interactionRules), RNG ber-seed (rng)
+src/game/              # logika murni: ekonomi, sewa, save/saveMigration/errorLog, furnitur, keluhan, aturan & jadwal penghuni (tenantSchedule), gaji staf, tagihan harian (dayTick), kesulitan, aturan objek bisa dipakai (interactionRules), teks petunjuk objektif (objectiveHint), RNG ber-seed (rng)
 src/world/KosWorld.ts  # diorama 3D, NPC, cuaca, properti
 src/world/             # modul murni 3D: lighting, occlusion, disposeObject, tenantModels, tenantRoam, streetWalkers, kosUtils, walkArea
 src/story.ts           # bab cerita, misi, side-story, dilemma, ending

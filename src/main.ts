@@ -125,6 +125,7 @@ import {
 import { clearErrorLog, formatErrorReport, loadErrorLog, recordRuntimeError } from './game/errorLog';
 import { installSeededRandomFromQuery } from './game/rng';
 import { isInteractionSkipped } from './game/interactionRules';
+import { computeObjectiveHint } from './game/objectiveHint';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 const APP_VERSION = '0.2.0';
@@ -10016,91 +10017,16 @@ class JuraganKosGame {
             : 'Panduan 3/3 · '
         : '';
 
-    const heldOjol =
-      this.state.ojolOrder?.active && this.state.ojolOrder.pickedUp && !this.state.ojolOrder.placedAtDoor
-        ? this.state.ojolOrder
-        : null;
-    const heldKresek =
-      this.state.buDewiOrder && this.state.buDewiOrder.pickedUp && !this.state.buDewiOrder.placedAtDoor
-        ? this.state.buDewiOrder
-        : null;
-    const waPendingOjol =
-      this.state.ojolOrder?.active && this.state.ojolOrder.placedAtDoor && !this.state.ojolOrder.notifiedViaWa
-        ? this.state.ojolOrder
-        : null;
-    const waPendingKresek =
-      this.state.buDewiOrder && this.state.buDewiOrder.pickedUp && this.state.buDewiOrder.placedAtDoor && !this.state.buDewiOrder.notifiedViaWa
-        ? this.state.buDewiOrder
-        : null;
-
-    let nextObjText = 'Semua Bab Cerita tamat! Kamu adalah Juragan Sultan Kos Berkah!';
-    if (heldOjol) {
-      const rId = this.state.rooms[heldOjol.roomIndex]?.id ?? '';
-      nextObjText = `📦 Bawa Paket (${heldOjol.itemLabel}) → Antar ke Kamar ${rId} (${heldOjol.tenantName})!`;
-    } else if (heldKresek) {
-      const rId = this.state.rooms[heldKresek.roomIndex]?.id ?? '';
-      nextObjText = `🛍️ Bawa Kresek (${heldKresek.itemLabel}) → Antar ke Kamar ${rId} (${heldKresek.tenantName})!`;
-    } else if (waPendingOjol) {
-      const rId = this.state.rooms[waPendingOjol.roomIndex]?.id ?? '';
-      nextObjText = `📱 Paket ditaruh di depan Kamar ${rId} → Buka HP (WA) kabari ${waPendingOjol.tenantName}!`;
-    } else if (waPendingKresek) {
-      const rId = this.state.rooms[waPendingKresek.roomIndex]?.id ?? '';
-      nextObjText = `📱 Kresek ditaruh di depan Kamar ${rId} → Buka HP (WA) kabari ${waPendingKresek.tenantName}!`;
-    } else if (chapReady && activeChap) {
-      nextObjText = `Selesai! Ketuk kotak ini untuk KLAIM ${activeChap.title} (+${formatRupiah(activeChap.rewardMoney)})`;
-    } else if (this.state.nightGuest.active) {
-      nextObjText = 'Ada tamu lewat jam malam di teras! Segera tegur & usir.';
-    } else if (this.state.wifiBroken) {
-      nextObjText = 'Router WiFi di dinding teras merah! Dekati lalu restart.';
-    } else if (dueTenant) {
-      nextObjText = `Tagih uang sewa ke ${dueTenant.tenant!.name} di Kamar ${dueTenant.id}!`;
-    } else if (this.state.prospectiveTenant && this.state.rooms.some((r) => !r.tenant && roomHasBed(r))) {
-      nextObjText = `${day1Prefix}Temui calon anak kos (${this.state.prospectiveTenant.name}) di gerbang depan.`;
-    } else if (
-      !this.state.rooms.some((r) => !r.tenant && roomHasBed(r)) &&
-      this.state.rooms.some((r) => !r.tenant && !roomHasBed(r)) &&
-      (this.state.prospectiveTenant || (activeChap && activeChap.id <= 2))
-    ) {
-      const needBedRoom = this.state.rooms.find((r) => !r.tenant && !roomHasBed(r));
-      nextObjText = `🛏️ Buka HP → Toko Online → Furnitur, pilih Kamar ${needBedRoom?.id ?? 101} & beli Kasur dulu biar calon penyewa bisa masuk!`;
-    } else if (activeTrash > 0) {
-      const yardCount = this.state.trashSpots.filter((t) => t.active && t.roomIndex === null).length;
-      const roomNums = this.state.trashSpots
-        .filter((t) => t.active && t.roomIndex !== null)
-        .map((t) => this.state.rooms[t.roomIndex!]?.id)
-        .filter(Boolean);
-      const locParts: string[] = [];
-      if (yardCount > 0) locParts.push(`${yardCount} di halaman/teras`);
-      if (roomNums.length > 0) locParts.push(`depan Kamar ${roomNums.join(', ')}`);
-      nextObjText = `${day1Prefix}Bersihkan ${activeTrash} tumpukan sampah (${locParts.join(' & ')}).`;
-    } else if (brokenLamp) {
-      nextObjText = `${day1Prefix}Perbaiki lampu rusak di Kamar ${brokenLamp.id} (masuk kamar lalu ketuk saklar lampu).`;
-    } else if (
-      activeChap?.id === 1 &&
-      this.state.rooms.some((r) => r.tenant !== null) &&
-      !activeChap.missions.find((m) => m.id === 'l1_upgrade')?.isDone(this.state)
-    ) {
-      nextObjText =
-        'Panduan Toko Online: ketuk tombol HP → Toko Online, pilih kamar (mis. K.102), lalu beli & pasang Kasur/furnitur!';
-    } else if (
-      activeChap?.id === 2 &&
-      (ensureStoryProgress(this.state).waOpenedCount ?? 0) < 1
-    ) {
-      nextObjText =
-        'Panduan Chat WA: ketuk tombol HP → WhatsApp untuk cek pesan, keluhan, & info paket anak kos!';
-    } else if (
-      activeChap?.id === 2 &&
-      (ensureStoryProgress(this.state).dailyActivityCount ?? 0) < 1
-    ) {
-      nextObjText =
-        'Panduan Aktivitas Harian: sapu halaman dekat pilar teras kiri atau traktir kopi saat ngobrol anak kos (+Rating & Kepuasan)!';
-    } else if (this.state.timeOfDay >= 21.5) {
-      nextObjText = 'Sudah malam — ketuk tombol Tidur di kanan bawah untuk istirahat, ganti hari, & pulihkan Energi 100%!';
-    } else if (activeChap) {
-      nextObjText = `${activeChap.title}: ${activeChap.objectiveLabel} (ketuk kotak ini)`;
-    } else if (readyArcRoom?.tenant) {
-      nextObjText = `★! ${readyArcRoom.tenant.name} (Kamar ${readyArcRoom.id}) mau bicara soal ceritanya — dekati & ajak ngobrol!`;
-    }
+    const nextObjText = computeObjectiveHint({
+      state: this.state,
+      activeChap,
+      chapReady,
+      dueTenant,
+      brokenLamp,
+      readyArcRoom,
+      day1Prefix,
+      activeTrash,
+    });
     if (nextObjText !== this.hudCache.obj) {
       this.hudCache.obj = nextObjText;
       this.elObj.textContent = nextObjText;

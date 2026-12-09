@@ -578,3 +578,20 @@ menaikkan versi cache. Kalau itu sampai terjadi, naikkan nama cache manual (`jur
 
 Sisa yang masih terbuka: #2 (sisa `main.ts`/`KosWorld.ts`), #20 (skala teks `!important`),
 #26 (`@types/node` — perlu `npm install`), #30 (pindahkan `selftest.ts`).
+
+
+---
+
+## 16. Dikerjakan putaran 13 — teks petunjuk HUD keluar dari `main.ts` (#2, langkah kedua)
+
+| Perubahan | File |
+| --- | --- |
+| `computeObjectiveHint(input)` — rantai if/else ±65 baris (paket/kresek dibawa, kabari WA, klaim bab, tamu malam, WiFi rusak, sewa jatuh tempo, calon penyewa, beli kasur, sampah, lampu, panduan Toko/WA/aktivitas, malam, bab, cerita pribadi) dipindah ke modul murni | `src/game/objectiveHint.ts` (baru) |
+| `main.ts` tinggal satu pemanggilan (10 argumen) — 75 baris hilang dari kelas | `src/main.ts` (11.929 → 11.855 baris) |
+| Test 6 skenario: urutan prioritas paket/kresek/WA, tamu malam & WiFi, sampah, bab aktif, dan pengingat tidur | `tests/objectiveHint.test.ts` (baru) |
+
+Ini bagian kedua #2 yang aman: aturan teks yang dilihat pemain tiap frame sekarang bisa diuji tanpa
+DOM/THREE, dan urutan prioritasnya terkunci oleh test (kalau nanti diubah, test akan protes).
+
+Sisa yang masih terbuka: #2 (sisa `main.ts` 11.855 & `KosWorld.ts` 12.080), #20 (skala teks `!important`),
+#26 (`@types/node` — perlu `npm install`), #30 (pindahkan `selftest.ts`).
