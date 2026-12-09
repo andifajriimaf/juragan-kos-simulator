@@ -11309,7 +11309,11 @@ class JuraganKosGame {
       }
       this.elPromptLabel.textContent = promptLabel;
       this.elPrompt.classList.remove('hidden');
-      this.elTouchInteract.textContent = promptLabel.split(':')[0].slice(0, 22);
+      // Tombol sentuh: buang info hadiah "(+Rp ...)" dulu supaya labelnya tetap utuh,
+      // karena dulu dipotong mati di 22 karakter ("Bersihkan Sampah (+Rp").
+      const actionOnly = promptLabel.split(' (')[0].trim() || promptLabel;
+      this.elTouchInteract.textContent =
+        actionOnly.length > 26 ? `${actionOnly.slice(0, 25).trimEnd()}…` : actionOnly;
       this.elTouchInteract.classList.remove('hidden');
     } else {
       this.elPrompt.classList.add('hidden');

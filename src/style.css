@@ -387,10 +387,11 @@ html, body {
 
 @media (max-width: 720px) {
   #toast-container {
-    top: calc(max(10px, env(safe-area-inset-top)) + 132px);
-    left: 10px;
-    right: 10px;
-    max-width: none;
+    top: calc(max(10px, env(safe-area-inset-top)) + 92px);
+    left: auto;
+    right: max(10px, env(safe-area-inset-right));
+    max-width: min(264px, 54vw);
+    align-items: flex-end;
   }
 }
 
@@ -3304,8 +3305,8 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
   .phone-device {
     width: clamp(268px, 72dvh, 355px);
     max-width: 90%;
-    height: calc(100% - 8px);
-    max-height: calc(100% - 8px);
+    height: calc(100dvh - 12px);
+    max-height: calc(100dvh - 12px);
     border-radius: 24px;
     padding: 5px;
   }
