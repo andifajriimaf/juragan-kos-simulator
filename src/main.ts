@@ -9132,6 +9132,12 @@ class JuraganKosGame {
           events.push(
             `🚪 ${t.name} (Kamar ${r.id}) dipersilakan keluar karena tidak menepati janji bayar besoknya. Deposit +${formatRupiah(deposit)} jadi pengaman.`
           );
+          // Kabari juga lewat WA, jangan cuma di ringkasan pagi, biar Juragan tahu kamar kosong.
+          this.pushWaSimple(
+            rIdx,
+            'Maaf Juragan, saya belum bisa bayar sampai besok. Saya pamit keluar dulu ya. Terima kasih selama ini 🙏',
+            { name: t.name, role: t.archetypeLabel || 'Anak Kos' }
+          );
           // Sama seperti diusir: yang keluar karena nunggak BUKAN alumni yang merekomendasikan kos.
           if (sp.tenantRoster) delete sp.tenantRoster[String(r.id)];
           r.tenant = null;
@@ -9171,6 +9177,12 @@ class JuraganKosGame {
           }
           events.push(
             `🏃 ${t.name} (Kamar ${r.id}) KABUR diam-diam setelah nunggak ${ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays} hari! Deposit +${formatRupiah(deposit)} jadi pengaman.`
+          );
+          // Pesan perpisahan di WA supaya kaburnya kelihatan di HP, bukan cuma di ringkasan pagi.
+          this.pushWaSimple(
+            rIdx,
+            'Juragan, maaf banget saya harus pergi diam-diam. Tunggakan belum bisa saya bayar 🙏',
+            { name: t.name, role: t.archetypeLabel || 'Anak Kos' }
           );
           // Kabur tanpa bayar juga bukan alumni: jangan sampai dapat bonus +0,05★ rekomendasi.
           if (sp.tenantRoster) delete sp.tenantRoster[String(r.id)];
