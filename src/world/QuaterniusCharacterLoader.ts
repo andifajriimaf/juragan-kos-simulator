@@ -11,6 +11,11 @@ const batikTexLoader = new THREE.TextureLoader();
 let cachedIbuKosBatikTex: THREE.Texture | null = null;
 let cachedIbuKosFaceTex: THREE.Texture | null = null;
 
+// Jalur FBX lama sudah mati (semua karakter kini GLB). Flag-nya sengaja ditulis
+// sebagai boolean, bukan literal true, supaya TS tetap menganalisa badan method
+// `instantiate()` di bawah dan tidak menandainya sebagai unreachable code.
+const FBX_INSTANTIATE_DISABLED: boolean = true;
+
 // Shared lightweight radial contact shadow (1 texture + 1 geometry + 1 material for all characters/vehicles)
 let sharedContactShadowGeo: THREE.PlaneGeometry | null = null;
 let sharedContactShadowMat: THREE.MeshBasicMaterial | null = null;
@@ -1253,13 +1258,20 @@ class QuaterniusCharacterManager {
    * `createRiggedGlbNpc()` (jalur GLB di atas). Method ini hanya menyisakan jalur FBX
    * lama (mixamo `sitAction`, recolour pakaian) dan disimpan sebagai referensi.
    * Jangan panggil dari kode baru: perilakunya tidak lagi diuji & pose duduknya
-   * sudah disamakan manual dengan jalur GLB.
+   * sudah disamakan manual dengan jalur GLB. Sengaja dibuat throw supaya kalau
+   * nanti ada yang memanggilnya, game memberi error jelas — bukan karakter yang
+   * melayang dalam pose duduk.
    */
   private instantiate(
     source: THREE.Group,
     clips: THREE.AnimationClip[],
     opts: QuaterniusCharOptions
   ): AnimatedFbxCharacter {
+    if (FBX_INSTANTIATE_DISABLED) {
+      throw new Error(
+        'instantiate() sudah tidak dipakai — pakai quaterniusChars.createAsync() / createRiggedGlbNpc().'
+      );
+    }
     const root = new THREE.Group();
     const cloned = SkeletonUtils.clone(source) as THREE.Group;
 
