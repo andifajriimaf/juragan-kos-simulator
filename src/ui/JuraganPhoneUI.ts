@@ -749,7 +749,29 @@ export class JuraganPhoneUI {
   }
 
   private renderWhatsApp(st: GameState) {
-    const allMsgs = st.whatsappMessages || [];
+    const allMsgs = [...(st.whatsappMessages || [])];
+    // Guarantee EVERY room with an active unresolved complaint always appears in WhatsApp
+    // (even if an older chat was trimmed or a complaint was created without a WA entry).
+    st.rooms.forEach((room, roomIndex) => {
+      const cmp = room.tenant?.complaint;
+      if (!cmp || cmp.resolved || !room.tenant) return;
+      const hasMsg = allMsgs.some((m) => m.roomIndex === roomIndex && m.complaintId === cmp.id);
+      if (!hasMsg) {
+        allMsgs.push({
+          id: `wa_sync_${cmp.id}_${roomIndex}`,
+          roomIndex,
+          roomId: room.id,
+          senderName: room.tenant.name,
+          senderRole: room.tenant.archetypeLabel,
+          avatarUrl: '',
+          day: st.day,
+          timeLabel: 'Baru',
+          text: cmp.message,
+          read: false,
+          complaintId: cmp.id,
+        });
+      }
+    });
     const getThreadKey = (m: (typeof allMsgs)[number]) => `${m.senderName}::${m.roomId}`;
 
     // Group all messages by NPC (senderName + roomId) into 1 conversation thread per NPC, newest thread first
@@ -771,7 +793,24 @@ export class JuraganPhoneUI {
         items, // chronological (oldest -> newest)
         latest: items[items.length - 1],
       }))
-      .reverse();
+      .reverse()
+      .sort((a, b) => {
+        const roomA = st.rooms[a.latest.roomIndex];
+        const roomB = st.rooms[b.latest.roomIndex];
+        const openA =
+          roomA?.tenant?.complaint &&
+          !roomA.tenant.complaint.resolved &&
+          a.items.some((m) => m.complaintId === roomA.tenant?.complaint?.id)
+            ? 1
+            : 0;
+        const openB =
+          roomB?.tenant?.complaint &&
+          !roomB.tenant.complaint.resolved &&
+          b.items.some((m) => m.complaintId === roomB.tenant?.complaint?.id)
+            ? 1
+            : 0;
+        return openB - openA;
+      });
 
     const activeThread = this.activeWaMsgId
       ? threads.find((t) => t.key === this.activeWaMsgId) ?? null

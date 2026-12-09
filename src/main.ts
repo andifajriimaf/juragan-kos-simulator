@@ -6074,7 +6074,8 @@ class JuraganKosGame {
         t.daysStayed = 3;
         t.activity = demoActivities[idx] ?? 'in_room';
         if (t.activity === 'sleeping') room.doorOpen = false;
-        t.complaint = demoComplaints[cIdx % demoComplaints.length];
+        const baseCmp = demoComplaints[cIdx % demoComplaints.length];
+        t.complaint = { ...baseCmp, id: `${baseCmp.id}_r${room.id}` };
         cIdx++;
         room.tenant = t;
         this.pushWaComplaint(idx, t.complaint);
