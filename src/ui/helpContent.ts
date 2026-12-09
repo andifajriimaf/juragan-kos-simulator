@@ -66,6 +66,7 @@ export function renderHelpModalHtml(active: HelpTab): string {
             <div>
               <strong>Tagih Sewa via WA &amp; Cek m-Banking</strong>
               <p>Saat jatuh tempo atau menunggak, tagih lewat <b>WhatsApp / Tagihan Kos</b> di HP — anak kos akan transfer langsung ke <b>m-Banking</b>!</p>
+              <p><b>Nunggak maksimal 15 hari</b> (hitungannya tampil di kartu tagihan, mis. <b>Nunggak 6/15 hr</b>). Lewat dari itu penghuni dipersilakan keluar dan deposit 1 bulan jadi pengaman. Kalau ditagih baik-baik, dia janji bayar <b>besok</b> — kalau tidak ditepati, dia langsung keluar hari itu.</p>
             </div>
           </div>
           <div class="guide-step">

@@ -828,10 +828,18 @@ export class JuraganPhoneUI {
       }
       if (room?.tenant && (room.tenant.rentStatus === 'late' || room.tenant.rentStatus === 'due')) {
         const isLate = room.tenant.rentStatus === 'late';
+        const lateLimit = ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
+        const lateDays = Math.min(Math.max(1, room.tenant.missedPayments ?? 1), lateLimit);
         actionHtml += `
           <div class="wa-action-card">
-            <div class="wa-action-title">${isLate ? 'Sewa Menunggak!' : 'Sewa Jatuh Tempo'}</div>
-            <div class="wa-action-sub">Kirim penagihan lewat WA agar ${escHtml(room.tenant.name)} langsung transfer ke m-Banking.</div>
+            <div class="wa-action-title">${
+              isLate ? `Sewa Menunggak ${lateDays}/${lateLimit} hari!` : 'Sewa Jatuh Tempo'
+            }</div>
+            <div class="wa-action-sub">${
+              isLate
+                ? `Kalau nunggak sampai hari ke-${lateLimit}, ${escHtml(room.tenant.name)} dipersilakan keluar — deposit jadi pengaman. Tagih sekarang via WA.`
+                : `Kirim penagihan lewat WA agar ${escHtml(room.tenant.name)} langsung transfer ke m-Banking.`
+            }</div>
             <button data-wa-action="chase-rent" data-wa-room="${latest.roomIndex}" class="phone-btn-primary">${
               isLate ? 'Tagih Ulang Tunggakan via WA' : 'Tagih Sewa via WA (Transfer Bank)'
             }</button>
@@ -1032,7 +1040,19 @@ export class JuraganPhoneUI {
     const selDate = this.selectedCalDate;
 
     // Map billing date (1..30) -> room entries due on that date
-    const dueByDate = new Map<number, { roomIdx: number; roomId: number; name: string; rent: number; status: string; remain: number }[]>();
+    const lateLimit = ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
+    const dueByDate = new Map<
+      number,
+      {
+        roomIdx: number;
+        roomId: number;
+        name: string;
+        rent: number;
+        status: string;
+        remain: number;
+        lateDays: number;
+      }[]
+    >();
     st.rooms.forEach((r, roomIdx) => {
       if (!r.tenant) return;
       const t = r.tenant;
@@ -1047,6 +1067,7 @@ export class JuraganPhoneUI {
         rent,
         status: t.rentStatus,
         remain: billDay - st.day,
+        lateDays: Math.max(1, t.missedPayments ?? 1),
       });
       dueByDate.set(d, arr);
     });
@@ -1099,7 +1120,13 @@ export class JuraganPhoneUI {
               <span class="cal-pill due">${formatRp(item.rent)}</span>
             </div>
             <div class="cal-detail-foot">
-              <span>${item.status === 'late' ? 'Nunggak!' : item.status === 'due' || item.remain <= 0 ? 'Jatuh tempo hari ini' : `Jatuh tempo ${item.remain} hari lagi`}</span>
+              <span>${
+                item.status === 'late'
+                  ? `Nunggak ${Math.min(item.lateDays, lateLimit)}/${lateLimit} hari`
+                  : item.status === 'due' || item.remain <= 0
+                    ? 'Jatuh tempo hari ini'
+                    : `Jatuh tempo ${item.remain} hari lagi`
+              }</span>
               <button type="button" class="cal-remind-btn" data-cal-remind="${item.roomIdx}">Ingatkan WA</button>
             </div>
           </div>
@@ -1159,9 +1186,11 @@ export class JuraganPhoneUI {
         const itemCount = Object.values(r.furniture).filter(Boolean).length;
         const billDay = t.nextBillDay ?? st.day;
         const remain = Math.max(0, billDay - st.day);
+        const lateLimit = ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
+        const lateDays = Math.min(Math.max(1, t.missedPayments ?? 1), lateLimit);
         const statusBadge =
           t.rentStatus === 'late'
-            ? `<span class="bill-badge late">Nunggak</span>`
+            ? `<span class="bill-badge late">Nunggak ${lateDays}/${lateLimit} hr</span>`
             : t.rentStatus === 'due'
               ? `<span class="bill-badge due">Jatuh Tempo</span>`
               : `<span class="bill-badge paid">Lunas · ${remain} hr</span>`;
