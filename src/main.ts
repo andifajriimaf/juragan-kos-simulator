@@ -2462,14 +2462,18 @@ class JuraganKosGame {
         return;
       }
 
+      // Penghuni yang sudah mencicil 50% hanya menagih SISANYA, jangan ditagih sewa penuh lagi.
+      const owed = Math.max(0, rent - (t.partialRentPaid ?? 0));
       const lateFee = wasLate ? 25_000 : 0;
-      const totalPaid = rent + lateFee;
+      const totalPaid = owed + lateFee;
       this.state.money += totalPaid;
       this.state.totalEarned += totalPaid;
       t.rentStatus = 'paid';
       this.recordWeeklyProgress('collect_rent', 1);
       t.missedPayments = 0;
+      t.politePayDay = undefined;
       t.politeEvictOnMiss = false;
+      t.partialRentPaid = 0;
       t.nextBillDay = nextRentBillDay(this.state.day);
       ensureStoryProgress(this.state).rentsCollectedCount += 1;
 
