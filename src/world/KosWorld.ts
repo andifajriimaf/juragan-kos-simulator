@@ -1663,11 +1663,13 @@ export class KosWorld {
     const futureLotRailMat = this.mat(0xa16207, 0.8);
     const futureLotSignMat = new THREE.MeshStandardMaterial({ map: futureSaleSignTex, roughness: 0.55 });
     const futureLotBackMat = this.mat(0x64748b, 0.78);
+    let futureLotIdx = 0;
     for (const lot of [
       { cx: -26.4, cz: -1.14, w: 10.6, d: 14.32, signX: -26.4, signZ: 5.15, rotY: 0.12 },
       { cx: -14.8, cz: -1.14, w: 10.6, d: 14.32, signX: -14.8, signZ: 5.15, rotY: 0.12 },
       { cx: 28.4, cz: -1.14, w: 10.6, d: 14.32, signX: 28.4, signZ: 5.15, rotY: -0.12 },
     ]) {
+      futureLotIdx += 1;
       const lotGroup = new THREE.Group();
       const minX = lot.cx - lot.w / 2;
       const maxX = lot.cx + lot.w / 2;
@@ -1697,6 +1699,12 @@ export class KosWorld {
       const face = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 1.22), futureLotSignMat);
       face.position.set(0, 2.28, 0.055);
       signPivot.add(face);
+      tagInteractable(signPivot, {
+        id: `future_lot_sale_${futureLotIdx}`,
+        kind: 'future_lot_sale',
+        label: 'Papan Tanah Dijual — Lahan Ekspansi',
+      });
+      this.interactables.push(signPivot);
       lotGroup.add(signPivot);
       this.scene.add(lotGroup);
     }

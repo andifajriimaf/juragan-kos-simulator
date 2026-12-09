@@ -3136,6 +3136,32 @@ class JuraganKosGame {
         }
         break;
       }
+      case 'future_lot_sale': {
+        sfx.playClick();
+        this.modalOpen = true;
+        this.controls.enabled = false;
+        this.dialogue.open({
+          speakerName: 'Papan Tanah Dijual — Lahan Ekspansi',
+          speakerRole: 'Segera Hadir',
+          text: 'Lahan ekspansi ini masih disiapkan. Tunggu upgrade berikutnya yaaaa!',
+          choices: [
+            {
+              label: 'Oke, Siap!',
+              tone: 'primary' as const,
+              onSelect: () => {
+                this.dialogue.close();
+                this.modalOpen = false;
+                this.controls.enabled = true;
+              },
+            },
+          ],
+          onClose: () => {
+            this.modalOpen = false;
+            this.controls.enabled = true;
+          },
+        });
+        break;
+      }
       case 'adjacent_lot_sale': {
         if (this.state.upgrades.lahan_baru) break;
         const blockARooms = this.state.rooms.filter((r) => r.block === 'A');

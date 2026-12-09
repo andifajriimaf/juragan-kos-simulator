@@ -560,6 +560,7 @@ export interface InteractableInfo {
     | 'street_npc'
     | 'banner_kos'
     | 'adjacent_lot_sale'
+    | 'future_lot_sale'
     | 'dispenser_galon'
     | 'yard_chore';
   label: string;
