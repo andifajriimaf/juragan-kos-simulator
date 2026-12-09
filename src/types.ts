@@ -419,6 +419,7 @@ export interface GameState {
     itemLabel: string;
     cost: number;
     tip: number;
+    paidUpfront?: boolean;
     pickedUp: boolean;
     placedAtDoor?: boolean;
     notifiedViaWa?: boolean;

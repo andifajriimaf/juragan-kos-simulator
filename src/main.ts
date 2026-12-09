@@ -2282,7 +2282,8 @@ class JuraganKosGame {
       const t = room?.tenant;
       bdOrder.notifiedViaWa = true;
       this.recordDailyActivity();
-      const totalBack = bdOrder.cost + bdOrder.tip;
+      const totalBack = bdOrder.paidUpfront ? bdOrder.tip : bdOrder.cost + bdOrder.tip;
+      const payDesc = bdOrder.paidUpfront ? `tip ${formatRupiah(totalBack)}` : `${formatRupiah(totalBack)} (termasuk tip)`;
       const isSleeping = t?.activity === 'sleeping';
       const isOut = t?.activity === 'out';
       const hh = String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0');
@@ -2305,7 +2306,7 @@ class JuraganKosGame {
           read: true,
         });
         sfx.playClick();
-        this.toast(`Chat info makanan terkirim ke WA ${bdOrder.tenantName}! Nanti pas bangun dia ambil kreseknya & transfer ${formatRupiah(totalBack)}.`);
+        this.toast(`Chat info makanan terkirim ke WA ${bdOrder.tenantName}! Nanti pas bangun dia ambil kreseknya & transfer ${payDesc}.`);
         this.syncAndSave();
         this.phone.refresh(this.state);
         return;
@@ -2318,8 +2319,8 @@ class JuraganKosGame {
       if (t) this.adjustTenantSatisfaction(t, 12);
       this.clampRating(0.06, 'satisfaction');
       const replyBody = isOut
-        ? `Makasih banyak Juragan! Begitu sampai kos langsung saya ambil kresek ${bdOrder.itemLabel}-nya. Ini saya transfer ${formatRupiah(totalBack)} (termasuk tip) ya!`
-        : `Makasih banyak Juragan! Sebentar lagi saya buka pintu ambil kresek ${bdOrder.itemLabel}-nya. Ini saya transfer ${formatRupiah(totalBack)} (termasuk tip) ya!`;
+        ? `Makasih banyak Juragan! Begitu sampai kos langsung saya ambil kresek ${bdOrder.itemLabel}-nya. Ini saya transfer ${payDesc} ya!`
+        : `Makasih banyak Juragan! Sebentar lagi saya buka pintu ambil kresek ${bdOrder.itemLabel}-nya. Ini saya transfer ${payDesc} ya!`;
       this.state.whatsappMessages.push({
         id: `wa_bdpkg_${this.state.day}_${Date.now()}`,
         roomIndex: bdOrder.roomIndex,
@@ -2335,7 +2336,7 @@ class JuraganKosGame {
         read: true,
       });
       sfx.playCash();
-      this.toast(`Info kresek makanan terkirim ke WA ${bdOrder.tenantName}! Ditransfer ${formatRupiah(totalBack)} (termasuk tip).`);
+      this.toast(`Info kresek makanan terkirim ke WA ${bdOrder.tenantName}! Ditransfer ${payDesc}.`);
       this.syncAndSave();
       this.phone.refresh(this.state);
       return;
@@ -4985,10 +4986,13 @@ class JuraganKosGame {
 
     const bdOrder = this.state.buDewiOrder;
     if (bdOrder && bdOrder.roomIndex === roomIndex && bdOrder.pickedUp && !bdOrder.placedAtDoor) {
-      const totalBack = bdOrder.cost + bdOrder.tip;
+      const totalBack = bdOrder.paidUpfront ? bdOrder.tip : bdOrder.cost + bdOrder.tip;
+      const rewardLabel = bdOrder.paidUpfront
+        ? `Tip jastip +${formatRupiah(totalBack)}`
+        : `Ganti uang + tip jastip +${formatRupiah(totalBack)}`;
       choices.unshift({
         label: `🍢 Serahkan Titipan Warung Bu Dewi (${bdOrder.itemLabel})`,
-        sublabel: `Ganti uang + tip jastip +${formatRupiah(totalBack)} · +12% kepuasan`,
+        sublabel: `${rewardLabel} · +12% kepuasan`,
         tone: 'success',
         onSelect: () => {
           this.state.buDewiOrder = null;
@@ -5004,14 +5008,14 @@ class JuraganKosGame {
           this.world.playTenantGesture(roomIndex, 'wave', 1.1);
           this.world.spawnRoomFeedback(roomIndex, 'heart');
           this.closeModal();
-          this.toast(`${t.name}: "Makasih banyak Juragan!" Ganti uang + tip jastip +${formatRupiah(totalBack)} & +12% kepuasan!`);
+          this.toast(`${t.name}: "Makasih banyak Juragan!" ${rewardLabel} & +12% kepuasan!`);
           this.syncAndSave();
         },
       });
     } else if (this.isBuDewiOpen() && (!bdOrder || bdOrder.day !== this.state.day)) {
       choices.push({
         label: `🍢 Tanya ${t.name} Mau Titip Warung Pecel Bu Dewi?`,
-        sublabel: `Warung buka 17:00–03:00 · dapat uang ganti + tip & +12% kepuasan`,
+        sublabel: `Warung buka 17:00–03:00 · uang makan langsung dititip di muka, antar dapat tip & +12% kepuasan`,
         tone: 'primary',
         onSelect: () => {
           const combos = [
@@ -5024,22 +5028,25 @@ class JuraganKosGame {
           ];
           const pick = combos[Math.floor(Math.random() * combos.length)];
           const tip = this.scaleRewardByLevel(4_500);
+          this.state.money += pick.cost;
+          this.logBankTx(`Uang Titipan Makan Bu Dewi (${t.name})`, pick.cost, 'usaha');
           this.state.buDewiOrder = {
             roomIndex,
             tenantName: t.name,
             itemLabel: pick.itemLabel,
             cost: pick.cost,
             tip,
+            paidUpfront: true,
             pickedUp: false,
             day: this.state.day,
           };
           this.pushWaSimple(
             roomIndex,
-            `Juragan, boleh titip beliin ${pick.itemLabel} di Warung Bu Dewi seberang ya? Nanti saya ganti ${formatRupiah(pick.cost)} + tip ${formatRupiah(tip)}!`
+            `Juragan, ini uang ${formatRupiah(pick.cost)} ya buat titip ${pick.itemLabel} di Warung Bu Dewi seberang! Nanti pas diantar saya kasih tip ${formatRupiah(tip)}!`
           );
-          sfx.playBell();
+          sfx.playCash();
           this.closeModal();
-          this.toast(`${t.name} titip ${pick.itemLabel} di Warung Bu Dewi (seberang kos)!`);
+          this.toast(`${t.name} langsung kasih uang ${formatRupiah(pick.cost)} buat titip ${pick.itemLabel} di Warung Bu Dewi!`);
           this.syncAndSave();
         },
       });
@@ -6165,7 +6172,11 @@ class JuraganKosGame {
           <div style="background:#fff7ed;border:2px solid #f97316;border-radius:12px;padding:10px;margin-bottom:12px;">
             <div style="font-size:12.5px;font-weight:800;color:#c2410c;margin-bottom:4px;">📦 Titipan Anak Kos (${order.tenantName})</div>
             <div style="font-size:12.5px;color:#334155;margin-bottom:8px;">
-              Pesanan: <b>${order.itemLabel}</b> · Harga: <b>${formatRupiah(order.cost)}</b> (diganti + tip <b>${formatRupiah(order.tip)}</b>)
+              Pesanan: <b>${order.itemLabel}</b> · Harga: <b>${formatRupiah(order.cost)}</b> (${
+                order.paidUpfront
+                  ? `uang makan sudah dititip di muka · antar dapat tip <b>${formatRupiah(order.tip)}</b>`
+                  : `diganti + tip <b>${formatRupiah(order.tip)}</b>`
+              })
             </div>
             <button id="btn-budewi-errand" class="btn-primary" style="width:100%;">
               🍢 Beli & Bungkus Titipan ${order.tenantName} (${formatRupiah(order.cost)})
@@ -7696,7 +7707,10 @@ class JuraganKosGame {
       const kRoom = this.state.rooms[doorKresek.roomIndex];
       const kTenant = kRoom?.tenant;
       if (kTenant && kTenant.activity !== 'sleeping' && kTenant.activity !== 'out') {
-        const totalBack = doorKresek.cost + doorKresek.tip;
+        const totalBack = doorKresek.paidUpfront ? doorKresek.tip : doorKresek.cost + doorKresek.tip;
+        const payNote = doorKresek.paidUpfront
+          ? `tip ${formatRupiah(totalBack)}`
+          : `${formatRupiah(totalBack)} (termasuk tip)`;
         if (!this.state.whatsappMessages) this.state.whatsappMessages = [];
         const pendingWa = this.state.whatsappMessages.find(
           (m) => m.id.startsWith('wa_bdpkg_') && m.roomIndex === doorKresek.roomIndex && !m.text
@@ -7707,7 +7721,7 @@ class JuraganKosGame {
         if (!alreadyPaidLegacy) {
           const hh = String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0');
           const mm = String(Math.floor((this.state.timeOfDay % 1) * 60)).padStart(2, '0');
-          const thankText = `Makasih banyak Juragan! Kresek ${doorKresek.itemLabel} di depan pintu sudah saya ambil masuk ke Kamar ${kRoom.id}. Ini saya transfer ${formatRupiah(totalBack)} (termasuk tip) ya!`;
+          const thankText = `Makasih banyak Juragan! Kresek ${doorKresek.itemLabel} di depan pintu sudah saya ambil masuk ke Kamar ${kRoom.id}. Ini saya transfer ${payNote} ya!`;
           if (pendingWa) {
             pendingWa.text = thankText;
             pendingWa.timeLabel = `${hh}.${mm}`;
