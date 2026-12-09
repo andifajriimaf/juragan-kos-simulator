@@ -3139,6 +3139,45 @@ class JuraganKosGame {
       }
       case 'adjacent_lot_sale': {
         if (this.state.upgrades.lahan_baru) break;
+        const blockARooms = this.state.rooms.filter((r) => r.block === 'A');
+        const blockAOccupied = blockARooms.filter((r) => r.tenant !== null).length;
+        const blockBUnlocked =
+          Boolean(this.state.upgrades.lantai_2) &&
+          blockARooms.length >= 6 &&
+          blockAOccupied >= blockARooms.length;
+        if (!blockBUnlocked) {
+          sfx.playClick();
+          this.modalOpen = true;
+          this.controls.enabled = false;
+          const lt2Status = this.state.upgrades.lantai_2 ? '✓ Sudah dibangun' : '✗ Belum dibangun (HP → Toko Online → Renovasi → Ekspansi)';
+          const roomTarget = this.state.upgrades.lantai_2 ? blockARooms.length : 6;
+          const roomStatus = `${blockAOccupied}/${roomTarget} kamar terisi`;
+          this.dialogue.open({
+            speakerName: 'Papan Tanah Dijual — Lahan Sebelah',
+            speakerRole: 'Belum Terbuka',
+            text:
+              `Lahan Kos Blok B belum bisa dibeli sekarang.\n\n` +
+              `Untuk membuka pembelian lahan ini, selesaikan dulu:\n` +
+              `• Bangun Kos Blok A Lantai 2: ${lt2Status}\n` +
+              `• Penuhi semua kamar Kos Blok A: ${roomStatus}`,
+            choices: [
+              {
+                label: 'Oke, Mengerti',
+                tone: 'primary' as const,
+                onSelect: () => {
+                  this.dialogue.close();
+                  this.modalOpen = false;
+                  this.controls.enabled = true;
+                },
+              },
+            ],
+            onClose: () => {
+              this.modalOpen = false;
+              this.controls.enabled = true;
+            },
+          });
+          break;
+        }
         const upg = GLOBAL_UPGRADES.find((u) => u.id === 'lahan_baru');
         if (!upg) break;
         const canAfford = this.state.money >= upg.price;
