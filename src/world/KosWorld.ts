@@ -7,6 +7,11 @@ import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from '.
 import { removeAndDispose } from './disposeObject';
 import { chooseObstacleTurnSign, computeSideDetour, findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam';
 import { STREET_WALKER_POOL } from './streetWalkers';
+import {
+  getSkybridgeJunctionWaypoint,
+  getStairwayDownWaypoints,
+  getStairwayUpWaypoints,
+} from './tenantWaypoints';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -1238,12 +1243,9 @@ export class KosWorld {
     const waypoints: { x: number; y: number; z: number }[] = [];
     if (rv.floor === 2) {
       // Walk to exterior stairs on the left side, climb up, then walk along Floor 2 balcony (& skybridge if Blok B) to room door!
-      waypoints.push({ x: -6.82, y: 0.02, z: 2.05 });
-      waypoints.push({ x: -6.82, y: 0.24, z: 1.5 });
-      waypoints.push({ x: -6.82, y: 3.24, z: -1.3 });
-      waypoints.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
+      waypoints.push(...getStairwayUpWaypoints(FLOOR2_Y, 0.02));
       if (rv.block === 'B') {
-        waypoints.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+        waypoints.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
       }
       waypoints.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
       waypoints.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.2 });
@@ -5372,16 +5374,15 @@ export class KosWorld {
               if (rv.floor === 2) {
                 // If already upstairs on Floor 2 balcony/stairs, walk directly along balcony into room — NEVER fly down to ground!
                 if (curPos.y > 1.8) {
-                  if (rv.block === 'B' && curPos.x < 7.25) wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+                  if (rv.block === 'B' && curPos.x < 7.25) {
+                    wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
+                  }
                   wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
                   wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.1 });
                 } else {
                   this.pushKolamSafeWaypoints(wps, startX, startZ, -6.82, 2.05);
-                  wps.push({ x: -6.82, y: 0.0, z: 2.05 });
-                  wps.push({ x: -6.82, y: 0.24, z: 1.5 });
-                  wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-                  wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
-                  if (rv.block === 'B') wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+                  wps.push(...getStairwayUpWaypoints(FLOOR2_Y));
+                  if (rv.block === 'B') wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
                   wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
                   wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.1 });
                 }
@@ -5411,11 +5412,10 @@ export class KosWorld {
                 wps.push({ x: rv.centerX, y: wasUpstairs ? FLOOR2_Y : 0.08, z: wasUpstairs ? -2.22 : -1.95 });
               }
               if (wasUpstairs) {
-                if (rv.block === 'B' || curPos.x > 7.25) wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
-                wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
-                wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-                wps.push({ x: -6.82, y: 0.24, z: 1.5 });
-                wps.push({ x: -6.82, y: 0.0, z: 2.05 });
+                if (rv.block === 'B' || curPos.x > 7.25) {
+                  wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
+                }
+                wps.push(...getStairwayDownWaypoints(FLOOR2_Y));
               } else if (rv.block === 'B' && curPos.z < -1.0) {
                 wps.push({ x: 11.8, y: 0.0, z: -0.35 });
               }
@@ -6099,19 +6099,16 @@ export class KosWorld {
       wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
       const useLift = this.elevatorGroup.visible && (rv.block === 'B' || Math.random() < 0.7);
       if (useLift) {
-        wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+        wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
         wps.push({ x: 7.25, y: FLOOR2_Y, z: -3.95 });
         wps.push({ x: 7.25, y: 0.16, z: -3.95 });
         wps.push({ x: 7.25, y: 0.0, z: -2.25 });
         wps.push({ x: spot[0] >= 7.25 ? 11.4 : 2.95, y: 0.0, z: 0.55 });
       } else {
         if (rv.block === 'B') {
-          wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+          wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
         }
-        wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
-        wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-        wps.push({ x: -6.82, y: 0.24, z: 1.5 });
-        wps.push({ x: -6.82, y: 0.0, z: 2.05 });
+        wps.push(...getStairwayDownWaypoints(FLOOR2_Y));
       }
     } else {
       wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
@@ -10138,15 +10135,12 @@ export class KosWorld {
               wps.push({ x: 7.25, y: 0.0, z: -2.25 });
               wps.push({ x: 7.25, y: 0.16, z: -3.95 });
               wps.push({ x: 7.25, y: FLOOR2_Y, z: -3.95 });
-              wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+              wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
             } else {
               this.pushKolamSafeWaypoints(wps, pos.x, pos.z, -6.82, 2.05);
-              wps.push({ x: -6.82, y: 0.0, z: 2.05 });
-              wps.push({ x: -6.82, y: 0.24, z: 1.5 });
-              wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-              wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
+              wps.push(...getStairwayUpWaypoints(FLOOR2_Y));
               if (rv.block === 'B') {
-                wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+                wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
               }
             }
             wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });

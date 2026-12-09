@@ -645,3 +645,17 @@ tidak terpasang karena `id` berubah, tanpa error apa pun.
 
 Sebelumnya daftar 13 furnitur ada di tiga tempat (`types.ts` union, `ALL_FURNITURE_TYPES`, salinan di `KosWorld`); sekarang
 dua tempat (union tipe + konstanta) dan test menjaga keduanya tetap sinkron dengan katalog.
+
+
+
+---
+
+## 20. Dikerjakan putaran 17 — waypoint tangga & skybridge dipusatkan (#2)
+
+| Perubahan | File |
+| --- | --- |
+| Segmen waypoint naik/turun tangga luar dan titik konektor skybridge Blok B dipindah ke helper murni; pilihan rute tetap berada di tiap alur NPC | `src/world/tenantWaypoints.ts`, `src/world/KosWorld.ts` |
+| Tes mengunci koordinat/elevasi tiap titik, termasuk elevasi pendekatan khusus calon penghuni | `tests/tenantWaypoints.test.ts` |
+| README diperbarui untuk modul baru dan jumlah test | `README.md` |
+
+Refactor ini hanya menyatukan koordinat yang sama. Pilihan lift-vs-tangga, keadaan NPC yang sudah di lantai 2, dan syarat menyeberang ke Blok B tetap ditangani tiap jalur agar perilaku rute tidak berubah.
