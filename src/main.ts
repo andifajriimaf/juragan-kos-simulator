@@ -2527,10 +2527,18 @@ class JuraganKosGame {
     return makeUniqueNpcAvatar(t.name, t.archetypeLabel || '', t.shirtColor, t.skinColor);
   }
 
-  private portraitForTenant(t: { name: string; shirtColor: number; archetype?: string; hasHijab?: boolean }): QuaterniusCharOptions {
+  private portraitForTenant(
+    t: { id?: string; name: string; shirtColor: number; archetype?: string; hasHijab?: boolean },
+    roomIdxOverride?: number
+  ): QuaterniusCharOptions {
     const female = isFemaleTenantName(t.name, t.hasHijab);
     const gender: 'male' | 'female' = female ? 'female' : 'male';
-    const roomIdx = this.state.rooms.findIndex((r) => r.tenant && r.tenant.name === t.name);
+    const roomIdx =
+      roomIdxOverride !== undefined && roomIdxOverride >= 0
+        ? roomIdxOverride
+        : t.id
+          ? this.state.rooms.findIndex((r) => r.tenant && r.tenant.id === t.id)
+          : this.state.rooms.findIndex((r) => r.tenant && r.tenant.name === t.name);
     const glb =
       (roomIdx >= 0 ? this.world.getTenantGlbForRoom(roomIdx) : null) ??
       (roomIdx >= 0
@@ -2925,8 +2933,8 @@ class JuraganKosGame {
                     ${
                       act === 'sleeping'
                         ? `${bdOrder.tenantName} sedang tidur & pintu terkunci. Taruh kresek makanannya di depan pintu — nanti pas bangun langsung dia ambil sendiri & kirim WA makasih.`
-                        : act === 'out'
-                        ? `${bdOrder.tenantName} sedang keluar kos & pintu terkunci. Taruh kresek makanannya di depan pintu — begitu pulang langsung dia ambil sendiri & kirim WA makasih!`
+                        : act !== 'in_room'
+                        ? `${bdOrder.tenantName} sedang tidak di kamar & pintu terkunci. Taruh kresek makanannya di depan pintu — nanti langsung dia ambil sendiri & kirim WA makasih!`
                         : `Pintu Kamar ${room.id} tertutup. Taruh kresek di depan pintu (nanti dia langsung ambil sendiri) atau ketuk pintu dulu?`
                     }
                   </p>
@@ -2934,7 +2942,7 @@ class JuraganKosGame {
                 <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
                   <button class="btn-success" id="btn-drop-kresek-door">🛍️ Taruh Kresek di Depan Pintu Kamar ${room.id}</button>
                   ${
-                    act !== 'sleeping' && act !== 'out'
+                    act === 'in_room'
                       ? `<button class="btn-secondary" id="btn-open-door-kresek">🚪 Ketuk &amp; Buka Pintu Kamar</button>`
                       : ''
                   }
@@ -2987,8 +2995,8 @@ class JuraganKosGame {
                     ${
                       act === 'sleeping'
                         ? `${order.tenantName} sedang tidur & pintu terkunci. Taruh paketnya di depan pintu — nanti pas bangun langsung dia ambil sendiri & kirim WA makasih.`
-                        : act === 'out'
-                        ? `${order.tenantName} sedang keluar kos & pintu terkunci. Taruh paket di depan pintu — begitu pulang langsung dia ambil sendiri & kirim WA makasih!`
+                        : act !== 'in_room'
+                        ? `${order.tenantName} sedang tidak di kamar & pintu terkunci. Taruh paketnya di depan pintu — nanti langsung dia ambil sendiri & kirim WA makasih!`
                         : `Pintu Kamar ${room.id} tertutup. Taruh paket di depan pintu (nanti dia langsung ambil sendiri) atau ketuk pintu dulu?`
                     }
                   </p>
@@ -2996,7 +3004,7 @@ class JuraganKosGame {
                 <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
                   <button class="btn-success" id="btn-drop-pkg-door">📦 Taruh di Depan Pintu Kamar ${room.id}</button>
                   ${
-                    act !== 'sleeping' && act !== 'out'
+                    act === 'in_room'
                       ? `<button class="btn-secondary" id="btn-open-door-pkg">🚪 Ketuk &amp; Buka Pintu Kamar</button>`
                       : ''
                   }
@@ -3030,12 +3038,32 @@ class JuraganKosGame {
         if (!room.doorOpen && room.tenant && isOutsideRoom) {
           const t = room.tenant;
           const act = t.activity || 'in_room';
+          const hasLampRepairRequest = Boolean(
+            room.lampBroken ||
+              (t.complaint && !t.complaint.resolved && t.complaint.kind === 'mati_lampu')
+          );
+          if (hasLampRepairRequest && act !== 'in_room') {
+            room.doorOpen = true;
+            sfx.playDoor(true);
+            this.toast(`🔑 Masuk pakai kunci cadangan — ${t.name} minta benerin lampu Kamar ${room.id}.`);
+            this.syncAndSave();
+            break;
+          }
           sfx.playKnock();
           this.world.playPlayerGesture('knock', 1.0);
           if (act === 'sleeping') {
             // Do NOT wake sleeping tenants — let them rest peacefully!
             sfx.playClick();
             this.toast(`Zzz... ${t.name} sedang tidur pulas di Kamar ${room.id}. Biarkan istirahat dulu ya, jangan dibangunkan!`);
+            break;
+          }
+          if (act !== 'in_room') {
+            // Occupied room is locked whenever tenant is away or hanging out outside (all blocks)
+            sfx.playAlert();
+            this.toast(
+              `🔒 Kamar ${room.id} dikunci — ${t.name} sedang tidak ada di kamar. Tidak bisa masuk tanpa penghuni (kecuali ada WA minta benerin lampu).`,
+              'warn'
+            );
             break;
           }
           if (act === 'in_room') {
@@ -3045,7 +3073,7 @@ class JuraganKosGame {
               speakerName: `Pintu Kamar ${room.id}`,
               speakerRole: `${t.name} sedang bersantai di kasur`,
               text: `Tok tok tok... "Permisi ${t.name}, boleh saya masuk ke Kamar ${room.id} sebentar?"`,
-              portrait: this.portraitForTenant(t),
+              portrait: this.portraitForTenant(t, target.roomIndex!),
               portraitImage: this.portraitImageForTenant(t),
               choices: [
                 {
@@ -5281,7 +5309,7 @@ class JuraganKosGame {
       speakerRole: `Kamar ${room.id} · ${t.archetypeLabel}`,
       text,
       metaHtml,
-      portrait: this.portraitForTenant(t),
+      portrait: this.portraitForTenant(t, roomIndex),
       portraitImage: this.portraitImageForTenant(t),
       choices,
     });
