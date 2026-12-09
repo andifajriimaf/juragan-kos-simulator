@@ -495,19 +495,71 @@ class QuaterniusCharacterManager {
   private ojolLoading: Promise<{ scene: THREE.Group; clips: THREE.AnimationClip[] }> | null = null;
   private customGlbCache = new Map<string, { scene: THREE.Group; clips: THREE.AnimationClip[] }>();
   private customGlbLoading = new Map<string, Promise<{ scene: THREE.Group; clips: THREE.AnimationClip[] }>>();
+  private activeGlbLoads = 0;
+  private glbLoadQueue: (() => void)[] = [];
+  private sharedNpcHitboxGeo: THREE.CylinderGeometry | null = null;
+  private sharedNpcHitboxMat: THREE.MeshBasicMaterial | null = null;
+
+  private acquireGlbSlot(): Promise<void> {
+    if (this.activeGlbLoads < 2) {
+      this.activeGlbLoads++;
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      this.glbLoadQueue.push(() => {
+        this.activeGlbLoads++;
+        resolve();
+      });
+    });
+  }
+
+  private releaseGlbSlot() {
+    this.activeGlbLoads = Math.max(0, this.activeGlbLoads - 1);
+    const next = this.glbLoadQueue.shift();
+    if (next) {
+      if (typeof requestAnimationFrame !== 'undefined') {
+        requestAnimationFrame(() => next());
+      } else {
+        setTimeout(next, 0);
+      }
+    }
+  }
+
+  private getSharedNpcHitbox(): { geo: THREE.CylinderGeometry; mat: THREE.MeshBasicMaterial } {
+    if (!this.sharedNpcHitboxGeo) {
+      this.sharedNpcHitboxGeo = new THREE.CylinderGeometry(0.38, 0.38, 1.75, 6);
+      this.sharedNpcHitboxGeo.userData.shared = true;
+    }
+    if (!this.sharedNpcHitboxMat) {
+      this.sharedNpcHitboxMat = new THREE.MeshBasicMaterial({
+        colorWrite: false,
+        depthWrite: false,
+        transparent: true,
+        opacity: 0,
+      });
+      this.sharedNpcHitboxMat.userData.shared = true;
+    }
+    return { geo: this.sharedNpcHitboxGeo, mat: this.sharedNpcHitboxMat };
+  }
 
   private async loadRiggedGlb(url: string): Promise<{ scene: THREE.Group; clips: THREE.AnimationClip[] }> {
     const cached = this.customGlbCache.get(url);
     if (cached) return cached;
     const inflight = this.customGlbLoading.get(url);
     if (inflight) return inflight;
-    const gltfLoader = createGltfLoader();
-    const p = gltfLoader.loadAsync(url).then((gltf) => {
-      applyTextureFallbacks(gltf.scene);
-      const bundle = { scene: gltf.scene, clips: gltf.animations ?? [] };
-      this.customGlbCache.set(url, bundle);
-      return bundle;
-    });
+    const p = (async () => {
+      await this.acquireGlbSlot();
+      try {
+        const gltfLoader = createGltfLoader();
+        const gltf = await gltfLoader.loadAsync(url);
+        applyTextureFallbacks(gltf.scene);
+        const bundle = { scene: gltf.scene, clips: gltf.animations ?? [] };
+        this.customGlbCache.set(url, bundle);
+        return bundle;
+      } finally {
+        this.releaseGlbSlot();
+      }
+    })();
     this.customGlbLoading.set(url, p);
     return p;
   }
@@ -540,8 +592,16 @@ class QuaterniusCharacterManager {
         m.receiveShadow = true;
         // Prevent SkinnedMesh bind-pose bounding spheres from falsely culling walking/carrying NPCs (e.g. Ojol)
         m.frustumCulled = false;
+        // Skip CPU-skinning 70k-vertex SkinnedMeshes during raycasting; the 12-triangle hitbox below handles clicks/aiming!
+        m.raycast = () => {};
       }
     });
+    const { geo: hitGeo, mat: hitMat } = this.getSharedNpcHitbox();
+    const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+    hitMesh.position.y = targetHeight * 0.5;
+    hitMesh.castShadow = false;
+    hitMesh.receiveShadow = false;
+    root.add(hitMesh);
 
     const box = computeSkinnedBox3(cloned);
     const size = new THREE.Vector3();
@@ -764,6 +824,7 @@ class QuaterniusCharacterManager {
         if (gestureTimer <= 0) applyWalkState(w);
       },
       setSitting(s: boolean) {
+        if (sitting === s) return;
         const was = sitting;
         sitting = s;
         character.isSitting = s;

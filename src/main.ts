@@ -2493,8 +2493,9 @@ class JuraganKosGame {
       return;
     }
 
-    // Tenant already paid — send friendly upcoming schedule reminder once per billing cycle
+    // Tenant already paid — only allow friendly schedule reminder within 2 days of due date, once per cycle
     const billDay = t.nextBillDay ?? this.state.day;
+    if (billDay - this.state.day > 2) return;
     if (t.lastScheduleReminderBillDay === billDay) return;
     t.lastScheduleReminderBillDay = billDay;
     this.state.whatsappMessages.push({
