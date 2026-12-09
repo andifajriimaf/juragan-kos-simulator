@@ -1492,7 +1492,7 @@ export class KosWorld {
       metalness: 0.03,
     });
     const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(100, 8.6),
+      new THREE.PlaneGeometry(160, 8.6),
       this.roadMat
     );
     road.rotation.x = -Math.PI / 2;
@@ -1558,7 +1558,7 @@ export class KosWorld {
 
     // Road center line + Zebra Cross right in front of the kos gate!
     const stripeMat = this.mat(0xf5efe6, 0.85);
-    for (let x = -28; x <= 28; x += 4.5) {
+    for (let x = -60; x <= 60; x += 4.5) {
       if (Math.abs(x) < 3.5) continue;
       const stripe = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.2), stripeMat);
       stripe.rotation.x = -Math.PI / 2;
@@ -1574,13 +1574,13 @@ export class KosWorld {
     }
 
     // Wide warm sidewalk on Kos side (z = 6.08..7.72) AND extra-wide 3.5m sidewalk across the street (z = 14.72..18.22) — road stays a full 7m!
-    this.addBox(100, 0.12, 1.65, 0, 0.06, 6.9, this.mat(0xdfbfa5, 0.86), this.scene, false, true);
-    this.addBox(100, 0.12, 3.5, 0, 0.06, 16.47, this.mat(0xdfbfa5, 0.86), this.scene, false, true);
+    this.addBox(160, 0.12, 1.65, 0, 0.06, 6.9, this.mat(0xdfbfa5, 0.86), this.scene, false, true);
+    this.addBox(160, 0.12, 3.5, 0, 0.06, 16.47, this.mat(0xdfbfa5, 0.86), this.scene, false, true);
 
     // Iconic Indonesian Black-and-White painted curbs on BOTH sides of the road (Kanstin Hitam-Putih!)
     const curbBlack = this.mat(0x27272a, 0.8);
     const curbWhite = this.mat(0xf8fafc, 0.8);
-    for (let i = -24; i <= 24; i++) {
+    for (let i = -46; i <= 46; i++) {
       this.addBox(
         0.95,
         0.18,
@@ -2933,10 +2933,33 @@ export class KosWorld {
 
     // 4. ADJACENT LAND PLOT ("TANAH DIJUAL") -> Transforms into KOS BLOK B (Rooms 301–303)!
     this.adjacentLotSign.visible = true;
-    const postMat = this.mat(0x78350f, 0.85);
+    const postMat = this.mat(0x78350f, 0.82);
+    const lotRailMat = this.mat(0xa16207, 0.8);
+    // Perimeter wooden post-and-rail fence matching the left & right expansion lots (disappears when Blok B is built)
+    const lotCx = 15.2;
+    const lotCz = -1.6;
+    const lotW = 13.6;
+    const lotD = 13.4;
+    const lotMinX = lotCx - lotW / 2;
+    const lotMaxX = lotCx + lotW / 2;
+    const lotMinZ = lotCz - lotD / 2;
+    const lotMaxZ = lotCz + lotD / 2;
+    this.addBox(lotW, 0.08, 0.08, lotCx, 0.78, lotMaxZ, lotRailMat, this.adjacentLotSign, false, false);
+    this.addBox(lotW, 0.08, 0.08, lotCx, 0.42, lotMaxZ, lotRailMat, this.adjacentLotSign, false, false);
+    this.addBox(lotW, 0.08, 0.08, lotCx, 0.78, lotMinZ, lotRailMat, this.adjacentLotSign, false, false);
+    this.addBox(0.08, 0.08, lotD, lotMinX, 0.78, lotCz, lotRailMat, this.adjacentLotSign, false, false);
+    this.addBox(0.08, 0.08, lotD, lotMaxX, 0.78, lotCz, lotRailMat, this.adjacentLotSign, false, false);
+    for (let px = lotMinX; px <= lotMaxX + 0.01; px += lotW / 4) {
+      this.addBox(0.14, 1.05, 0.14, px, 0.52, lotMaxZ, postMat, this.adjacentLotSign, false, false);
+      this.addBox(0.14, 1.05, 0.14, px, 0.52, lotMinZ, postMat, this.adjacentLotSign, false, false);
+    }
+    for (let pz = lotMinZ + 3.35; pz < lotMaxZ - 0.5; pz += 3.35) {
+      this.addBox(0.14, 1.05, 0.14, lotMinX, 0.52, pz, postMat, this.adjacentLotSign, false, false);
+      this.addBox(0.14, 1.05, 0.14, lotMaxX, 0.52, pz, postMat, this.adjacentLotSign, false, false);
+    }
     const saleSignPivot = new THREE.Group();
-    saleSignPivot.position.set(12.3, 0, 1.5);
-    saleSignPivot.rotation.y = -0.25;
+    saleSignPivot.position.set(15.2, 0, 4.35);
+    saleSignPivot.rotation.y = 0;
     this.addBox(0.14, 1.9, 0.14, -1.0, 0.95, -0.09, postMat, saleSignPivot);
     this.addBox(0.14, 1.9, 0.14, 1.0, 0.95, -0.09, postMat, saleSignPivot);
     const saleTex = makeCanvasTexture(360, 180, (ctx, w, h) => {
@@ -2959,6 +2982,12 @@ export class KosWorld {
     );
     saleBoard.position.set(0, 1.65, 0);
     saleSignPivot.add(saleBoard);
+    tagInteractable(saleSignPivot, {
+      id: 'adjacent_lot_sale',
+      kind: 'adjacent_lot_sale',
+      label: 'Beli Lahan Baru — Kos Blok B (Klik Papan)',
+    });
+    this.interactables.push(saleSignPivot);
     this.adjacentLotSign.add(saleSignPivot);
     this.scene.add(this.adjacentLotSign);
 

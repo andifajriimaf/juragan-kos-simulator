@@ -93,11 +93,14 @@ export class PlayerControls {
 
   public setWalkTarget(x: number, z: number) {
     this.standUpForward();
-    const maxX = this.lastHasBlockB ? 21.0 : 7.35;
+    const clampedZ = Math.max(-12.35, Math.min(21.2, z));
+    const onStreet = clampedZ >= 5.5;
+    const minX = onStreet ? -34.0 : -7.55;
+    const maxX = onStreet ? 42.0 : this.lastHasBlockB ? 21.0 : 7.35;
     this.walkTarget = new THREE.Vector3(
-      Math.max(-7.55, Math.min(maxX, x)),
+      Math.max(minX, Math.min(maxX, x)),
       0,
-      Math.max(-12.35, Math.min(21.2, z))
+      clampedZ
     );
   }
 
@@ -725,9 +728,11 @@ export class PlayerControls {
         this.resolveCollisions(colliders, state);
 
         this.lastHasBlockB = Boolean(state.upgrades.lahan_baru);
-        const maxX = this.lastHasBlockB ? 21.0 : 7.35;
-        this.playerPos.x = Math.max(-7.55, Math.min(maxX, this.playerPos.x));
         this.playerPos.z = Math.max(-12.35, Math.min(21.2, this.playerPos.z));
+        const onStreet = this.playerPos.z >= 5.5;
+        const minX = onStreet ? -34.0 : -7.55;
+        const maxX = onStreet ? 42.0 : this.lastHasBlockB ? 21.0 : 7.35;
+        this.playerPos.x = Math.max(minX, Math.min(maxX, this.playerPos.x));
 
         // Strict Lantai 2 floor-footprint guard so player can NEVER walk onto thin air / float!
         if (this.playerPos.y > 1.8) {

@@ -278,7 +278,7 @@ const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l6_blokb',
-        label: 'Beli Lahan Baru Blok B (HP → Toko Online → Renovasi → Ekspansi)',
+        label: 'Beli Lahan Baru Blok B (jalan ke trotoar kanan kos & klik papan TANAH DIJUAL)',
         progressText: (st) => (st.upgrades.lahan_baru ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.upgrades.lahan_baru),
       },
