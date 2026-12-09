@@ -151,7 +151,7 @@ const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l2_banner',
-        label: 'Pasang plang "TERIMA KOS" di pagar depan (isi kasur kamar kosong dulu lalu klik pagar)',
+        label: 'Pasang plang "TERIMA KOS" di pagar depan',
         progressText: (st) =>
           st.bannerInstalled || st.rooms.filter((r) => r.tenant !== null).length >= 2 ? '1/1' : '0/1',
         isDone: (st) =>
