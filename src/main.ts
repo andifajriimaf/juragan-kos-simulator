@@ -10995,19 +10995,19 @@ class JuraganKosGame {
         this.clock.getDelta();
         return;
       }
-      // Thermal-friendly frame pacing on iOS & Android:
-      // - Title screen: ~12 FPS (83ms)
-      // - Dialogue open: ~24 FPS (42ms) so background 3D stays smooth (no choppy 8 FPS stutter!)
-      // - Standing idle >1.5s: ~20 FPS (50ms)
-      // - Walking / camera drag: ~28 FPS (36ms)
+      // Vsync-aligned thermal-friendly frame pacing on 60Hz iOS & Android (avoids 36ms/50ms vsync beat stutter!):
+      // - Title screen: ~12 FPS (75ms)
+      // - Dialogue open: ~25 FPS (38ms)
+      // - Standing idle >1.5s: locked 20 FPS (45ms, never drops to 15 FPS)
+      // - Walking / camera drag: locked 30 FPS (30ms = every 2nd 60Hz vsync, silky smooth & cool!)
       const isStandingIdle = now - this.lastPlayerInputAt > 1500;
       const minFrameMs = !this.started
-        ? 83
+        ? 75
         : this.dialogue.visible
-          ? 42
+          ? 38
           : isStandingIdle
-            ? 50
-            : 36;
+            ? 45
+            : 30;
       if (now - this.lastRenderTime < minFrameMs) return;
       this.lastRenderTime = now;
     }
