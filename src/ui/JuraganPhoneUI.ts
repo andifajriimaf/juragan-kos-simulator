@@ -1097,7 +1097,7 @@ export class JuraganPhoneUI {
       const t = r.tenant;
       const billDay = t.nextBillDay ?? st.day;
       const d = ((billDay - 1) % 30) + 1;
-      const rent = t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah);
+      const rent = t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
       const arr = dueByDate.get(d) || [];
       arr.push({
         roomIdx,
@@ -1208,7 +1208,7 @@ export class JuraganPhoneUI {
     const totalMonthly = occupied.reduce((acc, r) => {
       const rent =
         r.tenant!.agreedRent ||
-        computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah);
+        computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
       return acc + rent;
     }, 0);
     const lateCount = occupied.filter((r) => r.tenant!.rentStatus === 'late').length;
@@ -1221,7 +1221,7 @@ export class JuraganPhoneUI {
         const roomIdx = st.rooms.indexOf(r);
         const rent =
           t.agreedRent ||
-          computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah);
+          computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
         const itemCount = Object.values(r.furniture).filter(Boolean).length;
         const billDay = t.nextBillDay ?? st.day;
         const remain = Math.max(0, billDay - st.day);

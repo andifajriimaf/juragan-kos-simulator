@@ -294,7 +294,7 @@ class JuraganKosGame {
           room.furniture[id] = true;
           this.clampRating(item.ratingBonus);
           sfx.playPlace();
-          const newRent = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah);
+          const newRent = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
           this.toast(`${item.name} terpasang di K.${room.id}! Sewa ${formatRupiah(newRent)}/10 hari.`);
           this.syncAndSave();
           this.phone.refresh(this.state);
@@ -309,7 +309,7 @@ class JuraganKosGame {
           this.clampRating(item.ratingBonus);
           this.logBankTx(`Beli ${item.name} (K.${room.id})`, -item.price, 'belanja');
           sfx.playPlace();
-          const newRent = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah);
+          const newRent = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
           this.toast(`${item.name} terpasang di K.${room.id}! Sewa ${formatRupiah(newRent)}/10 hari.`);
           this.syncAndSave();
           this.phone.refresh(this.state);
@@ -2429,7 +2429,7 @@ class JuraganKosGame {
     const room = this.state.rooms[roomIndex];
     const t = room?.tenant;
     if (!t) return;
-    const rent = t.agreedRent || computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah);
+    const rent = t.agreedRent || computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
     const timeLabel = `${String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0')}.${String(
       Math.floor((this.state.timeOfDay % 1) * 60)
     ).padStart(2, '0')}`;
@@ -3750,7 +3750,7 @@ class JuraganKosGame {
           sfx.playPlace();
           this.world.playPlayerGesture('repair', 0.9);
           this.world.spawnRoomFeedback(target.roomIndex!, 'sparkle');
-          this.toast(`${item.name} dipasang di Kamar ${room.id}! Sewa naik jadi ${formatRupiah(computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah))}/10 hari.`);
+          this.toast(`${item.name} dipasang di Kamar ${room.id}! Sewa naik jadi ${formatRupiah(computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme))}/10 hari.`);
           this.syncAndSave();
         }
         break;
@@ -4428,7 +4428,7 @@ class JuraganKosGame {
           room.furniture[id] = true;
           this.clampRating(item.ratingBonus);
           sfx.playPlace();
-          const newRent = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah);
+          const newRent = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
           this.toast(`${item.name} dari stok langsung terpasang di Kamar ${room.id}! Sewa jadi ${formatRupiah(newRent)}/10 hari.`);
           this.syncAndSave();
           this.openShopModal();
@@ -4447,7 +4447,7 @@ class JuraganKosGame {
           this.clampRating(item.ratingBonus);
           this.logBankTx(`Beli & pasang ${item.name} (K.${room.id})`, -item.price, 'belanja');
           sfx.playPlace();
-          const newRent = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah);
+          const newRent = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
           this.toast(`${item.name} dibeli & langsung terpasang di Kamar ${room.id}! Sewa jadi ${formatRupiah(newRent)}/10 hari.`);
           this.syncAndSave();
           this.openShopModal();
@@ -4721,7 +4721,7 @@ class JuraganKosGame {
           const minRent = Math.min(
             ...emptyReady.map((r) =>
               Math.round(
-                computeRoomRent(r.furniture, r.wallPaint, this.state.upgrades.fasad_mewah) * mult
+                computeRoomRent(r.furniture, r.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme) * mult
               )
             )
           );
@@ -4965,7 +4965,7 @@ class JuraganKosGame {
     const room = this.state.rooms[roomIndex];
     const t = room.tenant;
     if (!t) return;
-    const rent = t.agreedRent || computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah);
+    const rent = t.agreedRent || computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
 
     const activityLabels: Record<string, string> = {
       in_room: 'Sedang di kamar',
@@ -9101,7 +9101,7 @@ class JuraganKosGame {
           r.tenant = null;
           return;
         }
-        const fullRent = t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, this.state.upgrades.fasad_mewah);
+        const fullRent = t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
         const rent = Math.max(0, fullRent - (t.partialRentPaid ?? 0));
         t.rentStatus = 'paid';
         this.recordWeeklyProgress('collect_rent', 1);
