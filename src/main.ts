@@ -7023,6 +7023,17 @@ class JuraganKosGame {
         } else if (job.phase === 'to_machine_load') {
           const m = laundry.machines[job.machineIdx];
           if (m && m.status === 'idle') {
+            // Staf juga butuh deterjen — kalau habis, dia menunggu stok diisi dulu.
+            const needSoap = job.clothesCount || 1;
+            const soapRisk = this.ensureRisk();
+            if (!this.state.testMode && (soapRisk.laundrySupplies ?? 0) < needSoap) {
+              job.phase = 'idle';
+              job.customerId = null;
+              this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
+              this.toast(`Deterjen habis (butuh ${needSoap} pcs)! Staf Laundry menunggu stok diisi lewat HP.`, 'warn');
+              needsSync = true;
+              return;
+            }
             m.status = 'washing';
             m.progress = 0;
             m.hasDetergent = true;
@@ -7529,6 +7540,14 @@ class JuraganKosGame {
 
     if (m.status === 'idle') {
       if (held && !held.clean) {
+        // Deterjen itu modal: tanpa stok, cucian tidak bisa dicuci (jangan sampai cuci gratis).
+        const needSoap = held.clothesCount || 1;
+        const soapRisk = this.ensureRisk();
+        if (!this.state.testMode && (soapRisk.laundrySupplies ?? 0) < needSoap) {
+          sfx.playAlert();
+          this.toast(`Deterjen habis (butuh ${needSoap} pcs)! Beli stok di HP → Toko Online → Bahan Laundry.`, 'warn');
+          return;
+        }
         m.status = 'prep_wash';
         m.customerId = held.customerId;
         m.customerName = held.customerName;
