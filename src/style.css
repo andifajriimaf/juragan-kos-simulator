@@ -273,6 +273,18 @@ html, body {
   background: linear-gradient(135deg, #fb923c, #f97316);
 }
 
+#btn-sprint.sprinting {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #fff;
+  border-color: rgba(254, 240, 138, 0.78);
+}
+
+#btn-sprint.locked {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #fff;
+  border-color: rgba(167, 243, 208, 0.85);
+}
+
 .dock-accent.sleep-remind {
   background: linear-gradient(135deg, #f97316, #ea580c);
   border-color: #fde047;

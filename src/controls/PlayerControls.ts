@@ -39,6 +39,9 @@ export class PlayerControls {
   private isTouchDevice = false;
 
   public isSitting = false;
+  public isSprinting = false;
+  public sprintLocked = false;
+  public canSprint = true;
   private wasInsideLaundry = false;
   private savedOutdoorYaw = Math.atan2(7.2, 9.4);
   private savedOutdoorPitch = 0.66;
@@ -128,8 +131,22 @@ export class PlayerControls {
     this.onDepartureDone = onDone;
   }
 
+  public toggleSprintLock(): boolean {
+    if (!this.canSprint && !this.sprintLocked) return false;
+    this.sprintLocked = !this.sprintLocked;
+    if (this.sprintLocked) {
+      this.standUpForward();
+      this.walkTarget = null;
+    } else {
+      this.isSprinting = false;
+    }
+    return this.sprintLocked;
+  }
+
   public resetToYard() {
     this.isSitting = false;
+    this.isSprinting = false;
+    this.sprintLocked = false;
     this.walkTarget = null;
     this.departureWaypoints = [];
     this.onDepartureDone = null;
@@ -142,6 +159,8 @@ export class PlayerControls {
 
   public clearKeys() {
     this.keys.clear();
+    this.isSprinting = false;
+    this.sprintLocked = false;
   }
 
   public clearWalkTarget() {
@@ -622,6 +641,19 @@ export class PlayerControls {
       forward -= this.joyY;
       strafe += this.joyX;
 
+      // PUBG-style Auto-Sprint lock: cancel if pulling backward, otherwise keep running forward hands-free!
+      if (this.sprintLocked) {
+        if (!this.canSprint || forward < -0.25 || this.keys.has('KeyS') || this.keys.has('ArrowDown')) {
+          this.sprintLocked = false;
+        } else if (Math.hypot(forward, strafe) < 0.08) {
+          forward = 1;
+        }
+      }
+
+      const joyFullForward = this.joyY < -0.85 && Math.hypot(this.joyX, this.joyY) > 0.88;
+      const shiftHeld = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+      const wantsSprint = this.canSprint && !this.isSitting && (shiftHeld || this.sprintLocked || joyFullForward);
+
       const inputLen = Math.hypot(forward, strafe);
       if (inputLen > 0.05) {
         this.standUpForward();
@@ -630,6 +662,8 @@ export class PlayerControls {
           forward /= inputLen;
           strafe /= inputLen;
         }
+        const activeSpeed = wantsSprint ? this.moveSpeed * 1.62 : this.moveSpeed;
+        this.isSprinting = wantsSprint;
         if (this.cameraMode === 'isometric') {
           // Move aligned to current rotated isometric camera yaw (works inside Laundry 360° POV too!)
           const camForward = new THREE.Vector3(
@@ -638,13 +672,13 @@ export class PlayerControls {
             -Math.cos(this.isoYaw)
           ).normalize();
           const camRight = new THREE.Vector3(-camForward.z, 0, camForward.x);
-          vx = (camForward.x * forward + camRight.x * strafe) * this.moveSpeed * dt;
-          vz = (camForward.z * forward + camRight.z * strafe) * this.moveSpeed * dt;
+          vx = (camForward.x * forward + camRight.x * strafe) * activeSpeed * dt;
+          vz = (camForward.z * forward + camRight.z * strafe) * activeSpeed * dt;
         } else {
           const sin = Math.sin(this.yaw);
           const cos = Math.cos(this.yaw);
-          vx = (-sin * forward + cos * strafe) * this.moveSpeed * dt;
-          vz = (-cos * forward - sin * strafe) * this.moveSpeed * dt;
+          vx = (-sin * forward + cos * strafe) * activeSpeed * dt;
+          vz = (-cos * forward - sin * strafe) * activeSpeed * dt;
         }
         movingSpeed = Math.min(1, inputLen);
       } else if (this.walkTarget) {
@@ -654,12 +688,17 @@ export class PlayerControls {
         const dist = Math.hypot(dx, dz);
         if (dist < 0.25) {
           this.walkTarget = null;
+          this.isSprinting = false;
         } else {
-          const step = Math.min(dist, this.moveSpeed * dt);
+          const activeSpeed = wantsSprint ? this.moveSpeed * 1.62 : this.moveSpeed;
+          this.isSprinting = wantsSprint;
+          const step = Math.min(dist, activeSpeed * dt);
           vx = (dx / dist) * step;
           vz = (dz / dist) * step;
           movingSpeed = 1;
         }
+      } else {
+        this.isSprinting = false;
       }
 
       if (movingSpeed > 0.02) {
@@ -795,7 +834,8 @@ export class PlayerControls {
     }
     this.wasInsideLaundry = nowInLaundry;
 
-    const targetFov = nowInLaundry ? 58 : this.cameraMode === 'isometric' ? 35 : 58;
+    const sprintFovBoost = !nowInLaundry && this.isSprinting ? 3.5 : 0;
+    const targetFov = (nowInLaundry ? 58 : this.cameraMode === 'isometric' ? 35 : 58) + sprintFovBoost;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 8);
       this.camera.updateProjectionMatrix();

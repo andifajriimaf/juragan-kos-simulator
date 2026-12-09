@@ -1934,6 +1934,17 @@ class JuraganKosGame {
       this.openPhone();
     });
 
+    const sprintBtn = document.getElementById('btn-sprint');
+    sprintBtn?.addEventListener('click', () => {
+      sfx.playClick();
+      if ((this.state.energy ?? 100) <= 8 && !this.controls.sprintLocked) {
+        this.toast('⚡ Energi terlalu rendah untuk lari! Duduk sebentar atau makan di Warung Bu Dewi.', 'warn');
+        return;
+      }
+      const locked = this.controls.toggleSprintLock();
+      this.toast(locked ? '🏃 Kunci Lari aktif (gaya PUBG) — tarik mundur atau klik lagi untuk berhenti.' : 'Kunci Lari dimatikan.');
+    });
+
     document.getElementById('btn-cam')!.addEventListener('click', () => {
       sfx.playClick();
       const mode = this.controls.toggleCameraMode();
@@ -11216,9 +11227,20 @@ class JuraganKosGame {
     sfx.updateTrafficAudio(dt, this.started && !isIndoorsNow && pzNow >= 2.2, passingVeh);
     this.updateAutoCloseDoors();
     this.checkTenantRoomPrivacy(dt);
-    if (this.controls.isSitting && (this.state.energy ?? 100) < 100) {
+    this.controls.canSprint = (this.state.energy ?? 100) > 8;
+    const isSprintingNow = this.started && isWalkingNow && this.controls.isSprinting;
+    if (isSprintingNow) {
+      // Gentle realistic stamina drain while sprinting (~2.1% energy/sec; stops automatically at 8%)
+      this.state.energy = Math.max(8, (this.state.energy ?? 100) - dt * 2.1);
+      if (this.elEnergyFill) this.elEnergyFill.style.width = `${Math.round(this.state.energy)}%`;
+    } else if (this.controls.isSitting && (this.state.energy ?? 100) < 100) {
       this.state.energy = Math.min(100, (this.state.energy ?? 100) + dt * 5.5);
       if (this.elEnergyFill) this.elEnergyFill.style.width = `${Math.round(this.state.energy)}%`;
+    }
+    const elSprintBtn = document.getElementById('btn-sprint');
+    if (elSprintBtn) {
+      elSprintBtn.classList.toggle('locked', this.controls.sprintLocked);
+      elSprintBtn.classList.toggle('sprinting', isSprintingNow && !this.controls.sprintLocked);
     }
     const onTitleScreen = !this.started && !this.elStartOverlay.classList.contains('hidden');
     const savedTime = this.state.timeOfDay;
@@ -11229,6 +11251,7 @@ class JuraganKosGame {
       this.state.weather = 'sunny';
     }
     this.world.setPlayerSitting(this.controls.isSitting);
+    this.world.setPlayerSprinting(isSprintingNow);
     this.world.update(
       dt,
       this.elapsed,

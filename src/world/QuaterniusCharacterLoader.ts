@@ -845,7 +845,7 @@ class QuaterniusCharacterManager {
             const moved = Math.hypot(root.position.x - lastPosX, root.position.z - lastPosZ);
             const speed = moved / safeDt;
             if (speed > 0.12) {
-              const targetTs = Math.max(0.72, Math.min(1.65, speed / 1.48));
+              const targetTs = Math.max(0.72, Math.min(2.25, speed / 1.48));
               walkTimeScale += (targetTs - walkTimeScale) * Math.min(1, safeDt * 8);
               actWalk.setEffectiveTimeScale(walkTimeScale);
             }
@@ -1805,7 +1805,7 @@ class QuaterniusCharacterManager {
             if (moved < 2.5) {
               const speed = moved / Math.max(0.001, clampedDt);
               if (speed > 0.05) {
-                const targetTs = Math.max(0.75, Math.min(1.6, speed / 1.35));
+                const targetTs = Math.max(0.75, Math.min(2.25, speed / 1.35));
                 walkTimeScale += (targetTs - walkTimeScale) * Math.min(1, clampedDt * 8);
               }
             }

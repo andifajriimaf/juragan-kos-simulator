@@ -666,6 +666,12 @@ export class KosWorld {
     this.playerRig?.setSitting(sitting);
   }
 
+  private playerSprinting = false;
+
+  public setPlayerSprinting(sprinting: boolean) {
+    this.playerSprinting = sprinting;
+  }
+
   /** Toggle lightweight graphics preset (reduces street walkers & traffic vehicles without lowering 1.0x resolution) */
   public setGraphicsLite(lite: boolean) {
     this.streetWalkers.forEach((w, idx) => {
@@ -9490,7 +9496,11 @@ export class KosWorld {
     // Any 3D object (wall, fence, pillar, roof, tree, awning, kiosk) standing between camera & Juragan turns translucent automatically!
     this.updateCameraOcclusionFade(cameraPos, playerPos);
 
-    this.playerRig?.update(dt);
+    if (this.playerRig) {
+      const targetLean = this.playerSprinting ? 0.14 : 0;
+      this.playerRig.group.rotation.x += (targetLean - this.playerRig.group.rotation.x) * Math.min(1, dt * 10);
+      this.playerRig.update(dt);
+    }
 
     // Update 3D action feedback particles (coins, sparkles, hearts, dust, alerts)
     for (let i = this.feedbackParticles.length - 1; i >= 0; i--) {
