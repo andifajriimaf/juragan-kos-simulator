@@ -199,6 +199,21 @@ export function computeMinInstallment(loanBalance: number): number {
   return Math.min(loanBalance, Math.max(50_000, Math.ceil((loanBalance * 0.1) / 10_000) * 10_000));
 }
 
+/**
+ * Stok bahan (deterjen Laundry / porsi Warung) cukup untuk sejumlah unit?
+ * Dipakai Laundry (manual & staf) dan Warung supaya modal ini tidak bisa dilewati,
+ * dan Mode Tes selalu lolos supaya bisa bebas mencoba.
+ */
+export function hasSuppliesInStock(
+  supplies: number | undefined,
+  unitsNeeded: number,
+  testMode = false
+): boolean {
+  if (testMode) return true;
+  const need = Math.max(1, Math.ceil(Number.isFinite(unitsNeeded) ? unitsNeeded : 1));
+  return (Number.isFinite(supplies) ? (supplies as number) : 0) >= need;
+}
+
 /** Security deposit held when a tenant moves in. */
 export function computeDeposit(monthlyRent: number): number {
   return Math.round(monthlyRent * ECONOMY_CONFIG.rentAndArrears.depositMonths);

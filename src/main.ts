@@ -73,7 +73,7 @@ import {
   TRAIT_LABELS,
   WEEKLY_EVENTS,
 } from './story';
-import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
+import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
 import { sfx } from './audio';
 import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
 import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, resolveStreetNpcPortraitProfile } from './world/streetWalkers';
@@ -6563,7 +6563,7 @@ class JuraganKosGame {
     const cust = w.customers[slotIdx];
     if (!cust) return;
     const risk = this.ensureRisk();
-    if (!this.state.testMode && (risk.warungSupplies ?? 0) <= 0) {
+    if (!hasSuppliesInStock(risk.warungSupplies, 1, this.state.testMode)) {
       sfx.playAlert();
       this.toast('Stok bahan baku Warung habis! Beli stok dulu di HP → Bank.', 'warn');
       return;
@@ -7026,7 +7026,7 @@ class JuraganKosGame {
             // Staf juga butuh deterjen — kalau habis, dia menunggu stok diisi dulu.
             const needSoap = job.clothesCount || 1;
             const soapRisk = this.ensureRisk();
-            if (!this.state.testMode && (soapRisk.laundrySupplies ?? 0) < needSoap) {
+            if (!hasSuppliesInStock(soapRisk.laundrySupplies, needSoap, this.state.testMode)) {
               job.phase = 'idle';
               job.customerId = null;
               this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
@@ -7543,7 +7543,7 @@ class JuraganKosGame {
         // Deterjen itu modal: tanpa stok, cucian tidak bisa dicuci (jangan sampai cuci gratis).
         const needSoap = held.clothesCount || 1;
         const soapRisk = this.ensureRisk();
-        if (!this.state.testMode && (soapRisk.laundrySupplies ?? 0) < needSoap) {
+        if (!hasSuppliesInStock(soapRisk.laundrySupplies, needSoap, this.state.testMode)) {
           sfx.playAlert();
           this.toast(`Deterjen habis (butuh ${needSoap} pcs)! Beli stok di HP → Toko Online → Bahan Laundry.`, 'warn');
           return;

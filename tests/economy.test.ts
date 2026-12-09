@@ -7,6 +7,7 @@ import {
   computeMonthlyBills,
   ECONOMY_CONFIG,
   effectiveLateChance,
+  hasSuppliesInStock,
   loanBalanceAfterBorrow,
   loanMonthlyInterest,
   nextRentBillDay,
@@ -135,8 +136,7 @@ test('next rent bill is one month later', () => {
   assert.equal(nextRentBillDay(45), 55);
 });
 
-test('tenants flee only after the allowed late days', () => {
-  const limit = ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
+test('tenants flee only after the allowed late days', () => {  const limit = ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
   assert.equal(shouldTenantFlee(limit - 1), false);
   assert.equal(shouldTenantFlee(limit), true);
   assert.equal(shouldTenantFlee(0), false);
@@ -180,4 +180,17 @@ test('gains are damped above 4.0 stars and the rating stays in 1..5', () => {
   assert.equal(applyRatingDelta(4.99, 5), 5);
   assert.equal(applyRatingDelta(1.01, -5), 1);
   assert.equal(applyRatingDelta(3.456, 0), 3.46);
+});
+
+test('stok bahan (deterjen & porsi Warung) wajib cukup, kecuali di Mode Tes', () => {
+  // Cukup / kurang / stok kosong / angka aneh
+  assert.equal(hasSuppliesInStock(5, 3), true);
+  assert.equal(hasSuppliesInStock(2, 3), false);
+  assert.equal(hasSuppliesInStock(0, 1), false);
+  assert.equal(hasSuppliesInStock(undefined, 1), false);
+  assert.equal(hasSuppliesInStock(Number.NaN, 1), false);
+  // Mode Tes selalu lolos supaya bebas mencoba
+  assert.equal(hasSuppliesInStock(0, 4, true), true);
+  // 1 unit minimal, jadi 0 pcs tetap butuh 1 bahan
+  assert.equal(hasSuppliesInStock(1, 0), true);
 });
