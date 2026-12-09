@@ -275,14 +275,14 @@ export function migrateSave(raw: string): GameState | null {
     parsed.reputation = parsed.reputation ?? 60;
     // Save lawas bisa tidak punya angka dasar ini. Tanpa default, `tenantsServed += 1`
     // di main.ts berubah jadi NaN lalu tersimpan sebagai null (progres rusak).
-    parsed.day = parsed.day ?? 1;
-    parsed.timeOfDay = parsed.timeOfDay ?? 7.5;
-    parsed.money = parsed.money ?? 0;
-    parsed.rating = parsed.rating ?? 2;
-    parsed.totalEarned = parsed.totalEarned ?? 0;
-    parsed.tenantsServed = parsed.tenantsServed ?? 0;
-    parsed.galonStock = parsed.galonStock ?? 0;
-    parsed.tokenQuota = parsed.tokenQuota ?? 0;
+    parsed.day = Number.isFinite(parsed.day) ? parsed.day : 1;
+    parsed.timeOfDay = Number.isFinite(parsed.timeOfDay) ? parsed.timeOfDay : 7.5;
+    parsed.money = Number.isFinite(parsed.money) ? parsed.money : 0;
+    parsed.rating = Number.isFinite(parsed.rating) ? parsed.rating : 2;
+    parsed.totalEarned = Number.isFinite(parsed.totalEarned) ? parsed.totalEarned : 0;
+    parsed.tenantsServed = Number.isFinite(parsed.tenantsServed) ? parsed.tenantsServed : 0;
+    parsed.galonStock = Number.isFinite(parsed.galonStock) ? parsed.galonStock : 0;
+    parsed.tokenQuota = Number.isFinite(parsed.tokenQuota) ? parsed.tokenQuota : 0;
     parsed.testMode = Boolean(parsed.testMode);
     // Save lama belum punya difficulty → Normal (angka & perilaku tetap seperti sebelumnya).
     if (!isDifficultyId(parsed.difficulty)) parsed.difficulty = 'normal';

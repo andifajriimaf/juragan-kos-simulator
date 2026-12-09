@@ -93,15 +93,13 @@ export class PlayerControls {
 
   public setWalkTarget(x: number, z: number) {
     this.standUpForward();
-    const clampedZ = Math.max(-12.35, Math.min(21.2, z));
-    const onStreet = clampedZ >= 5.5;
-    const minX = onStreet ? -34.0 : -7.55;
-    const maxX = onStreet ? 42.0 : this.lastHasBlockB ? 21.0 : 7.35;
-    this.walkTarget = new THREE.Vector3(
-      Math.max(minX, Math.min(maxX, x)),
-      0,
-      clampedZ
-    );
+    let clampedX = Math.max(-34.0, Math.min(42.0, x));
+    let clampedZ = Math.max(-12.35, Math.min(21.2, z));
+    const yardMaxX = this.lastHasBlockB ? 21.0 : 7.35;
+    if ((clampedX < -7.55 || clampedX > yardMaxX) && clampedZ < 5.55) {
+      clampedZ = 5.55;
+    }
+    this.walkTarget = new THREE.Vector3(clampedX, 0, clampedZ);
   }
 
   public sitAt(x: number, y: number, z: number, facingYaw: number) {
@@ -728,11 +726,12 @@ export class PlayerControls {
         this.resolveCollisions(colliders, state);
 
         this.lastHasBlockB = Boolean(state.upgrades.lahan_baru);
+        this.playerPos.x = Math.max(-34.0, Math.min(42.0, this.playerPos.x));
         this.playerPos.z = Math.max(-12.35, Math.min(21.2, this.playerPos.z));
-        const onStreet = this.playerPos.z >= 5.5;
-        const minX = onStreet ? -34.0 : -7.55;
-        const maxX = onStreet ? 42.0 : this.lastHasBlockB ? 21.0 : 7.35;
-        this.playerPos.x = Math.max(minX, Math.min(maxX, this.playerPos.x));
+        const yardMaxX = this.lastHasBlockB ? 21.0 : 7.35;
+        if ((this.playerPos.x < -7.55 || this.playerPos.x > yardMaxX) && this.playerPos.z < 5.55) {
+          this.playerPos.z = 5.55;
+        }
 
         // Strict Lantai 2 floor-footprint guard so player can NEVER walk onto thin air / float!
         if (this.playerPos.y > 1.8) {
