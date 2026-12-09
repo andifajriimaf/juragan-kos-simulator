@@ -8000,10 +8000,23 @@ export class KosWorld {
         }
         const treeBox = new THREE.Box3().setFromObject(tpl);
         const treeCtr = new THREE.Vector3();
+        const treeSize = new THREE.Vector3();
         treeBox.getCenter(treeCtr);
+        treeBox.getSize(treeSize);
         const normalizedTpl = new THREE.Group();
         tpl.position.set(-treeCtr.x, -treeBox.min.y, -treeCtr.z);
         normalizedTpl.add(tpl);
+        // Ground every GLB tree with a clearly visible warm-brown trunk base so no canopy ever looks trunkless/floating (especially at night)!
+        const sturdyTrunkH = Math.max(1.8, Math.min(2.8, treeSize.y * 0.45));
+        const sturdyTrunkMat = this.mat(0xffffff, 0.9, makeWoodTexture('#6b4423', '#422612'));
+        const sturdyTrunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.15, 0.25, sturdyTrunkH, 10),
+          sturdyTrunkMat
+        );
+        sturdyTrunk.position.y = sturdyTrunkH * 0.5;
+        sturdyTrunk.castShadow = true;
+        sturdyTrunk.receiveShadow = true;
+        normalizedTpl.add(sturdyTrunk);
 
         this.treeModelMounts.forEach((mount, mountIdx) => {
           if (mountIdx % treeUrls.length !== variantIdx) return;
@@ -8132,28 +8145,20 @@ export class KosWorld {
       this.snowGroup.visible = false;
       this.scene.add(this.snowGroup);
 
-      // Soft frosted white snow ground patches outside fence & across road (visible only during snow season!)
-      const snowBlanketMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.92, metalness: 0.02 });
-      const blankets: [number, number, number, number][] = [
-        [-15.5, -2.5, 13, 15],
-        [28.5, -2.5, 13, 15],
-        [6, -15, 58, 12],
-        [6, 20.5, 64, 8],
-      ];
-      for (const [bx, bz, bw, bd] of blankets) {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(bw, bd), snowBlanketMat);
-        m.rotation.x = -Math.PI / 2;
-        m.position.set(bx, 0.03, bz);
-        m.receiveShadow = true;
-        this.snowCoverGroup.add(m);
-      }
-      // Small decorative snow mounds/drifts around kos fences, corners, & yard edges (1 InstancedMesh = zero mobile heat!)
+      // Small decorative snow mounds/drifts around kos fences, corners, yard edges, & expansion lots (no flat white sheets over grass!)
       const moundSpots: [number, number, number, number][] = [
         // Front fence inner/outer edges (left & right of gate, never blocking gate x=-1.6..1.6)
         [-6.6, 5.45, 0.72, 0.24],
         [-4.9, 5.55, 0.58, 0.2],
         [-2.4, 5.5, 0.52, 0.18],
         [2.5, 5.5, 0.56, 0.2],
+        // Scattered natural snow mounds along left & right expansion lots
+        [-17.2, 4.4, 0.95, 0.26],
+        [-12.2, 4.2, 0.85, 0.24],
+        [-15.0, -3.5, 1.05, 0.28],
+        [25.6, 4.4, 0.9, 0.26],
+        [30.8, 4.2, 0.95, 0.26],
+        [28.5, -3.5, 1.05, 0.28],
         [4.8, 5.55, 0.68, 0.23],
         [6.9, 5.42, 0.62, 0.21],
         // Left & right yard perimeter edges
