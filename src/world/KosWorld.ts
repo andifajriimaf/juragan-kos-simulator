@@ -1607,6 +1607,32 @@ export class KosWorld {
       );
     }
 
+    // Visual boundary barriers at the left & right ends of the playable street (player stops here, NPCs & traffic pass freely!)
+    const barrierPostMat = this.mat(0x334155, 0.72);
+    const barrierStripeMat = this.mat(0xf59e0b, 0.55);
+    const barrierWhiteMat = this.mat(0xf8fafc, 0.6);
+    for (const bx of [-22.5, 35.5]) {
+      const bg = new THREE.Group();
+      bg.position.set(bx, 0, 0);
+      // Kos-side sidewalk barrier (z = 6.08..7.72) & across-street sidewalk barrier (z = 14.72..18.22)
+      for (const [z1, z2] of [
+        [6.15, 7.65],
+        [14.85, 18.1],
+      ] as const) {
+        const len = z2 - z1;
+        const cz = (z1 + z2) / 2;
+        this.addBox(0.14, 1.05, 0.14, 0, 0.52, z1, barrierPostMat, bg, false, false);
+        this.addBox(0.14, 1.05, 0.14, 0, 0.52, z2, barrierPostMat, bg, false, false);
+        this.addBox(0.1, 0.12, len, 0, 0.82, cz, barrierStripeMat, bg, false, false);
+        this.addBox(0.1, 0.12, len, 0, 0.48, cz, barrierWhiteMat, bg, false, false);
+      }
+      // Overhead neighborhood portal gate pillars & top beam across the road (visual landmark — traffic & NPCs pass underneath!)
+      this.addBox(0.24, 3.6, 0.24, 0, 1.8, 7.75, barrierPostMat, bg, false, false);
+      this.addBox(0.24, 3.6, 0.24, 0, 1.8, 14.68, barrierPostMat, bg, false, false);
+      this.addBox(0.22, 0.24, 7.2, 0, 3.55, 11.22, barrierStripeMat, bg, false, false);
+      this.scene.add(bg);
+    }
+
     // Neighboring realistic Indonesian houses across the street (z=22.9); left & right same-side plots stay open "TANAH DIJUAL" expansion lots!
     const roofTex = makeRoofTexture();
     const houseConfigs = [
