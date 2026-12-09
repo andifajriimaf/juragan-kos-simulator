@@ -421,6 +421,9 @@ export class KosWorld {
   private mobileBathLight: THREE.PointLight | null = null;
   private streetLight: THREE.PointLight;
   private shadowDirty = true;
+  private lastShadowSunX = -999;
+  private lastShadowSunY = -999;
+  private animFrameCounter = 0;
   private cloudInstanced: THREE.InstancedMesh | null = null;
   private cloudData: { x: number; y: number; z: number; scale: number; puffs: [number, number, number, number][] }[] = [];
   private cloudTmpObj = new THREE.Object3D();
@@ -540,12 +543,12 @@ export class KosWorld {
       (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
     this.isMobileGpu = isMobileGpu;
     this.sunLight.castShadow = !isMobileGpu;
-    this.sunLight.shadow.mapSize.set(isMobileGpu ? 512 : 2048, isMobileGpu ? 512 : 2048);
-    if (isMobileGpu) {
-      this.mobileRoomLight = new THREE.PointLight(0xffe9bd, 0.0, 7.5);
-      this.mobileBathLight = new THREE.PointLight(0xfffbeb, 0.0, 5.2);
-      this.scene.add(this.mobileRoomLight, this.mobileBathLight);
-    }
+    this.sunLight.shadow.mapSize.set(isMobileGpu ? 512 : 1024, isMobileGpu ? 512 : 1024);
+    // Pool 2 dynamic room PointLights across ALL devices (PC + Mobile) instead of 32 static per-room PointLights!
+    // Cuts active PointLights in WebGL fragment shaders from ~36 down to 5 — massive late-game FPS boost when kos is huge!
+    this.mobileRoomLight = new THREE.PointLight(0xffe9bd, 0.0, 7.5);
+    this.mobileBathLight = new THREE.PointLight(0xfffbeb, 0.0, 5.2);
+    this.scene.add(this.mobileRoomLight, this.mobileBathLight);
     this.sunLight.shadow.camera.near = 2;
     this.sunLight.shadow.camera.far = 75;
     const d = 27;
@@ -3627,7 +3630,7 @@ export class KosWorld {
     parent.add(bathBulbMesh);
     const bathLight = new THREE.PointLight(0xfffbeb, 0.55, 5.2);
     bathLight.position.set(cx, baseY + 2.86, bathCenterZ);
-    if (!this.isMobileGpu) parent.add(bathLight);
+    // Pooled via mobileRoomLight/mobileBathLight so 16 rooms don't add 32 PointLights to the GPU shader!
 
     const switchGroup = new THREE.Group();
     // Mounted on the right side of the front door frame (cx + 0.78, z = -3.62): 100% clear of kipas (cx - 1.45), tanaman (cx + 1.48), lemari, meja, & kasur!
@@ -3647,7 +3650,7 @@ export class KosWorld {
 
     const ceilingLight = new THREE.PointLight(0xffe9bd, 0.75, 7.5);
     ceilingLight.position.set(cx, baseY + 2.9, -5.5);
-    if (!this.isMobileGpu) parent.add(ceilingLight);
+    // Pooled via mobileRoomLight/mobileBathLight so 16 rooms don't add 32 PointLights to the GPU shader!
 
     const darknessBox = new THREE.Mesh(
       new THREE.BoxGeometry(4.62, 3.08, 4.12),
@@ -7974,7 +7977,7 @@ export class KosWorld {
         const clone = tpl.clone(true);
         clone.traverse((c) => {
           if (c instanceof THREE.Mesh) {
-            c.castShadow = true;
+            c.castShadow = false;
             c.receiveShadow = true;
           }
         });
@@ -8022,7 +8025,7 @@ export class KosWorld {
         clone.scale.set(entry.isLuxury ? 1.12 : 1.0, entry.isLuxury ? 1.12 : 1.0, entry.isLuxury ? 1.04 : 1.0);
         clone.traverse((c) => {
           if (c instanceof THREE.Mesh) {
-            c.castShadow = true;
+            c.castShadow = false;
             c.receiveShadow = true;
             if (entry.isLuxury && c.name === 'Plane001' && c.material instanceof THREE.MeshStandardMaterial) {
               const luxMat = c.material.clone();
@@ -8072,7 +8075,7 @@ export class KosWorld {
         clone.scale.setScalar(1.0);
         clone.traverse((c) => {
           if (c instanceof THREE.Mesh) {
-            c.castShadow = !this.isMobileGpu;
+            c.castShadow = false;
             c.receiveShadow = true;
           }
         });
@@ -9240,7 +9243,8 @@ export class KosWorld {
       }
     }
 
-    this.animFrameParity = (this.animFrameParity + 1) & 1;
+    this.animFrameCounter = (this.animFrameCounter + 1) & 3;
+    this.animFrameParity = this.animFrameCounter & 1;
     // Soft pulse on active interactable ground highlight ring
     if (this.interactRing?.visible && this.interactRingMat) {
       const pulse = 1 + Math.sin(elapsed * 5.2) * 0.07;
@@ -9923,10 +9927,16 @@ export class KosWorld {
             rv.tenantRig.setLookTarget?.(
               this.talkingTenantRoomIndex === idx || nearJuragan ? playerPos : null
             );
-            // Distant tenants animate at half rate; motion stays correct via doubled dt.
+            // Tiered LOD animation rate for large kos (12–16+ tenants): full rate nearby, 1/2 mid, 1/4 far!
             const tenantDist = Math.hypot(tp.x - playerPos.x, tp.z - playerPos.z);
-            if (tenantDist < 18 || this.animFrameParity === 0) {
-              rv.tenantRig.update(tenantDist < 18 ? dt : dt * 2);
+            if (tenantDist < 11) {
+              rv.tenantRig.update(dt);
+            } else if (tenantDist < 20) {
+              if ((this.animFrameCounter & 1) === (idx & 1)) {
+                rv.tenantRig.update(dt * 2);
+              }
+            } else if ((this.animFrameCounter & 3) === (idx & 3)) {
+              rv.tenantRig.update(dt * 4);
             }
           }
         }
@@ -11298,6 +11308,9 @@ export class KosWorld {
     if (this.isMobileGpu && this.occFrameCount % 3 !== 0 && camMovedSq < 0.08 && playerMovedSq < 0.08) {
       return;
     }
+    if (!this.isMobileGpu && this.occFrameCount % 2 !== 0 && camMovedSq < 0.06 && playerMovedSq < 0.06) {
+      return;
+    }
     this.lastOccCamPos.copy(cameraPos);
     this.lastOccPlayerPos.copy(playerPos);
 
@@ -11444,7 +11457,6 @@ export class KosWorld {
     for (const bm of this.porchBulbMats) {
       bm.emissiveIntensity = bulbGlow;
     }
-    this.shadowDirty = true;
 
     this.scene.background = this.currentSky;
     if (this.scene.fog instanceof THREE.Fog) {
@@ -11453,11 +11465,14 @@ export class KosWorld {
       this.scene.fog.far = this.isRaining ? 62 : 88;
     }
 
-    this.sunLight.position.set(
-      Math.cos(sunAngle) * 20,
-      Math.max(5, Math.sin(sunAngle) * 24),
-      15
-    );
+    const newSunX = Math.cos(sunAngle) * 20;
+    const newSunY = Math.max(5, Math.sin(sunAngle) * 24);
+    this.sunLight.position.set(newSunX, newSunY, 15);
+    if (Math.abs(newSunX - this.lastShadowSunX) + Math.abs(newSunY - this.lastShadowSunY) > 0.35) {
+      this.lastShadowSunX = newSunX;
+      this.lastShadowSunY = newSunY;
+      this.shadowDirty = true;
+    }
     this.sunLight.intensity = sunIntensity;
     this.sunLight.color.setHex(light.sunColorHex);
     this.hemiLight.intensity = hemiIntensity;
