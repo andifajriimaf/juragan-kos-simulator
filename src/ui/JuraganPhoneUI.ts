@@ -818,7 +818,7 @@ export class JuraganPhoneUI {
               <div class="wa-action-card">
                 <div class="wa-action-title">Permintaan Upgrade Kamar ${room.id}</div>
                 <div class="wa-action-sub">Buka Toko untuk pasang barang/cat yang diminta (+0,25★ Rating &amp; sewa kamar naik)</div>
-                <button data-wa-action="shop" class="btn-primary">Buka Toko [B]</button>
+                <button data-wa-action="shop" data-wa-room="${latest.roomIndex}" data-wa-kind="${complaint.kind}" class="btn-primary">Buka Toko [B]</button>
               </div>
             `;
         }
@@ -1444,14 +1444,35 @@ export class JuraganPhoneUI {
     const activeRoom = st.rooms[this.shopRoomIdx];
     const ownedCount = (id: FurnitureType) => st.inventory[id] ?? 0;
 
+    const activeReq = activeRoom.tenant?.complaint;
+    const requestedPaint =
+      activeReq && !activeReq.resolved && activeReq.kind === 'paint' && activeRoom.wallPaint !== activeReq.targetPaint
+        ? activeReq.targetPaint
+        : null;
+    const requestedAc = Boolean(
+      activeReq && !activeReq.resolved && activeReq.kind === 'ac' && !activeRoom.furniture.ac
+    );
+    const requestedWifiRoom = !st.upgrades.wifi_pro
+      ? st.rooms.find(
+          (r) => r.tenant?.complaint && !r.tenant.complaint.resolved && r.tenant.complaint.kind === 'wifi_pro'
+        )
+      : undefined;
+
     const roomPills = st.rooms
-      .map(
-        (r, i) => `
-          <button class="phone-room-pill ${i === this.shopRoomIdx ? 'active' : ''}" data-shop-room="${i}">
-            <span class="room-pill-dot ${r.tenant ? 'occ' : 'empty'}"></span>K.${r.id}
+      .map((r, i) => {
+        const c = r.tenant?.complaint;
+        const hasReq = Boolean(
+          c &&
+            !c.resolved &&
+            ((c.kind === 'paint' && r.wallPaint !== c.targetPaint) ||
+              (c.kind === 'ac' && !r.furniture.ac))
+        );
+        return `
+          <button class="phone-room-pill ${i === this.shopRoomIdx ? 'active' : ''}${hasReq ? ' has-req' : ''}" data-shop-room="${i}">
+            <span class="room-pill-dot ${r.tenant ? 'occ' : 'empty'}"></span>K.${r.id}${hasReq ? ' ★' : ''}
           </button>
-        `
-      )
+        `;
+      })
       .join('');
 
     const tabs: { id: ShopCategoryTab; label: string }[] = [
@@ -1509,11 +1530,12 @@ export class JuraganPhoneUI {
               } else {
                 btnHtml = `<button class="phone-shop-btn ${canBuy ? 'buy' : 'locked'} shop-row-cta" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>${formatRp(item.price)}</button>`;
               }
+              const isReqItem = item.id === 'ac' && requestedAc;
               return `
-                <div class="phone-shop-row ${installed ? 'installed' : ''}">
+                <div class="phone-shop-row ${installed ? 'installed' : ''}${isReqItem ? ' shop-requested' : ''}">
                   <span class="phone-shop-card-ico" aria-hidden="true">${furnIcons[item.id] || '📦'}</span>
                   <div class="phone-shop-row-info">
-                    <div class="phone-shop-card-name">${item.name}</div>
+                    <div class="phone-shop-card-name">${item.name}${isReqItem ? ` <span class="shop-req-badge">Diminta K.${activeRoom.id}</span>` : ''}</div>
                     <span class="phone-shop-card-meta">+${formatRp(item.rentBonus * 4)}/10 hari</span>
                   </div>
                   ${btnHtml}
@@ -1533,13 +1555,15 @@ export class JuraganPhoneUI {
     } else if (this.shopCategory === 'dekor_cat') {
       const paintHtml = WALL_PAINT_CATALOG.map((p) => {
         const isCurrent = activeRoom.wallPaint === p.id;
+        const isReqPaint = p.id === requestedPaint;
         const canBuy = !isCurrent && st.money >= p.price;
         return `
-          <button class="phone-paint-chip ${isCurrent ? 'active' : ''}" data-shop-paint="${p.id}" ${isCurrent || !canBuy ? 'disabled' : ''}>
+          <button class="phone-paint-chip ${isCurrent ? 'active' : ''}${isReqPaint ? ' shop-requested' : ''}" data-shop-paint="${p.id}" ${isCurrent || !canBuy ? 'disabled' : ''}>
             <span class="phone-paint-dot" style="background:${p.cssHex};"></span>
             <span class="phone-paint-info">
               <b>${p.name}</b>
               <small>${isCurrent ? 'Aktif' : p.price === 0 ? 'Gratis' : formatRp(p.price)}</small>
+              ${isReqPaint ? `<span class="shop-req-badge">Diminta K.${activeRoom.id}</span>` : ''}
             </span>
           </button>
         `;
@@ -1594,10 +1618,11 @@ export class JuraganPhoneUI {
             : needsBlockBPre
               ? 'Butuh Lt.2 & Blok B'
               : formatRp(upg.price);
+        const isReqUpg = upg.id === 'wifi_pro' && Boolean(requestedWifiRoom);
         return `
-          <div class="phone-shop-card ${bought ? 'installed' : ''}">
+          <div class="phone-shop-card ${bought ? 'installed' : ''}${isReqUpg ? ' shop-requested' : ''}">
             <span class="phone-renov-tag tag-${cat}">${upgBadgeLabel(cat)}</span>
-            <div class="phone-shop-card-name">${upg.name}</div>
+            <div class="phone-shop-card-name">${upg.name}${isReqUpg && requestedWifiRoom ? ` <span class="shop-req-badge">Diminta K.${requestedWifiRoom.id}</span>` : ''}</div>
             <div class="phone-shop-card-meta">+${upg.ratingBonus.toFixed(2)} Rating</div>
             <button class="phone-shop-btn ${bought ? 'done' : canBuy ? 'buy' : 'locked'}" data-shop-upg="${upg.id}" ${canBuy ? '' : 'disabled'}>
               ${btnText}
@@ -1898,11 +1923,26 @@ export class JuraganPhoneUI {
         case 'claim':
           this.cb.onClaimWishReward(roomIdx);
           break;
-        case 'shop':
+        case 'shop': {
           click();
-          this.close();
-          this.cb.onOpenShop();
+          const kind = waAction.dataset.waKind;
+          this.shopRoomIdx = roomIdx;
+          if (kind === 'paint') {
+            this.shopCategory = 'dekor_cat';
+          } else if (kind === 'ac') {
+            this.shopCategory = 'furnitur';
+          } else if (kind === 'wifi_pro') {
+            this.shopCategory = 'renovasi';
+            this.renovasiFilter = 'fasilitas';
+          }
+          this.activeTab = 'shop';
+          this.render();
+          requestAnimationFrame(() => {
+            const hl = this.screenEl.querySelector('.shop-requested');
+            if (hl) hl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
           break;
+        }
       }
       return;
     }

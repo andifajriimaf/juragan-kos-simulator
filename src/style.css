@@ -3643,6 +3643,33 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
   border-color: #16a34a;
   background: #f0fdf4;
 }
+.phone-paint-chip.shop-requested,
+.phone-shop-row.shop-requested,
+.phone-shop-card.shop-requested {
+  border: 2px solid #ea580c;
+  background: #fff7ed;
+  box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.18);
+}
+.phone-paint-chip.shop-requested:disabled:not(.active) {
+  opacity: 0.85;
+}
+.shop-req-badge {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ea580c;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  width: fit-content;
+}
+.phone-room-pill.has-req:not(.active) {
+  border-color: #f97316;
+  background: #fff7ed;
+  color: #c2410c;
+}
 .phone-paint-chip:disabled:not(.active) {
   opacity: 0.55;
   cursor: not-allowed;
