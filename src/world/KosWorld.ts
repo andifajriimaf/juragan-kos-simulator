@@ -1625,13 +1625,11 @@ export class KosWorld {
     const futureLotRailMat = this.mat(0xa16207, 0.8);
     const futureLotSignMat = new THREE.MeshStandardMaterial({ map: futureSaleSignTex, roughness: 0.55 });
     const futureLotBackMat = this.mat(0x64748b, 0.78);
-    const futureLotGroundMat = this.mat(0x65a30d, 0.94);
     for (const lot of [
       { cx: -14.8, cz: -1.6, w: 10.6, d: 13.4, signX: -14.8, signZ: 4.55, rotY: 0.12 },
       { cx: 28.4, cz: -1.6, w: 10.6, d: 13.4, signX: 28.4, signZ: 4.55, rotY: -0.12 },
     ]) {
       const lotGroup = new THREE.Group();
-      this.addBox(lot.w, 0.06, lot.d, lot.cx, 0.03, lot.cz, futureLotGroundMat, lotGroup, false, true);
       const minX = lot.cx - lot.w / 2;
       const maxX = lot.cx + lot.w / 2;
       const minZ = lot.cz - lot.d / 2;
