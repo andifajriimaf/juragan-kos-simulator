@@ -5,12 +5,12 @@ Game simulasi 3D santai: mulai dari kos warisan yang kumuh, rapikan lingkungan, 
 ## Fitur
 
 - Diorama kos 3D: 3 kamar Lantai 1 + ekspansi Lantai 2, Blok B, taman, kolam koi, dan warung.
-- Anak kos 3D dengan animasi jalan, duduk, memegang paket, dan payung (rig Quaternius/Mixamo).
+- Anak kos 3D dengan animasi jalan, duduk, memegang paket, dan payung (rig GLB Quaternius).
 - HP Juragan: Toko Online, WhatsApp anak kos, Kalender & Tagihan, m-Banking, KUR, Rival Kos Somad.
 - Usaha sampingan: Warung Pecel, Laundry Kiloan, Kios Teras (galon & token PLN).
-- **Negosiasi gaji staf**: Kang Ujang & Mbak Rini punya gaji bulanan, moral, dan 4 pilihan tawaran (potong 10%, tetap, naik 10%, naik 25%). Naik gaji → moral naik → kerja lebih rapi (bonus rating harian); potong gaji → hemat kas tapi tawarannya bisa ditolak dan staf mogok kerja sehari.
+- **Negosiasi gaji staf**: Kang Ujang & Mbak Rini punya gaji yang dibayar tiap 10 hari, moral, dan 4 pilihan tawaran (potong 10%, tetap, naik 10%, naik 25%). Naik gaji → moral naik → kerja lebih rapi (bonus rating harian); potong gaji → hemat kas tapi tawarannya bisa ditolak dan staf mogok kerja sehari.
 - Bab cerita, 100 level, misi harian, drama sosial, weekly challenge, side-story, dan ending.
-- Ekonomi: sewa, tagihan bulanan, perawatan barang, pinjaman bank/rentenir/KUR, rating & reputasi.
+- Ekonomi: sewa, tagihan tiap 10 hari, perawatan barang, pinjaman bank/rentenir/KUR, rating & reputasi.
 - Suara prosedural penuh (Web Audio): BGM pagi/sore/malam/hujan, burung, jangkrik, kentongan, thunder, footstep.
 - Mode Tes (sandbox) yang tidak menimpa save asli, Mode Foto, dan preset Grafis Ringan untuk HP.
 - **3 preset kesulitan** (Santai / Normal / Ketat) yang dipilih saat awal main atau lewat **Mulai Baru** (tampil terkunci di Pengaturan selama save berjalan). Preset mengubah modal awal, rating awal, pengali tagihan periodik (tiap 10 hari), dan peluang penghuni telat bayar.
@@ -81,7 +81,7 @@ Butuh Node 22.18+ (Vite 8, TypeScript 5.9, dan `node --experimental-strip-types`
 
 Dua lapis, tanpa dependency test pihak ketiga:
 
-- **Unit test** — `npm test` menjalankan `node --experimental-strip-types --test tests/*.test.ts`. Ada 38 file di `tests/` untuk logika murni: ekonomi & sewa, simulasi balance 300 hari, tagihan/gaji/tunggakan/bunga bulanan (`dayTick`), preset kesulitan, save & migrasi versi (`saveMigration`/state/code/backup/slot/checkpoint), log error lokal, preferensi animasi UI (`motionPref`), gaji & moral staf, kecepatan & skala teks, pencahayaan siang-malam (`lighting`), keluhan, furnitur, aturan penghuni, pemilihan model & warga trotoar (`streetWalkers`), pesanan Warung, konten bantuan/pengaturan, HUD tour, pause menu, modal bangkrut, util HTML/Kos, dan progresi/cerita. Ini yang dijalankan CI di setiap push dan pull request.
+- **Unit test** — `npm test` menjalankan `node --experimental-strip-types --test tests/*.test.ts`. Ada 40 file di `tests/` untuk logika murni: ekonomi & sewa, simulasi balance 300 hari, tagihan/gaji/tunggakan tiap 10 hari & bunga pinjaman bulanan (`dayTick`), preset kesulitan, save & migrasi versi (`saveMigration`/state/code/backup/slot/checkpoint), log error lokal, preferensi animasi UI (`motionPref`), gaji & moral staf, kecepatan & skala teks, pencahayaan siang-malam (`lighting`), keluhan, furnitur, aturan penghuni, pemilihan model & warga trotoar (`streetWalkers`), pesanan Warung, konten bantuan/pengaturan, HUD tour, pause menu, modal bangkrut, util HTML/Kos, dan progresi/cerita. Ini yang dijalankan CI di setiap push dan pull request.
 - **Self-test di browser** — buka `https://<alamat-game>/?selftest=1` untuk cek cerita, misi, ending, alumni, tier rating, dan angka ekonomi pada build yang sedang jalan. Hasil muncul di toast, modal, dan `console.table`.
 
 CI (`.github/workflows/deploy-pages.yml`) menjalankan `npm ci` → `npm test` → `npm run build`; job deploy hanya jalan di `main`.
