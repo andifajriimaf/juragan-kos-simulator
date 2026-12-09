@@ -3580,13 +3580,13 @@ class JuraganKosGame {
             seatY = 0.24;
             seatToast = 'Duduk santai di Gazebo Taman. Tekan E/klik lagi atau gerakkan joystick untuk berdiri.';
           } else if (target.id === 'garden_bench_pond_l') {
-            seat = pickSideSeat([4.64, 1.25, Math.PI / 2], [4.64, 2.05, Math.PI / 2]);
+            seat = pickSideSeat([4.48, 1.25, Math.PI / 2], [4.48, 2.05, Math.PI / 2]);
           } else if (target.id === 'garden_bench_pond_r') {
-            seat = pickSideSeat([10.26, 1.25, -Math.PI / 2], [10.26, 2.05, -Math.PI / 2]);
+            seat = pickSideSeat([10.42, 1.25, -Math.PI / 2], [10.42, 2.05, -Math.PI / 2]);
           } else if (this.state.upgrades.kolam_mewah) {
-            seat = pickSideSeat([4.64, 1.25, Math.PI / 2], [4.64, 2.05, Math.PI / 2]);
+            seat = pickSideSeat([4.48, 1.25, Math.PI / 2], [4.48, 2.05, Math.PI / 2]);
           } else {
-            seat = pickSideSeat([-4.95, 4.02, Math.PI], [-4.15, 4.02, Math.PI]);
+            seat = pickSideSeat([-4.95, 4.12, Math.PI], [-4.15, 4.12, Math.PI]);
           }
           this.controls.sitAt(seat[0], seatY, seat[1], seat[2]);
           this.world.setPlayerSitting(true);

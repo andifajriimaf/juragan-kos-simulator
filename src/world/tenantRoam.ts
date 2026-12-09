@@ -1,15 +1,15 @@
 export type YardSeat = [number, number, number];
 
 const KOLAM_MEWAH_SEATS: readonly YardSeat[] = [
-  [4.64, 1.2, Math.PI / 2],
-  [4.64, 2.1, Math.PI / 2],
-  [10.26, 1.2, -Math.PI / 2],
-  [10.26, 2.1, -Math.PI / 2],
+  [4.48, 1.2, Math.PI / 2],
+  [4.48, 2.1, Math.PI / 2],
+  [10.42, 1.2, -Math.PI / 2],
+  [10.42, 2.1, -Math.PI / 2],
 ];
 
 const STANDARD_BENCH_SEATS: readonly YardSeat[] = [
-  [-4.85, 3.92, Math.PI],
-  [-3.75, 3.92, Math.PI],
+  [-4.85, 4.12, Math.PI],
+  [-3.75, 4.12, Math.PI],
 ];
 
 /** Returns available garden/poolside bench seats `[x, z, faceYaw]` for the current upgrade state. */
