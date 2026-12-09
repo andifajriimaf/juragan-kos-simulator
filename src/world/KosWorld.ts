@@ -6255,6 +6255,40 @@ export class KosWorld {
           ? 'LAUNDRY KILOAN'
           : 'KIOS & MART 24 JAM';
       // Open-front cozy stylized kiosk (spacious 5.1m x 3.5m room for Laundry!)
+      const floorMat = isLaundry
+        ? new THREE.MeshStandardMaterial({
+            map: makeCanvasTexture(256, 256, (ctx, w, h) => {
+              ctx.fillStyle = isLuxLaundry ? '#faf7f0' : '#f1f5f9';
+              ctx.fillRect(0, 0, w, h);
+              // Subtle ceramic / marble grout grid (4x4 tiles)
+              ctx.strokeStyle = isLuxLaundry ? '#d6cfc2' : '#cbd5e1';
+              ctx.lineWidth = 3;
+              for (let i = 0; i <= 4; i++) {
+                const p = (i * w) / 4;
+                ctx.beginPath();
+                ctx.moveTo(p, 0);
+                ctx.lineTo(p, h);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(0, p);
+                ctx.lineTo(w, p);
+                ctx.stroke();
+              }
+              if (isLuxLaundry) {
+                // Subtle warm marble veins
+                ctx.strokeStyle = 'rgba(180, 155, 110, 0.22)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(14, 30);
+                ctx.quadraticCurveTo(95, 78, 220, 42);
+                ctx.moveTo(40, 195);
+                ctx.quadraticCurveTo(150, 145, 244, 210);
+                ctx.stroke();
+              }
+            }),
+            roughness: isLuxLaundry ? 0.22 : 0.58,
+          })
+        : this.mat(0xe7e5e4, 0.72);
       this.addBox(
         isLaundry ? 5.15 : 3.85,
         0.14,
@@ -6262,7 +6296,7 @@ export class KosWorld {
         0,
         0.07,
         isLaundry ? 0.4 : 0,
-        this.mat(isLuxLaundry ? 0xfefce8 : isLaundry ? 0xf1f5f9 : 0xe7e5e4, isLuxLaundry ? 0.25 : 0.72),
+        floorMat,
         g
       ); // tiled/marble floor slab
       const backWallMesh = this.addBox(
@@ -6351,7 +6385,160 @@ export class KosWorld {
           }
           // Welcome mat at Laundry entrance
           this.addBox(0.55, 0.02, 0.95, -2.85, 0.015, 0.42, this.mat(0x1e293b, 0.88), g, false, false);
+          // Wall-mounted AC Split indoor unit high on back wall (keeps Laundry Premium cool!)
+          this.addBox(0.95, 0.26, 0.2, 1.55, 2.34, -1.16, this.mat(0xf8fafc, 0.28), g, false, false);
+          this.addBox(0.86, 0.035, 0.03, 1.55, 2.25, -1.055, this.mat(0x334155, 0.4), g, false, false);
+          this.addBox(0.05, 0.02, 0.02, 1.92, 2.36, -1.055, ledWarmMat, g, false, false);
         }
+
+        // === REALISTIC LAUNDRY SHOP PROPS (both Standard & Premium!) ===
+        const laundryCounterZ = 1.85;
+        // 1. Digital Weighing Scale (Timbangan Digital) on counter left-center
+        this.addBox(0.38, 0.07, 0.34, -0.72, 1.055, laundryCounterZ, this.mat(0x334155, 0.38), g, false, false);
+        this.addBox(0.32, 0.025, 0.28, -0.72, 1.1, laundryCounterZ, new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.72, roughness: 0.2 }), g, false, false);
+        this.addBox(0.04, 0.24, 0.04, -0.72, 1.19, laundryCounterZ - 0.14, this.mat(0x475569, 0.4), g, false, false);
+        const scaleLcdTex = makeCanvasTexture(128, 64, (ctx, w, h) => {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#22c55e';
+          ctx.font = 'bold 30px monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('3.5 kg', w / 2, h / 2);
+        });
+        const scaleHead = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 0.12, 0.05),
+          [
+            this.mat(0x1e293b, 0.4),
+            this.mat(0x1e293b, 0.4),
+            this.mat(0x1e293b, 0.4),
+            this.mat(0x1e293b, 0.4),
+            new THREE.MeshBasicMaterial({ map: scaleLcdTex }),
+            new THREE.MeshBasicMaterial({ map: scaleLcdTex }),
+          ]
+        );
+        scaleHead.position.set(-0.72, 1.33, laundryCounterZ - 0.14);
+        g.add(scaleHead);
+
+        // 2. Neatly plastic-wrapped finished laundry bundles on counter center-left
+        const wrapMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.45, roughness: 0.15 });
+        const bundleCols = [0x60a5fa, 0xfb7185, 0x34d399];
+        bundleCols.forEach((bcol, bi) => {
+          const by = 1.07 + bi * 0.095;
+          this.addBox(0.38, 0.08, 0.28, -0.15, by, laundryCounterZ - 0.02, this.mat(bcol, 0.78), g, false, false);
+        });
+        this.addBox(0.41, 0.3, 0.31, -0.15, 1.17, laundryCounterZ - 0.02, wrapMat, g, false, false);
+
+        // 3. Detergent & Softener 5L Jerrycans + Laundry Basket on left back corner (x = -1.78)
+        this.addBox(0.72, 0.04, 0.36, -1.82, 0.62, -1.06, this.mat(0x64748b, 0.45), g, false, false);
+        this.addBox(0.18, 0.3, 0.14, -2.02, 0.79, -1.06, this.mat(0x2563eb, 0.35), g, false, false); // blue detergent 5L
+        this.addBox(0.06, 0.05, 0.06, -2.02, 0.96, -1.06, this.mat(0xffffff, 0.4), g, false, false);
+        this.addBox(0.18, 0.3, 0.14, -1.78, 0.79, -1.06, this.mat(0xec4899, 0.35), g, false, false); // pink softener 5L
+        this.addBox(0.06, 0.05, 0.06, -1.78, 0.96, -1.06, this.mat(0xffffff, 0.4), g, false, false);
+        this.addBox(0.16, 0.26, 0.12, -1.56, 0.77, -1.06, this.mat(0xf59e0b, 0.35), g, false, false); // yellow stain remover
+        // Laundry hamper basket under detergent shelf
+        this.addBox(0.46, 0.38, 0.36, -1.82, 0.33, -0.96, this.mat(isLuxLaundry ? 0xd6d3d1 : 0x38bdf8, 0.65), g, false, false);
+        this.addBox(0.38, 0.12, 0.28, -1.82, 0.54, -0.96, this.mat(0xfef08a, 0.85), g, false, false);
+
+        // 4. Steam Ironing Table + Iron (Meja Setrika Uap) in right back corner (x = +1.86)
+        this.addBox(0.84, 0.05, 0.38, 1.86, 0.86, -0.88, this.mat(isLuxLaundry ? 0xe2e8f0 : 0xbae6fd, 0.78), g, false, false);
+        this.addBox(0.05, 0.72, 0.05, 1.54, 0.5, -0.88, this.mat(0x475569, 0.45), g, false, false);
+        this.addBox(0.05, 0.72, 0.05, 2.18, 0.5, -0.88, this.mat(0x475569, 0.45), g, false, false);
+        // Compact steam iron resting on ironing board
+        this.addBox(0.18, 0.04, 0.1, 2.08, 0.905, -0.88, new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.7, roughness: 0.22 }), g, false, false);
+        this.addBox(0.14, 0.07, 0.08, 2.08, 0.955, -0.88, this.mat(isLuxLaundry ? 0x0f172a : 0x0284c7, 0.35), g, false, false);
+
+        // 5. Wall-mounted Service Pricelist Poster (Daftar Layanan) on right interior wall
+        const menuPosterTex = makeCanvasTexture(220, 280, (ctx, w, h) => {
+          ctx.fillStyle = isLuxLaundry ? '#0f172a' : '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = isLuxLaundry ? '#d4af37' : '#0284c7';
+          ctx.lineWidth = 8;
+          ctx.strokeRect(4, 4, w - 8, h - 8);
+          ctx.fillStyle = isLuxLaundry ? '#d4af37' : '#0284c7';
+          ctx.fillRect(8, 8, w - 16, 48);
+          ctx.fillStyle = isLuxLaundry ? '#0f172a' : '#ffffff';
+          ctx.font = 'bold 20px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('DAFTAR HARGA', w / 2, 40);
+          ctx.textAlign = 'left';
+          ctx.fillStyle = isLuxLaundry ? '#f8fafc' : '#1e293b';
+          ctx.font = 'bold 16px sans-serif';
+          const rows = isLuxLaundry
+            ? [
+                ['Cuci + Setrika', '7rb/pcs'],
+                ['Express 3 Jam', '10rb/pcs'],
+                ['Dry Clean Jas', '25rb/pcs'],
+                ['Bedcover', '30rb/pcs'],
+                ['Parfum Mewah', 'GRATIS'],
+              ]
+            : [
+                ['Cuci Kering', '4rb/pcs'],
+                ['Cuci + Setrika', '5rb/pcs'],
+                ['Setrika Saja', '3rb/pcs'],
+                ['Bedcover', '20rb/pcs'],
+                ['Antar Jemput', 'GRATIS'],
+              ];
+          rows.forEach(([name, price], ri) => {
+            const ry = 88 + ri * 36;
+            ctx.fillStyle = isLuxLaundry ? '#e2e8f0' : '#334155';
+            ctx.fillText(name, 16, ry);
+            ctx.fillStyle = isLuxLaundry ? '#fde047' : '#0284c7';
+            ctx.textAlign = 'right';
+            ctx.fillText(price, w - 16, ry);
+            ctx.textAlign = 'left';
+          });
+        });
+        const menuPoster = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.66, 0.84),
+          new THREE.MeshBasicMaterial({ map: menuPosterTex })
+        );
+        menuPoster.rotation.y = -Math.PI / 2;
+        menuPoster.position.set(2.41, 1.56, 1.48);
+        g.add(menuPoster);
+
+        // 6. Sidewalk A-Frame Standing Promo Board outside front-left corner
+        const aFrameGrp = new THREE.Group();
+        aFrameGrp.position.set(-2.95, 0, 2.55);
+        aFrameGrp.rotation.y = 0.25;
+        const aFrameTex = makeCanvasTexture(180, 240, (ctx, w, h) => {
+          ctx.fillStyle = isLuxLaundry ? '#0f172a' : '#0284c7';
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = isLuxLaundry ? '#d4af37' : '#fde047';
+          ctx.lineWidth = 8;
+          ctx.strokeRect(6, 6, w - 12, h - 12);
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 24px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(isLuxLaundry ? 'PREMIUM' : 'EXPRESS', w / 2, 54);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 28px sans-serif';
+          ctx.fillText('LAUNDRY', w / 2, 92);
+          ctx.font = 'bold 18px sans-serif';
+          ctx.fillStyle = '#bae6fd';
+          ctx.fillText('BERSIH · WANGI', w / 2, 138);
+          ctx.fillText('RAPI · CEPAT', w / 2, 166);
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 22px sans-serif';
+          ctx.fillText(isLuxLaundry ? 'Rp 7.000/pcs' : 'Rp 5.000/pcs', w / 2, 210);
+        });
+        const aFaceMat = new THREE.MeshBasicMaterial({ map: aFrameTex });
+        const aEdgeMat = this.mat(isLuxLaundry ? 0xd4af37 : 0x0f172a, 0.45);
+        const aBoardFront = new THREE.Mesh(
+          new THREE.BoxGeometry(0.56, 0.78, 0.04),
+          [aEdgeMat, aEdgeMat, aEdgeMat, aEdgeMat, aFaceMat, aEdgeMat]
+        );
+        aBoardFront.position.set(0, 0.42, 0.09);
+        aBoardFront.rotation.x = -0.18;
+        aFrameGrp.add(aBoardFront);
+        const aBoardBack = new THREE.Mesh(
+          new THREE.BoxGeometry(0.56, 0.78, 0.04),
+          [aEdgeMat, aEdgeMat, aEdgeMat, aEdgeMat, aEdgeMat, aFaceMat]
+        );
+        aBoardBack.position.set(0, 0.42, -0.09);
+        aBoardBack.rotation.x = 0.18;
+        aFrameGrp.add(aBoardBack);
+        g.add(aFrameGrp);
         // Door frame posts
         this.addBox(0.2, 2.18, 0.08, -2.5, 1.15, -0.15, this.mat(0x0f172a, 0.5), leftWallGrp);
         this.addBox(0.2, 2.18, 0.08, -2.5, 1.15, 1.0, this.mat(0x0f172a, 0.5), leftWallGrp);
@@ -6841,28 +7028,48 @@ export class KosWorld {
           }
         }
       }
-      const signTex = makeCanvasTexture(420, 96, (ctx, w, h) => {
+      const signTex = makeCanvasTexture(480, 112, (ctx, w, h) => {
         ctx.fillStyle = '#' + accent.toString(16).padStart(6, '0');
         ctx.beginPath();
         ctx.roundRect(0, 0, w, h, 14);
         ctx.fill();
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = isLuxLaundry ? '#d4af37' : '#ffffff';
         ctx.lineWidth = 6;
         ctx.beginPath();
         ctx.roundRect(5, 5, w - 10, h - 10, 10);
         ctx.stroke();
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = isLuxLaundry ? '#fde047' : '#ffffff';
         ctx.font = 'bold 30px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(title, w / 2, h / 2 + 2);
+        ctx.fillText(isLuxLaundry ? '★ LAUNDRY PREMIUM ★' : title, w / 2, isLaundry ? h / 2 - 12 : h / 2 + 2);
+        if (isLaundry) {
+          ctx.fillStyle = isLuxLaundry ? '#e2e8f0' : '#bae6fd';
+          ctx.font = 'bold 17px sans-serif';
+          ctx.fillText(isLuxLaundry ? 'DRY CLEAN · STEAM IRON · PARFUM MEWAH' : 'CUCI · KERING · SETRIKA · WANGI', w / 2, h / 2 + 24);
+        }
       });
-      const signMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.4, 0.78),
-        new THREE.MeshBasicMaterial({ map: signTex, transparent: true })
-      );
-      signMesh.position.set(0, isLaundry ? 3.06 : 2.95, isLaundry ? 2.18 : 1.25);
-      g.add(signMesh);
+      if (isLaundry) {
+        // 3D Illuminated Neon Lightbox Signboard with mounting brackets (not a flat paper plane!)
+        const boxFrameMat = this.mat(isLuxLaundry ? 0xd4af37 : 0x1e293b, isLuxLaundry ? 0.25 : 0.45);
+        const signFaceMat = new THREE.MeshBasicMaterial({ map: signTex });
+        const neonBox = new THREE.Mesh(
+          new THREE.BoxGeometry(3.85, 0.9, 0.22),
+          [boxFrameMat, boxFrameMat, boxFrameMat, boxFrameMat, signFaceMat, boxFrameMat]
+        );
+        neonBox.position.set(0, 3.16, 2.18);
+        g.add(neonBox);
+        // Steel mounting posts holding the lightbox onto the roof
+        this.addBox(0.08, 0.22, 0.08, -1.4, 2.74, 2.18, boxFrameMat, g, false, false);
+        this.addBox(0.08, 0.22, 0.08, 1.4, 2.74, 2.18, boxFrameMat, g, false, false);
+      } else {
+        const signMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.4, 0.78),
+          new THREE.MeshBasicMaterial({ map: signTex, transparent: true })
+        );
+        signMesh.position.set(0, 2.95, 1.25);
+        g.add(signMesh);
+      }
 
       if (type !== 'laundry') {
         tagInteractable(g, {
