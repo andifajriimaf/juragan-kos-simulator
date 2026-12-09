@@ -668,7 +668,13 @@ export class PlayerControls {
         }
         const activeSpeed = wantsSprint ? this.moveSpeed * 1.62 : this.moveSpeed;
         this.isSprinting = wantsSprint;
-        if (this.cameraMode === 'isometric') {
+        if (this.isInsideLaundry(state) && this.laundryCamView !== 'free') {
+          // Align WASD / joystick directly to the fixed Laundry camera view!
+          // 'counter' looks toward -X (right = -Z); 'machines' looks toward +X (right = +Z).
+          const sign = this.laundryCamView === 'machines' ? 1 : -1;
+          vx = sign * forward * activeSpeed * dt;
+          vz = sign * strafe * activeSpeed * dt;
+        } else if (this.cameraMode === 'isometric') {
           // Move aligned to current rotated isometric camera yaw (works inside Laundry 360° POV too!)
           const camForward = new THREE.Vector3(
             -Math.sin(this.isoYaw),
