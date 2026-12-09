@@ -659,3 +659,17 @@ dua tempat (union tipe + konstanta) dan test menjaga keduanya tetap sinkron deng
 | README diperbarui untuk modul baru dan jumlah test | `README.md` |
 
 Refactor ini hanya menyatukan koordinat yang sama. Pilihan lift-vs-tangga, keadaan NPC yang sudah di lantai 2, dan syarat menyeberang ke Blok B tetap ditangani tiap jalur agar perilaku rute tidak berubah.
+
+
+
+---
+
+## 21. Dikerjakan putaran 18 — skala teks memakai CSS variable (#20)
+
+| Perubahan | File |
+| --- | --- |
+| `--ui-text-scale` sekarang menyimpan faktor Kecil/Normal/Besar; aturan font-size memakai `calc()` dengan faktor bersama, bukan angka terpisah untuk tiap preset | `src/style.css` |
+| Ditambah utilitas `.ui-text-scaled` untuk teks UI baru, dengan `--ui-text-base-size` sebagai ukuran dasar opsional | `src/style.css` |
+| Aturan ukuran font kecil/besar pada HUD, dialog, modal, dan HP Juragan digabung; override `!important` pada teks HP dikurangi | `src/style.css` |
+
+QA visual di HP dilaporkan aman untuk preset Kecil/Besar, termasuk pengecekan modal dan layar HP Juragan.

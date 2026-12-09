@@ -5045,113 +5045,165 @@ body.photo-mode #float-feedback-layer { display: none !important; }
   will-change: transform, opacity;
 }
 
-/* ── Accessibility: UI Text Scale (Kecil / Normal / Besar) ── */
-body.text-scale-kecil #hud-objective { font-size: 10.5px; }
-body.text-scale-kecil .hud-alert-pill { font-size: 10px; }
-body.text-scale-kecil .dock-btn { font-size: 10.5px; }
-body.text-scale-kecil #hud-topbar .clock-sub { font-size: 10px; }
-body.text-scale-kecil #hud-money-val { font-size: 13px; }
-body.text-scale-kecil #hud-rating-val { font-size: 12px; }
-body.text-scale-kecil #interact-prompt { font-size: 11.5px; }
-body.text-scale-kecil .toast { font-size: 11.5px; }
-body.text-scale-kecil #modal-title { font-size: 15px; }
+/* ── Accessibility: shared UI text scale ── */
+body {
+  --ui-text-scale: 1;
+}
+body.text-scale-kecil { --ui-text-scale: 0.9; }
+body.text-scale-besar { --ui-text-scale: 1.15; }
+
+/* Future UI text can opt in with .ui-text-scaled and set --ui-text-base-size. */
+.ui-text-scaled {
+  font-size: calc(var(--ui-text-base-size, 1em) * var(--ui-text-scale));
+}
+
+body.text-scale-kecil #hud-objective,
+body.text-scale-besar #hud-objective { font-size: calc(12px * var(--ui-text-scale)); }
+body.text-scale-kecil .hud-alert-pill,
+body.text-scale-besar .hud-alert-pill { font-size: calc(11px * var(--ui-text-scale)); }
+body.text-scale-kecil .dock-btn,
+body.text-scale-besar .dock-btn { font-size: calc(12px * var(--ui-text-scale)); }
+body.text-scale-kecil #hud-topbar .clock-sub,
+body.text-scale-besar #hud-topbar .clock-sub { font-size: calc(11px * var(--ui-text-scale)); }
+body.text-scale-kecil #hud-money-val,
+body.text-scale-besar #hud-money-val { font-size: calc(15px * var(--ui-text-scale)); }
+body.text-scale-kecil #hud-rating-val,
+body.text-scale-besar #hud-rating-val { font-size: calc(13.5px * var(--ui-text-scale)); }
+body.text-scale-kecil #interact-prompt,
+body.text-scale-besar #interact-prompt { font-size: calc(13px * var(--ui-text-scale)); }
+body.text-scale-kecil .toast,
+body.text-scale-besar .toast { font-size: calc(12.5px * var(--ui-text-scale)); }
+body.text-scale-kecil #modal-title,
+body.text-scale-besar #modal-title { font-size: calc(17px * var(--ui-text-scale)); }
 body.text-scale-kecil #modal-body,
 body.text-scale-kecil #modal-body p,
 body.text-scale-kecil #modal-body .setting-top,
 body.text-scale-kecil .setting-inline-lbl,
-body.text-scale-kecil .dialog-bubble { font-size: 12px; }
-body.text-scale-kecil .setting-seg button,
-body.text-scale-kecil .setting-grid-2 button { font-size: 11px; }
-body.text-scale-kecil .setting-hint { font-size: 10.5px; }
-body.text-scale-kecil .rpg-dialogue-text { font-size: 13px; }
-body.text-scale-kecil .rpg-dialogue-choices button { font-size: 12px; }
-body.text-scale-kecil #phone-screen-body { font-size: 11px; }
-body.text-scale-kecil #phone-screen-body .wa-bubble-text,
-body.text-scale-kecil #phone-screen-body .wa-list-preview,
-body.text-scale-kecil #phone-screen-body .cal-detail-desc,
-body.text-scale-kecil #phone-screen-body .phone-shop-card-meta,
-body.text-scale-kecil #phone-screen-body .bank-tx-sub { font-size: 10px !important; }
-
-body.text-scale-besar #hud-objective { font-size: 14px; line-height: 1.38; }
-body.text-scale-besar .hud-alert-pill { font-size: 12.5px; }
-body.text-scale-besar .dock-btn { font-size: 13.5px; }
-body.text-scale-besar #hud-topbar .clock-sub { font-size: 12.5px; }
-body.text-scale-besar #hud-money-val { font-size: 17px; }
-body.text-scale-besar #hud-rating-val { font-size: 15.5px; }
-body.text-scale-besar #interact-prompt { font-size: 15px; }
-body.text-scale-besar .toast { font-size: 14.5px; }
-body.text-scale-besar #modal-title { font-size: 20px; }
+body.text-scale-kecil .dialog-bubble,
 body.text-scale-besar #modal-body,
 body.text-scale-besar #modal-body p,
 body.text-scale-besar #modal-body .setting-top,
 body.text-scale-besar .setting-inline-lbl,
-body.text-scale-besar .dialog-bubble { font-size: 15px; line-height: 1.5; }
+body.text-scale-besar .dialog-bubble { font-size: calc(13px * var(--ui-text-scale)); }
+body.text-scale-kecil .setting-seg button,
+body.text-scale-kecil .setting-grid-2 button,
 body.text-scale-besar .setting-seg button,
-body.text-scale-besar .setting-grid-2 button { font-size: 13.5px; }
-body.text-scale-besar .setting-hint { font-size: 13px; }
-body.text-scale-besar .rpg-dialogue-text { font-size: 17px; line-height: 1.55; }
-body.text-scale-besar .rpg-dialogue-choices button { font-size: 15px; padding: 10px 14px; }
-body.text-scale-besar #phone-screen-body { font-size: 14px; line-height: 1.45; }
+body.text-scale-besar .setting-grid-2 button { font-size: calc(12px * var(--ui-text-scale)); }
+body.text-scale-kecil .setting-hint,
+body.text-scale-besar .setting-hint { font-size: calc(11.5px * var(--ui-text-scale)); }
+body.text-scale-kecil .rpg-dialogue-text,
+body.text-scale-besar .rpg-dialogue-text { font-size: calc(15px * var(--ui-text-scale)); }
+body.text-scale-kecil .rpg-dialogue-choices button,
+body.text-scale-besar .rpg-dialogue-choices button { font-size: calc(13px * var(--ui-text-scale)); }
+body.text-scale-kecil #phone-screen-body,
+body.text-scale-besar #phone-screen-body { font-size: calc(12.2px * var(--ui-text-scale)); }
+body.text-scale-kecil #phone-screen-body .wa-chat-name,
+body.text-scale-kecil #phone-screen-body .wa-list-name,
+body.text-scale-kecil #phone-screen-body .phone-hero-kos,
 body.text-scale-besar #phone-screen-body .wa-chat-name,
 body.text-scale-besar #phone-screen-body .wa-list-name,
-body.text-scale-besar #phone-screen-body .phone-hero-kos { font-size: 15.5px; }
+body.text-scale-besar #phone-screen-body .phone-hero-kos { font-size: calc(13.5px * var(--ui-text-scale)); }
+body.text-scale-kecil #phone-screen-body .phone-hero-bal,
+body.text-scale-kecil #phone-screen-body .bank-card-bal,
 body.text-scale-besar #phone-screen-body .phone-hero-bal,
-body.text-scale-besar #phone-screen-body .bank-card-bal { font-size: 24px; }
-body.text-scale-besar #phone-screen-body .phone-hero-rating { font-size: 13px; }
+body.text-scale-besar #phone-screen-body .bank-card-bal { font-size: calc(20.9px * var(--ui-text-scale)) !important; }
+body.text-scale-kecil #phone-screen-body .phone-hero-rating,
+body.text-scale-besar #phone-screen-body .phone-hero-rating { font-size: calc(11.3px * var(--ui-text-scale)); }
+body.text-scale-kecil #phone-screen-body .wa-bubble-text,
+body.text-scale-kecil #phone-screen-body .wa-list-preview,
+body.text-scale-kecil #phone-screen-body .phone-shop-card-name,
+body.text-scale-kecil #phone-screen-body .bank-tx-title,
+body.text-scale-kecil #phone-screen-body .cal-cell-num,
 body.text-scale-besar #phone-screen-body .wa-bubble-text,
 body.text-scale-besar #phone-screen-body .wa-list-preview,
 body.text-scale-besar #phone-screen-body .phone-shop-card-name,
 body.text-scale-besar #phone-screen-body .bank-tx-title,
-body.text-scale-besar #phone-screen-body .cal-cell-num { font-size: 13.5px !important; line-height: 1.4; }
+body.text-scale-besar #phone-screen-body .cal-cell-num { font-size: calc(11.75px * var(--ui-text-scale)); }
+body.text-scale-kecil #phone-screen-body .wa-chat-sub,
+body.text-scale-kecil #phone-screen-body .wa-bubble-time,
+body.text-scale-kecil #phone-screen-body .wa-list-time,
+body.text-scale-kecil #phone-screen-body .wa-action-sub,
+body.text-scale-kecil #phone-screen-body .wa-resolved-pill,
+body.text-scale-kecil #phone-screen-body .bill-room,
+body.text-scale-kecil #phone-screen-body .bill-meta,
+body.text-scale-kecil #phone-screen-body .bank-card-lbl,
+body.text-scale-kecil #phone-screen-body .bank-card-stats,
+body.text-scale-kecil #phone-screen-body .bank-tx-sub,
+body.text-scale-kecil #phone-screen-body .bank-report-lbl,
+body.text-scale-kecil #phone-screen-body .bank-report-val,
+body.text-scale-kecil #phone-screen-body .bank-tx-amt,
+body.text-scale-kecil #phone-screen-body .cal-detail-desc,
+body.text-scale-kecil #phone-screen-body .cal-detail-title,
+body.text-scale-kecil #phone-screen-body .cal-num,
+body.text-scale-kecil #phone-screen-body .phone-hero-date,
+body.text-scale-kecil #phone-screen-body .phone-hero-meta,
+body.text-scale-kecil #phone-screen-body .phone-shop-card-meta,
+body.text-scale-kecil #phone-screen-body .phone-sub-heading,
+body.text-scale-kecil #phone-screen-body .phone-app-label,
+body.text-scale-kecil #phone-screen-body .shop-bal-pill,
+body.text-scale-kecil #phone-screen-body .phone-empty,
+body.text-scale-kecil #phone-screen-body .wa-action-title,
 body.text-scale-besar #phone-screen-body .wa-chat-sub,
-body.text-scale-besar #phone-screen-body .phone-hero-date,
-body.text-scale-besar #phone-screen-body .phone-hero-meta,
+body.text-scale-besar #phone-screen-body .wa-bubble-time,
+body.text-scale-besar #phone-screen-body .wa-list-time,
+body.text-scale-besar #phone-screen-body .wa-action-sub,
+body.text-scale-besar #phone-screen-body .wa-resolved-pill,
+body.text-scale-besar #phone-screen-body .bill-room,
+body.text-scale-besar #phone-screen-body .bill-meta,
 body.text-scale-besar #phone-screen-body .bank-card-lbl,
 body.text-scale-besar #phone-screen-body .bank-card-stats,
+body.text-scale-besar #phone-screen-body .bank-tx-sub,
+body.text-scale-besar #phone-screen-body .bank-report-lbl,
+body.text-scale-besar #phone-screen-body .bank-report-val,
+body.text-scale-besar #phone-screen-body .bank-tx-amt,
 body.text-scale-besar #phone-screen-body .cal-detail-desc,
-body.text-scale-besar #phone-screen-body .phone-shop-card-meta,
-body.text-scale-besar #phone-screen-body .bank-tx-sub { font-size: 12.2px !important; line-height: 1.38; }
-body.text-scale-besar #phone-screen-body .wa-bubble-time { font-size: 11.2px; }
-
-/* HP Juragan: label yang belum tersentuh aturan di atas (tagihan, aksi WA,
-   laporan bank, label aplikasi). Nama chat & saldo besar sudah diatur di atas. */
-body.text-scale-besar #phone-screen-body .bill-room,
 body.text-scale-besar #phone-screen-body .cal-detail-title,
 body.text-scale-besar #phone-screen-body .cal-num,
-body.text-scale-besar #phone-screen-body .wa-action-title { font-size: 13.5px !important; line-height: 1.35; }
+body.text-scale-besar #phone-screen-body .phone-hero-date,
+body.text-scale-besar #phone-screen-body .phone-hero-meta,
+body.text-scale-besar #phone-screen-body .phone-shop-card-meta,
+body.text-scale-besar #phone-screen-body .phone-sub-heading,
+body.text-scale-besar #phone-screen-body .phone-app-label,
+body.text-scale-besar #phone-screen-body .shop-bal-pill,
+body.text-scale-besar #phone-screen-body .phone-empty,
+body.text-scale-besar #phone-screen-body .wa-action-title { font-size: calc(10.6px * var(--ui-text-scale)); }
 
+body.text-scale-besar #hud-objective { line-height: 1.38; }
+body.text-scale-besar #modal-body,
+body.text-scale-besar #modal-body p,
+body.text-scale-besar #modal-body .setting-top,
+body.text-scale-besar .setting-inline-lbl,
+body.text-scale-besar .dialog-bubble { line-height: 1.5; }
+body.text-scale-besar .rpg-dialogue-text { line-height: 1.55; }
+body.text-scale-besar .rpg-dialogue-choices button { padding: 10px 14px; }
+body.text-scale-besar #phone-screen-body { line-height: 1.45; }
+body.text-scale-besar #phone-screen-body .wa-bubble-text,
+body.text-scale-besar #phone-screen-body .wa-list-preview,
+body.text-scale-besar #phone-screen-body .phone-shop-card-name,
+body.text-scale-besar #phone-screen-body .bank-tx-title,
+body.text-scale-besar #phone-screen-body .cal-cell-num { line-height: 1.4; }
+body.text-scale-besar #phone-screen-body .wa-chat-sub,
+body.text-scale-besar #phone-screen-body .bill-room,
+body.text-scale-besar #phone-screen-body .cal-detail-desc,
+body.text-scale-besar #phone-screen-body .cal-detail-title,
+body.text-scale-besar #phone-screen-body .wa-action-title { line-height: 1.35; }
 body.text-scale-besar #phone-screen-body .wa-list-time,
 body.text-scale-besar #phone-screen-body .wa-action-sub,
 body.text-scale-besar #phone-screen-body .wa-resolved-pill,
 body.text-scale-besar #phone-screen-body .bill-meta,
+body.text-scale-besar #phone-screen-body .bank-card-lbl,
+body.text-scale-besar #phone-screen-body .bank-card-stats,
+body.text-scale-besar #phone-screen-body .bank-tx-sub,
 body.text-scale-besar #phone-screen-body .bank-report-lbl,
 body.text-scale-besar #phone-screen-body .bank-report-val,
 body.text-scale-besar #phone-screen-body .bank-tx-amt,
+body.text-scale-besar #phone-screen-body .phone-hero-date,
+body.text-scale-besar #phone-screen-body .phone-hero-meta,
+body.text-scale-besar #phone-screen-body .phone-shop-card-meta,
 body.text-scale-besar #phone-screen-body .phone-sub-heading,
 body.text-scale-besar #phone-screen-body .phone-app-label,
 body.text-scale-besar #phone-screen-body .shop-bal-pill,
-body.text-scale-besar #phone-screen-body .phone-empty { font-size: 12.2px !important; line-height: 1.38; }
-
-body.text-scale-kecil #phone-screen-body .bill-room,
-body.text-scale-kecil #phone-screen-body .cal-detail-title,
-body.text-scale-kecil #phone-screen-body .cal-num,
-body.text-scale-kecil #phone-screen-body .wa-action-title { font-size: 11px !important; }
-
-body.text-scale-kecil #phone-screen-body .wa-chat-sub,
-body.text-scale-kecil #phone-screen-body .wa-list-time,
-body.text-scale-kecil #phone-screen-body .wa-action-sub,
-body.text-scale-kecil #phone-screen-body .wa-resolved-pill,
-body.text-scale-kecil #phone-screen-body .bill-meta,
-body.text-scale-kecil #phone-screen-body .bank-card-lbl,
-body.text-scale-kecil #phone-screen-body .bank-report-lbl,
-body.text-scale-kecil #phone-screen-body .bank-report-val,
-body.text-scale-kecil #phone-screen-body .bank-tx-amt,
-body.text-scale-kecil #phone-screen-body .phone-hero-date,
-body.text-scale-kecil #phone-screen-body .phone-hero-meta,
-body.text-scale-kecil #phone-screen-body .phone-sub-heading,
-body.text-scale-kecil #phone-screen-body .phone-app-label,
-body.text-scale-kecil #phone-screen-body .shop-bal-pill,
-body.text-scale-kecil #phone-screen-body .phone-empty { font-size: 10px !important; }
+body.text-scale-besar #phone-screen-body .phone-empty { line-height: 1.38; }
 
 /* ── Compact Grouped Settings Cards (Kos & Kamera) ───────── */
 .setting-card {
