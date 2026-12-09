@@ -6963,12 +6963,12 @@ export class KosWorld {
     this.warungTendaBuilt = 'open';
 
     if (!this.warungTendaGroup.parent) {
-      // Positioned on the grass right in the middle between the two neighbor houses across the street (x=4.7, z=20.6), facing the Kos (-Z)!
-      this.warungTendaGroup.position.set(4.7, 0.0, 20.6);
+      // Positioned flush at the front grass edge across the street (x=4.7, z=19.5), facing the Kos (-Z)!
+      this.warungTendaGroup.position.set(4.7, 0.0, 19.5);
       this.warungTendaGroup.rotation.y = Math.PI;
       this.scene.add(this.warungTendaGroup);
       // Solid collider for Warung Pecel Bu Dewi so Ibu Kos / Bapak Kos never clips through the stall
-      this.colliders.push({ minX: 2.85, maxX: 6.55, minZ: 19.35, maxZ: 21.9, floor: 1 });
+      this.colliders.push({ minX: 2.85, maxX: 6.55, minZ: 18.25, maxZ: 20.8, floor: 1 });
     }
     this.removeInteractable(this.warungTendaGroup);
     while (this.warungTendaGroup.children.length > 0) {
@@ -11362,7 +11362,7 @@ export class KosWorld {
 
       if (w.pecelPhase !== 'walk') {
         const targetX = 4.7;
-        const targetZ = w.pecelPhase === 'from_warung' ? w.laneZ : 18.55;
+        const targetZ = w.pecelPhase === 'from_warung' ? w.laneZ : 17.75;
         if (w.pecelPhase === 'waiting') {
           w.rig.setWalking(false);
           w.rig.group.rotation.y = 0; // Face Bu Dewi at the stall (+Z)
