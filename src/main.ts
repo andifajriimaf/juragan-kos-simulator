@@ -3211,6 +3211,12 @@ class JuraganKosGame {
         break;
       }
       case 'banner_kos': {
+        const bannerUnlocked = this.state.tenantsServed > 0 || this.state.rooms.some((r) => r.tenant !== null);
+        if (!bannerUnlocked) {
+          sfx.playClick();
+          this.toast('Terima penghuni kos pertama dulu, baru misi pasang plang "TERIMA KOS" terbuka!');
+          break;
+        }
         if (!this.state.rooms.some((r) => !r.tenant && roomHasBed(r))) {
           sfx.playClick();
           this.toast('Semua kamar yang siap huni sudah penuh! Spanduk "TERIMA KOS" baru perlu dipasang saat ada kamar kosong berkasur.');
@@ -11037,7 +11043,8 @@ class JuraganKosGame {
     // Proximity interactable check around the Juragan character (works great in Isometric & Third-Person!)
     // Also override low-priority raycast hits (bench vs uninstalled banner, healthy light switch vs room door,
     // or a far object when standing right in front of a room door!)
-    if (found && found.kind === 'garden_bench' && !this.state.bannerInstalled) {
+    const bannerUnlocked = this.state.tenantsServed > 0 || this.state.rooms.some((r) => r.tenant !== null);
+    if (found && found.kind === 'garden_bench' && bannerUnlocked && !this.state.bannerInstalled) {
       found = null;
     } else if (found && found.kind === 'lamp') {
       const rIdx = found.roomIndex ?? -1;
@@ -11149,7 +11156,8 @@ class JuraganKosGame {
       if (info.id === 'elevator_f1' && onFloor2) return true;
       if (info.id === 'elevator_f2' && !onFloor2) return true;
     }
-    if (info.kind === 'banner_kos' && (this.state.bannerInstalled || !this.state.rooms.some((r) => !r.tenant && roomHasBed(r)))) return true;
+    const bannerUnlocked = this.state.tenantsServed > 0 || this.state.rooms.some((r) => r.tenant !== null);
+    if (info.kind === 'banner_kos' && (!bannerUnlocked || this.state.bannerInstalled || !this.state.rooms.some((r) => !r.tenant && roomHasBed(r)))) return true;
     if (info.kind === 'adjacent_lot_sale' && Boolean(this.state.upgrades.lahan_baru)) return true;
     if (info.kind === 'placed_plant' && this.carriedPlantKind) return true;
     // When Juragan is inside a room (behind the front wall z < -3.75), never let exterior objects

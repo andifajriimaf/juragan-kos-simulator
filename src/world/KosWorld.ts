@@ -4865,8 +4865,9 @@ export class KosWorld {
     this.kolamMewahGroup.visible = hasKolamMewah;
     if (this.oldGardenBench) this.oldGardenBench.visible = !hasKolamMewah;
     const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant && roomHasBed(r));
+    const bannerUnlocked = state.tenantsServed > 0 || state.rooms.some((r) => r.tenant !== null);
     if (this.gateBannerMesh) this.gateBannerMesh.visible = Boolean(state.bannerInstalled) && hasEmptyRoomForBanner;
-    if (this.gateBannerPlaceholder) this.gateBannerPlaceholder.visible = !state.bannerInstalled && hasEmptyRoomForBanner;
+    if (this.gateBannerPlaceholder) this.gateBannerPlaceholder.visible = bannerUnlocked && !state.bannerInstalled && hasEmptyRoomForBanner;
     this.kumuhDecalGroup.visible =
       !state.upgrades.fasad_mewah && (!state.exteriorPaint || state.exteriorPaint === 'default');
     this.syncCustomPlants(state.customPlants ?? []);
@@ -9385,6 +9386,8 @@ export class KosWorld {
         const brokenRoomIdx = state.rooms.findIndex((r) => r.lampBroken);
         const claimedChaps = state.story?.claimedChapters ?? [];
         const isEarlyTutorial = !claimedChaps.includes(1);
+        const bannerUnlocked = state.tenantsServed > 0 || state.rooms.some((r) => r.tenant !== null);
+        const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant && roomHasBed(r));
 
         if (state.ojolOrder?.active && state.ojolOrder.pickedUp && !state.ojolOrder.placedAtDoor) {
           const rv = this.rooms[state.ojolOrder.roomIndex];
@@ -9397,10 +9400,10 @@ export class KosWorld {
         } else if (isEarlyTutorial && brokenRoomIdx >= 0 && this.rooms[brokenRoomIdx]) {
           const rv = this.rooms[brokenRoomIdx];
           target = { x: rv.centerX + 0.72, y: rv.baseY + 2.35, z: -3.2 };
-        } else if (isEarlyTutorial && !state.bannerInstalled) {
-          target = { x: -3.6, y: 2.05, z: 5.75 };
         } else if (isEarlyTutorial && state.prospectiveTenant) {
           target = { x: 1.45, y: 2.45, z: 3.85 };
+        } else if (!claimedChaps.includes(2) && bannerUnlocked && !state.bannerInstalled && hasEmptyRoomForBanner) {
+          target = { x: -3.6, y: 2.05, z: 5.75 };
         }
         this.cachedQuestTarget = target;
       }

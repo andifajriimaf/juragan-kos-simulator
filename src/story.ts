@@ -115,7 +115,7 @@ const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l1_tenant',
-        label: 'Terima minimal 1 penghuni kos pertama (pasang spanduk di pagar lalu sambut di gerbang)',
+        label: 'Terima minimal 1 penghuni kos pertama (sambut calon penghuni di gerbang)',
         progressText: (st) => `${Math.min(1, st.rooms.filter((r) => r.tenant !== null).length)}/1`,
         isDone: (st) => st.rooms.some((r) => r.tenant !== null),
       },
@@ -145,10 +145,18 @@ const CORE_LEVELS: StoryChapter[] = [
     title: 'Level 2: Juragan Ramah & Tanggap',
     narrative:
       'Satu penghuni baru permulaan! Kenali fitur chat WhatsApp di HP, coba aktivitas harian berhadiah, tambah penghuni ke-2, sapa warga sekitar, & tangani keluhan kamar.',
-    objectiveLabel: 'Selesaikan 5 misi fitur baru, keakraban, & keluhan',
+    objectiveLabel: 'Selesaikan 6 misi plang kamar kosong, fitur baru, keakraban, & keluhan',
     rewardMoney: 150_000,
     rewardRating: 0.25,
     missions: [
+      {
+        id: 'l2_banner',
+        label: 'Pasang plang "TERIMA KOS" di pagar depan (isi kasur kamar kosong dulu lalu klik pagar)',
+        progressText: (st) =>
+          st.bannerInstalled || st.rooms.filter((r) => r.tenant !== null).length >= 2 ? '1/1' : '0/1',
+        isDone: (st) =>
+          Boolean(st.bannerInstalled) || st.rooms.filter((r) => r.tenant !== null).length >= 2,
+      },
       {
         id: 'l2_tenants',
         label: 'Miliki minimal 2 penghuni aktif',
