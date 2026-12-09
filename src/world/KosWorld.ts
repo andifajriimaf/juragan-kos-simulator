@@ -7982,47 +7982,24 @@ export class KosWorld {
       }
     });
 
-    // 4. Three Distinct Realistic Tree Models (.glb) alternating around the kos & street!
-    const treeUrls = ['./models/props/tree.glb', './models/props/tree_2.glb', './models/props/tree_3.glb'];
+    // 4. Clean Realistic Oak Tree Model (.glb) mounted around the kos & street (tree_2/tree_3 had broken offset/tilted exports)
+    const treeUrls = ['./models/props/tree.glb'];
     treeUrls.forEach((url, variantIdx) => {
       loader.load(url, (gltf) => {
         const tpl = gltf.scene;
-        // Strip tiny stray specks (< 0.25m) & re-center tree_2/tree_3 whose GLB pivots are 7–9m off-center
-        if (tpl.children.length > 1) {
-          const childSize = new THREE.Vector3();
-          const strayChildren = tpl.children.filter((child) => {
-            new THREE.Box3().setFromObject(child).getSize(childSize);
-            return Math.max(childSize.x, childSize.y, childSize.z) < 0.25;
-          });
-          if (strayChildren.length < tpl.children.length) {
-            strayChildren.forEach((child) => tpl.remove(child));
-          }
-        }
         const treeBox = new THREE.Box3().setFromObject(tpl);
         const treeCtr = new THREE.Vector3();
-        const treeSize = new THREE.Vector3();
         treeBox.getCenter(treeCtr);
-        treeBox.getSize(treeSize);
         const normalizedTpl = new THREE.Group();
         tpl.position.set(-treeCtr.x, -treeBox.min.y, -treeCtr.z);
         normalizedTpl.add(tpl);
-        // Ground every GLB tree with a clearly visible warm-brown trunk base so no canopy ever looks trunkless/floating (especially at night)!
-        const sturdyTrunkH = Math.max(1.8, Math.min(2.8, treeSize.y * 0.45));
-        const sturdyTrunkMat = this.mat(0xffffff, 0.9, makeWoodTexture('#6b4423', '#422612'));
-        const sturdyTrunk = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.15, 0.25, sturdyTrunkH, 10),
-          sturdyTrunkMat
-        );
-        sturdyTrunk.position.y = sturdyTrunkH * 0.5;
-        sturdyTrunk.castShadow = true;
-        sturdyTrunk.receiveShadow = true;
-        normalizedTpl.add(sturdyTrunk);
 
         this.treeModelMounts.forEach((mount, mountIdx) => {
           if (mountIdx % treeUrls.length !== variantIdx) return;
           mount.group.clear();
           const clone = normalizedTpl.clone(true);
-          clone.scale.setScalar(mount.scale);
+          const scaleVar = 0.88 + ((mountIdx * 37) % 24) * 0.01;
+          clone.scale.setScalar(mount.scale * scaleVar);
           clone.rotation.y = (mountIdx * 1.7) % (Math.PI * 2);
           clone.traverse((c) => {
             if (c instanceof THREE.Mesh) {
