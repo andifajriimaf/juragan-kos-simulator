@@ -5333,7 +5333,9 @@ class JuraganKosGame {
         tone: 'success',
         onSelect: () => {
           t.rentStatus = 'paid';
-      this.recordWeeklyProgress('collect_rent', 1);
+          this.recordWeeklyProgress('collect_rent', 1);
+          t.missedPayments = 0;
+          t.politeEvictOnMiss = false;
           t.nextBillDay = nextRentBillDay(this.state.day);
           this.state.money += rent;
           this.state.totalEarned += rent;
@@ -8242,6 +8244,12 @@ class JuraganKosGame {
         this.logBankTx(`Kontrak 6 Bulan ${def.name} (6× ${formatRupiah(roomMonthlyRent)})`, sariContractTotal, 'sewa');
         t.nextBillDay = Math.max(t.nextBillDay ?? this.state.day, this.state.day) + 6 * BILLING_CYCLE_DAYS;
         t.rentStatus = 'paid';
+        // Kontrak baru melunasi tunggakan: reset hitungan nunggak + janji tempo, kalau tidak
+        // penghuni ini bisa langsung dipersilakan keluar saat telat berikutnya.
+        t.missedPayments = 0;
+        t.politePayDay = undefined;
+        t.politeEvictOnMiss = false;
+        t.partialRentPaid = 0;
         t.contractBonusMonths = 6;
       } else if (opt.moneyDelta) {
         this.state.money += opt.moneyDelta;
@@ -9012,7 +9020,7 @@ class JuraganKosGame {
 
     this.greetedStreetNpcIds.clear();
 
-    // Furniture condition degradation + Tenant billing, polite-pay, fleeing >7 days, & WA arc teasers!
+    // Furniture condition degradation + Tenant billing, polite-pay, keluar setelah nunggak kelamaan, & WA arc teasers!
     const disciplineActive = this.state.day <= (risk.evictDisciplineUntilDay ?? 0);
     const difficulty = getDifficulty(this.state);
     const rival = getRivalStats(this.state);
