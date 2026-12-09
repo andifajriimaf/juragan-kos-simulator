@@ -8832,7 +8832,11 @@ class JuraganKosGame {
     }
     if (this.state.buDewiOrder && this.state.buDewiOrder.placedAtDoor) {
       if (!this.state.buDewiOrder.notifiedViaWa) {
-        const totalBack = this.state.buDewiOrder.cost + this.state.buDewiOrder.tip;
+        // Uang jastip sudah dibayar di muka saat pesan → yang masuk lagi hanya tipnya,
+        // sama seperti jalur antar manual (jangan sampai ongkosnya dibayar dua kali).
+        const totalBack = this.state.buDewiOrder.paidUpfront
+          ? this.state.buDewiOrder.tip
+          : this.state.buDewiOrder.cost + this.state.buDewiOrder.tip;
         this.state.money += totalBack;
         this.state.totalEarned += this.state.buDewiOrder.tip;
         this.logBankTx(`Titip Beli Bu Dewi (${this.state.buDewiOrder.tenantName})`, totalBack, 'usaha');
