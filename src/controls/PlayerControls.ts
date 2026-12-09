@@ -641,18 +641,21 @@ export class PlayerControls {
       forward -= this.joyY;
       strafe += this.joyX;
 
-      // PUBG-style Auto-Sprint lock: cancel if pulling backward, otherwise keep running forward hands-free!
+      // PUBG-style Auto-Sprint lock: hands-free forward run when idle, or sprint in any 360° direction you steer!
       if (this.sprintLocked) {
-        if (!this.canSprint || forward < -0.25 || this.keys.has('KeyS') || this.keys.has('ArrowDown')) {
+        const pullBackIn3p =
+          this.cameraMode !== 'isometric' &&
+          (forward < -0.25 || this.keys.has('KeyS') || this.keys.has('ArrowDown'));
+        if (!this.canSprint || pullBackIn3p) {
           this.sprintLocked = false;
         } else if (Math.hypot(forward, strafe) < 0.08) {
           forward = 1;
         }
       }
 
-      const joyFullForward = this.joyY < -0.85 && Math.hypot(this.joyX, this.joyY) > 0.88;
+      const joyFullPush = Math.hypot(this.joyX, this.joyY) > 0.85;
       const shiftHeld = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-      const wantsSprint = this.canSprint && !this.isSitting && (shiftHeld || this.sprintLocked || joyFullForward);
+      const wantsSprint = this.canSprint && !this.isSitting && (shiftHeld || this.sprintLocked || joyFullPush);
 
       const inputLen = Math.hypot(forward, strafe);
       if (inputLen > 0.05) {
