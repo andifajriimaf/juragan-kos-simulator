@@ -12,6 +12,11 @@ import {
   getStairwayDownWaypoints,
   getStairwayUpWaypoints,
 } from './tenantWaypoints';
+import {
+  getNearestRoadVehicleKind,
+  getPassingVehicleSound,
+  isVehicleNearRoadCrossing,
+} from './roadTraffic';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -9365,51 +9370,17 @@ export class KosWorld {
 
   /** Returns the actual vehicle type ('motor' | 'car') nearest to the player when crossing the road. */
   public getNearestRoadVehicleKind(x: number, z: number): 'motor' | 'car' | null {
-    let bestDist = Infinity;
-    let bestKind: 'motor' | 'car' | null = null;
-    for (const v of this.trafficVehicles) {
-      if (!v.group.visible) continue;
-      const dist = Math.hypot(v.group.position.x - x, v.laneZ - z);
-      if (dist < 10.5 && dist < bestDist) {
-        bestDist = dist;
-        bestKind = v.kind === 'bike' ? 'motor' : 'car';
-      }
-    }
-    return bestKind;
+    return getNearestRoadVehicleKind(this.trafficVehicles, x, z);
   }
 
   /** Detects the closest moving 3D vehicle passing near Juragan for real synchronized motor/car engine sounds. */
   public getPassingVehicleSound(px: number, pz: number): { kind: 'motor' | 'car'; proximity: number } | null {
-    let bestDist = Infinity;
-    let bestKind: 'motor' | 'car' | null = null;
-    for (const v of this.trafficVehicles) {
-      if (!v.group.visible || v.currentSpeed < 1.2) continue;
-      const dist = Math.hypot(v.group.position.x - px, v.laneZ - pz);
-      if (dist < 13.5 && dist < bestDist) {
-        bestDist = dist;
-        bestKind = v.kind === 'bike' ? 'motor' : 'car';
-      }
-    }
-    if (!bestKind) return null;
-    return { kind: bestKind, proximity: Math.max(0.25, Math.min(1, 1 - bestDist / 14)) };
+    return getPassingVehicleSound(this.trafficVehicles, px, pz);
   }
 
   /** Returns true if a passing vehicle is too close to safely cross the road at (x, z). */
   public isVehicleNearRoadCrossing(x: number, z: number): boolean {
-    if (z < 7.75 || z > 14.65) return false;
-    for (const v of this.trafficVehicles) {
-      if (!v.group.visible) continue;
-      const vx = v.group.position.x;
-      // Check horizontal proximity (slightly wider ahead of vehicle direction for realistic reaction time)
-      const dx = x - vx;
-      const aheadDist = v.dir === 1 ? dx : -dx;
-      const nearX = aheadDist > -3.4 && aheadDist < 6.2;
-      const nearZ = Math.abs(v.laneZ - z) < 2.25;
-      if (nearX && nearZ) {
-        return true;
-      }
-    }
-    return false;
+    return isVehicleNearRoadCrossing(this.trafficVehicles, x, z);
   }
 
   private removeInteractable(obj: THREE.Object3D) {

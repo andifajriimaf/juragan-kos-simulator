@@ -673,3 +673,16 @@ Refactor ini hanya menyatukan koordinat yang sama. Pilihan lift-vs-tangga, keada
 | Aturan ukuran font kecil/besar pada HUD, dialog, modal, dan HP Juragan digabung; override `!important` pada teks HP dikurangi | `src/style.css` |
 
 QA visual di HP dilaporkan aman untuk preset Kecil/Besar, termasuk pengecekan modal dan layar HP Juragan.
+
+
+
+---
+
+## 22. Dikerjakan putaran 19 — kalkulasi kendaraan jalan diekstrak (#2)
+
+| Perubahan | File |
+| --- | --- |
+| Kalkulasi kendaraan terdekat, suara kendaraan yang lewat, dan jarak aman menyeberang dipindah ke fungsi murni; metode publik `KosWorld` tetap sebagai wrapper dan nilai ambang tidak berubah | `src/world/roadTraffic.ts`, `src/world/KosWorld.ts` |
+| Tes mengunci pemilihan kendaraan, ambang kecepatan/jarak, batas jalan, dan arah kendaraan | `tests/roadTraffic.test.ts` |
+
+Refactor ini hanya memindahkan kalkulasi tanpa mengubah perilaku audio atau aturan menyeberang.
