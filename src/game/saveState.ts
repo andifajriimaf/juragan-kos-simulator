@@ -273,6 +273,10 @@ export function migrateSave(raw: string): GameState | null {
     const savedUpg = (parsed.upgrades ?? {}) as Partial<Record<GlobalUpgradeType, boolean>>;
     parsed.upgrades = createDefaultUpgrades(false, savedUpg);
     parsed.reputation = parsed.reputation ?? 60;
+    parsed.tenantsServed =
+      typeof parsed.tenantsServed === 'number' && Number.isFinite(parsed.tenantsServed)
+        ? parsed.tenantsServed
+        : 0;
     parsed.testMode = Boolean(parsed.testMode);
     // Save lama belum punya difficulty → Normal (angka & perilaku tetap seperti sebelumnya).
     if (!isDifficultyId(parsed.difficulty)) parsed.difficulty = 'normal';
