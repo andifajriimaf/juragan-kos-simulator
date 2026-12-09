@@ -2,9 +2,9 @@
 // Murni: semua nilai datang dari parameter, formatting uang memakai `formatRp` dari data.
 
 import type { GameState, RoomState } from '../types';
-import type { StoryChapter } from '../story';
-import { ensureStoryProgress } from '../story';
-import { formatRp, roomHasBed } from '../data';
+import type { StoryChapter } from '../story.ts';
+import { ensureStoryProgress } from '../story.ts';
+import { formatRp, roomHasBed } from '../data.ts';
 
 export interface ObjectiveHintInput {
   state: GameState;
