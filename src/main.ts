@@ -2493,7 +2493,10 @@ class JuraganKosGame {
       return;
     }
 
-    // Tenant already paid — send friendly upcoming schedule reminder only
+    // Tenant already paid — send friendly upcoming schedule reminder once per billing cycle
+    const billDay = t.nextBillDay ?? this.state.day;
+    if (t.lastScheduleReminderBillDay === billDay) return;
+    t.lastScheduleReminderBillDay = billDay;
     this.state.whatsappMessages.push({
       id: `wa_rem_${Date.now()}_${++this.waMsgSeq}_${room.id}`,
       roomIndex,

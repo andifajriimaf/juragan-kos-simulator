@@ -1164,12 +1164,15 @@ export class JuraganPhoneUI {
             : t.rentStatus === 'due'
               ? `<span class="bill-badge due">Jatuh Tempo</span>`
               : `<span class="bill-badge paid">Lunas · ${remain} hr</span>`;
+        const reminderSent = t.rentStatus === 'paid' && t.lastScheduleReminderBillDay === billDay;
         const btnCls =
           t.rentStatus === 'late'
             ? 'bill-remind-btn urgent'
             : t.rentStatus === 'due'
               ? 'bill-remind-btn warn'
-              : 'bill-remind-btn';
+              : reminderSent
+                ? 'bill-remind-btn sent'
+                : 'bill-remind-btn';
         return `
           <div class="bill-card ${t.rentStatus}">
             <div class="bill-card-top">
@@ -1179,13 +1182,15 @@ export class JuraganPhoneUI {
               </div>
               ${statusBadge}
             </div>
-            <button class="${btnCls}" data-remind="${roomIdx}">
+            <button class="${btnCls}" data-remind="${roomIdx}"${reminderSent ? ' disabled' : ''}>
               ${
                 t.rentStatus === 'late'
                   ? '🔔 Tagih Tunggakan via WA'
                   : t.rentStatus === 'due'
                     ? '💳 Tagih Sewa via WA'
-                    : '📅 Kirim Pengingat Jadwal'
+                    : reminderSent
+                      ? '✓ Pengingat Terkirim'
+                      : '📅 Kirim Pengingat Jadwal'
               }
             </button>
           </div>
