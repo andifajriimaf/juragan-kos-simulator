@@ -2022,6 +2022,7 @@ export class JuraganPhoneUI {
     if (pick('#phone-buy-melati')) {
       click();
       this.cb.onBuyKosMelati();
+      this.render();
       return;
     }
     if (pick('#phone-claim-weekly')) {

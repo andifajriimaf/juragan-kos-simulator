@@ -168,6 +168,7 @@ export interface TenantData {
   agreedRent: number;
   nextBillDay?: number; // Hari jatuh tempo tagihan sewa berikutnya (tiap BILLING_CYCLE_DAYS = 10 hari)
   lastScheduleReminderBillDay?: number; // Siklus jatuh tempo terakhir yang sudah dikirimi pengingat jadwal WA
+  lastBuDewiDay?: number; // Hari terakhir anak kos ini nitip Warung Bu Dewi (maks 1x/hari per penghuni)
   matchScore: number; // number of wishes matched on move-in
   activity?: TenantActivity;
   complaint?: TenantComplaint | null;

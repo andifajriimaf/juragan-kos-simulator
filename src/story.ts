@@ -248,14 +248,14 @@ const CORE_LEVELS: StoryChapter[] = [
     id: 5,
     title: 'Level 5: Naik Tingkat ke Lantai 2',
     narrative:
-      'Permintaan kamar makin membludak! Bangun Ekspansi Lantai 2 lewat Toko Online dan ramaikan kamar baru. Dana belum cukup? Kamu bisa ajukan Pinjaman Bank / KUR Lantai 2 di menu m-Banking → Pinjaman!',
+      'Permintaan kamar makin membludak! Buka HP → Toko Online → Renovasi → Ekspansi untuk membangun Ekspansi Lantai 2, lalu isi kasur & ramaikan kamar baru. Dana belum cukup? Ajukan KUR Lantai 2 di m-Banking → Pinjaman!',
     objectiveLabel: 'Selesaikan 2 misi ekspansi Lantai 2',
     rewardMoney: 400_000,
     rewardRating: 0.3,
     missions: [
       {
         id: 'l5_floor2',
-        label: 'Bangun Ekspansi Lantai 2',
+        label: 'Bangun Ekspansi Lantai 2 (Toko Online → Renovasi → Ekspansi)',
         progressText: (st) => (st.upgrades.lantai_2 ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.upgrades.lantai_2),
       },

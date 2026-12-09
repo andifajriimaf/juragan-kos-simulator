@@ -48,10 +48,17 @@ export const TRASH_CANDIDATES: Omit<TrashSpotState, 'active'>[] = [
   { id: 't_yard3', roomIndex: null, x: -3.6, z: 0.6 },
   { id: 't_yard4', roomIndex: null, x: 3.5, z: 3.2 },
   { id: 't_veranda', roomIndex: null, x: 0.4, z: -2.2 },
-  { id: 't_r0', roomIndex: 0, x: -4.2, z: -4.8 },
-  { id: 't_r1', roomIndex: 1, x: 0.2, z: -4.9 },
-  { id: 't_r2', roomIndex: 2, x: 4.1, z: -4.7 },
+  { id: 't_r0', roomIndex: 0, x: -4.9, z: -2.45 },
+  { id: 't_r1', roomIndex: 1, x: -0.9, z: -2.45 },
+  { id: 't_r2', roomIndex: 2, x: 3.1, z: -2.45 },
 ];
+
+/** Koordinat kantong sampah di depan pintu kamar (teras/balkon) untuk semua blok & lantai (101-403). */
+export function getFrontOfRoomTrashCoords(room: Pick<RoomState, 'id' | 'block'>): { x: number; z: number } {
+  const slot = Math.max(0, Math.min(2, (room.id % 10) - 1));
+  const xs = room.block === 'B' ? [10.5, 14.5, 18.5] : [-4.0, 0, 4.0];
+  return { x: Number((xs[slot] - 0.9).toFixed(2)), z: -2.45 };
+}
 
 export function createRoom(
   id: number,
@@ -283,6 +290,22 @@ export function migrateSave(raw: string): GameState | null {
       orderType: 'food',
       pickedUp: false,
     };
+    if (!Array.isArray(parsed.trashSpots)) {
+      parsed.trashSpots = TRASH_CANDIDATES.map((t) => ({ ...t, active: false }));
+    } else {
+      for (const spot of parsed.trashSpots) {
+        if (spot.roomIndex !== null && spot.z < -3.0) {
+          const rm = parsed.rooms[spot.roomIndex];
+          const updated = rm
+            ? getFrontOfRoomTrashCoords(rm)
+            : TRASH_CANDIDATES.find((c) => c.id === spot.id);
+          if (updated) {
+            spot.x = updated.x;
+            spot.z = updated.z;
+          }
+        }
+      }
+    }
     if (parsed.prospectiveTenant) {
       parsed.prospectiveTenant = {
         ...parsed.prospectiveTenant,

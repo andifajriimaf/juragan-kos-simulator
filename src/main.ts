@@ -19,7 +19,7 @@ import {
   YardDecorId,
 } from './types';
 import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrateFurniture } from './game/furniture';
-import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createDefaultUpgrades, createInitialState, createRoom, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
+import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createDefaultUpgrades, createInitialState, createRoom, getFrontOfRoomTrashCoords, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
 import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/saveBackup';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/checkpoint';
 import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from './game/saveSlots';
@@ -527,6 +527,7 @@ class JuraganKosGame {
         sfx.playCash();
         this.toast('Lahan Kos Melati resmi diakuisisi! Kamu sekarang penguasa properti RT 04!');
         this.syncAndSave();
+        this.phone.refresh(this.state);
         this.maybeShowBab6Ending();
       },
       onTakeLoan: (kind) => {
@@ -1879,10 +1880,10 @@ class JuraganKosGame {
         `<div class="setting-card">
           <div class="setting-card-head">Pilih Tingkat Kesulitan (berlaku untuk run baru ini)</div>
           <div id="newgame-diff-list" style="display:flex;flex-direction:column;gap:8px;">${cardsHtml}</div>
-          <p class="setting-hint">Autosave aktif akan diganti saat karakter selesai dibuat (Slot 1–3 manual tetap aman).</p>
+          <p class="setting-hint">Autosave aktif akan diganti saat karakter selesai dipilih (Slot 1–3 manual tetap aman).</p>
           <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
             <button id="btn-newgame-cancel" class="btn-secondary" type="button">Batal</button>
-            <button id="btn-newgame-confirm" class="btn-primary" type="button">Lanjut Buat Karakter →</button>
+            <button id="btn-newgame-confirm" class="btn-primary" type="button">Lanjut Pilih Karakter →</button>
           </div>
         </div>`
       );
@@ -3136,9 +3137,9 @@ class JuraganKosGame {
         break;
       }
       case 'banner_kos': {
-        if (this.state.rooms.every((r) => r.tenant !== null)) {
+        if (!this.state.rooms.some((r) => !r.tenant && roomHasBed(r))) {
           sfx.playClick();
-          this.toast('Semua kamar sudah penuh! Spanduk "TERIMA KOS" baru perlu dipasang saat ada kamar kosong.');
+          this.toast('Semua kamar yang siap huni sudah penuh! Spanduk "TERIMA KOS" baru perlu dipasang saat ada kamar kosong berkasur.');
           break;
         }
         if (this.state.bannerInstalled) {
@@ -3166,7 +3167,7 @@ class JuraganKosGame {
       case 'yard_chore': {
         const chores = this.ensureDailyChores();
         const isMorning = this.state.timeOfDay < 14;
-        const activeYardTrash = this.state.trashSpots.filter((s) => s.active && s.roomIndex === null);
+        const activeYardTrash = this.state.trashSpots.filter((s) => s.active);
         const routineDone = isMorning ? chores.sweptMorning : chores.wateredAfternoon;
         if (routineDone && activeYardTrash.length === 0) {
           sfx.playClick();
@@ -3180,12 +3181,12 @@ class JuraganKosGame {
         if (routineDone && activeYardTrash.length > 0) {
           const trashPay = activeYardTrash.length * 15_000;
           this.openQuickRepairMinigame(
-            `🧹 Sapu ${activeYardTrash.length} Sampah Halaman`,
-            `Ketuk 3× untuk menyapu bersih ${activeYardTrash.length} tumpukan sampah di halaman (+${formatRupiah(trashPay)})!`,
+            `🧹 Sapu ${activeYardTrash.length} Sampah Halaman & Teras`,
+            `Ketuk 3× untuk menyapu bersih ${activeYardTrash.length} tumpukan sampah di halaman & depan kamar (+${formatRupiah(trashPay)})!`,
             () => {
               let cleared = 0;
               for (const s of this.state.trashSpots) {
-                if (s.active && s.roomIndex === null) {
+                if (s.active) {
                   s.active = false;
                   cleared++;
                 }
@@ -3219,7 +3220,7 @@ class JuraganKosGame {
             else chores.wateredAfternoon = true;
             let clearedYard = 0;
             for (const s of this.state.trashSpots) {
-              if (s.active && s.roomIndex === null) {
+              if (s.active) {
                 s.active = false;
                 clearedYard++;
               }
@@ -5060,7 +5061,7 @@ class JuraganKosGame {
           this.syncAndSave();
         },
       });
-    } else if (this.isBuDewiOpen() && (!bdOrder || bdOrder.day !== this.state.day)) {
+    } else if (this.isBuDewiOpen() && (!bdOrder || bdOrder.day !== this.state.day) && t.lastBuDewiDay !== this.state.day) {
       choices.push({
         label: `🍢 Tanya ${t.name} Mau Titip Warung Pecel Bu Dewi?`,
         sublabel: `Warung buka 17:00–03:00 · uang makan langsung dititip di muka, antar dapat tip & +12% kepuasan`,
@@ -5076,6 +5077,7 @@ class JuraganKosGame {
           ];
           const pick = combos[Math.floor(Math.random() * combos.length)];
           const tip = this.scaleRewardByLevel(4_500);
+          t.lastBuDewiDay = this.state.day;
           this.state.money += pick.cost;
           this.logBankTx(`Uang Titipan Makan Bu Dewi (${t.name})`, pick.cost, 'usaha');
           this.state.buDewiOrder = {
@@ -8995,8 +8997,13 @@ class JuraganKosGame {
         this.adjustTenantSatisfaction(t, -4);
       }
       if (Math.random() < t.messiness * 0.65) {
-        const spot = this.state.trashSpots.find((s) => s.roomIndex === rIdx);
-        if (spot) spot.active = true;
+        let spot = this.state.trashSpots.find((s) => s.roomIndex === rIdx);
+        if (!spot) {
+          const pos = getFrontOfRoomTrashCoords(r);
+          spot = { id: `t_r${rIdx}`, roomIndex: rIdx, x: pos.x, z: pos.z, active: false };
+          this.state.trashSpots.push(spot);
+        }
+        spot.active = true;
       }
     });
 
@@ -9547,9 +9554,9 @@ class JuraganKosGame {
 
   private syncAndSave() {
     // Auto-take down "TERIMA KOS" banner whenever every unlocked room is occupied; Juragan puts it back up once a room frees up!
-    if (this.state.bannerInstalled && this.state.rooms.length > 0 && this.state.rooms.every((r) => r.tenant !== null)) {
+    if (this.state.bannerInstalled && this.state.rooms.length > 0 && !this.state.rooms.some((r) => !r.tenant && roomHasBed(r))) {
       this.state.bannerInstalled = false;
-      this.toast('Semua kamar sudah penuh! Spanduk "TERIMA KOS" dilepas dulu — pasang lagi nanti kalau ada kamar kosong.');
+      this.toast('Semua kamar siap huni sudah penuh! Spanduk "TERIMA KOS" dilepas dulu — pasang lagi nanti kalau ada kamar kosong.');
     }
     const newEnding = recordEndingIfNeeded(this.state);
     if (newEnding) {
@@ -9795,7 +9802,7 @@ class JuraganKosGame {
         .filter(Boolean);
       const locParts: string[] = [];
       if (yardCount > 0) locParts.push(`${yardCount} di halaman/teras`);
-      if (roomNums.length > 0) locParts.push(`dalam Kamar ${roomNums.join(', ')}`);
+      if (roomNums.length > 0) locParts.push(`depan Kamar ${roomNums.join(', ')}`);
       nextObjText = `${day1Prefix}Bersihkan ${activeTrash} tumpukan sampah (${locParts.join(' & ')}).`;
     } else if (brokenLamp) {
       nextObjText = `${day1Prefix}Perbaiki lampu rusak di Kamar ${brokenLamp.id} (masuk kamar lalu ketuk saklar lampu).`;
@@ -11065,7 +11072,7 @@ class JuraganKosGame {
       if (info.id === 'elevator_f1' && onFloor2) return true;
       if (info.id === 'elevator_f2' && !onFloor2) return true;
     }
-    if (info.kind === 'banner_kos' && (this.state.bannerInstalled || this.state.rooms.every((r) => r.tenant !== null))) return true;
+    if (info.kind === 'banner_kos' && (this.state.bannerInstalled || !this.state.rooms.some((r) => !r.tenant && roomHasBed(r)))) return true;
     if (info.kind === 'placed_plant' && this.carriedPlantKind) return true;
     // When Juragan is inside a room (behind the front wall z < -3.75), never let exterior objects
     // (sapu halaman, bangku, galon, warga luar, dll.) steal focus through the wall instead of the room door!

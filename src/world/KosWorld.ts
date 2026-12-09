@@ -15,7 +15,7 @@ import {
   PlayerAppearance,
   WallPaintId,
 } from '../types';
-import { EXTERIOR_PAINT_CATALOG, getWallPaint, KOS_THEME_CATALOG } from '../data';
+import { EXTERIOR_PAINT_CATALOG, getWallPaint, KOS_THEME_CATALOG, roomHasBed } from '../data';
 import { recordRuntimeError } from '../game/errorLog';
 
 function logAssetError(context: string, err: unknown): void {
@@ -1625,13 +1625,11 @@ export class KosWorld {
     const futureLotRailMat = this.mat(0xa16207, 0.8);
     const futureLotSignMat = new THREE.MeshStandardMaterial({ map: futureSaleSignTex, roughness: 0.55 });
     const futureLotBackMat = this.mat(0x64748b, 0.78);
-    const futureLotGroundMat = this.mat(0x65a30d, 0.94);
     for (const lot of [
       { cx: -14.8, cz: -1.6, w: 10.6, d: 13.4, signX: -14.8, signZ: 4.55, rotY: 0.12 },
       { cx: 28.4, cz: -1.6, w: 10.6, d: 13.4, signX: 28.4, signZ: 4.55, rotY: -0.12 },
     ]) {
       const lotGroup = new THREE.Group();
-      this.addBox(lot.w, 0.06, lot.d, lot.cx, 0.03, lot.cz, futureLotGroundMat, lotGroup, false, true);
       const minX = lot.cx - lot.w / 2;
       const maxX = lot.cx + lot.w / 2;
       const minZ = lot.cz - lot.d / 2;
@@ -2198,7 +2196,10 @@ export class KosWorld {
       this.addBox(0.11, 0.04, 0.22, rx - 0.11, 0.18, rz, this.mat(0x2563eb, 0.75), this.rakSepatuGroup);
       this.addBox(0.11, 0.04, 0.22, rx + 0.12, 0.46, rz, this.mat(0xdc2626, 0.75), this.rakSepatuGroup);
       this.addBox(0.11, 0.04, 0.22, rx + 0.25, 0.46, rz, this.mat(0xdc2626, 0.75), this.rakSepatuGroup);
-      this.addBox(0.75, 0.02, 0.45, 0, 0.16, -2.55, this.mat(0x92400e, 0.92), this.rakSepatuGroup);
+      const kesetMat = this.mat(0x92400e, 0.92);
+      for (const kx of [-4.0, 0, 4.0]) {
+        this.addBox(0.75, 0.02, 0.45, kx, 0.16, -2.55, kesetMat, this.rakSepatuGroup);
+      }
       this.scene.add(this.rakSepatuGroup);
     }
 
@@ -4822,7 +4823,7 @@ export class KosWorld {
     this.tamanMewahGroup.visible = Boolean(state.upgrades.taman_mewah) && !hasKolamMewah;
     this.kolamMewahGroup.visible = hasKolamMewah;
     if (this.oldGardenBench) this.oldGardenBench.visible = !hasKolamMewah;
-    const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant);
+    const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant && roomHasBed(r));
     if (this.gateBannerMesh) this.gateBannerMesh.visible = Boolean(state.bannerInstalled) && hasEmptyRoomForBanner;
     if (this.gateBannerPlaceholder) this.gateBannerPlaceholder.visible = !state.bannerInstalled && hasEmptyRoomForBanner;
     this.kumuhDecalGroup.visible =
@@ -5593,12 +5594,13 @@ export class KosWorld {
       activeIds.add(spot.id);
       if (!this.trashMeshes.has(spot.id)) {
         const tg = new THREE.Group();
+        const trashRoom = spot.roomIndex !== null ? state.rooms[spot.roomIndex] : null;
         const trashY =
-          spot.roomIndex !== null
-            ? 0.17
-            : spot.z < -1.0 && spot.x > 9.8
+          trashRoom?.floor === 2
+            ? FLOOR2_Y
+            : trashRoom?.block === 'B' || (spot.z < -1.0 && spot.x > 9.8)
               ? 0.215
-              : spot.z < -1.0 && spot.x >= -6.6 && spot.x <= 6.6
+              : spot.roomIndex !== null || (spot.z < -1.0 && spot.x >= -6.6 && spot.x <= 6.6)
                 ? 0.145
                 : 0.04;
         tg.position.set(spot.x, trashY, spot.z);
@@ -9188,6 +9190,9 @@ export class KosWorld {
           // Use true surface normal from closest box edge (fallback to center) so rectangular benches/pillars/planters push cleanly outward
           const nx = cd > 0.001 ? (pos.x - curClX) / cd : (pos.x - cx) / (Math.hypot(pos.x - cx, pos.z - cz) || 1);
           const nz = cd > 0.001 ? (pos.z - curClZ) / cd : (pos.z - cz) / (Math.hypot(pos.x - cx, pos.z - cz) || 1);
+          // If goal direction already points cleanly away from this obstacle, do NOT keep orbiting it (prevents pillar/post circling!)
+          const movingAway = fx * nx + fz * nz;
+          if (movingAway > 0.25 && ld >= cd) continue;
           const t1x = -nz;
           const t1z = nx;
           const t2x = nz;
@@ -9203,14 +9208,14 @@ export class KosWorld {
           this.npcAvoidTurn.set(selfObj, { sign: turnSign, expiresAt: nowMs + 1400 });
           const tanX = turnSign === 1 ? t1x : t2x;
           const tanZ = turnSign === 1 ? t1z : t2z;
-          if (cd < 0.56) {
-            // Very close to obstacle: decisively turn 90° along the edge instead of pushing nose into the obstacle
-            const outX = tanX * 0.92 + nx * 0.39;
-            const outZ = tanZ * 0.92 + nz * 0.39;
+          if (cd < 0.56 && movingAway < 0.15) {
+            // Very close to obstacle and still heading into it: decisively turn along the edge instead of pushing nose in
+            const outX = tanX * 0.88 + nx * 0.47;
+            const outZ = tanZ * 0.88 + nz * 0.47;
             const oLen = Math.hypot(outX, outZ) || 1;
             return { dirX: outX / oLen, dirZ: outZ / oLen };
           }
-          const urgency = cd < 0.64 ? 3.6 : 2.1;
+          const urgency = cd < 0.64 ? 3.2 : 2.0;
           steerX += tanX * urgency + nx * (cd < 0.58 ? 1.35 : 0.5);
           steerZ += tanZ * urgency + nz * (cd < 0.58 ? 1.35 : 0.5);
         }
@@ -9885,7 +9890,11 @@ export class KosWorld {
                       ? (rAny.stuckCount % 2 === 1 ? cachedTurn.sign : (cachedTurn.sign === 1 ? -1 : 1))
                       : (rAny.stuckCount % 2 === 1 ? 1 : -1);
                     this.npcAvoidTurn.set(rv.tenantRig.group, { sign: turnSign, expiresAt: performance.now() + 1800 });
-                    if (pos.y < 1.8 && pos.z < -0.6 && pos.x > 3.6 && pos.x < 9.2) {
+                    if (rAny.stuckCount >= 3 && roam.wpIdx < roam.waypoints.length - 1) {
+                      // Skip blocked intermediate/detour waypoint so NPC never loops around a pillar or narrow porch gap
+                      roam.wpIdx += 1;
+                      rAny.stuckCount = 0;
+                    } else if (pos.y < 1.8 && pos.z < -0.6 && pos.x > 3.6 && pos.x < 9.2) {
                       // Step cleanly off the dispenser / corner-pillar / elevator porch pocket into open yard
                       roam.waypoints.splice(roam.wpIdx, 0, { x: pos.x < 6.5 ? 2.8 : 11.4, y: 0.0, z: 0.65 });
                     } else if (this.kolamMewahGroup.visible && pos.y < 1.8 && pos.x > 3.9 && pos.x < 11.0 && pos.z > -0.7 && pos.z < 4.0) {
@@ -9906,7 +9915,11 @@ export class KosWorld {
                       rAny.stuckCount = 0;
                     } else {
                       const detour = computeSideDetour(pos.x, pos.z, dx, dz, turnSign, 1.65, Boolean(state.upgrades.lahan_baru));
-                      roam.waypoints.splice(roam.wpIdx, 0, { x: detour.x, y: pos.y, z: detour.z });
+                      if (roam.waypoints.length >= 10) {
+                        roam.waypoints[roam.wpIdx] = { x: detour.x, y: pos.y, z: detour.z };
+                      } else {
+                        roam.waypoints.splice(roam.wpIdx, 0, { x: detour.x, y: pos.y, z: detour.z });
+                      }
                     }
                   }
                 }
