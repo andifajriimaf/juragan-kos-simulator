@@ -3861,7 +3861,14 @@ class JuraganKosGame {
           : lines[Math.floor(Math.random() * lines.length)];
         const canHelpToday = !alreadyInteractedNpc && (streetChores.streetHelpCount ?? 0) < 4;
         const canPromoteNpc = !alreadyInteractedNpc;
-        const canStreetDeal = !alreadyInteractedNpc && !streetChores.streetDealUsed;
+        // Promo Furnitur Keliling baru terbuka setelah ekspansi Blok B (lahan_baru) & muncul jarang-jarang (~25% warga)
+        let npcDealHash = this.state.day * 31;
+        for (let i = 0; i < target.id.length; i++) npcDealHash = (npcDealHash * 17 + target.id.charCodeAt(i)) >>> 0;
+        const canStreetDeal =
+          Boolean(this.state.upgrades.lahan_baru) &&
+          !alreadyInteractedNpc &&
+          !streetChores.streetDealUsed &&
+          npcDealHash % 4 === 0;
         const dealItem = FURNITURE_CATALOG[this.state.day % FURNITURE_CATALOG.length];
         const dealPrice = Math.round((dealItem.price * 0.7) / 5000) * 5000;
         this.openRpgDialogue({
@@ -3870,34 +3877,6 @@ class JuraganKosGame {
           text: `"${greeting}"`,
           portrait: this.portraitForStreetNpc(npcName),
           choices: [
-            ...(canStreetDeal
-              ? [
-                  {
-                    label: `🛒 Promo Keliling Hari Ini: ${dealItem.name} (${formatRupiah(dealPrice)} · Hemat 30%!)`,
-                    sublabel: `Harga toko ${formatRupiah(dealItem.price)} — langsung masuk stok gudang kamar (1×/hari)`,
-                    tone: 'primary' as const,
-                    disabled: this.state.money < dealPrice,
-                    onSelect: () => {
-                      if (this.state.money < dealPrice) return;
-                      streetChores.streetDealUsed = true;
-                      streetChores.promotedStreetNpcIds ??= [];
-                      if (!streetChores.promotedStreetNpcIds.includes(target.id)) {
-                        streetChores.promotedStreetNpcIds.push(target.id);
-                      }
-                      this.streetDealDay = this.state.day;
-                      this.state.money -= dealPrice;
-                      this.state.inventory[dealItem.id] = (this.state.inventory[dealItem.id] ?? 0) + 1;
-                      this.logBankTx(`Promo Keliling: ${dealItem.name}`, -dealPrice, 'belanja');
-                      sfx.playCash();
-                      this.world.playPlayerGesture('celebrate', 0.9);
-                      this.world.spawnPlayerFeedback('sparkle');
-                      this.closeModal();
-                      this.toast(`Berhasil borong ${dealItem.name} diskon 30%! Pasang ke kamar lewat HP → Toko → Stok.`);
-                      this.syncAndSave();
-                    },
-                  },
-                ]
-              : []),
             ...(canPromoteNpc
               ? [
                   {
@@ -3934,6 +3913,34 @@ class JuraganKosGame {
                         this.prospectiveSpawnTimer = Math.min(this.prospectiveSpawnTimer, 4.5);
                         this.toast(`${npcName}: "Kebetulan temen saya lagi dekat sini — beberapa detik lagi dia mampir ke gerbang!"`);
                       }
+                      this.syncAndSave();
+                    },
+                  },
+                ]
+              : []),
+            ...(canStreetDeal
+              ? [
+                  {
+                    label: `🛒 Promo Keliling Langka: ${dealItem.name} (${formatRupiah(dealPrice)} · Hemat 30%!)`,
+                    sublabel: `Harga toko ${formatRupiah(dealItem.price)} — langsung masuk stok gudang kamar (1×/hari)`,
+                    tone: 'primary' as const,
+                    disabled: this.state.money < dealPrice,
+                    onSelect: () => {
+                      if (this.state.money < dealPrice) return;
+                      streetChores.streetDealUsed = true;
+                      streetChores.promotedStreetNpcIds ??= [];
+                      if (!streetChores.promotedStreetNpcIds.includes(target.id)) {
+                        streetChores.promotedStreetNpcIds.push(target.id);
+                      }
+                      this.streetDealDay = this.state.day;
+                      this.state.money -= dealPrice;
+                      this.state.inventory[dealItem.id] = (this.state.inventory[dealItem.id] ?? 0) + 1;
+                      this.logBankTx(`Promo Keliling: ${dealItem.name}`, -dealPrice, 'belanja');
+                      sfx.playCash();
+                      this.world.playPlayerGesture('celebrate', 0.9);
+                      this.world.spawnPlayerFeedback('sparkle');
+                      this.closeModal();
+                      this.toast(`Berhasil borong ${dealItem.name} diskon 30%! Pasang ke kamar lewat HP → Toko → Stok.`);
                       this.syncAndSave();
                     },
                   },
@@ -7772,7 +7779,13 @@ class JuraganKosGame {
       } else {
         banner.remove();
         sfx.playBell();
-        this.toast(`🎉 ${label} resmi selesai dibangun! Kamar baru siap disewakan, Juragan!`);
+        if (kind === 'lahan_baru') {
+          this.toast(
+            `🎉 ${label} selesai dibangun! Fitur baru terbuka: warga yang lewat di jalan kadang menawarkan Promo Furnitur Keliling (-30%)!`
+          );
+        } else {
+          this.toast(`🎉 ${label} resmi selesai dibangun! Kamar baru siap disewakan, Juragan!`);
+        }
       }
     };
     window.requestAnimationFrame(tickBar);
