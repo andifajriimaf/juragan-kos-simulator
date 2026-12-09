@@ -10286,13 +10286,15 @@ class JuraganKosGame {
     this.elPauseSaveNote.textContent = info.saveNote;
     document.getElementById('btn-pause-exit-test')?.classList.toggle('hidden', !info.showExitTest);
     this.elPauseOverlay.classList.remove('hidden');
-    sfx.setDucking(true);
+    sfx.setDucking(false);
+    sfx.setGamePaused(true);
   }
 
   private closePauseMenu() {
     this.elPauseOverlay.classList.add('hidden');
     this.modalOpen = false;
     this.controls.enabled = true;
+    sfx.setGamePaused(false);
     sfx.setDucking(false);
   }
 
@@ -10302,6 +10304,7 @@ class JuraganKosGame {
     this.titleBootFramesLeft = 1;
     this.modalOpen = false;
     this.controls.enabled = false;
+    sfx.setGamePaused(false);
     sfx.setDucking(true);
     this.hasExistingSave = true;
     document.body.classList.add('on-title-screen');

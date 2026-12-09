@@ -579,6 +579,7 @@ export class KosWorld {
     this.playerRoot.position.set(0, 0, 2.8);
     this.playerRoot.rotation.y = Math.PI;
     this.scene.add(this.playerRoot);
+    this.ensurePlayerHandProps();
 
     this.buildEnvironment();
     this.buildKosBuilding();
@@ -953,41 +954,44 @@ export class KosWorld {
     }
   }
 
+  private ensurePlayerHandProps() {
+    if (this.playerHandPropGroup) return;
+    const root = new THREE.Group();
+    root.position.set(0.26, 0.86, 0.28);
+
+    // Clean recognizable wooden-handle flat-bristle broom (angled cleanly forward & down to the ground)
+    const broom = new THREE.Group();
+    broom.rotation.x = 0.55;
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.12, 6), this.mat(0x92400e, 0.85));
+    stick.position.set(0, -0.18, 0);
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.055), this.mat(0x1e293b, 0.7));
+    collar.position.set(0, -0.72, 0);
+    const bristles = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.05), this.mat(0xb45309, 0.95));
+    bristles.position.set(0, -0.82, 0);
+    broom.add(stick, collar, bristles);
+
+    const watering = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.22, 8), this.mat(0x16a34a, 0.45));
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.26, 6), this.mat(0x15803d, 0.45));
+    spout.position.set(0, 0.04, 0.16);
+    spout.rotation.x = 1.05;
+    watering.add(body, spout);
+
+    const coffee = new THREE.Group();
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.048, 0.12, 8), this.mat(0xf8fafc, 0.3));
+    const brew = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.015, 8), this.mat(0x451a03, 0.2));
+    brew.position.y = 0.055;
+    coffee.add(mug, brew);
+
+    root.add(broom, watering, coffee);
+    root.visible = false;
+    this.playerRoot.add(root);
+    this.playerHandPropGroup = root;
+    this.playerHandPropMeshes = { broom, watering, coffee };
+  }
+
   public setPlayerHandProp(kind: 'broom' | 'watering' | 'coffee' | null, duration = 1.6) {
-    if (!this.playerHandPropGroup) {
-      const root = new THREE.Group();
-      root.position.set(0.26, 0.86, 0.28);
-
-      // Clean recognizable wooden-handle flat-bristle broom (angled cleanly forward & down to the ground)
-      const broom = new THREE.Group();
-      broom.rotation.x = 0.55;
-      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.12, 6), this.mat(0x92400e, 0.85));
-      stick.position.set(0, -0.18, 0);
-      const collar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.055), this.mat(0x1e293b, 0.7));
-      collar.position.set(0, -0.72, 0);
-      const bristles = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.05), this.mat(0xb45309, 0.95));
-      bristles.position.set(0, -0.82, 0);
-      broom.add(stick, collar, bristles);
-
-      const watering = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.22, 8), this.mat(0x16a34a, 0.45));
-      const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.26, 6), this.mat(0x15803d, 0.45));
-      spout.position.set(0, 0.04, 0.16);
-      spout.rotation.x = 1.05;
-      watering.add(body, spout);
-
-      const coffee = new THREE.Group();
-      const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.048, 0.12, 8), this.mat(0xf8fafc, 0.3));
-      const brew = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.015, 8), this.mat(0x451a03, 0.2));
-      brew.position.y = 0.055;
-      coffee.add(mug, brew);
-
-      root.add(broom, watering, coffee);
-      root.visible = false;
-      this.playerRoot.add(root);
-      this.playerHandPropGroup = root;
-      this.playerHandPropMeshes = { broom, watering, coffee };
-    }
+    this.ensurePlayerHandProps();
     this.playerHandPropKind = kind;
     this.playerHandPropTimer = kind ? duration : 0;
     if (this.playerHandPropGroup && this.playerHandPropMeshes) {
@@ -1262,6 +1266,10 @@ export class KosWorld {
   private feedbackCashGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.022, 8);
   private feedbackDustGeo = new THREE.SphereGeometry(0.065, 6, 5);
   private feedbackSparkGeo = new THREE.OctahedronGeometry(0.06, 0);
+  private feedbackMatPool: THREE.MeshBasicMaterial[] = Array.from(
+    { length: 12 },
+    () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 })
+  );
 
   public spawnFeedbackBurst(pos: THREE.Vector3, kind: FeedbackBurstKind) {
     const palette: Record<FeedbackBurstKind, number[]> = {
@@ -1280,11 +1288,15 @@ export class KosWorld {
           ? this.feedbackDustGeo
           : this.feedbackSparkGeo;
     for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: colors[i % colors.length],
-        transparent: true,
-        opacity: 0.95,
-      });
+      const mat =
+        this.feedbackMatPool.pop() ??
+        new THREE.MeshBasicMaterial({
+          color: colors[i % colors.length],
+          transparent: true,
+          opacity: 0.95,
+        });
+      mat.color.setHex(colors[i % colors.length]);
+      mat.opacity = 0.95;
       const mesh = new THREE.Mesh(geo, mat);
       const ang = (i / count) * Math.PI * 2 + Math.random() * 0.4;
       const spd = 0.65 + Math.random() * 0.85;
@@ -9568,7 +9580,12 @@ export class KosWorld {
       p.age += dt;
       if (p.age >= p.life) {
         this.scene.remove(p.mesh);
-        (p.mesh.material as THREE.Material).dispose();
+        const pMat = p.mesh.material as THREE.MeshBasicMaterial;
+        if (this.feedbackMatPool.length < 16) {
+          this.feedbackMatPool.push(pMat);
+        } else {
+          pMat.dispose();
+        }
         this.feedbackParticles.splice(i, 1);
         continue;
       }

@@ -454,6 +454,33 @@ class SoundEngine {
   }
 
   private bgmPausedByVisibility = false;
+  private bgmPausedByMenu = false;
+  private bgmWasRunningBeforePause = false;
+
+  /** Hentikan sementara BGM & AudioContext saat menu Pause dibuka, lalu lanjutkan saat ditutup. */
+  public setGamePaused(paused: boolean) {
+    if (paused === this.bgmPausedByMenu) return;
+    this.bgmPausedByMenu = paused;
+    if (paused) {
+      if (this.bgmTimer !== null) {
+        window.clearInterval(this.bgmTimer);
+        this.bgmTimer = null;
+        this.bgmWasRunningBeforePause = true;
+      }
+      this.nextBgmTime = 0;
+      if (this.ctx && this.ctx.state === 'running') {
+        this.ctx.suspend().catch(() => {});
+      }
+    } else if (!this.bgmPausedByVisibility) {
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      if (this.bgmWasRunningBeforePause) {
+        this.bgmWasRunningBeforePause = false;
+        this.startBgm();
+      }
+    }
+  }
 
   /** Hentikan sementara scheduler BGM 25ms & suspend AudioContext saat tab/aplikasi masuk background (hemat baterai HP). */
   public pauseForBackground() {
@@ -470,6 +497,10 @@ class SoundEngine {
 
   /** Lanjutkan AudioContext & scheduler BGM saat pemain kembali ke tab/aplikasi. */
   public resumeFromBackground() {
+    if (this.bgmPausedByMenu) {
+      this.bgmPausedByVisibility = false;
+      return;
+    }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
