@@ -630,6 +630,8 @@ class JuraganKosGame {
         if (isFull) {
           risk.loanBalance = 0;
           risk.loanSource = 'none';
+          // Samakan dengan auto-debit: bunga yang tersisa jangan nyangkut di utang yang sudah lunas.
+          risk.loanInterestRate = 0;
           if (this.state.money >= 0) risk.criticalDebtStartDay = null;
           this.toast('Alhamdulillah! Utang lunas total!');
         } else {
