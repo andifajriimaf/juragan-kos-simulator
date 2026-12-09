@@ -32,6 +32,14 @@ function logAssetError(context: string, err: unknown): void {
   } catch {
     /* abaikan jika storage tidak tersedia */
   }
+  // Beri tahu pemain supaya "penghuni tidak muncul" tidak jadi misteri; main.ts menampilkan toast.
+  try {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('kos-asset-error', { detail: context }));
+    }
+  } catch {
+    /* abaikan jika CustomEvent tidak tersedia */
+  }
 }
 
 import {

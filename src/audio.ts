@@ -510,17 +510,30 @@ class SoundEngine {
     }
   }
 
-  /** Bersihkan timer & AudioContext saat halaman ditutup. */
+  /** Bersihkan timer & AudioContext saat halaman benar-benar ditutup. */
   public dispose() {
     if (this.bgmTimer !== null) {
       window.clearInterval(this.bgmTimer);
       this.bgmTimer = null;
     }
     this.bgmPausedByVisibility = false;
-    if (this.ctx && this.ctx.state !== 'closed') {
-      this.ctx.close().catch(() => {});
+    if (this.ctx) {
+      if (this.ctx.state !== 'closed') this.ctx.close().catch(() => {});
       this.ctx = null;
     }
+    // Semua node di bawah milik AudioContext yang baru ditutup. Kalau dibiarkan,
+    // ensure() tidak menyusun graph baru (cek `!this.masterGain`) sehingga setiap
+    // SFX menyambung ke node dari context mati → semua suara hilang permanen.
+    this.masterGain = null;
+    this.limiter = null;
+    this.bgmBus = null;
+    this.ambienceBus = null;
+    this.noiseBuf = null;
+    this.rainSource = null;
+    this.rainFilter = null;
+    this.rainGain = null;
+    this.nextBgmTime = 0;
+    this.bgmStep = 0;
   }
 
   /** Realistic FM-synthesized Indonesian neighborhood songbird (burung gereja / kutilang) — stereo panned & independent of BGM mute */

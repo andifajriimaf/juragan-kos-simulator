@@ -1,5 +1,6 @@
 const APP_CACHE = 'juragan-kos-app-v151';
 const MODELS_CACHE = 'juragan-kos-models-v1';
+const STATIC_CACHE = 'juragan-kos-static-v1';
 const CORE_ASSETS = ['./', './index.html', './manifest.json', './icon-512.svg?v=2', './apple-touch-icon.png?v=2', './icon-192.png?v=2', './icon-512.png?v=2'];
 
 self.addEventListener('install', (event) => {
@@ -21,7 +22,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => k !== APP_CACHE && k !== MODELS_CACHE)
+          .filter((k) => k !== APP_CACHE && k !== MODELS_CACHE && k !== STATIC_CACHE)
           .map((k) => caches.delete(k))
       )
     ).then(() => self.clients.claim())
@@ -39,6 +40,12 @@ self.addEventListener('fetch', (event) => {
     url.pathname.includes('/models/') ||
     /\.(?:glb|fbx)$/i.test(url.pathname);
 
+  // Textures & portraits juga jarang berubah, tapi beda dari model: dipisah supaya update kode
+  // tidak mengunduhnya ulang (dan sebaliknya, ganti tekstur tidak menghapus cache model).
+  const isMediaAsset =
+    url.pathname.includes('/textures/') ||
+    url.pathname.includes('/portraits/');
+
   // Cache-first for static app assets (Vite JS/CSS bundles, textures, icons)
   const isStaticAsset =
     isModelAsset ||
@@ -47,7 +54,7 @@ self.addEventListener('fetch', (event) => {
     /\.(?:js|css|png|jpg|jpeg|webp|svg|woff2?)$/i.test(url.pathname);
 
   if (isStaticAsset) {
-    const targetCache = isModelAsset ? MODELS_CACHE : APP_CACHE;
+    const targetCache = isModelAsset ? MODELS_CACHE : isMediaAsset ? STATIC_CACHE : APP_CACHE;
     event.respondWith(
       caches.open(targetCache).then((cache) =>
         cache.match(req, { ignoreSearch: false }).then((cached) => {

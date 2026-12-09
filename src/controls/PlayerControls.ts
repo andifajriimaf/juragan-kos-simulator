@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { AABB } from '../world/KosWorld';
 import { GameState } from '../types';
+import { clampWalkArea } from '../world/walkArea';
 
 export type CameraMode = 'isometric' | 'third_person';
 
@@ -89,17 +90,13 @@ export class PlayerControls {
     this.playerPos.z += Math.cos(this.charFacingYaw) * 0.85;
   }
 
-  private lastHasBlockB = false;
+  /** Apakah lahan Blok B sudah dibeli; disinkronkan dari `update(state)` tiap frame. */
+  private hasBlockB = false;
 
   public setWalkTarget(x: number, z: number) {
     this.standUpForward();
-    let clampedX = Math.max(-32.8, Math.min(34.8, x));
-    let clampedZ = Math.max(-12.35, Math.min(17.9, z));
-    const yardMaxX = this.lastHasBlockB ? 21.0 : 7.35;
-    if ((clampedX < -7.55 || clampedX > yardMaxX) && clampedZ < 6.35) {
-      clampedZ = 6.35;
-    }
-    this.walkTarget = new THREE.Vector3(clampedX, 0, clampedZ);
+    const target = clampWalkArea(x, z, this.hasBlockB);
+    this.walkTarget = new THREE.Vector3(target.x, 0, target.z);
   }
 
   public sitAt(x: number, y: number, z: number, facingYaw: number) {
@@ -156,6 +153,12 @@ export class PlayerControls {
     this.playerPos.set(0, 0, 2.8);
     this.charFacingYaw = Math.PI;
     this.syncCameraImmediate();
+  }
+
+  /** Satu-satunya jalan mengubah status gerak dari luar kelas; kunci tertahan dibuang saat dimatikan. */
+  public setEnabled(enabled: boolean) {
+    this.enabled = enabled;
+    if (!enabled) this.keys.clear();
   }
 
   public clearKeys() {
@@ -572,6 +575,9 @@ export class PlayerControls {
     let vx = 0;
     let vz = 0;
     let movingSpeed = 0;
+    // Sinkronkan tiap frame (bukan hanya saat bergerak!) supaya tap-to-walk pertama setelah
+    // memuat save atau membeli Lahan Blok B sudah memakai batas area yang benar.
+    this.hasBlockB = Boolean(state.upgrades.lahan_baru);
 
     if (this.departureWaypoints.length > 0) {
       const wp = this.departureWaypoints[0];
@@ -731,13 +737,9 @@ export class PlayerControls {
         this.playerPos.z = nextZ;
         this.resolveCollisions(colliders, state);
 
-        this.lastHasBlockB = Boolean(state.upgrades.lahan_baru);
-        this.playerPos.x = Math.max(-32.8, Math.min(34.8, this.playerPos.x));
-        this.playerPos.z = Math.max(-12.35, Math.min(17.9, this.playerPos.z));
-        const yardMaxX = this.lastHasBlockB ? 21.0 : 7.35;
-        if ((this.playerPos.x < -7.55 || this.playerPos.x > yardMaxX) && this.playerPos.z < 6.35) {
-          this.playerPos.z = 6.35;
-        }
+        const walk = clampWalkArea(this.playerPos.x, this.playerPos.z, this.hasBlockB);
+        this.playerPos.x = walk.x;
+        this.playerPos.z = walk.z;
 
         // Strict Lantai 2 floor-footprint guard so player can NEVER walk onto thin air / float!
         if (this.playerPos.y > 1.8) {
