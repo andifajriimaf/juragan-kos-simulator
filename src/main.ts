@@ -10783,7 +10783,19 @@ class JuraganKosGame {
       this.raycaster.setFromCamera(this._rayNdc, this.camera);
       this.raycaster.far = 7.2;
       this._rayHits.length = 0;
-      const hits = this.raycaster.intersectObjects(this.world.interactables, true, this._rayHits);
+      // Pre-filter to visible interactables within 8.5m so SkinnedMesh raycasting doesn't skin 20+ distant NPCs 10×/sec!
+      const nearbyTargets: THREE.Object3D[] = [];
+      for (const obj of this.world.interactables) {
+        if (!obj.visible) continue;
+        obj.getWorldPosition(this._rayWorldPos);
+        if (this._rayWorldPos.distanceToSquared(this.controls.playerPos) <= 72.25) {
+          nearbyTargets.push(obj);
+        }
+      }
+      const hits =
+        nearbyTargets.length > 0
+          ? this.raycaster.intersectObjects(nearbyTargets, true, this._rayHits)
+          : this._rayHits;
       for (const hit of hits) {
         let visible = true;
         let cur: THREE.Object3D | null = hit.object;

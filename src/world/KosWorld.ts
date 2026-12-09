@@ -107,6 +107,7 @@ interface RoomVisuals {
   leakPuddle: THREE.Mesh;
   brokenAlertSprite: THREE.Sprite;
   lastDarkState?: 'normal' | 'off' | 'broken';
+  interiorCulled?: boolean;
   furnitureMeshes: Record<FurnitureType, THREE.Group>;
   slotMeshes: Record<FurnitureType, THREE.Mesh>;
   fanBlades: THREE.Group;
@@ -4806,8 +4807,8 @@ export class KosWorld {
     if (layoutKey !== this.lastOcclusionLayoutKey) {
       this.lastOcclusionLayoutKey = layoutKey;
       this.occlusionCacheDirty = true;
+      this.shadowDirty = true;
     }
-    this.shadowDirty = true;
     // Sync luxury & property expansion upgrades
     const hasKolamMewah = Boolean(state.upgrades.kolam_mewah) && Boolean(state.upgrades.lahan_baru);
     this.tamanMewahGroup.visible = Boolean(state.upgrades.taman_mewah) && !hasKolamMewah;
@@ -5163,7 +5164,7 @@ export class KosWorld {
           (ft === 'meja' && Boolean(rState.furniture.meja_bagus));
         const shouldShow = installed && !hiddenByUpgrade;
         rv.furnitureMeshes[ft].userData.installed = shouldShow;
-        rv.furnitureMeshes[ft].visible = shouldShow;
+        rv.furnitureMeshes[ft].visible = shouldShow && !rv.interiorCulled;
         rv.slotMeshes[ft].visible = !installed && (state.inventory[ft] ?? 0) > 0;
       }
 
@@ -9501,8 +9502,24 @@ export class KosWorld {
       rv.bathDoor.currentAngle += (rv.bathDoor.targetAngle - rv.bathDoor.currentAngle) * Math.min(1, dt * 8);
       rv.bathDoor.pivot.rotation.y = rv.bathDoor.currentAngle;
 
+      // Closed-room interior culling: hide high-poly beds/chairs/fans/furniture inside closed rooms when player is outside!
+      // Cuts late-game draw calls by ~600+ meshes with zero visual difference (re-enables the instant door opens > 3° or roof cuts away).
+      const roomInteriorVisible =
+        rv.door.currentAngle > 0.05 ||
+        (playerPos.z < -2.2 && Math.abs(playerPos.x - rv.centerX) < 3.6 && Math.abs(playerPos.y - rv.baseY) < 2.2) ||
+        (!showRoofA && rv.block === 'A') ||
+        (!showRoofB && rv.block === 'B');
+      const shouldCullInterior = !roomInteriorVisible;
+      if (rv.interiorCulled !== shouldCullInterior) {
+        rv.interiorCulled = shouldCullInterior;
+        for (const ft in rv.furnitureMeshes) {
+          const fg = rv.furnitureMeshes[ft as FurnitureType];
+          fg.visible = !shouldCullInterior && Boolean(fg.userData.installed);
+        }
+      }
+
       const rState = state.rooms[idx];
-      if (rv.furnitureMeshes.kipas.visible && rState?.fanOn !== false) {
+      if (!shouldCullInterior && rv.furnitureMeshes.kipas.visible && rState?.fanOn !== false) {
         rv.fanBlades.rotation.z += dt * 11;
         rv.furnitureMeshes.kipas.rotation.y = Math.PI * 0.25 + Math.sin(elapsed * 1.4 + idx) * 0.42;
       }
