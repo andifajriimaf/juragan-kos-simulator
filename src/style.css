@@ -273,16 +273,23 @@ html, body {
   background: linear-gradient(135deg, #fb923c, #f97316);
 }
 
-#btn-sprint.sprinting {
-  background: linear-gradient(135deg, #f59e0b, #d97706);
-  color: #fff;
-  border-color: rgba(254, 240, 138, 0.78);
+#joystick-base.sprinting {
+  border-color: rgba(251, 191, 36, 0.92);
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.52);
 }
 
-#btn-sprint.locked {
-  background: linear-gradient(135deg, #10b981, #059669);
-  color: #fff;
-  border-color: rgba(167, 243, 208, 0.85);
+#joystick-knob.sprinting {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #fbbf24, #ea580c);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.72);
+}
+
+#joystick-knob.sprinting::after {
+  content: '🏃';
+  font-size: 16px;
+  line-height: 1;
 }
 
 .dock-accent.sleep-remind {

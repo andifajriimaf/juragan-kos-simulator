@@ -1934,17 +1934,6 @@ class JuraganKosGame {
       this.openPhone();
     });
 
-    const sprintBtn = document.getElementById('btn-sprint');
-    sprintBtn?.addEventListener('click', () => {
-      sfx.playClick();
-      if ((this.state.energy ?? 100) <= 8 && !this.controls.sprintLocked) {
-        this.toast('⚡ Energi terlalu rendah untuk lari! Duduk sebentar atau makan di Warung Bu Dewi.', 'warn');
-        return;
-      }
-      const locked = this.controls.toggleSprintLock();
-      this.toast(locked ? '🏃 Kunci Lari aktif (gaya PUBG) — tarik mundur atau klik lagi untuk berhenti.' : 'Kunci Lari dimatikan.');
-    });
-
     document.getElementById('btn-cam')!.addEventListener('click', () => {
       sfx.playClick();
       const mode = this.controls.toggleCameraMode();
@@ -11237,11 +11226,10 @@ class JuraganKosGame {
       this.state.energy = Math.min(100, (this.state.energy ?? 100) + dt * 5.5);
       if (this.elEnergyFill) this.elEnergyFill.style.width = `${Math.round(this.state.energy)}%`;
     }
-    const elSprintBtn = document.getElementById('btn-sprint');
-    if (elSprintBtn) {
-      elSprintBtn.classList.toggle('locked', this.controls.sprintLocked);
-      elSprintBtn.classList.toggle('sprinting', isSprintingNow && !this.controls.sprintLocked);
-    }
+    const elJoyBase = document.getElementById('joystick-base');
+    const elJoyKnob = document.getElementById('joystick-knob');
+    if (elJoyBase) elJoyBase.classList.toggle('sprinting', isSprintingNow);
+    if (elJoyKnob) elJoyKnob.classList.toggle('sprinting', isSprintingNow);
     const onTitleScreen = !this.started && !this.elStartOverlay.classList.contains('hidden');
     const savedTime = this.state.timeOfDay;
     const savedWeather = this.state.weather;

@@ -6004,13 +6004,22 @@ export class KosWorld {
     const wps: { x: number; y: number; z: number }[] = [];
     if (rv.floor === 2) {
       wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
-      if (rv.block === 'B') {
+      const useLift = this.elevatorGroup.visible && (rv.block === 'B' || Math.random() < 0.7);
+      if (useLift) {
         wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+        wps.push({ x: 7.25, y: FLOOR2_Y, z: -3.95 });
+        wps.push({ x: 7.25, y: 0.16, z: -3.95 });
+        wps.push({ x: 7.25, y: 0.0, z: -2.25 });
+        wps.push({ x: spot[0] >= 7.25 ? 11.4 : 2.95, y: 0.0, z: 0.55 });
+      } else {
+        if (rv.block === 'B') {
+          wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+        }
+        wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
+        wps.push({ x: -6.82, y: 3.24, z: -1.3 });
+        wps.push({ x: -6.82, y: 0.24, z: 1.5 });
+        wps.push({ x: -6.82, y: 0.0, z: 2.05 });
       }
-      wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
-      wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-      wps.push({ x: -6.82, y: 0.24, z: 1.5 });
-      wps.push({ x: -6.82, y: 0.0, z: 2.05 });
     } else {
       wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
       if (rv.block === 'B') wps.push({ x: 11.8, y: 0.0, z: -0.35 });
@@ -9633,13 +9642,24 @@ export class KosWorld {
         const buildToRoomWaypoints = (): { x: number; y: number; z: number }[] => {
           const wps: { x: number; y: number; z: number }[] = [];
           if (rv.floor === 2) {
-            this.pushKolamSafeWaypoints(wps, pos.x, pos.z, -6.82, 2.05);
-            wps.push({ x: -6.82, y: 0.0, z: 2.05 });
-            wps.push({ x: -6.82, y: 0.24, z: 1.5 });
-            wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-            wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
-            if (rv.block === 'B') {
+            const useLift = this.elevatorGroup.visible && (rv.block === 'B' || Math.random() < 0.7);
+            if (useLift) {
+              const approachX = pos.x >= 7.25 ? 11.4 : 2.95;
+              this.pushKolamSafeWaypoints(wps, pos.x, pos.z, approachX, 0.55);
+              wps.push({ x: approachX, y: 0.0, z: 0.55 });
+              wps.push({ x: 7.25, y: 0.0, z: -2.25 });
+              wps.push({ x: 7.25, y: 0.16, z: -3.95 });
+              wps.push({ x: 7.25, y: FLOOR2_Y, z: -3.95 });
               wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+            } else {
+              this.pushKolamSafeWaypoints(wps, pos.x, pos.z, -6.82, 2.05);
+              wps.push({ x: -6.82, y: 0.0, z: 2.05 });
+              wps.push({ x: -6.82, y: 0.24, z: 1.5 });
+              wps.push({ x: -6.82, y: 3.24, z: -1.3 });
+              wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
+              if (rv.block === 'B') {
+                wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+              }
             }
             wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
             wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.1 });
@@ -9655,26 +9675,7 @@ export class KosWorld {
         };
 
         const buildFromRoomToYardWaypoints = (spot: [number, number, number]): { x: number; y: number; z: number }[] => {
-          const wps: { x: number; y: number; z: number }[] = [];
-          if (rv.floor === 2) {
-            wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
-            if (rv.block === 'B') {
-              wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
-            }
-            wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
-            wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-            wps.push({ x: -6.82, y: 0.24, z: 1.5 });
-            wps.push({ x: -6.82, y: 0.0, z: 2.05 });
-            this.pushKolamSafeWaypoints(wps, -6.82, 2.05, spot[0], spot[1]);
-            wps.push({ x: spot[0], y: 0.0, z: spot[1] });
-          } else {
-            wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
-            if (rv.block === 'B') wps.push({ x: 11.8, y: 0.0, z: -0.35 });
-            const prev = wps[wps.length - 1];
-            this.pushKolamSafeWaypoints(wps, prev.x, prev.z, spot[0], spot[1]);
-            wps.push({ x: spot[0], y: 0.0, z: spot[1] });
-          }
-          return wps;
+          return this.buildExitRoomWaypoints(rv, spot);
         };
 
         if (roam.mode === 'hangout' || roam.mode === 'in_room_brief' || roam.mode === 'away_outside') {
@@ -9804,7 +9805,9 @@ export class KosWorld {
               if (horiz > 0.04) {
                 const prevX = pos.x;
                 const prevZ = pos.z;
-                const onStairsOrBalcony = pos.y > 0.2 || wp.y > 0.2;
+                const nearLiftShaft =
+                  this.elevatorGroup.visible && Math.abs(pos.x - 7.25) < 1.15 && (pos.z < -2.35 || wp.z < -2.35);
+                const onStairsOrBalcony = pos.y > 0.2 || wp.y > 0.2 || nearLiftShaft;
                 const { dirX, dirZ } = onStairsOrBalcony
                   ? { dirX: dx / horiz, dirZ: dz / horiz }
                   : this.steerAroundActors(rv.tenantRig.group, pos, dx, dz, state, Boolean(roam.benchSeat));
@@ -9868,10 +9871,19 @@ export class KosWorld {
                 while (diff < -Math.PI) diff += Math.PI * 2;
                 rv.tenantRig.group.rotation.y += diff * Math.min(1, dt * 8);
               } else {
-                pos.y += (dy / dist3) * step;
+                const liftStep = Math.min(Math.abs(dy), 2.4 * dt);
+                pos.y += Math.sign(dy) * liftStep;
+                if (this.elevatorGroup.visible && Math.abs(pos.x - 7.25) < 0.85 && pos.z < -3.05) {
+                  this.elevatorTargetY = Math.max(0, Math.min(FLOOR2_Y, pos.y));
+                  rv.tenantRig.group.rotation.y = 0;
+                  rv.tenantRig.setWalking(false);
+                  rv.tenantRig.setSitting(false);
+                }
               }
-              rv.tenantRig.setWalking(true);
-              rv.tenantRig.setSitting(false);
+              if (horiz > 0.04) {
+                rv.tenantRig.setWalking(true);
+                rv.tenantRig.setSitting(false);
+              }
             } else {
               pos.set(wp.x, wp.y, wp.z);
               roam.wpIdx += 1;
