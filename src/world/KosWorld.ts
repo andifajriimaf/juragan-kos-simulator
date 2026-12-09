@@ -6286,14 +6286,71 @@ export class KosWorld {
         this.addBox(0.16, 2.55, 1.22, -2.5, 1.35, -0.76, this.mat(sideWallColor, isLuxLaundry ? 0.42 : 0.82), leftWallGrp); // back segment
         this.addBox(0.16, 2.55, 1.18, -2.5, 1.35, 1.59, this.mat(sideWallColor, isLuxLaundry ? 0.42 : 0.82), leftWallGrp); // front segment
         this.addBox(0.18, 0.44, 1.2, -2.5, 2.41, 0.425, this.mat(isLuxLaundry ? 0xd4af37 : 0x0284c7, isLuxLaundry ? 0.3 : 0.65), leftWallGrp); // door transom header
-        // Luxury gold architectural pillars & crown trim on upgraded Laundry!
+        // Luxury boutique architecture & interior upgrades when upgraded to Laundry Premium!
         if (isLuxLaundry) {
           const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.72 });
-          this.addBox(0.24, 2.6, 0.24, -2.52, 1.36, 2.12, goldMat, g); // front-left gold pillar
-          this.addBox(0.24, 2.6, 0.24, 2.52, 1.36, 2.12, goldMat, g);  // front-right gold pillar
-          this.addBox(5.28, 0.1, 0.14, 0, 2.68, 2.24, goldMat, g);     // front gold fascia trim
-          // Warm interior gold strip along back wall
-          this.addBox(4.9, 0.06, 0.04, 0, 2.15, -1.25, goldMat, g);
+          const darkWoodMat = this.mat(0x3b2314, 0.52);
+          const ledWarmMat = new THREE.MeshStandardMaterial({
+            color: 0xfef3c7,
+            emissive: 0xfde047,
+            emissiveIntensity: 1.4,
+            roughness: 0.25,
+          });
+          const glassMat = new THREE.MeshStandardMaterial({
+            color: 0xbae6fd,
+            transparent: true,
+            opacity: 0.34,
+            roughness: 0.12,
+            metalness: 0.15,
+          });
+          // Architectural gold-framed pillars + top crown cornice + warm LED strip under awning
+          this.addBox(0.24, 2.6, 0.24, -2.52, 1.36, 2.12, goldMat, g);
+          this.addBox(0.24, 2.6, 0.24, 2.52, 1.36, 2.12, goldMat, g);
+          this.addBox(5.32, 0.14, 0.18, 0, 2.74, 2.24, goldMat, g);
+          this.addBox(4.96, 0.05, 0.05, 0, 2.38, 2.22, ledWarmMat, g); // glowing front LED strip
+          // Warm interior gold accent strip + vertical wood slats on back wall
+          this.addBox(4.9, 0.06, 0.04, 0, 2.18, -1.25, goldMat, g);
+          for (let sx = -2.1; sx <= 2.11; sx += 0.42) {
+            this.addBox(0.05, 1.95, 0.03, sx, 1.12, -1.25, darkWoodMat, g, false, false);
+          }
+          // Premium Perfume & Folded Towel Wall Shelf (back wall upper)
+          this.addBox(2.2, 0.06, 0.26, 0, 1.88, -1.14, darkWoodMat, g, false, false);
+          this.addBox(2.24, 0.03, 0.04, 0, 1.88, -1.01, goldMat, g, false, false);
+          const bottleColors = [0xec4899, 0x38bdf8, 0xa855f7, 0xfbbf24, 0x34d399];
+          for (let bi = 0; bi < bottleColors.length; bi++) {
+            const bx = -0.85 + bi * 0.28;
+            this.addBox(0.11, 0.22, 0.11, bx, 2.02, -1.14, this.mat(bottleColors[bi], 0.25), g, false, false);
+            this.addBox(0.06, 0.06, 0.06, bx, 2.16, -1.14, goldMat, g, false, false);
+          }
+          // Stacked white & cream luxury towels on right side of shelf
+          for (let ti = 0; ti < 3; ti++) {
+            this.addBox(0.38, 0.07, 0.22, 0.72, 1.95 + ti * 0.075, -1.14, this.mat(ti % 2 === 0 ? 0xffffff : 0xfef3c7, 0.85), g, false, false);
+          }
+          // Boutique Garment Hanging Rack along right interior wall (neatly pressed clothes!)
+          this.addBox(0.06, 1.62, 0.06, 2.05, 0.92, -0.35, goldMat, g, false, false);
+          this.addBox(0.06, 1.62, 0.06, 2.05, 0.92, 1.15, goldMat, g, false, false);
+          this.addBox(0.05, 0.05, 1.56, 2.05, 1.72, 0.4, goldMat, g, false, false);
+          const garmentColors = [0xf8fafc, 0x93c5fd, 0xfda4af, 0xfde68a, 0xc4b5fd, 0x334155];
+          for (let gi = 0; gi < garmentColors.length; gi++) {
+            const gz = -0.18 + gi * 0.23;
+            this.addBox(0.32, 0.62, 0.06, 2.05, 1.34, gz, this.mat(garmentColors[gi], 0.72), g, false, false);
+          }
+          // Boutique frosted glass side showcase panels flanking front counter
+          this.addBox(0.05, 1.15, 0.65, -2.38, 1.6, 1.85, glassMat, g, false, false);
+          this.addBox(0.05, 1.15, 0.65, 2.38, 1.6, 1.85, glassMat, g, false, false);
+          // Luxury potted ornamental plants outside front-left & front-right pillars
+          for (const px of [-2.78, 2.78]) {
+            this.addBox(0.38, 0.42, 0.38, px, 0.21, 2.28, this.mat(0xf8fafc, 0.35), g, false, false);
+            this.addBox(0.4, 0.05, 0.4, px, 0.42, 2.28, goldMat, g, false, false);
+            const foliage = new THREE.Mesh(
+              new THREE.DodecahedronGeometry(0.32, 0),
+              this.mat(0x15803d, 0.78)
+            );
+            foliage.position.set(px, 0.72, 2.28);
+            g.add(foliage);
+          }
+          // Welcome mat at Laundry entrance
+          this.addBox(0.55, 0.02, 0.95, -2.85, 0.015, 0.42, this.mat(0x1e293b, 0.88), g, false, false);
         }
         // Door frame posts
         this.addBox(0.2, 2.18, 0.08, -2.5, 1.15, -0.15, this.mat(0x0f172a, 0.5), leftWallGrp);
@@ -6363,13 +6420,14 @@ export class KosWorld {
       if (isLaundry) {
         this.laundryRoofGroup = roofGrp;
       }
-      // Warm interior light globes
-      const globe = new THREE.Mesh(
-        new THREE.SphereGeometry(0.14, 10, 8),
-        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfbbf24, emissiveIntensity: 1.0 })
-      );
-      globe.position.set(0, isLaundry ? 2.42 : 2.32, isLaundry ? 0.4 : 0.1);
-      g.add(globe);
+      // Warm interior light globes (3 boutique pendant lamps for Laundry Premium!)
+      const lampPositions = isLuxLaundry ? [-1.5, 0, 1.5] : [0];
+      const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfbbf24, emissiveIntensity: isLuxLaundry ? 1.35 : 1.0 });
+      for (const lx of lampPositions) {
+        const globe = new THREE.Mesh(new THREE.SphereGeometry(isLuxLaundry ? 0.12 : 0.14, 10, 8), lampMat);
+        globe.position.set(lx, isLaundry ? 2.42 : 2.32, isLaundry ? 0.4 : 0.1);
+        g.add(globe);
+      }
       // Serving counter facing front yard (+Z)
       const counterZ = isLaundry ? 1.85 : 0.96;
       this.addBox(
@@ -6386,6 +6444,16 @@ export class KosWorld {
         // Luxury marble/gold or standard wood/blue trim on Laundry counter
         this.addBox(4.92, 0.06, 0.62, 0, 0.99, counterZ, this.mat(isLuxLaundry ? 0xfefce8 : 0xd97706, isLuxLaundry ? 0.2 : 0.5), g);
         this.addBox(4.88, 0.14, 0.04, 0, 0.82, counterZ + 0.29, this.mat(isLuxLaundry ? 0xd4af37 : 0x0284c7, isLuxLaundry ? 0.25 : 0.45), g);
+        if (isLuxLaundry) {
+          // Vertical fluted gold-accent slats across front of luxury counter + QRIS payment stand
+          const fluteMat = this.mat(0x334155, 0.35);
+          for (let fx = -2.25; fx <= 2.26; fx += 0.3) {
+            this.addBox(0.05, 0.62, 0.03, fx, 0.44, counterZ + 0.29, fluteMat, g, false, false);
+          }
+          // Mini QRIS tabletop stand next to POS
+          this.addBox(0.16, 0.22, 0.03, 0.95, 1.13, counterZ + 0.06, this.mat(0xf8fafc, 0.35), g, false, false);
+          this.addBox(0.12, 0.12, 0.035, 0.95, 1.14, counterZ + 0.062, this.mat(0x0f172a, 0.4), g, false, false);
+        }
 
         // Realistic POS Cash Register (Mesin Kasir Laundry) on counter right side!
         const posGroup = new THREE.Group();
@@ -6447,15 +6515,20 @@ export class KosWorld {
 
         // Mini tabletop price sign on left of counter
         const priceSignTex = makeCanvasTexture(220, 110, (ctx, w, h) => {
-          ctx.fillStyle = '#0369a1';
+          ctx.fillStyle = isLuxLaundry ? '#0f172a' : '#0369a1';
           ctx.fillRect(0, 0, w, h);
+          if (isLuxLaundry) {
+            ctx.strokeStyle = '#d4af37';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(4, 4, w - 8, h - 8);
+          }
           ctx.fillStyle = '#fde047';
-          ctx.font = 'bold 26px sans-serif';
+          ctx.font = 'bold 24px sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText('CUCI EXPRESS', w / 2, 42);
+          ctx.fillText(isLuxLaundry ? 'LAUNDRY PREMIUM' : 'CUCI + SETRIKA', w / 2, 42);
           ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 30px sans-serif';
-          ctx.fillText('Rp 5.000/pcs', w / 2, 86);
+          ctx.font = 'bold 26px sans-serif';
+          ctx.fillText(isLuxLaundry ? 'Rp 7.000 / pcs' : 'Rp 5.000 / pcs', w / 2, 84);
         });
         const priceStand = new THREE.Mesh(
           new THREE.BoxGeometry(0.46, 0.24, 0.05),

@@ -3882,14 +3882,28 @@ class JuraganKosGame {
       }
       case 'laundry_door': {
         const laundry = this.ensureLaundry();
-        laundry.doorOpen = !laundry.doorOpen;
-        sfx.playDoor(laundry.doorOpen);
-        this.syncAndSave();
-        this.toast(
-          laundry.doorOpen
-            ? 'Pintu masuk Laundry dibuka! Masuk ke belakang konter untuk POV melayani pelanggan.'
-            : 'Pintu masuk Laundry ditutup.'
-        );
+        const currentlyInside = this.controls.isInsideLaundry(this.state);
+        if (!currentlyInside) {
+          laundry.doorOpen = true;
+          sfx.playDoor(true);
+          this.controls.laundryCamView = 'counter';
+          this.controls.playerPos.set(19.35, 0, 1.95);
+          this.controls.charFacingYaw = -Math.PI / 2;
+          this.controls.clearWalkTarget();
+          this.syncAndSave();
+          this.updateLaundryServeBar();
+          this.toast('Masuk ke ruang Laundry! Siap melayani pelanggan.');
+        } else {
+          laundry.doorOpen = false;
+          sfx.playDoor(false);
+          this.controls.laundryCamView = 'counter';
+          this.controls.playerPos.set(19.15, 0, -0.95);
+          this.controls.charFacingYaw = Math.PI;
+          this.controls.clearWalkTarget();
+          this.syncAndSave();
+          this.updateLaundryServeBar();
+          this.toast('Keluar & pintu masuk Laundry ditutup.');
+        }
         break;
       }
       case 'warung_tenda': {
