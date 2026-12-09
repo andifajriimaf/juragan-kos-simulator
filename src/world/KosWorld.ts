@@ -1665,9 +1665,12 @@ export class KosWorld {
     const futureLotBackMat = this.mat(0x64748b, 0.78);
     let futureLotIdx = 0;
     for (const lot of [
-      { cx: -26.4, cz: -1.14, w: 10.6, d: 14.32, signX: -26.4, signZ: 5.15, rotY: 0.12 },
-      { cx: -14.8, cz: -1.14, w: 10.6, d: 14.32, signX: -14.8, signZ: 5.15, rotY: 0.12 },
-      { cx: 28.4, cz: -1.14, w: 10.6, d: 14.32, signX: 28.4, signZ: 5.15, rotY: -0.12 },
+      { cx: -26.4, cz: -1.14, w: 10.6, d: 14.32, signX: -26.4, signZ: 5.15, rotY: 0.12, faceNegZ: false },
+      { cx: -14.8, cz: -1.14, w: 10.6, d: 14.32, signX: -14.8, signZ: 5.15, rotY: 0.12, faceNegZ: false },
+      { cx: 28.4, cz: -1.14, w: 10.6, d: 14.32, signX: 28.4, signZ: 5.15, rotY: -0.12, faceNegZ: false },
+      // Across-the-street far-left & far-right expansion lots (flush to across-street sidewalk z=18.28, facing road -Z)
+      { cx: -25.4, cz: 24.28, w: 12.6, d: 12.0, signX: -25.4, signZ: 19.15, rotY: Math.PI - 0.12, faceNegZ: true },
+      { cx: 26.2, cz: 24.28, w: 13.6, d: 12.0, signX: 26.2, signZ: 19.15, rotY: Math.PI + 0.12, faceNegZ: true },
     ]) {
       futureLotIdx += 1;
       const lotGroup = new THREE.Group();
@@ -1675,10 +1678,12 @@ export class KosWorld {
       const maxX = lot.cx + lot.w / 2;
       const minZ = lot.cz - lot.d / 2;
       const maxZ = lot.cz + lot.d / 2;
-      // Perimeter wooden posts + horizontal rails (front, back, left, right)
-      this.addBox(lot.w, 0.08, 0.08, lot.cx, 0.78, maxZ, futureLotRailMat, lotGroup, false, false);
-      this.addBox(lot.w, 0.08, 0.08, lot.cx, 0.42, maxZ, futureLotRailMat, lotGroup, false, false);
-      this.addBox(lot.w, 0.08, 0.08, lot.cx, 0.78, minZ, futureLotRailMat, lotGroup, false, false);
+      const frontZ = lot.faceNegZ ? minZ : maxZ;
+      const backZ = lot.faceNegZ ? maxZ : minZ;
+      // Perimeter wooden posts + horizontal rails (double rails on road-facing front)
+      this.addBox(lot.w, 0.08, 0.08, lot.cx, 0.78, frontZ, futureLotRailMat, lotGroup, false, false);
+      this.addBox(lot.w, 0.08, 0.08, lot.cx, 0.42, frontZ, futureLotRailMat, lotGroup, false, false);
+      this.addBox(lot.w, 0.08, 0.08, lot.cx, 0.78, backZ, futureLotRailMat, lotGroup, false, false);
       this.addBox(0.08, 0.08, lot.d, minX, 0.78, lot.cz, futureLotRailMat, lotGroup, false, false);
       this.addBox(0.08, 0.08, lot.d, maxX, 0.78, lot.cz, futureLotRailMat, lotGroup, false, false);
       for (let px = minX; px <= maxX + 0.01; px += lot.w / 4) {
