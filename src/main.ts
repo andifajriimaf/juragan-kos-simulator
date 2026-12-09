@@ -1880,10 +1880,10 @@ class JuraganKosGame {
         `<div class="setting-card">
           <div class="setting-card-head">Pilih Tingkat Kesulitan (berlaku untuk run baru ini)</div>
           <div id="newgame-diff-list" style="display:flex;flex-direction:column;gap:8px;">${cardsHtml}</div>
-          <p class="setting-hint">Autosave aktif akan diganti saat karakter selesai dibuat (Slot 1–3 manual tetap aman).</p>
+          <p class="setting-hint">Autosave aktif akan diganti saat karakter selesai dipilih (Slot 1–3 manual tetap aman).</p>
           <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
             <button id="btn-newgame-cancel" class="btn-secondary" type="button">Batal</button>
-            <button id="btn-newgame-confirm" class="btn-primary" type="button">Lanjut Buat Karakter →</button>
+            <button id="btn-newgame-confirm" class="btn-primary" type="button">Lanjut Pilih Karakter →</button>
           </div>
         </div>`
       );
