@@ -2198,7 +2198,10 @@ export class KosWorld {
       this.addBox(0.11, 0.04, 0.22, rx - 0.11, 0.18, rz, this.mat(0x2563eb, 0.75), this.rakSepatuGroup);
       this.addBox(0.11, 0.04, 0.22, rx + 0.12, 0.46, rz, this.mat(0xdc2626, 0.75), this.rakSepatuGroup);
       this.addBox(0.11, 0.04, 0.22, rx + 0.25, 0.46, rz, this.mat(0xdc2626, 0.75), this.rakSepatuGroup);
-      this.addBox(0.75, 0.02, 0.45, 0, 0.16, -2.55, this.mat(0x92400e, 0.92), this.rakSepatuGroup);
+      const kesetMat = this.mat(0x92400e, 0.92);
+      for (const kx of [-4.0, 0, 4.0]) {
+        this.addBox(0.75, 0.02, 0.45, kx, 0.16, -2.55, kesetMat, this.rakSepatuGroup);
+      }
       this.scene.add(this.rakSepatuGroup);
     }
 

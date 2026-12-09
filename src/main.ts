@@ -5061,7 +5061,7 @@ class JuraganKosGame {
           this.syncAndSave();
         },
       });
-    } else if (this.isBuDewiOpen() && (!bdOrder || bdOrder.day !== this.state.day)) {
+    } else if (this.isBuDewiOpen() && (!bdOrder || bdOrder.day !== this.state.day) && t.lastBuDewiDay !== this.state.day) {
       choices.push({
         label: `🍢 Tanya ${t.name} Mau Titip Warung Pecel Bu Dewi?`,
         sublabel: `Warung buka 17:00–03:00 · uang makan langsung dititip di muka, antar dapat tip & +12% kepuasan`,
@@ -5077,6 +5077,7 @@ class JuraganKosGame {
           ];
           const pick = combos[Math.floor(Math.random() * combos.length)];
           const tip = this.scaleRewardByLevel(4_500);
+          t.lastBuDewiDay = this.state.day;
           this.state.money += pick.cost;
           this.logBankTx(`Uang Titipan Makan Bu Dewi (${t.name})`, pick.cost, 'usaha');
           this.state.buDewiOrder = {
