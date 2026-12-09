@@ -2469,6 +2469,7 @@ class JuraganKosGame {
       t.rentStatus = 'paid';
       this.recordWeeklyProgress('collect_rent', 1);
       t.missedPayments = 0;
+      t.politeEvictOnMiss = false;
       t.nextBillDay = nextRentBillDay(this.state.day);
       ensureStoryProgress(this.state).rentsCollectedCount += 1;
 
@@ -5277,12 +5278,13 @@ class JuraganKosGame {
       const remainingLateRent = Math.max(0, rent - (t.partialRentPaid ?? 0));
       if (!alreadyGivenGrace) {
         choices.push({
-          label: '1. Tagih baik-baik (bayar 1–3 hari, bisa dicicil)',
-          sublabel: 'Kepuasan tetap · Aman untuk reputasi kos',
+          label: '1. Tagih baik-baik (janji bayar besok, bisa dicicil)',
+          sublabel: 'Kepuasan tetap · Kalau besok tidak bayar, dia dipersilakan keluar',
           tone: 'primary',
           onSelect: () => {
             const delay = politePayDelayDays(Math.random());
             t.politePayDay = this.state.day + delay;
+            t.politeEvictOnMiss = true;
             if (Math.random() < cc.politePartialChance && remainingLateRent > 0) {
               const half = Math.round(remainingLateRent * 0.5);
               t.partialRentPaid = (t.partialRentPaid ?? 0) + half;
@@ -5290,10 +5292,10 @@ class JuraganKosGame {
               this.state.totalEarned += half;
               this.logBankTx(`Cicilan 50% Kamar ${room.id} (${t.name})`, half, 'sewa');
               sfx.playCash();
-              this.toast(`${t.name} bayar cicilan ${formatRupiah(half)} dulu, sisanya ${delay} hari lagi.`);
+              this.toast(`${t.name} bayar cicilan ${formatRupiah(half)} dulu, sisanya besok.`);
             } else {
               sfx.playClick();
-              this.toast(`${t.name} janji melunasi dalam ${delay} hari ke depan.`);
+              this.toast(`${t.name} janji melunasi besok — kalau tidak, dia dipersilakan keluar.`);
             }
             this.syncAndSave();
             this.closeModal();
@@ -5305,6 +5307,7 @@ class JuraganKosGame {
           tone: 'success',
           onSelect: () => {
             t.politePayDay = this.state.day + cc.graceExtraDays;
+            t.politeEvictOnMiss = false;
             t.graceBonusEligible = true;
             this.adjustTenantSatisfaction(t, cc.graceSatisfactionGain);
             this.clampRating(cc.graceRatingGain, 'satisfaction');
@@ -5325,6 +5328,7 @@ class JuraganKosGame {
           this.recordWeeklyProgress('collect_rent', 1);
           t.missedPayments = 0;
           t.politePayDay = undefined;
+          t.politeEvictOnMiss = false;
           t.partialRentPaid = 0;
           t.nextBillDay = nextRentBillDay(this.state.day);
           this.state.money += remainingLateRent;
@@ -8985,12 +8989,27 @@ class JuraganKosGame {
 
       // Check polite-pay / grace period fulfillment
       if (t.rentStatus === 'late' && t.politePayDay && this.state.day >= t.politePayDay) {
+        // Janji "bayar besok" tidak ditepati → penghuni dipersilakan keluar, deposit jadi pengaman.
+        if (t.politeEvictOnMiss) {
+          const deposit = t.depositPaid ?? 0;
+          if (deposit > 0) {
+            this.state.money += deposit;
+            this.state.totalEarned += deposit;
+            this.logBankTx(`Deposit Penghuni Keluar Kamar ${r.id} (${t.name})`, deposit, 'sewa');
+          }
+          events.push(
+            `🚪 ${t.name} (Kamar ${r.id}) dipersilakan keluar karena tidak menepati janji bayar besoknya. Deposit +${formatRupiah(deposit)} jadi pengaman.`
+          );
+          r.tenant = null;
+          return;
+        }
         const fullRent = t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, this.state.upgrades.fasad_mewah);
         const rent = Math.max(0, fullRent - (t.partialRentPaid ?? 0));
         t.rentStatus = 'paid';
         this.recordWeeklyProgress('collect_rent', 1);
         t.missedPayments = 0;
         t.politePayDay = undefined;
+        t.politeEvictOnMiss = false;
         t.partialRentPaid = 0;
         t.nextBillDay = nextRentBillDay(this.state.day);
         this.state.money += rent;
@@ -9008,7 +9027,7 @@ class JuraganKosGame {
         t.graceBonusEligible = false;
       } else if (t.rentStatus === 'late') {
         t.missedPayments += 1;
-        // Fleeing after > 7 days unpaid!
+        // Nunggak kelamaan (fleeAfterLateDays) → keluar tanpa bayar.
         if (shouldTenantFlee(t.missedPayments)) {
           const deposit = t.depositPaid ?? 0;
           if (deposit > 0) {
@@ -9017,7 +9036,7 @@ class JuraganKosGame {
             this.logBankTx(`Deposit Penghuni Kabur Kamar ${r.id} (${t.name})`, deposit, 'sewa');
           }
           events.push(
-            `🏃 ${t.name} (Kamar ${r.id}) KABUR diam-diam setelah nunggak >7 hari! Deposit +${formatRupiah(deposit)} jadi pengaman.`
+            `🏃 ${t.name} (Kamar ${r.id}) KABUR diam-diam setelah nunggak ${ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays} hari! Deposit +${formatRupiah(deposit)} jadi pengaman.`
           );
           r.tenant = null;
           return;

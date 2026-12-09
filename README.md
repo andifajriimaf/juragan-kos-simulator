@@ -11,6 +11,7 @@ Game simulasi 3D santai: mulai dari kos warisan yang kumuh, rapikan lingkungan, 
 - **Negosiasi gaji staf**: Kang Ujang & Mbak Rini punya gaji yang dibayar tiap 10 hari, moral, dan 4 pilihan tawaran (potong 10%, tetap, naik 10%, naik 25%). Naik gaji → moral naik → kerja lebih rapi (bonus rating harian); potong gaji → hemat kas tapi tawarannya bisa ditolak dan staf mogok kerja sehari.
 - Bab cerita, 100 level, misi harian, drama sosial, weekly challenge, side-story, dan ending.
 - Ekonomi: sewa, tagihan tiap 10 hari, perawatan barang, pinjaman bank/rentenir/KUR, rating & reputasi.
+- **Nunggak**: penghuni yang tidak bayar sampai **15 hari** dipersilakan keluar (deposit 1 bulan jadi pengaman). Kalau Juragan menagih baik-baik, dia janji bayar **besok** — kalau tidak ditepati, dia langsung keluar hari itu.
 - Suara prosedural penuh (Web Audio): BGM pagi/sore/malam/hujan, burung, jangkrik, kentongan, thunder, footstep.
 - Mode Tes (sandbox) yang tidak menimpa save asli, Mode Foto, dan preset Grafis Ringan untuk HP.
 - **3 preset kesulitan** (Santai / Normal / Ketat) yang dipilih saat awal main atau lewat **Mulai Baru** (tampil terkunci di Pengaturan selama save berjalan). Preset mengubah modal awal, rating awal, pengali tagihan periodik (tiap 10 hari), dan peluang penghuni telat bayar.

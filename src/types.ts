@@ -184,6 +184,7 @@ export interface TenantData {
   storyArcOutcome?: string;
   politePayDay?: number; // Hari janji bayar jika ditagih baik-baik / dikasih tempo
   partialRentPaid?: number; // Cicilan 50% yang sudah dibayar agar pelunasan hanya menagih sisa
+  politeEvictOnMiss?: boolean; // Janji "bayar besok" tidak ditepati → dipersilakan keluar
   graceBonusEligible?: boolean; // Peluang tip/review bagus kalau dikasih tempo
   contractBonusMonths?: number; // Perpanjangan kontrak 6 bulan (mis. Sari)
   lastArcTriggerDay?: number;

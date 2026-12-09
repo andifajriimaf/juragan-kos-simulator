@@ -54,10 +54,10 @@ export const ECONOMY_CONFIG = {
     shortCircuitCost: 300_000,
   },
 
-  /** Penghuni nunggak, deposit 1 bulan, & kabur setelah 7 siklus tagihan (≈70 hari) */
+  /** Penghuni nunggak, deposit 1 bulan, & dipersilakan keluar setelah 15 hari nunggak */
   rentAndArrears: {
     depositMonths: 1, // Deposit 1 bulan di awal sebagai pengaman
-    fleeAfterLateDays: 7, // Kabur tanpa bayar kalau dibiarkan > 7 siklus tagihan (≈70 hari)
+    fleeAfterLateDays: 15, // Keluar tanpa bayar kalau sudah nunggak 15 hari
     traitLateChance: {
       rapi: 0.15,
       ramah: 0.16,
@@ -70,7 +70,7 @@ export const ECONOMY_CONFIG = {
   /** 4 Pilihan menagih penghuni yang nunggak */
   collection: {
     politePayDelayMinDays: 1,
-    politePayDelayMaxDays: 3,
+    politePayDelayMaxDays: 1, // Tagih baik-baik = janji bayar besok, kalau gagal dipersilakan keluar
     politePartialChance: 0.35, // Kadang dicicil 50% dulu
     graceExtraDays: 3,
     graceTipBonusChance: 0.45,
@@ -214,7 +214,7 @@ export function nextRentBillDay(currentDay: number): number {
 
 /** A tenant who has been late this many days leaves without paying. */
 export function shouldTenantFlee(missedPayments: number): boolean {
-  return missedPayments > ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
+  return missedPayments >= ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
 }
 
 /** Chance a tenant is late, by trait, reduced while the eviction discipline is active. */

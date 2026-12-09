@@ -135,10 +135,10 @@ test('next rent bill is one month later', () => {
   assert.equal(nextRentBillDay(45), 55);
 });
 
-test('tenants flee only after more than the allowed late days', () => {
+test('tenants flee only after the allowed late days', () => {
   const limit = ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
-  assert.equal(shouldTenantFlee(limit), false);
-  assert.equal(shouldTenantFlee(limit + 1), true);
+  assert.equal(shouldTenantFlee(limit - 1), false);
+  assert.equal(shouldTenantFlee(limit), true);
   assert.equal(shouldTenantFlee(0), false);
 });
 
