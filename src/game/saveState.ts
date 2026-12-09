@@ -53,6 +53,13 @@ export const TRASH_CANDIDATES: Omit<TrashSpotState, 'active'>[] = [
   { id: 't_r2', roomIndex: 2, x: 3.1, z: -2.45 },
 ];
 
+/** Koordinat kantong sampah di depan pintu kamar (teras/balkon) untuk semua blok & lantai (101-403). */
+export function getFrontOfRoomTrashCoords(room: Pick<RoomState, 'id' | 'block'>): { x: number; z: number } {
+  const slot = Math.max(0, Math.min(2, (room.id % 10) - 1));
+  const xs = room.block === 'B' ? [10.5, 14.5, 18.5] : [-4.0, 0, 4.0];
+  return { x: Number((xs[slot] - 0.9).toFixed(2)), z: -2.45 };
+}
+
 export function createRoom(
   id: number,
   floor: 1 | 2,
@@ -288,7 +295,10 @@ export function migrateSave(raw: string): GameState | null {
     } else {
       for (const spot of parsed.trashSpots) {
         if (spot.roomIndex !== null && spot.z < -3.0) {
-          const updated = TRASH_CANDIDATES.find((c) => c.id === spot.id);
+          const rm = parsed.rooms[spot.roomIndex];
+          const updated = rm
+            ? getFrontOfRoomTrashCoords(rm)
+            : TRASH_CANDIDATES.find((c) => c.id === spot.id);
           if (updated) {
             spot.x = updated.x;
             spot.z = updated.z;

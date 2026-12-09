@@ -19,7 +19,7 @@ import {
   YardDecorId,
 } from './types';
 import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrateFurniture } from './game/furniture';
-import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createDefaultUpgrades, createInitialState, createRoom, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
+import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createDefaultUpgrades, createInitialState, createRoom, getFrontOfRoomTrashCoords, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
 import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/saveBackup';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/checkpoint';
 import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from './game/saveSlots';
@@ -8995,8 +8995,13 @@ class JuraganKosGame {
         this.adjustTenantSatisfaction(t, -4);
       }
       if (Math.random() < t.messiness * 0.65) {
-        const spot = this.state.trashSpots.find((s) => s.roomIndex === rIdx);
-        if (spot) spot.active = true;
+        let spot = this.state.trashSpots.find((s) => s.roomIndex === rIdx);
+        if (!spot) {
+          const pos = getFrontOfRoomTrashCoords(r);
+          spot = { id: `t_r${rIdx}`, roomIndex: rIdx, x: pos.x, z: pos.z, active: false };
+          this.state.trashSpots.push(spot);
+        }
+        spot.active = true;
       }
     });
 

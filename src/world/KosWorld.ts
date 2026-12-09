@@ -5593,12 +5593,13 @@ export class KosWorld {
       activeIds.add(spot.id);
       if (!this.trashMeshes.has(spot.id)) {
         const tg = new THREE.Group();
+        const trashRoom = spot.roomIndex !== null ? state.rooms[spot.roomIndex] : null;
         const trashY =
-          spot.roomIndex !== null
-            ? 0.145
-            : spot.z < -1.0 && spot.x > 9.8
+          trashRoom?.floor === 2
+            ? FLOOR2_Y
+            : trashRoom?.block === 'B' || (spot.z < -1.0 && spot.x > 9.8)
               ? 0.215
-              : spot.z < -1.0 && spot.x >= -6.6 && spot.x <= 6.6
+              : spot.roomIndex !== null || (spot.z < -1.0 && spot.x >= -6.6 && spot.x <= 6.6)
                 ? 0.145
                 : 0.04;
         tg.position.set(spot.x, trashY, spot.z);
