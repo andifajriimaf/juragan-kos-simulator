@@ -4,7 +4,7 @@ import {
   applyRatingDelta,
   computeDeposit,
   computeMinInstallment,
-  computeMonthlyBills,
+  computeBillingCycleBills,
   ECONOMY_CONFIG,
   effectiveLateChance,
   hasSuppliesInStock,
@@ -29,7 +29,7 @@ const emptyFurniture = Object.fromEntries(FURNITURE_CATALOG.map((i) => [i.id, fa
 const mb = ECONOMY_CONFIG.monthlyBills;
 
 test('empty kos still pays base electricity, water and RT', () => {
-  const bill = computeMonthlyBills({ day: 2, occupiedRooms: 0, acRooms: 0, fanOrTvRooms: 0 });
+  const bill = computeBillingCycleBills({ day: 2, occupiedRooms: 0, acRooms: 0, fanOrTvRooms: 0 });
   assert.equal(bill.electricity, mb.baseElectricity);
   assert.equal(bill.water, mb.baseWater);
   assert.equal(bill.rt, mb.rtAndTrashFee);
@@ -38,21 +38,21 @@ test('empty kos still pays base electricity, water and RT', () => {
 });
 
 test('occupied rooms, AC and fan/TV each add their share', () => {
-  const bill = computeMonthlyBills({ day: 10, occupiedRooms: 3, acRooms: 1, fanOrTvRooms: 2 });
+  const bill = computeBillingCycleBills({ day: 10, occupiedRooms: 3, acRooms: 1, fanOrTvRooms: 2 });
   assert.equal(bill.electricity, mb.baseElectricity + mb.perAcElectricity + 2 * mb.perFanOrTvElectricity);
   assert.equal(bill.water, mb.baseWater + 3 * mb.perOccupiedRoomWater);
 });
 
 test('PBB is only charged on the yearly boundary', () => {
-  assert.equal(computeMonthlyBills({ day: 1, occupiedRooms: 0, acRooms: 0, fanOrTvRooms: 0 }).pbb, mb.annualPbbTax);
-  assert.equal(computeMonthlyBills({ day: 361, occupiedRooms: 0, acRooms: 0, fanOrTvRooms: 0 }).pbb, mb.annualPbbTax);
-  assert.equal(computeMonthlyBills({ day: 360, occupiedRooms: 0, acRooms: 0, fanOrTvRooms: 0 }).pbb, 0);
-  assert.equal(computeMonthlyBills({ day: 30, occupiedRooms: 0, acRooms: 0, fanOrTvRooms: 0 }).pbb, 0);
+  assert.equal(computeBillingCycleBills({ day: 1, occupiedRooms: 0, acRooms: 0, fanOrTvRooms: 0 }).pbb, mb.annualPbbTax);
+  assert.equal(computeBillingCycleBills({ day: 361, occupiedRooms: 0, acRooms: 0, fanOrTvRooms: 0 }).pbb, mb.annualPbbTax);
+  assert.equal(computeBillingCycleBills({ day: 360, occupiedRooms: 0, acRooms: 0, fanOrTvRooms: 0 }).pbb, 0);
+  assert.equal(computeBillingCycleBills({ day: 30, occupiedRooms: 0, acRooms: 0, fanOrTvRooms: 0 }).pbb, 0);
 });
 
 test('bill total always equals the sum of its parts', () => {
   for (const day of [1, 2, 200, 360, 361]) {
-    const bill = computeMonthlyBills({ day, occupiedRooms: 4, acRooms: 2, fanOrTvRooms: 3 });
+    const bill = computeBillingCycleBills({ day, occupiedRooms: 4, acRooms: 2, fanOrTvRooms: 3 });
     assert.equal(bill.total, bill.electricity + bill.water + bill.rt + bill.pbb);
   }
 });

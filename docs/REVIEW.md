@@ -712,3 +712,34 @@ Koordinat area kolam, 10 langkah sampling, dan jalur koridor tidak diubah.
 | Tes mencakup rute lantai 1 Blok A/B, lantai 2 via lift dengan cabang tujuan, serta tangga Blok A/B | `tests/tenantWaypoints.test.ts` |
 
 Detour kolam dan titik tujuan akhir tetap ditambahkan oleh `KosWorld` setelah rute dasar, tanpa mengubah koordinat.
+
+
+
+
+---
+
+## 25. Dikerjakan putaran 22 — penamaan siklus tagihan & status temuan disinkronkan (#6, #25, #29)
+
+| Perubahan | File |
+| --- | --- |
+| `isMonthlyBillDay` → `isBillingDay`, `settleMonthlyCharges` → `settleBillingCycle`, `computeMonthlyBills` → `computeBillingCycleBills`; nama tidak lagi menyiratkan bulanan (tagihan tiap 10 hari) | `src/game/dayTick.ts`, `src/economyConfig.ts`, `src/main.ts`, `tests/dayTick.test.ts`, `tests/economy.test.ts`, `tests/economySimulation.test.ts` |
+| Komentar `difficulty.ts` ("tanggal 1") dan `dayTick.ts` ("bulanan") mengikuti siklus 10 hari | `src/game/difficulty.ts`, `src/game/dayTick.ts` |
+| Jumlah file di `tests/` dikoreksi menjadi 50 | `README.md` |
+
+Perilaku tidak berubah: hanya nama dan komentar. Bunga pinjaman tetap bulanan (`isLoanInterestDay`), dan PBB tetap diturunkan dari `BILLING_CYCLE_DAYS * 36`.
+
+Status beberapa temuan lama yang sudah beres di kode (diperiksa ulang lewat pencarian, belum lewat CI):
+- #12 PBB: sudah diturunkan dari siklus (`economyConfig.ts`), tidak lagi `% 360` tetap.
+- #15 `enabled`: sudah ada `setEnabled()`; `main.ts` memanggilnya, tidak menulis `controls.enabled` langsung.
+- #21/#24 batas area jalan dan `hasBlockB`: satu helper `clampWalkArea`, dan `hasBlockB` disinkron tiap frame (`PlayerControls.ts`).
+- #23 audio: `pagehide` menjaga AudioContext saat `persisted`, dan `dispose()` mengosongkan semua node.
+- #27 test ID DOM: `domIds.test.ts` memindai seluruh `src/`.
+- #28 cache: `STATIC_CACHE` untuk tekstur & potret terpisah (`vite.config.ts`, `public/sw.js`).
+- #30 selftest: cek sudah di `src/game/selfChecks.ts` dan dijalankan di CI.
+
+Belum dikerjakan, dengan alasan:
+- #2 monolit `main.ts` dan `KosWorld.ts`: butuh refactor bertahap dan uji di HP.
+- #20 skala teks: masih ada banyak `!important` di `src/style.css`; perlu QA visual per ukuran teks.
+- #5 CSP `'unsafe-inline'`: menghapusnya butuh hash atau nonce untuk script dan style Vite, belum dicoba.
+- #11 ESLint/Prettier dan #26 `@types/node`: menambah dependency butuh `npm install` dan memperbarui `package-lock.json`.
+- #31 RNG: default sengaja tetap `Math.random()` agar balancing tidak bergeser.

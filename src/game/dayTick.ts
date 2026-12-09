@@ -1,7 +1,7 @@
 // Logika rollover harian yang murni: tagihan tiap siklus 10 hari, gaji staf, bunga pinjaman,
 // dan bonus streak kos ramah. Dipisah dari main.ts supaya bisa diuji tanpa DOM/THREE.
 
-import { BILLING_CYCLE_DAYS, computeMinInstallment, computeMonthlyBills, loanMonthlyInterest, type MonthlyBillBreakdown } from '../economyConfig.ts';
+import { BILLING_CYCLE_DAYS, computeBillingCycleBills, computeMinInstallment, loanMonthlyInterest, type MonthlyBillBreakdown } from '../economyConfig.ts';
 
 /** Hari bunga pinjaman bulanan (hari 31, 61, 91, ... = awal bulan ke-2 dst). */
 export function isLoanInterestDay(day: number): boolean {
@@ -9,7 +9,7 @@ export function isLoanInterestDay(day: number): boolean {
 }
 
 /** Hari tagihan periodik tiap siklus 10 hari (hari ke-11, 21, 31, dst), saat tagihan & gaji dipotong. */
-export function isMonthlyBillDay(day: number): boolean {
+export function isBillingDay(day: number): boolean {
   if (day <= 1) return false;
   return (day - 1) % BILLING_CYCLE_DAYS === 0;
 }
@@ -70,13 +70,13 @@ const EMPTY: MonthlySettlementResult = {
 };
 
 /**
- * Hitung & terapkan potongan bulanan berurutan: tagihan (selalu dipotong, boleh
+ * Hitung & terapkan potongan tiap siklus tagihan berurutan: tagihan (selalu dipotong, boleh
  * sampai minus), gaji staf + tunggakan (hanya kalau saldo cukup, kalau tidak
  * dicatat sebagai tunggakan & staf mogok), lalu bunga pinjaman.
  */
-export function settleMonthlyCharges(input: MonthlySettlementInput): MonthlySettlementResult {
+export function settleBillingCycle(input: MonthlySettlementInput): MonthlySettlementResult {
   const unpaidCarry = Math.max(0, input.unpaidStaffSalary ?? 0);
-  if (!isMonthlyBillDay(input.day)) {
+  if (!isBillingDay(input.day)) {
     return {
       ...EMPTY,
       money: input.money,
@@ -86,7 +86,7 @@ export function settleMonthlyCharges(input: MonthlySettlementInput): MonthlySett
     };
   }
 
-  const raw = computeMonthlyBills({
+  const raw = computeBillingCycleBills({
     day: input.day,
     occupiedRooms: input.occupiedRooms,
     acRooms: input.acRooms,

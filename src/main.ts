@@ -102,7 +102,7 @@ import {
   staffProductivityRatingBonus,
   staffStrikeChance,
 } from './game/staffSalary';
-import { areAllTenantsHappy, isMonthlyBillDay, nextHappyStreak, settleMonthlyCharges } from './game/dayTick';
+import { areAllTenantsHappy, isBillingDay, nextHappyStreak, settleBillingCycle } from './game/dayTick';
 import {
   DIFFICULTY_ORDER,
   DIFFICULTY_PRESETS,
@@ -8947,7 +8947,7 @@ class JuraganKosGame {
     // Tagihan & gaji rutin tiap siklus 10 hari (hari ke-11, 21, 31, dst; Mode Tes dilewati)!
     let monthlyBillTotal = 0;
     let monthlyBillSummaryHtml = '';
-    if (isMonthlyBillDay(this.state.day) && !this.state.testMode) {
+    if (isBillingDay(this.state.day) && !this.state.testMode) {
       const occRooms = this.state.rooms.filter((r) => r.tenant);
       const acCount = occRooms.filter((r) => r.furniture.ac).length;
       const fanTvCount = occRooms.filter((r) => r.furniture.kipas || r.block === 'B').length;
@@ -8958,7 +8958,7 @@ class JuraganKosGame {
           : 0);
       // Tagihan, gaji staf (+ tunggakan), lalu bunga pinjaman dihitung satu pintu di dayTick.
       const unpaidCarry = risk.unpaidStaffSalary ?? 0;
-      const settle = settleMonthlyCharges({
+      const settle = settleBillingCycle({
         day: this.state.day,
         money: this.state.money,
         occupiedRooms: occRooms.length,

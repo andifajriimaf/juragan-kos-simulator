@@ -11,7 +11,7 @@ export interface DifficultyPreset {
   desc: string;
   /** Modal awal untuk game baru / reset. */
   startingMoney: number;
-  /** Pengali tagihan bulanan tanggal 1. */
+  /** Pengali tagihan tiap siklus 10 hari. */
   billMultiplier: number;
   /** Pengali peluang penghuni telat bayar. */
   lateChanceMultiplier: number;

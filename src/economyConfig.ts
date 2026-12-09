@@ -172,7 +172,7 @@ export interface MonthlyBillBreakdown {
 }
 
 /** Tagihan periodik: listrik, air, RT/trash, plus PBB tahunan sekali per 36 siklus. */
-export function computeMonthlyBills(input: MonthlyBillInput): MonthlyBillBreakdown {
+export function computeBillingCycleBills(input: MonthlyBillInput): MonthlyBillBreakdown {
   const mb = ECONOMY_CONFIG.monthlyBills;
   const electricity =
     mb.baseElectricity + input.acRooms * mb.perAcElectricity + input.fanOrTvRooms * mb.perFanOrTvElectricity;
