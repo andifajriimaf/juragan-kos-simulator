@@ -5974,8 +5974,8 @@ export class KosWorld {
       }
     }
     if (!crosses) return;
-    const goNorth = (fromZ + toZ) * 0.5 <= 1.65;
-    const corridorZ = goNorth ? -1.15 : 4.45;
+    // Always route pond-crossing tenants along the wide-open south walkway (z = 4.45) — never along z = -1.15 where porch pillars & dispenser sit!
+    const corridorZ = 4.45;
     if ((fromX < 3.95 && toX > 10.95) || (fromX > 10.95 && toX < 3.95)) {
       const firstX = fromX < toX ? 3.45 : 11.45;
       const secondX = fromX < toX ? 11.45 : 3.45;
@@ -10812,7 +10812,7 @@ export class KosWorld {
         const dx = v.dir === 1 ? other.group.position.x - vx : vx - other.group.position.x;
         if (dx <= 0) continue; // only brake for vehicles genuinely ahead in the same lane
         const bumperGap = dx - (v.halfLen + other.halfLen);
-        if (bumperGap > -1.0 && bumperGap < minGapAhead) {
+        if (bumperGap < minGapAhead) {
           minGapAhead = bumperGap;
           leadSpeed = other.currentSpeed;
         }
@@ -10820,6 +10820,11 @@ export class KosWorld {
       if (minGapAhead < 4.5) {
         mustBrake = true;
         brakedForVehicle = true;
+      }
+      // Hard anti-overlap guard: if two same-lane vehicles ever get within 0.8m bumper-to-bumper, hold & separate cleanly!
+      if (minGapAhead < 0.8) {
+        v.currentSpeed = 0;
+        v.group.position.x -= v.dir * Math.min(0.6, 0.85 - minGapAhead);
       }
 
       // Smooth proportional target speed (no abrupt step switching that causes stutter!)
@@ -10900,10 +10905,26 @@ export class KosWorld {
         }
       }
       if (v.dir === 1 && v.group.position.x > 48) {
-        v.group.position.x = -(78 + Math.random() * 62);
+        let spawnX = -(78 + Math.random() * 52);
+        for (const other of this.trafficVehicles) {
+          if (other !== v && other.dir === 1 && Math.abs(other.laneZ - v.laneZ) <= 0.75) {
+            if (Math.abs(other.group.position.x - spawnX) < 16) {
+              spawnX = Math.min(spawnX, other.group.position.x - 18);
+            }
+          }
+        }
+        v.group.position.x = spawnX;
       }
       if (v.dir === -1 && v.group.position.x < -48) {
-        v.group.position.x = 78 + Math.random() * 62;
+        let spawnX = 78 + Math.random() * 52;
+        for (const other of this.trafficVehicles) {
+          if (other !== v && other.dir === -1 && Math.abs(other.laneZ - v.laneZ) <= 0.75) {
+            if (Math.abs(other.group.position.x - spawnX) < 16) {
+              spawnX = Math.max(spawnX, other.group.position.x + 18);
+            }
+          }
+        }
+        v.group.position.x = spawnX;
       }
     }
 
