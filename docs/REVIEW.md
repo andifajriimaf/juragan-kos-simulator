@@ -686,3 +686,16 @@ QA visual di HP dilaporkan aman untuk preset Kecil/Besar, termasuk pengecekan mo
 | Tes mengunci pemilihan kendaraan, ambang kecepatan/jarak, batas jalan, dan arah kendaraan | `tests/roadTraffic.test.ts` |
 
 Refactor ini hanya memindahkan kalkulasi tanpa mengubah perilaku audio atau aturan menyeberang.
+
+
+
+---
+
+## 23. Dikerjakan putaran 20 — detour waypoint kolam diekstrak (#2)
+
+| Perubahan | File |
+| --- | --- |
+| Kalkulasi crossing area kolam dan titik detour jalur selatan dipindah ke helper murni; `KosWorld` tetap menangani kondisi kolam aktif dan menambahkan waypoint ke rute yang sudah ada | `src/world/pondWaypoints.ts`, `src/world/KosWorld.ts` |
+| Tes mengunci rute tanpa detour, crossing kiri-kanan, kanan-kiri, serta detour satu sisi | `tests/pondWaypoints.test.ts` |
+
+Koordinat area kolam, 10 langkah sampling, dan jalur koridor tidak diubah.

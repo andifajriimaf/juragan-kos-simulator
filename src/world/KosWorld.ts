@@ -17,6 +17,7 @@ import {
   getPassingVehicleSound,
   isVehicleNearRoadCrossing,
 } from './roadTraffic';
+import { getKolamSafeWaypoints } from './pondWaypoints';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -6070,32 +6071,7 @@ export class KosWorld {
     toZ: number
   ) {
     if (!this.kolamMewahGroup.visible) return;
-    // Compact Central Koi Pond + flanking teak benches span x ∈ [3.95, 10.95], z ∈ [-0.45, 3.75]
-    const dx = toX - fromX;
-    const dz = toZ - fromZ;
-    const steps = 10;
-    let crosses = false;
-    for (let s = 1; s < steps; s++) {
-      const t = s / steps;
-      const sx = fromX + dx * t;
-      const sz = fromZ + dz * t;
-      if (sx > 3.95 && sx < 10.95 && sz > -0.45 && sz < 3.75) {
-        crosses = true;
-        break;
-      }
-    }
-    if (!crosses) return;
-    // Always route pond-crossing tenants along the wide-open south walkway (z = 4.45) — never along z = -1.15 where porch pillars & dispenser sit!
-    const corridorZ = 4.45;
-    if ((fromX < 3.95 && toX > 10.95) || (fromX > 10.95 && toX < 3.95)) {
-      const firstX = fromX < toX ? 3.45 : 11.45;
-      const secondX = fromX < toX ? 11.45 : 3.45;
-      wps.push({ x: firstX, y: 0.0, z: corridorZ });
-      wps.push({ x: secondX, y: 0.0, z: corridorZ });
-    } else {
-      const midX = Math.max(3.45, Math.min(11.45, (fromX + toX) * 0.5));
-      wps.push({ x: midX, y: 0.0, z: corridorZ });
-    }
+    wps.push(...getKolamSafeWaypoints(fromX, fromZ, toX, toZ));
   }
 
   private buildExitRoomWaypoints(rv: RoomVisuals, spot: [number, number, number]): { x: number; y: number; z: number }[] {
