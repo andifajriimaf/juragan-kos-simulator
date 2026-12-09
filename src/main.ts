@@ -543,7 +543,7 @@ class JuraganKosGame {
         }
         const amt =
           kind === 'kur'
-            ? 1_500_000
+            ? 2_500_000
             : kind === 'bank'
               ? ECONOMY_CONFIG.debt.bankLoanAmount
               : ECONOMY_CONFIG.debt.sharkLoanAmount;
