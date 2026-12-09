@@ -448,6 +448,7 @@ export interface GameState {
     helpedStreetNpcIds?: string[];
     promotedStreetNpcIds?: string[];
     streetDealUsed?: boolean;
+    ojolArrivedToday?: number;
     emergencyDailyRentUsed?: boolean;
     emergencyAdvanceRentUsed?: boolean;
     comboCount?: number;

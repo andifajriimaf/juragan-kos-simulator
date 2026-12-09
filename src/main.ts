@@ -11231,10 +11231,19 @@ class JuraganKosGame {
           sfx.playAlert();
           this.toast('Sudah larut malam (23.00) & Juragan mulai mengantuk! Yuk ketuk tombol Tidur sekarang.', 'danger');
         }
-        // Random morning/midday/afternoon Ojol food/package delivery — spread fairly across ALL occupied rooms!
+        // Frekuensi Ojol alami: kadang 1×/hari (~40%), kadang 2×/hari (~20%), kadang jeda kosong hingga maks 3 hari (~40%)
         if ((curHour === 9 || curHour === 12 || curHour === 16) && !this.state.ojolOrder.active) {
           const occupied = this.state.rooms.filter((r) => r.tenant !== null);
-          if (occupied.length > 0 && Math.random() < 0.75) {
+          const choresOjol = this.ensureDailyChores();
+          const arrivedToday = choresOjol.ojolArrivedToday ?? 0;
+          const daysSinceLastOjol = this.state.day - (this.state.ojolOrder.arrivedDay ?? 0);
+          const dayRoll = (this.state.day * 37 + 13) % 10;
+          let dailyQuota = dayRoll < 4 ? 0 : dayRoll < 8 ? 1 : 2;
+          if (daysSinceLastOjol >= 3 && dailyQuota === 0) dailyQuota = 1;
+          const remainingNeed = dailyQuota - arrivedToday;
+          const remainingSlots = (curHour <= 9 ? 1 : 0) + (curHour <= 12 ? 1 : 0) + (curHour <= 16 ? 1 : 0);
+          const spawnChance = remainingNeed >= remainingSlots ? 1 : 0.55;
+          if (occupied.length > 0 && remainingNeed > 0 && Math.random() < spawnChance) {
             const lastIdx = this.state.ojolOrder.roomIndex;
             const otherRooms = occupied.filter((r) => this.state.rooms.indexOf(r) !== lastIdx);
             const pool = otherRooms.length > 0 ? otherRooms : occupied;
@@ -11266,6 +11275,7 @@ class JuraganKosGame {
               arrivedDay: this.state.day,
               arrivedHour: this.state.timeOfDay,
             };
+            choresOjol.ojolArrivedToday = arrivedToday + 1;
             sfx.playBell();
             this.toast(`Kurir Ojol tiba di gerbang bawa pesanan untuk ${picked.tenant!.name} (Kamar ${picked.id})!`);
             this.world.syncState(this.state);
