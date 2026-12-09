@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { areAllTenantsHappy, isMonthlyBillDay, nextHappyStreak, settleMonthlyCharges } from '../src/game/dayTick.ts';
+import { areAllTenantsHappy, isLoanInterestDay, isMonthlyBillDay, nextHappyStreak, settleMonthlyCharges } from '../src/game/dayTick.ts';
 import { computeMonthlyBills } from '../src/economyConfig.ts';
 
 test('hari tagihan dihitung dari siklus 10 hari, hari pertama tidak dihitung', () => {
@@ -106,6 +106,39 @@ test('tunggakan gaji staf menumpuk saat 2 bulan gagal bayar dan lunas penuh saat
   assert.equal(month3.totalStaffDue, 1_350_000);
   assert.equal(month3.unpaidStaffSalary, 0);
   assert.equal(month3.money, 2_000_000 - 1_350_000);
+});
+
+test('bunga pinjaman hanya ditagih sekali per bulan, bukan tiap siklus 10 hari', () => {
+  assert.equal(isLoanInterestDay(11), false);
+  assert.equal(isLoanInterestDay(21), false);
+  assert.equal(isLoanInterestDay(31), true);
+  assert.equal(isLoanInterestDay(61), true);
+
+  const perCycle = settleMonthlyCharges({
+    day: 21,
+    money: 5_000_000,
+    occupiedRooms: 2,
+    acRooms: 0,
+    fanOrTvRooms: 0,
+    staffDue: 0,
+    loanBalance: 1_000_000,
+    loanRate: 0.1,
+  });
+  assert.equal(perCycle.interest, 0);
+  assert.equal(perCycle.loanBalance, 1_000_000);
+
+  const monthly = settleMonthlyCharges({
+    day: 31,
+    money: 5_000_000,
+    occupiedRooms: 2,
+    acRooms: 0,
+    fanOrTvRooms: 0,
+    staffDue: 0,
+    loanBalance: 1_000_000,
+    loanRate: 0.1,
+  });
+  assert.equal(monthly.interest, 100_000);
+  assert.equal(monthly.loanBalance, 1_100_000);
 });
 
 test('pengali tagihan dari preset kesulitan ikut dihitung', () => {

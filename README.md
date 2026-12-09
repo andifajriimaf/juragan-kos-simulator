@@ -15,6 +15,7 @@ Game simulasi 3D santai: mulai dari kos warisan yang kumuh, rapikan lingkungan, 
 - Mode Tes (sandbox) yang tidak menimpa save asli, Mode Foto, dan preset Grafis Ringan untuk HP.
 - **3 preset kesulitan** (Santai / Normal / Ketat) yang dipilih saat awal main atau lewat **Mulai Baru** (tampil terkunci di Pengaturan selama save berjalan). Preset mengubah modal awal, rating awal, pengali tagihan tanggal 1, dan peluang penghuni telat bayar.
 - **Kecepatan & skala teks** bisa diatur di Pengaturan → Kos & Kamera: Kecepatan Teks (Instan / Cepat / Normal / Lambat), Ukuran Teks aksesibilitas (Kecil / Normal / Besar) yang mencakup HUD, dialog, modal, & HP Juragan, serta **Animasi UI** (Ikut HP / Kurangi) untuk mematikan transisi & animasi menu tanpa mengubah setelan HP.
+- **Siklus kos**: sewa & tagihan rutin (listrik, air, RT, gaji staf) ditagih tiap **10 hari**, sedangkan **bunga pinjaman** tetap bulanan (hari 31, 61, …) supaya label "10%/bln" tetap benar.
 
 ## Cerita & karakter (isi)
 
@@ -74,7 +75,7 @@ Butuh Node 22.18+ (Vite 8, TypeScript 5.9, dan `node --experimental-strip-types`
 - **3 slot save manual + Pilih Slot di layar utama**: klik **📂 Pilih Slot** di layar utama untuk melanjutkan dari Autosave atau Slot 1–3, atau kelola (`Muat`, `Simpan`, `Hapus`) di Pengaturan → **Save & Panduan**. Memuat slot otomatis mem-backup save aktif dulu.
 - Menu Pause → Pengaturan → tab **Save & Panduan**: ekspor `.json` dan impor kembali (impor juga mem-backup save aktif lebih dulu).
 - **Penting untuk iOS:** penyimpanan browser bisa dibersihkan OS. Ekspor save berkala, lalu impor lagi kalau progres hilang.
-- `GameState.saveVersion` dipakai untuk memigrasikan save lama. Checkpoint awal bab disimpan terpisah (`juragan_kos_checkpoint_v1`), bukan di dalam save, supaya save tidak dobel ukurannya.
+- `GameState.saveVersion` dipakai untuk memigrasikan save lama (v3: kanopi motor yang dihapus dari katalog, uangnya dikembalikan sekali). Checkpoint awal bab disimpan terpisah (`juragan_kos_checkpoint_v1`), bukan di dalam save, supaya save tidak dobel ukurannya.
 
 ## Test
 

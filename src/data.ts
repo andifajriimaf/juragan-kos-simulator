@@ -81,7 +81,7 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
     price: 350_000,
     rentBonus: 12_500,
     ratingBonus: 0.2,
-    description: 'Standar wajib agar kamar bisa disewa anak kos (tarif mulai Rp 200.000/bln).',
+    description: 'Standar wajib agar kamar bisa disewa anak kos (tarif mulai Rp 200.000/10 hari).',
     category: 'utama',
   },
   {

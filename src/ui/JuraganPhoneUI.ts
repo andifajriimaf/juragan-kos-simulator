@@ -577,7 +577,7 @@ export class JuraganPhoneUI {
               <div class="rival-vs-col">
                 <div class="rival-vs-lbl">${escHtml(rival.rivalName)}</div>
                 <div class="rival-vs-val">★ ${rival.rivalRating.toFixed(2)}</div>
-                <div class="rival-vs-sub">${rival.rivalOccupied} penghuni · ${formatRp(rival.rivalRent)}/bln</div>
+                <div class="rival-vs-sub">${rival.rivalOccupied} penghuni · ${formatRp(rival.rivalRent)}/10 hari</div>
               </div>
             </div>
             ${buyMelatiBtn}
@@ -1133,7 +1133,7 @@ export class JuraganPhoneUI {
             <div class="bill-card-top">
               <div class="bill-room-col">
                 <div class="bill-room">Kamar ${r.id} · ${escHtml(t.name)}</div>
-                <div class="bill-meta">${itemCount} barang · <b>${formatRp(rent)}</b>/bln</div>
+                <div class="bill-meta">${itemCount} barang · <b>${formatRp(rent)}</b>/10 hari</div>
               </div>
               ${statusBadge}
             </div>

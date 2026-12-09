@@ -1028,9 +1028,11 @@ function buildBeatMissions(level: number, objective: string): StoryMission[] {
     const tenantMatch = objective.match(/(?:minimal\s+|isi\s+|pertahankan\s+|&\s*)(\d+)\s+(?:penghuni|kamar)/i);
     if (tenantMatch) {
       const count = Math.min(12, Number(tenantMatch[1]));
+      // Objective bisa berarti "isi kamar kosong" atau "pertahankan penghuni" — misinya
+      // "minimal N kamar terisi", jadi tetap masuk akal untuk dua-duanya.
       out.push({
         id: `l${level}_tenants`,
-        label: `Pertahankan minimal ${count} penghuni aktif`,
+        label: `Pastikan minimal ${count} kamar terisi penghuni`,
         progressText: (st) => `${Math.min(count, st.rooms.filter((r) => r.tenant !== null).length)}/${count}`,
         isDone: (st) => st.rooms.filter((r) => r.tenant !== null).length >= count,
       });

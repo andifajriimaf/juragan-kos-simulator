@@ -3,6 +3,11 @@
 
 import { BILLING_CYCLE_DAYS, computeMonthlyBills, loanMonthlyInterest, type MonthlyBillBreakdown } from '../economyConfig.ts';
 
+/** Hari bunga pinjaman bulanan (hari 31, 61, 91, ... = awal bulan ke-2 dst). */
+export function isLoanInterestDay(day: number): boolean {
+  return day > 1 && (day - 1) % 30 === 0;
+}
+
 /** Hari tagihan periodik tiap siklus 10 hari (hari ke-11, 21, 31, dst), saat tagihan & gaji dipotong. */
 export function isMonthlyBillDay(day: number): boolean {
   if (day <= 1) return false;
@@ -99,7 +104,9 @@ export function settleMonthlyCharges(input: MonthlySettlementInput): MonthlySett
 
   let loanBalance = input.loanBalance;
   let interest = 0;
-  if (loanBalance > 0) {
+  // Bunga pinjaman tetap ditagih sebulan sekali (hari 31, 61, ...), walau tagihan
+  // rutin jalan tiap 10 hari, supaya label "10%/bln" dan "20%/bln" tetap benar.
+  if (loanBalance > 0 && isLoanInterestDay(input.day)) {
     const applied = loanMonthlyInterest(loanBalance, input.loanRate);
     interest = applied.interest;
     loanBalance = applied.newBalance;

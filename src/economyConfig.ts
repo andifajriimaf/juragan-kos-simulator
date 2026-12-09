@@ -54,10 +54,10 @@ export const ECONOMY_CONFIG = {
     shortCircuitCost: 300_000,
   },
 
-  /** Penghuni nunggak, deposit 1 bulan, & kabur setelah > 7 hari */
+  /** Penghuni nunggak, deposit 1 bulan, & kabur setelah 7 siklus tagihan (≈70 hari) */
   rentAndArrears: {
     depositMonths: 1, // Deposit 1 bulan di awal sebagai pengaman
-    fleeAfterLateDays: 7, // Kabur tanpa bayar kalau dibiarkan > 7 hari
+    fleeAfterLateDays: 7, // Kabur tanpa bayar kalau dibiarkan > 7 siklus tagihan (≈70 hari)
     traitLateChance: {
       rapi: 0.15,
       ramah: 0.16,

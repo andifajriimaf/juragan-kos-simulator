@@ -6,8 +6,12 @@ import type { GameState } from '../types.ts';
  * - v1: save dengan `saveVersion: 1` (pra-pisah flag mogok staf & Blok B Lt.2).
  * - v2: normalisasi lantai Blok B Lt.2 (401–403), pisah flag mogok staf + tunggakan gaji,
  *       & stempel eksplisit `saveVersion = 2`.
+ * - v3: kanopi motor dihapus dari katalog dekor; uang pembeliannya dikembalikan ke save lama.
  */
-export const CURRENT_SAVE_VERSION = 2;
+export const CURRENT_SAVE_VERSION = 3;
+
+/** Harga Kanopi Parkiran Motor yang dulu ada di katalog dekor (dikembalikan saat migrasi v3). */
+export const MOTOR_CANOPY_REFUND = 550_000;
 
 export function detectSaveVersion(raw: { saveVersion?: unknown } | null | undefined): number {
   const v = raw?.saveVersion;
@@ -33,6 +37,16 @@ export function applyVersionedSaveMigrations(state: GameState, fromVersion: numb
     // v1 -> v2: pastikan tunggakan gaji staf terinisialisasi eksplisit
     if (state.risk && state.risk.unpaidStaffSalary === undefined) {
       state.risk.unpaidStaffSalary = 0;
+    }
+  }
+
+  if (fromVersion < 3) {
+    // v2 -> v3: Kanopi Parkiran Motor dihapus dari katalog. Pemain yang sudah membelinya
+    // dulu tidak boleh rugi, jadi uangnya dikembalikan sekali saat save dimigrasikan.
+    const legacyDecor = state.yardDecor as Partial<Record<string, boolean>> | undefined;
+    if (legacyDecor?.motor_canopy) {
+      delete legacyDecor.motor_canopy;
+      state.money = (state.money ?? 0) + MOTOR_CANOPY_REFUND;
     }
   }
 

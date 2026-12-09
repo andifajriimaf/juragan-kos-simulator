@@ -295,7 +295,7 @@ class JuraganKosGame {
           this.clampRating(item.ratingBonus);
           sfx.playPlace();
           const newRent = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah);
-          this.toast(`${item.name} terpasang di K.${room.id}! Sewa ${formatRupiah(newRent)}/bln.`);
+          this.toast(`${item.name} terpasang di K.${room.id}! Sewa ${formatRupiah(newRent)}/10 hari.`);
           this.syncAndSave();
           this.phone.refresh(this.state);
         }
@@ -310,7 +310,7 @@ class JuraganKosGame {
           this.logBankTx(`Beli ${item.name} (K.${room.id})`, -item.price, 'belanja');
           sfx.playPlace();
           const newRent = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah);
-          this.toast(`${item.name} terpasang di K.${room.id}! Sewa ${formatRupiah(newRent)}/bln.`);
+          this.toast(`${item.name} terpasang di K.${room.id}! Sewa ${formatRupiah(newRent)}/10 hari.`);
           this.syncAndSave();
           this.phone.refresh(this.state);
         }
@@ -2270,7 +2270,7 @@ class JuraganKosGame {
     if (wa) wa.replyText = 'Sudah saya pasang/ganti sesuai permintaan ya, semoga makin betah!';
     this.clampRating(0.25);
     sfx.playCash();
-    this.toast(`${t.name} super senang! Kepuasan +15%, Rating +0,25★, & sewa Kamar ${room.id} jadi ${formatRupiah(t.agreedRent || newRent)}/bln!`);
+      this.toast(`${t.name} super senang! Kepuasan +15%, Rating +0,25★, & sewa Kamar ${room.id} jadi ${formatRupiah(t.agreedRent || newRent)}/10 hari!`);
     this.syncAndSave();
     this.phone.refresh(this.state);
   }
@@ -2504,7 +2504,7 @@ class JuraganKosGame {
       avatarUrl: this.portraitImageForTenant(t),
       day: this.state.day,
       timeLabel,
-      text: `Siap Juragan! Catatan jadwal sewa berikutnya Kamar ${room.id} (${formatRupiah(rent)}/bln) sudah saya simpan.`,
+      text: `Siap Juragan! Catatan jadwal sewa berikutnya Kamar ${room.id} (${formatRupiah(rent)}/10 hari) sudah saya simpan.`,
       replyText: `Halo ${t.name}, pengingat ramah jadwal tagihan kos Kamar ${room.id} sebesar ${formatRupiah(rent)} untuk jatuh tempo berikutnya ya.`,
       read: true,
       isReminder: true,
@@ -3505,7 +3505,7 @@ class JuraganKosGame {
           sfx.playPlace();
           this.world.playPlayerGesture('repair', 0.9);
           this.world.spawnRoomFeedback(target.roomIndex!, 'sparkle');
-          this.toast(`${item.name} dipasang di Kamar ${room.id}! Sewa naik jadi ${formatRupiah(computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah))}/bln.`);
+          this.toast(`${item.name} dipasang di Kamar ${room.id}! Sewa naik jadi ${formatRupiah(computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah))}/10 hari.`);
           this.syncAndSave();
         }
         break;
@@ -4065,7 +4065,7 @@ class JuraganKosGame {
               ${installed ? `<span class="pill-tag ok">Terpasang di K.${activeRoom.id}</span>` : stock > 0 ? `<span class="pill-tag ok">Stok: ${stock}</span>` : ''}
             </h3>
             <p>${item.description}</p>
-            <div class="card-meta">+${formatRupiah(item.rentBonus * 4)}/bln &bull; +${item.ratingBonus.toFixed(2)} Rating</div>
+            <div class="card-meta">+${formatRupiah(item.rentBonus * 3)}/10 hari &bull; +${item.ratingBonus.toFixed(2)} Rating</div>
           </div>
           <div class="card-actions">${actionBtn}</div>
         </div>
@@ -4140,7 +4140,7 @@ class JuraganKosGame {
           this.clampRating(item.ratingBonus);
           sfx.playPlace();
           const newRent = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah);
-          this.toast(`${item.name} dari stok langsung terpasang di Kamar ${room.id}! Sewa jadi ${formatRupiah(newRent)}/bln.`);
+          this.toast(`${item.name} dari stok langsung terpasang di Kamar ${room.id}! Sewa jadi ${formatRupiah(newRent)}/10 hari.`);
           this.syncAndSave();
           this.openShopModal();
         }
@@ -4159,7 +4159,7 @@ class JuraganKosGame {
           this.logBankTx(`Beli & pasang ${item.name} (K.${room.id})`, -item.price, 'belanja');
           sfx.playPlace();
           const newRent = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah);
-          this.toast(`${item.name} dibeli & langsung terpasang di Kamar ${room.id}! Sewa jadi ${formatRupiah(newRent)}/bln.`);
+          this.toast(`${item.name} dibeli & langsung terpasang di Kamar ${room.id}! Sewa jadi ${formatRupiah(newRent)}/10 hari.`);
           this.syncAndSave();
           this.openShopModal();
         }
@@ -4298,7 +4298,7 @@ class JuraganKosGame {
         <div class="card-row" style="flex-direction:column; align-items:stretch;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <h3>Kamar ${r.id} <span class="pill-tag">${floorTag}</span> ${statusBadge}</h3>
-            <strong style="color:#15803d;">${formatRupiah(rent)}/bln</strong>
+            <strong style="color:#15803d;">${formatRupiah(rent)}/10 hari</strong>
           </div>
           <p style="font-size:12.5px; color:#57534e; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <span class="paint-dot" style="background:${paint.cssHex}; width:12px; height:12px; display:inline-block;"></span>
@@ -4438,7 +4438,7 @@ class JuraganKosGame {
           );
           if (mult > 1.05 || minRent > pt.dailyBudget) {
             issues.push(
-              `Harga sewa terlalu mahal (${formatRupiah(minRent)}/bln, sedangkan budget maks ${formatRupiah(pt.dailyBudget)}/bln)`
+              `Harga sewa terlalu mahal (${formatRupiah(minRent)}/10 hari, sedangkan budget maks ${formatRupiah(pt.dailyBudget)}/10 hari)`
             );
           }
         }
@@ -4516,7 +4516,7 @@ class JuraganKosGame {
         speakerName: pt.name,
         speakerRole: pt.archetypeLabel,
         text: `"${q}"`,
-        metaHtml: `<b>Yang dicari:</b> ${escapeHtml(pt.wishSummary)} &bull; Budget maks <b>${formatRupiah(pt.dailyBudget)}/bln</b>`,
+        metaHtml: `<b>Yang dicari:</b> ${escapeHtml(pt.wishSummary)} &bull; Budget maks <b>${formatRupiah(pt.dailyBudget)}/10 hari</b>`,
         portrait,
         portraitImage,
         choices: [
@@ -4609,7 +4609,7 @@ class JuraganKosGame {
           ? `★ Cocok ${match.matchedCount}/${match.totalWishes} (+${formatRupiah(match.bonusRent)})`
           : 'Siap huni';
         choices.push({
-          label: `Tempatkan di Kamar ${room.id} (${formatRupiah(finalRent)}/bln)`,
+          label: `Tempatkan di Kamar ${room.id} (${formatRupiah(finalRent)}/10 hari)`,
           sublabel: `${reason}${match.labels.length > 0 ? ' · ' + match.labels.join(', ') : ''}`,
           tone: canAccept ? 'success' : 'default',
           disabled: !canAccept,
@@ -4709,7 +4709,7 @@ class JuraganKosGame {
 
     const traitInfo = TRAIT_LABELS[t.trait ?? 'ramah'];
     const sat = t.satisfaction ?? 74;
-    let metaHtml = `<b>Kamar ${room.id}</b> &bull; Sewa <b>${formatRupiah(rent)}/bln</b> &bull; Sifat: <b style="color:${traitInfo.color};">${traitInfo.label}</b> &bull; Kepuasan: <b>${sat}%</b> &bull; ${actText}`;
+    let metaHtml = `<b>Kamar ${room.id}</b> &bull; Sewa <b>${formatRupiah(rent)}/10 hari</b> &bull; Sifat: <b style="color:${traitInfo.color};">${traitInfo.label}</b> &bull; Kepuasan: <b>${sat}%</b> &bull; ${actText}`;
     const choices: DialogueChoice[] = [];
 
     // 0) Direct handoff if Juragan is currently carrying this tenant's COD / Ojol package!
@@ -4863,7 +4863,7 @@ class JuraganKosGame {
                 this.adjustTenantSatisfaction(t, 15);
                 this.clampRating(0.25);
                 sfx.playCash();
-                this.toast(`${t.name} super senang! +0,25★ Rating & sewa kamar naik jadi ${formatRupiah(t.agreedRent || newRent)}/bln!`);
+                this.toast(`${t.name} super senang! +0,25★ Rating & sewa kamar naik jadi ${formatRupiah(t.agreedRent || newRent)}/10 hari!`);
                 this.syncAndSave();
                 this.closeModal();
               }

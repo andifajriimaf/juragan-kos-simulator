@@ -4,6 +4,7 @@ import {
   applyVersionedSaveMigrations,
   CURRENT_SAVE_VERSION,
   detectSaveVersion,
+  MOTOR_CANOPY_REFUND,
 } from '../src/game/saveMigration.ts';
 import type { GameState } from '../src/types.ts';
 
@@ -97,6 +98,26 @@ test('v1 -> v2 migration fixes Blok B Lantai 2 floor and initializes unpaidStaff
   assert.equal(migrated.rooms[1].floor, 2);
   assert.equal(migrated.rooms[1].block, 'B');
   assert.equal(migrated.risk?.unpaidStaffSalary, 0);
+});
+
+test('v2 -> v3 migration refunds the removed motor canopy decor', () => {
+  const legacy = makeMinimalState({
+    saveVersion: 2,
+    money: 100_000,
+  });
+  legacy.yardDecor = { motor_canopy: true, gazebo_taman: true } as never;
+  const migrated = applyVersionedSaveMigrations(legacy, 2);
+
+  assert.equal(migrated.saveVersion, CURRENT_SAVE_VERSION);
+  assert.equal(migrated.money, 100_000 + MOTOR_CANOPY_REFUND);
+  assert.equal((migrated.yardDecor as Record<string, boolean>).motor_canopy, undefined);
+  assert.equal(Boolean(migrated.yardDecor?.gazebo_taman), true);
+});
+
+test('v2 -> v3 migration leaves money alone when the canopy was never bought', () => {
+  const legacy = makeMinimalState({ saveVersion: 2, money: 100_000 });
+  const migrated = applyVersionedSaveMigrations(legacy, 2);
+  assert.equal(migrated.money, 100_000);
 });
 
 test('migration preserves higher saveVersion from newer builds', () => {
