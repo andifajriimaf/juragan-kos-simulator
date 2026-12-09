@@ -1426,7 +1426,7 @@ export class KosWorld {
     });
     const distantHouses: [number, number, number, number][] = [
       [-28, -22, 6.2, 4.4], [-14, -24, 7.0, 4.8], [6, -25, 6.8, 4.6], [26, -23, 6.4, 4.5],
-      [-32, -4, 5.8, 4.2], [40.5, -6, 6.2, 4.4],
+      [-34, -14, 5.8, 4.2], [43.5, -14, 6.2, 4.4],
     ];
     for (const [hx, hz, hw, hd] of distantHouses) {
       this.addBox(hw, 3.2, hd, hx, 1.6, hz, distWallMat, this.scene, false, false);
@@ -1636,15 +1636,15 @@ export class KosWorld {
         this.addBox(0.14, 1.05, 0.14, minX, 0.52, pz, futureLotPostMat, lotGroup, false, false);
         this.addBox(0.14, 1.05, 0.14, maxX, 0.52, pz, futureLotPostMat, lotGroup, false, false);
       }
-      // Prominent elevated "TANAH DIJUAL" signboard sitting cleanly above the fence so zero wood rails block the text!
+      // Prominent elevated "TANAH DIJUAL" signboard with posts mounted behind the board (z = -0.10) so zero wood pokes through the text!
       const signPivot = new THREE.Group();
       signPivot.position.set(lot.signX, 0, lot.signZ);
       signPivot.rotation.y = lot.rotY;
-      this.addBox(0.12, 2.75, 0.12, -0.88, 1.38, 0, futureLotPostMat, signPivot, true, false);
-      this.addBox(0.12, 2.75, 0.12, 0.88, 1.38, 0, futureLotPostMat, signPivot, true, false);
+      this.addBox(0.12, 2.75, 0.12, -0.88, 1.38, -0.1, futureLotPostMat, signPivot, true, false);
+      this.addBox(0.12, 2.75, 0.12, 0.88, 1.38, -0.1, futureLotPostMat, signPivot, true, false);
       this.addBox(2.35, 1.3, 0.09, 0, 2.28, 0, futureLotBackMat, signPivot, true, false);
       const face = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 1.22), futureLotSignMat);
-      face.position.set(0, 2.28, 0.052);
+      face.position.set(0, 2.28, 0.055);
       signPivot.add(face);
       lotGroup.add(signPivot);
       this.scene.add(lotGroup);
@@ -9568,8 +9568,7 @@ export class KosWorld {
               [15.6, 4.1, -Math.PI * 0.7],
               [12.6, -0.35, 0.15],
               [15.2, 0.6, -Math.PI * 0.35],
-              [7.45, 4.65, Math.PI],
-              [7.45, -1.15, 0]
+              [7.45, 4.65, Math.PI]
             );
             if (state.sideBusiness === 'laundry') {
               spots.push(
@@ -9811,7 +9810,10 @@ export class KosWorld {
                       ? (rAny.stuckCount % 2 === 1 ? cachedTurn.sign : (cachedTurn.sign === 1 ? -1 : 1))
                       : (rAny.stuckCount % 2 === 1 ? 1 : -1);
                     this.npcAvoidTurn.set(rv.tenantRig.group, { sign: turnSign, expiresAt: performance.now() + 1800 });
-                    if (this.kolamMewahGroup.visible && pos.y < 1.8 && pos.x > 3.9 && pos.x < 11.0 && pos.z > -0.7 && pos.z < 4.0) {
+                    if (pos.y < 1.8 && pos.z < -0.6 && pos.x > 3.6 && pos.x < 9.2) {
+                      // Step cleanly off the dispenser / corner-pillar / elevator porch pocket into open yard
+                      roam.waypoints.splice(roam.wpIdx, 0, { x: pos.x < 6.5 ? 2.8 : 11.4, y: 0.0, z: 0.65 });
+                    } else if (this.kolamMewahGroup.visible && pos.y < 1.8 && pos.x > 3.9 && pos.x < 11.0 && pos.z > -0.7 && pos.z < 4.0) {
                       const escZ = pos.z < 1.65 ? -1.15 : 4.45;
                       const escX = pos.x < 5.6 ? 3.75 : pos.x > 9.3 ? 11.15 : pos.x;
                       roam.waypoints.splice(roam.wpIdx, 0, { x: escX, y: 0.0, z: escZ });
