@@ -1611,7 +1611,7 @@ export class KosWorld {
     const barrierPostMat = this.mat(0x334155, 0.72);
     const barrierStripeMat = this.mat(0xf59e0b, 0.55);
     const barrierWhiteMat = this.mat(0xf8fafc, 0.6);
-    for (const bx of [-22.5, 35.5]) {
+    for (const bx of [-33.5, 35.5]) {
       const bg = new THREE.Group();
       bg.position.set(bx, 0, 0);
       // Kos-side sidewalk barrier (z = 6.08..7.72) & across-street sidewalk barrier (z = 14.72..18.22)
@@ -1664,6 +1664,7 @@ export class KosWorld {
     const futureLotSignMat = new THREE.MeshStandardMaterial({ map: futureSaleSignTex, roughness: 0.55 });
     const futureLotBackMat = this.mat(0x64748b, 0.78);
     for (const lot of [
+      { cx: -26.4, cz: -1.14, w: 10.6, d: 14.32, signX: -26.4, signZ: 5.15, rotY: 0.12 },
       { cx: -14.8, cz: -1.14, w: 10.6, d: 14.32, signX: -14.8, signZ: 5.15, rotY: 0.12 },
       { cx: 28.4, cz: -1.14, w: 10.6, d: 14.32, signX: 28.4, signZ: 5.15, rotY: -0.12 },
     ]) {
