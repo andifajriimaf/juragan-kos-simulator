@@ -13,7 +13,7 @@ function collectSources(dir: string): string[] {
   return out;
 }
 
-test('semua document.getElementById(...)! di src/ ada di index.html atau template UI', () => {
+test('semua document.getElementById(...) di src/ ada di index.html atau template UI', () => {
   // Template HTML di dalam kelas UI juga "merender" id, jadi ikut dibaca sebagai sumber id.
   const texts = [readFileSync(resolve('index.html'), 'utf8'), ...collectSources(resolve('src'))];
 
@@ -21,14 +21,16 @@ test('semua document.getElementById(...)! di src/ ada di index.html atau templat
   const requiredIds = new Set<string>();
   for (const text of texts) {
     for (const m of text.matchAll(/\bid=["']([^"']+)["']/g)) htmlIds.add(m[1]);
-    for (const m of text.matchAll(/document\.getElementById\(\s*['"]([^'"]+)['"]\s*\)!/g)) {
+    // Semua lookup id statis (dengan atau tanpa `!`). Yang tanpa `!` gagal diam-diam
+    // (mis. joystick/tombol HP tidak terpasang) jadi justru lebih berbahaya.
+    for (const m of text.matchAll(/document\.getElementById\(\s*['"]([^'"]+)['"]\s*\)/g)) {
       requiredIds.add(m[1]);
     }
   }
 
-  assert.ok(requiredIds.size >= 40, `diharapkan >=40 id wajib di src/, ketemu ${requiredIds.size}`);
+  assert.ok(requiredIds.size >= 60, `diharapkan >=60 id wajib di src/, ketemu ${requiredIds.size}`);
   const missing = Array.from(requiredIds)
     .filter((id) => !htmlIds.has(id))
     .sort();
-  assert.deepEqual(missing, [], `ID yang dipakai dengan ! tapi tidak pernah dirender: ${missing.join(', ')}`);
+  assert.deepEqual(missing, [], `ID yang dipakai tapi tidak pernah dirender: ${missing.join(', ')}`);
 });
