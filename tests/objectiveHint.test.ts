@@ -31,6 +31,9 @@ test('kresek Bu Dewi yang dibawa muncul kalau tidak ada paket ojol', () => {
     roomIndex: 0,
     tenantName: 'Sari',
     itemLabel: 'Kresek',
+    cost: 0,
+    tip: 0,
+    day: 1,
   };
   assert.match(hint(st), /Bawa Kresek/);
 });

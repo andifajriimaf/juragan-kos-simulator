@@ -595,3 +595,21 @@ DOM/THREE, dan urutan prioritasnya terkunci oleh test (kalau nanti diubah, test 
 
 Sisa yang masih terbuka: #2 (sisa `main.ts` 11.855 & `KosWorld.ts` 12.080), #20 (skala teks `!important`),
 #26 (`@types/node` — perlu `npm install`), #30 (pindahkan `selftest.ts`).
+
+
+---
+
+## 17. Dikerjakan putaran 14 — cek `?selftest=1` akhirnya masuk CI (#30)
+
+| Perubahan | File |
+| --- | --- |
+| 21 cek logika inti (misi Level 1/3, tier rating, angka ekonomi, ending, beat cerita Level 16–100, negosiasi gaji staf, achievement ending, arc Bayu/Anggita/Fajar/Lintang, cerita staf & alumni) dipindah dari `src/selftest.ts` ke modul murni | `src/game/selfChecks.ts` (baru, memakai import `.ts`) |
+| `src/selftest.ts` sekarang tinggal tipis: `runSelfTests()` memanggil `runSelfChecks()` dan `showSelfTestResults()` menampilkan hasil di browser — fitur `?selftest=1` tetap ada | `src/selftest.ts` (339 → 34 baris) |
+| Test baru menjalankan **semua** cek itu di CI dan menampilkan nama cek yang gagal | `tests/selfChecks.test.ts` (baru) |
+
+Manfaat: sebelumnya 21 cek ini hanya jalan manual di build yang sedang dibuka, jadi regresi pada cerita/ending/gaji
+staf tidak pernah menghalangi deploy. Sekarang CI menjalankannya di setiap push dan pull request.
+
+Sisa yang masih terbuka: #2 (sisa `main.ts` 11.855 & `KosWorld.ts` 12.080), #20 (skala teks `!important`),
+#26 (`@types/node` — perlu `npm install`). Catatan: kegagalan CI `7953cf8` sudah diperbaiki di `1ec31ca`
+(import `.ts` untuk modul yang dijalankan Node).
