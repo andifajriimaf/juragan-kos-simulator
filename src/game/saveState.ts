@@ -48,9 +48,9 @@ export const TRASH_CANDIDATES: Omit<TrashSpotState, 'active'>[] = [
   { id: 't_yard3', roomIndex: null, x: -3.6, z: 0.6 },
   { id: 't_yard4', roomIndex: null, x: 3.5, z: 3.2 },
   { id: 't_veranda', roomIndex: null, x: 0.4, z: -2.2 },
-  { id: 't_r0', roomIndex: 0, x: -4.2, z: -4.8 },
-  { id: 't_r1', roomIndex: 1, x: 0.2, z: -4.9 },
-  { id: 't_r2', roomIndex: 2, x: 4.1, z: -4.7 },
+  { id: 't_r0', roomIndex: 0, x: -4.9, z: -2.45 },
+  { id: 't_r1', roomIndex: 1, x: -0.9, z: -2.45 },
+  { id: 't_r2', roomIndex: 2, x: 3.1, z: -2.45 },
 ];
 
 export function createRoom(
@@ -283,6 +283,19 @@ export function migrateSave(raw: string): GameState | null {
       orderType: 'food',
       pickedUp: false,
     };
+    if (!Array.isArray(parsed.trashSpots)) {
+      parsed.trashSpots = TRASH_CANDIDATES.map((t) => ({ ...t, active: false }));
+    } else {
+      for (const spot of parsed.trashSpots) {
+        if (spot.roomIndex !== null && spot.z < -3.0) {
+          const updated = TRASH_CANDIDATES.find((c) => c.id === spot.id);
+          if (updated) {
+            spot.x = updated.x;
+            spot.z = updated.z;
+          }
+        }
+      }
+    }
     if (parsed.prospectiveTenant) {
       parsed.prospectiveTenant = {
         ...parsed.prospectiveTenant,

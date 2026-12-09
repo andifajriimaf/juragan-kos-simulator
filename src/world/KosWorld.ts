@@ -5595,7 +5595,7 @@ export class KosWorld {
         const tg = new THREE.Group();
         const trashY =
           spot.roomIndex !== null
-            ? 0.17
+            ? 0.145
             : spot.z < -1.0 && spot.x > 9.8
               ? 0.215
               : spot.z < -1.0 && spot.x >= -6.6 && spot.x <= 6.6

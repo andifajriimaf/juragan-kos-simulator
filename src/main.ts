@@ -3166,7 +3166,7 @@ class JuraganKosGame {
       case 'yard_chore': {
         const chores = this.ensureDailyChores();
         const isMorning = this.state.timeOfDay < 14;
-        const activeYardTrash = this.state.trashSpots.filter((s) => s.active && s.roomIndex === null);
+        const activeYardTrash = this.state.trashSpots.filter((s) => s.active);
         const routineDone = isMorning ? chores.sweptMorning : chores.wateredAfternoon;
         if (routineDone && activeYardTrash.length === 0) {
           sfx.playClick();
@@ -3180,12 +3180,12 @@ class JuraganKosGame {
         if (routineDone && activeYardTrash.length > 0) {
           const trashPay = activeYardTrash.length * 15_000;
           this.openQuickRepairMinigame(
-            `🧹 Sapu ${activeYardTrash.length} Sampah Halaman`,
-            `Ketuk 3× untuk menyapu bersih ${activeYardTrash.length} tumpukan sampah di halaman (+${formatRupiah(trashPay)})!`,
+            `🧹 Sapu ${activeYardTrash.length} Sampah Halaman & Teras`,
+            `Ketuk 3× untuk menyapu bersih ${activeYardTrash.length} tumpukan sampah di halaman & depan kamar (+${formatRupiah(trashPay)})!`,
             () => {
               let cleared = 0;
               for (const s of this.state.trashSpots) {
-                if (s.active && s.roomIndex === null) {
+                if (s.active) {
                   s.active = false;
                   cleared++;
                 }
@@ -3219,7 +3219,7 @@ class JuraganKosGame {
             else chores.wateredAfternoon = true;
             let clearedYard = 0;
             for (const s of this.state.trashSpots) {
-              if (s.active && s.roomIndex === null) {
+              if (s.active) {
                 s.active = false;
                 clearedYard++;
               }
@@ -9795,7 +9795,7 @@ class JuraganKosGame {
         .filter(Boolean);
       const locParts: string[] = [];
       if (yardCount > 0) locParts.push(`${yardCount} di halaman/teras`);
-      if (roomNums.length > 0) locParts.push(`dalam Kamar ${roomNums.join(', ')}`);
+      if (roomNums.length > 0) locParts.push(`depan Kamar ${roomNums.join(', ')}`);
       nextObjText = `${day1Prefix}Bersihkan ${activeTrash} tumpukan sampah (${locParts.join(' & ')}).`;
     } else if (brokenLamp) {
       nextObjText = `${day1Prefix}Perbaiki lampu rusak di Kamar ${brokenLamp.id} (masuk kamar lalu ketuk saklar lampu).`;
