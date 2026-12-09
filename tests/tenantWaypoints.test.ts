@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  getExitRoomBaseWaypoints,
   getSkybridgeJunctionWaypoint,
   getStairwayDownWaypoints,
   getStairwayUpWaypoints,
@@ -29,4 +30,47 @@ test('stairway down route reverses the shared staircase path', () => {
 
 test('Blok B skybridge connector stays at the shared second-floor junction', () => {
   assert.deepEqual(getSkybridgeJunctionWaypoint(FLOOR2_Y), { x: 7.25, y: FLOOR2_Y, z: -2.22 });
+});
+
+
+
+test('ground-floor room exit routes preserve the room and Block B approach points', () => {
+  assert.deepEqual(getExitRoomBaseWaypoints({
+    floor: 1, block: 'A', centerX: 2, floor2Y: FLOOR2_Y, useLift: false, destinationX: 0,
+  }), [{ x: 2, y: 0.08, z: -1.95 }]);
+  assert.deepEqual(getExitRoomBaseWaypoints({
+    floor: 1, block: 'B', centerX: 9, floor2Y: FLOOR2_Y, useLift: false, destinationX: 12,
+  }), [
+    { x: 9, y: 0.08, z: -1.95 },
+    { x: 11.8, y: 0, z: -0.35 },
+  ]);
+});
+
+test('floor-2 lift exit route preserves elevator waypoints and destination-side choice', () => {
+  const base = { floor: 2 as const, block: 'A' as const, centerX: 4, floor2Y: FLOOR2_Y, useLift: true };
+  assert.deepEqual(getExitRoomBaseWaypoints({ ...base, destinationX: 7.25 }), [
+    { x: 4, y: FLOOR2_Y, z: -2.22 },
+    { x: 7.25, y: FLOOR2_Y, z: -2.22 },
+    { x: 7.25, y: FLOOR2_Y, z: -3.95 },
+    { x: 7.25, y: 0.16, z: -3.95 },
+    { x: 7.25, y: 0, z: -2.25 },
+    { x: 11.4, y: 0, z: 0.55 },
+  ]);
+  assert.equal(getExitRoomBaseWaypoints({ ...base, destinationX: 7.24 }).at(-1)?.x, 2.95);
+});
+
+test('floor-2 stair routes retain the Block B skybridge connector before stairs', () => {
+  assert.deepEqual(getExitRoomBaseWaypoints({
+    floor: 2, block: 'A', centerX: -2, floor2Y: FLOOR2_Y, useLift: false, destinationX: 0,
+  }), [
+    { x: -2, y: FLOOR2_Y, z: -2.22 },
+    ...getStairwayDownWaypoints(FLOOR2_Y),
+  ]);
+  assert.deepEqual(getExitRoomBaseWaypoints({
+    floor: 2, block: 'B', centerX: 8, floor2Y: FLOOR2_Y, useLift: false, destinationX: 12,
+  }), [
+    { x: 8, y: FLOOR2_Y, z: -2.22 },
+    getSkybridgeJunctionWaypoint(FLOOR2_Y),
+    ...getStairwayDownWaypoints(FLOOR2_Y),
+  ]);
 });

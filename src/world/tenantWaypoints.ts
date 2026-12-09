@@ -30,3 +30,37 @@ export function getStairwayDownWaypoints(floor2Y: number): TenantWaypoint[] {
 export function getSkybridgeJunctionWaypoint(floor2Y: number): TenantWaypoint {
   return { x: 7.25, y: floor2Y, z: -2.22 };
 }
+
+
+
+export interface ExitRoomWaypointInput {
+  floor: 1 | 2;
+  block: 'A' | 'B';
+  centerX: number;
+  floor2Y: number;
+  useLift: boolean;
+  destinationX: number;
+}
+
+/** Builds the fixed part of a room-exit route; lift selection stays with the caller. */
+export function getExitRoomBaseWaypoints(input: ExitRoomWaypointInput): TenantWaypoint[] {
+  const { floor, block, centerX, floor2Y, useLift, destinationX } = input;
+  const wps: TenantWaypoint[] = [];
+  if (floor === 2) {
+    wps.push({ x: centerX, y: floor2Y, z: -2.22 });
+    if (useLift) {
+      wps.push(getSkybridgeJunctionWaypoint(floor2Y));
+      wps.push({ x: 7.25, y: floor2Y, z: -3.95 });
+      wps.push({ x: 7.25, y: 0.16, z: -3.95 });
+      wps.push({ x: 7.25, y: 0, z: -2.25 });
+      wps.push({ x: destinationX >= 7.25 ? 11.4 : 2.95, y: 0, z: 0.55 });
+    } else {
+      if (block === 'B') wps.push(getSkybridgeJunctionWaypoint(floor2Y));
+      wps.push(...getStairwayDownWaypoints(floor2Y));
+    }
+  } else {
+    wps.push({ x: centerX, y: 0.08, z: -1.95 });
+    if (block === 'B') wps.push({ x: 11.8, y: 0, z: -0.35 });
+  }
+  return wps;
+}

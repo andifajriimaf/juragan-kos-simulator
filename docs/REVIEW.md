@@ -699,3 +699,16 @@ Refactor ini hanya memindahkan kalkulasi tanpa mengubah perilaku audio atau atur
 | Tes mengunci rute tanpa detour, crossing kiri-kanan, kanan-kiri, serta detour satu sisi | `tests/pondWaypoints.test.ts` |
 
 Koordinat area kolam, 10 langkah sampling, dan jalur koridor tidak diubah.
+
+
+
+---
+
+## 24. Dikerjakan putaran 21 — waypoint dasar keluar kamar dipindah (#2)
+
+| Perubahan | File |
+| --- | --- |
+| Perakitan koordinat rute keluar kamar lantai 1/2 dipindah ke helper murni; keputusan lift/tangga, visibilitas lift, dan `Math.random()` tetap di `KosWorld` | `src/world/tenantWaypoints.ts`, `src/world/KosWorld.ts` |
+| Tes mencakup rute lantai 1 Blok A/B, lantai 2 via lift dengan cabang tujuan, serta tangga Blok A/B | `tests/tenantWaypoints.test.ts` |
+
+Detour kolam dan titik tujuan akhir tetap ditambahkan oleh `KosWorld` setelah rute dasar, tanpa mengubah koordinat.

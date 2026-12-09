@@ -8,6 +8,7 @@ import { removeAndDispose } from './disposeObject';
 import { chooseObstacleTurnSign, computeSideDetour, findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam';
 import { STREET_WALKER_POOL } from './streetWalkers';
 import {
+  getExitRoomBaseWaypoints,
   getSkybridgeJunctionWaypoint,
   getStairwayDownWaypoints,
   getStairwayUpWaypoints,
@@ -6075,26 +6076,17 @@ export class KosWorld {
   }
 
   private buildExitRoomWaypoints(rv: RoomVisuals, spot: [number, number, number]): { x: number; y: number; z: number }[] {
-    const wps: { x: number; y: number; z: number }[] = [];
-    if (rv.floor === 2) {
-      wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
-      const useLift = this.elevatorGroup.visible && (rv.block === 'B' || Math.random() < 0.7);
-      if (useLift) {
-        wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
-        wps.push({ x: 7.25, y: FLOOR2_Y, z: -3.95 });
-        wps.push({ x: 7.25, y: 0.16, z: -3.95 });
-        wps.push({ x: 7.25, y: 0.0, z: -2.25 });
-        wps.push({ x: spot[0] >= 7.25 ? 11.4 : 2.95, y: 0.0, z: 0.55 });
-      } else {
-        if (rv.block === 'B') {
-          wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
-        }
-        wps.push(...getStairwayDownWaypoints(FLOOR2_Y));
-      }
-    } else {
-      wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
-      if (rv.block === 'B') wps.push({ x: 11.8, y: 0.0, z: -0.35 });
-    }
+    const useLift = rv.floor === 2
+      && this.elevatorGroup.visible
+      && (rv.block === 'B' || Math.random() < 0.7);
+    const wps = getExitRoomBaseWaypoints({
+      floor: rv.floor,
+      block: rv.block,
+      centerX: rv.centerX,
+      floor2Y: FLOOR2_Y,
+      useLift,
+      destinationX: spot[0],
+    });
     // If central Koi Pond is active, insert clean detour waypoints around pond + flank benches
     if (this.kolamMewahGroup.visible && wps.length > 0) {
       const prev = wps[wps.length - 1];
