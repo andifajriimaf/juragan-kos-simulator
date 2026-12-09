@@ -9087,6 +9087,8 @@ class JuraganKosGame {
           events.push(
             `🚪 ${t.name} (Kamar ${r.id}) dipersilakan keluar karena tidak menepati janji bayar besoknya. Deposit +${formatRupiah(deposit)} jadi pengaman.`
           );
+          // Sama seperti diusir: yang keluar karena nunggak BUKAN alumni yang merekomendasikan kos.
+          if (sp.tenantRoster) delete sp.tenantRoster[String(r.id)];
           r.tenant = null;
           return;
         }
@@ -9125,6 +9127,8 @@ class JuraganKosGame {
           events.push(
             `🏃 ${t.name} (Kamar ${r.id}) KABUR diam-diam setelah nunggak ${ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays} hari! Deposit +${formatRupiah(deposit)} jadi pengaman.`
           );
+          // Kabur tanpa bayar juga bukan alumni: jangan sampai dapat bonus +0,05★ rekomendasi.
+          if (sp.tenantRoster) delete sp.tenantRoster[String(r.id)];
           r.tenant = null;
           return;
         }
@@ -9283,6 +9287,8 @@ class JuraganKosGame {
           const leaveRoom = this.state.rooms.find((r) => r.tenant);
           if (leaveRoom?.tenant) {
             events.push(`😱 ${leaveRoom.tenant.name} (Kamar ${leaveRoom.id}) langsung pindah karena rating kos <1,5★!`);
+            // Pindah karena kos jelek juga bukan alumni yang merekomendasikan kos.
+            if (sp.tenantRoster) delete sp.tenantRoster[String(leaveRoom.id)];
             leaveRoom.tenant = null;
           }
         } else {
