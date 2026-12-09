@@ -3287,9 +3287,9 @@ class JuraganKosGame {
           this.toast('Terima penghuni kos pertama dulu, baru misi pasang plang "TERIMA KOS" terbuka!');
           break;
         }
-        if (!this.state.rooms.some((r) => !r.tenant && roomHasBed(r))) {
+        if (!this.state.rooms.some((r) => !r.tenant)) {
           sfx.playClick();
-          this.toast('Semua kamar yang siap huni sudah penuh! Spanduk "TERIMA KOS" baru perlu dipasang saat ada kamar kosong berkasur.');
+          this.toast('Semua kamar sudah penuh! Spanduk "TERIMA KOS" baru perlu dipasang saat ada kamar kosong.');
           break;
         }
         if (this.state.bannerInstalled) {
@@ -9753,9 +9753,9 @@ class JuraganKosGame {
 
   private syncAndSave() {
     // Auto-take down "TERIMA KOS" banner whenever every unlocked room is occupied; Juragan puts it back up once a room frees up!
-    if (this.state.bannerInstalled && this.state.rooms.length > 0 && !this.state.rooms.some((r) => !r.tenant && roomHasBed(r))) {
+    if (this.state.bannerInstalled && this.state.rooms.length > 0 && !this.state.rooms.some((r) => !r.tenant)) {
       this.state.bannerInstalled = false;
-      this.toast('Semua kamar siap huni sudah penuh! Spanduk "TERIMA KOS" dilepas dulu — pasang lagi nanti kalau ada kamar kosong.');
+      this.toast('Semua kamar sudah penuh! Spanduk "TERIMA KOS" dilepas dulu — pasang lagi nanti kalau ada kamar kosong.');
     }
     const newEnding = recordEndingIfNeeded(this.state);
     if (newEnding) {
@@ -11276,7 +11276,12 @@ class JuraganKosGame {
       if (info.id === 'elevator_f2' && !onFloor2) return true;
     }
     const bannerUnlocked = this.state.tenantsServed > 0 || this.state.rooms.some((r) => r.tenant !== null);
-    if (info.kind === 'banner_kos' && (!bannerUnlocked || this.state.bannerInstalled || !this.state.rooms.some((r) => !r.tenant && roomHasBed(r)))) return true;
+    if (info.kind === 'banner_kos' && (!bannerUnlocked || this.state.bannerInstalled || !this.state.rooms.some((r) => !r.tenant))) return true;
+    if (info.kind === 'garden_bench') {
+      const p = this.controls.playerPos;
+      const rightYardMaxX = this.state.upgrades.lahan_baru ? 20.6 : 7.45;
+      if (p.z > 5.55 || p.x < -7.55 || p.x > rightYardMaxX) return true;
+    }
     if (info.kind === 'adjacent_lot_sale' && Boolean(this.state.upgrades.lahan_baru)) return true;
     if (info.kind === 'placed_plant' && this.carriedPlantKind) return true;
     // When Juragan is inside a room (behind the front wall z < -3.75), never let exterior objects
