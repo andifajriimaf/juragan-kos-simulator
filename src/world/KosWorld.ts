@@ -1426,7 +1426,7 @@ export class KosWorld {
     });
     const distantHouses: [number, number, number, number][] = [
       [-28, -22, 6.2, 4.4], [-14, -24, 7.0, 4.8], [6, -25, 6.8, 4.6], [26, -23, 6.4, 4.5],
-      [-32, -4, 5.8, 4.2], [36, -6, 6.2, 4.4],
+      [-32, -4, 5.8, 4.2], [40.5, -6, 6.2, 4.4],
     ];
     for (const [hx, hz, hw, hd] of distantHouses) {
       this.addBox(hw, 3.2, hd, hx, 1.6, hz, distWallMat, this.scene, false, false);
@@ -8135,10 +8135,10 @@ export class KosWorld {
       // Soft frosted white snow ground patches outside fence & across road (visible only during snow season!)
       const snowBlanketMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.92, metalness: 0.02 });
       const blankets: [number, number, number, number][] = [
-        [-16, 0, 14, 24],
-        [28, 0, 14, 24],
+        [-15.5, -2.5, 13, 15],
+        [28.5, -2.5, 13, 15],
         [6, -15, 58, 12],
-        [6, 20, 64, 9],
+        [6, 20.5, 64, 8],
       ];
       for (const [bx, bz, bw, bd] of blankets) {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(bw, bd), snowBlanketMat);
