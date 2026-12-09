@@ -724,6 +724,7 @@ class QuaterniusCharacterManager {
     let idleClock = Math.random() * Math.PI * 2;
     let lookTarget: THREE.Vector3 | null = null;
     let headYawCur = 0;
+    let prevAppliedHeadYaw = 0;
     let lastPosX = root.position.x;
     let lastPosZ = root.position.z;
     let hasLastPos = false;
@@ -856,6 +857,11 @@ class QuaterniusCharacterManager {
         } else {
           hasLastPos = false;
         }
+        // Undo any previous additive head yaw before mixer/rest evaluation so heads NEVER accumulate & spin 360°!
+        if (bHead && prevAppliedHeadYaw !== 0) {
+          bHead.rotation.y -= prevAppliedHeadYaw;
+          prevAppliedHeadYaw = 0;
+        }
         if (walking && !sitting) {
           mixer.update(safeDt);
         } else if (actIdle || (gestureTimer > 0 && actSpecial)) {
@@ -957,6 +963,7 @@ class QuaterniusCharacterManager {
           headYawCur += (desiredYaw - headYawCur) * Math.min(1, safeDt * 7);
           if (Math.abs(headYawCur) > 0.005) {
             bHead.rotation.y += headYawCur;
+            prevAppliedHeadYaw = headYawCur;
           }
         }
         if (hasUmbrella && umbrellaGroup && bHandR) {

@@ -5410,8 +5410,9 @@ export class KosWorld {
               const occupiedSeats = this.rooms
                 .filter((_, oIdx) => oIdx !== idx)
                 .map((other) => other.tenantRoam?.benchSeat);
-              const seat = findFreeBenchSeat(benchSpots, occupiedSeats) ?? benchSpots[idx % benchSpots.length];
-              const sitOnBench = !isBenchSeatTaken(seat, occupiedSeats);
+              const freeSeat = findFreeBenchSeat(benchSpots, occupiedSeats);
+              const sitOnBench = Boolean(freeSeat);
+              const seat: [number, number, number] = freeSeat ?? [3.15, 1.85, Math.PI / 2];
               rv.tenantRig.setSitting(false);
               rv.tenantRig.setWalking(true);
               rv.tenantRig.group.position.set(rv.centerX, rv.baseY + 0.14, -5.1);
@@ -9577,9 +9578,6 @@ export class KosWorld {
         if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
 
         const pickYardSpot = (): [number, number, number] => {
-          if (act === 'garden_bench' && roam.benchSeat && Math.random() < 0.65) {
-            return roam.benchSeat;
-          }
           const spots: [number, number, number][] = [
             [2.4, 0.3, Math.PI * 0.35],
             [2.8, 3.85, -Math.PI * 0.65],
