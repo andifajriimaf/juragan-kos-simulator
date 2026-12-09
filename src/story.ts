@@ -248,7 +248,7 @@ const CORE_LEVELS: StoryChapter[] = [
     id: 5,
     title: 'Level 5: Naik Tingkat ke Lantai 2',
     narrative:
-      'Permintaan kamar makin membludak! Bangun Ekspansi Lantai 2 lewat Toko Online dan ramaikan kamar baru.',
+      'Permintaan kamar makin membludak! Bangun Ekspansi Lantai 2 lewat Toko Online dan ramaikan kamar baru. Dana belum cukup? Kamu bisa ajukan Pinjaman Bank / KUR Lantai 2 di menu m-Banking → Pinjaman!',
     objectiveLabel: 'Selesaikan 2 misi ekspansi Lantai 2',
     rewardMoney: 400_000,
     rewardRating: 0.3,

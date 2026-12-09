@@ -1619,6 +1619,7 @@ export class JuraganPhoneUI {
               ? 'Butuh Lt.2 & Blok B'
               : formatRp(upg.price);
         const isReqUpg = upg.id === 'wifi_pro' && Boolean(requestedWifiRoom);
+        const showLoanHint = upg.id === 'lantai_2' && !bought && !lockedByPre && !canBuy;
         return `
           <div class="phone-shop-card ${bought ? 'installed' : ''}${isReqUpg ? ' shop-requested' : ''}">
             <span class="phone-renov-tag tag-${cat}">${upgBadgeLabel(cat)}</span>
@@ -1627,6 +1628,7 @@ export class JuraganPhoneUI {
             <button class="phone-shop-btn ${bought ? 'done' : canBuy ? 'buy' : 'locked'}" data-shop-upg="${upg.id}" ${canBuy ? '' : 'disabled'}>
               ${btnText}
             </button>
+            ${showLoanHint ? `<button type="button" class="phone-shop-btn" data-open-bank-loan="1" style="margin-top:4px;background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd;font-size:10.5px;">🏦 Uang kurang? Pinjam di Bank</button>` : ''}
           </div>
         `;
       }).join('');
@@ -2031,6 +2033,13 @@ export class JuraganPhoneUI {
     if (bankTabBtn) {
       click();
       this.bankTab = bankTabBtn.dataset.bankTab as 'ringkasan' | 'pinjaman' | 'mutasi';
+      this.render();
+      return;
+    }
+    if (pick('[data-open-bank-loan]')) {
+      click();
+      this.activeTab = 'bank';
+      this.bankTab = 'pinjaman';
       this.render();
       return;
     }
