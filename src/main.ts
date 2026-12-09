@@ -749,7 +749,7 @@ class JuraganKosGame {
       powerPreference: this.isMobileDevice ? 'low-power' : 'high-performance',
     });
     const calcPixelRatio = (w: number, h: number) => {
-      if (!this.isMobileDevice) return Math.min(window.devicePixelRatio, 2.0);
+      if (!this.isMobileDevice) return Math.min(window.devicePixelRatio, 1.5);
       // Crisp, anti-aliased graphics on iOS & Android (never pixelated) with lower GPU thermal load
       const isLargeTablet = w * h >= 700_000;
       return Math.min(window.devicePixelRatio, isLargeTablet ? 1.25 : 1.35);

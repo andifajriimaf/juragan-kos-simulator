@@ -425,6 +425,8 @@ export class KosWorld {
   private lastShadowSunX = -999;
   private lastShadowSunY = -999;
   private animFrameCounter = 0;
+  private dynamicColliderPool: AABB[] = [];
+  private lastWalkerRotateAt = 0;
   private cloudInstanced: THREE.InstancedMesh | null = null;
   private cloudData: { x: number; y: number; z: number; scale: number; puffs: [number, number, number, number][] }[] = [];
   private cloudTmpObj = new THREE.Object3D();
@@ -8704,6 +8706,10 @@ export class KosWorld {
 
   private rotateStreetWalker(w: (typeof this.streetWalkers)[number], spawnX: number) {
     if (w.swapping || this.talkingStreetNpcId === w.id) return;
+    // Throttle SkinnedMesh cloning to at most once every 35s to prevent periodic GC/skeleton-clone micro-stutters!
+    const nowMs = performance.now();
+    if (nowMs - this.lastWalkerRotateAt < 35_000) return;
+    this.lastWalkerRotateAt = nowMs;
     const activePoolIdxs = new Set(this.streetWalkers.map((item) => item.poolIdx));
     let nextIdx = -1;
     for (let step = 0; step < this.streetWalkerPool.length; step++) {
@@ -8779,28 +8785,38 @@ export class KosWorld {
     for (let i = 0; i < this.colliders.length; i++) {
       out.push(this.colliders[i]);
     }
+    let poolIdx = 0;
+    const allocBox = (minX: number, maxX: number, minZ: number, maxZ: number, floor: 1 | 2) => {
+      let box = this.dynamicColliderPool[poolIdx];
+      if (!box) {
+        box = { minX, maxX, minZ, maxZ, floor };
+        this.dynamicColliderPool[poolIdx] = box;
+      } else {
+        box.minX = minX;
+        box.maxX = maxX;
+        box.minZ = minZ;
+        box.maxZ = maxZ;
+        box.floor = floor;
+      }
+      poolIdx++;
+      out.push(box);
+    };
     for (let i = 0; i < this.trafficVehicles.length; i++) {
       const v = this.trafficVehicles[i];
       if (!v.group.visible) continue;
-      out.push({
-        minX: v.group.position.x - v.halfLen,
-        maxX: v.group.position.x + v.halfLen,
-        minZ: v.laneZ - v.halfWidth,
-        maxZ: v.laneZ + v.halfWidth,
-        floor: 1,
-      });
+      allocBox(
+        v.group.position.x - v.halfLen,
+        v.group.position.x + v.halfLen,
+        v.laneZ - v.halfWidth,
+        v.laneZ + v.halfWidth,
+        1
+      );
     }
     const pushChar = (pos: THREE.Vector3, visible = true) => {
       if (!visible) return;
       const inDoorway = pos.z > -4.05 && pos.z < -2.85;
       const half = inDoorway ? 0.16 : 0.28;
-      out.push({
-        minX: pos.x - half,
-        maxX: pos.x + half,
-        minZ: pos.z - half,
-        maxZ: pos.z + half,
-        floor: pos.y > 1.8 ? 2 : 1,
-      });
+      allocBox(pos.x - half, pos.x + half, pos.z - half, pos.z + half, pos.y > 1.8 ? 2 : 1);
     };
     for (let i = 0; i < this.rooms.length; i++) {
       const rv = this.rooms[i];
@@ -11045,7 +11061,8 @@ export class KosWorld {
         }
       }
     }
-    if (raining !== this.isRaining) {
+    const rainChanged = raining !== this.isRaining;
+    if (rainChanged) {
       this.isRaining = raining;
       this.rainGroup.visible = raining;
       for (const w of this.streetWalkers) {
@@ -11058,40 +11075,42 @@ export class KosWorld {
         dep.rig?.setUmbrella(raining, 0x0ea5e9);
       }
     }
-    // Keep ALL outdoor NPCs & Juragan holding umbrellas ONLY when outdoors (auto-fold under ANY roof/genteng/teras/laundry/warung!)
-    this.prospectiveRig?.setUmbrella(
-      raining && !this.isUnderRoof(this.prospectiveRig.group.position.x, this.prospectiveRig.group.position.y, this.prospectiveRig.group.position.z, state),
-      0xec4899
-    );
-    this.departingProspective?.rig.setUmbrella(raining, 0xec4899);
-    if (this.movingInTenant) {
-      const mp = this.movingInTenant.rig.group.position;
-      this.movingInTenant.rig.setUmbrella(raining && !this.isUnderRoof(mp.x, mp.y, mp.z, state), 0xec4899);
+    // Only evaluate per-NPC roof/umbrella checks when raining or on rain transition (skips 30+ checks/frame in clear weather!)
+    if (raining || rainChanged) {
+      this.prospectiveRig?.setUmbrella(
+        raining && !this.isUnderRoof(this.prospectiveRig.group.position.x, this.prospectiveRig.group.position.y, this.prospectiveRig.group.position.z, state),
+        0xec4899
+      );
+      this.departingProspective?.rig.setUmbrella(raining, 0xec4899);
+      if (this.movingInTenant) {
+        const mp = this.movingInTenant.rig.group.position;
+        this.movingInTenant.rig.setUmbrella(raining && !this.isUnderRoof(mp.x, mp.y, mp.z, state), 0xec4899);
+      }
+      for (const vis of this.laundryCustomerVisuals.values()) {
+        const p = vis.root.position;
+        vis.rig?.setUmbrella(raining && !this.isUnderRoof(p.x, p.y, p.z, state), 0x0ea5e9);
+      }
+      for (const vis of this.warungCustomerVisuals.values()) {
+        const p = vis.root.position;
+        vis.rig?.setUmbrella(raining && !this.isUnderRoof(p.x, p.y, p.z, state), 0xf97316);
+      }
+      for (const dep of this.departingWarungCustomers) dep.rig?.setUmbrella(raining, 0xf97316);
+      this.ojolRig?.setUmbrella(false);
+      this.ojolRig?.setRaincoat?.(raining, 0x16a34a);
+      this.departingOjol?.rig.setUmbrella(false);
+      this.departingOjol?.rig.setRaincoat?.(raining, 0x16a34a);
+      this.nightGuestRig?.setUmbrella(
+        raining && !this.isUnderRoof(this.nightGuestRig.group.position.x, this.nightGuestRig.group.position.y, this.nightGuestRig.group.position.z, state),
+        0x334155
+      );
+      this.departingNightGuest?.rig.setUmbrella(raining, 0x334155);
+      if (this.playerRig) {
+        const playerOutdoors = !this.isUnderRoof(playerPos.x, playerPos.y, playerPos.z, state);
+        const playerUmbColor = state.player.gender === 'female' ? 0xe11d48 : 0x0f766e;
+        this.playerRig.setUmbrella(raining && playerOutdoors, playerUmbColor);
+      }
     }
-    for (const vis of this.laundryCustomerVisuals.values()) {
-      const p = vis.root.position;
-      vis.rig?.setUmbrella(raining && !this.isUnderRoof(p.x, p.y, p.z, state), 0x0ea5e9);
-    }
-    for (const vis of this.warungCustomerVisuals.values()) {
-      const p = vis.root.position;
-      vis.rig?.setUmbrella(raining && !this.isUnderRoof(p.x, p.y, p.z, state), 0xf97316);
-    }
-    for (const dep of this.departingWarungCustomers) dep.rig?.setUmbrella(raining, 0xf97316);
-    this.ojolRig?.setUmbrella(false);
-    this.ojolRig?.setRaincoat?.(raining, 0x16a34a);
-    this.departingOjol?.rig.setUmbrella(false);
-    this.departingOjol?.rig.setRaincoat?.(raining, 0x16a34a);
-    this.nightGuestRig?.setUmbrella(
-      raining && !this.isUnderRoof(this.nightGuestRig.group.position.x, this.nightGuestRig.group.position.y, this.nightGuestRig.group.position.z, state),
-      0x334155
-    );
-    this.departingNightGuest?.rig.setUmbrella(raining, 0x334155);
     this.updateConstructionAnimation(dt);
-    if (this.playerRig) {
-      const playerOutdoors = !this.isUnderRoof(playerPos.x, playerPos.y, playerPos.z, state);
-      const playerUmbColor = state.player.gender === 'female' ? 0xe11d48 : 0x0f766e;
-      this.playerRig.setUmbrella(raining && playerOutdoors, playerUmbColor);
-    }
     if (raining && this.rainGeo && this.rainVelocities) {
       const heavyRain = state.activeSeasonEvent?.kind === 'hujan_ekstrem';
       this.rainGeo.setDrawRange(0, heavyRain ? this.rainMaxVerts : Math.floor(this.rainMaxVerts * 0.62));
