@@ -96,8 +96,8 @@ export class PlayerControls {
     let clampedX = Math.max(-21.8, Math.min(34.8, x));
     let clampedZ = Math.max(-12.35, Math.min(21.2, z));
     const yardMaxX = this.lastHasBlockB ? 21.0 : 7.35;
-    if ((clampedX < -7.55 || clampedX > yardMaxX) && clampedZ < 5.55) {
-      clampedZ = 5.55;
+    if ((clampedX < -7.55 || clampedX > yardMaxX) && clampedZ < 6.35) {
+      clampedZ = 6.35;
     }
     this.walkTarget = new THREE.Vector3(clampedX, 0, clampedZ);
   }
@@ -729,8 +729,8 @@ export class PlayerControls {
         this.playerPos.x = Math.max(-21.8, Math.min(34.8, this.playerPos.x));
         this.playerPos.z = Math.max(-12.35, Math.min(21.2, this.playerPos.z));
         const yardMaxX = this.lastHasBlockB ? 21.0 : 7.35;
-        if ((this.playerPos.x < -7.55 || this.playerPos.x > yardMaxX) && this.playerPos.z < 5.55) {
-          this.playerPos.z = 5.55;
+        if ((this.playerPos.x < -7.55 || this.playerPos.x > yardMaxX) && this.playerPos.z < 6.35) {
+          this.playerPos.z = 6.35;
         }
 
         // Strict Lantai 2 floor-footprint guard so player can NEVER walk onto thin air / float!

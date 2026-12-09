@@ -1664,8 +1664,8 @@ export class KosWorld {
     const futureLotSignMat = new THREE.MeshStandardMaterial({ map: futureSaleSignTex, roughness: 0.55 });
     const futureLotBackMat = this.mat(0x64748b, 0.78);
     for (const lot of [
-      { cx: -14.8, cz: -1.6, w: 10.6, d: 13.4, signX: -14.8, signZ: 4.55, rotY: 0.12 },
-      { cx: 28.4, cz: -1.6, w: 10.6, d: 13.4, signX: 28.4, signZ: 4.55, rotY: -0.12 },
+      { cx: -14.8, cz: -1.14, w: 10.6, d: 14.32, signX: -14.8, signZ: 5.15, rotY: 0.12 },
+      { cx: 28.4, cz: -1.14, w: 10.6, d: 14.32, signX: 28.4, signZ: 5.15, rotY: -0.12 },
     ]) {
       const lotGroup = new THREE.Group();
       const minX = lot.cx - lot.w / 2;
@@ -2963,9 +2963,9 @@ export class KosWorld {
     const lotRailMat = this.mat(0xa16207, 0.8);
     // Perimeter wooden post-and-rail fence matching the left & right expansion lots (disappears when Blok B is built)
     const lotCx = 15.2;
-    const lotCz = -1.6;
+    const lotCz = -1.14;
     const lotW = 13.6;
-    const lotD = 13.4;
+    const lotD = 14.32;
     const lotMinX = lotCx - lotW / 2;
     const lotMaxX = lotCx + lotW / 2;
     const lotMinZ = lotCz - lotD / 2;
@@ -2984,7 +2984,7 @@ export class KosWorld {
       this.addBox(0.14, 1.05, 0.14, lotMaxX, 0.52, pz, postMat, this.adjacentLotSign, false, false);
     }
     const saleSignPivot = new THREE.Group();
-    saleSignPivot.position.set(15.2, 0, 4.35);
+    saleSignPivot.position.set(15.2, 0, 5.15);
     saleSignPivot.rotation.y = 0;
     this.addBox(0.14, 1.9, 0.14, -1.0, 0.95, -0.09, postMat, saleSignPivot);
     this.addBox(0.14, 1.9, 0.14, 1.0, 0.95, -0.09, postMat, saleSignPivot);
