@@ -613,3 +613,22 @@ staf tidak pernah menghalangi deploy. Sekarang CI menjalankannya di setiap push 
 Sisa yang masih terbuka: #2 (sisa `main.ts` 11.855 & `KosWorld.ts` 12.080), #20 (skala teks `!important`),
 #26 (`@types/node` — perlu `npm install`). Catatan: kegagalan CI `7953cf8` sudah diperbaiki di `1ec31ca`
 (import `.ts` untuk modul yang dijalankan Node).
+
+
+---
+
+## 18. Dikerjakan putaran 15 — penjaga ID DOM diperluas, satu listener mati dibuang (#27)
+
+`tests/domIds.test.ts` sekarang memeriksa **semua** `document.getElementById('...')` statis di `src/`
+(bukan hanya yang memakai `!`), dan mengenali tiga cara elemen dibuat: markup `id="..."`, `el.id = '...'`,
+dan `setAttribute('id', ...)`.
+
+CI langsung menemukan satu bug nyata:
+
+| Temuan | Detail |
+| --- | --- |
+| `btn-shop` | `main.ts` memasang listener `getElementById('btn-shop')` untuk tombol yang **tidak pernah ada** di `index.html` maupun template — sisa dari topbar lama. Sudah dihapus (5 baris). |
+| `btn-exit-photo-mode`, `hud-build-progress`, `hud-tour-backdrop` | Bukan bug: ketiganya dibuat lewat `element.id = '...'`, dan test sekarang mengenali pola itu (sebelumnya hanya `id="..."`). |
+
+Test ini sekarang menutup kelas bug yang paling sering muncul di laporan: tombol/joystick yang diam-diam
+tidak terpasang karena `id` berubah, tanpa error apa pun.

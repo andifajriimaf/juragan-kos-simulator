@@ -1975,12 +1975,6 @@ class JuraganKosGame {
       this.toast(mode === 'isometric' ? 'Kamera: Diorama Isometrik' : 'Kamera: Third-Person Dekat');
     });
 
-    document.getElementById('btn-shop')?.addEventListener('click', () => {
-      if (this.pakRtIntroLocked) return;
-      sfx.playClick();
-      this.openPhone('shop');
-    });
-
     document.getElementById('btn-rooms')!.addEventListener('click', () => {
       if (this.pakRtIntroLocked) return;
       sfx.playClick();

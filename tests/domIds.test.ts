@@ -20,7 +20,10 @@ test('semua document.getElementById(...) di src/ ada di index.html atau template
   const htmlIds = new Set<string>();
   const requiredIds = new Set<string>();
   for (const text of texts) {
+    // ID bisa dibuat lewat markup, `el.id = '...'`, atau `setAttribute('id', ...)`.
     for (const m of text.matchAll(/\bid=["']([^"']+)["']/g)) htmlIds.add(m[1]);
+    for (const m of text.matchAll(/\.id\s*=\s*['"]([^'"]+)['"]/g)) htmlIds.add(m[1]);
+    for (const m of text.matchAll(/setAttribute\(\s*['"]id['"]\s*,\s*['"]([^'"]+)['"]\s*\)/g)) htmlIds.add(m[1]);
     // Semua lookup id statis (dengan atau tanpa `!`). Yang tanpa `!` gagal diam-diam
     // (mis. joystick/tombol HP tidak terpasang) jadi justru lebih berbahaya.
     for (const m of text.matchAll(/document\.getElementById\(\s*['"]([^'"]+)['"]\s*\)/g)) {
