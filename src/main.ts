@@ -4097,7 +4097,7 @@ class JuraganKosGame {
               ${installed ? `<span class="pill-tag ok">Terpasang di K.${activeRoom.id}</span>` : stock > 0 ? `<span class="pill-tag ok">Stok: ${stock}</span>` : ''}
             </h3>
             <p>${item.description}</p>
-            <div class="card-meta">+${formatRupiah(item.rentBonus * 3)}/10 hari &bull; +${item.ratingBonus.toFixed(2)} Rating</div>
+            <div class="card-meta">+${formatRupiah(item.rentBonus * 4)}/10 hari &bull; +${item.ratingBonus.toFixed(2)} Rating</div>
           </div>
           <div class="card-actions">${actionBtn}</div>
         </div>

@@ -1505,7 +1505,7 @@ export class JuraganPhoneUI {
                   <span class="phone-shop-card-ico" aria-hidden="true">${furnIcons[item.id] || '📦'}</span>
                   <div class="phone-shop-row-info">
                     <div class="phone-shop-card-name">${item.name}</div>
-                    <span class="phone-shop-card-meta">+${formatRp(item.rentBonus * 4)}/bln</span>
+                    <span class="phone-shop-card-meta">+${formatRp(item.rentBonus * 4)}/10 hari</span>
                   </div>
                   ${btnHtml}
                 </div>
