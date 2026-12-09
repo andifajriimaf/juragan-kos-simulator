@@ -3156,14 +3156,45 @@ class JuraganKosGame {
       case 'yard_chore': {
         const chores = this.ensureDailyChores();
         const isMorning = this.state.timeOfDay < 14;
-        if (isMorning && chores.sweptMorning) {
+        const activeYardTrash = this.state.trashSpots.filter((s) => s.active && s.roomIndex === null);
+        const routineDone = isMorning ? chores.sweptMorning : chores.wateredAfternoon;
+        if (routineDone && activeYardTrash.length === 0) {
           sfx.playClick();
-          this.toast('Halaman pagi sudah disapu bersih! Nanti sore (≥14.00) bisa siram tanaman.');
+          this.toast(
+            isMorning
+              ? 'Halaman pagi sudah disapu bersih! Nanti sore (≥14.00) bisa siram tanaman.'
+              : 'Tanaman & teras sore sudah rapi! Besok pagi bisa sapu halaman lagi.'
+          );
           break;
         }
-        if (!isMorning && chores.wateredAfternoon) {
-          sfx.playClick();
-          this.toast('Tanaman & teras sore sudah rapi! Besok pagi bisa sapu halaman lagi.');
+        if (routineDone && activeYardTrash.length > 0) {
+          const trashPay = activeYardTrash.length * 15_000;
+          this.openQuickRepairMinigame(
+            `🧹 Sapu ${activeYardTrash.length} Sampah Halaman`,
+            `Ketuk 3× untuk menyapu bersih ${activeYardTrash.length} tumpukan sampah di halaman (+${formatRupiah(trashPay)})!`,
+            () => {
+              let cleared = 0;
+              for (const s of this.state.trashSpots) {
+                if (s.active && s.roomIndex === null) {
+                  s.active = false;
+                  cleared++;
+                }
+              }
+              if (cleared > 0) {
+                const pay = cleared * 15_000;
+                this.state.money += pay;
+                this.state.totalEarned += pay;
+                this.logBankTx(`Sapu ${cleared} Sampah Halaman`, pay, 'lainnya');
+                this.clampRating(0.05 * cleared, 'cleanliness');
+                sfx.playSweep();
+                this.world.playPlayerGesture('repair', 1.0);
+                this.world.setPlayerHandProp('broom', 1.8);
+                this.world.spawnPlayerFeedback('sparkle');
+                this.toast(`Semua ${cleared} sampah halaman disapu bersih! +${formatRupiah(pay)}.`);
+                this.syncAndSave();
+              }
+            }
+          );
           break;
         }
         const chorePay = this.scaleRewardByLevel(2_500);
@@ -3171,13 +3202,21 @@ class JuraganKosGame {
         this.openQuickRepairMinigame(
           isMorning ? '🧹 Sapu Halaman Pagi' : '🌿 Siram Tanaman & Rapikan Teras',
           isMorning
-            ? `Ketuk 3× untuk menyapu daun & debu di halaman pagi (+${formatRupiah(chorePay)} & +0,08★ Rating)!`
-            : `Ketuk 3× untuk menyiram tanaman & merapikan teras sore (+${formatRupiah(chorePay)} & +0,08★ Rating)!`,
+            ? `Ketuk 3× untuk menyapu daun, debu & sampah di halaman pagi (+${formatRupiah(chorePay)} & +0,08★ Rating)!`
+            : `Ketuk 3× untuk menyiram tanaman, merapikan teras & bersihkan sampah halaman (+${formatRupiah(chorePay)} & +0,08★ Rating)!`,
           () => {
             if (isMorning) chores.sweptMorning = true;
             else chores.wateredAfternoon = true;
+            let clearedYard = 0;
+            for (const s of this.state.trashSpots) {
+              if (s.active && s.roomIndex === null) {
+                s.active = false;
+                clearedYard++;
+              }
+            }
             const luckyCoin = isMorning && Math.random() < 0.3;
-            const reward = chorePay + (luckyCoin ? coinPay : 0);
+            const trashBonus = clearedYard * 15_000;
+            const reward = chorePay + (luckyCoin ? coinPay : 0) + trashBonus;
             this.state.money += reward;
             this.state.totalEarned += reward;
             this.logBankTx(
@@ -3189,7 +3228,7 @@ class JuraganKosGame {
               reward,
               'lainnya'
             );
-            this.clampRating(0.08, 'cleanliness');
+            this.clampRating(0.08 + clearedYard * 0.04, 'cleanliness');
             if (luckyCoin) {
               this.toast(`Rezeki pagi! Ketemu uang koin di halaman (+${formatRupiah(coinPay)} ekstra)!`);
             }
@@ -3201,10 +3240,11 @@ class JuraganKosGame {
             this.world.playPlayerGesture('repair', 1.0);
             this.world.setPlayerHandProp(isMorning ? 'broom' : 'watering', 1.8);
             this.world.spawnPlayerFeedback('sparkle');
+            const trashNote = clearedYard > 0 ? ` (${clearedYard} sampah halaman ikut bersih!)` : '';
             this.toast(
               isMorning
-                ? `Halaman kinclong! +${formatRupiah(chorePay)}, +0,08★ Rating & semua penghuni makin betah!`
-                : `Tanaman segar & teras rapi! +${formatRupiah(chorePay)}, +0,08★ Rating & kepuasan penghuni naik!`
+                ? `Halaman kinclong!${trashNote} +${formatRupiah(reward)}, +0,08★ Rating & semua penghuni makin betah!`
+                : `Tanaman segar & teras rapi!${trashNote} +${formatRupiah(reward)}, +0,08★ Rating & kepuasan penghuni naik!`
             );
             this.syncAndSave();
           }
