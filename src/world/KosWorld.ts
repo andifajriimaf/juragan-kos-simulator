@@ -3051,12 +3051,10 @@ export class KosWorld {
     for (const dlx of [-4.6, -2.8, -0.9, 0.9, 2.8, 4.6]) {
       this.addBox(0.18, 0.03, 0.18, bx + dlx, floor2Y + 3.0, -1.65, modLedWarm, this.blockBSecondFloorGroup, false, false);
     }
-    // Connecting skybridge walkway between Blok A Lt.2 (x=6.0) & Blok B Lt.2 (x=8.5)
+    // Connecting skybridge walkway between Blok A Lt.2 (x=6.0) & Blok B Lt.2 (x=8.5) — back side opens cleanly into the Glass Elevator!
     this.addBox(2.9, 0.2, 2.0, 7.25, floor2Y + 0.08, -2.15, modSlateMat, this.blockBSecondFloorGroup);
     this.addBox(2.9, 0.07, 0.07, 7.25, floor2Y + 1.0, -1.22, modSlateMat, this.blockBSecondFloorGroup);
-    this.addBox(2.9, 0.07, 0.07, 7.25, floor2Y + 1.0, -3.08, modSlateMat, this.blockBSecondFloorGroup);
     this.addBox(2.85, 0.84, 0.04, 7.25, floor2Y + 0.54, -1.22, modGlassRail, this.blockBSecondFloorGroup, false, false);
-    this.addBox(2.85, 0.84, 0.04, 7.25, floor2Y + 0.54, -3.08, modGlassRail, this.blockBSecondFloorGroup, false, false);
     // Side, rear, & divider walls for Blok B Lantai 2 (extended VIP depth!)
     this.addBox(0.22, 3.2, 9.25, bx - 6.0, floor2Y + 1.68, -8.08, wallCream, this.blockBSecondFloorGroup);
     this.addBox(0.22, 3.2, 9.25, bx + 6.0, floor2Y + 1.68, -8.08, wallCream, this.blockBSecondFloorGroup);
@@ -6732,6 +6730,9 @@ export class KosWorld {
     const g = this.elevatorGroup;
     g.visible = false;
     g.position.set(7.25, 0, -4.05);
+    // Floor 1 tiled elevator lobby apron (covers grass cleanly between Blok A & Blok B porches)
+    const lobbyTileMat = this.mat(0xffffff, 0.3, makeWarmFloorTexture('#f5f2ec', '#eae4da', '#d6cec2', 4, 4));
+    this.addBox(2.95, 0.1, 3.45, 0, 0.05, 1.55, lobbyTileMat, g, false, true);
     const frameMat = this.mat(0x1e293b, 0.35);
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.28, metalness: 0.65 });
     const glassMat = new THREE.MeshStandardMaterial({
