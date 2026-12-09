@@ -3136,7 +3136,87 @@ class JuraganKosGame {
         }
         break;
       }
+      case 'adjacent_lot_sale': {
+        if (this.state.upgrades.lahan_baru) break;
+        const upg = GLOBAL_UPGRADES.find((u) => u.id === 'lahan_baru');
+        if (!upg) break;
+        const canAfford = this.state.money >= upg.price;
+        sfx.playClick();
+        this.modalOpen = true;
+        this.controls.enabled = false;
+        this.dialogue.open({
+          speakerName: 'Papan Tanah Dijual — Lahan Sebelah',
+          speakerRole: 'Ekspansi Kos Blok B',
+          text:
+            `Lahan strategis tepat di sebelah kanan kosmu! Harga ${formatRupiah(upg.price)}. ` +
+            `Langsung bangun Kos Blok B (+3 kamar VIP 301–303, +${upg.ratingBonus.toFixed(2)} Rating) dan membuka Usaha Sampingan Laundry/Warung serta Kolam Mewah.` +
+            (canAfford
+              ? `\n\nSaldo saat ini: ${formatRupiah(this.state.money)}. Siap beli lahan sekarang?`
+              : `\n\nSaldo saat ini ${formatRupiah(this.state.money)} (kurang ${formatRupiah(upg.price - this.state.money)}). Kamu bisa menabung dulu atau cek pinjaman di m-Banking.`),
+          choices: [
+            ...(canAfford
+              ? [
+                  {
+                    label: `Beli Lahan & Bangun Blok B (${formatRupiah(upg.price)})`,
+                    tone: 'primary' as const,
+                    onSelect: () => {
+                      this.dialogue.close();
+                      this.modalOpen = false;
+                      this.controls.enabled = true;
+                      if (this.state.upgrades.lahan_baru || this.state.money < upg.price) return;
+                      this.state.money -= upg.price;
+                      this.state.upgrades.lahan_baru = true;
+                      this.clampRating(upg.ratingBonus);
+                      this.logBankTx(`Renovasi: ${upg.name}`, -upg.price, 'belanja');
+                      if (!this.state.rooms.some((r) => r.id === 301)) {
+                        this.state.rooms.push(
+                          createRoom(301, 1, 'B', false, false),
+                          createRoom(302, 1, 'B', false, false),
+                          createRoom(303, 1, 'B', false, false)
+                        );
+                      }
+                      this.ensureRoomsAligned();
+                      this.syncAndSave();
+                      this.triggerExpansionConstruction('lahan_baru', upg.name);
+                    },
+                  },
+                ]
+              : [
+                  {
+                    label: 'Buka m-Banking → Pinjaman',
+                    tone: 'primary' as const,
+                    onSelect: () => {
+                      this.dialogue.close();
+                      this.modalOpen = false;
+                      this.controls.enabled = true;
+                      this.openPhone('bank');
+                    },
+                  },
+                ]),
+            {
+              label: 'Nanti Dulu',
+              tone: 'default' as const,
+              onSelect: () => {
+                this.dialogue.close();
+                this.modalOpen = false;
+                this.controls.enabled = true;
+              },
+            },
+          ],
+          onClose: () => {
+            this.modalOpen = false;
+            this.controls.enabled = true;
+          },
+        });
+        break;
+      }
       case 'banner_kos': {
+        const bannerUnlocked = this.state.tenantsServed > 0 || this.state.rooms.some((r) => r.tenant !== null);
+        if (!bannerUnlocked) {
+          sfx.playClick();
+          this.toast('Terima penghuni kos pertama dulu, baru misi pasang plang "TERIMA KOS" terbuka!');
+          break;
+        }
         if (!this.state.rooms.some((r) => !r.tenant && roomHasBed(r))) {
           sfx.playClick();
           this.toast('Semua kamar yang siap huni sudah penuh! Spanduk "TERIMA KOS" baru perlu dipasang saat ada kamar kosong berkasur.');
@@ -10286,13 +10366,15 @@ class JuraganKosGame {
     this.elPauseSaveNote.textContent = info.saveNote;
     document.getElementById('btn-pause-exit-test')?.classList.toggle('hidden', !info.showExitTest);
     this.elPauseOverlay.classList.remove('hidden');
-    sfx.setDucking(true);
+    sfx.setDucking(false);
+    sfx.setGamePaused(true);
   }
 
   private closePauseMenu() {
     this.elPauseOverlay.classList.add('hidden');
     this.modalOpen = false;
     this.controls.enabled = true;
+    sfx.setGamePaused(false);
     sfx.setDucking(false);
   }
 
@@ -10302,6 +10384,7 @@ class JuraganKosGame {
     this.titleBootFramesLeft = 1;
     this.modalOpen = false;
     this.controls.enabled = false;
+    sfx.setGamePaused(false);
     sfx.setDucking(true);
     this.hasExistingSave = true;
     document.body.classList.add('on-title-screen');
@@ -10960,7 +11043,8 @@ class JuraganKosGame {
     // Proximity interactable check around the Juragan character (works great in Isometric & Third-Person!)
     // Also override low-priority raycast hits (bench vs uninstalled banner, healthy light switch vs room door,
     // or a far object when standing right in front of a room door!)
-    if (found && found.kind === 'garden_bench' && !this.state.bannerInstalled) {
+    const bannerUnlocked = this.state.tenantsServed > 0 || this.state.rooms.some((r) => r.tenant !== null);
+    if (found && found.kind === 'garden_bench' && bannerUnlocked && !this.state.bannerInstalled) {
       found = null;
     } else if (found && found.kind === 'lamp') {
       const rIdx = found.roomIndex ?? -1;
@@ -11072,7 +11156,9 @@ class JuraganKosGame {
       if (info.id === 'elevator_f1' && onFloor2) return true;
       if (info.id === 'elevator_f2' && !onFloor2) return true;
     }
-    if (info.kind === 'banner_kos' && (this.state.bannerInstalled || !this.state.rooms.some((r) => !r.tenant && roomHasBed(r)))) return true;
+    const bannerUnlocked = this.state.tenantsServed > 0 || this.state.rooms.some((r) => r.tenant !== null);
+    if (info.kind === 'banner_kos' && (!bannerUnlocked || this.state.bannerInstalled || !this.state.rooms.some((r) => !r.tenant && roomHasBed(r)))) return true;
+    if (info.kind === 'adjacent_lot_sale' && Boolean(this.state.upgrades.lahan_baru)) return true;
     if (info.kind === 'placed_plant' && this.carriedPlantKind) return true;
     // When Juragan is inside a room (behind the front wall z < -3.75), never let exterior objects
     // (sapu halaman, bangku, galon, warga luar, dll.) steal focus through the wall instead of the room door!

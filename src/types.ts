@@ -559,6 +559,7 @@ export interface InteractableInfo {
     | 'rival_somad'
     | 'street_npc'
     | 'banner_kos'
+    | 'adjacent_lot_sale'
     | 'dispenser_galon'
     | 'yard_chore';
   label: string;

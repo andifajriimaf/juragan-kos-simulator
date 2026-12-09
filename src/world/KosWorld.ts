@@ -579,6 +579,7 @@ export class KosWorld {
     this.playerRoot.position.set(0, 0, 2.8);
     this.playerRoot.rotation.y = Math.PI;
     this.scene.add(this.playerRoot);
+    this.ensurePlayerHandProps();
 
     this.buildEnvironment();
     this.buildKosBuilding();
@@ -953,41 +954,44 @@ export class KosWorld {
     }
   }
 
+  private ensurePlayerHandProps() {
+    if (this.playerHandPropGroup) return;
+    const root = new THREE.Group();
+    root.position.set(0.26, 0.86, 0.28);
+
+    // Clean recognizable wooden-handle flat-bristle broom (angled cleanly forward & down to the ground)
+    const broom = new THREE.Group();
+    broom.rotation.x = 0.55;
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.12, 6), this.mat(0x92400e, 0.85));
+    stick.position.set(0, -0.18, 0);
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.055), this.mat(0x1e293b, 0.7));
+    collar.position.set(0, -0.72, 0);
+    const bristles = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.05), this.mat(0xb45309, 0.95));
+    bristles.position.set(0, -0.82, 0);
+    broom.add(stick, collar, bristles);
+
+    const watering = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.22, 8), this.mat(0x16a34a, 0.45));
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.26, 6), this.mat(0x15803d, 0.45));
+    spout.position.set(0, 0.04, 0.16);
+    spout.rotation.x = 1.05;
+    watering.add(body, spout);
+
+    const coffee = new THREE.Group();
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.048, 0.12, 8), this.mat(0xf8fafc, 0.3));
+    const brew = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.015, 8), this.mat(0x451a03, 0.2));
+    brew.position.y = 0.055;
+    coffee.add(mug, brew);
+
+    root.add(broom, watering, coffee);
+    root.visible = false;
+    this.playerRoot.add(root);
+    this.playerHandPropGroup = root;
+    this.playerHandPropMeshes = { broom, watering, coffee };
+  }
+
   public setPlayerHandProp(kind: 'broom' | 'watering' | 'coffee' | null, duration = 1.6) {
-    if (!this.playerHandPropGroup) {
-      const root = new THREE.Group();
-      root.position.set(0.26, 0.86, 0.28);
-
-      // Clean recognizable wooden-handle flat-bristle broom (angled cleanly forward & down to the ground)
-      const broom = new THREE.Group();
-      broom.rotation.x = 0.55;
-      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.12, 6), this.mat(0x92400e, 0.85));
-      stick.position.set(0, -0.18, 0);
-      const collar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.055), this.mat(0x1e293b, 0.7));
-      collar.position.set(0, -0.72, 0);
-      const bristles = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.05), this.mat(0xb45309, 0.95));
-      bristles.position.set(0, -0.82, 0);
-      broom.add(stick, collar, bristles);
-
-      const watering = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.22, 8), this.mat(0x16a34a, 0.45));
-      const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.26, 6), this.mat(0x15803d, 0.45));
-      spout.position.set(0, 0.04, 0.16);
-      spout.rotation.x = 1.05;
-      watering.add(body, spout);
-
-      const coffee = new THREE.Group();
-      const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.048, 0.12, 8), this.mat(0xf8fafc, 0.3));
-      const brew = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.015, 8), this.mat(0x451a03, 0.2));
-      brew.position.y = 0.055;
-      coffee.add(mug, brew);
-
-      root.add(broom, watering, coffee);
-      root.visible = false;
-      this.playerRoot.add(root);
-      this.playerHandPropGroup = root;
-      this.playerHandPropMeshes = { broom, watering, coffee };
-    }
+    this.ensurePlayerHandProps();
     this.playerHandPropKind = kind;
     this.playerHandPropTimer = kind ? duration : 0;
     if (this.playerHandPropGroup && this.playerHandPropMeshes) {
@@ -1262,6 +1266,10 @@ export class KosWorld {
   private feedbackCashGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.022, 8);
   private feedbackDustGeo = new THREE.SphereGeometry(0.065, 6, 5);
   private feedbackSparkGeo = new THREE.OctahedronGeometry(0.06, 0);
+  private feedbackMatPool: THREE.MeshBasicMaterial[] = Array.from(
+    { length: 12 },
+    () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 })
+  );
 
   public spawnFeedbackBurst(pos: THREE.Vector3, kind: FeedbackBurstKind) {
     const palette: Record<FeedbackBurstKind, number[]> = {
@@ -1280,11 +1288,15 @@ export class KosWorld {
           ? this.feedbackDustGeo
           : this.feedbackSparkGeo;
     for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: colors[i % colors.length],
-        transparent: true,
-        opacity: 0.95,
-      });
+      const mat =
+        this.feedbackMatPool.pop() ??
+        new THREE.MeshBasicMaterial({
+          color: colors[i % colors.length],
+          transparent: true,
+          opacity: 0.95,
+        });
+      mat.color.setHex(colors[i % colors.length]);
+      mat.opacity = 0.95;
       const mesh = new THREE.Mesh(geo, mat);
       const ang = (i / count) * Math.PI * 2 + Math.random() * 0.4;
       const spd = 0.65 + Math.random() * 0.85;
@@ -1480,7 +1492,7 @@ export class KosWorld {
       metalness: 0.03,
     });
     const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(100, 8.6),
+      new THREE.PlaneGeometry(160, 8.6),
       this.roadMat
     );
     road.rotation.x = -Math.PI / 2;
@@ -1546,7 +1558,7 @@ export class KosWorld {
 
     // Road center line + Zebra Cross right in front of the kos gate!
     const stripeMat = this.mat(0xf5efe6, 0.85);
-    for (let x = -28; x <= 28; x += 4.5) {
+    for (let x = -60; x <= 60; x += 4.5) {
       if (Math.abs(x) < 3.5) continue;
       const stripe = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.2), stripeMat);
       stripe.rotation.x = -Math.PI / 2;
@@ -1562,13 +1574,13 @@ export class KosWorld {
     }
 
     // Wide warm sidewalk on Kos side (z = 6.08..7.72) AND extra-wide 3.5m sidewalk across the street (z = 14.72..18.22) — road stays a full 7m!
-    this.addBox(100, 0.12, 1.65, 0, 0.06, 6.9, this.mat(0xdfbfa5, 0.86), this.scene, false, true);
-    this.addBox(100, 0.12, 3.5, 0, 0.06, 16.47, this.mat(0xdfbfa5, 0.86), this.scene, false, true);
+    this.addBox(160, 0.12, 1.65, 0, 0.06, 6.9, this.mat(0xdfbfa5, 0.86), this.scene, false, true);
+    this.addBox(160, 0.12, 3.5, 0, 0.06, 16.47, this.mat(0xdfbfa5, 0.86), this.scene, false, true);
 
     // Iconic Indonesian Black-and-White painted curbs on BOTH sides of the road (Kanstin Hitam-Putih!)
     const curbBlack = this.mat(0x27272a, 0.8);
     const curbWhite = this.mat(0xf8fafc, 0.8);
-    for (let i = -24; i <= 24; i++) {
+    for (let i = -46; i <= 46; i++) {
       this.addBox(
         0.95,
         0.18,
@@ -2921,10 +2933,33 @@ export class KosWorld {
 
     // 4. ADJACENT LAND PLOT ("TANAH DIJUAL") -> Transforms into KOS BLOK B (Rooms 301–303)!
     this.adjacentLotSign.visible = true;
-    const postMat = this.mat(0x78350f, 0.85);
+    const postMat = this.mat(0x78350f, 0.82);
+    const lotRailMat = this.mat(0xa16207, 0.8);
+    // Perimeter wooden post-and-rail fence matching the left & right expansion lots (disappears when Blok B is built)
+    const lotCx = 15.2;
+    const lotCz = -1.6;
+    const lotW = 13.6;
+    const lotD = 13.4;
+    const lotMinX = lotCx - lotW / 2;
+    const lotMaxX = lotCx + lotW / 2;
+    const lotMinZ = lotCz - lotD / 2;
+    const lotMaxZ = lotCz + lotD / 2;
+    this.addBox(lotW, 0.08, 0.08, lotCx, 0.78, lotMaxZ, lotRailMat, this.adjacentLotSign, false, false);
+    this.addBox(lotW, 0.08, 0.08, lotCx, 0.42, lotMaxZ, lotRailMat, this.adjacentLotSign, false, false);
+    this.addBox(lotW, 0.08, 0.08, lotCx, 0.78, lotMinZ, lotRailMat, this.adjacentLotSign, false, false);
+    this.addBox(0.08, 0.08, lotD, lotMinX, 0.78, lotCz, lotRailMat, this.adjacentLotSign, false, false);
+    this.addBox(0.08, 0.08, lotD, lotMaxX, 0.78, lotCz, lotRailMat, this.adjacentLotSign, false, false);
+    for (let px = lotMinX; px <= lotMaxX + 0.01; px += lotW / 4) {
+      this.addBox(0.14, 1.05, 0.14, px, 0.52, lotMaxZ, postMat, this.adjacentLotSign, false, false);
+      this.addBox(0.14, 1.05, 0.14, px, 0.52, lotMinZ, postMat, this.adjacentLotSign, false, false);
+    }
+    for (let pz = lotMinZ + 3.35; pz < lotMaxZ - 0.5; pz += 3.35) {
+      this.addBox(0.14, 1.05, 0.14, lotMinX, 0.52, pz, postMat, this.adjacentLotSign, false, false);
+      this.addBox(0.14, 1.05, 0.14, lotMaxX, 0.52, pz, postMat, this.adjacentLotSign, false, false);
+    }
     const saleSignPivot = new THREE.Group();
-    saleSignPivot.position.set(12.3, 0, 1.5);
-    saleSignPivot.rotation.y = -0.25;
+    saleSignPivot.position.set(15.2, 0, 4.35);
+    saleSignPivot.rotation.y = 0;
     this.addBox(0.14, 1.9, 0.14, -1.0, 0.95, -0.09, postMat, saleSignPivot);
     this.addBox(0.14, 1.9, 0.14, 1.0, 0.95, -0.09, postMat, saleSignPivot);
     const saleTex = makeCanvasTexture(360, 180, (ctx, w, h) => {
@@ -2947,6 +2982,12 @@ export class KosWorld {
     );
     saleBoard.position.set(0, 1.65, 0);
     saleSignPivot.add(saleBoard);
+    tagInteractable(saleSignPivot, {
+      id: 'adjacent_lot_sale',
+      kind: 'adjacent_lot_sale',
+      label: 'Beli Lahan Baru — Kos Blok B (Klik Papan)',
+    });
+    this.interactables.push(saleSignPivot);
     this.adjacentLotSign.add(saleSignPivot);
     this.scene.add(this.adjacentLotSign);
 
@@ -4824,8 +4865,9 @@ export class KosWorld {
     this.kolamMewahGroup.visible = hasKolamMewah;
     if (this.oldGardenBench) this.oldGardenBench.visible = !hasKolamMewah;
     const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant && roomHasBed(r));
+    const bannerUnlocked = state.tenantsServed > 0 || state.rooms.some((r) => r.tenant !== null);
     if (this.gateBannerMesh) this.gateBannerMesh.visible = Boolean(state.bannerInstalled) && hasEmptyRoomForBanner;
-    if (this.gateBannerPlaceholder) this.gateBannerPlaceholder.visible = !state.bannerInstalled && hasEmptyRoomForBanner;
+    if (this.gateBannerPlaceholder) this.gateBannerPlaceholder.visible = bannerUnlocked && !state.bannerInstalled && hasEmptyRoomForBanner;
     this.kumuhDecalGroup.visible =
       !state.upgrades.fasad_mewah && (!state.exteriorPaint || state.exteriorPaint === 'default');
     this.syncCustomPlants(state.customPlants ?? []);
@@ -9344,6 +9386,8 @@ export class KosWorld {
         const brokenRoomIdx = state.rooms.findIndex((r) => r.lampBroken);
         const claimedChaps = state.story?.claimedChapters ?? [];
         const isEarlyTutorial = !claimedChaps.includes(1);
+        const bannerUnlocked = state.tenantsServed > 0 || state.rooms.some((r) => r.tenant !== null);
+        const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant && roomHasBed(r));
 
         if (state.ojolOrder?.active && state.ojolOrder.pickedUp && !state.ojolOrder.placedAtDoor) {
           const rv = this.rooms[state.ojolOrder.roomIndex];
@@ -9356,10 +9400,10 @@ export class KosWorld {
         } else if (isEarlyTutorial && brokenRoomIdx >= 0 && this.rooms[brokenRoomIdx]) {
           const rv = this.rooms[brokenRoomIdx];
           target = { x: rv.centerX + 0.72, y: rv.baseY + 2.35, z: -3.2 };
-        } else if (isEarlyTutorial && !state.bannerInstalled) {
-          target = { x: -3.6, y: 2.05, z: 5.75 };
         } else if (isEarlyTutorial && state.prospectiveTenant) {
           target = { x: 1.45, y: 2.45, z: 3.85 };
+        } else if (!claimedChaps.includes(2) && bannerUnlocked && !state.bannerInstalled && hasEmptyRoomForBanner) {
+          target = { x: -3.6, y: 2.05, z: 5.75 };
         }
         this.cachedQuestTarget = target;
       }
@@ -9568,7 +9612,12 @@ export class KosWorld {
       p.age += dt;
       if (p.age >= p.life) {
         this.scene.remove(p.mesh);
-        (p.mesh.material as THREE.Material).dispose();
+        const pMat = p.mesh.material as THREE.MeshBasicMaterial;
+        if (this.feedbackMatPool.length < 16) {
+          this.feedbackMatPool.push(pMat);
+        } else {
+          pMat.dispose();
+        }
         this.feedbackParticles.splice(i, 1);
         continue;
       }

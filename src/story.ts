@@ -99,7 +99,7 @@ const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l1_trash',
-        label: 'Bersihkan semua sampah di halaman & teras',
+        label: 'Bersihkan semua sampah di halaman & teras (klik sampah atau pakai Sapu di teras)',
         progressText: (st) => {
           const total = st.trashSpots.length || 1;
           const cleaned = st.trashSpots.filter((t) => !t.active).length;
@@ -109,19 +109,19 @@ const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l1_lamp',
-        label: 'Perbaiki lampu rusak di Kamar 103',
+        label: 'Perbaiki lampu rusak di Kamar 103 (masuk kamar lalu klik saklar/lampu)',
         progressText: (st) => (st.rooms.every((r) => !r.lampBroken) ? '1/1' : '0/1'),
         isDone: (st) => st.rooms.every((r) => !r.lampBroken),
       },
       {
         id: 'l1_tenant',
-        label: 'Terima minimal 1 penghuni kos pertama',
+        label: 'Terima minimal 1 penghuni kos pertama (sambut calon penghuni di gerbang)',
         progressText: (st) => `${Math.min(1, st.rooms.filter((r) => r.tenant !== null).length)}/1`,
         isDone: (st) => st.rooms.some((r) => r.tenant !== null),
       },
       {
         id: 'l1_upgrade',
-        label: 'Beli & pasang min. 1 furnitur atau cat kamar (HP → Toko Online)',
+        label: 'Beli & pasang min. 1 furnitur atau cat kamar (HP → Toko Online → Furnitur / Dekor & Cat)',
         progressText: (st) => {
           const totalFurn = st.rooms.reduce(
             (sum, r) => sum + Object.values(r.furniture).filter(Boolean).length,
@@ -145,10 +145,18 @@ const CORE_LEVELS: StoryChapter[] = [
     title: 'Level 2: Juragan Ramah & Tanggap',
     narrative:
       'Satu penghuni baru permulaan! Kenali fitur chat WhatsApp di HP, coba aktivitas harian berhadiah, tambah penghuni ke-2, sapa warga sekitar, & tangani keluhan kamar.',
-    objectiveLabel: 'Selesaikan 5 misi fitur baru, keakraban, & keluhan',
+    objectiveLabel: 'Selesaikan 6 misi plang kamar kosong, fitur baru, keakraban, & keluhan',
     rewardMoney: 150_000,
     rewardRating: 0.25,
     missions: [
+      {
+        id: 'l2_banner',
+        label: 'Pasang plang "TERIMA KOS" di pagar depan (isi kasur kamar kosong dulu lalu klik pagar)',
+        progressText: (st) =>
+          st.bannerInstalled || st.rooms.filter((r) => r.tenant !== null).length >= 2 ? '1/1' : '0/1',
+        isDone: (st) =>
+          Boolean(st.bannerInstalled) || st.rooms.filter((r) => r.tenant !== null).length >= 2,
+      },
       {
         id: 'l2_tenants',
         label: 'Miliki minimal 2 penghuni aktif',
@@ -169,13 +177,13 @@ const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l2_greet',
-        label: 'Sapa 2 warga di trotoar depan (cek promo pedagang keliling 30%!)',
+        label: 'Sapa 2 warga di trotoar depan (klik warga yang lewat di jalan)',
         progressText: (st) => `${Math.min(2, ensureStoryProgress(st).passersbyGreetedCount ?? 0)}/2`,
         isDone: (st) => (ensureStoryProgress(st).passersbyGreetedCount ?? 0) >= 2,
       },
       {
         id: 'l2_complaints',
-        label: 'Selesaikan 1 keluhan atau perbaikan kamar',
+        label: 'Selesaikan 1 keluhan atau perbaikan kamar (cek pesan di HP → WhatsApp)',
         progressText: (st) => `${Math.min(1, ensureStoryProgress(st).complaintsResolvedCount)}/1`,
         isDone: (st) => ensureStoryProgress(st).complaintsResolvedCount >= 1,
       },
@@ -192,7 +200,7 @@ const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l3_full_f1',
-        label: 'Isi seluruh 3 kamar Lantai 1 Blok A',
+        label: 'Isi seluruh 3 kamar Lantai 1 Blok A (belikan kasur di HP → Toko Online → Furnitur)',
         progressText: (st) => {
           const occ = st.rooms.filter((r) => r.floor === 1 && (r.block ?? 'A') === 'A' && r.tenant !== null).length;
           return `${Math.min(3, occ)}/3`;
@@ -226,13 +234,13 @@ const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l4_sidestory',
-        label: 'Selesaikan 2 cerita pribadi (Side-Story) anak kos',
+        label: 'Selesaikan 2 cerita pribadi / Side-Story (ajak ngobrol anak kos langsung)',
         progressText: (st) => `${Math.min(2, ensureStoryProgress(st).completedSideStories.length)}/2`,
         isDone: (st) => ensureStoryProgress(st).completedSideStories.length >= 2,
       },
       {
         id: 'l4_cat',
-        label: 'Adopsi peliharaan kos (Kucing atau Anjing Pug)',
+        label: 'Adopsi peliharaan kos — Kucing / Anjing Pug (HP → Toko Online → Peliharaan)',
         progressText: (st) => (st.hasPetCat || st.hasPetDog ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.hasPetCat || st.hasPetDog),
       },
@@ -278,13 +286,13 @@ const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l6_blokb',
-        label: 'Beli Lahan Baru (Blok B)',
+        label: 'Beli Lahan Baru Blok B (jalan ke trotoar kanan kos & klik papan TANAH DIJUAL)',
         progressText: (st) => (st.upgrades.lahan_baru ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.upgrades.lahan_baru),
       },
       {
         id: 'l6_biz',
-        label: 'Buka usaha sampingan Warung atau Laundry',
+        label: 'Buka usaha sampingan Warung / Laundry (HP → Toko Online → Renovasi → Usaha Blok B)',
         progressText: (st) => (st.sideBusiness !== 'none' ? '1/1' : '0/1'),
         isDone: (st) => st.sideBusiness !== 'none',
       },
@@ -321,7 +329,7 @@ const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l7_staff',
-        label: 'Rekrut Kang Ujang sebagai penjaga kos',
+        label: 'Rekrut Kang Ujang sebagai penjaga kos (HP → Toko Online → Staf)',
         progressText: (st) => (st.staffHired ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.staffHired),
       },
@@ -350,7 +358,7 @@ const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l8_both',
-        label: 'Miliki Ekspansi Lantai 2 & Lahan Blok B',
+        label: 'Miliki Ekspansi Lantai 2 & Lahan Blok B (HP → Toko Online → Renovasi → Ekspansi)',
         progressText: (st) => {
           const n = (st.upgrades.lantai_2 ? 1 : 0) + (st.upgrades.lahan_baru ? 1 : 0);
           return `${n}/2`;
@@ -388,13 +396,13 @@ const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l9_kolam',
-        label: 'Bangun Kolam Koi Mewah Tengah di Toko → Renovasi',
+        label: 'Bangun Kolam Koi Mewah Tengah (HP → Toko Online → Renovasi → Fasad & Taman)',
         progressText: (st) => (st.upgrades.kolam_mewah ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.upgrades.kolam_mewah),
       },
       {
         id: 'l9_side',
-        label: 'Selesaikan minimal 4 cerita pribadi (Side-Story) anak kos',
+        label: 'Selesaikan minimal 4 cerita pribadi / Side-Story (ajak ngobrol anak kos)',
         progressText: (st) => `${Math.min(4, ensureStoryProgress(st).completedSideStories.length)}/4`,
         isDone: (st) => ensureStoryProgress(st).completedSideStories.length >= 4,
       },
@@ -411,7 +419,7 @@ const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l10_b2',
-        label: 'Bangun Ekspansi Lantai 2 Blok B',
+        label: 'Bangun Ekspansi Lantai 2 Blok B (HP → Toko Online → Renovasi → Ekspansi)',
         progressText: (st) => (st.upgrades.blok_b_lantai_2 ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.upgrades.blok_b_lantai_2),
       },
@@ -464,7 +472,7 @@ const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l12_side',
-        label: 'Selesaikan minimal 6 cerita pribadi anak kos',
+        label: 'Selesaikan minimal 6 cerita pribadi / Side-Story (ajak ngobrol anak kos)',
         progressText: (st) => `${Math.min(6, ensureStoryProgress(st).completedSideStories.length)}/6`,
         isDone: (st) => ensureStoryProgress(st).completedSideStories.length >= 6,
       },
@@ -493,7 +501,7 @@ const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l13_pets',
-        label: 'Adopsi Kucing & Anjing Pug sebagai maskot kos',
+        label: 'Adopsi Kucing & Anjing Pug sebagai maskot kos (HP → Toko Online → Peliharaan)',
         progressText: (st) => `${(st.hasPetCat ? 1 : 0) + (st.hasPetDog ? 1 : 0)}/2`,
         isDone: (st) => Boolean(st.hasPetCat && st.hasPetDog),
       },
@@ -552,7 +560,7 @@ const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l15_side',
-        label: 'Selesaikan minimal 8 cerita pribadi anak kos',
+        label: 'Selesaikan minimal 8 cerita pribadi / Side-Story (ajak ngobrol anak kos)',
         progressText: (st) => `${Math.min(8, ensureStoryProgress(st).completedSideStories.length)}/8`,
         isDone: (st) => ensureStoryProgress(st).completedSideStories.length >= 8,
       },
@@ -861,7 +869,7 @@ function buildBeatMissions(level: number, objective: string): StoryMission[] {
       Object.values(st.yardDecor ?? {}).filter(Boolean).length + (st.customPlants?.length ?? 0);
     out.push({
       id: `l${level}_decor`,
-      label: `Pasang minimal ${decorCount} dekor/tanaman halaman`,
+      label: `Pasang minimal ${decorCount} dekor/tanaman halaman (HP → Toko Online → Dekor & Cat)`,
       progressText: (st) => `${Math.min(decorCount, getDecor(st))}/${decorCount}`,
       isDone: (st) => getDecor(st) >= decorCount,
     });
@@ -872,7 +880,7 @@ function buildBeatMissions(level: number, objective: string): StoryMission[] {
       Boolean(st.bannerInstalled || (st.exteriorPaint && st.exteriorPaint !== 'default') || st.upgrades.fasad_mewah);
     out.push({
       id: `l${level}_facade`,
-      label: 'Rapikan fasad depan (pasang spanduk / cat luar / fasad mewah)',
+      label: 'Rapikan fasad depan (pasang spanduk pagar / cat luar / Fasad Mewah di Toko Online → Renovasi)',
       progressText: (st) => (isDone(st) ? '1/1' : '0/1'),
       isDone,
     });
@@ -882,7 +890,7 @@ function buildBeatMissions(level: number, objective: string): StoryMission[] {
     const isDone = (st: GameState) => Boolean(st.upgrades.fasad_mewah);
     out.push({
       id: `l${level}_fasad_mewah`,
-      label: 'Pasang upgrade Fasad Mewah kos',
+      label: 'Pasang upgrade Fasad Mewah kos (HP → Toko Online → Renovasi → Fasad & Taman)',
       progressText: (st) => (isDone(st) ? '1/1' : '0/1'),
       isDone,
     });
@@ -907,7 +915,7 @@ function buildBeatMissions(level: number, objective: string): StoryMission[] {
       sharedKeys.filter((k) => Boolean(st.upgrades[k])).length;
     out.push({
       id: `l${level}_shared_facilities`,
-      label: `Pasang minimal ${count} fasilitas bersama`,
+      label: `Pasang minimal ${count} fasilitas bersama (HP → Toko Online → Renovasi → Fasilitas)`,
       progressText: (st) => `${Math.min(count, getSharedCount(st))}/${count}`,
       isDone: (st) => getSharedCount(st) >= count,
     });
@@ -916,7 +924,7 @@ function buildBeatMissions(level: number, objective: string): StoryMission[] {
   if (lower.includes('bersihkan')) {
     out.push({
       id: `l${level}_clean`,
-      label: 'Bersihkan semua sampah di kosan',
+      label: 'Bersihkan semua sampah di kosan (klik sampah atau pakai Sapu di teras)',
       progressText: (st) => {
         const active = st.trashSpots.filter((s) => s.active).length;
         return active === 0 ? 'Bersih' : `Sisa ${active}`;
@@ -956,7 +964,7 @@ function buildBeatMissions(level: number, objective: string): StoryMission[] {
     const isDone = (st: GameState) => Boolean(st.staffHired && st.laundryStaffHired);
     out.push({
       id: `l${level}_staff`,
-      label: 'Rekrut kedua staf (Kang Ujang & Mbak Rini)',
+      label: 'Rekrut kedua staf — Kang Ujang & Mbak Rini (HP → Toko Online → Staf)',
       progressText: (st) => `${(st.staffHired ? 1 : 0) + (st.laundryStaffHired ? 1 : 0)}/2`,
       isDone,
     });

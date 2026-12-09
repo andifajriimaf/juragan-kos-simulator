@@ -1615,18 +1615,21 @@ export class JuraganPhoneUI {
       const filteredUpgrades = GLOBAL_UPGRADES.filter((u) => rf === 'all' || upgCategoryOf(u.id) === rf);
       const upgCards = filteredUpgrades.map((upg) => {
         const bought = st.upgrades[upg.id];
+        const buyOnSiteOnly = upg.id === 'lahan_baru' && !bought;
         const needsZone2 = upg.id === 'kolam_mewah' && !st.upgrades.lahan_baru;
         const needsBlockBPre = upg.id === 'blok_b_lantai_2' && (!st.upgrades.lahan_baru || !st.upgrades.lantai_2);
-        const lockedByPre = needsZone2 || needsBlockBPre;
+        const lockedByPre = needsZone2 || needsBlockBPre || buyOnSiteOnly;
         const canBuy = !bought && !lockedByPre && st.money >= upg.price;
         const cat = upgCategoryOf(upg.id);
         const btnText = bought
           ? 'Dimiliki'
-          : needsZone2
-            ? 'Buka Zona 2 Dulu'
-            : needsBlockBPre
-              ? 'Butuh Lt.2 & Blok B'
-              : formatRp(upg.price);
+          : buyOnSiteOnly
+            ? 'Beli di Papan Lahan Sebelah'
+            : needsZone2
+              ? 'Buka Zona 2 Dulu'
+              : needsBlockBPre
+                ? 'Butuh Lt.2 & Blok B'
+                : formatRp(upg.price);
         const isReqUpg = upg.id === 'wifi_pro' && Boolean(requestedWifiRoom);
         const showLoanHint = upg.id === 'lantai_2' && !bought && !lockedByPre && !canBuy;
         return `
