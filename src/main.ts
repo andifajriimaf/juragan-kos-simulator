@@ -19,7 +19,7 @@ import {
   YardDecorId,
 } from './types';
 import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrateFurniture } from './game/furniture';
-import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
+import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createDefaultUpgrades, createInitialState, createRoom, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
 import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/saveBackup';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/checkpoint';
 import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from './game/saveSlots';
@@ -73,9 +73,9 @@ import {
   TRAIT_LABELS,
   WEEKLY_EVENTS,
 } from './story';
-import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
+import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
 import { sfx } from './audio';
-import { AABB, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
+import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
 import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, resolveStreetNpcPortraitProfile } from './world/streetWalkers';
 import { PlayerControls } from './controls/PlayerControls';
 import { CharacterCreatorUI, DEFAULT_APPEARANCE } from './ui/CharacterCreator';
@@ -578,10 +578,7 @@ class JuraganKosGame {
       onRepayLoan: (amount?: number) => {
         const risk = this.ensureRisk();
         if (risk.loanBalance <= 0) return;
-        const minInstallment = Math.min(
-          risk.loanBalance,
-          Math.max(50_000, Math.ceil((risk.loanBalance * 0.1) / 10_000) * 10_000)
-        );
+        const minInstallment = computeMinInstallment(risk.loanBalance);
         let pay: number;
         if (typeof amount === 'number' && Number.isFinite(amount)) {
           const requested = Math.round(amount);
@@ -752,7 +749,7 @@ class JuraganKosGame {
       powerPreference: this.isMobileDevice ? 'low-power' : 'high-performance',
     });
     const calcPixelRatio = (w: number, h: number) => {
-      if (!this.isMobileDevice) return Math.min(window.devicePixelRatio, 2.0);
+      if (!this.isMobileDevice) return Math.min(window.devicePixelRatio, 1.5);
       // Crisp, anti-aliased graphics on iOS & Android (never pixelated) with lower GPU thermal load
       const isLargeTablet = w * h >= 700_000;
       return Math.min(window.devicePixelRatio, isLargeTablet ? 1.25 : 1.35);
@@ -945,9 +942,15 @@ class JuraganKosGame {
     window.addEventListener('pagehide', () => {
       this.flushSaveNow();
       this.dialogue.dispose();
+      sfx.dispose();
     });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.flushSaveNow();
+      if (document.hidden) {
+        this.flushSaveNow();
+        sfx.pauseForBackground();
+      } else {
+        sfx.resumeFromBackground();
+      }
     });
     let lastErrToastAt = 0;
     window.addEventListener('error', (ev) => {
@@ -1902,13 +1905,7 @@ class JuraganKosGame {
           freshState.player,
           false,
           async (appearance, kosName) => {
-            localStorage.removeItem(SAVE_KEY);
-            for (const bk of SAVE_BACKUP_KEYS) localStorage.removeItem(bk);
-            clearCheckpoint(localStorage);
-            localStorage.removeItem('juragan_kos_hud_tour_v2');
-            localStorage.removeItem('juragan_kos_phone_tour_v1');
-            localStorage.removeItem('juragan_kos_shop_guide_v1');
-            localStorage.removeItem('juragan_kos_wa_guide_v1');
+            clearAllSaveProgress(localStorage);
             this.state = freshState;
             this.state.player = appearance;
             this.state.kosName = kosName;
@@ -1982,8 +1979,9 @@ class JuraganKosGame {
       if (target.dataset.lbarExit) {
         sfx.playClick();
         this.controls.laundryCamView = 'counter';
-        this.controls.playerPos.set(17.1, 0, 5.55);
-        this.controls.charFacingYaw = 0;
+        // Step right outside the side door of Laundry (19.22, 0.05) into Blok B yard, not teleported to front fence!
+        this.controls.playerPos.set(19.15, 0, -0.95);
+        this.controls.charFacingYaw = Math.PI;
         this.controls.clearWalkTarget();
         this.updateLaundryServeBar();
         return;
@@ -2100,6 +2098,7 @@ class JuraganKosGame {
             const dist = Math.hypot(wp.x - this.controls.playerPos.x, wp.z - this.controls.playerPos.z);
             const maxDist =
               info.kind === 'garden_bench' ||
+              info.kind === 'elevator' ||
               info.kind === 'side_business' ||
               info.kind === 'laundry_customer' ||
               info.kind === 'laundry_machine' ||
@@ -3094,20 +3093,30 @@ class JuraganKosGame {
         break;
       }
       case 'banner_kos': {
+        if (this.state.rooms.every((r) => r.tenant !== null)) {
+          sfx.playClick();
+          this.toast('Semua kamar sudah penuh! Spanduk "TERIMA KOS" baru perlu dipasang saat ada kamar kosong.');
+          break;
+        }
         if (this.state.bannerInstalled) {
           sfx.playClick();
           this.toast('Spanduk "TERIMA KOS" sudah terpasang rapi — calon penghuni makin cepat datang!');
           break;
         }
         this.state.bannerInstalled = true;
-        this.clampRating(0.05);
+        const firstTimeBanner = this.state.tenantsServed === 0;
+        if (firstTimeBanner) this.clampRating(0.05);
         sfx.playRepair();
         this.world.playPlayerGesture('celebrate', 1.0);
         this.world.spawnPlayerFeedback('sparkle');
         if (!this.state.prospectiveTenant && this.state.rooms.some((r) => !r.tenant && r.floor === 1 && (r.block ?? 'A') === 'A')) {
           this.scheduleFirstProspectiveAfterLamp();
         }
-        this.toast('Spanduk "TERIMA KOS" terpasang! Calon penghuni segera berdatangan (+0.05 Rating)!');
+        this.toast(
+          firstTimeBanner
+            ? 'Spanduk "TERIMA KOS" terpasang! Calon penghuni segera berdatangan (+0.05 Rating)!'
+            : 'Spanduk "TERIMA KOS" dipasang lagi! Calon penyewa makin cepat berdatangan.'
+        );
         this.syncAndSave();
         break;
       }
@@ -3564,18 +3573,41 @@ class JuraganKosGame {
             return dA <= dB ? a : b;
           };
           let seat: [number, number, number];
-          if (target.id === 'garden_bench_pond_l') {
-            seat = pickSideSeat([4.02, 1.28, Math.PI / 2], [4.02, 2.02, Math.PI / 2]);
+          let seatY = 0.0;
+          let seatToast = 'Duduk santai di kursi tepi kolam. Tekan E/klik lagi atau gerakkan joystick untuk berdiri.';
+          if (target.id === 'gazebo_taman') {
+            seat = pickSideSeat([-5.15, 3.62, Math.PI], [-5.15, 1.98, 0]);
+            seatY = 0.24;
+            seatToast = 'Duduk santai di Gazebo Taman. Tekan E/klik lagi atau gerakkan joystick untuk berdiri.';
+          } else if (target.id === 'garden_bench_pond_l') {
+            seat = pickSideSeat([4.48, 1.25, Math.PI / 2], [4.48, 2.05, Math.PI / 2]);
           } else if (target.id === 'garden_bench_pond_r') {
-            seat = pickSideSeat([10.88, 1.28, -Math.PI / 2], [10.88, 2.02, -Math.PI / 2]);
+            seat = pickSideSeat([10.42, 1.25, -Math.PI / 2], [10.42, 2.05, -Math.PI / 2]);
           } else if (this.state.upgrades.kolam_mewah) {
-            seat = pickSideSeat([4.02, 1.28, Math.PI / 2], [4.02, 2.02, Math.PI / 2]);
+            seat = pickSideSeat([4.48, 1.25, Math.PI / 2], [4.48, 2.05, Math.PI / 2]);
           } else {
-            seat = pickSideSeat([-4.95, 4.02, Math.PI], [-4.15, 4.02, Math.PI]);
+            seat = pickSideSeat([-4.95, 4.12, Math.PI], [-4.15, 4.12, Math.PI]);
           }
-          this.controls.sitAt(seat[0], 0.0, seat[1], seat[2]);
+          this.controls.sitAt(seat[0], seatY, seat[1], seat[2]);
           this.world.setPlayerSitting(true);
-          this.toast('Duduk santai di kursi tepi kolam. Tekan E/klik lagi atau gerakkan joystick untuk berdiri.');
+          this.toast(seatToast);
+        }
+        break;
+      }
+      case 'elevator': {
+        if (!this.state.upgrades.lantai_2 || !this.state.upgrades.lahan_baru) break;
+        const goingUp = target.id === 'elevator_f1' || this.controls.playerPos.y < 1.8;
+        sfx.playCash();
+        this.world.setPlayerSitting(false);
+        if (goingUp) {
+          this.world.setElevatorTargetFloor(2);
+          const destX = this.state.upgrades.blok_b_lantai_2 ? 7.25 : 5.45;
+          this.controls.teleportTo(destX, FLOOR2_Y, -2.15, 0);
+          this.toast('Ding! Lift tiba di Lantai 2.');
+        } else {
+          this.world.setElevatorTargetFloor(1);
+          this.controls.teleportTo(7.25, 0, -2.2, 0);
+          this.toast('Ding! Lift tiba di Lantai 1.');
         }
         break;
       }
@@ -4940,7 +4972,7 @@ class JuraganKosGame {
     } else if (this.isBuDewiOpen() && (!bdOrder || bdOrder.day !== this.state.day)) {
       choices.push({
         label: `🍢 Tanya ${t.name} Mau Titip Warung Pecel Bu Dewi?`,
-        sublabel: `Warung buka 19:00–03:00 · dapat uang ganti + tip & +12% kepuasan`,
+        sublabel: `Warung buka 17:00–03:00 · dapat uang ganti + tip & +12% kepuasan`,
         tone: 'primary',
         onSelect: () => {
           const combos = [
@@ -5631,13 +5663,7 @@ class JuraganKosGame {
     });
     document.getElementById('btn-reset-in-menu')?.addEventListener('click', () => {
       sfx.playAlert();
-      localStorage.removeItem(SAVE_KEY);
-      for (const bk of SAVE_BACKUP_KEYS) localStorage.removeItem(bk);
-      clearCheckpoint(localStorage);
-      localStorage.removeItem('juragan_kos_hud_tour_v2');
-      localStorage.removeItem('juragan_kos_phone_tour_v1');
-      localStorage.removeItem('juragan_kos_shop_guide_v1');
-      localStorage.removeItem('juragan_kos_wa_guide_v1');
+      clearAllSaveProgress(localStorage);
       this.state = createInitialState(getDifficulty(this.state).id);
       this.syncAndSave();
       this.closeModal();
@@ -5659,23 +5685,8 @@ class JuraganKosGame {
     riskTes.laundrySupplies = 999;
     riskTes.warungSupplies = 999;
 
-    // Unlock ALL upgrades (WiFi Pro, CCTV, Talang Air, MCB Baru, Taman Mewah, Fasad Mewah, Lantai 2, Lahan Baru Blok B)
-    this.state.upgrades = {
-      rak_sepatu: true,
-      dispenser_bersama: true,
-      jemuran_bersama: true,
-      wifi_pro: true,
-      cctv_gerbang: true,
-      talang_air: true,
-      mcb_baru: true,
-      taman_mewah: true,
-      fasad_mewah: true,
-      lantai_2: true,
-      lahan_baru: true,
-      blok_b_lantai_2: true,
-      kolam_mewah: true,
-      laundry_mewah: false,
-    };
+    // Unlock ALL upgrades except laundry_mewah in Mode Tes
+    this.state.upgrades = createDefaultUpgrades(true, { laundry_mewah: false });
 
     // Ensure rooms 201-203 (Lantai 2), 301-303 (Blok B Lt.1), and 401-403 (Blok B Lt.2) exist
     for (const id of [201, 202, 203]) {
@@ -6071,7 +6082,7 @@ class JuraganKosGame {
 
   private isBuDewiOpen(): boolean {
     const h = ((this.state.timeOfDay % 24) + 24) % 24;
-    return h >= 19 || h < 3;
+    return h >= 17 || h < 3;
   }
 
   private openBuDewiWarungModal() {
@@ -6087,8 +6098,8 @@ class JuraganKosGame {
             <div style="font-size:15px;font-weight:800;color:#b91c1c;margin-bottom:6px;">Warung Tutup</div>
             <div style="font-size:13px;color:#475569;line-height:1.5;margin-bottom:14px;">
               Sekarang masih jam <b>${clockStr}</b>.<br/>
-              Warung Pecel Bu Dewi buka setiap malam jam <b>19:00 – 03:00 pagi</b>.<br/>
-              Mampir lagi nanti malam ya, Juragan!
+              Warung Pecel Bu Dewi buka setiap sore–malam jam <b>17:00 – 03:00 pagi</b>.<br/>
+              Mampir lagi nanti sore ya, Juragan!
             </div>
             <button id="btn-budewi-closed-ok" class="btn-primary" style="width:100%;">Oke, Nanti Malam ke Sini</button>
           </div>
@@ -8980,6 +8991,8 @@ class JuraganKosGame {
       const nextNamed = pickNextNamedArcForChapter(this.state);
       if (nextNamed) {
         this.state.prospectiveTenant = createNamedArcTenant(nextNamed, this.getAvailableRoomRents());
+        this.state.prospectiveArrivedDay = this.state.day;
+        this.state.prospectiveArrivedHour = this.state.timeOfDay;
         events.push(`⭐ Calon anak kos spesial (${this.state.prospectiveTenant.name} — ${CHARACTER_ARCS[nextNamed].roleLabel}) menunggu di gerbang!`);
       } else {
         this.state.prospectiveTenant = generateProspectiveTenant(
@@ -8987,6 +9000,8 @@ class JuraganKosGame {
           this.getAvailableRoomRents(),
           this.getExistingTenantNames()
         );
+        this.state.prospectiveArrivedDay = this.state.day;
+        this.state.prospectiveArrivedHour = this.state.timeOfDay;
         events.push(`Calon anak kos baru (${this.state.prospectiveTenant.name}) menunggu di gerbang!`);
       }
       sfx.playBell();
@@ -9403,6 +9418,11 @@ class JuraganKosGame {
   }
 
   private syncAndSave() {
+    // Auto-take down "TERIMA KOS" banner whenever every unlocked room is occupied; Juragan puts it back up once a room frees up!
+    if (this.state.bannerInstalled && this.state.rooms.length > 0 && this.state.rooms.every((r) => r.tenant !== null)) {
+      this.state.bannerInstalled = false;
+      this.toast('Semua kamar sudah penuh! Spanduk "TERIMA KOS" dilepas dulu — pasang lagi nanti kalau ada kamar kosong.');
+    }
     const newEnding = recordEndingIfNeeded(this.state);
     if (newEnding) {
       const summary = getEndingSummary(this.state);
@@ -9876,9 +9896,84 @@ class JuraganKosGame {
     return Math.max(0.42, Math.min(1.25, factor));
   }
 
+  private tickOjolTimeout() {
+    const ojol = this.state.ojolOrder;
+    if (!ojol || !ojol.active || ojol.placedAtDoor) return;
+    if (ojol.arrivedDay === undefined || ojol.arrivedHour === undefined) {
+      ojol.arrivedDay = this.state.day;
+      ojol.arrivedHour = this.state.timeOfDay;
+      return;
+    }
+    const waitedHours =
+      (this.state.day - ojol.arrivedDay) * 24 +
+      (this.state.timeOfDay - ojol.arrivedHour);
+    if (waitedHours < 3 || this.modalOpen || this.dialogue.visible) return;
+
+    const rm = this.state.rooms[ojol.roomIndex];
+    const tenantName = ojol.tenantName || rm?.tenant?.name || 'Anak Kos';
+    const itemLabel = ojol.itemLabel || 'Paket';
+    const refund = ojol.price ?? (ojol.orderType === 'food' ? 35000 : 85000);
+    const wasPickedUp = ojol.pickedUp;
+
+    ojol.active = false;
+    ojol.pickedUp = false;
+    ojol.placedAtDoor = false;
+    ojol.notifiedViaWa = false;
+
+    this.state.money = Math.max(0, this.state.money - refund);
+    this.logBankTx(`Ganti Rugi ${itemLabel} (${tenantName})`, -refund, 'lainnya');
+    this.clampRating(-0.12);
+    if (rm?.tenant) {
+      this.adjustTenantSatisfaction(rm.tenant, -12);
+      const hr = Math.floor(this.state.timeOfDay);
+      const mn = Math.floor((this.state.timeOfDay - hr) * 60);
+      const timeLabel = `${String(hr).padStart(2, '0')}.${String(mn).padStart(2, '0')}`;
+      this.state.whatsappMessages ??= [];
+      this.state.whatsappMessages.push({
+        id: `wa_ojol_missed_${Date.now()}`,
+        roomIndex: ojol.roomIndex,
+        roomId: rm.id,
+        senderName: tenantName,
+        senderRole: rm.tenant.archetypeLabel || 'Anak Kos',
+        avatarUrl: this.portraitImageForTenant(rm.tenant),
+        day: this.state.day,
+        timeLabel,
+        text: wasPickedUp
+          ? `Juragan, ${itemLabel} saya udah diambil dari kurir kok nggak dianter ke kamar sampai > 3 jam?! Saya minta ganti rugi ${formatRupiah(refund)} ya 😠`
+          : `Juragan! ${itemLabel} saya ditungguin kurir > 3 jam nggak diambil-ambil sampai kurirnya pulang lagi! Tolong ganti rugi ${formatRupiah(refund)} ya 😠`,
+        read: false,
+      });
+    }
+    sfx.playAlert();
+    this.toast(
+      `⚠️ Kurir Ojol pulang karena > 3 jam tidak diurus! ${tenantName} ngomel & kamu ganti rugi ${formatRupiah(refund)} (-0,12★).`,
+      'danger'
+    );
+    this.syncAndSave();
+  }
+
   private tickProspectiveArrival(dt: number) {
     // Anti-numpuk: ALWAYS at most 1 prospective tenant at the gate at a time!
     if (this.state.prospectiveTenant) {
+      if (this.state.prospectiveArrivedDay === undefined || this.state.prospectiveArrivedHour === undefined) {
+        this.state.prospectiveArrivedDay = this.state.day;
+        this.state.prospectiveArrivedHour = this.state.timeOfDay;
+      }
+      const waitedHours =
+        (this.state.day - this.state.prospectiveArrivedDay) * 24 +
+        (this.state.timeOfDay - this.state.prospectiveArrivedHour);
+      if (waitedHours >= 3 && !this.modalOpen && !this.dialogue.visible) {
+        const leftName = this.state.prospectiveTenant.name;
+        this.state.prospectiveTenant = null;
+        this.state.prospectiveArrivedDay = undefined;
+        this.state.prospectiveArrivedHour = undefined;
+        this.clampRating(-0.15);
+        sfx.playAlert();
+        this.toast(`⚠️ ${leftName} pulang karena menunggu > 3 jam tidak dilayani! Rating kos turun -0,15★.`, 'warn');
+        this.prospectiveSpawnTimer = (26 + Math.random() * 10) * this.getKosAttractivenessDelayFactor();
+        this.syncAndSave();
+        return;
+      }
       this.prospectiveSpawnTimer = (26 + Math.random() * 10) * this.getKosAttractivenessDelayFactor();
       return;
     }
@@ -9899,6 +9994,8 @@ class JuraganKosGame {
         this.getAvailableRoomRents(),
         this.getExistingTenantNames()
       );
+      this.state.prospectiveArrivedDay = this.state.day;
+      this.state.prospectiveArrivedHour = this.state.timeOfDay;
       this.prospectiveSpawnTimer = (26 + Math.random() * 10) * this.getKosAttractivenessDelayFactor();
       sfx.playBell();
       this.toast(`Calon anak kos baru (${this.state.prospectiveTenant.name}) berjalan mendekati gerbang depan!`);
@@ -9920,6 +10017,8 @@ class JuraganKosGame {
       if (this.state.prospectiveTenant) return;
       const hasACRoom = this.state.rooms.some((r) => !r.tenant && Boolean(r.furniture.ac));
       this.state.prospectiveTenant = generateProspectiveTenant(hasACRoom, this.getAvailableRoomRents());
+      this.state.prospectiveArrivedDay = this.state.day;
+      this.state.prospectiveArrivedHour = this.state.timeOfDay;
       sfx.playBell();
       this.toast(`Calon anak kos pertama (${this.state.prospectiveTenant.name}) berjalan mendekati gerbang depan!`);
       this.syncAndSave();
@@ -10684,7 +10783,19 @@ class JuraganKosGame {
       this.raycaster.setFromCamera(this._rayNdc, this.camera);
       this.raycaster.far = 7.2;
       this._rayHits.length = 0;
-      const hits = this.raycaster.intersectObjects(this.world.interactables, true, this._rayHits);
+      // Pre-filter to visible interactables within 8.5m so SkinnedMesh raycasting doesn't skin 20+ distant NPCs 10×/sec!
+      const nearbyTargets: THREE.Object3D[] = [];
+      for (const obj of this.world.interactables) {
+        if (!obj.visible) continue;
+        obj.getWorldPosition(this._rayWorldPos);
+        if (this._rayWorldPos.distanceToSquared(this.controls.playerPos) <= 72.25) {
+          nearbyTargets.push(obj);
+        }
+      }
+      const hits =
+        nearbyTargets.length > 0
+          ? this.raycaster.intersectObjects(nearbyTargets, true, this._rayHits)
+          : this._rayHits;
       for (const hit of hits) {
         let visible = true;
         let cur: THREE.Object3D | null = hit.object;
@@ -10736,8 +10847,11 @@ class JuraganKosGame {
       let bestScore = Infinity;
       const worldPos = this._rayWorldPos;
       for (const obj of this.world.interactables) {
+        const objInfo = obj.userData.interactable as InteractableInfo | undefined;
         let visible = true;
-        let cur: THREE.Object3D | null = obj;
+        // Room doors may have their mesh hidden by Sims-style wall cutaway while inside the room,
+        // so check parent hierarchy visibility (block/floor) instead of the cutaway mesh itself!
+        let cur: THREE.Object3D | null = objInfo?.kind === 'door' ? obj.parent : obj;
         while (cur) {
           if (!cur.visible) {
             visible = false;
@@ -10762,10 +10876,11 @@ class JuraganKosGame {
             if (info.kind === 'banner_kos') {
               bias = -1.35; // Pasang Papan Kos always beats nearby bench/sit!
             } else if (info.kind === 'door') {
-              bias = -1.15; // Room door always easy to grab from inside or outside doorway!
+              // Door wins cleanly when centered at the doorway or outside; yields when Juragan steps right up to the side switch
+              bias = -0.65;
             } else if (info.kind === 'lamp') {
               const rm = info.roomIndex !== undefined ? this.state.rooms[info.roomIndex] : undefined;
-              bias = rm?.lampBroken ? -0.95 : 0.85; // Broken lamp wins for quick repair; healthy switch yields to door
+              bias = rm?.lampBroken ? -0.95 : -0.35; // Broken lamp wins for repair; healthy switch wins when standing right in front of it
             } else if (info.kind === 'garden_bench') {
               bias = 0.7; // Sitting never steals focus from banner, door, trash, or NPCs
             } else if (info.kind === 'placed_plant') {
@@ -10815,7 +10930,14 @@ class JuraganKosGame {
   }
 
   private isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean {
-    if (info.kind === 'banner_kos' && this.state.bannerInstalled) return true;
+    if (info.kind === 'furniture_slot') return true; // Pasang furnitur lewat HP Toko Online saja (berlaku semua blok)
+    if (info.kind === 'elevator') {
+      if (!this.state.upgrades.lantai_2 || !this.state.upgrades.lahan_baru) return true;
+      const onFloor2 = this.controls.playerPos.y > 1.8;
+      if (info.id === 'elevator_f1' && onFloor2) return true;
+      if (info.id === 'elevator_f2' && !onFloor2) return true;
+    }
+    if (info.kind === 'banner_kos' && (this.state.bannerInstalled || this.state.rooms.every((r) => r.tenant !== null))) return true;
     if (info.kind === 'placed_plant' && this.carriedPlantKind) return true;
     // When Juragan is inside a room (behind the front wall z < -3.75), never let exterior objects
     // (sapu halaman, bangku, galon, warga luar, dll.) steal focus through the wall instead of the room door!
@@ -10833,13 +10955,15 @@ class JuraganKosGame {
       if (this.controls.playerPos.z < wallZ) return true;
     }
     if (info.kind === 'lamp') {
-      // Saklar lampu ada di dinding DALAM kamar — hanya muncul saat Juragan benar-benar di dalam kamar,
-      // bukan dari teras/veranda (dulu margin 0.14 membuat bar muncul dari luar pintu).
-      if (this.controls.playerPos.z > -3.62) return true;
+      // Saklar lampu ada di dinding DALAM kamar — hanya muncul saat Juragan benar-benar di dalam kamar.
+      if (this.controls.playerPos.z > -3.72) return true;
+      const rm = info.roomIndex !== undefined ? this.state.rooms[info.roomIndex] : undefined;
+      const isBroken = Boolean(rm?.lampBroken);
       if (worldPos) {
         const dx = worldPos.x - this.controls.playerPos.x;
-        if (Math.abs(dx) > 2.0) return true;
-        if (Math.hypot(dx, worldPos.z - this.controls.playerPos.z) > 2.2) return true;
+        if (Math.abs(dx) > 1.85) return true;
+        const maxLampDist = isBroken ? 2.2 : 1.65;
+        if (Math.hypot(dx, worldPos.z - this.controls.playerPos.z) > maxLampDist) return true;
       }
     }
     if (info.kind === 'street_npc') {
@@ -10871,19 +10995,19 @@ class JuraganKosGame {
         this.clock.getDelta();
         return;
       }
-      // Thermal-friendly frame pacing on iOS & Android:
-      // - Title screen: ~12 FPS (83ms)
-      // - Dialogue open: ~24 FPS (42ms) so background 3D stays smooth (no choppy 8 FPS stutter!)
-      // - Standing idle >1.5s: ~20 FPS (50ms)
-      // - Walking / camera drag: ~28 FPS (36ms)
+      // Vsync-aligned thermal-friendly frame pacing on 60Hz iOS & Android (avoids 36ms/50ms vsync beat stutter!):
+      // - Title screen: ~12 FPS (75ms)
+      // - Dialogue open: ~25 FPS (38ms)
+      // - Standing idle >1.5s: locked 20 FPS (45ms, never drops to 15 FPS)
+      // - Walking / camera drag: locked 30 FPS (30ms = every 2nd 60Hz vsync, silky smooth & cool!)
       const isStandingIdle = now - this.lastPlayerInputAt > 1500;
       const minFrameMs = !this.started
-        ? 83
+        ? 75
         : this.dialogue.visible
-          ? 42
+          ? 38
           : isStandingIdle
-            ? 50
-            : 36;
+            ? 45
+            : 30;
       if (now - this.lastRenderTime < minFrameMs) return;
       this.lastRenderTime = now;
     }
@@ -10979,31 +11103,48 @@ class JuraganKosGame {
           sfx.playAlert();
           this.toast('Sudah larut malam (23.00) & Juragan mulai mengantuk! Yuk ketuk tombol Tidur sekarang.', 'danger');
         }
-        // Random morning/midday/afternoon Ojol food/package delivery for one of the tenants!
+        // Random morning/midday/afternoon Ojol food/package delivery — spread fairly across ALL occupied rooms!
         if ((curHour === 9 || curHour === 12 || curHour === 16) && !this.state.ojolOrder.active) {
-          const occupied = this.state.rooms.filter((r) => r.tenant && r.tenant.activity !== 'out');
+          const occupied = this.state.rooms.filter((r) => r.tenant !== null);
           if (occupied.length > 0 && Math.random() < 0.75) {
-            const picked = occupied[Math.floor(Math.random() * occupied.length)];
+            const lastIdx = this.state.ojolOrder.roomIndex;
+            const otherRooms = occupied.filter((r) => this.state.rooms.indexOf(r) !== lastIdx);
+            const pool = otherRooms.length > 0 ? otherRooms : occupied;
+            const picked = pool[Math.floor(Math.random() * pool.length)];
             const pIdx = this.state.rooms.indexOf(picked);
             const isFood = Math.random() < 0.55;
-            const foods = ['Nasi Goreng & Es Teh', 'Mie Ayam Bakso', 'Ayam Geprek Sambal Matah', 'Kopi Susu Gula Aren'];
-            const pkgs = ['Paket Belanja Online', 'Paket COD Skincare', 'Paket Aksesoris Gaming'];
+            const foods: [string, number][] = [
+              ['Nasi Goreng & Es Teh', 32000],
+              ['Mie Ayam Bakso', 28000],
+              ['Ayam Geprek Sambal Matah', 35000],
+              ['Kopi Susu Gula Aren', 26000],
+            ];
+            const pkgs: [string, number][] = [
+              ['Paket Belanja Online', 85000],
+              ['Paket COD Skincare', 115000],
+              ['Paket Aksesoris Gaming', 135000],
+            ];
+            const chosen = isFood
+              ? foods[Math.floor(Math.random() * foods.length)]
+              : pkgs[Math.floor(Math.random() * pkgs.length)];
             this.state.ojolOrder = {
               active: true,
               roomIndex: pIdx,
               tenantName: picked.tenant!.name,
-              itemLabel: isFood
-                ? `${foods[Math.floor(Math.random() * foods.length)]} (Ojol)`
-                : `${pkgs[Math.floor(Math.random() * pkgs.length)]} (Kurir)`,
+              itemLabel: `${chosen[0]} (${isFood ? 'Ojol' : 'Kurir'})`,
               orderType: isFood ? 'food' : 'package',
               pickedUp: false,
+              price: chosen[1],
+              arrivedDay: this.state.day,
+              arrivedHour: this.state.timeOfDay,
             };
             sfx.playBell();
-            this.toast(`Kurir Ojol tiba di gerbang bawa pesanan untuk ${picked.tenant!.name}!`);
+            this.toast(`Kurir Ojol tiba di gerbang bawa pesanan untuk ${picked.tenant!.name} (Kamar ${picked.id})!`);
             this.world.syncState(this.state);
           }
         }
       }
+      this.tickOjolTimeout();
 
       if (curHour !== prevHour || Math.floor(this.elapsed * 2) !== Math.floor((this.elapsed - dt) * 2)) {
         this.updateHUD();
@@ -11075,10 +11216,20 @@ class JuraganKosGame {
     sfx.updateTrafficAudio(dt, this.started && !isIndoorsNow && pzNow >= 2.2, passingVeh);
     this.updateAutoCloseDoors();
     this.checkTenantRoomPrivacy(dt);
-    if (this.controls.isSitting && (this.state.energy ?? 100) < 100) {
+    this.controls.canSprint = (this.state.energy ?? 100) > 8;
+    const isSprintingNow = this.started && isWalkingNow && this.controls.isSprinting;
+    if (isSprintingNow) {
+      // Gentle realistic stamina drain while sprinting (~2.1% energy/sec; stops automatically at 8%)
+      this.state.energy = Math.max(8, (this.state.energy ?? 100) - dt * 2.1);
+      if (this.elEnergyFill) this.elEnergyFill.style.width = `${Math.round(this.state.energy)}%`;
+    } else if (this.controls.isSitting && (this.state.energy ?? 100) < 100) {
       this.state.energy = Math.min(100, (this.state.energy ?? 100) + dt * 5.5);
       if (this.elEnergyFill) this.elEnergyFill.style.width = `${Math.round(this.state.energy)}%`;
     }
+    const elJoyBase = document.getElementById('joystick-base');
+    const elJoyKnob = document.getElementById('joystick-knob');
+    if (elJoyBase) elJoyBase.classList.toggle('sprinting', isSprintingNow);
+    if (elJoyKnob) elJoyKnob.classList.toggle('sprinting', isSprintingNow);
     const onTitleScreen = !this.started && !this.elStartOverlay.classList.contains('hidden');
     const savedTime = this.state.timeOfDay;
     const savedWeather = this.state.weather;
@@ -11088,6 +11239,7 @@ class JuraganKosGame {
       this.state.weather = 'sunny';
     }
     this.world.setPlayerSitting(this.controls.isSitting);
+    this.world.setPlayerSprinting(isSprintingNow);
     this.world.update(
       dt,
       this.elapsed,
@@ -11185,7 +11337,7 @@ class JuraganKosGame {
   private stepOutOfRoom(roomIdx: number) {
     const room = this.state.rooms[roomIdx];
     const cx = this.getRoomCenterX(roomIdx);
-    const outY = room.floor === 2 ? 3.28 : 0;
+    const outY = room.floor === 2 ? FLOOR2_Y : 0;
     this.controls.playerPos.set(cx, outY, -1.95);
     this.controls.setWalkTarget(cx, -1.95);
     room.doorOpen = false;

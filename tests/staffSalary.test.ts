@@ -125,7 +125,7 @@ test('mogok moral staf terpisah antara Kang Ujang dan Mbak Rini, sementara mogok
   assert.equal(isStaffOnStrike(st, 'ujang', 16), false);
 
   // Global strike karena gaji tidak terbayar berlaku untuk kedua staf
-  st.risk = { staffStrikeUntilDay: 20 };
+  st.risk = { loanBalance: 0, loanSource: 'none', loanInterestRate: 0, staffStrikeUntilDay: 20 };
   assert.equal(isStaffOnStrike(st, 'ujang', 20), true);
   assert.equal(isStaffOnStrike(st, 'rini', 20), true);
   assert.equal(isStaffOnStrike(st, 'rini', 21), false);

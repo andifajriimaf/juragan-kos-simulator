@@ -453,6 +453,45 @@ class SoundEngine {
     }, 25);
   }
 
+  private bgmPausedByVisibility = false;
+
+  /** Hentikan sementara scheduler BGM 25ms & suspend AudioContext saat tab/aplikasi masuk background (hemat baterai HP). */
+  public pauseForBackground() {
+    if (this.bgmTimer !== null) {
+      window.clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+      this.bgmPausedByVisibility = true;
+    }
+    this.nextBgmTime = 0;
+    if (this.ctx && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  /** Lanjutkan AudioContext & scheduler BGM saat pemain kembali ke tab/aplikasi. */
+  public resumeFromBackground() {
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    if (this.bgmPausedByVisibility) {
+      this.bgmPausedByVisibility = false;
+      this.startBgm();
+    }
+  }
+
+  /** Bersihkan timer & AudioContext saat halaman ditutup. */
+  public dispose() {
+    if (this.bgmTimer !== null) {
+      window.clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+    this.bgmPausedByVisibility = false;
+    if (this.ctx && this.ctx.state !== 'closed') {
+      this.ctx.close().catch(() => {});
+      this.ctx = null;
+    }
+  }
+
   /** Realistic FM-synthesized Indonesian neighborhood songbird (burung gereja / kutilang) — stereo panned & independent of BGM mute */
   private playBirdChirp() {
     const volScale = this.effectiveAmbienceVol(0.022);

@@ -39,6 +39,9 @@ export class PlayerControls {
   private isTouchDevice = false;
 
   public isSitting = false;
+  public isSprinting = false;
+  public sprintLocked = false;
+  public canSprint = true;
   private wasInsideLaundry = false;
   private savedOutdoorYaw = Math.atan2(7.2, 9.4);
   private savedOutdoorPitch = 0.66;
@@ -76,17 +79,25 @@ export class PlayerControls {
   private standUpForward() {
     if (!this.isSitting) return;
     this.isSitting = false;
+    // If seated inside Gazebo Taman, step cleanly onto the yard right outside its east entrance (never trapped inside gazebo collider)
+    if (this.playerPos.x >= -6.4 && this.playerPos.x <= -3.9 && this.playerPos.z >= 1.55 && this.playerPos.z <= 4.05) {
+      this.playerPos.set(-3.55, 0, 2.8);
+      return;
+    }
     // Step cleanly off the FRONT of the bench/chair along facing direction so Juragan NEVER gets pushed behind the backrest!
     this.playerPos.x += Math.sin(this.charFacingYaw) * 0.85;
     this.playerPos.z += Math.cos(this.charFacingYaw) * 0.85;
   }
 
+  private lastHasBlockB = false;
+
   public setWalkTarget(x: number, z: number) {
     this.standUpForward();
+    const maxX = this.lastHasBlockB ? 21.0 : 7.35;
     this.walkTarget = new THREE.Vector3(
-      Math.max(-7.55, Math.min(21.0, x)),
+      Math.max(-7.55, Math.min(maxX, x)),
       0,
-      Math.max(-7.05, Math.min(21.2, z))
+      Math.max(-12.35, Math.min(21.2, z))
     );
   }
 
@@ -95,6 +106,14 @@ export class PlayerControls {
     this.isSitting = true;
     this.playerPos.set(x, y, z);
     this.charFacingYaw = facingYaw;
+  }
+
+  public teleportTo(x: number, y: number, z: number, facingYaw?: number) {
+    this.isSitting = false;
+    this.walkTarget = null;
+    this.playerPos.set(x, y, z);
+    if (facingYaw !== undefined) this.charFacingYaw = facingYaw;
+    this.syncCameraImmediate();
   }
 
   public startDepartureWalk(onDone: () => void) {
@@ -112,14 +131,36 @@ export class PlayerControls {
     this.onDepartureDone = onDone;
   }
 
+  public toggleSprintLock(): boolean {
+    if (!this.canSprint && !this.sprintLocked) return false;
+    this.sprintLocked = !this.sprintLocked;
+    if (this.sprintLocked) {
+      this.standUpForward();
+      this.walkTarget = null;
+    } else {
+      this.isSprinting = false;
+    }
+    return this.sprintLocked;
+  }
+
   public resetToYard() {
     this.isSitting = false;
+    this.isSprinting = false;
+    this.sprintLocked = false;
     this.walkTarget = null;
     this.departureWaypoints = [];
     this.onDepartureDone = null;
+    this.keys.clear();
+    this.enabled = true;
     this.playerPos.set(0, 0, 2.8);
     this.charFacingYaw = Math.PI;
     this.syncCameraImmediate();
+  }
+
+  public clearKeys() {
+    this.keys.clear();
+    this.isSprinting = false;
+    this.sprintLocked = false;
   }
 
   public clearWalkTarget() {
@@ -166,10 +207,27 @@ export class PlayerControls {
 
   private bindDesktopEvents() {
     window.addEventListener('keydown', (e) => {
+      if (!this.enabled) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       this.keys.add(e.code);
     });
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
+    });
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.keys.clear();
     });
 
     // Mouse wheel zoom in BOTH isometric and third_person modes
@@ -426,14 +484,14 @@ export class PlayerControls {
     if (this.isInsideLaundry(state)) {
       if (this.laundryCamView === 'counter') {
         // Fixed Warteg-style serving camera in front of the machines (unobstructed view of counter & 3 customers!)
-        pos.set(19.35, 1.65, 2.55);
-        look.set(16.85, 1.28, 2.55);
+        pos.set(19.75, 1.72, 2.55);
+        look.set(16.65, 1.22, 2.55);
         return this._desiredCam;
       }
       if (this.laundryCamView === 'machines') {
-        // Fixed Warteg-style machine camera framing all 3 stacked Washer-Dryer towers cleanly!
-        pos.set(18.18, 1.62, 2.55);
-        look.set(20.42, 1.18, 2.55);
+        // Positioned at the inner edge of the counter (clear of outside customers/umbrellas) with 58° interior FOV so all 3 Washer-Dryer towers fit cleanly!
+        pos.set(17.95, 1.56, 2.55);
+        look.set(20.42, 1.12, 2.55);
         return this._desiredCam;
       }
       // Free 360° orbit POV inside Laundry when player chooses 'Kamera Bebas'
@@ -583,6 +641,22 @@ export class PlayerControls {
       forward -= this.joyY;
       strafe += this.joyX;
 
+      // PUBG-style Auto-Sprint lock: hands-free forward run when idle, or sprint in any 360° direction you steer!
+      if (this.sprintLocked) {
+        const pullBackIn3p =
+          this.cameraMode !== 'isometric' &&
+          (forward < -0.25 || this.keys.has('KeyS') || this.keys.has('ArrowDown'));
+        if (!this.canSprint || pullBackIn3p) {
+          this.sprintLocked = false;
+        } else if (Math.hypot(forward, strafe) < 0.08) {
+          forward = 1;
+        }
+      }
+
+      const joyFullPush = Math.hypot(this.joyX, this.joyY) > 0.85;
+      const shiftHeld = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+      const wantsSprint = this.canSprint && !this.isSitting && (shiftHeld || this.sprintLocked || joyFullPush);
+
       const inputLen = Math.hypot(forward, strafe);
       if (inputLen > 0.05) {
         this.standUpForward();
@@ -591,6 +665,8 @@ export class PlayerControls {
           forward /= inputLen;
           strafe /= inputLen;
         }
+        const activeSpeed = wantsSprint ? this.moveSpeed * 1.62 : this.moveSpeed;
+        this.isSprinting = wantsSprint;
         if (this.cameraMode === 'isometric') {
           // Move aligned to current rotated isometric camera yaw (works inside Laundry 360° POV too!)
           const camForward = new THREE.Vector3(
@@ -599,13 +675,13 @@ export class PlayerControls {
             -Math.cos(this.isoYaw)
           ).normalize();
           const camRight = new THREE.Vector3(-camForward.z, 0, camForward.x);
-          vx = (camForward.x * forward + camRight.x * strafe) * this.moveSpeed * dt;
-          vz = (camForward.z * forward + camRight.z * strafe) * this.moveSpeed * dt;
+          vx = (camForward.x * forward + camRight.x * strafe) * activeSpeed * dt;
+          vz = (camForward.z * forward + camRight.z * strafe) * activeSpeed * dt;
         } else {
           const sin = Math.sin(this.yaw);
           const cos = Math.cos(this.yaw);
-          vx = (-sin * forward + cos * strafe) * this.moveSpeed * dt;
-          vz = (-cos * forward - sin * strafe) * this.moveSpeed * dt;
+          vx = (-sin * forward + cos * strafe) * activeSpeed * dt;
+          vz = (-cos * forward - sin * strafe) * activeSpeed * dt;
         }
         movingSpeed = Math.min(1, inputLen);
       } else if (this.walkTarget) {
@@ -615,12 +691,17 @@ export class PlayerControls {
         const dist = Math.hypot(dx, dz);
         if (dist < 0.25) {
           this.walkTarget = null;
+          this.isSprinting = false;
         } else {
-          const step = Math.min(dist, this.moveSpeed * dt);
+          const activeSpeed = wantsSprint ? this.moveSpeed * 1.62 : this.moveSpeed;
+          this.isSprinting = wantsSprint;
+          const step = Math.min(dist, activeSpeed * dt);
           vx = (dx / dist) * step;
           vz = (dz / dist) * step;
           movingSpeed = 1;
         }
+      } else {
+        this.isSprinting = false;
       }
 
       if (movingSpeed > 0.02) {
@@ -641,15 +722,10 @@ export class PlayerControls {
         }
         this.playerPos.x = nextX;
         this.playerPos.z = nextZ;
-        const pushed = this.resolveCollisions(colliders, state);
-        if (pushed && this.walkTarget) {
-          const movedDist = Math.hypot(this.playerPos.x - curX, this.playerPos.z - curZ);
-          if (movedDist < Math.hypot(vx, vz) * 0.15) {
-            this.walkTarget = null;
-          }
-        }
+        this.resolveCollisions(colliders, state);
 
-        const maxX = state.upgrades.lahan_baru ? 21.0 : 7.35;
+        this.lastHasBlockB = Boolean(state.upgrades.lahan_baru);
+        const maxX = this.lastHasBlockB ? 21.0 : 7.35;
         this.playerPos.x = Math.max(-7.55, Math.min(maxX, this.playerPos.x));
         this.playerPos.z = Math.max(-12.35, Math.min(21.2, this.playerPos.z));
 
@@ -670,6 +746,15 @@ export class PlayerControls {
           // Back edge of stair landing (no floor behind z = -2.42 when x < -5.85)
           if (this.playerPos.x < -5.85 && this.playerPos.z < -2.42) {
             this.playerPos.z = -2.42;
+          }
+        }
+
+        // Cancel tap-to-walk if collision or world/balcony boundary stopped forward progress (prevents walking in place)
+        if (this.walkTarget) {
+          const movedDist = Math.hypot(this.playerPos.x - curX, this.playerPos.z - curZ);
+          const intendedDist = Math.hypot(vx, vz);
+          if (intendedDist > 0.001 && movedDist < intendedDist * 0.15) {
+            this.walkTarget = null;
           }
         }
 
@@ -752,6 +837,13 @@ export class PlayerControls {
     }
     this.wasInsideLaundry = nowInLaundry;
 
+    const sprintFovBoost = !nowInLaundry && this.isSprinting ? 3.5 : 0;
+    const targetFov = (nowInLaundry ? 58 : this.cameraMode === 'isometric' ? 35 : 58) + sprintFovBoost;
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 8);
+      this.camera.updateProjectionMatrix();
+    }
+
     const { pos, look } = this.computeDesiredCamera(state);
     this.smoothCamPos.lerp(pos, Math.min(1, dt * 8));
     this.smoothLookTarget.lerp(look, Math.min(1, dt * 10));
@@ -770,6 +862,8 @@ export class PlayerControls {
         if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
         if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
         if (c.requireTaman && (!state.upgrades.taman_mewah || state.upgrades.kolam_mewah)) continue;
+        if (c.requireFasadMewah && !state.upgrades.fasad_mewah) continue;
+        if (c.requireGazebo && !state.yardDecor?.gazebo_taman) continue;
         if (c.requireKolamMewah && !state.upgrades.kolam_mewah) continue;
         if (c.requireNoKolamMewah && state.upgrades.kolam_mewah && state.upgrades.lahan_baru) continue;
         if (c.requireLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry')) continue;

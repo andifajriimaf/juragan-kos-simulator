@@ -136,6 +136,9 @@ export interface OjolOrderState {
   pickedUp: boolean;
   placedAtDoor?: boolean;
   notifiedViaWa?: boolean;
+  price?: number;
+  arrivedDay?: number;
+  arrivedHour?: number;
 }
 
 export interface TenantData {
@@ -163,7 +166,7 @@ export interface TenantData {
   daysStayed: number;
   missedPayments: number;
   agreedRent: number;
-  nextBillDay?: number; // Hari jatuh tempo tagihan bulanan berikutnya (30 hari sekali)
+  nextBillDay?: number; // Hari jatuh tempo tagihan sewa berikutnya (tiap BILLING_CYCLE_DAYS = 10 hari)
   matchScore: number; // number of wishes matched on move-in
   activity?: TenantActivity;
   complaint?: TenantComplaint | null;
@@ -405,6 +408,8 @@ export interface GameState {
   wifiBroken: boolean;
   trashSpots: TrashSpotState[];
   prospectiveTenant: TenantData | null;
+  prospectiveArrivedHour?: number;
+  prospectiveArrivedDay?: number;
   nightGuest: NightGuestState;
   ojolOrder: OjolOrderState;
   buDewiOrder?: {
@@ -535,6 +540,7 @@ export interface InteractableInfo {
     | 'bed_sleep'
     | 'placed_plant'
     | 'garden_bench'
+    | 'elevator'
     | 'ojol_courier'
     | 'side_business'
     | 'laundry_customer'

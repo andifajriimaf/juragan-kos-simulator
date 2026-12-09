@@ -13,7 +13,7 @@ Game simulasi 3D santai: mulai dari kos warisan yang kumuh, rapikan lingkungan, 
 - Ekonomi: sewa, tagihan bulanan, perawatan barang, pinjaman bank/rentenir/KUR, rating & reputasi.
 - Suara prosedural penuh (Web Audio): BGM pagi/sore/malam/hujan, burung, jangkrik, kentongan, thunder, footstep.
 - Mode Tes (sandbox) yang tidak menimpa save asli, Mode Foto, dan preset Grafis Ringan untuk HP.
-- **3 preset kesulitan** (Santai / Normal / Ketat) yang dipilih saat awal main atau lewat **Mulai Baru** (tampil terkunci di Pengaturan selama save berjalan). Preset mengubah modal awal, rating awal, pengali tagihan tanggal 1, dan peluang penghuni telat bayar.
+- **3 preset kesulitan** (Santai / Normal / Ketat) yang dipilih saat awal main atau lewat **Mulai Baru** (tampil terkunci di Pengaturan selama save berjalan). Preset mengubah modal awal, rating awal, pengali tagihan periodik (tiap 10 hari), dan peluang penghuni telat bayar.
 - **Kecepatan & skala teks** bisa diatur di Pengaturan → Kos & Kamera: Kecepatan Teks (Instan / Cepat / Normal / Lambat), Ukuran Teks aksesibilitas (Kecil / Normal / Besar) yang mencakup HUD, dialog, modal, & HP Juragan, serta **Animasi UI** (Ikut HP / Kurangi) untuk mematikan transisi & animasi menu tanpa mengubah setelan HP.
 - **Siklus kos**: sewa & tagihan rutin (listrik, air, RT, gaji staf) ditagih tiap **10 hari**, sedangkan **bunga pinjaman** tetap bulanan (hari 31, 61, …) supaya label "10%/bln" tetap benar.
 
@@ -48,7 +48,7 @@ Game simulasi 3D santai: mulai dari kos warisan yang kumuh, rapikan lingkungan, 
 - Titik HP kanan bawah: buka HP Juragan
 - Tombol Tidur aktif mulai jam 21.00 (atau saat Energi 0%)
 
-Game otomatis meminta orientasi landscape di HP dan memakai preset Grafis Ringan (bisa diubah di Pengaturan → Kos & Kamera).
+Game meminta orientasi landscape otomatis di browser yang mendukung (Android/PWA; di Safari iOS putar layar HP secara manual) dan memakai preset Grafis Ringan (bisa diubah di Pengaturan → Kos & Kamera).
 
 ## Menjalankan
 
@@ -67,7 +67,7 @@ Butuh Node 22.18+ (Vite 8, TypeScript 5.9, dan `node --experimental-strip-types`
 - Publikasi otomatis ke GitHub Pages lewat `.github/workflows/deploy-pages.yml` setiap push ke `main`; pull request hanya menjalankan build check.
 - Di HP: buka situs → Bagikan (iOS) / menu (Android) → "Tambahkan ke Layar Utama".
 - Service worker menyimpan aset untuk offline. Saat ada versi baru, muncul tombol **"Versi baru tersedia"** — tap untuk memuat ulang.
-- Nama cache di `public/sw.js` (`CACHE_NAME`) di-bump manual setiap rilis besar.
+- Cache di `public/sw.js` dipisah otomatis saat build menjadi `APP_CACHE` (bundle JS/CSS per versi) dan `MODELS_CACHE` (model 3D `.glb` persisten agar update kode tidak mengunduh ulang aset 3D).
 
 ## Simpan & backup
 

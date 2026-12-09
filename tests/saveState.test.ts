@@ -1,0 +1,183 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  ALL_GLOBAL_UPGRADES,
+  clearAllSaveProgress,
+  createDefaultUpgrades,
+  createInitialState,
+  CURRENT_SAVE_VERSION,
+  GUIDE_STORAGE_KEYS,
+  loadState,
+  migrateSave,
+  SAVE_BACKUP_KEYS,
+  SAVE_KEY,
+} from '../src/game/saveState.ts';
+import { CHECKPOINT_KEY, readCheckpoint } from '../src/game/checkpoint.ts';
+
+function createMemoryStorage(): Storage {
+  const map = new Map<string, string>();
+  return {
+    get length() {
+      return map.size;
+    },
+    clear() {
+      map.clear();
+    },
+    getItem(key: string) {
+      return map.has(key) ? map.get(key)! : null;
+    },
+    key(index: number) {
+      return Array.from(map.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      map.delete(key);
+    },
+    setItem(key: string, value: string) {
+      map.set(key, String(value));
+    },
+  };
+}
+
+function withMockLocalStorage<T>(storage: Storage, fn: () => T): T {
+  const g = globalThis as { localStorage?: Storage };
+  const prev = g.localStorage;
+  g.localStorage = storage;
+  try {
+    return fn();
+  } finally {
+    if (prev === undefined) {
+      delete g.localStorage;
+    } else {
+      g.localStorage = prev;
+    }
+  }
+}
+
+test('createInitialState menghormati preset difficulty dan membuat 3 kamar awal', () => {
+  const normal = createInitialState('normal');
+  const santai = createInitialState('santai');
+  const ketat = createInitialState('ketat');
+
+  assert.equal(normal.saveVersion, CURRENT_SAVE_VERSION);
+  assert.equal(normal.rooms.length, 3);
+  assert.equal(normal.difficulty, 'normal');
+  assert.equal(santai.difficulty, 'santai');
+  assert.equal(ketat.difficulty, 'ketat');
+  assert.ok(santai.money > normal.money);
+  assert.ok(normal.money > ketat.money);
+});
+
+test('migrateSave menolak JSON rusak atau save tanpa minimal 3 kamar', () => {
+  assert.equal(migrateSave('{corrupt'), null);
+  assert.equal(migrateSave('null'), null);
+  assert.equal(migrateSave(JSON.stringify({ rooms: [] })), null);
+  assert.equal(migrateSave(JSON.stringify({ rooms: [{ id: 101 }, { id: 102 }] })), null);
+});
+
+test('migrateSave melengkapi field legacy yang hilang dan menjalankan migrasi versi', () => {
+  const legacyRaw = JSON.stringify({
+    day: 12,
+    money: 450_000,
+    rating: 4.1,
+    rooms: [
+      {
+        id: 101,
+        wallPaint: 'warna_tidak_dikenal',
+        furniture: { bed: 1 },
+        tenant: {
+          name: 'Budi',
+          job: 'Mahasiswa',
+          nextBillDay: 40,
+        },
+      },
+      { id: 201 },
+      { id: 401, floor: 1 },
+    ],
+  });
+
+  const migrated = migrateSave(legacyRaw);
+  assert.ok(migrated);
+  assert.equal(migrated.saveVersion, CURRENT_SAVE_VERSION);
+  assert.equal(migrated.difficulty, 'normal');
+  assert.equal(migrated.kosName, 'Kos Berkah');
+  assert.equal(migrated.sideBusiness, 'none');
+  assert.ok(migrated.laundry);
+  assert.equal(migrated.laundry.machines.length, 3);
+
+  assert.equal(migrated.rooms[0].wallPaint, 'krem');
+  assert.equal(migrated.rooms[0].floor, 1);
+  assert.equal(migrated.rooms[0].block, 'A');
+  assert.equal(migrated.rooms[1].floor, 2);
+  assert.equal(migrated.rooms[1].block, 'A');
+  // Migrasi v1->v2 memperbaiki kamar Blok B Lantai 2 (401) dari floor 1 -> 2
+  assert.equal(migrated.rooms[2].floor, 2);
+  assert.equal(migrated.rooms[2].block, 'B');
+
+  const tenant = migrated.rooms[0].tenant;
+  assert.ok(tenant);
+  assert.equal(tenant.trait, 'ramah');
+  assert.equal(tenant.satisfaction, 74);
+  assert.ok(tenant.agreedRent > 0);
+  assert.ok((tenant.depositPaid ?? 0) > 0);
+  assert.equal(migrated.risk?.unpaidStaffSalary, 0);
+});
+
+test('loadState otomatis fallback ke backup jika save utama korup', () => {
+  const storage = createMemoryStorage();
+  const validState = createInitialState('santai');
+  validState.day = 8;
+  validState.kosName = 'Kos Cadangan';
+
+  storage.setItem(SAVE_KEY, '{rusak-total');
+  storage.setItem(SAVE_BACKUP_KEYS[0], JSON.stringify(validState));
+
+  const loaded = withMockLocalStorage(storage, () => loadState());
+  assert.ok(loaded);
+  assert.equal(loaded.day, 8);
+  assert.equal(loaded.kosName, 'Kos Cadangan');
+  assert.equal(loaded.difficulty, 'santai');
+});
+
+test('loadState memindahkan chapterCheckpointJson lama ke kunci terpisah', () => {
+  const storage = createMemoryStorage();
+  const state = createInitialState('normal');
+  state.chapterCheckpointLevel = 2;
+  state.chapterCheckpointJson = JSON.stringify({ day: 5, money: 999_000 });
+  storage.setItem(SAVE_KEY, JSON.stringify(state));
+
+  const loaded = withMockLocalStorage(storage, () => loadState());
+  assert.ok(loaded);
+  assert.equal(loaded.chapterCheckpointJson, undefined);
+  const cp = readCheckpoint(storage);
+  assert.ok(cp);
+  assert.equal(cp.level, 2);
+});
+
+test('clearAllSaveProgress membersihkan save utama, backup, checkpoint, dan semua kunci panduan', () => {
+  const storage = createMemoryStorage();
+  storage.setItem(SAVE_KEY, 'main');
+  for (const bk of SAVE_BACKUP_KEYS) storage.setItem(bk, 'backup');
+  storage.setItem(CHECKPOINT_KEY, 'cp');
+  for (const gk of GUIDE_STORAGE_KEYS) storage.setItem(gk, '1');
+  storage.setItem('unrelated_setting', 'keep-me');
+
+  clearAllSaveProgress(storage);
+
+  assert.equal(storage.getItem(SAVE_KEY), null);
+  for (const bk of SAVE_BACKUP_KEYS) assert.equal(storage.getItem(bk), null);
+  assert.equal(storage.getItem(CHECKPOINT_KEY), null);
+  for (const gk of GUIDE_STORAGE_KEYS) assert.equal(storage.getItem(gk), null);
+  assert.equal(storage.getItem('unrelated_setting'), 'keep-me');
+});
+
+test('createDefaultUpgrades mencakup seluruh 14 upgrade global dan menghormati overrides', () => {
+  const allFalse = createDefaultUpgrades(false);
+  assert.equal(Object.keys(allFalse).length, ALL_GLOBAL_UPGRADES.length);
+  for (const key of ALL_GLOBAL_UPGRADES) {
+    assert.equal(allFalse[key], false);
+  }
+  const testMode = createDefaultUpgrades(true, { laundry_mewah: false });
+  assert.equal(testMode.wifi_pro, true);
+  assert.equal(testMode.kolam_mewah, true);
+  assert.equal(testMode.laundry_mewah, false);
+});

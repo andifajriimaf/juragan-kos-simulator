@@ -724,6 +724,7 @@ class QuaterniusCharacterManager {
     let idleClock = Math.random() * Math.PI * 2;
     let lookTarget: THREE.Vector3 | null = null;
     let headYawCur = 0;
+    let prevAppliedHeadYaw = 0;
     let lastPosX = root.position.x;
     let lastPosZ = root.position.z;
     let hasLastPos = false;
@@ -845,7 +846,7 @@ class QuaterniusCharacterManager {
             const moved = Math.hypot(root.position.x - lastPosX, root.position.z - lastPosZ);
             const speed = moved / safeDt;
             if (speed > 0.12) {
-              const targetTs = Math.max(0.72, Math.min(1.65, speed / 1.48));
+              const targetTs = Math.max(0.72, Math.min(2.25, speed / 1.48));
               walkTimeScale += (targetTs - walkTimeScale) * Math.min(1, safeDt * 8);
               actWalk.setEffectiveTimeScale(walkTimeScale);
             }
@@ -855,6 +856,11 @@ class QuaterniusCharacterManager {
           hasLastPos = true;
         } else {
           hasLastPos = false;
+        }
+        // Undo any previous additive head yaw before mixer/rest evaluation so heads NEVER accumulate & spin 360°!
+        if (bHead && prevAppliedHeadYaw !== 0) {
+          bHead.rotation.y -= prevAppliedHeadYaw;
+          prevAppliedHeadYaw = 0;
         }
         if (walking && !sitting) {
           mixer.update(safeDt);
@@ -957,6 +963,7 @@ class QuaterniusCharacterManager {
           headYawCur += (desiredYaw - headYawCur) * Math.min(1, safeDt * 7);
           if (Math.abs(headYawCur) > 0.005) {
             bHead.rotation.y += headYawCur;
+            prevAppliedHeadYaw = headYawCur;
           }
         }
         if (hasUmbrella && umbrellaGroup && bHandR) {
@@ -1805,7 +1812,7 @@ class QuaterniusCharacterManager {
             if (moved < 2.5) {
               const speed = moved / Math.max(0.001, clampedDt);
               if (speed > 0.05) {
-                const targetTs = Math.max(0.75, Math.min(1.6, speed / 1.35));
+                const targetTs = Math.max(0.75, Math.min(2.25, speed / 1.35));
                 walkTimeScale += (targetTs - walkTimeScale) * Math.min(1, clampedDt * 8);
               }
             }

@@ -1,5 +1,8 @@
 node_modules/
 dist/
+coverage/
+.vite/
+.env*
 .DS_Store
 *.log
 _render_*.html

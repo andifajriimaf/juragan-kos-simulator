@@ -5,7 +5,7 @@ import { disposeSprite, makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox
 import { computeLighting } from './lighting';
 import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion';
 import { removeAndDispose } from './disposeObject';
-import { findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam';
+import { chooseObstacleTurnSign, computeSideDetour, findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam';
 import { STREET_WALKER_POOL } from './streetWalkers';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
@@ -16,6 +16,23 @@ import {
   WallPaintId,
 } from '../types';
 import { EXTERIOR_PAINT_CATALOG, getWallPaint, KOS_THEME_CATALOG } from '../data';
+import { recordRuntimeError } from '../game/errorLog';
+
+function logAssetError(context: string, err: unknown): void {
+  console.error(context, err);
+  try {
+    recordRuntimeError(
+      {
+        source: 'error',
+        message: context,
+        detail: err instanceof Error ? err.message : String(err ?? ''),
+      },
+      typeof localStorage !== 'undefined' ? localStorage : undefined
+    );
+  } catch {
+    /* abaikan jika storage tidak tersedia */
+  }
+}
 
 import {
   makeAsphaltBumpTexture,
@@ -36,6 +53,8 @@ import {
   quaterniusOptsFromPlayer,
 } from './QuaterniusCharacterLoader';
 
+export const FLOOR2_Y = 3.28;
+
 export type FeedbackBurstKind = 'cash' | 'sparkle' | 'heart' | 'dust' | 'alert';
 
 export interface AABB {
@@ -51,6 +70,8 @@ export interface AABB {
   requireNoBlockB?: boolean;
   requireBlockB?: boolean;
   requireTaman?: boolean;
+  requireFasadMewah?: boolean;
+  requireGazebo?: boolean;
   requireKolamMewah?: boolean;
   requireNoKolamMewah?: boolean;
   requireLaundry?: boolean;
@@ -86,6 +107,7 @@ interface RoomVisuals {
   leakPuddle: THREE.Mesh;
   brokenAlertSprite: THREE.Sprite;
   lastDarkState?: 'normal' | 'off' | 'broken';
+  interiorCulled?: boolean;
   furnitureMeshes: Record<FurnitureType, THREE.Group>;
   slotMeshes: Record<FurnitureType, THREE.Mesh>;
   fanBlades: THREE.Group;
@@ -100,7 +122,7 @@ interface RoomVisuals {
     doorAutoClose: boolean;
     benchSeat?: [number, number, number];
     sitAtHangout?: boolean;
-    returningForActivity?: 'sleeping' | 'in_room';
+    returningForActivity?: 'sleeping' | 'in_room' | 'out';
   };
 }
 
@@ -144,6 +166,9 @@ export class KosWorld {
   private blockBFloor2LuxPillars = new THREE.Group();
   private blockBLuxGroup = new THREE.Group();
   private blockBRoof = new THREE.Group();
+  private elevatorGroup = new THREE.Group();
+  private elevatorCabinGroup: THREE.Group | null = null;
+  private elevatorTargetY = 0;
   private constructionAnim: {
     kind: 'lantai_2' | 'lahan_baru' | 'blok_b_lantai_2';
     elapsed: number;
@@ -397,6 +422,11 @@ export class KosWorld {
   private mobileBathLight: THREE.PointLight | null = null;
   private streetLight: THREE.PointLight;
   private shadowDirty = true;
+  private lastShadowSunX = -999;
+  private lastShadowSunY = -999;
+  private animFrameCounter = 0;
+  private dynamicColliderPool: AABB[] = [];
+  private lastWalkerRotateAt = 0;
   private cloudInstanced: THREE.InstancedMesh | null = null;
   private cloudData: { x: number; y: number; z: number; scale: number; puffs: [number, number, number, number][] }[] = [];
   private cloudTmpObj = new THREE.Object3D();
@@ -516,12 +546,12 @@ export class KosWorld {
       (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
     this.isMobileGpu = isMobileGpu;
     this.sunLight.castShadow = !isMobileGpu;
-    this.sunLight.shadow.mapSize.set(isMobileGpu ? 512 : 2048, isMobileGpu ? 512 : 2048);
-    if (isMobileGpu) {
-      this.mobileRoomLight = new THREE.PointLight(0xffe9bd, 0.0, 7.5);
-      this.mobileBathLight = new THREE.PointLight(0xfffbeb, 0.0, 5.2);
-      this.scene.add(this.mobileRoomLight, this.mobileBathLight);
-    }
+    this.sunLight.shadow.mapSize.set(isMobileGpu ? 512 : 1024, isMobileGpu ? 512 : 1024);
+    // Pool 2 dynamic room PointLights across ALL devices (PC + Mobile) instead of 32 static per-room PointLights!
+    // Cuts active PointLights in WebGL fragment shaders from ~36 down to 5 — massive late-game FPS boost when kos is huge!
+    this.mobileRoomLight = new THREE.PointLight(0xffe9bd, 0.0, 7.5);
+    this.mobileBathLight = new THREE.PointLight(0xfffbeb, 0.0, 5.2);
+    this.scene.add(this.mobileRoomLight, this.mobileBathLight);
     this.sunLight.shadow.camera.near = 2;
     this.sunLight.shadow.camera.far = 75;
     const d = 27;
@@ -613,7 +643,7 @@ export class KosWorld {
         this.playerRig = char;
         this.playerRoot.add(char.group);
       })
-      .catch((err) => console.error('Gagal memuat karakter pemain:', err));
+      .catch((err) => logAssetError('Gagal memuat karakter pemain:', err));
   }
 
   public setPlayerWalking(walking: boolean) {
@@ -634,6 +664,12 @@ export class KosWorld {
 
   public setPlayerSitting(sitting: boolean) {
     this.playerRig?.setSitting(sitting);
+  }
+
+  private playerSprinting = false;
+
+  public setPlayerSprinting(sprinting: boolean) {
+    this.playerSprinting = sprinting;
   }
 
   /** Toggle lightweight graphics preset (reduces street walkers & traffic vehicles without lowering 1.0x resolution) */
@@ -1190,12 +1226,12 @@ export class KosWorld {
       waypoints.push({ x: -6.82, y: 0.02, z: 2.05 });
       waypoints.push({ x: -6.82, y: 0.24, z: 1.5 });
       waypoints.push({ x: -6.82, y: 3.24, z: -1.3 });
-      waypoints.push({ x: -6.82, y: 3.28, z: -2.22 });
+      waypoints.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
       if (rv.block === 'B') {
-        waypoints.push({ x: 7.25, y: 3.28, z: -2.22 });
+        waypoints.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
       }
-      waypoints.push({ x: rv.centerX, y: 3.28, z: -2.22 });
-      waypoints.push({ x: rv.centerX, y: 3.28, z: -5.2 });
+      waypoints.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
+      waypoints.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.2 });
     } else if (rv.block === 'B') {
       this.pushKolamSafeWaypoints(waypoints, rig.group.position.x, rig.group.position.z, 11.8, -0.35);
       waypoints.push({ x: 11.8, y: 0.04, z: -0.35 });
@@ -1378,22 +1414,31 @@ export class KosWorld {
     const distWallMat = this.mat(0xd6cfc2, 0.9);
     const distRoofMat = this.mat(0x8c3b20, 0.86);
     const distantTrees: [number, number, number][] = [
-      [-34, -22, 1.35], [-26, -26, 1.5], [-18, -28, 1.4], [-9, -29, 1.6], [2, -30, 1.45],
-      [12, -29, 1.55], [22, -28, 1.4], [32, -26, 1.5], [42, -22, 1.35],
-      [-38, -10, 1.45], [-36, 2, 1.3], [42, -8, 1.5], [44, 4, 1.35],
+      [-36, -24, 1.05], [-26, -28, 1.15], [-16, -30, 1.05], [-6, -31, 1.15], [5, -31, 1.1],
+      [16, -30, 1.15], [26, -28, 1.05], [36, -25, 1.1], [44, -22, 1.05],
+      [-40, -10, 1.1], [-38, 2, 1.0], [44, -8, 1.1], [46, 4, 1.0],
     ];
+    const distCrownGeo = new THREE.DodecahedronGeometry(1, 1);
     distantTrees.forEach(([tx, tz, sc], ti) => {
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * sc, 0.32 * sc, 2.8 * sc, 7), distTrunkMat);
-      trunk.position.set(tx, 1.4 * sc, tz);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * sc, 0.24 * sc, 2.4 * sc, 7), distTrunkMat);
+      trunk.position.set(tx, 1.2 * sc, tz);
       this.scene.add(trunk);
-      const crown = new THREE.Mesh(new THREE.SphereGeometry(2.1 * sc, 9, 7), distLeafMats[ti % distLeafMats.length]);
-      crown.scale.set(1.15, 0.85, 1.05);
-      crown.position.set(tx, 3.4 * sc, tz);
-      this.scene.add(crown);
+      const leafMat = distLeafMats[ti % distLeafMats.length];
+      for (const [ox, oy, oz, rx, ry, rz] of [
+        [0, 2.75, 0, 1.35, 1.0, 1.3],
+        [-0.75, 2.45, 0.35, 0.92, 0.78, 0.9],
+        [0.72, 2.52, -0.3, 0.95, 0.8, 0.92],
+        [0.12, 3.35, 0.1, 0.85, 0.72, 0.85],
+      ]) {
+        const crown = new THREE.Mesh(distCrownGeo, leafMat);
+        crown.position.set(tx + ox * sc, oy * sc, tz + oz * sc);
+        crown.scale.set(rx * sc, ry * sc, rz * sc);
+        this.scene.add(crown);
+      }
     });
     const distantHouses: [number, number, number, number][] = [
       [-28, -22, 6.2, 4.4], [-14, -24, 7.0, 4.8], [6, -25, 6.8, 4.6], [26, -23, 6.4, 4.5],
-      [-32, -4, 5.8, 4.2], [36, -6, 6.2, 4.4],
+      [-34, -14, 5.8, 4.2], [43.5, -14, 6.2, 4.4],
     ];
     for (const [hx, hz, hw, hd] of distantHouses) {
       this.addBox(hw, 3.2, hd, hx, 1.6, hz, distWallMat, this.scene, false, false);
@@ -1548,15 +1593,74 @@ export class KosWorld {
       );
     }
 
-    // Neighboring realistic Indonesian houses: same-side houses aligned neatly near the north sidewalk (front fence at z=5.5), across-the-street at z=22.9 (fence behind the wide sidewalk)!
+    // Neighboring realistic Indonesian houses across the street (z=22.9); left & right same-side plots stay open "TANAH DIJUAL" expansion lots!
     const roofTex = makeRoofTexture();
     const houseConfigs = [
-      { x: -15, z: 0.85, w: 6.5, h: 3.4, d: 5.2, wall: 0xf7dfc2, roof: 0xc94f27, faceRoad: false },
-      { x: 27.5, z: 0.7, w: 6.8, h: 3.6, d: 5.5, wall: 0xdff5e3, roof: 0xb54420, faceRoad: false },
       { x: -13, z: 22.9, w: 7.0, h: 3.5, d: 5.2, wall: 0xfde8d8, roof: 0xc4562a, faceRoad: true },
       { x: -1.5, z: 22.9, w: 6.6, h: 3.4, d: 5.0, wall: 0xe6f4ea, roof: 0x9a3412, faceRoad: true },
       { x: 11, z: 22.9, w: 6.8, h: 3.4, d: 5.2, wall: 0xe3e8fa, roof: 0xb54420, faceRoad: true },
     ];
+
+    // Two future-expansion empty lots flanking Kos (Left & Right) with perimeter wood fence & "TANAH DIJUAL" signboards
+    const futureSaleSignTex = makeCanvasTexture(360, 200, (ctx, w, h) => {
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(8, 8, w - 16, h - 16);
+      ctx.fillStyle = '#dc2626';
+      ctx.font = 'bold 42px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('TANAH DIJUAL', w / 2, 74);
+      ctx.fillStyle = '#1e293b';
+      ctx.font = 'bold 22px sans-serif';
+      ctx.fillText('LAHAN EKSPANSI', w / 2, 122);
+      ctx.fillStyle = '#475569';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText('Segera Hadir', w / 2, 160);
+    });
+    const futureLotPostMat = this.mat(0x78350f, 0.82);
+    const futureLotRailMat = this.mat(0xa16207, 0.8);
+    const futureLotSignMat = new THREE.MeshStandardMaterial({ map: futureSaleSignTex, roughness: 0.55 });
+    const futureLotBackMat = this.mat(0x64748b, 0.78);
+    const futureLotGroundMat = this.mat(0x65a30d, 0.94);
+    for (const lot of [
+      { cx: -14.8, cz: -1.6, w: 10.6, d: 13.4, signX: -14.8, signZ: 4.55, rotY: 0.12 },
+      { cx: 28.4, cz: -1.6, w: 10.6, d: 13.4, signX: 28.4, signZ: 4.55, rotY: -0.12 },
+    ]) {
+      const lotGroup = new THREE.Group();
+      this.addBox(lot.w, 0.06, lot.d, lot.cx, 0.03, lot.cz, futureLotGroundMat, lotGroup, false, true);
+      const minX = lot.cx - lot.w / 2;
+      const maxX = lot.cx + lot.w / 2;
+      const minZ = lot.cz - lot.d / 2;
+      const maxZ = lot.cz + lot.d / 2;
+      // Perimeter wooden posts + horizontal rails (front, back, left, right)
+      this.addBox(lot.w, 0.08, 0.08, lot.cx, 0.78, maxZ, futureLotRailMat, lotGroup, false, false);
+      this.addBox(lot.w, 0.08, 0.08, lot.cx, 0.42, maxZ, futureLotRailMat, lotGroup, false, false);
+      this.addBox(lot.w, 0.08, 0.08, lot.cx, 0.78, minZ, futureLotRailMat, lotGroup, false, false);
+      this.addBox(0.08, 0.08, lot.d, minX, 0.78, lot.cz, futureLotRailMat, lotGroup, false, false);
+      this.addBox(0.08, 0.08, lot.d, maxX, 0.78, lot.cz, futureLotRailMat, lotGroup, false, false);
+      for (let px = minX; px <= maxX + 0.01; px += lot.w / 4) {
+        this.addBox(0.14, 1.05, 0.14, px, 0.52, maxZ, futureLotPostMat, lotGroup, false, false);
+        this.addBox(0.14, 1.05, 0.14, px, 0.52, minZ, futureLotPostMat, lotGroup, false, false);
+      }
+      for (let pz = minZ + 3.35; pz < maxZ - 0.5; pz += 3.35) {
+        this.addBox(0.14, 1.05, 0.14, minX, 0.52, pz, futureLotPostMat, lotGroup, false, false);
+        this.addBox(0.14, 1.05, 0.14, maxX, 0.52, pz, futureLotPostMat, lotGroup, false, false);
+      }
+      // Prominent elevated "TANAH DIJUAL" signboard with posts mounted behind the board (z = -0.10) so zero wood pokes through the text!
+      const signPivot = new THREE.Group();
+      signPivot.position.set(lot.signX, 0, lot.signZ);
+      signPivot.rotation.y = lot.rotY;
+      this.addBox(0.12, 2.75, 0.12, -0.88, 1.38, -0.1, futureLotPostMat, signPivot, true, false);
+      this.addBox(0.12, 2.75, 0.12, 0.88, 1.38, -0.1, futureLotPostMat, signPivot, true, false);
+      this.addBox(2.35, 1.3, 0.09, 0, 2.28, 0, futureLotBackMat, signPivot, true, false);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 1.22), futureLotSignMat);
+      face.position.set(0, 2.28, 0.055);
+      signPivot.add(face);
+      lotGroup.add(signPivot);
+      this.scene.add(lotGroup);
+    }
     const hWoodMat = this.mat(0x7c2d12, 0.72);
     const hFrameMat = this.mat(0xf8fafc, 0.65);
     const hGlassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.14, metalness: 0.35 });
@@ -1647,11 +1751,11 @@ export class KosWorld {
       });
     }
 
-    // Lush tropical trees around perimeter (kept clear of room walls, bathrooms, Warung Pecel, & Blok B yard)
+    // Lush tropical trees around perimeter (kept completely clear of Blok A, Blok B, & both empty expansion lots!)
     const treeCoords = [
-      [-12.8, 4.8], [-13.2, -2.5], [-13.2, -10.5],
-      [23.5, 4.2], [23.8, -1.5], [23.2, -9.5],
-      [-5.5, -14.2], [2.0, -14.5], [14.5, -13.8],
+      [-22.2, 2.6], [-22.5, -7.8], [-15.0, -14.8],
+      [35.6, 2.6], [35.8, -7.8], [28.4, -14.8],
+      [-5.5, -16.2], [2.0, -16.5], [14.5, -17.2],
       [-7.0, 19.3], [17.2, 20.5],
     ];
     for (const [tx, tz] of treeCoords) {
@@ -1894,7 +1998,7 @@ export class KosWorld {
       0.16,
       4.2,
       0,
-      3.28,
+      FLOOR2_Y,
       -5.5,
       this.mat(0xfdf5e8),
       this.scene,
@@ -2067,38 +2171,6 @@ export class KosWorld {
     this.scene.add(wifiGroup);
     this.interactables.push(wifiGroup);
 
-    // Authentic Indonesian Kos Corner: Wooden Shelf with Blue 19L Water Gallons + Green Gas Melon!
-    const pantry = new THREE.Group();
-    pantry.position.set(5.45, 0.14, -2.55);
-    this.addBox(0.75, 0.08, 1.5, 0, 0.06, 0, woodMat, pantry);
-    const galonMat = new THREE.MeshStandardMaterial({
-      color: 0x1d78c2,
-      roughness: 0.22,
-      metalness: 0.08,
-      transparent: true,
-      opacity: 0.88,
-    });
-    for (const gz of [-0.42, 0.02]) {
-      const galon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.44, 16), galonMat);
-      galon.position.set(0, 0.32, gz);
-      galon.castShadow = true;
-      pantry.add(galon);
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, 0.1, 14), galonMat);
-      neck.position.set(0, 0.58, gz);
-      pantry.add(neck);
-    }
-    // Green 3kg LPG cylinder (gas melon!)
-    const gasMat = this.mat(0x65a30d, 0.4);
-    const gas = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.34, 16), gasMat);
-    gas.position.set(0, 0.27, 0.46);
-    gas.castShadow = true;
-    pantry.add(gas);
-    const gasRing = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.022, 8, 14), gasMat);
-    gasRing.rotation.x = Math.PI / 2;
-    gasRing.position.set(0, 0.46, 0.46);
-    pantry.add(gasRing);
-    this.scene.add(pantry);
-
     // Build luxury & expansion groups (hidden until purchased so kos starts humble!)
     this.buildLuxuryAndExpansionUpgrades(wallCream, woodMat, darkWoodMat, roofTileMat);
   }
@@ -2130,15 +2202,14 @@ export class KosWorld {
 
     this.dispenserGroup.visible = false;
     {
-      // Place dispenser clearly on the front veranda/teras outside the front wall (wall is at z=-3.55)
-      const dx = 5.45;
-      const dz = -3.08;
+      // Place dispenser group origin right on the dispenser on the front veranda/teras (so yellow ring & interaction sit on the dispenser, not at world 0,0,0!)
+      this.dispenserGroup.position.set(5.45, 0, -3.08);
       const bodyMat = this.mat(0xf8fafc, 0.32);
       const galonMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 });
-      this.addBox(0.36, 0.86, 0.36, dx, 0.56, dz, bodyMat, this.dispenserGroup);
-      this.addBox(0.28, 0.16, 0.04, dx, 0.76, dz + 0.17, this.mat(0x1e293b, 0.5), this.dispenserGroup);
+      this.addBox(0.36, 0.86, 0.36, 0, 0.56, 0, bodyMat, this.dispenserGroup);
+      this.addBox(0.28, 0.16, 0.04, 0, 0.76, 0.17, this.mat(0x1e293b, 0.5), this.dispenserGroup);
       const galon = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.44, 10), galonMat);
-      galon.position.set(dx, 1.21, dz);
+      galon.position.set(0, 1.21, 0);
       this.dispenserGroup.add(galon);
       tagInteractable(this.dispenserGroup, {
         id: 'dispenser_galon',
@@ -2445,7 +2516,7 @@ export class KosWorld {
     const pondBenchIron = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.34, metalness: 0.8 });
     for (const side of [-1, 1]) {
       const pb = new THREE.Group();
-      const pbx = cxK + side * 2.68;
+      const pbx = cxK + side * 2.95;
       pb.position.set(pbx, 0, czK);
       pb.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
       for (const sz of [-0.18, -0.06, 0.06, 0.18]) {
@@ -2476,10 +2547,10 @@ export class KosWorld {
       this.kolamMewahGroup.add(pb);
       this.interactables.push(pb);
       this.colliders.push({
-        minX: pbx - 0.36,
-        maxX: pbx + 0.36,
-        minZ: czK - 0.84,
-        maxZ: czK + 0.84,
+        minX: pbx - 0.22,
+        maxX: pbx + 0.22,
+        minZ: czK - 0.82,
+        maxZ: czK + 0.82,
         floor: 1,
         requireKolamMewah: true,
       });
@@ -2716,6 +2787,14 @@ export class KosWorld {
     for (const px of [-4.0]) {
       this.addBox(1.15, 0.44, 0.46, px, 0.28, -0.78, marbleMat, this.fasadMewahGroup);
       this.addBox(1.18, 0.05, 0.48, px, 0.48, -0.78, goldMat, this.fasadMewahGroup);
+      this.colliders.push({
+        minX: px - 0.62,
+        maxX: px + 0.62,
+        minZ: -1.06,
+        maxZ: -0.5,
+        floor: 1,
+        requireFasadMewah: true,
+      });
       for (const ox of [-0.32, 0, 0.32]) {
         const bush = new THREE.Mesh(
           new THREE.SphereGeometry(0.24, 12, 10),
@@ -2924,8 +3003,8 @@ export class KosWorld {
     // Modern horizontal charcoal fascia & warm LED cove strip along Blok B Lt.1 front canopy
     this.addBox(12.7, 0.24, 0.36, bx, 3.12, -1.16, modSlateMat, this.blockBGroup);
     this.addBox(12.5, 0.05, 0.06, bx, 2.98, -1.04, modLedWarm, this.blockBGroup, false, false);
-    // Exclusive Blok B VIP Suite signboard (navy-charcoal & gold frame)
-    const blokBTex = makeCanvasTexture(360, 96, (ctx, w, h) => {
+    // Exclusive Blok B VIP Suite signboard (navy-charcoal & gold frame — wide 512px canvas so text never clips!)
+    const blokBTex = makeCanvasTexture(512, 96, (ctx, w, h) => {
       const g = ctx.createLinearGradient(0, 0, w, h);
       g.addColorStop(0, '#0f172a');
       g.addColorStop(1, '#1e293b');
@@ -2939,16 +3018,16 @@ export class KosWorld {
       ctx.roundRect(5, 5, w - 10, h - 10, 10);
       ctx.stroke();
       ctx.fillStyle = '#fef3c7';
-      ctx.font = 'bold 34px sans-serif';
+      ctx.font = 'bold 28px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('BLOK B · VIP RESIDENCE', w / 2, h / 2 + 2);
+      ctx.fillText('BLOK B · VIP RESIDENCE', w / 2, h / 2 + 2, w - 36);
     });
     const blokBSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.1, 0.82),
+      new THREE.PlaneGeometry(3.0, 0.62),
       new THREE.MeshBasicMaterial({ map: blokBTex, transparent: true })
     );
-    blokBSign.position.set(bx, 3.45, -1.0);
+    blokBSign.position.set(bx, 3.45, -0.84);
     this.blockBGroup.add(blokBSign);
 
     // Modern Minimalist Flat Overhanging Roof for Blok B (sleek charcoal slate slab + stepped penthouse + gold LED strip!)
@@ -2972,12 +3051,10 @@ export class KosWorld {
     for (const dlx of [-4.6, -2.8, -0.9, 0.9, 2.8, 4.6]) {
       this.addBox(0.18, 0.03, 0.18, bx + dlx, floor2Y + 3.0, -1.65, modLedWarm, this.blockBSecondFloorGroup, false, false);
     }
-    // Connecting skybridge walkway between Blok A Lt.2 (x=6.0) & Blok B Lt.2 (x=8.5)
+    // Connecting skybridge walkway between Blok A Lt.2 (x=6.0) & Blok B Lt.2 (x=8.5) — back side opens cleanly into the Glass Elevator!
     this.addBox(2.9, 0.2, 2.0, 7.25, floor2Y + 0.08, -2.15, modSlateMat, this.blockBSecondFloorGroup);
     this.addBox(2.9, 0.07, 0.07, 7.25, floor2Y + 1.0, -1.22, modSlateMat, this.blockBSecondFloorGroup);
-    this.addBox(2.9, 0.07, 0.07, 7.25, floor2Y + 1.0, -3.08, modSlateMat, this.blockBSecondFloorGroup);
     this.addBox(2.85, 0.84, 0.04, 7.25, floor2Y + 0.54, -1.22, modGlassRail, this.blockBSecondFloorGroup, false, false);
-    this.addBox(2.85, 0.84, 0.04, 7.25, floor2Y + 0.54, -3.08, modGlassRail, this.blockBSecondFloorGroup, false, false);
     // Side, rear, & divider walls for Blok B Lantai 2 (extended VIP depth!)
     this.addBox(0.22, 3.2, 9.25, bx - 6.0, floor2Y + 1.68, -8.08, wallCream, this.blockBSecondFloorGroup);
     this.addBox(0.22, 3.2, 9.25, bx + 6.0, floor2Y + 1.68, -8.08, wallCream, this.blockBSecondFloorGroup);
@@ -3014,6 +3091,8 @@ export class KosWorld {
     }
     this.addBox(12.6, 0.07, 0.07, bx, floor2Y + 2.96, -1.08, ledStripMat, this.blockBFloor2LuxPillars);
     this.blockBSecondFloorGroup.add(this.blockBFloor2LuxPillars);
+    // LUXURY PANORAMIC GLASS ELEVATOR (Lift Kaca Mewah) in the center corridor between Blok A & Blok B!
+    this.buildLuxuryElevator(floor2Y);
     // Blok B Lantai 2 rooms 401, 402, 403 (indices 9, 10, 11)
     [-4.0, 0.0, 4.0].forEach((ox, i) => {
       this.buildRoomFrontAndInterior(bx + ox, 9 + i, 401 + i, wallCream, woodMat, darkWoodMat, this.blockBSecondFloorGroup, floor2Y, true, 2, 'B');
@@ -3191,9 +3270,10 @@ export class KosWorld {
 
     if (addColliders) {
       const reqB = block === 'B' ? true : undefined;
-      // Bedroom side-extension colliders
-      this.colliders.push({ minX: cx - 2.04, maxX: cx - 1.8, minZ: backZ - 0.15, maxZ: -7.4, floor, requireBlockB: reqB });
-      this.colliders.push({ minX: cx + 1.8, maxX: cx + 2.04, minZ: backZ - 0.15, maxZ: -7.4, floor, requireBlockB: reqB });
+      // Full-depth bedroom & bathroom side-wall colliders (Blok B needs up to -3.4 since only Blok A had global partition colliders!)
+      const sideMaxZ = block === 'B' ? -3.4 : -7.4;
+      this.colliders.push({ minX: cx - 2.04, maxX: cx - 1.8, minZ: backZ - 0.15, maxZ: sideMaxZ, floor, requireBlockB: reqB });
+      this.colliders.push({ minX: cx + 1.8, maxX: cx + 2.04, minZ: backZ - 0.15, maxZ: sideMaxZ, floor, requireBlockB: reqB });
       // Divider left & right of wide 1.04m bathroom doorway (cx - 0.16 .. cx + 0.88 is OPEN!)
       this.colliders.push({ minX: cx - 2.0, maxX: cx - 0.22, minZ: divZ - 0.1, maxZ: divZ + 0.1, floor, requireBlockB: reqB });
       this.colliders.push({ minX: cx + 0.92, maxX: cx + 2.0, minZ: divZ - 0.1, maxZ: divZ + 0.1, floor, requireBlockB: reqB });
@@ -3557,7 +3637,7 @@ export class KosWorld {
     parent.add(bathBulbMesh);
     const bathLight = new THREE.PointLight(0xfffbeb, 0.55, 5.2);
     bathLight.position.set(cx, baseY + 2.86, bathCenterZ);
-    if (!this.isMobileGpu) parent.add(bathLight);
+    // Pooled via mobileRoomLight/mobileBathLight so 16 rooms don't add 32 PointLights to the GPU shader!
 
     const switchGroup = new THREE.Group();
     // Mounted on the right side of the front door frame (cx + 0.78, z = -3.62): 100% clear of kipas (cx - 1.45), tanaman (cx + 1.48), lemari, meja, & kasur!
@@ -3577,7 +3657,7 @@ export class KosWorld {
 
     const ceilingLight = new THREE.PointLight(0xffe9bd, 0.75, 7.5);
     ceilingLight.position.set(cx, baseY + 2.9, -5.5);
-    if (!this.isMobileGpu) parent.add(ceilingLight);
+    // Pooled via mobileRoomLight/mobileBathLight so 16 rooms don't add 32 PointLights to the GPU shader!
 
     const darknessBox = new THREE.Mesh(
       new THREE.BoxGeometry(4.62, 3.08, 4.12),
@@ -4733,15 +4813,16 @@ export class KosWorld {
     if (layoutKey !== this.lastOcclusionLayoutKey) {
       this.lastOcclusionLayoutKey = layoutKey;
       this.occlusionCacheDirty = true;
+      this.shadowDirty = true;
     }
-    this.shadowDirty = true;
     // Sync luxury & property expansion upgrades
     const hasKolamMewah = Boolean(state.upgrades.kolam_mewah) && Boolean(state.upgrades.lahan_baru);
     this.tamanMewahGroup.visible = Boolean(state.upgrades.taman_mewah) && !hasKolamMewah;
     this.kolamMewahGroup.visible = hasKolamMewah;
     if (this.oldGardenBench) this.oldGardenBench.visible = !hasKolamMewah;
-    if (this.gateBannerMesh) this.gateBannerMesh.visible = Boolean(state.bannerInstalled);
-    if (this.gateBannerPlaceholder) this.gateBannerPlaceholder.visible = !state.bannerInstalled;
+    const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant);
+    if (this.gateBannerMesh) this.gateBannerMesh.visible = Boolean(state.bannerInstalled) && hasEmptyRoomForBanner;
+    if (this.gateBannerPlaceholder) this.gateBannerPlaceholder.visible = !state.bannerInstalled && hasEmptyRoomForBanner;
     this.kumuhDecalGroup.visible =
       !state.upgrades.fasad_mewah && (!state.exteriorPaint || state.exteriorPaint === 'default');
     this.syncCustomPlants(state.customPlants ?? []);
@@ -4795,6 +4876,7 @@ export class KosWorld {
     this.adjacentLotSign.visible = !hasBlockB;
     this.blockBGroup.visible = hasBlockB;
     this.blockBSecondFloorGroup.visible = hasBlockBFloor2;
+    this.elevatorGroup.visible = hasBlockB && Boolean(state.upgrades.lantai_2);
     this.blockBRoof.position.y = hasBlockBFloor2 ? 3.18 : 0;
     if (this.rightFenceMesh) {
       this.rightFenceMesh.visible = !hasBlockB;
@@ -5088,7 +5170,7 @@ export class KosWorld {
           (ft === 'meja' && Boolean(rState.furniture.meja_bagus));
         const shouldShow = installed && !hiddenByUpgrade;
         rv.furnitureMeshes[ft].userData.installed = shouldShow;
-        rv.furnitureMeshes[ft].visible = shouldShow;
+        rv.furnitureMeshes[ft].visible = shouldShow && !rv.interiorCulled;
         rv.slotMeshes[ft].visible = !installed && (state.inventory[ft] ?? 0) > 0;
       }
 
@@ -5162,7 +5244,7 @@ export class KosWorld {
               this.interactables.push(rig.group);
               rv.tenantRig = rig;
             })
-            .catch((err) => console.error('Gagal memuat anak kos:', err));
+            .catch((err) => logAssetError('Gagal memuat anak kos:', err));
         }
       }
 
@@ -5194,14 +5276,21 @@ export class KosWorld {
               const startX = wps.length > 0 ? wps[wps.length - 1].x : curPos.x;
               const startZ = wps.length > 0 ? wps[wps.length - 1].z : curPos.z;
               if (rv.floor === 2) {
-                this.pushKolamSafeWaypoints(wps, startX, startZ, -6.82, 2.05);
-                wps.push({ x: -6.82, y: 0.0, z: 2.05 });
-                wps.push({ x: -6.82, y: 0.24, z: 1.5 });
-                wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-                wps.push({ x: -6.82, y: 3.28, z: -2.22 });
-                if (rv.block === 'B') wps.push({ x: 7.25, y: 3.28, z: -2.22 });
-                wps.push({ x: rv.centerX, y: 3.28, z: -2.22 });
-                wps.push({ x: rv.centerX, y: 3.28, z: -5.1 });
+                // If already upstairs on Floor 2 balcony/stairs, walk directly along balcony into room — NEVER fly down to ground!
+                if (curPos.y > 1.8) {
+                  if (rv.block === 'B' && curPos.x < 7.25) wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+                  wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
+                  wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.1 });
+                } else {
+                  this.pushKolamSafeWaypoints(wps, startX, startZ, -6.82, 2.05);
+                  wps.push({ x: -6.82, y: 0.0, z: 2.05 });
+                  wps.push({ x: -6.82, y: 0.24, z: 1.5 });
+                  wps.push({ x: -6.82, y: 3.24, z: -1.3 });
+                  wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
+                  if (rv.block === 'B') wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+                  wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
+                  wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.1 });
+                }
               } else {
                 const entryX = rv.block === 'B' ? 11.8 : rv.centerX;
                 const entryZ = rv.block === 'B' ? -0.35 : -1.95;
@@ -5213,11 +5302,49 @@ export class KosWorld {
               rv.tenantRoam.waypoints = wps;
               rv.tenantRoam.wpIdx = 0;
             }
+          } else if (
+            act === 'out' &&
+            (rv.tenantRoam?.returningForActivity === 'out' || rv.tenantRig.group.visible)
+          ) {
+            // Walk out of room -> down the stairs (if Floor 2) -> out the front gate instead of vanishing on the spot!
+            walkingBackToRoom = true;
+            if (rv.tenantRoam?.returningForActivity !== 'out') {
+              const curPos = rv.tenantRig.group.position;
+              const wasUpstairs = curPos.y > 1.8 || (rv.floor === 2 && curPos.z < -3.0);
+              const wps: { x: number; y: number; z: number }[] = [];
+              if (curPos.z < -3.2) {
+                rv.door.targetAngle = Math.PI * 0.56;
+                wps.push({ x: rv.centerX, y: wasUpstairs ? FLOOR2_Y : 0.08, z: wasUpstairs ? -2.22 : -1.95 });
+              }
+              if (wasUpstairs) {
+                if (rv.block === 'B' || curPos.x > 7.25) wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+                wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
+                wps.push({ x: -6.82, y: 3.24, z: -1.3 });
+                wps.push({ x: -6.82, y: 0.24, z: 1.5 });
+                wps.push({ x: -6.82, y: 0.0, z: 2.05 });
+              } else if (rv.block === 'B' && curPos.z < -1.0) {
+                wps.push({ x: 11.8, y: 0.0, z: -0.35 });
+              }
+              const lastPt = wps.length > 0 ? wps[wps.length - 1] : curPos;
+              this.pushKolamSafeWaypoints(wps, lastPt.x, lastPt.z, 0.0, 4.35);
+              wps.push({ x: 0.0, y: 0.0, z: 4.35 });
+              wps.push({ x: 0.0, y: 0.0, z: 7.45 });
+              if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
+              rv.tenantRoam = {
+                mode: 'walking_out_gate',
+                returningForActivity: 'out',
+                waypoints: wps,
+                wpIdx: 0,
+                timer: 0,
+                faceYaw: 0,
+                doorAutoClose: true,
+              };
+            }
           } else {
             rv.tenantRoam = undefined;
           }
         }
-        if (act === 'out') {
+        if (act === 'out' && !walkingBackToRoom) {
           rv.tenantRig.group.visible = false;
           rv.tenantRig.setSitting(false);
           rv.tenantRig.setWalking(false);
@@ -5281,8 +5408,9 @@ export class KosWorld {
               const occupiedSeats = this.rooms
                 .filter((_, oIdx) => oIdx !== idx)
                 .map((other) => other.tenantRoam?.benchSeat);
-              const seat = findFreeBenchSeat(benchSpots, occupiedSeats) ?? benchSpots[idx % benchSpots.length];
-              const sitOnBench = !isBenchSeatTaken(seat, occupiedSeats);
+              const freeSeat = findFreeBenchSeat(benchSpots, occupiedSeats);
+              const sitOnBench = Boolean(freeSeat);
+              const seat: [number, number, number] = freeSeat ?? [3.15, 1.85, Math.PI / 2];
               rv.tenantRig.setSitting(false);
               rv.tenantRig.setWalking(true);
               rv.tenantRig.group.position.set(rv.centerX, rv.baseY + 0.14, -5.1);
@@ -5577,7 +5705,7 @@ export class KosWorld {
             this.prospectiveEntryDir = entryDir;
             this.prospectivePhase = 'arriving_sidewalk';
           })
-          .catch((err) => console.error('Gagal memuat calon anak kos:', err));
+          .catch((err) => logAssetError('Gagal memuat calon anak kos:', err));
       }
     }
 
@@ -5842,7 +5970,7 @@ export class KosWorld {
     toZ: number
   ) {
     if (!this.kolamMewahGroup.visible) return;
-    // Compact Central Koi Pond + flanking teak benches span x ∈ [4.25, 10.65], z ∈ [-0.45, 3.75]
+    // Compact Central Koi Pond + flanking teak benches span x ∈ [3.95, 10.95], z ∈ [-0.45, 3.75]
     const dx = toX - fromX;
     const dz = toZ - fromZ;
     const steps = 10;
@@ -5851,21 +5979,21 @@ export class KosWorld {
       const t = s / steps;
       const sx = fromX + dx * t;
       const sz = fromZ + dz * t;
-      if (sx > 4.25 && sx < 10.65 && sz > -0.45 && sz < 3.75) {
+      if (sx > 3.95 && sx < 10.95 && sz > -0.45 && sz < 3.75) {
         crosses = true;
         break;
       }
     }
     if (!crosses) return;
-    const goNorth = (fromZ + toZ) * 0.5 <= 1.65;
-    const corridorZ = goNorth ? -1.15 : 4.45;
-    if ((fromX < 4.25 && toX > 10.65) || (fromX > 10.65 && toX < 4.25)) {
-      const firstX = fromX < toX ? 3.85 : 11.05;
-      const secondX = fromX < toX ? 11.05 : 3.85;
+    // Always route pond-crossing tenants along the wide-open south walkway (z = 4.45) — never along z = -1.15 where porch pillars & dispenser sit!
+    const corridorZ = 4.45;
+    if ((fromX < 3.95 && toX > 10.95) || (fromX > 10.95 && toX < 3.95)) {
+      const firstX = fromX < toX ? 3.45 : 11.45;
+      const secondX = fromX < toX ? 11.45 : 3.45;
       wps.push({ x: firstX, y: 0.0, z: corridorZ });
       wps.push({ x: secondX, y: 0.0, z: corridorZ });
     } else {
-      const midX = Math.max(3.85, Math.min(11.05, (fromX + toX) * 0.5));
+      const midX = Math.max(3.45, Math.min(11.45, (fromX + toX) * 0.5));
       wps.push({ x: midX, y: 0.0, z: corridorZ });
     }
   }
@@ -5873,14 +6001,23 @@ export class KosWorld {
   private buildExitRoomWaypoints(rv: RoomVisuals, spot: [number, number, number]): { x: number; y: number; z: number }[] {
     const wps: { x: number; y: number; z: number }[] = [];
     if (rv.floor === 2) {
-      wps.push({ x: rv.centerX, y: 3.28, z: -2.22 });
-      if (rv.block === 'B') {
-        wps.push({ x: 7.25, y: 3.28, z: -2.22 });
+      wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
+      const useLift = this.elevatorGroup.visible && (rv.block === 'B' || Math.random() < 0.7);
+      if (useLift) {
+        wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+        wps.push({ x: 7.25, y: FLOOR2_Y, z: -3.95 });
+        wps.push({ x: 7.25, y: 0.16, z: -3.95 });
+        wps.push({ x: 7.25, y: 0.0, z: -2.25 });
+        wps.push({ x: spot[0] >= 7.25 ? 11.4 : 2.95, y: 0.0, z: 0.55 });
+      } else {
+        if (rv.block === 'B') {
+          wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+        }
+        wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
+        wps.push({ x: -6.82, y: 3.24, z: -1.3 });
+        wps.push({ x: -6.82, y: 0.24, z: 1.5 });
+        wps.push({ x: -6.82, y: 0.0, z: 2.05 });
       }
-      wps.push({ x: -6.82, y: 3.28, z: -2.22 });
-      wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-      wps.push({ x: -6.82, y: 0.24, z: 1.5 });
-      wps.push({ x: -6.82, y: 0.0, z: 2.05 });
     } else {
       wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
       if (rv.block === 'B') wps.push({ x: 11.8, y: 0.0, z: -0.35 });
@@ -6585,6 +6722,105 @@ export class KosWorld {
     }
   }
 
+  public setElevatorTargetFloor(floor: 1 | 2) {
+    this.elevatorTargetY = floor === 2 ? FLOOR2_Y : 0;
+  }
+
+  private buildLuxuryElevator(floor2Y: number) {
+    const g = this.elevatorGroup;
+    g.visible = false;
+    g.position.set(7.25, 0, -4.05);
+    // Floor 1 tiled elevator lobby apron (covers grass cleanly between Blok A & Blok B porches)
+    const lobbyTileMat = this.mat(0xffffff, 0.3, makeWarmFloorTexture('#f5f2ec', '#eae4da', '#d6cec2', 4, 4));
+    this.addBox(2.95, 0.1, 3.45, 0, 0.05, 1.55, lobbyTileMat, g, false, true);
+    const frameMat = this.mat(0x1e293b, 0.35);
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.28, metalness: 0.65 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0xbae6fd,
+      roughness: 0.12,
+      metalness: 0.25,
+      transparent: true,
+      opacity: 0.34,
+    });
+    const doorMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.55 });
+    const ledWarm = new THREE.MeshStandardMaterial({
+      color: 0xfef08a,
+      emissive: 0xfacc15,
+      emissiveIntensity: 0.9,
+      roughness: 0.25,
+    });
+    const shaftH = floor2Y + 3.35;
+    for (const sx of [-0.96, 0.96]) {
+      for (const sz of [-0.82, 0.82]) {
+        this.addBox(0.14, shaftH, 0.14, sx, shaftH / 2, sz, frameMat, g);
+      }
+    }
+    this.addBox(2.08, 0.24, 1.8, 0, shaftH + 0.1, 0, frameMat, g);
+    this.addBox(2.12, 0.07, 1.84, 0, shaftH - 0.04, 0, goldMat, g);
+    this.addBox(1.92, shaftH, 0.12, 0, shaftH / 2, -0.82, frameMat, g);
+    this.addBox(0.05, shaftH - 0.2, 1.56, -0.96, shaftH / 2, 0, glassMat, g, false, false);
+    this.addBox(0.05, shaftH - 0.2, 1.56, 0.96, shaftH / 2, 0, glassMat, g, false, false);
+
+    const liftSignTex = makeCanvasTexture(220, 72, (ctx, w, h) => {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('▲ LIFT ▼', w / 2, 48);
+    });
+    const liftSignMat = new THREE.MeshStandardMaterial({
+      map: liftSignTex,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.25,
+      roughness: 0.35,
+    });
+
+    for (const f of [
+      { floor: 1 as const, baseY: 0, id: 'elevator_f1', label: 'Naik Lift ke Lantai 2' },
+      { floor: 2 as const, baseY: floor2Y, id: 'elevator_f2', label: 'Turun Lift ke Lantai 1' },
+    ]) {
+      this.addBox(2.04, 0.16, 1.8, 0, f.baseY + 0.08, 0, frameMat, g);
+      this.addBox(2.04, 0.28, 0.16, 0, f.baseY + 2.48, 0.82, frameMat, g);
+      this.addBox(1.56, 0.06, 0.18, 0, f.baseY + 2.34, 0.82, goldMat, g);
+      const doorL = this.addBox(0.68, 2.16, 0.07, -0.36, f.baseY + 1.24, 0.81, doorMat, g);
+      const doorR = this.addBox(0.68, 2.16, 0.07, 0.36, f.baseY + 1.24, 0.81, doorMat, g);
+      const panel = this.addBox(0.2, 0.38, 0.08, 0.84, f.baseY + 1.28, 0.88, frameMat, g);
+      this.addBox(0.08, 0.08, 0.04, 0.84, f.baseY + 1.35, 0.93, ledWarm, g, false, false);
+      this.addBox(0.08, 0.08, 0.04, 0.84, f.baseY + 1.21, 0.93, ledWarm, g, false, false);
+      const signFace = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.38), liftSignMat);
+      signFace.position.set(0, f.baseY + 2.52, 0.91);
+      g.add(signFace);
+
+      const info = { kind: 'elevator' as const, id: f.id, label: f.label };
+      tagInteractable(doorL, info);
+      tagInteractable(doorR, info);
+      tagInteractable(panel, info);
+      this.interactables.push(doorL, doorR, panel);
+    }
+
+    const cabin = new THREE.Group();
+    this.addBox(1.66, 0.14, 1.48, 0, 0.18, 0, goldMat, cabin);
+    this.addBox(1.66, 0.12, 1.48, 0, 2.26, 0, frameMat, cabin);
+    this.addBox(1.3, 0.05, 1.1, 0, 2.19, 0, ledWarm, cabin, false, false);
+    this.addBox(1.6, 2.02, 0.04, 0, 1.22, 0.72, glassMat, cabin, false, false);
+    g.add(cabin);
+    this.elevatorCabinGroup = cabin;
+
+    this.scene.add(g);
+    this.colliders.push({
+      minX: 6.22,
+      maxX: 8.28,
+      minZ: -4.96,
+      maxZ: -3.14,
+      floor: 1,
+      requireBlockB: true,
+    });
+  }
+
   private syncYardDecor3D(state: GameState) {
     if (this.motorCanopyGroup) {
       this.motorCanopyGroup.visible = false;
@@ -6603,16 +6839,21 @@ export class KosWorld {
           this.addBox(0.11, 2.15, 0.11, px, 1.2, pz, wood, g);
         }
       }
-      this.addBox(2.0, 0.08, 0.45, 0, 0.52, -0.85, wood, g);
-      this.addBox(2.0, 0.08, 0.45, 0, 0.52, 0.85, wood, g);
-      this.addBox(0.9, 0.42, 0.65, 0, 0.44, 0, darkWood, g);
+      const benchBack = this.addBox(2.0, 0.08, 0.45, 0, 0.52, -0.85, wood, g);
+      const benchFront = this.addBox(2.0, 0.08, 0.45, 0, 0.52, 0.85, wood, g);
+      const tableMesh = this.addBox(0.9, 0.42, 0.65, 0, 0.44, 0, darkWood, g);
+      const gazeboSeatInfo = { kind: 'garden_bench' as const, id: 'gazebo_taman', label: 'Duduk Santai di Gazebo' };
+      tagInteractable(benchBack, gazeboSeatInfo);
+      tagInteractable(benchFront, gazeboSeatInfo);
+      tagInteractable(tableMesh, gazeboSeatInfo);
+      this.interactables.push(benchBack, benchFront, tableMesh);
       const roof = new THREE.Mesh(new THREE.ConeGeometry(2.05, 0.95, 4), thatch);
       roof.position.set(0, 2.7, 0);
       roof.rotation.y = Math.PI / 4;
       g.add(roof);
       this.scene.add(g);
       this.gazeboTamanGroup = g;
-      this.colliders.push({ minX: -6.38, maxX: -3.92, minZ: 1.56, maxZ: 3.55, floor: 1, requireTaman: true });
+      this.colliders.push({ minX: -6.35, maxX: -3.95, minZ: 1.6, maxZ: 4.0, floor: 1, requireGazebo: true });
     }
     if (this.gazeboTamanGroup) this.gazeboTamanGroup.visible = wantGazebo;
   }
@@ -6697,7 +6938,7 @@ export class KosWorld {
         g.add(model);
       },
       undefined,
-      (err) => console.error('Gagal memuat warung-pecel-lele.glb:', err)
+      (err) => logAssetError('Gagal memuat warung-pecel-lele.glb:', err)
     );
 
     // Warm incandescent hanging bulb under the tent
@@ -6708,7 +6949,7 @@ export class KosWorld {
     bulb.position.set(0, 2.38, 0.25);
     g.add(bulb);
 
-    // Glowing embers marker (toggled 19:00-03:00)
+    // Glowing embers marker (toggled 17:00-03:00)
     const embers = new THREE.Mesh(
       new THREE.BoxGeometry(0.55, 0.06, 0.25),
       new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.5, roughness: 0.5 })
@@ -6717,7 +6958,7 @@ export class KosWorld {
     embers.name = 'warung_embers';
     g.add(embers);
 
-    // 3D NPC Bu Dewi (Custom Smooth GLB!) — visible 19:00-03:00
+    // 3D NPC Bu Dewi (Custom Smooth GLB!) — visible 17:00-03:00
     const buDewi = new THREE.Group();
     buDewi.name = 'bu_dewi_npc';
     buDewi.position.set(0.1, 0, -0.35);
@@ -6744,9 +6985,9 @@ export class KosWorld {
         this.buDewiRig = rig;
         buDewi.add(rig.group);
       })
-      .catch((err) => console.error('Gagal memuat bu-dewi.glb:', err));
+      .catch((err) => logAssetError('Gagal memuat bu-dewi.glb:', err));
 
-    const closedBadge = makeBadgeSprite('WARUNG TUTUP (19:00-03:00)', '#b91c1c');
+    const closedBadge = makeBadgeSprite('WARUNG TUTUP (17:00-03:00)', '#b91c1c');
     closedBadge.name = 'warung_closed_badge';
     closedBadge.scale.set(1.45, 0.42, 1);
     closedBadge.position.set(0.15, 1.55, 0.42);
@@ -6756,13 +6997,13 @@ export class KosWorld {
     tagInteractable(g, {
       id: 'warung_tenda',
       kind: 'warung_tenda',
-      label: 'Warung Pecel Bu Dewi (Buka 19:00–03:00)',
+      label: 'Warung Pecel Bu Dewi (Buka 17:00–03:00)',
     });
     this.interactables.push(g);
   }
 
   private syncWarungVisuals(state: GameState) {
-    // Warung Tenda is operated by NPC Bu Dewi across the street (open 19:00 - 03:00); clear any legacy player-warung customers.
+    // Warung Tenda is operated by NPC Bu Dewi across the street (open 17:00 - 03:00); clear any legacy player-warung customers.
     if (this.warungCustomerVisuals.size > 0) {
       for (const [, vis] of this.warungCustomerVisuals.entries()) {
         this.removeInteractable(vis.root);
@@ -6771,7 +7012,7 @@ export class KosWorld {
       this.warungCustomerVisuals.clear();
     }
     const h = ((state.timeOfDay % 24) + 24) % 24;
-    const isOpen = h >= 19 || h < 3;
+    const isOpen = h >= 17 || h < 3;
     const buDewi = this.warungTendaGroup.getObjectByName('bu_dewi_npc');
     if (buDewi) buDewi.visible = isOpen;
     const embers = this.warungTendaGroup.getObjectByName('warung_embers');
@@ -6782,7 +7023,7 @@ export class KosWorld {
     if (tag) {
       tag.label = isOpen
         ? 'Warung Pecel Bu Dewi (Buka · Beli Makan / Titipan)'
-        : 'Warung Pecel Bu Dewi (TUTUP · Buka 19:00–03:00)';
+        : 'Warung Pecel Bu Dewi (TUTUP · Buka 17:00–03:00)';
     }
   }
 
@@ -7756,7 +7997,7 @@ export class KosWorld {
         const clone = tpl.clone(true);
         clone.traverse((c) => {
           if (c instanceof THREE.Mesh) {
-            c.castShadow = true;
+            c.castShadow = false;
             c.receiveShadow = true;
           }
         });
@@ -7764,22 +8005,11 @@ export class KosWorld {
       }
     });
 
-    // 4. Three Distinct Realistic Tree Models (.glb) alternating around the kos & street!
-    const treeUrls = ['./models/props/tree.glb', './models/props/tree_2.glb', './models/props/tree_3.glb'];
+    // 4. Clean Realistic Oak Tree Model (.glb) mounted around the kos & street (tree_2/tree_3 had broken offset/tilted exports)
+    const treeUrls = ['./models/props/tree.glb'];
     treeUrls.forEach((url, variantIdx) => {
       loader.load(url, (gltf) => {
         const tpl = gltf.scene;
-        // Strip tiny stray specks (< 0.25m) & re-center tree_2/tree_3 whose GLB pivots are 7–9m off-center
-        if (tpl.children.length > 1) {
-          const childSize = new THREE.Vector3();
-          const strayChildren = tpl.children.filter((child) => {
-            new THREE.Box3().setFromObject(child).getSize(childSize);
-            return Math.max(childSize.x, childSize.y, childSize.z) < 0.25;
-          });
-          if (strayChildren.length < tpl.children.length) {
-            strayChildren.forEach((child) => tpl.remove(child));
-          }
-        }
         const treeBox = new THREE.Box3().setFromObject(tpl);
         const treeCtr = new THREE.Vector3();
         treeBox.getCenter(treeCtr);
@@ -7791,7 +8021,8 @@ export class KosWorld {
           if (mountIdx % treeUrls.length !== variantIdx) return;
           mount.group.clear();
           const clone = normalizedTpl.clone(true);
-          clone.scale.setScalar(mount.scale);
+          const scaleVar = 0.88 + ((mountIdx * 37) % 24) * 0.01;
+          clone.scale.setScalar(mount.scale * scaleVar);
           clone.rotation.y = (mountIdx * 1.7) % (Math.PI * 2);
           clone.traverse((c) => {
             if (c instanceof THREE.Mesh) {
@@ -7814,7 +8045,7 @@ export class KosWorld {
         clone.scale.set(entry.isLuxury ? 1.12 : 1.0, entry.isLuxury ? 1.12 : 1.0, entry.isLuxury ? 1.04 : 1.0);
         clone.traverse((c) => {
           if (c instanceof THREE.Mesh) {
-            c.castShadow = true;
+            c.castShadow = false;
             c.receiveShadow = true;
             if (entry.isLuxury && c.name === 'Plane001' && c.material instanceof THREE.MeshStandardMaterial) {
               const luxMat = c.material.clone();
@@ -7864,7 +8095,7 @@ export class KosWorld {
         clone.scale.setScalar(1.0);
         clone.traverse((c) => {
           if (c instanceof THREE.Mesh) {
-            c.castShadow = !this.isMobileGpu;
+            c.castShadow = false;
             c.receiveShadow = true;
           }
         });
@@ -7914,28 +8145,20 @@ export class KosWorld {
       this.snowGroup.visible = false;
       this.scene.add(this.snowGroup);
 
-      // Soft frosted white snow ground patches outside fence & across road (visible only during snow season!)
-      const snowBlanketMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.92, metalness: 0.02 });
-      const blankets: [number, number, number, number][] = [
-        [-16, 0, 14, 24],
-        [28, 0, 14, 24],
-        [6, -15, 58, 12],
-        [6, 20, 64, 9],
-      ];
-      for (const [bx, bz, bw, bd] of blankets) {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(bw, bd), snowBlanketMat);
-        m.rotation.x = -Math.PI / 2;
-        m.position.set(bx, 0.03, bz);
-        m.receiveShadow = true;
-        this.snowCoverGroup.add(m);
-      }
-      // Small decorative snow mounds/drifts around kos fences, corners, & yard edges (1 InstancedMesh = zero mobile heat!)
+      // Small decorative snow mounds/drifts around kos fences, corners, yard edges, & expansion lots (no flat white sheets over grass!)
       const moundSpots: [number, number, number, number][] = [
         // Front fence inner/outer edges (left & right of gate, never blocking gate x=-1.6..1.6)
         [-6.6, 5.45, 0.72, 0.24],
         [-4.9, 5.55, 0.58, 0.2],
         [-2.4, 5.5, 0.52, 0.18],
         [2.5, 5.5, 0.56, 0.2],
+        // Scattered natural snow mounds along left & right expansion lots
+        [-17.2, 4.4, 0.95, 0.26],
+        [-12.2, 4.2, 0.85, 0.24],
+        [-15.0, -3.5, 1.05, 0.28],
+        [25.6, 4.4, 0.9, 0.26],
+        [30.8, 4.2, 0.95, 0.26],
+        [28.5, -3.5, 1.05, 0.28],
         [4.8, 5.55, 0.68, 0.23],
         [6.9, 5.42, 0.62, 0.21],
         // Left & right yard perimeter edges
@@ -8500,6 +8723,10 @@ export class KosWorld {
 
   private rotateStreetWalker(w: (typeof this.streetWalkers)[number], spawnX: number) {
     if (w.swapping || this.talkingStreetNpcId === w.id) return;
+    // Throttle SkinnedMesh cloning to at most once every 35s to prevent periodic GC/skeleton-clone micro-stutters!
+    const nowMs = performance.now();
+    if (nowMs - this.lastWalkerRotateAt < 35_000) return;
+    this.lastWalkerRotateAt = nowMs;
     const activePoolIdxs = new Set(this.streetWalkers.map((item) => item.poolIdx));
     let nextIdx = -1;
     for (let step = 0; step < this.streetWalkerPool.length; step++) {
@@ -8575,28 +8802,38 @@ export class KosWorld {
     for (let i = 0; i < this.colliders.length; i++) {
       out.push(this.colliders[i]);
     }
+    let poolIdx = 0;
+    const allocBox = (minX: number, maxX: number, minZ: number, maxZ: number, floor: 1 | 2) => {
+      let box = this.dynamicColliderPool[poolIdx];
+      if (!box) {
+        box = { minX, maxX, minZ, maxZ, floor };
+        this.dynamicColliderPool[poolIdx] = box;
+      } else {
+        box.minX = minX;
+        box.maxX = maxX;
+        box.minZ = minZ;
+        box.maxZ = maxZ;
+        box.floor = floor;
+      }
+      poolIdx++;
+      out.push(box);
+    };
     for (let i = 0; i < this.trafficVehicles.length; i++) {
       const v = this.trafficVehicles[i];
       if (!v.group.visible) continue;
-      out.push({
-        minX: v.group.position.x - v.halfLen,
-        maxX: v.group.position.x + v.halfLen,
-        minZ: v.laneZ - v.halfWidth,
-        maxZ: v.laneZ + v.halfWidth,
-        floor: 1,
-      });
+      allocBox(
+        v.group.position.x - v.halfLen,
+        v.group.position.x + v.halfLen,
+        v.laneZ - v.halfWidth,
+        v.laneZ + v.halfWidth,
+        1
+      );
     }
     const pushChar = (pos: THREE.Vector3, visible = true) => {
       if (!visible) return;
       const inDoorway = pos.z > -4.05 && pos.z < -2.85;
       const half = inDoorway ? 0.16 : 0.28;
-      out.push({
-        minX: pos.x - half,
-        maxX: pos.x + half,
-        minZ: pos.z - half,
-        maxZ: pos.z + half,
-        floor: pos.y > 1.8 ? 2 : 1,
-      });
+      allocBox(pos.x - half, pos.x + half, pos.z - half, pos.z + half, pos.y > 1.8 ? 2 : 1);
     };
     for (let i = 0; i < this.rooms.length; i++) {
       const rv = this.rooms[i];
@@ -8808,13 +9045,15 @@ export class KosWorld {
       if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
       if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
       if (c.requireTaman && (!state.upgrades.taman_mewah || state.upgrades.kolam_mewah)) continue;
+      if (c.requireFasadMewah && !state.upgrades.fasad_mewah) continue;
+      if (c.requireGazebo && !state.yardDecor?.gazebo_taman) continue;
       if (c.requireKolamMewah && !state.upgrades.kolam_mewah) continue;
       if (c.requireNoKolamMewah && state.upgrades.kolam_mewah) continue;
       if (c.requireLaundry && state.sideBusiness !== 'laundry') continue;
       if (c.isLaundryDoor && state.laundry?.doorOpen) continue;
-      // Allow a tenant whose active destination IS a garden/poolside bench to step onto the bench seat
-      if (skipBench && c.minZ >= 3.5 && c.maxZ <= 4.7 && c.minX >= -5.5 && c.maxX <= -3.1) continue;
-      if (skipBench && c.requireKolamMewah && c.maxX - c.minX < 1.2) continue;
+      // Never pinch NPCs against yard/poolside benches (benches still collide for the player, while NPCs route cleanly around them!)
+      if (c.minZ >= 3.5 && c.maxZ <= 4.7 && c.minX >= -5.5 && c.maxX <= -3.1) continue;
+      if (c.requireKolamMewah && c.maxX - c.minX < 1.2) continue;
       const closestX = Math.max(c.minX, Math.min(pos.x, c.maxX));
       const closestZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
       const dx = pos.x - closestX;
@@ -8873,6 +9112,8 @@ export class KosWorld {
     }
   }
 
+  private npcAvoidTurn = new WeakMap<THREE.Object3D, { sign: 1 | -1; expiresAt: number }>();
+
   private steerAroundActors(
     selfObj: THREE.Object3D,
     pos: THREE.Vector3,
@@ -8889,6 +9130,7 @@ export class KosWorld {
     let steerZ = 0;
     for (const a of this.actorPositions) {
       if (a.obj === selfObj) continue;
+      if (skipBench) continue; // Approaching a reserved bench seat: never bounce off seated neighbors!
       if (Math.abs(a.y - pos.y) > 1.2) continue;
       const ox = a.x - pos.x;
       const oz = a.z - pos.z;
@@ -8920,6 +9162,8 @@ export class KosWorld {
         if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
         if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
         if (c.requireTaman && (!state.upgrades.taman_mewah || state.upgrades.kolam_mewah)) continue;
+      if (c.requireFasadMewah && !state.upgrades.fasad_mewah) continue;
+        if (c.requireGazebo && !state.yardDecor?.gazebo_taman) continue;
         if (c.requireKolamMewah && !state.upgrades.kolam_mewah) continue;
         if (c.requireNoKolamMewah && state.upgrades.kolam_mewah) continue;
         if (c.requireLaundry && state.sideBusiness !== 'laundry') continue;
@@ -8934,10 +9178,10 @@ export class KosWorld {
         const curClZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
         const cd = Math.hypot(pos.x - curClX, pos.z - curClZ);
 
-        if (ld < 0.62 || cd < 0.66) {
+        if (ld < 0.72 || cd < 0.70) {
           const cx = (c.minX + c.maxX) * 0.5;
           const cz = (c.minZ + c.maxZ) * 0.5;
-          // Use true surface normal from closest box edge (fallback to center) so rectangular benches push cleanly outward
+          // Use true surface normal from closest box edge (fallback to center) so rectangular benches/pillars/planters push cleanly outward
           const nx = cd > 0.001 ? (pos.x - curClX) / cd : (pos.x - cx) / (Math.hypot(pos.x - cx, pos.z - cz) || 1);
           const nz = cd > 0.001 ? (pos.z - curClZ) / cd : (pos.z - cz) / (Math.hypot(pos.x - cx, pos.z - cz) || 1);
           const t1x = -nz;
@@ -8946,19 +9190,25 @@ export class KosWorld {
           const t2z = -nx;
           const dot1 = t1x * fx + t1z * fz;
           const dot2 = t2x * fx + t2z * fz;
-          // Deterministic tie-breaker when approaching dead-center of a bench: commit to the closer end of the box (no left/right flip-flop!)
-          let useT1: boolean;
-          if (Math.abs(dot1 - dot2) > 0.18) {
-            useT1 = dot1 >= dot2;
-          } else {
-            const sideBias = (pos.x - cx) * t1x + (pos.z - cz) * t1z;
-            useT1 = sideBias >= 0;
+          const sideBias = (pos.x - cx) * t1x + (pos.z - cz) * t1z;
+          const nowMs = performance.now();
+          const prevTurn = this.npcAvoidTurn.get(selfObj);
+          const lockedSign = prevTurn && prevTurn.expiresAt > nowMs ? prevTurn.sign : undefined;
+          const turnSign = chooseObstacleTurnSign(dot1, dot2, sideBias, lockedSign);
+          // Lock turn direction for 1.4s so the NPC commits to curving cleanly around the obstacle (never left-right shuffling!)
+          this.npcAvoidTurn.set(selfObj, { sign: turnSign, expiresAt: nowMs + 1400 });
+          const tanX = turnSign === 1 ? t1x : t2x;
+          const tanZ = turnSign === 1 ? t1z : t2z;
+          if (cd < 0.56) {
+            // Very close to obstacle: decisively turn 90° along the edge instead of pushing nose into the obstacle
+            const outX = tanX * 0.92 + nx * 0.39;
+            const outZ = tanZ * 0.92 + nz * 0.39;
+            const oLen = Math.hypot(outX, outZ) || 1;
+            return { dirX: outX / oLen, dirZ: outZ / oLen };
           }
-          const tanX = useT1 ? t1x : t2x;
-          const tanZ = useT1 ? t1z : t2z;
-          const urgency = cd < 0.5 ? 3.2 : 1.75;
-          steerX += tanX * urgency + nx * (cd < 0.45 ? 1.25 : 0.45);
-          steerZ += tanZ * urgency + nz * (cd < 0.45 ? 1.25 : 0.45);
+          const urgency = cd < 0.64 ? 3.6 : 2.1;
+          steerX += tanX * urgency + nx * (cd < 0.58 ? 1.35 : 0.5);
+          steerZ += tanZ * urgency + nz * (cd < 0.58 ? 1.35 : 0.5);
         }
       }
     }
@@ -9002,6 +9252,15 @@ export class KosWorld {
   ) {
     this.refreshActorPositions();
     this.resolvePlayerActorCollisions(playerPos);
+    // Smoothly glide luxury elevator cabin between Floor 1 & Floor 2
+    if (this.elevatorCabinGroup && this.elevatorGroup.visible) {
+      const diffY = this.elevatorTargetY - this.elevatorCabinGroup.position.y;
+      if (Math.abs(diffY) > 0.005) {
+        this.elevatorCabinGroup.position.y += diffY * Math.min(1, dt * 6.5);
+      } else {
+        this.elevatorCabinGroup.position.y = this.elevatorTargetY;
+      }
+    }
     // Animate temporary 3D hand prop (broom, watering can, coffee mug)
     if (this.playerHandPropGroup && this.playerHandPropTimer > 0) {
       this.playerHandPropTimer -= dt;
@@ -9018,7 +9277,8 @@ export class KosWorld {
       }
     }
 
-    this.animFrameParity = (this.animFrameParity + 1) & 1;
+    this.animFrameCounter = (this.animFrameCounter + 1) & 3;
+    this.animFrameParity = this.animFrameCounter & 1;
     // Soft pulse on active interactable ground highlight ring
     if (this.interactRing?.visible && this.interactRingMat) {
       const pulse = 1 + Math.sin(elapsed * 5.2) * 0.07;
@@ -9066,26 +9326,19 @@ export class KosWorld {
         this.questMarker.visible = false;
       }
     }
-    // Auto-hide roofs, ceilings, AND Floor 2 when player walks inside a Floor 1 room OR when the camera is behind/inside the roof looking toward the player!
+    // The Sims-style deterministic cutaway: consistently hide roofs & upper floor above the player's current room/veranda
+    // (for BOTH Blok A & Blok B, Floor 1 & Floor 2, rooms & bathrooms) so rotating the camera NEVER flickers!
+    const inBuilding = playerPos.z < -2.35;
     const inRoom = playerPos.z < -3.25;
     const inBlockB = playerPos.x > 7.8;
     const playerFloor: 1 | 2 = playerPos.y > 1.8 ? 2 : 1;
-    const camInRoofA =
-      cameraPos.x >= -8.2 &&
-      cameraPos.x <= 8.2 &&
-      cameraPos.z <= 0.8 &&
-      cameraPos.z < playerPos.z - 0.15;
-    const camInRoofB =
-      cameraPos.x >= 8.0 &&
-      cameraPos.x <= 19.2 &&
-      cameraPos.z <= 0.8 &&
-      cameraPos.z < playerPos.z - 0.15;
-    const showRoofA = (!isIsometric || !(inRoom && !inBlockB)) && !camInRoofA;
-    const showRoofB = (!isIsometric || !(inRoom && inBlockB)) && !camInRoofB;
+    const camBehindRoof = cameraPos.z < -2.5 && playerPos.z > cameraPos.z + 1.2;
+    const showRoofA = !isIsometric || (!(inBuilding && !inBlockB) && !camBehindRoof);
+    const showRoofB = !isIsometric || (!(inBuilding && inBlockB) && !camBehindRoof);
     this.roofGroup.visible = showRoofA;
     this.ceilingMesh.visible = showRoofA;
     this.blockBRoof.visible = showRoofB;
-    // Laundry interior roof cutaway + camera-through-roof cutaway + smooth swinging entry door!
+    // Laundry interior roof cutaway + smooth swinging entry door!
     const inLaundry =
       state.upgrades.lahan_baru &&
       state.sideBusiness === 'laundry' &&
@@ -9093,32 +9346,27 @@ export class KosWorld {
       playerPos.x <= 20.95 &&
       playerPos.z >= 0.08 &&
       playerPos.z <= 4.98;
-    const camInLaundryRoof =
-      cameraPos.x >= 17.5 &&
-      cameraPos.x <= 21.8 &&
-      cameraPos.z >= -0.4 &&
-      cameraPos.z <= 5.5 &&
-      cameraPos.y >= 2.1 &&
-      cameraPos.y <= 5.2;
     if (this.laundryRoofGroup) {
-      this.laundryRoofGroup.visible = !inLaundry && !camInLaundryRoof;
+      this.laundryRoofGroup.visible = !inLaundry;
     }
     if (this.laundryDoorPivot) {
       const targetAngle = state.laundry?.doorOpen ? Math.PI * 0.52 : 0;
       this.laundryDoorAngle += (targetAngle - this.laundryDoorAngle) * Math.min(1, dt * 8);
       this.laundryDoorPivot.rotation.y = this.laundryDoorAngle;
     }
-    // CRITICAL: When inside a Floor 1 room of Block A, hide Floor 2 completely so its slab never blocks the room view!
-    const hideFloor2ForRoom1 = isIsometric && inRoom && !inBlockB && playerFloor === 1;
-    this.secondFloorGroup.visible = Boolean(state.upgrades.lantai_2) && !hideFloor2ForRoom1;
+    // CRITICAL: When inside a Floor 1 room/veranda of Blok A OR Blok B, hide Floor 2 of that block cleanly ala The Sims!
+    const hideFloor2A = isIsometric && inBuilding && !inBlockB && playerFloor === 1;
+    const hideFloor2B = isIsometric && inBuilding && inBlockB && playerFloor === 1;
+    this.secondFloorGroup.visible = Boolean(state.upgrades.lantai_2) && !hideFloor2A;
+    this.blockBSecondFloorGroup.visible = Boolean(state.upgrades.blok_b_lantai_2) && !hideFloor2B;
     if (this.floor2RightRailMesh) {
       this.floor2RightRailMesh.visible = !state.upgrades.blok_b_lantai_2;
     }
-    // Also hide the front kos residence sign when inside a Block A room so it never obscures the room!
+    // Also hide the front kos residence sign when inside a room so it never obscures the view!
     this.fasadMewahGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofA;
-    this.floor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah);
+    this.floor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah) && !hideFloor2A;
     this.blockBLuxGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofB;
-    this.blockBFloor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah);
+    this.blockBFloor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah) && !hideFloor2B;
 
     // Animate luxury centerpiece koi pond (swimming koi + expanding ripples) when owned & near camera!
     if (this.kolamMewahGroup.visible && Math.hypot(playerPos.x - 7.45, playerPos.z - 1.65) < 20) {
@@ -9259,7 +9507,11 @@ export class KosWorld {
     // Any 3D object (wall, fence, pillar, roof, tree, awning, kiosk) standing between camera & Juragan turns translucent automatically!
     this.updateCameraOcclusionFade(cameraPos, playerPos);
 
-    this.playerRig?.update(dt);
+    if (this.playerRig) {
+      const targetLean = this.playerSprinting ? 0.14 : 0;
+      this.playerRig.group.rotation.x += (targetLean - this.playerRig.group.rotation.x) * Math.min(1, dt * 10);
+      this.playerRig.update(dt);
+    }
 
     // Update 3D action feedback particles (coins, sparkles, hearts, dust, alerts)
     for (let i = this.feedbackParticles.length - 1; i >= 0; i--) {
@@ -9287,8 +9539,24 @@ export class KosWorld {
       rv.bathDoor.currentAngle += (rv.bathDoor.targetAngle - rv.bathDoor.currentAngle) * Math.min(1, dt * 8);
       rv.bathDoor.pivot.rotation.y = rv.bathDoor.currentAngle;
 
+      // Closed-room interior culling: hide high-poly beds/chairs/fans/furniture inside closed rooms when player is outside!
+      // Cuts late-game draw calls by ~600+ meshes with zero visual difference (re-enables the instant door opens > 3° or roof cuts away).
+      const roomInteriorVisible =
+        rv.door.currentAngle > 0.05 ||
+        (playerPos.z < -2.2 && Math.abs(playerPos.x - rv.centerX) < 3.6 && Math.abs(playerPos.y - rv.baseY) < 2.2) ||
+        (!showRoofA && rv.block === 'A') ||
+        (!showRoofB && rv.block === 'B');
+      const shouldCullInterior = !roomInteriorVisible;
+      if (rv.interiorCulled !== shouldCullInterior) {
+        rv.interiorCulled = shouldCullInterior;
+        for (const ft in rv.furnitureMeshes) {
+          const fg = rv.furnitureMeshes[ft as FurnitureType];
+          fg.visible = !shouldCullInterior && Boolean(fg.userData.installed);
+        }
+      }
+
       const rState = state.rooms[idx];
-      if (rv.furnitureMeshes.kipas.visible && rState?.fanOn !== false) {
+      if (!shouldCullInterior && rv.furnitureMeshes.kipas.visible && rState?.fanOn !== false) {
         rv.fanBlades.rotation.z += dt * 11;
         rv.furnitureMeshes.kipas.rotation.y = Math.PI * 0.25 + Math.sin(elapsed * 1.4 + idx) * 0.42;
       }
@@ -9320,43 +9588,82 @@ export class KosWorld {
         if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
 
         const pickYardSpot = (): [number, number, number] => {
-          if (act === 'garden_bench' && roam.benchSeat && Math.random() < 0.65) {
-            return roam.benchSeat;
-          }
           const spots: [number, number, number][] = [
-            [2.05, 1.85, Math.PI * 0.35],
-            [2.65, 4.35, -Math.PI * 0.65],
-            [2.8, 3.25, Math.PI],
-            [1.35, 3.45, Math.PI * 0.72],
-            [-1.45, 2.15, Math.PI * 0.25],
-            [-2.75, 2.65, -Math.PI * 0.3],
-            [-3.05, 2.95, Math.PI * 0.28],
-            [-0.45, 3.65, Math.PI],
+            [2.4, 0.3, Math.PI * 0.35],
+            [2.8, 3.85, -Math.PI * 0.65],
+            [-1.85, 0.45, Math.PI * 0.25],
+            [-3.4, 0.55, -Math.PI * 0.25],
+            [-3.5, 4.65, Math.PI * 0.75],
+            [1.6, 4.55, Math.PI],
+            [-5.2, 0.2, Math.PI * 0.2],
+            [3.15, -0.45, Math.PI * 0.4],
           ];
           if (state.upgrades.lahan_baru) {
             spots.push(
-              [12.4, 4.35, Math.PI * 0.75],
-              [13.4, 2.35, Math.PI * 0.45],
-              [15.4, 3.9, -Math.PI * 0.7],
-              [12.8, -0.25, 0.15]
+              [12.4, 4.45, Math.PI * 0.75],
+              [13.6, 2.25, Math.PI * 0.45],
+              [15.6, 4.1, -Math.PI * 0.7],
+              [12.6, -0.35, 0.15],
+              [15.2, 0.6, -Math.PI * 0.35],
+              [7.45, 4.65, Math.PI]
             );
+            if (state.sideBusiness === 'laundry') {
+              spots.push(
+                [18.5, 0.65, -Math.PI * 0.5],
+                [18.2, 2.6, -Math.PI * 0.45]
+              );
+            }
           }
-          return spots[Math.floor(Math.random() * spots.length)];
+          if (state.yardDecor?.gazebo_taman) {
+            spots.push([-3.55, 2.8, -Math.PI * 0.5]);
+          }
+          // Prefer spots at least 1.8m away from every other tenant AND >= 3.2m from current position so NPCs don't pace back and forth in one spot!
+          const takenCoords: [number, number][] = [];
+          this.rooms.forEach((other, oIdx) => {
+            if (oIdx === idx || !other.tenantRig || !other.tenantRig.group.visible) return;
+            takenCoords.push([other.tenantRig.group.position.x, other.tenantRig.group.position.z]);
+            const oWps = other.tenantRoam?.waypoints;
+            if (oWps && oWps.length > 0) {
+              const last = oWps[oWps.length - 1];
+              takenCoords.push([last.x, last.z]);
+            }
+          });
+          const freeSpots = spots.filter(
+            (s) =>
+              Math.hypot(s[0] - pos.x, s[1] - pos.z) >= 3.2 &&
+              !takenCoords.some(([tx, tz]) => Math.hypot(s[0] - tx, s[1] - tz) < 1.8)
+          );
+          const fallbackFree = spots.filter(
+            (s) => !takenCoords.some(([tx, tz]) => Math.hypot(s[0] - tx, s[1] - tz) < 1.8)
+          );
+          const pool = freeSpots.length > 0 ? freeSpots : fallbackFree.length > 0 ? fallbackFree : spots;
+          return pool[Math.floor(Math.random() * pool.length)];
         };
 
         const buildToRoomWaypoints = (): { x: number; y: number; z: number }[] => {
           const wps: { x: number; y: number; z: number }[] = [];
           if (rv.floor === 2) {
-            this.pushKolamSafeWaypoints(wps, pos.x, pos.z, -6.82, 2.05);
-            wps.push({ x: -6.82, y: 0.0, z: 2.05 });
-            wps.push({ x: -6.82, y: 0.24, z: 1.5 });
-            wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-            wps.push({ x: -6.82, y: 3.28, z: -2.22 });
-            if (rv.block === 'B') {
-              wps.push({ x: 7.25, y: 3.28, z: -2.22 });
+            const useLift = this.elevatorGroup.visible && (rv.block === 'B' || Math.random() < 0.7);
+            if (useLift) {
+              const approachX = pos.x >= 7.25 ? 11.4 : 2.95;
+              this.pushKolamSafeWaypoints(wps, pos.x, pos.z, approachX, 0.55);
+              wps.push({ x: approachX, y: 0.0, z: 0.55 });
+              wps.push({ x: 7.25, y: 0.0, z: -2.25 });
+              wps.push({ x: 7.25, y: 0.16, z: -3.95 });
+              wps.push({ x: 7.25, y: FLOOR2_Y, z: -3.95 });
+              wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+            } else {
+              this.pushKolamSafeWaypoints(wps, pos.x, pos.z, -6.82, 2.05);
+              wps.push({ x: -6.82, y: 0.0, z: 2.05 });
+              wps.push({ x: -6.82, y: 0.24, z: 1.5 });
+              wps.push({ x: -6.82, y: 3.24, z: -1.3 });
+              wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
+              if (rv.block === 'B') {
+                wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+              }
             }
-            wps.push({ x: rv.centerX, y: 3.28, z: -2.22 });
-            wps.push({ x: rv.centerX, y: 3.28, z: -5.1 });
+            wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
+            wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.1 });
           } else {
             const entryX = rv.block === 'B' ? 11.8 : rv.centerX;
             const entryZ = rv.block === 'B' ? -0.35 : -1.95;
@@ -9369,26 +9676,7 @@ export class KosWorld {
         };
 
         const buildFromRoomToYardWaypoints = (spot: [number, number, number]): { x: number; y: number; z: number }[] => {
-          const wps: { x: number; y: number; z: number }[] = [];
-          if (rv.floor === 2) {
-            wps.push({ x: rv.centerX, y: 3.28, z: -2.22 });
-            if (rv.block === 'B') {
-              wps.push({ x: 7.25, y: 3.28, z: -2.22 });
-            }
-            wps.push({ x: -6.82, y: 3.28, z: -2.22 });
-            wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-            wps.push({ x: -6.82, y: 0.24, z: 1.5 });
-            wps.push({ x: -6.82, y: 0.0, z: 2.05 });
-            this.pushKolamSafeWaypoints(wps, -6.82, 2.05, spot[0], spot[1]);
-            wps.push({ x: spot[0], y: 0.0, z: spot[1] });
-          } else {
-            wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
-            if (rv.block === 'B') wps.push({ x: 11.8, y: 0.0, z: -0.35 });
-            const prev = wps[wps.length - 1];
-            this.pushKolamSafeWaypoints(wps, prev.x, prev.z, spot[0], spot[1]);
-            wps.push({ x: spot[0], y: 0.0, z: spot[1] });
-          }
-          return wps;
+          return this.buildExitRoomWaypoints(rv, spot);
         };
 
         if (roam.mode === 'hangout' || roam.mode === 'in_room_brief' || roam.mode === 'away_outside') {
@@ -9418,8 +9706,28 @@ export class KosWorld {
                 .map((other) => other.tenantRoam?.benchSeat);
               const freeBench = findFreeBenchSeat(benchSeats, occupiedSeats);
               const roll = Math.random();
-              if (!atBenchSeat && freeBench && roll < 0.4) {
-                // Walk over to the garden bench and sit down to relax!
+              const facilitySpots: [number, number, number][] = [];
+              if (state.upgrades.lahan_baru && state.sideBusiness === 'laundry') {
+                facilitySpots.push([18.5, 0.65, -Math.PI * 0.5], [18.2, 2.6, -Math.PI * 0.45]);
+              }
+              if (state.yardDecor?.gazebo_taman) {
+                facilitySpots.push([-3.55, 2.8, -Math.PI * 0.5]);
+              }
+              if (roll < 0.30) {
+                // Walk out through the front gate for errands / snacks outside the kos instead of pacing in the yard!
+                roam.mode = 'walking_out_gate';
+                roam.benchSeat = undefined;
+                roam.sitAtHangout = false;
+                const exitSideX = Math.random() < 0.5 ? -8.5 : 8.5;
+                const wps: { x: number; y: number; z: number }[] = [];
+                this.pushKolamSafeWaypoints(wps, pos.x, pos.z, 0.0, 4.35);
+                wps.push({ x: 0.0, y: 0.0, z: 4.35 });
+                wps.push({ x: 0.0, y: 0.0, z: 7.2 });
+                wps.push({ x: exitSideX, y: 0.0, z: 7.6 });
+                roam.waypoints = wps;
+                roam.wpIdx = 0;
+              } else if (!atBenchSeat && freeBench && roll < 0.52) {
+                // Walk over to the garden/poolside bench and sit down to relax!
                 roam.mode = 'returning_yard';
                 roam.faceYaw = freeBench[2];
                 roam.benchSeat = freeBench;
@@ -9429,8 +9737,27 @@ export class KosWorld {
                 wps.push({ x: freeBench[0], y: 0.0, z: freeBench[1] });
                 roam.waypoints = wps;
                 roam.wpIdx = 0;
-              } else if (roll < 0.8) {
-                // Stroll to a fresh spot inside the kos yard (never leaves through the gate)
+              } else if (facilitySpots.length > 0 && roll < 0.70) {
+                // Visit Laundry or Gazebo with purpose!
+                const fSpot = facilitySpots[Math.floor(Math.random() * facilitySpots.length)];
+                roam.mode = 'returning_yard';
+                roam.faceYaw = fSpot[2];
+                roam.benchSeat = undefined;
+                roam.sitAtHangout = false;
+                const wps: { x: number; y: number; z: number }[] = [];
+                this.pushKolamSafeWaypoints(wps, pos.x, pos.z, fSpot[0], fSpot[1]);
+                wps.push({ x: fSpot[0], y: 0.0, z: fSpot[1] });
+                roam.waypoints = wps;
+                roam.wpIdx = 0;
+              } else if (roll < 0.88) {
+                // Walk back to their own room to chill briefly (including climbing stairs to Floor 2!)
+                roam.mode = 'walking_to_room';
+                roam.benchSeat = undefined;
+                roam.sitAtHangout = false;
+                roam.waypoints = buildToRoomWaypoints();
+                roam.wpIdx = 0;
+              } else {
+                // Stroll to a distant open spot inside the kos yard
                 const spot = pickYardSpot();
                 roam.mode = 'returning_yard';
                 roam.faceYaw = spot[2];
@@ -9440,13 +9767,6 @@ export class KosWorld {
                 this.pushKolamSafeWaypoints(wps, pos.x, pos.z, spot[0], spot[1]);
                 wps.push({ x: spot[0], y: 0.0, z: spot[1] });
                 roam.waypoints = wps;
-                roam.wpIdx = 0;
-              } else {
-                // Briefly walk back to their own room (including climbing stairs to Floor 2!)
-                roam.mode = 'walking_to_room';
-                roam.benchSeat = undefined;
-                roam.sitAtHangout = false;
-                roam.waypoints = buildToRoomWaypoints();
                 roam.wpIdx = 0;
               }
             } else if (roam.mode === 'in_room_brief') {
@@ -9486,41 +9806,65 @@ export class KosWorld {
               if (horiz > 0.04) {
                 const prevX = pos.x;
                 const prevZ = pos.z;
-                const { dirX, dirZ } = this.steerAroundActors(rv.tenantRig.group, pos, dx, dz, state, Boolean(roam.benchSeat));
+                const nearLiftShaft =
+                  this.elevatorGroup.visible && Math.abs(pos.x - 7.25) < 1.15 && (pos.z < -2.35 || wp.z < -2.35);
+                const onStairsOrBalcony = pos.y > 0.2 || wp.y > 0.2 || nearLiftShaft;
+                const { dirX, dirZ } = onStairsOrBalcony
+                  ? { dirX: dx / horiz, dirZ: dz / horiz }
+                  : this.steerAroundActors(rv.tenantRig.group, pos, dx, dz, state, Boolean(roam.benchSeat));
                 const horizStep = (horiz / dist3) * step;
                 pos.x += dirX * horizStep;
                 pos.z += dirZ * horizStep;
                 pos.y += (dy / dist3) * step;
-                this.resolveNpcColliderPushout(pos, state, Boolean(roam.benchSeat));
+                if (!onStairsOrBalcony) {
+                  this.resolveNpcColliderPushout(pos, state, Boolean(roam.benchSeat));
+                }
                 const moved = Math.hypot(pos.x - prevX, pos.z - prevZ);
-                const rAny = roam as unknown as { stuckSec?: number };
-                if (moved < horizStep * 0.25) {
+                const newDist3 = Math.hypot(wp.x - pos.x, wp.y - pos.y, wp.z - pos.z);
+                const rAny = roam as unknown as {
+                  stuckSec?: number;
+                  bestDist?: number;
+                  stuckCount?: number;
+                };
+                if (rAny.bestDist === undefined || newDist3 < rAny.bestDist - 0.06) {
+                  rAny.bestDist = newDist3;
+                  rAny.stuckSec = 0;
+                } else if (!onStairsOrBalcony && (moved < horizStep * 0.35 || newDist3 >= rAny.bestDist - 0.03)) {
                   rAny.stuckSec = (rAny.stuckSec ?? 0) + dt;
-                  if (rAny.stuckSec > 0.65) {
-                    // Anti-stuck smooth detour: step out into open yard space so tenants never stay stuck on a bench/chair/central pond!
+                  if (rAny.stuckSec > 0.5) {
+                    // Anti-shuffle & anti-stuck detour: commit to a clear side turn around the obstacle!
                     rAny.stuckSec = 0;
-                    if (this.kolamMewahGroup.visible && pos.y < 1.8 && pos.x > 3.9 && pos.x < 11.0 && pos.z > -0.7 && pos.z < 4.0) {
+                    rAny.bestDist = undefined;
+                    rAny.stuckCount = (rAny.stuckCount ?? 0) + 1;
+                    const cachedTurn = this.npcAvoidTurn.get(rv.tenantRig.group);
+                    const turnSign: 1 | -1 = cachedTurn
+                      ? (rAny.stuckCount % 2 === 1 ? cachedTurn.sign : (cachedTurn.sign === 1 ? -1 : 1))
+                      : (rAny.stuckCount % 2 === 1 ? 1 : -1);
+                    this.npcAvoidTurn.set(rv.tenantRig.group, { sign: turnSign, expiresAt: performance.now() + 1800 });
+                    if (pos.y < 1.8 && pos.z < -0.6 && pos.x > 3.6 && pos.x < 9.2) {
+                      // Step cleanly off the dispenser / corner-pillar / elevator porch pocket into open yard
+                      roam.waypoints.splice(roam.wpIdx, 0, { x: pos.x < 6.5 ? 2.8 : 11.4, y: 0.0, z: 0.65 });
+                    } else if (this.kolamMewahGroup.visible && pos.y < 1.8 && pos.x > 3.9 && pos.x < 11.0 && pos.z > -0.7 && pos.z < 4.0) {
                       const escZ = pos.z < 1.65 ? -1.15 : 4.45;
                       const escX = pos.x < 5.6 ? 3.75 : pos.x > 9.3 ? 11.15 : pos.x;
                       roam.waypoints.splice(roam.wpIdx, 0, { x: escX, y: 0.0, z: escZ });
                     } else if (pos.y < 1.8 && pos.x < -2.6 && pos.z > 2.6) {
                       roam.waypoints.splice(roam.wpIdx, 0, { x: -2.2, y: 0.0, z: 2.2 });
-                    } else if (roam.mode === 'returning_yard') {
+                    } else if (roam.mode === 'returning_yard' && rAny.stuckCount >= 2) {
                       const fresh = pickYardSpot();
                       roam.faceYaw = fresh[2];
+                      roam.benchSeat = undefined;
                       const wps: { x: number; y: number; z: number }[] = [{ x: 0.0, y: 0.0, z: 2.2 }];
                       this.pushKolamSafeWaypoints(wps, 0.0, 2.2, fresh[0], fresh[1]);
                       wps.push({ x: fresh[0], y: 0.0, z: fresh[1] });
                       roam.waypoints = wps;
                       roam.wpIdx = 0;
+                      rAny.stuckCount = 0;
                     } else {
-                      const detourX = Math.max(-5.8, Math.min(15.5, pos.x + (-dz / horiz) * 1.45));
-                      const detourZ = Math.max(-1.6, Math.min(5.2, pos.z + (dx / horiz) * 1.45));
-                      roam.waypoints.splice(roam.wpIdx, 0, { x: detourX, y: pos.y, z: detourZ });
+                      const detour = computeSideDetour(pos.x, pos.z, dx, dz, turnSign, 1.65, Boolean(state.upgrades.lahan_baru));
+                      roam.waypoints.splice(roam.wpIdx, 0, { x: detour.x, y: pos.y, z: detour.z });
                     }
                   }
-                } else {
-                  rAny.stuckSec = 0;
                 }
                 const targetYaw = Math.atan2(dirX, dirZ);
                 let diff = targetYaw - rv.tenantRig.group.rotation.y;
@@ -9528,13 +9872,26 @@ export class KosWorld {
                 while (diff < -Math.PI) diff += Math.PI * 2;
                 rv.tenantRig.group.rotation.y += diff * Math.min(1, dt * 8);
               } else {
-                pos.y += (dy / dist3) * step;
+                const liftStep = Math.min(Math.abs(dy), 2.4 * dt);
+                pos.y += Math.sign(dy) * liftStep;
+                if (this.elevatorGroup.visible && Math.abs(pos.x - 7.25) < 0.85 && pos.z < -3.05) {
+                  this.elevatorTargetY = Math.max(0, Math.min(FLOOR2_Y, pos.y));
+                  rv.tenantRig.group.rotation.y = 0;
+                  rv.tenantRig.setWalking(false);
+                  rv.tenantRig.setSitting(false);
+                }
               }
-              rv.tenantRig.setWalking(true);
-              rv.tenantRig.setSitting(false);
+              if (horiz > 0.04) {
+                rv.tenantRig.setWalking(true);
+                rv.tenantRig.setSitting(false);
+              }
             } else {
               pos.set(wp.x, wp.y, wp.z);
               roam.wpIdx += 1;
+              const rReset = roam as unknown as { stuckSec?: number; bestDist?: number; stuckCount?: number };
+              rReset.stuckSec = 0;
+              rReset.bestDist = undefined;
+              rReset.stuckCount = 0;
               if (roam.wpIdx >= roam.waypoints.length) {
                 rv.tenantRig.setWalking(false);
                 if (roam.mode === 'walking_to_room' && roam.returningForActivity) {
@@ -9569,13 +9926,19 @@ export class KosWorld {
                   }
                 } else if (roam.mode === 'walking_to_room') {
                   roam.mode = 'in_room_brief';
-                  roam.timer = 7 + Math.random() * 6;
+                  roam.timer = 12 + Math.random() * 8;
+                } else if (roam.mode === 'walking_out_gate' && roam.returningForActivity === 'out') {
+                  if (roam.doorAutoClose) {
+                    rv.door.targetAngle = rState?.doorOpen ? Math.PI * 0.55 : 0;
+                  }
+                  rv.tenantRoam = undefined;
+                  rv.tenantRig.group.visible = false;
                 } else if (roam.mode === 'walking_out_gate') {
                   roam.mode = 'away_outside';
-                  roam.timer = 8 + Math.random() * 6;
+                  roam.timer = 18 + Math.random() * 14;
                 } else {
                   roam.mode = 'hangout';
-                  roam.timer = roam.sitAtHangout && roam.benchSeat ? 10 + Math.random() * 6 : 6 + Math.random() * 6;
+                  roam.timer = roam.sitAtHangout && roam.benchSeat ? 14 + Math.random() * 8 : 10 + Math.random() * 7;
                 }
               }
             }
@@ -9618,10 +9981,16 @@ export class KosWorld {
             rv.tenantRig.setLookTarget?.(
               this.talkingTenantRoomIndex === idx || nearJuragan ? playerPos : null
             );
-            // Distant tenants animate at half rate; motion stays correct via doubled dt.
+            // Tiered LOD animation rate for large kos (12–16+ tenants): full rate nearby, 1/2 mid, 1/4 far!
             const tenantDist = Math.hypot(tp.x - playerPos.x, tp.z - playerPos.z);
-            if (tenantDist < 18 || this.animFrameParity === 0) {
-              rv.tenantRig.update(tenantDist < 18 ? dt : dt * 2);
+            if (tenantDist < 11) {
+              rv.tenantRig.update(dt);
+            } else if (tenantDist < 20) {
+              if ((this.animFrameCounter & 1) === (idx & 1)) {
+                rv.tenantRig.update(dt * 2);
+              }
+            } else if ((this.animFrameCounter & 3) === (idx & 3)) {
+              rv.tenantRig.update(dt * 4);
             }
           }
         }
@@ -10489,7 +10858,7 @@ export class KosWorld {
         const dx = v.dir === 1 ? other.group.position.x - vx : vx - other.group.position.x;
         if (dx <= 0) continue; // only brake for vehicles genuinely ahead in the same lane
         const bumperGap = dx - (v.halfLen + other.halfLen);
-        if (bumperGap > -1.0 && bumperGap < minGapAhead) {
+        if (bumperGap < minGapAhead) {
           minGapAhead = bumperGap;
           leadSpeed = other.currentSpeed;
         }
@@ -10497,6 +10866,11 @@ export class KosWorld {
       if (minGapAhead < 4.5) {
         mustBrake = true;
         brakedForVehicle = true;
+      }
+      // Hard anti-overlap guard: if two same-lane vehicles ever get within 0.8m bumper-to-bumper, hold & separate cleanly!
+      if (minGapAhead < 0.8) {
+        v.currentSpeed = 0;
+        v.group.position.x -= v.dir * Math.min(0.6, 0.85 - minGapAhead);
       }
 
       // Smooth proportional target speed (no abrupt step switching that causes stutter!)
@@ -10577,10 +10951,26 @@ export class KosWorld {
         }
       }
       if (v.dir === 1 && v.group.position.x > 48) {
-        v.group.position.x = -(78 + Math.random() * 62);
+        let spawnX = -(78 + Math.random() * 52);
+        for (const other of this.trafficVehicles) {
+          if (other !== v && other.dir === 1 && Math.abs(other.laneZ - v.laneZ) <= 0.75) {
+            if (Math.abs(other.group.position.x - spawnX) < 16) {
+              spawnX = Math.min(spawnX, other.group.position.x - 18);
+            }
+          }
+        }
+        v.group.position.x = spawnX;
       }
       if (v.dir === -1 && v.group.position.x < -48) {
-        v.group.position.x = 78 + Math.random() * 62;
+        let spawnX = 78 + Math.random() * 52;
+        for (const other of this.trafficVehicles) {
+          if (other !== v && other.dir === -1 && Math.abs(other.laneZ - v.laneZ) <= 0.75) {
+            if (Math.abs(other.group.position.x - spawnX) < 16) {
+              spawnX = Math.max(spawnX, other.group.position.x + 18);
+            }
+          }
+        }
+        v.group.position.x = spawnX;
       }
     }
 
@@ -10692,7 +11082,8 @@ export class KosWorld {
         }
       }
     }
-    if (raining !== this.isRaining) {
+    const rainChanged = raining !== this.isRaining;
+    if (rainChanged) {
       this.isRaining = raining;
       this.rainGroup.visible = raining;
       for (const w of this.streetWalkers) {
@@ -10705,40 +11096,42 @@ export class KosWorld {
         dep.rig?.setUmbrella(raining, 0x0ea5e9);
       }
     }
-    // Keep ALL outdoor NPCs & Juragan holding umbrellas ONLY when outdoors (auto-fold under ANY roof/genteng/teras/laundry/warung!)
-    this.prospectiveRig?.setUmbrella(
-      raining && !this.isUnderRoof(this.prospectiveRig.group.position.x, this.prospectiveRig.group.position.y, this.prospectiveRig.group.position.z, state),
-      0xec4899
-    );
-    this.departingProspective?.rig.setUmbrella(raining, 0xec4899);
-    if (this.movingInTenant) {
-      const mp = this.movingInTenant.rig.group.position;
-      this.movingInTenant.rig.setUmbrella(raining && !this.isUnderRoof(mp.x, mp.y, mp.z, state), 0xec4899);
+    // Only evaluate per-NPC roof/umbrella checks when raining or on rain transition (skips 30+ checks/frame in clear weather!)
+    if (raining || rainChanged) {
+      this.prospectiveRig?.setUmbrella(
+        raining && !this.isUnderRoof(this.prospectiveRig.group.position.x, this.prospectiveRig.group.position.y, this.prospectiveRig.group.position.z, state),
+        0xec4899
+      );
+      this.departingProspective?.rig.setUmbrella(raining, 0xec4899);
+      if (this.movingInTenant) {
+        const mp = this.movingInTenant.rig.group.position;
+        this.movingInTenant.rig.setUmbrella(raining && !this.isUnderRoof(mp.x, mp.y, mp.z, state), 0xec4899);
+      }
+      for (const vis of this.laundryCustomerVisuals.values()) {
+        const p = vis.root.position;
+        vis.rig?.setUmbrella(raining && !this.isUnderRoof(p.x, p.y, p.z, state), 0x0ea5e9);
+      }
+      for (const vis of this.warungCustomerVisuals.values()) {
+        const p = vis.root.position;
+        vis.rig?.setUmbrella(raining && !this.isUnderRoof(p.x, p.y, p.z, state), 0xf97316);
+      }
+      for (const dep of this.departingWarungCustomers) dep.rig?.setUmbrella(raining, 0xf97316);
+      this.ojolRig?.setUmbrella(false);
+      this.ojolRig?.setRaincoat?.(raining, 0x16a34a);
+      this.departingOjol?.rig.setUmbrella(false);
+      this.departingOjol?.rig.setRaincoat?.(raining, 0x16a34a);
+      this.nightGuestRig?.setUmbrella(
+        raining && !this.isUnderRoof(this.nightGuestRig.group.position.x, this.nightGuestRig.group.position.y, this.nightGuestRig.group.position.z, state),
+        0x334155
+      );
+      this.departingNightGuest?.rig.setUmbrella(raining, 0x334155);
+      if (this.playerRig) {
+        const playerOutdoors = !this.isUnderRoof(playerPos.x, playerPos.y, playerPos.z, state);
+        const playerUmbColor = state.player.gender === 'female' ? 0xe11d48 : 0x0f766e;
+        this.playerRig.setUmbrella(raining && playerOutdoors, playerUmbColor);
+      }
     }
-    for (const vis of this.laundryCustomerVisuals.values()) {
-      const p = vis.root.position;
-      vis.rig?.setUmbrella(raining && !this.isUnderRoof(p.x, p.y, p.z, state), 0x0ea5e9);
-    }
-    for (const vis of this.warungCustomerVisuals.values()) {
-      const p = vis.root.position;
-      vis.rig?.setUmbrella(raining && !this.isUnderRoof(p.x, p.y, p.z, state), 0xf97316);
-    }
-    for (const dep of this.departingWarungCustomers) dep.rig?.setUmbrella(raining, 0xf97316);
-    this.ojolRig?.setUmbrella(false);
-    this.ojolRig?.setRaincoat?.(raining, 0x16a34a);
-    this.departingOjol?.rig.setUmbrella(false);
-    this.departingOjol?.rig.setRaincoat?.(raining, 0x16a34a);
-    this.nightGuestRig?.setUmbrella(
-      raining && !this.isUnderRoof(this.nightGuestRig.group.position.x, this.nightGuestRig.group.position.y, this.nightGuestRig.group.position.z, state),
-      0x334155
-    );
-    this.departingNightGuest?.rig.setUmbrella(raining, 0x334155);
     this.updateConstructionAnimation(dt);
-    if (this.playerRig) {
-      const playerOutdoors = !this.isUnderRoof(playerPos.x, playerPos.y, playerPos.z, state);
-      const playerUmbColor = state.player.gender === 'female' ? 0xe11d48 : 0x0f766e;
-      this.playerRig.setUmbrella(raining && playerOutdoors, playerUmbColor);
-    }
     if (raining && this.rainGeo && this.rainVelocities) {
       const heavyRain = state.activeSeasonEvent?.kind === 'hujan_ekstrem';
       this.rainGeo.setDrawRange(0, heavyRain ? this.rainMaxVerts : Math.floor(this.rainMaxVerts * 0.62));
@@ -10818,7 +11211,7 @@ export class KosWorld {
       }
 
       if (w.pecelCooldown > 0) w.pecelCooldown = Math.max(0, w.pecelCooldown - dt);
-      const warungOpenNow = state.timeOfDay >= 19 || state.timeOfDay < 3;
+      const warungOpenNow = state.timeOfDay >= 17 || state.timeOfDay < 3;
       const anyoneAtWarung = this.streetWalkers.some(
         (other) => other !== w && (other.pecelPhase === 'to_warung' || other.pecelPhase === 'waiting')
       );
@@ -10972,6 +11365,9 @@ export class KosWorld {
     if (this.isMobileGpu && this.occFrameCount % 3 !== 0 && camMovedSq < 0.08 && playerMovedSq < 0.08) {
       return;
     }
+    if (!this.isMobileGpu && this.occFrameCount % 2 !== 0 && camMovedSq < 0.06 && playerMovedSq < 0.06) {
+      return;
+    }
     this.lastOccCamPos.copy(cameraPos);
     this.lastOccPlayerPos.copy(playerPos);
 
@@ -11025,7 +11421,30 @@ export class KosWorld {
     }
     const candidates = this.occlusionCandidates;
 
-    // Cast 1 fast center ray on mobile (3 on desktop) from camera to Juragan so walls/pillars never block view without lag!
+    // The Sims-style deterministic front-wall & bathroom-wall cutaway when player is inside a room/bathroom!
+    // Never flickers when rotating the camera!
+    const inRoomCutaway = playerPos.z < -3.25;
+    if (inRoomCutaway) {
+      const pFloorY = playerPos.y > 1.8 ? 3.18 : 0;
+      const inBathroom = playerPos.z < -7.5;
+      for (let i = 0; i < candidates.length; i++) {
+        const m = candidates[i];
+        m.getWorldPosition(this.occWorldPos);
+        // Same floor band as player
+        if (this.occWorldPos.y < pFloorY - 0.3 || this.occWorldPos.y > pFloorY + 3.25) continue;
+        // Same block & near player's room horizontally
+        if (Math.abs(this.occWorldPos.x - playerPos.x) > 3.6) continue;
+        // Always hide front room wall (z ≈ -3.5) and bathroom divider wall (when inside bathroom)
+        const isFrontWall = this.occWorldPos.z >= -3.85 && this.occWorldPos.z <= -3.05;
+        const isBathWall = inBathroom && this.occWorldPos.z >= -8.65 && this.occWorldPos.z <= -7.15;
+        if (isFrontWall || isBathWall) {
+          m.visible = false;
+          this.occludingMeshes.add(m);
+        }
+      }
+    }
+
+    // Cast fast rays from camera to Juragan so pillars/side walls never block view without lag!
     const side = sideAxis(cameraPos, playerPos);
     const offsets = occlusionRayOffsets(this.isMobileGpu);
     for (const offset of offsets) {
@@ -11095,7 +11514,6 @@ export class KosWorld {
     for (const bm of this.porchBulbMats) {
       bm.emissiveIntensity = bulbGlow;
     }
-    this.shadowDirty = true;
 
     this.scene.background = this.currentSky;
     if (this.scene.fog instanceof THREE.Fog) {
@@ -11104,11 +11522,14 @@ export class KosWorld {
       this.scene.fog.far = this.isRaining ? 62 : 88;
     }
 
-    this.sunLight.position.set(
-      Math.cos(sunAngle) * 20,
-      Math.max(5, Math.sin(sunAngle) * 24),
-      15
-    );
+    const newSunX = Math.cos(sunAngle) * 20;
+    const newSunY = Math.max(5, Math.sin(sunAngle) * 24);
+    this.sunLight.position.set(newSunX, newSunY, 15);
+    if (Math.abs(newSunX - this.lastShadowSunX) + Math.abs(newSunY - this.lastShadowSunY) > 0.35) {
+      this.lastShadowSunX = newSunX;
+      this.lastShadowSunY = newSunY;
+      this.shadowDirty = true;
+    }
     this.sunLight.intensity = sunIntensity;
     this.sunLight.color.setHex(light.sunColorHex);
     this.hemiLight.intensity = hemiIntensity;

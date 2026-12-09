@@ -48,6 +48,9 @@
       setTimeout(window.__finishBootLoader, 6000);
       window.addEventListener('load', function(){
         setTimeout(window.__finishBootLoader, 1800);
+        if (navigator.storage && typeof navigator.storage.persist === 'function') {
+          navigator.storage.persist().catch(function(){});
+        }
         var banner = document.getElementById('pwa-update-banner');
         var reloading = false;
         if('serviceWorker' in navigator){
@@ -219,7 +222,7 @@
 
   <!-- Desktop Hints (Bottom-Center, hidden on mobile) -->
   <div id="desktop-hints">
-    <span><b>WASD / Klik</b> Jalan</span>
+    <span><b>WASD / Klik</b> Jalan · <b>Shift</b> Lari</span>
     <span><b>Geser Layar / Q-R</b> Putar Kamera</span>
     <span><b>Scroll</b> Zoom</span>
     <span><b>E / Klik Objek</b> Interaksi</span>

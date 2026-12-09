@@ -51,6 +51,6 @@ test('stripLegacyCheckpoint membuang field checkpoint lama dari save', () => {
   assert.equal('chapterCheckpointLevel' in clean, false);
   assert.equal(clean.kosName, 'Kos');
   // save yang sudah bersih dikembalikan apa adanya
-  const already = { kosName: 'Kos' };
+  const already: { kosName: string; chapterCheckpointJson?: string; chapterCheckpointLevel?: number } = { kosName: 'Kos' };
   assert.equal(stripLegacyCheckpoint(already), already);
 });

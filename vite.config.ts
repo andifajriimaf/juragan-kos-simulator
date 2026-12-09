@@ -40,18 +40,24 @@ function autoVersionServiceWorker(): Plugin {
       const swPath = path.join(distPath, 'sw.js');
       if (!fs.existsSync(swPath)) return;
 
-      const hash = crypto.createHash('sha256');
+      const appHash = crypto.createHash('sha256');
       const indexHtml = path.join(distPath, 'index.html');
       if (fs.existsSync(indexHtml)) {
-        hash.update(fs.readFileSync(indexHtml));
+        appHash.update(fs.readFileSync(indexHtml));
       }
       const assetsDir = path.join(distPath, 'assets');
       if (fs.existsSync(assetsDir)) {
         const files = fs.readdirSync(assetsDir).sort();
         for (const f of files) {
-          hash.update(f);
+          appHash.update(f);
         }
       }
+      const raw = fs.readFileSync(swPath, 'utf8');
+      appHash.update(raw);
+      const appTag = appHash.digest('hex').slice(0, 8);
+
+      // Independent hash for 3D models so code-only deploys keep MODELS_CACHE intact (~67 MB)
+      const modelsHash = crypto.createHash('sha256');
       const modelsDir = path.join(distPath, 'models');
       const walkModels = (dir: string) => {
         if (!fs.existsSync(dir)) return;
@@ -61,18 +67,22 @@ function autoVersionServiceWorker(): Plugin {
             walkModels(full);
           } else {
             const st = fs.statSync(full);
-            hash.update(`${path.relative(distPath, full)}:${st.size}`);
+            modelsHash.update(`${path.relative(distPath, full)}:${st.size}`);
           }
         }
       };
       walkModels(modelsDir);
-      const raw = fs.readFileSync(swPath, 'utf8');
-      hash.update(raw);
-      const versionTag = hash.digest('hex').slice(0, 8);
-      const updated = raw.replace(
-        /const\s+CACHE_NAME\s*=\s*['"][^'"]+['"]/,
-        `const CACHE_NAME = 'juragan-kos-${versionTag}'`
-      );
+      const modelsTag = modelsHash.digest('hex').slice(0, 8);
+
+      const updated = raw
+        .replace(
+          /const\s+APP_CACHE\s*=\s*['"][^'"]+['"]/,
+          `const APP_CACHE = 'juragan-kos-app-${appTag}'`
+        )
+        .replace(
+          /const\s+MODELS_CACHE\s*=\s*['"][^'"]+['"]/,
+          `const MODELS_CACHE = 'juragan-kos-models-${modelsTag}'`
+        );
       if (updated !== raw) {
         fs.writeFileSync(swPath, updated, 'utf8');
       }
