@@ -15,7 +15,7 @@ import {
   PlayerAppearance,
   WallPaintId,
 } from '../types';
-import { EXTERIOR_PAINT_CATALOG, getWallPaint, KOS_THEME_CATALOG } from '../data';
+import { EXTERIOR_PAINT_CATALOG, getWallPaint, KOS_THEME_CATALOG, roomHasBed } from '../data';
 import { recordRuntimeError } from '../game/errorLog';
 
 function logAssetError(context: string, err: unknown): void {
@@ -4825,7 +4825,7 @@ export class KosWorld {
     this.tamanMewahGroup.visible = Boolean(state.upgrades.taman_mewah) && !hasKolamMewah;
     this.kolamMewahGroup.visible = hasKolamMewah;
     if (this.oldGardenBench) this.oldGardenBench.visible = !hasKolamMewah;
-    const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant);
+    const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant && roomHasBed(r));
     if (this.gateBannerMesh) this.gateBannerMesh.visible = Boolean(state.bannerInstalled) && hasEmptyRoomForBanner;
     if (this.gateBannerPlaceholder) this.gateBannerPlaceholder.visible = !state.bannerInstalled && hasEmptyRoomForBanner;
     this.kumuhDecalGroup.visible =

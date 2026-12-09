@@ -3137,9 +3137,9 @@ class JuraganKosGame {
         break;
       }
       case 'banner_kos': {
-        if (this.state.rooms.every((r) => r.tenant !== null)) {
+        if (!this.state.rooms.some((r) => !r.tenant && roomHasBed(r))) {
           sfx.playClick();
-          this.toast('Semua kamar sudah penuh! Spanduk "TERIMA KOS" baru perlu dipasang saat ada kamar kosong.');
+          this.toast('Semua kamar yang siap huni sudah penuh! Spanduk "TERIMA KOS" baru perlu dipasang saat ada kamar kosong berkasur.');
           break;
         }
         if (this.state.bannerInstalled) {
@@ -9554,9 +9554,9 @@ class JuraganKosGame {
 
   private syncAndSave() {
     // Auto-take down "TERIMA KOS" banner whenever every unlocked room is occupied; Juragan puts it back up once a room frees up!
-    if (this.state.bannerInstalled && this.state.rooms.length > 0 && this.state.rooms.every((r) => r.tenant !== null)) {
+    if (this.state.bannerInstalled && this.state.rooms.length > 0 && !this.state.rooms.some((r) => !r.tenant && roomHasBed(r))) {
       this.state.bannerInstalled = false;
-      this.toast('Semua kamar sudah penuh! Spanduk "TERIMA KOS" dilepas dulu — pasang lagi nanti kalau ada kamar kosong.');
+      this.toast('Semua kamar siap huni sudah penuh! Spanduk "TERIMA KOS" dilepas dulu — pasang lagi nanti kalau ada kamar kosong.');
     }
     const newEnding = recordEndingIfNeeded(this.state);
     if (newEnding) {
@@ -11072,7 +11072,7 @@ class JuraganKosGame {
       if (info.id === 'elevator_f1' && onFloor2) return true;
       if (info.id === 'elevator_f2' && !onFloor2) return true;
     }
-    if (info.kind === 'banner_kos' && (this.state.bannerInstalled || this.state.rooms.every((r) => r.tenant !== null))) return true;
+    if (info.kind === 'banner_kos' && (this.state.bannerInstalled || !this.state.rooms.some((r) => !r.tenant && roomHasBed(r)))) return true;
     if (info.kind === 'placed_plant' && this.carriedPlantKind) return true;
     // When Juragan is inside a room (behind the front wall z < -3.75), never let exterior objects
     // (sapu halaman, bangku, galon, warga luar, dll.) steal focus through the wall instead of the room door!
