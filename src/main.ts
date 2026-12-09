@@ -3138,6 +3138,21 @@ class JuraganKosGame {
       }
       case 'adjacent_lot_sale': {
         if (this.state.upgrades.lahan_baru) break;
+        const blockARooms = this.state.rooms.filter((r) => r.block === 'A');
+        const blockAOccupied = blockARooms.filter((r) => r.tenant !== null).length;
+        const blockBUnlocked =
+          Boolean(this.state.upgrades.lantai_2) &&
+          blockARooms.length >= 6 &&
+          blockAOccupied >= blockARooms.length;
+        if (!blockBUnlocked) {
+          sfx.playClick();
+          this.toast(
+            !this.state.upgrades.lantai_2
+              ? 'Lahan Blok B terkunci — bangun Ekspansi Lantai 2 di Blok A dulu & penuhi semua 6 kamarnya!'
+              : `Lahan Blok B terkunci — penuhi semua kamar Blok A dulu (${blockAOccupied}/${blockARooms.length} terisi) baru bisa dibeli!`
+          );
+          break;
+        }
         const upg = GLOBAL_UPGRADES.find((u) => u.id === 'lahan_baru');
         if (!upg) break;
         const canAfford = this.state.money >= upg.price;
@@ -11158,7 +11173,15 @@ class JuraganKosGame {
     }
     const bannerUnlocked = this.state.tenantsServed > 0 || this.state.rooms.some((r) => r.tenant !== null);
     if (info.kind === 'banner_kos' && (!bannerUnlocked || this.state.bannerInstalled || !this.state.rooms.some((r) => !r.tenant && roomHasBed(r)))) return true;
-    if (info.kind === 'adjacent_lot_sale' && Boolean(this.state.upgrades.lahan_baru)) return true;
+    if (info.kind === 'adjacent_lot_sale') {
+      if (this.state.upgrades.lahan_baru) return true;
+      const blockARooms = this.state.rooms.filter((r) => r.block === 'A');
+      const blockBUnlocked =
+        Boolean(this.state.upgrades.lantai_2) &&
+        blockARooms.length >= 6 &&
+        blockARooms.every((r) => r.tenant !== null);
+      if (!blockBUnlocked) return true;
+    }
     if (info.kind === 'placed_plant' && this.carriedPlantKind) return true;
     // When Juragan is inside a room (behind the front wall z < -3.75), never let exterior objects
     // (sapu halaman, bangku, galon, warga luar, dll.) steal focus through the wall instead of the room door!

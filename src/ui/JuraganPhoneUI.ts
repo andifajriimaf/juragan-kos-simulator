@@ -1612,6 +1612,11 @@ export class JuraganPhoneUI {
           <button class="phone-renov-chip ${rf === 'fasilitas' ? 'active' : ''}" data-renov-filter="fasilitas">Fasilitas</button>
         </div>
       `;
+      const blockARooms = st.rooms.filter((r) => r.block === 'A');
+      const blockBUnlocked =
+        Boolean(st.upgrades.lantai_2) &&
+        blockARooms.length >= 6 &&
+        blockARooms.every((r) => r.tenant !== null);
       const filteredUpgrades = GLOBAL_UPGRADES.filter((u) => rf === 'all' || upgCategoryOf(u.id) === rf);
       const upgCards = filteredUpgrades.map((upg) => {
         const bought = st.upgrades[upg.id];
@@ -1624,7 +1629,9 @@ export class JuraganPhoneUI {
         const btnText = bought
           ? 'Dimiliki'
           : buyOnSiteOnly
-            ? 'Beli di Papan Lahan Sebelah'
+            ? blockBUnlocked
+              ? 'Beli di Papan Lahan Sebelah'
+              : 'Butuh Blok A Lt.2 & Penuh'
             : needsZone2
               ? 'Buka Zona 2 Dulu'
               : needsBlockBPre
