@@ -465,7 +465,7 @@ export class PlayerControls {
     }
   }
 
-  private isInsideLaundry(state?: GameState): boolean {
+  public isInsideLaundry(state?: GameState): boolean {
     if (!state || !state.upgrades.lahan_baru || state.sideBusiness !== 'laundry') return false;
     return (
       this.playerPos.x >= 18.08 &&
