@@ -3083,6 +3083,14 @@ export class KosWorld {
       this.addBox(0.42, 0.06, 0.42, bx + px, 0.48, -1.25, modGoldMat, this.blockBGroup);
       this.addBox(0.42, 0.06, 0.42, bx + px, 2.9, -1.25, modGoldMat, this.blockBGroup);
       this.addBox(0.1, 0.36, 0.08, bx + px, 2.05, -0.99, modLedWarm, this.blockBGroup, false, false);
+      this.colliders.push({
+        minX: bx + px - 0.24,
+        maxX: bx + px + 0.24,
+        minZ: -1.48,
+        maxZ: -1.0,
+        floor: 1,
+        requireBlockB: true,
+      });
     }
     // Modern horizontal charcoal fascia & warm LED cove strip along Blok B Lt.1 front canopy
     this.addBox(12.7, 0.24, 0.36, bx, 3.12, -1.16, modSlateMat, this.blockBGroup);
@@ -3155,6 +3163,14 @@ export class KosWorld {
       this.addBox(0.42, 0.06, 0.42, bx + px, floor2Y + 0.48, -1.25, modGoldMat, this.blockBSecondFloorGroup);
       this.addBox(0.42, 0.06, 0.42, bx + px, floor2Y + 2.9, -1.25, modGoldMat, this.blockBSecondFloorGroup);
       this.addBox(0.1, 0.36, 0.08, bx + px, floor2Y + 2.05, -0.99, modLedWarm, this.blockBSecondFloorGroup, false, false);
+      this.colliders.push({
+        minX: bx + px - 0.24,
+        maxX: bx + px + 0.24,
+        minZ: -1.48,
+        maxZ: -1.0,
+        floor: 2,
+        requireBlockB: true,
+      });
     }
     this.addBox(12.2, 0.07, 0.07, bx, floor2Y + 1.0, -1.22, modSlateMat, this.blockBSecondFloorGroup);
     this.addBox(12.1, 0.84, 0.04, bx, floor2Y + 0.54, -1.22, modGlassRail, this.blockBSecondFloorGroup, false, false);

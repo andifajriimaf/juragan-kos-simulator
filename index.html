@@ -321,19 +321,29 @@
   <!-- Juragan Smartphone Overlay (Kalender, WhatsApp, Pengingat Tagihan, m-Banking) -->
   <div id="phone-overlay" class="hidden">
     <div class="phone-device" id="phone-device" data-phone-theme="daylight">
-      <div class="phone-status-bar">
-        <span id="phone-status-time">07.30</span>
-        <span class="phone-notch" aria-hidden="true"></span>
-        <div class="phone-status-right">
-          <span id="phone-status-weather">Cerah</span>
-          <span class="phone-batt" aria-hidden="true"><span></span></span>
-          <button id="phone-close-btn" class="phone-x-btn" title="Tutup HP">✕</button>
+      <span class="phone-hw-btn phone-hw-vol-up" aria-hidden="true"></span>
+      <span class="phone-hw-btn phone-hw-vol-dn" aria-hidden="true"></span>
+      <span class="phone-hw-btn phone-hw-power" aria-hidden="true"></span>
+      <div class="phone-screen-frame">
+        <div class="phone-status-bar">
+          <span id="phone-status-time">07.30</span>
+          <span class="phone-notch" aria-hidden="true">
+            <span class="phone-notch-speaker"></span>
+            <span class="phone-notch-cam"></span>
+          </span>
+          <div class="phone-status-right">
+            <span class="phone-signal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="phone-5g" aria-hidden="true">5G</span>
+            <span id="phone-status-weather">Cerah</span>
+            <span class="phone-batt" aria-hidden="true"><span></span></span>
+            <button id="phone-close-btn" class="phone-x-btn" title="Tutup HP">✕</button>
+          </div>
         </div>
+        <div id="phone-screen-body" class="phone-screen-body"></div>
+        <button id="phone-home-bar" class="phone-home-bar" title="Layar Utama HP">
+          <span></span>
+        </button>
       </div>
-      <div id="phone-screen-body" class="phone-screen-body"></div>
-      <button id="phone-home-bar" class="phone-home-bar" title="Layar Utama HP">
-        <span></span>
-      </button>
     </div>
   </div>
 
