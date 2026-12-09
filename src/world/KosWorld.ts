@@ -16,6 +16,7 @@ import {
   WallPaintId,
 } from '../types';
 import { EXTERIOR_PAINT_CATALOG, getWallPaint, KOS_THEME_CATALOG, roomHasBed } from '../data';
+import { ALL_FURNITURE_TYPES } from '../game/furniture';
 import { recordRuntimeError } from '../game/errorLog';
 
 function logAssetError(context: string, err: unknown): void {
@@ -5199,22 +5200,6 @@ export class KosWorld {
       this.laundryStaffBasketClean = null;
     }
 
-    const allTypes: FurnitureType[] = [
-      'kasur',
-      'kasur_mewah',
-      'kipas',
-      'meja',
-      'meja_bagus',
-      'lemari',
-      'ac',
-      'karpet',
-      'tanaman',
-      'poster',
-      'kloset',
-      'shower',
-      'wastafel',
-    ];
-
     state.rooms.forEach((rState, idx) => {
       const rv = this.rooms.find((r) => r.roomId === rState.id) ?? this.rooms[idx];
       if (!rv) return;
@@ -5271,7 +5256,7 @@ export class KosWorld {
         rv.bathLight.intensity = state.timeOfDay >= 17 || state.timeOfDay < 6.5 ? 1.05 : 0.48;
       }
 
-      for (const ft of allTypes) {
+      for (const ft of ALL_FURNITURE_TYPES) {
         const installed = Boolean(rState.furniture[ft]);
         // If upgraded bed/desk is installed, hide basic counterpart so they don't overlap!
         const hiddenByUpgrade =

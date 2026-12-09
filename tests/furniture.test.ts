@@ -5,6 +5,7 @@ import {
   createEmptyFurniture,
   migrateFurniture,
 } from '../src/game/furniture.ts';
+import { FURNITURE_CATALOG } from '../src/data.ts';
 
 test('legacy array saves mark owned furniture as true', () => {
   const f = migrateFurniture(['kasur', 'ac', 'tidak_ada']);
@@ -31,4 +32,19 @@ test('unknown or missing data falls back to an empty set', () => {
 test('createEmptyFurniture can include a basic bed', () => {
   assert.equal(createEmptyFurniture().kasur, false);
   assert.equal(createEmptyFurniture(true).kasur, true);
+});
+
+test('setiap furnitur di katalog punya entri di ALL_FURNITURE_TYPES & createEmptyFurniture', () => {
+  const empty = createEmptyFurniture();
+  for (const item of FURNITURE_CATALOG) {
+    assert.ok(
+      ALL_FURNITURE_TYPES.includes(item.id),
+      `furnitur "${item.id}" ada di katalog tapi tidak di ALL_FURNITURE_TYPES`
+    );
+    assert.equal(
+      typeof empty[item.id],
+      'boolean',
+      `furnitur "${item.id}" tidak ada di createEmptyFurniture`
+    );
+  }
 });

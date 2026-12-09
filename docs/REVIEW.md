@@ -632,3 +632,16 @@ CI langsung menemukan satu bug nyata:
 
 Test ini sekarang menutup kelas bug yang paling sering muncul di laporan: tombol/joystick yang diam-diam
 tidak terpasang karena `id` berubah, tanpa error apa pun.
+
+
+---
+
+## 19. Dikerjakan putaran 16 — daftar furnitur tidak lagi ditulis tiga kali (#2, langkah kosWorld)
+
+| Perubahan | File |
+| --- | --- |
+| `KosWorld.syncState` memakai `ALL_FURNITURE_TYPES` dari `src/game/furniture.ts`, bukan menyalin 13 nama furnitur sendiri | `src/world/KosWorld.ts` (12.080 → 12.066 baris) |
+| Test baru memastikan setiap item di `FURNITURE_CATALOG` punya entri di `ALL_FURNITURE_TYPES` **dan** `createEmptyFurniture()` — jadi menambah furnitur baru tanpa mendaftarkannya langsung gagal di CI | `tests/furniture.test.ts` |
+
+Sebelumnya daftar 13 furnitur ada di tiga tempat (`types.ts` union, `ALL_FURNITURE_TYPES`, salinan di `KosWorld`); sekarang
+dua tempat (union tipe + konstanta) dan test menjaga keduanya tetap sinkron dengan katalog.
