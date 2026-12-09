@@ -77,3 +77,13 @@ test('deleteSlot empties a slot', () => {
   deleteSlot(s, 3);
   assert.equal(listSaveSlots(s)[2], null);
 });
+
+test('saveToSlot stores optional custom note and trims it cleanly', () => {
+  const s = fakeStorage({ [SAVE_KEY]: stateJson(15, 'Kos Berkah', 4.6) });
+  assert.equal(saveToSlot(s, 2, 222, '  Sebelum beli Blok B  '), true);
+  const slot = listSaveSlots(s)[1];
+  assert.equal(slot?.note, 'Sebelum beli Blok B');
+  assert.equal(slot?.day, 15);
+  assert.equal(saveToSlot(s, 2, 333, '   '), true);
+  assert.equal(listSaveSlots(s)[1]?.note, undefined);
+});

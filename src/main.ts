@@ -1794,9 +1794,10 @@ class JuraganKosGame {
           const label = slot
             ? `${slot.kosName} · Hari ${slot.day} · ★${slot.rating.toFixed(2)}`
             : 'Kosong';
+          const title = slot?.note ? `Slot ${i} — ${slot.note}` : `Slot ${i}`;
           return `<div class="setting-slot-row">
             <div class="setting-slot-info">
-              <span class="setting-slot-title">Slot ${i}</span>
+              <span class="setting-slot-title">${escapeHtml(title)}</span>
               <span class="setting-slot-meta">${escapeHtml(label)}</span>
             </div>
             <div class="setting-slot-actions">
@@ -5639,10 +5640,22 @@ class JuraganKosGame {
 
     for (const i of [1, 2, 3]) {
       document.getElementById(`btn-slot-save-${i}`)?.addEventListener('click', () => {
+        sfx.playClick();
+        const existing = listSaveSlots(localStorage)[i - 1];
+        const noteInput = window.prompt(
+          `Beri nama / catatan untuk Slot ${i} (opsional, mis. "Sebelum beli Blok B"):`,
+          existing?.note ?? ''
+        );
+        if (noteInput === null) return;
+        const cleanNote = noteInput.trim().slice(0, 40);
         sfx.playCash();
         this.save();
-        if (saveToSlot(localStorage, i)) {
-          this.toast(`Progres disimpan ke Slot ${i} (Hari ${this.state.day}).`);
+        if (saveToSlot(localStorage, i, Date.now(), cleanNote)) {
+          this.toast(
+            cleanNote
+              ? `Progres disimpan ke Slot ${i} ("${cleanNote}", Hari ${this.state.day}).`
+              : `Progres disimpan ke Slot ${i} (Hari ${this.state.day}).`
+          );
         } else {
           sfx.playAlert();
           this.toast('Belum ada save aktif untuk disalin ke slot.', 'warn');

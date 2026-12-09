@@ -19,6 +19,8 @@ export interface SaveSlotInfo {
   day: number;
   rating: number;
   savedAt: number;
+  /** Nama / catatan opsional buatan pemain (mis. "Sebelum beli Blok B"). */
+  note?: string;
 }
 
 /** Info ringkas tiap slot; null kalau slot kosong atau isinya rusak. */
@@ -27,8 +29,8 @@ export function listSaveSlots(storage: SaveStorage): (SaveSlotInfo | null)[] {
     try {
       const raw = storage.getItem(key);
       if (!raw) return null;
-      const parsed = JSON.parse(raw) as { state?: string; savedAt?: number } | Record<string, unknown>;
-      // Format baru: { savedAt, state: "<json GameState>" }. Format lama: GameState langsung.
+      const parsed = JSON.parse(raw) as { state?: string; savedAt?: number; note?: string } | Record<string, unknown>;
+      // Format baru: { savedAt, note?, state: "<json GameState>" }. Format lama: GameState langsung.
       const stateJson =
         typeof (parsed as { state?: unknown }).state === 'string'
           ? ((parsed as { state: string }).state)
@@ -36,6 +38,9 @@ export function listSaveSlots(storage: SaveStorage): (SaveSlotInfo | null)[] {
       const savedAt = typeof (parsed as { savedAt?: unknown }).savedAt === 'number'
         ? (parsed as { savedAt: number }).savedAt
         : 0;
+      const rawNote = typeof (parsed as { note?: unknown }).note === 'string'
+        ? (parsed as { note: string }).note.trim()
+        : '';
       const state = JSON.parse(stateJson) as { kosName?: string; day?: number; rating?: number };
       if (!state || typeof state.day !== 'number') return null;
       return {
@@ -44,6 +49,7 @@ export function listSaveSlots(storage: SaveStorage): (SaveSlotInfo | null)[] {
         day: state.day,
         rating: typeof state.rating === 'number' ? state.rating : 0,
         savedAt,
+        ...(rawNote ? { note: rawNote } : {}),
       };
     } catch {
       return null;
@@ -52,13 +58,15 @@ export function listSaveSlots(storage: SaveStorage): (SaveSlotInfo | null)[] {
 }
 
 /** Salin save aktif ke slot. Mengembalikan false kalau belum ada save aktif. */
-export function saveToSlot(storage: SaveStorage, index: number, savedAt = Date.now()): boolean {
+export function saveToSlot(storage: SaveStorage, index: number, savedAt = Date.now(), note?: string): boolean {
   const key = SAVE_SLOT_KEYS[index - 1];
   if (!key) return false;
   const current = storage.getItem(SAVE_KEY);
   if (!current) return false;
+  const cleanNote = typeof note === 'string' ? note.trim().slice(0, 40) : '';
   try {
-    storage.setItem(key, JSON.stringify({ savedAt, state: current }));
+    const payload = cleanNote ? { savedAt, note: cleanNote, state: current } : { savedAt, state: current };
+    storage.setItem(key, JSON.stringify(payload));
     return true;
   } catch {
     return false;
