@@ -2059,9 +2059,11 @@ class JuraganKosGame {
         this.toast('Mode Tes aktif — progres tes tidak menimpa save asli.', 'warn');
         return;
       }
-      sfx.playCash();
+      sfx.playClick();
       this.save();
-      this.toast(`Progres disimpan (${this.lastSavedClockText || 'barusan'})!`);
+      this.closePauseMenu();
+      this.modalBackToPause = true;
+      this.openSettingsModal('save');
     });
     document.getElementById('btn-pause-exit-test')?.addEventListener('click', () => {
       sfx.playClick();
