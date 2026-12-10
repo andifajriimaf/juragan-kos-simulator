@@ -42,7 +42,7 @@ export const STORY_MILESTONES: StoryMilestoneDef[] = [
   },
   {
     id: 'milestone_lantai_2',
-    speaker: 'Pak RT Slamet',
+    speaker: 'Pak RT Hendra',
     speakerRole: 'Ketua RT 04',
     avatarEmoji: '👨🏽‍🦳',
     title: 'Resmi Bertingkat! Lantai 2 Berdiri Megah',
@@ -88,7 +88,7 @@ export const STORY_MILESTONES: StoryMilestoneDef[] = [
   },
   {
     id: 'milestone_rating_5',
-    speaker: 'Pak RT Slamet',
+    speaker: 'Pak RT Hendra',
     speakerRole: 'Ketua RT 04',
     avatarEmoji: '🏆',
     title: 'Puncak Reputasi: Bintang 5.0 Sempurna!',

@@ -939,7 +939,7 @@ export class KosWorld {
         rig.group.rotation.y = 0;
         rig.setWalking(true);
 
-        const badge = makeBadgeSprite('PAK RW', '#d97706');
+        const badge = makeBadgeSprite('PAK RT', '#d97706');
         badge.position.set(0, 2.38, 0);
         rig.group.add(badge);
 

@@ -3779,7 +3779,7 @@ class JuraganKosGame {
             pantsColor: this.state.player.pantsColor,
           },
           text: isBroken
-            ? `Bohlam utama Kamar ${room.id} sedang putus/mati. Pilih saklar yang ingin kamu tekan atau ganti bohlamnya:`
+            ? `Bohlam & aliran lampu Kamar ${room.id} sedang rusak/mati. Perbaiki & ganti bohlamnya dulu sebelum saklar bisa dipakai:`
             : `Pilih lampu yang ingin dinyalakan atau dimatikan di Kamar ${room.id}:`,
           choices,
         });
