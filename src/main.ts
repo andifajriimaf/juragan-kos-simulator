@@ -73,7 +73,8 @@ import {
   TRAIT_LABELS,
   WEEKLY_EVENTS,
 } from './story';
-import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays, shouldTenantFlee } from './economyConfig';
+import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays } from './economyConfig';
+import { decideRentDay } from './game/rentDay';
 import { sfx } from './audio';
 import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
 import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, resolveStreetNpcPortraitProfile } from './world/streetWalkers';
@@ -9145,30 +9146,45 @@ class JuraganKosGame {
         }
       }
 
-      // Check polite-pay / grace period fulfillment
-      if (t.rentStatus === 'late' && t.politePayDay && this.state.day >= t.politePayDay) {
+      // Keputusan harian sewa dihitung modul murni `decideRentDay` (bisa dites), efeknya tetap di sini.
+      const dayReachesBill =
+        t.rentStatus !== 'late' && typeof t.nextBillDay === 'number' && this.state.day >= t.nextBillDay;
+      const rentDay = decideRentDay({
+        day: this.state.day,
+        rentStatus: t.rentStatus,
+        missedPayments: t.missedPayments,
+        politePayDay: t.politePayDay,
+        politeEvictOnMiss: t.politeEvictOnMiss,
+        nextBillDay: t.nextBillDay,
+        // Undian hanya diambil saat tagihan benar-benar jatuh tempo, supaya urutan acak tidak bergeser.
+        isLateRoll: dayReachesBill
+          ? Math.random() <
+            scaleLateChance(effectiveLateChance(t.trait, t.lateChance, disciplineActive), difficulty)
+          : false,
+      });
+
+      if (rentDay.kind === 'evict_promise_broken') {
         // Janji "bayar besok" tidak ditepati → penghuni dipersilakan keluar, deposit jadi pengaman.
-        if (t.politeEvictOnMiss) {
-          const deposit = t.depositPaid ?? 0;
-          if (deposit > 0) {
-            this.state.money += deposit;
-            this.state.totalEarned += deposit;
-            this.logBankTx(`Deposit Penghuni Keluar Kamar ${r.id} (${t.name})`, deposit, 'sewa');
-          }
-          events.push(
-            `🚪 ${t.name} (Kamar ${r.id}) dipersilakan keluar karena tidak menepati janji bayar besoknya. Deposit +${formatRupiah(deposit)} jadi pengaman.`
-          );
-          // Kabari juga lewat WA, jangan cuma di ringkasan pagi, biar Juragan tahu kamar kosong.
-          this.pushWaSimple(
-            rIdx,
-            'Maaf Juragan, saya belum bisa bayar sampai besok. Saya pamit keluar dulu ya. Terima kasih selama ini 🙏',
-            { name: t.name, role: t.archetypeLabel || 'Anak Kos' }
-          );
-          // Sama seperti diusir: yang keluar karena nunggak BUKAN alumni yang merekomendasikan kos.
-          if (sp.tenantRoster) delete sp.tenantRoster[String(r.id)];
-          r.tenant = null;
-          return;
+        const deposit = t.depositPaid ?? 0;
+        if (deposit > 0) {
+          this.state.money += deposit;
+          this.state.totalEarned += deposit;
+          this.logBankTx(`Deposit Penghuni Keluar Kamar ${r.id} (${t.name})`, deposit, 'sewa');
         }
+        events.push(
+          `🚪 ${t.name} (Kamar ${r.id}) dipersilakan keluar karena tidak menepati janji bayar besoknya. Deposit +${formatRupiah(deposit)} jadi pengaman.`
+        );
+        // Kabari juga lewat WA, jangan cuma di ringkasan pagi, biar Juragan tahu kamar kosong.
+        this.pushWaSimple(
+          rIdx,
+          'Maaf Juragan, saya belum bisa bayar sampai besok. Saya pamit keluar dulu ya. Terima kasih selama ini 🙏',
+          { name: t.name, role: t.archetypeLabel || 'Anak Kos' }
+        );
+        // Sama seperti diusir: yang keluar karena nunggak BUKAN alumni yang merekomendasikan kos.
+        if (sp.tenantRoster) delete sp.tenantRoster[String(r.id)];
+        r.tenant = null;
+        return;
+      } else if (rentDay.kind === 'pay_promise') {
         const fullRent = t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
         const rent = Math.max(0, fullRent - (t.partialRentPaid ?? 0));
         t.rentStatus = 'paid';
@@ -9191,38 +9207,34 @@ class JuraganKosGame {
           events.push(`💛 ${t.name} kasih bonus terima kasih +${formatRupiah(tip)} & review bagus!`);
         }
         t.graceBonusEligible = false;
-      } else if (t.rentStatus === 'late') {
-        t.missedPayments += 1;
+      } else if (rentDay.kind === 'keep_late') {
+        t.missedPayments = rentDay.missedPayments;
+      } else if (rentDay.kind === 'flee') {
         // Nunggak kelamaan (fleeAfterLateDays) → keluar tanpa bayar.
-        if (shouldTenantFlee(t.missedPayments)) {
-          const deposit = t.depositPaid ?? 0;
-          if (deposit > 0) {
-            this.state.money += deposit;
-            this.state.totalEarned += deposit;
-            this.logBankTx(`Deposit Penghuni Kabur Kamar ${r.id} (${t.name})`, deposit, 'sewa');
-          }
-          events.push(
-            `🏃 ${t.name} (Kamar ${r.id}) KABUR diam-diam setelah nunggak ${ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays} hari! Deposit +${formatRupiah(deposit)} jadi pengaman.`
-          );
-          // Pesan perpisahan di WA supaya kaburnya kelihatan di HP, bukan cuma di ringkasan pagi.
-          this.pushWaSimple(
-            rIdx,
-            'Juragan, maaf banget saya harus pergi diam-diam. Tunggakan belum bisa saya bayar 🙏',
-            { name: t.name, role: t.archetypeLabel || 'Anak Kos' }
-          );
-          // Kabur tanpa bayar juga bukan alumni: jangan sampai dapat bonus +0,05★ rekomendasi.
-          if (sp.tenantRoster) delete sp.tenantRoster[String(r.id)];
-          r.tenant = null;
-          return;
+        t.missedPayments = rentDay.missedPayments;
+        const deposit = t.depositPaid ?? 0;
+        if (deposit > 0) {
+          this.state.money += deposit;
+          this.state.totalEarned += deposit;
+          this.logBankTx(`Deposit Penghuni Kabur Kamar ${r.id} (${t.name})`, deposit, 'sewa');
         }
-      } else if (this.state.day >= t.nextBillDay) {
-        const effLate = scaleLateChance(
-          effectiveLateChance(t.trait, t.lateChance, disciplineActive),
-          difficulty
+        events.push(
+          `🏃 ${t.name} (Kamar ${r.id}) KABUR diam-diam setelah nunggak ${ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays} hari! Deposit +${formatRupiah(deposit)} jadi pengaman.`
         );
-        const isLate = Math.random() < effLate;
+        // Pesan perpisahan di WA supaya kaburnya kelihatan di HP, bukan cuma di ringkasan pagi.
+        this.pushWaSimple(
+          rIdx,
+          'Juragan, maaf banget saya harus pergi diam-diam. Tunggakan belum bisa saya bayar 🙏',
+          { name: t.name, role: t.archetypeLabel || 'Anak Kos' }
+        );
+        // Kabur tanpa bayar juga bukan alumni: jangan sampai dapat bonus +0,05★ rekomendasi.
+        if (sp.tenantRoster) delete sp.tenantRoster[String(r.id)];
+        r.tenant = null;
+        return;
+      } else if (rentDay.kind === 'start_late' || rentDay.kind === 'start_due') {
+        const isLate = rentDay.kind === 'start_late';
         t.rentStatus = isLate ? 'late' : 'due';
-        t.missedPayments = isLate ? 1 : 0;
+        t.missedPayments = rentDay.missedPayments;
         events.push(
           isLate
             ? `Tagihan bulanan Kamar ${r.id} (${t.name}) jatuh tempo & mulai nunggak!`
