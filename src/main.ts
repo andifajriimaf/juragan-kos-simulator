@@ -252,6 +252,12 @@ class JuraganKosGame {
   private elPrompt = document.getElementById('interact-prompt')!;
   private elPromptLabel = document.getElementById('interact-label')!;
   private elTouchInteract = document.getElementById('touch-interact-btn')!;
+  private elJoyBase = document.getElementById('joystick-base');
+  private elJoyKnob = document.getElementById('joystick-knob');
+  private elTouchSprint = document.getElementById('touch-sprint-btn');
+  private lastSprintVisual = false;
+  private lastSprintLockedVisual = false;
+  private lastEnergyPct = -1;
   private elCarryPlantBar = document.getElementById('carry-plant-bar')!;
   private elCarryPlantLabel = document.getElementById('carry-plant-label')!;
   private btnPlaceCarriedPlant = document.getElementById('btn-place-carried-plant')!;
@@ -2069,16 +2075,16 @@ class JuraganKosGame {
       this.toast(mode === 'isometric' ? 'Kamera: Diorama Isometrik' : 'Kamera: Third-Person Dekat');
     });
 
-    const elTouchSprint = document.getElementById('touch-sprint-btn');
-    if (elTouchSprint) {
-      elTouchSprint.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
-      elTouchSprint.addEventListener('click', (e) => {
+    if (this.elTouchSprint) {
+      this.elTouchSprint.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+      this.elTouchSprint.addEventListener('click', (e) => {
         e.stopPropagation();
         if (this.pakRtIntroLocked) return;
         sfx.playClick();
         const active = this.controls.toggleSprintLock();
-        elTouchSprint.classList.toggle('active', active);
-        elTouchSprint.textContent = active ? '🏃 Lari: ON' : '🏃 Lari';
+        this.lastSprintLockedVisual = active;
+        this.elTouchSprint!.classList.toggle('active', active);
+        this.elTouchSprint!.textContent = active ? '🏃 Lari: ON' : '🏃 Lari';
       });
     }
 
@@ -2225,9 +2231,11 @@ class JuraganKosGame {
           if (!visible) continue;
           const info = hit.object.userData.interactable as InteractableInfo | undefined;
           if (info && !this.isInteractableSkipped(info)) {
-            const wp = new THREE.Vector3();
-            hit.object.getWorldPosition(wp);
-            const dist = Math.hypot(wp.x - this.controls.playerPos.x, wp.z - this.controls.playerPos.z);
+            hit.object.getWorldPosition(this._rayWorldPos);
+            const dist = Math.hypot(
+              this._rayWorldPos.x - this.controls.playerPos.x,
+              this._rayWorldPos.z - this.controls.playerPos.z
+            );
             const maxDist =
               info.kind === 'garden_bench' ||
               info.kind === 'elevator' ||
@@ -7520,22 +7528,29 @@ class JuraganKosGame {
     if (isSprintingNow) {
       // Gentle realistic stamina drain while sprinting (~2.1% energy/sec; stops automatically at 8%)
       this.state.energy = Math.max(8, (this.state.energy ?? 100) - dt * 2.1);
-      if (this.elEnergyFill) this.elEnergyFill.style.width = `${Math.round(this.state.energy)}%`;
+      const pct = Math.round(this.state.energy);
+      if (this.elEnergyFill && pct !== this.lastEnergyPct) {
+        this.lastEnergyPct = pct;
+        this.elEnergyFill.style.width = `${pct}%`;
+      }
     } else if (this.controls.isSitting && (this.state.energy ?? 100) < 100) {
       this.state.energy = Math.min(100, (this.state.energy ?? 100) + dt * 5.5);
-      if (this.elEnergyFill) this.elEnergyFill.style.width = `${Math.round(this.state.energy)}%`;
-    }
-    const elJoyBase = document.getElementById('joystick-base');
-    const elJoyKnob = document.getElementById('joystick-knob');
-    const elSprintBtn = document.getElementById('touch-sprint-btn');
-    if (elJoyBase) elJoyBase.classList.toggle('sprinting', isSprintingNow);
-    if (elJoyKnob) elJoyKnob.classList.toggle('sprinting', isSprintingNow);
-    if (elSprintBtn) {
-      const locked = this.controls.sprintLocked;
-      if (elSprintBtn.classList.contains('active') !== locked) {
-        elSprintBtn.classList.toggle('active', locked);
-        elSprintBtn.textContent = locked ? '🏃 Lari: ON' : '🏃 Lari';
+      const pct = Math.round(this.state.energy);
+      if (this.elEnergyFill && pct !== this.lastEnergyPct) {
+        this.lastEnergyPct = pct;
+        this.elEnergyFill.style.width = `${pct}%`;
       }
+    }
+    if (isSprintingNow !== this.lastSprintVisual) {
+      this.lastSprintVisual = isSprintingNow;
+      this.elJoyBase?.classList.toggle('sprinting', isSprintingNow);
+      this.elJoyKnob?.classList.toggle('sprinting', isSprintingNow);
+    }
+    const locked = this.controls.sprintLocked;
+    if (this.elTouchSprint && locked !== this.lastSprintLockedVisual) {
+      this.lastSprintLockedVisual = locked;
+      this.elTouchSprint.classList.toggle('active', locked);
+      this.elTouchSprint.textContent = locked ? '🏃 Lari: ON' : '🏃 Lari';
     }
     const onTitleScreen = !this.started && !this.elStartOverlay.classList.contains('hidden');
     const savedTime = this.state.timeOfDay;

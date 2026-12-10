@@ -373,14 +373,12 @@ export class PlayerControls {
           vz = sign * strafe * activeSpeed * dt;
         } else if (this.cameraMode === 'isometric') {
           // Move aligned to current rotated isometric camera yaw (works inside Laundry 360° POV too!)
-          const camForward = new THREE.Vector3(
-            -Math.sin(this.isoYaw),
-            0,
-            -Math.cos(this.isoYaw)
-          ).normalize();
-          const camRight = new THREE.Vector3(-camForward.z, 0, camForward.x);
-          vx = (camForward.x * forward + camRight.x * strafe) * activeSpeed * dt;
-          vz = (camForward.z * forward + camRight.z * strafe) * activeSpeed * dt;
+          const fwdX = -Math.sin(this.isoYaw);
+          const fwdZ = -Math.cos(this.isoYaw);
+          const rightX = -fwdZ;
+          const rightZ = fwdX;
+          vx = (fwdX * forward + rightX * strafe) * activeSpeed * dt;
+          vz = (fwdZ * forward + rightZ * strafe) * activeSpeed * dt;
         } else {
           const sin = Math.sin(this.yaw);
           const cos = Math.cos(this.yaw);
