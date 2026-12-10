@@ -8834,6 +8834,32 @@ export class KosWorld {
     this.updateKoiPond(elapsed, playerPos);
     this.updateFountain(elapsed, playerPos);
 
+    this.updateWallCutaway(cameraPos, playerPos, isIsometric, inRoom, playerFloor);
+    this.updateOcclusion(cameraPos, playerPos, state, dt, elapsed, isIsometric, showRoofA, showRoofB);
+
+    this.updateOutdoorSeparation(state);
+    this.updatePakRtIntro(dt, elapsed, playerPos, state);
+    this.updatePets(dt, elapsed, state);
+    this.updateStaff(dt, elapsed, state, playerPos);
+    this.updateProspectiveFlow(dt, state);
+    this.updateOjol(dt);
+    this.updateNightGuest(dt);
+    this.updateLaundryMachines(dt, elapsed, state);
+    this.updateWarungCustomers(dt, elapsed, state);
+    this.updateTraffic(dt, playerPos);
+    this.updateMobilePerf(dt, elapsed, playerPos);
+    const raining = this.updateWeather(dt, state, playerPos);
+    this.updateStreetWalkers(dt, state, playerPos);
+    this.updateWifiAlert(elapsed, state);
+    this.clouds.drift(dt);
+    if (this.animFrameParity === 0) {
+      this.updateCloudMatrices();
+    }
+
+    this.updateDayNightLighting(state.timeOfDay, raining);
+  }
+
+  private updateWallCutaway(cameraPos: THREE.Vector3, playerPos: THREE.Vector3, isIsometric: boolean, inRoom: boolean, playerFloor: number) {
     // Smart 360° Line-of-Sight Wall Cutaway for Laundry walls so walls NEVER block camera view of Juragan!
     if (this.laundryBackWall) {
       const blocksBack = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, 20.85, 21.15, 0.0, 5.1);
@@ -8893,8 +8919,9 @@ export class KosWorld {
       }
     }
 
-    this.updateOcclusion(cameraPos, playerPos, state, dt, elapsed, isIsometric, showRoofA, showRoofB);
+  }
 
+  private updateOutdoorSeparation(state: GameState) {
     // Live outdoor anti-stacking separation pass so tenants, prospective tenant, Kang Ujang, & Juragan NEVER overlap!
     const outdoorRigs: { pos: THREE.Vector3; movable: boolean }[] = [];
     if (this.playerRoot.position.y < 1.5 && this.playerRoot.position.z > -2.5) {
@@ -8954,15 +8981,9 @@ export class KosWorld {
       }
     }
 
-    this.updatePakRtIntro(dt, elapsed, playerPos, state);
-    this.updatePets(dt, elapsed, state);
-    this.updateStaff(dt, elapsed, state, playerPos);
-    this.updateProspectiveFlow(dt, state);
-    this.updateOjol(dt);
-    this.updateNightGuest(dt);
-    this.updateLaundryMachines(dt, elapsed, state);
-    this.updateWarungCustomers(dt, elapsed, state);
-    this.updateTraffic(dt, playerPos);
+  }
+
+  private updateMobilePerf(dt: number, elapsed: number, playerPos: THREE.Vector3) {
     // On mobile/tablet GPUs (Android & iOS), cull distant room interiors to slash draw calls as kos expands to Floor 2 & Blok B
     if (this.buDewiRig) {
       const buDewiDist = Math.hypot(
@@ -9026,6 +9047,9 @@ export class KosWorld {
       }
     }
 
+  }
+
+  private updateWeather(dt: number, state: GameState, playerPos: THREE.Vector3): boolean {
     // Rain weather system + realistic hand-held umbrellas for Ibu/Bapak Kos & ALL outdoor NPCs!
     const raining = state.weather === 'rain';
     this.rainWetness.update(dt, raining, {
@@ -9126,6 +9150,10 @@ export class KosWorld {
       rv.tenantRig.setUmbrella(raining && isOutdoors, umbColor);
     });
 
+    return raining;
+  }
+
+  private updateStreetWalkers(dt: number, state: GameState, playerPos: THREE.Vector3) {
     // Animate sidewalk pedestrian NPCs: stop & face Juragan when talking, and sidestep smoothly so walking NPCs NEVER clip through each other!
     for (let i = 0; i < this.streetWalkers.length; i++) {
       const w = this.streetWalkers[i];
@@ -9255,18 +9283,15 @@ export class KosWorld {
       }
     }
 
+  }
+
+  private updateWifiAlert(elapsed: number, state: GameState) {
     if (state.wifiBroken) {
       const pulse = 0.5 + 0.5 * Math.sin(elapsed * 8);
       this.wifiLedMat.emissiveIntensity = 0.2 + pulse * 1.4;
       this.wifiAlertSprite.position.y = 0.65 + pulse * 0.12;
     }
 
-    this.clouds.drift(dt);
-    if (this.animFrameParity === 0) {
-      this.updateCloudMatrices();
-    }
-
-    this.updateDayNightLighting(state.timeOfDay, raining);
   }
 
   public consumeShadowDirty(): boolean {
