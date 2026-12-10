@@ -7115,6 +7115,17 @@ export class KosWorld {
   }
 
   private syncLaundryVisuals(state: GameState) {
+    this.syncPlayerCarryProps(state);
+    const held = state.laundry?.held ?? null;
+    if (state.sideBusiness !== 'laundry' || !state.laundry) return;
+    const laundry = state.laundry;
+
+    this.syncLaundryMachinesVisual(state, laundry, held);
+
+    this.syncLaundryCustomersVisual(state, laundry, held);
+  }
+
+  private syncPlayerCarryProps(state: GameState) {
     // 1. Player held laundry basket
     if (!this.playerLaundryBasket) {
       const holder = new THREE.Group();
@@ -7274,10 +7285,9 @@ export class KosWorld {
       this.playerBasketDirtyGroup.visible = !held.clean;
       this.playerBasketCleanGroup.visible = held.clean;
     }
+  }
 
-    if (state.sideBusiness !== 'laundry' || !state.laundry) return;
-    const laundry = state.laundry;
-
+  private syncLaundryMachinesVisual(state: GameState, laundry: NonNullable<GameState['laundry']>, held: NonNullable<GameState['laundry']>['held']) {
     // 2. Sync 3 stacked washer (bottom) + dryer (top) machines
     laundry.machines.forEach((m, i) => {
       const vm = this.laundryMachines[i];
@@ -7340,7 +7350,9 @@ export class KosWorld {
         this.setSpriteBadge(vm.badge, badgeText, badgeBg);
       }
     });
+  }
 
+  private syncLaundryCustomersVisual(state: GameState, laundry: NonNullable<GameState['laundry']>, held: NonNullable<GameState['laundry']>['held']) {
     // 3. Sync active laundry customers (walking in with dirty laundry & walking away carrying clean packaged laundry!)
     const activeIds = new Set(laundry.customers.map((c) => c.id));
     for (const [cid, vis] of this.laundryCustomerVisuals.entries()) {
