@@ -55,9 +55,7 @@ import {
   ensureStoryProgress,
   getActiveChapter,
   getCurrentPlayerLevel,
-  getNightCliffhanger,
   getRivalStats,
-  getTomorrowTargets,
   MAX_STORY_LEVEL,
   pickNextNamedArcForChapter,
   STORY_CHAPTERS,
@@ -71,6 +69,7 @@ import { WEEKLY_EVENTS } from './storyEvents';
 import { DILEMMA_CARDS } from './storyDilemmas';
 import { STORY_MILESTONES } from './storyMilestones';
 import { getDailyVillageGossip } from './storyGossip';
+import { getNightCliffhanger, getTomorrowTargets } from './storyHints';
 import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays } from './economyConfig';
 import { decideRentDay } from './game/rentDay';
 import { sfx } from './audio';
