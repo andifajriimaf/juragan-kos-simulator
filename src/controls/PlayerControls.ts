@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AABB } from '../world/KosWorld';
 import { GameState } from '../types';
-import { clampWalkArea } from '../world/walkArea';
+import { clampPlayerPosition, clampWalkArea } from '../world/walkArea';
 import { computeDesiredCamera, isInsideLaundryArea, type CameraMode, type CameraPose, type LaundryCamView } from './camera';
 import { resolvePlayerCollisions } from './collision';
 import { blockStairClipping, clampToUpperFloor, targetGroundY } from './floorGuards';
@@ -428,7 +428,7 @@ export class PlayerControls {
         this.playerPos.z = nextZ;
         resolvePlayerCollisions(this.playerPos, this.playerRadius, colliders, state);
 
-        const walk = clampWalkArea(this.playerPos.x, this.playerPos.z, this.hasBlockB);
+        const walk = clampPlayerPosition(this.playerPos.x, this.playerPos.z, curZ, this.hasBlockB);
         this.playerPos.x = walk.x;
         this.playerPos.z = walk.z;
 
