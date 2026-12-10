@@ -5,7 +5,9 @@ import {
   characterColliderAabb,
   resolveNpcColliderPushout,
   resolvePlayerActorCollisions,
+  steerAroundActors,
   type ActorPosition,
+  type SteerOptions,
 } from '../src/world/actorCollision.ts';
 import type { AABB } from '../src/world/KosWorld.ts';
 import type { GameState } from '../src/types.ts';
@@ -89,4 +91,47 @@ test('player collision skips the first actor and actors on another floor', () =>
   resolvePlayerActorCollisions(playerPos, actors, new THREE.Object3D());
   assert.equal(playerPos.x, 0);
   assert.equal(playerPos.z, 0);
+});
+
+function steerOpts(overrides: Partial<SteerOptions> = {}): SteerOptions {
+  return { actorPositions: [], colliders: [], koiPondVisible: false, npcAvoidTurn: new WeakMap(), ...overrides };
+}
+
+test('steering returns the goal direction when nothing is in the way', () => {
+  const dir = steerAroundActors(new THREE.Object3D(), new THREE.Vector3(0, 0, 0), 3, 4, steerOpts());
+  assert.ok(Math.abs(dir.dirX - 0.6) < 1e-9);
+  assert.ok(Math.abs(dir.dirZ - 0.8) < 1e-9);
+});
+
+test('steering sidesteps an actor directly ahead', () => {
+  const dir = steerAroundActors(new THREE.Object3D(), new THREE.Vector3(0, 0, 0), 1, 0, steerOpts({ actorPositions: [actor(0.5, 0, 0)] }));
+  assert.notEqual(dir.dirZ, 0);
+  assert.ok(Math.abs(Math.hypot(dir.dirX, dir.dirZ) - 1) < 1e-9);
+});
+
+test('skipBench ignores seated neighbors completely', () => {
+  const straight = steerAroundActors(new THREE.Object3D(), new THREE.Vector3(0, 0, 0), 1, 0, steerOpts());
+  const withSeat = steerAroundActors(
+    new THREE.Object3D(),
+    new THREE.Vector3(0, 0, 0),
+    1,
+    0,
+    steerOpts({ actorPositions: [actor(0.5, 0, 0)], skipBench: true })
+  );
+  assert.deepEqual(withSeat, straight);
+});
+
+test('steering curves around the koi pond only when it is visible', () => {
+  const pos = new THREE.Vector3(7.0, 0, 1.65);
+  const straight = steerAroundActors(new THREE.Object3D(), pos, 1, 0, steerOpts());
+  const curved = steerAroundActors(new THREE.Object3D(), pos, 1, 0, steerOpts({ koiPondVisible: true }));
+  assert.notDeepEqual(curved, straight);
+});
+
+test('steering avoids a nearby prop and locks its turn direction', () => {
+  const self = new THREE.Object3D();
+  const npcAvoidTurn = new WeakMap<THREE.Object3D, { sign: 1 | -1; expiresAt: number }>();
+  const dir = steerAroundActors(self, new THREE.Vector3(1.2, 0, 0), -1, 0, steerOpts({ colliders: [box()], state: state(), npcAvoidTurn }));
+  assert.notEqual(dir.dirZ, 0);
+  assert.ok(npcAvoidTurn.has(self));
 });

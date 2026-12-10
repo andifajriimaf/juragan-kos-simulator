@@ -23,6 +23,7 @@ import {
   characterColliderAabb,
   resolveNpcColliderPushout as resolveNpcColliderPushoutImpl,
   resolvePlayerActorCollisions as resolvePlayerActorCollisionsImpl,
+  steerAroundActors as steerAroundActorsImpl,
 } from './actorCollision';
 import {
   makeGateSignTexture as makeGateSignTextureImpl,
@@ -8942,127 +8943,14 @@ export class KosWorld {
     state?: GameState,
     skipBench = false
   ): { dirX: number; dirZ: number } {
-    const len = Math.hypot(goalDx, goalDz);
-    if (len < 0.001) return { dirX: 0, dirZ: 0 };
-    const fx = goalDx / len;
-    const fz = goalDz / len;
-    let steerX = 0;
-    let steerZ = 0;
-    for (const a of this.actorPositions) {
-      if (a.obj === selfObj) continue;
-      if (skipBench) continue; // Approaching a reserved bench seat: never bounce off seated neighbors!
-      if (Math.abs(a.y - pos.y) > 1.2) continue;
-      const ox = a.x - pos.x;
-      const oz = a.z - pos.z;
-      const d = Math.hypot(ox, oz);
-      if (d < 0.001 || d > 1.55) continue;
-      const dot = (ox * fx + oz * fz) / d;
-      if (d < 0.78 || dot > 0.12) {
-        // Cross product determines whether obstacle is to the right or left -> sidestep smoothly around!
-        const cross = fx * oz - fz * ox;
-        const sideX = cross >= 0 ? fz : -fz;
-        const sideZ = cross >= 0 ? -fx : fx;
-        const closeness = 1 - Math.min(1, d / 1.55);
-        const w = (closeness * closeness * 2.1) + (d < 0.7 ? 0.9 : 0.35);
-        steerX += sideX * w;
-        steerZ += sideZ * w;
-        if (d < 0.65) {
-          steerX -= (ox / d) * 0.75;
-          steerZ -= (oz / d) * 0.75;
-        }
-      }
-    }
-    // Steer NPCs smoothly around static ground-floor props (benches, chairs, ponds, gazebo, pillars, warung) so they curve around instead of walking in place!
-    if (state && pos.y < 1.8) {
-      const lookX = pos.x + fx * 0.85;
-      const lookZ = pos.z + fz * 0.85;
-      for (let i = 0; i < this.colliders.length; i++) {
-        const c = this.colliders[i];
-        if (c.floor === 2 || c.maxZ < -2.75) continue;
-        if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
-        if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
-        if (c.requireTaman && (!state.upgrades.taman_mewah || state.upgrades.kolam_mewah)) continue;
-      if (c.requireFasadMewah && !state.upgrades.fasad_mewah) continue;
-        if (c.requireGazebo && !state.yardDecor?.gazebo_taman) continue;
-        if (c.requireKolamMewah && !state.upgrades.kolam_mewah) continue;
-        if (c.requireNoKolamMewah && state.upgrades.kolam_mewah) continue;
-        if (c.requireLaundry && state.sideBusiness !== 'laundry') continue;
-        if (c.isLaundryDoor && state.laundry?.doorOpen) continue;
-        if (skipBench && c.minZ >= 3.5 && c.maxZ <= 4.7 && c.minX >= -5.5 && c.maxX <= -3.1) continue;
-        if (skipBench && c.requireKolamMewah && c.maxX - c.minX < 1.2) continue;
-
-        const clX = Math.max(c.minX, Math.min(lookX, c.maxX));
-        const clZ = Math.max(c.minZ, Math.min(lookZ, c.maxZ));
-        const ld = Math.hypot(lookX - clX, lookZ - clZ);
-        const curClX = Math.max(c.minX, Math.min(pos.x, c.maxX));
-        const curClZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
-        const cd = Math.hypot(pos.x - curClX, pos.z - curClZ);
-
-        if (ld < 0.72 || cd < 0.70) {
-          const cx = (c.minX + c.maxX) * 0.5;
-          const cz = (c.minZ + c.maxZ) * 0.5;
-          // Use true surface normal from closest box edge (fallback to center) so rectangular benches/pillars/planters push cleanly outward
-          const nx = cd > 0.001 ? (pos.x - curClX) / cd : (pos.x - cx) / (Math.hypot(pos.x - cx, pos.z - cz) || 1);
-          const nz = cd > 0.001 ? (pos.z - curClZ) / cd : (pos.z - cz) / (Math.hypot(pos.x - cx, pos.z - cz) || 1);
-          // If goal direction already points cleanly away from this obstacle, do NOT keep orbiting it (prevents pillar/post circling!)
-          const movingAway = fx * nx + fz * nz;
-          if (movingAway > 0.25 && ld >= cd) continue;
-          const t1x = -nz;
-          const t1z = nx;
-          const t2x = nz;
-          const t2z = -nx;
-          const dot1 = t1x * fx + t1z * fz;
-          const dot2 = t2x * fx + t2z * fz;
-          const sideBias = (pos.x - cx) * t1x + (pos.z - cz) * t1z;
-          const nowMs = performance.now();
-          const prevTurn = this.npcAvoidTurn.get(selfObj);
-          const lockedSign = prevTurn && prevTurn.expiresAt > nowMs ? prevTurn.sign : undefined;
-          const turnSign = chooseObstacleTurnSign(dot1, dot2, sideBias, lockedSign);
-          // Lock turn direction for 1.4s so the NPC commits to curving cleanly around the obstacle (never left-right shuffling!)
-          this.npcAvoidTurn.set(selfObj, { sign: turnSign, expiresAt: nowMs + 1400 });
-          const tanX = turnSign === 1 ? t1x : t2x;
-          const tanZ = turnSign === 1 ? t1z : t2z;
-          if (cd < 0.56 && movingAway < 0.15) {
-            // Very close to obstacle and still heading into it: decisively turn along the edge instead of pushing nose in
-            const outX = tanX * 0.88 + nx * 0.47;
-            const outZ = tanZ * 0.88 + nz * 0.47;
-            const oLen = Math.hypot(outX, outZ) || 1;
-            return { dirX: outX / oLen, dirZ: outZ / oLen };
-          }
-          const urgency = cd < 0.64 ? 3.2 : 2.0;
-          steerX += tanX * urgency + nx * (cd < 0.58 ? 1.35 : 0.5);
-          steerZ += tanZ * urgency + nz * (cd < 0.58 ? 1.35 : 0.5);
-        }
-      }
-    }
-
-    // Steer NPCs smoothly around the compact central luxury koi pond without stuttering (tangent matches travel direction!)
-    if (this.kolamMewahGroup.visible && pos.y < 1.8) {
-      const px = 7.45 - pos.x;
-      const pz = 1.65 - pos.z;
-      const pd = Math.hypot(px, pz);
-      if (pd > 0.001 && pd < 2.65) {
-        const outX = -px / pd;
-        const outZ = -pz / pd;
-        // Pick whichever tangent (CW or CCW) aligns with the NPC's intended forward direction so it NEVER fights itself!
-        let tangX = -outZ;
-        let tangZ = outX;
-        if (tangX * fx + tangZ * fz < 0) {
-          tangX = -tangX;
-          tangZ = -tangZ;
-        }
-        const tRamp = 1 - pd / 2.65;
-        const pushTang = tRamp * 1.75;
-        const pushOut = pd < 2.25 ? ((2.25 - pd) / 0.45) * 1.9 : 0;
-        steerX += tangX * pushTang + outX * pushOut;
-        steerZ += tangZ * pushTang + outZ * pushOut;
-      }
-    }
-    const rx = fx + steerX;
-    const rz = fz + steerZ;
-    const rLen = Math.hypot(rx, rz);
-    if (rLen < 0.001) return { dirX: fx, dirZ: fz };
-    return { dirX: rx / rLen, dirZ: rz / rLen };
+    return steerAroundActorsImpl(selfObj, pos, goalDx, goalDz, {
+      actorPositions: this.actorPositions,
+      colliders: this.colliders,
+      koiPondVisible: this.kolamMewahGroup.visible,
+      npcAvoidTurn: this.npcAvoidTurn,
+      state,
+      skipBench,
+    });
   }
 
   public update(
