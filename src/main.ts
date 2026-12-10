@@ -53,7 +53,6 @@ import {
   ACHIEVEMENTS,
   CHARACTER_ARCS,
   createNamedArcTenant,
-  DILEMMA_CARDS,
   ENDING_CATALOG,
   ensureStoryProgress,
   getActiveChapter,
@@ -73,6 +72,7 @@ import {
   TRAIT_LABELS,
 } from './story';
 import { WEEKLY_EVENTS } from './storyEvents';
+import { DILEMMA_CARDS } from './storyDilemmas';
 import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays } from './economyConfig';
 import { decideRentDay } from './game/rentDay';
 import { sfx } from './audio';
