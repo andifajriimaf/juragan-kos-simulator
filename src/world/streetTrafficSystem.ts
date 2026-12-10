@@ -16,6 +16,7 @@ export interface StreetWalkerEntity {
   pecelCooldown: number;
   kresekMesh: THREE.Object3D;
   umbrellaColor: number;
+  poolIdx?: number;
 }
 
 export interface TrafficVehicleEntity {
@@ -26,6 +27,7 @@ export interface TrafficVehicleEntity {
   currentSpeed: number;
   laneZ: number;
   halfLen: number;
+  halfWidth?: number;
   kind: 'car' | 'bike' | 'mpv';
   omelanSprite: THREE.Sprite | null;
   omelanTimer: number;
