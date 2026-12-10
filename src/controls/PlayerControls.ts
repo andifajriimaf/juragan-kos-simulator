@@ -352,9 +352,8 @@ export class PlayerControls {
         }
       }
 
-      const joyFullPush = Math.hypot(this.joyX, this.joyY) > 0.94;
       const shiftHeld = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-      const wantsSprint = this.canSprint && !this.isSitting && (shiftHeld || this.sprintLocked || joyFullPush);
+      const wantsSprint = this.canSprint && !this.isSitting && (shiftHeld || this.sprintLocked);
 
       const inputLen = Math.hypot(forward, strafe);
       if (inputLen > 0.05) {
@@ -364,7 +363,7 @@ export class PlayerControls {
           forward /= inputLen;
           strafe /= inputLen;
         }
-        const activeSpeed = wantsSprint ? this.moveSpeed * 1.62 : this.moveSpeed;
+        const activeSpeed = wantsSprint ? this.moveSpeed * 1.38 : this.moveSpeed;
         this.isSprinting = wantsSprint;
         if (this.isInsideLaundry(state) && this.laundryCamView !== 'free') {
           // Align WASD / joystick directly to the fixed Laundry camera view!
@@ -398,7 +397,7 @@ export class PlayerControls {
           this.walkTarget = null;
           this.isSprinting = false;
         } else {
-          const activeSpeed = wantsSprint ? this.moveSpeed * 1.62 : this.moveSpeed;
+          const activeSpeed = wantsSprint ? this.moveSpeed * 1.38 : this.moveSpeed;
           this.isSprinting = wantsSprint;
           const step = Math.min(dist, activeSpeed * dt);
           vx = (dx / dist) * step;
