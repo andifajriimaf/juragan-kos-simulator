@@ -1854,7 +1854,9 @@ class JuraganKosGame {
         document.getElementById(`btn-title-slot-del-${i}`)?.addEventListener('click', () => {
           sfx.playClick();
           const meta = slots[i - 1];
-          const desc = meta ? `"${meta.kosName}" (Hari ${meta.day})` : `Slot ${i}`;
+          const desc = meta
+            ? `"${meta.kosName}" (Hari ${meta.day})${meta.note ? ` — ${meta.note}` : ''}`
+            : `Slot ${i}`;
           if (!window.confirm(`Yakin hapus permanen Slot ${i}: ${desc}?`)) return;
           deleteSlot(localStorage, i);
           this.toast(`Slot ${i} dikosongkan.`);
@@ -5642,10 +5644,19 @@ class JuraganKosGame {
       document.getElementById(`btn-slot-save-${i}`)?.addEventListener('click', () => {
         sfx.playClick();
         const existing = listSaveSlots(localStorage)[i - 1];
-        const noteInput = window.prompt(
-          `Beri nama / catatan untuk Slot ${i} (opsional, mis. "Sebelum beli Blok B"):`,
-          existing?.note ?? ''
-        );
+        // Sebagian webview memblokir window.prompt: jangan sampai tombol Simpan jadi diam saja.
+        let noteInput: string | null = '';
+        try {
+          noteInput =
+            typeof window.prompt === 'function'
+              ? window.prompt(
+                  `Beri nama / catatan untuk Slot ${i} (opsional, mis. "Sebelum beli Blok B"):`,
+                  existing?.note ?? ''
+                )
+              : '';
+        } catch {
+          noteInput = '';
+        }
         if (noteInput === null) return;
         const cleanNote = noteInput.trim().slice(0, 40);
         sfx.playCash();
