@@ -42,7 +42,6 @@ import {
   LAUNDRY_CLOSE_HOUR,
   LAUNDRY_CUSTOMER_POOL,
   LAUNDRY_OPEN_HOUR,
-  LAUNDRY_PRICE_PER_ITEM,
   LAUNDRY_WASH_SECONDS,
   roomHasBed,
   SIDE_BUSINESS_CATALOG,
@@ -123,6 +122,7 @@ import { clearErrorLog, formatErrorReport, loadErrorLog, recordRuntimeError } fr
 import { installSeededRandomFromQuery } from './game/rng';
 import { isInteractionSkipped } from './game/interactionRules';
 import { computeObjectiveHint } from './game/objectiveHint';
+import { consumeLaundrySupplies, laundryPricePerItem } from './game/laundryService';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 const APP_VERSION = '0.2.0';
@@ -6044,7 +6044,7 @@ class JuraganKosGame {
       ? pool[Math.floor(Math.random() * pool.length)]
       : LAUNDRY_CUSTOMER_POOL[Math.floor(Math.random() * LAUNDRY_CUSTOMER_POOL.length)];
     const clothesCount = 1 + Math.floor(Math.random() * 4); // 1..4 pakaian (Rp 5.000 - Rp 20.000)
-    const pricePerItem = this.state.upgrades.laundry_mewah ? 7_000 : LAUNDRY_PRICE_PER_ITEM;
+    const pricePerItem = laundryPricePerItem(Boolean(this.state.upgrades.laundry_mewah));
     const baseTotal = clothesCount * pricePerItem;
     const paymentMethod: 'cash' | 'qris' = Math.random() < 0.42 ? 'qris' : 'cash';
     let cashGiven = baseTotal;
@@ -6863,9 +6863,9 @@ class JuraganKosGame {
           const risk = this.ensureRisk();
           const count = job.clothesCount || 1;
           if (!this.state.testMode) {
-            risk.laundrySupplies = Math.max(0, (risk.laundrySupplies ?? 0) - count);
+            risk.laundrySupplies = consumeLaundrySupplies(risk.laundrySupplies ?? 0, count);
           }
-          const pricePerItem = this.state.upgrades.laundry_mewah ? 7_000 : LAUNDRY_PRICE_PER_ITEM;
+          const pricePerItem = laundryPricePerItem(Boolean(this.state.upgrades.laundry_mewah));
           const revenue = count * pricePerItem;
           const custName = job.customerName || 'Pelanggan';
           laundry.customers.splice(cIdx, 1);
@@ -7066,7 +7066,7 @@ class JuraganKosGame {
     const held = laundry.held;
     if (!cust || !held || !held.clean || held.customerId !== cust.id) return;
 
-    const pricePerItem = this.state.upgrades.laundry_mewah ? 7_000 : LAUNDRY_PRICE_PER_ITEM;
+    const pricePerItem = laundryPricePerItem(Boolean(this.state.upgrades.laundry_mewah));
     const basePay = cust.clothesCount * pricePerItem;
     const softenerTip = held.fragrant ? 2_000 : 0;
     const totalDue = basePay + softenerTip;
@@ -7080,7 +7080,7 @@ class JuraganKosGame {
     const completeCheckout = () => {
       const risk = this.ensureRisk();
       if (!this.state.testMode) {
-        risk.laundrySupplies = Math.max(0, (risk.laundrySupplies ?? 0) - cust.clothesCount);
+        risk.laundrySupplies = consumeLaundrySupplies(risk.laundrySupplies ?? 0, cust.clothesCount);
       }
       this.state.money += totalDue;
       this.state.totalEarned += totalDue;
@@ -7434,7 +7434,7 @@ class JuraganKosGame {
            </div>`
         : laundry.customers
             .map((c, idx) => {
-              const pricePerItem = this.state.upgrades.laundry_mewah ? 7_000 : LAUNDRY_PRICE_PER_ITEM;
+              const pricePerItem = laundryPricePerItem(Boolean(this.state.upgrades.laundry_mewah));
               const pay = c.clothesCount * pricePerItem;
               const canHandBack = Boolean(held && held.clean && held.customerId === c.id);
               const methodTag = c.paymentMethod === 'qris' ? '📱 QRIS' : '💵 Tunai';
