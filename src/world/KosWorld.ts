@@ -678,6 +678,20 @@ export class KosWorld {
     return seats;
   }
 
+  /** Finds a visible seated tenant sitting right beside (x, z) and plays a friendly wave gesture. */
+  public findSeatedTenantNear(x: number, z: number, radius = 1.65): number | null {
+    for (let i = 0; i < this.rooms.length; i++) {
+      const rv = this.rooms[i];
+      if (!rv.tenantRig?.isSitting || !rv.tenantRig.group.visible) continue;
+      const p = rv.tenantRig.group.position;
+      if (Math.hypot(p.x - x, p.z - z) <= radius) {
+        rv.tenantRig.playGesture?.('wave', 1.6);
+        return i;
+      }
+    }
+    return null;
+  }
+
   private playerSprinting = false;
 
   public setPlayerSprinting(sprinting: boolean) {

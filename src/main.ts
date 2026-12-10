@@ -3870,7 +3870,22 @@ class JuraganKosGame {
           }
           this.controls.sitAt(seat[0], seatY, seat[1], seat[2]);
           this.world.setPlayerSitting(true);
-          this.toast(seatToast);
+          const companionIdx = this.world.findSeatedTenantNear(seat[0], seat[1]);
+          const companion = companionIdx !== null ? this.state.rooms[companionIdx]?.tenant : null;
+          if (companion) {
+            const h = this.state.timeOfDay;
+            const greet =
+              h < 11
+                ? 'Pagi Juragan! Adem banget duduk santai di sini.'
+                : h < 15
+                  ? 'Siang Juragan, istirahat sebentar dulu ya!'
+                  : h < 18.5
+                    ? 'Sore Juragan, anginnya sejuk banget di sini!'
+                    : 'Malam Juragan, enak banget santai bareng di teras!';
+            this.toast(`💬 ${companion.name}: "${greet}"`);
+          } else {
+            this.toast(seatToast);
+          }
         }
         break;
       }
