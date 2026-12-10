@@ -1,8 +1,8 @@
 // Saran target besok pagi & teka-teki malam (cliffhanger) untuk HUD/HP Juragan.
 // Dipindah dari `story.ts` supaya teksnya bisa diedit tanpa membuka logika chapter.
 
-import type { GameState } from './types';
-import { ECONOMY_CONFIG } from './economyConfig.ts';
+import type { GameState } from '../types';
+import { ECONOMY_CONFIG } from '../economyConfig.ts';
 import { CHARACTER_ARCS } from './storyArcs.ts';
 import {
   getCurrentPlayerLevel,

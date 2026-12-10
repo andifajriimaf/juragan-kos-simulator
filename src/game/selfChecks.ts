@@ -7,11 +7,11 @@ import {
   ensureStoryProgress,
   STORY_CHAPTERS,
   syncAlumni,
-} from '../story.ts';
-import { CHARACTER_ARCS } from '../storyArcs.ts';
-import { TENANT_SIDE_STORIES } from '../storySideStories.ts';
-import { ACHIEVEMENTS } from '../storyAchievements.ts';
-import { getEndingSummary, recordEndingIfNeeded } from '../storyEndings.ts';
+} from '../story/story.ts';
+import { CHARACTER_ARCS } from '../story/storyArcs.ts';
+import { TENANT_SIDE_STORIES } from '../story/storySideStories.ts';
+import { ACHIEVEMENTS } from '../story/storyAchievements.ts';
+import { getEndingSummary, recordEndingIfNeeded } from '../story/storyEndings.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../economyConfig.ts';
 import { applySalaryOffer, getStaffMorale, getStaffSalary } from './staffSalary.ts';
 

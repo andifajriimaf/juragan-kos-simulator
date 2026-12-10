@@ -1,7 +1,7 @@
 // Label & penjelasan sifat anak kos (dipakai di HP, dialog, dan arc cerita).
 // Dipindah dari `story.ts` supaya teksnya bisa diedit tanpa membuka logika chapter.
 
-import type { TenantTrait } from './types';
+import type { TenantTrait } from '../types';
 
 export const TRAIT_LABELS: Record<TenantTrait, { label: string; desc: string; color: string }> = {
   rapi: { label: 'Rapi', desc: 'Kamar jarang kotor, sensitif sama kebisingan & kebersihan.', color: '#0284c7' },

@@ -1,7 +1,7 @@
 // Gosip harian warga RT 04 & sekitar kos (teks acak yang tampil di HP Juragan).
 // Dipindah dari `story.ts` supaya konten gosip bisa diedit tanpa membuka logika chapter.
 
-import type { GameState } from './types';
+import type { GameState } from '../types';
 
 export function getDailyVillageGossip(state: GameState): string {
   const occ = state.rooms.filter((r) => r.tenant !== null).length;

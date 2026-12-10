@@ -4,8 +4,8 @@
 
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data.ts';
-import { ACHIEVEMENTS } from '../../storyAchievements.ts';
-import { ensureStoryProgress } from '../../story.ts';
+import { ACHIEVEMENTS } from '../../story/storyAchievements.ts';
+import { ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
 import { getCalendarDate } from './calendarTab.ts';
 

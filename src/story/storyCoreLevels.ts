@@ -1,7 +1,7 @@
 // Bab cerita inti (Level 1–15). Dipindah dari `story.ts` supaya teks & syarat misi
 // bisa diedit tanpa membuka logika level Master. Isinya tidak diubah, hanya pindah file.
 
-import type { GameState } from './types';
+import type { GameState } from '../types';
 import type { StoryChapter } from './story.ts';
 import { ensureStoryProgress, makeChapter } from './story.ts';
 
