@@ -157,6 +157,15 @@ import {
   performOjolCourierInteraction,
   type OutdoorHost,
 } from './ui/interactions/outdoor';
+import {
+  performLaundryCustomerInteraction,
+  performLaundryDoorInteraction,
+  performLaundryMachineInteraction,
+  performSideBusinessInteraction,
+  performWarungCustomerInteraction,
+  performWarungTendaInteraction,
+  type BusinessInteractionHost,
+} from './ui/interactions/business';
 import { performTrashInteraction, performYardChoreInteraction, type YardTrashHost } from './ui/interactions/yardTrash';
 import { performDispenserInteraction, type KioskHost } from './ui/interactions/kiosk';
 import {
@@ -3159,6 +3168,38 @@ class JuraganKosGame {
     };
   }
 
+  /** Bagian kelas yang dipakai interaksi usaha sampingan (Laundry & Warung). */
+  private businessInteractionHost(): BusinessInteractionHost {
+    return {
+      currentState: () => this.state,
+      ensureLaundry: () => this.ensureLaundry(),
+      isInsideLaundry: () => this.controls.isInsideLaundry(this.state),
+      setLaundryDoorOpen: (open) => {
+        this.ensureLaundry().doorOpen = open;
+      },
+      setLaundryCamView: (view) => {
+        this.controls.laundryCamView = view;
+      },
+      setPlayerPos: (x, y, z) => {
+        this.controls.playerPos.set(x, y, z);
+      },
+      setFacingYaw: (yaw) => {
+        this.controls.charFacingYaw = yaw;
+      },
+      clearWalkTarget: () => this.controls.clearWalkTarget(),
+      updateLaundryServeBar: () => this.updateLaundryServeBar(),
+      openLaundryPanelModal: () => this.openLaundryPanelModal(),
+      openSideBusinessModal: () => this.openSideBusinessModal(),
+      openBuDewiWarungModal: () => this.openBuDewiWarungModal(),
+      handleLaundryCustomerInteract: (slotIdx) => this.handleLaundryCustomerInteract(slotIdx),
+      handleLaundryMachineInteract: (machineIdx) => this.handleLaundryMachineInteract(machineIdx),
+      handleWarungCustomerInteract: (slotIdx) => this.handleWarungCustomerInteract(slotIdx),
+      spendEnergy: (amount) => this.spendEnergy(amount),
+      toast: (msg, variant) => this.toast(msg, variant),
+      syncAndSave: () => this.syncAndSave(),
+    };
+  }
+
   private performInteraction(target: InteractableInfo) {
     switch (target.kind) {
       case 'bath_door': {
@@ -3234,56 +3275,27 @@ class JuraganKosGame {
         break;
       }
       case 'side_business': {
-        sfx.playClick();
-        if (this.state.sideBusiness === 'laundry') {
-          this.openLaundryPanelModal();
-        } else {
-          this.openSideBusinessModal();
-        }
+        performSideBusinessInteraction(this.businessInteractionHost());
         break;
       }
       case 'laundry_customer': {
-        this.handleLaundryCustomerInteract(target.laundryIndex ?? 0);
+        performLaundryCustomerInteraction(this.businessInteractionHost(), target.laundryIndex ?? 0);
         break;
       }
       case 'laundry_machine': {
-        this.handleLaundryMachineInteract(target.laundryIndex ?? 0);
+        performLaundryMachineInteraction(this.businessInteractionHost(), target.laundryIndex ?? 0);
         break;
       }
       case 'laundry_door': {
-        const laundry = this.ensureLaundry();
-        const currentlyInside = this.controls.isInsideLaundry(this.state);
-        if (!currentlyInside) {
-          laundry.doorOpen = true;
-          sfx.playDoor(true);
-          this.controls.laundryCamView = 'counter';
-          this.controls.playerPos.set(19.35, 0, 1.95);
-          this.controls.charFacingYaw = -Math.PI / 2;
-          this.controls.clearWalkTarget();
-          this.syncAndSave();
-          this.updateLaundryServeBar();
-          this.toast('Masuk ke ruang Laundry! Siap melayani pelanggan.');
-        } else {
-          laundry.doorOpen = false;
-          sfx.playDoor(false);
-          this.controls.laundryCamView = 'counter';
-          this.controls.playerPos.set(19.15, 0, -0.95);
-          this.controls.charFacingYaw = Math.PI;
-          this.controls.clearWalkTarget();
-          this.syncAndSave();
-          this.updateLaundryServeBar();
-          this.toast('Keluar & pintu masuk Laundry ditutup.');
-        }
+        performLaundryDoorInteraction(this.businessInteractionHost());
         break;
       }
       case 'warung_tenda': {
-        sfx.playClick();
-        this.openBuDewiWarungModal();
+        performWarungTendaInteraction(this.businessInteractionHost());
         break;
       }
       case 'warung_customer': {
-        this.spendEnergy(3);
-        this.handleWarungCustomerInteract(target.warungIndex ?? 0);
+        performWarungCustomerInteraction(this.businessInteractionHost(), target.warungIndex ?? 0);
         break;
       }
       case 'placed_plant': {
