@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getRoomCenterX, ROOM_CENTER_XS, updateTenantActivities } from '../src/game/tenantSchedule.ts';
+import { getRoomCenterX, ROOM_CENTER_XS, updateTenantActivities } from '../src/game/tenant/tenantSchedule.ts';
 import type { GameState } from '../src/types.ts';
 
 function mockScheduleState(timeOfDay: number, names: string[]): Pick<GameState, 'timeOfDay' | 'day' | 'rooms' | 'upgrades' | 'sideBusiness'> {

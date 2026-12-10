@@ -1,4 +1,4 @@
-import type { FurnitureType } from '../types';
+import type { FurnitureType } from '../../types';
 
 export const ALL_FURNITURE_TYPES: FurnitureType[] = [
   'kasur',

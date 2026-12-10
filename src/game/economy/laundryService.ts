@@ -2,7 +2,7 @@
 // Dipakai `main.ts` supaya tarif & potongan stok deterjen tidak ditulis ulang di
 // beberapa tempat (mesin, kasir, auto-cuci staf).
 
-import { LAUNDRY_PRICE_PER_ITEM } from '../data/data.ts';
+import { LAUNDRY_PRICE_PER_ITEM } from '../../data/data.ts';
 
 /** Tarif laundry per pakaian: upgrade "Laundry Mewah" menaikkan tarif. */
 export function laundryPricePerItem(laundryLuxury: boolean): number {

@@ -6,7 +6,7 @@ import {
   isBuDewiOpenTime,
   isLaundryOpenTime,
   isWithinOpenHours,
-} from '../src/game/businessHours.ts';
+} from '../src/game/economy/businessHours.ts';
 
 test('jam buka normal: laundry 08.00–18.00', () => {
   assert.equal(isLaundryOpenTime(7.99), false);

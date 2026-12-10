@@ -20,7 +20,7 @@ import {
   getStaffMorale,
   getStaffSalary,
   salaryOfferOptions,
-} from '../../game/staffSalary.ts';
+} from '../../game/economy/staffSalary.ts';
 import { escapeHtml } from '../html.ts';
 
 export type ShopCategoryTab = 'furnitur' | 'kamar_mandi' | 'dekor_cat' | 'renovasi' | 'peliharaan' | 'staf';

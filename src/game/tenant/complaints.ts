@@ -1,5 +1,5 @@
-import { getWallPaint } from '../data/data.ts';
-import type { RoomState, TenantComplaint } from '../types.ts';
+import { getWallPaint } from '../../data/data.ts';
+import type { RoomState, TenantComplaint } from '../../types.ts';
 
 /** Pick a random emergency complaint for a room; AC issues only appear when the room has an AC. */
 export function createRandomComplaintForRoom(

@@ -2,7 +2,7 @@
 // Bang Ucok dan harga per paket. Dipakai `main.ts` & layar m-Banking HP supaya
 // angka yang tampil sama dengan yang ditagih.
 
-import { ECONOMY_CONFIG } from '../data/economyConfig.ts';
+import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 
 /** Diskon bahan baku usaha setelah Bang Ucok jadi kurir langganan (20%). */
 export function supplyDiscountMultiplier(ucokCourierActive: boolean): number {

@@ -2,7 +2,7 @@
 // `main.ts` sehingga tidak bisa dites. Murni: tanpa DOM/THREE, semua masukan parameter.
 // Efeknya (potong deposit, WA, event, uang) tetap dijalankan main.ts.
 
-import { ECONOMY_CONFIG, shouldTenantFlee } from '../data/economyConfig.ts';
+import { ECONOMY_CONFIG, shouldTenantFlee } from '../../data/economyConfig.ts';
 
 export const LATE_EVICTION_DAYS = ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
 

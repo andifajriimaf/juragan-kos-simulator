@@ -2,7 +2,7 @@
 // Dipakai `main.ts` supaya aturan "buka/tutup" tidak ditulis ulang di banyak
 // tempat dan tetap benar walau jam bukanya melewati tengah malam.
 
-import { LAUNDRY_CLOSE_HOUR, LAUNDRY_OPEN_HOUR } from '../data/data.ts';
+import { LAUNDRY_CLOSE_HOUR, LAUNDRY_OPEN_HOUR } from '../../data/data.ts';
 
 /** Jam Warung Bu Dewi di seberang: buka 17.00 sampai 03.00 (lewat tengah malam). */
 export const BU_DEWI_OPEN_HOUR = 17;

@@ -11,8 +11,8 @@ import {
   migrateSave,
   SAVE_BACKUP_KEYS,
   SAVE_KEY,
-} from '../src/game/saveState.ts';
-import { CHECKPOINT_KEY, readCheckpoint } from '../src/game/checkpoint.ts';
+} from '../src/game/save/saveState.ts';
+import { CHECKPOINT_KEY, readCheckpoint } from '../src/game/save/checkpoint.ts';
 
 function createMemoryStorage(): Storage {
   const map = new Map<string, string>();

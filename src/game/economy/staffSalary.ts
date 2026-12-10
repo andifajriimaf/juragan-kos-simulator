@@ -3,8 +3,8 @@
 // bonus rating harian) atau diturunkan (hemat kas, tapi staf bisa menolak & mogok).
 // Bebas dependency DOM/THREE supaya bisa diuji dengan state tiruan.
 
-import { ECONOMY_CONFIG } from '../data/economyConfig.ts';
-import type { GameState, StaffId } from '../types.ts';
+import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
+import type { GameState, StaffId } from '../../types.ts';
 
 export interface StaffSalaryConfig {
   id: StaffId;

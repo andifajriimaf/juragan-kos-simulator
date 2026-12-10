@@ -6,7 +6,7 @@ import {
   readCheckpoint,
   stripLegacyCheckpoint,
   writeCheckpoint,
-} from '../src/game/checkpoint.ts';
+} from '../src/game/save/checkpoint.ts';
 
 function fakeStorage() {
   const map = new Map<string, string>();

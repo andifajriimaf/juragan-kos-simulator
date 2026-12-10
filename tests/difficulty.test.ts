@@ -7,7 +7,7 @@ import {
   isDifficultyId,
   scaleLateChance,
   setDifficulty,
-} from '../src/game/difficulty.ts';
+} from '../src/game/core/difficulty.ts';
 
 test('setiap preset punya label, deskripsi, dan angka yang wajar', () => {
   for (const id of DIFFICULTY_ORDER) {

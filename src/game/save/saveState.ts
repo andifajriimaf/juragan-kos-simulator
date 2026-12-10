@@ -1,9 +1,9 @@
-import type { GameState, GlobalUpgradeType, LaundryState, PlayerAppearance, RoomState, TrashSpotState } from '../types.ts';
-import { computeRoomRent, WALL_PAINT_CATALOG } from '../data/data.ts';
-import { createEmptyFurniture, createEmptyInventory, migrateFurniture } from './furniture.ts';
+import type { GameState, GlobalUpgradeType, LaundryState, PlayerAppearance, RoomState, TrashSpotState } from '../../types.ts';
+import { computeRoomRent, WALL_PAINT_CATALOG } from '../../data/data.ts';
+import { createEmptyFurniture, createEmptyInventory, migrateFurniture } from '../core/furniture.ts';
 import { SAVE_BACKUP_KEYS, SAVE_KEY } from './saveBackup.ts';
 import { clearCheckpoint, stripLegacyCheckpoint, writeCheckpoint, type CheckpointStorage } from './checkpoint.ts';
-import { DIFFICULTY_PRESETS, isDifficultyId, type DifficultyId } from './difficulty.ts';
+import { DIFFICULTY_PRESETS, isDifficultyId, type DifficultyId } from '../core/difficulty.ts';
 import { applyVersionedSaveMigrations, CURRENT_SAVE_VERSION, detectSaveVersion } from './saveMigration.ts';
 
 const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {

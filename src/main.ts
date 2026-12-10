@@ -18,17 +18,17 @@ import {
   WeeklyChallengeState,
   YardDecorId,
 } from './types';
-import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrateFurniture } from './game/furniture';
-import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createDefaultUpgrades, createInitialState, createRoom, getFrontOfRoomTrashCoords, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/saveState';
-import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/saveBackup';
-import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/checkpoint';
-import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from './game/saveSlots';
-import { decodeSaveCode, encodeSaveCode, isValidSaveState } from './game/saveCode';
-import { getWarungOrderSpec } from './game/warungOrders';
-import { createRandomComplaintForRoom } from './game/complaints';
-import { applySatisfactionChange, shouldWarnMoveOut } from './game/tenantRules';
-import { describeJuraganLevel } from './game/progression';
-import { computeEffectiveRoomRent, computeHudAlerts } from './game/roomRent';
+import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrateFurniture } from './game/core/furniture';
+import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createDefaultUpgrades, createInitialState, createRoom, getFrontOfRoomTrashCoords, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/save/saveState';
+import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/save/saveBackup';
+import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/save/checkpoint';
+import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from './game/save/saveSlots';
+import { decodeSaveCode, encodeSaveCode, isValidSaveState } from './game/save/saveCode';
+import { getWarungOrderSpec } from './game/economy/warungOrders';
+import { createRandomComplaintForRoom } from './game/tenant/complaints';
+import { applySatisfactionChange, shouldWarnMoveOut } from './game/tenant/tenantRules';
+import { describeJuraganLevel } from './game/core/progression';
+import { computeEffectiveRoomRent, computeHudAlerts } from './game/economy/roomRent';
 import {
   computeRoomRent,
   evaluateTenantRoomMatch,
@@ -68,7 +68,7 @@ import { STORY_MILESTONES } from './story/storyMilestones';
 import { getDailyVillageGossip } from './story/storyGossip';
 import { getNightCliffhanger, getTomorrowTargets } from './story/storyHints';
 import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
-import { decideRentDay } from './game/rentDay';
+import { decideRentDay } from './game/economy/rentDay';
 import { sfx } from './audio';
 import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
 import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, resolveStreetNpcPortraitProfile } from './world/streetWalkers';
@@ -85,7 +85,7 @@ import { renderBankruptcyModalHtml } from './ui/bankruptcyModal';
 import { HUD_TOUR_STEPS, renderHudTourCard } from './ui/hudTour';
 import { pauseMenuText } from './ui/pauseMenu';
 import { runSelfTests, showSelfTestResults } from './ui/selftest';
-import { getRoomCenterX as getRoomCenterXCoord, updateTenantActivities } from './game/tenantSchedule';
+import { getRoomCenterX as getRoomCenterXCoord, updateTenantActivities } from './game/tenant/tenantSchedule';
 import {
   applySalaryOffer,
   canNegotiateStaffSalary,
@@ -96,8 +96,8 @@ import {
   setStaffStrikeUntil,
   staffProductivityRatingBonus,
   staffStrikeChance,
-} from './game/staffSalary';
-import { areAllTenantsHappy, isBillingDay, nextHappyStreak, settleBillingCycle } from './game/dayTick';
+} from './game/economy/staffSalary';
+import { areAllTenantsHappy, isBillingDay, nextHappyStreak, settleBillingCycle } from './game/economy/dayTick';
 import {
   DIFFICULTY_ORDER,
   DIFFICULTY_PRESETS,
@@ -107,7 +107,7 @@ import {
   scaleLateChance,
   setDifficulty,
   type DifficultyId,
-} from './game/difficulty';
+} from './game/core/difficulty';
 import { getTextSpeedId, setTextSpeed, TEXT_SPEED_ORDER, TEXT_SPEEDS } from './ui/textSpeed';
 import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, TEXT_SCALES } from './ui/textScale';
 import {
@@ -117,13 +117,13 @@ import {
   setMotionPreference,
   type MotionPreference,
 } from './ui/motionPref';
-import { clearErrorLog, formatErrorReport, loadErrorLog, recordRuntimeError } from './game/errorLog';
-import { installSeededRandomFromQuery } from './game/rng';
-import { isInteractionSkipped } from './game/interactionRules';
-import { computeObjectiveHint } from './game/objectiveHint';
-import { consumeLaundrySupplies, laundryPricePerItem } from './game/laundryService';
-import { supplyPackCost } from './game/supplyService';
-import { isBuDewiOpenTime, isLaundryOpenTime } from './game/businessHours';
+import { clearErrorLog, formatErrorReport, loadErrorLog, recordRuntimeError } from './game/core/errorLog';
+import { installSeededRandomFromQuery } from './game/core/rng';
+import { isInteractionSkipped } from './game/core/interactionRules';
+import { computeObjectiveHint } from './game/core/objectiveHint';
+import { consumeLaundrySupplies, laundryPricePerItem } from './game/economy/laundryService';
+import { supplyPackCost } from './game/economy/supplyService';
+import { isBuDewiOpenTime, isLaundryOpenTime } from './game/economy/businessHours';
 import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openHelpModal } from './ui/modals/helpModal';

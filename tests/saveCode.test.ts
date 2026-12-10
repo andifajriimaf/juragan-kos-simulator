@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decodeSaveCode, encodeSaveCode, isValidSaveState } from '../src/game/saveCode.ts';
+import { decodeSaveCode, encodeSaveCode, isValidSaveState } from '../src/game/save/saveCode.ts';
 
 const sample = {
   kosName: 'Kos Berkah',

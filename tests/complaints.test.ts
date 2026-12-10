@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRandomComplaintForRoom } from '../src/game/complaints.ts';
+import { createRandomComplaintForRoom } from '../src/game/tenant/complaints.ts';
 import { getWallPaint } from '../src/data/data.ts';
 import type { RoomState } from '../src/types.ts';
 

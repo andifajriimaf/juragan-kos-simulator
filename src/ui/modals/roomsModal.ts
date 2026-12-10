@@ -4,8 +4,8 @@
 
 import type { FurnitureType, GameState, RoomState } from '../../types.ts';
 import { computeRoomRent, formatRp as formatRupiah, FURNITURE_CATALOG, getWallPaint, roomHasBed } from '../../data/data.ts';
-import { ALL_FURNITURE_TYPES } from '../../game/furniture.ts';
-import { clampCustomRentDelta, computeEffectiveRoomRent } from '../../game/roomRent.ts';
+import { ALL_FURNITURE_TYPES } from '../../game/core/furniture.ts';
+import { clampCustomRentDelta, computeEffectiveRoomRent } from '../../game/economy/roomRent.ts';
 import { getRatingTierInfo } from '../../data/economyConfig.ts';
 import { sfx } from '../../audio.ts';
 
