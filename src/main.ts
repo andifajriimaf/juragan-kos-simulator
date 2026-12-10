@@ -127,6 +127,7 @@ import { isBuDewiOpenTime, isLaundryOpenTime } from './game/economy/businessHour
 import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
+import { openSettingsModal, type SettingsModalHost } from './ui/modals/settingsModal';
 import { openHelpModal } from './ui/modals/helpModal';
 import { openAdoptPetModal } from './ui/modals/petAdoptModal';
 import { openStoryChaptersModal } from './ui/modals/storyChaptersModal';
@@ -4636,389 +4637,76 @@ class JuraganKosGame {
   }
 
   private openSettingsModal(tab?: SettingsTab) {
-    if (tab) this.settingsTab = tab;
-    const activeTab = this.settingsTab;
-    const s = sfx.settings;
+    openSettingsModal(this.settingsModalHost(), tab);
+  }
 
-    this.openModal(
-      'Pengaturan',
-      renderSettingsModalHtml({
-        activeTab,
-        audio: { master: s.master, sfx: s.sfx, bgm: s.bgm, muted: s.muted },
-        kosName: this.state.kosName || 'Kos Berkah',
-        cameraMode: this.controls.cameraMode,
-        graphicsLite: this.graphicsLite,
-        weather: this.state.weather,
-        branchCount: this.state.branchCount ?? 1,
-        rating: this.state.rating,
-        hasLandUpgrade: Boolean(this.state.upgrades.lahan_baru),
-        saveSlots: listSaveSlots(localStorage),
-        textSpeed: getTextSpeedId(localStorage),
-        textScale: getTextScaleId(localStorage),
-        motion: getMotionPreference(localStorage),
-        difficulty: getDifficulty(this.state).id,
-        errorLogCount: loadErrorLog(localStorage).length,
-      })
-    );
-
-    for (const id of TEXT_SPEED_ORDER) {
-      document.getElementById(`btn-text-speed-${id}`)?.addEventListener('click', () => {
-        sfx.playClick();
-        setTextSpeed(id, localStorage);
-        this.toast(`Kecepatan teks dialog: ${TEXT_SPEEDS[id].label}.`);
-        this.openSettingsModal('kos');
-      });
-    }
-
-    for (const id of TEXT_SCALE_ORDER) {
-      document.getElementById(`btn-text-scale-${id}`)?.addEventListener('click', () => {
-        sfx.playClick();
-        setTextScale(id, localStorage);
-        applyTextScaleToBody(id, document.body.classList);
-        this.toast(`Ukuran teks UI: ${TEXT_SCALES[id].label}.`);
-        this.openSettingsModal('kos');
-      });
-    }
-
-    for (const pref of ['auto', 'reduce'] as MotionPreference[]) {
-      document.getElementById(`btn-motion-${pref}`)?.addEventListener('click', () => {
-        sfx.playClick();
-        setMotionPreference(pref, localStorage);
-        const reduced = resolveReducedMotion(
-          pref,
-          window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-        );
-        applyReducedMotionToBody(reduced, document.body.classList);
-        this.toast(
-          pref === 'reduce'
-            ? 'Animasi UI dikurangi (transisi & animasi menu dimatikan).'
-            : reduced
-              ? 'Animasi UI ikut setelan HP — HP kamu meminta animasi dikurangi.'
-              : 'Animasi UI kembali normal.'
-        );
-        this.openSettingsModal('kos');
-      });
-    }
-
-    for (const i of [1, 2, 3]) {
-      document.getElementById(`btn-slot-save-${i}`)?.addEventListener('click', () => {
-        sfx.playClick();
-        const existing = listSaveSlots(localStorage)[i - 1];
-        // Sebagian webview memblokir window.prompt: jangan sampai tombol Simpan jadi diam saja.
-        let noteInput: string | null = '';
-        try {
-          noteInput =
-            typeof window.prompt === 'function'
-              ? window.prompt(
-                  `Beri nama / catatan untuk Slot ${i} (opsional, mis. "Sebelum beli Blok B"):`,
-                  existing?.note ?? ''
-                )
-              : '';
-        } catch {
-          noteInput = '';
-        }
-        if (noteInput === null) return;
-        const cleanNote = noteInput.trim().slice(0, 40);
-        sfx.playCash();
+  /** Bagian kelas yang dipakai modal pengaturan (suara, kos & kamera, save & panduan). */
+  private settingsModalHost(): SettingsModalHost {
+    return {
+      currentState: () => this.state,
+      elModalBody: this.elModalBody,
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      toast: (msg, variant) => this.toast(msg, variant),
+      openSettingsModal: (nextTab) => this.openSettingsModal(nextTab),
+      getSettingsTab: () => this.settingsTab,
+      setSettingsTab: (nextTab) => {
+        this.settingsTab = nextTab;
+      },
+      save: () => this.save(),
+      syncAndSave: () => this.syncAndSave(),
+      cameraMode: () => this.controls.cameraMode,
+      toggleCameraMode: () => {
+        this.controls.toggleCameraMode();
+      },
+      graphicsLite: () => this.graphicsLite,
+      applyGraphicsPreset: (lite, showToast) => this.applyGraphicsPreset(lite, showToast),
+      replaceState: (next) => {
+        this.state = next;
+        this.hasExistingSave = true;
+      },
+      applyPlayerAndKosNameToWorld: () => {
+        this.world.setPlayerAppearance(this.state.player);
+        this.world.setKosName(this.state.kosName || 'Kos Berkah');
+      },
+      ensureRoomsAligned: () => this.ensureRoomsAligned(),
+      renameKos: (name) => {
+        this.state.kosName = name;
+        this.world.setKosName(name);
+        const h1 = document.querySelector('#start-overlay h1');
+        if (h1) h1.textContent = name;
         this.save();
-        if (saveToSlot(localStorage, i, Date.now(), cleanNote)) {
-          this.toast(
-            cleanNote
-              ? `Progres disimpan ke Slot ${i} ("${cleanNote}", Hari ${this.state.day}).`
-              : `Progres disimpan ke Slot ${i} (Hari ${this.state.day}).`
-          );
-        } else {
-          sfx.playAlert();
-          this.toast('Belum ada save aktif untuk disalin ke slot.', 'warn');
-        }
-        this.openSettingsModal('save');
-      });
-      document.getElementById(`btn-slot-load-${i}`)?.addEventListener('click', () => {
-        const raw = readSlot(localStorage, i);
-        if (!raw) {
-          sfx.playAlert();
-          this.toast(`Slot ${i} kosong.`, 'warn');
-          return;
-        }
-        try {
-          const parsed = JSON.parse(raw) as GameState;
-          if (!isValidSaveState(parsed)) throw new Error('invalid');
-          // Simpan progres sekarang ke ring backup dulu supaya salah muat masih bisa dipulihkan.
-          this.save();
-          rotateBackup(localStorage);
-          localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
-          const loaded = loadState();
-          if (!loaded) throw new Error('invalid');
-          this.state = loaded;
-          this.hasExistingSave = true;
-          this.world.setPlayerAppearance(this.state.player);
-          this.world.setKosName(this.state.kosName || 'Kos Berkah');
-          this.syncAndSave();
-          sfx.playCash();
-          this.closeModal();
-          this.toast(`Slot ${i} dimuat: "${this.state.kosName}" (Hari ${this.state.day}).`);
-        } catch {
-          sfx.playAlert();
-          this.toast(`Slot ${i} rusak atau tidak valid.`, 'danger');
-        }
-      });
-      document.getElementById(`btn-slot-delete-${i}`)?.addEventListener('click', () => {
-        sfx.playClick();
-        const meta = listSaveSlots(localStorage)[i - 1];
-        const desc = meta ? `"${meta.kosName}" (Hari ${meta.day})` : `Slot ${i}`;
-        if (!window.confirm(`Yakin hapus permanen Slot ${i}: ${desc}?`)) return;
-        deleteSlot(localStorage, i);
-        this.toast(`Slot ${i} berhasil dikosongkan.`);
-        this.openSettingsModal('save');
-      });
-    }
-
-    this.elModalBody.querySelectorAll<HTMLButtonElement>('[data-set-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        sfx.playClick();
-        this.openSettingsModal(btn.dataset.setTab as SettingsTab);
-      });
-    });
-
-    const rngMaster = document.getElementById('rng-master') as HTMLInputElement | null;
-    const rngSfx = document.getElementById('rng-sfx') as HTMLInputElement | null;
-    const rngBgm = document.getElementById('rng-bgm') as HTMLInputElement | null;
-
-    rngMaster?.addEventListener('input', () => {
-      const v = Number(rngMaster.value) / 100;
-      document.getElementById('lbl-vol-master')!.textContent = `${rngMaster.value}%`;
-      sfx.updateSettings({ master: v });
-    });
-    rngSfx?.addEventListener('input', () => {
-      const v = Number(rngSfx.value) / 100;
-      document.getElementById('lbl-vol-sfx')!.textContent = `${rngSfx.value}%`;
-      sfx.updateSettings({ sfx: v });
-    });
-    rngBgm?.addEventListener('input', () => {
-      const v = Number(rngBgm.value) / 100;
-      document.getElementById('lbl-vol-bgm')!.textContent = `${rngBgm.value}%`;
-      sfx.updateSettings({ bgm: v });
-    });
-
-    document.getElementById('btn-toggle-mute')?.addEventListener('click', () => {
-      sfx.updateSettings({ muted: !sfx.settings.muted });
-      if (!sfx.settings.muted) sfx.playClick();
-      this.openSettingsModal('audio');
-    });
-    document.getElementById('btn-test-sfx')?.addEventListener('click', () => {
-      sfx.playCash();
-    });
-    document.getElementById('btn-save-kos-name')?.addEventListener('click', () => {
-      const inp = document.getElementById('inp-kos-name') as HTMLInputElement;
-      const val = (inp.value || '').trim().slice(0, 18) || 'Kos Berkah';
-      this.state.kosName = val;
-      this.world.setKosName(val);
-      const h1 = document.querySelector('#start-overlay h1');
-      if (h1) h1.textContent = val;
-      sfx.playCash();
-      this.toast(`Nama kos diubah menjadi "${val}"! Cek papan nama di gerbang & fasad!`);
-      this.save();
-    });
-    document.getElementById('btn-edit-char')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.closeModal();
-      this.controls.setEnabled(false);
-      this.creator.open(
-        this.state.player,
-        true,
-        (appearance, kosName) => {
-          this.state.player = appearance;
-          this.state.kosName = kosName;
-          this.world.setPlayerAppearance(appearance);
-          this.world.setKosName(kosName);
-          const h1 = document.querySelector('#start-overlay h1');
-          if (h1) h1.textContent = kosName;
-          this.save();
-          this.controls.setEnabled(true);
-          this.toast(`Karakter ${appearance.name} & nama "${kosName}" berhasil disimpan!`);
-        },
-        this.state.kosName,
-        () => {
-          this.controls.setEnabled(true);
-        }
-      );
-    });
-    document.getElementById('btn-set-cam')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.controls.toggleCameraMode();
-      this.openSettingsModal('kos');
-    });
-    document.getElementById('btn-toggle-weather')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.state.weather =
-        this.state.weather === 'rain' ? 'snow' : this.state.weather === 'snow' ? 'sunny' : 'rain';
-      this.syncAndSave();
-      this.toast(
-        this.state.weather === 'rain'
-          ? 'Cuaca berubah jadi Hujan Deras! Warga & penghuni langsung buka payung!'
-          : this.state.weather === 'snow'
-          ? 'Musim Salju tiba! Salju turun menyelimuti halaman & pohon pinus bersalju muncul!'
-          : 'Cuaca kembali Cerah!'
-      );
-      this.openSettingsModal('kos');
-    });
-    document.getElementById('btn-download-save-json')?.addEventListener('click', () => {
-      sfx.playClick();
-      const json = JSON.stringify(this.state, null, 2);
-      const blob = new Blob([json], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `juragan-kos-hari-${this.state.day}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      this.toast('File backup .json berhasil diunduh!');
-    });
-    document.getElementById('btn-upload-save-json')?.addEventListener('click', () => {
-      sfx.playClick();
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = '.json,application/json';
-      input.onchange = async () => {
-        const file = input.files?.[0];
-        if (!file) return;
-        try {
-          const text = await file.text();
-          const parsed = JSON.parse(text) as GameState;
-          if (
-            !parsed ||
-            typeof parsed !== 'object' ||
-            typeof parsed.money !== 'number' ||
-            !Number.isFinite(parsed.money) ||
-            !Array.isArray(parsed.rooms) ||
-            parsed.rooms.length === 0 ||
-            parsed.rooms.length > 24
-          ) {
-            throw new Error('Format file save tidak valid');
+      },
+      editPlayerCharacter: () => {
+        this.controls.setEnabled(false);
+        this.creator.open(
+          this.state.player,
+          true,
+          (appearance, kosName) => {
+            this.state.player = appearance;
+            this.state.kosName = kosName;
+            this.world.setPlayerAppearance(appearance);
+            this.world.setKosName(kosName);
+            const h1 = document.querySelector('#start-overlay h1');
+            if (h1) h1.textContent = kosName;
+            this.save();
+            this.controls.setEnabled(true);
+            this.toast(`Karakter ${appearance.name} & nama "${kosName}" berhasil disimpan!`);
+          },
+          this.state.kosName,
+          () => {
+            this.controls.setEnabled(true);
           }
-          // Reject duplicate room IDs and sanitize/clamp imported fields against XSS & extreme values
-          const seenRoomIds = new Set<number>();
-          for (const r of parsed.rooms) {
-            if (!r || typeof r.id !== 'number' || !Number.isInteger(r.id) || seenRoomIds.has(r.id)) {
-              throw new Error('ID kamar tidak valid atau duplikat');
-            }
-            seenRoomIds.add(r.id);
-          }
-          parsed.money = Math.max(-50_000_000, Math.min(999_000_000, Math.round(parsed.money)));
-          parsed.day =
-            typeof parsed.day === 'number' && Number.isFinite(parsed.day)
-              ? Math.max(1, Math.min(9999, Math.floor(parsed.day)))
-              : 1;
-          parsed.rating =
-            typeof parsed.rating === 'number' && Number.isFinite(parsed.rating)
-              ? Math.max(1.0, Math.min(5.0, parsed.rating))
-              : 2.5;
-          parsed.kosName = String(parsed.kosName || 'Kos Berkah')
-            .replace(/[<>"'&]/g, '')
-            .trim()
-            .slice(0, 18) || 'Kos Berkah';
-          if (parsed.player && typeof parsed.player.name === 'string') {
-            parsed.player.name = parsed.player.name.replace(/[<>"'&]/g, '').trim().slice(0, 20) || 'Juragan';
-          }
-          parsed.testMode = false;
-          // Simpan save yang sekarang ke ring backup dulu, supaya salah impor masih bisa dipulihkan.
-          rotateBackup(localStorage);
-          localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
-          const loaded = loadState();
-          if (!loaded) throw new Error('Gagal memuat data save');
-          this.state = loaded;
-          this.ensureRoomsAligned();
-          this.syncAndSave();
-          this.closeModal();
-          this.toast(`Backup Hari ${this.state.day} berhasil dimuat!`);
-        } catch {
-          sfx.playAlert();
-          this.toast('File save .json tidak valid atau rusak!', 'danger');
-        }
-      };
-      input.click();
-    });
-    document.getElementById('btn-photo-mode')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.closeModal();
-      this.enterPhotoMode();
-    });
-    document.getElementById('btn-toggle-gfx')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.applyGraphicsPreset(!this.graphicsLite, true);
-      this.openSettingsModal('kos');
-    });
-    document.getElementById('btn-prestige-branch')?.addEventListener('click', () => {
-      if (!this.state.upgrades.lahan_baru || this.state.rating < 4.8) {
-        sfx.playAlert();
-        this.toast('Syarat Buka Cabang Baru: punya Blok B & Rating minimal 4.8!', 'warn');
-        return;
-      }
-      sfx.playCash();
-      const nextBranch = (this.state.branchCount ?? 1) + 1;
-      const keepPlayer = { ...this.state.player };
-      const keepName = this.state.kosName;
-      const keepDifficulty = getDifficulty(this.state).id;
-      this.state = createInitialState(keepDifficulty);
-      this.state.player = keepPlayer;
-      this.state.kosName = keepName;
-      this.state.branchCount = nextBranch;
-      this.state.money = 1_500_000;
-      this.syncAndSave();
-      this.closeModal();
-      this.toast(`Selamat! Cabang #${nextBranch} dibuka dengan bonus sewa permanen +${(nextBranch - 1) * 25}%!`);
-    });
-    document.getElementById('btn-unlock-all')?.addEventListener('click', () => {
-      sfx.playCash();
-      this.unlockAllForTesting();
-      this.closeModal();
-    });
-    document.getElementById('btn-open-help')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.openHelpModal();
-    });
-    document.getElementById('btn-replay-tour')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.closeModal();
-      this.startHudOnboardingTour(true);
-    });
-    document.getElementById('btn-copy-error-log')?.addEventListener('click', async () => {
-      sfx.playClick();
-      const report = formatErrorReport(loadErrorLog(localStorage), {
-        appVersion: APP_VERSION,
-        saveVersion: this.state.saveVersion ?? 2,
-        day: this.state.day,
-        userAgent: navigator.userAgent,
-      });
-      try {
-        await navigator.clipboard.writeText(report);
-        this.toast('Log error disalin ke clipboard — siap ditempel di laporan bug!');
-      } catch {
-        this.openModal(
-          'Laporan Log Error',
-          `<div class="dialog-bubble" style="font-size:12px;margin-bottom:8px;">Salin teks di bawah ini untuk dikirim saat lapor bug:</div>
-           <textarea readonly style="width:100%;height:170px;font-family:monospace;font-size:11px;padding:8px;border-radius:8px;border:1px solid #d6d3d1;">${report.replace(/</g, '&lt;')}</textarea>`
         );
-      }
-    });
-    document.getElementById('btn-export-save')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.openExportSaveModal();
-    });
-    document.getElementById('btn-import-save')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.openImportSaveModal();
-    });
-    document.getElementById('btn-reset-in-menu')?.addEventListener('click', () => {
-      sfx.playAlert();
-      clearAllSaveProgress(localStorage);
-      this.state = createInitialState(getDifficulty(this.state).id);
-      this.syncAndSave();
-      this.closeModal();
-      this.toast('Game dimulai ulang dari Hari 1!', 'warn');
-    });
+      },
+      enterPhotoMode: () => this.enterPhotoMode(),
+      startHudOnboardingTour: (force) => this.startHudOnboardingTour(force),
+      unlockAllForTesting: () => this.unlockAllForTesting(),
+      openHelpModal: () => this.openHelpModal(),
+      openExportSaveModal: () => this.openExportSaveModal(),
+      openImportSaveModal: () => this.openImportSaveModal(),
+      appVersion: () => APP_VERSION,
+    };
   }
 
   private unlockAllForTesting() {
