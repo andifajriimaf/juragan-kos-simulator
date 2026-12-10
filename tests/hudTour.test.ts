@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HUD_TOUR_STEPS, renderHudTourCard } from '../src/ui/hudTour.ts';
+import { HUD_TOUR_STEPS, renderHudTourCard } from '../src/ui/help/hudTour.ts';
 
 test('the tour has four steps, each pointing at a HUD element', () => {
   assert.equal(HUD_TOUR_STEPS.length, 4);

@@ -9,7 +9,7 @@ import {
   TEXT_SPEEDS,
   typingDurationMs,
   visibleChars,
-} from '../src/ui/textSpeed.ts';
+} from '../src/ui/settings/textSpeed.ts';
 
 function fakeStorage(initial: Record<string, string> = {}) {
   const map = new Map(Object.entries(initial));

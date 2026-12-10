@@ -1,8 +1,8 @@
 // Modal "Buku Panduan Juragan": tab Kontrol / Alur / Etika / Ekspansi + tombol
 // putar ulang tur HUD. Dipindah dari `main.ts` supaya modal punya modul sendiri;
-// isi tabnya tetap dari `src/ui/helpContent.ts`.
+// isi tabnya tetap dari `src/ui/help/helpContent.ts`.
 
-import { renderHelpModalHtml, type HelpTab } from '../helpContent.ts';
+import { renderHelpModalHtml, type HelpTab } from '../help/helpContent.ts';
 import { sfx } from '../../audio.ts';
 
 /** Bagian `JuraganKosGame` yang dipakai modal panduan. */

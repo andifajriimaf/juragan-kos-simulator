@@ -6,8 +6,8 @@ import {
   setTextScale,
   TEXT_SCALE_KEY,
   TEXT_SCALE_ORDER,
-} from '../src/ui/textScale.ts';
-import { renderSettingsModalHtml } from '../src/ui/settingsContent.ts';
+} from '../src/ui/settings/textScale.ts';
+import { renderSettingsModalHtml } from '../src/ui/settings/settingsContent.ts';
 
 function makeMemoryStorage() {
   const map = new Map<string, string>();

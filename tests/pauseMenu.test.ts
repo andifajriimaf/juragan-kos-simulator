@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pauseMenuText } from '../src/ui/pauseMenu.ts';
+import { pauseMenuText } from '../src/ui/modals/pauseMenu.ts';
 
 const base = { day: 12, level: 4, rating: 3.46, money: 1_250_000, testMode: false };
 
