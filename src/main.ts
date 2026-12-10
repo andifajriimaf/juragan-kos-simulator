@@ -94,6 +94,9 @@ import {
 } from './ui/dialogue/dailyEvents';
 import { handleWarungCustomerInteraction } from './ui/interactions/warungCustomer';
 import { runUnlockAllForTesting } from './game/testModeUnlock';
+import { notifyDoorPackageWaAction } from './ui/interactions/doorPackageWa';
+import { openCharacterArcStepDialog } from './ui/dialogue/characterArcStep';
+import { tickLaundrySystem, type LaundryTickHost } from './game/laundryTick';
 import type { HelpTab } from './ui/help/helpContent';
 import { renderSettingsModalHtml, type SettingsTab } from './ui/settings/settingsContent';
 import { escapeHtml } from './ui/html';
@@ -2305,141 +2308,22 @@ class JuraganKosGame {
   }
 
   private notifyDoorPackageWa() {
-    // Support BOTH Ojol packages AND Bu Dewi kresek food orders dropped at the room door!
-    const bdOrder = this.state.buDewiOrder;
-    if (bdOrder && bdOrder.pickedUp && bdOrder.placedAtDoor && !bdOrder.notifiedViaWa) {
-      const room = this.state.rooms[bdOrder.roomIndex];
-      const t = room?.tenant;
-      bdOrder.notifiedViaWa = true;
-      this.recordDailyActivity();
-      const totalBack = bdOrder.paidUpfront ? bdOrder.tip : bdOrder.cost + bdOrder.tip;
-      const payDesc = bdOrder.paidUpfront ? `tip ${formatRupiah(totalBack)}` : `${formatRupiah(totalBack)} (termasuk tip)`;
-      const isSleeping = t?.activity === 'sleeping';
-      const isOut = t?.activity === 'out';
-      const hh = String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0');
-      const mm = String(Math.floor((this.state.timeOfDay % 1) * 60)).padStart(2, '0');
-      if (!this.state.whatsappMessages) this.state.whatsappMessages = [];
-
-      if (isSleeping) {
-        this.state.whatsappMessages.push({
-          id: `wa_bdpkg_${this.state.day}_${Date.now()}`,
-          roomIndex: bdOrder.roomIndex,
-          roomId: room?.id ?? 101,
-          senderName: bdOrder.tenantName,
-          senderRole: t?.archetypeLabel || 'Anak Kos',
-          avatarUrl: t ? this.portraitImageForTenant(t) : '',
-          day: this.state.day,
-          timeLabel: `${hh}.${mm}`,
-          text: '',
-          replyText: `Halo ${bdOrder.tenantName}, titipan ${bdOrder.itemLabel} dari Warung Bu Dewi sudah saya taruh rapi di kresek depan pintu Kamar ${room?.id ?? ''} ya!`,
-          isReminder: true,
-          read: true,
-        });
-        sfx.playClick();
-        this.toast(`Chat info makanan terkirim ke WA ${bdOrder.tenantName}! Nanti pas bangun dia ambil kreseknya & transfer ${payDesc}.`);
-        this.syncAndSave();
-        this.phone.refresh(this.state);
-        return;
-      }
-
-      this.state.money += totalBack;
-      this.state.totalEarned += bdOrder.tip;
-      this.logBankTx(`Titip Beli Bu Dewi Depan Pintu (${bdOrder.tenantName})`, totalBack, 'usaha');
-      this.recordWeeklyProgress('jastip_warung', 1);
-      if (t) this.adjustTenantSatisfaction(t, 12);
-      this.clampRating(0.06, 'satisfaction');
-      const replyBody = isOut
-        ? `Makasih banyak Juragan! Begitu sampai kos langsung saya ambil kresek ${bdOrder.itemLabel}-nya. Ini saya transfer ${payDesc} ya!`
-        : `Makasih banyak Juragan! Sebentar lagi saya buka pintu ambil kresek ${bdOrder.itemLabel}-nya. Ini saya transfer ${payDesc} ya!`;
-      this.state.whatsappMessages.push({
-        id: `wa_bdpkg_${this.state.day}_${Date.now()}`,
-        roomIndex: bdOrder.roomIndex,
-        roomId: room?.id ?? 101,
-        senderName: bdOrder.tenantName,
-        senderRole: t?.archetypeLabel || 'Anak Kos',
-        avatarUrl: t ? this.portraitImageForTenant(t) : '',
-        day: this.state.day,
-        timeLabel: `${hh}.${mm}`,
-        text: replyBody,
-        replyText: `Halo ${bdOrder.tenantName}, titipan ${bdOrder.itemLabel} dari Warung Bu Dewi sudah saya taruh rapi di kresek depan pintu Kamar ${room?.id ?? ''} ya!`,
-        isReminder: true,
-        read: true,
-      });
-      sfx.playCash();
-      this.toast(`Info kresek makanan terkirim ke WA ${bdOrder.tenantName}! Ditransfer ${payDesc}.`);
-      this.syncAndSave();
-      this.phone.refresh(this.state);
-      return;
-    }
-
-    const order = this.state.ojolOrder;
-    if (!order || !order.active || !order.placedAtDoor || order.notifiedViaWa) return;
-    const room = this.state.rooms[order.roomIndex];
-    const t = room?.tenant;
-    order.notifiedViaWa = true;
-    this.recordDailyActivity();
-    const tip = this.scaleRewardByLevel(4_000);
-    const isSleeping = t?.activity === 'sleeping';
-    const isOut = t?.activity === 'out';
-
-    const hh = String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0');
-    const mm = String(Math.floor((this.state.timeOfDay % 1) * 60)).padStart(2, '0');
-    if (!this.state.whatsappMessages) this.state.whatsappMessages = [];
-
-    if (isSleeping) {
-      // Tenant is asleep in their room — send Juragan's WA first without an unrealistic instant reply;
-      // they will reply & transfer the tip once they wake up and pick up the package!
-      this.state.whatsappMessages.push({
-        id: `wa_pkg_${this.state.day}_${Date.now()}_${++this.waMsgSeq}`,
-        roomIndex: order.roomIndex,
-        roomId: room?.id ?? 101,
-        senderName: order.tenantName,
-        senderRole: t?.archetypeLabel || 'Anak Kos',
-        avatarUrl: t ? this.portraitImageForTenant(t) : '',
-        day: this.state.day,
-        timeLabel: `${hh}.${mm}`,
-        text: '',
-        replyText: `Halo ${order.tenantName}, ${order.itemLabel} sudah saya terima & taruh rapi di depan pintu Kamar ${room?.id ?? ''} ya. Kalau sudah bangun langsung diambil aja!`,
-        isReminder: true,
-        read: true,
-      });
-      sfx.playClick();
-      this.toast(
-        `Chat info paket terkirim ke WA ${order.tenantName}! Karena lagi tidur, nanti dia balas & transfer tip saat bangun.`
-      );
-      this.syncAndSave();
-      this.phone.refresh(this.state);
-      return;
-    }
-
-    this.state.money += tip;
-    this.state.totalEarned += tip;
-    this.logBankTx(`Tip Paket Depan Pintu (${order.tenantName})`, tip, 'lainnya');
-    if (t) this.adjustTenantSatisfaction(t, 5);
-    this.clampRating(0.15, 'satisfaction');
-
-    const replyBody = isOut
-      ? `Makasih banyak Juragan! Nanti begitu pulang ke Kamar ${room?.id ?? ''} langsung saya ambil paketnya. Ini saya transfer tip ${formatRupiah(tip)} ya!`
-      : `Makasih banyak Juragan! Sebentar lagi saya buka pintu ambil paketnya. Ini saya transfer tip ${formatRupiah(tip)} ya!`;
-
-    this.state.whatsappMessages.push({
-      id: `wa_pkg_${this.state.day}_${Date.now()}_${++this.waMsgSeq}`,
-      roomIndex: order.roomIndex,
-      roomId: room?.id ?? 101,
-      senderName: order.tenantName,
-      senderRole: t?.archetypeLabel || 'Anak Kos',
-      avatarUrl: t ? this.portraitImageForTenant(t) : '',
-      day: this.state.day,
-      timeLabel: `${hh}.${mm}`,
-      text: replyBody,
-      replyText: `Halo ${order.tenantName}, ${order.itemLabel} sudah saya terima & taruh rapi di depan pintu Kamar ${room?.id ?? ''} ya!`,
-      isReminder: true,
-      read: true,
+    const self = this;
+    notifyDoorPackageWaAction({
+      state: this.state,
+      phone: this.phone,
+      get waMsgSeq() { return self.waMsgSeq; },
+      set waMsgSeq(v) { self.waMsgSeq = v; },
+      adjustTenantSatisfaction: (tenant, delta) => this.adjustTenantSatisfaction(tenant, delta),
+      clampRating: (delta, source) => this.clampRating(delta, source),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      portraitImageForTenant: (tenant) => this.portraitImageForTenant(tenant),
+      recordDailyActivity: () => this.recordDailyActivity(),
+      recordWeeklyProgress: (kind, delta) => this.recordWeeklyProgress(kind, delta),
+      scaleRewardByLevel: (base) => this.scaleRewardByLevel(base),
+      syncAndSave: () => this.syncAndSave(),
+      toast: (msg, tone) => this.toast(msg, tone),
     });
-    sfx.playCash();
-    this.toast(`Info paket terkirim ke WA ${order.tenantName}! Paket tetap rapi di depan pintu + dapat tip ${formatRupiah(tip)}.`);
-    this.syncAndSave();
-    this.phone.refresh(this.state);
   }
 
   private sendRentReminderWa(roomIndex: number) {
@@ -3804,237 +3688,38 @@ class JuraganKosGame {
     };
   }
 
+  private _laundryTickHost: LaundryTickHost | null = null;
+
   private tickLaundry(dt: number) {
-    if (this.state.sideBusiness !== 'laundry') return;
-    const laundry = this.ensureLaundry();
-    let anyWashing = false;
-    let needsSync = false;
-
-    // 1. Advance stacked washer (bottom) & dryer (top) progress timers
-    laundry.machines.forEach((m) => {
-      if (m.status === 'washing') {
-        anyWashing = true;
-        const washDuration = (this.state.upgrades.laundry_mewah ? LAUNDRY_WASH_SECONDS * 0.75 : LAUNDRY_WASH_SECONDS) * 0.62;
-        m.progress += dt / washDuration;
-        if (m.progress >= 1) {
-          m.progress = 0;
-          m.status = 'washed';
-          needsSync = true;
-        }
-      } else if (m.status === 'drying') {
-        anyWashing = true;
-        const dryDuration = (this.state.upgrades.laundry_mewah ? LAUNDRY_WASH_SECONDS * 0.75 : LAUNDRY_WASH_SECONDS) * 0.56;
-        m.progress += dt / dryDuration;
-        if (m.progress >= 1) {
-          m.progress = 1;
-          m.status = 'done';
-          needsSync = true;
-        }
-      }
-    });
-
-    // 2. Spawn customers during operating hours 08:00 - 18:00 (notify ONLY on open & close!)
-    if (this.isLaundryOpen()) {
-      if (this.laundryNotifiedOpenDay !== this.state.day) {
-        this.laundryNotifiedOpenDay = this.state.day;
-        this.toast('Laundry buka (08:00)! Semua pendapatan otomatis tercatat di Bank.');
-      }
-      if (laundry.customers.length < 3) {
-        this.laundrySpawnTimer -= dt;
-        if (this.laundrySpawnTimer <= 0) {
-          this.spawnLaundryCustomer();
-          this.laundrySpawnTimer = (11 + Math.random() * 7) * this.getKosAttractivenessDelayFactor();
-        }
-      }
-    } else {
-      // Laundry closed for NEW orders (18:00 - 08:00): send home only unserved waiting customers,
-      // NEVER wipe clothes that are already being washed/dried/held so Juragan can finish active orders!
-      const activeCustomerIds = new Set<string>();
-      laundry.machines.forEach((m) => {
-        if (m.status !== 'idle' && m.customerId) activeCustomerIds.add(m.customerId);
-      });
-      if (laundry.held?.customerId) activeCustomerIds.add(laundry.held.customerId);
-      if (this.laundryStaffJob.phase !== 'idle' && this.laundryStaffJob.customerId) {
-        activeCustomerIds.add(this.laundryStaffJob.customerId);
-      }
-      const beforeCount = laundry.customers.length;
-      laundry.customers = laundry.customers.filter((c) => activeCustomerIds.has(c.id));
-      if (laundry.customers.length !== beforeCount) {
-        needsSync = true;
-      }
-      if (this.state.timeOfDay >= LAUNDRY_CLOSE_HOUR && this.laundryNotifiedCloseDay !== this.state.day) {
-        this.laundryNotifiedCloseDay = this.state.day;
-        if (activeCustomerIds.size > 0) {
-          this.toast('Laundry tutup order baru (18:00) — selesaikan cucian yang sedang berjalan ya!', 'warn');
-        } else {
-          this.toast('Laundry tutup (18:00) — omzet hari ini tercatat di HP → Bank.', 'warn');
-        }
-      }
+    let host = this._laundryTickHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get state() { return self.state; },
+        get world() { return self.world; },
+        get laundryNotifiedOpenDay() { return self.laundryNotifiedOpenDay; },
+        set laundryNotifiedOpenDay(v) { self.laundryNotifiedOpenDay = v; },
+        get laundryNotifiedCloseDay() { return self.laundryNotifiedCloseDay; },
+        set laundryNotifiedCloseDay(v) { self.laundryNotifiedCloseDay = v; },
+        get laundrySpawnTimer() { return self.laundrySpawnTimer; },
+        set laundrySpawnTimer(v) { self.laundrySpawnTimer = v; },
+        get laundrySyncTimer() { return self.laundrySyncTimer; },
+        set laundrySyncTimer(v) { self.laundrySyncTimer = v; },
+        get laundryStaffJob() { return self.laundryStaffJob; },
+        set laundryStaffJob(v) { self.laundryStaffJob = v; },
+        ensureLaundry: () => self.ensureLaundry(),
+        ensureRisk: () => self.ensureRisk(),
+        isLaundryOpen: () => self.isLaundryOpen(),
+        getKosAttractivenessDelayFactor: () => self.getKosAttractivenessDelayFactor(),
+        spawnLaundryCustomer: (silent) => self.spawnLaundryCustomer(silent),
+        clampRating: (delta, source) => self.clampRating(delta, source),
+        logBankTx: (title, amount, category) => self.logBankTx(title, amount, category),
+        save: () => self.save(),
+        toast: (msg, tone) => self.toast(msg, tone),
+      };
+      this._laundryTickHost = host;
     }
-
-    // 2.5 Realistic physical Laundry Staff (Mbak Rini): walks to customer -> takes dirty basket -> walks to machine -> loads -> unloads clean clothes -> walks back & hands to customer!
-    if (this.state.laundryStaffHired && !isStaffOnStrike(this.state, 'rini', this.state.day)) {
-      const slotZs = [2.55 - 1.55, 2.55, 2.55 + 1.55];
-      const job = this.laundryStaffJob;
-      if (job.pauseTimer > 0) {
-        job.pauseTimer -= dt;
-      } else if (job.phase === 'idle') {
-        // Priority 0: Automatically move finished bottom-wash clothes into top dryer when Mbak Rini is hired
-        const washedIdx = laundry.machines.findIndex((m) => m.status === 'washed' && m.customerId);
-        if (washedIdx >= 0) {
-          laundry.machines[washedIdx].status = 'drying';
-          laundry.machines[washedIdx].progress = 0;
-          sfx.playPlace();
-          needsSync = true;
-        }
-        // Priority 1: Walk to a finished dryer to pick up clean dry clothes
-        const doneIdx = laundry.machines.findIndex((m) => m.status === 'done' && m.customerId);
-        if (doneIdx >= 0) {
-          const dm = laundry.machines[doneIdx];
-          job.phase = 'to_machine_unload';
-          job.machineIdx = doneIdx;
-          job.customerId = dm.customerId;
-          job.customerName = dm.customerName || 'Pelanggan';
-          job.clothesCount = dm.clothesCount || 1;
-          this.world.setLaundryStaffTask(19.72, slotZs[doneIdx % 3], Math.PI / 2, 'none');
-        } else if (this.isLaundryOpen()) {
-          // Priority 2: Walk to a waiting customer at the counter to collect dirty laundry
-          const risk = this.ensureRisk();
-          const waitIdx = laundry.customers.findIndex(
-            (c) => c.status === 'waiting_dropoff' && (this.state.testMode || (risk.laundrySupplies ?? 0) >= c.clothesCount)
-          );
-          const idleIdx = laundry.machines.findIndex((m) => m.status === 'idle');
-          if (waitIdx >= 0 && idleIdx >= 0) {
-            const wc = laundry.customers[waitIdx];
-            job.phase = 'to_cust_pickup';
-            job.customerId = wc.id;
-            job.customerName = wc.name;
-            job.clothesCount = wc.clothesCount;
-            job.machineIdx = idleIdx;
-            this.world.setLaundryStaffTask(18.45, slotZs[waitIdx % 3], -Math.PI / 2, 'none');
-          } else {
-            // Stand ready behind counter facing customers
-            this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
-          }
-        } else {
-          this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
-        }
-      } else if (this.world.isLaundryStaffAtTarget()) {
-        if (job.phase === 'to_cust_pickup') {
-          const cust = laundry.customers.find((c) => c.id === job.customerId && c.status === 'waiting_dropoff');
-          const idleIdx = laundry.machines.findIndex((m) => m.status === 'idle');
-          if (cust && idleIdx >= 0) {
-            // Take dirty clothes from customer & carry dirty basket to the washing machine!
-            cust.status = 'waiting_pickup';
-            cust.machineIndex = idleIdx;
-            job.machineIdx = idleIdx;
-            job.phase = 'to_machine_load';
-            job.pauseTimer = 0.45;
-            this.world.setLaundryStaffTask(19.72, slotZs[idleIdx % 3], Math.PI / 2, 'dirty', 'nod');
-            sfx.playClick();
-            needsSync = true;
-          } else {
-            job.phase = 'idle';
-            this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
-          }
-        } else if (job.phase === 'to_machine_load') {
-          const m = laundry.machines[job.machineIdx];
-          if (m && m.status === 'idle') {
-            // Staf juga butuh deterjen — kalau habis, dia menunggu stok diisi dulu.
-            const needSoap = job.clothesCount || 1;
-            const soapRisk = this.ensureRisk();
-            if (!hasSuppliesInStock(soapRisk.laundrySupplies, needSoap, this.state.testMode)) {
-              job.phase = 'idle';
-              job.customerId = null;
-              this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
-              this.toast(`Deterjen habis (butuh ${needSoap} pcs)! Staf Laundry menunggu stok diisi lewat HP.`, 'warn');
-              needsSync = true;
-              return;
-            }
-            m.status = 'washing';
-            m.progress = 0;
-            m.hasDetergent = true;
-            m.hasSoftener = true;
-            m.customerId = job.customerId;
-            m.customerName = job.customerName;
-            m.clothesCount = job.clothesCount;
-            sfx.playLaundryWash();
-            needsSync = true;
-          }
-          job.phase = 'idle';
-          job.pauseTimer = 0.45;
-          this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none', 'nod');
-        } else if (job.phase === 'to_machine_unload') {
-          const m = laundry.machines[job.machineIdx];
-          if (m && m.status === 'done') {
-            job.customerId = m.customerId;
-            job.customerName = m.customerName || job.customerName;
-            job.clothesCount = m.clothesCount || job.clothesCount;
-            m.status = 'idle';
-            m.progress = 0;
-            m.customerId = null;
-            m.customerName = '';
-            m.clothesCount = 0;
-            const cIdx = laundry.customers.findIndex((c) => c.id === job.customerId);
-            const targetZ = cIdx >= 0 ? slotZs[cIdx % 3] : 2.55;
-            job.phase = 'to_cust_deliver';
-            job.pauseTimer = 0.45;
-            // Carry clean folded laundry basket back to the customer!
-            this.world.setLaundryStaffTask(18.45, targetZ, -Math.PI / 2, 'clean', 'nod');
-            sfx.playPlace();
-            needsSync = true;
-          } else {
-            job.phase = 'idle';
-            this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
-          }
-        } else if (job.phase === 'to_cust_deliver') {
-          const cIdx = laundry.customers.findIndex((c) => c.id === job.customerId);
-          if (cIdx < 0) {
-            job.phase = 'idle';
-            job.customerId = null;
-            this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
-            return;
-          }
-          const risk = this.ensureRisk();
-          const count = job.clothesCount || 1;
-          if (!this.state.testMode) {
-            risk.laundrySupplies = consumeLaundrySupplies(risk.laundrySupplies ?? 0, count);
-          }
-          const pricePerItem = laundryPricePerItem(Boolean(this.state.upgrades.laundry_mewah));
-          const revenue = count * pricePerItem;
-          const custName = job.customerName || 'Pelanggan';
-          laundry.customers.splice(cIdx, 1);
-
-          laundry.todayCustomersServed += 1;
-          laundry.todayClothesWashed += count;
-          laundry.todayRevenue += revenue;
-          laundry.totalRevenue += revenue;
-          this.state.money += revenue;
-          this.state.totalEarned += revenue;
-          const sp = ensureStoryProgress(this.state);
-          sp.laundryServedCount = (sp.laundryServedCount ?? 0) + 1;
-          this.logBankTx(`Laundry (Mbak Rini): ${custName} (${count} ptg)`, revenue, 'usaha');
-          this.clampRating(0.015);
-          this.save();
-          job.phase = 'idle';
-          job.pauseTimer = 0.5;
-          this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none', 'wave');
-          needsSync = true;
-        }
-      }
-    }
-
-    // 3. Periodic 3D badge refresh while washing
-    if (anyWashing) {
-      this.laundrySyncTimer += dt;
-      if (this.laundrySyncTimer >= 0.4) {
-        this.laundrySyncTimer = 0;
-        needsSync = true;
-      }
-    }
-    if (needsSync) {
-      this.world.syncState(this.state);
-    }
+    tickLaundrySystem(host, dt);
   }
 
   /** Lunasi tunggakan gaji staf kapan saja dari HP Juragan (juga mencabut status mogok karena telat gaji). */
@@ -4745,127 +4430,25 @@ class JuraganKosGame {
     }
   }
 
-  private openCharacterArcStep(roomIndex: number, arcId: keyof typeof CHARACTER_ARCS, stepIdx: number) {
-    const room = this.state.rooms[roomIndex];
-    const t = room?.tenant;
-    if (!t) return;
-    const def = CHARACTER_ARCS[arcId];
-    const step = def?.steps[stepIdx];
-    if (!step) return;
-
-    const roomMonthlyRent =
-      t.agreedRent ||
-      computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
-    const isSariContract6OptA = 'grantsFlag' in step.optionA && step.optionA.grantsFlag === 'sari_contract6';
-    const sariContractTotal = roomMonthlyRent * 6;
-
-    const applyChoice = (opt: typeof step.optionA | typeof step.optionB, isB: boolean) => {
-      const cost = this.state.testMode ? 0 : (opt.cost ?? 0);
-      if (cost > 0 && this.state.money < cost) {
-        sfx.playAlert();
-        this.toast(`Saldo belum cukup ${formatRupiah(cost)}!`, 'warn');
-        return;
-      }
-      if (cost > 0) {
-        this.state.money -= cost;
-        this.logBankTx(`Cerita ${def.name}: ${step.title}`, -cost, 'lainnya');
-      }
-      const isContract6 = !isB && 'grantsFlag' in opt && opt.grantsFlag === 'sari_contract6';
-      if (isContract6) {
-        this.state.money += sariContractTotal;
-        this.state.totalEarned += sariContractTotal;
-        this.logBankTx(`Kontrak 6 Bulan ${def.name} (6× ${formatRupiah(roomMonthlyRent)})`, sariContractTotal, 'sewa');
-        t.nextBillDay = Math.max(t.nextBillDay ?? this.state.day, this.state.day) + 6 * BILLING_CYCLE_DAYS;
-        t.rentStatus = 'paid';
-        // Kontrak baru melunasi tunggakan: reset hitungan nunggak + janji tempo, kalau tidak
-        // penghuni ini bisa langsung dipersilakan keluar saat telat berikutnya.
-        t.missedPayments = 0;
-        t.politePayDay = undefined;
-        t.politeEvictOnMiss = false;
-        t.partialRentPaid = 0;
-        t.contractBonusMonths = 6;
-      } else if (opt.moneyDelta) {
-        this.state.money += opt.moneyDelta;
-        if (opt.moneyDelta > 0) this.state.totalEarned += opt.moneyDelta;
-        this.logBankTx(`Cerita ${def.name}: ${step.title}`, opt.moneyDelta, 'lainnya');
-      }
-      this.clampRating(opt.ratingDelta, 'story');
-      this.adjustTenantSatisfaction(t, opt.satisfactionDelta);
-      this.adjustReputation(opt.reputationDelta);
-
-      const sp = ensureStoryProgress(this.state);
-      if ('grantsFlag' in opt && opt.grantsFlag) {
-        if (opt.grantsFlag === 'mbah_recipe') sp.mbahDarmiRecipeUnlocked = true;
-        if (opt.grantsFlag === 'ucok_courier') sp.ucokCourierActive = true;
-        if (opt.grantsFlag === 'ucok_curfew_ok' && !isB) sp.curfewAllowedForUcok = true;
-        if (opt.grantsFlag === 'sari_contract6' && !isB) t.contractBonusMonths = 6;
-        if (opt.grantsFlag === 'dimas_recommend') {
-          this.state.cariKosReviews = this.state.cariKosReviews || [];
-          this.state.cariKosReviews.unshift({
-            id: `rev_dimas_${this.state.day}`,
-            author: 'Dimas (Cum Laude)',
-            stars: 5,
-            tag: 'Alumni Kampus',
-            text: 'Juragannya sabar banget waktu saya skripsi! Kos nyaman, tenang, recommended banget buat mahasiswa!',
-            day: this.state.day,
-          });
-          this.state.cariKosReviews = this.state.cariKosReviews.slice(0, 12);
-        }
-      }
-      if (!isB && arcId === 'dimas' && stepIdx === 0) {
-        t.nextBillDay = (t.nextBillDay ?? nextRentBillDay(this.state.day)) + 3;
-      }
-      if (!isB && arcId === 'sari' && stepIdx === 1) {
-        t.agreedRent = (t.agreedRent || roomMonthlyRent) + 50_000;
-      }
-      if (isB && 'failsArc' in opt && opt.failsArc) {
-        t.storyArcFailed = true;
-        if (!sp.failedCharacterArcs?.includes(arcId)) sp.failedCharacterArcs?.push(arcId);
-      } else {
-        t.storyArcStep = stepIdx + 1;
-        if (t.storyArcStep >= 3) {
-          t.storyArcDone = true;
-          if (!sp.completedCharacterArcs?.includes(arcId)) sp.completedCharacterArcs?.push(arcId);
-        }
-      }
-      if (isB && 'causesMoveOut' in opt && opt.causesMoveOut) {
-        const spMove = ensureStoryProgress(this.state);
-        if (spMove.tenantRoster) delete spMove.tenantRoster[String(room.id)];
-        room.tenant = null;
-      }
-      sfx.playCash();
-      const outcomeMsg = isContract6
-        ? `Arc Sari SELESAI! Kontrak 6 bulan lunas +${formatRupiah(sariContractTotal)} & jatuh tempo maju +180 hari!`
-        : opt.outcomeText;
-      this.toast(outcomeMsg, isB && 'failsArc' in opt && opt.failsArc ? 'danger' : 'ok');
-      this.syncAndSave();
-      this.closeModal();
-    };
-
-    this.openRpgDialogue({
-      speakerName: def.name,
-      speakerRole: `Arc Pribadi (${step.step}/3) · ${def.roleLabel}`,
-      text: step.dialogIntro(room.id, this.state),
-      metaHtml: `<b>${step.title}</b>`,
-      portrait: this.portraitForTenant(t),
-      portraitImage: this.portraitImageForTenant(t),
-      choices: [
-        {
-          label: step.optionA.label,
-          sublabel: isSariContract6OptA
-            ? `+${formatRupiah(sariContractTotal)} (6× ${formatRupiah(roomMonthlyRent)}) · Jatuh tempo maju +180 hari · Rating +0,25★`
-            : step.optionA.sublabel,
-          tone: 'success',
-          onSelect: () => applyChoice(step.optionA, false),
-        },
-        {
-          label: step.optionB.label,
-          sublabel: step.optionB.sublabel,
-          tone: 'danger',
-          onSelect: () => applyChoice(step.optionB, true),
-        },
-      ],
-    });
+  private openCharacterArcStep(roomIndex: number, arcId: import('./types').NamedArcId, stepIdx: number) {
+    openCharacterArcStepDialog(
+      {
+        state: this.state,
+        adjustReputation: (delta) => this.adjustReputation(delta),
+        adjustTenantSatisfaction: (tenant, delta) => this.adjustTenantSatisfaction(tenant, delta),
+        clampRating: (delta, source) => this.clampRating(delta, source),
+        logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+        portraitForTenant: (tenant) => this.portraitForTenant(tenant),
+        portraitImageForTenant: (tenant) => this.portraitImageForTenant(tenant),
+        openRpgDialogue: (cfg) => this.openRpgDialogue(cfg),
+        closeModal: () => this.closeModal(),
+        syncAndSave: () => this.syncAndSave(),
+        toast: (msg, tone) => this.toast(msg, tone),
+      },
+      roomIndex,
+      arcId,
+      stepIdx
+    );
   }
 
   private openFurnitureRepairModal(roomIndex: number, fId: FurnitureType) {

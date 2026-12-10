@@ -4,6 +4,7 @@ import { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } 
 import { disposeSprite, makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox2D, tagInteractable } from './kosUtils';
 import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion';
 import { disposeObject3D, removeAndDispose } from './disposeObject';
+import { BoxGeometryCache } from './geometryCache';
 import { chooseObstacleTurnSign, computeSideDetour, findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam';
 import { STREET_WALKER_POOL } from './streetWalkers';
 import {
@@ -73,6 +74,8 @@ import {
   type RoomInteriorHost,
 } from './roomInteriorBuilder';
 import { buildStreetLifeWorld } from './streetLifeBuilder';
+import { loadRealisticPropsWorld } from './realisticPropsLoader';
+import { updateOjolSystem, type OjolSystemHost } from './ojolSystem';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -1100,6 +1103,7 @@ export class KosWorld {
   }
 
   private sharedBumpMap: THREE.CanvasTexture | null = null;
+  private readonly boxGeoCache = new BoxGeometryCache();
   private isMobileGpu =
     (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) ||
     (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
@@ -1168,7 +1172,7 @@ export class KosWorld {
     castShadow = true,
     receiveShadow = true
   ): THREE.Mesh {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+    const mesh = new THREE.Mesh(this.boxGeoCache.get(w, h, d), material);
     mesh.position.set(x, y, z);
     // On mobile/tablet GPUs, skip shadow casting for small decor/trim boxes (<1.5m) to slash shadow draw calls
     mesh.castShadow = castShadow && (!this.isMobileGpu || Math.max(w, h, d) >= 1.5);
@@ -4724,317 +4728,30 @@ export class KosWorld {
   }
 
   private loadRealisticProps() {
-    const loader = createGltfLoader();
-
-    // 1. Realistic Air Conditioner (.glb) centered & scaled cleanly inside every room's AC slot
-    loader.load('./models/props/ac.glb', (gltf) => {
-      const tpl = gltf.scene;
-      const b = new THREE.Box3().setFromObject(tpl);
-      const sz = b.getSize(new THREE.Vector3());
-      const ctr = b.getCenter(new THREE.Vector3());
-      const maxDim = Math.max(sz.x, sz.z, 0.01);
-      const sc = 1.1 / maxDim;
-      const needsRotY = sz.z > sz.x;
-      for (const mount of this.acModelGroups) {
-        const holder = new THREE.Group();
-        const clone = tpl.clone(true);
-        clone.position.set(-ctr.x, -ctr.y, -ctr.z);
-        clone.traverse((c) => {
-          if (c instanceof THREE.Mesh) {
-            c.castShadow = !this.isMobileGpu;
-            c.receiveShadow = true;
-          }
-        });
-        holder.add(clone);
-        holder.scale.setScalar(sc);
-        if (needsRotY) holder.rotation.y = Math.PI / 2;
-        mount.add(holder);
-      }
+    const self = this;
+    loadRealisticPropsWorld({
+      scene: this.scene,
+      isMobileGpu: this.isMobileGpu,
+      acModelGroups: this.acModelGroups,
+      basinModelGroups: this.basinModelGroups,
+      bedModelGroups: this.bedModelGroups,
+      chairModelGroups: this.chairModelGroups,
+      fanModelGroups: this.fanModelGroups,
+      lightSwitchMounts: this.lightSwitchMounts,
+      treeModelMounts: this.treeModelMounts,
+      snowGroup: this.snowGroup,
+      snowCoverGroup: this.snowCoverGroup,
+      get snowGeo() { return self.snowGeo; },
+      set snowGeo(v) { self.snowGeo = v; },
+      get snowSpeeds() { return self.snowSpeeds; },
+      set snowSpeeds(v) { self.snowSpeeds = v; },
+      roadTileMat: this.roadTileMat,
+      get bonsaiTemplate() { return self.bonsaiTemplate; },
+      set bonsaiTemplate(v) { self.bonsaiTemplate = v; },
+      get mapleTemplate() { return self.mapleTemplate; },
+      set mapleTemplate(v) { self.mapleTemplate = v; },
+      refreshCustomPlantModels: () => this.refreshCustomPlantModels(),
     });
-
-    // 2. Realistic Porcelain Basin (.glb) mounted on every room's bathroom vanity (desktop only; mobile keeps lightweight built-in basin to save 2.4MB x 12 rooms VRAM)
-    if (!this.isMobileGpu) {
-      loader.load('./models/props/basin.glb', (gltf) => {
-        const tpl = gltf.scene;
-        const b = new THREE.Box3().setFromObject(tpl);
-        const sz = b.getSize(new THREE.Vector3());
-        const ctr = b.getCenter(new THREE.Vector3());
-        const sc = 0.64 / Math.max(sz.x, sz.z, 0.01);
-        for (const mount of this.basinModelGroups) {
-          const holder = new THREE.Group();
-          const clone = tpl.clone(true);
-          clone.position.set(-ctr.x, -b.min.y, -ctr.z);
-          clone.traverse((c) => {
-            if (c instanceof THREE.Mesh) {
-              c.castShadow = true;
-              c.receiveShadow = true;
-            }
-          });
-          holder.add(clone);
-          holder.scale.setScalar(sc);
-          mount.add(holder);
-        }
-      });
-    }
-
-    // 3. Realistic Eames Chair (.glb) mounted on every room's study desk
-    loader.load('./models/props/chair_eames.glb', (gltf) => {
-      const tpl = gltf.scene;
-      for (const mount of this.chairModelGroups) {
-        const clone = tpl.clone(true);
-        clone.traverse((c) => {
-          if (c instanceof THREE.Mesh) {
-            c.castShadow = false;
-            c.receiveShadow = true;
-          }
-        });
-        mount.add(clone);
-      }
-    });
-
-    // 4. Clean Realistic Oak Tree Model (.glb) mounted around the kos & street (tree_2/tree_3 had broken offset/tilted exports)
-    const treeUrls = ['./models/props/tree.glb'];
-    treeUrls.forEach((url, variantIdx) => {
-      loader.load(url, (gltf) => {
-        const tpl = gltf.scene;
-        const treeBox = new THREE.Box3().setFromObject(tpl);
-        const treeCtr = new THREE.Vector3();
-        treeBox.getCenter(treeCtr);
-        const normalizedTpl = new THREE.Group();
-        tpl.position.set(-treeCtr.x, -treeBox.min.y, -treeCtr.z);
-        normalizedTpl.add(tpl);
-
-        this.treeModelMounts.forEach((mount, mountIdx) => {
-          if (mountIdx % treeUrls.length !== variantIdx) return;
-          mount.group.clear();
-          const clone = normalizedTpl.clone(true);
-          const scaleVar = 0.88 + ((mountIdx * 37) % 24) * 0.01;
-          clone.scale.setScalar(mount.scale * scaleVar);
-          clone.rotation.y = (mountIdx * 1.7) % (Math.PI * 2);
-          clone.traverse((c) => {
-            if (c instanceof THREE.Mesh) {
-              c.castShadow = true;
-              c.receiveShadow = true;
-            }
-          });
-          mount.group.add(clone);
-        });
-      });
-    });
-
-    // 4b. Realistic 3D Bed (.glb) mounted on every room's bed & luxury bed slots
-    loader.load('./models/props/bed.glb?v=2', (gltf) => {
-      const tpl = gltf.scene;
-      for (const entry of this.bedModelGroups) {
-        entry.group.clear();
-        const clone = tpl.clone(true);
-        // Scale neatly to room bed footprint (luxury springbed slightly wider & plusher)
-        clone.scale.set(entry.isLuxury ? 1.12 : 1.0, entry.isLuxury ? 1.12 : 1.0, entry.isLuxury ? 1.04 : 1.0);
-        clone.traverse((c) => {
-          if (c instanceof THREE.Mesh) {
-            c.castShadow = false;
-            c.receiveShadow = true;
-            if (entry.isLuxury && c.name === 'Plane001' && c.material instanceof THREE.MeshStandardMaterial) {
-              const luxMat = c.material.clone();
-              luxMat.color.setHex(0xe11d48);
-              c.material = luxMat;
-            }
-          }
-        });
-        entry.group.add(clone);
-      }
-    });
-
-    // 4c. Ornamental Bonsai (.glb) template for free player placement from Toko Online
-    loader.load('./models/props/bonsai.glb?v=2', (gltf) => {
-      this.bonsaiTemplate = gltf.scene;
-      this.refreshCustomPlantModels();
-    });
-
-    // 4d. Ornamental Japanese Maple (.glb) template for free player placement from Toko Online
-    loader.load('./models/props/japanese_maple.glb?v=2', (gltf) => {
-      this.mapleTemplate = gltf.scene;
-      this.refreshCustomPlantModels();
-    });
-
-    // 4e. Wall Light Switch (.glb) mounted beside every room's door
-    loader.load('./models/props/light_switch.glb', (gltf) => {
-      const tpl = gltf.scene;
-      for (const mount of this.lightSwitchMounts) {
-        mount.clear();
-        const clone = tpl.clone(true);
-        clone.traverse((c) => {
-          if (c instanceof THREE.Mesh) {
-            c.castShadow = false;
-            c.receiveShadow = true;
-          }
-        });
-        mount.add(clone);
-      }
-    });
-
-    // 4f. Realistic 3D Standing Fan (.glb) mounted on every room's fan slot (facing bed/center)
-    loader.load('./models/props/fan_room.glb?v=2', (gltf) => {
-      const tpl = gltf.scene;
-      for (const fg of this.fanModelGroups) {
-        fg.clear();
-        const clone = tpl.clone(true);
-        clone.scale.setScalar(1.0);
-        clone.traverse((c) => {
-          if (c instanceof THREE.Mesh) {
-            c.castShadow = false;
-            c.receiveShadow = true;
-          }
-        });
-        fg.add(clone);
-      }
-    });
-
-    // (Removed broken roof_tile.glb instanced overlay whose raw un-transformed grey mesh clipped over the terracotta roof)
-
-    // 4h. Winter Snow Season (Musim Salju): falling snowflakes + snow lawn blanket + Snowy Pine Trees (.glb)
-    {
-      const flakeCount = this.isMobileGpu ? 280 : 650;
-      const positions = new Float32Array(flakeCount * 3);
-      const speeds = new Float32Array(flakeCount);
-      for (let i = 0; i < flakeCount; i++) {
-        positions[i * 3] = (Math.random() - 0.5) * 48;
-        positions[i * 3 + 1] = 1 + Math.random() * 14;
-        positions[i * 3 + 2] = (Math.random() - 0.5) * 34;
-        speeds[i] = 1.1 + Math.random() * 1.4;
-      }
-      this.snowGeo = new THREE.BufferGeometry();
-      this.snowGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      this.snowSpeeds = speeds;
-      // Soft radial snowflake sprite so snow looks gentle on high-DPR displays instead of harsh square dots
-      const sc = document.createElement('canvas');
-      sc.width = 32;
-      sc.height = 32;
-      const sctx = sc.getContext('2d')!;
-      const sg = sctx.createRadialGradient(16, 16, 2, 16, 16, 15);
-      sg.addColorStop(0, 'rgba(255,255,255,1)');
-      sg.addColorStop(0.55, 'rgba(241,245,249,0.75)');
-      sg.addColorStop(1, 'rgba(255,255,255,0)');
-      sctx.fillStyle = sg;
-      sctx.fillRect(0, 0, 32, 32);
-      const snowSpriteTex = new THREE.CanvasTexture(sc);
-      const snowMat = new THREE.PointsMaterial({
-        color: 0xffffff,
-        map: snowSpriteTex,
-        size: 0.3,
-        transparent: true,
-        opacity: 0.92,
-        alphaTest: 0.04,
-        depthWrite: false,
-      });
-      const snowPoints = new THREE.Points(this.snowGeo, snowMat);
-      this.snowGroup.add(snowPoints);
-      this.snowGroup.visible = false;
-      this.scene.add(this.snowGroup);
-
-      // Small decorative snow mounds/drifts around kos fences, corners, yard edges, & expansion lots (no flat white sheets over grass!)
-      const moundSpots: [number, number, number, number][] = [
-        // Front fence inner/outer edges (left & right of gate, never blocking gate x=-1.6..1.6)
-        [-6.6, 5.45, 0.72, 0.24],
-        [-4.9, 5.55, 0.58, 0.2],
-        [-2.4, 5.5, 0.52, 0.18],
-        [2.5, 5.5, 0.56, 0.2],
-        // Scattered natural snow mounds along left & right expansion lots
-        [-17.2, 4.4, 0.95, 0.26],
-        [-12.2, 4.2, 0.85, 0.24],
-        [-15.0, -3.5, 1.05, 0.28],
-        [25.6, 4.4, 0.9, 0.26],
-        [30.8, 4.2, 0.95, 0.26],
-        [28.5, -3.5, 1.05, 0.28],
-        [4.8, 5.55, 0.68, 0.23],
-        [6.9, 5.42, 0.62, 0.21],
-        // Left & right yard perimeter edges
-        [-7.15, 3.6, 0.65, 0.22],
-        [-7.15, 1.3, 0.55, 0.19],
-        [-7.0, -1.2, 0.48, 0.17],
-        [7.35, 3.2, 0.58, 0.2],
-        [7.35, 0.4, 0.52, 0.18],
-        // Blok B edges & fence corners
-        [10.2, 5.5, 0.66, 0.22],
-        [13.8, 5.52, 0.6, 0.2],
-        [18.2, 5.45, 0.72, 0.24],
-        [20.4, 3.5, 0.62, 0.21],
-        [20.4, 0.5, 0.58, 0.19],
-        // Outer lawn & roadside snow drifts
-        [-9.2, 5.2, 0.95, 0.3],
-        [-9.8, 1.5, 1.05, 0.34],
-        [-9.4, -3.2, 0.9, 0.28],
-        [22.4, 5.0, 0.92, 0.3],
-        [22.8, 0.8, 1.0, 0.32],
-        [-6.2, 18.6, 1.1, 0.34],
-        [0.8, 18.7, 0.95, 0.28],
-        [8.5, 18.6, 1.15, 0.35],
-        [16.2, 18.6, 1.0, 0.3],
-      ];
-      const moundGeo = new THREE.SphereGeometry(1, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.5);
-      const moundMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.92, metalness: 0.02 });
-      const moundInst = new THREE.InstancedMesh(moundGeo, moundMat, moundSpots.length);
-      const dummy = new THREE.Object3D();
-      moundSpots.forEach(([mx, mz, rad, h], idx) => {
-        dummy.position.set(mx, 0.01, mz);
-        dummy.rotation.set(0, idx * 1.1, 0);
-        dummy.scale.set(rad, h, rad * (0.82 + (idx % 3) * 0.14));
-        dummy.updateMatrix();
-        moundInst.setMatrixAt(idx, dummy.matrix);
-      });
-      moundInst.instanceMatrix.needsUpdate = true;
-      moundInst.castShadow = false;
-      moundInst.receiveShadow = true;
-      this.snowCoverGroup.add(moundInst);
-      this.snowCoverGroup.visible = false;
-      this.scene.add(this.snowCoverGroup);
-
-      loader.load('./models/props/snow_pine.glb', (gltf) => {
-        const tpl = gltf.scene;
-        const pineSpots: [number, number, number][] = [
-          [-11.2, 4.0, 0.72],
-          [-11.6, -4.5, 0.82],
-          [23.6, 3.8, 0.76],
-          [24.0, -4.2, 0.8],
-          [-18.5, 19.6, 0.78],
-          [16.5, 19.6, 0.82],
-        ];
-        for (const [px, pz, sc] of pineSpots) {
-          const clone = tpl.clone(true);
-          clone.position.set(px, 0, pz);
-          clone.scale.setScalar(sc);
-          clone.rotation.y = (px + pz) * 0.7;
-          clone.traverse((c) => {
-            if (c instanceof THREE.Mesh) {
-              c.castShadow = true;
-              c.receiveShadow = true;
-            }
-          });
-          this.snowCoverGroup.add(clone);
-        }
-      });
-    }
-
-    // 4i. Highway Road 3D (.glb) tiled seamlessly along main street at FULL 7m asphalt width (z=7.72..14.72)
-    loader.load('./models/props/highway_road.glb', (gltf) => {
-      const tpl = gltf.scene;
-      const segLen = 14.75;
-      for (let i = -3; i <= 3; i++) {
-        const seg = tpl.clone(true);
-        seg.position.set(i * segLen, -0.015, 11.22);
-        seg.traverse((c) => {
-          if (c instanceof THREE.Mesh) {
-            c.castShadow = false;
-            c.receiveShadow = true;
-            if (c.name === 'road' && this.roadTileMat) {
-              c.material = this.roadTileMat;
-            }
-          }
-        });
-        this.scene.add(seg);
-      }
-    });
-
   }
 
   private buildStreetLife() {
@@ -6642,183 +6359,27 @@ export class KosWorld {
 
   }
 
+  private _ojolHost: OjolSystemHost | null = null;
+
   private updateOjol(dt: number) {
-    // Animate Ojol courier: ride scooter to front gate -> park & dismount -> open rear bag & take package -> walk inside gate -> wait!
-    if (this.ojolRig) {
-      const oj = this.ojolRig;
-      const sc = this.ojolScooter;
-      const parkX = -2.35;
-      const parkZ = 7.98; // Asphalt roadside curb right outside sidewalk (z=7.72) — NEVER on the sidewalk!
-      const laneZ = 8.45;
-      if (this.ojolPhase === 'riding_in' && sc) {
-        const dx = parkX - sc.group.position.x;
-        const dist = Math.abs(dx);
-        const targetZ = dist < 4.5 ? parkZ : laneZ;
-        if (dist < 0.25) {
-          sc.group.position.set(parkX, 0.02, parkZ);
-          sc.group.rotation.y = Math.PI / 2;
-          // Dismount onto the sidewalk right beside the rear delivery bag!
-          oj.setSitting(false);
-          oj.setWalking(false);
-          oj.group.position.set(parkX - 0.55, 0.13, 7.12);
-          oj.group.rotation.y = 0; // Face the rear delivery bag (+Z)
-          oj.playGesture?.('repair', 1.0);
-          this.ojolPhase = 'dismount_bag';
-          this.ojolPhaseTimer = 1.05;
-          this.onOjolParked?.();
-        } else {
-          // Yield to any visible traffic vehicle directly ahead in the north lane so Ojol never clips through cars!
-          let ojolBlocked = false;
-          for (const tv of this.trafficVehicles) {
-            if (!tv.group.visible || tv.dir !== 1) continue;
-            const gapAhead = (tv.group.position.x - sc.group.position.x) - (tv.halfLen + 1.15);
-            if (gapAhead > -0.6 && gapAhead < 3.0 && Math.abs(tv.laneZ - sc.group.position.z) < 1.35) {
-              ojolBlocked = true;
-              break;
-            }
-          }
-          const speed = ojolBlocked ? 0 : Math.min(dist, dt * 6.8);
-          const dir = dx >= 0 ? 1 : -1;
-          const baseYaw = dir >= 0 ? Math.PI / 2 : -Math.PI / 2;
-          if (speed > 0.001) {
-            const prevZ = sc.group.position.z;
-            sc.group.position.x += dir * speed;
-            sc.group.position.z += (targetZ - sc.group.position.z) * Math.min(1, dt * 2.4);
-            const dzStep = sc.group.position.z - prevZ;
-            const rawHeading = Math.atan2(dir * speed, dzStep);
-            const deltaYaw = Math.max(-0.26, Math.min(0.26, rawHeading - baseYaw));
-            sc.group.rotation.y += (baseYaw + deltaYaw - sc.group.rotation.y) * Math.min(1, dt * 8);
-            for (const w of sc.wheels) w.rotation.x += speed * 3.5;
-          } else {
-            sc.group.rotation.y += (baseYaw - sc.group.rotation.y) * Math.min(1, dt * 6);
-          }
-          oj.group.position.set(sc.group.position.x - dir * 0.14, 0.34, sc.group.position.z);
-          oj.group.rotation.y = sc.group.rotation.y;
-          oj.setSitting(true);
-          oj.setWalking(false);
-        }
-      } else if (this.ojolPhase === 'dismount_bag') {
-        this.ojolPhaseTimer -= dt;
-        // Open rear bag lid while reaching inside, then close it after pulling out the package!
-        if (sc) {
-          const targetLid = this.ojolPhaseTimer > 0.28 ? -1.2 : 0;
-          sc.bagLid.rotation.x += (targetLid - sc.bagLid.rotation.x) * Math.min(1, dt * 10);
-        }
-        if (this.ojolPhaseTimer <= 0.35 && this.ojolPkgBox && !this.ojolPkgBox.visible) {
-          this.ojolPkgBox.visible = true;
-          oj.setCarrying(true);
-        }
-        if (this.ojolPhaseTimer <= 0) {
-          if (sc) sc.bagLid.rotation.x = 0;
-          this.ojolPhase = 'walk_gate';
-        }
-      } else if (this.ojolPhase === 'walk_gate' || this.ojolPhase === 'walk_spot') {
-        const pos = oj.group.position;
-        const tx = this.ojolPhase === 'walk_gate' ? -0.35 : -1.15;
-        const tz = this.ojolPhase === 'walk_gate' ? 6.72 : 4.35;
-        const dx = tx - pos.x;
-        const dz = tz - pos.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 0.26) {
-          if (this.ojolPhase === 'walk_gate') {
-            this.ojolPhase = 'walk_spot';
-          } else {
-            this.ojolPhase = 'waiting';
-            pos.set(-1.15, 0.02, 4.35);
-            oj.group.rotation.y = Math.PI * 0.92;
-            oj.setWalking(false);
-            oj.playGesture?.('wave', 1.15);
-          }
-        } else {
-          const step = Math.min(dist, dt * 2.35);
-          pos.x += (dx / dist) * step;
-          pos.z += (dz / dist) * step;
-          pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
-          oj.group.rotation.y = Math.atan2(dx, dz);
-          oj.setWalking(true);
-        }
-      }
-      oj.update(dt);
+    if (!this._ojolHost) {
+      const self = this;
+      this._ojolHost = {
+        get scene() { return self.scene; },
+        get trafficVehicles() { return self.trafficVehicles; },
+        get ojolRig() { return self.ojolRig; },
+        get ojolScooter() { return self.ojolScooter; },
+        get ojolPkgBox() { return self.ojolPkgBox; },
+        get ojolPhase() { return self.ojolPhase; },
+        set ojolPhase(v) { self.ojolPhase = v; },
+        get ojolPhaseTimer() { return self.ojolPhaseTimer; },
+        set ojolPhaseTimer(v) { self.ojolPhaseTimer = v; },
+        get departingOjol() { return self.departingOjol; },
+        set departingOjol(v) { self.departingOjol = v; },
+        get onOjolParked() { return self.onOjolParked; },
+      };
     }
-
-    // Animate departing Ojol courier: walk back out gate -> return to parked scooter -> remount -> ride away!
-    if (this.departingOjol) {
-      const doj = this.departingOjol;
-      const pos = doj.rig.group.position;
-      const sc = doj.scooter;
-      if (doj.stage === 0 || doj.stage === 1) {
-        const tx = doj.stage === 0 ? -0.35 : -2.35;
-        const tz = doj.stage === 0 ? 6.85 : 7.12;
-        const dx = tx - pos.x;
-        const dz = tz - pos.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 0.3) {
-          if (doj.stage === 0) {
-            doj.stage = 1;
-          } else if (sc) {
-            // Mount back onto the scooter!
-            doj.stage = 2;
-            const dir = doj.exitX >= sc.group.position.x ? 1 : -1;
-            const faceYaw = dir >= 0 ? Math.PI / 2 : -Math.PI / 2;
-            sc.group.rotation.y = faceYaw;
-            doj.rig.setWalking(false);
-            doj.rig.setSitting(true);
-            doj.rig.group.position.set(sc.group.position.x - dir * 0.14, 0.34, sc.group.position.z);
-            doj.rig.group.rotation.y = faceYaw;
-          } else {
-            removeAndDispose(this.scene, doj.rig.group);
-            this.departingOjol = null;
-          }
-        } else {
-          const step = Math.min(dist, dt * 2.3);
-          pos.x += (dx / dist) * step;
-          pos.z += (dz / dist) * step;
-          pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
-          doj.rig.group.rotation.y = Math.atan2(dx, dz);
-          doj.rig.setWalking(true);
-        }
-        doj.rig.update(dt);
-      } else if (doj.stage === 2 && sc) {
-        const dx = doj.exitX - sc.group.position.x;
-        const dist = Math.abs(dx);
-        if (dist < 0.5) {
-          removeAndDispose(this.scene, doj.rig.group);
-          removeAndDispose(this.scene, sc.group);
-          this.departingOjol = null;
-        } else {
-          const dir = dx >= 0 ? 1 : -1;
-          const baseYaw = dir >= 0 ? Math.PI / 2 : -Math.PI / 2;
-          let ojolBlocked = false;
-          for (const tv of this.trafficVehicles) {
-            if (!tv.group.visible || tv.dir !== dir) continue;
-            const ahead = dir === 1 ? tv.group.position.x - sc.group.position.x : sc.group.position.x - tv.group.position.x;
-            const gapAhead = ahead - (tv.halfLen + 1.15);
-            if (gapAhead > -0.6 && gapAhead < 3.0 && Math.abs(tv.laneZ - sc.group.position.z) < 1.35) {
-              ojolBlocked = true;
-              break;
-            }
-          }
-          const speed = ojolBlocked ? 0 : Math.min(dist, dt * 7.2);
-          if (speed > 0.001) {
-            const prevZ = sc.group.position.z;
-            sc.group.position.x += dir * speed;
-            // Smoothly merge from roadside curb (7.98) back into the asphalt road lane (8.45)!
-            sc.group.position.z += (8.45 - sc.group.position.z) * Math.min(1, dt * 2.2);
-            const rawHeading = Math.atan2(dir * speed, sc.group.position.z - prevZ);
-            const deltaYaw = Math.max(-0.26, Math.min(0.26, rawHeading - baseYaw));
-            sc.group.rotation.y += (baseYaw + deltaYaw - sc.group.rotation.y) * Math.min(1, dt * 8);
-            for (const w of sc.wheels) w.rotation.x += speed * 3.6;
-          } else {
-            sc.group.rotation.y += (baseYaw - sc.group.rotation.y) * Math.min(1, dt * 6);
-          }
-          doj.rig.group.position.set(sc.group.position.x - dir * 0.14, 0.34, sc.group.position.z);
-          doj.rig.group.rotation.y = sc.group.rotation.y;
-          doj.rig.setSitting(true);
-          doj.rig.update(dt);
-        }
-      }
-    }
-
+    updateOjolSystem(this._ojolHost, dt);
   }
 
   private updateNightGuest(dt: number) {
@@ -6974,6 +6535,9 @@ export class KosWorld {
   public dispose(): void {
     this.feedback.dispose(this.scene);
     disposeObject3D(this.scene);
+    this.boxGeoCache.dispose();
+    this.sharedBumpMap?.dispose();
+    this.sharedBumpMap = null;
     this.interactables.length = 0;
     this.colliders.length = 0;
     this.actorPositions.length = 0;

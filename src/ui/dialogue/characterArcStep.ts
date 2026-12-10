@@ -1,0 +1,155 @@
+import { sfx } from '../../audio';
+import { computeRoomRent, formatRp as formatRupiah } from '../../data/data';
+import { type applyRatingDelta, BILLING_CYCLE_DAYS, nextRentBillDay } from '../../data/economyConfig';
+import { CHARACTER_ARCS } from '../../story/arcs';
+import { ensureStoryProgress } from '../../story/story';
+import type { GameState, NamedArcId } from '../../types';
+import type { NpcDialogueUI } from './NpcDialogueUI';
+import type { QuaterniusCharOptions } from '../../world/QuaterniusCharacterLoader';
+
+export interface CharacterArcStepHost {
+  readonly state: GameState;
+  adjustReputation(delta: number): void;
+  adjustTenantSatisfaction(tenant: NonNullable<GameState['rooms'][number]['tenant']>, delta: number): void;
+  clampRating(delta: number, source?: Parameters<typeof applyRatingDelta>[2]): void;
+  logBankTx(
+    title: string,
+    amount: number,
+    category: 'sewa' | 'usaha' | 'belanja' | 'perbaikan' | 'lainnya'
+  ): void;
+  portraitForTenant(tenant: NonNullable<GameState['rooms'][number]['tenant']>): QuaterniusCharOptions;
+  portraitImageForTenant(tenant: NonNullable<GameState['rooms'][number]['tenant']>): string;
+  openRpgDialogue(cfg: Parameters<NpcDialogueUI['open']>[0]): void;
+  closeModal(): void;
+  syncAndSave(): void;
+  toast(msg: string, tone?: 'ok' | 'warn' | 'danger'): void;
+}
+
+/** Membuka dialog cabang cerita karakter anak kos (character arc step). */
+export function openCharacterArcStepDialog(
+  host: CharacterArcStepHost,
+  roomIndex: number,
+  arcId: NamedArcId,
+  stepIdx: number
+): void {
+  const room = host.state.rooms[roomIndex];
+  const t = room?.tenant;
+  if (!t) return;
+  const def = CHARACTER_ARCS[arcId];
+  const step = def?.steps[stepIdx];
+  if (!step) return;
+
+  const roomMonthlyRent =
+    t.agreedRent ||
+    computeRoomRent(room.furniture, room.wallPaint, host.state.upgrades.fasad_mewah, host.state.kosTheme);
+  const isSariContract6OptA = 'grantsFlag' in step.optionA && step.optionA.grantsFlag === 'sari_contract6';
+  const sariContractTotal = roomMonthlyRent * 6;
+
+  const applyChoice = (opt: typeof step.optionA | typeof step.optionB, isB: boolean) => {
+    const cost = host.state.testMode ? 0 : (opt.cost ?? 0);
+    if (cost > 0 && host.state.money < cost) {
+      sfx.playAlert();
+      host.toast(`Saldo belum cukup ${formatRupiah(cost)}!`, 'warn');
+      return;
+    }
+    if (cost > 0) {
+      host.state.money -= cost;
+      host.logBankTx(`Cerita ${def.name}: ${step.title}`, -cost, 'lainnya');
+    }
+    const isContract6 = !isB && 'grantsFlag' in opt && opt.grantsFlag === 'sari_contract6';
+    if (isContract6) {
+      host.state.money += sariContractTotal;
+      host.state.totalEarned += sariContractTotal;
+      host.logBankTx(`Kontrak 6 Bulan ${def.name} (6× ${formatRupiah(roomMonthlyRent)})`, sariContractTotal, 'sewa');
+      t.nextBillDay = Math.max(t.nextBillDay ?? host.state.day, host.state.day) + 6 * BILLING_CYCLE_DAYS;
+      t.rentStatus = 'paid';
+      // Kontrak baru melunasi tunggakan: reset hitungan nunggak + janji tempo, kalau tidak
+      // penghuni ini bisa langsung dipersilakan keluar saat telat berikutnya.
+      t.missedPayments = 0;
+      t.politePayDay = undefined;
+      t.politeEvictOnMiss = false;
+      t.partialRentPaid = 0;
+      t.contractBonusMonths = 6;
+    } else if (opt.moneyDelta) {
+      host.state.money += opt.moneyDelta;
+      if (opt.moneyDelta > 0) host.state.totalEarned += opt.moneyDelta;
+      host.logBankTx(`Cerita ${def.name}: ${step.title}`, opt.moneyDelta, 'lainnya');
+    }
+    host.clampRating(opt.ratingDelta, 'story');
+    host.adjustTenantSatisfaction(t, opt.satisfactionDelta);
+    host.adjustReputation(opt.reputationDelta);
+
+    const sp = ensureStoryProgress(host.state);
+    if ('grantsFlag' in opt && opt.grantsFlag) {
+      if (opt.grantsFlag === 'mbah_recipe') sp.mbahDarmiRecipeUnlocked = true;
+      if (opt.grantsFlag === 'ucok_courier') sp.ucokCourierActive = true;
+      if (opt.grantsFlag === 'ucok_curfew_ok' && !isB) sp.curfewAllowedForUcok = true;
+      if (opt.grantsFlag === 'sari_contract6' && !isB) t.contractBonusMonths = 6;
+      if (opt.grantsFlag === 'dimas_recommend') {
+        host.state.cariKosReviews = host.state.cariKosReviews || [];
+        host.state.cariKosReviews.unshift({
+          id: `rev_dimas_${host.state.day}`,
+          author: 'Dimas (Cum Laude)',
+          stars: 5,
+          tag: 'Alumni Kampus',
+          text: 'Juragannya sabar banget waktu saya skripsi! Kos nyaman, tenang, recommended banget buat mahasiswa!',
+          day: host.state.day,
+        });
+        host.state.cariKosReviews = host.state.cariKosReviews.slice(0, 12);
+      }
+    }
+    if (!isB && arcId === 'dimas' && stepIdx === 0) {
+      t.nextBillDay = (t.nextBillDay ?? nextRentBillDay(host.state.day)) + 3;
+    }
+    if (!isB && arcId === 'sari' && stepIdx === 1) {
+      t.agreedRent = (t.agreedRent || roomMonthlyRent) + 50_000;
+    }
+    if (isB && 'failsArc' in opt && opt.failsArc) {
+      t.storyArcFailed = true;
+      if (!sp.failedCharacterArcs?.includes(arcId)) sp.failedCharacterArcs?.push(arcId);
+    } else {
+      t.storyArcStep = stepIdx + 1;
+      if (t.storyArcStep >= 3) {
+        t.storyArcDone = true;
+        if (!sp.completedCharacterArcs?.includes(arcId)) sp.completedCharacterArcs?.push(arcId);
+      }
+    }
+    if (isB && 'causesMoveOut' in opt && opt.causesMoveOut) {
+      const spMove = ensureStoryProgress(host.state);
+      if (spMove.tenantRoster) delete spMove.tenantRoster[String(room.id)];
+      room.tenant = null;
+    }
+    sfx.playCash();
+    const outcomeMsg = isContract6
+      ? `Arc Sari SELESAI! Kontrak 6 bulan lunas +${formatRupiah(sariContractTotal)} & jatuh tempo maju +180 hari!`
+      : opt.outcomeText;
+    host.toast(outcomeMsg, isB && 'failsArc' in opt && opt.failsArc ? 'danger' : 'ok');
+    host.syncAndSave();
+    host.closeModal();
+  };
+
+  host.openRpgDialogue({
+    speakerName: def.name,
+    speakerRole: `Arc Pribadi (${step.step}/3) · ${def.roleLabel}`,
+    text: step.dialogIntro(room.id, host.state),
+    metaHtml: `<b>${step.title}</b>`,
+    portrait: host.portraitForTenant(t),
+    portraitImage: host.portraitImageForTenant(t),
+    choices: [
+      {
+        label: step.optionA.label,
+        sublabel: isSariContract6OptA
+          ? `+${formatRupiah(sariContractTotal)} (6× ${formatRupiah(roomMonthlyRent)}) · Jatuh tempo maju +180 hari · Rating +0,25★`
+          : step.optionA.sublabel,
+        tone: 'success',
+        onSelect: () => applyChoice(step.optionA, false),
+      },
+      {
+        label: step.optionB.label,
+        sublabel: step.optionB.sublabel,
+        tone: 'danger',
+        onSelect: () => applyChoice(step.optionB, true),
+      },
+    ],
+  });
+}
