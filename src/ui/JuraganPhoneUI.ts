@@ -16,6 +16,7 @@ import { renderBankTab } from './phone/bankTab.ts';
 import { renderHomeTab } from './phone/homeTab.ts';
 import { renderCalendarTab } from './phone/calendarTab.ts';
 import { renderRivalTab } from './phone/rivalTab.ts';
+import { handlePhoneScreenClick } from './phone/screenActions.ts';
 import { renderWhatsAppTab } from './phone/whatsAppTab.ts';
 import { renderShopTab } from './phone/shopTab.ts';
 import { makeUniqueNpcAvatar } from './npcAvatar.ts';
@@ -67,23 +68,25 @@ export interface PhoneCallbacks {
 
 export class JuraganPhoneUI {
   private overlay: HTMLElement;
-  private screenEl: HTMLElement;
-  private activeTab: PhoneAppTab = 'home';
-  private activeWaMsgId: string | null = null;
-  private selectedCalDate: number | null = null;
-  private shopCategory: ShopCategoryTab = 'furnitur';
-  private bankTab: 'ringkasan' | 'pinjaman' | 'mutasi' = 'ringkasan';
-  private rivalTab: 'rival' | 'cerita' | 'prestasi' = 'rival';
-  private renovasiFilter: 'all' | 'fasad' | 'ekspansi' | 'fasilitas' = 'all';
-  private shopRoomIdx = 0;
-  private showPhoneGuide = false;
-  private showShopGuide = false;
-  private showWaGuide = false;
-  private showInstallmentForm = false;
-  private phoneTheme: 'daylight' | 'glass' | 'superapp' = 'daylight';
   private deviceEl: HTMLElement | null = null;
-  private state: GameState | null = null;
-  private cb: PhoneCallbacks;
+  // State di bawah ini juga dibaca & diubah handler klik di `./phone/screenActions.ts`,
+  // jadi sengaja tidak `private` agar cocok dengan interface `PhoneScreenHost`.
+  screenEl: HTMLElement;
+  activeTab: PhoneAppTab = 'home';
+  activeWaMsgId: string | null = null;
+  selectedCalDate: number | null = null;
+  shopCategory: ShopCategoryTab = 'furnitur';
+  bankTab: 'ringkasan' | 'pinjaman' | 'mutasi' = 'ringkasan';
+  rivalTab: 'rival' | 'cerita' | 'prestasi' = 'rival';
+  renovasiFilter: 'all' | 'fasad' | 'ekspansi' | 'fasilitas' = 'all';
+  shopRoomIdx = 0;
+  showPhoneGuide = false;
+  showShopGuide = false;
+  showWaGuide = false;
+  showInstallmentForm = false;
+  phoneTheme: 'daylight' | 'glass' | 'superapp' = 'daylight';
+  state: GameState | null = null;
+  cb: PhoneCallbacks;
 
   constructor(cb: PhoneCallbacks) {
     this.cb = cb;
@@ -147,7 +150,7 @@ export class JuraganPhoneUI {
 
   private lastRenderedTab: PhoneAppTab | null = null;
 
-  private render() {
+  render() {
     const st = this.state;
     if (!st) return;
 
@@ -239,420 +242,16 @@ export class JuraganPhoneUI {
     }
   }
 
-  private rivalAchTab: 'active' | 'claimed' | 'all' = 'active';
+  rivalAchTab: 'active' | 'claimed' | 'all' = 'active';
 
 
   // Semua tombol di dalam layar HP ditangani di sini lewat satu listener
   // (event delegation di constructor), jadi render tidak perlu memasang
   // ulang listener tiap kali innerHTML diganti.
   private handleScreenClick(ev: MouseEvent): void {
-    const st = this.state;
-    const start = ev.target instanceof Element ? ev.target : (ev.target as Node | null)?.parentElement ?? null;
-    if (!st || !start) return;
-
-    const pick = (sel: string): HTMLElement | null => {
-      const el = start.closest<HTMLElement>(sel);
-      return el && this.screenEl.contains(el) ? el : null;
-    };
-    const click = () => sfx.playClick();
-    const goHome = () => {
-      this.activeTab = 'home';
-      this.activeWaMsgId = null;
-      this.render();
-    };
-
-    // ── Navigasi & panduan ──
-    if (pick('#phone-go-home')) {
-      click();
-      goHome();
-      return;
-    }
-    if (pick('#btn-dismiss-phone-guide')) {
-      click();
-      try {
-        localStorage.setItem('juragan_kos_phone_tour_v1', '1');
-      } catch {
-        // ignore
-      }
-      this.showPhoneGuide = false;
-      this.render();
-      return;
-    }
-    if (pick('#btn-open-phone-guide')) {
-      click();
-      this.showPhoneGuide = true;
-      this.render();
-      return;
-    }
-    if (pick('#btn-toggle-wa-guide')) {
-      click();
-      this.showWaGuide = !this.showWaGuide;
-      this.render();
-      return;
-    }
-    if (pick('#btn-dismiss-wa-guide')) {
-      click();
-      this.showWaGuide = false;
-      this.render();
-      return;
-    }
-    if (pick('#btn-toggle-shop-guide')) {
-      click();
-      this.showShopGuide = !this.showShopGuide;
-      this.render();
-      return;
-    }
-    if (pick('#btn-dismiss-shop-guide')) {
-      click();
-      this.showShopGuide = false;
-      this.render();
-      return;
-    }
-
-    // ── Layar utama ──
-    const themeBtn = pick('[data-phone-theme]');
-    if (themeBtn) {
-      const next = themeBtn.dataset.phoneTheme as 'daylight' | 'glass' | 'superapp';
-      if (next === this.phoneTheme) return;
-      click();
-      this.phoneTheme = next;
-      try {
-        localStorage.setItem('juragan_kos_phone_theme_v1', next);
-      } catch {
-        // ignore
-      }
-      this.render();
-      return;
-    }
-    const appBtn = pick('[data-app]');
-    if (appBtn) {
-      click();
-      const app = appBtn.dataset.app as PhoneAppTab;
-      this.activeTab = app;
-      this.activeWaMsgId = null;
-      if (app === 'wa') this.cb.onMarkWaRead();
-      this.render();
-      return;
-    }
-
-    // ── WhatsApp ──
-    const waAction = pick('[data-wa-action]');
-    if (waAction) {
-      const roomIdx = Number(waAction.dataset.waRoom ?? 0);
-      switch (waAction.dataset.waAction) {
-        case 'repair':
-          this.cb.onResolvePaidComplaint(roomIdx);
-          break;
-        case 'chase-rent':
-          this.cb.onSendRentReminder(roomIdx);
-          break;
-        case 'claim':
-          this.cb.onClaimWishReward(roomIdx);
-          break;
-        case 'shop': {
-          click();
-          const kind = waAction.dataset.waKind;
-          this.shopRoomIdx = roomIdx;
-          if (kind === 'paint') {
-            this.shopCategory = 'dekor_cat';
-          } else if (kind === 'ac') {
-            this.shopCategory = 'furnitur';
-          } else if (kind === 'wifi_pro') {
-            this.shopCategory = 'renovasi';
-            this.renovasiFilter = 'fasilitas';
-          }
-          this.activeTab = 'shop';
-          this.render();
-          requestAnimationFrame(() => {
-            const hl = this.screenEl.querySelector('.shop-requested');
-            if (hl) hl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          });
-          break;
-        }
-      }
-      return;
-    }
-    if (pick('#wa-back')) {
-      click();
-      this.activeWaMsgId = null;
-      this.render();
-      return;
-    }
-    if (pick('#wa-btn-notify-pkg')) {
-      click();
-      this.cb.onNotifyDoorPackage?.();
-      return;
-    }
-    const waItem = pick('[data-mid]');
-    if (waItem) {
-      click();
-      this.activeWaMsgId = waItem.dataset.mid || null;
-      this.render();
-      return;
-    }
-
-    // ── Kalender ──
-    const calDateBtn = pick('[data-cal-date]');
-    if (calDateBtn) {
-      click();
-      this.selectedCalDate = Number(calDateBtn.dataset.calDate);
-      this.render();
-      return;
-    }
-    const calRemindBtn = pick('[data-cal-remind]');
-    if (calRemindBtn) {
-      click();
-      this.cb.onSendRentReminder(Number(calRemindBtn.dataset.calRemind));
-      return;
-    }
-
-    // ── Tagihan ──
-    const remindBtn = pick('[data-remind]');
-    if (remindBtn) {
-      this.cb.onSendRentReminder(Number(remindBtn.dataset.remind));
-      return;
-    }
-
-    // ── Rival & Prestasi ──
-    const rivalTabBtn = pick('[data-rival-tab]');
-    if (rivalTabBtn) {
-      click();
-      this.rivalTab = rivalTabBtn.dataset.rivalTab as 'rival' | 'cerita' | 'prestasi';
-      this.render();
-      return;
-    }
-    const achTabBtn = pick('[data-ach-tab]');
-    if (achTabBtn) {
-      click();
-      this.rivalAchTab = achTabBtn.dataset.achTab as 'active' | 'claimed' | 'all';
-      this.render();
-      return;
-    }
-    const claimAchBtn = pick('[data-claim-ach]');
-    if (claimAchBtn) {
-      click();
-      this.cb.onClaimAchievement(claimAchBtn.dataset.claimAch!);
-      return;
-    }
-    if (pick('#phone-buy-melati')) {
-      click();
-      this.cb.onBuyKosMelati();
-      this.render();
-      return;
-    }
-    if (pick('#phone-claim-weekly')) {
-      click();
-      this.cb.onClaimWeeklyChallenge?.();
-      this.render();
-      return;
-    }
-    if (pick('#phone-pay-thr')) {
-      click();
-      this.cb.onPayLebaranThr?.();
-      this.render();
-      return;
-    }
-
-    // ── m-Banking ──
-    const bankTabBtn = pick('[data-bank-tab]');
-    if (bankTabBtn) {
-      click();
-      this.bankTab = bankTabBtn.dataset.bankTab as 'ringkasan' | 'pinjaman' | 'mutasi';
-      this.render();
-      return;
-    }
-    if (pick('[data-open-bank-loan]')) {
-      click();
-      this.activeTab = 'bank';
-      this.bankTab = 'pinjaman';
-      this.render();
-      return;
-    }
-    if (pick('#phone-toggle-promo')) {
-      click();
-      this.cb.onTogglePromo();
-      return;
-    }
-    if (pick('#phone-buy-supplies')) {
-      click();
-      this.cb.onBuySupplies(st.sideBusiness === 'laundry' ? 'laundry' : 'warung');
-      return;
-    }
-    if (pick('#phone-loan-kur')) {
-      click();
-      this.cb.onTakeLoan('kur');
-      return;
-    }
-    if (pick('#phone-loan-bank')) {
-      click();
-      this.cb.onTakeLoan('bank');
-      return;
-    }
-    if (pick('#phone-loan-shark')) {
-      click();
-      this.cb.onTakeLoan('rentenir');
-      return;
-    }
-    if (pick('#phone-toggle-loan-autodebit')) {
-      click();
-      this.cb.onToggleLoanAutoDebit?.();
-      this.render();
-      return;
-    }
-    if (pick('#phone-repay-full')) {
-      click();
-      this.showInstallmentForm = false;
-      this.cb.onRepayLoan();
-      return;
-    }
-    if (pick('#phone-toggle-installment')) {
-      click();
-      this.showInstallmentForm = !this.showInstallmentForm;
-      this.render();
-      return;
-    }
-    if (pick('#phone-repay-custom')) {
-      click();
-      const inputEl = this.screenEl.querySelector<HTMLInputElement>('#phone-installment-input');
-      this.cb.onRepayLoan(inputEl ? Number(inputEl.value) : 0);
-      return;
-    }
-    const quickChip = pick('.loan-quick-chip');
-    if (quickChip) {
-      click();
-      const inputEl = this.screenEl.querySelector<HTMLInputElement>('#phone-installment-input');
-      if (inputEl && quickChip.dataset.cicil) inputEl.value = quickChip.dataset.cicil;
-      return;
-    }
-    if (pick('#phone-emg-sell')) {
-      click();
-      this.cb.onEmergencySellFurniture();
-      return;
-    }
-    if (pick('#phone-emg-daily')) {
-      click();
-      this.cb.onEmergencyDailyRent();
-      return;
-    }
-    if (pick('#phone-emg-advance')) {
-      click();
-      this.cb.onEmergencyAdvanceRent();
-      return;
-    }
-
-    // ── Toko Online ──
-    const shopCatBtn = pick('[data-shop-cat]');
-    if (shopCatBtn) {
-      click();
-      this.shopCategory = shopCatBtn.dataset.shopCat as ShopCategoryTab;
-      this.render();
-      return;
-    }
-    const renovBtn = pick('[data-renov-filter]');
-    if (renovBtn) {
-      click();
-      this.renovasiFilter = renovBtn.dataset.renovFilter as 'all' | 'fasad' | 'ekspansi' | 'fasilitas';
-      this.render();
-      return;
-    }
-    const shopRoomBtn = pick('[data-shop-room]');
-    if (shopRoomBtn) {
-      click();
-      this.shopRoomIdx = Number(shopRoomBtn.dataset.shopRoom);
-      this.render();
-      return;
-    }
-    const paintBtn = pick('[data-shop-paint]');
-    if (paintBtn) {
-      this.cb.onBuyPaint(this.shopRoomIdx, paintBtn.dataset.shopPaint as WallPaintId);
-      return;
-    }
-    const stockBtn = pick('[data-shop-stock]');
-    if (stockBtn) {
-      this.cb.onInstallStock(this.shopRoomIdx, stockBtn.dataset.shopStock as FurnitureType);
-      return;
-    }
-    const buyBtn = pick('[data-shop-buy]');
-    if (buyBtn) {
-      this.cb.onBuyFurniture(this.shopRoomIdx, buyBtn.dataset.shopBuy as FurnitureType);
-      return;
-    }
-    const extPaintBtn = pick('[data-ext-paint]');
-    if (extPaintBtn) {
-      this.cb.onBuyExteriorPaint(
-        extPaintBtn.dataset.extPaint as 'default' | 'putih' | 'sage' | 'terakota' | 'biru' | 'krem_cerah'
-      );
-      return;
-    }
-    const upgBtn = pick('[data-shop-upg]');
-    if (upgBtn) {
-      this.cb.onBuyUpgrade(upgBtn.dataset.shopUpg as GlobalUpgradeType);
-      return;
-    }
-    if (pick('#phone-shop-side-biz')) {
-      click();
-      this.cb.onOpenSideBusiness();
-      return;
-    }
-    if (pick('#phone-adopt-cat')) {
-      this.cb.onAdoptPetCat();
-      return;
-    }
-    if (pick('#phone-adopt-dog')) {
-      this.cb.onAdoptPetDog();
-      return;
-    }
-    if (pick('#phone-hire-staff')) {
-      this.cb.onHireStaff();
-      return;
-    }
-    if (pick('#phone-hire-laundry-staff')) {
-      this.cb.onHireLaundryStaff();
-      return;
-    }
-    const salaryBtn = pick('[data-staff-salary]');
-    if (salaryBtn) {
-      click();
-      this.cb.onNegotiateStaffSalary?.(
-        salaryBtn.dataset.staffSalary as StaffId,
-        Number(salaryBtn.dataset.staffOffer ?? 0)
-      );
-      this.render();
-      return;
-    }
-    const payArrearsBtn = pick('[data-pay-staff-arrears]');
-    if (payArrearsBtn) {
-      click();
-      this.cb.onPayStaffArrears?.();
-      this.render();
-      return;
-    }
-    const buyPlantBtn = pick('[data-buy-plant]');
-    if (buyPlantBtn) {
-      this.cb.onBuyPlant(buyPlantBtn.dataset.buyPlant as 'bonsai' | 'maple');
-      return;
-    }
-    const placePlantBtn = pick('[data-place-plant]');
-    if (placePlantBtn) {
-      this.cb.onPlacePlant(placePlantBtn.dataset.placePlant as 'bonsai' | 'maple');
-      return;
-    }
-    if (pick('#phone-remove-nearest-plant')) {
-      this.cb.onRemoveNearestPlant();
-      return;
-    }
-    const kosThemeBtn = pick('[data-kos-theme]');
-    if (kosThemeBtn) {
-      this.cb.onBuyKosTheme?.(kosThemeBtn.dataset.kosTheme as KosThemeId);
-      this.render();
-      return;
-    }
-    const yardDecorBtn = pick('[data-yard-decor]');
-    if (yardDecorBtn) {
-      this.cb.onBuyYardDecor?.(yardDecorBtn.dataset.yardDecor as YardDecorId);
-      this.render();
-    }
+    handlePhoneScreenClick(ev, this);
   }
+
 }
 
 export function roomFurnishSummary(room: RoomState): number {
