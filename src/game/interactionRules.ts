@@ -2,6 +2,7 @@
 // Murni: semua masukan datang dari parameter, tanpa DOM/THREE.
 
 import type { GameState, InteractableInfo } from '../types';
+import { WALK_AREA } from '../world/walkArea.ts';
 
 export interface InteractionProbe {
   player: { x: number; y: number; z: number };
@@ -42,8 +43,12 @@ export function isInteractionSkipped(
   if (info.kind === 'banner_kos' && (!bannerUnlocked || state.bannerInstalled || !hasEmptyRoom)) return true;
 
   if (info.kind === 'garden_bench') {
-    const rightYardMaxX = state.upgrades.lahan_baru ? 20.6 : 7.45;
-    if (p.z > 5.55 || p.x < -7.55 || p.x > rightYardMaxX) return true;
+    // Batas halaman diambil dari walkArea (satu sumber) supaya area yang bisa didatangi
+    // pemain sama dengan area yang interaksinya hidup.
+    const rightYardMaxX = state.upgrades.lahan_baru
+      ? WALK_AREA.yardMaxXWithBlockB
+      : WALK_AREA.yardMaxXWithoutBlockB;
+    if (p.z > 5.55 || p.x < WALK_AREA.yardMinX || p.x > rightYardMaxX) return true;
   }
 
   if (info.kind === 'adjacent_lot_sale' && Boolean(state.upgrades.lahan_baru)) return true;

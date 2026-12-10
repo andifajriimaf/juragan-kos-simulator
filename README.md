@@ -104,11 +104,8 @@ src/audio.ts           # suara prosedural (Web Audio)
 src/selftest.ts        # tampilan hasil cek logika inti (?selftest=1) — cek-nya di src/game/selfChecks.ts
 tests/                 # unit test node:test (npm test)
 CREDITS.md             # sumber & lisensi aset 3D
-docs/REVIEW.md         # catatan review kode: status temuan, prioritas, saran refactor
 LICENSE                # lisensi kode (MIT)
 ```
-
-Catatan review kode terbaru (status temuan, prioritas, dan saran refactor) ada di [docs/REVIEW.md](docs/REVIEW.md).
 
 ## Lisensi
 
