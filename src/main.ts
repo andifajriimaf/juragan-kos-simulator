@@ -154,6 +154,7 @@ import { sendRentReminderWaAction } from './ui/interactions/rentReminderWa';
 import { handleLaundryMachineInteractAction } from './ui/interactions/laundryMachineInteract';
 import { refreshTenantActivitiesTick } from './game/tenantActivityRefresh';
 import { openFurnitureRepairModalDialog } from './ui/modals/furnitureRepairModal';
+import { openDramaMediationDialog } from './ui/dialogue/dramaMediation';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
 import { openSettingsModal, type SettingsModalHost } from './ui/modals/settingsModal';
@@ -1477,83 +1478,20 @@ class JuraganKosGame {
   }
 
   private openDramaMediation(room: RoomState) {
-    const drama = this.state.activeDrama;
-    if (!drama || drama.resolved) return;
-    const isPositive = drama.kind === 'masak_bareng';
-    this.openModal(
-      `Mediasi Drama: ${drama.title}`,
-      `
-        <div class="dialog-bubble" style="margin-bottom:12px;">
-          <b>${drama.title}</b><br/>${drama.desc}
-        </div>
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          <button id="btn-drama-a" class="btn-primary" style="text-align:left;padding:10px 12px;">
-            <b>${isPositive ? 'Ikut Nimbrung & Sumbang Telur/Kopi (-Rp 15.000)' : 'Damaikan dengan Bijak & Buat Jadwal Adil'}</b><br/>
-            <span style="font-size:11.5px;opacity:0.9;">${isPositive ? 'Semua anak kos makin akrab (+12% kepuasan, +0,12★)' : 'Win-win solution (+8% kepuasan semua, +0,08★)'}</span>
-          </button>
-          <button id="btn-drama-b" class="btn-secondary" style="text-align:left;padding:10px 12px;">
-            <b>${isPositive ? 'Izinkan Pakai Halaman (Gratis)' : 'Tegur Tegas Sesuai Tata Tertib Kos'}</b><br/>
-            <span style="font-size:11.5px;opacity:0.85;">${isPositive ? 'Tetap ramah tanpa keluar biaya (+5% kepuasan, +0,05★)' : 'Kos jadi tertib (+0,06★, kepuasan pelaku -5%)'}</span>
-          </button>
-        </div>
-      `
+    openDramaMediationDialog(
+      {
+        state: this.state,
+        openModal: (title, body) => this.openModal(title, body),
+        closeModal: () => this.closeModal(),
+        logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+        clampRating: (delta, source) => this.clampRating(delta, source),
+        addCariKosReview: (author, stars, text, tag) => this.addCariKosReview(author, stars, text, tag),
+        recordWeeklyProgress: (kind, delta) => this.recordWeeklyProgress(kind, delta),
+        syncAndSave: () => this.syncAndSave(),
+        toast: (msg, tone) => this.toast(msg, tone),
+      },
+      room
     );
-
-    const resolve = (choice: 'a' | 'b') => {
-      if (choice === 'a' && isPositive) {
-        if (this.state.money < 15_000) {
-          sfx.playAlert();
-          this.toast('Saldo kurang Rp 15.000 untuk ikut patungan.', 'danger');
-          return;
-        }
-        this.state.money -= 15_000;
-        this.logBankTx('Patungan Masak Bareng Anak Kos', -15_000, 'lainnya');
-        this.state.rooms.forEach((r) => {
-          if (r.tenant) r.tenant.satisfaction = Math.min(100, (r.tenant.satisfaction ?? 80) + 12);
-        });
-        this.clampRating(0.12);
-        this.addCariKosReview(
-          drama.tenantA,
-          5,
-          `Juragan ikut patungan masak bareng di halaman, serasa keluarga sendiri!`,
-          'Suasana Akrab'
-        );
-      } else if (choice === 'a') {
-        this.state.rooms.forEach((r) => {
-          if (r.tenant) r.tenant.satisfaction = Math.min(100, (r.tenant.satisfaction ?? 80) + 8);
-        });
-        this.clampRating(0.08);
-        this.addCariKosReview(
-          drama.tenantB,
-          5,
-          `Kemarin sempat ada drama ${drama.title.toLowerCase()}, tapi Juragan nengahin dengan adil.`,
-          'Juragan Bijak'
-        );
-      } else if (isPositive) {
-        this.state.rooms.forEach((r) => {
-          if (r.tenant) r.tenant.satisfaction = Math.min(100, (r.tenant.satisfaction ?? 80) + 5);
-        });
-        this.clampRating(0.05);
-      } else {
-        if (room.tenant) room.tenant.satisfaction = Math.max(20, (room.tenant.satisfaction ?? 80) - 5);
-        this.clampRating(0.06);
-        this.addCariKosReview(
-          drama.tenantB,
-          4,
-          `Kosnya tertib banget, Juragan langsung tegas kalau ada yang bikin ribut.`,
-          'Tertib'
-        );
-      }
-      drama.resolved = true;
-      this.recordWeeklyProgress('resolve_drama', 1);
-      sfx.playCash();
-      this.closeModal();
-      this.toast(`Drama "${drama.title}" berhasil diselesaikan!`);
-      this.syncAndSave();
-    };
-
-    document.getElementById('btn-drama-a')?.addEventListener('click', () => resolve('a'));
-    document.getElementById('btn-drama-b')?.addEventListener('click', () => resolve('b'));
   }
 
   private buyOrEquipKosTheme(themeId: KosThemeId) {

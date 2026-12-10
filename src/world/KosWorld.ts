@@ -81,6 +81,7 @@ import { updateStaffSystem, type StaffSystemHost } from './staffSystem';
 import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from './prospectiveFlowSystem';
 import { buildRoomVipExtrasGroup } from './roomVipExtrasBuilder';
 import { buildLaundryBasketMesh } from './laundryBasketMesh';
+import { syncPlayerCarryPropsVisuals } from './playerCarryVisuals';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -3940,165 +3941,32 @@ export class KosWorld {
   }
 
   private syncPlayerCarryProps(state: GameState) {
-    // 1. Player held laundry basket
-    if (!this.playerLaundryBasket) {
-      const holder = new THREE.Group();
-      holder.position.set(0, 0.86, 0.34);
-      const dirty = this.createLaundryBasketMesh(false);
-      const clean = this.createLaundryBasketMesh(true);
-      holder.add(dirty);
-      holder.add(clean);
-      holder.visible = false;
-      this.playerRoot.add(holder);
-      this.playerLaundryBasket = holder;
-      this.playerBasketDirtyGroup = dirty;
-      this.playerBasketCleanGroup = clean;
-    }
-    const held = state.laundry?.held ?? null;
-    const carryingPkg = Boolean(state.ojolOrder?.active && state.ojolOrder.pickedUp && !state.ojolOrder.placedAtDoor);
-    const carryingKresek = Boolean(state.buDewiOrder && state.buDewiOrder.pickedUp && !state.buDewiOrder.placedAtDoor);
-    if (!this.playerCarryPkgGroup) {
-      const pg = new THREE.Group();
-      pg.position.set(0, 0.84, 0.32);
-      const box = new THREE.Mesh(
-        new THREE.BoxGeometry(0.32, 0.22, 0.26),
-        this.mat(0xd99b52, 0.82)
-      );
-      pg.add(box);
-      const tape = new THREE.Mesh(
-        new THREE.BoxGeometry(0.33, 0.035, 0.06),
-        this.mat(0x92400e, 0.7)
-      );
-      tape.position.y = 0.095;
-      pg.add(tape);
-      const label = new THREE.Mesh(
-        new THREE.BoxGeometry(0.12, 0.01, 0.09),
-        this.mat(0xf8fafc, 0.5)
-      );
-      label.position.set(0.06, 0.112, 0.05);
-      pg.add(label);
-      pg.visible = false;
-      this.playerRoot.add(pg);
-      this.playerCarryPkgGroup = pg;
-    }
-    this.playerCarryPkgGroup.visible = carryingPkg && !held;
-    if (this.playerCarryPkgGroup.visible) {
-      // Rain: right hand holds umbrella, left hand holds package slightly on the left; Dry: both hands center!
-      const isRainCarry = state.weather === 'rain' && this.playerRoot.position.z > -3.15;
-      this.playerCarryPkgGroup.position.set(isRainCarry ? 0.16 : 0, 0.84, 0.32);
-    }
-
-    const buildKresekMesh = () => {
-      const kg = new THREE.Group();
-      const bagMat = new THREE.MeshStandardMaterial({
-        color: 0xef4444,
-        roughness: 0.42,
-        metalness: 0.05,
-        transparent: true,
-        opacity: 0.92,
-      });
-      const knotMat = this.mat(0xdc2626, 0.45);
-      const boxMat = this.mat(0xf8fafc, 0.72);
-      // Lower bulging plastic bag body
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.145, 0.24, 10), bagMat);
-      body.position.y = 0.12;
-      body.scale.set(1.08, 1.0, 0.78);
-      kg.add(body);
-      // Subtle white styrofoam meal box silhouette visible inside
-      const styro = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.14), boxMat);
-      styro.position.y = 0.08;
-      kg.add(styro);
-      // Tied plastic bag neck & handles on top
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.075, 0.06, 8), knotMat);
-      neck.position.y = 0.255;
-      kg.add(neck);
-      const handleL = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.011, 6, 10, Math.PI), bagMat);
-      handleL.position.set(-0.025, 0.29, 0);
-      handleL.rotation.z = 0.25;
-      kg.add(handleL);
-      const handleR = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.011, 6, 10, Math.PI), bagMat);
-      handleR.position.set(0.025, 0.29, 0);
-      handleR.rotation.z = -0.25;
-      kg.add(handleR);
-      return kg;
-    };
-
-    if (!this.playerCarryKresekGroup) {
-      const kg = buildKresekMesh();
-      kg.position.set(0.24, 0.66, 0.28);
-      kg.visible = false;
-      this.playerRoot.add(kg);
-      this.playerCarryKresekGroup = kg;
-    }
-    this.playerCarryKresekGroup.visible = carryingKresek && !held && !carryingPkg;
-    if (this.playerCarryKresekGroup.visible) {
-      // Rain: right hand (-X) holds umbrella, left hand (+X) holds kresek bag cleanly!
-      const isRainKresek = state.weather === 'rain' && this.playerRoot.position.z > -3.15;
-      this.playerCarryKresekGroup.position.set(isRainKresek ? 0.24 : 0.0, 0.68, 0.30);
-    }
-
-    if (!this.doorDroppedKresekGroup) {
-      const dkg = buildKresekMesh();
-      dkg.visible = false;
-      this.scene.add(dkg);
-      this.doorDroppedKresekGroup = dkg;
-    }
-    const showDoorKresek = Boolean(state.buDewiOrder && state.buDewiOrder.placedAtDoor);
-    if (showDoorKresek && state.buDewiOrder) {
-      const targetRv = this.rooms[state.buDewiOrder.roomIndex];
-      if (targetRv) {
-        this.doorDroppedKresekGroup.position.set(targetRv.centerX - 0.56, targetRv.baseY + 0.16, -3.12);
-        this.doorDroppedKresekGroup.visible = true;
-      } else {
-        this.doorDroppedKresekGroup.visible = false;
-      }
-    } else {
-      this.doorDroppedKresekGroup.visible = false;
-    }
-
-    if (!this.doorDroppedPkgGroup) {
-      const dg = new THREE.Group();
-      const box = new THREE.Mesh(
-        new THREE.BoxGeometry(0.34, 0.24, 0.28),
-        this.mat(0xd99b52, 0.82)
-      );
-      box.position.y = 0.12;
-      dg.add(box);
-      const tape = new THREE.Mesh(
-        new THREE.BoxGeometry(0.35, 0.035, 0.065),
-        this.mat(0x92400e, 0.7)
-      );
-      tape.position.y = 0.225;
-      dg.add(tape);
-      const label = new THREE.Mesh(
-        new THREE.BoxGeometry(0.13, 0.01, 0.09),
-        this.mat(0xf8fafc, 0.5)
-      );
-      label.position.set(0.06, 0.242, 0.05);
-      dg.add(label);
-      dg.visible = false;
-      this.scene.add(dg);
-      this.doorDroppedPkgGroup = dg;
-    }
-    const showDoorPkg = Boolean(state.ojolOrder?.active && state.ojolOrder.placedAtDoor);
-    if (showDoorPkg) {
-      const targetRv = this.rooms[state.ojolOrder.roomIndex];
-      if (targetRv) {
-        this.doorDroppedPkgGroup.position.set(targetRv.centerX + 0.56, targetRv.baseY + 0.16, -3.12);
-        this.doorDroppedPkgGroup.visible = true;
-      } else {
-        this.doorDroppedPkgGroup.visible = false;
-      }
-    } else {
-      this.doorDroppedPkgGroup.visible = false;
-    }
-
-    this.playerLaundryBasket.visible = Boolean(held);
-    this.playerRig?.setCarrying(Boolean(held) || carryingPkg || carryingKresek);
-    if (held && this.playerBasketDirtyGroup && this.playerBasketCleanGroup) {
-      this.playerBasketDirtyGroup.visible = !held.clean;
-      this.playerBasketCleanGroup.visible = held.clean;
-    }
+    const self = this;
+    syncPlayerCarryPropsVisuals(
+      {
+        get scene() { return self.scene; },
+        get playerRoot() { return self.playerRoot; },
+        get playerRig() { return self.playerRig; },
+        get rooms() { return self.rooms; },
+        get playerLaundryBasket() { return self.playerLaundryBasket; },
+        set playerLaundryBasket(v) { self.playerLaundryBasket = v; },
+        get playerBasketDirtyGroup() { return self.playerBasketDirtyGroup; },
+        set playerBasketDirtyGroup(v) { self.playerBasketDirtyGroup = v; },
+        get playerBasketCleanGroup() { return self.playerBasketCleanGroup; },
+        set playerBasketCleanGroup(v) { self.playerBasketCleanGroup = v; },
+        get playerCarryPkgGroup() { return self.playerCarryPkgGroup; },
+        set playerCarryPkgGroup(v) { self.playerCarryPkgGroup = v; },
+        get playerCarryKresekGroup() { return self.playerCarryKresekGroup; },
+        set playerCarryKresekGroup(v) { self.playerCarryKresekGroup = v; },
+        get doorDroppedKresekGroup() { return self.doorDroppedKresekGroup; },
+        set doorDroppedKresekGroup(v) { self.doorDroppedKresekGroup = v; },
+        get doorDroppedPkgGroup() { return self.doorDroppedPkgGroup; },
+        set doorDroppedPkgGroup(v) { self.doorDroppedPkgGroup = v; },
+        mat: (color, roughness, map) => self.mat(color, roughness, map),
+        createLaundryBasketMesh: (clean, count) => self.createLaundryBasketMesh(clean, count),
+      },
+      state
+    );
   }
 
   private syncLaundryMachinesVisual(state: GameState, laundry: NonNullable<GameState['laundry']>, held: NonNullable<GameState['laundry']>['held']) {
