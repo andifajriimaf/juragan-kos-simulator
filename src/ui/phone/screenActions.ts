@@ -114,6 +114,10 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
   const appBtn = pick('[data-app]');
   if (appBtn) {
     click();
+    if (appBtn.dataset.app === 'rooms') {
+      host.cb.onOpenRooms?.();
+      return;
+    }
     const app = appBtn.dataset.app as PhoneAppTab;
     host.activeTab = app;
     host.activeWaMsgId = null;

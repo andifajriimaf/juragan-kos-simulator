@@ -42,6 +42,7 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
               <li><b>Tagihan:</b> Cek siapa yang jatuh tempo sewa &amp; kirim pengingat WA.</li>
               <li><b>m-Banking:</b> Cek saldo, riwayat kas, &amp; cicil/lunasi pinjaman.</li>
               <li><b>Toko Online:</b> Beli kasur, AC, cat, kamar mandi, Peliharaan (Kucing / Anjing Pug), Staf Kang Ujang, &amp; renovasi besar.</li>
+              <li><b>Kamar Kos:</b> Cek status semua kamar, penyewa, harga sewa, &amp; kondisi fasilitas.</li>
               <li><b>Rival &amp; Prestasi:</b> Saingi Juragan Somad &amp; klaim bonus uang prestasi!</li>
             </ul>
             <button type="button" class="phone-guide-btn" id="btn-dismiss-phone-guide">Paham, Mulai Pakai HP!</button>
@@ -54,6 +55,7 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
   const svgBill = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M8 5.5h20a1.5 1.5 0 0 1 1.5 1.5v23.5l-3.8-2.4-3.8 2.4-3.9-2.4-3.9 2.4-3.8-2.4-3.8 2.4V7A1.5 1.5 0 0 1 8 5.5Z" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M12 12.5h12M12 17.5h8M12 22.5h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="24.5" cy="18.5" r="4.2" fill="#fde047" stroke="#fff" stroke-width="1.4"/></svg>`;
   const svgBank = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M18 5.5 5.5 12v2.5h25V12L18 5.5Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M9.5 15v10.5M15 15v10.5M21 15v10.5M26.5 15v10.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><rect x="5.5" y="26.5" width="25" height="3.5" rx="1.5" fill="#fff"/></svg>`;
   const svgShop = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M8.5 13h19l-1.6 16.5a2.2 2.2 0 0 1-2.2 2H12.3a2.2 2.2 0 0 1-2.2-2L8.5 13Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M13 13v-2.2a5 5 0 0 1 10 0V13" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/><path d="M14.5 19.5h7M18 16v7" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+  const svgRooms = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M6 16.5 18 7l12 9.5v12.5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V16.5Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M14.5 31v-8.5h7V31" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
   const svgRival = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M12 7h12v7a6 6 0 0 1-12 0V7Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M12 10H8.5a3 3 0 0 0 3.5 5M24 10h3.5a3 3 0 0 1-3.5 5M18 20v5.5M13 28.5h10" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/></svg>`;
 
   const heroHtml =
@@ -131,6 +133,11 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
               <span class="phone-app-feature-title">Rival &amp; Misi</span>
               <span class="phone-app-feature-sub">Saingi Somad &amp; Klaim Bonus</span>
             </button>
+            <button class="phone-app-feature app-rooms" data-app="rooms">
+              <span class="phone-app-feature-ico" aria-hidden="true">${svgRooms}</span>
+              <span class="phone-app-feature-title">Kamar Kos</span>
+              <span class="phone-app-feature-sub">${occCount}/${totalRooms} Kamar Terisi</span>
+            </button>
           </div>
         `
       : `
@@ -156,6 +163,10 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
             <button class="phone-app-icon" data-app="shop">
               <span class="phone-app-glyph app-shop" aria-hidden="true">${svgShop}</span>
               <span class="phone-app-label">Toko Online</span>
+            </button>
+            <button class="phone-app-icon" data-app="rooms">
+              <span class="phone-app-glyph app-rooms" aria-hidden="true">${svgRooms}</span>
+              <span class="phone-app-label">Kamar Kos</span>
             </button>
             <button class="phone-app-icon" data-app="rival">
               <span class="phone-app-glyph app-rival" aria-hidden="true">${svgRival}</span>

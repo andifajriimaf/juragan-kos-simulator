@@ -810,6 +810,10 @@ class JuraganKosGame {
       onPayLebaranThr: () => {
         this.payLebaranThr();
       },
+      onOpenRooms: () => {
+        this.phone.close();
+        this.openRoomsModal();
+      },
       onClose: () => {
         this.modalOpen = false;
         if (this.started) this.controls.setEnabled(true);
@@ -2065,11 +2069,18 @@ class JuraganKosGame {
       this.toast(mode === 'isometric' ? 'Kamera: Diorama Isometrik' : 'Kamera: Third-Person Dekat');
     });
 
-    document.getElementById('btn-rooms')!.addEventListener('click', () => {
-      if (this.pakRtIntroLocked) return;
-      sfx.playClick();
-      this.openRoomsModal();
-    });
+    const elTouchSprint = document.getElementById('touch-sprint-btn');
+    if (elTouchSprint) {
+      elTouchSprint.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+      elTouchSprint.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.pakRtIntroLocked) return;
+        sfx.playClick();
+        const active = this.controls.toggleSprintLock();
+        elTouchSprint.classList.toggle('active', active);
+        elTouchSprint.textContent = active ? '🏃 Lari: ON' : '🏃 Lari';
+      });
+    }
 
     document.getElementById('btn-sleep')!.addEventListener('click', () => {
       if (this.pakRtIntroLocked) return;
@@ -7516,8 +7527,16 @@ class JuraganKosGame {
     }
     const elJoyBase = document.getElementById('joystick-base');
     const elJoyKnob = document.getElementById('joystick-knob');
+    const elSprintBtn = document.getElementById('touch-sprint-btn');
     if (elJoyBase) elJoyBase.classList.toggle('sprinting', isSprintingNow);
     if (elJoyKnob) elJoyKnob.classList.toggle('sprinting', isSprintingNow);
+    if (elSprintBtn) {
+      const locked = this.controls.sprintLocked;
+      if (elSprintBtn.classList.contains('active') !== locked) {
+        elSprintBtn.classList.toggle('active', locked);
+        elSprintBtn.textContent = locked ? '🏃 Lari: ON' : '🏃 Lari';
+      }
+    }
     const onTitleScreen = !this.started && !this.elStartOverlay.classList.contains('hidden');
     const savedTime = this.state.timeOfDay;
     const savedWeather = this.state.weather;

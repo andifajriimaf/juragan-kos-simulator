@@ -63,6 +63,7 @@ export interface PhoneCallbacks {
   onBuyYardDecor?: (decorId: YardDecorId) => void;
   onClaimWeeklyChallenge?: () => void;
   onPayLebaranThr?: () => void;
+  onOpenRooms?: () => void;
   onClose: () => void;
 }
 
