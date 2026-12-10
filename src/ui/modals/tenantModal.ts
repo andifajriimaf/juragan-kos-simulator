@@ -10,7 +10,7 @@ import { ensureStoryProgress } from '../../story/story.ts';
 import { CHARACTER_ARCS } from '../../story/arcs.ts';
 import { TRAIT_LABELS } from '../../story/traits.ts';
 import { TENANT_SIDE_STORIES } from '../../story/sideStories.ts';
-import { sfx } from '../../audio.ts';
+import { sfx } from '../../audio/index.ts';
 import type { DialogueChoice, DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
 
 /** Kategori mutasi m-Banking (sama dengan `logBankTx` di main). */
