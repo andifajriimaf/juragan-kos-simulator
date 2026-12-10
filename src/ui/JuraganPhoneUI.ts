@@ -876,7 +876,9 @@ export class JuraganPhoneUI {
             }</div>
             <div class="wa-action-sub">${
               isLate
-                ? `Kalau nunggak sampai hari ke-${lateLimit}, ${escHtml(room.tenant.name)} dipersilakan keluar — deposit jadi pengaman. Tagih sekarang via WA.`
+                ? typeof room.tenant.politePayDay === 'number'
+                  ? `Sudah janji bayar Hari ${room.tenant.politePayDay}. Kalau tidak ditepati, ${escHtml(room.tenant.name)} langsung dipersilakan keluar (batas nunggak ${lateLimit} hari).`
+                  : `Kalau nunggak sampai hari ke-${lateLimit}, ${escHtml(room.tenant.name)} dipersilakan keluar — deposit jadi pengaman. Tagih sekarang via WA.`
                 : `Kirim penagihan lewat WA agar ${escHtml(room.tenant.name)} langsung transfer ke m-Banking.`
             }</div>
             <button data-wa-action="chase-rent" data-wa-room="${latest.roomIndex}" class="phone-btn-primary">${
@@ -1244,12 +1246,16 @@ export class JuraganPhoneUI {
               : reminderDisabled
                 ? 'bill-remind-btn sent'
                 : 'bill-remind-btn';
+        const promiseNote =
+          t.rentStatus === 'late' && typeof t.politePayDay === 'number'
+            ? ` · <b style="color:#b45309;">janji bayar H.${t.politePayDay}</b>`
+            : '';
         return `
           <div class="bill-card ${t.rentStatus}">
             <div class="bill-card-top">
               <div class="bill-room-col">
                 <div class="bill-room">Kamar ${r.id} · ${escHtml(t.name)}</div>
-                <div class="bill-meta">${itemCount} barang · <b>${formatRp(rent)}</b>/10 hari</div>
+                <div class="bill-meta">${itemCount} barang · <b>${formatRp(rent)}</b>/10 hari${promiseNote}</div>
               </div>
               ${statusBadge}
             </div>
