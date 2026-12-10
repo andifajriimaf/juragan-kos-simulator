@@ -100,7 +100,7 @@ src/world/             # modul murni 3D: lighting, occlusion, disposeObject, ten
 src/story/             # bab cerita, misi, side-story, dilemma, ending
 src/data/              # data game (data.ts) & semua angka balancing (economyConfig.ts)
 src/ui/                # phone/ (HP Juragan), modals/, dialogue/ (dialog RPG, cinematic), settings/, help/ (konten bantuan, HUD tour), pembuat karakter, tampilan ?selftest=1
-src/audio.ts           # suara prosedural (Web Audio)
+src/audio/             # suara prosedural (Web Audio): core, bgm, ambience, effects
 tests/                 # unit test node:test (npm test)
 CREDITS.md             # sumber & lisensi aset 3D
 LICENSE                # lisensi kode (MIT)

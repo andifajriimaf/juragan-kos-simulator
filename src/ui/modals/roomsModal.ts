@@ -7,7 +7,7 @@ import { computeRoomRent, formatRp as formatRupiah, FURNITURE_CATALOG, getWallPa
 import { ALL_FURNITURE_TYPES } from '../../game/core/furniture.ts';
 import { clampCustomRentDelta, computeEffectiveRoomRent } from '../../game/economy/roomRent.ts';
 import { getRatingTierInfo } from '../../data/economyConfig.ts';
-import { sfx } from '../../audio.ts';
+import { sfx } from '../../audio/index.ts';
 
 /** Bagian `JuraganKosGame` yang dipakai modal status kamar. */
 export interface RoomsModalHost {
