@@ -144,6 +144,14 @@ import {
   performFutureLotInteraction,
   type LotAndBannerHost,
 } from './ui/interactions/lotAndBanner';
+import { performTrashInteraction, performYardChoreInteraction, type YardTrashHost } from './ui/interactions/yardTrash';
+import { performDispenserInteraction, type KioskHost } from './ui/interactions/kiosk';
+import {
+  performFurnitureSlotInteraction,
+  performLampInteraction,
+  performWifiInteraction,
+  type RoomFacilitiesHost,
+} from './ui/interactions/roomFacilities';
 import { openHelpModal } from './ui/modals/helpModal';
 import { openAdoptPetModal } from './ui/modals/petAdoptModal';
 import { openStoryChaptersModal } from './ui/modals/storyChaptersModal';
@@ -3040,6 +3048,64 @@ class JuraganKosGame {
     };
   }
 
+  /** Bagian kelas yang dipakai interaksi sampah & tugas halaman. */
+  private yardTrashHost(): YardTrashHost {
+    return {
+      currentState: () => this.state,
+      ensureDailyChores: () => this.ensureDailyChores(),
+      toast: (msg, variant) => this.toast(msg, variant),
+      clampRating: (delta, source) => this.clampRating(delta, source),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      syncAndSave: () => this.syncAndSave(),
+      scaleRewardByLevel: (baseRp) => this.scaleRewardByLevel(baseRp),
+      recordDailyActivity: () => this.recordDailyActivity(),
+      adjustTenantSatisfaction: (t, delta) => this.adjustTenantSatisfaction(t, delta),
+      openQuickRepairMinigame: (title, desc, onDone) => this.openQuickRepairMinigame(title, desc, onDone),
+      playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
+      setPlayerHandProp: (kind, duration) => this.world.setPlayerHandProp(kind, duration),
+      spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
+    };
+  }
+
+  /** Bagian kelas yang dipakai interaksi Kios Teras (galon & token). */
+  private kioskHost(): KioskHost {
+    return {
+      currentState: () => this.state,
+      ensureDailyChores: () => this.ensureDailyChores(),
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      toast: (msg, variant) => this.toast(msg, variant),
+      clampRating: (delta, source) => this.clampRating(delta, source),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      syncAndSave: () => this.syncAndSave(),
+      spendEnergy: (amount) => this.spendEnergy(amount),
+      recordDailyActivity: () => this.recordDailyActivity(),
+      adjustTenantSatisfaction: (t, delta) => this.adjustTenantSatisfaction(t, delta),
+      openQuickRepairMinigame: (title, desc, onDone) => this.openQuickRepairMinigame(title, desc, onDone),
+      playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
+      spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
+    };
+  }
+
+  /** Bagian kelas yang dipakai interaksi WiFi, saklar lampu, & furnitur kamar. */
+  private roomFacilitiesHost(): RoomFacilitiesHost {
+    return {
+      currentState: () => this.state,
+      toast: (msg, variant) => this.toast(msg, variant),
+      clampRating: (delta, source) => this.clampRating(delta, source),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      syncAndSave: () => this.syncAndSave(),
+      closeModal: () => this.closeModal(),
+      requestTenantRoomPermission: (roomIdx, what, onAllow) => this.requestTenantRoomPermission(roomIdx, what, onAllow),
+      openRpgDialogue: (cfg) => this.openRpgDialogue(cfg),
+      openQuickRepairMinigame: (title, desc, onDone) => this.openQuickRepairMinigame(title, desc, onDone),
+      scheduleFirstProspectiveAfterLamp: () => this.scheduleFirstProspectiveAfterLamp(),
+      playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
+      spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
+      spawnRoomFeedback: (roomIdx, kind) => this.world.spawnRoomFeedback(roomIdx, kind),
+    };
+  }
+
   private performInteraction(target: InteractableInfo) {
     switch (target.kind) {
       case 'bath_door': {
@@ -3051,19 +3117,7 @@ class JuraganKosGame {
         break;
       }
       case 'trash': {
-        const spot = this.state.trashSpots.find((t) => t.id === target.trashId);
-        if (spot && spot.active) {
-          spot.active = false;
-          this.state.money += 15_000;
-          this.state.totalEarned += 15_000;
-          this.clampRating(0.08);
-          sfx.playSweep();
-          this.world.playPlayerGesture('repair', 0.95);
-          this.world.setPlayerHandProp('broom', 1.6);
-          this.world.spawnPlayerFeedback('dust');
-          this.toast('Sampah bersih! Dapat bonus kebersihan +Rp 15.000');
-          this.syncAndSave();
-        }
+        performTrashInteraction(this.yardTrashHost(), target.trashId);
         break;
       }
       case 'future_lot_sale': {
@@ -3079,444 +3133,23 @@ class JuraganKosGame {
         break;
       }
       case 'yard_chore': {
-        const chores = this.ensureDailyChores();
-        const isMorning = this.state.timeOfDay < 14;
-        const activeYardTrash = this.state.trashSpots.filter((s) => s.active);
-        const routineDone = isMorning ? chores.sweptMorning : chores.wateredAfternoon;
-        if (routineDone && activeYardTrash.length === 0) {
-          sfx.playClick();
-          this.toast(
-            isMorning
-              ? 'Halaman pagi sudah disapu bersih! Nanti sore (≥14.00) bisa siram tanaman.'
-              : 'Tanaman & teras sore sudah rapi! Besok pagi bisa sapu halaman lagi.'
-          );
-          break;
-        }
-        if (routineDone && activeYardTrash.length > 0) {
-          const trashPay = activeYardTrash.length * 15_000;
-          this.openQuickRepairMinigame(
-            `🧹 Sapu ${activeYardTrash.length} Sampah Halaman & Teras`,
-            `Ketuk 3× untuk menyapu bersih ${activeYardTrash.length} tumpukan sampah di halaman & depan kamar (+${formatRupiah(trashPay)})!`,
-            () => {
-              let cleared = 0;
-              for (const s of this.state.trashSpots) {
-                if (s.active) {
-                  s.active = false;
-                  cleared++;
-                }
-              }
-              if (cleared > 0) {
-                const pay = cleared * 15_000;
-                this.state.money += pay;
-                this.state.totalEarned += pay;
-                this.logBankTx(`Sapu ${cleared} Sampah Halaman`, pay, 'lainnya');
-                this.clampRating(0.05 * cleared, 'cleanliness');
-                sfx.playSweep();
-                this.world.playPlayerGesture('repair', 1.0);
-                this.world.setPlayerHandProp('broom', 1.8);
-                this.world.spawnPlayerFeedback('sparkle');
-                this.toast(`Semua ${cleared} sampah halaman disapu bersih! +${formatRupiah(pay)}.`);
-                this.syncAndSave();
-              }
-            }
-          );
-          break;
-        }
-        const chorePay = this.scaleRewardByLevel(2_500);
-        const coinPay = this.scaleRewardByLevel(2_500);
-        this.openQuickRepairMinigame(
-          isMorning ? '🧹 Sapu Halaman Pagi' : '🌿 Siram Tanaman & Rapikan Teras',
-          isMorning
-            ? `Ketuk 3× untuk menyapu daun, debu & sampah di halaman pagi (+${formatRupiah(chorePay)} & +0,08★ Rating)!`
-            : `Ketuk 3× untuk menyiram tanaman, merapikan teras & bersihkan sampah halaman (+${formatRupiah(chorePay)} & +0,08★ Rating)!`,
-          () => {
-            if (isMorning) chores.sweptMorning = true;
-            else chores.wateredAfternoon = true;
-            let clearedYard = 0;
-            for (const s of this.state.trashSpots) {
-              if (s.active) {
-                s.active = false;
-                clearedYard++;
-              }
-            }
-            const luckyCoin = isMorning && Math.random() < 0.3;
-            const trashBonus = clearedYard * 15_000;
-            const reward = chorePay + (luckyCoin ? coinPay : 0) + trashBonus;
-            this.state.money += reward;
-            this.state.totalEarned += reward;
-            this.logBankTx(
-              luckyCoin
-                ? 'Kebersihan Pagi + Rezeki Koin Halaman'
-                : isMorning
-                  ? 'Bonus Kebersihan Pagi'
-                  : 'Bonus Perawatan Teras Sore',
-              reward,
-              'lainnya'
-            );
-            this.clampRating(0.08 + clearedYard * 0.04, 'cleanliness');
-            if (luckyCoin) {
-              this.toast(`Rezeki pagi! Ketemu uang koin di halaman (+${formatRupiah(coinPay)} ekstra)!`);
-            }
-            this.recordDailyActivity();
-            for (const r of this.state.rooms) {
-              if (r.tenant) this.adjustTenantSatisfaction(r.tenant, 3);
-            }
-            sfx.playSweep();
-            this.world.playPlayerGesture('repair', 1.0);
-            this.world.setPlayerHandProp(isMorning ? 'broom' : 'watering', 1.8);
-            this.world.spawnPlayerFeedback('sparkle');
-            const trashNote = clearedYard > 0 ? ` (${clearedYard} sampah halaman ikut bersih!)` : '';
-            this.toast(
-              isMorning
-                ? `Halaman kinclong!${trashNote} +${formatRupiah(reward)}, +0,08★ Rating & semua penghuni makin betah!`
-                : `Tanaman segar & teras rapi!${trashNote} +${formatRupiah(reward)}, +0,08★ Rating & kepuasan penghuni naik!`
-            );
-            this.syncAndSave();
-          }
-        );
+        performYardChoreInteraction(this.yardTrashHost());
         break;
       }
       case 'dispenser_galon': {
-        const chores = this.ensureDailyChores();
-        const galonSold = chores.galonSoldCount ?? 0;
-        const tokenSold = chores.tokenSoldCount ?? 0;
-        const galonStock = this.state.galonStock ?? (this.state.galonStock = 2);
-        const tokenQuota = this.state.tokenQuota ?? (this.state.tokenQuota = 2);
-        const occupiedCount = this.state.rooms.filter((r) => Boolean(r.tenant)).length;
-        const galonPay = Math.min(30_000, occupiedCount * 5_000);
-        const canRefillCommunal = !chores.galonRefilled && occupiedCount > 0 && (galonStock > 0 || Boolean(this.state.testMode));
-        const galonSellPrice = 22_000; // Harga realistis galon Rp 22rb (modal Rp 14rb -> untung Rp 8rb/galon)
-        const galonRestockCost = this.state.testMode ? 0 : 70_000; // 5 galon @ Rp 14rb
-        const tokenSellPrice = 25_000; // Token PLN 20rb + admin Rp 5rb -> untung bersih Rp 5rb/transaksi
-        const tokenRestockCost = this.state.testMode ? 0 : 100_000; // 5 kuota token 20rb @ Rp 20rb
-        this.openModal(
-          '💧 Kios Teras: Galon & Token Listrik',
-          `
-          <p class="modal-desc">Kulakan stok <b>Galon</b> &amp; <b>Kuota Agen Token PLN</b> dulu, lalu layani anak kos &amp; warga untuk pemasukan harian!</p>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;padding:8px 10px;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;font-size:12px;">
-            <div>🧊 Stok Galon: <b>${galonStock} galon</b></div>
-            <div>⚡ Kuota Token: <b>${tokenQuota} transaksi</b></div>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
-            <button id="btn-kios-refill" class="btn-primary" ${canRefillCommunal ? '' : 'disabled style="opacity:0.55;"'}>
-              ${
-                chores.galonRefilled
-                  ? '✓ Galon Bersama Hari Ini Sudah Penuh'
-                  : occupiedCount === 0
-                    ? '💧 Isi Galon Bersama (Menunggu ada penghuni kos)'
-                    : galonStock <= 0 && !this.state.testMode
-                      ? '💧 Isi Galon Bersama (Butuh 1 stok galon — Kulakan dulu)'
-                      : `💧 Isi Ulang Galon Bersama (${occupiedCount} penghuni · +${formatRupiah(galonPay)} · −1 stok · +0,06★)`
-              }
-            </button>
-            <div style="display:flex;gap:6px;">
-              <button id="btn-kios-buy-galon" class="btn-primary" style="flex:1;background:#0f766e;font-size:12px;">
-                🛒 Kulakan +5 Galon (${galonRestockCost === 0 ? 'GRATIS' : formatRupiah(galonRestockCost)})
-              </button>
-              <button id="btn-kios-buy-token" class="btn-primary" style="flex:1;background:#7c3aed;font-size:12px;">
-                🛒 Isi +5 Kuota Token (${tokenRestockCost === 0 ? 'GRATIS' : formatRupiah(tokenRestockCost)})
-              </button>
-            </div>
-            <button id="btn-kios-galon" class="btn-primary" style="background:linear-gradient(135deg,#0284c7,#0369a1);${galonSold >= 4 || galonStock <= 0 ? 'opacity:0.55;' : ''}" ${galonSold >= 4 || galonStock <= 0 ? 'disabled' : ''}>
-              ${
-                galonSold >= 4
-                  ? '✓ Pembeli Galon Hari Ini Selesai (4/4)'
-                  : galonStock <= 0
-                    ? '🧊 Stok Galon Habis — Kulakan Dulu!'
-                    : `🧊 Jual 1 Galon (${galonSold}/4 · Terima ${formatRupiah(galonSellPrice)} · −1 stok · −8⚡)`
-              }
-            </button>
-            <button id="btn-kios-token" class="btn-primary" style="background:linear-gradient(135deg,#d97706,#b45309);${tokenSold >= 4 || tokenQuota <= 0 ? 'opacity:0.55;' : ''}" ${tokenSold >= 4 || tokenQuota <= 0 ? 'disabled' : ''}>
-              ${
-                tokenSold >= 4
-                  ? '✓ Pembeli Token PLN Hari Ini Selesai (4/4)'
-                  : tokenQuota <= 0
-                    ? '⚡ Kuota Token Habis — Isi Saldo Agen Dulu!'
-                    : `⚡ Jual 1 Token PLN (${tokenSold}/4 · Terima ${formatRupiah(tokenSellPrice)} · −1 kuota · −6⚡)`
-              }
-            </button>
-          </div>
-          `
-        );
-        document.getElementById('btn-kios-buy-galon')?.addEventListener('click', () => {
-          if (this.state.money < galonRestockCost) {
-            sfx.playAlert();
-            this.toast(`Saldo belum cukup ${formatRupiah(galonRestockCost)} untuk kulakan galon!`, 'warn');
-            return;
-          }
-          this.state.money -= galonRestockCost;
-          this.state.galonStock = (this.state.galonStock ?? 0) + 5;
-          if (galonRestockCost > 0) this.logBankTx('Kulakan 5 Galon Air Minum (Kios Teras)', -galonRestockCost, 'belanja');
-          sfx.playCash();
-          this.toast(`Stok +5 galon masuk! Total stok sekarang: ${this.state.galonStock} galon.`);
-          this.syncAndSave();
-          this.performInteraction(target);
-        });
-        document.getElementById('btn-kios-buy-token')?.addEventListener('click', () => {
-          if (this.state.money < tokenRestockCost) {
-            sfx.playAlert();
-            this.toast(`Saldo belum cukup ${formatRupiah(tokenRestockCost)} untuk isi kuota token!`, 'warn');
-            return;
-          }
-          this.state.money -= tokenRestockCost;
-          this.state.tokenQuota = (this.state.tokenQuota ?? 0) + 5;
-          if (tokenRestockCost > 0) this.logBankTx('Isi Saldo Agen 5 Kuota Token PLN', -tokenRestockCost, 'belanja');
-          sfx.playCash();
-          this.toast(`Kuota +5 token PLN aktif! Total kuota sekarang: ${this.state.tokenQuota} transaksi.`);
-          this.syncAndSave();
-          this.performInteraction(target);
-        });
-        document.getElementById('btn-kios-refill')?.addEventListener('click', () => {
-          if (!canRefillCommunal) return;
-          this.closeModal();
-          this.openQuickRepairMinigame(
-            '💧 Isi Ulang Galon Bersama',
-            `Ketuk saat jarum di zona hijau untuk ganti galon bersama (+${formatRupiah(galonPay)} & +0,06★ Rating)!`,
-            () => {
-              chores.galonRefilled = true;
-              if (!this.state.testMode) {
-                this.state.galonStock = Math.max(0, (this.state.galonStock ?? 0) - 1);
-              }
-              this.state.money += galonPay;
-              this.state.totalEarned += galonPay;
-              this.logBankTx('Iuran Galon Air Minum Bersama', galonPay, 'lainnya');
-              this.clampRating(0.06, 'satisfaction');
-              this.recordDailyActivity();
-              for (const r of this.state.rooms) {
-                if (r.tenant) this.adjustTenantSatisfaction(r.tenant, 4);
-              }
-              sfx.playCash();
-              this.world.playPlayerGesture('celebrate', 0.9);
-              this.world.spawnPlayerFeedback('cash');
-              this.toast(`Galon terpasang! Terima iuran +${formatRupiah(galonPay)} & +0,06★ Rating.`);
-              this.syncAndSave();
-            }
-          );
-        });
-        document.getElementById('btn-kios-galon')?.addEventListener('click', () => {
-          if ((this.state.galonStock ?? 0) <= 0) {
-            sfx.playAlert();
-            this.toast('Stok galon habis! Kulakan dulu di tombol hijau ya.', 'warn');
-            return;
-          }
-          if ((this.state.energy ?? 100) < 8) {
-            sfx.playAlert();
-            this.toast('Energi kurang untuk angkat galon! Ngopi dulu atau istirahat ya.', 'warn');
-            return;
-          }
-          this.spendEnergy(8);
-          this.state.galonStock = Math.max(0, (this.state.galonStock ?? 0) - 1);
-          chores.galonSoldCount = galonSold + 1;
-          this.state.money += galonSellPrice;
-          this.state.totalEarned += galonSellPrice;
-          this.logBankTx(`Jual Galon Teras (${chores.galonSoldCount}/4)`, galonSellPrice, 'lainnya');
-          this.recordDailyActivity();
-          sfx.playCash();
-          this.world.playPlayerGesture('celebrate', 0.8);
-          this.world.spawnPlayerFeedback('cash');
-          this.toast(`Laris! Jual 1 galon (+${formatRupiah(galonSellPrice)}, sisa stok ${this.state.galonStock}).`);
-          this.syncAndSave();
-          this.closeModal();
-        });
-        document.getElementById('btn-kios-token')?.addEventListener('click', () => {
-          if ((this.state.tokenQuota ?? 0) <= 0) {
-            sfx.playAlert();
-            this.toast('Kuota token PLN habis! Isi saldo agen dulu ya.', 'warn');
-            return;
-          }
-          if ((this.state.energy ?? 100) < 6) {
-            sfx.playAlert();
-            this.toast('Energi kurang untuk layani token! Ngopi dulu atau istirahat ya.', 'warn');
-            return;
-          }
-          this.spendEnergy(6);
-          this.state.tokenQuota = Math.max(0, (this.state.tokenQuota ?? 0) - 1);
-          chores.tokenSoldCount = tokenSold + 1;
-          this.state.money += tokenSellPrice;
-          this.state.totalEarned += tokenSellPrice;
-          this.logBankTx(`Jual Token Listrik PLN (${chores.tokenSoldCount}/4)`, tokenSellPrice, 'lainnya');
-          this.recordDailyActivity();
-          sfx.playCash();
-          this.world.playPlayerGesture('nod', 0.8);
-          this.world.spawnPlayerFeedback('cash');
-          this.toast(`Token PLN terjual (+${formatRupiah(tokenSellPrice)}, sisa kuota ${this.state.tokenQuota}).`);
-          this.syncAndSave();
-          this.closeModal();
-        });
+        performDispenserInteraction(this.kioskHost(), target);
         break;
       }
       case 'wifi': {
-        if (this.state.wifiBroken) {
-          this.openQuickRepairMinigame(
-            'Restart Router WiFi',
-            'Ketuk saat jarum di zona hijau untuk merestart router agar internet kos lancar lagi (+0,15★ Rating)!',
-            () => {
-              this.state.wifiBroken = false;
-              this.clampRating(0.15);
-              sfx.playRepair();
-              this.world.playPlayerGesture('repair', 1.15);
-              this.world.spawnPlayerFeedback('sparkle');
-              this.toast('Router WiFi lancar lagi! Rating +0,15★ & penghuni kembali tenang.');
-              this.syncAndSave();
-            }
-          );
-        } else {
-          sfx.playClick();
-          this.toast('WiFi lancar jaya! Sinyal hijau semua.');
-        }
+        performWifiInteraction(this.roomFacilitiesHost());
         break;
       }
       case 'lamp': {
-        const room = this.state.rooms[target.roomIndex!];
-        const lampComplaint =
-          room.tenant?.complaint &&
-          !room.tenant.complaint.resolved &&
-          room.tenant.complaint.kind === 'mati_lampu'
-            ? room.tenant.complaint
-            : null;
-        const isBroken = Boolean(room.lampBroken || lampComplaint);
-        const roomLampOn = room.lampOn !== false;
-        const bathLampOn = room.bathLampOn !== false;
-        const fanOn = room.fanOn !== false;
-        const choices: DialogueChoice[] = [];
-
-        if (isBroken) {
-          const cost = lampComplaint?.repairCost ?? 25_000;
-          choices.push({
-            label: `Perbaiki & Ganti Bohlam Kamar ${room.id} (-${formatRupiah(cost)})`,
-            sublabel: 'Lampu kamar rusak/mati — ganti bohlam baru biar terang lagi',
-            tone: 'primary',
-            onSelect: () => {
-              if (this.state.money < cost) {
-                sfx.playAlert();
-                this.toast(`Uang kurang! Butuh ${formatRupiah(cost)} buat beli bohlam.`, 'danger');
-                return;
-              }
-              this.openQuickRepairMinigame(
-                `Pasang Bohlam Kamar ${room.id}`,
-                `Pasang bohlam baru (biaya −${formatRupiah(cost)}) supaya kamar terang & nyaman lagi (+0,15★ Rating)!`,
-                () => {
-                  this.state.money -= cost;
-                  room.lampBroken = false;
-                  room.lampOn = true;
-                  if (lampComplaint) {
-                    lampComplaint.resolved = true;
-                  }
-                  ensureStoryProgress(this.state).complaintsResolvedCount += 1;
-                  this.logBankTx(`Ganti Bohlam Kamar ${room.id}`, -cost, 'perbaikan');
-                  this.clampRating(0.15);
-                  sfx.playRepair();
-                  this.world.playPlayerGesture('repair', 1.1);
-                  this.world.spawnRoomFeedback(target.roomIndex!, 'sparkle');
-                  this.toast(`Bohlam Kamar ${room.id} menyala terang (−${formatRupiah(cost)}, +0,15★ Rating)!`);
-                  this.syncAndSave();
-                  this.scheduleFirstProspectiveAfterLamp();
-                }
-              );
-            },
-          });
-        } else {
-          choices.push({
-            label: roomLampOn ? `Matikan Lampu Kamar ${room.id}` : `Nyalakan Lampu Kamar ${room.id}`,
-            sublabel: roomLampOn ? 'Saat ini: MENYALA' : 'Saat ini: MATI',
-            tone: roomLampOn ? 'default' : 'primary',
-            onSelect: () => {
-              this.closeModal();
-              this.requestTenantRoomPermission(
-                target.roomIndex!,
-                roomLampOn ? 'mematikan lampu kamar' : 'menyalakan lampu kamar',
-                () => {
-                  room.lampOn = !roomLampOn;
-                  sfx.playSwitch(room.lampOn);
-                  this.toast(room.lampOn ? `Lampu Kamar ${room.id} dinyalakan.` : `Lampu Kamar ${room.id} dimatikan.`);
-                  this.syncAndSave();
-                }
-              );
-            },
-          });
-        }
-
-        if (!isBroken && room.furniture.kipas) {
-          choices.push({
-            label: fanOn ? `Matikan Kipas Angin Kamar ${room.id}` : `Nyalakan Kipas Angin Kamar ${room.id}`,
-            sublabel: fanOn ? 'Saat ini: BERPUTAR' : 'Saat ini: MATI',
-            tone: fanOn ? 'default' : 'primary',
-            onSelect: () => {
-              this.closeModal();
-              room.fanOn = !fanOn;
-              sfx.playSwitch(room.fanOn);
-              this.toast(room.fanOn ? `Kipas Angin Kamar ${room.id} dinyalakan.` : `Kipas Angin Kamar ${room.id} dimatikan.`);
-              this.syncAndSave();
-            },
-          });
-        }
-
-        if (!isBroken) {
-          choices.push({
-            label: bathLampOn ? `Matikan Lampu Kamar Mandi ${room.id}` : `Nyalakan Lampu Kamar Mandi ${room.id}`,
-            sublabel: bathLampOn ? 'Saat ini: MENYALA' : 'Saat ini: MATI',
-            tone: bathLampOn ? 'default' : 'primary',
-            onSelect: () => {
-              this.closeModal();
-              this.requestTenantRoomPermission(
-                target.roomIndex!,
-                bathLampOn ? 'mematikan lampu kamar mandi' : 'menyalakan lampu kamar mandi',
-                () => {
-                  room.bathLampOn = !bathLampOn;
-                  sfx.playSwitch(room.bathLampOn);
-                  this.toast(
-                    room.bathLampOn
-                      ? `Lampu Kamar Mandi ${room.id} dinyalakan.`
-                      : `Lampu Kamar Mandi ${room.id} dimatikan.`
-                  );
-                  this.syncAndSave();
-                }
-              );
-            },
-          });
-        }
-
-        choices.push({
-          label: 'Tutup',
-          onSelect: () => {
-            sfx.playClick();
-            this.closeModal();
-          },
-        });
-
-        sfx.playClick();
-        this.openRpgDialogue({
-          speakerName: `Saklar Lampu Kamar ${room.id}`,
-          speakerRole: 'Saklar Ganda · Kamar & Kamar Mandi',
-          portrait: {
-            gender: this.state.player.gender,
-            outfitStyle: this.state.player.outfitStyle,
-            skinColor: this.state.player.skinColor,
-            hairColor: this.state.player.hairColor,
-            shirtColor: this.state.player.shirtColor,
-            pantsColor: this.state.player.pantsColor,
-          },
-          text: isBroken
-            ? `Bohlam & aliran lampu Kamar ${room.id} sedang rusak/mati. Perbaiki & ganti bohlamnya dulu sebelum saklar bisa dipakai:`
-            : `Pilih lampu yang ingin dinyalakan atau dimatikan di Kamar ${room.id}:`,
-          choices,
-        });
+        performLampInteraction(this.roomFacilitiesHost(), target.roomIndex!);
         break;
       }
       case 'furniture_slot': {
-        const room = this.state.rooms[target.roomIndex!];
-        const ft = target.slotType!;
-        if (room && this.state.inventory[ft] > 0 && !room.furniture[ft]) {
-          this.state.inventory[ft] -= 1;
-          room.furniture[ft] = true;
-          const item = FURNITURE_CATALOG.find((c) => c.id === ft)!;
-          this.clampRating(item.ratingBonus);
-          sfx.playPlace();
-          this.world.playPlayerGesture('repair', 0.9);
-          this.world.spawnRoomFeedback(target.roomIndex!, 'sparkle');
-          this.toast(`${item.name} dipasang di Kamar ${room.id}! Sewa naik jadi ${formatRupiah(computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme))}/10 hari.`);
-          this.syncAndSave();
-        }
+        performFurnitureSlotInteraction(this.roomFacilitiesHost(), target.roomIndex!, target.slotType!);
         break;
       }
       case 'prospective': {
