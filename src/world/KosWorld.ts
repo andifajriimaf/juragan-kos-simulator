@@ -8827,117 +8827,9 @@ export class KosWorld {
     if (!this.playerRig?.isSitting) {
       this.resolvePlayerActorCollisions(playerPos);
     }
-    // Smoothly glide luxury elevator cabin between Floor 1 & Floor 2 + slide doors open when Juragan or tenants use it
-    if (this.elevatorCabinGroup && this.elevatorGroup.visible) {
-      const diffY = this.elevatorTargetY - this.elevatorCabinGroup.position.y;
-      if (Math.abs(diffY) > 0.005) {
-        this.elevatorCabinGroup.position.y += diffY * Math.min(1, dt * 6.5);
-      } else {
-        this.elevatorCabinGroup.position.y = this.elevatorTargetY;
-      }
-      if (this.elevatorDoorHoldTimer > 0) {
-        this.elevatorDoorHoldTimer = Math.max(0, this.elevatorDoorHoldTimer - dt);
-      }
-      const cabinY = this.elevatorCabinGroup.position.y;
-      const cabinMoving = Math.abs(this.elevatorTargetY - cabinY) > 0.14;
-      for (const ed of this.elevatorDoors) {
-        const cabinAtFloor = !cabinMoving && Math.abs(cabinY - ed.baseY) < 0.16;
-        let wantOpen = false;
-        if (cabinAtFloor) {
-          if (this.elevatorDoorHoldTimer > 0 && Math.abs(this.elevatorTargetY - ed.baseY) < 0.2) {
-            wantOpen = true;
-          } else if (
-            Math.abs(playerPos.x - 7.25) < 1.35 &&
-            playerPos.z < -2.35 &&
-            playerPos.z > -4.35 &&
-            Math.abs(playerPos.y - ed.baseY) < 0.8
-          ) {
-            wantOpen = true;
-          } else {
-            for (const rv of this.rooms) {
-              const tPos = rv.tenantRig?.group.position;
-              if (
-                tPos &&
-                rv.tenantRig?.group.parent === this.scene &&
-                Math.abs(tPos.x - 7.25) < 1.25 &&
-                tPos.z < -2.2 &&
-                tPos.z > -4.55 &&
-                Math.abs(tPos.y - ed.baseY) < 0.65
-              ) {
-                wantOpen = true;
-                break;
-              }
-            }
-          }
-        }
-        const targetOpen = wantOpen ? 1 : 0;
-        ed.open += (targetOpen - ed.open) * Math.min(1, dt * 5.5);
-        ed.doorL.position.x = -0.36 - ed.open * 0.44;
-        ed.doorR.position.x = 0.36 + ed.open * 0.44;
-      }
-    }
-    // Animate temporary 3D hand prop (broom, watering can, coffee mug)
-    if (this.playerHandPropGroup && this.playerHandPropTimer > 0) {
-      this.playerHandPropTimer -= dt;
-      if (this.playerHandPropKind === 'broom') {
-        this.playerHandPropGroup.rotation.set(0, Math.sin(elapsed * 10) * 0.22, Math.sin(elapsed * 10) * 0.14);
-      } else if (this.playerHandPropKind === 'watering') {
-        this.playerHandPropGroup.rotation.x = 0.25 + Math.sin(elapsed * 8) * 0.18;
-      } else {
-        this.playerHandPropGroup.rotation.set(0, 0, Math.sin(elapsed * 6) * 0.08);
-      }
-      if (this.playerHandPropTimer <= 0) {
-        this.playerHandPropGroup.visible = false;
-        this.playerHandPropKind = null;
-      }
-    }
-
-    this.animFrameCounter = (this.animFrameCounter + 1) & 3;
-    this.animFrameParity = this.animFrameCounter & 1;
-    this.interactRingView.update(elapsed);
-    // Update bobbing 3D Quest Waypoint Marker (throttle target scan to 4Hz, keep 60fps smooth bobbing!)
-    if (this.questMarker) {
-      this.questTargetTimer -= dt;
-      if (this.questTargetTimer <= 0) {
-        this.questTargetTimer = 0.25;
-        let target: { x: number; y: number; z: number } | null = null;
-        const activeTrash = state.trashSpots.find((t) => t.active);
-        const brokenRoomIdx = state.rooms.findIndex((r) => r.lampBroken);
-        const claimedChaps = state.story?.claimedChapters ?? [];
-        const isEarlyTutorial = !claimedChaps.includes(1);
-        const bannerUnlocked = state.tenantsServed > 0 || state.rooms.some((r) => r.tenant !== null);
-        const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant);
-
-        if (state.ojolOrder?.active && state.ojolOrder.pickedUp && !state.ojolOrder.placedAtDoor) {
-          const rv = this.rooms[state.ojolOrder.roomIndex];
-          if (rv) target = { x: rv.centerX, y: rv.baseY + 2.55, z: -3.15 };
-        } else if (state.buDewiOrder && state.buDewiOrder.pickedUp && !state.buDewiOrder.placedAtDoor) {
-          const rv = this.rooms[state.buDewiOrder.roomIndex];
-          if (rv) target = { x: rv.centerX, y: rv.baseY + 2.55, z: -3.15 };
-        } else if (isEarlyTutorial && activeTrash) {
-          target = { x: activeTrash.x, y: 1.25, z: activeTrash.z };
-        } else if (isEarlyTutorial && brokenRoomIdx >= 0 && this.rooms[brokenRoomIdx]) {
-          const rv = this.rooms[brokenRoomIdx];
-          target = { x: rv.centerX + 0.72, y: rv.baseY + 2.35, z: -3.2 };
-        } else if (isEarlyTutorial && state.prospectiveTenant) {
-          target = { x: 1.45, y: 2.45, z: 3.85 };
-        } else if (!claimedChaps.includes(2) && bannerUnlocked && !state.bannerInstalled && hasEmptyRoomForBanner) {
-          target = { x: -3.6, y: 2.05, z: 5.75 };
-        }
-        this.cachedQuestTarget = target;
-      }
-      if (this.cachedQuestTarget) {
-        this.questMarker.visible = true;
-        this.questMarker.position.set(
-          this.cachedQuestTarget.x,
-          this.cachedQuestTarget.y + Math.sin(elapsed * 4.2) * 0.16,
-          this.cachedQuestTarget.z
-        );
-        this.questMarker.rotation.y = elapsed * 2.2;
-      } else {
-        this.questMarker.visible = false;
-      }
-    }
+    this.updateElevator(dt, playerPos);
+    this.updatePlayerHandProp(dt, elapsed);
+    this.updateQuestMarker(dt, elapsed, state);
     // The Sims-style deterministic cutaway: consistently hide roofs & upper floor above the player's current room/veranda
     // (for BOTH Blok A & Blok B, Floor 1 & Floor 2, rooms & bathrooms) so rotating the camera NEVER flickers!
     const inBuilding = playerPos.z < -2.35;
@@ -11103,5 +10995,120 @@ export class KosWorld {
     this.streetLight.intensity = nightLampIntensity * 1.4;
     this.streetLight.visible = lampOn;
     this.nightLampHalos.set(light.haloOpacity, lampOn);
+  }
+  private updateElevator(dt: number, playerPos: THREE.Vector3) {
+    // Smoothly glide luxury elevator cabin between Floor 1 & Floor 2 + slide doors open when Juragan or tenants use it
+    if (this.elevatorCabinGroup && this.elevatorGroup.visible) {
+      const diffY = this.elevatorTargetY - this.elevatorCabinGroup.position.y;
+      if (Math.abs(diffY) > 0.005) {
+        this.elevatorCabinGroup.position.y += diffY * Math.min(1, dt * 6.5);
+      } else {
+        this.elevatorCabinGroup.position.y = this.elevatorTargetY;
+      }
+      if (this.elevatorDoorHoldTimer > 0) {
+        this.elevatorDoorHoldTimer = Math.max(0, this.elevatorDoorHoldTimer - dt);
+      }
+      const cabinY = this.elevatorCabinGroup.position.y;
+      const cabinMoving = Math.abs(this.elevatorTargetY - cabinY) > 0.14;
+      for (const ed of this.elevatorDoors) {
+        const cabinAtFloor = !cabinMoving && Math.abs(cabinY - ed.baseY) < 0.16;
+        let wantOpen = false;
+        if (cabinAtFloor) {
+          if (this.elevatorDoorHoldTimer > 0 && Math.abs(this.elevatorTargetY - ed.baseY) < 0.2) {
+            wantOpen = true;
+          } else if (
+            Math.abs(playerPos.x - 7.25) < 1.35 &&
+            playerPos.z < -2.35 &&
+            playerPos.z > -4.35 &&
+            Math.abs(playerPos.y - ed.baseY) < 0.8
+          ) {
+            wantOpen = true;
+          } else {
+            for (const rv of this.rooms) {
+              const tPos = rv.tenantRig?.group.position;
+              if (
+                tPos &&
+                rv.tenantRig?.group.parent === this.scene &&
+                Math.abs(tPos.x - 7.25) < 1.25 &&
+                tPos.z < -2.2 &&
+                tPos.z > -4.55 &&
+                Math.abs(tPos.y - ed.baseY) < 0.65
+              ) {
+                wantOpen = true;
+                break;
+              }
+            }
+          }
+        }
+        const targetOpen = wantOpen ? 1 : 0;
+        ed.open += (targetOpen - ed.open) * Math.min(1, dt * 5.5);
+        ed.doorL.position.x = -0.36 - ed.open * 0.44;
+        ed.doorR.position.x = 0.36 + ed.open * 0.44;
+      }
+    }
+  }
+
+  private updatePlayerHandProp(dt: number, elapsed: number) {
+    // Animate temporary 3D hand prop (broom, watering can, coffee mug)
+    if (this.playerHandPropGroup && this.playerHandPropTimer > 0) {
+      this.playerHandPropTimer -= dt;
+      if (this.playerHandPropKind === 'broom') {
+        this.playerHandPropGroup.rotation.set(0, Math.sin(elapsed * 10) * 0.22, Math.sin(elapsed * 10) * 0.14);
+      } else if (this.playerHandPropKind === 'watering') {
+        this.playerHandPropGroup.rotation.x = 0.25 + Math.sin(elapsed * 8) * 0.18;
+      } else {
+        this.playerHandPropGroup.rotation.set(0, 0, Math.sin(elapsed * 6) * 0.08);
+      }
+      if (this.playerHandPropTimer <= 0) {
+        this.playerHandPropGroup.visible = false;
+        this.playerHandPropKind = null;
+      }
+    }
+  }
+
+  private updateQuestMarker(dt: number, elapsed: number, state: GameState) {
+    // Update bobbing 3D Quest Waypoint Marker (throttle target scan to 4Hz, keep 60fps smooth bobbing!)
+    if (this.questMarker) {
+      this.questTargetTimer -= dt;
+      if (this.questTargetTimer <= 0) {
+        this.questTargetTimer = 0.25;
+        let target: { x: number; y: number; z: number } | null = null;
+        const activeTrash = state.trashSpots.find((t) => t.active);
+        const brokenRoomIdx = state.rooms.findIndex((r) => r.lampBroken);
+        const claimedChaps = state.story?.claimedChapters ?? [];
+        const isEarlyTutorial = !claimedChaps.includes(1);
+        const bannerUnlocked = state.tenantsServed > 0 || state.rooms.some((r) => r.tenant !== null);
+        const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant);
+
+        if (state.ojolOrder?.active && state.ojolOrder.pickedUp && !state.ojolOrder.placedAtDoor) {
+          const rv = this.rooms[state.ojolOrder.roomIndex];
+          if (rv) target = { x: rv.centerX, y: rv.baseY + 2.55, z: -3.15 };
+        } else if (state.buDewiOrder && state.buDewiOrder.pickedUp && !state.buDewiOrder.placedAtDoor) {
+          const rv = this.rooms[state.buDewiOrder.roomIndex];
+          if (rv) target = { x: rv.centerX, y: rv.baseY + 2.55, z: -3.15 };
+        } else if (isEarlyTutorial && activeTrash) {
+          target = { x: activeTrash.x, y: 1.25, z: activeTrash.z };
+        } else if (isEarlyTutorial && brokenRoomIdx >= 0 && this.rooms[brokenRoomIdx]) {
+          const rv = this.rooms[brokenRoomIdx];
+          target = { x: rv.centerX + 0.72, y: rv.baseY + 2.35, z: -3.2 };
+        } else if (isEarlyTutorial && state.prospectiveTenant) {
+          target = { x: 1.45, y: 2.45, z: 3.85 };
+        } else if (!claimedChaps.includes(2) && bannerUnlocked && !state.bannerInstalled && hasEmptyRoomForBanner) {
+          target = { x: -3.6, y: 2.05, z: 5.75 };
+        }
+        this.cachedQuestTarget = target;
+      }
+      if (this.cachedQuestTarget) {
+        this.questMarker.visible = true;
+        this.questMarker.position.set(
+          this.cachedQuestTarget.x,
+          this.cachedQuestTarget.y + Math.sin(elapsed * 4.2) * 0.16,
+          this.cachedQuestTarget.z
+        );
+        this.questMarker.rotation.y = elapsed * 2.2;
+      } else {
+        this.questMarker.visible = false;
+      }
+    }
   }
 }
