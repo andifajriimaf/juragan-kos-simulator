@@ -78,7 +78,7 @@ import { DialogueChoice, NpcDialogueUI } from './ui/NpcDialogueUI';
 import { JuraganPhoneUI, makeUniqueNpcAvatar } from './ui/JuraganPhoneUI';
 import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
 import { playCinematic } from './ui/cinematic';
-import { renderHelpModalHtml, type HelpTab } from './ui/helpContent';
+import type { HelpTab } from './ui/helpContent';
 import { renderSettingsModalHtml, type SettingsTab } from './ui/settingsContent';
 import { escapeHtml } from './ui/html';
 import { renderBankruptcyModalHtml } from './ui/bankruptcyModal';
@@ -126,6 +126,7 @@ import { supplyPackCost } from './game/supplyService';
 import { isBuDewiOpenTime, isLaundryOpenTime } from './game/businessHours';
 import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals';
 import { openRoomsModal } from './ui/modals/roomsModal';
+import { openHelpModal } from './ui/modals/helpModal';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 const APP_VERSION = '0.2.0';
@@ -7736,24 +7737,16 @@ class JuraganKosGame {
     });
   }
 
+  getHelpTab(): HelpTab {
+    return this.helpTab;
+  }
+
+  setHelpTab(tab: HelpTab) {
+    this.helpTab = tab;
+  }
+
   private openHelpModal(tab?: HelpTab) {
-    if (tab) this.helpTab = tab;
-    const active = this.helpTab;
-
-    this.openModal('Buku Panduan Juragan', renderHelpModalHtml(active));
-
-    this.elModalBody.querySelectorAll<HTMLButtonElement>('[data-help-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        sfx.playClick();
-        this.openHelpModal(btn.dataset.helpTab as HelpTab);
-      });
-    });
-
-    document.getElementById('btn-help-replay-tour')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.closeModal();
-      this.startHudOnboardingTour(true);
-    });
+    openHelpModal(this, tab);
   }
 
   private pushWaSimple(roomIndex: number, text: string, senderOverride?: { name: string; role: string }) {
@@ -9914,7 +9907,7 @@ class JuraganKosGame {
     });
   }
 
-  private startHudOnboardingTour(force = false) {
+  startHudOnboardingTour(force = false) {
     if (document.getElementById('hud-tour-backdrop')) return;
     if (!force) {
       try {
