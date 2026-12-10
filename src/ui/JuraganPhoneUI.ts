@@ -32,11 +32,11 @@ import {
 import { sfx } from '../audio';
 import { ENDING_CATALOG } from '../storyEndings';
 import { ACHIEVEMENTS } from '../storyAchievements';
+import { getDailyVillageGossip } from '../storyGossip';
 import {
   CHARACTER_ARCS,
   ensureStoryProgress,
   getCurrentPlayerLevel,
-  getDailyVillageGossip,
   getRivalStats,
 } from '../story';
 import { computeMinInstallment, ECONOMY_CONFIG, getRatingTierInfo } from '../economyConfig';
