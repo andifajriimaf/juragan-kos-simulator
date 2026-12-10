@@ -129,6 +129,7 @@ import { openRoomsModal } from './ui/modals/roomsModal';
 import { openHelpModal } from './ui/modals/helpModal';
 import { openAdoptPetModal } from './ui/modals/petAdoptModal';
 import { openStoryChaptersModal } from './ui/modals/storyChaptersModal';
+import { openSideBusinessModal } from './ui/modals/sideBusinessModal';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 const APP_VERSION = '0.2.0';
@@ -7394,67 +7395,30 @@ class JuraganKosGame {
   }
 
   private openSideBusinessModal() {
-    const hasBlokB = Boolean(this.state.upgrades.lahan_baru);
-    const warungOwned = this.isWarungOwned();
-    const laundryOwned = this.state.sideBusiness === 'laundry';
-    const cards = SIDE_BUSINESS_CATALOG.map((b) => {
-      const isWarung = b.id === 'warung';
-      const active = isWarung ? warungOwned : laundryOwned;
-      const lockedBlokB = !isWarung && !hasBlokB;
-      return `
-        <div class="shop-item">
-          <div>
-            <strong>${b.name}</strong>
-            <div style="font-size:12px; color:#57534e; margin-top:2px;">${b.description}</div>
-          </div>
-          <button class="${active || lockedBlokB ? 'btn-secondary' : 'btn-primary'} btn-pick-biz" data-biz="${b.id}" ${active || lockedBlokB ? 'disabled' : ''}>
-            ${active ? 'Sedang Buka ✓' : lockedBlokB ? 'Butuh Blok B' : `Buka (${formatRupiah(b.price)})`}
-          </button>
-        </div>
-      `;
-    }).join('');
-    this.openModal(
-      'Usaha Sampingan Juragan',
-      `
-        <div class="dialog-bubble">
-          <b>Warung Tenda Pecel & Sate</b> buka di <b>trotoar seberang kos</b> (bisa langsung dibuka dari awal!) dan bisa jalan <b>barengan</b> sama <b>Laundry Blok B</b>.
-        </div>
-        <div class="shop-list">${cards}</div>
-      `
-    );
-    document.querySelectorAll('.btn-pick-biz').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = (btn as HTMLElement).dataset.biz as SideBusinessType;
-        const spec = SIDE_BUSINESS_CATALOG.find((x) => x.id === id);
-        if (!spec) return;
-        if (this.state.money < spec.price) {
-          sfx.playAlert();
-          this.toast(`Uang kurang! Butuh ${formatRupiah(spec.price)}.`, 'danger');
-          return;
+    openSideBusinessModal({
+      currentState: () => this.state,
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      toast: (msg, variant) => this.toast(msg, variant),
+      clampRating: (delta) => this.clampRating(delta),
+      syncAndSave: () => this.syncAndSave(),
+      isWarungOwned: () => this.isWarungOwned(),
+      openWarung: () => {
+        this.state.warungTendaOwned = true;
+        this.ensureWarung();
+        this.warungSpawnTimer = 1.5;
+        if (this.state.timeOfDay >= 10 && this.state.timeOfDay < 23 && this.state.warung!.customers.length === 0) {
+          this.spawnWarungCustomer();
         }
-        this.state.money -= spec.price;
-        this.clampRating(0.3);
-        sfx.playCash();
-        if (id === 'warung') {
-          this.state.warungTendaOwned = true;
-          this.ensureWarung();
-          this.warungSpawnTimer = 1.5;
-          if (this.state.timeOfDay >= 10 && this.state.timeOfDay < 23 && this.state.warung!.customers.length === 0) {
-            this.spawnWarungCustomer();
-          }
-          this.toast(`${spec.name} resmi dibuka di trotoar seberang kos! Layani pembeli jam 10:00–23:00.`);
-        } else {
-          this.state.sideBusiness = id;
-          this.ensureLaundry();
-          this.laundrySpawnTimer = 1.5;
-          if (this.isLaundryOpen() && this.state.laundry!.customers.length === 0) {
-            this.spawnLaundryCustomer(true);
-          }
-          this.toast(`${spec.name} resmi dibuka! Layani pelanggan jam 08:00–18:00 (Rp 5.000/pakaian).`);
+      },
+      openLaundry: () => {
+        this.state.sideBusiness = 'laundry';
+        this.ensureLaundry();
+        this.laundrySpawnTimer = 1.5;
+        if (this.isLaundryOpen() && this.state.laundry!.customers.length === 0) {
+          this.spawnLaundryCustomer(true);
         }
-        this.syncAndSave();
-        this.closeModal();
-      });
+      },
     });
   }
 
