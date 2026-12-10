@@ -144,6 +144,19 @@ import {
   performFutureLotInteraction,
   type LotAndBannerHost,
 } from './ui/interactions/lotAndBanner';
+import {
+  performBedSleepInteraction,
+  performNightGuestInteraction,
+  performProspectiveInteraction,
+  performTenantInteraction,
+  type TenantsAndGuestsHost,
+} from './ui/interactions/tenantsAndGuests';
+import {
+  performBenchInteraction,
+  performElevatorInteraction,
+  performOjolCourierInteraction,
+  type OutdoorHost,
+} from './ui/interactions/outdoor';
 import { performTrashInteraction, performYardChoreInteraction, type YardTrashHost } from './ui/interactions/yardTrash';
 import { performDispenserInteraction, type KioskHost } from './ui/interactions/kiosk';
 import {
@@ -3106,6 +3119,46 @@ class JuraganKosGame {
     };
   }
 
+  /** Bagian kelas yang dipakai interaksi calon penghuni, anak kos, tamu malam, & tidur. */
+  private tenantsAndGuestsHost(): TenantsAndGuestsHost {
+    return {
+      currentState: () => this.state,
+      faceProspectiveTowardPlayer: () => this.world.faceProspectiveTowardPlayer(this.controls.playerPos),
+      playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
+      playProspectGesture: (gesture, duration) => this.world.playProspectGesture(gesture, duration),
+      playTenantGesture: (roomIdx, gesture, duration) => this.world.playTenantGesture(roomIdx, gesture, duration),
+      playNightGuestGesture: (gesture, duration) => this.world.playNightGuestGesture(gesture, duration),
+      spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
+      setTalkingTenantRoom: (roomIdx) => this.world.setTalkingTenantRoom(roomIdx),
+      openProspectiveModal: () => this.openProspectiveModal(),
+      openTenantModal: (roomIdx) => this.openTenantModal(roomIdx),
+      clampRating: (delta, source) => this.clampRating(delta, source),
+      toast: (msg, variant) => this.toast(msg, variant),
+      syncAndSave: () => this.syncAndSave(),
+      startSleepSequence: () => this.startSleepSequence(),
+    };
+  }
+
+  /** Bagian kelas yang dipakai interaksi kursi taman, lift, & kurir Ojol. */
+  private outdoorHost(): OutdoorHost {
+    return {
+      currentState: () => this.state,
+      playerXZ: () => ({ x: this.controls.playerPos.x, y: this.controls.playerPos.y, z: this.controls.playerPos.z }),
+      isSitting: () => this.controls.isSitting,
+      standUp: () => this.controls.standUp(),
+      sitAt: (x, y, z, rot) => this.controls.sitAt(x, y, z, rot),
+      teleportTo: (x, y, z, rot) => this.controls.teleportTo(x, y, z, rot),
+      setPlayerSitting: (sitting) => this.world.setPlayerSitting(sitting),
+      getOccupiedBenchSeats: () => this.world.getOccupiedBenchSeats(),
+      findSeatedTenantNear: (x, z) => this.world.findSeatedTenantNear(x, z),
+      setElevatorTargetFloor: (floor) => this.world.setElevatorTargetFloor(floor),
+      isOjolReadyForPickup: () => this.world.isOjolReadyForPickup(),
+      playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
+      toast: (msg, variant) => this.toast(msg, variant),
+      syncAndSave: () => this.syncAndSave(),
+    };
+  }
+
   private performInteraction(target: InteractableInfo) {
     switch (target.kind) {
       case 'bath_door': {
@@ -3153,135 +3206,31 @@ class JuraganKosGame {
         break;
       }
       case 'prospective': {
-        if (this.state.prospectiveTenant) {
-          sfx.playClick();
-          this.world.faceProspectiveTowardPlayer(this.controls.playerPos);
-          this.world.playPlayerGesture('wave', 1.1);
-          this.world.playProspectGesture('wave', 1.25);
-          this.openProspectiveModal();
-        }
+        performProspectiveInteraction(this.tenantsAndGuestsHost());
         break;
       }
       case 'tenant': {
-        const roomIdx = target.roomIndex!;
-        const room = this.state.rooms[roomIdx];
-        if (room && room.tenant) {
-          sfx.playClick();
-          this.world.setTalkingTenantRoom(roomIdx);
-          this.world.playPlayerGesture('wave', 1.0);
-          const hasUnresolvedComplaint = Boolean(room.tenant.complaint && !room.tenant.complaint.resolved);
-          this.world.playTenantGesture(roomIdx, hasUnresolvedComplaint ? 'shake' : 'wave', 1.2);
-          this.openTenantModal(roomIdx);
-        }
+        performTenantInteraction(this.tenantsAndGuestsHost(), target.roomIndex!);
         break;
       }
       case 'night_guest': {
-        this.state.nightGuest.active = false;
-        this.clampRating(0.2);
-        sfx.playBell();
-        this.world.playPlayerGesture('shake', 1.1);
-        this.world.playNightGuestGesture('shake', 1.1);
-        this.world.spawnPlayerFeedback('sparkle');
-        this.toast('Tamu jam malam berhasil ditegur & pulang! Keamanan kos terjaga (+Rating).');
-        this.syncAndSave();
+        performNightGuestInteraction(this.tenantsAndGuestsHost());
         break;
       }
       case 'bed_sleep': {
-        sfx.playClick();
-        this.startSleepSequence();
+        performBedSleepInteraction(this.tenantsAndGuestsHost());
         break;
       }
       case 'garden_bench': {
-        sfx.playClick();
-        if (this.controls.isSitting) {
-          this.controls.standUp();
-          this.world.setPlayerSitting(false);
-          this.toast('Berdiri dari kursi taman.');
-        } else {
-          // Pick one of the 2 side seats (matching NPC bench slots), NEVER overlapping a seated tenant!
-          const pPos = this.controls.playerPos;
-          const occupiedSeats = this.world.getOccupiedBenchSeats();
-          const pickSideSeat = (a: [number, number, number], b: [number, number, number]) =>
-            pickAvailableSideSeat(pPos.x, pPos.z, a, b, occupiedSeats);
-          let seat: [number, number, number] | null;
-          let seatY = 0.0;
-          let seatToast = 'Duduk santai di kursi tepi kolam. Tekan E/klik lagi atau gerakkan joystick untuk berdiri.';
-          if (target.id === 'gazebo_taman') {
-            seat = pickSideSeat([-5.15, 3.62, Math.PI], [-5.15, 1.98, 0]);
-            seatY = 0.24;
-            seatToast = 'Duduk santai di Gazebo Taman. Tekan E/klik lagi atau gerakkan joystick untuk berdiri.';
-          } else if (target.id === 'garden_bench_pond_l') {
-            seat = pickSideSeat([4.48, 1.25, Math.PI / 2], [4.48, 2.05, Math.PI / 2]);
-          } else if (target.id === 'garden_bench_pond_r') {
-            seat = pickSideSeat([10.42, 1.25, -Math.PI / 2], [10.42, 2.05, -Math.PI / 2]);
-          } else if (this.state.upgrades.kolam_mewah) {
-            seat = pickSideSeat([4.48, 1.25, Math.PI / 2], [4.48, 2.05, Math.PI / 2]);
-          } else {
-            seat = pickSideSeat([-4.68, 4.12, Math.PI], [-3.92, 4.12, Math.PI]);
-          }
-          if (!seat) {
-            sfx.playAlert();
-            this.toast('Kursi sedang penuh dipakai anak kos! Tunggu ada sisi yang kosong ya.', 'warn');
-            break;
-          }
-          this.controls.sitAt(seat[0], seatY, seat[1], seat[2]);
-          this.world.setPlayerSitting(true);
-          const companionIdx = this.world.findSeatedTenantNear(seat[0], seat[1]);
-          const companion = companionIdx !== null ? this.state.rooms[companionIdx]?.tenant : null;
-          if (companion) {
-            const h = this.state.timeOfDay;
-            const greet =
-              h < 11
-                ? 'Pagi Juragan! Adem banget duduk santai di sini.'
-                : h < 15
-                  ? 'Siang Juragan, istirahat sebentar dulu ya!'
-                  : h < 18.5
-                    ? 'Sore Juragan, anginnya sejuk banget di sini!'
-                    : 'Malam Juragan, enak banget santai bareng di teras!';
-            this.toast(`💬 ${companion.name}: "${greet}"`);
-          } else {
-            this.toast(seatToast);
-          }
-        }
+        performBenchInteraction(this.outdoorHost(), target);
         break;
       }
       case 'elevator': {
-        if (!this.state.upgrades.lantai_2 || !this.state.upgrades.lahan_baru) break;
-        const goingUp = target.id === 'elevator_f1' || this.controls.playerPos.y < 1.8;
-        sfx.playCash();
-        this.world.setPlayerSitting(false);
-        if (goingUp) {
-          this.world.setElevatorTargetFloor(2);
-          const destX = this.state.upgrades.blok_b_lantai_2 ? 7.25 : 5.45;
-          this.controls.teleportTo(destX, FLOOR2_Y, -2.15, 0);
-          this.toast('Ding! Lift tiba di Lantai 2.');
-        } else {
-          this.world.setElevatorTargetFloor(1);
-          this.controls.teleportTo(7.25, 0, -2.2, 0);
-          this.toast('Ding! Lift tiba di Lantai 1.');
-        }
+        performElevatorInteraction(this.outdoorHost(), target);
         break;
       }
       case 'ojol_courier': {
-        const order = this.state.ojolOrder;
-        if (!order || !order.active || order.pickedUp) break;
-        if (!this.world.isOjolReadyForPickup()) {
-          sfx.playAlert();
-          this.toast('Tunggu ojol turun dari motor & buka bagasi belakang dulu ya!', 'warn');
-          break;
-        }
-        if (order && order.active && !order.pickedUp) {
-          order.pickedUp = true;
-          order.placedAtDoor = false;
-          order.notifiedViaWa = false;
-          const room = this.state.rooms[order.roomIndex];
-          sfx.playPlace();
-          this.world.playPlayerGesture('nod', 0.8);
-          this.toast(
-            `${order.itemLabel} untuk ${order.tenantName} (Kamar ${room?.id ?? ''}) sudah di tanganmu! Antar ke Kamar ${room?.id ?? ''} (atau taruh di depan pintunya).`
-          );
-          this.syncAndSave();
-        }
+        performOjolCourierInteraction(this.outdoorHost());
         break;
       }
       case 'side_business': {

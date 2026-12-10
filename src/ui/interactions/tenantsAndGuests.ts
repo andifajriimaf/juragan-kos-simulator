@@ -1,0 +1,67 @@
+// Interaksi orang di dunia: calon penghuni di gerbang, anak kos di kamarnya,
+// tamu jam malam di teras, dan kasur untuk tidur. Dipindah dari
+// `performInteraction` di `main.ts` supaya tiap kelompok interaksi punya modul
+// sendiri; teks & efeknya tidak diubah.
+
+import type { GameState } from '../../types.ts';
+import { sfx } from '../../audio/index.ts';
+
+/** Bagian `JuraganKosGame` yang dipakai interaksi calon penghuni & anak kos. */
+export interface TenantsAndGuestsHost {
+  currentState(): GameState;
+  /** Hadapkan model calon penghuni ke arah pemain sebelum dialog. */
+  faceProspectiveTowardPlayer(): void;
+  playPlayerGesture(gesture: 'wave' | 'shake', duration?: number): void;
+  playProspectGesture(gesture: 'wave', duration?: number): void;
+  playTenantGesture(roomIndex: number, gesture: 'shake' | 'wave', duration?: number): void;
+  playNightGuestGesture(gesture: 'shake', duration?: number): void;
+  spawnPlayerFeedback(kind: 'sparkle'): void;
+  /** Tandai penghuni kamar ini sedang diajak bicara (menghadap pemain). */
+  setTalkingTenantRoom(roomIndex: number): void;
+  openProspectiveModal(): void;
+  openTenantModal(roomIndex: number): void;
+  clampRating(delta: number, source?: 'routine' | 'satisfaction'): void;
+  toast(msg: string, variant?: 'ok' | 'warn' | 'danger'): void;
+  syncAndSave(): void;
+  startSleepSequence(): void;
+}
+
+/** Calon penghuni di gerbang: sapa lalu buka obrolan calon anak kos. */
+export function performProspectiveInteraction(host: TenantsAndGuestsHost): void {
+  if (!host.currentState().prospectiveTenant) return;
+  sfx.playClick();
+  host.faceProspectiveTowardPlayer();
+  host.playPlayerGesture('wave', 1.1);
+  host.playProspectGesture('wave', 1.25);
+  host.openProspectiveModal();
+}
+
+/** Anak kos di kamarnya: sapa lalu buka obrolan penghuni. */
+export function performTenantInteraction(host: TenantsAndGuestsHost, roomIndex: number): void {
+  const room = host.currentState().rooms[roomIndex];
+  if (!room || !room.tenant) return;
+  sfx.playClick();
+  host.setTalkingTenantRoom(roomIndex);
+  host.playPlayerGesture('wave', 1.0);
+  const hasUnresolvedComplaint = Boolean(room.tenant.complaint && !room.tenant.complaint.resolved);
+  host.playTenantGesture(roomIndex, hasUnresolvedComplaint ? 'shake' : 'wave', 1.2);
+  host.openTenantModal(roomIndex);
+}
+
+/** Tamu jam malam di teras: tegur & suruh pulang (Rating naik). */
+export function performNightGuestInteraction(host: TenantsAndGuestsHost): void {
+  host.currentState().nightGuest.active = false;
+  host.clampRating(0.2);
+  sfx.playBell();
+  host.playPlayerGesture('shake', 1.1);
+  host.playNightGuestGesture('shake', 1.1);
+  host.spawnPlayerFeedback('sparkle');
+  host.toast('Tamu jam malam berhasil ditegur & pulang! Keamanan kos terjaga (+Rating).');
+  host.syncAndSave();
+}
+
+/** Kasur pemain: mulai urutan tidur (ganti hari). */
+export function performBedSleepInteraction(host: TenantsAndGuestsHost): void {
+  sfx.playClick();
+  host.startSleepSequence();
+}
