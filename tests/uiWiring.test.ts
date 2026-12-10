@@ -30,7 +30,10 @@ test('setiap selector [data-...] yang dipakai JS punya atribut yang benar-benar 
     for (const m of text.matchAll(/(?<!\[)data-([a-z0-9-]+)/g)) producers.add(m[1]);
   }
 
-  assert.ok(consumers.size >= 40, `diharapkan >=40 selector data-*, ketemu ${consumers.size}`);
+  // Ambang menjaga agar scan tetap membaca file UI (mis. kalau folder pindah).
+  // Sempat 44; modal Toko lama dihapus, jadi selector lamanya (data-paint-room,
+  // data-buy-paint, data-install-stock, data-buy-furn, data-buy-upg) ikut hilang.
+  assert.ok(consumers.size >= 30, `diharapkan >=30 selector data-*, ketemu ${consumers.size}`);
   const missing = Array.from(consumers)
     .filter((name) => !producers.has(name))
     .sort();
