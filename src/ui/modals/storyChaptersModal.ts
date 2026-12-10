@@ -5,7 +5,7 @@
 import type { GameState } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import { ensureStoryProgress, getActiveChapter, MAX_STORY_LEVEL, STORY_CHAPTERS } from '../../story/story.ts';
-import { sfx } from '../../audio.ts';
+import { sfx } from '../../audio/index.ts';
 
 export type StoryFilterTab = 'active' | 'done' | 'all';
 

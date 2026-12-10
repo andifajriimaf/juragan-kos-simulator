@@ -3,7 +3,7 @@
 // isi tabnya tetap dari `src/ui/help/helpContent.ts`.
 
 import { renderHelpModalHtml, type HelpTab } from '../help/helpContent.ts';
-import { sfx } from '../../audio.ts';
+import { sfx } from '../../audio/index.ts';
 
 /** Bagian `JuraganKosGame` yang dipakai modal panduan. */
 export interface HelpModalHost {
