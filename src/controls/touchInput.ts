@@ -13,7 +13,7 @@ export function bindTouchInput(host: InputHost, dom: HTMLElement) {
 
   // Dynamic floating joystick: touch & drag anywhere on the left half of the screen!
   // Quick taps (< 7px) still pass through cleanly to 3D object interaction.
-  const maxR = 42;
+  const maxR = 56;
   let joyOriginX = 0;
   let joyOriginY = 0;
   let joyActivated = false;

@@ -352,7 +352,7 @@ export class PlayerControls {
         }
       }
 
-      const joyFullPush = Math.hypot(this.joyX, this.joyY) > 0.85;
+      const joyFullPush = Math.hypot(this.joyX, this.joyY) > 0.94;
       const shiftHeld = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
       const wantsSprint = this.canSprint && !this.isSitting && (shiftHeld || this.sprintLocked || joyFullPush);
 
