@@ -2625,33 +2625,63 @@ body.auto-landscape-rotated .title-btn-reset {
 }
 @media (max-height: 540px) {
   .creator-picker-card {
-    max-height: calc(100dvh - 14px);
+    width: min(620px, 92vw);
+    max-height: calc(100dvh - 12px);
+  }
+  .creator-picker-card .creator-header {
+    padding: 6px 14px;
+  }
+  .creator-picker-card .creator-header h2 {
+    font-size: 14px;
   }
   .picker-body {
-    padding: 8px 14px 4px;
+    padding: 6px 12px 4px;
   }
   .picker-sub {
-    margin-bottom: 6px;
-    font-size: 12px;
+    margin-bottom: 4px;
+    font-size: 11.5px;
+  }
+  .picker-grid {
+    gap: 10px;
   }
   .picker-img-wrap {
     aspect-ratio: auto;
-    height: clamp(120px, 34dvh, 165px);
-    max-height: 165px;
-    margin-bottom: 6px;
+    height: clamp(90px, 27dvh, 128px);
+    max-height: 128px;
+    margin-bottom: 4px;
+    border-radius: 10px;
   }
   .picker-card {
-    padding: 8px;
+    padding: 6px 8px;
+    border-radius: 12px;
   }
   .picker-card-title {
-    font-size: 14px;
+    font-size: 13px;
+    margin-bottom: 1px;
   }
   .picker-card-desc {
-    font-size: 11px;
+    font-size: 10px;
+    line-height: 1.25;
   }
   .picker-name-row {
-    margin-top: 8px;
-    padding: 6px 10px;
+    margin-top: 6px;
+    padding: 5px 10px;
+    gap: 8px;
+    border-radius: 9px;
+  }
+  .picker-name-row label {
+    font-size: 11.5px;
+  }
+  .picker-name-row input {
+    padding: 5px 9px;
+    font-size: 12.5px;
+  }
+  .creator-picker-card .creator-footer {
+    padding: 6px 12px;
+  }
+  .creator-picker-card .creator-footer button {
+    padding: 7px 12px;
+    font-size: 12.5px;
   }
 }
 
