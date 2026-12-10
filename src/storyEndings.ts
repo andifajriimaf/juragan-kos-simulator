@@ -3,7 +3,7 @@
 // Isinya tidak diubah sama sekali, hanya pindah file.
 
 import type { GameState } from './types';
-import { ensureStoryProgress, getRivalStats } from './story';
+import { ensureStoryProgress, getRivalStats } from './story.ts';
 
 export type EndingId = 'bangkrut' | 'kalah_rival' | 'sahabat' | 'emas' | 'bisnis' | 'seimbang';
 
