@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runSelfChecks } from '../src/game/selfChecks.ts';
+import { runSelfChecks } from '../src/game/core/selfChecks.ts';
 
 test('semua cek logika inti lolos (sama dengan ?selftest=1 di browser)', () => {
   const results = runSelfChecks();

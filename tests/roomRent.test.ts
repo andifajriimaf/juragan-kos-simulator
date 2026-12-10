@@ -7,7 +7,7 @@ import {
   MAX_CUSTOM_RENT_DELTA,
   MIN_CUSTOM_RENT_DELTA,
   MIN_EFFECTIVE_ROOM_RENT,
-} from '../src/game/roomRent.ts';
+} from '../src/game/economy/roomRent.ts';
 import type { RoomState } from '../src/types.ts';
 
 test('clampCustomRentDelta clamps out-of-range and invalid values', () => {

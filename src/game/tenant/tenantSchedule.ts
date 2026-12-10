@@ -1,4 +1,4 @@
-import type { GameState, TenantActivity } from '../types.ts';
+import type { GameState, TenantActivity } from '../../types.ts';
 
 /** Center X coordinates for all 12 rooms (Blok A Lt.1 101-103, Blok A Lt.2 201-203, Blok B Lt.1 301-303, Blok B Lt.2 401-403). */
 export const ROOM_CENTER_XS: readonly number[] = [

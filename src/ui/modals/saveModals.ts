@@ -3,9 +3,9 @@
 // menambah baris kelas game loop. Perilakunya tidak diubah.
 
 import type { GameState } from '../../types.ts';
-import { decodeSaveCode, encodeSaveCode, isValidSaveState } from '../../game/saveCode.ts';
-import { SAVE_KEY, loadState } from '../../game/saveState.ts';
-import { rotateBackup } from '../../game/saveBackup.ts';
+import { decodeSaveCode, encodeSaveCode, isValidSaveState } from '../../game/save/saveCode.ts';
+import { SAVE_KEY, loadState } from '../../game/save/saveState.ts';
+import { rotateBackup } from '../../game/save/saveBackup.ts';
 import { sfx } from '../../audio.ts';
 
 /** Bagian `JuraganKosGame` yang dipakai modal backup save. */

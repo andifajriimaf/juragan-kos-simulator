@@ -1,10 +1,10 @@
 // Teks petunjuk objektif HUD (satu baris di kiri atas) — dulu rantai if/else ±65 baris di main.ts.
 // Murni: semua nilai datang dari parameter, formatting uang memakai `formatRp` dari data.
 
-import type { GameState, RoomState } from '../types';
-import type { StoryChapter } from '../story/story.ts';
-import { ensureStoryProgress } from '../story/story.ts';
-import { formatRp, roomHasBed } from '../data/data.ts';
+import type { GameState, RoomState } from '../../types';
+import type { StoryChapter } from '../../story/story.ts';
+import { ensureStoryProgress } from '../../story/story.ts';
+import { formatRp, roomHasBed } from '../../data/data.ts';
 
 export interface ObjectiveHintInput {
   state: GameState;

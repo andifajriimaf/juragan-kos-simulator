@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getWarungOrderSpec } from '../src/game/warungOrders.ts';
+import { getWarungOrderSpec } from '../src/game/economy/warungOrders.ts';
 
 test('each menu main picks the right food, grill flag and label', () => {
   const ayam = getWarungOrderSpec('Pecel Ayam + Nasi + Es Teh Manis');

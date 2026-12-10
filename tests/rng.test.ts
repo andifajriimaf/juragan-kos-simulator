@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSeededRandom, getSeedFromQuery, installSeededRandom } from '../src/game/rng.ts';
+import { createSeededRandom, getSeedFromQuery, installSeededRandom } from '../src/game/core/rng.ts';
 
 test('createSeededRandom deterministik dan hasilnya selalu 0..1', () => {
   const a = createSeededRandom(42);

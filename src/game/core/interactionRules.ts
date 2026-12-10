@@ -1,8 +1,8 @@
 // Aturan "objek ini boleh dipakai atau tidak" — dulu di dalam main.ts (tidak bisa dites).
 // Murni: semua masukan datang dari parameter, tanpa DOM/THREE.
 
-import type { GameState, InteractableInfo } from '../types';
-import { WALK_AREA } from '../world/walkArea.ts';
+import type { GameState, InteractableInfo } from '../../types';
+import { WALK_AREA } from '../../world/walkArea.ts';
 
 export interface InteractionProbe {
   player: { x: number; y: number; z: number };

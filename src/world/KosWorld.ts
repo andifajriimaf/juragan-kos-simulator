@@ -28,8 +28,8 @@ import {
   WallPaintId,
 } from '../types';
 import { EXTERIOR_PAINT_CATALOG, getWallPaint, KOS_THEME_CATALOG, roomHasBed } from '../data/data';
-import { ALL_FURNITURE_TYPES } from '../game/furniture';
-import { recordRuntimeError } from '../game/errorLog';
+import { ALL_FURNITURE_TYPES } from '../game/core/furniture';
+import { recordRuntimeError } from '../game/core/errorLog';
 
 function logAssetError(context: string, err: unknown): void {
   console.error(context, err);

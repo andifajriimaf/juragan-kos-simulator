@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applySatisfactionChange, shouldWarnMoveOut, type MoveOutThreatInput } from '../src/game/tenantRules.ts';
+import { applySatisfactionChange, shouldWarnMoveOut, type MoveOutThreatInput } from '../src/game/tenant/tenantRules.ts';
 
 function threat(overrides: Partial<MoveOutThreatInput> = {}): MoveOutThreatInput {
   return {

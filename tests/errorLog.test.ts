@@ -6,7 +6,7 @@ import {
   loadErrorLog,
   MAX_ERROR_LOG_ENTRIES,
   recordRuntimeError,
-} from '../src/game/errorLog.ts';
+} from '../src/game/core/errorLog.ts';
 
 function makeStore() {
   const map = new Map<string, string>();

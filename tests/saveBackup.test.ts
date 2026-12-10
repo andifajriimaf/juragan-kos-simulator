@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rotateBackup, SAVE_BACKUP_KEYS, SAVE_KEY } from '../src/game/saveBackup.ts';
+import { rotateBackup, SAVE_BACKUP_KEYS, SAVE_KEY } from '../src/game/save/saveBackup.ts';
 
 function memoryStorage() {
   const map = new Map<string, string>();

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { describeJuraganLevel } from '../src/game/progression.ts';
+import { describeJuraganLevel } from '../src/game/core/progression.ts';
 
 test('an active chapter shows its cleaned title and objective', () => {
   const info = describeJuraganLevel({ title: 'Level 12: Kos Makin Ramai', objectiveLabel: 'Layani 3 tamu' }, 12, 100);

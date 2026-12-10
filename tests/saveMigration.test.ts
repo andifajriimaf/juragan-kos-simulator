@@ -5,9 +5,9 @@ import {
   CURRENT_SAVE_VERSION,
   detectSaveVersion,
   MOTOR_CANOPY_REFUND,
-} from '../src/game/saveMigration.ts';
+} from '../src/game/save/saveMigration.ts';
 import type { GameState } from '../src/types.ts';
-import { createEmptyFurniture, createEmptyInventory } from '../src/game/furniture.ts';
+import { createEmptyFurniture, createEmptyInventory } from '../src/game/core/furniture.ts';
 
 function makeMinimalState(overrides: Partial<GameState> = {}): GameState {
   return {

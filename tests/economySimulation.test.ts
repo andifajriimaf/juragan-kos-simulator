@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BILLING_CYCLE_DAYS, computeDeposit, ECONOMY_CONFIG } from '../src/data/economyConfig.ts';
-import { isBillingDay, settleBillingCycle } from '../src/game/dayTick.ts';
-import { DIFFICULTY_PRESETS, scaleLateChance, type DifficultyId } from '../src/game/difficulty.ts';
-import { computeEffectiveRoomRent } from '../src/game/roomRent.ts';
+import { isBillingDay, settleBillingCycle } from '../src/game/economy/dayTick.ts';
+import { DIFFICULTY_PRESETS, scaleLateChance, type DifficultyId } from '../src/game/core/difficulty.ts';
+import { computeEffectiveRoomRent } from '../src/game/economy/roomRent.ts';
 
 interface SimSummary {
   difficulty: DifficultyId;

@@ -1,7 +1,7 @@
 // Preset kesulitan: mengubah modal awal, besar tagihan, dan peluang penghuni telat bayar.
 // Bebas dependency supaya bisa diuji & dipakai di UI mana pun.
 
-import type { GameState } from '../types.ts';
+import type { GameState } from '../../types.ts';
 
 export type DifficultyId = 'santai' | 'normal' | 'ketat';
 

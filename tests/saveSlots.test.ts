@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SAVE_KEY } from '../src/game/saveBackup.ts';
+import { SAVE_KEY } from '../src/game/save/saveBackup.ts';
 import {
   deleteSlot,
   listSaveSlots,
@@ -8,7 +8,7 @@ import {
   saveToSlot,
   SAVE_SLOT_COUNT,
   SAVE_SLOT_KEYS,
-} from '../src/game/saveSlots.ts';
+} from '../src/game/save/saveSlots.ts';
 
 function fakeStorage(initial: Record<string, string> = {}) {
   const map = new Map<string, string>(Object.entries(initial));
