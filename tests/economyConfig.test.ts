@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getRatingTierInfo } from '../src/economyConfig.ts';
+import { getRatingTierInfo } from '../src/data/economyConfig.ts';
 
 test('rating tier boundaries map to the documented tiers', () => {
   assert.equal(getRatingTierInfo(5).id, 'sultan');

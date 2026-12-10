@@ -1,9 +1,9 @@
 // Cek logika inti sekarang di `src/game/selfChecks.ts` supaya bisa dijalankan CI (tests/selfChecks.test.ts).
 // File ini hanya menampilkan hasilnya di browser lewat `?selftest=1`.
 
-import { runSelfChecks, type SelfTestResult } from './game/selfChecks';
+import { runSelfChecks, type SelfTestResult } from '../game/selfChecks';
 
-export type { SelfTestResult } from './game/selfChecks';
+export type { SelfTestResult } from '../game/selfChecks';
 
 /** Tetap diekspor untuk main.ts: menjalankan semua cek logika inti pada build yang sedang jalan. */
 export function runSelfTests(): SelfTestResult[] {

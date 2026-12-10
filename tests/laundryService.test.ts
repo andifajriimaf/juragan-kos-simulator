@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { consumeLaundrySupplies, laundryPricePerItem } from '../src/game/laundryService.ts';
-import { LAUNDRY_PRICE_PER_ITEM } from '../src/data.ts';
+import { LAUNDRY_PRICE_PER_ITEM } from '../src/data/data.ts';
 
 test('harga laundry naik setelah upgrade Laundry Mewah', () => {
   assert.equal(laundryPricePerItem(false), LAUNDRY_PRICE_PER_ITEM);

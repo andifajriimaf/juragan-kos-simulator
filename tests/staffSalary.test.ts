@@ -16,7 +16,7 @@ import {
   staffProductivityRatingBonus,
   staffStrikeChance,
 } from '../src/game/staffSalary.ts';
-import { ECONOMY_CONFIG } from '../src/economyConfig.ts';
+import { ECONOMY_CONFIG } from '../src/data/economyConfig.ts';
 import type { GameState } from '../src/types.ts';
 
 function state(partial: Partial<GameState> = {}): GameState {

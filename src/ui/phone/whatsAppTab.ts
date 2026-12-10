@@ -4,8 +4,8 @@
 // sendiri (SRP). Isi & perilakunya tidak diubah, hanya pindah file.
 
 import type { GameState } from '../../types.ts';
-import { formatRp } from '../../data.ts';
-import { ECONOMY_CONFIG } from '../../economyConfig.ts';
+import { formatRp } from '../../data/data.ts';
+import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { escapeHtml } from '../html.ts';
 import { makeUniqueNpcAvatar } from '../npcAvatar.ts';
 

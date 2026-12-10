@@ -5,7 +5,7 @@ import {
   createEmptyFurniture,
   migrateFurniture,
 } from '../src/game/furniture.ts';
-import { FURNITURE_CATALOG } from '../src/data.ts';
+import { FURNITURE_CATALOG } from '../src/data/data.ts';
 
 test('legacy array saves mark owned furniture as true', () => {
   const f = migrateFurniture(['kasur', 'ac', 'tidak_ada']);

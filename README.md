@@ -98,10 +98,9 @@ src/game/              # logika murni: ekonomi, sewa, save/saveMigration/errorLo
 src/world/KosWorld.ts  # diorama 3D, NPC, cuaca, properti
 src/world/             # modul murni 3D: lighting, occlusion, disposeObject, tenantModels, tenantRoam, tenantWaypoints, streetWalkers, kosUtils, walkArea
 src/story/             # bab cerita, misi, side-story, dilemma, ending
-src/economyConfig.ts   # semua angka balancing
-src/ui/                # HP Juragan, dialog RPG, pembuat karakter, konten menu
+src/data/              # data game (data.ts) & semua angka balancing (economyConfig.ts)
+src/ui/                # HP Juragan, dialog RPG, pembuat karakter, konten menu, tampilan ?selftest=1
 src/audio.ts           # suara prosedural (Web Audio)
-src/selftest.ts        # tampilan hasil cek logika inti (?selftest=1) — cek-nya di src/game/selfChecks.ts
 tests/                 # unit test node:test (npm test)
 CREDITS.md             # sumber & lisensi aset 3D
 LICENSE                # lisensi kode (MIT)

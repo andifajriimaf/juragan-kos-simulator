@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRandomComplaintForRoom } from '../src/game/complaints.ts';
-import { getWallPaint } from '../src/data.ts';
+import { getWallPaint } from '../src/data/data.ts';
 import type { RoomState } from '../src/types.ts';
 
 function room(id: number, ac: boolean): RoomState {

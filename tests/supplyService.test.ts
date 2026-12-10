@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { supplyDiscountMultiplier, supplyPackCost } from '../src/game/supplyService.ts';
-import { ECONOMY_CONFIG } from '../src/economyConfig.ts';
+import { ECONOMY_CONFIG } from '../src/data/economyConfig.ts';
 
 test('diskon bahan usaha hanya aktif kalau Bang Ucok jadi kurir', () => {
   assert.equal(supplyDiscountMultiplier(false), 1);
