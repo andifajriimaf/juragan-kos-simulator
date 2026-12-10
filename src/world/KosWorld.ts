@@ -9074,7 +9074,9 @@ export class KosWorld {
     isIsometric: boolean
   ) {
     this.refreshActorPositions();
-    this.resolvePlayerActorCollisions(playerPos);
+    if (!this.playerRig?.isSitting) {
+      this.resolvePlayerActorCollisions(playerPos);
+    }
     // Smoothly glide luxury elevator cabin between Floor 1 & Floor 2 + slide doors open when Juragan or tenants use it
     if (this.elevatorCabinGroup && this.elevatorGroup.visible) {
       const diffY = this.elevatorTargetY - this.elevatorCabinGroup.position.y;
@@ -9862,7 +9864,11 @@ export class KosWorld {
         rv.tenantRig.group.position.z < 4.8 &&
         (act === 'chatting_yard' || act === 'strolling_yard' || act === 'shopping_kios')
       ) {
-        outdoorRigs.push({ pos: rv.tenantRig.group.position, movable: true });
+        const isSeated = Boolean(
+          rv.tenantRig.isSitting ||
+            (rv.tenantRoam?.sitAtHangout && rv.tenantRoam.benchSeat && rv.tenantRoam.mode === 'hangout')
+        );
+        outdoorRigs.push({ pos: rv.tenantRig.group.position, movable: !isSeated });
       }
     });
     if (this.prospectiveRig && this.prospectiveRig.group.visible) {
