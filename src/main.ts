@@ -152,6 +152,8 @@ import { isBuDewiOpenTime, isLaundryOpenTime } from './game/economy/businessHour
 import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals';
 import { sendRentReminderWaAction } from './ui/interactions/rentReminderWa';
 import { handleLaundryMachineInteractAction } from './ui/interactions/laundryMachineInteract';
+import { refreshTenantActivitiesTick } from './game/tenantActivityRefresh';
+import { openFurnitureRepairModalDialog } from './ui/modals/furnitureRepairModal';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
 import { openSettingsModal, type SettingsModalHost } from './ui/modals/settingsModal';
@@ -4024,123 +4026,20 @@ class JuraganKosGame {
   }
 
   private refreshTenantActivities() {
-    let changed = updateTenantActivities(this.state);
-    // When a package was left at a tenant's door and the tenant is awake/returns home, they take it inside & send a thank-you WA!
-    const doorOrder = this.state.ojolOrder;
-    if (doorOrder && doorOrder.active && doorOrder.placedAtDoor) {
-      const pkgRoom = this.state.rooms[doorOrder.roomIndex];
-      const pkgTenant = pkgRoom?.tenant;
-      if (pkgTenant && pkgTenant.activity !== 'sleeping' && pkgTenant.activity !== 'out') {
-        const label = doorOrder.itemLabel;
-        if (!this.state.whatsappMessages) this.state.whatsappMessages = [];
-        const pendingWa = this.state.whatsappMessages.find(
-          (m) => m.id.startsWith('wa_pkg_') && m.roomIndex === doorOrder.roomIndex && !m.text
-        );
-        const alreadyPaidLegacy = this.state.whatsappMessages.some(
-          (m) => m.id.startsWith(`wa_pkg_${this.state.day}_`) && m.roomIndex === doorOrder.roomIndex && Boolean(m.text)
-        );
-        let tipPaid = 0;
-        if (!alreadyPaidLegacy) {
-          tipPaid = this.scaleRewardByLevel(4_000);
-          const hh = String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0');
-          const mm = String(Math.floor((this.state.timeOfDay % 1) * 60)).padStart(2, '0');
-          const thankText = `Makasih banyak Juragan! ${label} di depan pintu sudah saya ambil masuk ke Kamar ${pkgRoom.id}. Ini saya transfer tip ${formatRupiah(tipPaid)} ya!`;
-          if (pendingWa) {
-            pendingWa.text = thankText;
-            pendingWa.timeLabel = `${hh}.${mm}`;
-            pendingWa.read = false;
-          } else {
-            this.state.whatsappMessages.push({
-              id: `wa_pkg_${this.state.day}_${Date.now()}_${++this.waMsgSeq}`,
-              roomIndex: doorOrder.roomIndex,
-              roomId: pkgRoom.id,
-              senderName: pkgTenant.name,
-              senderRole: pkgTenant.archetypeLabel || 'Anak Kos',
-              avatarUrl: this.portraitImageForTenant(pkgTenant),
-              day: this.state.day,
-              timeLabel: `${hh}.${mm}`,
-              text: thankText,
-              read: false,
-            });
-          }
-          this.state.money += tipPaid;
-          this.state.totalEarned += tipPaid;
-          this.logBankTx(`Tip Paket Depan Pintu (${pkgTenant.name})`, tipPaid, 'lainnya');
-          this.adjustTenantSatisfaction(pkgTenant, 5);
-          this.clampRating(0.15, 'satisfaction');
-          sfx.playCash();
-        }
-        doorOrder.active = false;
-        doorOrder.pickedUp = false;
-        doorOrder.placedAtDoor = false;
-        this.toast(
-          tipPaid > 0
-            ? `${pkgTenant.name} sudah mengambil ${label} di depan pintu Kamar ${pkgRoom.id} & kirim WA makasih (+tip ${formatRupiah(tipPaid)})!`
-            : `${pkgTenant.name} sudah mengambil ${label} dari depan pintu masuk ke Kamar ${pkgRoom.id}!`
-        );
-        changed = true;
-      }
-    }
-    // Also handle Bu Dewi kresek food left at a tenant's door — auto-pickup + thank-you WA without manual WA prompt!
-    const doorKresek = this.state.buDewiOrder;
-    if (doorKresek && doorKresek.pickedUp && doorKresek.placedAtDoor) {
-      const kRoom = this.state.rooms[doorKresek.roomIndex];
-      const kTenant = kRoom?.tenant;
-      if (kTenant && kTenant.activity !== 'sleeping' && kTenant.activity !== 'out') {
-        const totalBack = doorKresek.paidUpfront ? doorKresek.tip : doorKresek.cost + doorKresek.tip;
-        const payNote = doorKresek.paidUpfront
-          ? `tip ${formatRupiah(totalBack)}`
-          : `${formatRupiah(totalBack)} (termasuk tip)`;
-        if (!this.state.whatsappMessages) this.state.whatsappMessages = [];
-        const pendingWa = this.state.whatsappMessages.find(
-          (m) => m.id.startsWith('wa_bdpkg_') && m.roomIndex === doorKresek.roomIndex && !m.text
-        );
-        const alreadyPaidLegacy = this.state.whatsappMessages.some(
-          (m) => m.id.startsWith(`wa_bdpkg_${this.state.day}_`) && m.roomIndex === doorKresek.roomIndex && Boolean(m.text)
-        );
-        if (!alreadyPaidLegacy) {
-          const hh = String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0');
-          const mm = String(Math.floor((this.state.timeOfDay % 1) * 60)).padStart(2, '0');
-          const thankText = `Makasih banyak Juragan! Kresek ${doorKresek.itemLabel} di depan pintu sudah saya ambil masuk ke Kamar ${kRoom.id}. Ini saya transfer ${payNote} ya!`;
-          if (pendingWa) {
-            pendingWa.text = thankText;
-            pendingWa.timeLabel = `${hh}.${mm}`;
-            pendingWa.read = false;
-          } else {
-            this.state.whatsappMessages.push({
-              id: `wa_bdpkg_${this.state.day}_${Date.now()}_${++this.waMsgSeq}`,
-              roomIndex: doorKresek.roomIndex,
-              roomId: kRoom.id,
-              senderName: kTenant.name,
-              senderRole: kTenant.archetypeLabel || 'Anak Kos',
-              avatarUrl: this.portraitImageForTenant(kTenant),
-              day: this.state.day,
-              timeLabel: `${hh}.${mm}`,
-              text: thankText,
-              read: false,
-            });
-          }
-          this.state.money += totalBack;
-          this.state.totalEarned += doorKresek.tip;
-          this.logBankTx(`Titip Beli Bu Dewi Depan Pintu (${kTenant.name})`, totalBack, 'usaha');
-          this.recordWeeklyProgress('jastip_warung', 1);
-          this.adjustTenantSatisfaction(kTenant, 12);
-          this.clampRating(0.06, 'satisfaction');
-          sfx.playCash();
-        }
-        const label = doorKresek.itemLabel;
-        this.state.buDewiOrder = null;
-        this.toast(
-          !alreadyPaidLegacy
-            ? `${kTenant.name} sudah mengambil kresek ${label} di depan pintu Kamar ${kRoom.id} & kirim WA makasih (+${formatRupiah(totalBack)})!`
-            : `${kTenant.name} sudah mengambil kresek ${label} dari depan pintu masuk ke Kamar ${kRoom.id}!`
-        );
-        changed = true;
-      }
-    }
-    if (changed) {
-      this.world.syncState(this.state);
-    }
+    const self = this;
+    refreshTenantActivitiesTick({
+      get state() { return self.state; },
+      get world() { return self.world; },
+      get waMsgSeq() { return self.waMsgSeq; },
+      set waMsgSeq(v) { self.waMsgSeq = v; },
+      scaleRewardByLevel: (base) => self.scaleRewardByLevel(base),
+      portraitImageForTenant: (tenant) => self.portraitImageForTenant(tenant),
+      logBankTx: (title, amount, category) => self.logBankTx(title, amount, category),
+      adjustTenantSatisfaction: (tenant, delta) => self.adjustTenantSatisfaction(tenant, delta),
+      clampRating: (delta, source) => self.clampRating(delta, source),
+      recordWeeklyProgress: (kind, delta) => self.recordWeeklyProgress(kind, delta),
+      toast: (msg, tone) => self.toast(msg, tone),
+    });
   }
 
   private triggerExpansionConstruction(kind: 'lantai_2' | 'lahan_baru' | 'blok_b_lantai_2', label: string) {
@@ -4284,84 +4183,24 @@ class JuraganKosGame {
   }
 
   private openFurnitureRepairModal(roomIndex: number, fId: FurnitureType) {
-    const room = this.state.rooms[roomIndex];
-    const t = room?.tenant;
-    const itemDef = FURNITURE_CATALOG.find((f) => f.id === fId);
-    const basePrice = itemDef?.price ?? 250_000;
-    const isEarlyLevel = getCurrentPlayerLevel(this.state) <= 5;
-    const officialCost = this.state.testMode
-      ? 0
-      : Math.max(20_000, Math.round((basePrice * (isEarlyLevel ? 0.15 : 0.3)) / 5_000) * 5_000);
-    const cheapCost = this.state.testMode
-      ? 0
-      : Math.round((officialCost * ECONOMY_CONFIG.maintenance.cheapTechCostRatio) / 5_000) * 5_000;
-
-    this.openRpgDialogue({
-      speakerName: t?.name ?? `Kamar ${room.id}`,
-      speakerRole: `Servis Barang Rusak · Kamar ${room.id}`,
-      text: `"Juragan, ${itemDef?.name ?? fId} di Kamar ${room.id} kondisinya udah di bawah 30% & rusak nih! Mau panggil tukang murah atau teknisi resmi?"`,
-      metaHtml: `Kondisi saat ini: <b>${Math.round(room.furnitureCondition?.[fId] ?? 20)}%</b>`,
-      portrait: t ? this.portraitForTenant(t) : this.portraitForStreetNpc('Pak RT Hendra'),
-      portraitImage: t ? this.portraitImageForTenant(t) : undefined,
-      choices: [
-        {
-          label: `Teknisi Resmi Bergaransi (−${formatRupiah(officialCost)})`,
-          sublabel: 'Kondisi 100% aman awet · Kepuasan penghuni +10 · Rating +0,05★',
-          tone: 'success',
-          onSelect: () => {
-            if (this.state.money < officialCost) {
-              sfx.playAlert();
-              this.toast('Saldo belum cukup untuk Teknisi Resmi!', 'warn');
-              return;
-            }
-            this.state.money -= officialCost;
-            if (officialCost > 0) this.logBankTx(`Servis Resmi ${itemDef?.name ?? fId} (Kamar ${room.id})`, -officialCost, 'perbaikan');
-            room.furnitureCondition = { ...(room.furnitureCondition ?? {}), [fId]: 100 };
-            if (room.cheapRepairRiskUntilDay) delete room.cheapRepairRiskUntilDay[fId];
-            if (t) this.adjustTenantSatisfaction(t, 10);
-            this.clampRating(0.05, 'cleanliness');
-            ensureStoryProgress(this.state).complaintsResolvedCount += 1;
-            sfx.playCash();
-            this.toast(`${itemDef?.name ?? fId} Kamar ${room.id} kinclong 100% bergaransi!`);
-            this.syncAndSave();
-            this.closeModal();
-          },
-        },
-        {
-          label: `Tukang Murah Keliling (−${formatRupiah(cheapCost)})`,
-          sublabel: 'Hemat 50%, tapi 40% peluang rusak lagi dalam 3 hari!',
-          tone: 'primary',
-          onSelect: () => {
-            if (this.state.money < cheapCost) {
-              sfx.playAlert();
-              this.toast('Saldo belum cukup untuk Tukang Murah!', 'warn');
-              return;
-            }
-            this.state.money -= cheapCost;
-            if (cheapCost > 0) this.logBankTx(`Servis Tukang Murah ${itemDef?.name ?? fId} (Kamar ${room.id})`, -cheapCost, 'perbaikan');
-            room.furnitureCondition = { ...(room.furnitureCondition ?? {}), [fId]: 78 };
-            room.cheapRepairRiskUntilDay = {
-              ...(room.cheapRepairRiskUntilDay ?? {}),
-              [fId]: this.state.day + ECONOMY_CONFIG.maintenance.cheapTechRebreakWindowDays,
-            };
-            if (t) this.adjustTenantSatisfaction(t, 5);
-            ensureStoryProgress(this.state).complaintsResolvedCount += 1;
-            sfx.playCash();
-            this.toast(`Tukang murah selesai memperbaiki ${itemDef?.name ?? fId} (semoga tidak kambuh 3 hari ini!).`, 'warn');
-            this.syncAndSave();
-            this.closeModal();
-          },
-        },
-        {
-          label: 'Tunda dulu (risiko penghuni makin kecewa)',
-          onSelect: () => {
-            this.ensureRisk().lateRepairsCount = (this.ensureRisk().lateRepairsCount ?? 0) + 1;
-            sfx.playClick();
-            this.closeModal();
-          },
-        },
-      ],
-    });
+    openFurnitureRepairModalDialog(
+      {
+        state: this.state,
+        ensureRisk: () => this.ensureRisk(),
+        portraitForTenant: (tenant) => this.portraitForTenant(tenant),
+        portraitImageForTenant: (tenant) => this.portraitImageForTenant(tenant),
+        portraitForStreetNpc: (name) => this.portraitForStreetNpc(name),
+        openRpgDialogue: (cfg) => this.openRpgDialogue(cfg),
+        logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+        adjustTenantSatisfaction: (tenant, delta) => this.adjustTenantSatisfaction(tenant, delta),
+        clampRating: (delta, source) => this.clampRating(delta, source),
+        syncAndSave: () => this.syncAndSave(),
+        closeModal: () => this.closeModal(),
+        toast: (msg, tone) => this.toast(msg, tone),
+      },
+      roomIndex,
+      fId
+    );
   }
 
   private saveChapterCheckpoint() {

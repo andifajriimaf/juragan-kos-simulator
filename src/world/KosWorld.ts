@@ -79,6 +79,8 @@ import { updateOjolSystem, type OjolSystemHost } from './ojolSystem';
 import { buildKosBuildingMesh, type KosBuildingHost } from './kosBuildingBuilder';
 import { updateStaffSystem, type StaffSystemHost } from './staffSystem';
 import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from './prospectiveFlowSystem';
+import { buildRoomVipExtrasGroup } from './roomVipExtrasBuilder';
+import { buildLaundryBasketMesh } from './laundryBasketMesh';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -1591,139 +1593,23 @@ export class KosWorld {
   }
 
   private buildRoomVipExtras(cx: number, baseY: number, divZ: number, backZ: number, isVipB: boolean, parent: THREE.Object3D, floor: 1 | 2, addColliders: boolean) {
-    // EXCLUSIVE BLOK B VIP SUITE FEATURES: 65" Luxury Smart TV + Marble Credenza, Accent Wood Panel, & Luxury Oval Spa Bathtub!
-    if (isVipB) {
-      const vipSlate = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.45 });
-      const vipGold = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.22, metalness: 0.88 });
-      const vipMarble = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.18, metalness: 0.08 });
-      const vipWalnut = this.mat(0xffffff, 0.52, makeWoodTexture('#6b3b18', '#42220d'));
-      const vipLedWarm = new THREE.MeshStandardMaterial({
-        color: 0xfef3c7,
-        emissive: 0xfbbf24,
-        emissiveIntensity: 1.1,
-        roughness: 0.2,
-      });
-
-      // 1. Luxury 65" Smart TV + Marble Credenza & Soundbar mounted on right bedroom wall (cx + 1.8, z = -8.32 — well clear of laptop desk!)
-      const tvGroup = new THREE.Group();
-      tvGroup.position.set(cx + 1.8, baseY + 0.16, -8.32);
-      tvGroup.rotation.y = -Math.PI / 2;
-      // Walnut wood-slat TV backdrop panel + warm backlight LED strip
-      this.addBox(2.05, 2.35, 0.05, 0, 1.32, -0.02, vipWalnut, tvGroup, false, false);
-      this.addBox(2.09, 0.03, 0.06, 0, 2.5, -0.01, vipGold, tvGroup, false, false);
-      this.addBox(1.88, 1.08, 0.03, 0, 1.48, 0.02, vipLedWarm, tvGroup, false, false);
-      // 65" ultra-slim TV bezel + gold bottom trim + glowing 4K Smart TV screen
-      this.addBox(1.78, 1.0, 0.05, 0, 1.48, 0.055, vipSlate, tvGroup);
-      this.addBox(1.78, 0.025, 0.055, 0, 0.985, 0.058, vipGold, tvGroup, false, false);
-      const tvTex = makeCanvasTexture(256, 144, (ctx, w, h) => {
-        const g = ctx.createLinearGradient(0, 0, w, h);
-        g.addColorStop(0, '#0f172a');
-        g.addColorStop(0.5, '#1d4ed8');
-        g.addColorStop(1, '#7c3aed');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = 'rgba(255,255,255,0.12)';
-        ctx.beginPath();
-        ctx.arc(w * 0.72, h * 0.35, 42, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fde68a';
-        ctx.font = 'bold 20px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('SMART TV 4K · VIP', w / 2, h / 2 - 4);
-        ctx.fillStyle = '#e0f2fe';
-        ctx.font = '12px sans-serif';
-        ctx.fillText('Netflix · YouTube · Spotify', w / 2, h / 2 + 18);
-      });
-      const tvScreen = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.7, 0.92),
-        new THREE.MeshBasicMaterial({ map: tvTex })
-      );
-      tvScreen.position.set(0, 1.48, 0.084);
-      tvGroup.add(tvScreen);
-      // Soundbar + floating marble & gold credenza cabinet below TV
-      this.addBox(1.15, 0.075, 0.1, 0, 0.86, 0.08, vipSlate, tvGroup);
-      this.addBox(1.9, 0.38, 0.38, 0, 0.44, 0.18, vipMarble, tvGroup);
-      this.addBox(1.92, 0.035, 0.4, 0, 0.64, 0.18, vipGold, tvGroup, false, false);
-      this.addBox(1.82, 0.025, 0.025, 0, 0.44, 0.38, vipGold, tvGroup, false, false);
-      parent.add(tvGroup);
-      if (addColliders) {
-        this.colliders.push({
-          minX: cx + 1.38,
-          maxX: cx + 1.9,
-          minZ: -9.28,
-          maxZ: -7.36,
-          floor,
-          requireBlockB: true,
-        });
-      }
-
-      // Warm ceiling cove LED accent strips in VIP bedroom
-      this.addBox(3.5, 0.04, 0.05, cx, baseY + 3.04, divZ + 0.2, vipLedWarm, parent, false, false);
-      this.addBox(3.5, 0.04, 0.05, cx, baseY + 3.04, -3.72, vipLedWarm, parent, false, false);
-
-      // 2. Luxury Freestanding Oval White Bathtub + Gold Standing Faucet flush against BOTH rear & right bathroom walls (ZERO gap!)
-      const tubGroup = new THREE.Group();
-      const tubZ = backZ + 0.51;
-      const tubX = cx + 0.92;
-      tubGroup.position.set(tubX, baseY + 0.16, tubZ);
-      // Outer sculpted marble tub shell (1.82m wide x 0.86m deep x 0.56m tall)
-      const tubShell = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.38, 0.56, 20), vipMarble);
-      tubShell.scale.set(2.05, 1, 0.98);
-      tubShell.position.set(0, 0.28, 0);
-      tubShell.castShadow = !this.isMobileGpu;
-      tubShell.receiveShadow = true;
-      tubGroup.add(tubShell);
-      // Rounded glossy rim
-      const tubRim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 10, 24), vipMarble);
-      tubRim.rotation.x = Math.PI / 2;
-      tubRim.scale.set(2.02, 0.96, 1);
-      tubRim.position.set(0, 0.56, 0);
-      tubGroup.add(tubRim);
-      // Warm shimmering aqua bathwater surface inside tub
-      const tubWater = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.39, 0.39, 0.04, 20),
-        new THREE.MeshPhysicalMaterial({
-          color: 0x38bdf8,
-          emissive: 0x0ea5e9,
-          emissiveIntensity: 0.16,
-          transparent: true,
-          opacity: 0.78,
-          roughness: 0.08,
-          metalness: 0.1,
-        })
-      );
-      tubWater.scale.set(1.94, 1, 0.9);
-      tubWater.position.set(0, 0.44, 0);
-      tubGroup.add(tubWater);
-      // Luxury curved freestanding gold filler faucet + base plate on right-rear corner of tub
-      const faucetBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.04, 12), vipGold);
-      faucetBase.position.set(0.94, 0.02, -0.26);
-      tubGroup.add(faucetBase);
-      const faucetPole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.84, 10), vipGold);
-      faucetPole.position.set(0.94, 0.44, -0.26);
-      tubGroup.add(faucetPole);
-      const faucetSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.28, 10), vipGold);
-      faucetSpout.rotation.z = Math.PI / 2.3;
-      faucetSpout.position.set(0.82, 0.84, -0.22);
-      tubGroup.add(faucetSpout);
-      // Wooden spa bridge tray across tub with folded white towel & scented candle
-      this.addBox(0.24, 0.03, 0.84, -0.22, 0.585, 0, vipWalnut, tubGroup);
-      this.addBox(0.18, 0.08, 0.26, -0.22, 0.64, 0.18, vipMarble, tubGroup);
-      const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.09, 10), vipLedWarm);
-      candle.position.set(-0.22, 0.645, -0.16);
-      tubGroup.add(candle);
-      parent.add(tubGroup);
-      if (addColliders) {
-        this.colliders.push({
-          minX: tubX - 0.94,
-          maxX: tubX + 0.94,
-          minZ: tubZ - 0.48,
-          maxZ: tubZ + 0.48,
-          floor,
-          requireBlockB: true,
-        });
-      }
-    }
+    buildRoomVipExtrasGroup(
+      {
+        isMobileGpu: this.isMobileGpu,
+        colliders: this.colliders,
+        mat: (color, roughness, map) => this.mat(color, roughness, map),
+        addBox: (w, h, d, x, y, z, material, p, cast, receive) =>
+          this.addBox(w, h, d, x, y, z, material, p, cast, receive),
+      },
+      cx,
+      baseY,
+      divZ,
+      backZ,
+      isVipB,
+      parent,
+      floor,
+      addColliders
+    );
   }
 
   private getRoomInteriorHost(): RoomInteriorHost {
@@ -4023,116 +3909,15 @@ export class KosWorld {
   }
 
   private createLaundryBasketMesh(clean: boolean, clothesCount = 2): THREE.Group {
-    const bg = new THREE.Group();
-    const count = Math.max(1, Math.min(4, clothesCount));
-
-    if (clean) {
-      // FINISHED LAUNDRY KILOAN PACKAGE: neatly ironed & folded crisp garments wrapped in glossy clear laundry plastic + ribbon + "BERSIH ✓" sticker!
-      const cleanPalette = [0xf8fafc, 0xbae6fd, 0xd1fae5, 0xfce7f3];
-      const stackH = 0.055 * count + 0.04;
-      for (let i = 0; i < count; i++) {
-        const shirtGrp = new THREE.Group();
-        const col = cleanPalette[i % cleanPalette.length];
-        const clothMat = this.mat(col, 0.65);
-        // Crisp ironed folded torso + tucked sleeves + neat collar
-        this.addBox(0.28, 0.048, 0.24, 0, 0, 0, clothMat, shirtGrp);
-        this.addBox(0.03, 0.046, 0.16, -0.145, 0, 0.01, clothMat, shirtGrp);
-        this.addBox(0.03, 0.046, 0.16, 0.145, 0, 0.01, clothMat, shirtGrp);
-        this.addBox(0.1, 0.012, 0.045, 0, 0.026, -0.075, this.mat(0xffffff, 0.5), shirtGrp);
-        shirtGrp.position.set(0, 0.045 + i * 0.052, 0);
-        bg.add(shirtGrp);
-      }
-      // Glossy clear plastic laundry wrap enclosing the neat stack!
-      const plasticWrap = new THREE.Mesh(
-        new THREE.BoxGeometry(0.35, stackH + 0.04, 0.3),
-        new THREE.MeshStandardMaterial({
-          color: 0xe0f2fe,
-          transparent: true,
-          opacity: 0.38,
-          roughness: 0.08,
-          metalness: 0.12,
-        })
-      );
-      plasticWrap.position.y = stackH / 2 + 0.03;
-      bg.add(plasticWrap);
-      // Gathered plastic top knot + sky-blue laundry ribbon tie
-      const knot = new THREE.Mesh(
-        new THREE.ConeGeometry(0.07, 0.09, 10),
-        new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.52, roughness: 0.1 })
-      );
-      knot.position.y = stackH + 0.085;
-      bg.add(knot);
-      const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.012, 8, 16), this.mat(0x0284c7, 0.35));
-      ribbon.rotation.x = Math.PI / 2;
-      ribbon.position.y = stackH + 0.055;
-      bg.add(ribbon);
-      // White "LAUNDRY BERSIH ✓" sticker label on top of plastic package
-      this.addBox(0.14, 0.008, 0.09, 0, stackH + 0.052, 0.04, this.mat(0xffffff, 0.5), bg);
-      this.addBox(0.11, 0.01, 0.02, 0, stackH + 0.054, 0.025, this.mat(0x0284c7, 0.4), bg);
-      this.addBox(0.09, 0.01, 0.015, 0, stackH + 0.054, 0.055, this.mat(0x16a34a, 0.4), bg);
-      return bg;
-    }
-
-    // DIRTY LAUNDRY HAMPER: ventilated woven basket overflowing with crumpled, mismatched worn clothes & sleeves hanging out!
-    const tub = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.24, 0.175, 0.23, 14),
-      this.mat(0xd97706, 0.68)
+    return buildLaundryBasketMesh(
+      {
+        mat: (color, roughness, map) => this.mat(color, roughness, map),
+        addBox: (w, h, d, x, y, z, material, p, cast, receive) =>
+          this.addBox(w, h, d, x, y, z, material, p, cast, receive),
+      },
+      clean,
+      clothesCount
     );
-    tub.position.y = 0.115;
-    bg.add(tub);
-    // Horizontal basket weave bands
-    for (const wy of [0.07, 0.15]) {
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.2 + wy * 0.18, 0.009, 6, 16), this.mat(0xb45309, 0.72));
-      band.rotation.x = Math.PI / 2;
-      band.position.y = wy;
-      bg.add(band);
-    }
-    const rim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.238, 0.018, 8, 18),
-      this.mat(0xb45309, 0.55)
-    );
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.23;
-    bg.add(rim);
-    // Side carry handles
-    for (const sx of [-0.24, 0.24]) {
-      this.addBox(0.032, 0.052, 0.095, sx, 0.23, 0, this.mat(0xfef3c7, 0.6), bg);
-    }
-
-    // Crumpled dirty clothes stuffed inside & overflowing rim (muted worn shirt, denim jeans, stained tee)
-    const dirtyPalette = [0xb91c1c, 0x1d4ed8, 0xa16207, 0x6d28d9];
-    for (let i = 0; i < count; i++) {
-      const messyGrp = new THREE.Group();
-      const col = dirtyPalette[i % dirtyPalette.length];
-      const clothMat = this.mat(col, 0.92);
-      // Rumpled cloth lump
-      const lump = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), clothMat);
-      lump.scale.set(1.32, 0.52, 1.15);
-      messyGrp.add(lump);
-      // Hanging wrinkled sleeve / pant leg flopping over edge
-      const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.032, 0.14), clothMat);
-      sleeve.position.set(i % 2 === 0 ? 0.12 : -0.12, -0.015, 0.07);
-      sleeve.rotation.set(0.35, i % 2 === 0 ? -0.4 : 0.4, i % 2 === 0 ? -0.25 : 0.25);
-      messyGrp.add(sleeve);
-      // Subtle brownish dust/stain patch on dirty garment
-      const stain = new THREE.Mesh(new THREE.CircleGeometry(0.032, 8), this.mat(0x78350f, 0.95));
-      stain.rotation.x = -Math.PI / 2;
-      stain.position.set((i % 2 === 0 ? -0.04 : 0.04), 0.062, 0.02);
-      messyGrp.add(stain);
-
-      messyGrp.position.set(
-        (i % 2 === 0 ? -0.035 : 0.035),
-        0.235 + i * 0.056,
-        (i % 2 === 0 ? 0.025 : -0.025)
-      );
-      messyGrp.rotation.set(
-        (i % 2 === 0 ? 0.14 : -0.11),
-        (i - 1) * 0.42,
-        (i % 2 === 0 ? -0.12 : 0.12)
-      );
-      bg.add(messyGrp);
-    }
-    return bg;
   }
 
   private setSpriteBadge(sprite: THREE.Sprite, text: string, bg: string) {
