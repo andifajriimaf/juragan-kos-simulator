@@ -1,0 +1,198 @@
+// Modal "Status Kamar Kos": atur tarif sewa kos (−20%…+25%), tarif khusus per
+// kamar, dan pasang stok furnitur ke kamar. Dipindah dari `main.ts` supaya modal
+// punya modul sendiri; perilaku & urutan tombolnya tidak diubah.
+
+import type { FurnitureType, GameState, RoomState } from '../../types.ts';
+import { computeRoomRent, formatRp as formatRupiah, FURNITURE_CATALOG, getWallPaint, roomHasBed } from '../../data.ts';
+import { ALL_FURNITURE_TYPES } from '../../game/furniture.ts';
+import { clampCustomRentDelta, computeEffectiveRoomRent } from '../../game/roomRent.ts';
+import { getRatingTierInfo } from '../../economyConfig.ts';
+import { sfx } from '../../audio.ts';
+
+/** Bagian `JuraganKosGame` yang dipakai modal status kamar. */
+export interface RoomsModalHost {
+  currentState(): GameState;
+  elModalBody: HTMLElement;
+  openModal(title: string, html: string): void;
+  toast(msg: string, variant?: 'ok' | 'warn' | 'danger'): void;
+  ensureRisk(): NonNullable<GameState['risk']>;
+  adjustTenantSatisfaction(t: NonNullable<RoomState['tenant']>, delta: number): void;
+  clampRating(delta: number): void;
+  syncAndSave(): void;
+}
+
+/** Modal status kamar: tarif sewa kos, tarif khusus kamar, dan pemasangan stok. */
+export function openRoomsModal(host: RoomsModalHost): void {
+  const st = host.currentState();
+  let html = '';
+  const risk = host.ensureRisk();
+  const markupPct = Math.max(-20, Math.min(25, risk.rentMarkupPct ?? 0));
+  const tierInfo = getRatingTierInfo(st.rating);
+  const markupLabel = markupPct > 0 ? `+${markupPct}%` : `${markupPct}%`;
+  const markupNote =
+    markupPct < 0
+      ? 'Harga diskon: kamar lebih cepat laku & kepuasan penghuni naik.'
+      : markupPct === 0
+      ? 'Tarif standar pasar: seimbang antara pemasukan & kepuasan.'
+      : st.rating >= 4.5 && markupPct <= 15
+      ? 'Kos Favorit (≥4,5★): naik hingga +15% aman tanpa penalti kepuasan!'
+      : 'Tarif tinggi: pemasukan naik, tapi calon bisa menolak & kepuasan penghuni turun.';
+
+  html += `
+      <div class="card-row" style="flex-direction:column;align-items:stretch;background:#fffbeb;border:1.5px solid #fcd34d;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <strong style="color:#92400e;">💰 Atur Tarif Sewa Kos</strong>
+          <span class="pill-tag" style="background:${markupPct > 0 ? '#fee2e2;color:#b91c1c' : markupPct < 0 ? '#dcfce7;color:#15803d' : '#e2e8f0;color:#334155'};">${markupLabel}</span>
+        </div>
+        <div style="font-size:12px;color:#78350f;margin:4px 0 8px;">${markupNote}</div>
+        <div class="btn-row" style="gap:6px;">
+          <button class="btn-success" id="btn-rent-down" ${markupPct <= -20 ? 'disabled' : ''}>−5% Turunkan</button>
+          <button class="btn-secondary" id="btn-rent-reset" ${markupPct === 0 ? 'disabled' : ''}>Reset 0%</button>
+          <button class="btn-primary" id="btn-rent-up" ${markupPct >= 25 ? 'disabled' : ''}>+5% Naikkan</button>
+        </div>
+      </div>
+    `;
+
+  const invEntries = ALL_FURNITURE_TYPES.filter((k) => (st.inventory[k] ?? 0) > 0);
+
+  if (invEntries.length > 0) {
+    const invText = invEntries
+      .map((k) => {
+        const item = FURNITURE_CATALOG.find((c) => c.id === k)!;
+        return `${item.name} (${st.inventory[k]})`;
+      })
+      .join(', ');
+    html += `<div class="dialog-bubble"><strong>Stok Furnitur & Dekorasi Siap Pasang:</strong> ${invText}</div>`;
+  }
+
+  st.rooms.forEach((r, rIdx) => {
+    const baseRent = computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
+    const customDelta = clampCustomRentDelta(r.customRentDelta);
+    const rent = computeEffectiveRoomRent(baseRent, tierInfo.rentMultiplier, markupPct, customDelta);
+    const deltaLabel =
+      customDelta === 0
+        ? 'Standar'
+        : customDelta > 0
+          ? `+${formatRupiah(customDelta)}`
+          : `−${formatRupiah(Math.abs(customDelta))}`;
+    const installedList = ALL_FURNITURE_TYPES.filter((f) => r.furniture[f]);
+    const furnNames =
+      installedList.length > 0
+        ? installedList
+            .map((f) => FURNITURE_CATALOG.find((c) => c.id === f)?.name.split(' ')[0])
+            .join(', ')
+        : 'Belum ada furnitur';
+
+    const paint = getWallPaint(r.wallPaint);
+    const floorTag = r.block === 'B' ? 'Blok B' : r.floor === 2 ? 'Lt.2' : 'Lt.1';
+
+    const statusBadge = r.tenant
+      ? r.tenant.rentStatus === 'late'
+        ? `<span class="pill-tag bad">Nunggak! (${r.tenant.name})</span>`
+        : r.tenant.rentStatus === 'due'
+        ? `<span class="pill-tag">Siap Bayar (${r.tenant.name})</span>`
+        : `<span class="pill-tag ok">Terisi: ${r.tenant.name}</span>`
+      : roomHasBed(r)
+      ? `<span class="pill-tag ok">Siap Disewa</span>`
+      : `<span class="pill-tag bad">Butuh Kasur</span>`;
+
+    const installBtns = invEntries
+      .filter((ft) => !r.furniture[ft])
+      .map((ft) => {
+        const item = FURNITURE_CATALOG.find((c) => c.id === ft)!;
+        return `<button class="btn-success" data-install-room="${rIdx}" data-install-type="${ft}">Pasang ${item.name.split(' ')[0]}</button>`;
+      })
+      .join('');
+
+    html += `
+        <div class="card-row" style="flex-direction:column; align-items:stretch;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <h3>Kamar ${r.id} <span class="pill-tag">${floorTag}</span> ${statusBadge}</h3>
+            <strong style="color:#15803d;">${formatRupiah(rent)}/10 hari</strong>
+          </div>
+          <p style="font-size:12.5px; color:#57534e; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span class="paint-dot" style="background:${paint.cssHex}; width:12px; height:12px; display:inline-block;"></span>
+            Cat: <b>${paint.name}</b> &bull; Isi: ${furnNames} ${r.lampBroken ? ' &bull; <b style="color:#dc2626;">Lampu Mati!</b>' : ''}
+          </p>
+          <div class="room-rent-adj-row">
+            <span class="room-rent-adj-lbl">Tarif khusus: <b>${deltaLabel}</b></span>
+            <div class="room-rent-adj-btns">
+              <button type="button" class="room-adj-btn" data-room-delta="${rIdx}" data-delta="-25000" ${customDelta <= -100_000 ? 'disabled' : ''}>−25rb</button>
+              <button type="button" class="room-adj-btn" data-room-delta="${rIdx}" data-delta="0" ${customDelta === 0 ? 'disabled' : ''}>Reset</button>
+              <button type="button" class="room-adj-btn" data-room-delta="${rIdx}" data-delta="25000" ${customDelta >= 150_000 ? 'disabled' : ''}>+25rb</button>
+            </div>
+          </div>
+          ${installBtns ? `<div class="btn-row">${installBtns}</div>` : ''}
+        </div>
+      `;
+  });
+
+  host.openModal(`Status Kamar Kos (${st.rooms.length} Kamar)`, html);
+
+  const setMarkup = (nextPct: number) => {
+    const clamped = Math.max(-20, Math.min(25, nextPct));
+    const diff = clamped - (risk.rentMarkupPct ?? 0);
+    risk.rentMarkupPct = clamped;
+    if (diff > 0 && !(st.rating >= 4.5 && clamped <= 15)) {
+      st.rooms.forEach((rm) => {
+        if (rm.tenant) host.adjustTenantSatisfaction(rm.tenant, -4);
+      });
+    } else if (diff < 0) {
+      st.rooms.forEach((rm) => {
+        if (rm.tenant) host.adjustTenantSatisfaction(rm.tenant, 3);
+      });
+    }
+    sfx.playClick();
+    host.toast(`Tarif sewa kos diatur ke ${clamped > 0 ? `+${clamped}%` : `${clamped}%`}.`);
+    host.syncAndSave();
+    openRoomsModal(host);
+  };
+  document.getElementById('btn-rent-down')?.addEventListener('click', () => setMarkup(markupPct - 5));
+  document.getElementById('btn-rent-reset')?.addEventListener('click', () => setMarkup(0));
+  document.getElementById('btn-rent-up')?.addEventListener('click', () => setMarkup(markupPct + 5));
+
+  host.elModalBody.querySelectorAll<HTMLButtonElement>('[data-room-delta]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const rIdx = Number(btn.dataset.roomDelta);
+      const step = Number(btn.dataset.delta);
+      const room = st.rooms[rIdx];
+      if (!room) return;
+      const prevDelta = room.customRentDelta ?? 0;
+      const nextDelta = step === 0 ? 0 : Math.max(-100_000, Math.min(150_000, prevDelta + step));
+      if (nextDelta === prevDelta) return;
+      const deltaDiff = nextDelta - prevDelta;
+      room.customRentDelta = nextDelta;
+      if (room.tenant) {
+        room.tenant.agreedRent = Math.max(250_000, (room.tenant.agreedRent || 350_000) + deltaDiff);
+        if (deltaDiff > 0) host.adjustTenantSatisfaction(room.tenant, -3);
+        else host.adjustTenantSatisfaction(room.tenant, 2);
+      }
+      sfx.playClick();
+      host.toast(
+        nextDelta === 0
+          ? `Tarif khusus Kamar ${room.id} dikembalikan ke standar.`
+          : `Tarif Kamar ${room.id} diatur ${nextDelta > 0 ? `+${formatRupiah(nextDelta)}` : `−${formatRupiah(Math.abs(nextDelta))}`}.`
+      );
+      host.syncAndSave();
+      openRoomsModal(host);
+    });
+  });
+
+  host.elModalBody.querySelectorAll<HTMLButtonElement>('[data-install-room]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const rIdx = Number(btn.dataset.installRoom);
+      const ft = btn.dataset.installType as FurnitureType;
+      const room = st.rooms[rIdx];
+      if (room && (st.inventory[ft] ?? 0) > 0 && !room.furniture[ft]) {
+        st.inventory[ft] -= 1;
+        room.furniture[ft] = true;
+        const item = FURNITURE_CATALOG.find((c) => c.id === ft)!;
+        host.clampRating(item.ratingBonus);
+        sfx.playPlace();
+        host.toast(`${item.name} terpasang di Kamar ${room.id}!`);
+        host.syncAndSave();
+        openRoomsModal(host);
+      }
+    });
+  });
+}
