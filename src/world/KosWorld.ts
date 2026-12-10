@@ -699,6 +699,19 @@ export class KosWorld {
     this.playerRig?.setSitting(sitting);
   }
 
+  /** Returns all bench seats currently occupied or reserved by tenants (for preventing player overlap). */
+  public getOccupiedBenchSeats(): [number, number, number][] {
+    const seats: [number, number, number][] = [];
+    for (const rv of this.rooms) {
+      if (rv.tenantRoam?.benchSeat) {
+        seats.push(rv.tenantRoam.benchSeat);
+      } else if (rv.tenantRig?.isSitting && rv.tenantRig.group.visible) {
+        seats.push([rv.tenantRig.group.position.x, rv.tenantRig.group.position.z, 0]);
+      }
+    }
+    return seats;
+  }
+
   private playerSprinting = false;
 
   public setPlayerSprinting(sprinting: boolean) {
@@ -5399,9 +5412,12 @@ export class KosWorld {
             if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
             if (!rv.tenantRoam) {
               const benchSpots = getYardBenchSeats(Boolean(state.upgrades.kolam_mewah));
-              const occupiedSeats = this.rooms
+              const occupiedSeats: ([number, number, number] | undefined)[] = this.rooms
                 .filter((_, oIdx) => oIdx !== idx)
                 .map((other) => other.tenantRoam?.benchSeat);
+              if (this.playerRig?.isSitting) {
+                occupiedSeats.push([this.playerRig.group.position.x, this.playerRig.group.position.z, 0]);
+              }
               const freeSeat = findFreeBenchSeat(benchSpots, occupiedSeats);
               const sitOnBench = Boolean(freeSeat);
               const seat: [number, number, number] = freeSeat ?? [3.15, 1.85, Math.PI / 2];
@@ -9739,9 +9755,12 @@ export class KosWorld {
           if (roam.timer <= 0) {
             if (roam.mode === 'hangout') {
               const benchSeats = getYardBenchSeats(Boolean(state.upgrades.kolam_mewah));
-              const occupiedSeats = this.rooms
+              const occupiedSeats: ([number, number, number] | undefined)[] = this.rooms
                 .filter((_, oIdx) => oIdx !== idx)
                 .map((other) => other.tenantRoam?.benchSeat);
+              if (this.playerRig?.isSitting) {
+                occupiedSeats.push([this.playerRig.group.position.x, this.playerRig.group.position.z, 0]);
+              }
               const freeBench = findFreeBenchSeat(benchSeats, occupiedSeats);
               const roll = Math.random();
               const facilitySpots: [number, number, number][] = [];

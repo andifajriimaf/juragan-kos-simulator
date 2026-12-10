@@ -71,6 +71,7 @@ import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstall
 import { decideRentDay } from './game/economy/rentDay';
 import { sfx } from './audio';
 import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
+import { pickAvailableSideSeat } from './world/tenantRoam';
 import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, resolveStreetNpcPortraitProfile } from './world/streetWalkers';
 import { PlayerControls } from './controls/PlayerControls';
 import { CharacterCreatorUI, DEFAULT_APPEARANCE } from './ui/CharacterCreator';
@@ -3832,14 +3833,12 @@ class JuraganKosGame {
           this.world.setPlayerSitting(false);
           this.toast('Berdiri dari kursi taman.');
         } else {
-          // Pick one of the 2 side seats (matching NPC bench slots), preferring the unoccupied / closest side!
+          // Pick one of the 2 side seats (matching NPC bench slots), NEVER overlapping a seated tenant!
           const pPos = this.controls.playerPos;
-          const pickSideSeat = (a: [number, number, number], b: [number, number, number]): [number, number, number] => {
-            const dA = Math.hypot(pPos.x - a[0], pPos.z - a[1]);
-            const dB = Math.hypot(pPos.x - b[0], pPos.z - b[1]);
-            return dA <= dB ? a : b;
-          };
-          let seat: [number, number, number];
+          const occupiedSeats = this.world.getOccupiedBenchSeats();
+          const pickSideSeat = (a: [number, number, number], b: [number, number, number]) =>
+            pickAvailableSideSeat(pPos.x, pPos.z, a, b, occupiedSeats);
+          let seat: [number, number, number] | null;
           let seatY = 0.0;
           let seatToast = 'Duduk santai di kursi tepi kolam. Tekan E/klik lagi atau gerakkan joystick untuk berdiri.';
           if (target.id === 'gazebo_taman') {
@@ -3854,6 +3853,11 @@ class JuraganKosGame {
             seat = pickSideSeat([4.48, 1.25, Math.PI / 2], [4.48, 2.05, Math.PI / 2]);
           } else {
             seat = pickSideSeat([-4.68, 4.12, Math.PI], [-3.92, 4.12, Math.PI]);
+          }
+          if (!seat) {
+            sfx.playAlert();
+            this.toast('Kursi sedang penuh dipakai anak kos! Tunggu ada sisi yang kosong ya.', 'warn');
+            break;
           }
           this.controls.sitAt(seat[0], seatY, seat[1], seat[2]);
           this.world.setPlayerSitting(true);
