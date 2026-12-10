@@ -1,0 +1,100 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { GameState, TenantData } from '../src/types.ts';
+import type { DialogueOpenConfig } from '../src/ui/dialogue/NpcDialogueUI.ts';
+
+(globalThis as { window?: unknown }).window ??= {};
+const { openTenantModal } = await import('../src/ui/modals/tenantModal.ts');
+const { createInitialState, createDefaultRiskState } = await import('../src/game/save/saveState.ts');
+
+function tenant(overrides: Partial<TenantData> = {}): TenantData {
+  return {
+    id: 't1', name: 'Rina', archetype: 'mahasiswa', archetypeLabel: 'Mahasiswi', bio: '', wishSummary: '',
+    preferredFurniture: [], excuse: 'Belum gajian', dailyBudget: 0, shirtColor: 0, pantsColor: 0, skinColor: 0,
+    hairColor: 0, hasHijab: false, hasCap: false, needsAC: false, wifiSensitive: false, messiness: 0,
+    lateChance: 0.3, rentStatus: 'paid', daysStayed: 99, missedPayments: 0, agreedRent: 300_000, matchScore: 0,
+    ...overrides,
+  } as TenantData;
+}
+
+function open(setup: (st: GameState) => void) {
+  const st = createInitialState('normal');
+  setup(st);
+  let cfg: DialogueOpenConfig | null = null;
+  const calls: string[] = [];
+  const impl: Record<string, (...args: never[]) => unknown> = {
+    currentState: () => st,
+    openRpgDialogue: (c: DialogueOpenConfig) => { cfg = c; },
+    ensureRisk: () => (st.risk ??= createDefaultRiskState()),
+    ensureDailyChores: () => (st.dailyChores ??= { day: st.day, coffeeSoldCount: 0 } as NonNullable<GameState['dailyChores']>),
+    ensureDailySideStoryTopics: () => ({ day: st.day, ids: new Set<string>() }),
+    hangoutDay: () => -1,
+    isBuDewiOpen: () => false,
+    scaleRewardByLevel: (x: number) => x,
+  };
+  const host = new Proxy({}, {
+    get: (_, p: string) => (...args: never[]) => { calls.push(p); return impl[p]?.(...args); },
+  });
+  openTenantModal(host as Parameters<typeof openTenantModal>[0], 0);
+  assert.ok(cfg, 'dialogue should open');
+  const dialogue = cfg as DialogueOpenConfig;
+  const labels = dialogue.choices.map((c) => c.label);
+  const pick = (re: RegExp) => {
+    const c = dialogue.choices.find((x) => re.test(x.label));
+    assert.ok(c, `choice ${re} not found in ${labels.join(' | ')}`);
+    c.onSelect();
+  };
+  return { st, dialogue, labels, calls, pick };
+}
+
+test('no tenant in the room opens nothing', () => {
+  const st = createInitialState('normal');
+  st.rooms[0].tenant = null;
+  let opened = false;
+  const host = new Proxy({}, { get: (_, p) => () => (p === 'currentState' ? st : p === 'openRpgDialogue' ? (opened = true) : undefined) });
+  openTenantModal(host as Parameters<typeof openTenantModal>[0], 0);
+  assert.equal(opened, false);
+});
+
+test('due rent: collecting it pays the room rent and schedules the next bill', () => {
+  const { st, dialogue, labels, pick } = open((s) => { s.rooms[0].tenant = tenant({ rentStatus: 'due' }); });
+  assert.match(dialogue.text, /uang kos hari ini/);
+  assert.equal(labels.at(-1), 'Tutup obrolan');
+  const before = st.money;
+  pick(/^Terima uang sewa/);
+  assert.equal(st.money - before, 300_000);
+  assert.equal(st.rooms[0].tenant?.rentStatus, 'paid');
+  assert.ok((st.rooms[0].tenant?.nextBillDay ?? 0) > st.day);
+});
+
+test('late rent offers polite, grace, force and evict in that order', () => {
+  const { labels } = open((s) => { s.rooms[0].tenant = tenant({ rentStatus: 'late', missedPayments: 2 }); });
+  const collect = labels.filter((l) => /^[1-4]\. /.test(l)).map((l) => l.slice(0, 2));
+  assert.deepEqual(collect, ['1.', '2.', '3.', '4.']);
+});
+
+test('late rent after a grace period only leaves force-collect and evict', () => {
+  const { labels } = open((s) => { s.day = 5; s.rooms[0].tenant = tenant({ rentStatus: 'late', politePayDay: 7 }); });
+  assert.deepEqual(labels.filter((l) => /^[1-4]\. /.test(l)).map((l) => l.slice(0, 2)), ['3.', '4.']);
+});
+
+test('carried Bu Dewi order jumps to the top, ahead of the Ojol handoff', () => {
+  const { labels, dialogue } = open((s) => {
+    s.rooms[0].tenant = tenant({ complaint: { id: 'c1', kind: 'atap_bocor', message: 'Atap bocor!', resolved: false, repairCost: 80_000, rewardMoney: 0 } });
+    s.ojolOrder = { ...s.ojolOrder, active: true, pickedUp: true, placedAtDoor: false, roomIndex: 0, itemLabel: 'Paket COD' };
+    s.buDewiOrder = { roomIndex: 0, tenantName: 'Rina', itemLabel: 'Pecel Lele', cost: 20_000, tip: 4_500, paidUpfront: false, pickedUp: true, placedAtDoor: false, day: s.day };
+    s.money = 10_000;
+  });
+  assert.match(labels[0], /Titipan Warung Bu Dewi/);
+  assert.match(labels[1], /Serahkan Paket COD/);
+  assert.match(dialogue.metaHtml ?? '', /Kendala Darurat/);
+  const repair = dialogue.choices.find((c) => /^Panggil tukang/.test(c.label));
+  assert.equal(repair?.disabled, true);
+});
+
+test('evicting a paid tenant refunds the deposit and empties the room', () => {
+  const { st, pick } = open((s) => { s.money = 500_000; s.rooms[0].tenant = tenant({ depositPaid: 150_000 }); });
+  pick(/^Keluarkan dari Kamar/);
+  assert.equal(st.money, 350_000);
+  assert.equal(st.rooms[0].tenant, null);
+});

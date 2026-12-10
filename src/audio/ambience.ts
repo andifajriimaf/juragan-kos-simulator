@@ -22,10 +22,13 @@ export class AmbiencePlayer {
   private trafficCooldown = 1.4;
   private footstepTimer = 0;
 
-  constructor(
-    private readonly core: AudioCore,
-    private readonly playFootstep: (surface: FootstepSurface) => void
-  ) {}
+  private readonly core: AudioCore;
+  private readonly playFootstep: (surface: FootstepSurface) => void;
+
+  constructor(core: AudioCore, playFootstep: (surface: FootstepSurface) => void) {
+    this.core = core;
+    this.playFootstep = playFootstep;
+  }
 
   syncRainGain() {
     if (!this.core.ctx || !this.rainGain || !this.rainFilter) return;

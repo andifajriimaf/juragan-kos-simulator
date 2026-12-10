@@ -2,7 +2,11 @@ import type { AudioCore, FootstepSurface } from './core.ts';
 
 /** One-shot gameplay sound effects. */
 export class SoundEffects {
-  constructor(protected readonly core: AudioCore) {}
+  protected readonly core: AudioCore;
+
+  constructor(core: AudioCore) {
+    this.core = core;
+  }
 
   playFootstep(surface: FootstepSurface = 'tile') {
     if (surface === 'tile') {

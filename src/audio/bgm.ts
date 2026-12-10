@@ -15,10 +15,13 @@ export class BgmPlayer {
   private bgmPausedByMenu = false;
   private bgmWasRunningBeforePause = false;
 
-  constructor(
-    private readonly core: AudioCore,
-    private readonly mood: BgmMood
-  ) {}
+  private readonly core: AudioCore;
+  private readonly mood: BgmMood;
+
+  constructor(core: AudioCore, mood: BgmMood) {
+    this.core = core;
+    this.mood = mood;
+  }
 
   start() {
     if (this.bgmTimer !== null) return;
