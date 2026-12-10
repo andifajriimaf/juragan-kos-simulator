@@ -127,6 +127,7 @@ import { isBuDewiOpenTime, isLaundryOpenTime } from './game/businessHours';
 import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openHelpModal } from './ui/modals/helpModal';
+import { openAdoptPetModal } from './ui/modals/petAdoptModal';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 const APP_VERSION = '0.2.0';
@@ -7682,59 +7683,21 @@ class JuraganKosGame {
   private helpTab: HelpTab = 'kontrol';
 
   private openAdoptPetModal(kind: 'cat' | 'dog', price: number) {
-    const isCat = kind === 'cat';
-    const suggestions = isCat
-      ? ['Mochi', 'Milo', 'Luna', 'Chiko', 'Cimol']
-      : ['Bruno', 'Boby', 'Milo', 'Roki', 'Ciko'];
-    const label = isCat ? 'Kucing Peliharaan' : 'Anjing Pug';
-    const chipsHtml = suggestions
-      .map((n) => `<button type="button" class="shop-tab pet-name-chip" data-name="${n}">${n}</button>`)
-      .join('');
-    this.openModal(
-      `Beri Nama ${label}`,
-      `
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <p style="margin:0;font-size:13px;color:#57534e;">
-          Ketik nama panggilan atau pilih saran nama lucu buat <b>${label}</b> barumu sebelum diadopsi (${formatRupiah(price)}):
-        </p>
-        <input id="input-pet-name" type="text" maxlength="14" value="${suggestions[0]}" placeholder="Ketik nama peliharaan..." style="width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid #d6d3d1;font-size:14px;font-weight:700;box-sizing:border-box;" />
-        <div class="shop-tabs" style="margin:0;">${chipsHtml}</div>
-        <button id="btn-confirm-adopt-pet" class="btn-primary" style="width:100%;">Adopsi Sekarang (${formatRupiah(price)})</button>
-      </div>
-      `
+    openAdoptPetModal(
+      {
+        currentState: () => this.state,
+        openModal: (title, html) => this.openModal(title, html),
+        closeModal: () => this.closeModal(),
+        toast: (msg, variant) => this.toast(msg, variant),
+        logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+        clampRating: (delta) => this.clampRating(delta),
+        syncAndSave: () => this.syncAndSave(),
+        petHeartFeedback: () => this.world.spawnPlayerFeedback('heart'),
+        refreshPhone: () => this.phone.refresh(this.state),
+      },
+      kind,
+      price
     );
-    const inputEl = document.getElementById('input-pet-name') as HTMLInputElement | null;
-    document.querySelectorAll<HTMLButtonElement>('.pet-name-chip').forEach((chip) => {
-      chip.addEventListener('click', () => {
-        if (inputEl && chip.dataset.name) inputEl.value = chip.dataset.name;
-      });
-    });
-    document.getElementById('btn-confirm-adopt-pet')?.addEventListener('click', () => {
-      const chosen = (inputEl?.value || '').trim().slice(0, 14) || suggestions[0];
-      if (this.state.money < price) {
-        sfx.playAlert();
-        this.toast('Saldo belum cukup untuk adopsi!', 'warn');
-        this.closeModal();
-        return;
-      }
-      this.state.money -= price;
-      if (isCat) {
-        this.state.hasPetCat = true;
-        this.state.petCatName = chosen;
-        this.logBankTx(`Adopsi Kucing "${chosen}"`, -price, 'belanja');
-      } else {
-        this.state.hasPetDog = true;
-        this.state.petDogName = chosen;
-        this.logBankTx(`Adopsi Anjing Pug "${chosen}"`, -price, 'belanja');
-      }
-      this.clampRating(0.15);
-      sfx.playCash();
-      this.world.spawnPlayerFeedback('heart');
-      this.toast(`${chosen} resmi jadi peliharaan kos! Cari dia di halaman & elus tiap hari!`);
-      this.closeModal();
-      this.syncAndSave();
-      this.phone.refresh(this.state);
-    });
   }
 
   getHelpTab(): HelpTab {
