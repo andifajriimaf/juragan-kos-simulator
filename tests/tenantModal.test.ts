@@ -80,7 +80,7 @@ test('late rent after a grace period only leaves force-collect and evict', () =>
 
 test('carried Bu Dewi order jumps to the top, ahead of the Ojol handoff', () => {
   const { labels, dialogue } = open((s) => {
-    s.rooms[0].tenant = tenant({ complaint: { id: 'c1', kind: 'leak', message: 'Atap bocor!', resolved: false, repairCost: 80_000, rewardMoney: 0 } });
+    s.rooms[0].tenant = tenant({ complaint: { id: 'c1', kind: 'atap_bocor', message: 'Atap bocor!', resolved: false, repairCost: 80_000, rewardMoney: 0 } });
     s.ojolOrder = { ...s.ojolOrder, active: true, pickedUp: true, placedAtDoor: false, roomIndex: 0, itemLabel: 'Paket COD' };
     s.buDewiOrder = { roomIndex: 0, tenantName: 'Rina', itemLabel: 'Pecel Lele', cost: 20_000, tip: 4_500, paidUpfront: false, pickedUp: true, placedAtDoor: false, day: s.day };
     s.money = 10_000;
