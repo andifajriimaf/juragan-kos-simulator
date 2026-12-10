@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { areAllTenantsHappy, isBillingDay, isLoanInterestDay, nextHappyStreak, settleBillingCycle } from '../src/game/dayTick.ts';
-import { computeBillingCycleBills } from '../src/economyConfig.ts';
+import { computeBillingCycleBills } from '../src/data/economyConfig.ts';
 
 test('hari tagihan dihitung dari siklus 10 hari, hari pertama tidak dihitung', () => {
   assert.equal(isBillingDay(1), false);

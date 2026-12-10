@@ -1,7 +1,7 @@
 // Logika rollover harian yang murni: tagihan tiap siklus 10 hari, gaji staf, bunga pinjaman,
 // dan bonus streak kos ramah. Dipisah dari main.ts supaya bisa diuji tanpa DOM/THREE.
 
-import { BILLING_CYCLE_DAYS, computeBillingCycleBills, computeMinInstallment, loanMonthlyInterest, type MonthlyBillBreakdown } from '../economyConfig.ts';
+import { BILLING_CYCLE_DAYS, computeBillingCycleBills, computeMinInstallment, loanMonthlyInterest, type MonthlyBillBreakdown } from '../data/economyConfig.ts';
 
 /** Hari bunga pinjaman bulanan (hari 31, 61, 91, ... = awal bulan ke-2 dst). */
 export function isLoanInterestDay(day: number): boolean {

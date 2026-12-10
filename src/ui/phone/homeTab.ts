@@ -3,7 +3,7 @@
 // punya modul sendiri (SRP). Isi & perilakunya tidak diubah, hanya pindah file.
 
 import type { GameState } from '../../types.ts';
-import { formatRp } from '../../data.ts';
+import { formatRp } from '../../data/data.ts';
 import { ACHIEVEMENTS } from '../../story/storyAchievements.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';

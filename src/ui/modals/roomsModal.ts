@@ -3,10 +3,10 @@
 // punya modul sendiri; perilaku & urutan tombolnya tidak diubah.
 
 import type { FurnitureType, GameState, RoomState } from '../../types.ts';
-import { computeRoomRent, formatRp as formatRupiah, FURNITURE_CATALOG, getWallPaint, roomHasBed } from '../../data.ts';
+import { computeRoomRent, formatRp as formatRupiah, FURNITURE_CATALOG, getWallPaint, roomHasBed } from '../../data/data.ts';
 import { ALL_FURNITURE_TYPES } from '../../game/furniture.ts';
 import { clampCustomRentDelta, computeEffectiveRoomRent } from '../../game/roomRent.ts';
-import { getRatingTierInfo } from '../../economyConfig.ts';
+import { getRatingTierInfo } from '../../data/economyConfig.ts';
 import { sfx } from '../../audio.ts';
 
 /** Bagian `JuraganKosGame` yang dipakai modal status kamar. */

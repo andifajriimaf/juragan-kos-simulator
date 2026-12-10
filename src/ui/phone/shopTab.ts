@@ -13,7 +13,7 @@ import {
   SIDE_BUSINESS_CATALOG,
   WALL_PAINT_CATALOG,
   YARD_DECOR_CATALOG,
-} from '../../data.ts';
+} from '../../data/data.ts';
 import { getCurrentPlayerLevel } from '../../story/story.ts';
 import {
   canNegotiateStaffSalary,

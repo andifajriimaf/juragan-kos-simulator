@@ -13,7 +13,7 @@ import {
   nextRentBillDay,
   politePayDelayDays,
   shouldTenantFlee,
-} from '../src/economyConfig.ts';
+} from '../src/data/economyConfig.ts';
 import {
   BASE_ROOM_RENT,
   computeRoomRent,
@@ -21,7 +21,7 @@ import {
   KOS_THEME_CATALOG,
   MAX_ROOM_RENT,
   WALL_PAINT_CATALOG,
-} from '../src/data.ts';
+} from '../src/data/data.ts';
 import type { FurnitureType } from '../src/types.ts';
 
 const emptyFurniture = Object.fromEntries(FURNITURE_CATALOG.map((i) => [i.id, false])) as Record<FurnitureType, boolean>;

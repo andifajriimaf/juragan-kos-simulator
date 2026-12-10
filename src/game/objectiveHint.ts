@@ -4,7 +4,7 @@
 import type { GameState, RoomState } from '../types';
 import type { StoryChapter } from '../story/story.ts';
 import { ensureStoryProgress } from '../story/story.ts';
-import { formatRp, roomHasBed } from '../data.ts';
+import { formatRp, roomHasBed } from '../data/data.ts';
 
 export interface ObjectiveHintInput {
   state: GameState;

@@ -27,7 +27,7 @@ import {
   PlayerAppearance,
   WallPaintId,
 } from '../types';
-import { EXTERIOR_PAINT_CATALOG, getWallPaint, KOS_THEME_CATALOG, roomHasBed } from '../data';
+import { EXTERIOR_PAINT_CATALOG, getWallPaint, KOS_THEME_CATALOG, roomHasBed } from '../data/data';
 import { ALL_FURNITURE_TYPES } from '../game/furniture';
 import { recordRuntimeError } from '../game/errorLog';
 

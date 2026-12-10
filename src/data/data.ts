@@ -8,7 +8,7 @@ import type {
   TenantData,
   WallPaintCatalogItem,
   WallPaintId,
-} from './types';
+} from '../types';
 
 export const BASE_ROOM_RENT = 150_000; // + Kasur Rp 50.000 = Rp 200.000/bulan (kost paling murah)
 export const MAX_ROOM_RENT = 1_800_000; // Tarif maksimal kost lengkap & mewah per bulan

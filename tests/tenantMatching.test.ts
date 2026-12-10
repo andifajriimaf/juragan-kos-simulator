@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateTenantRoomMatch, generateProspectiveTenant, roomHasBed } from '../src/data.ts';
+import { evaluateTenantRoomMatch, generateProspectiveTenant, roomHasBed } from '../src/data/data.ts';
 import { createEmptyFurniture } from '../src/game/furniture.ts';
 import type { RoomState, TenantData } from '../src/types.ts';
 

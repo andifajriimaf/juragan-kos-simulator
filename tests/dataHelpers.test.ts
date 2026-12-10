@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatClock, formatRp, getTimePhaseLabel, getWallPaint, WALL_PAINT_CATALOG } from '../src/data.ts';
+import { formatClock, formatRp, getTimePhaseLabel, getWallPaint, WALL_PAINT_CATALOG } from '../src/data/data.ts';
 
 test('rupiah formatting rounds and uses the Indonesian separators', () => {
   assert.equal(formatRp(1_250_000), 'Rp 1.250.000');

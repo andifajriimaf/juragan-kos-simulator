@@ -4,8 +4,8 @@
 // Isi & perilakunya tidak diubah, hanya pindah file.
 
 import type { GameState } from '../../types.ts';
-import { formatRp } from '../../data.ts';
-import { computeMinInstallment, ECONOMY_CONFIG, getRatingTierInfo } from '../../economyConfig.ts';
+import { formatRp } from '../../data/data.ts';
+import { computeMinInstallment, ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { getStaffSalary } from '../../game/staffSalary.ts';
 import { supplyPackCost } from '../../game/supplyService.ts';
 import { escapeHtml } from '../html.ts';

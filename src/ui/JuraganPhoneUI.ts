@@ -9,7 +9,7 @@ import {
   YardDecorId,
 } from '../types';
 
-import { formatClock } from '../data';
+import { formatClock } from '../data/data';
 import { sfx } from '../audio';
 import { renderBillingTab } from './phone/billingTab.ts';
 import { renderBankTab } from './phone/bankTab.ts';
