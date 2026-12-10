@@ -35,6 +35,7 @@ import { CloudSystem } from './clouds';
 import { RainParticles } from './rainParticles';
 import { RainWetness } from './rainWetness';
 import { appendKolamSafeWaypoints, buildExitRoomWaypointsInRoom, isUnderRoofInBounds } from './roomNavigation';
+import { FeedbackSystem } from './feedback';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -1225,69 +1226,14 @@ export class KosWorld {
     this.nightGuestRig?.playGesture?.(gesture, duration);
   }
 
-  private feedbackParticles: {
-    mesh: THREE.Mesh;
-    vel: THREE.Vector3;
-    age: number;
-    life: number;
-    spin: number;
-  }[] = [];
-
-  private feedbackCashGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.022, 8);
-  private feedbackDustGeo = new THREE.SphereGeometry(0.065, 6, 5);
-  private feedbackSparkGeo = new THREE.OctahedronGeometry(0.06, 0);
-  private feedbackMatPool: THREE.MeshBasicMaterial[] = Array.from(
-    { length: 12 },
-    () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 })
-  );
+  private feedback = new FeedbackSystem();
 
   public spawnFeedbackBurst(pos: THREE.Vector3, kind: FeedbackBurstKind) {
-    const palette: Record<FeedbackBurstKind, number[]> = {
-      cash: [0xfacc15, 0x22c55e, 0xfef08a],
-      sparkle: [0x38bdf8, 0xfde047, 0xffffff],
-      heart: [0xf43f5e, 0xfb7185, 0xfda4af],
-      dust: [0xe7e5e4, 0xd6d3d1, 0xfef3c7],
-      alert: [0xef4444, 0xf97316, 0xfef08a],
-    };
-    const colors = palette[kind];
-    const count = this.isMobileGpu ? 6 : kind === 'dust' ? 10 : 12;
-    const geo =
-      kind === 'cash'
-        ? this.feedbackCashGeo
-        : kind === 'dust'
-          ? this.feedbackDustGeo
-          : this.feedbackSparkGeo;
-    for (let i = 0; i < count; i++) {
-      const mat =
-        this.feedbackMatPool.pop() ??
-        new THREE.MeshBasicMaterial({
-          color: colors[i % colors.length],
-          transparent: true,
-          opacity: 0.95,
-        });
-      mat.color.setHex(colors[i % colors.length]);
-      mat.opacity = 0.95;
-      const mesh = new THREE.Mesh(geo, mat);
-      const ang = (i / count) * Math.PI * 2 + Math.random() * 0.4;
-      const spd = 0.65 + Math.random() * 0.85;
-      mesh.position.set(
-        pos.x + Math.cos(ang) * 0.16,
-        pos.y + 1.15 + Math.random() * 0.35,
-        pos.z + Math.sin(ang) * 0.16
-      );
-      this.scene.add(mesh);
-      this.feedbackParticles.push({
-        mesh,
-        vel: new THREE.Vector3(Math.cos(ang) * spd, 1.35 + Math.random() * 0.85, Math.sin(ang) * spd),
-        age: 0,
-        life: 0.72 + Math.random() * 0.25,
-        spin: (Math.random() - 0.5) * 9,
-      });
-    }
+    this.feedback.spawn(this.scene, pos, kind, this.isMobileGpu);
   }
 
   public spawnPlayerFeedback(kind: FeedbackBurstKind) {
-    this.spawnFeedbackBurst(this.playerRoot.position, kind);
+    this.feedback.spawn(this.scene, this.playerRoot.position, kind, this.isMobileGpu);
   }
 
   public spawnRoomFeedback(roomIndex: number, kind: FeedbackBurstKind) {
@@ -9484,30 +9430,7 @@ export class KosWorld {
       this.playerRig.update(dt);
     }
 
-    // Update 3D action feedback particles (coins, sparkles, hearts, dust, alerts)
-    for (let i = this.feedbackParticles.length - 1; i >= 0; i--) {
-      const p = this.feedbackParticles[i];
-      p.age += dt;
-      if (p.age >= p.life) {
-        this.scene.remove(p.mesh);
-        const pMat = p.mesh.material as THREE.MeshBasicMaterial;
-        if (this.feedbackMatPool.length < 16) {
-          this.feedbackMatPool.push(pMat);
-        } else {
-          pMat.dispose();
-        }
-        this.feedbackParticles.splice(i, 1);
-        continue;
-      }
-      const k = p.age / p.life;
-      p.mesh.position.addScaledVector(p.vel, dt);
-      p.vel.y -= 2.2 * dt;
-      p.mesh.rotation.x += p.spin * dt;
-      p.mesh.rotation.y += p.spin * 1.2 * dt;
-      const sc = Math.max(0.01, 1 - k * 0.85);
-      p.mesh.scale.setScalar(sc);
-      (p.mesh.material as THREE.MeshBasicMaterial).opacity = 1 - k;
-    }
+    this.feedback.update(dt, this.scene);
 
     this.rooms.forEach((rv, idx) => {
       rv.door.currentAngle += (rv.door.targetAngle - rv.door.currentAngle) * Math.min(1, dt * 8);
