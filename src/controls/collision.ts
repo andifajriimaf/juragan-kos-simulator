@@ -1,0 +1,86 @@
+import type { AABB } from '../world/KosWorld';
+import type { GameState } from '../types';
+
+export interface MutablePoint {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Push the player circle out of every active AABB collider (and the koi pond); returns true on any contact. */
+export function resolvePlayerCollisions(
+  pos: MutablePoint,
+  radius: number,
+  colliders: AABB[],
+  state: GameState
+): boolean {
+  // Sleek circle-vs-AABB depenetration (2 passes) so Juragan glides smoothly around furniture & corners and NEVER gets stuck!
+  const r = Math.min(radius, 0.25);
+  const playerFloor: 1 | 2 = pos.y > 1.8 ? 2 : 1;
+  let hadCollision = false;
+
+  for (let pass = 0; pass < 2; pass++) {
+    for (const c of colliders) {
+      if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
+      if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
+      if (c.requireTaman && (!state.upgrades.taman_mewah || state.upgrades.kolam_mewah)) continue;
+      if (c.requireFasadMewah && !state.upgrades.fasad_mewah) continue;
+      if (c.requireGazebo && !state.yardDecor?.gazebo_taman) continue;
+      if (c.requireKolamMewah && !state.upgrades.kolam_mewah) continue;
+      if (c.requireNoKolamMewah && state.upgrades.kolam_mewah && state.upgrades.lahan_baru) continue;
+      if (c.requireLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry')) continue;
+      if (c.isLaundryDoor && state.laundry?.doorOpen) continue;
+      if (c.floor && c.floor !== playerFloor) continue;
+      if (c.doorRoomIndex !== undefined && state.rooms[c.doorRoomIndex]?.doorOpen) continue;
+      if (c.bathDoorRoomIndex !== undefined && state.rooms[c.bathDoorRoomIndex]?.bathDoorOpen) continue;
+      if (c.furnitureRoomIndex !== undefined && c.furnitureTypes) {
+        const room = state.rooms[c.furnitureRoomIndex];
+        if (!room || !c.furnitureTypes.some((ft) => room.furniture[ft])) continue;
+      }
+
+      const px = pos.x;
+      const pz = pos.z;
+      const closestX = Math.max(c.minX, Math.min(px, c.maxX));
+      const closestZ = Math.max(c.minZ, Math.min(pz, c.maxZ));
+      const dx = px - closestX;
+      const dz = pz - closestZ;
+      const distSq = dx * dx + dz * dz;
+
+      if (distSq < r * r) {
+        hadCollision = true;
+        if (distSq > 1e-8) {
+          const dist = Math.sqrt(distSq);
+          const overlap = r - dist;
+          pos.x += (dx / dist) * overlap;
+          pos.z += (dz / dist) * overlap;
+        } else {
+          // Player center is inside the AABB — push out along the shortest axis so they can NEVER be trapped!
+          const toLeft = Math.abs(px - c.minX);
+          const toRight = Math.abs(c.maxX - px);
+          const toTop = Math.abs(pz - c.minZ);
+          const toBottom = Math.abs(c.maxZ - pz);
+          const minPen = Math.min(toLeft, toRight, toTop, toBottom);
+          if (minPen === toLeft) pos.x = c.minX - r;
+          else if (minPen === toRight) pos.x = c.maxX + r;
+          else if (minPen === toTop) pos.z = c.minZ - r;
+          else pos.z = c.maxZ + r;
+        }
+      }
+    }
+    // Hard circular push-out for Central Luxury Koi Pond (cx=7.45, cz=1.65, radius=2.55) so player can never clip inside
+    if (playerFloor === 1 && state.upgrades.kolam_mewah && state.upgrades.lahan_baru) {
+      const dxK = pos.x - 7.45;
+      const dzK = pos.z - 1.65;
+      const distK = Math.hypot(dxK, dzK);
+      const minDistK = 2.55 + r;
+      if (distK < minDistK) {
+        const nxK = distK > 0.001 ? dxK / distK : 0;
+        const nzK = distK > 0.001 ? dzK / distK : 1;
+        pos.x = 7.45 + nxK * minDistK;
+        pos.z = 1.65 + nzK * minDistK;
+        hadCollision = true;
+      }
+    }
+  }
+  return hadCollision;
+}
