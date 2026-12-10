@@ -1,12 +1,40 @@
 import * as THREE from 'three';
 import { PlayerAppearance } from '../types';
 import { sfx } from '../audio';
-import { quaterniusChars } from '../world/QuaterniusCharacterLoader';
+import { quaterniusChars, type AnimatedFbxCharacter } from '../world/QuaterniusCharacterLoader';
 import { escapeHtml as escHtml } from '../ui/html';
 
 let cachedIbuSnapshot: string | null = null;
 let cachedBapakSnapshot: string | null = null;
 let snapshotPromise: Promise<void> | null = null;
+
+function createRoleRig(isIbu: boolean): Promise<AnimatedFbxCharacter> {
+  return quaterniusChars.createAsync({
+    gender: isIbu ? 'female' : 'male',
+    outfitStyle: isIbu ? 'batik' : 'polo',
+    accessory: isIbu ? 'none' : 'peci',
+    skinColor: 0xe6b58a,
+    hairColor: 0x1c1917,
+    shirtColor: isIbu ? 0x991b1b : 0xf8fafc,
+    pantsColor: isIbu ? 0x1e3a8a : 0x166534,
+    isIbuKos: isIbu,
+    isBapakKos: !isIbu,
+  });
+}
+
+function frameCameraToRig(camera: THREE.PerspectiveCamera, group: THREE.Object3D, heightPad = 1.22): void {
+  group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(group);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const vFovRad = THREE.MathUtils.degToRad(camera.fov);
+  const hFovRad = 2 * Math.atan(Math.tan(vFovRad / 2) * camera.aspect);
+  const fitHeightDist = (size.y * heightPad) / (2 * Math.tan(vFovRad / 2));
+  const fitWidthDist = (size.x * 1.28) / (2 * Math.tan(hFovRad / 2));
+  const dist = Math.max(fitHeightDist, fitWidthDist, 3.6);
+  camera.position.set(center.x + 0.14, center.y + size.y * 0.03, center.z + dist);
+  camera.lookAt(center.x, center.y, center.z);
+}
 
 async function ensureRoleSnapshots(): Promise<void> {
   if (cachedIbuSnapshot && cachedBapakSnapshot) return;
@@ -15,7 +43,7 @@ async function ensureRoleSnapshots(): Promise<void> {
     try {
       const canvas = document.createElement('canvas');
       const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-      renderer.setPixelRatio(2);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(280, 320, false);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -23,8 +51,6 @@ async function ensureRoleSnapshots(): Promise<void> {
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(28, 280 / 320, 0.1, 20);
-      camera.position.set(0.12, 1.02, 3.15);
-      camera.lookAt(0, 0.88, 0);
 
       scene.add(new THREE.HemisphereLight(0xfff7e6, 0x64748b, 1.25));
       const key = new THREE.DirectionalLight(0xfff1d6, 1.8);
@@ -35,34 +61,13 @@ async function ensureRoleSnapshots(): Promise<void> {
       scene.add(rim);
 
       const snap = async (isIbu: boolean) => {
-        const rig = await quaterniusChars.createAsync({
-          gender: isIbu ? 'female' : 'male',
-          outfitStyle: isIbu ? 'batik' : 'polo',
-          accessory: isIbu ? 'none' : 'peci',
-          skinColor: 0xe6b58a,
-          hairColor: 0x1c1917,
-          shirtColor: isIbu ? 0x991b1b : 0xf8fafc,
-          pantsColor: isIbu ? 0x1e3a8a : 0x166534,
-          isIbuKos: isIbu,
-          isBapakKos: !isIbu,
-        });
+        const rig = await createRoleRig(isIbu);
         rig.setWalking(false);
         rig.group.position.set(0, 0, 0);
         rig.group.rotation.y = 0.16;
         rig.update(0.016);
         scene.add(rig.group);
-        rig.group.updateMatrixWorld(true);
-        // Auto-frame camera to the model's exact bounding box so head (konde/peci) & feet never get clipped
-        const box = new THREE.Box3().setFromObject(rig.group);
-        const size = box.getSize(new THREE.Vector3());
-        const center = box.getCenter(new THREE.Vector3());
-        const vFovRad = THREE.MathUtils.degToRad(camera.fov);
-        const hFovRad = 2 * Math.atan(Math.tan(vFovRad / 2) * camera.aspect);
-        const fitHeightDist = (size.y * 1.16) / (2 * Math.tan(vFovRad / 2));
-        const fitWidthDist = (size.x * 1.24) / (2 * Math.tan(hFovRad / 2));
-        const dist = Math.max(fitHeightDist, fitWidthDist, 3.6);
-        camera.position.set(center.x + 0.14, center.y + size.y * 0.03, center.z + dist);
-        camera.lookAt(center.x, center.y, center.z);
+        frameCameraToRig(camera, rig.group, 1.16);
         renderer.render(scene, camera);
         const url = canvas.toDataURL('image/png');
         scene.remove(rig.group);
@@ -139,6 +144,17 @@ export class CharacterCreatorUI {
   private customKosName = 'Kos Berkah';
   private onComplete: ((a: PlayerAppearance, kosName: string) => void) | null = null;
   private onCancel: (() => void) | null = null;
+  private isOpen = false;
+  private liveRenderer: THREE.WebGLRenderer | null = null;
+  private liveScene: THREE.Scene | null = null;
+  private liveCamera: THREE.PerspectiveCamera | null = null;
+  private liveCanvas: HTMLCanvasElement | null = null;
+  private liveIbuRig: AnimatedFbxCharacter | null = null;
+  private liveBapakRig: AnimatedFbxCharacter | null = null;
+  private liveActiveRig: AnimatedFbxCharacter | null = null;
+  private liveRafId = 0;
+  private liveLastTime = 0;
+  private liveToken = 0;
 
   constructor() {
     this.overlay = document.getElementById('creator-overlay')!;
@@ -189,23 +205,136 @@ export class CharacterCreatorUI {
       ? 'Simpan Pilihan Juragan'
       : `Mulai Jadi ${this.selectedRole === 'bapak' ? 'Bapak Kos' : 'Ibu Kos'}`;
     this.overlay.classList.remove('hidden');
+    this.isOpen = true;
     this.renderPicker(isEdit);
     if (!cachedIbuSnapshot || !cachedBapakSnapshot) {
       ensureRoleSnapshots().then(() => {
+        if (!this.isOpen) return;
         const wrapIbu = document.getElementById('picker-wrap-ibu');
         const wrapBapak = document.getElementById('picker-wrap-bapak');
-        if (wrapIbu && cachedIbuSnapshot) {
+        if (wrapIbu && cachedIbuSnapshot && this.selectedRole !== 'ibu_daster') {
           wrapIbu.innerHTML = `<img id="picker-img-ibu" src="${cachedIbuSnapshot}" alt="Ibu Kos" />`;
         }
-        if (wrapBapak && cachedBapakSnapshot) {
+        if (wrapBapak && cachedBapakSnapshot && this.selectedRole !== 'bapak') {
           wrapBapak.innerHTML = `<img id="picker-img-bapak" src="${cachedBapakSnapshot}" alt="Bapak Kos" />`;
         }
       });
     }
+    this.startLiveSelectedPreview();
   }
 
   public close() {
+    this.isOpen = false;
+    this.stopLiveSelectedPreview();
     this.overlay.classList.add('hidden');
+  }
+
+  private stopLiveSelectedPreview() {
+    this.liveToken++;
+    if (this.liveRafId) {
+      cancelAnimationFrame(this.liveRafId);
+      this.liveRafId = 0;
+    }
+    if (this.liveScene && this.liveActiveRig) {
+      this.liveScene.remove(this.liveActiveRig.group);
+    }
+    this.liveActiveRig = null;
+    this.liveIbuRig = null;
+    this.liveBapakRig = null;
+    if (this.liveCanvas && this.liveCanvas.parentElement) {
+      this.liveCanvas.parentElement.removeChild(this.liveCanvas);
+    }
+    if (this.liveRenderer) {
+      this.liveRenderer.dispose();
+      this.liveRenderer.forceContextLoss();
+      this.liveRenderer = null;
+    }
+    this.liveScene = null;
+    this.liveCamera = null;
+    this.liveCanvas = null;
+  }
+
+  private async startLiveSelectedPreview() {
+    const token = ++this.liveToken;
+    try {
+      if (!this.liveRenderer) {
+        const canvas = document.createElement('canvas');
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
+        canvas.style.objectFit = 'contain';
+        canvas.style.display = 'block';
+        const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        renderer.setSize(240, 280, false);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(28, 240 / 280, 0.1, 20);
+        scene.add(new THREE.HemisphereLight(0xfff7e6, 0x64748b, 1.25));
+        const key = new THREE.DirectionalLight(0xfff1d6, 1.8);
+        key.position.set(1.6, 2.8, 2.6);
+        scene.add(key);
+        const rim = new THREE.DirectionalLight(0xfbbf24, 0.9);
+        rim.position.set(-1.6, 2.0, -1.5);
+        scene.add(rim);
+
+        this.liveCanvas = canvas;
+        this.liveRenderer = renderer;
+        this.liveScene = scene;
+        this.liveCamera = camera;
+      }
+
+      const isIbu = this.selectedRole === 'ibu_daster';
+      let rig = isIbu ? this.liveIbuRig : this.liveBapakRig;
+      if (!rig) {
+        rig = await createRoleRig(isIbu);
+        if (!this.isOpen || token !== this.liveToken) return;
+        if (isIbu) this.liveIbuRig = rig;
+        else this.liveBapakRig = rig;
+      }
+
+      if (!this.liveScene || !this.liveCamera || !this.liveCanvas || !this.liveRenderer) return;
+      if (this.liveActiveRig && this.liveActiveRig !== rig) {
+        this.liveScene.remove(this.liveActiveRig.group);
+      }
+      this.liveActiveRig = rig;
+      rig.setWalking(false);
+      rig.group.position.set(0, 0, 0);
+      rig.group.rotation.y = 0.16;
+      if (!rig.group.parent) this.liveScene.add(rig.group);
+      rig.update(0.016);
+      frameCameraToRig(this.liveCamera, rig.group, 1.22);
+      // Play cheerful waving/celebrate animation whenever selected!
+      rig.playGesture?.('celebrate', 2.4);
+
+      const targetWrap = document.getElementById(isIbu ? 'picker-wrap-ibu' : 'picker-wrap-bapak');
+      if (targetWrap && this.liveCanvas.parentElement !== targetWrap) {
+        targetWrap.innerHTML = '';
+        targetWrap.appendChild(this.liveCanvas);
+      }
+
+      if (!this.liveRafId) {
+        this.liveLastTime = performance.now();
+        const tick = (now: number) => {
+          if (!this.isOpen || !this.liveRenderer || !this.liveScene || !this.liveCamera) {
+            this.liveRafId = 0;
+            return;
+          }
+          this.liveRafId = requestAnimationFrame(tick);
+          const elapsedMs = now - this.liveLastTime;
+          if (elapsedMs < 30) return; // Cap ~33fps so phones stay cool
+          const dt = Math.min(elapsedMs / 1000, 0.08);
+          this.liveLastTime = now;
+          this.liveActiveRig?.update(dt);
+          this.liveRenderer.render(this.liveScene, this.liveCamera);
+        };
+        this.liveRafId = requestAnimationFrame(tick);
+      }
+    } catch {
+      // Fall back gracefully to static snapshot if WebGL fails
+    }
   }
 
   private renderPicker(isEdit: boolean) {
@@ -264,6 +393,7 @@ export class CharacterCreatorUI {
           ? 'Simpan Pilihan Juragan'
           : `Mulai Jadi ${role === 'bapak' ? 'Bapak Kos' : 'Ibu Kos'}`;
         this.renderPicker(isEdit);
+        this.startLiveSelectedPreview();
       });
     });
   }
