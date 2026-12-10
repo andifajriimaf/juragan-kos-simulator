@@ -53,24 +53,22 @@ import {
   ACHIEVEMENTS,
   CHARACTER_ARCS,
   createNamedArcTenant,
-  ENDING_CATALOG,
   ensureStoryProgress,
   getActiveChapter,
   getCurrentPlayerLevel,
   getDailyVillageGossip,
-  getEndingSummary,
   getNightCliffhanger,
   getRivalStats,
   getTomorrowTargets,
   MAX_STORY_LEVEL,
   pickNextNamedArcForChapter,
-  recordEndingIfNeeded,
   STORY_CHAPTERS,
   STORY_MILESTONES,
   syncAlumni,
   TENANT_SIDE_STORIES,
   TRAIT_LABELS,
 } from './story';
+import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './storyEndings';
 import { WEEKLY_EVENTS } from './storyEvents';
 import { DILEMMA_CARDS } from './storyDilemmas';
 import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays } from './economyConfig';

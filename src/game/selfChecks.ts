@@ -7,12 +7,11 @@ import {
   CHARACTER_ARCS,
   createNamedArcTenant,
   ensureStoryProgress,
-  getEndingSummary,
-  recordEndingIfNeeded,
   STORY_CHAPTERS,
   syncAlumni,
   TENANT_SIDE_STORIES,
 } from '../story.ts';
+import { getEndingSummary, recordEndingIfNeeded } from '../storyEndings.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../economyConfig.ts';
 import { applySalaryOffer, getStaffMorale, getStaffSalary } from './staffSalary.ts';
 

@@ -30,10 +30,10 @@ import {
   YARD_DECOR_CATALOG,
 } from '../data';
 import { sfx } from '../audio';
+import { ENDING_CATALOG } from '../storyEndings';
 import {
   ACHIEVEMENTS,
   CHARACTER_ARCS,
-  ENDING_CATALOG,
   ensureStoryProgress,
   getCurrentPlayerLevel,
   getDailyVillageGossip,
