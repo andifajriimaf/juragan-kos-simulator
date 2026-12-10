@@ -132,6 +132,7 @@ import { openSettingsModal, type SettingsModalHost } from './ui/modals/settingsM
 import { openProspectiveModal, type ProspectiveModalHost } from './ui/modals/prospectiveModal';
 import { openWarungCashierModal, type WarungCashierModalHost } from './ui/modals/warungCashierModal';
 import { openLaundryCashierModal, type LaundryCashierModalHost } from './ui/modals/laundryCashierModal';
+import { openLaundryPanelModal, type LaundryPanelModalHost } from './ui/modals/laundryPanelModal';
 import { openHelpModal } from './ui/modals/helpModal';
 import { openAdoptPetModal } from './ui/modals/petAdoptModal';
 import { openStoryChaptersModal } from './ui/modals/storyChaptersModal';
@@ -5860,134 +5861,27 @@ class JuraganKosGame {
   }
 
   private openLaundryPanelModal() {
-    const laundry = this.ensureLaundry();
-    const isOpen = this.isLaundryOpen();
-    const held = laundry.held;
-    const h = Math.floor(this.state.timeOfDay);
-    const mins = Math.floor((this.state.timeOfDay - h) * 60);
-    const jamStr = `${String(h).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+    openLaundryPanelModal(this.laundryPanelHost());
+  }
 
-    const heldBanner = held
-      ? `<div class="dialog-bubble" style="background:${held.clean ? '#ecfdf5' : '#fff7ed'}; border-color:${held.clean ? '#10b981' : '#f97316'}; margin-bottom:10px;">
-           <strong>${held.clean ? '✨ Sedang Membawa Cucian Bersih' : '🧺 Sedang Membawa Pakaian Kotor'}:</strong>
-           ${held.clothesCount} pakaian milik <b>${held.customerName}</b> —
-           ${held.clean ? 'serahkan ke pelanggan untuk terima bayaran!' : 'masukkan ke mesin cuci yang kosong!'}
-         </div>`
-      : `<div class="dialog-bubble" style="background:#f8fafc; border-color:#cbd5e1; margin-bottom:10px;">
-           <strong>Tangan Kosong</strong> — klik pelanggan untuk terima pakaian kotor, atau ambil cucian selesai dari mesin.
-         </div>`;
-
-    const customerRows =
-      laundry.customers.length === 0
-        ? `<div style="font-size:13px; color:#64748b; padding:6px 0;">
-             ${isOpen ? 'Menunggu pelanggan laundry datang...' : 'Laundry sedang tutup (jam buka 08:00–18:00).'}
-           </div>`
-        : laundry.customers
-            .map((c, idx) => {
-              const pricePerItem = laundryPricePerItem(Boolean(this.state.upgrades.laundry_mewah));
-              const pay = c.clothesCount * pricePerItem;
-              const canHandBack = Boolean(held && held.clean && held.customerId === c.id);
-              const methodTag = c.paymentMethod === 'qris' ? '📱 QRIS' : '💵 Tunai';
-              let btnHtml = '';
-              if (c.status === 'waiting_dropoff') {
-                btnHtml = `<button class="btn-primary" data-l-cust="${idx}" ${held || !isOpen ? 'disabled' : ''}>Terima (${c.clothesCount} pcs)</button>`;
-              } else if (canHandBack) {
-                btnHtml = `<button class="btn-success" data-l-cust="${idx}">Kasir ${methodTag}</button>`;
-              } else {
-                btnHtml = `<button class="btn-secondary" disabled>Menunggu Cucian</button>`;
-              }
-              return `
-                <div class="card-row">
-                  <div class="card-info">
-                    <h3>${c.name} <span class="pill-tag">${c.clothesCount} Pakaian</span> <span class="pill-tag ${c.paymentMethod === 'qris' ? 'ok' : ''}">${methodTag}</span></h3>
-                    <div class="card-meta">Tarif: ${formatRupiah(pay)} (${c.clothesCount} × ${formatRupiah(pricePerItem)})</div>
-                  </div>
-                  <div class="card-actions">${btnHtml}</div>
-                </div>
-              `;
-            })
-            .join('');
-
-    const machineRows = laundry.machines
-      .map((m, i) => {
-        const pct = Math.round(m.progress * 100);
-        let statusText = 'Bawah (Cuci) & Atas (Pengering) kosong';
-        let btnHtml = `<button class="btn-primary" data-l-mach="${i}" ${held && !held.clean ? '' : 'disabled'}>Masukkan ke Bawah</button>`;
-        if (m.status === 'prep_wash') {
-          statusText = `Mesin Bawah: ${m.customerName} — butuh Detergen & Pewangi`;
-          btnHtml = `<button class="btn-primary" data-l-mach="${i}">🧴 Isi Sabun &amp; Cuci</button>`;
-        } else if (m.status === 'washing') {
-          statusText = `🫧 Mesin Bawah mencuci ${m.clothesCount} pcs ${m.customerName} (${pct}%)`;
-          btnHtml = `<button class="btn-secondary" disabled>Mencuci ${pct}%</button>`;
-        } else if (m.status === 'washed') {
-          statusText = `✅ Selesai cuci! Pindahkan ${m.customerName} ke Pengering Atas`;
-          btnHtml = `<button class="btn-primary" data-l-mach="${i}">⬆️ Keringkan (Atas)</button>`;
-        } else if (m.status === 'drying') {
-          statusText = `🔥 Pengering Atas mengeringkan ${m.clothesCount} pcs ${m.customerName} (${pct}%)`;
-          btnHtml = `<button class="btn-secondary" disabled>Mengeringkan ${pct}%</button>`;
-        } else if (m.status === 'done') {
-          statusText = `✨ Kering & siap! ${m.clothesCount} pcs ${m.customerName}${m.hasSoftener ? ' (Wangi 🌸)' : ''}`;
-          btnHtml = `<button class="btn-success" data-l-mach="${i}" ${held ? 'disabled' : ''}>Ambil dari Atas</button>`;
-        }
-        return `
-          <div class="card-row">
-            <div class="card-info">
-              <h3>Mesin Tingkat #${i + 1} (Bawah: Cuci · Atas: Kering)</h3>
-              <div class="card-meta">${statusText}</div>
-            </div>
-            <div class="card-actions">${btnHtml}</div>
-          </div>
-        `;
-      })
-      .join('');
-
-    const html = `
-      <div class="dialog-bubble" style="background:linear-gradient(135deg,#e0f2fe,#bae6fd); border-color:#0284c7; margin-bottom:10px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <strong>🧺 Laundry Simulator (${isOpen ? 'BUKA' : 'TUTUP'} · Jam ${jamStr})</strong>
-          <span class="pill-tag ${isOpen ? 'ok' : ''}">08:00 – 18:00</span>
-        </div>
-        <div style="font-size:12.5px; color:#0c4a6e; margin-top:4px;">
-          Omset Hari Ini: <b>${formatRupiah(laundry.todayRevenue)}</b> (${laundry.todayCustomersServed} pelanggan · ${laundry.todayClothesWashed} pakaian) &bull; Total: <b>${formatRupiah(laundry.totalRevenue)}</b>
-        </div>
-      </div>
-      ${heldBanner}
-      <div class="shop-section-title">👥 Pelanggan Laundry di Konter (Rp 5.000 / pakaian)</div>
-      ${customerRows}
-      <div class="shop-section-title">🫧 Mesin Cuci (3 Unit)</div>
-      ${machineRows}
-      <div class="btn-row" style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
-        ${
-          this.state.timeOfDay < LAUNDRY_CLOSE_HOUR
-            ? laundry.manuallyClosed
-              ? `<button class="btn-success" id="btn-toggle-laundry-open">Buka Laundry Kembali (Sampai 18:00)</button>`
-              : `<button class="btn-danger" id="btn-toggle-laundry-open">Tutup Laundry &amp; Keluar Area</button>`
-            : `<button class="btn-secondary" disabled>Sudah Tutup (Lewat 18:00)</button>`
-        }
-        <button class="btn-secondary" id="btn-switch-biz">Ganti Jenis Usaha (Warung / Laundry)</button>
-      </div>
-    `;
-
-    this.laundryPanelOpen = true;
-    this.openModal('Laundry Simulator — Kasir & Mesin Cuci', html);
-
-    this.elModalBody.querySelectorAll<HTMLButtonElement>('[data-l-cust]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.handleLaundryCustomerInteract(Number(btn.dataset.lCust), true);
-      });
-    });
-    this.elModalBody.querySelectorAll<HTMLButtonElement>('[data-l-mach]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.handleLaundryMachineInteract(Number(btn.dataset.lMach), true);
-      });
-    });
-    document.getElementById('btn-toggle-laundry-open')?.addEventListener('click', () => {
-      if (this.state.timeOfDay >= LAUNDRY_CLOSE_HOUR) {
-        this.toast('Sudah lewat jam 18:00 — Laundry baru bisa dibuka lagi besok jam 08:00!', 'warn');
-        return;
-      }
-      if (!laundry.manuallyClosed) {
-        // Close Laundry & exit cleanly outside the Laundry door!
+  /** Bagian kelas yang dipakai panel Laundry (konter pelanggan & 3 mesin cuci). */
+  private laundryPanelHost(): LaundryPanelModalHost {
+    return {
+      currentState: () => this.state,
+      ensureLaundry: () => this.ensureLaundry(),
+      isLaundryOpen: () => this.isLaundryOpen(),
+      elModalBody: this.elModalBody,
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      openLaundryPanelModal: () => this.openLaundryPanelModal(),
+      setLaundryPanelOpen: (open) => {
+        this.laundryPanelOpen = open;
+      },
+      openSideBusinessModal: () => this.openSideBusinessModal(),
+      handleLaundryCustomerInteract: (slotIdx, fromPanel) => this.handleLaundryCustomerInteract(slotIdx, fromPanel),
+      handleLaundryMachineInteract: (machineIdx, fromPanel) => this.handleLaundryMachineInteract(machineIdx, fromPanel),
+      closeLaundryAndExit: () => {
+        const laundry = this.ensureLaundry();
         laundry.manuallyClosed = true;
         laundry.doorOpen = false;
         laundry.customers = laundry.customers.filter((c) => c.status !== 'waiting_dropoff');
@@ -5997,20 +5891,13 @@ class JuraganKosGame {
         this.toast('Laundry ditutup sementara & kamu keluar dari area Laundry. Bisa dibuka lagi sebelum jam 18:00!');
         this.syncAndSave();
         this.closeModal();
-      } else {
-        // Re-open Laundry before 18:00!
-        laundry.manuallyClosed = false;
-        this.laundrySpawnTimer = 2.5;
-        sfx.playPlace();
-        this.toast('Laundry dibuka kembali! Pelanggan segera berdatangan.');
-        this.syncAndSave();
-        this.openLaundryPanelModal();
-      }
-    });
-    document.getElementById('btn-switch-biz')?.addEventListener('click', () => {
-      this.laundryPanelOpen = false;
-      this.openSideBusinessModal();
-    });
+      },
+      setLaundrySpawnTimer: (seconds) => {
+        this.laundrySpawnTimer = seconds;
+      },
+      toast: (msg, variant) => this.toast(msg, variant),
+      syncAndSave: () => this.syncAndSave(),
+    };
   }
 
   /** Bagian kelas yang dipakai modal usaha sampingan (Warung Tenda & Laundry). */
