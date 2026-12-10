@@ -71,8 +71,8 @@ import {
   syncAlumni,
   TENANT_SIDE_STORIES,
   TRAIT_LABELS,
-  WEEKLY_EVENTS,
 } from './story';
+import { WEEKLY_EVENTS } from './storyEvents';
 import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays } from './economyConfig';
 import { decideRentDay } from './game/rentDay';
 import { sfx } from './audio';
