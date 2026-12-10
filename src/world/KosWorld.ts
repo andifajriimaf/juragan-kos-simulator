@@ -29,6 +29,7 @@ import {
   makeOmelanSprite as makeOmelanSpriteImpl,
   makeResidenceSignTexture as makeResidenceSignTextureImpl,
 } from './signTextures';
+import { buildPetCatMesh, buildPetDogMesh } from './petMeshes';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -1152,83 +1153,14 @@ export class KosWorld {
   }
 
   private buildPetCat3D(petName = 'Kucing'): THREE.Group {
-    const g = new THREE.Group();
-    this.petCatLegs = [];
-    this.petCatTail = null;
-
-    const hitBox = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 0.55, 0.78),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    hitBox.position.set(0, 0.28, 0);
-    g.add(hitBox);
-
-    const tex = new THREE.TextureLoader().load('./models/pets/cat_albedo.jpg');
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.flipY = false;
-    const furMat = new THREE.MeshStandardMaterial({
-      map: tex,
-      roughness: 0.82,
-      metalness: 0.02,
-    });
-
-    createGltfLoader().load('./models/pets/cat_oyen.glb', (gltf) => {
-      const cat = gltf.scene;
-      cat.traverse((child) => {
-        if (child instanceof THREE.Mesh) {
-          child.material = furMat;
-          child.castShadow = true;
-          child.receiveShadow = true;
-        }
-      });
-      g.add(cat);
-    });
-
-    const badge = makeBadgeSprite(petName.slice(0, 8).toUpperCase(), '#f97316');
-    badge.position.set(0, 0.82, 0);
-    badge.scale.set(0.95, 0.42, 1);
-    g.add(badge);
-
-    return g;
+    const pet = buildPetCatMesh(petName);
+    this.petCatLegs = pet.legs;
+    this.petCatTail = pet.tail;
+    return pet.group;
   }
 
   private buildPetDog3D(petName = 'Pug'): THREE.Group {
-    const g = new THREE.Group();
-
-    const hitBox = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 0.65, 0.85),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    hitBox.position.set(0, 0.32, 0);
-    g.add(hitBox);
-
-    const tex = new THREE.TextureLoader().load('./models/pets/pug_albedo.jpg');
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.flipY = false;
-    const furMat = new THREE.MeshStandardMaterial({
-      map: tex,
-      roughness: 0.82,
-      metalness: 0.02,
-    });
-
-    createGltfLoader().load('./models/pets/pug_dog.glb', (gltf) => {
-      const pug = gltf.scene;
-      pug.traverse((child) => {
-        if (child instanceof THREE.Mesh) {
-          child.material = furMat;
-          child.castShadow = true;
-          child.receiveShadow = true;
-        }
-      });
-      g.add(pug);
-    });
-
-    const badge = makeBadgeSprite(petName.slice(0, 8).toUpperCase(), '#d97706');
-    badge.position.set(0, 0.92, 0);
-    badge.scale.set(0.92, 0.42, 1);
-    g.add(badge);
-
-    return g;
+    return buildPetDogMesh(petName);
   }
 
   public sendPakRtAway(onLeft: () => void) {
