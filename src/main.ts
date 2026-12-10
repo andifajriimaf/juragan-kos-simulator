@@ -133,6 +133,7 @@ import { openProspectiveModal, type ProspectiveModalHost } from './ui/modals/pro
 import { openWarungCashierModal, type WarungCashierModalHost } from './ui/modals/warungCashierModal';
 import { openLaundryCashierModal, type LaundryCashierModalHost } from './ui/modals/laundryCashierModal';
 import { openLaundryPanelModal, type LaundryPanelModalHost } from './ui/modals/laundryPanelModal';
+import { updateHUD, type HudUpdateHost } from './ui/hud/updateHud';
 import { openHelpModal } from './ui/modals/helpModal';
 import { openAdoptPetModal } from './ui/modals/petAdoptModal';
 import { openStoryChaptersModal } from './ui/modals/storyChaptersModal';
@@ -225,6 +226,7 @@ class JuraganKosGame {
   private readonly _floatProj = new THREE.Vector3();
 
   // Cached HUD values & reusable buffers to eliminate per-frame DOM thrashing & GC churn
+  private hudHost: HudUpdateHost | null = null;
   private hudCache = {
     money: '',
     day: '',
@@ -7856,197 +7858,35 @@ class JuraganKosGame {
   }
 
   private updateHUD() {
-    this.updateLaundryServeBar();
-    const moneyStr = formatRupiah(this.state.money);
-    if (moneyStr !== this.hudCache.money) {
-      this.hudCache.money = moneyStr;
-      this.elMoney.textContent = moneyStr;
-    }
-    const dayStr = `Hari ${this.state.day}`;
-    if (dayStr !== this.hudCache.day) {
-      this.hudCache.day = dayStr;
-      this.elDay.textContent = dayStr;
-    }
-    const h = Math.floor(this.state.timeOfDay) % 24;
-    const m = Math.floor((this.state.timeOfDay % 1) * 60);
-    const clockStr = `${String(h).padStart(2, '0')}.${String(m).padStart(2, '0')}`;
-    if (clockStr !== this.hudCache.clock) {
-      this.hudCache.clock = clockStr;
-      this.elClock.textContent = clockStr;
-    }
-
-    let phase = 'Pagi';
-    if (h >= 11 && h < 15) phase = 'Siang';
-    else if (h >= 15 && h < 18) phase = 'Sore';
-    else if (h >= 18 || h < 5) phase = 'Malam';
-    if (phase !== this.hudCache.phase) {
-      this.hudCache.phase = phase;
-      this.elPhase.textContent = phase;
-    }
-    const lvl = getJuraganLevel(this.state);
-    const ratingStr = `Lv.${lvl.level} · ★ ${this.state.rating.toFixed(1)}`;
-    if (ratingStr !== this.hudCache.rating) {
-      this.hudCache.rating = ratingStr;
-      this.elRating.textContent = ratingStr;
-    }
-    const energyFill = this.elEnergyFill;
-    if (energyFill) {
-      const en = Math.round(Math.max(0, Math.min(100, this.state.energy ?? 100)));
-      if (en !== this.hudCache.energy) {
-        this.hudCache.energy = en;
-        energyFill.style.width = `${en}%`;
-        energyFill.style.background =
-          en <= 25 ? '#ef4444' : en <= 55 ? '#f59e0b' : 'linear-gradient(90deg, #f59e0b, #4ade80)';
-      }
-    }
-
-    // Update HP Juragan badge (unread WhatsApp + claimable Achievements!)
-    const unreadWa = (this.state.whatsappMessages || []).filter((m) => !m.read).length;
-    const spBadge = ensureStoryProgress(this.state);
-    const claimedAchSet = new Set(spBadge.claimedAchievements || []);
-    const claimableAch = ACHIEVEMENTS.filter((a) => !claimedAchSet.has(a.id) && a.isUnlocked(this.state)).length;
-    const totalPhoneNotif = unreadWa + claimableAch;
-    const badgeEl = this.elPhoneUnreadBadge;
-    if (badgeEl && totalPhoneNotif !== this.hudCache.notif) {
-      this.hudCache.notif = totalPhoneNotif;
-      if (totalPhoneNotif > 0) {
-        badgeEl.textContent = String(totalPhoneNotif);
-        badgeEl.classList.remove('hidden');
-      } else {
-        badgeEl.classList.add('hidden');
-      }
-    }
-
-    // Smart objective banner
-    const activeTrash = this.state.trashSpots.filter((t) => t.active).length;
-    const dueTenant = this.state.rooms.find(
-      (r) => r.tenant && (r.tenant.rentStatus === 'due' || r.tenant.rentStatus === 'late')
-    );
-    const brokenLamp = this.state.rooms.find((r) => r.lampBroken);
-
-    const activeChap = getActiveChapter(this.state);
-    const chapReady = activeChap ? activeChap.isComplete(this.state) : false;
-    const hudObjEl = this.elHudObjective;
-    if (hudObjEl && chapReady !== this.hudCache.chapReady) {
-      this.hudCache.chapReady = chapReady;
-      hudObjEl.style.cursor = 'pointer';
-      hudObjEl.classList.toggle('obj-ready', chapReady);
-    }
-    const canSleepNow =
-      this.state.timeOfDay >= 21 ||
-      this.state.timeOfDay < 5 ||
-      (this.state.energy ?? 100) <= 0 ||
-      Boolean(this.state.testMode);
-    const sleepRemind = this.state.timeOfDay >= 21 || this.state.timeOfDay < 5;
-    const sleepBtnEl = this.elSleepBtn;
-    if (sleepBtnEl) {
-      sleepBtnEl.classList.toggle('sleep-locked', !canSleepNow);
-      if (sleepRemind !== this.hudCache.sleepRemind) {
-        this.hudCache.sleepRemind = sleepRemind;
-        sleepBtnEl.classList.toggle('sleep-remind', sleepRemind);
-      }
-    }
-
-    const readyArcRoom = this.state.rooms.find(
-      (r) =>
-        r.tenant &&
-        r.tenant.storyArcId &&
-        !r.tenant.storyArcDone &&
-        !r.tenant.storyArcFailed &&
-        (r.tenant.storyArcStep ?? 0) < 3 &&
-        this.state.day >= (r.tenant.lastArcTriggerDay ?? 0) + 1
-    );
-    const day1Prefix =
-      this.state.day === 1 && !this.state.testMode
-        ? activeTrash > 0
-          ? 'Panduan 1/3 · '
-          : brokenLamp
-            ? 'Panduan 2/3 · '
-            : 'Panduan 3/3 · '
-        : '';
-
-    const nextObjText = computeObjectiveHint({
-      state: this.state,
-      activeChap,
-      chapReady,
-      dueTenant,
-      brokenLamp,
-      readyArcRoom,
-      day1Prefix,
-      activeTrash,
-    });
-    if (nextObjText !== this.hudCache.obj) {
-      this.hudCache.obj = nextObjText;
-      this.elObj.textContent = nextObjText;
-    }
-
-    // Compact live alert pills below objective (zero DOM work unless state changes)
-    const alertsEl = this.elHudAlerts;
-    if (alertsEl) {
-      const alerts = computeHudAlerts(this.state);
-      if (alerts.key !== this.hudCache.alertsKey) {
-        this.hudCache.alertsKey = alerts.key;
-        const pills: string[] = [];
-        if (alerts.hasRival) {
-          pills.push(`<button type="button" class="hud-alert-pill rival" data-alert-act="rival">😠 Rival di Gerbang</button>`);
-        }
-        if (alerts.hasProspective) {
-          pills.push(`<button type="button" class="hud-alert-pill gate" data-alert-act="gate">🚪 Calon di Gerbang</button>`);
-        }
-        if (alerts.hasOjol) {
-          pills.push(`<button type="button" class="hud-alert-pill ojol" data-alert-act="ojol">📦 Paket Ojol</button>`);
-        }
-        if (alerts.buDewiStatus === 'buy') {
-          pills.push(`<button type="button" class="hud-alert-pill ojol" data-alert-act="budewi">🍢 Beli Titipan (&lt;21:30)</button>`);
-        } else if (alerts.buDewiStatus === 'deliver') {
-          pills.push(`<button type="button" class="hud-alert-pill ojol" data-alert-act="budewi">🍢 Antar Titipan (&lt;21:30)</button>`);
-        } else if (alerts.buDewiStatus === 'wa') {
-          pills.push(`<button type="button" class="hud-alert-pill ojol" data-alert-act="wa">🍢 Kabari Titipan WA</button>`);
-        }
-        if (alerts.complaintCount > 0) {
-          pills.push(`<button type="button" class="hud-alert-pill complaint" data-alert-act="wa">🔧 ${alerts.complaintCount} Keluhan</button>`);
-        }
-        if (alerts.brokenLampCount > 0) {
-          pills.push(`<button type="button" class="hud-alert-pill complaint" data-alert-act="lamp">💡 ${alerts.brokenLampCount} Lampu Rusak</button>`);
-        }
-        if (alerts.dueCount > 0) {
-          pills.push(`<button type="button" class="hud-alert-pill due" data-alert-act="billing">💸 ${alerts.dueCount} Tagihan</button>`);
-        }
-        alertsEl.innerHTML = pills.join('');
-        alertsEl.querySelectorAll<HTMLButtonElement>('[data-alert-act]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            sfx.playClick();
-            const act = btn.dataset.alertAct;
-            if (act === 'wa') this.openPhone('wa');
-            else if (act === 'lamp') {
-              const brokenIds = this.state.rooms.filter((r) => r.lampBroken).map((r) => `Kamar ${r.id}`);
-              this.toast(
-                brokenIds.length > 0
-                  ? `Lampu rusak di ${brokenIds.join(', ')} — masuk kamar & ketuk saklar lampu di dinding untuk perbaiki!`
-                  : 'Semua lampu kamar sudah menyala normal.'
-              );
-            }
-            else if (act === 'billing') this.openPhone('billing');
-            else if (act === 'gate') this.toast('Calon anak kos sedang menunggu di depan gerbang kos!');
-            else if (act === 'rival') this.toast('Juragan Somad (Rival Kos Melati) menunggu di depan gerbang — dekati untuk bicara!');
-            else if (act === 'ojol') this.toast('Kurir Ojol sedang menunggu di depan gerbang — ambil paketnya!');
-            else if (act === 'budewi') {
-              const bd = this.state.buDewiOrder;
-              if (bd) {
-                const rmId = this.state.rooms[bd.roomIndex]?.id ?? bd.roomIndex + 101;
-                this.toast(
-                  !bd.pickedUp
-                    ? `Pengingat: ${bd.tenantName} (Kamar ${rmId}) titip ${bd.itemLabel} di Warung Bu Dewi seberang — beli & antar sebelum jam tidur (21:30)!`
-                    : `Pengingat: Antar bungkusan ${bd.itemLabel} ke ${bd.tenantName} (Kamar ${rmId}) sebelum jam tidur (21:30)!`
-                );
-              }
-            }
-          });
-        });
-      }
-    }
+    updateHUD(this.hudUpdateHost());
   }
 
+  /** Host HUD: elemen DOM, cache nilai terakhir, & aksi pill peringatan. */
+  private hudUpdateHost(): HudUpdateHost {
+    if (!this.hudHost) {
+      this.hudHost = {
+        currentState: () => this.state,
+        updateLaundryServeBar: () => this.updateLaundryServeBar(),
+        elements: {
+          money: this.elMoney,
+          day: this.elDay,
+          clock: this.elClock,
+          phase: this.elPhase,
+          rating: this.elRating,
+          energyFill: this.elEnergyFill,
+          phoneBadge: this.elPhoneUnreadBadge,
+          objective: this.elHudObjective,
+          obj: this.elObj,
+          sleepBtn: this.elSleepBtn,
+          alerts: this.elHudAlerts,
+        },
+        cache: this.hudCache,
+        openPhone: (tab) => this.openPhone(tab),
+        toast: (msg, variant) => this.toast(msg, variant),
+      };
+    }
+    return this.hudHost;
+  }
   private startIntroCutscene() {
     // Juragan starts outside on the front sidewalk and walks into the kos yard while Pak RT approaches!
     this.pakRtIntroLocked = true;
