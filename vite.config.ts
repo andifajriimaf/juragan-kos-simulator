@@ -58,25 +58,33 @@ function autoVersionServiceWorker(): Plugin {
 
       // Independent hash for 3D models so code-only deploys keep MODELS_CACHE intact (~28 MB)
       const modelsHash = crypto.createHash('sha256');
-      const walkFiles = (dir: string, onFile: (rel: string, size: number) => void) => {
+      // Hash isi file (bukan ukuran) supaya aset yang diganti dengan ukuran sama tetap
+      // memicu cache baru dan HP tidak terus memakai model/tekstur lama.
+      const walkFiles = (dir: string, onFile: (rel: string, fullPath: string) => void) => {
         if (!fs.existsSync(dir)) return;
         for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
           const full = path.join(dir, entry.name);
           if (entry.isDirectory()) {
             walkFiles(full, onFile);
           } else {
-            onFile(path.relative(distPath, full), fs.statSync(full).size);
+            onFile(path.relative(distPath, full), full);
           }
         }
       };
-      walkFiles(path.join(distPath, 'models'), (rel, size) => modelsHash.update(`${rel}:${size}`));
+      walkFiles(path.join(distPath, 'models'), (rel, fullPath) => {
+        modelsHash.update(rel);
+        modelsHash.update(fs.readFileSync(fullPath));
+      });
       const modelsTag = modelsHash.digest('hex').slice(0, 8);
 
       // Hash terpisah untuk tekstur & potret: update kode tidak mengunduhnya ulang, dan ganti
       // tekstur tidak menghapus cache model 3D.
       const staticHash = crypto.createHash('sha256');
       for (const sub of ['textures', 'portraits']) {
-        walkFiles(path.join(distPath, sub), (rel, size) => staticHash.update(`${rel}:${size}`));
+        walkFiles(path.join(distPath, sub), (rel, fullPath) => {
+          staticHash.update(rel);
+          staticHash.update(fs.readFileSync(fullPath));
+        });
       }
       const staticTag = staticHash.digest('hex').slice(0, 8);
 

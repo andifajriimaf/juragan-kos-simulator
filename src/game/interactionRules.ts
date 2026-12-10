@@ -48,15 +48,20 @@ export function isInteractionSkipped(
     const rightYardMaxX = state.upgrades.lahan_baru
       ? WALK_AREA.yardMaxXWithBlockB
       : WALK_AREA.yardMaxXWithoutBlockB;
-    if (p.z > 5.55 || p.x < WALK_AREA.yardMinX || p.x > rightYardMaxX) return true;
+    if (p.z > WALK_AREA.yardMaxZ || p.x < WALK_AREA.yardMinX || p.x > rightYardMaxX) return true;
   }
 
   if (info.kind === 'adjacent_lot_sale' && Boolean(state.upgrades.lahan_baru)) return true;
   if (info.kind === 'placed_plant' && probe.carryingPlant) return true;
 
-  // Saat Juragan di dalam kamar (di balik dinding depan z < -3.75), objek luar (sapu halaman,
+  // Saat Juragan di dalam kamar (di balik dinding depan), objek luar (sapu halaman,
   // bangku, galon, warga luar, dll.) tidak boleh mencuri fokus lewat dinding.
-  if (info.kind !== 'door' && p.z < -3.75 && probe.worldPos && probe.worldPos.z > -3.25) {
+  if (
+    info.kind !== 'door' &&
+    p.z < WALK_AREA.frontWallZ &&
+    probe.worldPos &&
+    probe.worldPos.z > WALK_AREA.outsideFrontWallZ
+  ) {
     return true;
   }
 
@@ -83,7 +88,7 @@ export function isInteractionSkipped(
     // Jangan ajak ngobrol warga trotoar saat duduk di bangku, terlalu jauh, atau terhalang pagar depan.
     if (probe.isSitting) return true;
     if (probe.dist !== undefined && probe.dist > 2.3) return true;
-    if (probe.worldPos && p.z < 5.95 && probe.worldPos.z > 6.35) return true;
+    if (probe.worldPos && p.z < 5.95 && probe.worldPos.z > WALK_AREA.roadZ) return true;
   }
 
   // Jangan tampilkan "Terima paket" saat ojol masih melaju / turun / buka bagasi.

@@ -9,6 +9,9 @@ export const WALK_AREA = {
   yardMinX: -7.55,
   yardMaxXWithBlockB: 21.0,
   yardMaxXWithoutBlockB: 7.35,
+  yardMaxZ: 5.55,
+  frontWallZ: -3.75,
+  outsideFrontWallZ: -3.25,
   roadZ: 6.35,
 } as const;
 
