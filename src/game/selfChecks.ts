@@ -3,12 +3,12 @@
 
 import type { GameState } from '../types.ts';
 import {
-  CHARACTER_ARCS,
   createNamedArcTenant,
   ensureStoryProgress,
   STORY_CHAPTERS,
   syncAlumni,
 } from '../story.ts';
+import { CHARACTER_ARCS } from '../storyArcs.ts';
 import { TENANT_SIDE_STORIES } from '../storySideStories.ts';
 import { ACHIEVEMENTS } from '../storyAchievements.ts';
 import { getEndingSummary, recordEndingIfNeeded } from '../storyEndings.ts';

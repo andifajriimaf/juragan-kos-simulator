@@ -50,7 +50,6 @@ import {
   YARD_DECOR_CATALOG,
 } from './data';
 import {
-  CHARACTER_ARCS,
   createNamedArcTenant,
   ensureStoryProgress,
   getActiveChapter,
@@ -61,6 +60,7 @@ import {
   STORY_CHAPTERS,
   syncAlumni,
 } from './story';
+import { CHARACTER_ARCS } from './storyArcs';
 import { TRAIT_LABELS } from './storyTraits';
 import { TENANT_SIDE_STORIES } from './storySideStories';
 import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './storyEndings';

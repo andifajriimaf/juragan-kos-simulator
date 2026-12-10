@@ -33,8 +33,8 @@ import { sfx } from '../audio';
 import { ENDING_CATALOG } from '../storyEndings';
 import { ACHIEVEMENTS } from '../storyAchievements';
 import { getDailyVillageGossip } from '../storyGossip';
+import { CHARACTER_ARCS } from '../storyArcs';
 import {
-  CHARACTER_ARCS,
   ensureStoryProgress,
   getCurrentPlayerLevel,
   getRivalStats,

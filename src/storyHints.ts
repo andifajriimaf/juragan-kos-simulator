@@ -3,8 +3,8 @@
 
 import type { GameState } from './types';
 import { ECONOMY_CONFIG } from './economyConfig.ts';
+import { CHARACTER_ARCS } from './storyArcs.ts';
 import {
-  CHARACTER_ARCS,
   getCurrentPlayerLevel,
   getRivalStats,
   pickNextNamedArcForChapter,
