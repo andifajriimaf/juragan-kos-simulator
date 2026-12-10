@@ -6,6 +6,7 @@ import {
   findFreeBenchSeat,
   getYardBenchSeats,
   isBenchSeatTaken,
+  pickAvailableSideSeat,
 } from '../src/world/tenantRoam.ts';
 
 test('getYardBenchSeats returns 2 standard seats and 4 kolam mewah seats', () => {
@@ -19,6 +20,19 @@ test('findFreeBenchSeat skips seats already occupied by another tenant', () => {
   assert.deepEqual(findFreeBenchSeat(seats, [seats[0]]), seats[1]);
   assert.equal(findFreeBenchSeat(seats, [seats[0], seats[1]]), undefined);
   assert.equal(isBenchSeatTaken(seats[0], [seats[0]]), true);
+});
+
+test('pickAvailableSideSeat avoids overlapping seated tenants and returns null when full', () => {
+  const [left, right] = getYardBenchSeats(false);
+  // Both free: picks closest side
+  assert.deepEqual(pickAvailableSideSeat(-4.9, 3.8, left, right, []), left);
+  assert.deepEqual(pickAvailableSideSeat(-3.7, 3.8, left, right, []), right);
+  // Left occupied: picks right even if player stands on the left
+  assert.deepEqual(pickAvailableSideSeat(-4.9, 3.8, left, right, [left]), right);
+  // Right occupied: picks left even if player stands on the right
+  assert.deepEqual(pickAvailableSideSeat(-3.7, 3.8, left, right, [right]), left);
+  // Both occupied: returns null so player cannot sit on top of tenants
+  assert.equal(pickAvailableSideSeat(-4.3, 3.8, left, right, [left, right]), null);
 });
 
 test('chooseObstacleTurnSign keeps locked turn direction to prevent left-right shuffling', () => {

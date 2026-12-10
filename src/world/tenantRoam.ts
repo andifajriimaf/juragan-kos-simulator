@@ -24,6 +24,24 @@ export function isBenchSeatTaken(seat: YardSeat, occupiedSeats: readonly (YardSe
   );
 }
 
+/** Picks the closest unoccupied side seat between `a` and `b`, or `null` when both seats are taken. */
+export function pickAvailableSideSeat(
+  playerX: number,
+  playerZ: number,
+  a: YardSeat,
+  b: YardSeat,
+  occupiedSeats: readonly (YardSeat | undefined)[]
+): YardSeat | null {
+  const aTaken = isBenchSeatTaken(a, occupiedSeats);
+  const bTaken = isBenchSeatTaken(b, occupiedSeats);
+  if (aTaken && bTaken) return null;
+  if (aTaken) return b;
+  if (bTaken) return a;
+  const dA = Math.hypot(playerX - a[0], playerZ - a[1]);
+  const dB = Math.hypot(playerX - b[0], playerZ - b[1]);
+  return dA <= dB ? a : b;
+}
+
 /** Finds the first unoccupied bench seat, or `undefined` if all seats are taken. */
 export function findFreeBenchSeat(
   seats: readonly YardSeat[],
