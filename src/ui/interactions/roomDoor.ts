@@ -28,7 +28,7 @@ export interface RoomDoorHost {
   portraitImageForTenant(t: DoorTenant): string;
   playPlayerGesture(gesture: 'repair' | 'knock', duration?: number): void;
   playTenantGesture(roomIndex: number, gesture: 'wave', duration?: number): void;
-  getTenantWalkState?(roomIndex: number): 'moving_in' | 'walking_back' | null;
+  getTenantWalkState?(roomIndex: number): 'moving_in' | 'walking_back' | 'in_room_brief' | null;
 }
 
 /** Pintu kamar mandi (WC) di dalam kamar: buka/tutup, minta izin ke penghuni. */
@@ -172,15 +172,16 @@ export function performRoomDoorInteraction(host: RoomDoorHost, roomIndex: number
   if (!room.doorOpen && room.tenant && isOutsideRoom) {
     const t = room.tenant;
     const rawAct = t.activity || 'in_room';
+    const walkState = host.getTenantWalkState?.(roomIndex) ?? null;
     const act =
-      rawAct === 'shopping_kios' && !(st.upgrades.lahan_baru && st.sideBusiness === 'warung')
+      walkState === 'in_room_brief' ||
+      (rawAct === 'shopping_kios' && !(st.upgrades.lahan_baru && st.sideBusiness === 'warung'))
         ? 'in_room'
         : rawAct;
-    const walkState = host.getTenantWalkState?.(roomIndex) ?? null;
     const hasLampRepairRequest = Boolean(
       room.lampBroken || (t.complaint && !t.complaint.resolved && t.complaint.kind === 'mati_lampu')
     );
-    if (hasLampRepairRequest && (act !== 'in_room' || walkState !== null)) {
+    if (hasLampRepairRequest && (act !== 'in_room' || walkState === 'moving_in' || walkState === 'walking_back')) {
       room.doorOpen = true;
       sfx.playDoor(true);
       host.toast(`🔑 Masuk pakai kunci cadangan — ${t.name} minta benerin lampu Kamar ${room.id}.`);

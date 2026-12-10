@@ -991,13 +991,16 @@ export class KosWorld {
     this.pakRtRig.setWalking(true);
   }
 
-  public getTenantWalkState(roomIndex: number): 'moving_in' | 'walking_back' | null {
+  public getTenantWalkState(roomIndex: number): 'moving_in' | 'walking_back' | 'in_room_brief' | null {
     if (this.movingInTenant && this.movingInTenant.roomIndex === roomIndex) {
       return 'moving_in';
     }
     const rv = this.rooms[roomIndex];
     if (rv?.tenantRoam?.mode === 'walking_to_room') {
       return 'walking_back';
+    }
+    if (rv?.tenantRoam?.mode === 'in_room_brief') {
+      return 'in_room_brief';
     }
     return null;
   }
