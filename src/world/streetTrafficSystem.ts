@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GameState } from '../types';
-import { disposeSprite } from './kosUtils';
+import { disposeSprite } from './kosUtils.ts';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 
 export interface StreetWalkerEntity {
