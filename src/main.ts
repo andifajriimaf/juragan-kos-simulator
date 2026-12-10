@@ -128,6 +128,7 @@ import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openHelpModal } from './ui/modals/helpModal';
 import { openAdoptPetModal } from './ui/modals/petAdoptModal';
+import { openStoryChaptersModal } from './ui/modals/storyChaptersModal';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 const APP_VERSION = '0.2.0';
@@ -2205,7 +2206,7 @@ class JuraganKosGame {
     });
   }
 
-  private logBankTx(
+  logBankTx(
     title: string,
     amount: number,
     category: 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya'
@@ -10348,156 +10349,43 @@ class JuraganKosGame {
     });
   }
 
-  private openStoryChaptersModal(filter?: 'active' | 'done' | 'all') {
-    if (filter) this.storyFilterTab = filter;
-    const tab = this.storyFilterTab;
+  getStoryFilterTab(): 'active' | 'done' | 'all' {
+    return this.storyFilterTab;
+  }
+
+  setStoryFilterTab(tab: 'active' | 'done' | 'all') {
+    this.storyFilterTab = tab;
+  }
+
+  isStoryLevelExpanded(id: number): boolean {
+    return this.expandedStoryLevels.has(id);
+  }
+
+  toggleStoryLevelExpanded(id: number) {
+    if (this.expandedStoryLevels.has(id)) this.expandedStoryLevels.delete(id);
+    else this.expandedStoryLevels.add(id);
+  }
+
+  /** Animasi selebrasi + efek uang saat bonus level diklaim. */
+  celebrateChapterReward() {
+    this.world.playPlayerGesture('celebrate', 1.3);
+    this.world.spawnPlayerFeedback('cash');
+  }
+
+  /** Setelah klaim level: ending epilog, dialog selebrasi bab, atau buka ulang modal. */
+  afterChapterClaim(chapterId: number) {
     const sp = ensureStoryProgress(this.state);
-    const active = getActiveChapter(this.state);
-    const activeId = active?.id ?? MAX_STORY_LEVEL;
-    this.expandedStoryLevels.add(activeId);
-
-    const doneCountTotal = sp.claimedChapters.length;
-    const maxVisibleId = Math.min(MAX_STORY_LEVEL, Math.max(8, activeId + 6));
-    const visibleChapters =
-      tab === 'active'
-        ? STORY_CHAPTERS.filter((ch) => ch.id >= activeId && ch.id <= maxVisibleId)
-        : tab === 'done'
-        ? STORY_CHAPTERS.filter((ch) => sp.claimedChapters.includes(ch.id)).reverse()
-        : STORY_CHAPTERS.filter((ch) => ch.id <= maxVisibleId);
-
-    const rows =
-      visibleChapters.length === 0
-        ? `<div class="dialog-bubble" style="text-align:center; color:#78716c;">Belum ada level yang selesai diklaim. Selesaikan Level ${activeId} dulu yuk!</div>`
-        : visibleChapters
-            .map((ch) => {
-              const claimed = sp.claimedChapters.includes(ch.id);
-              const done = !claimed && ch.isComplete(this.state);
-              const isCurrent = active?.id === ch.id;
-              const doneCount = claimed ? ch.missions.length : ch.missions.filter((m) => m.isDone(this.state)).length;
-              const isOpen = this.expandedStoryLevels.has(ch.id) || done;
-
-              let actionHtml = '';
-              if (claimed) {
-                actionHtml = `<button class="btn-secondary" disabled>Tuntas</button>`;
-              } else if (done) {
-                actionHtml = `<button class="btn-success" data-claim-chapter="${ch.id}">Klaim +${formatRupiah(ch.rewardMoney)}</button>`;
-              } else {
-                actionHtml = `<span class="pill-tag" style="${isCurrent ? 'background:#dbeafe;color:#1d4ed8;' : ''}">${doneCount}/${ch.missions.length} Misi</span>`;
-              }
-
-              const missionsHtml = ch.missions
-                .map((m) => {
-                  const mDone = claimed || m.isDone(this.state);
-                  const prog = claimed ? 'Selesai' : m.progressText(this.state);
-                  return `
-                    <div class="level-mission-item ${mDone ? 'done' : ''}">
-                      <span class="mission-check">${mDone ? '✓' : '○'}</span>
-                      <span class="mission-label">${m.label}</span>
-                      <span class="mission-prog">${mDone ? '✓ ' + prog : prog}</span>
-                    </div>
-                  `;
-                })
-                .join('');
-
-              const stateClass = done ? 'ready' : claimed ? 'claimed' : isCurrent ? 'active' : '';
-              return `
-                <div class="level-card ${stateClass} ${isOpen ? 'open' : ''}" data-level-card="${ch.id}">
-                  <div class="level-head" data-toggle-level="${ch.id}">
-                    <div class="level-head-left">
-                      <div class="level-title-row">
-                        <span>${ch.title}</span>
-                        ${claimed ? '<span class="pill-tag ok">Selesai</span>' : done ? '<span class="pill-tag ok">Siap Klaim!</span>' : isCurrent ? '<span class="pill-tag" style="background:#dbeafe;color:#1d4ed8;">Aktif</span>' : '<span class="pill-tag">Terkunci</span>'}
-                      </div>
-                      <div class="level-desc">${ch.narrative}</div>
-                      <div class="level-reward-line">Hadiah: +${formatRupiah(ch.rewardMoney)} &amp; +${ch.rewardRating.toFixed(2)} Rating</div>
-                    </div>
-                    <div class="level-head-right">
-                      ${actionHtml}
-                      <span class="level-chevron">▼</span>
-                    </div>
-                  </div>
-                  <div class="level-missions">${missionsHtml}</div>
-                </div>
-              `;
-            })
-            .join('');
-
-    this.openModal(
-      `Level & Misi Kos (Lv.${activeId} / ${MAX_STORY_LEVEL})`,
-      `
-        <div class="dialog-bubble" style="background:linear-gradient(135deg,#fffbeb,#fef3c7); border-color:#f59e0b; margin-bottom:10px;">
-          <strong>Progres ${this.state.kosName || 'Kos Berkah'} &mdash; Level ${activeId} / ${MAX_STORY_LEVEL}</strong>
-          <div style="font-size:12px; color:#78350f; margin-top:3px;">
-            Ketuk tiap level untuk buka/tutup daftar sub-misinya. Selesaikan semua centang (✓) untuk naik level &amp; klaim bonus!
-          </div>
-        </div>
-        <div class="shop-tabs" style="margin-bottom:10px;">
-          <button class="shop-tab ${tab === 'active' ? 'active' : ''}" data-story-tab="active">Aktif (Lv.${activeId}+)</button>
-          <button class="shop-tab ${tab === 'done' ? 'active' : ''}" data-story-tab="done">Selesai (${doneCountTotal})</button>
-          <button class="shop-tab ${tab === 'all' ? 'active' : ''}" data-story-tab="all">Semua</button>
-        </div>
-        ${rows}
-        ${tab !== 'done' && maxVisibleId < MAX_STORY_LEVEL ? `<div style="text-align:center; font-size:12px; color:#78716c; padding:6px 0 2px;">Lanjut terus hingga <b>Level ${MAX_STORY_LEVEL}</b> — level berikutnya otomatis terbuka saat naik level!</div>` : ''}
-      `
-    );
-
-    this.elModalBody.querySelectorAll<HTMLButtonElement>('[data-story-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        sfx.playClick();
-        const nextTab = btn.dataset.storyTab as 'active' | 'done' | 'all';
-        this.openStoryChaptersModal(nextTab);
-      });
-    });
-
-    if (tab === 'all') {
-      requestAnimationFrame(() => {
-        const activeCard = this.elModalBody.querySelector<HTMLElement>(`[data-level-card="${activeId}"]`);
-        activeCard?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      });
+    if (chapterId === 15 && !sp.epilogueSeen) {
+      this.openEpilogueEndingModal();
+    } else if ([3, 5, 6, 8, 13].includes(chapterId) && !(sp.celebratedChapters || []).includes(chapterId)) {
+      this.openChapterCelebrationDialogue(chapterId);
+    } else {
+      this.openStoryChaptersModal();
     }
+  }
 
-    this.elModalBody.querySelectorAll<HTMLElement>('[data-toggle-level]').forEach((head) => {
-      head.addEventListener('click', (e) => {
-        if ((e.target as HTMLElement).closest('[data-claim-chapter]')) return;
-        const id = Number(head.dataset.toggleLevel);
-        const card = this.elModalBody.querySelector<HTMLElement>(`[data-level-card="${id}"]`);
-        if (!card) return;
-        sfx.playClick();
-        if (card.classList.contains('open')) {
-          card.classList.remove('open');
-          this.expandedStoryLevels.delete(id);
-        } else {
-          card.classList.add('open');
-          this.expandedStoryLevels.add(id);
-        }
-      });
-    });
-
-    this.elModalBody.querySelectorAll<HTMLButtonElement>('[data-claim-chapter]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const id = Number(btn.dataset.claimChapter);
-        const ch = STORY_CHAPTERS.find((c) => c.id === id);
-        if (!ch || sp.claimedChapters.includes(id) || !ch.isComplete(this.state)) return;
-        sp.claimedChapters.push(id);
-        this.state.money += ch.rewardMoney;
-        this.state.totalEarned += ch.rewardMoney;
-        this.clampRating(ch.rewardRating);
-        this.logBankTx(`Hadiah ${ch.title}`, ch.rewardMoney, 'sewa');
-        sfx.playCash();
-        this.world.playPlayerGesture('celebrate', 1.3);
-        this.world.spawnPlayerFeedback('cash');
-        this.toast(`Naik ke Level ${Math.min(MAX_STORY_LEVEL, id + 1)}! Bonus +${formatRupiah(ch.rewardMoney)} & +${ch.rewardRating.toFixed(2)} Rating!`);
-        this.syncAndSave();
-        if (id === 15 && !sp.epilogueSeen) {
-          this.openEpilogueEndingModal();
-        } else if ([3, 5, 6, 8, 13].includes(id) && !(sp.celebratedChapters || []).includes(id)) {
-          this.openChapterCelebrationDialogue(id);
-        } else {
-          this.openStoryChaptersModal();
-        }
-      });
-    });
+  private openStoryChaptersModal(filter?: 'active' | 'done' | 'all') {
+    openStoryChaptersModal(this, filter);
   }
 
   private openTenantSideStory(roomIndex: number, storyId: string) {
