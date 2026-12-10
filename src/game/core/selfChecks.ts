@@ -8,10 +8,10 @@ import {
   STORY_CHAPTERS,
   syncAlumni,
 } from '../../story/story.ts';
-import { CHARACTER_ARCS } from '../../story/storyArcs.ts';
-import { TENANT_SIDE_STORIES } from '../../story/storySideStories.ts';
-import { ACHIEVEMENTS } from '../../story/storyAchievements.ts';
-import { getEndingSummary, recordEndingIfNeeded } from '../../story/storyEndings.ts';
+import { CHARACTER_ARCS } from '../../story/arcs.ts';
+import { TENANT_SIDE_STORIES } from '../../story/sideStories.ts';
+import { ACHIEVEMENTS } from '../../story/achievements.ts';
+import { getEndingSummary, recordEndingIfNeeded } from '../../story/endings.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { applySalaryOffer, getStaffMorale, getStaffSalary } from '../economy/staffSalary.ts';
 
