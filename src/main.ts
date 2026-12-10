@@ -3853,7 +3853,7 @@ class JuraganKosGame {
           } else if (this.state.upgrades.kolam_mewah) {
             seat = pickSideSeat([4.48, 1.25, Math.PI / 2], [4.48, 2.05, Math.PI / 2]);
           } else {
-            seat = pickSideSeat([-4.95, 4.12, Math.PI], [-4.15, 4.12, Math.PI]);
+            seat = pickSideSeat([-4.68, 4.12, Math.PI], [-3.92, 4.12, Math.PI]);
           }
           this.controls.sitAt(seat[0], seatY, seat[1], seat[2]);
           this.world.setPlayerSitting(true);
