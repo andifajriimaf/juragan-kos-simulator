@@ -50,7 +50,6 @@ import {
   YARD_DECOR_CATALOG,
 } from './data';
 import {
-  ACHIEVEMENTS,
   CHARACTER_ARCS,
   createNamedArcTenant,
   ensureStoryProgress,
@@ -68,6 +67,7 @@ import {
   TRAIT_LABELS,
 } from './story';
 import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './storyEndings';
+import { ACHIEVEMENTS } from './storyAchievements';
 import { WEEKLY_EVENTS } from './storyEvents';
 import { DILEMMA_CARDS } from './storyDilemmas';
 import { STORY_MILESTONES } from './storyMilestones';

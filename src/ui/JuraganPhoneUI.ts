@@ -31,8 +31,8 @@ import {
 } from '../data';
 import { sfx } from '../audio';
 import { ENDING_CATALOG } from '../storyEndings';
+import { ACHIEVEMENTS } from '../storyAchievements';
 import {
-  ACHIEVEMENTS,
   CHARACTER_ARCS,
   ensureStoryProgress,
   getCurrentPlayerLevel,

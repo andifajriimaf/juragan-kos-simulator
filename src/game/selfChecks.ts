@@ -3,7 +3,6 @@
 
 import type { GameState } from '../types.ts';
 import {
-  ACHIEVEMENTS,
   CHARACTER_ARCS,
   createNamedArcTenant,
   ensureStoryProgress,
@@ -11,6 +10,7 @@ import {
   syncAlumni,
   TENANT_SIDE_STORIES,
 } from '../story.ts';
+import { ACHIEVEMENTS } from '../storyAchievements.ts';
 import { getEndingSummary, recordEndingIfNeeded } from '../storyEndings.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../economyConfig.ts';
 import { applySalaryOffer, getStaffMorale, getStaffSalary } from './staffSalary.ts';
