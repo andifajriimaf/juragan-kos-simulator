@@ -1900,579 +1900,6 @@ export class KosWorld {
     darkWoodMat: THREE.Material,
     roofTileMat: THREE.Material
   ) {
-    // 0. UPGRADE MURAH AWAL (Rak Sepatu, Dispenser Galon, Jemuran) + Sapu & Penyiram Harian
-    this.rakSepatuGroup.visible = false;
-    {
-      const rx = -5.55;
-      const rz = -3.72;
-      this.addBox(0.92, 0.04, 0.32, rx, 0.14, rz, woodMat, this.rakSepatuGroup);
-      this.addBox(0.92, 0.04, 0.32, rx, 0.42, rz, woodMat, this.rakSepatuGroup);
-      this.addBox(0.92, 0.04, 0.32, rx, 0.70, rz, woodMat, this.rakSepatuGroup);
-      this.addBox(0.05, 0.74, 0.32, rx - 0.44, 0.37, rz, darkWoodMat, this.rakSepatuGroup);
-      this.addBox(0.05, 0.74, 0.32, rx + 0.44, 0.37, rz, darkWoodMat, this.rakSepatuGroup);
-      // Sepasang sandal rapi di rak + keset teras
-      this.addBox(0.11, 0.04, 0.22, rx - 0.24, 0.18, rz, this.mat(0x2563eb, 0.75), this.rakSepatuGroup);
-      this.addBox(0.11, 0.04, 0.22, rx - 0.11, 0.18, rz, this.mat(0x2563eb, 0.75), this.rakSepatuGroup);
-      this.addBox(0.11, 0.04, 0.22, rx + 0.12, 0.46, rz, this.mat(0xdc2626, 0.75), this.rakSepatuGroup);
-      this.addBox(0.11, 0.04, 0.22, rx + 0.25, 0.46, rz, this.mat(0xdc2626, 0.75), this.rakSepatuGroup);
-      const kesetMat = this.mat(0x92400e, 0.92);
-      for (const kx of [-4.0, 0, 4.0]) {
-        this.addBox(0.75, 0.02, 0.45, kx, 0.16, -2.55, kesetMat, this.rakSepatuGroup);
-      }
-      this.scene.add(this.rakSepatuGroup);
-    }
-
-    this.dispenserGroup.visible = false;
-    {
-      // Place dispenser group origin right on the dispenser on the front veranda/teras (so yellow ring & interaction sit on the dispenser, not at world 0,0,0!)
-      this.dispenserGroup.position.set(5.45, 0, -3.08);
-      const bodyMat = this.mat(0xf8fafc, 0.32);
-      const galonMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 });
-      this.addBox(0.36, 0.86, 0.36, 0, 0.56, 0, bodyMat, this.dispenserGroup);
-      this.addBox(0.28, 0.16, 0.04, 0, 0.76, 0.17, this.mat(0x1e293b, 0.5), this.dispenserGroup);
-      const galon = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.44, 10), galonMat);
-      galon.position.set(0, 1.21, 0);
-      this.dispenserGroup.add(galon);
-      tagInteractable(this.dispenserGroup, {
-        id: 'dispenser_galon',
-        kind: 'dispenser_galon',
-        label: 'Isi Ulang Galon Bersama',
-      });
-      this.scene.add(this.dispenserGroup);
-      this.interactables.push(this.dispenserGroup);
-    }
-
-    this.jemuranGroup.visible = false;
-    {
-      const jx = -6.75;
-      const jz = 1.65;
-      const metalMat = this.mat(0xcbd5e1, 0.28);
-      this.addBox(0.04, 1.15, 0.04, jx - 0.65, 0.58, jz, metalMat, this.jemuranGroup);
-      this.addBox(0.04, 1.15, 0.04, jx + 0.65, 0.58, jz, metalMat, this.jemuranGroup);
-      this.addBox(1.36, 0.035, 0.035, jx, 1.12, jz, metalMat, this.jemuranGroup);
-      this.addBox(1.36, 0.035, 0.035, jx, 0.82, jz, metalMat, this.jemuranGroup);
-      // 3 baju warna-warni dijemur
-      this.addBox(0.32, 0.42, 0.04, jx - 0.38, 0.90, jz, this.mat(0x3b82f6, 0.85), this.jemuranGroup);
-      this.addBox(0.32, 0.38, 0.04, jx, 0.92, jz, this.mat(0xf59e0b, 0.85), this.jemuranGroup);
-      this.addBox(0.32, 0.40, 0.04, jx + 0.38, 0.91, jz, this.mat(0x10b981, 0.85), this.jemuranGroup);
-      this.scene.add(this.jemuranGroup);
-    }
-
-    // Titik Sapu & Siram Halaman (di teras depan antara Kamar 102–103 agar langsung terlihat & tidak ketutupan tangga!)
-    {
-      const cx = 2.05;
-      const cz = -3.12;
-      this.yardChoreGroup.position.set(cx, 0.16, cz);
-      // Sapu lidi bersandar + gembor siram hijau (posisi lokal di dalam yardChoreGroup agar deteksi jarak akurat!)
-      const broomStick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.18, 6), woodMat);
-      broomStick.position.set(-0.04, 0.62, -0.05);
-      broomStick.rotation.x = -0.14;
-      broomStick.rotation.z = -0.12;
-      this.yardChoreGroup.add(broomStick);
-      const broomHead = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.30, 7), this.mat(0xa16207, 0.9));
-      broomHead.position.set(0.03, 0.15, 0.02);
-      this.yardChoreGroup.add(broomHead);
-      const canMat = this.mat(0x16a34a, 0.5);
-      const canBody = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.24, 8), canMat);
-      canBody.position.set(0.32, 0.12, 0.06);
-      this.yardChoreGroup.add(canBody);
-      const canSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.24, 6), this.mat(0x15803d, 0.5));
-      canSpout.position.set(0.45, 0.19, 0.12);
-      canSpout.rotation.z = -0.95;
-      this.yardChoreGroup.add(canSpout);
-      tagInteractable(this.yardChoreGroup, {
-        id: 'yard_chore',
-        kind: 'yard_chore',
-        label: 'Sapu Halaman / Siram Tanaman',
-      });
-      this.scene.add(this.yardChoreGroup);
-      this.interactables.push(this.yardChoreGroup);
-    }
-
-    // 1. TAMAN MEWAH & KOLAM AIR MANCUR REALISTIS
-    this.tamanMewahGroup.visible = false;
-    const fx0 = -4.3;
-    const fz0 = 1.35;
-    const graniteMat = this.mat(0x64748b, 0.72);
-    const copingMat = this.mat(0xcbd5e1, 0.52);
-    const basinFloorMat = this.mat(0x1e3a4c, 0.82);
-
-    // Recessed dark stone basin + sculpted stone rim coping blocks
-    const pondOuter = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.72, 0.28, 32), graniteMat);
-    pondOuter.position.set(fx0, 0.14, fz0);
-    pondOuter.castShadow = true;
-    pondOuter.receiveShadow = true;
-    this.tamanMewahGroup.add(pondOuter);
-
-    const pondRimRing = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.12, 12, 32), copingMat);
-    pondRimRing.rotation.x = Math.PI / 2;
-    pondRimRing.position.set(fx0, 0.28, fz0);
-    pondRimRing.castShadow = true;
-    pondRimRing.receiveShadow = true;
-    this.tamanMewahGroup.add(pondRimRing);
-
-    const pondBasin = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.36, 0.08, 28), basinFloorMat);
-    pondBasin.position.set(fx0, 0.18, fz0);
-    this.tamanMewahGroup.add(pondBasin);
-
-    // Reflective bright aqua-blue physical pond water (mirrors HDRI sky!)
-    const pondWater = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.42, 1.42, 0.06, 32),
-      new THREE.MeshPhysicalMaterial({
-        color: 0x38bdf8,
-        emissive: 0x0369a1,
-        emissiveIntensity: 0.32,
-        roughness: 0.04,
-        metalness: 0.25,
-        clearcoat: 1.0,
-        transparent: true,
-        opacity: 0.88,
-        envMapIntensity: 2.1,
-      })
-    );
-    pondWater.position.set(fx0, 0.255, fz0);
-    this.tamanMewahGroup.add(pondWater);
-
-    // Sparkling white foam splash ring + 4 animated expanding water ripple rings across the lower pond basin!
-    const splashFoam = new THREE.Mesh(
-      new THREE.RingGeometry(0.68, 0.86, 32),
-      new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.55, depthWrite: false })
-    );
-    splashFoam.rotation.x = -Math.PI / 2;
-    splashFoam.position.set(fx0, 0.288, fz0);
-    this.tamanMewahGroup.add(splashFoam);
-
-    for (let ri = 0; ri < 4; ri++) {
-      const ripple = new THREE.Mesh(
-        new THREE.RingGeometry(0.92, 1.0, 32),
-        new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.5, depthWrite: false })
-      );
-      ripple.rotation.x = -Math.PI / 2;
-      ripple.position.set(fx0, 0.29 + ri * 0.001, fz0);
-      this.tamanMewahGroup.add(ripple);
-      this.fountainRipples.push(ripple);
-    }
-
-    // Solid anti-penetration collider for the koi pond & water fountain!
-    this.colliders.push({
-      minX: -5.92,
-      maxX: -2.68,
-      minZ: -0.25,
-      maxZ: 2.98,
-      floor: 1,
-      requireTaman: true,
-    });
-
-    // 1b. KOLAM KOI MEWAH TENGAH (unlocked after Zona Kedua / Blok B! Replaces the small left pond!)
-    this.kolamMewahGroup.visible = false;
-    const cxK = 7.45;
-    const czK = 1.65;
-    const luxMarbleMat = this.mat(0xf8fafc, 0.28);
-    const luxGoldMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.24, metalness: 0.85 });
-    const luxDarkStoneMat = this.mat(0x334155, 0.65);
-
-    // Octagonal marble plinth & coping rim (compact ~25% smaller so courtyard corridors stay spacious)
-    const kBase = new THREE.Mesh(new THREE.CylinderGeometry(1.74, 1.85, 0.22, 8), luxDarkStoneMat);
-    kBase.position.set(cxK, 0.11, czK);
-    kBase.receiveShadow = true;
-    this.kolamMewahGroup.add(kBase);
-
-    const kRim = new THREE.Mesh(new THREE.TorusGeometry(1.57, 0.14, 10, 8), luxMarbleMat);
-    kRim.rotation.x = Math.PI / 2;
-    kRim.rotation.z = Math.PI / 8;
-    kRim.position.set(cxK, 0.3, czK);
-    kRim.castShadow = true;
-    kRim.receiveShadow = true;
-    this.kolamMewahGroup.add(kRim);
-
-    const kBasin = new THREE.Mesh(new THREE.CylinderGeometry(1.46, 1.44, 0.08, 16), basinFloorMat);
-    kBasin.position.set(cxK, 0.2, czK);
-    this.kolamMewahGroup.add(kBasin);
-
-    // Crystal glowing aqua water surface
-    const kWater = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.48, 1.48, 0.06, 20),
-      new THREE.MeshPhysicalMaterial({
-        color: 0x0ea5e9,
-        emissive: 0x0284c7,
-        emissiveIntensity: 0.4,
-        roughness: 0.05,
-        metalness: 0.2,
-        clearcoat: 1.0,
-        transparent: true,
-        opacity: 0.86,
-      })
-    );
-    kWater.position.set(cxK, 0.285, czK);
-    this.kolamMewahGroup.add(kWater);
-
-    // 3-tier luxury marble & gold centerpiece fountain tower
-    const tPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 0.55, 12), luxMarbleMat);
-    tPedestal.position.set(cxK, 0.52, czK);
-    tPedestal.castShadow = true;
-    this.kolamMewahGroup.add(tPedestal);
-
-    const tBowl1 = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.36, 0.2, 16), luxMarbleMat);
-    tBowl1.position.set(cxK, 0.86, czK);
-    tBowl1.castShadow = true;
-    this.kolamMewahGroup.add(tBowl1);
-
-    const tStem = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.55, 10), luxMarbleMat);
-    tStem.position.set(cxK, 1.18, czK);
-    this.kolamMewahGroup.add(tStem);
-
-    const tBowl2 = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.2, 0.16, 14), luxMarbleMat);
-    tBowl2.position.set(cxK, 1.48, czK);
-    this.kolamMewahGroup.add(tBowl2);
-
-    const tSpire = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 10), luxGoldMat);
-    tSpire.position.set(cxK, 1.75, czK);
-    this.kolamMewahGroup.add(tSpire);
-
-    // Shimmering water pools inside fountain bowls + translucent falling water veils + animated droplets!
-    const luxSprayMat = new THREE.MeshBasicMaterial({
-      color: 0xe0f2fe,
-      transparent: true,
-      opacity: 0.62,
-      depthWrite: false,
-    });
-    const bowl2Pool = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.03, 14), luxSprayMat);
-    bowl2Pool.position.set(cxK, 1.55, czK);
-    this.kolamMewahGroup.add(bowl2Pool);
-    const bowl1Pool = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 0.03, 16), luxSprayMat);
-    bowl1Pool.position.set(cxK, 0.95, czK);
-    this.kolamMewahGroup.add(bowl1Pool);
-    // Translucent cascading water curtains falling over both tiers
-    const veilTop = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.47, 0.56, 0.6, 16, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
-    );
-    veilTop.position.set(cxK, 1.25, czK);
-    this.kolamMewahGroup.add(veilTop);
-    const veilMid = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.86, 0.98, 0.64, 18, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false })
-    );
-    veilMid.position.set(cxK, 0.64, czK);
-    this.kolamMewahGroup.add(veilMid);
-    // 24 animated falling water jet droplets arcing from top spire + cascading from both bowls!
-    const luxDropGeo = new THREE.SphereGeometry(0.036, 6, 6);
-    for (let di = 0; di < 24; di++) {
-      const dm = new THREE.Mesh(luxDropGeo, luxSprayMat);
-      dm.position.set(cxK, 1.9, czK);
-      this.kolamMewahGroup.add(dm);
-      this.kolamMewahDrops.push({
-        mesh: dm,
-        angle: (di / 24) * Math.PI * 2 + (di % 3) * 0.35,
-        phase: (di * 0.137) % 1,
-        tier: di % 3, // 0 = top spire jet -> bowl2, 1 = bowl2 -> bowl1, 2 = bowl1 -> pond
-      });
-    }
-
-    // Expanding water ripples
-    for (let ri = 0; ri < 3; ri++) {
-      const rp = new THREE.Mesh(
-        new THREE.RingGeometry(0.55, 0.62, 24),
-        new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.5, depthWrite: false })
-      );
-      rp.rotation.x = -Math.PI / 2;
-      rp.position.set(cxK, 0.32 + ri * 0.002, czK);
-      this.kolamMewahGroup.add(rp);
-      this.kolamMewahRipples.push(rp);
-    }
-
-    // 5 animated colorful Koi fish swimming smoothly in circles!
-    const luxKoiColors = [0xf97316, 0xfef08a, 0xef4444, 0xffffff, 0xfb923c];
-    luxKoiColors.forEach((col, ki) => {
-      const kg = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.16, 4, 8), this.mat(col, 0.35));
-      body.rotation.x = Math.PI / 2;
-      kg.add(body);
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.1, 4), this.mat(col, 0.4));
-      tail.rotation.x = Math.PI / 2;
-      tail.position.z = -0.14;
-      kg.add(tail);
-      kg.position.set(cxK, 0.25, czK);
-      this.kolamMewahGroup.add(kg);
-      this.kolamMewahKoi.push({
-        mesh: kg,
-        radius: 0.68 + (ki % 3) * 0.24,
-        speed: (ki % 2 === 0 ? 1 : -1) * (0.45 + ki * 0.08),
-        phase: (ki * Math.PI * 2) / luxKoiColors.length,
-      });
-    });
-
-    // Floating lotus pads + 4 warm corner garden bollards
-    const luxPadMat = this.mat(0x16a34a, 0.72);
-    const luxLotusMat = this.mat(0xf472b6, 0.5);
-    [
-      [cxK - 0.92, czK + 0.68],
-      [cxK + 0.95, czK - 0.64],
-      [cxK - 0.85, czK - 0.78],
-      [cxK + 0.82, czK + 0.78],
-    ].forEach(([lx, lz], idx) => {
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 10), luxPadMat);
-      pad.position.set(lx, 0.32, lz);
-      this.kolamMewahGroup.add(pad);
-      if (idx % 2 === 0) {
-        const flower = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.11, 6), luxLotusMat);
-        flower.position.set(lx, 0.37, lz);
-        this.kolamMewahGroup.add(flower);
-      }
-    });
-    const bollardLampMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xf59e0b, emissiveIntensity: 0.9 });
-    for (let bi = 0; bi < 4; bi++) {
-      const a = (bi * Math.PI) / 2 + Math.PI / 4;
-      const bx = cxK + Math.cos(a) * 1.84;
-      const bz = czK + Math.sin(a) * 1.84;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.56, 8), luxDarkStoneMat);
-      post.position.set(bx, 0.28, bz);
-      this.kolamMewahGroup.add(post);
-      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), bollardLampMat);
-      glow.position.set(bx, 0.6, bz);
-      this.kolamMewahGroup.add(glow);
-    }
-
-    // Two matching teak & wrought-iron park benches flanking left & right sides facing the central pond!
-    const pondBenchWood = this.mat(0xffffff, 0.62, makeWoodTexture('#9a5b2c', '#6e3d19'));
-    const pondBenchIron = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.34, metalness: 0.8 });
-    for (const side of [-1, 1]) {
-      const pb = new THREE.Group();
-      const pbx = cxK + side * 2.95;
-      pb.position.set(pbx, 0, czK);
-      pb.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
-      for (const sz of [-0.18, -0.06, 0.06, 0.18]) {
-        this.addBox(1.62, 0.045, 0.095, 0, 0.45, sz, pondBenchWood, pb);
-      }
-      for (let bi = 0; bi < 3; bi++) {
-        const slat = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.095, 0.04), pondBenchWood);
-        slat.position.set(0, 0.62 + bi * 0.125, -0.24 - bi * 0.025);
-        slat.rotation.x = -0.18;
-        slat.castShadow = true;
-        pb.add(slat);
-      }
-      for (const lx of [-0.66, 0.66]) {
-        this.addBox(0.055, 0.44, 0.055, lx, 0.22, 0.2, pondBenchIron, pb);
-        this.addBox(0.055, 0.44, 0.055, lx, 0.22, -0.2, pondBenchIron, pb);
-        this.addBox(0.05, 0.045, 0.48, lx, 0.42, 0, pondBenchIron, pb, false, false);
-        const backBar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.54, 0.045), pondBenchIron);
-        backBar.position.set(lx, 0.7, -0.25);
-        backBar.rotation.x = -0.18;
-        pb.add(backBar);
-        this.addBox(0.06, 0.04, 0.44, lx, 0.63, -0.02, pondBenchIron, pb);
-      }
-      tagInteractable(pb, {
-        id: side === -1 ? 'garden_bench_pond_l' : 'garden_bench_pond_r',
-        kind: 'garden_bench',
-        label: 'Duduk Santai di Tepi Kolam',
-      });
-      this.kolamMewahGroup.add(pb);
-      this.interactables.push(pb);
-      this.colliders.push({
-        minX: pbx - 0.22,
-        maxX: pbx + 0.22,
-        minZ: czK - 0.82,
-        maxZ: czK + 0.82,
-        floor: 1,
-        requireKolamMewah: true,
-      });
-    }
-
-    this.scene.add(this.kolamMewahGroup);
-    // Solid anti-penetration collider for the compact central luxury koi pond (covers full 1.85m octagonal base)
-    this.colliders.push({
-      minX: cxK - 1.92,
-      maxX: cxK + 1.92,
-      minZ: czK - 1.92,
-      maxZ: czK + 1.92,
-      floor: 1,
-      requireKolamMewah: true,
-    });
-
-    // Sculpted LatheGeometry classical stone/marble tiered water fountain
-    const fStoneMat = new THREE.MeshStandardMaterial({
-      color: 0xe2e8f0,
-      roughness: 0.38,
-      metalness: 0.08,
-      envMapIntensity: 0.85,
-    });
-    const fBrassMat = new THREE.MeshStandardMaterial({
-      color: 0xd97706,
-      roughness: 0.24,
-      metalness: 0.82,
-      envMapIntensity: 1.5,
-    });
-    const fWaterMat = new THREE.MeshPhysicalMaterial({
-      color: 0xe0f2fe,
-      emissive: 0x38bdf8,
-      emissiveIntensity: 0.22,
-      transparent: true,
-      opacity: 0.76,
-      roughness: 0.06,
-      clearcoat: 1.0,
-      envMapIntensity: 1.8,
-    });
-
-    const fountainPts: THREE.Vector2[] = [
-      new THREE.Vector2(0.01, 0.0),
-      new THREE.Vector2(0.46, 0.0),
-      new THREE.Vector2(0.42, 0.08),
-      new THREE.Vector2(0.24, 0.18),
-      new THREE.Vector2(0.18, 0.42),
-      new THREE.Vector2(0.28, 0.48),
-      new THREE.Vector2(0.64, 0.56),
-      new THREE.Vector2(0.68, 0.65),
-      new THREE.Vector2(0.6, 0.66),
-      new THREE.Vector2(0.5, 0.56),
-      new THREE.Vector2(0.15, 0.55),
-      new THREE.Vector2(0.12, 0.94),
-      new THREE.Vector2(0.38, 1.04),
-      new THREE.Vector2(0.41, 1.12),
-      new THREE.Vector2(0.35, 1.13),
-      new THREE.Vector2(0.26, 1.04),
-      new THREE.Vector2(0.08, 1.04),
-      new THREE.Vector2(0.04, 1.16),
-      new THREE.Vector2(0.01, 1.18),
-    ];
-    const fountainMesh = new THREE.Mesh(new THREE.LatheGeometry(fountainPts, 28), fStoneMat);
-    fountainMesh.position.set(fx0, 0.2, fz0);
-    fountainMesh.castShadow = true;
-    fountainMesh.receiveShadow = true;
-    this.tamanMewahGroup.add(fountainMesh);
-
-    // Translucent water pools inside bowls + cascading water veil sheets
-    const bowlWater1 = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.52, 0.03, 24), fWaterMat);
-    bowlWater1.position.set(fx0, 0.83, fz0);
-    this.tamanMewahGroup.add(bowlWater1);
-    const bowlWater2 = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.03, 20), fWaterMat);
-    bowlWater2.position.set(fx0, 1.3, fz0);
-    this.tamanMewahGroup.add(bowlWater2);
-
-    const veilMat = new THREE.MeshPhysicalMaterial({
-      color: 0xbae6fd,
-      emissive: 0x38bdf8,
-      emissiveIntensity: 0.28,
-      transparent: true,
-      opacity: 0.56,
-      roughness: 0.06,
-      side: THREE.DoubleSide,
-    });
-    const upperVeil = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.48, 0.46, 22, 1, true), veilMat);
-    upperVeil.position.set(fx0, 1.07, fz0);
-    this.tamanMewahGroup.add(upperVeil);
-    const lowerVeil = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.8, 0.58, 26, 1, true), veilMat);
-    lowerVeil.position.set(fx0, 0.57, fz0);
-    this.tamanMewahGroup.add(lowerVeil);
-
-    // Brass nozzle finial + sparkling central jet + 24 animated arcing & splashing droplets (top + lower pond ring!)
-    const fNozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.065, 0.16, 14), fBrassMat);
-    fNozzle.position.set(fx0, 1.38, fz0);
-    this.tamanMewahGroup.add(fNozzle);
-    const fJet = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.048, 0.44, 10), fWaterMat);
-    fJet.position.set(fx0, 1.62, fz0);
-    this.tamanMewahGroup.add(fJet);
-    for (let di = 0; di < 24; di++) {
-      const drop = new THREE.Mesh(new THREE.SphereGeometry(di < 12 ? 0.05 : 0.044, 8, 8), fWaterMat);
-      drop.position.set(fx0, 1.6, fz0);
-      this.tamanMewahGroup.add(drop);
-      this.fountainDrops.push(drop);
-    }
-
-    // Lotus pads with pink flowers + colorful koi fish under water surface
-    const padMat = this.mat(0x15803d, 0.62);
-    const lotusMat = this.mat(0xf472b6, 0.48);
-    for (const [lx, lz, r, hasFlower] of [
-      [-4.98, 1.05, 0.22, 1],
-      [-3.52, 1.68, 0.19, 1],
-      [-3.72, 0.82, 0.17, 0],
-      [-4.82, 1.98, 0.18, 0],
-    ]) {
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.018, 16, 1, false, 0.25, Math.PI * 1.85), padMat);
-      pad.position.set(lx, 0.285, lz);
-      this.tamanMewahGroup.add(pad);
-      if (hasFlower) {
-        for (let p = 0; p < 5; p++) {
-          const pet = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.09, 5), lotusMat);
-          const ang = (p / 5) * Math.PI * 2;
-          pet.position.set(lx + Math.cos(ang) * 0.04, 0.32, lz + Math.sin(ang) * 0.04);
-          pet.rotation.z = Math.cos(ang) * 0.55;
-          pet.rotation.x = Math.sin(ang) * 0.55;
-          this.tamanMewahGroup.add(pet);
-        }
-      }
-    }
-    const koiColors = [0xf97316, 0xfef2f2, 0xef4444];
-    for (let ki = 0; ki < 3; ki++) {
-      const ka = ki * 2.1 + 0.5;
-      const koi = new THREE.Group();
-      koi.position.set(fx0 + Math.cos(ka) * 1.02, 0.24, fz0 + Math.sin(ka) * 1.02);
-      koi.rotation.y = -ka;
-      const kMat = this.mat(koiColors[ki], 0.35);
-      const kBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.12, 4, 8), kMat);
-      kBody.rotation.x = Math.PI / 2;
-      koi.add(kBody);
-      const kTail = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.07, 4), kMat);
-      kTail.rotation.x = -Math.PI / 2;
-      kTail.position.z = -0.1;
-      koi.add(kTail);
-      this.tamanMewahGroup.add(koi);
-    }
-
-    // Architectural wrought-iron garden lantern bollards along yard path
-    const lampIronMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.32, metalness: 0.78 });
-    const lampGlassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xfef9c3,
-      emissive: 0xfbbf24,
-      emissiveIntensity: 1.05,
-      roughness: 0.18,
-      transparent: true,
-      opacity: 0.92,
-    });
-    for (const [gx, gz] of [[-2.3, 0.5], [-2.3, 2.5], [2.3, 0.5], [2.3, 2.5]]) {
-      const lamp = new THREE.Group();
-      lamp.position.set(gx, 0, gz);
-      // Cast-iron square base plinth + tapered post
-      this.addBox(0.2, 0.06, 0.2, 0, 0.03, 0, lampIronMat, lamp);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.062, 0.62, 10), lampIronMat);
-      post.position.y = 0.35;
-      post.castShadow = true;
-      lamp.add(post);
-      // Lantern base tray + frosted warm glass cylinder + 4 corner cage bars + pitched cap + finial
-      this.addBox(0.18, 0.03, 0.18, 0, 0.66, 0, lampIronMat, lamp, false, false);
-      const diffuser = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.056, 0.2, 12), lampGlassMat);
-      diffuser.position.y = 0.77;
-      lamp.add(diffuser);
-      for (const cx of [-0.075, 0.075]) {
-        for (const cz of [-0.075, 0.075]) {
-          this.addBox(0.014, 0.22, 0.014, cx, 0.77, cz, lampIronMat, lamp, false, false);
-        }
-      }
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.1, 4), lampIronMat);
-      cap.rotation.y = Math.PI / 4;
-      cap.position.y = 0.92;
-      cap.castShadow = true;
-      lamp.add(cap);
-      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), fBrassMat);
-      finial.position.y = 0.98;
-      lamp.add(finial);
-      this.tamanMewahGroup.add(lamp);
-    }
-    // Flowering garden planters
-    for (const [fx, fz, col] of [[-5.5, 3.2, 0xf43f5e], [-3.2, 3.2, 0xf59e0b], [4.5, 3.2, 0xec4899]]) {
-      this.addBox(0.95, 0.32, 0.52, fx, 0.16, fz, this.mat(0x78350f, 0.8), this.tamanMewahGroup);
-      for (let i = -1; i <= 1; i++) {
-        const bush = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), this.mat(0x16a34a, 0.8));
-        bush.position.set(fx + i * 0.26, 0.42, fz);
-        this.tamanMewahGroup.add(bush);
-        const flower = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), this.mat(col, 0.6));
-        flower.position.set(fx + i * 0.26, 0.62, fz);
-        this.tamanMewahGroup.add(flower);
-      }
-    }
-    this.scene.add(this.tamanMewahGroup);
-
-    // 2. RENOVASI KOS MEWAH MODERN (sleek resort-style luxury architecture: full marble pillars, warm LED strips, designer planters, grand entrance!)
-    this.fasadMewahGroup.visible = false;
     const steelMat = this.mat(0x1e293b, 0.32);
     const marbleMat = this.mat(0xf8fafc, 0.22);
     const goldMat = this.mat(0xf59e0b, 0.25);
@@ -2483,473 +1910,12 @@ export class KosWorld {
       emissiveIntensity: 1.35,
       roughness: 0.2,
     });
-    // Modern dark-slate architectural fascia + warm teak wood louvers + continuous warm LED strip!
-    this.addBox(12.8, 0.56, 0.22, 0, 3.05, -1.18, steelMat, this.fasadMewahGroup);
-    this.addBox(12.6, 0.07, 0.07, 0, 2.77, -1.08, ledStripMat, this.fasadMewahGroup);
-    this.addBox(12.8, 0.06, 0.24, 0, 3.34, -1.16, goldMat, this.fasadMewahGroup);
-    for (let sx = -5.8; sx <= 5.8; sx += 0.34) {
-      this.addBox(0.11, 0.44, 0.09, sx, 3.05, -1.06, teakMat, this.fasadMewahGroup);
-    }
-    // Full-height white marble pillars with gold capitals, base plinths & dual warm LED sconces!
-    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-      this.addBox(0.42, 2.9, 0.42, px, 1.52, -1.25, marbleMat, this.fasadMewahGroup);
-      this.addBox(0.48, 0.14, 0.48, px, 0.16, -1.25, steelMat, this.fasadMewahGroup);
-      this.addBox(0.46, 0.07, 0.46, px, 0.88, -1.25, goldMat, this.fasadMewahGroup);
-      this.addBox(0.46, 0.07, 0.46, px, 2.75, -1.25, goldMat, this.fasadMewahGroup);
-      // Warm architectural up/down LED wall sconce
-      this.addBox(0.13, 0.32, 0.14, px, 2.05, -1.01, steelMat, this.fasadMewahGroup);
-      const ledTop = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
-      ledTop.position.set(px, 2.22, -0.98);
-      this.fasadMewahGroup.add(ledTop);
-      const ledBot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
-      ledBot.position.set(px, 1.88, -0.98);
-      this.fasadMewahGroup.add(ledBot);
-    }
-    // Designer marble planter box on Blok A left veranda only (right side kept completely clear behind central pond!)
-    for (const px of [-4.0]) {
-      this.addBox(1.15, 0.44, 0.46, px, 0.28, -0.78, marbleMat, this.fasadMewahGroup);
-      this.addBox(1.18, 0.05, 0.48, px, 0.48, -0.78, goldMat, this.fasadMewahGroup);
-      this.colliders.push({
-        minX: px - 0.62,
-        maxX: px + 0.62,
-        minZ: -1.06,
-        maxZ: -0.5,
-        floor: 1,
-        requireFasadMewah: true,
-      });
-      for (const ox of [-0.32, 0, 0.32]) {
-        const bush = new THREE.Mesh(
-          new THREE.SphereGeometry(0.24, 12, 10),
-          this.mat(0x15803d, 0.7)
-        );
-        bush.position.set(px + ox, 0.64, -0.78);
-        bush.scale.set(1, 1.25, 0.9);
-        this.fasadMewahGroup.add(bush);
-      }
-    }
-    // Matching luxury white-marble pillars + gold trim + warm LED sconces for Lantai 2 (auto-shown when both Lantai 2 & Kos Mewah are active!)
-    this.floor2LuxPillars.visible = false;
-    const f2Y = 3.18;
-    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-      this.addBox(0.42, 2.95, 0.42, px, f2Y + 1.54, -1.25, marbleMat, this.floor2LuxPillars);
-      this.addBox(0.48, 0.14, 0.48, px, f2Y + 0.18, -1.25, steelMat, this.floor2LuxPillars);
-      this.addBox(0.46, 0.07, 0.46, px, f2Y + 0.92, -1.25, goldMat, this.floor2LuxPillars);
-      this.addBox(0.46, 0.07, 0.46, px, f2Y + 2.78, -1.25, goldMat, this.floor2LuxPillars);
-      this.addBox(0.13, 0.32, 0.14, px, f2Y + 2.05, -1.01, steelMat, this.floor2LuxPillars);
-      const ledTop2 = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
-      ledTop2.position.set(px, f2Y + 2.22, -0.98);
-      this.floor2LuxPillars.add(ledTop2);
-      const ledBot2 = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
-      ledBot2.position.set(px, f2Y + 1.88, -0.98);
-      this.floor2LuxPillars.add(ledBot2);
-    }
-    this.addBox(12.6, 0.07, 0.07, 0, f2Y + 2.96, -1.08, ledStripMat, this.floor2LuxPillars);
-    this.secondFloorGroup.add(this.floor2LuxPillars);
-    // Modern luxury dark-marble fence cap + grand illuminated gate pillars with gold bands
-    this.addBox(6.4, 0.14, 0.42, -4.8, 1.22, 5.9, steelMat, this.fasadMewahGroup);
-    this.addBox(6.4, 0.05, 0.44, -4.8, 1.3, 5.9, goldMat, this.fasadMewahGroup);
-    this.addBox(6.4, 0.14, 0.42, 4.8, 1.22, 5.9, steelMat, this.fasadMewahGroup);
-    this.addBox(6.4, 0.05, 0.44, 4.8, 1.3, 5.9, goldMat, this.fasadMewahGroup);
-    for (const gx of [-1.75, 1.75]) {
-      this.addBox(0.56, 2.35, 0.56, gx, 1.18, 5.9, marbleMat, this.fasadMewahGroup);
-      this.addBox(0.6, 0.08, 0.6, gx, 2.35, 5.9, goldMat, this.fasadMewahGroup);
-      const gateLamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.32), ledStripMat);
-      gateLamp.position.set(gx, 2.52, 5.9);
-      this.fasadMewahGroup.add(gateLamp);
-    }
-    // Luxury gold-trimmed residence board (dynamically updated with kosName!)
-    const resSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.6, 0.98),
-      new THREE.MeshBasicMaterial({ map: this.makeResidenceSignTexture(this.currentKosName), transparent: true })
-    );
-    resSign.position.set(0, 3.38, -1.0);
-    this.resSignMesh = resSign;
-    this.fasadMewahGroup.add(resSign);
-    this.scene.add(this.fasadMewahGroup);
-
-    // 3. LANTAI 2 (2nd Story: Balcony, Walkable Staircase, & Rooms 201–203)
-    this.secondFloorGroup.visible = false;
     const floor2Y = 3.18;
-    // 2nd-floor slab + balcony deck
-    this.addBox(12.6, 0.22, 6.45, 0, floor2Y, -4.35, this.mat(0xe7e5e4, 0.78), this.secondFloorGroup);
-    // Landing bridge flush with 2nd-floor slab & Room 201 wall (zero gap!) + safety guard rails
-    this.addBox(1.88, 0.22, 2.48, -6.74, floor2Y, -2.35, this.mat(0xe7e5e4, 0.78), this.secondFloorGroup);
-    // Back safety railing on landing (flush with Room 201 front wall line)
-    this.addBox(1.75, 0.95, 0.08, -6.8, floor2Y + 0.52, -3.54, steelMat, this.secondFloorGroup);
-    // Left safety railing on landing
-    this.addBox(0.08, 0.95, 2.44, -7.62, floor2Y + 0.52, -2.34, steelMat, this.secondFloorGroup);
-    // Right safety railing on 2nd-floor balcony (hidden automatically once Blok B Lantai 2 skybridge connects!)
-    this.floor2RightRailMesh = this.addBox(0.08, 0.95, 2.35, 6.22, floor2Y + 0.52, -2.35, steelMat, this.secondFloorGroup);
-    // Outer side, rear, & divider walls for 2nd floor — full-depth cream exterior matching front facade uniformly!
-    this.addBox(0.22, 3.2, 7.25, -6.0, floor2Y + 1.65, -7.08, wallCream, this.secondFloorGroup);
-    this.addBox(0.22, 3.2, 7.25, 6.0, floor2Y + 1.65, -7.08, wallCream, this.secondFloorGroup);
-    this.addBox(12.22, 3.2, 0.18, 0, floor2Y + 1.65, -10.68, wallCream, this.secondFloorGroup);
-    this.addBox(0.18, 3.18, 4.0, -2.0, floor2Y + 1.65, -5.5, wallCream, this.secondFloorGroup);
-    this.addBox(0.18, 3.18, 4.0, 2.0, floor2Y + 1.65, -5.5, wallCream, this.secondFloorGroup);
-    // 2nd-floor veranda pillars & sleek railing (open at left stair entrance)
-    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 3.1, 14), woodMat);
-      p.position.set(px, floor2Y + 1.6, -1.25);
-      this.secondFloorGroup.add(p);
-    }
-    this.addBox(12.2, 0.08, 0.08, 0, floor2Y + 0.98, -1.22, darkWoodMat, this.secondFloorGroup);
-    this.addBox(12.2, 0.05, 0.05, 0, floor2Y + 0.52, -1.22, steelMat, this.secondFloorGroup);
-    for (let bx = -5.8; bx <= 5.8; bx += 0.65) {
-      this.addBox(0.05, 0.92, 0.05, bx, floor2Y + 0.5, -1.22, steelMat, this.secondFloorGroup);
-    }
-    // Realistic exterior staircase on the left side with side stringers, handrails & balusters on BOTH sides!
-    const railMat = this.mat(0x1f2937, 0.45);
-    const stairRunZ = 1.5 - 10 * 0.28; // -1.3
-    const stairRiseY = 0.22 + 10 * 0.295; // 3.17
-    const stairLen = Math.hypot(1.5 - stairRunZ + 0.35, stairRiseY);
-    const stairSlope = Math.atan2(stairRiseY, 1.5 - stairRunZ);
-    for (let s = 0; s < 11; s++) {
-      const sy = 0.22 + s * 0.295;
-      const sz = 1.5 - s * 0.28;
-      // Solid wooden step + dark riser flush with side wall (zero gap!)
-      this.addBox(1.56, 0.14, 0.36, -6.82, sy, sz, woodMat, this.secondFloorGroup);
-      this.addBox(1.52, 0.26, 0.06, -6.82, sy - 0.14, sz - 0.14, darkWoodMat, this.secondFloorGroup);
-      // Vertical handrail posts (balusters) on BOTH left (-7.58) and right (-6.04) sides every 2 steps
-      if (s % 2 === 0 || s === 10) {
-        this.addBox(0.06, 0.98, 0.06, -7.58, sy + 0.52, sz, railMat, this.secondFloorGroup);
-        this.addBox(0.06, 0.98, 0.06, -6.04, sy + 0.52, sz, railMat, this.secondFloorGroup);
-      }
-    }
-    // Sloped top handrails & side stringer beams on BOTH left and right sides!
-    [-7.58, -6.04].forEach((rx) => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, stairLen), darkWoodMat);
-      rail.position.set(rx, stairRiseY / 2 + 0.98, (1.5 + stairRunZ) / 2);
-      rail.rotation.x = stairSlope;
-      this.secondFloorGroup.add(rail);
-
-      const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, stairLen), railMat);
-      midRail.position.set(rx, stairRiseY / 2 + 0.54, (1.5 + stairRunZ) / 2);
-      midRail.rotation.x = stairSlope;
-      this.secondFloorGroup.add(midRail);
-
-      const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, stairLen), darkWoodMat);
-      stringer.position.set(rx, stairRiseY / 2 + 0.04, (1.5 + stairRunZ) / 2);
-      stringer.rotation.x = stairSlope;
-      this.secondFloorGroup.add(stringer);
-    });
-    // Build upstairs rooms 201, 202, 203 (indices 3, 4, 5) with floor-2 colliders!
-    [-4.0, 0.0, 4.0].forEach((cx, i) => {
-      this.buildRoomFrontAndInterior(cx, 3 + i, 201 + i, wallCream, woodMat, darkWoodMat, this.secondFloorGroup, floor2Y, true, 2, 'A');
-    });
-    this.scene.add(this.secondFloorGroup);
-
-    // 4. ADJACENT LAND PLOT ("TANAH DIJUAL") -> Transforms into KOS BLOK B (Rooms 301–303)!
-    this.adjacentLotSign.visible = true;
-    const postMat = this.mat(0x78350f, 0.82);
-    const lotRailMat = this.mat(0xa16207, 0.8);
-    // Perimeter wooden post-and-rail fence matching the left & right expansion lots (disappears when Blok B is built)
-    const lotCx = 15.2;
-    const lotCz = -1.14;
-    const lotW = 13.6;
-    const lotD = 14.32;
-    const lotMinX = lotCx - lotW / 2;
-    const lotMaxX = lotCx + lotW / 2;
-    const lotMinZ = lotCz - lotD / 2;
-    const lotMaxZ = lotCz + lotD / 2;
-    this.addBox(lotW, 0.08, 0.08, lotCx, 0.78, lotMaxZ, lotRailMat, this.adjacentLotSign, false, false);
-    this.addBox(lotW, 0.08, 0.08, lotCx, 0.42, lotMaxZ, lotRailMat, this.adjacentLotSign, false, false);
-    this.addBox(lotW, 0.08, 0.08, lotCx, 0.78, lotMinZ, lotRailMat, this.adjacentLotSign, false, false);
-    this.addBox(0.08, 0.08, lotD, lotMinX, 0.78, lotCz, lotRailMat, this.adjacentLotSign, false, false);
-    this.addBox(0.08, 0.08, lotD, lotMaxX, 0.78, lotCz, lotRailMat, this.adjacentLotSign, false, false);
-    for (let px = lotMinX; px <= lotMaxX + 0.01; px += lotW / 4) {
-      this.addBox(0.14, 1.05, 0.14, px, 0.52, lotMaxZ, postMat, this.adjacentLotSign, false, false);
-      this.addBox(0.14, 1.05, 0.14, px, 0.52, lotMinZ, postMat, this.adjacentLotSign, false, false);
-    }
-    for (let pz = lotMinZ + 3.35; pz < lotMaxZ - 0.5; pz += 3.35) {
-      this.addBox(0.14, 1.05, 0.14, lotMinX, 0.52, pz, postMat, this.adjacentLotSign, false, false);
-      this.addBox(0.14, 1.05, 0.14, lotMaxX, 0.52, pz, postMat, this.adjacentLotSign, false, false);
-    }
-    const saleSignPivot = new THREE.Group();
-    saleSignPivot.position.set(15.2, 0, 5.15);
-    saleSignPivot.rotation.y = 0;
-    this.addBox(0.14, 1.9, 0.14, -1.0, 0.95, -0.09, postMat, saleSignPivot);
-    this.addBox(0.14, 1.9, 0.14, 1.0, 0.95, -0.09, postMat, saleSignPivot);
-    const saleTex = makeCanvasTexture(360, 180, (ctx, w, h) => {
-      ctx.fillStyle = '#fef3c7';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#b45309';
-      ctx.lineWidth = 10;
-      ctx.strokeRect(5, 5, w - 10, h - 10);
-      ctx.fillStyle = '#dc2626';
-      ctx.font = 'bold 38px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('TANAH DIJUAL', w / 2, 68);
-      ctx.fillStyle = '#1e293b';
-      ctx.font = 'bold 24px sans-serif';
-      ctx.fillText('Cocok Bangun Kos Blok B!', w / 2, 124);
-    });
-    const saleBoard = new THREE.Mesh(
-      new THREE.BoxGeometry(2.6, 1.25, 0.12),
-      new THREE.MeshStandardMaterial({ map: saleTex, roughness: 0.75 })
-    );
-    saleBoard.position.set(0, 1.65, 0);
-    saleSignPivot.add(saleBoard);
-    tagInteractable(saleSignPivot, {
-      id: 'adjacent_lot_sale',
-      kind: 'adjacent_lot_sale',
-      label: 'Beli Lahan Baru — Kos Blok B (Klik Papan)',
-    });
-    this.interactables.push(saleSignPivot);
-    this.adjacentLotSign.add(saleSignPivot);
-    this.scene.add(this.adjacentLotSign);
-
-    // KOS BLOK B (hidden until 'lahan_baru' is bought!)
-    this.blockBGroup.visible = false;
-    const bx = 14.5;
-    // Connecting paved yard courtyard from Blok A to Blok B — exact same paving tone & roughness so there is ZERO seam!
-    this.yardBMat = this.mat(0xffffff, 0.72, makeWarmFloorTexture('#cbb8a2', '#bfa991', '#9a8672', 6, 3));
-    const yardB = new THREE.Mesh(
-      new THREE.PlaneGeometry(14.2, 7.2),
-      this.yardBMat
-    );
-    yardB.rotation.x = -Math.PI / 2;
-    yardB.position.set(14.6, 0.014, 2.3);
-    yardB.receiveShadow = true;
-    this.blockBGroup.add(yardB);
-    // Floor slab & veranda for Blok B (wider VIP depth covering extended bedrooms + spa bathrooms!)
-    const modSlateMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.36, metalness: 0.38 });
-    const modGoldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25, metalness: 0.85 });
-    const modSlatWood = this.mat(0xffffff, 0.58, makeWoodTexture('#7c4620', '#542c11'));
-    const modGlassRail = new THREE.MeshPhysicalMaterial({
-      color: 0xbae6fd,
-      transparent: true,
-      opacity: 0.34,
-      roughness: 0.08,
-      metalness: 0.15,
-    });
-    const modLedWarm = new THREE.MeshStandardMaterial({
-      color: 0xfef3c7,
-      emissive: 0xfbbf24,
-      emissiveIntensity: 1.35,
-      roughness: 0.2,
-    });
-    this.addBox(12.4, 0.22, 6.4, bx, 0.08, -4.35, this.starterVerandaMat ?? this.mat(0xfef3c7, 0.8), this.blockBGroup);
-    // Luxury cream-marble veranda overlay with sleek charcoal granite border trim (distinct boutique hotel feel!)
-    const vipVerandaMarble = this.mat(0xffffff, 0.24, makeWarmFloorTexture('#f8f5f0', '#efe9df', '#ddd3c5', 8, 2));
-    this.addBox(12.2, 0.025, 2.22, bx, 0.2, -2.26, vipVerandaMarble, this.blockBGroup, false, true);
-    this.addBox(12.46, 0.045, 0.16, bx, 0.2, -1.16, modSlateMat, this.blockBGroup, false, false);
-    // Recessed warm LED porch downlights under Blok B Lt.1 front overhang
-    for (const dlx of [-4.6, -2.8, -0.9, 0.9, 2.8, 4.6]) {
-      this.addBox(0.18, 0.03, 0.18, bx + dlx, 3.0, -1.65, modLedWarm, this.blockBGroup, false, false);
-    }
-    // Side, rear, & divider walls for Blok B VIP (extended depth z = -3.45 .. -12.68!)
-    this.addBox(0.22, 3.2, 9.25, bx - 6.0, 1.68, -8.08, wallCream, this.blockBGroup);
-    this.addBox(0.22, 3.2, 9.25, bx + 6.0, 1.68, -8.08, wallCream, this.blockBGroup);
-    this.addBox(12.22, 3.2, 0.18, bx, 1.68, -12.68, wallCream, this.blockBGroup);
-    this.addBox(0.18, 3.2, 5.9, bx - 2.0, 1.68, -6.45, wallCream, this.blockBGroup);
-    this.addBox(0.18, 3.2, 5.9, bx + 2.0, 1.68, -6.45, wallCream, this.blockBGroup);
-    // Modern architectural square pillars with vertical wood slats, charcoal base, gold collar, & warm wall sconces!
-    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-      this.addBox(0.36, 3.12, 0.36, bx + px, 1.62, -1.25, modSlateMat, this.blockBGroup);
-      this.addBox(0.38, 2.35, 0.12, bx + px, 1.68, -1.07, modSlatWood, this.blockBGroup);
-      this.addBox(0.42, 0.06, 0.42, bx + px, 0.48, -1.25, modGoldMat, this.blockBGroup);
-      this.addBox(0.42, 0.06, 0.42, bx + px, 2.9, -1.25, modGoldMat, this.blockBGroup);
-      this.addBox(0.1, 0.36, 0.08, bx + px, 2.05, -0.99, modLedWarm, this.blockBGroup, false, false);
-      this.colliders.push({
-        minX: bx + px - 0.24,
-        maxX: bx + px + 0.24,
-        minZ: -1.48,
-        maxZ: -1.0,
-        floor: 1,
-        requireBlockB: true,
-      });
-    }
-    // Modern horizontal charcoal fascia & warm LED cove strip along Blok B Lt.1 front canopy
-    this.addBox(12.7, 0.24, 0.36, bx, 3.12, -1.16, modSlateMat, this.blockBGroup);
-    this.addBox(12.5, 0.05, 0.06, bx, 2.98, -1.04, modLedWarm, this.blockBGroup, false, false);
-    // Exclusive Blok B VIP Suite signboard (navy-charcoal & gold frame — wide 512px canvas so text never clips!)
-    const blokBTex = makeCanvasTexture(512, 96, (ctx, w, h) => {
-      const g = ctx.createLinearGradient(0, 0, w, h);
-      g.addColorStop(0, '#0f172a');
-      g.addColorStop(1, '#1e293b');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.roundRect(0, 0, w, h, 14);
-      ctx.fill();
-      ctx.strokeStyle = '#fbbf24';
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.roundRect(5, 5, w - 10, h - 10, 10);
-      ctx.stroke();
-      ctx.fillStyle = '#fef3c7';
-      ctx.font = 'bold 28px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('BLOK B · VIP RESIDENCE', w / 2, h / 2 + 2, w - 36);
-    });
-    const blokBSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.0, 0.62),
-      new THREE.MeshBasicMaterial({ map: blokBTex, transparent: true })
-    );
-    blokBSign.position.set(bx, 3.45, -0.84);
-    this.blockBGroup.add(blokBSign);
-
-    // Modern Minimalist Flat Overhanging Roof for Blok B (sleek charcoal slate slab + stepped penthouse + gold LED strip!)
-    this.addBox(13.8, 0.26, 12.4, bx, 3.36, -6.9, modSlateMat, this.blockBRoof);
-    this.addBox(13.9, 0.07, 0.14, bx, 3.24, -0.72, modGoldMat, this.blockBRoof);
-    this.addBox(13.5, 0.05, 0.06, bx, 3.2, -0.78, modLedWarm, this.blockBRoof, false, false);
-    this.addBox(12.4, 0.34, 10.6, bx, 3.66, -7.2, this.mat(0x334155, 0.5), this.blockBRoof);
-    this.addBox(12.5, 0.06, 10.7, bx, 3.85, -7.2, modGoldMat, this.blockBRoof);
-    this.blockBGroup.add(this.blockBRoof);
-    // Blok B rooms 301, 302, 303 (indices 6, 7, 8) with colliders!
-    [-4.0, 0.0, 4.0].forEach((ox, i) => {
-      this.buildRoomFrontAndInterior(bx + ox, 6 + i, 301 + i, wallCream, woodMat, darkWoodMat, this.blockBGroup, 0, true, 1, 'B');
-    });
-
-    // BLOK B LANTAI 2 (hidden until 'blok_b_lantai_2' is bought! Rooms 401–403 + Skybridge from Blok A Lt.2!)
-    this.blockBSecondFloorGroup.visible = false;
-    // Floor 2 slab & balcony for Blok B
-    this.addBox(12.4, 0.22, 6.4, bx, floor2Y + 0.08, -4.35, this.starterVerandaMat ?? this.mat(0xfef3c7, 0.8), this.blockBSecondFloorGroup);
-    this.addBox(12.2, 0.025, 2.22, bx, floor2Y + 0.2, -2.26, vipVerandaMarble, this.blockBSecondFloorGroup, false, true);
-    this.addBox(12.46, 0.045, 0.16, bx, floor2Y + 0.2, -1.16, modSlateMat, this.blockBSecondFloorGroup, false, false);
-    for (const dlx of [-4.6, -2.8, -0.9, 0.9, 2.8, 4.6]) {
-      this.addBox(0.18, 0.03, 0.18, bx + dlx, floor2Y + 3.0, -1.65, modLedWarm, this.blockBSecondFloorGroup, false, false);
-    }
-    // Connecting skybridge walkway between Blok A Lt.2 (x=6.0) & Blok B Lt.2 (x=8.5) — back side opens cleanly into the Glass Elevator!
-    this.addBox(2.9, 0.2, 2.0, 7.25, floor2Y + 0.08, -2.15, modSlateMat, this.blockBSecondFloorGroup);
-    this.addBox(2.9, 0.07, 0.07, 7.25, floor2Y + 1.0, -1.22, modSlateMat, this.blockBSecondFloorGroup);
-    this.addBox(2.85, 0.84, 0.04, 7.25, floor2Y + 0.54, -1.22, modGlassRail, this.blockBSecondFloorGroup, false, false);
-    // Side, rear, & divider walls for Blok B Lantai 2 (extended VIP depth!)
-    this.addBox(0.22, 3.2, 9.25, bx - 6.0, floor2Y + 1.68, -8.08, wallCream, this.blockBSecondFloorGroup);
-    this.addBox(0.22, 3.2, 9.25, bx + 6.0, floor2Y + 1.68, -8.08, wallCream, this.blockBSecondFloorGroup);
-    this.addBox(12.22, 3.2, 0.18, bx, floor2Y + 1.68, -12.68, wallCream, this.blockBSecondFloorGroup);
-    this.addBox(0.18, 3.2, 5.9, bx - 2.0, floor2Y + 1.68, -6.45, wallCream, this.blockBSecondFloorGroup);
-    this.addBox(0.18, 3.2, 5.9, bx + 2.0, floor2Y + 1.68, -6.45, wallCream, this.blockBSecondFloorGroup);
-    // Right-end modern frameless glass safety railing closing the balcony outside Kamar 403
-    this.addBox(0.07, 0.07, 2.32, bx + 6.12, floor2Y + 1.0, -2.35, modSlateMat, this.blockBSecondFloorGroup);
-    this.addBox(0.04, 0.84, 2.26, bx + 6.12, floor2Y + 0.54, -2.35, modGlassRail, this.blockBSecondFloorGroup, false, false);
-    // Blok B Lantai 2 modern square wood-slat & gold pillars + frameless glass balcony railing
-    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-      this.addBox(0.36, 3.12, 0.36, bx + px, floor2Y + 1.62, -1.25, modSlateMat, this.blockBSecondFloorGroup);
-      this.addBox(0.38, 2.35, 0.12, bx + px, floor2Y + 1.68, -1.07, modSlatWood, this.blockBSecondFloorGroup);
-      this.addBox(0.42, 0.06, 0.42, bx + px, floor2Y + 0.48, -1.25, modGoldMat, this.blockBSecondFloorGroup);
-      this.addBox(0.42, 0.06, 0.42, bx + px, floor2Y + 2.9, -1.25, modGoldMat, this.blockBSecondFloorGroup);
-      this.addBox(0.1, 0.36, 0.08, bx + px, floor2Y + 2.05, -0.99, modLedWarm, this.blockBSecondFloorGroup, false, false);
-      this.colliders.push({
-        minX: bx + px - 0.24,
-        maxX: bx + px + 0.24,
-        minZ: -1.48,
-        maxZ: -1.0,
-        floor: 2,
-        requireBlockB: true,
-      });
-    }
-    this.addBox(12.2, 0.07, 0.07, bx, floor2Y + 1.0, -1.22, modSlateMat, this.blockBSecondFloorGroup);
-    this.addBox(12.1, 0.84, 0.04, bx, floor2Y + 0.54, -1.22, modGlassRail, this.blockBSecondFloorGroup, false, false);
-    // Matching luxury white-marble pillars + gold trim + warm LED sconces for Blok B Lantai 2 when 'fasad_mewah' is active!
-    this.blockBFloor2LuxPillars.visible = false;
-    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-      this.addBox(0.42, 2.95, 0.42, bx + px, floor2Y + 1.54, -1.25, marbleMat, this.blockBFloor2LuxPillars);
-      this.addBox(0.48, 0.14, 0.48, bx + px, floor2Y + 0.18, -1.25, steelMat, this.blockBFloor2LuxPillars);
-      this.addBox(0.46, 0.07, 0.46, bx + px, floor2Y + 0.92, -1.25, goldMat, this.blockBFloor2LuxPillars);
-      this.addBox(0.46, 0.07, 0.46, bx + px, floor2Y + 2.78, -1.25, goldMat, this.blockBFloor2LuxPillars);
-      this.addBox(0.13, 0.32, 0.14, bx + px, floor2Y + 2.05, -1.01, steelMat, this.blockBFloor2LuxPillars);
-      const bLedTop = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
-      bLedTop.position.set(bx + px, floor2Y + 2.22, -0.98);
-      this.blockBFloor2LuxPillars.add(bLedTop);
-      const bLedBot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
-      bLedBot.position.set(bx + px, floor2Y + 1.88, -0.98);
-      this.blockBFloor2LuxPillars.add(bLedBot);
-    }
-    this.addBox(12.6, 0.07, 0.07, bx, floor2Y + 2.96, -1.08, ledStripMat, this.blockBFloor2LuxPillars);
-    this.blockBSecondFloorGroup.add(this.blockBFloor2LuxPillars);
-    // LUXURY PANORAMIC GLASS ELEVATOR (Lift Kaca Mewah) in the center corridor between Blok A & Blok B!
-    this.buildLuxuryElevator(floor2Y);
-    // Blok B Lantai 2 rooms 401, 402, 403 (indices 9, 10, 11)
-    [-4.0, 0.0, 4.0].forEach((ox, i) => {
-      this.buildRoomFrontAndInterior(bx + ox, 9 + i, 401 + i, wallCream, woodMat, darkWoodMat, this.blockBSecondFloorGroup, floor2Y, true, 2, 'B');
-    });
-    this.blockBGroup.add(this.blockBSecondFloorGroup);
-    // Side Business Plot placed sideways along the right fence of Blok B so rooms 301–303 stay completely unobstructed!
-    this.sideBusinessGroup.position.set(19.65, 0, 2.55);
-    this.sideBusinessGroup.rotation.y = -Math.PI / 2;
-    this.blockBGroup.add(this.sideBusinessGroup);
-
-    // Solid enclosure colliders for expanded spacious Laundry area (5.1m wide x 3.5m deep):
-    // Juragan can ONLY enter/exit via the Laundry Entry Door on the open Blok B yard side (lx = -2.50 -> wz = 0.05)!
-    // Local->World: wx = 19.65 - lz, wz = 2.55 + lx
-    // Back wall (lz = -1.35 -> wx = 21.00)
-    this.colliders.push({ minX: 20.85, maxX: 21.18, minZ: -0.05, maxZ: 5.15, floor: 1, requireLaundry: true });
-    // Front serving counter (lz = +1.85 -> wx = 17.80)
-    this.colliders.push({ minX: 17.48, maxX: 18.12, minZ: -0.05, maxZ: 5.15, floor: 1, requireLaundry: true });
-    // Right wall near front fence (lx = +2.50 -> wz = 5.05, completely solid!)
-    this.colliders.push({ minX: 17.48, maxX: 21.18, minZ: 4.92, maxZ: 5.18, floor: 1, requireLaundry: true });
-    // Left wall facing open Blok B yard (lx = -2.50 -> wz = 0.05) with 1.15m doorway at lz in [-0.15, +1.00] (wx in [18.65, 19.80])
-    // Back segment behind doorway (lz in [-1.35, -0.15] -> wx in [19.80, 21.05])
-    this.colliders.push({ minX: 19.8, maxX: 21.18, minZ: -0.08, maxZ: 0.2, floor: 1, requireLaundry: true });
-    // Front segment in front of doorway (lz in [+1.00, +2.15] -> wx in [17.50, 18.65])
-    this.colliders.push({ minX: 17.48, maxX: 18.65, minZ: -0.08, maxZ: 0.2, floor: 1, requireLaundry: true });
-    // Laundry Entry Door leaf collider (blocks when closed, opens when state.laundry.doorOpen is true!)
-    this.colliders.push({ minX: 18.62, maxX: 19.83, minZ: -0.08, maxZ: 0.18, floor: 1, requireLaundry: true, isLaundryDoor: true });
-    // Solid collider for the 3 front-loading washing machines along the back wall (wx in [20.22, 20.92], wz in [1.26, 3.84]) so Juragan cannot walk through them!
-    this.colliders.push({ minX: 20.22, maxX: 20.96, minZ: 1.24, maxZ: 3.86, floor: 1, requireLaundry: true });
-
-    // Matching Front Fence (with Gate opening) + Right Perimeter Fence for Blok B — shares exact same exterior fence material as Blok A!
-    if (!this.exteriorFenceMat) {
-      this.exteriorFenceMat = this.mat(0xf0dfd0, 0.84);
-    }
-    const fenceMatB = this.exteriorFenceMat;
-    const fenceCapMatB = this.mat(0x78350f, 0.72);
-    // Front fence left section (x: 8.0 -> 12.8, z: 5.9)
-    this.addBox(4.8, 1.15, 0.34, 10.4, 0.58, 5.9, fenceMatB, this.blockBGroup);
-    this.addBox(4.86, 0.1, 0.4, 10.4, 1.2, 5.9, fenceCapMatB, this.blockBGroup);
-    this.colliders.push({ minX: 8.0, maxX: 12.8, minZ: 5.65, maxZ: 6.15, floor: 1 });
-    // Front fence right section (x: 16.2 -> 21.5, z: 5.9)
-    this.addBox(5.3, 1.15, 0.34, 18.85, 0.58, 5.9, fenceMatB, this.blockBGroup);
-    this.addBox(5.36, 0.1, 0.4, 18.85, 1.2, 5.9, fenceCapMatB, this.blockBGroup);
-    this.colliders.push({ minX: 16.2, maxX: 21.6, minZ: 5.65, maxZ: 6.15, floor: 1 });
-    // Gate pillars flanking the Blok B front entrance (x = 12.85 & x = 16.15)
-    for (const gx of [12.85, 16.15]) {
-      this.addBox(0.44, 1.85, 0.44, gx, 0.92, 5.9, fenceMatB, this.blockBGroup);
-      this.addBox(0.5, 0.12, 0.5, gx, 1.88, 5.9, fenceCapMatB, this.blockBGroup);
-    }
-    // Right perimeter fence enclosing Blok B (x: 21.5, z: -7.5 -> 5.9)
-    this.addBox(0.34, 1.25, 13.5, 21.5, 0.62, -0.8, fenceMatB, this.blockBGroup);
-    this.addBox(0.4, 0.1, 13.56, 21.5, 1.28, -0.8, fenceCapMatB, this.blockBGroup);
-    this.colliders.push({ minX: 21.2, maxX: 21.8, minZ: -7.6, maxZ: 6.1, floor: 1 });
-
-    // Matching Luxury Facade for Blok B (active whenever 'fasad_mewah' is purchased so Blok A & Blok B look 100% unified!)
-    this.blockBLuxGroup.visible = false;
-    this.addBox(12.8, 0.56, 0.22, bx, 3.05, -1.18, steelMat, this.blockBLuxGroup);
-    this.addBox(12.6, 0.07, 0.07, bx, 2.77, -1.08, ledStripMat, this.blockBLuxGroup);
-    this.addBox(12.8, 0.06, 0.24, bx, 3.34, -1.16, goldMat, this.blockBLuxGroup);
-    for (let sx = -5.8; sx <= 5.8; sx += 0.34) {
-      this.addBox(0.11, 0.44, 0.09, bx + sx, 3.05, -1.06, teakMat, this.blockBLuxGroup);
-    }
-    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-      this.addBox(0.42, 2.9, 0.42, bx + px, 1.52, -1.25, marbleMat, this.blockBLuxGroup);
-      this.addBox(0.48, 0.14, 0.48, bx + px, 0.16, -1.25, steelMat, this.blockBLuxGroup);
-      this.addBox(0.46, 0.07, 0.46, bx + px, 0.88, -1.25, goldMat, this.blockBLuxGroup);
-      this.addBox(0.46, 0.07, 0.46, bx + px, 2.75, -1.25, goldMat, this.blockBLuxGroup);
-      this.addBox(0.13, 0.32, 0.14, bx + px, 2.05, -1.01, steelMat, this.blockBLuxGroup);
-      const bLedTop = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
-      bLedTop.position.set(bx + px, 2.22, -0.98);
-      this.blockBLuxGroup.add(bLedTop);
-      const bLedBot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
-      bLedBot.position.set(bx + px, 1.88, -0.98);
-      this.blockBLuxGroup.add(bLedBot);
-    }
-    // Blok B veranda kept completely clear behind central pond & Laundry entry door!
-    // Matching dark-marble & gold fence caps + illuminated marble gate pillars on Blok B front fence
-    this.addBox(4.86, 0.14, 0.42, 10.4, 1.22, 5.9, steelMat, this.blockBLuxGroup);
-    this.addBox(4.86, 0.05, 0.44, 10.4, 1.3, 5.9, goldMat, this.blockBLuxGroup);
-    this.addBox(5.36, 0.14, 0.42, 18.85, 1.22, 5.9, steelMat, this.blockBLuxGroup);
-    this.addBox(5.36, 0.05, 0.44, 18.85, 1.3, 5.9, goldMat, this.blockBLuxGroup);
-    for (const gx of [12.85, 16.15]) {
-      this.addBox(0.56, 2.35, 0.56, gx, 1.18, 5.9, marbleMat, this.blockBLuxGroup);
-      this.addBox(0.6, 0.08, 0.6, gx, 2.35, 5.9, goldMat, this.blockBLuxGroup);
-      const bGateLamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.32), ledStripMat);
-      bGateLamp.position.set(gx, 2.52, 5.9);
-      this.blockBLuxGroup.add(bGateLamp);
-    }
-    this.blockBGroup.add(this.blockBLuxGroup);
-
-    this.scene.add(this.blockBGroup);
+    this.buildCheapUpgrades(wallCream, woodMat, darkWoodMat);
+    this.buildGardenPonds(wallCream, woodMat, darkWoodMat, roofTileMat);
+    this.buildLuxuryFacade(wallCream, woodMat, darkWoodMat, roofTileMat, steelMat, marbleMat, goldMat, teakMat, ledStripMat);
+    this.buildFloor2BlockA(wallCream, woodMat, darkWoodMat, roofTileMat, steelMat, marbleMat, goldMat, teakMat, ledStripMat, floor2Y);
+    this.buildBlockBExpansion(wallCream, woodMat, darkWoodMat, roofTileMat, steelMat, marbleMat, goldMat, teakMat, ledStripMat, floor2Y);
   }
 
   private buildRoomFrontAndInterior(
@@ -4219,6 +3185,1056 @@ export class KosWorld {
     parent.add(posterGroup);
     furnitureMeshes.poster = posterGroup;
     slotMeshes.poster = this.createSlotBox(cx - 1.05, baseY + 1.75, divZ + 0.17, 0.95, 0.7, 0.14, idx, 'poster', 'Pasang Wall Art', parent);
+  }
+
+  private buildCheapUpgrades(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material) {
+    // 0. UPGRADE MURAH AWAL (Rak Sepatu, Dispenser Galon, Jemuran) + Sapu & Penyiram Harian
+    this.rakSepatuGroup.visible = false;
+    {
+      const rx = -5.55;
+      const rz = -3.72;
+      this.addBox(0.92, 0.04, 0.32, rx, 0.14, rz, woodMat, this.rakSepatuGroup);
+      this.addBox(0.92, 0.04, 0.32, rx, 0.42, rz, woodMat, this.rakSepatuGroup);
+      this.addBox(0.92, 0.04, 0.32, rx, 0.70, rz, woodMat, this.rakSepatuGroup);
+      this.addBox(0.05, 0.74, 0.32, rx - 0.44, 0.37, rz, darkWoodMat, this.rakSepatuGroup);
+      this.addBox(0.05, 0.74, 0.32, rx + 0.44, 0.37, rz, darkWoodMat, this.rakSepatuGroup);
+      // Sepasang sandal rapi di rak + keset teras
+      this.addBox(0.11, 0.04, 0.22, rx - 0.24, 0.18, rz, this.mat(0x2563eb, 0.75), this.rakSepatuGroup);
+      this.addBox(0.11, 0.04, 0.22, rx - 0.11, 0.18, rz, this.mat(0x2563eb, 0.75), this.rakSepatuGroup);
+      this.addBox(0.11, 0.04, 0.22, rx + 0.12, 0.46, rz, this.mat(0xdc2626, 0.75), this.rakSepatuGroup);
+      this.addBox(0.11, 0.04, 0.22, rx + 0.25, 0.46, rz, this.mat(0xdc2626, 0.75), this.rakSepatuGroup);
+      const kesetMat = this.mat(0x92400e, 0.92);
+      for (const kx of [-4.0, 0, 4.0]) {
+        this.addBox(0.75, 0.02, 0.45, kx, 0.16, -2.55, kesetMat, this.rakSepatuGroup);
+      }
+      this.scene.add(this.rakSepatuGroup);
+    }
+
+    this.dispenserGroup.visible = false;
+    {
+      // Place dispenser group origin right on the dispenser on the front veranda/teras (so yellow ring & interaction sit on the dispenser, not at world 0,0,0!)
+      this.dispenserGroup.position.set(5.45, 0, -3.08);
+      const bodyMat = this.mat(0xf8fafc, 0.32);
+      const galonMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 });
+      this.addBox(0.36, 0.86, 0.36, 0, 0.56, 0, bodyMat, this.dispenserGroup);
+      this.addBox(0.28, 0.16, 0.04, 0, 0.76, 0.17, this.mat(0x1e293b, 0.5), this.dispenserGroup);
+      const galon = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.44, 10), galonMat);
+      galon.position.set(0, 1.21, 0);
+      this.dispenserGroup.add(galon);
+      tagInteractable(this.dispenserGroup, {
+        id: 'dispenser_galon',
+        kind: 'dispenser_galon',
+        label: 'Isi Ulang Galon Bersama',
+      });
+      this.scene.add(this.dispenserGroup);
+      this.interactables.push(this.dispenserGroup);
+    }
+
+    this.jemuranGroup.visible = false;
+    {
+      const jx = -6.75;
+      const jz = 1.65;
+      const metalMat = this.mat(0xcbd5e1, 0.28);
+      this.addBox(0.04, 1.15, 0.04, jx - 0.65, 0.58, jz, metalMat, this.jemuranGroup);
+      this.addBox(0.04, 1.15, 0.04, jx + 0.65, 0.58, jz, metalMat, this.jemuranGroup);
+      this.addBox(1.36, 0.035, 0.035, jx, 1.12, jz, metalMat, this.jemuranGroup);
+      this.addBox(1.36, 0.035, 0.035, jx, 0.82, jz, metalMat, this.jemuranGroup);
+      // 3 baju warna-warni dijemur
+      this.addBox(0.32, 0.42, 0.04, jx - 0.38, 0.90, jz, this.mat(0x3b82f6, 0.85), this.jemuranGroup);
+      this.addBox(0.32, 0.38, 0.04, jx, 0.92, jz, this.mat(0xf59e0b, 0.85), this.jemuranGroup);
+      this.addBox(0.32, 0.40, 0.04, jx + 0.38, 0.91, jz, this.mat(0x10b981, 0.85), this.jemuranGroup);
+      this.scene.add(this.jemuranGroup);
+    }
+
+    // Titik Sapu & Siram Halaman (di teras depan antara Kamar 102–103 agar langsung terlihat & tidak ketutupan tangga!)
+    {
+      const cx = 2.05;
+      const cz = -3.12;
+      this.yardChoreGroup.position.set(cx, 0.16, cz);
+      // Sapu lidi bersandar + gembor siram hijau (posisi lokal di dalam yardChoreGroup agar deteksi jarak akurat!)
+      const broomStick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.18, 6), woodMat);
+      broomStick.position.set(-0.04, 0.62, -0.05);
+      broomStick.rotation.x = -0.14;
+      broomStick.rotation.z = -0.12;
+      this.yardChoreGroup.add(broomStick);
+      const broomHead = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.30, 7), this.mat(0xa16207, 0.9));
+      broomHead.position.set(0.03, 0.15, 0.02);
+      this.yardChoreGroup.add(broomHead);
+      const canMat = this.mat(0x16a34a, 0.5);
+      const canBody = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.24, 8), canMat);
+      canBody.position.set(0.32, 0.12, 0.06);
+      this.yardChoreGroup.add(canBody);
+      const canSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.24, 6), this.mat(0x15803d, 0.5));
+      canSpout.position.set(0.45, 0.19, 0.12);
+      canSpout.rotation.z = -0.95;
+      this.yardChoreGroup.add(canSpout);
+      tagInteractable(this.yardChoreGroup, {
+        id: 'yard_chore',
+        kind: 'yard_chore',
+        label: 'Sapu Halaman / Siram Tanaman',
+      });
+      this.scene.add(this.yardChoreGroup);
+      this.interactables.push(this.yardChoreGroup);
+    }
+  }
+
+  private buildGardenPonds(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material) {
+    // 1. TAMAN MEWAH & KOLAM AIR MANCUR REALISTIS
+    this.tamanMewahGroup.visible = false;
+    const fx0 = -4.3;
+    const fz0 = 1.35;
+    const graniteMat = this.mat(0x64748b, 0.72);
+    const copingMat = this.mat(0xcbd5e1, 0.52);
+    const basinFloorMat = this.mat(0x1e3a4c, 0.82);
+
+    // Recessed dark stone basin + sculpted stone rim coping blocks
+    const pondOuter = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.72, 0.28, 32), graniteMat);
+    pondOuter.position.set(fx0, 0.14, fz0);
+    pondOuter.castShadow = true;
+    pondOuter.receiveShadow = true;
+    this.tamanMewahGroup.add(pondOuter);
+
+    const pondRimRing = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.12, 12, 32), copingMat);
+    pondRimRing.rotation.x = Math.PI / 2;
+    pondRimRing.position.set(fx0, 0.28, fz0);
+    pondRimRing.castShadow = true;
+    pondRimRing.receiveShadow = true;
+    this.tamanMewahGroup.add(pondRimRing);
+
+    const pondBasin = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.36, 0.08, 28), basinFloorMat);
+    pondBasin.position.set(fx0, 0.18, fz0);
+    this.tamanMewahGroup.add(pondBasin);
+
+    // Reflective bright aqua-blue physical pond water (mirrors HDRI sky!)
+    const pondWater = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.42, 1.42, 0.06, 32),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0369a1,
+        emissiveIntensity: 0.32,
+        roughness: 0.04,
+        metalness: 0.25,
+        clearcoat: 1.0,
+        transparent: true,
+        opacity: 0.88,
+        envMapIntensity: 2.1,
+      })
+    );
+    pondWater.position.set(fx0, 0.255, fz0);
+    this.tamanMewahGroup.add(pondWater);
+
+    // Sparkling white foam splash ring + 4 animated expanding water ripple rings across the lower pond basin!
+    const splashFoam = new THREE.Mesh(
+      new THREE.RingGeometry(0.68, 0.86, 32),
+      new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.55, depthWrite: false })
+    );
+    splashFoam.rotation.x = -Math.PI / 2;
+    splashFoam.position.set(fx0, 0.288, fz0);
+    this.tamanMewahGroup.add(splashFoam);
+
+    for (let ri = 0; ri < 4; ri++) {
+      const ripple = new THREE.Mesh(
+        new THREE.RingGeometry(0.92, 1.0, 32),
+        new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.5, depthWrite: false })
+      );
+      ripple.rotation.x = -Math.PI / 2;
+      ripple.position.set(fx0, 0.29 + ri * 0.001, fz0);
+      this.tamanMewahGroup.add(ripple);
+      this.fountainRipples.push(ripple);
+    }
+
+    // Solid anti-penetration collider for the koi pond & water fountain!
+    this.colliders.push({
+      minX: -5.92,
+      maxX: -2.68,
+      minZ: -0.25,
+      maxZ: 2.98,
+      floor: 1,
+      requireTaman: true,
+    });
+
+    // 1b. KOLAM KOI MEWAH TENGAH (unlocked after Zona Kedua / Blok B! Replaces the small left pond!)
+    this.kolamMewahGroup.visible = false;
+    const cxK = 7.45;
+    const czK = 1.65;
+    const luxMarbleMat = this.mat(0xf8fafc, 0.28);
+    const luxGoldMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.24, metalness: 0.85 });
+    const luxDarkStoneMat = this.mat(0x334155, 0.65);
+
+    // Octagonal marble plinth & coping rim (compact ~25% smaller so courtyard corridors stay spacious)
+    const kBase = new THREE.Mesh(new THREE.CylinderGeometry(1.74, 1.85, 0.22, 8), luxDarkStoneMat);
+    kBase.position.set(cxK, 0.11, czK);
+    kBase.receiveShadow = true;
+    this.kolamMewahGroup.add(kBase);
+
+    const kRim = new THREE.Mesh(new THREE.TorusGeometry(1.57, 0.14, 10, 8), luxMarbleMat);
+    kRim.rotation.x = Math.PI / 2;
+    kRim.rotation.z = Math.PI / 8;
+    kRim.position.set(cxK, 0.3, czK);
+    kRim.castShadow = true;
+    kRim.receiveShadow = true;
+    this.kolamMewahGroup.add(kRim);
+
+    const kBasin = new THREE.Mesh(new THREE.CylinderGeometry(1.46, 1.44, 0.08, 16), basinFloorMat);
+    kBasin.position.set(cxK, 0.2, czK);
+    this.kolamMewahGroup.add(kBasin);
+
+    // Crystal glowing aqua water surface
+    const kWater = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.48, 1.48, 0.06, 20),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x0ea5e9,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.4,
+        roughness: 0.05,
+        metalness: 0.2,
+        clearcoat: 1.0,
+        transparent: true,
+        opacity: 0.86,
+      })
+    );
+    kWater.position.set(cxK, 0.285, czK);
+    this.kolamMewahGroup.add(kWater);
+
+    // 3-tier luxury marble & gold centerpiece fountain tower
+    const tPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 0.55, 12), luxMarbleMat);
+    tPedestal.position.set(cxK, 0.52, czK);
+    tPedestal.castShadow = true;
+    this.kolamMewahGroup.add(tPedestal);
+
+    const tBowl1 = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.36, 0.2, 16), luxMarbleMat);
+    tBowl1.position.set(cxK, 0.86, czK);
+    tBowl1.castShadow = true;
+    this.kolamMewahGroup.add(tBowl1);
+
+    const tStem = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.55, 10), luxMarbleMat);
+    tStem.position.set(cxK, 1.18, czK);
+    this.kolamMewahGroup.add(tStem);
+
+    const tBowl2 = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.2, 0.16, 14), luxMarbleMat);
+    tBowl2.position.set(cxK, 1.48, czK);
+    this.kolamMewahGroup.add(tBowl2);
+
+    const tSpire = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 10), luxGoldMat);
+    tSpire.position.set(cxK, 1.75, czK);
+    this.kolamMewahGroup.add(tSpire);
+
+    // Shimmering water pools inside fountain bowls + translucent falling water veils + animated droplets!
+    const luxSprayMat = new THREE.MeshBasicMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false,
+    });
+    const bowl2Pool = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.03, 14), luxSprayMat);
+    bowl2Pool.position.set(cxK, 1.55, czK);
+    this.kolamMewahGroup.add(bowl2Pool);
+    const bowl1Pool = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 0.03, 16), luxSprayMat);
+    bowl1Pool.position.set(cxK, 0.95, czK);
+    this.kolamMewahGroup.add(bowl1Pool);
+    // Translucent cascading water curtains falling over both tiers
+    const veilTop = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.47, 0.56, 0.6, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
+    );
+    veilTop.position.set(cxK, 1.25, czK);
+    this.kolamMewahGroup.add(veilTop);
+    const veilMid = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.86, 0.98, 0.64, 18, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false })
+    );
+    veilMid.position.set(cxK, 0.64, czK);
+    this.kolamMewahGroup.add(veilMid);
+    // 24 animated falling water jet droplets arcing from top spire + cascading from both bowls!
+    const luxDropGeo = new THREE.SphereGeometry(0.036, 6, 6);
+    for (let di = 0; di < 24; di++) {
+      const dm = new THREE.Mesh(luxDropGeo, luxSprayMat);
+      dm.position.set(cxK, 1.9, czK);
+      this.kolamMewahGroup.add(dm);
+      this.kolamMewahDrops.push({
+        mesh: dm,
+        angle: (di / 24) * Math.PI * 2 + (di % 3) * 0.35,
+        phase: (di * 0.137) % 1,
+        tier: di % 3, // 0 = top spire jet -> bowl2, 1 = bowl2 -> bowl1, 2 = bowl1 -> pond
+      });
+    }
+
+    // Expanding water ripples
+    for (let ri = 0; ri < 3; ri++) {
+      const rp = new THREE.Mesh(
+        new THREE.RingGeometry(0.55, 0.62, 24),
+        new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.5, depthWrite: false })
+      );
+      rp.rotation.x = -Math.PI / 2;
+      rp.position.set(cxK, 0.32 + ri * 0.002, czK);
+      this.kolamMewahGroup.add(rp);
+      this.kolamMewahRipples.push(rp);
+    }
+
+    // 5 animated colorful Koi fish swimming smoothly in circles!
+    const luxKoiColors = [0xf97316, 0xfef08a, 0xef4444, 0xffffff, 0xfb923c];
+    luxKoiColors.forEach((col, ki) => {
+      const kg = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.16, 4, 8), this.mat(col, 0.35));
+      body.rotation.x = Math.PI / 2;
+      kg.add(body);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.1, 4), this.mat(col, 0.4));
+      tail.rotation.x = Math.PI / 2;
+      tail.position.z = -0.14;
+      kg.add(tail);
+      kg.position.set(cxK, 0.25, czK);
+      this.kolamMewahGroup.add(kg);
+      this.kolamMewahKoi.push({
+        mesh: kg,
+        radius: 0.68 + (ki % 3) * 0.24,
+        speed: (ki % 2 === 0 ? 1 : -1) * (0.45 + ki * 0.08),
+        phase: (ki * Math.PI * 2) / luxKoiColors.length,
+      });
+    });
+
+    // Floating lotus pads + 4 warm corner garden bollards
+    const luxPadMat = this.mat(0x16a34a, 0.72);
+    const luxLotusMat = this.mat(0xf472b6, 0.5);
+    [
+      [cxK - 0.92, czK + 0.68],
+      [cxK + 0.95, czK - 0.64],
+      [cxK - 0.85, czK - 0.78],
+      [cxK + 0.82, czK + 0.78],
+    ].forEach(([lx, lz], idx) => {
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 10), luxPadMat);
+      pad.position.set(lx, 0.32, lz);
+      this.kolamMewahGroup.add(pad);
+      if (idx % 2 === 0) {
+        const flower = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.11, 6), luxLotusMat);
+        flower.position.set(lx, 0.37, lz);
+        this.kolamMewahGroup.add(flower);
+      }
+    });
+    const bollardLampMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xf59e0b, emissiveIntensity: 0.9 });
+    for (let bi = 0; bi < 4; bi++) {
+      const a = (bi * Math.PI) / 2 + Math.PI / 4;
+      const bx = cxK + Math.cos(a) * 1.84;
+      const bz = czK + Math.sin(a) * 1.84;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.56, 8), luxDarkStoneMat);
+      post.position.set(bx, 0.28, bz);
+      this.kolamMewahGroup.add(post);
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), bollardLampMat);
+      glow.position.set(bx, 0.6, bz);
+      this.kolamMewahGroup.add(glow);
+    }
+
+    // Two matching teak & wrought-iron park benches flanking left & right sides facing the central pond!
+    const pondBenchWood = this.mat(0xffffff, 0.62, makeWoodTexture('#9a5b2c', '#6e3d19'));
+    const pondBenchIron = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.34, metalness: 0.8 });
+    for (const side of [-1, 1]) {
+      const pb = new THREE.Group();
+      const pbx = cxK + side * 2.95;
+      pb.position.set(pbx, 0, czK);
+      pb.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
+      for (const sz of [-0.18, -0.06, 0.06, 0.18]) {
+        this.addBox(1.62, 0.045, 0.095, 0, 0.45, sz, pondBenchWood, pb);
+      }
+      for (let bi = 0; bi < 3; bi++) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.095, 0.04), pondBenchWood);
+        slat.position.set(0, 0.62 + bi * 0.125, -0.24 - bi * 0.025);
+        slat.rotation.x = -0.18;
+        slat.castShadow = true;
+        pb.add(slat);
+      }
+      for (const lx of [-0.66, 0.66]) {
+        this.addBox(0.055, 0.44, 0.055, lx, 0.22, 0.2, pondBenchIron, pb);
+        this.addBox(0.055, 0.44, 0.055, lx, 0.22, -0.2, pondBenchIron, pb);
+        this.addBox(0.05, 0.045, 0.48, lx, 0.42, 0, pondBenchIron, pb, false, false);
+        const backBar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.54, 0.045), pondBenchIron);
+        backBar.position.set(lx, 0.7, -0.25);
+        backBar.rotation.x = -0.18;
+        pb.add(backBar);
+        this.addBox(0.06, 0.04, 0.44, lx, 0.63, -0.02, pondBenchIron, pb);
+      }
+      tagInteractable(pb, {
+        id: side === -1 ? 'garden_bench_pond_l' : 'garden_bench_pond_r',
+        kind: 'garden_bench',
+        label: 'Duduk Santai di Tepi Kolam',
+      });
+      this.kolamMewahGroup.add(pb);
+      this.interactables.push(pb);
+      this.colliders.push({
+        minX: pbx - 0.22,
+        maxX: pbx + 0.22,
+        minZ: czK - 0.82,
+        maxZ: czK + 0.82,
+        floor: 1,
+        requireKolamMewah: true,
+      });
+    }
+
+    this.scene.add(this.kolamMewahGroup);
+    // Solid anti-penetration collider for the compact central luxury koi pond (covers full 1.85m octagonal base)
+    this.colliders.push({
+      minX: cxK - 1.92,
+      maxX: cxK + 1.92,
+      minZ: czK - 1.92,
+      maxZ: czK + 1.92,
+      floor: 1,
+      requireKolamMewah: true,
+    });
+
+    // Sculpted LatheGeometry classical stone/marble tiered water fountain
+    const fStoneMat = new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      roughness: 0.38,
+      metalness: 0.08,
+      envMapIntensity: 0.85,
+    });
+    const fBrassMat = new THREE.MeshStandardMaterial({
+      color: 0xd97706,
+      roughness: 0.24,
+      metalness: 0.82,
+      envMapIntensity: 1.5,
+    });
+    const fWaterMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe0f2fe,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.22,
+      transparent: true,
+      opacity: 0.76,
+      roughness: 0.06,
+      clearcoat: 1.0,
+      envMapIntensity: 1.8,
+    });
+
+    const fountainPts: THREE.Vector2[] = [
+      new THREE.Vector2(0.01, 0.0),
+      new THREE.Vector2(0.46, 0.0),
+      new THREE.Vector2(0.42, 0.08),
+      new THREE.Vector2(0.24, 0.18),
+      new THREE.Vector2(0.18, 0.42),
+      new THREE.Vector2(0.28, 0.48),
+      new THREE.Vector2(0.64, 0.56),
+      new THREE.Vector2(0.68, 0.65),
+      new THREE.Vector2(0.6, 0.66),
+      new THREE.Vector2(0.5, 0.56),
+      new THREE.Vector2(0.15, 0.55),
+      new THREE.Vector2(0.12, 0.94),
+      new THREE.Vector2(0.38, 1.04),
+      new THREE.Vector2(0.41, 1.12),
+      new THREE.Vector2(0.35, 1.13),
+      new THREE.Vector2(0.26, 1.04),
+      new THREE.Vector2(0.08, 1.04),
+      new THREE.Vector2(0.04, 1.16),
+      new THREE.Vector2(0.01, 1.18),
+    ];
+    const fountainMesh = new THREE.Mesh(new THREE.LatheGeometry(fountainPts, 28), fStoneMat);
+    fountainMesh.position.set(fx0, 0.2, fz0);
+    fountainMesh.castShadow = true;
+    fountainMesh.receiveShadow = true;
+    this.tamanMewahGroup.add(fountainMesh);
+
+    // Translucent water pools inside bowls + cascading water veil sheets
+    const bowlWater1 = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.52, 0.03, 24), fWaterMat);
+    bowlWater1.position.set(fx0, 0.83, fz0);
+    this.tamanMewahGroup.add(bowlWater1);
+    const bowlWater2 = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.03, 20), fWaterMat);
+    bowlWater2.position.set(fx0, 1.3, fz0);
+    this.tamanMewahGroup.add(bowlWater2);
+
+    const veilMat = new THREE.MeshPhysicalMaterial({
+      color: 0xbae6fd,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.28,
+      transparent: true,
+      opacity: 0.56,
+      roughness: 0.06,
+      side: THREE.DoubleSide,
+    });
+    const upperVeil = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.48, 0.46, 22, 1, true), veilMat);
+    upperVeil.position.set(fx0, 1.07, fz0);
+    this.tamanMewahGroup.add(upperVeil);
+    const lowerVeil = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.8, 0.58, 26, 1, true), veilMat);
+    lowerVeil.position.set(fx0, 0.57, fz0);
+    this.tamanMewahGroup.add(lowerVeil);
+
+    // Brass nozzle finial + sparkling central jet + 24 animated arcing & splashing droplets (top + lower pond ring!)
+    const fNozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.065, 0.16, 14), fBrassMat);
+    fNozzle.position.set(fx0, 1.38, fz0);
+    this.tamanMewahGroup.add(fNozzle);
+    const fJet = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.048, 0.44, 10), fWaterMat);
+    fJet.position.set(fx0, 1.62, fz0);
+    this.tamanMewahGroup.add(fJet);
+    for (let di = 0; di < 24; di++) {
+      const drop = new THREE.Mesh(new THREE.SphereGeometry(di < 12 ? 0.05 : 0.044, 8, 8), fWaterMat);
+      drop.position.set(fx0, 1.6, fz0);
+      this.tamanMewahGroup.add(drop);
+      this.fountainDrops.push(drop);
+    }
+
+    // Lotus pads with pink flowers + colorful koi fish under water surface
+    const padMat = this.mat(0x15803d, 0.62);
+    const lotusMat = this.mat(0xf472b6, 0.48);
+    for (const [lx, lz, r, hasFlower] of [
+      [-4.98, 1.05, 0.22, 1],
+      [-3.52, 1.68, 0.19, 1],
+      [-3.72, 0.82, 0.17, 0],
+      [-4.82, 1.98, 0.18, 0],
+    ]) {
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.018, 16, 1, false, 0.25, Math.PI * 1.85), padMat);
+      pad.position.set(lx, 0.285, lz);
+      this.tamanMewahGroup.add(pad);
+      if (hasFlower) {
+        for (let p = 0; p < 5; p++) {
+          const pet = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.09, 5), lotusMat);
+          const ang = (p / 5) * Math.PI * 2;
+          pet.position.set(lx + Math.cos(ang) * 0.04, 0.32, lz + Math.sin(ang) * 0.04);
+          pet.rotation.z = Math.cos(ang) * 0.55;
+          pet.rotation.x = Math.sin(ang) * 0.55;
+          this.tamanMewahGroup.add(pet);
+        }
+      }
+    }
+    const koiColors = [0xf97316, 0xfef2f2, 0xef4444];
+    for (let ki = 0; ki < 3; ki++) {
+      const ka = ki * 2.1 + 0.5;
+      const koi = new THREE.Group();
+      koi.position.set(fx0 + Math.cos(ka) * 1.02, 0.24, fz0 + Math.sin(ka) * 1.02);
+      koi.rotation.y = -ka;
+      const kMat = this.mat(koiColors[ki], 0.35);
+      const kBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.12, 4, 8), kMat);
+      kBody.rotation.x = Math.PI / 2;
+      koi.add(kBody);
+      const kTail = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.07, 4), kMat);
+      kTail.rotation.x = -Math.PI / 2;
+      kTail.position.z = -0.1;
+      koi.add(kTail);
+      this.tamanMewahGroup.add(koi);
+    }
+
+    // Architectural wrought-iron garden lantern bollards along yard path
+    const lampIronMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.32, metalness: 0.78 });
+    const lampGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfef9c3,
+      emissive: 0xfbbf24,
+      emissiveIntensity: 1.05,
+      roughness: 0.18,
+      transparent: true,
+      opacity: 0.92,
+    });
+    for (const [gx, gz] of [[-2.3, 0.5], [-2.3, 2.5], [2.3, 0.5], [2.3, 2.5]]) {
+      const lamp = new THREE.Group();
+      lamp.position.set(gx, 0, gz);
+      // Cast-iron square base plinth + tapered post
+      this.addBox(0.2, 0.06, 0.2, 0, 0.03, 0, lampIronMat, lamp);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.062, 0.62, 10), lampIronMat);
+      post.position.y = 0.35;
+      post.castShadow = true;
+      lamp.add(post);
+      // Lantern base tray + frosted warm glass cylinder + 4 corner cage bars + pitched cap + finial
+      this.addBox(0.18, 0.03, 0.18, 0, 0.66, 0, lampIronMat, lamp, false, false);
+      const diffuser = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.056, 0.2, 12), lampGlassMat);
+      diffuser.position.y = 0.77;
+      lamp.add(diffuser);
+      for (const cx of [-0.075, 0.075]) {
+        for (const cz of [-0.075, 0.075]) {
+          this.addBox(0.014, 0.22, 0.014, cx, 0.77, cz, lampIronMat, lamp, false, false);
+        }
+      }
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.1, 4), lampIronMat);
+      cap.rotation.y = Math.PI / 4;
+      cap.position.y = 0.92;
+      cap.castShadow = true;
+      lamp.add(cap);
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), fBrassMat);
+      finial.position.y = 0.98;
+      lamp.add(finial);
+      this.tamanMewahGroup.add(lamp);
+    }
+    // Flowering garden planters
+    for (const [fx, fz, col] of [[-5.5, 3.2, 0xf43f5e], [-3.2, 3.2, 0xf59e0b], [4.5, 3.2, 0xec4899]]) {
+      this.addBox(0.95, 0.32, 0.52, fx, 0.16, fz, this.mat(0x78350f, 0.8), this.tamanMewahGroup);
+      for (let i = -1; i <= 1; i++) {
+        const bush = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), this.mat(0x16a34a, 0.8));
+        bush.position.set(fx + i * 0.26, 0.42, fz);
+        this.tamanMewahGroup.add(bush);
+        const flower = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), this.mat(col, 0.6));
+        flower.position.set(fx + i * 0.26, 0.62, fz);
+        this.tamanMewahGroup.add(flower);
+      }
+    }
+    this.scene.add(this.tamanMewahGroup);
+  }
+
+  private buildLuxuryFacade(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material, steelMat: THREE.Material, marbleMat: THREE.Material, goldMat: THREE.Material, teakMat: THREE.Material, ledStripMat: THREE.Material) {
+    // 2. RENOVASI KOS MEWAH MODERN (sleek resort-style luxury architecture: full marble pillars, warm LED strips, designer planters, grand entrance!)
+    this.fasadMewahGroup.visible = false;
+    // Modern dark-slate architectural fascia + warm teak wood louvers + continuous warm LED strip!
+    this.addBox(12.8, 0.56, 0.22, 0, 3.05, -1.18, steelMat, this.fasadMewahGroup);
+    this.addBox(12.6, 0.07, 0.07, 0, 2.77, -1.08, ledStripMat, this.fasadMewahGroup);
+    this.addBox(12.8, 0.06, 0.24, 0, 3.34, -1.16, goldMat, this.fasadMewahGroup);
+    for (let sx = -5.8; sx <= 5.8; sx += 0.34) {
+      this.addBox(0.11, 0.44, 0.09, sx, 3.05, -1.06, teakMat, this.fasadMewahGroup);
+    }
+    // Full-height white marble pillars with gold capitals, base plinths & dual warm LED sconces!
+    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
+      this.addBox(0.42, 2.9, 0.42, px, 1.52, -1.25, marbleMat, this.fasadMewahGroup);
+      this.addBox(0.48, 0.14, 0.48, px, 0.16, -1.25, steelMat, this.fasadMewahGroup);
+      this.addBox(0.46, 0.07, 0.46, px, 0.88, -1.25, goldMat, this.fasadMewahGroup);
+      this.addBox(0.46, 0.07, 0.46, px, 2.75, -1.25, goldMat, this.fasadMewahGroup);
+      // Warm architectural up/down LED wall sconce
+      this.addBox(0.13, 0.32, 0.14, px, 2.05, -1.01, steelMat, this.fasadMewahGroup);
+      const ledTop = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
+      ledTop.position.set(px, 2.22, -0.98);
+      this.fasadMewahGroup.add(ledTop);
+      const ledBot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
+      ledBot.position.set(px, 1.88, -0.98);
+      this.fasadMewahGroup.add(ledBot);
+    }
+    // Designer marble planter box on Blok A left veranda only (right side kept completely clear behind central pond!)
+    for (const px of [-4.0]) {
+      this.addBox(1.15, 0.44, 0.46, px, 0.28, -0.78, marbleMat, this.fasadMewahGroup);
+      this.addBox(1.18, 0.05, 0.48, px, 0.48, -0.78, goldMat, this.fasadMewahGroup);
+      this.colliders.push({
+        minX: px - 0.62,
+        maxX: px + 0.62,
+        minZ: -1.06,
+        maxZ: -0.5,
+        floor: 1,
+        requireFasadMewah: true,
+      });
+      for (const ox of [-0.32, 0, 0.32]) {
+        const bush = new THREE.Mesh(
+          new THREE.SphereGeometry(0.24, 12, 10),
+          this.mat(0x15803d, 0.7)
+        );
+        bush.position.set(px + ox, 0.64, -0.78);
+        bush.scale.set(1, 1.25, 0.9);
+        this.fasadMewahGroup.add(bush);
+      }
+    }
+    // Matching luxury white-marble pillars + gold trim + warm LED sconces for Lantai 2 (auto-shown when both Lantai 2 & Kos Mewah are active!)
+    this.floor2LuxPillars.visible = false;
+    const f2Y = 3.18;
+    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
+      this.addBox(0.42, 2.95, 0.42, px, f2Y + 1.54, -1.25, marbleMat, this.floor2LuxPillars);
+      this.addBox(0.48, 0.14, 0.48, px, f2Y + 0.18, -1.25, steelMat, this.floor2LuxPillars);
+      this.addBox(0.46, 0.07, 0.46, px, f2Y + 0.92, -1.25, goldMat, this.floor2LuxPillars);
+      this.addBox(0.46, 0.07, 0.46, px, f2Y + 2.78, -1.25, goldMat, this.floor2LuxPillars);
+      this.addBox(0.13, 0.32, 0.14, px, f2Y + 2.05, -1.01, steelMat, this.floor2LuxPillars);
+      const ledTop2 = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
+      ledTop2.position.set(px, f2Y + 2.22, -0.98);
+      this.floor2LuxPillars.add(ledTop2);
+      const ledBot2 = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
+      ledBot2.position.set(px, f2Y + 1.88, -0.98);
+      this.floor2LuxPillars.add(ledBot2);
+    }
+    this.addBox(12.6, 0.07, 0.07, 0, f2Y + 2.96, -1.08, ledStripMat, this.floor2LuxPillars);
+    this.secondFloorGroup.add(this.floor2LuxPillars);
+    // Modern luxury dark-marble fence cap + grand illuminated gate pillars with gold bands
+    this.addBox(6.4, 0.14, 0.42, -4.8, 1.22, 5.9, steelMat, this.fasadMewahGroup);
+    this.addBox(6.4, 0.05, 0.44, -4.8, 1.3, 5.9, goldMat, this.fasadMewahGroup);
+    this.addBox(6.4, 0.14, 0.42, 4.8, 1.22, 5.9, steelMat, this.fasadMewahGroup);
+    this.addBox(6.4, 0.05, 0.44, 4.8, 1.3, 5.9, goldMat, this.fasadMewahGroup);
+    for (const gx of [-1.75, 1.75]) {
+      this.addBox(0.56, 2.35, 0.56, gx, 1.18, 5.9, marbleMat, this.fasadMewahGroup);
+      this.addBox(0.6, 0.08, 0.6, gx, 2.35, 5.9, goldMat, this.fasadMewahGroup);
+      const gateLamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.32), ledStripMat);
+      gateLamp.position.set(gx, 2.52, 5.9);
+      this.fasadMewahGroup.add(gateLamp);
+    }
+    // Luxury gold-trimmed residence board (dynamically updated with kosName!)
+    const resSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.6, 0.98),
+      new THREE.MeshBasicMaterial({ map: this.makeResidenceSignTexture(this.currentKosName), transparent: true })
+    );
+    resSign.position.set(0, 3.38, -1.0);
+    this.resSignMesh = resSign;
+    this.fasadMewahGroup.add(resSign);
+    this.scene.add(this.fasadMewahGroup);
+  }
+
+  private buildFloor2BlockA(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material, steelMat: THREE.Material, marbleMat: THREE.Material, goldMat: THREE.Material, teakMat: THREE.Material, ledStripMat: THREE.Material, floor2Y: number) {
+    // 3. LANTAI 2 (2nd Story: Balcony, Walkable Staircase, & Rooms 201–203)
+    this.secondFloorGroup.visible = false;
+    // 2nd-floor slab + balcony deck
+    this.addBox(12.6, 0.22, 6.45, 0, floor2Y, -4.35, this.mat(0xe7e5e4, 0.78), this.secondFloorGroup);
+    // Landing bridge flush with 2nd-floor slab & Room 201 wall (zero gap!) + safety guard rails
+    this.addBox(1.88, 0.22, 2.48, -6.74, floor2Y, -2.35, this.mat(0xe7e5e4, 0.78), this.secondFloorGroup);
+    // Back safety railing on landing (flush with Room 201 front wall line)
+    this.addBox(1.75, 0.95, 0.08, -6.8, floor2Y + 0.52, -3.54, steelMat, this.secondFloorGroup);
+    // Left safety railing on landing
+    this.addBox(0.08, 0.95, 2.44, -7.62, floor2Y + 0.52, -2.34, steelMat, this.secondFloorGroup);
+    // Right safety railing on 2nd-floor balcony (hidden automatically once Blok B Lantai 2 skybridge connects!)
+    this.floor2RightRailMesh = this.addBox(0.08, 0.95, 2.35, 6.22, floor2Y + 0.52, -2.35, steelMat, this.secondFloorGroup);
+    // Outer side, rear, & divider walls for 2nd floor — full-depth cream exterior matching front facade uniformly!
+    this.addBox(0.22, 3.2, 7.25, -6.0, floor2Y + 1.65, -7.08, wallCream, this.secondFloorGroup);
+    this.addBox(0.22, 3.2, 7.25, 6.0, floor2Y + 1.65, -7.08, wallCream, this.secondFloorGroup);
+    this.addBox(12.22, 3.2, 0.18, 0, floor2Y + 1.65, -10.68, wallCream, this.secondFloorGroup);
+    this.addBox(0.18, 3.18, 4.0, -2.0, floor2Y + 1.65, -5.5, wallCream, this.secondFloorGroup);
+    this.addBox(0.18, 3.18, 4.0, 2.0, floor2Y + 1.65, -5.5, wallCream, this.secondFloorGroup);
+    // 2nd-floor veranda pillars & sleek railing (open at left stair entrance)
+    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 3.1, 14), woodMat);
+      p.position.set(px, floor2Y + 1.6, -1.25);
+      this.secondFloorGroup.add(p);
+    }
+    this.addBox(12.2, 0.08, 0.08, 0, floor2Y + 0.98, -1.22, darkWoodMat, this.secondFloorGroup);
+    this.addBox(12.2, 0.05, 0.05, 0, floor2Y + 0.52, -1.22, steelMat, this.secondFloorGroup);
+    for (let bx = -5.8; bx <= 5.8; bx += 0.65) {
+      this.addBox(0.05, 0.92, 0.05, bx, floor2Y + 0.5, -1.22, steelMat, this.secondFloorGroup);
+    }
+    // Realistic exterior staircase on the left side with side stringers, handrails & balusters on BOTH sides!
+    const railMat = this.mat(0x1f2937, 0.45);
+    const stairRunZ = 1.5 - 10 * 0.28; // -1.3
+    const stairRiseY = 0.22 + 10 * 0.295; // 3.17
+    const stairLen = Math.hypot(1.5 - stairRunZ + 0.35, stairRiseY);
+    const stairSlope = Math.atan2(stairRiseY, 1.5 - stairRunZ);
+    for (let s = 0; s < 11; s++) {
+      const sy = 0.22 + s * 0.295;
+      const sz = 1.5 - s * 0.28;
+      // Solid wooden step + dark riser flush with side wall (zero gap!)
+      this.addBox(1.56, 0.14, 0.36, -6.82, sy, sz, woodMat, this.secondFloorGroup);
+      this.addBox(1.52, 0.26, 0.06, -6.82, sy - 0.14, sz - 0.14, darkWoodMat, this.secondFloorGroup);
+      // Vertical handrail posts (balusters) on BOTH left (-7.58) and right (-6.04) sides every 2 steps
+      if (s % 2 === 0 || s === 10) {
+        this.addBox(0.06, 0.98, 0.06, -7.58, sy + 0.52, sz, railMat, this.secondFloorGroup);
+        this.addBox(0.06, 0.98, 0.06, -6.04, sy + 0.52, sz, railMat, this.secondFloorGroup);
+      }
+    }
+    // Sloped top handrails & side stringer beams on BOTH left and right sides!
+    [-7.58, -6.04].forEach((rx) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, stairLen), darkWoodMat);
+      rail.position.set(rx, stairRiseY / 2 + 0.98, (1.5 + stairRunZ) / 2);
+      rail.rotation.x = stairSlope;
+      this.secondFloorGroup.add(rail);
+
+      const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, stairLen), railMat);
+      midRail.position.set(rx, stairRiseY / 2 + 0.54, (1.5 + stairRunZ) / 2);
+      midRail.rotation.x = stairSlope;
+      this.secondFloorGroup.add(midRail);
+
+      const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, stairLen), darkWoodMat);
+      stringer.position.set(rx, stairRiseY / 2 + 0.04, (1.5 + stairRunZ) / 2);
+      stringer.rotation.x = stairSlope;
+      this.secondFloorGroup.add(stringer);
+    });
+    // Build upstairs rooms 201, 202, 203 (indices 3, 4, 5) with floor-2 colliders!
+    [-4.0, 0.0, 4.0].forEach((cx, i) => {
+      this.buildRoomFrontAndInterior(cx, 3 + i, 201 + i, wallCream, woodMat, darkWoodMat, this.secondFloorGroup, floor2Y, true, 2, 'A');
+    });
+    this.scene.add(this.secondFloorGroup);
+  }
+
+  private buildBlockBExpansion(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material, steelMat: THREE.Material, marbleMat: THREE.Material, goldMat: THREE.Material, teakMat: THREE.Material, ledStripMat: THREE.Material, floor2Y: number) {
+    // 4. ADJACENT LAND PLOT ("TANAH DIJUAL") -> Transforms into KOS BLOK B (Rooms 301–303)!
+    this.adjacentLotSign.visible = true;
+    const postMat = this.mat(0x78350f, 0.82);
+    const lotRailMat = this.mat(0xa16207, 0.8);
+    // Perimeter wooden post-and-rail fence matching the left & right expansion lots (disappears when Blok B is built)
+    const lotCx = 15.2;
+    const lotCz = -1.14;
+    const lotW = 13.6;
+    const lotD = 14.32;
+    const lotMinX = lotCx - lotW / 2;
+    const lotMaxX = lotCx + lotW / 2;
+    const lotMinZ = lotCz - lotD / 2;
+    const lotMaxZ = lotCz + lotD / 2;
+    this.addBox(lotW, 0.08, 0.08, lotCx, 0.78, lotMaxZ, lotRailMat, this.adjacentLotSign, false, false);
+    this.addBox(lotW, 0.08, 0.08, lotCx, 0.42, lotMaxZ, lotRailMat, this.adjacentLotSign, false, false);
+    this.addBox(lotW, 0.08, 0.08, lotCx, 0.78, lotMinZ, lotRailMat, this.adjacentLotSign, false, false);
+    this.addBox(0.08, 0.08, lotD, lotMinX, 0.78, lotCz, lotRailMat, this.adjacentLotSign, false, false);
+    this.addBox(0.08, 0.08, lotD, lotMaxX, 0.78, lotCz, lotRailMat, this.adjacentLotSign, false, false);
+    for (let px = lotMinX; px <= lotMaxX + 0.01; px += lotW / 4) {
+      this.addBox(0.14, 1.05, 0.14, px, 0.52, lotMaxZ, postMat, this.adjacentLotSign, false, false);
+      this.addBox(0.14, 1.05, 0.14, px, 0.52, lotMinZ, postMat, this.adjacentLotSign, false, false);
+    }
+    for (let pz = lotMinZ + 3.35; pz < lotMaxZ - 0.5; pz += 3.35) {
+      this.addBox(0.14, 1.05, 0.14, lotMinX, 0.52, pz, postMat, this.adjacentLotSign, false, false);
+      this.addBox(0.14, 1.05, 0.14, lotMaxX, 0.52, pz, postMat, this.adjacentLotSign, false, false);
+    }
+    const saleSignPivot = new THREE.Group();
+    saleSignPivot.position.set(15.2, 0, 5.15);
+    saleSignPivot.rotation.y = 0;
+    this.addBox(0.14, 1.9, 0.14, -1.0, 0.95, -0.09, postMat, saleSignPivot);
+    this.addBox(0.14, 1.9, 0.14, 1.0, 0.95, -0.09, postMat, saleSignPivot);
+    const saleTex = makeCanvasTexture(360, 180, (ctx, w, h) => {
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, w - 10, h - 10);
+      ctx.fillStyle = '#dc2626';
+      ctx.font = 'bold 38px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('TANAH DIJUAL', w / 2, 68);
+      ctx.fillStyle = '#1e293b';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText('Cocok Bangun Kos Blok B!', w / 2, 124);
+    });
+    const saleBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 1.25, 0.12),
+      new THREE.MeshStandardMaterial({ map: saleTex, roughness: 0.75 })
+    );
+    saleBoard.position.set(0, 1.65, 0);
+    saleSignPivot.add(saleBoard);
+    tagInteractable(saleSignPivot, {
+      id: 'adjacent_lot_sale',
+      kind: 'adjacent_lot_sale',
+      label: 'Beli Lahan Baru — Kos Blok B (Klik Papan)',
+    });
+    this.interactables.push(saleSignPivot);
+    this.adjacentLotSign.add(saleSignPivot);
+    this.scene.add(this.adjacentLotSign);
+
+    // KOS BLOK B (hidden until 'lahan_baru' is bought!)
+    this.blockBGroup.visible = false;
+    const bx = 14.5;
+    // Connecting paved yard courtyard from Blok A to Blok B — exact same paving tone & roughness so there is ZERO seam!
+    this.yardBMat = this.mat(0xffffff, 0.72, makeWarmFloorTexture('#cbb8a2', '#bfa991', '#9a8672', 6, 3));
+    const yardB = new THREE.Mesh(
+      new THREE.PlaneGeometry(14.2, 7.2),
+      this.yardBMat
+    );
+    yardB.rotation.x = -Math.PI / 2;
+    yardB.position.set(14.6, 0.014, 2.3);
+    yardB.receiveShadow = true;
+    this.blockBGroup.add(yardB);
+    // Floor slab & veranda for Blok B (wider VIP depth covering extended bedrooms + spa bathrooms!)
+    const modSlateMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.36, metalness: 0.38 });
+    const modGoldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25, metalness: 0.85 });
+    const modSlatWood = this.mat(0xffffff, 0.58, makeWoodTexture('#7c4620', '#542c11'));
+    const modGlassRail = new THREE.MeshPhysicalMaterial({
+      color: 0xbae6fd,
+      transparent: true,
+      opacity: 0.34,
+      roughness: 0.08,
+      metalness: 0.15,
+    });
+    const modLedWarm = new THREE.MeshStandardMaterial({
+      color: 0xfef3c7,
+      emissive: 0xfbbf24,
+      emissiveIntensity: 1.35,
+      roughness: 0.2,
+    });
+    this.addBox(12.4, 0.22, 6.4, bx, 0.08, -4.35, this.starterVerandaMat ?? this.mat(0xfef3c7, 0.8), this.blockBGroup);
+    // Luxury cream-marble veranda overlay with sleek charcoal granite border trim (distinct boutique hotel feel!)
+    const vipVerandaMarble = this.mat(0xffffff, 0.24, makeWarmFloorTexture('#f8f5f0', '#efe9df', '#ddd3c5', 8, 2));
+    this.addBox(12.2, 0.025, 2.22, bx, 0.2, -2.26, vipVerandaMarble, this.blockBGroup, false, true);
+    this.addBox(12.46, 0.045, 0.16, bx, 0.2, -1.16, modSlateMat, this.blockBGroup, false, false);
+    // Recessed warm LED porch downlights under Blok B Lt.1 front overhang
+    for (const dlx of [-4.6, -2.8, -0.9, 0.9, 2.8, 4.6]) {
+      this.addBox(0.18, 0.03, 0.18, bx + dlx, 3.0, -1.65, modLedWarm, this.blockBGroup, false, false);
+    }
+    // Side, rear, & divider walls for Blok B VIP (extended depth z = -3.45 .. -12.68!)
+    this.addBox(0.22, 3.2, 9.25, bx - 6.0, 1.68, -8.08, wallCream, this.blockBGroup);
+    this.addBox(0.22, 3.2, 9.25, bx + 6.0, 1.68, -8.08, wallCream, this.blockBGroup);
+    this.addBox(12.22, 3.2, 0.18, bx, 1.68, -12.68, wallCream, this.blockBGroup);
+    this.addBox(0.18, 3.2, 5.9, bx - 2.0, 1.68, -6.45, wallCream, this.blockBGroup);
+    this.addBox(0.18, 3.2, 5.9, bx + 2.0, 1.68, -6.45, wallCream, this.blockBGroup);
+    // Modern architectural square pillars with vertical wood slats, charcoal base, gold collar, & warm wall sconces!
+    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
+      this.addBox(0.36, 3.12, 0.36, bx + px, 1.62, -1.25, modSlateMat, this.blockBGroup);
+      this.addBox(0.38, 2.35, 0.12, bx + px, 1.68, -1.07, modSlatWood, this.blockBGroup);
+      this.addBox(0.42, 0.06, 0.42, bx + px, 0.48, -1.25, modGoldMat, this.blockBGroup);
+      this.addBox(0.42, 0.06, 0.42, bx + px, 2.9, -1.25, modGoldMat, this.blockBGroup);
+      this.addBox(0.1, 0.36, 0.08, bx + px, 2.05, -0.99, modLedWarm, this.blockBGroup, false, false);
+      this.colliders.push({
+        minX: bx + px - 0.24,
+        maxX: bx + px + 0.24,
+        minZ: -1.48,
+        maxZ: -1.0,
+        floor: 1,
+        requireBlockB: true,
+      });
+    }
+    // Modern horizontal charcoal fascia & warm LED cove strip along Blok B Lt.1 front canopy
+    this.addBox(12.7, 0.24, 0.36, bx, 3.12, -1.16, modSlateMat, this.blockBGroup);
+    this.addBox(12.5, 0.05, 0.06, bx, 2.98, -1.04, modLedWarm, this.blockBGroup, false, false);
+    // Exclusive Blok B VIP Suite signboard (navy-charcoal & gold frame — wide 512px canvas so text never clips!)
+    const blokBTex = makeCanvasTexture(512, 96, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#0f172a');
+      g.addColorStop(1, '#1e293b');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.roundRect(0, 0, w, h, 14);
+      ctx.fill();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.roundRect(5, 5, w - 10, h - 10, 10);
+      ctx.stroke();
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = 'bold 28px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('BLOK B · VIP RESIDENCE', w / 2, h / 2 + 2, w - 36);
+    });
+    const blokBSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.0, 0.62),
+      new THREE.MeshBasicMaterial({ map: blokBTex, transparent: true })
+    );
+    blokBSign.position.set(bx, 3.45, -0.84);
+    this.blockBGroup.add(blokBSign);
+
+    // Modern Minimalist Flat Overhanging Roof for Blok B (sleek charcoal slate slab + stepped penthouse + gold LED strip!)
+    this.addBox(13.8, 0.26, 12.4, bx, 3.36, -6.9, modSlateMat, this.blockBRoof);
+    this.addBox(13.9, 0.07, 0.14, bx, 3.24, -0.72, modGoldMat, this.blockBRoof);
+    this.addBox(13.5, 0.05, 0.06, bx, 3.2, -0.78, modLedWarm, this.blockBRoof, false, false);
+    this.addBox(12.4, 0.34, 10.6, bx, 3.66, -7.2, this.mat(0x334155, 0.5), this.blockBRoof);
+    this.addBox(12.5, 0.06, 10.7, bx, 3.85, -7.2, modGoldMat, this.blockBRoof);
+    this.blockBGroup.add(this.blockBRoof);
+    // Blok B rooms 301, 302, 303 (indices 6, 7, 8) with colliders!
+    [-4.0, 0.0, 4.0].forEach((ox, i) => {
+      this.buildRoomFrontAndInterior(bx + ox, 6 + i, 301 + i, wallCream, woodMat, darkWoodMat, this.blockBGroup, 0, true, 1, 'B');
+    });
+
+    // BLOK B LANTAI 2 (hidden until 'blok_b_lantai_2' is bought! Rooms 401–403 + Skybridge from Blok A Lt.2!)
+    this.blockBSecondFloorGroup.visible = false;
+    // Floor 2 slab & balcony for Blok B
+    this.addBox(12.4, 0.22, 6.4, bx, floor2Y + 0.08, -4.35, this.starterVerandaMat ?? this.mat(0xfef3c7, 0.8), this.blockBSecondFloorGroup);
+    this.addBox(12.2, 0.025, 2.22, bx, floor2Y + 0.2, -2.26, vipVerandaMarble, this.blockBSecondFloorGroup, false, true);
+    this.addBox(12.46, 0.045, 0.16, bx, floor2Y + 0.2, -1.16, modSlateMat, this.blockBSecondFloorGroup, false, false);
+    for (const dlx of [-4.6, -2.8, -0.9, 0.9, 2.8, 4.6]) {
+      this.addBox(0.18, 0.03, 0.18, bx + dlx, floor2Y + 3.0, -1.65, modLedWarm, this.blockBSecondFloorGroup, false, false);
+    }
+    // Connecting skybridge walkway between Blok A Lt.2 (x=6.0) & Blok B Lt.2 (x=8.5) — back side opens cleanly into the Glass Elevator!
+    this.addBox(2.9, 0.2, 2.0, 7.25, floor2Y + 0.08, -2.15, modSlateMat, this.blockBSecondFloorGroup);
+    this.addBox(2.9, 0.07, 0.07, 7.25, floor2Y + 1.0, -1.22, modSlateMat, this.blockBSecondFloorGroup);
+    this.addBox(2.85, 0.84, 0.04, 7.25, floor2Y + 0.54, -1.22, modGlassRail, this.blockBSecondFloorGroup, false, false);
+    // Side, rear, & divider walls for Blok B Lantai 2 (extended VIP depth!)
+    this.addBox(0.22, 3.2, 9.25, bx - 6.0, floor2Y + 1.68, -8.08, wallCream, this.blockBSecondFloorGroup);
+    this.addBox(0.22, 3.2, 9.25, bx + 6.0, floor2Y + 1.68, -8.08, wallCream, this.blockBSecondFloorGroup);
+    this.addBox(12.22, 3.2, 0.18, bx, floor2Y + 1.68, -12.68, wallCream, this.blockBSecondFloorGroup);
+    this.addBox(0.18, 3.2, 5.9, bx - 2.0, floor2Y + 1.68, -6.45, wallCream, this.blockBSecondFloorGroup);
+    this.addBox(0.18, 3.2, 5.9, bx + 2.0, floor2Y + 1.68, -6.45, wallCream, this.blockBSecondFloorGroup);
+    // Right-end modern frameless glass safety railing closing the balcony outside Kamar 403
+    this.addBox(0.07, 0.07, 2.32, bx + 6.12, floor2Y + 1.0, -2.35, modSlateMat, this.blockBSecondFloorGroup);
+    this.addBox(0.04, 0.84, 2.26, bx + 6.12, floor2Y + 0.54, -2.35, modGlassRail, this.blockBSecondFloorGroup, false, false);
+    // Blok B Lantai 2 modern square wood-slat & gold pillars + frameless glass balcony railing
+    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
+      this.addBox(0.36, 3.12, 0.36, bx + px, floor2Y + 1.62, -1.25, modSlateMat, this.blockBSecondFloorGroup);
+      this.addBox(0.38, 2.35, 0.12, bx + px, floor2Y + 1.68, -1.07, modSlatWood, this.blockBSecondFloorGroup);
+      this.addBox(0.42, 0.06, 0.42, bx + px, floor2Y + 0.48, -1.25, modGoldMat, this.blockBSecondFloorGroup);
+      this.addBox(0.42, 0.06, 0.42, bx + px, floor2Y + 2.9, -1.25, modGoldMat, this.blockBSecondFloorGroup);
+      this.addBox(0.1, 0.36, 0.08, bx + px, floor2Y + 2.05, -0.99, modLedWarm, this.blockBSecondFloorGroup, false, false);
+      this.colliders.push({
+        minX: bx + px - 0.24,
+        maxX: bx + px + 0.24,
+        minZ: -1.48,
+        maxZ: -1.0,
+        floor: 2,
+        requireBlockB: true,
+      });
+    }
+    this.addBox(12.2, 0.07, 0.07, bx, floor2Y + 1.0, -1.22, modSlateMat, this.blockBSecondFloorGroup);
+    this.addBox(12.1, 0.84, 0.04, bx, floor2Y + 0.54, -1.22, modGlassRail, this.blockBSecondFloorGroup, false, false);
+    // Matching luxury white-marble pillars + gold trim + warm LED sconces for Blok B Lantai 2 when 'fasad_mewah' is active!
+    this.blockBFloor2LuxPillars.visible = false;
+    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
+      this.addBox(0.42, 2.95, 0.42, bx + px, floor2Y + 1.54, -1.25, marbleMat, this.blockBFloor2LuxPillars);
+      this.addBox(0.48, 0.14, 0.48, bx + px, floor2Y + 0.18, -1.25, steelMat, this.blockBFloor2LuxPillars);
+      this.addBox(0.46, 0.07, 0.46, bx + px, floor2Y + 0.92, -1.25, goldMat, this.blockBFloor2LuxPillars);
+      this.addBox(0.46, 0.07, 0.46, bx + px, floor2Y + 2.78, -1.25, goldMat, this.blockBFloor2LuxPillars);
+      this.addBox(0.13, 0.32, 0.14, bx + px, floor2Y + 2.05, -1.01, steelMat, this.blockBFloor2LuxPillars);
+      const bLedTop = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
+      bLedTop.position.set(bx + px, floor2Y + 2.22, -0.98);
+      this.blockBFloor2LuxPillars.add(bLedTop);
+      const bLedBot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
+      bLedBot.position.set(bx + px, floor2Y + 1.88, -0.98);
+      this.blockBFloor2LuxPillars.add(bLedBot);
+    }
+    this.addBox(12.6, 0.07, 0.07, bx, floor2Y + 2.96, -1.08, ledStripMat, this.blockBFloor2LuxPillars);
+    this.blockBSecondFloorGroup.add(this.blockBFloor2LuxPillars);
+    // LUXURY PANORAMIC GLASS ELEVATOR (Lift Kaca Mewah) in the center corridor between Blok A & Blok B!
+    this.buildLuxuryElevator(floor2Y);
+    // Blok B Lantai 2 rooms 401, 402, 403 (indices 9, 10, 11)
+    [-4.0, 0.0, 4.0].forEach((ox, i) => {
+      this.buildRoomFrontAndInterior(bx + ox, 9 + i, 401 + i, wallCream, woodMat, darkWoodMat, this.blockBSecondFloorGroup, floor2Y, true, 2, 'B');
+    });
+    this.blockBGroup.add(this.blockBSecondFloorGroup);
+    // Side Business Plot placed sideways along the right fence of Blok B so rooms 301–303 stay completely unobstructed!
+    this.sideBusinessGroup.position.set(19.65, 0, 2.55);
+    this.sideBusinessGroup.rotation.y = -Math.PI / 2;
+    this.blockBGroup.add(this.sideBusinessGroup);
+
+    // Solid enclosure colliders for expanded spacious Laundry area (5.1m wide x 3.5m deep):
+    // Juragan can ONLY enter/exit via the Laundry Entry Door on the open Blok B yard side (lx = -2.50 -> wz = 0.05)!
+    // Local->World: wx = 19.65 - lz, wz = 2.55 + lx
+    // Back wall (lz = -1.35 -> wx = 21.00)
+    this.colliders.push({ minX: 20.85, maxX: 21.18, minZ: -0.05, maxZ: 5.15, floor: 1, requireLaundry: true });
+    // Front serving counter (lz = +1.85 -> wx = 17.80)
+    this.colliders.push({ minX: 17.48, maxX: 18.12, minZ: -0.05, maxZ: 5.15, floor: 1, requireLaundry: true });
+    // Right wall near front fence (lx = +2.50 -> wz = 5.05, completely solid!)
+    this.colliders.push({ minX: 17.48, maxX: 21.18, minZ: 4.92, maxZ: 5.18, floor: 1, requireLaundry: true });
+    // Left wall facing open Blok B yard (lx = -2.50 -> wz = 0.05) with 1.15m doorway at lz in [-0.15, +1.00] (wx in [18.65, 19.80])
+    // Back segment behind doorway (lz in [-1.35, -0.15] -> wx in [19.80, 21.05])
+    this.colliders.push({ minX: 19.8, maxX: 21.18, minZ: -0.08, maxZ: 0.2, floor: 1, requireLaundry: true });
+    // Front segment in front of doorway (lz in [+1.00, +2.15] -> wx in [17.50, 18.65])
+    this.colliders.push({ minX: 17.48, maxX: 18.65, minZ: -0.08, maxZ: 0.2, floor: 1, requireLaundry: true });
+    // Laundry Entry Door leaf collider (blocks when closed, opens when state.laundry.doorOpen is true!)
+    this.colliders.push({ minX: 18.62, maxX: 19.83, minZ: -0.08, maxZ: 0.18, floor: 1, requireLaundry: true, isLaundryDoor: true });
+    // Solid collider for the 3 front-loading washing machines along the back wall (wx in [20.22, 20.92], wz in [1.26, 3.84]) so Juragan cannot walk through them!
+    this.colliders.push({ minX: 20.22, maxX: 20.96, minZ: 1.24, maxZ: 3.86, floor: 1, requireLaundry: true });
+
+    // Matching Front Fence (with Gate opening) + Right Perimeter Fence for Blok B — shares exact same exterior fence material as Blok A!
+    if (!this.exteriorFenceMat) {
+      this.exteriorFenceMat = this.mat(0xf0dfd0, 0.84);
+    }
+    const fenceMatB = this.exteriorFenceMat;
+    const fenceCapMatB = this.mat(0x78350f, 0.72);
+    // Front fence left section (x: 8.0 -> 12.8, z: 5.9)
+    this.addBox(4.8, 1.15, 0.34, 10.4, 0.58, 5.9, fenceMatB, this.blockBGroup);
+    this.addBox(4.86, 0.1, 0.4, 10.4, 1.2, 5.9, fenceCapMatB, this.blockBGroup);
+    this.colliders.push({ minX: 8.0, maxX: 12.8, minZ: 5.65, maxZ: 6.15, floor: 1 });
+    // Front fence right section (x: 16.2 -> 21.5, z: 5.9)
+    this.addBox(5.3, 1.15, 0.34, 18.85, 0.58, 5.9, fenceMatB, this.blockBGroup);
+    this.addBox(5.36, 0.1, 0.4, 18.85, 1.2, 5.9, fenceCapMatB, this.blockBGroup);
+    this.colliders.push({ minX: 16.2, maxX: 21.6, minZ: 5.65, maxZ: 6.15, floor: 1 });
+    // Gate pillars flanking the Blok B front entrance (x = 12.85 & x = 16.15)
+    for (const gx of [12.85, 16.15]) {
+      this.addBox(0.44, 1.85, 0.44, gx, 0.92, 5.9, fenceMatB, this.blockBGroup);
+      this.addBox(0.5, 0.12, 0.5, gx, 1.88, 5.9, fenceCapMatB, this.blockBGroup);
+    }
+    // Right perimeter fence enclosing Blok B (x: 21.5, z: -7.5 -> 5.9)
+    this.addBox(0.34, 1.25, 13.5, 21.5, 0.62, -0.8, fenceMatB, this.blockBGroup);
+    this.addBox(0.4, 0.1, 13.56, 21.5, 1.28, -0.8, fenceCapMatB, this.blockBGroup);
+    this.colliders.push({ minX: 21.2, maxX: 21.8, minZ: -7.6, maxZ: 6.1, floor: 1 });
+
+    // Matching Luxury Facade for Blok B (active whenever 'fasad_mewah' is purchased so Blok A & Blok B look 100% unified!)
+    this.blockBLuxGroup.visible = false;
+    this.addBox(12.8, 0.56, 0.22, bx, 3.05, -1.18, steelMat, this.blockBLuxGroup);
+    this.addBox(12.6, 0.07, 0.07, bx, 2.77, -1.08, ledStripMat, this.blockBLuxGroup);
+    this.addBox(12.8, 0.06, 0.24, bx, 3.34, -1.16, goldMat, this.blockBLuxGroup);
+    for (let sx = -5.8; sx <= 5.8; sx += 0.34) {
+      this.addBox(0.11, 0.44, 0.09, bx + sx, 3.05, -1.06, teakMat, this.blockBLuxGroup);
+    }
+    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
+      this.addBox(0.42, 2.9, 0.42, bx + px, 1.52, -1.25, marbleMat, this.blockBLuxGroup);
+      this.addBox(0.48, 0.14, 0.48, bx + px, 0.16, -1.25, steelMat, this.blockBLuxGroup);
+      this.addBox(0.46, 0.07, 0.46, bx + px, 0.88, -1.25, goldMat, this.blockBLuxGroup);
+      this.addBox(0.46, 0.07, 0.46, bx + px, 2.75, -1.25, goldMat, this.blockBLuxGroup);
+      this.addBox(0.13, 0.32, 0.14, bx + px, 2.05, -1.01, steelMat, this.blockBLuxGroup);
+      const bLedTop = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
+      bLedTop.position.set(bx + px, 2.22, -0.98);
+      this.blockBLuxGroup.add(bLedTop);
+      const bLedBot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
+      bLedBot.position.set(bx + px, 1.88, -0.98);
+      this.blockBLuxGroup.add(bLedBot);
+    }
+    // Blok B veranda kept completely clear behind central pond & Laundry entry door!
+    // Matching dark-marble & gold fence caps + illuminated marble gate pillars on Blok B front fence
+    this.addBox(4.86, 0.14, 0.42, 10.4, 1.22, 5.9, steelMat, this.blockBLuxGroup);
+    this.addBox(4.86, 0.05, 0.44, 10.4, 1.3, 5.9, goldMat, this.blockBLuxGroup);
+    this.addBox(5.36, 0.14, 0.42, 18.85, 1.22, 5.9, steelMat, this.blockBLuxGroup);
+    this.addBox(5.36, 0.05, 0.44, 18.85, 1.3, 5.9, goldMat, this.blockBLuxGroup);
+    for (const gx of [12.85, 16.15]) {
+      this.addBox(0.56, 2.35, 0.56, gx, 1.18, 5.9, marbleMat, this.blockBLuxGroup);
+      this.addBox(0.6, 0.08, 0.6, gx, 2.35, 5.9, goldMat, this.blockBLuxGroup);
+      const bGateLamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.32), ledStripMat);
+      bGateLamp.position.set(gx, 2.52, 5.9);
+      this.blockBLuxGroup.add(bGateLamp);
+    }
+    this.blockBGroup.add(this.blockBLuxGroup);
+
+    this.scene.add(this.blockBGroup);
   }
 
   private createSlotBox(
