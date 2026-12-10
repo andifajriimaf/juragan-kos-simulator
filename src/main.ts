@@ -129,7 +129,11 @@ import { openRoomsModal } from './ui/modals/roomsModal';
 import { openHelpModal } from './ui/modals/helpModal';
 import { openAdoptPetModal } from './ui/modals/petAdoptModal';
 import { openStoryChaptersModal } from './ui/modals/storyChaptersModal';
-import { openSideBusinessModal } from './ui/modals/sideBusinessModal';
+import {
+  openSideBusinessModal,
+  openWarungTendaPurchaseModal,
+  type SideBusinessModalHost,
+} from './ui/modals/sideBusinessModal';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 const APP_VERSION = '0.2.0';
@@ -5922,43 +5926,7 @@ class JuraganKosGame {
   }
 
   private openWarungTendaPurchaseModal() {
-    const spec = SIDE_BUSINESS_CATALOG.find((x) => x.id === 'warung');
-    const price = spec?.price ?? 850_000;
-    this.openModal(
-      '🍢 Buka Warung Tenda Pecel Ayam, Lele & Sate',
-      `
-        <div class="dialog-bubble">
-          Lapak strategis di <b>lahan rumput tengah antara rumah warga seberang kosan</b>! Modal ramah pemula dan bisa jalan <b>barengan sama Laundry Blok B</b>.
-        </div>
-        <div style="font-size:12.5px; color:#334155; background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; padding:10px; margin-bottom:12px;">
-          • <b>Menu:</b> Pecel Ayam, Pecel Lele, Sate Usus, Sate Kulit Ayam + Es Teh Manis, Kopi & Susu<br/>
-          • <b>Masak Real + Kasir:</b> Goreng di wajan / bakar sate kipas arang (angkat pas matang emas!), seduh minuman, lalu kasih kembalian Tunai / QRIS<br/>
-          • <b>Jam Buka:</b> 10:00 – 23:00 WIB · <b>Modal:</b> ${formatRupiah(price)}
-        </div>
-        <button id="btn-buy-warung-tenda" class="btn-primary" style="width:100%;">
-          🍢 Buka Warung Tenda (${formatRupiah(price)})
-        </button>
-      `
-    );
-    document.getElementById('btn-buy-warung-tenda')?.addEventListener('click', () => {
-      if (this.state.money < price) {
-        sfx.playAlert();
-        this.toast(`Uang kurang! Butuh ${formatRupiah(price)}.`, 'danger');
-        return;
-      }
-      this.state.money -= price;
-      this.state.warungTendaOwned = true;
-      this.clampRating(0.25);
-      sfx.playCash();
-      this.ensureWarung();
-      this.warungSpawnTimer = 1.5;
-      if (this.state.timeOfDay >= 10 && this.state.timeOfDay < 23 && this.state.warung!.customers.length === 0) {
-        this.spawnWarungCustomer();
-      }
-      this.toast('Warung Tenda Pecel Ayam, Lele & Sate resmi buka di lahan rumput seberang kos! Layani pembeli jam 10:00–23:00.');
-      this.syncAndSave();
-      this.closeModal();
-    });
+    openWarungTendaPurchaseModal(this.sideBusinessHost());
   }
 
   private isBuDewiOpen(): boolean {
@@ -7394,8 +7362,9 @@ class JuraganKosGame {
     });
   }
 
-  private openSideBusinessModal() {
-    openSideBusinessModal({
+  /** Bagian kelas yang dipakai modal usaha sampingan (Warung Tenda & Laundry). */
+  private sideBusinessHost(): SideBusinessModalHost {
+    return {
       currentState: () => this.state,
       openModal: (title, html) => this.openModal(title, html),
       closeModal: () => this.closeModal(),
@@ -7419,7 +7388,11 @@ class JuraganKosGame {
           this.spawnLaundryCustomer(true);
         }
       },
-    });
+    };
+  }
+
+  private openSideBusinessModal() {
+    openSideBusinessModal(this.sideBusinessHost());
   }
 
   private startSleepSequence(force = false) {

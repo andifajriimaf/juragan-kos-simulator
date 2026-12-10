@@ -78,3 +78,43 @@ export function openSideBusinessModal(host: SideBusinessModalHost): void {
     });
   });
 }
+
+
+/** Modal "Buka Warung Tenda": lapak pecel ayam/lele & sate di lahan rumput seberang. */
+export function openWarungTendaPurchaseModal(host: SideBusinessModalHost): void {
+  const spec = SIDE_BUSINESS_CATALOG.find((x) => x.id === 'warung');
+  const price = spec?.price ?? 850_000;
+  host.openModal(
+    '🍢 Buka Warung Tenda Pecel Ayam, Lele & Sate',
+    `
+        <div class="dialog-bubble">
+          Lapak strategis di <b>lahan rumput tengah antara rumah warga seberang kosan</b>! Modal ramah pemula dan bisa jalan <b>barengan sama Laundry Blok B</b>.
+        </div>
+        <div style="font-size:12.5px; color:#334155; background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; padding:10px; margin-bottom:12px;">
+          • <b>Menu:</b> Pecel Ayam, Pecel Lele, Sate Usus, Sate Kulit Ayam + Es Teh Manis, Kopi & Susu<br/>
+          • <b>Masak Real + Kasir:</b> Goreng di wajan / bakar sate kipas arang (angkat pas matang emas!), seduh minuman, lalu kasih kembalian Tunai / QRIS<br/>
+          • <b>Jam Buka:</b> 10:00 – 23:00 WIB · <b>Modal:</b> ${formatRupiah(price)}
+        </div>
+        <button id="btn-buy-warung-tenda" class="btn-primary" style="width:100%;">
+          🍢 Buka Warung Tenda (${formatRupiah(price)})
+        </button>
+      `
+  );
+  document.getElementById('btn-buy-warung-tenda')?.addEventListener('click', () => {
+    const live = host.currentState();
+    if (live.money < price) {
+      sfx.playAlert();
+      host.toast(`Uang kurang! Butuh ${formatRupiah(price)}.`, 'danger');
+      return;
+    }
+    live.money -= price;
+    host.clampRating(0.25);
+    sfx.playCash();
+    host.openWarung();
+    host.toast(
+      'Warung Tenda Pecel Ayam, Lele & Sate resmi buka di lahan rumput seberang kos! Layani pembeli jam 10:00–23:00.'
+    );
+    host.syncAndSave();
+    host.closeModal();
+  });
+}
