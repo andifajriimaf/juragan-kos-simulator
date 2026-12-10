@@ -171,14 +171,18 @@ export interface MonthlyBillBreakdown {
   total: number;
 }
 
-/** Tanggal 1 monthly bills: electricity, water, RT/trash, plus yearly PBB. */
-export function computeMonthlyBills(input: MonthlyBillInput): MonthlyBillBreakdown {
+/** Tagihan periodik: listrik, air, RT/trash, plus PBB tahunan sekali per 36 siklus. */
+export function computeBillingCycleBills(input: MonthlyBillInput): MonthlyBillBreakdown {
   const mb = ECONOMY_CONFIG.monthlyBills;
   const electricity =
     mb.baseElectricity + input.acRooms * mb.perAcElectricity + input.fanOrTvRooms * mb.perFanOrTvElectricity;
   const water = mb.baseWater + input.occupiedRooms * mb.perOccupiedRoomWater;
   const rt = mb.rtAndTrashFee;
-  const pbb = input.day % 360 === 1 ? mb.annualPbbTax : 0;
+  // PBB tahunan: 36 siklus tagihan = 1 tahun in-game (36 × 10 hari = 360 hari). Diturunkan dari
+  // BILLING_CYCLE_DAYS supaya PBB tetap di hari batas tahun walau panjang siklus diubah
+  // (untuk siklus 10 hari hasilnya sama seperti sebelumnya: hari 1, 361, 721, ...).
+  const pbbCycleDays = BILLING_CYCLE_DAYS * 36;
+  const pbb = input.day % pbbCycleDays === 1 ? mb.annualPbbTax : 0;
   return { electricity, water, rt, pbb, total: electricity + water + rt + pbb };
 }
 

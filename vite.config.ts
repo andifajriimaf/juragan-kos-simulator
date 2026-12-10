@@ -56,23 +56,29 @@ function autoVersionServiceWorker(): Plugin {
       appHash.update(raw);
       const appTag = appHash.digest('hex').slice(0, 8);
 
-      // Independent hash for 3D models so code-only deploys keep MODELS_CACHE intact (~67 MB)
+      // Independent hash for 3D models so code-only deploys keep MODELS_CACHE intact (~28 MB)
       const modelsHash = crypto.createHash('sha256');
-      const modelsDir = path.join(distPath, 'models');
-      const walkModels = (dir: string) => {
+      const walkFiles = (dir: string, onFile: (rel: string, size: number) => void) => {
         if (!fs.existsSync(dir)) return;
         for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
           const full = path.join(dir, entry.name);
           if (entry.isDirectory()) {
-            walkModels(full);
+            walkFiles(full, onFile);
           } else {
-            const st = fs.statSync(full);
-            modelsHash.update(`${path.relative(distPath, full)}:${st.size}`);
+            onFile(path.relative(distPath, full), fs.statSync(full).size);
           }
         }
       };
-      walkModels(modelsDir);
+      walkFiles(path.join(distPath, 'models'), (rel, size) => modelsHash.update(`${rel}:${size}`));
       const modelsTag = modelsHash.digest('hex').slice(0, 8);
+
+      // Hash terpisah untuk tekstur & potret: update kode tidak mengunduhnya ulang, dan ganti
+      // tekstur tidak menghapus cache model 3D.
+      const staticHash = crypto.createHash('sha256');
+      for (const sub of ['textures', 'portraits']) {
+        walkFiles(path.join(distPath, sub), (rel, size) => staticHash.update(`${rel}:${size}`));
+      }
+      const staticTag = staticHash.digest('hex').slice(0, 8);
 
       const updated = raw
         .replace(
@@ -82,6 +88,10 @@ function autoVersionServiceWorker(): Plugin {
         .replace(
           /const\s+MODELS_CACHE\s*=\s*['"][^'"]+['"]/,
           `const MODELS_CACHE = 'juragan-kos-models-${modelsTag}'`
+        )
+        .replace(
+          /const\s+STATIC_CACHE\s*=\s*['"][^'"]+['"]/,
+          `const STATIC_CACHE = 'juragan-kos-static-${staticTag}'`
         );
       if (updated !== raw) {
         fs.writeFileSync(swPath, updated, 'utf8');

@@ -7,6 +7,18 @@ import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from '.
 import { removeAndDispose } from './disposeObject';
 import { chooseObstacleTurnSign, computeSideDetour, findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam';
 import { STREET_WALKER_POOL } from './streetWalkers';
+import {
+  getExitRoomBaseWaypoints,
+  getSkybridgeJunctionWaypoint,
+  getStairwayDownWaypoints,
+  getStairwayUpWaypoints,
+} from './tenantWaypoints';
+import {
+  getNearestRoadVehicleKind,
+  getPassingVehicleSound,
+  isVehicleNearRoadCrossing,
+} from './roadTraffic';
+import { getKolamSafeWaypoints } from './pondWaypoints';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -16,6 +28,7 @@ import {
   WallPaintId,
 } from '../types';
 import { EXTERIOR_PAINT_CATALOG, getWallPaint, KOS_THEME_CATALOG, roomHasBed } from '../data';
+import { ALL_FURNITURE_TYPES } from '../game/furniture';
 import { recordRuntimeError } from '../game/errorLog';
 
 function logAssetError(context: string, err: unknown): void {
@@ -31,6 +44,14 @@ function logAssetError(context: string, err: unknown): void {
     );
   } catch {
     /* abaikan jika storage tidak tersedia */
+  }
+  // Beri tahu pemain supaya "penghuni tidak muncul" tidak jadi misteri; main.ts menampilkan toast.
+  try {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('kos-asset-error', { detail: context }));
+    }
+  } catch {
+    /* abaikan jika CustomEvent tidak tersedia */
   }
 }
 
@@ -1229,12 +1250,9 @@ export class KosWorld {
     const waypoints: { x: number; y: number; z: number }[] = [];
     if (rv.floor === 2) {
       // Walk to exterior stairs on the left side, climb up, then walk along Floor 2 balcony (& skybridge if Blok B) to room door!
-      waypoints.push({ x: -6.82, y: 0.02, z: 2.05 });
-      waypoints.push({ x: -6.82, y: 0.24, z: 1.5 });
-      waypoints.push({ x: -6.82, y: 3.24, z: -1.3 });
-      waypoints.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
+      waypoints.push(...getStairwayUpWaypoints(FLOOR2_Y, 0.02));
       if (rv.block === 'B') {
-        waypoints.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+        waypoints.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
       }
       waypoints.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
       waypoints.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.2 });
@@ -5191,22 +5209,6 @@ export class KosWorld {
       this.laundryStaffBasketClean = null;
     }
 
-    const allTypes: FurnitureType[] = [
-      'kasur',
-      'kasur_mewah',
-      'kipas',
-      'meja',
-      'meja_bagus',
-      'lemari',
-      'ac',
-      'karpet',
-      'tanaman',
-      'poster',
-      'kloset',
-      'shower',
-      'wastafel',
-    ];
-
     state.rooms.forEach((rState, idx) => {
       const rv = this.rooms.find((r) => r.roomId === rState.id) ?? this.rooms[idx];
       if (!rv) return;
@@ -5263,7 +5265,7 @@ export class KosWorld {
         rv.bathLight.intensity = state.timeOfDay >= 17 || state.timeOfDay < 6.5 ? 1.05 : 0.48;
       }
 
-      for (const ft of allTypes) {
+      for (const ft of ALL_FURNITURE_TYPES) {
         const installed = Boolean(rState.furniture[ft]);
         // If upgraded bed/desk is installed, hide basic counterpart so they don't overlap!
         const hiddenByUpgrade =
@@ -5379,16 +5381,15 @@ export class KosWorld {
               if (rv.floor === 2) {
                 // If already upstairs on Floor 2 balcony/stairs, walk directly along balcony into room — NEVER fly down to ground!
                 if (curPos.y > 1.8) {
-                  if (rv.block === 'B' && curPos.x < 7.25) wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+                  if (rv.block === 'B' && curPos.x < 7.25) {
+                    wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
+                  }
                   wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
                   wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.1 });
                 } else {
                   this.pushKolamSafeWaypoints(wps, startX, startZ, -6.82, 2.05);
-                  wps.push({ x: -6.82, y: 0.0, z: 2.05 });
-                  wps.push({ x: -6.82, y: 0.24, z: 1.5 });
-                  wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-                  wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
-                  if (rv.block === 'B') wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+                  wps.push(...getStairwayUpWaypoints(FLOOR2_Y));
+                  if (rv.block === 'B') wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
                   wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
                   wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.1 });
                 }
@@ -5418,11 +5419,10 @@ export class KosWorld {
                 wps.push({ x: rv.centerX, y: wasUpstairs ? FLOOR2_Y : 0.08, z: wasUpstairs ? -2.22 : -1.95 });
               }
               if (wasUpstairs) {
-                if (rv.block === 'B' || curPos.x > 7.25) wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
-                wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
-                wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-                wps.push({ x: -6.82, y: 0.24, z: 1.5 });
-                wps.push({ x: -6.82, y: 0.0, z: 2.05 });
+                if (rv.block === 'B' || curPos.x > 7.25) {
+                  wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
+                }
+                wps.push(...getStairwayDownWaypoints(FLOOR2_Y));
               } else if (rv.block === 'B' && curPos.z < -1.0) {
                 wps.push({ x: 11.8, y: 0.0, z: -0.35 });
               }
@@ -6072,58 +6072,21 @@ export class KosWorld {
     toZ: number
   ) {
     if (!this.kolamMewahGroup.visible) return;
-    // Compact Central Koi Pond + flanking teak benches span x ∈ [3.95, 10.95], z ∈ [-0.45, 3.75]
-    const dx = toX - fromX;
-    const dz = toZ - fromZ;
-    const steps = 10;
-    let crosses = false;
-    for (let s = 1; s < steps; s++) {
-      const t = s / steps;
-      const sx = fromX + dx * t;
-      const sz = fromZ + dz * t;
-      if (sx > 3.95 && sx < 10.95 && sz > -0.45 && sz < 3.75) {
-        crosses = true;
-        break;
-      }
-    }
-    if (!crosses) return;
-    // Always route pond-crossing tenants along the wide-open south walkway (z = 4.45) — never along z = -1.15 where porch pillars & dispenser sit!
-    const corridorZ = 4.45;
-    if ((fromX < 3.95 && toX > 10.95) || (fromX > 10.95 && toX < 3.95)) {
-      const firstX = fromX < toX ? 3.45 : 11.45;
-      const secondX = fromX < toX ? 11.45 : 3.45;
-      wps.push({ x: firstX, y: 0.0, z: corridorZ });
-      wps.push({ x: secondX, y: 0.0, z: corridorZ });
-    } else {
-      const midX = Math.max(3.45, Math.min(11.45, (fromX + toX) * 0.5));
-      wps.push({ x: midX, y: 0.0, z: corridorZ });
-    }
+    wps.push(...getKolamSafeWaypoints(fromX, fromZ, toX, toZ));
   }
 
   private buildExitRoomWaypoints(rv: RoomVisuals, spot: [number, number, number]): { x: number; y: number; z: number }[] {
-    const wps: { x: number; y: number; z: number }[] = [];
-    if (rv.floor === 2) {
-      wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
-      const useLift = this.elevatorGroup.visible && (rv.block === 'B' || Math.random() < 0.7);
-      if (useLift) {
-        wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
-        wps.push({ x: 7.25, y: FLOOR2_Y, z: -3.95 });
-        wps.push({ x: 7.25, y: 0.16, z: -3.95 });
-        wps.push({ x: 7.25, y: 0.0, z: -2.25 });
-        wps.push({ x: spot[0] >= 7.25 ? 11.4 : 2.95, y: 0.0, z: 0.55 });
-      } else {
-        if (rv.block === 'B') {
-          wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
-        }
-        wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
-        wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-        wps.push({ x: -6.82, y: 0.24, z: 1.5 });
-        wps.push({ x: -6.82, y: 0.0, z: 2.05 });
-      }
-    } else {
-      wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
-      if (rv.block === 'B') wps.push({ x: 11.8, y: 0.0, z: -0.35 });
-    }
+    const useLift = rv.floor === 2
+      && this.elevatorGroup.visible
+      && (rv.block === 'B' || Math.random() < 0.7);
+    const wps = getExitRoomBaseWaypoints({
+      floor: rv.floor,
+      block: rv.block,
+      centerX: rv.centerX,
+      floor2Y: FLOOR2_Y,
+      useLift,
+      destinationX: spot[0],
+    });
     // If central Koi Pond is active, insert clean detour waypoints around pond + flank benches
     if (this.kolamMewahGroup.visible && wps.length > 0) {
       const prev = wps[wps.length - 1];
@@ -9375,51 +9338,17 @@ export class KosWorld {
 
   /** Returns the actual vehicle type ('motor' | 'car') nearest to the player when crossing the road. */
   public getNearestRoadVehicleKind(x: number, z: number): 'motor' | 'car' | null {
-    let bestDist = Infinity;
-    let bestKind: 'motor' | 'car' | null = null;
-    for (const v of this.trafficVehicles) {
-      if (!v.group.visible) continue;
-      const dist = Math.hypot(v.group.position.x - x, v.laneZ - z);
-      if (dist < 10.5 && dist < bestDist) {
-        bestDist = dist;
-        bestKind = v.kind === 'bike' ? 'motor' : 'car';
-      }
-    }
-    return bestKind;
+    return getNearestRoadVehicleKind(this.trafficVehicles, x, z);
   }
 
   /** Detects the closest moving 3D vehicle passing near Juragan for real synchronized motor/car engine sounds. */
   public getPassingVehicleSound(px: number, pz: number): { kind: 'motor' | 'car'; proximity: number } | null {
-    let bestDist = Infinity;
-    let bestKind: 'motor' | 'car' | null = null;
-    for (const v of this.trafficVehicles) {
-      if (!v.group.visible || v.currentSpeed < 1.2) continue;
-      const dist = Math.hypot(v.group.position.x - px, v.laneZ - pz);
-      if (dist < 13.5 && dist < bestDist) {
-        bestDist = dist;
-        bestKind = v.kind === 'bike' ? 'motor' : 'car';
-      }
-    }
-    if (!bestKind) return null;
-    return { kind: bestKind, proximity: Math.max(0.25, Math.min(1, 1 - bestDist / 14)) };
+    return getPassingVehicleSound(this.trafficVehicles, px, pz);
   }
 
   /** Returns true if a passing vehicle is too close to safely cross the road at (x, z). */
   public isVehicleNearRoadCrossing(x: number, z: number): boolean {
-    if (z < 7.75 || z > 14.65) return false;
-    for (const v of this.trafficVehicles) {
-      if (!v.group.visible) continue;
-      const vx = v.group.position.x;
-      // Check horizontal proximity (slightly wider ahead of vehicle direction for realistic reaction time)
-      const dx = x - vx;
-      const aheadDist = v.dir === 1 ? dx : -dx;
-      const nearX = aheadDist > -3.4 && aheadDist < 6.2;
-      const nearZ = Math.abs(v.laneZ - z) < 2.25;
-      if (nearX && nearZ) {
-        return true;
-      }
-    }
-    return false;
+    return isVehicleNearRoadCrossing(this.trafficVehicles, x, z);
   }
 
   private removeInteractable(obj: THREE.Object3D) {
@@ -10145,15 +10074,12 @@ export class KosWorld {
               wps.push({ x: 7.25, y: 0.0, z: -2.25 });
               wps.push({ x: 7.25, y: 0.16, z: -3.95 });
               wps.push({ x: 7.25, y: FLOOR2_Y, z: -3.95 });
-              wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+              wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
             } else {
               this.pushKolamSafeWaypoints(wps, pos.x, pos.z, -6.82, 2.05);
-              wps.push({ x: -6.82, y: 0.0, z: 2.05 });
-              wps.push({ x: -6.82, y: 0.24, z: 1.5 });
-              wps.push({ x: -6.82, y: 3.24, z: -1.3 });
-              wps.push({ x: -6.82, y: FLOOR2_Y, z: -2.22 });
+              wps.push(...getStairwayUpWaypoints(FLOOR2_Y));
               if (rv.block === 'B') {
-                wps.push({ x: 7.25, y: FLOOR2_Y, z: -2.22 });
+                wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
               }
             }
             wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });

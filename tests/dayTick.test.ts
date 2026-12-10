@@ -1,22 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { areAllTenantsHappy, isLoanInterestDay, isMonthlyBillDay, nextHappyStreak, settleMonthlyCharges } from '../src/game/dayTick.ts';
-import { computeMonthlyBills } from '../src/economyConfig.ts';
+import { areAllTenantsHappy, isBillingDay, isLoanInterestDay, nextHappyStreak, settleBillingCycle } from '../src/game/dayTick.ts';
+import { computeBillingCycleBills } from '../src/economyConfig.ts';
 
 test('hari tagihan dihitung dari siklus 10 hari, hari pertama tidak dihitung', () => {
-  assert.equal(isMonthlyBillDay(1), false);
-  assert.equal(isMonthlyBillDay(2), false);
-  assert.equal(isMonthlyBillDay(11), true);
-  assert.equal(isMonthlyBillDay(21), true);
-  assert.equal(isMonthlyBillDay(31), true);
-  assert.equal(isMonthlyBillDay(61), true);
-  assert.equal(isMonthlyBillDay(10), false);
-  assert.equal(isMonthlyBillDay(30), false);
-  assert.equal(isMonthlyBillDay(32), false);
+  assert.equal(isBillingDay(1), false);
+  assert.equal(isBillingDay(2), false);
+  assert.equal(isBillingDay(11), true);
+  assert.equal(isBillingDay(21), true);
+  assert.equal(isBillingDay(31), true);
+  assert.equal(isBillingDay(61), true);
+  assert.equal(isBillingDay(10), false);
+  assert.equal(isBillingDay(30), false);
+  assert.equal(isBillingDay(32), false);
 });
 
 test('bukan tanggal 1: tidak ada potongan sama sekali', () => {
-  const res = settleMonthlyCharges({
+  const res = settleBillingCycle({
     day: 5,
     money: 1_000_000,
     occupiedRooms: 3,
@@ -33,8 +33,8 @@ test('bukan tanggal 1: tidak ada potongan sama sekali', () => {
 });
 
 test('tanggal 1 memotong tagihan, gaji staf, lalu bunga pinjaman', () => {
-  const bills = computeMonthlyBills({ day: 31, occupiedRooms: 3, acRooms: 1, fanOrTvRooms: 1 });
-  const res = settleMonthlyCharges({
+  const bills = computeBillingCycleBills({ day: 31, occupiedRooms: 3, acRooms: 1, fanOrTvRooms: 1 });
+  const res = settleBillingCycle({
     day: 31,
     money: 2_000_000,
     occupiedRooms: 3,
@@ -54,8 +54,8 @@ test('tanggal 1 memotong tagihan, gaji staf, lalu bunga pinjaman', () => {
 });
 
 test('saldo kurang untuk gaji: tagihan tetap dipotong & staf mogok', () => {
-  const bills = computeMonthlyBills({ day: 31, occupiedRooms: 3, acRooms: 0, fanOrTvRooms: 0 });
-  const res = settleMonthlyCharges({
+  const bills = computeBillingCycleBills({ day: 31, occupiedRooms: 3, acRooms: 0, fanOrTvRooms: 0 });
+  const res = settleBillingCycle({
     day: 31,
     money: bills.total + 100_000,
     occupiedRooms: 3,
@@ -73,8 +73,8 @@ test('saldo kurang untuk gaji: tagihan tetap dipotong & staf mogok', () => {
 });
 
 test('tunggakan gaji staf menumpuk saat 2 bulan gagal bayar dan lunas penuh saat saldo cukup', () => {
-  const bills = computeMonthlyBills({ day: 61, occupiedRooms: 2, acRooms: 0, fanOrTvRooms: 0 });
-  const month2 = settleMonthlyCharges({
+  const bills = computeBillingCycleBills({ day: 61, occupiedRooms: 2, acRooms: 0, fanOrTvRooms: 0 });
+  const month2 = settleBillingCycle({
     day: 61,
     money: bills.total + 200_000,
     occupiedRooms: 2,
@@ -90,7 +90,7 @@ test('tunggakan gaji staf menumpuk saat 2 bulan gagal bayar dan lunas penuh saat
   assert.equal(month2.totalStaffDue, 900_000);
   assert.equal(month2.unpaidStaffSalary, 900_000);
 
-  const month3 = settleMonthlyCharges({
+  const month3 = settleBillingCycle({
     day: 91,
     money: bills.total + 2_000_000,
     occupiedRooms: 2,
@@ -114,7 +114,7 @@ test('bunga pinjaman hanya ditagih sekali per bulan, bukan tiap siklus 10 hari',
   assert.equal(isLoanInterestDay(31), true);
   assert.equal(isLoanInterestDay(61), true);
 
-  const perCycle = settleMonthlyCharges({
+  const perCycle = settleBillingCycle({
     day: 21,
     money: 5_000_000,
     occupiedRooms: 2,
@@ -127,7 +127,7 @@ test('bunga pinjaman hanya ditagih sekali per bulan, bukan tiap siklus 10 hari',
   assert.equal(perCycle.interest, 0);
   assert.equal(perCycle.loanBalance, 1_000_000);
 
-  const monthly = settleMonthlyCharges({
+  const monthly = settleBillingCycle({
     day: 31,
     money: 5_000_000,
     occupiedRooms: 2,
@@ -142,7 +142,7 @@ test('bunga pinjaman hanya ditagih sekali per bulan, bukan tiap siklus 10 hari',
 });
 
 test('auto-debit pinjaman memotong cicilan minimal sebelum bunga jika saldo cukup, dan memberi tanda gagal jika kurang', () => {
-  const paid = settleMonthlyCharges({
+  const paid = settleBillingCycle({
     day: 31,
     money: 5_000_000,
     occupiedRooms: 2,
@@ -159,7 +159,7 @@ test('auto-debit pinjaman memotong cicilan minimal sebelum bunga jika saldo cuku
   assert.equal(paid.interest, 90_000);
   assert.equal(paid.loanBalance, 990_000);
 
-  const failed = settleMonthlyCharges({
+  const failed = settleBillingCycle({
     day: 31,
     money: 200_000,
     occupiedRooms: 2,
@@ -177,7 +177,7 @@ test('auto-debit pinjaman memotong cicilan minimal sebelum bunga jika saldo cuku
 });
 
 test('pengali tagihan dari preset kesulitan ikut dihitung', () => {
-  const base = settleMonthlyCharges({
+  const base = settleBillingCycle({
     day: 31,
     money: 5_000_000,
     occupiedRooms: 2,
@@ -187,7 +187,7 @@ test('pengali tagihan dari preset kesulitan ikut dihitung', () => {
     loanBalance: 0,
     loanRate: 0,
   });
-  const ketat = settleMonthlyCharges({
+  const ketat = settleBillingCycle({
     day: 31,
     money: 5_000_000,
     occupiedRooms: 2,

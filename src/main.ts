@@ -102,7 +102,7 @@ import {
   staffProductivityRatingBonus,
   staffStrikeChance,
 } from './game/staffSalary';
-import { areAllTenantsHappy, isMonthlyBillDay, nextHappyStreak, settleMonthlyCharges } from './game/dayTick';
+import { areAllTenantsHappy, isBillingDay, nextHappyStreak, settleBillingCycle } from './game/dayTick';
 import {
   DIFFICULTY_ORDER,
   DIFFICULTY_PRESETS,
@@ -123,6 +123,9 @@ import {
   type MotionPreference,
 } from './ui/motionPref';
 import { clearErrorLog, formatErrorReport, loadErrorLog, recordRuntimeError } from './game/errorLog';
+import { installSeededRandomFromQuery } from './game/rng';
+import { isInteractionSkipped } from './game/interactionRules';
+import { computeObjectiveHint } from './game/objectiveHint';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 const APP_VERSION = '0.2.0';
@@ -748,7 +751,7 @@ class JuraganKosGame {
       },
       onClose: () => {
         this.modalOpen = false;
-        if (this.started) this.controls.enabled = true;
+        if (this.started) this.controls.setEnabled(true);
       },
     });
 
@@ -952,10 +955,28 @@ class JuraganKosGame {
       new ResizeObserver(syncViewportSize).observe(canvasHost);
     }
 
-    window.addEventListener('pagehide', () => {
+    window.addEventListener('pagehide', (ev) => {
       this.flushSaveNow();
       this.dialogue.dispose();
-      sfx.dispose();
+      // Saat halaman masuk bfcache (`persisted`) halaman akan dipakai lagi tanpa reload,
+      // jadi AudioContext jangan dibuang — nanti semua suara mati sampai reload manual.
+      if (!ev.persisted) sfx.dispose();
+    });
+    window.addEventListener('pageshow', () => {
+      // Kembali dari bfcache/background: pastikan AudioContext & BGM hidup lagi.
+      sfx.resumeFromBackground();
+    });
+    let lastAssetErrToastAt = 0;
+    window.addEventListener('kos-asset-error', () => {
+      // Model GLB gagal dimuat (biasanya cache/jaringan): beri tahu sekali per 4 detik,
+      // jangan spam toast saat banyak NPC gagal sekaligus.
+      const now = performance.now();
+      if (now - lastAssetErrToastAt < 4000) return;
+      lastAssetErrToastAt = now;
+      this.toast(
+        'Sebagian model 3D gagal dimuat — memakai model cadangan. Cek koneksi lalu muat ulang halaman.',
+        'warn'
+      );
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -1618,7 +1639,7 @@ class JuraganKosGame {
       document.body.classList.remove('on-title-screen');
       this.titleScreenFrozen = false;
       this.started = true;
-      this.controls.enabled = true;
+      this.controls.setEnabled(true);
       this.elStartOverlay.classList.add('hidden');
       this.controls.showTouchControlsIfMobile();
       sfx.startBgm();
@@ -1956,12 +1977,6 @@ class JuraganKosGame {
       this.toast(mode === 'isometric' ? 'Kamera: Diorama Isometrik' : 'Kamera: Third-Person Dekat');
     });
 
-    document.getElementById('btn-shop')?.addEventListener('click', () => {
-      if (this.pakRtIntroLocked) return;
-      sfx.playClick();
-      this.openPhone('shop');
-    });
-
     document.getElementById('btn-rooms')!.addEventListener('click', () => {
       if (this.pakRtIntroLocked) return;
       sfx.playClick();
@@ -2243,7 +2258,7 @@ class JuraganKosGame {
     this.dialogue.close(true);
     this.elModalBackdrop.classList.add('hidden');
     this.modalOpen = true;
-    this.controls.enabled = false;
+    this.controls.setEnabled(false);
     this.controls.releasePointerLock();
     this.phone.open(this.state, tab);
   }
@@ -2655,7 +2670,7 @@ class JuraganKosGame {
   private openRpgDialogue(cfg: Parameters<NpcDialogueUI['open']>[0]) {
     this.elModalBackdrop.classList.add('hidden');
     this.modalOpen = true;
-    this.controls.enabled = false;
+    this.controls.setEnabled(false);
     this.controls.releasePointerLock();
     // Ensure every speaker's 3D dialogue portrait uses the EXACT same GLB model as in-world!
     const spName = (cfg.speakerName || '').toLowerCase();
@@ -2737,7 +2752,7 @@ class JuraganKosGame {
         this.modalOpen = false;
         this.world.setTalkingStreetNpc(null);
         this.world.setTalkingTenantRoom(null);
-        if (this.started) this.controls.enabled = true;
+        if (this.started) this.controls.setEnabled(true);
         cfg.onClose?.();
       },
     });
@@ -2885,7 +2900,7 @@ class JuraganKosGame {
       this.lastFocusedBeforeModal = document.activeElement;
     }
     this.modalOpen = true;
-    this.controls.enabled = false;
+    this.controls.setEnabled(false);
     this.controls.releasePointerLock();
     this.elModalTitle.textContent = title;
     this.elModalBody.innerHTML = html;
@@ -2909,7 +2924,7 @@ class JuraganKosGame {
     }
     this.lastFocusedBeforeModal = null;
     if (this.started) {
-      this.controls.enabled = true;
+      this.controls.setEnabled(true);
     }
   }
 
@@ -3149,7 +3164,7 @@ class JuraganKosGame {
       case 'future_lot_sale': {
         sfx.playClick();
         this.modalOpen = true;
-        this.controls.enabled = false;
+        this.controls.setEnabled(false);
         this.dialogue.open({
           speakerName: 'Papan Tanah Dijual — Lahan Ekspansi',
           speakerRole: 'Segera Hadir',
@@ -3161,13 +3176,13 @@ class JuraganKosGame {
               onSelect: () => {
                 this.dialogue.close();
                 this.modalOpen = false;
-                this.controls.enabled = true;
+                this.controls.setEnabled(true);
               },
             },
           ],
           onClose: () => {
             this.modalOpen = false;
-            this.controls.enabled = true;
+            this.controls.setEnabled(true);
           },
         });
         break;
@@ -3183,7 +3198,7 @@ class JuraganKosGame {
         if (!blockBUnlocked) {
           sfx.playClick();
           this.modalOpen = true;
-          this.controls.enabled = false;
+          this.controls.setEnabled(false);
           const lt2Status = this.state.upgrades.lantai_2 ? '✓ Sudah dibangun' : '✗ Belum dibangun (HP → Toko Online → Renovasi → Ekspansi)';
           const roomTarget = this.state.upgrades.lantai_2 ? blockARooms.length : 6;
           const roomStatus = `${blockAOccupied}/${roomTarget} kamar terisi`;
@@ -3202,13 +3217,13 @@ class JuraganKosGame {
                 onSelect: () => {
                   this.dialogue.close();
                   this.modalOpen = false;
-                  this.controls.enabled = true;
+                  this.controls.setEnabled(true);
                 },
               },
             ],
             onClose: () => {
               this.modalOpen = false;
-              this.controls.enabled = true;
+              this.controls.setEnabled(true);
             },
           });
           break;
@@ -3218,7 +3233,7 @@ class JuraganKosGame {
         const canAfford = this.state.money >= upg.price;
         sfx.playClick();
         this.modalOpen = true;
-        this.controls.enabled = false;
+        this.controls.setEnabled(false);
         this.dialogue.open({
           speakerName: 'Papan Tanah Dijual — Lahan Sebelah',
           speakerRole: 'Ekspansi Kos Blok B',
@@ -3237,7 +3252,7 @@ class JuraganKosGame {
                     onSelect: () => {
                       this.dialogue.close();
                       this.modalOpen = false;
-                      this.controls.enabled = true;
+                      this.controls.setEnabled(true);
                       if (this.state.upgrades.lahan_baru || this.state.money < upg.price) return;
                       this.state.money -= upg.price;
                       this.state.upgrades.lahan_baru = true;
@@ -3263,7 +3278,7 @@ class JuraganKosGame {
                     onSelect: () => {
                       this.dialogue.close();
                       this.modalOpen = false;
-                      this.controls.enabled = true;
+                      this.controls.setEnabled(true);
                       this.openPhone('bank');
                     },
                   },
@@ -3274,13 +3289,13 @@ class JuraganKosGame {
               onSelect: () => {
                 this.dialogue.close();
                 this.modalOpen = false;
-                this.controls.enabled = true;
+                this.controls.setEnabled(true);
               },
             },
           ],
           onClose: () => {
             this.modalOpen = false;
-            this.controls.enabled = true;
+            this.controls.setEnabled(true);
           },
         });
         break;
@@ -5762,7 +5777,7 @@ class JuraganKosGame {
     document.getElementById('btn-edit-char')?.addEventListener('click', () => {
       sfx.playClick();
       this.closeModal();
-      this.controls.enabled = false;
+      this.controls.setEnabled(false);
       this.creator.open(
         this.state.player,
         true,
@@ -5774,12 +5789,12 @@ class JuraganKosGame {
           const h1 = document.querySelector('#start-overlay h1');
           if (h1) h1.textContent = kosName;
           this.save();
-          this.controls.enabled = true;
+          this.controls.setEnabled(true);
           this.toast(`Karakter ${appearance.name} & nama "${kosName}" berhasil disimpan!`);
         },
         this.state.kosName,
         () => {
-          this.controls.enabled = true;
+          this.controls.setEnabled(true);
         }
       );
     });
@@ -8943,7 +8958,7 @@ class JuraganKosGame {
     // Tagihan & gaji rutin tiap siklus 10 hari (hari ke-11, 21, 31, dst; Mode Tes dilewati)!
     let monthlyBillTotal = 0;
     let monthlyBillSummaryHtml = '';
-    if (isMonthlyBillDay(this.state.day) && !this.state.testMode) {
+    if (isBillingDay(this.state.day) && !this.state.testMode) {
       const occRooms = this.state.rooms.filter((r) => r.tenant);
       const acCount = occRooms.filter((r) => r.furniture.ac).length;
       const fanTvCount = occRooms.filter((r) => r.furniture.kipas || r.block === 'B').length;
@@ -8954,7 +8969,7 @@ class JuraganKosGame {
           : 0);
       // Tagihan, gaji staf (+ tunggakan), lalu bunga pinjaman dihitung satu pintu di dayTick.
       const unpaidCarry = risk.unpaidStaffSalary ?? 0;
-      const settle = settleMonthlyCharges({
+      const settle = settleBillingCycle({
         day: this.state.day,
         money: this.state.money,
         occupiedRooms: occRooms.length,
@@ -10007,91 +10022,16 @@ class JuraganKosGame {
             : 'Panduan 3/3 · '
         : '';
 
-    const heldOjol =
-      this.state.ojolOrder?.active && this.state.ojolOrder.pickedUp && !this.state.ojolOrder.placedAtDoor
-        ? this.state.ojolOrder
-        : null;
-    const heldKresek =
-      this.state.buDewiOrder && this.state.buDewiOrder.pickedUp && !this.state.buDewiOrder.placedAtDoor
-        ? this.state.buDewiOrder
-        : null;
-    const waPendingOjol =
-      this.state.ojolOrder?.active && this.state.ojolOrder.placedAtDoor && !this.state.ojolOrder.notifiedViaWa
-        ? this.state.ojolOrder
-        : null;
-    const waPendingKresek =
-      this.state.buDewiOrder && this.state.buDewiOrder.pickedUp && this.state.buDewiOrder.placedAtDoor && !this.state.buDewiOrder.notifiedViaWa
-        ? this.state.buDewiOrder
-        : null;
-
-    let nextObjText = 'Semua Bab Cerita tamat! Kamu adalah Juragan Sultan Kos Berkah!';
-    if (heldOjol) {
-      const rId = this.state.rooms[heldOjol.roomIndex]?.id ?? '';
-      nextObjText = `📦 Bawa Paket (${heldOjol.itemLabel}) → Antar ke Kamar ${rId} (${heldOjol.tenantName})!`;
-    } else if (heldKresek) {
-      const rId = this.state.rooms[heldKresek.roomIndex]?.id ?? '';
-      nextObjText = `🛍️ Bawa Kresek (${heldKresek.itemLabel}) → Antar ke Kamar ${rId} (${heldKresek.tenantName})!`;
-    } else if (waPendingOjol) {
-      const rId = this.state.rooms[waPendingOjol.roomIndex]?.id ?? '';
-      nextObjText = `📱 Paket ditaruh di depan Kamar ${rId} → Buka HP (WA) kabari ${waPendingOjol.tenantName}!`;
-    } else if (waPendingKresek) {
-      const rId = this.state.rooms[waPendingKresek.roomIndex]?.id ?? '';
-      nextObjText = `📱 Kresek ditaruh di depan Kamar ${rId} → Buka HP (WA) kabari ${waPendingKresek.tenantName}!`;
-    } else if (chapReady && activeChap) {
-      nextObjText = `Selesai! Ketuk kotak ini untuk KLAIM ${activeChap.title} (+${formatRupiah(activeChap.rewardMoney)})`;
-    } else if (this.state.nightGuest.active) {
-      nextObjText = 'Ada tamu lewat jam malam di teras! Segera tegur & usir.';
-    } else if (this.state.wifiBroken) {
-      nextObjText = 'Router WiFi di dinding teras merah! Dekati lalu restart.';
-    } else if (dueTenant) {
-      nextObjText = `Tagih uang sewa ke ${dueTenant.tenant!.name} di Kamar ${dueTenant.id}!`;
-    } else if (this.state.prospectiveTenant && this.state.rooms.some((r) => !r.tenant && roomHasBed(r))) {
-      nextObjText = `${day1Prefix}Temui calon anak kos (${this.state.prospectiveTenant.name}) di gerbang depan.`;
-    } else if (
-      !this.state.rooms.some((r) => !r.tenant && roomHasBed(r)) &&
-      this.state.rooms.some((r) => !r.tenant && !roomHasBed(r)) &&
-      (this.state.prospectiveTenant || (activeChap && activeChap.id <= 2))
-    ) {
-      const needBedRoom = this.state.rooms.find((r) => !r.tenant && !roomHasBed(r));
-      nextObjText = `🛏️ Buka HP → Toko Online → Furnitur, pilih Kamar ${needBedRoom?.id ?? 101} & beli Kasur dulu biar calon penyewa bisa masuk!`;
-    } else if (activeTrash > 0) {
-      const yardCount = this.state.trashSpots.filter((t) => t.active && t.roomIndex === null).length;
-      const roomNums = this.state.trashSpots
-        .filter((t) => t.active && t.roomIndex !== null)
-        .map((t) => this.state.rooms[t.roomIndex!]?.id)
-        .filter(Boolean);
-      const locParts: string[] = [];
-      if (yardCount > 0) locParts.push(`${yardCount} di halaman/teras`);
-      if (roomNums.length > 0) locParts.push(`depan Kamar ${roomNums.join(', ')}`);
-      nextObjText = `${day1Prefix}Bersihkan ${activeTrash} tumpukan sampah (${locParts.join(' & ')}).`;
-    } else if (brokenLamp) {
-      nextObjText = `${day1Prefix}Perbaiki lampu rusak di Kamar ${brokenLamp.id} (masuk kamar lalu ketuk saklar lampu).`;
-    } else if (
-      activeChap?.id === 1 &&
-      this.state.rooms.some((r) => r.tenant !== null) &&
-      !activeChap.missions.find((m) => m.id === 'l1_upgrade')?.isDone(this.state)
-    ) {
-      nextObjText =
-        'Panduan Toko Online: ketuk tombol HP → Toko Online, pilih kamar (mis. K.102), lalu beli & pasang Kasur/furnitur!';
-    } else if (
-      activeChap?.id === 2 &&
-      (ensureStoryProgress(this.state).waOpenedCount ?? 0) < 1
-    ) {
-      nextObjText =
-        'Panduan Chat WA: ketuk tombol HP → WhatsApp untuk cek pesan, keluhan, & info paket anak kos!';
-    } else if (
-      activeChap?.id === 2 &&
-      (ensureStoryProgress(this.state).dailyActivityCount ?? 0) < 1
-    ) {
-      nextObjText =
-        'Panduan Aktivitas Harian: sapu halaman dekat pilar teras kiri atau traktir kopi saat ngobrol anak kos (+Rating & Kepuasan)!';
-    } else if (this.state.timeOfDay >= 21.5) {
-      nextObjText = 'Sudah malam — ketuk tombol Tidur di kanan bawah untuk istirahat, ganti hari, & pulihkan Energi 100%!';
-    } else if (activeChap) {
-      nextObjText = `${activeChap.title}: ${activeChap.objectiveLabel} (ketuk kotak ini)`;
-    } else if (readyArcRoom?.tenant) {
-      nextObjText = `★! ${readyArcRoom.tenant.name} (Kamar ${readyArcRoom.id}) mau bicara soal ceritanya — dekati & ajak ngobrol!`;
-    }
+    const nextObjText = computeObjectiveHint({
+      state: this.state,
+      activeChap,
+      chapReady,
+      dueTenant,
+      brokenLamp,
+      readyArcRoom,
+      day1Prefix,
+      activeTrash,
+    });
     if (nextObjText !== this.hudCache.obj) {
       this.hudCache.obj = nextObjText;
       this.elObj.textContent = nextObjText;
@@ -10168,7 +10108,7 @@ class JuraganKosGame {
     // Juragan starts outside on the front sidewalk and walks into the kos yard while Pak RT approaches!
     this.pakRtIntroLocked = true;
     document.body.classList.add('cutscene-locked');
-    this.controls.enabled = false;
+    this.controls.setEnabled(false);
     this.controls.playerPos.set(0.0, 0.02, 7.05);
     this.controls.charFacingYaw = Math.PI;
     this.world.setPlayerWalking(true);
@@ -10265,7 +10205,7 @@ class JuraganKosGame {
           onSelect: () => {
             sfx.playClick();
             this.closeModal();
-            this.controls.enabled = false;
+            this.controls.setEnabled(false);
             this.world.playPlayerGesture('wave', 1.2);
             this.toast('Pak RT Hendra berpamitan & berjalan keluar gerbang...');
             this.world.sendPakRtAway(() => {
@@ -10453,7 +10393,7 @@ class JuraganKosGame {
             this.pakRtIntroLocked = false;
             document.body.classList.remove('cutscene-locked');
             this.closeModal();
-            this.controls.enabled = true;
+            this.controls.setEnabled(true);
             this.world.playPlayerGesture('celebrate', 1.0);
             this.toast(`Bab 1 dimulai! Sapu halaman & ganti bohlam Kamar 103 dulu ya!`);
             this.startHudOnboardingTour();
@@ -10486,12 +10426,12 @@ class JuraganKosGame {
     const backdrop = document.createElement('div');
     backdrop.id = 'hud-tour-backdrop';
     document.body.appendChild(backdrop);
-    this.controls.enabled = false;
+    this.controls.setEnabled(false);
 
     const finish = () => {
       clearHighlight();
       backdrop.remove();
-      this.controls.enabled = true;
+      this.controls.setEnabled(true);
       try {
         localStorage.setItem('juragan_kos_hud_tour_v2', '1');
       } catch {
@@ -10528,7 +10468,7 @@ class JuraganKosGame {
 
   private openPauseMenu() {
     this.modalOpen = true;
-    this.controls.enabled = false;
+    this.controls.setEnabled(false);
     const info = pauseMenuText({
       day: this.state.day,
       level: getCurrentPlayerLevel(this.state),
@@ -10553,7 +10493,7 @@ class JuraganKosGame {
   private closePauseMenu() {
     this.elPauseOverlay.classList.add('hidden');
     this.modalOpen = false;
-    this.controls.enabled = true;
+    this.controls.setEnabled(true);
     sfx.setGamePaused(false);
     sfx.setDucking(false);
   }
@@ -10563,7 +10503,7 @@ class JuraganKosGame {
     this.titleScreenFrozen = false;
     this.titleBootFramesLeft = 1;
     this.modalOpen = false;
-    this.controls.enabled = false;
+    this.controls.setEnabled(false);
     sfx.setGamePaused(false);
     sfx.setDucking(true);
     this.hasExistingSave = true;
@@ -11333,60 +11273,14 @@ class JuraganKosGame {
   }
 
   private isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean {
-    if (info.kind === 'furniture_slot') return true; // Pasang furnitur lewat HP Toko Online saja (berlaku semua blok)
-    if (info.kind === 'elevator') {
-      if (!this.state.upgrades.lantai_2 || !this.state.upgrades.lahan_baru) return true;
-      const onFloor2 = this.controls.playerPos.y > 1.8;
-      if (info.id === 'elevator_f1' && onFloor2) return true;
-      if (info.id === 'elevator_f2' && !onFloor2) return true;
-    }
-    const bannerUnlocked = this.state.tenantsServed > 0 || this.state.rooms.some((r) => r.tenant !== null);
-    if (info.kind === 'banner_kos' && (!bannerUnlocked || this.state.bannerInstalled || !this.state.rooms.some((r) => !r.tenant))) return true;
-    if (info.kind === 'garden_bench') {
-      const p = this.controls.playerPos;
-      const rightYardMaxX = this.state.upgrades.lahan_baru ? 20.6 : 7.45;
-      if (p.z > 5.55 || p.x < -7.55 || p.x > rightYardMaxX) return true;
-    }
-    if (info.kind === 'adjacent_lot_sale' && Boolean(this.state.upgrades.lahan_baru)) return true;
-    if (info.kind === 'placed_plant' && this.carriedPlantKind) return true;
-    // When Juragan is inside a room (behind the front wall z < -3.75), never let exterior objects
-    // (sapu halaman, bangku, galon, warga luar, dll.) steal focus through the wall instead of the room door!
-    if (
-      info.kind !== 'door' &&
-      this.controls.playerPos.z < -3.75 &&
-      worldPos &&
-      worldPos.z > -3.25
-    ) {
-      return true;
-    }
-    if (info.kind === 'wifi') {
-      // Router is mounted on the exterior veranda wall — never trigger from inside a room behind it
-      const wallZ = worldPos ? worldPos.z - 0.12 : -3.55;
-      if (this.controls.playerPos.z < wallZ) return true;
-    }
-    if (info.kind === 'lamp') {
-      // Saklar lampu ada di dinding DALAM kamar — hanya muncul saat Juragan benar-benar di dalam kamar.
-      if (this.controls.playerPos.z > -3.72) return true;
-      const rm = info.roomIndex !== undefined ? this.state.rooms[info.roomIndex] : undefined;
-      const isBroken = Boolean(rm?.lampBroken);
-      if (worldPos) {
-        const dx = worldPos.x - this.controls.playerPos.x;
-        if (Math.abs(dx) > 1.85) return true;
-        const maxLampDist = isBroken ? 2.2 : 1.65;
-        if (Math.hypot(dx, worldPos.z - this.controls.playerPos.z) > maxLampDist) return true;
-      }
-    }
-    if (info.kind === 'street_npc') {
-      // Jangan ajak ngobrol warga trotoar saat Juragan sedang duduk di bangku, terlalu jauh, atau terhalang pagar depan!
-      if (this.controls.isSitting) return true;
-      if (dist !== undefined && dist > 2.3) return true;
-      if (worldPos && this.controls.playerPos.z < 5.95 && worldPos.z > 6.35) return true;
-    }
-    if (info.kind === 'ojol_courier' && !this.world.isOjolReadyForPickup()) {
-      // Jangan tampilkan "Terima paket" saat ojol masih melaju / turun / buka bagasi
-      return true;
-    }
-    return false;
+    return isInteractionSkipped(info, this.state, {
+      player: this.controls.playerPos,
+      isSitting: this.controls.isSitting,
+      worldPos,
+      dist,
+      carryingPlant: Boolean(this.carriedPlantKind),
+      ojolReadyForPickup: this.world.isOjolReadyForPickup(),
+    });
   }
 
   private animate = (now = performance.now()) => {
@@ -11959,6 +11853,8 @@ class JuraganKosGame {
 
 requestAnimationFrame(() => {
   requestAnimationFrame(() => {
+    // `?seed=123` membuat urutan acak bisa diulang untuk reproduksi bug; tanpa seed tidak berubah apa pun.
+    installSeededRandomFromQuery(window.location.search);
     new JuraganKosGame();
   });
 });

@@ -1,0 +1,88 @@
+// Aturan "objek ini boleh dipakai atau tidak" — dulu di dalam main.ts (tidak bisa dites).
+// Murni: semua masukan datang dari parameter, tanpa DOM/THREE.
+
+import type { GameState, InteractableInfo } from '../types';
+
+export interface InteractionProbe {
+  player: { x: number; y: number; z: number };
+  isSitting: boolean;
+  /** Posisi dunia objek hasil raycast (bisa tidak ada untuk interaksi lewat daftar). */
+  worldPos?: { x: number; y: number; z: number };
+  /** Jarak pemain→objek kalau pemanggil sudah menghitungnya. */
+  dist?: number;
+  /** Juragan sedang membawa pohon (stok tanaman). */
+  carryingPlant: boolean;
+  /** Ojol sudah berhenti & buka bagasi, siap menerima paket. */
+  ojolReadyForPickup: boolean;
+}
+
+/**
+ * True kalau objek ini harus DIABAIKAN: disembunyikan dari prompt & tidak bisa dipakai,
+ * karena kondisi pemain/objek belum memenuhi.
+ */
+export function isInteractionSkipped(
+  info: InteractableInfo,
+  state: Pick<GameState, 'rooms' | 'upgrades' | 'tenantsServed' | 'bannerInstalled'>,
+  probe: InteractionProbe
+): boolean {
+  const p = probe.player;
+  // Pasang furnitur lewat HP Toko Online saja (berlaku semua blok)
+  if (info.kind === 'furniture_slot') return true;
+
+  if (info.kind === 'elevator') {
+    if (!state.upgrades.lantai_2 || !state.upgrades.lahan_baru) return true;
+    const onFloor2 = p.y > 1.8;
+    if (info.id === 'elevator_f1' && onFloor2) return true;
+    if (info.id === 'elevator_f2' && !onFloor2) return true;
+  }
+
+  const anyTenant = state.rooms.some((r) => r.tenant !== null);
+  const hasEmptyRoom = state.rooms.some((r) => !r.tenant);
+  const bannerUnlocked = state.tenantsServed > 0 || anyTenant;
+  if (info.kind === 'banner_kos' && (!bannerUnlocked || state.bannerInstalled || !hasEmptyRoom)) return true;
+
+  if (info.kind === 'garden_bench') {
+    const rightYardMaxX = state.upgrades.lahan_baru ? 20.6 : 7.45;
+    if (p.z > 5.55 || p.x < -7.55 || p.x > rightYardMaxX) return true;
+  }
+
+  if (info.kind === 'adjacent_lot_sale' && Boolean(state.upgrades.lahan_baru)) return true;
+  if (info.kind === 'placed_plant' && probe.carryingPlant) return true;
+
+  // Saat Juragan di dalam kamar (di balik dinding depan z < -3.75), objek luar (sapu halaman,
+  // bangku, galon, warga luar, dll.) tidak boleh mencuri fokus lewat dinding.
+  if (info.kind !== 'door' && p.z < -3.75 && probe.worldPos && probe.worldPos.z > -3.25) {
+    return true;
+  }
+
+  if (info.kind === 'wifi') {
+    // Router di dinding teras — jangan terpicu dari dalam kamar di baliknya.
+    const wallZ = probe.worldPos ? probe.worldPos.z - 0.12 : -3.55;
+    if (p.z < wallZ) return true;
+  }
+
+  if (info.kind === 'lamp') {
+    // Saklar lampu ada di dinding DALAM kamar — hanya muncul saat Juragan benar-benar di dalam.
+    if (p.z > -3.72) return true;
+    const room = info.roomIndex !== undefined ? state.rooms[info.roomIndex] : undefined;
+    const isBroken = Boolean(room?.lampBroken);
+    if (probe.worldPos) {
+      const dx = probe.worldPos.x - p.x;
+      if (Math.abs(dx) > 1.85) return true;
+      const maxLampDist = isBroken ? 2.2 : 1.65;
+      if (Math.hypot(dx, probe.worldPos.z - p.z) > maxLampDist) return true;
+    }
+  }
+
+  if (info.kind === 'street_npc') {
+    // Jangan ajak ngobrol warga trotoar saat duduk di bangku, terlalu jauh, atau terhalang pagar depan.
+    if (probe.isSitting) return true;
+    if (probe.dist !== undefined && probe.dist > 2.3) return true;
+    if (probe.worldPos && p.z < 5.95 && probe.worldPos.z > 6.35) return true;
+  }
+
+  // Jangan tampilkan "Terima paket" saat ojol masih melaju / turun / buka bagasi.
+  if (info.kind === 'ojol_courier' && !probe.ojolReadyForPickup) return true;
+
+  return false;
+}

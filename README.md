@@ -68,7 +68,7 @@ Butuh Node 22.18+ (Vite 8, TypeScript 5.9, dan `node --experimental-strip-types`
 - Publikasi otomatis ke GitHub Pages lewat `.github/workflows/deploy-pages.yml` setiap push ke `main`; pull request hanya menjalankan build check.
 - Di HP: buka situs → Bagikan (iOS) / menu (Android) → "Tambahkan ke Layar Utama".
 - Service worker menyimpan aset untuk offline. Saat ada versi baru, muncul tombol **"Versi baru tersedia"** — tap untuk memuat ulang.
-- Cache di `public/sw.js` dipisah otomatis saat build menjadi `APP_CACHE` (bundle JS/CSS per versi) dan `MODELS_CACHE` (model 3D `.glb` persisten agar update kode tidak mengunduh ulang aset 3D).
+- Cache di `public/sw.js` dipisah otomatis saat build menjadi `APP_CACHE` (bundle JS/CSS per versi), `MODELS_CACHE` (model 3D `.glb` persisten) dan `STATIC_CACHE` (tekstur & potret) supaya update kode tidak mengunduh ulang aset 3D.
 
 ## Simpan & backup
 
@@ -82,8 +82,9 @@ Butuh Node 22.18+ (Vite 8, TypeScript 5.9, dan `node --experimental-strip-types`
 
 Dua lapis, tanpa dependency test pihak ketiga:
 
-- **Unit test** — `npm test` menjalankan `node --experimental-strip-types --test tests/*.test.ts`. Ada 42 file di `tests/` untuk logika murni: ekonomi & sewa, simulasi balance 300 hari, tagihan/gaji/tunggakan tiap 10 hari & bunga pinjaman bulanan (`dayTick`), preset kesulitan, save & migrasi versi (`saveMigration`/state/code/backup/slot/checkpoint), sesi 40 hari dengan save/load berulang (`sessionSave`), wiring tombol `data-*` (`uiWiring`), log error lokal, preferensi animasi UI (`motionPref`), gaji & moral staf, kecepatan & skala teks, pencahayaan siang-malam (`lighting`), keluhan, furnitur, aturan penghuni, pemilihan model & warga trotoar (`streetWalkers`), pesanan Warung, konten bantuan/pengaturan, HUD tour, pause menu, modal bangkrut, util HTML/Kos, dan progresi/cerita. Ini yang dijalankan CI di setiap push dan pull request.
+- **Unit test** — `npm test` menjalankan `node --experimental-strip-types --test tests/*.test.ts`. Ada 50 file di `tests/` untuk logika murni: ekonomi & sewa, simulasi balance 365 hari, tagihan/gaji/tunggakan tiap 10 hari & bunga pinjaman bulanan (`dayTick`), preset kesulitan, save & migrasi versi (`saveMigration`/state/code/backup/slot/checkpoint), sesi 40 hari dengan save/load berulang (`sessionSave`), wiring tombol `data-*` (`uiWiring`), waypoint tangga & skybridge penghuni (`tenantWaypoints`), batas area jalan (`walkArea`), aturan objek bisa dipakai (`interactionRules`), teks petunjuk objektif HUD (`objectiveHint`), cek logika inti yang sama dengan `?selftest=1` (`selfChecks`), RNG ber-seed (`rng`), log error lokal, preferensi animasi UI (`motionPref`), gaji & moral staf, kecepatan & skala teks, pencahayaan siang-malam (`lighting`), keluhan, furnitur, aturan penghuni, pemilihan model & warga trotoar (`streetWalkers`), pesanan Warung, konten bantuan/pengaturan, HUD tour, pause menu, modal bangkrut, util HTML/Kos, dan progresi/cerita. Ini yang dijalankan CI di setiap push dan pull request.
 - **Self-test di browser** — buka `https://<alamat-game>/?selftest=1` untuk cek cerita, misi, ending, alumni, tier rating, dan angka ekonomi pada build yang sedang jalan. Hasil muncul di toast, modal, dan `console.table`.
+- **Reproduksi bug** — tambahkan `?seed=123` (mis. `?seed=123&selftest=1`) untuk mengulang urutan acak yang sama persis; tanpa `seed`, permainan tetap acak seperti biasa.
 
 CI (`.github/workflows/deploy-pages.yml`) menjalankan `npm ci` → `npm test` → `npm run build`; job deploy hanya jalan di `main`.
 
@@ -93,18 +94,21 @@ CI (`.github/workflows/deploy-pages.yml`) menjalankan `npm ci` → `npm test` �
 index.html             # shell HUD, overlay, boot loader
 public/                # aset 3D, ikon PWA, service worker
 src/main.ts            # game loop, interaksi, HUD, orkestrasi
-src/game/              # logika murni: ekonomi, sewa, save/saveMigration/errorLog, furnitur, keluhan, aturan & jadwal penghuni (tenantSchedule), gaji staf, tagihan harian (dayTick), kesulitan
+src/game/              # logika murni: ekonomi, sewa, save/saveMigration/errorLog, furnitur, keluhan, aturan & jadwal penghuni (tenantSchedule), gaji staf, tagihan harian (dayTick), kesulitan, aturan objek bisa dipakai (interactionRules), teks petunjuk objektif (objectiveHint), RNG ber-seed (rng)
 src/world/KosWorld.ts  # diorama 3D, NPC, cuaca, properti
-src/world/             # modul murni 3D: lighting, occlusion, disposeObject, tenantModels, tenantRoam, streetWalkers, kosUtils
+src/world/             # modul murni 3D: lighting, occlusion, disposeObject, tenantModels, tenantRoam, tenantWaypoints, streetWalkers, kosUtils, walkArea
 src/story.ts           # bab cerita, misi, side-story, dilemma, ending
 src/economyConfig.ts   # semua angka balancing
 src/ui/                # HP Juragan, dialog RPG, pembuat karakter, konten menu
 src/audio.ts           # suara prosedural (Web Audio)
-src/selftest.ts        # cek logika inti (?selftest=1)
+src/selftest.ts        # tampilan hasil cek logika inti (?selftest=1) — cek-nya di src/game/selfChecks.ts
 tests/                 # unit test node:test (npm test)
 CREDITS.md             # sumber & lisensi aset 3D
+docs/REVIEW.md         # catatan review kode: status temuan, prioritas, saran refactor
 LICENSE                # lisensi kode (MIT)
 ```
+
+Catatan review kode terbaru (status temuan, prioritas, dan saran refactor) ada di [docs/REVIEW.md](docs/REVIEW.md).
 
 ## Lisensi
 

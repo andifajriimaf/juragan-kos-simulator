@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BILLING_CYCLE_DAYS, computeDeposit, ECONOMY_CONFIG } from '../src/economyConfig.ts';
-import { isMonthlyBillDay, settleMonthlyCharges } from '../src/game/dayTick.ts';
+import { isBillingDay, settleBillingCycle } from '../src/game/dayTick.ts';
 import { DIFFICULTY_PRESETS, scaleLateChance, type DifficultyId } from '../src/game/difficulty.ts';
 import { computeEffectiveRoomRent } from '../src/game/roomRent.ts';
 
@@ -17,8 +17,8 @@ interface SimSummary {
 }
 
 /**
- * Simulasi deterministik 365 hari memakai fungsi produksi asli (`isMonthlyBillDay`,
- * `settleMonthlyCharges`, siklus `BILLING_CYCLE_DAYS = 10` hari, deposit, skala telat bayar,
+ * Simulasi deterministik 365 hari memakai fungsi produksi asli (`isBillingDay`,
+ * `settleBillingCycle`, siklus `BILLING_CYCLE_DAYS = 10` hari, deposit, skala telat bayar,
  * dan PBB tahunan pada `day % 360 === 1`):
  * - Hari 1–30: 3 kamar standar (Rp 650rb/siklus) tanpa staf.
  * - Hari 31–100: ekspansi ke 6 kamar (3 AC) + Kang Ujang + usaha laundry ringan.
@@ -65,7 +65,7 @@ function simulate365Days(difficulty: DifficultyId): SimSummary {
     }
 
     // Siklus sewa & tagihan periodik produksi (tiap BILLING_CYCLE_DAYS = 10 hari: Hari 11, 21, 31, ...)
-    if (isMonthlyBillDay(day)) {
+    if (isBillingDay(day)) {
       const lateChance = scaleLateChance(0.14, preset);
       const collectionRate = Math.max(0.7, 1 - lateChance * 0.5);
       const cycleRent = Math.round(rooms * rentPerRoom * collectionRate);
@@ -76,7 +76,7 @@ function simulate365Days(difficulty: DifficultyId): SimSummary {
         (day > 30 ? staff.kangUjangMonthlySalary : 0) +
         (day > 100 ? staff.mbakRiniMonthlySalary : 0);
 
-      const settlement = settleMonthlyCharges({
+      const settlement = settleBillingCycle({
         day,
         money,
         occupiedRooms: rooms,
