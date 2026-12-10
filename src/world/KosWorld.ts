@@ -31,6 +31,7 @@ import {
 } from './signTextures';
 import { buildPetCatMesh, buildPetDogMesh } from './petMeshes';
 import { createFurnitureSlotBox, createKresekBag as createKresekBagImpl, createUmbrellaMesh } from './propMeshes';
+import { CloudSystem } from './clouds';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -462,9 +463,7 @@ export class KosWorld {
   private animFrameCounter = 0;
   private dynamicColliderPool: AABB[] = [];
   private lastWalkerRotateAt = 0;
-  private cloudInstanced: THREE.InstancedMesh | null = null;
-  private cloudData: { x: number; y: number; z: number; scale: number; puffs: [number, number, number, number][] }[] = [];
-  private cloudTmpObj = new THREE.Object3D();
+  private clouds = new CloudSystem();
   private rainMaxVerts = 0;
   private rooms: RoomVisuals[] = [];
 
@@ -4720,37 +4719,7 @@ export class KosWorld {
   }
 
   private buildClouds() {
-    // Place clouds high & far in the background sky using a single InstancedMesh (32 spheres -> 1 draw call!)
-    const cloudMat = new THREE.MeshStandardMaterial({
-      color: 0xfffaf3,
-      roughness: 1,
-      metalness: 0,
-      flatShading: false,
-    });
-    const puffs: [number, number, number, number][] = [
-      [0, 0, 0, 1.25],
-      [-1.0, -0.15, 0.1, 0.95],
-      [1.05, -0.1, -0.1, 0.98],
-      [0.35, 0.45, 0.15, 0.85],
-    ];
-    const cloudCount = 8;
-    const totalInstances = cloudCount * puffs.length;
-    const sphereGeo = new THREE.SphereGeometry(1, 12, 10);
-    const inst = new THREE.InstancedMesh(sphereGeo, cloudMat, totalInstances);
-    inst.frustumCulled = false;
-    this.cloudData = [];
-    for (let i = 0; i < cloudCount; i++) {
-      this.cloudData.push({
-        x: -48 + i * 15,
-        y: 34 + (i % 3) * 3.8,
-        z: -50 - (i % 3) * 14,
-        scale: 2.15,
-        puffs,
-      });
-    }
-    this.cloudInstanced = inst;
-    this.updateCloudMatrices();
-    this.scene.add(inst);
+    this.clouds.build(this.scene);
 
     // Iconic Indonesian roadside PLN concrete utility poles & sagging power lines (Warung Life Simulator vibe!)
     const poleMat = this.mat(0x9ca3af, 0.88);
@@ -11430,10 +11399,7 @@ export class KosWorld {
       this.wifiAlertSprite.position.y = 0.65 + pulse * 0.12;
     }
 
-    for (const c of this.cloudData) {
-      c.x += dt * 0.4;
-      if (c.x > 36) c.x = -36;
-    }
+    this.clouds.drift(dt);
     if (this.animFrameParity === 0) {
       this.updateCloudMatrices();
     }
@@ -11448,17 +11414,7 @@ export class KosWorld {
   }
 
   private updateCloudMatrices() {
-    if (!this.cloudInstanced) return;
-    let idx = 0;
-    for (const c of this.cloudData) {
-      for (const [px, py, pz, r] of c.puffs) {
-        this.cloudTmpObj.position.set(c.x + px * c.scale, c.y + py * c.scale, c.z + pz * c.scale);
-        this.cloudTmpObj.scale.setScalar(r * c.scale);
-        this.cloudTmpObj.updateMatrix();
-        this.cloudInstanced.setMatrixAt(idx++, this.cloudTmpObj.matrix);
-      }
-    }
-    this.cloudInstanced.instanceMatrix.needsUpdate = true;
+    this.clouds.updateMatrices();
   }
 
   private updateCameraOcclusionFade(cameraPos: THREE.Vector3, playerPos: THREE.Vector3) {
