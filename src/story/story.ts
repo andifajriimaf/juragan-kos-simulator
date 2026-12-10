@@ -5,10 +5,10 @@ import {
   LATE_MASTER_BEATS,
   MASTER_TIER_NARRATIVES,
   MASTER_TIER_TITLES,
-} from './storyMasterBeats.ts';
-import { TRAIT_LABELS } from './storyTraits.ts';
-import { CHARACTER_ARCS } from './storyArcs.ts';
-import { CORE_LEVELS } from './storyCoreLevels.ts';
+} from './masterBeats.ts';
+import { TRAIT_LABELS } from './traits.ts';
+import { CHARACTER_ARCS } from './arcs.ts';
+import { CORE_LEVELS } from './coreLevels.ts';
 
 export interface StoryMission {
   id: string;
@@ -87,10 +87,10 @@ export function makeChapter(def: Omit<StoryChapter, 'isComplete'>): StoryChapter
 }
 
 // CORE_LEVELS (Level 1–15) beserta helper hasAnyRenovation sudah dipindah ke
-// `./storyCoreLevels.ts`. Isinya tidak diubah, hanya pindah file.
+// `./coreLevels.ts`. Isinya tidak diubah, hanya pindah file.
 
 // Beat Master Level 16–100 (judul tier, narasi, EARLY_MASTER_BEATS & LATE_MASTER_BEATS)
-// sudah dipindah ke `./storyMasterBeats.ts`.
+// sudah dipindah ke `./masterBeats.ts`.
 
 function buildBeatMissions(level: number, objective: string): StoryMission[] {
   const out: StoryMission[] = [];
@@ -435,14 +435,14 @@ export function getCurrentPlayerLevel(state: GameState): number {
   return active ? active.id : MAX_STORY_LEVEL;
 }
 
-// TENANT_SIDE_STORIES sudah dipindah ke `./storySideStories.ts`.
+// TENANT_SIDE_STORIES sudah dipindah ke `./sideStories.ts`.
 
-// StoryMilestoneDef & STORY_MILESTONES sudah dipindah ke `./storyMilestones.ts`.
+// StoryMilestoneDef & STORY_MILESTONES sudah dipindah ke `./milestones.ts`.
 
-// getDailyVillageGossip sudah dipindah ke `./storyGossip.ts`.
+// getDailyVillageGossip sudah dipindah ke `./gossip.ts`.
 
 
-// AchievementDef & ACHIEVEMENTS sudah dipindah ke `./storyAchievements.ts`.
+// AchievementDef & ACHIEVEMENTS sudah dipindah ke `./achievements.ts`.
 
 
 export function getRivalStats(state: GameState) {
@@ -481,9 +481,9 @@ export function getRivalStats(state: GameState) {
   };
 }
 
-// TRAIT_LABELS sudah dipindah ke `./storyTraits.ts`.
+// TRAIT_LABELS sudah dipindah ke `./traits.ts`.
 
-// CHARACTER_ARCS (tokoh bernama + arc 3 langkah) sudah dipindah ke `./storyArcs.ts`.
+// CHARACTER_ARCS (tokoh bernama + arc 3 langkah) sudah dipindah ke `./arcs.ts`.
 export function createNamedArcTenant(arcId: NamedArcId, availableRents?: number[]): TenantData {
   const def = CHARACTER_ARCS[arcId];
   const baseRent =
@@ -715,22 +715,22 @@ export function pickNextNamedArcForChapter(state: GameState): NamedArcId | null 
 }
 
 // ============================================================================
-// 2) KARTU DILEMA dipindah ke ./storyDilemmas.ts (DILEMMA_CARDS)
+// 2) KARTU DILEMA dipindah ke ./dilemmas.ts (DILEMMA_CARDS)
 // ============================================================================
 
 // ============================================================================
-// 3) EVENT MINGGUAN dipindah ke ./storyEvents.ts (WEEKLY_EVENTS)
+// 3) EVENT MINGGUAN dipindah ke ./events.ts (WEEKLY_EVENTS)
 // ============================================================================
 
 // ============================================================================
 // 4) TARGET BESOK & CLIFFHANGER RINGKASAN MALAM + ENDING BAB 6
 // ============================================================================
 
-// getTomorrowTargets & getNightCliffhanger sudah dipindah ke `./storyHints.ts`.
+// getTomorrowTargets & getNightCliffhanger sudah dipindah ke `./hints.ts`.
 
 
 // ============================================================================
-// ENDING (getEndingSummary, ENDING_CATALOG, recordEndingIfNeeded) dipindah ke ./storyEndings.ts
+// ENDING (getEndingSummary, ENDING_CATALOG, recordEndingIfNeeded) dipindah ke ./endings.ts
 // ============================================================================
 
 // ============================================================================

@@ -57,16 +57,16 @@ import {
   STORY_CHAPTERS,
   syncAlumni,
 } from './story/story';
-import { CHARACTER_ARCS } from './story/storyArcs';
-import { TRAIT_LABELS } from './story/storyTraits';
-import { TENANT_SIDE_STORIES } from './story/storySideStories';
-import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './story/storyEndings';
-import { ACHIEVEMENTS } from './story/storyAchievements';
-import { WEEKLY_EVENTS } from './story/storyEvents';
-import { DILEMMA_CARDS } from './story/storyDilemmas';
-import { STORY_MILESTONES } from './story/storyMilestones';
-import { getDailyVillageGossip } from './story/storyGossip';
-import { getNightCliffhanger, getTomorrowTargets } from './story/storyHints';
+import { CHARACTER_ARCS } from './story/arcs';
+import { TRAIT_LABELS } from './story/traits';
+import { TENANT_SIDE_STORIES } from './story/sideStories';
+import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './story/endings';
+import { ACHIEVEMENTS } from './story/achievements';
+import { WEEKLY_EVENTS } from './story/events';
+import { DILEMMA_CARDS } from './story/dilemmas';
+import { STORY_MILESTONES } from './story/milestones';
+import { getDailyVillageGossip } from './story/gossip';
+import { getNightCliffhanger, getTomorrowTargets } from './story/hints';
 import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
 import { decideRentDay } from './game/economy/rentDay';
 import { sfx } from './audio';

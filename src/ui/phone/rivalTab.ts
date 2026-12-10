@@ -7,10 +7,10 @@
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
-import { ACHIEVEMENTS } from '../../story/storyAchievements.ts';
-import { CHARACTER_ARCS } from '../../story/storyArcs.ts';
-import { ENDING_CATALOG } from '../../story/storyEndings.ts';
-import { getDailyVillageGossip } from '../../story/storyGossip.ts';
+import { ACHIEVEMENTS } from '../../story/achievements.ts';
+import { CHARACTER_ARCS } from '../../story/arcs.ts';
+import { ENDING_CATALOG } from '../../story/endings.ts';
+import { getDailyVillageGossip } from '../../story/gossip.ts';
 import { ensureStoryProgress, getRivalStats } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
 
