@@ -1,0 +1,215 @@
+// Layar Kalender di HP Juragan (tab "calendar"): tanggal 1–30, event kos, dan
+// tagihan sewa per tanggal. Dipindah dari `JuraganPhoneUI` supaya tiap aplikasi HP
+// punya modul sendiri (SRP). Isi & perilakunya tidak diubah, hanya pindah file.
+
+import type { GameState } from '../../types.ts';
+import { computeRoomRent, formatRp } from '../../data.ts';
+import { ECONOMY_CONFIG } from '../../economyConfig.ts';
+
+export interface CalendarDateInfo {
+  date: number;
+  monthName: string;
+  monthNum: number;
+}
+
+/** Bulan kos = 30 hari; hari ke-1 setiap bulan jadi tanggal 1. */
+export function getCalendarDate(day: number): CalendarDateInfo {
+  const monthIdx = Math.floor((day - 1) / 30);
+  const dateInMonth = ((day - 1) % 30) + 1;
+  const months = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+  ];
+  return {
+    date: dateInMonth,
+    monthName: months[monthIdx % 12],
+    monthNum: monthIdx + 1,
+  };
+}
+
+export interface CalendarEventInfo {
+  title: string;
+  desc: string;
+  badge: string;
+}
+
+/** Event tetap kos pada tanggal tertentu (gajian, malam minggu, kerja bakti, inspeksi RT). */
+export function getCalendarEventsForDate(dateNum: number): CalendarEventInfo[] {
+  const events: CalendarEventInfo[] = [];
+  if (dateNum === 1) {
+    events.push({
+      title: 'Hari Gajian & Awal Bulan',
+      desc: 'Awal bulan! Penghuni biasanya siap melunasi sewa bulanan tepat waktu.',
+      badge: 'Gajian',
+    });
+  }
+  if (dateNum === 6 || dateNum === 13 || dateNum === 20 || dateNum === 27) {
+    events.push({
+      title: 'Malam Minggu Rame',
+      desc: 'Suasana kos lebih ramai & rawan ada tamu lewat jam malam di teras.',
+      badge: 'Mingguan',
+    });
+  }
+  if (dateNum === 7 || dateNum === 14 || dateNum === 21 || dateNum === 28) {
+    events.push({
+      title: 'Kerja Bakti RT 04',
+      desc: 'Sapuin sampah di halaman & depan gerbang biar kos bersih & Rating naik!',
+      badge: 'RT 04',
+    });
+  }
+  if (dateNum === 15) {
+    events.push({
+      title: 'Inspeksi Pak RT Hendra',
+      desc: 'Pak RT keliling cek kerapian lingkungan & ketertiban kos-kosan.',
+      badge: 'Event',
+    });
+  }
+  if (dateNum === 25) {
+    events.push({
+      title: 'Evaluasi Fasilitas Kamar',
+      desc: 'Cocok untuk cat ulang & tambah furnitur di Toko Online agar tarif sewa naik.',
+      badge: 'Tips',
+    });
+  }
+  return events;
+}
+
+export interface CalendarTabResult {
+  html: string;
+  /** Tanggal yang sedang dipilih; tetap dipakai saat layar dirender ulang. */
+  selectedCalDate: number;
+}
+
+/** HTML layar Kalender: grid 30 tanggal + kartu detail tanggal terpilih. */
+export function renderCalendarTab(st: GameState, selectedCalDate: number | null): CalendarTabResult {
+  const cal = getCalendarDate(st.day);
+  if (selectedCalDate === null || selectedCalDate < 1 || selectedCalDate > 30) {
+    selectedCalDate = cal.date;
+  }
+  const selDate = selectedCalDate;
+
+  // Map billing date (1..30) -> room entries due on that date
+  const lateLimit = ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
+  const dueByDate = new Map<
+    number,
+    {
+      roomIdx: number;
+      roomId: number;
+      name: string;
+      rent: number;
+      status: string;
+      remain: number;
+      lateDays: number;
+    }[]
+  >();
+  st.rooms.forEach((r, roomIdx) => {
+    if (!r.tenant) return;
+    const t = r.tenant;
+    const billDay = t.nextBillDay ?? st.day;
+    const d = ((billDay - 1) % 30) + 1;
+    const rent = t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
+    const arr = dueByDate.get(d) || [];
+    arr.push({
+      roomIdx,
+      roomId: r.id,
+      name: t.name,
+      rent,
+      status: t.rentStatus,
+      remain: billDay - st.day,
+      lateDays: Math.max(1, t.missedPayments ?? 1),
+    });
+    dueByDate.set(d, arr);
+  });
+
+  let cells = '';
+  for (let d = 1; d <= 30; d++) {
+    const isToday = d === cal.date;
+    const isSelected = d === selDate;
+    const dueRooms = dueByDate.get(d);
+    const dayEvents = getCalendarEventsForDate(d);
+    const hasDue = Boolean(dueRooms && dueRooms.length > 0);
+    const hasEvent = dayEvents.length > 0;
+    cells += `
+        <button type="button" class="cal-cell ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${hasDue ? 'has-due' : ''} ${hasEvent ? 'has-event' : ''}" data-cal-date="${d}">
+          <span class="cal-num">${d}</span>
+          <span class="cal-markers">
+            ${hasDue ? `<span class="cal-mark-due" title="${dueRooms!.length} tagihan sewa"></span>` : ''}
+            ${hasEvent ? `<span class="cal-mark-event" title="${dayEvents[0].title}"></span>` : ''}
+          </span>
+        </button>
+      `;
+  }
+
+  // Selected date detail card
+  const selDue = dueByDate.get(selDate) || [];
+  const selEvents = getCalendarEventsForDate(selDate);
+  let selBodyHtml = '';
+  if (selEvents.length > 0) {
+    selBodyHtml += selEvents
+      .map(
+        (ev) => `
+          <div class="cal-detail-item event">
+            <div class="cal-detail-top">
+              <strong>${ev.title}</strong>
+              <span class="cal-pill event">${ev.badge}</span>
+            </div>
+            <div class="cal-detail-desc">${ev.desc}</div>
+          </div>
+        `
+      )
+      .join('');
+  }
+  if (selDue.length > 0) {
+    selBodyHtml += selDue
+      .map(
+        (item) => `
+          <div class="cal-detail-item due">
+            <div class="cal-detail-top">
+              <strong>Tagihan Kamar ${item.roomId} · ${item.name}</strong>
+              <span class="cal-pill due">${formatRp(item.rent)}</span>
+            </div>
+            <div class="cal-detail-foot">
+              <span>${
+                item.status === 'late'
+                  ? `Nunggak ${Math.min(item.lateDays, lateLimit)}/${lateLimit} hari`
+                  : item.status === 'due' || item.remain <= 0
+                    ? 'Jatuh tempo hari ini'
+                    : `Jatuh tempo ${item.remain} hari lagi`
+              }</span>
+              <button type="button" class="cal-remind-btn" data-cal-remind="${item.roomIdx}">Ingatkan WA</button>
+            </div>
+          </div>
+        `
+      )
+      .join('');
+  }
+  if (!selBodyHtml) {
+    selBodyHtml = `<div class="cal-detail-empty">Tidak ada jadwal event atau tagihan sewa di tanggal ${selDate}.</div>`;
+  }
+
+  const html = `
+      <div class="phone-app-header cal-header">
+        <button id="phone-go-home" class="phone-back-btn">←</button>
+        <div>
+          <div class="wa-chat-name">${cal.monthName} (Bulan ${cal.monthNum})</div>
+          <div class="wa-chat-sub">Klik tanggal untuk lihat event &amp; tagihan</div>
+        </div>
+      </div>
+      <div class="phone-scroll-body">
+        <div class="cal-legend">
+          <span><i class="cal-mark-due"></i> Tagihan Sewa</span>
+          <span><i class="cal-mark-event"></i> Event Kos</span>
+          <span><i class="cal-mark-today"></i> Hari Ini</span>
+        </div>
+        <div class="cal-grid">${cells}</div>
+        <div class="cal-detail-card">
+          <div class="cal-detail-head">
+            <span>Tanggal ${selDate} ${cal.monthName}</span>
+            ${selDate === cal.date ? '<span class="cal-today-tag">Hari Ini</span>' : ''}
+          </div>
+          ${selBodyHtml}
+        </div>
+      </div>
+    `;
+  return { html, selectedCalDate: selDate };
+}

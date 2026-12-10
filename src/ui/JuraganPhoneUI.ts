@@ -9,14 +9,7 @@ import {
   YardDecorId,
 } from '../types';
 
-function escHtml(s: string): string {
-  return String(s ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+import { escapeHtml as escHtml } from './html.ts';
 import {
   computeRoomRent,
   EXTERIOR_PAINT_CATALOG,
@@ -46,6 +39,8 @@ import {
   getStaffSalary,
   salaryOfferOptions,
 } from '../game/staffSalary';
+import { renderBillingTab } from './phone/billingTab.ts';
+import { getCalendarDate, renderCalendarTab } from './phone/calendarTab.ts';
 
 export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'rival';
 export type ShopCategoryTab = 'furnitur' | 'kamar_mandi' | 'dekor_cat' | 'renovasi' | 'peliharaan' | 'staf';
@@ -271,20 +266,6 @@ export class JuraganPhoneUI {
     this.cb.onClose();
   }
 
-  private getCalendarDate(day: number) {
-    const monthIdx = Math.floor((day - 1) / 30);
-    const dateInMonth = ((day - 1) % 30) + 1;
-    const months = [
-      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-    ];
-    return {
-      date: dateInMonth,
-      monthName: months[monthIdx % 12],
-      monthNum: monthIdx + 1,
-    };
-  }
-
   private lastRenderedTab: PhoneAppTab | null = null;
 
   private render() {
@@ -316,9 +297,11 @@ export class JuraganPhoneUI {
     } else if (this.activeTab === 'wa') {
       this.renderWhatsApp(st);
     } else if (this.activeTab === 'calendar') {
-      this.renderCalendar(st);
+      const out = renderCalendarTab(st, this.selectedCalDate);
+      this.selectedCalDate = out.selectedCalDate;
+      this.screenEl.innerHTML = out.html;
     } else if (this.activeTab === 'billing') {
-      this.renderBilling(st);
+      this.screenEl.innerHTML = renderBillingTab(st);
     } else if (this.activeTab === 'bank') {
       this.renderBank(st);
     } else if (this.activeTab === 'shop') {
@@ -362,7 +345,7 @@ export class JuraganPhoneUI {
     const spHome = ensureStoryProgress(st);
     const claimedSetHome = new Set(spHome.claimedAchievements || []);
     const claimableAchCount = ACHIEVEMENTS.filter((a) => !claimedSetHome.has(a.id) && a.isUnlocked(st)).length;
-    const cal = this.getCalendarDate(st.day);
+    const cal = getCalendarDate(st.day);
     const occCount = st.rooms.filter((r) => !!r.tenant).length;
     const totalRooms = st.rooms.length;
     const weatherLabel = st.weather === 'rain' ? 'Hujan' : st.weather === 'snow' ? 'Salju' : 'Cerah';
@@ -1030,273 +1013,6 @@ export class JuraganPhoneUI {
       ${waGuideHtml}
       ${pkgBannerHtml}
       <div class="wa-list">${listHtml}</div>
-    `;
-  }
-
-  private getCalendarEventsForDate(dateNum: number): { title: string; desc: string; badge: string }[] {
-    const events: { title: string; desc: string; badge: string }[] = [];
-    if (dateNum === 1) {
-      events.push({
-        title: 'Hari Gajian & Awal Bulan',
-        desc: 'Awal bulan! Penghuni biasanya siap melunasi sewa bulanan tepat waktu.',
-        badge: 'Gajian',
-      });
-    }
-    if (dateNum === 6 || dateNum === 13 || dateNum === 20 || dateNum === 27) {
-      events.push({
-        title: 'Malam Minggu Rame',
-        desc: 'Suasana kos lebih ramai & rawan ada tamu lewat jam malam di teras.',
-        badge: 'Mingguan',
-      });
-    }
-    if (dateNum === 7 || dateNum === 14 || dateNum === 21 || dateNum === 28) {
-      events.push({
-        title: 'Kerja Bakti RT 04',
-        desc: 'Sapuin sampah di halaman & depan gerbang biar kos bersih & Rating naik!',
-        badge: 'RT 04',
-      });
-    }
-    if (dateNum === 15) {
-      events.push({
-        title: 'Inspeksi Pak RT Hendra',
-        desc: 'Pak RT keliling cek kerapian lingkungan & ketertiban kos-kosan.',
-        badge: 'Event',
-      });
-    }
-    if (dateNum === 25) {
-      events.push({
-        title: 'Evaluasi Fasilitas Kamar',
-        desc: 'Cocok untuk cat ulang & tambah furnitur di Toko Online agar tarif sewa naik.',
-        badge: 'Tips',
-      });
-    }
-    return events;
-  }
-
-  private renderCalendar(st: GameState) {
-    const cal = this.getCalendarDate(st.day);
-    if (this.selectedCalDate === null || this.selectedCalDate < 1 || this.selectedCalDate > 30) {
-      this.selectedCalDate = cal.date;
-    }
-    const selDate = this.selectedCalDate;
-
-    // Map billing date (1..30) -> room entries due on that date
-    const lateLimit = ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
-    const dueByDate = new Map<
-      number,
-      {
-        roomIdx: number;
-        roomId: number;
-        name: string;
-        rent: number;
-        status: string;
-        remain: number;
-        lateDays: number;
-      }[]
-    >();
-    st.rooms.forEach((r, roomIdx) => {
-      if (!r.tenant) return;
-      const t = r.tenant;
-      const billDay = t.nextBillDay ?? st.day;
-      const d = ((billDay - 1) % 30) + 1;
-      const rent = t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
-      const arr = dueByDate.get(d) || [];
-      arr.push({
-        roomIdx,
-        roomId: r.id,
-        name: t.name,
-        rent,
-        status: t.rentStatus,
-        remain: billDay - st.day,
-        lateDays: Math.max(1, t.missedPayments ?? 1),
-      });
-      dueByDate.set(d, arr);
-    });
-
-    let cells = '';
-    for (let d = 1; d <= 30; d++) {
-      const isToday = d === cal.date;
-      const isSelected = d === selDate;
-      const dueRooms = dueByDate.get(d);
-      const dayEvents = this.getCalendarEventsForDate(d);
-      const hasDue = Boolean(dueRooms && dueRooms.length > 0);
-      const hasEvent = dayEvents.length > 0;
-      cells += `
-        <button type="button" class="cal-cell ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${hasDue ? 'has-due' : ''} ${hasEvent ? 'has-event' : ''}" data-cal-date="${d}">
-          <span class="cal-num">${d}</span>
-          <span class="cal-markers">
-            ${hasDue ? `<span class="cal-mark-due" title="${dueRooms!.length} tagihan sewa"></span>` : ''}
-            ${hasEvent ? `<span class="cal-mark-event" title="${dayEvents[0].title}"></span>` : ''}
-          </span>
-        </button>
-      `;
-    }
-
-    // Selected date detail card
-    const selDue = dueByDate.get(selDate) || [];
-    const selEvents = this.getCalendarEventsForDate(selDate);
-    let selBodyHtml = '';
-    if (selEvents.length > 0) {
-      selBodyHtml += selEvents
-        .map(
-          (ev) => `
-          <div class="cal-detail-item event">
-            <div class="cal-detail-top">
-              <strong>${ev.title}</strong>
-              <span class="cal-pill event">${ev.badge}</span>
-            </div>
-            <div class="cal-detail-desc">${ev.desc}</div>
-          </div>
-        `
-        )
-        .join('');
-    }
-    if (selDue.length > 0) {
-      selBodyHtml += selDue
-        .map(
-          (item) => `
-          <div class="cal-detail-item due">
-            <div class="cal-detail-top">
-              <strong>Tagihan Kamar ${item.roomId} · ${item.name}</strong>
-              <span class="cal-pill due">${formatRp(item.rent)}</span>
-            </div>
-            <div class="cal-detail-foot">
-              <span>${
-                item.status === 'late'
-                  ? `Nunggak ${Math.min(item.lateDays, lateLimit)}/${lateLimit} hari`
-                  : item.status === 'due' || item.remain <= 0
-                    ? 'Jatuh tempo hari ini'
-                    : `Jatuh tempo ${item.remain} hari lagi`
-              }</span>
-              <button type="button" class="cal-remind-btn" data-cal-remind="${item.roomIdx}">Ingatkan WA</button>
-            </div>
-          </div>
-        `
-        )
-        .join('');
-    }
-    if (!selBodyHtml) {
-      selBodyHtml = `<div class="cal-detail-empty">Tidak ada jadwal event atau tagihan sewa di tanggal ${selDate}.</div>`;
-    }
-
-    this.screenEl.innerHTML = `
-      <div class="phone-app-header cal-header">
-        <button id="phone-go-home" class="phone-back-btn">←</button>
-        <div>
-          <div class="wa-chat-name">${cal.monthName} (Bulan ${cal.monthNum})</div>
-          <div class="wa-chat-sub">Klik tanggal untuk lihat event &amp; tagihan</div>
-        </div>
-      </div>
-      <div class="phone-scroll-body">
-        <div class="cal-legend">
-          <span><i class="cal-mark-due"></i> Tagihan Sewa</span>
-          <span><i class="cal-mark-event"></i> Event Kos</span>
-          <span><i class="cal-mark-today"></i> Hari Ini</span>
-        </div>
-        <div class="cal-grid">${cells}</div>
-        <div class="cal-detail-card">
-          <div class="cal-detail-head">
-            <span>Tanggal ${selDate} ${cal.monthName}</span>
-            ${selDate === cal.date ? '<span class="cal-today-tag">Hari Ini</span>' : ''}
-          </div>
-          ${selBodyHtml}
-        </div>
-      </div>
-    `;
-  }
-
-  private renderBilling(st: GameState) {
-    const occupied = st.rooms.filter((r) => r.tenant);
-    const totalMonthly = occupied.reduce((acc, r) => {
-      const rent =
-        r.tenant!.agreedRent ||
-        computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
-      return acc + rent;
-    }, 0);
-    const lateCount = occupied.filter((r) => r.tenant!.rentStatus === 'late').length;
-    const dueCount = occupied.filter((r) => r.tenant!.rentStatus === 'due').length;
-    const paidCount = occupied.length - lateCount - dueCount;
-
-    const rowsHtml = occupied
-      .map((r) => {
-        const t = r.tenant!;
-        const roomIdx = st.rooms.indexOf(r);
-        const rent =
-          t.agreedRent ||
-          computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
-        const itemCount = Object.values(r.furniture).filter(Boolean).length;
-        const billDay = t.nextBillDay ?? st.day;
-        const remain = Math.max(0, billDay - st.day);
-        const lateLimit = ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
-        const lateDays = Math.min(Math.max(1, t.missedPayments ?? 1), lateLimit);
-        const statusBadge =
-          t.rentStatus === 'late'
-            ? `<span class="bill-badge late">Nunggak ${lateDays}/${lateLimit} hr</span>`
-            : t.rentStatus === 'due'
-              ? `<span class="bill-badge due">Jatuh Tempo</span>`
-              : `<span class="bill-badge paid">Lunas · ${remain} hr</span>`;
-        const reminderSent = t.rentStatus === 'paid' && t.lastScheduleReminderBillDay === billDay;
-        const reminderTooEarly = t.rentStatus === 'paid' && remain > 2;
-        const reminderDisabled = reminderSent || reminderTooEarly;
-        const btnCls =
-          t.rentStatus === 'late'
-            ? 'bill-remind-btn urgent'
-            : t.rentStatus === 'due'
-              ? 'bill-remind-btn warn'
-              : reminderDisabled
-                ? 'bill-remind-btn sent'
-                : 'bill-remind-btn';
-        const promiseNote =
-          t.rentStatus === 'late' && typeof t.politePayDay === 'number'
-            ? ` · <b style="color:#b45309;">janji bayar H.${t.politePayDay}</b>`
-            : '';
-        return `
-          <div class="bill-card ${t.rentStatus}">
-            <div class="bill-card-top">
-              <div class="bill-room-col">
-                <div class="bill-room">Kamar ${r.id} · ${escHtml(t.name)}</div>
-                <div class="bill-meta">${itemCount} barang · <b>${formatRp(rent)}</b>/10 hari${promiseNote}</div>
-              </div>
-              ${statusBadge}
-            </div>
-            <button class="${btnCls}" data-remind="${roomIdx}"${reminderDisabled ? ' disabled' : ''}>
-              ${
-                t.rentStatus === 'late'
-                  ? '🔔 Tagih Tunggakan via WA'
-                  : t.rentStatus === 'due'
-                    ? '💳 Tagih Sewa via WA'
-                    : reminderSent
-                      ? '✓ Pengingat Terkirim'
-                      : reminderTooEarly
-                        ? '📅 Pengingat aktif H-2'
-                        : '📅 Kirim Pengingat Jadwal'
-              }
-            </button>
-          </div>
-        `;
-      })
-      .join('');
-
-    this.screenEl.innerHTML = `
-      <div class="phone-app-header bill-header">
-        <button id="phone-go-home" class="phone-back-btn">←</button>
-        <div>
-          <div class="wa-chat-name">Tagihan &amp; Sewa Kos</div>
-          <div class="wa-chat-sub">${occupied.length} kamar terisi</div>
-        </div>
-      </div>
-      <div class="phone-scroll-body">
-        <div class="bill-hero-card">
-          <div class="bill-hero-lbl">POTENSI SEWA BULANAN</div>
-          <div class="bill-hero-val">${formatRp(totalMonthly)}</div>
-          <div class="bill-hero-pills">
-            <span class="bill-hero-pill paid">✓ ${paidCount} Lunas</span>
-            ${dueCount > 0 ? `<span class="bill-hero-pill due">⏳ ${dueCount} Jatuh Tempo</span>` : ''}
-            ${lateCount > 0 ? `<span class="bill-hero-pill late">⚠ ${lateCount} Nunggak</span>` : ''}
-          </div>
-        </div>
-        ${rowsHtml || '<div class="phone-empty">Belum ada anak kos yang menempati kamar.</div>'}
-      </div>
     `;
   }
 
