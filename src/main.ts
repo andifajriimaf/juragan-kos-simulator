@@ -41,7 +41,6 @@ import {
   KOS_THEME_CATALOG,
   LAUNDRY_CLOSE_HOUR,
   LAUNDRY_CUSTOMER_POOL,
-  LAUNDRY_OPEN_HOUR,
   LAUNDRY_WASH_SECONDS,
   roomHasBed,
   SIDE_BUSINESS_CATALOG,
@@ -124,6 +123,7 @@ import { isInteractionSkipped } from './game/interactionRules';
 import { computeObjectiveHint } from './game/objectiveHint';
 import { consumeLaundrySupplies, laundryPricePerItem } from './game/laundryService';
 import { supplyPackCost } from './game/supplyService';
+import { isBuDewiOpenTime, isLaundryOpenTime } from './game/businessHours';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 const APP_VERSION = '0.2.0';
@@ -6026,8 +6026,7 @@ class JuraganKosGame {
     return (
       this.state.sideBusiness === 'laundry' &&
       !this.state.laundry?.manuallyClosed &&
-      this.state.timeOfDay >= LAUNDRY_OPEN_HOUR &&
-      this.state.timeOfDay < LAUNDRY_CLOSE_HOUR
+      isLaundryOpenTime(this.state.timeOfDay)
     );
   }
 
@@ -6126,8 +6125,7 @@ class JuraganKosGame {
   }
 
   private isBuDewiOpen(): boolean {
-    const h = ((this.state.timeOfDay % 24) + 24) % 24;
-    return h >= 17 || h < 3;
+    return isBuDewiOpenTime(this.state.timeOfDay);
   }
 
   private openBuDewiWarungModal() {
