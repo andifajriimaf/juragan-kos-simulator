@@ -2472,12 +2472,22 @@ export class KosWorld {
   private buildRoomFurniture(cx: number, idx: number, baseY: number, divZ: number, bedExt: number, isVipB: boolean, parent: THREE.Object3D, darkWoodMat: THREE.Material, woodMat: THREE.Material, backZ: number, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B'): { furnitureMeshes: Record<FurnitureType, THREE.Group>; slotMeshes: Record<FurnitureType, THREE.Mesh>; fanBlades: THREE.Group } {
     const furnitureMeshes = {} as Record<FurnitureType, THREE.Group>;
     const slotMeshes = {} as Record<FurnitureType, THREE.Mesh>;
-    const fanBlades = new THREE.Group();
+    let fanBlades = new THREE.Group();
 
     const chromeMetalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2, metalness: 0.85 });
     const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.72 });
     const brassKnobMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.28, metalness: 0.78 });
+    const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.16, metalness: 0.08 });
 
+    const { bedZ } = this.buildRoomBeds(cx, idx, baseY, divZ, bedExt, parent, darkWoodMat, woodMat, darkMetalMat, brassKnobMat, furnitureMeshes, slotMeshes);
+    fanBlades = this.buildRoomFan(cx, idx, baseY, parent, chromeMetalMat, darkMetalMat, furnitureMeshes, slotMeshes);
+    const { klosetX, klosetZ, wastafelZ } = this.buildRoomBathroomFixtures(cx, idx, baseY, divZ, backZ, isVipB, parent, chromeMetalMat, brassKnobMat, darkMetalMat, darkWoodMat, woodMat, porcelainMat, floor, block, furnitureMeshes, slotMeshes);
+    const { deskZ } = this.buildRoomStudyDesks(cx, idx, baseY, divZ, isVipB, parent, darkWoodMat, woodMat, darkMetalMat, porcelainMat, brassKnobMat, furnitureMeshes, slotMeshes);
+    this.buildRoomWardrobeAndColliders(cx, idx, baseY, parent, darkWoodMat, woodMat, brassKnobMat, isVipB, addColliders, floor, block, bedZ, deskZ, klosetX, klosetZ, wastafelZ, furnitureMeshes, slotMeshes);
+    return { furnitureMeshes, slotMeshes, fanBlades };
+  }
+
+  private buildRoomBeds(cx: number, idx: number, baseY: number, divZ: number, bedExt: number, parent: THREE.Object3D, darkWoodMat: THREE.Material, woodMat: THREE.Material, darkMetalMat: THREE.Material, brassKnobMat: THREE.Material, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>): { bedZ: number } {
     // 1. Kasur Busa — flush against BOTH left wall (cx - 1.86) AND rear bedroom wall (divZ) with ZERO gap!
     const bedZ = divZ + 1.05;
     const bedGroup = new THREE.Group();
@@ -2565,7 +2575,11 @@ export class KosWorld {
     this.bedModelGroups.push({ group: luxBed, isLuxury: true });
     furnitureMeshes.kasur_mewah = luxBed;
     slotMeshes.kasur_mewah = this.createSlotBox(cx - 0.96, baseY + 0.55, -6.88, 1.7, 0.65, 2.0, idx, 'kasur_mewah', 'Pasang Springbed Empuk', parent);
+    return { bedZ };
+  }
 
+  private buildRoomFan(cx: number, idx: number, baseY: number, parent: THREE.Object3D, chromeMetalMat: THREE.Material, darkMetalMat: THREE.Material, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>): THREE.Group {
+    const fanBlades = new THREE.Group();
     // 2. Kipas Angin Berdiri (alas pemberat, tombol speed, tiang krom, sangkar kawat + 3 bilah kipas)
     const fanGroup = new THREE.Group();
     fanGroup.position.set(cx - 1.45, baseY + 0.16, -4.45);
@@ -2630,9 +2644,11 @@ export class KosWorld {
     parent.add(fanGroup);
     furnitureMeshes.kipas = fanGroup;
     slotMeshes.kipas = this.createSlotBox(cx - 1.45, baseY + 0.7, -4.45, 0.6, 1.2, 0.6, idx, 'kipas', 'Pasang Kipas Angin', parent);
+    return fanBlades;
+  }
 
+  private buildRoomBathroomFixtures(cx: number, idx: number, baseY: number, divZ: number, backZ: number, isVipB: boolean, parent: THREE.Object3D, chromeMetalMat: THREE.Material, brassKnobMat: THREE.Material, darkMetalMat: THREE.Material, darkWoodMat: THREE.Material, woodMat: THREE.Material, porcelainMat: THREE.Material, floor: 1 | 2, block: 'A' | 'B', furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>): { klosetX: number; klosetZ: number; wastafelZ: number } {
     // 2b. BUYABLE REAR BATHROOM ITEMS (Kloset Duduk + Jet Shower, Shower + Rak Sabun + Kaca, Wastafel + Keran Gooseneck + Cermin)
-    const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.16, metalness: 0.08 });
     const chromeMat = chromeMetalMat;
 
     // Kloset Duduk Keramik — flush against wall with ZERO gap (Blok A: back wall; Blok B: left wall facing room, clear of bathtub!)
@@ -2780,7 +2796,10 @@ export class KosWorld {
       furnitureTypes: ['kloset'],
       requireBlockB: reqBathBlockB,
     });
+    return { klosetX, klosetZ, wastafelZ };
+  }
 
+  private buildRoomStudyDesks(cx: number, idx: number, baseY: number, divZ: number, isVipB: boolean, parent: THREE.Object3D, darkWoodMat: THREE.Material, woodMat: THREE.Material, darkMetalMat: THREE.Material, porcelainMat: THREE.Material, brassKnobMat: THREE.Material, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>): { deskZ: number } {
     // 3. Meja Belajar — on Blok B shifted forward to z = -5.82 so there is generous 2.5m spacing from the 65" Smart TV!
     const deskZ = isVipB ? -5.82 : -6.58;
     const deskGroup = new THREE.Group();
@@ -2869,7 +2888,10 @@ export class KosWorld {
     parent.add(proDesk);
     furnitureMeshes.meja_bagus = proDesk;
     slotMeshes.meja_bagus = this.createSlotBox(cx + 1.46, baseY + 0.6, deskZ, 0.8, 0.9, 1.28, idx, 'meja_bagus', 'Pasang Meja Setup Bagus', parent);
+    return { deskZ };
+  }
 
+  private buildRoomWardrobeAndColliders(cx: number, idx: number, baseY: number, parent: THREE.Object3D, darkWoodMat: THREE.Material, woodMat: THREE.Material, brassKnobMat: THREE.Material, isVipB: boolean, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B', bedZ: number, deskZ: number, klosetX: number, klosetZ: number, wastafelZ: number, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>) {
     // 4. Lemari Pakaian (lis mahkota, plinth bawah, 2 pintu berpanel + cermin, 2 laci bawah, & gagang logam)
     const wardZ = isVipB ? -4.38 : -4.72;
     const wardGroup = new THREE.Group();
@@ -2964,7 +2986,6 @@ export class KosWorld {
         requireBlockB: reqBlockB,
       });
     }
-    return { furnitureMeshes, slotMeshes, fanBlades };
   }
 
   private buildRoomDecor(cx: number, idx: number, baseY: number, divZ: number, parent: THREE.Object3D, darkWoodMat: THREE.Material, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>, frontWallGroup: THREE.Group) {
