@@ -8958,477 +8958,11 @@ export class KosWorld {
     this.updatePets(dt, elapsed, state);
     this.updateStaff(dt, elapsed, state, playerPos);
     this.updateProspectiveFlow(dt, state);
-    // Animate Ojol courier: ride scooter to front gate -> park & dismount -> open rear bag & take package -> walk inside gate -> wait!
-    if (this.ojolRig) {
-      const oj = this.ojolRig;
-      const sc = this.ojolScooter;
-      const parkX = -2.35;
-      const parkZ = 7.98; // Asphalt roadside curb right outside sidewalk (z=7.72) — NEVER on the sidewalk!
-      const laneZ = 8.45;
-      if (this.ojolPhase === 'riding_in' && sc) {
-        const dx = parkX - sc.group.position.x;
-        const dist = Math.abs(dx);
-        const targetZ = dist < 4.5 ? parkZ : laneZ;
-        if (dist < 0.25) {
-          sc.group.position.set(parkX, 0.02, parkZ);
-          sc.group.rotation.y = Math.PI / 2;
-          // Dismount onto the sidewalk right beside the rear delivery bag!
-          oj.setSitting(false);
-          oj.setWalking(false);
-          oj.group.position.set(parkX - 0.55, 0.13, 7.12);
-          oj.group.rotation.y = 0; // Face the rear delivery bag (+Z)
-          oj.playGesture?.('repair', 1.0);
-          this.ojolPhase = 'dismount_bag';
-          this.ojolPhaseTimer = 1.05;
-          this.onOjolParked?.();
-        } else {
-          // Yield to any visible traffic vehicle directly ahead in the north lane so Ojol never clips through cars!
-          let ojolBlocked = false;
-          for (const tv of this.trafficVehicles) {
-            if (!tv.group.visible || tv.dir !== 1) continue;
-            const gapAhead = (tv.group.position.x - sc.group.position.x) - (tv.halfLen + 1.15);
-            if (gapAhead > -0.6 && gapAhead < 3.0 && Math.abs(tv.laneZ - sc.group.position.z) < 1.35) {
-              ojolBlocked = true;
-              break;
-            }
-          }
-          const speed = ojolBlocked ? 0 : Math.min(dist, dt * 6.8);
-          const dir = dx >= 0 ? 1 : -1;
-          const baseYaw = dir >= 0 ? Math.PI / 2 : -Math.PI / 2;
-          if (speed > 0.001) {
-            const prevZ = sc.group.position.z;
-            sc.group.position.x += dir * speed;
-            sc.group.position.z += (targetZ - sc.group.position.z) * Math.min(1, dt * 2.4);
-            const dzStep = sc.group.position.z - prevZ;
-            const rawHeading = Math.atan2(dir * speed, dzStep);
-            const deltaYaw = Math.max(-0.26, Math.min(0.26, rawHeading - baseYaw));
-            sc.group.rotation.y += (baseYaw + deltaYaw - sc.group.rotation.y) * Math.min(1, dt * 8);
-            for (const w of sc.wheels) w.rotation.x += speed * 3.5;
-          } else {
-            sc.group.rotation.y += (baseYaw - sc.group.rotation.y) * Math.min(1, dt * 6);
-          }
-          oj.group.position.set(sc.group.position.x - dir * 0.14, 0.34, sc.group.position.z);
-          oj.group.rotation.y = sc.group.rotation.y;
-          oj.setSitting(true);
-          oj.setWalking(false);
-        }
-      } else if (this.ojolPhase === 'dismount_bag') {
-        this.ojolPhaseTimer -= dt;
-        // Open rear bag lid while reaching inside, then close it after pulling out the package!
-        if (sc) {
-          const targetLid = this.ojolPhaseTimer > 0.28 ? -1.2 : 0;
-          sc.bagLid.rotation.x += (targetLid - sc.bagLid.rotation.x) * Math.min(1, dt * 10);
-        }
-        if (this.ojolPhaseTimer <= 0.35 && this.ojolPkgBox && !this.ojolPkgBox.visible) {
-          this.ojolPkgBox.visible = true;
-          oj.setCarrying(true);
-        }
-        if (this.ojolPhaseTimer <= 0) {
-          if (sc) sc.bagLid.rotation.x = 0;
-          this.ojolPhase = 'walk_gate';
-        }
-      } else if (this.ojolPhase === 'walk_gate' || this.ojolPhase === 'walk_spot') {
-        const pos = oj.group.position;
-        const tx = this.ojolPhase === 'walk_gate' ? -0.35 : -1.15;
-        const tz = this.ojolPhase === 'walk_gate' ? 6.72 : 4.35;
-        const dx = tx - pos.x;
-        const dz = tz - pos.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 0.26) {
-          if (this.ojolPhase === 'walk_gate') {
-            this.ojolPhase = 'walk_spot';
-          } else {
-            this.ojolPhase = 'waiting';
-            pos.set(-1.15, 0.02, 4.35);
-            oj.group.rotation.y = Math.PI * 0.92;
-            oj.setWalking(false);
-            oj.playGesture?.('wave', 1.15);
-          }
-        } else {
-          const step = Math.min(dist, dt * 2.35);
-          pos.x += (dx / dist) * step;
-          pos.z += (dz / dist) * step;
-          pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
-          oj.group.rotation.y = Math.atan2(dx, dz);
-          oj.setWalking(true);
-        }
-      }
-      oj.update(dt);
-    }
-
-    // Animate departing Ojol courier: walk back out gate -> return to parked scooter -> remount -> ride away!
-    if (this.departingOjol) {
-      const doj = this.departingOjol;
-      const pos = doj.rig.group.position;
-      const sc = doj.scooter;
-      if (doj.stage === 0 || doj.stage === 1) {
-        const tx = doj.stage === 0 ? -0.35 : -2.35;
-        const tz = doj.stage === 0 ? 6.85 : 7.12;
-        const dx = tx - pos.x;
-        const dz = tz - pos.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 0.3) {
-          if (doj.stage === 0) {
-            doj.stage = 1;
-          } else if (sc) {
-            // Mount back onto the scooter!
-            doj.stage = 2;
-            const dir = doj.exitX >= sc.group.position.x ? 1 : -1;
-            const faceYaw = dir >= 0 ? Math.PI / 2 : -Math.PI / 2;
-            sc.group.rotation.y = faceYaw;
-            doj.rig.setWalking(false);
-            doj.rig.setSitting(true);
-            doj.rig.group.position.set(sc.group.position.x - dir * 0.14, 0.34, sc.group.position.z);
-            doj.rig.group.rotation.y = faceYaw;
-          } else {
-            removeAndDispose(this.scene, doj.rig.group);
-            this.departingOjol = null;
-          }
-        } else {
-          const step = Math.min(dist, dt * 2.3);
-          pos.x += (dx / dist) * step;
-          pos.z += (dz / dist) * step;
-          pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
-          doj.rig.group.rotation.y = Math.atan2(dx, dz);
-          doj.rig.setWalking(true);
-        }
-        doj.rig.update(dt);
-      } else if (doj.stage === 2 && sc) {
-        const dx = doj.exitX - sc.group.position.x;
-        const dist = Math.abs(dx);
-        if (dist < 0.5) {
-          removeAndDispose(this.scene, doj.rig.group);
-          removeAndDispose(this.scene, sc.group);
-          this.departingOjol = null;
-        } else {
-          const dir = dx >= 0 ? 1 : -1;
-          const baseYaw = dir >= 0 ? Math.PI / 2 : -Math.PI / 2;
-          let ojolBlocked = false;
-          for (const tv of this.trafficVehicles) {
-            if (!tv.group.visible || tv.dir !== dir) continue;
-            const ahead = dir === 1 ? tv.group.position.x - sc.group.position.x : sc.group.position.x - tv.group.position.x;
-            const gapAhead = ahead - (tv.halfLen + 1.15);
-            if (gapAhead > -0.6 && gapAhead < 3.0 && Math.abs(tv.laneZ - sc.group.position.z) < 1.35) {
-              ojolBlocked = true;
-              break;
-            }
-          }
-          const speed = ojolBlocked ? 0 : Math.min(dist, dt * 7.2);
-          if (speed > 0.001) {
-            const prevZ = sc.group.position.z;
-            sc.group.position.x += dir * speed;
-            // Smoothly merge from roadside curb (7.98) back into the asphalt road lane (8.45)!
-            sc.group.position.z += (8.45 - sc.group.position.z) * Math.min(1, dt * 2.2);
-            const rawHeading = Math.atan2(dir * speed, sc.group.position.z - prevZ);
-            const deltaYaw = Math.max(-0.26, Math.min(0.26, rawHeading - baseYaw));
-            sc.group.rotation.y += (baseYaw + deltaYaw - sc.group.rotation.y) * Math.min(1, dt * 8);
-            for (const w of sc.wheels) w.rotation.x += speed * 3.6;
-          } else {
-            sc.group.rotation.y += (baseYaw - sc.group.rotation.y) * Math.min(1, dt * 6);
-          }
-          doj.rig.group.position.set(sc.group.position.x - dir * 0.14, 0.34, sc.group.position.z);
-          doj.rig.group.rotation.y = sc.group.rotation.y;
-          doj.rig.setSitting(true);
-          doj.rig.update(dt);
-        }
-      }
-    }
-
-    // Animate scolded night guest walking smoothly out the front gate and down the sidewalk!
-    if (this.departingNightGuest) {
-      const dg = this.departingNightGuest;
-      const pos = dg.rig.group.position;
-      const tx = dg.stage === 0 ? 0.0 : -22.0;
-      const tz = dg.stage === 0 ? 6.92 : 6.92;
-      const dx = tx - pos.x;
-      const dz = tz - pos.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist < 0.35) {
-        if (dg.stage === 0) {
-          dg.stage = 1;
-        } else {
-          removeAndDispose(this.scene, dg.rig.group);
-          this.departingNightGuest = null;
-        }
-      } else {
-        const step = Math.min(dist, dt * 1.95);
-        pos.x += (dx / dist) * step;
-        pos.z += (dz / dist) * step;
-        pos.y = pos.z >= 6.02 ? 0.13 : pos.z < -1.1 ? 0.14 : 0.0;
-        dg.rig.group.rotation.y = Math.atan2(dx, dz);
-        dg.rig.setWalking(true);
-        dg.rig.update(dt);
-      }
-    }
-
-    // Animate spinning stacked washer (bottom) & dryer (top) drums, swirling water, warm heat glow, & vibration!
-    if (state.sideBusiness === 'laundry' && state.laundry) {
-      state.laundry.machines.forEach((m, i) => {
-        const vm = this.laundryMachines[i];
-        if (!vm) return;
-        const isWashing = m.status === 'washing';
-        const isDrying = m.status === 'drying';
-        vm.waterDisc.visible = isWashing;
-        vm.dryerGlowDisc.visible = isDrying;
-        if (isWashing) {
-          vm.drumSpinGroup.rotation.z += dt * 8.5;
-          vm.waterDisc.rotation.z = Math.sin(elapsed * 6.5 + i * 1.3) * 0.28;
-          vm.group.position.x = vm.baseX + Math.sin(elapsed * 42 + i * 2) * 0.0045;
-        } else if (isDrying) {
-          vm.dryerSpinGroup.rotation.z -= dt * 6.2;
-          vm.group.position.x = vm.baseX + Math.sin(elapsed * 32 + i * 2) * 0.003;
-        } else {
-          vm.group.position.x = vm.baseX;
-        }
-        vm.badge.position.y = 1.48 + (m.status === 'done' ? Math.sin(elapsed * 5.5 + i) * 0.08 : 0);
-      });
-      for (const vis of this.laundryCustomerVisuals.values()) {
-        const dx = vis.targetX - vis.root.position.x;
-        const dz = vis.targetZ - vis.root.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.06) {
-          const step = Math.min(dist, dt * 1.65);
-          vis.root.position.x += (dx / dist) * step;
-          vis.root.position.z += (dz / dist) * step;
-          vis.root.rotation.y = Math.atan2(dx, dz);
-          vis.rig?.setWalking(true);
-        } else {
-          vis.root.position.x = vis.targetX;
-          vis.root.position.z = vis.targetZ;
-          vis.root.rotation.y = Math.PI;
-          vis.rig?.setWalking(false);
-        }
-        vis.rig?.update(dt);
-        vis.badge.position.y = 2.15 + Math.sin(elapsed * 3.5) * 0.06;
-      }
-      // Walk served customers out toward Blok B gate carrying their clean plastic-wrapped laundry!
-      for (let i = this.departingLaundryCustomers.length - 1; i >= 0; i--) {
-        const dep = this.departingLaundryCustomers[i];
-        const dx = dep.exitX - dep.root.position.x;
-        const dz = dep.exitZ - dep.root.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.18) {
-          const step = Math.min(dist, dt * 1.75);
-          dep.root.position.x += (dx / dist) * step;
-          dep.root.position.z += (dz / dist) * step;
-          dep.root.rotation.y = Math.atan2(dx, dz);
-          dep.rig?.setWalking(true);
-          dep.rig?.update(dt);
-        } else {
-          dep.root.parent?.remove(dep.root);
-          this.departingLaundryCustomers.splice(i, 1);
-        }
-      }
-    }
-
-    // Animate interactive Warung Blok B customers walking in, waiting at counter, & departing!
-    if (state.sideBusiness === 'warung') {
-      for (const vis of this.warungCustomerVisuals.values()) {
-        const dx = vis.targetX - vis.root.position.x;
-        const dz = vis.targetZ - vis.root.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.06) {
-          const step = Math.min(dist, dt * 1.55);
-          vis.root.position.x += (dx / dist) * step;
-          vis.root.position.z += (dz / dist) * step;
-          vis.root.rotation.y = Math.atan2(dx, dz);
-          vis.rig?.setWalking(true);
-        } else {
-          vis.root.rotation.y = Math.PI;
-          vis.rig?.setWalking(false);
-        }
-        vis.rig?.update(dt);
-        vis.badge.position.y = 2.15 + Math.sin(elapsed * 3.5) * 0.06;
-      }
-      for (let i = this.departingWarungCustomers.length - 1; i >= 0; i--) {
-        const dep = this.departingWarungCustomers[i];
-        const dx = dep.exitX - dep.root.position.x;
-        const dz = dep.exitZ - dep.root.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.2) {
-          const step = Math.min(dist, dt * 1.7);
-          dep.root.position.x += (dx / dist) * step;
-          dep.root.position.z += (dz / dist) * step;
-          dep.root.rotation.y = Math.atan2(dx, dz);
-          dep.rig?.setWalking(true);
-          dep.rig?.update(dt);
-        } else {
-          dep.root.parent?.remove(dep.root);
-          this.departingWarungCustomers.splice(i, 1);
-        }
-      }
-    }
-
-    // Animate street traffic vehicles with automatic emergency braking, following-vehicle queueing, & driver omelan!
-    const omelanLines = [
-      'WOY LIHAT-LIHAT DONG!',
-      'HATI-HATI NYEBRANG MENDADAK!',
-      'TIN TIIIN!! MAU KEMANA SIH?!',
-      'ADUH HAMPIR KETABRAK NIH!',
-      'BUSSET NGEREM MENDADAK!',
-    ];
-    const queueLines = ['WOY KOK MACET?!', 'TIN TIIIN!! JALAN DONG!', 'ADA APA SIH DI DEPAN?!'];
-    const ojolBlockLines = [
-      'WOY BANG OJOL MINGGIR DIKIT!',
-      'TIIIN!! JANGAN PARKIR DI JALAN!',
-      'CEPETAN BANG OJOL, MACET NIH!',
-    ];
-    const activeOjolScooter = this.ojolScooter?.group ?? this.departingOjol?.scooter?.group ?? null;
-    if (this.ojolHonkCooldown > 0) this.ojolHonkCooldown -= dt;
-
-    for (const v of this.trafficVehicles) {
-      if (!v.group.visible) continue;
-      const vx = v.group.position.x;
-      let mustBrake = false;
-      let brakedForPlayer = false;
-      let brakedForVehicle = false;
-      let brakedForOjol = false;
-
-      // 1. Check if Juragan is stepping onto / crossing this lane!
-      if (playerPos.z >= 7.15 && playerPos.z <= 14.95 && Math.abs(v.laneZ - playerPos.z) < 2.05) {
-        const aheadPlayer = v.dir === 1 ? playerPos.x - vx : vx - playerPos.x;
-        if (aheadPlayer > 0.2 && aheadPlayer < v.halfLen + 5.8) {
-          mustBrake = true;
-          brakedForPlayer = true;
-        }
-      }
-
-      // 1b. Check if the Ojol scooter is parked / riding ahead in this lane (NEVER clip through Ojol — stop & honk!)
-      let ojolGap = Infinity;
-      if (activeOjolScooter && v.dir === 1 && Math.abs(v.laneZ - activeOjolScooter.position.z) < 1.35) {
-        const dxOj = activeOjolScooter.position.x - vx;
-        const bumperGapOj = dxOj - (v.halfLen + 1.15);
-        if (bumperGapOj > -0.9 && bumperGapOj < 4.8) {
-          mustBrake = true;
-          brakedForOjol = true;
-          ojolGap = bumperGapOj;
-        }
-      }
-
-      // 2. Check distance to any vehicle ahead in the SAME lane (strictly same laneZ so roadside cyclist never blocks main lane!)
-      let minGapAhead = Infinity;
-      let leadSpeed = v.baseSpeed;
-      for (const other of this.trafficVehicles) {
-        if (other === v || !other.group.visible || other.dir !== v.dir || Math.abs(other.laneZ - v.laneZ) > 0.75) continue;
-        const dx = v.dir === 1 ? other.group.position.x - vx : vx - other.group.position.x;
-        if (dx <= 0) continue; // only brake for vehicles genuinely ahead in the same lane
-        const bumperGap = dx - (v.halfLen + other.halfLen);
-        if (bumperGap < minGapAhead) {
-          minGapAhead = bumperGap;
-          leadSpeed = other.currentSpeed;
-        }
-      }
-      if (minGapAhead < 4.5) {
-        mustBrake = true;
-        brakedForVehicle = true;
-      }
-      // Hard anti-overlap guard: if two same-lane vehicles ever get within 0.8m bumper-to-bumper, hold & separate cleanly!
-      if (minGapAhead < 0.8) {
-        v.currentSpeed = 0;
-        v.group.position.x -= v.dir * Math.min(0.6, 0.85 - minGapAhead);
-      }
-
-      // Smooth proportional target speed (no abrupt step switching that causes stutter!)
-      let targetSpeed = v.baseSpeed;
-      if (brakedForPlayer) {
-        targetSpeed = 0;
-      } else if (brakedForOjol) {
-        targetSpeed = ojolGap < 2.4 ? 0 : v.baseSpeed * Math.max(0, Math.min(1, (ojolGap - 2.2) / 3.0));
-      } else if (minGapAhead < 6.5) {
-        const factor = Math.max(0, Math.min(1, (minGapAhead - 2.0) / 4.5));
-        targetSpeed = factor <= 0.02 ? 0 : Math.min(v.baseSpeed, leadSpeed + (v.baseSpeed - leadSpeed) * factor);
-      }
-
-      // Frame-rate-independent smooth acceleration & braking damping
-      const dampRate = targetSpeed < v.currentSpeed ? (brakedForPlayer ? 11.0 : 5.5) : 2.8;
-      v.currentSpeed += (targetSpeed - v.currentSpeed) * (1 - Math.exp(-dampRate * dt));
-      if (v.currentSpeed < 0.05 && targetSpeed === 0) v.currentSpeed = 0;
-
-      // Smoothly lerped nose-dip suspension pitch when braking (never snaps!)
-      const desiredPitch = brakedForPlayer && v.currentSpeed > 0.35 ? -0.03 * v.dir : 0;
-      v.group.rotation.z += (desiredPitch - v.group.rotation.z) * (1 - Math.exp(-8.0 * dt));
-
-      // Show angry Indonesian driver omelan speech bubble when braking for Juragan, blocked by Ojol, or stuck in queue!
-      if (brakedForPlayer && v.omelanTimer <= 0) {
-        v.lastOmelanIdx = (v.lastOmelanIdx + 1) % omelanLines.length;
-        if (v.omelanSprite) {
-          v.group.remove(v.omelanSprite);
-          disposeSprite(v.omelanSprite);
-        }
-        v.omelanSprite = this.makeOmelanSprite(omelanLines[v.lastOmelanIdx]);
-        v.omelanSprite.position.set(0, v.kind === 'bike' ? 2.25 : 2.55, 0);
-        v.group.add(v.omelanSprite);
-        v.omelanTimer = 2.6;
-      } else if (brakedForOjol && v.currentSpeed < 0.45) {
-        if (v.omelanTimer <= 0) {
-          if (v.omelanSprite) {
-            v.group.remove(v.omelanSprite);
-            disposeSprite(v.omelanSprite);
-          }
-          const line = ojolBlockLines[Math.floor(Math.random() * ojolBlockLines.length)];
-          v.omelanSprite = this.makeOmelanSprite(line);
-          v.omelanSprite.position.set(0, v.kind === 'bike' ? 2.25 : 2.55, 0);
-          v.group.add(v.omelanSprite);
-          v.omelanTimer = 2.5;
-        }
-        if (this.ojolHonkCooldown <= 0 && playerPos.z >= 4.2) {
-          this.ojolHonkCooldown = 6.5 + Math.random() * 2.5;
-          this.onTrafficHonk?.(v.kind === 'bike' ? 'motor' : 'car');
-        }
-      } else if (brakedForVehicle && v.currentSpeed < 0.3 && v.omelanTimer <= 0 && Math.random() < 0.03) {
-        if (v.omelanSprite) {
-          v.group.remove(v.omelanSprite);
-          disposeSprite(v.omelanSprite);
-        }
-        const line = queueLines[Math.floor(Math.random() * queueLines.length)];
-        v.omelanSprite = this.makeOmelanSprite(line);
-        v.omelanSprite.position.set(0, v.kind === 'bike' ? 2.25 : 2.55, 0);
-        v.group.add(v.omelanSprite);
-        v.omelanTimer = 2.1;
-      }
-      if (v.omelanTimer > 0) {
-        v.omelanTimer -= dt;
-        if (v.omelanTimer <= 0 && v.omelanSprite) {
-          v.group.remove(v.omelanSprite);
-          disposeSprite(v.omelanSprite);
-          v.omelanSprite = null;
-        }
-      }
-
-      v.group.position.x += v.dir * v.currentSpeed * dt;
-      if (Math.abs(v.group.position.x - playerPos.x) < 22) {
-        for (const w of v.wheels) {
-          if (w.userData.spinAxis === 'x') {
-            w.rotation.x += (w.userData.spinDir ?? 1) * v.currentSpeed * dt * 2.8;
-          } else {
-            w.rotation.z -= v.currentSpeed * dt * 2.8;
-          }
-        }
-      }
-      if (v.dir === 1 && v.group.position.x > 48) {
-        let spawnX = -(78 + Math.random() * 52);
-        for (const other of this.trafficVehicles) {
-          if (other !== v && other.dir === 1 && Math.abs(other.laneZ - v.laneZ) <= 0.75) {
-            if (Math.abs(other.group.position.x - spawnX) < 16) {
-              spawnX = Math.min(spawnX, other.group.position.x - 18);
-            }
-          }
-        }
-        v.group.position.x = spawnX;
-      }
-      if (v.dir === -1 && v.group.position.x < -48) {
-        let spawnX = 78 + Math.random() * 52;
-        for (const other of this.trafficVehicles) {
-          if (other !== v && other.dir === -1 && Math.abs(other.laneZ - v.laneZ) <= 0.75) {
-            if (Math.abs(other.group.position.x - spawnX) < 16) {
-              spawnX = Math.max(spawnX, other.group.position.x + 18);
-            }
-          }
-        }
-        v.group.position.x = spawnX;
-      }
-    }
-
+    this.updateOjol(dt);
+    this.updateNightGuest(dt);
+    this.updateLaundryMachines(dt, elapsed, state);
+    this.updateWarungCustomers(dt, elapsed, state);
+    this.updateTraffic(dt, playerPos);
     // On mobile/tablet GPUs (Android & iOS), cull distant room interiors to slash draw calls as kos expands to Floor 2 & Blok B
     if (this.buDewiRig) {
       const buDewiDist = Math.hypot(
@@ -11153,6 +10687,492 @@ export class KosWorld {
     }
 
     this.nightGuestRig?.update(dt);
+
+  }
+
+  private updateOjol(dt: number) {
+    // Animate Ojol courier: ride scooter to front gate -> park & dismount -> open rear bag & take package -> walk inside gate -> wait!
+    if (this.ojolRig) {
+      const oj = this.ojolRig;
+      const sc = this.ojolScooter;
+      const parkX = -2.35;
+      const parkZ = 7.98; // Asphalt roadside curb right outside sidewalk (z=7.72) — NEVER on the sidewalk!
+      const laneZ = 8.45;
+      if (this.ojolPhase === 'riding_in' && sc) {
+        const dx = parkX - sc.group.position.x;
+        const dist = Math.abs(dx);
+        const targetZ = dist < 4.5 ? parkZ : laneZ;
+        if (dist < 0.25) {
+          sc.group.position.set(parkX, 0.02, parkZ);
+          sc.group.rotation.y = Math.PI / 2;
+          // Dismount onto the sidewalk right beside the rear delivery bag!
+          oj.setSitting(false);
+          oj.setWalking(false);
+          oj.group.position.set(parkX - 0.55, 0.13, 7.12);
+          oj.group.rotation.y = 0; // Face the rear delivery bag (+Z)
+          oj.playGesture?.('repair', 1.0);
+          this.ojolPhase = 'dismount_bag';
+          this.ojolPhaseTimer = 1.05;
+          this.onOjolParked?.();
+        } else {
+          // Yield to any visible traffic vehicle directly ahead in the north lane so Ojol never clips through cars!
+          let ojolBlocked = false;
+          for (const tv of this.trafficVehicles) {
+            if (!tv.group.visible || tv.dir !== 1) continue;
+            const gapAhead = (tv.group.position.x - sc.group.position.x) - (tv.halfLen + 1.15);
+            if (gapAhead > -0.6 && gapAhead < 3.0 && Math.abs(tv.laneZ - sc.group.position.z) < 1.35) {
+              ojolBlocked = true;
+              break;
+            }
+          }
+          const speed = ojolBlocked ? 0 : Math.min(dist, dt * 6.8);
+          const dir = dx >= 0 ? 1 : -1;
+          const baseYaw = dir >= 0 ? Math.PI / 2 : -Math.PI / 2;
+          if (speed > 0.001) {
+            const prevZ = sc.group.position.z;
+            sc.group.position.x += dir * speed;
+            sc.group.position.z += (targetZ - sc.group.position.z) * Math.min(1, dt * 2.4);
+            const dzStep = sc.group.position.z - prevZ;
+            const rawHeading = Math.atan2(dir * speed, dzStep);
+            const deltaYaw = Math.max(-0.26, Math.min(0.26, rawHeading - baseYaw));
+            sc.group.rotation.y += (baseYaw + deltaYaw - sc.group.rotation.y) * Math.min(1, dt * 8);
+            for (const w of sc.wheels) w.rotation.x += speed * 3.5;
+          } else {
+            sc.group.rotation.y += (baseYaw - sc.group.rotation.y) * Math.min(1, dt * 6);
+          }
+          oj.group.position.set(sc.group.position.x - dir * 0.14, 0.34, sc.group.position.z);
+          oj.group.rotation.y = sc.group.rotation.y;
+          oj.setSitting(true);
+          oj.setWalking(false);
+        }
+      } else if (this.ojolPhase === 'dismount_bag') {
+        this.ojolPhaseTimer -= dt;
+        // Open rear bag lid while reaching inside, then close it after pulling out the package!
+        if (sc) {
+          const targetLid = this.ojolPhaseTimer > 0.28 ? -1.2 : 0;
+          sc.bagLid.rotation.x += (targetLid - sc.bagLid.rotation.x) * Math.min(1, dt * 10);
+        }
+        if (this.ojolPhaseTimer <= 0.35 && this.ojolPkgBox && !this.ojolPkgBox.visible) {
+          this.ojolPkgBox.visible = true;
+          oj.setCarrying(true);
+        }
+        if (this.ojolPhaseTimer <= 0) {
+          if (sc) sc.bagLid.rotation.x = 0;
+          this.ojolPhase = 'walk_gate';
+        }
+      } else if (this.ojolPhase === 'walk_gate' || this.ojolPhase === 'walk_spot') {
+        const pos = oj.group.position;
+        const tx = this.ojolPhase === 'walk_gate' ? -0.35 : -1.15;
+        const tz = this.ojolPhase === 'walk_gate' ? 6.72 : 4.35;
+        const dx = tx - pos.x;
+        const dz = tz - pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.26) {
+          if (this.ojolPhase === 'walk_gate') {
+            this.ojolPhase = 'walk_spot';
+          } else {
+            this.ojolPhase = 'waiting';
+            pos.set(-1.15, 0.02, 4.35);
+            oj.group.rotation.y = Math.PI * 0.92;
+            oj.setWalking(false);
+            oj.playGesture?.('wave', 1.15);
+          }
+        } else {
+          const step = Math.min(dist, dt * 2.35);
+          pos.x += (dx / dist) * step;
+          pos.z += (dz / dist) * step;
+          pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
+          oj.group.rotation.y = Math.atan2(dx, dz);
+          oj.setWalking(true);
+        }
+      }
+      oj.update(dt);
+    }
+
+    // Animate departing Ojol courier: walk back out gate -> return to parked scooter -> remount -> ride away!
+    if (this.departingOjol) {
+      const doj = this.departingOjol;
+      const pos = doj.rig.group.position;
+      const sc = doj.scooter;
+      if (doj.stage === 0 || doj.stage === 1) {
+        const tx = doj.stage === 0 ? -0.35 : -2.35;
+        const tz = doj.stage === 0 ? 6.85 : 7.12;
+        const dx = tx - pos.x;
+        const dz = tz - pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.3) {
+          if (doj.stage === 0) {
+            doj.stage = 1;
+          } else if (sc) {
+            // Mount back onto the scooter!
+            doj.stage = 2;
+            const dir = doj.exitX >= sc.group.position.x ? 1 : -1;
+            const faceYaw = dir >= 0 ? Math.PI / 2 : -Math.PI / 2;
+            sc.group.rotation.y = faceYaw;
+            doj.rig.setWalking(false);
+            doj.rig.setSitting(true);
+            doj.rig.group.position.set(sc.group.position.x - dir * 0.14, 0.34, sc.group.position.z);
+            doj.rig.group.rotation.y = faceYaw;
+          } else {
+            removeAndDispose(this.scene, doj.rig.group);
+            this.departingOjol = null;
+          }
+        } else {
+          const step = Math.min(dist, dt * 2.3);
+          pos.x += (dx / dist) * step;
+          pos.z += (dz / dist) * step;
+          pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
+          doj.rig.group.rotation.y = Math.atan2(dx, dz);
+          doj.rig.setWalking(true);
+        }
+        doj.rig.update(dt);
+      } else if (doj.stage === 2 && sc) {
+        const dx = doj.exitX - sc.group.position.x;
+        const dist = Math.abs(dx);
+        if (dist < 0.5) {
+          removeAndDispose(this.scene, doj.rig.group);
+          removeAndDispose(this.scene, sc.group);
+          this.departingOjol = null;
+        } else {
+          const dir = dx >= 0 ? 1 : -1;
+          const baseYaw = dir >= 0 ? Math.PI / 2 : -Math.PI / 2;
+          let ojolBlocked = false;
+          for (const tv of this.trafficVehicles) {
+            if (!tv.group.visible || tv.dir !== dir) continue;
+            const ahead = dir === 1 ? tv.group.position.x - sc.group.position.x : sc.group.position.x - tv.group.position.x;
+            const gapAhead = ahead - (tv.halfLen + 1.15);
+            if (gapAhead > -0.6 && gapAhead < 3.0 && Math.abs(tv.laneZ - sc.group.position.z) < 1.35) {
+              ojolBlocked = true;
+              break;
+            }
+          }
+          const speed = ojolBlocked ? 0 : Math.min(dist, dt * 7.2);
+          if (speed > 0.001) {
+            const prevZ = sc.group.position.z;
+            sc.group.position.x += dir * speed;
+            // Smoothly merge from roadside curb (7.98) back into the asphalt road lane (8.45)!
+            sc.group.position.z += (8.45 - sc.group.position.z) * Math.min(1, dt * 2.2);
+            const rawHeading = Math.atan2(dir * speed, sc.group.position.z - prevZ);
+            const deltaYaw = Math.max(-0.26, Math.min(0.26, rawHeading - baseYaw));
+            sc.group.rotation.y += (baseYaw + deltaYaw - sc.group.rotation.y) * Math.min(1, dt * 8);
+            for (const w of sc.wheels) w.rotation.x += speed * 3.6;
+          } else {
+            sc.group.rotation.y += (baseYaw - sc.group.rotation.y) * Math.min(1, dt * 6);
+          }
+          doj.rig.group.position.set(sc.group.position.x - dir * 0.14, 0.34, sc.group.position.z);
+          doj.rig.group.rotation.y = sc.group.rotation.y;
+          doj.rig.setSitting(true);
+          doj.rig.update(dt);
+        }
+      }
+    }
+
+  }
+
+  private updateNightGuest(dt: number) {
+    // Animate scolded night guest walking smoothly out the front gate and down the sidewalk!
+    if (this.departingNightGuest) {
+      const dg = this.departingNightGuest;
+      const pos = dg.rig.group.position;
+      const tx = dg.stage === 0 ? 0.0 : -22.0;
+      const tz = dg.stage === 0 ? 6.92 : 6.92;
+      const dx = tx - pos.x;
+      const dz = tz - pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.35) {
+        if (dg.stage === 0) {
+          dg.stage = 1;
+        } else {
+          removeAndDispose(this.scene, dg.rig.group);
+          this.departingNightGuest = null;
+        }
+      } else {
+        const step = Math.min(dist, dt * 1.95);
+        pos.x += (dx / dist) * step;
+        pos.z += (dz / dist) * step;
+        pos.y = pos.z >= 6.02 ? 0.13 : pos.z < -1.1 ? 0.14 : 0.0;
+        dg.rig.group.rotation.y = Math.atan2(dx, dz);
+        dg.rig.setWalking(true);
+        dg.rig.update(dt);
+      }
+    }
+
+  }
+
+  private updateLaundryMachines(dt: number, elapsed: number, state: GameState) {
+    // Animate spinning stacked washer (bottom) & dryer (top) drums, swirling water, warm heat glow, & vibration!
+    if (state.sideBusiness === 'laundry' && state.laundry) {
+      state.laundry.machines.forEach((m, i) => {
+        const vm = this.laundryMachines[i];
+        if (!vm) return;
+        const isWashing = m.status === 'washing';
+        const isDrying = m.status === 'drying';
+        vm.waterDisc.visible = isWashing;
+        vm.dryerGlowDisc.visible = isDrying;
+        if (isWashing) {
+          vm.drumSpinGroup.rotation.z += dt * 8.5;
+          vm.waterDisc.rotation.z = Math.sin(elapsed * 6.5 + i * 1.3) * 0.28;
+          vm.group.position.x = vm.baseX + Math.sin(elapsed * 42 + i * 2) * 0.0045;
+        } else if (isDrying) {
+          vm.dryerSpinGroup.rotation.z -= dt * 6.2;
+          vm.group.position.x = vm.baseX + Math.sin(elapsed * 32 + i * 2) * 0.003;
+        } else {
+          vm.group.position.x = vm.baseX;
+        }
+        vm.badge.position.y = 1.48 + (m.status === 'done' ? Math.sin(elapsed * 5.5 + i) * 0.08 : 0);
+      });
+      for (const vis of this.laundryCustomerVisuals.values()) {
+        const dx = vis.targetX - vis.root.position.x;
+        const dz = vis.targetZ - vis.root.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.06) {
+          const step = Math.min(dist, dt * 1.65);
+          vis.root.position.x += (dx / dist) * step;
+          vis.root.position.z += (dz / dist) * step;
+          vis.root.rotation.y = Math.atan2(dx, dz);
+          vis.rig?.setWalking(true);
+        } else {
+          vis.root.position.x = vis.targetX;
+          vis.root.position.z = vis.targetZ;
+          vis.root.rotation.y = Math.PI;
+          vis.rig?.setWalking(false);
+        }
+        vis.rig?.update(dt);
+        vis.badge.position.y = 2.15 + Math.sin(elapsed * 3.5) * 0.06;
+      }
+      // Walk served customers out toward Blok B gate carrying their clean plastic-wrapped laundry!
+      for (let i = this.departingLaundryCustomers.length - 1; i >= 0; i--) {
+        const dep = this.departingLaundryCustomers[i];
+        const dx = dep.exitX - dep.root.position.x;
+        const dz = dep.exitZ - dep.root.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.18) {
+          const step = Math.min(dist, dt * 1.75);
+          dep.root.position.x += (dx / dist) * step;
+          dep.root.position.z += (dz / dist) * step;
+          dep.root.rotation.y = Math.atan2(dx, dz);
+          dep.rig?.setWalking(true);
+          dep.rig?.update(dt);
+        } else {
+          dep.root.parent?.remove(dep.root);
+          this.departingLaundryCustomers.splice(i, 1);
+        }
+      }
+    }
+
+  }
+
+  private updateWarungCustomers(dt: number, elapsed: number, state: GameState) {
+    // Animate interactive Warung Blok B customers walking in, waiting at counter, & departing!
+    if (state.sideBusiness === 'warung') {
+      for (const vis of this.warungCustomerVisuals.values()) {
+        const dx = vis.targetX - vis.root.position.x;
+        const dz = vis.targetZ - vis.root.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.06) {
+          const step = Math.min(dist, dt * 1.55);
+          vis.root.position.x += (dx / dist) * step;
+          vis.root.position.z += (dz / dist) * step;
+          vis.root.rotation.y = Math.atan2(dx, dz);
+          vis.rig?.setWalking(true);
+        } else {
+          vis.root.rotation.y = Math.PI;
+          vis.rig?.setWalking(false);
+        }
+        vis.rig?.update(dt);
+        vis.badge.position.y = 2.15 + Math.sin(elapsed * 3.5) * 0.06;
+      }
+      for (let i = this.departingWarungCustomers.length - 1; i >= 0; i--) {
+        const dep = this.departingWarungCustomers[i];
+        const dx = dep.exitX - dep.root.position.x;
+        const dz = dep.exitZ - dep.root.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.2) {
+          const step = Math.min(dist, dt * 1.7);
+          dep.root.position.x += (dx / dist) * step;
+          dep.root.position.z += (dz / dist) * step;
+          dep.root.rotation.y = Math.atan2(dx, dz);
+          dep.rig?.setWalking(true);
+          dep.rig?.update(dt);
+        } else {
+          dep.root.parent?.remove(dep.root);
+          this.departingWarungCustomers.splice(i, 1);
+        }
+      }
+    }
+
+  }
+
+  private updateTraffic(dt: number, playerPos: THREE.Vector3) {
+    // Animate street traffic vehicles with automatic emergency braking, following-vehicle queueing, & driver omelan!
+    const omelanLines = [
+      'WOY LIHAT-LIHAT DONG!',
+      'HATI-HATI NYEBRANG MENDADAK!',
+      'TIN TIIIN!! MAU KEMANA SIH?!',
+      'ADUH HAMPIR KETABRAK NIH!',
+      'BUSSET NGEREM MENDADAK!',
+    ];
+    const queueLines = ['WOY KOK MACET?!', 'TIN TIIIN!! JALAN DONG!', 'ADA APA SIH DI DEPAN?!'];
+    const ojolBlockLines = [
+      'WOY BANG OJOL MINGGIR DIKIT!',
+      'TIIIN!! JANGAN PARKIR DI JALAN!',
+      'CEPETAN BANG OJOL, MACET NIH!',
+    ];
+    const activeOjolScooter = this.ojolScooter?.group ?? this.departingOjol?.scooter?.group ?? null;
+    if (this.ojolHonkCooldown > 0) this.ojolHonkCooldown -= dt;
+
+    for (const v of this.trafficVehicles) {
+      if (!v.group.visible) continue;
+      const vx = v.group.position.x;
+      let mustBrake = false;
+      let brakedForPlayer = false;
+      let brakedForVehicle = false;
+      let brakedForOjol = false;
+
+      // 1. Check if Juragan is stepping onto / crossing this lane!
+      if (playerPos.z >= 7.15 && playerPos.z <= 14.95 && Math.abs(v.laneZ - playerPos.z) < 2.05) {
+        const aheadPlayer = v.dir === 1 ? playerPos.x - vx : vx - playerPos.x;
+        if (aheadPlayer > 0.2 && aheadPlayer < v.halfLen + 5.8) {
+          mustBrake = true;
+          brakedForPlayer = true;
+        }
+      }
+
+      // 1b. Check if the Ojol scooter is parked / riding ahead in this lane (NEVER clip through Ojol — stop & honk!)
+      let ojolGap = Infinity;
+      if (activeOjolScooter && v.dir === 1 && Math.abs(v.laneZ - activeOjolScooter.position.z) < 1.35) {
+        const dxOj = activeOjolScooter.position.x - vx;
+        const bumperGapOj = dxOj - (v.halfLen + 1.15);
+        if (bumperGapOj > -0.9 && bumperGapOj < 4.8) {
+          mustBrake = true;
+          brakedForOjol = true;
+          ojolGap = bumperGapOj;
+        }
+      }
+
+      // 2. Check distance to any vehicle ahead in the SAME lane (strictly same laneZ so roadside cyclist never blocks main lane!)
+      let minGapAhead = Infinity;
+      let leadSpeed = v.baseSpeed;
+      for (const other of this.trafficVehicles) {
+        if (other === v || !other.group.visible || other.dir !== v.dir || Math.abs(other.laneZ - v.laneZ) > 0.75) continue;
+        const dx = v.dir === 1 ? other.group.position.x - vx : vx - other.group.position.x;
+        if (dx <= 0) continue; // only brake for vehicles genuinely ahead in the same lane
+        const bumperGap = dx - (v.halfLen + other.halfLen);
+        if (bumperGap < minGapAhead) {
+          minGapAhead = bumperGap;
+          leadSpeed = other.currentSpeed;
+        }
+      }
+      if (minGapAhead < 4.5) {
+        mustBrake = true;
+        brakedForVehicle = true;
+      }
+      // Hard anti-overlap guard: if two same-lane vehicles ever get within 0.8m bumper-to-bumper, hold & separate cleanly!
+      if (minGapAhead < 0.8) {
+        v.currentSpeed = 0;
+        v.group.position.x -= v.dir * Math.min(0.6, 0.85 - minGapAhead);
+      }
+
+      // Smooth proportional target speed (no abrupt step switching that causes stutter!)
+      let targetSpeed = v.baseSpeed;
+      if (brakedForPlayer) {
+        targetSpeed = 0;
+      } else if (brakedForOjol) {
+        targetSpeed = ojolGap < 2.4 ? 0 : v.baseSpeed * Math.max(0, Math.min(1, (ojolGap - 2.2) / 3.0));
+      } else if (minGapAhead < 6.5) {
+        const factor = Math.max(0, Math.min(1, (minGapAhead - 2.0) / 4.5));
+        targetSpeed = factor <= 0.02 ? 0 : Math.min(v.baseSpeed, leadSpeed + (v.baseSpeed - leadSpeed) * factor);
+      }
+
+      // Frame-rate-independent smooth acceleration & braking damping
+      const dampRate = targetSpeed < v.currentSpeed ? (brakedForPlayer ? 11.0 : 5.5) : 2.8;
+      v.currentSpeed += (targetSpeed - v.currentSpeed) * (1 - Math.exp(-dampRate * dt));
+      if (v.currentSpeed < 0.05 && targetSpeed === 0) v.currentSpeed = 0;
+
+      // Smoothly lerped nose-dip suspension pitch when braking (never snaps!)
+      const desiredPitch = brakedForPlayer && v.currentSpeed > 0.35 ? -0.03 * v.dir : 0;
+      v.group.rotation.z += (desiredPitch - v.group.rotation.z) * (1 - Math.exp(-8.0 * dt));
+
+      // Show angry Indonesian driver omelan speech bubble when braking for Juragan, blocked by Ojol, or stuck in queue!
+      if (brakedForPlayer && v.omelanTimer <= 0) {
+        v.lastOmelanIdx = (v.lastOmelanIdx + 1) % omelanLines.length;
+        if (v.omelanSprite) {
+          v.group.remove(v.omelanSprite);
+          disposeSprite(v.omelanSprite);
+        }
+        v.omelanSprite = this.makeOmelanSprite(omelanLines[v.lastOmelanIdx]);
+        v.omelanSprite.position.set(0, v.kind === 'bike' ? 2.25 : 2.55, 0);
+        v.group.add(v.omelanSprite);
+        v.omelanTimer = 2.6;
+      } else if (brakedForOjol && v.currentSpeed < 0.45) {
+        if (v.omelanTimer <= 0) {
+          if (v.omelanSprite) {
+            v.group.remove(v.omelanSprite);
+            disposeSprite(v.omelanSprite);
+          }
+          const line = ojolBlockLines[Math.floor(Math.random() * ojolBlockLines.length)];
+          v.omelanSprite = this.makeOmelanSprite(line);
+          v.omelanSprite.position.set(0, v.kind === 'bike' ? 2.25 : 2.55, 0);
+          v.group.add(v.omelanSprite);
+          v.omelanTimer = 2.5;
+        }
+        if (this.ojolHonkCooldown <= 0 && playerPos.z >= 4.2) {
+          this.ojolHonkCooldown = 6.5 + Math.random() * 2.5;
+          this.onTrafficHonk?.(v.kind === 'bike' ? 'motor' : 'car');
+        }
+      } else if (brakedForVehicle && v.currentSpeed < 0.3 && v.omelanTimer <= 0 && Math.random() < 0.03) {
+        if (v.omelanSprite) {
+          v.group.remove(v.omelanSprite);
+          disposeSprite(v.omelanSprite);
+        }
+        const line = queueLines[Math.floor(Math.random() * queueLines.length)];
+        v.omelanSprite = this.makeOmelanSprite(line);
+        v.omelanSprite.position.set(0, v.kind === 'bike' ? 2.25 : 2.55, 0);
+        v.group.add(v.omelanSprite);
+        v.omelanTimer = 2.1;
+      }
+      if (v.omelanTimer > 0) {
+        v.omelanTimer -= dt;
+        if (v.omelanTimer <= 0 && v.omelanSprite) {
+          v.group.remove(v.omelanSprite);
+          disposeSprite(v.omelanSprite);
+          v.omelanSprite = null;
+        }
+      }
+
+      v.group.position.x += v.dir * v.currentSpeed * dt;
+      if (Math.abs(v.group.position.x - playerPos.x) < 22) {
+        for (const w of v.wheels) {
+          if (w.userData.spinAxis === 'x') {
+            w.rotation.x += (w.userData.spinDir ?? 1) * v.currentSpeed * dt * 2.8;
+          } else {
+            w.rotation.z -= v.currentSpeed * dt * 2.8;
+          }
+        }
+      }
+      if (v.dir === 1 && v.group.position.x > 48) {
+        let spawnX = -(78 + Math.random() * 52);
+        for (const other of this.trafficVehicles) {
+          if (other !== v && other.dir === 1 && Math.abs(other.laneZ - v.laneZ) <= 0.75) {
+            if (Math.abs(other.group.position.x - spawnX) < 16) {
+              spawnX = Math.min(spawnX, other.group.position.x - 18);
+            }
+          }
+        }
+        v.group.position.x = spawnX;
+      }
+      if (v.dir === -1 && v.group.position.x < -48) {
+        let spawnX = 78 + Math.random() * 52;
+        for (const other of this.trafficVehicles) {
+          if (other !== v && other.dir === -1 && Math.abs(other.laneZ - v.laneZ) <= 0.75) {
+            if (Math.abs(other.group.position.x - spawnX) < 16) {
+              spawnX = Math.max(spawnX, other.group.position.x + 18);
+            }
+          }
+        }
+        v.group.position.x = spawnX;
+      }
+    }
 
   }
 
