@@ -135,6 +135,7 @@ import { openLaundryCashierModal, type LaundryCashierModalHost } from './ui/moda
 import { openLaundryPanelModal, type LaundryPanelModalHost } from './ui/modals/laundryPanelModal';
 import { updateHUD, type HudUpdateHost } from './ui/hud/updateHud';
 import { openDaySummaryModal, type DaySummaryModalHost } from './ui/modals/daySummaryModal';
+import { openBuDewiWarungModal, type BuDewiWarungModalHost } from './ui/modals/buDewiWarungModal';
 import { advanceToNextDay, type AdvanceDayHost } from './ui/advanceDay';
 import { openHelpModal } from './ui/modals/helpModal';
 import { openAdoptPetModal } from './ui/modals/petAdoptModal';
@@ -4859,161 +4860,27 @@ class JuraganKosGame {
   }
 
   private openBuDewiWarungModal() {
-    if (!this.isBuDewiOpen()) {
-      const h = Math.floor(((this.state.timeOfDay % 24) + 24) % 24);
-      const m = Math.floor((((this.state.timeOfDay % 1) + 1) % 1) * 60);
-      const clockStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-      this.openModal(
-        '🌙 Warung Pecel Bu Dewi — TUTUP',
-        `
-          <div style="text-align:center;padding:12px 6px;">
-            <div style="font-size:38px;margin-bottom:8px;">🏮</div>
-            <div style="font-size:15px;font-weight:800;color:#b91c1c;margin-bottom:6px;">Warung Tutup</div>
-            <div style="font-size:13px;color:#475569;line-height:1.5;margin-bottom:14px;">
-              Sekarang masih jam <b>${clockStr}</b>.<br/>
-              Warung Pecel Bu Dewi buka setiap sore–malam jam <b>17:00 – 03:00 pagi</b>.<br/>
-              Mampir lagi nanti sore ya, Juragan!
-            </div>
-            <button id="btn-budewi-closed-ok" class="btn-primary" style="width:100%;">Oke, Nanti Malam ke Sini</button>
-          </div>
-        `
-      );
-      document.getElementById('btn-budewi-closed-ok')?.addEventListener('click', () => this.closeModal());
-      return;
-    }
+    openBuDewiWarungModal(this.buDewiWarungHost());
+  }
 
-    const order = this.state.buDewiOrder;
-    const menu = [
-      { id: 'ayam', label: '🍗 Pecel Ayam + Nasi', price: 18_000, energy: 45 },
-      { id: 'lele', label: '🐟 Pecel Lele + Nasi', price: 15_000, energy: 38 },
-      { id: 'usus', label: '🍢 Sate Usus (3 tusuk)', price: 10_000, energy: 24 },
-      { id: 'kulit', label: '🍢 Sate Kulit Ayam (3 tusuk)', price: 11_000, energy: 26 },
-      { id: 'esteh', label: '🧊 Es Teh Manis', price: 5_000, energy: 16 },
-      { id: 'kopi', label: '☕ Kopi Panas', price: 6_000, energy: 22 },
-      { id: 'susu', label: '🥛 Susu Hangat', price: 7_000, energy: 25 },
-    ];
-
-    const errandHtml =
-      order && !order.pickedUp
-        ? `
-          <div style="background:#fff7ed;border:2px solid #f97316;border-radius:12px;padding:10px;margin-bottom:12px;">
-            <div style="font-size:12.5px;font-weight:800;color:#c2410c;margin-bottom:4px;">📦 Titipan Anak Kos (${order.tenantName})</div>
-            <div style="font-size:12.5px;color:#334155;margin-bottom:8px;">
-              Pesanan: <b>${order.itemLabel}</b> · Harga: <b>${formatRupiah(order.cost)}</b> (${
-                order.paidUpfront
-                  ? `uang makan sudah dititip di muka · antar dapat tip <b>${formatRupiah(order.tip)}</b>`
-                  : `diganti + tip <b>${formatRupiah(order.tip)}</b>`
-              })
-            </div>
-            <button id="btn-budewi-errand" class="btn-primary" style="width:100%;">
-              🍢 Beli & Bungkus Titipan ${order.tenantName} (${formatRupiah(order.cost)})
-            </button>
-          </div>
-        `
-        : order && order.pickedUp
-          ? `
-            <div style="background:#ecfdf5;border:1px solid #86efac;border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:12px;color:#166534;font-weight:700;">
-              ✅ Bungkusan ${order.itemLabel} sudah dibawa! Antar balik ke ${order.tenantName} di kos ya.
-            </div>
-          `
-          : '';
-
-    const curEnergy = Math.round(this.state.energy ?? 100);
-    const itemsHtml = menu
-      .map(
-        (m) => `
-          <div class="shop-item" style="padding:8px 10px;">
-            <div>
-              <strong>${m.label}</strong>
-              <div style="font-size:11.5px;color:#15803d;font-weight:700;">+${m.energy}⚡ Energi</div>
-            </div>
-            <button class="btn-primary btn-budewi-buy" data-id="${m.id}" style="padding:6px 10px;font-size:12px;">
-              Beli (${formatRupiah(m.price)})
-            </button>
-          </div>
-        `
-      )
-      .join('');
-
-    const spDewi = ensureStoryProgress(this.state);
-    const dewiEp = spDewi.buDewiEpisode ?? 0;
-    const dewiMinDays = [2, 6, 11];
-    const dewiStoryReady = dewiEp < 3 && this.state.day >= dewiMinDays[dewiEp];
-    const dewiStoryHtml = dewiStoryReady
-      ? `
-        <button id="btn-budewi-story" class="btn-warn" style="width:100%;margin-bottom:10px;font-weight:800;">
-          💬 Ngobrol Cerita Pribadi Bu Dewi (Episode ${dewiEp + 1}/3)
-        </button>
-      `
-      : '';
-
-    this.openModal(
-      '🍢 Warung Pecel Bu Dewi',
-      `
-        <div class="dialog-bubble" style="margin-bottom:10px;">
-          <b>Bu Dewi:</b> "Monggo Juragan! Baru goreng ayam & bakar sate usus hangat nih. Mau makan buat isi energi (sekarang <b>${curEnergy}%⚡</b>) atau beli titipan anak kos?"
-        </div>
-        ${dewiStoryHtml}
-        ${errandHtml}
-        <div style="font-size:12px;font-weight:800;color:#9a3412;margin-bottom:6px;">🍽️ Jajan Sendiri (Isi Energi Juragan):</div>
-        <div class="shop-list">${itemsHtml}</div>
-      `
-    );
-
-    document.getElementById('btn-budewi-story')?.addEventListener('click', () => {
-      this.openBuDewiStoryEpisode(dewiEp);
-    });
-
-    document.getElementById('btn-budewi-errand')?.addEventListener('click', () => {
-      if (!order || order.pickedUp) return;
-      if (this.state.money < order.cost) {
-        sfx.playAlert();
-        this.toast(`Uang kurang! Butuh ${formatRupiah(order.cost)} buat beli titipan ${order.tenantName}.`, 'danger');
-        return;
-      }
-      this.state.money -= order.cost;
-      order.pickedUp = true;
-      sfx.playSizzle('fry');
-      sfx.playCash();
-      this.world.playPlayerGesture('wave', 0.9);
-      const isPastBedtime = this.state.timeOfDay >= 21.5 || this.state.timeOfDay < 6;
-      if (isPastBedtime) {
-        const tRoom = this.state.rooms[order.roomIndex];
-        if (tRoom?.tenant) this.adjustTenantSatisfaction(tRoom.tenant, -4);
-        this.clampRating(-0.08, 'routine');
-        this.toast(
-          `Titipan ${order.tenantName} baru dibeli lewat jam tidur (21:30)! Rating turun (−0,08★). Tetap taruh di depan pintunya ya.`,
-          'warn'
-        );
-      } else {
-        this.toast(`Bu Dewi: "Ini bungkusannya Juragan!" Antar ${order.itemLabel} ke ${order.tenantName} sebelum jam tidur (21:30).`);
-      }
-      this.syncAndSave();
-      this.closeModal();
-    });
-
-    this.elModalBody.querySelectorAll<HTMLButtonElement>('.btn-budewi-buy').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const item = menu.find((x) => x.id === btn.dataset.id);
-        if (!item) return;
-        if (this.state.money < item.price) {
-          sfx.playAlert();
-          this.toast(`Uang kurang! Butuh ${formatRupiah(item.price)}.`, 'danger');
-          return;
-        }
-        this.state.money -= item.price;
-        this.state.totalSpent = (this.state.totalSpent ?? 0) + item.price;
-        this.state.energy = Math.min(100, (this.state.energy ?? 100) + item.energy);
-        this.logBankTx(`Jajan Warung Bu Dewi: ${item.label}`, -item.price, 'belanja');
-        sfx.playSizzle('fry');
-        sfx.playBell();
-        this.world.playPlayerGesture('celebrate', 0.85);
-        this.world.spawnPlayerFeedback('sparkle');
-        this.toast(`Mantap! Makan ${item.label} di Warung Bu Dewi (+${item.energy}⚡ Energi -> ${Math.round(this.state.energy)}%).`);
-        this.syncAndSave();
-        this.openBuDewiWarungModal();
-      });
-    });
+  /** Bagian kelas yang dipakai modal Warung Pecel Bu Dewi. */
+  private buDewiWarungHost(): BuDewiWarungModalHost {
+    return {
+      currentState: () => this.state,
+      isBuDewiOpen: () => this.isBuDewiOpen(),
+      elModalBody: this.elModalBody,
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      toast: (msg, variant) => this.toast(msg, variant),
+      syncAndSave: () => this.syncAndSave(),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      clampRating: (delta, source) => this.clampRating(delta, source),
+      adjustTenantSatisfaction: (t, delta) => this.adjustTenantSatisfaction(t, delta),
+      openBuDewiWarungModal: () => this.openBuDewiWarungModal(),
+      openBuDewiStoryEpisode: (ep) => this.openBuDewiStoryEpisode(ep),
+      playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
+      spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
+    };
   }
 
   private tickWarung(_dt: number) {
