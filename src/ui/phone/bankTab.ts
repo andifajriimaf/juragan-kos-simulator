@@ -7,6 +7,7 @@ import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data.ts';
 import { computeMinInstallment, ECONOMY_CONFIG, getRatingTierInfo } from '../../economyConfig.ts';
 import { getStaffSalary } from '../../game/staffSalary.ts';
+import { supplyPackCost } from '../../game/supplyService.ts';
 import { escapeHtml } from '../html.ts';
 
 export interface BankTabView {
@@ -38,9 +39,8 @@ export function renderBankTab(st: GameState, view: BankTabView): string {
   const loanBal = risk?.loanBalance ?? 0;
   const loanSource = risk?.loanSource ?? 'none';
   const unpaidStaffArrears = risk?.unpaidStaffSalary ?? 0;
-  const discountMult = st.story?.ucokCourierActive ? 0.8 : 1;
-  const laundryPackCost = Math.round(ECONOMY_CONFIG.sideBusiness.laundrySupplyPackCost * discountMult);
-  const warungPackCost = Math.round(ECONOMY_CONFIG.sideBusiness.warungSupplyPackCost * discountMult);
+  const laundryPackCost = supplyPackCost('laundry', Boolean(st.story?.ucokCourierActive));
+  const warungPackCost = supplyPackCost('warung', Boolean(st.story?.ucokCourierActive));
   const criticalLeft =
     risk?.criticalDebtStartDay != null
       ? Math.max(0, ECONOMY_CONFIG.debt.criticalDebtDays - (st.day - risk.criticalDebtStartDay))

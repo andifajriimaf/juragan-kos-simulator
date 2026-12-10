@@ -123,6 +123,7 @@ import { installSeededRandomFromQuery } from './game/rng';
 import { isInteractionSkipped } from './game/interactionRules';
 import { computeObjectiveHint } from './game/objectiveHint';
 import { consumeLaundrySupplies, laundryPricePerItem } from './game/laundryService';
+import { supplyPackCost } from './game/supplyService';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 const APP_VERSION = '0.2.0';
@@ -642,12 +643,7 @@ class JuraganKosGame {
       },
       onBuySupplies: (kind) => {
         const risk = this.ensureRisk();
-        const disc = this.state.story?.ucokCourierActive ? 0.8 : 1.0;
-        const rawCost =
-          kind === 'laundry'
-            ? ECONOMY_CONFIG.sideBusiness.laundrySupplyPackCost
-            : ECONOMY_CONFIG.sideBusiness.warungSupplyPackCost;
-        const cost = this.state.testMode ? 0 : Math.round(rawCost * disc);
+        const cost = this.state.testMode ? 0 : supplyPackCost(kind, Boolean(this.state.story?.ucokCourierActive));
         if (this.state.money < cost) {
           sfx.playAlert();
           this.toast(`Saldo belum cukup ${formatRupiah(cost)} untuk beli stok bahan!`, 'warn');
