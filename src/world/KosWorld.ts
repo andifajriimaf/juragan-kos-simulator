@@ -23,6 +23,7 @@ import {
   characterColliderAabb,
   resolveNpcColliderPushout as resolveNpcColliderPushoutImpl,
   resolvePlayerActorCollisions as resolvePlayerActorCollisionsImpl,
+  steerAroundActors as steerAroundActorsImpl,
 } from './actorCollision';
 import {
   makeGateSignTexture as makeGateSignTextureImpl,
@@ -38,6 +39,7 @@ import { appendKolamSafeWaypoints, buildExitRoomWaypointsInRoom, isUnderRoofInBo
 import { FeedbackSystem } from './feedback';
 import { InteractionRing } from './interactionRing';
 import { NightLampHalos } from './nightLampHalos';
+import { ConstructionAnimation, type ConstructionKind } from './constructionAnimation';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -210,17 +212,7 @@ export class KosWorld {
   private elevatorTargetY = 0;
   private elevatorDoorHoldTimer = 0;
   private elevatorDoors: { floor: 1 | 2; baseY: number; doorL: THREE.Mesh; doorR: THREE.Mesh; open: number }[] = [];
-  private constructionAnim: {
-    kind: 'lantai_2' | 'lahan_baru' | 'blok_b_lantai_2';
-    elapsed: number;
-    duration: number;
-    targetGroup: THREE.Group;
-    roofGroup: THREE.Group | null;
-    anchorY: number;
-    fxGroup: THREE.Group;
-    scaffoldGroup: THREE.Group;
-    dustPuffs: { mesh: THREE.Mesh; baseX: number; baseY: number; baseZ: number; phase: number; speed: number }[];
-  } | null = null;
+  private construction = new ConstructionAnimation();
   private sideBusinessGroup = new THREE.Group();
   private currentSideBusiness: string = '';
   private laundryRoofGroup: THREE.Group | null = null;
@@ -717,16 +709,7 @@ export class KosWorld {
    * Play a 4-second construction animation (bamboo scaffolding + orange tarp + rising dust puffs + smooth rise)
    * when building Lantai 2, Blok B, or Blok B Lantai 2. Zero external assets, cleaned up via removeAndDispose.
    */
-  public playConstructionAnimation(kind: 'lantai_2' | 'lahan_baru' | 'blok_b_lantai_2') {
-    if (this.constructionAnim) {
-      const prev = this.constructionAnim;
-      prev.targetGroup.scale.set(1, 1, 1);
-      prev.targetGroup.position.y = 0;
-      if (prev.roofGroup) prev.roofGroup.position.y = 3.18;
-      removeAndDispose(this.scene, prev.fxGroup);
-      this.constructionAnim = null;
-    }
-
+  public playConstructionAnimation(kind: ConstructionKind) {
     const isFloor2A = kind === 'lantai_2';
     const isBlockB2 = kind === 'blok_b_lantai_2';
     const targetGroup = isFloor2A
@@ -737,137 +720,11 @@ export class KosWorld {
     const roofGroup = isFloor2A ? this.roofGroup : isBlockB2 ? this.blockBRoof : null;
     const anchorY = isFloor2A || isBlockB2 ? 3.18 : 0;
     const centerX = isFloor2A ? 0 : 14.5;
-    const centerZ = -4.35;
-    const halfW = 6.55;
-    const frontZ = centerZ + 3.45;
-    const backZ = centerZ - 3.35;
-    const scafBaseY = anchorY;
-    const scafH = 3.35;
-
-    const fxGroup = new THREE.Group();
-    const scaffoldGroup = new THREE.Group();
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0xb47b44, roughness: 0.85 });
-    const plankMat = new THREE.MeshStandardMaterial({ color: 0xd6a56e, roughness: 0.82 });
-    const tarpMat = new THREE.MeshStandardMaterial({
-      color: 0xf97316,
-      roughness: 0.78,
-      transparent: true,
-      opacity: 0.86,
-      side: THREE.DoubleSide,
-    });
-    const poleGeo = new THREE.CylinderGeometry(0.055, 0.06, scafH, 6);
-    const poleCoords: [number, number][] = [
-      [centerX - halfW, frontZ],
-      [centerX - halfW * 0.35, frontZ],
-      [centerX + halfW * 0.35, frontZ],
-      [centerX + halfW, frontZ],
-      [centerX - halfW, backZ],
-      [centerX + halfW, backZ],
-    ];
-    for (const [px, pz] of poleCoords) {
-      const pole = new THREE.Mesh(poleGeo, poleMat);
-      pole.position.set(px, scafBaseY + scafH * 0.5, pz);
-      scaffoldGroup.add(pole);
-    }
-    const beamGeo = new THREE.BoxGeometry(halfW * 2 + 0.3, 0.09, 0.14);
-    for (const by of [scafBaseY + 1.15, scafBaseY + 2.35, scafBaseY + scafH - 0.12]) {
-      const beam = new THREE.Mesh(beamGeo, plankMat);
-      beam.position.set(centerX, by, frontZ);
-      scaffoldGroup.add(beam);
-    }
-    // Orange construction tarp banner across the front scaffolding
-    const tarp = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 1.75, 1.15), tarpMat);
-    tarp.position.set(centerX, scafBaseY + 1.75, frontZ + 0.09);
-    scaffoldGroup.add(tarp);
-    fxGroup.add(scaffoldGroup);
-
-    const dustGeo = new THREE.SphereGeometry(0.42, 7, 6);
-    const dustPuffs: { mesh: THREE.Mesh; baseX: number; baseY: number; baseZ: number; phase: number; speed: number }[] = [];
-    for (let i = 0; i < 14; i++) {
-      const dMat = new THREE.MeshBasicMaterial({
-        color: i % 2 === 0 ? 0xfef3c7 : 0xe7e5e4,
-        transparent: true,
-        opacity: 0.65,
-        depthWrite: false,
-      });
-      const mesh = new THREE.Mesh(dustGeo, dMat);
-      const frac = i / 13;
-      const baseX = centerX - halfW + frac * (halfW * 2);
-      const baseZ = frontZ - 0.35 + (i % 3) * 0.35;
-      const baseY = scafBaseY + 0.25 + (i % 4) * 0.55;
-      mesh.position.set(baseX, baseY, baseZ);
-      fxGroup.add(mesh);
-      dustPuffs.push({ mesh, baseX, baseY, baseZ, phase: (i * 0.23) % 1, speed: 0.55 + (i % 4) * 0.14 });
-    }
-
-    this.scene.add(fxGroup);
-    targetGroup.visible = true;
-    targetGroup.scale.set(1, 0.05, 1);
-    targetGroup.position.y = anchorY * (1 - 0.05);
-    if (roofGroup) roofGroup.position.y = 0.05 * 3.18;
-
-    this.constructionAnim = {
-      kind,
-      elapsed: 0,
-      duration: 4.0,
-      targetGroup,
-      roofGroup,
-      anchorY,
-      fxGroup,
-      scaffoldGroup,
-      dustPuffs,
-    };
+    this.construction.start(this.scene, kind, targetGroup, roofGroup, anchorY, centerX);
   }
 
   private updateConstructionAnimation(dt: number) {
-    const anim = this.constructionAnim;
-    if (!anim) return;
-    anim.elapsed += dt;
-    const t = Math.min(1, anim.elapsed / anim.duration);
-
-    // Smooth ease-out rise from 12%..86% of the 4s animation
-    const riseRaw = Math.max(0, Math.min(1, (t - 0.1) / 0.76));
-    const ease = 1 - Math.pow(1 - riseRaw, 3);
-    const scaleY = 0.05 + ease * 0.95;
-    anim.targetGroup.visible = true;
-    anim.targetGroup.scale.set(1, scaleY, 1);
-    anim.targetGroup.position.y = anim.anchorY * (1 - scaleY);
-    if (anim.roofGroup) {
-      anim.roofGroup.position.y = scaleY * 3.18;
-    }
-
-    // Subtle construction vibration on scaffolding; sink away smoothly in the final 15%
-    if (t < 0.85) {
-      anim.scaffoldGroup.position.y = Math.sin(anim.elapsed * 26) * 0.025;
-      anim.scaffoldGroup.scale.setScalar(1);
-    } else {
-      const out = (t - 0.85) / 0.15;
-      anim.scaffoldGroup.position.y = -out * 0.65;
-      anim.scaffoldGroup.scale.set(1, Math.max(0.05, 1 - out), 1);
-    }
-
-    // Billowing dust puffs
-    const fadeOut = t > 0.82 ? Math.max(0, 1 - (t - 0.82) / 0.18) : 1;
-    for (const p of anim.dustPuffs) {
-      p.phase = (p.phase + dt * p.speed) % 1;
-      const sc = 0.55 + p.phase * 1.45;
-      p.mesh.scale.setScalar(sc);
-      p.mesh.position.set(
-        p.baseX + Math.sin(anim.elapsed * 2.5 + p.baseX) * 0.28,
-        p.baseY + p.phase * 2.1,
-        p.baseZ + p.phase * 0.45
-      );
-      (p.mesh.material as THREE.MeshBasicMaterial).opacity = Math.sin(p.phase * Math.PI) * 0.62 * fadeOut;
-    }
-
-    if (t >= 1) {
-      anim.targetGroup.scale.set(1, 1, 1);
-      anim.targetGroup.position.y = 0;
-      if (anim.roofGroup) anim.roofGroup.position.y = 3.18;
-      removeAndDispose(this.scene, anim.fxGroup);
-      this.constructionAnim = null;
-      this.shadowDirty = true;
-    }
+    if (this.construction.update(dt, this.scene)) this.shadowDirty = true;
   }
 
   public isOjolReadyForPickup(): boolean {
@@ -1082,7 +939,7 @@ export class KosWorld {
         rig.group.rotation.y = 0;
         rig.setWalking(true);
 
-        const badge = makeBadgeSprite('PAK RW', '#d97706');
+        const badge = makeBadgeSprite('PAK RT', '#d97706');
         badge.position.set(0, 2.38, 0);
         rig.group.add(badge);
 
@@ -4962,7 +4819,13 @@ export class KosWorld {
       const paintId = rState.wallPaint ?? 'krem';
       const roomLampOn = rState.lampOn !== false;
       const bathLampOn = rState.bathLampOn !== false;
-      const darkState: 'normal' | 'off' | 'broken' = rState.lampBroken
+      const lampFault = Boolean(
+        rState.lampBroken ||
+          (rState.tenant?.complaint &&
+            !rState.tenant.complaint.resolved &&
+            rState.tenant.complaint.kind === 'mati_lampu')
+      );
+      const darkState: 'normal' | 'off' | 'broken' = lampFault
         ? 'broken'
         : !roomLampOn
           ? 'off'
@@ -4982,7 +4845,7 @@ export class KosWorld {
       rv.door.targetAngle = rState.doorOpen ? -Math.PI * 0.52 : 0;
       rv.bathDoor.targetAngle = rState.bathDoorOpen ? -Math.PI * 0.52 : 0;
 
-      if (rState.lampBroken) {
+      if (lampFault) {
         rv.bulbMat.emissive.setHex(0x450a0a);
         rv.bulbMat.emissiveIntensity = 0.22;
         rv.ceilingLight.intensity = 0;
@@ -5000,7 +4863,7 @@ export class KosWorld {
         rv.ceilingLight.intensity = state.timeOfDay >= 17 || state.timeOfDay < 6.5 ? 1.35 : 0.65;
         rv.darknessBox.visible = false;
       }
-      if (!bathLampOn) {
+      if (lampFault || !bathLampOn) {
         rv.bathBulbMat.emissive.setHex(0x334155);
         rv.bathBulbMat.emissiveIntensity = 0.05;
         rv.bathLight.intensity = 0.02;
@@ -8942,127 +8805,14 @@ export class KosWorld {
     state?: GameState,
     skipBench = false
   ): { dirX: number; dirZ: number } {
-    const len = Math.hypot(goalDx, goalDz);
-    if (len < 0.001) return { dirX: 0, dirZ: 0 };
-    const fx = goalDx / len;
-    const fz = goalDz / len;
-    let steerX = 0;
-    let steerZ = 0;
-    for (const a of this.actorPositions) {
-      if (a.obj === selfObj) continue;
-      if (skipBench) continue; // Approaching a reserved bench seat: never bounce off seated neighbors!
-      if (Math.abs(a.y - pos.y) > 1.2) continue;
-      const ox = a.x - pos.x;
-      const oz = a.z - pos.z;
-      const d = Math.hypot(ox, oz);
-      if (d < 0.001 || d > 1.55) continue;
-      const dot = (ox * fx + oz * fz) / d;
-      if (d < 0.78 || dot > 0.12) {
-        // Cross product determines whether obstacle is to the right or left -> sidestep smoothly around!
-        const cross = fx * oz - fz * ox;
-        const sideX = cross >= 0 ? fz : -fz;
-        const sideZ = cross >= 0 ? -fx : fx;
-        const closeness = 1 - Math.min(1, d / 1.55);
-        const w = (closeness * closeness * 2.1) + (d < 0.7 ? 0.9 : 0.35);
-        steerX += sideX * w;
-        steerZ += sideZ * w;
-        if (d < 0.65) {
-          steerX -= (ox / d) * 0.75;
-          steerZ -= (oz / d) * 0.75;
-        }
-      }
-    }
-    // Steer NPCs smoothly around static ground-floor props (benches, chairs, ponds, gazebo, pillars, warung) so they curve around instead of walking in place!
-    if (state && pos.y < 1.8) {
-      const lookX = pos.x + fx * 0.85;
-      const lookZ = pos.z + fz * 0.85;
-      for (let i = 0; i < this.colliders.length; i++) {
-        const c = this.colliders[i];
-        if (c.floor === 2 || c.maxZ < -2.75) continue;
-        if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
-        if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
-        if (c.requireTaman && (!state.upgrades.taman_mewah || state.upgrades.kolam_mewah)) continue;
-      if (c.requireFasadMewah && !state.upgrades.fasad_mewah) continue;
-        if (c.requireGazebo && !state.yardDecor?.gazebo_taman) continue;
-        if (c.requireKolamMewah && !state.upgrades.kolam_mewah) continue;
-        if (c.requireNoKolamMewah && state.upgrades.kolam_mewah) continue;
-        if (c.requireLaundry && state.sideBusiness !== 'laundry') continue;
-        if (c.isLaundryDoor && state.laundry?.doorOpen) continue;
-        if (skipBench && c.minZ >= 3.5 && c.maxZ <= 4.7 && c.minX >= -5.5 && c.maxX <= -3.1) continue;
-        if (skipBench && c.requireKolamMewah && c.maxX - c.minX < 1.2) continue;
-
-        const clX = Math.max(c.minX, Math.min(lookX, c.maxX));
-        const clZ = Math.max(c.minZ, Math.min(lookZ, c.maxZ));
-        const ld = Math.hypot(lookX - clX, lookZ - clZ);
-        const curClX = Math.max(c.minX, Math.min(pos.x, c.maxX));
-        const curClZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
-        const cd = Math.hypot(pos.x - curClX, pos.z - curClZ);
-
-        if (ld < 0.72 || cd < 0.70) {
-          const cx = (c.minX + c.maxX) * 0.5;
-          const cz = (c.minZ + c.maxZ) * 0.5;
-          // Use true surface normal from closest box edge (fallback to center) so rectangular benches/pillars/planters push cleanly outward
-          const nx = cd > 0.001 ? (pos.x - curClX) / cd : (pos.x - cx) / (Math.hypot(pos.x - cx, pos.z - cz) || 1);
-          const nz = cd > 0.001 ? (pos.z - curClZ) / cd : (pos.z - cz) / (Math.hypot(pos.x - cx, pos.z - cz) || 1);
-          // If goal direction already points cleanly away from this obstacle, do NOT keep orbiting it (prevents pillar/post circling!)
-          const movingAway = fx * nx + fz * nz;
-          if (movingAway > 0.25 && ld >= cd) continue;
-          const t1x = -nz;
-          const t1z = nx;
-          const t2x = nz;
-          const t2z = -nx;
-          const dot1 = t1x * fx + t1z * fz;
-          const dot2 = t2x * fx + t2z * fz;
-          const sideBias = (pos.x - cx) * t1x + (pos.z - cz) * t1z;
-          const nowMs = performance.now();
-          const prevTurn = this.npcAvoidTurn.get(selfObj);
-          const lockedSign = prevTurn && prevTurn.expiresAt > nowMs ? prevTurn.sign : undefined;
-          const turnSign = chooseObstacleTurnSign(dot1, dot2, sideBias, lockedSign);
-          // Lock turn direction for 1.4s so the NPC commits to curving cleanly around the obstacle (never left-right shuffling!)
-          this.npcAvoidTurn.set(selfObj, { sign: turnSign, expiresAt: nowMs + 1400 });
-          const tanX = turnSign === 1 ? t1x : t2x;
-          const tanZ = turnSign === 1 ? t1z : t2z;
-          if (cd < 0.56 && movingAway < 0.15) {
-            // Very close to obstacle and still heading into it: decisively turn along the edge instead of pushing nose in
-            const outX = tanX * 0.88 + nx * 0.47;
-            const outZ = tanZ * 0.88 + nz * 0.47;
-            const oLen = Math.hypot(outX, outZ) || 1;
-            return { dirX: outX / oLen, dirZ: outZ / oLen };
-          }
-          const urgency = cd < 0.64 ? 3.2 : 2.0;
-          steerX += tanX * urgency + nx * (cd < 0.58 ? 1.35 : 0.5);
-          steerZ += tanZ * urgency + nz * (cd < 0.58 ? 1.35 : 0.5);
-        }
-      }
-    }
-
-    // Steer NPCs smoothly around the compact central luxury koi pond without stuttering (tangent matches travel direction!)
-    if (this.kolamMewahGroup.visible && pos.y < 1.8) {
-      const px = 7.45 - pos.x;
-      const pz = 1.65 - pos.z;
-      const pd = Math.hypot(px, pz);
-      if (pd > 0.001 && pd < 2.65) {
-        const outX = -px / pd;
-        const outZ = -pz / pd;
-        // Pick whichever tangent (CW or CCW) aligns with the NPC's intended forward direction so it NEVER fights itself!
-        let tangX = -outZ;
-        let tangZ = outX;
-        if (tangX * fx + tangZ * fz < 0) {
-          tangX = -tangX;
-          tangZ = -tangZ;
-        }
-        const tRamp = 1 - pd / 2.65;
-        const pushTang = tRamp * 1.75;
-        const pushOut = pd < 2.25 ? ((2.25 - pd) / 0.45) * 1.9 : 0;
-        steerX += tangX * pushTang + outX * pushOut;
-        steerZ += tangZ * pushTang + outZ * pushOut;
-      }
-    }
-    const rx = fx + steerX;
-    const rz = fz + steerZ;
-    const rLen = Math.hypot(rx, rz);
-    if (rLen < 0.001) return { dirX: fx, dirZ: fz };
-    return { dirX: rx / rLen, dirZ: rz / rLen };
+    return steerAroundActorsImpl(selfObj, pos, goalDx, goalDz, {
+      actorPositions: this.actorPositions,
+      colliders: this.colliders,
+      koiPondVisible: this.kolamMewahGroup.visible,
+      npcAvoidTurn: this.npcAvoidTurn,
+      state,
+      skipBench,
+    });
   }
 
   public update(
@@ -9077,234 +8827,12 @@ export class KosWorld {
     if (!this.playerRig?.isSitting) {
       this.resolvePlayerActorCollisions(playerPos);
     }
-    // Smoothly glide luxury elevator cabin between Floor 1 & Floor 2 + slide doors open when Juragan or tenants use it
-    if (this.elevatorCabinGroup && this.elevatorGroup.visible) {
-      const diffY = this.elevatorTargetY - this.elevatorCabinGroup.position.y;
-      if (Math.abs(diffY) > 0.005) {
-        this.elevatorCabinGroup.position.y += diffY * Math.min(1, dt * 6.5);
-      } else {
-        this.elevatorCabinGroup.position.y = this.elevatorTargetY;
-      }
-      if (this.elevatorDoorHoldTimer > 0) {
-        this.elevatorDoorHoldTimer = Math.max(0, this.elevatorDoorHoldTimer - dt);
-      }
-      const cabinY = this.elevatorCabinGroup.position.y;
-      const cabinMoving = Math.abs(this.elevatorTargetY - cabinY) > 0.14;
-      for (const ed of this.elevatorDoors) {
-        const cabinAtFloor = !cabinMoving && Math.abs(cabinY - ed.baseY) < 0.16;
-        let wantOpen = false;
-        if (cabinAtFloor) {
-          if (this.elevatorDoorHoldTimer > 0 && Math.abs(this.elevatorTargetY - ed.baseY) < 0.2) {
-            wantOpen = true;
-          } else if (
-            Math.abs(playerPos.x - 7.25) < 1.35 &&
-            playerPos.z < -2.35 &&
-            playerPos.z > -4.35 &&
-            Math.abs(playerPos.y - ed.baseY) < 0.8
-          ) {
-            wantOpen = true;
-          } else {
-            for (const rv of this.rooms) {
-              const tPos = rv.tenantRig?.group.position;
-              if (
-                tPos &&
-                rv.tenantRig?.group.parent === this.scene &&
-                Math.abs(tPos.x - 7.25) < 1.25 &&
-                tPos.z < -2.2 &&
-                tPos.z > -4.55 &&
-                Math.abs(tPos.y - ed.baseY) < 0.65
-              ) {
-                wantOpen = true;
-                break;
-              }
-            }
-          }
-        }
-        const targetOpen = wantOpen ? 1 : 0;
-        ed.open += (targetOpen - ed.open) * Math.min(1, dt * 5.5);
-        ed.doorL.position.x = -0.36 - ed.open * 0.44;
-        ed.doorR.position.x = 0.36 + ed.open * 0.44;
-      }
-    }
-    // Animate temporary 3D hand prop (broom, watering can, coffee mug)
-    if (this.playerHandPropGroup && this.playerHandPropTimer > 0) {
-      this.playerHandPropTimer -= dt;
-      if (this.playerHandPropKind === 'broom') {
-        this.playerHandPropGroup.rotation.set(0, Math.sin(elapsed * 10) * 0.22, Math.sin(elapsed * 10) * 0.14);
-      } else if (this.playerHandPropKind === 'watering') {
-        this.playerHandPropGroup.rotation.x = 0.25 + Math.sin(elapsed * 8) * 0.18;
-      } else {
-        this.playerHandPropGroup.rotation.set(0, 0, Math.sin(elapsed * 6) * 0.08);
-      }
-      if (this.playerHandPropTimer <= 0) {
-        this.playerHandPropGroup.visible = false;
-        this.playerHandPropKind = null;
-      }
-    }
-
-    this.animFrameCounter = (this.animFrameCounter + 1) & 3;
-    this.animFrameParity = this.animFrameCounter & 1;
-    this.interactRingView.update(elapsed);
-    // Update bobbing 3D Quest Waypoint Marker (throttle target scan to 4Hz, keep 60fps smooth bobbing!)
-    if (this.questMarker) {
-      this.questTargetTimer -= dt;
-      if (this.questTargetTimer <= 0) {
-        this.questTargetTimer = 0.25;
-        let target: { x: number; y: number; z: number } | null = null;
-        const activeTrash = state.trashSpots.find((t) => t.active);
-        const brokenRoomIdx = state.rooms.findIndex((r) => r.lampBroken);
-        const claimedChaps = state.story?.claimedChapters ?? [];
-        const isEarlyTutorial = !claimedChaps.includes(1);
-        const bannerUnlocked = state.tenantsServed > 0 || state.rooms.some((r) => r.tenant !== null);
-        const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant);
-
-        if (state.ojolOrder?.active && state.ojolOrder.pickedUp && !state.ojolOrder.placedAtDoor) {
-          const rv = this.rooms[state.ojolOrder.roomIndex];
-          if (rv) target = { x: rv.centerX, y: rv.baseY + 2.55, z: -3.15 };
-        } else if (state.buDewiOrder && state.buDewiOrder.pickedUp && !state.buDewiOrder.placedAtDoor) {
-          const rv = this.rooms[state.buDewiOrder.roomIndex];
-          if (rv) target = { x: rv.centerX, y: rv.baseY + 2.55, z: -3.15 };
-        } else if (isEarlyTutorial && activeTrash) {
-          target = { x: activeTrash.x, y: 1.25, z: activeTrash.z };
-        } else if (isEarlyTutorial && brokenRoomIdx >= 0 && this.rooms[brokenRoomIdx]) {
-          const rv = this.rooms[brokenRoomIdx];
-          target = { x: rv.centerX + 0.72, y: rv.baseY + 2.35, z: -3.2 };
-        } else if (isEarlyTutorial && state.prospectiveTenant) {
-          target = { x: 1.45, y: 2.45, z: 3.85 };
-        } else if (!claimedChaps.includes(2) && bannerUnlocked && !state.bannerInstalled && hasEmptyRoomForBanner) {
-          target = { x: -3.6, y: 2.05, z: 5.75 };
-        }
-        this.cachedQuestTarget = target;
-      }
-      if (this.cachedQuestTarget) {
-        this.questMarker.visible = true;
-        this.questMarker.position.set(
-          this.cachedQuestTarget.x,
-          this.cachedQuestTarget.y + Math.sin(elapsed * 4.2) * 0.16,
-          this.cachedQuestTarget.z
-        );
-        this.questMarker.rotation.y = elapsed * 2.2;
-      } else {
-        this.questMarker.visible = false;
-      }
-    }
-    // The Sims-style deterministic cutaway: consistently hide roofs & upper floor above the player's current room/veranda
-    // (for BOTH Blok A & Blok B, Floor 1 & Floor 2, rooms & bathrooms) so rotating the camera NEVER flickers!
-    const inBuilding = playerPos.z < -2.35;
-    const inRoom = playerPos.z < -3.25;
-    const inBlockB = playerPos.x > 7.8;
-    const playerFloor: 1 | 2 = playerPos.y > 1.8 ? 2 : 1;
-    const camBehindRoof = cameraPos.z < -2.5 && playerPos.z > cameraPos.z + 1.2;
-    const showRoofA = !isIsometric || (!(inBuilding && !inBlockB) && !camBehindRoof);
-    const showRoofB = !isIsometric || (!(inBuilding && inBlockB) && !camBehindRoof);
-    this.roofGroup.visible = showRoofA;
-    this.ceilingMesh.visible = showRoofA;
-    this.blockBRoof.visible = showRoofB;
-    // Laundry interior roof cutaway + smooth swinging entry door!
-    const inLaundry =
-      state.upgrades.lahan_baru &&
-      state.sideBusiness === 'laundry' &&
-      playerPos.x >= 18.08 &&
-      playerPos.x <= 20.95 &&
-      playerPos.z >= 0.08 &&
-      playerPos.z <= 4.98;
-    if (this.laundryRoofGroup) {
-      this.laundryRoofGroup.visible = !inLaundry;
-    }
-    if (this.laundryDoorPivot) {
-      const targetAngle = state.laundry?.doorOpen ? Math.PI * 0.52 : 0;
-      this.laundryDoorAngle += (targetAngle - this.laundryDoorAngle) * Math.min(1, dt * 8);
-      this.laundryDoorPivot.rotation.y = this.laundryDoorAngle;
-    }
-    // CRITICAL: When inside a Floor 1 room/veranda of Blok A OR Blok B, hide Floor 2 of that block cleanly ala The Sims!
-    const hideFloor2A = isIsometric && inBuilding && !inBlockB && playerFloor === 1;
-    const hideFloor2B = isIsometric && inBuilding && inBlockB && playerFloor === 1;
-    this.secondFloorGroup.visible = Boolean(state.upgrades.lantai_2) && !hideFloor2A;
-    this.blockBSecondFloorGroup.visible = Boolean(state.upgrades.blok_b_lantai_2) && !hideFloor2B;
-    if (this.floor2RightRailMesh) {
-      this.floor2RightRailMesh.visible = !state.upgrades.blok_b_lantai_2;
-    }
-    // Also hide the front kos residence sign when inside a room so it never obscures the view!
-    this.fasadMewahGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofA;
-    this.floor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah) && !hideFloor2A;
-    this.blockBLuxGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofB;
-    this.blockBFloor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah) && !hideFloor2B;
-
-    // Animate luxury centerpiece koi pond (swimming koi + expanding ripples) when owned & near camera!
-    if (this.kolamMewahGroup.visible && Math.hypot(playerPos.x - 7.45, playerPos.z - 1.65) < 20) {
-      const cxK = 7.45;
-      const czK = 1.65;
-      for (const koi of this.kolamMewahKoi) {
-        const ang = elapsed * koi.speed + koi.phase;
-        koi.mesh.position.x = cxK + Math.cos(ang) * koi.radius;
-        koi.mesh.position.z = czK + Math.sin(ang) * koi.radius;
-        koi.mesh.rotation.y = -ang + (koi.speed > 0 ? 0 : Math.PI);
-      }
-      for (let i = 0; i < this.kolamMewahRipples.length; i++) {
-        const rp = this.kolamMewahRipples[i];
-        const phase = (elapsed * 0.65 + i / this.kolamMewahRipples.length) % 1;
-        const sc = 0.6 + phase * 1.65;
-        rp.scale.set(sc, sc, 1);
-        (rp.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.45;
-      }
-      for (const drop of this.kolamMewahDrops) {
-        const t = (elapsed * 1.35 + drop.phase) % 1;
-        let r = 0;
-        let y = 0.32;
-        if (drop.tier === 0) {
-          // Top spire jet spraying up & arcing down into upper bowl (y: 1.96 -> 2.32 -> 1.56)
-          r = 0.06 + t * 0.36;
-          y = 1.94 + Math.sin(t * Math.PI) * 0.42 - t * 0.38;
-        } else if (drop.tier === 1) {
-          // Cascading from upper bowl rim (r=0.48, y=1.56) into lower bowl (r=0.72, y=0.96)
-          r = 0.47 + t * 0.24;
-          y = 1.56 - t * t * 0.6;
-        } else {
-          // Cascading from lower bowl rim (r=0.88, y=0.96) into koi pond surface (r=1.18, y=0.32)
-          r = 0.87 + t * 0.3;
-          y = 0.96 - t * t * 0.64;
-        }
-        drop.mesh.position.set(cxK + Math.cos(drop.angle) * r, y, czK + Math.sin(drop.angle) * r);
-      }
-    }
-
-    // Animate sparkling water fountain arcs + cascading lower-ring splashes + expanding pond ripples when nearby!
-    if (
-      this.tamanMewahGroup.visible &&
-      this.fountainDrops.length > 0 &&
-      Math.hypot(playerPos.x - -4.3, playerPos.z - 1.35) < 19
-    ) {
-      const half = Math.floor(this.fountainDrops.length / 2);
-      for (let i = 0; i < this.fountainDrops.length; i++) {
-        const drop = this.fountainDrops[i];
-        if (i < half) {
-          // Upper nozzle arcs falling into upper & lower bowls
-          const phase = (elapsed * 1.45 + i / half) % 1;
-          const angle = (i / half) * Math.PI * 2 + elapsed * 0.45;
-          const radius = 0.06 + phase * 0.56;
-          const y = 1.76 - 0.96 * phase * phase + 0.28 * phase;
-          drop.position.set(-4.3 + Math.cos(angle) * radius, y, 1.35 + Math.sin(angle) * radius);
-          drop.scale.setScalar(0.75 + (1 - phase) * 0.45);
-        } else {
-          // Lower bowl rim cascading splash droplets landing right into the lower pond ring!
-          const j = i - half;
-          const phase = (elapsed * 1.85 + j / half) % 1;
-          const angle = (j / half) * Math.PI * 2 - elapsed * 0.35;
-          const radius = 0.64 + phase * 0.42;
-          const y = 0.85 - 0.62 * phase * phase + 0.08 * phase;
-          drop.position.set(-4.3 + Math.cos(angle) * radius, y, 1.35 + Math.sin(angle) * radius);
-          drop.scale.setScalar(0.65 + (1 - phase) * 0.55);
-        }
-      }
-      // Expanding concentric ripple rings across the lower pond ring
-      for (let ri = 0; ri < this.fountainRipples.length; ri++) {
-        const rMesh = this.fountainRipples[ri];
-        const phase = (elapsed * 0.72 + ri / this.fountainRipples.length) % 1;
-        const sc = 0.72 + phase * 0.66;
-        rMesh.scale.set(sc, sc, 1);
-        (rMesh.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.62;
-      }
-    }
+    this.updateElevator(dt, playerPos);
+    this.updatePlayerHandProp(dt, elapsed);
+    this.updateQuestMarker(dt, elapsed, state);
+    const { inRoom, playerFloor, showRoofA, showRoofB } = this.updateRoomCutaway(dt, playerPos, cameraPos, isIsometric, state);
+    this.updateKoiPond(elapsed, playerPos);
+    this.updateFountain(elapsed, playerPos);
 
     // Smart 360° Line-of-Sight Wall Cutaway for Laundry walls so walls NEVER block camera view of Juragan!
     if (this.laundryBackWall) {
@@ -11353,5 +10881,250 @@ export class KosWorld {
     this.streetLight.intensity = nightLampIntensity * 1.4;
     this.streetLight.visible = lampOn;
     this.nightLampHalos.set(light.haloOpacity, lampOn);
+  }
+  private updateElevator(dt: number, playerPos: THREE.Vector3) {
+    // Smoothly glide luxury elevator cabin between Floor 1 & Floor 2 + slide doors open when Juragan or tenants use it
+    if (this.elevatorCabinGroup && this.elevatorGroup.visible) {
+      const diffY = this.elevatorTargetY - this.elevatorCabinGroup.position.y;
+      if (Math.abs(diffY) > 0.005) {
+        this.elevatorCabinGroup.position.y += diffY * Math.min(1, dt * 6.5);
+      } else {
+        this.elevatorCabinGroup.position.y = this.elevatorTargetY;
+      }
+      if (this.elevatorDoorHoldTimer > 0) {
+        this.elevatorDoorHoldTimer = Math.max(0, this.elevatorDoorHoldTimer - dt);
+      }
+      const cabinY = this.elevatorCabinGroup.position.y;
+      const cabinMoving = Math.abs(this.elevatorTargetY - cabinY) > 0.14;
+      for (const ed of this.elevatorDoors) {
+        const cabinAtFloor = !cabinMoving && Math.abs(cabinY - ed.baseY) < 0.16;
+        let wantOpen = false;
+        if (cabinAtFloor) {
+          if (this.elevatorDoorHoldTimer > 0 && Math.abs(this.elevatorTargetY - ed.baseY) < 0.2) {
+            wantOpen = true;
+          } else if (
+            Math.abs(playerPos.x - 7.25) < 1.35 &&
+            playerPos.z < -2.35 &&
+            playerPos.z > -4.35 &&
+            Math.abs(playerPos.y - ed.baseY) < 0.8
+          ) {
+            wantOpen = true;
+          } else {
+            for (const rv of this.rooms) {
+              const tPos = rv.tenantRig?.group.position;
+              if (
+                tPos &&
+                rv.tenantRig?.group.parent === this.scene &&
+                Math.abs(tPos.x - 7.25) < 1.25 &&
+                tPos.z < -2.2 &&
+                tPos.z > -4.55 &&
+                Math.abs(tPos.y - ed.baseY) < 0.65
+              ) {
+                wantOpen = true;
+                break;
+              }
+            }
+          }
+        }
+        const targetOpen = wantOpen ? 1 : 0;
+        ed.open += (targetOpen - ed.open) * Math.min(1, dt * 5.5);
+        ed.doorL.position.x = -0.36 - ed.open * 0.44;
+        ed.doorR.position.x = 0.36 + ed.open * 0.44;
+      }
+    }
+  }
+
+  private updatePlayerHandProp(dt: number, elapsed: number) {
+    // Animate temporary 3D hand prop (broom, watering can, coffee mug)
+    if (this.playerHandPropGroup && this.playerHandPropTimer > 0) {
+      this.playerHandPropTimer -= dt;
+      if (this.playerHandPropKind === 'broom') {
+        this.playerHandPropGroup.rotation.set(0, Math.sin(elapsed * 10) * 0.22, Math.sin(elapsed * 10) * 0.14);
+      } else if (this.playerHandPropKind === 'watering') {
+        this.playerHandPropGroup.rotation.x = 0.25 + Math.sin(elapsed * 8) * 0.18;
+      } else {
+        this.playerHandPropGroup.rotation.set(0, 0, Math.sin(elapsed * 6) * 0.08);
+      }
+      if (this.playerHandPropTimer <= 0) {
+        this.playerHandPropGroup.visible = false;
+        this.playerHandPropKind = null;
+      }
+    }
+  }
+
+  private updateQuestMarker(dt: number, elapsed: number, state: GameState) {
+    // Update bobbing 3D Quest Waypoint Marker (throttle target scan to 4Hz, keep 60fps smooth bobbing!)
+    if (this.questMarker) {
+      this.questTargetTimer -= dt;
+      if (this.questTargetTimer <= 0) {
+        this.questTargetTimer = 0.25;
+        let target: { x: number; y: number; z: number } | null = null;
+        const activeTrash = state.trashSpots.find((t) => t.active);
+        const brokenRoomIdx = state.rooms.findIndex((r) => r.lampBroken);
+        const claimedChaps = state.story?.claimedChapters ?? [];
+        const isEarlyTutorial = !claimedChaps.includes(1);
+        const bannerUnlocked = state.tenantsServed > 0 || state.rooms.some((r) => r.tenant !== null);
+        const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant);
+
+        if (state.ojolOrder?.active && state.ojolOrder.pickedUp && !state.ojolOrder.placedAtDoor) {
+          const rv = this.rooms[state.ojolOrder.roomIndex];
+          if (rv) target = { x: rv.centerX, y: rv.baseY + 2.55, z: -3.15 };
+        } else if (state.buDewiOrder && state.buDewiOrder.pickedUp && !state.buDewiOrder.placedAtDoor) {
+          const rv = this.rooms[state.buDewiOrder.roomIndex];
+          if (rv) target = { x: rv.centerX, y: rv.baseY + 2.55, z: -3.15 };
+        } else if (isEarlyTutorial && activeTrash) {
+          target = { x: activeTrash.x, y: 1.25, z: activeTrash.z };
+        } else if (isEarlyTutorial && brokenRoomIdx >= 0 && this.rooms[brokenRoomIdx]) {
+          const rv = this.rooms[brokenRoomIdx];
+          target = { x: rv.centerX + 0.72, y: rv.baseY + 2.35, z: -3.2 };
+        } else if (isEarlyTutorial && state.prospectiveTenant) {
+          target = { x: 1.45, y: 2.45, z: 3.85 };
+        } else if (!claimedChaps.includes(2) && bannerUnlocked && !state.bannerInstalled && hasEmptyRoomForBanner) {
+          target = { x: -3.6, y: 2.05, z: 5.75 };
+        }
+        this.cachedQuestTarget = target;
+      }
+      if (this.cachedQuestTarget) {
+        this.questMarker.visible = true;
+        this.questMarker.position.set(
+          this.cachedQuestTarget.x,
+          this.cachedQuestTarget.y + Math.sin(elapsed * 4.2) * 0.16,
+          this.cachedQuestTarget.z
+        );
+        this.questMarker.rotation.y = elapsed * 2.2;
+      } else {
+        this.questMarker.visible = false;
+      }
+    }
+  }
+  private updateRoomCutaway(
+    dt: number,
+    playerPos: THREE.Vector3,
+    cameraPos: THREE.Vector3,
+    isIsometric: boolean,
+    state: GameState
+  ): { inRoom: boolean; playerFloor: 1 | 2; showRoofA: boolean; showRoofB: boolean } {
+    // The Sims-style deterministic cutaway: consistently hide roofs & upper floor above the player's current room/veranda
+    // (for BOTH Blok A & Blok B, Floor 1 & Floor 2, rooms & bathrooms) so rotating the camera NEVER flickers!
+    const inBuilding = playerPos.z < -2.35;
+    const inRoom = playerPos.z < -3.25;
+    const inBlockB = playerPos.x > 7.8;
+    const playerFloor: 1 | 2 = playerPos.y > 1.8 ? 2 : 1;
+    const camBehindRoof = cameraPos.z < -2.5 && playerPos.z > cameraPos.z + 1.2;
+    const showRoofA = !isIsometric || (!(inBuilding && !inBlockB) && !camBehindRoof);
+    const showRoofB = !isIsometric || (!(inBuilding && inBlockB) && !camBehindRoof);
+    this.roofGroup.visible = showRoofA;
+    this.ceilingMesh.visible = showRoofA;
+    this.blockBRoof.visible = showRoofB;
+    // Laundry interior roof cutaway + smooth swinging entry door!
+    const inLaundry =
+      state.upgrades.lahan_baru &&
+      state.sideBusiness === 'laundry' &&
+      playerPos.x >= 18.08 &&
+      playerPos.x <= 20.95 &&
+      playerPos.z >= 0.08 &&
+      playerPos.z <= 4.98;
+    if (this.laundryRoofGroup) {
+      this.laundryRoofGroup.visible = !inLaundry;
+    }
+    if (this.laundryDoorPivot) {
+      const targetAngle = state.laundry?.doorOpen ? Math.PI * 0.52 : 0;
+      this.laundryDoorAngle += (targetAngle - this.laundryDoorAngle) * Math.min(1, dt * 8);
+      this.laundryDoorPivot.rotation.y = this.laundryDoorAngle;
+    }
+    // CRITICAL: When inside a Floor 1 room/veranda of Blok A OR Blok B, hide Floor 2 of that block cleanly ala The Sims!
+    const hideFloor2A = isIsometric && inBuilding && !inBlockB && playerFloor === 1;
+    const hideFloor2B = isIsometric && inBuilding && inBlockB && playerFloor === 1;
+    this.secondFloorGroup.visible = Boolean(state.upgrades.lantai_2) && !hideFloor2A;
+    this.blockBSecondFloorGroup.visible = Boolean(state.upgrades.blok_b_lantai_2) && !hideFloor2B;
+    if (this.floor2RightRailMesh) {
+      this.floor2RightRailMesh.visible = !state.upgrades.blok_b_lantai_2;
+    }
+    // Also hide the front kos residence sign when inside a room so it never obscures the view!
+    this.fasadMewahGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofA;
+    this.floor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah) && !hideFloor2A;
+    this.blockBLuxGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofB;
+    this.blockBFloor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah) && !hideFloor2B;
+    return { inRoom, playerFloor, showRoofA, showRoofB };
+  }
+
+  private updateKoiPond(elapsed: number, playerPos: THREE.Vector3) {
+    // Animate luxury centerpiece koi pond (swimming koi + expanding ripples) when owned & near camera!
+    if (this.kolamMewahGroup.visible && Math.hypot(playerPos.x - 7.45, playerPos.z - 1.65) < 20) {
+      const cxK = 7.45;
+      const czK = 1.65;
+      for (const koi of this.kolamMewahKoi) {
+        const ang = elapsed * koi.speed + koi.phase;
+        koi.mesh.position.x = cxK + Math.cos(ang) * koi.radius;
+        koi.mesh.position.z = czK + Math.sin(ang) * koi.radius;
+        koi.mesh.rotation.y = -ang + (koi.speed > 0 ? 0 : Math.PI);
+      }
+      for (let i = 0; i < this.kolamMewahRipples.length; i++) {
+        const rp = this.kolamMewahRipples[i];
+        const phase = (elapsed * 0.65 + i / this.kolamMewahRipples.length) % 1;
+        const sc = 0.6 + phase * 1.65;
+        rp.scale.set(sc, sc, 1);
+        (rp.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.45;
+      }
+      for (const drop of this.kolamMewahDrops) {
+        const t = (elapsed * 1.35 + drop.phase) % 1;
+        let r = 0;
+        let y = 0.32;
+        if (drop.tier === 0) {
+          // Top spire jet spraying up & arcing down into upper bowl (y: 1.96 -> 2.32 -> 1.56)
+          r = 0.06 + t * 0.36;
+          y = 1.94 + Math.sin(t * Math.PI) * 0.42 - t * 0.38;
+        } else if (drop.tier === 1) {
+          // Cascading from upper bowl rim (r=0.48, y=1.56) into lower bowl (r=0.72, y=0.96)
+          r = 0.47 + t * 0.24;
+          y = 1.56 - t * t * 0.6;
+        } else {
+          // Cascading from lower bowl rim (r=0.88, y=0.96) into koi pond surface (r=1.18, y=0.32)
+          r = 0.87 + t * 0.3;
+          y = 0.96 - t * t * 0.64;
+        }
+        drop.mesh.position.set(cxK + Math.cos(drop.angle) * r, y, czK + Math.sin(drop.angle) * r);
+      }
+    }
+  }
+
+  private updateFountain(elapsed: number, playerPos: THREE.Vector3) {
+    // Animate sparkling water fountain arcs + cascading lower-ring splashes + expanding pond ripples when nearby!
+    if (
+      this.tamanMewahGroup.visible &&
+      this.fountainDrops.length > 0 &&
+      Math.hypot(playerPos.x - -4.3, playerPos.z - 1.35) < 19
+    ) {
+      const half = Math.floor(this.fountainDrops.length / 2);
+      for (let i = 0; i < this.fountainDrops.length; i++) {
+        const drop = this.fountainDrops[i];
+        if (i < half) {
+          // Upper nozzle arcs falling into upper & lower bowls
+          const phase = (elapsed * 1.45 + i / half) % 1;
+          const angle = (i / half) * Math.PI * 2 + elapsed * 0.45;
+          const radius = 0.06 + phase * 0.56;
+          const y = 1.76 - 0.96 * phase * phase + 0.28 * phase;
+          drop.position.set(-4.3 + Math.cos(angle) * radius, y, 1.35 + Math.sin(angle) * radius);
+          drop.scale.setScalar(0.75 + (1 - phase) * 0.45);
+        } else {
+          // Lower bowl rim cascading splash droplets landing right into the lower pond ring!
+          const j = i - half;
+          const phase = (elapsed * 1.85 + j / half) % 1;
+          const angle = (j / half) * Math.PI * 2 - elapsed * 0.35;
+          const radius = 0.64 + phase * 0.42;
+          const y = 0.85 - 0.62 * phase * phase + 0.08 * phase;
+          drop.position.set(-4.3 + Math.cos(angle) * radius, y, 1.35 + Math.sin(angle) * radius);
+          drop.scale.setScalar(0.65 + (1 - phase) * 0.55);
+        }
+      }
+      // Expanding concentric ripple rings across the lower pond ring
+      for (let ri = 0; ri < this.fountainRipples.length; ri++) {
+        const rMesh = this.fountainRipples[ri];
+        const phase = (elapsed * 0.72 + ri / this.fountainRipples.length) % 1;
+        const sc = 0.72 + phase * 0.66;
+        rMesh.scale.set(sc, sc, 1);
+        (rMesh.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.62;
+      }
+    }
   }
 }

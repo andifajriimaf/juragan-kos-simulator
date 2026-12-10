@@ -3684,8 +3684,8 @@ class JuraganKosGame {
                   room.lampOn = true;
                   if (lampComplaint) {
                     lampComplaint.resolved = true;
-                    ensureStoryProgress(this.state).complaintsResolvedCount += 1;
                   }
+                  ensureStoryProgress(this.state).complaintsResolvedCount += 1;
                   this.logBankTx(`Ganti Bohlam Kamar ${room.id}`, -cost, 'perbaikan');
                   this.clampRating(0.15);
                   sfx.playRepair();
@@ -3719,7 +3719,7 @@ class JuraganKosGame {
           });
         }
 
-        if (room.furniture.kipas) {
+        if (!isBroken && room.furniture.kipas) {
           choices.push({
             label: fanOn ? `Matikan Kipas Angin Kamar ${room.id}` : `Nyalakan Kipas Angin Kamar ${room.id}`,
             sublabel: fanOn ? 'Saat ini: BERPUTAR' : 'Saat ini: MATI',
@@ -3734,28 +3734,30 @@ class JuraganKosGame {
           });
         }
 
-        choices.push({
-          label: bathLampOn ? `Matikan Lampu Kamar Mandi ${room.id}` : `Nyalakan Lampu Kamar Mandi ${room.id}`,
-          sublabel: bathLampOn ? 'Saat ini: MENYALA' : 'Saat ini: MATI',
-          tone: bathLampOn ? 'default' : 'primary',
-          onSelect: () => {
-            this.closeModal();
-            this.requestTenantRoomPermission(
-              target.roomIndex!,
-              bathLampOn ? 'mematikan lampu kamar mandi' : 'menyalakan lampu kamar mandi',
-              () => {
-                room.bathLampOn = !bathLampOn;
-                sfx.playSwitch(room.bathLampOn);
-                this.toast(
-                  room.bathLampOn
-                    ? `Lampu Kamar Mandi ${room.id} dinyalakan.`
-                    : `Lampu Kamar Mandi ${room.id} dimatikan.`
-                );
-                this.syncAndSave();
-              }
-            );
-          },
-        });
+        if (!isBroken) {
+          choices.push({
+            label: bathLampOn ? `Matikan Lampu Kamar Mandi ${room.id}` : `Nyalakan Lampu Kamar Mandi ${room.id}`,
+            sublabel: bathLampOn ? 'Saat ini: MENYALA' : 'Saat ini: MATI',
+            tone: bathLampOn ? 'default' : 'primary',
+            onSelect: () => {
+              this.closeModal();
+              this.requestTenantRoomPermission(
+                target.roomIndex!,
+                bathLampOn ? 'mematikan lampu kamar mandi' : 'menyalakan lampu kamar mandi',
+                () => {
+                  room.bathLampOn = !bathLampOn;
+                  sfx.playSwitch(room.bathLampOn);
+                  this.toast(
+                    room.bathLampOn
+                      ? `Lampu Kamar Mandi ${room.id} dinyalakan.`
+                      : `Lampu Kamar Mandi ${room.id} dimatikan.`
+                  );
+                  this.syncAndSave();
+                }
+              );
+            },
+          });
+        }
 
         choices.push({
           label: 'Tutup',
@@ -3778,7 +3780,7 @@ class JuraganKosGame {
             pantsColor: this.state.player.pantsColor,
           },
           text: isBroken
-            ? `Bohlam utama Kamar ${room.id} sedang putus/mati. Pilih saklar yang ingin kamu tekan atau ganti bohlamnya:`
+            ? `Bohlam & aliran lampu Kamar ${room.id} sedang rusak/mati. Perbaiki & ganti bohlamnya dulu sebelum saklar bisa dipakai:`
             : `Pilih lampu yang ingin dinyalakan atau dimatikan di Kamar ${room.id}:`,
           choices,
         });
