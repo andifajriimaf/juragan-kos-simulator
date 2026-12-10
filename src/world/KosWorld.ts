@@ -37,6 +37,7 @@ import { RainWetness } from './rainWetness';
 import { appendKolamSafeWaypoints, buildExitRoomWaypointsInRoom, isUnderRoofInBounds } from './roomNavigation';
 import { FeedbackSystem } from './feedback';
 import { InteractionRing } from './interactionRing';
+import { NightLampHalos } from './nightLampHalos';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -417,42 +418,9 @@ export class KosWorld {
   private hemiLight: THREE.HemisphereLight;
   private ambientLight: THREE.AmbientLight;
   private porchLights: THREE.PointLight[] = [];
-  private nightLampHaloMat: THREE.SpriteMaterial | null = null;
-  private nightLampHalos: THREE.Sprite[] = [];
+  private nightLampHalos = new NightLampHalos();
   private interactRingView = new InteractionRing();
 
-  private addNightLampHalo(x: number, y: number, z: number, scale = 1.65) {
-    if (!this.nightLampHaloMat) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 64;
-      canvas.height = 64;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
-        g.addColorStop(0, 'rgba(255, 241, 200, 0.92)');
-        g.addColorStop(0.35, 'rgba(255, 198, 108, 0.45)');
-        g.addColorStop(1, 'rgba(255, 170, 64, 0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, 64, 64);
-      }
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.needsUpdate = true;
-      this.nightLampHaloMat = new THREE.SpriteMaterial({
-        map: tex,
-        color: 0xffd79a,
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        opacity: 0,
-      });
-    }
-    const sp = new THREE.Sprite(this.nightLampHaloMat);
-    sp.position.set(x, y, z);
-    sp.scale.set(scale, scale, 1);
-    sp.visible = false;
-    this.scene.add(sp);
-    this.nightLampHalos.push(sp);
-  }
   private mobileRoomLight: THREE.PointLight | null = null;
   private mobileBathLight: THREE.PointLight | null = null;
   private streetLight: THREE.PointLight;
@@ -603,7 +571,7 @@ export class KosWorld {
     this.streetLight = new THREE.PointLight(0xffcf77, 0, 24, 1);
     this.streetLight.position.set(-6.5, 4.3, 7.2);
     this.scene.add(this.streetLight);
-    this.addNightLampHalo(-6.5, 4.3, 7.2, 2.35);
+    this.nightLampHalos.add(this.scene, -6.5, 4.3, 7.2, 2.35);
 
     // Player root group; populated via setPlayerAppearance()
     this.playerRoot.position.set(0, 0, 2.8);
@@ -2017,7 +1985,7 @@ export class KosWorld {
       const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 10), lanternMat);
       lantern.position.set(lx, 2.86, -1.6);
       this.scene.add(lantern);
-      this.addNightLampHalo(lx, 2.84, -1.6, 1.55);
+      this.nightLampHalos.add(this.scene, lx, 2.84, -1.6, 1.55);
 
       if (!this.isMobileGpu || lx === 0) {
         const pLight = new THREE.PointLight(0xffb85c, 0.0, this.isMobileGpu ? 20 : 18, 1);
@@ -11378,11 +11346,6 @@ export class KosWorld {
     }
     this.streetLight.intensity = nightLampIntensity * 1.4;
     this.streetLight.visible = lampOn;
-    if (this.nightLampHaloMat) {
-      this.nightLampHaloMat.opacity = light.haloOpacity;
-      for (const sp of this.nightLampHalos) {
-        sp.visible = lampOn && light.haloOpacity > 0.02;
-      }
-    }
+    this.nightLampHalos.set(light.haloOpacity, lampOn);
   }
 }
