@@ -4963,7 +4963,13 @@ export class KosWorld {
       const paintId = rState.wallPaint ?? 'krem';
       const roomLampOn = rState.lampOn !== false;
       const bathLampOn = rState.bathLampOn !== false;
-      const darkState: 'normal' | 'off' | 'broken' = rState.lampBroken
+      const lampFault = Boolean(
+        rState.lampBroken ||
+          (rState.tenant?.complaint &&
+            !rState.tenant.complaint.resolved &&
+            rState.tenant.complaint.kind === 'mati_lampu')
+      );
+      const darkState: 'normal' | 'off' | 'broken' = lampFault
         ? 'broken'
         : !roomLampOn
           ? 'off'
@@ -4983,7 +4989,7 @@ export class KosWorld {
       rv.door.targetAngle = rState.doorOpen ? -Math.PI * 0.52 : 0;
       rv.bathDoor.targetAngle = rState.bathDoorOpen ? -Math.PI * 0.52 : 0;
 
-      if (rState.lampBroken) {
+      if (lampFault) {
         rv.bulbMat.emissive.setHex(0x450a0a);
         rv.bulbMat.emissiveIntensity = 0.22;
         rv.ceilingLight.intensity = 0;
@@ -5001,7 +5007,7 @@ export class KosWorld {
         rv.ceilingLight.intensity = state.timeOfDay >= 17 || state.timeOfDay < 6.5 ? 1.35 : 0.65;
         rv.darknessBox.visible = false;
       }
-      if (!bathLampOn) {
+      if (lampFault || !bathLampOn) {
         rv.bathBulbMat.emissive.setHex(0x334155);
         rv.bathBulbMat.emissiveIntensity = 0.05;
         rv.bathLight.intensity = 0.02;
