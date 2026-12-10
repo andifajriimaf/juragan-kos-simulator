@@ -786,12 +786,30 @@ html, body {
 .title-btn-slot,
 .title-btn-reset {
   flex: 1;
-  padding: 10px 12px;
-  border-radius: 12px;
-  font-size: 13px;
+  min-width: 0;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 9px 8px;
+  border-radius: 13px;
+  font-size: 12.5px;
   font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
   cursor: pointer;
   transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.title-sub-ico {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.title-sub-lbl {
+  font-size: 12px;
+  letter-spacing: 0.1px;
 }
 
 .title-btn-test {

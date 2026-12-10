@@ -1849,7 +1849,7 @@ class JuraganKosGame {
         })
         .join('');
       this.openModal(
-        'Pilih Save untuk Dilanjutkan',
+        'Load Game',
         `${autosaveCard}
          <div class="setting-card">
            <div class="setting-card-head">Slot Save Manual (3 Slot)</div>
@@ -9512,11 +9512,16 @@ class JuraganKosGame {
       this.updateRaycast();
     }
     if (onTitleScreen) {
-      // Opsi A (Split Kiri Sinematik): sudut statis agar kosan & gerbang tampil penuh di kanan lalu dibekukan (hemat baterai)
-      const angle = -0.12;
-      const radius = 18.6;
-      this.camera.position.set(Math.sin(angle) * radius - 3.6, 7.8, 2.6 + Math.cos(angle) * radius);
-      this.camera.lookAt(-3.6, 1.9, -1.6);
+      // Fokus ke depan bangunan Kos Berkah: di portrait tepat di tengah layar, di landscape split kiri sinematik
+      if (this.camera.aspect < 1.0) {
+        this.camera.position.set(1.2, 6.2, 16.5);
+        this.camera.lookAt(0.0, 2.0, -2.5);
+      } else {
+        const angle = -0.1;
+        const radius = 17.8;
+        this.camera.position.set(Math.sin(angle) * radius - 2.6, 7.2, 1.8 + Math.cos(angle) * radius);
+        this.camera.lookAt(-2.6, 2.1, -2.2);
+      }
     }
     if (!this.isMobileDevice && this.world.consumeShadowDirty()) {
       this.renderer.shadowMap.needsUpdate = true;
