@@ -134,6 +134,7 @@ import { openWarungCashierModal, type WarungCashierModalHost } from './ui/modals
 import { openLaundryCashierModal, type LaundryCashierModalHost } from './ui/modals/laundryCashierModal';
 import { openLaundryPanelModal, type LaundryPanelModalHost } from './ui/modals/laundryPanelModal';
 import { updateHUD, type HudUpdateHost } from './ui/hud/updateHud';
+import { openDaySummaryModal, type DaySummaryModalHost } from './ui/modals/daySummaryModal';
 import { openHelpModal } from './ui/modals/helpModal';
 import { openAdoptPetModal } from './ui/modals/petAdoptModal';
 import { openStoryChaptersModal } from './ui/modals/storyChaptersModal';
@@ -7391,77 +7392,18 @@ class JuraganKosGame {
       return;
     }
 
-    // Enhanced Night/Morning Summary Card (Pemasukan/Pengeluaran, Rating Tier, Kepuasan Penghuni, Target Besok, & Cliffhanger!)
-    const prevDay = Math.max(1, this.state.day - 1);
-    const prevTxs = (this.state.bankHistory ?? []).filter((tx) => tx.day === prevDay);
-    const incomeYesterday = prevTxs.filter((tx) => tx.amount > 0).reduce((acc, tx) => acc + tx.amount, 0);
-    const expenseYesterday = prevTxs.filter((tx) => tx.amount < 0).reduce((acc, tx) => acc + Math.abs(tx.amount), 0);
-    const netYesterday = incomeYesterday - expenseYesterday;
-    const netColor = netYesterday >= 0 ? '#15803d' : '#dc2626';
-    const netSign = netYesterday >= 0 ? '+' : '−';
+    openDaySummaryModal(this.daySummaryHost(), events, monthlyBillSummaryHtml);
+  }
 
-    const satRows = this.state.rooms
-      .filter((r) => r.tenant)
-      .map((r) => {
-        const t = r.tenant!;
-        const delta = t.lastSatisfactionDelta ?? 0;
-        const dStr = delta > 0 ? `<span style="color:#15803d;">+${delta}%</span>` : delta < 0 ? `<span style="color:#dc2626;">${delta}%</span>` : `<span style="color:#64748b;">0%</span>`;
-        return `<span style="display:inline-block;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:3px 7px;margin:2px;font-size:11.5px;"><b>${t.name}</b> (${r.id}): ${t.satisfaction ?? 74}% (${dStr})</span>`;
-      })
-      .join('');
-    const targetsHtml = getTomorrowTargets(this.state)
-      .map((tg) => `<li>${tg}</li>`)
-      .join('');
-    const cliffhanger = getNightCliffhanger(this.state);
-    const listHtml = events.map((e) => `<li>${e}</li>`).join('');
-
-    this.openModal(
-      `Ringkasan Malam → Pagi Hari ${this.state.day}`,
-      `
-        <div class="daily-summary-grid">
-          <div class="ds-box">
-            <div class="ds-label">Pemasukan Hari ${prevDay}</div>
-            <div class="ds-val in">+${formatRupiah(incomeYesterday)}</div>
-          </div>
-          <div class="ds-box">
-            <div class="ds-label">Pengeluaran Hari ${prevDay}</div>
-            <div class="ds-val out">−${formatRupiah(expenseYesterday)}</div>
-          </div>
-          <div class="ds-box">
-            <div class="ds-label">Laba Bersih Hari ${prevDay}</div>
-            <div class="ds-val" style="color:${netColor};">${netSign}${formatRupiah(Math.abs(netYesterday))}</div>
-          </div>
-          <div class="ds-box">
-            <div class="ds-label">Saldo &amp; Reputasi</div>
-            <div class="ds-val">${formatRupiah(this.state.money)} &bull; ★${this.state.rating.toFixed(2)}</div>
-          </div>
-        </div>
-        <div class="ds-bill-note" style="border-left:4px solid ${tierFinal.badgeColor};background:#f8fafc;">
-          <b style="color:${tierFinal.badgeColor};">${tierFinal.label}</b> — ${tierFinal.effectsSummary}
-        </div>
-        ${monthlyBillSummaryHtml}
-        ${satRows ? `<div style="margin:6px 0;"><div style="font-size:11.5px;font-weight:700;color:#475569;margin-bottom:3px;">Kepuasan Penghuni:</div>${satRows}</div>` : ''}
-        <div class="ds-bill-note" style="background:#fef3c7;border-color:#fde68a;color:#92400e;">📰 ${getDailyVillageGossip(this.state)}</div>
-        <div class="dialog-bubble" style="margin-bottom:6px;">
-          <strong>Kejadian Hari Ini:</strong>
-          <ul style="margin:5px 0 0 18px; line-height:1.45; font-size:12.5px;">${listHtml}</ul>
-        </div>
-        <div class="dialog-bubble" style="background:#eff6ff;border-color:#bfdbfe;margin-bottom:6px;">
-          <strong style="color:#1d4ed8;">🎯 Target Hari ${this.state.day}:</strong>
-          <ul style="margin:5px 0 0 18px; line-height:1.45; font-size:12.5px;">${targetsHtml}</ul>
-        </div>
-        <div style="font-style:italic;font-size:12.5px;color:#6d28d9;background:#f5f3ff;border:1px dashed #c4b5fd;border-radius:10px;padding:7px 10px;margin-bottom:8px;">
-          ✨ ${cliffhanger}
-        </div>
-        <button class="btn-primary" id="btn-start-day">Mulai Aktivitas Hari ${this.state.day}</button>
-      `
-    );
-    document.getElementById('btn-start-day')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.closeModal();
-      this.maybeTriggerDilemmaOrWeeklyOrIncident();
-      this.maybeShowBab6Ending();
-    });
+  /** Bagian kelas yang dipakai kartu ringkasan malam → pagi. */
+  private daySummaryHost(): DaySummaryModalHost {
+    return {
+      currentState: () => this.state,
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      maybeTriggerDilemmaOrWeeklyOrIncident: () => this.maybeTriggerDilemmaOrWeeklyOrIncident(),
+      maybeShowBab6Ending: () => this.maybeShowBab6Ending(),
+    };
   }
 
   private spendEnergy(amount: number) {

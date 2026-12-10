@@ -1,0 +1,110 @@
+// Modal "Ringkasan Malam → Pagi": kartu pemasukan/pengeluaran kemarin, laba
+// bersih, saldo & reputasi, tier rating, tagihan 10 hari, kepuasan penghuni,
+// gosip kampung, daftar kejadian, target hari ini, dan cliffhanger. Dipindah
+// dari `advanceToNextDay` di `main.ts` supaya modal punya modul sendiri; teks,
+// warna, & urutan kartunya tidak diubah.
+
+import type { GameState } from '../../types.ts';
+import { formatRp as formatRupiah } from '../../data/data.ts';
+import { getRatingTierInfo } from '../../data/economyConfig.ts';
+import { getDailyVillageGossip } from '../../story/gossip.ts';
+import { getNightCliffhanger, getTomorrowTargets } from '../../story/hints.ts';
+import { sfx } from '../../audio/index.ts';
+
+/** Bagian `JuraganKosGame` yang dipakai kartu ringkasan malam. */
+export interface DaySummaryModalHost {
+  currentState(): GameState;
+  openModal(title: string, html: string): void;
+  closeModal(): void;
+  /** Setelah kartu ditutup: kartu dilema / tantangan mingguan / insiden. */
+  maybeTriggerDilemmaOrWeeklyOrIncident(): void;
+  /** Setelah kartu ditutup: ending Bab 6 kalau syaratnya sudah terpenuhi. */
+  maybeShowBab6Ending(): void;
+}
+
+/** Kartu ringkasan malam kemarin → pagi hari ini, plus tombol mulai aktivitas. */
+export function openDaySummaryModal(
+  host: DaySummaryModalHost,
+  events: string[],
+  monthlyBillSummaryHtml: string
+): void {
+  const st = host.currentState();
+  const tierFinal = getRatingTierInfo(st.rating);
+
+  // Enhanced Night/Morning Summary Card (Pemasukan/Pengeluaran, Rating Tier, Kepuasan Penghuni, Target Besok, & Cliffhanger!)
+  const prevDay = Math.max(1, st.day - 1);
+  const prevTxs = (st.bankHistory ?? []).filter((tx) => tx.day === prevDay);
+  const incomeYesterday = prevTxs.filter((tx) => tx.amount > 0).reduce((acc, tx) => acc + tx.amount, 0);
+  const expenseYesterday = prevTxs.filter((tx) => tx.amount < 0).reduce((acc, tx) => acc + Math.abs(tx.amount), 0);
+  const netYesterday = incomeYesterday - expenseYesterday;
+  const netColor = netYesterday >= 0 ? '#15803d' : '#dc2626';
+  const netSign = netYesterday >= 0 ? '+' : '−';
+
+  const satRows = st.rooms
+    .filter((r) => r.tenant)
+    .map((r) => {
+      const t = r.tenant!;
+      const delta = t.lastSatisfactionDelta ?? 0;
+      const dStr =
+        delta > 0
+          ? `<span style="color:#15803d;">+${delta}%</span>`
+          : delta < 0
+            ? `<span style="color:#dc2626;">${delta}%</span>`
+            : `<span style="color:#64748b;">0%</span>`;
+      return `<span style="display:inline-block;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:3px 7px;margin:2px;font-size:11.5px;"><b>${t.name}</b> (${r.id}): ${t.satisfaction ?? 74}% (${dStr})</span>`;
+    })
+    .join('');
+  const targetsHtml = getTomorrowTargets(st)
+    .map((tg) => `<li>${tg}</li>`)
+    .join('');
+  const cliffhanger = getNightCliffhanger(st);
+  const listHtml = events.map((e) => `<li>${e}</li>`).join('');
+
+  host.openModal(
+    `Ringkasan Malam → Pagi Hari ${st.day}`,
+    `
+        <div class="daily-summary-grid">
+          <div class="ds-box">
+            <div class="ds-label">Pemasukan Hari ${prevDay}</div>
+            <div class="ds-val in">+${formatRupiah(incomeYesterday)}</div>
+          </div>
+          <div class="ds-box">
+            <div class="ds-label">Pengeluaran Hari ${prevDay}</div>
+            <div class="ds-val out">−${formatRupiah(expenseYesterday)}</div>
+          </div>
+          <div class="ds-box">
+            <div class="ds-label">Laba Bersih Hari ${prevDay}</div>
+            <div class="ds-val" style="color:${netColor};">${netSign}${formatRupiah(Math.abs(netYesterday))}</div>
+          </div>
+          <div class="ds-box">
+            <div class="ds-label">Saldo &amp; Reputasi</div>
+            <div class="ds-val">${formatRupiah(st.money)} &bull; ★${st.rating.toFixed(2)}</div>
+          </div>
+        </div>
+        <div class="ds-bill-note" style="border-left:4px solid ${tierFinal.badgeColor};background:#f8fafc;">
+          <b style="color:${tierFinal.badgeColor};">${tierFinal.label}</b> — ${tierFinal.effectsSummary}
+        </div>
+        ${monthlyBillSummaryHtml}
+        ${satRows ? `<div style="margin:6px 0;"><div style="font-size:11.5px;font-weight:700;color:#475569;margin-bottom:3px;">Kepuasan Penghuni:</div>${satRows}</div>` : ''}
+        <div class="ds-bill-note" style="background:#fef3c7;border-color:#fde68a;color:#92400e;">📰 ${getDailyVillageGossip(st)}</div>
+        <div class="dialog-bubble" style="margin-bottom:6px;">
+          <strong>Kejadian Hari Ini:</strong>
+          <ul style="margin:5px 0 0 18px; line-height:1.45; font-size:12.5px;">${listHtml}</ul>
+        </div>
+        <div class="dialog-bubble" style="background:#eff6ff;border-color:#bfdbfe;margin-bottom:6px;">
+          <strong style="color:#1d4ed8;">🎯 Target Hari ${st.day}:</strong>
+          <ul style="margin:5px 0 0 18px; line-height:1.45; font-size:12.5px;">${targetsHtml}</ul>
+        </div>
+        <div style="font-style:italic;font-size:12.5px;color:#6d28d9;background:#f5f3ff;border:1px dashed #c4b5fd;border-radius:10px;padding:7px 10px;margin-bottom:8px;">
+          ✨ ${cliffhanger}
+        </div>
+        <button class="btn-primary" id="btn-start-day">Mulai Aktivitas Hari ${st.day}</button>
+      `
+  );
+  document.getElementById('btn-start-day')?.addEventListener('click', () => {
+    sfx.playClick();
+    host.closeModal();
+    host.maybeTriggerDilemmaOrWeeklyOrIncident();
+    host.maybeShowBab6Ending();
+  });
+}
