@@ -79,6 +79,14 @@ import { DialogueChoice, NpcDialogueUI } from './ui/dialogue/NpcDialogueUI';
 import { JuraganPhoneUI, makeUniqueNpcAvatar } from './ui/phone/JuraganPhoneUI';
 import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
 import { playCinematic } from './ui/dialogue/cinematic';
+import {
+  openBuDewiStoryEpisode as openBuDewiStoryEpisodeDialog,
+  openChapterCelebrationDialogue as openChapterCelebrationDialog,
+  openEpilogueEndingModal as openEpilogueEndingDialog,
+  openKangUjangStoryEpisode as openKangUjangStoryEpisodeDialog,
+  openRivalSomadVisitDialogue as openRivalSomadVisitDialog,
+  type StoryEpisodesHost,
+} from './ui/dialogue/storyEpisodes';
 import type { HelpTab } from './ui/help/helpContent';
 import { renderSettingsModalHtml, type SettingsTab } from './ui/settings/settingsContent';
 import { escapeHtml } from './ui/html';
@@ -6497,361 +6505,40 @@ class JuraganKosGame {
   private expandedStoryLevels = new Set<number>();
   private storyFilterTab: 'active' | 'done' | 'all' = 'active';
 
+  private getStoryEpisodesHost(): StoryEpisodesHost {
+    return {
+      getState: () => this.state,
+      openRpgDialogue: (opts) => this.openRpgDialogue(opts),
+      openModal: (title, bodyHtml) => this.openModal(title, bodyHtml),
+      closeModal: () => this.closeModal(),
+      openStoryChaptersModal: () => this.openStoryChaptersModal(),
+      clampRating: (delta) => this.clampRating(delta),
+      adjustTenantSatisfaction: (tenant, delta) => this.adjustTenantSatisfaction(tenant, delta),
+      spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
+      toast: (msg, tone) => this.toast(msg, tone),
+      save: () => this.save(),
+      syncAndSave: () => this.syncAndSave(),
+    };
+  }
+
   private openRivalSomadVisitDialogue() {
-    const sp = ensureStoryProgress(this.state);
-    const stage = sp.rivalSomadStage ?? 0;
-    const kosName = this.state.kosName || 'Kos Berkah';
-    const portrait = {
-      gender: 'male' as const,
-      outfitStyle: 'batik' as const,
-      accessory: 'glasses' as const,
-      skinColor: 0xd69e72,
-      hairColor: 0x1c1917,
-      shirtColor: 0x7f1d1d,
-      pantsColor: 0x0f172a,
-      customGlbUrl: './models/smooth/karyawan.glb',
-    };
-    const finishStage = (nextStage: number, ratingDelta: number, satDelta: number, toastMsg: string) => {
-      sp.rivalSomadStage = nextStage;
-      if (nextStage >= 3) sp.kosMelatiDefeated = true;
-      if (ratingDelta !== 0) this.clampRating(ratingDelta);
-      if (satDelta !== 0) {
-        this.state.rooms.forEach((r) => {
-          if (r.tenant) this.adjustTenantSatisfaction(r.tenant, satDelta);
-        });
-      }
-      sfx.playBell();
-      this.world.spawnPlayerFeedback('sparkle');
-      this.closeModal();
-      this.toast(toastMsg);
-      this.syncAndSave();
-    };
-
-    if (stage === 0) {
-      this.openRpgDialogue({
-        speakerName: 'Juragan Somad',
-        speakerRole: 'Pemilik Kos Melati (Rival)',
-        portrait,
-        text: `"Hehehe... jadi ini ${kosName} yang katanya mulai ramai? Jujur aja ya, bangunan warisan begini susah bersaing sama Kos Melati saya. Gimana kalau tanah ini saya beli murah aja sebelum kamu capek ngurus?"`,
-        choices: [
-          {
-            label: 'Tolak tegas! Kosan ini bakal lebih besar dari Kos Melati!',
-            sublabel: 'Tunjukkan tekadmu menghadapi rival',
-            tone: 'primary',
-            onSelect: () =>
-              finishStage(1, 0, 0, 'Juragan Somad pergi sambil mendengus! Persaingan resmi dimulai.'),
-          },
-          {
-            label: 'Senyumin aja: "Doain aja ya Pak, rezeki nggak ketukar."',
-            sublabel: 'Tanggapi dengan santai & ramah (+4% kepuasan penghuni)',
-            tone: 'success',
-            onSelect: () =>
-              finishStage(1, 0, 4, 'Sikap tenangnya bikin anak kos makin hormat! (+4% kepuasan penghuni)'),
-          },
-        ],
-      });
-      return;
-    }
-
-    if (stage === 1) {
-      this.openRpgDialogue({
-        speakerName: 'Juragan Somad',
-        speakerRole: 'Pemilik Kos Melati (Rival)',
-        portrait,
-        text: `"Wah, berani juga kamu buka Blok B & usaha sampingan ya! Awas aja, minggu ini Kos Melati bakal pasang spanduk diskon besar-besaran biar calon anak kos pindah ke tempat saya semua!"`,
-        choices: [
-          {
-            label: 'Fokus jaga kualitas & kenyamanan kamar kami!',
-            sublabel: 'Tidak ikut perang harga',
-            tone: 'primary',
-            onSelect: () =>
-              finishStage(2, 0, 2, 'Kualitas bicara! Kamu tetap fokus menjaga kenyamanan kos.'),
-          },
-          {
-            label: 'Traktir ngopi bareng anak kos biar makin kompak!',
-            sublabel: 'Pererat suasana kekeluargaan (+8% kepuasan semua penghuni)',
-            tone: 'success',
-            onSelect: () =>
-              finishStage(2, 0, 8, 'Anak kos makin betah & solid mendukung kosmu! (+8% kepuasan)'),
-          },
-        ],
-      });
-      return;
-    }
-
-    this.openRpgDialogue({
-      speakerName: 'Juragan Somad',
-      speakerRole: 'Pemilik Kos Melati (Mantan Rival)',
-      portrait,
-      text: `"Jujur... saya datang bukan buat ngejek lagi. Rating ${kosName} sekarang nyalip Kos Melati, anak-anak kos di sini juga kelihatan betah banget. Maaf ya dulu sempat ngeremehin. Boleh kapan-kapan saya belajar cara ngelola kos dari kamu?"`,
-      choices: [
-        {
-          label: 'Tentu Pak Somad! Mari sama-sama majuin lingkungan sini!',
-          sublabel: 'Rivalitas berakhir damai · +6% kepuasan penghuni',
-          tone: 'success',
-          onSelect: () =>
-            finishStage(3, 0, 6, 'Juragan Somad resmi mengakui kehebatanmu! Rivalitas berakhir penuh hormat.'),
-        },
-      ],
-    });
+    openRivalSomadVisitDialog(this.getStoryEpisodesHost());
   }
 
   private openBuDewiStoryEpisode(ep: number) {
-    const sp = ensureStoryProgress(this.state);
-    const portrait = {
-      gender: 'female' as const,
-      outfitStyle: 'batik' as const,
-      accessory: 'none' as const,
-      skinColor: 0xe6b89c,
-      hairColor: 0x1c1917,
-      shirtColor: 0xd97706,
-      pantsColor: 0x1e293b,
-      customGlbUrl: './models/smooth/bu-dewi.glb',
-    };
-    const stories = [
-      {
-        title: 'Episode 1/3 — Awal Tenda Pecel',
-        text: `"Makasih ya Juragan sering mampir & bantu beliin titipan anak kos. Dulu warung ini saya buka nekat modal kompor pinjaman biar anak saya, Dimas, bisa lanjut kuliah teknik di Jogja. Sejak kosan Juragan ramai, alhamdulillah tiap malam dagangan hampir selalu habis."`,
-        reply: 'Semangat terus Bu Dewi! Anak kos sini juga doyan banget sambalnya.',
-        toast: 'Cerita Bu Dewi Ep. 1 selesai! Keakraban lingkungan meningkat (+0,05★ Rating).',
-        rating: 0.05,
-        sat: 0,
-      },
-      {
-        title: 'Episode 2/3 — Rahasia Sambal Terasi',
-        text: `"Ssst, Juragan tahu nggak kenapa anak kos pada ketagihan pecel lele sini? Terasinya saya sangrai pelan pakai daun jeruk purut resep almarhumah ibu saya! Malam ini saya kasih bonus sambal ekstra buat semua penghuni kos Juragan deh!"`,
-        reply: 'Wah pasti anak-anak kos pada senang banget nih, Bu!',
-        toast: 'Bonus sambal spesial Bu Dewi bikin semua anak kos senang (+6% kepuasan & +0,06★ Rating)!',
-        rating: 0.06,
-        sat: 6,
-      },
-      {
-        title: 'Episode 3/3 — Kabar Wisuda Dimas',
-        text: `"Juragan!! Alhamdulillah... tadi sore Dimas nelepon, dia resmi lulus cum laude! Semua berkat doa dan pelanggan setia dari kosan Juragan juga. Doain ya, sebentar lagi tenda ini bisa jadi rumah makan kecil bareng anak saya!"`,
-        reply: 'Alhamdulillah, selamat ya Bu Dewi! Ikut bangga banget!',
-        toast: 'Kisah Bu Dewi tuntas (3/3)! Reputasi kos sebagai tetangga baik melonjak (+0,12★ Rating)!',
-        rating: 0.12,
-        sat: 5,
-      },
-    ];
-    const s = stories[Math.min(stories.length - 1, ep)];
-    this.openRpgDialogue({
-      speakerName: 'Bu Dewi',
-      speakerRole: `Pemilik Warung Pecel · ${s.title}`,
-      portrait,
-      text: s.text,
-      choices: [
-        {
-          label: s.reply,
-          tone: 'success',
-          onSelect: () => {
-            sp.buDewiEpisode = Math.max(sp.buDewiEpisode ?? 0, ep + 1);
-            this.clampRating(s.rating);
-            if (s.sat > 0) {
-              this.state.rooms.forEach((r) => {
-                if (r.tenant) this.adjustTenantSatisfaction(r.tenant, s.sat);
-              });
-            }
-            sfx.playBell();
-            this.world.spawnPlayerFeedback('heart');
-            this.closeModal();
-            this.toast(s.toast);
-            this.syncAndSave();
-          },
-        },
-      ],
-    });
+    openBuDewiStoryEpisodeDialog(this.getStoryEpisodesHost(), ep);
   }
 
   private openKangUjangStoryEpisode(ep: number) {
-    const sp = ensureStoryProgress(this.state);
-    const portrait = {
-      gender: 'male' as const,
-      outfitStyle: 'polo' as const,
-      accessory: 'cap' as const,
-      skinColor: 0xd69e72,
-      hairColor: 0x1c1917,
-      shirtColor: 0x15803d,
-      pantsColor: 0x1e293b,
-    };
-    const stories = [
-      {
-        title: 'Episode 1/3 — Kenangan Kos Warisan',
-        text: `"Dulu waktu kosan ini baru 3 kamar dan temboknya masih kusam, almarhum pemilik lama sering bilang ke saya: 'Jang, kosan kecil nggak apa-apa, yang penting penghuninya merasa punya rumah.' Lihat sekarang di tangan Juragan, rasanya beliau pasti senyum bangga."`,
-        reply: 'Makasih udah cerita, Kang. Kita jaga amanah itu bareng-bareng ya.',
-        toast: 'Cerita Kang Ujang Ep. 1 selesai! (+0,05★ Rating)',
-        rating: 0.05,
-        sat: 0,
-      },
-      {
-        title: 'Episode 2/3 — Kejadian Paling Heboh',
-        text: `"Hehe kalau diinget-inget lucu, Juragan. Dulu pernah ada anak kos panik jam 2 pagi gara-gara lupa naruh kunci kamar — kita bongkar taman sampai gerbang, eh ternyata kuncinya nyangkut di saku celana yang lagi dipakai sendiri!"`,
-        reply: 'Hahaha ada-ada aja! Untung ada Kang Ujang yang sabar jaga malam.',
-        toast: 'Obrolan akrab bareng Kang Ujang Ep. 2 selesai! (+4% kepuasan penghuni)',
-        rating: 0.04,
-        sat: 4,
-      },
-      {
-        title: 'Episode 3/3 — Janji Penjaga Kos',
-        text: `"Juragan, mau nanti kosan ini sampai 2 lantai, Blok B, atau buka cabang di mana pun, selama saya masih kuat pegang sapu dan senter ronda, saya siap jagain kosan ini sepenuh hati. Terima kasih sudah selalu menghargai kerja saya!"`,
-        reply: 'Kang Ujang udah kayak keluarga sendiri di kos ini!',
-        toast: 'Kisah Kang Ujang tuntas (3/3)! Semangat seluruh kos melonjak (+0,10★ Rating & +6% kepuasan)!',
-        rating: 0.1,
-        sat: 6,
-      },
-    ];
-    const s = stories[Math.min(stories.length - 1, ep)];
-    this.openRpgDialogue({
-      speakerName: 'Kang Ujang',
-      speakerRole: `Staf Penjaga Kos · ${s.title}`,
-      portrait,
-      text: s.text,
-      choices: [
-        {
-          label: s.reply,
-          tone: 'success',
-          onSelect: () => {
-            sp.kangUjangEpisode = Math.max(sp.kangUjangEpisode ?? 0, ep + 1);
-            this.clampRating(s.rating);
-            if (s.sat > 0) {
-              this.state.rooms.forEach((r) => {
-                if (r.tenant) this.adjustTenantSatisfaction(r.tenant, s.sat);
-              });
-            }
-            sfx.playBell();
-            this.world.spawnPlayerFeedback('heart');
-            this.closeModal();
-            this.toast(s.toast);
-            this.syncAndSave();
-          },
-        },
-      ],
-    });
+    openKangUjangStoryEpisodeDialog(this.getStoryEpisodesHost(), ep);
   }
 
   private openChapterCelebrationDialogue(chapterId: number) {
-    const sp = ensureStoryProgress(this.state);
-    if (!sp.celebratedChapters) sp.celebratedChapters = [];
-    if (!sp.celebratedChapters.includes(chapterId)) sp.celebratedChapters.push(chapterId);
-    this.save();
-    const kosName = this.state.kosName || 'Kos Berkah';
-    const pakRtPortrait = {
-      gender: 'male' as const,
-      outfitStyle: 'batik' as const,
-      accessory: 'glasses' as const,
-      skinColor: 0xd69e72,
-      hairColor: 0x334155,
-      shirtColor: 0x475569,
-      pantsColor: 0x1e293b,
-      isPakRt: true,
-    };
-    const map: Record<number, { role: string; text: string }> = {
-      3: {
-        role: 'Ketua RT · Perayaan Lantai 1 Penuh',
-        text: `"Selamat ya Juragan! Dari kos warisan yang dulu kumuh, sekarang seluruh kamar Lantai 1 ${kosName} sudah penuh & lingkungan gang ikut kelihatan bersih! Warga sini bangga banget!"`,
-      },
-      5: {
-        role: 'Ketua RT · Peresmian Lantai 2',
-        text: `"Luar biasa, Lantai 2 ${kosName} resmi berdiri megah! Dulu cuma mimpi, sekarang jadi kosan bertingkat kebanggaan warga RT sini. Tetap jaga keakraban sama anak kos ya!"`,
-      },
-      6: {
-        role: 'Ketua RT · Ekspansi Blok B & Usaha',
-        text: `"Hebat banget! Lahan kosong sebelah akhirnya hidup jadi Blok B dan usaha sampingan yang rame! Bukan cuma cuan, tapi juga bantu kebutuhan warga & anak kos sekitar."`,
-      },
-      8: {
-        role: 'Ketua RT · Gelar Juragan Legendaris',
-        text: `"Resmi! Nama ${kosName} sekarang disebut-sebut se-kecamatan sebagai contoh kosan paling nyaman & aman. Perjalananmu dari 3 kamar kumuh sampai titik ini benar-benar menginspirasi!"`,
-      },
-      13: {
-        role: 'Ketua RT · Juara Lomba Kos se-Kecamatan',
-        text: `"SELAMAT JUARA 1!! Juri kecamatan sepakat ${kosName} menang telak di kategori kebersihan, estetika, dan keharmonisan penghuni! Siap menuju puncak Taipan Properti!"`,
-      },
-    };
-    const info = map[chapterId];
-    if (!info) {
-      this.openStoryChaptersModal();
-      return;
-    }
-    this.openRpgDialogue({
-      speakerName: 'Pak RT',
-      speakerRole: info.role,
-      portrait: pakRtPortrait,
-      text: info.text,
-      choices: [
-        {
-          label: 'Terima kasih Pak RT! Ayo terus kembangkan kosan!',
-          tone: 'success',
-          onSelect: () => {
-            this.closeModal();
-            this.openStoryChaptersModal();
-          },
-        },
-      ],
-    });
+    openChapterCelebrationDialog(this.getStoryEpisodesHost(), chapterId);
   }
 
   private openEpilogueEndingModal() {
-    const sp = ensureStoryProgress(this.state);
-    sp.epilogueSeen = true;
-    sp.endingSeen = true;
-    this.save();
-    const kosName = escapeHtml(this.state.kosName || 'Kos Berkah');
-    const tenants = this.state.rooms.filter((r) => r.tenant).map((r) => r.tenant!);
-    const avgSat = tenants.length
-      ? Math.round(tenants.reduce((acc, t) => acc + (t.satisfaction ?? 80), 0) / tenants.length)
-      : 90;
-    const isSultan = this.state.kosTheme === 'sultan' || Boolean(this.state.upgrades.kolam_mewah);
-    const isFamily = avgSat >= 88 && (sp.completedSideStories.length >= 2 || (sp.buDewiEpisode ?? 0) >= 2);
-    const endingTitle = isFamily
-      ? '🏆 Kos Kekeluargaan Penuh Cerita'
-      : isSultan
-        ? '👑 Juragan Kos Sultan Estetik'
-        : '🏢 Kerajaan Bisnis Properti Mandiri';
-    const endingDesc = isFamily
-      ? `${kosName} bukan sekadar tempat tidur, melainkan rumah kedua yang penuh kehangatan, cerita, dan kenangan bagi setiap penghuninya.`
-      : isSultan
-        ? `${kosName} menjelma jadi hunian mewah ikonik lengkap dengan kolam koi & fasilitas premium yang selalu punya daftar tunggu panjang.`
-        : `${kosName} tumbuh menjadi ekosistem bisnis kos & usaha sampingan mandiri yang disegani seluruh kota.`;
-
-    const tenantLines = tenants.slice(0, 6).map(
-      (t) => `<li><b>${t.name}</b> (${t.archetypeLabel}) — betah di ${kosName} dengan kepuasan <b>${Math.round(t.satisfaction ?? 80)}%</b>.</li>`
-    );
-    const npcLines = [
-      (sp.buDewiEpisode ?? 0) >= 3
-        ? '<li><b>Bu Dewi (Warung Pecel)</b> — anaknya Dimas lulus cum laude & warung malamnya makin ramai berkat anak kosmu.</li>'
-        : '<li><b>Bu Dewi (Warung Pecel)</b> — tetap setia menemani malam anak kos dengan pecel lele & sambal hangat.</li>',
-      this.state.staffHired
-        ? '<li><b>Kang Ujang (Staf Kos)</b> — tetap jadi penjaga paling setia yang membuat gerbang & halaman selalu aman.</li>'
-        : '',
-      (sp.rivalSomadStage ?? 0) >= 3 || sp.kosMelatiDefeated
-        ? '<li><b>Juragan Somad (Kos Melati)</b> — rivalitas berakhir damai; kini ia justru sering bertukar ilmu pengelolaan kos denganmu.</li>'
-        : '',
-    ]
-      .filter(Boolean)
-      .join('');
-
-    this.openModal(
-      '✨ EPILOG: Perjalanan Juragan Kos',
-      `
-        <div style="text-align:center;background:linear-gradient(135deg,#fef3c7,#fde68a);border:2px solid #f59e0b;border-radius:14px;padding:12px;margin-bottom:10px;">
-          <div style="font-size:11px;font-weight:800;color:#92400e;letter-spacing:0.6px;text-transform:uppercase;">ENDING UTAMA TERCAPAI · HARI KE-${this.state.day}</div>
-          <div style="font-size:17px;font-weight:900;color:#78350f;margin:4px 0;">${endingTitle}</div>
-          <div style="font-size:12.5px;color:#451a03;line-height:1.45;">${endingDesc}</div>
-        </div>
-        <div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:5px;">📖 Kabar Anak Kos & Sahabat Sekitar:</div>
-        <ul style="margin:0 0 12px 16px;padding:0;font-size:12px;color:#334155;line-height:1.5;">
-          ${tenantLines.join('')}
-          ${npcLines}
-        </ul>
-        <button id="btn-epilogue-continue" class="btn-success" style="width:100%;font-weight:800;">
-          🚀 Lanjut Main Santai (Master Level 16–100)
-        </button>
-      `
-    );
-    document.getElementById('btn-epilogue-continue')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.closeModal();
-    });
+    openEpilogueEndingDialog(this.getStoryEpisodesHost());
   }
 
   getStoryFilterTab(): 'active' | 'done' | 'all' {
@@ -7140,6 +6827,20 @@ class JuraganKosGame {
     });
   }
 
+  private readonly checkRoadCrossing = (x: number, z: number): boolean =>
+    this.world.isVehicleNearRoadCrossing(x, z);
+
+  private readonly handleRoadCrossingHonk = (): void => {
+    const vehKind = this.world.getNearestRoadVehicleKind(this.controls.playerPos.x, this.controls.playerPos.z) ?? 'car';
+    sfx.playHorn(vehKind);
+    this.toast(
+      vehKind === 'motor'
+        ? 'TIIIT-TIIT!! Motor mengerem mendadak & klakson saat kamu nyebrang!'
+        : 'TIIIN-TIIIN!! Mobil mengerem mendadak & klakson saat kamu nyebrang!',
+      'danger'
+    );
+  };
+
   private animate = (now = performance.now()) => {
     requestAnimationFrame(this.animate);
     // Battery-saver: pause 3D rendering when tab/app is hidden; cap mobile to smooth ~36 FPS!
@@ -7339,17 +7040,8 @@ class JuraganKosGame {
       this.elapsed,
       this.world.fillAllColliders(this.combinedColliders),
       this.state,
-      (x, z) => this.world.isVehicleNearRoadCrossing(x, z),
-      () => {
-        const vehKind = this.world.getNearestRoadVehicleKind(this.controls.playerPos.x, this.controls.playerPos.z) ?? 'car';
-        sfx.playHorn(vehKind);
-        this.toast(
-          vehKind === 'motor'
-            ? 'TIIIT-TIIT!! Motor mengerem mendadak & klakson saat kamu nyebrang!'
-            : 'TIIIN-TIIIN!! Mobil mengerem mendadak & klakson saat kamu nyebrang!',
-          'danger'
-        );
-      }
+      this.checkRoadCrossing,
+      this.handleRoadCrossingHonk
     );
     if (this.introWalkActive) {
       // Auto-walk Juragan smoothly from the outside sidewalk through the gate into the yard!
@@ -7458,9 +7150,7 @@ class JuraganKosGame {
     if (!this.isMobileDevice && this.world.consumeShadowDirty()) {
       this.renderer.shadowMap.needsUpdate = true;
     }
-    const renderStart = performance.now();
     this.renderer.render(this.scene(), this.camera);
-    this.sampleRenderCost(performance.now() - renderStart);
     if (onTitleScreen) {
       this.titleBootFramesLeft -= 1;
       if (this.titleBootFramesLeft <= 0) {
@@ -7539,11 +7229,23 @@ class JuraganKosGame {
     this.syncAndSave();
   }
 
+  private isTenantPhysicallyInRoom(roomIdx: number): boolean {
+    const room = this.state.rooms[roomIdx];
+    const t = room?.tenant;
+    if (!t) return false;
+    const act = t.activity || 'in_room';
+    const walkState = this.world.getTenantWalkState(roomIdx);
+    return (
+      walkState === 'in_room_brief' ||
+      ((act === 'in_room' || act === 'sleeping') && walkState !== 'moving_in' && walkState !== 'walking_back')
+    );
+  }
+
   private requestTenantRoomPermission(roomIdx: number, actionDesc: string, onGranted: () => void) {
     const room = this.state.rooms[roomIdx];
     const t = room?.tenant;
     const act = t?.activity || 'in_room';
-    const tenantInRoom = Boolean(t && (act === 'in_room' || act === 'sleeping'));
+    const tenantInRoom = this.isTenantPhysicallyInRoom(roomIdx);
     if (!tenantInRoom || this.roomPrivacyPermitted.has(roomIdx)) {
       onGranted();
       return;
@@ -7639,6 +7341,7 @@ class JuraganKosGame {
       if (Math.abs(px - cx) > 1.85 || pz > -3.7) continue;
 
       const t = room.tenant;
+      if (!this.isTenantPhysicallyInRoom(i)) continue;
       const act = t.activity || 'in_room';
       const hasUrgentIssue = Boolean(room.lampBroken || (t.complaint && !t.complaint.resolved));
       const isBedtime = act === 'sleeping' || this.state.timeOfDay >= 20.8;
@@ -7679,42 +7382,57 @@ class JuraganKosGame {
     const px = this.controls.playerPos.x;
     const py = this.controls.playerPos.y;
     const pz = this.controls.playerPos.z;
-    const playerFloor = py > 1.8 ? 2 : 1;
+    const playerFloor: 1 | 2 = py > 1.8 ? 2 : 1;
     let anyClosed = false;
 
-    const checkDoor = (key: string, dx: number, dz: number, doorFloor: 1 | 2, isOpen: boolean, closeFn: () => void) => {
-      if (!isOpen) {
-        this.passedDoors.delete(key);
-        return;
+    const rooms = this.state.rooms;
+    for (let i = 0; i < rooms.length; i++) {
+      const room = rooms[i];
+      const floor: 1 | 2 = room.floor === 2 ? 2 : 1;
+      if (room.doorOpen) {
+        const key = `room_${i}`;
+        const cx = this.getRoomCenterX(i);
+        const dist = playerFloor === floor ? Math.hypot(px - cx, pz - -2.4) : 99;
+        if (dist < 1.25) {
+          this.passedDoors.add(key);
+        } else if ((this.passedDoors.has(key) && dist > 1.55) || dist > 3.6) {
+          this.passedDoors.delete(key);
+          room.doorOpen = false;
+          room.invitedIn = false;
+          anyClosed = true;
+        }
+      } else if (this.passedDoors.size > 0) {
+        this.passedDoors.delete(`room_${i}`);
       }
-      const dist = playerFloor === doorFloor ? Math.hypot(px - dx, pz - dz) : 99;
+
+      if (room.bathDoorOpen) {
+        const key = `bath_${i}`;
+        const cx = this.getRoomCenterX(i);
+        const dist = playerFloor === floor ? Math.hypot(px - cx, pz - -8.15) : 99;
+        if (dist < 1.25) {
+          this.passedDoors.add(key);
+        } else if ((this.passedDoors.has(key) && dist > 1.55) || dist > 3.6) {
+          this.passedDoors.delete(key);
+          room.bathDoorOpen = false;
+          anyClosed = true;
+        }
+      } else if (this.passedDoors.size > 0) {
+        this.passedDoors.delete(`bath_${i}`);
+      }
+    }
+
+    const laundry = this.state.laundry;
+    if (laundry?.doorOpen) {
+      const dist = playerFloor === 1 ? Math.hypot(px - 19.22, pz - 0.05) : 99;
       if (dist < 1.25) {
-        // Juragan is stepping through the doorway — arm auto-close!
-        this.passedDoors.add(key);
-      } else if ((this.passedDoors.has(key) && dist > 1.55) || dist > 3.6) {
-        // Juragan finished entering/exiting (or walked far away) -> auto-close door!
-        this.passedDoors.delete(key);
-        closeFn();
+        this.passedDoors.add('laundry_door');
+      } else if ((this.passedDoors.has('laundry_door') && dist > 1.55) || dist > 3.6) {
+        this.passedDoors.delete('laundry_door');
+        laundry.doorOpen = false;
         anyClosed = true;
       }
-    };
-
-    this.state.rooms.forEach((room, i) => {
-      const cx = this.getRoomCenterX(i);
-      const floor: 1 | 2 = room.floor === 2 ? 2 : 1;
-      checkDoor(`room_${i}`, cx, -2.4, floor, room.doorOpen, () => {
-        room.doorOpen = false;
-        room.invitedIn = false;
-      });
-      checkDoor(`bath_${i}`, cx, -8.15, floor, Boolean(room.bathDoorOpen), () => {
-        room.bathDoorOpen = false;
-      });
-    });
-
-    if (this.state.laundry) {
-      checkDoor('laundry_door', 19.22, 0.05, 1, Boolean(this.state.laundry.doorOpen), () => {
-        if (this.state.laundry) this.state.laundry.doorOpen = false;
-      });
+    } else if (this.passedDoors.size > 0) {
+      this.passedDoors.delete('laundry_door');
     }
 
     if (anyClosed) {
