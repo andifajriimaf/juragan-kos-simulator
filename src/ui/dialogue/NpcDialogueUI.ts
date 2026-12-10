@@ -4,8 +4,8 @@ import {
   computeSkinnedBox3,
   quaterniusChars,
   QuaterniusCharOptions,
-} from '../world/QuaterniusCharacterLoader';
-import { getTextSpeed, visibleChars } from './textSpeed';
+} from '../../world/QuaterniusCharacterLoader';
+import { getTextSpeed, visibleChars } from '../settings/textSpeed';
 
 export interface DialogueChoice {
   label: string;

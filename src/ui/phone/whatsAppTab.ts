@@ -7,7 +7,7 @@ import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { escapeHtml } from '../html.ts';
-import { makeUniqueNpcAvatar } from '../npcAvatar.ts';
+import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
 
 export interface WhatsAppTabView {
   /** Key ruang chat yang sedang dibuka (null = daftar ruang chat). */

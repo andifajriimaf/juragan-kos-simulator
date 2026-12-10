@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderSettingsModalHtml, type SettingsContentInput } from '../src/ui/settingsContent.ts';
+import { renderSettingsModalHtml, type SettingsContentInput } from '../src/ui/settings/settingsContent.ts';
 
 function input(overrides: Partial<SettingsContentInput> = {}): SettingsContentInput {
   return {

@@ -99,7 +99,7 @@ src/world/KosWorld.ts  # diorama 3D, NPC, cuaca, properti
 src/world/             # modul murni 3D: lighting, occlusion, disposeObject, tenantModels, tenantRoam, tenantWaypoints, streetWalkers, kosUtils, walkArea
 src/story/             # bab cerita, misi, side-story, dilemma, ending
 src/data/              # data game (data.ts) & semua angka balancing (economyConfig.ts)
-src/ui/                # HP Juragan, dialog RPG, pembuat karakter, konten menu, tampilan ?selftest=1
+src/ui/                # phone/ (HP Juragan), modals/, dialogue/ (dialog RPG, cinematic), settings/, help/ (konten bantuan, HUD tour), pembuat karakter, tampilan ?selftest=1
 src/audio.ts           # suara prosedural (Web Audio)
 tests/                 # unit test node:test (npm test)
 CREDITS.md             # sumber & lisensi aset 3D

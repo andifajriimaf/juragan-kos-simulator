@@ -7,7 +7,7 @@ import {
   MOTION_PREF_KEY,
   resolveReducedMotion,
   setMotionPreference,
-} from '../src/ui/motionPref.ts';
+} from '../src/ui/settings/motionPref.ts';
 
 function fakeStorage(initial: Record<string, string> = {}) {
   const map = new Map(Object.entries(initial));
