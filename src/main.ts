@@ -138,6 +138,12 @@ import { openDaySummaryModal, type DaySummaryModalHost } from './ui/modals/daySu
 import { openBuDewiWarungModal, type BuDewiWarungModalHost } from './ui/modals/buDewiWarungModal';
 import { advanceToNextDay, type AdvanceDayHost } from './ui/advanceDay';
 import { performBathDoorInteraction, performRoomDoorInteraction, type RoomDoorHost } from './ui/interactions/roomDoor';
+import {
+  performAdjacentLotInteraction,
+  performBannerInteraction,
+  performFutureLotInteraction,
+  type LotAndBannerHost,
+} from './ui/interactions/lotAndBanner';
 import { openHelpModal } from './ui/modals/helpModal';
 import { openAdoptPetModal } from './ui/modals/petAdoptModal';
 import { openStoryChaptersModal } from './ui/modals/storyChaptersModal';
@@ -2957,6 +2963,46 @@ class JuraganKosGame {
     }
   }
 
+  /** Buka dialog RPG mode blokir (modal & kontrol pemain dimatikan sementara). */
+  private openBlockingDialogue(cfg: Parameters<NpcDialogueUI['open']>[0]) {
+    this.modalOpen = true;
+    this.controls.setEnabled(false);
+    this.dialogue.open(cfg);
+  }
+
+  /** Tutup dialog RPG lalu kembalikan kontrol pemain. */
+  private closeDialogueAndResume() {
+    this.dialogue.close();
+    this.modalOpen = false;
+    this.controls.setEnabled(true);
+  }
+
+  /** Kembalikan kontrol pemain saja (dipakai saat dialog ditutup sendiri). */
+  private resumeAfterDialogue() {
+    this.modalOpen = false;
+    this.controls.setEnabled(true);
+  }
+
+  /** Bagian kelas yang dipakai interaksi lahan & spanduk kos. */
+  private lotAndBannerHost(): LotAndBannerHost {
+    return {
+      currentState: () => this.state,
+      openBlockingDialogue: (cfg) => this.openBlockingDialogue(cfg),
+      closeDialogueAndResume: () => this.closeDialogueAndResume(),
+      resumeAfterDialogue: () => this.resumeAfterDialogue(),
+      toast: (msg, variant) => this.toast(msg, variant),
+      clampRating: (delta, source) => this.clampRating(delta, source),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      ensureRoomsAligned: () => this.ensureRoomsAligned(),
+      syncAndSave: () => this.syncAndSave(),
+      triggerExpansionConstruction: (kind, label) => this.triggerExpansionConstruction(kind, label),
+      openPhone: (tab) => this.openPhone(tab),
+      playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
+      spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
+      scheduleFirstProspectiveAfterLamp: () => this.scheduleFirstProspectiveAfterLamp(),
+    };
+  }
+
   /** Bagian kelas yang dipakai interaksi pintu kamar (pintu kamar & kamar mandi). */
   private roomDoorHost(): RoomDoorHost {
     return {
@@ -3003,176 +3049,15 @@ class JuraganKosGame {
         break;
       }
       case 'future_lot_sale': {
-        sfx.playClick();
-        this.modalOpen = true;
-        this.controls.setEnabled(false);
-        this.dialogue.open({
-          speakerName: 'Papan Tanah Dijual — Lahan Ekspansi',
-          speakerRole: 'Segera Hadir',
-          text: 'Lahan ekspansi ini masih disiapkan. Tunggu upgrade berikutnya yaaaa!',
-          choices: [
-            {
-              label: 'Oke, Siap!',
-              tone: 'primary' as const,
-              onSelect: () => {
-                this.dialogue.close();
-                this.modalOpen = false;
-                this.controls.setEnabled(true);
-              },
-            },
-          ],
-          onClose: () => {
-            this.modalOpen = false;
-            this.controls.setEnabled(true);
-          },
-        });
+        performFutureLotInteraction(this.lotAndBannerHost());
         break;
       }
       case 'adjacent_lot_sale': {
-        if (this.state.upgrades.lahan_baru) break;
-        const blockARooms = this.state.rooms.filter((r) => r.block === 'A');
-        const blockAOccupied = blockARooms.filter((r) => r.tenant !== null).length;
-        const blockBUnlocked =
-          Boolean(this.state.upgrades.lantai_2) &&
-          blockARooms.length >= 6 &&
-          blockAOccupied >= blockARooms.length;
-        if (!blockBUnlocked) {
-          sfx.playClick();
-          this.modalOpen = true;
-          this.controls.setEnabled(false);
-          const lt2Status = this.state.upgrades.lantai_2 ? '✓ Sudah dibangun' : '✗ Belum dibangun (HP → Toko Online → Renovasi → Ekspansi)';
-          const roomTarget = this.state.upgrades.lantai_2 ? blockARooms.length : 6;
-          const roomStatus = `${blockAOccupied}/${roomTarget} kamar terisi`;
-          this.dialogue.open({
-            speakerName: 'Papan Tanah Dijual — Lahan Sebelah',
-            speakerRole: 'Belum Terbuka',
-            text:
-              `Lahan Kos Blok B belum bisa dibeli sekarang.\n\n` +
-              `Untuk membuka pembelian lahan ini, selesaikan dulu:\n` +
-              `• Bangun Kos Blok A Lantai 2: ${lt2Status}\n` +
-              `• Penuhi semua kamar Kos Blok A: ${roomStatus}`,
-            choices: [
-              {
-                label: 'Oke, Mengerti',
-                tone: 'primary' as const,
-                onSelect: () => {
-                  this.dialogue.close();
-                  this.modalOpen = false;
-                  this.controls.setEnabled(true);
-                },
-              },
-            ],
-            onClose: () => {
-              this.modalOpen = false;
-              this.controls.setEnabled(true);
-            },
-          });
-          break;
-        }
-        const upg = GLOBAL_UPGRADES.find((u) => u.id === 'lahan_baru');
-        if (!upg) break;
-        const canAfford = this.state.money >= upg.price;
-        sfx.playClick();
-        this.modalOpen = true;
-        this.controls.setEnabled(false);
-        this.dialogue.open({
-          speakerName: 'Papan Tanah Dijual — Lahan Sebelah',
-          speakerRole: 'Ekspansi Kos Blok B',
-          text:
-            `Lahan strategis tepat di sebelah kanan kosmu! Harga ${formatRupiah(upg.price)}. ` +
-            `Langsung bangun Kos Blok B (+3 kamar VIP 301–303, +${upg.ratingBonus.toFixed(2)} Rating) dan membuka Usaha Sampingan Laundry/Warung serta Kolam Mewah.` +
-            (canAfford
-              ? `\n\nSaldo saat ini: ${formatRupiah(this.state.money)}. Siap beli lahan sekarang?`
-              : `\n\nSaldo saat ini ${formatRupiah(this.state.money)} (kurang ${formatRupiah(upg.price - this.state.money)}). Kamu bisa menabung dulu atau cek pinjaman di m-Banking.`),
-          choices: [
-            ...(canAfford
-              ? [
-                  {
-                    label: `Beli Lahan & Bangun Blok B (${formatRupiah(upg.price)})`,
-                    tone: 'primary' as const,
-                    onSelect: () => {
-                      this.dialogue.close();
-                      this.modalOpen = false;
-                      this.controls.setEnabled(true);
-                      if (this.state.upgrades.lahan_baru || this.state.money < upg.price) return;
-                      this.state.money -= upg.price;
-                      this.state.upgrades.lahan_baru = true;
-                      this.clampRating(upg.ratingBonus);
-                      this.logBankTx(`Renovasi: ${upg.name}`, -upg.price, 'belanja');
-                      if (!this.state.rooms.some((r) => r.id === 301)) {
-                        this.state.rooms.push(
-                          createRoom(301, 1, 'B', false, false),
-                          createRoom(302, 1, 'B', false, false),
-                          createRoom(303, 1, 'B', false, false)
-                        );
-                      }
-                      this.ensureRoomsAligned();
-                      this.syncAndSave();
-                      this.triggerExpansionConstruction('lahan_baru', upg.name);
-                    },
-                  },
-                ]
-              : [
-                  {
-                    label: 'Buka m-Banking → Pinjaman',
-                    tone: 'primary' as const,
-                    onSelect: () => {
-                      this.dialogue.close();
-                      this.modalOpen = false;
-                      this.controls.setEnabled(true);
-                      this.openPhone('bank');
-                    },
-                  },
-                ]),
-            {
-              label: 'Nanti Dulu',
-              tone: 'default' as const,
-              onSelect: () => {
-                this.dialogue.close();
-                this.modalOpen = false;
-                this.controls.setEnabled(true);
-              },
-            },
-          ],
-          onClose: () => {
-            this.modalOpen = false;
-            this.controls.setEnabled(true);
-          },
-        });
+        performAdjacentLotInteraction(this.lotAndBannerHost());
         break;
       }
       case 'banner_kos': {
-        const bannerUnlocked = this.state.tenantsServed > 0 || this.state.rooms.some((r) => r.tenant !== null);
-        if (!bannerUnlocked) {
-          sfx.playClick();
-          this.toast('Terima penghuni kos pertama dulu, baru misi pasang plang "TERIMA KOS" terbuka!');
-          break;
-        }
-        if (!this.state.rooms.some((r) => !r.tenant)) {
-          sfx.playClick();
-          this.toast('Semua kamar sudah penuh! Spanduk "TERIMA KOS" baru perlu dipasang saat ada kamar kosong.');
-          break;
-        }
-        if (this.state.bannerInstalled) {
-          sfx.playClick();
-          this.toast('Spanduk "TERIMA KOS" sudah terpasang rapi — calon penghuni makin cepat datang!');
-          break;
-        }
-        this.state.bannerInstalled = true;
-        const firstTimeBanner = this.state.tenantsServed === 0;
-        if (firstTimeBanner) this.clampRating(0.05);
-        sfx.playRepair();
-        this.world.playPlayerGesture('celebrate', 1.0);
-        this.world.spawnPlayerFeedback('sparkle');
-        if (!this.state.prospectiveTenant && this.state.rooms.some((r) => !r.tenant && r.floor === 1 && (r.block ?? 'A') === 'A')) {
-          this.scheduleFirstProspectiveAfterLamp();
-        }
-        this.toast(
-          firstTimeBanner
-            ? 'Spanduk "TERIMA KOS" terpasang! Calon penghuni segera berdatangan (+0.05 Rating)!'
-            : 'Spanduk "TERIMA KOS" dipasang lagi! Calon penyewa makin cepat berdatangan.'
-        );
-        this.syncAndSave();
+        performBannerInteraction(this.lotAndBannerHost());
         break;
       }
       case 'yard_chore': {
