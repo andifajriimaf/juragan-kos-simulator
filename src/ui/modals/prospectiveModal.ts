@@ -286,6 +286,8 @@ export function openProspectiveModal(host: ProspectiveModalHost, stage: 'chat' |
             lastSatisfactionDelta: 0,
             matchScore: match.matchedCount,
             activity: 'in_room',
+            movedInDay: st.day,
+            movedInHour: st.timeOfDay,
           };
           if (pt.storyArcId) {
             const spArc = ensureStoryProgress(st);

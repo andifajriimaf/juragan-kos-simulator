@@ -50,9 +50,17 @@ export function updateTenantActivities(
     const roll = tenantRand(baseSeed + slot * 19 + 7);
     const isNearBedtime = h >= 20.25;
 
+    const isJustMovedIn =
+      t.movedInDay === day &&
+      t.movedInHour !== undefined &&
+      h >= t.movedInHour &&
+      h < t.movedInHour + 2.5;
+
     let next: TenantActivity = prev;
-    if (h >= sleepHour || h < wakeHour) {
+    if (h >= sleepHour || (h < wakeHour && !isJustMovedIn)) {
       next = 'sleeping';
+    } else if (isJustMovedIn) {
+      next = 'in_room';
     } else if (isNearBedtime) {
       if (prev === 'in_room' || prev === 'sleeping' || prev === 'out') {
         next = 'in_room';
