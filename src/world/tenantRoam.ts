@@ -17,10 +17,10 @@ export function getYardBenchSeats(hasKolamMewah: boolean): readonly YardSeat[] {
   return hasKolamMewah ? KOLAM_MEWAH_SEATS : STANDARD_BENCH_SEATS;
 }
 
-/** Checks if a seat is already occupied by another tenant within 0.45m. */
+/** Checks if a seat is already occupied by another tenant or player within 0.55m. */
 export function isBenchSeatTaken(seat: YardSeat, occupiedSeats: readonly (YardSeat | undefined)[]): boolean {
   return occupiedSeats.some(
-    (other) => other !== undefined && Math.hypot(other[0] - seat[0], other[1] - seat[1]) < 0.45
+    (other) => other !== undefined && Math.hypot(other[0] - seat[0], other[1] - seat[1]) < 0.55
   );
 }
 

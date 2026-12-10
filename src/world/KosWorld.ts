@@ -628,13 +628,23 @@ export class KosWorld {
 
   /** Returns all bench seats currently occupied or reserved by tenants (for preventing player overlap). */
   public getOccupiedBenchSeats(): [number, number, number][] {
+    return this.collectOccupiedBenchSeats(-1, false);
+  }
+
+  /** Collects all occupied/reserved bench seat coordinates, optionally excluding a room and including the seated player. */
+  private collectOccupiedBenchSeats(excludeRoomIdx: number, includePlayer: boolean): [number, number, number][] {
     const seats: [number, number, number][] = [];
-    for (const rv of this.rooms) {
+    this.rooms.forEach((rv, idx) => {
+      if (idx === excludeRoomIdx) return;
       if (rv.tenantRoam?.benchSeat) {
         seats.push(rv.tenantRoam.benchSeat);
-      } else if (rv.tenantRig?.isSitting && rv.tenantRig.group.visible) {
+      }
+      if (rv.tenantRig?.isSitting && rv.tenantRig.group.visible) {
         seats.push([rv.tenantRig.group.position.x, rv.tenantRig.group.position.z, 0]);
       }
+    });
+    if (includePlayer && this.playerRig?.isSitting) {
+      seats.push([this.playerRoot.position.x, this.playerRoot.position.z, 0]);
     }
     return seats;
   }
@@ -5211,12 +5221,7 @@ export class KosWorld {
             if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
             if (!rv.tenantRoam) {
               const benchSpots = getYardBenchSeats(Boolean(state.upgrades.kolam_mewah));
-              const occupiedSeats: ([number, number, number] | undefined)[] = this.rooms
-                .filter((_, oIdx) => oIdx !== idx)
-                .map((other) => other.tenantRoam?.benchSeat);
-              if (this.playerRig?.isSitting) {
-                occupiedSeats.push([this.playerRig.group.position.x, this.playerRig.group.position.z, 0]);
-              }
+              const occupiedSeats = this.collectOccupiedBenchSeats(idx, true);
               const freeSeat = findFreeBenchSeat(benchSpots, occupiedSeats);
               const sitOnBench = Boolean(freeSeat);
               const seat: [number, number, number] = freeSeat ?? [3.15, 1.85, Math.PI / 2];
@@ -9063,7 +9068,7 @@ export class KosWorld {
         rv.tenantRig.group.position.y < 0.5 &&
         rv.tenantRig.group.position.z > -1.0 &&
         rv.tenantRig.group.position.z < 4.8 &&
-        (act === 'chatting_yard' || act === 'strolling_yard' || act === 'shopping_kios')
+        (act === 'chatting_yard' || act === 'strolling_yard' || act === 'shopping_kios' || act === 'garden_bench')
       ) {
         const isSeated = Boolean(
           rv.tenantRig.isSitting ||
@@ -10072,12 +10077,7 @@ export class KosWorld {
           if (roam.timer <= 0) {
             if (roam.mode === 'hangout') {
               const benchSeats = getYardBenchSeats(Boolean(state.upgrades.kolam_mewah));
-              const occupiedSeats: ([number, number, number] | undefined)[] = this.rooms
-                .filter((_, oIdx) => oIdx !== idx)
-                .map((other) => other.tenantRoam?.benchSeat);
-              if (this.playerRig?.isSitting) {
-                occupiedSeats.push([this.playerRig.group.position.x, this.playerRig.group.position.z, 0]);
-              }
+              const occupiedSeats = this.collectOccupiedBenchSeats(idx, true);
               const freeBench = findFreeBenchSeat(benchSeats, occupiedSeats);
               const roll = Math.random();
               const facilitySpots: [number, number, number][] = [];
@@ -10318,9 +10318,40 @@ export class KosWorld {
                 } else if (roam.mode === 'walking_out_gate') {
                   roam.mode = 'away_outside';
                   roam.timer = 18 + Math.random() * 14;
+                } else if (roam.sitAtHangout && roam.benchSeat) {
+                  const occupiedNow = this.collectOccupiedBenchSeats(idx, true);
+                  if (isBenchSeatTaken(roam.benchSeat, occupiedNow)) {
+                    const benchSeats = getYardBenchSeats(Boolean(state.upgrades.kolam_mewah));
+                    const altSeat = findFreeBenchSeat(benchSeats, occupiedNow);
+                    if (altSeat) {
+                      roam.mode = 'returning_yard';
+                      roam.faceYaw = altSeat[2];
+                      roam.benchSeat = altSeat;
+                      roam.sitAtHangout = true;
+                      const wps: { x: number; y: number; z: number }[] = [];
+                      this.pushKolamSafeWaypoints(wps, pos.x, pos.z, altSeat[0], altSeat[1]);
+                      wps.push({ x: altSeat[0], y: 0.0, z: altSeat[1] });
+                      roam.waypoints = wps;
+                      roam.wpIdx = 0;
+                    } else {
+                      const fresh = pickYardSpot();
+                      roam.mode = 'returning_yard';
+                      roam.faceYaw = fresh[2];
+                      roam.benchSeat = undefined;
+                      roam.sitAtHangout = false;
+                      const wps: { x: number; y: number; z: number }[] = [];
+                      this.pushKolamSafeWaypoints(wps, pos.x, pos.z, fresh[0], fresh[1]);
+                      wps.push({ x: fresh[0], y: 0.0, z: fresh[1] });
+                      roam.waypoints = wps;
+                      roam.wpIdx = 0;
+                    }
+                  } else {
+                    roam.mode = 'hangout';
+                    roam.timer = 14 + Math.random() * 8;
+                  }
                 } else {
                   roam.mode = 'hangout';
-                  roam.timer = roam.sitAtHangout && roam.benchSeat ? 14 + Math.random() * 8 : 10 + Math.random() * 7;
+                  roam.timer = 10 + Math.random() * 7;
                 }
               }
             }
