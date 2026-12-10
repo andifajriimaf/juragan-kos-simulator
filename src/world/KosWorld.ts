@@ -36,6 +36,7 @@ import { RainParticles } from './rainParticles';
 import { RainWetness } from './rainWetness';
 import { appendKolamSafeWaypoints, buildExitRoomWaypointsInRoom, isUnderRoofInBounds } from './roomNavigation';
 import { FeedbackSystem } from './feedback';
+import { InteractionRing } from './interactionRing';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -418,8 +419,7 @@ export class KosWorld {
   private porchLights: THREE.PointLight[] = [];
   private nightLampHaloMat: THREE.SpriteMaterial | null = null;
   private nightLampHalos: THREE.Sprite[] = [];
-  private interactRing: THREE.Mesh | null = null;
-  private interactRingMat: THREE.MeshBasicMaterial | null = null;
+  private interactRingView = new InteractionRing();
 
   private addNightLampHalo(x: number, y: number, z: number, scale = 1.65) {
     if (!this.nightLampHaloMat) {
@@ -618,46 +618,12 @@ export class KosWorld {
     this.buildClouds();
     this.buildStreetLife();
     this.buildRainSystem();
-    this.buildInteractRing();
+    this.interactRingView.build(this.scene);
   }
 
-  private buildInteractRing() {
-    // Lightweight golden ground ring highlighting the currently targeted interactable
-    const ringGeo = new THREE.RingGeometry(0.42, 0.56, 28);
-    ringGeo.rotateX(-Math.PI / 2);
-    this.interactRingMat = new THREE.MeshBasicMaterial({
-      color: 0xfbbf24,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    this.interactRing = new THREE.Mesh(ringGeo, this.interactRingMat);
-    this.interactRing.visible = false;
-    this.interactRing.renderOrder = 2;
-    this.scene.add(this.interactRing);
-  }
 
   public setInteractHighlight(worldPos: THREE.Vector3 | null) {
-    if (!this.interactRing) return;
-    if (!worldPos) {
-      this.interactRing.visible = false;
-      return;
-    }
-    // Snap cleanly above the actual floor slab at (x, z, y) so the ring is never buried
-    // underneath raised veranda tiles, room slabs, Blok B marble porch, or sidewalks.
-    let floorY = 0.045;
-    if (worldPos.y > 2.6) {
-      floorY = 3.26;
-    } else if (worldPos.z < -1.0 && worldPos.x > 9.8 && worldPos.x < 23.0) {
-      floorY = 0.24;
-    } else if (worldPos.z < -1.0 && worldPos.x >= -6.7 && worldPos.x <= 6.7) {
-      floorY = worldPos.z < -3.5 ? 0.185 : 0.165;
-    } else if ((worldPos.z >= 6.0 && worldPos.z <= 8.3) || (worldPos.z >= 15.1 && worldPos.z <= 17.9)) {
-      floorY = 0.145;
-    }
-    this.interactRing.position.set(worldPos.x, floorY, worldPos.z);
-    this.interactRing.visible = true;
+    this.interactRingView.setHighlight(worldPos);
   }
 
   public setPlayerAppearance(appearance: PlayerAppearance): Promise<void> {
@@ -710,6 +676,20 @@ export class KosWorld {
       }
     }
     return seats;
+  }
+
+  /** Finds a visible seated tenant sitting right beside (x, z) and plays a friendly wave gesture. */
+  public findSeatedTenantNear(x: number, z: number, radius = 1.65): number | null {
+    for (let i = 0; i < this.rooms.length; i++) {
+      const rv = this.rooms[i];
+      if (!rv.tenantRig?.isSitting || !rv.tenantRig.group.visible) continue;
+      const p = rv.tenantRig.group.position;
+      if (Math.hypot(p.x - x, p.z - z) <= radius) {
+        rv.tenantRig.playGesture?.('wave', 1.6);
+        return i;
+      }
+    }
+    return null;
   }
 
   private playerSprinting = false;
@@ -9194,12 +9174,7 @@ export class KosWorld {
 
     this.animFrameCounter = (this.animFrameCounter + 1) & 3;
     this.animFrameParity = this.animFrameCounter & 1;
-    // Soft pulse on active interactable ground highlight ring
-    if (this.interactRing?.visible && this.interactRingMat) {
-      const pulse = 1 + Math.sin(elapsed * 5.2) * 0.07;
-      this.interactRing.scale.set(pulse, 1, pulse);
-      this.interactRingMat.opacity = 0.56 + Math.sin(elapsed * 5.2) * 0.18;
-    }
+    this.interactRingView.update(elapsed);
     // Update bobbing 3D Quest Waypoint Marker (throttle target scan to 4Hz, keep 60fps smooth bobbing!)
     if (this.questMarker) {
       this.questTargetTimer -= dt;
