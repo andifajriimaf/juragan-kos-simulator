@@ -1,0 +1,182 @@
+import type { FurnitureType } from '../../../types.ts';
+import { computeRoomRent, formatRp as formatRupiah, FURNITURE_CATALOG } from '../../../data/data.ts';
+import { ECONOMY_CONFIG } from '../../../data/economyConfig.ts';
+import { ensureStoryProgress } from '../../../story/story.ts';
+import { CHARACTER_ARCS } from '../../../story/arcs.ts';
+import { sfx } from '../../../audio/index.ts';
+import type { TenantChoiceCtx } from './context.ts';
+
+/** Titipan Ojol, arc cerita pribadi, servis furnitur rusak, drama kos, dan keluhan/kendala darurat. */
+export function addServiceChoices(ctx: TenantChoiceCtx): void {
+  const { host, st, room, t, roomIndex, choices } = ctx;
+  // 0) Direct handoff if Juragan is currently carrying this tenant's COD / Ojol package!
+  if (
+    st.ojolOrder?.active &&
+    st.ojolOrder.pickedUp &&
+    !st.ojolOrder.placedAtDoor &&
+    st.ojolOrder.roomIndex === roomIndex
+  ) {
+    const ord = st.ojolOrder;
+    choices.push({
+      label: `📦 Serahkan ${ord.itemLabel} ke ${t.name} (+Rp 25.000)`,
+      sublabel: 'Antar langsung ke tangan penghuni · +0,15★ Rating & +6% kepuasan',
+      tone: 'success',
+      onSelect: () => {
+        ord.active = false;
+        ord.placedAtDoor = false;
+        ord.notifiedViaWa = false;
+        const tip = host.scaleRewardByLevel(5_000);
+        st.money += tip;
+        st.totalEarned += tip;
+        host.recordDailyActivity();
+        host.logBankTx(`Tip Antar ${ord.itemLabel} (${t.name})`, tip, 'lainnya');
+        host.adjustTenantSatisfaction(t, 6);
+        host.clampRating(0.15, 'satisfaction');
+        sfx.playCash();
+        host.playPlayerGesture('celebrate', 1.0);
+        host.spawnRoomFeedback(roomIndex, 'cash');
+        host.toast(`${t.name} terima langsung ${ord.itemLabel}! Dapat tip +${formatRupiah(tip)} & +0,15★ Rating.`);
+        host.syncAndSave();
+        host.closeModal();
+      },
+    });
+  }
+
+  // 1) Character 3-Step Personal Story Arc!
+  if (t.storyArcId && !t.storyArcDone && !t.storyArcFailed) {
+    const arcDef = CHARACTER_ARCS[t.storyArcId];
+    const nextStepIdx = t.storyArcStep ?? 0;
+    const stepDef = arcDef?.steps[nextStepIdx];
+    if (stepDef && t.daysStayed >= stepDef.minDaysStayed) {
+      choices.push({
+        label: `⭐ Cerita ${arcDef.name} (${stepDef.step}/3): ${stepDef.title}`,
+        sublabel: 'Arc pribadi berhadiah Rating besar, Reputasi & kelanjutan cerita',
+        tone: 'primary',
+        onSelect: () => {
+          host.openCharacterArcStep(roomIndex, t.storyArcId!, nextStepIdx);
+        },
+      });
+    }
+  }
+
+  // 2) Damaged Furniture Maintenance (<30% condition -> Tukang Murah vs Resmi)
+  const damagedEntry = room.furnitureCondition
+    ? (Object.entries(room.furnitureCondition) as [FurnitureType, number][]).find(
+        ([fId, cond]) => room.furniture[fId] && cond < ECONOMY_CONFIG.maintenance.brokenThreshold
+      )
+    : undefined;
+  if (damagedEntry) {
+    const [fId, cond] = damagedEntry;
+    const itemDef = FURNITURE_CATALOG.find((f) => f.id === fId);
+    ctx.metaHtml += `<br/><b style="color:#dc2626;">🔧 ${itemDef?.name ?? fId} Rusak (${Math.round(cond)}%)!</b> Penghuni mulai tidak nyaman.`;
+    choices.push({
+      label: `Servis ${itemDef?.name ?? fId} (Pilih Tukang Murah / Resmi)`,
+      sublabel: 'Perbaiki sebelum kepuasan penghuni terus merosot',
+      tone: 'danger',
+      onSelect: () => {
+        host.openFurnitureRepairModal(roomIndex, fId);
+      },
+    });
+  }
+
+  const dramaRoomIdx = st.rooms.indexOf(room);
+  const activeDramaHere =
+    st.activeDrama && !st.activeDrama.resolved && st.activeDrama.roomIndex === dramaRoomIdx
+      ? st.activeDrama
+      : null;
+  if (activeDramaHere) {
+    ctx.metaHtml += `<br/><b>💬 Drama Kos:</b> ${activeDramaHere.title} — ${activeDramaHere.desc}`;
+    choices.push({
+      label: `Selesaikan Drama: ${activeDramaHere.title}`,
+      sublabel: 'Mediasi sekarang biar suasana kos tetap rukun (+rating & review CariKos)',
+      tone: 'danger',
+      onSelect: () => {
+        host.closeRpgDialogue();
+        host.openDramaMediation(room);
+      },
+    });
+  }
+
+  if (t.complaint && !t.complaint.resolved) {
+    const c = t.complaint;
+    if (c.repairCost && c.repairCost > 0) {
+      // Emergency expense complaint (Mati Lampu / Atap Bocor / Pipa Bocor -> costs Juragan money!)
+      ctx.metaHtml += `<br/><b>⚠️ Kendala Darurat:</b> "${c.message}" (Biaya perbaikan: <b>−${formatRupiah(c.repairCost)}</b>)`;
+      const canAfford = st.money >= c.repairCost;
+      choices.push({
+        label: `Panggil tukang & perbaiki sekarang (−${formatRupiah(c.repairCost)})`,
+        sublabel: canAfford ? 'Langsung beres! Penghuni lega (+0.15 Rating)' : 'Saldo belum cukup!',
+        tone: 'danger',
+        disabled: !canAfford,
+        onSelect: () => {
+          if (t.complaint && !t.complaint.resolved && t.complaint.repairCost) {
+            const cost = t.complaint.repairCost;
+            if (st.money < cost) {
+              sfx.playAlert();
+              host.toast('Saldo tidak cukup untuk biaya perbaikan!');
+              return;
+            }
+            st.money -= cost;
+            t.complaint.resolved = true;
+            ensureStoryProgress(st).complaintsResolvedCount += 1;
+            host.clampRating(0.15);
+            sfx.playCash();
+            host.toast(`Biaya perbaikan −${formatRupiah(cost)}. ${t.name} lega & Rating +0.15!`);
+            host.syncAndSave();
+            host.closeModal();
+          }
+        },
+      });
+      choices.push({
+        label: 'Tunda perbaikan dulu (−0.15 Rating)',
+        sublabel: 'Penghuni agak kecewa karena kendala belum diperbaiki',
+        onSelect: () => {
+          sfx.playAlert();
+          host.clampRating(-0.15);
+          host.toast(`${t.name} kecewa kendalanya ditunda (−0.15 Rating).`);
+          host.syncAndSave();
+          host.closeModal();
+        },
+      });
+    } else {
+      const fulfilled =
+        (c.kind === 'ac' && Boolean(room.furniture.ac)) ||
+        (c.kind === 'paint' && room.wallPaint === c.targetPaint) ||
+        (c.kind === 'wifi_pro' && Boolean(st.upgrades.wifi_pro));
+      ctx.metaHtml += `<br/><b>💬 Keluhan:</b> "${c.message}"`;
+      if (fulfilled) {
+        choices.push({
+          label: `Konfirmasi permintaan selesai (+0,25★ Rating & Sewa Naik)`,
+          sublabel: 'Fasilitas sudah terpasang — kepuasan penghuni +15% & sewa kamar ikut naik!',
+          tone: 'success',
+          onSelect: () => {
+            if (t.complaint && !t.complaint.resolved) {
+              t.complaint.resolved = true;
+              ensureStoryProgress(st).complaintsResolvedCount += 1;
+              const newRent = computeRoomRent(room.furniture, room.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
+              if (newRent > (t.agreedRent || 0)) t.agreedRent = newRent;
+              host.adjustTenantSatisfaction(t, 15);
+              host.clampRating(0.25);
+              sfx.playCash();
+              host.toast(
+                `${t.name} super senang! +0,25★ Rating & sewa kamar naik jadi ${formatRupiah(t.agreedRent || newRent)}/10 hari!`
+              );
+              host.syncAndSave();
+              host.closeModal();
+            }
+          },
+        });
+      } else {
+        choices.push({
+          label: `Penuhi permintaan lewat Toko [B] dulu (+0,25★ & Sewa Naik)`,
+          sublabel: 'Buka Toko untuk pasang AC / ganti cat / upgrade WiFi Pro',
+          tone: 'primary',
+          onSelect: () => {
+            sfx.playClick();
+            host.openShopModal();
+          },
+        });
+      }
+    }
+  }
+}
