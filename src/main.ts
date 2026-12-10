@@ -1986,18 +1986,18 @@ class JuraganKosGame {
       let chosenDiff: DifficultyId = loadDifficultyPreference(localStorage);
       const cardsHtml = DIFFICULTY_ORDER.map((id) => {
         const p = DIFFICULTY_PRESETS[id];
-        return `<button type="button" data-newgame-diff="${id}" class="btn-secondary" style="text-align:left;padding:10px 12px;border-radius:10px;border:2px solid ${id === chosenDiff ? '#ea580c' : '#e5d4be'};background:${id === chosenDiff ? '#fff7ed' : '#fff'};display:flex;flex-direction:column;gap:2px;">
-          <span style="font-weight:800;font-size:13.5px;color:#3b281c;">${p.label} — Modal ${formatRupiah(p.startingMoney)} · ★${p.startingRating.toFixed(1)}</span>
-          <span style="font-size:11.5px;color:#6b523e;">${p.desc}</span>
+        return `<button type="button" data-newgame-diff="${id}" class="btn-secondary newgame-diff-btn${id === chosenDiff ? ' active' : ''}">
+          <span class="newgame-diff-title">${p.label} — Modal ${formatRupiah(p.startingMoney)} · ★${p.startingRating.toFixed(1)}</span>
+          <span class="newgame-diff-desc">${p.desc}</span>
         </button>`;
       }).join('');
       this.openModal(
         'Mulai Permainan Baru',
         `<div class="setting-card">
           <div class="setting-card-head">Pilih Tingkat Kesulitan (berlaku untuk run baru ini)</div>
-          <div id="newgame-diff-list" style="display:flex;flex-direction:column;gap:8px;">${cardsHtml}</div>
+          <div id="newgame-diff-list" class="newgame-diff-list">${cardsHtml}</div>
           <p class="setting-hint">Autosave aktif akan diganti saat karakter selesai dipilih (Slot 1–3 manual tetap aman).</p>
-          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
+          <div class="newgame-diff-actions">
             <button id="btn-newgame-cancel" class="btn-secondary" type="button">Batal</button>
             <button id="btn-newgame-confirm" class="btn-primary" type="button">Lanjut Pilih Karakter →</button>
           </div>
@@ -2011,9 +2011,7 @@ class JuraganKosGame {
           sfx.playClick();
           chosenDiff = picked;
           for (const b of diffBtns) {
-            const active = b.dataset.newgameDiff === chosenDiff;
-            b.style.borderColor = active ? '#ea580c' : '#e5d4be';
-            b.style.background = active ? '#fff7ed' : '#fff';
+            b.classList.toggle('active', b.dataset.newgameDiff === chosenDiff);
           }
         });
       }
