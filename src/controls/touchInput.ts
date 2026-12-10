@@ -1,7 +1,7 @@
 import type { InputHost } from './inputHost';
 
 /** Floating joystick (left half), 1-finger orbit (right half) and 2-finger pinch zoom on the canvas. */
-export function bindTouchInput(host: InputHost, dom: HTMLElement) {
+export function bindTouchInput(host: InputHost, dom: HTMLElement, signal?: AbortSignal) {
   let joyTouchId: number | null = null;
   let lookTouchId: number | null = null;
   let lastLookX = 0;
@@ -63,6 +63,8 @@ export function bindTouchInput(host: InputHost, dom: HTMLElement) {
     let pinchDist = 0;
     let touchDragDist = 0;
 
+    const touchOpts: AddEventListenerOptions = signal ? { passive: false, signal } : { passive: false };
+    const endOpts: AddEventListenerOptions | undefined = signal ? { signal } : undefined;
     surface.addEventListener('touchstart', (e) => {
       if (!host.enabled) return;
       if (e.touches.length === 2 && joyTouchId === null) {
@@ -92,7 +94,7 @@ export function bindTouchInput(host: InputHost, dom: HTMLElement) {
           host.wasDragging = false;
         }
       }
-    }, { passive: false });
+    }, touchOpts);
 
     surface.addEventListener('touchmove', (e) => {
       if (!host.enabled) return;
@@ -134,7 +136,7 @@ export function bindTouchInput(host: InputHost, dom: HTMLElement) {
           }
         }
       }
-    }, { passive: false });
+    }, touchOpts);
 
     const endTouch = (e: TouchEvent) => {
       if (e.touches.length < 2) pinchDist = 0;
@@ -161,8 +163,8 @@ export function bindTouchInput(host: InputHost, dom: HTMLElement) {
         }
       }
     };
-    surface.addEventListener('touchend', endTouch);
-    surface.addEventListener('touchcancel', endTouch);
+    surface.addEventListener('touchend', endTouch, endOpts);
+    surface.addEventListener('touchcancel', endTouch, endOpts);
   };
 
   bindOrbitSurface(dom);

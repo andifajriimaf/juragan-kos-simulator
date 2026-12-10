@@ -1,7 +1,13 @@
 import type { InputHost } from './inputHost';
 
 /** Keyboard keys, wheel zoom and mouse-drag camera orbit. */
-export function bindDesktopInput(host: InputHost, dom: HTMLElement, keys: Set<string>) {
+export function bindDesktopInput(
+  host: InputHost,
+  dom: HTMLElement,
+  keys: Set<string>,
+  signal?: AbortSignal
+) {
+  const opts = signal ? { signal } : undefined;
   window.addEventListener('keydown', (e) => {
     if (!host.enabled) return;
     const target = e.target as HTMLElement | null;
@@ -15,16 +21,16 @@ export function bindDesktopInput(host: InputHost, dom: HTMLElement, keys: Set<st
       return;
     }
     keys.add(e.code);
-  });
+  }, opts);
   window.addEventListener('keyup', (e) => {
     keys.delete(e.code);
-  });
+  }, opts);
   window.addEventListener('blur', () => {
     keys.clear();
-  });
+  }, opts);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) keys.clear();
-  });
+  }, opts);
 
   // Mouse wheel zoom in BOTH isometric and third_person modes
   dom.style.touchAction = 'none';
@@ -35,11 +41,11 @@ export function bindDesktopInput(host: InputHost, dom: HTMLElement, keys: Set<st
       e.preventDefault();
       host.isoZoom = Math.max(0.38, Math.min(1.85, host.isoZoom + e.deltaY * 0.0009));
     },
-    { passive: false }
+    signal ? { passive: false, signal } : { passive: false }
   );
 
   // Prevent context menu on right-click drag
-  dom.addEventListener('contextmenu', (e) => e.preventDefault());
+  dom.addEventListener('contextmenu', (e) => e.preventDefault(), opts);
 
   // Drag (left or right mouse button) to orbit/tilt camera in BOTH isometric and third_person modes!
   let dragging = false;
@@ -55,7 +61,7 @@ export function bindDesktopInput(host: InputHost, dom: HTMLElement, keys: Set<st
       lastX = e.clientX;
       lastY = e.clientY;
     }
-  });
+  }, opts);
   window.addEventListener('mousemove', (e) => {
     if (!host.enabled || !dragging) return;
     const dx = e.clientX - lastX;
@@ -77,7 +83,7 @@ export function bindDesktopInput(host: InputHost, dom: HTMLElement, keys: Set<st
       host.yaw -= dx * 0.0045;
       host.pitch = Math.max(-0.75, Math.min(0.3, host.pitch - dy * 0.0045));
     }
-  });
+  }, opts);
   window.addEventListener('mouseup', () => {
     dragging = false;
     if (host.wasDragging) {
@@ -86,5 +92,5 @@ export function bindDesktopInput(host: InputHost, dom: HTMLElement, keys: Set<st
         host.wasDragging = false;
       }, 40);
     }
-  });
+  }, opts);
 }

@@ -1,0 +1,270 @@
+import * as THREE from 'three';
+import type { GameState } from '../types';
+import { computeLighting } from './lighting';
+import type { NightLampHalos } from './nightLampHalos';
+import type { RainParticles } from './rainParticles';
+import type { RainWetness } from './rainWetness';
+
+export interface UmbrellaRig {
+  group: THREE.Object3D;
+  setUmbrella(show: boolean, color?: number): void;
+  setRaincoat?: (show: boolean, color?: number) => void;
+}
+
+export interface WeatherSkyHost {
+  readonly scene: THREE.Scene;
+  readonly rain: RainParticles;
+  readonly rainWetness: RainWetness;
+  readonly roadMat: THREE.MeshStandardMaterial | null;
+  readonly roadTileMat: THREE.MeshStandardMaterial | null;
+  readonly yardFloorMat: THREE.MeshStandardMaterial | null;
+  readonly yardBMat: THREE.MeshStandardMaterial | null;
+  readonly snowGroup: THREE.Group;
+  readonly snowCoverGroup: THREE.Group;
+  readonly snowGeo?: THREE.BufferGeometry | null;
+  readonly snowSpeeds?: Float32Array | null;
+  readonly skyDomeMat: THREE.ShaderMaterial;
+  readonly sunLight: THREE.DirectionalLight;
+  readonly hemiLight: THREE.HemisphereLight;
+  readonly ambientLight: THREE.AmbientLight;
+  readonly fillLight: THREE.DirectionalLight;
+  readonly porchLights: THREE.PointLight[];
+  readonly streetLight: THREE.PointLight;
+  readonly nightLampHalos: NightLampHalos;
+  readonly cozyWindowMats: THREE.MeshStandardMaterial[];
+  readonly porchBulbMats: THREE.MeshStandardMaterial[];
+  readonly playerRig: UmbrellaRig | null;
+  readonly streetWalkers: readonly { rig: UmbrellaRig; umbrellaColor: number }[];
+  readonly laundryCustomerVisuals: ReadonlyMap<string, { root: THREE.Object3D; rig?: UmbrellaRig | null }>;
+  readonly departingLaundryCustomers: readonly { rig?: UmbrellaRig | null }[];
+  readonly warungCustomerVisuals: ReadonlyMap<string, { root: THREE.Object3D; rig?: UmbrellaRig | null }>;
+  readonly departingWarungCustomers: readonly { rig?: UmbrellaRig | null }[];
+  readonly prospectiveRig: UmbrellaRig | null;
+  readonly departingProspective: { rig: UmbrellaRig } | null;
+  readonly movingInTenant: { rig: UmbrellaRig } | null;
+  readonly ojolRig: UmbrellaRig | null;
+  readonly departingOjol: { rig: UmbrellaRig } | null;
+  readonly nightGuestRig: UmbrellaRig | null;
+  readonly departingNightGuest: { rig: UmbrellaRig } | null;
+  readonly rooms: readonly { tenantRig: UmbrellaRig | null }[];
+  isUnderRoof(x: number, y: number, z: number, state: GameState): boolean;
+  updateConstructionAnimation(dt: number): void;
+  markShadowDirty(): void;
+}
+
+const TENANT_UMBRELLA_COLORS = [0xec4899, 0x0ea5e9, 0xf59e0b, 0x8b5cf6] as const;
+
+/**
+ * Mengelola cuaca (hujan, payung/jas hujan NPC, salju) serta pencahayaan langit siang-malam
+ * dengan warna scratch zero-allocation.
+ */
+export class WeatherSkySystem {
+  public isRaining = false;
+  public isSnowing = false;
+
+  private lastLitHour = -1;
+  private lastLitRain = false;
+  private lastShadowSunX = 999;
+  private lastShadowSunY = 999;
+
+  private readonly skyColorRain = new THREE.Color(0x64748b);
+  private readonly skyColorDay = new THREE.Color(0x9bd6f2);
+  private readonly skyColorMorning = new THREE.Color(0xffdcb5);
+  private readonly skyColorEvening = new THREE.Color(0xf59d67);
+  private readonly skyColorNight = new THREE.Color(0x18233d);
+  public readonly currentSky = new THREE.Color(0x9bd6f2);
+  private readonly tmpSkyHorizon = new THREE.Color();
+  private readonly tmpSkyZenith = new THREE.Color();
+
+  public updateWeather(host: WeatherSkyHost, dt: number, state: GameState, playerPos: THREE.Vector3): boolean {
+    const raining = state.weather === 'rain';
+    host.rainWetness.update(dt, raining, {
+      road: host.roadMat,
+      roadTile: host.roadTileMat,
+      yard: host.yardFloorMat,
+      yardB: host.yardBMat,
+    });
+
+    const rainChanged = raining !== this.isRaining;
+    if (rainChanged) {
+      this.isRaining = raining;
+      host.rain.group.visible = raining;
+      for (const w of host.streetWalkers) {
+        w.rig.setUmbrella(raining, w.umbrellaColor);
+      }
+      for (const vis of host.laundryCustomerVisuals.values()) {
+        vis.rig?.setUmbrella(raining, 0x0ea5e9);
+      }
+      for (const dep of host.departingLaundryCustomers) {
+        dep.rig?.setUmbrella(raining, 0x0ea5e9);
+      }
+    }
+
+    if (raining || rainChanged) {
+      if (host.prospectiveRig) {
+        const p = host.prospectiveRig.group.position;
+        host.prospectiveRig.setUmbrella(raining && !host.isUnderRoof(p.x, p.y, p.z, state), 0xec4899);
+      }
+      host.departingProspective?.rig.setUmbrella(raining, 0xec4899);
+      if (host.movingInTenant) {
+        const mp = host.movingInTenant.rig.group.position;
+        host.movingInTenant.rig.setUmbrella(raining && !host.isUnderRoof(mp.x, mp.y, mp.z, state), 0xec4899);
+      }
+      for (const vis of host.laundryCustomerVisuals.values()) {
+        const p = vis.root.position;
+        vis.rig?.setUmbrella(raining && !host.isUnderRoof(p.x, p.y, p.z, state), 0x0ea5e9);
+      }
+      for (const vis of host.warungCustomerVisuals.values()) {
+        const p = vis.root.position;
+        vis.rig?.setUmbrella(raining && !host.isUnderRoof(p.x, p.y, p.z, state), 0xf97316);
+      }
+      for (const dep of host.departingWarungCustomers) dep.rig?.setUmbrella(raining, 0xf97316);
+      host.ojolRig?.setUmbrella(false);
+      host.ojolRig?.setRaincoat?.(raining, 0x16a34a);
+      host.departingOjol?.rig.setUmbrella(false);
+      host.departingOjol?.rig.setRaincoat?.(raining, 0x16a34a);
+      if (host.nightGuestRig) {
+        const p = host.nightGuestRig.group.position;
+        host.nightGuestRig.setUmbrella(raining && !host.isUnderRoof(p.x, p.y, p.z, state), 0x334155);
+      }
+      host.departingNightGuest?.rig.setUmbrella(raining, 0x334155);
+      if (host.playerRig) {
+        const playerOutdoors = !host.isUnderRoof(playerPos.x, playerPos.y, playerPos.z, state);
+        const playerUmbColor = state.player.gender === 'female' ? 0xe11d48 : 0x0f766e;
+        host.playerRig.setUmbrella(raining && playerOutdoors, playerUmbColor);
+      }
+    }
+
+    host.updateConstructionAnimation(dt);
+    if (raining) {
+      host.rain.update(dt, state.activeSeasonEvent?.kind === 'hujan_ekstrem');
+    }
+
+    const snowing = state.weather === 'snow';
+    if (snowing !== this.isSnowing) {
+      this.isSnowing = snowing;
+      host.snowGroup.visible = snowing;
+      host.snowCoverGroup.visible = snowing;
+    }
+    if (snowing && host.snowGeo && host.snowSpeeds) {
+      const posAttr = host.snowGeo.getAttribute('position') as THREE.BufferAttribute;
+      const arr = posAttr.array as Float32Array;
+      const tSnow = performance.now() * 0.001;
+      for (let i = 0; i < host.snowSpeeds.length; i++) {
+        arr[i * 3] += Math.sin(tSnow * 0.9 + i) * 0.35 * dt;
+        arr[i * 3 + 1] -= host.snowSpeeds[i] * dt;
+        if (arr[i * 3 + 1] < 0.15) {
+          arr[i * 3] = (Math.random() - 0.5) * 48;
+          arr[i * 3 + 1] = 12 + Math.random() * 4;
+          arr[i * 3 + 2] = (Math.random() - 0.5) * 34;
+        }
+      }
+      posAttr.needsUpdate = true;
+    }
+
+    if (raining || rainChanged) {
+      host.rooms.forEach((rv, idx) => {
+        const rState = state.rooms[idx];
+        if (!rv.tenantRig || !rState?.tenant) return;
+        const act = rState.tenant.activity || 'in_room';
+        const tp = rv.tenantRig.group.position;
+        const isOutdoors =
+          act !== 'in_room' &&
+          act !== 'sleeping' &&
+          act !== 'out' &&
+          !host.isUnderRoof(tp.x, tp.y, tp.z, state);
+        rv.tenantRig.setUmbrella(raining && isOutdoors, TENANT_UMBRELLA_COLORS[idx % TENANT_UMBRELLA_COLORS.length]);
+      });
+    }
+
+    return raining;
+  }
+
+  public updateDayNightLighting(host: WeatherSkyHost, hour: number, isRaining = false): void {
+    if (Math.abs(hour - this.lastLitHour) < 0.015 && isRaining === this.lastLitRain) {
+      return;
+    }
+    this.lastLitHour = hour;
+    this.lastLitRain = isRaining;
+
+    const light = computeLighting(hour, isRaining);
+    const {
+      sunIntensity,
+      hemiIntensity,
+      ambientIntensity,
+      nightLampIntensity,
+      cozyGlow,
+      bulbGlow,
+      sunAngle,
+    } = light;
+
+    if (light.phase === 'morning') {
+      this.currentSky.copy(this.skyColorMorning).lerp(this.skyColorDay, light.t);
+    } else if (light.phase === 'day') {
+      this.currentSky.copy(this.skyColorDay);
+    } else if (light.phase === 'evening') {
+      this.currentSky.copy(this.skyColorDay).lerp(this.skyColorEvening, light.t);
+    } else if (light.phase === 'dusk') {
+      this.currentSky.copy(this.skyColorEvening).lerp(this.skyColorNight, light.t);
+    } else {
+      this.currentSky.copy(this.skyColorNight);
+    }
+
+    if (isRaining) {
+      this.currentSky.lerp(this.skyColorRain, 0.52);
+    }
+
+    for (const wm of host.cozyWindowMats) {
+      wm.emissiveIntensity = cozyGlow;
+    }
+    for (const bm of host.porchBulbMats) {
+      bm.emissiveIntensity = bulbGlow;
+    }
+
+    host.scene.background = this.currentSky;
+    if (host.scene.fog instanceof THREE.Fog) {
+      host.scene.fog.color.copy(this.currentSky);
+      host.scene.fog.near = this.isRaining ? 22 : 34;
+      host.scene.fog.far = this.isRaining ? 62 : 88;
+    }
+
+    const newSunX = Math.cos(sunAngle) * 20;
+    const newSunY = Math.max(5, Math.sin(sunAngle) * 24);
+    host.sunLight.position.set(newSunX, newSunY, 15);
+    if (Math.abs(newSunX - this.lastShadowSunX) + Math.abs(newSunY - this.lastShadowSunY) > 0.35) {
+      this.lastShadowSunX = newSunX;
+      this.lastShadowSunY = newSunY;
+      host.markShadowDirty();
+    }
+    host.sunLight.intensity = sunIntensity;
+    host.sunLight.color.setHex(light.sunColorHex);
+    host.hemiLight.intensity = hemiIntensity;
+    host.ambientLight.intensity = ambientIntensity;
+    host.ambientLight.color.setHex(light.ambientColorHex);
+    host.fillLight.intensity = light.fillLightIntensity;
+
+    if (host.skyDomeMat) {
+      const horizon = this.tmpSkyHorizon.copy(this.currentSky);
+      const zenith = this.tmpSkyZenith.copy(this.currentSky);
+      if (light.zenithHex !== null && light.horizonHex !== null) {
+        zenith.setHex(light.zenithHex);
+        horizon.setHex(light.horizonHex);
+      } else {
+        zenith.multiplyScalar(0.76);
+      }
+      host.skyDomeMat.uniforms.topColor.value.copy(zenith);
+      host.skyDomeMat.uniforms.horizonColor.value.copy(horizon);
+      host.skyDomeMat.uniforms.sunDir.value.copy(host.sunLight.position).normalize();
+      host.skyDomeMat.uniforms.sunStrength.value = light.sunStrength;
+    }
+
+    const lampOn = nightLampIntensity > 0.02;
+    for (const pl of host.porchLights) {
+      pl.intensity = nightLampIntensity;
+      pl.visible = lampOn;
+    }
+    host.streetLight.intensity = nightLampIntensity * 1.4;
+    host.streetLight.visible = lampOn;
+    host.nightLampHalos.set(light.haloOpacity, lampOn);
+  }
+}

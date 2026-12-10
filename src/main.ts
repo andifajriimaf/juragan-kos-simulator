@@ -85,6 +85,12 @@ import { escapeHtml } from './ui/html';
 import { renderBankruptcyModalHtml } from './ui/modals/bankruptcyModal';
 import { HUD_TOUR_STEPS, renderHudTourCard } from './ui/help/hudTour';
 import { pauseMenuText } from './ui/modals/pauseMenu';
+import {
+  openNewGameDifficultyModal,
+  openTitleSlotPickerModal,
+  syncReturnToTitleDom,
+  type TitleScreenHost,
+} from './ui/titleScreen';
 import { runSelfTests, showSelfTestResults } from './ui/selftest';
 import { getRoomCenterX as getRoomCenterXCoord, updateTenantActivities } from './game/tenant/tenantSchedule';
 import {
@@ -1890,178 +1896,47 @@ class JuraganKosGame {
       enterGame();
     });
 
-    const openTitleSlotPicker = () => {
-      const slots = listSaveSlots(localStorage);
-      const autosaveCard = this.hasExistingSave
-        ? `<div class="setting-card">
-            <div class="setting-card-head">Autosave Terakhir</div>
-            <div class="setting-slot-row">
-              <div class="setting-slot-info">
-                <span class="setting-slot-title">${escapeHtml(this.state.kosName || 'Kos Berkah')}</span>
-                <span class="setting-slot-meta">Hari ${this.state.day} · Lv.${getCurrentPlayerLevel(this.state)} · ★${this.state.rating.toFixed(1)} · ${formatRupiah(this.state.money)}</span>
-              </div>
-              <div class="setting-slot-actions">
-                <button id="btn-title-play-autosave" class="btn-primary">Mainkan</button>
-              </div>
-            </div>
-          </div>`
-        : '';
-      const slotsHtml = [1, 2, 3]
-        .map((i) => {
-          const slot = slots[i - 1];
-          const label = slot
-            ? `${slot.kosName} · Hari ${slot.day} · ★${slot.rating.toFixed(2)}`
-            : 'Kosong';
-          const title = slot?.note ? `Slot ${i} — ${slot.note}` : `Slot ${i}`;
-          const actionsHtml = slot
-            ? `<button id="btn-title-slot-play-${i}" class="btn-primary">Mainkan</button>
-              <button id="btn-title-slot-del-${i}" class="btn-danger" aria-label="Hapus Slot ${i}">Hapus</button>`
-            : `<span class="setting-slot-meta">Belum ada save</span>`;
-          return `<div class="setting-slot-row">
-            <div class="setting-slot-info">
-              <span class="setting-slot-title">${escapeHtml(title)}</span>
-              <span class="setting-slot-meta">${escapeHtml(label)}</span>
-            </div>
-            <div class="setting-slot-actions">
-              ${actionsHtml}
-            </div>
-          </div>`;
-        })
-        .join('');
-      this.openModal(
-        'Load Game',
-        `${autosaveCard}
-         <div class="setting-card">
-           <div class="setting-card-head">Slot Save Manual (3 Slot)</div>
-           <div class="setting-slot-list">${slotsHtml}</div>
-         </div>`
-      );
-      document.getElementById('btn-title-play-autosave')?.addEventListener('click', () => {
-        lockLandscapeNow();
-        sfx.playClick();
-        this.closeModal();
-        enterGame();
-      });
-      for (const i of [1, 2, 3]) {
-        document.getElementById(`btn-title-slot-play-${i}`)?.addEventListener('click', async () => {
-          const raw = readSlot(localStorage, i);
-          if (!raw) return;
-          try {
-            const parsed = JSON.parse(raw) as GameState;
-            if (!isValidSaveState(parsed)) throw new Error('invalid');
-            if (this.hasExistingSave) {
-              this.save();
-              rotateBackup(localStorage);
-            }
-            localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
-            const loaded = loadState();
-            if (!loaded) throw new Error('invalid');
-            this.state = loaded;
-            this.hasExistingSave = true;
-            this.ensureRoomsAligned();
-            this.world.setKosName(this.state.kosName || 'Kos Berkah');
-            await this.world.setPlayerAppearance(this.state.player);
-            this.syncAndSave();
-            lockLandscapeNow();
-            sfx.playCash();
-            this.closeModal();
-            enterGame();
-            this.toast(`Melanjutkan dari Slot ${i}: "${this.state.kosName}" (Hari ${this.state.day}).`);
-          } catch {
-            sfx.playAlert();
-            this.toast(`Slot ${i} rusak atau tidak valid.`, 'danger');
-          }
-        });
-        document.getElementById(`btn-title-slot-del-${i}`)?.addEventListener('click', () => {
-          sfx.playClick();
-          const meta = slots[i - 1];
-          const desc = meta
-            ? `"${meta.kosName}" (Hari ${meta.day})${meta.note ? ` — ${meta.note}` : ''}`
-            : `Slot ${i}`;
-          if (!window.confirm(`Yakin hapus permanen Slot ${i}: ${desc}?`)) return;
-          deleteSlot(localStorage, i);
-          this.toast(`Slot ${i} dikosongkan.`);
-          openTitleSlotPicker();
-        });
-      }
+    const titleHost: TitleScreenHost = {
+      getState: () => this.state,
+      setState: (next) => {
+        this.state = next;
+      },
+      hasExistingSave: () => this.hasExistingSave,
+      setHasExistingSave: (value) => {
+        this.hasExistingSave = value;
+      },
+      getStartOverlay: () => this.elStartOverlay,
+      openModal: (title, bodyHtml) => this.openModal(title, bodyHtml),
+      closeModal: () => this.closeModal(),
+      toast: (msg, tone) => this.toast(msg, tone),
+      lockLandscapeNow: () => lockLandscapeNow(),
+      enterGame: () => enterGame(),
+      save: () => this.save(),
+      syncAndSave: () => this.syncAndSave(),
+      ensureRoomsAligned: () => this.ensureRoomsAligned(),
+      resetTransientWorldForNewGame: (kosName, freshState) => {
+        this.pakRtIntroLocked = false;
+        this.isSleepingWalk = false;
+        document.body.classList.remove('cutscene-locked');
+        this.world.resetTransientActors();
+        this.world.setKosName(kosName);
+        this.world.syncState(freshState);
+      },
+      setKosName: (kosName) => this.world.setKosName(kosName),
+      setPlayerAppearance: (appearance) => this.world.setPlayerAppearance(appearance),
+      updateHUD: () => this.updateHUD(),
+      openCharacterCreator: (appearance, isEdit, onConfirm, kosName, onCancel) =>
+        this.creator.open(appearance, isEdit, onConfirm, kosName, onCancel),
     };
 
     document.getElementById('btn-load-slot-title')?.addEventListener('click', () => {
       sfx.playClick();
-      openTitleSlotPicker();
+      openTitleSlotPickerModal(titleHost);
     });
 
     document.getElementById('btn-reset-save')!.addEventListener('click', () => {
       sfx.playClick();
-      let chosenDiff: DifficultyId = loadDifficultyPreference(localStorage);
-      const cardsHtml = DIFFICULTY_ORDER.map((id) => {
-        const p = DIFFICULTY_PRESETS[id];
-        return `<button type="button" data-newgame-diff="${id}" class="btn-secondary newgame-diff-btn${id === chosenDiff ? ' active' : ''}">
-          <span class="newgame-diff-title">${p.label} — Modal ${formatRupiah(p.startingMoney)} · ★${p.startingRating.toFixed(1)}</span>
-          <span class="newgame-diff-desc">${p.desc}</span>
-        </button>`;
-      }).join('');
-      this.openModal(
-        'Mulai Permainan Baru',
-        `<div class="setting-card">
-          <div class="setting-card-head">Pilih Tingkat Kesulitan (berlaku untuk run baru ini)</div>
-          <div id="newgame-diff-list" class="newgame-diff-list">${cardsHtml}</div>
-          <p class="setting-hint">Autosave aktif akan diganti saat karakter selesai dipilih (Slot 1–3 manual tetap aman).</p>
-          <div class="newgame-diff-actions">
-            <button id="btn-newgame-cancel" class="btn-secondary" type="button">Batal</button>
-            <button id="btn-newgame-confirm" class="btn-primary" type="button">Lanjut Pilih Karakter →</button>
-          </div>
-        </div>`
-      );
-      const diffBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-newgame-diff]'));
-      for (const btn of diffBtns) {
-        btn.addEventListener('click', () => {
-          const picked = btn.dataset.newgameDiff as DifficultyId;
-          if (!DIFFICULTY_PRESETS[picked]) return;
-          sfx.playClick();
-          chosenDiff = picked;
-          for (const b of diffBtns) {
-            b.classList.toggle('active', b.dataset.newgameDiff === chosenDiff);
-          }
-        });
-      }
-      document.getElementById('btn-newgame-cancel')?.addEventListener('click', () => {
-        sfx.playClick();
-        this.closeModal();
-      });
-      document.getElementById('btn-newgame-confirm')?.addEventListener('click', () => {
-        lockLandscapeNow();
-        sfx.playClick();
-        saveDifficultyPreference(chosenDiff, localStorage);
-        this.closeModal();
-        const freshState = createInitialState(chosenDiff);
-        this.elStartOverlay.classList.add('hidden');
-        this.creator.open(
-          freshState.player,
-          false,
-          async (appearance, kosName) => {
-            clearAllSaveProgress(localStorage);
-            this.state = freshState;
-            this.state.player = appearance;
-            this.state.kosName = kosName;
-            this.pakRtIntroLocked = false;
-            this.isSleepingWalk = false;
-            document.body.classList.remove('cutscene-locked');
-            this.world.resetTransientActors();
-            this.world.setKosName(kosName);
-            this.world.syncState(this.state);
-            this.updateHUD();
-            this.hasExistingSave = true;
-            this.save();
-            await this.world.setPlayerAppearance(appearance);
-            enterGame();
-          },
-          freshState.kosName,
-          () => {
-            this.elStartOverlay.classList.remove('hidden');
-          }
-        );
-      });
+      openNewGameDifficultyModal(titleHost);
     });
 
     document.getElementById('btn-phone')!.addEventListener('click', () => {
@@ -6616,18 +6491,7 @@ class JuraganKosGame {
     sfx.setGamePaused(true);
     sfx.setDucking(true);
     this.hasExistingSave = true;
-    document.body.classList.add('on-title-screen');
-    document.getElementById('title-difficulty')?.classList.add('hidden');
-    document.getElementById('btn-reset-save')?.classList.remove('hidden');
-    document.getElementById('btn-load-slot-title')?.classList.remove('hidden');
-    const playBtn = document.getElementById('btn-play');
-    if (playBtn) playBtn.textContent = '▶ Lanjutkan Main';
-    const savePill = document.getElementById('title-save-pill');
-    if (savePill) {
-      savePill.textContent = `Save: Hari ${this.state.day} · Lv.${getCurrentPlayerLevel(this.state)} · ★${this.state.rating.toFixed(1)} · ${formatRupiah(this.state.money)}`;
-      savePill.classList.remove('hidden');
-    }
-    this.elStartOverlay.classList.remove('hidden');
+    syncReturnToTitleDom(this.state, this.elStartOverlay);
   }
 
   private expandedStoryLevels = new Set<number>();

@@ -52,6 +52,7 @@ export class PlayerControls {
   private lastTrafficWarnTime = -10;
   private readonly playerRadius = 0.3;
   private readonly moveSpeed = 4.6;
+  private inputAbort = new AbortController();
 
   constructor(
     camera: THREE.PerspectiveCamera,
@@ -68,9 +69,19 @@ export class PlayerControls {
       'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
     this.applyFovForMode();
-    bindDesktopInput(this, this.domElement, this.keys);
-    bindTouchInput(this, this.domElement);
+    bindDesktopInput(this, this.domElement, this.keys, this.inputAbort.signal);
+    bindTouchInput(this, this.domElement, this.inputAbort.signal);
     this.syncCameraImmediate();
+  }
+
+  /** Releases all keyboard, mouse, and touch listeners attached by PlayerControls. */
+  public dispose(): void {
+    this.inputAbort.abort();
+    this.keys.clear();
+    this.joyX = 0;
+    this.joyY = 0;
+    this.walkTarget = null;
+    this.enabled = false;
   }
 
   public standUp() {
