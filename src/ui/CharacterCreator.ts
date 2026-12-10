@@ -51,6 +51,18 @@ async function ensureRoleSnapshots(): Promise<void> {
         rig.group.rotation.y = 0.16;
         rig.update(0.016);
         scene.add(rig.group);
+        rig.group.updateMatrixWorld(true);
+        // Auto-frame camera to the model's exact bounding box so head (konde/peci) & feet never get clipped
+        const box = new THREE.Box3().setFromObject(rig.group);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const vFovRad = THREE.MathUtils.degToRad(camera.fov);
+        const hFovRad = 2 * Math.atan(Math.tan(vFovRad / 2) * camera.aspect);
+        const fitHeightDist = (size.y * 1.16) / (2 * Math.tan(vFovRad / 2));
+        const fitWidthDist = (size.x * 1.24) / (2 * Math.tan(hFovRad / 2));
+        const dist = Math.max(fitHeightDist, fitWidthDist, 3.6);
+        camera.position.set(center.x + 0.14, center.y + size.y * 0.03, center.z + dist);
+        camera.lookAt(center.x, center.y, center.z);
         renderer.render(scene, camera);
         const url = canvas.toDataURL('image/png');
         scene.remove(rig.group);
