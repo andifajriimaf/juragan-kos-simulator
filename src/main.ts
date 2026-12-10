@@ -1833,14 +1833,17 @@ class JuraganKosGame {
             ? `${slot.kosName} · Hari ${slot.day} · ★${slot.rating.toFixed(2)}`
             : 'Kosong';
           const title = slot?.note ? `Slot ${i} — ${slot.note}` : `Slot ${i}`;
+          const actionsHtml = slot
+            ? `<button id="btn-title-slot-play-${i}" class="btn-primary">Mainkan</button>
+              <button id="btn-title-slot-del-${i}" class="btn-danger" aria-label="Hapus Slot ${i}">Hapus</button>`
+            : `<span class="setting-slot-meta">Belum ada save</span>`;
           return `<div class="setting-slot-row">
             <div class="setting-slot-info">
               <span class="setting-slot-title">${escapeHtml(title)}</span>
               <span class="setting-slot-meta">${escapeHtml(label)}</span>
             </div>
             <div class="setting-slot-actions">
-              <button id="btn-title-slot-play-${i}" class="btn-primary" ${slot ? '' : 'disabled'}>Mainkan</button>
-              <button id="btn-title-slot-del-${i}" class="btn-danger" aria-label="Hapus Slot ${i}" ${slot ? '' : 'disabled'}>Hapus</button>
+              ${actionsHtml}
             </div>
           </div>`;
         })

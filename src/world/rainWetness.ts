@@ -1,0 +1,126 @@
+import * as THREE from 'three';
+import { makePuddleTexture } from './stylized.ts';
+
+interface PuddleRipple {
+  mesh: THREE.Mesh;
+  phase: number;
+  speed: number;
+  maxScale: number;
+}
+
+export interface WetSurfaces {
+  road: THREE.MeshStandardMaterial | null;
+  roadTile: THREE.MeshStandardMaterial | null;
+  yard: THREE.MeshStandardMaterial | null;
+  yardB: THREE.MeshStandardMaterial | null;
+}
+
+/** Rain puddles, ripple rings, and the wetness look applied to road and yard materials. */
+export class RainWetness {
+  readonly puddlesGroup = new THREE.Group();
+  private ripples: PuddleRipple[] = [];
+  private wetness = 0;
+
+  build(scene: THREE.Scene): void {
+    // High-detail organic mirror-like rain puddles + animated expanding raindrop ripple rings!
+    const puddleTex = makePuddleTexture();
+    const puddleMat = new THREE.MeshStandardMaterial({
+      map: puddleTex,
+      color: 0xffffff,
+      roughness: 0.03,
+      metalness: 0.48,
+      envMapIntensity: 2.2,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+    });
+    const puddleSpecs: [number, number, number, number, number][] = [
+      [-11.5, 8.25, 3.4, 1.75, 0.12],
+      [-4.2, 11.85, 3.8, 1.85, -0.18],
+      [3.8, 8.2, 3.5, 1.7, 0.25],
+      [10.5, 11.7, 4.0, 1.95, -0.09],
+      [18.2, 8.35, 3.4, 1.75, 0.3],
+      [-2.1, 3.85, 1.15, 0.8, 0.42],
+      [4.4, 3.15, 1.25, 0.85, -0.35],
+    ];
+    const rippleGeo = new THREE.RingGeometry(0.1, 0.135, 24);
+    for (let pi = 0; pi < puddleSpecs.length; pi++) {
+      const [px, pz, sx, sz, rot] = puddleSpecs[pi];
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz), puddleMat);
+      p.rotation.x = -Math.PI / 2;
+      p.rotation.z = rot;
+      p.position.set(px, 0.023, pz);
+      this.puddlesGroup.add(p);
+
+      // Add 2 animated raindrop ripple rings per puddle (proportionally scaled for smaller yard puddles!)
+      const isYardPuddle = pz < 6.0;
+      for (let ri = 0; ri < 2; ri++) {
+        const rMat = new THREE.MeshBasicMaterial({
+          color: 0xe0f2fe,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        });
+        const rMesh = new THREE.Mesh(rippleGeo, rMat);
+        rMesh.rotation.x = -Math.PI / 2;
+        const ox = (ri === 0 ? -0.18 : 0.18) * sx;
+        const oz = (ri === 0 ? 0.12 : -0.14) * sz;
+        rMesh.position.set(px + ox, 0.026, pz + oz);
+        this.puddlesGroup.add(rMesh);
+        this.ripples.push({
+          mesh: rMesh,
+          phase: (pi * 0.37 + ri * 0.53) % 1,
+          speed: 0.72 + (pi % 3) * 0.16,
+          maxScale: isYardPuddle ? 1.15 + ri * 0.25 : 2.0 + ri * 0.55,
+        });
+      }
+    }
+    this.puddlesGroup.visible = false;
+    scene.add(this.puddlesGroup);
+  }
+
+  /** Smoothly wet road and yard materials while raining, and dry them afterwards. */
+  update(dt: number, raining: boolean, surfaces: WetSurfaces): void {
+    const targetWet = raining ? 1 : 0;
+    const prevWet = this.wetness;
+    if (!raining && prevWet <= 0.001) return;
+    this.wetness += (targetWet - this.wetness) * Math.min(1, dt * (raining ? 0.9 : 0.45));
+    if (!raining && this.wetness < 0.002) this.wetness = 0;
+    const w = this.wetness;
+    this.puddlesGroup.visible = w > 0.08;
+    for (const child of this.puddlesGroup.children) {
+      const m = (child as THREE.Mesh).material;
+      if (m instanceof THREE.MeshStandardMaterial) {
+        m.opacity = 0.88 * w;
+      }
+    }
+    // Animate expanding concentric raindrop ripples across every puddle while raining!
+    for (const rp of this.ripples) {
+      if (raining && w > 0.15) {
+        rp.phase = (rp.phase + dt * rp.speed) % 1;
+        const sc = 0.35 + rp.phase * rp.maxScale;
+        rp.mesh.scale.set(sc, sc, 1);
+        (rp.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - rp.phase) * 0.52 * w;
+      } else {
+        (rp.mesh.material as THREE.MeshBasicMaterial).opacity = 0;
+      }
+    }
+    if (surfaces.road) {
+      surfaces.road.roughness = 0.92 - w * 0.72;
+      surfaces.road.metalness = 0.03 + w * 0.24;
+      surfaces.road.color.setRGB(1 - w * 0.3, 1 - w * 0.27, 1 - w * 0.21);
+    }
+    if (surfaces.roadTile) {
+      surfaces.roadTile.roughness = 0.92 - w * 0.72;
+      surfaces.roadTile.metalness = 0.03 + w * 0.24;
+      surfaces.roadTile.color.setRGB(1 - w * 0.3, 1 - w * 0.27, 1 - w * 0.21);
+    }
+    for (const ym of [surfaces.yard, surfaces.yardB]) {
+      if (ym) {
+        ym.roughness = 0.72 - w * 0.46;
+        ym.metalness = 0.04 + w * 0.16;
+        ym.color.setRGB(1 - w * 0.15, 1 - w * 0.13, 1 - w * 0.1);
+      }
+    }
+  }
+}
