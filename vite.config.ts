@@ -125,7 +125,7 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('node_modules/three')) return 'three';
           if (
-            id.includes('/src/story.ts') ||
+            id.includes('/src/story/story.ts') ||
             id.includes('/src/data.ts') ||
             id.includes('/src/economyConfig.ts')
           ) {
