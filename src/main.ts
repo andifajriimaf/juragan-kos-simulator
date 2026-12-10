@@ -166,6 +166,15 @@ import {
   performWarungTendaInteraction,
   type BusinessInteractionHost,
 } from './ui/interactions/business';
+import {
+  performPetCatInteraction,
+  performPetDogInteraction,
+  performPlacedPlantInteraction,
+  performRivalSomadInteraction,
+  performStaffNpcInteraction,
+  performStreetNpcInteraction,
+  type PlantsPetsAndNpcsHost,
+} from './ui/interactions/plantsPetsAndNpcs';
 import { performTrashInteraction, performYardChoreInteraction, type YardTrashHost } from './ui/interactions/yardTrash';
 import { performDispenserInteraction, type KioskHost } from './ui/interactions/kiosk';
 import {
@@ -3200,6 +3209,47 @@ class JuraganKosGame {
     };
   }
 
+  /** Bagian kelas yang dipakai interaksi tanaman, hewan peliharaan, staf, & warga. */
+  private plantsPetsAndNpcsHost(): PlantsPetsAndNpcsHost {
+    return {
+      currentState: () => this.state,
+      carriedPlantKind: () => this.carriedPlantKind,
+      startCarryingPlant: (kind) => this.startCarryingPlant(kind),
+      playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
+      spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
+      playStaffGesture: (gesture, duration) => this.world.playStaffGesture(gesture, duration),
+      spawnFeedbackBurst: (position, kind) => this.world.spawnFeedbackBurst(position, kind),
+      petCatPos: () => this.world.getPetCatPos(),
+      petDogPos: () => this.world.getPetDogPos(),
+      openRpgDialogue: (cfg) => this.openRpgDialogue(cfg),
+      closeModal: () => this.closeModal(),
+      toast: (msg, variant) => this.toast(msg, variant),
+      syncAndSave: () => this.syncAndSave(),
+      save: () => this.save(),
+      clampRating: (delta, source) => this.clampRating(delta, source),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      openKangUjangStoryEpisode: (ep) => this.openKangUjangStoryEpisode(ep),
+      openRivalSomadVisitDialogue: () => this.openRivalSomadVisitDialogue(),
+      setTalkingStreetNpc: (id) => this.world.setTalkingStreetNpc(id),
+      hasGreetedStreetNpc: (id) => this.greetedStreetNpcIds.has(id),
+      markGreetedStreetNpc: (id) => this.greetedStreetNpcIds.add(id),
+      ensureDailyChores: () => this.ensureDailyChores(),
+      portraitForStreetNpc: (name) => this.portraitForStreetNpc(name),
+      setProspectiveSpawnTimer: (seconds) => {
+        this.prospectiveSpawnTimer = Math.min(this.prospectiveSpawnTimer, seconds);
+      },
+      setStreetDealDay: (day) => {
+        this.streetDealDay = day;
+      },
+      setStreetHelpDay: (day) => {
+        this.streetHelpDay = day;
+      },
+      setStreetHelpCount: (count) => {
+        this.streetHelpCount = count;
+      },
+    };
+  }
+
   private performInteraction(target: InteractableInfo) {
     switch (target.kind) {
       case 'bath_door': {
@@ -3299,291 +3349,27 @@ class JuraganKosGame {
         break;
       }
       case 'placed_plant': {
-        if (this.carriedPlantKind) {
-          this.toast('Taruh dulu tanaman yang sedang kamu bawa!', 'warn');
-          break;
-        }
-        const plantId = target.id.replace(/^plant_/, '');
-        const list = this.state.customPlants || [];
-        const idx = list.findIndex((p) => p.id === plantId);
-        if (idx < 0) break;
-        const [removed] = list.splice(idx, 1);
-        if (!this.state.plantStock) this.state.plantStock = { bonsai: 0, maple: 0 };
-        this.state.plantStock[removed.kind] = (this.state.plantStock[removed.kind] || 0) + 1;
-        sfx.playClick();
-        this.world.playPlayerGesture('repair', 0.6);
-        this.syncAndSave();
-        this.startCarryingPlant(removed.kind);
-        const pName = removed.kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai';
-        this.toast(`${pName} diangkat! Jalan ke lokasi baru lalu klik "Taruh di Sini".`);
+        performPlacedPlantInteraction(this.plantsPetsAndNpcsHost(), target);
         break;
       }
-
       case 'pet_cat': {
-        this.world.playPlayerGesture('wave', 1.0);
-        const catPos = this.world.getPetCatPos();
-        if (catPos) this.world.spawnFeedbackBurst(catPos.add(new THREE.Vector3(0, 0.5, 0)), 'heart');
-        sfx.playBell();
-        const catName = this.state.petCatName || 'Kucing';
-        if (this.state.petCatPettedDay !== this.state.day) {
-          this.state.petCatPettedDay = this.state.day;
-          this.state.energy = Math.min(100, (this.state.energy ?? 100) + 12);
-          this.clampRating(0.08);
-          this.toast(`Meong~! ${catName} senang banget dielus! +0,08★ Rating & +12 Energi!`);
-          this.syncAndSave();
-        } else {
-          this.toast(`Meong~! ${catName} mendengkur manja di dekat kakimu.`);
-        }
+        performPetCatInteraction(this.plantsPetsAndNpcsHost());
         break;
       }
       case 'pet_dog': {
-        this.world.playPlayerGesture('wave', 1.0);
-        const dogPos = this.world.getPetDogPos();
-        if (dogPos) this.world.spawnFeedbackBurst(dogPos.add(new THREE.Vector3(0, 0.5, 0)), 'heart');
-        sfx.playBell();
-        const dogName = this.state.petDogName || 'Pug';
-        if (this.state.petDogPettedDay !== this.state.day) {
-          this.state.petDogPettedDay = this.state.day;
-          this.state.energy = Math.min(100, (this.state.energy ?? 100) + 12);
-          this.clampRating(0.08);
-          this.toast(`Guk! Guk~! ${dogName} senang banget dielus! +0,08★ Rating & +12 Energi!`);
-          this.syncAndSave();
-        } else {
-          this.toast(`Guk~! ${dogName} menggoyangkan ekornya manja di dekat kakimu.`);
-        }
+        performPetDogInteraction(this.plantsPetsAndNpcsHost());
         break;
       }
       case 'staff_npc': {
-        this.world.playPlayerGesture('wave', 1.0);
-        this.world.playStaffGesture('nod', 1.1);
-        const dirtyNow = this.state.trashSpots.filter((s) => s.active).length;
-        const spStaff = ensureStoryProgress(this.state);
-        const ujEp = spStaff.kangUjangEpisode ?? 0;
-        const ujReady = ujEp < 3;
-        this.openRpgDialogue({
-          speakerName: 'Kang Ujang',
-          speakerRole: 'Staf Penjaga & Kebersihan Kos',
-          portrait: {
-            gender: 'male',
-            outfitStyle: 'polo',
-            accessory: 'cap',
-            skinColor: 0xd69e72,
-            hairColor: 0x1c1917,
-            shirtColor: 0x15803d,
-            pantsColor: 0x1e293b,
-          },
-          text:
-            dirtyNow > 0
-              ? `"Siap Juragan! Ini masih ada ${dirtyNow} titik sampah. Mau saya bereskan semua sekarang juga biar kosan kinclong?"`
-              : `"Aman terkendali, Juragan! Halaman bersih, gerbang aman, anak kos juga betah semua hari ini!"`,
-          choices: [
-            ...(dirtyNow > 0
-              ? [
-                  {
-                    label: 'Bereskan semua sampah sekarang, Kang!',
-                    sublabel: 'Gratis (tugas staf) · Halaman & kamar langsung bersih',
-                    tone: 'success' as const,
-                    onSelect: () => {
-                      this.state.trashSpots.forEach((s) => (s.active = false));
-                      this.clampRating(0.08);
-                      sfx.playSweep();
-                      this.world.spawnPlayerFeedback('sparkle');
-                      this.closeModal();
-                      this.toast('Kang Ujang langsung menyapu bersih semua sampah!');
-                      this.syncAndSave();
-                    },
-                  },
-                ]
-              : []),
-            ...(ujReady
-              ? [
-                  {
-                    label: `Ngobrol Santai: Cerita Kang Ujang (Ep. ${ujEp + 1}/3)`,
-                    sublabel: 'Dengarkan kisah sejarah kosan & pengalaman Kang Ujang',
-                    tone: 'primary' as const,
-                    onSelect: () => this.openKangUjangStoryEpisode(ujEp),
-                  },
-                ]
-              : []),
-            {
-              label: 'Mantap Kang, lanjutkan patrolinya!',
-              tone: 'primary',
-              onSelect: () => this.closeModal(),
-            },
-          ],
-        });
+        performStaffNpcInteraction(this.plantsPetsAndNpcsHost());
         break;
       }
       case 'rival_somad': {
-        sfx.playClick();
-        this.openRivalSomadVisitDialogue();
+        performRivalSomadInteraction(this.plantsPetsAndNpcsHost());
         break;
       }
       case 'street_npc': {
-        sfx.playClick();
-        this.world.setTalkingStreetNpc(target.id);
-        const spGreet = ensureStoryProgress(this.state);
-        if (!this.greetedStreetNpcIds.has(target.id)) {
-          this.greetedStreetNpcIds.add(target.id);
-          spGreet.passersbyGreetedCount = (spGreet.passersbyGreetedCount ?? 0) + 1;
-          this.save();
-        }
-        const npcName = target.npcName || 'Warga Sekitar';
-        const npcRole = target.npcRole || 'Pejalan Kaki';
-        const kosName = this.state.kosName || 'Kos Berkah';
-        const bizHint =
-          this.state.sideBusiness === 'warung'
-            ? 'Warung pecel di seberang rame terus ya, bau pecel ayam sama sate ususnya bikin laper!'
-            : this.state.sideBusiness === 'laundry'
-            ? 'Enak sekarang ada laundry kiloan di sebelah, warga sini pada nyuci di situ!'
-            : this.state.sideBusiness === 'kios'
-            ? 'Kios 24 jam di lahan sebelah membantu banget buat belanja malam-malam!'
-            : 'Kalau lahan sebelahnya dibuka usaha warung atau laundry pasti makin rame nih!';
-        const lines = [
-          `Halo Juragan! ${kosName} makin rapi dan enak dilihat aja nih dari depan jalan.`,
-          `Permisi Juragan ${kosName}, denger-denger kamar di sini nyaman ya? Temen saya lagi cari kosan nih!`,
-          `Selamat beraktivitas Juragan! ${bizHint}`,
-          `Hati-hati kalau nyebrang jalan raya depan ya Juragan, mobil sama angkot lumayan kenceng lewat sini.`,
-        ];
-        const hasReadyRoom = this.state.rooms.some((r) => !r.tenant && roomHasBed(r));
-        const streetChores = this.ensureDailyChores();
-        const helpedIds = streetChores.helpedStreetNpcIds ?? [];
-        const promotedIds = streetChores.promotedStreetNpcIds ?? [];
-        const alreadyInteractedNpc = helpedIds.includes(target.id) || promotedIds.includes(target.id);
-        const greeting = alreadyInteractedNpc
-          ? `Tadi kita sudah ngobrol & beres ya Juragan ${kosName}! Sampai ketemu besok ya.`
-          : lines[Math.floor(Math.random() * lines.length)];
-        const canHelpToday = !alreadyInteractedNpc && (streetChores.streetHelpCount ?? 0) < 4;
-        const canPromoteNpc = !alreadyInteractedNpc;
-        // Promo Furnitur Keliling baru terbuka setelah ekspansi Blok B (lahan_baru) & muncul jarang-jarang (~25% warga)
-        let npcDealHash = this.state.day * 31;
-        for (let i = 0; i < target.id.length; i++) npcDealHash = (npcDealHash * 17 + target.id.charCodeAt(i)) >>> 0;
-        const canStreetDeal =
-          Boolean(this.state.upgrades.lahan_baru) &&
-          !alreadyInteractedNpc &&
-          !streetChores.streetDealUsed &&
-          npcDealHash % 4 === 0;
-        const dealItem = FURNITURE_CATALOG[this.state.day % FURNITURE_CATALOG.length];
-        const dealPrice = Math.round((dealItem.price * 0.7) / 5000) * 5000;
-        this.openRpgDialogue({
-          speakerName: npcName,
-          speakerRole: npcRole,
-          text: `"${greeting}"`,
-          portrait: this.portraitForStreetNpc(npcName),
-          choices: [
-            ...(canPromoteNpc
-              ? [
-                  {
-                    label: `Promosikan ${kosName} & bagikan info kamar`,
-                    sublabel: hasReadyRoom && !this.state.prospectiveTenant
-                      ? '-8⚡ Energi · Calon penyewa cepat datang (~5 dtk) + Rating (1×/orang/hari)'
-                      : '-8⚡ Energi · +Rating lingkungan (1×/orang/hari)',
-                    tone: 'success' as const,
-                    onSelect: () => {
-                      streetChores.promotedStreetNpcIds ??= [];
-                      if (streetChores.promotedStreetNpcIds.includes(target.id)) {
-                        this.toast(`Kamu sudah promosi ke ${npcName} hari ini.`, 'warn');
-                        this.closeModal();
-                        return;
-                      }
-                      if ((this.state.energy ?? 100) < 8) {
-                        this.toast('Energi menipis! Ngopi (☕) atau duduk di kursi taman dulu ya.', 'warn');
-                        return;
-                      }
-                      streetChores.promotedStreetNpcIds.push(target.id);
-                      this.state.energy = Math.max(0, (this.state.energy ?? 100) - 8);
-                      sfx.playCash();
-                      this.clampRating(0.05);
-                      this.world.playPlayerGesture('wave', 1.0);
-                      this.world.spawnPlayerFeedback('sparkle');
-                      this.closeModal();
-                      if (!hasReadyRoom) {
-                        this.toast(`${npcName}: "Beres Juragan! Jangan lupa isi Kasur di kamar kosong dulu biar calon bisa langsung masuk."`);
-                      } else if (this.state.prospectiveTenant) {
-                        this.toast(`${npcName}: "Di gerbang sudah ada yang nunggu tuh Juragan, samperin dulu!"`);
-                      } else if (this.state.timeOfDay < 8 || this.state.timeOfDay >= 20) {
-                        this.toast(`${npcName}: "Siap Juragan, besok pagi jam 08.00 saya kabarin temen yang cari kos!"`);
-                      } else {
-                        this.prospectiveSpawnTimer = Math.min(this.prospectiveSpawnTimer, 4.5);
-                        this.toast(`${npcName}: "Kebetulan temen saya lagi dekat sini — beberapa detik lagi dia mampir ke gerbang!"`);
-                      }
-                      this.syncAndSave();
-                    },
-                  },
-                ]
-              : []),
-            ...(canStreetDeal
-              ? [
-                  {
-                    label: `🛒 Promo Keliling Langka: ${dealItem.name} (${formatRupiah(dealPrice)} · Hemat 30%!)`,
-                    sublabel: `Harga toko ${formatRupiah(dealItem.price)} — langsung masuk stok gudang kamar (1×/hari)`,
-                    tone: 'primary' as const,
-                    disabled: this.state.money < dealPrice,
-                    onSelect: () => {
-                      if (this.state.money < dealPrice) return;
-                      streetChores.streetDealUsed = true;
-                      streetChores.promotedStreetNpcIds ??= [];
-                      if (!streetChores.promotedStreetNpcIds.includes(target.id)) {
-                        streetChores.promotedStreetNpcIds.push(target.id);
-                      }
-                      this.streetDealDay = this.state.day;
-                      this.state.money -= dealPrice;
-                      this.state.inventory[dealItem.id] = (this.state.inventory[dealItem.id] ?? 0) + 1;
-                      this.logBankTx(`Promo Keliling: ${dealItem.name}`, -dealPrice, 'belanja');
-                      sfx.playCash();
-                      this.world.playPlayerGesture('celebrate', 0.9);
-                      this.world.spawnPlayerFeedback('sparkle');
-                      this.closeModal();
-                      this.toast(`Berhasil borong ${dealItem.name} diskon 30%! Pasang ke kamar lewat HP → Toko → Stok.`);
-                      this.syncAndSave();
-                    },
-                  },
-                ]
-              : []),
-            ...(canHelpToday
-              ? [
-                  {
-                    label: `Bantu ${npcName} (angkat belanjaan / tunjukkan alamat)`,
-                    sublabel: '-10⚡ Energi · Dapat tip +Rp 15.000 & +Rating (1×/orang/hari)',
-                    tone: 'primary' as const,
-                    onSelect: () => {
-                      if ((this.state.energy ?? 100) < 10) {
-                        this.toast('Energi kurang! Ngopi (☕) atau duduk sebentar di kursi taman dulu.', 'warn');
-                        return;
-                      }
-                      streetChores.helpedStreetNpcIds ??= [];
-                      if (streetChores.helpedStreetNpcIds.includes(target.id)) {
-                        this.closeModal();
-                        return;
-                      }
-                      streetChores.helpedStreetNpcIds.push(target.id);
-                      streetChores.streetHelpCount = (streetChores.streetHelpCount ?? 0) + 1;
-                      this.streetHelpDay = this.state.day;
-                      this.streetHelpCount = streetChores.streetHelpCount;
-                      this.state.energy = Math.max(0, (this.state.energy ?? 100) - 10);
-                      this.state.money += 15_000;
-                      this.state.totalEarned += 15_000;
-                      this.logBankTx(`Tip bantu warga (${npcName})`, 15_000, 'lainnya');
-                      this.clampRating(0.03);
-                      sfx.playCash();
-                      this.world.playPlayerGesture('celebrate', 0.9);
-                      this.world.spawnPlayerFeedback('sparkle');
-                      this.closeModal();
-                      this.toast(`Makasih banyak Juragan! ${npcName} kasih tip +Rp 15.000 (${this.streetHelpCount}/4 warga hari ini).`);
-                      this.syncAndSave();
-                    },
-                  },
-                ]
-              : []),
-            {
-              label: 'Pamit dulu, lanjut beraktivitas',
-              onSelect: () => {
-                sfx.playClick();
-                this.closeModal();
-              },
-            },
-          ],
-        });
+        performStreetNpcInteraction(this.plantsPetsAndNpcsHost(), target);
         break;
       }
     }
