@@ -3,7 +3,7 @@
 // Dipindah dari `main.ts` supaya modal punya modul sendiri; perilakunya sama.
 
 import type { GameState } from '../../types.ts';
-import { formatRp as formatRupiah } from '../../data.ts';
+import { formatRp as formatRupiah } from '../../data/data.ts';
 import { sfx } from '../../audio.ts';
 
 /** Kategori mutasi m-Banking (sama dengan `logBankTx` di main). */
