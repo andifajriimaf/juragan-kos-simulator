@@ -124,6 +124,7 @@ import { computeObjectiveHint } from './game/objectiveHint';
 import { consumeLaundrySupplies, laundryPricePerItem } from './game/laundryService';
 import { supplyPackCost } from './game/supplyService';
 import { isBuDewiOpenTime, isLaundryOpenTime } from './game/businessHours';
+import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 const APP_VERSION = '0.2.0';
@@ -1091,7 +1092,7 @@ class JuraganKosGame {
     }, 220);
   }
 
-  private toast(msg: string, variant: 'ok' | 'warn' | 'danger' = 'ok') {
+  toast(msg: string, variant: 'ok' | 'warn' | 'danger' = 'ok') {
     const div = document.createElement('div');
     div.className = `toast ${variant === 'ok' ? '' : variant}`;
     div.textContent = msg;
@@ -2887,7 +2888,7 @@ class JuraganKosGame {
     this.toast('Mode Foto aktif! Putar kamera & ambil screenshot hasil dekorasi kosmu.');
   }
 
-  private openModal(title: string, html: string) {
+  openModal(title: string, html: string) {
     this.dialogue.close(true);
     if (!this.modalOpen && document.activeElement instanceof HTMLElement) {
       this.lastFocusedBeforeModal = document.activeElement;
@@ -2903,7 +2904,7 @@ class JuraganKosGame {
     if (closeBtn instanceof HTMLElement) closeBtn.focus({ preventScroll: true });
   }
 
-  private closeModal() {
+  closeModal() {
     this.dialogue.close(true);
     this.modalOpen = false;
     this.modalBackToPause = false;
@@ -7823,96 +7824,26 @@ class JuraganKosGame {
     window.requestAnimationFrame(tickBar);
   }
 
+  /** State yang sedang aktif (dipakai modal backup save). */
+  currentState(): GameState {
+    return this.state;
+  }
+
+  /** Pasang save hasil import: state, tampilan pemain, nama kos, lalu autosave. */
+  applyLoadedSave(state: GameState) {
+    this.state = state;
+    this.hasExistingSave = true;
+    this.world.setPlayerAppearance(this.state.player);
+    this.world.setKosName(this.state.kosName || 'Kos Berkah');
+    this.syncAndSave();
+  }
+
   private openExportSaveModal() {
-    let code = '';
-    try {
-      code = encodeSaveCode(this.state);
-    } catch {
-      this.toast('Gagal membuat kode backup save.', 'danger');
-      return;
-    }
-    this.openModal(
-      'Backup / Salin Kode Save',
-      `
-        <div class="dialog-bubble">
-          Salin kode di bawah ini lalu simpan di Catatan/WA. Kamu bisa memakainya untuk memulihkan progres di HP atau browser lain lewat <b>Muat Save (Import)</b>.
-        </div>
-        <textarea id="ta-export-save" readonly rows="5" style="width:100%; font-family:monospace; font-size:11px; padding:8px; border-radius:10px; border:1px solid #d6d3d1; margin:8px 0;">${code}</textarea>
-        <div class="btn-row">
-          <button id="btn-copy-save-code" class="btn-primary">Salin ke Clipboard</button>
-          <button id="btn-close-export" class="btn-secondary">Tutup</button>
-        </div>
-      `
-    );
-    document.getElementById('btn-copy-save-code')?.addEventListener('click', async () => {
-      const ta = document.getElementById('ta-export-save') as HTMLTextAreaElement | null;
-      if (ta) {
-        ta.select();
-        ta.setSelectionRange(0, ta.value.length);
-      }
-      try {
-        await navigator.clipboard.writeText(code);
-        sfx.playCash();
-        this.toast('Kode backup save berhasil disalin!');
-      } catch {
-        document.execCommand('copy');
-        sfx.playClick();
-        this.toast('Kode dipilih — tekan Salin / Copy di perangkatmu.');
-      }
-    });
-    document.getElementById('btn-close-export')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.closeModal();
-    });
+    openExportSaveModal(this);
   }
 
   private openImportSaveModal() {
-    this.openModal(
-      'Muat Save (Import Backup)',
-      `
-        <div class="dialog-bubble">
-          Tempelkan kode backup save yang pernah kamu salin sebelumnya untuk memulihkan progres kosanmu.
-        </div>
-        <textarea id="ta-import-save" rows="5" placeholder="Tempel kode backup save di sini..." style="width:100%; font-family:monospace; font-size:11px; padding:8px; border-radius:10px; border:1px solid #d6d3d1; margin:8px 0;"></textarea>
-        <div class="btn-row">
-          <button id="btn-apply-import-save" class="btn-success">Muat Progres Save</button>
-          <button id="btn-cancel-import" class="btn-secondary">Batal</button>
-        </div>
-      `
-    );
-    document.getElementById('btn-apply-import-save')?.addEventListener('click', () => {
-      const raw = ((document.getElementById('ta-import-save') as HTMLTextAreaElement | null)?.value || '').trim();
-      if (!raw) {
-        this.toast('Tempelkan kode backup save dulu.', 'warn');
-        return;
-      }
-      try {
-        const parsed = decodeSaveCode(raw) as GameState;
-        if (!isValidSaveState(parsed)) {
-          throw new Error('invalid');
-        }
-        // Simpan progres sekarang ke ring backup dulu, supaya salah tempel masih bisa dipulihkan.
-        rotateBackup(localStorage);
-        localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
-        const loaded = loadState();
-        if (!loaded) throw new Error('invalid');
-        this.state = loaded;
-        this.hasExistingSave = true;
-        this.world.setPlayerAppearance(this.state.player);
-        this.world.setKosName(this.state.kosName || 'Kos Berkah');
-        this.syncAndSave();
-        sfx.playCash();
-        this.closeModal();
-        this.toast(`Save "${this.state.kosName}" (Hari ${this.state.day}) berhasil dimuat!`);
-      } catch {
-        sfx.playAlert();
-        this.toast('Kode save tidak valid atau terpotong. Pastikan menyalin seluruh kodenya.', 'danger');
-      }
-    });
-    document.getElementById('btn-cancel-import')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.closeModal();
-    });
+    openImportSaveModal(this);
   }
 
   private helpTab: HelpTab = 'kontrol';
