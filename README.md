@@ -94,7 +94,7 @@ CI (`.github/workflows/deploy-pages.yml`) menjalankan `npm ci` â†’ `npm test` â†
 index.html             # shell HUD, overlay, boot loader
 public/                # aset 3D, ikon PWA, service worker
 src/main.ts            # game loop, interaksi, HUD, orkestrasi
-src/game/              # logika murni: ekonomi, sewa, save/saveMigration/errorLog, furnitur, keluhan, aturan & jadwal penghuni (tenantSchedule), gaji staf, tagihan harian (dayTick), kesulitan, aturan objek bisa dipakai (interactionRules), teks petunjuk objektif (objectiveHint), RNG ber-seed (rng)
+src/game/              # logika murni: save/ (save, migrasi, backup, slot, checkpoint), economy/ (sewa, tagihan harian, gaji staf, laundry, warung, stok), tenant/ (aturan, jadwal, keluhan penghuni), core/ (kesulitan, progresi, petunjuk objektif, aturan objek, furnitur, RNG, errorLog, selfChecks)
 src/world/KosWorld.ts  # diorama 3D, NPC, cuaca, properti
 src/world/             # modul murni 3D: lighting, occlusion, disposeObject, tenantModels, tenantRoam, tenantWaypoints, streetWalkers, kosUtils, walkArea
 src/story/             # bab cerita, misi, side-story, dilemma, ending

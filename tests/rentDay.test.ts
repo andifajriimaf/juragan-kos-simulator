@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decideRentDay, LATE_EVICTION_DAYS } from '../src/game/rentDay.ts';
+import { decideRentDay, LATE_EVICTION_DAYS } from '../src/game/economy/rentDay.ts';
 
 test('penghuni nunggak menambah hitungan hari tanpa keluar sebelum batas', () => {
   const step = decideRentDay({

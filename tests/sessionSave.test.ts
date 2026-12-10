@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createInitialState, loadState, migrateSave, SAVE_KEY } from '../src/game/saveState.ts';
+import { createInitialState, loadState, migrateSave, SAVE_KEY } from '../src/game/save/saveState.ts';
 
 function createMemoryStorage(): Storage {
   const map = new Map<string, string>();

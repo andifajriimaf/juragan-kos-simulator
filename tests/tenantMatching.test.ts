@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluateTenantRoomMatch, generateProspectiveTenant, roomHasBed } from '../src/data/data.ts';
-import { createEmptyFurniture } from '../src/game/furniture.ts';
+import { createEmptyFurniture } from '../src/game/core/furniture.ts';
 import type { RoomState, TenantData } from '../src/types.ts';
 
 function room(overrides: Partial<RoomState> = {}): RoomState {

@@ -1,4 +1,4 @@
-import type { GameState, RoomState } from '../types';
+import type { GameState, RoomState } from '../../types';
 
 export const MIN_CUSTOM_RENT_DELTA = -100_000;
 export const MAX_CUSTOM_RENT_DELTA = 150_000;

@@ -4,7 +4,7 @@ import {
   ALL_FURNITURE_TYPES,
   createEmptyFurniture,
   migrateFurniture,
-} from '../src/game/furniture.ts';
+} from '../src/game/core/furniture.ts';
 import { FURNITURE_CATALOG } from '../src/data/data.ts';
 
 test('legacy array saves mark owned furniture as true', () => {

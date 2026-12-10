@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createInitialState } from '../src/game/saveState.ts';
-import { isInteractionSkipped, type InteractionProbe } from '../src/game/interactionRules.ts';
+import { createInitialState } from '../src/game/save/saveState.ts';
+import { isInteractionSkipped, type InteractionProbe } from '../src/game/core/interactionRules.ts';
 import type { InteractableInfo } from '../src/types.ts';
 
 const at = (kind: InteractableInfo['kind'], extra: Partial<InteractableInfo> = {}): InteractableInfo => ({

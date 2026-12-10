@@ -15,7 +15,7 @@ import {
   STAFF_SALARY,
   staffProductivityRatingBonus,
   staffStrikeChance,
-} from '../src/game/staffSalary.ts';
+} from '../src/game/economy/staffSalary.ts';
 import { ECONOMY_CONFIG } from '../src/data/economyConfig.ts';
 import type { GameState } from '../src/types.ts';
 

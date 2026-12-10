@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createInitialState } from '../src/game/saveState.ts';
+import { createInitialState } from '../src/game/save/saveState.ts';
 import { getActiveChapter } from '../src/story/story.ts';
-import { computeObjectiveHint } from '../src/game/objectiveHint.ts';
+import { computeObjectiveHint } from '../src/game/core/objectiveHint.ts';
 
 const base = () => createInitialState('normal');
 
