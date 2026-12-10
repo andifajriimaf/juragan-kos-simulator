@@ -8,8 +8,8 @@ import {
   ensureStoryProgress,
   STORY_CHAPTERS,
   syncAlumni,
-  TENANT_SIDE_STORIES,
 } from '../story.ts';
+import { TENANT_SIDE_STORIES } from '../storySideStories.ts';
 import { ACHIEVEMENTS } from '../storyAchievements.ts';
 import { getEndingSummary, recordEndingIfNeeded } from '../storyEndings.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../economyConfig.ts';

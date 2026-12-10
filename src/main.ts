@@ -62,9 +62,9 @@ import {
   pickNextNamedArcForChapter,
   STORY_CHAPTERS,
   syncAlumni,
-  TENANT_SIDE_STORIES,
   TRAIT_LABELS,
 } from './story';
+import { TENANT_SIDE_STORIES } from './storySideStories';
 import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './storyEndings';
 import { ACHIEVEMENTS } from './storyAchievements';
 import { WEEKLY_EVENTS } from './storyEvents';
