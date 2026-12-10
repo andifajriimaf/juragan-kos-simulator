@@ -8830,123 +8830,9 @@ export class KosWorld {
     this.updateElevator(dt, playerPos);
     this.updatePlayerHandProp(dt, elapsed);
     this.updateQuestMarker(dt, elapsed, state);
-    // The Sims-style deterministic cutaway: consistently hide roofs & upper floor above the player's current room/veranda
-    // (for BOTH Blok A & Blok B, Floor 1 & Floor 2, rooms & bathrooms) so rotating the camera NEVER flickers!
-    const inBuilding = playerPos.z < -2.35;
-    const inRoom = playerPos.z < -3.25;
-    const inBlockB = playerPos.x > 7.8;
-    const playerFloor: 1 | 2 = playerPos.y > 1.8 ? 2 : 1;
-    const camBehindRoof = cameraPos.z < -2.5 && playerPos.z > cameraPos.z + 1.2;
-    const showRoofA = !isIsometric || (!(inBuilding && !inBlockB) && !camBehindRoof);
-    const showRoofB = !isIsometric || (!(inBuilding && inBlockB) && !camBehindRoof);
-    this.roofGroup.visible = showRoofA;
-    this.ceilingMesh.visible = showRoofA;
-    this.blockBRoof.visible = showRoofB;
-    // Laundry interior roof cutaway + smooth swinging entry door!
-    const inLaundry =
-      state.upgrades.lahan_baru &&
-      state.sideBusiness === 'laundry' &&
-      playerPos.x >= 18.08 &&
-      playerPos.x <= 20.95 &&
-      playerPos.z >= 0.08 &&
-      playerPos.z <= 4.98;
-    if (this.laundryRoofGroup) {
-      this.laundryRoofGroup.visible = !inLaundry;
-    }
-    if (this.laundryDoorPivot) {
-      const targetAngle = state.laundry?.doorOpen ? Math.PI * 0.52 : 0;
-      this.laundryDoorAngle += (targetAngle - this.laundryDoorAngle) * Math.min(1, dt * 8);
-      this.laundryDoorPivot.rotation.y = this.laundryDoorAngle;
-    }
-    // CRITICAL: When inside a Floor 1 room/veranda of Blok A OR Blok B, hide Floor 2 of that block cleanly ala The Sims!
-    const hideFloor2A = isIsometric && inBuilding && !inBlockB && playerFloor === 1;
-    const hideFloor2B = isIsometric && inBuilding && inBlockB && playerFloor === 1;
-    this.secondFloorGroup.visible = Boolean(state.upgrades.lantai_2) && !hideFloor2A;
-    this.blockBSecondFloorGroup.visible = Boolean(state.upgrades.blok_b_lantai_2) && !hideFloor2B;
-    if (this.floor2RightRailMesh) {
-      this.floor2RightRailMesh.visible = !state.upgrades.blok_b_lantai_2;
-    }
-    // Also hide the front kos residence sign when inside a room so it never obscures the view!
-    this.fasadMewahGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofA;
-    this.floor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah) && !hideFloor2A;
-    this.blockBLuxGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofB;
-    this.blockBFloor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah) && !hideFloor2B;
-
-    // Animate luxury centerpiece koi pond (swimming koi + expanding ripples) when owned & near camera!
-    if (this.kolamMewahGroup.visible && Math.hypot(playerPos.x - 7.45, playerPos.z - 1.65) < 20) {
-      const cxK = 7.45;
-      const czK = 1.65;
-      for (const koi of this.kolamMewahKoi) {
-        const ang = elapsed * koi.speed + koi.phase;
-        koi.mesh.position.x = cxK + Math.cos(ang) * koi.radius;
-        koi.mesh.position.z = czK + Math.sin(ang) * koi.radius;
-        koi.mesh.rotation.y = -ang + (koi.speed > 0 ? 0 : Math.PI);
-      }
-      for (let i = 0; i < this.kolamMewahRipples.length; i++) {
-        const rp = this.kolamMewahRipples[i];
-        const phase = (elapsed * 0.65 + i / this.kolamMewahRipples.length) % 1;
-        const sc = 0.6 + phase * 1.65;
-        rp.scale.set(sc, sc, 1);
-        (rp.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.45;
-      }
-      for (const drop of this.kolamMewahDrops) {
-        const t = (elapsed * 1.35 + drop.phase) % 1;
-        let r = 0;
-        let y = 0.32;
-        if (drop.tier === 0) {
-          // Top spire jet spraying up & arcing down into upper bowl (y: 1.96 -> 2.32 -> 1.56)
-          r = 0.06 + t * 0.36;
-          y = 1.94 + Math.sin(t * Math.PI) * 0.42 - t * 0.38;
-        } else if (drop.tier === 1) {
-          // Cascading from upper bowl rim (r=0.48, y=1.56) into lower bowl (r=0.72, y=0.96)
-          r = 0.47 + t * 0.24;
-          y = 1.56 - t * t * 0.6;
-        } else {
-          // Cascading from lower bowl rim (r=0.88, y=0.96) into koi pond surface (r=1.18, y=0.32)
-          r = 0.87 + t * 0.3;
-          y = 0.96 - t * t * 0.64;
-        }
-        drop.mesh.position.set(cxK + Math.cos(drop.angle) * r, y, czK + Math.sin(drop.angle) * r);
-      }
-    }
-
-    // Animate sparkling water fountain arcs + cascading lower-ring splashes + expanding pond ripples when nearby!
-    if (
-      this.tamanMewahGroup.visible &&
-      this.fountainDrops.length > 0 &&
-      Math.hypot(playerPos.x - -4.3, playerPos.z - 1.35) < 19
-    ) {
-      const half = Math.floor(this.fountainDrops.length / 2);
-      for (let i = 0; i < this.fountainDrops.length; i++) {
-        const drop = this.fountainDrops[i];
-        if (i < half) {
-          // Upper nozzle arcs falling into upper & lower bowls
-          const phase = (elapsed * 1.45 + i / half) % 1;
-          const angle = (i / half) * Math.PI * 2 + elapsed * 0.45;
-          const radius = 0.06 + phase * 0.56;
-          const y = 1.76 - 0.96 * phase * phase + 0.28 * phase;
-          drop.position.set(-4.3 + Math.cos(angle) * radius, y, 1.35 + Math.sin(angle) * radius);
-          drop.scale.setScalar(0.75 + (1 - phase) * 0.45);
-        } else {
-          // Lower bowl rim cascading splash droplets landing right into the lower pond ring!
-          const j = i - half;
-          const phase = (elapsed * 1.85 + j / half) % 1;
-          const angle = (j / half) * Math.PI * 2 - elapsed * 0.35;
-          const radius = 0.64 + phase * 0.42;
-          const y = 0.85 - 0.62 * phase * phase + 0.08 * phase;
-          drop.position.set(-4.3 + Math.cos(angle) * radius, y, 1.35 + Math.sin(angle) * radius);
-          drop.scale.setScalar(0.65 + (1 - phase) * 0.55);
-        }
-      }
-      // Expanding concentric ripple rings across the lower pond ring
-      for (let ri = 0; ri < this.fountainRipples.length; ri++) {
-        const rMesh = this.fountainRipples[ri];
-        const phase = (elapsed * 0.72 + ri / this.fountainRipples.length) % 1;
-        const sc = 0.72 + phase * 0.66;
-        rMesh.scale.set(sc, sc, 1);
-        (rMesh.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.62;
-      }
-    }
+    const { inRoom, playerFloor, showRoofA, showRoofB } = this.updateRoomCutaway(dt, playerPos, cameraPos, isIsometric, state);
+    this.updateKoiPond(elapsed, playerPos);
+    this.updateFountain(elapsed, playerPos);
 
     // Smart 360° Line-of-Sight Wall Cutaway for Laundry walls so walls NEVER block camera view of Juragan!
     if (this.laundryBackWall) {
@@ -11108,6 +10994,136 @@ export class KosWorld {
         this.questMarker.rotation.y = elapsed * 2.2;
       } else {
         this.questMarker.visible = false;
+      }
+    }
+  }
+  private updateRoomCutaway(
+    dt: number,
+    playerPos: THREE.Vector3,
+    cameraPos: THREE.Vector3,
+    isIsometric: boolean,
+    state: GameState
+  ): { inRoom: boolean; playerFloor: 1 | 2; showRoofA: boolean; showRoofB: boolean } {
+    // The Sims-style deterministic cutaway: consistently hide roofs & upper floor above the player's current room/veranda
+    // (for BOTH Blok A & Blok B, Floor 1 & Floor 2, rooms & bathrooms) so rotating the camera NEVER flickers!
+    const inBuilding = playerPos.z < -2.35;
+    const inRoom = playerPos.z < -3.25;
+    const inBlockB = playerPos.x > 7.8;
+    const playerFloor: 1 | 2 = playerPos.y > 1.8 ? 2 : 1;
+    const camBehindRoof = cameraPos.z < -2.5 && playerPos.z > cameraPos.z + 1.2;
+    const showRoofA = !isIsometric || (!(inBuilding && !inBlockB) && !camBehindRoof);
+    const showRoofB = !isIsometric || (!(inBuilding && inBlockB) && !camBehindRoof);
+    this.roofGroup.visible = showRoofA;
+    this.ceilingMesh.visible = showRoofA;
+    this.blockBRoof.visible = showRoofB;
+    // Laundry interior roof cutaway + smooth swinging entry door!
+    const inLaundry =
+      state.upgrades.lahan_baru &&
+      state.sideBusiness === 'laundry' &&
+      playerPos.x >= 18.08 &&
+      playerPos.x <= 20.95 &&
+      playerPos.z >= 0.08 &&
+      playerPos.z <= 4.98;
+    if (this.laundryRoofGroup) {
+      this.laundryRoofGroup.visible = !inLaundry;
+    }
+    if (this.laundryDoorPivot) {
+      const targetAngle = state.laundry?.doorOpen ? Math.PI * 0.52 : 0;
+      this.laundryDoorAngle += (targetAngle - this.laundryDoorAngle) * Math.min(1, dt * 8);
+      this.laundryDoorPivot.rotation.y = this.laundryDoorAngle;
+    }
+    // CRITICAL: When inside a Floor 1 room/veranda of Blok A OR Blok B, hide Floor 2 of that block cleanly ala The Sims!
+    const hideFloor2A = isIsometric && inBuilding && !inBlockB && playerFloor === 1;
+    const hideFloor2B = isIsometric && inBuilding && inBlockB && playerFloor === 1;
+    this.secondFloorGroup.visible = Boolean(state.upgrades.lantai_2) && !hideFloor2A;
+    this.blockBSecondFloorGroup.visible = Boolean(state.upgrades.blok_b_lantai_2) && !hideFloor2B;
+    if (this.floor2RightRailMesh) {
+      this.floor2RightRailMesh.visible = !state.upgrades.blok_b_lantai_2;
+    }
+    // Also hide the front kos residence sign when inside a room so it never obscures the view!
+    this.fasadMewahGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofA;
+    this.floor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah) && !hideFloor2A;
+    this.blockBLuxGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofB;
+    this.blockBFloor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah) && !hideFloor2B;
+    return { inRoom, playerFloor, showRoofA, showRoofB };
+  }
+
+  private updateKoiPond(elapsed: number, playerPos: THREE.Vector3) {
+    // Animate luxury centerpiece koi pond (swimming koi + expanding ripples) when owned & near camera!
+    if (this.kolamMewahGroup.visible && Math.hypot(playerPos.x - 7.45, playerPos.z - 1.65) < 20) {
+      const cxK = 7.45;
+      const czK = 1.65;
+      for (const koi of this.kolamMewahKoi) {
+        const ang = elapsed * koi.speed + koi.phase;
+        koi.mesh.position.x = cxK + Math.cos(ang) * koi.radius;
+        koi.mesh.position.z = czK + Math.sin(ang) * koi.radius;
+        koi.mesh.rotation.y = -ang + (koi.speed > 0 ? 0 : Math.PI);
+      }
+      for (let i = 0; i < this.kolamMewahRipples.length; i++) {
+        const rp = this.kolamMewahRipples[i];
+        const phase = (elapsed * 0.65 + i / this.kolamMewahRipples.length) % 1;
+        const sc = 0.6 + phase * 1.65;
+        rp.scale.set(sc, sc, 1);
+        (rp.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.45;
+      }
+      for (const drop of this.kolamMewahDrops) {
+        const t = (elapsed * 1.35 + drop.phase) % 1;
+        let r = 0;
+        let y = 0.32;
+        if (drop.tier === 0) {
+          // Top spire jet spraying up & arcing down into upper bowl (y: 1.96 -> 2.32 -> 1.56)
+          r = 0.06 + t * 0.36;
+          y = 1.94 + Math.sin(t * Math.PI) * 0.42 - t * 0.38;
+        } else if (drop.tier === 1) {
+          // Cascading from upper bowl rim (r=0.48, y=1.56) into lower bowl (r=0.72, y=0.96)
+          r = 0.47 + t * 0.24;
+          y = 1.56 - t * t * 0.6;
+        } else {
+          // Cascading from lower bowl rim (r=0.88, y=0.96) into koi pond surface (r=1.18, y=0.32)
+          r = 0.87 + t * 0.3;
+          y = 0.96 - t * t * 0.64;
+        }
+        drop.mesh.position.set(cxK + Math.cos(drop.angle) * r, y, czK + Math.sin(drop.angle) * r);
+      }
+    }
+  }
+
+  private updateFountain(elapsed: number, playerPos: THREE.Vector3) {
+    // Animate sparkling water fountain arcs + cascading lower-ring splashes + expanding pond ripples when nearby!
+    if (
+      this.tamanMewahGroup.visible &&
+      this.fountainDrops.length > 0 &&
+      Math.hypot(playerPos.x - -4.3, playerPos.z - 1.35) < 19
+    ) {
+      const half = Math.floor(this.fountainDrops.length / 2);
+      for (let i = 0; i < this.fountainDrops.length; i++) {
+        const drop = this.fountainDrops[i];
+        if (i < half) {
+          // Upper nozzle arcs falling into upper & lower bowls
+          const phase = (elapsed * 1.45 + i / half) % 1;
+          const angle = (i / half) * Math.PI * 2 + elapsed * 0.45;
+          const radius = 0.06 + phase * 0.56;
+          const y = 1.76 - 0.96 * phase * phase + 0.28 * phase;
+          drop.position.set(-4.3 + Math.cos(angle) * radius, y, 1.35 + Math.sin(angle) * radius);
+          drop.scale.setScalar(0.75 + (1 - phase) * 0.45);
+        } else {
+          // Lower bowl rim cascading splash droplets landing right into the lower pond ring!
+          const j = i - half;
+          const phase = (elapsed * 1.85 + j / half) % 1;
+          const angle = (j / half) * Math.PI * 2 - elapsed * 0.35;
+          const radius = 0.64 + phase * 0.42;
+          const y = 0.85 - 0.62 * phase * phase + 0.08 * phase;
+          drop.position.set(-4.3 + Math.cos(angle) * radius, y, 1.35 + Math.sin(angle) * radius);
+          drop.scale.setScalar(0.65 + (1 - phase) * 0.55);
+        }
+      }
+      // Expanding concentric ripple rings across the lower pond ring
+      for (let ri = 0; ri < this.fountainRipples.length; ri++) {
+        const rMesh = this.fountainRipples[ri];
+        const phase = (elapsed * 0.72 + ri / this.fountainRipples.length) % 1;
+        const sc = 0.72 + phase * 0.66;
+        rMesh.scale.set(sc, sc, 1);
+        (rMesh.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.62;
       }
     }
   }
