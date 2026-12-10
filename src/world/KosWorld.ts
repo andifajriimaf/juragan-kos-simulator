@@ -4526,6 +4526,15 @@ export class KosWorld {
   }
 
   public syncState(state: GameState) {
+    this.syncLayoutFacade(state);
+    this.syncPets(state);
+    this.syncStaffActors(state);
+    this.syncRooms(state);
+    this.syncVisitorsAndTrash(state);
+    this.syncOjolActor(state);
+  }
+
+  private syncLayoutFacade(state: GameState) {
     // Only rebuild architectural occlusion cache when actual building layout changes (avoids full-scene traversal freeze on trash clean!)
     const yd = state.yardDecor || {};
     const ydKey = Object.keys(yd).filter((k) => Boolean((yd as Record<string, boolean>)[k])).sort().join(',');
@@ -4619,7 +4628,9 @@ export class KosWorld {
     this.syncLaundryVisuals(state);
     this.syncWarungTendaVisual(state);
     this.syncWarungVisuals(state);
+  }
 
+  private syncPets(state: GameState) {
     // Sync 3D Kucing Peliharaan
     if (state.hasPetCat && !this.petCatGroup) {
       const catName = state.petCatName || 'Kucing';
@@ -4659,7 +4670,9 @@ export class KosWorld {
       removeAndDispose(this.scene, this.petDogGroup);
       this.petDogGroup = null;
     }
+  }
 
+  private syncStaffActors(state: GameState) {
     // Sync 3D Kang Ujang (Staf Penjaga & Kebersihan Kos)
     if (state.staffHired && !this.staffRig && !this.staffSpawning) {
       this.staffSpawning = true;
@@ -4810,7 +4823,9 @@ export class KosWorld {
       this.laundryStaffBasketDirty = null;
       this.laundryStaffBasketClean = null;
     }
+  }
 
+  private syncRooms(state: GameState) {
     state.rooms.forEach((rState, idx) => {
       const rv = this.rooms.find((r) => r.roomId === rState.id) ?? this.rooms[idx];
       if (!rv) return;
@@ -5269,7 +5284,9 @@ export class KosWorld {
         }
       }
     });
+  }
 
+  private syncVisitorsAndTrash(state: GameState) {
     // Clean up any leftover tenant rigs from higher rooms (e.g. Lantai 2 / Blok B) when resetting to a New Game!
     for (let idx = state.rooms.length; idx < this.rooms.length; idx++) {
       const rv = this.rooms[idx];
@@ -5468,7 +5485,9 @@ export class KosWorld {
       this.departingNightGuest = { rig: this.nightGuestRig, stage: 0 };
       this.nightGuestRig = null;
     }
+  }
 
+  private syncOjolActor(state: GameState) {
     // Ojol Food/Package Delivery Courier — rides in on an Indonesian green matic scooter with rear thermal bag,
     // parks outside the front gate, dismounts, opens the rear bag to take out the package, walks in, then rides away!
     const ojolActive = Boolean(state.ojolOrder?.active && !state.ojolOrder.pickedUp);
