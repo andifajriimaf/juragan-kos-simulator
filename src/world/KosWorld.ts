@@ -32,6 +32,7 @@ import {
 import { buildPetCatMesh, buildPetDogMesh } from './petMeshes';
 import { createFurnitureSlotBox, createKresekBag as createKresekBagImpl, createUmbrellaMesh } from './propMeshes';
 import { CloudSystem } from './clouds';
+import { RainParticles } from './rainParticles';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -394,7 +395,7 @@ export class KosWorld {
   private playerCarriedPlantKind: 'bonsai' | 'maple' | null = null;
   private talkingStreetNpcId: string | null = null;
   private talkingTenantRoomIndex: number | null = null;
-  private rainGroup = new THREE.Group();
+  private rain = new RainParticles();
   private rainPuddlesGroup = new THREE.Group();
   private puddleRipples: { mesh: THREE.Mesh; phase: number; speed: number; maxScale: number }[] = [];
   private roadMat: THREE.MeshStandardMaterial | null = null;
@@ -402,8 +403,6 @@ export class KosWorld {
   private yardFloorMat: THREE.MeshStandardMaterial | null = null;
   private yardBMat: THREE.MeshStandardMaterial | null = null;
   private wetness = 0;
-  private rainGeo: THREE.BufferGeometry | null = null;
-  private rainVelocities: Float32Array | null = null;
   private isRaining = false;
   private skyColorRain = new THREE.Color(0x64748b);
   private cozyWindowMats: THREE.MeshPhysicalMaterial[] = [];
@@ -464,7 +463,6 @@ export class KosWorld {
   private dynamicColliderPool: AABB[] = [];
   private lastWalkerRotateAt = 0;
   private clouds = new CloudSystem();
-  private rainMaxVerts = 0;
   private rooms: RoomVisuals[] = [];
 
   private wifiLedMat!: THREE.MeshStandardMaterial;
@@ -7715,35 +7713,7 @@ export class KosWorld {
   }
 
   private buildRainSystem() {
-    const count = this.isMobileGpu ? 650 : 1150;
-    const positions = new Float32Array(count * 6); // 2 vertices per streak
-    const vels = new Float32Array(count);
-    for (let i = 0; i < count; i++) {
-      const rx = (Math.random() - 0.32) * 54; // covers Blok A, Blok B, & road
-      const ry = Math.random() * 14 + 0.5;
-      const rz = (Math.random() - 0.42) * 32;
-      positions[i * 6] = rx;
-      positions[i * 6 + 1] = ry;
-      positions[i * 6 + 2] = rz;
-      positions[i * 6 + 3] = rx - 0.08;
-      positions[i * 6 + 4] = ry - 0.55;
-      positions[i * 6 + 5] = rz;
-      vels[i] = 13 + Math.random() * 5;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    this.rainMaxVerts = count * 2;
-    const mat = new THREE.LineBasicMaterial({
-      color: 0xdbeafe,
-      transparent: true,
-      opacity: 0.62,
-    });
-    const lines = new THREE.LineSegments(geo, mat);
-    this.rainGroup.add(lines);
-    this.rainGroup.visible = false;
-    this.rainGeo = geo;
-    this.rainVelocities = vels;
-    this.scene.add(this.rainGroup);
+    this.rain.build(this.scene, this.isMobileGpu ? 650 : 1150);
   }
 
   private buildRealisticCar(color: number, isMpv: boolean): { group: THREE.Group; wheels: THREE.Object3D[] } {
@@ -11161,7 +11131,7 @@ export class KosWorld {
     const rainChanged = raining !== this.isRaining;
     if (rainChanged) {
       this.isRaining = raining;
-      this.rainGroup.visible = raining;
+      this.rain.group.visible = raining;
       for (const w of this.streetWalkers) {
         w.rig.setUmbrella(raining, w.umbrellaColor);
       }
@@ -11208,22 +11178,8 @@ export class KosWorld {
       }
     }
     this.updateConstructionAnimation(dt);
-    if (raining && this.rainGeo && this.rainVelocities) {
-      const heavyRain = state.activeSeasonEvent?.kind === 'hujan_ekstrem';
-      this.rainGeo.setDrawRange(0, heavyRain ? this.rainMaxVerts : Math.floor(this.rainMaxVerts * 0.62));
-      const posAttr = this.rainGeo.getAttribute('position') as THREE.BufferAttribute;
-      const arr = posAttr.array as Float32Array;
-      for (let i = 0; i < this.rainVelocities.length; i++) {
-        const fall = this.rainVelocities[i] * dt;
-        arr[i * 6 + 1] -= fall;
-        arr[i * 6 + 4] -= fall;
-        if (arr[i * 6 + 1] < 0.2) {
-          const ny = 12 + Math.random() * 4;
-          arr[i * 6 + 1] = ny;
-          arr[i * 6 + 4] = ny - 0.55;
-        }
-      }
-      posAttr.needsUpdate = true;
+    if (raining) {
+      this.rain.update(dt, state.activeSeasonEvent?.kind === 'hujan_ekstrem');
     }
 
     // Winter Snow Season (Musim Salju): drifting snowflakes + frosted ground + snowy pine trees!
@@ -11447,7 +11403,7 @@ export class KosWorld {
       const collectMeshes = (obj: THREE.Object3D) => {
         if (
           obj === this.playerRoot ||
-          obj === this.rainGroup ||
+          obj === this.rain.group ||
           obj === this.rainPuddlesGroup ||
           obj === this.snowGroup ||
           obj === this.snowCoverGroup ||
