@@ -2,7 +2,7 @@
 // Dipindah dari `story.ts` supaya konten prestasi bisa diedit tanpa membuka logika chapter.
 // Isinya tidak diubah sama sekali, hanya pindah file.
 
-import type { GameState } from './types';
+import type { GameState } from '../types';
 import { getCurrentPlayerLevel } from './story.ts';
 
 export interface AchievementDef {

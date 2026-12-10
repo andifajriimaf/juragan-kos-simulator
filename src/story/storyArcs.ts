@@ -2,7 +2,7 @@
 // Anggita, Fajar, Lintang). Dipindah dari `story.ts` supaya teks dialog & efek tiap
 // langkah bisa diedit tanpa membuka logika bab. Isinya tidak diubah, hanya pindah file.
 
-import type { GameState, NamedArcId, TenantTrait } from './types';
+import type { GameState, NamedArcId, TenantTrait } from '../types';
 
 export interface CharacterArcStepDef {
   step: 1 | 2 | 3;

@@ -97,7 +97,7 @@ src/main.ts            # game loop, interaksi, HUD, orkestrasi
 src/game/              # logika murni: ekonomi, sewa, save/saveMigration/errorLog, furnitur, keluhan, aturan & jadwal penghuni (tenantSchedule), gaji staf, tagihan harian (dayTick), kesulitan, aturan objek bisa dipakai (interactionRules), teks petunjuk objektif (objectiveHint), RNG ber-seed (rng)
 src/world/KosWorld.ts  # diorama 3D, NPC, cuaca, properti
 src/world/             # modul murni 3D: lighting, occlusion, disposeObject, tenantModels, tenantRoam, tenantWaypoints, streetWalkers, kosUtils, walkArea
-src/story.ts           # bab cerita, misi, side-story, dilemma, ending
+src/story/             # bab cerita, misi, side-story, dilemma, ending
 src/economyConfig.ts   # semua angka balancing
 src/ui/                # HP Juragan, dialog RPG, pembuat karakter, konten menu
 src/audio.ts           # suara prosedural (Web Audio)

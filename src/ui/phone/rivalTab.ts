@@ -7,11 +7,11 @@
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../economyConfig.ts';
-import { ACHIEVEMENTS } from '../../storyAchievements.ts';
-import { CHARACTER_ARCS } from '../../storyArcs.ts';
-import { ENDING_CATALOG } from '../../storyEndings.ts';
-import { getDailyVillageGossip } from '../../storyGossip.ts';
-import { ensureStoryProgress, getRivalStats } from '../../story.ts';
+import { ACHIEVEMENTS } from '../../story/storyAchievements.ts';
+import { CHARACTER_ARCS } from '../../story/storyArcs.ts';
+import { ENDING_CATALOG } from '../../story/storyEndings.ts';
+import { getDailyVillageGossip } from '../../story/storyGossip.ts';
+import { ensureStoryProgress, getRivalStats } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
 
 export interface RivalTabView {

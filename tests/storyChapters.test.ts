@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_STORY_LEVEL, STORY_CHAPTERS } from '../src/story.ts';
+import { MAX_STORY_LEVEL, STORY_CHAPTERS } from '../src/story/story.ts';
 import type { GameState } from '../src/types.ts';
 
 function mockRichState(): GameState {

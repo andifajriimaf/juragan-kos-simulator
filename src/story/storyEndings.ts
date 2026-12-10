@@ -2,7 +2,7 @@
 // Dipindah dari story.ts supaya teks & syarat ending bisa diedit tanpa membuka logika bab cerita.
 // Isinya tidak diubah sama sekali, hanya pindah file.
 
-import type { GameState } from './types';
+import type { GameState } from '../types';
 import { ensureStoryProgress, getRivalStats } from './story.ts';
 
 export type EndingId = 'bangkrut' | 'kalah_rival' | 'sahabat' | 'emas' | 'bisnis' | 'seimbang';
