@@ -96,7 +96,7 @@ public/                # aset 3D, ikon PWA, service worker
 src/main.ts            # game loop, interaksi, HUD, orkestrasi
 src/game/              # logika murni: save/ (save, migrasi, backup, slot, checkpoint), economy/ (sewa, tagihan harian, gaji staf, laundry, warung, stok), tenant/ (aturan, jadwal, keluhan penghuni), core/ (kesulitan, progresi, petunjuk objektif, aturan objek, furnitur, RNG, errorLog, selfChecks)
 src/world/KosWorld.ts  # diorama 3D, NPC, cuaca, properti
-src/world/             # modul murni 3D: lighting, occlusion, disposeObject, tenantModels, tenantRoam, tenantWaypoints, streetWalkers, kosUtils, walkArea
+src/world/             # modul murni 3D: lighting, occlusion, disposeObject, tenantModels, tenantRoam, tenantWaypoints, streetWalkers, kosUtils, walkArea; characters/ (model karakter NPC/pemain)
 src/story/             # bab cerita, misi, side-story, dilemma, ending
 src/data/              # data game (data.ts) & semua angka balancing (economyConfig.ts)
 src/ui/                # phone/ (HP Juragan), modals/, dialogue/ (dialog RPG, cinematic), settings/, help/ (konten bantuan, HUD tour), pembuat karakter, tampilan ?selftest=1
