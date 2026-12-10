@@ -8893,489 +8893,7 @@ export class KosWorld {
       }
     }
 
-    // Universal Camera-to-Juragan Raycast Occlusion Fade:
-    // Any 3D object (wall, fence, pillar, roof, tree, awning, kiosk) standing between camera & Juragan turns translucent automatically!
-    this.updateCameraOcclusionFade(cameraPos, playerPos);
-
-    if (this.playerRig) {
-      const targetLean = this.playerSprinting ? 0.14 : 0;
-      this.playerRig.group.rotation.x += (targetLean - this.playerRig.group.rotation.x) * Math.min(1, dt * 10);
-      this.playerRig.update(dt);
-    }
-
-    this.feedback.update(dt, this.scene);
-
-    this.rooms.forEach((rv, idx) => {
-      rv.door.currentAngle += (rv.door.targetAngle - rv.door.currentAngle) * Math.min(1, dt * 8);
-      rv.door.pivot.rotation.y = rv.door.currentAngle;
-      rv.bathDoor.currentAngle += (rv.bathDoor.targetAngle - rv.bathDoor.currentAngle) * Math.min(1, dt * 8);
-      rv.bathDoor.pivot.rotation.y = rv.bathDoor.currentAngle;
-
-      // Closed-room interior culling: hide high-poly beds/chairs/fans/furniture inside closed rooms when player is outside!
-      // Cuts late-game draw calls by ~600+ meshes with zero visual difference (re-enables the instant door opens > 3° or roof cuts away).
-      const roomInteriorVisible =
-        rv.door.currentAngle > 0.05 ||
-        (playerPos.z < -2.2 && Math.abs(playerPos.x - rv.centerX) < 3.6 && Math.abs(playerPos.y - rv.baseY) < 2.2) ||
-        (!showRoofA && rv.block === 'A') ||
-        (!showRoofB && rv.block === 'B');
-      const shouldCullInterior = !roomInteriorVisible;
-      if (rv.interiorCulled !== shouldCullInterior) {
-        rv.interiorCulled = shouldCullInterior;
-        for (const ft in rv.furnitureMeshes) {
-          const fg = rv.furnitureMeshes[ft as FurnitureType];
-          fg.visible = !shouldCullInterior && Boolean(fg.userData.installed);
-        }
-      }
-
-      const rState = state.rooms[idx];
-      if (!shouldCullInterior && rv.furnitureMeshes.kipas.visible && rState?.fanOn !== false) {
-        rv.fanBlades.rotation.z += dt * 11;
-        rv.furnitureMeshes.kipas.rotation.y = Math.PI * 0.25 + Math.sin(elapsed * 1.4 + idx) * 0.42;
-      }
-      const act = rState?.tenant?.activity;
-      if (rv.tenantRig && this.talkingTenantRoomIndex === idx && act !== 'sleeping') {
-        // Tenant stops walking & turns politely toward Juragan during conversation!
-        rv.tenantRig.setWalking(false);
-        rv.tenantRig.group.getWorldPosition(this.tmpTenantWorld);
-        const dx = playerPos.x - this.tmpTenantWorld.x;
-        const dz = playerPos.z - this.tmpTenantWorld.z;
-        if (Math.hypot(dx, dz) > 0.05) {
-          const targetYaw = Math.atan2(dx, dz);
-          let diff = targetYaw - rv.tenantRig.group.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          rv.tenantRig.group.rotation.y += diff * Math.min(1, dt * 8);
-        }
-      } else if (
-        rv.tenantRig &&
-        rv.tenantRoam &&
-        (act === 'chatting_yard' ||
-          act === 'garden_bench' ||
-          act === 'strolling_yard' ||
-          act === 'shopping_kios' ||
-          Boolean(rv.tenantRoam.returningForActivity))
-      ) {
-        const roam = rv.tenantRoam;
-        const pos = rv.tenantRig.group.position;
-        if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
-
-        const pickYardSpot = (): [number, number, number] => {
-          const spots: [number, number, number][] = [
-            [2.4, 0.3, Math.PI * 0.35],
-            [2.8, 3.85, -Math.PI * 0.65],
-            [-1.85, 0.45, Math.PI * 0.25],
-            [-3.4, 0.55, -Math.PI * 0.25],
-            [-3.5, 4.65, Math.PI * 0.75],
-            [1.6, 4.55, Math.PI],
-            [-5.2, 0.2, Math.PI * 0.2],
-            [3.15, -0.45, Math.PI * 0.4],
-          ];
-          if (state.upgrades.lahan_baru) {
-            spots.push(
-              [12.4, 4.45, Math.PI * 0.75],
-              [13.6, 2.25, Math.PI * 0.45],
-              [15.6, 4.1, -Math.PI * 0.7],
-              [12.6, -0.35, 0.15],
-              [15.2, 0.6, -Math.PI * 0.35],
-              [7.45, 4.65, Math.PI]
-            );
-            if (state.sideBusiness === 'laundry') {
-              spots.push(
-                [18.5, 0.65, -Math.PI * 0.5],
-                [18.2, 2.6, -Math.PI * 0.45]
-              );
-            }
-          }
-          if (state.yardDecor?.gazebo_taman) {
-            spots.push([-3.55, 2.8, -Math.PI * 0.5]);
-          }
-          // Prefer spots at least 1.8m away from every other tenant AND >= 3.2m from current position so NPCs don't pace back and forth in one spot!
-          const takenCoords: [number, number][] = [];
-          this.rooms.forEach((other, oIdx) => {
-            if (oIdx === idx || !other.tenantRig || !other.tenantRig.group.visible) return;
-            takenCoords.push([other.tenantRig.group.position.x, other.tenantRig.group.position.z]);
-            const oWps = other.tenantRoam?.waypoints;
-            if (oWps && oWps.length > 0) {
-              const last = oWps[oWps.length - 1];
-              takenCoords.push([last.x, last.z]);
-            }
-          });
-          const freeSpots = spots.filter(
-            (s) =>
-              Math.hypot(s[0] - pos.x, s[1] - pos.z) >= 3.2 &&
-              !takenCoords.some(([tx, tz]) => Math.hypot(s[0] - tx, s[1] - tz) < 1.8)
-          );
-          const fallbackFree = spots.filter(
-            (s) => !takenCoords.some(([tx, tz]) => Math.hypot(s[0] - tx, s[1] - tz) < 1.8)
-          );
-          const pool = freeSpots.length > 0 ? freeSpots : fallbackFree.length > 0 ? fallbackFree : spots;
-          return pool[Math.floor(Math.random() * pool.length)];
-        };
-
-        const buildToRoomWaypoints = (): { x: number; y: number; z: number }[] => {
-          const wps: { x: number; y: number; z: number }[] = [];
-          if (rv.floor === 2) {
-            const useLift = this.elevatorGroup.visible && (rv.block === 'B' || Math.random() < 0.7);
-            if (useLift) {
-              const approachX = pos.x >= 7.25 ? 11.4 : 2.95;
-              this.pushKolamSafeWaypoints(wps, pos.x, pos.z, approachX, 0.55);
-              wps.push({ x: approachX, y: 0.0, z: 0.55 });
-              wps.push({ x: 7.25, y: 0.0, z: -2.25 });
-              wps.push({ x: 7.25, y: 0.16, z: -3.95 });
-              wps.push({ x: 7.25, y: FLOOR2_Y, z: -3.95 });
-              wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
-            } else {
-              this.pushKolamSafeWaypoints(wps, pos.x, pos.z, -6.82, 2.05);
-              wps.push(...getStairwayUpWaypoints(FLOOR2_Y));
-              if (rv.block === 'B') {
-                wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
-              }
-            }
-            wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
-            wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.1 });
-          } else {
-            const entryX = rv.block === 'B' ? 11.8 : rv.centerX;
-            const entryZ = rv.block === 'B' ? -0.35 : -1.95;
-            this.pushKolamSafeWaypoints(wps, pos.x, pos.z, entryX, entryZ);
-            if (rv.block === 'B') wps.push({ x: 11.8, y: 0.0, z: -0.35 });
-            wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
-            wps.push({ x: rv.centerX, y: 0.14, z: -5.1 });
-          }
-          return wps;
-        };
-
-        const buildFromRoomToYardWaypoints = (spot: [number, number, number]): { x: number; y: number; z: number }[] => {
-          return this.buildExitRoomWaypoints(rv, spot);
-        };
-
-        if (roam.mode === 'hangout' || roam.mode === 'in_room_brief' || roam.mode === 'away_outside') {
-          rv.tenantRig.setWalking(false);
-          const atBenchSeat =
-            roam.mode === 'hangout' &&
-            Boolean(roam.sitAtHangout && roam.benchSeat) &&
-            Math.hypot(pos.x - roam.benchSeat![0], pos.z - roam.benchSeat![1]) < 0.45;
-          rv.tenantRig.setSitting(atBenchSeat);
-          roam.timer -= dt;
-          if (roam.mode === 'hangout') {
-            // Smoothly face hangout orientation
-            let diff = roam.faceYaw - rv.tenantRig.group.rotation.y;
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            rv.tenantRig.group.rotation.y += diff * Math.min(1, dt * 4);
-            // Subtle periodic social gestures (nod / wave) so yard hangouts feel lively
-            if (Math.random() < dt * 0.22) {
-              rv.tenantRig.playGesture?.(atBenchSeat ? 'nod' : Math.random() < 0.55 ? 'nod' : 'wave', 1.25);
-            }
-          }
-          if (roam.timer <= 0) {
-            if (roam.mode === 'hangout') {
-              const benchSeats = getYardBenchSeats(Boolean(state.upgrades.kolam_mewah));
-              const occupiedSeats: ([number, number, number] | undefined)[] = this.rooms
-                .filter((_, oIdx) => oIdx !== idx)
-                .map((other) => other.tenantRoam?.benchSeat);
-              if (this.playerRig?.isSitting) {
-                occupiedSeats.push([this.playerRig.group.position.x, this.playerRig.group.position.z, 0]);
-              }
-              const freeBench = findFreeBenchSeat(benchSeats, occupiedSeats);
-              const roll = Math.random();
-              const facilitySpots: [number, number, number][] = [];
-              if (state.upgrades.lahan_baru && state.sideBusiness === 'laundry') {
-                facilitySpots.push([18.5, 0.65, -Math.PI * 0.5], [18.2, 2.6, -Math.PI * 0.45]);
-              }
-              if (state.yardDecor?.gazebo_taman) {
-                facilitySpots.push([-3.55, 2.8, -Math.PI * 0.5]);
-              }
-              if (roll < 0.30) {
-                // Walk out through the front gate for errands / snacks outside the kos instead of pacing in the yard!
-                roam.mode = 'walking_out_gate';
-                roam.benchSeat = undefined;
-                roam.sitAtHangout = false;
-                const exitSideX = Math.random() < 0.5 ? -8.5 : 8.5;
-                const wps: { x: number; y: number; z: number }[] = [];
-                this.pushKolamSafeWaypoints(wps, pos.x, pos.z, 0.0, 4.35);
-                wps.push({ x: 0.0, y: 0.0, z: 4.35 });
-                wps.push({ x: 0.0, y: 0.0, z: 7.2 });
-                wps.push({ x: exitSideX, y: 0.0, z: 7.6 });
-                roam.waypoints = wps;
-                roam.wpIdx = 0;
-              } else if (!atBenchSeat && freeBench && roll < 0.52) {
-                // Walk over to the garden/poolside bench and sit down to relax!
-                roam.mode = 'returning_yard';
-                roam.faceYaw = freeBench[2];
-                roam.benchSeat = freeBench;
-                roam.sitAtHangout = true;
-                const wps: { x: number; y: number; z: number }[] = [];
-                this.pushKolamSafeWaypoints(wps, pos.x, pos.z, freeBench[0], freeBench[1]);
-                wps.push({ x: freeBench[0], y: 0.0, z: freeBench[1] });
-                roam.waypoints = wps;
-                roam.wpIdx = 0;
-              } else if (facilitySpots.length > 0 && roll < 0.70) {
-                // Visit Laundry or Gazebo with purpose!
-                const fSpot = facilitySpots[Math.floor(Math.random() * facilitySpots.length)];
-                roam.mode = 'returning_yard';
-                roam.faceYaw = fSpot[2];
-                roam.benchSeat = undefined;
-                roam.sitAtHangout = false;
-                const wps: { x: number; y: number; z: number }[] = [];
-                this.pushKolamSafeWaypoints(wps, pos.x, pos.z, fSpot[0], fSpot[1]);
-                wps.push({ x: fSpot[0], y: 0.0, z: fSpot[1] });
-                roam.waypoints = wps;
-                roam.wpIdx = 0;
-              } else if (roll < 0.88) {
-                // Walk back to their own room to chill briefly (including climbing stairs to Floor 2!)
-                roam.mode = 'walking_to_room';
-                roam.benchSeat = undefined;
-                roam.sitAtHangout = false;
-                roam.waypoints = buildToRoomWaypoints();
-                roam.wpIdx = 0;
-              } else {
-                // Stroll to a distant open spot inside the kos yard
-                const spot = pickYardSpot();
-                roam.mode = 'returning_yard';
-                roam.faceYaw = spot[2];
-                roam.benchSeat = undefined;
-                roam.sitAtHangout = false;
-                const wps: { x: number; y: number; z: number }[] = [];
-                this.pushKolamSafeWaypoints(wps, pos.x, pos.z, spot[0], spot[1]);
-                wps.push({ x: spot[0], y: 0.0, z: spot[1] });
-                roam.waypoints = wps;
-                roam.wpIdx = 0;
-              }
-            } else if (roam.mode === 'in_room_brief') {
-              // Walk back out of room (& down the stairs if Floor 2!) to yard
-              const spot = pickYardSpot();
-              roam.mode = 'returning_yard';
-              roam.faceYaw = spot[2];
-              roam.waypoints = buildFromRoomToYardWaypoints(spot);
-              roam.wpIdx = 0;
-            } else if (roam.mode === 'away_outside') {
-              // Return from down the street through the front gate back into the kos yard
-              const spot = pickYardSpot();
-              roam.mode = 'returning_yard';
-              roam.faceYaw = spot[2];
-              const wps: { x: number; y: number; z: number }[] = [
-                { x: 0.0, y: 0.0, z: 6.95 },
-                { x: 0.0, y: 0.0, z: 4.35 },
-              ];
-              this.pushKolamSafeWaypoints(wps, 0.0, 4.35, spot[0], spot[1]);
-              wps.push({ x: spot[0], y: 0.0, z: spot[1] });
-              roam.waypoints = wps;
-              roam.wpIdx = 0;
-            }
-          }
-        } else {
-          // Actively walking along 3D waypoints!
-          const wp = roam.waypoints[roam.wpIdx];
-          if (wp) {
-            const dx = wp.x - pos.x;
-            const dy = wp.y - pos.y;
-            const dz = wp.z - pos.z;
-            const dist3 = Math.hypot(dx, dy, dz);
-            const speed = 1.48;
-            if (dist3 > 0.12) {
-              const step = Math.min(dist3, speed * dt);
-              const horiz = Math.hypot(dx, dz);
-              if (horiz > 0.04) {
-                const prevX = pos.x;
-                const prevZ = pos.z;
-                const nearLiftShaft =
-                  this.elevatorGroup.visible && Math.abs(pos.x - 7.25) < 1.15 && (pos.z < -2.35 || wp.z < -2.35);
-                const onStairsOrBalcony = pos.y > 0.2 || wp.y > 0.2 || nearLiftShaft;
-                const { dirX, dirZ } = onStairsOrBalcony
-                  ? { dirX: dx / horiz, dirZ: dz / horiz }
-                  : this.steerAroundActors(rv.tenantRig.group, pos, dx, dz, state, Boolean(roam.benchSeat));
-                const horizStep = (horiz / dist3) * step;
-                pos.x += dirX * horizStep;
-                pos.z += dirZ * horizStep;
-                pos.y += (dy / dist3) * step;
-                if (!onStairsOrBalcony) {
-                  this.resolveNpcColliderPushout(pos, state, Boolean(roam.benchSeat));
-                }
-                const moved = Math.hypot(pos.x - prevX, pos.z - prevZ);
-                const newDist3 = Math.hypot(wp.x - pos.x, wp.y - pos.y, wp.z - pos.z);
-                const rAny = roam as unknown as {
-                  stuckSec?: number;
-                  bestDist?: number;
-                  stuckCount?: number;
-                };
-                if (rAny.bestDist === undefined || newDist3 < rAny.bestDist - 0.06) {
-                  rAny.bestDist = newDist3;
-                  rAny.stuckSec = 0;
-                } else if (!onStairsOrBalcony && (moved < horizStep * 0.35 || newDist3 >= rAny.bestDist - 0.03)) {
-                  rAny.stuckSec = (rAny.stuckSec ?? 0) + dt;
-                  if (rAny.stuckSec > 0.5) {
-                    // Anti-shuffle & anti-stuck detour: commit to a clear side turn around the obstacle!
-                    rAny.stuckSec = 0;
-                    rAny.bestDist = undefined;
-                    rAny.stuckCount = (rAny.stuckCount ?? 0) + 1;
-                    const cachedTurn = this.npcAvoidTurn.get(rv.tenantRig.group);
-                    const turnSign: 1 | -1 = cachedTurn
-                      ? (rAny.stuckCount % 2 === 1 ? cachedTurn.sign : (cachedTurn.sign === 1 ? -1 : 1))
-                      : (rAny.stuckCount % 2 === 1 ? 1 : -1);
-                    this.npcAvoidTurn.set(rv.tenantRig.group, { sign: turnSign, expiresAt: performance.now() + 1800 });
-                    if (rAny.stuckCount >= 3 && roam.wpIdx < roam.waypoints.length - 1) {
-                      // Skip blocked intermediate/detour waypoint so NPC never loops around a pillar or narrow porch gap
-                      roam.wpIdx += 1;
-                      rAny.stuckCount = 0;
-                    } else if (pos.y < 1.8 && pos.z < -0.6 && pos.x > 3.6 && pos.x < 9.2) {
-                      // Step cleanly off the dispenser / corner-pillar / elevator porch pocket into open yard
-                      roam.waypoints.splice(roam.wpIdx, 0, { x: pos.x < 6.5 ? 2.8 : 11.4, y: 0.0, z: 0.65 });
-                    } else if (this.kolamMewahGroup.visible && pos.y < 1.8 && pos.x > 3.9 && pos.x < 11.0 && pos.z > -0.7 && pos.z < 4.0) {
-                      const escZ = pos.z < 1.65 ? -1.15 : 4.45;
-                      const escX = pos.x < 5.6 ? 3.75 : pos.x > 9.3 ? 11.15 : pos.x;
-                      roam.waypoints.splice(roam.wpIdx, 0, { x: escX, y: 0.0, z: escZ });
-                    } else if (pos.y < 1.8 && pos.x < -2.6 && pos.z > 2.6) {
-                      roam.waypoints.splice(roam.wpIdx, 0, { x: -2.2, y: 0.0, z: 2.2 });
-                    } else if (roam.mode === 'returning_yard' && rAny.stuckCount >= 2) {
-                      const fresh = pickYardSpot();
-                      roam.faceYaw = fresh[2];
-                      roam.benchSeat = undefined;
-                      const wps: { x: number; y: number; z: number }[] = [{ x: 0.0, y: 0.0, z: 2.2 }];
-                      this.pushKolamSafeWaypoints(wps, 0.0, 2.2, fresh[0], fresh[1]);
-                      wps.push({ x: fresh[0], y: 0.0, z: fresh[1] });
-                      roam.waypoints = wps;
-                      roam.wpIdx = 0;
-                      rAny.stuckCount = 0;
-                    } else {
-                      const detour = computeSideDetour(pos.x, pos.z, dx, dz, turnSign, 1.65, Boolean(state.upgrades.lahan_baru));
-                      if (roam.waypoints.length >= 10) {
-                        roam.waypoints[roam.wpIdx] = { x: detour.x, y: pos.y, z: detour.z };
-                      } else {
-                        roam.waypoints.splice(roam.wpIdx, 0, { x: detour.x, y: pos.y, z: detour.z });
-                      }
-                    }
-                  }
-                }
-                const targetYaw = Math.atan2(dirX, dirZ);
-                let diff = targetYaw - rv.tenantRig.group.rotation.y;
-                while (diff > Math.PI) diff -= Math.PI * 2;
-                while (diff < -Math.PI) diff += Math.PI * 2;
-                rv.tenantRig.group.rotation.y += diff * Math.min(1, dt * 8);
-              } else {
-                const liftStep = Math.min(Math.abs(dy), 2.4 * dt);
-                pos.y += Math.sign(dy) * liftStep;
-                if (this.elevatorGroup.visible && Math.abs(pos.x - 7.25) < 0.85 && pos.z < -3.05) {
-                  this.elevatorTargetY = Math.max(0, Math.min(FLOOR2_Y, pos.y));
-                  rv.tenantRig.group.rotation.y = 0;
-                  rv.tenantRig.setWalking(false);
-                  rv.tenantRig.setSitting(false);
-                }
-              }
-              if (horiz > 0.04) {
-                rv.tenantRig.setWalking(true);
-                rv.tenantRig.setSitting(false);
-              }
-            } else {
-              pos.set(wp.x, wp.y, wp.z);
-              roam.wpIdx += 1;
-              const rReset = roam as unknown as { stuckSec?: number; bestDist?: number; stuckCount?: number };
-              rReset.stuckSec = 0;
-              rReset.bestDist = undefined;
-              rReset.stuckCount = 0;
-              if (roam.wpIdx >= roam.waypoints.length) {
-                rv.tenantRig.setWalking(false);
-                if (roam.mode === 'walking_to_room' && roam.returningForActivity) {
-                  const targetAct = roam.returningForActivity;
-                  if (roam.doorAutoClose) {
-                    rv.door.targetAngle = rState?.doorOpen ? Math.PI * 0.55 : 0;
-                  }
-                  rv.tenantRoam = undefined;
-                  const parentObj =
-                    rv.floor === 2
-                      ? rv.block === 'B'
-                        ? this.blockBSecondFloorGroup
-                        : this.secondFloorGroup
-                      : rv.block === 'B'
-                        ? this.blockBGroup
-                        : this.scene;
-                  if (rv.tenantRig.group.parent !== parentObj) parentObj.add(rv.tenantRig.group);
-                  const bedZ = rv.block === 'B' ? -8.3 : -7.1;
-                  if (targetAct === 'sleeping') {
-                    rv.tenantRig.setSitting(false);
-                    rv.tenantRig.group.position.set(rv.centerX - 1.07, rv.baseY + 0.68, bedZ + 0.85);
-                    rv.tenantRig.group.rotation.set(-Math.PI / 2, 0, 0);
-                  } else {
-                    const chilling = !rState?.invitedIn;
-                    rv.tenantRig.setSitting(chilling);
-                    rv.tenantRig.group.position.set(
-                      rv.centerX - (chilling ? 0.62 : 0.25),
-                      rv.baseY + (chilling ? 0.14 : 0.08),
-                      chilling ? bedZ + 0.35 : -5.1
-                    );
-                    rv.tenantRig.group.rotation.set(0, chilling ? Math.PI * 0.45 : 0, 0);
-                  }
-                } else if (roam.mode === 'walking_to_room') {
-                  roam.mode = 'in_room_brief';
-                  roam.timer = 12 + Math.random() * 8;
-                } else if (roam.mode === 'walking_out_gate' && roam.returningForActivity === 'out') {
-                  if (roam.doorAutoClose) {
-                    rv.door.targetAngle = rState?.doorOpen ? Math.PI * 0.55 : 0;
-                  }
-                  rv.tenantRoam = undefined;
-                  rv.tenantRig.group.visible = false;
-                } else if (roam.mode === 'walking_out_gate') {
-                  roam.mode = 'away_outside';
-                  roam.timer = 18 + Math.random() * 14;
-                } else {
-                  roam.mode = 'hangout';
-                  roam.timer = roam.sitAtHangout && roam.benchSeat ? 14 + Math.random() * 8 : 10 + Math.random() * 7;
-                }
-              }
-            }
-          }
-        }
-
-        // Auto-open & close tenant's own room door cleanly as they walk through it!
-        const nearOwnDoor =
-          Math.abs(pos.x - rv.centerX) < 0.85 &&
-          Math.abs(pos.z - -3.5) < 1.15 &&
-          Math.abs(pos.y - rv.baseY) < 0.85;
-        if (nearOwnDoor) {
-          rv.door.targetAngle = Math.PI * 0.55;
-          roam.doorAutoClose = true;
-        } else if (roam.doorAutoClose) {
-          rv.door.targetAngle = rState?.doorOpen ? Math.PI * 0.55 : 0;
-          roam.doorAutoClose = false;
-        }
-      }
-      if (rv.tenantRig) {
-        const hiddenAway = act === 'out' || rv.tenantRoam?.mode === 'away_outside';
-        // Hide static room tenantRig while the newly accepted tenant is still walking into the room or away outside!
-        rv.tenantRig.group.visible = !hiddenAway && !(this.movingInTenant && this.movingInTenant.roomIndex === idx);
-        if (rv.tenantRig.group.visible) {
-          // Cull bone updates for indoor tenants behind closed doors when Juragan is outside!
-          const tp = rv.tenantRig.group.position;
-          const closedIndoor =
-            !isIsometric &&
-            tp.z < -3.65 &&
-            !rState?.doorOpen &&
-            rv.door.currentAngle < 0.15 &&
-            playerPos.z > -3.15 &&
-            this.talkingTenantRoomIndex !== idx;
-          if (!closedIndoor) {
-            // Subtle head look-at when Juragan is talking or standing nearby!
-            const nearJuragan =
-              act !== 'sleeping' &&
-              Math.abs(tp.y - playerPos.y) < 1.2 &&
-              Math.hypot(tp.x - playerPos.x, tp.z - playerPos.z) < 4.0;
-            rv.tenantRig.setLookTarget?.(
-              this.talkingTenantRoomIndex === idx || nearJuragan ? playerPos : null
-            );
-            // Tiered LOD animation rate for large kos (12–16+ tenants): full rate nearby, 1/2 mid, 1/4 far!
-            const tenantDist = Math.hypot(tp.x - playerPos.x, tp.z - playerPos.z);
-            if (tenantDist < 11) {
-              rv.tenantRig.update(dt);
-            } else if (tenantDist < 20) {
-              if ((this.animFrameCounter & 1) === (idx & 1)) {
-                rv.tenantRig.update(dt * 2);
-              }
-            } else if ((this.animFrameCounter & 3) === (idx & 3)) {
-              rv.tenantRig.update(dt * 4);
-            }
-          }
-        }
-      }
-    });
+    this.updateOcclusion(cameraPos, playerPos, state, dt, elapsed, isIsometric, showRoofA, showRoofB);
 
     // Live outdoor anti-stacking separation pass so tenants, prospective tenant, Kang Ujang, & Juragan NEVER overlap!
     const outdoorRigs: { pos: THREE.Vector3; movable: boolean }[] = [];
@@ -11127,4 +10645,499 @@ export class KosWorld {
       }
     }
   }
+  private updateOcclusion(
+    cameraPos: THREE.Vector3,
+    playerPos: THREE.Vector3,
+    state: GameState,
+    dt: number,
+    elapsed: number,
+    isIsometric: boolean,
+    showRoofA: boolean,
+    showRoofB: boolean
+  ) {
+    // Universal Camera-to-Juragan Raycast Occlusion Fade:
+    // Any 3D object (wall, fence, pillar, roof, tree, awning, kiosk) standing between camera & Juragan turns translucent automatically!
+    this.updateCameraOcclusionFade(cameraPos, playerPos);
+
+    if (this.playerRig) {
+      const targetLean = this.playerSprinting ? 0.14 : 0;
+      this.playerRig.group.rotation.x += (targetLean - this.playerRig.group.rotation.x) * Math.min(1, dt * 10);
+      this.playerRig.update(dt);
+    }
+
+    this.feedback.update(dt, this.scene);
+
+    this.rooms.forEach((rv, idx) => {
+      rv.door.currentAngle += (rv.door.targetAngle - rv.door.currentAngle) * Math.min(1, dt * 8);
+      rv.door.pivot.rotation.y = rv.door.currentAngle;
+      rv.bathDoor.currentAngle += (rv.bathDoor.targetAngle - rv.bathDoor.currentAngle) * Math.min(1, dt * 8);
+      rv.bathDoor.pivot.rotation.y = rv.bathDoor.currentAngle;
+
+      // Closed-room interior culling: hide high-poly beds/chairs/fans/furniture inside closed rooms when player is outside!
+      // Cuts late-game draw calls by ~600+ meshes with zero visual difference (re-enables the instant door opens > 3° or roof cuts away).
+      const roomInteriorVisible =
+        rv.door.currentAngle > 0.05 ||
+        (playerPos.z < -2.2 && Math.abs(playerPos.x - rv.centerX) < 3.6 && Math.abs(playerPos.y - rv.baseY) < 2.2) ||
+        (!showRoofA && rv.block === 'A') ||
+        (!showRoofB && rv.block === 'B');
+      const shouldCullInterior = !roomInteriorVisible;
+      if (rv.interiorCulled !== shouldCullInterior) {
+        rv.interiorCulled = shouldCullInterior;
+        for (const ft in rv.furnitureMeshes) {
+          const fg = rv.furnitureMeshes[ft as FurnitureType];
+          fg.visible = !shouldCullInterior && Boolean(fg.userData.installed);
+        }
+      }
+
+      const rState = state.rooms[idx];
+      if (!shouldCullInterior && rv.furnitureMeshes.kipas.visible && rState?.fanOn !== false) {
+        rv.fanBlades.rotation.z += dt * 11;
+        rv.furnitureMeshes.kipas.rotation.y = Math.PI * 0.25 + Math.sin(elapsed * 1.4 + idx) * 0.42;
+      }
+      const act = rState?.tenant?.activity;
+      if (rv.tenantRig && this.talkingTenantRoomIndex === idx && act !== 'sleeping') {
+        // Tenant stops walking & turns politely toward Juragan during conversation!
+        rv.tenantRig.setWalking(false);
+        rv.tenantRig.group.getWorldPosition(this.tmpTenantWorld);
+        const dx = playerPos.x - this.tmpTenantWorld.x;
+        const dz = playerPos.z - this.tmpTenantWorld.z;
+        if (Math.hypot(dx, dz) > 0.05) {
+          const targetYaw = Math.atan2(dx, dz);
+          let diff = targetYaw - rv.tenantRig.group.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          rv.tenantRig.group.rotation.y += diff * Math.min(1, dt * 8);
+        }
+      } else if (
+        rv.tenantRig &&
+        rv.tenantRoam &&
+        (act === 'chatting_yard' ||
+          act === 'garden_bench' ||
+          act === 'strolling_yard' ||
+          act === 'shopping_kios' ||
+          Boolean(rv.tenantRoam.returningForActivity))
+      ) {
+        const roam = rv.tenantRoam;
+        const pos = rv.tenantRig.group.position;
+        if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
+
+        const pickYardSpot = (): [number, number, number] => {
+          const spots: [number, number, number][] = [
+            [2.4, 0.3, Math.PI * 0.35],
+            [2.8, 3.85, -Math.PI * 0.65],
+            [-1.85, 0.45, Math.PI * 0.25],
+            [-3.4, 0.55, -Math.PI * 0.25],
+            [-3.5, 4.65, Math.PI * 0.75],
+            [1.6, 4.55, Math.PI],
+            [-5.2, 0.2, Math.PI * 0.2],
+            [3.15, -0.45, Math.PI * 0.4],
+          ];
+          if (state.upgrades.lahan_baru) {
+            spots.push(
+              [12.4, 4.45, Math.PI * 0.75],
+              [13.6, 2.25, Math.PI * 0.45],
+              [15.6, 4.1, -Math.PI * 0.7],
+              [12.6, -0.35, 0.15],
+              [15.2, 0.6, -Math.PI * 0.35],
+              [7.45, 4.65, Math.PI]
+            );
+            if (state.sideBusiness === 'laundry') {
+              spots.push(
+                [18.5, 0.65, -Math.PI * 0.5],
+                [18.2, 2.6, -Math.PI * 0.45]
+              );
+            }
+          }
+          if (state.yardDecor?.gazebo_taman) {
+            spots.push([-3.55, 2.8, -Math.PI * 0.5]);
+          }
+          // Prefer spots at least 1.8m away from every other tenant AND >= 3.2m from current position so NPCs don't pace back and forth in one spot!
+          const takenCoords: [number, number][] = [];
+          this.rooms.forEach((other, oIdx) => {
+            if (oIdx === idx || !other.tenantRig || !other.tenantRig.group.visible) return;
+            takenCoords.push([other.tenantRig.group.position.x, other.tenantRig.group.position.z]);
+            const oWps = other.tenantRoam?.waypoints;
+            if (oWps && oWps.length > 0) {
+              const last = oWps[oWps.length - 1];
+              takenCoords.push([last.x, last.z]);
+            }
+          });
+          const freeSpots = spots.filter(
+            (s) =>
+              Math.hypot(s[0] - pos.x, s[1] - pos.z) >= 3.2 &&
+              !takenCoords.some(([tx, tz]) => Math.hypot(s[0] - tx, s[1] - tz) < 1.8)
+          );
+          const fallbackFree = spots.filter(
+            (s) => !takenCoords.some(([tx, tz]) => Math.hypot(s[0] - tx, s[1] - tz) < 1.8)
+          );
+          const pool = freeSpots.length > 0 ? freeSpots : fallbackFree.length > 0 ? fallbackFree : spots;
+          return pool[Math.floor(Math.random() * pool.length)];
+        };
+
+        const buildToRoomWaypoints = (): { x: number; y: number; z: number }[] => {
+          const wps: { x: number; y: number; z: number }[] = [];
+          if (rv.floor === 2) {
+            const useLift = this.elevatorGroup.visible && (rv.block === 'B' || Math.random() < 0.7);
+            if (useLift) {
+              const approachX = pos.x >= 7.25 ? 11.4 : 2.95;
+              this.pushKolamSafeWaypoints(wps, pos.x, pos.z, approachX, 0.55);
+              wps.push({ x: approachX, y: 0.0, z: 0.55 });
+              wps.push({ x: 7.25, y: 0.0, z: -2.25 });
+              wps.push({ x: 7.25, y: 0.16, z: -3.95 });
+              wps.push({ x: 7.25, y: FLOOR2_Y, z: -3.95 });
+              wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
+            } else {
+              this.pushKolamSafeWaypoints(wps, pos.x, pos.z, -6.82, 2.05);
+              wps.push(...getStairwayUpWaypoints(FLOOR2_Y));
+              if (rv.block === 'B') {
+                wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
+              }
+            }
+            wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
+            wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.1 });
+          } else {
+            const entryX = rv.block === 'B' ? 11.8 : rv.centerX;
+            const entryZ = rv.block === 'B' ? -0.35 : -1.95;
+            this.pushKolamSafeWaypoints(wps, pos.x, pos.z, entryX, entryZ);
+            if (rv.block === 'B') wps.push({ x: 11.8, y: 0.0, z: -0.35 });
+            wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
+            wps.push({ x: rv.centerX, y: 0.14, z: -5.1 });
+          }
+          return wps;
+        };
+
+        const buildFromRoomToYardWaypoints = (spot: [number, number, number]): { x: number; y: number; z: number }[] => {
+          return this.buildExitRoomWaypoints(rv, spot);
+        };
+
+        if (roam.mode === 'hangout' || roam.mode === 'in_room_brief' || roam.mode === 'away_outside') {
+          rv.tenantRig.setWalking(false);
+          const atBenchSeat =
+            roam.mode === 'hangout' &&
+            Boolean(roam.sitAtHangout && roam.benchSeat) &&
+            Math.hypot(pos.x - roam.benchSeat![0], pos.z - roam.benchSeat![1]) < 0.45;
+          rv.tenantRig.setSitting(atBenchSeat);
+          roam.timer -= dt;
+          if (roam.mode === 'hangout') {
+            // Smoothly face hangout orientation
+            let diff = roam.faceYaw - rv.tenantRig.group.rotation.y;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            rv.tenantRig.group.rotation.y += diff * Math.min(1, dt * 4);
+            // Subtle periodic social gestures (nod / wave) so yard hangouts feel lively
+            if (Math.random() < dt * 0.22) {
+              rv.tenantRig.playGesture?.(atBenchSeat ? 'nod' : Math.random() < 0.55 ? 'nod' : 'wave', 1.25);
+            }
+          }
+          if (roam.timer <= 0) {
+            if (roam.mode === 'hangout') {
+              const benchSeats = getYardBenchSeats(Boolean(state.upgrades.kolam_mewah));
+              const occupiedSeats: ([number, number, number] | undefined)[] = this.rooms
+                .filter((_, oIdx) => oIdx !== idx)
+                .map((other) => other.tenantRoam?.benchSeat);
+              if (this.playerRig?.isSitting) {
+                occupiedSeats.push([this.playerRig.group.position.x, this.playerRig.group.position.z, 0]);
+              }
+              const freeBench = findFreeBenchSeat(benchSeats, occupiedSeats);
+              const roll = Math.random();
+              const facilitySpots: [number, number, number][] = [];
+              if (state.upgrades.lahan_baru && state.sideBusiness === 'laundry') {
+                facilitySpots.push([18.5, 0.65, -Math.PI * 0.5], [18.2, 2.6, -Math.PI * 0.45]);
+              }
+              if (state.yardDecor?.gazebo_taman) {
+                facilitySpots.push([-3.55, 2.8, -Math.PI * 0.5]);
+              }
+              if (roll < 0.30) {
+                // Walk out through the front gate for errands / snacks outside the kos instead of pacing in the yard!
+                roam.mode = 'walking_out_gate';
+                roam.benchSeat = undefined;
+                roam.sitAtHangout = false;
+                const exitSideX = Math.random() < 0.5 ? -8.5 : 8.5;
+                const wps: { x: number; y: number; z: number }[] = [];
+                this.pushKolamSafeWaypoints(wps, pos.x, pos.z, 0.0, 4.35);
+                wps.push({ x: 0.0, y: 0.0, z: 4.35 });
+                wps.push({ x: 0.0, y: 0.0, z: 7.2 });
+                wps.push({ x: exitSideX, y: 0.0, z: 7.6 });
+                roam.waypoints = wps;
+                roam.wpIdx = 0;
+              } else if (!atBenchSeat && freeBench && roll < 0.52) {
+                // Walk over to the garden/poolside bench and sit down to relax!
+                roam.mode = 'returning_yard';
+                roam.faceYaw = freeBench[2];
+                roam.benchSeat = freeBench;
+                roam.sitAtHangout = true;
+                const wps: { x: number; y: number; z: number }[] = [];
+                this.pushKolamSafeWaypoints(wps, pos.x, pos.z, freeBench[0], freeBench[1]);
+                wps.push({ x: freeBench[0], y: 0.0, z: freeBench[1] });
+                roam.waypoints = wps;
+                roam.wpIdx = 0;
+              } else if (facilitySpots.length > 0 && roll < 0.70) {
+                // Visit Laundry or Gazebo with purpose!
+                const fSpot = facilitySpots[Math.floor(Math.random() * facilitySpots.length)];
+                roam.mode = 'returning_yard';
+                roam.faceYaw = fSpot[2];
+                roam.benchSeat = undefined;
+                roam.sitAtHangout = false;
+                const wps: { x: number; y: number; z: number }[] = [];
+                this.pushKolamSafeWaypoints(wps, pos.x, pos.z, fSpot[0], fSpot[1]);
+                wps.push({ x: fSpot[0], y: 0.0, z: fSpot[1] });
+                roam.waypoints = wps;
+                roam.wpIdx = 0;
+              } else if (roll < 0.88) {
+                // Walk back to their own room to chill briefly (including climbing stairs to Floor 2!)
+                roam.mode = 'walking_to_room';
+                roam.benchSeat = undefined;
+                roam.sitAtHangout = false;
+                roam.waypoints = buildToRoomWaypoints();
+                roam.wpIdx = 0;
+              } else {
+                // Stroll to a distant open spot inside the kos yard
+                const spot = pickYardSpot();
+                roam.mode = 'returning_yard';
+                roam.faceYaw = spot[2];
+                roam.benchSeat = undefined;
+                roam.sitAtHangout = false;
+                const wps: { x: number; y: number; z: number }[] = [];
+                this.pushKolamSafeWaypoints(wps, pos.x, pos.z, spot[0], spot[1]);
+                wps.push({ x: spot[0], y: 0.0, z: spot[1] });
+                roam.waypoints = wps;
+                roam.wpIdx = 0;
+              }
+            } else if (roam.mode === 'in_room_brief') {
+              // Walk back out of room (& down the stairs if Floor 2!) to yard
+              const spot = pickYardSpot();
+              roam.mode = 'returning_yard';
+              roam.faceYaw = spot[2];
+              roam.waypoints = buildFromRoomToYardWaypoints(spot);
+              roam.wpIdx = 0;
+            } else if (roam.mode === 'away_outside') {
+              // Return from down the street through the front gate back into the kos yard
+              const spot = pickYardSpot();
+              roam.mode = 'returning_yard';
+              roam.faceYaw = spot[2];
+              const wps: { x: number; y: number; z: number }[] = [
+                { x: 0.0, y: 0.0, z: 6.95 },
+                { x: 0.0, y: 0.0, z: 4.35 },
+              ];
+              this.pushKolamSafeWaypoints(wps, 0.0, 4.35, spot[0], spot[1]);
+              wps.push({ x: spot[0], y: 0.0, z: spot[1] });
+              roam.waypoints = wps;
+              roam.wpIdx = 0;
+            }
+          }
+        } else {
+          // Actively walking along 3D waypoints!
+          const wp = roam.waypoints[roam.wpIdx];
+          if (wp) {
+            const dx = wp.x - pos.x;
+            const dy = wp.y - pos.y;
+            const dz = wp.z - pos.z;
+            const dist3 = Math.hypot(dx, dy, dz);
+            const speed = 1.48;
+            if (dist3 > 0.12) {
+              const step = Math.min(dist3, speed * dt);
+              const horiz = Math.hypot(dx, dz);
+              if (horiz > 0.04) {
+                const prevX = pos.x;
+                const prevZ = pos.z;
+                const nearLiftShaft =
+                  this.elevatorGroup.visible && Math.abs(pos.x - 7.25) < 1.15 && (pos.z < -2.35 || wp.z < -2.35);
+                const onStairsOrBalcony = pos.y > 0.2 || wp.y > 0.2 || nearLiftShaft;
+                const { dirX, dirZ } = onStairsOrBalcony
+                  ? { dirX: dx / horiz, dirZ: dz / horiz }
+                  : this.steerAroundActors(rv.tenantRig.group, pos, dx, dz, state, Boolean(roam.benchSeat));
+                const horizStep = (horiz / dist3) * step;
+                pos.x += dirX * horizStep;
+                pos.z += dirZ * horizStep;
+                pos.y += (dy / dist3) * step;
+                if (!onStairsOrBalcony) {
+                  this.resolveNpcColliderPushout(pos, state, Boolean(roam.benchSeat));
+                }
+                const moved = Math.hypot(pos.x - prevX, pos.z - prevZ);
+                const newDist3 = Math.hypot(wp.x - pos.x, wp.y - pos.y, wp.z - pos.z);
+                const rAny = roam as unknown as {
+                  stuckSec?: number;
+                  bestDist?: number;
+                  stuckCount?: number;
+                };
+                if (rAny.bestDist === undefined || newDist3 < rAny.bestDist - 0.06) {
+                  rAny.bestDist = newDist3;
+                  rAny.stuckSec = 0;
+                } else if (!onStairsOrBalcony && (moved < horizStep * 0.35 || newDist3 >= rAny.bestDist - 0.03)) {
+                  rAny.stuckSec = (rAny.stuckSec ?? 0) + dt;
+                  if (rAny.stuckSec > 0.5) {
+                    // Anti-shuffle & anti-stuck detour: commit to a clear side turn around the obstacle!
+                    rAny.stuckSec = 0;
+                    rAny.bestDist = undefined;
+                    rAny.stuckCount = (rAny.stuckCount ?? 0) + 1;
+                    const cachedTurn = this.npcAvoidTurn.get(rv.tenantRig.group);
+                    const turnSign: 1 | -1 = cachedTurn
+                      ? (rAny.stuckCount % 2 === 1 ? cachedTurn.sign : (cachedTurn.sign === 1 ? -1 : 1))
+                      : (rAny.stuckCount % 2 === 1 ? 1 : -1);
+                    this.npcAvoidTurn.set(rv.tenantRig.group, { sign: turnSign, expiresAt: performance.now() + 1800 });
+                    if (rAny.stuckCount >= 3 && roam.wpIdx < roam.waypoints.length - 1) {
+                      // Skip blocked intermediate/detour waypoint so NPC never loops around a pillar or narrow porch gap
+                      roam.wpIdx += 1;
+                      rAny.stuckCount = 0;
+                    } else if (pos.y < 1.8 && pos.z < -0.6 && pos.x > 3.6 && pos.x < 9.2) {
+                      // Step cleanly off the dispenser / corner-pillar / elevator porch pocket into open yard
+                      roam.waypoints.splice(roam.wpIdx, 0, { x: pos.x < 6.5 ? 2.8 : 11.4, y: 0.0, z: 0.65 });
+                    } else if (this.kolamMewahGroup.visible && pos.y < 1.8 && pos.x > 3.9 && pos.x < 11.0 && pos.z > -0.7 && pos.z < 4.0) {
+                      const escZ = pos.z < 1.65 ? -1.15 : 4.45;
+                      const escX = pos.x < 5.6 ? 3.75 : pos.x > 9.3 ? 11.15 : pos.x;
+                      roam.waypoints.splice(roam.wpIdx, 0, { x: escX, y: 0.0, z: escZ });
+                    } else if (pos.y < 1.8 && pos.x < -2.6 && pos.z > 2.6) {
+                      roam.waypoints.splice(roam.wpIdx, 0, { x: -2.2, y: 0.0, z: 2.2 });
+                    } else if (roam.mode === 'returning_yard' && rAny.stuckCount >= 2) {
+                      const fresh = pickYardSpot();
+                      roam.faceYaw = fresh[2];
+                      roam.benchSeat = undefined;
+                      const wps: { x: number; y: number; z: number }[] = [{ x: 0.0, y: 0.0, z: 2.2 }];
+                      this.pushKolamSafeWaypoints(wps, 0.0, 2.2, fresh[0], fresh[1]);
+                      wps.push({ x: fresh[0], y: 0.0, z: fresh[1] });
+                      roam.waypoints = wps;
+                      roam.wpIdx = 0;
+                      rAny.stuckCount = 0;
+                    } else {
+                      const detour = computeSideDetour(pos.x, pos.z, dx, dz, turnSign, 1.65, Boolean(state.upgrades.lahan_baru));
+                      if (roam.waypoints.length >= 10) {
+                        roam.waypoints[roam.wpIdx] = { x: detour.x, y: pos.y, z: detour.z };
+                      } else {
+                        roam.waypoints.splice(roam.wpIdx, 0, { x: detour.x, y: pos.y, z: detour.z });
+                      }
+                    }
+                  }
+                }
+                const targetYaw = Math.atan2(dirX, dirZ);
+                let diff = targetYaw - rv.tenantRig.group.rotation.y;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                rv.tenantRig.group.rotation.y += diff * Math.min(1, dt * 8);
+              } else {
+                const liftStep = Math.min(Math.abs(dy), 2.4 * dt);
+                pos.y += Math.sign(dy) * liftStep;
+                if (this.elevatorGroup.visible && Math.abs(pos.x - 7.25) < 0.85 && pos.z < -3.05) {
+                  this.elevatorTargetY = Math.max(0, Math.min(FLOOR2_Y, pos.y));
+                  rv.tenantRig.group.rotation.y = 0;
+                  rv.tenantRig.setWalking(false);
+                  rv.tenantRig.setSitting(false);
+                }
+              }
+              if (horiz > 0.04) {
+                rv.tenantRig.setWalking(true);
+                rv.tenantRig.setSitting(false);
+              }
+            } else {
+              pos.set(wp.x, wp.y, wp.z);
+              roam.wpIdx += 1;
+              const rReset = roam as unknown as { stuckSec?: number; bestDist?: number; stuckCount?: number };
+              rReset.stuckSec = 0;
+              rReset.bestDist = undefined;
+              rReset.stuckCount = 0;
+              if (roam.wpIdx >= roam.waypoints.length) {
+                rv.tenantRig.setWalking(false);
+                if (roam.mode === 'walking_to_room' && roam.returningForActivity) {
+                  const targetAct = roam.returningForActivity;
+                  if (roam.doorAutoClose) {
+                    rv.door.targetAngle = rState?.doorOpen ? Math.PI * 0.55 : 0;
+                  }
+                  rv.tenantRoam = undefined;
+                  const parentObj =
+                    rv.floor === 2
+                      ? rv.block === 'B'
+                        ? this.blockBSecondFloorGroup
+                        : this.secondFloorGroup
+                      : rv.block === 'B'
+                        ? this.blockBGroup
+                        : this.scene;
+                  if (rv.tenantRig.group.parent !== parentObj) parentObj.add(rv.tenantRig.group);
+                  const bedZ = rv.block === 'B' ? -8.3 : -7.1;
+                  if (targetAct === 'sleeping') {
+                    rv.tenantRig.setSitting(false);
+                    rv.tenantRig.group.position.set(rv.centerX - 1.07, rv.baseY + 0.68, bedZ + 0.85);
+                    rv.tenantRig.group.rotation.set(-Math.PI / 2, 0, 0);
+                  } else {
+                    const chilling = !rState?.invitedIn;
+                    rv.tenantRig.setSitting(chilling);
+                    rv.tenantRig.group.position.set(
+                      rv.centerX - (chilling ? 0.62 : 0.25),
+                      rv.baseY + (chilling ? 0.14 : 0.08),
+                      chilling ? bedZ + 0.35 : -5.1
+                    );
+                    rv.tenantRig.group.rotation.set(0, chilling ? Math.PI * 0.45 : 0, 0);
+                  }
+                } else if (roam.mode === 'walking_to_room') {
+                  roam.mode = 'in_room_brief';
+                  roam.timer = 12 + Math.random() * 8;
+                } else if (roam.mode === 'walking_out_gate' && roam.returningForActivity === 'out') {
+                  if (roam.doorAutoClose) {
+                    rv.door.targetAngle = rState?.doorOpen ? Math.PI * 0.55 : 0;
+                  }
+                  rv.tenantRoam = undefined;
+                  rv.tenantRig.group.visible = false;
+                } else if (roam.mode === 'walking_out_gate') {
+                  roam.mode = 'away_outside';
+                  roam.timer = 18 + Math.random() * 14;
+                } else {
+                  roam.mode = 'hangout';
+                  roam.timer = roam.sitAtHangout && roam.benchSeat ? 14 + Math.random() * 8 : 10 + Math.random() * 7;
+                }
+              }
+            }
+          }
+        }
+
+        // Auto-open & close tenant's own room door cleanly as they walk through it!
+        const nearOwnDoor =
+          Math.abs(pos.x - rv.centerX) < 0.85 &&
+          Math.abs(pos.z - -3.5) < 1.15 &&
+          Math.abs(pos.y - rv.baseY) < 0.85;
+        if (nearOwnDoor) {
+          rv.door.targetAngle = Math.PI * 0.55;
+          roam.doorAutoClose = true;
+        } else if (roam.doorAutoClose) {
+          rv.door.targetAngle = rState?.doorOpen ? Math.PI * 0.55 : 0;
+          roam.doorAutoClose = false;
+        }
+      }
+      if (rv.tenantRig) {
+        const hiddenAway = act === 'out' || rv.tenantRoam?.mode === 'away_outside';
+        // Hide static room tenantRig while the newly accepted tenant is still walking into the room or away outside!
+        rv.tenantRig.group.visible = !hiddenAway && !(this.movingInTenant && this.movingInTenant.roomIndex === idx);
+        if (rv.tenantRig.group.visible) {
+          // Cull bone updates for indoor tenants behind closed doors when Juragan is outside!
+          const tp = rv.tenantRig.group.position;
+          const closedIndoor =
+            !isIsometric &&
+            tp.z < -3.65 &&
+            !rState?.doorOpen &&
+            rv.door.currentAngle < 0.15 &&
+            playerPos.z > -3.15 &&
+            this.talkingTenantRoomIndex !== idx;
+          if (!closedIndoor) {
+            // Subtle head look-at when Juragan is talking or standing nearby!
+            const nearJuragan =
+              act !== 'sleeping' &&
+              Math.abs(tp.y - playerPos.y) < 1.2 &&
+              Math.hypot(tp.x - playerPos.x, tp.z - playerPos.z) < 4.0;
+            rv.tenantRig.setLookTarget?.(
+              this.talkingTenantRoomIndex === idx || nearJuragan ? playerPos : null
+            );
+            // Tiered LOD animation rate for large kos (12–16+ tenants): full rate nearby, 1/2 mid, 1/4 far!
+            const tenantDist = Math.hypot(tp.x - playerPos.x, tp.z - playerPos.z);
+            if (tenantDist < 11) {
+              rv.tenantRig.update(dt);
+            } else if (tenantDist < 20) {
+              if ((this.animFrameCounter & 1) === (idx & 1)) {
+                rv.tenantRig.update(dt * 2);
+              }
+            } else if ((this.animFrameCounter & 3) === (idx & 3)) {
+              rv.tenantRig.update(dt * 4);
+            }
+          }
+        }
+      }
+    });
+  }
+
 }
