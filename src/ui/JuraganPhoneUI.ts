@@ -36,6 +36,8 @@ import { renderBankTab } from './phone/bankTab.ts';
 import { renderHomeTab } from './phone/homeTab.ts';
 import { renderCalendarTab } from './phone/calendarTab.ts';
 import { renderRivalTab } from './phone/rivalTab.ts';
+import { renderWhatsAppTab } from './phone/whatsAppTab.ts';
+import { makeUniqueNpcAvatar } from './npcAvatar.ts';
 
 export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'rival';
 export type ShopCategoryTab = 'furnitur' | 'kamar_mandi' | 'dekor_cat' | 'renovasi' | 'peliharaan' | 'staf';
@@ -77,70 +79,7 @@ function staffSalaryPanel(id: StaffId, st: GameState): string {
   `;
 }
 
-const FEMALE_NAME_RE =
-  /dinda|siti|rina|ayu|putri|lestari|nadia|sari|tari|bella|mega|maya|citra|dewi|intan|wulan|nisa|tia|tiara|fitri|zahra|mbah|darmi|dina|luna|rani|siska|vivi|linda|sinta|ani|yuni|laila|farah|amel|cinta|nina|ibu|nenek/i;
-
-export function makeUniqueNpcAvatar(
-  name: string,
-  role = '',
-  shirtColorHex?: number,
-  skinColorHex?: number
-): string {
-  const hash = [...name].reduce((acc, ch) => ((acc * 31 + ch.charCodeAt(0)) >>> 0), 7);
-  const isFemale = FEMALE_NAME_RE.test(name);
-  const isElder = /mbah|darmi|nenek|pak rt|hendra/i.test(name);
-  const isOjol = /ucok|ojol|kurir/i.test(name + ' ' + role);
-  const isRival = /melati|saingan|rival/i.test(name + ' ' + role);
-
-  const bgPalette = ['#fde68a', '#bae6fd', '#fbcfe8', '#bbf7d0', '#ddd6fe', '#fed7aa', '#fecdd3', '#a7f3d0'];
-  const bg = isOjol ? '#bbf7d0' : isRival ? '#fecdd3' : bgPalette[hash % bgPalette.length];
-
-  const skinPool = ['#f3c6a5', '#e7b18c', '#d89b72', '#f7d2b6'];
-  const skin =
-    typeof skinColorHex === 'number'
-      ? '#' + (skinColorHex & 0xffffff).toString(16).padStart(6, '0')
-      : skinPool[hash % skinPool.length];
-
-  const shirtPool = ['#2563eb', '#dc2626', '#059669', '#7c3aed', '#d97706', '#0d9488', '#e11d48', '#334155'];
-  const shirt = isOjol
-    ? '#16a34a'
-    : typeof shirtColorHex === 'number'
-      ? '#' + (shirtColorHex & 0xffffff).toString(16).padStart(6, '0')
-      : shirtPool[(hash >> 2) % shirtPool.length];
-
-  const hair = isElder ? '#64748b' : ['#1e1b18', '#3b2417', '#27272a', '#4a2c1a'][hash % 4];
-  const hasGlasses = /skripsi|kantor|dosen|it|pak rt|hendra|mbah|darmi/i.test(name + ' ' + role) || hash % 5 === 0;
-  const hasHijab = isFemale && !isElder && hash % 3 === 0;
-  const hasPeci = /pak rt|hendra/i.test(name);
-  const hasMustache = !isFemale && (isElder || /ucok|bapak|pak/i.test(name));
-
-  const hairBack = hasHijab
-    ? `<ellipse cx="32" cy="36" rx="18" ry="20" fill="${shirt}"/>`
-    : isFemale
-      ? `<path d="M15 32 C14 14,50 14,49 32 L50 47 C45 50,19 50,14 47 Z" fill="${hair}"/>`
-      : `<path d="M17 28 C17 13,47 13,47 28 C44 21,20 21,17 28 Z" fill="${hair}"/>`;
-
-  const hairFront = hasHijab
-    ? `<path d="M16 28 C18 14,46 14,48 28 C44 20,20 20,16 28 Z" fill="${shirt}"/>`
-    : isFemale
-      ? `<path d="M17 26 C20 14,44 14,47 26 C42 20,28 19,17 26 Z" fill="${hair}"/>`
-      : hasPeci
-        ? `<rect x="19" y="10" width="26" height="11" rx="3" fill="#18181b"/>`
-        : `<path d="M18 25 C21 14,43 14,46 25 C40 19,24 19,18 25 Z" fill="${hair}"/>`;
-
-  const glassesSvg = hasGlasses
-    ? `<g stroke="#1e293b" stroke-width="1.5" fill="rgba(255,255,255,0.22)"><circle cx="26" cy="30" r="4.2"/><circle cx="38" cy="30" r="4.2"/><line x1="30.2" y1="30" x2="33.8" y2="30"/></g>`
-    : '';
-  const mustacheSvg = hasMustache
-    ? `<path d="M27 36 Q32 34 37 36" stroke="${hair}" stroke-width="2.2" stroke-linecap="round" fill="none"/>`
-    : '';
-  const smileSvg = isRival
-    ? `<path d="M28 39 Q32 37 36 39" stroke="#9f1239" stroke-width="1.6" stroke-linecap="round" fill="none"/>`
-    : `<path d="M28 38 Q32 41.5 36 38" stroke="#9a3412" stroke-width="1.6" stroke-linecap="round" fill="none"/>`;
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="${bg}"/>${hairBack}<path d="M14 64 C16 49,48 49,50 64 Z" fill="${shirt}"/><rect x="28" y="42" width="8" height="8" rx="3" fill="${skin}"/><circle cx="32" cy="30" r="13.5" fill="${skin}"/>${hairFront}<circle cx="26.5" cy="30" r="1.8" fill="#1e293b"/><circle cx="37.5" cy="30" r="1.8" fill="#1e293b"/>${glassesSvg}${mustacheSvg}${smileSvg}</svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-}
+export { makeUniqueNpcAvatar };
 
 export interface PhoneCallbacks {
   onResolvePaidComplaint: (roomIndex: number) => void;
@@ -293,7 +232,15 @@ export class JuraganPhoneUI {
         showPhoneGuide: this.showPhoneGuide,
       });
     } else if (this.activeTab === 'wa') {
-      this.renderWhatsApp(st);
+      const out = renderWhatsAppTab(st, {
+        activeWaMsgId: this.activeWaMsgId,
+        showWaGuide: this.showWaGuide,
+      });
+      this.screenEl.innerHTML = out.html;
+      if (out.scrollThreadToBottom) {
+        const threadScroll = document.getElementById('wa-thread-scroll');
+        if (threadScroll) threadScroll.scrollTop = threadScroll.scrollHeight;
+      }
     } else if (this.activeTab === 'calendar') {
       const out = renderCalendarTab(st, this.selectedCalDate);
       this.selectedCalDate = out.selectedCalDate;
@@ -342,291 +289,6 @@ export class JuraganPhoneUI {
   }
 
   private rivalAchTab: 'active' | 'claimed' | 'all' = 'active';
-
-  private renderWhatsApp(st: GameState) {
-    const allMsgs = [...(st.whatsappMessages || [])];
-    // Guarantee EVERY room with an active unresolved complaint always appears in WhatsApp
-    // (even if an older chat was trimmed or a complaint was created without a WA entry).
-    st.rooms.forEach((room, roomIndex) => {
-      const cmp = room.tenant?.complaint;
-      if (!cmp || cmp.resolved || !room.tenant) return;
-      const hasMsg = allMsgs.some((m) => m.roomIndex === roomIndex && m.complaintId === cmp.id);
-      if (!hasMsg) {
-        allMsgs.push({
-          id: `wa_sync_${cmp.id}_${roomIndex}`,
-          roomIndex,
-          roomId: room.id,
-          senderName: room.tenant.name,
-          senderRole: room.tenant.archetypeLabel,
-          avatarUrl: '',
-          day: st.day,
-          timeLabel: 'Baru',
-          text: cmp.message,
-          read: false,
-          complaintId: cmp.id,
-        });
-      }
-    });
-    const getThreadKey = (m: (typeof allMsgs)[number]) => `${m.senderName}::${m.roomId}`;
-
-    // Group all messages by NPC (senderName + roomId) into 1 conversation thread per NPC, newest thread first
-    const threadMap = new Map<string, typeof allMsgs>();
-    for (const m of allMsgs) {
-      const k = getThreadKey(m);
-      const arr = threadMap.get(k);
-      if (arr) {
-        arr.push(m);
-        threadMap.delete(k);
-        threadMap.set(k, arr);
-      } else {
-        threadMap.set(k, [m]);
-      }
-    }
-    const threads = [...threadMap.entries()]
-      .map(([key, items]) => ({
-        key,
-        items, // chronological (oldest -> newest)
-        latest: items[items.length - 1],
-      }))
-      .reverse()
-      .sort((a, b) => {
-        const roomA = st.rooms[a.latest.roomIndex];
-        const roomB = st.rooms[b.latest.roomIndex];
-        const openA =
-          roomA?.tenant?.complaint &&
-          !roomA.tenant.complaint.resolved &&
-          a.items.some((m) => m.complaintId === roomA.tenant?.complaint?.id)
-            ? 1
-            : 0;
-        const openB =
-          roomB?.tenant?.complaint &&
-          !roomB.tenant.complaint.resolved &&
-          b.items.some((m) => m.complaintId === roomB.tenant?.complaint?.id)
-            ? 1
-            : 0;
-        return openB - openA;
-      });
-
-    const activeThread = this.activeWaMsgId
-      ? threads.find((t) => t.key === this.activeWaMsgId) ?? null
-      : null;
-
-    if (activeThread) {
-      const latest = activeThread.latest;
-      const room = st.rooms[latest.roomIndex];
-      const complaint = room?.tenant?.complaint;
-      const hasComplaintInThread = activeThread.items.some((m) => Boolean(m.complaintId));
-      const isMatchingComplaint = Boolean(
-        complaint &&
-          !complaint.resolved &&
-          activeThread.items.some((m) => m.complaintId === complaint.id)
-      );
-
-      let actionHtml = '';
-      if (isMatchingComplaint && complaint && room) {
-        if (complaint.repairCost && complaint.repairCost > 0) {
-          const canAfford = st.money >= complaint.repairCost;
-          actionHtml = `
-            <div class="wa-action-card">
-              <div class="wa-action-title">Tindakan Perbaikan Darurat</div>
-              <div class="wa-action-sub">Biaya tukang &amp; suku cadang: <b>−${formatRp(complaint.repairCost)}</b></div>
-              <button data-wa-action="repair" data-wa-room="${latest.roomIndex}" class="btn-danger" ${canAfford ? '' : 'disabled'}>
-                Panggil Tukang &amp; Perbaiki (−${formatRp(complaint.repairCost)})
-              </button>
-            </div>
-          `;
-        } else {
-          const fulfilled =
-            (complaint.kind === 'ac' && Boolean(room.furniture.ac)) ||
-            (complaint.kind === 'paint' && room.wallPaint === complaint.targetPaint) ||
-            (complaint.kind === 'wifi_pro' && Boolean(st.upgrades.wifi_pro));
-          actionHtml = fulfilled
-            ? `
-              <div class="wa-action-card">
-                <div class="wa-action-title">Permintaan Sudah Terpenuhi!</div>
-                <button data-wa-action="claim" data-wa-room="${latest.roomIndex}" class="btn-success">
-                  Konfirmasi Selesai (+0,25★ Rating &amp; Sewa Naik)
-                </button>
-              </div>
-            `
-            : `
-              <div class="wa-action-card">
-                <div class="wa-action-title">Permintaan Upgrade Kamar ${room.id}</div>
-                <div class="wa-action-sub">Buka Toko untuk pasang barang/cat yang diminta (+0,25★ Rating &amp; sewa kamar naik)</div>
-                <button data-wa-action="shop" data-wa-room="${latest.roomIndex}" data-wa-kind="${complaint.kind}" class="btn-primary">Buka Toko [B]</button>
-              </div>
-            `;
-        }
-      } else if (hasComplaintInThread) {
-        actionHtml = `<div class="wa-resolved-pill">✓ Keluhan sebelumnya sudah ditangani!</div>`;
-      }
-      if (room?.tenant && (room.tenant.rentStatus === 'late' || room.tenant.rentStatus === 'due')) {
-        const isLate = room.tenant.rentStatus === 'late';
-        const lateLimit = ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
-        const lateDays = Math.min(Math.max(1, room.tenant.missedPayments ?? 1), lateLimit);
-        actionHtml += `
-          <div class="wa-action-card">
-            <div class="wa-action-title">${
-              isLate ? `Sewa Menunggak ${lateDays}/${lateLimit} hari!` : 'Sewa Jatuh Tempo'
-            }</div>
-            <div class="wa-action-sub">${
-              isLate
-                ? typeof room.tenant.politePayDay === 'number'
-                  ? `Sudah janji bayar Hari ${room.tenant.politePayDay}. Kalau tidak ditepati, ${escHtml(room.tenant.name)} langsung dipersilakan keluar (batas nunggak ${lateLimit} hari).`
-                  : `Kalau nunggak sampai hari ke-${lateLimit}, ${escHtml(room.tenant.name)} dipersilakan keluar — deposit jadi pengaman. Tagih sekarang via WA.`
-                : `Kirim penagihan lewat WA agar ${escHtml(room.tenant.name)} langsung transfer ke m-Banking.`
-            }</div>
-            <button data-wa-action="chase-rent" data-wa-room="${latest.roomIndex}" class="phone-btn-primary">${
-              isLate ? 'Tagih Ulang Tunggakan via WA' : 'Tagih Sewa via WA (Transfer Bank)'
-            }</button>
-          </div>
-        `;
-      }
-
-      const bubblesHtml = activeThread.items
-        .map((m) =>
-          m.isReminder || m.id.startsWith('wa_pkg_')
-            ? `
-              ${
-                m.replyText
-                  ? `<div class="wa-bubble outgoing"><div class="wa-bubble-text">${escHtml(m.replyText)}</div><div class="wa-bubble-time">Juragan ✓✓</div></div>`
-                  : ''
-              }
-              ${
-                m.text
-                  ? `<div class="wa-bubble incoming"><div class="wa-bubble-text">${escHtml(m.text)}</div><div class="wa-bubble-time">Hari ${m.day} · ${escHtml(m.timeLabel)}</div></div>`
-                  : ''
-              }
-            `
-            : `
-              <div class="wa-bubble incoming">
-                <div class="wa-bubble-text">${escHtml(m.text)}</div>
-                <div class="wa-bubble-time">Hari ${m.day} · ${escHtml(m.timeLabel)}</div>
-              </div>
-              ${
-                m.replyText
-                  ? `<div class="wa-bubble outgoing"><div class="wa-bubble-text">${escHtml(m.replyText)}</div><div class="wa-bubble-time">Juragan ✓✓</div></div>`
-                  : ''
-              }
-            `
-        )
-        .join('');
-
-      const avatarSrc = makeUniqueNpcAvatar(
-        latest.senderName,
-        latest.senderRole,
-        room?.tenant?.shirtColor,
-        room?.tenant?.skinColor
-      );
-
-      this.screenEl.innerHTML = `
-        <div class="phone-app-header wa-header">
-          <button id="wa-back" class="phone-back-btn">←</button>
-          <img class="wa-avatar-sm" src="${avatarSrc}" alt="${escHtml(latest.senderName)}" />
-          <div>
-            <div class="wa-chat-name">${escHtml(latest.senderName)}</div>
-            <div class="wa-chat-sub">${latest.roomId > 0 ? `Kamar ${latest.roomId} · ` : ''}${escHtml(latest.senderRole)}</div>
-          </div>
-        </div>
-        <div class="wa-thread" id="wa-thread-scroll">
-          ${bubblesHtml}
-          ${actionHtml}
-        </div>
-      `;
-
-      const threadScroll = document.getElementById('wa-thread-scroll');
-      if (threadScroll) threadScroll.scrollTop = threadScroll.scrollHeight;
-      return;
-    }
-
-    const listHtml =
-      threads.length === 0
-        ? `<div class="phone-empty">Belum ada pesan WhatsApp dari anak kos.</div>`
-        : threads
-            .map(({ key, items, latest }) => {
-              const room = st.rooms[latest.roomIndex];
-              const isOpen = Boolean(
-                room?.tenant?.complaint &&
-                  !room.tenant.complaint.resolved &&
-                  items.some((m) => m.complaintId === room.tenant?.complaint?.id)
-              );
-              const title = latest.roomId > 0 ? `${latest.senderName} (Kmr ${latest.roomId})` : latest.senderName;
-              const avatarSrc = makeUniqueNpcAvatar(
-                latest.senderName,
-                latest.senderRole,
-                room?.tenant?.shirtColor,
-                room?.tenant?.skinColor
-              );
-              return `
-                <button class="wa-list-item" data-mid="${key.replace(/"/g, '&quot;')}">
-                  <img class="wa-avatar" src="${avatarSrc}" alt="${latest.senderName}" />
-                  <div class="wa-list-body">
-                    <div class="wa-list-top">
-                      <span class="wa-list-name">${title}</span>
-                      <span class="wa-list-time">H-${latest.day}</span>
-                    </div>
-                    <div class="wa-list-preview">${latest.text || latest.replyText || ''}</div>
-                  </div>
-                  ${isOpen ? `<span class="wa-open-dot" title="Perlu ditangani">!</span>` : ''}
-                </button>
-              `;
-            })
-            .join('');
-
-    const pendingPkg =
-      st.ojolOrder?.active && st.ojolOrder.placedAtDoor && !st.ojolOrder.notifiedViaWa
-        ? { kind: 'ojol' as const, roomIndex: st.ojolOrder.roomIndex, tenantName: st.ojolOrder.tenantName, itemLabel: st.ojolOrder.itemLabel, rewardText: 'Tip' }
-        : st.buDewiOrder && st.buDewiOrder.pickedUp && st.buDewiOrder.placedAtDoor && !st.buDewiOrder.notifiedViaWa
-          ? {
-              kind: 'kresek' as const,
-              roomIndex: st.buDewiOrder.roomIndex,
-              tenantName: st.buDewiOrder.tenantName,
-              itemLabel: st.buDewiOrder.itemLabel,
-              rewardText: `${formatRp(st.buDewiOrder.cost + st.buDewiOrder.tip)}`,
-            }
-          : null;
-    const pkgRoom = pendingPkg ? st.rooms[pendingPkg.roomIndex] : null;
-    const pkgBannerHtml = pendingPkg
-      ? `
-        <div class="wa-action-card" style="margin:8px 10px 4px;background:#ecfdf5;border:1px solid #86efac;">
-          <div class="wa-action-title" style="color:#166534;">${pendingPkg.kind === 'kresek' ? '🛍️ Kresek Makanan' : '📦 Paket'} di Depan Pintu Kamar ${pkgRoom?.id ?? ''}</div>
-          <div class="wa-action-sub" style="color:#15803d;"><b>${pendingPkg.itemLabel}</b> untuk <b>${pendingPkg.tenantName}</b> sudah kamu taruh di depan pintu.</div>
-          <button id="wa-btn-notify-pkg" class="btn-success" style="margin-top:6px;">
-            📱 Kabari ${pendingPkg.tenantName} via WA (${pendingPkg.kind === 'kresek' ? `Ganti + Tip ${pendingPkg.rewardText}` : 'Dapat Tip'})
-          </button>
-        </div>
-      `
-      : '';
-
-    const unreadCount = allMsgs.filter((m) => !m.read).length;
-    const waGuideHtml = this.showWaGuide
-      ? `
-        <div class="phone-guide-card" style="margin:8px 10px 4px;">
-          <h4>Panduan WhatsApp Juragan</h4>
-          <ul class="phone-guide-list">
-            <li><b>1 Ruang per Penghuni:</b> Semua chat dari anak kos yang sama otomatis tergabung rapi.</li>
-            <li><b>Keluhan &amp; Tagihan:</b> Ketuk chat bertanda <b>!</b> lalu tekan tombol tindakan di bawah ruang chat.</li>
-            <li><b>Info Paket COD:</b> Saat kamu taruh paket di depan pintu kamar terkunci, tombol <b>Kabari via WA (+Tip)</b> muncul di sini.</li>
-          </ul>
-          <button type="button" class="phone-btn-primary" id="btn-dismiss-wa-guide" style="margin-top:6px;">Tutup ✓</button>
-        </div>
-      `
-      : '';
-
-    this.screenEl.innerHTML = `
-      <div class="phone-app-header wa-header">
-        <button id="phone-go-home" class="phone-back-btn">←</button>
-        <div style="flex:1;min-width:0;">
-          <div class="wa-chat-name">WhatsApp Juragan</div>
-          <div class="wa-chat-sub">${unreadCount > 0 ? `${unreadCount} pesan belum dibaca` : `${threads.length} ruang chat aktif`}</div>
-        </div>
-        <button id="btn-toggle-wa-guide" class="shop-help-btn ${this.showWaGuide ? 'active' : ''}" type="button" title="Panduan WhatsApp">?</button>
-      </div>
-      ${waGuideHtml}
-      ${pkgBannerHtml}
-      <div class="wa-list">${listHtml}</div>
-    `;
-  }
 
   private renderShop(st: GameState) {
     if (this.shopRoomIdx >= st.rooms.length) this.shopRoomIdx = 0;
