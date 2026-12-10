@@ -34,6 +34,7 @@ import { createFurnitureSlotBox, createKresekBag as createKresekBagImpl, createU
 import { CloudSystem } from './clouds';
 import { RainParticles } from './rainParticles';
 import { RainWetness } from './rainWetness';
+import { appendKolamSafeWaypoints, buildExitRoomWaypointsInRoom, isUnderRoofInBounds } from './roomNavigation';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -5872,25 +5873,10 @@ export class KosWorld {
   }
 
   private isUnderRoof(x: number, y: number, z: number, state: GameState): boolean {
-    // Kos Blok A rooms + roofed porch/teras (overhang reaches z = -1.1)
-    if (x >= -7.8 && x <= 6.8 && z >= -11.2 && z <= -1.1) return true;
-    // Kos Blok B rooms + roofed porch/teras
-    if (state.upgrades.lahan_baru && x >= 7.8 && x <= 21.8 && z >= -11.2 && z <= -1.1) return true;
-    // Floor 2 roofed corridor & connecting bridge
-    if (y >= 2.2 && z <= -1.0) return true;
-    // Side Business building (Laundry / Warung / Kios on Blok B right side, x=19.65, z=2.55)
-    if (
-      state.upgrades.lahan_baru &&
-      state.sideBusiness &&
-      state.sideBusiness !== 'none' &&
-      x >= 16.4 &&
-      x <= 22.8 &&
-      z >= -0.6 &&
-      z <= 5.8
-    ) {
-      return true;
-    }
-    return false;
+    return isUnderRoofInBounds(x, y, z, {
+      blockBActive: Boolean(state.upgrades.lahan_baru),
+      sideBusiness: state.sideBusiness,
+    });
   }
 
   private createKresekBag(): THREE.Group {
@@ -5904,29 +5890,18 @@ export class KosWorld {
     toX: number,
     toZ: number
   ) {
-    if (!this.kolamMewahGroup.visible) return;
-    wps.push(...getKolamSafeWaypoints(fromX, fromZ, toX, toZ));
+    appendKolamSafeWaypoints(wps, fromX, fromZ, toX, toZ, this.kolamMewahGroup.visible);
   }
 
   private buildExitRoomWaypoints(rv: RoomVisuals, spot: [number, number, number]): { x: number; y: number; z: number }[] {
-    const useLift = rv.floor === 2
-      && this.elevatorGroup.visible
-      && (rv.block === 'B' || Math.random() < 0.7);
-    const wps = getExitRoomBaseWaypoints({
+    return buildExitRoomWaypointsInRoom(spot, {
       floor: rv.floor,
       block: rv.block,
       centerX: rv.centerX,
       floor2Y: FLOOR2_Y,
-      useLift,
-      destinationX: spot[0],
+      elevatorVisible: this.elevatorGroup.visible,
+      koiPondVisible: this.kolamMewahGroup.visible,
     });
-    // If central Koi Pond is active, insert clean detour waypoints around pond + flank benches
-    if (this.kolamMewahGroup.visible && wps.length > 0) {
-      const prev = wps[wps.length - 1];
-      this.pushKolamSafeWaypoints(wps, prev.x, prev.z, spot[0], spot[1]);
-    }
-    wps.push({ x: spot[0], y: 0.0, z: spot[1] });
-    return wps;
   }
 
   private makeGateSignTexture(name: string): THREE.CanvasTexture {
