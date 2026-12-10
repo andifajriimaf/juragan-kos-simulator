@@ -8954,457 +8954,10 @@ export class KosWorld {
       }
     }
 
-    // Animate 3D Pak RT Hendra Intro Cutscene (approach Juragan -> talk -> walk out gate & down sidewalk!)
-    if (this.pakRtRig) {
-      this.pakRtRig.setUmbrella(state.weather === 'rain', 0x7c2d12);
-      this.pakRtRig.update(dt);
-      const pos = this.pakRtRig.group.position;
-      if (this.pakRtPhase === 'approach') {
-        const tx = 0.0;
-        const tz = 2.35;
-        const dx = tx - pos.x;
-        const dz = tz - pos.z;
-        const d = Math.hypot(dx, dz);
-        if (d > 0.14) {
-          const step = Math.min(d, dt * 1.65);
-          pos.x += (dx / d) * step;
-          pos.z += (dz / d) * step;
-          this.pakRtRig.group.rotation.y = Math.atan2(dx, dz);
-          this.pakRtRig.setWalking(true);
-        } else {
-          pos.set(tx, 0.02, tz);
-          this.pakRtRig.group.rotation.y = 0; // face Juragan at z ~ 3.65
-          this.pakRtRig.setWalking(false);
-          this.pakRtRig.playGesture?.('wave', 1.2);
-          this.pakRtPhase = 'talking';
-          const cb = this.pakRtOnArrived;
-          this.pakRtOnArrived = null;
-          cb?.();
-        }
-      } else if (this.pakRtPhase === 'leaving_sidestep') {
-        // Step cleanly around Juragan (standing at x = 0, z = 3.72) without ever colliding/clipping!
-        const tx = -1.05;
-        const tz = 3.95;
-        const dx = tx - pos.x;
-        const dz = tz - pos.z;
-        const d = Math.hypot(dx, dz);
-        if (d > 0.16) {
-          const step = Math.min(d, dt * 1.85);
-          pos.x += (dx / d) * step;
-          pos.z += (dz / d) * step;
-          this.pakRtRig.group.rotation.y = Math.atan2(dx, dz);
-          this.pakRtRig.setWalking(true);
-        } else {
-          this.pakRtPhase = 'leaving_gate';
-        }
-      } else if (this.pakRtPhase === 'leaving_gate') {
-        const tx = -0.35;
-        const tz = 6.95;
-        const dx = tx - pos.x;
-        const dz = tz - pos.z;
-        const d = Math.hypot(dx, dz);
-        if (d > 0.2) {
-          const step = Math.min(d, dt * 1.9);
-          pos.x += (dx / d) * step;
-          pos.z += (dz / d) * step;
-          this.pakRtRig.group.rotation.y = Math.atan2(dx, dz);
-          this.pakRtRig.setWalking(true);
-        } else {
-          pos.y = 0.13;
-          this.pakRtPhase = 'leaving_sidewalk';
-        }
-      } else if (this.pakRtPhase === 'leaving_sidewalk') {
-        const tx = 17.8;
-        const tz = 6.95;
-        const dx = tx - pos.x;
-        const dz = tz - pos.z;
-        const d = Math.hypot(dx, dz);
-        const step = Math.min(d, dt * 2.1);
-        pos.x += (dx / (d || 1)) * step;
-        pos.z += (dz / (d || 1)) * step;
-        this.pakRtRig.group.rotation.y = Math.atan2(dx, dz);
-        this.pakRtRig.setWalking(true);
-        if (!this.pakRtLeftNotified && pos.x >= 5.2) {
-          this.pakRtLeftNotified = true;
-          const cb = this.pakRtOnLeft;
-          this.pakRtOnLeft = null;
-          cb?.();
-        }
-        if (pos.x >= 17.2) {
-          this.scene.remove(this.pakRtRig.group);
-          this.pakRtRig = null;
-          this.pakRtBadge = null;
-          this.pakRtPhase = 'done';
-        }
-      }
-      if (this.pakRtBadge) {
-        this.pakRtBadge.position.y = 2.38 + Math.sin(elapsed * 3.5) * 0.05;
-      }
-    }
-
-    // Animate 3D Kucing Oyen: shelter under kos terrace roof during rain, stroll in the yard when clear!
-    if (this.petCatGroup) {
-      if (state.weather === 'rain') {
-        const shelterX = -1.75;
-        const shelterZ = -2.15;
-        const dx = shelterX - this.petCatGroup.position.x;
-        const dz = shelterZ - this.petCatGroup.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.08) {
-          const step = Math.min(dist, dt * 1.9);
-          this.petCatGroup.position.x += (dx / dist) * step;
-          this.petCatGroup.position.z += (dz / dist) * step;
-          this.petCatGroup.position.y = 0.02 + Math.abs(Math.sin(elapsed * 8.5)) * 0.025;
-          this.petCatGroup.rotation.y = Math.atan2(dx, dz);
-          this.petCatGroup.rotation.z = Math.sin(elapsed * 8.5) * 0.035;
-        } else {
-          this.petCatGroup.position.set(shelterX, 0.02, shelterZ);
-          let diff = 0.22 - this.petCatGroup.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          this.petCatGroup.rotation.y += diff * Math.min(1, dt * 5);
-          this.petCatGroup.rotation.z = 0;
-        }
-      } else {
-        // Natural pet behavior: cozy rest/observe for ~6s, then playful short hop to next yard spot!
-        const catSpots: [number, number][] = [
-          [-1.3, 1.35],
-          [0.9, 2.25],
-          [2.1, 1.05],
-          [-0.5, 2.85],
-        ];
-        const spotIdx = Math.floor(elapsed / 8.5) % catSpots.length;
-        const [targetX, targetZ] = catSpots[spotIdx];
-        const dx = targetX - this.petCatGroup.position.x;
-        const dz = targetZ - this.petCatGroup.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.1) {
-          const step = Math.min(dist, dt * 1.45);
-          this.petCatGroup.position.x += (dx / dist) * step;
-          this.petCatGroup.position.z += (dz / dist) * step;
-          const hop = Math.abs(Math.sin(elapsed * 9.5));
-          this.petCatGroup.position.y = 0.02 + hop * 0.055;
-          this.petCatGroup.rotation.z = Math.sin(elapsed * 9.5) * 0.05;
-          this.petCatGroup.rotation.x = -hop * 0.06;
-          this.petCatGroup.rotation.y = Math.atan2(dx, dz);
-        } else {
-          this.petCatGroup.position.y = 0.02;
-          this.petCatGroup.scale.set(1, 1 + Math.sin(elapsed * 2.4) * 0.018, 1);
-          this.petCatGroup.rotation.z = Math.sin(elapsed * 1.1) * 0.025;
-          this.petCatGroup.rotation.x = 0;
-        }
-      }
-    }
-
-    // Animate 3D Anjing Pug: shelter beside terrace roof during rain, playful hop & rest in the yard when clear!
-    if (this.petDogGroup) {
-      if (state.weather === 'rain') {
-        const shelterX = -0.85;
-        const shelterZ = -2.15;
-        const dx = shelterX - this.petDogGroup.position.x;
-        const dz = shelterZ - this.petDogGroup.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.08) {
-          const step = Math.min(dist, dt * 1.95);
-          this.petDogGroup.position.x += (dx / dist) * step;
-          this.petDogGroup.position.z += (dz / dist) * step;
-          this.petDogGroup.position.y = 0.02 + Math.abs(Math.sin(elapsed * 9.0)) * 0.04;
-          this.petDogGroup.rotation.y = Math.atan2(dx, dz);
-          this.petDogGroup.rotation.z = Math.sin(elapsed * 9.0) * 0.05;
-        } else {
-          this.petDogGroup.position.set(shelterX, 0.02, shelterZ);
-          let diff = -0.18 - this.petDogGroup.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          this.petDogGroup.rotation.y += diff * Math.min(1, dt * 5);
-          this.petDogGroup.rotation.z = 0;
-          this.petDogGroup.rotation.x = 0;
-        }
-      } else {
-        const dogSpots: [number, number][] = [
-          [1.6, 2.4],
-          [-0.2, 1.5],
-          [2.6, 1.6],
-          [0.6, 3.1],
-        ];
-        const spotIdx = Math.floor((elapsed + 3.5) / 9.0) % dogSpots.length;
-        const [targetX, targetZ] = dogSpots[spotIdx];
-        const dx = targetX - this.petDogGroup.position.x;
-        const dz = targetZ - this.petDogGroup.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.1) {
-          const step = Math.min(dist, dt * 1.5);
-          this.petDogGroup.position.x += (dx / dist) * step;
-          this.petDogGroup.position.z += (dz / dist) * step;
-          const hop = Math.abs(Math.sin(elapsed * 10.5));
-          this.petDogGroup.position.y = 0.02 + hop * 0.065;
-          this.petDogGroup.rotation.z = Math.sin(elapsed * 10.5) * 0.06;
-          this.petDogGroup.rotation.x = -hop * 0.06;
-          this.petDogGroup.rotation.y = Math.atan2(dx, dz);
-        } else {
-          this.petDogGroup.position.y = 0.02;
-          this.petDogGroup.scale.set(1, 1 + Math.sin(elapsed * 2.8) * 0.02, 1);
-          this.petDogGroup.rotation.z = Math.sin(elapsed * 1.4) * 0.03;
-          this.petDogGroup.rotation.x = 0;
-        }
-      }
-    }
-
-    // Animate 3D Kang Ujang (Staf Penjaga Kos):
-    // 06:00-17:30 smooth waypoint patrol & sweep yard; 17:30-23:00 guard front gate; 23:00-06:00 off-duty (goes home).
-    // If an unauthorized night guest is present during duty hours (06:00-23:00), Kang Ujang walks over to expel them!
-    if (this.staffRig) {
-      const staffOnDuty = state.timeOfDay >= 6 && state.timeOfDay < 23;
-      this.staffRig.group.visible = staffOnDuty;
-      if (staffOnDuty) {
-        const sp = this.staffRig.group.position;
-        let tx = sp.x;
-        let tz = sp.z;
-        let guardFaceYaw: number | null = null;
-        let waiting = false;
-        const chasingGuest = Boolean(state.nightGuest.active && this.nightGuestRig);
-
-        if (chasingGuest && this.nightGuestRig) {
-          const np = this.nightGuestRig.group.position;
-          tx = np.x;
-          tz = np.z + 0.9;
-          this.staffWaitTimer = 0;
-        } else if (state.timeOfDay >= 17.5) {
-          // Evening gate guard shift (17:30 - 23:00)
-          tx = -2.3;
-          tz = 5.35;
-          guardFaceYaw = 0;
-          this.staffWaitTimer = 0;
-        } else {
-          // Daytime yard patrol & sweeping (06:00 - 17:30) using clean waypoints clear of the koi pond
-          const waypoints: [number, number][] = [
-            [-1.2, 4.4],
-            [3.3, 3.6],
-            [3.5, 0.9],
-            [0.6, 0.85],
-            [-1.4, 1.5],
-          ];
-          const [wx, wz] = waypoints[this.staffPatrolIdx % waypoints.length];
-          tx = wx;
-          tz = wz;
-          const distToWp = Math.hypot(tx - sp.x, tz - sp.z);
-          if (distToWp <= 0.22) {
-            waiting = true;
-            this.staffWaitTimer += dt;
-            if (this.staffWaitTimer >= 2.4) {
-              this.staffWaitTimer = 0;
-              this.staffPatrolIdx = (this.staffPatrolIdx + 1) % waypoints.length;
-              waiting = false;
-            }
-          }
-        }
-
-        const dx = tx - sp.x;
-        const dz = tz - sp.z;
-        const dStaff = Math.hypot(dx, dz);
-        const speed = chasingGuest ? 2.25 : 1.28;
-        const isMoving = !waiting && dStaff > 0.18;
-        if (isMoving) {
-          const { dirX, dirZ } = this.steerAroundActors(this.staffRig.group, sp, dx, dz, state, false);
-          const blend = Math.min(1, dt * 6.5);
-          this.staffDirX += (dirX - this.staffDirX) * blend;
-          this.staffDirZ += (dirZ - this.staffDirZ) * blend;
-          const dLen = Math.hypot(this.staffDirX, this.staffDirZ) || 1;
-          const nx = this.staffDirX / dLen;
-          const nz = this.staffDirZ / dLen;
-
-          const step = Math.min(dStaff, dt * speed);
-          sp.x += nx * step;
-          sp.z += nz * step;
-          sp.y = 0.02;
-          this.resolveNpcColliderPushout(sp, state, false);
-
-          const targetYaw = Math.atan2(nx, nz);
-          let diff = targetYaw - this.staffRig.group.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          this.staffRig.group.rotation.y += diff * Math.min(1, dt * 6);
-        } else if (guardFaceYaw !== null) {
-          let diff = guardFaceYaw - this.staffRig.group.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          this.staffRig.group.rotation.y += diff * Math.min(1, dt * 5);
-        }
-        this.staffRig.setWalking(isMoving);
-        this.staffRig.setUmbrella(state.weather === 'rain', 0x15803d);
-        const staffDist = Math.hypot(
-          this.staffRig.group.position.x - playerPos.x,
-          this.staffRig.group.position.z - playerPos.z
-        );
-        if (staffDist < 15) {
-          this.staffRig.update(dt);
-        } else if (staffDist < 24 && this.animFrameParity === 0) {
-          this.staffRig.update(dt * 2);
-        }
-      }
-    }
-    if (this.rivalSomadRig) {
-      this.rivalSomadRig.setUmbrella(state.weather === 'rain', 0x991b1b);
-      const rivalDist = Math.hypot(
-        this.rivalSomadRig.group.position.x - playerPos.x,
-        this.rivalSomadRig.group.position.z - playerPos.z
-      );
-      if (rivalDist < 15) {
-        this.rivalSomadRig.update(dt);
-      } else if (rivalDist < 24 && this.animFrameParity === 0) {
-        this.rivalSomadRig.update(dt * 2);
-      }
-    }
-
-    // Animate 3D Mbak Rini (Staf Penjaga Laundry): works 08:00-18:00, goes home when Laundry is closed!
-    if (this.laundryStaffRig) {
-      const laundryOpen = state.timeOfDay >= 8 && state.timeOfDay < 18;
-      this.laundryStaffRig.group.visible = laundryOpen;
-      if (laundryOpen) {
-        const pos = this.laundryStaffRig.group.position;
-        const dx = this.laundryStaffTargetX - pos.x;
-        const dz = this.laundryStaffTargetZ - pos.z;
-        const dist = Math.hypot(dx, dz);
-        const moving = dist > 0.08;
-        if (moving) {
-          const step = Math.min(dist, 2.35 * dt);
-          pos.x += (dx / dist) * step;
-          pos.z += (dz / dist) * step;
-          const moveYaw = Math.atan2(dx, dz);
-          let diff = moveYaw - this.laundryStaffRig.group.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          this.laundryStaffRig.group.rotation.y += diff * Math.min(1, dt * 10);
-        } else {
-          let diff = this.laundryStaffFaceYaw - this.laundryStaffRig.group.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          this.laundryStaffRig.group.rotation.y += diff * Math.min(1, dt * 8);
-        }
-        this.laundryStaffRig.setWalking(moving);
-        this.laundryStaffRig.setCarrying(this.laundryStaffCarry !== 'none');
-        if (this.laundryStaffBasketDirty) {
-          this.laundryStaffBasketDirty.visible = this.laundryStaffCarry === 'dirty';
-        }
-        if (this.laundryStaffBasketClean) {
-          this.laundryStaffBasketClean.visible = this.laundryStaffCarry === 'clean';
-        }
-        const laundryStaffDist = Math.hypot(pos.x - playerPos.x, pos.z - playerPos.z);
-        if (laundryStaffDist < 15) {
-          this.laundryStaffRig.update(dt);
-        } else if (laundryStaffDist < 24 && this.animFrameParity === 0) {
-          this.laundryStaffRig.update(dt * 2);
-        }
-      }
-    }
-
-    // Animate arriving prospective tenant walking in from outer sidewalk -> gate -> waiting spot!
-    if (this.prospectiveRig) {
-      const pr = this.prospectiveRig;
-      if (this.prospectivePhase !== 'waiting') {
-        const pos = pr.group.position;
-        const tx = this.prospectivePhase === 'arriving_sidewalk' ? 0.35 : 1.45;
-        const tz = this.prospectivePhase === 'arriving_sidewalk' ? 6.92 : 3.85;
-        const dx = tx - pos.x;
-        const dz = tz - pos.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 0.28) {
-          if (this.prospectivePhase === 'arriving_sidewalk') {
-            this.prospectivePhase = 'arriving_gate';
-          } else {
-            this.prospectivePhase = 'waiting';
-            pos.set(1.45, 0.02, 3.85);
-            pr.group.rotation.y = Math.PI * 0.88;
-            pr.setWalking(false);
-            pr.playGesture?.('wave', 1.2);
-          }
-        } else {
-          const step = Math.min(dist, dt * 2.15);
-          const { dirX, dirZ } = this.steerAroundActors(pr.group, pos, dx, dz, state, false);
-          pos.x += dirX * step;
-          pos.z += dirZ * step;
-          pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
-          this.resolveNpcColliderPushout(pos, state, false);
-          pr.group.rotation.y = Math.atan2(dirX, dirZ);
-          pr.setWalking(true);
-        }
-      }
-      pr.update(dt);
-    }
-
-    // Animate newly accepted tenant walking into their new room!
-    if (this.movingInTenant) {
-      const mt = this.movingInTenant;
-      const wp = mt.waypoints[mt.wpIdx];
-      const pos = mt.rig.group.position;
-      const dx = wp.x - pos.x;
-      const dy = wp.y - pos.y;
-      const dz = wp.z - pos.z;
-      const dist = Math.hypot(dx, dy, dz);
-      // Open room door smoothly when approaching the room entrance
-      const targetRv = this.rooms[mt.roomIndex];
-      if (targetRv && mt.wpIdx >= mt.waypoints.length - 1) {
-        targetRv.door.targetAngle = -Math.PI * 0.52;
-      }
-      if (dist < 0.28) {
-        mt.wpIdx += 1;
-        if (mt.wpIdx >= mt.waypoints.length) {
-          this.scene.remove(mt.rig.group);
-          if (targetRv) {
-            targetRv.door.targetAngle = 0;
-            if (targetRv.tenantRig) targetRv.tenantRig.group.visible = true;
-          }
-          this.movingInTenant = null;
-        }
-      } else {
-        const step = Math.min(dist, dt * 2.25);
-        const horiz = Math.hypot(dx, dz);
-        if (horiz > 0.05) {
-          const { dirX, dirZ } = this.steerAroundActors(mt.rig.group, pos, dx, dz, state, false);
-          const horizStep = (horiz / dist) * step;
-          pos.x += dirX * horizStep;
-          pos.z += dirZ * horizStep;
-          this.resolveNpcColliderPushout(pos, state, false);
-          pos.y += (dy / dist) * step;
-          mt.rig.group.rotation.y = Math.atan2(dirX, dirZ);
-        } else {
-          pos.y += (dy / dist) * step;
-        }
-        mt.rig.setWalking(true);
-        mt.rig.update(dt);
-      }
-    }
-
-    // Animate rejected prospective tenant walking back out through the gate and down the sidewalk!
-    if (this.departingProspective) {
-      const dp = this.departingProspective;
-      const pos = dp.rig.group.position;
-      const tx = dp.stage === 0 ? 0.35 : dp.exitX;
-      const tz = 6.92;
-      const dx = tx - pos.x;
-      const dz = tz - pos.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist < 0.35) {
-        if (dp.stage === 0) {
-          dp.stage = 1;
-        } else {
-          this.scene.remove(dp.rig.group);
-          this.departingProspective = null;
-        }
-      } else {
-        const step = Math.min(dist, dt * 2.1);
-        const { dirX, dirZ } = this.steerAroundActors(dp.rig.group, pos, dx, dz, state, false);
-        pos.x += dirX * step;
-        pos.z += dirZ * step;
-        pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
-        dp.rig.group.rotation.y = Math.atan2(dirX, dirZ);
-        dp.rig.setWalking(true);
-        dp.rig.update(dt);
-      }
-    }
-
-    this.nightGuestRig?.update(dt);
-
+    this.updatePakRtIntro(dt, elapsed, playerPos, state);
+    this.updatePets(dt, elapsed, state);
+    this.updateStaff(dt, elapsed, state, playerPos);
+    this.updateProspectiveFlow(dt, state);
     // Animate Ojol courier: ride scooter to front gate -> park & dismount -> open rear bag & take package -> walk inside gate -> wait!
     if (this.ojolRig) {
       const oj = this.ojolRig;
@@ -11138,6 +10691,469 @@ export class KosWorld {
         }
       }
     });
+  }
+
+  private updatePakRtIntro(dt: number, elapsed: number, playerPos: THREE.Vector3, state: GameState) {
+    // Animate 3D Pak RT Hendra Intro Cutscene (approach Juragan -> talk -> walk out gate & down sidewalk!)
+    if (this.pakRtRig) {
+      this.pakRtRig.setUmbrella(state.weather === 'rain', 0x7c2d12);
+      this.pakRtRig.update(dt);
+      const pos = this.pakRtRig.group.position;
+      if (this.pakRtPhase === 'approach') {
+        const tx = 0.0;
+        const tz = 2.35;
+        const dx = tx - pos.x;
+        const dz = tz - pos.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.14) {
+          const step = Math.min(d, dt * 1.65);
+          pos.x += (dx / d) * step;
+          pos.z += (dz / d) * step;
+          this.pakRtRig.group.rotation.y = Math.atan2(dx, dz);
+          this.pakRtRig.setWalking(true);
+        } else {
+          pos.set(tx, 0.02, tz);
+          this.pakRtRig.group.rotation.y = 0; // face Juragan at z ~ 3.65
+          this.pakRtRig.setWalking(false);
+          this.pakRtRig.playGesture?.('wave', 1.2);
+          this.pakRtPhase = 'talking';
+          const cb = this.pakRtOnArrived;
+          this.pakRtOnArrived = null;
+          cb?.();
+        }
+      } else if (this.pakRtPhase === 'leaving_sidestep') {
+        // Step cleanly around Juragan (standing at x = 0, z = 3.72) without ever colliding/clipping!
+        const tx = -1.05;
+        const tz = 3.95;
+        const dx = tx - pos.x;
+        const dz = tz - pos.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.16) {
+          const step = Math.min(d, dt * 1.85);
+          pos.x += (dx / d) * step;
+          pos.z += (dz / d) * step;
+          this.pakRtRig.group.rotation.y = Math.atan2(dx, dz);
+          this.pakRtRig.setWalking(true);
+        } else {
+          this.pakRtPhase = 'leaving_gate';
+        }
+      } else if (this.pakRtPhase === 'leaving_gate') {
+        const tx = -0.35;
+        const tz = 6.95;
+        const dx = tx - pos.x;
+        const dz = tz - pos.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.2) {
+          const step = Math.min(d, dt * 1.9);
+          pos.x += (dx / d) * step;
+          pos.z += (dz / d) * step;
+          this.pakRtRig.group.rotation.y = Math.atan2(dx, dz);
+          this.pakRtRig.setWalking(true);
+        } else {
+          pos.y = 0.13;
+          this.pakRtPhase = 'leaving_sidewalk';
+        }
+      } else if (this.pakRtPhase === 'leaving_sidewalk') {
+        const tx = 17.8;
+        const tz = 6.95;
+        const dx = tx - pos.x;
+        const dz = tz - pos.z;
+        const d = Math.hypot(dx, dz);
+        const step = Math.min(d, dt * 2.1);
+        pos.x += (dx / (d || 1)) * step;
+        pos.z += (dz / (d || 1)) * step;
+        this.pakRtRig.group.rotation.y = Math.atan2(dx, dz);
+        this.pakRtRig.setWalking(true);
+        if (!this.pakRtLeftNotified && pos.x >= 5.2) {
+          this.pakRtLeftNotified = true;
+          const cb = this.pakRtOnLeft;
+          this.pakRtOnLeft = null;
+          cb?.();
+        }
+        if (pos.x >= 17.2) {
+          this.scene.remove(this.pakRtRig.group);
+          this.pakRtRig = null;
+          this.pakRtBadge = null;
+          this.pakRtPhase = 'done';
+        }
+      }
+      if (this.pakRtBadge) {
+        this.pakRtBadge.position.y = 2.38 + Math.sin(elapsed * 3.5) * 0.05;
+      }
+    }
+
+  }
+
+  private updatePets(dt: number, elapsed: number, state: GameState) {
+    // Animate 3D Kucing Oyen: shelter under kos terrace roof during rain, stroll in the yard when clear!
+    if (this.petCatGroup) {
+      if (state.weather === 'rain') {
+        const shelterX = -1.75;
+        const shelterZ = -2.15;
+        const dx = shelterX - this.petCatGroup.position.x;
+        const dz = shelterZ - this.petCatGroup.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.08) {
+          const step = Math.min(dist, dt * 1.9);
+          this.petCatGroup.position.x += (dx / dist) * step;
+          this.petCatGroup.position.z += (dz / dist) * step;
+          this.petCatGroup.position.y = 0.02 + Math.abs(Math.sin(elapsed * 8.5)) * 0.025;
+          this.petCatGroup.rotation.y = Math.atan2(dx, dz);
+          this.petCatGroup.rotation.z = Math.sin(elapsed * 8.5) * 0.035;
+        } else {
+          this.petCatGroup.position.set(shelterX, 0.02, shelterZ);
+          let diff = 0.22 - this.petCatGroup.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          this.petCatGroup.rotation.y += diff * Math.min(1, dt * 5);
+          this.petCatGroup.rotation.z = 0;
+        }
+      } else {
+        // Natural pet behavior: cozy rest/observe for ~6s, then playful short hop to next yard spot!
+        const catSpots: [number, number][] = [
+          [-1.3, 1.35],
+          [0.9, 2.25],
+          [2.1, 1.05],
+          [-0.5, 2.85],
+        ];
+        const spotIdx = Math.floor(elapsed / 8.5) % catSpots.length;
+        const [targetX, targetZ] = catSpots[spotIdx];
+        const dx = targetX - this.petCatGroup.position.x;
+        const dz = targetZ - this.petCatGroup.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.1) {
+          const step = Math.min(dist, dt * 1.45);
+          this.petCatGroup.position.x += (dx / dist) * step;
+          this.petCatGroup.position.z += (dz / dist) * step;
+          const hop = Math.abs(Math.sin(elapsed * 9.5));
+          this.petCatGroup.position.y = 0.02 + hop * 0.055;
+          this.petCatGroup.rotation.z = Math.sin(elapsed * 9.5) * 0.05;
+          this.petCatGroup.rotation.x = -hop * 0.06;
+          this.petCatGroup.rotation.y = Math.atan2(dx, dz);
+        } else {
+          this.petCatGroup.position.y = 0.02;
+          this.petCatGroup.scale.set(1, 1 + Math.sin(elapsed * 2.4) * 0.018, 1);
+          this.petCatGroup.rotation.z = Math.sin(elapsed * 1.1) * 0.025;
+          this.petCatGroup.rotation.x = 0;
+        }
+      }
+    }
+
+    // Animate 3D Anjing Pug: shelter beside terrace roof during rain, playful hop & rest in the yard when clear!
+    if (this.petDogGroup) {
+      if (state.weather === 'rain') {
+        const shelterX = -0.85;
+        const shelterZ = -2.15;
+        const dx = shelterX - this.petDogGroup.position.x;
+        const dz = shelterZ - this.petDogGroup.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.08) {
+          const step = Math.min(dist, dt * 1.95);
+          this.petDogGroup.position.x += (dx / dist) * step;
+          this.petDogGroup.position.z += (dz / dist) * step;
+          this.petDogGroup.position.y = 0.02 + Math.abs(Math.sin(elapsed * 9.0)) * 0.04;
+          this.petDogGroup.rotation.y = Math.atan2(dx, dz);
+          this.petDogGroup.rotation.z = Math.sin(elapsed * 9.0) * 0.05;
+        } else {
+          this.petDogGroup.position.set(shelterX, 0.02, shelterZ);
+          let diff = -0.18 - this.petDogGroup.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          this.petDogGroup.rotation.y += diff * Math.min(1, dt * 5);
+          this.petDogGroup.rotation.z = 0;
+          this.petDogGroup.rotation.x = 0;
+        }
+      } else {
+        const dogSpots: [number, number][] = [
+          [1.6, 2.4],
+          [-0.2, 1.5],
+          [2.6, 1.6],
+          [0.6, 3.1],
+        ];
+        const spotIdx = Math.floor((elapsed + 3.5) / 9.0) % dogSpots.length;
+        const [targetX, targetZ] = dogSpots[spotIdx];
+        const dx = targetX - this.petDogGroup.position.x;
+        const dz = targetZ - this.petDogGroup.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.1) {
+          const step = Math.min(dist, dt * 1.5);
+          this.petDogGroup.position.x += (dx / dist) * step;
+          this.petDogGroup.position.z += (dz / dist) * step;
+          const hop = Math.abs(Math.sin(elapsed * 10.5));
+          this.petDogGroup.position.y = 0.02 + hop * 0.065;
+          this.petDogGroup.rotation.z = Math.sin(elapsed * 10.5) * 0.06;
+          this.petDogGroup.rotation.x = -hop * 0.06;
+          this.petDogGroup.rotation.y = Math.atan2(dx, dz);
+        } else {
+          this.petDogGroup.position.y = 0.02;
+          this.petDogGroup.scale.set(1, 1 + Math.sin(elapsed * 2.8) * 0.02, 1);
+          this.petDogGroup.rotation.z = Math.sin(elapsed * 1.4) * 0.03;
+          this.petDogGroup.rotation.x = 0;
+        }
+      }
+    }
+
+  }
+
+  private updateStaff(dt: number, elapsed: number, state: GameState, playerPos: THREE.Vector3) {
+    // Animate 3D Kang Ujang (Staf Penjaga Kos):
+    // 06:00-17:30 smooth waypoint patrol & sweep yard; 17:30-23:00 guard front gate; 23:00-06:00 off-duty (goes home).
+    // If an unauthorized night guest is present during duty hours (06:00-23:00), Kang Ujang walks over to expel them!
+    if (this.staffRig) {
+      const staffOnDuty = state.timeOfDay >= 6 && state.timeOfDay < 23;
+      this.staffRig.group.visible = staffOnDuty;
+      if (staffOnDuty) {
+        const sp = this.staffRig.group.position;
+        let tx = sp.x;
+        let tz = sp.z;
+        let guardFaceYaw: number | null = null;
+        let waiting = false;
+        const chasingGuest = Boolean(state.nightGuest.active && this.nightGuestRig);
+
+        if (chasingGuest && this.nightGuestRig) {
+          const np = this.nightGuestRig.group.position;
+          tx = np.x;
+          tz = np.z + 0.9;
+          this.staffWaitTimer = 0;
+        } else if (state.timeOfDay >= 17.5) {
+          // Evening gate guard shift (17:30 - 23:00)
+          tx = -2.3;
+          tz = 5.35;
+          guardFaceYaw = 0;
+          this.staffWaitTimer = 0;
+        } else {
+          // Daytime yard patrol & sweeping (06:00 - 17:30) using clean waypoints clear of the koi pond
+          const waypoints: [number, number][] = [
+            [-1.2, 4.4],
+            [3.3, 3.6],
+            [3.5, 0.9],
+            [0.6, 0.85],
+            [-1.4, 1.5],
+          ];
+          const [wx, wz] = waypoints[this.staffPatrolIdx % waypoints.length];
+          tx = wx;
+          tz = wz;
+          const distToWp = Math.hypot(tx - sp.x, tz - sp.z);
+          if (distToWp <= 0.22) {
+            waiting = true;
+            this.staffWaitTimer += dt;
+            if (this.staffWaitTimer >= 2.4) {
+              this.staffWaitTimer = 0;
+              this.staffPatrolIdx = (this.staffPatrolIdx + 1) % waypoints.length;
+              waiting = false;
+            }
+          }
+        }
+
+        const dx = tx - sp.x;
+        const dz = tz - sp.z;
+        const dStaff = Math.hypot(dx, dz);
+        const speed = chasingGuest ? 2.25 : 1.28;
+        const isMoving = !waiting && dStaff > 0.18;
+        if (isMoving) {
+          const { dirX, dirZ } = this.steerAroundActors(this.staffRig.group, sp, dx, dz, state, false);
+          const blend = Math.min(1, dt * 6.5);
+          this.staffDirX += (dirX - this.staffDirX) * blend;
+          this.staffDirZ += (dirZ - this.staffDirZ) * blend;
+          const dLen = Math.hypot(this.staffDirX, this.staffDirZ) || 1;
+          const nx = this.staffDirX / dLen;
+          const nz = this.staffDirZ / dLen;
+
+          const step = Math.min(dStaff, dt * speed);
+          sp.x += nx * step;
+          sp.z += nz * step;
+          sp.y = 0.02;
+          this.resolveNpcColliderPushout(sp, state, false);
+
+          const targetYaw = Math.atan2(nx, nz);
+          let diff = targetYaw - this.staffRig.group.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          this.staffRig.group.rotation.y += diff * Math.min(1, dt * 6);
+        } else if (guardFaceYaw !== null) {
+          let diff = guardFaceYaw - this.staffRig.group.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          this.staffRig.group.rotation.y += diff * Math.min(1, dt * 5);
+        }
+        this.staffRig.setWalking(isMoving);
+        this.staffRig.setUmbrella(state.weather === 'rain', 0x15803d);
+        const staffDist = Math.hypot(
+          this.staffRig.group.position.x - playerPos.x,
+          this.staffRig.group.position.z - playerPos.z
+        );
+        if (staffDist < 15) {
+          this.staffRig.update(dt);
+        } else if (staffDist < 24 && this.animFrameParity === 0) {
+          this.staffRig.update(dt * 2);
+        }
+      }
+    }
+    if (this.rivalSomadRig) {
+      this.rivalSomadRig.setUmbrella(state.weather === 'rain', 0x991b1b);
+      const rivalDist = Math.hypot(
+        this.rivalSomadRig.group.position.x - playerPos.x,
+        this.rivalSomadRig.group.position.z - playerPos.z
+      );
+      if (rivalDist < 15) {
+        this.rivalSomadRig.update(dt);
+      } else if (rivalDist < 24 && this.animFrameParity === 0) {
+        this.rivalSomadRig.update(dt * 2);
+      }
+    }
+
+    // Animate 3D Mbak Rini (Staf Penjaga Laundry): works 08:00-18:00, goes home when Laundry is closed!
+    if (this.laundryStaffRig) {
+      const laundryOpen = state.timeOfDay >= 8 && state.timeOfDay < 18;
+      this.laundryStaffRig.group.visible = laundryOpen;
+      if (laundryOpen) {
+        const pos = this.laundryStaffRig.group.position;
+        const dx = this.laundryStaffTargetX - pos.x;
+        const dz = this.laundryStaffTargetZ - pos.z;
+        const dist = Math.hypot(dx, dz);
+        const moving = dist > 0.08;
+        if (moving) {
+          const step = Math.min(dist, 2.35 * dt);
+          pos.x += (dx / dist) * step;
+          pos.z += (dz / dist) * step;
+          const moveYaw = Math.atan2(dx, dz);
+          let diff = moveYaw - this.laundryStaffRig.group.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          this.laundryStaffRig.group.rotation.y += diff * Math.min(1, dt * 10);
+        } else {
+          let diff = this.laundryStaffFaceYaw - this.laundryStaffRig.group.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          this.laundryStaffRig.group.rotation.y += diff * Math.min(1, dt * 8);
+        }
+        this.laundryStaffRig.setWalking(moving);
+        this.laundryStaffRig.setCarrying(this.laundryStaffCarry !== 'none');
+        if (this.laundryStaffBasketDirty) {
+          this.laundryStaffBasketDirty.visible = this.laundryStaffCarry === 'dirty';
+        }
+        if (this.laundryStaffBasketClean) {
+          this.laundryStaffBasketClean.visible = this.laundryStaffCarry === 'clean';
+        }
+        const laundryStaffDist = Math.hypot(pos.x - playerPos.x, pos.z - playerPos.z);
+        if (laundryStaffDist < 15) {
+          this.laundryStaffRig.update(dt);
+        } else if (laundryStaffDist < 24 && this.animFrameParity === 0) {
+          this.laundryStaffRig.update(dt * 2);
+        }
+      }
+    }
+
+  }
+
+  private updateProspectiveFlow(dt: number, state: GameState) {
+    // Animate arriving prospective tenant walking in from outer sidewalk -> gate -> waiting spot!
+    if (this.prospectiveRig) {
+      const pr = this.prospectiveRig;
+      if (this.prospectivePhase !== 'waiting') {
+        const pos = pr.group.position;
+        const tx = this.prospectivePhase === 'arriving_sidewalk' ? 0.35 : 1.45;
+        const tz = this.prospectivePhase === 'arriving_sidewalk' ? 6.92 : 3.85;
+        const dx = tx - pos.x;
+        const dz = tz - pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.28) {
+          if (this.prospectivePhase === 'arriving_sidewalk') {
+            this.prospectivePhase = 'arriving_gate';
+          } else {
+            this.prospectivePhase = 'waiting';
+            pos.set(1.45, 0.02, 3.85);
+            pr.group.rotation.y = Math.PI * 0.88;
+            pr.setWalking(false);
+            pr.playGesture?.('wave', 1.2);
+          }
+        } else {
+          const step = Math.min(dist, dt * 2.15);
+          const { dirX, dirZ } = this.steerAroundActors(pr.group, pos, dx, dz, state, false);
+          pos.x += dirX * step;
+          pos.z += dirZ * step;
+          pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
+          this.resolveNpcColliderPushout(pos, state, false);
+          pr.group.rotation.y = Math.atan2(dirX, dirZ);
+          pr.setWalking(true);
+        }
+      }
+      pr.update(dt);
+    }
+
+    // Animate newly accepted tenant walking into their new room!
+    if (this.movingInTenant) {
+      const mt = this.movingInTenant;
+      const wp = mt.waypoints[mt.wpIdx];
+      const pos = mt.rig.group.position;
+      const dx = wp.x - pos.x;
+      const dy = wp.y - pos.y;
+      const dz = wp.z - pos.z;
+      const dist = Math.hypot(dx, dy, dz);
+      // Open room door smoothly when approaching the room entrance
+      const targetRv = this.rooms[mt.roomIndex];
+      if (targetRv && mt.wpIdx >= mt.waypoints.length - 1) {
+        targetRv.door.targetAngle = -Math.PI * 0.52;
+      }
+      if (dist < 0.28) {
+        mt.wpIdx += 1;
+        if (mt.wpIdx >= mt.waypoints.length) {
+          this.scene.remove(mt.rig.group);
+          if (targetRv) {
+            targetRv.door.targetAngle = 0;
+            if (targetRv.tenantRig) targetRv.tenantRig.group.visible = true;
+          }
+          this.movingInTenant = null;
+        }
+      } else {
+        const step = Math.min(dist, dt * 2.25);
+        const horiz = Math.hypot(dx, dz);
+        if (horiz > 0.05) {
+          const { dirX, dirZ } = this.steerAroundActors(mt.rig.group, pos, dx, dz, state, false);
+          const horizStep = (horiz / dist) * step;
+          pos.x += dirX * horizStep;
+          pos.z += dirZ * horizStep;
+          this.resolveNpcColliderPushout(pos, state, false);
+          pos.y += (dy / dist) * step;
+          mt.rig.group.rotation.y = Math.atan2(dirX, dirZ);
+        } else {
+          pos.y += (dy / dist) * step;
+        }
+        mt.rig.setWalking(true);
+        mt.rig.update(dt);
+      }
+    }
+
+    // Animate rejected prospective tenant walking back out through the gate and down the sidewalk!
+    if (this.departingProspective) {
+      const dp = this.departingProspective;
+      const pos = dp.rig.group.position;
+      const tx = dp.stage === 0 ? 0.35 : dp.exitX;
+      const tz = 6.92;
+      const dx = tx - pos.x;
+      const dz = tz - pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.35) {
+        if (dp.stage === 0) {
+          dp.stage = 1;
+        } else {
+          this.scene.remove(dp.rig.group);
+          this.departingProspective = null;
+        }
+      } else {
+        const step = Math.min(dist, dt * 2.1);
+        const { dirX, dirZ } = this.steerAroundActors(dp.rig.group, pos, dx, dz, state, false);
+        pos.x += dirX * step;
+        pos.z += dirZ * step;
+        pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
+        dp.rig.group.rotation.y = Math.atan2(dirX, dirZ);
+        dp.rig.setWalking(true);
+        dp.rig.update(dt);
+      }
+    }
+
+    this.nightGuestRig?.update(dt);
+
   }
 
 }
