@@ -1,0 +1,136 @@
+import * as THREE from 'three';
+import { createGltfLoader } from './gltfLoader';
+import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
+import { removeAndDispose } from './disposeObject';
+import { makeBadgeSprite, tagInteractable } from './kosUtils';
+
+export interface WarungTendaCollider {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  floor?: 1 | 2;
+}
+
+export interface WarungTendaSyncHost {
+  readonly scene: THREE.Scene;
+  readonly warungTendaGroup: THREE.Group;
+  readonly colliders: WarungTendaCollider[];
+  readonly interactables: THREE.Object3D[];
+  readonly isAndroidGpu: boolean;
+  warungTendaBuilt: 'none' | 'open' | 'sign';
+  buDewiRig: AnimatedFbxCharacter | null;
+  removeInteractable(obj: THREE.Object3D): void;
+  logAssetError(context: string, err: unknown): void;
+}
+
+export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
+  if (host.warungTendaBuilt === 'open') return;
+  host.warungTendaBuilt = 'open';
+
+  if (!host.warungTendaGroup.parent) {
+    host.warungTendaGroup.position.set(4.7, 0.0, 19.5);
+    host.warungTendaGroup.rotation.y = Math.PI;
+    host.scene.add(host.warungTendaGroup);
+    host.colliders.push({ minX: 2.85, maxX: 6.55, minZ: 18.25, maxZ: 20.8, floor: 1 });
+  }
+  host.removeInteractable(host.warungTendaGroup);
+  while (host.warungTendaGroup.children.length > 0) {
+    removeAndDispose(host.warungTendaGroup, host.warungTendaGroup.children[0]);
+  }
+
+  const g = host.warungTendaGroup;
+
+  const gltfLoader = createGltfLoader();
+  gltfLoader.load(
+    './models/smooth/warung-pecel-lele.glb',
+    (gltf) => {
+      const model = gltf.scene;
+      const box = new THREE.Box3().setFromObject(model);
+      const sz = new THREE.Vector3();
+      const ctr = new THREE.Vector3();
+      box.getSize(sz);
+      box.getCenter(ctr);
+      const sc = sz.y > 0.01 ? 2.85 / sz.y : 1;
+      model.scale.setScalar(sc);
+      model.rotation.y = Math.PI;
+      model.position.set(ctr.x * sc, -box.min.y * sc, ctr.z * sc);
+      model.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.castShadow = !host.isAndroidGpu;
+          obj.receiveShadow = true;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const mat of mats) {
+            const std = mat as THREE.MeshStandardMaterial;
+            if (std && std.map) {
+              std.map.wrapS = THREE.RepeatWrapping;
+              std.map.repeat.x = -1;
+              std.map.offset.x = 1;
+              std.map.needsUpdate = true;
+            }
+          }
+        }
+      });
+      g.add(model);
+    },
+    undefined,
+    (err) => host.logAssetError('Gagal memuat warung-pecel-lele.glb:', err)
+  );
+
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.09, 10, 8),
+    new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.8 })
+  );
+  bulb.position.set(0, 2.38, 0.25);
+  g.add(bulb);
+
+  const embers = new THREE.Mesh(
+    new THREE.BoxGeometry(0.55, 0.06, 0.25),
+    new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.5, roughness: 0.5 })
+  );
+  embers.position.set(0.95, 0.92, 0.35);
+  embers.name = 'warung_embers';
+  g.add(embers);
+
+  const buDewi = new THREE.Group();
+  buDewi.name = 'bu_dewi_npc';
+  buDewi.position.set(0.1, 0, -0.35);
+  const buBadge = makeBadgeSprite('BU DEWI', '#ea580c');
+  buBadge.scale.set(0.62, 0.62, 1);
+  buBadge.position.set(0, 2.05, 0);
+  buDewi.add(buBadge);
+  g.add(buDewi);
+
+  quaterniusChars
+    .createAsync({
+      gender: 'female',
+      outfitStyle: 'batik',
+      accessory: 'none',
+      skinColor: 0xdba882,
+      hairColor: 0x1c1917,
+      shirtColor: 0x0f766e,
+      pantsColor: 0x1e293b,
+      customGlbUrl: './models/smooth/bu-dewi.glb',
+      customGlbHeight: 1.62,
+    })
+    .then((rig) => {
+      rig.setWalking(false);
+      host.buDewiRig = rig;
+      buDewi.add(rig.group);
+    })
+    .catch((err) => host.logAssetError('Gagal memuat bu-dewi.glb:', err));
+
+  const closedBadge = makeBadgeSprite('WARUNG TUTUP (17:00-03:00)', '#b91c1c');
+  closedBadge.name = 'warung_closed_badge';
+  closedBadge.scale.set(1.45, 0.42, 1);
+  closedBadge.position.set(0.15, 1.55, 0.42);
+  closedBadge.visible = false;
+  g.add(closedBadge);
+
+  tagInteractable(g, {
+    id: 'warung_tenda',
+    kind: 'warung_tenda',
+    label: 'Warung Pecel Bu Dewi (Buka 17:00–03:00)',
+  });
+  host.interactables.push(g);
+}

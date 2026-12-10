@@ -82,6 +82,13 @@ import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from './prospec
 import { buildRoomVipExtrasGroup } from './roomVipExtrasBuilder';
 import { buildLaundryBasketMesh } from './laundryBasketMesh';
 import { syncPlayerCarryPropsVisuals } from './playerCarryVisuals';
+import { stepFountainAnimation, stepPetsAnimation, type FountainAnimHost, type PetsAnimHost } from './yardAmbientAnimations';
+import { stepCameraOcclusionFade, type CameraOcclusionHost } from './cameraOcclusionSystem';
+import { syncStaffActorsVisual } from './staffActorSync';
+import { syncLaundryCustomersVisuals } from './laundryCustomerSync';
+import { syncWarungTendaVisuals } from './warungTendaSync';
+import { syncVisitorsAndTrashVisuals } from './visitorsAndTrashSync';
+import { buildYardPropsAndEarlyPolish } from './yardPropsBuilder';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -1976,207 +1983,31 @@ export class KosWorld {
   }
 
   private buildYardAndProps() {
-    if (!this.exteriorFenceMat) {
-      this.exteriorFenceMat = this.mat(0xf0dfd0, 0.84);
-    }
-    const wallFenceMat = this.exteriorFenceMat;
-    const brickMat = this.mat(0xb85226, 0.8);
-
-    // Warm cream concrete perimeter walls (right wall opens automatically when Blok B is bought!)
-    this.addBox(0.3, 1.25, 13.8, -8.0, 0.62, -0.8, wallFenceMat);
-    this.colliders.push({ minX: -8.3, maxX: -7.7, minZ: -8.0, maxZ: 6.2 });
-    this.rightFenceMesh = this.addBox(0.3, 1.25, 13.8, 8.0, 0.62, -0.8, wallFenceMat);
-    this.colliders.push({ minX: 7.7, maxX: 8.3, minZ: -8.0, maxZ: 6.2, requireNoBlockB: true });
-    this.addBox(6.4, 1.15, 0.3, -4.8, 0.58, 5.9, wallFenceMat);
-    this.colliders.push({ minX: -8.2, maxX: -1.6, minZ: 5.65, maxZ: 6.15 });
-    this.addBox(6.4, 1.15, 0.3, 4.8, 0.58, 5.9, wallFenceMat);
-    this.colliders.push({ minX: 1.6, maxX: 8.2, minZ: 5.65, maxZ: 6.15 });
-
-    // Gate pillars
-    this.addBox(0.48, 2.35, 0.48, -1.65, 1.18, 5.9, brickMat);
-    this.addBox(0.48, 2.35, 0.48, 1.65, 1.18, 5.9, brickMat);
-
-    // Signboard (dynamically updates when player renames the kos!)
-    const signTex = this.makeGateSignTexture(this.currentKosName);
-    const signBoard = new THREE.Mesh(
-      new THREE.BoxGeometry(3.6, 0.92, 0.14),
-      [
-        this.mat(0x991b1b),
-        this.mat(0x991b1b),
-        this.mat(0x991b1b),
-        this.mat(0x991b1b),
-        new THREE.MeshBasicMaterial({ map: signTex }),
-        new THREE.MeshBasicMaterial({ map: signTex }),
-      ]
-    );
-    signBoard.position.set(0, 2.68, 5.9);
-    signBoard.castShadow = true;
-    this.gateSignMesh = signBoard;
-    this.scene.add(signBoard);
-
-    // Classic wrought-iron & slatted teak park bench facing the koi pond & building!
-    const bench = new THREE.Group();
-    bench.position.set(-4.3, 0, 4.15);
-    bench.rotation.y = Math.PI;
-    const bWood = this.mat(0xffffff, 0.62, makeWoodTexture('#9a5b2c', '#6e3d19'));
-    const bIron = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.34, metalness: 0.8 });
-    const bBrass = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.28, metalness: 0.85 });
-
-    // 4 individual teak seat slats with realistic spacing
-    for (const sz of [-0.18, -0.06, 0.06, 0.18]) {
-      this.addBox(1.86, 0.045, 0.095, 0, 0.45, sz, bWood, bench);
-    }
-    // 3 slightly reclined teak backrest slats
-    for (let bi = 0; bi < 3; bi++) {
-      const slat = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.095, 0.04), bWood);
-      slat.position.set(0, 0.62 + bi * 0.125, -0.24 - bi * 0.025);
-      slat.rotation.x = -0.18;
-      slat.castShadow = true;
-      slat.receiveShadow = true;
-      bench.add(slat);
-    }
-    // 2 sculpted cast-iron leg frames + curved armrests + center support strap + brass bolts
-    for (const lx of [-0.76, 0.76]) {
-      // Front & rear legs
-      this.addBox(0.055, 0.44, 0.055, lx, 0.22, 0.2, bIron, bench);
-      this.addBox(0.055, 0.44, 0.055, lx, 0.22, -0.2, bIron, bench);
-      // Lower horizontal & diagonal brace
-      this.addBox(0.045, 0.04, 0.44, lx, 0.16, 0, bIron, bench, false, false);
-      this.addBox(0.05, 0.045, 0.48, lx, 0.42, 0, bIron, bench, false, false);
-      // Angled backrest upright iron bar
-      const backBar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.54, 0.045), bIron);
-      backBar.position.set(lx, 0.7, -0.25);
-      backBar.rotation.x = -0.18;
-      backBar.castShadow = true;
-      bench.add(backBar);
-      // Raised cast-iron armrest + vertical front support
-      this.addBox(0.05, 0.2, 0.045, lx, 0.53, 0.18, bIron, bench, false, false);
-      this.addBox(0.06, 0.04, 0.44, lx, 0.63, -0.02, bIron, bench);
-      // Brass carriage bolt heads on seat
-      this.addBox(0.024, 0.012, 0.024, lx, 0.476, 0.18, bBrass, bench, false, false);
-      this.addBox(0.024, 0.012, 0.024, lx, 0.476, -0.18, bBrass, bench, false, false);
-    }
-    // Center iron reinforcement strap under seat
-    this.addBox(0.04, 0.035, 0.44, 0, 0.415, 0, bIron, bench, false, false);
-    this.addBox(1.52, 0.035, 0.035, 0, 0.22, -0.18, bIron, bench, false, false);
-    tagInteractable(bench, {
-      id: 'garden_bench',
-      kind: 'garden_bench',
-      label: 'Duduk Santai di Kursi Taman',
+    const self = this;
+    buildYardPropsAndEarlyPolish({
+      scene: this.scene,
+      colliders: this.colliders,
+      interactables: this.interactables,
+      customPlantsGroup: this.customPlantsGroup,
+      questMarker: this.questMarker,
+      kumuhDecalGroup: this.kumuhDecalGroup,
+      currentKosName: this.currentKosName,
+      get exteriorFenceMat() { return self.exteriorFenceMat; },
+      set exteriorFenceMat(v) { self.exteriorFenceMat = v; },
+      get rightFenceMesh() { return self.rightFenceMesh; },
+      set rightFenceMesh(v) { self.rightFenceMesh = v; },
+      get gateSignMesh() { return self.gateSignMesh; },
+      set gateSignMesh(v) { self.gateSignMesh = v; },
+      get oldGardenBench() { return self.oldGardenBench; },
+      set oldGardenBench(v) { self.oldGardenBench = v; },
+      get gateBannerMesh() { return self.gateBannerMesh; },
+      set gateBannerMesh(v) { self.gateBannerMesh = v; },
+      get gateBannerPlaceholder() { return self.gateBannerPlaceholder; },
+      set gateBannerPlaceholder(v) { self.gateBannerPlaceholder = v; },
+      mat: (c, r, m) => this.mat(c, r, m),
+      addBox: (w, h, d, x, y, z, mat, parent, cs, rs) => this.addBox(w, h, d, x, y, z, mat, parent, cs, rs),
+      makeGateSignTexture: (name) => this.makeGateSignTexture(name),
     });
-    this.oldGardenBench = bench;
-    this.scene.add(bench);
-    this.interactables.push(bench);
-    this.colliders.push({ minX: -5.25, maxX: -3.35, minZ: 3.8, maxZ: 4.5, requireNoKolamMewah: true });
-
-    // Ornamental plants are now purchased & placed freely by the player from Toko Online (customPlantsGroup)
-    this.scene.add(this.customPlantsGroup);
-    this.buildEarlyGamePolish();
-  }
-
-  private buildEarlyGamePolish() {
-    // 1) Bobbing 3D Quest Waypoint Arrow (super lightweight 2-mesh golden arrow)
-    const arrowMat = new THREE.MeshStandardMaterial({
-      color: 0xfacc15,
-      emissive: 0xea580c,
-      emissiveIntensity: 0.55,
-      roughness: 0.3,
-    });
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.34, 6), arrowMat);
-    cone.rotation.x = Math.PI;
-    cone.position.y = -0.1;
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.24, 6), arrowMat);
-    stem.position.y = 0.14;
-    this.questMarker.add(cone, stem);
-    this.questMarker.visible = false;
-    this.scene.add(this.questMarker);
-
-    // 2) Interactive "Pasang Spanduk TERIMA KOS" on front-left fence (clear of gate & doors/windows)
-    const bannerCanvas = document.createElement('canvas');
-    bannerCanvas.width = 512;
-    bannerCanvas.height = 192;
-    const bctx = bannerCanvas.getContext('2d')!;
-    bctx.fillStyle = '#dc2626';
-    bctx.fillRect(0, 0, 512, 192);
-    bctx.strokeStyle = '#facc15';
-    bctx.lineWidth = 10;
-    bctx.strokeRect(8, 8, 496, 176);
-    bctx.fillStyle = '#fef08a';
-    bctx.font = 'bold 54px system-ui, sans-serif';
-    bctx.textAlign = 'center';
-    bctx.fillText('TERIMA KOS', 256, 86);
-    bctx.fillStyle = '#ffffff';
-    bctx.font = 'bold 26px system-ui, sans-serif';
-    bctx.fillText('KAMAR BERSIH • WIFI • STRATEGIS', 256, 140);
-    const bannerTex = new THREE.CanvasTexture(bannerCanvas);
-    bannerTex.colorSpace = THREE.SRGBColorSpace;
-
-    const bannerMount = new THREE.Group();
-    // Mounted cleanly above the front fence & luxury cap (fence top is y=1.32, z=5.9) so it is NEVER occluded by walls!
-    bannerMount.position.set(-3.6, 1.74, 5.92);
-    const poleMat = this.mat(0x334155, 0.45);
-    const poleL = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.72, 8), poleMat);
-    poleL.position.set(-0.92, -0.36, 0);
-    const poleR = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.72, 8), poleMat);
-    poleR.position.set(0.92, -0.36, 0);
-    const installedGroup = new THREE.Group();
-    const installedMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.15, 0.8),
-      new THREE.MeshStandardMaterial({ map: bannerTex, roughness: 0.55, side: THREE.DoubleSide })
-    );
-    installedGroup.add(installedMesh, poleL, poleR);
-    installedGroup.visible = false;
-    this.gateBannerMesh = installedGroup;
-    bannerMount.add(installedGroup);
-
-    const placeholderMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(1.75, 0.62, 0.06),
-      new THREE.MeshStandardMaterial({
-        color: 0xfde047,
-        emissive: 0xd97706,
-        emissiveIntensity: 0.35,
-        transparent: true,
-        opacity: 0.42,
-      })
-    );
-    this.gateBannerPlaceholder = placeholderMesh;
-    bannerMount.add(placeholderMesh);
-
-    const hitBox = new THREE.Mesh(
-      new THREE.BoxGeometry(2.2, 1.0, 0.55),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    bannerMount.add(hitBox);
-    tagInteractable(bannerMount, {
-      id: 'banner_kos',
-      kind: 'banner_kos',
-      label: 'Pasang Spanduk "TERIMA KOS"',
-    });
-    this.interactables.push(hitBox);
-    this.scene.add(bannerMount);
-
-    // 3) Subtle "Kos Kumuh Awal" moss/peeling patches strictly on solid dividing wall pillars (ZERO door/window overlap!)
-    const mossMat = new THREE.MeshStandardMaterial({
-      color: 0x4d5d42,
-      roughness: 0.95,
-      transparent: true,
-      opacity: 0.48,
-    });
-    const stainMat = new THREE.MeshStandardMaterial({
-      color: 0x78716c,
-      roughness: 0.98,
-      transparent: true,
-      opacity: 0.42,
-    });
-    for (const px of [-7.28, -2.5, 2.5, 7.28]) {
-      const moss = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.52), mossMat);
-      moss.position.set(px, 0.42, -3.41);
-      this.kumuhDecalGroup.add(moss);
-      const stain = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.44), stainMat);
-      stain.position.set(px, 2.55, -3.41);
-      this.kumuhDecalGroup.add(stain);
-    }
-    this.scene.add(this.kumuhDecalGroup);
   }
 
   private buildClouds() {
@@ -2427,156 +2258,33 @@ export class KosWorld {
   }
 
   private syncStaffActors(state: GameState) {
-    // Sync 3D Kang Ujang (Staf Penjaga & Kebersihan Kos)
-    if (state.staffHired && !this.staffRig && !this.staffSpawning) {
-      this.staffSpawning = true;
-      quaterniusChars
-        .createAsync({
-          gender: 'male',
-          outfitStyle: 'polo',
-          accessory: 'cap',
-          skinColor: 0xd69e72,
-          hairColor: 0x1c1917,
-          shirtColor: 0x15803d,
-          pantsColor: 0x1e293b,
-          bodyBuild: 58,
-          heightRatio: 50,
-          customGlbUrl: './models/smooth/montir-staff.glb',
-          customGlbHeight: 1.7,
-        })
-        .then((rig) => {
-          this.staffSpawning = false;
-          if (!state.staffHired) return;
-          rig.group.position.set(-3.2, 0.02, 2.1);
-          rig.setWalking(true);
-          const badge = makeBadgeSprite('STAF', '#16a34a');
-          badge.position.set(0, 2.34, 0);
-          rig.group.add(badge);
-          tagInteractable(rig.group, {
-            id: 'staff_kang_ujang',
-            kind: 'staff_npc',
-            label: 'Ngobrol dengan Kang Ujang (Penjaga Kos)',
-          });
-          this.interactables.push(rig.group);
-          this.scene.add(rig.group);
-          this.staffRig = rig;
-        })
-        .catch(() => {
-          this.staffSpawning = false;
-        });
-    } else if (!state.staffHired && this.staffRig) {
-      this.removeInteractable(this.staffRig.group);
-      this.scene.remove(this.staffRig.group);
-      this.staffRig = null;
-    }
-
-    // Sync 3D Rival Juragan Somad (Kos Melati) visiting outside the gate on 3 key story beats!
-    const claimedCnt = state.story?.claimedChapters?.length ?? 0;
-    const somadStage = state.story?.rivalSomadStage ?? 0;
-    const somadShouldVisit =
-      (somadStage === 0 && claimedCnt >= 2) ||
-      (somadStage === 1 && (claimedCnt >= 5 || Boolean(state.upgrades.lahan_baru))) ||
-      (somadStage === 2 && claimedCnt >= 6 && state.rating >= 4.25);
-    if (somadShouldVisit && !this.rivalSomadRig && !this.rivalSomadSpawning) {
-      this.rivalSomadSpawning = true;
-      quaterniusChars
-        .createAsync({
-          gender: 'male',
-          outfitStyle: 'batik',
-          accessory: 'glasses',
-          skinColor: 0xd69e72,
-          hairColor: 0x1c1917,
-          shirtColor: 0x7f1d1d,
-          pantsColor: 0x0f172a,
-          bodyBuild: 60,
-          heightRatio: 54,
-          customGlbUrl: './models/smooth/karyawan.glb',
-          customGlbHeight: 1.74,
-        })
-        .then((rig) => {
-          this.rivalSomadSpawning = false;
-          rig.group.position.set(-1.15, 0.02, 6.45);
-          rig.group.rotation.y = Math.PI;
-          rig.setWalking(false);
-          const badge = makeBadgeSprite('RIVAL!', '#dc2626');
-          badge.position.set(0, 2.38, 0);
-          rig.group.add(badge);
-          tagInteractable(rig.group, {
-            id: 'rival_somad',
-            kind: 'rival_somad',
-            label: 'Temui Juragan Somad (Rival Kos Melati)',
-          });
-          this.interactables.push(rig.group);
-          this.scene.add(rig.group);
-          this.rivalSomadRig = rig;
-          this.onRivalArrived?.(somadStage);
-        })
-        .catch(() => {
-          this.rivalSomadSpawning = false;
-        });
-    } else if (!somadShouldVisit && this.rivalSomadRig) {
-      this.removeInteractable(this.rivalSomadRig.group);
-      this.scene.remove(this.rivalSomadRig.group);
-      this.rivalSomadRig = null;
-    }
-
-    // Sync 3D Mbak Rini (Staf Penjaga Laundry) behind the Laundry counter in Blok B
-    const showLaundryStaff = Boolean(state.laundryStaffHired && state.sideBusiness === 'laundry');
-    if (showLaundryStaff && !this.laundryStaffRig && !this.laundryStaffSpawning) {
-      this.laundryStaffSpawning = true;
-      quaterniusChars
-        .createAsync({
-          gender: 'female',
-          outfitStyle: 'polo',
-          accessory: 'none',
-          skinColor: 0xe6b89c,
-          hairColor: 0x1c1917,
-          shirtColor: 0x0284c7,
-          pantsColor: 0x1e293b,
-          bodyBuild: 46,
-          heightRatio: 48,
-          customGlbUrl: './models/smooth/laundry-staff.glb',
-          customGlbHeight: 1.62,
-        })
-        .then((rig) => {
-          this.laundryStaffSpawning = false;
-          if (!state.laundryStaffHired || state.sideBusiness !== 'laundry') return;
-          rig.group.position.set(18.65, 0.02, 2.55);
-          rig.group.rotation.y = -Math.PI / 2;
-          rig.setWalking(false);
-          // Attach carried dirty & clean 3D laundry baskets in Mbak Rini's hands!
-          const bDirty = this.createLaundryBasketMesh(false, 4);
-          bDirty.position.set(0, 0.92, 0.36);
-          bDirty.visible = false;
-          rig.group.add(bDirty);
-          this.laundryStaffBasketDirty = bDirty;
-          const bClean = this.createLaundryBasketMesh(true, 4);
-          bClean.position.set(0, 0.92, 0.36);
-          bClean.visible = false;
-          rig.group.add(bClean);
-          this.laundryStaffBasketClean = bClean;
-          const badge = makeBadgeSprite('STAF LAUNDRY', '#0284c7');
-          badge.position.set(0, 2.34, 0);
-          rig.group.add(badge);
-          tagInteractable(rig.group, {
-            id: 'staff_laundry_rini',
-            kind: 'staff_npc',
-            label: 'Sapa Mbak Rini (Staf Penjaga Laundry)',
-          });
-          this.interactables.push(rig.group);
-          this.scene.add(rig.group);
-          this.laundryStaffRig = rig;
-        })
-        .catch(() => {
-          this.laundryStaffSpawning = false;
-        });
-    } else if (!showLaundryStaff && this.laundryStaffRig) {
-      this.removeInteractable(this.laundryStaffRig.group);
-      this.scene.remove(this.laundryStaffRig.group);
-      this.laundryStaffRig = null;
-      this.laundryStaffBasketDirty = null;
-      this.laundryStaffBasketClean = null;
-    }
+    const self = this;
+    syncStaffActorsVisual(
+      {
+        scene: this.scene,
+        interactables: this.interactables,
+        get staffRig() { return self.staffRig; },
+        set staffRig(v) { self.staffRig = v; },
+        get staffSpawning() { return self.staffSpawning; },
+        set staffSpawning(v) { self.staffSpawning = v; },
+        get rivalSomadRig() { return self.rivalSomadRig; },
+        set rivalSomadRig(v) { self.rivalSomadRig = v; },
+        get rivalSomadSpawning() { return self.rivalSomadSpawning; },
+        set rivalSomadSpawning(v) { self.rivalSomadSpawning = v; },
+        get laundryStaffRig() { return self.laundryStaffRig; },
+        set laundryStaffRig(v) { self.laundryStaffRig = v; },
+        get laundryStaffSpawning() { return self.laundryStaffSpawning; },
+        set laundryStaffSpawning(v) { self.laundryStaffSpawning = v; },
+        get laundryStaffBasketDirty() { return self.laundryStaffBasketDirty; },
+        set laundryStaffBasketDirty(v) { self.laundryStaffBasketDirty = v; },
+        get laundryStaffBasketClean() { return self.laundryStaffBasketClean; },
+        set laundryStaffBasketClean(v) { self.laundryStaffBasketClean = v; },
+        get onRivalArrived() { return self.onRivalArrived; },
+        removeInteractable: (obj) => this.removeInteractable(obj),
+        createLaundryBasketMesh: (clean, cnt) => this.createLaundryBasketMesh(clean, cnt),
+      },
+      state
+    );
   }
 
   private syncRooms(state: GameState) {
@@ -3047,204 +2755,44 @@ export class KosWorld {
   }
 
   private syncVisitorsAndTrash(state: GameState) {
-    // Clean up any leftover tenant rigs from higher rooms (e.g. Lantai 2 / Blok B) when resetting to a New Game!
-    for (let idx = state.rooms.length; idx < this.rooms.length; idx++) {
-      const rv = this.rooms[idx];
-      if (!rv) continue;
-      if (rv.tenantRig) {
-        this.removeInteractable(rv.tenantRig.group);
-        rv.tenantRig.group.parent?.remove(rv.tenantRig.group);
-        rv.tenantRig = null;
-        rv.tenantBadge = null;
-        rv.tenantRoam = undefined;
-      }
-      this.tenantIds[idx] = null;
-      rv.leakPuddle.visible = false;
-      rv.brokenAlertSprite.visible = false;
-      rv.darknessBox.visible = false;
-    }
-
-    if (state.wifiBroken) {
-      this.wifiLedMat.color.setHex(0xef4444);
-      this.wifiLedMat.emissive.setHex(0xef4444);
-      this.wifiAlertSprite.visible = true;
-    } else {
-      this.wifiLedMat.color.setHex(0x22c55e);
-      this.wifiLedMat.emissive.setHex(0x22c55e);
-      this.wifiAlertSprite.visible = false;
-    }
-
-    const activeIds = new Set<string>();
-    for (const spot of state.trashSpots) {
-      if (!spot.active) continue;
-      activeIds.add(spot.id);
-      if (!this.trashMeshes.has(spot.id)) {
-        const tg = new THREE.Group();
-        const trashRoom = spot.roomIndex !== null ? state.rooms[spot.roomIndex] : null;
-        const trashY =
-          trashRoom?.floor === 2
-            ? FLOOR2_Y
-            : trashRoom?.block === 'B' || (spot.z < -1.0 && spot.x > 9.8)
-              ? 0.215
-              : spot.roomIndex !== null || (spot.z < -1.0 && spot.x >= -6.6 && spot.x <= 6.6)
-                ? 0.145
-                : 0.04;
-        tg.position.set(spot.x, trashY, spot.z);
-        const bag = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), this.mat(0x475569));
-        bag.scale.set(1, 0.85, 1);
-        bag.position.set(0, 0.18, 0);
-        bag.castShadow = true;
-        tg.add(bag);
-        const paper = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), this.mat(0xfef3c7));
-        paper.position.set(0.22, 0.09, 0.12);
-        tg.add(paper);
-        const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.22, 10), this.mat(0x38bdf8, 0.3));
-        bottle.position.set(-0.18, 0.11, 0.15);
-        bottle.rotation.z = 0.4;
-        tg.add(bottle);
-
-        tagInteractable(tg, {
-          id: `trash_${spot.id}`,
-          kind: 'trash',
-          trashId: spot.id,
-          label: 'Bersihkan Sampah (+Rp 15.000 & +Rating)',
-        });
-        this.scene.add(tg);
-        this.interactables.push(tg);
-        this.trashMeshes.set(spot.id, tg);
-      }
-    }
-    for (const [id, group] of this.trashMeshes.entries()) {
-      if (!activeIds.has(id)) {
-        this.removeInteractable(group);
-        this.scene.remove(group);
-        this.trashMeshes.delete(id);
-      }
-    }
-
-    const pId = state.prospectiveTenant ? state.prospectiveTenant.id : null;
-    if (this.prospectiveId !== pId) {
-      if (this.prospectiveRig) {
-        // Rejected / left without moving in -> walk cleanly back out the gate and down the sidewalk!
-        this.removeInteractable(this.prospectiveRig.group);
-        if (this.prospectiveBadge) this.prospectiveBadge.visible = false;
-        this.prospectiveRig.playGesture?.('shake', 0.85);
-        if (this.departingProspective) {
-          this.scene.remove(this.departingProspective.rig.group);
-        }
-        this.departingProspective = {
-          rig: this.prospectiveRig,
-          stage: 0,
-          exitX: this.prospectiveEntryDir * 22.0,
-        };
-        this.prospectiveRig = null;
-        this.prospectiveBadge = null;
-      }
-      this.prospectiveId = pId;
-      if (state.prospectiveTenant) {
-        const pt = state.prospectiveTenant;
-        const female = this.isFemaleName(pt.name, pt.hasHijab);
-        const outfitStyle =
-          pt.archetype === 'karyawan' || pt.archetype === 'wfh'
-            ? 'batik'
-            : pt.archetype === 'gamer' || pt.archetype === 'desainer'
-            ? 'hoodie'
-            : pt.archetype === 'kreator'
-            ? 'shirt'
-            : 'polo';
-        const bodyBuild = 20 + ((pt.name.length * 17) % 68);
-        const heightRatio = 30 + ((pt.name.charCodeAt(0) * 13) % 55);
-        const entryDir: -1 | 1 = Math.random() < 0.5 ? -1 : 1;
-        const usedRoomGlbs = new Set<string>();
-        state.rooms.forEach((rm, rIdx) => {
-          if (rm.tenant) usedRoomGlbs.add(pickUniqueTenantGlbForRoom(state.rooms, rIdx).url);
-        });
-        const customGlb = pickDynamicTenantGlb(pt.name, female, pt.archetype, usedRoomGlbs);
-        quaterniusChars
-          .createAsync({
-            gender: female ? 'female' : 'male',
-            outfitStyle,
-            bodyBuild,
-            heightRatio,
-            accessory: pt.hasCap ? 'cap' : pt.archetype === 'karyawan' || pt.archetype === 'wfh' ? 'glasses' : 'none',
-            skinColor: pt.skinColor,
-            hairColor: pt.hairColor,
-            shirtColor: pt.shirtColor,
-            pantsColor: pt.pantsColor,
-            customGlbUrl: customGlb.url,
-            customGlbHeight: customGlb.height,
-          })
-          .then((rig) => {
-            if (this.prospectiveId !== pId) return;
-            // Start on the outer sidewalk and walk naturally into the front yard!
-            rig.group.position.set(entryDir * 17.5, 0.13, 6.92);
-            rig.group.rotation.y = entryDir < 0 ? Math.PI / 2 : -Math.PI / 2;
-            rig.setWalking(true);
-            const badge = makeBadgeSprite('?', '#f59e0b');
-            badge.position.set(0, 2.15, 0);
-            rig.group.add(badge);
-            tagInteractable(rig.group, {
-              id: 'prospective_tenant',
-              kind: 'prospective',
-              label: `Wawancara Calon Anak Kos: ${pt.name}`,
-            });
-            this.scene.add(rig.group);
-            this.interactables.push(rig.group);
-            this.prospectiveRig = rig;
-            this.prospectiveBadge = badge;
-            this.prospectiveEntryDir = entryDir;
-            this.prospectivePhase = 'arriving_sidewalk';
-          })
-          .catch((err) => logAssetError('Gagal memuat calon anak kos:', err));
-      }
-    }
-
-    if (state.nightGuest.active && !this.nightGuestRig && !this.nightGuestSpawning) {
-      this.nightGuestSpawning = true;
-      const ngReqId = ++this.nightGuestReqId;
-      const rx = this.rooms[state.nightGuest.roomIndex]?.centerX ?? 0;
-      const guestName = state.nightGuest.name;
-      quaterniusChars
-        .createAsync({
-          gender: 'male',
-          outfitStyle: 'hoodie',
-          bodyBuild: 68,
-          heightRatio: 58,
-          accessory: 'cap',
-          skinColor: 0xe0ac69,
-          hairColor: 0x1c1917,
-          shirtColor: 0x27272a,
-          pantsColor: 0x3f3f46,
-          customGlbUrl: './models/smooth/gamer.glb',
-          customGlbHeight: 1.68,
-        })
-        .then((ng) => {
-          this.nightGuestSpawning = false;
-          if (ngReqId !== this.nightGuestReqId || !state.nightGuest.active) return;
-          ng.group.position.set(rx + 0.8, 0.14, -2.2);
-          const badge = makeBadgeSprite('!', '#ea580c');
-          badge.position.set(0, 2.15, 0);
-          ng.group.add(badge);
-          tagInteractable(ng.group, {
-            id: 'night_guest',
-            kind: 'night_guest',
-            label: `Tegur & Usir Tamu Jam Malam (${guestName})`,
-          });
-          ng.setUmbrella(this.isRaining, 0x334155);
-          this.scene.add(ng.group);
-          this.interactables.push(ng.group);
-          this.nightGuestRig = ng;
-        })
-        .catch(() => {
-          this.nightGuestSpawning = false;
-        });
-    } else if (!state.nightGuest.active && this.nightGuestRig) {
-      // Scolded night guest walks out through the front gate and down the sidewalk instead of vanishing!
-      this.removeInteractable(this.nightGuestRig.group);
-      this.nightGuestRig.setWalking(true);
-      this.departingNightGuest = { rig: this.nightGuestRig, stage: 0 };
-      this.nightGuestRig = null;
-    }
+    const self = this;
+    syncVisitorsAndTrashVisuals(
+      {
+        scene: this.scene,
+        rooms: this.rooms,
+        tenantIds: this.tenantIds,
+        wifiLedMat: this.wifiLedMat,
+        wifiAlertSprite: this.wifiAlertSprite,
+        trashMeshes: this.trashMeshes,
+        interactables: this.interactables,
+        get isRaining() { return self.isRaining; },
+        get prospectiveId() { return self.prospectiveId; },
+        set prospectiveId(v) { self.prospectiveId = v; },
+        get prospectiveRig() { return self.prospectiveRig; },
+        set prospectiveRig(v) { self.prospectiveRig = v; },
+        get prospectiveBadge() { return self.prospectiveBadge; },
+        set prospectiveBadge(v) { self.prospectiveBadge = v; },
+        get prospectiveEntryDir() { return self.prospectiveEntryDir; },
+        set prospectiveEntryDir(v) { self.prospectiveEntryDir = v; },
+        get prospectivePhase() { return self.prospectivePhase; },
+        set prospectivePhase(v) { self.prospectivePhase = v; },
+        get departingProspective() { return self.departingProspective; },
+        set departingProspective(v) { self.departingProspective = v; },
+        get nightGuestRig() { return self.nightGuestRig; },
+        set nightGuestRig(v) { self.nightGuestRig = v; },
+        get nightGuestSpawning() { return self.nightGuestSpawning; },
+        set nightGuestSpawning(v) { self.nightGuestSpawning = v; },
+        get nightGuestReqId() { return self.nightGuestReqId; },
+        set nightGuestReqId(v) { self.nightGuestReqId = v; },
+        get departingNightGuest() { return self.departingNightGuest; },
+        set departingNightGuest(v) { self.departingNightGuest = v; },
+        mat: (c, r, m) => this.mat(c, r, m),
+        removeInteractable: (obj) => this.removeInteractable(obj),
+        isFemaleName: (n, h) => this.isFemaleName(n, Boolean(h)),
+        logAssetError: (ctx, err) => logAssetError(ctx, err),
+      },
+      state
+    );
   }
 
   private syncOjolActor(state: GameState) {
@@ -3766,122 +3314,20 @@ export class KosWorld {
   }
 
   private syncWarungTendaVisual(_state: GameState) {
-    if (this.warungTendaBuilt === 'open') return;
-    this.warungTendaBuilt = 'open';
-
-    if (!this.warungTendaGroup.parent) {
-      // Positioned flush at the front grass edge across the street (x=4.7, z=19.5), facing the Kos (-Z)!
-      this.warungTendaGroup.position.set(4.7, 0.0, 19.5);
-      this.warungTendaGroup.rotation.y = Math.PI;
-      this.scene.add(this.warungTendaGroup);
-      // Solid collider for Warung Pecel Bu Dewi so Ibu Kos / Bapak Kos never clips through the stall
-      this.colliders.push({ minX: 2.85, maxX: 6.55, minZ: 18.25, maxZ: 20.8, floor: 1 });
-    }
-    this.removeInteractable(this.warungTendaGroup);
-    while (this.warungTendaGroup.children.length > 0) {
-      removeAndDispose(this.warungTendaGroup, this.warungTendaGroup.children[0]);
-    }
-
-    const g = this.warungTendaGroup;
-
-    // === WARUNG TENDA PECEL AYAM BU DEWI (Custom 3D GLB Tent + Bu Dewi GLB!) ===
-    const gltfLoader = createGltfLoader();
-    gltfLoader.load(
-      './models/smooth/warung-pecel-lele.glb',
-      (gltf) => {
-        const model = gltf.scene;
-        const box = new THREE.Box3().setFromObject(model);
-        const sz = new THREE.Vector3();
-        const ctr = new THREE.Vector3();
-        box.getSize(sz);
-        box.getCenter(ctr);
-        const sc = sz.y > 0.01 ? 2.85 / sz.y : 1;
-        model.scale.setScalar(sc);
-        // Putar 180° agar spanduk tulisan Pecel menghadap jalanan & penggorengan di belakang!
-        model.rotation.y = Math.PI;
-        model.position.set(ctr.x * sc, -box.min.y * sc, ctr.z * sc);
-        model.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            obj.castShadow = !this.isAndroidGpu;
-            obj.receiveShadow = true;
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            for (const mat of mats) {
-              const std = mat as THREE.MeshStandardMaterial;
-              if (std && std.map) {
-                // Flip spanduk "PECEL LELE LAMONGAN" horizontally so it reads left-to-right from the road
-                std.map.wrapS = THREE.RepeatWrapping;
-                std.map.repeat.x = -1;
-                std.map.offset.x = 1;
-                std.map.needsUpdate = true;
-              }
-            }
-          }
-        });
-        g.add(model);
-      },
-      undefined,
-      (err) => logAssetError('Gagal memuat warung-pecel-lele.glb:', err)
-    );
-
-    // Warm incandescent hanging bulb under the tent
-    const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.09, 10, 8),
-      new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.8 })
-    );
-    bulb.position.set(0, 2.38, 0.25);
-    g.add(bulb);
-
-    // Glowing embers marker (toggled 17:00-03:00)
-    const embers = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 0.06, 0.25),
-      new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.5, roughness: 0.5 })
-    );
-    embers.position.set(0.95, 0.92, 0.35);
-    embers.name = 'warung_embers';
-    g.add(embers);
-
-    // 3D NPC Bu Dewi (Custom Smooth GLB!) — visible 17:00-03:00
-    const buDewi = new THREE.Group();
-    buDewi.name = 'bu_dewi_npc';
-    buDewi.position.set(0.1, 0, -0.35);
-    const buBadge = makeBadgeSprite('BU DEWI', '#ea580c');
-    buBadge.scale.set(0.62, 0.62, 1);
-    buBadge.position.set(0, 2.05, 0);
-    buDewi.add(buBadge);
-    g.add(buDewi);
-
-    quaterniusChars
-      .createAsync({
-        gender: 'female',
-        outfitStyle: 'batik',
-        accessory: 'none',
-        skinColor: 0xdba882,
-        hairColor: 0x1c1917,
-        shirtColor: 0x0f766e,
-        pantsColor: 0x1e293b,
-        customGlbUrl: './models/smooth/bu-dewi.glb',
-        customGlbHeight: 1.62,
-      })
-      .then((rig) => {
-        rig.setWalking(false);
-        this.buDewiRig = rig;
-        buDewi.add(rig.group);
-      })
-      .catch((err) => logAssetError('Gagal memuat bu-dewi.glb:', err));
-
-    const closedBadge = makeBadgeSprite('WARUNG TUTUP (17:00-03:00)', '#b91c1c');
-    closedBadge.name = 'warung_closed_badge';
-    closedBadge.scale.set(1.45, 0.42, 1);
-    closedBadge.position.set(0.15, 1.55, 0.42);
-    closedBadge.visible = false;
-    g.add(closedBadge);
-
-    tagInteractable(g, {
-      id: 'warung_tenda',
-      kind: 'warung_tenda',
-      label: 'Warung Pecel Bu Dewi (Buka 17:00–03:00)',
+    const self = this;
+    syncWarungTendaVisuals({
+      scene: this.scene,
+      warungTendaGroup: this.warungTendaGroup,
+      colliders: this.colliders,
+      interactables: this.interactables,
+      isAndroidGpu: this.isAndroidGpu,
+      get warungTendaBuilt() { return self.warungTendaBuilt; },
+      set warungTendaBuilt(v) { self.warungTendaBuilt = v; },
+      get buDewiRig() { return self.buDewiRig; },
+      set buDewiRig(v) { self.buDewiRig = v; },
+      removeInteractable: (obj) => this.removeInteractable(obj),
+      logAssetError: (ctx, err) => logAssetError(ctx, err),
     });
-    this.interactables.push(g);
   }
 
   private syncWarungVisuals(state: GameState) {
@@ -4035,151 +3481,22 @@ export class KosWorld {
   }
 
   private syncLaundryCustomersVisual(state: GameState, laundry: NonNullable<GameState['laundry']>, held: NonNullable<GameState['laundry']>['held']) {
-    // 3. Sync active laundry customers (walking in with dirty laundry & walking away carrying clean packaged laundry!)
-    const activeIds = new Set(laundry.customers.map((c) => c.id));
-    for (const [cid, vis] of this.laundryCustomerVisuals.entries()) {
-      if (!activeIds.has(cid)) {
-        this.removeInteractable(vis.root);
-        const laundryClosed = state.timeOfDay < 8 || state.timeOfDay >= 18;
-        if (laundryClosed) {
-          // Laundry closed: customer leaves empty-handed / with unwashed clothes saying "Yah tutup, besok lagi deh"
-          const closedTex = makeCanvasTexture(380, 74, (ctx, w, h) => {
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-            ctx.beginPath();
-            ctx.roundRect(4, 4, w - 8, h - 14, 18);
-            ctx.fill();
-            ctx.strokeStyle = '#f59e0b';
-            ctx.lineWidth = 3;
-            ctx.stroke();
-            ctx.fillStyle = '#fef3c7';
-            ctx.font = 'bold 24px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('Yah tutup, besok lagi deh', w / 2, (h - 8) / 2);
-          });
-          vis.badge.material.map?.dispose();
-          vis.badge.material.map = closedTex;
-          vis.badge.material.needsUpdate = true;
-          vis.badge.scale.set(2.35, 0.48, 1);
-          vis.badge.position.y = 2.28;
-          vis.rig?.setCarrying(vis.basket.visible);
-        } else {
-          // Swap held basket to clean plastic-wrapped laundry package & walk customer away toward Blok B gate!
-          vis.root.remove(vis.basket);
-          const cleanPkg = this.createLaundryBasketMesh(true, vis.clothesCount);
-          cleanPkg.position.set(0, 0.86, 0.34);
-          vis.root.add(cleanPkg);
-          this.setSpriteBadge(vis.badge, '✓', '#16a34a');
-          vis.rig?.setCarrying(true);
-        }
-        vis.rig?.setWalking(true);
-        this.departingLaundryCustomers.push({
-          root: vis.root,
-          rig: vis.rig,
-          exitX: 2.2,
-          exitZ: 5.8,
-        });
-        this.laundryCustomerVisuals.delete(cid);
-      }
-    }
-
-    // Side-by-side queue in front of expanded laundry counter (mengantri ke samping!)
-    const slotXs = [-1.55, 0, 1.55];
-    laundry.customers.forEach((cust, idx) => {
-      const sx = slotXs[idx % slotXs.length];
-      let vis = this.laundryCustomerVisuals.get(cust.id);
-      if (!vis) {
-        const root = new THREE.Group();
-        // Spawn near Blok B front gate so customer visibly walks in carrying dirty laundry to join the queue!
-        root.position.set(1.9 + idx * 0.45, 0, 5.4);
-        root.rotation.y = Math.PI;
-        const basket = this.createLaundryBasketMesh(false, cust.clothesCount);
-        basket.position.set(0, 0.86, 0.34);
-        root.add(basket);
-        const badge = makeBadgeSprite(`${cust.clothesCount}PCS`, '#f97316');
-        badge.scale.set(0.62, 0.62, 1);
-        badge.position.set(0, 2.15, 0);
-        root.add(badge);
-        // Invisible click hitbox so customer is always easy to click/tap even while rig loads
-        const hit = new THREE.Mesh(
-          new THREE.BoxGeometry(0.75, 1.75, 0.75),
-          new THREE.MeshBasicMaterial({ visible: false })
-        );
-        hit.position.y = 0.9;
-        root.add(hit);
-        this.laundryCustomersGroup.add(root);
-        vis = {
-          root,
-          rig: null,
-          basket,
-          badge,
-          lastBadgeKey: `${cust.clothesCount}PCS|#f97316`,
-          targetX: sx,
-          targetZ: 2.95,
-          clothesCount: cust.clothesCount,
-        };
-        this.laundryCustomerVisuals.set(cust.id, vis);
-        this.interactables.push(root);
-
-        const custGlb = pickDynamicTenantGlb(cust.name, cust.isFemale);
-        void quaterniusChars
-          .createAsync({
-            gender: cust.isFemale ? 'female' : 'male',
-            shirtColor: cust.shirtColor,
-            pantsColor: cust.pantsColor,
-            skinColor: cust.skinColor,
-            hairColor: cust.hairColor,
-            outfitStyle: 'polo',
-            customGlbUrl: custGlb.url,
-            customGlbHeight: custGlb.height,
-          })
-          .then((rig) => {
-            if (!this.laundryCustomerVisuals.has(cust.id)) return;
-            rig.setWalking(true);
-            rig.setCarrying(cust.status === 'waiting_dropoff');
-            rig.setUmbrella(this.isRaining, 0x0ea5e9);
-            root.add(rig.group);
-            vis!.rig = rig;
-            tagInteractable(root, {
-              id: `laundry_customer_${cust.id}`,
-              kind: 'laundry_customer',
-              laundryIndex: idx,
-              label: `Pelanggan Laundry: ${cust.name} (${cust.clothesCount} pakaian)`,
-            });
-          });
-      }
-      vis.targetX = sx;
-      vis.targetZ = 2.95;
-      vis.clothesCount = cust.clothesCount;
-      vis.basket.visible = cust.status === 'waiting_dropoff';
-      vis.rig?.setCarrying(cust.status === 'waiting_dropoff');
-      const readyToHandBack = Boolean(held && held.clean && held.customerId === cust.id);
-      const bText = readyToHandBack
-        ? 'BAYAR'
-        : cust.status === 'waiting_dropoff'
-        ? `${cust.clothesCount}PCS`
-        : 'TUNGGU';
-      const bColor = readyToHandBack
-        ? '#16a34a'
-        : cust.status === 'waiting_dropoff'
-        ? '#f97316'
-        : '#64748b';
-      const bKey = `${bText}|${bColor}`;
-      if (vis.lastBadgeKey !== bKey) {
-        vis.lastBadgeKey = bKey;
-        this.setSpriteBadge(vis.badge, bText, bColor);
-      }
-      tagInteractable(vis.root, {
-        id: `laundry_customer_${cust.id}`,
-        kind: 'laundry_customer',
-        laundryIndex: idx,
-        label: readyToHandBack
-          ? `Serahkan cucian bersih ke ${cust.name} (+Rp ${(cust.clothesCount * 5_000).toLocaleString('id-ID')})`
-          : cust.status === 'waiting_dropoff'
-          ? `Terima ${cust.clothesCount} pakaian dari ${cust.name}`
-          : `${cust.name} menunggu cucian (${cust.clothesCount} pakaian)`,
-      });
-    });
+    const self = this;
+    syncLaundryCustomersVisuals(
+      {
+        laundryCustomersGroup: this.laundryCustomersGroup,
+        laundryCustomerVisuals: this.laundryCustomerVisuals,
+        departingLaundryCustomers: this.departingLaundryCustomers,
+        interactables: this.interactables,
+        get isRaining() { return self.isRaining; },
+        removeInteractable: (obj) => this.removeInteractable(obj),
+        createLaundryBasketMesh: (clean, cnt) => this.createLaundryBasketMesh(clean, cnt),
+        setSpriteBadge: (sp, text, bg) => this.setSpriteBadge(sp, text, bg),
+      },
+      state,
+      laundry,
+      held
+    );
   }
 
   private createUmbrella(canopyHex: number): THREE.Group {
@@ -4887,120 +4204,38 @@ export class KosWorld {
     this.clouds.updateMatrices();
   }
 
+  private _occlusionHost: CameraOcclusionHost | null = null;
+
   private updateCameraOcclusionFade(cameraPos: THREE.Vector3, playerPos: THREE.Vector3) {
-    // Throttle occlusion checks to prevent CPU lag & wall flickering when camera/player barely moved
-    this.occFrameCount++;
-    const camMovedSq = cameraPos.distanceToSquared(this.lastOccCamPos);
-    const playerMovedSq = playerPos.distanceToSquared(this.lastOccPlayerPos);
-    if (camMovedSq < 0.004 && playerMovedSq < 0.004 && this.occFrameCount % 8 !== 0) {
-      return;
-    }
-    if (this.isMobileGpu && this.occFrameCount % 3 !== 0 && camMovedSq < 0.08 && playerMovedSq < 0.08) {
-      return;
-    }
-    if (!this.isMobileGpu && this.occFrameCount % 2 !== 0 && camMovedSq < 0.06 && playerMovedSq < 0.06) {
-      return;
-    }
-    this.lastOccCamPos.copy(cameraPos);
-    this.lastOccPlayerPos.copy(playerPos);
-
-    // Restore previously occluded meshes
-    for (const mesh of this.occludingMeshes) {
-      mesh.visible = true;
-    }
-    this.occludingMeshes.clear();
-
-    // Rebuild cached architectural occluder list ONLY when scene layout changes (not every frame!)
-    if (this.occlusionCacheDirty || this.occlusionCandidates.length === 0) {
-      this.occlusionCacheDirty = false;
-      this.occlusionCandidates.length = 0;
-      const collectMeshes = (obj: THREE.Object3D) => {
-        if (
-          obj === this.playerRoot ||
-          obj === this.rain.group ||
-          obj === this.rainWetness.puddlesGroup ||
-          obj === this.snowGroup ||
-          obj === this.snowCoverGroup ||
-          obj === this.customPlantsGroup ||
-          obj === this.groundPlane
-        ) {
-          return;
-        }
-        if (obj instanceof THREE.Sprite || obj instanceof THREE.SkinnedMesh || obj instanceof THREE.InstancedMesh || obj instanceof THREE.Points) {
-          return;
-        }
-        if (obj instanceof THREE.Mesh && obj.geometry instanceof THREE.BoxGeometry) {
-          const p = obj.geometry.parameters;
-          obj.getWorldPosition(this.occWorldPos);
-          if (
-            isOccluderCandidate({
-              width: p.width,
-              height: p.height,
-              depth: p.depth,
-              x: this.occWorldPos.x,
-              z: this.occWorldPos.z,
-            })
-          ) {
-            this.occlusionCandidates.push(obj);
-          }
-        }
-        for (const child of obj.children) {
-          collectMeshes(child);
-        }
+    let host = this._occlusionHost;
+    if (!host) {
+      const self = this;
+      host = {
+        scene: this.scene,
+        playerRoot: this.playerRoot,
+        rainGroup: this.rain.group,
+        puddlesGroup: this.rainWetness.puddlesGroup,
+        get snowGroup() { return self.snowGroup; },
+        get snowCoverGroup() { return self.snowCoverGroup; },
+        customPlantsGroup: this.customPlantsGroup,
+        groundPlane: this.groundPlane,
+        isMobileGpu: this.isMobileGpu,
+        occRaycaster: this.occRaycaster,
+        occDir: this.occDir,
+        occTarget: this.occTarget,
+        occWorldPos: this.occWorldPos,
+        lastOccCamPos: this.lastOccCamPos,
+        lastOccPlayerPos: this.lastOccPlayerPos,
+        occludingMeshes: this.occludingMeshes,
+        occlusionCandidates: this.occlusionCandidates,
+        get occFrameCount() { return self.occFrameCount; },
+        set occFrameCount(v) { self.occFrameCount = v; },
+        get occlusionCacheDirty() { return self.occlusionCacheDirty; },
+        set occlusionCacheDirty(v) { self.occlusionCacheDirty = v; },
       };
-      for (const rootChild of this.scene.children) {
-        collectMeshes(rootChild);
-      }
+      this._occlusionHost = host;
     }
-    const candidates = this.occlusionCandidates;
-
-    // The Sims-style deterministic front-wall & bathroom-wall cutaway when player is inside a room/bathroom!
-    // Never flickers when rotating the camera!
-    const inRoomCutaway = playerPos.z < -3.25;
-    if (inRoomCutaway) {
-      const pFloorY = playerPos.y > 1.8 ? 3.18 : 0;
-      const inBathroom = playerPos.z < -7.5;
-      for (let i = 0; i < candidates.length; i++) {
-        const m = candidates[i];
-        m.getWorldPosition(this.occWorldPos);
-        // Same floor band as player
-        if (this.occWorldPos.y < pFloorY - 0.3 || this.occWorldPos.y > pFloorY + 3.25) continue;
-        // Same block & near player's room horizontally
-        if (Math.abs(this.occWorldPos.x - playerPos.x) > 3.6) continue;
-        // Always hide front room wall (z ≈ -3.5) and bathroom divider wall (when inside bathroom)
-        const isFrontWall = this.occWorldPos.z >= -3.85 && this.occWorldPos.z <= -3.05;
-        const isBathWall = inBathroom && this.occWorldPos.z >= -8.65 && this.occWorldPos.z <= -7.15;
-        if (isFrontWall || isBathWall) {
-          m.visible = false;
-          this.occludingMeshes.add(m);
-        }
-      }
-    }
-
-    // Cast fast rays from camera to Juragan so pillars/side walls never block view without lag!
-    const side = sideAxis(cameraPos, playerPos);
-    const offsets = occlusionRayOffsets(this.isMobileGpu);
-    for (const offset of offsets) {
-      const target = rayTarget(playerPos, side, offset);
-      this.occTarget.set(target.x, target.y, target.z);
-      this.occDir.subVectors(this.occTarget, cameraPos);
-      const dist = this.occDir.length();
-      if (dist < 0.7) continue;
-      this.occDir.divideScalar(dist);
-      this.occRaycaster.set(cameraPos, this.occDir);
-      this.occRaycaster.near = 0.2;
-      this.occRaycaster.far = dist - 0.45;
-
-      const hits = this.occRaycaster.intersectObjects(candidates, false);
-      for (const hit of hits) {
-        const obj = hit.object;
-        if (!(obj instanceof THREE.Mesh)) continue;
-        if (hit.point.y <= playerPos.y + 0.35) continue;
-        if (this.occludingMeshes.has(obj)) continue;
-        obj.visible = false;
-        this.occludingMeshes.add(obj);
-      }
-    }
+    stepCameraOcclusionFade(host, cameraPos, playerPos);
   }
 
   private updateDayNightLighting(hour: number, isRaining = false) {
@@ -5212,44 +4447,20 @@ export class KosWorld {
     }
   }
 
+  private _fountainHost: FountainAnimHost | null = null;
+  private _petsHost: PetsAnimHost | null = null;
+
   private updateFountain(elapsed: number, playerPos: THREE.Vector3) {
-    // Animate sparkling water fountain arcs + cascading lower-ring splashes + expanding pond ripples when nearby!
-    if (
-      this.tamanMewahGroup.visible &&
-      this.fountainDrops.length > 0 &&
-      Math.hypot(playerPos.x - -4.3, playerPos.z - 1.35) < 19
-    ) {
-      const half = Math.floor(this.fountainDrops.length / 2);
-      for (let i = 0; i < this.fountainDrops.length; i++) {
-        const drop = this.fountainDrops[i];
-        if (i < half) {
-          // Upper nozzle arcs falling into upper & lower bowls
-          const phase = (elapsed * 1.45 + i / half) % 1;
-          const angle = (i / half) * Math.PI * 2 + elapsed * 0.45;
-          const radius = 0.06 + phase * 0.56;
-          const y = 1.76 - 0.96 * phase * phase + 0.28 * phase;
-          drop.position.set(-4.3 + Math.cos(angle) * radius, y, 1.35 + Math.sin(angle) * radius);
-          drop.scale.setScalar(0.75 + (1 - phase) * 0.45);
-        } else {
-          // Lower bowl rim cascading splash droplets landing right into the lower pond ring!
-          const j = i - half;
-          const phase = (elapsed * 1.85 + j / half) % 1;
-          const angle = (j / half) * Math.PI * 2 - elapsed * 0.35;
-          const radius = 0.64 + phase * 0.42;
-          const y = 0.85 - 0.62 * phase * phase + 0.08 * phase;
-          drop.position.set(-4.3 + Math.cos(angle) * radius, y, 1.35 + Math.sin(angle) * radius);
-          drop.scale.setScalar(0.65 + (1 - phase) * 0.55);
-        }
-      }
-      // Expanding concentric ripple rings across the lower pond ring
-      for (let ri = 0; ri < this.fountainRipples.length; ri++) {
-        const rMesh = this.fountainRipples[ri];
-        const phase = (elapsed * 0.72 + ri / this.fountainRipples.length) % 1;
-        const sc = 0.72 + phase * 0.66;
-        rMesh.scale.set(sc, sc, 1);
-        (rMesh.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.62;
-      }
+    let host = this._fountainHost;
+    if (!host) {
+      host = {
+        tamanMewahGroup: this.tamanMewahGroup,
+        fountainDrops: this.fountainDrops,
+        fountainRipples: this.fountainRipples,
+      };
+      this._fountainHost = host;
     }
+    stepFountainAnimation(host, elapsed, playerPos);
   }
   private updateOcclusion(
     cameraPos: THREE.Vector3,
@@ -5458,114 +4669,16 @@ export class KosWorld {
   }
 
   private updatePets(dt: number, elapsed: number, state: GameState) {
-    // Animate 3D Kucing Oyen: shelter under kos terrace roof during rain, stroll in the yard when clear!
-    if (this.petCatGroup) {
-      if (state.weather === 'rain') {
-        const shelterX = -1.75;
-        const shelterZ = -2.15;
-        const dx = shelterX - this.petCatGroup.position.x;
-        const dz = shelterZ - this.petCatGroup.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.08) {
-          const step = Math.min(dist, dt * 1.9);
-          this.petCatGroup.position.x += (dx / dist) * step;
-          this.petCatGroup.position.z += (dz / dist) * step;
-          this.petCatGroup.position.y = 0.02 + Math.abs(Math.sin(elapsed * 8.5)) * 0.025;
-          this.petCatGroup.rotation.y = Math.atan2(dx, dz);
-          this.petCatGroup.rotation.z = Math.sin(elapsed * 8.5) * 0.035;
-        } else {
-          this.petCatGroup.position.set(shelterX, 0.02, shelterZ);
-          let diff = 0.22 - this.petCatGroup.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          this.petCatGroup.rotation.y += diff * Math.min(1, dt * 5);
-          this.petCatGroup.rotation.z = 0;
-        }
-      } else {
-        // Natural pet behavior: cozy rest/observe for ~6s, then playful short hop to next yard spot!
-        const catSpots: [number, number][] = [
-          [-1.3, 1.35],
-          [0.9, 2.25],
-          [2.1, 1.05],
-          [-0.5, 2.85],
-        ];
-        const spotIdx = Math.floor(elapsed / 8.5) % catSpots.length;
-        const [targetX, targetZ] = catSpots[spotIdx];
-        const dx = targetX - this.petCatGroup.position.x;
-        const dz = targetZ - this.petCatGroup.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.1) {
-          const step = Math.min(dist, dt * 1.45);
-          this.petCatGroup.position.x += (dx / dist) * step;
-          this.petCatGroup.position.z += (dz / dist) * step;
-          const hop = Math.abs(Math.sin(elapsed * 9.5));
-          this.petCatGroup.position.y = 0.02 + hop * 0.055;
-          this.petCatGroup.rotation.z = Math.sin(elapsed * 9.5) * 0.05;
-          this.petCatGroup.rotation.x = -hop * 0.06;
-          this.petCatGroup.rotation.y = Math.atan2(dx, dz);
-        } else {
-          this.petCatGroup.position.y = 0.02;
-          this.petCatGroup.scale.set(1, 1 + Math.sin(elapsed * 2.4) * 0.018, 1);
-          this.petCatGroup.rotation.z = Math.sin(elapsed * 1.1) * 0.025;
-          this.petCatGroup.rotation.x = 0;
-        }
-      }
+    let host = this._petsHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get petCatGroup() { return self.petCatGroup; },
+        get petDogGroup() { return self.petDogGroup; },
+      };
+      this._petsHost = host;
     }
-
-    // Animate 3D Anjing Pug: shelter beside terrace roof during rain, playful hop & rest in the yard when clear!
-    if (this.petDogGroup) {
-      if (state.weather === 'rain') {
-        const shelterX = -0.85;
-        const shelterZ = -2.15;
-        const dx = shelterX - this.petDogGroup.position.x;
-        const dz = shelterZ - this.petDogGroup.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.08) {
-          const step = Math.min(dist, dt * 1.95);
-          this.petDogGroup.position.x += (dx / dist) * step;
-          this.petDogGroup.position.z += (dz / dist) * step;
-          this.petDogGroup.position.y = 0.02 + Math.abs(Math.sin(elapsed * 9.0)) * 0.04;
-          this.petDogGroup.rotation.y = Math.atan2(dx, dz);
-          this.petDogGroup.rotation.z = Math.sin(elapsed * 9.0) * 0.05;
-        } else {
-          this.petDogGroup.position.set(shelterX, 0.02, shelterZ);
-          let diff = -0.18 - this.petDogGroup.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          this.petDogGroup.rotation.y += diff * Math.min(1, dt * 5);
-          this.petDogGroup.rotation.z = 0;
-          this.petDogGroup.rotation.x = 0;
-        }
-      } else {
-        const dogSpots: [number, number][] = [
-          [1.6, 2.4],
-          [-0.2, 1.5],
-          [2.6, 1.6],
-          [0.6, 3.1],
-        ];
-        const spotIdx = Math.floor((elapsed + 3.5) / 9.0) % dogSpots.length;
-        const [targetX, targetZ] = dogSpots[spotIdx];
-        const dx = targetX - this.petDogGroup.position.x;
-        const dz = targetZ - this.petDogGroup.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.1) {
-          const step = Math.min(dist, dt * 1.5);
-          this.petDogGroup.position.x += (dx / dist) * step;
-          this.petDogGroup.position.z += (dz / dist) * step;
-          const hop = Math.abs(Math.sin(elapsed * 10.5));
-          this.petDogGroup.position.y = 0.02 + hop * 0.065;
-          this.petDogGroup.rotation.z = Math.sin(elapsed * 10.5) * 0.06;
-          this.petDogGroup.rotation.x = -hop * 0.06;
-          this.petDogGroup.rotation.y = Math.atan2(dx, dz);
-        } else {
-          this.petDogGroup.position.y = 0.02;
-          this.petDogGroup.scale.set(1, 1 + Math.sin(elapsed * 2.8) * 0.02, 1);
-          this.petDogGroup.rotation.z = Math.sin(elapsed * 1.4) * 0.03;
-          this.petDogGroup.rotation.x = 0;
-        }
-      }
-    }
-
+    stepPetsAnimation(host, dt, elapsed, state);
   }
 
   private _staffHost: StaffSystemHost | null = null;

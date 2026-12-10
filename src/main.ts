@@ -155,6 +155,16 @@ import { handleLaundryMachineInteractAction } from './ui/interactions/laundryMac
 import { refreshTenantActivitiesTick } from './game/tenantActivityRefresh';
 import { openFurnitureRepairModalDialog } from './ui/modals/furnitureRepairModal';
 import { openDramaMediationDialog } from './ui/dialogue/dramaMediation';
+import { triggerSocialDramaIfEligible } from './game/socialDramaTrigger';
+import {
+  handleLaundryCustomerInteraction,
+  openLaundryMachinePrepDialog,
+  renderLaundryServeBar,
+  type LaundryUiFlowsHost,
+} from './ui/interactions/laundryUiFlows';
+import { updateRaycastTarget, type RaycastTargetHost } from './ui/interactions/raycastTargetSystem';
+import { launchRpgDialogue } from './ui/dialogue/rpgDialogueLauncher';
+import { launchQuickRepairMinigame } from './ui/modals/quickRepairMinigame';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
 import { openSettingsModal, type SettingsModalHost } from './ui/modals/settingsModal';
@@ -1409,72 +1419,14 @@ class JuraganKosGame {
   }
 
   private maybeTriggerSocialDrama(events: string[]) {
-    const lvl = this.getEffectiveUnlockLevel();
-    if (lvl < 2) return;
-    if (this.state.activeDrama && !this.state.activeDrama.resolved) return;
-    const occupied = this.state.rooms
-      .map((r, idx) => ({ r, idx }))
-      .filter((x) => x.r.tenant !== null);
-    if (occupied.length < 2) return;
-    if (this.state.day - (this.state.lastDramaDay ?? 0) < 2) return;
-    if (Math.random() > 0.65) return;
-
-    const a = occupied[Math.floor(Math.random() * occupied.length)];
-    const others = occupied.filter((x) => x.idx !== a.idx);
-    const b = others[Math.floor(Math.random() * others.length)];
-    const templates: Array<{
-      kind: 'musik_malam' | 'teras_berantakan' | 'jemuran_hilang' | 'masak_bareng';
-      title: string;
-      desc: string;
-    }> = [
+    triggerSocialDramaIfEligible(
       {
-        kind: 'musik_malam',
-        title: 'Musik Kencang Tengah Malam',
-        desc: `${a.r.tenant!.name} (Kamar ${a.r.id}) menyetel musik terlalu kencang sampai ${b.r.tenant!.name} tidak bisa tidur!`,
+        state: this.state,
+        getEffectiveUnlockLevel: () => this.getEffectiveUnlockLevel(),
+        portraitImageForTenant: (t) => this.portraitImageForTenant(t),
       },
-      {
-        kind: 'teras_berantakan',
-        title: 'Sandal & Sampah di Teras',
-        desc: `${a.r.tenant!.name} & ${b.r.tenant!.name} cekcok soal sandal dan bungkus makanan yang berserakan di teras depan kamar!`,
-      },
-      {
-        kind: 'jemuran_hilang',
-        title: 'Kaos Kesayangan Tertukar',
-        desc: `Baju ${a.r.tenant!.name} tertukar dengan milik ${b.r.tenant!.name} dan keduanya saling nuduh!`,
-      },
-      {
-        kind: 'masak_bareng',
-        title: 'Patungan Masak Bareng Halaman',
-        desc: `${a.r.tenant!.name} & ${b.r.tenant!.name} mengajak bikin acara masak mie bareng di halaman kos!`,
-      },
-    ];
-    const pick = templates[Math.floor(Math.random() * templates.length)];
-    this.state.lastDramaDay = this.state.day;
-    this.state.activeDrama = {
-      id: `drama_${this.state.day}_${pick.kind}`,
-      kind: pick.kind,
-      title: pick.title,
-      desc: pick.desc,
-      roomIndex: a.idx,
-      tenantA: a.r.tenant!.name,
-      tenantB: b.r.tenant!.name,
-      dayTriggered: this.state.day,
-      resolved: false,
-    };
-    this.state.whatsappMessages ??= [];
-    this.state.whatsappMessages.push({
-      id: `wa_drama_${this.state.day}_${Date.now()}`,
-      roomIndex: a.idx,
-      roomId: a.r.id,
-      senderName: a.r.tenant!.name,
-      senderRole: 'Grup WA Kos',
-      avatarUrl: this.portraitImageForTenant(a.r.tenant!),
-      day: this.state.day,
-      timeLabel: '07.15',
-      text: `[DRAMA KOS] ${pick.title}: ${pick.desc} Yuk temui ${a.r.tenant!.name} di Kamar ${a.r.id} untuk mediasi!`,
-      read: false,
-    });
-    events.push(`💬 Drama Anak Kos: ${pick.title} — temui ${a.r.tenant!.name} (Kamar ${a.r.id})!`);
+      events
+    );
   }
 
   private openDramaMediation(room: RoomState) {
@@ -2401,94 +2353,22 @@ class JuraganKosGame {
   }
 
   private openRpgDialogue(cfg: Parameters<NpcDialogueUI['open']>[0]) {
-    this.elModalBackdrop.classList.add('hidden');
-    this.modalOpen = true;
-    this.controls.setEnabled(false);
-    this.controls.releasePointerLock();
-    // Ensure every speaker's 3D dialogue portrait uses the EXACT same GLB model as in-world!
-    const spName = (cfg.speakerName || '').toLowerCase();
-    const spRole = (cfg.speakerRole || '').toLowerCase();
-    const isPlayerOrObjectDialog =
-      spName.startsWith('saklar') ||
-      spName.startsWith('pintu') ||
-      spName.startsWith('kamar ') ||
-      spName.startsWith('kejadian') ||
-      spName.startsWith('info') ||
-      spName.startsWith('notifikasi') ||
-      spName.startsWith('mesin') ||
-      spName.startsWith('sapu') ||
-      spName.includes('ibu kos') ||
-      spName.includes('bapak kos') ||
-      spName.includes('juragan') ||
-      spRole.includes('saklar') ||
-      spRole.includes('insiden') ||
-      spRole.includes('juragan') ||
-      spName === (this.state.player.name || '').toLowerCase();
-
-    const nonHumanIcon = resolveNonHumanSpeakerIcon(cfg.speakerName || '');
-    if (nonHumanIcon) {
-      this.dialogue.open({
-        ...cfg,
-        portrait: undefined,
-        portraitImage: cfg.portraitImage ?? makeSpeakerIconDataUrl(nonHumanIcon.emoji, nonHumanIcon.bg),
-      });
-      return;
-    }
-
-    if (!cfg.portrait) {
-      this.dialogue.open(cfg);
-      return;
-    }
-
-    const p = { ...cfg.portrait };
-    if (!p.customGlbUrl && !p.isPakRw && !p.isOjol && !p.isIbuKos && !p.isBapakKos) {
-      if (isPlayerOrObjectDialog) {
-        if (this.state.player.useIbuKosModel || this.state.player.gender === 'female') {
-          p.isIbuKos = true;
-          p.gender = 'female';
-        } else {
-          p.isBapakKos = true;
-          p.gender = 'male';
-        }
-      } else if (spName.includes('pak rt') || spName.includes('pak rw') || spName.includes('hendra')) {
-        p.isPakRw = true;
-      } else if (spName.includes('ojol') || spRole.includes('kurir') || spRole.includes('ojol') || spRole.includes('ojek')) {
-        p.isOjol = true;
-      } else if (spName.includes('bu dewi') || spRole.includes('warung')) {
-        p.customGlbUrl = './models/smooth/bu-dewi.glb';
-        p.customGlbHeight = 1.62;
-      } else if (spName.includes('kang ujang') || spRole.includes('penjaga kos')) {
-        p.customGlbUrl = './models/smooth/montir-staff.glb';
-        p.customGlbHeight = 1.7;
-      } else if (spName.includes('mbak rini') || spRole.includes('laundry')) {
-        p.customGlbUrl = './models/smooth/laundry-staff.glb';
-        p.customGlbHeight = 1.62;
-      } else {
-        const glb = pickDynamicTenantGlb(cfg.speakerName || 'Warga', p.gender === 'female');
-        p.customGlbUrl = glb.url;
-        p.customGlbHeight = glb.height;
-      }
-    }
-    cfg = { ...cfg, portrait: p };
-    const voiceGender = cfg.portrait?.gender === 'female' ? 'female' : 'male';
-    const voiceMood = cfg.speakerRole?.toLowerCase().includes('keluhan')
-      ? 'angry'
-      : cfg.speakerRole?.toLowerCase().includes('saklar')
-        ? 'neutral'
-        : 'happy';
-    if (!cfg.speakerName.startsWith('Saklar')) {
-      sfx.playNpcVoice(voiceGender, voiceMood);
-    }
-    this.dialogue.open({
-      ...cfg,
-      onClose: () => {
-        this.modalOpen = false;
-        this.world.setTalkingStreetNpc(null);
-        this.world.setTalkingTenantRoom(null);
-        if (this.started) this.controls.setEnabled(true);
-        cfg.onClose?.();
+    const self = this;
+    launchRpgDialogue(
+      {
+        state: this.state,
+        get started() { return self.started; },
+        elModalBackdrop: this.elModalBackdrop,
+        dialogue: this.dialogue,
+        get modalOpen() { return self.modalOpen; },
+        set modalOpen(v) { self.modalOpen = v; },
+        setControlsEnabled: (enabled) => this.controls.setEnabled(enabled),
+        releasePointerLock: () => this.controls.releasePointerLock(),
+        setTalkingStreetNpc: (id) => this.world.setTalkingStreetNpc(id),
+        setTalkingTenantRoom: (idx) => this.world.setTalkingTenantRoom(idx),
       },
-    });
+      cfg
+    );
   }
 
   private openQuickRepairMinigame(
@@ -2496,118 +2376,20 @@ class JuraganKosGame {
     desc: string,
     onDone: (perfect?: boolean) => void
   ) {
-    let progress = 0;
-    let perfectHits = 0;
-    let pos = 10;
-    let dir = 1;
-    let rafId = 0;
-    let lastTs = performance.now();
-    let finished = false;
-
-    const cleanup = () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      rafId = 0;
-    };
-
-    this.openModal(
+    const self = this;
+    launchQuickRepairMinigame(
+      {
+        get staffHired() { return Boolean(self.state.staffHired); },
+        get modalOpen() { return self.modalOpen; },
+        openModal: (t, h) => this.openModal(t, h),
+        closeModal: () => this.closeModal(),
+        recordWeeklyProgress: (k, d) => this.recordWeeklyProgress(k, d),
+        clampRating: (d) => this.clampRating(d),
+      },
       title,
-      `
-        <div style="font-size:12px;color:#44403c;margin-bottom:6px;line-height:1.35;">${desc}</div>
-        <div style="font-size:11.5px;color:#15803d;font-weight:700;margin-bottom:4px;text-align:center;">
-          Ketuk tepat saat jarum di <strong>Zona Hijau</strong> (+0,04★ Rating)!
-        </div>
-        <div id="repair-track" style="position:relative;height:30px;border-radius:999px;background:#cbd5e1;overflow:hidden;border:2px solid #94a3b8;margin-bottom:6px;">
-          <div style="position:absolute;left:35%;width:30%;top:0;bottom:0;background:rgba(34,197,94,0.55);border-left:2px solid #15803d;border-right:2px solid #15803d;"></div>
-          <div id="repair-needle" style="position:absolute;left:0;top:2px;bottom:2px;width:10px;border-radius:5px;background:#dc2626;box-shadow:0 0 6px rgba(220,38,38,0.8);will-change:transform;transform:translate3d(20px,0,0);"></div>
-        </div>
-        <div style="background:#e2e8f0;border-radius:999px;height:10px;overflow:hidden;margin-bottom:6px;">
-          <div id="repair-bar-fill" style="height:100%;width:0%;background:linear-gradient(90deg,#f59e0b,#22c55e);transition:width 0.14s;"></div>
-        </div>
-        <div id="repair-feedback" style="text-align:center;font-size:11.5px;font-weight:700;min-height:16px;color:#0f766e;margin-bottom:6px;"></div>
-        <div class="btn-row" style="gap:6px;">
-          <button id="btn-repair-tap" class="btn-success" style="flex:1;font-size:13.5px;padding:9px 10px;">
-            Kerjakan Sekarang! (0%)
-          </button>
-          ${
-            this.state.staffHired
-              ? `<button id="btn-repair-skip" class="btn-secondary" style="font-size:12px;padding:9px 10px;">Serahkan Kang Ujang</button>`
-              : ''
-          }
-        </div>
-      `
+      desc,
+      onDone
     );
-
-    const track = document.getElementById('repair-track') as HTMLElement | null;
-    const needle = document.getElementById('repair-needle') as HTMLElement | null;
-    const bar = document.getElementById('repair-bar-fill') as HTMLElement | null;
-    const fb = document.getElementById('repair-feedback') as HTMLElement | null;
-    const btn = document.getElementById('btn-repair-tap') as HTMLButtonElement | null;
-    const skipBtn = document.getElementById('btn-repair-skip') as HTMLButtonElement | null;
-    const trackW = Math.max(120, (track?.clientWidth || 260) - 8);
-
-    const tick = (now: number) => {
-      if (finished || !this.modalOpen || !needle) {
-        cleanup();
-        return;
-      }
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
-      lastTs = now;
-      pos += dir * dt * 112;
-      if (pos >= 96) {
-        pos = 96;
-        dir = -1;
-      } else if (pos <= 4) {
-        pos = 4;
-        dir = 1;
-      }
-      const curTrackW = Math.max(120, (track?.clientWidth || trackW || 260) - 10);
-      needle.style.transform = `translate3d(${((pos / 100) * curTrackW).toFixed(1)}px,0,0)`;
-      rafId = requestAnimationFrame(tick);
-    };
-    rafId = requestAnimationFrame(tick);
-
-    const finishAction = (isPerfect: boolean) => {
-      if (finished) return;
-      finished = true;
-      cleanup();
-      this.closeModal();
-      this.recordWeeklyProgress('repair_or_clean', 1);
-      if (isPerfect) {
-        this.clampRating(0.04);
-      }
-      onDone(isPerfect);
-    };
-
-    btn?.addEventListener('click', () => {
-      const inZone = pos >= 36 && pos <= 64;
-      if (inZone) {
-        progress += 50;
-        perfectHits += 1;
-        sfx.playCash();
-        if (fb) {
-          fb.style.color = '#15803d';
-          fb.textContent = 'PAS SEMPURNA! Kerja super rapi!';
-        }
-      } else {
-        progress += 34;
-        sfx.playClick();
-        if (fb) {
-          fb.style.color = '#b45309';
-          fb.textContent = 'Lumayan! Coba pas di zona hijau ya.';
-        }
-      }
-      const pct = Math.min(100, Math.round(progress));
-      if (bar) bar.style.width = `${pct}%`;
-      if (btn) btn.textContent = `Kerjakan Sekarang! (${pct}%)`;
-      if (progress >= 100) {
-        finishAction(perfectHits >= 2);
-      }
-    });
-
-    skipBtn?.addEventListener('click', () => {
-      sfx.playClick();
-      finishAction(false);
-    });
   }
 
   private enterPhotoMode() {
@@ -3269,94 +3051,39 @@ class JuraganKosGame {
     this.updateLaundryServeBar();
   }
 
+  private _laundryUiFlowsHost: LaundryUiFlowsHost | null = null;
+
+  private getLaundryUiFlowsHost(): LaundryUiFlowsHost {
+    if (!this._laundryUiFlowsHost) {
+      const self = this;
+      this._laundryUiFlowsHost = {
+        get state() { return self.state; },
+        get started() { return self.started; },
+        get modalOpen() { return self.modalOpen; },
+        get phoneVisible() { return self.phone.visible; },
+        get playerPos() { return self.controls.playerPos; },
+        get laundryCamView() { return self.controls.laundryCamView; },
+        get laundryPanelOpen() { return self.laundryPanelOpen; },
+        set laundryPanelOpen(v) { self.laundryPanelOpen = v; },
+        get lastLaundryServeBarHtml() { return self.lastLaundryServeBarHtml; },
+        set lastLaundryServeBarHtml(v) { self.lastLaundryServeBarHtml = v; },
+        ensureLaundry: () => this.ensureLaundry(),
+        ensureRisk: () => this.ensureRisk(),
+        isLaundryOpen: () => this.isLaundryOpen(),
+        focusLaundryCamera: (v) => this.focusLaundryCamera(v),
+        openLaundryPanelModal: () => this.openLaundryPanelModal(),
+        openLaundryCashierModal: (slotIdx, ret) => this.openLaundryCashierModal(slotIdx, ret),
+        openModal: (t, h) => this.openModal(t, h),
+        closeModal: () => this.closeModal(),
+        syncAndSave: () => this.syncAndSave(),
+        toast: (m, tone) => this.toast(m, tone),
+      };
+    }
+    return this._laundryUiFlowsHost;
+  }
+
   private updateLaundryServeBar() {
-    const bar = document.getElementById('laundry-serve-bar');
-    if (!bar) return;
-    const p = this.controls.playerPos;
-    const insideLaundry =
-      this.started &&
-      !this.modalOpen &&
-      !this.phone.visible &&
-      this.state.sideBusiness === 'laundry' &&
-      this.state.upgrades.lahan_baru &&
-      p.x >= 18.08 &&
-      p.x <= 20.95 &&
-      p.z >= 0.08 &&
-      p.z <= 4.98;
-
-    if (!insideLaundry) {
-      if (!bar.classList.contains('hidden')) bar.classList.add('hidden');
-      return;
-    }
-    if (bar.classList.contains('hidden')) bar.classList.remove('hidden');
-
-    const laundry = this.ensureLaundry();
-    const held = laundry.held;
-    const view = this.controls.laundryCamView;
-    const heldText = held
-      ? held.clean
-        ? `✨ Bawa Kering: ${held.customerName}`
-        : `🧺 Bawa Kotor: ${held.customerName} (${held.clothesCount} pcs)`
-      : '🖐️ Tangan Kosong · Mode Jaga Laundry';
-
-    let slotsHtml = '';
-    if (view === 'machines') {
-      slotsHtml = laundry.machines
-        .map((m, i) => {
-          const pct = Math.round(m.progress * 100);
-          if (m.status === 'idle') {
-            const canLoad = Boolean(held && !held.clean);
-            return `<button class="lbar-slot-btn ${canLoad ? 'action' : ''}" data-lbar-mach="${i}" ${canLoad ? '' : 'disabled'}>M${i + 1}: ${canLoad ? '⬇️ Isi Bawah' : 'Kosong'}</button>`;
-          }
-          if (m.status === 'prep_wash') {
-            return `<button class="lbar-slot-btn warn" data-lbar-mach="${i}">M${i + 1}: 🧴 Sabun & Cuci</button>`;
-          }
-          if (m.status === 'washing') {
-            return `<button class="lbar-slot-btn" data-lbar-mach="${i}">M${i + 1}: 🫧 Cuci ${pct}%</button>`;
-          }
-          if (m.status === 'washed') {
-            return `<button class="lbar-slot-btn warn" data-lbar-mach="${i}">M${i + 1}: ⬆️ Keringkan</button>`;
-          }
-          if (m.status === 'drying') {
-            return `<button class="lbar-slot-btn" data-lbar-mach="${i}">M${i + 1}: 🔥 Kering ${pct}%</button>`;
-          }
-          return `<button class="lbar-slot-btn ready" data-lbar-mach="${i}" ${held ? 'disabled' : ''}>M${i + 1}: ✨ Ambil</button>`;
-        })
-        .join('');
-    } else {
-      slotsHtml = [0, 1, 2]
-        .map((idx) => {
-          const c = laundry.customers[idx];
-          if (!c) return `<button class="lbar-slot-btn" disabled>Konter ${idx + 1}: Kosong</button>`;
-          const canPay = Boolean(held && held.clean && held.customerId === c.id);
-          if (c.status === 'waiting_dropoff') {
-            return `<button class="lbar-slot-btn action" data-lbar-cust="${idx}" ${held ? 'disabled' : ''}>👤 ${c.name}<br/>Terima (${c.clothesCount} pcs)</button>`;
-          }
-          if (canPay) {
-            const tag = c.paymentMethod === 'qris' ? '📱 QRIS' : '💵 Tunai';
-            return `<button class="lbar-slot-btn ready" data-lbar-cust="${idx}">👤 ${c.name}<br/>Kasir ${tag}</button>`;
-          }
-          return `<button class="lbar-slot-btn" data-lbar-cust="${idx}">👤 ${c.name}<br/>Menunggu...</button>`;
-        })
-        .join('');
-    }
-
-    const html = `
-      <div class="lbar-top">
-        <span class="lbar-held">${heldText}</span>
-        <div class="lbar-tabs">
-          <button class="lbar-tab ${view === 'counter' ? 'active' : ''}" data-lbar-view="counter">👥 Konter</button>
-          <button class="lbar-tab ${view === 'machines' ? 'active' : ''}" data-lbar-view="machines">🫧 Mesin</button>
-          <button class="lbar-tab ${view === 'free' ? 'active' : ''}" data-lbar-view="free">🎥 Bebas</button>
-          <button class="lbar-tab exit" data-lbar-exit="1">Keluar</button>
-        </div>
-      </div>
-      <div class="lbar-slots">${slotsHtml}</div>
-    `;
-    if (html !== this.lastLaundryServeBarHtml) {
-      this.lastLaundryServeBarHtml = html;
-      bar.innerHTML = html;
-    }
+    renderLaundryServeBar(this.getLaundryUiFlowsHost());
   }
 
   private isLaundryOpen(): boolean {
@@ -3657,77 +3384,7 @@ class JuraganKosGame {
   }
 
   private handleLaundryCustomerInteract(slotIdx: number, fromModal = false) {
-    const laundry = this.ensureLaundry();
-    const cust = laundry.customers[slotIdx];
-    if (!cust) return;
-    const held = laundry.held;
-
-    if (cust.status === 'waiting_dropoff') {
-      if (!this.isLaundryOpen()) {
-        this.toast('Laundry sudah tutup (jam operasional 08:00–18:00).', 'warn');
-        return;
-      }
-      if (held) {
-        sfx.playAlert();
-        this.toast(
-          held.clean
-            ? `Tangan penuh! Serahkan dulu cucian bersih ${held.customerName}.`
-            : `Tangan penuh! Masukkan dulu cucian kotor ${held.customerName} ke mesin cuci.`,
-          'warn'
-        );
-        return;
-      }
-      laundry.held = {
-        customerId: cust.id,
-        customerName: cust.name,
-        clothesCount: cust.clothesCount,
-        clean: false,
-      };
-      cust.status = 'waiting_pickup';
-      sfx.playClick();
-      this.focusLaundryCamera('machines');
-      this.toast(
-        `Menerima ${cust.clothesCount} pakaian kotor dari ${cust.name} — masukkan ke Mesin Cuci Bawah yang kosong!`
-      );
-      this.syncAndSave();
-      if (fromModal) this.openLaundryPanelModal();
-      return;
-    }
-
-    // waiting_pickup: open interactive Laundry Cashier (Tunai + Kembalian or QRIS)!
-    if (held && held.clean && held.customerId === cust.id) {
-      const risk = this.ensureRisk();
-      if (!this.state.testMode && (risk.laundrySupplies ?? 0) < cust.clothesCount) {
-        sfx.playAlert();
-        this.toast('Stok deterjen & pewangi Laundry kurang! Restok di HP → Bank.', 'warn');
-        return;
-      }
-      this.openLaundryCashierModal(slotIdx, fromModal);
-      return;
-    }
-
-    // Helpful guidance if customer is waiting
-    if (held && !held.clean && held.customerId === cust.id) {
-      this.toast(`Pakaian ${cust.name} masih kotor di tanganmu — masukkan ke Mesin Cuci Bawah dulu!`, 'warn');
-      return;
-    }
-    const mIdx = laundry.machines.findIndex((m) => m.customerId === cust.id);
-    if (mIdx >= 0) {
-      const m = laundry.machines[mIdx];
-      if (m.status === 'prep_wash') {
-        this.toast(`Pakaian ${cust.name} sudah di Mesin Bawah #${mIdx + 1} — masukkan detergen & pewangi lalu Mulai Cuci!`);
-      } else if (m.status === 'washing') {
-        this.toast(`Pakaian ${cust.name} sedang dicuci di Mesin Bawah #${mIdx + 1} (${Math.round(m.progress * 100)}%)...`);
-      } else if (m.status === 'washed') {
-        this.toast(`Cucian ${cust.name} selesai dicuci! Pindahkan ke Pengering Atas di Mesin #${mIdx + 1}.`);
-      } else if (m.status === 'drying') {
-        this.toast(`Pakaian ${cust.name} sedang dikeringkan di Pengering Atas #${mIdx + 1} (${Math.round(m.progress * 100)}%)...`);
-      } else if (m.status === 'done') {
-        this.toast(`Cucian ${cust.name} sudah kering & wangi di Mesin #${mIdx + 1}! Ambil lalu layani di kasir.`);
-      }
-      return;
-    }
-    this.toast(`${cust.name} sedang menunggu cuciannya selesai.`);
+    handleLaundryCustomerInteraction(this.getLaundryUiFlowsHost(), slotIdx, fromModal);
   }
 
   private openLaundryCashierModal(slotIdx: number, returnToLaundryPanel = false) {
@@ -3757,81 +3414,7 @@ class JuraganKosGame {
   }
 
   private openLaundryMachinePrepModal(machineIdx: number, returnToLaundryPanel = false) {
-    const laundry = this.ensureLaundry();
-    const m = laundry.machines[machineIdx];
-    if (!m || m.status !== 'prep_wash') return;
-
-    const renderPrep = () => {
-      const detOk = Boolean(m.hasDetergent);
-      const softOk = Boolean(m.hasSoftener);
-      const html = `
-        <div class="dialog-bubble" style="background:linear-gradient(135deg,#e0f2fe,#f0f9ff); border-color:#0284c7; margin-bottom:10px;">
-          <strong>🫧 Mesin Tingkat #${machineIdx + 1} — Mesin Cuci (Bawah)</strong>
-          <div style="font-size:13px; color:#0c4a6e; margin-top:4px;">
-            Pakaian milik <b>${m.customerName}</b> (${m.clothesCount} pcs) sudah masuk drum bawah.<br/>
-            Masukkan <b>Detergen</b> (wajib) &amp; <b>Pewangi</b> (+tip Rp 2.000) sebelum mulai mencuci!
-          </div>
-        </div>
-        <div class="card-row">
-          <div class="card-info">
-            <h3>🧴 Detergen Bubuk/Cair <span class="pill-tag ${detOk ? 'ok' : ''}">${detOk ? 'Sudah Masuk ✓' : 'Wajib'}</span></h3>
-            <div class="card-meta">Membersihkan noda pakaian di laci kiri mesin bawah.</div>
-          </div>
-          <div class="card-actions">
-            <button class="${detOk ? 'btn-secondary' : 'btn-primary'}" id="btn-add-detergent" ${detOk ? 'disabled' : ''}>
-              ${detOk ? 'Terisi ✓' : 'Tuang Detergen'}
-            </button>
-          </div>
-        </div>
-        <div class="card-row">
-          <div class="card-info">
-            <h3>🌸 Pewangi Pakaian <span class="pill-tag ${softOk ? 'ok' : ''}">${softOk ? 'Wangi +Rp 2.000 ✓' : 'Opsional +Tip'}</span></h3>
-            <div class="card-meta">Bikin cucian wangi segar &amp; pelanggan kasih tip +Rp 2.000!</div>
-          </div>
-          <div class="card-actions">
-            <button class="${softOk ? 'btn-secondary' : 'btn-primary'}" id="btn-add-softener" ${softOk ? 'disabled' : ''}>
-              ${softOk ? 'Terisi ✓' : 'Tuang Pewangi'}
-            </button>
-          </div>
-        </div>
-        <div class="btn-row" style="margin-top:12px; display:flex; gap:8px;">
-          <button class="btn-success" id="btn-start-wash" style="flex:1;" ${detOk ? '' : 'disabled'}>
-            ▶ Mulai Cuci di Mesin Bawah
-          </button>
-        </div>
-      `;
-      this.laundryPanelOpen = false;
-      this.openModal(`Mesin Cuci Bawah #${machineIdx + 1}`, html);
-
-      document.getElementById('btn-add-detergent')?.addEventListener('click', () => {
-        m.hasDetergent = true;
-        sfx.playPlace();
-        this.syncAndSave();
-        renderPrep();
-      });
-      document.getElementById('btn-add-softener')?.addEventListener('click', () => {
-        m.hasSoftener = true;
-        sfx.playPlace();
-        this.syncAndSave();
-        renderPrep();
-      });
-      document.getElementById('btn-start-wash')?.addEventListener('click', () => {
-        if (!m.hasDetergent) {
-          sfx.playAlert();
-          return;
-        }
-        m.status = 'washing';
-        m.progress = 0;
-        sfx.playLaundryWash();
-        this.toast(`Mesin Cuci Bawah #${machineIdx + 1} mulai mencuci pakaian ${m.customerName}!`);
-        this.syncAndSave();
-        this.focusLaundryCamera('counter');
-        if (returnToLaundryPanel) this.openLaundryPanelModal();
-        else this.closeModal();
-      });
-    };
-
-    renderPrep();
+    openLaundryMachinePrepDialog(this.getLaundryUiFlowsHost(), machineIdx, returnToLaundryPanel);
   }
 
   private handleLaundryMachineInteract(machineIdx: number, fromModal = false) {
@@ -5031,174 +4614,36 @@ class JuraganKosGame {
     });
   }
 
+  private _raycastHost: RaycastTargetHost | null = null;
+
   private updateRaycast() {
-    const isIso = this.controls.cameraMode === 'isometric';
-
-    if (!this.started || this.modalOpen) {
-      this.currentTarget = null;
-      this.world.setInteractHighlight(null);
-      this.elPrompt.classList.add('hidden');
-      this.elTouchInteract.classList.add('hidden');
-      return;
+    let host = this._raycastHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get state() { return self.state; },
+        get started() { return self.started; },
+        get modalOpen() { return self.modalOpen; },
+        camera: this.camera,
+        raycaster: this.raycaster,
+        get cameraMode() { return self.controls.cameraMode; },
+        get playerPos() { return self.controls.playerPos; },
+        get interactables() { return self.world.interactables; },
+        rayNdc: this._rayNdc,
+        rayHits: this._rayHits,
+        rayWorldPos: this._rayWorldPos,
+        highlightPos: this._highlightPos,
+        elPrompt: this.elPrompt,
+        elPromptLabel: this.elPromptLabel,
+        elTouchInteract: this.elTouchInteract,
+        get currentTarget() { return self.currentTarget; },
+        set currentTarget(v) { self.currentTarget = v; },
+        setInteractHighlight: (pos) => this.world.setInteractHighlight(pos),
+        isInteractableSkipped: (info, wp, d) => this.isInteractableSkipped(info, wp, d),
+      };
+      this._raycastHost = host;
     }
-
-    let found: InteractableInfo | null = null;
-    let hasFoundPos = false;
-
-    if (!isIso) {
-      this._rayNdc.set(0, 0);
-      this.raycaster.setFromCamera(this._rayNdc, this.camera);
-      this.raycaster.far = 7.2;
-      this._rayHits.length = 0;
-      // Pre-filter to visible interactables within 8.5m so SkinnedMesh raycasting doesn't skin 20+ distant NPCs 10×/sec!
-      const nearbyTargets: THREE.Object3D[] = [];
-      for (const obj of this.world.interactables) {
-        if (!obj.visible) continue;
-        obj.getWorldPosition(this._rayWorldPos);
-        if (this._rayWorldPos.distanceToSquared(this.controls.playerPos) <= 72.25) {
-          nearbyTargets.push(obj);
-        }
-      }
-      const hits =
-        nearbyTargets.length > 0
-          ? this.raycaster.intersectObjects(nearbyTargets, true, this._rayHits)
-          : this._rayHits;
-      for (const hit of hits) {
-        let visible = true;
-        let cur: THREE.Object3D | null = hit.object;
-        while (cur) {
-          if (!cur.visible) {
-            visible = false;
-            break;
-          }
-          cur = cur.parent;
-        }
-        if (!visible) continue;
-
-        const info = hit.object.userData.interactable as InteractableInfo | undefined;
-        if (info) {
-          hit.object.getWorldPosition(this._rayWorldPos);
-          const d = this._rayWorldPos.distanceTo(this.controls.playerPos);
-          if (d <= 4.5 && !this.isInteractableSkipped(info, this._rayWorldPos, d)) {
-            found = info;
-            this._highlightPos.copy(this._rayWorldPos);
-            hasFoundPos = true;
-            break;
-          }
-        }
-      }
-    }
-
-    // Proximity interactable check around the Juragan character (works great in Isometric & Third-Person!)
-    // Also override low-priority raycast hits (bench vs uninstalled banner, healthy light switch vs room door,
-    // or a far object when standing right in front of a room door!)
-    const bannerUnlocked = this.state.tenantsServed > 0 || this.state.rooms.some((r) => r.tenant !== null);
-    if (found && found.kind === 'garden_bench' && bannerUnlocked && !this.state.bannerInstalled) {
-      found = null;
-    } else if (found && found.kind === 'lamp') {
-      const rIdx = found.roomIndex ?? -1;
-      const rm = this.state.rooms[rIdx];
-      const hitDist = this._highlightPos.distanceTo(this.controls.playerPos);
-      // Healthy light switch yields to room door unless player walks right up to the switch
-      if (!rm?.lampBroken && (this.controls.playerPos.z > -5.8 || hitDist > 1.15)) {
-        found = null;
-      }
-    } else if (found && found.kind !== 'door' && this.controls.playerPos.z < -3.65 && this.controls.playerPos.z > -5.45) {
-      // Standing right behind a room's front door from inside: let proximity check weigh the door fairly!
-      const hitDist = this._highlightPos.distanceTo(this.controls.playerPos);
-      if (hitDist > 1.75) {
-        found = null;
-      }
-    }
-    if (!found) {
-      const maxRange = isIso ? 2.65 : 2.35;
-      let bestScore = Infinity;
-      const worldPos = this._rayWorldPos;
-      for (const obj of this.world.interactables) {
-        const objInfo = obj.userData.interactable as InteractableInfo | undefined;
-        let visible = true;
-        // Room doors may have their mesh hidden by Sims-style wall cutaway while inside the room,
-        // so check parent hierarchy visibility (block/floor) instead of the cutaway mesh itself!
-        let cur: THREE.Object3D | null = objInfo?.kind === 'door' ? obj.parent : obj;
-        while (cur) {
-          if (!cur.visible) {
-            visible = false;
-            break;
-          }
-          cur = cur.parent;
-        }
-        if (!visible) continue;
-
-        obj.getWorldPosition(worldPos);
-        // Filter by vertical floor height so Lantai 2 never triggers Lantai 1 doors/objects below (and vice versa)!
-        const dy = worldPos.y - this.controls.playerPos.y;
-        if (dy < -1.15 || dy > 2.85) continue;
-        const d = Math.hypot(
-          worldPos.x - this.controls.playerPos.x,
-          worldPos.z - this.controls.playerPos.z
-        );
-        if (d < maxRange) {
-          const info = obj.userData.interactable as InteractableInfo | undefined;
-          if (info && !this.isInteractableSkipped(info, worldPos, d)) {
-            let bias = 0;
-            if (info.kind === 'banner_kos') {
-              bias = -1.35; // Pasang Papan Kos always beats nearby bench/sit!
-            } else if (info.kind === 'door') {
-              // Door wins cleanly when centered at the doorway or outside; yields when Juragan steps right up to the side switch
-              bias = -0.65;
-            } else if (info.kind === 'lamp') {
-              const rm = info.roomIndex !== undefined ? this.state.rooms[info.roomIndex] : undefined;
-              bias = rm?.lampBroken ? -0.95 : -0.35; // Broken lamp wins for repair; healthy switch wins when standing right in front of it
-            } else if (info.kind === 'garden_bench') {
-              bias = 0.7; // Sitting never steals focus from banner, door, trash, or NPCs
-            } else if (info.kind === 'placed_plant') {
-              bias = 0.45; // Easy to pick up when standing near plant, never steals from doors/NPCs
-            } else if (info.kind === 'street_npc') {
-              const dc = this.state.dailyChores;
-              const doneToday =
-                dc &&
-                dc.day === this.state.day &&
-                ((dc.helpedStreetNpcIds?.includes(info.id) ?? false) ||
-                  (dc.promotedStreetNpcIds?.includes(info.id) ?? false));
-              if (doneToday) bias = 0.65; // Fresh street NPC always wins over one already talked to today
-            }
-            const score = d + bias;
-            if (score < bestScore) {
-              bestScore = score;
-              found = info;
-              this._highlightPos.copy(this._rayWorldPos);
-              hasFoundPos = true;
-            }
-          }
-        }
-      }
-    }
-
-    this.currentTarget = found;
-    this.world.setInteractHighlight(found && hasFoundPos ? this._highlightPos : null);
-    if (found) {
-      let promptLabel = found.label;
-      if (found.kind === 'street_npc') {
-        const dc = this.state.dailyChores;
-        const doneToday =
-          dc &&
-          dc.day === this.state.day &&
-          ((dc.helpedStreetNpcIds?.includes(found.id) ?? false) ||
-            (dc.promotedStreetNpcIds?.includes(found.id) ?? false));
-        if (doneToday) promptLabel = `${found.label} · Sudah hari ini`;
-      }
-      this.elPromptLabel.textContent = promptLabel;
-      this.elPrompt.classList.remove('hidden');
-      // Tombol sentuh: buang info hadiah "(+Rp ...)" dulu supaya labelnya tetap utuh,
-      // karena dulu dipotong mati di 22 karakter ("Bersihkan Sampah (+Rp").
-      const actionOnly = promptLabel.split(' (')[0].trim() || promptLabel;
-      this.elTouchInteract.textContent =
-        actionOnly.length > 26 ? `${actionOnly.slice(0, 25).trimEnd()}…` : actionOnly;
-      this.elTouchInteract.classList.remove('hidden');
-    } else {
-      this.elPrompt.classList.add('hidden');
-      this.elTouchInteract.classList.add('hidden');
-    }
+    updateRaycastTarget(host);
   }
 
   private isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean {
