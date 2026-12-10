@@ -63,7 +63,6 @@ import {
   MAX_STORY_LEVEL,
   pickNextNamedArcForChapter,
   STORY_CHAPTERS,
-  STORY_MILESTONES,
   syncAlumni,
   TENANT_SIDE_STORIES,
   TRAIT_LABELS,
@@ -71,6 +70,7 @@ import {
 import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './storyEndings';
 import { WEEKLY_EVENTS } from './storyEvents';
 import { DILEMMA_CARDS } from './storyDilemmas';
+import { STORY_MILESTONES } from './storyMilestones';
 import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays } from './economyConfig';
 import { decideRentDay } from './game/rentDay';
 import { sfx } from './audio';
