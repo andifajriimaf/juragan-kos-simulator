@@ -4,7 +4,7 @@
 
 import type { GameState, SideBusinessType } from '../../types.ts';
 import { formatRp as formatRupiah, SIDE_BUSINESS_CATALOG } from '../../data/data.ts';
-import { sfx } from '../../audio.ts';
+import { sfx } from '../../audio/index.ts';
 
 /** Bagian `JuraganKosGame` yang dipakai modal usaha sampingan. */
 export interface SideBusinessModalHost {

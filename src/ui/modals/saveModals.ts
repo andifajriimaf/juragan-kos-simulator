@@ -6,7 +6,7 @@ import type { GameState } from '../../types.ts';
 import { decodeSaveCode, encodeSaveCode, isValidSaveState } from '../../game/save/saveCode.ts';
 import { SAVE_KEY, loadState } from '../../game/save/saveState.ts';
 import { rotateBackup } from '../../game/save/saveBackup.ts';
-import { sfx } from '../../audio.ts';
+import { sfx } from '../../audio/index.ts';
 
 /** Bagian `JuraganKosGame` yang dipakai modal backup save. */
 export interface SaveModalHost {

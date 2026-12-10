@@ -5,7 +5,7 @@
 // render + state; perilakunya tidak diubah.
 
 import type { FurnitureType, GameState, GlobalUpgradeType, KosThemeId, StaffId, WallPaintId, YardDecorId } from '../../types.ts';
-import { sfx } from '../../audio.ts';
+import { sfx } from '../../audio/index.ts';
 import type { PhoneAppTab, PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { ShopCategoryTab } from './shopTab.ts';
 
