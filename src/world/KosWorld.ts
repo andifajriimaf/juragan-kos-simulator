@@ -3058,6 +3058,44 @@ export class KosWorld {
       this.colliders.push({ minX: cx - 2.0, maxX: cx + 2.0, minZ: backZ - 0.15, maxZ: backZ + 0.13, floor, requireBlockB: reqB });
     }
 
+    this.buildRoomVipExtras(cx, baseY, divZ, backZ, isVipB, parent, floor, addColliders);
+
+    const { frontWallGroup, doorPivot, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, brokenAlertSprite } = this.buildRoomFront(cx, idx, roomNum, wallCream, darkWoodMat, woodMat, parent, baseY, isVipB, bathCenterZ, addColliders, floor, block);
+
+    const { furnitureMeshes, slotMeshes, fanBlades } = this.buildRoomFurniture(cx, idx, baseY, divZ, bedExt, isVipB, parent, darkWoodMat, woodMat, backZ, addColliders, floor, block);
+    this.buildRoomDecor(cx, idx, baseY, divZ, parent, darkWoodMat, furnitureMeshes, slotMeshes, frontWallGroup);
+
+    this.rooms.push({
+      roomId: roomNum,
+      floor,
+      block,
+      centerX: cx,
+      baseY,
+      wallMat,
+      currentPaint: 'krem',
+      frontWallGroup,
+      backWallMesh,
+      leftWallMesh,
+      rightWallMesh,
+      door: { pivot: doorPivot, targetAngle: 0, currentAngle: 0 },
+      bathDoor: { pivot: bathDoorPivot, targetAngle: 0, currentAngle: 0 },
+      ceilingLight,
+      bulbMesh,
+      bulbMat,
+      bathLight,
+      bathBulbMat,
+      darknessBox,
+      leakPuddle,
+      brokenAlertSprite,
+      furnitureMeshes,
+      slotMeshes,
+      fanBlades,
+      tenantRig: null,
+      tenantBadge: null,
+    });
+  }
+
+  private buildRoomVipExtras(cx: number, baseY: number, divZ: number, backZ: number, isVipB: boolean, parent: THREE.Object3D, floor: 1 | 2, addColliders: boolean) {
     // EXCLUSIVE BLOK B VIP SUITE FEATURES: 65" Luxury Smart TV + Marble Credenza, Accent Wood Panel, & Luxury Oval Spa Bathtub!
     if (isVipB) {
       const vipSlate = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.45 });
@@ -3191,7 +3229,9 @@ export class KosWorld {
         });
       }
     }
+  }
 
+  private buildRoomFront(cx: number, idx: number, roomNum: number, wallCream: THREE.Material, darkWoodMat: THREE.Material, woodMat: THREE.Material, parent: THREE.Object3D, baseY: number, isVipB: boolean, bathCenterZ: number, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B'): { frontWallGroup: THREE.Group; doorPivot: THREE.Group; ceilingLight: THREE.PointLight; bulbMesh: THREE.Mesh; bulbMat: THREE.MeshStandardMaterial; bathLight: THREE.PointLight; bathBulbMat: THREE.MeshStandardMaterial; darknessBox: THREE.Mesh; leakPuddle: THREE.Mesh; brokenAlertSprite: THREE.Sprite } {
     const frontWallGroup = new THREE.Group();
     parent.add(frontWallGroup);
 
@@ -3460,7 +3500,10 @@ export class KosWorld {
     brokenAlertSprite.scale.set(0.58, 0.58, 1);
     brokenAlertSprite.visible = false;
     parent.add(brokenAlertSprite);
+    return { frontWallGroup, doorPivot, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, brokenAlertSprite };
+  }
 
+  private buildRoomFurniture(cx: number, idx: number, baseY: number, divZ: number, bedExt: number, isVipB: boolean, parent: THREE.Object3D, darkWoodMat: THREE.Material, woodMat: THREE.Material, backZ: number, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B'): { furnitureMeshes: Record<FurnitureType, THREE.Group>; slotMeshes: Record<FurnitureType, THREE.Mesh>; fanBlades: THREE.Group } {
     const furnitureMeshes = {} as Record<FurnitureType, THREE.Group>;
     const slotMeshes = {} as Record<FurnitureType, THREE.Mesh>;
     const fanBlades = new THREE.Group();
@@ -3955,7 +3998,10 @@ export class KosWorld {
         requireBlockB: reqBlockB,
       });
     }
+    return { furnitureMeshes, slotMeshes, fanBlades };
+  }
 
+  private buildRoomDecor(cx: number, idx: number, baseY: number, divZ: number, parent: THREE.Object3D, darkWoodMat: THREE.Material, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>, frontWallGroup: THREE.Group) {
     // 5. AC 1/2 PK (bodi putih mengkilap, louver swing miring, display suhu LED, & pipa ke dinding)
     const acGroup = new THREE.Group();
     acGroup.position.set(cx - 0.9, baseY + 2.55, divZ + 0.17);
@@ -4173,35 +4219,6 @@ export class KosWorld {
     parent.add(posterGroup);
     furnitureMeshes.poster = posterGroup;
     slotMeshes.poster = this.createSlotBox(cx - 1.05, baseY + 1.75, divZ + 0.17, 0.95, 0.7, 0.14, idx, 'poster', 'Pasang Wall Art', parent);
-
-    this.rooms.push({
-      roomId: roomNum,
-      floor,
-      block,
-      centerX: cx,
-      baseY,
-      wallMat,
-      currentPaint: 'krem',
-      frontWallGroup,
-      backWallMesh,
-      leftWallMesh,
-      rightWallMesh,
-      door: { pivot: doorPivot, targetAngle: 0, currentAngle: 0 },
-      bathDoor: { pivot: bathDoorPivot, targetAngle: 0, currentAngle: 0 },
-      ceilingLight,
-      bulbMesh,
-      bulbMat,
-      bathLight,
-      bathBulbMat,
-      darknessBox,
-      leakPuddle,
-      brokenAlertSprite,
-      furnitureMeshes,
-      slotMeshes,
-      fanBlades,
-      tenantRig: null,
-      tenantBadge: null,
-    });
   }
 
   private createSlotBox(
