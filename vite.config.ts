@@ -126,8 +126,8 @@ export default defineConfig({
           if (id.includes('node_modules/three')) return 'three';
           if (
             id.includes('/src/story/story.ts') ||
-            id.includes('/src/data.ts') ||
-            id.includes('/src/economyConfig.ts')
+            id.includes('/src/data/data.ts') ||
+            id.includes('/src/data/economyConfig.ts')
           ) {
             return 'game-content';
           }

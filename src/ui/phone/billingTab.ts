@@ -3,8 +3,8 @@
 // sendiri (SRP). Isi & perilakunya tidak diubah, hanya pindah file.
 
 import type { GameState } from '../../types.ts';
-import { computeRoomRent, formatRp } from '../../data.ts';
-import { ECONOMY_CONFIG } from '../../economyConfig.ts';
+import { computeRoomRent, formatRp } from '../../data/data.ts';
+import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { escapeHtml } from '../html.ts';
 
 /** HTML layar Tagihan: ringkasan potensi sewa + kartu tagihan tiap kamar terisi. */

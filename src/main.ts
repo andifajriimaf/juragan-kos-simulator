@@ -45,7 +45,7 @@ import {
   roomHasBed,
   SIDE_BUSINESS_CATALOG,
   YARD_DECOR_CATALOG,
-} from './data';
+} from './data/data';
 import {
   createNamedArcTenant,
   ensureStoryProgress,
@@ -67,7 +67,7 @@ import { DILEMMA_CARDS } from './story/storyDilemmas';
 import { STORY_MILESTONES } from './story/storyMilestones';
 import { getDailyVillageGossip } from './story/storyGossip';
 import { getNightCliffhanger, getTomorrowTargets } from './story/storyHints';
-import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays } from './economyConfig';
+import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
 import { decideRentDay } from './game/rentDay';
 import { sfx } from './audio';
 import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
@@ -84,7 +84,7 @@ import { escapeHtml } from './ui/html';
 import { renderBankruptcyModalHtml } from './ui/bankruptcyModal';
 import { HUD_TOUR_STEPS, renderHudTourCard } from './ui/hudTour';
 import { pauseMenuText } from './ui/pauseMenu';
-import { runSelfTests, showSelfTestResults } from './selftest';
+import { runSelfTests, showSelfTestResults } from './ui/selftest';
 import { getRoomCenterX as getRoomCenterXCoord, updateTenantActivities } from './game/tenantSchedule';
 import {
   applySalaryOffer,

@@ -12,7 +12,7 @@ import { CHARACTER_ARCS } from '../story/storyArcs.ts';
 import { TENANT_SIDE_STORIES } from '../story/storySideStories.ts';
 import { ACHIEVEMENTS } from '../story/storyAchievements.ts';
 import { getEndingSummary, recordEndingIfNeeded } from '../story/storyEndings.ts';
-import { ECONOMY_CONFIG, getRatingTierInfo } from '../economyConfig.ts';
+import { ECONOMY_CONFIG, getRatingTierInfo } from '../data/economyConfig.ts';
 import { applySalaryOffer, getStaffMorale, getStaffSalary } from './staffSalary.ts';
 
 export interface SelfTestResult {

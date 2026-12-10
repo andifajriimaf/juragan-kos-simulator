@@ -1,5 +1,5 @@
 import type { GameState, NamedArcId, StoryProgress, TenantData } from '../types';
-import { ECONOMY_CONFIG } from '../economyConfig.ts';
+import { ECONOMY_CONFIG } from '../data/economyConfig.ts';
 import {
   EARLY_MASTER_BEATS,
   LATE_MASTER_BEATS,
