@@ -6,6 +6,7 @@ import {
   MASTER_TIER_NARRATIVES,
   MASTER_TIER_TITLES,
 } from './storyMasterBeats.ts';
+import { TRAIT_LABELS } from './storyTraits.ts';
 
 export interface StoryMission {
   id: string;
@@ -978,13 +979,8 @@ export function getRivalStats(state: GameState) {
 // 1) 5 TOKOH ANAK KOS BERNAMA + SIFAT + ARC CERITA 3 LANGKAH
 // ============================================================================
 
-export const TRAIT_LABELS: Record<TenantTrait, { label: string; desc: string; color: string }> = {
-  rapi: { label: 'Rapi', desc: 'Kamar jarang kotor, sensitif sama kebisingan & kebersihan.', color: '#0284c7' },
-  jorok: { label: 'Jorok', desc: 'Sering ninggalin sampah, tapi santai soal fasilitas.', color: '#b45309' },
-  berisik: { label: 'Berisik', desc: 'Sering pulang malam/rame, gampang bikin tetangga komplain.', color: '#dc2626' },
-  pelit: { label: 'Pelit', desc: 'Peluang telat bayar paling tinggi, sensitif sama kenaikan sewa.', color: '#7c3aed' },
-  ramah: { label: 'Ramah', desc: 'Suka bantu & kasih review bagus, tapi gampang sakit hati kalau dibentak.', color: '#15803d' },
-};
+// TRAIT_LABELS sudah dipindah ke `./storyTraits.ts`.
+
 
 export interface CharacterArcStepDef {
   step: 1 | 2 | 3;

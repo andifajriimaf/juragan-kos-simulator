@@ -60,8 +60,8 @@ import {
   pickNextNamedArcForChapter,
   STORY_CHAPTERS,
   syncAlumni,
-  TRAIT_LABELS,
 } from './story';
+import { TRAIT_LABELS } from './storyTraits';
 import { TENANT_SIDE_STORIES } from './storySideStories';
 import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './storyEndings';
 import { ACHIEVEMENTS } from './storyAchievements';
