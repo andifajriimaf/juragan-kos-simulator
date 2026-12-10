@@ -6,7 +6,7 @@
 
 import type { FurnitureType, GameState, GlobalUpgradeType, KosThemeId, StaffId, WallPaintId, YardDecorId } from '../../types.ts';
 import { sfx } from '../../audio.ts';
-import type { PhoneAppTab, PhoneCallbacks } from '../JuraganPhoneUI.ts';
+import type { PhoneAppTab, PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { ShopCategoryTab } from './shopTab.ts';
 
 /** State HP yang boleh dibaca/diubah handler klik (disediakan oleh shell HP). */

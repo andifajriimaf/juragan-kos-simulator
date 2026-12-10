@@ -74,16 +74,16 @@ import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pic
 import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, resolveStreetNpcPortraitProfile } from './world/streetWalkers';
 import { PlayerControls } from './controls/PlayerControls';
 import { CharacterCreatorUI, DEFAULT_APPEARANCE } from './ui/CharacterCreator';
-import { DialogueChoice, NpcDialogueUI } from './ui/NpcDialogueUI';
-import { JuraganPhoneUI, makeUniqueNpcAvatar } from './ui/JuraganPhoneUI';
+import { DialogueChoice, NpcDialogueUI } from './ui/dialogue/NpcDialogueUI';
+import { JuraganPhoneUI, makeUniqueNpcAvatar } from './ui/phone/JuraganPhoneUI';
 import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
-import { playCinematic } from './ui/cinematic';
-import type { HelpTab } from './ui/helpContent';
-import { renderSettingsModalHtml, type SettingsTab } from './ui/settingsContent';
+import { playCinematic } from './ui/dialogue/cinematic';
+import type { HelpTab } from './ui/help/helpContent';
+import { renderSettingsModalHtml, type SettingsTab } from './ui/settings/settingsContent';
 import { escapeHtml } from './ui/html';
-import { renderBankruptcyModalHtml } from './ui/bankruptcyModal';
-import { HUD_TOUR_STEPS, renderHudTourCard } from './ui/hudTour';
-import { pauseMenuText } from './ui/pauseMenu';
+import { renderBankruptcyModalHtml } from './ui/modals/bankruptcyModal';
+import { HUD_TOUR_STEPS, renderHudTourCard } from './ui/help/hudTour';
+import { pauseMenuText } from './ui/modals/pauseMenu';
 import { runSelfTests, showSelfTestResults } from './ui/selftest';
 import { getRoomCenterX as getRoomCenterXCoord, updateTenantActivities } from './game/tenant/tenantSchedule';
 import {
@@ -108,15 +108,15 @@ import {
   setDifficulty,
   type DifficultyId,
 } from './game/core/difficulty';
-import { getTextSpeedId, setTextSpeed, TEXT_SPEED_ORDER, TEXT_SPEEDS } from './ui/textSpeed';
-import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, TEXT_SCALES } from './ui/textScale';
+import { getTextSpeedId, setTextSpeed, TEXT_SPEED_ORDER, TEXT_SPEEDS } from './ui/settings/textSpeed';
+import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, TEXT_SCALES } from './ui/settings/textScale';
 import {
   applyReducedMotionToBody,
   getMotionPreference,
   resolveReducedMotion,
   setMotionPreference,
   type MotionPreference,
-} from './ui/motionPref';
+} from './ui/settings/motionPref';
 import { clearErrorLog, formatErrorReport, loadErrorLog, recordRuntimeError } from './game/core/errorLog';
 import { installSeededRandomFromQuery } from './game/core/rng';
 import { isInteractionSkipped } from './game/core/interactionRules';

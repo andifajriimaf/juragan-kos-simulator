@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bankruptcyCauses, renderBankruptcyModalHtml, type BankruptcyContext } from '../src/ui/bankruptcyModal.ts';
+import { bankruptcyCauses, renderBankruptcyModalHtml, type BankruptcyContext } from '../src/ui/modals/bankruptcyModal.ts';
 
 function ctx(overrides: Partial<BankruptcyContext> = {}): BankruptcyContext {
   return {

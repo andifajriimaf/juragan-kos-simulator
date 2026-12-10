@@ -1,4 +1,4 @@
-import { formatRp } from '../data/data.ts';
+import { formatRp } from '../../data/data.ts';
 
 export interface BankruptcyContext {
   reasonTitle: string;

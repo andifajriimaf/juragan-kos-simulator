@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderHelpModalHtml, type HelpTab } from '../src/ui/helpContent.ts';
+import { renderHelpModalHtml, type HelpTab } from '../src/ui/help/helpContent.ts';
 
 const tabs: HelpTab[] = ['kontrol', 'alur', 'etika', 'ekspansi'];
 

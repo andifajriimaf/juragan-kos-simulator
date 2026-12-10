@@ -1,7 +1,7 @@
-import { escapeHtml } from './html.ts';
+import { escapeHtml } from '../html.ts';
 import { TEXT_SPEED_ORDER, TEXT_SPEEDS, type TextSpeedId } from './textSpeed.ts';
 import { TEXT_SCALE_ORDER, TEXT_SCALES, type TextScaleId } from './textScale.ts';
-import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../game/core/difficulty.ts';
+import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../../game/core/difficulty.ts';
 import type { MotionPreference } from './motionPref.ts';
 
 export type SettingsTab = 'audio' | 'kos' | 'save' | 'tes';

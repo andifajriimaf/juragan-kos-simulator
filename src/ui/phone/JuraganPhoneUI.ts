@@ -7,23 +7,23 @@ import {
   StaffId,
   WallPaintId,
   YardDecorId,
-} from '../types';
+} from '../../types';
 
-import { formatClock } from '../data/data';
-import { sfx } from '../audio';
-import { renderBillingTab } from './phone/billingTab.ts';
-import { renderBankTab } from './phone/bankTab.ts';
-import { renderHomeTab } from './phone/homeTab.ts';
-import { renderCalendarTab } from './phone/calendarTab.ts';
-import { renderRivalTab } from './phone/rivalTab.ts';
-import { handlePhoneScreenClick } from './phone/screenActions.ts';
-import { renderWhatsAppTab } from './phone/whatsAppTab.ts';
-import { renderShopTab } from './phone/shopTab.ts';
-import { makeUniqueNpcAvatar } from './npcAvatar.ts';
+import { formatClock } from '../../data/data';
+import { sfx } from '../../audio';
+import { renderBillingTab } from './billingTab.ts';
+import { renderBankTab } from './bankTab.ts';
+import { renderHomeTab } from './homeTab.ts';
+import { renderCalendarTab } from './calendarTab.ts';
+import { renderRivalTab } from './rivalTab.ts';
+import { handlePhoneScreenClick } from './screenActions.ts';
+import { renderWhatsAppTab } from './whatsAppTab.ts';
+import { renderShopTab } from './shopTab.ts';
+import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
 
 export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'rival';
 export type { ShopCategoryTab };
-import type { ShopCategoryTab } from './phone/shopTab.ts';
+import type { ShopCategoryTab } from './shopTab.ts';
 
 export { makeUniqueNpcAvatar };
 
