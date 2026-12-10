@@ -3076,6 +3076,7 @@ class JuraganKosGame {
       portraitImageForTenant: (t) => this.portraitImageForTenant(t),
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       playTenantGesture: (roomIdx, gesture, duration) => this.world.playTenantGesture(roomIdx, gesture, duration),
+      getTenantWalkState: (roomIdx) => this.world.getTenantWalkState(roomIdx),
     };
   }
 

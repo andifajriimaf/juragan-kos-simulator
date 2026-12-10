@@ -440,6 +440,7 @@ export class KosWorld {
     roomIndex: number;
     waypoints: { x: number; y: number; z: number }[];
     wpIdx: number;
+    elapsedSec: number;
   } | null = null;
   private nightGuestRig: AnimatedFbxCharacter | null = null;
   private nightGuestSpawning = false;
@@ -470,7 +471,7 @@ export class KosWorld {
   public onRivalArrived: ((stage: number) => void) | null = null;
   public onTrafficHonk: ((kind: 'car' | 'motor') => void) | null = null;
   private ojolHonkCooldown = 0;
-  private tenantIds: (string | null)[] = Array(9).fill(null);
+  private tenantIds: (string | null)[] = Array(12).fill(null);
 
   // Warm Warung Life golden-hour / cozy sky palette
   private skyColorDay = new THREE.Color(0x9bd6f2);
@@ -990,6 +991,17 @@ export class KosWorld {
     this.pakRtRig.setWalking(true);
   }
 
+  public getTenantWalkState(roomIndex: number): 'moving_in' | 'walking_back' | null {
+    if (this.movingInTenant && this.movingInTenant.roomIndex === roomIndex) {
+      return 'moving_in';
+    }
+    const rv = this.rooms[roomIndex];
+    if (rv?.tenantRoam?.mode === 'walking_to_room') {
+      return 'walking_back';
+    }
+    return null;
+  }
+
   public walkProspectiveIntoRoom(roomIndex: number) {
     if (!this.prospectiveRig) return;
     const rv = this.rooms[roomIndex];
@@ -1007,7 +1019,8 @@ export class KosWorld {
 
     const waypoints: { x: number; y: number; z: number }[] = [];
     if (rv.floor === 2) {
-      // Walk to exterior stairs on the left side, climb up, then walk along Floor 2 balcony (& skybridge if Blok B) to room door!
+      // Walk around Koi Pond if present -> exterior stairs on left -> climb up -> Floor 2 balcony (& skybridge if Blok B)
+      this.pushKolamSafeWaypoints(waypoints, rig.group.position.x, rig.group.position.z, -6.82, 2.05);
       waypoints.push(...getStairwayUpWaypoints(FLOOR2_Y, 0.02));
       if (rv.block === 'B') {
         waypoints.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
@@ -1020,11 +1033,12 @@ export class KosWorld {
       waypoints.push({ x: rv.centerX, y: 0.12, z: -1.9 });
       waypoints.push({ x: rv.centerX, y: 0.14, z: -5.2 });
     } else {
+      this.pushKolamSafeWaypoints(waypoints, rig.group.position.x, rig.group.position.z, rv.centerX, -1.9);
       waypoints.push({ x: rv.centerX, y: 0.12, z: -1.9 });
       waypoints.push({ x: rv.centerX, y: 0.14, z: -5.2 });
     }
     rig.setWalking(true);
-    this.movingInTenant = { rig, roomIndex, waypoints, wpIdx: 0 };
+    this.movingInTenant = { rig, roomIndex, waypoints, wpIdx: 0, elapsedSec: 0 };
   }
 
   public playNightGuestGesture(gesture: CharacterGesture, duration = 1.2) {
@@ -5016,10 +5030,21 @@ export class KosWorld {
               });
               const parentObj =
                 rState.floor === 2
-                  ? this.secondFloorGroup
+                  ? rState.block === 'B'
+                    ? this.blockBSecondFloorGroup
+                    : this.secondFloorGroup
                   : rState.block === 'B'
                   ? this.blockBGroup
                   : this.scene;
+              const bedZ = rState.block === 'B' ? -8.3 : -7.1;
+              if ((rState.tenant?.activity || 'in_room') === 'in_room' && !rState.invitedIn) {
+                rig.setSitting(true);
+                rig.group.position.set(rv.centerX - 0.44, rv.baseY + 0.16, bedZ + 0.05);
+                rig.group.rotation.set(0, Math.PI / 2, 0);
+              }
+              if (this.movingInTenant && this.movingInTenant.roomIndex === idx) {
+                rig.group.visible = false;
+              }
               parentObj.add(rig.group);
               this.interactables.push(rig.group);
               rv.tenantRig = rig;
@@ -10313,7 +10338,8 @@ export class KosWorld {
         }
       }
       if (rv.tenantRig) {
-        const hiddenAway = act === 'out' || rv.tenantRoam?.mode === 'away_outside';
+        const walkingOutNow = rv.tenantRoam?.mode === 'walking_out_gate';
+        const hiddenAway = (act === 'out' && !walkingOutNow) || rv.tenantRoam?.mode === 'away_outside';
         // Hide static room tenantRig while the newly accepted tenant is still walking into the room or away outside!
         rv.tenantRig.group.visible = !hiddenAway && !(this.movingInTenant && this.movingInTenant.roomIndex === idx);
         if (rv.tenantRig.group.visible) {
@@ -10743,6 +10769,7 @@ export class KosWorld {
     // Animate newly accepted tenant walking into their new room!
     if (this.movingInTenant) {
       const mt = this.movingInTenant;
+      mt.elapsedSec += dt;
       const wp = mt.waypoints[mt.wpIdx];
       const pos = mt.rig.group.position;
       const dx = wp.x - pos.x;
@@ -10751,15 +10778,24 @@ export class KosWorld {
       const dist = Math.hypot(dx, dy, dz);
       // Open room door smoothly when approaching the room entrance
       const targetRv = this.rooms[mt.roomIndex];
+      const targetRoomState = state.rooms[mt.roomIndex];
       if (targetRv && mt.wpIdx >= mt.waypoints.length - 1) {
-        targetRv.door.targetAngle = -Math.PI * 0.52;
+        targetRv.door.targetAngle = Math.PI * 0.55;
       }
-      if (dist < 0.28) {
+      if (mt.elapsedSec > 26) {
+        // Failsafe: never leave a newly moved-in tenant permanently invisible if blocked by stairs/colliders
+        this.scene.remove(mt.rig.group);
+        if (targetRv) {
+          targetRv.door.targetAngle = targetRoomState?.doorOpen ? Math.PI * 0.55 : 0;
+          if (targetRv.tenantRig) targetRv.tenantRig.group.visible = true;
+        }
+        this.movingInTenant = null;
+      } else if (dist < 0.28) {
         mt.wpIdx += 1;
         if (mt.wpIdx >= mt.waypoints.length) {
           this.scene.remove(mt.rig.group);
           if (targetRv) {
-            targetRv.door.targetAngle = 0;
+            targetRv.door.targetAngle = targetRoomState?.doorOpen ? Math.PI * 0.55 : 0;
             if (targetRv.tenantRig) targetRv.tenantRig.group.visible = true;
           }
           this.movingInTenant = null;
