@@ -5765,6 +5765,40 @@ export class KosWorld {
 
     const g = new THREE.Group();
     if (type === 'none') {
+      this.buildEmptySideBusinessPlot(g);
+    } else {
+      const isLaundry = type === 'laundry';
+      const isLuxLaundry = isLaundry && laundryLuxury;
+      const accent = type === 'warung' ? 0xea580c : isLuxLaundry ? 0x0f172a : type === 'laundry' ? 0x0284c7 : 0x16a34a;
+      const title =
+        type === 'warung'
+          ? 'WARUNG MAKAN & KOPI'
+          : isLuxLaundry
+          ? 'LAUNDRY PREMIUM'
+          : type === 'laundry'
+          ? 'LAUNDRY KILOAN'
+          : 'KIOS & MART 24 JAM';
+      this.buildSideBusinessShell(type, g, isLaundry, isLuxLaundry, accent);
+      this.buildSideBusinessProps(type, g, isLuxLaundry);
+      this.buildSideBusinessSign(type, g, accent, title, isLaundry, isLuxLaundry);
+      if (type !== 'laundry') {
+        tagInteractable(g, {
+          id: 'side_business',
+          kind: 'side_business',
+          label: `Kelola ${title}`,
+        });
+      }
+    }
+    this.sideBusinessGroup.add(g);
+    if (type === 'warung') {
+      this.sideBusinessGroup.add(this.warungCustomersGroup);
+    }
+    if (type !== 'laundry') {
+      this.interactables.push(g);
+    }
+  }
+
+  private buildEmptySideBusinessPlot(g: THREE.Group) {
       // Unmistakable open kiosk foundation + double-sided signboard + floating badge!
       this.addBox(3.8, 0.12, 2.8, 0, 0.06, 0, this.mat(0xd6d3d1, 0.85), g);
       const postMat = this.mat(0x78350f, 0.8);
@@ -5804,18 +5838,9 @@ export class KosWorld {
         kind: 'side_business',
         label: 'Buka Usaha di Lahan Sebelah (Warung / Laundry)',
       });
-    } else {
-      const isLaundry = type === 'laundry';
-      const isLuxLaundry = isLaundry && laundryLuxury;
-      const accent = type === 'warung' ? 0xea580c : isLuxLaundry ? 0x0f172a : type === 'laundry' ? 0x0284c7 : 0x16a34a;
-      const title =
-        type === 'warung'
-          ? 'WARUNG MAKAN & KOPI'
-          : isLuxLaundry
-          ? 'LAUNDRY PREMIUM'
-          : type === 'laundry'
-          ? 'LAUNDRY KILOAN'
-          : 'KIOS & MART 24 JAM';
+  }
+
+  private buildSideBusinessShell(type: string, g: THREE.Group, isLaundry: boolean, isLuxLaundry: boolean, accent: number) {
       // Open-front cozy stylized kiosk (spacious 5.1m x 3.5m room for Laundry!)
       const floorMat = isLaundry
         ? new THREE.MeshStandardMaterial({
@@ -6293,6 +6318,9 @@ export class KosWorld {
         priceStand.position.set(-1.65, 1.14, counterZ);
         g.add(priceStand);
       }
+  }
+
+  private buildSideBusinessProps(type: string, g: THREE.Group, isLuxLaundry: boolean) {
       // Detailed props per business type clearly visible in the open front!
       if (type === 'warung') {
         // Glass food display showcase (etalase warung) + warm bowls + stools!
@@ -6590,6 +6618,9 @@ export class KosWorld {
           }
         }
       }
+  }
+
+  private buildSideBusinessSign(type: string, g: THREE.Group, accent: number, title: string, isLaundry: boolean, isLuxLaundry: boolean) {
       const signTex = makeCanvasTexture(480, 112, (ctx, w, h) => {
         ctx.fillStyle = '#' + accent.toString(16).padStart(6, '0');
         ctx.beginPath();
@@ -6632,22 +6663,6 @@ export class KosWorld {
         signMesh.position.set(0, 2.95, 1.25);
         g.add(signMesh);
       }
-
-      if (type !== 'laundry') {
-        tagInteractable(g, {
-          id: 'side_business',
-          kind: 'side_business',
-          label: `Kelola ${title}`,
-        });
-      }
-    }
-    this.sideBusinessGroup.add(g);
-    if (type === 'warung') {
-      this.sideBusinessGroup.add(this.warungCustomersGroup);
-    }
-    if (type !== 'laundry') {
-      this.interactables.push(g);
-    }
   }
 
   public setElevatorTargetFloor(floor: 1 | 2) {
