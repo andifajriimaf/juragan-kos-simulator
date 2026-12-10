@@ -150,6 +150,8 @@ import { consumeLaundrySupplies, laundryPricePerItem } from './game/economy/laun
 import { supplyPackCost } from './game/economy/supplyService';
 import { isBuDewiOpenTime, isLaundryOpenTime } from './game/economy/businessHours';
 import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals';
+import { sendRentReminderWaAction } from './ui/interactions/rentReminderWa';
+import { handleLaundryMachineInteractAction } from './ui/interactions/laundryMachineInteract';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
 import { openSettingsModal, type SettingsModalHost } from './ui/modals/settingsModal';
@@ -2327,115 +2329,23 @@ class JuraganKosGame {
   }
 
   private sendRentReminderWa(roomIndex: number) {
-    const room = this.state.rooms[roomIndex];
-    const t = room?.tenant;
-    if (!t) return;
-    const rent = t.agreedRent || computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
-    const timeLabel = `${String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0')}.${String(
-      Math.floor((this.state.timeOfDay % 1) * 60)
-    ).padStart(2, '0')}`;
-    if (!this.state.whatsappMessages) this.state.whatsappMessages = [];
-
-    // If tenant is DUE or LATE, billing via WA triggers real Bank Transfer visible in m-Banking!
-    if (t.rentStatus === 'due' || t.rentStatus === 'late') {
-      const wasLate = t.rentStatus === 'late';
-      // Late tenants may stall once on first WA chase so player can chase again via WA!
-      const alreadyChasedLate = this.state.whatsappMessages.some(
-        (m) => m.roomId === room.id && m.day === this.state.day && m.isReminder && m.text.includes('tagih ulang')
-      );
-      if (wasLate && !alreadyChasedLate && Math.random() < 0.35) {
-        this.state.whatsappMessages.push({
-          id: `wa_rem_${Date.now()}_${++this.waMsgSeq}_${room.id}`,
-          roomIndex,
-          roomId: room.id,
-          senderName: t.name,
-          senderRole: t.archetypeLabel,
-          avatarUrl: this.portraitImageForTenant(t),
-          day: this.state.day,
-          timeLabel,
-          replyText: `Halo ${t.name}, sewa Kamar ${room.id} (${formatRupiah(rent)}) sudah menunggak. Mohon segera transfer ya.`,
-          text: `Maaf banget Juragan 🙏 gaji baru cair sebentar lagi — tolong tagih ulang lewat WA ini ya, langsung saya transfer!`,
-          read: true,
-          isReminder: true,
-        });
-        sfx.playBell();
-        this.toast(`${t.name} masih menunggak — ketuk "Tagih Ulang via WA" di WhatsApp/Tagihan!`, 'warn');
-        this.save();
-        this.phone.refresh(this.state);
-        return;
-      }
-
-      // Penghuni yang sudah mencicil 50% hanya menagih SISANYA, jangan ditagih sewa penuh lagi.
-      const owed = Math.max(0, rent - (t.partialRentPaid ?? 0));
-      const lateFee = wasLate ? 25_000 : 0;
-      const totalPaid = owed + lateFee;
-      this.state.money += totalPaid;
-      this.state.totalEarned += totalPaid;
-      t.rentStatus = 'paid';
-      this.recordWeeklyProgress('collect_rent', 1);
-      t.missedPayments = 0;
-      t.politePayDay = undefined;
-      t.politeEvictOnMiss = false;
-      t.partialRentPaid = 0;
-      t.nextBillDay = nextRentBillDay(this.state.day);
-      ensureStoryProgress(this.state).rentsCollectedCount += 1;
-
-      this.logBankTx(
-        wasLate
-          ? `Transfer Tunggakan WA · ${t.name} (K.${room.id})`
-          : `Transfer Sewa WA · ${t.name} (K.${room.id})`,
-        totalPaid,
-        'sewa'
-      );
-
-      this.state.whatsappMessages.push({
-        id: `wa_rem_${Date.now()}_${++this.waMsgSeq}_${room.id}`,
-        roomIndex,
-        roomId: room.id,
-        senderName: t.name,
-        senderRole: t.archetypeLabel,
-        avatarUrl: this.portraitImageForTenant(t),
-        day: this.state.day,
-        timeLabel,
-        replyText: wasLate
-          ? `Halo ${t.name}, penagihan ulang tunggakan sewa Kamar ${room.id} sebesar ${formatRupiah(totalPaid)} (termasuk denda keterlambatan) ya.`
-          : `Halo ${t.name}, pengingat tagihan kos bulanan Kamar ${room.id} sebesar ${formatRupiah(rent)} ya.`,
-        text: `Siap Juragan! Barusan sudah saya transfer ${formatRupiah(totalPaid)} ke rekening m-Banking Juragan ya. Terima kasih 🙏`,
-        read: true,
-        isReminder: true,
-      });
-
-      sfx.playCash();
-      this.world.spawnRoomFeedback(roomIndex, 'cash');
-      this.toast(`Transfer masuk +${formatRupiah(totalPaid)} dari ${t.name} (K.${room.id})! Cek di m-Banking.`);
-      this.syncAndSave();
-      this.phone.refresh(this.state);
-      return;
-    }
-
-    // Tenant already paid — only allow friendly schedule reminder within 2 days of due date, once per cycle
-    const billDay = t.nextBillDay ?? this.state.day;
-    if (billDay - this.state.day > 2) return;
-    if (t.lastScheduleReminderBillDay === billDay) return;
-    t.lastScheduleReminderBillDay = billDay;
-    this.state.whatsappMessages.push({
-      id: `wa_rem_${Date.now()}_${++this.waMsgSeq}_${room.id}`,
-      roomIndex,
-      roomId: room.id,
-      senderName: t.name,
-      senderRole: t.archetypeLabel,
-      avatarUrl: this.portraitImageForTenant(t),
-      day: this.state.day,
-      timeLabel,
-      text: `Siap Juragan! Catatan jadwal sewa berikutnya Kamar ${room.id} (${formatRupiah(rent)}/10 hari) sudah saya simpan.`,
-      replyText: `Halo ${t.name}, pengingat ramah jadwal tagihan kos Kamar ${room.id} sebesar ${formatRupiah(rent)} untuk jatuh tempo berikutnya ya.`,
-      read: true,
-      isReminder: true,
-    });
-    sfx.playBell();
-    this.toast(`Pengingat jadwal WA terkirim ke ${t.name} (Kamar ${room.id})!`);
-    this.save();
-    this.phone.refresh(this.state);
+    const self = this;
+    sendRentReminderWaAction(
+      {
+        get state() { return self.state; },
+        get phone() { return self.phone; },
+        get world() { return self.world; },
+        get waMsgSeq() { return self.waMsgSeq; },
+        set waMsgSeq(v) { self.waMsgSeq = v; },
+        logBankTx: (title, amount, category) => self.logBankTx(title, amount, category),
+        portraitImageForTenant: (tenant) => self.portraitImageForTenant(tenant),
+        recordWeeklyProgress: (kind, delta) => self.recordWeeklyProgress(kind, delta),
+        save: () => self.save(),
+        syncAndSave: () => self.syncAndSave(),
+        toast: (msg, tone) => self.toast(msg, tone),
+      },
+      roomIndex
+    );
   }
 
   private portraitImageForTenant(t: {
@@ -3985,98 +3895,20 @@ class JuraganKosGame {
   }
 
   private handleLaundryMachineInteract(machineIdx: number, fromModal = false) {
-    const laundry = this.ensureLaundry();
-    const m = laundry.machines[machineIdx];
-    if (!m) return;
-    const held = laundry.held;
-
-    if (m.status === 'idle') {
-      if (held && !held.clean) {
-        // Deterjen itu modal: tanpa stok, cucian tidak bisa dicuci (jangan sampai cuci gratis).
-        const needSoap = held.clothesCount || 1;
-        const soapRisk = this.ensureRisk();
-        if (!hasSuppliesInStock(soapRisk.laundrySupplies, needSoap, this.state.testMode)) {
-          sfx.playAlert();
-          this.toast(`Deterjen habis (butuh ${needSoap} pcs)! Beli stok di HP → Toko Online → Bahan Laundry.`, 'warn');
-          return;
-        }
-        m.status = 'prep_wash';
-        m.customerId = held.customerId;
-        m.customerName = held.customerName;
-        m.clothesCount = held.clothesCount;
-        m.progress = 0;
-        m.hasDetergent = false;
-        m.hasSoftener = false;
-        laundry.held = null;
-        sfx.playPlace();
-        this.syncAndSave();
-        this.openLaundryMachinePrepModal(machineIdx, fromModal);
-      } else {
-        this.toast(
-          `Mesin Tingkat #${machineIdx + 1} kosong. Terima pakaian kotor dari pelanggan di konter dulu!`
-        );
-      }
-      return;
-    }
-
-    if (m.status === 'prep_wash') {
-      this.openLaundryMachinePrepModal(machineIdx, fromModal);
-      return;
-    }
-
-    if (m.status === 'washing') {
-      this.toast(
-        `Mesin Bawah #${machineIdx + 1} sedang mencuci ${m.clothesCount} pakaian ${m.customerName} (${Math.round(m.progress * 100)}%)...`
-      );
-      return;
-    }
-
-    if (m.status === 'washed') {
-      m.status = 'drying';
-      m.progress = 0;
-      sfx.playLaundryWash();
-      this.toast(
-        `Pakaian ${m.customerName} dipindah ke Mesin Pengering Atas #${machineIdx + 1} — proses pengeringan dimulai!`
-      );
-      this.syncAndSave();
-      if (fromModal) this.openLaundryPanelModal();
-      return;
-    }
-
-    if (m.status === 'drying') {
-      this.toast(
-        `Mesin Pengering Atas #${machineIdx + 1} sedang mengeringkan pakaian ${m.customerName} (${Math.round(m.progress * 100)}%)...`
-      );
-      return;
-    }
-
-    // m.status === 'done'
-    if (held) {
-      sfx.playAlert();
-      this.toast('Tangan masih penuh! Selesaikan cucian yang sedang kamu bawa dulu.', 'warn');
-      return;
-    }
-    laundry.held = {
-      customerId: m.customerId!,
-      customerName: m.customerName,
-      clothesCount: m.clothesCount,
-      clean: true,
-      fragrant: Boolean(m.hasSoftener),
-    };
-    m.status = 'idle';
-    m.customerId = null;
-    m.customerName = '';
-    m.clothesCount = 0;
-    m.progress = 0;
-    m.hasDetergent = false;
-    m.hasSoftener = false;
-    sfx.playPlace();
-    this.focusLaundryCamera('counter');
-    this.toast(
-      `Mengambil ${laundry.held.clothesCount} pakaian kering & bersih ${laundry.held.customerName} — layani pembayaran di konter!`
+    handleLaundryMachineInteractAction(
+      {
+        state: this.state,
+        ensureLaundry: () => this.ensureLaundry(),
+        ensureRisk: () => this.ensureRisk(),
+        openLaundryMachinePrepModal: (idx, fm) => this.openLaundryMachinePrepModal(idx, fm),
+        openLaundryPanelModal: () => this.openLaundryPanelModal(),
+        focusLaundryCamera: (target) => this.focusLaundryCamera(target),
+        syncAndSave: () => this.syncAndSave(),
+        toast: (msg, tone) => this.toast(msg, tone),
+      },
+      machineIdx,
+      fromModal
     );
-    this.syncAndSave();
-    if (fromModal) this.openLaundryPanelModal();
   }
 
   private openLaundryPanelModal() {

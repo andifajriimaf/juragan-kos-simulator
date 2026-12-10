@@ -76,6 +76,9 @@ import {
 import { buildStreetLifeWorld } from './streetLifeBuilder';
 import { loadRealisticPropsWorld } from './realisticPropsLoader';
 import { updateOjolSystem, type OjolSystemHost } from './ojolSystem';
+import { buildKosBuildingMesh, type KosBuildingHost } from './kosBuildingBuilder';
+import { updateStaffSystem, type StaffSystemHost } from './staffSystem';
+import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from './prospectiveFlowSystem';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -1374,226 +1377,50 @@ export class KosWorld {
   }
 
   private buildKosBuilding() {
-    this.acModelGroups = [];
-    this.basinModelGroups = [];
-    this.chairModelGroups = [];
-    const wallCream = this.mat(0xffffff, 0.84, makeWallTexture());
-    this.starterWallMat = wallCream;
-    const woodMat = this.mat(0xffffff, 0.74, makeWoodTexture('#8f5428', '#6b3b18'));
-    const darkWoodMat = this.mat(0xffffff, 0.76, makeWoodTexture('#5e3418', '#42220d'));
-    const innerFloorMat = this.mat(
-      0xffffff,
-      0.74,
-      makeWarmFloorTexture('#f6e2cb', '#efd7bc', '#d9bc9c', 9, 3)
-    );
-    const verandaTileMat = this.mat(
-      0xffffff,
-      0.74,
-      makeWarmFloorTexture('#f3d4b8', '#ecc8a7', '#d4ad8c', 9, 2)
-    );
-    this.starterVerandaMat = verandaTileMat;
-    const roofTileMat = this.mat(0xffffff, 0.72, makeRoofTexture());
-    this.starterRoofMat = roofTileMat;
+    buildKosBuildingMesh(this.getKosBuildingHost());
+  }
 
-    // Base floor slab + warm veranda
-    this.addBox(12.6, 0.16, 4.2, 0, 0.08, -5.5, innerFloorMat, this.scene, false, true);
-    this.addBox(13.0, 0.14, 2.4, 0, 0.07, -2.3, verandaTileMat, this.scene, false, true);
-
-    // Back wall is now built per-room with an open doorway into the rear en-suite bathroom (z = -7.45 .. -9.65)!
-
-    // Side & divider walls
-    // Outer left/right exterior walls extended full-depth to cover rear bathrooms uniformly in front facade cream paint!
-    this.addBox(0.22, 3.2, 7.25, -6.0, 1.68, -7.08, wallCream);
-    this.addBox(0.22, 3.2, 7.25, 6.0, 1.68, -7.08, wallCream);
-    this.addBox(12.22, 3.2, 0.18, 0, 1.68, -10.68, wallCream);
-    for (const wx of [-6.0, -2.0, 2.0, 6.0]) {
-      if (wx === -2.0 || wx === 2.0) {
-        this.addBox(0.22, 3.2, 4.1, wx, 1.68, -5.5, wallCream);
-      }
-      this.colliders.push({ minX: wx - 0.22, maxX: wx + 0.22, minZ: -7.6, maxZ: -3.4 });
-    }
-
-    // Ceiling (hides automatically when player enters a room in isometric view!)
-    this.ceilingMesh = this.addBox(
-      12.6,
-      0.16,
-      4.2,
-      0,
-      FLOOR2_Y,
-      -5.5,
-      this.mat(0xfdf5e8),
-      this.scene,
-      false,
-      false
-    );
-
-    // Rich 3D Scalloped Terracotta Roof (Warung Life signature genteng!)
-    this.roofGroup = new THREE.Group();
-    const roofBack = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.18, 6.9), roofTileMat);
-    roofBack.position.set(0, 3.98, -7.65);
-    roofBack.rotation.x = -0.22;
-    roofBack.castShadow = true;
-    this.roofGroup.add(roofBack);
-
-    const roofFront = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.2, 4.65), roofTileMat);
-    roofFront.position.set(0, 3.92, -2.55);
-    roofFront.rotation.x = 0.34;
-    roofFront.castShadow = true;
-    this.roofGroup.add(roofFront);
-
-    // Sculpted 3D clay rib columns on front roof slope for tactile depth!
-    const ribMat = this.mat(0xd45a2c, 0.72);
-    this.starterRibMat = ribMat;
-    for (let rx = -6.6; rx <= 6.6; rx += 0.55) {
-      const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.095, 4.65, 8), ribMat);
-      rib.position.set(rx, 4.0, -2.55);
-      rib.rotation.x = Math.PI / 2 + 0.34;
-      rib.castShadow = true;
-      this.roofGroup.add(rib);
-    }
-
-    // Top ridge cap
-    const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 14.0, 14), this.mat(0x9e3514));
-    ridge.rotation.z = Math.PI / 2;
-    ridge.position.set(0, 4.72, -4.45);
-    this.roofGroup.add(ridge);
-
-    // Solid triangular gable end walls (dinding gunungan segitiga) on left & right so the roof sits flush on the walls (NEVER floating!)
-    const gableShape = new THREE.Shape();
-    gableShape.moveTo(-10.68, 3.16);
-    gableShape.lineTo(-4.45, 4.68);
-    gableShape.lineTo(-1.22, 3.16);
-    gableShape.closePath();
-    const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.24, bevelEnabled: false });
-    gableGeo.rotateY(-Math.PI / 2);
-    for (const gx of [-5.88, 6.12]) {
-      const gableMesh = new THREE.Mesh(gableGeo, wallCream);
-      gableMesh.position.set(gx, 0, 0);
-      gableMesh.castShadow = true;
-      gableMesh.receiveShadow = true;
-      this.roofGroup.add(gableMesh);
-    }
-    // Front & rear top fascia beams bridging ceiling to roof eaves seamlessly
-    this.addBox(12.24, 0.22, 0.2, 0, 3.22, -1.25, wallCream, this.roofGroup);
-    this.addBox(12.24, 0.22, 0.2, 0, 3.22, -10.65, wallCream, this.roofGroup);
-
-    // Realistic Indonesian roof eaves: dark wood fascia board (lisplang) + metal rainwater gutter (talang) + corner downspouts!
-    const lisplangMat = this.mat(0x451a03, 0.78);
-    const gutterMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.42, metalness: 0.45 });
-    this.addBox(13.9, 0.2, 0.08, 0, 3.16, -0.34, lisplangMat, this.roofGroup);
-    this.addBox(13.9, 0.05, 0.14, 0, 3.07, -0.34, lisplangMat, this.roofGroup);
-    const gutterPipe = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.065, 0.065, 13.95, 10, 1, false, 0, Math.PI),
-      gutterMat
-    );
-    gutterPipe.rotation.z = Math.PI / 2;
-    gutterPipe.rotation.x = Math.PI;
-    gutterPipe.position.set(0, 3.11, -0.26);
-    this.roofGroup.add(gutterPipe);
-    // Corner vertical PVC rainwater downspouts (pipa talang kiri & kanan)
-    for (const dx of [-6.08, 6.08]) {
-      const downspout = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 3.1, 10), gutterMat);
-      downspout.position.set(dx, 1.55, -1.16);
-      downspout.castShadow = true;
-      this.roofGroup.add(downspout);
-      const elbow = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.92, 8), gutterMat);
-      elbow.rotation.x = Math.PI / 2;
-      elbow.position.set(dx, 3.06, -0.72);
-      this.roofGroup.add(elbow);
-    }
-
-    this.scene.add(this.roofGroup);
-    this.buildStarterKumuhDetails();
-
-    // Realistic Indonesian veranda pillars: stone plinth base (umpak) + wooden column + capital + overhead beam!
-    const umpakMat = this.mat(0x6b7280, 0.88);
-    const umpakTrimMat = this.mat(0x4b5563, 0.82);
-    this.addBox(12.24, 0.18, 0.22, 0, 3.1, -1.25, darkWoodMat);
-    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-      // Stepped natural stone base (umpak)
-      this.addBox(0.38, 0.34, 0.38, px, 0.27, -1.25, umpakMat);
-      this.addBox(0.42, 0.06, 0.42, px, 0.45, -1.25, umpakTrimMat);
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.14, 2.66, 16), woodMat);
-      pillar.position.set(px, 1.78, -1.25);
-      pillar.castShadow = true;
-      pillar.receiveShadow = true;
-      this.scene.add(pillar);
-      // Top wooden capital collar
-      this.addBox(0.34, 0.1, 0.34, px, 3.02, -1.25, darkWoodMat);
-      this.colliders.push({ minX: px - 0.22, maxX: px + 0.22, minZ: -1.45, maxZ: -1.05 });
-    }
-
-    // Realistic hanging veranda lantern lamps (metal shade + warm bulb!)
-    const lampMetalMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.38, metalness: 0.65 });
-    for (const lx of [-4.0, 0.0, 4.0]) {
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.32, 8), lampMetalMat);
-      rod.position.set(lx, 3.12, -1.6);
-      this.scene.add(rod);
-      const shade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.14, 14, 1, true), lampMetalMat);
-      shade.material.side = THREE.DoubleSide;
-      shade.position.set(lx, 2.94, -1.6);
-      shade.castShadow = true;
-      this.scene.add(shade);
-      const lanternMat = new THREE.MeshStandardMaterial({
-        color: 0xfef08a,
-        emissive: 0xffb347,
-        emissiveIntensity: 0.65,
-        roughness: 0.2,
-      });
-      this.porchBulbMats.push(lanternMat);
-      const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 10), lanternMat);
-      lantern.position.set(lx, 2.86, -1.6);
-      this.scene.add(lantern);
-      this.nightLampHalos.add(this.scene, lx, 2.84, -1.6, 1.55);
-
-      if (!this.isMobileGpu || lx === 0) {
-        const pLight = new THREE.PointLight(0xffb85c, 0.0, this.isMobileGpu ? 20 : 18, 1);
-        pLight.position.set(lx, 2.75, -1.6);
-        this.scene.add(pLight);
-        this.porchLights.push(pLight);
-      }
-    }
-
-    // 3 rooms
-    [-4.0, 0.0, 4.0].forEach((cx, idx) => {
-      this.buildRoomFrontAndInterior(cx, idx, 101 + idx, wallCream, woodMat, darkWoodMat);
-    });
-
-    // WiFi Router on veranda wall
-    const wifiGroup = new THREE.Group();
-    wifiGroup.position.set(-2.0, 2.05, -3.32);
-    this.addBox(0.42, 0.14, 0.22, 0, 0, 0, this.mat(0x1e293b, 0.45), wifiGroup);
-    const ant1 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.28, 8), this.mat(0x0f172a));
-    ant1.position.set(-0.14, 0.16, -0.04);
-    wifiGroup.add(ant1);
-    const ant2 = ant1.clone();
-    ant2.position.x = 0.14;
-    wifiGroup.add(ant2);
-
-    this.wifiLedMat = new THREE.MeshStandardMaterial({
-      color: 0x22c55e,
-      emissive: 0x22c55e,
-      emissiveIntensity: 0.9,
-    });
-    const led = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), this.wifiLedMat);
-    led.position.set(0, 0, 0.11);
-    wifiGroup.add(led);
-
-    this.wifiAlertSprite = makeBadgeSprite('WiFi!', '#dc2626');
-    this.wifiAlertSprite.position.set(0, 0.65, 0.15);
-    this.wifiAlertSprite.visible = false;
-    wifiGroup.add(this.wifiAlertSprite);
-
-    tagInteractable(wifiGroup, {
-      id: 'wifi_router',
-      kind: 'wifi',
-      label: 'Cek / Restart Router WiFi',
-    });
-    this.scene.add(wifiGroup);
-    this.interactables.push(wifiGroup);
-
-    // Build luxury & expansion groups (hidden until purchased so kos starts humble!)
-    this.buildLuxuryAndExpansionUpgrades(wallCream, woodMat, darkWoodMat, roofTileMat);
+  private getKosBuildingHost(): KosBuildingHost {
+    const self = this;
+    return {
+      get scene() { return self.scene; },
+      get isMobileGpu() { return self.isMobileGpu; },
+      get colliders() { return self.colliders; },
+      get interactables() { return self.interactables; },
+      get porchBulbMats() { return self.porchBulbMats; },
+      get porchLights() { return self.porchLights; },
+      get nightLampHalos() { return self.nightLampHalos; },
+      get acModelGroups() { return self.acModelGroups; },
+      set acModelGroups(v) { self.acModelGroups = v; },
+      get basinModelGroups() { return self.basinModelGroups; },
+      set basinModelGroups(v) { self.basinModelGroups = v; },
+      get chairModelGroups() { return self.chairModelGroups; },
+      set chairModelGroups(v) { self.chairModelGroups = v; },
+      get starterWallMat() { return self.starterWallMat; },
+      set starterWallMat(v) { self.starterWallMat = v; },
+      get starterVerandaMat() { return self.starterVerandaMat; },
+      set starterVerandaMat(v) { self.starterVerandaMat = v; },
+      get starterRoofMat() { return self.starterRoofMat; },
+      set starterRoofMat(v) { self.starterRoofMat = v; },
+      get starterRibMat() { return self.starterRibMat; },
+      set starterRibMat(v) { self.starterRibMat = v; },
+      get ceilingMesh() { return self.ceilingMesh; },
+      set ceilingMesh(v) { self.ceilingMesh = v; },
+      get roofGroup() { return self.roofGroup; },
+      set roofGroup(v) { self.roofGroup = v; },
+      get wifiLedMat() { return self.wifiLedMat; },
+      set wifiLedMat(v) { self.wifiLedMat = v; },
+      get wifiAlertSprite() { return self.wifiAlertSprite; },
+      set wifiAlertSprite(v) { self.wifiAlertSprite = v; },
+      mat: (color, roughness, map) => self.mat(color, roughness, map),
+      addBox: (w, h, d, x, y, z, material, parent, cast, receive) =>
+        self.addBox(w, h, d, x, y, z, material, parent, cast, receive),
+      buildStarterKumuhDetails: () => self.buildStarterKumuhDetails(),
+      buildRoomFrontAndInterior: (cx, idx, roomNum, wallCream, woodMat, darkWoodMat) =>
+        self.buildRoomFrontAndInterior(cx, idx, roomNum, wallCream, woodMat, darkWoodMat),
+      buildLuxuryAndExpansionUpgrades: (wallCream, woodMat, darkWoodMat, roofTileMat) =>
+        self.buildLuxuryAndExpansionUpgrades(wallCream, woodMat, darkWoodMat, roofTileMat),
+    };
   }
 
   private buildLuxuryAndExpansionUpgrades(
@@ -6088,275 +5915,63 @@ export class KosWorld {
 
   }
 
-  private updateStaff(dt: number, elapsed: number, state: GameState, playerPos: THREE.Vector3) {
-    // Animate 3D Kang Ujang (Staf Penjaga Kos):
-    // 06:00-17:30 smooth waypoint patrol & sweep yard; 17:30-23:00 guard front gate; 23:00-06:00 off-duty (goes home).
-    // If an unauthorized night guest is present during duty hours (06:00-23:00), Kang Ujang walks over to expel them!
-    if (this.staffRig) {
-      const staffOnDuty = state.timeOfDay >= 6 && state.timeOfDay < 23;
-      this.staffRig.group.visible = staffOnDuty;
-      if (staffOnDuty) {
-        const sp = this.staffRig.group.position;
-        let tx = sp.x;
-        let tz = sp.z;
-        let guardFaceYaw: number | null = null;
-        let waiting = false;
-        const chasingGuest = Boolean(state.nightGuest.active && this.nightGuestRig);
+  private _staffHost: StaffSystemHost | null = null;
 
-        if (chasingGuest && this.nightGuestRig) {
-          const np = this.nightGuestRig.group.position;
-          tx = np.x;
-          tz = np.z + 0.9;
-          this.staffWaitTimer = 0;
-        } else if (state.timeOfDay >= 17.5) {
-          // Evening gate guard shift (17:30 - 23:00)
-          tx = -2.3;
-          tz = 5.35;
-          guardFaceYaw = 0;
-          this.staffWaitTimer = 0;
-        } else {
-          // Daytime yard patrol & sweeping (06:00 - 17:30) using clean waypoints clear of the koi pond
-          const waypoints: [number, number][] = [
-            [-1.2, 4.4],
-            [3.3, 3.6],
-            [3.5, 0.9],
-            [0.6, 0.85],
-            [-1.4, 1.5],
-          ];
-          const [wx, wz] = waypoints[this.staffPatrolIdx % waypoints.length];
-          tx = wx;
-          tz = wz;
-          const distToWp = Math.hypot(tx - sp.x, tz - sp.z);
-          if (distToWp <= 0.22) {
-            waiting = true;
-            this.staffWaitTimer += dt;
-            if (this.staffWaitTimer >= 2.4) {
-              this.staffWaitTimer = 0;
-              this.staffPatrolIdx = (this.staffPatrolIdx + 1) % waypoints.length;
-              waiting = false;
-            }
-          }
-        }
-
-        const dx = tx - sp.x;
-        const dz = tz - sp.z;
-        const dStaff = Math.hypot(dx, dz);
-        const speed = chasingGuest ? 2.25 : 1.28;
-        const isMoving = !waiting && dStaff > 0.18;
-        if (isMoving) {
-          const { dirX, dirZ } = this.steerAroundActors(this.staffRig.group, sp, dx, dz, state, false);
-          const blend = Math.min(1, dt * 6.5);
-          this.staffDirX += (dirX - this.staffDirX) * blend;
-          this.staffDirZ += (dirZ - this.staffDirZ) * blend;
-          const dLen = Math.hypot(this.staffDirX, this.staffDirZ) || 1;
-          const nx = this.staffDirX / dLen;
-          const nz = this.staffDirZ / dLen;
-
-          const step = Math.min(dStaff, dt * speed);
-          sp.x += nx * step;
-          sp.z += nz * step;
-          sp.y = 0.02;
-          this.resolveNpcColliderPushout(sp, state, false);
-
-          const targetYaw = Math.atan2(nx, nz);
-          let diff = targetYaw - this.staffRig.group.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          this.staffRig.group.rotation.y += diff * Math.min(1, dt * 6);
-        } else if (guardFaceYaw !== null) {
-          let diff = guardFaceYaw - this.staffRig.group.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          this.staffRig.group.rotation.y += diff * Math.min(1, dt * 5);
-        }
-        this.staffRig.setWalking(isMoving);
-        this.staffRig.setUmbrella(state.weather === 'rain', 0x15803d);
-        const staffDist = Math.hypot(
-          this.staffRig.group.position.x - playerPos.x,
-          this.staffRig.group.position.z - playerPos.z
-        );
-        if (staffDist < 15) {
-          this.staffRig.update(dt);
-        } else if (staffDist < 24 && this.animFrameParity === 0) {
-          this.staffRig.update(dt * 2);
-        }
-      }
+  private updateStaff(dt: number, _elapsed: number, state: GameState, playerPos: THREE.Vector3) {
+    let host = this._staffHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get staffRig() { return self.staffRig; },
+        get nightGuestRig() { return self.nightGuestRig; },
+        get rivalSomadRig() { return self.rivalSomadRig; },
+        get laundryStaffRig() { return self.laundryStaffRig; },
+        get laundryStaffTargetX() { return self.laundryStaffTargetX; },
+        get laundryStaffTargetZ() { return self.laundryStaffTargetZ; },
+        get laundryStaffFaceYaw() { return self.laundryStaffFaceYaw; },
+        get laundryStaffCarry() { return self.laundryStaffCarry; },
+        get laundryStaffBasketDirty() { return self.laundryStaffBasketDirty; },
+        get laundryStaffBasketClean() { return self.laundryStaffBasketClean; },
+        get animFrameParity() { return self.animFrameParity; },
+        get staffWaitTimer() { return self.staffWaitTimer; },
+        set staffWaitTimer(v) { self.staffWaitTimer = v; },
+        get staffPatrolIdx() { return self.staffPatrolIdx; },
+        set staffPatrolIdx(v) { self.staffPatrolIdx = v; },
+        get staffDirX() { return self.staffDirX; },
+        set staffDirX(v) { self.staffDirX = v; },
+        get staffDirZ() { return self.staffDirZ; },
+        set staffDirZ(v) { self.staffDirZ = v; },
+        steerAroundActors: (o, pos, dx, dz, st, allow) => self.steerAroundActors(o, pos, dx, dz, st, allow),
+        resolveNpcColliderPushout: (pos, st, f2) => self.resolveNpcColliderPushout(pos, st, f2),
+      };
+      this._staffHost = host;
     }
-    if (this.rivalSomadRig) {
-      this.rivalSomadRig.setUmbrella(state.weather === 'rain', 0x991b1b);
-      const rivalDist = Math.hypot(
-        this.rivalSomadRig.group.position.x - playerPos.x,
-        this.rivalSomadRig.group.position.z - playerPos.z
-      );
-      if (rivalDist < 15) {
-        this.rivalSomadRig.update(dt);
-      } else if (rivalDist < 24 && this.animFrameParity === 0) {
-        this.rivalSomadRig.update(dt * 2);
-      }
-    }
-
-    // Animate 3D Mbak Rini (Staf Penjaga Laundry): works 08:00-18:00, goes home when Laundry is closed!
-    if (this.laundryStaffRig) {
-      const laundryOpen = state.timeOfDay >= 8 && state.timeOfDay < 18;
-      this.laundryStaffRig.group.visible = laundryOpen;
-      if (laundryOpen) {
-        const pos = this.laundryStaffRig.group.position;
-        const dx = this.laundryStaffTargetX - pos.x;
-        const dz = this.laundryStaffTargetZ - pos.z;
-        const dist = Math.hypot(dx, dz);
-        const moving = dist > 0.08;
-        if (moving) {
-          const step = Math.min(dist, 2.35 * dt);
-          pos.x += (dx / dist) * step;
-          pos.z += (dz / dist) * step;
-          const moveYaw = Math.atan2(dx, dz);
-          let diff = moveYaw - this.laundryStaffRig.group.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          this.laundryStaffRig.group.rotation.y += diff * Math.min(1, dt * 10);
-        } else {
-          let diff = this.laundryStaffFaceYaw - this.laundryStaffRig.group.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          this.laundryStaffRig.group.rotation.y += diff * Math.min(1, dt * 8);
-        }
-        this.laundryStaffRig.setWalking(moving);
-        this.laundryStaffRig.setCarrying(this.laundryStaffCarry !== 'none');
-        if (this.laundryStaffBasketDirty) {
-          this.laundryStaffBasketDirty.visible = this.laundryStaffCarry === 'dirty';
-        }
-        if (this.laundryStaffBasketClean) {
-          this.laundryStaffBasketClean.visible = this.laundryStaffCarry === 'clean';
-        }
-        const laundryStaffDist = Math.hypot(pos.x - playerPos.x, pos.z - playerPos.z);
-        if (laundryStaffDist < 15) {
-          this.laundryStaffRig.update(dt);
-        } else if (laundryStaffDist < 24 && this.animFrameParity === 0) {
-          this.laundryStaffRig.update(dt * 2);
-        }
-      }
-    }
-
+    updateStaffSystem(host, dt, state, playerPos);
   }
 
+  private _prospectiveHost: ProspectiveFlowHost | null = null;
+
   private updateProspectiveFlow(dt: number, state: GameState) {
-    // Animate arriving prospective tenant walking in from outer sidewalk -> gate -> waiting spot!
-    if (this.prospectiveRig) {
-      const pr = this.prospectiveRig;
-      if (this.prospectivePhase !== 'waiting') {
-        const pos = pr.group.position;
-        const tx = this.prospectivePhase === 'arriving_sidewalk' ? 0.35 : 1.45;
-        const tz = this.prospectivePhase === 'arriving_sidewalk' ? 6.92 : 3.85;
-        const dx = tx - pos.x;
-        const dz = tz - pos.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 0.28) {
-          if (this.prospectivePhase === 'arriving_sidewalk') {
-            this.prospectivePhase = 'arriving_gate';
-          } else {
-            this.prospectivePhase = 'waiting';
-            pos.set(1.45, 0.02, 3.85);
-            pr.group.rotation.y = Math.PI * 0.88;
-            pr.setWalking(false);
-            pr.playGesture?.('wave', 1.2);
-          }
-        } else {
-          const step = Math.min(dist, dt * 2.15);
-          const { dirX, dirZ } = this.steerAroundActors(pr.group, pos, dx, dz, state, false);
-          pos.x += dirX * step;
-          pos.z += dirZ * step;
-          pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
-          this.resolveNpcColliderPushout(pos, state, false);
-          pr.group.rotation.y = Math.atan2(dirX, dirZ);
-          pr.setWalking(true);
-        }
-      }
-      pr.update(dt);
+    let host = this._prospectiveHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get scene() { return self.scene; },
+        get rooms() { return self.rooms; },
+        get prospectiveRig() { return self.prospectiveRig; },
+        get nightGuestRig() { return self.nightGuestRig; },
+        get prospectivePhase() { return self.prospectivePhase; },
+        set prospectivePhase(v) { self.prospectivePhase = v; },
+        get movingInTenant() { return self.movingInTenant; },
+        set movingInTenant(v) { self.movingInTenant = v; },
+        get departingProspective() { return self.departingProspective; },
+        set departingProspective(v) { self.departingProspective = v; },
+        steerAroundActors: (o, pos, dx, dz, st, allow) => self.steerAroundActors(o, pos, dx, dz, st, allow),
+        resolveNpcColliderPushout: (pos, st, f2) => self.resolveNpcColliderPushout(pos, st, f2),
+      };
+      this._prospectiveHost = host;
     }
-
-    // Animate newly accepted tenant walking into their new room!
-    if (this.movingInTenant) {
-      const mt = this.movingInTenant;
-      mt.elapsedSec += dt;
-      const wp = mt.waypoints[mt.wpIdx];
-      const pos = mt.rig.group.position;
-      const dx = wp.x - pos.x;
-      const dy = wp.y - pos.y;
-      const dz = wp.z - pos.z;
-      const dist = Math.hypot(dx, dy, dz);
-      // Open room door smoothly when approaching the room entrance
-      const targetRv = this.rooms[mt.roomIndex];
-      const targetRoomState = state.rooms[mt.roomIndex];
-      if (targetRv && mt.wpIdx >= mt.waypoints.length - 1) {
-        targetRv.door.targetAngle = Math.PI * 0.55;
-      }
-      if (mt.elapsedSec > 26) {
-        // Failsafe: never leave a newly moved-in tenant permanently invisible if blocked by stairs/colliders
-        this.scene.remove(mt.rig.group);
-        if (targetRv) {
-          targetRv.door.targetAngle = targetRoomState?.doorOpen ? Math.PI * 0.55 : 0;
-          if (targetRv.tenantRig) targetRv.tenantRig.group.visible = true;
-        }
-        this.movingInTenant = null;
-      } else if (dist < 0.28) {
-        mt.wpIdx += 1;
-        if (mt.wpIdx >= mt.waypoints.length) {
-          this.scene.remove(mt.rig.group);
-          if (targetRv) {
-            targetRv.door.targetAngle = targetRoomState?.doorOpen ? Math.PI * 0.55 : 0;
-            if (targetRv.tenantRig) targetRv.tenantRig.group.visible = true;
-          }
-          this.movingInTenant = null;
-        }
-      } else {
-        const step = Math.min(dist, dt * 2.25);
-        const horiz = Math.hypot(dx, dz);
-        if (horiz > 0.05) {
-          const { dirX, dirZ } = this.steerAroundActors(mt.rig.group, pos, dx, dz, state, false);
-          const horizStep = (horiz / dist) * step;
-          pos.x += dirX * horizStep;
-          pos.z += dirZ * horizStep;
-          this.resolveNpcColliderPushout(pos, state, false);
-          pos.y += (dy / dist) * step;
-          mt.rig.group.rotation.y = Math.atan2(dirX, dirZ);
-        } else {
-          pos.y += (dy / dist) * step;
-        }
-        mt.rig.setWalking(true);
-        mt.rig.update(dt);
-      }
-    }
-
-    // Animate rejected prospective tenant walking back out through the gate and down the sidewalk!
-    if (this.departingProspective) {
-      const dp = this.departingProspective;
-      const pos = dp.rig.group.position;
-      const tx = dp.stage === 0 ? 0.35 : dp.exitX;
-      const tz = 6.92;
-      const dx = tx - pos.x;
-      const dz = tz - pos.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist < 0.35) {
-        if (dp.stage === 0) {
-          dp.stage = 1;
-        } else {
-          this.scene.remove(dp.rig.group);
-          this.departingProspective = null;
-        }
-      } else {
-        const step = Math.min(dist, dt * 2.1);
-        const { dirX, dirZ } = this.steerAroundActors(dp.rig.group, pos, dx, dz, state, false);
-        pos.x += dirX * step;
-        pos.z += dirZ * step;
-        pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
-        dp.rig.group.rotation.y = Math.atan2(dirX, dirZ);
-        dp.rig.setWalking(true);
-        dp.rig.update(dt);
-      }
-    }
-
-    this.nightGuestRig?.update(dt);
-
+    updateProspectiveFlowSystem(host, dt, state);
   }
 
   private _ojolHost: OjolSystemHost | null = null;
