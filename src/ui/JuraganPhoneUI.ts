@@ -32,7 +32,7 @@ import {
   getCurrentPlayerLevel,
   getRivalStats,
 } from '../story';
-import { computeMinInstallment, ECONOMY_CONFIG, getRatingTierInfo } from '../economyConfig';
+import { ECONOMY_CONFIG, getRatingTierInfo } from '../economyConfig';
 import {
   canNegotiateStaffSalary,
   getStaffMorale,
@@ -40,7 +40,9 @@ import {
   salaryOfferOptions,
 } from '../game/staffSalary';
 import { renderBillingTab } from './phone/billingTab.ts';
-import { getCalendarDate, renderCalendarTab } from './phone/calendarTab.ts';
+import { renderBankTab } from './phone/bankTab.ts';
+import { renderHomeTab } from './phone/homeTab.ts';
+import { renderCalendarTab } from './phone/calendarTab.ts';
 
 export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'rival';
 export type ShopCategoryTab = 'furnitur' | 'kamar_mandi' | 'dekor_cat' | 'renovasi' | 'peliharaan' | 'staf';
@@ -293,7 +295,10 @@ export class JuraganPhoneUI {
     if (this.deviceEl) this.deviceEl.dataset.phoneTheme = this.phoneTheme;
 
     if (this.activeTab === 'home') {
-      this.renderHome(st);
+      this.screenEl.innerHTML = renderHomeTab(st, {
+        phoneTheme: this.phoneTheme,
+        showPhoneGuide: this.showPhoneGuide,
+      });
     } else if (this.activeTab === 'wa') {
       this.renderWhatsApp(st);
     } else if (this.activeTab === 'calendar') {
@@ -303,7 +308,10 @@ export class JuraganPhoneUI {
     } else if (this.activeTab === 'billing') {
       this.screenEl.innerHTML = renderBillingTab(st);
     } else if (this.activeTab === 'bank') {
-      this.renderBank(st);
+      this.screenEl.innerHTML = renderBankTab(st, {
+        bankTab: this.bankTab,
+        showInstallmentForm: this.showInstallmentForm,
+      });
     } else if (this.activeTab === 'shop') {
       this.renderShop(st);
     } else if (this.activeTab === 'rival') {
@@ -335,180 +343,6 @@ export class JuraganPhoneUI {
         }
       }
     }
-  }
-
-  private renderHome(st: GameState) {
-    const unreadWa = (st.whatsappMessages || []).filter((m) => !m.read).length;
-    const dueCount = st.rooms.filter(
-      (r) => r.tenant && (r.tenant.rentStatus === 'due' || r.tenant.rentStatus === 'late')
-    ).length;
-    const spHome = ensureStoryProgress(st);
-    const claimedSetHome = new Set(spHome.claimedAchievements || []);
-    const claimableAchCount = ACHIEVEMENTS.filter((a) => !claimedSetHome.has(a.id) && a.isUnlocked(st)).length;
-    const cal = getCalendarDate(st.day);
-    const occCount = st.rooms.filter((r) => !!r.tenant).length;
-    const totalRooms = st.rooms.length;
-    const weatherLabel = st.weather === 'rain' ? 'Hujan' : st.weather === 'snow' ? 'Salju' : 'Cerah';
-    const kosTitle = escHtml(st.kosName || 'Kos Berkah');
-    const theme = this.phoneTheme;
-
-    const guideSeen = typeof localStorage !== 'undefined' && localStorage.getItem('juragan_kos_phone_tour_v1') === '1';
-    const guideHtml =
-      !guideSeen || this.showPhoneGuide
-        ? `
-          <div class="phone-guide-card">
-            <h4>Panduan Fitur HP Juragan</h4>
-            <ul class="phone-guide-list">
-              <li><b>Kalender:</b> Lihat jadwal event RT &amp; tanggal jatuh tempo sewa (tiap tanggal bisa diklik).</li>
-              <li><b>WhatsApp:</b> Baca chat, kabar, &amp; keluhan dari anak kos.</li>
-              <li><b>Tagihan:</b> Cek siapa yang jatuh tempo sewa &amp; kirim pengingat WA.</li>
-              <li><b>m-Banking:</b> Cek saldo, riwayat kas, &amp; cicil/lunasi pinjaman.</li>
-              <li><b>Toko Online:</b> Beli kasur, AC, cat, kamar mandi, Peliharaan (Kucing / Anjing Pug), Staf Kang Ujang, &amp; renovasi besar.</li>
-              <li><b>Rival &amp; Prestasi:</b> Saingi Juragan Somad &amp; klaim bonus uang prestasi!</li>
-            </ul>
-            <button type="button" class="phone-guide-btn" id="btn-dismiss-phone-guide">Paham, Mulai Pakai HP!</button>
-          </div>
-        `
-        : '';
-
-    const svgWa = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M18 4.5C10.55 4.5 4.5 10.35 4.5 17.56c0 2.66.83 5.14 2.25 7.2L5.2 30.8l6.3-1.62A13.6 13.6 0 0 0 18 30.62c7.45 0 13.5-5.85 13.5-13.06C31.5 10.35 25.45 4.5 18 4.5Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M14.3 12.6c-.35-.75-.72-.77-1.05-.78h-.9c-.32 0-.82.12-1.25.6-.43.47-1.64 1.6-1.64 3.9s1.68 4.52 1.91 4.83c.24.31 3.24 5.15 8.01 7.01 3.96 1.55 4.77 1.24 5.63 1.16.86-.08 2.77-1.13 3.16-2.22.39-1.09.39-2.03.27-2.22-.12-.2-.43-.31-.9-.55-.47-.23-2.77-1.36-3.2-1.52-.43-.16-.74-.23-1.05.24-.31.47-1.21 1.52-1.48 1.83-.27.31-.55.35-1.01.12-.47-.24-1.98-.73-3.77-2.32-1.39-1.24-2.34-2.77-2.61-3.24-.27-.47-.03-.72.2-.95.21-.21.47-.55.7-.82.24-.27.31-.47.47-.78.16-.31.08-.58-.04-.82-.12-.23-1.02-2.53-1.43-3.44Z" fill="#fff"/></svg>`;
-    const svgCal = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><rect x="5" y="7" width="26" height="24" rx="5" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.2"/><path d="M5 13.5h26" stroke="#fff" stroke-width="2.2"/><path d="M12 4.5v5M24 4.5v5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><text x="18" y="25.5" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="800" font-family="system-ui, sans-serif">${cal.date}</text></svg>`;
-    const svgBill = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M8 5.5h20a1.5 1.5 0 0 1 1.5 1.5v23.5l-3.8-2.4-3.8 2.4-3.9-2.4-3.9 2.4-3.8-2.4-3.8 2.4V7A1.5 1.5 0 0 1 8 5.5Z" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M12 12.5h12M12 17.5h8M12 22.5h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="24.5" cy="18.5" r="4.2" fill="#fde047" stroke="#fff" stroke-width="1.4"/></svg>`;
-    const svgBank = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M18 5.5 5.5 12v2.5h25V12L18 5.5Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M9.5 15v10.5M15 15v10.5M21 15v10.5M26.5 15v10.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><rect x="5.5" y="26.5" width="25" height="3.5" rx="1.5" fill="#fff"/></svg>`;
-    const svgShop = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M8.5 13h19l-1.6 16.5a2.2 2.2 0 0 1-2.2 2H12.3a2.2 2.2 0 0 1-2.2-2L8.5 13Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M13 13v-2.2a5 5 0 0 1 10 0V13" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/><path d="M14.5 19.5h7M18 16v7" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>`;
-    const svgRival = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M12 7h12v7a6 6 0 0 1-12 0V7Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M12 10H8.5a3 3 0 0 0 3.5 5M24 10h3.5a3 3 0 0 1-3.5 5M18 20v5.5M13 28.5h10" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/></svg>`;
-
-    const heroHtml =
-      theme === 'superapp'
-        ? `
-          <div class="phone-hero-widget">
-            <div class="phone-hero-top">
-              <div class="phone-hero-date">${cal.date} ${cal.monthName} · Hari ${st.day} · ${weatherLabel}</div>
-              <span class="phone-hero-rating">★ ${st.rating.toFixed(1)}</span>
-            </div>
-            <div class="phone-hero-bal">${formatRp(st.money)}</div>
-            <div class="phone-hero-meta">${kosTitle} · ${occCount}/${totalRooms} Kamar Terisi</div>
-          </div>
-        `
-        : theme === 'glass'
-        ? `
-          <div class="phone-hero-widget">
-            <div class="phone-hero-top">
-              <div class="phone-hero-date">${cal.date} ${cal.monthName} · Hari ${st.day} · ${weatherLabel}</div>
-              <span class="phone-hero-rating">★ ${st.rating.toFixed(1)}</span>
-            </div>
-            <div class="phone-hero-kos">${kosTitle}</div>
-            <div class="phone-hero-bal">${formatRp(st.money)}</div>
-            <div class="phone-hero-meta">
-              <span>${occCount}/${totalRooms} Kamar</span>
-              <span>·</span>
-              <span>${unreadWa > 0 ? `${unreadWa} WA Baru` : 'Semua WA Terbaca'}</span>
-            </div>
-          </div>
-        `
-        : `
-          <div class="phone-hero-widget">
-            <div class="phone-hero-top">
-              <div class="phone-hero-date">${cal.date} ${cal.monthName} · Hari ${st.day}</div>
-              <span class="phone-hero-rating">${weatherLabel} · ★ ${st.rating.toFixed(1)}</span>
-            </div>
-            <div class="phone-hero-kos">Dompet ${kosTitle}</div>
-            <div class="phone-hero-bal">${formatRp(st.money)}</div>
-            <div class="phone-hero-meta">${occCount}/${totalRooms} Kamar Terisi${unreadWa > 0 ? ` · ${unreadWa} WA Baru` : ''}</div>
-          </div>
-        `;
-
-    const appsHtml =
-      theme === 'superapp'
-        ? `
-          <div class="phone-app-quick-row">
-            <button class="phone-app-icon phone-app-mini" data-app="wa">
-              <span class="phone-app-glyph app-wa" aria-hidden="true">${svgWa}</span>
-              ${unreadWa > 0 ? `<span class="phone-app-badge">${unreadWa}</span>` : ''}
-              <span class="phone-app-label">WA</span>
-            </button>
-            <button class="phone-app-icon phone-app-mini" data-app="calendar">
-              <span class="phone-app-glyph app-cal" aria-hidden="true">${svgCal}</span>
-              <span class="phone-app-label">Kalender</span>
-            </button>
-            <button class="phone-app-icon phone-app-mini" data-app="billing">
-              <span class="phone-app-glyph app-bill" aria-hidden="true">${svgBill}</span>
-              ${dueCount > 0 ? `<span class="phone-app-badge">${dueCount}</span>` : ''}
-              <span class="phone-app-label">Tagihan</span>
-            </button>
-            <button class="phone-app-icon phone-app-mini" data-app="bank">
-              <span class="phone-app-glyph app-bank" aria-hidden="true">${svgBank}</span>
-              <span class="phone-app-label">Bank</span>
-            </button>
-          </div>
-          <div class="phone-app-feature-row">
-            <button class="phone-app-feature app-shop" data-app="shop">
-              <span class="phone-app-feature-ico" aria-hidden="true">${svgShop}</span>
-              <span class="phone-app-feature-title">Toko Online</span>
-              <span class="phone-app-feature-sub">Furnitur, Cat, Pet &amp; Renovasi</span>
-            </button>
-            <button class="phone-app-feature app-rival" data-app="rival">
-              ${claimableAchCount > 0 ? `<span class="phone-app-badge">${claimableAchCount}</span>` : ''}
-              <span class="phone-app-feature-ico" aria-hidden="true">${svgRival}</span>
-              <span class="phone-app-feature-title">Rival &amp; Misi</span>
-              <span class="phone-app-feature-sub">Saingi Somad &amp; Klaim Bonus</span>
-            </button>
-          </div>
-        `
-        : `
-          <div class="phone-app-grid">
-            <button class="phone-app-icon" data-app="wa">
-              <span class="phone-app-glyph app-wa" aria-hidden="true">${svgWa}</span>
-              ${unreadWa > 0 ? `<span class="phone-app-badge">${unreadWa}</span>` : ''}
-              <span class="phone-app-label">WhatsApp</span>
-            </button>
-            <button class="phone-app-icon" data-app="calendar">
-              <span class="phone-app-glyph app-cal" aria-hidden="true">${svgCal}</span>
-              <span class="phone-app-label">Kalender</span>
-            </button>
-            <button class="phone-app-icon" data-app="billing">
-              <span class="phone-app-glyph app-bill" aria-hidden="true">${svgBill}</span>
-              ${dueCount > 0 ? `<span class="phone-app-badge">${dueCount}</span>` : ''}
-              <span class="phone-app-label">Tagihan</span>
-            </button>
-            <button class="phone-app-icon" data-app="bank">
-              <span class="phone-app-glyph app-bank" aria-hidden="true">${svgBank}</span>
-              <span class="phone-app-label">m-Banking</span>
-            </button>
-            <button class="phone-app-icon" data-app="shop">
-              <span class="phone-app-glyph app-shop" aria-hidden="true">${svgShop}</span>
-              <span class="phone-app-label">Toko Online</span>
-            </button>
-            <button class="phone-app-icon" data-app="rival">
-              <span class="phone-app-glyph app-rival" aria-hidden="true">${svgRival}</span>
-              ${claimableAchCount > 0 ? `<span class="phone-app-badge">${claimableAchCount}</span>` : ''}
-              <span class="phone-app-label">Rival &amp; Misi</span>
-            </button>
-          </div>
-        `;
-
-    this.screenEl.innerHTML = `
-      <div class="phone-home theme-${theme}">
-        ${guideHtml}
-        ${heroHtml}
-        ${appsHtml}
-        <div class="phone-bottom-dock">
-          <div class="phone-theme-switcher" role="group" aria-label="Pilih Tema HP">
-            <span class="phone-theme-lbl">Tema</span>
-            <button type="button" class="phone-theme-chip ${theme === 'glass' ? 'active' : ''}" data-phone-theme="glass">Glass</button>
-            <button type="button" class="phone-theme-chip ${theme === 'daylight' ? 'active' : ''}" data-phone-theme="daylight">Daylight</button>
-            <button type="button" class="phone-theme-chip ${theme === 'superapp' ? 'active' : ''}" data-phone-theme="superapp">Pro</button>
-          </div>
-          <div class="phone-quick-note">
-            <div class="phone-quick-text">
-              <div class="phone-quick-title">Panduan HP Juragan</div>
-              <div class="phone-quick-sub">Tips belanja, tagihan &amp; keluhan anak kos</div>
-            </div>
-            <button type="button" class="phone-help-link" id="btn-open-phone-guide">Lihat</button>
-          </div>
-        </div>
-      </div>
-    `;
   }
 
   private rivalAchTab: 'active' | 'claimed' | 'all' = 'active';
@@ -1013,228 +847,6 @@ export class JuraganPhoneUI {
       ${waGuideHtml}
       ${pkgBannerHtml}
       <div class="wa-list">${listHtml}</div>
-    `;
-  }
-
-  private renderBank(st: GameState) {
-    const allTx = st.bankHistory || [];
-    const history = [...allTx].reverse().slice(0, 25);
-    const sewaIn = allTx.filter((t) => t.amount > 0 && t.category === 'sewa').reduce((s, t) => s + t.amount, 0);
-    const usahaIn = allTx.filter((t) => t.amount > 0 && t.category !== 'sewa').reduce((s, t) => s + t.amount, 0);
-    const totalOut = st.totalSpent || allTx.filter((t) => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
-    const netProfit = st.totalEarned - totalOut;
-    const promoOn = Boolean(st.promoDiscountActive);
-    const tier = getRatingTierInfo(st.rating);
-    const occRooms = st.rooms.filter((r) => r.tenant);
-    const acCount = occRooms.filter((r) => r.furniture.ac).length;
-    const fanCount = occRooms.filter((r) => r.furniture.kipas || r.block === 'B').length;
-    const mb = ECONOMY_CONFIG.monthlyBills;
-    const estElec = mb.baseElectricity + acCount * mb.perAcElectricity + fanCount * mb.perFanOrTvElectricity;
-    const estWater = mb.baseWater + occRooms.length * mb.perOccupiedRoomWater;
-    const estStaff =
-      (st.staffHired ? getStaffSalary(st, 'ujang') : 0) +
-      (st.laundryStaffHired && st.sideBusiness === 'laundry' ? getStaffSalary(st, 'rini') : 0);
-    const estMonthlyTotal = estElec + estWater + mb.rtAndTrashFee + estStaff;
-    const risk = st.risk;
-    const loanBal = risk?.loanBalance ?? 0;
-    const loanSource = risk?.loanSource ?? 'none';
-    const unpaidStaffArrears = risk?.unpaidStaffSalary ?? 0;
-    const discountMult = st.story?.ucokCourierActive ? 0.8 : 1;
-    const laundryPackCost = Math.round(ECONOMY_CONFIG.sideBusiness.laundrySupplyPackCost * discountMult);
-    const warungPackCost = Math.round(ECONOMY_CONFIG.sideBusiness.warungSupplyPackCost * discountMult);
-    const criticalLeft =
-      risk?.criticalDebtStartDay != null
-        ? Math.max(0, ECONOMY_CONFIG.debt.criticalDebtDays - (st.day - risk.criticalDebtStartDay))
-        : null;
-    const txHtml =
-      history.length === 0
-        ? `<div class="phone-empty">Belum ada mutasi transaksi rekening.</div>`
-        : history
-            .map(
-              (tx) => `
-              <div class="bank-tx-row">
-                <div>
-                  <div class="bank-tx-title">${tx.title}</div>
-                  <div class="bank-tx-sub">Hari ${tx.day} · ${tx.category.toUpperCase()}</div>
-                </div>
-                <div class="bank-tx-amt ${tx.amount >= 0 ? 'in' : 'out'}">
-                  ${tx.amount >= 0 ? '+' : '−'}${formatRp(Math.abs(tx.amount))}
-                </div>
-              </div>
-            `
-            )
-            .join('');
-
-    const loanCardHtml = `
-      <div class="bill-card" style="background:${loanBal > 0 || st.money < 0 ? '#fef2f2' : '#ffffff'};border-color:${loanBal > 0 || st.money < 0 ? '#fca5a5' : '#e2e8f0'};">
-        <div style="font-weight:800;font-size:12.5px;color:${loanBal > 0 || st.money < 0 ? '#991b1b' : '#0f172a'};margin-bottom:4px;">
-          🏦 Pinjaman &amp; Penyelamatan Kas ${criticalLeft !== null ? `· KRITIS ${criticalLeft} HARI LAGI!` : ''}
-        </div>
-        <div class="cal-detail-desc">
-          Utang Aktif: <b>${formatRp(loanBal)}</b>${loanBal > 0 ? ` (${loanSource === 'rentenir' ? 'Rentenir 20%/bln' : loanSource === 'kur' ? 'KUR Ekspansi 5%/bln' : 'Bank/RT 10%/bln'})` : ' (Bebas utang)'}
-        </div>
-        ${
-          unpaidStaffArrears > 0
-            ? `<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:11px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                <span>⚠️ Tunggakan Gaji Staf: <b>${formatRp(unpaidStaffArrears)}</b></span>
-                <button data-pay-staff-arrears="1" class="phone-shop-btn ${st.money >= unpaidStaffArrears ? 'buy' : 'locked'}" style="padding:4px 10px;font-size:11px;" ${st.money >= unpaidStaffArrears ? '' : 'disabled'}>Lunasi Gaji</button>
-              </div>`
-            : ''
-        }
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-          ${
-            loanBal > 0
-              ? (() => {
-                  const minCicil = computeMinInstallment(loanBal);
-                  const quarter = Math.min(loanBal, Math.max(minCicil, Math.round((loanBal * 0.25) / 10_000) * 10_000));
-                  const half = Math.min(loanBal, Math.max(minCicil, Math.round((loanBal * 0.5) / 10_000) * 10_000));
-                  const defaultCicil = Math.min(loanBal, Math.max(minCicil, Math.min(Math.max(0, st.money), quarter)));
-                  const autoDebitOn = Boolean(risk?.loanAutoDebit);
-                  return `
-                    <div style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:9px;background:${autoDebitOn ? '#f0fdf4' : '#f8fafc'};border:1px solid ${autoDebitOn ? '#86efac' : '#cbd5e1'};margin-bottom:4px;">
-                      <div style="font-size:11px;line-height:1.35;color:#1e293b;">
-                        <b>Auto-Debit Bulanan:</b> <span style="color:${autoDebitOn ? '#15803d' : '#64748b'};font-weight:800;">${autoDebitOn ? 'AKTIF' : 'NONAKTIF'}</span><br/>
-                        <span style="color:#64748b;font-size:10px;">Potong otomatis min. ${formatRp(minCicil)} tiap 30 hari jika saldo cukup</span>
-                      </div>
-                      <button type="button" id="phone-toggle-loan-autodebit" class="phone-shop-btn ${autoDebitOn ? 'buy' : ''}" style="white-space:nowrap;width:auto;padding:5px 10px;font-size:11px;${autoDebitOn ? 'background:#16a34a;' : 'background:#e2e8f0;color:#334155;'}">${autoDebitOn ? 'ON' : 'OFF'}</button>
-                    </div>
-                    <button id="phone-repay-full" class="phone-shop-btn buy" style="flex:1;background:linear-gradient(135deg,#16a34a,#15803d);">Lunasin (${formatRp(loanBal)})</button>
-                    <button id="phone-toggle-installment" class="phone-shop-btn" style="flex:1;background:${this.showInstallmentForm ? '#0f172a' : '#ea580c'};color:#fff;">${this.showInstallmentForm ? 'Tutup Cicilan' : 'Nyicil Utang'}</button>
-                    ${
-                      this.showInstallmentForm
-                        ? `
-                          <div class="loan-installment-box" style="width:100%;margin-top:6px;padding:8px;border-radius:10px;background:#fff;border:1px solid #fecaca;">
-                            <div style="font-size:11px;color:#475569;margin-bottom:5px;display:flex;justify-content:space-between;gap:6px;">
-                              <span>Minimal cicil: <b style="color:#b91c1c;">${formatRp(minCicil)}</b></span>
-                              <span>Kas: <b style="color:#0f172a;">${formatRp(Math.max(0, st.money))}</b></span>
-                            </div>
-                            <div style="display:flex;gap:6px;align-items:center;">
-                              <input id="phone-installment-input" type="number" inputmode="numeric" min="${minCicil}" max="${loanBal}" step="10000" value="${defaultCicil}" style="flex:1;min-width:0;padding:7px 9px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:700;color:#0f172a;" />
-                              <button id="phone-repay-custom" class="phone-shop-btn buy" style="white-space:nowrap;width:auto;padding:8px 12px;">Bayar Cicilan</button>
-                            </div>
-                            <div style="display:flex;gap:5px;margin-top:6px;">
-                              <button type="button" class="loan-quick-chip" data-cicil="${minCicil}">Min (${formatRp(minCicil)})</button>
-                              <button type="button" class="loan-quick-chip" data-cicil="${quarter}">25%</button>
-                              <button type="button" class="loan-quick-chip" data-cicil="${half}">50%</button>
-                            </div>
-                          </div>
-                        `
-                        : ''
-                    }
-                  `;
-                })()
-              : tier.loanAllowed
-              ? `${
-                  !st.upgrades.lantai_2 && occRooms.length >= 3
-                    ? `<button id="phone-loan-kur" class="phone-shop-btn buy" style="flex:1;background:linear-gradient(135deg,#15803d,#16a34a);">🏗️ KUR Lantai 2 +Rp 2.500.000 (5%/bln)</button>`
-                    : ''
-                }<button id="phone-loan-bank" class="phone-shop-btn buy" style="flex:1;">Pinjam Bank +${formatRp(ECONOMY_CONFIG.debt.bankLoanAmount)} (10%/bln)</button>`
-              : `<button id="phone-loan-shark" class="phone-shop-btn buy" style="flex:1;background:#b91c1c;">Bank Menolak! Pinjam Rentenir +${formatRp(ECONOMY_CONFIG.debt.sharkLoanAmount)} (20%/bln)</button>`
-          }
-        </div>
-        ${
-          st.money < 0 || criticalLeft !== null || loanBal > 0
-            ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:7px;">
-                <button id="phone-emg-sell" class="phone-shop-btn" style="flex:1;background:#f59e0b;color:#fff;font-size:10.5px;">Jual Barang (50%)</button>
-                <button id="phone-emg-daily" class="phone-shop-btn" style="flex:1;background:#0284c7;color:#fff;font-size:10.5px;">Sewa Harian</button>
-                <button id="phone-emg-advance" class="phone-shop-btn" style="flex:1;background:#7c3aed;color:#fff;font-size:10.5px;">Bayar Muka</button>
-              </div>`
-            : ''
-        }
-      </div>
-    `;
-
-    const bankTabContent =
-      this.bankTab === 'ringkasan'
-        ? `
-          <div class="bank-card">
-            <div class="bank-card-lbl">SALDO REKENING AKTIF</div>
-            <div class="bank-card-bal">${formatRp(st.money)}</div>
-            <div class="bank-card-stats">
-              <span>Masuk: <b>${formatRp(st.totalEarned)}</b></span>
-              <span>Keluar: <b>${formatRp(totalOut)}</b></span>
-            </div>
-          </div>
-          <div class="bank-report-grid">
-            <div class="bank-report-box">
-              <div class="bank-report-lbl">Sewa Kos</div>
-              <div class="bank-report-val in">+${formatRp(sewaIn)}</div>
-            </div>
-            <div class="bank-report-box">
-              <div class="bank-report-lbl">Usaha &amp; Bonus</div>
-              <div class="bank-report-val in">+${formatRp(usahaIn)}</div>
-            </div>
-            <div class="bank-report-box">
-              <div class="bank-report-lbl">Laba Bersih</div>
-              <div class="bank-report-val ${netProfit >= 0 ? 'in' : 'out'}">${netProfit >= 0 ? '+' : '−'}${formatRp(Math.abs(netProfit))}</div>
-            </div>
-          </div>
-          <div class="bill-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-              <strong style="font-size:12px;color:#0f172a;">⚡ Estimasi Tagihan (10 Hari)</strong>
-              <span style="font-size:12px;font-weight:800;color:#1d4ed8;">${formatRp(estMonthlyTotal)}/10 hari</span>
-            </div>
-            <div class="cal-detail-desc" style="line-height:1.55;">
-              Listrik (${acCount} AC, ${fanCount} Kipas): <b>${formatRp(estElec)}</b> · Air: <b>${formatRp(estWater)}</b><br/>
-              Iuran RT: <b>${formatRp(mb.rtAndTrashFee)}</b>${estStaff > 0 ? ` · Staf: <b>${formatRp(estStaff)}</b>` : ''} · PBB/thn: <b>${formatRp(mb.annualPbbTax)}</b>
-            </div>
-          </div>
-          ${
-            st.sideBusiness !== 'none'
-              ? `<div class="bill-card" style="background:#ecfeff;border-color:#a5f3fc;">
-                  <div style="font-weight:800;font-size:12px;color:#155e75;margin-bottom:4px;">📦 Stok Bahan Usaha (${st.story?.ucokCourierActive ? 'Diskon 20%!' : 'Untung ±30%'})</div>
-                  <div class="cal-detail-desc">
-                    ${st.sideBusiness === 'laundry' ? `Stok Deterjen: <b>${risk?.laundrySupplies ?? 0} pakaian</b>` : `Stok Warung: <b>${risk?.warungSupplies ?? 0} porsi</b>`}
-                  </div>
-                  <button id="phone-buy-supplies" class="phone-shop-btn buy" style="margin-top:6px;width:100%;">
-                    ${st.sideBusiness === 'laundry' ? `Beli Stok Deterjen +${ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits} pcs (${st.testMode ? 'GRATIS' : formatRp(laundryPackCost)})` : `Beli Bahan Warung +${ECONOMY_CONFIG.sideBusiness.warungSupplyPackUnits} porsi (${st.testMode ? 'GRATIS' : formatRp(warungPackCost)})`}
-                  </button>
-                </div>`
-              : ''
-          }
-          <div class="bank-promo-card ${promoOn ? 'active' : ''}">
-            <div style="min-width:0;">
-              <div class="phone-shop-card-name">Promo Diskon 15% Kamar</div>
-              <div style="font-size:10.5px;color:#64748b;margin-top:2px;">${promoOn ? 'Aktif — calon penyewa 2× lebih cepat!' : 'Tarik calon penghuni 2× lebih cepat'}</div>
-            </div>
-            <button id="phone-toggle-promo" class="phone-shop-btn ${promoOn ? 'done' : 'buy'}" style="width:auto;padding:7px 12px;margin-top:0;">
-              ${promoOn ? 'Aktif ✓' : 'Aktifkan'}
-            </button>
-          </div>
-        `
-        : this.bankTab === 'pinjaman'
-        ? `
-          ${loanCardHtml}
-          <div class="bill-card" style="border-left:4px solid ${tier.badgeColor};">
-            <div class="cal-detail-top">
-              <strong style="color:${tier.badgeColor};">${tier.label}</strong>
-              <span style="font-size:11px;font-weight:700;color:#475569;">Reputasi ${st.reputation ?? 60}/100</span>
-            </div>
-            <div class="cal-detail-desc">${tier.effectsSummary}</div>
-          </div>
-        `
-        : `
-          <div class="phone-sub-heading" style="margin-top:0;">Riwayat Mutasi (${history.length})</div>
-          ${txHtml}
-        `;
-
-    this.screenEl.innerHTML = `
-      <div class="phone-app-header bank-header">
-        <button id="phone-go-home" class="phone-back-btn">←</button>
-        <div style="flex:1;min-width:0;">
-          <div class="wa-chat-name">m-Banking</div>
-          <div class="wa-chat-sub">${escHtml(st.player.name)}</div>
-        </div>
-        <div class="shop-bal-pill">${formatRp(st.money)}</div>
-      </div>
-      <div class="phone-sub-tabs bank-tabs">
-        <button type="button" class="phone-sub-tab ${this.bankTab === 'ringkasan' ? 'active' : ''}" data-bank-tab="ringkasan">Ringkasan</button>
-        <button type="button" class="phone-sub-tab ${this.bankTab === 'pinjaman' ? 'active' : ''}" data-bank-tab="pinjaman">Pinjaman${loanBal > 0 ? ' <span class="sub-tab-dot danger">!</span>' : ''}</button>
-        <button type="button" class="phone-sub-tab ${this.bankTab === 'mutasi' ? 'active' : ''}" data-bank-tab="mutasi">Mutasi</button>
-      </div>
-      <div class="phone-scroll-body phone-clean-body">
-        ${bankTabContent}
-      </div>
     `;
   }
 
