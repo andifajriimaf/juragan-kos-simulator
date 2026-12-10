@@ -822,6 +822,8 @@ class JuraganKosGame {
     };
     window.addEventListener('pointerdown', markInputActive, { passive: true });
     window.addEventListener('pointermove', markInputActive, { passive: true });
+    window.addEventListener('touchstart', markInputActive, { passive: true });
+    window.addEventListener('touchmove', markInputActive, { passive: true });
     window.addEventListener('keydown', markInputActive, { passive: true });
 
     this.camera = new THREE.PerspectiveCamera(
@@ -935,6 +937,9 @@ class JuraganKosGame {
       window.setTimeout(() => this.world.pruneMobileShadowCasters(), 7000);
     }
 
+    let lastViewportW = 0;
+    let lastViewportH = 0;
+    let lastAppliedDpr = 0;
     const syncViewportSize = () => {
       const vv = window.visualViewport;
       const vw = Math.max(1, Math.round(vv?.width ?? window.innerWidth));
@@ -955,13 +960,19 @@ class JuraganKosGame {
         document.body.style.top = '';
         document.body.style.left = '';
       }
-      this.camera.aspect = w / h;
-      this.camera.updateProjectionMatrix();
-      this.renderer.setPixelRatio((this.basePixelRatio = calcPixelRatio(w, h)) * this.dynQualityScale);
-      this.renderer.setSize(w, h, false);
-      this.renderer.domElement.style.width = '100%';
-      this.renderer.domElement.style.height = '100%';
-      this.renderer.domElement.style.display = 'block';
+      const nextDpr = (this.basePixelRatio = calcPixelRatio(w, h)) * this.dynQualityScale;
+      if (w !== lastViewportW || h !== lastViewportH || Math.abs(nextDpr - lastAppliedDpr) > 0.001) {
+        lastViewportW = w;
+        lastViewportH = h;
+        lastAppliedDpr = nextDpr;
+        this.camera.aspect = w / h;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setPixelRatio(nextDpr);
+        this.renderer.setSize(w, h, false);
+        this.renderer.domElement.style.width = '100%';
+        this.renderer.domElement.style.height = '100%';
+        this.renderer.domElement.style.display = 'block';
+      }
       if (!this.started && this.titleScreenFrozen) {
         this.titleScreenFrozen = false;
         this.titleBootFramesLeft = 2;
@@ -1668,10 +1679,17 @@ class JuraganKosGame {
     const enterGame = () => {
       document.body.classList.remove('on-title-screen');
       this.titleScreenFrozen = false;
+      this.modalOpen = false;
       this.started = true;
-      this.controls.setEnabled(true);
+      this.elPauseOverlay.classList.add('hidden');
       this.elStartOverlay.classList.add('hidden');
+      this.controls.syncCameraImmediate(this.state);
+      this.controls.setEnabled(true);
       this.controls.showTouchControlsIfMobile();
+      this.clock.getDelta();
+      this.lastRenderTime = 0;
+      this.lastPlayerInputAt = performance.now();
+      sfx.setGamePaused(false);
       sfx.startBgm();
       sfx.setDucking(false);
       lockLandscapeNow();
@@ -1761,11 +1779,11 @@ class JuraganKosGame {
     });
 
     document.getElementById('btn-play')!.addEventListener('click', () => {
-      lockLandscapeNow();
       sfx.playClick();
       if (this.hasExistingSave) {
         enterGame();
       } else {
+        lockLandscapeNow();
         this.elStartOverlay.classList.add('hidden');
         this.creator.open(
           this.state.player,
@@ -2101,7 +2119,7 @@ class JuraganKosGame {
     document.getElementById('btn-pause-mainmenu')?.addEventListener('click', () => {
       sfx.playClick();
       this.save();
-      this.closePauseMenu();
+      this.elPauseOverlay.classList.add('hidden');
       this.returnToMainMenu();
     });
     this.elPauseOverlay?.addEventListener('click', (e) => {
@@ -7182,6 +7200,9 @@ class JuraganKosGame {
     this.elPauseOverlay.classList.add('hidden');
     this.modalOpen = false;
     this.controls.setEnabled(true);
+    this.clock.getDelta();
+    this.lastRenderTime = 0;
+    this.lastPlayerInputAt = performance.now();
     sfx.setGamePaused(false);
     sfx.setDucking(false);
   }
@@ -7191,8 +7212,10 @@ class JuraganKosGame {
     this.titleScreenFrozen = false;
     this.titleBootFramesLeft = 1;
     this.modalOpen = false;
+    this.elPauseOverlay.classList.add('hidden');
+    this.controls.clearWalkTarget();
     this.controls.setEnabled(false);
-    sfx.setGamePaused(false);
+    sfx.setGamePaused(true);
     sfx.setDucking(true);
     this.hasExistingSave = true;
     document.body.classList.add('on-title-screen');
@@ -7862,6 +7885,11 @@ class JuraganKosGame {
       this.clock.getDelta();
       return;
     }
+    const isPaused = this.started && !this.elPauseOverlay.classList.contains('hidden');
+    if (isPaused || (!this.started && this.titleScreenFrozen)) {
+      this.clock.getDelta();
+      return;
+    }
     if (this.isMobileDevice) {
       // Pause 3D world completely while full-screen Phone or non-dialogue Modal is open -> 0% 3D GPU heat!
       const isOpaqueUiOpen =
@@ -7876,7 +7904,7 @@ class JuraganKosGame {
       // - Dialogue open: ~25 FPS (38ms)
       // - Standing idle >1.5s: locked 20 FPS (45ms, never drops to 15 FPS)
       // - Walking / camera drag: locked 30 FPS (30ms = every 2nd 60Hz vsync, silky smooth & cool!)
-      const isStandingIdle = now - this.lastPlayerInputAt > 1500;
+      const isStandingIdle = !this.controls.isInputActive() && now - this.lastPlayerInputAt > 1500;
       const minFrameMs = !this.started
         ? 75
         : this.dialogue.visible
@@ -7886,11 +7914,6 @@ class JuraganKosGame {
             : 30;
       if (now - this.lastRenderTime < minFrameMs) return;
       this.lastRenderTime = now;
-    }
-    const isPaused = this.started && !this.elPauseOverlay.classList.contains('hidden');
-    if (isPaused || (!this.started && this.titleScreenFrozen)) {
-      this.clock.getDelta();
-      return;
     }
     const dt = Math.min(this.clock.getDelta(), 0.05);
     this.elapsed += dt;

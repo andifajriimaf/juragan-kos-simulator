@@ -155,10 +155,25 @@ export class PlayerControls {
     this.syncCameraImmediate();
   }
 
-  /** Satu-satunya jalan mengubah status gerak dari luar kelas; kunci tertahan dibuang saat dimatikan. */
+  /** Satu-satunya jalan mengubah status gerak dari luar kelas; kunci & joystick tertahan dibuang saat dimatikan. */
   public setEnabled(enabled: boolean) {
     this.enabled = enabled;
-    if (!enabled) this.keys.clear();
+    if (!enabled) {
+      this.keys.clear();
+      this.joyX = 0;
+      this.joyY = 0;
+      this.isSprinting = false;
+    }
+  }
+
+  public isInputActive(): boolean {
+    return (
+      this.keys.size > 0 ||
+      Math.abs(this.joyX) > 0.05 ||
+      Math.abs(this.joyY) > 0.05 ||
+      this.walkTarget !== null ||
+      this.sprintLocked
+    );
   }
 
   public clearKeys() {
@@ -233,8 +248,8 @@ export class PlayerControls {
     return computeDesiredCamera(this, this.isInsideLaundry(state), this._desiredCam);
   }
 
-  private syncCameraImmediate() {
-    const { pos, look } = this.computeDesiredCamera();
+  public syncCameraImmediate(state?: GameState) {
+    const { pos, look } = this.computeDesiredCamera(state);
     this.smoothCamPos.copy(pos);
     this.smoothLookTarget.copy(look);
     this.camera.position.copy(pos);
