@@ -40,6 +40,20 @@ export function updateOjolSystem(host: OjolSystemHost, dt: number): void {
     const parkZ = 7.98; // Asphalt roadside curb right outside sidewalk (z=7.72) — NEVER on the sidewalk!
     const laneZ = 8.45;
     if (host.ojolPhase === 'riding_in' && sc) {
+      updateOjolRidingIn(host, oj, sc, parkX, parkZ, laneZ, dt);
+      updateOjolDismountBag(host, oj, sc, dt);
+    } else if (host.ojolPhase === 'walk_gate' || host.ojolPhase === 'walk_spot') {
+      updateOjolWalkGate(host, oj, dt);
+    oj.update(dt);
+  }
+
+  // Animate departing Ojol courier: walk back out gate -> return to parked scooter -> remount -> ride away!
+  if (host.departingOjol) {
+  updateDepartingOjol(host, dt);
+  }
+}
+
+function updateOjolRidingIn(host: OjolSystemHost, oj: NonNullable<OjolSystemHost['ojolRig']>, sc: NonNullable<OjolSystemHost['ojolScooter']>, parkX: number, parkZ: number, laneZ: number, dt: number): void {
       const dx = parkX - sc.group.position.x;
       const dist = Math.abs(dx);
       const targetZ = dist < 4.5 ? parkZ : laneZ;
@@ -86,7 +100,9 @@ export function updateOjolSystem(host: OjolSystemHost, dt: number): void {
         oj.setSitting(true);
         oj.setWalking(false);
       }
-    } else if (host.ojolPhase === 'dismount_bag') {
+}
+
+function updateOjolDismountBag(host: OjolSystemHost, oj: NonNullable<OjolSystemHost['ojolRig']>, sc: NonNullable<OjolSystemHost['ojolScooter']> | null, dt: number): void {
       host.ojolPhaseTimer -= dt;
       // Open rear bag lid while reaching inside, then close it after pulling out the package!
       if (sc) {
@@ -101,7 +117,9 @@ export function updateOjolSystem(host: OjolSystemHost, dt: number): void {
         if (sc) sc.bagLid.rotation.x = 0;
         host.ojolPhase = 'walk_gate';
       }
-    } else if (host.ojolPhase === 'walk_gate' || host.ojolPhase === 'walk_spot') {
+}
+
+function updateOjolWalkGate(host: OjolSystemHost, oj: NonNullable<OjolSystemHost['ojolRig']>, dt: number): void {
       const pos = oj.group.position;
       const tx = host.ojolPhase === 'walk_gate' ? -0.35 : -1.15;
       const tz = host.ojolPhase === 'walk_gate' ? 6.72 : 4.35;
@@ -126,13 +144,11 @@ export function updateOjolSystem(host: OjolSystemHost, dt: number): void {
         oj.group.rotation.y = Math.atan2(dx, dz);
         oj.setWalking(true);
       }
-    }
-    oj.update(dt);
-  }
+}
 
-  // Animate departing Ojol courier: walk back out gate -> return to parked scooter -> remount -> ride away!
-  if (host.departingOjol) {
+function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
     const doj = host.departingOjol;
+    if (!doj) return;
     const pos = doj.rig.group.position;
     const sc = doj.scooter;
     if (doj.stage === 0 || doj.stage === 1) {
@@ -209,3 +225,4 @@ export function updateOjolSystem(host: OjolSystemHost, dt: number): void {
   }
 
 }
+
