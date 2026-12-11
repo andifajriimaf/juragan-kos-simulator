@@ -24,7 +24,9 @@ export interface WhatsAppTabResult {
 /** HTML layar WhatsApp: daftar ruang chat, atau isi ruang chat yang sedang dibuka. */
 export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAppTabResult {
   const allMsgs = collectWhatsAppMessages(st);
-  const threads = groupWhatsAppThreads(st, allMsgs);
+  // Per-block group chats pinned above the private DM threads: all messages from tenants
+  // of that block in one feed. Private threads stay the home of rent/complaint actions.
+  const threads = [...buildBlockGroupThreads(st, allMsgs), ...groupWhatsAppThreads(st, allMsgs)];
   const threadView = renderWhatsAppThreadView(st, threads, view);
   if (threadView) return threadView;
   const listHtml = renderWhatsAppThreadList(st, threads);
@@ -35,7 +37,7 @@ export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAp
         <div class="phone-guide-card" style="margin:8px 10px 4px;">
           <h4>Panduan WhatsApp Juragan</h4>
           <ul class="phone-guide-list">
-            <li><b>1 Ruang per Penghuni:</b> Semua chat dari anak kos yang sama otomatis tergabung rapi.</li>
+            <li><b>1 Ruang per Penghuni + Grup Blok:</b> Chat pribadi tetap per anak kos; grup 👥 Blok A/B menampilkan kabar satu blok. Penghuni yang pindah/keluar otomatis tercatat keluar dari grup.</li>
             <li><b>Keluhan &amp; Tagihan:</b> Ketuk chat bertanda <b>!</b> lalu tekan tombol tindakan di bawah ruang chat.</li>
             <li><b>Info Paket COD:</b> Saat kamu taruh paket di depan pintu kamar terkunci, tombol <b>Kabari via WA (+Tip)</b> muncul di sini.</li>
           </ul>
@@ -89,6 +91,29 @@ function collectWhatsAppMessages(st: GameState) {
   return allMsgs;
 }
 
+type BlockLetter = 'A' | 'B';
+
+function blockOfRoomId(roomId: number): BlockLetter {
+  return roomId >= 300 ? 'B' : 'A';
+}
+
+/**
+ * Synthetic per-block group threads (derived view; nothing extra is persisted).
+ * A tenant belongs to the group of the block where their room is. When they move out
+ * or switch blocks, their old messages stay in the feed and the group view appends a
+ * "telah keluar dari grup" system pill — membership is always derived from live rooms.
+ */
+function buildBlockGroupThreads(st: GameState, allMsgs: NonNullable<GameState['whatsappMessages']>) {
+  const groups: ReturnType<typeof groupWhatsAppThreads> = [];
+  const blocks: BlockLetter[] = st.upgrades.lahan_baru ? ['A', 'B'] : ['A'];
+  for (const block of blocks) {
+    const items = allMsgs.filter((m) => blockOfRoomId(m.roomId) === block);
+    if (items.length === 0) continue;
+    groups.push({ key: `group:${block}`, items, latest: items[items.length - 1] });
+  }
+  return groups;
+}
+
 function groupWhatsAppThreads(st: GameState, allMsgs: NonNullable<GameState['whatsappMessages']>) {
   const getThreadKey = (m: (typeof allMsgs)[number]) => `${m.senderName}::${m.roomId}`;
 
@@ -137,6 +162,9 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
     ? threads.find((t) => t.key === view.activeWaMsgId) ?? null
     : null;
 
+  if (activeThread && activeThread.key.startsWith('group:')) {
+    return renderBlockGroupThreadView(st, activeThread, view);
+  }
   if (activeThread) {
     const latest = activeThread.latest;
     const room = st.rooms[latest.roomIndex];
@@ -271,6 +299,67 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
   return null;
 }
 
+function renderBlockGroupThreadView(
+  st: GameState,
+  thread: ReturnType<typeof groupWhatsAppThreads>[number],
+  view: WhatsAppTabView
+): WhatsAppTabResult {
+  const block = thread.key.slice('group:'.length) as BlockLetter;
+  const memberNames = st.rooms
+    .filter((r) => (r.block ?? blockOfRoomId(r.id)) === block && r.tenant)
+    .map((r) => r.tenant!.name);
+  const memberSet = new Set(memberNames);
+  // Former members: senders in this feed who no longer live in this block.
+  const formerPills: string[] = [];
+  const seenSenders = new Set<string>();
+  for (const m of thread.items) {
+    if (seenSenders.has(m.senderName)) continue;
+    seenSenders.add(m.senderName);
+    if (memberSet.has(m.senderName)) continue;
+    const elsewhere = st.rooms.find((r) => r.tenant?.name === m.senderName);
+    formerPills.push(
+      elsewhere
+        ? `🚪 ${escapeHtml(m.senderName)} telah keluar dari grup ini — pindah ke Blok ${blockOfRoomId(elsewhere.id)}.`
+        : `🚪 ${escapeHtml(m.senderName)} telah keluar dari grup ini — sudah tidak ngekos di sini lagi.`
+    );
+  }
+  const bubblesHtml = thread.items
+    .map((m) => {
+      const incoming = `
+            <div style="align-self:flex-start;display:flex;flex-direction:column;gap:2px;max-width:85%;">
+              <div style="font-size:10.5px;font-weight:800;color:#0f766e;">${escapeHtml(m.senderName)}${m.roomId > 0 ? ` · Kamar ${m.roomId}` : ''}</div>
+              <div class="wa-bubble incoming"><div class="wa-bubble-text">${escapeHtml(m.text)}</div><div class="wa-bubble-time">Hari ${m.day} · ${escapeHtml(m.timeLabel)}</div></div>
+            </div>`;
+      const outgoing = m.replyText
+        ? `
+            <div class="wa-bubble outgoing"><div class="wa-bubble-text">${escapeHtml(m.replyText)}</div><div class="wa-bubble-time">Juragan ✓✓</div></div>`
+        : '';
+      return m.isReminder || m.id.startsWith('wa_pkg_') ? outgoing + incoming : incoming + outgoing;
+    })
+    .join('');
+  const pillsHtml = formerPills.map((p) => `<div class="wa-resolved-pill" style="background:#fee2e2;color:#991b1b;">${p}</div>`).join('');
+  void view;
+  return {
+    scrollThreadToBottom: true,
+    html: `
+        <div class="phone-app-header wa-header">
+          <button id="wa-back" class="phone-back-btn">←</button>
+          <div style="flex:1;min-width:0;">
+            <div class="wa-chat-name">👥 Grup Blok ${block}</div>
+            <div class="wa-chat-sub">${memberNames.length > 0 ? escapeHtml(memberNames.join(' · ')) : 'Belum ada penghuni'}</div>
+          </div>
+        </div>
+        <div class="wa-thread" id="wa-thread-scroll">
+          ${bubblesHtml}
+          ${pillsHtml}
+          <div class="wa-action-card">
+            <div class="wa-action-sub">Grup ini menampilkan kabar penghuni <b>Blok ${block}</b>. Tagihan &amp; keluhan pribadi tetap lewat chat pribadi masing-masing — ketuk namanya di daftar chat.</div>
+          </div>
+        </div>
+      `,
+  };
+}
+
 function renderWhatsAppThreadList(st: GameState, threads: ReturnType<typeof groupWhatsAppThreads>): string {
   return     threads.length === 0
       ? `<div class="phone-empty">Belum ada pesan WhatsApp dari anak kos.</div>`
@@ -282,9 +371,14 @@ function renderWhatsAppThreadList(st: GameState, threads: ReturnType<typeof grou
                 !room.tenant.complaint.resolved &&
                 items.some((m) => m.complaintId === room.tenant?.complaint?.id)
             );
-            const title = latest.roomId > 0 ? `${latest.senderName} (Kmr ${latest.roomId})` : latest.senderName;
+            const isGroup = key.startsWith('group:');
+            const title = isGroup
+              ? `👥 Grup Blok ${key.slice('group:'.length)}`
+              : latest.roomId > 0
+                ? `${latest.senderName} (Kmr ${latest.roomId})`
+                : latest.senderName;
             const avatarSrc = makeUniqueNpcAvatar(
-              latest.senderName,
+              isGroup ? 'Grup Blok' : latest.senderName,
               latest.senderRole,
               room?.tenant?.shirtColor,
               room?.tenant?.skinColor
@@ -297,7 +391,7 @@ function renderWhatsAppThreadList(st: GameState, threads: ReturnType<typeof grou
                       <span class="wa-list-name">${title}</span>
                       <span class="wa-list-time">H-${latest.day}</span>
                     </div>
-                    <div class="wa-list-preview">${latest.text || latest.replyText || ''}</div>
+                    <div class="wa-list-preview">${isGroup ? `${latest.senderName}: ` : ''}${latest.text || latest.replyText || ''}</div>
                   </div>
                   ${isOpen ? `<span class="wa-open-dot" title="Perlu ditangani">!</span>` : ''}
                 </button>
