@@ -14,6 +14,13 @@ export function createPakRw(
     if (m.isMesh) {
       m.castShadow = true;
       m.receiveShadow = true;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (const mat of mats) {
+        if (mat instanceof THREE.MeshStandardMaterial) {
+          mat.metalness = 0;
+          mat.roughness = Math.max(mat.roughness, 0.55);
+        }
+      }
     }
   });
 

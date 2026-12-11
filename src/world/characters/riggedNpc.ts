@@ -35,6 +35,16 @@ function prepareRiggedClone(bundle: RiggedGlbBundle, targetHeight: number) {
     if (m.isMesh) {
       m.castShadow = !isMobileDevice;
       m.receiveShadow = true;
+      // Characters are cloth/skin/hair — never metal. Some exports (e.g. Ibu Kos
+      // PaletteMaterial) omit metallic/roughness factors, leaving glTF defaults
+      // (metallic 1) to the texture; clamp to a soft casual-game fabric/skin range.
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (const mat of mats) {
+        if (mat instanceof THREE.MeshStandardMaterial) {
+          mat.metalness = 0;
+          mat.roughness = Math.max(mat.roughness, 0.55);
+        }
+      }
       // Prevent SkinnedMesh bind-pose bounding spheres from falsely culling walking/carrying NPCs (e.g. Ojol)
       m.frustumCulled = false;
       // Skip CPU-skinning 70k-vertex SkinnedMeshes during raycasting; the 12-triangle hitbox below handles clicks/aiming!
