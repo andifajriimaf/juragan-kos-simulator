@@ -77,6 +77,7 @@ import { PlayerControls } from './controls/PlayerControls';
 import { CharacterCreatorUI, DEFAULT_APPEARANCE } from './ui/CharacterCreator';
 import { DialogueChoice, NpcDialogueUI } from './ui/dialogue/NpcDialogueUI';
 import { JuraganPhoneUI, makeUniqueNpcAvatar } from './ui/phone/JuraganPhoneUI';
+import type { PhoneCallbacks } from './ui/phone/JuraganPhoneUI';
 import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
 import { playCinematic } from './ui/dialogue/cinematic';
 import {
@@ -244,15 +245,15 @@ class JuraganKosGame {
   private creator: CharacterCreatorUI;
   private dialogue: NpcDialogueUI;
   private phone!: JuraganPhoneUI;
-  private renderer: THREE.WebGLRenderer;
+  private renderer!: THREE.WebGLRenderer;
   private isMobileDevice = false;
   private isAndroidDevice = false;
   private lastRenderTime = 0;
   private lastPlayerInputAt = performance.now();
   private mobileFrameCount = 0;
-  private camera: THREE.PerspectiveCamera;
-  private world: KosWorld;
-  private controls: PlayerControls;
+  private camera!: THREE.PerspectiveCamera;
+  private world!: KosWorld;
+  private controls!: PlayerControls;
   private raycaster = new THREE.Raycaster();
   private clock = new THREE.Clock();
 
@@ -371,7 +372,332 @@ class JuraganKosGame {
 
     this.creator = new CharacterCreatorUI();
     this.dialogue = new NpcDialogueUI();
-    this.phone = new JuraganPhoneUI({
+    this.phone = new JuraganPhoneUI(this.createPhoneCallbacks());
+    this.initRenderer();
+    this.initCameraAndWorld();
+    this.initWorldCallbacksAndControls();
+    this.initViewportSync();
+    this.registerLifecycleListeners();
+    this.registerModalFocusTrap();
+    const versionEl = document.getElementById('app-version');
+    if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
+    if (new URLSearchParams(window.location.search).get('selftest') === '1') {
+      window.setTimeout(() => {
+        const results = runSelfTests();
+        const rows = showSelfTestResults(results, (msg, variant) => this.toast(msg, variant));
+        this.openModal('Self-test Logika', rows);
+      }, 1200);
+    }
+    this.animate();
+  }
+
+  private saveDebounceTimer: number | null = null;
+
+  private calcPixelRatio(w: number, h: number): number {
+    if (!this.isMobileDevice) return Math.min(window.devicePixelRatio, 1.5);
+    // Crisp, anti-aliased graphics on iOS & Android (never pixelated) with lower GPU thermal load
+    const isLargeTablet = w * h >= 700_000;
+    return Math.min(window.devicePixelRatio, isLargeTablet ? 1.25 : 1.35);
+  }
+
+  private initRenderer(): void {
+    const container = document.getElementById('game-container')!;
+    this.isMobileDevice =
+      window.matchMedia?.('(pointer: coarse)').matches ||
+      /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    this.isAndroidDevice = /Android/i.test(navigator.userAgent);
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: this.isMobileDevice ? 'low-power' : 'high-performance',
+    });
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.basePixelRatio = this.calcPixelRatio(window.innerWidth, window.innerHeight);
+    this.renderer.setPixelRatio(this.basePixelRatio * this.dynQualityScale);
+    // Disable heavy real-time shadow pass on mobile to keep sharp 1.5x+AA resolution cool & stutter-free;
+    // PC keeps full real-time soft shadows!
+    this.renderer.shadowMap.enabled = !this.isMobileDevice;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(this.renderer.domElement);
+
+    // Protect mobile/tablet WebGL tabs from sudden context loss or silent data loss on OS tab suspend
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.save();
+    });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.world.syncState(this.state);
+      this.renderer.render(this.scene(), this.camera);
+    });
+    // pagehide/visibilitychange sudah ditangani sekali di bawah lewat flushSaveNow() (simpan sinkron),
+    // jadi tidak didaftarkan lagi di sini agar tidak menulis save dua kali.
+    const markInputActive = () => {
+      this.lastPlayerInputAt = performance.now();
+    };
+    window.addEventListener('pointerdown', markInputActive, { passive: true });
+    window.addEventListener('pointermove', markInputActive, { passive: true });
+    window.addEventListener('touchstart', markInputActive, { passive: true });
+    window.addEventListener('touchmove', markInputActive, { passive: true });
+    window.addEventListener('keydown', markInputActive, { passive: true });
+  }
+
+  private initCameraAndWorld(): void {
+    this.camera = new THREE.PerspectiveCamera(
+      62,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      220
+    );
+
+    setTextureMaxAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
+    this.world = new KosWorld();
+    let savedGfx: string | null = null;
+    try {
+      savedGfx = localStorage.getItem(GFX_PRESET_KEY);
+    } catch {
+      savedGfx = null;
+    }
+    this.graphicsLite = savedGfx ? savedGfx === 'lite' : this.isAndroidDevice;
+    this.applyGraphicsPreset(this.graphicsLite, false);
+    // Procedural HDRI Sky Environment Map via PMREMGenerator (deferred after first frame so boot loader stays smooth; skip on Android GPUs)
+    if (!this.isAndroidDevice) {
+      window.setTimeout(() => {
+        try {
+          const pmrem = new THREE.PMREMGenerator(this.renderer);
+          pmrem.compileEquirectangularShader();
+          const envScene = new THREE.Scene();
+          const envGeo = new THREE.SphereGeometry(20, 24, 16);
+          const envMat = new THREE.ShaderMaterial({
+            side: THREE.BackSide,
+            uniforms: {
+              topColor: { value: new THREE.Color(0x5ea9e8) },
+              horizonColor: { value: new THREE.Color(0xfff1dc) },
+              bottomColor: { value: new THREE.Color(0x7c6550) },
+              sunDir: { value: new THREE.Vector3(0.5, 0.72, 0.48).normalize() },
+            },
+            vertexShader: `
+              varying vec3 vWorldPos;
+              void main() {
+                vWorldPos = position;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+              }
+            `,
+            fragmentShader: `
+              uniform vec3 topColor;
+              uniform vec3 horizonColor;
+              uniform vec3 bottomColor;
+              uniform vec3 sunDir;
+              varying vec3 vWorldPos;
+              void main() {
+                vec3 dir = normalize(vWorldPos);
+                float h = dir.y;
+                vec3 col = h >= 0.0
+                  ? mix(horizonColor, topColor, pow(clamp(h, 0.0, 1.0), 0.55))
+                  : mix(horizonColor, bottomColor, pow(clamp(-h, 0.0, 1.0), 0.5));
+                float sunDot = max(dot(dir, sunDir), 0.0);
+                col += vec3(1.0, 0.92, 0.76) * pow(sunDot, 24.0) * 1.6;
+                gl_FragColor = vec4(col, 1.0);
+              }
+            `,
+          });
+          envScene.add(new THREE.Mesh(envGeo, envMat));
+          const envRT = pmrem.fromScene(envScene, 0.04);
+          this.world.scene.environment = envRT.texture;
+          (this.world.scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = 0.36;
+          envGeo.dispose();
+          envMat.dispose();
+          pmrem.dispose();
+        } catch {
+          // Fallback safely on restricted WebGL contexts
+        }
+      }, 150);
+    }
+  }
+
+  private initWorldCallbacksAndControls(): void {
+    this.world.onOjolParked = () => {
+      sfx.playHorn('motor');
+    };
+    let lastNotifiedRivalStage = -1;
+    this.world.onRivalArrived = (stage: number) => {
+      if (!this.started || stage === lastNotifiedRivalStage) return;
+      lastNotifiedRivalStage = stage;
+      sfx.playBell();
+      const msg =
+        stage === 0
+          ? 'Juragan Somad (Rival Kos Melati) datang di gerbang depan! Temui dia di gerbang.'
+          : stage === 1
+            ? 'Juragan Somad (Rival Kos Melati) datang lagi di gerbang depan!'
+            : 'Juragan Somad datang di gerbang depan ingin bicara denganmu!';
+      this.toast(msg);
+      this.updateHUD();
+    };
+    this.world.onTrafficHonk = (kind) => {
+      sfx.playHorn(kind);
+    };
+    this.controls = new PlayerControls(
+      this.camera,
+      this.renderer.domElement,
+      this.world.playerRoot,
+      (walking) => this.world.setPlayerWalking(walking)
+    );
+
+    if (this.hasExistingSave) {
+      this.world.setPlayerAppearance(this.state.player);
+    }
+    this.world.syncState(this.state);
+    this.updateHUD();
+    this.bindUI();
+
+    if (this.isMobileDevice) {
+      // Prune shadow casting on small/late-loaded GLB decor meshes once after boot & late loads (no infinite 3s interval stutter!)
+      this.world.pruneMobileShadowCasters();
+      window.setTimeout(() => this.world.pruneMobileShadowCasters(), 2500);
+      window.setTimeout(() => this.world.pruneMobileShadowCasters(), 7000);
+    }
+  }
+
+  private initViewportSync(): void {
+    let lastViewportW = 0;
+    let lastViewportH = 0;
+    let lastAppliedDpr = 0;
+    const syncViewportSize = () => {
+      const vv = window.visualViewport;
+      const vw = Math.max(1, Math.round(vv?.width ?? window.innerWidth));
+      const vh = Math.max(1, Math.round(vv?.height ?? window.innerHeight));
+      const isPhonePortrait = this.isMobileDevice && vh > vw && Math.min(vw, vh) <= 560;
+      document.body.classList.toggle('auto-landscape-rotated', isPhonePortrait);
+      const container = document.getElementById('game-container') || document.body;
+      const w = isPhonePortrait ? vh : Math.max(1, container.clientWidth || vw);
+      const h = isPhonePortrait ? vw : Math.max(1, container.clientHeight || vh);
+      if (isPhonePortrait) {
+        document.body.style.width = `${w}px`;
+        document.body.style.height = `${h}px`;
+        document.body.style.top = `${Math.round(vv?.offsetTop ?? 0)}px`;
+        document.body.style.left = `${Math.round((vv?.offsetLeft ?? 0) + vw)}px`;
+      } else {
+        document.body.style.width = '';
+        document.body.style.height = '';
+        document.body.style.top = '';
+        document.body.style.left = '';
+      }
+      const nextDpr = (this.basePixelRatio = this.calcPixelRatio(w, h)) * this.dynQualityScale;
+      if (w !== lastViewportW || h !== lastViewportH || Math.abs(nextDpr - lastAppliedDpr) > 0.001) {
+        lastViewportW = w;
+        lastViewportH = h;
+        lastAppliedDpr = nextDpr;
+        this.camera.aspect = w / h;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setPixelRatio(nextDpr);
+        this.renderer.setSize(w, h, false);
+        this.renderer.domElement.style.width = '100%';
+        this.renderer.domElement.style.height = '100%';
+        this.renderer.domElement.style.display = 'block';
+      }
+      if (!this.started && this.titleScreenFrozen) {
+        this.titleScreenFrozen = false;
+        this.titleBootFramesLeft = 2;
+      }
+    };
+    syncViewportSize();
+    window.addEventListener('resize', syncViewportSize);
+    window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 150));
+    window.visualViewport?.addEventListener('resize', syncViewportSize);
+    window.visualViewport?.addEventListener('scroll', syncViewportSize);
+    const canvasHost = document.getElementById('game-container');
+    if (canvasHost && typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(syncViewportSize).observe(canvasHost);
+    }
+  }
+
+  private registerLifecycleListeners(): void {
+    window.addEventListener('pagehide', (ev) => {
+      this.flushSaveNow();
+      this.dialogue.dispose();
+      // Saat halaman masuk bfcache (`persisted`) halaman akan dipakai lagi tanpa reload,
+      // jadi AudioContext jangan dibuang — nanti semua suara mati sampai reload manual.
+      if (!ev.persisted) sfx.dispose();
+    });
+    window.addEventListener('pageshow', () => {
+      // Kembali dari bfcache/background: pastikan AudioContext & BGM hidup lagi.
+      sfx.resumeFromBackground();
+    });
+    let lastAssetErrToastAt = 0;
+    window.addEventListener('kos-asset-error', () => {
+      // Model GLB gagal dimuat (biasanya cache/jaringan): beri tahu sekali per 4 detik,
+      // jangan spam toast saat banyak NPC gagal sekaligus.
+      const now = performance.now();
+      if (now - lastAssetErrToastAt < 4000) return;
+      lastAssetErrToastAt = now;
+      this.toast(
+        'Sebagian model 3D gagal dimuat — memakai model cadangan. Cek koneksi lalu muat ulang halaman.',
+        'warn'
+      );
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.flushSaveNow();
+        sfx.pauseForBackground();
+      } else {
+        sfx.resumeFromBackground();
+      }
+    });
+    let lastErrToastAt = 0;
+    window.addEventListener('error', (ev) => {
+      const msg = String(ev?.message || '');
+      if (!msg || msg === 'Script error.') return;
+      recordRuntimeError(
+        {
+          source: 'error',
+          message: msg,
+          detail: ev?.filename ? `${ev.filename}:${ev.lineno ?? 0}:${ev.colno ?? 0}` : undefined,
+        },
+        localStorage
+      );
+      const now = performance.now();
+      if (now - lastErrToastAt < 5000) return;
+      lastErrToastAt = now;
+      this.toast(`Gangguan ringan terdeteksi (${msg.slice(0, 60)}).`, 'warn');
+    });
+    window.addEventListener('unhandledrejection', (ev) => {
+      const reason = String((ev as PromiseRejectionEvent)?.reason || '');
+      if (reason.includes('NotAllowedError') || reason.includes('AudioContext')) return;
+      recordRuntimeError({ source: 'rejection', message: reason || 'Unhandled promise rejection' }, localStorage);
+      const now = performance.now();
+      if (now - lastErrToastAt < 5000) return;
+      lastErrToastAt = now;
+      this.toast('Terjadi gangguan jaringan/memori ringan — game tetap lanjut.', 'warn');
+    });
+  }
+
+  private registerModalFocusTrap(): void {
+    // Modal keyboard focus trap (Tab / Shift+Tab stays inside open modal)
+    this.elModalBackdrop.addEventListener('keydown', (ev) => {
+      if (!this.modalOpen || ev.key !== 'Tab') return;
+      const focusables = Array.from(
+        this.elModalBackdrop.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (ev.shiftKey && document.activeElement === first) {
+        ev.preventDefault();
+        last.focus();
+      } else if (!ev.shiftKey && document.activeElement === last) {
+        ev.preventDefault();
+        first.focus();
+      }
+    });
+  }
+
+  private createPhoneCallbacks(): PhoneCallbacks {
+    return {
       onResolvePaidComplaint: (roomIdx) => this.resolvePaidComplaint(roomIdx),
       onClaimWishReward: (roomIdx) => this.claimWishReward(roomIdx),
       onOpenShop: () => this.openPhone('shop'),
@@ -863,308 +1189,8 @@ class JuraganKosGame {
         this.modalOpen = false;
         if (this.started) this.controls.setEnabled(true);
       },
-    });
-
-    const container = document.getElementById('game-container')!;
-    this.isMobileDevice =
-      window.matchMedia?.('(pointer: coarse)').matches ||
-      /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-    this.isAndroidDevice = /Android/i.test(navigator.userAgent);
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: this.isMobileDevice ? 'low-power' : 'high-performance',
-    });
-    const calcPixelRatio = (w: number, h: number) => {
-      if (!this.isMobileDevice) return Math.min(window.devicePixelRatio, 1.5);
-      // Crisp, anti-aliased graphics on iOS & Android (never pixelated) with lower GPU thermal load
-      const isLargeTablet = w * h >= 700_000;
-      return Math.min(window.devicePixelRatio, isLargeTablet ? 1.25 : 1.35);
     };
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.basePixelRatio = calcPixelRatio(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(this.basePixelRatio * this.dynQualityScale);
-    // Disable heavy real-time shadow pass on mobile to keep sharp 1.5x+AA resolution cool & stutter-free;
-    // PC keeps full real-time soft shadows!
-    this.renderer.shadowMap.enabled = !this.isMobileDevice;
-    this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.shadowMap.needsUpdate = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    container.appendChild(this.renderer.domElement);
-
-    // Protect mobile/tablet WebGL tabs from sudden context loss or silent data loss on OS tab suspend
-    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
-      e.preventDefault();
-      this.save();
-    });
-    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
-      this.world.syncState(this.state);
-      this.renderer.render(this.scene(), this.camera);
-    });
-    // pagehide/visibilitychange sudah ditangani sekali di bawah lewat flushSaveNow() (simpan sinkron),
-    // jadi tidak didaftarkan lagi di sini agar tidak menulis save dua kali.
-    const markInputActive = () => {
-      this.lastPlayerInputAt = performance.now();
-    };
-    window.addEventListener('pointerdown', markInputActive, { passive: true });
-    window.addEventListener('pointermove', markInputActive, { passive: true });
-    window.addEventListener('touchstart', markInputActive, { passive: true });
-    window.addEventListener('touchmove', markInputActive, { passive: true });
-    window.addEventListener('keydown', markInputActive, { passive: true });
-
-    this.camera = new THREE.PerspectiveCamera(
-      62,
-      window.innerWidth / window.innerHeight,
-      0.1,
-      220
-    );
-
-    setTextureMaxAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
-    this.world = new KosWorld();
-    let savedGfx: string | null = null;
-    try {
-      savedGfx = localStorage.getItem(GFX_PRESET_KEY);
-    } catch {
-      savedGfx = null;
-    }
-    this.graphicsLite = savedGfx ? savedGfx === 'lite' : this.isAndroidDevice;
-    this.applyGraphicsPreset(this.graphicsLite, false);
-    // Procedural HDRI Sky Environment Map via PMREMGenerator (deferred after first frame so boot loader stays smooth; skip on Android GPUs)
-    if (!this.isAndroidDevice) {
-      window.setTimeout(() => {
-        try {
-          const pmrem = new THREE.PMREMGenerator(this.renderer);
-          pmrem.compileEquirectangularShader();
-          const envScene = new THREE.Scene();
-          const envGeo = new THREE.SphereGeometry(20, 24, 16);
-          const envMat = new THREE.ShaderMaterial({
-            side: THREE.BackSide,
-            uniforms: {
-              topColor: { value: new THREE.Color(0x5ea9e8) },
-              horizonColor: { value: new THREE.Color(0xfff1dc) },
-              bottomColor: { value: new THREE.Color(0x7c6550) },
-              sunDir: { value: new THREE.Vector3(0.5, 0.72, 0.48).normalize() },
-            },
-            vertexShader: `
-              varying vec3 vWorldPos;
-              void main() {
-                vWorldPos = position;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-              }
-            `,
-            fragmentShader: `
-              uniform vec3 topColor;
-              uniform vec3 horizonColor;
-              uniform vec3 bottomColor;
-              uniform vec3 sunDir;
-              varying vec3 vWorldPos;
-              void main() {
-                vec3 dir = normalize(vWorldPos);
-                float h = dir.y;
-                vec3 col = h >= 0.0
-                  ? mix(horizonColor, topColor, pow(clamp(h, 0.0, 1.0), 0.55))
-                  : mix(horizonColor, bottomColor, pow(clamp(-h, 0.0, 1.0), 0.5));
-                float sunDot = max(dot(dir, sunDir), 0.0);
-                col += vec3(1.0, 0.92, 0.76) * pow(sunDot, 24.0) * 1.6;
-                gl_FragColor = vec4(col, 1.0);
-              }
-            `,
-          });
-          envScene.add(new THREE.Mesh(envGeo, envMat));
-          const envRT = pmrem.fromScene(envScene, 0.04);
-          this.world.scene.environment = envRT.texture;
-          (this.world.scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = 0.36;
-          envGeo.dispose();
-          envMat.dispose();
-          pmrem.dispose();
-        } catch {
-          // Fallback safely on restricted WebGL contexts
-        }
-      }, 150);
-    }
-    this.world.onOjolParked = () => {
-      sfx.playHorn('motor');
-    };
-    let lastNotifiedRivalStage = -1;
-    this.world.onRivalArrived = (stage: number) => {
-      if (!this.started || stage === lastNotifiedRivalStage) return;
-      lastNotifiedRivalStage = stage;
-      sfx.playBell();
-      const msg =
-        stage === 0
-          ? 'Juragan Somad (Rival Kos Melati) datang di gerbang depan! Temui dia di gerbang.'
-          : stage === 1
-            ? 'Juragan Somad (Rival Kos Melati) datang lagi di gerbang depan!'
-            : 'Juragan Somad datang di gerbang depan ingin bicara denganmu!';
-      this.toast(msg);
-      this.updateHUD();
-    };
-    this.world.onTrafficHonk = (kind) => {
-      sfx.playHorn(kind);
-    };
-    this.controls = new PlayerControls(
-      this.camera,
-      this.renderer.domElement,
-      this.world.playerRoot,
-      (walking) => this.world.setPlayerWalking(walking)
-    );
-
-    if (this.hasExistingSave) {
-      this.world.setPlayerAppearance(this.state.player);
-    }
-    this.world.syncState(this.state);
-    this.updateHUD();
-    this.bindUI();
-
-    if (this.isMobileDevice) {
-      // Prune shadow casting on small/late-loaded GLB decor meshes once after boot & late loads (no infinite 3s interval stutter!)
-      this.world.pruneMobileShadowCasters();
-      window.setTimeout(() => this.world.pruneMobileShadowCasters(), 2500);
-      window.setTimeout(() => this.world.pruneMobileShadowCasters(), 7000);
-    }
-
-    let lastViewportW = 0;
-    let lastViewportH = 0;
-    let lastAppliedDpr = 0;
-    const syncViewportSize = () => {
-      const vv = window.visualViewport;
-      const vw = Math.max(1, Math.round(vv?.width ?? window.innerWidth));
-      const vh = Math.max(1, Math.round(vv?.height ?? window.innerHeight));
-      const isPhonePortrait = this.isMobileDevice && vh > vw && Math.min(vw, vh) <= 560;
-      document.body.classList.toggle('auto-landscape-rotated', isPhonePortrait);
-      const container = document.getElementById('game-container') || document.body;
-      const w = isPhonePortrait ? vh : Math.max(1, container.clientWidth || vw);
-      const h = isPhonePortrait ? vw : Math.max(1, container.clientHeight || vh);
-      if (isPhonePortrait) {
-        document.body.style.width = `${w}px`;
-        document.body.style.height = `${h}px`;
-        document.body.style.top = `${Math.round(vv?.offsetTop ?? 0)}px`;
-        document.body.style.left = `${Math.round((vv?.offsetLeft ?? 0) + vw)}px`;
-      } else {
-        document.body.style.width = '';
-        document.body.style.height = '';
-        document.body.style.top = '';
-        document.body.style.left = '';
-      }
-      const nextDpr = (this.basePixelRatio = calcPixelRatio(w, h)) * this.dynQualityScale;
-      if (w !== lastViewportW || h !== lastViewportH || Math.abs(nextDpr - lastAppliedDpr) > 0.001) {
-        lastViewportW = w;
-        lastViewportH = h;
-        lastAppliedDpr = nextDpr;
-        this.camera.aspect = w / h;
-        this.camera.updateProjectionMatrix();
-        this.renderer.setPixelRatio(nextDpr);
-        this.renderer.setSize(w, h, false);
-        this.renderer.domElement.style.width = '100%';
-        this.renderer.domElement.style.height = '100%';
-        this.renderer.domElement.style.display = 'block';
-      }
-      if (!this.started && this.titleScreenFrozen) {
-        this.titleScreenFrozen = false;
-        this.titleBootFramesLeft = 2;
-      }
-    };
-    syncViewportSize();
-    window.addEventListener('resize', syncViewportSize);
-    window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 150));
-    window.visualViewport?.addEventListener('resize', syncViewportSize);
-    window.visualViewport?.addEventListener('scroll', syncViewportSize);
-    const canvasHost = document.getElementById('game-container');
-    if (canvasHost && typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(syncViewportSize).observe(canvasHost);
-    }
-
-    window.addEventListener('pagehide', (ev) => {
-      this.flushSaveNow();
-      this.dialogue.dispose();
-      // Saat halaman masuk bfcache (`persisted`) halaman akan dipakai lagi tanpa reload,
-      // jadi AudioContext jangan dibuang — nanti semua suara mati sampai reload manual.
-      if (!ev.persisted) sfx.dispose();
-    });
-    window.addEventListener('pageshow', () => {
-      // Kembali dari bfcache/background: pastikan AudioContext & BGM hidup lagi.
-      sfx.resumeFromBackground();
-    });
-    let lastAssetErrToastAt = 0;
-    window.addEventListener('kos-asset-error', () => {
-      // Model GLB gagal dimuat (biasanya cache/jaringan): beri tahu sekali per 4 detik,
-      // jangan spam toast saat banyak NPC gagal sekaligus.
-      const now = performance.now();
-      if (now - lastAssetErrToastAt < 4000) return;
-      lastAssetErrToastAt = now;
-      this.toast(
-        'Sebagian model 3D gagal dimuat — memakai model cadangan. Cek koneksi lalu muat ulang halaman.',
-        'warn'
-      );
-    });
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        this.flushSaveNow();
-        sfx.pauseForBackground();
-      } else {
-        sfx.resumeFromBackground();
-      }
-    });
-    let lastErrToastAt = 0;
-    window.addEventListener('error', (ev) => {
-      const msg = String(ev?.message || '');
-      if (!msg || msg === 'Script error.') return;
-      recordRuntimeError(
-        {
-          source: 'error',
-          message: msg,
-          detail: ev?.filename ? `${ev.filename}:${ev.lineno ?? 0}:${ev.colno ?? 0}` : undefined,
-        },
-        localStorage
-      );
-      const now = performance.now();
-      if (now - lastErrToastAt < 5000) return;
-      lastErrToastAt = now;
-      this.toast(`Gangguan ringan terdeteksi (${msg.slice(0, 60)}).`, 'warn');
-    });
-    window.addEventListener('unhandledrejection', (ev) => {
-      const reason = String((ev as PromiseRejectionEvent)?.reason || '');
-      if (reason.includes('NotAllowedError') || reason.includes('AudioContext')) return;
-      recordRuntimeError({ source: 'rejection', message: reason || 'Unhandled promise rejection' }, localStorage);
-      const now = performance.now();
-      if (now - lastErrToastAt < 5000) return;
-      lastErrToastAt = now;
-      this.toast('Terjadi gangguan jaringan/memori ringan — game tetap lanjut.', 'warn');
-    });
-    // Modal keyboard focus trap (Tab / Shift+Tab stays inside open modal)
-    this.elModalBackdrop.addEventListener('keydown', (ev) => {
-      if (!this.modalOpen || ev.key !== 'Tab') return;
-      const focusables = Array.from(
-        this.elModalBackdrop.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        )
-      ).filter((el) => el.offsetParent !== null);
-      if (focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (ev.shiftKey && document.activeElement === first) {
-        ev.preventDefault();
-        last.focus();
-      } else if (!ev.shiftKey && document.activeElement === last) {
-        ev.preventDefault();
-        first.focus();
-      }
-    });
-    const versionEl = document.getElementById('app-version');
-    if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
-    if (new URLSearchParams(window.location.search).get('selftest') === '1') {
-      window.setTimeout(() => {
-        const results = runSelfTests();
-        const rows = showSelfTestResults(results, (msg, variant) => this.toast(msg, variant));
-        this.openModal('Self-test Logika', rows);
-      }, 1200);
-    }
-    this.animate();
   }
-
-  private saveDebounceTimer: number | null = null;
 
   private flushSaveNow() {
     if (this.saveDebounceTimer !== null) {
