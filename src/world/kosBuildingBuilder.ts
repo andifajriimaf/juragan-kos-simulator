@@ -81,6 +81,15 @@ export function buildKosBuildingMesh(host: KosBuildingHost): void {
   const roofTileMat = host.mat(0xffffff, 0.72, makeRoofTexture());
   host.starterRoofMat = roofTileMat;
 
+  buildKosBaseStructure(host, wallCream, innerFloorMat, verandaTileMat);
+  buildKosRoof(host, wallCream, woodMat, darkWoodMat, roofTileMat);
+  buildKosVeranda(host, wallCream, woodMat, darkWoodMat, roofTileMat);
+  buildStarterRoomsAndWifi(host, wallCream, woodMat, darkWoodMat, roofTileMat);
+  // Build luxury & expansion groups (hidden until purchased so kos starts humble!)
+  host.buildLuxuryAndExpansionUpgrades(wallCream, woodMat, darkWoodMat, roofTileMat);
+}
+
+function buildKosBaseStructure(host: KosBuildingHost, wallCream: THREE.Material, innerFloorMat: THREE.Material, verandaTileMat: THREE.Material): void {
   // Base floor slab + warm veranda
   host.addBox(12.6, 0.16, 4.2, 0, 0.08, -5.5, innerFloorMat, host.scene, false, true);
   host.addBox(13.0, 0.14, 2.4, 0, 0.07, -2.3, verandaTileMat, host.scene, false, true);
@@ -109,7 +118,9 @@ export function buildKosBuildingMesh(host: KosBuildingHost): void {
     false,
     false
   );
+}
 
+function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material): void {
   // Rich 3D Scalloped Terracotta Roof (Warung Life signature genteng!)
   host.roofGroup = new THREE.Group();
   const roofBack = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.18, 6.9), roofTileMat);
@@ -189,7 +200,9 @@ export function buildKosBuildingMesh(host: KosBuildingHost): void {
 
   host.scene.add(host.roofGroup);
   host.buildStarterKumuhDetails();
+}
 
+function buildKosVeranda(host: KosBuildingHost, wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material): void {
   // Realistic Indonesian veranda pillars: stone plinth base (umpak) + wooden column + capital + overhead beam!
   const umpakMat = host.mat(0x6b7280, 0.88);
   const umpakTrimMat = host.mat(0x4b5563, 0.82);
@@ -244,7 +257,9 @@ export function buildKosBuildingMesh(host: KosBuildingHost): void {
       host.porchLights.push(pLight);
     }
   }
+}
 
+function buildStarterRoomsAndWifi(host: KosBuildingHost, wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material): void {
   // 3 starter rooms
   [-4.0, 0.0, 4.0].forEach((cx, idx) => {
     host.buildRoomFrontAndInterior(cx, idx, 101 + idx, wallCream, woodMat, darkWoodMat);
@@ -282,7 +297,5 @@ export function buildKosBuildingMesh(host: KosBuildingHost): void {
   });
   host.scene.add(wifiGroup);
   host.interactables.push(wifiGroup);
-
-  // Build luxury & expansion groups (hidden until purchased so kos starts humble!)
-  host.buildLuxuryAndExpansionUpgrades(wallCream, woodMat, darkWoodMat, roofTileMat);
 }
+
