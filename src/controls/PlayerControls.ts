@@ -310,6 +310,19 @@ export class PlayerControls {
         this.charFacingYaw += diff * Math.min(1, dt * 13);
       }
     } else if (this.enabled) {
+      const move = this.computeManualMoveVelocity(dt, state);
+      vx = move.vx;
+      vz = move.vz;
+      movingSpeed = move.movingSpeed;
+      this.applyPlayerMovement(dt, elapsed, colliders, state, vx, vz, movingSpeed, isTrafficBlocking, onTrafficWarning);
+    }
+    this.syncPlayerGroundAndCamera(dt, state, movingSpeed);
+  }
+
+  private computeManualMoveVelocity(dt: number, state: GameState): { vx: number; vz: number; movingSpeed: number } {
+    let vx = 0;
+    let vz = 0;
+    let movingSpeed = 0;
       let forward = 0;
       let strafe = 0;
       if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) forward += 1;
@@ -317,37 +330,7 @@ export class PlayerControls {
       if (this.keys.has('KeyD') || (this.cameraMode === 'isometric' && this.keys.has('ArrowRight'))) strafe += 1;
       if (this.keys.has('KeyA') || (this.cameraMode === 'isometric' && this.keys.has('ArrowLeft'))) strafe -= 1;
 
-      if (this.autoYawTarget !== null) {
-        const curYaw = this.cameraMode === 'isometric' ? this.isoYaw : this.yaw;
-        let diff = this.autoYawTarget - curYaw;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        const step = diff * Math.min(1, dt * 6.5);
-        if (this.cameraMode === 'isometric') this.isoYaw += step;
-        else this.yaw += step;
-        if (Math.abs(diff) < 0.02) {
-          if (this.cameraMode === 'isometric') this.isoYaw = this.autoYawTarget;
-          else this.yaw = this.autoYawTarget;
-          this.autoYawTarget = null;
-        }
-      }
-      if (this.autoPitchTarget !== null && this.cameraMode === 'isometric') {
-        const pDiff = this.autoPitchTarget - this.isoPitch;
-        this.isoPitch += pDiff * Math.min(1, dt * 6.5);
-        if (Math.abs(pDiff) < 0.015) {
-          this.isoPitch = this.autoPitchTarget;
-          this.autoPitchTarget = null;
-        }
-      }
-
-      if (this.cameraMode === 'isometric') {
-        if (this.keys.has('KeyQ')) this.isoYaw -= 1.8 * dt;
-        if (this.keys.has('KeyR')) this.isoYaw += 1.8 * dt;
-      } else {
-        if (this.keys.has('ArrowLeft')) this.yaw += 2.0 * dt;
-        if (this.keys.has('ArrowRight')) this.yaw -= 2.0 * dt;
-      }
-
+      this.updateCameraAutoAlign(dt);
       forward -= this.joyY;
       strafe += this.joyX;
 
@@ -416,7 +399,43 @@ export class PlayerControls {
       } else {
         this.isSprinting = false;
       }
+    return { vx, vz, movingSpeed };
+  }
 
+  private updateCameraAutoAlign(dt: number): void {
+      if (this.autoYawTarget !== null) {
+        const curYaw = this.cameraMode === 'isometric' ? this.isoYaw : this.yaw;
+        let diff = this.autoYawTarget - curYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const step = diff * Math.min(1, dt * 6.5);
+        if (this.cameraMode === 'isometric') this.isoYaw += step;
+        else this.yaw += step;
+        if (Math.abs(diff) < 0.02) {
+          if (this.cameraMode === 'isometric') this.isoYaw = this.autoYawTarget;
+          else this.yaw = this.autoYawTarget;
+          this.autoYawTarget = null;
+        }
+      }
+      if (this.autoPitchTarget !== null && this.cameraMode === 'isometric') {
+        const pDiff = this.autoPitchTarget - this.isoPitch;
+        this.isoPitch += pDiff * Math.min(1, dt * 6.5);
+        if (Math.abs(pDiff) < 0.015) {
+          this.isoPitch = this.autoPitchTarget;
+          this.autoPitchTarget = null;
+        }
+      }
+
+      if (this.cameraMode === 'isometric') {
+        if (this.keys.has('KeyQ')) this.isoYaw -= 1.8 * dt;
+        if (this.keys.has('KeyR')) this.isoYaw += 1.8 * dt;
+      } else {
+        if (this.keys.has('ArrowLeft')) this.yaw += 2.0 * dt;
+        if (this.keys.has('ArrowRight')) this.yaw -= 2.0 * dt;
+      }
+  }
+
+  private applyPlayerMovement(dt: number, elapsed: number, colliders: AABB[], state: GameState, vx: number, vz: number, movingSpeed: number, isTrafficBlocking?: (x: number, z: number) => boolean, onTrafficWarning?: () => void): void {
       if (movingSpeed > 0.02) {
         const curX = this.playerPos.x;
         const curZ = this.playerPos.z;
@@ -460,8 +479,10 @@ export class PlayerControls {
         while (diff < -Math.PI) diff += Math.PI * 2;
         this.charFacingYaw += diff * Math.min(1, dt * 13);
       }
-    }
+  }
 
+  private syncPlayerGroundAndCamera(dt: number, state: GameState, movingSpeed: number): void {
+    this.onWalkState(movingSpeed > 0.05);
     const groundY = targetGroundY(this.playerPos, this.isSitting, state);
     this.playerPos.y += (groundY - this.playerPos.y) * Math.min(1, dt * 15);
 
@@ -469,7 +490,6 @@ export class PlayerControls {
     this.playerRoot.rotation.y = this.charFacingYaw;
     this.playerRoot.visible = true;
 
-    this.onWalkState(movingSpeed > 0.05);
 
     // Auto-orient camera behind Juragan facing customers upon entering Laundry, while keeping full 360° orbit & zoom!
     const nowInLaundry = this.isInsideLaundry(state);
@@ -498,6 +518,5 @@ export class PlayerControls {
     this.camera.position.copy(this.smoothCamPos);
     this.camera.lookAt(this.smoothLookTarget);
   }
-
 
 }
