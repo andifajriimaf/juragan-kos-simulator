@@ -4390,7 +4390,8 @@ class JuraganKosGame {
       this.state.prospectiveTenant = generateProspectiveTenant(
         hasACRoom,
         this.getAvailableRoomRents(),
-        this.getExistingTenantNames()
+        this.getExistingTenantNames(),
+        this.state.rooms.filter((r) => r.tenant).length < 3
       );
       this.state.prospectiveArrivedDay = this.state.day;
       this.state.prospectiveArrivedHour = this.state.timeOfDay;
@@ -4414,7 +4415,7 @@ class JuraganKosGame {
     window.setTimeout(() => {
       if (this.state.prospectiveTenant) return;
       const hasACRoom = this.state.rooms.some((r) => !r.tenant && Boolean(r.furniture.ac));
-      this.state.prospectiveTenant = generateProspectiveTenant(hasACRoom, this.getAvailableRoomRents());
+      this.state.prospectiveTenant = generateProspectiveTenant(hasACRoom, this.getAvailableRoomRents(), [], true);
       this.state.prospectiveArrivedDay = this.state.day;
       this.state.prospectiveArrivedHour = this.state.timeOfDay;
       sfx.playBell();

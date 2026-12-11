@@ -701,22 +701,36 @@ export function evaluateTenantRoomMatch(
   return { matchedCount, totalWishes, bonusRent, labels };
 }
 
+/** Furnitur dasar yang masuk akal diminta penyewa pertama (semua ≤ Rp350rb, tanpa AC/luxury). */
+const STARTER_SAFE_FURNITURE: ReadonlySet<FurnitureType> = new Set(['kasur', 'meja', 'kipas', 'lemari', 'karpet', 'tanaman', 'poster']);
+
 export function generateProspectiveTenant(
   hasACRoom: boolean,
   availableRents?: number[],
-  existingNames?: Iterable<string>
+  existingNames?: Iterable<string>,
+  starterEasy = false
 ): TenantData {
   // Never spawn AC-demanding prospective tenants when no empty AC room exists yet (prevents impossible Day 1 demands!)
   const isNonAcStory = (s: { needsAC?: boolean; preferredFurniture: FurnitureType[] }) =>
     !s.needsAC && !s.preferredFurniture.includes('ac');
-  const pool = hasACRoom
-    ? ARCHETYPES
-    : ARCHETYPES.filter((a) => a.stories.some(isNonAcStory));
+  // The first three tenants of a fresh kos only ask for cheap basics: no AC, no luxury
+  // furniture, no special paint — new players shouldn't face impossible Day-1 demands.
+  const isStarterStory = (s: { needsAC?: boolean; preferredPaint?: WallPaintId; preferredFurniture: FurnitureType[] }) =>
+    isNonAcStory(s) && !s.preferredPaint && s.preferredFurniture.every((f) => STARTER_SAFE_FURNITURE.has(f));
+  const pool = starterEasy
+    ? ARCHETYPES.filter((a) => a.stories.some(isStarterStory))
+    : hasACRoom
+      ? ARCHETYPES
+      : ARCHETYPES.filter((a) => a.stories.some(isNonAcStory));
   const usedNames = new Set(
     Array.from(existingNames ?? [], (n) => n.trim().toLowerCase()).filter(Boolean)
   );
   const tpl = pick(pool.length ? pool : ARCHETYPES);
-  const validStories = hasACRoom ? tpl.stories : tpl.stories.filter(isNonAcStory);
+  const validStories = starterEasy
+    ? tpl.stories.filter(isStarterStory)
+    : hasACRoom
+      ? tpl.stories
+      : tpl.stories.filter(isNonAcStory);
   const story = pick(validStories.length ? validStories : tpl.stories);
   let isFemale =
     tpl.archetype === 'kreator' ? Math.random() < 0.78 : Math.random() < 0.5;

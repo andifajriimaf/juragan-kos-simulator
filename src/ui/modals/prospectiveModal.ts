@@ -9,6 +9,7 @@ import {
   evaluateTenantRoomMatch,
   formatRp as formatRupiah,
   FURNITURE_CATALOG,
+  getWallPaint,
   roomHasBed,
 } from '../../data/data.ts';
 import { computeDeposit, getRatingTierInfo, nextRentBillDay } from '../../data/economyConfig.ts';
@@ -151,10 +152,26 @@ function buildProspectiveKosShortcomings(st: GameState, pt: NonNullable<GameStat
           emptyReady.every((r) => !r.furniture[fId])
         );
         if (missingPrefs.length > 0) {
-          const names = missingPrefs.map(
-            (fId) => FURNITURE_CATALOG.find((c) => c.id === fId)?.name ?? fId
+          const parts = missingPrefs.map((fId) => {
+            const item = FURNITURE_CATALOG.find((c) => c.id === fId);
+            return `${item?.name ?? fId} (${formatRupiah(item?.price ?? 0)})`;
+          });
+          const total = missingPrefs.reduce(
+            (sum, fId) => sum + (FURNITURE_CATALOG.find((c) => c.id === fId)?.price ?? 0),
+            0
           );
-          issues.push(`Kamar kosong belum dilengkapi ${names.join(', ')}`);
+          const afford = st.money >= total
+            ? 'uangmu cukup'
+            : `uangmu kurang ${formatRupiah(total - st.money)} — kumpulkan dari sewa dulu`;
+          issues.push(
+            `Belum dilengkapi ${parts.join(', ')}. Beli di Toko [B] kategori Furnitur (total ${formatRupiah(total)}; ${afford}), lalu pasang di kamar kosongnya`
+          );
+        }
+        if (pt.preferredPaint && emptyReady.every((r) => r.wallPaint !== pt.preferredPaint)) {
+          const paint = getWallPaint(pt.preferredPaint);
+          issues.push(
+            `Warna cat kamar belum sesuai maunya (Cat ${paint.name} ${formatRupiah(paint.price)} di Toko [B] kategori Cat, lalu cat kamar kosongnya)`
+          );
         }
         const minRent = Math.min(
           ...emptyReady.map((r) =>

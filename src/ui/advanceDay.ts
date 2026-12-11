@@ -759,7 +759,12 @@ function settleMorningSurprises(ctx: AdvanceDayCtx): void {
       st.prospectiveArrivedHour = st.timeOfDay;
       events.push(`⭐ Calon anak kos spesial (${st.prospectiveTenant.name} — ${CHARACTER_ARCS[nextNamed].roleLabel}) menunggu di gerbang!`);
     } else {
-      st.prospectiveTenant = generateProspectiveTenant(hasACRoom, host.getAvailableRoomRents(), host.getExistingTenantNames());
+      st.prospectiveTenant = generateProspectiveTenant(
+        hasACRoom,
+        host.getAvailableRoomRents(),
+        host.getExistingTenantNames(),
+        rooms.filter((r) => r.tenant).length < 3
+      );
       st.prospectiveArrivedDay = st.day;
       st.prospectiveArrivedHour = st.timeOfDay;
       events.push(`Calon anak kos baru (${st.prospectiveTenant.name}) menunggu di gerbang!`);
