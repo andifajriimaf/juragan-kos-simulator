@@ -39,6 +39,22 @@ export interface EnvironmentBuilderHost {
 
 /** Membangun lingkungan luar kos: rumput, jalan aspal, trotoar, tembok keliling, & pohon. */
 export function buildEnvironmentWorld(host: EnvironmentBuilderHost): void {
+  buildGrassAndDistant(host);
+  buildRoadAndSidewalks(host);
+  buildStreetBarriersAndPortal(host);
+  buildExpansionLots(host);
+  // Neighboring realistic Indonesian houses across the street (z=22.9)
+  const roofTex = makeRoofTexture();
+  const houseConfigs = [
+    { x: -13, z: 22.9, w: 7.0, h: 3.5, d: 5.2, wall: 0xfde8d8, roof: 0xc4562a, faceRoad: true },
+    { x: -1.5, z: 22.9, w: 6.6, h: 3.4, d: 5.0, wall: 0xe6f4ea, roof: 0x9a3412, faceRoad: true },
+    { x: 11, z: 22.9, w: 6.8, h: 3.4, d: 5.2, wall: 0xe3e8fa, roof: 0xb54420, faceRoad: true },
+  ];
+  buildNeighborHouses(host, houseConfigs, roofTex);
+  buildPerimeterTreesAndLamp(host);
+}
+
+function buildGrassAndDistant(host: EnvironmentBuilderHost): void {
   // Rich tropical grass surround (wide 260×260 so the map horizon dissolves seamlessly into atmospheric fog!)
   const grass = new THREE.Mesh(
     new THREE.PlaneGeometry(260, 260),
@@ -88,7 +104,9 @@ export function buildEnvironmentWorld(host: EnvironmentBuilderHost): void {
     hr.position.set(hx, 4.2, hz);
     host.scene.add(hr);
   }
+}
 
+function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
   // Natural warm stone/paving courtyard (grounded outdoor tone — no bleached pastel glare!)
   host.yardFloorMat = host.mat(0xffffff, 0.72, makeWarmFloorTexture('#cbb8a2', '#bfa991', '#9a8672', 7, 3));
   const yardFloor = new THREE.Mesh(
@@ -179,7 +197,9 @@ export function buildEnvironmentWorld(host: EnvironmentBuilderHost): void {
       true
     );
   }
+}
 
+function buildStreetBarriersAndPortal(host: EnvironmentBuilderHost): void {
   // Visual boundary barriers at the left & right ends of the playable street (player stops here, NPCs & traffic pass freely!)
   const barrierPostMat = host.mat(0x334155, 0.72);
   const barrierStripeMat = host.mat(0xf59e0b, 0.55);
@@ -205,15 +225,9 @@ export function buildEnvironmentWorld(host: EnvironmentBuilderHost): void {
     host.addBox(0.22, 0.24, 7.2, 0, 3.55, 11.22, barrierStripeMat, bg, false, false);
     host.scene.add(bg);
   }
+}
 
-  // Neighboring realistic Indonesian houses across the street (z=22.9); left & right same-side plots stay open "TANAH DIJUAL" expansion lots!
-  const roofTex = makeRoofTexture();
-  const houseConfigs = [
-    { x: -13, z: 22.9, w: 7.0, h: 3.5, d: 5.2, wall: 0xfde8d8, roof: 0xc4562a, faceRoad: true },
-    { x: -1.5, z: 22.9, w: 6.6, h: 3.4, d: 5.0, wall: 0xe6f4ea, roof: 0x9a3412, faceRoad: true },
-    { x: 11, z: 22.9, w: 6.8, h: 3.4, d: 5.2, wall: 0xe3e8fa, roof: 0xb54420, faceRoad: true },
-  ];
-
+function buildExpansionLots(host: EnvironmentBuilderHost): void {
   // Two future-expansion empty lots flanking Kos (Left & Right) with perimeter wood fence & "TANAH DIJUAL" signboards
   const futureSaleSignTex = makeCanvasTexture(360, 200, (ctx, w, h) => {
     ctx.fillStyle = '#fef3c7';
@@ -286,6 +300,9 @@ export function buildEnvironmentWorld(host: EnvironmentBuilderHost): void {
     lotGroup.add(signPivot);
     host.scene.add(lotGroup);
   }
+}
+
+function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: number; z: number; w: number; h: number; d: number; wall: number; roof: number; faceRoad: boolean }[], roofTex: ReturnType<typeof makeRoofTexture>): void {
   const hWoodMat = host.mat(0x7c2d12, 0.72);
   const hFrameMat = host.mat(0xf8fafc, 0.65);
   const hGlassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.14, metalness: 0.35 });
@@ -375,7 +392,9 @@ export function buildEnvironmentWorld(host: EnvironmentBuilderHost): void {
       floor: 1,
     });
   }
+}
 
+function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
   // Lush tropical trees around perimeter (kept completely clear of Blok A, Blok B, & both empty expansion lots!)
   const treeCoords = [
     [-22.2, 2.6], [-22.5, -7.8], [-15.0, -14.8],
@@ -406,3 +425,4 @@ export function buildEnvironmentWorld(host: EnvironmentBuilderHost): void {
   lampGlobe.position.set(-6.5, 4.42, 7.2);
   host.scene.add(lampGlobe);
 }
+
