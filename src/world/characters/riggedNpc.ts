@@ -162,6 +162,11 @@ function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones:
   const actIdle = explicitIdle ? mixer.clipAction(explicitIdle) : null;
   const actWalk = clipWalk ? mixer.clipAction(clipWalk) : null;
   const actSpecial = explicitSpecial ? mixer.clipAction(explicitSpecial) : null;
+  // Gestures are one-shots: play once and hold the final pose instead of looping the wave/talk clip.
+  if (actSpecial) {
+    actSpecial.setLoop(THREE.LoopOnce, 1);
+    actSpecial.clampWhenFinished = true;
+  }
 
   const animState: { current: THREE.AnimationAction | null } = { current: null };
   const switchAction = (next: THREE.AnimationAction | null, fade = 0.22) => {
@@ -353,7 +358,11 @@ export function createRiggedGlbNpc(
       // While walking, keep the locomotion clip: swapping it for a gesture makes the feet slide.
       if (walking) return;
       gestureTimer = duration;
-      if (actSpecial) switchAction(actSpecial, 0.16);
+      if (actSpecial) {
+        // Restart a finished one-shot gesture instead of holding its final pose.
+        actSpecial.time = 0;
+        switchAction(actSpecial, 0.16);
+      }
     },
     setLookTarget(worldPos: THREE.Vector3 | null) {
       lookTarget = worldPos;
