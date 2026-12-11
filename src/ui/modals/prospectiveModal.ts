@@ -289,6 +289,107 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
       if (pt.preferredPaint && room.wallPaint !== pt.preferredPaint) cost += getWallPaint(pt.preferredPaint).price;
       return cost;
     };
+    type RoomMatch = ReturnType<typeof evaluateTenantRoomMatch>;
+    const placeInRoom = (room: RoomState, rIdx: number, rent: number, match: RoomMatch) => {
+      const depositAmt = computeDeposit(rent);
+      room.tenant = {
+        ...pt,
+        rentStatus: 'paid',
+        daysStayed: 1,
+        nextBillDay: nextRentBillDay(st.day),
+        agreedRent: rent,
+        depositPaid: depositAmt,
+        satisfaction: pt.satisfaction ?? 76,
+        lastSatisfactionDelta: 0,
+        matchScore: match.matchedCount,
+        activity: 'in_room',
+        movedInDay: st.day,
+        movedInHour: st.timeOfDay,
+      };
+      if (pt.storyArcId) {
+        const spArc = ensureStoryProgress(st);
+        if (!spArc.spawnedNamedTenants?.includes(pt.storyArcId)) {
+          spArc.spawnedNamedTenants?.push(pt.storyArcId);
+        }
+      }
+      // Walk the accepted tenant naturally from the front gate straight into their new room!
+      host.walkProspectiveIntoRoom(rIdx);
+      st.prospectiveTenant = null;
+      st.money += rent;
+      st.totalEarned += rent;
+      host.logBankTx(`Sewa bulan ke-1 Kamar ${room.id} (${pt.name}) + Deposit ditahan`, rent, 'sewa');
+      st.tenantsServed += 1;
+      host.clampRating(0.08 + match.matchedCount * 0.05, 'routine');
+      sfx.playCash();
+      host.playPlayerGesture('celebrate', 1.1);
+      host.spawnPlayerFeedback('cash');
+      host.toast(
+        `${pt.name} masuk Kamar ${room.id}! Sewa +${formatRupiah(rent)} (Deposit ${formatRupiah(depositAmt)} aman ditahan).`
+      );
+      host.syncAndSave();
+      host.closeModal();
+    };
+
+    // A well-matching room above the tenant's budget gets a persuasion ("lobby") dialogue
+    // instead of a dead disabled choice: talk them into it and they pay budget + match
+    // bonus; fail and you simply return to the room list.
+    const openOverBudgetLobby = (room: RoomState, rIdx: number, finalRent: number, match: RoomMatch) => {
+      const agreedRent = Math.min(finalRent, pt.dailyBudget + match.bonusRent);
+      const overagePct = Math.max(0, (finalRent - pt.dailyBudget) / Math.max(1, pt.dailyBudget));
+      const chance = Math.max(0.08, Math.min(0.85, 0.3 + match.matchedCount * 0.12 - overagePct * 0.5));
+      const matchedLabels = match.labels.filter((l) => l.startsWith('✓')).join(', ');
+      host.openRpgDialogue({
+        speakerName: pt.name,
+        speakerRole: `${pt.archetypeLabel} · Kamar ${room.id}`,
+        text: `"Harga Kamar ${room.id} (${formatRupiah(finalRent)}/10 hari) di atas budget saya... tapi kamar ini cocok ${match.matchedCount}/${match.totalWishes} (${matchedLabels}). Memang sebagus itu ya, Juragan?"`,
+        metaHtml: `<b>Budget maks:</b> ${formatRupiah(pt.dailyBudget)}/10 hari<br/><span style="opacity:.85">Kalau berhasil dibujuk, ${escapeHtml(pt.name)} membayar semampunya: <b>${formatRupiah(agreedRent)}/10 hari</b> (budget + bonus kecocokan ${formatRupiah(match.bonusRent)}).</span>`,
+        portrait,
+        choices: [
+          {
+            label: 'Yakinkan: "Fasilitasnya sepadan — saya kasih harga semampunya!"',
+            sublabel: `Peluang setuju ${Math.round(chance * 100)}% · Sewa disepakati ${formatRupiah(agreedRent)}/10 hari`,
+            tone: 'success',
+            onSelect: () => {
+              if (Math.random() < chance) {
+                sfx.playBell();
+                host.openRpgDialogue({
+                  speakerName: pt.name,
+                  speakerRole: `${pt.archetypeLabel} · Deal!`,
+                  text: `"Ya sudah Juragan, saya yakin kamar ini sepadan. ${formatRupiah(agreedRent)}/10 hari ya, deal!"`,
+                  portrait,
+                  choices: [
+                    {
+                      label: `Tempatkan ${pt.name} di Kamar ${room.id} (${formatRupiah(agreedRent)}/10 hari)`,
+                      tone: 'success',
+                      onSelect: () => placeInRoom(room, rIdx, agreedRent, match),
+                    },
+                  ],
+                });
+              } else {
+                sfx.playAlert();
+                host.openRpgDialogue({
+                  speakerName: pt.name,
+                  speakerRole: pt.archetypeLabel,
+                  text: `"Maaf Juragan, tetap kemahalan buat saya... budget saya mentok ${formatRupiah(pt.dailyBudget)}/10 hari."`,
+                  portrait,
+                  choices: [
+                    {
+                      label: 'Kembali pilih kamar lain',
+                      onSelect: () => host.openProspectiveModal('rooms', rentMultiplier),
+                    },
+                  ],
+                });
+              }
+            },
+          },
+          {
+            label: 'Batal, lihat kamar lain saja',
+            onSelect: () => host.openProspectiveModal('rooms', rentMultiplier),
+          },
+        ],
+      });
+    };
+
     let roomPos = -1;
     for (const { room, rIdx } of readyRooms) {
       roomPos += 1;
@@ -307,13 +408,16 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
       const acWarning = pt.needsAC && !hasAC;
       const floorWarning = pt.storyArcId === 'mbah_darmi' && room.floor !== 1;
       const overBudget = baseRent > pt.dailyBudget + match.bonusRent + 80_000;
+      const lobbyable = overBudget && !acWarning && !floorWarning && match.matchedCount >= 2;
       const canAccept = !acWarning && !floorWarning && !overBudget;
       const reason = floorWarning
         ? 'Mbah Darmi wajib Lantai 1!'
         : acWarning
         ? 'Wajib AC!'
         : overBudget
-        ? 'Di atas budget'
+        ? lobbyable
+          ? `Di atas budget · cocok ${match.matchedCount}/${match.totalWishes} — bisa dibujuk`
+          : 'Di atas budget'
         : match.matchedCount > 0
         ? `★ Cocok ${match.matchedCount}/${match.totalWishes} (+${formatRupiah(match.bonusRent)})`
         : 'Siap huni';
@@ -323,49 +427,15 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
           ? ` Kurangnya bisa dibeli di Toko [B] seharga ${formatRupiah(missingCost)} lalu dipasang di kamar ini.`
           : '';
       choices.push({
-        label: `Tempatkan di Kamar ${room.id} (${formatRupiah(finalRent)}/10 hari)`,
+        label: lobbyable
+          ? `Bujuk ${pt.name} untuk Kamar ${room.id} (${formatRupiah(finalRent)}/10 hari)`
+          : `Tempatkan di Kamar ${room.id} (${formatRupiah(finalRent)}/10 hari)`,
         sublabel: `${isBestMatch ? '★ Paling cocok buat dia · ' : ''}${reason}${match.labels.length > 0 ? ' · ' + match.labels.join(', ') : ''}${buyHint}`,
-        tone: canAccept ? 'success' : 'default',
-        disabled: !canAccept,
-        onSelect: () => {
-          const depositAmt = computeDeposit(finalRent);
-          room.tenant = {
-            ...pt,
-            rentStatus: 'paid',
-            daysStayed: 1,
-            nextBillDay: nextRentBillDay(st.day),
-            agreedRent: finalRent,
-            depositPaid: depositAmt,
-            satisfaction: pt.satisfaction ?? 76,
-            lastSatisfactionDelta: 0,
-            matchScore: match.matchedCount,
-            activity: 'in_room',
-            movedInDay: st.day,
-            movedInHour: st.timeOfDay,
-          };
-          if (pt.storyArcId) {
-            const spArc = ensureStoryProgress(st);
-            if (!spArc.spawnedNamedTenants?.includes(pt.storyArcId)) {
-              spArc.spawnedNamedTenants?.push(pt.storyArcId);
-            }
-          }
-          // Walk the accepted tenant naturally from the front gate straight into their new room!
-          host.walkProspectiveIntoRoom(rIdx);
-          st.prospectiveTenant = null;
-          st.money += finalRent;
-          st.totalEarned += finalRent;
-          host.logBankTx(`Sewa bulan ke-1 Kamar ${room.id} (${pt.name}) + Deposit ditahan`, finalRent, 'sewa');
-          st.tenantsServed += 1;
-          host.clampRating(0.08 + match.matchedCount * 0.05, 'routine');
-          sfx.playCash();
-          host.playPlayerGesture('celebrate', 1.1);
-          host.spawnPlayerFeedback('cash');
-          host.toast(
-            `${pt.name} masuk Kamar ${room.id}! Sewa +${formatRupiah(finalRent)} (Deposit ${formatRupiah(depositAmt)} aman ditahan).`
-          );
-          host.syncAndSave();
-          host.closeModal();
-        },
+        tone: canAccept ? 'success' : lobbyable ? 'primary' : 'default',
+        disabled: !canAccept && !lobbyable,
+        onSelect: lobbyable
+          ? () => openOverBudgetLobby(room, rIdx, finalRent, match)
+          : () => placeInRoom(room, rIdx, finalRent, match),
       });
     }
   }
