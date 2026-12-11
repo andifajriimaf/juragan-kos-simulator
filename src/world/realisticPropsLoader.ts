@@ -324,7 +324,6 @@ function buildSnowMounds(host: RealisticPropsHost, loader: ReturnType<typeof cre
     host.snowCoverGroup.add(moundInst);
     host.snowCoverGroup.visible = false;
     host.scene.add(host.snowCoverGroup);
-  }
 }
 
 function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
