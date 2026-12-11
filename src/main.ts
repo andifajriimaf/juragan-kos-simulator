@@ -2086,15 +2086,14 @@ class JuraganKosGame {
       if (this.controls.cameraMode === 'isometric') {
         const rect = this.renderer.domElement.getBoundingClientRect();
         const isRot = document.body.classList.contains('auto-landscape-rotated');
-        const ndc = isRot
-          ? new THREE.Vector2(
-              ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1,
-              ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1
-            )
-          : new THREE.Vector2(
-              ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
-              -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1
-            );
+        const ndc = this._rayNdc.set(
+          isRot
+            ? ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1
+            : ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+          isRot
+            ? ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1
+            : -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1
+        );
         this.raycaster.setFromCamera(ndc, this.camera);
         this.raycaster.far = 45;
 
