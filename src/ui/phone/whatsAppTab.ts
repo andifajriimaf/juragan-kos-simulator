@@ -202,9 +202,14 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
                   : `Kalau nunggak sampai hari ke-${lateLimit}, ${escapeHtml(room.tenant.name)} dipersilakan keluar — deposit jadi pengaman. Tagih sekarang via WA.`
                 : `Kirim penagihan lewat WA agar ${escapeHtml(room.tenant.name)} langsung transfer ke m-Banking.`
             }</div>
-            <button data-wa-action="chase-rent" data-wa-room="${latest.roomIndex}" class="phone-btn-primary">${
-              isLate ? 'Tagih Ulang Tunggakan via WA' : 'Tagih Sewa via WA (Transfer Bank)'
-            }</button>
+            <button data-wa-action="chase-rent" data-wa-room="${latest.roomIndex}" class="btn-wa-chase${
+              isLate ? ' btn-wa-chase-late' : ''
+            }">${(() => {
+              const t = room.tenant!;
+              const remaining = Math.max(0, (t.agreedRent ?? 0) - (t.partialRentPaid ?? 0));
+              const amt = remaining > 0 ? ` ${formatRp(remaining)}` : '';
+              return isLate ? `💬 Tagih Ulang Tunggakan${amt} via WA` : `💬 Tagih Sewa${amt} via WA`;
+            })()}</button>
           </div>
         `;
     }
