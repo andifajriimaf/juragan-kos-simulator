@@ -58,8 +58,56 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
   const svgRooms = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M6 16.5 18 7l12 9.5v12.5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V16.5Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M14.5 31v-8.5h7V31" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
   const svgRival = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M12 7h12v7a6 6 0 0 1-12 0V7Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M12 10H8.5a3 3 0 0 0 3.5 5M24 10h3.5a3 3 0 0 1-3.5 5M18 20v5.5M13 28.5h10" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/></svg>`;
 
-  const heroHtml =
-    theme === 'superapp'
+  const ctx: HomeSectionCtx = { st, theme, cal, weatherLabel, kosTitle, occCount, totalRooms, unreadWa, dueCount, claimableAchCount, svgWa, svgCal, svgBill, svgBank, svgShop, svgRooms, svgRival };
+  const heroHtml = renderHomeHero(ctx);
+  const appsHtml = renderHomeApps(ctx);
+
+  return `
+      <div class="phone-home theme-${theme}">
+        ${guideHtml}
+        ${heroHtml}
+        ${appsHtml}
+        <div class="phone-bottom-dock">
+          <div class="phone-theme-switcher" role="group" aria-label="Pilih Tema HP">
+            <span class="phone-theme-lbl">Tema</span>
+            <button type="button" class="phone-theme-chip ${theme === 'glass' ? 'active' : ''}" data-phone-theme="glass">Glass</button>
+            <button type="button" class="phone-theme-chip ${theme === 'daylight' ? 'active' : ''}" data-phone-theme="daylight">Daylight</button>
+            <button type="button" class="phone-theme-chip ${theme === 'superapp' ? 'active' : ''}" data-phone-theme="superapp">Pro</button>
+          </div>
+          <div class="phone-quick-note">
+            <div class="phone-quick-text">
+              <div class="phone-quick-title">Panduan HP Juragan</div>
+              <div class="phone-quick-sub">Tips belanja, tagihan &amp; keluhan anak kos</div>
+            </div>
+            <button type="button" class="phone-help-link" id="btn-open-phone-guide">Lihat</button>
+          </div>
+        </div>
+      </div>
+    `;
+}
+interface HomeSectionCtx {
+  st: GameState;
+  theme: HomeTabView['phoneTheme'];
+  cal: ReturnType<typeof getCalendarDate>;
+  weatherLabel: string;
+  kosTitle: string;
+  occCount: number;
+  totalRooms: number;
+  unreadWa: number;
+  dueCount: number;
+  claimableAchCount: number;
+  svgWa: string;
+  svgCal: string;
+  svgBill: string;
+  svgBank: string;
+  svgShop: string;
+  svgRooms: string;
+  svgRival: string;
+}
+
+function renderHomeHero(ctx: HomeSectionCtx): string {
+  const { st, theme, cal, weatherLabel, kosTitle, occCount, totalRooms, unreadWa } = ctx;
+  return     theme === 'superapp'
       ? `
           <div class="phone-hero-widget">
             <div class="phone-hero-top">
@@ -96,10 +144,12 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
             <div class="phone-hero-bal">${formatRp(st.money)}</div>
             <div class="phone-hero-meta">${occCount}/${totalRooms} Kamar Terisi${unreadWa > 0 ? ` · ${unreadWa} WA Baru` : ''}</div>
           </div>
-        `;
+        `;;
+}
 
-  const appsHtml =
-    theme === 'superapp'
+function renderHomeApps(ctx: HomeSectionCtx): string {
+  const { theme, unreadWa, dueCount, claimableAchCount, occCount, totalRooms, svgWa, svgCal, svgBill, svgBank, svgShop, svgRooms, svgRival } = ctx;
+  return     theme === 'superapp'
       ? `
           <div class="phone-app-quick-row">
             <button class="phone-app-icon phone-app-mini" data-app="wa">
@@ -174,28 +224,6 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
               <span class="phone-app-label">Rival &amp; Misi</span>
             </button>
           </div>
-        `;
-
-  return `
-      <div class="phone-home theme-${theme}">
-        ${guideHtml}
-        ${heroHtml}
-        ${appsHtml}
-        <div class="phone-bottom-dock">
-          <div class="phone-theme-switcher" role="group" aria-label="Pilih Tema HP">
-            <span class="phone-theme-lbl">Tema</span>
-            <button type="button" class="phone-theme-chip ${theme === 'glass' ? 'active' : ''}" data-phone-theme="glass">Glass</button>
-            <button type="button" class="phone-theme-chip ${theme === 'daylight' ? 'active' : ''}" data-phone-theme="daylight">Daylight</button>
-            <button type="button" class="phone-theme-chip ${theme === 'superapp' ? 'active' : ''}" data-phone-theme="superapp">Pro</button>
-          </div>
-          <div class="phone-quick-note">
-            <div class="phone-quick-text">
-              <div class="phone-quick-title">Panduan HP Juragan</div>
-              <div class="phone-quick-sub">Tips belanja, tagihan &amp; keluhan anak kos</div>
-            </div>
-            <button type="button" class="phone-help-link" id="btn-open-phone-guide">Lihat</button>
-          </div>
-        </div>
-      </div>
-    `;
+        `;;
 }
+
