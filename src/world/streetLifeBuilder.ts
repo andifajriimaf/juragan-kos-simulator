@@ -27,6 +27,209 @@ export function buildStreetLifeWorld(host: StreetLifeHost): void {
 }
 
 function buildStreetVehicles(host: StreetLifeHost): { gltfLoader: ReturnType<typeof createGltfLoader>; bikeSlots: { group: THREE.Group; color: number; vehicleRefIdx: number }[] } {
+  const { audiSlots, jeepSlots, bikeSlots } = createProceduralStreetVehicles(host);
+  const gltfLoader = createGltfLoader();
+  const mountCarGlb = (
+    url: string,
+    slots: { group: THREE.Group; color: number; vehicleRefIdx: number }[]
+  ) => {
+    gltfLoader.load(
+      url,
+      (gltf) => {
+        const template = gltf.scene;
+        for (const slot of slots) {
+          const clone = template.clone(true);
+          const paintMat = host.isMobileGpu
+            ? new THREE.MeshStandardMaterial({
+                color: slot.color,
+                roughness: 0.22,
+                metalness: 0.55,
+              })
+            : new THREE.MeshPhysicalMaterial({
+                color: slot.color,
+                roughness: 0.18,
+                metalness: 0.55,
+                clearcoat: 0.92,
+                clearcoatRoughness: 0.1,
+              });
+          clone.traverse((child) => {
+            if (!(child instanceof THREE.Mesh)) return;
+            child.castShadow = !host.isMobileGpu;
+            child.receiveShadow = true;
+            if (child.name === 'CarPaint') {
+              child.material = paintMat;
+            } else if (child.name === 'Headlights') {
+              child.material = new THREE.MeshStandardMaterial({
+                color: 0xfffbeb,
+                emissive: 0xfff6cc,
+                emissiveIntensity: 1.6,
+                roughness: 0.18,
+              });
+            } else if (child.name === 'Taillights') {
+              child.material = new THREE.MeshStandardMaterial({
+                color: 0xdc2626,
+                emissive: 0xef4444,
+                emissiveIntensity: 1.5,
+                roughness: 0.2,
+              });
+            }
+          });
+          const wheels = splitCarWheelsIntoPivots(host, clone);
+          while (slot.group.children.length > 0) {
+            slot.group.remove(slot.group.children[0]);
+          }
+          slot.group.add(clone);
+          host.trafficVehicles[slot.vehicleRefIdx].wheels = wheels;
+        }
+      },
+      undefined,
+      () => {}
+    );
+  };
+
+  mountCarGlb('./models/vehicles/audi_rs_q8.glb', audiSlots);
+  mountCarGlb('./models/vehicles/jeep_compass.glb', jeepSlots);
+  return { gltfLoader, bikeSlots };
+}
+
+function buildStreetMotorbikes(host: StreetLifeHost, gltfLoader: ReturnType<typeof createGltfLoader>, bikeSlots: { group: THREE.Group; color: number; vehicleRefIdx: number }[]): void {
+  // Load realistic sport motorcycle (.glb) for road bikes while keeping seated rider & spinning wheels!
+  gltfLoader.load(
+    './models/vehicles/motor_sport.glb',
+    (gltf) => {
+      const template = gltf.scene;
+      for (const slot of bikeSlots) {
+        const clone = template.clone(true);
+        const paintMat = host.isMobileGpu
+          ? new THREE.MeshStandardMaterial({
+              color: slot.color,
+              roughness: 0.24,
+              metalness: 0.52,
+            })
+          : new THREE.MeshPhysicalMaterial({
+              color: slot.color,
+              roughness: 0.2,
+              metalness: 0.55,
+              clearcoat: 0.9,
+              clearcoatRoughness: 0.12,
+            });
+        clone.traverse((child) => {
+          if (!(child instanceof THREE.Mesh)) return;
+          child.castShadow = !host.isMobileGpu;
+          child.receiveShadow = true;
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          const mapped = mats.map((m) => (m?.name === 'BikePaint' ? paintMat : m));
+          child.material = Array.isArray(child.material) ? mapped : mapped[0];
+        });
+        // Extract front & rear wheel pivots (pneu & pneu_arr are Groups containing tire + rim) so bike tires spin smoothly!
+        clone.updateMatrixWorld(true);
+        const bikeWheels: THREE.Object3D[] = [];
+        for (const wheelGroupName of ['pneu', 'pneu_arr']) {
+          const wObj = clone.getObjectByName(wheelGroupName);
+          if (!wObj || !wObj.parent) continue;
+          const parentObj = wObj.parent;
+          const box = new THREE.Box3().setFromObject(wObj);
+          if (box.isEmpty()) continue;
+          const worldCenter = new THREE.Vector3();
+          box.getCenter(worldCenter);
+          const localCenter = parentObj.worldToLocal(worldCenter.clone());
+          const pivot = new THREE.Group();
+          pivot.position.copy(localCenter);
+          pivot.userData.spinAxis = 'x';
+          pivot.userData.spinDir = -1;
+          parentObj.add(pivot);
+          pivot.updateMatrixWorld(true);
+          pivot.attach(wObj);
+          bikeWheels.push(pivot);
+        }
+        const rider = slot.group.getObjectByName('BikeRider');
+        while (slot.group.children.length > 0) {
+          slot.group.remove(slot.group.children[0]);
+        }
+        slot.group.add(clone);
+        if (rider) slot.group.add(rider);
+        host.trafficVehicles[slot.vehicleRefIdx].wheels = bikeWheels;
+      }
+    },
+    undefined,
+    () => {}
+  );
+}
+
+function buildStreetPedestrians(host: StreetLifeHost): void {
+  // 2. Friendly pedestrian NPCs walking along the sidewalk in front of & across the kos (clickable to chat!)
+  // Keep 4 active walkers on-screen for mobile thermals, rotating through 10 distinct neighborhood citizens on each wrap.
+  const walkerLanes: { x: number; laneZ: number; dir: 1 | -1; speed: number }[] = [
+    { x: -16, laneZ: 6.92, dir: 1, speed: 1.45 },
+    { x: 18, laneZ: 6.92, dir: -1, speed: 1.25 },
+    { x: -6, laneZ: 16.47, dir: 1, speed: 1.35 },
+    { x: 12, laneZ: 16.47, dir: -1, speed: 1.3 },
+  ];
+  const walkerSpecs = walkerLanes.map((lane, idx) => ({
+    ...host.streetWalkerPool[idx],
+    ...lane,
+    poolIdx: idx,
+  }));
+  const mountWalker = (rig: AnimatedFbxCharacter, w: (typeof walkerSpecs)[number], idx: number) => {
+    host.applyWalkerTint(rig.group, w.tint);
+    rig.group.position.set(w.x, 0.12, w.laneZ);
+    rig.group.rotation.y = w.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
+    rig.setWalking(true);
+    tagInteractable(rig.group, {
+      id: `street_npc_${idx}`,
+      kind: 'street_npc',
+      label: `Ngobrol dengan ${w.name} (${w.role})`,
+      npcName: w.name,
+      npcRole: w.role,
+    });
+    const umbrellaColors = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981];
+    const umbrellaColor = umbrellaColors[idx % umbrellaColors.length];
+    rig.setUmbrella(host.isRaining, umbrellaColor);
+    const kresekMesh = host.createKresekBag();
+    rig.group.add(kresekMesh);
+    host.scene.add(rig.group);
+    host.interactables.push(rig.group);
+    host.streetWalkers.push({
+      id: `street_npc_${idx}`,
+      rig,
+      umbrellaColor,
+      speed: w.speed,
+      dir: w.dir,
+      laneZ: w.laneZ,
+      zOffset: 0,
+      spawnT: 0,
+      kresekMesh,
+      pecelPhase: 'walk',
+      pecelTimer: 0,
+      pecelCooldown: 0,
+      poolIdx: w.poolIdx,
+    });
+  };
+  const spawnWalker = (w: (typeof walkerSpecs)[number], idx: number, useGlb = true) => {
+    quaterniusChars
+      .createAsync({
+        gender: w.gender,
+        outfitStyle: w.gender === 'female' ? 'polo' : 'shirt',
+        bodyBuild: 42,
+        heightRatio: 48,
+        accessory: 'none',
+        skinColor: 0xe6b89c,
+        hairColor: 0x1c1917,
+        shirtColor: w.shirt,
+        pantsColor: 0x334155,
+        ...(useGlb ? { customGlbUrl: w.glb, customGlbHeight: w.glbHeight } : {}),
+      })
+      .then((rig) => mountWalker(rig, w, idx))
+      .catch(() => {
+        if (!useGlb) return;
+        // A missing/broken GLB must never make the NPC disappear silently.
+        console.warn(`Model untuk ${w.name} gagal dimuat, memakai karakter cadangan.`);
+        spawnWalker(w, idx, false);
+      });
+  };
+  window.setTimeout(() => walkerSpecs.forEach((w, idx) => spawnWalker(w, idx)), 2500);
+}
+function createProceduralStreetVehicles(host: StreetLifeHost) {
   // 1. Realistic stylized cars & motorbikes cruising along both road lanes!
   const vehicleSpecs: {
     kind: 'car' | 'mpv' | 'bike';
@@ -79,9 +282,10 @@ function buildStreetVehicles(host: StreetLifeHost): { gltfLoader: ReturnType<typ
       bikeSlots.push({ group: built.group, color: v.color, vehicleRefIdx: refIdx });
     }
   }
+  return { audiSlots, jeepSlots, bikeSlots };
+}
 
-  const gltfLoader = createGltfLoader();
-  const bakeMeshToParentGeo = (mesh: THREE.Mesh): THREE.BufferGeometry => {
+function bakeMeshToParentGeo(mesh: THREE.Mesh): THREE.BufferGeometry {
     mesh.updateMatrix();
     const src = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
     const posAttr = src.getAttribute('position');
@@ -119,9 +323,9 @@ function buildStreetVehicles(host: StreetLifeHost): { gltfLoader: ReturnType<typ
     else baked.computeVertexNormals();
     if (uvOut) baked.setAttribute('uv', new THREE.BufferAttribute(uvOut, 2));
     return baked;
-  };
+}
 
-  const splitCarWheelsIntoPivots = (root: THREE.Object3D): THREE.Object3D[] => {
+function splitCarWheelsIntoPivots(host: StreetLifeHost, root: THREE.Object3D): THREE.Object3D[] {
     const tireMesh = root.getObjectByName('Tire') as THREE.Mesh | undefined;
     const rimsMesh = root.getObjectByName('Rims') as THREE.Mesh | undefined;
     if (!tireMesh || !tireMesh.geometry || !tireMesh.parent) return [];
@@ -281,206 +485,6 @@ function buildStreetVehicles(host: StreetLifeHost): { gltfLoader: ReturnType<typ
     tireMesh.visible = false;
     if (rimsMesh) rimsMesh.visible = false;
     return wheelPivots;
-  };
-
-  const mountCarGlb = (
-    url: string,
-    slots: { group: THREE.Group; color: number; vehicleRefIdx: number }[]
-  ) => {
-    gltfLoader.load(
-      url,
-      (gltf) => {
-        const template = gltf.scene;
-        for (const slot of slots) {
-          const clone = template.clone(true);
-          const paintMat = host.isMobileGpu
-            ? new THREE.MeshStandardMaterial({
-                color: slot.color,
-                roughness: 0.22,
-                metalness: 0.55,
-              })
-            : new THREE.MeshPhysicalMaterial({
-                color: slot.color,
-                roughness: 0.18,
-                metalness: 0.55,
-                clearcoat: 0.92,
-                clearcoatRoughness: 0.1,
-              });
-          clone.traverse((child) => {
-            if (!(child instanceof THREE.Mesh)) return;
-            child.castShadow = !host.isMobileGpu;
-            child.receiveShadow = true;
-            if (child.name === 'CarPaint') {
-              child.material = paintMat;
-            } else if (child.name === 'Headlights') {
-              child.material = new THREE.MeshStandardMaterial({
-                color: 0xfffbeb,
-                emissive: 0xfff6cc,
-                emissiveIntensity: 1.6,
-                roughness: 0.18,
-              });
-            } else if (child.name === 'Taillights') {
-              child.material = new THREE.MeshStandardMaterial({
-                color: 0xdc2626,
-                emissive: 0xef4444,
-                emissiveIntensity: 1.5,
-                roughness: 0.2,
-              });
-            }
-          });
-          const wheels = splitCarWheelsIntoPivots(clone);
-          while (slot.group.children.length > 0) {
-            slot.group.remove(slot.group.children[0]);
-          }
-          slot.group.add(clone);
-          host.trafficVehicles[slot.vehicleRefIdx].wheels = wheels;
-        }
-      },
-      undefined,
-      () => {}
-    );
-  };
-
-  mountCarGlb('./models/vehicles/audi_rs_q8.glb', audiSlots);
-  mountCarGlb('./models/vehicles/jeep_compass.glb', jeepSlots);
-  return { gltfLoader, bikeSlots };
 }
 
-function buildStreetMotorbikes(host: StreetLifeHost, gltfLoader: ReturnType<typeof createGltfLoader>, bikeSlots: { group: THREE.Group; color: number; vehicleRefIdx: number }[]): void {
-  // Load realistic sport motorcycle (.glb) for road bikes while keeping seated rider & spinning wheels!
-  gltfLoader.load(
-    './models/vehicles/motor_sport.glb',
-    (gltf) => {
-      const template = gltf.scene;
-      for (const slot of bikeSlots) {
-        const clone = template.clone(true);
-        const paintMat = host.isMobileGpu
-          ? new THREE.MeshStandardMaterial({
-              color: slot.color,
-              roughness: 0.24,
-              metalness: 0.52,
-            })
-          : new THREE.MeshPhysicalMaterial({
-              color: slot.color,
-              roughness: 0.2,
-              metalness: 0.55,
-              clearcoat: 0.9,
-              clearcoatRoughness: 0.12,
-            });
-        clone.traverse((child) => {
-          if (!(child instanceof THREE.Mesh)) return;
-          child.castShadow = !host.isMobileGpu;
-          child.receiveShadow = true;
-          const mats = Array.isArray(child.material) ? child.material : [child.material];
-          const mapped = mats.map((m) => (m?.name === 'BikePaint' ? paintMat : m));
-          child.material = Array.isArray(child.material) ? mapped : mapped[0];
-        });
-        // Extract front & rear wheel pivots (pneu & pneu_arr are Groups containing tire + rim) so bike tires spin smoothly!
-        clone.updateMatrixWorld(true);
-        const bikeWheels: THREE.Object3D[] = [];
-        for (const wheelGroupName of ['pneu', 'pneu_arr']) {
-          const wObj = clone.getObjectByName(wheelGroupName);
-          if (!wObj || !wObj.parent) continue;
-          const parentObj = wObj.parent;
-          const box = new THREE.Box3().setFromObject(wObj);
-          if (box.isEmpty()) continue;
-          const worldCenter = new THREE.Vector3();
-          box.getCenter(worldCenter);
-          const localCenter = parentObj.worldToLocal(worldCenter.clone());
-          const pivot = new THREE.Group();
-          pivot.position.copy(localCenter);
-          pivot.userData.spinAxis = 'x';
-          pivot.userData.spinDir = -1;
-          parentObj.add(pivot);
-          pivot.updateMatrixWorld(true);
-          pivot.attach(wObj);
-          bikeWheels.push(pivot);
-        }
-        const rider = slot.group.getObjectByName('BikeRider');
-        while (slot.group.children.length > 0) {
-          slot.group.remove(slot.group.children[0]);
-        }
-        slot.group.add(clone);
-        if (rider) slot.group.add(rider);
-        host.trafficVehicles[slot.vehicleRefIdx].wheels = bikeWheels;
-      }
-    },
-    undefined,
-    () => {}
-  );
-}
-
-function buildStreetPedestrians(host: StreetLifeHost): void {
-  // 2. Friendly pedestrian NPCs walking along the sidewalk in front of & across the kos (clickable to chat!)
-  // Keep 4 active walkers on-screen for mobile thermals, rotating through 10 distinct neighborhood citizens on each wrap.
-  const walkerLanes: { x: number; laneZ: number; dir: 1 | -1; speed: number }[] = [
-    { x: -16, laneZ: 6.92, dir: 1, speed: 1.45 },
-    { x: 18, laneZ: 6.92, dir: -1, speed: 1.25 },
-    { x: -6, laneZ: 16.47, dir: 1, speed: 1.35 },
-    { x: 12, laneZ: 16.47, dir: -1, speed: 1.3 },
-  ];
-  const walkerSpecs = walkerLanes.map((lane, idx) => ({
-    ...host.streetWalkerPool[idx],
-    ...lane,
-    poolIdx: idx,
-  }));
-  const mountWalker = (rig: AnimatedFbxCharacter, w: (typeof walkerSpecs)[number], idx: number) => {
-    host.applyWalkerTint(rig.group, w.tint);
-    rig.group.position.set(w.x, 0.12, w.laneZ);
-    rig.group.rotation.y = w.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
-    rig.setWalking(true);
-    tagInteractable(rig.group, {
-      id: `street_npc_${idx}`,
-      kind: 'street_npc',
-      label: `Ngobrol dengan ${w.name} (${w.role})`,
-      npcName: w.name,
-      npcRole: w.role,
-    });
-    const umbrellaColors = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981];
-    const umbrellaColor = umbrellaColors[idx % umbrellaColors.length];
-    rig.setUmbrella(host.isRaining, umbrellaColor);
-    const kresekMesh = host.createKresekBag();
-    rig.group.add(kresekMesh);
-    host.scene.add(rig.group);
-    host.interactables.push(rig.group);
-    host.streetWalkers.push({
-      id: `street_npc_${idx}`,
-      rig,
-      umbrellaColor,
-      speed: w.speed,
-      dir: w.dir,
-      laneZ: w.laneZ,
-      zOffset: 0,
-      spawnT: 0,
-      kresekMesh,
-      pecelPhase: 'walk',
-      pecelTimer: 0,
-      pecelCooldown: 0,
-      poolIdx: w.poolIdx,
-    });
-  };
-  const spawnWalker = (w: (typeof walkerSpecs)[number], idx: number, useGlb = true) => {
-    quaterniusChars
-      .createAsync({
-        gender: w.gender,
-        outfitStyle: w.gender === 'female' ? 'polo' : 'shirt',
-        bodyBuild: 42,
-        heightRatio: 48,
-        accessory: 'none',
-        skinColor: 0xe6b89c,
-        hairColor: 0x1c1917,
-        shirtColor: w.shirt,
-        pantsColor: 0x334155,
-        ...(useGlb ? { customGlbUrl: w.glb, customGlbHeight: w.glbHeight } : {}),
-      })
-      .then((rig) => mountWalker(rig, w, idx))
-      .catch(() => {
-        if (!useGlb) return;
-        // A missing/broken GLB must never make the NPC disappear silently.
-        console.warn(`Model untuk ${w.name} gagal dimuat, memakai karakter cadangan.`);
-        spawnWalker(w, idx, false);
-      });
-  };
-  window.setTimeout(() => walkerSpecs.forEach((w, idx) => spawnWalker(w, idx)), 2500);
-}
 
