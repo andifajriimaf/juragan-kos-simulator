@@ -229,7 +229,23 @@ export function performStreetNpcInteraction(host: PlantsPetsAndNpcsHost, target:
     text: `"${greeting}"`,
     portrait: host.portraitForStreetNpc(npcName),
     choices: [
-      ...(canPromoteNpc
+      ...buildPromoteStreetNpcChoice(host, st, target, npcName, kosName, hasReadyRoom, streetChores),
+      ...buildStreetDealChoice(host, st, target, streetChores, canStreetDeal, dealItem, dealPrice),
+      ...buildHelpStreetNpcChoice(host, st, target, npcName, streetChores),
+      {
+        label: 'Pamit dulu, lanjut beraktivitas',
+        onSelect: () => {
+          sfx.playClick();
+          host.closeModal();
+        },
+      },
+    ],
+  });
+}
+
+function buildPromoteStreetNpcChoice(host: PlantsPetsAndNpcsHost, st: GameState, target: InteractableInfo, npcName: string, kosName: string, hasReadyRoom: boolean, streetChores: NonNullable<GameState['dailyChores']>): DialogueOpenConfig['choices'] {
+  const canPromoteNpc = !streetChores.helpedStreetNpcIds?.includes(target.id) && !streetChores.promotedStreetNpcIds?.includes(target.id);
+  return (canPromoteNpc
         ? [
             {
               label: `Promosikan ${kosName} & bagikan info kamar`,
@@ -271,8 +287,11 @@ export function performStreetNpcInteraction(host: PlantsPetsAndNpcsHost, target:
               },
             },
           ]
-        : []),
-      ...(canStreetDeal
+        : []);
+}
+
+function buildStreetDealChoice(host: PlantsPetsAndNpcsHost, st: GameState, target: InteractableInfo, streetChores: NonNullable<GameState['dailyChores']>, canStreetDeal: boolean, dealItem: (typeof FURNITURE_CATALOG)[number], dealPrice: number): DialogueOpenConfig['choices'] {
+  return (canStreetDeal
         ? [
             {
               label: `🛒 Promo Keliling Langka: ${dealItem.name} (${formatRupiah(dealPrice)} · Hemat 30%!)`,
@@ -300,8 +319,12 @@ export function performStreetNpcInteraction(host: PlantsPetsAndNpcsHost, target:
               },
             },
           ]
-        : []),
-      ...(canHelpToday
+        : []);
+}
+
+function buildHelpStreetNpcChoice(host: PlantsPetsAndNpcsHost, st: GameState, target: InteractableInfo, npcName: string, streetChores: NonNullable<GameState['dailyChores']>): DialogueOpenConfig['choices'] {
+  const canHelpToday = !streetChores.helpedStreetNpcIds?.includes(target.id) && !streetChores.promotedStreetNpcIds?.includes(target.id) && (streetChores.streetHelpCount ?? 0) < 4;
+  return (canHelpToday
         ? [
             {
               label: `Bantu ${npcName} (angkat belanjaan / tunjukkan alamat)`,
@@ -338,14 +361,6 @@ export function performStreetNpcInteraction(host: PlantsPetsAndNpcsHost, target:
               },
             },
           ]
-        : []),
-      {
-        label: 'Pamit dulu, lanjut beraktivitas',
-        onSelect: () => {
-          sfx.playClick();
-          host.closeModal();
-        },
-      },
-    ],
-  });
+        : []);
 }
+
