@@ -37,6 +37,13 @@ export function buildGardenPondsGroup(
   darkWoodMat: THREE.Material,
   roofTileMat: THREE.Material
 ): void {
+  const { fx0, fz0, basinFloorMat } = buildSmallGardenPond(host);
+  buildCentralKoiPond(host, basinFloorMat);
+  const fBrassMat = buildLatheFountain(host, fx0, fz0);
+  buildGardenLanternsAndPlanters(host, fBrassMat);
+}
+
+function buildSmallGardenPond(host: GardenPondsHost): { fx0: number; fz0: number; basinFloorMat: THREE.Material } {
   // 1. TAMAN MEWAH & KOLAM AIR MANCUR REALISTIS
   host.tamanMewahGroup.visible = false;
   const fx0 = -4.3;
@@ -110,7 +117,10 @@ export function buildGardenPondsGroup(
     floor: 1,
     requireTaman: true,
   });
+  return { fx0, fz0, basinFloorMat };
+}
 
+function buildCentralKoiPond(host: GardenPondsHost, basinFloorMat: THREE.Material): void {
   // 1b. KOLAM KOI MEWAH TENGAH (unlocked after Zona Kedua / Blok B! Replaces the small left pond!)
   host.kolamMewahGroup.visible = false;
   const cxK = 7.45;
@@ -336,7 +346,9 @@ export function buildGardenPondsGroup(
     floor: 1,
     requireKolamMewah: true,
   });
+}
 
+function buildLatheFountain(host: GardenPondsHost, fx0: number, fz0: number): THREE.Material {
   // Sculpted LatheGeometry classical stone/marble tiered water fountain
   const fStoneMat = new THREE.MeshStandardMaterial({
     color: 0xe2e8f0,
@@ -465,7 +477,10 @@ export function buildGardenPondsGroup(
     koi.add(kTail);
     host.tamanMewahGroup.add(koi);
   }
+  return fBrassMat;
+}
 
+function buildGardenLanternsAndPlanters(host: GardenPondsHost, fBrassMat: THREE.Material): void {
   // Architectural wrought-iron garden lantern bollards along yard path
   const lampIronMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.32, metalness: 0.78 });
   const lampGlassMat = new THREE.MeshPhysicalMaterial({
@@ -519,3 +534,4 @@ export function buildGardenPondsGroup(
   }
   host.scene.add(host.tamanMewahGroup);
 }
+
