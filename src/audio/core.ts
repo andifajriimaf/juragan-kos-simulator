@@ -168,13 +168,18 @@ export class AudioCore {
     const now = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
+    // Humanize repeated SFX (clicks, cash, knocks) with tiny pitch/volume jitter so they
+    // don't sound robotic; BGM notes stay exact because melody pitch matters there.
+    const humanized = bus === 'sfx';
+    const freqJitter = humanized ? 1 + (Math.random() - 0.5) * 0.05 : 1;
+    const volJitter = humanized ? 0.92 + Math.random() * 0.16 : 1;
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.setValueAtTime(freq * freqJitter, now);
     if (slideTo) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo * freqJitter), now + duration);
     }
     gain.gain.setValueAtTime(0.0005, now);
-    gain.gain.linearRampToValueAtTime(vol, now + (bus === 'bgm' ? 0.05 : 0.01));
+    gain.gain.linearRampToValueAtTime(vol * volJitter, now + (bus === 'bgm' ? 0.05 : 0.01));
     gain.gain.exponentialRampToValueAtTime(0.0005, now + duration);
 
     if (filterHz) {
