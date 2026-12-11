@@ -54,7 +54,22 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
 
   let bodyHtml = '';
   if (activeTab === 'audio') {
-    bodyHtml = `
+    bodyHtml = renderSettingsAudioTab(input);
+  } else if (activeTab === 'kos') {
+    bodyHtml = renderSettingsKosTab(input);
+  } else if (activeTab === 'save') {
+    bodyHtml = renderSettingsSaveTab(input);
+  } else {
+    bodyHtml = renderSettingsTesTab(input);
+
+  }
+
+  return `${tabsHtml}${bodyHtml}`;
+}
+
+function renderSettingsAudioTab(input: SettingsContentInput): string {
+  const s = input.audio;
+    return `
         <div class="shop-section-title">Volume &amp; Suara</div>
         <div class="setting-row">
           <div class="setting-top">
@@ -84,8 +99,10 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
           <button id="btn-test-sfx" class="btn-success">Tes Suara</button>
         </div>
       `;
-  } else if (activeTab === 'kos') {
-    bodyHtml = `
+}
+
+function renderSettingsKosTab(input: SettingsContentInput): string {
+    return `
         <div class="setting-card">
           <div class="setting-card-head">Identitas Kos &amp; Juragan</div>
           <div class="setting-name-row">
@@ -155,8 +172,10 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
           <div class="setting-hint">${escapeHtml(DIFFICULTY_PRESETS[input.difficulty ?? 'normal'].desc)} Hanya bisa dipilih saat awal main baru.</div>
         </div>
       `;
-  } else if (activeTab === 'save') {
-    bodyHtml = `
+}
+
+function renderSettingsSaveTab(input: SettingsContentInput): string {
+    return `
         <div class="setting-card">
           <div class="setting-card-head">Panduan &amp; Laporan Bug</div>
           <div class="setting-grid-3">
@@ -212,8 +231,10 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
           </div>
         </div>
       `;
-  } else {
-    bodyHtml = `
+}
+
+function renderSettingsTesTab(input: SettingsContentInput): string {
+    return `
         <div class="shop-section-title">Mode Tes / Sandbox</div>
         <div class="dialog-bubble" style="margin-bottom:10px; font-size:13px;">
           Buka instan semua upgrade (Fasad Mewah, Taman Air Mancur, Lantai 2, Blok B &amp; Lantai 2 Blok B, furnitur lengkap, saldo Rp 50jt, &amp; Rating 5.0) untuk mengetes fitur game dengan cepat.
@@ -222,7 +243,5 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
           <button id="btn-unlock-all" class="btn-success">Mode Tes: Buka Semua Fitur</button>
         </div>
       `;
-  }
-
-  return `${tabsHtml}${bodyHtml}`;
 }
+
