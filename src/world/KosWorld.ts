@@ -2292,6 +2292,12 @@ export class KosWorld {
       const rv = this.rooms.find((r) => r.roomId === rState.id) ?? this.rooms[idx];
       if (!rv) return;
 
+      const { hasBrokenItem, hasRepairComplaint } = this.syncRoomShell(state, rState, idx, rv);
+      this.syncTenantPlacement(state, rState, idx, rv, hasBrokenItem, hasRepairComplaint);
+    });
+  }
+
+  private syncRoomShell(state: GameState, rState: GameState['rooms'][number], idx: number, rv: RoomVisuals): { hasBrokenItem: boolean; hasRepairComplaint: boolean } {
       // Sync wall paint color & dark state immediately!
       const paintId = rState.wallPaint ?? 'krem';
       const roomLampOn = rState.lampOn !== false;
@@ -2446,9 +2452,7 @@ export class KosWorld {
             .catch((err) => logAssetError('Gagal memuat anak kos:', err));
         }
       }
-
-      this.syncTenantPlacement(state, rState, idx, rv, hasBrokenItem, hasRepairComplaint);
-    });
+    return { hasBrokenItem, hasRepairComplaint };
   }
 
   private syncTenantPlacement(state: GameState, rState: GameState['rooms'][number], idx: number, rv: RoomVisuals, hasBrokenItem: boolean, hasRepairComplaint: boolean) {
