@@ -28,6 +28,7 @@ export interface DepartingOjolState {
 
 export interface OjolSystemHost {
   readonly scene: THREE.Scene;
+  readonly playerPos: THREE.Vector3;
   readonly trafficVehicles: readonly TrafficVehicleEntity[];
   readonly ojolRig: AnimatedFbxCharacter | null;
   readonly ojolScooter: OjolScooterVisual | null;
@@ -36,6 +37,22 @@ export interface OjolSystemHost {
   ojolPhaseTimer: number;
   departingOjol: DepartingOjolState | null;
   readonly onOjolParked: (() => void) | null;
+}
+
+/** Keep the walking courier from passing through the player: slide him around their radius. */
+function avoidPlayerPassThrough(host: OjolSystemHost, pos: THREE.Vector3): void {
+  const dx = pos.x - host.playerPos.x;
+  const dz = pos.z - host.playerPos.z;
+  const minD = 0.5;
+  const dSq = dx * dx + dz * dz;
+  if (dSq >= minD * minD || Math.abs(pos.y - host.playerPos.y) > 1.2) return;
+  const d = Math.sqrt(dSq);
+  if (d > 0.001) {
+    pos.x = host.playerPos.x + (dx / d) * minD;
+    pos.z = host.playerPos.z + (dz / d) * minD;
+  } else {
+    pos.x = host.playerPos.x + minD;
+  }
 }
 
 /** Memperbarui animasi kurir Ojol (datang, parkir, antar paket, & pulang). */
@@ -89,13 +106,17 @@ function updateOjolRidingIn(host: OjolSystemHost, oj: NonNullable<OjolSystemHost
         for (const tv of host.trafficVehicles) {
           if (!tv.group.visible || tv.dir !== 1) continue;
           const gapAhead = (tv.group.position.x - sc.group.position.x) - (tv.halfLen + 1.15);
-          if (gapAhead > -0.6 && gapAhead < 3.0 && Math.abs(tv.laneZ - sc.group.position.z) < 1.35) {
+          if (gapAhead > -0.6 && gapAhead < 3.0 && Math.abs(tv.laneZ - sc.group.position.z) < 1.6) {
             ojolBlocked = true;
             break;
           }
         }
-        const speed = ojolBlocked ? 0 : Math.min(dist, dt * 6.8);
         const dir = dx >= 0 ? 1 : -1;
+        // Stop for the player standing in the scooter's path instead of riding through them.
+        const pp = host.playerPos;
+        const aheadX = (pp.x - sc.group.position.x) * dir;
+        const playerAhead = Math.abs(pp.z - sc.group.position.z) < 0.7 && aheadX > 0 && aheadX < 1.4 && Math.abs(pp.y - sc.group.position.y) < 1.2;
+        const speed = ojolBlocked || playerAhead ? 0 : Math.min(dist, dt * 6.8);
         const baseYaw = dir >= 0 ? Math.PI / 2 : -Math.PI / 2;
         if (speed > 0.001) {
           const prevZ = sc.group.position.z;
@@ -140,6 +161,7 @@ function updateOjolWalkGate(host: OjolSystemHost, oj: NonNullable<OjolSystemHost
       const dx = tx - pos.x;
       const dz = tz - pos.z;
       const dist = Math.hypot(dx, dz);
+      avoidPlayerPassThrough(host, pos);
       if (dist < 0.26) {
         if (host.ojolPhase === 'walk_gate') {
           host.ojolPhase = 'walk_spot';
@@ -154,6 +176,7 @@ function updateOjolWalkGate(host: OjolSystemHost, oj: NonNullable<OjolSystemHost
         const step = Math.min(dist, dt * 2.35);
         pos.x += (dx / dist) * step;
         pos.z += (dz / dist) * step;
+        avoidPlayerPassThrough(host, pos);
         pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
         oj.group.rotation.y = Math.atan2(dx, dz);
         oj.setWalking(true);
@@ -193,6 +216,7 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
         const step = Math.min(dist, dt * 2.3);
         pos.x += (dx / dist) * step;
         pos.z += (dz / dist) * step;
+        avoidPlayerPassThrough(host, pos);
         pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
         doj.rig.group.rotation.y = Math.atan2(dx, dz);
         doj.rig.setWalking(true);
@@ -214,12 +238,15 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
           if (!tv.group.visible || tv.dir !== dir) continue;
           const ahead = dir === 1 ? tv.group.position.x - sc.group.position.x : sc.group.position.x - tv.group.position.x;
           const gapAhead = ahead - (tv.halfLen + 1.15);
-          if (gapAhead > -0.6 && gapAhead < 3.0 && Math.abs(tv.laneZ - sc.group.position.z) < 1.35) {
+          if (gapAhead > -0.6 && gapAhead < 3.0 && Math.abs(tv.laneZ - sc.group.position.z) < 1.6) {
             ojolBlocked = true;
             break;
           }
         }
-        const speed = ojolBlocked ? 0 : Math.min(dist, dt * 7.2);
+        const pp2 = host.playerPos;
+        const aheadX2 = (pp2.x - sc.group.position.x) * dir;
+        const playerAhead2 = Math.abs(pp2.z - sc.group.position.z) < 0.7 && aheadX2 > 0 && aheadX2 < 1.4 && Math.abs(pp2.y - sc.group.position.y) < 1.2;
+        const speed = ojolBlocked || playerAhead2 ? 0 : Math.min(dist, dt * 7.2);
         if (speed > 0.001) {
           const prevZ = sc.group.position.z;
           sc.group.position.x += dir * speed;

@@ -4862,6 +4862,7 @@ export class KosWorld {
       const self = this;
       this._ojolHost = {
         get scene() { return self.scene; },
+        get playerPos() { return self.playerRoot.position; },
         get trafficVehicles() { return self.trafficVehicles; },
         get ojolRig() { return self.ojolRig; },
         get ojolScooter() { return self.ojolScooter; },
