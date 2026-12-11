@@ -3,6 +3,7 @@ import type { GameState } from '../types';
 import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './tenantModels';
 import { makeBadgeSprite, tagInteractable } from './kosUtils';
+import { removeAndDispose } from './disposeObject';
 
 const FLOOR2_Y = 3.28;
 
@@ -133,7 +134,7 @@ function syncTrashVisuals(host: VisitorsAndTrashSyncHost, state: GameState): voi
   for (const [id, group] of host.trashMeshes.entries()) {
     if (!activeIds.has(id)) {
       host.removeInteractable(group);
-      host.scene.remove(group);
+      removeAndDispose(host.scene, group);
       host.trashMeshes.delete(id);
     }
   }
@@ -147,7 +148,7 @@ function syncProspectiveVisual(host: VisitorsAndTrashSyncHost, state: GameState)
       if (host.prospectiveBadge) host.prospectiveBadge.visible = false;
       host.prospectiveRig.playGesture?.('shake', 0.85);
       if (host.departingProspective) {
-        host.scene.remove(host.departingProspective.rig.group);
+        removeAndDispose(host.scene, host.departingProspective.rig.group);
       }
       host.departingProspective = {
         rig: host.prospectiveRig,

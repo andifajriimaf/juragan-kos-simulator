@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameState } from '../types';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
+import { removeAndDispose } from './disposeObject';
 
 export type ProspectivePhase = 'arriving_sidewalk' | 'arriving_gate' | 'waiting';
 
@@ -146,7 +147,7 @@ export function updateProspectiveFlowSystem(
       if (dp.stage === 0) {
         dp.stage = 1;
       } else {
-        host.scene.remove(dp.rig.group);
+        removeAndDispose(host.scene, dp.rig.group);
         host.departingProspective = null;
       }
     } else {
