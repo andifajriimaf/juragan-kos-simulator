@@ -3829,6 +3829,28 @@ export class KosWorld {
       const w = this.streetWalkers[i];
       pushChar(w.rig.group.position, w.rig.group.visible);
     }
+    // Full cast pass-through guard (mirrors refreshActorPositions): every other rigged
+    // character/group that can stand or walk in the world also blocks the player.
+    if (this.laundryStaffRig) pushChar(this.laundryStaffRig.group.position, this.laundryStaffRig.group.visible);
+    if (this.pakRtRig) pushChar(this.pakRtRig.group.position, this.pakRtRig.group.visible);
+    if (this.nightGuestRig) pushChar(this.nightGuestRig.group.position, this.nightGuestRig.group.visible);
+    if (this.movingInTenant) pushChar(this.movingInTenant.rig.group.position, true);
+    if (this.ojolRig) pushChar(this.ojolRig.group.position, this.ojolRig.group.visible);
+    if (this.departingOjol) pushChar(this.departingOjol.rig.group.position, this.departingOjol.rig.group.visible);
+    if (this.rivalSomadRig) pushChar(this.rivalSomadRig.group.position, this.rivalSomadRig.group.visible);
+    if (this.buDewiRig) pushChar(this.buDewiRig.group.position, this.buDewiRig.group.visible);
+    if (this.departingProspective) pushChar(this.departingProspective.rig.group.position, this.departingProspective.rig.group.visible);
+    if (this.departingNightGuest) pushChar(this.departingNightGuest.rig.group.position, this.departingNightGuest.rig.group.visible);
+    if (this.petCatGroup) pushChar(this.petCatGroup.position, this.petCatGroup.visible);
+    if (this.petDogGroup) pushChar(this.petDogGroup.position, this.petDogGroup.visible);
+    for (const vis of this.laundryCustomerVisuals.values()) {
+      pushChar(vis.root.position, vis.root.visible);
+    }
+    for (const vis of this.warungCustomerVisuals.values()) {
+      if (vis.rig) pushChar(vis.rig.group.position, vis.rig.group.visible);
+    }
+    for (const dep of this.departingWarungCustomers) pushChar(dep.root.position, dep.root.visible);
+    for (const dep of this.departingLaundryCustomers) pushChar(dep.root.position, dep.root.visible);
     return out;
   }
 
@@ -3867,6 +3889,26 @@ export class KosWorld {
     if (this.rivalSomadRig && this.rivalSomadRig.group.visible) {
       out.push(characterColliderAabb(this.rivalSomadRig.group.position));
     }
+    if (this.buDewiRig && this.buDewiRig.group.visible) {
+      out.push(characterColliderAabb(this.buDewiRig.group.position));
+    }
+    if (this.departingProspective?.rig.group.visible) {
+      out.push(characterColliderAabb(this.departingProspective.rig.group.position));
+    }
+    if (this.departingNightGuest?.rig.group.visible) {
+      out.push(characterColliderAabb(this.departingNightGuest.rig.group.position));
+    }
+    for (const vis of this.warungCustomerVisuals.values()) {
+      if (vis.rig?.group.visible) out.push(characterColliderAabb(vis.rig.group.position));
+    }
+    for (const dep of this.departingWarungCustomers) {
+      if (dep.root.visible) out.push(characterColliderAabb(dep.root.position));
+    }
+    for (const dep of this.departingLaundryCustomers) {
+      if (dep.root.visible) out.push(characterColliderAabb(dep.root.position));
+    }
+    if (this.petCatGroup?.visible) out.push(characterColliderAabb(this.petCatGroup.position));
+    if (this.petDogGroup?.visible) out.push(characterColliderAabb(this.petDogGroup.position));
     for (const w of this.streetWalkers) {
       if (w.rig.group.visible) out.push(characterColliderAabb(w.rig.group.position));
     }
@@ -3963,6 +4005,46 @@ export class KosWorld {
     if (this.rivalSomadRig && this.rivalSomadRig.group.visible) {
       const p = this.rivalSomadRig.group.position;
       arr.push({ obj: this.rivalSomadRig.group, x: p.x, y: p.y, z: p.z });
+    }
+    // Remaining cast: Bu Dewi, warung/laundry customers (present and departing), rejected
+    // prospective tenant, departing night guest, and the pets — all solid to the player.
+    if (this.buDewiRig && this.buDewiRig.group.visible) {
+      const p = this.buDewiRig.group.position;
+      arr.push({ obj: this.buDewiRig.group, x: p.x, y: p.y, z: p.z });
+    }
+    if (this.departingProspective?.rig.group.visible) {
+      const p = this.departingProspective.rig.group.position;
+      arr.push({ obj: this.departingProspective.rig.group, x: p.x, y: p.y, z: p.z });
+    }
+    if (this.departingNightGuest?.rig.group.visible) {
+      const p = this.departingNightGuest.rig.group.position;
+      arr.push({ obj: this.departingNightGuest.rig.group, x: p.x, y: p.y, z: p.z });
+    }
+    for (const vis of this.warungCustomerVisuals.values()) {
+      if (vis.rig?.group.visible) {
+        const p = vis.rig.group.position;
+        arr.push({ obj: vis.rig.group, x: p.x, y: p.y, z: p.z });
+      }
+    }
+    for (const dep of this.departingWarungCustomers) {
+      if (dep.root.visible) {
+        const p = dep.root.position;
+        arr.push({ obj: dep.root, x: p.x, y: p.y, z: p.z });
+      }
+    }
+    for (const dep of this.departingLaundryCustomers) {
+      if (dep.root.visible) {
+        const p = dep.root.position;
+        arr.push({ obj: dep.root, x: p.x, y: p.y, z: p.z });
+      }
+    }
+    if (this.petCatGroup?.visible) {
+      const p = this.petCatGroup.position;
+      arr.push({ obj: this.petCatGroup, x: p.x, y: p.y, z: p.z });
+    }
+    if (this.petDogGroup?.visible) {
+      const p = this.petDogGroup.position;
+      arr.push({ obj: this.petDogGroup, x: p.x, y: p.y, z: p.z });
     }
   }
 
