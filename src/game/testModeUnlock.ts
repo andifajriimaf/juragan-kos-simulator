@@ -39,6 +39,22 @@ export function runUnlockAllForTesting(host: TestModeUnlockHost): void {
   // Unlock ALL upgrades except laundry_mewah in Mode Tes
   host.state.upgrades = createDefaultUpgrades(true, { laundry_mewah: false });
 
+  ensureAllTestRooms(host);
+  // Give +5 stock of every furniture & decor item for free testing
+  for (const item of FURNITURE_CATALOG) {
+    host.state.inventory[item.id] = Math.max(host.state.inventory[item.id] || 0, 5);
+  }
+
+  showcaseTestRooms(host);
+  populateDemoTenants(host);
+  spawnTestOjolOrder(host);
+  spawnTestProspectiveTenant(host);
+  activateTestLaundry(host);
+  host.syncAndSave();
+  host.toast('Mode Tes aktif! Semua fitur terbuka: Rp 50 jt, Lantai 2, Blok B Laundry, & Warung Pecel Bu Dewi di seberang kos!');
+}
+
+function ensureAllTestRooms(host: TestModeUnlockHost): void {
   // Ensure rooms 201-203 (Lantai 2), 301-303 (Blok B Lt.1), and 401-403 (Blok B Lt.2) exist
   for (const id of [201, 202, 203]) {
     if (!host.state.rooms.some((r) => r.id === id)) {
@@ -56,12 +72,9 @@ export function runUnlockAllForTesting(host: TestModeUnlockHost): void {
     }
   }
   host.ensureRoomsAligned();
+}
 
-  // Give +5 stock of every furniture & decor item for free testing
-  for (const item of FURNITURE_CATALOG) {
-    host.state.inventory[item.id] = Math.max(host.state.inventory[item.id] || 0, 5);
-  }
-
+function showcaseTestRooms(host: TestModeUnlockHost): void {
   // Showcase different wall paints & luxury furniture across rooms while keeping rooms ready for tenants
   const samplePaints: Array<'pink' | 'sage' | 'biru' | 'lavender' | 'modern' | 'krem'> = [
     'pink',
@@ -90,7 +103,9 @@ export function runUnlockAllForTesting(host: TestModeUnlockHost): void {
       room.furniture.wastafel = true;
     }
   });
+}
 
+function populateDemoTenants(host: TestModeUnlockHost): void {
   // Populate a few tenants so monthly billing, WhatsApp complaints, calendar & bank are immediately testable!
   const demoComplaints: TenantComplaint[] = [
     {
@@ -172,7 +187,9 @@ export function runUnlockAllForTesting(host: TestModeUnlockHost): void {
       host.pushWaComplaint(idx, t.complaint);
     }
   }
+}
 
+function spawnTestOjolOrder(host: TestModeUnlockHost): void {
   // Spawn an active Ojol food delivery at the gate right away so Andi can test it!
   const firstTenant = host.state.rooms[0]?.tenant;
   host.state.ojolOrder = {
@@ -183,7 +200,9 @@ export function runUnlockAllForTesting(host: TestModeUnlockHost): void {
     orderType: 'food',
     pickedUp: false,
   };
+}
 
+function spawnTestProspectiveTenant(host: TestModeUnlockHost): void {
   // Keep a prospective tenant waiting at the gate so interview & wishlist matching can be tested immediately
   if (!host.state.prospectiveTenant) {
     host.state.prospectiveTenant = generateProspectiveTenant(
@@ -192,14 +211,14 @@ export function runUnlockAllForTesting(host: TestModeUnlockHost): void {
       host.getExistingTenantNames()
     );
   }
+}
 
+function activateTestLaundry(host: TestModeUnlockHost): void {
   // Activate Laundry Simulator at 10:30 pagi with 2 customers ready at Blok B; Warung Bu Dewi is always open across the street!
   host.state.sideBusiness = 'laundry';
   host.state.timeOfDay = 10.5;
   host.state.laundry = createDefaultLaundryState();
   host.spawnLaundryCustomer(true);
   host.spawnLaundryCustomer(true);
-
-  host.syncAndSave();
-  host.toast('Mode Tes aktif! Semua fitur terbuka: Rp 50 jt, Lantai 2, Blok B Laundry, & Warung Pecel Bu Dewi di seberang kos!');
 }
+
