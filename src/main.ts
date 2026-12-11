@@ -698,6 +698,17 @@ class JuraganKosGame {
 
   private createPhoneCallbacks(): PhoneCallbacks {
     return {
+      ...this.phoneWaCallbacks(),
+      ...this.phoneShopCallbacks(),
+      ...this.phoneStaffCallbacks(),
+      ...this.phonePlantCallbacks(),
+      ...this.phoneLoanCallbacks(),
+      ...this.phoneThemeCallbacks(),
+    };
+  }
+
+  private phoneWaCallbacks(): Pick<PhoneCallbacks, 'onResolvePaidComplaint' | 'onClaimWishReward' | 'onOpenShop' | 'onSendRentReminder' | 'onNotifyDoorPackage' | 'onMarkWaRead'> {
+    return {
       onResolvePaidComplaint: (roomIdx) => this.resolvePaidComplaint(roomIdx),
       onClaimWishReward: (roomIdx) => this.claimWishReward(roomIdx),
       onOpenShop: () => this.openPhone('shop'),
@@ -712,6 +723,11 @@ class JuraganKosGame {
         this.updateHUD();
         this.save();
       },
+    };
+  }
+
+  private phoneShopCallbacks(): Pick<PhoneCallbacks, 'onBuyPaint' | 'onInstallStock' | 'onBuyFurniture' | 'onBuyExteriorPaint' | 'onTogglePromo' | 'onBuyUpgrade' | 'onOpenSideBusiness'> {
+    return {
       onBuyPaint: (roomIdx, pid) => {
         const paint = getWallPaint(pid);
         const room = this.state.rooms[roomIdx];
@@ -849,6 +865,11 @@ class JuraganKosGame {
           this.openSideBusinessModal();
         }
       },
+    };
+  }
+
+  private phoneStaffCallbacks(): Pick<PhoneCallbacks, 'onClaimAchievement' | 'onAdoptPetCat' | 'onAdoptPetDog' | 'onHireStaff' | 'onHireLaundryStaff' | 'onNegotiateStaffSalary' | 'onPayStaffArrears'> {
+    return {
       onClaimAchievement: (achId) => {
         const ach = ACHIEVEMENTS.find((a) => a.id === achId);
         if (!ach || !ach.isUnlocked(this.state)) return;
@@ -898,6 +919,11 @@ class JuraganKosGame {
       onPayStaffArrears: () => {
         this.payStaffArrears();
       },
+    };
+  }
+
+  private phonePlantCallbacks(): Pick<PhoneCallbacks, 'onBuyPlant' | 'onPlacePlant' | 'onRemoveNearestPlant'> {
+    return {
       onBuyPlant: (kind) => {
         const price = kind === 'maple' ? 180_000 : 75_000;
         if (this.state.money < price) {
@@ -949,6 +975,11 @@ class JuraganKosGame {
         this.toast(`${removed.kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai'} dicabut & dikembalikan ke stok!`);
         this.syncAndSave();
       },
+    };
+  }
+
+  private phoneLoanCallbacks(): Pick<PhoneCallbacks, 'onBuyKosMelati' | 'onTakeLoan' | 'onToggleLoanAutoDebit' | 'onRepayLoan' | 'onBuySupplies' | 'onEmergencySellFurniture' | 'onEmergencyDailyRent'> {
+    return {
       onBuyKosMelati: () => {
         const sp = ensureStoryProgress(this.state);
         if (sp.kosMelatiBought) return;
@@ -1142,6 +1173,11 @@ class JuraganKosGame {
         this.toast(`Kamar ${emptyRoom.id} disewakan harian +${formatRupiah(income)}!`);
         this.syncAndSave();
       },
+    };
+  }
+
+  private phoneThemeCallbacks(): Pick<PhoneCallbacks, 'onEmergencyAdvanceRent' | 'onBuyKosTheme' | 'onBuyYardDecor' | 'onClaimWeeklyChallenge' | 'onPayLebaranThr' | 'onOpenRooms' | 'onClose'> {
+    return {
       onEmergencyAdvanceRent: () => {
         const chores = this.ensureDailyChores();
         if (chores.emergencyAdvanceRentUsed) {
