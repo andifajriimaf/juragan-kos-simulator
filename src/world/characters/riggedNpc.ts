@@ -24,10 +24,7 @@ function getSharedNpcHitbox(): { geo: THREE.CylinderGeometry; mat: THREE.MeshBas
   return { geo: sharedNpcHitboxGeo, mat: sharedNpcHitboxMat };
 }
 
-export function createRiggedGlbNpc(
-  bundle: RiggedGlbBundle,
-  targetHeight = 1.7
-): AnimatedFbxCharacter {
+function prepareRiggedClone(bundle: RiggedGlbBundle, targetHeight: number) {
   const root = new THREE.Group();
   const cloned = SkeletonUtils.clone(bundle.scene) as THREE.Group;
   const isMobileDevice =
@@ -61,7 +58,10 @@ export function createRiggedGlbNpc(
   cloned.scale.setScalar(sc);
   cloned.position.set(-center.x * sc, baseClonedY, -center.z * sc);
   root.add(cloned);
+  return { root, cloned, baseClonedY, sc };
+}
 
+function findRigBones(cloned: THREE.Group) {
   const findBone = (...names: string[]) => {
     for (const n of names) {
       const found = cloned.getObjectByName(n);
@@ -94,7 +94,10 @@ export function createRiggedGlbNpc(
     });
   }
   const isMixamoRig = Boolean(bArmL?.name.includes('mixamorig') || bThighL?.name.includes('mixamorig'));
+  return { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bHead, footLBone, footRBone, isMixamoRig };
+}
 
+function createAimBoneToward(root: THREE.Group) {
   // Rig-agnostic helper: aims a limb bone cleanly in character-root space with optional slerp blend weight (zero arm pop!)
   const _vA = new THREE.Vector3();
   const _vB = new THREE.Vector3();
@@ -132,7 +135,11 @@ export function createRiggedGlbNpc(
     }
     bone.quaternion.premultiply(_qLocalDelta);
   };
+  return { aimBoneToward, _vA };
+}
 
+function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones: ReturnType<typeof findRigBones>, root: THREE.Group, baseClonedY: number) {
+  const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, footLBone, footRBone } = bones;
   const mixer = new THREE.AnimationMixer(cloned);
   // Keep only tracks whose target bone exists on this skeleton: unmatched tracks spam
   // "No target node found" and leave parts of the body unanimated.
@@ -156,23 +163,23 @@ export function createRiggedGlbNpc(
   const actWalk = clipWalk ? mixer.clipAction(clipWalk) : null;
   const actSpecial = explicitSpecial ? mixer.clipAction(explicitSpecial) : null;
 
-  let currentAct: THREE.AnimationAction | null = null;
+  const animState: { current: THREE.AnimationAction | null } = { current: null };
   const switchAction = (next: THREE.AnimationAction | null, fade = 0.22) => {
-    if (next === currentAct) {
+    if (next === animState.current) {
       if (next) next.paused = false;
       return;
     }
     if (!next) {
-      if (currentAct) {
-        currentAct.fadeOut(fade);
-        currentAct = null;
+      if (animState.current) {
+        animState.current.fadeOut(fade);
+        animState.current = null;
       }
       return;
     }
     next.reset().setEffectiveWeight(1).play();
     next.paused = false;
-    if (currentAct) currentAct.crossFadeTo(next, fade, false);
-    currentAct = next;
+    if (animState.current) animState.current.crossFadeTo(next, fade, false);
+    animState.current = next;
   };
   const resetToStandPose = () => {
     cloned.traverse((obj) => {
@@ -207,7 +214,7 @@ export function createRiggedGlbNpc(
     // Walk-only GLB: stand naturally in bind/rest pose (both feet straight, never frozen mid-step!)
     actWalk.stop();
     resetToStandPose();
-    currentAct = null;
+    animState.current = null;
   }
 
   const restThighLX = bThighL?.rotation.x ?? 0;
@@ -218,7 +225,18 @@ export function createRiggedGlbNpc(
   const restArmRX = bArmR?.rotation.x ?? 0;
   const restForeLX = bForeL?.rotation.x ?? 0;
   const restForeRX = bForeR?.rotation.x ?? 0;
+  return { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX };
+}
 
+export function createRiggedGlbNpc(
+  bundle: RiggedGlbBundle,
+  targetHeight = 1.7
+): AnimatedFbxCharacter {
+  const { root, cloned, baseClonedY, sc } = prepareRiggedClone(bundle, targetHeight);
+  const bones = findRigBones(cloned);
+  const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bHead, footLBone, footRBone, isMixamoRig } = bones;
+  const { aimBoneToward, _vA } = createAimBoneToward(root);
+  const { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, baseClonedY);
   let walking = false;
   let sitting = false;
   let carrying = false;
@@ -252,10 +270,10 @@ export function createRiggedGlbNpc(
       if (w) {
         actWalk.reset().setEffectiveWeight(1).play();
         actWalk.paused = false;
-        currentAct = actWalk;
+        animState.current = actWalk;
       } else {
         actWalk.stop();
-        currentAct = null;
+        animState.current = null;
         resetToStandPose();
       }
     }
