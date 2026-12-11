@@ -34,7 +34,13 @@ export function refreshTenantActivitiesTick(host: TenantActivityRefreshHost): vo
   if (doorOrder && doorOrder.active && doorOrder.placedAtDoor) {
     const pkgRoom = host.state.rooms[doorOrder.roomIndex];
     const pkgTenant = pkgRoom?.tenant;
-    if (pkgTenant && pkgTenant.activity !== 'sleeping' && pkgTenant.activity !== 'out') {
+    // Physical presence wins over the schedule: a tenant already inside and awake picks up
+    // even if their scheduled activity still lags behind (e.g. still says out/waiting_ojol).
+    const pkgInsideAwake =
+      doorOrder.roomIndex != null &&
+      host.world.isTenantRigInsideRoom(doorOrder.roomIndex) &&
+      !host.world.isTenantRigSleeping(doorOrder.roomIndex);
+    if (pkgTenant && (pkgInsideAwake || (pkgTenant.activity !== 'sleeping' && pkgTenant.activity !== 'out'))) {
       const label = doorOrder.itemLabel;
       if (!host.state.whatsappMessages) host.state.whatsappMessages = [];
       const pendingWa = host.state.whatsappMessages.find(
@@ -91,7 +97,11 @@ export function refreshTenantActivitiesTick(host: TenantActivityRefreshHost): vo
   if (doorKresek && doorKresek.pickedUp && doorKresek.placedAtDoor) {
     const kRoom = host.state.rooms[doorKresek.roomIndex];
     const kTenant = kRoom?.tenant;
-    if (kTenant && kTenant.activity !== 'sleeping' && kTenant.activity !== 'out') {
+    const kInsideAwake =
+      doorKresek.roomIndex != null &&
+      host.world.isTenantRigInsideRoom(doorKresek.roomIndex) &&
+      !host.world.isTenantRigSleeping(doorKresek.roomIndex);
+    if (kTenant && (kInsideAwake || (kTenant.activity !== 'sleeping' && kTenant.activity !== 'out'))) {
       const totalBack = doorKresek.paidUpfront ? doorKresek.tip : doorKresek.cost + doorKresek.tip;
       const payNote = doorKresek.paidUpfront
         ? `tip ${formatRupiah(totalBack)}`
