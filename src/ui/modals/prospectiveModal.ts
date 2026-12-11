@@ -56,13 +56,13 @@ export function openProspectiveModal(host: ProspectiveModalHost, stage: 'chat' |
   const portraitImage = host.portraitImageForTenant(pt);
 
   if (stage === 'chat') {
-    openProspectiveChat(host, st, pt, kosName, rentMultiplier);
+    openProspectiveChat(host, st, pt, kosName, portrait, portraitImage, rentMultiplier);
     return;
   }
   openProspectiveRooms(host, st, pt, portrait, rentMultiplier);
 }
 
-function openProspectiveChat(host: ProspectiveModalHost, st: GameState, pt: NonNullable<GameState['prospectiveTenant']>, kosName: string, rentMultiplier: number): void {
+function openProspectiveChat(host: ProspectiveModalHost, st: GameState, pt: NonNullable<GameState['prospectiveTenant']>, kosName: string, portrait: ReturnType<ProspectiveModalHost['portraitForTenant']>, portraitImage: ReturnType<ProspectiveModalHost['portraitImageForTenant']>, rentMultiplier: number): void {
     const openingQuestions = [
       `Permisi Juragan, ini beneran ${kosName} ya? Saya ${pt.name}. Boleh tanya-tanya dulu gak, di sini lingkungannya nyaman & harganya bersahabat gak?`,
       `Halo Juragan! Saya ${pt.name}, lagi cari kosan dekat sini. Kira-kira di ${kosName} fasilitasnya sesuai kebutuhan saya gak ya?`,
