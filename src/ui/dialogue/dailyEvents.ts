@@ -36,6 +36,14 @@ export function maybeTriggerDilemmaOrWeeklyOrIncidentDialog(host: DailyEventsHos
   const sp = ensureStoryProgress(host.state);
   const risk = host.ensureRisk();
 
+  if (tryWeeklyEventDialog(host, sp)) return;
+  if (tryIncidentDialog(host, sp, risk)) return;
+  if (tryDilemmaCardDialog(host, sp, risk)) return;
+  // Fallback to existing daily drama if nothing else triggered
+  maybeTriggerDailyDramaDialog(host);
+}
+
+function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensureStoryProgress>): boolean {
   // 1) Weekly Event (every 7 days: Kerja Bakti / Mati Listrik / 17-an)
   if (host.state.day % 7 === 0 && sp.lastWeeklyEventDay !== host.state.day) {
     sp.lastWeeklyEventDay = host.state.day;
@@ -46,7 +54,7 @@ export function maybeTriggerDilemmaOrWeeklyOrIncidentDialog(host: DailyEventsHos
       if (cost > 0 && host.state.money < cost) {
         sfx.playAlert();
         host.toast(`Saldo belum cukup ${formatRupiah(cost)}!`, 'warn');
-        return;
+        return true;
       }
       if (cost > 0) {
         host.state.money -= cost;
@@ -80,9 +88,12 @@ export function maybeTriggerDilemmaOrWeeklyOrIncidentDialog(host: DailyEventsHos
         { label: ev.optionB.label, sublabel: ev.optionB.sublabel, tone: 'primary', onSelect: () => applyWeekly(ev.optionB, false) },
       ],
     });
-    return;
+    return true;
   }
+  return false;
+}
 
+function tryIncidentDialog(host: DailyEventsHost, sp: ReturnType<typeof ensureStoryProgress>, risk: ReturnType<DailyEventsHost['ensureRisk']>): boolean {
   // 2) Random Unlucky Incident (gentler in Lv 1–5 so players can save for Lantai 2; preventable by CCTV, Talang Air, MCB Baru!)
   const isEarlyChapter = getCurrentPlayerLevel(host.state) <= 5;
   const daysSinceInc = host.state.day - (sp.lastIncidentDay ?? 0);
@@ -138,7 +149,7 @@ export function maybeTriggerDilemmaOrWeeklyOrIncidentDialog(host: DailyEventsHos
     if (inc.preventedBy) {
       host.toast(`🛡️ ${inc.title} berhasil DICEGAH berkat ${inc.preventedBy}!`, 'ok');
       host.syncAndSave();
-      return;
+      return true;
     }
     const incCostScale = isEarlyChapter ? 0.35 : 1;
     const officialCost = host.state.testMode ? 0 : Math.max(30_000, Math.round((inc.cost * incCostScale) / 5_000) * 5_000);
@@ -184,9 +195,12 @@ export function maybeTriggerDilemmaOrWeeklyOrIncidentDialog(host: DailyEventsHos
         },
       ],
     });
-    return;
+    return true;
   }
+  return false;
+}
 
+function tryDilemmaCardDialog(host: DailyEventsHost, sp: ReturnType<typeof ensureStoryProgress>, risk: ReturnType<DailyEventsHost['ensureRisk']>): boolean {
   // 3) Dilemma Card (1x per 1-2 days, always 2 clear trade-off choices!)
   const daysSinceDil = host.state.day - (sp.lastDilemmaDay ?? 0);
   if (daysSinceDil >= 2) {
@@ -233,12 +247,10 @@ export function maybeTriggerDilemmaOrWeeklyOrIncidentDialog(host: DailyEventsHos
           { label: card.optionB.label, sublabel: card.optionB.sublabel, tone: 'success', onSelect: () => applyDil(card.optionB) },
         ],
       });
-      return;
+      return true;
     }
   }
-
-  // Fallback to existing daily drama if nothing else triggered
-  maybeTriggerDailyDramaDialog(host);
+  return false;
 }
 
 /** Memicu drama harian kos (konflik penghuni, tetangga, & kejadian spesial). */
