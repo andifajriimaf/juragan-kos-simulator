@@ -1655,7 +1655,16 @@ class JuraganKosGame {
   }
 
   private bindUI() {
-    const lockLandscapeNow = () => {
+    this.bindHudButtons();
+    this.bindTitleScreenButtons();
+    this.bindMainHudButtons();
+    this.bindPauseMenuButtons();
+    this.bindWorldClick();
+    this.bindTouchButtons();
+    this.bindKeyboardShortcuts();
+  }
+
+  private lockLandscapeNow(): void {
       if (!this.isMobileDevice) return;
       const docEl = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
       const reqFs = docEl.requestFullscreen?.bind(docEl) ?? docEl.webkitRequestFullscreen?.bind(docEl);
@@ -1668,8 +1677,9 @@ class JuraganKosGame {
       } else {
         tryOrient();
       }
-    };
-    const enterGame = () => {
+  }
+
+  private enterGame(): void {
       document.body.classList.remove('on-title-screen');
       this.titleScreenFrozen = false;
       this.modalOpen = false;
@@ -1685,7 +1695,7 @@ class JuraganKosGame {
       sfx.setGamePaused(false);
       sfx.startBgm();
       sfx.setDucking(false);
-      lockLandscapeNow();
+      this.lockLandscapeNow();
       const sp = ensureStoryProgress(this.state);
       if (!sp.prologueSeen) {
         this.startIntroCutscene();
@@ -1693,8 +1703,9 @@ class JuraganKosGame {
         this.toast(`Selamat datang, ${this.state.player.name}!`);
         window.setTimeout(() => this.startHudOnboardingTour(), 450);
       }
-    };
+  }
 
+  private bindHudButtons(): void {
     const openObjectiveModal = () => {
       sfx.playClick();
       this.openStoryChaptersModal();
@@ -1770,13 +1781,15 @@ class JuraganKosGame {
         this.closeModal();
       });
     });
+  }
 
+  private bindTitleScreenButtons(): void {
     document.getElementById('btn-play')!.addEventListener('click', () => {
       sfx.playClick();
       if (this.hasExistingSave) {
-        enterGame();
+        this.enterGame();
       } else {
-        lockLandscapeNow();
+        this.lockLandscapeNow();
         this.elStartOverlay.classList.add('hidden');
         this.creator.open(
           this.state.player,
@@ -1788,7 +1801,7 @@ class JuraganKosGame {
             this.hasExistingSave = true;
             this.save();
             await this.world.setPlayerAppearance(appearance);
-            enterGame();
+            this.enterGame();
           },
           this.state.kosName,
           () => {
@@ -1824,14 +1837,14 @@ class JuraganKosGame {
     syncDifficultyChips();
 
     document.getElementById('btn-sandbox-start')!.addEventListener('click', () => {
-      lockLandscapeNow();
+      this.lockLandscapeNow();
       sfx.playCash();
       if (!this.hasExistingSave) {
         this.world.setPlayerAppearance(this.state.player);
       }
       this.unlockAllForTesting();
       this.hasExistingSave = true;
-      enterGame();
+      this.enterGame();
     });
 
     const titleHost: TitleScreenHost = {
@@ -1847,8 +1860,8 @@ class JuraganKosGame {
       openModal: (title, bodyHtml) => this.openModal(title, bodyHtml),
       closeModal: () => this.closeModal(),
       toast: (msg, tone) => this.toast(msg, tone),
-      lockLandscapeNow: () => lockLandscapeNow(),
-      enterGame: () => enterGame(),
+      lockLandscapeNow: () => this.lockLandscapeNow(),
+      enterGame: () => this.enterGame(),
       save: () => this.save(),
       syncAndSave: () => this.syncAndSave(),
       ensureRoomsAligned: () => this.ensureRoomsAligned(),
@@ -1876,7 +1889,9 @@ class JuraganKosGame {
       sfx.playClick();
       openNewGameDifficultyModal(titleHost);
     });
+  }
 
+  private bindMainHudButtons(): void {
     document.getElementById('btn-phone')!.addEventListener('click', () => {
       sfx.playClick();
       this.openPhone();
@@ -1945,7 +1960,9 @@ class JuraganKosGame {
         this.updateLaundryServeBar();
       }
     });
+  }
 
+  private bindPauseMenuButtons(): void {
     document.getElementById('btn-pause-resume')?.addEventListener('click', () => {
       sfx.playClick();
       this.closePauseMenu();
@@ -2009,7 +2026,9 @@ class JuraganKosGame {
       if (this.pakRtIntroLocked) return;
       if (e.target === this.elModalBackdrop) this.closeModal();
     });
+  }
 
+  private bindWorldClick(): void {
     // Click / Tap on 3D world: interact directly or walk to clicked ground point!
     this.renderer.domElement.addEventListener('click', (e) => {
       if (!this.started || this.modalOpen || this.pakRtIntroLocked || this.controls.wasDragging) return;
@@ -2073,7 +2092,9 @@ class JuraganKosGame {
         this.performInteraction(this.currentTarget);
       }
     });
+  }
 
+  private bindTouchButtons(): void {
     // Touch interact button
     this.elTouchInteract.addEventListener('click', () => {
       if (this.currentTarget && !this.modalOpen) {
@@ -2086,7 +2107,9 @@ class JuraganKosGame {
     this.btnCancelCarriedPlant.addEventListener('click', () => {
       this.cancelCarryingPlant();
     });
+  }
 
+  private bindKeyboardShortcuts(): void {
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
       if (!this.started || this.pakRtIntroLocked) return;
@@ -5328,3 +5351,4 @@ requestAnimationFrame(() => {
     new JuraganKosGame();
   });
 });
+
