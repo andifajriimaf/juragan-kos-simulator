@@ -1,0 +1,524 @@
+import { sfx } from '../../audio';
+import { formatRp as formatRupiah } from '../../data/data';
+import { type applyRatingDelta, ECONOMY_CONFIG } from '../../data/economyConfig';
+import { DILEMMA_CARDS } from '../../story/dilemmas';
+import { WEEKLY_EVENTS } from '../../story/events';
+import { ensureStoryProgress, getCurrentPlayerLevel } from '../../story/story';
+import type { GameState } from '../../types';
+import type { NpcDialogueUI } from './NpcDialogueUI';
+import type { QuaterniusCharOptions } from '../../world/QuaterniusCharacterLoader';
+import type { FeedbackBurstKind } from '../../world/KosWorld';
+
+export interface DailyEventsHost {
+  readonly state: GameState;
+  readonly world: {
+    spawnPlayerFeedback(kind: FeedbackBurstKind): void;
+  };
+  ensureRisk(): NonNullable<GameState['risk']>;
+  adjustReputation(delta: number): void;
+  adjustTenantSatisfaction(tenant: NonNullable<GameState['rooms'][number]['tenant']>, delta: number): void;
+  clampRating(delta: number, source?: Parameters<typeof applyRatingDelta>[2]): void;
+  logBankTx(
+    title: string,
+    amount: number,
+    category: 'sewa' | 'usaha' | 'belanja' | 'perbaikan' | 'lainnya'
+  ): void;
+  portraitForStreetNpc(name: string): QuaterniusCharOptions;
+  openRpgDialogue(cfg: Parameters<NpcDialogueUI['open']>[0]): void;
+  closeModal(): void;
+  syncAndSave(): void;
+  toast(msg: string, tone?: 'ok' | 'warn' | 'danger'): void;
+}
+
+/** Memicu event dilema, event mingguan, atau insiden kos harian (fallback ke drama harian). */
+export function maybeTriggerDilemmaOrWeeklyOrIncidentDialog(host: DailyEventsHost): void {
+  if (host.state.day < 2) return;
+  const sp = ensureStoryProgress(host.state);
+  const risk = host.ensureRisk();
+
+  if (tryWeeklyEventDialog(host, sp)) return;
+  if (tryIncidentDialog(host, sp, risk)) return;
+  if (tryDilemmaCardDialog(host, sp, risk)) return;
+  // Fallback to existing daily drama if nothing else triggered
+  maybeTriggerDailyDramaDialog(host);
+}
+
+function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensureStoryProgress>): boolean {
+  // 1) Weekly Event (every 7 days: Kerja Bakti / Mati Listrik / 17-an)
+  if (host.state.day % 7 === 0 && sp.lastWeeklyEventDay !== host.state.day) {
+    sp.lastWeeklyEventDay = host.state.day;
+    const idx = Math.floor(host.state.day / 7 - 1) % WEEKLY_EVENTS.length;
+    const ev = WEEKLY_EVENTS[Math.max(0, idx)];
+    const applyWeekly = (opt: typeof ev.optionA, isA: boolean) => {
+      const cost = host.state.testMode ? 0 : opt.cost;
+      if (cost > 0 && host.state.money < cost) {
+        sfx.playAlert();
+        host.toast(`Saldo belum cukup ${formatRupiah(cost)}!`, 'warn');
+        return true;
+      }
+      if (cost > 0) {
+        host.state.money -= cost;
+        host.logBankTx(ev.title, -cost, 'lainnya');
+      }
+      host.clampRating(opt.ratingDelta, opt.ratingDelta > 0 ? 'cleanliness' : 'routine');
+      host.adjustReputation(opt.reputationDelta);
+      host.state.rooms.forEach((r) => {
+        if (r.tenant) host.adjustTenantSatisfaction(r.tenant, opt.satisfactionAllDelta);
+      });
+      if (ev.id === 'kerja_bakti' && isA) {
+        const sp = ensureStoryProgress(host.state);
+        sp.communityEventsDone = (sp.communityEventsDone ?? 0) + 1;
+        host.state.trashSpots.forEach((s) => {
+          if (s.roomIndex === null) s.active = false;
+        });
+      }
+      sfx.playCash();
+      host.toast(opt.outcome, opt.ratingDelta < 0 ? 'warn' : 'ok');
+      host.syncAndSave();
+      host.closeModal();
+    };
+    host.openRpgDialogue({
+      speakerName: ev.speaker,
+      speakerRole: 'Event Mingguan RT 04',
+      text: ev.text,
+      metaHtml: `<b>${ev.title}</b>`,
+      portrait: host.portraitForStreetNpc(ev.speaker),
+      choices: [
+        { label: ev.optionA.label, sublabel: ev.optionA.sublabel, tone: 'success', onSelect: () => applyWeekly(ev.optionA, true) },
+        { label: ev.optionB.label, sublabel: ev.optionB.sublabel, tone: 'primary', onSelect: () => applyWeekly(ev.optionB, false) },
+      ],
+    });
+    return true;
+  }
+  return false;
+}
+
+function tryIncidentDialog(host: DailyEventsHost, sp: ReturnType<typeof ensureStoryProgress>, risk: ReturnType<DailyEventsHost['ensureRisk']>): boolean {
+  // 2) Random Unlucky Incident (gentler in Lv 1–5 so players can save for Lantai 2; preventable by CCTV, Talang Air, MCB Baru!)
+  const isEarlyChapter = getCurrentPlayerLevel(host.state) <= 5;
+  const daysSinceInc = host.state.day - (sp.lastIncidentDay ?? 0);
+  const minIncDays = isEarlyChapter ? 7 : ECONOMY_CONFIG.incidents.minDaysBetween;
+  const incChance = isEarlyChapter ? 0.25 : 0.55;
+  if ((!isEarlyChapter || host.state.day >= 5) && daysSinceInc >= minIncDays && Math.random() < incChance) {
+    sp.lastIncidentDay = host.state.day;
+    const ic = ECONOMY_CONFIG.incidents;
+    const incidentPool: { id: string; title: string; msg: string; cost: number; preventedBy?: string }[] = [
+      ...(host.state.weather === 'rain'
+        ? [
+            {
+              id: 'atap_bocor',
+              title: 'Kejadian Sial: Atap Bocor Saat Hujan!',
+              msg: 'Hujan deras bikin atap lorong bocor parah! Kalau tidak segera ditambal, rating & kepuasan penghuni anjlok.',
+              cost: ic.roofLeakCostMin + Math.round(Math.random() * (ic.roofLeakCostMax - ic.roofLeakCostMin)),
+              preventedBy: host.state.upgrades.talang_air ? 'Talang Air & Pelapis Anti Bocor' : undefined,
+            },
+          ]
+        : []),
+      {
+        id: 'pompa_air',
+        title: 'Kejadian Sial: Pompa Air Mati Mendadak!',
+        msg: 'Pompa air sumur kos mendadak macet! Anak kos gak bisa mandi pagi kalau tidak segera diservis.',
+        cost: ic.waterPumpCost,
+      },
+      ...(host.state.sideBusiness === 'laundry'
+        ? [
+            {
+              id: 'maling_jemuran',
+              title: 'Kejadian Sial: Maling Jemuran Laundry!',
+              msg: 'Ada maling menyelinap mengambil jemuran pelanggan Laundry! Kamu harus ganti rugi pakaian pelanggan.',
+              cost: ic.laundryTheftCompensation,
+              preventedBy: host.state.upgrades.cctv_gerbang ? 'CCTV Gerbang' : undefined,
+            },
+          ]
+        : []),
+      {
+        id: 'pipa_mampet',
+        title: 'Kejadian Sial: Pipa Kamar Mandi Mampet!',
+        msg: 'Saluran pembuangan air kamar mandi mampet & mulai tergenang. Harus panggil tukang sedot saluran.',
+        cost: ic.cloggedPipeCost,
+      },
+      {
+        id: 'korsleting',
+        title: 'Kejadian Sial: Korsleting Listrik Lorong!',
+        msg: 'Kabel sakelar lorong korsleting & bau hangus! Harus segera diganti biar tidak membahayakan kos.',
+        cost: ic.shortCircuitCost,
+        preventedBy: host.state.upgrades.mcb_baru ? 'Panel MCB Standar SNI' : undefined,
+      },
+    ];
+    const inc = incidentPool[Math.floor(Math.random() * incidentPool.length)];
+    if (inc.preventedBy) {
+      host.toast(`🛡️ ${inc.title} berhasil DICEGAH berkat ${inc.preventedBy}!`, 'ok');
+      host.syncAndSave();
+      return true;
+    }
+    const incCostScale = isEarlyChapter ? 0.35 : 1;
+    const officialCost = host.state.testMode ? 0 : Math.max(30_000, Math.round((inc.cost * incCostScale) / 5_000) * 5_000);
+    const cheapCost = host.state.testMode ? 0 : Math.round((officialCost * 0.5) / 5_000) * 5_000;
+    host.openRpgDialogue({
+      speakerName: 'Kejadian Darurat Kos',
+      speakerRole: 'Insiden Tak Terduga',
+      text: inc.msg,
+      metaHtml: `<b>${inc.title}</b>`,
+      portrait: host.portraitForStreetNpc('Pak RT Hendra'),
+      choices: [
+        {
+          label: `Panggil Teknisi Resmi (−${formatRupiah(officialCost)})`,
+          sublabel: 'Tuntas aman 100% · Kepuasan penghuni terjaga',
+          tone: 'success',
+          onSelect: () => {
+            host.state.money -= officialCost;
+            if (officialCost > 0) host.logBankTx(inc.title, -officialCost, 'perbaikan');
+            sfx.playCash();
+            host.toast(`${inc.title} dibereskan tuntas oleh teknisi resmi!`);
+            host.syncAndSave();
+            host.closeModal();
+          },
+        },
+        {
+          label: `Tukang Murah (−${formatRupiah(cheapCost)}, 40% risiko kambuh)`,
+          sublabel: 'Hemat 50%, tapi bisa bikin komplain tambahan',
+          tone: 'primary',
+          onSelect: () => {
+            host.state.money -= cheapCost;
+            if (cheapCost > 0) host.logBankTx(`${inc.title} (Tukang Murah)`, -cheapCost, 'perbaikan');
+            if (Math.random() < 0.4) {
+              host.clampRating(-0.08, 'routine');
+              risk.lateRepairsCount = (risk.lateRepairsCount ?? 0) + 1;
+              host.toast('Tukang murah kerjanya kurang rapi, penghuni sedikit komplain (−0,08★).', 'warn');
+            } else {
+              host.toast('Lumayan! Tukang murah berhasil beresin dengan hemat.');
+            }
+            sfx.playCash();
+            host.syncAndSave();
+            host.closeModal();
+          },
+        },
+      ],
+    });
+    return true;
+  }
+  return false;
+}
+
+function tryDilemmaCardDialog(host: DailyEventsHost, sp: ReturnType<typeof ensureStoryProgress>, risk: ReturnType<DailyEventsHost['ensureRisk']>): boolean {
+  // 3) Dilemma Card (1x per 1-2 days, always 2 clear trade-off choices!)
+  const daysSinceDil = host.state.day - (sp.lastDilemmaDay ?? 0);
+  if (daysSinceDil >= 2) {
+    const avail = DILEMMA_CARDS.filter((d) => host.state.day >= d.minDay);
+    if (avail.length > 0) {
+      sp.lastDilemmaDay = host.state.day;
+      const card = avail[host.state.day % avail.length];
+      const applyDil = (opt: typeof card.optionA | typeof card.optionB) => {
+        const md = host.state.testMode && (opt.moneyDelta ?? 0) < 0 ? 0 : (opt.moneyDelta ?? 0);
+        if (md !== 0) {
+          host.state.money += md;
+          if (md > 0) host.state.totalEarned += md;
+          host.logBankTx(card.title, md, 'lainnya');
+        }
+        if (opt.ratingDelta) host.clampRating(opt.ratingDelta, opt.ratingDelta > 0 ? 'satisfaction' : 'routine');
+        if (opt.reputationDelta) host.adjustReputation(opt.reputationDelta);
+        if (opt.satisfactionAllDelta) {
+          host.state.rooms.forEach((r) => {
+            if (r.tenant) host.adjustTenantSatisfaction(r.tenant, opt.satisfactionAllDelta!);
+          });
+        }
+        if ('rentMarkupDeltaPct' in opt && opt.rentMarkupDeltaPct) {
+          risk.rentMarkupPct = (risk.rentMarkupPct ?? 0) + opt.rentMarkupDeltaPct;
+        }
+        if ('spawnNightGuest' in opt && opt.spawnNightGuest) {
+          const occIdx = host.state.rooms.findIndex((r) => r.tenant);
+          if (occIdx >= 0) {
+            host.state.nightGuest = { active: true, roomIndex: occIdx, name: 'Tamu Berbayar Malam' };
+          }
+        }
+        sfx.playCash();
+        host.toast(opt.outcome, (opt.ratingDelta ?? 0) < 0 ? 'warn' : 'ok');
+        host.syncAndSave();
+        host.closeModal();
+      };
+      host.openRpgDialogue({
+        speakerName: card.speaker,
+        speakerRole: card.role,
+        text: card.text,
+        metaHtml: `<b>⚖️ ${card.title}</b>`,
+        portrait: host.portraitForStreetNpc(card.speaker),
+        choices: [
+          { label: card.optionA.label, sublabel: card.optionA.sublabel, tone: 'primary', onSelect: () => applyDil(card.optionA) },
+          { label: card.optionB.label, sublabel: card.optionB.sublabel, tone: 'success', onSelect: () => applyDil(card.optionB) },
+        ],
+      });
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Memicu drama harian kos (konflik penghuni, tetangga, & kejadian spesial). */
+export function maybeTriggerDailyDramaDialog(host: DailyEventsHost): void {
+  if (host.state.day < 2 || host.state.lastDramaDay === host.state.day) return;
+  host.state.lastDramaDay = host.state.day;
+  const pool = [
+    ...(!host.state.hasPetDog
+      ? [
+          {
+            title: 'Anjing Pug Lucu Nyasar di Halaman!',
+            speaker: 'Anjing Pug',
+            role: 'Drama Harian Kos',
+            text: `"Guk! Guk~!" Seekor anjing Pug gemuk duduk manis di dekat gerbang. Anak-anak kos langsung mengerubungi dan minta kamu mengadopsinya jadi peliharaan kos!`,
+            aLabel: 'Adopsi Anjing Pug Sekarang! (Rp 50.000 — Promo)',
+            aSub: 'Munculkan 3D Anjing Pug di halaman +0,20★ Rating',
+            onA: () => {
+              if (host.state.money >= 50_000) {
+                host.state.money -= 50_000;
+                host.state.hasPetDog = true;
+                host.clampRating(0.2);
+                host.logBankTx('Adopsi Anjing Pug (Drama Harian)', -50_000, 'belanja');
+                sfx.playCash();
+                host.world.spawnPlayerFeedback('heart');
+                host.toast('Yeay! Anjing Pug resmi jadi peliharaan kosanmu!');
+              } else {
+                host.toast('Saldo belum cukup Rp 50.000 — nanti bisa adopsi lewat Toko Online di HP!', 'warn');
+              }
+              host.closeModal();
+              host.syncAndSave();
+            },
+            bLabel: 'Kasih makan saja, belum adopsi dulu',
+            bSub: 'Gratis · +0,04★ Rating',
+            onB: () => {
+              host.clampRating(0.04);
+              host.closeModal();
+              host.syncAndSave();
+            },
+          },
+        ]
+      : []),
+    {
+      title: 'Mati Lampu Sebentar di RT 04!',
+      speaker: 'Pak RT Hendra',
+      role: 'Drama Harian Kos',
+      text: `"Juragan, gardu listrik RT 04 lagi perbaikan 3 jam! Anak kos yang WFH mulai panik. Mau patungan sewa genset mini biar kosanmu tetap terang & WiFi nyala?"`,
+      aLabel: 'Sewa Genset Mini! (Rp 120.000)',
+      aSub: 'Anak kos kagum · +0,20★ Rating & bonus tip Rp 80.000',
+      onA: () => {
+        if (host.state.money >= 120_000) {
+          host.state.money -= 120_000;
+          host.state.money += 80_000;
+          host.clampRating(0.2);
+          host.logBankTx('Sewa Genset Darurat (net setelah tip)', -40_000, 'lainnya');
+          sfx.playCash();
+          host.toast('Kosan tetap terang saat RT mati lampu! Rating naik +0,20★!');
+        } else {
+          host.toast('Uang kurang untuk sewa genset.', 'warn');
+        }
+        host.closeModal();
+        host.syncAndSave();
+      },
+      bLabel: 'Tunggu PLN nyala saja',
+      bSub: 'Gratis · -0,05★ Rating',
+      onB: () => {
+        host.clampRating(-0.05);
+        host.closeModal();
+        host.syncAndSave();
+      },
+    },
+    {
+      title: 'Konten Kreator Mau Review Kosanmu!',
+      speaker: 'Vlogger Raka',
+      role: 'Drama Harian Kos',
+      text: `"Halo Juragan! Saya kreator review kos-kosan viral nih. Kosanmu kelihatan estetik banget! Boleh izin syuting 10 menit sambil ngopi bareng?"`,
+      aLabel: 'Boleh banget! Suguhi kopi & gorengan (Rp 30.000)',
+      aSub: 'Video viral! +0,25★ Rating & bonus endorse +Rp 300.000',
+      onA: () => {
+        if (host.state.money >= 30_000) {
+          host.state.money -= 30_000;
+          host.state.money += 300_000;
+          host.state.totalEarned += 300_000;
+          host.clampRating(0.25);
+          host.logBankTx('Viral Review Kosan oleh Konten Kreator', 270_000, 'lainnya');
+          sfx.playCash();
+          host.world.spawnPlayerFeedback('cash');
+          host.toast('Video kosanmu FYP! Dapat +Rp 270.000 bersih & +0,25★ Rating!');
+        }
+        host.closeModal();
+        host.syncAndSave();
+      },
+      bLabel: 'Tolak halus demi privasi anak kos',
+      bSub: 'Gratis · +0,08★ Rating (anak kos merasa aman)',
+      onB: () => {
+        host.clampRating(0.08);
+        host.toast('Anak kos mengapresiasi kamu menjaga privasi mereka (+0,08★).');
+        host.closeModal();
+        host.syncAndSave();
+      },
+    },
+    {
+      title: 'Promo Tukang Bangunan Keliling!',
+      speaker: 'Mandor Slamet',
+      role: 'Drama Harian Kos',
+      text: `"Pagi Juragan! Tim saya lagi ada sisa cat & semen bagus habis proyek sebelah. Mau sekalian rapikan talang & tembok kos hari ini dengan harga miring?"`,
+      aLabel: 'Gas rapikan! (Rp 150.000)',
+      aSub: 'Kosan makin kinclong · +0,22★ Rating instan',
+      onA: () => {
+        if (host.state.money >= 150_000) {
+          host.state.money -= 150_000;
+          host.clampRating(0.22);
+          host.logBankTx('Perawatan Kilat Mandor Slamet', -150_000, 'belanja');
+          sfx.playPlace();
+          host.toast('Kosan makin rapi & terawat! +0,22★ Rating!');
+        } else {
+          host.toast('Saldo belum cukup Rp 150.000.', 'warn');
+        }
+        host.closeModal();
+        host.syncAndSave();
+      },
+      bLabel: 'Lain kali saja ya Pak',
+      bSub: 'Gratis',
+      onB: () => host.closeModal(),
+    },
+    {
+      title: 'Kerja Bakti RT Minggu Pagi!',
+      speaker: 'Pak RT Hendra',
+      role: 'Event Mingguan RT',
+      text: `"Selamat pagi Juragan! Hari ini warga RT 04 kerja bakti bersihkan selokan & gang depan. Kalau Juragan ikut turun & traktir gorengan, halaman kos juga ikut kami bereskan sekalian!"`,
+      aLabel: 'Ikut Kerja Bakti & Traktir Gorengan (Rp 35.000)',
+      aSub: 'Semua sampah halaman bersih +0,20★ Rating',
+      onA: () => {
+        const sp = ensureStoryProgress(host.state);
+        sp.communityEventsDone = (sp.communityEventsDone ?? 0) + 1;
+        if (host.state.money >= 35_000) {
+          host.state.money -= 35_000;
+          host.state.trashSpots.forEach((t) => {
+            t.active = false;
+          });
+          host.clampRating(0.2);
+          host.logBankTx('Kerja Bakti RT & Gorengan Warga', -35_000, 'lainnya');
+          sfx.playSweep();
+          host.world.spawnPlayerFeedback('sparkle');
+          host.toast('Kerja bakti sukses! Halaman kinclong & warga makin akrab (+0,20★)!');
+        } else {
+          host.toast('Saldo belum cukup Rp 35.000 — ikut bantu tenaga saja (+0,08★).');
+          host.clampRating(0.08);
+        }
+        host.closeModal();
+        host.syncAndSave();
+      },
+      bLabel: 'Sumbang air mineral saja',
+      bSub: 'Gratis · +0,08★ Rating',
+      onB: () => {
+        host.clampRating(0.08);
+        host.toast('Pak RT berterima kasih atas kiriman air mineral (+0,08★).');
+        host.closeModal();
+        host.syncAndSave();
+      },
+    },
+    ...(host.state.rooms.some((r) => r.tenant)
+      ? [
+          {
+            title: 'Kunjungan Orang Tua Anak Kos!',
+            speaker: 'Ibu Wali Penghuni',
+            role: 'Kunjungan Keluarga',
+            text: `"Permisi Juragan! Saya orang tua anak kos di sini, sekalian nengokin anak dan lihat kondisi kamarnya. Alhamdulillah kosannya kelihatan rapi dan aman banget ya!"`,
+            aLabel: 'Jamu teh hangat & antar keliling kos',
+            aSub: 'Gratis · Dapat buah tangan +Rp 75.000 & +0,18★ Rating',
+            onA: () => {
+              host.state.money += 75_000;
+              host.state.totalEarned += 75_000;
+              host.clampRating(0.18);
+              host.logBankTx('Oleh-oleh Kunjungan Orang Tua Anak Kos', 75_000, 'lainnya');
+              sfx.playCash();
+              host.world.spawnPlayerFeedback('heart');
+              host.toast('Orang tua anak kos puas banget! Dapat buah tangan +Rp 75.000 & +0,18★!');
+              host.closeModal();
+              host.syncAndSave();
+            },
+            bLabel: 'Sapa ramah sebentar saja',
+            bSub: 'Gratis · +0,08★ Rating',
+            onB: () => {
+              host.clampRating(0.08);
+              host.toast('Orang tua anak kos senang dengan keramahanmu (+0,08★).');
+              host.closeModal();
+              host.syncAndSave();
+            },
+          },
+          {
+            title: 'Anak Kos Minta Kelonggaran Bayar!',
+            speaker: 'Perwakilan Anak Kos',
+            role: 'Drama Harian Kos',
+            text: `"Maaf banget Juragan, kiriman bulan ini dari kampung agak telat 3 hari. Boleh minta kelonggaran sebentar atau saya cicil dulu sebagian hari ini?"`,
+            aLabel: 'Kasih kelonggaran, santai aja!',
+            aSub: 'Penghuni makin betah · +0,20★ Rating',
+            onA: () => {
+              host.clampRating(0.2);
+              sfx.playBell();
+              host.world.spawnPlayerFeedback('heart');
+              host.toast('Anak kos terharu dengan kebaikan Juragan! (+0,20★ Rating)');
+              host.closeModal();
+              host.syncAndSave();
+            },
+            bLabel: 'Cicil separuh dulu ya (Terima Rp 120.000)',
+            bSub: 'Masuk kas +Rp 120.000 · +0,06★ Rating',
+            onB: () => {
+              host.state.money += 120_000;
+              host.state.totalEarned += 120_000;
+              host.clampRating(0.06);
+              host.logBankTx('Cicilan Sewa Awal Anak Kos', 120_000, 'sewa');
+              sfx.playCash();
+              host.toast('Cicilan Rp 120.000 diterima dengan baik (+0,06★).');
+              host.closeModal();
+              host.syncAndSave();
+            },
+          },
+        ]
+      : []),
+    {
+      title: 'Lomba Kos Terbaik & Terbersih se-RW!',
+      speaker: 'Panitia RW 05',
+      role: 'Kompetisi RW',
+      text: `"Juragan! RW 05 lagi ngadain penilaian Kos Terbaik se-lingkungan melawan kos rival. Kalau rating kosmu minimal 3,5★ dan halaman bersih, ada hadiah pembinaan Rp 350.000!"`,
+      aLabel: 'Ikut Penilaian Lomba Sekarang!',
+      aSub: 'Rating ≥ 3,5★ & bersih → Menang +Rp 350.000 & +0,30★',
+      onA: () => {
+        const clean = !host.state.trashSpots.some((t) => t.active);
+        if (host.state.rating >= 3.5 && clean) {
+          host.state.money += 350_000;
+          host.state.totalEarned += 350_000;
+          host.clampRating(0.3);
+          host.logBankTx('Juara 1 Lomba Kos Terbaik se-RW', 350_000, 'lainnya');
+          sfx.playCash();
+          host.world.spawnPlayerFeedback('sparkle');
+          host.toast('JUARA 1! Kosanmu menang Lomba Kos Terbaik se-RW (+Rp 350.000 & +0,30★)!');
+        } else {
+          host.clampRating(0.06);
+          host.toast(
+            !clean
+              ? 'Halaman masih ada sampah! Dapat apresiasi partisipasi +0,06★ — sapu dulu lain kali ya!'
+              : 'Rating belum mencapai 3,5★ — dapat apresiasi partisipasi +0,06★!'
+          );
+        }
+        host.closeModal();
+        host.syncAndSave();
+      },
+      bLabel: 'Ikut periode berikutnya saja',
+      bSub: 'Gratis',
+      onB: () => host.closeModal(),
+    },
+  ];
+  const pick = pool[host.state.day % pool.length];
+  host.openRpgDialogue({
+    speakerName: pick.speaker,
+    speakerRole: pick.role,
+    portrait: {
+      gender: 'male',
+      outfitStyle: 'batik',
+      skinColor: 0xd9a074,
+      hairColor: 0x1c1917,
+      shirtColor: 0xea580c,
+      pantsColor: 0x1e293b,
+    },
+    text: pick.text,
+    choices: [
+      { label: pick.aLabel, sublabel: pick.aSub, tone: 'success', onSelect: pick.onA },
+      { label: pick.bLabel, sublabel: pick.bSub, tone: 'primary', onSelect: pick.onB },
+    ],
+  });
+}

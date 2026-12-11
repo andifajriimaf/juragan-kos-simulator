@@ -66,3 +66,10 @@ test('sudut matahari naik dari pagi ke siang lalu turun lagi', () => {
   assert.ok(evening > noon);
   assert.ok(Math.abs(noon - Math.PI / 2) < 1e-9);
 });
+
+test('warna ambient hangat di pagi & sore golden hour, sejuk di malam hari', () => {
+  assert.equal(computeLighting(7).ambientColorHex, 0xfff3e2);
+  assert.equal(computeLighting(17).ambientColorHex, 0xffdfc2);
+  assert.equal(computeLighting(23).ambientColorHex, 0x3b5998);
+  assert.ok(computeLighting(17.2).cozyGlow > 0);
+});

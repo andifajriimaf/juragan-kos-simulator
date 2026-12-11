@@ -3,7 +3,7 @@
 // Dipindah dari `JuraganPhoneUI.renderShop` supaya tiap aplikasi HP punya modul
 // sendiri (SRP). Isi & perilakunya tidak diubah, hanya pindah file.
 
-import type { FurnitureType, GameState, GlobalUpgradeType, StaffId } from '../../types.ts';
+import type { FurnitureType, GameState, GlobalUpgradeType, RoomState, StaffId, WallPaintId } from '../../types.ts';
 import {
   EXTERIOR_PAINT_CATALOG,
   formatRp,
@@ -179,12 +179,77 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
       `;
   };
 
+  const ctx: ShopSectionCtx = { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds };
   let bodyHtml = '';
   if (view.shopCategory === 'furnitur') {
     bodyHtml = renderCatalogCards(furnIds);
   } else if (view.shopCategory === 'kamar_mandi') {
     bodyHtml = renderCatalogCards(bathIds);
   } else if (view.shopCategory === 'dekor_cat') {
+    bodyHtml = renderShopDecorCatSection(ctx);
+  } else if (view.shopCategory === 'renovasi') {
+    bodyHtml = renderShopRenovasiSection(ctx);
+  } else if (view.shopCategory === 'peliharaan') {
+    bodyHtml = renderShopPetSection(ctx);
+  } else if (view.shopCategory === 'staf') {
+    bodyHtml = renderShopStaffSection(ctx);
+
+  }
+
+  const shopGuideHtml = view.showShopGuide
+    ? `
+        <div class="phone-guide-card shop-guide-card">
+          <h4>Panduan Toko Online</h4>
+          <ul class="phone-guide-list">
+            <li><b>1. Pilih Kamar:</b> Ketuk <b>K.101 / K.102 / K.103</b> di atas (kamar kosong butuh Kasur dulu biar bisa dihuni).</li>
+            <li><b>2. Beli &amp; Langsung Pasang:</b> Ketuk tombol harga — barang otomatis terpasang di kamar terpilih!</li>
+            <li><b>3. Tab Renovasi, Peliharaan, &amp; Staf:</b> Upgrade bangunan &amp; tema di Renovasi, adopsi hewan di Peliharaan, dan rekrut/atur gaji staf di tab Staf.</li>
+          </ul>
+          <button type="button" class="phone-guide-btn" id="btn-dismiss-shop-guide">Tutup Panduan</button>
+        </div>
+      `
+    : '';
+
+  return `
+      <div class="phone-app-header shop-header">
+        <button id="phone-go-home" class="phone-back-btn">←</button>
+        <div style="flex:1; min-width:0;">
+          <div class="wa-chat-name">Toko Online</div>
+        </div>
+        <div class="shop-bal-pill">${formatRp(st.money)}</div>
+        <button id="btn-toggle-shop-guide" class="phone-back-btn shop-help-btn" title="Panduan Toko">?</button>
+      </div>
+      <div class="phone-shop-tabs">${tabsHtml}</div>
+      ${
+        view.shopCategory !== 'renovasi' && view.shopCategory !== 'peliharaan' && view.shopCategory !== 'staf'
+          ? `
+            <div class="phone-room-bar">
+              <span class="phone-room-bar-lbl">Kamar:</span>
+              <div class="phone-room-pills">${roomPills}</div>
+            </div>
+          `
+          : ''
+      }
+      <div class="phone-scroll-body phone-shop-body">
+        ${shopGuideHtml}
+        ${bodyHtml}
+      </div>
+    `;
+}
+
+interface ShopSectionCtx {
+  st: GameState;
+  view: ShopTabView;
+  activeRoom: RoomState;
+  requestedPaint: WallPaintId | null | undefined;
+  requestedAc: boolean;
+  requestedWifiRoom: RoomState | undefined;
+  renderCatalogCards: (ids: FurnitureType[]) => string;
+  decorIds: FurnitureType[];
+}
+
+function renderShopDecorCatSection(ctx: ShopSectionCtx): string {
+  const { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds } = ctx;
     const paintHtml = WALL_PAINT_CATALOG.map((p) => {
       const isCurrent = activeRoom.wallPaint === p.id;
       const isReqPaint = p.id === requestedPaint;
@@ -200,13 +265,16 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
           </button>
         `;
     }).join('');
-    bodyHtml = `
+    return `
         <div class="phone-sub-heading" style="margin-top:2px;">Cat Dinding K.${activeRoom.id}</div>
         <div class="phone-paint-grid">${paintHtml}</div>
         <div class="phone-sub-heading" style="margin-top:10px;">Dekorasi K.${activeRoom.id}</div>
         ${renderCatalogCards(decorIds)}
       `;
-  } else if (view.shopCategory === 'renovasi') {
+}
+
+function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
+  const { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds } = ctx;
     const curBiz = SIDE_BUSINESS_CATALOG.find((b) => b.id === st.sideBusiness);
     const bizCard = st.upgrades.lahan_baru
       ? `
@@ -357,13 +425,16 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
           </div>
         `
       : '';
-    bodyHtml = `${bizCard}${filterBar}${extPaintHtml}<div class="phone-shop-grid">${upgCards}${specialCards}</div>`;
-  } else if (view.shopCategory === 'peliharaan') {
+    return `${bizCard}${filterBar}${extPaintHtml}<div class="phone-shop-grid">${upgCards}${specialCards}</div>`;
+}
+
+function renderShopPetSection(ctx: ShopSectionCtx): string {
+  const { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds } = ctx;
     const catOwned = Boolean(st.hasPetCat);
     const canBuyCat = !catOwned && st.money >= 150_000;
     const dogOwned = Boolean(st.hasPetDog);
     const canBuyDog = !dogOwned && st.money >= 150_000;
-    bodyHtml = `
+    return `
         <div class="phone-shop-grid">
           <div class="phone-shop-card ${catOwned ? 'installed' : ''}">
             <span class="phone-renov-tag tag-pet">Peliharaan</span>
@@ -383,13 +454,16 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
           </div>
         </div>
       `;
-  } else if (view.shopCategory === 'staf') {
+}
+
+function renderShopStaffSection(ctx: ShopSectionCtx): string {
+  const { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds } = ctx;
     const staffOwned = Boolean(st.staffHired);
     const canBuyStaff = !staffOwned && st.money >= 2_500_000;
     const laundryStaffOwned = Boolean(st.laundryStaffHired);
     const hasLaundry = st.sideBusiness === 'laundry';
     const canBuyLaundryStaff = !laundryStaffOwned && hasLaundry && st.money >= 1_500_000;
-    bodyHtml = `
+    return `
         <div class="phone-shop-staff-grid">
           <div class="phone-shop-card ${staffOwned ? 'installed' : ''}">
             <span class="phone-renov-tag tag-staf">Staf Kos</span>
@@ -417,45 +491,5 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
           </div>
         </div>
       `;
-  }
-
-  const shopGuideHtml = view.showShopGuide
-    ? `
-        <div class="phone-guide-card shop-guide-card">
-          <h4>Panduan Toko Online</h4>
-          <ul class="phone-guide-list">
-            <li><b>1. Pilih Kamar:</b> Ketuk <b>K.101 / K.102 / K.103</b> di atas (kamar kosong butuh Kasur dulu biar bisa dihuni).</li>
-            <li><b>2. Beli &amp; Langsung Pasang:</b> Ketuk tombol harga — barang otomatis terpasang di kamar terpilih!</li>
-            <li><b>3. Tab Renovasi, Peliharaan, &amp; Staf:</b> Upgrade bangunan &amp; tema di Renovasi, adopsi hewan di Peliharaan, dan rekrut/atur gaji staf di tab Staf.</li>
-          </ul>
-          <button type="button" class="phone-guide-btn" id="btn-dismiss-shop-guide">Tutup Panduan</button>
-        </div>
-      `
-    : '';
-
-  return `
-      <div class="phone-app-header shop-header">
-        <button id="phone-go-home" class="phone-back-btn">←</button>
-        <div style="flex:1; min-width:0;">
-          <div class="wa-chat-name">Toko Online</div>
-        </div>
-        <div class="shop-bal-pill">${formatRp(st.money)}</div>
-        <button id="btn-toggle-shop-guide" class="phone-back-btn shop-help-btn" title="Panduan Toko">?</button>
-      </div>
-      <div class="phone-shop-tabs">${tabsHtml}</div>
-      ${
-        view.shopCategory !== 'renovasi' && view.shopCategory !== 'peliharaan' && view.shopCategory !== 'staf'
-          ? `
-            <div class="phone-room-bar">
-              <span class="phone-room-bar-lbl">Kamar:</span>
-              <div class="phone-room-pills">${roomPills}</div>
-            </div>
-          `
-          : ''
-      }
-      <div class="phone-scroll-body phone-shop-body">
-        ${shopGuideHtml}
-        ${bodyHtml}
-      </div>
-    `;
 }
+

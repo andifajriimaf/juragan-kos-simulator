@@ -14,6 +14,13 @@ html, body {
   background: #1b1613;
   color: #1c1917;
   touch-action: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+button, input, select, textarea {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 #game-container {
@@ -352,26 +359,6 @@ html, body {
   border-radius: 6px;
 }
 
-/* Desktop Hints */
-#desktop-hints {
-  position: fixed;
-  bottom: 14px;
-  left: 14px;
-  background: rgba(24, 18, 15, 0.68);
-  color: #e7e5e4;
-  padding: 6px 12px;
-  border-radius: 10px;
-  display: flex;
-  gap: 12px;
-  font-size: 11.5px;
-  z-index: 15;
-  pointer-events: none;
-}
-
-#desktop-hints b {
-  color: #fbbf24;
-}
-
 /* Toast Notifications */
 #toast-container {
   position: fixed;
@@ -435,8 +422,8 @@ html, body {
 }
 
 #joystick-base {
-  width: 96px;
-  height: 96px;
+  width: 124px;
+  height: 124px;
   border-radius: 50%;
   background: rgba(255, 251, 240, 0.22);
   border: 2px solid rgba(255, 251, 240, 0.52);
@@ -455,8 +442,8 @@ html, body {
 }
 
 #joystick-knob {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: rgba(245, 158, 11, 0.92);
   border: 2px solid #fff;
@@ -473,6 +460,41 @@ html, body {
   bottom: 64px;
   left: 40%;
   pointer-events: none;
+}
+
+#touch-sprint-btn {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  background: rgba(28, 25, 23, 0.72);
+  color: #fef3c7;
+  border: 1.5px solid rgba(254, 243, 199, 0.45);
+  border-radius: 999px;
+  padding: 8px 13px;
+  font-weight: 800;
+  font-size: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+  pointer-events: auto;
+  z-index: 30;
+  touch-action: manipulation;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+#touch-sprint-btn.active {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #fff;
+  border-color: #fffbeb;
+  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.45);
+}
+
+#touch-sprint-btn:active {
+  transform: scale(0.94);
+}
+
+.phone-app-glyph.app-rooms,
+.phone-app-feature.app-rooms {
+  background: linear-gradient(135deg, #14b8a6, #0f766e);
+  color: #fff;
 }
 
 #touch-interact-btn {
@@ -505,8 +527,8 @@ html, body {
 /* Mobile Landscape: keep joystick, tap button, & phone icon cleanly separated */
 @media (max-height: 520px) and (pointer: coarse) {
   #joystick-base {
-    width: 82px;
-    height: 82px;
+    width: 114px;
+    height: 114px;
   }
   #touch-interact-btn {
     bottom: calc(max(10px, env(safe-area-inset-bottom)) + 52px);
@@ -530,12 +552,12 @@ html, body {
     padding: 5px 10px;
   }
   #joystick-base {
-    width: 78px;
-    height: 78px;
+    width: 108px;
+    height: 108px;
   }
   #joystick-knob {
-    width: 34px;
-    height: 34px;
+    width: 40px;
+    height: 40px;
   }
   #touch-interact-btn {
     left: 50%;
@@ -554,9 +576,9 @@ html, body {
   inset: 0;
   background: linear-gradient(
     90deg,
-    rgba(15, 23, 42, 0.88) 0%,
-    rgba(15, 23, 42, 0.66) 34%,
-    rgba(15, 23, 42, 0.18) 58%,
+    rgba(30, 17, 8, 0.86) 0%,
+    rgba(30, 17, 8, 0.62) 34%,
+    rgba(124, 45, 18, 0.16) 58%,
     rgba(15, 23, 42, 0) 78%
   );
   display: flex;
@@ -672,24 +694,37 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 9px;
+  gap: 10px;
   margin-bottom: 1vh;
+  padding: 16px;
+  border-radius: 20px;
+  background: linear-gradient(165deg, rgba(34, 20, 10, 0.72), rgba(18, 11, 6, 0.62));
+  backdrop-filter: blur(10px) saturate(1.15);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  border: 1px solid rgba(255, 205, 150, 0.3);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 235, 200, 0.14);
 }
 
 .title-save-pill {
-  align-self: flex-start;
+  align-self: stretch;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 6px 13px;
+  max-width: 100%;
+  padding: 7px 13px;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.76);
   backdrop-filter: blur(8px);
   border: 1px solid rgba(251, 191, 36, 0.48);
   color: #fef3c7;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
 }
 
@@ -734,7 +769,7 @@ html, body {
 
 .title-sub-btns {
   display: flex;
-  gap: 9px;
+  gap: 8px;
   width: 100%;
 }
 
@@ -788,13 +823,13 @@ html, body {
   flex: 1;
   min-width: 0;
   display: inline-flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding: 9px 8px;
+  gap: 5px;
+  padding: 10px 4px;
   border-radius: 13px;
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 800;
   line-height: 1.15;
   white-space: nowrap;
@@ -803,13 +838,17 @@ html, body {
 }
 
 .title-sub-ico {
-  font-size: 15px;
+  font-size: 13px;
   line-height: 1;
+  flex-shrink: 0;
 }
 
 .title-sub-lbl {
-  font-size: 12px;
+  font-size: 11.5px;
   letter-spacing: 0.1px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .title-btn-test {
@@ -858,8 +897,7 @@ html, body {
 body.on-title-screen #hud-topbar,
 body.on-title-screen #hud-objective,
 body.on-title-screen #btn-phone,
-body.on-title-screen #hud-dock,
-body.on-title-screen #desktop-hints {
+body.on-title-screen #hud-dock {
   opacity: 0;
   pointer-events: none;
 }
@@ -916,9 +954,9 @@ body.on-title-screen #desktop-hints {
   body:not(.auto-landscape-rotated) #start-overlay {
     background: linear-gradient(
       180deg,
-      rgba(15, 23, 42, 0.72) 0%,
-      rgba(15, 23, 42, 0.14) 42%,
-      rgba(15, 23, 42, 0.84) 100%
+      rgba(30, 17, 8, 0.74) 0%,
+      rgba(124, 45, 18, 0.14) 42%,
+      rgba(24, 13, 6, 0.86) 100%
     );
     padding: max(22px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
   }
@@ -1434,9 +1472,6 @@ body.auto-landscape-rotated .title-btn-reset {
 
 /* Compact Mobile Landscape Tweaks (iPhone / Android Landscape) */
 @media (max-height: 500px) and (orientation: landscape) {
-  #desktop-hints {
-    display: none;
-  }
   .clock-block, .stat-block, .money-block {
     padding: 4px 10px;
     border-radius: 10px;
@@ -2099,11 +2134,7 @@ body.auto-landscape-rotated .title-btn-reset {
   }
 }
 
-@media (max-width: 768px) {
-  #desktop-hints {
-    display: none;
-  }
-}
+
 
 /* Smooth Body/Height Range Sliders in Character Creator */
 .cc-range-head {
@@ -2479,19 +2510,20 @@ body.auto-landscape-rotated .title-btn-reset {
     font-size: 10px;
   }
   #modal-box {
-    width: min(520px, calc(100% - 20px));
+    width: min(460px, calc(100% - 24px));
     max-height: calc(100% - 16px);
-    padding: 12px;
-    font-size: 12.5px;
+    padding: 0;
+    border-radius: 14px;
+    font-size: 12px;
   }
   #modal-box h2,
   #modal-title {
-    font-size: 15px;
-    margin-bottom: 6px;
+    font-size: 13.5px;
+    margin-bottom: 0;
   }
   #modal-box .dialog-bubble {
-    padding: 8px 10px;
-    font-size: 12px;
+    padding: 7px 9px;
+    font-size: 11.5px;
     line-height: 1.35;
   }
 }
@@ -2624,33 +2656,63 @@ body.auto-landscape-rotated .title-btn-reset {
 }
 @media (max-height: 540px) {
   .creator-picker-card {
-    max-height: calc(100dvh - 14px);
+    width: min(620px, 92vw);
+    max-height: calc(100dvh - 12px);
+  }
+  .creator-picker-card .creator-header {
+    padding: 6px 14px;
+  }
+  .creator-picker-card .creator-header h2 {
+    font-size: 14px;
   }
   .picker-body {
-    padding: 8px 14px 4px;
+    padding: 6px 12px 4px;
   }
   .picker-sub {
-    margin-bottom: 6px;
-    font-size: 12px;
+    margin-bottom: 4px;
+    font-size: 11.5px;
+  }
+  .picker-grid {
+    gap: 10px;
   }
   .picker-img-wrap {
     aspect-ratio: auto;
-    height: clamp(120px, 34dvh, 165px);
-    max-height: 165px;
-    margin-bottom: 6px;
+    height: clamp(90px, 27dvh, 128px);
+    max-height: 128px;
+    margin-bottom: 4px;
+    border-radius: 10px;
   }
   .picker-card {
-    padding: 8px;
+    padding: 6px 8px;
+    border-radius: 12px;
   }
   .picker-card-title {
-    font-size: 14px;
+    font-size: 13px;
+    margin-bottom: 1px;
   }
   .picker-card-desc {
-    font-size: 11px;
+    font-size: 10px;
+    line-height: 1.25;
   }
   .picker-name-row {
-    margin-top: 8px;
-    padding: 6px 10px;
+    margin-top: 6px;
+    padding: 5px 10px;
+    gap: 8px;
+    border-radius: 9px;
+  }
+  .picker-name-row label {
+    font-size: 11.5px;
+  }
+  .picker-name-row input {
+    padding: 5px 9px;
+    font-size: 12.5px;
+  }
+  .creator-picker-card .creator-footer {
+    padding: 6px 12px;
+  }
+  .creator-picker-card .creator-footer button {
+    padding: 7px 12px;
+    font-size: 12.5px;
   }
 }
 
@@ -4275,40 +4337,178 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
   box-shadow: 0 2px 6px rgba(234, 88, 12, 0.3);
 }
 
+/* New Game difficulty picker cards */
+.newgame-diff-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.newgame-diff-btn {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 2px solid #e5d4be;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.newgame-diff-btn.active {
+  border-color: #ea580c;
+  background: #fff7ed;
+}
+.newgame-diff-title {
+  font-weight: 800;
+  font-size: 13.5px;
+  color: #3b281c;
+}
+.newgame-diff-desc {
+  font-size: 11.5px;
+  color: #6b523e;
+  line-height: 1.35;
+}
+.newgame-diff-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
 /* Mobile landscape safeguard for ALL modals, RPG dialogue, Character Picker, & Pause menu */
 @media (max-height: 520px) {
   #modal-backdrop,
   #creator-overlay,
   #pause-overlay {
-    padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)) !important;
+    padding: 6px max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left)) !important;
     align-items: center !important;
   }
   #modal-backdrop > div,
   .modal-card,
   .creator-card,
   .pause-card {
-    max-height: calc(100% - 16px) !important;
+    max-height: calc(100% - 12px) !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch;
   }
+  #modal-box {
+    width: min(450px, calc(100% - 24px)) !important;
+    padding: 0 !important;
+    border-radius: 14px !important;
+  }
   #modal-body {
-    max-height: calc(100% - 82px) !important;
+    max-height: calc(100% - 44px) !important;
+    padding: 8px 10px !important;
+    gap: 6px !important;
+    font-size: 11.5px !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch;
   }
   .modal-header {
-    padding: 8px 14px !important;
+    padding: 6px 12px !important;
+  }
+  .modal-header h2 {
+    font-size: 13.5px !important;
+    margin: 0 !important;
+  }
+  .modal-close-btn {
+    width: 24px !important;
+    height: 24px !important;
+    font-size: 12px !important;
+    border-radius: 6px !important;
+  }
+  #modal-body .setting-card {
+    padding: 8px 10px !important;
+    gap: 5px !important;
+    border-radius: 10px !important;
+  }
+  #modal-body .setting-card-head {
+    font-size: 10px !important;
+  }
+  #modal-body .setting-hint {
+    font-size: 10px !important;
+    line-height: 1.3 !important;
+    margin: 2px 0 0 !important;
+  }
+  #modal-body .card-row {
+    padding: 7px 9px !important;
+    gap: 7px !important;
+    border-radius: 10px !important;
+  }
+  #modal-body .card-info h3 {
+    font-size: 12px !important;
+  }
+  #modal-body .card-info p {
+    font-size: 10.5px !important;
+    line-height: 1.3 !important;
+  }
+  #modal-body .dialog-bubble {
+    padding: 7px 9px !important;
+    font-size: 11.5px !important;
+    line-height: 1.35 !important;
+    border-radius: 10px !important;
+  }
+  #modal-body .btn-primary,
+  #modal-body .btn-secondary,
+  #modal-body .btn-success,
+  #modal-body .btn-danger {
+    padding: 6px 10px !important;
+    font-size: 11.5px !important;
+    border-radius: 8px !important;
+  }
+  .newgame-diff-list {
+    gap: 5px !important;
+  }
+  .newgame-diff-btn {
+    padding: 6px 9px !important;
+    border-radius: 8px !important;
+    gap: 1px !important;
+  }
+  .newgame-diff-title {
+    font-size: 11.5px !important;
+  }
+  .newgame-diff-desc {
+    font-size: 10px !important;
+    line-height: 1.25 !important;
+  }
+  .newgame-diff-actions {
+    margin-top: 2px !important;
+    gap: 6px !important;
   }
   .rpg-dialogue-overlay,
   #npc-dialogue-overlay {
-    padding: 6px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)) !important;
+    padding: 4px max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left)) !important;
+  }
+  .rpg-dialogue-stage {
+    width: min(540px, calc(100% - 16px)) !important;
+    max-width: calc(100% - 16px) !important;
+  }
+  .rpg-portrait-wrap,
+  #rpg-portrait-canvas,
+  #rpg-portrait-img {
+    flex: 0 0 62px !important;
+    width: 62px !important;
+    height: 74px !important;
   }
   .rpg-dialogue-box,
   .npc-dialogue-box {
-    max-height: calc(100dvh - 16px) !important;
+    max-height: calc(100dvh - 14px) !important;
     overflow-y: auto !important;
-    padding: 7px 28px 7px 11px !important;
+    padding: 6px 26px 6px 10px !important;
     -webkit-overflow-scrolling: touch;
+  }
+  .rpg-dialogue-text {
+    font-size: 11.5px !important;
+    line-height: 1.32 !important;
+    margin-bottom: 4px !important;
+  }
+  .rpg-choice-btn {
+    padding: 4px 8px !important;
+  }
+  .rpg-choice-label {
+    font-size: 11px !important;
+  }
+  .rpg-choice-sub {
+    font-size: 9.5px !important;
   }
 }
 
@@ -4465,7 +4665,6 @@ body.photo-mode #hud-objective,
 body.photo-mode #hud-dock,
 body.photo-mode #touch-controls,
 body.photo-mode #interact-prompt,
-body.photo-mode #desktop-hints,
 body.photo-mode #toast-container {
   display: none !important;
 }
@@ -4530,9 +4729,27 @@ body.auto-landscape-rotated .phone-screen-frame {
   border-radius: 19px !important;
 }
 body.auto-landscape-rotated .rpg-dialogue-stage {
-  width: min(620px, calc(100% - 16px)) !important;
+  width: min(540px, calc(100% - 16px)) !important;
   max-width: calc(100% - 16px) !important;
   max-height: 76% !important;
+}
+body.auto-landscape-rotated #modal-box {
+  width: min(450px, calc(100% - 24px)) !important;
+  padding: 0 !important;
+  border-radius: 14px !important;
+}
+body.auto-landscape-rotated .modal-header {
+  padding: 6px 12px !important;
+}
+body.auto-landscape-rotated .modal-header h2 {
+  font-size: 13.5px !important;
+  margin: 0 !important;
+}
+body.auto-landscape-rotated .modal-close-btn {
+  width: 24px !important;
+  height: 24px !important;
+  font-size: 12px !important;
+  border-radius: 6px !important;
 }
 body.auto-landscape-rotated #modal-box,
 body.auto-landscape-rotated .rpg-dialogue-box,
@@ -4540,16 +4757,47 @@ body.auto-landscape-rotated .creator-card,
 body.auto-landscape-rotated .modal-card,
 body.auto-landscape-rotated .pause-card,
 body.auto-landscape-rotated #modal-backdrop > div {
-  max-height: calc(100% - 14px) !important;
+  max-height: calc(100% - 12px) !important;
   overflow-y: auto !important;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
 }
 
 body.auto-landscape-rotated #modal-body {
-  max-height: calc(100% - 64px) !important;
+  max-height: calc(100% - 44px) !important;
+  padding: 8px 10px !important;
+  gap: 6px !important;
+  font-size: 11.5px !important;
   overflow-y: auto !important;
   -webkit-overflow-scrolling: touch;
+}
+body.auto-landscape-rotated #modal-body .setting-card {
+  padding: 8px 10px !important;
+  gap: 5px !important;
+}
+body.auto-landscape-rotated #modal-body .card-row,
+body.auto-landscape-rotated #modal-body .dialog-bubble {
+  padding: 7px 9px !important;
+  font-size: 11.5px !important;
+}
+body.auto-landscape-rotated #modal-body .btn-primary,
+body.auto-landscape-rotated #modal-body .btn-secondary,
+body.auto-landscape-rotated #modal-body .btn-success,
+body.auto-landscape-rotated #modal-body .btn-danger {
+  padding: 6px 10px !important;
+  font-size: 11.5px !important;
+}
+body.auto-landscape-rotated .newgame-diff-list {
+  gap: 5px !important;
+}
+body.auto-landscape-rotated .newgame-diff-btn {
+  padding: 6px 9px !important;
+}
+body.auto-landscape-rotated .newgame-diff-title {
+  font-size: 11.5px !important;
+}
+body.auto-landscape-rotated .newgame-diff-desc {
+  font-size: 10px !important;
 }
 
 /* Prevent accidental double-tap & pinch zoom on HUD & overlay controls */
@@ -4565,9 +4813,6 @@ body.auto-landscape-rotated #modal-body {
 }
 
 /* Compact HUD inside rotated portrait phones (where @media max-height:500px doesn't trigger) */
-body.auto-landscape-rotated #desktop-hints {
-  display: none;
-}
 body.auto-landscape-rotated .clock-block,
 body.auto-landscape-rotated .stat-block,
 body.auto-landscape-rotated .money-block {

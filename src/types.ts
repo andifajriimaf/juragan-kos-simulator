@@ -171,6 +171,8 @@ export interface TenantData {
   lastBuDewiDay?: number; // Hari terakhir anak kos ini nitip Warung Bu Dewi (maks 1x/hari per penghuni)
   matchScore: number; // number of wishes matched on move-in
   activity?: TenantActivity;
+  movedInDay?: number;
+  movedInHour?: number;
   complaint?: TenantComplaint | null;
   // Sistem Cerita Anak Kos, Sifat, Kepuasan, Deposit & Penagihan
   trait?: TenantTrait;

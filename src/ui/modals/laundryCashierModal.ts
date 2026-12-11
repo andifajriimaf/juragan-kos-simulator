@@ -44,105 +44,126 @@ export function openLaundryCashierModal(
   const cust = laundry.customers[slotIdx];
   const held = laundry.held;
   if (!cust || !held || !held.clean || held.customerId !== cust.id) return;
+  new LaundryCashierSession(host, slotIdx, returnToLaundryPanel, st, laundry, cust, held).renderCashier();
+}
 
-  const pricePerItem = laundryPricePerItem(Boolean(st.upgrades.laundry_mewah));
-  const basePay = cust.clothesCount * pricePerItem;
-  const softenerTip = held.fragrant ? 2_000 : 0;
-  const totalDue = basePay + softenerTip;
-  const method: 'cash' | 'qris' = cust.paymentMethod ?? (Math.random() < 0.42 ? 'qris' : 'cash');
-  const cashGiven = Math.max(
-    totalDue,
-    cust.cashGiven ?? Math.ceil(totalDue / 10_000) * 10_000 + (totalDue % 10_000 === 0 ? 10_000 : 0)
+class LaundryCashierSession {
+  private givenChange = 0;
+  private qrisVerified = false;
+  private readonly pricePerItem: number;
+  private readonly basePay: number;
+  private readonly softenerTip: number;
+  private readonly totalDue: number;
+  private readonly method: 'cash' | 'qris';
+  private readonly cashGiven: number;
+  private readonly exactChange: number;
+
+  constructor(
+    private readonly host: LaundryCashierModalHost,
+    private readonly slotIdx: number,
+    private readonly returnToLaundryPanel: boolean,
+    private readonly st: GameState,
+    private readonly laundry: NonNullable<GameState['laundry']>,
+    private readonly cust: NonNullable<GameState['laundry']>['customers'][number],
+    private readonly held: NonNullable<NonNullable<GameState['laundry']>['held']>
+  ) {
+
+  this.pricePerItem = laundryPricePerItem(Boolean(this.st.upgrades.laundry_mewah));
+  this.basePay = this.cust.clothesCount * this.pricePerItem;
+  this.softenerTip = this.held.fragrant ? 2_000 : 0;
+  this.totalDue = this.basePay + this.softenerTip;
+  this.method = this.cust.paymentMethod ?? (Math.random() < 0.42 ? 'qris' : 'cash');
+  this.cashGiven = Math.max(
+    this.totalDue,
+    this.cust.cashGiven ?? Math.ceil(this.totalDue / 10_000) * 10_000 + (this.totalDue % 10_000 === 0 ? 10_000 : 0)
   );
-  const exactChange = Math.max(0, cashGiven - totalDue);
+  this.exactChange = Math.max(0, this.cashGiven - this.totalDue);
+  }
 
-  let givenChange = 0;
-  let qrisVerified = false;
-
-  const completeCheckout = () => {
-    const risk = host.ensureRisk();
-    if (!st.testMode) {
-      risk.laundrySupplies = consumeLaundrySupplies(risk.laundrySupplies ?? 0, cust.clothesCount);
+  private completeCheckout(): void {
+    const risk = this.host.ensureRisk();
+    if (!this.st.testMode) {
+      risk.laundrySupplies = consumeLaundrySupplies(risk.laundrySupplies ?? 0, this.cust.clothesCount);
     }
-    st.money += totalDue;
-    st.totalEarned += totalDue;
-    laundry.todayCustomersServed += 1;
-    laundry.todayClothesWashed += cust.clothesCount;
-    laundry.todayRevenue += totalDue;
-    laundry.totalRevenue += totalDue;
-    laundry.held = null;
-    laundry.customers.splice(slotIdx, 1);
-    const sp = ensureStoryProgress(st);
+    this.st.money += this.totalDue;
+    this.st.totalEarned += this.totalDue;
+    this.laundry.todayCustomersServed += 1;
+    this.laundry.todayClothesWashed += this.cust.clothesCount;
+    this.laundry.todayRevenue += this.totalDue;
+    this.laundry.totalRevenue += this.totalDue;
+    this.laundry.held = null;
+    this.laundry.customers.splice(this.slotIdx, 1);
+    const sp = ensureStoryProgress(this.st);
     sp.laundryServedCount = (sp.laundryServedCount ?? 0) + 1;
-    host.logBankTx(
-      `Laundry ${method === 'qris' ? 'QRIS' : 'Tunai'}: ${cust.name} (${cust.clothesCount} ptg${held.fragrant ? ' +Wangi' : ''})`,
-      totalDue,
+    this.host.logBankTx(
+      `Laundry ${this.method === 'qris' ? 'QRIS' : 'Tunai'}: ${this.cust.name} (${this.cust.clothesCount} ptg${this.held.fragrant ? ' +Wangi' : ''})`,
+      this.totalDue,
       'usaha'
     );
-    host.clampRating(held.fragrant ? 0.045 : 0.03, 'routine');
+    this.host.clampRating(this.held.fragrant ? 0.045 : 0.03, 'routine');
     sfx.playCash();
-    host.playPlayerGesture('wave', 0.9);
-    host.spawnPlayerFeedback('cash');
-    host.toast(
-      method === 'qris'
-        ? `Pembayaran QRIS ${cust.name} berhasil! +${formatRupiah(totalDue)} masuk saldo.`
-        : `Kembalian pas diserahkan ke ${cust.name}! Terima +${formatRupiah(totalDue)}${held.fragrant ? ' (termasuk tip wangi!)' : ''}.`
+    this.host.playPlayerGesture('wave', 0.9);
+    this.host.spawnPlayerFeedback('cash');
+    this.host.toast(
+      this.method === 'qris'
+        ? `Pembayaran QRIS ${this.cust.name} berhasil! +${formatRupiah(this.totalDue)} masuk saldo.`
+        : `Kembalian pas diserahkan ke ${this.cust.name}! Terima +${formatRupiah(this.totalDue)}${this.held.fragrant ? ' (termasuk tip wangi!)' : ''}.`
     );
-    host.syncAndSave();
-    if (returnToLaundryPanel) {
-      host.openLaundryPanelModal();
+    this.host.syncAndSave();
+    if (this.returnToLaundryPanel) {
+      this.host.openLaundryPanelModal();
     } else {
-      host.closeModal();
+      this.host.closeModal();
     }
-  };
+  }
 
-  const renderCashier = () => {
+  renderCashier(): void {
     const receiptHtml = `
         <div class="dialog-bubble" style="background:#f8fafc; border-color:#cbd5e1; margin-bottom:10px;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>🧾 Struk Laundry — ${cust.name}</strong>
-            <span class="pill-tag ${method === 'qris' ? 'ok' : ''}">${method === 'qris' ? '📱 QRIS' : '💵 TUNAI'}</span>
+            <strong>🧾 Struk Laundry — ${this.cust.name}</strong>
+            <span class="pill-tag ${this.method === 'qris' ? 'ok' : ''}">${this.method === 'qris' ? '📱 QRIS' : '💵 TUNAI'}</span>
           </div>
           <div style="font-size:13px; color:#334155; margin-top:6px; line-height:1.55;">
-            Cuci &amp; Keringkan (${cust.clothesCount} pakaian × ${formatRupiah(pricePerItem)}): <b>${formatRupiah(basePay)}</b><br/>
-            ${held.fragrant ? `🌸 Bonus Pewangi Ekstra: <b style="color:#16a34a;">+${formatRupiah(softenerTip)}</b><br/>` : ''}
-            <span style="font-size:14.5px;">Total Tagihan: <b style="color:#0f172a;">${formatRupiah(totalDue)}</b></span>
+            Cuci &amp; Keringkan (${this.cust.clothesCount} pakaian × ${formatRupiah(this.pricePerItem)}): <b>${formatRupiah(this.basePay)}</b><br/>
+            ${this.held.fragrant ? `🌸 Bonus Pewangi Ekstra: <b style="color:#16a34a;">+${formatRupiah(this.softenerTip)}</b><br/>` : ''}
+            <span style="font-size:14.5px;">Total Tagihan: <b style="color:#0f172a;">${formatRupiah(this.totalDue)}</b></span>
           </div>
         </div>
       `;
 
     let payHtml = '';
-    if (method === 'qris') {
+    if (this.method === 'qris') {
       payHtml = `
           <div style="background:linear-gradient(135deg,#f0f9ff,#e0f2fe); border:2px solid #0284c7; border-radius:14px; padding:14px; text-align:center; margin-bottom:10px;">
-            <div style="font-weight:800; color:#0369a1; font-size:13px; letter-spacing:0.06em;">QRIS · ${escapeHtml((st.kosName || 'JURAGAN KOS').toUpperCase())} LAUNDRY</div>
+            <div style="font-weight:800; color:#0369a1; font-size:13px; letter-spacing:0.06em;">QRIS · ${escapeHtml((this.st.kosName || 'JURAGAN KOS').toUpperCase())} LAUNDRY</div>
             <div style="display:inline-grid; grid-template-columns:repeat(5,14px); gap:3px; background:#fff; padding:12px; border-radius:10px; border:2px solid #0f172a; margin:10px auto;">
               ${[1,1,1,0,1, 1,0,1,1,0, 1,1,0,1,1, 0,1,1,0,1, 1,0,1,1,1]
                 .map((c) => `<span style="width:14px;height:14px;border-radius:2px;background:${c ? '#0f172a' : '#f1f5f9'};display:block;"></span>`)
                 .join('')}
             </div>
-            <div style="font-size:13.5px; color:#0f172a; font-weight:700;">Nominal Scan: ${formatRupiah(totalDue)}</div>
-            <div style="font-size:12.5px; margin-top:6px; color:${qrisVerified ? '#15803d' : '#475569'}; font-weight:${qrisVerified ? '700' : '500'};">
+            <div style="font-size:13.5px; color:#0f172a; font-weight:700;">Nominal Scan: ${formatRupiah(this.totalDue)}</div>
+            <div style="font-size:12.5px; margin-top:6px; color:${this.qrisVerified ? '#15803d' : '#475569'}; font-weight:${this.qrisVerified ? '700' : '500'};">
               ${
-                qrisVerified
-                  ? `✅ Notifikasi Masuk! ${cust.name} sudah bayar ${formatRupiah(totalDue)} via QRIS.`
-                  : `${cust.name} siap scan QRIS dari HP-nya. Ketuk tombol di bawah untuk tunjukkan kode!`
+                this.qrisVerified
+                  ? `✅ Notifikasi Masuk! ${this.cust.name} sudah bayar ${formatRupiah(this.totalDue)} via QRIS.`
+                  : `${this.cust.name} siap scan QRIS dari HP-nya. Ketuk tombol di bawah untuk tunjukkan kode!`
               }
             </div>
           </div>
           <div class="btn-row" style="display:flex; gap:8px; flex-wrap:wrap;">
             ${
-              !qrisVerified
+              !this.qrisVerified
                 ? `<button class="btn-primary" id="btn-qris-scan" style="flex:1;">📱 Tunjukkan QRIS ke Pelanggan</button>`
                 : `<button class="btn-success" id="btn-qris-done" style="flex:1;">✓ Konfirmasi QRIS &amp; Serahkan Cucian</button>`
             }
           </div>
         `;
     } else {
-      const diff = givenChange - exactChange;
+      const diff = this.givenChange - this.exactChange;
       const statusColor = diff === 0 ? '#15803d' : diff > 0 ? '#dc2626' : '#b45309';
       const statusMsg =
-        exactChange === 0
+        this.exactChange === 0
           ? 'Pelanggan bayar uang pas — langsung serahkan cucian!'
           : diff === 0
             ? '✅ Kembalian sudah PAS! Siap diserahkan.'
@@ -152,16 +173,16 @@ export function openLaundryCashierModal(
       payHtml = `
           <div style="background:#fffbeb; border:2px solid #f59e0b; border-radius:14px; padding:12px; margin-bottom:10px;">
             <div style="display:flex; justify-content:space-between; font-size:13.5px; margin-bottom:4px;">
-              <span>Uang dari ${cust.name}:</span>
-              <b style="color:#0f172a;">${formatRupiah(cashGiven)}</b>
+              <span>Uang dari ${this.cust.name}:</span>
+              <b style="color:#0f172a;">${formatRupiah(this.cashGiven)}</b>
             </div>
             <div style="display:flex; justify-content:space-between; font-size:13.5px; margin-bottom:6px;">
               <span>Kembalian yang Harus Diberikan:</span>
-              <b style="color:#b45309;">${formatRupiah(exactChange)}</b>
+              <b style="color:#b45309;">${formatRupiah(this.exactChange)}</b>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; background:#fff; border-radius:10px; padding:8px 10px; border:1px solid #fde68a;">
               <span style="font-size:13px; color:#475569;">Kembalian Disiapkan:</span>
-              <strong style="font-size:16px; color:${statusColor};">${formatRupiah(givenChange)}</strong>
+              <strong style="font-size:16px; color:${statusColor};">${formatRupiah(this.givenChange)}</strong>
             </div>
             <div style="font-size:12px; color:${statusColor}; font-weight:700; margin-top:6px;">${statusMsg}</div>
           </div>
@@ -183,37 +204,35 @@ export function openLaundryCashierModal(
         `;
     }
 
-    host.setLaundryPanelOpen(false);
-    host.openModal('Kasir Laundry — Pembayaran Pelanggan', receiptHtml + payHtml);
+    this.host.setLaundryPanelOpen(false);
+    this.host.openModal('Kasir Laundry — Pembayaran Pelanggan', receiptHtml + payHtml);
 
     document.getElementById('btn-qris-scan')?.addEventListener('click', () => {
       sfx.playBell();
-      qrisVerified = true;
-      renderCashier();
+      this.qrisVerified = true;
+      this.renderCashier();
     });
     document.getElementById('btn-qris-done')?.addEventListener('click', () => {
-      completeCheckout();
+      this.completeCheckout();
     });
-    host.elModalBody.querySelectorAll<HTMLButtonElement>('[data-denom]').forEach((btn) => {
+    this.host.elModalBody.querySelectorAll<HTMLButtonElement>('[data-denom]').forEach((btn) => {
       btn.addEventListener('click', () => {
         sfx.playClick();
-        givenChange += Number(btn.dataset.denom);
-        renderCashier();
+        this.givenChange += Number(btn.dataset.denom);
+        this.renderCashier();
       });
     });
     document.getElementById('btn-change-reset')?.addEventListener('click', () => {
       sfx.playClick();
-      givenChange = 0;
-      renderCashier();
+      this.givenChange = 0;
+      this.renderCashier();
     });
     document.getElementById('btn-change-confirm')?.addEventListener('click', () => {
-      if (givenChange !== exactChange) {
+      if (this.givenChange !== this.exactChange) {
         sfx.playAlert();
         return;
       }
-      completeCheckout();
+      this.completeCheckout();
     });
-  };
-
-  renderCashier();
+  }
 }

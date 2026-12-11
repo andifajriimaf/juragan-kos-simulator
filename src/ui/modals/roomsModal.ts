@@ -38,7 +38,22 @@ export function openRoomsModal(host: RoomsModalHost): void {
       ? 'Kos Favorit (≥4,5★): naik hingga +15% aman tanpa penalti kepuasan!'
       : 'Tarif tinggi: pemasukan naik, tapi calon bisa menolak & kepuasan penghuni turun.';
 
-  html += `
+  html += renderMarkupHeaderHtml(st, markupPct, markupLabel, markupNote);
+  const { html: invHtml, invEntries } = renderInventoryStockHtml(st);
+  html += invHtml;
+  st.rooms.forEach((r, rIdx) => {
+    html += renderRoomCardHtml(st, r, rIdx, tierInfo, markupPct, invEntries);
+  });
+  host.openModal(`Status Kamar Kos (${st.rooms.length} Kamar)`, html);
+
+  bindMarkupButtons(host, st, risk, markupPct);
+  bindRoomDeltaButtons(host, st);
+  bindInstallButtons(host, st);
+
+}
+
+function renderMarkupHeaderHtml(st: GameState, markupPct: number, markupLabel: string, markupNote: string): string {
+  return `
       <div class="card-row" style="flex-direction:column;align-items:stretch;background:#fffbeb;border:1.5px solid #fcd34d;margin-bottom:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <strong style="color:#92400e;">💰 Atur Tarif Sewa Kos</strong>
@@ -51,8 +66,11 @@ export function openRoomsModal(host: RoomsModalHost): void {
           <button class="btn-primary" id="btn-rent-up" ${markupPct >= 25 ? 'disabled' : ''}>+5% Naikkan</button>
         </div>
       </div>
-    `;
+    `;;
+}
 
+function renderInventoryStockHtml(st: GameState): { html: string; invEntries: FurnitureType[] } {
+  let html = '';
   const invEntries = ALL_FURNITURE_TYPES.filter((k) => (st.inventory[k] ?? 0) > 0);
 
   if (invEntries.length > 0) {
@@ -64,8 +82,10 @@ export function openRoomsModal(host: RoomsModalHost): void {
       .join(', ');
     html += `<div class="dialog-bubble"><strong>Stok Furnitur & Dekorasi Siap Pasang:</strong> ${invText}</div>`;
   }
+  return { html, invEntries };
+}
 
-  st.rooms.forEach((r, rIdx) => {
+function renderRoomCardHtml(st: GameState, r: RoomState, rIdx: number, tierInfo: ReturnType<typeof getRatingTierInfo>, markupPct: number, invEntries: FurnitureType[]): string {
     const baseRent = computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
     const customDelta = clampCustomRentDelta(r.customRentDelta);
     const rent = computeEffectiveRoomRent(baseRent, tierInfo.rentMultiplier, markupPct, customDelta);
@@ -104,7 +124,7 @@ export function openRoomsModal(host: RoomsModalHost): void {
       })
       .join('');
 
-    html += `
+    return `
         <div class="card-row" style="flex-direction:column; align-items:stretch;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <h3>Kamar ${r.id} <span class="pill-tag">${floorTag}</span> ${statusBadge}</h3>
@@ -125,10 +145,9 @@ export function openRoomsModal(host: RoomsModalHost): void {
           ${installBtns ? `<div class="btn-row">${installBtns}</div>` : ''}
         </div>
       `;
-  });
+}
 
-  host.openModal(`Status Kamar Kos (${st.rooms.length} Kamar)`, html);
-
+function bindMarkupButtons(host: RoomsModalHost, st: GameState, risk: NonNullable<GameState['risk']>, markupPct: number): void {
   const setMarkup = (nextPct: number) => {
     const clamped = Math.max(-20, Math.min(25, nextPct));
     const diff = clamped - (risk.rentMarkupPct ?? 0);
@@ -150,7 +169,9 @@ export function openRoomsModal(host: RoomsModalHost): void {
   document.getElementById('btn-rent-down')?.addEventListener('click', () => setMarkup(markupPct - 5));
   document.getElementById('btn-rent-reset')?.addEventListener('click', () => setMarkup(0));
   document.getElementById('btn-rent-up')?.addEventListener('click', () => setMarkup(markupPct + 5));
+}
 
+function bindRoomDeltaButtons(host: RoomsModalHost, st: GameState): void {
   host.elModalBody.querySelectorAll<HTMLButtonElement>('[data-room-delta]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const rIdx = Number(btn.dataset.roomDelta);
@@ -177,7 +198,9 @@ export function openRoomsModal(host: RoomsModalHost): void {
       openRoomsModal(host);
     });
   });
+}
 
+function bindInstallButtons(host: RoomsModalHost, st: GameState): void {
   host.elModalBody.querySelectorAll<HTMLButtonElement>('[data-install-room]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const rIdx = Number(btn.dataset.installRoom);
@@ -196,3 +219,4 @@ export function openRoomsModal(host: RoomsModalHost): void {
     });
   });
 }
+

@@ -50,4 +50,15 @@ export class InteractionRing {
     this.mesh.scale.set(pulse, 1, pulse);
     this.mat.opacity = 0.56 + Math.sin(elapsed * 5.2) * 0.18;
   }
+
+  /** Removes the ring mesh and frees its geometry/material. */
+  dispose(): void {
+    if (!this.mesh) return;
+    const mesh = this.mesh;
+    this.mesh = null;
+    this.mat = null;
+    mesh.parent?.remove(mesh);
+    mesh.geometry.dispose();
+    (mesh.material as THREE.Material).dispose();
+  }
 }

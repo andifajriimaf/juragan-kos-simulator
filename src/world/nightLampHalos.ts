@@ -46,4 +46,15 @@ export class NightLampHalos {
       sp.visible = lampOn && opacity > 0.02;
     }
   }
+
+  /** Removes every halo sprite and frees the shared gradient texture/material. */
+  dispose(): void {
+    for (const sp of this.sprites) sp.parent?.remove(sp);
+    this.sprites = [];
+    if (this.mat) {
+      this.mat.map?.dispose();
+      this.mat.dispose();
+      this.mat = null;
+    }
+  }
 }

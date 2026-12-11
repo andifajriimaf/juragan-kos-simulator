@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makePuddleTexture } from './stylized.ts';
+import { disposeObject3D } from './disposeObject.ts';
 
 interface PuddleRipple {
   mesh: THREE.Mesh;
@@ -122,5 +123,12 @@ export class RainWetness {
         ym.color.setRGB(1 - w * 0.15, 1 - w * 0.13, 1 - w * 0.1);
       }
     }
+  }
+
+  /** Removes the puddle group and frees its geometries/materials/texture. Shared road/yard surface materials belong to the caller and are left untouched. */
+  dispose(): void {
+    this.puddlesGroup.parent?.remove(this.puddlesGroup);
+    disposeObject3D(this.puddlesGroup);
+    this.ripples = [];
   }
 }

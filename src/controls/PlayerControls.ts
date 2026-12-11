@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AABB } from '../world/KosWorld';
 import { GameState } from '../types';
-import { clampWalkArea } from '../world/walkArea';
+import { clampPlayerPosition, clampWalkArea } from '../world/walkArea';
 import { computeDesiredCamera, isInsideLaundryArea, type CameraMode, type CameraPose, type LaundryCamView } from './camera';
 import { resolvePlayerCollisions } from './collision';
 import { blockStairClipping, clampToUpperFloor, targetGroundY } from './floorGuards';
@@ -33,9 +33,6 @@ export class PlayerControls {
   public charFacingYaw = Math.PI;
   private smoothCamPos = new THREE.Vector3(7.5, 9.5, 12.2);
   private smoothLookTarget = new THREE.Vector3(0, 1.0, 2.0);
-  // Scratch vectors for the isometric movement basis (zero allocation per frame).
-  private readonly _camForward = new THREE.Vector3();
-  private readonly _camRight = new THREE.Vector3();
   private walkTarget: THREE.Vector3 | null = null;
 
   // Touch joystick & look state (iOS / Android)
@@ -55,6 +52,7 @@ export class PlayerControls {
   private lastTrafficWarnTime = -10;
   private readonly playerRadius = 0.3;
   private readonly moveSpeed = 4.6;
+  private inputAbort = new AbortController();
 
   constructor(
     camera: THREE.PerspectiveCamera,
@@ -71,9 +69,19 @@ export class PlayerControls {
       'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
     this.applyFovForMode();
-    bindDesktopInput(this, this.domElement, this.keys);
-    bindTouchInput(this, this.domElement);
+    bindDesktopInput(this, this.domElement, this.keys, this.inputAbort.signal);
+    bindTouchInput(this, this.domElement, this.inputAbort.signal);
     this.syncCameraImmediate();
+  }
+
+  /** Releases all keyboard, mouse, and touch listeners attached by PlayerControls. */
+  public dispose(): void {
+    this.inputAbort.abort();
+    this.keys.clear();
+    this.joyX = 0;
+    this.joyY = 0;
+    this.walkTarget = null;
+    this.enabled = false;
   }
 
   public standUp() {
@@ -99,7 +107,8 @@ export class PlayerControls {
   public setWalkTarget(x: number, z: number) {
     this.standUpForward();
     const target = clampWalkArea(x, z, this.hasBlockB);
-    this.walkTarget = new THREE.Vector3(target.x, 0, target.z);
+    if (this.walkTarget) this.walkTarget.set(target.x, 0, target.z);
+    else this.walkTarget = new THREE.Vector3(target.x, 0, target.z);
   }
 
   public sitAt(x: number, y: number, z: number, facingYaw: number) {
@@ -302,6 +311,19 @@ export class PlayerControls {
         this.charFacingYaw += diff * Math.min(1, dt * 13);
       }
     } else if (this.enabled) {
+      const move = this.computeManualMoveVelocity(dt, state);
+      vx = move.vx;
+      vz = move.vz;
+      movingSpeed = move.movingSpeed;
+      this.applyPlayerMovement(dt, elapsed, colliders, state, vx, vz, movingSpeed, isTrafficBlocking, onTrafficWarning);
+    }
+    this.syncPlayerGroundAndCamera(dt, state, movingSpeed);
+  }
+
+  private computeManualMoveVelocity(dt: number, state: GameState): { vx: number; vz: number; movingSpeed: number } {
+    let vx = 0;
+    let vz = 0;
+    let movingSpeed = 0;
       let forward = 0;
       let strafe = 0;
       if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) forward += 1;
@@ -309,6 +331,79 @@ export class PlayerControls {
       if (this.keys.has('KeyD') || (this.cameraMode === 'isometric' && this.keys.has('ArrowRight'))) strafe += 1;
       if (this.keys.has('KeyA') || (this.cameraMode === 'isometric' && this.keys.has('ArrowLeft'))) strafe -= 1;
 
+      this.updateCameraAutoAlign(dt);
+      forward -= this.joyY;
+      strafe += this.joyX;
+
+      // PUBG-style Auto-Sprint lock: hands-free forward run when idle, or sprint in any 360° direction you steer!
+      if (this.sprintLocked) {
+        const pullBackIn3p =
+          this.cameraMode !== 'isometric' &&
+          (forward < -0.25 || this.keys.has('KeyS') || this.keys.has('ArrowDown'));
+        if (!this.canSprint || pullBackIn3p) {
+          this.sprintLocked = false;
+        } else if (Math.hypot(forward, strafe) < 0.08) {
+          forward = 1;
+        }
+      }
+
+      const shiftHeld = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+      const wantsSprint = this.canSprint && !this.isSitting && (shiftHeld || this.sprintLocked);
+
+      const inputLen = Math.hypot(forward, strafe);
+      if (inputLen > 0.05) {
+        this.standUpForward();
+        this.walkTarget = null;
+        if (inputLen > 1) {
+          forward /= inputLen;
+          strafe /= inputLen;
+        }
+        const activeSpeed = wantsSprint ? this.moveSpeed * 1.38 : this.moveSpeed;
+        this.isSprinting = wantsSprint;
+        if (this.isInsideLaundry(state) && this.laundryCamView !== 'free') {
+          // Align WASD / joystick directly to the fixed Laundry camera view!
+          // 'counter' looks toward -X (right = -Z); 'machines' looks toward +X (right = +Z).
+          const sign = this.laundryCamView === 'machines' ? 1 : -1;
+          vx = sign * forward * activeSpeed * dt;
+          vz = sign * strafe * activeSpeed * dt;
+        } else if (this.cameraMode === 'isometric') {
+          // Move aligned to current rotated isometric camera yaw (works inside Laundry 360° POV too!)
+          const fwdX = -Math.sin(this.isoYaw);
+          const fwdZ = -Math.cos(this.isoYaw);
+          const rightX = -fwdZ;
+          const rightZ = fwdX;
+          vx = (fwdX * forward + rightX * strafe) * activeSpeed * dt;
+          vz = (fwdZ * forward + rightZ * strafe) * activeSpeed * dt;
+        } else {
+          const sin = Math.sin(this.yaw);
+          const cos = Math.cos(this.yaw);
+          vx = (-sin * forward + cos * strafe) * activeSpeed * dt;
+          vz = (-cos * forward - sin * strafe) * activeSpeed * dt;
+        }
+        movingSpeed = Math.min(1, inputLen);
+      } else if (this.walkTarget) {
+        // Click/Tap-to-walk smoothly!
+        const dx = this.walkTarget.x - this.playerPos.x;
+        const dz = this.walkTarget.z - this.playerPos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.25) {
+          this.walkTarget = null;
+          this.isSprinting = false;
+        } else {
+          const activeSpeed = wantsSprint ? this.moveSpeed * 1.38 : this.moveSpeed;
+          this.isSprinting = wantsSprint;
+          const step = Math.min(dist, activeSpeed * dt);
+          vx = (dx / dist) * step;
+          vz = (dz / dist) * step;
+          movingSpeed = 1;
+        }
+      } else {
+        this.isSprinting = false;
+      }
+    return { vx, vz, movingSpeed };
+  }
+
+  private updateCameraAutoAlign(dt: number): void {
       if (this.autoYawTarget !== null) {
         const curYaw = this.cameraMode === 'isometric' ? this.isoYaw : this.yaw;
         let diff = this.autoYawTarget - curYaw;
@@ -339,76 +434,9 @@ export class PlayerControls {
         if (this.keys.has('ArrowLeft')) this.yaw += 2.0 * dt;
         if (this.keys.has('ArrowRight')) this.yaw -= 2.0 * dt;
       }
+  }
 
-      forward -= this.joyY;
-      strafe += this.joyX;
-
-      // PUBG-style Auto-Sprint lock: hands-free forward run when idle, or sprint in any 360° direction you steer!
-      if (this.sprintLocked) {
-        const pullBackIn3p =
-          this.cameraMode !== 'isometric' &&
-          (forward < -0.25 || this.keys.has('KeyS') || this.keys.has('ArrowDown'));
-        if (!this.canSprint || pullBackIn3p) {
-          this.sprintLocked = false;
-        } else if (Math.hypot(forward, strafe) < 0.08) {
-          forward = 1;
-        }
-      }
-
-      const joyFullPush = Math.hypot(this.joyX, this.joyY) > 0.85;
-      const shiftHeld = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-      const wantsSprint = this.canSprint && !this.isSitting && (shiftHeld || this.sprintLocked || joyFullPush);
-
-      const inputLen = Math.hypot(forward, strafe);
-      if (inputLen > 0.05) {
-        this.standUpForward();
-        this.walkTarget = null;
-        if (inputLen > 1) {
-          forward /= inputLen;
-          strafe /= inputLen;
-        }
-        const activeSpeed = wantsSprint ? this.moveSpeed * 1.62 : this.moveSpeed;
-        this.isSprinting = wantsSprint;
-        if (this.isInsideLaundry(state) && this.laundryCamView !== 'free') {
-          // Align WASD / joystick directly to the fixed Laundry camera view!
-          // 'counter' looks toward -X (right = -Z); 'machines' looks toward +X (right = +Z).
-          const sign = this.laundryCamView === 'machines' ? 1 : -1;
-          vx = sign * forward * activeSpeed * dt;
-          vz = sign * strafe * activeSpeed * dt;
-        } else if (this.cameraMode === 'isometric') {
-          // Move aligned to current rotated isometric camera yaw (works inside Laundry 360° POV too!)
-          // Scratch vector dipakai ulang: update() jalan tiap frame, jadi jangan alokasi tiap tick.
-          const camForward = this._camForward.set(-Math.sin(this.isoYaw), 0, -Math.cos(this.isoYaw)).normalize();
-          const camRight = this._camRight.set(-camForward.z, 0, camForward.x);
-          vx = (camForward.x * forward + camRight.x * strafe) * activeSpeed * dt;
-          vz = (camForward.z * forward + camRight.z * strafe) * activeSpeed * dt;
-        } else {
-          const sin = Math.sin(this.yaw);
-          const cos = Math.cos(this.yaw);
-          vx = (-sin * forward + cos * strafe) * activeSpeed * dt;
-          vz = (-cos * forward - sin * strafe) * activeSpeed * dt;
-        }
-        movingSpeed = Math.min(1, inputLen);
-      } else if (this.walkTarget) {
-        // Click/Tap-to-walk smoothly!
-        const dx = this.walkTarget.x - this.playerPos.x;
-        const dz = this.walkTarget.z - this.playerPos.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 0.25) {
-          this.walkTarget = null;
-          this.isSprinting = false;
-        } else {
-          const activeSpeed = wantsSprint ? this.moveSpeed * 1.62 : this.moveSpeed;
-          this.isSprinting = wantsSprint;
-          const step = Math.min(dist, activeSpeed * dt);
-          vx = (dx / dist) * step;
-          vz = (dz / dist) * step;
-          movingSpeed = 1;
-        }
-      } else {
-        this.isSprinting = false;
-      }
-
+  private applyPlayerMovement(dt: number, elapsed: number, colliders: AABB[], state: GameState, vx: number, vz: number, movingSpeed: number, isTrafficBlocking?: (x: number, z: number) => boolean, onTrafficWarning?: () => void): void {
       if (movingSpeed > 0.02) {
         const curX = this.playerPos.x;
         const curZ = this.playerPos.z;
@@ -429,7 +457,7 @@ export class PlayerControls {
         this.playerPos.z = nextZ;
         resolvePlayerCollisions(this.playerPos, this.playerRadius, colliders, state);
 
-        const walk = clampWalkArea(this.playerPos.x, this.playerPos.z, this.hasBlockB);
+        const walk = clampPlayerPosition(this.playerPos.x, this.playerPos.z, curZ, this.hasBlockB);
         this.playerPos.x = walk.x;
         this.playerPos.z = walk.z;
 
@@ -452,8 +480,10 @@ export class PlayerControls {
         while (diff < -Math.PI) diff += Math.PI * 2;
         this.charFacingYaw += diff * Math.min(1, dt * 13);
       }
-    }
+  }
 
+  private syncPlayerGroundAndCamera(dt: number, state: GameState, movingSpeed: number): void {
+    this.onWalkState(movingSpeed > 0.05);
     const groundY = targetGroundY(this.playerPos, this.isSitting, state);
     this.playerPos.y += (groundY - this.playerPos.y) * Math.min(1, dt * 15);
 
@@ -461,7 +491,6 @@ export class PlayerControls {
     this.playerRoot.rotation.y = this.charFacingYaw;
     this.playerRoot.visible = true;
 
-    this.onWalkState(movingSpeed > 0.05);
 
     // Auto-orient camera behind Juragan facing customers upon entering Laundry, while keeping full 360° orbit & zoom!
     const nowInLaundry = this.isInsideLaundry(state);
@@ -490,6 +519,5 @@ export class PlayerControls {
     this.camera.position.copy(this.smoothCamPos);
     this.camera.lookAt(this.smoothLookTarget);
   }
-
 
 }

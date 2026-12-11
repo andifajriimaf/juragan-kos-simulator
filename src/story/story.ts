@@ -92,10 +92,7 @@ export function makeChapter(def: Omit<StoryChapter, 'isComplete'>): StoryChapter
 // Beat Master Level 16–100 (judul tier, narasi, EARLY_MASTER_BEATS & LATE_MASTER_BEATS)
 // sudah dipindah ke `./masterBeats.ts`.
 
-function buildBeatMissions(level: number, objective: string): StoryMission[] {
-  const out: StoryMission[] = [];
-  const lower = objective.toLowerCase();
-
+function addMoneyMissions(level: number, objective: string, out: StoryMission[]): void {
   const omsetMatch = objective.match(/omset\s+Rp\s*(\d+(?:[.,]\d+)?)\s*juta/i);
   if (omsetMatch) {
     const jt = Number(omsetMatch[1].replace(',', '.'));
@@ -130,7 +127,9 @@ function buildBeatMissions(level: number, objective: string): StoryMission[] {
       isDone: (st) => Number(st.rating.toFixed(1)) >= targetRating,
     });
   }
+}
 
+function addFacilityMissions(level: number, objective: string, lower: string, out: StoryMission[]): void {
   const decorMatch = objective.match(/(\d+)\s+dekor/i);
   const decorCount = decorMatch ? Number(decorMatch[1]) : lower.includes('dekor halaman') ? 1 : 0;
   if (decorCount > 0) {
@@ -201,7 +200,9 @@ function buildBeatMissions(level: number, objective: string): StoryMission[] {
       isDone: (st) => st.trashSpots.filter((s) => s.active).length === 0,
     });
   }
+}
 
+function addSocialMissions(level: number, objective: string, lower: string, out: StoryMission[]): void {
   const satMatch = objective.match(/kepuasan(?:\s+rata-rata)?\s+(\d+)%/i);
   if (satMatch) {
     const pct = Number(satMatch[1]);
@@ -326,7 +327,15 @@ function buildBeatMissions(level: number, objective: string): StoryMission[] {
       }
     }
   }
+}
 
+function buildBeatMissions(level: number, objective: string): StoryMission[] {
+  const out: StoryMission[] = [];
+  const lower = objective.toLowerCase();
+
+  addMoneyMissions(level, objective, out);
+  addFacilityMissions(level, objective, lower, out);
+  addSocialMissions(level, objective, lower, out);
   return out;
 }
 
@@ -484,15 +493,7 @@ export function getRivalStats(state: GameState) {
 // TRAIT_LABELS sudah dipindah ke `./traits.ts`.
 
 // CHARACTER_ARCS (tokoh bernama + arc 3 langkah) sudah dipindah ke `./arcs.ts`.
-export function createNamedArcTenant(arcId: NamedArcId, availableRents?: number[]): TenantData {
-  const def = CHARACTER_ARCS[arcId];
-  const baseRent =
-    availableRents && availableRents.length > 0
-      ? Math.min(...availableRents)
-      : arcId === 'sari'
-      ? 600_000
-      : 260_000;
-  const presets: Record<
+const NAMED_ARC_PRESETS: Record<
     NamedArcId,
     {
       archetype: TenantData['archetype'];
@@ -656,7 +657,16 @@ export function createNamedArcTenant(arcId: NamedArcId, availableRents?: number[
       messiness: 0.3,
     },
   };
-  const p = presets[arcId];
+
+export function createNamedArcTenant(arcId: NamedArcId, availableRents?: number[]): TenantData {
+  const def = CHARACTER_ARCS[arcId];
+  const baseRent =
+    availableRents && availableRents.length > 0
+      ? Math.min(...availableRents)
+      : arcId === 'sari'
+      ? 600_000
+      : 260_000;
+  const p = NAMED_ARC_PRESETS[arcId];
   return {
     id: `named_${arcId}_${Date.now()}`,
     name: def.name,

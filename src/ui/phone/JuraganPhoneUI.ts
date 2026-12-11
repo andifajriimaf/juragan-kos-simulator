@@ -63,10 +63,12 @@ export interface PhoneCallbacks {
   onBuyYardDecor?: (decorId: YardDecorId) => void;
   onClaimWeeklyChallenge?: () => void;
   onPayLebaranThr?: () => void;
+  onOpenRooms?: () => void;
   onClose: () => void;
 }
 
 export class JuraganPhoneUI {
+  private readonly abort = new AbortController();
   private overlay: HTMLElement;
   private deviceEl: HTMLElement | null = null;
   // State di bawah ini juga dibaca & diubah handler klik di `./phone/screenActions.ts`,
@@ -105,22 +107,27 @@ export class JuraganPhoneUI {
     document.getElementById('phone-close-btn')?.addEventListener('click', () => {
       sfx.playClick();
       this.close();
-    });
+    }, { signal: this.abort.signal });
     document.getElementById('phone-home-bar')?.addEventListener('click', () => {
       sfx.playClick();
       this.activeTab = 'home';
       this.activeWaMsgId = null;
       this.render();
-    });
+    }, { signal: this.abort.signal });
     this.overlay.addEventListener('click', (e) => {
       if (e.target === this.overlay) {
         sfx.playClick();
         this.close();
       }
-    });
+    }, { signal: this.abort.signal });
     // Satu listener untuk seluruh isi layar HP (event delegation).
     // Render cukup mengganti innerHTML, jadi tidak ada listener baru tiap render.
-    this.screenEl.addEventListener('click', (e) => this.handleScreenClick(e));
+    this.screenEl.addEventListener('click', (e) => this.handleScreenClick(e), { signal: this.abort.signal });
+  }
+
+  /** Removes every phone listener registered in the constructor. */
+  public dispose(): void {
+    this.abort.abort();
   }
 
   public get visible(): boolean {

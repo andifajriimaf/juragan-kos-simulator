@@ -1,0 +1,292 @@
+import { sfx } from '../audio';
+import { formatRp as formatRupiah, LAUNDRY_CLOSE_HOUR, LAUNDRY_WASH_SECONDS } from '../data/data';
+import { type applyRatingDelta, hasSuppliesInStock } from '../data/economyConfig';
+import { ensureStoryProgress } from '../story/story';
+import { consumeLaundrySupplies, laundryPricePerItem } from './economy/laundryService';
+import { isStaffOnStrike } from './economy/staffSalary';
+import type { GameState, LaundryState } from '../types';
+import type { KosWorld } from '../world/KosWorld';
+
+export interface LaundryStaffJobState {
+  phase: 'idle' | 'to_cust_deliver' | 'to_cust_pickup' | 'to_machine_load' | 'to_machine_unload';
+  pauseTimer: number;
+  customerId: string | null;
+  customerName: string;
+  clothesCount: number;
+  machineIdx: number;
+}
+
+export interface LaundryTickHost {
+  readonly state: GameState;
+  readonly world: KosWorld;
+  laundryNotifiedOpenDay: number;
+  laundryNotifiedCloseDay: number;
+  laundrySpawnTimer: number;
+  laundrySyncTimer: number;
+  laundryStaffJob: LaundryStaffJobState;
+  ensureLaundry(): LaundryState;
+  ensureRisk(): NonNullable<GameState['risk']>;
+  isLaundryOpen(): boolean;
+  getKosAttractivenessDelayFactor(): number;
+  spawnLaundryCustomer(silent?: boolean): void;
+  clampRating(delta: number, source?: Parameters<typeof applyRatingDelta>[2]): void;
+  logBankTx(
+    title: string,
+    amount: number,
+    category: 'sewa' | 'usaha' | 'belanja' | 'perbaikan' | 'lainnya'
+  ): void;
+  save(): void;
+  toast(msg: string, tone?: 'ok' | 'warn' | 'danger'): void;
+}
+
+/** Tick simulasi usaha Laundry (jam buka, antrean pelanggan, mesin cuci/pengering, & staf Mbak Rini). */
+export function tickLaundrySystem(host: LaundryTickHost, dt: number): void {
+  if (host.state.sideBusiness !== 'laundry') return;
+  const laundry = host.ensureLaundry();
+  const flags: LaundryTickFlags = { anyWashing: false, needsSync: false };
+
+  advanceLaundryMachines(host, laundry, dt, flags);
+  syncLaundryCustomerSpawning(host, laundry, dt, flags);
+  tickLaundryStaff(host, laundry, dt, flags);
+  refreshLaundryBadges(host, dt, flags);
+}
+
+interface LaundryTickFlags {
+  anyWashing: boolean;
+  needsSync: boolean;
+}
+
+function advanceLaundryMachines(host: LaundryTickHost, laundry: ReturnType<LaundryTickHost['ensureLaundry']>, dt: number, flags: LaundryTickFlags): void {
+  // 1. Advance stacked washer (bottom) & dryer (top) progress timers
+  laundry.machines.forEach((m) => {
+    if (m.status === 'washing') {
+      flags.anyWashing = true;
+      const washDuration = (host.state.upgrades.laundry_mewah ? LAUNDRY_WASH_SECONDS * 0.75 : LAUNDRY_WASH_SECONDS) * 0.62;
+      m.progress += dt / washDuration;
+      if (m.progress >= 1) {
+        m.progress = 0;
+        m.status = 'washed';
+        flags.needsSync = true;
+      }
+    } else if (m.status === 'drying') {
+      flags.anyWashing = true;
+      const dryDuration = (host.state.upgrades.laundry_mewah ? LAUNDRY_WASH_SECONDS * 0.75 : LAUNDRY_WASH_SECONDS) * 0.56;
+      m.progress += dt / dryDuration;
+      if (m.progress >= 1) {
+        m.progress = 1;
+        m.status = 'done';
+        flags.needsSync = true;
+      }
+    }
+  });
+}
+
+function syncLaundryCustomerSpawning(host: LaundryTickHost, laundry: ReturnType<LaundryTickHost['ensureLaundry']>, dt: number, flags: LaundryTickFlags): void {
+  // 2. Spawn customers during operating hours 08:00 - 18:00 (notify ONLY on open & close!)
+  if (host.isLaundryOpen()) {
+    if (host.laundryNotifiedOpenDay !== host.state.day) {
+      host.laundryNotifiedOpenDay = host.state.day;
+      host.toast('Laundry buka (08:00)! Semua pendapatan otomatis tercatat di Bank.');
+    }
+    if (laundry.customers.length < 3) {
+      host.laundrySpawnTimer -= dt;
+      if (host.laundrySpawnTimer <= 0) {
+        host.spawnLaundryCustomer();
+        host.laundrySpawnTimer = (11 + Math.random() * 7) * host.getKosAttractivenessDelayFactor();
+      }
+    }
+  } else {
+    // Laundry closed for NEW orders (18:00 - 08:00): send home only unserved waiting customers,
+    // NEVER wipe clothes that are already being washed/dried/held so Juragan can finish active orders!
+    const activeCustomerIds = new Set<string>();
+    laundry.machines.forEach((m) => {
+      if (m.status !== 'idle' && m.customerId) activeCustomerIds.add(m.customerId);
+    });
+    if (laundry.held?.customerId) activeCustomerIds.add(laundry.held.customerId);
+    if (host.laundryStaffJob.phase !== 'idle' && host.laundryStaffJob.customerId) {
+      activeCustomerIds.add(host.laundryStaffJob.customerId);
+    }
+    const beforeCount = laundry.customers.length;
+    laundry.customers = laundry.customers.filter((c) => activeCustomerIds.has(c.id));
+    if (laundry.customers.length !== beforeCount) {
+      flags.needsSync = true;
+    }
+    if (host.state.timeOfDay >= LAUNDRY_CLOSE_HOUR && host.laundryNotifiedCloseDay !== host.state.day) {
+      host.laundryNotifiedCloseDay = host.state.day;
+      if (activeCustomerIds.size > 0) {
+        host.toast('Laundry tutup order baru (18:00) — selesaikan cucian yang sedang berjalan ya!', 'warn');
+      } else {
+        host.toast('Laundry tutup (18:00) — omzet hari ini tercatat di HP → Bank.', 'warn');
+      }
+    }
+  }
+}
+
+function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTickHost['ensureLaundry']>, dt: number, flags: LaundryTickFlags): void {
+  // 2.5 Realistic physical Laundry Staff (Mbak Rini): walks to customer -> takes dirty basket -> walks to machine -> loads -> unloads clean clothes -> walks back & hands to customer!
+  if (host.state.laundryStaffHired && !isStaffOnStrike(host.state, 'rini', host.state.day)) {
+    const slotZs = [2.55 - 1.55, 2.55, 2.55 + 1.55];
+    const job = host.laundryStaffJob;
+    if (job.pauseTimer > 0) {
+      job.pauseTimer -= dt;
+    } else if (job.phase === 'idle') {
+      // Priority 0: Automatically move finished bottom-wash clothes into top dryer when Mbak Rini is hired
+      const washedIdx = laundry.machines.findIndex((m) => m.status === 'washed' && m.customerId);
+      if (washedIdx >= 0) {
+        laundry.machines[washedIdx].status = 'drying';
+        laundry.machines[washedIdx].progress = 0;
+        sfx.playPlace();
+        flags.needsSync = true;
+      }
+      // Priority 1: Walk to a finished dryer to pick up clean dry clothes
+      const doneIdx = laundry.machines.findIndex((m) => m.status === 'done' && m.customerId);
+      if (doneIdx >= 0) {
+        const dm = laundry.machines[doneIdx];
+        job.phase = 'to_machine_unload';
+        job.machineIdx = doneIdx;
+        job.customerId = dm.customerId;
+        job.customerName = dm.customerName || 'Pelanggan';
+        job.clothesCount = dm.clothesCount || 1;
+        host.world.setLaundryStaffTask(19.72, slotZs[doneIdx % 3], Math.PI / 2, 'none');
+      } else if (host.isLaundryOpen()) {
+        // Priority 2: Walk to a waiting customer at the counter to collect dirty laundry
+        const risk = host.ensureRisk();
+        const waitIdx = laundry.customers.findIndex(
+          (c) => c.status === 'waiting_dropoff' && (host.state.testMode || (risk.laundrySupplies ?? 0) >= c.clothesCount)
+        );
+        const idleIdx = laundry.machines.findIndex((m) => m.status === 'idle');
+        if (waitIdx >= 0 && idleIdx >= 0) {
+          const wc = laundry.customers[waitIdx];
+          job.phase = 'to_cust_pickup';
+          job.customerId = wc.id;
+          job.customerName = wc.name;
+          job.clothesCount = wc.clothesCount;
+          job.machineIdx = idleIdx;
+          host.world.setLaundryStaffTask(18.45, slotZs[waitIdx % 3], -Math.PI / 2, 'none');
+        } else {
+          // Stand ready behind counter facing customers
+          host.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
+        }
+      } else {
+        host.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
+      }
+    } else if (host.world.isLaundryStaffAtTarget()) {
+      if (job.phase === 'to_cust_pickup') {
+        const cust = laundry.customers.find((c) => c.id === job.customerId && c.status === 'waiting_dropoff');
+        const idleIdx = laundry.machines.findIndex((m) => m.status === 'idle');
+        if (cust && idleIdx >= 0) {
+          // Take dirty clothes from customer & carry dirty basket to the washing machine!
+          cust.status = 'waiting_pickup';
+          cust.machineIndex = idleIdx;
+          job.machineIdx = idleIdx;
+          job.phase = 'to_machine_load';
+          job.pauseTimer = 0.45;
+          host.world.setLaundryStaffTask(19.72, slotZs[idleIdx % 3], Math.PI / 2, 'dirty', 'nod');
+          sfx.playClick();
+          flags.needsSync = true;
+        } else {
+          job.phase = 'idle';
+          host.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
+        }
+      } else if (job.phase === 'to_machine_load') {
+        const m = laundry.machines[job.machineIdx];
+        if (m && m.status === 'idle') {
+          // Staf juga butuh deterjen — kalau habis, dia menunggu stok diisi dulu.
+          const needSoap = job.clothesCount || 1;
+          const soapRisk = host.ensureRisk();
+          if (!hasSuppliesInStock(soapRisk.laundrySupplies, needSoap, host.state.testMode)) {
+            job.phase = 'idle';
+            job.customerId = null;
+            host.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
+            host.toast(`Deterjen habis (butuh ${needSoap} pcs)! Staf Laundry menunggu stok diisi lewat HP.`, 'warn');
+            flags.needsSync = true;
+            return;
+          }
+          m.status = 'washing';
+          m.progress = 0;
+          m.hasDetergent = true;
+          m.hasSoftener = true;
+          m.customerId = job.customerId;
+          m.customerName = job.customerName;
+          m.clothesCount = job.clothesCount;
+          sfx.playLaundryWash();
+          flags.needsSync = true;
+        }
+        job.phase = 'idle';
+        job.pauseTimer = 0.45;
+        host.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none', 'nod');
+      } else if (job.phase === 'to_machine_unload') {
+        const m = laundry.machines[job.machineIdx];
+        if (m && m.status === 'done') {
+          job.customerId = m.customerId;
+          job.customerName = m.customerName || job.customerName;
+          job.clothesCount = m.clothesCount || job.clothesCount;
+          m.status = 'idle';
+          m.progress = 0;
+          m.customerId = null;
+          m.customerName = '';
+          m.clothesCount = 0;
+          const cIdx = laundry.customers.findIndex((c) => c.id === job.customerId);
+          const targetZ = cIdx >= 0 ? slotZs[cIdx % 3] : 2.55;
+          job.phase = 'to_cust_deliver';
+          job.pauseTimer = 0.45;
+          // Carry clean folded laundry basket back to the customer!
+          host.world.setLaundryStaffTask(18.45, targetZ, -Math.PI / 2, 'clean', 'nod');
+          sfx.playPlace();
+          flags.needsSync = true;
+        } else {
+          job.phase = 'idle';
+          host.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
+        }
+      } else if (job.phase === 'to_cust_deliver') {
+        const cIdx = laundry.customers.findIndex((c) => c.id === job.customerId);
+        if (cIdx < 0) {
+          job.phase = 'idle';
+          job.customerId = null;
+          host.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
+          return;
+        }
+        const risk = host.ensureRisk();
+        const count = job.clothesCount || 1;
+        if (!host.state.testMode) {
+          risk.laundrySupplies = consumeLaundrySupplies(risk.laundrySupplies ?? 0, count);
+        }
+        const pricePerItem = laundryPricePerItem(Boolean(host.state.upgrades.laundry_mewah));
+        const revenue = count * pricePerItem;
+        const custName = job.customerName || 'Pelanggan';
+        laundry.customers.splice(cIdx, 1);
+
+        laundry.todayCustomersServed += 1;
+        laundry.todayClothesWashed += count;
+        laundry.todayRevenue += revenue;
+        laundry.totalRevenue += revenue;
+        host.state.money += revenue;
+        host.state.totalEarned += revenue;
+        const sp = ensureStoryProgress(host.state);
+        sp.laundryServedCount = (sp.laundryServedCount ?? 0) + 1;
+        host.logBankTx(`Laundry (Mbak Rini): ${custName} (${count} ptg)`, revenue, 'usaha');
+        host.clampRating(0.015);
+        host.save();
+        job.phase = 'idle';
+        job.pauseTimer = 0.5;
+        host.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none', 'wave');
+        flags.needsSync = true;
+      }
+    }
+  }
+}
+
+function refreshLaundryBadges(host: LaundryTickHost, dt: number, flags: LaundryTickFlags): void {
+  // 3. Periodic 3D badge refresh while washing
+  if (flags.anyWashing) {
+    host.laundrySyncTimer += dt;
+    if (host.laundrySyncTimer >= 0.4) {
+      host.laundrySyncTimer = 0;
+      flags.needsSync = true;
+    }
+  }
+  if (flags.needsSync) {
+    host.world.syncState(host.state);
+  }
+}
+

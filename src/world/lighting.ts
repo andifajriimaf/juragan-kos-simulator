@@ -76,8 +76,8 @@ export function computeLighting(hour: number, isRaining = false): LightingState 
     phase = 'night';
     t = 1;
     sunIntensity = 0.22;
-    hemiIntensity = 0.22;
-    ambientIntensity = 0.14;
+    hemiIntensity = 0.24;
+    ambientIntensity = 0.16;
     nightLampIntensity = 8.5;
   }
 
@@ -89,13 +89,19 @@ export function computeLighting(hour: number, isRaining = false): LightingState 
     nightLampIntensity = Math.max(nightLampIntensity, 4.2);
   }
 
-  const cozyGlow = isRaining ? 0.46 : hour >= 17.5 || hour < 6.2 ? 0.54 : 0;
+  const cozyGlow = isRaining ? 0.48 : hour >= 17.0 || hour < 6.2 ? 0.58 : 0;
   const bulbGlow = isRaining || hour >= 17.5 || hour < 6.2 ? 1.22 : 0.35;
 
   const sunAngle = ((hour - 6) / 12) * Math.PI;
   const isLateNight = nightLampIntensity > 4.0;
-  const sunColorHex = isLateNight ? 0x93c5fd : hour >= 16.5 && hour < 19.5 ? 0xffc88a : 0xfff5e4;
-  const ambientColorHex = isLateNight ? 0x3b5998 : 0xeef4ff;
+  const sunColorHex = isLateNight ? 0x93c5fd : hour >= 16.5 && hour < 19.5 ? 0xffbd75 : 0xfff5e4;
+  const ambientColorHex = isLateNight
+    ? 0x3b5998
+    : phase === 'evening'
+      ? 0xffdfc2
+      : phase === 'morning'
+        ? 0xfff3e2
+        : 0xf6f7fb;
 
   let zenithHex: number | null;
   let horizonHex: number | null;

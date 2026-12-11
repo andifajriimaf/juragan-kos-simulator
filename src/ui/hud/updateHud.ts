@@ -70,6 +70,16 @@ export function updateHUD(host: HudUpdateHost): void {
   const els = host.elements;
   const cache = host.cache;
 
+  updateHudStats(host);
+  updateHudPhoneBadge(host);
+  updateHudObjectiveBanner(host);
+  updateHudAlertPills(host);
+}
+
+function updateHudStats(host: HudUpdateHost): void {
+  const st = host.currentState();
+  const els = host.elements;
+  const cache = host.cache;
   const moneyStr = formatRupiah(st.money);
   if (moneyStr !== cache.money) {
     cache.money = moneyStr;
@@ -112,7 +122,12 @@ export function updateHUD(host: HudUpdateHost): void {
         en <= 25 ? '#ef4444' : en <= 55 ? '#f59e0b' : 'linear-gradient(90deg, #f59e0b, #4ade80)';
     }
   }
+}
 
+function updateHudPhoneBadge(host: HudUpdateHost): void {
+  const st = host.currentState();
+  const els = host.elements;
+  const cache = host.cache;
   // Update HP Juragan badge (unread WhatsApp + claimable Achievements!)
   const unreadWa = (st.whatsappMessages || []).filter((msg) => !msg.read).length;
   const spBadge = ensureStoryProgress(st);
@@ -129,7 +144,12 @@ export function updateHUD(host: HudUpdateHost): void {
       badgeEl.classList.add('hidden');
     }
   }
+}
 
+function updateHudObjectiveBanner(host: HudUpdateHost): void {
+  const st = host.currentState();
+  const els = host.elements;
+  const cache = host.cache;
   // Smart objective banner
   const activeTrash = st.trashSpots.filter((t) => t.active).length;
   const dueTenant = st.rooms.find(
@@ -189,7 +209,12 @@ export function updateHUD(host: HudUpdateHost): void {
     cache.obj = nextObjText;
     els.obj.textContent = nextObjText;
   }
+}
 
+function updateHudAlertPills(host: HudUpdateHost): void {
+  const st = host.currentState();
+  const els = host.elements;
+  const cache = host.cache;
   // Compact live alert pills below objective (zero DOM work unless state changes)
   const alertsEl = els.alerts;
   if (alertsEl) {
@@ -258,3 +283,4 @@ export function updateHUD(host: HudUpdateHost): void {
     }
   }
 }
+

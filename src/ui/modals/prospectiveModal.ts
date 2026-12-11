@@ -56,6 +56,13 @@ export function openProspectiveModal(host: ProspectiveModalHost, stage: 'chat' |
   const portraitImage = host.portraitImageForTenant(pt);
 
   if (stage === 'chat') {
+    openProspectiveChat(host, st, pt, kosName, portrait, portraitImage, rentMultiplier);
+    return;
+  }
+  openProspectiveRooms(host, st, pt, portrait, rentMultiplier);
+}
+
+function openProspectiveChat(host: ProspectiveModalHost, st: GameState, pt: NonNullable<GameState['prospectiveTenant']>, kosName: string, portrait: ReturnType<ProspectiveModalHost['portraitForTenant']>, portraitImage: ReturnType<ProspectiveModalHost['portraitImageForTenant']>, rentMultiplier: number): void {
     const openingQuestions = [
       `Permisi Juragan, ini beneran ${kosName} ya? Saya ${pt.name}. Boleh tanya-tanya dulu gak, di sini lingkungannya nyaman & harganya bersahabat gak?`,
       `Halo Juragan! Saya ${pt.name}, lagi cari kosan dekat sini. Kira-kira di ${kosName} fasilitasnya sesuai kebutuhan saya gak ya?`,
@@ -63,114 +70,7 @@ export function openProspectiveModal(host: ProspectiveModalHost, stage: 'chat' |
     ];
     const q = openingQuestions[pt.name.length % openingQuestions.length];
 
-    const buildKosShortcomings = (mult: number): string[] => {
-      const issues: string[] = [];
-      const dirtyCount = st.trashSpots.filter((s) => s.active).length;
-      if (dirtyCount > 0) {
-        issues.push(`Kebersihan kurang (masih ada ${dirtyCount} titik sampah berserakan)`);
-      }
-      if (st.wifiBroken) {
-        issues.push('WiFi kos sedang mati / belum diperbaiki');
-      }
-      const emptyReady = st.rooms.filter((r) => !r.tenant && roomHasBed(r));
-      if (emptyReady.length === 0) {
-        issues.push('Belum ada kamar kosong siap huni yang punya Kasur');
-      } else {
-        if (emptyReady.some((r) => r.lampBroken)) {
-          issues.push('Ada lampu kamar kosong yang mati / putus');
-        }
-        // Check preferred furniture missing across all empty ready rooms
-        const missingPrefs = (pt.preferredFurniture ?? []).filter((fId) =>
-          emptyReady.every((r) => !r.furniture[fId])
-        );
-        if (missingPrefs.length > 0) {
-          const names = missingPrefs.map(
-            (fId) => FURNITURE_CATALOG.find((c) => c.id === fId)?.name ?? fId
-          );
-          issues.push(`Kamar kosong belum dilengkapi ${names.join(', ')}`);
-        }
-        const minRent = Math.min(
-          ...emptyReady.map((r) =>
-            Math.round(
-              computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme) * mult
-            )
-          )
-        );
-        if (mult > 1.05 || minRent > pt.dailyBudget) {
-          issues.push(
-            `Harga sewa terlalu mahal (${formatRupiah(minRent)}/10 hari, sedangkan budget maks ${formatRupiah(pt.dailyBudget)}/10 hari)`
-          );
-        }
-      }
-      if (st.rating < 3.5) {
-        issues.push(`Rating kos masih rendah (★${st.rating.toFixed(1)}), kalah saing sama kos sekitar`);
-      }
-      if (pt.storyArcId === 'mbah_darmi' && !emptyReady.some((r) => r.floor === 1)) {
-        issues.push('Belum ada kamar kosong di Lantai 1 (tidak kuat naik tangga)');
-      }
-      if (issues.length === 0) {
-        if (!st.upgrades.wifi_pro) issues.push('WiFi belum di-upgrade ke WiFi Pro');
-        if (!st.upgrades.fasad_mewah) issues.push('Tampilan depan kos belum di-upgrade Fasad Mewah');
-        if (issues.length === 0) issues.push('Sedang membandingkan harga & fasilitas dengan kos di seberang');
-      }
-      return issues.slice(0, 3);
-    };
-
-    const handleReply = (agreeChance: number, mult: number, agreeMsg: string, rejectMsg: string) => {
-      const agreed = Math.random() < agreeChance;
-      if (agreed) {
-        sfx.playBell();
-        host.openRpgDialogue({
-          speakerName: pt.name,
-          speakerRole: `${pt.archetypeLabel} · Setuju!`,
-          text: `"${agreeMsg}"`,
-          portrait,
-          portraitImage,
-          choices: [
-            {
-              label: `Lanjut pilih kamar kosong untuk ${pt.name}`,
-              tone: 'success',
-              onSelect: () => {
-                sfx.playClick();
-                host.openProspectiveModal('rooms', mult);
-              },
-            },
-            {
-              label: 'Nanti dulu ya',
-              onSelect: () => {
-                sfx.playClick();
-                host.closeModal();
-              },
-            },
-          ],
-        });
-      } else {
-        sfx.playAlert();
-        const shortcomings = buildKosShortcomings(mult);
-        const detailText = `${rejectMsg} Jujur menurut saya kekurangannya: ${shortcomings.join('; ')}.`;
-        const metaList = shortcomings.map((s) => `&bull; ${s}`).join('<br/>');
-        st.prospectiveTenant = null;
-        host.syncAndSave();
-        host.openRpgDialogue({
-          speakerName: pt.name,
-          speakerRole: `${pt.archetypeLabel} · Menolak`,
-          text: `"${detailText}"`,
-          metaHtml: `<b style="color:#b91c1c;">Alasan menolak &amp; kekurangan kos:</b><br/>${metaList}`,
-          portrait,
-          portraitImage,
-          choices: [
-            {
-              label: 'Baik, terima kasih masukannya! Nanti saya perbaiki.',
-              tone: 'danger',
-              onSelect: () => {
-                sfx.playClick();
-                host.closeModal();
-              },
-            },
-          ],
-        });
-      }
-    };
+    const handleReply = (agreeChance: number, mult: number, agreeMsg: string, rejectMsg: string) => handleProspectiveReply(host, st, pt, kosName, portrait, portraitImage, agreeChance, mult, agreeMsg, rejectMsg);
 
     host.openRpgDialogue({
       speakerName: pt.name,
@@ -228,9 +128,118 @@ export function openProspectiveModal(host: ProspectiveModalHost, stage: 'chat' |
         },
       ],
     });
-    return;
-  }
+}
 
+function buildProspectiveKosShortcomings(st: GameState, pt: NonNullable<GameState['prospectiveTenant']>, mult: number): string[] {
+      const issues: string[] = [];
+      const dirtyCount = st.trashSpots.filter((s) => s.active).length;
+      if (dirtyCount > 0) {
+        issues.push(`Kebersihan kurang (masih ada ${dirtyCount} titik sampah berserakan)`);
+      }
+      if (st.wifiBroken) {
+        issues.push('WiFi kos sedang mati / belum diperbaiki');
+      }
+      const emptyReady = st.rooms.filter((r) => !r.tenant && roomHasBed(r));
+      if (emptyReady.length === 0) {
+        issues.push('Belum ada kamar kosong siap huni yang punya Kasur');
+      } else {
+        if (emptyReady.some((r) => r.lampBroken)) {
+          issues.push('Ada lampu kamar kosong yang mati / putus');
+        }
+        // Check preferred furniture missing across all empty ready rooms
+        const missingPrefs = (pt.preferredFurniture ?? []).filter((fId) =>
+          emptyReady.every((r) => !r.furniture[fId])
+        );
+        if (missingPrefs.length > 0) {
+          const names = missingPrefs.map(
+            (fId) => FURNITURE_CATALOG.find((c) => c.id === fId)?.name ?? fId
+          );
+          issues.push(`Kamar kosong belum dilengkapi ${names.join(', ')}`);
+        }
+        const minRent = Math.min(
+          ...emptyReady.map((r) =>
+            Math.round(
+              computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme) * mult
+            )
+          )
+        );
+        if (mult > 1.05 || minRent > pt.dailyBudget) {
+          issues.push(
+            `Harga sewa terlalu mahal (${formatRupiah(minRent)}/10 hari, sedangkan budget maks ${formatRupiah(pt.dailyBudget)}/10 hari)`
+          );
+        }
+      }
+      if (st.rating < 3.5) {
+        issues.push(`Rating kos masih rendah (★${st.rating.toFixed(1)}), kalah saing sama kos sekitar`);
+      }
+      if (pt.storyArcId === 'mbah_darmi' && !emptyReady.some((r) => r.floor === 1)) {
+        issues.push('Belum ada kamar kosong di Lantai 1 (tidak kuat naik tangga)');
+      }
+      if (issues.length === 0) {
+        if (!st.upgrades.wifi_pro) issues.push('WiFi belum di-upgrade ke WiFi Pro');
+        if (!st.upgrades.fasad_mewah) issues.push('Tampilan depan kos belum di-upgrade Fasad Mewah');
+        if (issues.length === 0) issues.push('Sedang membandingkan harga & fasilitas dengan kos di seberang');
+      }
+      return issues.slice(0, 3);
+}
+
+function handleProspectiveReply(host: ProspectiveModalHost, st: GameState, pt: NonNullable<GameState['prospectiveTenant']>, kosName: string, portrait: ReturnType<ProspectiveModalHost['portraitForTenant']>, portraitImage: ReturnType<ProspectiveModalHost['portraitImageForTenant']>, agreeChance: number, mult: number, agreeMsg: string, rejectMsg: string): void {
+      const agreed = Math.random() < agreeChance;
+      if (agreed) {
+        sfx.playBell();
+        host.openRpgDialogue({
+          speakerName: pt.name,
+          speakerRole: `${pt.archetypeLabel} · Setuju!`,
+          text: `"${agreeMsg}"`,
+          portrait,
+          portraitImage,
+          choices: [
+            {
+              label: `Lanjut pilih kamar kosong untuk ${pt.name}`,
+              tone: 'success',
+              onSelect: () => {
+                sfx.playClick();
+                host.openProspectiveModal('rooms', mult);
+              },
+            },
+            {
+              label: 'Nanti dulu ya',
+              onSelect: () => {
+                sfx.playClick();
+                host.closeModal();
+              },
+            },
+          ],
+        });
+      } else {
+        sfx.playAlert();
+        const shortcomings = buildProspectiveKosShortcomings(st, pt, mult);
+        const detailText = `${rejectMsg} Jujur menurut saya kekurangannya: ${shortcomings.join('; ')}.`;
+        const metaList = shortcomings.map((s) => `&bull; ${s}`).join('<br/>');
+        st.prospectiveTenant = null;
+        host.syncAndSave();
+        host.openRpgDialogue({
+          speakerName: pt.name,
+          speakerRole: `${pt.archetypeLabel} · Menolak`,
+          text: `"${detailText}"`,
+          metaHtml: `<b style="color:#b91c1c;">Alasan menolak &amp; kekurangan kos:</b><br/>${metaList}`,
+          portrait,
+          portraitImage,
+          choices: [
+            {
+              label: 'Baik, terima kasih masukannya! Nanti saya perbaiki.',
+              tone: 'danger',
+              onSelect: () => {
+                sfx.playClick();
+                host.closeModal();
+              },
+            },
+          ],
+        });
+      }
+}
+
+function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: NonNullable<GameState['prospectiveTenant']>, portrait: ReturnType<ProspectiveModalHost['portraitForTenant']>, rentMultiplier: number): void {
   const readyRooms = st.rooms
     .map((room, rIdx) => ({ room, rIdx }))
     .filter(({ room }) => !room.tenant && roomHasBed(room));
@@ -286,6 +295,8 @@ export function openProspectiveModal(host: ProspectiveModalHost, stage: 'chat' |
             lastSatisfactionDelta: 0,
             matchScore: match.matchedCount,
             activity: 'in_room',
+            movedInDay: st.day,
+            movedInHour: st.timeOfDay,
           };
           if (pt.storyArcId) {
             const spArc = ensureStoryProgress(st);
@@ -331,3 +342,4 @@ export function openProspectiveModal(host: ProspectiveModalHost, stage: 'chat' |
     choices,
   });
 }
+

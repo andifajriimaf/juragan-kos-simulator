@@ -1,0 +1,182 @@
+import * as THREE from 'three';
+import type { GameState } from '../types';
+import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
+import { pickDynamicTenantGlb } from './tenantModels';
+import { makeBadgeSprite, makeCanvasTexture, tagInteractable } from './kosUtils';
+
+export interface LaundryCustomerVisualEntry {
+  root: THREE.Group;
+  rig: AnimatedFbxCharacter | null;
+  basket: THREE.Group;
+  badge: THREE.Sprite;
+  lastBadgeKey: string;
+  targetX: number;
+  targetZ: number;
+  clothesCount: number;
+}
+
+export interface DepartingLaundryCustomerEntry {
+  root: THREE.Group;
+  rig: AnimatedFbxCharacter | null;
+  exitX: number;
+  exitZ: number;
+}
+
+export interface LaundryCustomerSyncHost {
+  readonly laundryCustomersGroup: THREE.Group;
+  readonly laundryCustomerVisuals: Map<string, LaundryCustomerVisualEntry>;
+  readonly departingLaundryCustomers: DepartingLaundryCustomerEntry[];
+  readonly interactables: THREE.Object3D[];
+  readonly isRaining: boolean;
+  removeInteractable(obj: THREE.Object3D): void;
+  createLaundryBasketMesh(clean: boolean, clothesCount?: number): THREE.Group;
+  setSpriteBadge(sprite: THREE.Sprite, text: string, bg: string): void;
+}
+
+const SLOT_XS: readonly number[] = [-1.55, 0, 1.55];
+
+export function syncLaundryCustomersVisuals(
+  host: LaundryCustomerSyncHost,
+  state: GameState,
+  laundry: NonNullable<GameState['laundry']>,
+  held: NonNullable<GameState['laundry']>['held']
+): void {
+  const activeIds = new Set(laundry.customers.map((c) => c.id));
+  for (const [cid, vis] of host.laundryCustomerVisuals.entries()) {
+    if (!activeIds.has(cid)) {
+      host.removeInteractable(vis.root);
+      const laundryClosed = state.timeOfDay < 8 || state.timeOfDay >= 18;
+      if (laundryClosed) {
+        const closedTex = makeCanvasTexture(380, 74, (ctx, w, h) => {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+          ctx.beginPath();
+          ctx.roundRect(4, 4, w - 8, h - 14, 18);
+          ctx.fill();
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.fillStyle = '#fef3c7';
+          ctx.font = 'bold 24px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('Yah tutup, besok lagi deh', w / 2, (h - 8) / 2);
+        });
+        vis.badge.material.map?.dispose();
+        vis.badge.material.map = closedTex;
+        vis.badge.material.needsUpdate = true;
+        vis.badge.scale.set(2.35, 0.48, 1);
+        vis.badge.position.y = 2.28;
+        vis.rig?.setCarrying(vis.basket.visible);
+      } else {
+        vis.root.remove(vis.basket);
+        const cleanPkg = host.createLaundryBasketMesh(true, vis.clothesCount);
+        cleanPkg.position.set(0, 0.86, 0.34);
+        vis.root.add(cleanPkg);
+        host.setSpriteBadge(vis.badge, '✓', '#16a34a');
+        vis.rig?.setCarrying(true);
+      }
+      vis.rig?.setWalking(true);
+      host.departingLaundryCustomers.push({
+        root: vis.root,
+        rig: vis.rig,
+        exitX: 2.2,
+        exitZ: 5.8,
+      });
+      host.laundryCustomerVisuals.delete(cid);
+    }
+  }
+
+  laundry.customers.forEach((cust, idx) => {
+    const sx = SLOT_XS[idx % SLOT_XS.length];
+    let vis = host.laundryCustomerVisuals.get(cust.id);
+    if (!vis) {
+      const root = new THREE.Group();
+      root.position.set(1.9 + idx * 0.45, 0, 5.4);
+      root.rotation.y = Math.PI;
+      const basket = host.createLaundryBasketMesh(false, cust.clothesCount);
+      basket.position.set(0, 0.86, 0.34);
+      root.add(basket);
+      const badge = makeBadgeSprite(`${cust.clothesCount}PCS`, '#f97316');
+      badge.scale.set(0.62, 0.62, 1);
+      badge.position.set(0, 2.15, 0);
+      root.add(badge);
+      const hit = new THREE.Mesh(
+        new THREE.BoxGeometry(0.75, 1.75, 0.75),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hit.position.y = 0.9;
+      root.add(hit);
+      host.laundryCustomersGroup.add(root);
+      vis = {
+        root,
+        rig: null,
+        basket,
+        badge,
+        lastBadgeKey: `${cust.clothesCount}PCS|#f97316`,
+        targetX: sx,
+        targetZ: 2.95,
+        clothesCount: cust.clothesCount,
+      };
+      host.laundryCustomerVisuals.set(cust.id, vis);
+      host.interactables.push(root);
+
+      const custGlb = pickDynamicTenantGlb(cust.name, cust.isFemale);
+      void quaterniusChars
+        .createAsync({
+          gender: cust.isFemale ? 'female' : 'male',
+          shirtColor: cust.shirtColor,
+          pantsColor: cust.pantsColor,
+          skinColor: cust.skinColor,
+          hairColor: cust.hairColor,
+          outfitStyle: 'polo',
+          customGlbUrl: custGlb.url,
+          customGlbHeight: custGlb.height,
+        })
+        .then((rig) => {
+          if (!host.laundryCustomerVisuals.has(cust.id)) return;
+          rig.setWalking(true);
+          rig.setCarrying(cust.status === 'waiting_dropoff');
+          rig.setUmbrella(host.isRaining, 0x0ea5e9);
+          root.add(rig.group);
+          vis!.rig = rig;
+          tagInteractable(root, {
+            id: `laundry_customer_${cust.id}`,
+            kind: 'laundry_customer',
+            laundryIndex: idx,
+            label: `Pelanggan Laundry: ${cust.name} (${cust.clothesCount} pakaian)`,
+          });
+        });
+    }
+    vis.targetX = sx;
+    vis.targetZ = 2.95;
+    vis.clothesCount = cust.clothesCount;
+    vis.basket.visible = cust.status === 'waiting_dropoff';
+    vis.rig?.setCarrying(cust.status === 'waiting_dropoff');
+    const readyToHandBack = Boolean(held && held.clean && held.customerId === cust.id);
+    const bText = readyToHandBack
+      ? 'BAYAR'
+      : cust.status === 'waiting_dropoff'
+        ? `${cust.clothesCount}PCS`
+        : 'TUNGGU';
+    const bColor = readyToHandBack
+      ? '#16a34a'
+      : cust.status === 'waiting_dropoff'
+        ? '#f97316'
+        : '#64748b';
+    const bKey = `${bText}|${bColor}`;
+    if (vis.lastBadgeKey !== bKey) {
+      vis.lastBadgeKey = bKey;
+      host.setSpriteBadge(vis.badge, bText, bColor);
+    }
+    tagInteractable(vis.root, {
+      id: `laundry_customer_${cust.id}`,
+      kind: 'laundry_customer',
+      laundryIndex: idx,
+      label: readyToHandBack
+        ? `Serahkan cucian bersih ke ${cust.name} (+Rp ${(cust.clothesCount * 5_000).toLocaleString('id-ID')})`
+        : cust.status === 'waiting_dropoff'
+          ? `Terima ${cust.clothesCount} pakaian dari ${cust.name}`
+          : `${cust.name} menunggu cucian (${cust.clothesCount} pakaian)`,
+    });
+  });
+}

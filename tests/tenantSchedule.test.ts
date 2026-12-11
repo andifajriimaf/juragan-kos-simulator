@@ -42,3 +42,17 @@ test('tenants sleep and close their doors late at night', () => {
     assert.equal(r.doorOpen, false);
   }
 });
+
+test('newly moved-in tenants stay in_room unpacking instead of vanishing out immediately', () => {
+  const st = mockScheduleState(10.0, ['Sari', 'Budi', 'Rina', 'Andi', 'Dina', 'Fajar']);
+  for (const r of st.rooms) {
+    if (r.tenant) {
+      r.tenant.movedInDay = st.day;
+      r.tenant.movedInHour = 9.5;
+    }
+  }
+  updateTenantActivities(st);
+  for (const r of st.rooms) {
+    assert.equal(r.tenant?.activity, 'in_room');
+  }
+});

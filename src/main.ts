@@ -77,14 +77,39 @@ import { PlayerControls } from './controls/PlayerControls';
 import { CharacterCreatorUI, DEFAULT_APPEARANCE } from './ui/CharacterCreator';
 import { DialogueChoice, NpcDialogueUI } from './ui/dialogue/NpcDialogueUI';
 import { JuraganPhoneUI, makeUniqueNpcAvatar } from './ui/phone/JuraganPhoneUI';
+import type { PhoneCallbacks } from './ui/phone/JuraganPhoneUI';
 import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
 import { playCinematic } from './ui/dialogue/cinematic';
+import {
+  openBuDewiStoryEpisode as openBuDewiStoryEpisodeDialog,
+  openChapterCelebrationDialogue as openChapterCelebrationDialog,
+  openEpilogueEndingModal as openEpilogueEndingDialog,
+  openKangUjangStoryEpisode as openKangUjangStoryEpisodeDialog,
+  openRivalSomadVisitDialogue as openRivalSomadVisitDialog,
+  type StoryEpisodesHost,
+} from './ui/dialogue/storyEpisodes';
+import {
+  maybeTriggerDailyDramaDialog,
+  maybeTriggerDilemmaOrWeeklyOrIncidentDialog,
+  type DailyEventsHost,
+} from './ui/dialogue/dailyEvents';
+import { handleWarungCustomerInteraction } from './ui/interactions/warungCustomer';
+import { runUnlockAllForTesting } from './game/testModeUnlock';
+import { notifyDoorPackageWaAction } from './ui/interactions/doorPackageWa';
+import { openCharacterArcStepDialog } from './ui/dialogue/characterArcStep';
+import { tickLaundrySystem, type LaundryTickHost } from './game/laundryTick';
 import type { HelpTab } from './ui/help/helpContent';
 import { renderSettingsModalHtml, type SettingsTab } from './ui/settings/settingsContent';
 import { escapeHtml } from './ui/html';
 import { renderBankruptcyModalHtml } from './ui/modals/bankruptcyModal';
 import { HUD_TOUR_STEPS, renderHudTourCard } from './ui/help/hudTour';
 import { pauseMenuText } from './ui/modals/pauseMenu';
+import {
+  openNewGameDifficultyModal,
+  openTitleSlotPickerModal,
+  syncReturnToTitleDom,
+  type TitleScreenHost,
+} from './ui/titleScreen';
 import { runSelfTests, showSelfTestResults } from './ui/selftest';
 import { getRoomCenterX as getRoomCenterXCoord, updateTenantActivities } from './game/tenant/tenantSchedule';
 import {
@@ -126,6 +151,21 @@ import { consumeLaundrySupplies, laundryPricePerItem } from './game/economy/laun
 import { supplyPackCost } from './game/economy/supplyService';
 import { isBuDewiOpenTime, isLaundryOpenTime } from './game/economy/businessHours';
 import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals';
+import { sendRentReminderWaAction } from './ui/interactions/rentReminderWa';
+import { handleLaundryMachineInteractAction } from './ui/interactions/laundryMachineInteract';
+import { refreshTenantActivitiesTick } from './game/tenantActivityRefresh';
+import { openFurnitureRepairModalDialog } from './ui/modals/furnitureRepairModal';
+import { openDramaMediationDialog } from './ui/dialogue/dramaMediation';
+import { triggerSocialDramaIfEligible } from './game/socialDramaTrigger';
+import {
+  handleLaundryCustomerInteraction,
+  openLaundryMachinePrepDialog,
+  renderLaundryServeBar,
+  type LaundryUiFlowsHost,
+} from './ui/interactions/laundryUiFlows';
+import { updateRaycastTarget, type RaycastTargetHost } from './ui/interactions/raycastTargetSystem';
+import { launchRpgDialogue } from './ui/dialogue/rpgDialogueLauncher';
+import { launchQuickRepairMinigame } from './ui/modals/quickRepairMinigame';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
 import { openSettingsModal, type SettingsModalHost } from './ui/modals/settingsModal';
@@ -205,15 +245,15 @@ class JuraganKosGame {
   private creator: CharacterCreatorUI;
   private dialogue: NpcDialogueUI;
   private phone!: JuraganPhoneUI;
-  private renderer: THREE.WebGLRenderer;
+  private renderer!: THREE.WebGLRenderer;
   private isMobileDevice = false;
   private isAndroidDevice = false;
   private lastRenderTime = 0;
   private lastPlayerInputAt = performance.now();
   private mobileFrameCount = 0;
-  private camera: THREE.PerspectiveCamera;
-  private world: KosWorld;
-  private controls: PlayerControls;
+  private camera!: THREE.PerspectiveCamera;
+  private world!: KosWorld;
+  private controls!: PlayerControls;
   private raycaster = new THREE.Raycaster();
   private clock = new THREE.Clock();
 
@@ -255,6 +295,12 @@ class JuraganKosGame {
   private elPrompt = document.getElementById('interact-prompt')!;
   private elPromptLabel = document.getElementById('interact-label')!;
   private elTouchInteract = document.getElementById('touch-interact-btn')!;
+  private elJoyBase = document.getElementById('joystick-base');
+  private elJoyKnob = document.getElementById('joystick-knob');
+  private elTouchSprint = document.getElementById('touch-sprint-btn');
+  private lastSprintVisual = false;
+  private lastSprintLockedVisual = false;
+  private lastEnergyPct = -1;
   private elCarryPlantBar = document.getElementById('carry-plant-bar')!;
   private elCarryPlantLabel = document.getElementById('carry-plant-label')!;
   private btnPlaceCarriedPlant = document.getElementById('btn-place-carried-plant')!;
@@ -329,7 +375,346 @@ class JuraganKosGame {
 
     this.creator = new CharacterCreatorUI();
     this.dialogue = new NpcDialogueUI();
-    this.phone = new JuraganPhoneUI({
+    this.phone = new JuraganPhoneUI(this.createPhoneCallbacks());
+    this.initRenderer();
+    this.initCameraAndWorld();
+    this.initWorldCallbacksAndControls();
+    this.initViewportSync();
+    this.registerLifecycleListeners();
+    this.registerModalFocusTrap();
+    const versionEl = document.getElementById('app-version');
+    if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
+    if (new URLSearchParams(window.location.search).get('selftest') === '1') {
+      window.setTimeout(() => {
+        const results = runSelfTests();
+        const rows = showSelfTestResults(results, (msg, variant) => this.toast(msg, variant));
+        this.openModal('Self-test Logika', rows);
+      }, 1200);
+    }
+    this.animate();
+  }
+
+  private saveDebounceTimer: number | null = null;
+
+  private calcPixelRatio(w: number, h: number): number {
+    if (!this.isMobileDevice) return Math.min(window.devicePixelRatio, 1.5);
+    // Crisp, anti-aliased graphics on iOS & Android (never pixelated) with lower GPU thermal load
+    const isLargeTablet = w * h >= 700_000;
+    return Math.min(window.devicePixelRatio, isLargeTablet ? 1.25 : 1.35);
+  }
+
+  private initRenderer(): void {
+    const container = document.getElementById('game-container')!;
+    this.isMobileDevice =
+      window.matchMedia?.('(pointer: coarse)').matches ||
+      /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    this.isAndroidDevice = /Android/i.test(navigator.userAgent);
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: this.isMobileDevice ? 'low-power' : 'high-performance',
+    });
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.basePixelRatio = this.calcPixelRatio(window.innerWidth, window.innerHeight);
+    this.renderer.setPixelRatio(this.basePixelRatio * this.dynQualityScale);
+    // Disable heavy real-time shadow pass on mobile to keep sharp 1.5x+AA resolution cool & stutter-free;
+    // PC keeps full real-time soft shadows!
+    this.renderer.shadowMap.enabled = !this.isMobileDevice;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(this.renderer.domElement);
+
+    // Protect mobile/tablet WebGL tabs from sudden context loss or silent data loss on OS tab suspend
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.save();
+    }, { signal: this.uiAbort.signal });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.world.syncState(this.state);
+      this.renderer.render(this.scene(), this.camera);
+    }, { signal: this.uiAbort.signal });
+    // pagehide/visibilitychange sudah ditangani sekali di bawah lewat flushSaveNow() (simpan sinkron),
+    // jadi tidak didaftarkan lagi di sini agar tidak menulis save dua kali.
+    const markInputActive = () => {
+      this.lastPlayerInputAt = performance.now();
+    };
+    window.addEventListener('pointerdown', markInputActive, { passive: true, signal: this.uiAbort.signal });
+    window.addEventListener('pointermove', markInputActive, { passive: true, signal: this.uiAbort.signal });
+    window.addEventListener('touchstart', markInputActive, { passive: true, signal: this.uiAbort.signal });
+    window.addEventListener('touchmove', markInputActive, { passive: true, signal: this.uiAbort.signal });
+    window.addEventListener('keydown', markInputActive, { passive: true, signal: this.uiAbort.signal });
+  }
+
+  private initCameraAndWorld(): void {
+    this.camera = new THREE.PerspectiveCamera(
+      62,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      220
+    );
+
+    setTextureMaxAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
+    this.world = new KosWorld();
+    let savedGfx: string | null = null;
+    try {
+      savedGfx = localStorage.getItem(GFX_PRESET_KEY);
+    } catch {
+      savedGfx = null;
+    }
+    this.graphicsLite = savedGfx ? savedGfx === 'lite' : this.isAndroidDevice;
+    this.applyGraphicsPreset(this.graphicsLite, false);
+    // Procedural HDRI Sky Environment Map via PMREMGenerator (deferred after first frame so boot loader stays smooth; skip on Android GPUs)
+    if (!this.isAndroidDevice) {
+      window.setTimeout(() => {
+        try {
+          const pmrem = new THREE.PMREMGenerator(this.renderer);
+          pmrem.compileEquirectangularShader();
+          const envScene = new THREE.Scene();
+          const envGeo = new THREE.SphereGeometry(20, 24, 16);
+          const envMat = new THREE.ShaderMaterial({
+            side: THREE.BackSide,
+            uniforms: {
+              topColor: { value: new THREE.Color(0x5ea9e8) },
+              horizonColor: { value: new THREE.Color(0xfff1dc) },
+              bottomColor: { value: new THREE.Color(0x7c6550) },
+              sunDir: { value: new THREE.Vector3(0.5, 0.72, 0.48).normalize() },
+            },
+            vertexShader: `
+              varying vec3 vWorldPos;
+              void main() {
+                vWorldPos = position;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+              }
+            `,
+            fragmentShader: `
+              uniform vec3 topColor;
+              uniform vec3 horizonColor;
+              uniform vec3 bottomColor;
+              uniform vec3 sunDir;
+              varying vec3 vWorldPos;
+              void main() {
+                vec3 dir = normalize(vWorldPos);
+                float h = dir.y;
+                vec3 col = h >= 0.0
+                  ? mix(horizonColor, topColor, pow(clamp(h, 0.0, 1.0), 0.55))
+                  : mix(horizonColor, bottomColor, pow(clamp(-h, 0.0, 1.0), 0.5));
+                float sunDot = max(dot(dir, sunDir), 0.0);
+                col += vec3(1.0, 0.92, 0.76) * pow(sunDot, 24.0) * 1.6;
+                gl_FragColor = vec4(col, 1.0);
+              }
+            `,
+          });
+          envScene.add(new THREE.Mesh(envGeo, envMat));
+          const envRT = pmrem.fromScene(envScene, 0.04);
+          this.world.scene.environment = envRT.texture;
+          (this.world.scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = 0.36;
+          envGeo.dispose();
+          envMat.dispose();
+          pmrem.dispose();
+        } catch {
+          // Fallback safely on restricted WebGL contexts
+        }
+      }, 150);
+    }
+  }
+
+  private initWorldCallbacksAndControls(): void {
+    this.world.onOjolParked = () => {
+      sfx.playHorn('motor');
+    };
+    let lastNotifiedRivalStage = -1;
+    this.world.onRivalArrived = (stage: number) => {
+      if (!this.started || stage === lastNotifiedRivalStage) return;
+      lastNotifiedRivalStage = stage;
+      sfx.playBell();
+      const msg =
+        stage === 0
+          ? 'Juragan Somad (Rival Kos Melati) datang di gerbang depan! Temui dia di gerbang.'
+          : stage === 1
+            ? 'Juragan Somad (Rival Kos Melati) datang lagi di gerbang depan!'
+            : 'Juragan Somad datang di gerbang depan ingin bicara denganmu!';
+      this.toast(msg);
+      this.updateHUD();
+    };
+    this.world.onTrafficHonk = (kind) => {
+      sfx.playHorn(kind);
+    };
+    this.controls = new PlayerControls(
+      this.camera,
+      this.renderer.domElement,
+      this.world.playerRoot,
+      (walking) => this.world.setPlayerWalking(walking)
+    );
+
+    if (this.hasExistingSave) {
+      this.world.setPlayerAppearance(this.state.player);
+    }
+    this.world.syncState(this.state);
+    this.updateHUD();
+    this.bindUI();
+
+    if (this.isMobileDevice) {
+      // Prune shadow casting on small/late-loaded GLB decor meshes once after boot & late loads (no infinite 3s interval stutter!)
+      this.world.pruneMobileShadowCasters();
+      window.setTimeout(() => this.world.pruneMobileShadowCasters(), 2500);
+      window.setTimeout(() => this.world.pruneMobileShadowCasters(), 7000);
+    }
+  }
+
+  private initViewportSync(): void {
+    let lastViewportW = 0;
+    let lastViewportH = 0;
+    let lastAppliedDpr = 0;
+    const syncViewportSize = () => {
+      const vv = window.visualViewport;
+      const vw = Math.max(1, Math.round(vv?.width ?? window.innerWidth));
+      const vh = Math.max(1, Math.round(vv?.height ?? window.innerHeight));
+      const isPhonePortrait = this.isMobileDevice && vh > vw && Math.min(vw, vh) <= 560;
+      document.body.classList.toggle('auto-landscape-rotated', isPhonePortrait);
+      const container = document.getElementById('game-container') || document.body;
+      const w = isPhonePortrait ? vh : Math.max(1, container.clientWidth || vw);
+      const h = isPhonePortrait ? vw : Math.max(1, container.clientHeight || vh);
+      if (isPhonePortrait) {
+        document.body.style.width = `${w}px`;
+        document.body.style.height = `${h}px`;
+        document.body.style.top = `${Math.round(vv?.offsetTop ?? 0)}px`;
+        document.body.style.left = `${Math.round((vv?.offsetLeft ?? 0) + vw)}px`;
+      } else {
+        document.body.style.width = '';
+        document.body.style.height = '';
+        document.body.style.top = '';
+        document.body.style.left = '';
+      }
+      const nextDpr = (this.basePixelRatio = this.calcPixelRatio(w, h)) * this.dynQualityScale;
+      if (w !== lastViewportW || h !== lastViewportH || Math.abs(nextDpr - lastAppliedDpr) > 0.001) {
+        lastViewportW = w;
+        lastViewportH = h;
+        lastAppliedDpr = nextDpr;
+        this.camera.aspect = w / h;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setPixelRatio(nextDpr);
+        this.renderer.setSize(w, h, false);
+        this.renderer.domElement.style.width = '100%';
+        this.renderer.domElement.style.height = '100%';
+        this.renderer.domElement.style.display = 'block';
+      }
+      if (!this.started && this.titleScreenFrozen) {
+        this.titleScreenFrozen = false;
+        this.titleBootFramesLeft = 2;
+      }
+    };
+    syncViewportSize();
+    window.addEventListener('resize', syncViewportSize, { signal: this.uiAbort.signal });
+    window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 150), { signal: this.uiAbort.signal });
+    window.visualViewport?.addEventListener('resize', syncViewportSize, { signal: this.uiAbort.signal });
+    window.visualViewport?.addEventListener('scroll', syncViewportSize, { signal: this.uiAbort.signal });
+    const canvasHost = document.getElementById('game-container');
+    if (canvasHost && typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(syncViewportSize).observe(canvasHost);
+    }
+  }
+
+  private registerLifecycleListeners(): void {
+    window.addEventListener('pagehide', (ev) => {
+      this.flushSaveNow();
+      this.dialogue.dispose();
+      // Saat halaman masuk bfcache (`persisted`) halaman akan dipakai lagi tanpa reload,
+      // jadi AudioContext & scene GPU jangan dibuang — nanti semua suara/render mati sampai reload manual.
+      if (!ev.persisted) {
+        this.dispose();
+        sfx.dispose();
+      }
+    }, { signal: this.uiAbort.signal });
+    window.addEventListener('pageshow', () => {
+      // Kembali dari bfcache/background: pastikan AudioContext & BGM hidup lagi.
+      sfx.resumeFromBackground();
+    }, { signal: this.uiAbort.signal });
+    let lastAssetErrToastAt = 0;
+    window.addEventListener('kos-asset-error', () => {
+      // Model GLB gagal dimuat (biasanya cache/jaringan): beri tahu sekali per 4 detik,
+      // jangan spam toast saat banyak NPC gagal sekaligus.
+      const now = performance.now();
+      if (now - lastAssetErrToastAt < 4000) return;
+      lastAssetErrToastAt = now;
+      this.toast(
+        'Sebagian model 3D gagal dimuat — memakai model cadangan. Cek koneksi lalu muat ulang halaman.',
+        'warn'
+      );
+    }, { signal: this.uiAbort.signal });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.flushSaveNow();
+        sfx.pauseForBackground();
+      } else {
+        sfx.resumeFromBackground();
+      }
+    }, { signal: this.uiAbort.signal });
+    let lastErrToastAt = 0;
+    window.addEventListener('error', (ev) => {
+      const msg = String(ev?.message || '');
+      if (!msg || msg === 'Script error.') return;
+      recordRuntimeError(
+        {
+          source: 'error',
+          message: msg,
+          detail: ev?.filename ? `${ev.filename}:${ev.lineno ?? 0}:${ev.colno ?? 0}` : undefined,
+        },
+        localStorage
+      );
+      const now = performance.now();
+      if (now - lastErrToastAt < 5000) return;
+      lastErrToastAt = now;
+      this.toast(`Gangguan ringan terdeteksi (${msg.slice(0, 60)}).`, 'warn');
+    }, { signal: this.uiAbort.signal });
+    window.addEventListener('unhandledrejection', (ev) => {
+      const reason = String((ev as PromiseRejectionEvent)?.reason || '');
+      if (reason.includes('NotAllowedError') || reason.includes('AudioContext')) return;
+      recordRuntimeError({ source: 'rejection', message: reason || 'Unhandled promise rejection' }, localStorage);
+      const now = performance.now();
+      if (now - lastErrToastAt < 5000) return;
+      lastErrToastAt = now;
+      this.toast('Terjadi gangguan jaringan/memori ringan — game tetap lanjut.', 'warn');
+    }, { signal: this.uiAbort.signal });
+  }
+
+  private registerModalFocusTrap(): void {
+    // Modal keyboard focus trap (Tab / Shift+Tab stays inside open modal)
+    this.elModalBackdrop.addEventListener('keydown', (ev) => {
+      if (!this.modalOpen || ev.key !== 'Tab') return;
+      const focusables = Array.from(
+        this.elModalBackdrop.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (ev.shiftKey && document.activeElement === first) {
+        ev.preventDefault();
+        last.focus();
+      } else if (!ev.shiftKey && document.activeElement === last) {
+        ev.preventDefault();
+        first.focus();
+      }
+    }, { signal: this.uiAbort.signal });
+  }
+
+  private createPhoneCallbacks(): PhoneCallbacks {
+    return {
+      ...this.phoneWaCallbacks(),
+      ...this.phoneShopCallbacks(),
+      ...this.phoneStaffCallbacks(),
+      ...this.phonePlantCallbacks(),
+      ...this.phoneLoanCallbacks(),
+      ...this.phoneThemeCallbacks(),
+    };
+  }
+
+  private phoneWaCallbacks(): Pick<PhoneCallbacks, 'onResolvePaidComplaint' | 'onClaimWishReward' | 'onOpenShop' | 'onSendRentReminder' | 'onNotifyDoorPackage' | 'onMarkWaRead'> {
+    return {
       onResolvePaidComplaint: (roomIdx) => this.resolvePaidComplaint(roomIdx),
       onClaimWishReward: (roomIdx) => this.claimWishReward(roomIdx),
       onOpenShop: () => this.openPhone('shop'),
@@ -344,6 +729,11 @@ class JuraganKosGame {
         this.updateHUD();
         this.save();
       },
+    };
+  }
+
+  private phoneShopCallbacks(): Pick<PhoneCallbacks, 'onBuyPaint' | 'onInstallStock' | 'onBuyFurniture' | 'onBuyExteriorPaint' | 'onTogglePromo' | 'onBuyUpgrade' | 'onOpenSideBusiness'> {
+    return {
       onBuyPaint: (roomIdx, pid) => {
         const paint = getWallPaint(pid);
         const room = this.state.rooms[roomIdx];
@@ -481,6 +871,11 @@ class JuraganKosGame {
           this.openSideBusinessModal();
         }
       },
+    };
+  }
+
+  private phoneStaffCallbacks(): Pick<PhoneCallbacks, 'onClaimAchievement' | 'onAdoptPetCat' | 'onAdoptPetDog' | 'onHireStaff' | 'onHireLaundryStaff' | 'onNegotiateStaffSalary' | 'onPayStaffArrears'> {
+    return {
       onClaimAchievement: (achId) => {
         const ach = ACHIEVEMENTS.find((a) => a.id === achId);
         if (!ach || !ach.isUnlocked(this.state)) return;
@@ -530,6 +925,11 @@ class JuraganKosGame {
       onPayStaffArrears: () => {
         this.payStaffArrears();
       },
+    };
+  }
+
+  private phonePlantCallbacks(): Pick<PhoneCallbacks, 'onBuyPlant' | 'onPlacePlant' | 'onRemoveNearestPlant'> {
+    return {
       onBuyPlant: (kind) => {
         const price = kind === 'maple' ? 180_000 : 75_000;
         if (this.state.money < price) {
@@ -581,6 +981,15 @@ class JuraganKosGame {
         this.toast(`${removed.kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai'} dicabut & dikembalikan ke stok!`);
         this.syncAndSave();
       },
+    };
+  }
+
+  private phoneLoanCallbacks(): Pick<PhoneCallbacks, 'onBuyKosMelati' | 'onTakeLoan' | 'onToggleLoanAutoDebit' | 'onRepayLoan' | 'onBuySupplies' | 'onEmergencySellFurniture' | 'onEmergencyDailyRent'> {
+    return { ...this.phoneLoanTakeCallbacks(), ...this.phoneRepayCallbacks(), ...this.phoneEmergencyCallbacks() };
+  }
+
+  private phoneLoanTakeCallbacks(): Pick<PhoneCallbacks, 'onBuyKosMelati' | 'onTakeLoan' | 'onToggleLoanAutoDebit'> {
+    return {
       onBuyKosMelati: () => {
         const sp = ensureStoryProgress(this.state);
         if (sp.kosMelatiBought) return;
@@ -658,6 +1067,11 @@ class JuraganKosGame {
         );
         this.syncAndSave();
       },
+    };
+  }
+
+  private phoneRepayCallbacks(): Pick<PhoneCallbacks, 'onRepayLoan' | 'onBuySupplies'> {
+    return {
       onRepayLoan: (amount?: number) => {
         const risk = this.ensureRisk();
         if (risk.loanBalance <= 0) return;
@@ -733,6 +1147,11 @@ class JuraganKosGame {
         sfx.playCash();
         this.syncAndSave();
       },
+    };
+  }
+
+  private phoneEmergencyCallbacks(): Pick<PhoneCallbacks, 'onEmergencySellFurniture' | 'onEmergencyDailyRent'> {
+    return {
       onEmergencySellFurniture: () => {
         // Sell one non-bed furniture item at 50% buy price
         for (const r of this.state.rooms) {
@@ -774,6 +1193,11 @@ class JuraganKosGame {
         this.toast(`Kamar ${emptyRoom.id} disewakan harian +${formatRupiah(income)}!`);
         this.syncAndSave();
       },
+    };
+  }
+
+  private phoneThemeCallbacks(): Pick<PhoneCallbacks, 'onEmergencyAdvanceRent' | 'onBuyKosTheme' | 'onBuyYardDecor' | 'onClaimWeeklyChallenge' | 'onPayLebaranThr' | 'onOpenRooms' | 'onClose'> {
+    return {
       onEmergencyAdvanceRent: () => {
         const chores = this.ensureDailyChores();
         if (chores.emergencyAdvanceRentUsed) {
@@ -813,312 +1237,16 @@ class JuraganKosGame {
       onPayLebaranThr: () => {
         this.payLebaranThr();
       },
+      onOpenRooms: () => {
+        this.phone.close();
+        this.openRoomsModal();
+      },
       onClose: () => {
         this.modalOpen = false;
         if (this.started) this.controls.setEnabled(true);
       },
-    });
-
-    const container = document.getElementById('game-container')!;
-    this.isMobileDevice =
-      window.matchMedia?.('(pointer: coarse)').matches ||
-      /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-    this.isAndroidDevice = /Android/i.test(navigator.userAgent);
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: this.isMobileDevice ? 'low-power' : 'high-performance',
-    });
-    const calcPixelRatio = (w: number, h: number) => {
-      if (!this.isMobileDevice) return Math.min(window.devicePixelRatio, 1.5);
-      // Crisp, anti-aliased graphics on iOS & Android (never pixelated) with lower GPU thermal load
-      const isLargeTablet = w * h >= 700_000;
-      return Math.min(window.devicePixelRatio, isLargeTablet ? 1.25 : 1.35);
     };
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.basePixelRatio = calcPixelRatio(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(this.basePixelRatio * this.dynQualityScale);
-    // Disable heavy real-time shadow pass on mobile to keep sharp 1.5x+AA resolution cool & stutter-free;
-    // PC keeps full real-time soft shadows!
-    this.renderer.shadowMap.enabled = !this.isMobileDevice;
-    this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.shadowMap.needsUpdate = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    container.appendChild(this.renderer.domElement);
-
-    // Protect mobile/tablet WebGL tabs from sudden context loss or silent data loss on OS tab suspend
-    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
-      e.preventDefault();
-      this.save();
-    });
-    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
-      this.world.syncState(this.state);
-      this.renderer.render(this.scene(), this.camera);
-    });
-    // pagehide/visibilitychange sudah ditangani sekali di bawah lewat flushSaveNow() (simpan sinkron),
-    // jadi tidak didaftarkan lagi di sini agar tidak menulis save dua kali.
-    const markInputActive = () => {
-      this.lastPlayerInputAt = performance.now();
-    };
-    window.addEventListener('pointerdown', markInputActive, { passive: true });
-    window.addEventListener('pointermove', markInputActive, { passive: true });
-    window.addEventListener('touchstart', markInputActive, { passive: true });
-    window.addEventListener('touchmove', markInputActive, { passive: true });
-    window.addEventListener('keydown', markInputActive, { passive: true });
-
-    this.camera = new THREE.PerspectiveCamera(
-      62,
-      window.innerWidth / window.innerHeight,
-      0.1,
-      220
-    );
-
-    setTextureMaxAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
-    this.world = new KosWorld();
-    let savedGfx: string | null = null;
-    try {
-      savedGfx = localStorage.getItem(GFX_PRESET_KEY);
-    } catch {
-      savedGfx = null;
-    }
-    this.graphicsLite = savedGfx ? savedGfx === 'lite' : this.isAndroidDevice;
-    this.applyGraphicsPreset(this.graphicsLite, false);
-    // Procedural HDRI Sky Environment Map via PMREMGenerator (deferred after first frame so boot loader stays smooth; skip on Android GPUs)
-    if (!this.isAndroidDevice) {
-      window.setTimeout(() => {
-        try {
-          const pmrem = new THREE.PMREMGenerator(this.renderer);
-          pmrem.compileEquirectangularShader();
-          const envScene = new THREE.Scene();
-          const envGeo = new THREE.SphereGeometry(20, 24, 16);
-          const envMat = new THREE.ShaderMaterial({
-            side: THREE.BackSide,
-            uniforms: {
-              topColor: { value: new THREE.Color(0x5ea9e8) },
-              horizonColor: { value: new THREE.Color(0xfff1dc) },
-              bottomColor: { value: new THREE.Color(0x7c6550) },
-              sunDir: { value: new THREE.Vector3(0.5, 0.72, 0.48).normalize() },
-            },
-            vertexShader: `
-              varying vec3 vWorldPos;
-              void main() {
-                vWorldPos = position;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-              }
-            `,
-            fragmentShader: `
-              uniform vec3 topColor;
-              uniform vec3 horizonColor;
-              uniform vec3 bottomColor;
-              uniform vec3 sunDir;
-              varying vec3 vWorldPos;
-              void main() {
-                vec3 dir = normalize(vWorldPos);
-                float h = dir.y;
-                vec3 col = h >= 0.0
-                  ? mix(horizonColor, topColor, pow(clamp(h, 0.0, 1.0), 0.55))
-                  : mix(horizonColor, bottomColor, pow(clamp(-h, 0.0, 1.0), 0.5));
-                float sunDot = max(dot(dir, sunDir), 0.0);
-                col += vec3(1.0, 0.92, 0.76) * pow(sunDot, 24.0) * 1.6;
-                gl_FragColor = vec4(col, 1.0);
-              }
-            `,
-          });
-          envScene.add(new THREE.Mesh(envGeo, envMat));
-          const envRT = pmrem.fromScene(envScene, 0.04);
-          this.world.scene.environment = envRT.texture;
-          (this.world.scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = 0.36;
-          envGeo.dispose();
-          envMat.dispose();
-          pmrem.dispose();
-        } catch {
-          // Fallback safely on restricted WebGL contexts
-        }
-      }, 150);
-    }
-    this.world.onOjolParked = () => {
-      sfx.playHorn('motor');
-    };
-    let lastNotifiedRivalStage = -1;
-    this.world.onRivalArrived = (stage: number) => {
-      if (!this.started || stage === lastNotifiedRivalStage) return;
-      lastNotifiedRivalStage = stage;
-      sfx.playBell();
-      const msg =
-        stage === 0
-          ? 'Juragan Somad (Rival Kos Melati) datang di gerbang depan! Temui dia di gerbang.'
-          : stage === 1
-            ? 'Juragan Somad (Rival Kos Melati) datang lagi di gerbang depan!'
-            : 'Juragan Somad datang di gerbang depan ingin bicara denganmu!';
-      this.toast(msg);
-      this.updateHUD();
-    };
-    this.world.onTrafficHonk = (kind) => {
-      sfx.playHorn(kind);
-    };
-    this.controls = new PlayerControls(
-      this.camera,
-      this.renderer.domElement,
-      this.world.playerRoot,
-      (walking) => this.world.setPlayerWalking(walking)
-    );
-
-    if (this.hasExistingSave) {
-      this.world.setPlayerAppearance(this.state.player);
-    }
-    this.world.syncState(this.state);
-    this.updateHUD();
-    this.bindUI();
-
-    if (this.isMobileDevice) {
-      // Prune shadow casting on small/late-loaded GLB decor meshes once after boot & late loads (no infinite 3s interval stutter!)
-      this.world.pruneMobileShadowCasters();
-      window.setTimeout(() => this.world.pruneMobileShadowCasters(), 2500);
-      window.setTimeout(() => this.world.pruneMobileShadowCasters(), 7000);
-    }
-
-    let lastViewportW = 0;
-    let lastViewportH = 0;
-    let lastAppliedDpr = 0;
-    const syncViewportSize = () => {
-      const vv = window.visualViewport;
-      const vw = Math.max(1, Math.round(vv?.width ?? window.innerWidth));
-      const vh = Math.max(1, Math.round(vv?.height ?? window.innerHeight));
-      const isPhonePortrait = this.isMobileDevice && vh > vw && Math.min(vw, vh) <= 560;
-      document.body.classList.toggle('auto-landscape-rotated', isPhonePortrait);
-      const container = document.getElementById('game-container') || document.body;
-      const w = isPhonePortrait ? vh : Math.max(1, container.clientWidth || vw);
-      const h = isPhonePortrait ? vw : Math.max(1, container.clientHeight || vh);
-      if (isPhonePortrait) {
-        document.body.style.width = `${w}px`;
-        document.body.style.height = `${h}px`;
-        document.body.style.top = `${Math.round(vv?.offsetTop ?? 0)}px`;
-        document.body.style.left = `${Math.round((vv?.offsetLeft ?? 0) + vw)}px`;
-      } else {
-        document.body.style.width = '';
-        document.body.style.height = '';
-        document.body.style.top = '';
-        document.body.style.left = '';
-      }
-      const nextDpr = (this.basePixelRatio = calcPixelRatio(w, h)) * this.dynQualityScale;
-      if (w !== lastViewportW || h !== lastViewportH || Math.abs(nextDpr - lastAppliedDpr) > 0.001) {
-        lastViewportW = w;
-        lastViewportH = h;
-        lastAppliedDpr = nextDpr;
-        this.camera.aspect = w / h;
-        this.camera.updateProjectionMatrix();
-        this.renderer.setPixelRatio(nextDpr);
-        this.renderer.setSize(w, h, false);
-        this.renderer.domElement.style.width = '100%';
-        this.renderer.domElement.style.height = '100%';
-        this.renderer.domElement.style.display = 'block';
-      }
-      if (!this.started && this.titleScreenFrozen) {
-        this.titleScreenFrozen = false;
-        this.titleBootFramesLeft = 2;
-      }
-    };
-    syncViewportSize();
-    window.addEventListener('resize', syncViewportSize);
-    window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 150));
-    window.visualViewport?.addEventListener('resize', syncViewportSize);
-    window.visualViewport?.addEventListener('scroll', syncViewportSize);
-    const canvasHost = document.getElementById('game-container');
-    if (canvasHost && typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(syncViewportSize).observe(canvasHost);
-    }
-
-    window.addEventListener('pagehide', (ev) => {
-      this.flushSaveNow();
-      this.dialogue.dispose();
-      // Saat halaman masuk bfcache (`persisted`) halaman akan dipakai lagi tanpa reload,
-      // jadi AudioContext jangan dibuang — nanti semua suara mati sampai reload manual.
-      if (!ev.persisted) sfx.dispose();
-    });
-    window.addEventListener('pageshow', () => {
-      // Kembali dari bfcache/background: pastikan AudioContext & BGM hidup lagi.
-      sfx.resumeFromBackground();
-    });
-    let lastAssetErrToastAt = 0;
-    window.addEventListener('kos-asset-error', () => {
-      // Model GLB gagal dimuat (biasanya cache/jaringan): beri tahu sekali per 4 detik,
-      // jangan spam toast saat banyak NPC gagal sekaligus.
-      const now = performance.now();
-      if (now - lastAssetErrToastAt < 4000) return;
-      lastAssetErrToastAt = now;
-      this.toast(
-        'Sebagian model 3D gagal dimuat — memakai model cadangan. Cek koneksi lalu muat ulang halaman.',
-        'warn'
-      );
-    });
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        this.flushSaveNow();
-        sfx.pauseForBackground();
-      } else {
-        sfx.resumeFromBackground();
-      }
-    });
-    let lastErrToastAt = 0;
-    window.addEventListener('error', (ev) => {
-      const msg = String(ev?.message || '');
-      if (!msg || msg === 'Script error.') return;
-      recordRuntimeError(
-        {
-          source: 'error',
-          message: msg,
-          detail: ev?.filename ? `${ev.filename}:${ev.lineno ?? 0}:${ev.colno ?? 0}` : undefined,
-        },
-        localStorage
-      );
-      const now = performance.now();
-      if (now - lastErrToastAt < 5000) return;
-      lastErrToastAt = now;
-      this.toast(`Gangguan ringan terdeteksi (${msg.slice(0, 60)}).`, 'warn');
-    });
-    window.addEventListener('unhandledrejection', (ev) => {
-      const reason = String((ev as PromiseRejectionEvent)?.reason || '');
-      if (reason.includes('NotAllowedError') || reason.includes('AudioContext')) return;
-      recordRuntimeError({ source: 'rejection', message: reason || 'Unhandled promise rejection' }, localStorage);
-      const now = performance.now();
-      if (now - lastErrToastAt < 5000) return;
-      lastErrToastAt = now;
-      this.toast('Terjadi gangguan jaringan/memori ringan — game tetap lanjut.', 'warn');
-    });
-    // Modal keyboard focus trap (Tab / Shift+Tab stays inside open modal)
-    this.elModalBackdrop.addEventListener('keydown', (ev) => {
-      if (!this.modalOpen || ev.key !== 'Tab') return;
-      const focusables = Array.from(
-        this.elModalBackdrop.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        )
-      ).filter((el) => el.offsetParent !== null);
-      if (focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (ev.shiftKey && document.activeElement === first) {
-        ev.preventDefault();
-        last.focus();
-      } else if (!ev.shiftKey && document.activeElement === last) {
-        ev.preventDefault();
-        first.focus();
-      }
-    });
-    const versionEl = document.getElementById('app-version');
-    if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
-    if (new URLSearchParams(window.location.search).get('selftest') === '1') {
-      window.setTimeout(() => {
-        const results = runSelfTests();
-        const rows = showSelfTestResults(results, (msg, variant) => this.toast(msg, variant));
-        this.openModal('Self-test Logika', rows);
-      }, 1200);
-    }
-    this.animate();
   }
-
-  private saveDebounceTimer: number | null = null;
 
   private flushSaveNow() {
     if (this.saveDebounceTimer !== null) {
@@ -1373,152 +1501,31 @@ class JuraganKosGame {
   }
 
   private maybeTriggerSocialDrama(events: string[]) {
-    const lvl = this.getEffectiveUnlockLevel();
-    if (lvl < 2) return;
-    if (this.state.activeDrama && !this.state.activeDrama.resolved) return;
-    const occupied = this.state.rooms
-      .map((r, idx) => ({ r, idx }))
-      .filter((x) => x.r.tenant !== null);
-    if (occupied.length < 2) return;
-    if (this.state.day - (this.state.lastDramaDay ?? 0) < 2) return;
-    if (Math.random() > 0.65) return;
-
-    const a = occupied[Math.floor(Math.random() * occupied.length)];
-    const others = occupied.filter((x) => x.idx !== a.idx);
-    const b = others[Math.floor(Math.random() * others.length)];
-    const templates: Array<{
-      kind: 'musik_malam' | 'teras_berantakan' | 'jemuran_hilang' | 'masak_bareng';
-      title: string;
-      desc: string;
-    }> = [
+    triggerSocialDramaIfEligible(
       {
-        kind: 'musik_malam',
-        title: 'Musik Kencang Tengah Malam',
-        desc: `${a.r.tenant!.name} (Kamar ${a.r.id}) menyetel musik terlalu kencang sampai ${b.r.tenant!.name} tidak bisa tidur!`,
+        state: this.state,
+        getEffectiveUnlockLevel: () => this.getEffectiveUnlockLevel(),
+        portraitImageForTenant: (t) => this.portraitImageForTenant(t),
       },
-      {
-        kind: 'teras_berantakan',
-        title: 'Sandal & Sampah di Teras',
-        desc: `${a.r.tenant!.name} & ${b.r.tenant!.name} cekcok soal sandal dan bungkus makanan yang berserakan di teras depan kamar!`,
-      },
-      {
-        kind: 'jemuran_hilang',
-        title: 'Kaos Kesayangan Tertukar',
-        desc: `Baju ${a.r.tenant!.name} tertukar dengan milik ${b.r.tenant!.name} dan keduanya saling nuduh!`,
-      },
-      {
-        kind: 'masak_bareng',
-        title: 'Patungan Masak Bareng Halaman',
-        desc: `${a.r.tenant!.name} & ${b.r.tenant!.name} mengajak bikin acara masak mie bareng di halaman kos!`,
-      },
-    ];
-    const pick = templates[Math.floor(Math.random() * templates.length)];
-    this.state.lastDramaDay = this.state.day;
-    this.state.activeDrama = {
-      id: `drama_${this.state.day}_${pick.kind}`,
-      kind: pick.kind,
-      title: pick.title,
-      desc: pick.desc,
-      roomIndex: a.idx,
-      tenantA: a.r.tenant!.name,
-      tenantB: b.r.tenant!.name,
-      dayTriggered: this.state.day,
-      resolved: false,
-    };
-    this.state.whatsappMessages ??= [];
-    this.state.whatsappMessages.push({
-      id: `wa_drama_${this.state.day}_${Date.now()}`,
-      roomIndex: a.idx,
-      roomId: a.r.id,
-      senderName: a.r.tenant!.name,
-      senderRole: 'Grup WA Kos',
-      avatarUrl: this.portraitImageForTenant(a.r.tenant!),
-      day: this.state.day,
-      timeLabel: '07.15',
-      text: `[DRAMA KOS] ${pick.title}: ${pick.desc} Yuk temui ${a.r.tenant!.name} di Kamar ${a.r.id} untuk mediasi!`,
-      read: false,
-    });
-    events.push(`💬 Drama Anak Kos: ${pick.title} — temui ${a.r.tenant!.name} (Kamar ${a.r.id})!`);
+      events
+    );
   }
 
   private openDramaMediation(room: RoomState) {
-    const drama = this.state.activeDrama;
-    if (!drama || drama.resolved) return;
-    const isPositive = drama.kind === 'masak_bareng';
-    this.openModal(
-      `Mediasi Drama: ${drama.title}`,
-      `
-        <div class="dialog-bubble" style="margin-bottom:12px;">
-          <b>${drama.title}</b><br/>${drama.desc}
-        </div>
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          <button id="btn-drama-a" class="btn-primary" style="text-align:left;padding:10px 12px;">
-            <b>${isPositive ? 'Ikut Nimbrung & Sumbang Telur/Kopi (-Rp 15.000)' : 'Damaikan dengan Bijak & Buat Jadwal Adil'}</b><br/>
-            <span style="font-size:11.5px;opacity:0.9;">${isPositive ? 'Semua anak kos makin akrab (+12% kepuasan, +0,12★)' : 'Win-win solution (+8% kepuasan semua, +0,08★)'}</span>
-          </button>
-          <button id="btn-drama-b" class="btn-secondary" style="text-align:left;padding:10px 12px;">
-            <b>${isPositive ? 'Izinkan Pakai Halaman (Gratis)' : 'Tegur Tegas Sesuai Tata Tertib Kos'}</b><br/>
-            <span style="font-size:11.5px;opacity:0.85;">${isPositive ? 'Tetap ramah tanpa keluar biaya (+5% kepuasan, +0,05★)' : 'Kos jadi tertib (+0,06★, kepuasan pelaku -5%)'}</span>
-          </button>
-        </div>
-      `
+    openDramaMediationDialog(
+      {
+        state: this.state,
+        openModal: (title, body) => this.openModal(title, body),
+        closeModal: () => this.closeModal(),
+        logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+        clampRating: (delta, source) => this.clampRating(delta, source),
+        addCariKosReview: (author, stars, text, tag) => this.addCariKosReview(author, stars, text, tag),
+        recordWeeklyProgress: (kind, delta) => this.recordWeeklyProgress(kind, delta),
+        syncAndSave: () => this.syncAndSave(),
+        toast: (msg, tone) => this.toast(msg, tone),
+      },
+      room
     );
-
-    const resolve = (choice: 'a' | 'b') => {
-      if (choice === 'a' && isPositive) {
-        if (this.state.money < 15_000) {
-          sfx.playAlert();
-          this.toast('Saldo kurang Rp 15.000 untuk ikut patungan.', 'danger');
-          return;
-        }
-        this.state.money -= 15_000;
-        this.logBankTx('Patungan Masak Bareng Anak Kos', -15_000, 'lainnya');
-        this.state.rooms.forEach((r) => {
-          if (r.tenant) r.tenant.satisfaction = Math.min(100, (r.tenant.satisfaction ?? 80) + 12);
-        });
-        this.clampRating(0.12);
-        this.addCariKosReview(
-          drama.tenantA,
-          5,
-          `Juragan ikut patungan masak bareng di halaman, serasa keluarga sendiri!`,
-          'Suasana Akrab'
-        );
-      } else if (choice === 'a') {
-        this.state.rooms.forEach((r) => {
-          if (r.tenant) r.tenant.satisfaction = Math.min(100, (r.tenant.satisfaction ?? 80) + 8);
-        });
-        this.clampRating(0.08);
-        this.addCariKosReview(
-          drama.tenantB,
-          5,
-          `Kemarin sempat ada drama ${drama.title.toLowerCase()}, tapi Juragan nengahin dengan adil.`,
-          'Juragan Bijak'
-        );
-      } else if (isPositive) {
-        this.state.rooms.forEach((r) => {
-          if (r.tenant) r.tenant.satisfaction = Math.min(100, (r.tenant.satisfaction ?? 80) + 5);
-        });
-        this.clampRating(0.05);
-      } else {
-        if (room.tenant) room.tenant.satisfaction = Math.max(20, (room.tenant.satisfaction ?? 80) - 5);
-        this.clampRating(0.06);
-        this.addCariKosReview(
-          drama.tenantB,
-          4,
-          `Kosnya tertib banget, Juragan langsung tegas kalau ada yang bikin ribut.`,
-          'Tertib'
-        );
-      }
-      drama.resolved = true;
-      this.recordWeeklyProgress('resolve_drama', 1);
-      sfx.playCash();
-      this.closeModal();
-      this.toast(`Drama "${drama.title}" berhasil diselesaikan!`);
-      this.syncAndSave();
-    };
-
-    document.getElementById('btn-drama-a')?.addEventListener('click', () => resolve('a'));
-    document.getElementById('btn-drama-b')?.addEventListener('click', () => resolve('b'));
   }
 
   private buyOrEquipKosTheme(themeId: KosThemeId) {
@@ -1704,7 +1711,16 @@ class JuraganKosGame {
   }
 
   private bindUI() {
-    const lockLandscapeNow = () => {
+    this.bindHudButtons();
+    this.bindTitleScreenButtons();
+    this.bindMainHudButtons();
+    this.bindPauseMenuButtons();
+    this.bindWorldClick();
+    this.bindTouchButtons();
+    this.bindKeyboardShortcuts();
+  }
+
+  private lockLandscapeNow(): void {
       if (!this.isMobileDevice) return;
       const docEl = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
       const reqFs = docEl.requestFullscreen?.bind(docEl) ?? docEl.webkitRequestFullscreen?.bind(docEl);
@@ -1717,8 +1733,9 @@ class JuraganKosGame {
       } else {
         tryOrient();
       }
-    };
-    const enterGame = () => {
+  }
+
+  private enterGame(): void {
       document.body.classList.remove('on-title-screen');
       this.titleScreenFrozen = false;
       this.modalOpen = false;
@@ -1734,7 +1751,7 @@ class JuraganKosGame {
       sfx.setGamePaused(false);
       sfx.startBgm();
       sfx.setDucking(false);
-      lockLandscapeNow();
+      this.lockLandscapeNow();
       const sp = ensureStoryProgress(this.state);
       if (!sp.prologueSeen) {
         this.startIntroCutscene();
@@ -1742,8 +1759,9 @@ class JuraganKosGame {
         this.toast(`Selamat datang, ${this.state.player.name}!`);
         window.setTimeout(() => this.startHudOnboardingTour(), 450);
       }
-    };
+  }
 
+  private bindHudButtons(): void {
     const openObjectiveModal = () => {
       sfx.playClick();
       this.openStoryChaptersModal();
@@ -1819,13 +1837,15 @@ class JuraganKosGame {
         this.closeModal();
       });
     });
+  }
 
+  private bindTitleScreenButtons(): void {
     document.getElementById('btn-play')!.addEventListener('click', () => {
       sfx.playClick();
       if (this.hasExistingSave) {
-        enterGame();
+        this.enterGame();
       } else {
-        lockLandscapeNow();
+        this.lockLandscapeNow();
         this.elStartOverlay.classList.add('hidden');
         this.creator.open(
           this.state.player,
@@ -1837,7 +1857,7 @@ class JuraganKosGame {
             this.hasExistingSave = true;
             this.save();
             await this.world.setPlayerAppearance(appearance);
-            enterGame();
+            this.enterGame();
           },
           this.state.kosName,
           () => {
@@ -1873,192 +1893,61 @@ class JuraganKosGame {
     syncDifficultyChips();
 
     document.getElementById('btn-sandbox-start')!.addEventListener('click', () => {
-      lockLandscapeNow();
+      this.lockLandscapeNow();
       sfx.playCash();
       if (!this.hasExistingSave) {
         this.world.setPlayerAppearance(this.state.player);
       }
       this.unlockAllForTesting();
       this.hasExistingSave = true;
-      enterGame();
+      this.enterGame();
     });
 
-    const openTitleSlotPicker = () => {
-      const slots = listSaveSlots(localStorage);
-      const autosaveCard = this.hasExistingSave
-        ? `<div class="setting-card">
-            <div class="setting-card-head">Autosave Terakhir</div>
-            <div class="setting-slot-row">
-              <div class="setting-slot-info">
-                <span class="setting-slot-title">${escapeHtml(this.state.kosName || 'Kos Berkah')}</span>
-                <span class="setting-slot-meta">Hari ${this.state.day} · Lv.${getCurrentPlayerLevel(this.state)} · ★${this.state.rating.toFixed(1)} · ${formatRupiah(this.state.money)}</span>
-              </div>
-              <div class="setting-slot-actions">
-                <button id="btn-title-play-autosave" class="btn-primary">Mainkan</button>
-              </div>
-            </div>
-          </div>`
-        : '';
-      const slotsHtml = [1, 2, 3]
-        .map((i) => {
-          const slot = slots[i - 1];
-          const label = slot
-            ? `${slot.kosName} · Hari ${slot.day} · ★${slot.rating.toFixed(2)}`
-            : 'Kosong';
-          const title = slot?.note ? `Slot ${i} — ${slot.note}` : `Slot ${i}`;
-          const actionsHtml = slot
-            ? `<button id="btn-title-slot-play-${i}" class="btn-primary">Mainkan</button>
-              <button id="btn-title-slot-del-${i}" class="btn-danger" aria-label="Hapus Slot ${i}">Hapus</button>`
-            : `<span class="setting-slot-meta">Belum ada save</span>`;
-          return `<div class="setting-slot-row">
-            <div class="setting-slot-info">
-              <span class="setting-slot-title">${escapeHtml(title)}</span>
-              <span class="setting-slot-meta">${escapeHtml(label)}</span>
-            </div>
-            <div class="setting-slot-actions">
-              ${actionsHtml}
-            </div>
-          </div>`;
-        })
-        .join('');
-      this.openModal(
-        'Load Game',
-        `${autosaveCard}
-         <div class="setting-card">
-           <div class="setting-card-head">Slot Save Manual (3 Slot)</div>
-           <div class="setting-slot-list">${slotsHtml}</div>
-         </div>`
-      );
-      document.getElementById('btn-title-play-autosave')?.addEventListener('click', () => {
-        lockLandscapeNow();
-        sfx.playClick();
-        this.closeModal();
-        enterGame();
-      });
-      for (const i of [1, 2, 3]) {
-        document.getElementById(`btn-title-slot-play-${i}`)?.addEventListener('click', async () => {
-          const raw = readSlot(localStorage, i);
-          if (!raw) return;
-          try {
-            const parsed = JSON.parse(raw) as GameState;
-            if (!isValidSaveState(parsed)) throw new Error('invalid');
-            if (this.hasExistingSave) {
-              this.save();
-              rotateBackup(localStorage);
-            }
-            localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
-            const loaded = loadState();
-            if (!loaded) throw new Error('invalid');
-            this.state = loaded;
-            this.hasExistingSave = true;
-            this.ensureRoomsAligned();
-            this.world.setKosName(this.state.kosName || 'Kos Berkah');
-            await this.world.setPlayerAppearance(this.state.player);
-            this.syncAndSave();
-            lockLandscapeNow();
-            sfx.playCash();
-            this.closeModal();
-            enterGame();
-            this.toast(`Melanjutkan dari Slot ${i}: "${this.state.kosName}" (Hari ${this.state.day}).`);
-          } catch {
-            sfx.playAlert();
-            this.toast(`Slot ${i} rusak atau tidak valid.`, 'danger');
-          }
-        });
-        document.getElementById(`btn-title-slot-del-${i}`)?.addEventListener('click', () => {
-          sfx.playClick();
-          const meta = slots[i - 1];
-          const desc = meta
-            ? `"${meta.kosName}" (Hari ${meta.day})${meta.note ? ` — ${meta.note}` : ''}`
-            : `Slot ${i}`;
-          if (!window.confirm(`Yakin hapus permanen Slot ${i}: ${desc}?`)) return;
-          deleteSlot(localStorage, i);
-          this.toast(`Slot ${i} dikosongkan.`);
-          openTitleSlotPicker();
-        });
-      }
+    const titleHost: TitleScreenHost = {
+      getState: () => this.state,
+      setState: (next) => {
+        this.state = next;
+      },
+      hasExistingSave: () => this.hasExistingSave,
+      setHasExistingSave: (value) => {
+        this.hasExistingSave = value;
+      },
+      getStartOverlay: () => this.elStartOverlay,
+      openModal: (title, bodyHtml) => this.openModal(title, bodyHtml),
+      closeModal: () => this.closeModal(),
+      toast: (msg, tone) => this.toast(msg, tone),
+      lockLandscapeNow: () => this.lockLandscapeNow(),
+      enterGame: () => this.enterGame(),
+      save: () => this.save(),
+      syncAndSave: () => this.syncAndSave(),
+      ensureRoomsAligned: () => this.ensureRoomsAligned(),
+      resetTransientWorldForNewGame: (kosName, freshState) => {
+        this.pakRtIntroLocked = false;
+        this.isSleepingWalk = false;
+        document.body.classList.remove('cutscene-locked');
+        this.world.resetTransientActors();
+        this.world.setKosName(kosName);
+        this.world.syncState(freshState);
+      },
+      setKosName: (kosName) => this.world.setKosName(kosName),
+      setPlayerAppearance: (appearance) => this.world.setPlayerAppearance(appearance),
+      updateHUD: () => this.updateHUD(),
+      openCharacterCreator: (appearance, isEdit, onConfirm, kosName, onCancel) =>
+        this.creator.open(appearance, isEdit, onConfirm, kosName, onCancel),
     };
 
     document.getElementById('btn-load-slot-title')?.addEventListener('click', () => {
       sfx.playClick();
-      openTitleSlotPicker();
+      openTitleSlotPickerModal(titleHost);
     });
 
     document.getElementById('btn-reset-save')!.addEventListener('click', () => {
       sfx.playClick();
-      let chosenDiff: DifficultyId = loadDifficultyPreference(localStorage);
-      const cardsHtml = DIFFICULTY_ORDER.map((id) => {
-        const p = DIFFICULTY_PRESETS[id];
-        return `<button type="button" data-newgame-diff="${id}" class="btn-secondary" style="text-align:left;padding:10px 12px;border-radius:10px;border:2px solid ${id === chosenDiff ? '#ea580c' : '#e5d4be'};background:${id === chosenDiff ? '#fff7ed' : '#fff'};display:flex;flex-direction:column;gap:2px;">
-          <span style="font-weight:800;font-size:13.5px;color:#3b281c;">${p.label} — Modal ${formatRupiah(p.startingMoney)} · ★${p.startingRating.toFixed(1)}</span>
-          <span style="font-size:11.5px;color:#6b523e;">${p.desc}</span>
-        </button>`;
-      }).join('');
-      this.openModal(
-        'Mulai Permainan Baru',
-        `<div class="setting-card">
-          <div class="setting-card-head">Pilih Tingkat Kesulitan (berlaku untuk run baru ini)</div>
-          <div id="newgame-diff-list" style="display:flex;flex-direction:column;gap:8px;">${cardsHtml}</div>
-          <p class="setting-hint">Autosave aktif akan diganti saat karakter selesai dipilih (Slot 1–3 manual tetap aman).</p>
-          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
-            <button id="btn-newgame-cancel" class="btn-secondary" type="button">Batal</button>
-            <button id="btn-newgame-confirm" class="btn-primary" type="button">Lanjut Pilih Karakter →</button>
-          </div>
-        </div>`
-      );
-      const diffBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-newgame-diff]'));
-      for (const btn of diffBtns) {
-        btn.addEventListener('click', () => {
-          const picked = btn.dataset.newgameDiff as DifficultyId;
-          if (!DIFFICULTY_PRESETS[picked]) return;
-          sfx.playClick();
-          chosenDiff = picked;
-          for (const b of diffBtns) {
-            const active = b.dataset.newgameDiff === chosenDiff;
-            b.style.borderColor = active ? '#ea580c' : '#e5d4be';
-            b.style.background = active ? '#fff7ed' : '#fff';
-          }
-        });
-      }
-      document.getElementById('btn-newgame-cancel')?.addEventListener('click', () => {
-        sfx.playClick();
-        this.closeModal();
-      });
-      document.getElementById('btn-newgame-confirm')?.addEventListener('click', () => {
-        lockLandscapeNow();
-        sfx.playClick();
-        saveDifficultyPreference(chosenDiff, localStorage);
-        this.closeModal();
-        const freshState = createInitialState(chosenDiff);
-        this.elStartOverlay.classList.add('hidden');
-        this.creator.open(
-          freshState.player,
-          false,
-          async (appearance, kosName) => {
-            clearAllSaveProgress(localStorage);
-            this.state = freshState;
-            this.state.player = appearance;
-            this.state.kosName = kosName;
-            this.pakRtIntroLocked = false;
-            this.isSleepingWalk = false;
-            document.body.classList.remove('cutscene-locked');
-            this.world.resetTransientActors();
-            this.world.setKosName(kosName);
-            this.world.syncState(this.state);
-            this.updateHUD();
-            this.hasExistingSave = true;
-            this.save();
-            await this.world.setPlayerAppearance(appearance);
-            enterGame();
-          },
-          freshState.kosName,
-          () => {
-            this.elStartOverlay.classList.remove('hidden');
-          }
-        );
-      });
+      openNewGameDifficultyModal(titleHost);
     });
+  }
 
+  private bindMainHudButtons(): void {
     document.getElementById('btn-phone')!.addEventListener('click', () => {
       sfx.playClick();
       this.openPhone();
@@ -2070,11 +1959,18 @@ class JuraganKosGame {
       this.toast(mode === 'isometric' ? 'Kamera: Diorama Isometrik' : 'Kamera: Third-Person Dekat');
     });
 
-    document.getElementById('btn-rooms')!.addEventListener('click', () => {
-      if (this.pakRtIntroLocked) return;
-      sfx.playClick();
-      this.openRoomsModal();
-    });
+    if (this.elTouchSprint) {
+      this.elTouchSprint.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+      this.elTouchSprint.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.pakRtIntroLocked) return;
+        sfx.playClick();
+        const active = this.controls.toggleSprintLock();
+        this.lastSprintLockedVisual = active;
+        this.elTouchSprint!.classList.toggle('active', active);
+        this.elTouchSprint!.textContent = active ? '🏃 Lari: ON' : '🏃 Lari';
+      });
+    }
 
     document.getElementById('btn-sleep')!.addEventListener('click', () => {
       if (this.pakRtIntroLocked) return;
@@ -2120,7 +2016,9 @@ class JuraganKosGame {
         this.updateLaundryServeBar();
       }
     });
+  }
 
+  private bindPauseMenuButtons(): void {
     document.getElementById('btn-pause-resume')?.addEventListener('click', () => {
       sfx.playClick();
       this.closePauseMenu();
@@ -2184,7 +2082,9 @@ class JuraganKosGame {
       if (this.pakRtIntroLocked) return;
       if (e.target === this.elModalBackdrop) this.closeModal();
     });
+  }
 
+  private bindWorldClick(): void {
     // Click / Tap on 3D world: interact directly or walk to clicked ground point!
     this.renderer.domElement.addEventListener('click', (e) => {
       if (!this.started || this.modalOpen || this.pakRtIntroLocked || this.controls.wasDragging) return;
@@ -2192,15 +2092,14 @@ class JuraganKosGame {
       if (this.controls.cameraMode === 'isometric') {
         const rect = this.renderer.domElement.getBoundingClientRect();
         const isRot = document.body.classList.contains('auto-landscape-rotated');
-        const ndc = isRot
-          ? new THREE.Vector2(
-              ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1,
-              ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1
-            )
-          : new THREE.Vector2(
-              ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
-              -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1
-            );
+        const ndc = this._rayNdc.set(
+          isRot
+            ? ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1
+            : ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+          isRot
+            ? ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1
+            : -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1
+        );
         this.raycaster.setFromCamera(ndc, this.camera);
         this.raycaster.far = 45;
 
@@ -2219,9 +2118,11 @@ class JuraganKosGame {
           if (!visible) continue;
           const info = hit.object.userData.interactable as InteractableInfo | undefined;
           if (info && !this.isInteractableSkipped(info)) {
-            const wp = new THREE.Vector3();
-            hit.object.getWorldPosition(wp);
-            const dist = Math.hypot(wp.x - this.controls.playerPos.x, wp.z - this.controls.playerPos.z);
+            hit.object.getWorldPosition(this._rayWorldPos);
+            const dist = Math.hypot(
+              this._rayWorldPos.x - this.controls.playerPos.x,
+              this._rayWorldPos.z - this.controls.playerPos.z
+            );
             const maxDist =
               info.kind === 'garden_bench' ||
               info.kind === 'elevator' ||
@@ -2246,7 +2147,9 @@ class JuraganKosGame {
         this.performInteraction(this.currentTarget);
       }
     });
+  }
 
+  private bindTouchButtons(): void {
     // Touch interact button
     this.elTouchInteract.addEventListener('click', () => {
       if (this.currentTarget && !this.modalOpen) {
@@ -2259,7 +2162,9 @@ class JuraganKosGame {
     this.btnCancelCarriedPlant.addEventListener('click', () => {
       this.cancelCarryingPlant();
     });
+  }
 
+  private bindKeyboardShortcuts(): void {
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
       if (!this.started || this.pakRtIntroLocked) return;
@@ -2300,7 +2205,7 @@ class JuraganKosGame {
       if ((e.code === 'KeyE' || e.code === 'KeyF') && !this.modalOpen && this.currentTarget) {
         this.performInteraction(this.currentTarget);
       }
-    });
+    }, { signal: this.uiAbort.signal });
   }
 
   logBankTx(
@@ -2401,253 +2306,42 @@ class JuraganKosGame {
   }
 
   private notifyDoorPackageWa() {
-    // Support BOTH Ojol packages AND Bu Dewi kresek food orders dropped at the room door!
-    const bdOrder = this.state.buDewiOrder;
-    if (bdOrder && bdOrder.pickedUp && bdOrder.placedAtDoor && !bdOrder.notifiedViaWa) {
-      const room = this.state.rooms[bdOrder.roomIndex];
-      const t = room?.tenant;
-      bdOrder.notifiedViaWa = true;
-      this.recordDailyActivity();
-      const totalBack = bdOrder.paidUpfront ? bdOrder.tip : bdOrder.cost + bdOrder.tip;
-      const payDesc = bdOrder.paidUpfront ? `tip ${formatRupiah(totalBack)}` : `${formatRupiah(totalBack)} (termasuk tip)`;
-      const isSleeping = t?.activity === 'sleeping';
-      const isOut = t?.activity === 'out';
-      const hh = String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0');
-      const mm = String(Math.floor((this.state.timeOfDay % 1) * 60)).padStart(2, '0');
-      if (!this.state.whatsappMessages) this.state.whatsappMessages = [];
-
-      if (isSleeping) {
-        this.state.whatsappMessages.push({
-          id: `wa_bdpkg_${this.state.day}_${Date.now()}`,
-          roomIndex: bdOrder.roomIndex,
-          roomId: room?.id ?? 101,
-          senderName: bdOrder.tenantName,
-          senderRole: t?.archetypeLabel || 'Anak Kos',
-          avatarUrl: t ? this.portraitImageForTenant(t) : '',
-          day: this.state.day,
-          timeLabel: `${hh}.${mm}`,
-          text: '',
-          replyText: `Halo ${bdOrder.tenantName}, titipan ${bdOrder.itemLabel} dari Warung Bu Dewi sudah saya taruh rapi di kresek depan pintu Kamar ${room?.id ?? ''} ya!`,
-          isReminder: true,
-          read: true,
-        });
-        sfx.playClick();
-        this.toast(`Chat info makanan terkirim ke WA ${bdOrder.tenantName}! Nanti pas bangun dia ambil kreseknya & transfer ${payDesc}.`);
-        this.syncAndSave();
-        this.phone.refresh(this.state);
-        return;
-      }
-
-      this.state.money += totalBack;
-      this.state.totalEarned += bdOrder.tip;
-      this.logBankTx(`Titip Beli Bu Dewi Depan Pintu (${bdOrder.tenantName})`, totalBack, 'usaha');
-      this.recordWeeklyProgress('jastip_warung', 1);
-      if (t) this.adjustTenantSatisfaction(t, 12);
-      this.clampRating(0.06, 'satisfaction');
-      const replyBody = isOut
-        ? `Makasih banyak Juragan! Begitu sampai kos langsung saya ambil kresek ${bdOrder.itemLabel}-nya. Ini saya transfer ${payDesc} ya!`
-        : `Makasih banyak Juragan! Sebentar lagi saya buka pintu ambil kresek ${bdOrder.itemLabel}-nya. Ini saya transfer ${payDesc} ya!`;
-      this.state.whatsappMessages.push({
-        id: `wa_bdpkg_${this.state.day}_${Date.now()}`,
-        roomIndex: bdOrder.roomIndex,
-        roomId: room?.id ?? 101,
-        senderName: bdOrder.tenantName,
-        senderRole: t?.archetypeLabel || 'Anak Kos',
-        avatarUrl: t ? this.portraitImageForTenant(t) : '',
-        day: this.state.day,
-        timeLabel: `${hh}.${mm}`,
-        text: replyBody,
-        replyText: `Halo ${bdOrder.tenantName}, titipan ${bdOrder.itemLabel} dari Warung Bu Dewi sudah saya taruh rapi di kresek depan pintu Kamar ${room?.id ?? ''} ya!`,
-        isReminder: true,
-        read: true,
-      });
-      sfx.playCash();
-      this.toast(`Info kresek makanan terkirim ke WA ${bdOrder.tenantName}! Ditransfer ${payDesc}.`);
-      this.syncAndSave();
-      this.phone.refresh(this.state);
-      return;
-    }
-
-    const order = this.state.ojolOrder;
-    if (!order || !order.active || !order.placedAtDoor || order.notifiedViaWa) return;
-    const room = this.state.rooms[order.roomIndex];
-    const t = room?.tenant;
-    order.notifiedViaWa = true;
-    this.recordDailyActivity();
-    const tip = this.scaleRewardByLevel(4_000);
-    const isSleeping = t?.activity === 'sleeping';
-    const isOut = t?.activity === 'out';
-
-    const hh = String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0');
-    const mm = String(Math.floor((this.state.timeOfDay % 1) * 60)).padStart(2, '0');
-    if (!this.state.whatsappMessages) this.state.whatsappMessages = [];
-
-    if (isSleeping) {
-      // Tenant is asleep in their room — send Juragan's WA first without an unrealistic instant reply;
-      // they will reply & transfer the tip once they wake up and pick up the package!
-      this.state.whatsappMessages.push({
-        id: `wa_pkg_${this.state.day}_${Date.now()}_${++this.waMsgSeq}`,
-        roomIndex: order.roomIndex,
-        roomId: room?.id ?? 101,
-        senderName: order.tenantName,
-        senderRole: t?.archetypeLabel || 'Anak Kos',
-        avatarUrl: t ? this.portraitImageForTenant(t) : '',
-        day: this.state.day,
-        timeLabel: `${hh}.${mm}`,
-        text: '',
-        replyText: `Halo ${order.tenantName}, ${order.itemLabel} sudah saya terima & taruh rapi di depan pintu Kamar ${room?.id ?? ''} ya. Kalau sudah bangun langsung diambil aja!`,
-        isReminder: true,
-        read: true,
-      });
-      sfx.playClick();
-      this.toast(
-        `Chat info paket terkirim ke WA ${order.tenantName}! Karena lagi tidur, nanti dia balas & transfer tip saat bangun.`
-      );
-      this.syncAndSave();
-      this.phone.refresh(this.state);
-      return;
-    }
-
-    this.state.money += tip;
-    this.state.totalEarned += tip;
-    this.logBankTx(`Tip Paket Depan Pintu (${order.tenantName})`, tip, 'lainnya');
-    if (t) this.adjustTenantSatisfaction(t, 5);
-    this.clampRating(0.15, 'satisfaction');
-
-    const replyBody = isOut
-      ? `Makasih banyak Juragan! Nanti begitu pulang ke Kamar ${room?.id ?? ''} langsung saya ambil paketnya. Ini saya transfer tip ${formatRupiah(tip)} ya!`
-      : `Makasih banyak Juragan! Sebentar lagi saya buka pintu ambil paketnya. Ini saya transfer tip ${formatRupiah(tip)} ya!`;
-
-    this.state.whatsappMessages.push({
-      id: `wa_pkg_${this.state.day}_${Date.now()}_${++this.waMsgSeq}`,
-      roomIndex: order.roomIndex,
-      roomId: room?.id ?? 101,
-      senderName: order.tenantName,
-      senderRole: t?.archetypeLabel || 'Anak Kos',
-      avatarUrl: t ? this.portraitImageForTenant(t) : '',
-      day: this.state.day,
-      timeLabel: `${hh}.${mm}`,
-      text: replyBody,
-      replyText: `Halo ${order.tenantName}, ${order.itemLabel} sudah saya terima & taruh rapi di depan pintu Kamar ${room?.id ?? ''} ya!`,
-      isReminder: true,
-      read: true,
+    const self = this;
+    notifyDoorPackageWaAction({
+      state: this.state,
+      phone: this.phone,
+      get waMsgSeq() { return self.waMsgSeq; },
+      set waMsgSeq(v) { self.waMsgSeq = v; },
+      adjustTenantSatisfaction: (tenant, delta) => this.adjustTenantSatisfaction(tenant, delta),
+      clampRating: (delta, source) => this.clampRating(delta, source),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      portraitImageForTenant: (tenant) => this.portraitImageForTenant(tenant),
+      recordDailyActivity: () => this.recordDailyActivity(),
+      recordWeeklyProgress: (kind, delta) => this.recordWeeklyProgress(kind, delta),
+      scaleRewardByLevel: (base) => this.scaleRewardByLevel(base),
+      syncAndSave: () => this.syncAndSave(),
+      toast: (msg, tone) => this.toast(msg, tone),
     });
-    sfx.playCash();
-    this.toast(`Info paket terkirim ke WA ${order.tenantName}! Paket tetap rapi di depan pintu + dapat tip ${formatRupiah(tip)}.`);
-    this.syncAndSave();
-    this.phone.refresh(this.state);
   }
 
   private sendRentReminderWa(roomIndex: number) {
-    const room = this.state.rooms[roomIndex];
-    const t = room?.tenant;
-    if (!t) return;
-    const rent = t.agreedRent || computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
-    const timeLabel = `${String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0')}.${String(
-      Math.floor((this.state.timeOfDay % 1) * 60)
-    ).padStart(2, '0')}`;
-    if (!this.state.whatsappMessages) this.state.whatsappMessages = [];
-
-    // If tenant is DUE or LATE, billing via WA triggers real Bank Transfer visible in m-Banking!
-    if (t.rentStatus === 'due' || t.rentStatus === 'late') {
-      const wasLate = t.rentStatus === 'late';
-      // Late tenants may stall once on first WA chase so player can chase again via WA!
-      const alreadyChasedLate = this.state.whatsappMessages.some(
-        (m) => m.roomId === room.id && m.day === this.state.day && m.isReminder && m.text.includes('tagih ulang')
-      );
-      if (wasLate && !alreadyChasedLate && Math.random() < 0.35) {
-        this.state.whatsappMessages.push({
-          id: `wa_rem_${Date.now()}_${++this.waMsgSeq}_${room.id}`,
-          roomIndex,
-          roomId: room.id,
-          senderName: t.name,
-          senderRole: t.archetypeLabel,
-          avatarUrl: this.portraitImageForTenant(t),
-          day: this.state.day,
-          timeLabel,
-          replyText: `Halo ${t.name}, sewa Kamar ${room.id} (${formatRupiah(rent)}) sudah menunggak. Mohon segera transfer ya.`,
-          text: `Maaf banget Juragan 🙏 gaji baru cair sebentar lagi — tolong tagih ulang lewat WA ini ya, langsung saya transfer!`,
-          read: true,
-          isReminder: true,
-        });
-        sfx.playBell();
-        this.toast(`${t.name} masih menunggak — ketuk "Tagih Ulang via WA" di WhatsApp/Tagihan!`, 'warn');
-        this.save();
-        this.phone.refresh(this.state);
-        return;
-      }
-
-      // Penghuni yang sudah mencicil 50% hanya menagih SISANYA, jangan ditagih sewa penuh lagi.
-      const owed = Math.max(0, rent - (t.partialRentPaid ?? 0));
-      const lateFee = wasLate ? 25_000 : 0;
-      const totalPaid = owed + lateFee;
-      this.state.money += totalPaid;
-      this.state.totalEarned += totalPaid;
-      t.rentStatus = 'paid';
-      this.recordWeeklyProgress('collect_rent', 1);
-      t.missedPayments = 0;
-      t.politePayDay = undefined;
-      t.politeEvictOnMiss = false;
-      t.partialRentPaid = 0;
-      t.nextBillDay = nextRentBillDay(this.state.day);
-      ensureStoryProgress(this.state).rentsCollectedCount += 1;
-
-      this.logBankTx(
-        wasLate
-          ? `Transfer Tunggakan WA · ${t.name} (K.${room.id})`
-          : `Transfer Sewa WA · ${t.name} (K.${room.id})`,
-        totalPaid,
-        'sewa'
-      );
-
-      this.state.whatsappMessages.push({
-        id: `wa_rem_${Date.now()}_${++this.waMsgSeq}_${room.id}`,
-        roomIndex,
-        roomId: room.id,
-        senderName: t.name,
-        senderRole: t.archetypeLabel,
-        avatarUrl: this.portraitImageForTenant(t),
-        day: this.state.day,
-        timeLabel,
-        replyText: wasLate
-          ? `Halo ${t.name}, penagihan ulang tunggakan sewa Kamar ${room.id} sebesar ${formatRupiah(totalPaid)} (termasuk denda keterlambatan) ya.`
-          : `Halo ${t.name}, pengingat tagihan kos bulanan Kamar ${room.id} sebesar ${formatRupiah(rent)} ya.`,
-        text: `Siap Juragan! Barusan sudah saya transfer ${formatRupiah(totalPaid)} ke rekening m-Banking Juragan ya. Terima kasih 🙏`,
-        read: true,
-        isReminder: true,
-      });
-
-      sfx.playCash();
-      this.world.spawnRoomFeedback(roomIndex, 'cash');
-      this.toast(`Transfer masuk +${formatRupiah(totalPaid)} dari ${t.name} (K.${room.id})! Cek di m-Banking.`);
-      this.syncAndSave();
-      this.phone.refresh(this.state);
-      return;
-    }
-
-    // Tenant already paid — only allow friendly schedule reminder within 2 days of due date, once per cycle
-    const billDay = t.nextBillDay ?? this.state.day;
-    if (billDay - this.state.day > 2) return;
-    if (t.lastScheduleReminderBillDay === billDay) return;
-    t.lastScheduleReminderBillDay = billDay;
-    this.state.whatsappMessages.push({
-      id: `wa_rem_${Date.now()}_${++this.waMsgSeq}_${room.id}`,
-      roomIndex,
-      roomId: room.id,
-      senderName: t.name,
-      senderRole: t.archetypeLabel,
-      avatarUrl: this.portraitImageForTenant(t),
-      day: this.state.day,
-      timeLabel,
-      text: `Siap Juragan! Catatan jadwal sewa berikutnya Kamar ${room.id} (${formatRupiah(rent)}/10 hari) sudah saya simpan.`,
-      replyText: `Halo ${t.name}, pengingat ramah jadwal tagihan kos Kamar ${room.id} sebesar ${formatRupiah(rent)} untuk jatuh tempo berikutnya ya.`,
-      read: true,
-      isReminder: true,
-    });
-    sfx.playBell();
-    this.toast(`Pengingat jadwal WA terkirim ke ${t.name} (Kamar ${room.id})!`);
-    this.save();
-    this.phone.refresh(this.state);
+    const self = this;
+    sendRentReminderWaAction(
+      {
+        get state() { return self.state; },
+        get phone() { return self.phone; },
+        get world() { return self.world; },
+        get waMsgSeq() { return self.waMsgSeq; },
+        set waMsgSeq(v) { self.waMsgSeq = v; },
+        logBankTx: (title, amount, category) => self.logBankTx(title, amount, category),
+        portraitImageForTenant: (tenant) => self.portraitImageForTenant(tenant),
+        recordWeeklyProgress: (kind, delta) => self.recordWeeklyProgress(kind, delta),
+        save: () => self.save(),
+        syncAndSave: () => self.syncAndSave(),
+        toast: (msg, tone) => self.toast(msg, tone),
+      },
+      roomIndex
+    );
   }
 
   private portraitImageForTenant(t: {
@@ -2763,94 +2457,22 @@ class JuraganKosGame {
   }
 
   private openRpgDialogue(cfg: Parameters<NpcDialogueUI['open']>[0]) {
-    this.elModalBackdrop.classList.add('hidden');
-    this.modalOpen = true;
-    this.controls.setEnabled(false);
-    this.controls.releasePointerLock();
-    // Ensure every speaker's 3D dialogue portrait uses the EXACT same GLB model as in-world!
-    const spName = (cfg.speakerName || '').toLowerCase();
-    const spRole = (cfg.speakerRole || '').toLowerCase();
-    const isPlayerOrObjectDialog =
-      spName.startsWith('saklar') ||
-      spName.startsWith('pintu') ||
-      spName.startsWith('kamar ') ||
-      spName.startsWith('kejadian') ||
-      spName.startsWith('info') ||
-      spName.startsWith('notifikasi') ||
-      spName.startsWith('mesin') ||
-      spName.startsWith('sapu') ||
-      spName.includes('ibu kos') ||
-      spName.includes('bapak kos') ||
-      spName.includes('juragan') ||
-      spRole.includes('saklar') ||
-      spRole.includes('insiden') ||
-      spRole.includes('juragan') ||
-      spName === (this.state.player.name || '').toLowerCase();
-
-    const nonHumanIcon = resolveNonHumanSpeakerIcon(cfg.speakerName || '');
-    if (nonHumanIcon) {
-      this.dialogue.open({
-        ...cfg,
-        portrait: undefined,
-        portraitImage: cfg.portraitImage ?? makeSpeakerIconDataUrl(nonHumanIcon.emoji, nonHumanIcon.bg),
-      });
-      return;
-    }
-
-    if (!cfg.portrait) {
-      this.dialogue.open(cfg);
-      return;
-    }
-
-    const p = { ...cfg.portrait };
-    if (!p.customGlbUrl && !p.isPakRw && !p.isOjol && !p.isIbuKos && !p.isBapakKos) {
-      if (isPlayerOrObjectDialog) {
-        if (this.state.player.useIbuKosModel || this.state.player.gender === 'female') {
-          p.isIbuKos = true;
-          p.gender = 'female';
-        } else {
-          p.isBapakKos = true;
-          p.gender = 'male';
-        }
-      } else if (spName.includes('pak rt') || spName.includes('pak rw') || spName.includes('hendra')) {
-        p.isPakRw = true;
-      } else if (spName.includes('ojol') || spRole.includes('kurir') || spRole.includes('ojol') || spRole.includes('ojek')) {
-        p.isOjol = true;
-      } else if (spName.includes('bu dewi') || spRole.includes('warung')) {
-        p.customGlbUrl = './models/smooth/bu-dewi.glb';
-        p.customGlbHeight = 1.62;
-      } else if (spName.includes('kang ujang') || spRole.includes('penjaga kos')) {
-        p.customGlbUrl = './models/smooth/montir-staff.glb';
-        p.customGlbHeight = 1.7;
-      } else if (spName.includes('mbak rini') || spRole.includes('laundry')) {
-        p.customGlbUrl = './models/smooth/laundry-staff.glb';
-        p.customGlbHeight = 1.62;
-      } else {
-        const glb = pickDynamicTenantGlb(cfg.speakerName || 'Warga', p.gender === 'female');
-        p.customGlbUrl = glb.url;
-        p.customGlbHeight = glb.height;
-      }
-    }
-    cfg = { ...cfg, portrait: p };
-    const voiceGender = cfg.portrait?.gender === 'female' ? 'female' : 'male';
-    const voiceMood = cfg.speakerRole?.toLowerCase().includes('keluhan')
-      ? 'angry'
-      : cfg.speakerRole?.toLowerCase().includes('saklar')
-        ? 'neutral'
-        : 'happy';
-    if (!cfg.speakerName.startsWith('Saklar')) {
-      sfx.playNpcVoice(voiceGender, voiceMood);
-    }
-    this.dialogue.open({
-      ...cfg,
-      onClose: () => {
-        this.modalOpen = false;
-        this.world.setTalkingStreetNpc(null);
-        this.world.setTalkingTenantRoom(null);
-        if (this.started) this.controls.setEnabled(true);
-        cfg.onClose?.();
+    const self = this;
+    launchRpgDialogue(
+      {
+        state: this.state,
+        get started() { return self.started; },
+        elModalBackdrop: this.elModalBackdrop,
+        dialogue: this.dialogue,
+        get modalOpen() { return self.modalOpen; },
+        set modalOpen(v) { self.modalOpen = v; },
+        setControlsEnabled: (enabled) => this.controls.setEnabled(enabled),
+        releasePointerLock: () => this.controls.releasePointerLock(),
+        setTalkingStreetNpc: (id) => this.world.setTalkingStreetNpc(id),
+        setTalkingTenantRoom: (idx) => this.world.setTalkingTenantRoom(idx),
       },
-    });
+      cfg
+    );
   }
 
   private openQuickRepairMinigame(
@@ -2858,118 +2480,20 @@ class JuraganKosGame {
     desc: string,
     onDone: (perfect?: boolean) => void
   ) {
-    let progress = 0;
-    let perfectHits = 0;
-    let pos = 10;
-    let dir = 1;
-    let rafId = 0;
-    let lastTs = performance.now();
-    let finished = false;
-
-    const cleanup = () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      rafId = 0;
-    };
-
-    this.openModal(
+    const self = this;
+    launchQuickRepairMinigame(
+      {
+        get staffHired() { return Boolean(self.state.staffHired); },
+        get modalOpen() { return self.modalOpen; },
+        openModal: (t, h) => this.openModal(t, h),
+        closeModal: () => this.closeModal(),
+        recordWeeklyProgress: (k, d) => this.recordWeeklyProgress(k, d),
+        clampRating: (d) => this.clampRating(d),
+      },
       title,
-      `
-        <div style="font-size:12px;color:#44403c;margin-bottom:6px;line-height:1.35;">${desc}</div>
-        <div style="font-size:11.5px;color:#15803d;font-weight:700;margin-bottom:4px;text-align:center;">
-          Ketuk tepat saat jarum di <strong>Zona Hijau</strong> (+0,04★ Rating)!
-        </div>
-        <div id="repair-track" style="position:relative;height:30px;border-radius:999px;background:#cbd5e1;overflow:hidden;border:2px solid #94a3b8;margin-bottom:6px;">
-          <div style="position:absolute;left:35%;width:30%;top:0;bottom:0;background:rgba(34,197,94,0.55);border-left:2px solid #15803d;border-right:2px solid #15803d;"></div>
-          <div id="repair-needle" style="position:absolute;left:0;top:2px;bottom:2px;width:10px;border-radius:5px;background:#dc2626;box-shadow:0 0 6px rgba(220,38,38,0.8);will-change:transform;transform:translate3d(20px,0,0);"></div>
-        </div>
-        <div style="background:#e2e8f0;border-radius:999px;height:10px;overflow:hidden;margin-bottom:6px;">
-          <div id="repair-bar-fill" style="height:100%;width:0%;background:linear-gradient(90deg,#f59e0b,#22c55e);transition:width 0.14s;"></div>
-        </div>
-        <div id="repair-feedback" style="text-align:center;font-size:11.5px;font-weight:700;min-height:16px;color:#0f766e;margin-bottom:6px;"></div>
-        <div class="btn-row" style="gap:6px;">
-          <button id="btn-repair-tap" class="btn-success" style="flex:1;font-size:13.5px;padding:9px 10px;">
-            Kerjakan Sekarang! (0%)
-          </button>
-          ${
-            this.state.staffHired
-              ? `<button id="btn-repair-skip" class="btn-secondary" style="font-size:12px;padding:9px 10px;">Serahkan Kang Ujang</button>`
-              : ''
-          }
-        </div>
-      `
+      desc,
+      onDone
     );
-
-    const track = document.getElementById('repair-track') as HTMLElement | null;
-    const needle = document.getElementById('repair-needle') as HTMLElement | null;
-    const bar = document.getElementById('repair-bar-fill') as HTMLElement | null;
-    const fb = document.getElementById('repair-feedback') as HTMLElement | null;
-    const btn = document.getElementById('btn-repair-tap') as HTMLButtonElement | null;
-    const skipBtn = document.getElementById('btn-repair-skip') as HTMLButtonElement | null;
-    const trackW = Math.max(120, (track?.clientWidth || 260) - 8);
-
-    const tick = (now: number) => {
-      if (finished || !this.modalOpen || !needle) {
-        cleanup();
-        return;
-      }
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
-      lastTs = now;
-      pos += dir * dt * 112;
-      if (pos >= 96) {
-        pos = 96;
-        dir = -1;
-      } else if (pos <= 4) {
-        pos = 4;
-        dir = 1;
-      }
-      const curTrackW = Math.max(120, (track?.clientWidth || trackW || 260) - 10);
-      needle.style.transform = `translate3d(${((pos / 100) * curTrackW).toFixed(1)}px,0,0)`;
-      rafId = requestAnimationFrame(tick);
-    };
-    rafId = requestAnimationFrame(tick);
-
-    const finishAction = (isPerfect: boolean) => {
-      if (finished) return;
-      finished = true;
-      cleanup();
-      this.closeModal();
-      this.recordWeeklyProgress('repair_or_clean', 1);
-      if (isPerfect) {
-        this.clampRating(0.04);
-      }
-      onDone(isPerfect);
-    };
-
-    btn?.addEventListener('click', () => {
-      const inZone = pos >= 36 && pos <= 64;
-      if (inZone) {
-        progress += 50;
-        perfectHits += 1;
-        sfx.playCash();
-        if (fb) {
-          fb.style.color = '#15803d';
-          fb.textContent = 'PAS SEMPURNA! Kerja super rapi!';
-        }
-      } else {
-        progress += 34;
-        sfx.playClick();
-        if (fb) {
-          fb.style.color = '#b45309';
-          fb.textContent = 'Lumayan! Coba pas di zona hijau ya.';
-        }
-      }
-      const pct = Math.min(100, Math.round(progress));
-      if (bar) bar.style.width = `${pct}%`;
-      if (btn) btn.textContent = `Kerjakan Sekarang! (${pct}%)`;
-      if (progress >= 100) {
-        finishAction(perfectHits >= 2);
-      }
-    });
-
-    skipBtn?.addEventListener('click', () => {
-      sfx.playClick();
-      finishAction(false);
-    });
   }
 
   private enterPhotoMode() {
@@ -3079,6 +2603,7 @@ class JuraganKosGame {
       portraitImageForTenant: (t) => this.portraitImageForTenant(t),
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       playTenantGesture: (roomIdx, gesture, duration) => this.world.playTenantGesture(roomIdx, gesture, duration),
+      getTenantWalkState: (roomIdx) => this.world.getTenantWalkState(roomIdx),
     };
   }
 
@@ -3582,185 +3107,17 @@ class JuraganKosGame {
   }
 
   private unlockAllForTesting() {
-    ensureStoryProgress(this.state).prologueSeen = true;
-    this.state.testMode = true;
-    this.state.money = Math.max(this.state.money, 50_000_000);
-    this.state.totalEarned = Math.max(this.state.totalEarned, 50_000_000);
-    this.state.rating = 5.0;
-    this.state.wifiBroken = false;
-    const riskTes = this.ensureRisk();
-    riskTes.loanBalance = 0;
-    riskTes.criticalDebtStartDay = null;
-    riskTes.emergencyRescueStartDay = null;
-    riskTes.laundrySupplies = 999;
-    riskTes.warungSupplies = 999;
-
-    // Unlock ALL upgrades except laundry_mewah in Mode Tes
-    this.state.upgrades = createDefaultUpgrades(true, { laundry_mewah: false });
-
-    // Ensure rooms 201-203 (Lantai 2), 301-303 (Blok B Lt.1), and 401-403 (Blok B Lt.2) exist
-    for (const id of [201, 202, 203]) {
-      if (!this.state.rooms.some((r) => r.id === id)) {
-        this.state.rooms.push(createRoom(id, 2, 'A', true, false));
-      }
-    }
-    for (const id of [301, 302, 303]) {
-      if (!this.state.rooms.some((r) => r.id === id)) {
-        this.state.rooms.push(createRoom(id, 1, 'B', true, false));
-      }
-    }
-    for (const id of [401, 402, 403]) {
-      if (!this.state.rooms.some((r) => r.id === id)) {
-        this.state.rooms.push(createRoom(id, 2, 'B', true, false));
-      }
-    }
-    this.ensureRoomsAligned();
-
-    // Give +5 stock of every furniture & decor item for free testing
-    for (const item of FURNITURE_CATALOG) {
-      this.state.inventory[item.id] = Math.max(this.state.inventory[item.id] || 0, 5);
-    }
-
-    // Showcase different wall paints & luxury furniture across rooms while keeping rooms ready for tenants
-    const samplePaints: Array<'pink' | 'sage' | 'biru' | 'lavender' | 'modern' | 'krem'> = [
-      'pink',
-      'sage',
-      'biru',
-      'lavender',
-      'modern',
-      'pink',
-      'sage',
-      'biru',
-      'lavender',
-    ];
-    this.state.rooms.forEach((room, idx) => {
-      room.lampBroken = false;
-      room.wallPaint = samplePaints[idx % samplePaints.length];
-      room.furniture.kasur_mewah = true;
-      room.furniture.ac = true;
-      room.furniture.meja_bagus = true;
-      room.furniture.lemari = true;
-      room.furniture.karpet = true;
-      room.furniture.tanaman = true;
-      room.furniture.poster = true;
-      if (idx % 3 === 0) {
-        room.furniture.kloset = true;
-        room.furniture.shower = true;
-        room.furniture.wastafel = true;
-      }
+    runUnlockAllForTesting({
+      state: this.state,
+      ensureRisk: () => this.ensureRisk(),
+      ensureRoomsAligned: () => this.ensureRoomsAligned(),
+      getAvailableRoomRents: () => this.getAvailableRoomRents(),
+      getExistingTenantNames: () => this.getExistingTenantNames(),
+      pushWaComplaint: (roomIndex, complaint) => this.pushWaComplaint(roomIndex, complaint),
+      spawnLaundryCustomer: (silent) => this.spawnLaundryCustomer(silent),
+      syncAndSave: () => this.syncAndSave(),
+      toast: (msg, tone) => this.toast(msg, tone),
     });
-
-    // Populate a few tenants so monthly billing, WhatsApp complaints, calendar & bank are immediately testable!
-    const demoComplaints: TenantComplaint[] = [
-      {
-        id: 'cmp_ac_bocor_1',
-        kind: 'ac_bocor',
-        message: 'Juragan! AC di kamar saya bocor netes air ke lantai, tolong panggil teknisi AC dong!',
-        rewardMoney: 0,
-        repairCost: 135_000,
-        resolved: false,
-      },
-      {
-        id: 'cmp_plafon_2',
-        kind: 'plafon_rusak',
-        message: 'Aduh Juragan, plafon kamar saya rusak & rembes air hujan, bahaya nih!',
-        rewardMoney: 0,
-        repairCost: 175_000,
-        resolved: false,
-      },
-      {
-        id: 'cmp_listrik_3',
-        kind: 'mati_lampu',
-        message: 'Juragan! Lampu kamar saya mati & MCB jepret nih, tolong panggil tukang listrik!',
-        rewardMoney: 0,
-        repairCost: 95_000,
-        resolved: false,
-      },
-      {
-        id: 'cmp_paint_4',
-        kind: 'paint',
-        targetPaint: 'pink',
-        message: 'Juragan, aku pengen ganti cat tembok kamar jadi Pink Pastel biar estetik! Kalau diganti aku bayar harga cat + bonus Rp 10.000!',
-        rewardMoney: getWallPaint('pink').price + 10_000,
-        resolved: false,
-      },
-      {
-        id: 'cmp_ac_5',
-        kind: 'ac',
-        message: 'Siang-siang gerah banget Juragan, boleh pasangin AC di kamarku gak?',
-        rewardMoney: 220_000,
-        resolved: false,
-      },
-    ];
-    let cIdx = 0;
-    const demoActivities: Record<number, TenantActivity> = {
-      0: 'sleeping',
-      1: 'chatting_yard',
-      3: 'chatting_yard',
-      4: 'in_room',
-      6: 'garden_bench',
-    };
-    const demoBillOffsets: Record<number, number> = {
-      0: 0, // Jatuh tempo hari ini!
-      1: 7,
-      3: -2, // Nunggak 2 hari!
-      4: 15,
-      6: 24,
-    };
-    this.state.whatsappMessages = [];
-    this.state.bankHistory = [
-      { id: 'tx_init_1', day: 1, title: 'Saldo Awal Mode Tes', amount: 50_000_000, category: 'lainnya' },
-    ];
-    for (const idx of [0, 1, 3, 4, 6]) {
-      const room = this.state.rooms[idx];
-      if (room && !room.tenant) {
-        const t = generateProspectiveTenant(true);
-        const match = evaluateTenantRoomMatch(t, room);
-        t.agreedRent = computeRoomRent(room.furniture, room.wallPaint, true) + match.bonusRent;
-        t.matchScore = match.matchedCount;
-        t.rentStatus = idx === 0 ? 'due' : idx === 3 ? 'late' : 'paid';
-        t.missedPayments = idx === 3 ? 1 : 0;
-        t.nextBillDay = this.state.day + (demoBillOffsets[idx] ?? 30);
-        t.daysStayed = 3;
-        t.activity = demoActivities[idx] ?? 'in_room';
-        if (t.activity === 'sleeping') room.doorOpen = false;
-        const baseCmp = demoComplaints[cIdx % demoComplaints.length];
-        t.complaint = { ...baseCmp, id: `${baseCmp.id}_r${room.id}` };
-        cIdx++;
-        room.tenant = t;
-        this.pushWaComplaint(idx, t.complaint);
-      }
-    }
-
-    // Spawn an active Ojol food delivery at the gate right away so Andi can test it!
-    const firstTenant = this.state.rooms[0]?.tenant;
-    this.state.ojolOrder = {
-      active: true,
-      roomIndex: 0,
-      tenantName: firstTenant?.name || 'Anak Kos',
-      itemLabel: 'Nasi Goreng & Es Teh (Ojol)',
-      orderType: 'food',
-      pickedUp: false,
-    };
-
-    // Keep a prospective tenant waiting at the gate so interview & wishlist matching can be tested immediately
-    if (!this.state.prospectiveTenant) {
-      this.state.prospectiveTenant = generateProspectiveTenant(
-        true,
-        this.getAvailableRoomRents(),
-        this.getExistingTenantNames()
-      );
-    }
-
-    // Activate Laundry Simulator at 10:30 pagi with 2 customers ready at Blok B; Warung Bu Dewi is always open across the street!
-    this.state.sideBusiness = 'laundry';
-    this.state.timeOfDay = 10.5;
-    this.state.laundry = createDefaultLaundryState();
-    this.spawnLaundryCustomer(true);
-    this.spawnLaundryCustomer(true);
-
-    this.syncAndSave();
-    this.toast('Mode Tes aktif! Semua fitur terbuka: Rp 50 jt, Lantai 2, Blok B Laundry, & Warung Pecel Bu Dewi di seberang kos!');
   }
 
   private getAvailableRoomRents(): number[] {
@@ -3798,94 +3155,39 @@ class JuraganKosGame {
     this.updateLaundryServeBar();
   }
 
+  private _laundryUiFlowsHost: LaundryUiFlowsHost | null = null;
+
+  private getLaundryUiFlowsHost(): LaundryUiFlowsHost {
+    if (!this._laundryUiFlowsHost) {
+      const self = this;
+      this._laundryUiFlowsHost = {
+        get state() { return self.state; },
+        get started() { return self.started; },
+        get modalOpen() { return self.modalOpen; },
+        get phoneVisible() { return self.phone.visible; },
+        get playerPos() { return self.controls.playerPos; },
+        get laundryCamView() { return self.controls.laundryCamView; },
+        get laundryPanelOpen() { return self.laundryPanelOpen; },
+        set laundryPanelOpen(v) { self.laundryPanelOpen = v; },
+        get lastLaundryServeBarHtml() { return self.lastLaundryServeBarHtml; },
+        set lastLaundryServeBarHtml(v) { self.lastLaundryServeBarHtml = v; },
+        ensureLaundry: () => this.ensureLaundry(),
+        ensureRisk: () => this.ensureRisk(),
+        isLaundryOpen: () => this.isLaundryOpen(),
+        focusLaundryCamera: (v) => this.focusLaundryCamera(v),
+        openLaundryPanelModal: () => this.openLaundryPanelModal(),
+        openLaundryCashierModal: (slotIdx, ret) => this.openLaundryCashierModal(slotIdx, ret),
+        openModal: (t, h) => this.openModal(t, h),
+        closeModal: () => this.closeModal(),
+        syncAndSave: () => this.syncAndSave(),
+        toast: (m, tone) => this.toast(m, tone),
+      };
+    }
+    return this._laundryUiFlowsHost;
+  }
+
   private updateLaundryServeBar() {
-    const bar = document.getElementById('laundry-serve-bar');
-    if (!bar) return;
-    const p = this.controls.playerPos;
-    const insideLaundry =
-      this.started &&
-      !this.modalOpen &&
-      !this.phone.visible &&
-      this.state.sideBusiness === 'laundry' &&
-      this.state.upgrades.lahan_baru &&
-      p.x >= 18.08 &&
-      p.x <= 20.95 &&
-      p.z >= 0.08 &&
-      p.z <= 4.98;
-
-    if (!insideLaundry) {
-      if (!bar.classList.contains('hidden')) bar.classList.add('hidden');
-      return;
-    }
-    if (bar.classList.contains('hidden')) bar.classList.remove('hidden');
-
-    const laundry = this.ensureLaundry();
-    const held = laundry.held;
-    const view = this.controls.laundryCamView;
-    const heldText = held
-      ? held.clean
-        ? `✨ Bawa Kering: ${held.customerName}`
-        : `🧺 Bawa Kotor: ${held.customerName} (${held.clothesCount} pcs)`
-      : '🖐️ Tangan Kosong · Mode Jaga Laundry';
-
-    let slotsHtml = '';
-    if (view === 'machines') {
-      slotsHtml = laundry.machines
-        .map((m, i) => {
-          const pct = Math.round(m.progress * 100);
-          if (m.status === 'idle') {
-            const canLoad = Boolean(held && !held.clean);
-            return `<button class="lbar-slot-btn ${canLoad ? 'action' : ''}" data-lbar-mach="${i}" ${canLoad ? '' : 'disabled'}>M${i + 1}: ${canLoad ? '⬇️ Isi Bawah' : 'Kosong'}</button>`;
-          }
-          if (m.status === 'prep_wash') {
-            return `<button class="lbar-slot-btn warn" data-lbar-mach="${i}">M${i + 1}: 🧴 Sabun & Cuci</button>`;
-          }
-          if (m.status === 'washing') {
-            return `<button class="lbar-slot-btn" data-lbar-mach="${i}">M${i + 1}: 🫧 Cuci ${pct}%</button>`;
-          }
-          if (m.status === 'washed') {
-            return `<button class="lbar-slot-btn warn" data-lbar-mach="${i}">M${i + 1}: ⬆️ Keringkan</button>`;
-          }
-          if (m.status === 'drying') {
-            return `<button class="lbar-slot-btn" data-lbar-mach="${i}">M${i + 1}: 🔥 Kering ${pct}%</button>`;
-          }
-          return `<button class="lbar-slot-btn ready" data-lbar-mach="${i}" ${held ? 'disabled' : ''}>M${i + 1}: ✨ Ambil</button>`;
-        })
-        .join('');
-    } else {
-      slotsHtml = [0, 1, 2]
-        .map((idx) => {
-          const c = laundry.customers[idx];
-          if (!c) return `<button class="lbar-slot-btn" disabled>Konter ${idx + 1}: Kosong</button>`;
-          const canPay = Boolean(held && held.clean && held.customerId === c.id);
-          if (c.status === 'waiting_dropoff') {
-            return `<button class="lbar-slot-btn action" data-lbar-cust="${idx}" ${held ? 'disabled' : ''}>👤 ${c.name}<br/>Terima (${c.clothesCount} pcs)</button>`;
-          }
-          if (canPay) {
-            const tag = c.paymentMethod === 'qris' ? '📱 QRIS' : '💵 Tunai';
-            return `<button class="lbar-slot-btn ready" data-lbar-cust="${idx}">👤 ${c.name}<br/>Kasir ${tag}</button>`;
-          }
-          return `<button class="lbar-slot-btn" data-lbar-cust="${idx}">👤 ${c.name}<br/>Menunggu...</button>`;
-        })
-        .join('');
-    }
-
-    const html = `
-      <div class="lbar-top">
-        <span class="lbar-held">${heldText}</span>
-        <div class="lbar-tabs">
-          <button class="lbar-tab ${view === 'counter' ? 'active' : ''}" data-lbar-view="counter">👥 Konter</button>
-          <button class="lbar-tab ${view === 'machines' ? 'active' : ''}" data-lbar-view="machines">🫧 Mesin</button>
-          <button class="lbar-tab ${view === 'free' ? 'active' : ''}" data-lbar-view="free">🎥 Bebas</button>
-          <button class="lbar-tab exit" data-lbar-exit="1">Keluar</button>
-        </div>
-      </div>
-      <div class="lbar-slots">${slotsHtml}</div>
-    `;
-    if (html !== this.lastLaundryServeBarHtml) {
-      this.lastLaundryServeBarHtml = html;
-      bar.innerHTML = html;
-    }
+    renderLaundryServeBar(this.getLaundryUiFlowsHost());
   }
 
   private isLaundryOpen(): boolean {
@@ -4031,210 +3333,18 @@ class JuraganKosGame {
   }
 
   private handleWarungCustomerInteract(slotIdx: number) {
-    const w = this.ensureWarung();
-    const cust = w.customers[slotIdx];
-    if (!cust) return;
-    const risk = this.ensureRisk();
-    if (!hasSuppliesInStock(risk.warungSupplies, 1, this.state.testMode)) {
-      sfx.playAlert();
-      this.toast('Stok bahan baku Warung habis! Beli stok dulu di HP → Bank.', 'warn');
-      return;
-    }
-
-    const spec = getWarungOrderSpec(cust.itemName);
-    let cookState: 'raw' | 'cooking' | 'done' | 'burnt' = 'raw';
-    let cookPct = 0; // 0..100; Golden perfect zone = 68..90!
-    let flipped = false;
-    let perfectCook = false;
-    let hasRice = false;
-    let hasSambal = false;
-    let hasDrink = false;
-    let cookTimer: number | null = null;
-
-    const stopCookTimer = () => {
-      if (cookTimer !== null) {
-        window.clearInterval(cookTimer);
-        cookTimer = null;
-      }
-    };
-
-    const updateCookBarDom = () => {
-      const fill = document.getElementById('wcook-fill') as HTMLElement | null;
-      const lbl = document.getElementById('wcook-status') as HTMLElement | null;
-      const liftBtn = document.getElementById('btn-wcook-lift') as HTMLButtonElement | null;
-      if (!fill || !lbl) {
-        stopCookTimer();
-        return;
-      }
-      const pct = Math.min(100, Math.round(cookPct));
-      fill.style.width = `${pct}%`;
-      if (pct < 40) {
-        fill.style.background = '#f59e0b';
-        lbl.textContent = spec.isGrill ? `🔥 Membakar (${pct}%) — Kipas & balik biar rata!` : `🍳 Menggoreng (${pct}%) — Minyak mendesis...`;
-      } else if (pct < 68) {
-        fill.style.background = '#fb923c';
-        lbl.textContent = flipped ? `🔥 Hampir matang (${pct}%) — Siap angkat di zona emas!` : `🔄 Balik lauk dulu (${pct}%) biar matang merata!`;
-      } else if (pct <= 90) {
-        fill.style.background = '#22c55e';
-        lbl.textContent = `✨ MATANG EMAS (${pct}%) — ANGKAT SEKARANG!`;
-        if (liftBtn) {
-          liftBtn.className = 'btn-primary';
-          liftBtn.textContent = spec.isGrill ? '🍢 Angkat Sate Matang!' : '🍳 Angkat dari Wajan!';
-        }
-      } else {
-        cookState = 'burnt';
-        stopCookTimer();
-        sfx.playAlert();
-        renderKitchen();
-      }
-    };
-
-    const startCookingLoop = () => {
-      stopCookTimer();
-      cookState = 'cooking';
-      cookPct = 8;
-      flipped = false;
-      sfx.playSizzle('fry');
-      let sizzleTick = 0;
-      cookTimer = window.setInterval(() => {
-        if (!this.modalOpen) {
-          stopCookTimer();
-          return;
-        }
-        // Grill cooks slightly slower until fanned; frying oil cooks steadily
-        cookPct += spec.isGrill ? 2.2 : 3.2;
-        sizzleTick += 1;
-        if (sizzleTick % 9 === 0) sfx.playSizzle('fry');
-        updateCookBarDom();
-      }, 120);
-    };
-
-    const renderKitchen = () => {
-      const allReady = cookState === 'done' && hasRice && hasSambal && hasDrink;
-      const cookVisual =
-        cookState === 'raw'
-          ? `
-            <div style="font-size:12.5px;color:#78350f;margin-bottom:8px;">
-              ${spec.isGrill ? `Arang menyala! Taruh <b>${spec.mainLabel}</b> mentah ke panggangan.` : `Minyak wajan panas! Masukkan <b>${spec.mainLabel}</b> mentah ke wajan.`}
-            </div>
-            <button id="btn-wcook-start" class="btn-primary" style="width:100%;">
-              ${spec.isGrill ? `🍢 Taruh ${spec.mainLabel} di Panggangan` : `🥩 Masukkan ${spec.mainLabel} ke Wajan`}
-            </button>
-          `
-          : cookState === 'cooking'
-            ? `
-              <div id="wcook-status" style="font-size:12px;font-weight:700;color:#9a3412;margin-bottom:6px;">
-                ${spec.isGrill ? '🔥 Membakar...' : '🍳 Menggoreng...'}
-              </div>
-              <div style="position:relative;height:18px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-bottom:8px;border:1px solid #cbd5e1;">
-                <div style="position:absolute;left:68%;width:22%;top:0;bottom:0;background:rgba(34,197,94,0.32);border-left:2px dashed #16a34a;border-right:2px dashed #dc2626;z-index:2;"></div>
-                <div id="wcook-fill" style="height:100%;width:${Math.round(cookPct)}%;background:#f59e0b;transition:width 0.1s linear;"></div>
-              </div>
-              <div style="display:flex;gap:6px;">
-                ${spec.isGrill ? `<button id="btn-wcook-fan" class="btn-secondary" style="flex:1;">💨 Kipas Arang</button>` : ''}
-                <button id="btn-wcook-flip" class="btn-secondary" style="flex:1;" ${flipped ? 'disabled' : ''}>${flipped ? '✅ Sudah Dibalik' : '🔄 Balik Lauk'}</button>
-                <button id="btn-wcook-lift" class="btn-secondary" style="flex:1;">🍳 Angkat</button>
-              </div>
-            `
-            : cookState === 'burnt'
-              ? `
-                <div style="font-size:12.5px;font-weight:700;color:#dc2626;margin-bottom:8px;">
-                  🖤 Yah gosong! Kelamaan di ${spec.isGrill ? 'panggangan' : 'wajan'}. Buang & masak ulang yang baru!
-                </div>
-                <button id="btn-wcook-retry" class="btn-primary" style="width:100%;">🔄 Masak Ulang ${spec.mainLabel}</button>
-              `
-              : `
-                <div style="font-size:13px;font-weight:800;color:#15803d;">
-                  ✅ ${spec.mainLabel} Matang! ${perfectCook ? '⭐ Kematangan Emas Sempurna (+Rp 3.000 Tip!)' : '(Cukup matang)'}
-                </div>
-              `;
-
-      this.openModal(
-        `🔥 Masak Warung Tenda — ${cust.name}`,
-        `
-          <div class="dialog-bubble" style="margin-bottom:8px;">
-            <b>${cust.name}:</b> "Bang/Mbak, pesan <b>${cust.itemName}</b> ya!"
-          </div>
-          <div style="background:#fff7ed;border:2px solid #fdba74;border-radius:12px;padding:10px;margin-bottom:10px;">
-            <div style="font-size:12px;font-weight:800;color:#c2410c;margin-bottom:6px;">
-              ${spec.isGrill ? '🔥 Stasiun 1: Panggangan Arang Sate' : '🍳 Stasiun 1: Wajan Minyak Panas'}
-            </div>
-            ${cookVisual}
-          </div>
-          <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:10px;margin-bottom:10px;">
-            <div style="font-size:12px;font-weight:800;color:#334155;margin-bottom:6px;">🍽️ Stasiun 2: Susun Piring & Seduh Minuman</div>
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
-              <button id="btn-w-rice" class="btn-secondary" style="font-size:11.5px;padding:8px 4px;${hasRice ? 'background:#dcfce7;color:#166534;border-color:#22c55e;' : ''}">${hasRice ? '✅' : '🍚'} Nasi Putih</button>
-              <button id="btn-w-sambal" class="btn-secondary" style="font-size:11.5px;padding:8px 4px;${hasSambal ? 'background:#dcfce7;color:#166534;border-color:#22c55e;' : ''}">${hasSambal ? '✅' : '🌶️'} ${spec.isGrill ? 'Sambal Kecap' : 'Ulek Sambal'}</button>
-              <button id="btn-w-drink" class="btn-secondary" style="font-size:11.5px;padding:8px 4px;${hasDrink ? 'background:#dcfce7;color:#166534;border-color:#22c55e;' : ''}">${hasDrink ? '✅' : ''} ${spec.drinkLabel}</button>
-            </div>
-          </div>
-          <button id="btn-warung-serve" class="${allReady ? 'btn-primary' : 'btn-secondary'}" style="width:100%;" ${allReady ? '' : 'disabled'}>
-            ${allReady ? `🍽️ Sajikan & Lanjut Kasir (${formatRupiah(cust.price + (perfectCook ? 3_000 : 0))})` : 'Masak lauk + siapkan nasi, sambal & minuman dulu'}
-          </button>
-        `
-      );
-
-      document.getElementById('btn-wcook-start')?.addEventListener('click', () => {
-        startCookingLoop();
-        renderKitchen();
-      });
-      document.getElementById('btn-wcook-retry')?.addEventListener('click', () => {
-        startCookingLoop();
-        renderKitchen();
-      });
-      document.getElementById('btn-wcook-fan')?.addEventListener('click', () => {
-        cookPct = Math.min(95, cookPct + 9);
-        sfx.playSizzle('fan');
-        updateCookBarDom();
-      });
-      document.getElementById('btn-wcook-flip')?.addEventListener('click', () => {
-        flipped = true;
-        sfx.playSizzle('fry');
-        renderKitchen();
-      });
-      document.getElementById('btn-wcook-lift')?.addEventListener('click', () => {
-        if (cookPct < 55) {
-          sfx.playAlert();
-          this.toast('Masih mentah! Tunggu sampai masuk zona hijau/emas (68–90%).', 'warn');
-          return;
-        }
-        stopCookTimer();
-        perfectCook = cookPct >= 68 && cookPct <= 90 && flipped;
-        cookState = 'done';
-        sfx.playBell();
-        renderKitchen();
-      });
-      document.getElementById('btn-w-rice')?.addEventListener('click', () => {
-        if (!hasRice) {
-          hasRice = true;
-          sfx.playPlace();
-          renderKitchen();
-        }
-      });
-      document.getElementById('btn-w-sambal')?.addEventListener('click', () => {
-        if (!hasSambal) {
-          hasSambal = true;
-          sfx.playPlace();
-          renderKitchen();
-        }
-      });
-      document.getElementById('btn-w-drink')?.addEventListener('click', () => {
-        if (!hasDrink) {
-          hasDrink = true;
-          sfx.playPlace();
-          renderKitchen();
-        }
-      });
-      document.getElementById('btn-warung-serve')?.addEventListener('click', () => {
-        if (!allReady) return;
-        stopCookTimer();
-        sfx.playClick();
-        this.openWarungCashierModal(slotIdx, cust, perfectCook ? 3_000 : 0);
-      });
-    };
-
-    renderKitchen();
+    handleWarungCustomerInteraction(
+      {
+        state: this.state,
+        modalOpen: this.modalOpen,
+        ensureRisk: () => this.ensureRisk(),
+        ensureWarung: () => this.ensureWarung(),
+        openModal: (title, bodyHtml) => this.openModal(title, bodyHtml),
+        openWarungCashierModal: (idx, cust, cookTip) => this.openWarungCashierModal(idx, cust, cookTip),
+        toast: (msg, tone) => this.toast(msg, tone),
+      },
+      slotIdx
+    );
   }
 
   private openWarungCashierModal(slotIdx: number, cust: import('./types').WarungCustomer, cookTip = 0) {
@@ -4259,237 +3369,38 @@ class JuraganKosGame {
     };
   }
 
+  private _laundryTickHost: LaundryTickHost | null = null;
+
   private tickLaundry(dt: number) {
-    if (this.state.sideBusiness !== 'laundry') return;
-    const laundry = this.ensureLaundry();
-    let anyWashing = false;
-    let needsSync = false;
-
-    // 1. Advance stacked washer (bottom) & dryer (top) progress timers
-    laundry.machines.forEach((m) => {
-      if (m.status === 'washing') {
-        anyWashing = true;
-        const washDuration = (this.state.upgrades.laundry_mewah ? LAUNDRY_WASH_SECONDS * 0.75 : LAUNDRY_WASH_SECONDS) * 0.62;
-        m.progress += dt / washDuration;
-        if (m.progress >= 1) {
-          m.progress = 0;
-          m.status = 'washed';
-          needsSync = true;
-        }
-      } else if (m.status === 'drying') {
-        anyWashing = true;
-        const dryDuration = (this.state.upgrades.laundry_mewah ? LAUNDRY_WASH_SECONDS * 0.75 : LAUNDRY_WASH_SECONDS) * 0.56;
-        m.progress += dt / dryDuration;
-        if (m.progress >= 1) {
-          m.progress = 1;
-          m.status = 'done';
-          needsSync = true;
-        }
-      }
-    });
-
-    // 2. Spawn customers during operating hours 08:00 - 18:00 (notify ONLY on open & close!)
-    if (this.isLaundryOpen()) {
-      if (this.laundryNotifiedOpenDay !== this.state.day) {
-        this.laundryNotifiedOpenDay = this.state.day;
-        this.toast('Laundry buka (08:00)! Semua pendapatan otomatis tercatat di Bank.');
-      }
-      if (laundry.customers.length < 3) {
-        this.laundrySpawnTimer -= dt;
-        if (this.laundrySpawnTimer <= 0) {
-          this.spawnLaundryCustomer();
-          this.laundrySpawnTimer = (11 + Math.random() * 7) * this.getKosAttractivenessDelayFactor();
-        }
-      }
-    } else {
-      // Laundry closed for NEW orders (18:00 - 08:00): send home only unserved waiting customers,
-      // NEVER wipe clothes that are already being washed/dried/held so Juragan can finish active orders!
-      const activeCustomerIds = new Set<string>();
-      laundry.machines.forEach((m) => {
-        if (m.status !== 'idle' && m.customerId) activeCustomerIds.add(m.customerId);
-      });
-      if (laundry.held?.customerId) activeCustomerIds.add(laundry.held.customerId);
-      if (this.laundryStaffJob.phase !== 'idle' && this.laundryStaffJob.customerId) {
-        activeCustomerIds.add(this.laundryStaffJob.customerId);
-      }
-      const beforeCount = laundry.customers.length;
-      laundry.customers = laundry.customers.filter((c) => activeCustomerIds.has(c.id));
-      if (laundry.customers.length !== beforeCount) {
-        needsSync = true;
-      }
-      if (this.state.timeOfDay >= LAUNDRY_CLOSE_HOUR && this.laundryNotifiedCloseDay !== this.state.day) {
-        this.laundryNotifiedCloseDay = this.state.day;
-        if (activeCustomerIds.size > 0) {
-          this.toast('Laundry tutup order baru (18:00) — selesaikan cucian yang sedang berjalan ya!', 'warn');
-        } else {
-          this.toast('Laundry tutup (18:00) — omzet hari ini tercatat di HP → Bank.', 'warn');
-        }
-      }
+    let host = this._laundryTickHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get state() { return self.state; },
+        get world() { return self.world; },
+        get laundryNotifiedOpenDay() { return self.laundryNotifiedOpenDay; },
+        set laundryNotifiedOpenDay(v) { self.laundryNotifiedOpenDay = v; },
+        get laundryNotifiedCloseDay() { return self.laundryNotifiedCloseDay; },
+        set laundryNotifiedCloseDay(v) { self.laundryNotifiedCloseDay = v; },
+        get laundrySpawnTimer() { return self.laundrySpawnTimer; },
+        set laundrySpawnTimer(v) { self.laundrySpawnTimer = v; },
+        get laundrySyncTimer() { return self.laundrySyncTimer; },
+        set laundrySyncTimer(v) { self.laundrySyncTimer = v; },
+        get laundryStaffJob() { return self.laundryStaffJob; },
+        set laundryStaffJob(v) { self.laundryStaffJob = v; },
+        ensureLaundry: () => self.ensureLaundry(),
+        ensureRisk: () => self.ensureRisk(),
+        isLaundryOpen: () => self.isLaundryOpen(),
+        getKosAttractivenessDelayFactor: () => self.getKosAttractivenessDelayFactor(),
+        spawnLaundryCustomer: (silent) => self.spawnLaundryCustomer(silent),
+        clampRating: (delta, source) => self.clampRating(delta, source),
+        logBankTx: (title, amount, category) => self.logBankTx(title, amount, category),
+        save: () => self.save(),
+        toast: (msg, tone) => self.toast(msg, tone),
+      };
+      this._laundryTickHost = host;
     }
-
-    // 2.5 Realistic physical Laundry Staff (Mbak Rini): walks to customer -> takes dirty basket -> walks to machine -> loads -> unloads clean clothes -> walks back & hands to customer!
-    if (this.state.laundryStaffHired && !isStaffOnStrike(this.state, 'rini', this.state.day)) {
-      const slotZs = [2.55 - 1.55, 2.55, 2.55 + 1.55];
-      const job = this.laundryStaffJob;
-      if (job.pauseTimer > 0) {
-        job.pauseTimer -= dt;
-      } else if (job.phase === 'idle') {
-        // Priority 0: Automatically move finished bottom-wash clothes into top dryer when Mbak Rini is hired
-        const washedIdx = laundry.machines.findIndex((m) => m.status === 'washed' && m.customerId);
-        if (washedIdx >= 0) {
-          laundry.machines[washedIdx].status = 'drying';
-          laundry.machines[washedIdx].progress = 0;
-          sfx.playPlace();
-          needsSync = true;
-        }
-        // Priority 1: Walk to a finished dryer to pick up clean dry clothes
-        const doneIdx = laundry.machines.findIndex((m) => m.status === 'done' && m.customerId);
-        if (doneIdx >= 0) {
-          const dm = laundry.machines[doneIdx];
-          job.phase = 'to_machine_unload';
-          job.machineIdx = doneIdx;
-          job.customerId = dm.customerId;
-          job.customerName = dm.customerName || 'Pelanggan';
-          job.clothesCount = dm.clothesCount || 1;
-          this.world.setLaundryStaffTask(19.72, slotZs[doneIdx % 3], Math.PI / 2, 'none');
-        } else if (this.isLaundryOpen()) {
-          // Priority 2: Walk to a waiting customer at the counter to collect dirty laundry
-          const risk = this.ensureRisk();
-          const waitIdx = laundry.customers.findIndex(
-            (c) => c.status === 'waiting_dropoff' && (this.state.testMode || (risk.laundrySupplies ?? 0) >= c.clothesCount)
-          );
-          const idleIdx = laundry.machines.findIndex((m) => m.status === 'idle');
-          if (waitIdx >= 0 && idleIdx >= 0) {
-            const wc = laundry.customers[waitIdx];
-            job.phase = 'to_cust_pickup';
-            job.customerId = wc.id;
-            job.customerName = wc.name;
-            job.clothesCount = wc.clothesCount;
-            job.machineIdx = idleIdx;
-            this.world.setLaundryStaffTask(18.45, slotZs[waitIdx % 3], -Math.PI / 2, 'none');
-          } else {
-            // Stand ready behind counter facing customers
-            this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
-          }
-        } else {
-          this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
-        }
-      } else if (this.world.isLaundryStaffAtTarget()) {
-        if (job.phase === 'to_cust_pickup') {
-          const cust = laundry.customers.find((c) => c.id === job.customerId && c.status === 'waiting_dropoff');
-          const idleIdx = laundry.machines.findIndex((m) => m.status === 'idle');
-          if (cust && idleIdx >= 0) {
-            // Take dirty clothes from customer & carry dirty basket to the washing machine!
-            cust.status = 'waiting_pickup';
-            cust.machineIndex = idleIdx;
-            job.machineIdx = idleIdx;
-            job.phase = 'to_machine_load';
-            job.pauseTimer = 0.45;
-            this.world.setLaundryStaffTask(19.72, slotZs[idleIdx % 3], Math.PI / 2, 'dirty', 'nod');
-            sfx.playClick();
-            needsSync = true;
-          } else {
-            job.phase = 'idle';
-            this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
-          }
-        } else if (job.phase === 'to_machine_load') {
-          const m = laundry.machines[job.machineIdx];
-          if (m && m.status === 'idle') {
-            // Staf juga butuh deterjen — kalau habis, dia menunggu stok diisi dulu.
-            const needSoap = job.clothesCount || 1;
-            const soapRisk = this.ensureRisk();
-            if (!hasSuppliesInStock(soapRisk.laundrySupplies, needSoap, this.state.testMode)) {
-              job.phase = 'idle';
-              job.customerId = null;
-              this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
-              this.toast(`Deterjen habis (butuh ${needSoap} pcs)! Staf Laundry menunggu stok diisi lewat HP.`, 'warn');
-              needsSync = true;
-              return;
-            }
-            m.status = 'washing';
-            m.progress = 0;
-            m.hasDetergent = true;
-            m.hasSoftener = true;
-            m.customerId = job.customerId;
-            m.customerName = job.customerName;
-            m.clothesCount = job.clothesCount;
-            sfx.playLaundryWash();
-            needsSync = true;
-          }
-          job.phase = 'idle';
-          job.pauseTimer = 0.45;
-          this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none', 'nod');
-        } else if (job.phase === 'to_machine_unload') {
-          const m = laundry.machines[job.machineIdx];
-          if (m && m.status === 'done') {
-            job.customerId = m.customerId;
-            job.customerName = m.customerName || job.customerName;
-            job.clothesCount = m.clothesCount || job.clothesCount;
-            m.status = 'idle';
-            m.progress = 0;
-            m.customerId = null;
-            m.customerName = '';
-            m.clothesCount = 0;
-            const cIdx = laundry.customers.findIndex((c) => c.id === job.customerId);
-            const targetZ = cIdx >= 0 ? slotZs[cIdx % 3] : 2.55;
-            job.phase = 'to_cust_deliver';
-            job.pauseTimer = 0.45;
-            // Carry clean folded laundry basket back to the customer!
-            this.world.setLaundryStaffTask(18.45, targetZ, -Math.PI / 2, 'clean', 'nod');
-            sfx.playPlace();
-            needsSync = true;
-          } else {
-            job.phase = 'idle';
-            this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
-          }
-        } else if (job.phase === 'to_cust_deliver') {
-          const cIdx = laundry.customers.findIndex((c) => c.id === job.customerId);
-          if (cIdx < 0) {
-            job.phase = 'idle';
-            job.customerId = null;
-            this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
-            return;
-          }
-          const risk = this.ensureRisk();
-          const count = job.clothesCount || 1;
-          if (!this.state.testMode) {
-            risk.laundrySupplies = consumeLaundrySupplies(risk.laundrySupplies ?? 0, count);
-          }
-          const pricePerItem = laundryPricePerItem(Boolean(this.state.upgrades.laundry_mewah));
-          const revenue = count * pricePerItem;
-          const custName = job.customerName || 'Pelanggan';
-          laundry.customers.splice(cIdx, 1);
-
-          laundry.todayCustomersServed += 1;
-          laundry.todayClothesWashed += count;
-          laundry.todayRevenue += revenue;
-          laundry.totalRevenue += revenue;
-          this.state.money += revenue;
-          this.state.totalEarned += revenue;
-          const sp = ensureStoryProgress(this.state);
-          sp.laundryServedCount = (sp.laundryServedCount ?? 0) + 1;
-          this.logBankTx(`Laundry (Mbak Rini): ${custName} (${count} ptg)`, revenue, 'usaha');
-          this.clampRating(0.015);
-          this.save();
-          job.phase = 'idle';
-          job.pauseTimer = 0.5;
-          this.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none', 'wave');
-          needsSync = true;
-        }
-      }
-    }
-
-    // 3. Periodic 3D badge refresh while washing
-    if (anyWashing) {
-      this.laundrySyncTimer += dt;
-      if (this.laundrySyncTimer >= 0.4) {
-        this.laundrySyncTimer = 0;
-        needsSync = true;
-      }
-    }
-    if (needsSync) {
-      this.world.syncState(this.state);
-    }
+    tickLaundrySystem(host, dt);
   }
 
   /** Lunasi tunggakan gaji staf kapan saja dari HP Juragan (juga mencabut status mogok karena telat gaji). */
@@ -4577,77 +3488,7 @@ class JuraganKosGame {
   }
 
   private handleLaundryCustomerInteract(slotIdx: number, fromModal = false) {
-    const laundry = this.ensureLaundry();
-    const cust = laundry.customers[slotIdx];
-    if (!cust) return;
-    const held = laundry.held;
-
-    if (cust.status === 'waiting_dropoff') {
-      if (!this.isLaundryOpen()) {
-        this.toast('Laundry sudah tutup (jam operasional 08:00–18:00).', 'warn');
-        return;
-      }
-      if (held) {
-        sfx.playAlert();
-        this.toast(
-          held.clean
-            ? `Tangan penuh! Serahkan dulu cucian bersih ${held.customerName}.`
-            : `Tangan penuh! Masukkan dulu cucian kotor ${held.customerName} ke mesin cuci.`,
-          'warn'
-        );
-        return;
-      }
-      laundry.held = {
-        customerId: cust.id,
-        customerName: cust.name,
-        clothesCount: cust.clothesCount,
-        clean: false,
-      };
-      cust.status = 'waiting_pickup';
-      sfx.playClick();
-      this.focusLaundryCamera('machines');
-      this.toast(
-        `Menerima ${cust.clothesCount} pakaian kotor dari ${cust.name} — masukkan ke Mesin Cuci Bawah yang kosong!`
-      );
-      this.syncAndSave();
-      if (fromModal) this.openLaundryPanelModal();
-      return;
-    }
-
-    // waiting_pickup: open interactive Laundry Cashier (Tunai + Kembalian or QRIS)!
-    if (held && held.clean && held.customerId === cust.id) {
-      const risk = this.ensureRisk();
-      if (!this.state.testMode && (risk.laundrySupplies ?? 0) < cust.clothesCount) {
-        sfx.playAlert();
-        this.toast('Stok deterjen & pewangi Laundry kurang! Restok di HP → Bank.', 'warn');
-        return;
-      }
-      this.openLaundryCashierModal(slotIdx, fromModal);
-      return;
-    }
-
-    // Helpful guidance if customer is waiting
-    if (held && !held.clean && held.customerId === cust.id) {
-      this.toast(`Pakaian ${cust.name} masih kotor di tanganmu — masukkan ke Mesin Cuci Bawah dulu!`, 'warn');
-      return;
-    }
-    const mIdx = laundry.machines.findIndex((m) => m.customerId === cust.id);
-    if (mIdx >= 0) {
-      const m = laundry.machines[mIdx];
-      if (m.status === 'prep_wash') {
-        this.toast(`Pakaian ${cust.name} sudah di Mesin Bawah #${mIdx + 1} — masukkan detergen & pewangi lalu Mulai Cuci!`);
-      } else if (m.status === 'washing') {
-        this.toast(`Pakaian ${cust.name} sedang dicuci di Mesin Bawah #${mIdx + 1} (${Math.round(m.progress * 100)}%)...`);
-      } else if (m.status === 'washed') {
-        this.toast(`Cucian ${cust.name} selesai dicuci! Pindahkan ke Pengering Atas di Mesin #${mIdx + 1}.`);
-      } else if (m.status === 'drying') {
-        this.toast(`Pakaian ${cust.name} sedang dikeringkan di Pengering Atas #${mIdx + 1} (${Math.round(m.progress * 100)}%)...`);
-      } else if (m.status === 'done') {
-        this.toast(`Cucian ${cust.name} sudah kering & wangi di Mesin #${mIdx + 1}! Ambil lalu layani di kasir.`);
-      }
-      return;
-    }
-    this.toast(`${cust.name} sedang menunggu cuciannya selesai.`);
+    handleLaundryCustomerInteraction(this.getLaundryUiFlowsHost(), slotIdx, fromModal);
   }
 
   private openLaundryCashierModal(slotIdx: number, returnToLaundryPanel = false) {
@@ -4677,176 +3518,24 @@ class JuraganKosGame {
   }
 
   private openLaundryMachinePrepModal(machineIdx: number, returnToLaundryPanel = false) {
-    const laundry = this.ensureLaundry();
-    const m = laundry.machines[machineIdx];
-    if (!m || m.status !== 'prep_wash') return;
-
-    const renderPrep = () => {
-      const detOk = Boolean(m.hasDetergent);
-      const softOk = Boolean(m.hasSoftener);
-      const html = `
-        <div class="dialog-bubble" style="background:linear-gradient(135deg,#e0f2fe,#f0f9ff); border-color:#0284c7; margin-bottom:10px;">
-          <strong>🫧 Mesin Tingkat #${machineIdx + 1} — Mesin Cuci (Bawah)</strong>
-          <div style="font-size:13px; color:#0c4a6e; margin-top:4px;">
-            Pakaian milik <b>${m.customerName}</b> (${m.clothesCount} pcs) sudah masuk drum bawah.<br/>
-            Masukkan <b>Detergen</b> (wajib) &amp; <b>Pewangi</b> (+tip Rp 2.000) sebelum mulai mencuci!
-          </div>
-        </div>
-        <div class="card-row">
-          <div class="card-info">
-            <h3>🧴 Detergen Bubuk/Cair <span class="pill-tag ${detOk ? 'ok' : ''}">${detOk ? 'Sudah Masuk ✓' : 'Wajib'}</span></h3>
-            <div class="card-meta">Membersihkan noda pakaian di laci kiri mesin bawah.</div>
-          </div>
-          <div class="card-actions">
-            <button class="${detOk ? 'btn-secondary' : 'btn-primary'}" id="btn-add-detergent" ${detOk ? 'disabled' : ''}>
-              ${detOk ? 'Terisi ✓' : 'Tuang Detergen'}
-            </button>
-          </div>
-        </div>
-        <div class="card-row">
-          <div class="card-info">
-            <h3>🌸 Pewangi Pakaian <span class="pill-tag ${softOk ? 'ok' : ''}">${softOk ? 'Wangi +Rp 2.000 ✓' : 'Opsional +Tip'}</span></h3>
-            <div class="card-meta">Bikin cucian wangi segar &amp; pelanggan kasih tip +Rp 2.000!</div>
-          </div>
-          <div class="card-actions">
-            <button class="${softOk ? 'btn-secondary' : 'btn-primary'}" id="btn-add-softener" ${softOk ? 'disabled' : ''}>
-              ${softOk ? 'Terisi ✓' : 'Tuang Pewangi'}
-            </button>
-          </div>
-        </div>
-        <div class="btn-row" style="margin-top:12px; display:flex; gap:8px;">
-          <button class="btn-success" id="btn-start-wash" style="flex:1;" ${detOk ? '' : 'disabled'}>
-            ▶ Mulai Cuci di Mesin Bawah
-          </button>
-        </div>
-      `;
-      this.laundryPanelOpen = false;
-      this.openModal(`Mesin Cuci Bawah #${machineIdx + 1}`, html);
-
-      document.getElementById('btn-add-detergent')?.addEventListener('click', () => {
-        m.hasDetergent = true;
-        sfx.playPlace();
-        this.syncAndSave();
-        renderPrep();
-      });
-      document.getElementById('btn-add-softener')?.addEventListener('click', () => {
-        m.hasSoftener = true;
-        sfx.playPlace();
-        this.syncAndSave();
-        renderPrep();
-      });
-      document.getElementById('btn-start-wash')?.addEventListener('click', () => {
-        if (!m.hasDetergent) {
-          sfx.playAlert();
-          return;
-        }
-        m.status = 'washing';
-        m.progress = 0;
-        sfx.playLaundryWash();
-        this.toast(`Mesin Cuci Bawah #${machineIdx + 1} mulai mencuci pakaian ${m.customerName}!`);
-        this.syncAndSave();
-        this.focusLaundryCamera('counter');
-        if (returnToLaundryPanel) this.openLaundryPanelModal();
-        else this.closeModal();
-      });
-    };
-
-    renderPrep();
+    openLaundryMachinePrepDialog(this.getLaundryUiFlowsHost(), machineIdx, returnToLaundryPanel);
   }
 
   private handleLaundryMachineInteract(machineIdx: number, fromModal = false) {
-    const laundry = this.ensureLaundry();
-    const m = laundry.machines[machineIdx];
-    if (!m) return;
-    const held = laundry.held;
-
-    if (m.status === 'idle') {
-      if (held && !held.clean) {
-        // Deterjen itu modal: tanpa stok, cucian tidak bisa dicuci (jangan sampai cuci gratis).
-        const needSoap = held.clothesCount || 1;
-        const soapRisk = this.ensureRisk();
-        if (!hasSuppliesInStock(soapRisk.laundrySupplies, needSoap, this.state.testMode)) {
-          sfx.playAlert();
-          this.toast(`Deterjen habis (butuh ${needSoap} pcs)! Beli stok di HP → Toko Online → Bahan Laundry.`, 'warn');
-          return;
-        }
-        m.status = 'prep_wash';
-        m.customerId = held.customerId;
-        m.customerName = held.customerName;
-        m.clothesCount = held.clothesCount;
-        m.progress = 0;
-        m.hasDetergent = false;
-        m.hasSoftener = false;
-        laundry.held = null;
-        sfx.playPlace();
-        this.syncAndSave();
-        this.openLaundryMachinePrepModal(machineIdx, fromModal);
-      } else {
-        this.toast(
-          `Mesin Tingkat #${machineIdx + 1} kosong. Terima pakaian kotor dari pelanggan di konter dulu!`
-        );
-      }
-      return;
-    }
-
-    if (m.status === 'prep_wash') {
-      this.openLaundryMachinePrepModal(machineIdx, fromModal);
-      return;
-    }
-
-    if (m.status === 'washing') {
-      this.toast(
-        `Mesin Bawah #${machineIdx + 1} sedang mencuci ${m.clothesCount} pakaian ${m.customerName} (${Math.round(m.progress * 100)}%)...`
-      );
-      return;
-    }
-
-    if (m.status === 'washed') {
-      m.status = 'drying';
-      m.progress = 0;
-      sfx.playLaundryWash();
-      this.toast(
-        `Pakaian ${m.customerName} dipindah ke Mesin Pengering Atas #${machineIdx + 1} — proses pengeringan dimulai!`
-      );
-      this.syncAndSave();
-      if (fromModal) this.openLaundryPanelModal();
-      return;
-    }
-
-    if (m.status === 'drying') {
-      this.toast(
-        `Mesin Pengering Atas #${machineIdx + 1} sedang mengeringkan pakaian ${m.customerName} (${Math.round(m.progress * 100)}%)...`
-      );
-      return;
-    }
-
-    // m.status === 'done'
-    if (held) {
-      sfx.playAlert();
-      this.toast('Tangan masih penuh! Selesaikan cucian yang sedang kamu bawa dulu.', 'warn');
-      return;
-    }
-    laundry.held = {
-      customerId: m.customerId!,
-      customerName: m.customerName,
-      clothesCount: m.clothesCount,
-      clean: true,
-      fragrant: Boolean(m.hasSoftener),
-    };
-    m.status = 'idle';
-    m.customerId = null;
-    m.customerName = '';
-    m.clothesCount = 0;
-    m.progress = 0;
-    m.hasDetergent = false;
-    m.hasSoftener = false;
-    sfx.playPlace();
-    this.focusLaundryCamera('counter');
-    this.toast(
-      `Mengambil ${laundry.held.clothesCount} pakaian kering & bersih ${laundry.held.customerName} — layani pembayaran di konter!`
+    handleLaundryMachineInteractAction(
+      {
+        state: this.state,
+        ensureLaundry: () => this.ensureLaundry(),
+        ensureRisk: () => this.ensureRisk(),
+        openLaundryMachinePrepModal: (idx, fm) => this.openLaundryMachinePrepModal(idx, fm),
+        openLaundryPanelModal: () => this.openLaundryPanelModal(),
+        focusLaundryCamera: (target) => this.focusLaundryCamera(target),
+        syncAndSave: () => this.syncAndSave(),
+        toast: (msg, tone) => this.toast(msg, tone),
+      },
+      machineIdx,
+      fromModal
     );
-    this.syncAndSave();
-    if (fromModal) this.openLaundryPanelModal();
   }
 
   private openLaundryPanelModal() {
@@ -4962,123 +3651,20 @@ class JuraganKosGame {
   }
 
   private refreshTenantActivities() {
-    let changed = updateTenantActivities(this.state);
-    // When a package was left at a tenant's door and the tenant is awake/returns home, they take it inside & send a thank-you WA!
-    const doorOrder = this.state.ojolOrder;
-    if (doorOrder && doorOrder.active && doorOrder.placedAtDoor) {
-      const pkgRoom = this.state.rooms[doorOrder.roomIndex];
-      const pkgTenant = pkgRoom?.tenant;
-      if (pkgTenant && pkgTenant.activity !== 'sleeping' && pkgTenant.activity !== 'out') {
-        const label = doorOrder.itemLabel;
-        if (!this.state.whatsappMessages) this.state.whatsappMessages = [];
-        const pendingWa = this.state.whatsappMessages.find(
-          (m) => m.id.startsWith('wa_pkg_') && m.roomIndex === doorOrder.roomIndex && !m.text
-        );
-        const alreadyPaidLegacy = this.state.whatsappMessages.some(
-          (m) => m.id.startsWith(`wa_pkg_${this.state.day}_`) && m.roomIndex === doorOrder.roomIndex && Boolean(m.text)
-        );
-        let tipPaid = 0;
-        if (!alreadyPaidLegacy) {
-          tipPaid = this.scaleRewardByLevel(4_000);
-          const hh = String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0');
-          const mm = String(Math.floor((this.state.timeOfDay % 1) * 60)).padStart(2, '0');
-          const thankText = `Makasih banyak Juragan! ${label} di depan pintu sudah saya ambil masuk ke Kamar ${pkgRoom.id}. Ini saya transfer tip ${formatRupiah(tipPaid)} ya!`;
-          if (pendingWa) {
-            pendingWa.text = thankText;
-            pendingWa.timeLabel = `${hh}.${mm}`;
-            pendingWa.read = false;
-          } else {
-            this.state.whatsappMessages.push({
-              id: `wa_pkg_${this.state.day}_${Date.now()}_${++this.waMsgSeq}`,
-              roomIndex: doorOrder.roomIndex,
-              roomId: pkgRoom.id,
-              senderName: pkgTenant.name,
-              senderRole: pkgTenant.archetypeLabel || 'Anak Kos',
-              avatarUrl: this.portraitImageForTenant(pkgTenant),
-              day: this.state.day,
-              timeLabel: `${hh}.${mm}`,
-              text: thankText,
-              read: false,
-            });
-          }
-          this.state.money += tipPaid;
-          this.state.totalEarned += tipPaid;
-          this.logBankTx(`Tip Paket Depan Pintu (${pkgTenant.name})`, tipPaid, 'lainnya');
-          this.adjustTenantSatisfaction(pkgTenant, 5);
-          this.clampRating(0.15, 'satisfaction');
-          sfx.playCash();
-        }
-        doorOrder.active = false;
-        doorOrder.pickedUp = false;
-        doorOrder.placedAtDoor = false;
-        this.toast(
-          tipPaid > 0
-            ? `${pkgTenant.name} sudah mengambil ${label} di depan pintu Kamar ${pkgRoom.id} & kirim WA makasih (+tip ${formatRupiah(tipPaid)})!`
-            : `${pkgTenant.name} sudah mengambil ${label} dari depan pintu masuk ke Kamar ${pkgRoom.id}!`
-        );
-        changed = true;
-      }
-    }
-    // Also handle Bu Dewi kresek food left at a tenant's door — auto-pickup + thank-you WA without manual WA prompt!
-    const doorKresek = this.state.buDewiOrder;
-    if (doorKresek && doorKresek.pickedUp && doorKresek.placedAtDoor) {
-      const kRoom = this.state.rooms[doorKresek.roomIndex];
-      const kTenant = kRoom?.tenant;
-      if (kTenant && kTenant.activity !== 'sleeping' && kTenant.activity !== 'out') {
-        const totalBack = doorKresek.paidUpfront ? doorKresek.tip : doorKresek.cost + doorKresek.tip;
-        const payNote = doorKresek.paidUpfront
-          ? `tip ${formatRupiah(totalBack)}`
-          : `${formatRupiah(totalBack)} (termasuk tip)`;
-        if (!this.state.whatsappMessages) this.state.whatsappMessages = [];
-        const pendingWa = this.state.whatsappMessages.find(
-          (m) => m.id.startsWith('wa_bdpkg_') && m.roomIndex === doorKresek.roomIndex && !m.text
-        );
-        const alreadyPaidLegacy = this.state.whatsappMessages.some(
-          (m) => m.id.startsWith(`wa_bdpkg_${this.state.day}_`) && m.roomIndex === doorKresek.roomIndex && Boolean(m.text)
-        );
-        if (!alreadyPaidLegacy) {
-          const hh = String(Math.floor(this.state.timeOfDay) % 24).padStart(2, '0');
-          const mm = String(Math.floor((this.state.timeOfDay % 1) * 60)).padStart(2, '0');
-          const thankText = `Makasih banyak Juragan! Kresek ${doorKresek.itemLabel} di depan pintu sudah saya ambil masuk ke Kamar ${kRoom.id}. Ini saya transfer ${payNote} ya!`;
-          if (pendingWa) {
-            pendingWa.text = thankText;
-            pendingWa.timeLabel = `${hh}.${mm}`;
-            pendingWa.read = false;
-          } else {
-            this.state.whatsappMessages.push({
-              id: `wa_bdpkg_${this.state.day}_${Date.now()}_${++this.waMsgSeq}`,
-              roomIndex: doorKresek.roomIndex,
-              roomId: kRoom.id,
-              senderName: kTenant.name,
-              senderRole: kTenant.archetypeLabel || 'Anak Kos',
-              avatarUrl: this.portraitImageForTenant(kTenant),
-              day: this.state.day,
-              timeLabel: `${hh}.${mm}`,
-              text: thankText,
-              read: false,
-            });
-          }
-          this.state.money += totalBack;
-          this.state.totalEarned += doorKresek.tip;
-          this.logBankTx(`Titip Beli Bu Dewi Depan Pintu (${kTenant.name})`, totalBack, 'usaha');
-          this.recordWeeklyProgress('jastip_warung', 1);
-          this.adjustTenantSatisfaction(kTenant, 12);
-          this.clampRating(0.06, 'satisfaction');
-          sfx.playCash();
-        }
-        const label = doorKresek.itemLabel;
-        this.state.buDewiOrder = null;
-        this.toast(
-          !alreadyPaidLegacy
-            ? `${kTenant.name} sudah mengambil kresek ${label} di depan pintu Kamar ${kRoom.id} & kirim WA makasih (+${formatRupiah(totalBack)})!`
-            : `${kTenant.name} sudah mengambil kresek ${label} dari depan pintu masuk ke Kamar ${kRoom.id}!`
-        );
-        changed = true;
-      }
-    }
-    if (changed) {
-      this.world.syncState(this.state);
-    }
+    const self = this;
+    refreshTenantActivitiesTick({
+      get state() { return self.state; },
+      get world() { return self.world; },
+      get waMsgSeq() { return self.waMsgSeq; },
+      set waMsgSeq(v) { self.waMsgSeq = v; },
+      scaleRewardByLevel: (base) => self.scaleRewardByLevel(base),
+      portraitImageForTenant: (tenant) => self.portraitImageForTenant(tenant),
+      logBankTx: (title, amount, category) => self.logBankTx(title, amount, category),
+      adjustTenantSatisfaction: (tenant, delta) => self.adjustTenantSatisfaction(tenant, delta),
+      clampRating: (delta, source) => self.clampRating(delta, source),
+      recordWeeklyProgress: (kind, delta) => self.recordWeeklyProgress(kind, delta),
+      toast: (msg, tone) => self.toast(msg, tone),
+    });
   }
 
   private triggerExpansionConstruction(kind: 'lantai_2' | 'lahan_baru' | 'blok_b_lantai_2', label: string) {
@@ -5200,208 +3786,46 @@ class JuraganKosGame {
     }
   }
 
-  private openCharacterArcStep(roomIndex: number, arcId: keyof typeof CHARACTER_ARCS, stepIdx: number) {
-    const room = this.state.rooms[roomIndex];
-    const t = room?.tenant;
-    if (!t) return;
-    const def = CHARACTER_ARCS[arcId];
-    const step = def?.steps[stepIdx];
-    if (!step) return;
-
-    const roomMonthlyRent =
-      t.agreedRent ||
-      computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
-    const isSariContract6OptA = 'grantsFlag' in step.optionA && step.optionA.grantsFlag === 'sari_contract6';
-    const sariContractTotal = roomMonthlyRent * 6;
-
-    const applyChoice = (opt: typeof step.optionA | typeof step.optionB, isB: boolean) => {
-      const cost = this.state.testMode ? 0 : (opt.cost ?? 0);
-      if (cost > 0 && this.state.money < cost) {
-        sfx.playAlert();
-        this.toast(`Saldo belum cukup ${formatRupiah(cost)}!`, 'warn');
-        return;
-      }
-      if (cost > 0) {
-        this.state.money -= cost;
-        this.logBankTx(`Cerita ${def.name}: ${step.title}`, -cost, 'lainnya');
-      }
-      const isContract6 = !isB && 'grantsFlag' in opt && opt.grantsFlag === 'sari_contract6';
-      if (isContract6) {
-        this.state.money += sariContractTotal;
-        this.state.totalEarned += sariContractTotal;
-        this.logBankTx(`Kontrak 6 Bulan ${def.name} (6× ${formatRupiah(roomMonthlyRent)})`, sariContractTotal, 'sewa');
-        t.nextBillDay = Math.max(t.nextBillDay ?? this.state.day, this.state.day) + 6 * BILLING_CYCLE_DAYS;
-        t.rentStatus = 'paid';
-        // Kontrak baru melunasi tunggakan: reset hitungan nunggak + janji tempo, kalau tidak
-        // penghuni ini bisa langsung dipersilakan keluar saat telat berikutnya.
-        t.missedPayments = 0;
-        t.politePayDay = undefined;
-        t.politeEvictOnMiss = false;
-        t.partialRentPaid = 0;
-        t.contractBonusMonths = 6;
-      } else if (opt.moneyDelta) {
-        this.state.money += opt.moneyDelta;
-        if (opt.moneyDelta > 0) this.state.totalEarned += opt.moneyDelta;
-        this.logBankTx(`Cerita ${def.name}: ${step.title}`, opt.moneyDelta, 'lainnya');
-      }
-      this.clampRating(opt.ratingDelta, 'story');
-      this.adjustTenantSatisfaction(t, opt.satisfactionDelta);
-      this.adjustReputation(opt.reputationDelta);
-
-      const sp = ensureStoryProgress(this.state);
-      if ('grantsFlag' in opt && opt.grantsFlag) {
-        if (opt.grantsFlag === 'mbah_recipe') sp.mbahDarmiRecipeUnlocked = true;
-        if (opt.grantsFlag === 'ucok_courier') sp.ucokCourierActive = true;
-        if (opt.grantsFlag === 'ucok_curfew_ok' && !isB) sp.curfewAllowedForUcok = true;
-        if (opt.grantsFlag === 'sari_contract6' && !isB) t.contractBonusMonths = 6;
-        if (opt.grantsFlag === 'dimas_recommend') {
-          this.state.cariKosReviews = this.state.cariKosReviews || [];
-          this.state.cariKosReviews.unshift({
-            id: `rev_dimas_${this.state.day}`,
-            author: 'Dimas (Cum Laude)',
-            stars: 5,
-            tag: 'Alumni Kampus',
-            text: 'Juragannya sabar banget waktu saya skripsi! Kos nyaman, tenang, recommended banget buat mahasiswa!',
-            day: this.state.day,
-          });
-          this.state.cariKosReviews = this.state.cariKosReviews.slice(0, 12);
-        }
-      }
-      if (!isB && arcId === 'dimas' && stepIdx === 0) {
-        t.nextBillDay = (t.nextBillDay ?? nextRentBillDay(this.state.day)) + 3;
-      }
-      if (!isB && arcId === 'sari' && stepIdx === 1) {
-        t.agreedRent = (t.agreedRent || roomMonthlyRent) + 50_000;
-      }
-      if (isB && 'failsArc' in opt && opt.failsArc) {
-        t.storyArcFailed = true;
-        if (!sp.failedCharacterArcs?.includes(arcId)) sp.failedCharacterArcs?.push(arcId);
-      } else {
-        t.storyArcStep = stepIdx + 1;
-        if (t.storyArcStep >= 3) {
-          t.storyArcDone = true;
-          if (!sp.completedCharacterArcs?.includes(arcId)) sp.completedCharacterArcs?.push(arcId);
-        }
-      }
-      if (isB && 'causesMoveOut' in opt && opt.causesMoveOut) {
-        const spMove = ensureStoryProgress(this.state);
-        if (spMove.tenantRoster) delete spMove.tenantRoster[String(room.id)];
-        room.tenant = null;
-      }
-      sfx.playCash();
-      const outcomeMsg = isContract6
-        ? `Arc Sari SELESAI! Kontrak 6 bulan lunas +${formatRupiah(sariContractTotal)} & jatuh tempo maju +180 hari!`
-        : opt.outcomeText;
-      this.toast(outcomeMsg, isB && 'failsArc' in opt && opt.failsArc ? 'danger' : 'ok');
-      this.syncAndSave();
-      this.closeModal();
-    };
-
-    this.openRpgDialogue({
-      speakerName: def.name,
-      speakerRole: `Arc Pribadi (${step.step}/3) · ${def.roleLabel}`,
-      text: step.dialogIntro(room.id, this.state),
-      metaHtml: `<b>${step.title}</b>`,
-      portrait: this.portraitForTenant(t),
-      portraitImage: this.portraitImageForTenant(t),
-      choices: [
-        {
-          label: step.optionA.label,
-          sublabel: isSariContract6OptA
-            ? `+${formatRupiah(sariContractTotal)} (6× ${formatRupiah(roomMonthlyRent)}) · Jatuh tempo maju +180 hari · Rating +0,25★`
-            : step.optionA.sublabel,
-          tone: 'success',
-          onSelect: () => applyChoice(step.optionA, false),
-        },
-        {
-          label: step.optionB.label,
-          sublabel: step.optionB.sublabel,
-          tone: 'danger',
-          onSelect: () => applyChoice(step.optionB, true),
-        },
-      ],
-    });
+  private openCharacterArcStep(roomIndex: number, arcId: import('./types').NamedArcId, stepIdx: number) {
+    openCharacterArcStepDialog(
+      {
+        state: this.state,
+        adjustReputation: (delta) => this.adjustReputation(delta),
+        adjustTenantSatisfaction: (tenant, delta) => this.adjustTenantSatisfaction(tenant, delta),
+        clampRating: (delta, source) => this.clampRating(delta, source),
+        logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+        portraitForTenant: (tenant) => this.portraitForTenant(tenant),
+        portraitImageForTenant: (tenant) => this.portraitImageForTenant(tenant),
+        openRpgDialogue: (cfg) => this.openRpgDialogue(cfg),
+        closeModal: () => this.closeModal(),
+        syncAndSave: () => this.syncAndSave(),
+        toast: (msg, tone) => this.toast(msg, tone),
+      },
+      roomIndex,
+      arcId,
+      stepIdx
+    );
   }
 
   private openFurnitureRepairModal(roomIndex: number, fId: FurnitureType) {
-    const room = this.state.rooms[roomIndex];
-    const t = room?.tenant;
-    const itemDef = FURNITURE_CATALOG.find((f) => f.id === fId);
-    const basePrice = itemDef?.price ?? 250_000;
-    const isEarlyLevel = getCurrentPlayerLevel(this.state) <= 5;
-    const officialCost = this.state.testMode
-      ? 0
-      : Math.max(20_000, Math.round((basePrice * (isEarlyLevel ? 0.15 : 0.3)) / 5_000) * 5_000);
-    const cheapCost = this.state.testMode
-      ? 0
-      : Math.round((officialCost * ECONOMY_CONFIG.maintenance.cheapTechCostRatio) / 5_000) * 5_000;
-
-    this.openRpgDialogue({
-      speakerName: t?.name ?? `Kamar ${room.id}`,
-      speakerRole: `Servis Barang Rusak · Kamar ${room.id}`,
-      text: `"Juragan, ${itemDef?.name ?? fId} di Kamar ${room.id} kondisinya udah di bawah 30% & rusak nih! Mau panggil tukang murah atau teknisi resmi?"`,
-      metaHtml: `Kondisi saat ini: <b>${Math.round(room.furnitureCondition?.[fId] ?? 20)}%</b>`,
-      portrait: t ? this.portraitForTenant(t) : this.portraitForStreetNpc('Pak RT Hendra'),
-      portraitImage: t ? this.portraitImageForTenant(t) : undefined,
-      choices: [
-        {
-          label: `Teknisi Resmi Bergaransi (−${formatRupiah(officialCost)})`,
-          sublabel: 'Kondisi 100% aman awet · Kepuasan penghuni +10 · Rating +0,05★',
-          tone: 'success',
-          onSelect: () => {
-            if (this.state.money < officialCost) {
-              sfx.playAlert();
-              this.toast('Saldo belum cukup untuk Teknisi Resmi!', 'warn');
-              return;
-            }
-            this.state.money -= officialCost;
-            if (officialCost > 0) this.logBankTx(`Servis Resmi ${itemDef?.name ?? fId} (Kamar ${room.id})`, -officialCost, 'perbaikan');
-            room.furnitureCondition = { ...(room.furnitureCondition ?? {}), [fId]: 100 };
-            if (room.cheapRepairRiskUntilDay) delete room.cheapRepairRiskUntilDay[fId];
-            if (t) this.adjustTenantSatisfaction(t, 10);
-            this.clampRating(0.05, 'cleanliness');
-            ensureStoryProgress(this.state).complaintsResolvedCount += 1;
-            sfx.playCash();
-            this.toast(`${itemDef?.name ?? fId} Kamar ${room.id} kinclong 100% bergaransi!`);
-            this.syncAndSave();
-            this.closeModal();
-          },
-        },
-        {
-          label: `Tukang Murah Keliling (−${formatRupiah(cheapCost)})`,
-          sublabel: 'Hemat 50%, tapi 40% peluang rusak lagi dalam 3 hari!',
-          tone: 'primary',
-          onSelect: () => {
-            if (this.state.money < cheapCost) {
-              sfx.playAlert();
-              this.toast('Saldo belum cukup untuk Tukang Murah!', 'warn');
-              return;
-            }
-            this.state.money -= cheapCost;
-            if (cheapCost > 0) this.logBankTx(`Servis Tukang Murah ${itemDef?.name ?? fId} (Kamar ${room.id})`, -cheapCost, 'perbaikan');
-            room.furnitureCondition = { ...(room.furnitureCondition ?? {}), [fId]: 78 };
-            room.cheapRepairRiskUntilDay = {
-              ...(room.cheapRepairRiskUntilDay ?? {}),
-              [fId]: this.state.day + ECONOMY_CONFIG.maintenance.cheapTechRebreakWindowDays,
-            };
-            if (t) this.adjustTenantSatisfaction(t, 5);
-            ensureStoryProgress(this.state).complaintsResolvedCount += 1;
-            sfx.playCash();
-            this.toast(`Tukang murah selesai memperbaiki ${itemDef?.name ?? fId} (semoga tidak kambuh 3 hari ini!).`, 'warn');
-            this.syncAndSave();
-            this.closeModal();
-          },
-        },
-        {
-          label: 'Tunda dulu (risiko penghuni makin kecewa)',
-          onSelect: () => {
-            this.ensureRisk().lateRepairsCount = (this.ensureRisk().lateRepairsCount ?? 0) + 1;
-            sfx.playClick();
-            this.closeModal();
-          },
-        },
-      ],
-    });
+    openFurnitureRepairModalDialog(
+      {
+        state: this.state,
+        ensureRisk: () => this.ensureRisk(),
+        portraitForTenant: (tenant) => this.portraitForTenant(tenant),
+        portraitImageForTenant: (tenant) => this.portraitImageForTenant(tenant),
+        portraitForStreetNpc: (name) => this.portraitForStreetNpc(name),
+        openRpgDialogue: (cfg) => this.openRpgDialogue(cfg),
+        logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+        adjustTenantSatisfaction: (tenant, delta) => this.adjustTenantSatisfaction(tenant, delta),
+        clampRating: (delta, source) => this.clampRating(delta, source),
+        syncAndSave: () => this.syncAndSave(),
+        closeModal: () => this.closeModal(),
+        toast: (msg, tone) => this.toast(msg, tone),
+      },
+      roomIndex,
+      fId
+    );
   }
 
   private saveChapterCheckpoint() {
@@ -5496,213 +3920,7 @@ class JuraganKosGame {
   }
 
   private maybeTriggerDilemmaOrWeeklyOrIncident() {
-    if (this.state.day < 2) return;
-    const sp = ensureStoryProgress(this.state);
-    const risk = this.ensureRisk();
-
-    // 1) Weekly Event (every 7 days: Kerja Bakti / Mati Listrik / 17-an)
-    if (this.state.day % 7 === 0 && sp.lastWeeklyEventDay !== this.state.day) {
-      sp.lastWeeklyEventDay = this.state.day;
-      const idx = Math.floor(this.state.day / 7 - 1) % WEEKLY_EVENTS.length;
-      const ev = WEEKLY_EVENTS[Math.max(0, idx)];
-      const applyWeekly = (opt: typeof ev.optionA, isA: boolean) => {
-        const cost = this.state.testMode ? 0 : opt.cost;
-        if (cost > 0 && this.state.money < cost) {
-          sfx.playAlert();
-          this.toast(`Saldo belum cukup ${formatRupiah(cost)}!`, 'warn');
-          return;
-        }
-        if (cost > 0) {
-          this.state.money -= cost;
-          this.logBankTx(ev.title, -cost, 'lainnya');
-        }
-        this.clampRating(opt.ratingDelta, opt.ratingDelta > 0 ? 'cleanliness' : 'routine');
-        this.adjustReputation(opt.reputationDelta);
-        this.state.rooms.forEach((r) => {
-          if (r.tenant) this.adjustTenantSatisfaction(r.tenant, opt.satisfactionAllDelta);
-        });
-        if (ev.id === 'kerja_bakti' && isA) {
-          const sp = ensureStoryProgress(this.state);
-          sp.communityEventsDone = (sp.communityEventsDone ?? 0) + 1;
-          this.state.trashSpots.forEach((s) => {
-            if (s.roomIndex === null) s.active = false;
-          });
-        }
-        sfx.playCash();
-        this.toast(opt.outcome, opt.ratingDelta < 0 ? 'warn' : 'ok');
-        this.syncAndSave();
-        this.closeModal();
-      };
-      this.openRpgDialogue({
-        speakerName: ev.speaker,
-        speakerRole: 'Event Mingguan RT 04',
-        text: ev.text,
-        metaHtml: `<b>${ev.title}</b>`,
-        portrait: this.portraitForStreetNpc(ev.speaker),
-        choices: [
-          { label: ev.optionA.label, sublabel: ev.optionA.sublabel, tone: 'success', onSelect: () => applyWeekly(ev.optionA, true) },
-          { label: ev.optionB.label, sublabel: ev.optionB.sublabel, tone: 'primary', onSelect: () => applyWeekly(ev.optionB, false) },
-        ],
-      });
-      return;
-    }
-
-    // 2) Random Unlucky Incident (gentler in Lv 1–5 so players can save for Lantai 2; preventable by CCTV, Talang Air, MCB Baru!)
-    const isEarlyChapter = getCurrentPlayerLevel(this.state) <= 5;
-    const daysSinceInc = this.state.day - (sp.lastIncidentDay ?? 0);
-    const minIncDays = isEarlyChapter ? 7 : ECONOMY_CONFIG.incidents.minDaysBetween;
-    const incChance = isEarlyChapter ? 0.25 : 0.55;
-    if ((!isEarlyChapter || this.state.day >= 5) && daysSinceInc >= minIncDays && Math.random() < incChance) {
-      sp.lastIncidentDay = this.state.day;
-      const ic = ECONOMY_CONFIG.incidents;
-      const incidentPool: { id: string; title: string; msg: string; cost: number; preventedBy?: string }[] = [
-        ...(this.state.weather === 'rain'
-          ? [
-              {
-                id: 'atap_bocor',
-                title: 'Kejadian Sial: Atap Bocor Saat Hujan!',
-                msg: 'Hujan deras bikin atap lorong bocor parah! Kalau tidak segera ditambal, rating & kepuasan penghuni anjlok.',
-                cost: ic.roofLeakCostMin + Math.round(Math.random() * (ic.roofLeakCostMax - ic.roofLeakCostMin)),
-                preventedBy: this.state.upgrades.talang_air ? 'Talang Air & Pelapis Anti Bocor' : undefined,
-              },
-            ]
-          : []),
-        {
-          id: 'pompa_air',
-          title: 'Kejadian Sial: Pompa Air Mati Mendadak!',
-          msg: 'Pompa air sumur kos mendadak macet! Anak kos gak bisa mandi pagi kalau tidak segera diservis.',
-          cost: ic.waterPumpCost,
-        },
-        ...(this.state.sideBusiness === 'laundry'
-          ? [
-              {
-                id: 'maling_jemuran',
-                title: 'Kejadian Sial: Maling Jemuran Laundry!',
-                msg: 'Ada maling menyelinap mengambil jemuran pelanggan Laundry! Kamu harus ganti rugi pakaian pelanggan.',
-                cost: ic.laundryTheftCompensation,
-                preventedBy: this.state.upgrades.cctv_gerbang ? 'CCTV Gerbang' : undefined,
-              },
-            ]
-          : []),
-        {
-          id: 'pipa_mampet',
-          title: 'Kejadian Sial: Pipa Kamar Mandi Mampet!',
-          msg: 'Saluran pembuangan air kamar mandi mampet & mulai tergenang. Harus panggil tukang sedot saluran.',
-          cost: ic.cloggedPipeCost,
-        },
-        {
-          id: 'korsleting',
-          title: 'Kejadian Sial: Korsleting Listrik Lorong!',
-          msg: 'Kabel sakelar lorong korsleting & bau hangus! Harus segera diganti biar tidak membahayakan kos.',
-          cost: ic.shortCircuitCost,
-          preventedBy: this.state.upgrades.mcb_baru ? 'Panel MCB Standar SNI' : undefined,
-        },
-      ];
-      const inc = incidentPool[Math.floor(Math.random() * incidentPool.length)];
-      if (inc.preventedBy) {
-        this.toast(`🛡️ ${inc.title} berhasil DICEGAH berkat ${inc.preventedBy}!`, 'ok');
-        this.syncAndSave();
-        return;
-      }
-      const incCostScale = isEarlyChapter ? 0.35 : 1;
-      const officialCost = this.state.testMode ? 0 : Math.max(30_000, Math.round((inc.cost * incCostScale) / 5_000) * 5_000);
-      const cheapCost = this.state.testMode ? 0 : Math.round((officialCost * 0.5) / 5_000) * 5_000;
-      this.openRpgDialogue({
-        speakerName: 'Kejadian Darurat Kos',
-        speakerRole: 'Insiden Tak Terduga',
-        text: inc.msg,
-        metaHtml: `<b>${inc.title}</b>`,
-        portrait: this.portraitForStreetNpc('Pak RT Hendra'),
-        choices: [
-          {
-            label: `Panggil Teknisi Resmi (−${formatRupiah(officialCost)})`,
-            sublabel: 'Tuntas aman 100% · Kepuasan penghuni terjaga',
-            tone: 'success',
-            onSelect: () => {
-              this.state.money -= officialCost;
-              if (officialCost > 0) this.logBankTx(inc.title, -officialCost, 'perbaikan');
-              sfx.playCash();
-              this.toast(`${inc.title} dibereskan tuntas oleh teknisi resmi!`);
-              this.syncAndSave();
-              this.closeModal();
-            },
-          },
-          {
-            label: `Tukang Murah (−${formatRupiah(cheapCost)}, 40% risiko kambuh)`,
-            sublabel: 'Hemat 50%, tapi bisa bikin komplain tambahan',
-            tone: 'primary',
-            onSelect: () => {
-              this.state.money -= cheapCost;
-              if (cheapCost > 0) this.logBankTx(`${inc.title} (Tukang Murah)`, -cheapCost, 'perbaikan');
-              if (Math.random() < 0.4) {
-                this.clampRating(-0.08, 'routine');
-                risk.lateRepairsCount = (risk.lateRepairsCount ?? 0) + 1;
-                this.toast('Tukang murah kerjanya kurang rapi, penghuni sedikit komplain (−0,08★).', 'warn');
-              } else {
-                this.toast('Lumayan! Tukang murah berhasil beresin dengan hemat.');
-              }
-              sfx.playCash();
-              this.syncAndSave();
-              this.closeModal();
-            },
-          },
-        ],
-      });
-      return;
-    }
-
-    // 3) Dilemma Card (1x per 1-2 days, always 2 clear trade-off choices!)
-    const daysSinceDil = this.state.day - (sp.lastDilemmaDay ?? 0);
-    if (daysSinceDil >= 2) {
-      const avail = DILEMMA_CARDS.filter((d) => this.state.day >= d.minDay);
-      if (avail.length > 0) {
-        sp.lastDilemmaDay = this.state.day;
-        const card = avail[this.state.day % avail.length];
-        const applyDil = (opt: typeof card.optionA | typeof card.optionB) => {
-          const md = this.state.testMode && (opt.moneyDelta ?? 0) < 0 ? 0 : (opt.moneyDelta ?? 0);
-          if (md !== 0) {
-            this.state.money += md;
-            if (md > 0) this.state.totalEarned += md;
-            this.logBankTx(card.title, md, 'lainnya');
-          }
-          if (opt.ratingDelta) this.clampRating(opt.ratingDelta, opt.ratingDelta > 0 ? 'satisfaction' : 'routine');
-          if (opt.reputationDelta) this.adjustReputation(opt.reputationDelta);
-          if (opt.satisfactionAllDelta) {
-            this.state.rooms.forEach((r) => {
-              if (r.tenant) this.adjustTenantSatisfaction(r.tenant, opt.satisfactionAllDelta!);
-            });
-          }
-          if ('rentMarkupDeltaPct' in opt && opt.rentMarkupDeltaPct) {
-            risk.rentMarkupPct = (risk.rentMarkupPct ?? 0) + opt.rentMarkupDeltaPct;
-          }
-          if ('spawnNightGuest' in opt && opt.spawnNightGuest) {
-            const occIdx = this.state.rooms.findIndex((r) => r.tenant);
-            if (occIdx >= 0) {
-              this.state.nightGuest = { active: true, roomIndex: occIdx, name: 'Tamu Berbayar Malam' };
-            }
-          }
-          sfx.playCash();
-          this.toast(opt.outcome, (opt.ratingDelta ?? 0) < 0 ? 'warn' : 'ok');
-          this.syncAndSave();
-          this.closeModal();
-        };
-        this.openRpgDialogue({
-          speakerName: card.speaker,
-          speakerRole: card.role,
-          text: card.text,
-          metaHtml: `<b>⚖️ ${card.title}</b>`,
-          portrait: this.portraitForStreetNpc(card.speaker),
-          choices: [
-            { label: card.optionA.label, sublabel: card.optionA.sublabel, tone: 'primary', onSelect: () => applyDil(card.optionA) },
-            { label: card.optionB.label, sublabel: card.optionB.sublabel, tone: 'success', onSelect: () => applyDil(card.optionB) },
-          ],
-        });
-        return;
-      }
-    }
-
-    // Fallback to existing daily drama if nothing else triggered
-    this.maybeTriggerDailyDrama();
+    maybeTriggerDilemmaOrWeeklyOrIncidentDialog(this.getDailyEventsHost());
   }
 
   private advanceToNextDay() {
@@ -5794,273 +4012,25 @@ class JuraganKosGame {
     }
   }
 
+  private getDailyEventsHost(): DailyEventsHost {
+    return {
+      state: this.state,
+      world: this.world,
+      ensureRisk: () => this.ensureRisk(),
+      adjustReputation: (delta) => this.adjustReputation(delta),
+      adjustTenantSatisfaction: (tenant, delta) => this.adjustTenantSatisfaction(tenant, delta),
+      clampRating: (delta, source) => this.clampRating(delta, source),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      portraitForStreetNpc: (name) => this.portraitForStreetNpc(name),
+      openRpgDialogue: (opts) => this.openRpgDialogue(opts),
+      closeModal: () => this.closeModal(),
+      syncAndSave: () => this.syncAndSave(),
+      toast: (msg, tone) => this.toast(msg, tone),
+    };
+  }
+
   private maybeTriggerDailyDrama() {
-    if (this.state.day < 2 || this.state.lastDramaDay === this.state.day) return;
-    this.state.lastDramaDay = this.state.day;
-    const pool = [
-      ...(!this.state.hasPetDog
-        ? [
-            {
-              title: 'Anjing Pug Lucu Nyasar di Halaman!',
-              speaker: 'Anjing Pug',
-              role: 'Drama Harian Kos',
-              text: `"Guk! Guk~!" Seekor anjing Pug gemuk duduk manis di dekat gerbang. Anak-anak kos langsung mengerubungi dan minta kamu mengadopsinya jadi peliharaan kos!`,
-              aLabel: 'Adopsi Anjing Pug Sekarang! (Rp 50.000 — Promo)',
-              aSub: 'Munculkan 3D Anjing Pug di halaman +0,20★ Rating',
-              onA: () => {
-                if (this.state.money >= 50_000) {
-                  this.state.money -= 50_000;
-                  this.state.hasPetDog = true;
-                  this.clampRating(0.2);
-                  this.logBankTx('Adopsi Anjing Pug (Drama Harian)', -50_000, 'belanja');
-                  sfx.playCash();
-                  this.world.spawnPlayerFeedback('heart');
-                  this.toast('Yeay! Anjing Pug resmi jadi peliharaan kosanmu!');
-                } else {
-                  this.toast('Saldo belum cukup Rp 50.000 — nanti bisa adopsi lewat Toko Online di HP!', 'warn');
-                }
-                this.closeModal();
-                this.syncAndSave();
-              },
-              bLabel: 'Kasih makan saja, belum adopsi dulu',
-              bSub: 'Gratis · +0,04★ Rating',
-              onB: () => {
-                this.clampRating(0.04);
-                this.closeModal();
-                this.syncAndSave();
-              },
-            },
-          ]
-        : []),
-      {
-        title: 'Mati Lampu Sebentar di RT 04!',
-        speaker: 'Pak RT Hendra',
-        role: 'Drama Harian Kos',
-        text: `"Juragan, gardu listrik RT 04 lagi perbaikan 3 jam! Anak kos yang WFH mulai panik. Mau patungan sewa genset mini biar kosanmu tetap terang & WiFi nyala?"`,
-        aLabel: 'Sewa Genset Mini! (Rp 120.000)',
-        aSub: 'Anak kos kagum · +0,20★ Rating & bonus tip Rp 80.000',
-        onA: () => {
-          if (this.state.money >= 120_000) {
-            this.state.money -= 120_000;
-            this.state.money += 80_000;
-            this.clampRating(0.2);
-            this.logBankTx('Sewa Genset Darurat (net setelah tip)', -40_000, 'lainnya');
-            sfx.playCash();
-            this.toast('Kosan tetap terang saat RT mati lampu! Rating naik +0,20★!');
-          } else {
-            this.toast('Uang kurang untuk sewa genset.', 'warn');
-          }
-          this.closeModal();
-          this.syncAndSave();
-        },
-        bLabel: 'Tunggu PLN nyala saja',
-        bSub: 'Gratis · -0,05★ Rating',
-        onB: () => {
-          this.clampRating(-0.05);
-          this.closeModal();
-          this.syncAndSave();
-        },
-      },
-      {
-        title: 'Konten Kreator Mau Review Kosanmu!',
-        speaker: 'Vlogger Raka',
-        role: 'Drama Harian Kos',
-        text: `"Halo Juragan! Saya kreator review kos-kosan viral nih. Kosanmu kelihatan estetik banget! Boleh izin syuting 10 menit sambil ngopi bareng?"`,
-        aLabel: 'Boleh banget! Suguhi kopi & gorengan (Rp 30.000)',
-        aSub: 'Video viral! +0,25★ Rating & bonus endorse +Rp 300.000',
-        onA: () => {
-          if (this.state.money >= 30_000) {
-            this.state.money -= 30_000;
-            this.state.money += 300_000;
-            this.state.totalEarned += 300_000;
-            this.clampRating(0.25);
-            this.logBankTx('Viral Review Kosan oleh Konten Kreator', 270_000, 'lainnya');
-            sfx.playCash();
-            this.world.spawnPlayerFeedback('cash');
-            this.toast('Video kosanmu FYP! Dapat +Rp 270.000 bersih & +0,25★ Rating!');
-          }
-          this.closeModal();
-          this.syncAndSave();
-        },
-        bLabel: 'Tolak halus demi privasi anak kos',
-        bSub: 'Gratis · +0,08★ Rating (anak kos merasa aman)',
-        onB: () => {
-          this.clampRating(0.08);
-          this.toast('Anak kos mengapresiasi kamu menjaga privasi mereka (+0,08★).');
-          this.closeModal();
-          this.syncAndSave();
-        },
-      },
-      {
-        title: 'Promo Tukang Bangunan Keliling!',
-        speaker: 'Mandor Slamet',
-        role: 'Drama Harian Kos',
-        text: `"Pagi Juragan! Tim saya lagi ada sisa cat & semen bagus habis proyek sebelah. Mau sekalian rapikan talang & tembok kos hari ini dengan harga miring?"`,
-        aLabel: 'Gas rapikan! (Rp 150.000)',
-        aSub: 'Kosan makin kinclong · +0,22★ Rating instan',
-        onA: () => {
-          if (this.state.money >= 150_000) {
-            this.state.money -= 150_000;
-            this.clampRating(0.22);
-            this.logBankTx('Perawatan Kilat Mandor Slamet', -150_000, 'belanja');
-            sfx.playPlace();
-            this.toast('Kosan makin rapi & terawat! +0,22★ Rating!');
-          } else {
-            this.toast('Saldo belum cukup Rp 150.000.', 'warn');
-          }
-          this.closeModal();
-          this.syncAndSave();
-        },
-        bLabel: 'Lain kali saja ya Pak',
-        bSub: 'Gratis',
-        onB: () => this.closeModal(),
-      },
-      {
-        title: 'Kerja Bakti RT Minggu Pagi!',
-        speaker: 'Pak RT Hendra',
-        role: 'Event Mingguan RT',
-        text: `"Selamat pagi Juragan! Hari ini warga RT 04 kerja bakti bersihkan selokan & gang depan. Kalau Juragan ikut turun & traktir gorengan, halaman kos juga ikut kami bereskan sekalian!"`,
-        aLabel: 'Ikut Kerja Bakti & Traktir Gorengan (Rp 35.000)',
-        aSub: 'Semua sampah halaman bersih +0,20★ Rating',
-        onA: () => {
-          const sp = ensureStoryProgress(this.state);
-          sp.communityEventsDone = (sp.communityEventsDone ?? 0) + 1;
-          if (this.state.money >= 35_000) {
-            this.state.money -= 35_000;
-            this.state.trashSpots.forEach((t) => {
-              t.active = false;
-            });
-            this.clampRating(0.2);
-            this.logBankTx('Kerja Bakti RT & Gorengan Warga', -35_000, 'lainnya');
-            sfx.playSweep();
-            this.world.spawnPlayerFeedback('sparkle');
-            this.toast('Kerja bakti sukses! Halaman kinclong & warga makin akrab (+0,20★)!');
-          } else {
-            this.toast('Saldo belum cukup Rp 35.000 — ikut bantu tenaga saja (+0,08★).');
-            this.clampRating(0.08);
-          }
-          this.closeModal();
-          this.syncAndSave();
-        },
-        bLabel: 'Sumbang air mineral saja',
-        bSub: 'Gratis · +0,08★ Rating',
-        onB: () => {
-          this.clampRating(0.08);
-          this.toast('Pak RT berterima kasih atas kiriman air mineral (+0,08★).');
-          this.closeModal();
-          this.syncAndSave();
-        },
-      },
-      ...(this.state.rooms.some((r) => r.tenant)
-        ? [
-            {
-              title: 'Kunjungan Orang Tua Anak Kos!',
-              speaker: 'Ibu Wali Penghuni',
-              role: 'Kunjungan Keluarga',
-              text: `"Permisi Juragan! Saya orang tua anak kos di sini, sekalian nengokin anak dan lihat kondisi kamarnya. Alhamdulillah kosannya kelihatan rapi dan aman banget ya!"`,
-              aLabel: 'Jamu teh hangat & antar keliling kos',
-              aSub: 'Gratis · Dapat buah tangan +Rp 75.000 & +0,18★ Rating',
-              onA: () => {
-                this.state.money += 75_000;
-                this.state.totalEarned += 75_000;
-                this.clampRating(0.18);
-                this.logBankTx('Oleh-oleh Kunjungan Orang Tua Anak Kos', 75_000, 'lainnya');
-                sfx.playCash();
-                this.world.spawnPlayerFeedback('heart');
-                this.toast('Orang tua anak kos puas banget! Dapat buah tangan +Rp 75.000 & +0,18★!');
-                this.closeModal();
-                this.syncAndSave();
-              },
-              bLabel: 'Sapa ramah sebentar saja',
-              bSub: 'Gratis · +0,08★ Rating',
-              onB: () => {
-                this.clampRating(0.08);
-                this.toast('Orang tua anak kos senang dengan keramahanmu (+0,08★).');
-                this.closeModal();
-                this.syncAndSave();
-              },
-            },
-            {
-              title: 'Anak Kos Minta Kelonggaran Bayar!',
-              speaker: 'Perwakilan Anak Kos',
-              role: 'Drama Harian Kos',
-              text: `"Maaf banget Juragan, kiriman bulan ini dari kampung agak telat 3 hari. Boleh minta kelonggaran sebentar atau saya cicil dulu sebagian hari ini?"`,
-              aLabel: 'Kasih kelonggaran, santai aja!',
-              aSub: 'Penghuni makin betah · +0,20★ Rating',
-              onA: () => {
-                this.clampRating(0.2);
-                sfx.playBell();
-                this.world.spawnPlayerFeedback('heart');
-                this.toast('Anak kos terharu dengan kebaikan Juragan! (+0,20★ Rating)');
-                this.closeModal();
-                this.syncAndSave();
-              },
-              bLabel: 'Cicil separuh dulu ya (Terima Rp 120.000)',
-              bSub: 'Masuk kas +Rp 120.000 · +0,06★ Rating',
-              onB: () => {
-                this.state.money += 120_000;
-                this.state.totalEarned += 120_000;
-                this.clampRating(0.06);
-                this.logBankTx('Cicilan Sewa Awal Anak Kos', 120_000, 'sewa');
-                sfx.playCash();
-                this.toast('Cicilan Rp 120.000 diterima dengan baik (+0,06★).');
-                this.closeModal();
-                this.syncAndSave();
-              },
-            },
-          ]
-        : []),
-      {
-        title: 'Lomba Kos Terbaik & Terbersih se-RW!',
-        speaker: 'Panitia RW 05',
-        role: 'Kompetisi RW',
-        text: `"Juragan! RW 05 lagi ngadain penilaian Kos Terbaik se-lingkungan melawan kos rival. Kalau rating kosmu minimal 3,5★ dan halaman bersih, ada hadiah pembinaan Rp 350.000!"`,
-        aLabel: 'Ikut Penilaian Lomba Sekarang!',
-        aSub: 'Rating ≥ 3,5★ & bersih → Menang +Rp 350.000 & +0,30★',
-        onA: () => {
-          const clean = !this.state.trashSpots.some((t) => t.active);
-          if (this.state.rating >= 3.5 && clean) {
-            this.state.money += 350_000;
-            this.state.totalEarned += 350_000;
-            this.clampRating(0.3);
-            this.logBankTx('Juara 1 Lomba Kos Terbaik se-RW', 350_000, 'lainnya');
-            sfx.playCash();
-            this.world.spawnPlayerFeedback('sparkle');
-            this.toast('JUARA 1! Kosanmu menang Lomba Kos Terbaik se-RW (+Rp 350.000 & +0,30★)!');
-          } else {
-            this.clampRating(0.06);
-            this.toast(
-              !clean
-                ? 'Halaman masih ada sampah! Dapat apresiasi partisipasi +0,06★ — sapu dulu lain kali ya!'
-                : 'Rating belum mencapai 3,5★ — dapat apresiasi partisipasi +0,06★!'
-            );
-          }
-          this.closeModal();
-          this.syncAndSave();
-        },
-        bLabel: 'Ikut periode berikutnya saja',
-        bSub: 'Gratis',
-        onB: () => this.closeModal(),
-      },
-    ];
-    const pick = pool[this.state.day % pool.length];
-    this.openRpgDialogue({
-      speakerName: pick.speaker,
-      speakerRole: pick.role,
-      portrait: {
-        gender: 'male',
-        outfitStyle: 'batik',
-        skinColor: 0xd9a074,
-        hairColor: 0x1c1917,
-        shirtColor: 0xea580c,
-        pantsColor: 0x1e293b,
-      },
-      text: pick.text,
-      choices: [
-        { label: pick.aLabel, sublabel: pick.aSub, tone: 'success', onSelect: pick.onA },
-        { label: pick.bLabel, sublabel: pick.bSub, tone: 'primary', onSelect: pick.onB },
-      ],
-    });
+    maybeTriggerDailyDramaDialog(this.getDailyEventsHost());
   }
 
   private ensureRoomsAligned() {
@@ -6601,378 +4571,46 @@ class JuraganKosGame {
     sfx.setGamePaused(true);
     sfx.setDucking(true);
     this.hasExistingSave = true;
-    document.body.classList.add('on-title-screen');
-    document.getElementById('title-difficulty')?.classList.add('hidden');
-    document.getElementById('btn-reset-save')?.classList.remove('hidden');
-    document.getElementById('btn-load-slot-title')?.classList.remove('hidden');
-    const playBtn = document.getElementById('btn-play');
-    if (playBtn) playBtn.textContent = '▶ Lanjutkan Main';
-    const savePill = document.getElementById('title-save-pill');
-    if (savePill) {
-      savePill.textContent = `Save: Hari ${this.state.day} · Lv.${getCurrentPlayerLevel(this.state)} · ★${this.state.rating.toFixed(1)} · ${formatRupiah(this.state.money)}`;
-      savePill.classList.remove('hidden');
-    }
-    this.elStartOverlay.classList.remove('hidden');
+    syncReturnToTitleDom(this.state, this.elStartOverlay);
   }
 
   private expandedStoryLevels = new Set<number>();
   private storyFilterTab: 'active' | 'done' | 'all' = 'active';
 
+  private getStoryEpisodesHost(): StoryEpisodesHost {
+    return {
+      getState: () => this.state,
+      openRpgDialogue: (opts) => this.openRpgDialogue(opts),
+      openModal: (title, bodyHtml) => this.openModal(title, bodyHtml),
+      closeModal: () => this.closeModal(),
+      openStoryChaptersModal: () => this.openStoryChaptersModal(),
+      clampRating: (delta) => this.clampRating(delta),
+      adjustTenantSatisfaction: (tenant, delta) => this.adjustTenantSatisfaction(tenant, delta),
+      spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
+      toast: (msg, tone) => this.toast(msg, tone),
+      save: () => this.save(),
+      syncAndSave: () => this.syncAndSave(),
+    };
+  }
+
   private openRivalSomadVisitDialogue() {
-    const sp = ensureStoryProgress(this.state);
-    const stage = sp.rivalSomadStage ?? 0;
-    const kosName = this.state.kosName || 'Kos Berkah';
-    const portrait = {
-      gender: 'male' as const,
-      outfitStyle: 'batik' as const,
-      accessory: 'glasses' as const,
-      skinColor: 0xd69e72,
-      hairColor: 0x1c1917,
-      shirtColor: 0x7f1d1d,
-      pantsColor: 0x0f172a,
-      customGlbUrl: './models/smooth/karyawan.glb',
-    };
-    const finishStage = (nextStage: number, ratingDelta: number, satDelta: number, toastMsg: string) => {
-      sp.rivalSomadStage = nextStage;
-      if (nextStage >= 3) sp.kosMelatiDefeated = true;
-      if (ratingDelta !== 0) this.clampRating(ratingDelta);
-      if (satDelta !== 0) {
-        this.state.rooms.forEach((r) => {
-          if (r.tenant) this.adjustTenantSatisfaction(r.tenant, satDelta);
-        });
-      }
-      sfx.playBell();
-      this.world.spawnPlayerFeedback('sparkle');
-      this.closeModal();
-      this.toast(toastMsg);
-      this.syncAndSave();
-    };
-
-    if (stage === 0) {
-      this.openRpgDialogue({
-        speakerName: 'Juragan Somad',
-        speakerRole: 'Pemilik Kos Melati (Rival)',
-        portrait,
-        text: `"Hehehe... jadi ini ${kosName} yang katanya mulai ramai? Jujur aja ya, bangunan warisan begini susah bersaing sama Kos Melati saya. Gimana kalau tanah ini saya beli murah aja sebelum kamu capek ngurus?"`,
-        choices: [
-          {
-            label: 'Tolak tegas! Kosan ini bakal lebih besar dari Kos Melati!',
-            sublabel: 'Tunjukkan tekadmu menghadapi rival',
-            tone: 'primary',
-            onSelect: () =>
-              finishStage(1, 0, 0, 'Juragan Somad pergi sambil mendengus! Persaingan resmi dimulai.'),
-          },
-          {
-            label: 'Senyumin aja: "Doain aja ya Pak, rezeki nggak ketukar."',
-            sublabel: 'Tanggapi dengan santai & ramah (+4% kepuasan penghuni)',
-            tone: 'success',
-            onSelect: () =>
-              finishStage(1, 0, 4, 'Sikap tenangnya bikin anak kos makin hormat! (+4% kepuasan penghuni)'),
-          },
-        ],
-      });
-      return;
-    }
-
-    if (stage === 1) {
-      this.openRpgDialogue({
-        speakerName: 'Juragan Somad',
-        speakerRole: 'Pemilik Kos Melati (Rival)',
-        portrait,
-        text: `"Wah, berani juga kamu buka Blok B & usaha sampingan ya! Awas aja, minggu ini Kos Melati bakal pasang spanduk diskon besar-besaran biar calon anak kos pindah ke tempat saya semua!"`,
-        choices: [
-          {
-            label: 'Fokus jaga kualitas & kenyamanan kamar kami!',
-            sublabel: 'Tidak ikut perang harga',
-            tone: 'primary',
-            onSelect: () =>
-              finishStage(2, 0, 2, 'Kualitas bicara! Kamu tetap fokus menjaga kenyamanan kos.'),
-          },
-          {
-            label: 'Traktir ngopi bareng anak kos biar makin kompak!',
-            sublabel: 'Pererat suasana kekeluargaan (+8% kepuasan semua penghuni)',
-            tone: 'success',
-            onSelect: () =>
-              finishStage(2, 0, 8, 'Anak kos makin betah & solid mendukung kosmu! (+8% kepuasan)'),
-          },
-        ],
-      });
-      return;
-    }
-
-    this.openRpgDialogue({
-      speakerName: 'Juragan Somad',
-      speakerRole: 'Pemilik Kos Melati (Mantan Rival)',
-      portrait,
-      text: `"Jujur... saya datang bukan buat ngejek lagi. Rating ${kosName} sekarang nyalip Kos Melati, anak-anak kos di sini juga kelihatan betah banget. Maaf ya dulu sempat ngeremehin. Boleh kapan-kapan saya belajar cara ngelola kos dari kamu?"`,
-      choices: [
-        {
-          label: 'Tentu Pak Somad! Mari sama-sama majuin lingkungan sini!',
-          sublabel: 'Rivalitas berakhir damai · +6% kepuasan penghuni',
-          tone: 'success',
-          onSelect: () =>
-            finishStage(3, 0, 6, 'Juragan Somad resmi mengakui kehebatanmu! Rivalitas berakhir penuh hormat.'),
-        },
-      ],
-    });
+    openRivalSomadVisitDialog(this.getStoryEpisodesHost());
   }
 
   private openBuDewiStoryEpisode(ep: number) {
-    const sp = ensureStoryProgress(this.state);
-    const portrait = {
-      gender: 'female' as const,
-      outfitStyle: 'batik' as const,
-      accessory: 'none' as const,
-      skinColor: 0xe6b89c,
-      hairColor: 0x1c1917,
-      shirtColor: 0xd97706,
-      pantsColor: 0x1e293b,
-      customGlbUrl: './models/smooth/bu-dewi.glb',
-    };
-    const stories = [
-      {
-        title: 'Episode 1/3 — Awal Tenda Pecel',
-        text: `"Makasih ya Juragan sering mampir & bantu beliin titipan anak kos. Dulu warung ini saya buka nekat modal kompor pinjaman biar anak saya, Dimas, bisa lanjut kuliah teknik di Jogja. Sejak kosan Juragan ramai, alhamdulillah tiap malam dagangan hampir selalu habis."`,
-        reply: 'Semangat terus Bu Dewi! Anak kos sini juga doyan banget sambalnya.',
-        toast: 'Cerita Bu Dewi Ep. 1 selesai! Keakraban lingkungan meningkat (+0,05★ Rating).',
-        rating: 0.05,
-        sat: 0,
-      },
-      {
-        title: 'Episode 2/3 — Rahasia Sambal Terasi',
-        text: `"Ssst, Juragan tahu nggak kenapa anak kos pada ketagihan pecel lele sini? Terasinya saya sangrai pelan pakai daun jeruk purut resep almarhumah ibu saya! Malam ini saya kasih bonus sambal ekstra buat semua penghuni kos Juragan deh!"`,
-        reply: 'Wah pasti anak-anak kos pada senang banget nih, Bu!',
-        toast: 'Bonus sambal spesial Bu Dewi bikin semua anak kos senang (+6% kepuasan & +0,06★ Rating)!',
-        rating: 0.06,
-        sat: 6,
-      },
-      {
-        title: 'Episode 3/3 — Kabar Wisuda Dimas',
-        text: `"Juragan!! Alhamdulillah... tadi sore Dimas nelepon, dia resmi lulus cum laude! Semua berkat doa dan pelanggan setia dari kosan Juragan juga. Doain ya, sebentar lagi tenda ini bisa jadi rumah makan kecil bareng anak saya!"`,
-        reply: 'Alhamdulillah, selamat ya Bu Dewi! Ikut bangga banget!',
-        toast: 'Kisah Bu Dewi tuntas (3/3)! Reputasi kos sebagai tetangga baik melonjak (+0,12★ Rating)!',
-        rating: 0.12,
-        sat: 5,
-      },
-    ];
-    const s = stories[Math.min(stories.length - 1, ep)];
-    this.openRpgDialogue({
-      speakerName: 'Bu Dewi',
-      speakerRole: `Pemilik Warung Pecel · ${s.title}`,
-      portrait,
-      text: s.text,
-      choices: [
-        {
-          label: s.reply,
-          tone: 'success',
-          onSelect: () => {
-            sp.buDewiEpisode = Math.max(sp.buDewiEpisode ?? 0, ep + 1);
-            this.clampRating(s.rating);
-            if (s.sat > 0) {
-              this.state.rooms.forEach((r) => {
-                if (r.tenant) this.adjustTenantSatisfaction(r.tenant, s.sat);
-              });
-            }
-            sfx.playBell();
-            this.world.spawnPlayerFeedback('heart');
-            this.closeModal();
-            this.toast(s.toast);
-            this.syncAndSave();
-          },
-        },
-      ],
-    });
+    openBuDewiStoryEpisodeDialog(this.getStoryEpisodesHost(), ep);
   }
 
   private openKangUjangStoryEpisode(ep: number) {
-    const sp = ensureStoryProgress(this.state);
-    const portrait = {
-      gender: 'male' as const,
-      outfitStyle: 'polo' as const,
-      accessory: 'cap' as const,
-      skinColor: 0xd69e72,
-      hairColor: 0x1c1917,
-      shirtColor: 0x15803d,
-      pantsColor: 0x1e293b,
-    };
-    const stories = [
-      {
-        title: 'Episode 1/3 — Kenangan Kos Warisan',
-        text: `"Dulu waktu kosan ini baru 3 kamar dan temboknya masih kusam, almarhum pemilik lama sering bilang ke saya: 'Jang, kosan kecil nggak apa-apa, yang penting penghuninya merasa punya rumah.' Lihat sekarang di tangan Juragan, rasanya beliau pasti senyum bangga."`,
-        reply: 'Makasih udah cerita, Kang. Kita jaga amanah itu bareng-bareng ya.',
-        toast: 'Cerita Kang Ujang Ep. 1 selesai! (+0,05★ Rating)',
-        rating: 0.05,
-        sat: 0,
-      },
-      {
-        title: 'Episode 2/3 — Kejadian Paling Heboh',
-        text: `"Hehe kalau diinget-inget lucu, Juragan. Dulu pernah ada anak kos panik jam 2 pagi gara-gara lupa naruh kunci kamar — kita bongkar taman sampai gerbang, eh ternyata kuncinya nyangkut di saku celana yang lagi dipakai sendiri!"`,
-        reply: 'Hahaha ada-ada aja! Untung ada Kang Ujang yang sabar jaga malam.',
-        toast: 'Obrolan akrab bareng Kang Ujang Ep. 2 selesai! (+4% kepuasan penghuni)',
-        rating: 0.04,
-        sat: 4,
-      },
-      {
-        title: 'Episode 3/3 — Janji Penjaga Kos',
-        text: `"Juragan, mau nanti kosan ini sampai 2 lantai, Blok B, atau buka cabang di mana pun, selama saya masih kuat pegang sapu dan senter ronda, saya siap jagain kosan ini sepenuh hati. Terima kasih sudah selalu menghargai kerja saya!"`,
-        reply: 'Kang Ujang udah kayak keluarga sendiri di kos ini!',
-        toast: 'Kisah Kang Ujang tuntas (3/3)! Semangat seluruh kos melonjak (+0,10★ Rating & +6% kepuasan)!',
-        rating: 0.1,
-        sat: 6,
-      },
-    ];
-    const s = stories[Math.min(stories.length - 1, ep)];
-    this.openRpgDialogue({
-      speakerName: 'Kang Ujang',
-      speakerRole: `Staf Penjaga Kos · ${s.title}`,
-      portrait,
-      text: s.text,
-      choices: [
-        {
-          label: s.reply,
-          tone: 'success',
-          onSelect: () => {
-            sp.kangUjangEpisode = Math.max(sp.kangUjangEpisode ?? 0, ep + 1);
-            this.clampRating(s.rating);
-            if (s.sat > 0) {
-              this.state.rooms.forEach((r) => {
-                if (r.tenant) this.adjustTenantSatisfaction(r.tenant, s.sat);
-              });
-            }
-            sfx.playBell();
-            this.world.spawnPlayerFeedback('heart');
-            this.closeModal();
-            this.toast(s.toast);
-            this.syncAndSave();
-          },
-        },
-      ],
-    });
+    openKangUjangStoryEpisodeDialog(this.getStoryEpisodesHost(), ep);
   }
 
   private openChapterCelebrationDialogue(chapterId: number) {
-    const sp = ensureStoryProgress(this.state);
-    if (!sp.celebratedChapters) sp.celebratedChapters = [];
-    if (!sp.celebratedChapters.includes(chapterId)) sp.celebratedChapters.push(chapterId);
-    this.save();
-    const kosName = this.state.kosName || 'Kos Berkah';
-    const pakRtPortrait = {
-      gender: 'male' as const,
-      outfitStyle: 'batik' as const,
-      accessory: 'glasses' as const,
-      skinColor: 0xd69e72,
-      hairColor: 0x334155,
-      shirtColor: 0x475569,
-      pantsColor: 0x1e293b,
-      isPakRt: true,
-    };
-    const map: Record<number, { role: string; text: string }> = {
-      3: {
-        role: 'Ketua RT · Perayaan Lantai 1 Penuh',
-        text: `"Selamat ya Juragan! Dari kos warisan yang dulu kumuh, sekarang seluruh kamar Lantai 1 ${kosName} sudah penuh & lingkungan gang ikut kelihatan bersih! Warga sini bangga banget!"`,
-      },
-      5: {
-        role: 'Ketua RT · Peresmian Lantai 2',
-        text: `"Luar biasa, Lantai 2 ${kosName} resmi berdiri megah! Dulu cuma mimpi, sekarang jadi kosan bertingkat kebanggaan warga RT sini. Tetap jaga keakraban sama anak kos ya!"`,
-      },
-      6: {
-        role: 'Ketua RT · Ekspansi Blok B & Usaha',
-        text: `"Hebat banget! Lahan kosong sebelah akhirnya hidup jadi Blok B dan usaha sampingan yang rame! Bukan cuma cuan, tapi juga bantu kebutuhan warga & anak kos sekitar."`,
-      },
-      8: {
-        role: 'Ketua RT · Gelar Juragan Legendaris',
-        text: `"Resmi! Nama ${kosName} sekarang disebut-sebut se-kecamatan sebagai contoh kosan paling nyaman & aman. Perjalananmu dari 3 kamar kumuh sampai titik ini benar-benar menginspirasi!"`,
-      },
-      13: {
-        role: 'Ketua RT · Juara Lomba Kos se-Kecamatan',
-        text: `"SELAMAT JUARA 1!! Juri kecamatan sepakat ${kosName} menang telak di kategori kebersihan, estetika, dan keharmonisan penghuni! Siap menuju puncak Taipan Properti!"`,
-      },
-    };
-    const info = map[chapterId];
-    if (!info) {
-      this.openStoryChaptersModal();
-      return;
-    }
-    this.openRpgDialogue({
-      speakerName: 'Pak RT',
-      speakerRole: info.role,
-      portrait: pakRtPortrait,
-      text: info.text,
-      choices: [
-        {
-          label: 'Terima kasih Pak RT! Ayo terus kembangkan kosan!',
-          tone: 'success',
-          onSelect: () => {
-            this.closeModal();
-            this.openStoryChaptersModal();
-          },
-        },
-      ],
-    });
+    openChapterCelebrationDialog(this.getStoryEpisodesHost(), chapterId);
   }
 
   private openEpilogueEndingModal() {
-    const sp = ensureStoryProgress(this.state);
-    sp.epilogueSeen = true;
-    sp.endingSeen = true;
-    this.save();
-    const kosName = escapeHtml(this.state.kosName || 'Kos Berkah');
-    const tenants = this.state.rooms.filter((r) => r.tenant).map((r) => r.tenant!);
-    const avgSat = tenants.length
-      ? Math.round(tenants.reduce((acc, t) => acc + (t.satisfaction ?? 80), 0) / tenants.length)
-      : 90;
-    const isSultan = this.state.kosTheme === 'sultan' || Boolean(this.state.upgrades.kolam_mewah);
-    const isFamily = avgSat >= 88 && (sp.completedSideStories.length >= 2 || (sp.buDewiEpisode ?? 0) >= 2);
-    const endingTitle = isFamily
-      ? '🏆 Kos Kekeluargaan Penuh Cerita'
-      : isSultan
-        ? '👑 Juragan Kos Sultan Estetik'
-        : '🏢 Kerajaan Bisnis Properti Mandiri';
-    const endingDesc = isFamily
-      ? `${kosName} bukan sekadar tempat tidur, melainkan rumah kedua yang penuh kehangatan, cerita, dan kenangan bagi setiap penghuninya.`
-      : isSultan
-        ? `${kosName} menjelma jadi hunian mewah ikonik lengkap dengan kolam koi & fasilitas premium yang selalu punya daftar tunggu panjang.`
-        : `${kosName} tumbuh menjadi ekosistem bisnis kos & usaha sampingan mandiri yang disegani seluruh kota.`;
-
-    const tenantLines = tenants.slice(0, 6).map(
-      (t) => `<li><b>${t.name}</b> (${t.archetypeLabel}) — betah di ${kosName} dengan kepuasan <b>${Math.round(t.satisfaction ?? 80)}%</b>.</li>`
-    );
-    const npcLines = [
-      (sp.buDewiEpisode ?? 0) >= 3
-        ? '<li><b>Bu Dewi (Warung Pecel)</b> — anaknya Dimas lulus cum laude & warung malamnya makin ramai berkat anak kosmu.</li>'
-        : '<li><b>Bu Dewi (Warung Pecel)</b> — tetap setia menemani malam anak kos dengan pecel lele & sambal hangat.</li>',
-      this.state.staffHired
-        ? '<li><b>Kang Ujang (Staf Kos)</b> — tetap jadi penjaga paling setia yang membuat gerbang & halaman selalu aman.</li>'
-        : '',
-      (sp.rivalSomadStage ?? 0) >= 3 || sp.kosMelatiDefeated
-        ? '<li><b>Juragan Somad (Kos Melati)</b> — rivalitas berakhir damai; kini ia justru sering bertukar ilmu pengelolaan kos denganmu.</li>'
-        : '',
-    ]
-      .filter(Boolean)
-      .join('');
-
-    this.openModal(
-      '✨ EPILOG: Perjalanan Juragan Kos',
-      `
-        <div style="text-align:center;background:linear-gradient(135deg,#fef3c7,#fde68a);border:2px solid #f59e0b;border-radius:14px;padding:12px;margin-bottom:10px;">
-          <div style="font-size:11px;font-weight:800;color:#92400e;letter-spacing:0.6px;text-transform:uppercase;">ENDING UTAMA TERCAPAI · HARI KE-${this.state.day}</div>
-          <div style="font-size:17px;font-weight:900;color:#78350f;margin:4px 0;">${endingTitle}</div>
-          <div style="font-size:12.5px;color:#451a03;line-height:1.45;">${endingDesc}</div>
-        </div>
-        <div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:5px;">📖 Kabar Anak Kos & Sahabat Sekitar:</div>
-        <ul style="margin:0 0 12px 16px;padding:0;font-size:12px;color:#334155;line-height:1.5;">
-          ${tenantLines.join('')}
-          ${npcLines}
-        </ul>
-        <button id="btn-epilogue-continue" class="btn-success" style="width:100%;font-weight:800;">
-          🚀 Lanjut Main Santai (Master Level 16–100)
-        </button>
-      `
-    );
-    document.getElementById('btn-epilogue-continue')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.closeModal();
-    });
+    openEpilogueEndingDialog(this.getStoryEpisodesHost());
   }
 
   getStoryFilterTab(): 'active' | 'done' | 'all' {
@@ -7080,185 +4718,36 @@ class JuraganKosGame {
     });
   }
 
-  /** Spanduk "TERIMA KOS" terbuka setelah pernah menerima penghuni / ada kamar terisi. */
-  private isBannerUnlocked(): boolean {
-    if (this.state.tenantsServed > 0) return true;
-    // Plain loop (tanpa closure) karena cek ini dipanggil tiap frame dari updateRaycast.
-    for (const room of this.state.rooms) {
-      if (room.tenant !== null) return true;
-    }
-    return false;
-  }
+  private _raycastHost: RaycastTargetHost | null = null;
 
   private updateRaycast() {
-    const isIso = this.controls.cameraMode === 'isometric';
-
-    if (!this.started || this.modalOpen) {
-      this.currentTarget = null;
-      this.world.setInteractHighlight(null);
-      this.elPrompt.classList.add('hidden');
-      this.elTouchInteract.classList.add('hidden');
-      return;
+    let host = this._raycastHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get state() { return self.state; },
+        get started() { return self.started; },
+        get modalOpen() { return self.modalOpen; },
+        camera: this.camera,
+        raycaster: this.raycaster,
+        get cameraMode() { return self.controls.cameraMode; },
+        get playerPos() { return self.controls.playerPos; },
+        get interactables() { return self.world.interactables; },
+        rayNdc: this._rayNdc,
+        rayHits: this._rayHits,
+        rayWorldPos: this._rayWorldPos,
+        highlightPos: this._highlightPos,
+        elPrompt: this.elPrompt,
+        elPromptLabel: this.elPromptLabel,
+        elTouchInteract: this.elTouchInteract,
+        get currentTarget() { return self.currentTarget; },
+        set currentTarget(v) { self.currentTarget = v; },
+        setInteractHighlight: (pos) => this.world.setInteractHighlight(pos),
+        isInteractableSkipped: (info, wp, d) => this.isInteractableSkipped(info, wp, d),
+      };
+      this._raycastHost = host;
     }
-
-    let found: InteractableInfo | null = null;
-    let hasFoundPos = false;
-
-    if (!isIso) {
-      this._rayNdc.set(0, 0);
-      this.raycaster.setFromCamera(this._rayNdc, this.camera);
-      this.raycaster.far = 7.2;
-      this._rayHits.length = 0;
-      // Pre-filter to visible interactables within 8.5m so SkinnedMesh raycasting doesn't skin 20+ distant NPCs 10×/sec!
-      const nearbyTargets = this._rayTargets;
-      nearbyTargets.length = 0;
-      for (const obj of this.world.interactables) {
-        if (!obj.visible) continue;
-        obj.getWorldPosition(this._rayWorldPos);
-        if (this._rayWorldPos.distanceToSquared(this.controls.playerPos) <= 72.25) {
-          nearbyTargets.push(obj);
-        }
-      }
-      const hits =
-        nearbyTargets.length > 0
-          ? this.raycaster.intersectObjects(nearbyTargets, true, this._rayHits)
-          : this._rayHits;
-      for (const hit of hits) {
-        let visible = true;
-        let cur: THREE.Object3D | null = hit.object;
-        while (cur) {
-          if (!cur.visible) {
-            visible = false;
-            break;
-          }
-          cur = cur.parent;
-        }
-        if (!visible) continue;
-
-        const info = hit.object.userData.interactable as InteractableInfo | undefined;
-        if (info) {
-          hit.object.getWorldPosition(this._rayWorldPos);
-          const d = this._rayWorldPos.distanceTo(this.controls.playerPos);
-          if (d <= 4.5 && !this.isInteractableSkipped(info, this._rayWorldPos, d)) {
-            found = info;
-            this._highlightPos.copy(this._rayWorldPos);
-            hasFoundPos = true;
-            break;
-          }
-        }
-      }
-    }
-
-    // Proximity interactable check around the Juragan character (works great in Isometric & Third-Person!)
-    // Also override low-priority raycast hits (bench vs uninstalled banner, healthy light switch vs room door,
-    // or a far object when standing right in front of a room door!)
-    const bannerUnlocked = this.isBannerUnlocked();
-    if (found && found.kind === 'garden_bench' && bannerUnlocked && !this.state.bannerInstalled) {
-      found = null;
-    } else if (found && found.kind === 'lamp') {
-      const rIdx = found.roomIndex ?? -1;
-      const rm = this.state.rooms[rIdx];
-      const hitDist = this._highlightPos.distanceTo(this.controls.playerPos);
-      // Healthy light switch yields to room door unless player walks right up to the switch
-      if (!rm?.lampBroken && (this.controls.playerPos.z > -5.8 || hitDist > 1.15)) {
-        found = null;
-      }
-    } else if (found && found.kind !== 'door' && this.controls.playerPos.z < -3.65 && this.controls.playerPos.z > -5.45) {
-      // Standing right behind a room's front door from inside: let proximity check weigh the door fairly!
-      const hitDist = this._highlightPos.distanceTo(this.controls.playerPos);
-      if (hitDist > 1.75) {
-        found = null;
-      }
-    }
-    if (!found) {
-      const maxRange = isIso ? 2.65 : 2.35;
-      let bestScore = Infinity;
-      const worldPos = this._rayWorldPos;
-      for (const obj of this.world.interactables) {
-        const objInfo = obj.userData.interactable as InteractableInfo | undefined;
-        let visible = true;
-        // Room doors may have their mesh hidden by Sims-style wall cutaway while inside the room,
-        // so check parent hierarchy visibility (block/floor) instead of the cutaway mesh itself!
-        let cur: THREE.Object3D | null = objInfo?.kind === 'door' ? obj.parent : obj;
-        while (cur) {
-          if (!cur.visible) {
-            visible = false;
-            break;
-          }
-          cur = cur.parent;
-        }
-        if (!visible) continue;
-
-        obj.getWorldPosition(worldPos);
-        // Filter by vertical floor height so Lantai 2 never triggers Lantai 1 doors/objects below (and vice versa)!
-        const dy = worldPos.y - this.controls.playerPos.y;
-        if (dy < -1.15 || dy > 2.85) continue;
-        const d = Math.hypot(
-          worldPos.x - this.controls.playerPos.x,
-          worldPos.z - this.controls.playerPos.z
-        );
-        if (d < maxRange) {
-          const info = obj.userData.interactable as InteractableInfo | undefined;
-          if (info && !this.isInteractableSkipped(info, worldPos, d)) {
-            let bias = 0;
-            if (info.kind === 'banner_kos') {
-              bias = -1.35; // Pasang Papan Kos always beats nearby bench/sit!
-            } else if (info.kind === 'door') {
-              // Door wins cleanly when centered at the doorway or outside; yields when Juragan steps right up to the side switch
-              bias = -0.65;
-            } else if (info.kind === 'lamp') {
-              const rm = info.roomIndex !== undefined ? this.state.rooms[info.roomIndex] : undefined;
-              bias = rm?.lampBroken ? -0.95 : -0.35; // Broken lamp wins for repair; healthy switch wins when standing right in front of it
-            } else if (info.kind === 'garden_bench') {
-              bias = 0.7; // Sitting never steals focus from banner, door, trash, or NPCs
-            } else if (info.kind === 'placed_plant') {
-              bias = 0.45; // Easy to pick up when standing near plant, never steals from doors/NPCs
-            } else if (info.kind === 'street_npc') {
-              const dc = this.state.dailyChores;
-              const doneToday =
-                dc &&
-                dc.day === this.state.day &&
-                ((dc.helpedStreetNpcIds?.includes(info.id) ?? false) ||
-                  (dc.promotedStreetNpcIds?.includes(info.id) ?? false));
-              if (doneToday) bias = 0.65; // Fresh street NPC always wins over one already talked to today
-            }
-            const score = d + bias;
-            if (score < bestScore) {
-              bestScore = score;
-              found = info;
-              this._highlightPos.copy(this._rayWorldPos);
-              hasFoundPos = true;
-            }
-          }
-        }
-      }
-    }
-
-    this.currentTarget = found;
-    this.world.setInteractHighlight(found && hasFoundPos ? this._highlightPos : null);
-    if (found) {
-      let promptLabel = found.label;
-      if (found.kind === 'street_npc') {
-        const dc = this.state.dailyChores;
-        const doneToday =
-          dc &&
-          dc.day === this.state.day &&
-          ((dc.helpedStreetNpcIds?.includes(found.id) ?? false) ||
-            (dc.promotedStreetNpcIds?.includes(found.id) ?? false));
-        if (doneToday) promptLabel = `${found.label} · Sudah hari ini`;
-      }
-      this.elPromptLabel.textContent = promptLabel;
-      this.elPrompt.classList.remove('hidden');
-      // Tombol sentuh: buang info hadiah "(+Rp ...)" dulu supaya labelnya tetap utuh,
-      // karena dulu dipotong mati di 22 karakter ("Bersihkan Sampah (+Rp").
-      const actionOnly = promptLabel.split(' (')[0].trim() || promptLabel;
-      this.elTouchInteract.textContent =
-        actionOnly.length > 26 ? `${actionOnly.slice(0, 25).trimEnd()}…` : actionOnly;
-      this.elTouchInteract.classList.remove('hidden');
-    } else {
-      this.elPrompt.classList.add('hidden');
-      this.elTouchInteract.classList.add('hidden');
-    }
+    updateRaycastTarget(host);
   }
 
   // Scratch probe for `isInteractionSkipped` (dipanggil puluhan kali per frame saat raycast):
@@ -7293,7 +4782,37 @@ class JuraganKosGame {
     return isInteractionSkipped(info, this.state, probe);
   }
 
+  private readonly checkRoadCrossing = (x: number, z: number): boolean =>
+    this.world.isVehicleNearRoadCrossing(x, z);
+
+  private readonly handleRoadCrossingHonk = (): void => {
+    const vehKind = this.world.getNearestRoadVehicleKind(this.controls.playerPos.x, this.controls.playerPos.z) ?? 'car';
+    sfx.playHorn(vehKind);
+    this.toast(
+      vehKind === 'motor'
+        ? 'TIIIT-TIIT!! Motor mengerem mendadak & klakson saat kamu nyebrang!'
+        : 'TIIIN-TIIIN!! Mobil mengerem mendadak & klakson saat kamu nyebrang!',
+      'danger'
+    );
+  };
+
+  private readonly uiAbort = new AbortController();
+  private disposed = false;
+
+  /** Tears down the game: stops the render loop, input listeners, world GPU resources, and the renderer. Safe to call once on page unload (non-persisted). */
+  public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.uiAbort.abort();
+    this.phone.dispose();
+    this.controls.dispose();
+    this.world.dispose();
+    this.dialogue.dispose();
+    this.renderer.dispose();
+  }
+
   private animate = (now = performance.now()) => {
+    if (this.disposed) return;
     requestAnimationFrame(this.animate);
     // Battery-saver: pause 3D rendering when tab/app is hidden; cap mobile to smooth ~36 FPS!
     if (document.hidden) {
@@ -7334,6 +4853,85 @@ class JuraganKosGame {
     this.elapsed += dt;
 
     if (this.started && !this.modalOpen) {
+      const { prevHour, curHour } = this.tickGameClock(dt);
+      this.tickLaundry(dt);
+      this.tickWarung(dt);
+      this.tickProspectiveArrival(dt);
+      this.tickSpontaneousComplaint(dt);
+
+      this.tickNightGuestEvents(prevHour, curHour);
+      this.tickHourChangeEvents(prevHour, curHour);
+      this.tickOjolTimeout();
+
+      if (curHour !== prevHour || Math.floor(this.elapsed * 2) !== Math.floor((this.elapsed - dt) * 2)) {
+        this.updateHUD();
+      }
+    } else if (this.started && this.modalOpen && this.laundryPanelOpen) {
+      // Keep washing machine timers ticking live while viewing the Laundry Kasir panel!
+      this.tickLaundry(dt);
+      this.tickWarung(dt);
+      this.tickProspectiveArrival(dt);
+      this.laundryModalRefreshTimer += dt;
+      if (this.laundryModalRefreshTimer >= 0.6) {
+        this.laundryModalRefreshTimer = 0;
+        this.openLaundryPanelModal();
+      }
+    }
+
+    const prevPx = this.controls.playerPos.x;
+    const prevPz = this.controls.playerPos.z;
+    const isSprintingNow = this.updatePlayerAudioAndEnergy(dt, prevPx, prevPz);
+    const onTitleScreen = !this.started && !this.elStartOverlay.classList.contains('hidden');
+    const savedTime = this.state.timeOfDay;
+    const savedWeather = this.state.weather;
+    if (onTitleScreen) {
+      // Tampilkan pencahayaan senja hangat pada layar menu utama tanpa mengubah save pemain
+      this.state.timeOfDay = 17.6;
+      this.state.weather = 'sunny';
+    }
+    this.world.setPlayerSitting(this.controls.isSitting);
+    this.world.setPlayerSprinting(isSprintingNow);
+    this.world.update(
+      dt,
+      this.elapsed,
+      this.state,
+      this.controls.playerPos,
+      this.camera.position,
+      this.controls.cameraMode === 'isometric'
+    );
+    if (onTitleScreen) {
+      this.state.timeOfDay = savedTime;
+      this.state.weather = savedWeather;
+    }
+    this.raycastTimer += dt;
+    if (this.raycastTimer >= (this.isAndroidDevice ? 0.22 : this.isMobileDevice ? 0.16 : 0.1)) {
+      this.raycastTimer = 0;
+      this.updateRaycast();
+    }
+    if (onTitleScreen) this.updateTitleCamera();
+    if (!this.isMobileDevice && this.world.consumeShadowDirty()) {
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+    this.renderer.render(this.scene(), this.camera);
+    if (onTitleScreen) {
+      this.titleBootFramesLeft -= 1;
+      if (this.titleBootFramesLeft <= 0) {
+        this.titleScreenFrozen = true;
+      }
+    }
+    if (!this.shadersWarmed) {
+      // Pre-compile every shader program in the built scene once, behind the boot
+      // loader, so materials first revealed mid-gameplay cannot hitch on compile.
+      this.shadersWarmed = true;
+      this.renderer.compile(this.scene(), this.camera);
+    }
+    if (!this.bootLoaderDismissed) {
+      this.bootLoaderDismissed = true;
+      (window as Window & { __finishBootLoader?: () => void }).__finishBootLoader?.();
+    }
+  };
+
+  private tickGameClock(dt: number): { prevHour: number; curHour: number } {
       this.laundryPanelOpen = false;
       // Progress in-game clock (~1 hour per 14 real seconds, scaled by timeSpeed 1x/2x/3x)
       const prevHour = Math.floor(this.state.timeOfDay);
@@ -7362,11 +4960,10 @@ class JuraganKosGame {
           'warn'
         );
       }
-      this.tickLaundry(dt);
-      this.tickWarung(dt);
-      this.tickProspectiveArrival(dt);
-      this.tickSpontaneousComplaint(dt);
+      return { prevHour, curHour };
+  }
 
+  private tickNightGuestEvents(prevHour: number, curHour: number): void {
       // Tamu malam tidak boleh tersisa di pagi/siang hari (06:00-19:30)
       if (this.state.nightGuest.active && this.state.timeOfDay >= 6 && this.state.timeOfDay < 19.5) {
         this.state.nightGuest.active = false;
@@ -7407,7 +5004,9 @@ class JuraganKosGame {
         this.toast('Kang Ujang berhasil menertibkan & memulangkan tamu jam malam! (+Rating)');
         this.syncAndSave();
       }
+  }
 
+  private tickHourChangeEvents(prevHour: number, curHour: number): void {
       if (curHour !== prevHour) {
         this.refreshTenantActivities();
         if (curHour === 21) {
@@ -7468,41 +5067,16 @@ class JuraganKosGame {
           }
         }
       }
-      this.tickOjolTimeout();
+  }
 
-      if (curHour !== prevHour || Math.floor(this.elapsed * 2) !== Math.floor((this.elapsed - dt) * 2)) {
-        this.updateHUD();
-      }
-    } else if (this.started && this.modalOpen && this.laundryPanelOpen) {
-      // Keep washing machine timers ticking live while viewing the Laundry Kasir panel!
-      this.tickLaundry(dt);
-      this.tickWarung(dt);
-      this.tickProspectiveArrival(dt);
-      this.laundryModalRefreshTimer += dt;
-      if (this.laundryModalRefreshTimer >= 0.6) {
-        this.laundryModalRefreshTimer = 0;
-        this.openLaundryPanelModal();
-      }
-    }
-
-    const prevPx = this.controls.playerPos.x;
-    const prevPz = this.controls.playerPos.z;
+  private updatePlayerAudioAndEnergy(dt: number, prevPx: number, prevPz: number): boolean {
     this.controls.update(
       dt,
       this.elapsed,
       this.world.fillAllColliders(this.combinedColliders),
       this.state,
-      (x, z) => this.world.isVehicleNearRoadCrossing(x, z),
-      () => {
-        const vehKind = this.world.getNearestRoadVehicleKind(this.controls.playerPos.x, this.controls.playerPos.z) ?? 'car';
-        sfx.playHorn(vehKind);
-        this.toast(
-          vehKind === 'motor'
-            ? 'TIIIT-TIIT!! Motor mengerem mendadak & klakson saat kamu nyebrang!'
-            : 'TIIIN-TIIIN!! Mobil mengerem mendadak & klakson saat kamu nyebrang!',
-          'danger'
-        );
-      }
+      this.checkRoadCrossing,
+      this.handleRoadCrossingHonk
     );
     if (this.introWalkActive) {
       // Auto-walk Juragan smoothly from the outside sidewalk through the gate into the yard!
@@ -7545,73 +5119,49 @@ class JuraganKosGame {
     if (isSprintingNow) {
       // Gentle realistic stamina drain while sprinting (~2.1% energy/sec; stops automatically at 8%)
       this.state.energy = Math.max(8, (this.state.energy ?? 100) - dt * 2.1);
-      if (this.elEnergyFill) this.elEnergyFill.style.width = `${Math.round(this.state.energy)}%`;
+      const pct = Math.round(this.state.energy);
+      if (this.elEnergyFill && pct !== this.lastEnergyPct) {
+        this.lastEnergyPct = pct;
+        this.elEnergyFill.style.width = `${pct}%`;
+      }
     } else if (this.controls.isSitting && (this.state.energy ?? 100) < 100) {
       this.state.energy = Math.min(100, (this.state.energy ?? 100) + dt * 5.5);
-      if (this.elEnergyFill) this.elEnergyFill.style.width = `${Math.round(this.state.energy)}%`;
+      const pct = Math.round(this.state.energy);
+      if (this.elEnergyFill && pct !== this.lastEnergyPct) {
+        this.lastEnergyPct = pct;
+        this.elEnergyFill.style.width = `${pct}%`;
+      }
     }
-    const elJoyBase = document.getElementById('joystick-base');
-    const elJoyKnob = document.getElementById('joystick-knob');
-    if (elJoyBase) elJoyBase.classList.toggle('sprinting', isSprintingNow);
-    if (elJoyKnob) elJoyKnob.classList.toggle('sprinting', isSprintingNow);
-    const onTitleScreen = !this.started && !this.elStartOverlay.classList.contains('hidden');
-    const savedTime = this.state.timeOfDay;
-    const savedWeather = this.state.weather;
-    if (onTitleScreen) {
-      // Tampilkan pencahayaan pagi cerah pada layar menu utama tanpa mengubah save pemain
-      this.state.timeOfDay = 10.2;
-      this.state.weather = 'sunny';
+    if (isSprintingNow !== this.lastSprintVisual) {
+      this.lastSprintVisual = isSprintingNow;
+      this.elJoyBase?.classList.toggle('sprinting', isSprintingNow);
+      this.elJoyKnob?.classList.toggle('sprinting', isSprintingNow);
     }
-    this.world.setPlayerSitting(this.controls.isSitting);
-    this.world.setPlayerSprinting(isSprintingNow);
-    this.world.update(
-      dt,
-      this.elapsed,
-      this.state,
-      this.controls.playerPos,
-      this.camera.position,
-      this.controls.cameraMode === 'isometric'
-    );
-    if (onTitleScreen) {
-      this.state.timeOfDay = savedTime;
-      this.state.weather = savedWeather;
+    const locked = this.controls.sprintLocked;
+    if (this.elTouchSprint && locked !== this.lastSprintLockedVisual) {
+      this.lastSprintLockedVisual = locked;
+      this.elTouchSprint.classList.toggle('active', locked);
+      this.elTouchSprint.textContent = locked ? '🏃 Lari: ON' : '🏃 Lari';
     }
-    this.raycastTimer += dt;
-    if (this.raycastTimer >= (this.isAndroidDevice ? 0.22 : this.isMobileDevice ? 0.16 : 0.1)) {
-      this.raycastTimer = 0;
-      this.updateRaycast();
-    }
-    if (onTitleScreen) {
-      // Fokus ke depan bangunan Kos Berkah: di portrait tepat di tengah layar, di landscape split kiri sinematik
+    return isSprintingNow;
+  }
+
+  private updateTitleCamera(): void {
+      // Fokus ke depan bangunan Kos Berkah dengan ayunan orbit pelan: di portrait tepat di tengah layar, di landscape split kiri sinematik
+      const sway = Math.sin(this.elapsed * 0.07);
       if (this.camera.aspect < 1.0) {
-        this.camera.position.set(1.2, 6.2, 16.5);
+        this.camera.position.set(1.2 + sway * 0.9, 6.2, 16.5);
         this.camera.lookAt(0.0, 2.0, -2.5);
       } else {
-        const angle = -0.1;
+        const angle = -0.1 + sway * 0.22;
         const radius = 17.8;
         this.camera.position.set(Math.sin(angle) * radius - 2.6, 7.2, 1.8 + Math.cos(angle) * radius);
         this.camera.lookAt(-2.6, 2.1, -2.2);
       }
-    }
-    if (!this.isMobileDevice && this.world.consumeShadowDirty()) {
-      this.renderer.shadowMap.needsUpdate = true;
-    }
-    const renderStart = performance.now();
-    this.renderer.render(this.scene(), this.camera);
-    this.sampleRenderCost(performance.now() - renderStart);
-    if (onTitleScreen) {
-      this.titleBootFramesLeft -= 1;
-      if (this.titleBootFramesLeft <= 0) {
-        this.titleScreenFrozen = true;
-      }
-    }
-    if (!this.bootLoaderDismissed) {
-      this.bootLoaderDismissed = true;
-      (window as Window & { __finishBootLoader?: () => void }).__finishBootLoader?.();
-    }
-  };
+  }
 
   private bootLoaderDismissed = false;
+  private shadersWarmed = false;
 
   /**
    * Keep pixel ratio sharp (user preference: never downgrade rendering resolution dynamically).
@@ -7677,11 +5227,23 @@ class JuraganKosGame {
     this.syncAndSave();
   }
 
+  private isTenantPhysicallyInRoom(roomIdx: number): boolean {
+    const room = this.state.rooms[roomIdx];
+    const t = room?.tenant;
+    if (!t) return false;
+    const act = t.activity || 'in_room';
+    const walkState = this.world.getTenantWalkState(roomIdx);
+    return (
+      walkState === 'in_room_brief' ||
+      ((act === 'in_room' || act === 'sleeping') && walkState !== 'moving_in' && walkState !== 'walking_back')
+    );
+  }
+
   private requestTenantRoomPermission(roomIdx: number, actionDesc: string, onGranted: () => void) {
     const room = this.state.rooms[roomIdx];
     const t = room?.tenant;
     const act = t?.activity || 'in_room';
-    const tenantInRoom = Boolean(t && (act === 'in_room' || act === 'sleeping'));
+    const tenantInRoom = this.isTenantPhysicallyInRoom(roomIdx);
     if (!tenantInRoom || this.roomPrivacyPermitted.has(roomIdx)) {
       onGranted();
       return;
@@ -7777,6 +5339,7 @@ class JuraganKosGame {
       if (Math.abs(px - cx) > 1.85 || pz > -3.7) continue;
 
       const t = room.tenant;
+      if (!this.isTenantPhysicallyInRoom(i)) continue;
       const act = t.activity || 'in_room';
       const hasUrgentIssue = Boolean(room.lampBroken || (t.complaint && !t.complaint.resolved));
       const isBedtime = act === 'sleeping' || this.state.timeOfDay >= 20.8;
@@ -7817,42 +5380,57 @@ class JuraganKosGame {
     const px = this.controls.playerPos.x;
     const py = this.controls.playerPos.y;
     const pz = this.controls.playerPos.z;
-    const playerFloor = py > 1.8 ? 2 : 1;
+    const playerFloor: 1 | 2 = py > 1.8 ? 2 : 1;
     let anyClosed = false;
 
-    const checkDoor = (key: string, dx: number, dz: number, doorFloor: 1 | 2, isOpen: boolean, closeFn: () => void) => {
-      if (!isOpen) {
-        this.passedDoors.delete(key);
-        return;
+    const rooms = this.state.rooms;
+    for (let i = 0; i < rooms.length; i++) {
+      const room = rooms[i];
+      const floor: 1 | 2 = room.floor === 2 ? 2 : 1;
+      if (room.doorOpen) {
+        const key = `room_${i}`;
+        const cx = this.getRoomCenterX(i);
+        const dist = playerFloor === floor ? Math.hypot(px - cx, pz - -2.4) : 99;
+        if (dist < 1.25) {
+          this.passedDoors.add(key);
+        } else if ((this.passedDoors.has(key) && dist > 1.55) || dist > 3.6) {
+          this.passedDoors.delete(key);
+          room.doorOpen = false;
+          room.invitedIn = false;
+          anyClosed = true;
+        }
+      } else if (this.passedDoors.size > 0) {
+        this.passedDoors.delete(`room_${i}`);
       }
-      const dist = playerFloor === doorFloor ? Math.hypot(px - dx, pz - dz) : 99;
+
+      if (room.bathDoorOpen) {
+        const key = `bath_${i}`;
+        const cx = this.getRoomCenterX(i);
+        const dist = playerFloor === floor ? Math.hypot(px - cx, pz - -8.15) : 99;
+        if (dist < 1.25) {
+          this.passedDoors.add(key);
+        } else if ((this.passedDoors.has(key) && dist > 1.55) || dist > 3.6) {
+          this.passedDoors.delete(key);
+          room.bathDoorOpen = false;
+          anyClosed = true;
+        }
+      } else if (this.passedDoors.size > 0) {
+        this.passedDoors.delete(`bath_${i}`);
+      }
+    }
+
+    const laundry = this.state.laundry;
+    if (laundry?.doorOpen) {
+      const dist = playerFloor === 1 ? Math.hypot(px - 19.22, pz - 0.05) : 99;
       if (dist < 1.25) {
-        // Juragan is stepping through the doorway — arm auto-close!
-        this.passedDoors.add(key);
-      } else if ((this.passedDoors.has(key) && dist > 1.55) || dist > 3.6) {
-        // Juragan finished entering/exiting (or walked far away) -> auto-close door!
-        this.passedDoors.delete(key);
-        closeFn();
+        this.passedDoors.add('laundry_door');
+      } else if ((this.passedDoors.has('laundry_door') && dist > 1.55) || dist > 3.6) {
+        this.passedDoors.delete('laundry_door');
+        laundry.doorOpen = false;
         anyClosed = true;
       }
-    };
-
-    this.state.rooms.forEach((room, i) => {
-      const cx = this.getRoomCenterX(i);
-      const floor: 1 | 2 = room.floor === 2 ? 2 : 1;
-      checkDoor(`room_${i}`, cx, -2.4, floor, room.doorOpen, () => {
-        room.doorOpen = false;
-        room.invitedIn = false;
-      });
-      checkDoor(`bath_${i}`, cx, -8.15, floor, Boolean(room.bathDoorOpen), () => {
-        room.bathDoorOpen = false;
-      });
-    });
-
-    if (this.state.laundry) {
-      checkDoor('laundry_door', 19.22, 0.05, 1, Boolean(this.state.laundry.doorOpen), () => {
-        if (this.state.laundry) this.state.laundry.doorOpen = false;
-      });
+    } else if (this.passedDoors.size > 0) {
+      this.passedDoors.delete('laundry_door');
     }
 
     if (anyClosed) {
@@ -7873,3 +5451,4 @@ requestAnimationFrame(() => {
     new JuraganKosGame();
   });
 });
+

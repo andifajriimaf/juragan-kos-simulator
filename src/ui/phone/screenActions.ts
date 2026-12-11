@@ -48,11 +48,32 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
     host.render();
   };
 
+  const ctx: PhoneClickCtx = { host, st, pick, click, goHome };
+  if (handlePhoneNavSection(ctx)) return;
+  if (handlePhoneHomeSection(ctx)) return;
+  if (handlePhoneWaSection(ctx)) return;
+  if (handlePhoneCalendarSection(ctx)) return;
+  if (handlePhoneBillingSection(ctx)) return;
+  if (handlePhoneRivalSection(ctx)) return;
+  if (handlePhoneBankSection(ctx)) return;
+  if (handlePhoneShopSection(ctx)) return;
+}
+
+interface PhoneClickCtx {
+  host: PhoneScreenHost;
+  st: GameState;
+  pick: (sel: string) => HTMLElement | null;
+  click: () => void;
+  goHome: () => void;
+}
+
+function handlePhoneNavSection(ctx: PhoneClickCtx): boolean {
+  const { host, st, pick, click, goHome } = ctx;
   // ── Navigasi & panduan ──
   if (pick('#phone-go-home')) {
     click();
     goHome();
-    return;
+    return true;
   }
   if (pick('#btn-dismiss-phone-guide')) {
     click();
@@ -63,44 +84,48 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
     }
     host.showPhoneGuide = false;
     host.render();
-    return;
+    return true;
   }
   if (pick('#btn-open-phone-guide')) {
     click();
     host.showPhoneGuide = true;
     host.render();
-    return;
+    return true;
   }
   if (pick('#btn-toggle-wa-guide')) {
     click();
     host.showWaGuide = !host.showWaGuide;
     host.render();
-    return;
+    return true;
   }
   if (pick('#btn-dismiss-wa-guide')) {
     click();
     host.showWaGuide = false;
     host.render();
-    return;
+    return true;
   }
   if (pick('#btn-toggle-shop-guide')) {
     click();
     host.showShopGuide = !host.showShopGuide;
     host.render();
-    return;
+    return true;
   }
   if (pick('#btn-dismiss-shop-guide')) {
     click();
     host.showShopGuide = false;
     host.render();
-    return;
+    return true;
   }
+  return false;
+}
 
+function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
+  const { host, st, pick, click, goHome } = ctx;
   // ── Layar utama ──
   const themeBtn = pick('[data-phone-theme]');
   if (themeBtn) {
     const next = themeBtn.dataset.phoneTheme as 'daylight' | 'glass' | 'superapp';
-    if (next === host.phoneTheme) return;
+    if (next === host.phoneTheme) return true;
     click();
     host.phoneTheme = next;
     try {
@@ -109,19 +134,27 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
       // ignore
     }
     host.render();
-    return;
+    return true;
   }
   const appBtn = pick('[data-app]');
   if (appBtn) {
     click();
+    if (appBtn.dataset.app === 'rooms') {
+      host.cb.onOpenRooms?.();
+      return true;
+    }
     const app = appBtn.dataset.app as PhoneAppTab;
     host.activeTab = app;
     host.activeWaMsgId = null;
     if (app === 'wa') host.cb.onMarkWaRead();
     host.render();
-    return;
+    return true;
   }
+  return false;
+}
 
+function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {
+  const { host, st, pick, click, goHome } = ctx;
   // ── WhatsApp ──
   const waAction = pick('[data-wa-action]');
   if (waAction) {
@@ -157,245 +190,265 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
         break;
       }
     }
-    return;
+    return true;
   }
   if (pick('#wa-back')) {
     click();
     host.activeWaMsgId = null;
     host.render();
-    return;
+    return true;
   }
   if (pick('#wa-btn-notify-pkg')) {
     click();
     host.cb.onNotifyDoorPackage?.();
-    return;
+    return true;
   }
   const waItem = pick('[data-mid]');
   if (waItem) {
     click();
     host.activeWaMsgId = waItem.dataset.mid || null;
     host.render();
-    return;
+    return true;
   }
+  return false;
+}
 
+function handlePhoneCalendarSection(ctx: PhoneClickCtx): boolean {
+  const { host, st, pick, click, goHome } = ctx;
   // ── Kalender ──
   const calDateBtn = pick('[data-cal-date]');
   if (calDateBtn) {
     click();
     host.selectedCalDate = Number(calDateBtn.dataset.calDate);
     host.render();
-    return;
+    return true;
   }
   const calRemindBtn = pick('[data-cal-remind]');
   if (calRemindBtn) {
     click();
     host.cb.onSendRentReminder(Number(calRemindBtn.dataset.calRemind));
-    return;
+    return true;
   }
+  return false;
+}
 
+function handlePhoneBillingSection(ctx: PhoneClickCtx): boolean {
+  const { host, st, pick, click, goHome } = ctx;
   // ── Tagihan ──
   const remindBtn = pick('[data-remind]');
   if (remindBtn) {
     host.cb.onSendRentReminder(Number(remindBtn.dataset.remind));
-    return;
+    return true;
   }
+  return false;
+}
 
+function handlePhoneRivalSection(ctx: PhoneClickCtx): boolean {
+  const { host, st, pick, click, goHome } = ctx;
   // ── Rival & Prestasi ──
   const rivalTabBtn = pick('[data-rival-tab]');
   if (rivalTabBtn) {
     click();
     host.rivalTab = rivalTabBtn.dataset.rivalTab as 'rival' | 'cerita' | 'prestasi';
     host.render();
-    return;
+    return true;
   }
   const achTabBtn = pick('[data-ach-tab]');
   if (achTabBtn) {
     click();
     host.rivalAchTab = achTabBtn.dataset.achTab as 'active' | 'claimed' | 'all';
     host.render();
-    return;
+    return true;
   }
   const claimAchBtn = pick('[data-claim-ach]');
   if (claimAchBtn) {
     click();
     host.cb.onClaimAchievement(claimAchBtn.dataset.claimAch!);
-    return;
+    return true;
   }
   if (pick('#phone-buy-melati')) {
     click();
     host.cb.onBuyKosMelati();
     host.render();
-    return;
+    return true;
   }
   if (pick('#phone-claim-weekly')) {
     click();
     host.cb.onClaimWeeklyChallenge?.();
     host.render();
-    return;
+    return true;
   }
   if (pick('#phone-pay-thr')) {
     click();
     host.cb.onPayLebaranThr?.();
     host.render();
-    return;
+    return true;
   }
+  return false;
+}
 
+function handlePhoneBankSection(ctx: PhoneClickCtx): boolean {
+  const { host, st, pick, click, goHome } = ctx;
   // ── m-Banking ──
   const bankTabBtn = pick('[data-bank-tab]');
   if (bankTabBtn) {
     click();
     host.bankTab = bankTabBtn.dataset.bankTab as 'ringkasan' | 'pinjaman' | 'mutasi';
     host.render();
-    return;
+    return true;
   }
   if (pick('[data-open-bank-loan]')) {
     click();
     host.activeTab = 'bank';
     host.bankTab = 'pinjaman';
     host.render();
-    return;
+    return true;
   }
   if (pick('#phone-toggle-promo')) {
     click();
     host.cb.onTogglePromo();
-    return;
+    return true;
   }
   if (pick('#phone-buy-supplies')) {
     click();
     host.cb.onBuySupplies(st.sideBusiness === 'laundry' ? 'laundry' : 'warung');
-    return;
+    return true;
   }
   if (pick('#phone-loan-kur')) {
     click();
     host.cb.onTakeLoan('kur');
-    return;
+    return true;
   }
   if (pick('#phone-loan-bank')) {
     click();
     host.cb.onTakeLoan('bank');
-    return;
+    return true;
   }
   if (pick('#phone-loan-shark')) {
     click();
     host.cb.onTakeLoan('rentenir');
-    return;
+    return true;
   }
   if (pick('#phone-toggle-loan-autodebit')) {
     click();
     host.cb.onToggleLoanAutoDebit?.();
     host.render();
-    return;
+    return true;
   }
   if (pick('#phone-repay-full')) {
     click();
     host.showInstallmentForm = false;
     host.cb.onRepayLoan();
-    return;
+    return true;
   }
   if (pick('#phone-toggle-installment')) {
     click();
     host.showInstallmentForm = !host.showInstallmentForm;
     host.render();
-    return;
+    return true;
   }
   if (pick('#phone-repay-custom')) {
     click();
     const inputEl = host.screenEl.querySelector<HTMLInputElement>('#phone-installment-input');
     host.cb.onRepayLoan(inputEl ? Number(inputEl.value) : 0);
-    return;
+    return true;
   }
   const quickChip = pick('.loan-quick-chip');
   if (quickChip) {
     click();
     const inputEl = host.screenEl.querySelector<HTMLInputElement>('#phone-installment-input');
     if (inputEl && quickChip.dataset.cicil) inputEl.value = quickChip.dataset.cicil;
-    return;
+    return true;
   }
   if (pick('#phone-emg-sell')) {
     click();
     host.cb.onEmergencySellFurniture();
-    return;
+    return true;
   }
   if (pick('#phone-emg-daily')) {
     click();
     host.cb.onEmergencyDailyRent();
-    return;
+    return true;
   }
   if (pick('#phone-emg-advance')) {
     click();
     host.cb.onEmergencyAdvanceRent();
-    return;
+    return true;
   }
+  return false;
+}
 
+function handlePhoneShopSection(ctx: PhoneClickCtx): boolean {
+  const { host, st, pick, click, goHome } = ctx;
   // ── Toko Online ──
   const shopCatBtn = pick('[data-shop-cat]');
   if (shopCatBtn) {
     click();
     host.shopCategory = shopCatBtn.dataset.shopCat as ShopCategoryTab;
     host.render();
-    return;
+    return true;
   }
   const renovBtn = pick('[data-renov-filter]');
   if (renovBtn) {
     click();
     host.renovasiFilter = renovBtn.dataset.renovFilter as 'all' | 'fasad' | 'ekspansi' | 'fasilitas';
     host.render();
-    return;
+    return true;
   }
   const shopRoomBtn = pick('[data-shop-room]');
   if (shopRoomBtn) {
     click();
     host.shopRoomIdx = Number(shopRoomBtn.dataset.shopRoom);
     host.render();
-    return;
+    return true;
   }
   const paintBtn = pick('[data-shop-paint]');
   if (paintBtn) {
     host.cb.onBuyPaint(host.shopRoomIdx, paintBtn.dataset.shopPaint as WallPaintId);
-    return;
+    return true;
   }
   const stockBtn = pick('[data-shop-stock]');
   if (stockBtn) {
     host.cb.onInstallStock(host.shopRoomIdx, stockBtn.dataset.shopStock as FurnitureType);
-    return;
+    return true;
   }
   const buyBtn = pick('[data-shop-buy]');
   if (buyBtn) {
     host.cb.onBuyFurniture(host.shopRoomIdx, buyBtn.dataset.shopBuy as FurnitureType);
-    return;
+    return true;
   }
   const extPaintBtn = pick('[data-ext-paint]');
   if (extPaintBtn) {
     host.cb.onBuyExteriorPaint(
       extPaintBtn.dataset.extPaint as 'default' | 'putih' | 'sage' | 'terakota' | 'biru' | 'krem_cerah'
     );
-    return;
+    return true;
   }
   const upgBtn = pick('[data-shop-upg]');
   if (upgBtn) {
     host.cb.onBuyUpgrade(upgBtn.dataset.shopUpg as GlobalUpgradeType);
-    return;
+    return true;
   }
   if (pick('#phone-shop-side-biz')) {
     click();
     host.cb.onOpenSideBusiness();
-    return;
+    return true;
   }
   if (pick('#phone-adopt-cat')) {
     host.cb.onAdoptPetCat();
-    return;
+    return true;
   }
   if (pick('#phone-adopt-dog')) {
     host.cb.onAdoptPetDog();
-    return;
+    return true;
   }
   if (pick('#phone-hire-staff')) {
     host.cb.onHireStaff();
-    return;
+    return true;
   }
   if (pick('#phone-hire-laundry-staff')) {
     host.cb.onHireLaundryStaff();
-    return;
+    return true;
   }
   const salaryBtn = pick('[data-staff-salary]');
   if (salaryBtn) {
@@ -405,38 +458,40 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
       Number(salaryBtn.dataset.staffOffer ?? 0)
     );
     host.render();
-    return;
+    return true;
   }
   const payArrearsBtn = pick('[data-pay-staff-arrears]');
   if (payArrearsBtn) {
     click();
     host.cb.onPayStaffArrears?.();
     host.render();
-    return;
+    return true;
   }
   const buyPlantBtn = pick('[data-buy-plant]');
   if (buyPlantBtn) {
     host.cb.onBuyPlant(buyPlantBtn.dataset.buyPlant as 'bonsai' | 'maple');
-    return;
+    return true;
   }
   const placePlantBtn = pick('[data-place-plant]');
   if (placePlantBtn) {
     host.cb.onPlacePlant(placePlantBtn.dataset.placePlant as 'bonsai' | 'maple');
-    return;
+    return true;
   }
   if (pick('#phone-remove-nearest-plant')) {
     host.cb.onRemoveNearestPlant();
-    return;
+    return true;
   }
   const kosThemeBtn = pick('[data-kos-theme]');
   if (kosThemeBtn) {
     host.cb.onBuyKosTheme?.(kosThemeBtn.dataset.kosTheme as KosThemeId);
     host.render();
-    return;
+    return true;
   }
   const yardDecorBtn = pick('[data-yard-decor]');
   if (yardDecorBtn) {
     host.cb.onBuyYardDecor?.(yardDecorBtn.dataset.yardDecor as YardDecorId);
     host.render();
   }
+  return false;
 }
+

@@ -29,3 +29,29 @@ export function clampWalkArea(x: number, z: number, hasBlockB: boolean): { x: nu
   }
   return { x: clampedX, z: clampedZ };
 }
+
+/**
+ * Clamp posisi berjalan per-frame agar pemain yang berada di dalam halaman tertahan di tembok
+ * samping (clamp X, tidak pernah teleport ke jalan di depan), sedangkan pemain di jalan tidak
+ * bisa masuk ke lahan samping yang belum dibeli (clamp Z ke roadZ).
+ */
+export function clampPlayerPosition(
+  x: number,
+  z: number,
+  prevZ: number,
+  hasBlockB: boolean
+): { x: number; z: number } {
+  let clampedX = Math.max(WALK_AREA.minX, Math.min(WALK_AREA.maxX, x));
+  let clampedZ = Math.max(WALK_AREA.minZ, Math.min(WALK_AREA.maxZ, z));
+  const yardMaxX = hasBlockB ? WALK_AREA.yardMaxXWithBlockB : WALK_AREA.yardMaxXWithoutBlockB;
+  if ((clampedX < WALK_AREA.yardMinX || clampedX > yardMaxX) && clampedZ < WALK_AREA.roadZ) {
+    if (prevZ < WALK_AREA.roadZ) {
+      // Sudah di dalam halaman: tahan di tembok samping (kiri/kanan), jangan teleport ke depan!
+      clampedX = Math.max(WALK_AREA.yardMinX, Math.min(yardMaxX, clampedX));
+    } else {
+      // Dari jalan depan: tahan di batas jalan, jangan masuk lahan samping yang belum dibeli.
+      clampedZ = WALK_AREA.roadZ;
+    }
+  }
+  return { x: clampedX, z: clampedZ };
+}

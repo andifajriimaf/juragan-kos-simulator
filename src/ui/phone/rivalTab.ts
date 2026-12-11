@@ -43,58 +43,49 @@ export function renderRivalTab(st: GameState, view: RivalTabView): string {
     return true;
   });
 
-  const achRows =
-    filtered.length > 0
-      ? filtered
-          .map(({ ach, claimed, unlocked }) => {
-            const actionHtml = claimed
-              ? `<span class="bill-badge ok">Diklaim</span>`
-              : unlocked
-                ? `<button type="button" class="cal-remind-btn" style="background:#f59e0b;" data-claim-ach="${ach.id}">Klaim +${formatRp(ach.rewardMoney)}</button>`
-                : `<span class="bill-badge" style="background:#e2e8f0;color:#475569;">Terkunci</span>`;
-            return `
-        <div class="bill-card" style="${unlocked && !claimed ? 'border-color:#f59e0b;background:#fffbeb;' : ''}">
-          <div class="cal-detail-top">
-            <strong>${ach.title}</strong>
-            ${actionHtml}
-          </div>
-          <div class="cal-detail-desc">${ach.desc} · Hadiah +${formatRp(ach.rewardMoney)} &amp; +${ach.rewardRating.toFixed(2)}★</div>
-        </div>
-      `;
-          })
-          .join('')
-      : `<div class="bill-card" style="text-align:center;color:#64748b;">Semua pencapaian di kategori ini sudah tuntas!</div>`;
-
+  const achRows = renderAchRows(filtered);
   const tier = getRatingTierInfo(st.rating);
-  const arcIds = ['dimas', 'sari', 'ucok', 'rina_tono', 'mbah_darmi'] as const;
-  const arcBadges = arcIds
-    .map((id) => {
-      const def = CHARACTER_ARCS[id];
-      const done = sp.completedCharacterArcs?.includes(id);
-      const failed = sp.failedCharacterArcs?.includes(id);
-      const activeRoom = st.rooms.find((r) => r.tenant?.storyArcId === id);
-      const step = activeRoom?.tenant?.storyArcStep ?? 0;
-      const status = done
-        ? 'Selesai ✓'
-        : failed
-        ? 'Gagal ✕'
-        : activeRoom
-        ? `Kamar ${activeRoom.id} · ${step}/3`
-        : 'Belum datang';
-      return `<div style="display:flex;justify-content:space-between;font-size:11.5px;padding:3px 0;border-bottom:1px dashed #e2e8f0;"><span><b>${def.name}</b> (${def.roleLabel})</span><span style="color:${done ? '#15803d' : failed ? '#dc2626' : '#475569'};font-weight:700;">${status}</span></div>`;
-    })
-    .join('');
-  const buyMelatiBtn =
-    rival.kosMelatiActive && !rival.bought
-      ? `<button type="button" id="phone-buy-melati" class="phone-shop-btn buy" style="margin-top:8px;width:100%;">Beli Lahan Kos Melati (${st.testMode ? 'GRATIS · Mode Tes' : formatRp(ECONOMY_CONFIG.kosMelati.buyoutPrice)})</button>`
-      : rival.bought
-      ? `<div style="margin-top:6px;font-size:11.5px;font-weight:700;color:#15803d;">✓ Lahan Kos Melati resmi milikmu!</div>`
-      : '';
-
+  const arcBadges = renderArcBadges(st, sp);
+  const buyMelatiBtn = renderBuyMelatiBtn(st, rival);
   const claimableAchCount = enriched.filter((x) => x.unlocked && !x.claimed).length;
 
-  const rivalTabContent =
-    view.rivalTab === 'rival'
+  const ctx: RivalTabContentCtx = { st, view, rival, tier, sp, achRows, arcBadges, buyMelatiBtn, activeCount, claimedCount };
+  const rivalTabContent = renderRivalTabContent(ctx);
+
+  return `
+      <div class="phone-app-header rival-header">
+        <button id="phone-go-home" class="phone-back-btn">←</button>
+        <div style="flex:1;min-width:0;">
+          <div class="wa-chat-name">Rival &amp; Prestasi</div>
+        </div>
+        <div class="shop-bal-pill">★ ${st.rating.toFixed(2)}</div>
+      </div>
+      <div class="phone-sub-tabs rival-tabs">
+        <button type="button" class="phone-sub-tab ${view.rivalTab === 'rival' ? 'active' : ''}" data-rival-tab="rival">Rival</button>
+        <button type="button" class="phone-sub-tab ${view.rivalTab === 'cerita' ? 'active' : ''}" data-rival-tab="cerita">Cerita</button>
+        <button type="button" class="phone-sub-tab ${view.rivalTab === 'prestasi' ? 'active' : ''}" data-rival-tab="prestasi">Prestasi${claimableAchCount > 0 ? ` <span class="sub-tab-dot">${claimableAchCount}</span>` : ''}</button>
+      </div>
+      <div class="phone-scroll-body phone-clean-body">
+        ${rivalTabContent}
+      </div>
+    `;
+}
+interface RivalTabContentCtx {
+  st: GameState;
+  view: RivalTabView;
+  rival: ReturnType<typeof getRivalStats>;
+  tier: ReturnType<typeof getRatingTierInfo>;
+  sp: ReturnType<typeof ensureStoryProgress>;
+  achRows: string;
+  arcBadges: string;
+  buyMelatiBtn: string;
+  activeCount: number;
+  claimedCount: number;
+}
+
+function renderRivalTabContent(ctx: RivalTabContentCtx): string {
+  const { st, view, rival, tier, sp, achRows, arcBadges, buyMelatiBtn, activeCount, claimedCount } = ctx;
+  return     view.rivalTab === 'rival'
       ? `
           <div class="bill-card" style="background:linear-gradient(135deg,#eef2ff,#f5f3ff);border-color:#c4b5fd;">
             <div class="cal-detail-top">
@@ -217,23 +208,58 @@ export function renderRivalTab(st: GameState, view: RivalTabView): string {
             <button type="button" class="shop-tab ${view.rivalAchTab === 'all' ? 'active' : ''}" data-ach-tab="all">Semua</button>
           </div>
           ${achRows}
-        `;
-
-  return `
-      <div class="phone-app-header rival-header">
-        <button id="phone-go-home" class="phone-back-btn">←</button>
-        <div style="flex:1;min-width:0;">
-          <div class="wa-chat-name">Rival &amp; Prestasi</div>
-        </div>
-        <div class="shop-bal-pill">★ ${st.rating.toFixed(2)}</div>
-      </div>
-      <div class="phone-sub-tabs rival-tabs">
-        <button type="button" class="phone-sub-tab ${view.rivalTab === 'rival' ? 'active' : ''}" data-rival-tab="rival">Rival</button>
-        <button type="button" class="phone-sub-tab ${view.rivalTab === 'cerita' ? 'active' : ''}" data-rival-tab="cerita">Cerita</button>
-        <button type="button" class="phone-sub-tab ${view.rivalTab === 'prestasi' ? 'active' : ''}" data-rival-tab="prestasi">Prestasi${claimableAchCount > 0 ? ` <span class="sub-tab-dot">${claimableAchCount}</span>` : ''}</button>
-      </div>
-      <div class="phone-scroll-body phone-clean-body">
-        ${rivalTabContent}
-      </div>
-    `;
+        `;;
 }
+
+function renderAchRows(filtered: { ach: (typeof ACHIEVEMENTS)[number]; claimed: boolean; unlocked: boolean }[]): string {
+  return     filtered.length > 0
+      ? filtered
+          .map(({ ach, claimed, unlocked }) => {
+            const actionHtml = claimed
+              ? `<span class="bill-badge ok">Diklaim</span>`
+              : unlocked
+                ? `<button type="button" class="cal-remind-btn" style="background:#f59e0b;" data-claim-ach="${ach.id}">Klaim +${formatRp(ach.rewardMoney)}</button>`
+                : `<span class="bill-badge" style="background:#e2e8f0;color:#475569;">Terkunci</span>`;
+            return `
+        <div class="bill-card" style="${unlocked && !claimed ? 'border-color:#f59e0b;background:#fffbeb;' : ''}">
+          <div class="cal-detail-top">
+            <strong>${ach.title}</strong>
+            ${actionHtml}
+          </div>
+          <div class="cal-detail-desc">${ach.desc} · Hadiah +${formatRp(ach.rewardMoney)} &amp; +${ach.rewardRating.toFixed(2)}★</div>
+        </div>
+      `;
+          })
+          .join('')
+      : `<div class="bill-card" style="text-align:center;color:#64748b;">Semua pencapaian di kategori ini sudah tuntas!</div>`;;
+}
+
+function renderArcBadges(st: GameState, sp: ReturnType<typeof ensureStoryProgress>): string {
+  const arcIds = ['dimas', 'sari', 'ucok', 'rina_tono', 'mbah_darmi'] as const;
+  return arcIds
+    .map((id) => {
+      const def = CHARACTER_ARCS[id];
+      const done = sp.completedCharacterArcs?.includes(id);
+      const failed = sp.failedCharacterArcs?.includes(id);
+      const activeRoom = st.rooms.find((r) => r.tenant?.storyArcId === id);
+      const step = activeRoom?.tenant?.storyArcStep ?? 0;
+      const status = done
+        ? 'Selesai ✓'
+        : failed
+        ? 'Gagal ✕'
+        : activeRoom
+        ? `Kamar ${activeRoom.id} · ${step}/3`
+        : 'Belum datang';
+      return `<div style="display:flex;justify-content:space-between;font-size:11.5px;padding:3px 0;border-bottom:1px dashed #e2e8f0;"><span><b>${def.name}</b> (${def.roleLabel})</span><span style="color:${done ? '#15803d' : failed ? '#dc2626' : '#475569'};font-weight:700;">${status}</span></div>`;
+    })
+    .join('');;
+}
+
+function renderBuyMelatiBtn(st: GameState, rival: ReturnType<typeof getRivalStats>): string {
+  return     rival.kosMelatiActive && !rival.bought
+      ? `<button type="button" id="phone-buy-melati" class="phone-shop-btn buy" style="margin-top:8px;width:100%;">Beli Lahan Kos Melati (${st.testMode ? 'GRATIS · Mode Tes' : formatRp(ECONOMY_CONFIG.kosMelati.buyoutPrice)})</button>`
+      : rival.bought
+      ? `<div style="margin-top:6px;font-size:11.5px;font-weight:700;color:#15803d;">✓ Lahan Kos Melati resmi milikmu!</div>`
+      : '';;
+}
+

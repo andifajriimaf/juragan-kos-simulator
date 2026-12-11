@@ -9,6 +9,15 @@ import type { TenantChoiceCtx } from './context.ts';
 /** Titipan Ojol, arc cerita pribadi, servis furnitur rusak, drama kos, dan keluhan/kendala darurat. */
 export function addServiceChoices(ctx: TenantChoiceCtx): void {
   const { host, st, room, t, roomIndex, choices } = ctx;
+  addOjolHandoffChoice(ctx);
+  addStoryArcChoice(ctx);
+  addFurnitureRepairChoice(ctx);
+  addDramaChoice(ctx);
+  addComplaintChoices(ctx);
+}
+
+function addOjolHandoffChoice(ctx: TenantChoiceCtx): void {
+  const { host, st, room, t, roomIndex, choices } = ctx;
   // 0) Direct handoff if Juragan is currently carrying this tenant's COD / Ojol package!
   if (
     st.ojolOrder?.active &&
@@ -41,7 +50,10 @@ export function addServiceChoices(ctx: TenantChoiceCtx): void {
       },
     });
   }
+}
 
+function addStoryArcChoice(ctx: TenantChoiceCtx): void {
+  const { host, st, room, t, roomIndex, choices } = ctx;
   // 1) Character 3-Step Personal Story Arc!
   if (t.storyArcId && !t.storyArcDone && !t.storyArcFailed) {
     const arcDef = CHARACTER_ARCS[t.storyArcId];
@@ -58,7 +70,10 @@ export function addServiceChoices(ctx: TenantChoiceCtx): void {
       });
     }
   }
+}
 
+function addFurnitureRepairChoice(ctx: TenantChoiceCtx): void {
+  const { host, st, room, t, roomIndex, choices } = ctx;
   // 2) Damaged Furniture Maintenance (<30% condition -> Tukang Murah vs Resmi)
   const damagedEntry = room.furnitureCondition
     ? (Object.entries(room.furnitureCondition) as [FurnitureType, number][]).find(
@@ -78,7 +93,10 @@ export function addServiceChoices(ctx: TenantChoiceCtx): void {
       },
     });
   }
+}
 
+function addDramaChoice(ctx: TenantChoiceCtx): void {
+  const { host, st, room, t, roomIndex, choices } = ctx;
   const dramaRoomIdx = st.rooms.indexOf(room);
   const activeDramaHere =
     st.activeDrama && !st.activeDrama.resolved && st.activeDrama.roomIndex === dramaRoomIdx
@@ -96,7 +114,10 @@ export function addServiceChoices(ctx: TenantChoiceCtx): void {
       },
     });
   }
+}
 
+function addComplaintChoices(ctx: TenantChoiceCtx): void {
+  const { host, st, room, t, roomIndex, choices } = ctx;
   if (t.complaint && !t.complaint.resolved) {
     const c = t.complaint;
     if (c.repairCost && c.repairCost > 0) {
@@ -180,3 +201,4 @@ export function addServiceChoices(ctx: TenantChoiceCtx): void {
     }
   }
 }
+

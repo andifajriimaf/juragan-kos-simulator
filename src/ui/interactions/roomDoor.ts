@@ -28,6 +28,7 @@ export interface RoomDoorHost {
   portraitImageForTenant(t: DoorTenant): string;
   playPlayerGesture(gesture: 'repair' | 'knock', duration?: number): void;
   playTenantGesture(roomIndex: number, gesture: 'wave', duration?: number): void;
+  getTenantWalkState?(roomIndex: number): 'moving_in' | 'walking_back' | 'in_room_brief' | null;
 }
 
 /** Pintu kamar mandi (WC) di dalam kamar: buka/tutup, minta izin ke penghuni. */
@@ -55,130 +56,43 @@ export function performRoomDoorInteraction(host: RoomDoorHost, roomIndex: number
   const carryingKresekForThisRoom = Boolean(
     st.buDewiOrder && st.buDewiOrder.pickedUp && !st.buDewiOrder.placedAtDoor && st.buDewiOrder.roomIndex === roomIndex
   );
-  if (carryingKresekForThisRoom && isOutsideRoom && st.buDewiOrder) {
-    const bdOrder = st.buDewiOrder;
-    const act = room.tenant?.activity || 'in_room';
-    if (!room.doorOpen) {
-      sfx.playClick();
-      host.openModal(
-        `🛍️ Antar ${bdOrder.itemLabel} — Kamar ${room.id}`,
-        `
-                <div class="dialog-bubble">
-                  <strong>${bdOrder.tenantName} (Kamar ${room.id})</strong>
-                  <p style="margin:6px 0 0;font-size:13.5px;">
-                    ${
-                      act === 'sleeping'
-                        ? `${bdOrder.tenantName} sedang tidur & pintu terkunci. Taruh kresek makanannya di depan pintu — nanti pas bangun langsung dia ambil sendiri & kirim WA makasih.`
-                        : act !== 'in_room'
-                        ? `${bdOrder.tenantName} sedang tidak di kamar & pintu terkunci. Taruh kresek makanannya di depan pintu — nanti langsung dia ambil sendiri & kirim WA makasih!`
-                        : `Pintu Kamar ${room.id} tertutup. Taruh kresek di depan pintu (nanti dia langsung ambil sendiri) atau ketuk pintu dulu?`
-                    }
-                  </p>
-                </div>
-                <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-                  <button class="btn-success" id="btn-drop-kresek-door">🛍️ Taruh Kresek di Depan Pintu Kamar ${room.id}</button>
-                  ${
-                    act === 'in_room'
-                      ? `<button class="btn-secondary" id="btn-open-door-kresek">🚪 Ketuk &amp; Buka Pintu Kamar</button>`
-                      : ''
-                  }
-                </div>
-              `
-      );
-      document.getElementById('btn-drop-kresek-door')?.addEventListener('click', () => {
-        bdOrder.placedAtDoor = true;
-        bdOrder.notifiedViaWa = true;
-        sfx.playPlace();
-        host.playPlayerGesture('repair', 0.8);
-        host.closeModal();
-        const isAwakeHere = room.tenant && room.tenant.activity !== 'sleeping' && room.tenant.activity !== 'out';
-        host.toast(
-          isAwakeHere
-            ? `Kresek ${bdOrder.itemLabel} ditaruh rapi di depan pintu Kamar ${room.id}! ${bdOrder.tenantName} langsung ambil sendiri & kirim WA makasih.`
-            : `Kresek ${bdOrder.itemLabel} ditaruh rapi di depan pintu Kamar ${room.id}! Begitu ${bdOrder.tenantName} bangun/pulang, langsung dia ambil sendiri & kirim WA makasih.`
-        );
-        host.syncAndSave();
-        if (isAwakeHere) host.refreshTenantActivities();
-      });
-      document.getElementById('btn-open-door-kresek')?.addEventListener('click', () => {
-        room.doorOpen = true;
-        sfx.playDoor(true);
-        host.closeModal();
-        host.syncAndSave();
-      });
-      return;
-    }
-  }
 
+  if (carryingKresekForThisRoom && isOutsideRoom && st.buDewiOrder && !room.doorOpen) {
+    handleKresekDoorDelivery(host, st, room);
+    return;
+  }
   const carryingForThisRoom = Boolean(
     st.ojolOrder?.active && st.ojolOrder.pickedUp && !st.ojolOrder.placedAtDoor && st.ojolOrder.roomIndex === roomIndex
   );
-  if (carryingForThisRoom && isOutsideRoom) {
-    const order = st.ojolOrder;
-    const act = room.tenant?.activity || 'in_room';
-    const isLockedOrAway = !room.doorOpen && (act === 'sleeping' || act === 'out' || !room.tenant);
-    if (isLockedOrAway || !room.doorOpen) {
-      sfx.playClick();
-      host.openModal(
-        `📦 Antar ${order.itemLabel} — Kamar ${room.id}`,
-        `
-                <div class="dialog-bubble">
-                  <strong>${order.tenantName} (Kamar ${room.id})</strong>
-                  <p style="margin:6px 0 0;font-size:13.5px;">
-                    ${
-                      act === 'sleeping'
-                        ? `${order.tenantName} sedang tidur & pintu terkunci. Taruh paketnya di depan pintu — nanti pas bangun langsung dia ambil sendiri & kirim WA makasih.`
-                        : act !== 'in_room'
-                        ? `${order.tenantName} sedang tidak di kamar & pintu terkunci. Taruh paketnya di depan pintu — nanti langsung dia ambil sendiri & kirim WA makasih!`
-                        : `Pintu Kamar ${room.id} tertutup. Taruh paket di depan pintu (nanti dia langsung ambil sendiri) atau ketuk pintu dulu?`
-                    }
-                  </p>
-                </div>
-                <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-                  <button class="btn-success" id="btn-drop-pkg-door">📦 Taruh di Depan Pintu Kamar ${room.id}</button>
-                  ${
-                    act === 'in_room'
-                      ? `<button class="btn-secondary" id="btn-open-door-pkg">🚪 Ketuk &amp; Buka Pintu Kamar</button>`
-                      : ''
-                  }
-                </div>
-              `
-      );
-      document.getElementById('btn-drop-pkg-door')?.addEventListener('click', () => {
-        order.placedAtDoor = true;
-        order.notifiedViaWa = true;
-        sfx.playPlace();
-        host.playPlayerGesture('repair', 0.8);
-        host.closeModal();
-        const isAwakeHere = room.tenant && room.tenant.activity !== 'sleeping' && room.tenant.activity !== 'out';
-        host.toast(
-          isAwakeHere
-            ? `Paket ditaruh rapi di depan pintu Kamar ${room.id}! ${order.tenantName} langsung ambil sendiri & kirim WA makasih.`
-            : `Paket ditaruh rapi di depan pintu Kamar ${room.id}! Begitu ${order.tenantName} bangun/pulang, langsung dia ambil sendiri & kirim WA makasih.`
-        );
-        host.syncAndSave();
-        if (isAwakeHere) host.refreshTenantActivities();
-      });
-      document.getElementById('btn-open-door-pkg')?.addEventListener('click', () => {
-        host.closeModal();
-        room.doorOpen = true;
-        sfx.playDoor(true);
-        host.syncAndSave();
-      });
-      return;
-    }
-  }
+
+  if (carryingForThisRoom && isOutsideRoom && handleOjolDoorDelivery(host, st, room)) return;
   if (!room.doorOpen && room.tenant && isOutsideRoom) {
     const t = room.tenant;
-    const act = t.activity || 'in_room';
+    const rawAct = t.activity || 'in_room';
+    const walkState = host.getTenantWalkState?.(roomIndex) ?? null;
+    const act =
+      walkState === 'in_room_brief' ||
+      (rawAct === 'shopping_kios' && !(st.upgrades.lahan_baru && st.sideBusiness === 'warung'))
+        ? 'in_room'
+        : rawAct;
     const hasLampRepairRequest = Boolean(
       room.lampBroken || (t.complaint && !t.complaint.resolved && t.complaint.kind === 'mati_lampu')
     );
-    if (hasLampRepairRequest && act !== 'in_room') {
+    if (hasLampRepairRequest && (act !== 'in_room' || walkState === 'moving_in' || walkState === 'walking_back')) {
       room.doorOpen = true;
       sfx.playDoor(true);
       host.toast(`🔑 Masuk pakai kunci cadangan — ${t.name} minta benerin lampu Kamar ${room.id}.`);
       host.syncAndSave();
+      return;
+    }
+    if (walkState === 'moving_in') {
+      sfx.playClick();
+      host.toast(`🚶 ${t.name} sedang jalan menuju Kamar ${room.id}. Tunggu sebentar ya sampai dia masuk kamar!`);
+      return;
+    }
+    if (walkState === 'walking_back') {
+      sfx.playClick();
+      host.toast(`🚶 ${t.name} sedang jalan balik ke Kamar ${room.id}. Tunggu sebentar ya!`);
       return;
     }
     sfx.playKnock();
@@ -239,3 +153,117 @@ export function performRoomDoorInteraction(host: RoomDoorHost, roomIndex: number
   sfx.playDoor(room.doorOpen);
   host.syncAndSave();
 }
+
+function handleOjolDoorDelivery(host: RoomDoorHost, st: GameState, room: GameState['rooms'][number]): boolean {
+    const order = st.ojolOrder;
+    const act = room.tenant?.activity || 'in_room';
+    const isLockedOrAway = !room.doorOpen && (act === 'sleeping' || act === 'out' || !room.tenant);
+    if (isLockedOrAway || !room.doorOpen) {
+      sfx.playClick();
+      host.openModal(
+        `📦 Antar ${order.itemLabel} — Kamar ${room.id}`,
+        `
+                <div class="dialog-bubble">
+                  <strong>${order.tenantName} (Kamar ${room.id})</strong>
+                  <p style="margin:6px 0 0;font-size:13.5px;">
+                    ${
+                      act === 'sleeping'
+                        ? `${order.tenantName} sedang tidur & pintu terkunci. Taruh paketnya di depan pintu — nanti pas bangun langsung dia ambil sendiri & kirim WA makasih.`
+                        : act !== 'in_room'
+                        ? `${order.tenantName} sedang tidak di kamar & pintu terkunci. Taruh paketnya di depan pintu — nanti langsung dia ambil sendiri & kirim WA makasih!`
+                        : `Pintu Kamar ${room.id} tertutup. Taruh paket di depan pintu (nanti dia langsung ambil sendiri) atau ketuk pintu dulu?`
+                    }
+                  </p>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+                  <button class="btn-success" id="btn-drop-pkg-door">📦 Taruh di Depan Pintu Kamar ${room.id}</button>
+                  ${
+                    act === 'in_room'
+                      ? `<button class="btn-secondary" id="btn-open-door-pkg">🚪 Ketuk &amp; Buka Pintu Kamar</button>`
+                      : ''
+                  }
+                </div>
+              `
+      );
+      document.getElementById('btn-drop-pkg-door')?.addEventListener('click', () => {
+        order.placedAtDoor = true;
+        order.notifiedViaWa = true;
+        sfx.playPlace();
+        host.playPlayerGesture('repair', 0.8);
+        host.closeModal();
+        const isAwakeHere = room.tenant && room.tenant.activity !== 'sleeping' && room.tenant.activity !== 'out';
+        host.toast(
+          isAwakeHere
+            ? `Paket ditaruh rapi di depan pintu Kamar ${room.id}! ${order.tenantName} langsung ambil sendiri & kirim WA makasih.`
+            : `Paket ditaruh rapi di depan pintu Kamar ${room.id}! Begitu ${order.tenantName} bangun/pulang, langsung dia ambil sendiri & kirim WA makasih.`
+        );
+        host.syncAndSave();
+        if (isAwakeHere) host.refreshTenantActivities();
+      });
+      document.getElementById('btn-open-door-pkg')?.addEventListener('click', () => {
+        host.closeModal();
+        room.doorOpen = true;
+        sfx.playDoor(true);
+        host.syncAndSave();
+      });
+      return true;
+    }
+  return false;
+}
+
+function handleKresekDoorDelivery(host: RoomDoorHost, st: GameState, room: GameState['rooms'][number]): void {
+    const bdOrder = st.buDewiOrder;
+    if (!bdOrder) return;
+    const act = room.tenant?.activity || 'in_room';
+    if (!room.doorOpen) {
+      sfx.playClick();
+      host.openModal(
+        `🛍️ Antar ${bdOrder.itemLabel} — Kamar ${room.id}`,
+        `
+                <div class="dialog-bubble">
+                  <strong>${bdOrder.tenantName} (Kamar ${room.id})</strong>
+                  <p style="margin:6px 0 0;font-size:13.5px;">
+                    ${
+                      act === 'sleeping'
+                        ? `${bdOrder.tenantName} sedang tidur & pintu terkunci. Taruh kresek makanannya di depan pintu — nanti pas bangun langsung dia ambil sendiri & kirim WA makasih.`
+                        : act !== 'in_room'
+                        ? `${bdOrder.tenantName} sedang tidak di kamar & pintu terkunci. Taruh kresek makanannya di depan pintu — nanti langsung dia ambil sendiri & kirim WA makasih!`
+                        : `Pintu Kamar ${room.id} tertutup. Taruh kresek di depan pintu (nanti dia langsung ambil sendiri) atau ketuk pintu dulu?`
+                    }
+                  </p>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+                  <button class="btn-success" id="btn-drop-kresek-door">🛍️ Taruh Kresek di Depan Pintu Kamar ${room.id}</button>
+                  ${
+                    act === 'in_room'
+                      ? `<button class="btn-secondary" id="btn-open-door-kresek">🚪 Ketuk &amp; Buka Pintu Kamar</button>`
+                      : ''
+                  }
+                </div>
+              `
+      );
+      document.getElementById('btn-drop-kresek-door')?.addEventListener('click', () => {
+        bdOrder.placedAtDoor = true;
+        bdOrder.notifiedViaWa = true;
+        sfx.playPlace();
+        host.playPlayerGesture('repair', 0.8);
+        host.closeModal();
+        const isAwakeHere = room.tenant && room.tenant.activity !== 'sleeping' && room.tenant.activity !== 'out';
+        host.toast(
+          isAwakeHere
+            ? `Kresek ${bdOrder.itemLabel} ditaruh rapi di depan pintu Kamar ${room.id}! ${bdOrder.tenantName} langsung ambil sendiri & kirim WA makasih.`
+            : `Kresek ${bdOrder.itemLabel} ditaruh rapi di depan pintu Kamar ${room.id}! Begitu ${bdOrder.tenantName} bangun/pulang, langsung dia ambil sendiri & kirim WA makasih.`
+        );
+        host.syncAndSave();
+        if (isAwakeHere) host.refreshTenantActivities();
+      });
+      document.getElementById('btn-open-door-kresek')?.addEventListener('click', () => {
+        room.doorOpen = true;
+        sfx.playDoor(true);
+        host.closeModal();
+        host.syncAndSave();
+      });
+      return;
+    }
+}
+

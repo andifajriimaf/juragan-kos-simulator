@@ -1,0 +1,165 @@
+import * as THREE from 'three';
+import type { GameState } from '../types';
+import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
+
+export type ProspectivePhase = 'arriving_sidewalk' | 'arriving_gate' | 'waiting';
+
+export interface MovingInTenantState {
+  rig: AnimatedFbxCharacter;
+  roomIndex: number;
+  waypoints: { x: number; y: number; z: number }[];
+  wpIdx: number;
+  elapsedSec: number;
+}
+
+export interface DepartingProspectiveState {
+  rig: AnimatedFbxCharacter;
+  stage: number;
+  exitX: number;
+}
+
+export interface ProspectiveRoomSlot {
+  door: { targetAngle: number };
+  tenantRig: AnimatedFbxCharacter | null;
+}
+
+export interface ProspectiveFlowHost {
+  readonly scene: THREE.Scene;
+  readonly rooms: ReadonlyArray<ProspectiveRoomSlot>;
+  readonly prospectiveRig: AnimatedFbxCharacter | null;
+  readonly nightGuestRig: AnimatedFbxCharacter | null;
+  prospectivePhase: ProspectivePhase;
+  movingInTenant: MovingInTenantState | null;
+  departingProspective: DepartingProspectiveState | null;
+  steerAroundActors(
+    selfObj: THREE.Object3D,
+    pos: THREE.Vector3,
+    dx: number,
+    dz: number,
+    state: GameState,
+    allowBenchOverlap: boolean
+  ): { dirX: number; dirZ: number };
+  resolveNpcColliderPushout(pos: THREE.Vector3, state: GameState, isFloor2: boolean): void;
+}
+
+/** Mengupdate alur animasi calon penghuni datang, penghuni baru masuk kamar, calon penghuni ditolak pulang, & tamu malam. */
+export function updateProspectiveFlowSystem(
+  host: ProspectiveFlowHost,
+  dt: number,
+  state: GameState
+): void {
+  // 1. Arriving prospective tenant: outer sidewalk -> gate -> waiting spot
+  if (host.prospectiveRig) {
+    const pr = host.prospectiveRig;
+    if (host.prospectivePhase !== 'waiting') {
+      const pos = pr.group.position;
+      const tx = host.prospectivePhase === 'arriving_sidewalk' ? 0.35 : 1.45;
+      const tz = host.prospectivePhase === 'arriving_sidewalk' ? 6.92 : 3.85;
+      const dx = tx - pos.x;
+      const dz = tz - pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.28) {
+        if (host.prospectivePhase === 'arriving_sidewalk') {
+          host.prospectivePhase = 'arriving_gate';
+        } else {
+          host.prospectivePhase = 'waiting';
+          pos.set(1.45, 0.02, 3.85);
+          pr.group.rotation.y = Math.PI * 0.88;
+          pr.setWalking(false);
+          pr.playGesture?.('wave', 1.2);
+        }
+      } else {
+        const step = Math.min(dist, dt * 2.15);
+        const { dirX, dirZ } = host.steerAroundActors(pr.group, pos, dx, dz, state, false);
+        pos.x += dirX * step;
+        pos.z += dirZ * step;
+        pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
+        host.resolveNpcColliderPushout(pos, state, false);
+        pr.group.rotation.y = Math.atan2(dirX, dirZ);
+        pr.setWalking(true);
+      }
+    }
+    pr.update(dt);
+  }
+
+  // 2. Newly accepted tenant walking into their new room
+  if (host.movingInTenant) {
+    const mt = host.movingInTenant;
+    mt.elapsedSec += dt;
+    const wp = mt.waypoints[mt.wpIdx];
+    const pos = mt.rig.group.position;
+    const dx = wp.x - pos.x;
+    const dy = wp.y - pos.y;
+    const dz = wp.z - pos.z;
+    const dist = Math.hypot(dx, dy, dz);
+    const targetRv = host.rooms[mt.roomIndex];
+    const targetRoomState = state.rooms[mt.roomIndex];
+    if (targetRv && mt.wpIdx >= mt.waypoints.length - 1) {
+      targetRv.door.targetAngle = Math.PI * 0.55;
+    }
+    if (mt.elapsedSec > 26) {
+      host.scene.remove(mt.rig.group);
+      if (targetRv) {
+        targetRv.door.targetAngle = targetRoomState?.doorOpen ? Math.PI * 0.55 : 0;
+        if (targetRv.tenantRig) targetRv.tenantRig.group.visible = true;
+      }
+      host.movingInTenant = null;
+    } else if (dist < 0.28) {
+      mt.wpIdx += 1;
+      if (mt.wpIdx >= mt.waypoints.length) {
+        host.scene.remove(mt.rig.group);
+        if (targetRv) {
+          targetRv.door.targetAngle = targetRoomState?.doorOpen ? Math.PI * 0.55 : 0;
+          if (targetRv.tenantRig) targetRv.tenantRig.group.visible = true;
+        }
+        host.movingInTenant = null;
+      }
+    } else {
+      const step = Math.min(dist, dt * 2.25);
+      const horiz = Math.hypot(dx, dz);
+      if (horiz > 0.05) {
+        const { dirX, dirZ } = host.steerAroundActors(mt.rig.group, pos, dx, dz, state, false);
+        const horizStep = (horiz / dist) * step;
+        pos.x += dirX * horizStep;
+        pos.z += dirZ * horizStep;
+        host.resolveNpcColliderPushout(pos, state, false);
+        pos.y += (dy / dist) * step;
+        mt.rig.group.rotation.y = Math.atan2(dirX, dirZ);
+      } else {
+        pos.y += (dy / dist) * step;
+      }
+      mt.rig.setWalking(true);
+      mt.rig.update(dt);
+    }
+  }
+
+  // 3. Rejected prospective tenant walking back out through the gate and down the sidewalk
+  if (host.departingProspective) {
+    const dp = host.departingProspective;
+    const pos = dp.rig.group.position;
+    const tx = dp.stage === 0 ? 0.35 : dp.exitX;
+    const tz = 6.92;
+    const dx = tx - pos.x;
+    const dz = tz - pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.35) {
+      if (dp.stage === 0) {
+        dp.stage = 1;
+      } else {
+        host.scene.remove(dp.rig.group);
+        host.departingProspective = null;
+      }
+    } else {
+      const step = Math.min(dist, dt * 2.1);
+      const { dirX, dirZ } = host.steerAroundActors(dp.rig.group, pos, dx, dz, state, false);
+      pos.x += dirX * step;
+      pos.z += dirZ * step;
+      pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
+      dp.rig.group.rotation.y = Math.atan2(dirX, dirZ);
+      dp.rig.setWalking(true);
+      dp.rig.update(dt);
+    }
+  }
+
+  host.nightGuestRig?.update(dt);
+}

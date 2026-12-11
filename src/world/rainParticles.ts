@@ -56,4 +56,17 @@ export class RainParticles {
     }
     posAttr.needsUpdate = true;
   }
+
+  /** Removes the rain lines from their parent and frees their geometry/material. */
+  dispose(): void {
+    this.group.parent?.remove(this.group);
+    this.geo?.dispose();
+    this.geo = null;
+    this.velocities = null;
+    this.group.traverse((o) => {
+      const mat = (o as THREE.LineSegments).material as THREE.Material | THREE.Material[] | undefined;
+      if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+      else mat?.dispose();
+    });
+  }
 }
