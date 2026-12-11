@@ -272,6 +272,8 @@ export class KosWorld {
   private ojolReqId = 0;
   private occludingMeshes = new Set<THREE.Mesh>();
   private occlusionCandidates: THREE.Mesh[] = [];
+  private occlusionCandidatePos = new Float32Array(0);
+  private tenantPlacementKeys: Array<string | null> = [];
   private occlusionCacheDirty = true;
   private lastOcclusionLayoutKey = '';
   private lastOccCamPos = new THREE.Vector3(999, 999, 999);
@@ -2463,6 +2465,16 @@ export class KosWorld {
           rv.tenantBadge = null;
         }
 
+        // Rebuilding waypoints is the allocation-heavy part of placement; when the tenant's
+        // activity/room context is unchanged and a roam state already exists, only the badge
+        // needs refreshing (movement itself is driven per-frame by updateRoamWalking).
+        const placementKey = `${act}|${rState.invitedIn ? 1 : 0}|${rState.doorOpen ? 1 : 0}|${rState.floor}|${rState.block}`;
+        if (rv.tenantRoam && this.tenantPlacementKeys[idx] === placementKey) {
+          this.syncTenantBadge(state, rState, rv, act, hasBrokenItem, hasRepairComplaint);
+          return;
+        }
+        this.tenantPlacementKeys[idx] = placementKey;
+
         // Dynamic tenant activity placement (in_room, sleeping, out, garden_bench, shopping_kios, chatting_yard, strolling_yard, waiting_ojol)
         let walkingBackToRoom = false;
         if (act !== 'chatting_yard' && act !== 'garden_bench' && act !== 'strolling_yard' && act !== 'shopping_kios') {
@@ -4271,6 +4283,8 @@ export class KosWorld {
         lastOccPlayerPos: this.lastOccPlayerPos,
         occludingMeshes: this.occludingMeshes,
         occlusionCandidates: this.occlusionCandidates,
+        get occlusionCandidatePos() { return self.occlusionCandidatePos; },
+        set occlusionCandidatePos(v) { self.occlusionCandidatePos = v; },
         get occFrameCount() { return self.occFrameCount; },
         set occFrameCount(v) { self.occFrameCount = v; },
         get occlusionCacheDirty() { return self.occlusionCacheDirty; },

@@ -19,6 +19,8 @@ export interface CameraOcclusionHost {
   readonly lastOccPlayerPos: THREE.Vector3;
   readonly occludingMeshes: Set<THREE.Mesh>;
   readonly occlusionCandidates: THREE.Mesh[];
+  /** Cached candidate world positions (xyz per candidate), filled whenever the candidate cache rebuilds. */
+  occlusionCandidatePos: Float32Array;
   occFrameCount: number;
   occlusionCacheDirty: boolean;
 }
@@ -38,6 +40,11 @@ export function stepCameraOcclusionFade(
     return;
   }
   if (!host.isMobileGpu && host.occFrameCount % 2 !== 0 && camMovedSq < 0.06 && playerMovedSq < 0.06) {
+    return;
+  }
+  // While the camera is sweeping (rotating), the movement gates above do not throttle on mobile:
+  // cap occlusion passes to every 2nd frame there so raycasts cannot starve the render loop.
+  if (host.isMobileGpu && host.occFrameCount % 2 === 0) {
     return;
   }
   host.lastOccCamPos.copy(cameraPos);
@@ -93,6 +100,15 @@ export function stepCameraOcclusionFade(
     for (const rootChild of host.scene.children) {
       collectMeshes(rootChild);
     }
+    // Snapshot candidate world positions once per rebuild so per-pass checks never
+    // call getWorldPosition (which walks and updates ancestor matrices) hundreds of times.
+    host.occlusionCandidatePos = new Float32Array(host.occlusionCandidates.length * 3);
+    host.occlusionCandidates.forEach((m, ci) => {
+      m.getWorldPosition(host.occWorldPos);
+      host.occlusionCandidatePos[ci * 3] = host.occWorldPos.x;
+      host.occlusionCandidatePos[ci * 3 + 1] = host.occWorldPos.y;
+      host.occlusionCandidatePos[ci * 3 + 2] = host.occWorldPos.z;
+    });
   }
   const candidates = host.occlusionCandidates;
 
@@ -102,11 +118,13 @@ export function stepCameraOcclusionFade(
     const inBathroom = playerPos.z < -7.5;
     for (let i = 0; i < candidates.length; i++) {
       const m = candidates[i];
-      m.getWorldPosition(host.occWorldPos);
-      if (host.occWorldPos.y < pFloorY - 0.3 || host.occWorldPos.y > pFloorY + 3.25) continue;
-      if (Math.abs(host.occWorldPos.x - playerPos.x) > 3.6) continue;
-      const isFrontWall = host.occWorldPos.z >= -3.85 && host.occWorldPos.z <= -3.05;
-      const isBathWall = inBathroom && host.occWorldPos.z >= -8.65 && host.occWorldPos.z <= -7.15;
+      const wx = host.occlusionCandidatePos[i * 3];
+      const wy = host.occlusionCandidatePos[i * 3 + 1];
+      const wz = host.occlusionCandidatePos[i * 3 + 2];
+      if (wy < pFloorY - 0.3 || wy > pFloorY + 3.25) continue;
+      if (Math.abs(wx - playerPos.x) > 3.6) continue;
+      const isFrontWall = wz >= -3.85 && wz <= -3.05;
+      const isBathWall = inBathroom && wz >= -8.65 && wz <= -7.15;
       if (isFrontWall || isBathWall) {
         m.visible = false;
         host.occludingMeshes.add(m);
