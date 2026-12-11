@@ -2565,141 +2565,15 @@ export class KosWorld {
           const chillingOnBed = act === 'in_room' && !rState.invitedIn;
           rv.tenantRig.setSitting(act === 'garden_bench' || chillingOnBed);
           rv.tenantRig.setWalking(act === 'strolling_yard');
-          // Mini glowing smartphone shown while tenant chills on bed scrolling HP!
-          let phoneProp = rv.tenantRig.group.getObjectByName('tenant_phone_prop');
-          if (chillingOnBed && !phoneProp) {
-            const pg = new THREE.Group();
-            pg.name = 'tenant_phone_prop';
-            this.addBox(0.085, 0.145, 0.014, 0, 0, 0, this.mat(0x0f172a, 0.35), pg);
-            this.addBox(
-              0.072,
-              0.125,
-              0.006,
-              0,
-              0,
-              -0.008,
-              new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.9 }),
-              pg
-            );
-            pg.position.set(0.04, 0.96, 0.34);
-            pg.rotation.x = -0.55;
-            rv.tenantRig.group.add(pg);
-            phoneProp = pg;
-          }
-          if (phoneProp) phoneProp.visible = chillingOnBed;
-
+          this.syncTenantPhoneProp(rv, chillingOnBed);
           if (act === 'sleeping') {
-            // Lie cleanly ON TOP of the bed aligned to Blok A (z=-7.1) & Blok B VIP (z=-8.3)!
-            const parentObj =
-              rState.floor === 2
-                ? rState.block === 'B'
-                  ? this.blockBSecondFloorGroup
-                  : this.secondFloorGroup
-                : rState.block === 'B'
-                  ? this.blockBGroup
-                  : this.scene;
-            if (rv.tenantRig.group.parent !== parentObj) parentObj.add(rv.tenantRig.group);
-            const bedZ = rState.block === 'B' ? -8.3 : -7.1;
-            rv.tenantRig.group.position.set(rv.centerX - 1.07, rv.baseY + 0.68, bedZ + 0.85);
-            rv.tenantRig.group.rotation.set(-Math.PI / 2, 0, 0);
+            this.placeSleepingTenant(rState, rv);
           } else if (act === 'garden_bench') {
-            // Dynamic garden bench hangout — ALWAYS walks out from their own room first (never teleports straight into the yard!)
-            if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
-            if (!rv.tenantRoam) {
-              const benchSpots = getYardBenchSeats(Boolean(state.upgrades.kolam_mewah));
-              const occupiedSeats = this.collectOccupiedBenchSeats(idx, true);
-              const freeSeat = findFreeBenchSeat(benchSpots, occupiedSeats);
-              const sitOnBench = Boolean(freeSeat);
-              const seat: [number, number, number] = freeSeat ?? [3.15, 1.85, Math.PI / 2];
-              rv.tenantRig.setSitting(false);
-              rv.tenantRig.setWalking(true);
-              rv.tenantRig.group.position.set(rv.centerX, rv.baseY + 0.14, -5.1);
-              rv.tenantRig.group.rotation.set(0, 0, 0);
-              rv.door.targetAngle = Math.PI * 0.56;
-              rv.tenantRoam = {
-                mode: 'returning_yard',
-                waypoints: this.buildExitRoomWaypoints(rv, seat),
-                wpIdx: 0,
-                timer: 8.5 + ((idx * 2.9) % 6.5),
-                faceYaw: seat[2],
-                doorAutoClose: true,
-                benchSeat: sitOnBench ? seat : undefined,
-                sitAtHangout: sitOnBench,
-              };
-            }
+            this.placeGardenBenchTenant(state, rState, idx, rv);
           } else if (act === 'shopping_kios' && state.upgrades.lahan_baru && state.sideBusiness === 'warung') {
-            // Spaced queue in front of the sideways Blok B Warung — walks out from room first!
-            if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
-            if (!rv.tenantRoam) {
-              const shopSpots: [number, number, number][] = [
-                [17.55, 1.65, Math.PI / 2],
-                [17.55, 2.75, Math.PI / 2],
-                [17.55, 3.85, Math.PI / 2],
-                [16.35, 2.15, Math.PI / 2],
-                [16.35, 3.35, Math.PI / 2],
-                [15.25, 2.75, Math.PI / 2],
-              ];
-              const spot = shopSpots[idx % shopSpots.length];
-              rv.tenantRig.setSitting(false);
-              rv.tenantRig.setWalking(true);
-              rv.tenantRig.group.position.set(rv.centerX, rv.baseY + 0.14, -5.1);
-              rv.tenantRig.group.rotation.set(0, 0, 0);
-              rv.door.targetAngle = Math.PI * 0.56;
-              rv.tenantRoam = {
-                mode: 'returning_yard',
-                waypoints: this.buildExitRoomWaypoints(rv, spot),
-                wpIdx: 0,
-                timer: 8.0,
-                faceYaw: spot[2],
-                doorAutoClose: true,
-              };
-            }
+            this.placeShoppingKiosTenant(state, rState, idx, rv);
           } else if (act === 'chatting_yard' || act === 'strolling_yard') {
-            // Dynamic living yard hangout — ALWAYS walks out of their room first (opening door & descending stairs if Floor 2!)
-            if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
-            if (!rv.tenantRoam) {
-              // Spread tenants widely across Blok A & Blok B yards/verandas (never clumping in one spot or inside the central pond!)
-              const chatSpots: [number, number, number][] = state.upgrades.lahan_baru
-                ? [
-                    [-2.35, 3.85, Math.PI * 0.28],
-                    [11.8, 4.5, Math.PI * 0.72],
-                    [-3.1, -0.25, 0.12],
-                    [15.2, 4.2, -Math.PI * 0.75],
-                    [-0.8, 4.6, Math.PI * 0.85],
-                    [12.6, -0.25, 0.18],
-                    [2.4, -0.25, -0.2],
-                    [16.8, -0.25, -0.22],
-                    [3.1, 4.5, -Math.PI * 0.65],
-                    [13.8, 1.9, Math.PI * 0.3],
-                    [1.5, 1.85, Math.PI * 0.4],
-                    [7.45, 5.15, Math.PI],
-                  ]
-                : [
-                    [-2.35, 3.85, Math.PI * 0.28],
-                    [3.1, 4.5, -Math.PI * 0.65],
-                    [-3.1, -0.25, 0.12],
-                    [2.4, -0.25, -0.2],
-                    [-0.8, 4.6, Math.PI * 0.85],
-                    [1.5, 1.85, Math.PI * 0.4],
-                    [-2.2, 2.9, -Math.PI * 0.3],
-                    [4.2, 1.8, -Math.PI * 0.55],
-                    [0.3, 3.6, Math.PI],
-                  ];
-              const spot = chatSpots[idx % chatSpots.length];
-              rv.tenantRig.setSitting(false);
-              rv.tenantRig.setWalking(true);
-              rv.tenantRig.group.position.set(rv.centerX, rv.baseY + 0.14, -5.1);
-              rv.tenantRig.group.rotation.set(0, 0, 0);
-              rv.door.targetAngle = Math.PI * 0.56;
-              rv.tenantRoam = {
-                mode: 'returning_yard',
-                waypoints: this.buildExitRoomWaypoints(rv, spot),
-                wpIdx: 0,
-                timer: 3.5 + ((idx * 3.1) % 7.5),
-                faceYaw: spot[2],
-                doorAutoClose: true,
-              };
-            }
+            this.placeYardTenant(state, rState, idx, rv, chillingOnBed);
           } else {
             const parentObj =
               rState.floor === 2
@@ -2721,7 +2595,6 @@ export class KosWorld {
               rv.tenantRig.group.rotation.set(0, 0, 0);
             }
           }
-
           this.syncTenantBadge(state, rState, rv, act, hasBrokenItem, hasRepairComplaint);
 
         }
@@ -2763,6 +2636,161 @@ export class KosWorld {
             rv.tenantRig?.group.add(badge);
             rv.tenantBadge = badge;
           }
+  }
+
+  private syncTenantPhoneProp(rv: RoomVisuals, chillingOnBed: boolean): void {
+    const rig = rv.tenantRig;
+    if (!rig) return;
+          // Mini glowing smartphone shown while tenant chills on bed scrolling HP!
+          let phoneProp = rig.group.getObjectByName('tenant_phone_prop');
+          if (chillingOnBed && !phoneProp) {
+            const pg = new THREE.Group();
+            pg.name = 'tenant_phone_prop';
+            this.addBox(0.085, 0.145, 0.014, 0, 0, 0, this.mat(0x0f172a, 0.35), pg);
+            this.addBox(
+              0.072,
+              0.125,
+              0.006,
+              0,
+              0,
+              -0.008,
+              new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.9 }),
+              pg
+            );
+            pg.position.set(0.04, 0.96, 0.34);
+            pg.rotation.x = -0.55;
+            rig.group.add(pg);
+            phoneProp = pg;
+          }
+          if (phoneProp) phoneProp.visible = chillingOnBed;
+  }
+
+  private placeSleepingTenant(rState: GameState['rooms'][number], rv: RoomVisuals): void {
+    const rig = rv.tenantRig;
+    if (!rig) return;
+            // Lie cleanly ON TOP of the bed aligned to Blok A (z=-7.1) & Blok B VIP (z=-8.3)!
+            const parentObj =
+              rState.floor === 2
+                ? rState.block === 'B'
+                  ? this.blockBSecondFloorGroup
+                  : this.secondFloorGroup
+                : rState.block === 'B'
+                  ? this.blockBGroup
+                  : this.scene;
+            if (rig.group.parent !== parentObj) parentObj.add(rig.group);
+            const bedZ = rState.block === 'B' ? -8.3 : -7.1;
+            rig.group.position.set(rv.centerX - 1.07, rv.baseY + 0.68, bedZ + 0.85);
+            rig.group.rotation.set(-Math.PI / 2, 0, 0);
+  }
+
+  private placeGardenBenchTenant(state: GameState, rState: GameState['rooms'][number], idx: number, rv: RoomVisuals): void {
+    const rig = rv.tenantRig;
+    if (!rig) return;
+            // Dynamic garden bench hangout — ALWAYS walks out from their own room first (never teleports straight into the yard!)
+            if (rig.group.parent !== this.scene) this.scene.add(rig.group);
+            if (!rv.tenantRoam) {
+              const benchSpots = getYardBenchSeats(Boolean(state.upgrades.kolam_mewah));
+              const occupiedSeats = this.collectOccupiedBenchSeats(idx, true);
+              const freeSeat = findFreeBenchSeat(benchSpots, occupiedSeats);
+              const sitOnBench = Boolean(freeSeat);
+              const seat: [number, number, number] = freeSeat ?? [3.15, 1.85, Math.PI / 2];
+              rig.setSitting(false);
+              rig.setWalking(true);
+              rig.group.position.set(rv.centerX, rv.baseY + 0.14, -5.1);
+              rig.group.rotation.set(0, 0, 0);
+              rv.door.targetAngle = Math.PI * 0.56;
+              rv.tenantRoam = {
+                mode: 'returning_yard',
+                waypoints: this.buildExitRoomWaypoints(rv, seat),
+                wpIdx: 0,
+                timer: 8.5 + ((idx * 2.9) % 6.5),
+                faceYaw: seat[2],
+                doorAutoClose: true,
+                benchSeat: sitOnBench ? seat : undefined,
+                sitAtHangout: sitOnBench,
+              };
+            }
+  }
+
+  private placeShoppingKiosTenant(state: GameState, rState: GameState['rooms'][number], idx: number, rv: RoomVisuals): void {
+    const rig = rv.tenantRig;
+    if (!rig) return;
+            // Spaced queue in front of the sideways Blok B Warung — walks out from room first!
+            if (rig.group.parent !== this.scene) this.scene.add(rig.group);
+            if (!rv.tenantRoam) {
+              const shopSpots: [number, number, number][] = [
+                [17.55, 1.65, Math.PI / 2],
+                [17.55, 2.75, Math.PI / 2],
+                [17.55, 3.85, Math.PI / 2],
+                [16.35, 2.15, Math.PI / 2],
+                [16.35, 3.35, Math.PI / 2],
+                [15.25, 2.75, Math.PI / 2],
+              ];
+              const spot = shopSpots[idx % shopSpots.length];
+              rig.setSitting(false);
+              rig.setWalking(true);
+              rig.group.position.set(rv.centerX, rv.baseY + 0.14, -5.1);
+              rig.group.rotation.set(0, 0, 0);
+              rv.door.targetAngle = Math.PI * 0.56;
+              rv.tenantRoam = {
+                mode: 'returning_yard',
+                waypoints: this.buildExitRoomWaypoints(rv, spot),
+                wpIdx: 0,
+                timer: 8.0,
+                faceYaw: spot[2],
+                doorAutoClose: true,
+              };
+            }
+  }
+
+  private placeYardTenant(state: GameState, rState: GameState['rooms'][number], idx: number, rv: RoomVisuals, chillingOnBed: boolean): void {
+    const rig = rv.tenantRig;
+    if (!rig) return;
+            // Dynamic living yard hangout — ALWAYS walks out of their room first (opening door & descending stairs if Floor 2!)
+            if (rig.group.parent !== this.scene) this.scene.add(rig.group);
+            if (!rv.tenantRoam) {
+              // Spread tenants widely across Blok A & Blok B yards/verandas (never clumping in one spot or inside the central pond!)
+              const chatSpots: [number, number, number][] = state.upgrades.lahan_baru
+                ? [
+                    [-2.35, 3.85, Math.PI * 0.28],
+                    [11.8, 4.5, Math.PI * 0.72],
+                    [-3.1, -0.25, 0.12],
+                    [15.2, 4.2, -Math.PI * 0.75],
+                    [-0.8, 4.6, Math.PI * 0.85],
+                    [12.6, -0.25, 0.18],
+                    [2.4, -0.25, -0.2],
+                    [16.8, -0.25, -0.22],
+                    [3.1, 4.5, -Math.PI * 0.65],
+                    [13.8, 1.9, Math.PI * 0.3],
+                    [1.5, 1.85, Math.PI * 0.4],
+                    [7.45, 5.15, Math.PI],
+                  ]
+                : [
+                    [-2.35, 3.85, Math.PI * 0.28],
+                    [3.1, 4.5, -Math.PI * 0.65],
+                    [-3.1, -0.25, 0.12],
+                    [2.4, -0.25, -0.2],
+                    [-0.8, 4.6, Math.PI * 0.85],
+                    [1.5, 1.85, Math.PI * 0.4],
+                    [-2.2, 2.9, -Math.PI * 0.3],
+                    [4.2, 1.8, -Math.PI * 0.55],
+                    [0.3, 3.6, Math.PI],
+                  ];
+              const spot = chatSpots[idx % chatSpots.length];
+              rig.setSitting(false);
+              rig.setWalking(true);
+              rig.group.position.set(rv.centerX, rv.baseY + 0.14, -5.1);
+              rig.group.rotation.set(0, 0, 0);
+              rv.door.targetAngle = Math.PI * 0.56;
+              rv.tenantRoam = {
+                mode: 'returning_yard',
+                waypoints: this.buildExitRoomWaypoints(rv, spot),
+                wpIdx: 0,
+                timer: 3.5 + ((idx * 3.1) % 7.5),
+                faceYaw: spot[2],
+                doorAutoClose: true,
+              };
+            }
   }
 
   private syncVisitorsAndTrash(state: GameState) {
