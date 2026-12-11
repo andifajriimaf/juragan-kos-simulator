@@ -31,10 +31,15 @@ export interface RoomDoorHost {
   getTenantWalkState?(roomIndex: number): 'moving_in' | 'walking_back' | 'in_room_brief' | null;
   /** True when the tenant rig is physically inside the room bounds right now (source of truth over the schedule activity). */
   isTenantInsideRoom?(roomIndex: number): boolean;
+  /** True when the tenant rig is in the lying-down sleeping pose. */
+  isTenantSleeping?(roomIndex: number): boolean;
 }
 
-/** Schedule activity corrected by physical presence: a tenant visibly inside (but whose schedule still says e.g. waiting_ojol/out) counts as home, except while sleeping. */
+/** Schedule activity corrected by physical presence: a tenant visibly inside (but whose schedule still says e.g. waiting_ojol/out) counts as home; a tenant scheduled as sleeping but visibly sitting awake also counts as home and awake. */
 function resolveDoorAct(host: RoomDoorHost, roomIndex: number, rawAct: string): string {
+  if (rawAct === 'sleeping' && host.isTenantSleeping && !host.isTenantSleeping(roomIndex) && host.isTenantInsideRoom?.(roomIndex)) {
+    return 'in_room';
+  }
   if (rawAct !== 'sleeping' && host.isTenantInsideRoom?.(roomIndex)) return 'in_room';
   return rawAct;
 }

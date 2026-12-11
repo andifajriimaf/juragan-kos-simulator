@@ -1047,6 +1047,12 @@ export class KosWorld {
     return Math.abs(p.x - rv.centerX) < 2.05 && p.z < -3.4 && p.z > -13.2 && Math.abs(p.y - rv.baseY) < 3.4;
   }
 
+  /** True when the tenant rig is in the lying-down sleeping pose (rotation.x ≈ -90° from placement). */
+  public isTenantRigSleeping(roomIndex: number): boolean {
+    const rig = this.rooms[roomIndex]?.tenantRig;
+    return Boolean(rig && rig.group.visible && rig.group.rotation.x < -1);
+  }
+
   public getTenantWalkState(roomIndex: number): 'moving_in' | 'walking_back' | 'in_room_brief' | null {
     if (this.movingInTenant && this.movingInTenant.roomIndex === roomIndex) {
       return 'moving_in';
