@@ -350,7 +350,21 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, idx: number, state: GameSt
                   ? 1
                   : -1;
               host.npcAvoidTurn.set(rig.group, { sign: turnSign, expiresAt: performance.now() + 1800 });
-              if (roam.stuckCount >= 3 && roam.wpIdx < roam.waypoints.length - 1) {
+              if (roam.mode === 'returning_yard' && roam.stuckCount >= 2) {
+                // Give up on this yard target (e.g. a spot pocketed behind a bench) and pick a
+                // fresh one BEFORE spatial detours — otherwise the same detour repeats forever
+                // and the NPC orbits/spins in place behind the obstacle.
+                const fresh = pickYardSpotForRoam(host, idx, pos, state);
+                roam.faceYaw = fresh[2];
+                roam.benchSeat = undefined;
+                roam.sitAtHangout = false;
+                const wps: { x: number; y: number; z: number }[] = [{ x: pos.x, y: pos.y, z: pos.z }];
+                host.pushKolamSafeWaypoints(wps, pos.x, pos.z, fresh[0], fresh[1]);
+                wps.push({ x: fresh[0], y: 0.0, z: fresh[1] });
+                roam.waypoints = wps;
+                roam.wpIdx = 1;
+                roam.stuckCount = 0;
+              } else if (roam.stuckCount >= 3 && roam.wpIdx < roam.waypoints.length - 1) {
                 roam.wpIdx += 1;
                 roam.stuckCount = 0;
               } else if (pos.y < 1.8 && pos.z < -0.6 && pos.x > 3.6 && pos.x < 9.2) {
@@ -361,16 +375,6 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, idx: number, state: GameSt
                 roam.waypoints.splice(roam.wpIdx, 0, { x: escX, y: 0.0, z: escZ });
               } else if (pos.y < 1.8 && pos.x < -2.6 && pos.z > 2.6) {
                 roam.waypoints.splice(roam.wpIdx, 0, { x: -2.2, y: 0.0, z: 2.2 });
-              } else if (roam.mode === 'returning_yard' && roam.stuckCount >= 2) {
-                const fresh = pickYardSpotForRoam(host, idx, pos, state);
-                roam.faceYaw = fresh[2];
-                roam.benchSeat = undefined;
-                const wps: { x: number; y: number; z: number }[] = [{ x: 0.0, y: 0.0, z: 2.2 }];
-                host.pushKolamSafeWaypoints(wps, 0.0, 2.2, fresh[0], fresh[1]);
-                wps.push({ x: fresh[0], y: 0.0, z: fresh[1] });
-                roam.waypoints = wps;
-                roam.wpIdx = 0;
-                roam.stuckCount = 0;
               } else {
                 const detour = computeSideDetour(pos.x, pos.z, dx, dz, turnSign, 1.65, Boolean(state.upgrades.lahan_baru));
                 if (roam.waypoints.length >= 10) {
@@ -408,7 +412,7 @@ function pickYardSpotForRoam(host: TenantRoamHost, idx: number, pos: THREE.Vecto
       [2.8, 3.85, -Math.PI * 0.65],
       [-1.85, 0.45, Math.PI * 0.25],
       [-3.4, 0.55, -Math.PI * 0.25],
-      [-3.5, 4.65, Math.PI * 0.75],
+      [-3.3, 3.15, Math.PI * 0.75],
       [1.6, 4.55, Math.PI],
       [-5.2, 0.2, Math.PI * 0.2],
       [3.15, -0.45, Math.PI * 0.4],
