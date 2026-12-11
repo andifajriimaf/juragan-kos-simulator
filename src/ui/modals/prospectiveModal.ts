@@ -269,7 +269,29 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
       onSelect: () => {},
     });
   } else {
+    // A tenant never needs a perfect match: unmet wishes only shrink the rent bonus.
+    // Precompute matches so the closest room can be flagged as the recommendation.
+    const matches = readyRooms.map(({ room }) => evaluateTenantRoomMatch(pt, room));
+    let bestIdx = 0;
+    for (let i = 1; i < matches.length; i++) {
+      if (matches[i].matchedCount > matches[bestIdx].matchedCount) bestIdx = i;
+    }
+    const missingCostOf = (room: RoomState): number => {
+      let cost = 0;
+      for (const fId of pt.preferredFurniture ?? []) {
+        const ok =
+          Boolean(room.furniture[fId]) ||
+          (fId === 'kasur' && Boolean(room.furniture.kasur_mewah)) ||
+          (fId === 'meja' && Boolean(room.furniture.meja_bagus)) ||
+          (fId === 'kipas' && Boolean(room.furniture.ac));
+        if (!ok) cost += FURNITURE_CATALOG.find((c) => c.id === fId)?.price ?? 0;
+      }
+      if (pt.preferredPaint && room.wallPaint !== pt.preferredPaint) cost += getWallPaint(pt.preferredPaint).price;
+      return cost;
+    };
+    let roomPos = -1;
     for (const { room, rIdx } of readyRooms) {
+      roomPos += 1;
       const baseRentRaw = computeRoomRent(room.furniture, room.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
       const tierMult = getRatingTierInfo(st.rating).rentMultiplier;
       const baseRent = computeEffectiveRoomRent(
@@ -278,7 +300,8 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
         st.risk?.rentMarkupPct ?? 0,
         room.customRentDelta
       );
-      const match = evaluateTenantRoomMatch(pt, room);
+      const match = matches[roomPos];
+      const isBestMatch = roomPos === bestIdx && match.totalWishes > 0 && match.matchedCount > 0;
       const finalRent = Math.round((baseRent + match.bonusRent) * rentMultiplier);
       const hasAC = Boolean(room.furniture.ac);
       const acWarning = pt.needsAC && !hasAC;
@@ -294,9 +317,14 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
         : match.matchedCount > 0
         ? `★ Cocok ${match.matchedCount}/${match.totalWishes} (+${formatRupiah(match.bonusRent)})`
         : 'Siap huni';
+      const missingCost = missingCostOf(room);
+      const buyHint =
+        isBestMatch && missingCost > 0
+          ? ` Kurangnya bisa dibeli di Toko [B] seharga ${formatRupiah(missingCost)} lalu dipasang di kamar ini.`
+          : '';
       choices.push({
         label: `Tempatkan di Kamar ${room.id} (${formatRupiah(finalRent)}/10 hari)`,
-        sublabel: `${reason}${match.labels.length > 0 ? ' · ' + match.labels.join(', ') : ''}`,
+        sublabel: `${isBestMatch ? '★ Paling cocok buat dia · ' : ''}${reason}${match.labels.length > 0 ? ' · ' + match.labels.join(', ') : ''}${buyHint}`,
         tone: canAccept ? 'success' : 'default',
         disabled: !canAccept,
         onSelect: () => {
@@ -354,7 +382,7 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
     speakerName: pt.name,
     speakerRole: `Pilih Kamar · ${pt.archetypeLabel}`,
     text: `"Siap Juragan! Saya mau masuk kamar yang mana nih?"`,
-    metaHtml: `<b>Permintaan Khusus:</b> ${escapeHtml(pt.wishSummary)}`,
+    metaHtml: `<b>Permintaan Khusus:</b> ${escapeHtml(pt.wishSummary)}<br/><span style="opacity:.85">Tidak harus cocok semua — kamar mana pun yang kosong boleh ditempati. Tiap permintaan yang cocok menambah bonus sewa Rp15rb (semua cocok +Rp25rb), jadi pilih kamar bertanda ★ Paling cocok bila ada.</span>`,
     portrait,
     choices,
   });
