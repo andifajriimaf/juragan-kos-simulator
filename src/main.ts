@@ -428,21 +428,21 @@ class JuraganKosGame {
     this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       this.save();
-    });
+    }, { signal: this.uiAbort.signal });
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
       this.world.syncState(this.state);
       this.renderer.render(this.scene(), this.camera);
-    });
+    }, { signal: this.uiAbort.signal });
     // pagehide/visibilitychange sudah ditangani sekali di bawah lewat flushSaveNow() (simpan sinkron),
     // jadi tidak didaftarkan lagi di sini agar tidak menulis save dua kali.
     const markInputActive = () => {
       this.lastPlayerInputAt = performance.now();
     };
-    window.addEventListener('pointerdown', markInputActive, { passive: true });
-    window.addEventListener('pointermove', markInputActive, { passive: true });
-    window.addEventListener('touchstart', markInputActive, { passive: true });
-    window.addEventListener('touchmove', markInputActive, { passive: true });
-    window.addEventListener('keydown', markInputActive, { passive: true });
+    window.addEventListener('pointerdown', markInputActive, { passive: true, signal: this.uiAbort.signal });
+    window.addEventListener('pointermove', markInputActive, { passive: true, signal: this.uiAbort.signal });
+    window.addEventListener('touchstart', markInputActive, { passive: true, signal: this.uiAbort.signal });
+    window.addEventListener('touchmove', markInputActive, { passive: true, signal: this.uiAbort.signal });
+    window.addEventListener('keydown', markInputActive, { passive: true, signal: this.uiAbort.signal });
   }
 
   private initCameraAndWorld(): void {
@@ -604,10 +604,10 @@ class JuraganKosGame {
       }
     };
     syncViewportSize();
-    window.addEventListener('resize', syncViewportSize);
-    window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 150));
-    window.visualViewport?.addEventListener('resize', syncViewportSize);
-    window.visualViewport?.addEventListener('scroll', syncViewportSize);
+    window.addEventListener('resize', syncViewportSize, { signal: this.uiAbort.signal });
+    window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 150), { signal: this.uiAbort.signal });
+    window.visualViewport?.addEventListener('resize', syncViewportSize, { signal: this.uiAbort.signal });
+    window.visualViewport?.addEventListener('scroll', syncViewportSize, { signal: this.uiAbort.signal });
     const canvasHost = document.getElementById('game-container');
     if (canvasHost && typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(syncViewportSize).observe(canvasHost);
@@ -624,11 +624,11 @@ class JuraganKosGame {
         this.dispose();
         sfx.dispose();
       }
-    });
+    }, { signal: this.uiAbort.signal });
     window.addEventListener('pageshow', () => {
       // Kembali dari bfcache/background: pastikan AudioContext & BGM hidup lagi.
       sfx.resumeFromBackground();
-    });
+    }, { signal: this.uiAbort.signal });
     let lastAssetErrToastAt = 0;
     window.addEventListener('kos-asset-error', () => {
       // Model GLB gagal dimuat (biasanya cache/jaringan): beri tahu sekali per 4 detik,
@@ -640,7 +640,7 @@ class JuraganKosGame {
         'Sebagian model 3D gagal dimuat — memakai model cadangan. Cek koneksi lalu muat ulang halaman.',
         'warn'
       );
-    });
+    }, { signal: this.uiAbort.signal });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.flushSaveNow();
@@ -648,7 +648,7 @@ class JuraganKosGame {
       } else {
         sfx.resumeFromBackground();
       }
-    });
+    }, { signal: this.uiAbort.signal });
     let lastErrToastAt = 0;
     window.addEventListener('error', (ev) => {
       const msg = String(ev?.message || '');
@@ -665,7 +665,7 @@ class JuraganKosGame {
       if (now - lastErrToastAt < 5000) return;
       lastErrToastAt = now;
       this.toast(`Gangguan ringan terdeteksi (${msg.slice(0, 60)}).`, 'warn');
-    });
+    }, { signal: this.uiAbort.signal });
     window.addEventListener('unhandledrejection', (ev) => {
       const reason = String((ev as PromiseRejectionEvent)?.reason || '');
       if (reason.includes('NotAllowedError') || reason.includes('AudioContext')) return;
@@ -674,7 +674,7 @@ class JuraganKosGame {
       if (now - lastErrToastAt < 5000) return;
       lastErrToastAt = now;
       this.toast('Terjadi gangguan jaringan/memori ringan — game tetap lanjut.', 'warn');
-    });
+    }, { signal: this.uiAbort.signal });
   }
 
   private registerModalFocusTrap(): void {
@@ -696,7 +696,7 @@ class JuraganKosGame {
         ev.preventDefault();
         first.focus();
       }
-    });
+    }, { signal: this.uiAbort.signal });
   }
 
   private createPhoneCallbacks(): PhoneCallbacks {
@@ -2202,7 +2202,7 @@ class JuraganKosGame {
       if ((e.code === 'KeyE' || e.code === 'KeyF') && !this.modalOpen && this.currentTarget) {
         this.performInteraction(this.currentTarget);
       }
-    });
+    }, { signal: this.uiAbort.signal });
   }
 
   logBankTx(
@@ -4772,12 +4772,15 @@ class JuraganKosGame {
     );
   };
 
+  private readonly uiAbort = new AbortController();
   private disposed = false;
 
   /** Tears down the game: stops the render loop, input listeners, world GPU resources, and the renderer. Safe to call once on page unload (non-persisted). */
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.uiAbort.abort();
+    this.phone.dispose();
     this.controls.dispose();
     this.world.dispose();
     this.dialogue.dispose();
