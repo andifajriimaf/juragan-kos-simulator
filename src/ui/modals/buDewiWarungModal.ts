@@ -137,6 +137,9 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
         <div class="shop-list">${itemsHtml}</div>
       `
   );
+  // Reopening after a purchase must land at the very top (energy % + status banner),
+  // not stay scrolled down at the Beli button the player just pressed.
+  host.elModalBody.scrollTop = 0;
 
   document.getElementById('btn-budewi-story')?.addEventListener('click', () => {
     host.openBuDewiStoryEpisode(dewiEp);
