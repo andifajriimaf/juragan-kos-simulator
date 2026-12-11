@@ -120,7 +120,7 @@ import {
 } from './ui/settings/motionPref';
 import { clearErrorLog, formatErrorReport, loadErrorLog, recordRuntimeError } from './game/core/errorLog';
 import { installSeededRandomFromQuery } from './game/core/rng';
-import { isInteractionSkipped } from './game/core/interactionRules';
+import { isInteractionSkipped, type InteractionProbe } from './game/core/interactionRules';
 import { computeObjectiveHint } from './game/core/objectiveHint';
 import { consumeLaundrySupplies, laundryPricePerItem } from './game/economy/laundryService';
 import { supplyPackCost } from './game/economy/supplyService';
@@ -228,6 +228,9 @@ class JuraganKosGame {
   private readonly _rayWorldPos = new THREE.Vector3();
   private readonly _highlightPos = new THREE.Vector3();
   private readonly _rayHits: THREE.Intersection[] = [];
+  // Scratch buffer for the third-person "nearby interactables" filter: reused every
+  // frame so the raycast pass never allocates a new array (~60×/sec on desktop).
+  private readonly _rayTargets: THREE.Object3D[] = [];
   private graphicsLite = false;
   private timeSpeed: 1 | 2 | 3 = 1;
   private started = false;
@@ -7077,6 +7080,16 @@ class JuraganKosGame {
     });
   }
 
+  /** Spanduk "TERIMA KOS" terbuka setelah pernah menerima penghuni / ada kamar terisi. */
+  private isBannerUnlocked(): boolean {
+    if (this.state.tenantsServed > 0) return true;
+    // Plain loop (tanpa closure) karena cek ini dipanggil tiap frame dari updateRaycast.
+    for (const room of this.state.rooms) {
+      if (room.tenant !== null) return true;
+    }
+    return false;
+  }
+
   private updateRaycast() {
     const isIso = this.controls.cameraMode === 'isometric';
 
@@ -7097,7 +7110,8 @@ class JuraganKosGame {
       this.raycaster.far = 7.2;
       this._rayHits.length = 0;
       // Pre-filter to visible interactables within 8.5m so SkinnedMesh raycasting doesn't skin 20+ distant NPCs 10×/sec!
-      const nearbyTargets: THREE.Object3D[] = [];
+      const nearbyTargets = this._rayTargets;
+      nearbyTargets.length = 0;
       for (const obj of this.world.interactables) {
         if (!obj.visible) continue;
         obj.getWorldPosition(this._rayWorldPos);
@@ -7138,7 +7152,7 @@ class JuraganKosGame {
     // Proximity interactable check around the Juragan character (works great in Isometric & Third-Person!)
     // Also override low-priority raycast hits (bench vs uninstalled banner, healthy light switch vs room door,
     // or a far object when standing right in front of a room door!)
-    const bannerUnlocked = this.state.tenantsServed > 0 || this.state.rooms.some((r) => r.tenant !== null);
+    const bannerUnlocked = this.isBannerUnlocked();
     if (found && found.kind === 'garden_bench' && bannerUnlocked && !this.state.bannerInstalled) {
       found = null;
     } else if (found && found.kind === 'lamp') {
@@ -7247,15 +7261,36 @@ class JuraganKosGame {
     }
   }
 
+  // Scratch probe for `isInteractionSkipped` (dipanggil puluhan kali per frame saat raycast):
+  // objeknya dipakai ulang supaya loop tidak membuat objek baru tiap kandidat.
+  private readonly _skipWorldPos: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
+  private readonly _skipProbe: InteractionProbe = {
+    player: { x: 0, y: 0, z: 0 },
+    isSitting: false,
+    worldPos: undefined,
+    dist: undefined,
+    carryingPlant: false,
+    ojolReadyForPickup: false,
+  };
+
   private isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean {
-    return isInteractionSkipped(info, this.state, {
-      player: this.controls.playerPos,
-      isSitting: this.controls.isSitting,
-      worldPos,
-      dist,
-      carryingPlant: Boolean(this.carriedPlantKind),
-      ojolReadyForPickup: this.world.isOjolReadyForPickup(),
-    });
+    const probe = this._skipProbe;
+    probe.player.x = this.controls.playerPos.x;
+    probe.player.y = this.controls.playerPos.y;
+    probe.player.z = this.controls.playerPos.z;
+    probe.isSitting = this.controls.isSitting;
+    if (worldPos) {
+      this._skipWorldPos.x = worldPos.x;
+      this._skipWorldPos.y = worldPos.y;
+      this._skipWorldPos.z = worldPos.z;
+      probe.worldPos = this._skipWorldPos;
+    } else {
+      probe.worldPos = undefined;
+    }
+    probe.dist = dist;
+    probe.carryingPlant = Boolean(this.carriedPlantKind);
+    probe.ojolReadyForPickup = this.world.isOjolReadyForPickup();
+    return isInteractionSkipped(info, this.state, probe);
   }
 
   private animate = (now = performance.now()) => {

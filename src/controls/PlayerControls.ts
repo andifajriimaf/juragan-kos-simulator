@@ -33,6 +33,9 @@ export class PlayerControls {
   public charFacingYaw = Math.PI;
   private smoothCamPos = new THREE.Vector3(7.5, 9.5, 12.2);
   private smoothLookTarget = new THREE.Vector3(0, 1.0, 2.0);
+  // Scratch vectors for the isometric movement basis (zero allocation per frame).
+  private readonly _camForward = new THREE.Vector3();
+  private readonly _camRight = new THREE.Vector3();
   private walkTarget: THREE.Vector3 | null = null;
 
   // Touch joystick & look state (iOS / Android)
@@ -374,12 +377,9 @@ export class PlayerControls {
           vz = sign * strafe * activeSpeed * dt;
         } else if (this.cameraMode === 'isometric') {
           // Move aligned to current rotated isometric camera yaw (works inside Laundry 360° POV too!)
-          const camForward = new THREE.Vector3(
-            -Math.sin(this.isoYaw),
-            0,
-            -Math.cos(this.isoYaw)
-          ).normalize();
-          const camRight = new THREE.Vector3(-camForward.z, 0, camForward.x);
+          // Scratch vector dipakai ulang: update() jalan tiap frame, jadi jangan alokasi tiap tick.
+          const camForward = this._camForward.set(-Math.sin(this.isoYaw), 0, -Math.cos(this.isoYaw)).normalize();
+          const camRight = this._camRight.set(-camForward.z, 0, camForward.x);
           vx = (camForward.x * forward + camRight.x * strafe) * activeSpeed * dt;
           vz = (camForward.z * forward + camRight.z * strafe) * activeSpeed * dt;
         } else {

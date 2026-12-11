@@ -101,6 +101,7 @@ src/story/             # bab cerita, misi, side-story, dilemma, ending
 src/data/              # data game (data.ts) & semua angka balancing (economyConfig.ts)
 src/ui/                # phone/ (HP Juragan), modals/, dialogue/ (dialog RPG, cinematic), settings/, help/ (konten bantuan, HUD tour), pembuat karakter, tampilan ?selftest=1
 docs/AUDIT-KELAS-PROYEK.md # audit kelas: inventarisasi 19 class, god class yang tersisa, dan rencana pemecahan per kelompok fungsi
+docs/AUDIT-RENDER-LOOP.md # audit render loop: alokasi per frame (raycast, basis gerak, probe interaksi), tipe `any`, & lifecycle GPU/DOM
 src/audio/             # suara prosedural (Web Audio): core, bgm, ambience, effects
 tests/                 # unit test node:test (npm test)
 CREDITS.md             # sumber & lisensi aset 3D
