@@ -212,6 +212,104 @@ function updateRoamWalking(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx: 
       const dist3 = Math.hypot(dx, dy, dz);
       const speed = 1.48;
       if (dist3 > 0.12) {
+        moveRoamTowardWaypoint(host, idx, state, dt, rig, roam, pos, wp);
+
+      } else {
+        pos.set(wp.x, wp.y, wp.z);
+        roam.wpIdx += 1;
+        roam.stuckSec = 0;
+        roam.bestDist = undefined;
+        roam.stuckCount = 0;
+        if (roam.wpIdx >= roam.waypoints.length) {
+          rig.setWalking(false);
+          if (roam.mode === 'walking_to_room' && roam.returningForActivity) {
+            const targetAct = roam.returningForActivity;
+            if (roam.doorAutoClose) {
+              rv.door.targetAngle = rState?.doorOpen ? Math.PI * 0.55 : 0;
+            }
+            rv.tenantRoam = undefined;
+            const parentObj =
+              rv.floor === 2
+                ? rv.block === 'B'
+                  ? host.blockBSecondFloorGroup
+                  : host.secondFloorGroup
+                : rv.block === 'B'
+                  ? host.blockBGroup
+                  : host.scene;
+            if (rig.group.parent !== parentObj) parentObj.add(rig.group);
+            const bedZ = rv.block === 'B' ? -8.3 : -7.1;
+            if (targetAct === 'sleeping') {
+              rig.setSitting(false);
+              rig.group.position.set(rv.centerX - 1.07, rv.baseY + 0.68, bedZ + 0.85);
+              rig.group.rotation.set(-Math.PI / 2, 0, 0);
+            } else {
+              const chilling = !rState?.invitedIn;
+              rig.setSitting(chilling);
+              rig.group.position.set(
+                rv.centerX - (chilling ? 0.62 : 0.25),
+                rv.baseY + (chilling ? 0.14 : 0.08),
+                chilling ? bedZ + 0.35 : -5.1
+              );
+              rig.group.rotation.set(0, chilling ? Math.PI * 0.45 : 0, 0);
+            }
+          } else if (roam.mode === 'walking_to_room') {
+            roam.mode = 'in_room_brief';
+            roam.timer = 12 + Math.random() * 8;
+          } else if (roam.mode === 'walking_out_gate' && roam.returningForActivity === 'out') {
+            if (roam.doorAutoClose) {
+              rv.door.targetAngle = rState?.doorOpen ? Math.PI * 0.55 : 0;
+            }
+            rv.tenantRoam = undefined;
+            rig.group.visible = false;
+          } else if (roam.mode === 'walking_out_gate') {
+            roam.mode = 'away_outside';
+            roam.timer = 18 + Math.random() * 14;
+          } else if (roam.sitAtHangout && roam.benchSeat) {
+            const occupiedNow = host.collectOccupiedBenchSeats(idx, true);
+            if (isBenchSeatTaken(roam.benchSeat, occupiedNow)) {
+              const benchSeats = getYardBenchSeats(Boolean(state.upgrades.kolam_mewah));
+              const altSeat = findFreeBenchSeat(benchSeats, occupiedNow);
+              if (altSeat) {
+                roam.mode = 'returning_yard';
+                roam.faceYaw = altSeat[2];
+                roam.benchSeat = altSeat;
+                roam.sitAtHangout = true;
+                const wps: { x: number; y: number; z: number }[] = [];
+                host.pushKolamSafeWaypoints(wps, pos.x, pos.z, altSeat[0], altSeat[1]);
+                wps.push({ x: altSeat[0], y: 0.0, z: altSeat[1] });
+                roam.waypoints = wps;
+                roam.wpIdx = 0;
+              } else {
+                const fresh = pickYardSpotForRoam(host, idx, pos, state);
+                roam.mode = 'returning_yard';
+                roam.faceYaw = fresh[2];
+                roam.benchSeat = undefined;
+                roam.sitAtHangout = false;
+                const wps: { x: number; y: number; z: number }[] = [];
+                host.pushKolamSafeWaypoints(wps, pos.x, pos.z, fresh[0], fresh[1]);
+                wps.push({ x: fresh[0], y: 0.0, z: fresh[1] });
+                roam.waypoints = wps;
+                roam.wpIdx = 0;
+              }
+            } else {
+              roam.mode = 'hangout';
+              roam.timer = 14 + Math.random() * 8;
+            }
+          } else {
+            roam.mode = 'hangout';
+            roam.timer = 10 + Math.random() * 7;
+          }
+        }
+      }
+    }
+}
+
+function moveRoamTowardWaypoint(host: TenantRoamHost, idx: number, state: GameState, dt: number, rig: AnimatedFbxCharacter, roam: TenantRoamState, pos: THREE.Vector3, wp: { x: number; y: number; z: number }): void {
+    const dx = wp.x - pos.x;
+    const dy = wp.y - pos.y;
+    const dz = wp.z - pos.z;
+    const dist3 = Math.hypot(dx, dy, dz);
+    const speed = 1.48;
         const step = Math.min(dist3, speed * dt);
         const horiz = Math.hypot(dx, dz);
         if (horiz > 0.04) {
@@ -302,94 +400,6 @@ function updateRoamWalking(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx: 
           rig.setWalking(true);
           rig.setSitting(false);
         }
-      } else {
-        pos.set(wp.x, wp.y, wp.z);
-        roam.wpIdx += 1;
-        roam.stuckSec = 0;
-        roam.bestDist = undefined;
-        roam.stuckCount = 0;
-        if (roam.wpIdx >= roam.waypoints.length) {
-          rig.setWalking(false);
-          if (roam.mode === 'walking_to_room' && roam.returningForActivity) {
-            const targetAct = roam.returningForActivity;
-            if (roam.doorAutoClose) {
-              rv.door.targetAngle = rState?.doorOpen ? Math.PI * 0.55 : 0;
-            }
-            rv.tenantRoam = undefined;
-            const parentObj =
-              rv.floor === 2
-                ? rv.block === 'B'
-                  ? host.blockBSecondFloorGroup
-                  : host.secondFloorGroup
-                : rv.block === 'B'
-                  ? host.blockBGroup
-                  : host.scene;
-            if (rig.group.parent !== parentObj) parentObj.add(rig.group);
-            const bedZ = rv.block === 'B' ? -8.3 : -7.1;
-            if (targetAct === 'sleeping') {
-              rig.setSitting(false);
-              rig.group.position.set(rv.centerX - 1.07, rv.baseY + 0.68, bedZ + 0.85);
-              rig.group.rotation.set(-Math.PI / 2, 0, 0);
-            } else {
-              const chilling = !rState?.invitedIn;
-              rig.setSitting(chilling);
-              rig.group.position.set(
-                rv.centerX - (chilling ? 0.62 : 0.25),
-                rv.baseY + (chilling ? 0.14 : 0.08),
-                chilling ? bedZ + 0.35 : -5.1
-              );
-              rig.group.rotation.set(0, chilling ? Math.PI * 0.45 : 0, 0);
-            }
-          } else if (roam.mode === 'walking_to_room') {
-            roam.mode = 'in_room_brief';
-            roam.timer = 12 + Math.random() * 8;
-          } else if (roam.mode === 'walking_out_gate' && roam.returningForActivity === 'out') {
-            if (roam.doorAutoClose) {
-              rv.door.targetAngle = rState?.doorOpen ? Math.PI * 0.55 : 0;
-            }
-            rv.tenantRoam = undefined;
-            rig.group.visible = false;
-          } else if (roam.mode === 'walking_out_gate') {
-            roam.mode = 'away_outside';
-            roam.timer = 18 + Math.random() * 14;
-          } else if (roam.sitAtHangout && roam.benchSeat) {
-            const occupiedNow = host.collectOccupiedBenchSeats(idx, true);
-            if (isBenchSeatTaken(roam.benchSeat, occupiedNow)) {
-              const benchSeats = getYardBenchSeats(Boolean(state.upgrades.kolam_mewah));
-              const altSeat = findFreeBenchSeat(benchSeats, occupiedNow);
-              if (altSeat) {
-                roam.mode = 'returning_yard';
-                roam.faceYaw = altSeat[2];
-                roam.benchSeat = altSeat;
-                roam.sitAtHangout = true;
-                const wps: { x: number; y: number; z: number }[] = [];
-                host.pushKolamSafeWaypoints(wps, pos.x, pos.z, altSeat[0], altSeat[1]);
-                wps.push({ x: altSeat[0], y: 0.0, z: altSeat[1] });
-                roam.waypoints = wps;
-                roam.wpIdx = 0;
-              } else {
-                const fresh = pickYardSpotForRoam(host, idx, pos, state);
-                roam.mode = 'returning_yard';
-                roam.faceYaw = fresh[2];
-                roam.benchSeat = undefined;
-                roam.sitAtHangout = false;
-                const wps: { x: number; y: number; z: number }[] = [];
-                host.pushKolamSafeWaypoints(wps, pos.x, pos.z, fresh[0], fresh[1]);
-                wps.push({ x: fresh[0], y: 0.0, z: fresh[1] });
-                roam.waypoints = wps;
-                roam.wpIdx = 0;
-              }
-            } else {
-              roam.mode = 'hangout';
-              roam.timer = 14 + Math.random() * 8;
-            }
-          } else {
-            roam.mode = 'hangout';
-            roam.timer = 10 + Math.random() * 7;
-          }
-        }
-      }
-    }
 }
 
 function pickYardSpotForRoam(host: TenantRoamHost, idx: number, pos: THREE.Vector3, state: GameState): [number, number, number] {
