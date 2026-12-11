@@ -42,6 +42,22 @@ export interface SideBusinessHost {
 }
 
 export function buildSideBusinessShell(host: SideBusinessHost, type: string, g: THREE.Group, isLaundry: boolean, isLuxLaundry: boolean, accent: number) {
+    const backWallMesh = buildSideBusinessFloor(host, g, isLaundry, isLuxLaundry, accent);
+    if (isLaundry) {
+      const leftWallGrp = buildLaundryWalls(host, g, backWallMesh, isLuxLaundry);
+      buildLaundryLuxuryUpgrades(host, g, isLuxLaundry);
+      buildLaundryShopProps(host, g, isLuxLaundry);
+      buildSideBusinessDoor(host, g, leftWallGrp, isLuxLaundry);
+    } else {
+      host.addBox(0.16, 2.55, 2.2, -1.72, 1.35, 0, host.mat(0xfef3c7, 0.82), g); // left wall
+      host.addBox(0.16, 2.45, 2.2, 1.72, 1.3, 0, host.mat(0xfef3c7, 0.85), g); // right wall
+    }
+
+    buildSideBusinessRoof(host, g, isLaundry, isLuxLaundry, accent);
+    buildSideBusinessCounter(host, g, isLaundry, isLuxLaundry);
+}
+
+function buildSideBusinessFloor(host: SideBusinessHost, g: THREE.Group, isLaundry: boolean, isLuxLaundry: boolean, accent: number): THREE.Mesh {
     // Open-front cozy stylized kiosk (spacious 5.1m x 3.5m room for Laundry!)
     const floorMat = isLaundry
       ? new THREE.MeshStandardMaterial({
@@ -97,8 +113,10 @@ export function buildSideBusinessShell(host: SideBusinessHost, type: string, g: 
       host.mat(isLuxLaundry ? 0x1e293b : isLaundry ? 0xf8fafc : 0xfffbeb, isLuxLaundry ? 0.48 : 0.82),
       g
     ); // back wall
+  return backWallMesh;
+}
 
-    if (isLaundry) {
+function buildLaundryWalls(host: SideBusinessHost, g: THREE.Group, backWallMesh: THREE.Mesh, isLuxLaundry: boolean): THREE.Group {
       host.laundryBackWall = backWallMesh;
       const sideWallColor = isLuxLaundry ? 0xf8fafc : 0xe0f2fe;
       // Right side wall (lx = +2.50, near front fence) is completely solid!
@@ -108,6 +126,10 @@ export function buildSideBusinessShell(host: SideBusinessHost, type: string, g: 
       host.addBox(0.16, 2.55, 1.22, -2.5, 1.35, -0.76, host.mat(sideWallColor, isLuxLaundry ? 0.42 : 0.82), leftWallGrp); // back segment
       host.addBox(0.16, 2.55, 1.18, -2.5, 1.35, 1.59, host.mat(sideWallColor, isLuxLaundry ? 0.42 : 0.82), leftWallGrp); // front segment
       host.addBox(0.18, 0.44, 1.2, -2.5, 2.41, 0.425, host.mat(isLuxLaundry ? 0xd4af37 : 0x0284c7, isLuxLaundry ? 0.3 : 0.65), leftWallGrp); // door transom header
+  return leftWallGrp;
+}
+
+function buildLaundryLuxuryUpgrades(host: SideBusinessHost, g: THREE.Group, isLuxLaundry: boolean) {
       // Luxury boutique architecture & interior upgrades when upgraded to Laundry Premium!
       if (isLuxLaundry) {
         const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.72 });
@@ -178,7 +200,9 @@ export function buildSideBusinessShell(host: SideBusinessHost, type: string, g: 
         host.addBox(0.86, 0.035, 0.03, 1.55, 2.25, -1.055, host.mat(0x334155, 0.4), g, false, false);
         host.addBox(0.05, 0.02, 0.02, 1.92, 2.36, -1.055, ledWarmMat, g, false, false);
       }
+}
 
+function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaundry: boolean) {
       // === REALISTIC LAUNDRY SHOP PROPS (both Standard & Premium!) ===
       const laundryCounterZ = 1.85;
       // 1. Digital Weighing Scale (Timbangan Digital) on counter left-center
@@ -327,6 +351,9 @@ export function buildSideBusinessShell(host: SideBusinessHost, type: string, g: 
       aBoardBack.rotation.x = 0.18;
       aFrameGrp.add(aBoardBack);
       g.add(aFrameGrp);
+}
+
+function buildSideBusinessDoor(host: SideBusinessHost, g: THREE.Group, leftWallGrp: THREE.Group, isLuxLaundry: boolean) {
       // Door frame posts
       host.addBox(0.2, 2.18, 0.08, -2.5, 1.15, -0.15, host.mat(0x0f172a, 0.5), leftWallGrp);
       host.addBox(0.2, 2.18, 0.08, -2.5, 1.15, 1.0, host.mat(0x0f172a, 0.5), leftWallGrp);
@@ -379,11 +406,9 @@ export function buildSideBusinessShell(host: SideBusinessHost, type: string, g: 
       doorSign.rotation.y = -Math.PI / 2;
       doorSign.position.set(-2.61, 2.41, 0.425);
       g.add(doorSign);
-    } else {
-      host.addBox(0.16, 2.55, 2.2, -1.72, 1.35, 0, host.mat(0xfef3c7, 0.82), g); // left wall
-      host.addBox(0.16, 2.45, 2.2, 1.72, 1.3, 0, host.mat(0xfef3c7, 0.85), g); // right wall
-    }
+}
 
+function buildSideBusinessRoof(host: SideBusinessHost, g: THREE.Group, isLaundry: boolean, isLuxLaundry: boolean, accent: number) {
     // Roof + front awning (placed in removable roof group for Laundry so Juragan POV inside is 100% clear!)
     const roofGrp = new THREE.Group();
     host.addBox(isLaundry ? 5.3 : 3.95, 0.18, isLaundry ? 3.7 : 2.7, 0, isLaundry ? 2.66 : 2.55, isLaundry ? 0.42 : 0.06, host.mat(accent, 0.65), roofGrp); // roof
@@ -403,6 +428,9 @@ export function buildSideBusinessShell(host: SideBusinessHost, type: string, g: 
       globe.position.set(lx, isLaundry ? 2.42 : 2.32, isLaundry ? 0.4 : 0.1);
       g.add(globe);
     }
+}
+
+function buildSideBusinessCounter(host: SideBusinessHost, g: THREE.Group, isLaundry: boolean, isLuxLaundry: boolean) {
     // Serving counter facing front yard (+Z)
     const counterZ = isLaundry ? 1.85 : 0.96;
     host.addBox(
@@ -865,3 +893,4 @@ export function buildSideBusinessSign(host: SideBusinessHost, type: string, g: T
       g.add(signMesh);
     }
 }
+
