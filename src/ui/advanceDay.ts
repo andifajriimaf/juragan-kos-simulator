@@ -94,6 +94,36 @@ export function advanceToNextDay(host: AdvanceDayHost): void {
     if (r.tenant) r.tenant.lastSatisfactionDelta = 0;
   });
 
+  const ctx: AdvanceDayCtx = { host, st, rooms, trashSpots, events, risk, sp, monthlyBillSummaryHtml: '', bankruptcyTriggered: null, occupiedCount: 0 };
+  settleSideBusinessAndOvernight(ctx);
+  advanceDayClockAndStreak(ctx);
+  settleTenDayBillingAndStaff(ctx);
+  settleTenantsAndRating(ctx);
+  settleMorningSurprises(ctx);
+
+  host.syncAndSave();
+  if (ctx.bankruptcyTriggered) {
+    host.openBankruptcyModal(ctx.bankruptcyTriggered);
+    return;
+  }
+  host.openDaySummaryModal(events, ctx.monthlyBillSummaryHtml);
+}
+
+interface AdvanceDayCtx {
+  host: AdvanceDayHost;
+  st: GameState;
+  rooms: RoomState[];
+  trashSpots: TrashSpotState[];
+  events: string[];
+  risk: ReturnType<AdvanceDayHost['ensureRisk']>;
+  sp: ReturnType<typeof ensureStoryProgress>;
+  monthlyBillSummaryHtml: string;
+  bankruptcyTriggered: string | null;
+  occupiedCount: number;
+}
+
+function settleSideBusinessAndOvernight(ctx: AdvanceDayCtx): void {
+  const { host, st, rooms, trashSpots, events, risk, sp } = ctx;
   // Side Business daily summary & Warung net income (modal bahan baku ~30% margin!)
   if (st.sideBusiness === 'laundry') {
     const l = host.ensureLaundry();
@@ -132,7 +162,7 @@ export function advanceToNextDay(host: AdvanceDayHost): void {
   }
 
   // Light daily operational cost (only non-testMode)
-  const occupiedCount = rooms.filter((r) => r.tenant).length;
+  ctx.occupiedCount = rooms.filter((r) => r.tenant).length;
   if (!st.testMode) {
     const minorOp = ECONOMY_CONFIG.monthlyBills.dailyMinorOpCost;
     st.money -= minorOp;
@@ -211,7 +241,10 @@ export function advanceToNextDay(host: AdvanceDayHost): void {
     events.push(`Titipan Warung Bu Dewi (${missed.itemLabel}) buat ${missed.tenantName} tidak diantar semalam — Rating turun (−0,15★).`);
     st.buDewiOrder = null;
   }
+}
 
+function advanceDayClockAndStreak(ctx: AdvanceDayCtx): void {
+  const { host, st, rooms, trashSpots, events, risk, sp } = ctx;
   // Advance day & weather
   st.day += 1;
   st.timeOfDay = 7.0;
@@ -251,11 +284,13 @@ export function advanceToNextDay(host: AdvanceDayHost): void {
       `Streak Kos Ramah ${st.happyStreakDays} hari berturut-turut! Anak kos kasih bonus apresiasi +${formatRupiah(streakBonus)}!`
     );
   }
+}
 
+function settleTenDayBillingAndStaff(ctx: AdvanceDayCtx): void {
+  const { host, st, rooms, trashSpots, events, risk, sp } = ctx;
   // Tagihan & gaji rutin tiap siklus 10 hari (hari ke-11, 21, 31, dst; Mode Tes dilewati)!
   let monthlyBillTotal = 0;
-  let monthlyBillSummaryHtml = '';
-  if (isBillingDay(st.day) && !st.testMode) {
+    if (isBillingDay(st.day) && !st.testMode) {
     const occRooms = rooms.filter((r) => r.tenant);
     const acCount = occRooms.filter((r) => r.furniture.ac).length;
     const fanTvCount = occRooms.filter((r) => r.furniture.kipas || r.block === 'B').length;
@@ -290,7 +325,7 @@ export function advanceToNextDay(host: AdvanceDayHost): void {
       -monthlyBillTotal,
       'lainnya'
     );
-    monthlyBillSummaryHtml = `<div class="ds-bill-note" style="background:#fef2f2;border-color:#fca5a5;color:#991b1b;">⚡ <b>Tagihan 10 Hari:</b> Listrik ${formatRupiah(elecBill)} · Air ${formatRupiah(waterBill)} · RT ${formatRupiah(rtBill)}${pbbBill > 0 ? ` · PBB ${formatRupiah(pbbBill)}` : ''} = <b>−${formatRupiah(monthlyBillTotal)}</b></div>`;
+    ctx.monthlyBillSummaryHtml = `<div class="ds-bill-note" style="background:#fef2f2;border-color:#fca5a5;color:#991b1b;">⚡ <b>Tagihan 10 Hari:</b> Listrik ${formatRupiah(elecBill)} · Air ${formatRupiah(waterBill)} · RT ${formatRupiah(rtBill)}${pbbBill > 0 ? ` · PBB ${formatRupiah(pbbBill)}` : ''} = <b>−${formatRupiah(monthlyBillTotal)}</b></div>`;
     events.push(`Tagihan rutin 10 hari terpotong otomatis: −${formatRupiah(monthlyBillTotal)}.`);
 
     if (settle.staffPaid) {
@@ -377,7 +412,10 @@ export function advanceToNextDay(host: AdvanceDayHost): void {
   }
 
   host.clearGreetedStreetNpcs();
+}
 
+function settleTenantsAndRating(ctx: AdvanceDayCtx): void {
+  const { host, st, rooms, trashSpots, events, risk, sp } = ctx;
   // Furniture condition degradation + Tenant billing, polite-pay, keluar setelah nunggak kelamaan, & WA arc teasers!
   const disciplineActive = st.day <= (risk.evictDisciplineUntilDay ?? 0);
   const difficulty = getDifficulty(st);
@@ -583,14 +621,17 @@ export function advanceToNextDay(host: AdvanceDayHost): void {
 
   // Cleanliness & high-satisfaction daily rating bump (slow & meaningful!)
   const dirtyNow = trashSpots.filter((s) => s.active).length;
-  if (dirtyNow === 0 && occupiedCount > 0) {
+  if (dirtyNow === 0 && ctx.occupiedCount > 0) {
     const avgSat =
-      rooms.filter((r) => r.tenant).reduce((a, r) => a + (r.tenant!.satisfaction ?? 74), 0) / occupiedCount;
+      rooms.filter((r) => r.tenant).reduce((a, r) => a + (r.tenant!.satisfaction ?? 74), 0) / ctx.occupiedCount;
     if (avgSat >= 75) {
       host.clampRating(0.04, 'cleanliness');
     }
   }
+}
 
+function settleMorningSurprises(ctx: AdvanceDayCtx): void {
+  const { host, st, rooms, trashSpots, events, risk, sp } = ctx;
   // Room renovation request / maintenance complaint via WA (every 2-3 days)
   const hasAnyUnresolvedComplaint = rooms.some((r) => r.tenant?.complaint && !r.tenant.complaint.resolved);
   const daysSinceLastComplaint = st.day - (sp.lastComplaintDay ?? -99);
@@ -620,7 +661,7 @@ export function advanceToNextDay(host: AdvanceDayHost): void {
   }
 
   // Random WiFi outage & broken lamp
-  if (!st.wifiBroken && occupiedCount > 0 && Math.random() < (st.upgrades.wifi_pro ? 0.12 : 0.3)) {
+  if (!st.wifiBroken && ctx.occupiedCount > 0 && Math.random() < (st.upgrades.wifi_pro ? 0.12 : 0.3)) {
     st.wifiBroken = true;
     events.push('Router WiFi di teras mendadak merah! Segera restart.');
   }
@@ -634,8 +675,7 @@ export function advanceToNextDay(host: AdvanceDayHost): void {
   }
 
   // Debt & Negative Balance progression (1: minus -> power cut + strike; 2: 14-day critical mission; 3: Juragan Bangkrut!)
-  let bankruptcyTriggered: string | null = null;
-  if (!st.testMode) {
+    if (!st.testMode) {
     if (st.money < 0) {
       risk.powerCutUntilDay = st.day + ECONOMY_CONFIG.debt.powerCutDaysOnMinus;
       risk.staffStrikeUntilDay = st.day + 1;
@@ -653,7 +693,7 @@ export function advanceToNextDay(host: AdvanceDayHost): void {
         `🚨 SALDO MINUS! Listrik diputus 1 hari & masa kritis "Lunasi Utang" (${Math.max(0, ECONOMY_CONFIG.debt.criticalDebtDays - elapsed)} hari lagi).`
       );
       if (elapsed >= ECONOMY_CONFIG.debt.criticalDebtDays) {
-        bankruptcyTriggered = 'Gagal melunasi saldo minus & utang dalam 14 hari masa kritis.';
+        ctx.bankruptcyTriggered = 'Gagal melunasi saldo minus & utang dalam 14 hari masa kritis.';
       }
     } else if (risk.loanBalance <= 0) {
       risk.criticalDebtStartDay = null;
@@ -679,7 +719,7 @@ export function advanceToNextDay(host: AdvanceDayHost): void {
       } else {
         const left = ECONOMY_CONFIG.ratingTiers.emergencyRescueDays - (st.day - risk.emergencyRescueStartDay);
         if (left <= 0) {
-          bankruptcyTriggered = 'Gagal menyelesaikan misi darurat "Selamatkan Nama Kos" dalam 7 hari.';
+          ctx.bankruptcyTriggered = 'Gagal menyelesaikan misi darurat "Selamatkan Nama Kos" dalam 7 hari.';
         }
       }
     } else if (st.rating >= ECONOMY_CONFIG.ratingTiers.emergencyTargetRating && risk.emergencyRescueStartDay != null) {
@@ -719,13 +759,5 @@ export function advanceToNextDay(host: AdvanceDayHost): void {
     st.prospectiveTenant = null;
     events.push('Hari ini belum ada calon penghuni datang (cek Rating / aktifkan Promo di HP → Bank).');
   }
-
-  host.syncAndSave();
-
-  if (bankruptcyTriggered) {
-    host.openBankruptcyModal(bankruptcyTriggered);
-    return;
-  }
-
-  host.openDaySummaryModal(events, monthlyBillSummaryHtml);
 }
+
