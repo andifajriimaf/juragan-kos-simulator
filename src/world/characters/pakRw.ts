@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimatedFbxCharacter, CharacterGesture, QuaterniusCharOptions, RiggedGlbBundle } from './types';
-import { computeSkinnedBox3 } from './modelUtils';
+import { computeSkinnedBox3, normalizeCharacterPaletteMaterials } from './modelUtils';
 
 export function createPakRw(
   bundle: RiggedGlbBundle,
@@ -14,15 +14,9 @@ export function createPakRw(
     if (m.isMesh) {
       m.castShadow = true;
       m.receiveShadow = true;
-      const mats = Array.isArray(m.material) ? m.material : [m.material];
-      for (const mat of mats) {
-        if (mat instanceof THREE.MeshStandardMaterial) {
-          mat.metalness = 0;
-          mat.roughness = Math.max(mat.roughness, 0.55);
-        }
-      }
     }
   });
+  normalizeCharacterPaletteMaterials(cloned);
 
   // Normalize Pak RW to 1.70m standing height and ground feet cleanly at y = 0
   const box = computeSkinnedBox3(cloned);

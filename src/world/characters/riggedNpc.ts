@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimatedFbxCharacter, CharacterGesture, RiggedGlbBundle } from './types';
-import { computeSkinnedBox3 } from './modelUtils';
+import { computeSkinnedBox3, normalizeCharacterPaletteMaterials } from './modelUtils';
 
 // Invisible low-poly click/aim hitbox shared by every rigged NPC
 let sharedNpcHitboxGeo: THREE.CylinderGeometry | null = null;
@@ -30,21 +30,12 @@ function prepareRiggedClone(bundle: RiggedGlbBundle, targetHeight: number) {
   const isMobileDevice =
     (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) ||
     (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
+  normalizeCharacterPaletteMaterials(cloned);
   cloned.traverse((obj) => {
     const m = obj as THREE.Mesh;
     if (m.isMesh) {
       m.castShadow = !isMobileDevice;
       m.receiveShadow = true;
-      // Characters are cloth/skin/hair — never metal. Some exports (e.g. Ibu Kos
-      // PaletteMaterial) omit metallic/roughness factors, leaving glTF defaults
-      // (metallic 1) to the texture; clamp to a soft casual-game fabric/skin range.
-      const mats = Array.isArray(m.material) ? m.material : [m.material];
-      for (const mat of mats) {
-        if (mat instanceof THREE.MeshStandardMaterial) {
-          mat.metalness = 0;
-          mat.roughness = Math.max(mat.roughness, 0.55);
-        }
-      }
       // Prevent SkinnedMesh bind-pose bounding spheres from falsely culling walking/carrying NPCs (e.g. Ojol)
       m.frustumCulled = false;
       // Skip CPU-skinning 70k-vertex SkinnedMeshes during raycasting; the 12-triangle hitbox below handles clicks/aiming!
