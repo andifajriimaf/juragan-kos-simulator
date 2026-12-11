@@ -4712,6 +4712,79 @@ class JuraganKosGame {
     this.elapsed += dt;
 
     if (this.started && !this.modalOpen) {
+      const { prevHour, curHour } = this.tickGameClock(dt);
+      this.tickLaundry(dt);
+      this.tickWarung(dt);
+      this.tickProspectiveArrival(dt);
+      this.tickSpontaneousComplaint(dt);
+
+      this.tickNightGuestEvents(prevHour, curHour);
+      this.tickHourChangeEvents(prevHour, curHour);
+      this.tickOjolTimeout();
+
+      if (curHour !== prevHour || Math.floor(this.elapsed * 2) !== Math.floor((this.elapsed - dt) * 2)) {
+        this.updateHUD();
+      }
+    } else if (this.started && this.modalOpen && this.laundryPanelOpen) {
+      // Keep washing machine timers ticking live while viewing the Laundry Kasir panel!
+      this.tickLaundry(dt);
+      this.tickWarung(dt);
+      this.tickProspectiveArrival(dt);
+      this.laundryModalRefreshTimer += dt;
+      if (this.laundryModalRefreshTimer >= 0.6) {
+        this.laundryModalRefreshTimer = 0;
+        this.openLaundryPanelModal();
+      }
+    }
+
+    const prevPx = this.controls.playerPos.x;
+    const prevPz = this.controls.playerPos.z;
+    const isSprintingNow = this.updatePlayerAudioAndEnergy(dt, prevPx, prevPz);
+    const onTitleScreen = !this.started && !this.elStartOverlay.classList.contains('hidden');
+    const savedTime = this.state.timeOfDay;
+    const savedWeather = this.state.weather;
+    if (onTitleScreen) {
+      // Tampilkan pencahayaan pagi cerah pada layar menu utama tanpa mengubah save pemain
+      this.state.timeOfDay = 10.2;
+      this.state.weather = 'sunny';
+    }
+    this.world.setPlayerSitting(this.controls.isSitting);
+    this.world.setPlayerSprinting(isSprintingNow);
+    this.world.update(
+      dt,
+      this.elapsed,
+      this.state,
+      this.controls.playerPos,
+      this.camera.position,
+      this.controls.cameraMode === 'isometric'
+    );
+    if (onTitleScreen) {
+      this.state.timeOfDay = savedTime;
+      this.state.weather = savedWeather;
+    }
+    this.raycastTimer += dt;
+    if (this.raycastTimer >= (this.isAndroidDevice ? 0.22 : this.isMobileDevice ? 0.16 : 0.1)) {
+      this.raycastTimer = 0;
+      this.updateRaycast();
+    }
+    if (onTitleScreen) this.updateTitleCamera();
+    if (!this.isMobileDevice && this.world.consumeShadowDirty()) {
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+    this.renderer.render(this.scene(), this.camera);
+    if (onTitleScreen) {
+      this.titleBootFramesLeft -= 1;
+      if (this.titleBootFramesLeft <= 0) {
+        this.titleScreenFrozen = true;
+      }
+    }
+    if (!this.bootLoaderDismissed) {
+      this.bootLoaderDismissed = true;
+      (window as Window & { __finishBootLoader?: () => void }).__finishBootLoader?.();
+    }
+  };
+
+  private tickGameClock(dt: number): { prevHour: number; curHour: number } {
       this.laundryPanelOpen = false;
       // Progress in-game clock (~1 hour per 14 real seconds, scaled by timeSpeed 1x/2x/3x)
       const prevHour = Math.floor(this.state.timeOfDay);
@@ -4740,11 +4813,10 @@ class JuraganKosGame {
           'warn'
         );
       }
-      this.tickLaundry(dt);
-      this.tickWarung(dt);
-      this.tickProspectiveArrival(dt);
-      this.tickSpontaneousComplaint(dt);
+      return { prevHour, curHour };
+  }
 
+  private tickNightGuestEvents(prevHour: number, curHour: number): void {
       // Tamu malam tidak boleh tersisa di pagi/siang hari (06:00-19:30)
       if (this.state.nightGuest.active && this.state.timeOfDay >= 6 && this.state.timeOfDay < 19.5) {
         this.state.nightGuest.active = false;
@@ -4785,7 +4857,9 @@ class JuraganKosGame {
         this.toast('Kang Ujang berhasil menertibkan & memulangkan tamu jam malam! (+Rating)');
         this.syncAndSave();
       }
+  }
 
+  private tickHourChangeEvents(prevHour: number, curHour: number): void {
       if (curHour !== prevHour) {
         this.refreshTenantActivities();
         if (curHour === 21) {
@@ -4846,25 +4920,9 @@ class JuraganKosGame {
           }
         }
       }
-      this.tickOjolTimeout();
+  }
 
-      if (curHour !== prevHour || Math.floor(this.elapsed * 2) !== Math.floor((this.elapsed - dt) * 2)) {
-        this.updateHUD();
-      }
-    } else if (this.started && this.modalOpen && this.laundryPanelOpen) {
-      // Keep washing machine timers ticking live while viewing the Laundry Kasir panel!
-      this.tickLaundry(dt);
-      this.tickWarung(dt);
-      this.tickProspectiveArrival(dt);
-      this.laundryModalRefreshTimer += dt;
-      if (this.laundryModalRefreshTimer >= 0.6) {
-        this.laundryModalRefreshTimer = 0;
-        this.openLaundryPanelModal();
-      }
-    }
-
-    const prevPx = this.controls.playerPos.x;
-    const prevPz = this.controls.playerPos.z;
+  private updatePlayerAudioAndEnergy(dt: number, prevPx: number, prevPz: number): boolean {
     this.controls.update(
       dt,
       this.elapsed,
@@ -4938,34 +4996,10 @@ class JuraganKosGame {
       this.elTouchSprint.classList.toggle('active', locked);
       this.elTouchSprint.textContent = locked ? '🏃 Lari: ON' : '🏃 Lari';
     }
-    const onTitleScreen = !this.started && !this.elStartOverlay.classList.contains('hidden');
-    const savedTime = this.state.timeOfDay;
-    const savedWeather = this.state.weather;
-    if (onTitleScreen) {
-      // Tampilkan pencahayaan pagi cerah pada layar menu utama tanpa mengubah save pemain
-      this.state.timeOfDay = 10.2;
-      this.state.weather = 'sunny';
-    }
-    this.world.setPlayerSitting(this.controls.isSitting);
-    this.world.setPlayerSprinting(isSprintingNow);
-    this.world.update(
-      dt,
-      this.elapsed,
-      this.state,
-      this.controls.playerPos,
-      this.camera.position,
-      this.controls.cameraMode === 'isometric'
-    );
-    if (onTitleScreen) {
-      this.state.timeOfDay = savedTime;
-      this.state.weather = savedWeather;
-    }
-    this.raycastTimer += dt;
-    if (this.raycastTimer >= (this.isAndroidDevice ? 0.22 : this.isMobileDevice ? 0.16 : 0.1)) {
-      this.raycastTimer = 0;
-      this.updateRaycast();
-    }
-    if (onTitleScreen) {
+    return isSprintingNow;
+  }
+
+  private updateTitleCamera(): void {
       // Fokus ke depan bangunan Kos Berkah: di portrait tepat di tengah layar, di landscape split kiri sinematik
       if (this.camera.aspect < 1.0) {
         this.camera.position.set(1.2, 6.2, 16.5);
@@ -4976,22 +5010,7 @@ class JuraganKosGame {
         this.camera.position.set(Math.sin(angle) * radius - 2.6, 7.2, 1.8 + Math.cos(angle) * radius);
         this.camera.lookAt(-2.6, 2.1, -2.2);
       }
-    }
-    if (!this.isMobileDevice && this.world.consumeShadowDirty()) {
-      this.renderer.shadowMap.needsUpdate = true;
-    }
-    this.renderer.render(this.scene(), this.camera);
-    if (onTitleScreen) {
-      this.titleBootFramesLeft -= 1;
-      if (this.titleBootFramesLeft <= 0) {
-        this.titleScreenFrozen = true;
-      }
-    }
-    if (!this.bootLoaderDismissed) {
-      this.bootLoaderDismissed = true;
-      (window as Window & { __finishBootLoader?: () => void }).__finishBootLoader?.();
-    }
-  };
+  }
 
   private bootLoaderDismissed = false;
 
