@@ -167,6 +167,7 @@ import {
 import { updateRaycastTarget, type RaycastTargetHost } from './ui/interactions/raycastTargetSystem';
 import { launchRpgDialogue } from './ui/dialogue/rpgDialogueLauncher';
 import { launchQuickRepairMinigame } from './ui/modals/quickRepairMinigame';
+import { launchSweepCleanMinigame } from './ui/modals/sweepCleanMinigame';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
 import { openSettingsModal, type SettingsModalHost } from './ui/modals/settingsModal';
@@ -2502,6 +2503,26 @@ class JuraganKosGame {
     );
   }
 
+  private openSweepCleanMinigame(
+    title: string,
+    desc: string,
+    onDone: (sweptManually: boolean) => void
+  ) {
+    const self = this;
+    launchSweepCleanMinigame(
+      {
+        get modalOpen() { return self.modalOpen; },
+        openModal: (t, h) => this.openModal(t, h),
+        closeModal: () => this.closeModal(),
+        recordWeeklyProgress: (k, d) => this.recordWeeklyProgress(k, d),
+        clampRating: (d, src) => this.clampRating(d, src),
+      },
+      title,
+      desc,
+      onDone
+    );
+  }
+
   private enterPhotoMode() {
     document.body.classList.add('photo-mode');
     document.getElementById('btn-exit-photo-mode')?.remove();
@@ -2628,6 +2649,7 @@ class JuraganKosGame {
       recordDailyActivity: () => this.recordDailyActivity(),
       adjustTenantSatisfaction: (t, delta) => this.adjustTenantSatisfaction(t, delta),
       openQuickRepairMinigame: (title, desc, onDone) => this.openQuickRepairMinigame(title, desc, onDone),
+      openSweepCleanMinigame: (title, desc, onDone) => this.openSweepCleanMinigame(title, desc, onDone),
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       setPlayerHandProp: (kind, duration) => this.world.setPlayerHandProp(kind, duration),
       spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),

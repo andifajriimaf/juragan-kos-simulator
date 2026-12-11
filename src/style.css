@@ -5725,3 +5725,81 @@ body.reduce-motion .hud-level-pop {
   animation-duration: 0.01ms !important;
 }
 
+/* Minigame Sapu / Pel (usap 4 titik kotoran, muat rapi di HP landscape) */
+.sweep-pad {
+  position: relative;
+  height: 118px;
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(148, 163, 184, 0.14) 0 1px,
+      transparent 1px 44px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(148, 163, 184, 0.14) 0 1px,
+      transparent 1px 44px
+    ),
+    linear-gradient(135deg, #fef3c7, #f5f5f4);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  margin-bottom: 8px;
+}
+.sweep-pad:active {
+  cursor: grabbing;
+}
+.sweep-spot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  background: rgba(120, 113, 108, 0.22);
+  border: 1.5px dashed rgba(120, 113, 108, 0.5);
+  transition: transform 0.22s ease, opacity 0.28s ease, background 0.2s ease;
+  pointer-events: none;
+}
+.sweep-spot.cleaned {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: rgba(34, 197, 94, 0.55);
+  transform: translate(-50%, -50%) scale(1.18);
+  opacity: 0.25;
+}
+.sweep-broom {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  font-size: 26px;
+  pointer-events: none;
+  opacity: 0.7;
+  transition: opacity 0.12s ease;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.22));
+}
+.sweep-broom.active {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(-24deg) scale(1.12);
+}
+.sweep-progress-track {
+  background: #e2e8f0;
+  border-radius: 999px;
+  height: 9px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+.sweep-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b, #22c55e);
+  transition: width 0.16s ease;
+}
+
+

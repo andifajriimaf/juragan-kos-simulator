@@ -19,27 +19,39 @@ export interface YardTrashHost {
   recordDailyActivity(): void;
   adjustTenantSatisfaction(t: NonNullable<RoomState['tenant']>, delta: number): void;
   openQuickRepairMinigame(title: string, desc: string, onDone: (perfect?: boolean) => void): void;
+  openSweepCleanMinigame(title: string, desc: string, onDone: (sweptManually: boolean) => void): void;
   playPlayerGesture(gesture: 'repair', duration?: number): void;
   setPlayerHandProp(kind: 'broom' | 'watering', duration?: number): void;
   spawnPlayerFeedback(kind: 'dust' | 'sparkle'): void;
 }
 
-/** Satu tumpukan sampah di halaman: sapu bersih, dapat bonus kebersihan. */
+/** Satu tumpukan sampah di halaman: minigame usap sapu singkat (+tombol Lewati), dapat bonus kebersihan. */
 export function performTrashInteraction(host: YardTrashHost, trashId?: string): void {
   const st = host.currentState();
   const spot = st.trashSpots.find((t) => t.id === trashId);
-  if (spot && spot.active) {
-    spot.active = false;
-    st.money += 15_000;
-    st.totalEarned += 15_000;
-    host.clampRating(0.08);
-    sfx.playSweep();
-    host.playPlayerGesture('repair', 0.95);
-    host.setPlayerHandProp('broom', 1.6);
-    host.spawnPlayerFeedback('dust');
-    host.toast('Sampah bersih! Dapat bonus kebersihan +Rp 15.000');
-    host.syncAndSave();
-  }
+  if (!spot || !spot.active) return;
+
+  host.openSweepCleanMinigame(
+    '🧹 Sapu & Bersihkan Sampah',
+    'Usap kotoran di lantai teras/halaman sampai bersih (+Rp 15.000 & +0,08★ Rating)!',
+    (sweptManually) => {
+      if (!spot.active) return;
+      spot.active = false;
+      st.money += 15_000;
+      st.totalEarned += 15_000;
+      host.clampRating(0.08, 'cleanliness');
+      sfx.playSweep();
+      host.playPlayerGesture('repair', 0.95);
+      host.setPlayerHandProp('broom', 1.6);
+      host.spawnPlayerFeedback(sweptManually ? 'sparkle' : 'dust');
+      host.toast(
+        sweptManually
+          ? 'Sampah disapu kinclong! Bonus +Rp 15.000 & +0,03★ sapu manual.'
+          : 'Sampah bersih! Dapat bonus kebersihan +Rp 15.000'
+      );
+      host.syncAndSave();
+    }
+  );
 }
 
 /** Tugas halaman harian: sapu pagi (sebelum 14.00) atau siram sore. */
@@ -60,9 +72,9 @@ export function performYardChoreInteraction(host: YardTrashHost): void {
   }
   if (routineDone && activeYardTrash.length > 0) {
     const trashPay = activeYardTrash.length * 15_000;
-    host.openQuickRepairMinigame(
+    host.openSweepCleanMinigame(
       `🧹 Sapu ${activeYardTrash.length} Sampah Halaman & Teras`,
-      `Ketuk 3× untuk menyapu bersih ${activeYardTrash.length} tumpukan sampah di halaman & depan kamar (+${formatRupiah(trashPay)})!`,
+      `Usap untuk menyapu bersih ${activeYardTrash.length} tumpukan sampah di halaman & depan kamar (+${formatRupiah(trashPay)})!`,
       () => {
         let cleared = 0;
         for (const s of st.trashSpots) {
@@ -90,10 +102,11 @@ export function performYardChoreInteraction(host: YardTrashHost): void {
   }
   const chorePay = host.scaleRewardByLevel(2_500);
   const coinPay = host.scaleRewardByLevel(2_500);
-  host.openQuickRepairMinigame(
+  const runChore = isMorning ? host.openSweepCleanMinigame : host.openQuickRepairMinigame;
+  runChore(
     isMorning ? '🧹 Sapu Halaman Pagi' : '🌿 Siram Tanaman & Rapikan Teras',
     isMorning
-      ? `Ketuk 3× untuk menyapu daun, debu & sampah di halaman pagi (+${formatRupiah(chorePay)} & +0,08★ Rating)!`
+      ? `Usap untuk menyapu daun, debu & sampah di halaman pagi (+${formatRupiah(chorePay)} & +0,08★ Rating)!`
       : `Ketuk 3× untuk menyiram tanaman, merapikan teras & bersihkan sampah halaman (+${formatRupiah(chorePay)} & +0,08★ Rating)!`,
     () => {
       if (isMorning) chores.sweptMorning = true;
