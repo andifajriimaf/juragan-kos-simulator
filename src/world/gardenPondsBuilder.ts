@@ -121,6 +121,13 @@ function buildSmallGardenPond(host: GardenPondsHost): { fx0: number; fz0: number
 }
 
 function buildCentralKoiPond(host: GardenPondsHost, basinFloorMat: THREE.Material): void {
+  const { cxK, czK, luxMarbleMat, luxGoldMat, luxDarkStoneMat } = buildCentralPondBasin(host, basinFloorMat);
+  buildCentralFountainTower(host, cxK, czK, luxMarbleMat, luxGoldMat, luxDarkStoneMat);
+  buildCentralKoiLife(host, cxK, czK, luxDarkStoneMat);
+  buildCentralPondBenches(host, cxK, czK);
+}
+
+function buildCentralPondBasin(host: GardenPondsHost, basinFloorMat: THREE.Material) {
   // 1b. KOLAM KOI MEWAH TENGAH (unlocked after Zona Kedua / Blok B! Replaces the small left pond!)
   host.kolamMewahGroup.visible = false;
   const cxK = 7.45;
@@ -163,7 +170,10 @@ function buildCentralKoiPond(host: GardenPondsHost, basinFloorMat: THREE.Materia
   );
   kWater.position.set(cxK, 0.285, czK);
   host.kolamMewahGroup.add(kWater);
+  return { cxK, czK, luxMarbleMat, luxGoldMat, luxDarkStoneMat };
+}
 
+function buildCentralFountainTower(host: GardenPondsHost, cxK: number, czK: number, luxMarbleMat: THREE.Material, luxGoldMat: THREE.Material, luxDarkStoneMat: THREE.Material): void {
   // 3-tier luxury marble & gold centerpiece fountain tower
   const tPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 0.55, 12), luxMarbleMat);
   tPedestal.position.set(cxK, 0.52, czK);
@@ -238,7 +248,9 @@ function buildCentralKoiPond(host: GardenPondsHost, basinFloorMat: THREE.Materia
     host.kolamMewahGroup.add(rp);
     host.kolamMewahRipples.push(rp);
   }
+}
 
+function buildCentralKoiLife(host: GardenPondsHost, cxK: number, czK: number, luxDarkStoneMat: THREE.Material): void {
   // 5 animated colorful Koi fish swimming smoothly in circles!
   const luxKoiColors = [0xf97316, 0xfef08a, 0xef4444, 0xffffff, 0xfb923c];
   luxKoiColors.forEach((col, ki) => {
@@ -290,7 +302,9 @@ function buildCentralKoiPond(host: GardenPondsHost, basinFloorMat: THREE.Materia
     glow.position.set(bx, 0.6, bz);
     host.kolamMewahGroup.add(glow);
   }
+}
 
+function buildCentralPondBenches(host: GardenPondsHost, cxK: number, czK: number): void {
   // Two matching teak & wrought-iron park benches flanking left & right sides facing the central pond!
   const pondBenchWood = host.mat(0xffffff, 0.62, makeWoodTexture('#9a5b2c', '#6e3d19'));
   const pondBenchIron = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.34, metalness: 0.8 });
