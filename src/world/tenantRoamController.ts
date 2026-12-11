@@ -17,6 +17,8 @@ export interface TenantRoamState {
   stuckSec?: number;
   bestDist?: number;
   stuckCount?: number;
+  /** Seconds spent heading to the current waypoint; watchdog abandons unreachable targets (orbiting NPCs never trip stuck detection). */
+  wpTime?: number;
 }
 
 export interface TenantRoamRoomVisual {
@@ -220,6 +222,7 @@ function updateRoamWalking(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx: 
         roam.stuckSec = 0;
         roam.bestDist = undefined;
         roam.stuckCount = 0;
+        roam.wpTime = 0;
         if (roam.wpIdx >= roam.waypoints.length) {
           rig.setWalking(false);
           if (roam.mode === 'walking_to_room' && roam.returningForActivity) {
@@ -310,6 +313,31 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, idx: number, state: GameSt
     const dz = wp.z - pos.z;
     const dist3 = Math.hypot(dx, dy, dz);
     const speed = 1.48;
+        // Watchdog: an NPC orbiting an obstacle keeps "moving", so stuck detection may
+        // never fire. Abandon any waypoint not reached within 6s regardless of progress.
+        roam.wpTime = (roam.wpTime ?? 0) + dt;
+        if (roam.wpTime > 6) {
+          roam.wpTime = 0;
+          roam.stuckSec = 0;
+          roam.bestDist = undefined;
+          roam.stuckCount = 0;
+          if (roam.mode === 'returning_yard') {
+            const fresh = pickYardSpotForRoam(host, idx, pos, state);
+            roam.faceYaw = fresh[2];
+            roam.benchSeat = undefined;
+            roam.sitAtHangout = false;
+            const wps: { x: number; y: number; z: number }[] = [{ x: pos.x, y: pos.y, z: pos.z }];
+            host.pushKolamSafeWaypoints(wps, pos.x, pos.z, fresh[0], fresh[1]);
+            wps.push({ x: fresh[0], y: 0.0, z: fresh[1] });
+            roam.waypoints = wps;
+            roam.wpIdx = 1;
+          } else if (roam.wpIdx < roam.waypoints.length - 1) {
+            roam.wpIdx += 1;
+          } else {
+            pos.set(wp.x, wp.y, wp.z);
+          }
+          return;
+        }
         const step = Math.min(dist3, speed * dt);
         const horiz = Math.hypot(dx, dz);
         if (horiz > 0.04) {
