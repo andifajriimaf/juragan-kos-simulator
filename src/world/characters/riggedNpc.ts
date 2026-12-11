@@ -509,6 +509,11 @@ export function createRiggedGlbNpc(
         umbrellaGroup.position.set(_vA.x + 0.025, _vA.y + 0.05, _vA.z + 0.045);
       }
     },
+    dispose() {
+      // Release this clone's mixer bindings; shared GLB geometry/materials belong to the cached template.
+      mixer.stopAllAction();
+      mixer.uncacheRoot(root);
+    },
   };
   return character;
 }
