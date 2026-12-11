@@ -737,7 +737,7 @@ class JuraganKosGame {
     };
   }
 
-  private phoneShopCallbacks(): Pick<PhoneCallbacks, 'onBuyPaint' | 'onInstallStock' | 'onBuyFurniture' | 'onBuyExteriorPaint' | 'onTogglePromo' | 'onBuyUpgrade' | 'onOpenSideBusiness'> {
+  private phoneShopCallbacks(): Pick<PhoneCallbacks, 'onBuyPaint' | 'onInstallStock' | 'onBuyFurniture' | 'onBuyFurnitureAll' | 'onBuyExteriorPaint' | 'onTogglePromo' | 'onBuyUpgrade' | 'onOpenSideBusiness'> {
     return {
       onBuyPaint: (roomIdx, pid) => {
         const paint = getWallPaint(pid);
@@ -781,6 +781,31 @@ class JuraganKosGame {
           this.syncAndSave();
           this.phone.refresh(this.state);
         }
+      },
+      onBuyFurnitureAll: (id) => {
+        const item = FURNITURE_CATALOG.find((c) => c.id === id);
+        if (!item) return;
+        const missing = this.state.rooms.filter((r) => !r.furniture[id]);
+        if (missing.length === 0) return;
+        const fromStock = Math.min(this.state.inventory[id] ?? 0, missing.length);
+        const toBuy = missing.length - fromStock;
+        const cost = toBuy * item.price;
+        if (this.state.money < cost) {
+          sfx.playAlert();
+          this.toast(`Saldo belum cukup untuk ${item.name} di ${missing.length} kamar (butuh ${formatRupiah(cost)}).`, 'warn');
+          return;
+        }
+        this.state.money -= cost;
+        if (fromStock > 0) this.state.inventory[id] -= fromStock;
+        for (const room of missing) room.furniture[id] = true;
+        this.clampRating(item.ratingBonus);
+        if (cost > 0) this.logBankTx(`Beli ${item.name} massal ×${toBuy} (${missing.length} kamar)`, -cost, 'belanja');
+        sfx.playPlace();
+        this.toast(
+          `${item.name} terpasang di ${missing.length} kamar (${missing.map((r) => r.id).join(', ')})!${cost > 0 ? ` Total ${formatRupiah(cost)}.` : ''}`
+        );
+        this.syncAndSave();
+        this.phone.refresh(this.state);
       },
       onBuyExteriorPaint: (paintId) => {
         const paint = EXTERIOR_PAINT_CATALOG.find((p) => p.id === paintId);

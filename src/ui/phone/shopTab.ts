@@ -162,6 +162,17 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
               } else {
                 btnHtml = `<button class="phone-shop-btn ${canBuy ? 'buy' : 'locked'} shop-row-cta" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>${formatRp(item.price)}</button>`;
               }
+              // Bulk install: furniture is per-room, but one tap can fit every room that
+              // lacks it (existing stock is consumed first, the rest is bought at once).
+              if (!installed) {
+                const missingRooms = st.rooms.filter((r) => !r.furniture[item.id]);
+                if (missingRooms.length >= 2) {
+                  const needBuy = Math.max(0, missingRooms.length - stock);
+                  const bulkCost = needBuy * item.price;
+                  const bulkDisabled = st.money < bulkCost;
+                  btnHtml = `<span style="display:flex;flex-direction:column;gap:4px;">${btnHtml}<button class="phone-shop-btn ${bulkDisabled ? 'locked' : 'stock'} shop-row-cta" data-shop-buy-all="${item.id}" ${bulkDisabled ? 'disabled' : ''}>Semua Kamar ×${missingRooms.length} · ${bulkCost > 0 ? formatRp(bulkCost) : 'Stok'}</button></span>`;
+                }
+              }
               const isReqItem = item.id === 'ac' && requestedAc;
               return `
                 <div class="phone-shop-row ${installed ? 'installed' : ''}${isReqItem ? ' shop-requested' : ''}">
@@ -202,7 +213,7 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
           <h4>Panduan Toko Online</h4>
           <ul class="phone-guide-list">
             <li><b>1. Pilih Kamar:</b> Ketuk <b>K.101 / K.102 / K.103</b> di atas (kamar kosong butuh Kasur dulu biar bisa dihuni).</li>
-            <li><b>2. Beli &amp; Langsung Pasang:</b> Ketuk tombol harga — barang otomatis terpasang di kamar terpilih!</li>
+            <li><b>2. Beli &amp; Langsung Pasang:</b> Ketuk tombol harga — barang terpasang di kamar terpilih. Tombol <b>Semua Kamar</b> memasang furnitur yang sama ke semua kamar yang belum punya (stok dipakai dulu, sisanya dibeli sekaligus).</li>
             <li><b>3. Tab Renovasi, Peliharaan, &amp; Staf:</b> Upgrade bangunan &amp; tema di Renovasi, adopsi hewan di Peliharaan, dan rekrut/atur gaji staf di tab Staf.</li>
           </ul>
           <button type="button" class="phone-guide-btn" id="btn-dismiss-shop-guide">Tutup Panduan</button>

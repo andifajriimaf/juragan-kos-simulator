@@ -412,6 +412,11 @@ function handlePhoneShopSection(ctx: PhoneClickCtx): boolean {
     host.cb.onInstallStock(host.shopRoomIdx, stockBtn.dataset.shopStock as FurnitureType);
     return true;
   }
+  const buyAllBtn = pick('[data-shop-buy-all]');
+  if (buyAllBtn) {
+    host.cb.onBuyFurnitureAll(buyAllBtn.dataset.shopBuyAll as FurnitureType);
+    return true;
+  }
   const buyBtn = pick('[data-shop-buy]');
   if (buyBtn) {
     host.cb.onBuyFurniture(host.shopRoomIdx, buyBtn.dataset.shopBuy as FurnitureType);
