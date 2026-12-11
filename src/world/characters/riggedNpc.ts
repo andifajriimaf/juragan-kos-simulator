@@ -58,6 +58,22 @@ function prepareRiggedClone(bundle: RiggedGlbBundle, targetHeight: number) {
   let baseClonedY = -box.min.y * sc;
   cloned.scale.setScalar(sc);
   cloned.position.set(-center.x * sc, baseClonedY, -center.z * sc);
+  // Hemmed outfits (Ibu Kos' daster, Pak Budi's sarong) hang BELOW the feet, so mesh-box
+  // grounding leaves the soles floating in the air. When the foot bones clearly sit above
+  // the box floor, drop the rig until the soles (ankle bone minus ~9cm) rest at y=0.
+  // Pants/shorts models have feet at the box floor, so their grounding is untouched.
+  const footBones = findRigBones(cloned);
+  const soleProbe = new THREE.Vector3();
+  let soleY = Infinity;
+  for (const fb of [footBones.footLBone, footBones.footRBone]) {
+    if (!fb) continue;
+    fb.getWorldPosition(soleProbe);
+    soleY = Math.min(soleY, soleProbe.y - 0.09 * sc);
+  }
+  if (Number.isFinite(soleY) && soleY > 0.015) {
+    cloned.position.y -= soleY;
+    baseClonedY = cloned.position.y;
+  }
   root.add(cloned);
   return { root, cloned, baseClonedY, sc };
 }
