@@ -421,6 +421,12 @@ function settleTenantsAndRating(ctx: AdvanceDayCtx): void {
   const difficulty = getDifficulty(st);
   const rival = getRivalStats(st);
   rooms.forEach((r, rIdx) => {
+    const roomHasBroken = applyFurnitureWearRoom(host, st, r, events);
+    settleRoomRentDay(ctx, r, rIdx, roomHasBroken, disciplineActive, difficulty, rival);
+  });
+  settleCleanlinessRatingBump(ctx);
+}
+function applyFurnitureWearRoom(host: AdvanceDayHost, st: GameState, r: RoomState, events: string[]): boolean {
     // Furniture wear & cheap-repair rebreak check
     if (!r.furnitureCondition) r.furnitureCondition = {};
     let roomHasBroken = false;
@@ -449,7 +455,11 @@ function settleTenantsAndRating(ctx: AdvanceDayCtx): void {
         roomHasBroken = true;
       }
     }
+  return roomHasBroken;
+}
 
+function settleRoomRentDay(ctx: AdvanceDayCtx, r: RoomState, rIdx: number, roomHasBroken: boolean, disciplineActive: boolean, difficulty: ReturnType<typeof getDifficulty>, rival: ReturnType<typeof getRivalStats>): void {
+  const { host, st, trashSpots, events, sp } = ctx;
     if (!r.tenant) return;
     const t = r.tenant;
     t.daysStayed += 1;
@@ -617,8 +627,10 @@ function settleTenantsAndRating(ctx: AdvanceDayCtx): void {
       }
       spot.active = true;
     }
-  });
+}
 
+function settleCleanlinessRatingBump(ctx: AdvanceDayCtx): void {
+  const { host, st, rooms, trashSpots } = ctx;
   // Cleanliness & high-satisfaction daily rating bump (slow & meaningful!)
   const dirtyNow = trashSpots.filter((s) => s.active).length;
   if (dirtyNow === 0 && ctx.occupiedCount > 0) {
