@@ -40,6 +40,29 @@ export function performDispenserInteraction(host: KioskHost, target: Interactabl
   const galonRestockCost = st.testMode ? 0 : 70_000; // 5 galon @ Rp 14rb
   const tokenSellPrice = 25_000; // Token PLN 20rb + admin Rp 5rb -> untung bersih Rp 5rb/transaksi
   const tokenRestockCost = st.testMode ? 0 : 100_000; // 5 kuota token 20rb @ Rp 20rb
+  const ctx: DispenserCtx = { st, chores, galonSold, tokenSold, galonStock, tokenQuota, occupiedCount, galonPay, canRefillCommunal, galonSellPrice, galonRestockCost, tokenSellPrice, tokenRestockCost };
+  renderDispenserModal(host, ctx);
+  bindDispenserButtons(host, target, ctx);
+
+}
+interface DispenserCtx {
+  st: GameState;
+  chores: ReturnType<KioskHost['ensureDailyChores']>;
+  galonSold: number;
+  tokenSold: number;
+  galonStock: number;
+  tokenQuota: number;
+  occupiedCount: number;
+  galonPay: number;
+  canRefillCommunal: boolean;
+  galonSellPrice: number;
+  galonRestockCost: number;
+  tokenSellPrice: number;
+  tokenRestockCost: number;
+}
+
+function renderDispenserModal(host: KioskHost, ctx: DispenserCtx): void {
+  const { st, chores, galonSold, tokenSold, galonStock, tokenQuota, occupiedCount, galonPay, canRefillCommunal, galonSellPrice, galonRestockCost, tokenSellPrice, tokenRestockCost } = ctx;
   host.openModal(
     '💧 Kios Teras: Galon & Token Listrik',
     `
@@ -89,6 +112,10 @@ export function performDispenserInteraction(host: KioskHost, target: Interactabl
     </div>
     `
   );
+}
+
+function bindDispenserButtons(host: KioskHost, target: InteractableInfo, ctx: DispenserCtx): void {
+  const { st, chores, galonSold, tokenSold, galonStock, tokenQuota, occupiedCount, galonPay, canRefillCommunal, galonSellPrice, galonRestockCost, tokenSellPrice, tokenRestockCost } = ctx;
   document.getElementById('btn-kios-buy-galon')?.addEventListener('click', () => {
     if (st.money < galonRestockCost) {
       sfx.playAlert();
@@ -195,3 +222,4 @@ export function performDispenserInteraction(host: KioskHost, target: Interactabl
     host.closeModal();
   });
 }
+
