@@ -597,7 +597,41 @@ function buildLaundryMachines(host: SideBusinessHost, g: THREE.Group, isLuxLaund
       machineXs.forEach((wx, mi) => {
         const mg = new THREE.Group();
         mg.position.set(wx, 0.14, -0.92);
-        // 4 rubber leveling feet + recessed dark plinth
+          const { drumSpinGroup, clothesPile, waterDisc, ledMat, clothColors } = buildWasherUnit(host, mg, brushedMetalMat, darkRubberMat, chromeBezelMat);
+        const { dryerSpinGroup, dryerClothesPile, dryerGlowDisc, dryerLedMat } = buildDryerUnit(host, mg, brushedMetalMat, darkRubberMat, chromeBezelMat, clothColors);
+        const badge = makeBadgeSprite(`M${mi + 1}`, '#64748b');
+        badge.scale.set(0.38, 0.38, 1);
+        badge.position.set(0, 2.22, 0.12);
+        mg.add(badge);
+
+        tagInteractable(mg, {
+          id: `laundry_machine_${mi}`,
+          kind: 'laundry_machine',
+          laundryIndex: mi,
+          label: `Mesin Cuci & Pengering #${mi + 1}`,
+        });
+        host.sideBusinessGroup.add(mg);
+        host.interactables.push(mg);
+        host.laundryMachines.push({
+          group: mg,
+          drumSpinGroup,
+          clothesPile,
+          waterDisc,
+          dryerSpinGroup,
+          dryerClothesPile,
+          dryerGlowDisc,
+          dryerLedMat,
+          baseX: wx,
+          ledMat,
+          badge,
+          lastBadgeKey: `M${mi + 1}|#64748b`,
+        });
+      });
+      host.sideBusinessGroup.add(host.laundryCustomersGroup);
+}
+
+function buildWasherUnit(host: SideBusinessHost, mg: THREE.Group, brushedMetalMat: THREE.Material, darkRubberMat: THREE.Material, chromeBezelMat: THREE.Material) {
+      // 4 rubber leveling feet + recessed dark plinth
         for (const fx of [-0.32, 0.32]) {
           for (const fz of [-0.25, 0.25]) {
             const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.045, 10), darkRubberMat);
@@ -719,8 +753,11 @@ function buildLaundryMachines(host: SideBusinessHost, g: THREE.Group, isLuxLaund
         );
         glassDisc.position.set(0, 0.46, 0.368);
         mg.add(glassDisc);
+  return { drumSpinGroup, clothesPile, waterDisc, ledMat, clothColors };
+}
 
-        // === TOP TIER: STACKED TUMBLE DRYER (Mesin Pengering Tingkat Atas) ===
+function buildDryerUnit(host: SideBusinessHost, mg: THREE.Group, brushedMetalMat: THREE.Material, darkRubberMat: THREE.Material, chromeBezelMat: THREE.Material, clothColors: number[]) {
+      // === TOP TIER: STACKED TUMBLE DRYER (Mesin Pengering Tingkat Atas) ===
         // Stacking bracket trim between bottom washer & top dryer
         host.addBox(0.79, 0.035, 0.65, 0, 1.02, 0, host.mat(0x334155, 0.55), mg);
         // Dryer main cabinet (warm pearl-silver tint to distinguish from bottom washer)
@@ -819,36 +856,7 @@ function buildLaundryMachines(host: SideBusinessHost, g: THREE.Group, isLuxLaund
         );
         dryerGlass.position.set(0, 1.4, 0.358);
         mg.add(dryerGlass);
-
-        const badge = makeBadgeSprite(`M${mi + 1}`, '#64748b');
-        badge.scale.set(0.38, 0.38, 1);
-        badge.position.set(0, 2.22, 0.12);
-        mg.add(badge);
-
-        tagInteractable(mg, {
-          id: `laundry_machine_${mi}`,
-          kind: 'laundry_machine',
-          laundryIndex: mi,
-          label: `Mesin Cuci & Pengering #${mi + 1}`,
-        });
-        host.sideBusinessGroup.add(mg);
-        host.interactables.push(mg);
-        host.laundryMachines.push({
-          group: mg,
-          drumSpinGroup,
-          clothesPile,
-          waterDisc,
-          dryerSpinGroup,
-          dryerClothesPile,
-          dryerGlowDisc,
-          dryerLedMat,
-          baseX: wx,
-          ledMat,
-          badge,
-          lastBadgeKey: `M${mi + 1}|#64748b`,
-        });
-      });
-      host.sideBusinessGroup.add(host.laundryCustomersGroup);
+  return { dryerSpinGroup, dryerClothesPile, dryerGlowDisc, dryerLedMat };
 }
 
 function buildKioskSnackProps(host: SideBusinessHost, g: THREE.Group): void {
