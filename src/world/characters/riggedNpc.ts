@@ -422,8 +422,10 @@ export function createRiggedGlbNpc(
         wasSitting = true;
         cloned.position.y = baseClonedY - 0.34 * sitBlend;
         // Rig-independent sitting pose: works cleanly on ALL tenant GLBs, Ibu Kos, Bapak Kos, & riders!
-        aimBoneToward(bThighL, bShinL, 0.04, -0.06, 0.99, sitBlend);
-        aimBoneToward(bThighR, bShinR, -0.04, -0.06, 0.99, sitBlend);
+        // Thighs tilt slightly downward so knees drop and feet reach the floor/footboard
+        // instead of dangling in the air under a level thigh + vertical shin.
+        aimBoneToward(bThighL, bShinL, 0.04, -0.3, 0.95, sitBlend);
+        aimBoneToward(bThighR, bShinR, -0.04, -0.3, 0.95, sitBlend);
         aimBoneToward(bShinL, bFootL, 0.0, -0.98, 0.18, sitBlend);
         aimBoneToward(bShinR, bFootR, 0.0, -0.98, 0.18, sitBlend);
         aimBoneToward(bArmL, bForeL, 0.12, -0.82, 0.55, sitBlend);

@@ -7,11 +7,11 @@ export type OjolPhase = 'riding_in' | 'dismount_bag' | 'walk_gate' | 'walk_spot'
 
 /**
  * Rider group Y while seated on the courier scooter. The courier scooter's seat top is
- * at y=0.79 (KosWorld.buildOjolScooter) and the sitting pose lowers the rig by 0.34,
- * so hips land on the seat and feet rest near the footboard (top y=0.32) instead of
- * floating ~10 cm above the seat with legs dangling in the air.
+ * at y=0.79 (KosWorld.buildOjolScooter); the hip joint sits ~9 cm above the buttocks
+ * surface and the sitting pose lowers the rig by 0.34, so group Y 0.33 puts the rider's
+ * weight on the seat. Feet reach the footboard via the sitting thigh tilt in riggedNpc.
  */
-export const OJOL_RIDER_SEAT_Y = 0.22;
+export const OJOL_RIDER_SEAT_Y = 0.33;
 
 export interface OjolScooterVisual {
   group: THREE.Group;
