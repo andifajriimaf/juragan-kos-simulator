@@ -52,6 +52,14 @@ export function syncVisitorsAndTrashVisuals(
   host: VisitorsAndTrashSyncHost,
   state: GameState
 ): void {
+  cleanupLeftoverTenantRigs(host, state);
+  syncWifiLedVisual(host, state);
+  syncTrashVisuals(host, state);
+  syncProspectiveVisual(host, state);
+  syncNightGuestVisual(host, state);
+}
+
+function cleanupLeftoverTenantRigs(host: VisitorsAndTrashSyncHost, state: GameState): void {
   for (let idx = state.rooms.length; idx < host.rooms.length; idx++) {
     const rv = host.rooms[idx];
     if (!rv) continue;
@@ -67,7 +75,9 @@ export function syncVisitorsAndTrashVisuals(
     rv.brokenAlertSprite.visible = false;
     rv.darknessBox.visible = false;
   }
+}
 
+function syncWifiLedVisual(host: VisitorsAndTrashSyncHost, state: GameState): void {
   if (state.wifiBroken) {
     host.wifiLedMat.color.setHex(0xef4444);
     host.wifiLedMat.emissive.setHex(0xef4444);
@@ -77,7 +87,9 @@ export function syncVisitorsAndTrashVisuals(
     host.wifiLedMat.emissive.setHex(0x22c55e);
     host.wifiAlertSprite.visible = false;
   }
+}
 
+function syncTrashVisuals(host: VisitorsAndTrashSyncHost, state: GameState): void {
   const activeIds = new Set<string>();
   for (const spot of state.trashSpots) {
     if (!spot.active) continue;
@@ -125,7 +137,9 @@ export function syncVisitorsAndTrashVisuals(
       host.trashMeshes.delete(id);
     }
   }
+}
 
+function syncProspectiveVisual(host: VisitorsAndTrashSyncHost, state: GameState): void {
   const pId = state.prospectiveTenant ? state.prospectiveTenant.id : null;
   if (host.prospectiveId !== pId) {
     if (host.prospectiveRig) {
@@ -200,7 +214,9 @@ export function syncVisitorsAndTrashVisuals(
         .catch((err) => host.logAssetError('Gagal memuat calon anak kos:', err));
     }
   }
+}
 
+function syncNightGuestVisual(host: VisitorsAndTrashSyncHost, state: GameState): void {
   if (state.nightGuest.active && !host.nightGuestRig && !host.nightGuestSpawning) {
     host.nightGuestSpawning = true;
     const ngReqId = ++host.nightGuestReqId;
@@ -247,3 +263,4 @@ export function syncVisitorsAndTrashVisuals(
     host.nightGuestRig = null;
   }
 }
+
