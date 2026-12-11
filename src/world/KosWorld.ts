@@ -2722,25 +2722,34 @@ export class KosWorld {
             }
           }
 
+          this.syncTenantBadge(state, rState, rv, act, hasBrokenItem, hasRepairComplaint);
+
+        }
+      }
+  }
+
+  private syncTenantBadge(state: GameState, rState: GameState['rooms'][number], rv: RoomVisuals, act: string, hasBrokenItem: boolean, hasRepairComplaint: boolean): void {
+    const tenant = rState.tenant;
+    if (!tenant) return;
           const hasReadyArc = Boolean(
-            rState.tenant.storyArcId &&
-              !rState.tenant.storyArcDone &&
-              !rState.tenant.storyArcFailed &&
-              (rState.tenant.storyArcStep ?? 0) < 3 &&
-              state.day >= (rState.tenant.lastArcTriggerDay ?? 0) + 1
+            tenant.storyArcId &&
+              !tenant.storyArcDone &&
+              !tenant.storyArcFailed &&
+              (tenant.storyArcStep ?? 0) < 3 &&
+              state.day >= (tenant.lastArcTriggerDay ?? 0) + 1
           );
           let badge: THREE.Sprite | null = null;
           if (act === 'sleeping') {
             badge = makeBadgeSprite('Zzz', '#4f46e5');
           } else if (hasReadyArc) {
             badge = makeBadgeSprite('★!', '#eab308');
-          } else if (rState.tenant.rentStatus === 'late') {
+          } else if (tenant.rentStatus === 'late') {
             badge = makeBadgeSprite('!', '#dc2626');
           } else if (hasBrokenItem || hasRepairComplaint) {
             badge = makeBadgeSprite('🔧', '#ea580c');
-          } else if (rState.tenant.complaint && !rState.tenant.complaint.resolved) {
+          } else if (tenant.complaint && !tenant.complaint.resolved) {
             badge = makeBadgeSprite('💬', '#0284c7');
-          } else if (rState.tenant.rentStatus === 'due') {
+          } else if (tenant.rentStatus === 'due') {
             badge = makeBadgeSprite('Rp', '#16a34a');
           } else if (act === 'garden_bench') {
             badge = makeBadgeSprite('☕', '#0d9488');
@@ -2751,11 +2760,9 @@ export class KosWorld {
           }
           if (badge) {
             badge.position.set(0, act === 'sleeping' ? 0.65 : 2.25, act === 'sleeping' ? 0.65 : 0);
-            rv.tenantRig.group.add(badge);
+            rv.tenantRig?.group.add(badge);
             rv.tenantBadge = badge;
           }
-        }
-      }
   }
 
   private syncVisitorsAndTrash(state: GameState) {
