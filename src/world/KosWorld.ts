@@ -3358,16 +3358,37 @@ export class KosWorld {
       this.scene.add(this.dramaBadgeSprite);
     }
     const rv = this.rooms[drama.roomIndex];
-    if (rv) {
-      const pos = rv.tenantRig?.group.position;
-      if (pos && rv.tenantRig?.group.parent === this.scene) {
-        this.dramaBadgeBaseY = pos.y + 2.45;
-        this.dramaBadgeSprite.position.set(pos.x, this.dramaBadgeBaseY, pos.z);
-      } else {
-        this.dramaBadgeBaseY = rv.baseY + 2.75;
-        this.dramaBadgeSprite.position.set(rv.centerX, this.dramaBadgeBaseY, -3.2);
-      }
-      this.dramaBadgeSprite.visible = true;
+    if (!rv) {
+      this.dramaBadgeSprite.visible = false;
+      return;
+    }
+    const pos = rv.tenantRig?.group.position;
+    if (pos && rv.tenantRig?.group.parent === this.scene) {
+      this.dramaBadgeBaseY = pos.y + 2.45;
+      this.dramaBadgeSprite.position.set(pos.x, this.dramaBadgeBaseY, pos.z);
+    } else {
+      this.dramaBadgeBaseY = rv.baseY + 2.75;
+      this.dramaBadgeSprite.position.set(rv.centerX, this.dramaBadgeBaseY, -3.2);
+    }
+    this.dramaBadgeSprite.visible = true;
+  }
+
+  /** Per-frame badge follow: tracks the drama tenant while walking and hides itself when the drama ends or its room vanishes. */
+  private updateDramaBadge(state: GameState, elapsed: number): void {
+    const sprite = this.dramaBadgeSprite;
+    if (!sprite || !sprite.visible) return;
+    const drama = state.activeDrama && !state.activeDrama.resolved ? state.activeDrama : null;
+    const rv = drama ? this.rooms[drama.roomIndex] : undefined;
+    if (!drama || !rv) {
+      sprite.visible = false;
+      return;
+    }
+    const bob = Math.sin(elapsed * 4.2) * 0.08;
+    const rig = rv.tenantRig;
+    if (rig && rig.group.parent === this.scene) {
+      sprite.position.set(rig.group.position.x, rig.group.position.y + 2.45 + bob, rig.group.position.z);
+    } else {
+      sprite.position.set(rv.centerX, rv.baseY + 2.75 + bob, -3.2);
     }
   }
 
@@ -3952,6 +3973,7 @@ export class KosWorld {
     this.updateWarungCustomers(dt, elapsed, state);
     this.updateTraffic(dt, playerPos);
     this.updateMobilePerf(dt, elapsed, playerPos);
+    this.updateDramaBadge(state, elapsed);
     const raining = this.updateWeather(dt, state, playerPos);
     this.updateStreetWalkers(dt, state, playerPos);
     this.updateWifiAlert(elapsed, state);
@@ -4099,9 +4121,6 @@ export class KosWorld {
       } else if (buDewiDist < 24 && this.animFrameParity === 0) {
         this.buDewiRig.update(dt * 2);
       }
-    }
-    if (this.dramaBadgeSprite && this.dramaBadgeSprite.visible) {
-      this.dramaBadgeSprite.position.y = this.dramaBadgeBaseY + Math.sin(elapsed * 4.2) * 0.08;
     }
     this.mobileCullFrame++;
     if (this.isMobileGpu && this.rooms.length > 0 && (!this.isAndroidGpu || this.mobileCullFrame % 4 === 0)) {
