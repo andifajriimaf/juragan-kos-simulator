@@ -2388,6 +2388,7 @@ export class KosWorld {
         if (rv.tenantRig) {
           this.removeInteractable(rv.tenantRig.group);
           rv.tenantRig.group.parent?.remove(rv.tenantRig.group);
+          disposeSprite(rv.tenantBadge);
           rv.tenantRig = null;
           rv.tenantBadge = null;
         }
@@ -2465,6 +2466,7 @@ export class KosWorld {
         const act = rState.tenant.activity || 'in_room';
         if (rv.tenantBadge) {
           rv.tenantRig.group.remove(rv.tenantBadge);
+          disposeSprite(rv.tenantBadge);
           rv.tenantBadge = null;
         }
 
