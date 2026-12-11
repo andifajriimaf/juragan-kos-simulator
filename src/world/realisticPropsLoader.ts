@@ -25,6 +25,22 @@ export interface RealisticPropsHost {
 export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
   const loader = createGltfLoader();
 
+  loadAcProp(host, loader);
+  loadBasinProp(host, loader);
+  loadEamesChairProp(host, loader);
+  loadOakTreeProp(host, loader);
+  loadBedProp(host, loader);
+  loadBonsaiProp(host, loader);
+  loadMapleProp(host, loader);
+  loadLightSwitchProp(host, loader);
+  loadStandingFanProp(host, loader);
+  buildSnowfall(host, loader);
+  buildSnowMounds(host, loader);
+  loadSnowPineProp(host, loader);
+  loadHighwayRoadProp(host, loader);
+}
+
+function loadAcProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 1. Realistic Air Conditioner (.glb) centered & scaled cleanly inside every room's AC slot
   loader.load('./models/props/ac.glb', (gltf) => {
     const tpl = gltf.scene;
@@ -50,7 +66,9 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
       mount.add(holder);
     }
   });
+}
 
+function loadBasinProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 2. Realistic Porcelain Basin (.glb) mounted on every room's bathroom vanity (desktop only; mobile keeps lightweight built-in basin to save 2.4MB x 12 rooms VRAM)
   if (!host.isMobileGpu) {
     loader.load('./models/props/basin.glb', (gltf) => {
@@ -75,7 +93,9 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
       }
     });
   }
+}
 
+function loadEamesChairProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 3. Realistic Eames Chair (.glb) mounted on every room's study desk
   loader.load('./models/props/chair_eames.glb', (gltf) => {
     const tpl = gltf.scene;
@@ -90,7 +110,9 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
       mount.add(clone);
     }
   });
+}
 
+function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 4. Clean Realistic Oak Tree Model (.glb) mounted around the kos & street (tree_2/tree_3 had broken offset/tilted exports)
   const treeUrls = ['./models/props/tree.glb'];
   treeUrls.forEach((url, variantIdx) => {
@@ -120,7 +142,9 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
       });
     });
   });
+}
 
+function loadBedProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 4b. Realistic 3D Bed (.glb) mounted on every room's bed & luxury bed slots
   loader.load('./models/props/bed.glb?v=2', (gltf) => {
     const tpl = gltf.scene;
@@ -143,19 +167,25 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
       entry.group.add(clone);
     }
   });
+}
 
+function loadBonsaiProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 4c. Ornamental Bonsai (.glb) template for free player placement from Toko Online
   loader.load('./models/props/bonsai.glb?v=2', (gltf) => {
     host.bonsaiTemplate = gltf.scene;
     host.refreshCustomPlantModels();
   });
+}
 
+function loadMapleProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 4d. Ornamental Japanese Maple (.glb) template for free player placement from Toko Online
   loader.load('./models/props/japanese_maple.glb?v=2', (gltf) => {
     host.mapleTemplate = gltf.scene;
     host.refreshCustomPlantModels();
   });
+}
 
+function loadLightSwitchProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 4e. Wall Light Switch (.glb) mounted beside every room's door
   loader.load('./models/props/light_switch.glb', (gltf) => {
     const tpl = gltf.scene;
@@ -171,7 +201,9 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
       mount.add(clone);
     }
   });
+}
 
+function loadStandingFanProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 4f. Realistic 3D Standing Fan (.glb) mounted on every room's fan slot (facing bed/center)
   loader.load('./models/props/fan_room.glb?v=2', (gltf) => {
     const tpl = gltf.scene;
@@ -190,7 +222,9 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
   });
 
   // (Removed broken roof_tile.glb instanced overlay whose raw un-transformed grey mesh clipped over the terracotta roof)
+}
 
+function buildSnowfall(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 4h. Winter Snow Season (Musim Salju): falling snowflakes + snow lawn blanket + Snowy Pine Trees (.glb)
   {
     const flakeCount = host.isMobileGpu ? 280 : 650;
@@ -230,8 +264,11 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
     host.snowGroup.add(snowPoints);
     host.snowGroup.visible = false;
     host.scene.add(host.snowGroup);
+  }
+}
 
-    // Small decorative snow mounds/drifts around kos fences, corners, yard edges, & expansion lots (no flat white sheets over grass!)
+function buildSnowMounds(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
+  // Small decorative snow mounds/drifts around kos fences, corners, yard edges, & expansion lots (no flat white sheets over grass!)
     const moundSpots: [number, number, number, number][] = [
       // Front fence inner/outer edges (left & right of gate, never blocking gate x=-1.6..1.6)
       [-6.6, 5.45, 0.72, 0.24],
@@ -287,8 +324,11 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
     host.snowCoverGroup.add(moundInst);
     host.snowCoverGroup.visible = false;
     host.scene.add(host.snowCoverGroup);
+  }
+}
 
-    loader.load('./models/props/snow_pine.glb', (gltf) => {
+function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
+  loader.load('./models/props/snow_pine.glb', (gltf) => {
       const tpl = gltf.scene;
       const pineSpots: [number, number, number][] = [
         [-11.2, 4.0, 0.72],
@@ -312,8 +352,9 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
         host.snowCoverGroup.add(clone);
       }
     });
-  }
+}
 
+function loadHighwayRoadProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 4i. Highway Road 3D (.glb) tiled seamlessly along main street at FULL 7m asphalt width (z=7.72..14.72)
   loader.load('./models/props/highway_road.glb', (gltf) => {
     const tpl = gltf.scene;
@@ -335,3 +376,4 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
   });
 
 }
+
