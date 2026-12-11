@@ -2651,7 +2651,9 @@ export class KosWorld {
               state.day >= (tenant.lastArcTriggerDay ?? 0) + 1
           );
           let badge: THREE.Sprite | null = null;
-          if (act === 'sleeping') {
+          // Zzz only when physically asleep in the lying pose — a tenant merely scheduled
+          // as sleeping while walking home must not drag a sleep bubble up the stairs.
+          if (act === 'sleeping' && rv.tenantRig && rv.tenantRig.group.rotation.x < -1) {
             badge = makeBadgeSprite('Zzz', '#4f46e5');
           } else if (hasReadyArc) {
             badge = makeBadgeSprite('★!', '#eab308');

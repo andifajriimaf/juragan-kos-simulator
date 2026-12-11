@@ -185,6 +185,31 @@ function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones:
     actSpecial.clampWhenFinished = true;
   }
 
+  // Measure this clip's authored ground speed (foot excursion / duration, in world units
+  // after the clone's scale) so every character's walk cycle is timeScaled to the SAME
+  // real-world speed. Different GLBs author their strides very differently; a fixed
+  // divisor makes some skate and others strut. Falls back to 1.48 m/s when unmeasurable.
+  let walkAuthoredSpeed = 1.48;
+  const measureFoot = footLBone ?? footRBone;
+  if (actWalk && clipWalk && measureFoot && clipWalk.duration > 0.05) {
+    const dur = clipWalk.duration;
+    const probe = new THREE.Vector3();
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    actWalk.play();
+    for (let i = 0; i < 16; i++) {
+      mixer.setTime((i / 16) * dur);
+      measureFoot.getWorldPosition(probe);
+      if (probe.x < minX) minX = probe.x;
+      if (probe.x > maxX) maxX = probe.x;
+      if (probe.z < minZ) minZ = probe.z;
+      if (probe.z > maxZ) maxZ = probe.z;
+    }
+    actWalk.stop();
+    mixer.setTime(0);
+    const range = Math.max(maxX - minX, maxZ - minZ);
+    if (range > 0.05) walkAuthoredSpeed = range / dur;
+  }
+
   const animState: { current: THREE.AnimationAction | null } = { current: null };
   const switchAction = (next: THREE.AnimationAction | null, fade = 0.22) => {
     if (next === animState.current) {
@@ -247,7 +272,7 @@ function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones:
   const restArmRX = bArmR?.rotation.x ?? 0;
   const restForeLX = bForeL?.rotation.x ?? 0;
   const restForeRX = bForeR?.rotation.x ?? 0;
-  return { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX };
+  return { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, walkAuthoredSpeed, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX };
 }
 
 export function createRiggedGlbNpc(
@@ -258,7 +283,7 @@ export function createRiggedGlbNpc(
   const bones = findRigBones(cloned);
   const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bHead, footLBone, footRBone, isMixamoRig } = bones;
   const { aimBoneToward, _vA } = createAimBoneToward(root);
-  const { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, baseClonedY);
+  const { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, walkAuthoredSpeed, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, baseClonedY);
   let walking = false;
   let sitting = false;
   let carrying = false;
@@ -399,7 +424,7 @@ export function createRiggedGlbNpc(
           const moved = Math.hypot(root.position.x - lastPosX, root.position.z - lastPosZ);
           const speed = moved / safeDt;
           if (speed > 0.12) {
-            const targetTs = Math.max(0.72, Math.min(2.25, speed / 1.48));
+            const targetTs = Math.max(0.5, Math.min(2.6, speed / walkAuthoredSpeed));
             walkTimeScale += (targetTs - walkTimeScale) * Math.min(1, safeDt * 8);
             actWalk.setEffectiveTimeScale(walkTimeScale);
           }
