@@ -68,4 +68,16 @@ export class CloudSystem {
     }
     this.instanced.instanceMatrix.needsUpdate = true;
   }
+
+  /** Removes the instanced cloud mesh from its parent and frees its GPU buffers. */
+  dispose(): void {
+    if (!this.instanced) return;
+    const inst = this.instanced;
+    this.instanced = null;
+    inst.parent?.remove(inst);
+    inst.dispose();
+    inst.geometry.dispose();
+    (inst.material as THREE.Material).dispose();
+    this.data = [];
+  }
 }

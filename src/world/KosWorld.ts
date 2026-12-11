@@ -4958,6 +4958,12 @@ export class KosWorld {
   /** Disposes scene GPU resources and clears runtime collections when tearing down the world. */
   public dispose(): void {
     this.feedback.dispose(this.scene);
+    this.clouds.dispose();
+    this.rain.dispose();
+    this.nightLampHalos.dispose();
+    this.interactRingView.dispose();
+    this.rainWetness.dispose();
+    this.construction.dispose(this.scene);
     disposeObject3D(this.scene);
     this.boxGeoCache.dispose();
     this.sharedBumpMap?.dispose();

@@ -123,6 +123,11 @@ export class ConstructionAnimation {
     };
   }
 
+  /** Alias of `cancel` for teardown symmetry with the other world subsystems. */
+  dispose(scene: THREE.Scene): void {
+    this.cancel(scene);
+  }
+
   /** Stop the current animation and restore the target to its finished state. */
   cancel(scene: THREE.Scene): void {
     if (!this.anim) return;
