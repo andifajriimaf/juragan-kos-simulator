@@ -26,7 +26,7 @@ import {
   staffProductivityRatingBonus,
   staffStrikeChance,
 } from '../game/economy/staffSalary.ts';
-import { appendAmbientNeighborWa } from '../game/neighborWa.ts';
+import { appendNeighborReactionWa } from '../game/neighborWa.ts';
 import { getFrontOfRoomTrashCoords } from '../game/save/saveState.ts';
 import { createRandomComplaintForRoom } from '../game/tenant/complaints.ts';
 import { shouldWarnMoveOut } from '../game/tenant/tenantRules.ts';
@@ -778,10 +778,13 @@ function settleMorningSurprises(ctx: AdvanceDayCtx): void {
     events.push('Hari ini belum ada calon penghuni datang (cek Rating / aktifkan Promo di HP → Bank).');
   }
 
-  // Neighborhood life: occasionally a neighbor / Pak RT chats the Juragan on WhatsApp.
-  const neighborSender = appendAmbientNeighborWa(st);
-  if (neighborSender) {
-    events.push(`📱 ${neighborSender} mengirim pesan WA ke Juragan (cek WhatsApp).`);
+  // Neighborhood life: neighbors/RT only WA when something actually happened at the kos
+  // (here: a tenant left/threatened to leave today). Move-ins are hooked at placement time.
+  if (events.some((e) => /pindah|keluar|mengancam/i.test(e))) {
+    const neighborSender = appendNeighborReactionWa(st, 'moved_out');
+    if (neighborSender) {
+      events.push(`📱 ${neighborSender} mengirim pesan WA ke Juragan soal penghuni yang pergi (cek WhatsApp).`);
+    }
   }
 }
 

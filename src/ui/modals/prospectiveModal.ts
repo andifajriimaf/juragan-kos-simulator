@@ -14,6 +14,7 @@ import {
 } from '../../data/data.ts';
 import { computeDeposit, getRatingTierInfo, nextRentBillDay } from '../../data/economyConfig.ts';
 import { computeEffectiveRoomRent } from '../../game/economy/roomRent.ts';
+import { appendNeighborReactionWa } from '../../game/neighborWa.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
 import { sfx } from '../../audio/index.ts';
@@ -326,6 +327,8 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
       host.toast(
         `${pt.name} masuk Kamar ${room.id}! Sewa +${formatRupiah(rent)} (Deposit ${formatRupiah(depositAmt)} aman ditahan).`
       );
+      // Pak RT reacts to the new resident on WhatsApp (registration note), once per day.
+      appendNeighborReactionWa(st, 'moved_in');
       host.syncAndSave();
       host.closeModal();
     };
