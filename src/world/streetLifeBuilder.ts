@@ -21,6 +21,12 @@ export interface StreetLifeHost {
 
 /** Membangun lalu lintas kendaraan & pejalan kaki di jalan raya depan kos. */
 export function buildStreetLifeWorld(host: StreetLifeHost): void {
+  const { gltfLoader, bikeSlots } = buildStreetVehicles(host);
+  buildStreetMotorbikes(host, gltfLoader, bikeSlots);
+  buildStreetPedestrians(host);
+}
+
+function buildStreetVehicles(host: StreetLifeHost): { gltfLoader: ReturnType<typeof createGltfLoader>; bikeSlots: { group: THREE.Group; color: number; vehicleRefIdx: number }[] } {
   // 1. Realistic stylized cars & motorbikes cruising along both road lanes!
   const vehicleSpecs: {
     kind: 'car' | 'mpv' | 'bike';
@@ -337,7 +343,10 @@ export function buildStreetLifeWorld(host: StreetLifeHost): void {
 
   mountCarGlb('./models/vehicles/audi_rs_q8.glb', audiSlots);
   mountCarGlb('./models/vehicles/jeep_compass.glb', jeepSlots);
+  return { gltfLoader, bikeSlots };
+}
 
+function buildStreetMotorbikes(host: StreetLifeHost, gltfLoader: ReturnType<typeof createGltfLoader>, bikeSlots: { group: THREE.Group; color: number; vehicleRefIdx: number }[]): void {
   // Load realistic sport motorcycle (.glb) for road bikes while keeping seated rider & spinning wheels!
   gltfLoader.load(
     './models/vehicles/motor_sport.glb',
@@ -399,7 +408,9 @@ export function buildStreetLifeWorld(host: StreetLifeHost): void {
     undefined,
     () => {}
   );
+}
 
+function buildStreetPedestrians(host: StreetLifeHost): void {
   // 2. Friendly pedestrian NPCs walking along the sidewalk in front of & across the kos (clickable to chat!)
   // Keep 4 active walkers on-screen for mobile thermals, rotating through 10 distinct neighborhood citizens on each wrap.
   const walkerLanes: { x: number; laneZ: number; dir: 1 | -1; speed: number }[] = [
@@ -472,3 +483,4 @@ export function buildStreetLifeWorld(host: StreetLifeHost): void {
   };
   window.setTimeout(() => walkerSpecs.forEach((w, idx) => spawnWalker(w, idx)), 2500);
 }
+
