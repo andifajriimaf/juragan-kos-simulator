@@ -5,6 +5,14 @@ import type { TrafficVehicleEntity } from './streetTrafficSystem';
 
 export type OjolPhase = 'riding_in' | 'dismount_bag' | 'walk_gate' | 'walk_spot' | 'waiting';
 
+/**
+ * Rider group Y while seated on the courier scooter. The courier scooter's seat top is
+ * at y=0.79 (KosWorld.buildOjolScooter) and the sitting pose lowers the rig by 0.34,
+ * so hips land on the seat and feet rest near the footboard (top y=0.32) instead of
+ * floating ~10 cm above the seat with legs dangling in the air.
+ */
+export const OJOL_RIDER_SEAT_Y = 0.22;
+
 export interface OjolScooterVisual {
   group: THREE.Group;
   wheels: THREE.Object3D[];
@@ -95,7 +103,7 @@ function updateOjolRidingIn(host: OjolSystemHost, oj: NonNullable<OjolSystemHost
         } else {
           sc.group.rotation.y += (baseYaw - sc.group.rotation.y) * Math.min(1, dt * 6);
         }
-        oj.group.position.set(sc.group.position.x - dir * 0.14, 0.34, sc.group.position.z);
+        oj.group.position.set(sc.group.position.x - dir * 0.14, OJOL_RIDER_SEAT_Y, sc.group.position.z);
         oj.group.rotation.y = sc.group.rotation.y;
         oj.setSitting(true);
         oj.setWalking(false);
@@ -168,7 +176,7 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
           sc.group.rotation.y = faceYaw;
           doj.rig.setWalking(false);
           doj.rig.setSitting(true);
-          doj.rig.group.position.set(sc.group.position.x - dir * 0.14, 0.34, sc.group.position.z);
+          doj.rig.group.position.set(sc.group.position.x - dir * 0.14, OJOL_RIDER_SEAT_Y, sc.group.position.z);
           doj.rig.group.rotation.y = faceYaw;
         } else {
           doj.rig.dispose?.();
@@ -218,7 +226,7 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
         } else {
           sc.group.rotation.y += (baseYaw - sc.group.rotation.y) * Math.min(1, dt * 6);
         }
-        doj.rig.group.position.set(sc.group.position.x - dir * 0.14, 0.34, sc.group.position.z);
+        doj.rig.group.position.set(sc.group.position.x - dir * 0.14, OJOL_RIDER_SEAT_Y, sc.group.position.z);
         doj.rig.group.rotation.y = sc.group.rotation.y;
         doj.rig.setSitting(true);
         doj.rig.update(dt);

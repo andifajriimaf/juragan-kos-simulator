@@ -75,7 +75,7 @@ import {
 } from './roomInteriorBuilder';
 import { buildStreetLifeWorld } from './streetLifeBuilder';
 import { loadRealisticPropsWorld } from './realisticPropsLoader';
-import { updateOjolSystem, type OjolSystemHost } from './ojolSystem';
+import { OJOL_RIDER_SEAT_Y, updateOjolSystem, type OjolSystemHost } from './ojolSystem';
 import { buildKosBuildingMesh, type KosBuildingHost } from './kosBuildingBuilder';
 import { updateStaffSystem, type StaffSystemHost } from './staffSystem';
 import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from './prospectiveFlowSystem';
@@ -2916,7 +2916,7 @@ export class KosWorld {
           this.scene.add(scooter.group);
 
           // Driver sits on the scooter while riding in (package is still inside the rear bag!)
-          oj.group.position.set(startX - 0.12, 0.42, rideZ);
+          oj.group.position.set(startX - 0.12, OJOL_RIDER_SEAT_Y, rideZ);
           oj.group.rotation.y = faceYaw;
           oj.setWalking(false);
           oj.setSitting(true);
