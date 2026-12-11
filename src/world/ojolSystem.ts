@@ -240,5 +240,4 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
     }
   }
 
-}
 
