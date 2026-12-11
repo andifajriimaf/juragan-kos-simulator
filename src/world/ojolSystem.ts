@@ -44,20 +44,26 @@ export function updateOjolSystem(host: OjolSystemHost, dt: number): void {
   if (host.ojolRig) {
     const oj = host.ojolRig;
     const sc = host.ojolScooter;
-    const parkX = -2.35;
+    const parkX = -1.35;
     const parkZ = 7.98; // Asphalt roadside curb right outside sidewalk (z=7.72) — NEVER on the sidewalk!
     const laneZ = 8.45;
     if (host.ojolPhase === 'riding_in' && sc) {
       updateOjolRidingIn(host, oj, sc, parkX, parkZ, laneZ, dt);
+    } else if (host.ojolPhase === 'dismount_bag') {
       updateOjolDismountBag(host, oj, sc, dt);
     } else if (host.ojolPhase === 'walk_gate' || host.ojolPhase === 'walk_spot') {
       updateOjolWalkGate(host, oj, dt);
+    }
+    // The rig must update in EVERY phase: sitting blend, walk cycle and gestures freeze
+    // otherwise (standing "flying" on the bike while riding, frozen idle while waiting).
     oj.update(dt);
   }
 
   // Animate departing Ojol courier: walk back out gate -> return to parked scooter -> remount -> ride away!
+  // NOTE: intentionally outside the ojolRig block — after pickup ojolRig is null and the
+  // departing rig (same character) must keep updating on its own.
   if (host.departingOjol) {
-  updateDepartingOjol(host, dt);
+    updateDepartingOjol(host, dt);
   }
 }
 
@@ -160,7 +166,7 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
     const pos = doj.rig.group.position;
     const sc = doj.scooter;
     if (doj.stage === 0 || doj.stage === 1) {
-      const tx = doj.stage === 0 ? -0.35 : -2.35;
+      const tx = doj.stage === 0 ? -0.35 : -1.9;
       const tz = doj.stage === 0 ? 6.85 : 7.12;
       const dx = tx - pos.x;
       const dz = tz - pos.z;
