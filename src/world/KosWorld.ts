@@ -3858,6 +3858,15 @@ export class KosWorld {
     if (this.staffRig && this.staffRig.group.visible) {
       out.push(characterColliderAabb(this.staffRig.group.position));
     }
+    if (this.ojolRig && this.ojolRig.group.visible) {
+      out.push(characterColliderAabb(this.ojolRig.group.position));
+    }
+    if (this.departingOjol?.rig.group.visible) {
+      out.push(characterColliderAabb(this.departingOjol.rig.group.position));
+    }
+    if (this.rivalSomadRig && this.rivalSomadRig.group.visible) {
+      out.push(characterColliderAabb(this.rivalSomadRig.group.position));
+    }
     for (const w of this.streetWalkers) {
       if (w.rig.group.visible) out.push(characterColliderAabb(w.rig.group.position));
     }
@@ -3936,6 +3945,24 @@ export class KosWorld {
         const p = sw.rig.group.position;
         arr.push({ obj: sw.rig.group, x: p.x, y: p.y, z: p.z });
       }
+    }
+    // Ojol courier (arriving/waiting/departing), his scooter, and rival Somad are physical
+    // too — previously missing from both lists, so Juragan walked straight through them.
+    if (this.ojolRig && this.ojolRig.group.visible) {
+      const p = this.ojolRig.group.position;
+      arr.push({ obj: this.ojolRig.group, x: p.x, y: p.y, z: p.z });
+    }
+    if (this.departingOjol && this.departingOjol.rig.group.visible) {
+      const p = this.departingOjol.rig.group.position;
+      arr.push({ obj: this.departingOjol.rig.group, x: p.x, y: p.y, z: p.z });
+    }
+    if (this.ojolScooter && this.ojolScooter.group.visible) {
+      const p = this.ojolScooter.group.position;
+      arr.push({ obj: this.ojolScooter.group, x: p.x, y: p.y, z: p.z });
+    }
+    if (this.rivalSomadRig && this.rivalSomadRig.group.visible) {
+      const p = this.rivalSomadRig.group.position;
+      arr.push({ obj: this.rivalSomadRig.group, x: p.x, y: p.y, z: p.z });
     }
   }
 
