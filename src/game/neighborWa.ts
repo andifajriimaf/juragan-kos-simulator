@@ -4,7 +4,7 @@ import type { GameState } from '../types.ts';
  * Ambient neighborhood WhatsApp messages: occasionally a neighbor (Pak RT, warga
  * sekitar, warung tetangga) chats the Juragan like a real neighborhood would.
  * Pure flavor + soft hints; no actions are attached (rent/complaint actions stay
- * in the relevant tenant's private thread). At most one per day, from day 2 on.
+ * in the relevant tenant's private thread). Rare: minimum 3-day gap, from day 2 on.
  */
 interface NeighborPersona {
   name: string;
@@ -79,9 +79,13 @@ function pick<T>(arr: readonly T[]): T {
 export function appendAmbientNeighborWa(st: GameState): string | null {
   if (st.day < 2) return null;
   if (!st.whatsappMessages) st.whatsappMessages = [];
-  const alreadyToday = st.whatsappMessages.some((m) => m.day === st.day && m.id.startsWith('wa_nbr_'));
-  if (alreadyToday) return null;
-  if (Math.random() > 0.55) return null;
+  // Rare by design: at most one neighbor chat every few days, so an incoming WA still
+  // feels like something is actually happening instead of daily noise.
+  const lastNeighborDay = st.whatsappMessages
+    .filter((m) => m.id.startsWith('wa_nbr_'))
+    .reduce((max, m) => Math.max(max, m.day), 0);
+  if (st.day - lastNeighborDay < 3) return null;
+  if (Math.random() > 0.35) return null;
   const persona = pick(NEIGHBOR_PERSONAS);
   const hh = String(Math.floor(st.timeOfDay) % 24).padStart(2, '0');
   const mm = String(Math.floor((st.timeOfDay % 1) * 60)).padStart(2, '0');
