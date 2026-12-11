@@ -334,8 +334,6 @@ export class KosWorld {
   private pakRtOnLeft: (() => void) | null = null;
   private pakRtLeftNotified = false;
   private petCatGroup: THREE.Group | null = null;
-  private petCatTail: THREE.Object3D | null = null;
-  private petCatLegs: THREE.Object3D[] = [];
   private petDogGroup: THREE.Group | null = null;
   private acModelGroups: THREE.Group[] = [];
   private basinModelGroups: THREE.Group[] = [];
@@ -1025,10 +1023,7 @@ export class KosWorld {
   }
 
   private buildPetCat3D(petName = 'Kucing'): THREE.Group {
-    const pet = buildPetCatMesh(petName);
-    this.petCatLegs = pet.legs;
-    this.petCatTail = pet.tail;
-    return pet.group;
+    return buildPetCatMesh(petName);
   }
 
   private buildPetDog3D(petName = 'Pug'): THREE.Group {
@@ -2263,8 +2258,6 @@ export class KosWorld {
       this.removeInteractable(this.petCatGroup);
       removeAndDispose(this.scene, this.petCatGroup);
       this.petCatGroup = null;
-      this.petCatTail = null;
-      this.petCatLegs = [];
     }
 
     // Sync 3D Anjing Pug Peliharaan

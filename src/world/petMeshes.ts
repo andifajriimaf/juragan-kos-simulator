@@ -42,15 +42,9 @@ export function buildPetDogMesh(petName = 'Pug'): THREE.Group {
   return g;
 }
 
-/** Cat mesh plus the leg/tail handles the animation loop needs. */
-export function buildPetCatMesh(petName = 'Kucing'): {
-  group: THREE.Group;
-  legs: THREE.Object3D[];
-  tail: THREE.Object3D | null;
-} {
+/** Cat mesh (static GLB; locomotion is body trot in yardAmbientAnimations). */
+export function buildPetCatMesh(petName = 'Kucing'): THREE.Group {
   const g = new THREE.Group();
-  const legs: THREE.Object3D[] = [];
-  const tail: THREE.Object3D | null = null;
 
   const hitBox = new THREE.Mesh(
     new THREE.BoxGeometry(0.55, 0.55, 0.78),
@@ -85,5 +79,5 @@ export function buildPetCatMesh(petName = 'Kucing'): {
   badge.scale.set(0.95, 0.42, 1);
   g.add(badge);
 
-  return { group: g, legs, tail };
+  return g;
 }
