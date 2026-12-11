@@ -4895,6 +4895,12 @@ class JuraganKosGame {
         this.titleScreenFrozen = true;
       }
     }
+    if (!this.shadersWarmed) {
+      // Pre-compile every shader program in the built scene once, behind the boot
+      // loader, so materials first revealed mid-gameplay cannot hitch on compile.
+      this.shadersWarmed = true;
+      this.renderer.compile(this.scene(), this.camera);
+    }
     if (!this.bootLoaderDismissed) {
       this.bootLoaderDismissed = true;
       (window as Window & { __finishBootLoader?: () => void }).__finishBootLoader?.();
@@ -5131,6 +5137,7 @@ class JuraganKosGame {
   }
 
   private bootLoaderDismissed = false;
+  private shadersWarmed = false;
 
   /**
    * Keep pixel ratio sharp (user preference: never downgrade rendering resolution dynamically).
