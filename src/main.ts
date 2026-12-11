@@ -4861,8 +4861,8 @@ class JuraganKosGame {
     const savedTime = this.state.timeOfDay;
     const savedWeather = this.state.weather;
     if (onTitleScreen) {
-      // Tampilkan pencahayaan pagi cerah pada layar menu utama tanpa mengubah save pemain
-      this.state.timeOfDay = 10.2;
+      // Tampilkan pencahayaan senja hangat pada layar menu utama tanpa mengubah save pemain
+      this.state.timeOfDay = 17.6;
       this.state.weather = 'sunny';
     }
     this.world.setPlayerSitting(this.controls.isSitting);
@@ -5117,12 +5117,13 @@ class JuraganKosGame {
   }
 
   private updateTitleCamera(): void {
-      // Fokus ke depan bangunan Kos Berkah: di portrait tepat di tengah layar, di landscape split kiri sinematik
+      // Fokus ke depan bangunan Kos Berkah dengan ayunan orbit pelan: di portrait tepat di tengah layar, di landscape split kiri sinematik
+      const sway = Math.sin(this.elapsed * 0.07);
       if (this.camera.aspect < 1.0) {
-        this.camera.position.set(1.2, 6.2, 16.5);
+        this.camera.position.set(1.2 + sway * 0.9, 6.2, 16.5);
         this.camera.lookAt(0.0, 2.0, -2.5);
       } else {
-        const angle = -0.1;
+        const angle = -0.1 + sway * 0.22;
         const radius = 17.8;
         this.camera.position.set(Math.sin(angle) * radius - 2.6, 7.2, 1.8 + Math.cos(angle) * radius);
         this.camera.lookAt(-2.6, 2.1, -2.2);

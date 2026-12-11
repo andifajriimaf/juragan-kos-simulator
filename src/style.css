@@ -596,9 +596,9 @@ button, input, select, textarea {
   inset: 0;
   background: linear-gradient(
     90deg,
-    rgba(15, 23, 42, 0.88) 0%,
-    rgba(15, 23, 42, 0.66) 34%,
-    rgba(15, 23, 42, 0.18) 58%,
+    rgba(30, 17, 8, 0.86) 0%,
+    rgba(30, 17, 8, 0.62) 34%,
+    rgba(124, 45, 18, 0.16) 58%,
     rgba(15, 23, 42, 0) 78%
   );
   display: flex;
@@ -716,6 +716,13 @@ button, input, select, textarea {
   align-items: stretch;
   gap: 9px;
   margin-bottom: 1vh;
+  padding: 14px;
+  border-radius: 20px;
+  background: linear-gradient(165deg, rgba(34, 20, 10, 0.72), rgba(18, 11, 6, 0.62));
+  backdrop-filter: blur(10px) saturate(1.15);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  border: 1px solid rgba(255, 205, 150, 0.3);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 235, 200, 0.14);
 }
 
 .title-save-pill {
@@ -830,10 +837,10 @@ button, input, select, textarea {
   flex: 1;
   min-width: 0;
   display: inline-flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 6px;
   padding: 9px 8px;
   border-radius: 13px;
   font-size: 12.5px;
@@ -958,9 +965,9 @@ body.on-title-screen #desktop-hints {
   body:not(.auto-landscape-rotated) #start-overlay {
     background: linear-gradient(
       180deg,
-      rgba(15, 23, 42, 0.72) 0%,
-      rgba(15, 23, 42, 0.14) 42%,
-      rgba(15, 23, 42, 0.84) 100%
+      rgba(30, 17, 8, 0.74) 0%,
+      rgba(124, 45, 18, 0.14) 42%,
+      rgba(24, 13, 6, 0.86) 100%
     );
     padding: max(22px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
   }
