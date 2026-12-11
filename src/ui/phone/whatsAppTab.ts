@@ -107,7 +107,7 @@ function buildBlockGroupThreads(st: GameState, allMsgs: NonNullable<GameState['w
   const groups: ReturnType<typeof groupWhatsAppThreads> = [];
   const blocks: BlockLetter[] = st.upgrades.lahan_baru ? ['A', 'B'] : ['A'];
   for (const block of blocks) {
-    const items = allMsgs.filter((m) => blockOfRoomId(m.roomId) === block);
+    const items = allMsgs.filter((m) => m.roomId > 0 && blockOfRoomId(m.roomId) === block);
     if (items.length === 0) continue;
     groups.push({ key: `group:${block}`, items, latest: items[items.length - 1] });
   }
