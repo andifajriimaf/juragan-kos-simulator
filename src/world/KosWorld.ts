@@ -4806,6 +4806,7 @@ export class KosWorld {
         get staffRig() { return self.staffRig; },
         get nightGuestRig() { return self.nightGuestRig; },
         get rivalSomadRig() { return self.rivalSomadRig; },
+        get onRivalArrived() { return self.onRivalArrived; },
         get laundryStaffRig() { return self.laundryStaffRig; },
         get laundryStaffTargetX() { return self.laundryStaffTargetX; },
         get laundryStaffTargetZ() { return self.laundryStaffTargetZ; },
