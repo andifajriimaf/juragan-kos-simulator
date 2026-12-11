@@ -979,6 +979,10 @@ class JuraganKosGame {
   }
 
   private phoneLoanCallbacks(): Pick<PhoneCallbacks, 'onBuyKosMelati' | 'onTakeLoan' | 'onToggleLoanAutoDebit' | 'onRepayLoan' | 'onBuySupplies' | 'onEmergencySellFurniture' | 'onEmergencyDailyRent'> {
+    return { ...this.phoneLoanTakeCallbacks(), ...this.phoneRepayCallbacks(), ...this.phoneEmergencyCallbacks() };
+  }
+
+  private phoneLoanTakeCallbacks(): Pick<PhoneCallbacks, 'onBuyKosMelati' | 'onTakeLoan' | 'onToggleLoanAutoDebit'> {
     return {
       onBuyKosMelati: () => {
         const sp = ensureStoryProgress(this.state);
@@ -1057,6 +1061,11 @@ class JuraganKosGame {
         );
         this.syncAndSave();
       },
+    };
+  }
+
+  private phoneRepayCallbacks(): Pick<PhoneCallbacks, 'onRepayLoan' | 'onBuySupplies'> {
+    return {
       onRepayLoan: (amount?: number) => {
         const risk = this.ensureRisk();
         if (risk.loanBalance <= 0) return;
@@ -1132,6 +1141,11 @@ class JuraganKosGame {
         sfx.playCash();
         this.syncAndSave();
       },
+    };
+  }
+
+  private phoneEmergencyCallbacks(): Pick<PhoneCallbacks, 'onEmergencySellFurniture' | 'onEmergencyDailyRent'> {
+    return {
       onEmergencySellFurniture: () => {
         // Sell one non-bed furniture item at 50% buy price
         for (const r of this.state.rooms) {
