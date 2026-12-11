@@ -619,8 +619,11 @@ class JuraganKosGame {
       this.flushSaveNow();
       this.dialogue.dispose();
       // Saat halaman masuk bfcache (`persisted`) halaman akan dipakai lagi tanpa reload,
-      // jadi AudioContext jangan dibuang — nanti semua suara mati sampai reload manual.
-      if (!ev.persisted) sfx.dispose();
+      // jadi AudioContext & scene GPU jangan dibuang — nanti semua suara/render mati sampai reload manual.
+      if (!ev.persisted) {
+        this.dispose();
+        sfx.dispose();
+      }
     });
     window.addEventListener('pageshow', () => {
       // Kembali dari bfcache/background: pastikan AudioContext & BGM hidup lagi.
@@ -4769,7 +4772,20 @@ class JuraganKosGame {
     );
   };
 
+  private disposed = false;
+
+  /** Tears down the game: stops the render loop, input listeners, world GPU resources, and the renderer. Safe to call once on page unload (non-persisted). */
+  public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.controls.dispose();
+    this.world.dispose();
+    this.dialogue.dispose();
+    this.renderer.dispose();
+  }
+
   private animate = (now = performance.now()) => {
+    if (this.disposed) return;
     requestAnimationFrame(this.animate);
     // Battery-saver: pause 3D rendering when tab/app is hidden; cap mobile to smooth ~36 FPS!
     if (document.hidden) {
