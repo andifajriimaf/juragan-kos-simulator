@@ -107,7 +107,8 @@ export class PlayerControls {
   public setWalkTarget(x: number, z: number) {
     this.standUpForward();
     const target = clampWalkArea(x, z, this.hasBlockB);
-    this.walkTarget = new THREE.Vector3(target.x, 0, target.z);
+    if (this.walkTarget) this.walkTarget.set(target.x, 0, target.z);
+    else this.walkTarget = new THREE.Vector3(target.x, 0, target.z);
   }
 
   public sitAt(x: number, y: number, z: number, facingYaw: number) {
