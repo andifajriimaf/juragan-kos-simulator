@@ -2447,6 +2447,11 @@ export class KosWorld {
         }
       }
 
+      this.syncTenantPlacement(state, rState, idx, rv, hasBrokenItem, hasRepairComplaint);
+    });
+  }
+
+  private syncTenantPlacement(state: GameState, rState: GameState['rooms'][number], idx: number, rv: RoomVisuals, hasBrokenItem: boolean, hasRepairComplaint: boolean) {
       if (rv.tenantRig && rState.tenant) {
         const act = rState.tenant.activity || 'in_room';
         if (rv.tenantBadge) {
@@ -2751,7 +2756,6 @@ export class KosWorld {
           }
         }
       }
-    });
   }
 
   private syncVisitorsAndTrash(state: GameState) {
