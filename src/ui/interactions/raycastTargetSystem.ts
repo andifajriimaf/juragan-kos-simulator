@@ -23,6 +23,8 @@ export interface RaycastTargetHost {
 }
 
 const nearbyTargetsScratch: THREE.Object3D[] = [];
+const _benchFront = new THREE.Vector3();
+const _benchQuat = new THREE.Quaternion();
 
 export function updateRaycastTarget(host: RaycastTargetHost): void {
   const isIso = host.cameraMode === 'isometric';
@@ -36,6 +38,7 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
   }
 
   let found: InteractableInfo | null = null;
+  let foundObj: THREE.Object3D | null = null;
   let hasFoundPos = false;
 
   if (!isIso) {
@@ -73,6 +76,7 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
         const d = host.rayWorldPos.distanceTo(host.playerPos);
         if (d <= 4.5 && !host.isInteractableSkipped(info, host.rayWorldPos, d)) {
           found = info;
+          foundObj = hit.object;
           host.highlightPos.copy(host.rayWorldPos);
           hasFoundPos = true;
           break;
@@ -159,11 +163,27 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
           if (score < bestScore) {
             bestScore = score;
             found = info;
+            foundObj = obj;
             host.highlightPos.copy(host.rayWorldPos);
             hasFoundPos = true;
           }
         }
       }
+    }
+  }
+
+  // Benches can only be used from the FRONT (backrest side is not sittable): if the player
+  // stands behind the bench, suppress the prompt/ring entirely. Seated players (dist ~0)
+  // are exempt so the stand-up prompt still shows.
+  if (found && found.kind === 'garden_bench' && foundObj) {
+    const dx = host.playerPos.x - host.highlightPos.x;
+    const dz = host.playerPos.z - host.highlightPos.z;
+    const distC = Math.hypot(dx, dz);
+    if (distC > 0.55) {
+      foundObj.getWorldQuaternion(_benchQuat);
+      _benchFront.set(0, 0, 1).applyQuaternion(_benchQuat);
+      const dot = (dx / distC) * _benchFront.x + (dz / distC) * _benchFront.z;
+      if (dot < -0.08) found = null;
     }
   }
 

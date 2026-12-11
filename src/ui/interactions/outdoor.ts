@@ -67,6 +67,21 @@ export function performBenchInteraction(host: OutdoorHost, target: InteractableI
     host.toast('Kursi sedang penuh dipakai anak kos! Tunggu ada sisi yang kosong ya.', 'warn');
     return;
   }
+  // Sitting is only possible from the front of the bench — clicking it from behind
+  // (direct raycast click) is rejected with a direction instead of teleporting the player.
+  {
+    const dx = pPos.x - seat[0];
+    const dz = pPos.z - seat[1];
+    const distC = Math.hypot(dx, dz);
+    if (distC > 0.55) {
+      const dot = (dx / distC) * Math.sin(seat[2]) + (dz / distC) * Math.cos(seat[2]);
+      if (dot < -0.08) {
+        sfx.playAlert();
+        host.toast('Itu belakang kursi — keliling ke depannya dulu ya!', 'warn');
+        return;
+      }
+    }
+  }
   host.sitAt(seat[0], seatY, seat[1], seat[2]);
   host.setPlayerSitting(true);
   const companionIdx = host.findSeatedTenantNear(seat[0], seat[1]);
