@@ -359,26 +359,6 @@ button, input, select, textarea {
   border-radius: 6px;
 }
 
-/* Desktop Hints */
-#desktop-hints {
-  position: fixed;
-  bottom: 14px;
-  left: 14px;
-  background: rgba(24, 18, 15, 0.68);
-  color: #e7e5e4;
-  padding: 6px 12px;
-  border-radius: 10px;
-  display: flex;
-  gap: 12px;
-  font-size: 11.5px;
-  z-index: 15;
-  pointer-events: none;
-}
-
-#desktop-hints b {
-  color: #fbbf24;
-}
-
 /* Toast Notifications */
 #toast-container {
   position: fixed;
@@ -917,8 +897,7 @@ button, input, select, textarea {
 body.on-title-screen #hud-topbar,
 body.on-title-screen #hud-objective,
 body.on-title-screen #btn-phone,
-body.on-title-screen #hud-dock,
-body.on-title-screen #desktop-hints {
+body.on-title-screen #hud-dock {
   opacity: 0;
   pointer-events: none;
 }
@@ -1493,9 +1472,6 @@ body.auto-landscape-rotated .title-btn-reset {
 
 /* Compact Mobile Landscape Tweaks (iPhone / Android Landscape) */
 @media (max-height: 500px) and (orientation: landscape) {
-  #desktop-hints {
-    display: none;
-  }
   .clock-block, .stat-block, .money-block {
     padding: 4px 10px;
     border-radius: 10px;
@@ -2158,11 +2134,7 @@ body.auto-landscape-rotated .title-btn-reset {
   }
 }
 
-@media (max-width: 768px) {
-  #desktop-hints {
-    display: none;
-  }
-}
+
 
 /* Smooth Body/Height Range Sliders in Character Creator */
 .cc-range-head {
@@ -4693,7 +4665,6 @@ body.photo-mode #hud-objective,
 body.photo-mode #hud-dock,
 body.photo-mode #touch-controls,
 body.photo-mode #interact-prompt,
-body.photo-mode #desktop-hints,
 body.photo-mode #toast-container {
   display: none !important;
 }
@@ -4842,9 +4813,6 @@ body.auto-landscape-rotated .newgame-diff-desc {
 }
 
 /* Compact HUD inside rotated portrait phones (where @media max-height:500px doesn't trigger) */
-body.auto-landscape-rotated #desktop-hints {
-  display: none;
-}
 body.auto-landscape-rotated .clock-block,
 body.auto-landscape-rotated .stat-block,
 body.auto-landscape-rotated .money-block {
