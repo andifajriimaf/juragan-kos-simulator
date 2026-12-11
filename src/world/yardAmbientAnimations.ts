@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GameState } from '../types';
+import type { PetParts } from './petMeshes.ts';
 
 const CAT_SPOTS: ReadonlyArray<readonly [number, number]> = [
   [-1.3, 1.35],
@@ -100,6 +101,28 @@ interface PetRoamState {
   wait: number;
 }
 
+const LEG_TROT_OFFSETS = [0, Math.PI, Math.PI, 0] as const;
+
+/** Swing articulated pet legs in diagonal trot pairs; settle them when idle. */
+function applyPetGait(pet: THREE.Group, phase: number, moving: boolean, dt: number, elapsed: number): void {
+  const parts = pet.userData.petParts as PetParts | undefined;
+  if (!parts) return;
+  if (moving) {
+    parts.legs.forEach((leg, i) => {
+      leg.rotation.x = Math.sin(phase + LEG_TROT_OFFSETS[i]) * 0.55;
+    });
+  } else {
+    const decay = Math.max(0, 1 - dt * 8);
+    for (const leg of parts.legs) leg.rotation.x *= decay;
+  }
+  if (parts.tail) {
+    parts.tail.rotation.y = Math.sin(elapsed * (moving ? 9 : 2.6)) * (moving ? 0.28 : 0.4);
+  }
+  if (parts.head) {
+    parts.head.position.y = parts.headBaseY + (moving ? Math.abs(Math.sin(phase * 2)) * 0.006 : Math.sin(elapsed * 1.7) * 0.003);
+  }
+}
+
 /**
  * Walk a pet between yard spots with only short pauses. The pet GLBs are static meshes
  * (no leg bones), so the gait is a body trot whose phase advances with distance traveled
@@ -122,6 +145,7 @@ function stepPetRoam(
   }
   if (roam.wait > 0) {
     roam.wait -= dt;
+    applyPetGait(pet, (pet.userData.petPhase as number | undefined) ?? 0, false, dt, elapsed);
     pet.position.y = 0.02;
     pet.scale.set(1, 1 + Math.sin(elapsed * 2.4) * 0.018, 1);
     pet.rotation.z = Math.sin(elapsed * 1.1) * 0.025;
@@ -147,6 +171,7 @@ function stepPetRoam(
     pet.position.z += (dz / dist) * step;
     pet.userData.petPhase = ((pet.userData.petPhase as number | undefined) ?? 0) + (step / strideLen) * Math.PI;
     const phase = pet.userData.petPhase as number;
+    applyPetGait(pet, phase, true, dt, elapsed);
     const hop = Math.abs(Math.sin(phase));
     pet.position.y = 0.02 + hop * hopAmp;
     pet.rotation.z = Math.sin(phase) * 0.02;
@@ -185,11 +210,13 @@ function stepPetToSpot(
     pet.position.z += (dz / dist) * step;
     pet.userData.petPhase = ((pet.userData.petPhase as number | undefined) ?? 0) + (step / 0.34) * Math.PI;
     const phase = pet.userData.petPhase as number;
+    applyPetGait(pet, phase, true, dt, elapsed);
     pet.position.y = 0.02 + Math.abs(Math.sin(phase)) * hopAmp;
     pet.rotation.y = Math.atan2(dx, dz);
     pet.rotation.z = Math.sin(phase) * 0.02;
     pet.rotation.x = 0;
   } else {
+    applyPetGait(pet, (pet.userData.petPhase as number | undefined) ?? 0, false, dt, elapsed);
     pet.position.set(shelterX, 0.02, shelterZ);
     let diff = faceYaw - pet.rotation.y;
     while (diff > Math.PI) diff -= Math.PI * 2;
