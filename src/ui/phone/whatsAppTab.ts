@@ -23,6 +23,46 @@ export interface WhatsAppTabResult {
 
 /** HTML layar WhatsApp: daftar ruang chat, atau isi ruang chat yang sedang dibuka. */
 export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAppTabResult {
+  const allMsgs = collectWhatsAppMessages(st);
+  const threads = groupWhatsAppThreads(st, allMsgs);
+  const threadView = renderWhatsAppThreadView(st, threads, view);
+  if (threadView) return threadView;
+  const listHtml = renderWhatsAppThreadList(st, threads);
+  const pkgBannerHtml = renderWhatsAppPackageBanner(st);
+  const unreadCount = allMsgs.filter((m) => !m.read).length;
+  const waGuideHtml = view.showWaGuide
+    ? `
+        <div class="phone-guide-card" style="margin:8px 10px 4px;">
+          <h4>Panduan WhatsApp Juragan</h4>
+          <ul class="phone-guide-list">
+            <li><b>1 Ruang per Penghuni:</b> Semua chat dari anak kos yang sama otomatis tergabung rapi.</li>
+            <li><b>Keluhan &amp; Tagihan:</b> Ketuk chat bertanda <b>!</b> lalu tekan tombol tindakan di bawah ruang chat.</li>
+            <li><b>Info Paket COD:</b> Saat kamu taruh paket di depan pintu kamar terkunci, tombol <b>Kabari via WA (+Tip)</b> muncul di sini.</li>
+          </ul>
+          <button type="button" class="phone-btn-primary" id="btn-dismiss-wa-guide" style="margin-top:6px;">Tutup ✓</button>
+        </div>
+      `
+    : '';
+
+  return {
+    scrollThreadToBottom: false,
+    html: `
+      <div class="phone-app-header wa-header">
+        <button id="phone-go-home" class="phone-back-btn">←</button>
+        <div style="flex:1;min-width:0;">
+          <div class="wa-chat-name">WhatsApp Juragan</div>
+          <div class="wa-chat-sub">${unreadCount > 0 ? `${unreadCount} pesan belum dibaca` : `${threads.length} ruang chat aktif`}</div>
+        </div>
+        <button id="btn-toggle-wa-guide" class="shop-help-btn ${view.showWaGuide ? 'active' : ''}" type="button" title="Panduan WhatsApp">?</button>
+      </div>
+      ${waGuideHtml}
+      ${pkgBannerHtml}
+      <div class="wa-list">${listHtml}</div>
+    `,
+  };
+}
+
+function collectWhatsAppMessages(st: GameState) {
   const allMsgs = [...(st.whatsappMessages || [])];
   // Guarantee EVERY room with an active unresolved complaint always appears in WhatsApp
   // (even if an older chat was trimmed or a complaint was created without a WA entry).
@@ -46,6 +86,10 @@ export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAp
       });
     }
   });
+  return allMsgs;
+}
+
+function groupWhatsAppThreads(st: GameState, allMsgs: NonNullable<GameState['whatsappMessages']>) {
   const getThreadKey = (m: (typeof allMsgs)[number]) => `${m.senderName}::${m.roomId}`;
 
   // Group all messages by NPC (senderName + roomId) into 1 conversation thread per NPC, newest thread first
@@ -85,7 +129,10 @@ export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAp
           : 0;
       return openB - openA;
     });
+  return threads;
+}
 
+function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof groupWhatsAppThreads>, view: WhatsAppTabView): WhatsAppTabResult | null {
   const activeThread = view.activeWaMsgId
     ? threads.find((t) => t.key === view.activeWaMsgId) ?? null
     : null;
@@ -216,9 +263,11 @@ export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAp
       `,
     };
   }
+  return null;
+}
 
-  const listHtml =
-    threads.length === 0
+function renderWhatsAppThreadList(st: GameState, threads: ReturnType<typeof groupWhatsAppThreads>): string {
+  return     threads.length === 0
       ? `<div class="phone-empty">Belum ada pesan WhatsApp dari anak kos.</div>`
       : threads
           .map(({ key, items, latest }) => {
@@ -249,8 +298,10 @@ export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAp
                 </button>
               `;
           })
-          .join('');
+          .join('');;
+}
 
+function renderWhatsAppPackageBanner(st: GameState): string {
   const pendingPkg =
     st.ojolOrder?.active && st.ojolOrder.placedAtDoor && !st.ojolOrder.notifiedViaWa
       ? { kind: 'ojol' as const, roomIndex: st.ojolOrder.roomIndex, tenantName: st.ojolOrder.tenantName, itemLabel: st.ojolOrder.itemLabel, rewardText: 'Tip' }
@@ -275,36 +326,6 @@ export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAp
         </div>
       `
     : '';
-
-  const unreadCount = allMsgs.filter((m) => !m.read).length;
-  const waGuideHtml = view.showWaGuide
-    ? `
-        <div class="phone-guide-card" style="margin:8px 10px 4px;">
-          <h4>Panduan WhatsApp Juragan</h4>
-          <ul class="phone-guide-list">
-            <li><b>1 Ruang per Penghuni:</b> Semua chat dari anak kos yang sama otomatis tergabung rapi.</li>
-            <li><b>Keluhan &amp; Tagihan:</b> Ketuk chat bertanda <b>!</b> lalu tekan tombol tindakan di bawah ruang chat.</li>
-            <li><b>Info Paket COD:</b> Saat kamu taruh paket di depan pintu kamar terkunci, tombol <b>Kabari via WA (+Tip)</b> muncul di sini.</li>
-          </ul>
-          <button type="button" class="phone-btn-primary" id="btn-dismiss-wa-guide" style="margin-top:6px;">Tutup ✓</button>
-        </div>
-      `
-    : '';
-
-  return {
-    scrollThreadToBottom: false,
-    html: `
-      <div class="phone-app-header wa-header">
-        <button id="phone-go-home" class="phone-back-btn">←</button>
-        <div style="flex:1;min-width:0;">
-          <div class="wa-chat-name">WhatsApp Juragan</div>
-          <div class="wa-chat-sub">${unreadCount > 0 ? `${unreadCount} pesan belum dibaca` : `${threads.length} ruang chat aktif`}</div>
-        </div>
-        <button id="btn-toggle-wa-guide" class="shop-help-btn ${view.showWaGuide ? 'active' : ''}" type="button" title="Panduan WhatsApp">?</button>
-      </div>
-      ${waGuideHtml}
-      ${pkgBannerHtml}
-      <div class="wa-list">${listHtml}</div>
-    `,
-  };
+  return pkgBannerHtml;
 }
+
