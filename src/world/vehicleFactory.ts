@@ -229,6 +229,16 @@ function buildCarWheels(host: VehicleFactoryHost, car: THREE.Group, isMpv: boole
 export function buildRealisticMotorbike(host: VehicleFactoryHost, bodyColor: number, helmetColor: number): { group: THREE.Group; wheels: THREE.Object3D[] } {
   const bike = new THREE.Group();
   const wheels: THREE.Object3D[] = [];
+  const mats = createMotorbikeMaterials(host, bodyColor);
+  buildMotorbikeWheels(host, bike, mats, wheels);
+  buildMotorbikeBody(host, bike, mats);
+  buildMotorbikeControls(host, bike, mats);
+  buildMotorbikeRider(host, bike, helmetColor);
+
+  return { group: bike, wheels };
+}
+
+function createMotorbikeMaterials(host: VehicleFactoryHost, bodyColor: number) {
   const bodyMat = new THREE.MeshPhysicalMaterial({
     color: bodyColor,
     roughness: 0.2,
@@ -242,7 +252,11 @@ export function buildRealisticMotorbike(host: VehicleFactoryHost, bodyColor: num
   const discMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.3, metalness: 0.8 });
   const hlMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfef08a, emissiveIntensity: 1.25 });
   const tlMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.05 });
+  return { bodyMat, darkMat, seatMat, chromeMat, discMat, hlMat, tlMat };
+}
 
+function buildMotorbikeWheels(host: VehicleFactoryHost, bike: THREE.Group, mats: ReturnType<typeof createMotorbikeMaterials>, wheels: THREE.Object3D[]): void {
+  const { bodyMat, darkMat, seatMat, chromeMat, discMat, hlMat, tlMat } = mats;
   // Tires with 5-spoke alloy wheels + brake discs
   for (const wx of [-0.64, 0.64]) {
     const wGroup = new THREE.Group();
@@ -263,7 +277,10 @@ export function buildRealisticMotorbike(host: VehicleFactoryHost, bodyColor: num
     bike.add(wGroup);
     wheels.push(wGroup);
   }
+}
 
+function buildMotorbikeBody(host: VehicleFactoryHost, bike: THREE.Group, mats: ReturnType<typeof createMotorbikeMaterials>): void {
+  const { bodyMat, darkMat, seatMat, chromeMat, discMat, hlMat, tlMat } = mats;
   // Telescopic front forks + front fender
   for (const fz of [-0.09, 0.09]) {
     const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.7, 8), chromeMat);
@@ -314,6 +331,10 @@ export function buildRealisticMotorbike(host: VehicleFactoryHost, bodyColor: num
   // Seat + chrome grab rail
   host.addBox(0.72, 0.13, 0.34, -0.26, 0.8, 0, seatMat, bike);
   host.addBox(0.2, 0.045, 0.34, -0.68, 0.81, 0, chromeMat, bike, false, false);
+}
+
+function buildMotorbikeControls(host: VehicleFactoryHost, bike: THREE.Group, mats: ReturnType<typeof createMotorbikeMaterials>): void {
+  const { bodyMat, darkMat, seatMat, chromeMat, discMat, hlMat, tlMat } = mats;
   // Handlebar + cowl + stalk mirrors + headlight + taillight
   host.addBox(0.07, 0.07, 0.72, 0.42, 1.05, 0, darkMat, bike, false, false);
   host.addBox(0.18, 0.14, 0.28, 0.47, 1.04, 0, bodyMat, bike, false, false);
@@ -339,7 +360,9 @@ export function buildRealisticMotorbike(host: VehicleFactoryHost, bodyColor: num
   shock.position.set(-0.56, 0.46, -0.17);
   shock.rotation.z = -0.25;
   bike.add(shock);
+}
 
+function buildMotorbikeRider(host: VehicleFactoryHost, bike: THREE.Group, helmetColor: number): void {
   // Rider: real smooth 3D GLB character seated on the motorcycle (ojol-smooth.glb / smooth civilian riders!)
   const riderGroup = new THREE.Group();
   riderGroup.name = 'BikeRider';
@@ -390,6 +413,5 @@ export function buildRealisticMotorbike(host: VehicleFactoryHost, bodyColor: num
       bike.visible = false;
     });
   bike.add(riderGroup);
-
-  return { group: bike, wheels };
 }
+
