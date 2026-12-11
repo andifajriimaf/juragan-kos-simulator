@@ -70,6 +70,7 @@ import { getNightCliffhanger, getTomorrowTargets } from './story/hints';
 import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
 import { decideRentDay } from './game/economy/rentDay';
 import { sfx } from './audio';
+import { FrameTimer } from './frameTimer';
 import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
 import { pickAvailableSideSeat } from './world/tenantRoam';
 import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, resolveStreetNpcPortraitProfile } from './world/streetWalkers';
@@ -255,7 +256,7 @@ class JuraganKosGame {
   private world!: KosWorld;
   private controls!: PlayerControls;
   private raycaster = new THREE.Raycaster();
-  private clock = new THREE.Clock();
+  private clock = new FrameTimer();
 
   private currentTarget: InteractableInfo | null = null;
   private modalOpen = false;

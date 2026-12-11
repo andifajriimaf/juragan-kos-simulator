@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { AnimatedFbxCharacter, CharacterGesture, RiggedGlbBundle } from './types';
+import type { AnimatedFbxCharacter, CharacterGesture, QuaterniusCharOptions, RiggedGlbBundle } from './types';
 import { computeSkinnedBox3, normalizeCharacterPaletteMaterials } from './modelUtils';
 
 // Invisible low-poly click/aim hitbox shared by every rigged NPC
@@ -277,8 +277,10 @@ function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones:
 
 export function createRiggedGlbNpc(
   bundle: RiggedGlbBundle,
-  targetHeight = 1.7
+  targetHeight = 1.7,
+  opts?: QuaterniusCharOptions
 ): AnimatedFbxCharacter {
+  const dynamicGrounding = Boolean(opts?.dynamicGrounding);
   const { root, cloned, baseClonedY, sc } = prepareRiggedClone(bundle, targetHeight);
   const bones = findRigBones(cloned);
   const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bHead, footLBone, footRBone, isMixamoRig } = bones;
@@ -302,6 +304,7 @@ export function createRiggedGlbNpc(
   let lastPosZ = root.position.z;
   let hasLastPos = false;
   let walkTimeScale = 1;
+  let groundAdjY = 0;
   let umbrellaGroup: THREE.Group | null = null;
   let umbrellaCanopyMat: THREE.MeshStandardMaterial | null = null;
   if (actIdle && explicitIdle && explicitIdle.duration > 0.1) {
@@ -444,6 +447,28 @@ export function createRiggedGlbNpc(
         mixer.update(safeDt);
       } else if (actIdle || (gestureTimer > 0 && actSpecial)) {
         mixer.update(safeDt);
+      }
+
+      // Dynamic grounding (player only): keep the lowest sole planted on the root plane
+      // while walking so feet neither sink into steps nor float mid-stride.
+      if (dynamicGrounding && !sitting) {
+        if (walking && (footLBone || footRBone)) {
+          let minSoleY = Infinity;
+          for (const fb of [footLBone, footRBone]) {
+            if (!fb) continue;
+            fb.getWorldPosition(_vA);
+            root.worldToLocal(_vA);
+            const soleY = _vA.y - 0.09 * sc;
+            if (soleY < minSoleY) minSoleY = soleY;
+          }
+          if (Number.isFinite(minSoleY)) {
+            const targetAdj = Math.max(-0.08, Math.min(0.08, -minSoleY));
+            groundAdjY += (targetAdj - groundAdjY) * Math.min(1, safeDt * 10);
+          }
+        } else {
+          groundAdjY += (0 - groundAdjY) * Math.min(1, safeDt * 6);
+        }
+        cloned.position.y = baseClonedY + groundAdjY;
       }
 
       // Subtle natural breathing + gentle weight shift when standing idle (Walk-only GLBs never freeze stiff!)

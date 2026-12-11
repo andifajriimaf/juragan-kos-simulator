@@ -96,26 +96,26 @@ class QuaterniusCharacterManager {
     let ch: AnimatedFbxCharacter;
     if (opts.customGlbUrl) {
       const bundle = await this.loadRiggedGlb(opts.customGlbUrl);
-      ch = createRiggedGlbNpc(bundle, opts.customGlbHeight ?? 1.66);
+      ch = createRiggedGlbNpc(bundle, opts.customGlbHeight ?? 1.66, opts);
     } else if (opts.isOjol) {
       const ojolBundle = await this.loadOjol();
-      ch = createRiggedGlbNpc(ojolBundle, 1.68);
+      ch = createRiggedGlbNpc(ojolBundle, 1.68, opts);
     } else if (opts.isPakRw) {
       const pakRwBundle = await this.loadPakRw();
       ch = createPakRw(pakRwBundle, opts);
     } else if (opts.isBapakKos) {
       const pakBudiBundle = await this.loadRiggedGlb('./models/pak-budi-3d.glb?v=2');
-      ch = createRiggedGlbNpc(pakBudiBundle, 1.68);
+      ch = createRiggedGlbNpc(pakBudiBundle, 1.68, opts);
     } else if (opts.isIbuKos) {
       const ibuBundle = await this.loadRiggedGlb('./models/ibu_kos.glb');
-      ch = createRiggedGlbNpc(ibuBundle, 1.62);
+      ch = createRiggedGlbNpc(ibuBundle, 1.62, opts);
     } else {
       // Fallback to lightweight smooth GLB characters instead of legacy 18 MB FBX assets
       const fallbackUrl =
         opts.gender === 'female' ? './models/smooth/karyawati.glb' : './models/smooth/mahasiswa.glb';
       const fallbackHeight = opts.gender === 'female' ? 1.62 : 1.68;
       const bundle = await this.loadRiggedGlb(fallbackUrl);
-      ch = createRiggedGlbNpc(bundle, fallbackHeight);
+      ch = createRiggedGlbNpc(bundle, fallbackHeight, opts);
     }
     if (!ch.group.getObjectByName('__contactShadow')) {
       attachContactShadow(ch.group, 0.42, 0.42, 0.022);
