@@ -171,6 +171,7 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
           doj.rig.group.position.set(sc.group.position.x - dir * 0.14, 0.34, sc.group.position.z);
           doj.rig.group.rotation.y = faceYaw;
         } else {
+          doj.rig.dispose?.();
           removeAndDispose(host.scene, doj.rig.group);
           host.departingOjol = null;
         }
@@ -187,7 +188,8 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
       const dx = doj.exitX - sc.group.position.x;
       const dist = Math.abs(dx);
       if (dist < 0.5) {
-        removeAndDispose(host.scene, doj.rig.group);
+        doj.rig.dispose?.();
+          removeAndDispose(host.scene, doj.rig.group);
         removeAndDispose(host.scene, sc.group);
         host.departingOjol = null;
       } else {

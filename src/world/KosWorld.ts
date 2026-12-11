@@ -797,26 +797,31 @@ export class KosWorld {
     this.nightGuestSpawning = false;
     this.ojolSpawning = false;
     if (this.movingInTenant) {
+      this.movingInTenant.rig.dispose?.();
       removeAndDispose(this.scene, this.movingInTenant.rig.group);
       this.movingInTenant = null;
     }
     if (this.departingProspective) {
+      this.departingProspective.rig.dispose?.();
       removeAndDispose(this.scene, this.departingProspective.rig.group);
       this.departingProspective = null;
     }
     if (this.prospectiveRig) {
       this.removeInteractable(this.prospectiveRig.group);
+      this.prospectiveRig.dispose?.();
       removeAndDispose(this.scene, this.prospectiveRig.group);
       this.prospectiveRig = null;
       this.prospectiveBadge = null;
     }
     if (this.departingOjol) {
+      this.departingOjol.rig.dispose?.();
       removeAndDispose(this.scene, this.departingOjol.rig.group);
       if (this.departingOjol.scooter) removeAndDispose(this.scene, this.departingOjol.scooter.group);
       this.departingOjol = null;
     }
     if (this.ojolRig) {
       this.removeInteractable(this.ojolRig.group);
+      this.ojolRig.dispose?.();
       removeAndDispose(this.scene, this.ojolRig.group);
       this.ojolRig = null;
       this.ojolBadge = null;
@@ -827,15 +832,18 @@ export class KosWorld {
       this.ojolScooter = null;
     }
     if (this.departingNightGuest) {
+      this.departingNightGuest.rig.dispose?.();
       removeAndDispose(this.scene, this.departingNightGuest.rig.group);
       this.departingNightGuest = null;
     }
     if (this.nightGuestRig) {
       this.removeInteractable(this.nightGuestRig.group);
+      this.nightGuestRig.dispose?.();
       removeAndDispose(this.scene, this.nightGuestRig.group);
       this.nightGuestRig = null;
     }
     if (this.pakRtRig) {
+      this.pakRtRig.dispose?.();
       removeAndDispose(this.scene, this.pakRtRig.group);
       this.pakRtRig = null;
       this.pakRtBadge = null;
@@ -843,6 +851,7 @@ export class KosWorld {
     }
     if (this.rivalSomadRig) {
       this.removeInteractable(this.rivalSomadRig.group);
+      this.rivalSomadRig.dispose?.();
       removeAndDispose(this.scene, this.rivalSomadRig.group);
       this.rivalSomadRig = null;
       this.rivalSomadSpawning = false;
@@ -2952,7 +2961,8 @@ export class KosWorld {
       this.ojolRig.setSitting(false);
       this.ojolRig.playGesture?.('nod', 0.8);
       if (this.departingOjol) {
-        removeAndDispose(this.scene, this.departingOjol.rig.group);
+        this.departingOjol.rig.dispose?.();
+      removeAndDispose(this.scene, this.departingOjol.rig.group);
         if (this.departingOjol.scooter) removeAndDispose(this.scene, this.departingOjol.scooter.group);
       }
       this.departingOjol = {
@@ -4882,6 +4892,7 @@ export class KosWorld {
         if (dg.stage === 0) {
           dg.stage = 1;
         } else {
+          dg.rig.dispose?.();
           removeAndDispose(this.scene, dg.rig.group);
           this.departingNightGuest = null;
         }
