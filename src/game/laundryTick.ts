@@ -43,32 +43,45 @@ export interface LaundryTickHost {
 export function tickLaundrySystem(host: LaundryTickHost, dt: number): void {
   if (host.state.sideBusiness !== 'laundry') return;
   const laundry = host.ensureLaundry();
-  let anyWashing = false;
-  let needsSync = false;
+  const flags: LaundryTickFlags = { anyWashing: false, needsSync: false };
 
+  advanceLaundryMachines(host, laundry, dt, flags);
+  syncLaundryCustomerSpawning(host, laundry, dt, flags);
+  tickLaundryStaff(host, laundry, dt, flags);
+  refreshLaundryBadges(host, dt, flags);
+}
+
+interface LaundryTickFlags {
+  anyWashing: boolean;
+  needsSync: boolean;
+}
+
+function advanceLaundryMachines(host: LaundryTickHost, laundry: ReturnType<LaundryTickHost['ensureLaundry']>, dt: number, flags: LaundryTickFlags): void {
   // 1. Advance stacked washer (bottom) & dryer (top) progress timers
   laundry.machines.forEach((m) => {
     if (m.status === 'washing') {
-      anyWashing = true;
+      flags.anyWashing = true;
       const washDuration = (host.state.upgrades.laundry_mewah ? LAUNDRY_WASH_SECONDS * 0.75 : LAUNDRY_WASH_SECONDS) * 0.62;
       m.progress += dt / washDuration;
       if (m.progress >= 1) {
         m.progress = 0;
         m.status = 'washed';
-        needsSync = true;
+        flags.needsSync = true;
       }
     } else if (m.status === 'drying') {
-      anyWashing = true;
+      flags.anyWashing = true;
       const dryDuration = (host.state.upgrades.laundry_mewah ? LAUNDRY_WASH_SECONDS * 0.75 : LAUNDRY_WASH_SECONDS) * 0.56;
       m.progress += dt / dryDuration;
       if (m.progress >= 1) {
         m.progress = 1;
         m.status = 'done';
-        needsSync = true;
+        flags.needsSync = true;
       }
     }
   });
+}
 
+function syncLaundryCustomerSpawning(host: LaundryTickHost, laundry: ReturnType<LaundryTickHost['ensureLaundry']>, dt: number, flags: LaundryTickFlags): void {
   // 2. Spawn customers during operating hours 08:00 - 18:00 (notify ONLY on open & close!)
   if (host.isLaundryOpen()) {
     if (host.laundryNotifiedOpenDay !== host.state.day) {
@@ -96,7 +109,7 @@ export function tickLaundrySystem(host: LaundryTickHost, dt: number): void {
     const beforeCount = laundry.customers.length;
     laundry.customers = laundry.customers.filter((c) => activeCustomerIds.has(c.id));
     if (laundry.customers.length !== beforeCount) {
-      needsSync = true;
+      flags.needsSync = true;
     }
     if (host.state.timeOfDay >= LAUNDRY_CLOSE_HOUR && host.laundryNotifiedCloseDay !== host.state.day) {
       host.laundryNotifiedCloseDay = host.state.day;
@@ -107,7 +120,9 @@ export function tickLaundrySystem(host: LaundryTickHost, dt: number): void {
       }
     }
   }
+}
 
+function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTickHost['ensureLaundry']>, dt: number, flags: LaundryTickFlags): void {
   // 2.5 Realistic physical Laundry Staff (Mbak Rini): walks to customer -> takes dirty basket -> walks to machine -> loads -> unloads clean clothes -> walks back & hands to customer!
   if (host.state.laundryStaffHired && !isStaffOnStrike(host.state, 'rini', host.state.day)) {
     const slotZs = [2.55 - 1.55, 2.55, 2.55 + 1.55];
@@ -121,7 +136,7 @@ export function tickLaundrySystem(host: LaundryTickHost, dt: number): void {
         laundry.machines[washedIdx].status = 'drying';
         laundry.machines[washedIdx].progress = 0;
         sfx.playPlace();
-        needsSync = true;
+        flags.needsSync = true;
       }
       // Priority 1: Walk to a finished dryer to pick up clean dry clothes
       const doneIdx = laundry.machines.findIndex((m) => m.status === 'done' && m.customerId);
@@ -168,7 +183,7 @@ export function tickLaundrySystem(host: LaundryTickHost, dt: number): void {
           job.pauseTimer = 0.45;
           host.world.setLaundryStaffTask(19.72, slotZs[idleIdx % 3], Math.PI / 2, 'dirty', 'nod');
           sfx.playClick();
-          needsSync = true;
+          flags.needsSync = true;
         } else {
           job.phase = 'idle';
           host.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
@@ -184,7 +199,7 @@ export function tickLaundrySystem(host: LaundryTickHost, dt: number): void {
             job.customerId = null;
             host.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
             host.toast(`Deterjen habis (butuh ${needSoap} pcs)! Staf Laundry menunggu stok diisi lewat HP.`, 'warn');
-            needsSync = true;
+            flags.needsSync = true;
             return;
           }
           m.status = 'washing';
@@ -195,7 +210,7 @@ export function tickLaundrySystem(host: LaundryTickHost, dt: number): void {
           m.customerName = job.customerName;
           m.clothesCount = job.clothesCount;
           sfx.playLaundryWash();
-          needsSync = true;
+          flags.needsSync = true;
         }
         job.phase = 'idle';
         job.pauseTimer = 0.45;
@@ -218,7 +233,7 @@ export function tickLaundrySystem(host: LaundryTickHost, dt: number): void {
           // Carry clean folded laundry basket back to the customer!
           host.world.setLaundryStaffTask(18.45, targetZ, -Math.PI / 2, 'clean', 'nod');
           sfx.playPlace();
-          needsSync = true;
+          flags.needsSync = true;
         } else {
           job.phase = 'idle';
           host.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none');
@@ -255,20 +270,23 @@ export function tickLaundrySystem(host: LaundryTickHost, dt: number): void {
         job.phase = 'idle';
         job.pauseTimer = 0.5;
         host.world.setLaundryStaffTask(18.65, 2.55, -Math.PI / 2, 'none', 'wave');
-        needsSync = true;
+        flags.needsSync = true;
       }
     }
   }
+}
 
+function refreshLaundryBadges(host: LaundryTickHost, dt: number, flags: LaundryTickFlags): void {
   // 3. Periodic 3D badge refresh while washing
-  if (anyWashing) {
+  if (flags.anyWashing) {
     host.laundrySyncTimer += dt;
     if (host.laundrySyncTimer >= 0.4) {
       host.laundrySyncTimer = 0;
-      needsSync = true;
+      flags.needsSync = true;
     }
   }
-  if (needsSync) {
+  if (flags.needsSync) {
     host.world.syncState(host.state);
   }
 }
+
