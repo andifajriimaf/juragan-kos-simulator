@@ -73,7 +73,10 @@ export function performPetCatInteraction(host: PlantsPetsAndNpcsHost): void {
   const st = host.currentState();
   host.playPlayerGesture('wave', 1.0);
   const catPos = host.petCatPos();
-  if (catPos) host.spawnFeedbackBurst(catPos.add(new THREE.Vector3(0, 0.5, 0)), 'heart');
+  if (catPos) {
+    catPos.y += 0.5;
+    host.spawnFeedbackBurst(catPos, 'heart');
+  }
   sfx.playBell();
   const catName = st.petCatName || 'Kucing';
   if (st.petCatPettedDay !== st.day) {
@@ -92,7 +95,10 @@ export function performPetDogInteraction(host: PlantsPetsAndNpcsHost): void {
   const st = host.currentState();
   host.playPlayerGesture('wave', 1.0);
   const dogPos = host.petDogPos();
-  if (dogPos) host.spawnFeedbackBurst(dogPos.add(new THREE.Vector3(0, 0.5, 0)), 'heart');
+  if (dogPos) {
+    dogPos.y += 0.5;
+    host.spawnFeedbackBurst(dogPos, 'heart');
+  }
   sfx.playBell();
   const dogName = st.petDogName || 'Pug';
   if (st.petDogPettedDay !== st.day) {
