@@ -21,6 +21,15 @@ export interface VehicleFactoryHost {
 export function buildRealisticCar(host: VehicleFactoryHost, color: number, isMpv: boolean): { group: THREE.Group; wheels: THREE.Object3D[] } {
   const car = new THREE.Group();
   const wheels: THREE.Object3D[] = [];
+  const mats = createCarMaterials(host, color);
+  const { bodyW, halfL } = buildCarBody(host, car, isMpv, mats);
+  buildCarGlasshouse(host, car, isMpv, mats, bodyW, halfL);
+  buildCarLights(host, car, mats, halfL);
+  buildCarWheels(host, car, isMpv, mats, wheels, bodyW);
+  return { group: car, wheels };
+}
+
+function createCarMaterials(host: VehicleFactoryHost, color: number) {
   // Use lightweight MeshStandardMaterial on mobile GPUs; reserve clearcoat MeshPhysicalMaterial for desktop!
   const paintMat = host.isMobileGpu
     ? new THREE.MeshStandardMaterial({
@@ -58,7 +67,11 @@ export function buildRealisticCar(host: VehicleFactoryHost, color: number, isMpv
   const hlMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfef08a, emissiveIntensity: 1.25 });
   const turnMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 0.55 });
   const tlMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.05 });
+  return { paintMat, glassMat, chromeMat, bumperMat, tireMat, brakeMat, plateMat, plateTextMat, hlMat, turnMat, tlMat };
+}
 
+function buildCarBody(host: VehicleFactoryHost, car: THREE.Group, isMpv: boolean, mats: ReturnType<typeof createCarMaterials>): { bodyW: number; halfL: number } {
+  const { paintMat, glassMat, chromeMat, bumperMat, tireMat, brakeMat, plateMat, plateTextMat, hlMat, turnMat, tlMat } = mats;
   // Sculpted side-profile body (sloped hood, windshield, roofline, trunk) extruded across car width
   const len = isMpv ? 3.55 : 3.35;
   const halfL = len / 2;
@@ -113,7 +126,11 @@ export function buildRealisticCar(host: VehicleFactoryHost, color: number, isMpv
     host.addBox(0.03, 0.11, 0.36, px, 0.35, 0, plateMat, car, false, false);
     host.addBox(0.034, 0.045, 0.26, px, 0.35, 0, plateTextMat, car, false, false);
   }
+  return { bodyW, halfL };
+}
 
+function buildCarGlasshouse(host: VehicleFactoryHost, car: THREE.Group, isMpv: boolean, mats: ReturnType<typeof createCarMaterials>, bodyW: number, halfL: number): void {
+  const { paintMat, glassMat, chromeMat, bumperMat, tireMat, brakeMat, plateMat, plateTextMat, hlMat, turnMat, tlMat } = mats;
   // Windshield & rear glass positioned flush OUTSIDE the beveled slope (exact profile midpoint + outward normal offset!)
   const cabTopY = isMpv ? 1.38 : 1.26;
   const fLen = isMpv ? 0.64 : 0.62;
@@ -159,7 +176,10 @@ export function buildRealisticCar(host: VehicleFactoryHost, color: number, isMpv
     host.addBox(0.06, 0.04, 0.14, halfL - 1.0, 0.86, side * (bodyW / 2 + 0.08), bumperMat, car, false, false);
     host.addBox(0.12, 0.09, 0.14, halfL - 0.98, 0.9, mz, paintMat, car, false, false);
   }
+}
 
+function buildCarLights(host: VehicleFactoryHost, car: THREE.Group, mats: ReturnType<typeof createCarMaterials>, halfL: number): void {
+  const { paintMat, glassMat, chromeMat, bumperMat, tireMat, brakeMat, plateMat, plateTextMat, hlMat, turnMat, tlMat } = mats;
   // LED headlights + amber turn signals + LED taillights
   for (const lz of [-0.5, 0.5]) {
     host.addBox(0.1, 0.12, 0.3, halfL + 0.06, 0.63, lz, hlMat, car, false, false);
@@ -170,7 +190,10 @@ export function buildRealisticCar(host: VehicleFactoryHost, color: number, isMpv
   exhaustTip.rotation.z = Math.PI / 2;
   exhaustTip.position.set(-halfL - 0.1, 0.22, 0.44);
   car.add(exhaustTip);
+}
 
+function buildCarWheels(host: VehicleFactoryHost, car: THREE.Group, isMpv: boolean, mats: ReturnType<typeof createCarMaterials>, wheels: THREE.Object3D[], bodyW: number): void {
+  const { paintMat, glassMat, chromeMat, bumperMat, tireMat, brakeMat, plateMat, plateTextMat, hlMat, turnMat, tlMat } = mats;
   // Tires with 5-spoke alloy rims & red brake calipers
   const wheelXs = isMpv ? [-1.12, 1.12] : [-1.04, 1.04];
   for (const wx of wheelXs) {
@@ -201,7 +224,6 @@ export function buildRealisticCar(host: VehicleFactoryHost, color: number, isMpv
       wheels.push(wGroup);
     }
   }
-  return { group: car, wheels };
 }
 
 export function buildRealisticMotorbike(host: VehicleFactoryHost, bodyColor: number, helmetColor: number): { group: THREE.Group; wheels: THREE.Object3D[] } {
