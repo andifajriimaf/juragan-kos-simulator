@@ -164,9 +164,10 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
     host.scene.add(zbar);
   }
 
-  // Wide warm sidewalk on Kos side (z = 6.08..7.72) AND extra-wide 3.5m sidewalk across the street (z = 14.72..18.22) — road stays a full 7m!
+  // Warm sidewalks of EQUAL width on both sides (1.65m each): Kos side z = 6.08..7.72,
+  // across the street z = 14.72..16.37 — road stays a full 7m between the curbs.
   host.addBox(160, 0.12, 1.65, 0, 0.06, 6.9, host.mat(0xdfbfa5, 0.86), host.scene, false, true);
-  host.addBox(160, 0.12, 3.5, 0, 0.06, 16.47, host.mat(0xdfbfa5, 0.86), host.scene, false, true);
+  host.addBox(160, 0.12, 1.65, 0, 0.06, 15.55, host.mat(0xdfbfa5, 0.86), host.scene, false, true);
 
   // Iconic Indonesian Black-and-White painted curbs on BOTH sides of the road (Kanstin Hitam-Putih!)
   const curbBlack = host.mat(0x27272a, 0.8);
@@ -207,10 +208,10 @@ function buildStreetBarriersAndPortal(host: EnvironmentBuilderHost): void {
   for (const bx of [-33.5, 35.5]) {
     const bg = new THREE.Group();
     bg.position.set(bx, 0, 0);
-    // Kos-side sidewalk barrier (z = 6.08..7.72) & across-street sidewalk barrier (z = 14.72..18.22)
+    // Kos-side sidewalk barrier (z = 6.08..7.72) & across-street sidewalk barrier (z = 14.72..16.37)
     for (const [z1, z2] of [
       [6.15, 7.65],
-      [14.85, 18.1],
+      [14.85, 16.3],
     ] as const) {
       const len = z2 - z1;
       const cz = (z1 + z2) / 2;

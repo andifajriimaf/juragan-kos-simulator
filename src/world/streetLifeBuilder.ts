@@ -162,8 +162,8 @@ function buildStreetPedestrians(host: StreetLifeHost): void {
   const walkerLanes: { x: number; laneZ: number; dir: 1 | -1; speed: number }[] = [
     { x: -16, laneZ: 6.92, dir: 1, speed: 1.45 },
     { x: 18, laneZ: 6.92, dir: -1, speed: 1.25 },
-    { x: -6, laneZ: 16.47, dir: 1, speed: 1.35 },
-    { x: 12, laneZ: 16.47, dir: -1, speed: 1.3 },
+    { x: -6, laneZ: 15.55, dir: 1, speed: 1.35 },
+    { x: 12, laneZ: 15.55, dir: -1, speed: 1.3 },
   ];
   const walkerSpecs = walkerLanes.map((lane, idx) => ({
     ...host.streetWalkerPool[idx],
