@@ -78,90 +78,27 @@ export function updateTenantRoamStep(
   const pos = rig.group.position;
   if (rig.group.parent !== host.scene) host.scene.add(rig.group);
 
-  const pickYardSpot = (): [number, number, number] => {
-    const spots: [number, number, number][] = [
-      [2.4, 0.3, Math.PI * 0.35],
-      [2.8, 3.85, -Math.PI * 0.65],
-      [-1.85, 0.45, Math.PI * 0.25],
-      [-3.4, 0.55, -Math.PI * 0.25],
-      [-3.5, 4.65, Math.PI * 0.75],
-      [1.6, 4.55, Math.PI],
-      [-5.2, 0.2, Math.PI * 0.2],
-      [3.15, -0.45, Math.PI * 0.4],
-    ];
-    if (state.upgrades.lahan_baru) {
-      spots.push(
-        [12.4, 4.45, Math.PI * 0.75],
-        [13.6, 2.25, Math.PI * 0.45],
-        [15.6, 4.1, -Math.PI * 0.7],
-        [12.6, -0.35, 0.15],
-        [15.2, 0.6, -Math.PI * 0.35],
-        [7.45, 4.65, Math.PI]
-      );
-      if (state.sideBusiness === 'laundry') {
-        spots.push([18.5, 0.65, -Math.PI * 0.5], [18.2, 2.6, -Math.PI * 0.45]);
-      }
-    }
-    if (state.yardDecor?.gazebo_taman) {
-      spots.push([-3.55, 2.8, -Math.PI * 0.5]);
-    }
+  if (roam.mode === 'hangout' || roam.mode === 'in_room_brief' || roam.mode === 'away_outside') {
+    updateRoamIdleMode(host, rv, idx, rState, state, dt, rig, roam, pos);
+  } else {
+    updateRoamWalking(host, rv, idx, rState, state, dt, rig, roam, pos);
 
-    const takenCoords: [number, number][] = [];
-    for (let oIdx = 0; oIdx < host.rooms.length; oIdx++) {
-      const other = host.rooms[oIdx];
-      if (oIdx === idx || !other.tenantRig || !other.tenantRig.group.visible) continue;
-      takenCoords.push([other.tenantRig.group.position.x, other.tenantRig.group.position.z]);
-      const oWps = other.tenantRoam?.waypoints;
-      if (oWps && oWps.length > 0) {
-        const last = oWps[oWps.length - 1];
-        takenCoords.push([last.x, last.z]);
-      }
-    }
+  }
 
-    const freeSpots = spots.filter(
-      (s) =>
-        Math.hypot(s[0] - pos.x, s[1] - pos.z) >= 3.2 &&
-        !takenCoords.some(([tx, tz]) => Math.hypot(s[0] - tx, s[1] - tz) < 1.8)
-    );
-    const fallbackFree = spots.filter(
-      (s) => !takenCoords.some(([tx, tz]) => Math.hypot(s[0] - tx, s[1] - tz) < 1.8)
-    );
-    const pool = freeSpots.length > 0 ? freeSpots : fallbackFree.length > 0 ? fallbackFree : spots;
-    return pool[Math.floor(Math.random() * pool.length)];
-  };
+  const nearOwnDoor =
+    Math.abs(pos.x - rv.centerX) < 0.85 &&
+    Math.abs(pos.z - -3.5) < 1.15 &&
+    Math.abs(pos.y - rv.baseY) < 0.85;
+  if (nearOwnDoor) {
+    rv.door.targetAngle = Math.PI * 0.55;
+    roam.doorAutoClose = true;
+  } else if (roam.doorAutoClose) {
+    rv.door.targetAngle = rState?.doorOpen ? Math.PI * 0.55 : 0;
+    roam.doorAutoClose = false;
+  }
+}
 
-  const buildToRoomWaypoints = (): { x: number; y: number; z: number }[] => {
-    const wps: { x: number; y: number; z: number }[] = [];
-    if (rv.floor === 2) {
-      const useLift = host.elevatorGroup.visible && (rv.block === 'B' || Math.random() < 0.7);
-      if (useLift) {
-        const approachX = pos.x >= 7.25 ? 11.4 : 2.95;
-        host.pushKolamSafeWaypoints(wps, pos.x, pos.z, approachX, 0.55);
-        wps.push({ x: approachX, y: 0.0, z: 0.55 });
-        wps.push({ x: 7.25, y: 0.0, z: -2.25 });
-        wps.push({ x: 7.25, y: 0.16, z: -3.95 });
-        wps.push({ x: 7.25, y: host.floor2Y, z: -3.95 });
-        wps.push(getSkybridgeJunctionWaypoint(host.floor2Y));
-      } else {
-        host.pushKolamSafeWaypoints(wps, pos.x, pos.z, -6.82, 2.05);
-        wps.push(...getStairwayUpWaypoints(host.floor2Y));
-        if (rv.block === 'B') {
-          wps.push(getSkybridgeJunctionWaypoint(host.floor2Y));
-        }
-      }
-      wps.push({ x: rv.centerX, y: host.floor2Y, z: -2.22 });
-      wps.push({ x: rv.centerX, y: host.floor2Y, z: -5.1 });
-    } else {
-      const entryX = rv.block === 'B' ? 11.8 : rv.centerX;
-      const entryZ = rv.block === 'B' ? -0.35 : -1.95;
-      host.pushKolamSafeWaypoints(wps, pos.x, pos.z, entryX, entryZ);
-      if (rv.block === 'B') wps.push({ x: 11.8, y: 0.0, z: -0.35 });
-      wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
-      wps.push({ x: rv.centerX, y: 0.14, z: -5.1 });
-    }
-    return wps;
-  };
-
+function updateRoamIdleMode(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx: number, rState: RoomState | undefined, state: GameState, dt: number, rig: AnimatedFbxCharacter, roam: TenantRoamState, pos: THREE.Vector3): void {
   if (roam.mode === 'hangout' || roam.mode === 'in_room_brief' || roam.mode === 'away_outside') {
     rig.setWalking(false);
     const atBenchSeat =
@@ -229,10 +166,10 @@ export function updateTenantRoamStep(
           roam.mode = 'walking_to_room';
           roam.benchSeat = undefined;
           roam.sitAtHangout = false;
-          roam.waypoints = buildToRoomWaypoints();
+          roam.waypoints = buildToRoomWaypointsForRoam(host, rv, pos);
           roam.wpIdx = 0;
         } else {
-          const spot = pickYardSpot();
+          const spot = pickYardSpotForRoam(host, idx, pos, state);
           roam.mode = 'returning_yard';
           roam.faceYaw = spot[2];
           roam.benchSeat = undefined;
@@ -244,13 +181,13 @@ export function updateTenantRoamStep(
           roam.wpIdx = 0;
         }
       } else if (roam.mode === 'in_room_brief') {
-        const spot = pickYardSpot();
+        const spot = pickYardSpotForRoam(host, idx, pos, state);
         roam.mode = 'returning_yard';
         roam.faceYaw = spot[2];
         roam.waypoints = host.buildExitRoomWaypoints(rv, spot);
         roam.wpIdx = 0;
       } else if (roam.mode === 'away_outside') {
-        const spot = pickYardSpot();
+        const spot = pickYardSpotForRoam(host, idx, pos, state);
         roam.mode = 'returning_yard';
         roam.faceYaw = spot[2];
         const wps: { x: number; y: number; z: number }[] = [
@@ -263,7 +200,10 @@ export function updateTenantRoamStep(
         roam.wpIdx = 0;
       }
     }
-  } else {
+  }
+}
+
+function updateRoamWalking(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx: number, rState: RoomState | undefined, state: GameState, dt: number, rig: AnimatedFbxCharacter, roam: TenantRoamState, pos: THREE.Vector3): void {
     const wp = roam.waypoints[roam.wpIdx];
     if (wp) {
       const dx = wp.x - pos.x;
@@ -324,7 +264,7 @@ export function updateTenantRoamStep(
               } else if (pos.y < 1.8 && pos.x < -2.6 && pos.z > 2.6) {
                 roam.waypoints.splice(roam.wpIdx, 0, { x: -2.2, y: 0.0, z: 2.2 });
               } else if (roam.mode === 'returning_yard' && roam.stuckCount >= 2) {
-                const fresh = pickYardSpot();
+                const fresh = pickYardSpotForRoam(host, idx, pos, state);
                 roam.faceYaw = fresh[2];
                 roam.benchSeat = undefined;
                 const wps: { x: number; y: number; z: number }[] = [{ x: 0.0, y: 0.0, z: 2.2 }];
@@ -428,7 +368,7 @@ export function updateTenantRoamStep(
                 roam.waypoints = wps;
                 roam.wpIdx = 0;
               } else {
-                const fresh = pickYardSpot();
+                const fresh = pickYardSpotForRoam(host, idx, pos, state);
                 roam.mode = 'returning_yard';
                 roam.faceYaw = fresh[2];
                 roam.benchSeat = undefined;
@@ -450,17 +390,89 @@ export function updateTenantRoamStep(
         }
       }
     }
-  }
-
-  const nearOwnDoor =
-    Math.abs(pos.x - rv.centerX) < 0.85 &&
-    Math.abs(pos.z - -3.5) < 1.15 &&
-    Math.abs(pos.y - rv.baseY) < 0.85;
-  if (nearOwnDoor) {
-    rv.door.targetAngle = Math.PI * 0.55;
-    roam.doorAutoClose = true;
-  } else if (roam.doorAutoClose) {
-    rv.door.targetAngle = rState?.doorOpen ? Math.PI * 0.55 : 0;
-    roam.doorAutoClose = false;
-  }
 }
+
+function pickYardSpotForRoam(host: TenantRoamHost, idx: number, pos: THREE.Vector3, state: GameState): [number, number, number] {
+    const spots: [number, number, number][] = [
+      [2.4, 0.3, Math.PI * 0.35],
+      [2.8, 3.85, -Math.PI * 0.65],
+      [-1.85, 0.45, Math.PI * 0.25],
+      [-3.4, 0.55, -Math.PI * 0.25],
+      [-3.5, 4.65, Math.PI * 0.75],
+      [1.6, 4.55, Math.PI],
+      [-5.2, 0.2, Math.PI * 0.2],
+      [3.15, -0.45, Math.PI * 0.4],
+    ];
+    if (state.upgrades.lahan_baru) {
+      spots.push(
+        [12.4, 4.45, Math.PI * 0.75],
+        [13.6, 2.25, Math.PI * 0.45],
+        [15.6, 4.1, -Math.PI * 0.7],
+        [12.6, -0.35, 0.15],
+        [15.2, 0.6, -Math.PI * 0.35],
+        [7.45, 4.65, Math.PI]
+      );
+      if (state.sideBusiness === 'laundry') {
+        spots.push([18.5, 0.65, -Math.PI * 0.5], [18.2, 2.6, -Math.PI * 0.45]);
+      }
+    }
+    if (state.yardDecor?.gazebo_taman) {
+      spots.push([-3.55, 2.8, -Math.PI * 0.5]);
+    }
+
+    const takenCoords: [number, number][] = [];
+    for (let oIdx = 0; oIdx < host.rooms.length; oIdx++) {
+      const other = host.rooms[oIdx];
+      if (oIdx === idx || !other.tenantRig || !other.tenantRig.group.visible) continue;
+      takenCoords.push([other.tenantRig.group.position.x, other.tenantRig.group.position.z]);
+      const oWps = other.tenantRoam?.waypoints;
+      if (oWps && oWps.length > 0) {
+        const last = oWps[oWps.length - 1];
+        takenCoords.push([last.x, last.z]);
+      }
+    }
+
+    const freeSpots = spots.filter(
+      (s) =>
+        Math.hypot(s[0] - pos.x, s[1] - pos.z) >= 3.2 &&
+        !takenCoords.some(([tx, tz]) => Math.hypot(s[0] - tx, s[1] - tz) < 1.8)
+    );
+    const fallbackFree = spots.filter(
+      (s) => !takenCoords.some(([tx, tz]) => Math.hypot(s[0] - tx, s[1] - tz) < 1.8)
+    );
+    const pool = freeSpots.length > 0 ? freeSpots : fallbackFree.length > 0 ? fallbackFree : spots;
+    return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function buildToRoomWaypointsForRoam(host: TenantRoamHost, rv: TenantRoamRoomVisual, pos: THREE.Vector3): { x: number; y: number; z: number }[] {
+    const wps: { x: number; y: number; z: number }[] = [];
+    if (rv.floor === 2) {
+      const useLift = host.elevatorGroup.visible && (rv.block === 'B' || Math.random() < 0.7);
+      if (useLift) {
+        const approachX = pos.x >= 7.25 ? 11.4 : 2.95;
+        host.pushKolamSafeWaypoints(wps, pos.x, pos.z, approachX, 0.55);
+        wps.push({ x: approachX, y: 0.0, z: 0.55 });
+        wps.push({ x: 7.25, y: 0.0, z: -2.25 });
+        wps.push({ x: 7.25, y: 0.16, z: -3.95 });
+        wps.push({ x: 7.25, y: host.floor2Y, z: -3.95 });
+        wps.push(getSkybridgeJunctionWaypoint(host.floor2Y));
+      } else {
+        host.pushKolamSafeWaypoints(wps, pos.x, pos.z, -6.82, 2.05);
+        wps.push(...getStairwayUpWaypoints(host.floor2Y));
+        if (rv.block === 'B') {
+          wps.push(getSkybridgeJunctionWaypoint(host.floor2Y));
+        }
+      }
+      wps.push({ x: rv.centerX, y: host.floor2Y, z: -2.22 });
+      wps.push({ x: rv.centerX, y: host.floor2Y, z: -5.1 });
+    } else {
+      const entryX = rv.block === 'B' ? 11.8 : rv.centerX;
+      const entryZ = rv.block === 'B' ? -0.35 : -1.95;
+      host.pushKolamSafeWaypoints(wps, pos.x, pos.z, entryX, entryZ);
+      if (rv.block === 'B') wps.push({ x: 11.8, y: 0.0, z: -0.35 });
+      wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
+      wps.push({ x: rv.centerX, y: 0.14, z: -5.1 });
+    }
+    return wps;
+}
+
