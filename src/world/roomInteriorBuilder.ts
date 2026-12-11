@@ -833,6 +833,13 @@ function buildRoomWardrobeAndColliders(host: RoomInteriorHost, cx: number, idx: 
 }
 
 export function buildRoomDecor(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, parent: THREE.Object3D, darkWoodMat: THREE.Material, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>, frontWallGroup: THREE.Group) {
+  buildRoomAcUnit(host, cx, idx, baseY, divZ, parent, furnitureMeshes, slotMeshes);
+  buildRoomRug(host, cx, idx, baseY, parent, furnitureMeshes, slotMeshes);
+  buildRoomAmbientDetails(host, cx, idx, baseY, divZ, parent, frontWallGroup);
+  buildRoomPlantAndPoster(host, cx, idx, baseY, divZ, parent, darkWoodMat, furnitureMeshes, slotMeshes);
+}
+
+function buildRoomAcUnit(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, parent: THREE.Object3D, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>): void {
   // 5. AC 1/2 PK (bodi putih mengkilap, louver swing miring, display suhu LED, & pipa ke dinding)
   const acGroup = new THREE.Group();
   acGroup.position.set(cx - 0.9, baseY + 2.55, divZ + 0.17);
@@ -864,7 +871,9 @@ export function buildRoomDecor(host: RoomInteriorHost, cx: number, idx: number, 
   parent.add(acGroup);
   furnitureMeshes.ac = acGroup;
   slotMeshes.ac = host.createSlotBox(cx - 0.9, baseY + 2.55, divZ + 0.17, 1.15, 0.36, 0.3, idx, 'ac', 'Pasang AC 1/2 PK', parent);
+}
 
+function buildRoomRug(host: RoomInteriorHost, cx: number, idx: number, baseY: number, parent: THREE.Object3D, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>): void {
   // 6. Karpet Estetik Tenun (border tenun + rumbai kiri-kanan)
   const rugGroup = new THREE.Group();
   rugGroup.position.set(cx + 0.15, baseY + 0.175, -5.15);
@@ -880,7 +889,9 @@ export function buildRoomDecor(host: RoomInteriorHost, cx: number, idx: number, 
   parent.add(rugGroup);
   furnitureMeshes.karpet = rugGroup;
   slotMeshes.karpet = host.createSlotBox(cx + 0.15, baseY + 0.22, -5.15, 1.8, 0.12, 1.5, idx, 'karpet', 'Pasang Karpet Estetik', parent);
+}
 
+function buildRoomAmbientDetails(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, parent: THREE.Object3D, frontWallGroup: THREE.Group): void {
   // Cozy Indonesian Room Ambient Details (tikar pandan, sajadah, jam dinding, kalender, gorden biru, & sinar matahari!)
   const tikarTex = makeCanvasTexture(128, 128, (ctx, w, h) => {
     ctx.fillStyle = '#e5b96f';
@@ -998,7 +1009,9 @@ export function buildRoomDecor(host: RoomInteriorHost, cx: number, idx: number, 
     shaft.position.set(cx - 0.85 + si * 0.42, baseY + 0.174, -4.65);
     parent.add(shaft);
   }
+}
 
+function buildRoomPlantAndPoster(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, parent: THREE.Object3D, darkWoodMat: THREE.Material, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>): void {
   // 7. Tanaman Hias Monstera
   const plantGroup = new THREE.Group();
   plantGroup.position.set(cx + 1.48, baseY + 0.16, -3.98);
@@ -1051,3 +1064,4 @@ export function buildRoomDecor(host: RoomInteriorHost, cx: number, idx: number, 
   furnitureMeshes.poster = posterGroup;
   slotMeshes.poster = host.createSlotBox(cx - 1.05, baseY + 1.75, divZ + 0.17, 0.95, 0.7, 0.14, idx, 'poster', 'Pasang Wall Art', parent);
 }
+
