@@ -88,6 +88,16 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
     })
   );
 
+  bindSettingsTextPrefs(host);
+  bindSettingsSaveSlots(host);
+  bindSettingsTabButtons(host);
+  bindSettingsAudio(host);
+  bindSettingsKos(host);
+  bindSettingsSaveTransfer(host);
+  bindSettingsMiscActions(host);
+}
+
+function bindSettingsTextPrefs(host: SettingsModalHost): void {
   for (const id of TEXT_SPEED_ORDER) {
     document.getElementById(`btn-text-speed-${id}`)?.addEventListener('click', () => {
       sfx.playClick();
@@ -126,7 +136,9 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       host.openSettingsModal('kos');
     });
   }
+}
 
+function bindSettingsSaveSlots(host: SettingsModalHost): void {
   for (const i of [1, 2, 3]) {
     document.getElementById(`btn-slot-save-${i}`)?.addEventListener('click', () => {
       sfx.playClick();
@@ -198,14 +210,18 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       host.openSettingsModal('save');
     });
   }
+}
 
+function bindSettingsTabButtons(host: SettingsModalHost): void {
   host.elModalBody.querySelectorAll<HTMLButtonElement>('[data-set-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       sfx.playClick();
       host.openSettingsModal(btn.dataset.setTab as SettingsTab);
     });
   });
+}
 
+function bindSettingsAudio(host: SettingsModalHost): void {
   const rngMaster = document.getElementById('rng-master') as HTMLInputElement | null;
   const rngSfx = document.getElementById('rng-sfx') as HTMLInputElement | null;
   const rngBgm = document.getElementById('rng-bgm') as HTMLInputElement | null;
@@ -234,6 +250,9 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
   document.getElementById('btn-test-sfx')?.addEventListener('click', () => {
     sfx.playCash();
   });
+}
+
+function bindSettingsKos(host: SettingsModalHost): void {
   document.getElementById('btn-save-kos-name')?.addEventListener('click', () => {
     const inp = document.getElementById('inp-kos-name') as HTMLInputElement;
     const val = (inp.value || '').trim().slice(0, 18) || 'Kos Berkah';
@@ -265,6 +284,9 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
     );
     host.openSettingsModal('kos');
   });
+}
+
+function bindSettingsSaveTransfer(host: SettingsModalHost): void {
   document.getElementById('btn-download-save-json')?.addEventListener('click', () => {
     sfx.playClick();
     const live = host.currentState();
@@ -344,6 +366,9 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
     };
     input.click();
   });
+}
+
+function bindSettingsMiscActions(host: SettingsModalHost): void {
   document.getElementById('btn-photo-mode')?.addEventListener('click', () => {
     sfx.playClick();
     host.closeModal();
@@ -425,3 +450,4 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
     host.toast('Game dimulai ulang dari Hari 1!', 'warn');
   });
 }
+
