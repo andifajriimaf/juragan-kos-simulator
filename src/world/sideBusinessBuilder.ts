@@ -552,6 +552,16 @@ function buildSideBusinessCounter(host: SideBusinessHost, g: THREE.Group, isLaun
 export function buildSideBusinessProps(host: SideBusinessHost, type: string, g: THREE.Group, isLuxLaundry: boolean) {
     // Detailed props per business type clearly visible in the open front!
     if (type === 'warung') {
+      buildWarungProps(host, g);
+    } else if (type === 'laundry') {
+      buildLaundryMachines(host, g, isLuxLaundry);
+    } else {
+      buildKioskSnackProps(host, g);
+
+    }
+}
+
+function buildWarungProps(host: SideBusinessHost, g: THREE.Group): void {
       // Glass food display showcase (etalase warung) + warm bowls + stools!
       host.addBox(1.15, 0.56, 0.42, -0.6, 1.25, 0.95, new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.5 }), g);
       host.addBox(0.32, 0.14, 0.32, -0.82, 1.06, 0.95, host.mat(0xf59e0b, 0.6), g);
@@ -576,7 +586,9 @@ export function buildSideBusinessProps(host: SideBusinessHost, type: string, g: 
           g.add(bowl, broth);
         }
       }
-    } else if (type === 'laundry') {
+}
+
+function buildLaundryMachines(host: SideBusinessHost, g: THREE.Group, isLuxLaundry: boolean): void {
       // 3 hyper-detailed front-loading commercial washing machines placed tightly side-by-side along back wall!
       const machineXs = [-0.88, 0, 0.88];
       const brushedMetalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.42, roughness: 0.28 });
@@ -837,7 +849,9 @@ export function buildSideBusinessProps(host: SideBusinessHost, type: string, g: 
         });
       });
       host.sideBusinessGroup.add(host.laundryCustomersGroup);
-    } else {
+}
+
+function buildKioskSnackProps(host: SideBusinessHost, g: THREE.Group): void {
       // Colorful snack & beverage shelves on back wall + counter!
       for (const sy of [0.75, 1.35, 1.9]) {
         host.addBox(3.0, 0.08, 0.38, 0, sy, -0.82, host.mat(0x16a34a, 0.6), g);
@@ -846,8 +860,8 @@ export function buildSideBusinessProps(host: SideBusinessHost, type: string, g: 
           host.addBox(0.26, 0.32, 0.22, px, sy + 0.2, -0.82, host.mat(cols[Math.abs(Math.round(px * 2)) % cols.length], 0.55), g);
         }
       }
-    }
 }
+
 
 export function buildSideBusinessSign(host: SideBusinessHost, type: string, g: THREE.Group, accent: number, title: string, isLaundry: boolean, isLuxLaundry: boolean) {
     const signTex = makeCanvasTexture(480, 112, (ctx, w, h) => {
