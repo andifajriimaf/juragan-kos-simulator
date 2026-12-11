@@ -1037,6 +1037,16 @@ export class KosWorld {
     this.pakRtRig.setWalking(true);
   }
 
+  /** Physical truth for "is the tenant inside this room right now": rig visible and within the room bounds. */
+  public isTenantRigInsideRoom(roomIndex: number): boolean {
+    const rv = this.rooms[roomIndex];
+    const rig = rv?.tenantRig;
+    if (!rv || !rig || !rig.group.visible) return false;
+    rig.group.getWorldPosition(this.tmpTenantWorld);
+    const p = this.tmpTenantWorld;
+    return Math.abs(p.x - rv.centerX) < 2.05 && p.z < -3.4 && p.z > -13.2 && Math.abs(p.y - rv.baseY) < 3.4;
+  }
+
   public getTenantWalkState(roomIndex: number): 'moving_in' | 'walking_back' | 'in_room_brief' | null {
     if (this.movingInTenant && this.movingInTenant.roomIndex === roomIndex) {
       return 'moving_in';

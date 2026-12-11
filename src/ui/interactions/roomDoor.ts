@@ -29,6 +29,14 @@ export interface RoomDoorHost {
   playPlayerGesture(gesture: 'repair' | 'knock', duration?: number): void;
   playTenantGesture(roomIndex: number, gesture: 'wave', duration?: number): void;
   getTenantWalkState?(roomIndex: number): 'moving_in' | 'walking_back' | 'in_room_brief' | null;
+  /** True when the tenant rig is physically inside the room bounds right now (source of truth over the schedule activity). */
+  isTenantInsideRoom?(roomIndex: number): boolean;
+}
+
+/** Schedule activity corrected by physical presence: a tenant visibly inside (but whose schedule still says e.g. waiting_ojol/out) counts as home, except while sleeping. */
+function resolveDoorAct(host: RoomDoorHost, roomIndex: number, rawAct: string): string {
+  if (rawAct !== 'sleeping' && host.isTenantInsideRoom?.(roomIndex)) return 'in_room';
+  return rawAct;
 }
 
 /** Pintu kamar mandi (WC) di dalam kamar: buka/tutup, minta izin ke penghuni. */
@@ -58,23 +66,26 @@ export function performRoomDoorInteraction(host: RoomDoorHost, roomIndex: number
   );
 
   if (carryingKresekForThisRoom && isOutsideRoom && st.buDewiOrder && !room.doorOpen) {
-    handleKresekDoorDelivery(host, st, room);
+    handleKresekDoorDelivery(host, st, room, roomIndex);
     return;
   }
   const carryingForThisRoom = Boolean(
     st.ojolOrder?.active && st.ojolOrder.pickedUp && !st.ojolOrder.placedAtDoor && st.ojolOrder.roomIndex === roomIndex
   );
 
-  if (carryingForThisRoom && isOutsideRoom && handleOjolDoorDelivery(host, st, room)) return;
+  if (carryingForThisRoom && isOutsideRoom && handleOjolDoorDelivery(host, st, room, roomIndex)) return;
   if (!room.doorOpen && room.tenant && isOutsideRoom) {
     const t = room.tenant;
     const rawAct = t.activity || 'in_room';
     const walkState = host.getTenantWalkState?.(roomIndex) ?? null;
-    const act =
+    const act = resolveDoorAct(
+      host,
+      roomIndex,
       walkState === 'in_room_brief' ||
-      (rawAct === 'shopping_kios' && !(st.upgrades.lahan_baru && st.sideBusiness === 'warung'))
+        (rawAct === 'shopping_kios' && !(st.upgrades.lahan_baru && st.sideBusiness === 'warung'))
         ? 'in_room'
-        : rawAct;
+        : rawAct
+    );
     const hasLampRepairRequest = Boolean(
       room.lampBroken || (t.complaint && !t.complaint.resolved && t.complaint.kind === 'mati_lampu')
     );
@@ -154,9 +165,9 @@ export function performRoomDoorInteraction(host: RoomDoorHost, roomIndex: number
   host.syncAndSave();
 }
 
-function handleOjolDoorDelivery(host: RoomDoorHost, st: GameState, room: GameState['rooms'][number]): boolean {
+function handleOjolDoorDelivery(host: RoomDoorHost, st: GameState, room: GameState['rooms'][number], roomIndex: number): boolean {
     const order = st.ojolOrder;
-    const act = room.tenant?.activity || 'in_room';
+    const act = resolveDoorAct(host, roomIndex, room.tenant?.activity || 'in_room');
     const isLockedOrAway = !room.doorOpen && (act === 'sleeping' || act === 'out' || !room.tenant);
     if (isLockedOrAway || !room.doorOpen) {
       sfx.playClick();
@@ -191,7 +202,7 @@ function handleOjolDoorDelivery(host: RoomDoorHost, st: GameState, room: GameSta
         sfx.playPlace();
         host.playPlayerGesture('repair', 0.8);
         host.closeModal();
-        const isAwakeHere = room.tenant && room.tenant.activity !== 'sleeping' && room.tenant.activity !== 'out';
+        const isAwakeHere = act === 'in_room';
         host.toast(
           isAwakeHere
             ? `Paket ditaruh rapi di depan pintu Kamar ${room.id}! ${order.tenantName} langsung ambil sendiri & kirim WA makasih.`
@@ -211,10 +222,10 @@ function handleOjolDoorDelivery(host: RoomDoorHost, st: GameState, room: GameSta
   return false;
 }
 
-function handleKresekDoorDelivery(host: RoomDoorHost, st: GameState, room: GameState['rooms'][number]): void {
+function handleKresekDoorDelivery(host: RoomDoorHost, st: GameState, room: GameState['rooms'][number], roomIndex: number): void {
     const bdOrder = st.buDewiOrder;
     if (!bdOrder) return;
-    const act = room.tenant?.activity || 'in_room';
+    const act = resolveDoorAct(host, roomIndex, room.tenant?.activity || 'in_room');
     if (!room.doorOpen) {
       sfx.playClick();
       host.openModal(
@@ -248,7 +259,7 @@ function handleKresekDoorDelivery(host: RoomDoorHost, st: GameState, room: GameS
         sfx.playPlace();
         host.playPlayerGesture('repair', 0.8);
         host.closeModal();
-        const isAwakeHere = room.tenant && room.tenant.activity !== 'sleeping' && room.tenant.activity !== 'out';
+        const isAwakeHere = act === 'in_room';
         host.toast(
           isAwakeHere
             ? `Kresek ${bdOrder.itemLabel} ditaruh rapi di depan pintu Kamar ${room.id}! ${bdOrder.tenantName} langsung ambil sendiri & kirim WA makasih.`
