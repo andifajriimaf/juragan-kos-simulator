@@ -21,6 +21,19 @@ export interface DoorPackageWaHost {
   scaleRewardByLevel(baseAmount: number): number;
   syncAndSave(): void;
   toast(msg: string, tone?: 'ok' | 'warn' | 'danger'): void;
+  /** Physical-presence checks so WA wording/timing follow where the tenant actually is. */
+  isTenantInsideRoom?(roomIndex: number): boolean;
+  isTenantSleeping?(roomIndex: number): boolean;
+}
+
+/** Corrects schedule-based sleeping/out flags with physical presence: inside-and-awake wins over a stale schedule. */
+function resolveWaPresence(host: DoorPackageWaHost, roomIndex: number, act: string | undefined): { isSleeping: boolean; isOut: boolean } {
+  const inside = host.isTenantInsideRoom?.(roomIndex) ?? false;
+  const sleepingPose = host.isTenantSleeping?.(roomIndex) ?? act === 'sleeping';
+  return {
+    isSleeping: act === 'sleeping' && sleepingPose,
+    isOut: act === 'out' && !inside,
+  };
 }
 
 /** Mengirim kabar WA ke anak kos saat paket Ojol / titipan Bu Dewi sudah diletakkan di depan pintu kamar. */
@@ -34,8 +47,7 @@ export function notifyDoorPackageWaAction(host: DoorPackageWaHost): void {
     host.recordDailyActivity();
     const totalBack = bdOrder.paidUpfront ? bdOrder.tip : bdOrder.cost + bdOrder.tip;
     const payDesc = bdOrder.paidUpfront ? `tip ${formatRupiah(totalBack)}` : `${formatRupiah(totalBack)} (termasuk tip)`;
-    const isSleeping = t?.activity === 'sleeping';
-    const isOut = t?.activity === 'out';
+    const { isSleeping, isOut } = resolveWaPresence(host, bdOrder.roomIndex, t?.activity);
     const hh = String(Math.floor(host.state.timeOfDay) % 24).padStart(2, '0');
     const mm = String(Math.floor((host.state.timeOfDay % 1) * 60)).padStart(2, '0');
     if (!host.state.whatsappMessages) host.state.whatsappMessages = [];
@@ -99,8 +111,7 @@ export function notifyDoorPackageWaAction(host: DoorPackageWaHost): void {
   order.notifiedViaWa = true;
   host.recordDailyActivity();
   const tip = host.scaleRewardByLevel(4_000);
-  const isSleeping = t?.activity === 'sleeping';
-  const isOut = t?.activity === 'out';
+  const { isSleeping, isOut } = resolveWaPresence(host, order.roomIndex, t?.activity);
 
   const hh = String(Math.floor(host.state.timeOfDay) % 24).padStart(2, '0');
   const mm = String(Math.floor((host.state.timeOfDay % 1) * 60)).padStart(2, '0');

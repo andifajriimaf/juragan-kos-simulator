@@ -2321,6 +2321,8 @@ class JuraganKosGame {
       scaleRewardByLevel: (base) => this.scaleRewardByLevel(base),
       syncAndSave: () => this.syncAndSave(),
       toast: (msg, tone) => this.toast(msg, tone),
+      isTenantInsideRoom: (roomIdx) => this.world.isTenantRigInsideRoom(roomIdx),
+      isTenantSleeping: (roomIdx) => this.world.isTenantRigSleeping(roomIdx),
     });
   }
 
@@ -2605,6 +2607,7 @@ class JuraganKosGame {
       playTenantGesture: (roomIdx, gesture, duration) => this.world.playTenantGesture(roomIdx, gesture, duration),
       getTenantWalkState: (roomIdx) => this.world.getTenantWalkState(roomIdx),
       isTenantInsideRoom: (roomIdx) => this.world.isTenantRigInsideRoom(roomIdx),
+      isTenantSleeping: (roomIdx) => this.world.isTenantRigSleeping(roomIdx),
     };
   }
 
@@ -5270,7 +5273,7 @@ class JuraganKosGame {
             const hasUrgentIssue = Boolean(room.lampBroken || (t!.complaint && !t!.complaint.resolved));
             const wantsPrivacy =
               !hasUrgentIssue &&
-              (act === 'sleeping' ||
+              (this.world.isTenantRigSleeping(roomIdx) ||
                 this.state.timeOfDay >= 20.8 ||
                 Math.random() < 0.22);
             if (wantsPrivacy) {
@@ -5346,7 +5349,7 @@ class JuraganKosGame {
       if (!this.isTenantPhysicallyInRoom(i)) continue;
       const act = t.activity || 'in_room';
       const hasUrgentIssue = Boolean(room.lampBroken || (t.complaint && !t.complaint.resolved));
-      const isBedtime = act === 'sleeping' || this.state.timeOfDay >= 20.8;
+      const isBedtime = this.world.isTenantRigSleeping(i) || this.state.timeOfDay >= 20.8;
       const wantsAlone = this.state.timeOfDay >= 13.0 && this.state.timeOfDay <= 14.0 && !room.invitedIn;
 
       if (!hasUrgentIssue && (isBedtime || wantsAlone)) {
