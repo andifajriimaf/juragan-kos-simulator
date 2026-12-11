@@ -2604,6 +2604,7 @@ class JuraganKosGame {
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       playTenantGesture: (roomIdx, gesture, duration) => this.world.playTenantGesture(roomIdx, gesture, duration),
       getTenantWalkState: (roomIdx) => this.world.getTenantWalkState(roomIdx),
+      isTenantInsideRoom: (roomIdx) => this.world.isTenantRigInsideRoom(roomIdx),
     };
   }
 
@@ -5231,6 +5232,9 @@ class JuraganKosGame {
     const room = this.state.rooms[roomIdx];
     const t = room?.tenant;
     if (!t) return false;
+    // Physical presence wins over the schedule: a tenant visibly inside counts as in-room
+    // even when their scheduled activity still says otherwise (e.g. just walked back in).
+    if (this.world.isTenantRigInsideRoom(roomIdx)) return true;
     const act = t.activity || 'in_room';
     const walkState = this.world.getTenantWalkState(roomIdx);
     return (
