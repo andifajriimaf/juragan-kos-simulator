@@ -318,6 +318,9 @@ export class KosWorld {
   }[] = [];
   private warungCustomersGroup = new THREE.Group();
   private warungTendaGroup = new THREE.Group();
+  private warungBuDewi: THREE.Object3D | null = null;
+  private warungEmbers: THREE.Object3D | null = null;
+  private warungClosedBadge: THREE.Object3D | null = null;
   private warungTendaBuilt: 'none' | 'sign' | 'open' = 'none';
   private buDewiRig: AnimatedFbxCharacter | null = null;
   private motorCanopyGroup: THREE.Group | null = null;
@@ -3396,12 +3399,20 @@ export class KosWorld {
     }
     const h = ((state.timeOfDay % 24) + 24) % 24;
     const isOpen = h >= 17 || h < 3;
-    const buDewi = this.warungTendaGroup.getObjectByName('bu_dewi_npc');
-    if (buDewi) buDewi.visible = isOpen;
-    const embers = this.warungTendaGroup.getObjectByName('warung_embers');
-    if (embers) embers.visible = isOpen;
-    const closedBadge = this.warungTendaGroup.getObjectByName('warung_closed_badge');
-    if (closedBadge) closedBadge.visible = !isOpen;
+    // Resolve the named warung objects once and reuse them on every sync
+    // (re-checking parentage guards against the group ever being rebuilt).
+    if (!this.warungBuDewi || this.warungBuDewi.parent === null) {
+      this.warungBuDewi = this.warungTendaGroup.getObjectByName('bu_dewi_npc') ?? null;
+    }
+    if (!this.warungEmbers || this.warungEmbers.parent === null) {
+      this.warungEmbers = this.warungTendaGroup.getObjectByName('warung_embers') ?? null;
+    }
+    if (!this.warungClosedBadge || this.warungClosedBadge.parent === null) {
+      this.warungClosedBadge = this.warungTendaGroup.getObjectByName('warung_closed_badge') ?? null;
+    }
+    if (this.warungBuDewi) this.warungBuDewi.visible = isOpen;
+    if (this.warungEmbers) this.warungEmbers.visible = isOpen;
+    if (this.warungClosedBadge) this.warungClosedBadge.visible = !isOpen;
     const tag = this.warungTendaGroup.userData.interactable as { label?: string } | undefined;
     if (tag) {
       tag.label = isOpen
