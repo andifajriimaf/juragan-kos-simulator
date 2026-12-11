@@ -3774,6 +3774,47 @@ export class KosWorld {
       });
   }
 
+  private solidActorScratch: THREE.Object3D[] = [];
+
+  /**
+   * THE single source of truth for "characters/groups the player cannot walk through".
+   * Used by fillAllColliders (AABB), getCharacterColliders, and refreshActorPositions
+   * (circle push-out). NEW CHARACTERS MUST BE ADDED HERE — nowhere else — or they will
+   * be pass-through ghosts. Reuses a scratch array: no per-frame allocation.
+   */
+  private collectSolidActors(): THREE.Object3D[] {
+    const arr = this.solidActorScratch;
+    arr.length = 0;
+    const add = (obj: THREE.Object3D | null | undefined) => {
+      if (obj && obj.visible) arr.push(obj);
+    };
+    const addRig = (rig: AnimatedFbxCharacter | null | undefined) => {
+      if (rig) add(rig.group);
+    };
+    for (const rv of this.rooms) addRig(rv.tenantRig);
+    addRig(this.prospectiveRig);
+    addRig(this.staffRig);
+    addRig(this.laundryStaffRig);
+    addRig(this.pakRtRig);
+    addRig(this.nightGuestRig);
+    addRig(this.movingInTenant?.rig);
+    addRig(this.ojolRig);
+    addRig(this.departingOjol?.rig);
+    add(this.ojolScooter?.group);
+    addRig(this.rivalSomadRig);
+    addRig(this.buDewiRig);
+    addRig(this.departingProspective?.rig);
+    addRig(this.departingNightGuest?.rig);
+    add(this.petCatGroup);
+    add(this.petDogGroup);
+    for (const vis of this.laundryCustomerVisuals.values()) add(vis.root);
+    for (const vis of this.warungCustomerVisuals.values()) add(vis.rig?.group ?? vis.root);
+    for (const dep of this.departingWarungCustomers) add(dep.root);
+    for (const dep of this.departingLaundryCustomers) add(dep.root);
+    for (const w of this.streetWalkers) addRig(w.rig);
+    return arr;
+  }
+
   /** Zero-allocation combined collider fill for PlayerControls.update() (avoids per-frame array/object GC churn). */
   public fillAllColliders(out: AABB[]): AABB[] {
     out.length = 0;
@@ -3813,44 +3854,9 @@ export class KosWorld {
       const half = inDoorway ? 0.16 : 0.28;
       allocBox(pos.x - half, pos.x + half, pos.z - half, pos.z + half, pos.y > 1.8 ? 2 : 1);
     };
-    for (let i = 0; i < this.rooms.length; i++) {
-      const rv = this.rooms[i];
-      if (rv.tenantRig && rv.tenantRig.group.visible) {
-        pushChar(rv.tenantRig.group.position, true);
-      }
+    for (const obj of this.collectSolidActors()) {
+      pushChar(obj.position, true);
     }
-    if (this.prospectiveRig && this.prospectiveRig.group.visible) {
-      pushChar(this.prospectiveRig.group.position, true);
-    }
-    if (this.staffRig && this.staffRig.group.visible) {
-      pushChar(this.staffRig.group.position, true);
-    }
-    for (let i = 0; i < this.streetWalkers.length; i++) {
-      const w = this.streetWalkers[i];
-      pushChar(w.rig.group.position, w.rig.group.visible);
-    }
-    // Full cast pass-through guard (mirrors refreshActorPositions): every other rigged
-    // character/group that can stand or walk in the world also blocks the player.
-    if (this.laundryStaffRig) pushChar(this.laundryStaffRig.group.position, this.laundryStaffRig.group.visible);
-    if (this.pakRtRig) pushChar(this.pakRtRig.group.position, this.pakRtRig.group.visible);
-    if (this.nightGuestRig) pushChar(this.nightGuestRig.group.position, this.nightGuestRig.group.visible);
-    if (this.movingInTenant) pushChar(this.movingInTenant.rig.group.position, true);
-    if (this.ojolRig) pushChar(this.ojolRig.group.position, this.ojolRig.group.visible);
-    if (this.departingOjol) pushChar(this.departingOjol.rig.group.position, this.departingOjol.rig.group.visible);
-    if (this.rivalSomadRig) pushChar(this.rivalSomadRig.group.position, this.rivalSomadRig.group.visible);
-    if (this.buDewiRig) pushChar(this.buDewiRig.group.position, this.buDewiRig.group.visible);
-    if (this.departingProspective) pushChar(this.departingProspective.rig.group.position, this.departingProspective.rig.group.visible);
-    if (this.departingNightGuest) pushChar(this.departingNightGuest.rig.group.position, this.departingNightGuest.rig.group.visible);
-    if (this.petCatGroup) pushChar(this.petCatGroup.position, this.petCatGroup.visible);
-    if (this.petDogGroup) pushChar(this.petDogGroup.position, this.petDogGroup.visible);
-    for (const vis of this.laundryCustomerVisuals.values()) {
-      pushChar(vis.root.position, vis.root.visible);
-    }
-    for (const vis of this.warungCustomerVisuals.values()) {
-      if (vis.rig) pushChar(vis.rig.group.position, vis.rig.group.visible);
-    }
-    for (const dep of this.departingWarungCustomers) pushChar(dep.root.position, dep.root.visible);
-    for (const dep of this.departingLaundryCustomers) pushChar(dep.root.position, dep.root.visible);
     return out;
   }
 
@@ -3870,49 +3876,7 @@ export class KosWorld {
   /** Live AABB colliders for tenants (inside OR outside in the yard/veranda), prospective tenant, Kang Ujang, & street NPCs so Juragan cannot walk through them! */
   /** Live AABB colliders for tenants (inside OR outside in the yard/veranda), prospective tenant, Kang Ujang, & street NPCs so Juragan cannot walk through them! */
   public getCharacterColliders(): AABB[] {
-    const out: AABB[] = [];
-    for (const rv of this.rooms) {
-      if (rv.tenantRig && rv.tenantRig.group.visible) out.push(characterColliderAabb(rv.tenantRig.group.position));
-    }
-    if (this.prospectiveRig && this.prospectiveRig.group.visible) {
-      out.push(characterColliderAabb(this.prospectiveRig.group.position));
-    }
-    if (this.staffRig && this.staffRig.group.visible) {
-      out.push(characterColliderAabb(this.staffRig.group.position));
-    }
-    if (this.ojolRig && this.ojolRig.group.visible) {
-      out.push(characterColliderAabb(this.ojolRig.group.position));
-    }
-    if (this.departingOjol?.rig.group.visible) {
-      out.push(characterColliderAabb(this.departingOjol.rig.group.position));
-    }
-    if (this.rivalSomadRig && this.rivalSomadRig.group.visible) {
-      out.push(characterColliderAabb(this.rivalSomadRig.group.position));
-    }
-    if (this.buDewiRig && this.buDewiRig.group.visible) {
-      out.push(characterColliderAabb(this.buDewiRig.group.position));
-    }
-    if (this.departingProspective?.rig.group.visible) {
-      out.push(characterColliderAabb(this.departingProspective.rig.group.position));
-    }
-    if (this.departingNightGuest?.rig.group.visible) {
-      out.push(characterColliderAabb(this.departingNightGuest.rig.group.position));
-    }
-    for (const vis of this.warungCustomerVisuals.values()) {
-      if (vis.rig?.group.visible) out.push(characterColliderAabb(vis.rig.group.position));
-    }
-    for (const dep of this.departingWarungCustomers) {
-      if (dep.root.visible) out.push(characterColliderAabb(dep.root.position));
-    }
-    for (const dep of this.departingLaundryCustomers) {
-      if (dep.root.visible) out.push(characterColliderAabb(dep.root.position));
-    }
-    if (this.petCatGroup?.visible) out.push(characterColliderAabb(this.petCatGroup.position));
-    if (this.petDogGroup?.visible) out.push(characterColliderAabb(this.petDogGroup.position));
-    for (const w of this.streetWalkers) {
-      if (w.rig.group.visible) out.push(characterColliderAabb(w.rig.group.position));
-    }
-    return out;
+    return this.collectSolidActors().map((obj) => characterColliderAabb(obj.position));
   }
 
   private makeOmelanSprite(text: string): THREE.Sprite {
@@ -3948,103 +3912,9 @@ export class KosWorld {
       y: this.playerRoot.position.y,
       z: this.playerRoot.position.z,
     });
-    for (const rv of this.rooms) {
-      if (rv.tenantRig && rv.tenantRig.group.visible) {
-        const p = rv.tenantRig.group.position;
-        arr.push({ obj: rv.tenantRig.group, x: p.x, y: p.y, z: p.z });
-      }
-    }
-    if (this.staffRig && this.staffRig.group.visible) {
-      const p = this.staffRig.group.position;
-      arr.push({ obj: this.staffRig.group, x: p.x, y: p.y, z: p.z });
-    }
-    if (this.laundryStaffRig && this.laundryStaffRig.group.visible) {
-      const p = this.laundryStaffRig.group.position;
-      arr.push({ obj: this.laundryStaffRig.group, x: p.x, y: p.y, z: p.z });
-    }
-    if (this.prospectiveRig && this.prospectiveRig.group.visible) {
-      const p = this.prospectiveRig.group.position;
-      arr.push({ obj: this.prospectiveRig.group, x: p.x, y: p.y, z: p.z });
-    }
-    if (this.movingInTenant) {
-      const p = this.movingInTenant.rig.group.position;
-      arr.push({ obj: this.movingInTenant.rig.group, x: p.x, y: p.y, z: p.z });
-    }
-    if (this.pakRtRig && this.pakRtRig.group.visible) {
-      const p = this.pakRtRig.group.position;
-      arr.push({ obj: this.pakRtRig.group, x: p.x, y: p.y, z: p.z });
-    }
-    for (const vis of this.laundryCustomerVisuals.values()) {
-      const p = vis.root.position;
-      arr.push({ obj: vis.root, x: p.x, y: p.y, z: p.z });
-    }
-    if (this.nightGuestRig && this.nightGuestRig.group.visible) {
-      const p = this.nightGuestRig.group.position;
-      arr.push({ obj: this.nightGuestRig.group, x: p.x, y: p.y, z: p.z });
-    }
-    for (const sw of this.streetWalkers) {
-      if (sw.rig.group.visible) {
-        const p = sw.rig.group.position;
-        arr.push({ obj: sw.rig.group, x: p.x, y: p.y, z: p.z });
-      }
-    }
-    // Ojol courier (arriving/waiting/departing), his scooter, and rival Somad are physical
-    // too — previously missing from both lists, so Juragan walked straight through them.
-    if (this.ojolRig && this.ojolRig.group.visible) {
-      const p = this.ojolRig.group.position;
-      arr.push({ obj: this.ojolRig.group, x: p.x, y: p.y, z: p.z });
-    }
-    if (this.departingOjol && this.departingOjol.rig.group.visible) {
-      const p = this.departingOjol.rig.group.position;
-      arr.push({ obj: this.departingOjol.rig.group, x: p.x, y: p.y, z: p.z });
-    }
-    if (this.ojolScooter && this.ojolScooter.group.visible) {
-      const p = this.ojolScooter.group.position;
-      arr.push({ obj: this.ojolScooter.group, x: p.x, y: p.y, z: p.z });
-    }
-    if (this.rivalSomadRig && this.rivalSomadRig.group.visible) {
-      const p = this.rivalSomadRig.group.position;
-      arr.push({ obj: this.rivalSomadRig.group, x: p.x, y: p.y, z: p.z });
-    }
-    // Remaining cast: Bu Dewi, warung/laundry customers (present and departing), rejected
-    // prospective tenant, departing night guest, and the pets — all solid to the player.
-    if (this.buDewiRig && this.buDewiRig.group.visible) {
-      const p = this.buDewiRig.group.position;
-      arr.push({ obj: this.buDewiRig.group, x: p.x, y: p.y, z: p.z });
-    }
-    if (this.departingProspective?.rig.group.visible) {
-      const p = this.departingProspective.rig.group.position;
-      arr.push({ obj: this.departingProspective.rig.group, x: p.x, y: p.y, z: p.z });
-    }
-    if (this.departingNightGuest?.rig.group.visible) {
-      const p = this.departingNightGuest.rig.group.position;
-      arr.push({ obj: this.departingNightGuest.rig.group, x: p.x, y: p.y, z: p.z });
-    }
-    for (const vis of this.warungCustomerVisuals.values()) {
-      if (vis.rig?.group.visible) {
-        const p = vis.rig.group.position;
-        arr.push({ obj: vis.rig.group, x: p.x, y: p.y, z: p.z });
-      }
-    }
-    for (const dep of this.departingWarungCustomers) {
-      if (dep.root.visible) {
-        const p = dep.root.position;
-        arr.push({ obj: dep.root, x: p.x, y: p.y, z: p.z });
-      }
-    }
-    for (const dep of this.departingLaundryCustomers) {
-      if (dep.root.visible) {
-        const p = dep.root.position;
-        arr.push({ obj: dep.root, x: p.x, y: p.y, z: p.z });
-      }
-    }
-    if (this.petCatGroup?.visible) {
-      const p = this.petCatGroup.position;
-      arr.push({ obj: this.petCatGroup, x: p.x, y: p.y, z: p.z });
-    }
-    if (this.petDogGroup?.visible) {
-      const p = this.petDogGroup.position;
-      arr.push({ obj: this.petDogGroup, x: p.x, y: p.y, z: p.z });
+    for (const obj of this.collectSolidActors()) {
+      const p = obj.position;
+      arr.push({ obj, x: p.x, y: p.y, z: p.z });
     }
   }
 
