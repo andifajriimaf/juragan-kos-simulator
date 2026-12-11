@@ -45,6 +45,27 @@ export interface HudCache {
   alertsKey: string;
   chapReady: boolean;
   sleepRemind: boolean;
+  lastMoney: number | null;
+  lastRating: number | null;
+  lastLevel: number | null;
+}
+
+/** Spawn a lightweight CSS-animated floating delta pill anchored beneath a HUD stat element. */
+function spawnHudFloatDelta(anchor: HTMLElement, text: string, tone: 'gain' | 'loss' | 'star-gain' | 'star-loss'): void {
+  if (typeof document === 'undefined' || !anchor.isConnected) return;
+  const rect = anchor.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return;
+  const el = document.createElement('div');
+  el.className = `hud-float-delta hud-float-${tone}`;
+  el.textContent = text;
+  el.style.left = `${Math.round(rect.left + rect.width * 0.5)}px`;
+  el.style.top = `${Math.round(rect.bottom + 4)}px`;
+  document.body.appendChild(el);
+  const cleanup = () => {
+    if (el.parentNode) el.parentNode.removeChild(el);
+  };
+  el.addEventListener('animationend', cleanup, { once: true });
+  window.setTimeout(cleanup, 1450);
 }
 
 /** Bagian `JuraganKosGame` yang dipakai HUD. */
@@ -82,8 +103,19 @@ function updateHudStats(host: HudUpdateHost): void {
   const cache = host.cache;
   const moneyStr = formatRupiah(st.money);
   if (moneyStr !== cache.money) {
+    const prevMoney = cache.lastMoney;
     cache.money = moneyStr;
+    cache.lastMoney = st.money;
     els.money.textContent = moneyStr;
+    if (prevMoney !== null) {
+      const diff = Math.round(st.money - prevMoney);
+      if (diff !== 0) {
+        const prefix = diff > 0 ? '+' : '-';
+        spawnHudFloatDelta(els.money, `${prefix}${formatRupiah(Math.abs(diff))}`, diff > 0 ? 'gain' : 'loss');
+      }
+    }
+  } else if (cache.lastMoney === null) {
+    cache.lastMoney = st.money;
   }
   const dayStr = `Hari ${st.day}`;
   if (dayStr !== cache.day) {
@@ -109,8 +141,31 @@ function updateHudStats(host: HudUpdateHost): void {
   const lvl = getJuraganLevel(st);
   const ratingStr = `Lv.${lvl.level} · ★ ${st.rating.toFixed(1)}`;
   if (ratingStr !== cache.rating) {
+    const prevRating = cache.lastRating;
+    const prevLevel = cache.lastLevel;
     cache.rating = ratingStr;
+    cache.lastRating = st.rating;
+    cache.lastLevel = lvl.level;
     els.rating.textContent = ratingStr;
+    if (prevLevel !== null && lvl.level > prevLevel) {
+      spawnHudFloatDelta(els.rating, `Naik Lv.${lvl.level}!`, 'star-gain');
+      els.rating.classList.remove('hud-level-pop');
+      void els.rating.offsetWidth;
+      els.rating.classList.add('hud-level-pop');
+    } else if (prevRating !== null) {
+      const rDiff = st.rating - prevRating;
+      if (Math.abs(rDiff) >= 0.045) {
+        const sign = rDiff > 0 ? '+' : '-';
+        spawnHudFloatDelta(
+          els.rating,
+          `${sign}${Math.abs(rDiff).toFixed(1)}★`,
+          rDiff > 0 ? 'star-gain' : 'star-loss'
+        );
+      }
+    }
+  } else if (cache.lastRating === null) {
+    cache.lastRating = st.rating;
+    cache.lastLevel = lvl.level;
   }
   const energyFill = els.energyFill;
   if (energyFill) {

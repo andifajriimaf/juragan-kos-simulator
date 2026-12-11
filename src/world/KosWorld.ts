@@ -2671,6 +2671,10 @@ export class KosWorld {
             badge = makeBadgeSprite('🛍', '#ea580c');
           } else if (act === 'chatting_yard') {
             badge = makeBadgeSprite('💬', '#059669');
+          } else if ((tenant.satisfaction ?? 74) >= 88) {
+            badge = makeBadgeSprite('😊', '#16a34a');
+          } else if ((tenant.satisfaction ?? 74) <= 45) {
+            badge = makeBadgeSprite('😟', '#d97706');
           }
           if (badge) {
             badge.position.set(0, act === 'sleeping' ? 0.65 : 2.25, act === 'sleeping' ? 0.65 : 0);

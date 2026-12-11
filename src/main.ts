@@ -338,6 +338,9 @@ class JuraganKosGame {
     alertsKey: '',
     chapReady: false,
     sleepRemind: false,
+    lastMoney: null as number | null,
+    lastRating: null as number | null,
+    lastLevel: null as number | null,
   };
   private combinedColliders: AABB[] = [];
   private elPauseSaveNote = document.getElementById('pause-save-note')!;

@@ -1,4 +1,4 @@
-const APP_CACHE = 'juragan-kos-app-v151';
+const APP_CACHE = 'juragan-kos-app-v152';
 const MODELS_CACHE = 'juragan-kos-models-v1';
 const STATIC_CACHE = 'juragan-kos-static-v1';
 const CORE_ASSETS = ['./', './index.html', './manifest.json', './icon-512.svg?v=2', './apple-touch-icon.png?v=2', './icon-192.png?v=2', './icon-512.png?v=2'];
@@ -35,7 +35,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Separate persistent cache for heavy 3D models (~67 MB) so code-only deploys never re-download them
+  // Separate persistent cache for 3D models (~28 MB, WebP-compressed) so code-only deploys never re-download them
   const isModelAsset =
     url.pathname.includes('/models/') ||
     /\.(?:glb|fbx)$/i.test(url.pathname);

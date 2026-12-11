@@ -16,8 +16,11 @@ export class AmbiencePlayer {
   private birdCooldown = 3.5;
   private roosterCooldown = 6.0;
   private cricketCooldown = 2.0;
+  private cicadaCooldown = 4.5;
+  private breezeCooldown = 9.0;
   private thunderCooldown = 14.0;
   private baksoCooldown = 24.0;
+  private vendorBellCooldown = 28.0;
   private rondaCooldown = 30.0;
   private trafficCooldown = 1.4;
   private footstepTimer = 0;
@@ -131,6 +134,35 @@ export class AmbiencePlayer {
           this.baksoCooldown = 28 + Math.random() * 22;
           this.playBaksoClink();
         }
+      }
+      if (timeOfDay >= 12.0) {
+        this.breezeCooldown -= dt;
+        if (this.breezeCooldown <= 0) {
+          this.breezeCooldown = 14 + Math.random() * 12;
+          this.playSoftBreeze();
+        }
+      }
+    } else if (timeOfDay >= 16.5 && timeOfDay < 18.5 && !isIndoors) {
+      // Cozy Indonesian golden-hour / senja ambience: gentle cicadas (tonggeret), returning birds, & street vendor bell
+      this.cicadaCooldown -= dt;
+      if (this.cicadaCooldown <= 0) {
+        this.cicadaCooldown = 6.5 + Math.random() * 6.0;
+        this.playCicadaHum();
+      }
+      this.birdCooldown -= dt;
+      if (this.birdCooldown <= 0) {
+        this.birdCooldown = 10.0 + Math.random() * 9.0;
+        this.playBirdChirp();
+      }
+      this.vendorBellCooldown -= dt;
+      if (this.vendorBellCooldown <= 0) {
+        this.vendorBellCooldown = 26 + Math.random() * 20;
+        this.playStreetVendorBell();
+      }
+      this.breezeCooldown -= dt;
+      if (this.breezeCooldown <= 0) {
+        this.breezeCooldown = 12 + Math.random() * 10;
+        this.playSoftBreeze();
       }
     } else if ((timeOfDay >= 18.5 || timeOfDay < 5.2) && !isIndoors) {
       this.cricketCooldown -= dt;
@@ -284,6 +316,34 @@ export class AmbiencePlayer {
     for (let i = 0; i < 3; i++) {
       this.core.tone(f, 0.045, 'sine', 0.018, i * 0.075, f * 0.98, false, undefined, 'ambience', pan);
     }
+  }
+
+  /** Soft Indonesian dusk cicada / tonggeret hum during golden hour (16:30–18:30) */
+  private playCicadaHum() {
+    if (!this.core.ctx || this.core.settings.muted) return;
+    const pan = (Math.random() * 2 - 1) * 0.65;
+    const base = 4200 + Math.random() * 320;
+    this.core.tone(base, 0.95, 'sine', 0.011, 0, base * 0.99, false, 4800, 'ambience', pan);
+    this.core.tone(base * 1.012, 0.9, 'sine', 0.008, 0.04, base * 1.005, false, 4800, 'ambience', pan);
+  }
+
+  /** Soft distant afternoon street-vendor handbell (es podeng / tahu bulat / kue putu vibe) */
+  private playStreetVendorBell() {
+    if (!this.core.ctx || this.core.settings.muted) return;
+    const pan = (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.25);
+    const hits = [0, 0.22, 0.44];
+    for (let i = 0; i < hits.length; i++) {
+      const f = i === 1 ? 1567.98 : 1318.51; // E6 - G6 - E6 gentle bell
+      this.core.tone(f, 0.18, 'sine', 0.013, hits[i], f * 0.995, false, 2400, 'ambience', pan);
+      this.core.tone(f * 2, 0.09, 'triangle', 0.005, hits[i], f * 1.99, false, 4200, 'ambience', pan);
+    }
+  }
+
+  /** Gentle warm yard breeze rustling through trees */
+  private playSoftBreeze() {
+    if (!this.core.ctx || this.core.settings.muted) return;
+    const pan = (Math.random() * 2 - 1) * 0.4;
+    this.core.noiseBurst(1.6, 0.022, 'bandpass', 520, 1.2, 0, false, 'ambience', pan);
   }
 
   private playSoftThunder() {

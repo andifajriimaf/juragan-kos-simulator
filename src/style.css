@@ -5659,3 +5659,69 @@ body.text-scale-besar #phone-screen-body .phone-empty { line-height: 1.38; }
     grid-template-columns: 1fr;
   }
 }
+
+/* Floating +Rp / rating delta popups & level-up pulse (Game Feel & Visual Juice) */
+.hud-float-delta {
+  position: fixed;
+  z-index: 65;
+  pointer-events: none;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.24);
+  animation: hudFloatUp 1.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.hud-float-gain {
+  background: rgba(22, 163, 74, 0.94);
+  color: #f0fdf4;
+  border: 1px solid rgba(134, 239, 172, 0.65);
+}
+.hud-float-loss {
+  background: rgba(220, 38, 38, 0.92);
+  color: #fef2f2;
+  border: 1px solid rgba(252, 165, 165, 0.6);
+}
+.hud-float-star-gain {
+  background: rgba(234, 179, 8, 0.96);
+  color: #422006;
+  border: 1px solid rgba(254, 240, 138, 0.85);
+}
+.hud-float-star-loss {
+  background: rgba(234, 88, 12, 0.92);
+  color: #fff7ed;
+  border: 1px solid rgba(253, 186, 116, 0.65);
+}
+@keyframes hudFloatUp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.88);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1.04);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -14px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -24px) scale(0.95);
+  }
+}
+.hud-level-pop {
+  animation: hudLevelPop 0.65s ease-out;
+}
+@keyframes hudLevelPop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.14); box-shadow: 0 0 14px rgba(250, 204, 21, 0.85); }
+  100% { transform: scale(1); }
+}
+body.reduce-motion .hud-float-delta,
+body.reduce-motion .hud-level-pop {
+  animation-duration: 0.01ms !important;
+}
+
