@@ -6,6 +6,8 @@ import { getWaQuickReplies } from '../src/ui/phone/whatsAppTab.ts';
 import { steerAroundActors } from '../src/world/actorCollision.ts';
 import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from '../src/world/prospectiveFlowSystem.ts';
 import { updateTenantRoamStep, type TenantRoamHost, type TenantRoamRoomVisual } from '../src/world/tenantRoamController.ts';
+import { getCalendarDate, getWeekdayForDate, renderCalendarTab } from '../src/ui/phone/calendarTab.ts';
+import { createInitialState } from '../src/game/save/saveState.ts';
 import type { AnimatedFbxCharacter } from '../src/world/QuaterniusCharacterLoader.ts';
 
 function fakeRig(x: number, y: number, z: number): AnimatedFbxCharacter {
@@ -142,4 +144,60 @@ test('nighttime tenant roam never walks out the gate and redirects back to room 
   updateTenantRoamStep(host, rv, 0, rState, st, 0.1);
   assert.equal(rv.tenantRoam?.mode, 'walking_to_room');
   assert.equal(rv.tenantRoam?.returningForActivity, 'sleeping');
+});
+
+test('calendar shows Indonesian weekday names aligned with Malam Minggu (Sabtu) & Kerja Bakti (Minggu)', () => {
+  assert.equal(getWeekdayForDate(1).dayName, 'Senin');
+  assert.equal(getWeekdayForDate(6).dayName, 'Sabtu');
+  assert.equal(getWeekdayForDate(7).dayName, 'Minggu');
+  const cal6 = getCalendarDate(6);
+  assert.equal(cal6.dayName, 'Sabtu');
+  assert.equal(cal6.dayShort, 'Sab');
+
+  const st = createInitialState();
+  st.day = 6;
+  const out = renderCalendarTab(st, 6);
+  assert.match(out.html, /class="cal-weekdays"/);
+  assert.match(out.html, />Sen</);
+  assert.match(out.html, />Min</);
+  assert.match(out.html, /Sabtu, 6 Januari/);
+});
+
+test('night guest walks smoothly from outer sidewalk through front gate to room porch', () => {
+  const st = createInitialState();
+  const rig = fakeRig(17.5, 0.13, 6.92);
+  let walking = true;
+  rig.setWalking = (v: boolean) => {
+    walking = v;
+  };
+
+  const host: ProspectiveFlowHost = {
+    scene: new THREE.Scene(),
+    rooms: [],
+    prospectiveRig: null,
+    nightGuestRig: rig,
+    nightGuestArrival: { stage: 0, targetX: 1.5, targetZ: -2.2 },
+    prospectivePhase: 'waiting',
+    movingInTenant: null,
+    departingProspective: null,
+    steerAroundActors(_obj, _pos, dx, dz) {
+      const len = Math.hypot(dx, dz) || 1;
+      return { dirX: dx / len, dirZ: dz / len };
+    },
+    resolveNpcColliderPushout() {},
+  };
+
+  let passedGate = false;
+  for (let i = 0; i < 400 && host.nightGuestArrival !== null; i++) {
+    updateProspectiveFlowSystem(host, 0.1, st);
+    if (Math.abs(rig.group.position.x - 0.2) < 0.6 && rig.group.position.z > 4.0 && rig.group.position.z < 7.1) {
+      passedGate = true;
+    }
+  }
+
+  assert.equal(host.nightGuestArrival, null, 'night guest finishes arrival');
+  assert.equal(passedGate, true, 'night guest enters through front gate from sidewalk');
+  assert.equal(walking, false, 'night guest stops walking at room porch');
+  assert.ok(Math.abs(rig.group.position.x - 1.5) < 0.05);
+  assert.ok(Math.abs(rig.group.position.z - -2.2) < 0.05);
 });

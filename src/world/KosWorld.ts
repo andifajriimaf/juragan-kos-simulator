@@ -479,6 +479,7 @@ export class KosWorld {
     elapsedSec: number;
   } | null = null;
   private nightGuestRig: AnimatedFbxCharacter | null = null;
+  private nightGuestArrival: { stage: 0 | 1 | 2; targetX: number; targetZ: number } | null = null;
   private nightGuestSpawning = false;
   private departingNightGuest: { rig: AnimatedFbxCharacter; stage: 0 | 1 } | null = null;
   private ojolRig: AnimatedFbxCharacter | null = null;
@@ -2881,6 +2882,8 @@ export class KosWorld {
         set departingProspective(v) { self.departingProspective = v; },
         get nightGuestRig() { return self.nightGuestRig; },
         set nightGuestRig(v) { self.nightGuestRig = v; },
+        get nightGuestArrival() { return self.nightGuestArrival; },
+        set nightGuestArrival(v) { self.nightGuestArrival = v ?? null; },
         get nightGuestSpawning() { return self.nightGuestSpawning; },
         set nightGuestSpawning(v) { self.nightGuestSpawning = v; },
         get nightGuestReqId() { return self.nightGuestReqId; },
@@ -5027,6 +5030,8 @@ export class KosWorld {
         get rooms() { return self.rooms; },
         get prospectiveRig() { return self.prospectiveRig; },
         get nightGuestRig() { return self.nightGuestRig; },
+        get nightGuestArrival() { return self.nightGuestArrival; },
+        set nightGuestArrival(v) { self.nightGuestArrival = v ?? null; },
         get prospectivePhase() { return self.prospectivePhase; },
         set prospectivePhase(v) { self.prospectivePhase = v; },
         get movingInTenant() { return self.movingInTenant; },

@@ -98,6 +98,10 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
   bindSettingsAudio(host);
   bindSettingsKos(host);
   bindSettingsMiscActions(host);
+  document.getElementById('btn-settings-done')?.addEventListener('click', () => {
+    sfx.playClick();
+    host.closeModal();
+  });
 }
 
 function bindSettingsTextPrefs(host: SettingsModalHost): void {

@@ -40,6 +40,7 @@ export interface VisitorsAndTrashSyncHost {
     | 'returning_from_tour';
   departingProspective: { rig: AnimatedFbxCharacter; stage: number; exitX: number } | null;
   nightGuestRig: AnimatedFbxCharacter | null;
+  nightGuestArrival?: { stage: 0 | 1 | 2; targetX: number; targetZ: number } | null;
   nightGuestSpawning: boolean;
   nightGuestReqId: number;
   departingNightGuest: { rig: AnimatedFbxCharacter; stage: 0 | 1 } | null;
@@ -240,7 +241,10 @@ function syncNightGuestVisual(host: VisitorsAndTrashSyncHost, state: GameState):
       .then((ng) => {
         host.nightGuestSpawning = false;
         if (ngReqId !== host.nightGuestReqId || !state.nightGuest.active) return;
-        ng.group.position.set(rx + 0.8, 0.14, -2.2);
+        const entryDir: -1 | 1 = Math.random() < 0.5 ? -1 : 1;
+        ng.group.position.set(entryDir * 17.5, 0.13, 6.92);
+        ng.group.rotation.y = entryDir < 0 ? Math.PI / 2 : -Math.PI / 2;
+        ng.setWalking(true);
         const badge = makeBadgeSprite('!', '#ea580c');
         badge.position.set(0, 2.15, 0);
         ng.group.add(badge);
@@ -253,6 +257,7 @@ function syncNightGuestVisual(host: VisitorsAndTrashSyncHost, state: GameState):
         host.scene.add(ng.group);
         host.interactables.push(ng.group);
         host.nightGuestRig = ng;
+        host.nightGuestArrival = { stage: 0, targetX: rx + 0.8, targetZ: -2.2 };
       })
       .catch(() => {
         host.nightGuestSpawning = false;
@@ -262,6 +267,7 @@ function syncNightGuestVisual(host: VisitorsAndTrashSyncHost, state: GameState):
     host.nightGuestRig.setWalking(true);
     host.departingNightGuest = { rig: host.nightGuestRig, stage: 0 };
     host.nightGuestRig = null;
+    host.nightGuestArrival = null;
   }
 }
 

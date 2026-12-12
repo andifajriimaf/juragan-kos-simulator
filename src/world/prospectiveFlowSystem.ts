@@ -19,6 +19,12 @@ export interface DepartingProspectiveState {
   exitX: number;
 }
 
+export interface NightGuestArrivalState {
+  stage: 0 | 1 | 2;
+  targetX: number;
+  targetZ: number;
+}
+
 export interface ProspectiveRoomSlot {
   door: { targetAngle: number };
   tenantRig: AnimatedFbxCharacter | null;
@@ -29,6 +35,7 @@ export interface ProspectiveFlowHost {
   readonly rooms: ReadonlyArray<ProspectiveRoomSlot>;
   readonly prospectiveRig: AnimatedFbxCharacter | null;
   readonly nightGuestRig: AnimatedFbxCharacter | null;
+  nightGuestArrival?: NightGuestArrivalState | null;
   prospectivePhase: ProspectivePhase;
   movingInTenant: MovingInTenantState | null;
   departingProspective: DepartingProspectiveState | null;
@@ -188,5 +195,44 @@ export function updateProspectiveFlowSystem(
     }
   }
 
-  host.nightGuestRig?.update(dt);
+  // 4. Night guest walks in from the outer sidewalk -> front gate -> target room porch (no pop-in!)
+  if (host.nightGuestRig) {
+    const ng = host.nightGuestRig;
+    const arr = host.nightGuestArrival;
+    if (arr) {
+      const pos = ng.group.position;
+      const tx = arr.stage < 2 ? 0.2 : arr.targetX;
+      const tz = arr.stage === 0 ? 6.92 : arr.stage === 1 ? 4.35 : arr.targetZ;
+      const dx = tx - pos.x;
+      const dz = tz - pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.28) {
+        if (arr.stage === 0) {
+          arr.stage = 1;
+        } else if (arr.stage === 1) {
+          arr.stage = 2;
+        } else {
+          pos.set(arr.targetX, 0.14, arr.targetZ);
+          ng.group.rotation.y = Math.PI;
+          ng.setWalking(false);
+          host.nightGuestArrival = null;
+        }
+      } else {
+        const step = Math.min(dist, dt * 1.95);
+        const steered =
+          arr.stage === 0
+            ? { dirX: dx / dist, dirZ: dz / dist }
+            : host.steerAroundActors(ng.group, pos, dx, dz, state, false);
+        pos.x += steered.dirX * step;
+        pos.z += steered.dirZ * step;
+        pos.y = pos.z >= 6.02 ? 0.13 : pos.z <= -1.4 ? 0.14 : 0.02;
+        if (arr.stage > 0) {
+          host.resolveNpcColliderPushout(pos, state, false);
+        }
+        ng.group.rotation.y = Math.atan2(steered.dirX, steered.dirZ);
+        ng.setWalking(true);
+      }
+    }
+    ng.update(dt);
+  }
 }

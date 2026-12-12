@@ -6,10 +6,26 @@ import type { GameState } from '../../types.ts';
 import { computeRoomRent, formatRp } from '../../data/data.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 
+export const WEEKDAY_NAMES = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as const;
+export const WEEKDAY_SHORT = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] as const;
+
 export interface CalendarDateInfo {
   date: number;
   monthName: string;
   monthNum: number;
+  dayName: string;
+  dayShort: string;
+  weekdayIndex: number;
+}
+
+/** Mengembalikan nama hari (Senin..Minggu) untuk tanggal 1..30 (tgl 1 = Senin, tgl 6 = Sabtu/Malam Minggu, tgl 7 = Minggu). */
+export function getWeekdayForDate(dateInMonth: number): { dayName: string; dayShort: string; weekdayIndex: number } {
+  const idx = ((dateInMonth - 1) % 7 + 7) % 7;
+  return {
+    dayName: WEEKDAY_NAMES[idx],
+    dayShort: WEEKDAY_SHORT[idx],
+    weekdayIndex: idx,
+  };
 }
 
 /** Bulan kos = 30 hari; hari ke-1 setiap bulan jadi tanggal 1. */
@@ -20,10 +36,14 @@ export function getCalendarDate(day: number): CalendarDateInfo {
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
   ];
+  const wd = getWeekdayForDate(dateInMonth);
   return {
     date: dateInMonth,
     monthName: months[monthIdx % 12],
     monthNum: monthIdx + 1,
+    dayName: wd.dayName,
+    dayShort: wd.dayShort,
+    weekdayIndex: wd.weekdayIndex,
   };
 }
 
@@ -129,8 +149,9 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
     const dayEvents = getCalendarEventsForDate(d);
     const hasDue = Boolean(dueRooms && dueRooms.length > 0);
     const hasEvent = dayEvents.length > 0;
+    const isSunday = (d - 1) % 7 === 6;
     cells += `
-        <button type="button" class="cal-cell ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${hasDue ? 'has-due' : ''} ${hasEvent ? 'has-event' : ''}" data-cal-date="${d}">
+        <button type="button" class="cal-cell ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${hasDue ? 'has-due' : ''} ${hasEvent ? 'has-event' : ''} ${isSunday ? 'is-sunday' : ''}" data-cal-date="${d}">
           <span class="cal-num">${d}</span>
           <span class="cal-markers">
             ${hasDue ? `<span class="cal-mark-due" title="${dueRooms!.length} tagihan sewa"></span>` : ''}
@@ -139,6 +160,10 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
         </button>
       `;
   }
+  const weekdaysHtml = WEEKDAY_SHORT.map(
+    (label, idx) => `<span class="cal-weekday ${idx === 6 ? 'is-sunday' : ''}">${label}</span>`
+  ).join('');
+  const selWeekday = getWeekdayForDate(selDate);
 
   // Selected date detail card
   const selDue = dueByDate.get(selDate) || [];
@@ -192,7 +217,7 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
         <button id="phone-go-home" class="phone-back-btn">←</button>
         <div>
           <div class="wa-chat-name">${cal.monthName} (Bulan ${cal.monthNum})</div>
-          <div class="wa-chat-sub">Klik tanggal untuk lihat event &amp; tagihan</div>
+          <div class="wa-chat-sub">${cal.dayName}, ${cal.date} ${cal.monthName} · Klik tanggal</div>
         </div>
       </div>
       <div class="phone-scroll-body">
@@ -201,10 +226,11 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
           <span><i class="cal-mark-event"></i> Event Kos</span>
           <span><i class="cal-mark-today"></i> Hari Ini</span>
         </div>
+        <div class="cal-weekdays">${weekdaysHtml}</div>
         <div class="cal-grid">${cells}</div>
         <div class="cal-detail-card">
           <div class="cal-detail-head">
-            <span>Tanggal ${selDate} ${cal.monthName}</span>
+            <span>${selWeekday.dayName}, ${selDate} ${cal.monthName}</span>
             ${selDate === cal.date ? '<span class="cal-today-tag">Hari Ini</span>' : ''}
           </div>
           ${selBodyHtml}
