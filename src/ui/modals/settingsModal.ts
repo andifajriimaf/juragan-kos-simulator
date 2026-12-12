@@ -145,20 +145,24 @@ function bindSettingsSaveSlots(host: SettingsModalHost): void {
     document.getElementById(`btn-slot-save-${i}`)?.addEventListener('click', () => {
       sfx.playClick();
       const existing = listSaveSlots(localStorage)[i - 1];
-      // Sebagian webview memblokir window.prompt: jangan sampai tombol Simpan jadi diam saja.
-      let noteInput: string | null = '';
-      try {
-        noteInput =
-          typeof window.prompt === 'function'
-            ? window.prompt(
-                `Beri nama / catatan untuk Slot ${i} (opsional, mis. "Sebelum beli Blok B"):`,
-                existing?.note ?? ''
-              )
-            : '';
-      } catch {
-        noteInput = '';
+      // Slot yang sudah ada namanya: simpan ulang tidak perlu ditanya lagi, nama lama dipakai terus.
+      // Prompt hanya muncul untuk slot baru / yang belum punya catatan.
+      let noteInput: string | null = existing?.note ?? '';
+      if (!existing?.note) {
+        // Sebagian webview memblokir window.prompt: jangan sampai tombol Simpan jadi diam saja.
+        try {
+          noteInput =
+            typeof window.prompt === 'function'
+              ? window.prompt(
+                  `Beri nama / catatan untuk Slot ${i} (opsional, mis. "Sebelum beli Blok B"):`,
+                  ''
+                )
+              : '';
+        } catch {
+          noteInput = '';
+        }
+        if (noteInput === null) return;
       }
-      if (noteInput === null) return;
       const cleanNote = noteInput.trim().slice(0, 40);
       sfx.playCash();
       host.save();
