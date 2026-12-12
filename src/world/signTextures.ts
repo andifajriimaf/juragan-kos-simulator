@@ -1,26 +1,56 @@
 import * as THREE from 'three';
 import { makeCanvasTexture } from './kosUtils.ts';
 
-/** Red gate sign with the kos name. */
+/** Carved wooden-plank gate sign with the kos name (hangs from the iron gate frame). */
 export function makeGateSignTexture(name: string): THREE.CanvasTexture {
   return makeCanvasTexture(512, 160, (ctx, w, h) => {
-    ctx.fillStyle = '#991b1b';
+    // Wooden plank base: warm brown gradient + horizontal plank seams + grain streaks
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#96683f');
+    grad.addColorStop(0.5, '#855a34');
+    grad.addColorStop(1, '#744a2a');
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.roundRect(0, 0, w, h, 18);
+    ctx.roundRect(0, 0, w, h, 14);
     ctx.fill();
-    ctx.strokeStyle = '#fde68a';
-    ctx.lineWidth = 10;
-    ctx.beginPath();
-    ctx.roundRect(8, 8, w - 16, h - 16, 12);
-    ctx.stroke();
-    ctx.fillStyle = '#fffbeb';
+    ctx.strokeStyle = 'rgba(60, 38, 18, 0.55)';
+    ctx.lineWidth = 3;
+    for (const seamY of [40, 80, 120]) {
+      ctx.beginPath();
+      ctx.moveTo(6, seamY);
+      ctx.lineTo(w - 6, seamY);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255, 226, 170, 0.16)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 26; i++) {
+      const gy = 8 + ((i * 37) % (h - 16));
+      const gx = (i * 91) % w;
+      ctx.beginPath();
+      ctx.moveTo(gx, gy);
+      ctx.lineTo(Math.min(w - 8, gx + 40 + (i % 5) * 14), gy);
+      ctx.stroke();
+    }
+    // Corner nails
+    ctx.fillStyle = '#d9c9a8';
+    for (const [nx, ny] of [[18, 18], [w - 18, 18], [18, h - 18], [w - 18, h - 18]] as const) {
+      ctx.beginPath();
+      ctx.arc(nx, ny, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Painted carved lettering with a dark drop shadow for depth
     const upper = name.toUpperCase().slice(0, 18);
-    ctx.font = `bold ${upper.length > 12 ? 42 : 54}px sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText(upper, w / 2, 76);
-    ctx.fillStyle = '#fde68a';
+    ctx.font = `bold ${upper.length > 12 ? 42 : 54}px sans-serif`;
+    ctx.fillStyle = 'rgba(46, 28, 12, 0.85)';
+    ctx.fillText(upper, w / 2, 78);
+    ctx.fillStyle = '#fff7e0';
+    ctx.fillText(upper, w / 2, 74);
     ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('TERIMA KOS PUTRA / PUTRI - FREE WIFI', w / 2, 126, w - 40);
+    ctx.fillStyle = 'rgba(46, 28, 12, 0.85)';
+    ctx.fillText('TERIMA KOS PUTRA / PUTRI - FREE WIFI', w / 2, 127, w - 40);
+    ctx.fillStyle = '#ffd98a';
+    ctx.fillText('TERIMA KOS PUTRA / PUTRI - FREE WIFI', w / 2, 124, w - 40);
   });
 }
 
