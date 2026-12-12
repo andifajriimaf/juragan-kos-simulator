@@ -18,6 +18,8 @@ export interface CameraOcclusionHost {
   readonly lastOccCamPos: THREE.Vector3;
   readonly lastOccPlayerPos: THREE.Vector3;
   readonly occludingMeshes: Set<THREE.Mesh>;
+  /** Per-mesh consecutive-pass miss streak for hysteresis (0 = currently hit). */
+  readonly occlusionMissStreak: Map<THREE.Mesh, number>;
   readonly occlusionCandidates: THREE.Mesh[];
   /** Cached candidate world positions (xyz per candidate), filled whenever the candidate cache rebuilds. */
   occlusionCandidatePos: Float32Array;
@@ -50,10 +52,10 @@ export function stepCameraOcclusionFade(
   host.lastOccCamPos.copy(cameraPos);
   host.lastOccPlayerPos.copy(playerPos);
 
-  for (const mesh of host.occludingMeshes) {
-    mesh.visible = true;
-  }
-  host.occludingMeshes.clear();
+  // Collect this pass's desired-hidden set WITHOUT touching visibility yet: meshes are
+  // only restored after several consecutive misses (hysteresis), so a wall sitting right
+  // on the raycast threshold stops strobing on/off while the camera sways.
+  const desiredHidden = new Set<THREE.Mesh>();
 
   if (host.occlusionCacheDirty || host.occlusionCandidates.length === 0) {
     host.occlusionCacheDirty = false;
@@ -86,6 +88,22 @@ export function stepCameraOcclusionFade(
             width: p.width,
             height: p.height,
             depth: p.depth,
+            x: host.occWorldPos.x,
+            z: host.occWorldPos.z,
+          })
+        ) {
+          host.occlusionCandidates.push(obj);
+        }
+      }
+      // Building roofs (cones) across the street are occluders too: the raycast hides
+      // them whenever they block the camera's view of the player, from any angle.
+      if (obj instanceof THREE.Mesh && obj.name === 'simsRoof') {
+        obj.getWorldPosition(host.occWorldPos);
+        if (
+          isOccluderCandidate({
+            width: 7,
+            height: 2.2,
+            depth: 6,
             x: host.occWorldPos.x,
             z: host.occWorldPos.z,
           })
@@ -126,8 +144,7 @@ export function stepCameraOcclusionFade(
       const isFrontWall = wz >= -3.85 && wz <= -3.05;
       const isBathWall = inBathroom && wz >= -8.65 && wz <= -7.15;
       if (isFrontWall || isBathWall) {
-        m.visible = false;
-        host.occludingMeshes.add(m);
+        desiredHidden.add(m);
       }
     }
   }
@@ -150,9 +167,31 @@ export function stepCameraOcclusionFade(
       const obj = hit.object;
       if (!(obj instanceof THREE.Mesh)) continue;
       if (hit.point.y <= playerPos.y + 0.35) continue;
-      if (host.occludingMeshes.has(obj)) continue;
-      obj.visible = false;
-      host.occludingMeshes.add(obj);
+      desiredHidden.add(obj);
+    }
+  }
+
+  // Apply with hysteresis: hide immediately on hit; restore only after 3 consecutive
+  // passes without a hit, which kills boundary strobing while the camera moves.
+  for (const mesh of host.occludingMeshes) {
+    if (desiredHidden.has(mesh)) {
+      host.occlusionMissStreak.set(mesh, 0);
+    } else {
+      const streak = (host.occlusionMissStreak.get(mesh) ?? 0) + 1;
+      if (streak >= 3) {
+        mesh.visible = true;
+        host.occlusionMissStreak.delete(mesh);
+        host.occludingMeshes.delete(mesh);
+      } else {
+        host.occlusionMissStreak.set(mesh, streak);
+      }
+    }
+  }
+  for (const mesh of desiredHidden) {
+    if (!host.occludingMeshes.has(mesh)) {
+      mesh.visible = false;
+      host.occludingMeshes.add(mesh);
+      host.occlusionMissStreak.set(mesh, 0);
     }
   }
 }

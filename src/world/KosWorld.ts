@@ -281,6 +281,7 @@ export class KosWorld {
   private nightGuestReqId = 0;
   private ojolReqId = 0;
   private occludingMeshes = new Set<THREE.Mesh>();
+  private occlusionMissStreak = new Map<THREE.Mesh, number>();
   private occlusionCandidates: THREE.Mesh[] = [];
   private occlusionCandidatePos = new Float32Array(0);
   private tenantPlacementKeys: Array<string | null> = [];
@@ -4384,6 +4385,7 @@ export class KosWorld {
         lastOccCamPos: this.lastOccCamPos,
         lastOccPlayerPos: this.lastOccPlayerPos,
         occludingMeshes: this.occludingMeshes,
+        occlusionMissStreak: this.occlusionMissStreak,
         occlusionCandidates: this.occlusionCandidates,
         get occlusionCandidatePos() { return self.occlusionCandidatePos; },
         set occlusionCandidatePos(v) { self.occlusionCandidatePos = v; },
@@ -5113,6 +5115,8 @@ export class KosWorld {
     this.interactables.length = 0;
     this.colliders.length = 0;
     this.actorPositions.length = 0;
+    this.occludingMeshes.clear();
+    this.occlusionMissStreak.clear();
   }
 
 }

@@ -335,6 +335,7 @@ function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: nu
     );
     roof.position.y = h.h + 1.25;
     roof.rotation.y = Math.PI / 4;
+    roof.name = 'simsRoof';
     roof.castShadow = true;
     g.add(roof);
 
