@@ -379,7 +379,7 @@ export function buildBlockBExpansionGroup(
   // Arched wooden gate sign for Blok B (same style as Blok A: curved board, ribbon
   // sub-sign, iron scrolls + hanging lanterns), spanning the gate pillars.
   const blokBGateSign = buildArchedGateSign(host, {
-    width: 3.3,
+    width: 4.1,
     mainTex: makeGateSignTexture('Kos Berkah Blok B'),
     subTex: makeGateSubSignTexture('VIP Residence • Free Wifi'),
   });
@@ -389,7 +389,7 @@ export function buildBlockBExpansionGroup(
   const blokBFlatTex = makeFlatGateSignTexture('Kos Berkah Blok B');
   const blokBPlankWood = host.mat(0xffffff, 0.72, makeWoodTexture('#8a5a33', '#6e4525'));
   const blokBFlatSign = new THREE.Mesh(
-    new THREE.BoxGeometry(3.0, 0.7, 0.06),
+    new THREE.BoxGeometry(3.9, 0.85, 0.06),
     [
       blokBPlankWood,
       blokBPlankWood,

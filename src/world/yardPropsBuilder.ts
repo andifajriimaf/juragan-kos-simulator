@@ -74,7 +74,7 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
     host.scene.add(capBall);
   }
   const gateSign = buildArchedGateSign(host, {
-    width: 3.4,
+    width: 4.2,
     mainTex: host.makeGateSignTexture(host.currentKosName),
     subTex: makeGateSubSignTexture('Terima Kos Putra / Putri • Free Wifi'),
   });
@@ -86,7 +86,7 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   const flatTex = host.makeFlatGateSignTexture(host.currentKosName);
   const plankWoodMat = host.mat(0xffffff, 0.72, makeWoodTexture('#8a5a33', '#6e4525'));
   const flatSign = new THREE.Mesh(
-    new THREE.BoxGeometry(3.2, 0.85, 0.07),
+    new THREE.BoxGeometry(4.4, 1.0, 0.07),
     [
       plankWoodMat,
       plankWoodMat,

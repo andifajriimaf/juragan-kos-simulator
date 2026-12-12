@@ -261,8 +261,8 @@ function buildExpansionLots(host: EnvironmentBuilderHost): void {
   const futureLotBackMat = host.mat(0x64748b, 0.78);
   let futureLotIdx = 0;
   for (const lot of [
-    { cx: -26.4, cz: -2.5, w: 10.6, d: 14.32, signX: -26.4, signZ: 3.8, rotY: 0.12, faceNegZ: false },
-    { cx: -14.8, cz: -2.5, w: 10.6, d: 14.32, signX: -14.8, signZ: 3.8, rotY: 0.12, faceNegZ: false },
+    { cx: -26.4, cz: -3.9, w: 10.6, d: 14.32, signX: -26.4, signZ: 2.4, rotY: 0.12, faceNegZ: false },
+    { cx: -14.8, cz: -3.9, w: 10.6, d: 14.32, signX: -14.8, signZ: 2.4, rotY: 0.12, faceNegZ: false },
     { cx: 28.4, cz: -1.14, w: 10.6, d: 14.32, signX: 28.4, signZ: 5.15, rotY: -0.12, faceNegZ: false },
     // Across-the-street far-left & far-right expansion lots (flush to across-street sidewalk z=18.28, facing road -Z)
     { cx: -25.4, cz: 24.28, w: 12.6, d: 12.0, signX: -25.4, signZ: 19.15, rotY: Math.PI - 0.12, faceNegZ: true },
