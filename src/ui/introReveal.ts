@@ -1,16 +1,22 @@
-// Intro 2 tahap ala gim mobile:
-// 1) Splash Studio "BABY ZE PRESENTS" dengan animasi transparan Baby Ze
-//    (WebM VP9 + alpha untuk Chrome/Android/Firefox, fallback WebP animasi untuk iOS/Safari).
-// 2) Reveal logo "KOSKITA SIMULATOR", lalu memudar ke layar judul.
+// Intro 2 tahap langsung sejak game dibuka:
+// 1) Splash Studio "BABY ZE PRESENTS" (muncul instan sambil dunia 3D dimuat di belakang layar;
+//    WebM VP9 + alpha untuk Chrome/Android/Firefox, fallback WebP animasi untuk iOS/Safari).
+// 2) Animasi masuk logo "KOSKITA SIMULATOR" (pantulan elastis, sunburst, kilau, bintang),
+//    lalu memudar mulus ke layar judul.
 // Bisa dilewati kapan saja dengan tap, dan menghormati prefers-reduced-motion.
 
-const STUDIO_DURATION_MS = 2500;
+const STUDIO_DURATION_MS = 2400;
+const STUDIO_MIN_REMAINING_MS = 700;
 const STAGE_CROSSFADE_MS = 320;
-const GAME_LOGO_DURATION_MS = 1800;
+const GAME_LOGO_DURATION_MS = 2000;
 const FADE_OUT_MS = 420;
 
 const BABYZE_WEBM_SRC = './intro/babyze_wave.webm';
 const BABYZE_WEBP_SRC = './intro/babyze_wave.webp';
+
+interface IntroBootWindow extends Window {
+  __introStartedAt?: number;
+}
 
 /**
  * Menentukan apakah browser mendukung <video> WebM VP9 dengan kanal alpha transparan.
@@ -45,7 +51,23 @@ function mountWebpFallback(container: HTMLElement): void {
   container.appendChild(img);
 }
 
-function mountBabyZeMedia(container: HTMLElement): () => void {
+function disposeExistingMedia(container: HTMLElement): void {
+  const existingVideo = container.querySelector('video');
+  if (existingVideo) {
+    existingVideo.pause();
+    existingVideo.removeAttribute('src');
+    existingVideo.load();
+  }
+  container.replaceChildren();
+}
+
+function ensureBabyZeMedia(container: HTMLElement): () => void {
+  if (container.childElementCount > 0) {
+    return () => {
+      disposeExistingMedia(container);
+    };
+  }
+
   const probe = document.createElement('video');
   const canPlayVp9 =
     typeof probe.canPlayType === 'function'
@@ -57,7 +79,7 @@ function mountBabyZeMedia(container: HTMLElement): () => void {
   if (!shouldUseAlphaWebm(ua, touchPoints, canPlayVp9)) {
     mountWebpFallback(container);
     return () => {
-      container.replaceChildren();
+      disposeExistingMedia(container);
     };
   }
 
@@ -95,10 +117,7 @@ function mountBabyZeMedia(container: HTMLElement): () => void {
   return () => {
     disposed = true;
     video.removeEventListener('error', fallbackToWebp);
-    video.pause();
-    video.removeAttribute('src');
-    video.load();
-    container.replaceChildren();
+    disposeExistingMedia(container);
   };
 }
 
@@ -107,15 +126,21 @@ export function playIntroReveal(): void {
   if (!overlay || overlay.dataset.played === '1') return;
   overlay.dataset.played = '1';
 
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  if (reduced) return; // overlay tetap display:none dari CSS
-
   const studioStage = document.getElementById('intro-stage-studio');
   const gameStage = document.getElementById('intro-stage-game');
   const mediaContainer = document.getElementById('intro-babyze-media');
 
-  const cleanupMedia = mediaContainer ? mountBabyZeMedia(mediaContainer) : () => {};
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  if (reduced) {
+    if (mediaContainer) disposeExistingMedia(mediaContainer);
+    overlay.classList.remove('show', 'intro-hide');
+    overlay.style.display = 'none';
+    return;
+  }
 
+  const cleanupMedia = mediaContainer ? ensureBabyZeMedia(mediaContainer) : () => {};
+
+  overlay.style.display = '';
   overlay.classList.add('show');
   if (studioStage) {
     studioStage.classList.add('active');
@@ -140,6 +165,7 @@ export function playIntroReveal(): void {
     window.setTimeout(() => {
       cleanupMedia();
       overlay.classList.remove('show', 'intro-hide');
+      overlay.style.display = 'none';
       studioStage?.classList.remove('active', 'leaving');
       gameStage?.classList.remove('active', 'leaving');
     }, FADE_OUT_MS);
@@ -151,6 +177,10 @@ export function playIntroReveal(): void {
   overlay.addEventListener('pointerdown', onTap);
 
   if (studioStage && gameStage) {
+    const startedAt = (window as IntroBootWindow).__introStartedAt;
+    const elapsed = typeof startedAt === 'number' ? Math.max(0, performance.now() - startedAt) : 0;
+    const studioWaitMs = Math.max(STUDIO_MIN_REMAINING_MS, STUDIO_DURATION_MS - elapsed);
+
     timers.push(
       window.setTimeout(() => {
         if (dismissed) return;
@@ -164,7 +194,7 @@ export function playIntroReveal(): void {
             timers.push(window.setTimeout(dismiss, GAME_LOGO_DURATION_MS));
           }, STAGE_CROSSFADE_MS)
         );
-      }, STUDIO_DURATION_MS)
+      }, studioWaitMs)
     );
   } else {
     timers.push(window.setTimeout(dismiss, GAME_LOGO_DURATION_MS));

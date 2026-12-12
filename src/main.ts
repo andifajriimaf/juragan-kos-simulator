@@ -4962,7 +4962,6 @@ class JuraganKosGame {
     }
     if (!this.bootLoaderDismissed) {
       this.bootLoaderDismissed = true;
-      (window as Window & { __finishBootLoader?: () => void }).__finishBootLoader?.();
       playIntroReveal();
     }
   };
