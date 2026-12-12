@@ -74,8 +74,10 @@ export function clampPlayerPosition(
       if (hasLaundryLot && clampedX >= LAUNDRY_LOT.lotMinX - 0.6) {
         clampedX = Math.max(LAUNDRY_LOT.lotMinX, Math.min(LAUNDRY_LOT.lotMaxX, clampedX));
         clampedZ = Math.max(LAUNDRY_LOT.lotMinZ, clampedZ);
-      } else {
-        // Sudah di dalam halaman: tahan di tembok samping (kiri/kanan), jangan teleport ke depan!
+      } else if (clampedX >= WALK_AREA.yardMinX - 0.6 && clampedX <= yardMaxX + 0.6) {
+        // Selangkah keluar dari dalam halaman: tahan di tembok samping (kiri/kanan),
+        // jangan teleport ke depan! Pemain yang memang sudah jauh di luar (rumput lahan
+        // samping) tidak diseret masuk — pagar lahannya sendiri yang menahan lewat collider.
         clampedX = Math.max(WALK_AREA.yardMinX, Math.min(yardMaxX, clampedX));
       }
     } else if (prevZ >= WALK_AREA.roadZ) {

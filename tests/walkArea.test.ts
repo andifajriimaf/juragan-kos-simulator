@@ -51,9 +51,13 @@ test('trotoar lebar bebas dilalui sampai ke pagar kayu di ujung kiri/kanan', () 
   assert.deepEqual(clampPlayerPosition(-20.0, 5.5, 5.5, false), { x: -20.0, z: 5.5 });
   assert.deepEqual(clampPlayerPosition(-20.0, 6.2, 6.0, false), { x: -20.0, z: 6.2 });
   assert.deepEqual(clampWalkArea(-20.0, 5.5, false), { x: -20.0, z: 5.5 });
-  // Tapi dari dalam halaman (prevZ < tepi utara trotoar) tembok samping tetap menahan.
-  assert.deepEqual(clampPlayerPosition(-9.0, 4.0, 4.0, false), {
+  // Tapi selangkah keluar dari dalam halaman (prevZ < tepi utara trotoar) tembok samping tetap menahan.
+  assert.deepEqual(clampPlayerPosition(-7.9, 4.0, 4.0, false), {
     x: WALK_AREA.yardMinX,
     z: 4.0,
   });
+  // Pemain yang memang sudah jauh di rumput sebelah (x jauh di luar batas halaman)
+  // tidak diseret masuk ke halaman kos — pagar lahannya sendiri yang menahan.
+  assert.deepEqual(clampPlayerPosition(-12.0, 2.0, 2.0, false), { x: -12.0, z: 2.0 });
+  assert.deepEqual(clampPlayerPosition(16.0, 2.0, 2.0, false), { x: 16.0, z: 2.0 });
 });
