@@ -110,6 +110,7 @@ import {
   syncReturnToTitleDom,
   type TitleScreenHost,
 } from './ui/titleScreen';
+import { playIntroReveal } from './ui/introReveal';
 import { runSelfTests, showSelfTestResults } from './ui/selftest';
 import { getRoomCenterX as getRoomCenterXCoord, updateTenantActivities } from './game/tenant/tenantSchedule';
 import {
@@ -4962,6 +4963,7 @@ class JuraganKosGame {
     if (!this.bootLoaderDismissed) {
       this.bootLoaderDismissed = true;
       (window as Window & { __finishBootLoader?: () => void }).__finishBootLoader?.();
+      playIntroReveal();
     }
   };
 
