@@ -237,10 +237,13 @@ function renderSettingsTesTab(input: SettingsContentInput): string {
     return `
         <div class="shop-section-title">Mode Tes / Sandbox</div>
         <div class="dialog-bubble" style="margin-bottom:10px; font-size:13px;">
-          Buka instan semua upgrade (Fasad Mewah, Taman Air Mancur, Lantai 2, Blok B &amp; Lantai 2 Blok B, furnitur lengkap, saldo Rp 50jt, &amp; Rating 5.0) untuk mengetes fitur game dengan cepat.
+          Pilih varian Mode Tes:
+          <b>Duit Saja</b> — saldo Rp 50jt, sisanya main dari awal seperti biasa (semua aset dibeli sendiri).
+          <b>Duit + Semua Aset</b> — instan membuka semua upgrade (Fasad Mewah, Taman Air Mancur, Lantai 2, Blok B &amp; Lantai 2 Blok B, furnitur lengkap, Rating 5.0, demo penghuni &amp; laundry) untuk mengetes fitur dengan cepat.
         </div>
-        <div class="btn-row">
-          <button id="btn-unlock-all" class="btn-success">Mode Tes: Buka Semua Fitur</button>
+        <div class="btn-row" style="display:flex;flex-direction:column;gap:8px;">
+          <button id="btn-test-money" class="btn-primary">Mode Tes: Duit Saja (Main dari Awal)</button>
+          <button id="btn-unlock-all" class="btn-success">Mode Tes: Duit + Semua Aset Terbuka</button>
         </div>
       `;
 }

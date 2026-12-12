@@ -21,12 +21,28 @@ export interface TestModeUnlockHost {
   toast(msg: string, tone?: 'ok' | 'warn' | 'danger'): void;
 }
 
-/** Membuka seluruh fitur, kamar, upgrade, usaha, & skenario uji cepat untuk Mode Uji. */
-export function runUnlockAllForTesting(host: TestModeUnlockHost): void {
+export type TestModeVariant = 'money-only' | 'unlock-all';
+
+/**
+ * Mode Tes variants:
+ * - 'money-only': cash injection only — the run continues from the current/early state
+ *   with everything still to buy and build (play from the beginning, rich).
+ * - 'unlock-all': the full sandbox showcase (all upgrades, rooms, furniture, demo tenants).
+ */
+export function runUnlockAllForTesting(host: TestModeUnlockHost, variant: TestModeVariant = 'unlock-all'): void {
   ensureStoryProgress(host.state).prologueSeen = true;
   host.state.testMode = true;
   host.state.money = Math.max(host.state.money, 50_000_000);
   host.state.totalEarned = Math.max(host.state.totalEarned, 50_000_000);
+  if (variant === 'money-only') {
+    const riskSeed = host.ensureRisk();
+    riskSeed.loanBalance = 0;
+    riskSeed.criticalDebtStartDay = null;
+    riskSeed.emergencyRescueStartDay = null;
+    host.syncAndSave();
+    host.toast('Mode Tes: Duit saja — saldo Rp 50 jt, tanpa membuka aset baru. Bisa diganti kapan saja ke varian Semua Aset di Pengaturan → Mode Tes.');
+    return;
+  }
   host.state.rating = 5.0;
   host.state.wifiBroken = false;
   const riskTes = host.ensureRisk();
