@@ -1907,6 +1907,11 @@ class JuraganKosGame {
     });
     syncDifficultyChips();
 
+    document.getElementById('btn-title-settings')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.openSettingsModal();
+    });
+
     const titleHost: TitleScreenHost = {
       getState: () => this.state,
       setState: (next) => {
