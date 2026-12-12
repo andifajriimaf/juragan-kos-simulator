@@ -21,6 +21,7 @@ import {
 import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrateFurniture } from './game/core/furniture';
 import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createDefaultUpgrades, createInitialState, createRoom, getFrontOfRoomTrashCoords, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/save/saveState';
 import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/save/saveBackup';
+import { SaveManager } from './game/save/saveManager';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/save/checkpoint';
 import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from './game/save/saveSlots';
 import { decodeSaveCode, encodeSaveCode, isValidSaveState } from './game/save/saveCode';
@@ -410,6 +411,7 @@ class JuraganKosGame {
     this.animate();
   }
 
+  private saveManager = new SaveManager(localStorage, () => clearErrorLog(localStorage));
   private saveDebounceTimer: number | null = null;
 
   private calcPixelRatio(w: number, h: number): number {
@@ -1271,27 +1273,20 @@ class JuraganKosGame {
     }
     // Mode Tes runs in-memory only so it NEVER overwrites the player's real progress save!
     if (this.state.testMode) {
+      this.saveManager.cancelPending();
       if (this.elPauseSaveNote) {
         this.elPauseSaveNote.textContent = 'Mode Tes aktif · progres aslimu tetap aman (tidak tertimpa).';
       }
       return;
     }
-    try {
-      backupCurrentSave();
-      localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
+    // Ring backup dulu (lapis terakhir bila HP mati di tengah tulis), lalu envelope SaveManager.
+    // Kuota penuh ditangani SaveManager dengan mengosongkan log error lalu mencoba sekali lagi.
+    backupCurrentSave();
+    const result = this.saveManager.writeNow(this.state);
+    if (result.ok) {
       this.markSavedNow();
-    } catch {
-      // Kuota localStorage bisa penuh karena save aktif + 3 cadangan + 3 slot + checkpoint + log error.
-      // Log error paling tidak berharga, jadi kosongkan dulu lalu coba simpan sekali lagi.
-      clearErrorLog(localStorage);
-      try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
-        this.markSavedNow();
-      } catch {
-        if (this.elPauseSaveNote) {
-          this.elPauseSaveNote.textContent = 'Peringatan: gagal menyimpan ke penyimpanan browser (kuota penuh).';
-        }
-      }
+    } else if (this.elPauseSaveNote) {
+      this.elPauseSaveNote.textContent = 'Peringatan: gagal menyimpan ke penyimpanan browser (kuota penuh).';
     }
   }
 
