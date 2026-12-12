@@ -1908,15 +1908,39 @@ class JuraganKosGame {
     });
     syncDifficultyChips();
 
+    document.getElementById('btn-title-settings')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.openSettingsModal();
+    });
+
     document.getElementById('btn-sandbox-start')!.addEventListener('click', () => {
-      this.lockLandscapeNow();
-      sfx.playCash();
-      if (!this.hasExistingSave) {
-        this.world.setPlayerAppearance(this.state.player);
-      }
-      this.unlockAllForTesting();
-      this.hasExistingSave = true;
-      this.enterGame();
+      sfx.playClick();
+      this.openModal(
+        'Mode Tes — Pilih Varian',
+        `
+          <div class="dialog-bubble" style="margin-bottom:12px; font-size:13px;">
+            Dua-duanya mulai dari <b>Hari 1</b> dan bisa diganti kapan saja dari Pengaturan → Mode Tes
+            (pindah varian selalu mereset permainan ke awal).
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <button id="btn-test-variant-money" class="btn-primary" style="width:100%; padding:12px;">💰 Mode Tes: Duit Saja (Main dari Awal)</button>
+            <button id="btn-test-variant-unlock" class="btn-success" style="width:100%; padding:12px;">🏙️ Mode Tes: Duit + Semua Aset Terbuka</button>
+          </div>
+        `,
+      );
+      const startVariant = (variant: 'money-only' | 'unlock-all') => {
+        this.closeModal();
+        this.lockLandscapeNow();
+        sfx.playCash();
+        if (!this.hasExistingSave) {
+          this.world.setPlayerAppearance(this.state.player);
+        }
+        this.unlockAllForTesting(variant);
+        this.hasExistingSave = true;
+        this.enterGame();
+      };
+      document.getElementById('btn-test-variant-money')?.addEventListener('click', () => startVariant('money-only'));
+      document.getElementById('btn-test-variant-unlock')?.addEventListener('click', () => startVariant('unlock-all'));
     });
 
     const titleHost: TitleScreenHost = {
@@ -3170,6 +3194,13 @@ class JuraganKosGame {
   }
 
   private unlockAllForTesting(variant: 'money-only' | 'unlock-all' = 'unlock-all') {
+    // Setiap varian Mode Tes SELALU mulai dari awal (Hari 1): pindah varian mereset
+    // permainan, jadi aset dari varian sebelumnya tidak ikut terbawa. Hanya karakter
+    // pemain & nama kos yang dipertahankan.
+    const fresh = createInitialState(getDifficulty(this.state).id);
+    fresh.player = { ...this.state.player };
+    fresh.kosName = this.state.kosName;
+    this.state = fresh;
     runUnlockAllForTesting({
       state: this.state,
       ensureRisk: () => this.ensureRisk(),
@@ -4621,7 +4652,7 @@ class JuraganKosGame {
   private closePauseMenu() {
     this.elPauseOverlay.classList.add('hidden');
     this.modalOpen = false;
-    this.controls.setEnabled(true);
+    if (this.started) this.controls.setEnabled(true);
     this.clock.getDelta();
     this.lastRenderTime = 0;
     this.lastPlayerInputAt = performance.now();
