@@ -351,6 +351,14 @@ class JuraganKosGame {
   private lastSavedClockText = '';
 
   constructor() {
+    // Environment badge: label the build by git branch (dev/test/main) + version/sha.
+    const envBadge = document.getElementById('env-badge');
+    if (envBadge) {
+      const branch = __GIT_BRANCH__;
+      const envName = branch === 'dev' ? 'DEV' : branch === 'test' ? 'TEST' : 'MAIN';
+      envBadge.className = `env-badge env-${envName.toLowerCase()}`;
+      envBadge.textContent = [envName, __GIT_VERSION__].filter(Boolean).join(' · ');
+    }
     applyTextScaleToBody(getTextScaleId(localStorage), document.body.classList);
     applyReducedMotionToBody(
       resolveReducedMotion(

@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from 'vite';
+import { execSync } from 'node:child_process';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -108,8 +109,30 @@ function autoVersionServiceWorker(): Plugin {
   };
 }
 
+/** Git branch/short-sha at build time, shown in the on-screen environment badge. */
+function gitStamp(): { branch: string; version: string } {
+  try {
+    const branch = execSync('git rev-parse --abbrev-ref HEAD', { encoding: 'utf8' }).trim() || 'main';
+    let version = '';
+    try {
+      version = execSync('git describe --tags --exact-match', { encoding: 'utf8' }).trim();
+    } catch {
+      version = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+    }
+    return { branch, version };
+  } catch {
+    return { branch: 'main', version: '' };
+  }
+}
+
+const gitInfo = gitStamp();
+
 export default defineConfig({
   base: './',
+  define: {
+    __GIT_BRANCH__: JSON.stringify(gitInfo.branch),
+    __GIT_VERSION__: JSON.stringify(gitInfo.version),
+  },
   plugins: [autoVersionServiceWorker()],
   server: {
     host: '0.0.0.0',
