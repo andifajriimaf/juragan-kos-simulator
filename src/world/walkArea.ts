@@ -14,6 +14,9 @@ export const WALK_AREA = {
   frontWallZ: -3.75,
   outsideFrontWallZ: -3.25,
   roadZ: 6.35,
+  /** North edge of the widened kos-side sidewalk: at/behind it the player is OUTSIDE the
+   *  yard (free to walk the sidewalk), even though z is still below roadZ. */
+  sidewalkNorthZ: 4.72,
 } as const;
 
 function isInsideLaundryLotFootprint(x: number, z: number): boolean {
@@ -42,7 +45,7 @@ export function clampWalkArea(
     return { x: clampedX, z: clampedZ };
   }
   const yardMaxX = hasBlockB ? WALK_AREA.yardMaxXWithBlockB : WALK_AREA.yardMaxXWithoutBlockB;
-  if ((clampedX < WALK_AREA.yardMinX || clampedX > yardMaxX) && clampedZ < WALK_AREA.roadZ) {
+  if ((clampedX < WALK_AREA.yardMinX || clampedX > yardMaxX) && clampedZ < WALK_AREA.sidewalkNorthZ) {
     clampedZ = WALK_AREA.roadZ;
   }
   return { x: clampedX, z: clampedZ };
@@ -67,7 +70,7 @@ export function clampPlayerPosition(
   }
   const yardMaxX = hasBlockB ? WALK_AREA.yardMaxXWithBlockB : WALK_AREA.yardMaxXWithoutBlockB;
   if ((clampedX < WALK_AREA.yardMinX || clampedX > yardMaxX) && clampedZ < WALK_AREA.roadZ) {
-    if (prevZ < WALK_AREA.roadZ) {
+    if (prevZ < WALK_AREA.sidewalkNorthZ) {
       if (hasLaundryLot && clampedX >= LAUNDRY_LOT.lotMinX - 0.6) {
         clampedX = Math.max(LAUNDRY_LOT.lotMinX, Math.min(LAUNDRY_LOT.lotMaxX, clampedX));
         clampedZ = Math.max(LAUNDRY_LOT.lotMinZ, clampedZ);
@@ -75,8 +78,9 @@ export function clampPlayerPosition(
         // Sudah di dalam halaman: tahan di tembok samping (kiri/kanan), jangan teleport ke depan!
         clampedX = Math.max(WALK_AREA.yardMinX, Math.min(yardMaxX, clampedX));
       }
-    } else {
+    } else if (prevZ >= WALK_AREA.roadZ) {
       // Dari jalan depan: tahan di batas jalan, jangan masuk lahan samping yang belum dibeli.
+      // (prevZ di antara tepi utara trotoar dan roadZ = sedang jalan di trotoar lebar: bebas.)
       clampedZ = WALK_AREA.roadZ;
     }
   }
