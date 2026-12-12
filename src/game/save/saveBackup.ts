@@ -2,6 +2,12 @@
 // Kept dependency-free so it can be unit-tested with any storage implementation.
 
 export const SAVE_KEY = 'juragan_kos_save_v1';
+export const SAVE_SLOT_KEYS = [
+  'juragan_kos_slot_1',
+  'juragan_kos_slot_2',
+  'juragan_kos_slot_3',
+] as const;
+
 export const SAVE_BACKUP_KEYS = [
   'juragan_kos_save_backup_1',
   'juragan_kos_save_backup_2',
