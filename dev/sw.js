@@ -1,4 +1,4 @@
-const APP_CACHE = 'juragan-kos-app-5ee8c4a0';
+const APP_CACHE = 'juragan-kos-app-cc83da93';
 const MODELS_CACHE = 'juragan-kos-models-17b49f1c';
 const STATIC_CACHE = 'juragan-kos-static-41c46ed0';
 const CORE_ASSETS = ['./', './index.html', './manifest.json', './icon-512.svg?v=2', './apple-touch-icon.png?v=2', './icon-192.png?v=2', './icon-512.png?v=2'];
@@ -34,6 +34,13 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // Subpath environments (/dev/, /test/) have their OWN service-worker scope. The root
+  // SW must never intercept them: its offline fallback would serve the ROOT index.html,
+  // whose hashed assets do not exist under the subpath (unstyled page).
+  const scopePath = new URL(self.registration.scope).pathname;
+  const swIsSubpath = /\/(?:dev|test)\/$/.test(scopePath);
+  if (!swIsSubpath && /\/(?:dev|test)\//.test(url.pathname)) return;
 
   // Separate persistent cache for 3D models (~28 MB, WebP-compressed) so code-only deploys never re-download them
   const isModelAsset =
