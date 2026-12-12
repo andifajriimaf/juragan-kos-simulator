@@ -363,18 +363,18 @@ export function buildBlockBExpansionGroup(
   }
   const fenceMatB = host.exteriorFenceMat;
   const fenceCapMatB = host.mat(0x78350f, 0.72);
-  // Front fence left section (x: 8.0 -> 12.8, z: 4.6 — behind the widened sidewalk edge)
-  host.addBox(4.8, 1.15, 0.34, 10.4, 0.58, 4.6, fenceMatB, host.blockBGroup);
-  host.addBox(4.86, 0.1, 0.4, 10.4, 1.2, 4.6, fenceCapMatB, host.blockBGroup);
-  host.colliders.push({ minX: 8.0, maxX: 12.8, minZ: 4.35, maxZ: 4.85, floor: 1 });
-  // Front fence right section (x: 16.2 -> 21.5, z: 4.6)
-  host.addBox(5.3, 1.15, 0.34, 18.85, 0.58, 4.6, fenceMatB, host.blockBGroup);
-  host.addBox(5.36, 0.1, 0.4, 18.85, 1.2, 4.6, fenceCapMatB, host.blockBGroup);
-  host.colliders.push({ minX: 16.2, maxX: 21.6, minZ: 4.35, maxZ: 4.85, floor: 1 });
+  // Front fence left section (x: 8.0 -> 12.8, z: 5.9)
+  host.addBox(4.8, 1.15, 0.34, 10.4, 0.58, 5.9, fenceMatB, host.blockBGroup);
+  host.addBox(4.86, 0.1, 0.4, 10.4, 1.2, 5.9, fenceCapMatB, host.blockBGroup);
+  host.colliders.push({ minX: 8.0, maxX: 12.8, minZ: 5.65, maxZ: 6.15, floor: 1 });
+  // Front fence right section (x: 16.2 -> 21.5, z: 5.9)
+  host.addBox(5.3, 1.15, 0.34, 18.85, 0.58, 5.9, fenceMatB, host.blockBGroup);
+  host.addBox(5.36, 0.1, 0.4, 18.85, 1.2, 5.9, fenceCapMatB, host.blockBGroup);
+  host.colliders.push({ minX: 16.2, maxX: 21.6, minZ: 5.65, maxZ: 6.15, floor: 1 });
   // Gate pillars flanking the Blok B front entrance (x = 12.85 & x = 16.15)
   for (const gx of [12.85, 16.15]) {
-    host.addBox(0.44, 1.85, 0.44, gx, 0.92, 4.6, fenceMatB, host.blockBGroup);
-    host.addBox(0.5, 0.12, 0.5, gx, 1.88, 4.6, fenceCapMatB, host.blockBGroup);
+    host.addBox(0.44, 1.85, 0.44, gx, 0.92, 5.9, fenceMatB, host.blockBGroup);
+    host.addBox(0.5, 0.12, 0.5, gx, 1.88, 5.9, fenceCapMatB, host.blockBGroup);
   }
   // Arched wooden gate sign for Blok B (same style as Blok A: curved board, ribbon
   // sub-sign, iron scrolls + hanging lanterns), spanning the gate pillars.
@@ -383,7 +383,7 @@ export function buildBlockBExpansionGroup(
     mainTex: makeGateSignTexture('Kos Berkah Blok B'),
     subTex: makeGateSubSignTexture('VIP Residence • Free Wifi'),
   });
-  blokBGateSign.group.position.set(bx, 1.3, 4.6);
+  blokBGateSign.group.position.set(bx, 1.3, 5.9);
   blokBGateSign.group.visible = false; // plain flat plank until plang_kos_mewah is bought
   host.blockBGroup.add(blokBGateSign.group);
   const blokBFlatTex = makeFlatGateSignTexture('Kos Berkah Blok B');
@@ -399,14 +399,14 @@ export function buildBlockBExpansionGroup(
       new THREE.MeshBasicMaterial({ map: blokBFlatTex }),
     ]
   );
-  blokBFlatSign.position.set(bx, 1.62, 4.6);
+  blokBFlatSign.position.set(bx, 1.62, 5.9);
   blokBFlatSign.castShadow = true;
   host.blockBGroup.add(blokBFlatSign);
   host.registerGateSignVariant?.(blokBFlatSign, blokBGateSign.group, blokBGateSign.board);
-  // Right perimeter fence enclosing Blok B (x: 21.5, z: -7.5 -> 4.6)
-  host.addBox(0.34, 1.25, 12.15, 21.5, 0.62, -1.475, fenceMatB, host.blockBGroup);
-  host.addBox(0.4, 0.1, 12.21, 21.5, 1.28, -1.475, fenceCapMatB, host.blockBGroup);
-  host.colliders.push({ minX: 21.2, maxX: 21.8, minZ: -7.6, maxZ: 4.6, floor: 1 });
+  // Right perimeter fence enclosing Blok B (x: 21.5, z: -7.5 -> 5.9)
+  host.addBox(0.34, 1.25, 13.5, 21.5, 0.62, -0.8, fenceMatB, host.blockBGroup);
+  host.addBox(0.4, 0.1, 13.56, 21.5, 1.28, -0.8, fenceCapMatB, host.blockBGroup);
+  host.colliders.push({ minX: 21.2, maxX: 21.8, minZ: -7.6, maxZ: 6.1, floor: 1 });
 
   // Matching Luxury Facade for Blok B (active whenever 'fasad_mewah' is purchased so Blok A & Blok B look 100% unified!)
   host.blockBLuxGroup.visible = false;

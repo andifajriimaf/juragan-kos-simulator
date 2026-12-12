@@ -591,7 +591,7 @@ export class KosWorld {
     this.scene.add(this.fillLight);
 
     this.streetLight = new THREE.PointLight(0xffcf77, 0, 24, 1);
-    this.streetLight.position.set(-7.2, 4.3, 7.2);
+    this.streetLight.position.set(-6.5, 4.3, 7.2);
     this.scene.add(this.streetLight);
     this.nightLampHalos.add(this.scene, -6.5, 4.3, 7.2, 2.35);
 

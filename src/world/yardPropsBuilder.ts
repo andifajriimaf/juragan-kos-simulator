@@ -52,17 +52,17 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   const wallFenceMat = host.exteriorFenceMat;
   const brickMat = host.mat(0xb85226, 0.8);
 
-  host.addBox(0.3, 1.25, 12.3, -8.0, 0.62, -1.55, wallFenceMat);
-  host.colliders.push({ minX: -8.3, maxX: -7.7, minZ: -8.0, maxZ: 4.6 });
-  host.rightFenceMesh = host.addBox(0.3, 1.25, 12.3, 8.0, 0.62, -1.55, wallFenceMat);
-  host.colliders.push({ minX: 7.7, maxX: 8.3, minZ: -8.0, maxZ: 4.6, requireNoBlockB: true });
-  host.addBox(6.4, 1.15, 0.3, -4.8, 0.58, 4.6, wallFenceMat);
-  host.colliders.push({ minX: -8.2, maxX: -1.6, minZ: 4.35, maxZ: 4.85 });
-  host.addBox(6.4, 1.15, 0.3, 4.8, 0.58, 4.6, wallFenceMat);
-  host.colliders.push({ minX: 1.6, maxX: 8.2, minZ: 4.35, maxZ: 4.85 });
+  host.addBox(0.3, 1.25, 13.8, -8.0, 0.62, -0.8, wallFenceMat);
+  host.colliders.push({ minX: -8.3, maxX: -7.7, minZ: -8.0, maxZ: 6.2 });
+  host.rightFenceMesh = host.addBox(0.3, 1.25, 13.8, 8.0, 0.62, -0.8, wallFenceMat);
+  host.colliders.push({ minX: 7.7, maxX: 8.3, minZ: -8.0, maxZ: 6.2, requireNoBlockB: true });
+  host.addBox(6.4, 1.15, 0.3, -4.8, 0.58, 5.9, wallFenceMat);
+  host.colliders.push({ minX: -8.2, maxX: -1.6, minZ: 5.65, maxZ: 6.15 });
+  host.addBox(6.4, 1.15, 0.3, 4.8, 0.58, 5.9, wallFenceMat);
+  host.colliders.push({ minX: 1.6, maxX: 8.2, minZ: 5.65, maxZ: 6.15 });
 
-  host.addBox(0.48, 2.35, 0.48, -1.65, 1.18, 4.6, brickMat);
-  host.addBox(0.48, 2.35, 0.48, 1.65, 1.18, 4.6, brickMat);
+  host.addBox(0.48, 2.35, 0.48, -1.65, 1.18, 5.9, brickMat);
+  host.addBox(0.48, 2.35, 0.48, 1.65, 1.18, 5.9, brickMat);
 
   // Arched wooden gate sign spanning the brick pillars: curved board, ribbon sub-sign,
   // wrought-iron scroll brackets with hanging lanterns at both ends.
@@ -103,7 +103,7 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   host.registerGateSignVariant?.(flatSign, gateSign.group, gateSign.board);
 
   const bench = new THREE.Group();
-  bench.position.set(-4.3, 0, 3.25);
+  bench.position.set(-4.3, 0, 4.15);
   bench.rotation.y = Math.PI;
   const bWood = host.mat(0xffffff, 0.62, makeWoodTexture('#9a5b2c', '#6e3d19'));
   const bIron = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.34, metalness: 0.8 });
@@ -145,7 +145,7 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   host.oldGardenBench = bench;
   host.scene.add(bench);
   host.interactables.push(bench);
-  host.colliders.push({ minX: -5.25, maxX: -3.35, minZ: 2.9, maxZ: 3.6, requireNoKolamMewah: true });
+  host.colliders.push({ minX: -5.25, maxX: -3.35, minZ: 3.8, maxZ: 4.5, requireNoKolamMewah: true });
 
   host.scene.add(host.customPlantsGroup);
 
@@ -185,7 +185,7 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   bannerTex.colorSpace = THREE.SRGBColorSpace;
 
   const bannerMount = new THREE.Group();
-  bannerMount.position.set(-3.6, 1.74, 4.62);
+  bannerMount.position.set(-3.6, 1.74, 5.92);
   const poleMat = host.mat(0x334155, 0.45);
   const poleL = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.72, 8), poleMat);
   poleL.position.set(-0.92, -0.36, 0);

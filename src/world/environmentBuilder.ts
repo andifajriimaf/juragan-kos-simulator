@@ -261,8 +261,8 @@ function buildExpansionLots(host: EnvironmentBuilderHost): void {
   const futureLotBackMat = host.mat(0x64748b, 0.78);
   let futureLotIdx = 0;
   for (const lot of [
-    { cx: -26.4, cz: -3.9, w: 10.6, d: 14.32, signX: -26.4, signZ: 2.4, rotY: 0.12, faceNegZ: false },
-    { cx: -14.8, cz: -3.9, w: 10.6, d: 14.32, signX: -14.8, signZ: 2.4, rotY: 0.12, faceNegZ: false },
+    { cx: -26.4, cz: -1.14, w: 10.6, d: 14.32, signX: -26.4, signZ: 5.15, rotY: 0.12, faceNegZ: false },
+    { cx: -14.8, cz: -1.14, w: 10.6, d: 14.32, signX: -14.8, signZ: 5.15, rotY: 0.12, faceNegZ: false },
     { cx: 28.4, cz: -1.14, w: 10.6, d: 14.32, signX: 28.4, signZ: 5.15, rotY: -0.12, faceNegZ: false },
     // Across-the-street far-left & far-right expansion lots (flush to across-street sidewalk z=18.28, facing road -Z)
     { cx: -25.4, cz: 24.28, w: 12.6, d: 12.0, signX: -25.4, signZ: 19.15, rotY: Math.PI - 0.12, faceNegZ: true },
@@ -776,15 +776,15 @@ function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
     host.addFluffyTree(tx, tz, 0.95 + Math.random() * 0.35);
   }
 
-  // Street lamp post — set back at the inner edge of the widened sidewalk (just behind
-  // the fence line) with its arm reaching over the road; solid collider like the PLN poles.
+  // Street lamp post on the sidewalk (original spot) with a solid collider so the
+  // player stops snug against it instead of passing through.
   const poleMat = host.mat(0x334155, 0.55);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 4.6, 14), poleMat);
-  pole.position.set(-7.2, 2.3, 4.95);
+  pole.position.set(-7.2, 2.3, 6.22);
   pole.castShadow = true;
   host.scene.add(pole);
-  host.colliders.push({ minX: -7.38, maxX: -7.02, minZ: 4.77, maxZ: 5.13, floor: 1 });
-  host.addBox(0.1, 0.1, 2.3, -7.2, 4.55, 6.1, poleMat);
+  host.colliders.push({ minX: -7.38, maxX: -7.02, minZ: 6.04, maxZ: 6.4, floor: 1 });
+  host.addBox(0.9, 0.1, 0.1, -6.8, 4.55, 7.0, poleMat);
   const lampGlobe = new THREE.Mesh(
     new THREE.SphereGeometry(0.22, 16, 12),
     new THREE.MeshStandardMaterial({
@@ -794,7 +794,7 @@ function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
       roughness: 0.2,
     })
   );
-  lampGlobe.position.set(-7.2, 4.42, 7.2);
+  lampGlobe.position.set(-6.5, 4.42, 7.2);
   host.scene.add(lampGlobe);
 }
 
