@@ -28,7 +28,7 @@ export const HUD_TOUR_STEPS: HudTourStep[] = [
   {
     selector: '#hud-dock',
     title: '5. Kamera & Tidur',
-    desc: 'Ketuk Kamera untuk ganti sudut pandang (Diorama / Dekat), dekati objek atau NPC untuk interaksi, dan ketuk Tidur saat malam untuk ganti hari & pulihkan Energi 100%!',
+    desc: 'Ketuk Kamera untuk ganti sudut pandang (Diorama / Dekat), dekati objek atau NPC untuk interaksi, dan masuk ke Rumah Juragan di seberang jalan saat malam untuk tidur, ganti hari & pulihkan Energi 100% (chip 🌙 di dok cuma pengingat)!',
   },
 ];
 

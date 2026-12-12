@@ -2002,11 +2002,8 @@ class JuraganKosGame {
       });
     }
 
-    document.getElementById('btn-sleep')!.addEventListener('click', () => {
-      if (this.pakRtIntroLocked) return;
-      sfx.playClick();
-      this.startSleepSequence();
-    });
+    // #btn-sleep is now a passive reminder chip (not clickable): sleeping happens by
+    // walking into the Juragan's home across the street (porch trigger in animate()).
 
     document.getElementById('btn-settings')!.addEventListener('click', () => {
       if (this.pakRtIntroLocked) return;
@@ -3666,7 +3663,31 @@ class JuraganKosGame {
     openSideBusinessModal(this.sideBusinessHost());
   }
 
-  private startSleepSequence(force = false) {
+  private beginSleepFade() {
+    const fadeEl = this.elSleepFade;
+    const labelEl = this.elSleepFadeLabel;
+    const finishWake = () => {
+      this.isSleepingWalk = false;
+      this.controls.resetToYard();
+      this.advanceToNextDay();
+      if (labelEl) labelEl.textContent = `☀️ Selamat Pagi · Hari ${this.state.day}`;
+      sfx.playBell();
+      if (fadeEl) {
+        window.setTimeout(() => {
+          fadeEl.classList.remove('visible');
+        }, 420);
+      }
+    };
+    if (fadeEl) {
+      if (labelEl) labelEl.textContent = '🌙 Masuk rumah & beristirahat...';
+      fadeEl.classList.add('visible');
+      window.setTimeout(finishWake, 340);
+    } else {
+      finishWake();
+    }
+  }
+
+  private startSleepSequence(force = false, alreadyHome = false) {
     if (this.modalOpen || this.isSleepingWalk || this.pakRtIntroLocked) return;
     const canSleepNow =
       force ||
@@ -3679,30 +3700,13 @@ class JuraganKosGame {
       return;
     }
     this.isSleepingWalk = true;
+    if (alreadyHome) {
+      this.toast(`${this.state.player.name} sudah di rumah — beristirahat...`);
+      this.beginSleepFade();
+      return;
+    }
     this.toast(`${this.state.player.name} berjalan pulang ke rumah seberang untuk beristirahat...`);
-    this.controls.startDepartureWalk(() => {
-      const fadeEl = this.elSleepFade;
-      const labelEl = this.elSleepFadeLabel;
-      const finishWake = () => {
-        this.isSleepingWalk = false;
-        this.controls.resetToYard();
-        this.advanceToNextDay();
-        if (labelEl) labelEl.textContent = `☀️ Selamat Pagi · Hari ${this.state.day}`;
-        sfx.playBell();
-        if (fadeEl) {
-          window.setTimeout(() => {
-            fadeEl.classList.remove('visible');
-          }, 420);
-        }
-      };
-      if (fadeEl) {
-        if (labelEl) labelEl.textContent = '🌙 Masuk rumah & beristirahat...';
-        fadeEl.classList.add('visible');
-        window.setTimeout(finishWake, 340);
-      } else {
-        finishWake();
-      }
-    });
+    this.controls.startDepartureWalk(() => this.beginSleepFade());
   }
 
   private refreshTenantActivities() {
@@ -5067,10 +5071,10 @@ class JuraganKosGame {
         this.refreshTenantActivities();
         if (curHour === 21) {
           sfx.playBell();
-          this.toast('Sudah jam 21.00 malam! Ketuk tombol Tidur di kanan bawah untuk istirahat & pulihkan Energi 100%.', 'warn');
+          this.toast('Sudah jam 21.00 malam! Pulang ke Rumah Juragan di seberang jalan untuk istirahat & pulihkan Energi 100%.', 'warn');
         } else if (curHour === 23) {
           sfx.playAlert();
-          this.toast('Sudah larut malam (23.00) & Juragan mulai mengantuk! Yuk ketuk tombol Tidur sekarang.', 'danger');
+          this.toast('Sudah larut malam (23.00) & Juragan mulai mengantuk! Yuk pulang ke Rumah Juragan di seberang jalan.', 'danger');
         }
         // Frekuensi Ojol alami: kadang 1×/hari (~40%), kadang 2×/hari (~20%), kadang jeda kosong hingga maks 3 hari (~40%)
         if ((curHour === 9 || curHour === 12 || curHour === 16) && !this.state.ojolOrder.active) {
@@ -5143,6 +5147,14 @@ class JuraganKosGame {
         this.world.setPlayerWalking(true);
       } else {
         this.world.setPlayerWalking(false);
+      }
+    }
+    // Sleeping happens by entering the Juragan's own home across the street: stepping
+    // through its gate onto the porch at night starts the sleep sequence in place.
+    if (this.started && !this.modalOpen && !this.isSleepingWalk && !this.pakRtIntroLocked) {
+      const pp = this.controls.playerPos;
+      if (pp.x > -2.7 && pp.x < -0.3 && pp.z > 18.2 && pp.z < 20.4 && pp.y < 1.8) {
+        this.startSleepSequence(false, true);
       }
     }
     const moveStep = Math.hypot(this.controls.playerPos.x - prevPx, this.controls.playerPos.z - prevPz);

@@ -4882,7 +4882,13 @@ body.cutscene-locked #interact-prompt {
   opacity: 0.55;
 }
 
-/* Sleep button locked/dimmed before 21:00 */
+/* Sleep chip in the dock is a passive REMINDER, not a button: dimmed before 21:00,
+   pulsing at night. Sleeping itself happens by walking into the Juragan's home. */
+#btn-sleep.sleep-reminder {
+  pointer-events: none;
+  cursor: default;
+  user-select: none;
+}
 #btn-sleep.sleep-locked {
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.12);

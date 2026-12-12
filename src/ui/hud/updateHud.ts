@@ -230,6 +230,15 @@ function updateHudObjectiveBanner(host: HudUpdateHost): void {
       cache.sleepRemind = sleepRemind;
       sleepBtnEl.classList.toggle('sleep-remind', sleepRemind);
     }
+    // Passive reminder chip: label follows nightfall, the chip itself is not clickable.
+    const labelEl = sleepBtnEl.lastElementChild;
+    if (labelEl) {
+      const text = canSleepNow ? 'Pulang tidur yuk!' : 'Tidur 21:00';
+      if (sleepBtnEl.dataset.sleepText !== text) {
+        sleepBtnEl.dataset.sleepText = text;
+        labelEl.textContent = text;
+      }
+    }
   }
 
   const readyArcRoom = st.rooms.find(
