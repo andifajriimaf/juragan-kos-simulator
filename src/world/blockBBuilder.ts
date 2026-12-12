@@ -379,7 +379,7 @@ export function buildBlockBExpansionGroup(
   // Arched wooden gate sign for Blok B (same style as Blok A: curved board, ribbon
   // sub-sign, iron scrolls + hanging lanterns), spanning the gate pillars.
   const blokBGateSign = buildArchedGateSign(host, {
-    width: 4.1,
+    width: 3.3,
     mainTex: makeGateSignTexture('Kos Berkah Blok B'),
     subTex: makeGateSubSignTexture('VIP Residence • Free Wifi'),
   });

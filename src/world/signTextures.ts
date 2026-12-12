@@ -77,13 +77,13 @@ export function makeGateSignTexture(name: string): THREE.CanvasTexture {
     ctx.lineTo(w - 26, h - 14);
     ctx.stroke();
     const upper = name.toUpperCase().slice(0, 18);
-    const fontPx = upper.length > 12 ? 92 : 118;
+    const fontPx = upper.length > 12 ? 84 : 108;
     ctx.font = `bold ${fontPx}px sans-serif`;
-    // Gentle arch: large radius keeps end letters near-upright like the reference sign.
+    // Gentle arch with tight letter spacing so the whole name fits inside the pillars.
     ctx.fillStyle = 'rgba(46, 28, 12, 0.85)';
-    drawArcText(ctx, upper, w / 2, h * 3.55, h * 3.3, fontPx * 0.7);
+    drawArcText(ctx, upper, w / 2, h * 3.55, h * 3.3, fontPx * 0.62);
     ctx.fillStyle = '#fff7e0';
-    drawArcText(ctx, upper, w / 2, h * 3.55 - 5, h * 3.3, fontPx * 0.7);
+    drawArcText(ctx, upper, w / 2, h * 3.55 - 5, h * 3.3, fontPx * 0.62);
   });
 }
 
@@ -97,11 +97,11 @@ export function makeGateSubSignTexture(text: string): THREE.CanvasTexture {
     ctx.moveTo(14, h - 10);
     ctx.quadraticCurveTo(w / 2, -h * 0.55, w - 14, h - 10);
     ctx.stroke();
-    ctx.font = 'bold 44px sans-serif';
+    ctx.font = 'bold 40px sans-serif';
     ctx.fillStyle = 'rgba(46, 28, 12, 0.85)';
-    drawArcText(ctx, text.toUpperCase(), w / 2, h * 2.6, h * 2.35, 30);
+    drawArcText(ctx, text.toUpperCase(), w / 2, h * 3.4, h * 3.15, 15);
     ctx.fillStyle = '#ffd98a';
-    drawArcText(ctx, text.toUpperCase(), w / 2, h * 2.6 - 3, h * 2.35, 30);
+    drawArcText(ctx, text.toUpperCase(), w / 2, h * 3.4 - 3, h * 3.15, 15);
   });
 }
 

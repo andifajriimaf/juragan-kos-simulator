@@ -74,7 +74,7 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
     host.scene.add(capBall);
   }
   const gateSign = buildArchedGateSign(host, {
-    width: 4.2,
+    width: 3.4,
     mainTex: host.makeGateSignTexture(host.currentKosName),
     subTex: makeGateSubSignTexture('Terima Kos Putra / Putri • Free Wifi'),
   });
