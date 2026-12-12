@@ -405,42 +405,76 @@ function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: nu
   }
 }
 
-/** Stage 0 — empty lot: bare dirt patch, plain fence with a small "TANAH DIJUAL" sign.
- *  The Juragan owns nothing here until the land is bought in the shop. */
+/** Stage 0 — empty sale lot styled EXACTLY like the other expansion lots: wooden
+ *  perimeter posts+double rails, bare dirt, and the same elevated TANAH DIJUAL
+ *  signboard. The sign is interactable: the land is bought on-site by approaching it. */
 function buildEmptyJuraganLot(host: EnvironmentBuilderHost, g: THREE.Group): void {
   const W = 6.6;
   const D = 5.0;
   const frontZ = D / 2;
   const fenceZ = frontZ + 2.05;
+  const backZ = -D / 2 - 0.4;
+  const postMat = host.mat(0x78350f, 0.82);
+  const railMat = host.mat(0xa16207, 0.8);
   host.addBox(W + 0.4, 0.07, D + 2.6, 0, 0.035, 0.6, host.mat(0x8a6f4d, 0.95), g);
-  const fenceMat = host.mat(0xb8ab8f, 0.92);
-  host.addBox(W * 0.34, 0.72, 0.14, -W * 0.33, 0.36, fenceZ, fenceMat, g);
-  host.addBox(W * 0.34, 0.72, 0.14, W * 0.33, 0.36, fenceZ, fenceMat, g);
-  host.addBox(0.24, 0.95, 0.24, -0.95, 0.48, fenceZ, host.mat(0x8a8378, 0.9), g);
-  host.addBox(0.24, 0.95, 0.24, 0.95, 0.48, fenceZ, host.mat(0x8a8378, 0.9), g);
-  const signTex = makeCanvasTexture(512, 128, (ctx, w, hh) => {
-    ctx.fillStyle = '#e8dcc0';
-    ctx.fillRect(0, 0, w, hh);
-    ctx.strokeStyle = '#8a6f4d';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(6, 6, w - 12, hh - 12);
-    ctx.fillStyle = '#6b5136';
-    ctx.font = '800 54px system-ui, sans-serif';
+  // Perimeter posts + double rails; front has a center gate gap aligned with the path
+  const railRun = (cx: number, cz: number, len: number, alongX: boolean) => {
+    for (const ry of [0.78, 0.42]) {
+      if (alongX) host.addBox(len, 0.08, 0.08, cx, ry, cz, railMat, g, false, false);
+      else host.addBox(0.08, 0.08, len, cx, ry, cz, railMat, g, false, false);
+    }
+  };
+  railRun(-(0.95 + (W / 2 - 0.95) / 2), fenceZ, W / 2 - 0.95, true);
+  railRun(0.95 + (W / 2 - 0.95) / 2, fenceZ, W / 2 - 0.95, true);
+  railRun(0, backZ, W, true);
+  railRun(-W / 2, (fenceZ + backZ) / 2, fenceZ - backZ, false);
+  railRun(W / 2, (fenceZ + backZ) / 2, fenceZ - backZ, false);
+  for (let px = -W / 2; px <= W / 2 + 0.01; px += W / 4) {
+    host.addBox(0.14, 1.05, 0.14, px, 0.52, fenceZ, postMat, g, false, false);
+    host.addBox(0.14, 1.05, 0.14, px, 0.52, backZ, postMat, g, false, false);
+  }
+  for (const side of [-1, 1]) {
+    for (let pz = backZ + 1.6; pz < fenceZ - 0.4; pz += 1.7) {
+      host.addBox(0.14, 1.05, 0.14, side * (W / 2), 0.52, pz, postMat, g, false, false);
+    }
+    host.addBox(0.28, 1.08, 0.28, side * 0.95, 0.54, fenceZ, postMat, g, false, false);
+  }
+  // Elevated TANAH DIJUAL signboard (same style as the expansion lots), posts BEHIND the board
+  const signTex = makeCanvasTexture(360, 200, (ctx, w, h) => {
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(8, 8, w - 16, h - 16);
+    ctx.fillStyle = '#dc2626';
+    ctx.font = 'bold 42px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('TANAH DIJUAL', w / 2, 82);
+    ctx.fillText('TANAH DIJUAL', w / 2, 74);
+    ctx.fillStyle = '#1e293b';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText('LAHAN JURAGAN', w / 2, 122);
+    ctx.fillStyle = '#475569';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('Beli di sini Rp800rb', w / 2, 160);
   });
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.42, 0.06), [
-    host.mat(0x8a6f4d, 0.85),
-    host.mat(0x8a6f4d, 0.85),
-    host.mat(0x8a6f4d, 0.85),
-    host.mat(0x8a6f4d, 0.85),
-    new THREE.MeshBasicMaterial({ map: signTex }),
-    new THREE.MeshBasicMaterial({ map: signTex }),
-  ]);
-  sign.position.set(0, 1.15, fenceZ + 0.04);
-  sign.rotation.x = -0.08;
-  sign.castShadow = true;
-  g.add(sign);
+  const signPivot = new THREE.Group();
+  signPivot.position.set(0, 0, fenceZ + 0.35);
+  host.addBox(0.12, 2.75, 0.12, -0.88, 1.38, -0.1, postMat, signPivot, true, false);
+  host.addBox(0.12, 2.75, 0.12, 0.88, 1.38, -0.1, postMat, signPivot, true, false);
+  host.addBox(2.35, 1.3, 0.09, 0, 2.28, 0, host.mat(0x64748b, 0.78), signPivot, true, false);
+  const face = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.26, 1.22),
+    new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.55 })
+  );
+  face.position.set(0, 2.28, 0.055);
+  signPivot.add(face);
+  tagInteractable(signPivot, {
+    id: 'juragan_land_sale',
+    kind: 'juragan_land_sale',
+    label: 'Beli Tanah Seberang di Lokasi (Rp800rb)',
+  });
+  host.interactables.push(signPivot);
+  g.add(signPivot);
   const tuftMat = host.mat(0x5d8a4a, 0.95);
   const tuftSpots: [number, number][] = [[-2.4, 1.2], [2.2, 0.4], [-1.2, -1.6], [2.8, -1.9], [0.6, 2.6], [-2.9, -0.6]];
   for (const [tx, tz] of tuftSpots) {

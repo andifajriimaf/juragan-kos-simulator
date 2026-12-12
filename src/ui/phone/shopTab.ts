@@ -325,12 +325,13 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
       const buyOnSiteOnly = upg.id === 'lahan_baru' && !bought;
       const needsZone2 = upg.id === 'kolam_mewah' && !st.upgrades.lahan_baru;
       const needsBlockBPre = upg.id === 'blok_b_lantai_2' && (!st.upgrades.lahan_baru || !st.upgrades.lantai_2);
+      const buyJuraganLandOnSite = upg.id === 'rumah_juragan_dasar' && !bought;
       const needsJuraganPre0 =
         upg.id === 'rumah_juragan_dasar' && ((st.tenantsServed ?? 0) < 2 || st.money < 2_500_000);
       const needsJuraganPre1 = upg.id === 'rumah_juragan_rapi' && !st.upgrades.rumah_juragan_dasar;
       const needsJuraganPre2 =
         upg.id === 'rumah_juragan_mewah' && (!st.upgrades.rumah_juragan_rapi || (st.tenantsServed ?? 0) < 8);
-      const lockedByPre = needsZone2 || needsBlockBPre || needsJuraganPre0 || needsJuraganPre1 || needsJuraganPre2 || buyOnSiteOnly;
+      const lockedByPre = needsZone2 || needsBlockBPre || needsJuraganPre0 || needsJuraganPre1 || needsJuraganPre2 || buyOnSiteOnly || buyJuraganLandOnSite;
       const canBuy = !bought && !lockedByPre && st.money >= upg.price;
       const cat = upgCategoryOf(upg.id);
       const btnText = bought
@@ -343,7 +344,9 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
             ? 'Buka Zona 2 Dulu'
             : needsBlockBPre
               ? 'Butuh Lt.2 & Blok B'
-              : needsJuraganPre0
+              : buyJuraganLandOnSite
+                ? 'Beli di Tanahnya (Seberang Jalan)'
+                : needsJuraganPre0
                 ? (st.tenantsServed ?? 0) < 2
                   ? 'Layani 2 Penyewa Dulu'
                   : 'Kumpulkan Saldo Rp2,5jt Dulu'

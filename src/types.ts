@@ -567,6 +567,7 @@ export interface InteractableInfo {
     | 'banner_kos'
     | 'adjacent_lot_sale'
     | 'future_lot_sale'
+    | 'juragan_land_sale'
     | 'dispenser_galon'
     | 'yard_chore';
   label: string;

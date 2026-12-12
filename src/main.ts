@@ -2871,6 +2871,10 @@ class JuraganKosGame {
         performFutureLotInteraction(this.lotAndBannerHost());
         break;
       }
+      case 'juragan_land_sale': {
+        this.buyJuraganLandOnSite();
+        break;
+      }
       case 'adjacent_lot_sale': {
         performAdjacentLotInteraction(this.lotAndBannerHost());
         break;
@@ -3686,6 +3690,36 @@ class JuraganKosGame {
 
   private openSideBusinessModal() {
     openSideBusinessModal(this.sideBusinessHost());
+  }
+
+  /** Buy the Juragan's land directly at its TANAH DIJUAL sign across the street.
+   *  Later renovation stages stay in the phone shop (Toko → Renovasi), Harvest-Moon style. */
+  private buyJuraganLandOnSite() {
+    if (this.state.upgrades.rumah_juragan_dasar) {
+      this.toast('Ini tanah & rumahmu sendiri, Juragan. Renovasi lanjutan ada di Toko → Renovasi.');
+      return;
+    }
+    const def = GLOBAL_UPGRADES.find((u) => u.id === 'rumah_juragan_dasar');
+    if (!def) return;
+    if ((this.state.tenantsServed ?? 0) < 2) {
+      sfx.playAlert();
+      this.toast('Belum bisa dibeli: layani minimal 2 penghuni dulu, buktikan kosnya jalan!', 'warn');
+      return;
+    }
+    if (this.state.money < 2_500_000) {
+      sfx.playAlert();
+      this.toast(`Belum bisa dibeli: tanah ini khusus juragan yang sudah mapan (saldo minimal Rp2.500.000, sekarang ${formatRupiah(this.state.money)}).`, 'warn');
+      return;
+    }
+    this.state.money -= def.price;
+    this.state.upgrades.rumah_juragan_dasar = true;
+    this.clampRating(def.ratingBonus);
+    this.logBankTx(`Beli Tanah Seberang & Bangun Rumah Sederhana`, -def.price, 'belanja');
+    sfx.playBell();
+    sfx.playPlace();
+    this.world.spawnPlayerFeedback('sparkle');
+    this.toast(`🏠 Tanah seberang resmi jadi milikmu! Rumah sederhana dibangun — sekarang tidur bisa di rumah sendiri. Renovasi berikutnya lewat Toko → Renovasi.`);
+    this.syncAndSave();
   }
 
   private beginSleepFade() {
