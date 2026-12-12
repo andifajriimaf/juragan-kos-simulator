@@ -3177,7 +3177,7 @@ class JuraganKosGame {
       },
       enterPhotoMode: () => this.enterPhotoMode(),
       startHudOnboardingTour: (force) => this.startHudOnboardingTour(force),
-      unlockAllForTesting: () => this.unlockAllForTesting(),
+      unlockAllForTesting: (variant) => this.unlockAllForTesting(variant),
       openHelpModal: () => this.openHelpModal(),
       openExportSaveModal: () => this.openExportSaveModal(),
       openImportSaveModal: () => this.openImportSaveModal(),
@@ -3185,7 +3185,7 @@ class JuraganKosGame {
     };
   }
 
-  private unlockAllForTesting() {
+  private unlockAllForTesting(variant: 'money-only' | 'unlock-all' = 'unlock-all') {
     runUnlockAllForTesting({
       state: this.state,
       ensureRisk: () => this.ensureRisk(),
@@ -3196,7 +3196,7 @@ class JuraganKosGame {
       spawnLaundryCustomer: (silent) => this.spawnLaundryCustomer(silent),
       syncAndSave: () => this.syncAndSave(),
       toast: (msg, tone) => this.toast(msg, tone),
-    });
+    }, variant);
   }
 
   private getAvailableRoomRents(): number[] {
