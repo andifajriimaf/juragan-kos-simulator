@@ -31,7 +31,7 @@ export function playCinematic(opts: CinematicOptions): void {
     <div class="cinematic-bar cinematic-bar-top"></div>
     <div class="cinematic-bar cinematic-bar-bottom"></div>
     <div class="cinematic-stage">
-      <div class="cinematic-eyebrow">KOS &amp; LAUNDRY TYCOON</div>
+      <div class="cinematic-eyebrow">KOSKITA SIMULATOR</div>
       <div class="cinematic-title" style="color:${opts.accent || '#fde68a'};">${esc(opts.title)}</div>
       ${opts.subtitle ? `<div class="cinematic-sub">${esc(opts.subtitle)}</div>` : ''}
       ${opts.body ? `<div class="cinematic-body">${esc(opts.body)}</div>` : ''}

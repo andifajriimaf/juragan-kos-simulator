@@ -76,7 +76,7 @@ export function formatErrorReport(
   meta: { appVersion: string; saveVersion: number; day: number; userAgent?: string }
 ): string {
   const header = [
-    `=== Kos & Laundry Tycoon — Laporan Log Error ===`,
+    `=== KosKita Simulator — Laporan Log Error ===`,
     `Versi App: ${meta.appVersion} | Save v${meta.saveVersion} | Hari ${meta.day}`,
     `Perangkat: ${(meta.userAgent || 'unknown').slice(0, 140)}`,
     `Jumlah Log: ${entries.length}`,
