@@ -1238,6 +1238,9 @@ export class KosWorld {
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
         this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
       addFluffyTree: (x, z, scale) => this.addFluffyTree(x, z, scale),
+      registerJuraganHomeStage: (stage, group) => {
+        this.juraganHomeStages[stage] = group;
+      },
     });
   }
 
@@ -2238,6 +2241,20 @@ export class KosWorld {
     this.syncLaundryVisuals(state);
     this.syncWarungTendaVisual(state);
     this.syncWarungVisuals(state);
+    this.syncJuraganHomeStage(state);
+  }
+
+  /** Juragan's home across the street upgrades visually with progress: simple at first,
+   *  tidied mid-game, fully built two-floor luxury late. Only one stage group is visible. */
+  private syncJuraganHomeStage(state: GameState): void {
+    const served = state.tenantsServed ?? 0;
+    const stage = state.day >= 18 || served >= 8 ? 2 : state.day >= 5 || served >= 2 ? 1 : 0;
+    if (stage === this.juraganHomeStageShown) return;
+    this.juraganHomeStageShown = stage;
+    for (let i = 0; i < this.juraganHomeStages.length; i++) {
+      const grp = this.juraganHomeStages[i];
+      if (grp) grp.visible = i === stage;
+    }
   }
 
   private syncPets(state: GameState) {
@@ -3775,6 +3792,8 @@ export class KosWorld {
   }
 
   private solidActorScratch: THREE.Object3D[] = [];
+  private juraganHomeStages: THREE.Group[] = [];
+  private juraganHomeStageShown = -1;
 
   /**
    * THE single source of truth for "characters/groups the player cannot walk through".
