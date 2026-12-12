@@ -241,19 +241,35 @@ function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaun
       });
       host.addBox(0.41, 0.3, 0.31, -0.15, 1.17, laundryCounterZ - 0.02, wrapMat, g, false, false);
 
-      // 3. Detergent & Softener 5L Jerrycans + Laundry Basket on left back corner (x = -1.78)
-      // 3. Papan Cek Noda (4 Botol Warna + Sikat) & Keranjang di sudut kiri belakang (x = -1.82)
+      // 3. Papan Cek Noda (4 Botol Warna + Kemeja + Sikat) di atas sisi kiri meja konter (terlihat jelas & mudah diklik!)
       const basicStainGrp = new THREE.Group();
-      host.addBox(0.76, 0.04, 0.38, -1.82, 0.62, -1.06, host.mat(0x64748b, 0.45), basicStainGrp, false, false);
+      const stainX = -1.72;
+      const stainZ = laundryCounterZ;
+      const stainY = 1.025;
+      // Papan alas pemeriksaan noda
+      host.addBox(0.86, 0.03, 0.48, stainX, stainY + 0.015, stainZ, host.mat(0xe0f2fe, 0.42), basicStainGrp, false, false);
+      host.addBox(0.82, 0.01, 0.44, stainX, stainY + 0.032, stainZ, host.mat(0x0284c7, 0.35), basicStainGrp, false, false);
+      // Kemeja putih terbentang + 2 bercak noda agar langsung dikenali
+      host.addBox(0.36, 0.02, 0.28, stainX - 0.14, stainY + 0.045, stainZ + 0.05, host.mat(0xffffff, 0.85), basicStainGrp, false, false);
+      host.addBox(0.11, 0.018, 0.1, stainX - 0.34, stainY + 0.044, stainZ + 0.01, host.mat(0xf8fafc, 0.85), basicStainGrp, false, false);
+      host.addBox(0.11, 0.018, 0.1, stainX + 0.06, stainY + 0.044, stainZ + 0.01, host.mat(0xf8fafc, 0.85), basicStainGrp, false, false);
+      host.addBox(0.08, 0.008, 0.07, stainX - 0.2, stainY + 0.058, stainZ + 0.06, host.mat(0x92400e, 0.9), basicStainGrp, false, false);
+      host.addBox(0.07, 0.008, 0.06, stainX - 0.07, stainY + 0.058, stainZ + 0.11, host.mat(0xdc2626, 0.85), basicStainGrp, false, false);
+      // Sikat kayu kecil di samping kemeja
+      host.addBox(0.12, 0.028, 0.06, stainX + 0.18, stainY + 0.048, stainZ + 0.1, host.mat(0xb45309, 0.65), basicStainGrp, false, false);
+      host.addBox(0.11, 0.016, 0.055, stainX + 0.18, stainY + 0.036, stainZ + 0.1, host.mat(0xfef3c7, 0.9), basicStainGrp, false, false);
+      // 4 botol pembersih warna cerah berjejer di tepi papan (Biru, Kuning, Hijau, Ungu)
       const basicStainCols = [0x38bdf8, 0xfacc15, 0x4ade80, 0xa855f7];
       basicStainCols.forEach((col, bi) => {
-        const bx = -2.08 + bi * 0.17;
-        host.addBox(0.11, 0.24, 0.1, bx, 0.76, -1.08, host.mat(0xf8fafc, 0.35), basicStainGrp, false, false);
-        host.addBox(0.06, 0.06, 0.06, bx, 0.91, -1.08, host.mat(col, 0.3), basicStainGrp, false, false);
+        const bx = stainX - 0.3 + bi * 0.2;
+        const bottle = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.042, 0.048, 0.22, 10),
+          host.mat(col, 0.32)
+        );
+        bottle.position.set(bx, stainY + 0.14, stainZ - 0.14);
+        basicStainGrp.add(bottle);
+        host.addBox(0.045, 0.055, 0.055, bx, stainY + 0.27, stainZ - 0.14, host.mat(0xf8fafc, 0.28), basicStainGrp, false, false);
       });
-      // Laundry hamper basket under detergent shelf
-      host.addBox(0.46, 0.38, 0.36, -1.82, 0.33, -0.96, host.mat(isLuxLaundry ? 0xd6d3d1 : 0x38bdf8, 0.65), basicStainGrp, false, false);
-      host.addBox(0.38, 0.12, 0.28, -1.82, 0.54, -0.96, host.mat(0xfef08a, 0.85), basicStainGrp, false, false);
       tagInteractable(basicStainGrp, {
         id: 'laundry_stain_board',
         kind: 'laundry_stain_board',
@@ -261,6 +277,10 @@ function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaun
       });
       host.interactables.push(basicStainGrp);
       g.add(basicStainGrp);
+
+      // Keranjang cucian dekoratif di sudut kiri belakang
+      host.addBox(0.46, 0.38, 0.36, -1.82, 0.33, -0.96, host.mat(isLuxLaundry ? 0xd6d3d1 : 0x38bdf8, 0.65), g, false, false);
+      host.addBox(0.38, 0.12, 0.28, -1.82, 0.54, -0.96, host.mat(0xfef08a, 0.85), g, false, false);
 
       // 4. Steam Ironing Table + Iron (Meja Setrika Uap) in right back corner (x = +1.86)
       const basicIronGrp = new THREE.Group();
