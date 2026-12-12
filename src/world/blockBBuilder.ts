@@ -166,6 +166,12 @@ export function buildBlockBExpansionGroup(
   host.addBox(12.22, 3.2, 0.18, bx, 1.68, -12.68, wallCream, host.blockBGroup);
   host.addBox(0.18, 3.2, 5.9, bx - 2.0, 1.68, -6.45, wallCream, host.blockBGroup);
   host.addBox(0.18, 3.2, 5.9, bx + 2.0, 1.68, -6.45, wallCream, host.blockBGroup);
+  // Colliders matching those walls exactly (previously missing — walls were pass-through)
+  host.colliders.push({ minX: bx - 6.11, maxX: bx - 5.89, minZ: -12.71, maxZ: -3.45, floor: 1, requireBlockB: true });
+  host.colliders.push({ minX: bx + 5.89, maxX: bx + 6.11, minZ: -12.71, maxZ: -3.45, floor: 1, requireBlockB: true });
+  host.colliders.push({ minX: bx - 6.11, maxX: bx + 6.11, minZ: -12.77, maxZ: -12.59, floor: 1, requireBlockB: true });
+  host.colliders.push({ minX: bx - 2.09, maxX: bx - 1.91, minZ: -9.4, maxZ: -3.5, floor: 1, requireBlockB: true });
+  host.colliders.push({ minX: bx + 1.91, maxX: bx + 2.09, minZ: -9.4, maxZ: -3.5, floor: 1, requireBlockB: true });
   // Modern architectural square pillars with vertical wood slats, charcoal base, gold collar, & warm wall sconces!
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
     host.addBox(0.36, 3.12, 0.36, bx + px, 1.62, -1.25, modSlateMat, host.blockBGroup);
@@ -237,12 +243,19 @@ export function buildBlockBExpansionGroup(
   host.addBox(2.9, 0.2, 2.0, 7.25, floor2Y + 0.08, -2.15, modSlateMat, host.blockBSecondFloorGroup);
   host.addBox(2.9, 0.07, 0.07, 7.25, floor2Y + 1.0, -1.22, modSlateMat, host.blockBSecondFloorGroup);
   host.addBox(2.85, 0.84, 0.04, 7.25, floor2Y + 0.54, -1.22, modGlassRail, host.blockBSecondFloorGroup, false, false);
+  host.colliders.push({ minX: 5.83, maxX: 8.68, minZ: -1.26, maxZ: -1.18, floor: 2, requireBlockB: true });
   // Side, rear, & divider walls for Blok B Lantai 2 (extended VIP depth!)
   host.addBox(0.22, 3.2, 9.25, bx - 6.0, floor2Y + 1.68, -8.08, wallCream, host.blockBSecondFloorGroup);
   host.addBox(0.22, 3.2, 9.25, bx + 6.0, floor2Y + 1.68, -8.08, wallCream, host.blockBSecondFloorGroup);
   host.addBox(12.22, 3.2, 0.18, bx, floor2Y + 1.68, -12.68, wallCream, host.blockBSecondFloorGroup);
   host.addBox(0.18, 3.2, 5.9, bx - 2.0, floor2Y + 1.68, -6.45, wallCream, host.blockBSecondFloorGroup);
   host.addBox(0.18, 3.2, 5.9, bx + 2.0, floor2Y + 1.68, -6.45, wallCream, host.blockBSecondFloorGroup);
+  // Floor-2 wall colliders matching the walls above (previously missing)
+  host.colliders.push({ minX: bx - 6.11, maxX: bx - 5.89, minZ: -12.71, maxZ: -3.45, floor: 2, requireBlockB: true });
+  host.colliders.push({ minX: bx + 5.89, maxX: bx + 6.11, minZ: -12.71, maxZ: -3.45, floor: 2, requireBlockB: true });
+  host.colliders.push({ minX: bx - 6.11, maxX: bx + 6.11, minZ: -12.77, maxZ: -12.59, floor: 2, requireBlockB: true });
+  host.colliders.push({ minX: bx - 2.09, maxX: bx - 1.91, minZ: -9.4, maxZ: -3.5, floor: 2, requireBlockB: true });
+  host.colliders.push({ minX: bx + 1.91, maxX: bx + 2.09, minZ: -9.4, maxZ: -3.5, floor: 2, requireBlockB: true });
   // Right-end modern frameless glass safety railing closing the balcony outside Kamar 403
   host.addBox(0.07, 0.07, 2.32, bx + 6.12, floor2Y + 1.0, -2.35, modSlateMat, host.blockBSecondFloorGroup);
   host.addBox(0.04, 0.84, 2.26, bx + 6.12, floor2Y + 0.54, -2.35, modGlassRail, host.blockBSecondFloorGroup, false, false);
@@ -264,6 +277,9 @@ export function buildBlockBExpansionGroup(
   }
   host.addBox(12.2, 0.07, 0.07, bx, floor2Y + 1.0, -1.22, modSlateMat, host.blockBSecondFloorGroup);
   host.addBox(12.1, 0.84, 0.04, bx, floor2Y + 0.54, -1.22, modGlassRail, host.blockBSecondFloorGroup, false, false);
+  // Balcony glass railings are solid too (front run + right-end return), previously pass-through
+  host.colliders.push({ minX: bx - 6.05, maxX: bx + 6.05, minZ: -1.26, maxZ: -1.18, floor: 2, requireBlockB: true });
+  host.colliders.push({ minX: bx + 6.08, maxX: bx + 6.16, minZ: -3.48, maxZ: -1.22, floor: 2, requireBlockB: true });
   // Matching luxury white-marble pillars + gold trim + warm LED sconces for Blok B Lantai 2 when 'fasad_mewah' is active!
   host.blockBFloor2LuxPillars.visible = false;
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
