@@ -84,6 +84,8 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       motion: getMotionPreference(localStorage),
       difficulty: getDifficulty(st).id,
       errorLogCount: loadErrorLog(localStorage).length,
+      // Log Error hanya untuk build dev — di test/main tombolnya tidak dirender sama sekali.
+      showErrorLog: __GIT_BRANCH__ === 'dev',
     })
   );
 
@@ -255,13 +257,7 @@ function bindSettingsAudio(host: SettingsModalHost): void {
 }
 
 function bindSettingsKos(host: SettingsModalHost): void {
-  document.getElementById('btn-save-kos-name')?.addEventListener('click', () => {
-    const inp = document.getElementById('inp-kos-name') as HTMLInputElement;
-    const val = (inp.value || '').trim().slice(0, 18) || 'Kos Berkah';
-    host.renameKos(val);
-    sfx.playCash();
-    host.toast(`Nama kos diubah menjadi "${val}"! Cek papan nama di gerbang & fasad!`);
-  });
+  // Nama kos dikunci setelah ditetapkan di awal permainan — tidak ada handler ubah nama di sini.
   document.getElementById('btn-edit-char')?.addEventListener('click', () => {
     sfx.playClick();
     host.closeModal();

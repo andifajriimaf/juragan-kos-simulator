@@ -132,6 +132,7 @@ export function renderHelpModalHtml(active: HelpTab): string {
 
   const footerHtml = `
       <div class="guide-footer">
+        <button id="btn-help-back-settings" class="btn-secondary">← Kembali ke Pengaturan</button>
         <button id="btn-help-replay-tour" class="btn-secondary">↺ Ulangi Tur Panduan HUD (4 Langkah)</button>
       </div>
     `;

@@ -3074,7 +3074,7 @@ class JuraganKosGame {
     }
   }
 
-  private openSettingsModal(tab?: SettingsTab) {
+  openSettingsModal(tab?: SettingsTab) {
     openSettingsModal(this.settingsModalHost(), tab);
   }
 
