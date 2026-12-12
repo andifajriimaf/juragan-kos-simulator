@@ -54,6 +54,8 @@ export interface SettingsModalHost {
   enterPhotoMode(): void;
   startHudOnboardingTour(force?: boolean): void;
   unlockAllForTesting(variant?: 'money-only' | 'unlock-all'): void;
+  /** Tutup menu pause yang berada di belakang modal ini (dipakai setelah Mode Tes diterapkan). */
+  closePauseMenu(): void;
   openHelpModal(): void;
   openExportSaveModal(): void;
   openImportSaveModal(): void;
@@ -400,13 +402,27 @@ function bindSettingsMiscActions(host: SettingsModalHost): void {
   });
   document.getElementById('btn-unlock-all')?.addEventListener('click', () => {
     sfx.playCash();
-    host.unlockAllForTesting('unlock-all');
+    try {
+      host.unlockAllForTesting('unlock-all');
+    } catch {
+      sfx.playAlert();
+      host.toast('Mode Tes gagal diterapkan — coba lagi atau muat ulang halaman.', 'danger');
+      return;
+    }
     host.closeModal();
+    host.closePauseMenu();
   });
   document.getElementById('btn-test-money')?.addEventListener('click', () => {
     sfx.playCash();
-    host.unlockAllForTesting('money-only');
+    try {
+      host.unlockAllForTesting('money-only');
+    } catch {
+      sfx.playAlert();
+      host.toast('Mode Tes gagal diterapkan — coba lagi atau muat ulang halaman.', 'danger');
+      return;
+    }
     host.closeModal();
+    host.closePauseMenu();
   });
   document.getElementById('btn-open-help')?.addEventListener('click', () => {
     sfx.playClick();
