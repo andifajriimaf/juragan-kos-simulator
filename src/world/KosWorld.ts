@@ -4058,7 +4058,7 @@ export class KosWorld {
           segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, 17.4, 21.3, -0.15, 0.25);
         this.laundryLeftWallGroup.visible = !blocksLeft;
       }
-
+    }
 
     // Smart 360° Line-of-Sight Wall Cutaway for ALL kos rooms (both Floor 1 & Floor 2, Blok A & Blok B!):
     // Automatically hides any room wall standing between the camera and Juragan from ANY rotation angle!
