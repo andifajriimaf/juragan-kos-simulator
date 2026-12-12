@@ -1,56 +1,106 @@
 import * as THREE from 'three';
 import { makeCanvasTexture } from './kosUtils.ts';
 
-/** Carved wooden-plank gate sign with the kos name (hangs from the iron gate frame). */
-export function makeGateSignTexture(name: string): THREE.CanvasTexture {
-  return makeCanvasTexture(512, 160, (ctx, w, h) => {
-    // Wooden plank base: warm brown gradient + horizontal plank seams + grain streaks
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#96683f');
-    grad.addColorStop(0.5, '#855a34');
-    grad.addColorStop(1, '#744a2a');
-    ctx.fillStyle = grad;
+/** Shared wood-plank background painter for gate signs (brown gradient, seams, grain, nails). */
+function paintSignWood(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, '#96683f');
+  grad.addColorStop(0.5, '#855a34');
+  grad.addColorStop(1, '#744a2a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(60, 38, 18, 0.5)';
+  ctx.lineWidth = 3;
+  const seams = Math.max(2, Math.round(h / 42));
+  for (let i = 1; i < seams; i++) {
+    const seamY = (h / seams) * i;
     ctx.beginPath();
-    ctx.roundRect(0, 0, w, h, 14);
+    ctx.moveTo(4, seamY);
+    ctx.lineTo(w - 4, seamY);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255, 226, 170, 0.15)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 30; i++) {
+    const gy = 6 + ((i * 37) % Math.max(8, h - 12));
+    const gx = (i * 91) % w;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(Math.min(w - 8, gx + 40 + (i % 5) * 14), gy);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#d9c9a8';
+  for (const [nx, ny] of [[16, 16], [w - 16, 16], [16, h - 16], [w - 16, h - 16]] as const) {
+    ctx.beginPath();
+    ctx.arc(nx, ny, 4, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(60, 38, 18, 0.55)';
-    ctx.lineWidth = 3;
-    for (const seamY of [40, 80, 120]) {
-      ctx.beginPath();
-      ctx.moveTo(6, seamY);
-      ctx.lineTo(w - 6, seamY);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = 'rgba(255, 226, 170, 0.16)';
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 26; i++) {
-      const gy = 8 + ((i * 37) % (h - 16));
-      const gx = (i * 91) % w;
-      ctx.beginPath();
-      ctx.moveTo(gx, gy);
-      ctx.lineTo(Math.min(w - 8, gx + 40 + (i % 5) * 14), gy);
-      ctx.stroke();
-    }
-    // Corner nails
-    ctx.fillStyle = '#d9c9a8';
-    for (const [nx, ny] of [[18, 18], [w - 18, 18], [18, h - 18], [w - 18, h - 18]] as const) {
-      ctx.beginPath();
-      ctx.arc(nx, ny, 4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Painted carved lettering with a dark drop shadow for depth
+  }
+}
+
+/** Draw text letter-by-letter along a circular arc (center below the canvas). */
+function drawArcText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  cy: number,
+  radius: number,
+  letterSpacing: number
+): void {
+  const totalAngle = ((text.length - 1) * letterSpacing) / radius;
+  let angle = -Math.PI / 2 - totalAngle / 2;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const ch of text) {
+    const x = cx + Math.cos(angle) * radius;
+    const y = cy + Math.sin(angle) * radius;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle + Math.PI / 2);
+    ctx.fillText(ch, 0, 0);
+    ctx.restore();
+    angle += letterSpacing / radius;
+  }
+}
+
+/** Arched carved-wood gate sign texture with the kos name curved along the arch. */
+export function makeGateSignTexture(name: string): THREE.CanvasTexture {
+  return makeCanvasTexture(1024, 320, (ctx, w, h) => {
+    paintSignWood(ctx, w, h);
+    // Inner cream pinstripe following the arch (matches the extruded board silhouette)
+    ctx.strokeStyle = 'rgba(255, 247, 224, 0.75)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(26, h - 14);
+    ctx.lineTo(26, h * 0.42);
+    ctx.quadraticCurveTo(26, 26, w / 2, 22);
+    ctx.quadraticCurveTo(w - 26, 26, w - 26, h * 0.42);
+    ctx.lineTo(w - 26, h - 14);
+    ctx.stroke();
     const upper = name.toUpperCase().slice(0, 18);
-    ctx.textAlign = 'center';
-    ctx.font = `bold ${upper.length > 12 ? 42 : 54}px sans-serif`;
+    const fontPx = upper.length > 12 ? 92 : 118;
+    ctx.font = `bold ${fontPx}px sans-serif`;
     ctx.fillStyle = 'rgba(46, 28, 12, 0.85)';
-    ctx.fillText(upper, w / 2, 78);
+    drawArcText(ctx, upper, w / 2, h * 1.02, h * 0.98, fontPx * 0.82);
     ctx.fillStyle = '#fff7e0';
-    ctx.fillText(upper, w / 2, 74);
-    ctx.font = 'bold 20px sans-serif';
+    drawArcText(ctx, upper, w / 2, h * 1.02 - 5, h * 0.98, fontPx * 0.82);
+  });
+}
+
+/** Small curved ribbon sub-sign texture under the main gate sign. */
+export function makeGateSubSignTexture(text: string): THREE.CanvasTexture {
+  return makeCanvasTexture(768, 128, (ctx, w, h) => {
+    paintSignWood(ctx, w, h);
+    ctx.strokeStyle = 'rgba(255, 247, 224, 0.7)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(14, h - 10);
+    ctx.quadraticCurveTo(w / 2, -h * 0.55, w - 14, h - 10);
+    ctx.stroke();
+    ctx.font = 'bold 44px sans-serif';
     ctx.fillStyle = 'rgba(46, 28, 12, 0.85)';
-    ctx.fillText('TERIMA KOS PUTRA / PUTRI - FREE WIFI', w / 2, 127, w - 40);
+    drawArcText(ctx, text.toUpperCase(), w / 2, h * 1.75, h * 1.62, 34);
     ctx.fillStyle = '#ffd98a';
-    ctx.fillText('TERIMA KOS PUTRA / PUTRI - FREE WIFI', w / 2, 124, w - 40);
+    drawArcText(ctx, text.toUpperCase(), w / 2, h * 1.75 - 3, h * 1.62, 34);
   });
 }
 

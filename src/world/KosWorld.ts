@@ -3145,10 +3145,12 @@ export class KosWorld {
       const tex = this.makeGateSignTexture(name);
       const mats = this.gateSignMesh.material as THREE.Material[];
       if (Array.isArray(mats)) {
-        (mats[4] as THREE.MeshBasicMaterial).map = tex;
-        (mats[5] as THREE.MeshBasicMaterial).map = tex;
-        mats[4].needsUpdate = true;
-        mats[5].needsUpdate = true;
+        // Extruded arched board: caps share material group 0. Box board: faces at 4/5.
+        const capIdx = mats.length === 2 ? [0] : [4, 5];
+        for (const mi of capIdx) {
+          (mats[mi] as THREE.MeshBasicMaterial).map = tex;
+          mats[mi].needsUpdate = true;
+        }
       }
     }
     if (this.resSignMesh) {

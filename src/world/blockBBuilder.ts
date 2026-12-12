@@ -3,6 +3,8 @@ import type { AABB } from './KosWorld';
 import { makeCanvasTexture, tagInteractable } from './kosUtils';
 import { LAUNDRY_LOT } from './laundryBounds';
 import { makeWarmFloorTexture, makeWoodTexture } from './stylized';
+import { buildArchedGateSign } from './gateSignBuilder';
+import { makeGateSignTexture, makeGateSubSignTexture } from './signTextures';
 
 export interface BlockBExpansionHost {
   readonly scene: THREE.Scene;
@@ -373,6 +375,15 @@ export function buildBlockBExpansionGroup(
     host.addBox(0.44, 1.85, 0.44, gx, 0.92, 4.6, fenceMatB, host.blockBGroup);
     host.addBox(0.5, 0.12, 0.5, gx, 1.88, 4.6, fenceCapMatB, host.blockBGroup);
   }
+  // Arched wooden gate sign for Blok B (same style as Blok A: curved board, ribbon
+  // sub-sign, iron scrolls + hanging lanterns), spanning the gate pillars.
+  const blokBGateSign = buildArchedGateSign(host, {
+    width: 3.3,
+    mainTex: makeGateSignTexture('Kos Berkah Blok B'),
+    subTex: makeGateSubSignTexture('VIP Residence • Free Wifi'),
+  });
+  blokBGateSign.group.position.set(bx, 1.3, 4.6);
+  host.blockBGroup.add(blokBGateSign.group);
   // Right perimeter fence enclosing Blok B (x: 21.5, z: -7.5 -> 4.6)
   host.addBox(0.34, 1.25, 12.15, 21.5, 0.62, -1.475, fenceMatB, host.blockBGroup);
   host.addBox(0.4, 0.1, 12.21, 21.5, 1.28, -1.475, fenceCapMatB, host.blockBGroup);
