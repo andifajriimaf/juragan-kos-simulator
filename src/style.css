@@ -5650,44 +5650,100 @@ body.text-scale-besar #phone-screen-body .phone-empty { line-height: 1.38; }
 .setting-slot-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 .setting-slot-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 7px 9px;
-  border-radius: 9px;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 12px;
   background: #faf6ef;
   border: 1px solid #eadcc6;
+}
+.setting-slot-row.setting-slot-filled {
+  background: linear-gradient(135deg, #fffaf0, #fdf3e0);
+  border-color: #e3c893;
+  box-shadow: 0 1px 3px rgba(122, 82, 20, 0.08);
+}
+.setting-slot-row.setting-slot-empty {
+  border-style: dashed;
+  border-color: #ddd3bf;
+  background: rgba(250, 246, 239, 0.55);
+}
+.setting-slot-badge {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 900;
+  color: #fff;
+  background: linear-gradient(145deg, #ea580c, #c2410c);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 1px 3px rgba(122, 52, 5, 0.35);
+}
+.setting-slot-empty .setting-slot-badge {
+  background: #d6cbb2;
+  box-shadow: none;
 }
 .setting-slot-info {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  gap: 1px;
+  flex: 1 1 auto;
+  gap: 3px;
 }
 .setting-slot-title {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   color: #292524;
-}
-.setting-slot-meta {
-  font-size: 11px;
-  color: #78716c;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.setting-slot-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.setting-slot-chip {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #57534e;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid #eadcc6;
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+.setting-slot-chip-empty {
+  color: #a8a29e;
+  border-style: dashed;
+  background: transparent;
 }
 .setting-slot-actions {
   display: flex;
   gap: 5px;
   flex-shrink: 0;
+  align-self: center;
 }
 .setting-slot-actions button {
-  padding: 5px 10px;
+  padding: 6px 11px;
   font-size: 11.5px;
+  border-radius: 9px;
+}
+@media (max-width: 420px) {
+  .setting-slot-row {
+    flex-wrap: wrap;
+  }
+  .setting-slot-actions {
+    margin-left: 39px;
+  }
 }
 @media (max-width: 480px) {
   .setting-grid-2,

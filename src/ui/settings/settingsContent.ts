@@ -189,14 +189,21 @@ function renderSettingsSaveTab(input: SettingsContentInput): string {
             ${[1, 2, 3]
               .map((i) => {
                 const slot = input.saveSlots?.[i - 1] ?? null;
-                const label = slot
-                  ? `${slot.kosName} · Hari ${slot.day} · ★${slot.rating.toFixed(2)}`
-                  : 'Kosong';
-                const title = slot?.note ? `Slot ${i} — ${slot.note}` : `Slot ${i}`;
-                return `<div class="setting-slot-row">
+                const title = slot?.note ? slot.note : `Slot ${i}`;
+                const savedLabel = slot && slot.savedAt > 0
+                  ? new Date(slot.savedAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+                  : '';
+                const metaHtml = slot
+                  ? `<span class="setting-slot-chip">🏠 ${escapeHtml(slot.kosName)}</span>` +
+                    `<span class="setting-slot-chip">📅 Hari ${slot.day}</span>` +
+                    `<span class="setting-slot-chip">★ ${slot.rating.toFixed(2)}</span>` +
+                    (savedLabel ? `<span class="setting-slot-chip">🕐 ${escapeHtml(savedLabel)}</span>` : '')
+                  : '<span class="setting-slot-chip setting-slot-chip-empty">Belum ada save</span>';
+                return `<div class="setting-slot-row ${slot ? 'setting-slot-filled' : 'setting-slot-empty'}">
+                  <div class="setting-slot-badge" aria-hidden="true">${i}</div>
                   <div class="setting-slot-info">
                     <span class="setting-slot-title">${escapeHtml(title)}</span>
-                    <span class="setting-slot-meta">${escapeHtml(label)}</span>
+                    <span class="setting-slot-meta">${metaHtml}</span>
                   </div>
                   <div class="setting-slot-actions">
                     ${slot ? `<button id="btn-slot-load-${i}" class="btn-secondary">Muat</button>` : ''}
