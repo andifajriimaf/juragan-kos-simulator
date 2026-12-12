@@ -4,7 +4,7 @@ import { makeCanvasTexture, tagInteractable } from './kosUtils';
 import { LAUNDRY_LOT } from './laundryBounds';
 import { makeWarmFloorTexture, makeWoodTexture } from './stylized';
 import { buildArchedGateSign } from './gateSignBuilder';
-import { makeGateSignTexture, makeGateSubSignTexture } from './signTextures';
+import { makeFlatGateSignTexture, makeGateSignTexture, makeGateSubSignTexture } from './signTextures';
 
 export interface BlockBExpansionHost {
   readonly scene: THREE.Scene;
@@ -18,6 +18,7 @@ export interface BlockBExpansionHost {
   readonly blockBRoof: THREE.Group;
   readonly sideBusinessGroup: THREE.Group;
   exteriorFenceMat: THREE.MeshStandardMaterial | null;
+  registerGateSignVariant?(flat: THREE.Object3D, arch: THREE.Group, archBoard: THREE.Mesh): void;
   readonly starterVerandaMat: THREE.MeshStandardMaterial | null;
   yardBMat: THREE.MeshStandardMaterial | null;
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
@@ -383,7 +384,25 @@ export function buildBlockBExpansionGroup(
     subTex: makeGateSubSignTexture('VIP Residence • Free Wifi'),
   });
   blokBGateSign.group.position.set(bx, 1.3, 4.6);
+  blokBGateSign.group.visible = false; // plain flat plank until plang_kos_mewah is bought
   host.blockBGroup.add(blokBGateSign.group);
+  const blokBFlatTex = makeFlatGateSignTexture('Kos Berkah Blok B');
+  const blokBPlankWood = host.mat(0xffffff, 0.72, makeWoodTexture('#8a5a33', '#6e4525'));
+  const blokBFlatSign = new THREE.Mesh(
+    new THREE.BoxGeometry(3.0, 0.7, 0.06),
+    [
+      blokBPlankWood,
+      blokBPlankWood,
+      blokBPlankWood,
+      blokBPlankWood,
+      new THREE.MeshBasicMaterial({ map: blokBFlatTex }),
+      new THREE.MeshBasicMaterial({ map: blokBFlatTex }),
+    ]
+  );
+  blokBFlatSign.position.set(bx, 1.62, 4.6);
+  blokBFlatSign.castShadow = true;
+  host.blockBGroup.add(blokBFlatSign);
+  host.registerGateSignVariant?.(blokBFlatSign, blokBGateSign.group, blokBGateSign.board);
   // Right perimeter fence enclosing Blok B (x: 21.5, z: -7.5 -> 4.6)
   host.addBox(0.34, 1.25, 12.15, 21.5, 0.62, -1.475, fenceMatB, host.blockBGroup);
   host.addBox(0.4, 0.1, 12.21, 21.5, 1.28, -1.475, fenceCapMatB, host.blockBGroup);

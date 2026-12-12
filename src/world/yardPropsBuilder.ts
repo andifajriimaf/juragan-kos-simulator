@@ -41,6 +41,8 @@ export interface YardPropsBuilderHost {
     receiveShadow?: boolean
   ): THREE.Mesh;
   makeGateSignTexture(name: string): THREE.CanvasTexture;
+  makeFlatGateSignTexture(name: string): THREE.CanvasTexture;
+  registerGateSignVariant?(flat: THREE.Object3D, arch: THREE.Group, archBoard: THREE.Mesh): void;
 }
 
 export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
@@ -77,8 +79,28 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
     subTex: makeGateSubSignTexture('Terima Kos Putra / Putri • Free Wifi'),
   });
   gateSign.group.position.set(0, 1.62, 4.6);
-  host.gateSignMesh = gateSign.board;
+  gateSign.group.visible = false; // shabby flat plank shows until plang_kos_mewah is bought
   host.scene.add(gateSign.group);
+
+  // Starting sign: plain flat wooden plank hung between the pillars (pre-renovation look).
+  const flatTex = host.makeFlatGateSignTexture(host.currentKosName);
+  const plankWoodMat = host.mat(0xffffff, 0.72, makeWoodTexture('#8a5a33', '#6e4525'));
+  const flatSign = new THREE.Mesh(
+    new THREE.BoxGeometry(3.2, 0.85, 0.07),
+    [
+      plankWoodMat,
+      plankWoodMat,
+      plankWoodMat,
+      plankWoodMat,
+      new THREE.MeshBasicMaterial({ map: flatTex }),
+      new THREE.MeshBasicMaterial({ map: flatTex }),
+    ]
+  );
+  flatSign.position.set(0, 2.1, 4.6);
+  flatSign.castShadow = true;
+  host.scene.add(flatSign);
+  host.gateSignMesh = flatSign;
+  host.registerGateSignVariant?.(flatSign, gateSign.group, gateSign.board);
 
   const bench = new THREE.Group();
   bench.position.set(-4.3, 0, 3.25);

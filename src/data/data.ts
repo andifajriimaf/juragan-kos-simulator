@@ -324,6 +324,13 @@ export const GLOBAL_UPGRADES: GlobalUpgradeItem[] = [
     ratingBonus: 0.35,
     description: 'Renovasi dalam rumah Juragan tetap satu lantai: fasad batu premium, lampu dinding, ayunan teras, bedengan bunga, dan pagar tanaman pemisah lahan. Butuh Renovasi Rapi & 8 penghuni terlayani.',
   },
+  {
+    id: 'plang_kos_mewah',
+    name: 'Renovasi Plang Kosan: Lengkung Kayu & Lentera Besi',
+    price: 750_000,
+    ratingBonus: 0.25,
+    description: 'Ganti plang kosan sederhana jadi papan kayu melengkung bertuliskan nama kos, lengkap kurungan besi tempa dan lentera gantung di kedua gerbang (Blok A & B).',
+  },
 ];
 
 export interface SideBusinessCatalogItem {

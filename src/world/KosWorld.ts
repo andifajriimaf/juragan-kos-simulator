@@ -26,6 +26,7 @@ import {
   steerAroundActors as steerAroundActorsImpl,
 } from './actorCollision';
 import {
+  makeFlatGateSignTexture as makeFlatGateSignTextureImpl,
   makeGateSignTexture as makeGateSignTextureImpl,
   makeOmelanSprite as makeOmelanSpriteImpl,
   makeResidenceSignTexture as makeResidenceSignTextureImpl,
@@ -1980,6 +1981,9 @@ export class KosWorld {
         buildRoomFrontAndInterior: (cx, idx, roomNum, wc, wm, dwm, parent, baseY, addColliders, floor, block) =>
           this.buildRoomFrontAndInterior(cx, idx, roomNum, wc, wm, dwm, parent, baseY, addColliders, floor, block),
         buildLuxuryElevator: (f2y) => this.buildLuxuryElevator(f2y),
+        registerGateSignVariant: (flat, arch, archBoard) => {
+          this.gateSignVariants.push({ flat, arch, archBoard });
+        },
       },
       wallCream,
       woodMat,
@@ -2036,6 +2040,10 @@ export class KosWorld {
       mat: (c, r, m) => this.mat(c, r, m),
       addBox: (w, h, d, x, y, z, mat, parent, cs, rs) => this.addBox(w, h, d, x, y, z, mat, parent, cs, rs),
       makeGateSignTexture: (name) => this.makeGateSignTexture(name),
+      makeFlatGateSignTexture: (name) => this.makeFlatGateSignTexture(name),
+      registerGateSignVariant: (flat, arch, archBoard) => {
+        this.gateSignVariants.push({ flat, arch, archBoard });
+      },
     });
   }
 
@@ -2257,6 +2265,17 @@ export class KosWorld {
     this.syncWarungTendaVisual(state);
     this.syncWarungVisuals(state);
     this.syncJuraganHomeStage(state);
+    this.syncGateSignStyle(state);
+  }
+
+  /** Gate signs start as plain flat planks; the plang_kos_mewah renovation swaps every
+   *  gate (Blok A & B) to the arched board with iron scrolls and lanterns. */
+  private syncGateSignStyle(state: GameState): void {
+    const fancy = Boolean(state.upgrades.plang_kos_mewah);
+    for (const variant of this.gateSignVariants) {
+      variant.flat.visible = !fancy;
+      variant.arch.visible = fancy;
+    }
   }
 
   /** Juragan's home across the street follows purchased upgrades: empty lot until the
@@ -3135,6 +3154,10 @@ export class KosWorld {
     return makeGateSignTextureImpl(name);
   }
 
+  private makeFlatGateSignTexture(name: string): THREE.CanvasTexture {
+    return makeFlatGateSignTextureImpl(name);
+  }
+
   private makeResidenceSignTexture(name: string): THREE.CanvasTexture {
     return makeResidenceSignTextureImpl(name);
   }
@@ -3157,6 +3180,15 @@ export class KosWorld {
       const mat = this.resSignMesh.material as THREE.MeshBasicMaterial;
       mat.map = this.makeResidenceSignTexture(name);
       mat.needsUpdate = true;
+    }
+    // Arched gate boards carry the same name on their cap material (group 0).
+    const archTex = this.makeGateSignTexture(name);
+    for (const variant of this.gateSignVariants) {
+      const mats = variant.archBoard.material as THREE.Material[];
+      if (Array.isArray(mats) && mats[0]) {
+        (mats[0] as THREE.MeshBasicMaterial).map = archTex;
+        mats[0].needsUpdate = true;
+      }
     }
   }
 
@@ -3840,6 +3872,7 @@ export class KosWorld {
 
   private solidActorScratch: THREE.Object3D[] = [];
   private juraganHomeStages: THREE.Group[] = [];
+  private gateSignVariants: { flat: THREE.Object3D; arch: THREE.Group; archBoard: THREE.Mesh }[] = [];
   private juraganRoofs: THREE.Mesh[] = [];
   private juraganHomeStageShown = -1;
   private juraganLotCollider: AABB | null = null;

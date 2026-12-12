@@ -104,6 +104,28 @@ export function makeGateSubSignTexture(text: string): THREE.CanvasTexture {
   });
 }
 
+/** Plain flat wooden plank texture (the shabby starting gate sign, pre-renovation). */
+export function makeFlatGateSignTexture(name: string): THREE.CanvasTexture {
+  return makeCanvasTexture(512, 160, (ctx, w, h) => {
+    paintSignWood(ctx, w, h);
+    ctx.strokeStyle = 'rgba(255, 247, 224, 0.55)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(10, 10, w - 20, h - 20);
+    const upper = name.toUpperCase().slice(0, 18);
+    ctx.textAlign = 'center';
+    ctx.font = `bold ${upper.length > 12 ? 44 : 56}px sans-serif`;
+    ctx.fillStyle = 'rgba(46, 28, 12, 0.85)';
+    ctx.fillText(upper, w / 2, 80);
+    ctx.fillStyle = '#fff7e0';
+    ctx.fillText(upper, w / 2, 76);
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillStyle = 'rgba(46, 28, 12, 0.85)';
+    ctx.fillText('TERIMA KOS PUTRA / PUTRI - FREE WIFI', w / 2, 128, w - 40);
+    ctx.fillStyle = '#ffd98a';
+    ctx.fillText('TERIMA KOS PUTRA / PUTRI - FREE WIFI', w / 2, 125, w - 40);
+  });
+}
+
 /** Dark residence plaque shown on the building. */
 export function makeResidenceSignTexture(name: string): THREE.CanvasTexture {
   return makeCanvasTexture(512, 110, (ctx, w, h) => {
