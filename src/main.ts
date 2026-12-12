@@ -3239,15 +3239,13 @@ class JuraganKosGame {
 
   private lastLaundryServeBarHtml = '';
 
-  /** Auto-switch camera inside the dedicated Laundry Simulator between overview, counter, machines & ironing! */
-  private focusLaundryCamera(target: 'overview' | 'machines' | 'counter' | 'ironing') {
+  /** Auto-switch camera inside the dedicated Laundry Simulator between counter (pelanggan) & free camera! */
+  private focusLaundryCamera(target: LaundryCamView) {
     if (this.state.sideBusiness !== 'laundry') return;
     const p = this.controls.playerPos;
     const insideLaundry = isPointInsideLaundryInterior(p.x, p.z);
     if (!insideLaundry) return;
-    if (this.controls.laundryCamView !== 'free' && this.controls.laundryCamView !== 'overview') {
-      this.controls.laundryCamView = target;
-    }
+    this.controls.laundryCamView = target;
     if (target === 'machines') this.controls.charFacingYaw = Math.PI;
     else if (target === 'counter') this.controls.charFacingYaw = 0;
     else if (target === 'ironing') this.controls.charFacingYaw = Math.PI / 2;

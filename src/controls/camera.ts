@@ -43,9 +43,9 @@ export function computeDesiredCamera(view: CameraView, insideLaundry: boolean, o
       return out;
     }
     if (view.laundryCamView === 'counter') {
-      // Serving view from behind the counter facing the cashier desk & customer queue
-      pos.set(cx - 0.1, 2.35, cz - 1.55);
-      look.set(cx - 0.1, 1.05, cz + 2.35);
+      // Clear serving angle from behind the cashier counter looking directly at the waiting customers
+      pos.set(cx + 0.15, 2.15, cz - 0.85);
+      look.set(cx + 0.15, 1.15, cz + 1.85);
       return out;
     }
     if (view.laundryCamView === 'machines') {
@@ -60,25 +60,7 @@ export function computeDesiredCamera(view: CameraView, insideLaundry: boolean, o
       look.set(cx + 4.4, 1.25, cz - 0.95);
       return out;
     }
-    // Mode otomatis di dalam Laundry: kamera halus mengikuti Juragan sambil tetap memperlihatkan isi toko!
-    const focusX = view.playerPos.x * 0.55 + cx * 0.45;
-    const focusZ = view.playerPos.z * 0.55 + cz * 0.45;
-    const dist = 5.4 * Math.max(0.55, Math.min(1.65, view.isoZoom));
-    const pitch = Math.max(0.45, Math.min(0.95, view.isoPitch));
-    const horiz = Math.cos(pitch) * dist;
-    const height = Math.sin(pitch) * dist;
-    const yawAngle = view.cameraMode === 'isometric' ? view.isoYaw : view.yaw;
-    pos.set(
-      focusX + Math.sin(yawAngle) * horiz,
-      Math.max(1.8, view.playerPos.y + height),
-      focusZ + Math.cos(yawAngle) * horiz
-    );
-    look.set(
-      focusX,
-      view.playerPos.y + 0.95,
-      focusZ - 0.35
-    );
-    return out;
+    // Mode kamera bebas ('free'): langsung ikuti posisi & putaran kamera pemain seperti biasa (tanpa kunci ke pusat toko)
   }
   if (view.cameraMode === 'isometric') {
     const inRoom = view.playerPos.z < -3.35;

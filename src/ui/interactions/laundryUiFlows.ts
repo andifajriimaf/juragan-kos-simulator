@@ -16,7 +16,7 @@ export interface LaundryUiFlowsHost {
   ensureLaundry(): NonNullable<GameState['laundry']>;
   ensureRisk(): NonNullable<GameState['risk']>;
   isLaundryOpen(): boolean;
-  focusLaundryCamera(view: 'overview' | 'counter' | 'machines' | 'ironing'): void;
+  focusLaundryCamera(view: LaundryCamView): void;
   openLaundryPanelModal(): void;
   openLaundryCashierModal(slotIdx: number, returnToLaundryPanel?: boolean): void;
   openModal(title: string, bodyHtml: string): void;
@@ -83,8 +83,9 @@ export function handleLaundryCustomerInteraction(
     };
     cust.status = 'waiting_pickup';
     sfx.playClick();
+    host.focusLaundryCamera('free');
     host.toast(
-      `Menerima ${cust.clothesCount} pakaian kotor dari ${cust.name} — bersihkan nodanya dulu di Papan Cek Noda!`
+      `Menerima ${cust.clothesCount} pakaian kotor dari ${cust.name} — kamera bebas! Cek noda dulu di Papan Cek Noda.`
     );
     host.syncAndSave();
     if (fromModal) host.openLaundryPanelModal();
@@ -203,7 +204,6 @@ export function openLaundryMachinePrepDialog(
       sfx.playLaundryWash();
       host.toast(`Mesin Cuci Bawah #${machineIdx + 1} mulai mencuci pakaian ${m.customerName}!`);
       host.syncAndSave();
-      host.focusLaundryCamera('counter');
       if (returnToLaundryPanel) host.openLaundryPanelModal();
       else host.closeModal();
     });
