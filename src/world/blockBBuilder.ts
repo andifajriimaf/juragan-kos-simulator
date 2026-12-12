@@ -172,6 +172,14 @@ export function buildBlockBExpansionGroup(
   host.colliders.push({ minX: bx - 6.11, maxX: bx + 6.11, minZ: -12.77, maxZ: -12.59, floor: 1, requireBlockB: true });
   host.colliders.push({ minX: bx - 2.09, maxX: bx - 1.91, minZ: -9.4, maxZ: -3.5, floor: 1, requireBlockB: true });
   host.colliders.push({ minX: bx + 1.91, maxX: bx + 2.09, minZ: -9.4, maxZ: -3.5, floor: 1, requireBlockB: true });
+  // Veranda side closures (ground floor): glass railing panels between the side-wall
+  // front end (z=-3.45) and the front pillars (z=-1.25) — previously open gaps that
+  // let the player slip into the veranda sideways from the laundry side.
+  for (const side of [-1, 1]) {
+    host.addBox(0.07, 0.07, 2.32, bx + side * 6.12, 1.0, -2.35, modSlateMat, host.blockBGroup);
+    host.addBox(0.04, 0.84, 2.26, bx + side * 6.12, 0.54, -2.35, modGlassRail, host.blockBGroup, false, false);
+    host.colliders.push({ minX: bx + side * 6.12 - 0.04, maxX: bx + side * 6.12 + 0.04, minZ: -3.48, maxZ: -1.22, floor: 1, requireBlockB: true });
+  }
   // Modern architectural square pillars with vertical wood slats, charcoal base, gold collar, & warm wall sconces!
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
     host.addBox(0.36, 3.12, 0.36, bx + px, 1.62, -1.25, modSlateMat, host.blockBGroup);
@@ -259,6 +267,10 @@ export function buildBlockBExpansionGroup(
   // Right-end modern frameless glass safety railing closing the balcony outside Kamar 403
   host.addBox(0.07, 0.07, 2.32, bx + 6.12, floor2Y + 1.0, -2.35, modSlateMat, host.blockBSecondFloorGroup);
   host.addBox(0.04, 0.84, 2.26, bx + 6.12, floor2Y + 0.54, -2.35, modGlassRail, host.blockBSecondFloorGroup, false, false);
+  // Matching left-end closure (skybridge side) so the balcony is sealed on both ends
+  host.addBox(0.07, 0.07, 2.32, bx - 6.12, floor2Y + 1.0, -2.35, modSlateMat, host.blockBSecondFloorGroup);
+  host.addBox(0.04, 0.84, 2.26, bx - 6.12, floor2Y + 0.54, -2.35, modGlassRail, host.blockBSecondFloorGroup, false, false);
+  host.colliders.push({ minX: bx - 6.16, maxX: bx - 6.08, minZ: -3.48, maxZ: -1.22, floor: 2, requireBlockB: true });
   // Blok B Lantai 2 modern square wood-slat & gold pillars + frameless glass balcony railing
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
     host.addBox(0.36, 3.12, 0.36, bx + px, floor2Y + 1.62, -1.25, modSlateMat, host.blockBSecondFloorGroup);
