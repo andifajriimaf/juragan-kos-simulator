@@ -589,7 +589,7 @@ export class KosWorld {
     this.scene.add(this.fillLight);
 
     this.streetLight = new THREE.PointLight(0xffcf77, 0, 24, 1);
-    this.streetLight.position.set(-6.5, 4.3, 7.2);
+    this.streetLight.position.set(-7.2, 4.3, 7.2);
     this.scene.add(this.streetLight);
     this.nightLampHalos.add(this.scene, -6.5, 4.3, 7.2, 2.35);
 
@@ -2298,11 +2298,12 @@ export class KosWorld {
     const box = this.juraganLotCollider;
     if (box) {
       if (stage === 0) {
-        // Empty lot: only the little "TANAH DIJUAL" sign area is solid; the lot is walkable.
-        box.minX = -1.85;
-        box.maxX = -1.15;
-        box.minZ = 18.2;
-        box.maxZ = 18.55;
+        // Empty lot: the front fence line is solid (stop snug at the wood rails);
+        // the sign stays interactable from the sidewalk side within targeting range.
+        box.minX = -1.5 - 3.3 - 0.09;
+        box.maxX = -1.5 + 3.3 + 0.09;
+        box.minZ = 18.16;
+        box.maxZ = 18.5;
       } else {
         // House footprint grows per stage (simple 4.6×3.6 -> upgraded 5.8×4.4 -> premium 7.8×5.8).
         const dims = stage === 1 ? [4.6, 3.6] : stage === 2 ? [5.8, 4.4] : [7.8, 5.8];

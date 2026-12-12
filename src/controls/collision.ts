@@ -78,7 +78,7 @@ export function resolvePlayerCollisions(
         const dxP = pos.x - PLN_POLE_XS[pi];
         const dzP = pos.z - PLN_POLE_Z;
         const distP = Math.hypot(dxP, dzP);
-        const minDistP = 0.17 + r;
+        const minDistP = 0.26 + r;
         if (distP < minDistP) {
           const nxP = distP > 0.001 ? dxP / distP : 0;
           const nzP = distP > 0.001 ? dzP / distP : 1;
