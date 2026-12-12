@@ -417,6 +417,7 @@ function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
   pole.position.set(-7.2, 2.3, 6.22);
   pole.castShadow = true;
   host.scene.add(pole);
+  host.colliders.push({ minX: -7.38, maxX: -7.02, minZ: 6.04, maxZ: 6.4, floor: 1 });
   host.addBox(0.9, 0.1, 0.1, -6.8, 4.55, 7.0, poleMat);
   const lampGlobe = new THREE.Mesh(
     new THREE.SphereGeometry(0.22, 16, 12),
