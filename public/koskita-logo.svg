@@ -30,11 +30,20 @@
       <stop offset="68%" stop-color="#2dd4bf" />
       <stop offset="100%" stop-color="#0d9488" />
     </linearGradient>
-    <!-- Wood signboard gradient -->
-    <linearGradient id="woodGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#c2854c" />
-      <stop offset="50%" stop-color="#8b5a2b" />
-      <stop offset="100%" stop-color="#5c3616" />
+    <!-- Ribbon gradient (rich warm terracotta-coral, no wooden box) -->
+    <linearGradient id="ribbonFront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fb7185" />
+      <stop offset="45%" stop-color="#ea580c" />
+      <stop offset="100%" stop-color="#b91c1c" />
+    </linearGradient>
+    <linearGradient id="ribbonTail" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#9a3412" />
+      <stop offset="100%" stop-color="#7c2d12" />
+    </linearGradient>
+    <linearGradient id="simTextGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="65%" stop-color="#fef08a" />
+      <stop offset="100%" stop-color="#facc15" />
     </linearGradient>
     <!-- Gold key & badge -->
     <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
@@ -99,18 +108,26 @@
     <path d="M495 104 L498 112 L506 115 L498 118 L495 126 L492 118 L484 115 L492 112 Z" fill="#fef08a" stroke="#92400e" stroke-width="1.5" />
     <path d="M214 38 L216 43 L221 45 L216 47 L214 52 L212 47 L207 45 L212 43 Z" fill="#fef08a" />
 
-    <!-- Hanging rope connectors -->
-    <line x1="176" y1="150" x2="176" y2="164" stroke="#78350f" stroke-width="4" stroke-linecap="round" />
-    <line x1="384" y1="150" x2="384" y2="164" stroke="#78350f" stroke-width="4" stroke-linecap="round" />
-
-    <!-- Wooden Signboard Plaque: SIMULATOR -->
-    <rect x="138" y="159" width="284" height="44" rx="11" fill="url(#woodGrad)" stroke="#3f210b" stroke-width="4" />
-    <!-- Inner warm wood highlight -->
-    <rect x="144" y="164" width="272" height="34" rx="7" fill="none" stroke="#f5cfa0" stroke-width="1.5" opacity="0.45" />
-    <!-- Brass corner rivets -->
-    <circle cx="156" cy="181" r="4.5" fill="url(#goldGrad)" stroke="#3f210b" stroke-width="2" />
-    <circle cx="404" cy="181" r="4.5" fill="url(#goldGrad)" stroke="#3f210b" stroke-width="2" />
-    <!-- SIMULATOR text -->
-    <text x="280" y="189" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-weight="900" font-size="22" letter-spacing="8" fill="#fffbeb" stroke="#3f210b" stroke-width="1.2">SIMULATOR</text>
+    <!-- Curved 3D Ribbon Banner: SIMULATOR -->
+    <g>
+      <!-- Left folded ribbon tail -->
+      <path d="M130 165 L74 169 L92 186 L74 202 L134 198 Z" fill="url(#ribbonTail)" stroke="#431407" stroke-width="4" stroke-linejoin="round" />
+      <polygon points="126,196 144,194 134,205" fill="#431407" />
+      <!-- Right folded ribbon tail -->
+      <path d="M430 165 L486 169 L468 186 L486 202 L426 198 Z" fill="url(#ribbonTail)" stroke="#431407" stroke-width="4" stroke-linejoin="round" />
+      <polygon points="434,196 416,194 426,205" fill="#431407" />
+      <!-- Main arched front ribbon -->
+      <path d="M122 162 Q280 148 438 162 L430 201 Q280 189 130 201 Z" fill="url(#ribbonFront)" stroke="#431407" stroke-width="4.2" stroke-linejoin="round" />
+      <!-- Glossy upper highlight curve -->
+      <path d="M134 168 Q280 156 426 168" fill="none" stroke="#fef3c7" stroke-width="2.2" stroke-linecap="round" opacity="0.65" />
+      <!-- Subtle dashed stitching along bottom curve -->
+      <path d="M140 194 Q280 183 420 194" fill="none" stroke="#fed7aa" stroke-width="1.6" stroke-dasharray="6 5" stroke-linecap="round" opacity="0.6" />
+      <!-- Small golden stars flanking text -->
+      <path d="M153 174 L155 178 L159 180 L155 182 L153 186 L151 182 L147 180 L151 178 Z" fill="#fef08a" />
+      <path d="M407 174 L409 178 L413 180 L409 182 L407 186 L405 182 L401 180 L405 178 Z" fill="#fef08a" />
+      <!-- Chunky 3D SIMULATOR lettering -->
+      <text x="280" y="187" text-anchor="middle" font-family="'Arial Black', 'Segoe UI', system-ui, sans-serif" font-weight="900" font-size="22" letter-spacing="6.5" fill="#431407" stroke="#431407" stroke-width="6" stroke-linejoin="round">SIMULATOR</text>
+      <text x="280" y="185" text-anchor="middle" font-family="'Arial Black', 'Segoe UI', system-ui, sans-serif" font-weight="900" font-size="22" letter-spacing="6.5" fill="url(#simTextGrad)">SIMULATOR</text>
+    </g>
   </g>
 </svg>
