@@ -3185,13 +3185,17 @@ export class KosWorld {
       mat.map = this.makeResidenceSignTexture(name);
       mat.needsUpdate = true;
     }
-    // Arched gate boards carry the same name on their cap material (group 0).
+    // Renovated gate boards carry the same name on their sign faces
+    // (extruded caps = group 0; flat box faces = groups 4/5).
     const archTex = this.makeGateSignTexture(name);
     for (const variant of this.gateSignVariants) {
       const mats = variant.archBoard.material as THREE.Material[];
-      if (Array.isArray(mats) && mats[0]) {
-        (mats[0] as THREE.MeshBasicMaterial).map = archTex;
-        mats[0].needsUpdate = true;
+      if (!Array.isArray(mats)) continue;
+      const capIdx = mats.length === 2 ? [0] : [4, 5];
+      for (const mi of capIdx) {
+        if (!mats[mi]) continue;
+        (mats[mi] as THREE.MeshBasicMaterial).map = archTex;
+        mats[mi].needsUpdate = true;
       }
     }
   }

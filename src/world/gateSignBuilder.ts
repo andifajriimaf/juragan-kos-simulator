@@ -72,7 +72,7 @@ function makeLantern(host: GateSignHost, ironMat: THREE.Material, glassMat: THRE
  */
 export function buildArchedGateSign(
   host: GateSignHost,
-  opts: { width: number; mainTex: THREE.Texture; subTex: THREE.Texture }
+  opts: { width: number; mainTex: THREE.Texture; subTex: THREE.Texture; variant?: 'arch' | 'flat' }
 ): ArchedGateSign {
   const group = new THREE.Group();
   const W = opts.width;
@@ -86,43 +86,72 @@ export function buildArchedGateSign(
     roughness: 0.4,
   });
 
-  // Main arched board (extruded; caps carry the curved-lettering texture)
-  const mainTex = opts.mainTex;
-  mainTex.wrapS = THREE.ClampToEdgeWrapping;
-  mainTex.wrapT = THREE.ClampToEdgeWrapping;
-  mainTex.repeat.set(1 / W, 1 / 1.05);
-  mainTex.offset.set(0.5, 0);
-  const boardGeo = new THREE.ExtrudeGeometry(archedShape(W, 0.55, 1.05), {
-    depth: 0.07,
-    bevelEnabled: true,
-    bevelThickness: 0.015,
-    bevelSize: 0.02,
-    bevelSegments: 1,
-    curveSegments: 24,
-  });
-  boardGeo.translate(0, 0, -0.035);
-  const capMat = new THREE.MeshBasicMaterial({ map: mainTex });
-  const board = new THREE.Mesh(boardGeo, [capMat, woodMat]);
-  board.castShadow = true;
-  group.add(board);
+  let board: THREE.Mesh;
+  if (opts.variant === 'flat') {
+    // Original flat board (taller than wide per feedback): straight red sign texture
+    // on both faces, wood edges, small flat sub-plank centered below.
+    const capMat = new THREE.MeshBasicMaterial({ map: opts.mainTex });
+    board = new THREE.Mesh(new THREE.BoxGeometry(W, 1.15, 0.07), [
+      woodMat,
+      woodMat,
+      woodMat,
+      woodMat,
+      capMat,
+      capMat,
+    ]);
+    board.position.y = 0.575;
+    board.castShadow = true;
+    group.add(board);
+    const subBoard = new THREE.Mesh(new THREE.BoxGeometry(W * 0.62, 0.3, 0.05), [
+      woodMat,
+      woodMat,
+      woodMat,
+      woodMat,
+      new THREE.MeshBasicMaterial({ map: opts.subTex }),
+      new THREE.MeshBasicMaterial({ map: opts.subTex }),
+    ]);
+    subBoard.position.set(0, -0.22, 0);
+    subBoard.castShadow = true;
+    group.add(subBoard);
+  } else {
+    // Main arched board (extruded; caps carry the curved-lettering texture)
+    const mainTex = opts.mainTex;
+    mainTex.wrapS = THREE.ClampToEdgeWrapping;
+    mainTex.wrapT = THREE.ClampToEdgeWrapping;
+    mainTex.repeat.set(1 / W, 1 / 1.05);
+    mainTex.offset.set(0.5, 0);
+    const boardGeo = new THREE.ExtrudeGeometry(archedShape(W, 0.55, 1.05), {
+      depth: 0.07,
+      bevelEnabled: true,
+      bevelThickness: 0.015,
+      bevelSize: 0.02,
+      bevelSegments: 1,
+      curveSegments: 24,
+    });
+    boardGeo.translate(0, 0, -0.035);
+    const capMat = new THREE.MeshBasicMaterial({ map: mainTex });
+    board = new THREE.Mesh(boardGeo, [capMat, woodMat]);
+    board.castShadow = true;
+    group.add(board);
 
-  // Ribbon sub-sign hanging below the board center
-  const subTex = opts.subTex;
-  subTex.wrapS = THREE.ClampToEdgeWrapping;
-  subTex.wrapT = THREE.ClampToEdgeWrapping;
-  const subW = W * 0.62;
-  subTex.repeat.set(1 / subW, 1 / 0.66);
-  subTex.offset.set(0.5, 0.14 / 0.66);
-  const subGeo = new THREE.ExtrudeGeometry(ribbonShape(subW), {
-    depth: 0.05,
-    bevelEnabled: false,
-    curveSegments: 24,
-  });
-  subGeo.translate(0, 0, -0.025);
-  const subBoard = new THREE.Mesh(subGeo, [new THREE.MeshBasicMaterial({ map: subTex }), woodMat]);
-  subBoard.position.set(0, -0.55, 0);
-  subBoard.castShadow = true;
-  group.add(subBoard);
+    // Ribbon sub-sign hanging below the board center
+    const subTex = opts.subTex;
+    subTex.wrapS = THREE.ClampToEdgeWrapping;
+    subTex.wrapT = THREE.ClampToEdgeWrapping;
+    const subW = W * 0.62;
+    subTex.repeat.set(1 / subW, 1 / 0.66);
+    subTex.offset.set(0.5, 0.14 / 0.66);
+    const subGeo = new THREE.ExtrudeGeometry(ribbonShape(subW), {
+      depth: 0.05,
+      bevelEnabled: false,
+      curveSegments: 24,
+    });
+    subGeo.translate(0, 0, -0.025);
+    const subBoard = new THREE.Mesh(subGeo, [new THREE.MeshBasicMaterial({ map: subTex }), woodMat]);
+    subBoard.position.set(0, -0.55, 0);
+    subBoard.castShadow = true;
+    group.add(subBoard);
+  }
 
   // Scroll brackets + lanterns at both ends (iron curls sweeping out from the board ends)
   for (const side of [-1, 1]) {

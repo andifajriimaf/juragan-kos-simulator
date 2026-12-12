@@ -62,28 +62,26 @@ function drawArcText(
   }
 }
 
-/** Arched carved-wood gate sign texture with the kos name curved along the arch. */
+/** Original flat gate sign texture: red board, gold border, cream lettering (straight text). */
 export function makeGateSignTexture(name: string): THREE.CanvasTexture {
-  return makeCanvasTexture(1024, 320, (ctx, w, h) => {
-    paintSignWood(ctx, w, h);
-    // Inner cream pinstripe following the arch (matches the extruded board silhouette)
-    ctx.strokeStyle = 'rgba(255, 247, 224, 0.75)';
-    ctx.lineWidth = 5;
+  return makeCanvasTexture(512, 160, (ctx, w, h) => {
+    ctx.fillStyle = '#991b1b';
     ctx.beginPath();
-    ctx.moveTo(26, h - 14);
-    ctx.lineTo(26, h * 0.42);
-    ctx.quadraticCurveTo(26, 26, w / 2, 22);
-    ctx.quadraticCurveTo(w - 26, 26, w - 26, h * 0.42);
-    ctx.lineTo(w - 26, h - 14);
+    ctx.roundRect(0, 0, w, h, 18);
+    ctx.fill();
+    ctx.strokeStyle = '#fde68a';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.roundRect(8, 8, w - 16, h - 16, 12);
     ctx.stroke();
+    ctx.fillStyle = '#fffbeb';
     const upper = name.toUpperCase().slice(0, 18);
-    const fontPx = upper.length > 12 ? 84 : 108;
-    ctx.font = `bold ${fontPx}px sans-serif`;
-    // Gentle arch with tight letter spacing so the whole name fits inside the pillars.
-    ctx.fillStyle = 'rgba(46, 28, 12, 0.85)';
-    drawArcText(ctx, upper, w / 2, h * 3.55, h * 3.3, fontPx * 0.62);
-    ctx.fillStyle = '#fff7e0';
-    drawArcText(ctx, upper, w / 2, h * 3.55 - 5, h * 3.3, fontPx * 0.62);
+    ctx.font = `bold ${upper.length > 12 ? 42 : 54}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(upper, w / 2, 76);
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('TERIMA KOS PUTRA / PUTRI - FREE WIFI', w / 2, 126, w - 40);
   });
 }
 

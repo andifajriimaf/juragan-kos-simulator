@@ -281,14 +281,21 @@ function buildExpansionLots(host: EnvironmentBuilderHost): void {
     host.addBox(lot.w, 0.08, 0.08, lot.cx, 0.42, frontZ, futureLotRailMat, lotGroup, false, false);
     host.addBox(lot.w, 0.08, 0.08, lot.cx, 0.78, backZ, futureLotRailMat, lotGroup, false, false);
     host.addBox(0.08, 0.08, lot.d, minX, 0.78, lot.cz, futureLotRailMat, lotGroup, false, false);
-    host.addBox(0.08, 0.08, lot.d, maxX, 0.78, lot.cz, futureLotRailMat, lotGroup, false, false);
+    // Lot whose east edge meets the kos west fence (x=-8): skip its east rail — the kos
+    // fence already forms that boundary, otherwise two fences overlap on the same line.
+    const skipEastFence = maxX >= -8.05;
+    if (!skipEastFence) {
+      host.addBox(0.08, 0.08, lot.d, maxX, 0.78, lot.cz, futureLotRailMat, lotGroup, false, false);
+    }
     for (let px = minX; px <= maxX + 0.01; px += lot.w / 4) {
       host.addBox(0.14, 1.05, 0.14, px, 0.52, maxZ, futureLotPostMat, lotGroup, false, false);
       host.addBox(0.14, 1.05, 0.14, px, 0.52, minZ, futureLotPostMat, lotGroup, false, false);
     }
     for (let pz = minZ + 3.35; pz < maxZ - 0.5; pz += 3.35) {
       host.addBox(0.14, 1.05, 0.14, minX, 0.52, pz, futureLotPostMat, lotGroup, false, false);
-      host.addBox(0.14, 1.05, 0.14, maxX, 0.52, pz, futureLotPostMat, lotGroup, false, false);
+      if (!skipEastFence) {
+        host.addBox(0.14, 1.05, 0.14, maxX, 0.52, pz, futureLotPostMat, lotGroup, false, false);
+      }
     }
     // Prominent elevated "TANAH DIJUAL" signboard with posts mounted behind the board (z = -0.10) so zero wood pokes through the text!
     const signPivot = new THREE.Group();
@@ -311,7 +318,9 @@ function buildExpansionLots(host: EnvironmentBuilderHost): void {
     host.colliders.push({ minX, maxX, minZ: frontZ - 0.09, maxZ: frontZ + 0.09, floor: 1 });
     host.colliders.push({ minX, maxX, minZ: backZ - 0.09, maxZ: backZ + 0.09, floor: 1 });
     host.colliders.push({ minX: minX - 0.09, maxX: minX + 0.09, minZ, maxZ, floor: 1 });
-    host.colliders.push({ minX: maxX - 0.09, maxX: maxX + 0.09, minZ, maxZ, floor: 1 });
+    if (!skipEastFence) {
+      host.colliders.push({ minX: maxX - 0.09, maxX: maxX + 0.09, minZ, maxZ, floor: 1 });
+    }
     host.scene.add(lotGroup);
     if (futureLotIdx === 3) {
       host.laundryExpansionLotGroup = lotGroup;
