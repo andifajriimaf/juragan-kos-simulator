@@ -82,7 +82,7 @@ export function buildArchedGateSign(
   const lampGlassMat = new THREE.MeshStandardMaterial({
     color: 0xffd9a0,
     emissive: 0xfbbf24,
-    emissiveIntensity: 1.4,
+    emissiveIntensity: 2.2,
     roughness: 0.4,
   });
 
@@ -120,7 +120,7 @@ export function buildArchedGateSign(
   });
   subGeo.translate(0, 0, -0.025);
   const subBoard = new THREE.Mesh(subGeo, [new THREE.MeshBasicMaterial({ map: subTex }), woodMat]);
-  subBoard.position.set(0, -0.34, 0);
+  subBoard.position.set(0, -0.55, 0);
   subBoard.castShadow = true;
   group.add(subBoard);
 
@@ -132,10 +132,10 @@ export function buildArchedGateSign(
     scroll.castShadow = true;
     group.add(scroll);
     const dropRod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.34, 8), ironMat);
-    dropRod.position.set(side * (W / 2 + 0.34), 0.62, 0);
+    dropRod.position.set(side * (W / 2 + 0.22), 0.62, 0);
     group.add(dropRod);
     const lantern = makeLantern(host, ironMat, lampGlassMat);
-    lantern.position.set(side * (W / 2 + 0.34), 0.32, 0);
+    lantern.position.set(side * (W / 2 + 0.22), 0.32, 0);
     group.add(lantern);
     const finial = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), goldMat);
     finial.position.set(side * (W / 2 + 0.05), 0.62, 0);
