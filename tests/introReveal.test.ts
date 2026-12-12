@@ -40,11 +40,15 @@ describe('introReveal browser detection', () => {
     assert.equal(shouldUseAlphaWebm(chromeWin, 0, ''), false);
   });
 
-  it('index.html wires both Baby Ze studio stage and KosKita game stage', () => {
+  it('index.html starts directly with Baby Ze studio stage (no boot-loader) and animated KosKita stage', () => {
     const html = readFileSync(resolve('index.html'), 'utf8');
+    assert.doesNotMatch(html, /id="boot-loader"/);
+    assert.match(html, /id="intro-overlay" class="intro-overlay show"/);
     assert.match(html, /id="intro-stage-studio"/);
     assert.match(html, /id="intro-babyze-media"/);
     assert.match(html, /id="intro-stage-game"/);
+    assert.match(html, /class="intro-sunburst"/);
+    assert.match(html, /class="intro-logo-shimmer"/);
     assert.doesNotMatch(html, /moonton/i);
   });
 });
