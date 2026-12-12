@@ -3953,6 +3953,19 @@ export class KosWorld {
         1
       );
     }
+    // Ojol courier scooter (parked/riding/departing): yaw-aware AABB so the whole bike
+    // is solid, not just the center circle — previously the ends could be walked through.
+    const pushScooter = (grp: THREE.Group) => {
+      const yaw = grp.rotation.y;
+      const fx = Math.sin(yaw);
+      const fz = Math.cos(yaw);
+      const ex = Math.abs(fx) * 0.95 + Math.abs(fz) * 0.3;
+      const ez = Math.abs(fz) * 0.95 + Math.abs(fx) * 0.3;
+      const p = grp.position;
+      allocBox(p.x - ex, p.x + ex, p.z - ez, p.z + ez, 1);
+    };
+    if (this.ojolScooter?.group.visible) pushScooter(this.ojolScooter.group);
+    if (this.departingOjol?.scooter?.group.visible) pushScooter(this.departingOjol.scooter.group);
     const pushChar = (pos: THREE.Vector3, visible = true) => {
       if (!visible) return;
       const inDoorway = pos.z > -4.05 && pos.z < -2.85;
