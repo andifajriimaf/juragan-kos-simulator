@@ -1,7 +1,6 @@
 import { sfx } from '../../audio';
 import type { GameState } from '../../types';
 import type { LaundryCamView } from '../../controls/camera';
-import { formatLaundryBrandName, isPointInsideLaundryInterior } from '../../world/laundryBounds';
 
 export interface LaundryUiFlowsHost {
   readonly state: GameState;
@@ -27,91 +26,9 @@ export interface LaundryUiFlowsHost {
 export function renderLaundryServeBar(host: LaundryUiFlowsHost): void {
   const bar = document.getElementById('laundry-serve-bar');
   if (!bar) return;
-  const p = host.playerPos;
-  const insideLaundry =
-    host.started &&
-    !host.modalOpen &&
-    !host.phoneVisible &&
-    host.state.sideBusiness === 'laundry' &&
-    host.state.upgrades.lahan_baru &&
-    isPointInsideLaundryInterior(p.x, p.z);
-
-  if (!insideLaundry) {
-    if (!bar.classList.contains('hidden')) bar.classList.add('hidden');
-    return;
-  }
-  if (bar.classList.contains('hidden')) bar.classList.remove('hidden');
-
-  const laundry = host.ensureLaundry();
-  const held = laundry.held;
-  const view = host.laundryCamView;
-  const brandName = formatLaundryBrandName(host.state.kosName);
-  const heldText = held
-    ? held.clean
-      ? `✨ Bawa Kering: ${held.customerName}`
-      : `🧺 Bawa Kotor: ${held.customerName} (${held.clothesCount} pcs)`
-    : `🧺 ${brandName} · Mode Simulator`;
-
-  let slotsHtml = '';
-  if (view === 'machines') {
-    slotsHtml = laundry.machines
-      .map((m, i) => {
-        const pct = Math.round(m.progress * 100);
-        if (m.status === 'idle') {
-          const canLoad = Boolean(held && !held.clean);
-          return `<button class="lbar-slot-btn ${canLoad ? 'action' : ''}" data-lbar-mach="${i}" ${canLoad ? '' : 'disabled'}>M${i + 1}: ${canLoad ? '⬇️ Isi Bawah' : 'Kosong'}</button>`;
-        }
-        if (m.status === 'prep_wash') {
-          return `<button class="lbar-slot-btn warn" data-lbar-mach="${i}">M${i + 1}: 🧴 Sabun & Cuci</button>`;
-        }
-        if (m.status === 'washing') {
-          return `<button class="lbar-slot-btn" data-lbar-mach="${i}">M${i + 1}: 🫧 Cuci ${pct}%</button>`;
-        }
-        if (m.status === 'washed') {
-          return `<button class="lbar-slot-btn warn" data-lbar-mach="${i}">M${i + 1}: ⬆️ Keringkan</button>`;
-        }
-        if (m.status === 'drying') {
-          return `<button class="lbar-slot-btn" data-lbar-mach="${i}">M${i + 1}: 🔥 Kering ${pct}%</button>`;
-        }
-        return `<button class="lbar-slot-btn ready" data-lbar-mach="${i}" ${held ? 'disabled' : ''}>M${i + 1}: ✨ Ambil</button>`;
-      })
-      .join('');
-  } else {
-    slotsHtml = [0, 1, 2]
-      .map((idx) => {
-        const c = laundry.customers[idx];
-        if (!c) return `<button class="lbar-slot-btn" disabled>Konter ${idx + 1}: Kosong</button>`;
-        const canPay = Boolean(held && held.clean && held.customerId === c.id);
-        if (c.status === 'waiting_dropoff') {
-          return `<button class="lbar-slot-btn action" data-lbar-cust="${idx}" ${held ? 'disabled' : ''}>👤 ${c.name}<br/>Terima (${c.clothesCount} pcs)</button>`;
-        }
-        if (canPay) {
-          const tag = c.paymentMethod === 'qris' ? '📱 QRIS' : '💵 Tunai';
-          return `<button class="lbar-slot-btn ready" data-lbar-cust="${idx}">👤 ${c.name}<br/>Kasir ${tag}</button>`;
-        }
-        return `<button class="lbar-slot-btn" data-lbar-cust="${idx}">👤 ${c.name}<br/>Menunggu...</button>`;
-      })
-      .join('');
-  }
-
-  const html = `
-      <div class="lbar-top">
-        <span class="lbar-held">${heldText}</span>
-        <div class="lbar-tabs">
-          <button class="lbar-tab ${view === 'overview' ? 'active' : ''}" data-lbar-view="overview">🏠 Toko</button>
-          <button class="lbar-tab ${view === 'counter' ? 'active' : ''}" data-lbar-view="counter">👥 Konter</button>
-          <button class="lbar-tab ${view === 'machines' ? 'active' : ''}" data-lbar-view="machines">🫧 Mesin</button>
-          <button class="lbar-tab ${view === 'ironing' ? 'active' : ''}" data-lbar-view="ironing">💨 Setrika</button>
-          <button class="lbar-tab ${view === 'free' ? 'active' : ''}" data-lbar-view="free">🎥 Bebas</button>
-          <button class="lbar-tab exit" data-lbar-exit="1">Keluar</button>
-        </div>
-      </div>
-      <div class="lbar-slots">${slotsHtml}</div>
-    `;
-  if (html !== host.lastLaundryServeBarHtml) {
-    host.lastLaundryServeBarHtml = html;
-    bar.innerHTML = html;
-  }
+  // Panel bar biru bawah dinonaktifkan agar interior Laundry lega & langsung diarahkan kamera otomatis.
+  if (!bar.classList.contains('hidden')) bar.classList.add('hidden');
+  void host;
 }
 
 export function handleLaundryCustomerInteraction(

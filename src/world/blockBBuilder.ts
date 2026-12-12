@@ -317,8 +317,10 @@ export function buildBlockBExpansionGroup(
     requireLaundry: true,
     isLaundryDoor: true,
   });
-  // Center cashier counter + back folding island (local x: -1.45..+1.75, local z: -0.95..+0.95)
-  host.colliders.push({ minX: lcx - 1.5, maxX: lcx + 1.8, minZ: lcz - 1.0, maxZ: lcz + 0.95, floor: 1, requireLaundry: true });
+  // Front cashier counter (local x: -1.3..+1.6, local z: +0.18..+0.92) — wide walkway behind & in front!
+  host.colliders.push({ minX: lcx - 1.35, maxX: lcx + 1.65, minZ: lcz + 0.18, maxZ: lcz + 0.92, floor: 1, requireLaundry: true });
+  // Back folding table shifted cleanly back (local x: -1.1..+1.4, local z: -1.65..-1.05) so cashier corridor is 1.2m wide!
+  host.colliders.push({ minX: lcx - 1.15, maxX: lcx + 1.45, minZ: lcz - 1.65, maxZ: lcz - 1.05, floor: 1, requireLaundry: true });
   // Back wall washer-dryer banks (local x: -4.65..+4.45, local z: -3.6..-2.75)
   host.colliders.push({ minX: lcx - 4.7, maxX: lcx + 4.5, minZ: lcz - 3.65, maxZ: lcz - 2.7, floor: 1, requireLaundry: true });
   // Right wall Setrika Uap steam-press tables (local x: +3.85..+4.75, local z: -2.45..+0.55)

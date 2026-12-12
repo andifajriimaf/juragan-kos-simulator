@@ -60,21 +60,23 @@ export function computeDesiredCamera(view: CameraView, insideLaundry: boolean, o
       look.set(cx + 4.4, 1.25, cz - 0.95);
       return out;
     }
-    // Free 360° orbit POV inside Laundry when player chooses 'Kamera Bebas'
-    const dist = 4.6 * Math.max(0.45, Math.min(2.2, view.isoZoom));
-    const pitch = Math.max(0.22, Math.min(1.15, view.isoPitch));
+    // Mode otomatis di dalam Laundry: kamera halus mengikuti Juragan sambil tetap memperlihatkan isi toko!
+    const focusX = view.playerPos.x * 0.55 + cx * 0.45;
+    const focusZ = view.playerPos.z * 0.55 + cz * 0.45;
+    const dist = 5.4 * Math.max(0.55, Math.min(1.65, view.isoZoom));
+    const pitch = Math.max(0.45, Math.min(0.95, view.isoPitch));
     const horiz = Math.cos(pitch) * dist;
     const height = Math.sin(pitch) * dist;
     const yawAngle = view.cameraMode === 'isometric' ? view.isoYaw : view.yaw;
     pos.set(
-      view.playerPos.x + Math.sin(yawAngle) * horiz,
-      Math.max(1.35, view.playerPos.y + 1.25 + height * 0.78),
-      view.playerPos.z + Math.cos(yawAngle) * horiz
+      focusX + Math.sin(yawAngle) * horiz,
+      Math.max(1.8, view.playerPos.y + height),
+      focusZ + Math.cos(yawAngle) * horiz
     );
     look.set(
-      view.playerPos.x - Math.sin(yawAngle) * 1.45,
-      view.playerPos.y + 1.15,
-      view.playerPos.z - Math.cos(yawAngle) * 1.45
+      focusX,
+      view.playerPos.y + 0.95,
+      focusZ - 0.35
     );
     return out;
   }
@@ -106,7 +108,7 @@ export function computeDesiredCamera(view: CameraView, insideLaundry: boolean, o
   const cosP = Math.cos(view.pitch);
   const sinP = Math.sin(view.pitch);
   pos.set(
-    Math.max(-11.5, Math.min(25.0, view.playerPos.x + sinY * cosP * dist + cosY * 0.25)),
+    Math.max(-11.5, Math.min(36.0, view.playerPos.x + sinY * cosP * dist + cosY * 0.25)),
     Math.max(0.9, Math.min(inRoom ? 2.85 : 6.2, view.playerPos.y + 1.55 - sinP * dist)),
     Math.max(-14.0, Math.min(25.5, view.playerPos.z + cosY * cosP * dist - sinY * 0.25))
   );

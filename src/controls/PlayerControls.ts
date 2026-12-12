@@ -21,7 +21,7 @@ export class PlayerControls {
   public isoYaw = Math.atan2(7.2, 9.4); // 360° orbitable camera yaw
   public isoPitch = 0.66; // 0.36 (low) .. 1.12 (high)
   public wasDragging = false; // true after drag so click-to-walk doesn't fire accidentally
-  public laundryCamView: LaundryCamView = 'overview';
+  public laundryCamView: LaundryCamView = 'free';
   private autoYawTarget: number | null = null;
   private autoPitchTarget: number | null = null;
 

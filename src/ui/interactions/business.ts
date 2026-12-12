@@ -57,7 +57,7 @@ export function performLaundryDoorInteraction(host: BusinessInteractionHost): vo
   if (!currentlyInside) {
     host.setLaundryDoorOpen(true);
     sfx.playDoor(true);
-    host.setLaundryCamView('overview');
+    host.setLaundryCamView('free');
     host.setPlayerPos(doorCx, 0, LAUNDRY_LOT.doorZ - 1.15);
     host.setFacingYaw(Math.PI);
     host.clearWalkTarget();
@@ -67,7 +67,7 @@ export function performLaundryDoorInteraction(host: BusinessInteractionHost): vo
   } else {
     host.setLaundryDoorOpen(false);
     sfx.playDoor(false);
-    host.setLaundryCamView('overview');
+    host.setLaundryCamView('free');
     host.setPlayerPos(doorCx, 0, LAUNDRY_LOT.doorZ + 1.25);
     host.setFacingYaw(0);
     host.clearWalkTarget();

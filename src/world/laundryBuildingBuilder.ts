@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { makeBadgeSprite, makeCanvasTexture, tagInteractable } from './kosUtils';
 import { formatLaundryBrandName } from './laundryBounds';
 import type { LaundryMachineVisual, SideBusinessHost } from './sideBusinessBuilder';
+import { makeWallTexture, makeWoodTexture } from './stylized';
 
 /** Helper: warm Indonesian batik pattern painted onto a small canvas texture. */
 function makeBatikTexture(): THREE.CanvasTexture {
@@ -97,54 +98,91 @@ function buildStackedWasherTower(
   // Lower washer + upper dryer stacked cabinet
   host.addBox(0.96, 1.88, 0.76, 0, 0.94, 0, bodyMat, mg, false, true);
   // Divider & top control panels
-  host.addBox(0.98, 0.14, 0.79, 0, 0.92, 0.01, trimMat, mg, false, false);
-  host.addBox(0.98, 0.14, 0.79, 0, 1.84, 0.01, trimMat, mg, false, false);
+  // Metallic brushed casing, chrome rim bezels, recessed digital LED control panels & soap drawers!
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2, metalness: 0.78 });
+  const darkPanelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.3 });
+  const dialGlowMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.65,
+    roughness: 0.25,
+  });
+  host.addBox(0.98, 0.16, 0.8, 0, 0.92, 0.01, darkPanelMat, mg, false, false);
+  host.addBox(0.98, 0.16, 0.8, 0, 1.84, 0.01, darkPanelMat, mg, false, false);
+  for (const py of [0.92, 1.84]) {
+    host.addBox(0.26, 0.09, 0.03, -0.3, py, 0.41, chromeMat, mg, false, false);
+    host.addBox(0.14, 0.018, 0.02, -0.3, py + 0.015, 0.425, trimMat, mg, false, false);
+    const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.03, 12), chromeMat);
+    dial.rotation.x = Math.PI / 2;
+    dial.position.set(0, py, 0.415);
+    mg.add(dial);
+    host.addBox(0.18, 0.065, 0.02, 0.22, py, 0.412, dialGlowMat, mg, false, false);
+  }
+  host.addBox(0.94, 0.06, 0.74, 0, 0.04, 0, darkPanelMat, mg, false, false);
 
-  const drumGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.05, 14);
-  const rimGeo = new THREE.TorusGeometry(0.29, 0.036, 8, 16);
-  const clothColors = [0xfb7185, 0x38bdf8, 0xfbbf24, 0x34d399, 0xa78bfa];
+  const drumGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.05, 16);
+  const rimGeo = new THREE.TorusGeometry(0.295, 0.038, 10, 20);
+  const innerRimGeo = new THREE.TorusGeometry(0.255, 0.016, 8, 18);
+  const drumSteelMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.65 });
+  const clothColors = [0xfb7185, 0x38bdf8, 0xfbbf24, 0x34d399, 0xa78bfa, 0xfda4af];
 
-  // Lower washer drum
-  const lowerRim = new THREE.Mesh(rimGeo, bezelMat);
+  // Lower washer drum (chrome ring + rubber seal + stainless drum + soft rounded clothes)
+  const lowerRim = new THREE.Mesh(rimGeo, chromeMat);
   lowerRim.position.set(0, 0.48, 0.39);
   mg.add(lowerRim);
-  const lowerBack = new THREE.Mesh(drumGeo, host.mat(0x27272a, 0.5));
+  const lowerInnerRim = new THREE.Mesh(innerRimGeo, bezelMat);
+  lowerInnerRim.position.set(0, 0.48, 0.4);
+  mg.add(lowerInnerRim);
+  host.addBox(0.045, 0.14, 0.045, 0.28, 0.48, 0.42, chromeMat, mg, false, false);
+  const lowerBack = new THREE.Mesh(drumGeo, drumSteelMat);
   lowerBack.rotation.x = Math.PI / 2;
   lowerBack.position.set(0, 0.48, 0.37);
   mg.add(lowerBack);
 
   const drumSpinGroup = new THREE.Group();
   drumSpinGroup.position.set(0, 0.48, 0.39);
+  for (let p = 0; p < 3; p++) {
+    const ang = (p * Math.PI * 2) / 3;
+    const paddle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.08, 0.03), chromeMat);
+    paddle.position.set(Math.cos(ang) * 0.2, Math.sin(ang) * 0.2, -0.005);
+    paddle.rotation.z = ang;
+    drumSpinGroup.add(paddle);
+  }
   const clothesPile = new THREE.Group();
-  for (let c = 0; c < 3; c++) {
+  for (let c = 0; c < 4; c++) {
     const cloth = new THREE.Mesh(
-      new THREE.BoxGeometry(0.16, 0.11, 0.04),
-      host.mat(clothColors[(c + (interactiveIndex ?? Math.abs(Math.round(lx * 3)))) % clothColors.length], 0.85)
+      new THREE.SphereGeometry(0.095, 10, 8),
+      host.mat(clothColors[(c + (interactiveIndex ?? Math.abs(Math.round(lx * 3)))) % clothColors.length], 0.9)
     );
-    cloth.position.set((c - 1) * 0.09, -0.06 + (c % 2) * 0.06, 0.01);
-    cloth.rotation.z = c * 0.4;
+    cloth.scale.set(1.25, 0.72, 0.45);
+    cloth.position.set((c - 1.5) * 0.065, -0.09 + (c % 2) * 0.065, 0.008);
+    cloth.rotation.z = c * 0.55;
     clothesPile.add(cloth);
   }
   clothesPile.visible = interactiveIndex === null;
   drumSpinGroup.add(clothesPile);
   const waterDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(0.25, 14),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 })
+    new THREE.CircleGeometry(0.25, 16),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.48 })
   );
   waterDisc.position.z = 0.025;
   waterDisc.visible = false;
   drumSpinGroup.add(waterDisc);
   mg.add(drumSpinGroup);
 
-  const lowerGlass = new THREE.Mesh(new THREE.CircleGeometry(0.26, 14), glassMat);
+  const lowerGlass = new THREE.Mesh(new THREE.CircleGeometry(0.26, 16), glassMat);
   lowerGlass.position.set(0, 0.48, 0.42);
   mg.add(lowerGlass);
 
   // Upper dryer drum
-  const upperRim = new THREE.Mesh(rimGeo, bezelMat);
+  const upperRim = new THREE.Mesh(rimGeo, chromeMat);
   upperRim.position.set(0, 1.38, 0.39);
   mg.add(upperRim);
-  const upperBack = new THREE.Mesh(drumGeo, host.mat(0x27272a, 0.5));
+  const upperInnerRim = new THREE.Mesh(innerRimGeo, bezelMat);
+  upperInnerRim.position.set(0, 1.38, 0.4);
+  mg.add(upperInnerRim);
+  host.addBox(0.045, 0.14, 0.045, 0.28, 1.38, 0.42, chromeMat, mg, false, false);
+  const upperBack = new THREE.Mesh(drumGeo, drumSteelMat);
   upperBack.rotation.x = Math.PI / 2;
   upperBack.position.set(0, 1.38, 0.37);
   mg.add(upperBack);
@@ -152,12 +190,14 @@ function buildStackedWasherTower(
   const dryerSpinGroup = new THREE.Group();
   dryerSpinGroup.position.set(0, 1.38, 0.39);
   const dryerClothesPile = new THREE.Group();
-  for (let c = 0; c < 3; c++) {
+  for (let c = 0; c < 4; c++) {
     const cloth = new THREE.Mesh(
-      new THREE.BoxGeometry(0.15, 0.1, 0.04),
-      host.mat(clothColors[(c + 2 + (interactiveIndex ?? Math.abs(Math.round(lx * 2)))) % clothColors.length], 0.85)
+      new THREE.SphereGeometry(0.09, 10, 8),
+      host.mat(clothColors[(c + 2 + (interactiveIndex ?? Math.abs(Math.round(lx * 2)))) % clothColors.length], 0.9)
     );
-    cloth.position.set((c - 1) * 0.08, -0.05 + (c % 2) * 0.05, 0.01);
+    cloth.scale.set(1.2, 0.72, 0.45);
+    cloth.position.set((c - 1.5) * 0.06, -0.08 + (c % 2) * 0.06, 0.008);
+    cloth.rotation.z = c * 0.48;
     dryerClothesPile.add(cloth);
   }
   dryerClothesPile.visible = interactiveIndex === null;
@@ -236,38 +276,58 @@ export function buildDedicatedLaundryBuilding(
 ): void {
   const brandName = formatLaundryBrandName(kosName);
   const batikTex = makeBatikTexture();
-  const batikMat = host.mat(0xffffff, 0.68, batikTex);
-  const wallWarmMat = host.mat(isLuxLaundry ? 0xf5f0e6 : 0xebe6dc, 0.82);
-  const woodLightMat = host.mat(0xd9a870, 0.58);
-  const woodFrameMat = host.mat(0x8c5a32, 0.62);
-  const slateDarkMat = host.mat(0x334155, 0.45);
-  const aluFrameMat = host.mat(0xe2e8f0, 0.35);
+  const batikMat = host.mat(0xffffff, 0.65, batikTex);
+  const wallWarmMat = host.mat(isLuxLaundry ? 0xf8f1e6 : 0xf1e9dc, 0.84, makeWallTexture());
+  const woodTex = makeWoodTexture('#c8935a', '#9a6634');
+  const woodLightMat = host.mat(0xffffff, 0.52, woodTex);
+  const woodFrameMat = host.mat(0x9a6a44, 0.56, woodTex);
+  const slateDarkMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.38, metalness: 0.35 });
+  const aluFrameMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.25, metalness: 0.55 });
   const glassWinMat = new THREE.MeshStandardMaterial({
     color: 0xe0f2fe,
-    roughness: 0.12,
-    metalness: 0.15,
+    roughness: 0.08,
+    metalness: 0.2,
     transparent: true,
-    opacity: 0.32,
+    opacity: 0.28,
   });
 
-  // 1. FLOOR SLAB (9.8m x 7.4m) with framed batik/mosaic border + drop-off mat + entry apron to sidewalk!
+  // 1. REALISTIC TERRAZZO TILE FLOOR with tile grout, stone speckles, batik border & drop-off mat
   const floorTex = makeCanvasTexture(512, 384, (ctx, w, h) => {
-    ctx.fillStyle = isLuxLaundry ? '#e7e2d9' : '#dcdad5';
+    ctx.fillStyle = isLuxLaundry ? '#ebe4d8' : '#e4ddd2';
     ctx.fillRect(0, 0, w, h);
-    // Subtle concrete/terrazzo sheen
-    ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.fillRect(28, 28, w - 56, h - 56);
-    // Decorative batik/mosaic border framing the central service zone (like IMG_0805!)
-    ctx.strokeStyle = '#9c8b75';
-    ctx.lineWidth = 14;
-    ctx.strokeRect(110, 74, w - 210, h - 134);
-    ctx.strokeStyle = '#e5dccb';
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(120, 108, 92, 0.16)';
+    ctx.lineWidth = 1.5;
+    for (let x = 0; x <= w; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= h; y += 32) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    const speckCols = ['#c7b9a5', '#a89b88', '#f8f5ef', '#9c8b75'];
+    for (let i = 0; i < 360; i++) {
+      ctx.fillStyle = speckCols[i % speckCols.length];
+      ctx.fillRect((i * 73 + 19) % w, (i * 137 + 41) % h, 2 + (i % 2), 2);
+    }
+    const edgeGrad = ctx.createLinearGradient(0, 0, 0, 26);
+    edgeGrad.addColorStop(0, 'rgba(51, 41, 30, 0.18)');
+    edgeGrad.addColorStop(1, 'rgba(51, 41, 30, 0)');
+    ctx.fillStyle = edgeGrad;
+    ctx.fillRect(0, 0, w, 26);
+    ctx.strokeStyle = '#8b6f4e';
+    ctx.lineWidth = 12;
+    ctx.strokeRect(108, 72, w - 208, h - 132);
+    ctx.strokeStyle = '#f3eadb';
+    ctx.lineWidth = 4;
     ctx.setLineDash([8, 8]);
-    ctx.strokeRect(110, 74, w - 210, h - 134);
+    ctx.strokeRect(108, 72, w - 208, h - 132);
     ctx.setLineDash([]);
-    // Drop-off mat area on front-left
-    ctx.fillStyle = '#b9c0c7';
+    ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(18, 195, 110, 128);
     ctx.strokeStyle = '#64748b';
     ctx.lineWidth = 3;
@@ -276,21 +336,37 @@ export function buildDedicatedLaundryBuilding(
     ctx.font = 'bold 16px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('drop-off', 73, 314);
-    // Floor queue arrows in front of center counter
-    ctx.fillStyle = '#64748b';
-    for (const ax of [205, 255, 305]) {
-      ctx.fillRect(ax - 16, 265, 32, 8);
-      ctx.fillRect(ax - 12, 282, 24, 6);
-    }
   });
-  const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.42 });
+  const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.36, metalness: 0.05 });
   host.addBox(9.8, 0.14, 7.4, 0, 0.07, 0, floorMat, g, false, true);
 
-  // Paved exterior entry apron connecting front doors (z = +3.7) cleanly to the street sidewalk (z = +6.35)
-  const apronMat = host.mat(0xcbd5e1, 0.78);
+  // Paved exterior entry apron connecting front doors to street sidewalk
+  const apronMat = host.mat(0xd6d3d1, 0.78);
   host.addBox(10.0, 0.05, 2.7, 0, 0.025, 5.05, apronMat, g, false, true);
-  // Welcome mat right inside doorway
-  host.addBox(1.5, 0.02, 0.7, -1.65, 0.15, 3.05, host.mat(0x475569, 0.9), g, false, true);
+  // Woven "SELAMAT DATANG" doormat inside doorway
+  const matTex = makeCanvasTexture(256, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, w - 16, h - 16);
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('SELAMAT DATANG', w / 2, h / 2);
+  });
+  host.addBox(1.56, 0.024, 0.72, -1.65, 0.152, 3.05, new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.92 }), g, false, true);
+
+  // Wooden skirting (plint kayu) along interior walls
+  host.addBox(9.6, 0.13, 0.04, 0, 0.205, -3.54, woodFrameMat, g, false, false);
+  host.addBox(0.04, 0.13, 7.2, 4.74, 0.205, 0, woodFrameMat, g, false, false);
+  host.addBox(0.04, 0.13, 3.1, -4.74, 0.205, -2.1, woodFrameMat, g, false, false);
+
+  // One lightweight warm interior light for a cozy, natural shop atmosphere
+  const interiorLight = new THREE.PointLight(0xfff1dc, 1.35, 13.5, 1.4);
+  interiorLight.position.set(0.15, 2.85, 0.1);
+  g.add(interiorLight);
 
   // 2. SOLID BACK WALL (lz = -3.65), RIGHT WALL (lx = +4.85), & LEFT GLASS WALL (lx = -4.85)
   const backWall = host.addBox(9.8, 3.35, 0.18, 0, 1.74, -3.65, wallWarmMat, g, true, true);
@@ -565,16 +641,38 @@ export function buildDedicatedLaundryBuilding(
   addPottedPalm(host, g, 3.25, 3.1, 0.95);
   addPottedPalm(host, g, -3.55, -0.35, 1.05);
 
-  // 8. CENTER ISLAND: RECEPTION CASHIER COUNTER + BACK FOLDING TABLE + QUEUE STANCHIONS!
-  // Front Cashier Counter (lz = +0.55)
-  const counterBaseMat = host.mat(0xe5e7eb, 0.55);
-  host.addBox(3.1, 0.96, 0.74, 0.15, 0.62, 0.55, counterBaseMat, g, true, true);
-  host.addBox(3.22, 0.08, 0.84, 0.15, 1.14, 0.55, woodLightMat, g, false, true);
+  // Cozy woven beige rug under waiting lounge + wooden accent wall slats
+  host.addBox(1.35, 0.015, 2.1, 4.05, 0.148, 2.65, host.mat(0xd6c7b2, 0.94), g, false, true);
+  for (let i = 0; i < 6; i++) {
+    host.addBox(0.04, 2.35, 0.07, 4.74, 1.45, 1.85 + i * 0.28, woodLightMat, g, false, false);
+  }
+  // Round wall clock on the back wall between Price List and Setrika Uap
+  const clockFrame = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.04, 16), woodFrameMat);
+  clockFrame.rotation.x = Math.PI / 2;
+  clockFrame.position.set(2.35, 2.65, -3.53);
+  g.add(clockFrame);
+  const clockFace = new THREE.Mesh(new THREE.CircleGeometry(0.2, 16), host.mat(0xfefce8, 0.4));
+  clockFace.position.set(2.35, 2.65, -3.5);
+  g.add(clockFace);
+  host.addBox(0.02, 0.13, 0.01, 2.35, 2.7, -3.49, slateDarkMat, g, false, false);
+  host.addBox(0.1, 0.02, 0.01, 2.4, 2.65, -3.49, slateDarkMat, g, false, false);
+
+  // 8. CENTER ISLAND: REALISTIC RECEPTION CASHIER COUNTER + SPACIOUS CORRIDOR + BACK FOLDING TABLE!
+  const counterBaseMat = host.mat(0xf1f5f9, 0.45);
+  host.addBox(2.9, 0.92, 0.72, 0.15, 0.64, 0.55, counterBaseMat, g, true, true);
+  host.addBox(2.84, 0.1, 0.64, 0.15, 0.19, 0.55, slateDarkMat, g, false, false);
+  host.addBox(2.8, 0.025, 0.03, 0.15, 0.24, 0.9, new THREE.MeshBasicMaterial({ color: 0xfde68a }), g, false, false);
+  for (const sx of [-1.22, -1.12, 1.42, 1.52]) {
+    host.addBox(0.055, 0.84, 0.04, sx, 0.66, 0.91, woodLightMat, g, false, false);
+  }
+  host.addBox(3.04, 0.08, 0.84, 0.15, 1.14, 0.55, woodLightMat, g, false, true);
   // Star emblem + dynamic "<KosName> Laundry" logo plate on front of counter!
   const logoTex = makeCanvasTexture(384, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#e5e7eb';
+    ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, w, h);
-    // Colorful star badge on left
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(3, 3, w - 6, h - 6);
     ctx.fillStyle = '#f59e0b';
     ctx.beginPath();
     ctx.arc(64, 64, 34, 0, Math.PI * 2);
@@ -588,7 +686,6 @@ export function buildDedicatedLaundryBuilding(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('★', 64, 64);
-    // Dynamic laundry brand name
     ctx.fillStyle = '#1e293b';
     ctx.font = 'bold 30px sans-serif';
     ctx.textAlign = 'left';
@@ -597,26 +694,66 @@ export function buildDedicatedLaundryBuilding(
     ctx.font = 'bold 18px sans-serif';
     ctx.fillText('Bersih · Rapi · Wangi', 114, 88, w - 126);
   });
-  const logoPlate = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 0.72), new THREE.MeshBasicMaterial({ map: logoTex }));
-  logoPlate.position.set(0.15, 0.64, 0.93);
+  const logoPlate = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.72), new THREE.MeshBasicMaterial({ map: logoTex }));
+  logoPlate.position.set(0.15, 0.66, 0.925);
   g.add(logoPlate);
 
-  // Dual POS monitors + card readers on the front counter (interactive kasir!)
+  // Realistic POS terminals, cash drawer, receipt printer & acrylic QRIS standee on counter!
   const posGroup = new THREE.Group();
-  for (const px of [-0.55, 0.75]) {
-    host.addBox(0.32, 0.24, 0.05, px, 1.38, 0.45, slateDarkMat, posGroup, false, false);
-    host.addBox(0.28, 0.18, 0.02, px, 1.38, 0.42, host.mat(0x38bdf8, 0.25), posGroup, false, false);
-    host.addBox(0.08, 0.14, 0.08, px, 1.24, 0.46, slateDarkMat, posGroup, false, false);
-    host.addBox(0.14, 0.05, 0.18, px + 0.26, 1.2, 0.62, slateDarkMat, posGroup, false, false);
+  const posScreenTex = makeCanvasTexture(128, 96, (ctx, w, h) => {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(6, 6, w - 12, 20);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('POS KASIR', 12, 20);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(8, 34, 48, 22);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(64, 34, 54, 22);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(8, 64, 110, 22);
+  });
+  const posScreenMat = new THREE.MeshBasicMaterial({ map: posScreenTex });
+  for (const px of [-0.55, 0.72]) {
+    host.addBox(0.38, 0.08, 0.3, px, 1.22, 0.45, slateDarkMat, posGroup, false, false);
+    host.addBox(0.34, 0.25, 0.04, px, 1.44, 0.43, slateDarkMat, posGroup, false, false);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.21), posScreenMat);
+    scr.position.set(px, 1.44, 0.405);
+    scr.rotation.y = Math.PI;
+    posGroup.add(scr);
+    host.addBox(0.08, 0.14, 0.08, px, 1.3, 0.45, slateDarkMat, posGroup, false, false);
+    host.addBox(0.14, 0.1, 0.16, px + 0.28, 1.23, 0.52, slateDarkMat, posGroup, false, false);
+    host.addBox(0.08, 0.06, 0.01, px + 0.28, 1.3, 0.54, host.mat(0xffffff, 0.6), posGroup, false, false);
   }
-  // Small detergent display rack attached to left edge of counter
-  host.addBox(0.34, 0.98, 0.56, -1.58, 0.63, 0.55, woodLightMat, posGroup, false, false);
-  for (let i = 0; i < 3; i++) {
-    host.addBox(0.16, 0.18, 0.14, -1.58, 0.44 + i * 0.28, 0.55, host.mat(bottleColors[i], 0.45), posGroup, false, false);
-  }
+  const qrisTex = makeCanvasTexture(128, 160, (ctx, w, h) => {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, 0, w, 28);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('QRIS', w / 2, 20);
+    ctx.fillStyle = '#0f172a';
+    for (let r = 0; r < 6; r++) {
+      for (let c = 0; c < 6; c++) {
+        if ((r + c * 2) % 3 !== 0) ctx.fillRect(22 + c * 14, 42 + r * 14, 10, 10);
+      }
+    }
+    ctx.fillStyle = '#475569';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('SCAN BAYAR', w / 2, 146);
+  });
+  host.addBox(0.18, 0.24, 0.03, 0.15, 1.3, 0.78, host.mat(0xf8fafc, 0.25), posGroup, false, false);
+  const qrisFace = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.21), new THREE.MeshBasicMaterial({ map: qrisTex }));
+  qrisFace.position.set(0.15, 1.3, 0.798);
+  posGroup.add(qrisFace);
+
   const posBadge = makeBadgeSprite('KASIR', '#0f766e');
   posBadge.scale.set(0.62, 0.42, 1);
-  posBadge.position.set(0.15, 1.82, 0.55);
+  posBadge.position.set(0.15, 1.88, 0.55);
   posGroup.add(posBadge);
   tagInteractable(posGroup, {
     id: 'laundry_pos',
@@ -626,38 +763,59 @@ export function buildDedicatedLaundryBuilding(
   host.interactables.push(posGroup);
   g.add(posGroup);
 
-  // Back Folding Table (lz = -0.62) with wood cabinets & neat pastel folded clothes stacks!
-  host.addBox(3.0, 0.88, 0.66, 0.15, 0.58, -0.62, woodLightMat, g, true, true);
-  host.addBox(3.12, 0.07, 0.74, 0.15, 1.06, -0.62, host.mat(0xf1f5f9, 0.42), g, false, true);
-  // Folded colorful laundry stacks
+  // Back Folding Table shifted back to lz = -1.35 (leaving a WIDE 1.2m clear corridor behind cashier!)
+  host.addBox(2.5, 0.86, 0.58, 0.15, 0.57, -1.35, woodLightMat, g, true, true);
+  host.addBox(2.62, 0.07, 0.66, 0.15, 1.04, -1.35, host.mat(0xf8fafc, 0.35), g, false, true);
   const foldStacks: [number, number[]][] = [
-    [-0.55, [0x86efac, 0xf8fafc, 0x86efac]],
-    [0.15, [0xfca5a5, 0xfef3c7, 0x93c5fd]],
-    [0.85, [0x93c5fd, 0xf8fafc, 0xc4b5fd]],
+    [-0.65, [0x86efac, 0xf8fafc, 0x6ee7b7, 0xfef3c7]],
+    [0.12, [0xfca5a5, 0xfef3c7, 0x93c5fd]],
+    [0.85, [0x93c5fd, 0xf8fafc, 0xc4b5fd, 0xfbcfe8]],
   ];
   for (const [fx, cols] of foldStacks) {
     cols.forEach((col, ci) => {
-      host.addBox(0.42, 0.09, 0.34, fx, 1.14 + ci * 0.095, -0.62, host.mat(col, 0.85), g, false, false);
+      const layer = new THREE.Mesh(
+        new THREE.BoxGeometry(0.38 - ci * 0.015, 0.075, 0.3 - ci * 0.01),
+        host.mat(col, 0.9)
+      );
+      layer.position.set(fx + (ci % 2 === 0 ? 0.01 : -0.01), 1.11 + ci * 0.076, -1.35);
+      layer.rotation.y = (ci - 1) * 0.05;
+      g.add(layer);
     });
   }
+  const hamperMat = host.mat(0xb08968, 0.88, woodTex);
+  const hamper = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.52, 14), hamperMat);
+  hamper.position.set(-1.38, 0.4, -1.35);
+  g.add(hamper);
+  const hamperCloth = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), host.mat(0x93c5fd, 0.9));
+  hamperCloth.scale.set(1, 0.55, 1);
+  hamperCloth.position.set(-1.38, 0.66, -1.35);
+  g.add(hamperCloth);
 
-  // Queue stanchions (tiang antrean) in front of the counter (lz = +2.2)
-  for (const qx of [-1.25, 0.15, 1.55]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.78, 8), host.mat(0x94a3b8, 0.3));
-    post.position.set(qx, 0.53, 2.35);
+  // Side decorative queue posts flanking the counter (center walkway 100% OPEN so nothing blocks cashier!)
+  for (const qx of [-1.62, 1.92]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.78, 10), aluFrameMat);
+    post.position.set(qx, 0.53, 1.55);
     g.add(post);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.04, 10), slateDarkMat);
-    base.position.set(qx, 0.16, 2.35);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.04, 12), slateDarkMat);
+    base.position.set(qx, 0.16, 1.55);
     g.add(base);
   }
-  host.addBox(1.38, 0.045, 0.02, -0.55, 0.84, 2.35, host.mat(0x1e3a8a, 0.6), g, false, false);
-  host.addBox(1.38, 0.045, 0.02, 0.85, 0.84, 2.35, host.mat(0x1e3a8a, 0.6), g, false, false);
 
-  // Suspended linear pendant LED lamp hanging above the counter island
-  host.addBox(2.9, 0.08, 0.16, 0.15, 2.86, 0.25, slateDarkMat, g, false, false);
-  host.addBox(2.8, 0.03, 0.12, 0.15, 2.81, 0.25, new THREE.MeshBasicMaterial({ color: 0xfef9c3 }), g, false, false);
-  host.addBox(0.03, 0.55, 0.03, -0.95, 3.14, 0.25, slateDarkMat, g, false, false);
-  host.addBox(0.03, 0.55, 0.03, 1.25, 3.14, 0.25, slateDarkMat, g, false, false);
+  // Suspended warm pendant lamp trio + linear LED bar above cashier island
+  host.addBox(2.7, 0.07, 0.14, 0.15, 2.86, 0.55, slateDarkMat, g, false, false);
+  host.addBox(2.6, 0.03, 0.1, 0.15, 2.81, 0.55, new THREE.MeshBasicMaterial({ color: 0xfef3c7 }), g, false, false);
+  for (const rx of [-0.95, 1.25]) {
+    host.addBox(0.025, 0.55, 0.025, rx, 3.14, 0.55, slateDarkMat, g, false, false);
+  }
+  for (const dx of [-0.65, 0.15, 0.95]) {
+    const dome = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.14, 12), slateDarkMat);
+    dome.position.set(dx, 2.65, -1.35);
+    g.add(dome);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    bulb.position.set(dx, 2.57, -1.35);
+    g.add(bulb);
+    host.addBox(0.015, 0.72, 0.015, dx, 3.06, -1.35, slateDarkMat, g, false, false);
+  }
 
   // 9. ROOF + MODERN EXTERIOR FACADE SIGN (hides cleanly when Juragan walks inside!)
   const roofGrp = new THREE.Group();
