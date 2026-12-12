@@ -660,14 +660,17 @@ button, input, select, textarea {
   50% { transform: translateY(-5px) rotate(0.6deg); }
 }
 
-.title-brand-icon {
-  width: clamp(62px, 8vw, 88px);
-  height: clamp(62px, 8vw, 88px);
-  border-radius: 20px;
-  flex-shrink: 0;
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.4);
-  border: 2px solid rgba(255, 255, 255, 0.4);
-  animation: titleIconSway 3.2s ease-in-out infinite;
+.title-logo-leaf {
+  font-size: clamp(20px, 3vw, 30px);
+  line-height: 1;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.4));
+  user-select: none;
+}
+.title-logo-leaf-l {
+  transform: rotate(-18deg) translateY(6px);
+}
+.title-logo-leaf-r {
+  transform: rotate(14deg) translateY(-4px);
 }
 
 @keyframes titleIconSway {
