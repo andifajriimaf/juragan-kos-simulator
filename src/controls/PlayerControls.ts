@@ -21,7 +21,7 @@ export class PlayerControls {
   public isoYaw = Math.atan2(7.2, 9.4); // 360° orbitable camera yaw
   public isoPitch = 0.66; // 0.36 (low) .. 1.12 (high)
   public wasDragging = false; // true after drag so click-to-walk doesn't fire accidentally
-  public laundryCamView: LaundryCamView = 'counter';
+  public laundryCamView: LaundryCamView = 'overview';
   private autoYawTarget: number | null = null;
   private autoPitchTarget: number | null = null;
 
@@ -101,12 +101,13 @@ export class PlayerControls {
     this.playerPos.z += Math.cos(this.charFacingYaw) * 0.85;
   }
 
-  /** Apakah lahan Blok B sudah dibeli; disinkronkan dari `update(state)` tiap frame. */
+  /** Apakah lahan Blok B & lahan Laundry sebelah kanan sudah aktif; disinkronkan dari `update(state)` tiap frame. */
   private hasBlockB = false;
+  private hasLaundryLot = false;
 
   public setWalkTarget(x: number, z: number) {
     this.standUpForward();
-    const target = clampWalkArea(x, z, this.hasBlockB);
+    const target = clampWalkArea(x, z, this.hasBlockB, this.hasLaundryLot);
     if (this.walkTarget) this.walkTarget.set(target.x, 0, target.z);
     else this.walkTarget = new THREE.Vector3(target.x, 0, target.z);
   }
@@ -286,6 +287,7 @@ export class PlayerControls {
     // Sinkronkan tiap frame (bukan hanya saat bergerak!) supaya tap-to-walk pertama setelah
     // memuat save atau membeli Lahan Blok B sudah memakai batas area yang benar.
     this.hasBlockB = Boolean(state.upgrades.lahan_baru);
+    this.hasLaundryLot = Boolean(state.upgrades.lahan_baru && state.sideBusiness === 'laundry');
 
     if (this.departureWaypoints.length > 0) {
       const wp = this.departureWaypoints[0];
@@ -365,11 +367,26 @@ export class PlayerControls {
         const activeSpeed = wantsSprint ? this.moveSpeed * 1.38 : this.moveSpeed;
         this.isSprinting = wantsSprint;
         if (this.isInsideLaundry(state) && this.laundryCamView !== 'free') {
-          // Align WASD / joystick directly to the fixed Laundry camera view!
-          // 'counter' looks toward -X (right = -Z); 'machines' looks toward +X (right = +Z).
-          const sign = this.laundryCamView === 'machines' ? 1 : -1;
-          vx = sign * forward * activeSpeed * dt;
-          vz = sign * strafe * activeSpeed * dt;
+          // Align WASD / joystick directly to the active Laundry camera angle
+          let fwdX = 0;
+          let fwdZ = -1;
+          if (this.laundryCamView === 'overview') {
+            fwdX = 0.54;
+            fwdZ = -0.84;
+          } else if (this.laundryCamView === 'counter') {
+            fwdX = 0;
+            fwdZ = 1;
+          } else if (this.laundryCamView === 'machines') {
+            fwdX = 0;
+            fwdZ = -1;
+          } else if (this.laundryCamView === 'ironing') {
+            fwdX = 1;
+            fwdZ = 0;
+          }
+          const rightX = -fwdZ;
+          const rightZ = fwdX;
+          vx = (fwdX * forward + rightX * strafe) * activeSpeed * dt;
+          vz = (fwdZ * forward + rightZ * strafe) * activeSpeed * dt;
         } else if (this.cameraMode === 'isometric') {
           // Move aligned to current rotated isometric camera yaw (works inside Laundry 360° POV too!)
           const fwdX = -Math.sin(this.isoYaw);
@@ -461,7 +478,7 @@ export class PlayerControls {
         this.playerPos.z = nextZ;
         resolvePlayerCollisions(this.playerPos, this.playerRadius, colliders, state);
 
-        const walk = clampPlayerPosition(this.playerPos.x, this.playerPos.z, curZ, this.hasBlockB);
+        const walk = clampPlayerPosition(this.playerPos.x, this.playerPos.z, curZ, this.hasBlockB, this.hasLaundryLot);
         this.playerPos.x = walk.x;
         this.playerPos.z = walk.z;
 

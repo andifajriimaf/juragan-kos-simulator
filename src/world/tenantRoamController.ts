@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameState, RoomState } from '../types';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { computeSideDetour, findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam';
+import { LAUNDRY_LOT } from './laundryBounds';
 import { getSkybridgeJunctionWaypoint, getStairwayUpWaypoints } from './tenantWaypoints';
 
 export interface TenantRoamState {
@@ -126,7 +127,7 @@ function updateRoamIdleMode(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx:
         const roll = Math.random();
         const facilitySpots: [number, number, number][] = [];
         if (state.upgrades.lahan_baru && state.sideBusiness === 'laundry') {
-          facilitySpots.push([18.5, 0.65, -Math.PI * 0.5], [18.2, 2.6, -Math.PI * 0.45]);
+          facilitySpots.push([LAUNDRY_LOT.centerX - 1.65, LAUNDRY_LOT.doorZ + 1.2, Math.PI]);
         }
         if (state.yardDecor?.gazebo_taman) {
           facilitySpots.push([-3.55, 2.8, -Math.PI * 0.5]);
@@ -455,7 +456,7 @@ function pickYardSpotForRoam(host: TenantRoamHost, idx: number, pos: THREE.Vecto
         [7.45, 4.65, Math.PI]
       );
       if (state.sideBusiness === 'laundry') {
-        spots.push([18.5, 0.65, -Math.PI * 0.5], [18.2, 2.6, -Math.PI * 0.45]);
+        spots.push([LAUNDRY_LOT.centerX - 1.65, LAUNDRY_LOT.doorZ + 1.2, Math.PI]);
       }
     }
     if (state.yardDecor?.gazebo_taman) {

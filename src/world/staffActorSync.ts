@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameState } from '../types';
 import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { makeBadgeSprite, tagInteractable } from './kosUtils';
+import { LAUNDRY_LOT } from './laundryBounds';
 
 export interface StaffActorSyncHost {
   readonly scene: THREE.Scene;
@@ -134,8 +135,8 @@ export function syncStaffActorsVisual(host: StaffActorSyncHost, state: GameState
       .then((rig) => {
         host.laundryStaffSpawning = false;
         if (!state.laundryStaffHired || state.sideBusiness !== 'laundry') return;
-        rig.group.position.set(18.65, 0.02, 2.55);
-        rig.group.rotation.y = -Math.PI / 2;
+        rig.group.position.set(LAUNDRY_LOT.staffHomeX, 0.14, LAUNDRY_LOT.staffHomeZ);
+        rig.group.rotation.y = 0;
         rig.setWalking(false);
         const bDirty = host.createLaundryBasketMesh(false, 4);
         bDirty.position.set(0, 0.92, 0.36);

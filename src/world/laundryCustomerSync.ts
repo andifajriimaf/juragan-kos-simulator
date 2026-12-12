@@ -33,7 +33,7 @@ export interface LaundryCustomerSyncHost {
   setSpriteBadge(sprite: THREE.Sprite, text: string, bg: string): void;
 }
 
-const SLOT_XS: readonly number[] = [-1.55, 0, 1.55];
+const SLOT_XS: readonly number[] = [-0.65, 0.15, 0.95];
 
 export function syncLaundryCustomersVisuals(
   host: LaundryCustomerSyncHost,
@@ -79,8 +79,8 @@ export function syncLaundryCustomersVisuals(
       host.departingLaundryCustomers.push({
         root: vis.root,
         rig: vis.rig,
-        exitX: 2.2,
-        exitZ: 5.8,
+        exitX: -1.65,
+        exitZ: 5.5,
       });
       host.laundryCustomerVisuals.delete(cid);
     }
@@ -91,7 +91,7 @@ export function syncLaundryCustomersVisuals(
     let vis = host.laundryCustomerVisuals.get(cust.id);
     if (!vis) {
       const root = new THREE.Group();
-      root.position.set(1.9 + idx * 0.45, 0, 5.4);
+      root.position.set(-1.65 + (idx - 1) * 0.25, 0.14, 5.2);
       root.rotation.y = Math.PI;
       const basket = host.createLaundryBasketMesh(false, cust.clothesCount);
       basket.position.set(0, 0.86, 0.34);
@@ -114,7 +114,7 @@ export function syncLaundryCustomersVisuals(
         badge,
         lastBadgeKey: `${cust.clothesCount}PCS|#f97316`,
         targetX: sx,
-        targetZ: 2.95,
+        targetZ: 1.65,
         clothesCount: cust.clothesCount,
       };
       host.laundryCustomerVisuals.set(cust.id, vis);

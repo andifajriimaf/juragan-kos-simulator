@@ -1,5 +1,7 @@
 import { sfx } from '../../audio';
 import type { GameState } from '../../types';
+import type { LaundryCamView } from '../../controls/camera';
+import { formatLaundryBrandName, isPointInsideLaundryInterior } from '../../world/laundryBounds';
 
 export interface LaundryUiFlowsHost {
   readonly state: GameState;
@@ -7,13 +9,13 @@ export interface LaundryUiFlowsHost {
   readonly modalOpen: boolean;
   readonly phoneVisible: boolean;
   readonly playerPos: { readonly x: number; readonly z: number };
-  readonly laundryCamView: 'counter' | 'machines' | 'free';
+  readonly laundryCamView: LaundryCamView;
   laundryPanelOpen: boolean;
   lastLaundryServeBarHtml: string;
   ensureLaundry(): NonNullable<GameState['laundry']>;
   ensureRisk(): NonNullable<GameState['risk']>;
   isLaundryOpen(): boolean;
-  focusLaundryCamera(view: 'counter' | 'machines'): void;
+  focusLaundryCamera(view: 'overview' | 'counter' | 'machines' | 'ironing'): void;
   openLaundryPanelModal(): void;
   openLaundryCashierModal(slotIdx: number, returnToLaundryPanel?: boolean): void;
   openModal(title: string, bodyHtml: string): void;
@@ -32,10 +34,7 @@ export function renderLaundryServeBar(host: LaundryUiFlowsHost): void {
     !host.phoneVisible &&
     host.state.sideBusiness === 'laundry' &&
     host.state.upgrades.lahan_baru &&
-    p.x >= 18.08 &&
-    p.x <= 20.95 &&
-    p.z >= 0.08 &&
-    p.z <= 4.98;
+    isPointInsideLaundryInterior(p.x, p.z);
 
   if (!insideLaundry) {
     if (!bar.classList.contains('hidden')) bar.classList.add('hidden');
@@ -46,11 +45,12 @@ export function renderLaundryServeBar(host: LaundryUiFlowsHost): void {
   const laundry = host.ensureLaundry();
   const held = laundry.held;
   const view = host.laundryCamView;
+  const brandName = formatLaundryBrandName(host.state.kosName);
   const heldText = held
     ? held.clean
       ? `✨ Bawa Kering: ${held.customerName}`
       : `🧺 Bawa Kotor: ${held.customerName} (${held.clothesCount} pcs)`
-    : '🖐️ Tangan Kosong · Mode Jaga Laundry';
+    : `🧺 ${brandName} · Mode Simulator`;
 
   let slotsHtml = '';
   if (view === 'machines') {
@@ -98,8 +98,10 @@ export function renderLaundryServeBar(host: LaundryUiFlowsHost): void {
       <div class="lbar-top">
         <span class="lbar-held">${heldText}</span>
         <div class="lbar-tabs">
+          <button class="lbar-tab ${view === 'overview' ? 'active' : ''}" data-lbar-view="overview">🏠 Toko</button>
           <button class="lbar-tab ${view === 'counter' ? 'active' : ''}" data-lbar-view="counter">👥 Konter</button>
           <button class="lbar-tab ${view === 'machines' ? 'active' : ''}" data-lbar-view="machines">🫧 Mesin</button>
+          <button class="lbar-tab ${view === 'ironing' ? 'active' : ''}" data-lbar-view="ironing">💨 Setrika</button>
           <button class="lbar-tab ${view === 'free' ? 'active' : ''}" data-lbar-view="free">🎥 Bebas</button>
           <button class="lbar-tab exit" data-lbar-exit="1">Keluar</button>
         </div>

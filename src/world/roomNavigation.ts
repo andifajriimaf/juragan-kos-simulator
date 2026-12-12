@@ -1,5 +1,6 @@
 import { getExitRoomBaseWaypoints, type TenantWaypoint } from './tenantWaypoints.ts';
 import { getKolamSafeWaypoints } from './pondWaypoints.ts';
+import { LAUNDRY_LOT } from './laundryBounds.ts';
 
 export interface RoofBoundsContext {
   blockBActive: boolean;
@@ -14,11 +15,23 @@ export function isUnderRoofInBounds(x: number, y: number, z: number, ctx: RoofBo
   if (ctx.blockBActive && x >= 7.8 && x <= 21.8 && z >= -11.2 && z <= -1.1) return true;
   // Floor 2 roofed corridor & connecting bridge
   if (y >= 2.2 && z <= -1.0) return true;
-  // Side Business building (Laundry / Warung / Kios on Blok B right side, x=19.65, z=2.55)
+  // Dedicated Laundry building on the adjacent lot right next to Blok B
+  if (
+    ctx.blockBActive &&
+    ctx.sideBusiness === 'laundry' &&
+    x >= LAUNDRY_LOT.roofMinX &&
+    x <= LAUNDRY_LOT.roofMaxX &&
+    z >= LAUNDRY_LOT.roofMinZ &&
+    z <= LAUNDRY_LOT.roofMaxZ
+  ) {
+    return true;
+  }
+  // Other side business kiosk (Warung / Kios on Blok B right side, x=19.65, z=2.55)
   if (
     ctx.blockBActive &&
     ctx.sideBusiness &&
     ctx.sideBusiness !== 'none' &&
+    ctx.sideBusiness !== 'laundry' &&
     x >= 16.4 &&
     x <= 22.8 &&
     z >= -0.6 &&

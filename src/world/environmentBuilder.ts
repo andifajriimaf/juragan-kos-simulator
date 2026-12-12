@@ -21,6 +21,7 @@ export interface EnvironmentBuilderHost {
   roadMat: THREE.MeshStandardMaterial | null;
   roadTileMat: THREE.MeshStandardMaterial | null;
   yardFloorMat: THREE.MeshStandardMaterial | null;
+  laundryExpansionLotGroup?: THREE.Group | null;
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
   /** Optional: receive each Juragan-home upgrade stage group (0 simple, 1 upgraded, 2 luxury). */
   registerJuraganHomeStage?: (stage: number, group: THREE.Group) => void;
@@ -304,6 +305,9 @@ function buildExpansionLots(host: EnvironmentBuilderHost): void {
     host.interactables.push(signPivot);
     lotGroup.add(signPivot);
     host.scene.add(lotGroup);
+    if (futureLotIdx === 3) {
+      host.laundryExpansionLotGroup = lotGroup;
+    }
   }
 }
 

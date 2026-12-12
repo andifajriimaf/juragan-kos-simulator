@@ -168,6 +168,8 @@ import { updateRaycastTarget, type RaycastTargetHost } from './ui/interactions/r
 import { launchRpgDialogue } from './ui/dialogue/rpgDialogueLauncher';
 import { launchQuickRepairMinigame } from './ui/modals/quickRepairMinigame';
 import { launchSweepCleanMinigame } from './ui/modals/sweepCleanMinigame';
+import { isPointInsideLaundryInterior, LAUNDRY_LOT } from './world/laundryBounds';
+import type { LaundryCamView } from './controls/camera';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
 import { openSettingsModal, type SettingsModalHost } from './ui/modals/settingsModal';
@@ -2026,19 +2028,20 @@ class JuraganKosGame {
       if (!target) return;
       if (target.dataset.lbarView) {
         sfx.playClick();
-        const v = target.dataset.lbarView as 'counter' | 'machines' | 'free';
+        const v = target.dataset.lbarView as LaundryCamView;
         this.controls.laundryCamView = v;
-        if (v === 'machines') this.controls.charFacingYaw = Math.PI / 2;
-        else if (v === 'counter') this.controls.charFacingYaw = -Math.PI / 2;
+        if (v === 'machines') this.controls.charFacingYaw = Math.PI;
+        else if (v === 'counter') this.controls.charFacingYaw = 0;
+        else if (v === 'ironing') this.controls.charFacingYaw = Math.PI / 2;
         this.updateLaundryServeBar();
         return;
       }
       if (target.dataset.lbarExit) {
         sfx.playClick();
-        this.controls.laundryCamView = 'counter';
-        // Step right outside the side door of Laundry (19.22, 0.05) into Blok B yard, not teleported to front fence!
-        this.controls.playerPos.set(19.15, 0, -0.95);
-        this.controls.charFacingYaw = Math.PI;
+        this.controls.laundryCamView = 'overview';
+        // Step right outside the front double glass entrance onto the Laundry entry apron!
+        this.controls.playerPos.set(LAUNDRY_LOT.centerX - 1.65, 0, LAUNDRY_LOT.doorZ + 1.25);
+        this.controls.charFacingYaw = 0;
         this.controls.clearWalkTarget();
         this.updateLaundryServeBar();
         return;
@@ -3204,16 +3207,18 @@ class JuraganKosGame {
 
   private lastLaundryServeBarHtml = '';
 
-  /** Auto-switch Warteg-style fixed camera inside Laundry between stacked machines & customer counter! */
-  private focusLaundryCamera(target: 'machines' | 'counter') {
+  /** Auto-switch camera inside the dedicated Laundry Simulator between overview, counter, machines & ironing! */
+  private focusLaundryCamera(target: 'overview' | 'machines' | 'counter' | 'ironing') {
     if (this.state.sideBusiness !== 'laundry') return;
     const p = this.controls.playerPos;
-    const insideLaundry = p.x >= 18.08 && p.x <= 20.95 && p.z >= 0.08 && p.z <= 4.98;
+    const insideLaundry = isPointInsideLaundryInterior(p.x, p.z);
     if (!insideLaundry) return;
-    if (this.controls.laundryCamView !== 'free') {
+    if (this.controls.laundryCamView !== 'free' && this.controls.laundryCamView !== 'overview') {
       this.controls.laundryCamView = target;
     }
-    this.controls.charFacingYaw = target === 'machines' ? Math.PI / 2 : -Math.PI / 2;
+    if (target === 'machines') this.controls.charFacingYaw = Math.PI;
+    else if (target === 'counter') this.controls.charFacingYaw = 0;
+    else if (target === 'ironing') this.controls.charFacingYaw = Math.PI / 2;
     this.updateLaundryServeBar();
   }
 

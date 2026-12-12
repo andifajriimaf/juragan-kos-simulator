@@ -1,5 +1,6 @@
 // Batas area jalan yang sah — satu sumber kebenaran untuk tap-to-walk (PlayerControls.setWalkTarget)
 // dan clamp per-frame. Murni (tanpa THREE) supaya bisa diuji.
+import { LAUNDRY_LOT } from './laundryBounds.ts';
 
 export const WALK_AREA = {
   minX: -32.8,
@@ -15,14 +16,31 @@ export const WALK_AREA = {
   roadZ: 6.35,
 } as const;
 
+function isInsideLaundryLotFootprint(x: number, z: number): boolean {
+  return (
+    x >= LAUNDRY_LOT.lotMinX &&
+    x <= LAUNDRY_LOT.lotMaxX &&
+    z >= LAUNDRY_LOT.lotMinZ &&
+    z <= LAUNDRY_LOT.lotMaxZ
+  );
+}
+
 /**
  * Clamp tujuan/posisi ke area jalan yang sah.
- * Di luar petak kos (Blok A/B) pemain diturunkan ke jalan (z >= roadZ) supaya tidak
- * berhenti di batas pagar sambil tetap beranimasi jalan.
+ * Di luar petak kos (Blok A/B) — kecuali di lahan Laundry sebelah kanan Blok B jika sudah aktif —
+ * pemain diturunkan ke jalan (z >= roadZ) supaya tidak berhenti di batas pagar sambil tetap beranimasi jalan.
  */
-export function clampWalkArea(x: number, z: number, hasBlockB: boolean): { x: number; z: number } {
+export function clampWalkArea(
+  x: number,
+  z: number,
+  hasBlockB: boolean,
+  hasLaundryLot = false
+): { x: number; z: number } {
   const clampedX = Math.max(WALK_AREA.minX, Math.min(WALK_AREA.maxX, x));
   let clampedZ = Math.max(WALK_AREA.minZ, Math.min(WALK_AREA.maxZ, z));
+  if (hasLaundryLot && isInsideLaundryLotFootprint(clampedX, clampedZ)) {
+    return { x: clampedX, z: clampedZ };
+  }
   const yardMaxX = hasBlockB ? WALK_AREA.yardMaxXWithBlockB : WALK_AREA.yardMaxXWithoutBlockB;
   if ((clampedX < WALK_AREA.yardMinX || clampedX > yardMaxX) && clampedZ < WALK_AREA.roadZ) {
     clampedZ = WALK_AREA.roadZ;
@@ -32,22 +50,31 @@ export function clampWalkArea(x: number, z: number, hasBlockB: boolean): { x: nu
 
 /**
  * Clamp posisi berjalan per-frame agar pemain yang berada di dalam halaman tertahan di tembok
- * samping (clamp X, tidak pernah teleport ke jalan di depan), sedangkan pemain di jalan tidak
+ * samping (clamp X, tidak pernah teleport ke depan), sedangkan pemain di jalan tidak
  * bisa masuk ke lahan samping yang belum dibeli (clamp Z ke roadZ).
  */
 export function clampPlayerPosition(
   x: number,
   z: number,
   prevZ: number,
-  hasBlockB: boolean
+  hasBlockB: boolean,
+  hasLaundryLot = false
 ): { x: number; z: number } {
   let clampedX = Math.max(WALK_AREA.minX, Math.min(WALK_AREA.maxX, x));
   let clampedZ = Math.max(WALK_AREA.minZ, Math.min(WALK_AREA.maxZ, z));
+  if (hasLaundryLot && isInsideLaundryLotFootprint(clampedX, clampedZ)) {
+    return { x: clampedX, z: clampedZ };
+  }
   const yardMaxX = hasBlockB ? WALK_AREA.yardMaxXWithBlockB : WALK_AREA.yardMaxXWithoutBlockB;
   if ((clampedX < WALK_AREA.yardMinX || clampedX > yardMaxX) && clampedZ < WALK_AREA.roadZ) {
     if (prevZ < WALK_AREA.roadZ) {
-      // Sudah di dalam halaman: tahan di tembok samping (kiri/kanan), jangan teleport ke depan!
-      clampedX = Math.max(WALK_AREA.yardMinX, Math.min(yardMaxX, clampedX));
+      if (hasLaundryLot && clampedX >= LAUNDRY_LOT.lotMinX - 0.6) {
+        clampedX = Math.max(LAUNDRY_LOT.lotMinX, Math.min(LAUNDRY_LOT.lotMaxX, clampedX));
+        clampedZ = Math.max(LAUNDRY_LOT.lotMinZ, clampedZ);
+      } else {
+        // Sudah di dalam halaman: tahan di tembok samping (kiri/kanan), jangan teleport ke depan!
+        clampedX = Math.max(WALK_AREA.yardMinX, Math.min(yardMaxX, clampedX));
+      }
     } else {
       // Dari jalan depan: tahan di batas jalan, jangan masuk lahan samping yang belum dibeli.
       clampedZ = WALK_AREA.roadZ;

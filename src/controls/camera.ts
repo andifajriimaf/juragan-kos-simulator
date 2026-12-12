@@ -1,9 +1,10 @@
 import type * as THREE from 'three';
 import type { GameState } from '../types';
 import type { MutablePoint } from './collision';
+import { isPointInsideLaundryInterior, LAUNDRY_LOT } from '../world/laundryBounds.ts';
 
 export type CameraMode = 'isometric' | 'third_person';
-export type LaundryCamView = 'counter' | 'machines' | 'free';
+export type LaundryCamView = 'overview' | 'counter' | 'machines' | 'ironing' | 'free';
 
 const ISO_BASE_DIST = 14.5;
 
@@ -26,44 +27,53 @@ export interface CameraPose {
 
 export function isInsideLaundryArea(pos: MutablePoint, state?: GameState): boolean {
   if (!state || !state.upgrades.lahan_baru || state.sideBusiness !== 'laundry') return false;
-  return (
-    pos.x >= 18.08 &&
-    pos.x <= 20.95 &&
-    pos.z >= 0.08 &&
-    pos.z <= 4.98
-  );
+  return isPointInsideLaundryInterior(pos.x, pos.z);
 }
 
 /** Write the target camera position/look-at into `out` (laundry fixed views, isometric orbit, or third-person). */
 export function computeDesiredCamera(view: CameraView, insideLaundry: boolean, out: CameraPose): CameraPose {
   const { pos, look } = out;
   if (insideLaundry) {
+    const cx = LAUNDRY_LOT.centerX;
+    const cz = LAUNDRY_LOT.centerZ;
+    if (view.laundryCamView === 'overview') {
+      // Cozy isometric diorama angle framing the entire Laundry interior (front-left looking across counter, washers, & Setrika Uap!)
+      pos.set(cx - 4.4, 6.2, cz + 6.9);
+      look.set(cx + 0.35, 0.95, cz - 0.55);
+      return out;
+    }
     if (view.laundryCamView === 'counter') {
-      // Fixed Warteg-style serving camera in front of the machines (unobstructed view of counter & 3 customers!)
-      pos.set(19.75, 1.72, 2.55);
-      look.set(16.65, 1.22, 2.55);
+      // Serving view from behind the counter facing the cashier desk & customer queue
+      pos.set(cx - 0.1, 2.35, cz - 1.55);
+      look.set(cx - 0.1, 1.05, cz + 2.35);
       return out;
     }
     if (view.laundryCamView === 'machines') {
-      // Positioned at the inner edge of the counter (clear of outside customers/umbrellas) with 58° interior FOV so all 3 Washer-Dryer towers fit cleanly!
-      pos.set(17.95, 1.56, 2.55);
-      look.set(20.42, 1.12, 2.55);
+      // Clear view of the stacked Washer-Dryer bank & "Layanan Laundry Kilat" signage
+      pos.set(cx + 0.35, 2.05, cz + 0.25);
+      look.set(cx + 0.35, 1.25, cz - 3.3);
+      return out;
+    }
+    if (view.laundryCamView === 'ironing') {
+      // Clear view of the "Setrika Uap" steam-press stations & hanging clothes
+      pos.set(cx + 0.65, 2.1, cz + 0.25);
+      look.set(cx + 4.4, 1.25, cz - 0.95);
       return out;
     }
     // Free 360° orbit POV inside Laundry when player chooses 'Kamera Bebas'
-    const dist = 3.1 * Math.max(0.45, Math.min(2.2, view.isoZoom));
-    const pitch = Math.max(0.18, Math.min(1.15, view.isoPitch));
+    const dist = 4.6 * Math.max(0.45, Math.min(2.2, view.isoZoom));
+    const pitch = Math.max(0.22, Math.min(1.15, view.isoPitch));
     const horiz = Math.cos(pitch) * dist;
     const height = Math.sin(pitch) * dist;
     const yawAngle = view.cameraMode === 'isometric' ? view.isoYaw : view.yaw;
     pos.set(
       view.playerPos.x + Math.sin(yawAngle) * horiz,
-      Math.max(1.15, view.playerPos.y + 1.15 + height * 0.72),
+      Math.max(1.35, view.playerPos.y + 1.25 + height * 0.78),
       view.playerPos.z + Math.cos(yawAngle) * horiz
     );
     look.set(
       view.playerPos.x - Math.sin(yawAngle) * 1.45,
-      view.playerPos.y + 1.25,
+      view.playerPos.y + 1.15,
       view.playerPos.z - Math.cos(yawAngle) * 1.45
     );
     return out;

@@ -44,9 +44,9 @@ test('ground height follows the sidewalk and the stairs', () => {
   assert.equal(targetGroundY({ x: 0, y: 0.7, z: 3 }, true, state()), 0.7);
 });
 
-test('laundry interior only counts once the laundry business is open on Blok B', () => {
-  const inside = { x: 19, y: 0, z: 2 };
+test('laundry interior only counts once the laundry business is open on the adjacent lot', () => {
+  const inside = { x: 28.4, y: 0, z: 0.5 };
   assert.equal(isInsideLaundryArea(inside, state({ lahan_baru: true }, { sideBusiness: 'laundry' } as Partial<GameState>)), true);
   assert.equal(isInsideLaundryArea(inside, state({ lahan_baru: true })), false);
-  assert.equal(isInsideLaundryArea({ x: 0, y: 0, z: 2 }, state({ lahan_baru: true }, { sideBusiness: 'laundry' } as Partial<GameState>)), false);
+  assert.equal(isInsideLaundryArea({ x: 19, y: 0, z: 2 }, state({ lahan_baru: true }, { sideBusiness: 'laundry' } as Partial<GameState>)), false);
 });

@@ -55,6 +55,8 @@ import {
 } from './tenantRoamController';
 import { buildGardenPondsGroup } from './gardenPondsBuilder';
 import { buildBlockBExpansionGroup } from './blockBBuilder';
+import { buildDedicatedLaundryBuilding } from './laundryBuildingBuilder';
+import { isPointInsideLaundryInterior, LAUNDRY_LOT } from './laundryBounds';
 import {
   buildSideBusinessProps as buildSideBusinessPropsGroup,
   buildSideBusinessShell as buildSideBusinessShellGroup,
@@ -253,6 +255,7 @@ export class KosWorld {
   private elevatorDoors: { floor: 1 | 2; baseY: number; doorL: THREE.Mesh; doorR: THREE.Mesh; open: number }[] = [];
   private construction = new ConstructionAnimation();
   private sideBusinessGroup = new THREE.Group();
+  private laundryExpansionLotGroup: THREE.Group | null = null;
   private currentSideBusiness: string = '';
   private laundryRoofGroup: THREE.Group | null = null;
   private laundryBackWall: THREE.Object3D | null = null;
@@ -370,8 +373,8 @@ export class KosWorld {
   private laundryStaffSpawning = false;
   private laundryStaffBasketDirty: THREE.Group | null = null;
   private laundryStaffBasketClean: THREE.Group | null = null;
-  private laundryStaffTargetX = 18.65;
-  private laundryStaffTargetZ = 2.55;
+  private laundryStaffTargetX: number = LAUNDRY_LOT.staffHomeX;
+  private laundryStaffTargetZ: number = LAUNDRY_LOT.staffHomeZ;
   private laundryStaffFaceYaw = -Math.PI / 2;
   private laundryStaffCarry: 'none' | 'dirty' | 'clean' = 'none';
   private warungCustomerVisuals = new Map<
@@ -1234,6 +1237,8 @@ export class KosWorld {
       set roadTileMat(v) { self.roadTileMat = v; },
       get yardFloorMat() { return self.yardFloorMat; },
       set yardFloorMat(v) { self.yardFloorMat = v; },
+      get laundryExpansionLotGroup() { return self.laundryExpansionLotGroup; },
+      set laundryExpansionLotGroup(v) { self.laundryExpansionLotGroup = v; },
       mat: (color, roughness, map) => this.mat(color, roughness, map),
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
         this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
@@ -2231,12 +2236,26 @@ export class KosWorld {
       this.setKosName(nextKosName);
     }
 
-    // Rebuild side business kiosk on Blok B when sideBusiness type or luxury upgrade changes
+    // Rebuild side business kiosk (or dedicated Laundry building on the adjacent lot right next to Blok B)
     const sbType = state.sideBusiness || 'none';
     const laundryLux = Boolean(state.upgrades.laundry_mewah);
-    const sbKey = sbType === 'laundry' && laundryLux ? 'laundry_lux' : sbType;
+    const hasDedicatedLaundry = hasBlockB && sbType === 'laundry';
+    if (this.laundryExpansionLotGroup) {
+      this.laundryExpansionLotGroup.visible = !hasDedicatedLaundry;
+    }
+    const sbKey =
+      sbType === 'laundry'
+        ? `laundry_${laundryLux ? 'lux' : 'std'}_${nextKosName}`
+        : sbType;
     if (sbKey !== this.currentSideBusiness) {
-      this.rebuildSideBusinessVisual(sbType, laundryLux);
+      if (sbType === 'laundry') {
+        this.sideBusinessGroup.position.set(LAUNDRY_LOT.centerX, 0, LAUNDRY_LOT.centerZ);
+        this.sideBusinessGroup.rotation.y = 0;
+      } else {
+        this.sideBusinessGroup.position.set(19.65, 0, 2.55);
+        this.sideBusinessGroup.rotation.y = -Math.PI / 2;
+      }
+      this.rebuildSideBusinessVisual(sbType, laundryLux, nextKosName, sbKey);
     }
     this.syncLaundryVisuals(state);
     this.syncWarungTendaVisual(state);
@@ -3117,8 +3136,8 @@ export class KosWorld {
     }
   }
 
-  private rebuildSideBusinessVisual(type: string, laundryLuxury = false) {
-    this.currentSideBusiness = type === 'laundry' && laundryLuxury ? 'laundry_lux' : type;
+  private rebuildSideBusinessVisual(type: string, laundryLuxury = false, kosName = 'Kos Berkah', cacheKey?: string) {
+    this.currentSideBusiness = cacheKey ?? (type === 'laundry' && laundryLuxury ? 'laundry_lux' : type);
     this.laundryMachines = [];
     this.laundryRoofGroup = null;
     this.laundryBackWall = null;
@@ -3155,9 +3174,13 @@ export class KosWorld {
           : type === 'laundry'
           ? 'LAUNDRY KILOAN'
           : 'KIOS & MART 24 JAM';
-      this.buildSideBusinessShell(type, g, isLaundry, isLuxLaundry, accent);
-      this.buildSideBusinessProps(type, g, isLuxLaundry);
-      this.buildSideBusinessSign(type, g, accent, title, isLaundry, isLuxLaundry);
+      if (isLaundry) {
+        buildDedicatedLaundryBuilding(this.getSideBusinessHost(), g, kosName, isLuxLaundry);
+      } else {
+        this.buildSideBusinessShell(type, g, isLaundry, isLuxLaundry, accent);
+        this.buildSideBusinessProps(type, g, isLuxLaundry);
+        this.buildSideBusinessSign(type, g, accent, title, isLaundry, isLuxLaundry);
+      }
       if (type !== 'laundry') {
         tagInteractable(g, {
           id: 'side_business',
@@ -4011,18 +4034,24 @@ export class KosWorld {
   }
 
   private updateWallCutaway(cameraPos: THREE.Vector3, playerPos: THREE.Vector3, isIsometric: boolean, inRoom: boolean, playerFloor: number) {
-    // Smart 360° Line-of-Sight Wall Cutaway for Laundry walls so walls NEVER block camera view of Juragan!
+    // Smart 360° Line-of-Sight Wall Cutaway for the dedicated Laundry building on the adjacent lot!
+    const lcx = LAUNDRY_LOT.centerX;
+    const lcz = LAUNDRY_LOT.centerZ;
+    const playerInLaundryBounds = isPointInsideLaundryInterior(playerPos.x, playerPos.z);
     if (this.laundryBackWall) {
-      const blocksBack = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, 20.85, 21.15, 0.0, 5.1);
+      const blocksBack = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, lcx - 5.0, lcx + 5.0, lcz - 3.9, lcz - 3.45);
       this.laundryBackWall.visible = !blocksBack;
     }
     if (this.laundryRightWall) {
-      const blocksRight = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, 17.5, 21.1, 4.92, 5.18);
+      const blocksRight = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, lcx + 4.65, lcx + 5.1, lcz - 3.9, lcz + 3.85);
       this.laundryRightWall.visible = !blocksRight;
     }
     if (this.laundryLeftWallGroup) {
-      const blocksLeft = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, 17.5, 21.1, -0.08, 0.2);
-      this.laundryLeftWallGroup.visible = !blocksLeft;
+      // Front glass wall cuts away cleanly when Juragan is inside or when the camera looks through the front glass
+      const blocksFront =
+        playerInLaundryBounds ||
+        segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, lcx - 5.0, lcx + 5.0, lcz + 3.4, lcz + 3.95);
+      this.laundryLeftWallGroup.visible = !blocksFront;
     }
 
     // Smart 360° Line-of-Sight Wall Cutaway for ALL kos rooms (both Floor 1 & Floor 2, Blok A & Blok B!):
@@ -4491,10 +4520,7 @@ export class KosWorld {
     const inLaundry =
       state.upgrades.lahan_baru &&
       state.sideBusiness === 'laundry' &&
-      playerPos.x >= 18.08 &&
-      playerPos.x <= 20.95 &&
-      playerPos.z >= 0.08 &&
-      playerPos.z <= 4.98;
+      isPointInsideLaundryInterior(playerPos.x, playerPos.z);
     if (this.laundryRoofGroup) {
       this.laundryRoofGroup.visible = !inLaundry;
     }
