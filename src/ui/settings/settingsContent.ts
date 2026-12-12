@@ -182,16 +182,6 @@ function renderSettingsSaveTab(input: SettingsContentInput): string {
         </div>
 
         <div class="setting-card">
-          <div class="setting-card-head">Backup &amp; Transfer Save</div>
-          <div class="setting-grid-2">
-            <button id="btn-download-save-json" class="btn-primary">Unduh File (.json)</button>
-            <button id="btn-upload-save-json" class="btn-secondary">Muat File (.json)</button>
-            <button id="btn-export-save" class="btn-secondary">Salin Teks Save</button>
-            <button id="btn-import-save" class="btn-secondary">Tempel Teks Save</button>
-          </div>
-        </div>
-
-        <div class="setting-card">
           <div class="setting-card-head">Slot Save Manual (3 Slot)</div>
           <div class="setting-slot-list">
             ${[1, 2, 3]
