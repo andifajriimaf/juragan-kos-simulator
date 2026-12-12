@@ -35,6 +35,13 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // Subpath environments (/dev/, /test/) have their OWN service-worker scope. The root
+  // SW must never intercept them: its offline fallback would serve the ROOT index.html,
+  // whose hashed assets do not exist under the subpath (unstyled page).
+  const scopePath = new URL(self.registration.scope).pathname;
+  const swIsSubpath = /\/(?:dev|test)\/$/.test(scopePath);
+  if (!swIsSubpath && /\/(?:dev|test)\//.test(url.pathname)) return;
+
   // Separate persistent cache for 3D models (~28 MB, WebP-compressed) so code-only deploys never re-download them
   const isModelAsset =
     url.pathname.includes('/models/') ||
