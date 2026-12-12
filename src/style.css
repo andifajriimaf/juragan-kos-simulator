@@ -666,38 +666,54 @@ button, input, select, textarea {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: 2px;
   margin: 2px 0 0;
   line-height: 1;
+  transform: rotate(-2deg);
+  transform-origin: left center;
 }
 
 .title-logo-main {
-  font-size: clamp(32px, 5.2vw, 54px);
+  font-size: clamp(36px, 6vw, 62px);
   font-weight: 900;
-  letter-spacing: 0.02em;
-  line-height: 1.02;
-  color: #fffbeb;
+  letter-spacing: 0.01em;
+  line-height: 0.98;
+  background: linear-gradient(180deg, #fff7d6 0%, #fde68a 38%, #f59e0b 72%, #ea580c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  /* Outline cokelat tebal ala logo gim cozy (paint-order via stroke teks). */
+  -webkit-text-stroke: 2px #7c2d12;
+  paint-order: stroke fill;
   text-shadow:
-    -1.5px -1.5px 0 #7c2d12,
-     1.5px -1.5px 0 #7c2d12,
-    -1.5px  1.5px 0 #7c2d12,
-     1.5px  1.5px 0 #7c2d12,
-    0 3px 0 #c2410c,
-    0 6px 0 #7c2d12,
-    0 12px 26px rgba(0, 0, 0, 0.58);
+    0 3px 0 rgba(124, 45, 18, 0.9),
+    0 6px 0 rgba(67, 20, 7, 0.85),
+    0 12px 26px rgba(0, 0, 0, 0.55);
 }
 
 .title-logo-sub {
+  position: relative;
   display: inline-block;
-  padding: 4px 15px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #f59e0b, #ea580c);
-  color: #ffffff;
-  font-size: clamp(11px, 1.6vw, 14px);
+  margin-left: 6px;
+  padding: 5px 22px 6px;
+  border-radius: 8px;
+  /* Plang kayu seperti logo referensi. */
+  background:
+    radial-gradient(circle at 10px 50%, #44403c 2.2px, transparent 2.8px),
+    radial-gradient(circle at calc(100% - 10px) 50%, #44403c 2.2px, transparent 2.8px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.05) 0 46px, rgba(0, 0, 0, 0.1) 46px 48px),
+    linear-gradient(180deg, #b07a45 0%, #8a5a2e 55%, #6f4520 100%);
+  color: #fff7e0;
+  font-size: clamp(12px, 1.8vw, 16px);
   font-weight: 900;
-  letter-spacing: 0.22em;
-  box-shadow: 0 6px 16px rgba(124, 45, 18, 0.48);
-  border: 1.5px solid rgba(255, 251, 235, 0.72);
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  text-shadow: 0 2px 0 rgba(43, 24, 4, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 170, 0.55),
+    inset 0 -2px 0 rgba(43, 24, 4, 0.4),
+    0 6px 16px rgba(20, 10, 2, 0.5);
+  border: 2px solid #54331a;
 }
 
 .title-tagline {
