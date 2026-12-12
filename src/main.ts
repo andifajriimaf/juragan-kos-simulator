@@ -874,7 +874,7 @@ class JuraganKosGame {
         }
         if (id === 'rumah_juragan_mewah' && (!this.state.upgrades.rumah_juragan_rapi || (this.state.tenantsServed ?? 0) < 8)) {
           sfx.playAlert();
-          this.toast('Rumah dua lantai butuh Renovasi Rapi dulu dan minimal 8 penghuni terlayani.', 'warn');
+          this.toast('Renovasi premium butuh Renovasi Rapi dulu dan minimal 8 penghuni terlayani.', 'warn');
           return;
         }
         if (upg && !this.state.upgrades[id] && this.state.money >= upg.price) {

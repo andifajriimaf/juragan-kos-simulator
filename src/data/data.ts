@@ -319,10 +319,10 @@ export const GLOBAL_UPGRADES: GlobalUpgradeItem[] = [
   },
   {
     id: 'rumah_juragan_mewah',
-    name: 'Renovasi Rumah Juragan: Dua Lantai Mewah',
+    name: 'Renovasi Rumah Juragan: Satu Lantai Premium',
     price: 4_500_000,
     ratingBonus: 0.35,
-    description: 'Bangun lantai dua + balkon, ayunan teras, bedengan bunga, dan pagar tanaman pemisah lahan di rumah Juragan seberang jalan. Butuh Renovasi Rapi & 8 penghuni terlayani.',
+    description: 'Renovasi dalam rumah Juragan tetap satu lantai: fasad batu premium, lampu dinding, ayunan teras, bedengan bunga, dan pagar tanaman pemisah lahan. Butuh Renovasi Rapi & 8 penghuni terlayani.',
   },
 ];
 

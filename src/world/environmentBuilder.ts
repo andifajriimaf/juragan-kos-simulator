@@ -556,7 +556,6 @@ function buildJuraganHome(host: EnvironmentBuilderHost, roofTex: ReturnType<type
   const frontZ = D / 2;
   const fenceZ = frontZ + 2.05;
   const wallMat = host.mat(0xf6ead8, 0.84);
-  const upperMat = host.mat(0xe6f4ea, 0.84);
   const trimMat = host.mat(0xf8fafc, 0.65);
   const woodMat = host.mat(0x7c2d12, 0.72);
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.14, metalness: 0.35 });
@@ -581,20 +580,21 @@ function buildJuraganHome(host: EnvironmentBuilderHost, roofTex: ReturnType<type
   buildUpgradedJuraganStage(host, makeStage(2), roofTex);
   const g = makeStage(3);
 
-  // Foundation + two floors (upper set back, leaving the balcony terrace in front)
+  // Foundation + ONE floor only (the Juragan home never grows upward — renovations are
+  // finishes/interior quality, expressed here as premium facade + porch details)
   host.addBox(W + 0.2, 0.3, D + 0.2, 0, 0.15, 0, plinthMat, g);
   host.addBox(W, 2.7, D, 0, 1.65, 0, wallMat, g);
   host.addBox(W + 0.45, 0.16, D + 0.45, 0, 3.08, 0, trimMat, g);
-  host.addBox(5.6, 2.1, 4.3, 0, 4.21, -0.25, upperMat, g);
-  host.addBox(5.85, 0.16, 4.55, 0, 5.32, -0.25, trimMat, g);
+  // Stone trim band across the front facade (premium finish)
+  host.addBox(W * 0.98, 0.34, 0.08, 0, 2.62, frontZ + 0.02, host.mat(0xb6b3ad, 0.85), g);
 
-  // Pitched roof + chimney
+  // Pitched roof + chimney (sits directly on the single floor's fascia)
   const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(W, D) * 0.8, 2.2, 4), host.mat(0x9a3412, 0.76, roofTex));
-  roof.position.set(0, 6.4, -0.25);
+  roof.position.set(0, 4.16, 0);
   roof.rotation.y = Math.PI / 4;
   roof.castShadow = true;
   g.add(roof);
-  host.addBox(0.5, 1.1, 0.5, 1.7, 6.1, -1.1, plinthMat, g);
+  host.addBox(0.5, 1.1, 0.5, 1.7, 4.0, -1.1, plinthMat, g);
 
   // Front door + ground-floor windows
   host.addBox(1.12, 2.22, 0.09, -0.4, 1.41, frontZ + 0.03, trimMat, g);
@@ -607,15 +607,21 @@ function buildJuraganHome(host: EnvironmentBuilderHost, roofTex: ReturnType<type
     host.addBox(1.14, 0.06, 0.08, wx, 1.75, frontZ + 0.07, trimMat, g);
   }
 
-  // Upstairs windows + balcony terrace with railing over the porch roof line
-  for (const wx of [-1.8, 0, 1.8]) {
-    host.addBox(1.05, 1.15, 0.09, wx, 4.35, 1.94, trimMat, g);
-    host.addBox(0.9, 1.0, 0.06, wx, 4.35, 1.97, glassMat, g);
+  // Premium one-floor details: twin wall lamps flanking the door + potted plants on the porch
+  for (const lx of [-1.15, 0.35]) {
+    const wallLamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), lampMat);
+    wallLamp.position.set(lx, 2.3, frontZ + 0.14);
+    g.add(wallLamp);
   }
-  host.addBox(3.6, 0.14, 0.95, 0, 3.22, 2.35, tileMat, g);
-  host.addBox(3.6, 0.07, 0.07, 0, 3.95, 2.78, woodMat, g);
-  for (let i = 0; i < 9; i++) {
-    host.addBox(0.05, 0.62, 0.05, -1.7 + i * 0.425, 3.6, 2.78, woodMat, g);
+  for (const px of [-1.2, 0.4]) {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.26, 10), host.mat(0xb45309, 0.78));
+    pot.position.set(px, 0.37, frontZ + 0.85);
+    pot.castShadow = true;
+    g.add(pot);
+    const plant = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8), host.mat(0x22c55e, 0.75));
+    plant.position.set(px, 0.62, frontZ + 0.85);
+    plant.castShadow = true;
+    g.add(plant);
   }
 
   // Porch: tiled floor, step, pillars, sloped canopy, hanging lamp, swing bench
