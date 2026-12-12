@@ -227,11 +227,14 @@ export function syncReturnToTitleDom(state: GameState, startOverlay: HTMLElement
   document.getElementById('btn-reset-save')?.classList.remove('hidden');
   document.getElementById('btn-load-slot-title')?.classList.remove('hidden');
   const playBtn = document.getElementById('btn-play');
-  if (playBtn) playBtn.textContent = '▶ Lanjutkan Main';
-  const savePill = document.getElementById('title-save-pill');
-  if (savePill) {
-    savePill.textContent = `Save: Hari ${state.day} · Lv.${getCurrentPlayerLevel(state)} · ★${state.rating.toFixed(1)} · ${formatRupiah(state.money)}`;
-    savePill.classList.remove('hidden');
+  if (playBtn) {
+    playBtn.classList.add('is-continue');
+    const lbl = document.getElementById('title-play-lbl');
+    if (lbl) lbl.textContent = '▶ Lanjutkan Main';
+    const sub = document.getElementById('title-play-sub');
+    if (sub) {
+      sub.textContent = `${state.kosName || 'Kos Berkah'} · Hari ${state.day} · Lv.${getCurrentPlayerLevel(state)} · ${formatRupiah(state.money)}`;
+    }
   }
   startOverlay.classList.remove('hidden');
 }

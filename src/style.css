@@ -577,10 +577,10 @@ button, input, select, textarea {
   inset: 0;
   background: linear-gradient(
     90deg,
-    rgba(30, 17, 8, 0.86) 0%,
-    rgba(30, 17, 8, 0.62) 34%,
-    rgba(124, 45, 18, 0.16) 58%,
-    rgba(15, 23, 42, 0) 78%
+    rgba(30, 17, 8, 0.66) 0%,
+    rgba(30, 17, 8, 0.38) 32%,
+    rgba(124, 45, 18, 0.08) 56%,
+    rgba(15, 23, 42, 0) 76%
   );
   display: flex;
   align-items: stretch;
@@ -718,13 +718,8 @@ button, input, select, textarea {
   align-items: stretch;
   gap: 10px;
   margin-bottom: 1vh;
-  padding: 16px;
-  border-radius: 20px;
-  background: linear-gradient(165deg, rgba(34, 20, 10, 0.72), rgba(18, 11, 6, 0.62));
-  backdrop-filter: blur(10px) saturate(1.15);
-  -webkit-backdrop-filter: blur(10px) saturate(1.15);
-  border: 1px solid rgba(255, 205, 150, 0.3);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 235, 200, 0.14);
+  /* Menu melayang langsung di atas scene 3D (gaya Warung Life) — tanpa kartu panel. */
+  padding: 2px 0;
 }
 
 .title-save-pill {
@@ -762,19 +757,43 @@ button, input, select, textarea {
 
 .title-btn-play {
   width: 100%;
-  padding: 14px 20px;
-  border-radius: 15px;
-  border: 2px solid #fed7aa;
-  background: linear-gradient(180deg, #fb923c 0%, #ea580c 55%, #c2410c 100%);
-  color: #ffffff;
-  font-size: 16.5px;
+  padding: 13px 20px;
+  border-radius: 14px;
+  border: 2px solid #fef3c7;
+  background: linear-gradient(180deg, #fde047 0%, #facc15 55%, #eab308 100%);
+  color: #422006;
+  font-size: 17px;
   font-weight: 900;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
   box-shadow:
-    0 5px 0 #7c2d12,
+    0 5px 0 #713f12,
     0 12px 26px rgba(0, 0, 0, 0.45);
   transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.title-btn-play-lbl {
+  line-height: 1.1;
+}
+
+.title-btn-play-sub {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #713f12;
+  line-height: 1.2;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.title-btn-play-sub:empty {
+  display: none;
 }
 
 .title-btn-play:hover {
@@ -785,7 +804,7 @@ button, input, select, textarea {
 .title-btn-play:active {
   transform: translateY(3px);
   box-shadow:
-    0 2px 0 #7c2d12,
+    0 2px 0 #713f12,
     0 6px 14px rgba(0, 0, 0, 0.35);
 }
 
@@ -841,6 +860,7 @@ button, input, select, textarea {
 
 .title-btn-test,
 .title-btn-slot,
+.title-btn-settings,
 .title-btn-reset {
   flex: 1;
   min-width: 0;
@@ -887,17 +907,19 @@ button, input, select, textarea {
   transform: translateY(-1px);
 }
 
-.title-btn-slot {
-  background: linear-gradient(135deg, #2563eb, #1d4ed8);
-  color: #ffffff;
-  border: 1.5px solid rgba(191, 219, 254, 0.72);
+.title-btn-slot,
+.title-btn-settings {
+  background: linear-gradient(180deg, #334155, #1e293b);
+  color: #f1f5f9;
+  border: 1.5px solid rgba(148, 163, 184, 0.55);
   box-shadow:
-    0 4px 0 #1e3a8a,
-    0 8px 18px rgba(30, 58, 138, 0.32);
+    0 4px 0 #0f172a,
+    0 8px 18px rgba(15, 23, 42, 0.4);
 }
 
-.title-btn-slot:hover {
-  filter: brightness(1.06);
+.title-btn-slot:hover,
+.title-btn-settings:hover {
+  filter: brightness(1.12);
   transform: translateY(-1px);
 }
 
@@ -914,6 +936,22 @@ button, input, select, textarea {
 .title-btn-reset:hover {
   background: #ffffff;
   transform: translateY(-1px);
+}
+
+.title-version-pill {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(253, 230, 200, 0.4);
+  color: #fed7aa;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
 }
 
 body.on-title-screen #hud-topbar,

@@ -268,14 +268,19 @@
           <button type="button" class="title-difficulty-chip active" data-difficulty="normal">Normal</button>
           <button type="button" class="title-difficulty-chip" data-difficulty="ketat">Ketat</button>
         </div>
-        <button id="btn-play" class="title-btn-play">▶ Mulai Main</button>
+        <button id="btn-play" class="title-btn-play">
+          <span id="title-play-lbl" class="title-btn-play-lbl">▶ Mulai Main</span>
+          <span id="title-play-sub" class="title-btn-play-sub"></span>
+        </button>
         <div class="title-sub-btns">
           <button id="btn-sandbox-start" class="title-btn-test"><span class="title-sub-ico">⚡</span><span class="title-sub-lbl">Mode Tes</span></button>
           <button id="btn-load-slot-title" class="title-btn-slot hidden"><span class="title-sub-ico">📂</span><span class="title-sub-lbl">Load Game</span></button>
+          <button id="btn-title-settings-menu" class="title-btn-settings"><span class="title-sub-ico">⚙️</span><span class="title-sub-lbl">Pengaturan</span></button>
           <button id="btn-reset-save" class="title-btn-reset hidden"><span class="title-sub-ico">↺</span><span class="title-sub-lbl">Mulai Baru</span></button>
         </div>
       </div>
     </div>
+    <div id="title-version" class="title-version-pill">v0.2.0</div>
   </div>
 
   <!-- Juragan Picker Overlay (2 Choices: Ibu Kos vs Bapak Kos!) -->
