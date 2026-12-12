@@ -19,6 +19,9 @@ export interface BlockBExpansionHost {
   readonly sideBusinessGroup: THREE.Group;
   exteriorFenceMat: THREE.MeshStandardMaterial | null;
   registerGateSignVariant?(flat: THREE.Object3D, arch: THREE.Group, archBoard: THREE.Mesh): void;
+  /** Optional: receive the Blok B east perimeter fence meshes + its collider box
+   *  (hidden/collapsed while the adjacent laundry lot is built, to avoid double fences). */
+  registerBlokBEastFence?(meshes: THREE.Object3D[], box: AABB): void;
   readonly starterVerandaMat: THREE.MeshStandardMaterial | null;
   yardBMat: THREE.MeshStandardMaterial | null;
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
@@ -406,9 +409,11 @@ export function buildBlockBExpansionGroup(
   host.blockBGroup.add(blokBFlatSign);
   host.registerGateSignVariant?.(blokBFlatSign, blokBGateSign.group, blokBGateSign.board);
   // Right perimeter fence enclosing Blok B (x: 21.5, z: -7.5 -> 4.6)
-  host.addBox(0.34, 1.25, 12.15, 21.5, 0.62, -1.475, fenceMatB, host.blockBGroup);
-  host.addBox(0.4, 0.1, 12.21, 21.5, 1.28, -1.475, fenceCapMatB, host.blockBGroup);
-  host.colliders.push({ minX: 21.2, maxX: 21.8, minZ: -7.6, maxZ: 4.6, floor: 1 });
+  const eastFenceMesh = host.addBox(0.34, 1.25, 12.15, 21.5, 0.62, -1.475, fenceMatB, host.blockBGroup);
+  const eastFenceCap = host.addBox(0.4, 0.1, 12.21, 21.5, 1.28, -1.475, fenceCapMatB, host.blockBGroup);
+  const eastFenceBox = { minX: 21.2, maxX: 21.8, minZ: -7.6, maxZ: 4.6, floor: 1 as const };
+  host.colliders.push(eastFenceBox);
+  host.registerBlokBEastFence?.([eastFenceMesh, eastFenceCap], eastFenceBox);
 
   // Matching Luxury Facade for Blok B (active whenever 'fasad_mewah' is purchased so Blok A & Blok B look 100% unified!)
   host.blockBLuxGroup.visible = false;

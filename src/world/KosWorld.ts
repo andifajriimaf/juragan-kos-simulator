@@ -1986,6 +1986,10 @@ export class KosWorld {
         registerGateSignVariant: (flat, arch, archBoard) => {
           this.gateSignVariants.push({ flat, arch, archBoard });
         },
+        registerBlokBEastFence: (meshes, box) => {
+          this.blokBEastFenceMeshes = meshes;
+          this.blokBEastFenceBox = box;
+        },
       },
       wallCream,
       woodMat,
@@ -2268,6 +2272,33 @@ export class KosWorld {
     this.syncWarungVisuals(state);
     this.syncJuraganHomeStage(state);
     this.syncGateSignStyle(state);
+    this.syncBlokBEastFence(state);
+  }
+
+  /** While the laundry occupies the adjacent lot, Blok B's east perimeter fence would
+   *  stand parallel and close to the laundry's own west fence — a doubled fence with a
+   *  dead alley between. Hide the Blok B fence (mesh + collider) in that case; the laundry
+   *  lot fence becomes the single boundary. */
+  private syncBlokBEastFence(state: GameState): void {
+    const laundryActive = Boolean(state.upgrades.lahan_baru && state.sideBusiness === 'laundry');
+    if (laundryActive === this.blokBEastFenceHidden) return;
+    this.blokBEastFenceHidden = laundryActive;
+    for (const mesh of this.blokBEastFenceMeshes) mesh.visible = !laundryActive;
+    const box = this.blokBEastFenceBox;
+    if (box) {
+      if (laundryActive) {
+        box.minX = 999;
+        box.maxX = 999.1;
+        box.minZ = 999;
+        box.maxZ = 999.1;
+      } else {
+        box.minX = 21.2;
+        box.maxX = 21.8;
+        box.minZ = -7.6;
+        box.maxZ = 4.6;
+      }
+      box.floor = 1;
+    }
   }
 
   /** Gate signs start as plain flat planks; the plang_kos_mewah renovation swaps every
@@ -3881,6 +3912,9 @@ export class KosWorld {
   private solidActorScratch: THREE.Object3D[] = [];
   private juraganHomeStages: THREE.Group[] = [];
   private gateSignVariants: { flat: THREE.Object3D; arch: THREE.Group; archBoard: THREE.Mesh }[] = [];
+  private blokBEastFenceMeshes: THREE.Object3D[] = [];
+  private blokBEastFenceBox: AABB | null = null;
+  private blokBEastFenceHidden = false;
   private juraganRoofs: THREE.Mesh[] = [];
   private juraganHomeStageShown = -1;
   private juraganLotCollider: AABB | null = null;
