@@ -6509,36 +6509,26 @@ body.reduce-motion .hud-level-pop {
   text-align: right;
 }
 
-/* ── Modern 2-Column Simulator Settings Modal ───────────────────────── */
-#modal-card:has(.settings-shell) {
+/* ── Cozy KosKita 2-Column Simulator Settings Modal ─────────────────── */
+#modal-box:has(.settings-shell) {
   width: min(760px, 95vw);
   max-width: min(760px, 95vw);
-  background: linear-gradient(165deg, #17233b 0%, #111b2e 100%);
-  border: 2px solid #3b5984;
-  color: #e2e8f0;
+  background: linear-gradient(180deg, #fffdf7 0%, #fef7e8 100%);
+  border: 2px solid #e7c9a0;
+  color: #292524;
   box-shadow:
-    0 24px 60px rgba(2, 6, 23, 0.68),
-    inset 0 1px 0 rgba(148, 197, 255, 0.16);
+    0 24px 60px rgba(41, 37, 36, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
-#modal-card:has(.settings-shell) .modal-header {
-  background: linear-gradient(90deg, rgba(14, 165, 233, 0.16), rgba(56, 189, 248, 0.24), rgba(14, 165, 233, 0.16));
-  border-bottom: 1px solid rgba(96, 165, 250, 0.28);
+#modal-box:has(.settings-shell) .modal-header {
+  background: linear-gradient(90deg, #fff3dc 0%, #fde7c4 50%, #fff3dc 100%);
+  border-bottom: 1.5px solid #ead1ad;
   padding: 12px 18px;
 }
-#modal-card:has(.settings-shell) #modal-title {
-  color: #f8fafc;
+#modal-box:has(.settings-shell) #modal-title {
+  color: #7c2d12;
   font-weight: 900;
-  letter-spacing: 0.02em;
-  text-shadow: 0 1px 4px rgba(2, 6, 23, 0.5);
-}
-#modal-card:has(.settings-shell) #modal-close {
-  background: rgba(255, 255, 255, 0.1);
-  color: #e2e8f0;
-  border-color: rgba(148, 163, 184, 0.28);
-}
-#modal-card:has(.settings-shell) #modal-close:hover {
-  background: rgba(239, 68, 68, 0.78);
-  color: #fff;
+  letter-spacing: 0.01em;
 }
 .settings-shell {
   display: flex;
@@ -6546,23 +6536,23 @@ body.reduce-motion .hud-level-pop {
   gap: 12px;
 }
 .settings-shell .settings-tabs {
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(96, 165, 250, 0.28);
+  background: #f5ead8;
+  border: 1.5px solid #e7d3b5;
   border-radius: 14px;
   padding: 4px;
   margin-bottom: 0;
 }
 .settings-shell .settings-tab {
-  color: #cbd5e1;
+  color: #78716c;
   background: transparent;
   border-radius: 10px;
-  font-weight: 700;
+  font-weight: 800;
 }
 .settings-shell .settings-tab.active {
-  background: linear-gradient(135deg, #0ea5e9, #38bdf8);
-  color: #082f49;
+  background: linear-gradient(135deg, #ea580c, #f97316);
+  color: #ffffff;
   font-weight: 900;
-  box-shadow: 0 3px 10px rgba(14, 165, 233, 0.35);
+  box-shadow: 0 3px 10px rgba(234, 88, 12, 0.28);
 }
 .settings-cols-2 {
   display: grid;
@@ -6576,25 +6566,25 @@ body.reduce-motion .hud-level-pop {
   gap: 12px;
 }
 .settings-shell .setting-card {
-  background: rgba(30, 43, 74, 0.78);
-  border: 1.5px solid rgba(96, 165, 250, 0.32);
+  background: #ffffff;
+  border: 1.5px solid #ead8be;
   border-radius: 14px;
   padding: 12px 14px;
   margin-bottom: 0;
-  color: #e2e8f0;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #292524;
+  box-shadow: 0 3px 10px rgba(120, 72, 24, 0.06);
 }
 .settings-shell .setting-card-head {
-  color: #7dd3fc;
+  color: #c2410c;
   font-size: 11.5px;
   font-weight: 900;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   margin-bottom: 10px;
 }
 .settings-shell .setting-row {
-  background: rgba(15, 23, 42, 0.45);
-  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: #fffaf2;
+  border: 1px solid #f0e1cb;
   border-radius: 10px;
   padding: 8px 10px;
   margin-bottom: 8px;
@@ -6603,53 +6593,85 @@ body.reduce-motion .hud-level-pop {
   margin-bottom: 0;
 }
 .settings-shell .setting-top {
-  color: #f1f5f9;
+  color: #292524;
   font-size: 12.5px;
   font-weight: 700;
 }
 .settings-shell input[type="range"] {
-  accent-color: #f97316;
+  accent-color: #ea580c;
   height: 7px;
   cursor: pointer;
 }
 .settings-shell .setting-desc,
 .settings-shell .setting-hint {
-  color: #94a3b8;
+  color: #78716c;
   font-size: 11.5px;
 }
 .settings-shell .setting-inline-lbl {
-  color: #e2e8f0;
+  color: #292524;
 }
 .settings-shell input[type="text"] {
-  background: rgba(15, 23, 42, 0.7);
-  border: 1px solid rgba(96, 165, 250, 0.32);
-  color: #f8fafc;
+  background: #fffaf2;
+  border: 1.5px solid #e7d3b5;
+  color: #292524;
 }
 .settings-shell .btn-secondary {
-  background: #27385c;
-  color: #e2e8f0;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: #f5efe6;
+  color: #44403c;
+  border: 1px solid #dfd0ba;
 }
 .settings-shell .btn-secondary:hover {
-  background: #334a78;
+  background: #ede2d2;
 }
 .settings-shell .btn-primary {
-  background: linear-gradient(135deg, #0ea5e9, #38bdf8);
-  color: #082f49;
+  background: linear-gradient(135deg, #ea580c, #f97316);
+  color: #ffffff;
   border: none;
   font-weight: 800;
+  box-shadow: 0 2px 8px rgba(234, 88, 12, 0.22);
 }
 .settings-shell .setting-slot-row {
-  background: rgba(15, 23, 42, 0.55);
-  border-color: rgba(96, 165, 250, 0.24);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: #fffaf2;
+  border: 1.5px solid #ead8be;
+  border-radius: 12px;
+  padding: 10px;
+}
+.settings-shell .setting-slot-info {
+  flex: 1 1 150px;
+  min-width: 0;
 }
 .settings-shell .setting-slot-title {
-  color: #f8fafc;
+  color: #292524;
+  font-weight: 800;
+}
+.settings-shell .setting-slot-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
 }
 .settings-shell .setting-slot-chip {
-  background: rgba(30, 41, 59, 0.9);
-  color: #cbd5e1;
-  border-color: rgba(148, 163, 184, 0.2);
+  background: #f5ead8;
+  color: #57534e;
+  border: 1px solid #e7d3b5;
+}
+.settings-shell .setting-slot-actions {
+  display: flex;
+  flex: 1 1 100%;
+  gap: 6px;
+  justify-content: flex-end;
+  padding-top: 6px;
+  border-top: 1px dashed #ead8be;
+}
+.settings-shell .setting-slot-actions button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 12px;
 }
 .settings-audio-actions {
   display: flex;
@@ -6664,17 +6686,17 @@ body.reduce-motion .hud-level-pop {
   padding: 11px 16px;
   border: none;
   border-radius: 12px;
-  background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
-  color: #052e16;
+  background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+  color: #ffffff;
   font-size: 14px;
   font-weight: 900;
   letter-spacing: 0.02em;
   cursor: pointer;
-  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: 0 5px 14px rgba(22, 163, 74, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
   transition: transform 0.12s ease, filter 0.12s ease;
 }
 .settings-done-btn:hover {
-  filter: brightness(1.06);
+  filter: brightness(1.05);
 }
 .settings-done-btn:active {
   transform: scale(0.985);
