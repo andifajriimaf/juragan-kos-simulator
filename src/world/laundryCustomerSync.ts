@@ -78,30 +78,44 @@ export function syncLaundryCustomersVisuals(
         vis.rig?.setCarrying(true);
       }
       vis.rig?.setWalking(true);
+      const isLux = Boolean(state.upgrades.laundry_mewah);
       const exitSideX = host.departingLaundryCustomers.length % 2 === 0 ? -9.5 : 9.5;
       host.departingLaundryCustomers.push({
         root: vis.root,
         rig: vis.rig,
-        waypoints: [
-          [-1.65, 2.55],
-          [-1.65, 4.45],
-          [-1.65, 6.65],
-          [exitSideX, 6.65],
-        ],
+        waypoints: isLux
+          ? [
+              [-1.65, 2.55],
+              [-1.65, 4.45],
+              [-1.65, 6.65],
+              [exitSideX, 6.65],
+            ]
+          : [
+              [0, 3.85],
+              [3.9, 4.4],
+              [3.9, 8.2],
+            ],
         wpIdx: 0,
       });
       host.laundryCustomerVisuals.delete(cid);
     }
   }
 
+  const isLux = Boolean(state.upgrades.laundry_mewah);
+  const queueZ = isLux ? 1.65 : 2.65;
   laundry.customers.forEach((cust, idx) => {
-    const sx = SLOT_XS[idx % SLOT_XS.length];
+    const sx = isLux ? SLOT_XS[idx % SLOT_XS.length] : [-0.9, 0, 0.9][idx % 3];
     let vis = host.laundryCustomerVisuals.get(cust.id);
     if (!vis) {
       const root = new THREE.Group();
       const fromLeft = idx % 2 === 0;
-      root.position.set(fromLeft ? -8.2 : 8.2, 0.14, 6.65);
-      root.rotation.y = fromLeft ? Math.PI * 0.5 : -Math.PI * 0.5;
+      if (isLux) {
+        root.position.set(fromLeft ? -8.2 : 8.2, 0.14, 6.65);
+        root.rotation.y = fromLeft ? Math.PI * 0.5 : -Math.PI * 0.5;
+      } else {
+        root.position.set(3.9, 0.14, 7.6);
+        root.rotation.y = Math.PI;
+      }
       const basket = host.createLaundryBasketMesh(false, cust.clothesCount);
       basket.position.set(0, 0.86, 0.34);
       root.add(basket);
@@ -123,13 +137,19 @@ export function syncLaundryCustomersVisuals(
         badge,
         lastBadgeKey: `${cust.clothesCount}PCS|#f97316`,
         targetX: sx,
-        targetZ: 1.65,
-        waypoints: [
-          [-1.65, 6.65],
-          [-1.65, 4.35],
-          [-1.65, 2.55],
-          [sx, 1.65],
-        ],
+        targetZ: queueZ,
+        waypoints: isLux
+          ? [
+              [-1.65, 6.65],
+              [-1.65, 4.35],
+              [-1.65, 2.55],
+              [sx, queueZ],
+            ]
+          : [
+              [3.9, 4.4],
+              [sx, 3.7],
+              [sx, queueZ],
+            ],
         wpIdx: 0,
         clothesCount: cust.clothesCount,
       };
@@ -164,11 +184,11 @@ export function syncLaundryCustomersVisuals(
         });
     }
     vis.targetX = sx;
-    vis.targetZ = 1.65;
+    vis.targetZ = queueZ;
     if (vis.waypoints.length > 0) {
       const last = vis.waypoints[vis.waypoints.length - 1];
       last[0] = sx;
-      last[1] = 1.65;
+      last[1] = queueZ;
     }
     vis.clothesCount = cust.clothesCount;
     vis.basket.visible = cust.status === 'waiting_dropoff';

@@ -324,38 +324,38 @@ export function buildBlockBExpansionGroup(
   host.sideBusinessGroup.rotation.y = -Math.PI / 2;
   host.blockBGroup.add(host.sideBusinessGroup);
 
-  // Solid enclosure colliders for the dedicated Laundry building on the adjacent lot right next to Blok B:
+  // Classic front-of-Blok-B Laundry kiosk colliders (active BEFORE upgrading to `laundry_mewah`):
+  // Local->World: wx = 19.65 - lz, wz = 2.55 + lx
+  host.colliders.push({ minX: 20.85, maxX: 21.18, minZ: -0.05, maxZ: 5.15, floor: 1, requireBasicLaundry: true });
+  host.colliders.push({ minX: 17.48, maxX: 18.12, minZ: -0.05, maxZ: 5.15, floor: 1, requireBasicLaundry: true });
+  host.colliders.push({ minX: 17.48, maxX: 21.18, minZ: 4.92, maxZ: 5.18, floor: 1, requireBasicLaundry: true });
+  host.colliders.push({ minX: 19.8, maxX: 21.18, minZ: -0.08, maxZ: 0.2, floor: 1, requireBasicLaundry: true });
+  host.colliders.push({ minX: 17.48, maxX: 18.65, minZ: -0.08, maxZ: 0.2, floor: 1, requireBasicLaundry: true });
+  host.colliders.push({ minX: 18.62, maxX: 19.83, minZ: -0.08, maxZ: 0.18, floor: 1, requireBasicLaundry: true, isLaundryDoor: true });
+  host.colliders.push({ minX: 20.22, maxX: 20.96, minZ: 1.24, maxZ: 3.86, floor: 1, requireBasicLaundry: true });
+
+  // Solid enclosure colliders for the dedicated Luxury Laundry building on the adjacent lot (active AFTER `laundry_mewah`):
   // Center (28.4, -0.2), width 9.8m (x: 23.5..33.3), depth 7.4m (z: -3.9..+3.5), facing road (+Z)!
   const lcx = LAUNDRY_LOT.centerX;
   const lcz = LAUNDRY_LOT.centerZ;
-  // Back wall (local z = -3.7 -> wz = -3.9)
-  host.colliders.push({ minX: lcx - 5.0, maxX: lcx + 5.0, minZ: lcz - 3.9, maxZ: lcz - 3.55, floor: 1, requireLaundry: true });
-  // Left glass wall (local x = -4.9 -> wx = 23.5)
-  host.colliders.push({ minX: lcx - 5.05, maxX: lcx - 4.72, minZ: lcz - 3.9, maxZ: lcz + 3.85, floor: 1, requireLaundry: true });
-  // Right wall ("Setrika Uap" + waiting lounge, local x = +4.9 -> wx = 33.3)
-  host.colliders.push({ minX: lcx + 4.72, maxX: lcx + 5.05, minZ: lcz - 3.9, maxZ: lcz + 3.85, floor: 1, requireLaundry: true });
-  // Front glass wall left of double entry door (local x: -4.9..-2.55 -> wx: 23.5..25.85)
-  host.colliders.push({ minX: lcx - 5.0, maxX: LAUNDRY_LOT.doorMinX, minZ: lcz + 3.5, maxZ: lcz + 3.85, floor: 1, requireLaundry: true });
-  // Front glass wall right of double entry door (local x: -0.75..+4.9 -> wx: 27.65..33.3)
-  host.colliders.push({ minX: LAUNDRY_LOT.doorMaxX, maxX: lcx + 5.0, minZ: lcz + 3.5, maxZ: lcz + 3.85, floor: 1, requireLaundry: true });
-  // Front double glass entry door leaf collider (blocks only when closed; opens on tap!)
+  host.colliders.push({ minX: lcx - 5.0, maxX: lcx + 5.0, minZ: lcz - 3.9, maxZ: lcz - 3.55, floor: 1, requireLuxLaundry: true });
+  host.colliders.push({ minX: lcx - 5.05, maxX: lcx - 4.72, minZ: lcz - 3.9, maxZ: lcz + 3.85, floor: 1, requireLuxLaundry: true });
+  host.colliders.push({ minX: lcx + 4.72, maxX: lcx + 5.05, minZ: lcz - 3.9, maxZ: lcz + 3.85, floor: 1, requireLuxLaundry: true });
+  host.colliders.push({ minX: lcx - 5.0, maxX: LAUNDRY_LOT.doorMinX, minZ: lcz + 3.5, maxZ: lcz + 3.85, floor: 1, requireLuxLaundry: true });
+  host.colliders.push({ minX: LAUNDRY_LOT.doorMaxX, maxX: lcx + 5.0, minZ: lcz + 3.5, maxZ: lcz + 3.85, floor: 1, requireLuxLaundry: true });
   host.colliders.push({
     minX: LAUNDRY_LOT.doorMinX,
     maxX: LAUNDRY_LOT.doorMaxX,
     minZ: lcz + 3.52,
     maxZ: lcz + 3.82,
     floor: 1,
-    requireLaundry: true,
+    requireLuxLaundry: true,
     isLaundryDoor: true,
   });
-  // Front cashier counter (local x: -1.3..+1.6, local z: +0.18..+0.92) — wide walkway behind & in front!
-  host.colliders.push({ minX: lcx - 1.35, maxX: lcx + 1.65, minZ: lcz + 0.18, maxZ: lcz + 0.92, floor: 1, requireLaundry: true });
-  // Back folding table shifted cleanly back (local x: -1.1..+1.4, local z: -1.65..-1.05) so cashier corridor is 1.2m wide!
-  host.colliders.push({ minX: lcx - 1.15, maxX: lcx + 1.45, minZ: lcz - 1.65, maxZ: lcz - 1.05, floor: 1, requireLaundry: true });
-  // Back wall washer-dryer banks (local x: -4.65..+4.45, local z: -3.6..-2.75)
-  host.colliders.push({ minX: lcx - 4.7, maxX: lcx + 4.5, minZ: lcz - 3.65, maxZ: lcz - 2.7, floor: 1, requireLaundry: true });
-  // Right wall Setrika Uap steam-press tables (local x: +3.85..+4.75, local z: -2.45..+0.55)
-  host.colliders.push({ minX: lcx + 3.8, maxX: lcx + 4.8, minZ: lcz - 2.5, maxZ: lcz + 0.6, floor: 1, requireLaundry: true });
+  host.colliders.push({ minX: lcx - 1.35, maxX: lcx + 1.65, minZ: lcz + 0.18, maxZ: lcz + 0.92, floor: 1, requireLuxLaundry: true });
+  host.colliders.push({ minX: lcx - 1.15, maxX: lcx + 1.45, minZ: lcz - 1.65, maxZ: lcz - 1.05, floor: 1, requireLuxLaundry: true });
+  host.colliders.push({ minX: lcx - 4.7, maxX: lcx + 4.5, minZ: lcz - 3.65, maxZ: lcz - 2.7, floor: 1, requireLuxLaundry: true });
+  host.colliders.push({ minX: lcx + 3.8, maxX: lcx + 4.8, minZ: lcz - 2.5, maxZ: lcz + 0.6, floor: 1, requireLuxLaundry: true });
 
   // Matching Front Fence (with Gate opening) + Right Perimeter Fence for Blok B — shares exact same exterior fence material as Blok A!
   if (!host.exteriorFenceMat) {

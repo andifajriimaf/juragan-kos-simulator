@@ -34,7 +34,7 @@ export function renderLaundryServeBar(host: LaundryUiFlowsHost): void {
     !host.phoneVisible &&
     host.state.sideBusiness === 'laundry' &&
     Boolean(host.state.upgrades.lahan_baru) &&
-    isPointInsideLaundryInterior(host.playerPos.x, host.playerPos.z);
+    isPointInsideLaundryInterior(host.playerPos.x, host.playerPos.z, Boolean(host.state.upgrades.laundry_mewah));
 
   if (!inside) {
     if (!bar.classList.contains('hidden')) bar.classList.add('hidden');

@@ -1,6 +1,6 @@
 import { sfx } from '../audio';
 import { formatRp as formatRupiah, LAUNDRY_CLOSE_HOUR, LAUNDRY_WASH_SECONDS } from '../data/data';
-import { LAUNDRY_LOT } from '../world/laundryBounds';
+import { LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from '../world/laundryBounds';
 import { type applyRatingDelta, hasSuppliesInStock } from '../data/economyConfig';
 import { ensureStoryProgress } from '../story/story';
 import { consumeLaundrySupplies, laundryPricePerItem } from './economy/laundryService';
@@ -126,12 +126,22 @@ function syncLaundryCustomerSpawning(host: LaundryTickHost, laundry: ReturnType<
 function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTickHost['ensureLaundry']>, dt: number, flags: LaundryTickFlags): void {
   // 2.5 Realistic physical Laundry Staff (Mbak Rini): walks to customer -> takes dirty basket -> walks to machine -> loads -> unloads clean clothes -> walks back & hands to customer!
   if (host.state.laundryStaffHired && !isStaffOnStrike(host.state, 'rini', host.state.day)) {
-    const machXs = LAUNDRY_LOT.machineWorldXs;
-    const custXs = [LAUNDRY_LOT.centerX - 0.65, LAUNDRY_LOT.centerX + 0.15, LAUNDRY_LOT.centerX + 0.95];
-    const homeX = LAUNDRY_LOT.staffHomeX;
-    const homeZ = LAUNDRY_LOT.staffHomeZ;
-    const machZ = LAUNDRY_LOT.machineStandZ;
-    const counterZ = LAUNDRY_LOT.centerZ - 0.08;
+    const isLux = Boolean(host.state.upgrades.laundry_mewah);
+    const homeX = isLux ? LAUNDRY_LOT.staffHomeX : LAUNDRY_BASIC_LOT.staffHomeX;
+    const homeZ = isLux ? LAUNDRY_LOT.staffHomeZ : LAUNDRY_BASIC_LOT.staffHomeZ;
+    const custFaceYaw = isLux ? 0 : -Math.PI / 2;
+    const machFaceYaw = isLux ? Math.PI : Math.PI / 2;
+    const getMachPos = (idx: number): [number, number] =>
+      isLux
+        ? [LAUNDRY_LOT.machineWorldXs[idx % 3], LAUNDRY_LOT.machineStandZ]
+        : [LAUNDRY_BASIC_LOT.machineStandX, LAUNDRY_BASIC_LOT.machineWorldZs[idx % 3]];
+    const getCustPos = (idx: number): [number, number] =>
+      isLux
+        ? [
+            [LAUNDRY_LOT.centerX - 0.65, LAUNDRY_LOT.centerX + 0.15, LAUNDRY_LOT.centerX + 0.95][idx % 3],
+            LAUNDRY_LOT.centerZ - 0.08,
+          ]
+        : [LAUNDRY_BASIC_LOT.counterStandX, LAUNDRY_BASIC_LOT.customerWorldZs[idx % 3]];
     const job = host.laundryStaffJob;
     if (job.pauseTimer > 0) {
       job.pauseTimer -= dt;
@@ -153,7 +163,8 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
         job.customerId = dm.customerId;
         job.customerName = dm.customerName || 'Pelanggan';
         job.clothesCount = dm.clothesCount || 1;
-        host.world.setLaundryStaffTask(machXs[doneIdx % 3], machZ, Math.PI, 'none');
+        const [mx, mz] = getMachPos(doneIdx);
+        host.world.setLaundryStaffTask(mx, mz, machFaceYaw, 'none');
       } else if (host.isLaundryOpen()) {
         // Priority 2: Walk to a waiting customer at the counter to collect dirty laundry
         const risk = host.ensureRisk();
@@ -168,13 +179,14 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
           job.customerName = wc.name;
           job.clothesCount = wc.clothesCount;
           job.machineIdx = idleIdx;
-          host.world.setLaundryStaffTask(custXs[waitIdx % 3], counterZ, 0, 'none');
+          const [cx, cz] = getCustPos(waitIdx);
+          host.world.setLaundryStaffTask(cx, cz, custFaceYaw, 'none');
         } else {
           // Stand ready behind counter facing customers
-          host.world.setLaundryStaffTask(homeX, homeZ, 0, 'none');
+          host.world.setLaundryStaffTask(homeX, homeZ, custFaceYaw, 'none');
         }
       } else {
-        host.world.setLaundryStaffTask(homeX, homeZ, 0, 'none');
+        host.world.setLaundryStaffTask(homeX, homeZ, custFaceYaw, 'none');
       }
     } else if (host.world.isLaundryStaffAtTarget()) {
       if (job.phase === 'to_cust_pickup') {
@@ -187,12 +199,13 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
           job.machineIdx = idleIdx;
           job.phase = 'to_machine_load';
           job.pauseTimer = 0.45;
-          host.world.setLaundryStaffTask(machXs[idleIdx % 3], machZ, Math.PI, 'dirty', 'nod');
+          const [mx, mz] = getMachPos(idleIdx);
+          host.world.setLaundryStaffTask(mx, mz, machFaceYaw, 'dirty', 'nod');
           sfx.playClick();
           flags.needsSync = true;
         } else {
           job.phase = 'idle';
-          host.world.setLaundryStaffTask(homeX, homeZ, 0, 'none');
+          host.world.setLaundryStaffTask(homeX, homeZ, custFaceYaw, 'none');
         }
       } else if (job.phase === 'to_machine_load') {
         const m = laundry.machines[job.machineIdx];
@@ -203,7 +216,7 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
           if (!hasSuppliesInStock(soapRisk.laundrySupplies, needSoap, host.state.testMode)) {
             job.phase = 'idle';
             job.customerId = null;
-            host.world.setLaundryStaffTask(homeX, homeZ, 0, 'none');
+            host.world.setLaundryStaffTask(homeX, homeZ, custFaceYaw, 'none');
             host.toast(`Deterjen habis (butuh ${needSoap} pcs)! Staf Laundry menunggu stok diisi lewat HP.`, 'warn');
             flags.needsSync = true;
             return;
@@ -220,7 +233,7 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
         }
         job.phase = 'idle';
         job.pauseTimer = 0.45;
-        host.world.setLaundryStaffTask(homeX, homeZ, 0, 'none', 'nod');
+        host.world.setLaundryStaffTask(homeX, homeZ, custFaceYaw, 'none', 'nod');
       } else if (job.phase === 'to_machine_unload') {
         const m = laundry.machines[job.machineIdx];
         if (m && m.status === 'done') {
@@ -233,11 +246,11 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
           m.customerName = '';
           m.clothesCount = 0;
           const cIdx = laundry.customers.findIndex((c) => c.id === job.customerId);
-          const targetX = cIdx >= 0 ? custXs[cIdx % 3] : homeX;
+          const [tx, tz] = cIdx >= 0 ? getCustPos(cIdx) : [homeX, homeZ];
           job.phase = 'to_cust_deliver';
           job.pauseTimer = 0.45;
           // Carry clean folded laundry basket back to the customer!
-          host.world.setLaundryStaffTask(targetX, counterZ, 0, 'clean', 'nod');
+          host.world.setLaundryStaffTask(tx, tz, custFaceYaw, 'clean', 'nod');
           sfx.playPlace();
           flags.needsSync = true;
         } else {

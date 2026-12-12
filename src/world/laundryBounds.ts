@@ -39,7 +39,37 @@ export const LAUNDRY_LOT = {
   ironingWorldZ: -1.1,
 } as const;
 
-export function isPointInsideLaundryInterior(x: number, z: number): boolean {
+/**
+ * Classic front-of-Blok-B Laundry kiosk (before buying `laundry_mewah`),
+ * positioned at (19.65, 2.55) with rotation.y = -Math.PI / 2 (local->world: wx = 19.65 - lz, wz = 2.55 + lx).
+ */
+export const LAUNDRY_BASIC_LOT = {
+  centerX: 19.65,
+  centerZ: 2.55,
+  interiorMinX: 17.6,
+  interiorMaxX: 21.05,
+  interiorMinZ: 0.05,
+  interiorMaxZ: 5.05,
+  doorMinX: 18.62,
+  doorMaxX: 19.83,
+  doorZ: 0.05,
+  staffHomeX: 19.15,
+  staffHomeZ: 2.55,
+  machineStandX: 19.8,
+  machineWorldZs: [1.55, 2.55, 3.55] as readonly number[],
+  counterStandX: 18.65,
+  customerWorldZs: [1.65, 2.55, 3.45] as readonly number[],
+} as const;
+
+export function isPointInsideLaundryInterior(x: number, z: number, isLux = true): boolean {
+  if (!isLux) {
+    return (
+      x >= LAUNDRY_BASIC_LOT.interiorMinX &&
+      x <= LAUNDRY_BASIC_LOT.interiorMaxX &&
+      z >= LAUNDRY_BASIC_LOT.interiorMinZ &&
+      z <= LAUNDRY_BASIC_LOT.interiorMaxZ
+    );
+  }
   return (
     x >= LAUNDRY_LOT.interiorMinX &&
     x <= LAUNDRY_LOT.interiorMaxX &&

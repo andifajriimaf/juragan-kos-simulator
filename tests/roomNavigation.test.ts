@@ -28,7 +28,9 @@ test('floor 2 corridor is roofed when high enough', () => {
 });
 
 test('side business area needs both Block B and an active business', () => {
-  assert.equal(isUnderRoofInBounds(28.4, 0, 0.0, withB), true);
+  assert.equal(isUnderRoofInBounds(19.5, 0, 2.5, withB), true);
+  assert.equal(isUnderRoofInBounds(28.4, 0, 0.0, withB), false);
+  assert.equal(isUnderRoofInBounds(28.4, 0, 0.0, { blockBActive: true, sideBusiness: 'laundry', laundryLuxury: true }), true);
   assert.equal(isUnderRoofInBounds(28.4, 0, 0.0, { blockBActive: true, sideBusiness: 'none' }), false);
   assert.equal(isUnderRoofInBounds(28.4, 0, 0.0, noB), false);
   assert.equal(isUnderRoofInBounds(19.5, 0, 2.5, { blockBActive: true, sideBusiness: 'warung' }), true);

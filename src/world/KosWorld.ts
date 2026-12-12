@@ -172,6 +172,8 @@ export interface AABB {
   requireKolamMewah?: boolean;
   requireNoKolamMewah?: boolean;
   requireLaundry?: boolean;
+  requireBasicLaundry?: boolean;
+  requireLuxLaundry?: boolean;
   isLaundryDoor?: boolean;
 }
 
@@ -2240,10 +2242,10 @@ export class KosWorld {
       this.setKosName(nextKosName);
     }
 
-    // Rebuild side business kiosk (or dedicated Laundry building on the adjacent lot right next to Blok B)
+    // Rebuild side business kiosk (front of Blok B for basic Laundry/Warung/Kios; dedicated adjacent-lot building AFTER `laundry_mewah`)
     const sbType = state.sideBusiness || 'none';
     const laundryLux = Boolean(state.upgrades.laundry_mewah);
-    const hasDedicatedLaundry = hasBlockB && sbType === 'laundry';
+    const hasDedicatedLaundry = hasBlockB && sbType === 'laundry' && laundryLux;
     if (this.laundryExpansionLotGroup) {
       this.laundryExpansionLotGroup.visible = !hasDedicatedLaundry;
     }
@@ -2252,7 +2254,7 @@ export class KosWorld {
         ? `laundry_${laundryLux ? 'lux' : 'std'}_${nextKosName}`
         : sbType;
     if (sbKey !== this.currentSideBusiness) {
-      if (sbType === 'laundry') {
+      if (sbType === 'laundry' && laundryLux) {
         this.sideBusinessGroup.position.set(LAUNDRY_LOT.centerX, 0, LAUNDRY_LOT.centerZ);
         this.sideBusinessGroup.rotation.y = 0;
       } else {
@@ -3123,6 +3125,7 @@ export class KosWorld {
     return isUnderRoofInBounds(x, y, z, {
       blockBActive: Boolean(state.upgrades.lahan_baru),
       sideBusiness: state.sideBusiness,
+      laundryLuxury: Boolean(state.upgrades.laundry_mewah),
     });
   }
 
@@ -3231,7 +3234,7 @@ export class KosWorld {
           : type === 'laundry'
           ? 'LAUNDRY KILOAN'
           : 'KIOS & MART 24 JAM';
-      if (isLaundry) {
+      if (isLuxLaundry) {
         buildDedicatedLaundryBuilding(this.getSideBusinessHost(), g, kosName, isLuxLaundry);
       } else {
         this.buildSideBusinessShell(type, g, isLaundry, isLuxLaundry, accent);
@@ -4098,24 +4101,42 @@ export class KosWorld {
     // home's roof disappears so the porch/player stays visible from any camera angle.
     const inJuraganLot = playerPos.x > -6.4 && playerPos.x < 3.4 && playerPos.z > 17.6 && playerPos.z < 26.5;
     for (const roofMesh of this.juraganRoofs) roofMesh.visible = !inJuraganLot;
-    // Smart 360° Line-of-Sight Wall Cutaway for the dedicated Laundry building on the adjacent lot!
-    const lcx = LAUNDRY_LOT.centerX;
-    const lcz = LAUNDRY_LOT.centerZ;
-    const playerInLaundryBounds = isPointInsideLaundryInterior(playerPos.x, playerPos.z);
-    if (this.laundryBackWall) {
-      const blocksBack = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, lcx - 5.0, lcx + 5.0, lcz - 3.9, lcz - 3.45);
-      this.laundryBackWall.visible = !blocksBack;
-    }
-    if (this.laundryRightWall) {
-      const blocksRight = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, lcx + 4.65, lcx + 5.1, lcz - 3.9, lcz + 3.85);
-      this.laundryRightWall.visible = !blocksRight;
-    }
-    if (this.laundryLeftWallGroup) {
-      // Front glass wall cuts away cleanly when Juragan is inside or when the camera looks through the front glass
-      const blocksFront =
-        playerInLaundryBounds ||
-        segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, lcx - 5.0, lcx + 5.0, lcz + 3.4, lcz + 3.95);
-      this.laundryLeftWallGroup.visible = !blocksFront;
+    // Smart 360° Line-of-Sight Wall Cutaway for Laundry (dedicated adjacent building after `laundry_mewah`, or classic front kiosk before)
+    const isLuxLaundryNow = this.currentSideBusiness.startsWith('laundry_lux_');
+    if (isLuxLaundryNow) {
+      const lcx = LAUNDRY_LOT.centerX;
+      const lcz = LAUNDRY_LOT.centerZ;
+      const playerInLaundryBounds = isPointInsideLaundryInterior(playerPos.x, playerPos.z, true);
+      if (this.laundryBackWall) {
+        const blocksBack = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, lcx - 5.0, lcx + 5.0, lcz - 3.9, lcz - 3.45);
+        this.laundryBackWall.visible = !blocksBack;
+      }
+      if (this.laundryRightWall) {
+        const blocksRight = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, lcx + 4.65, lcx + 5.1, lcz - 3.9, lcz + 3.85);
+        this.laundryRightWall.visible = !blocksRight;
+      }
+      if (this.laundryLeftWallGroup) {
+        const blocksFront =
+          playerInLaundryBounds ||
+          segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, lcx - 5.0, lcx + 5.0, lcz + 3.4, lcz + 3.95);
+        this.laundryLeftWallGroup.visible = !blocksFront;
+      }
+    } else {
+      const playerInBasicLaundry = isPointInsideLaundryInterior(playerPos.x, playerPos.z, false);
+      if (this.laundryBackWall) {
+        const blocksBack = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, 20.8, 21.3, -0.1, 5.2);
+        this.laundryBackWall.visible = !blocksBack;
+      }
+      if (this.laundryRightWall) {
+        const blocksRight = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, 17.4, 21.3, 4.85, 5.25);
+        this.laundryRightWall.visible = !blocksRight;
+      }
+      if (this.laundryLeftWallGroup) {
+        const blocksLeft =
+          playerInBasicLaundry ||
+          segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, 17.4, 21.3, -0.15, 0.25);
+        this.laundryLeftWallGroup.visible = !blocksLeft;
+      }
     }
 
     // Smart 360° Line-of-Sight Wall Cutaway for ALL kos rooms (both Floor 1 & Floor 2, Blok A & Blok B!):
@@ -4585,7 +4606,7 @@ export class KosWorld {
     const inLaundry =
       state.upgrades.lahan_baru &&
       state.sideBusiness === 'laundry' &&
-      isPointInsideLaundryInterior(playerPos.x, playerPos.z);
+      isPointInsideLaundryInterior(playerPos.x, playerPos.z, Boolean(state.upgrades.laundry_mewah));
     if (this.laundryRoofGroup) {
       this.laundryRoofGroup.visible = !inLaundry;
     }

@@ -33,6 +33,8 @@ export function resolvePlayerCollisions(
       if (c.requireKolamMewah && !state.upgrades.kolam_mewah) continue;
       if (c.requireNoKolamMewah && state.upgrades.kolam_mewah && state.upgrades.lahan_baru) continue;
       if (c.requireLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry')) continue;
+      if (c.requireBasicLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry' || state.upgrades.laundry_mewah)) continue;
+      if (c.requireLuxLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry' || !state.upgrades.laundry_mewah)) continue;
       if (c.isLaundryDoor && state.laundry?.doorOpen) continue;
       if (c.floor && c.floor !== playerFloor) continue;
       if (c.doorRoomIndex !== undefined && state.rooms[c.doorRoomIndex]?.doorOpen) continue;

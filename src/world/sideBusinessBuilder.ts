@@ -242,23 +242,41 @@ function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaun
       host.addBox(0.41, 0.3, 0.31, -0.15, 1.17, laundryCounterZ - 0.02, wrapMat, g, false, false);
 
       // 3. Detergent & Softener 5L Jerrycans + Laundry Basket on left back corner (x = -1.78)
-      host.addBox(0.72, 0.04, 0.36, -1.82, 0.62, -1.06, host.mat(0x64748b, 0.45), g, false, false);
-      host.addBox(0.18, 0.3, 0.14, -2.02, 0.79, -1.06, host.mat(0x2563eb, 0.35), g, false, false); // blue detergent 5L
-      host.addBox(0.06, 0.05, 0.06, -2.02, 0.96, -1.06, host.mat(0xffffff, 0.4), g, false, false);
-      host.addBox(0.18, 0.3, 0.14, -1.78, 0.79, -1.06, host.mat(0xec4899, 0.35), g, false, false); // pink softener 5L
-      host.addBox(0.06, 0.05, 0.06, -1.78, 0.96, -1.06, host.mat(0xffffff, 0.4), g, false, false);
-      host.addBox(0.16, 0.26, 0.12, -1.56, 0.77, -1.06, host.mat(0xf59e0b, 0.35), g, false, false); // yellow stain remover
+      // 3. Papan Cek Noda (4 Botol Warna + Sikat) & Keranjang di sudut kiri belakang (x = -1.82)
+      const basicStainGrp = new THREE.Group();
+      host.addBox(0.76, 0.04, 0.38, -1.82, 0.62, -1.06, host.mat(0x64748b, 0.45), basicStainGrp, false, false);
+      const basicStainCols = [0x38bdf8, 0xfacc15, 0x4ade80, 0xa855f7];
+      basicStainCols.forEach((col, bi) => {
+        const bx = -2.08 + bi * 0.17;
+        host.addBox(0.11, 0.24, 0.1, bx, 0.76, -1.08, host.mat(0xf8fafc, 0.35), basicStainGrp, false, false);
+        host.addBox(0.06, 0.06, 0.06, bx, 0.91, -1.08, host.mat(col, 0.3), basicStainGrp, false, false);
+      });
       // Laundry hamper basket under detergent shelf
-      host.addBox(0.46, 0.38, 0.36, -1.82, 0.33, -0.96, host.mat(isLuxLaundry ? 0xd6d3d1 : 0x38bdf8, 0.65), g, false, false);
-      host.addBox(0.38, 0.12, 0.28, -1.82, 0.54, -0.96, host.mat(0xfef08a, 0.85), g, false, false);
+      host.addBox(0.46, 0.38, 0.36, -1.82, 0.33, -0.96, host.mat(isLuxLaundry ? 0xd6d3d1 : 0x38bdf8, 0.65), basicStainGrp, false, false);
+      host.addBox(0.38, 0.12, 0.28, -1.82, 0.54, -0.96, host.mat(0xfef08a, 0.85), basicStainGrp, false, false);
+      tagInteractable(basicStainGrp, {
+        id: 'laundry_stain_board',
+        kind: 'laundry_stain_board',
+        label: 'Papan Cek Noda (Bersihkan Noda 4 Botol)',
+      });
+      host.interactables.push(basicStainGrp);
+      g.add(basicStainGrp);
 
       // 4. Steam Ironing Table + Iron (Meja Setrika Uap) in right back corner (x = +1.86)
-      host.addBox(0.84, 0.05, 0.38, 1.86, 0.86, -0.88, host.mat(isLuxLaundry ? 0xe2e8f0 : 0xbae6fd, 0.78), g, false, false);
-      host.addBox(0.05, 0.72, 0.05, 1.54, 0.5, -0.88, host.mat(0x475569, 0.45), g, false, false);
-      host.addBox(0.05, 0.72, 0.05, 2.18, 0.5, -0.88, host.mat(0x475569, 0.45), g, false, false);
+      const basicIronGrp = new THREE.Group();
+      host.addBox(0.84, 0.05, 0.38, 1.86, 0.86, -0.88, host.mat(isLuxLaundry ? 0xe2e8f0 : 0xbae6fd, 0.78), basicIronGrp, false, false);
+      host.addBox(0.05, 0.72, 0.05, 1.54, 0.5, -0.88, host.mat(0x475569, 0.45), basicIronGrp, false, false);
+      host.addBox(0.05, 0.72, 0.05, 2.18, 0.5, -0.88, host.mat(0x475569, 0.45), basicIronGrp, false, false);
       // Compact steam iron resting on ironing board
-      host.addBox(0.18, 0.04, 0.1, 2.08, 0.905, -0.88, new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.7, roughness: 0.22 }), g, false, false);
-      host.addBox(0.14, 0.07, 0.08, 2.08, 0.955, -0.88, host.mat(isLuxLaundry ? 0x0f172a : 0x0284c7, 0.35), g, false, false);
+      host.addBox(0.18, 0.04, 0.1, 2.08, 0.905, -0.88, new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.7, roughness: 0.22 }), basicIronGrp, false, false);
+      host.addBox(0.14, 0.07, 0.08, 2.08, 0.955, -0.88, host.mat(isLuxLaundry ? 0x0f172a : 0x0284c7, 0.35), basicIronGrp, false, false);
+      tagInteractable(basicIronGrp, {
+        id: 'laundry_ironing',
+        kind: 'laundry_ironing',
+        label: 'Meja Setrika Uap (Setrika Pakaian)',
+      });
+      host.interactables.push(basicIronGrp);
+      g.add(basicIronGrp);
 
       // 5. Wall-mounted Service Pricelist Poster (Daftar Layanan) on right interior wall
       const menuPosterTex = makeCanvasTexture(220, 280, (ctx, w, h) => {

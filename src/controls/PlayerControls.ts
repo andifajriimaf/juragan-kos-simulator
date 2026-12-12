@@ -292,7 +292,7 @@ export class PlayerControls {
     // Sinkronkan tiap frame (bukan hanya saat bergerak!) supaya tap-to-walk pertama setelah
     // memuat save atau membeli Lahan Blok B sudah memakai batas area yang benar.
     this.hasBlockB = Boolean(state.upgrades.lahan_baru);
-    this.hasLaundryLot = Boolean(state.upgrades.lahan_baru && state.sideBusiness === 'laundry');
+    this.hasLaundryLot = Boolean(state.upgrades.lahan_baru && state.sideBusiness === 'laundry' && state.upgrades.laundry_mewah);
 
     if (this.departureWaypoints.length > 0) {
       const wp = this.departureWaypoints[0];

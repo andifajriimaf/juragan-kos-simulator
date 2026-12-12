@@ -421,10 +421,6 @@ export function buildDedicatedLaundryBuilding(
   // Chrome handles
   host.addBox(0.04, 0.42, 0.12, 0.78, 1.08, 0, slateDarkMat, doorPivot, false, false);
   host.addBox(0.04, 0.42, 0.12, 0.96, 1.08, 0, slateDarkMat, doorPivot, false, false);
-  const doorBadge = makeBadgeSprite('MASUK', '#0284c7');
-  doorBadge.scale.set(0.62, 0.42, 1);
-  doorBadge.position.set(0.87, 2.55, 0.18);
-  doorPivot.add(doorBadge);
   tagInteractable(doorPivot, {
     id: 'laundry_door',
     kind: 'laundry_door',
@@ -447,14 +443,43 @@ export function buildDedicatedLaundryBuilding(
     host.addBox(0.02, 0.12, 0.22, -0.08, 0.94, 0, host.mat(0xbae6fd, 0.2), scaleGrp, false, false);
     g.add(scaleGrp);
   }
-  // Drop-off baskets (terracotta orange & steel blue)
-  for (const [bx, bz, col] of [
-    [-3.15, 1.25, 0xc27849],
-    [-3.15, 2.25, 0x6488a8],
-    [-4.15, 2.85, 0xc27849],
+  // Drop-off baskets (tapered woven round baskets with rim & puffy folded clothes mound!)
+  const wovenTex = makeCanvasTexture(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#c27849';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(72, 36, 14, 0.35)';
+    ctx.lineWidth = 3;
+    for (let y = 8; y < h; y += 16) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    for (let x = 8; x < w; x += 16) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+  });
+  for (const [bx, bz, col, clothCol] of [
+    [-3.15, 1.25, 0xd49263, 0xf8fafc],
+    [-3.15, 2.25, 0x7c9cb8, 0xfef3c7],
+    [-4.15, 2.85, 0xc27849, 0xbfdbfe],
   ] as const) {
-    host.addBox(0.46, 0.38, 0.4, bx, 0.33, bz, host.mat(col, 0.72), g, false, true);
-    host.addBox(0.36, 0.08, 0.3, bx, 0.54, bz, host.mat(0xf8fafc, 0.85), g, false, false);
+    const bMat = host.mat(col, 0.82, wovenTex);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.36, 12), bMat);
+    body.position.set(bx, 0.32, bz);
+    body.receiveShadow = true;
+    g.add(body);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.022, 6, 14), host.mat(col, 0.72));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(bx, 0.5, bz);
+    g.add(rim);
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), host.mat(clothCol, 0.9));
+    mound.scale.set(1.05, 0.52, 0.95);
+    mound.position.set(bx, 0.52, bz);
+    g.add(mound);
   }
 
   // 5. BACK WALL — AC, DETERGENT SHELVES, WATER DISPENSER, STACKED WASHERS, & SIGNAGE!
@@ -583,29 +608,75 @@ export function buildDedicatedLaundryBuilding(
     host.addBox(0.09, 0.66, 0.58, 4.73, 2.72, bz, batikMat, g, false, false);
   }
 
-  // 2 Interactive Steam-Press Ironing Stations along right wall
+  // 2 Interactive Steam-Press Ironing Stations along right wall (rounded padded boards, cabinet doors, sculpted steam irons!)
+  const ironBoardTex = makeCanvasTexture(128, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#dbeafe';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(37, 99, 235, 0.18)';
+    ctx.lineWidth = 4;
+    for (let x = 12; x < w; x += 20) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+  });
+  const ironBoardMat = host.mat(0xffffff, 0.78, ironBoardTex);
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.78, roughness: 0.18 });
+  const addHangingShirt = (parent: THREE.Group, hx: number, hy: number, hz: number, color: number, rotY: number) => {
+    const sg = new THREE.Group();
+    sg.position.set(hx, hy, hz);
+    sg.rotation.y = rotY;
+    const clothMat = host.mat(color, 0.86);
+    // Wire hanger hook + sloped shoulders
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.007, 6, 10, Math.PI * 1.4), chromeMat);
+    hook.position.set(0, 0.28, 0);
+    sg.add(hook);
+    host.addBox(0.32, 0.02, 0.02, 0, 0.22, 0, chromeMat, sg, false, false);
+    // Collar + torso + sleeves
+    host.addBox(0.12, 0.05, 0.07, 0, 0.2, 0, host.mat(0xf8fafc, 0.8), sg, false, false);
+    host.addBox(0.28, 0.42, 0.07, 0, -0.02, 0, clothMat, sg, false, false);
+    for (const side of [-1, 1]) {
+      const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, 0.065), clothMat);
+      sleeve.position.set(side * 0.165, 0.09, 0);
+      sleeve.rotation.z = side * 0.28;
+      sg.add(sleeve);
+    }
+    parent.add(sg);
+  };
   const ironingZone = new THREE.Group();
   for (const iz of [-1.65, -0.2]) {
-    // White cabinet base + sky-blue padded ironing table + overhead steam press arm
-    host.addBox(0.72, 0.82, 1.18, 4.32, 0.55, iz, host.mat(0xf1f5f9, 0.4), ironingZone, false, true);
-    host.addBox(0.68, 0.1, 1.24, 4.26, 1.0, iz, host.mat(0x3b82f6, 0.55), ironingZone, false, true);
-    host.addBox(0.24, 0.14, 0.92, 4.46, 1.16, iz, host.mat(0xe2e8f0, 0.32), ironingZone, false, false);
-    host.addBox(0.18, 0.08, 0.24, 4.18, 1.09, iz + 0.15, slateDarkMat, ironingZone, false, false);
+    // Wooden/white cabinet base with 2 recessed doors & chrome handles
+    host.addBox(0.7, 0.82, 1.14, 4.32, 0.55, iz, host.mat(0xf8fafc, 0.38), ironingZone, false, true);
+    for (const dz of [-0.27, 0.27]) {
+      host.addBox(0.03, 0.66, 0.48, 3.96, 0.55, iz + dz, host.mat(0xe2e8f0, 0.42), ironingZone, false, false);
+      host.addBox(0.025, 0.16, 0.025, 3.94, 0.6, iz + dz * 0.35, chromeMat, ironingZone, false, false);
+    }
+    // Rounded padded linen ironing board + tapered nose
+    host.addBox(0.64, 0.09, 0.96, 4.24, 1.0, iz - 0.06, ironBoardMat, ironingZone, false, true);
+    const nose = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.09, 12), ironBoardMat);
+    nose.position.set(4.24, 1.0, iz + 0.42);
+    ironingZone.add(nose);
+    // Chrome steam press arm + sculpted handheld steam iron (soleplate + blue body + handle + LED)
+    host.addBox(0.2, 0.1, 0.82, 4.5, 1.14, iz, chromeMat, ironingZone, false, false);
+    host.addBox(0.14, 0.025, 0.24, 4.16, 1.06, iz + 0.12, chromeMat, ironingZone, false, false);
+    host.addBox(0.12, 0.065, 0.2, 4.16, 1.1, iz + 0.12, host.mat(0x0284c7, 0.32), ironingZone, false, false);
+    host.addBox(0.04, 0.045, 0.16, 4.16, 1.155, iz + 0.1, slateDarkMat, ironingZone, false, false);
+    host.addBox(0.025, 0.02, 0.025, 4.16, 1.11, iz + 0.02, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), ironingZone, false, false);
   }
   // Overhead hanging shirts rack (left bay) & hanging laundry bags rack (right bay)
-  host.addBox(0.05, 0.05, 2.75, 4.46, 2.15, -0.92, slateDarkMat, ironingZone, false, false);
+  const overheadBar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 2.8, 10), chromeMat);
+  overheadBar.rotation.x = Math.PI / 2;
+  overheadBar.position.set(4.46, 2.15, -0.92);
+  ironingZone.add(overheadBar);
   const shirtCols = [0x93c5fd, 0xfca5a5, 0x86efac, 0xfde68a, 0xc4b5fd, 0xf8fafc];
   for (let i = 0; i < 6; i++) {
-    host.addBox(0.08, 0.54, 0.16, 4.46, 1.84, -2.1 + i * 0.2, host.mat(shirtCols[i], 0.8), ironingZone, false, false);
+    addHangingShirt(ironingZone, 4.46, 1.84, -2.1 + i * 0.2, shirtCols[i], Math.PI / 2);
   }
   const bagCols = [0x92400e, 0x475569, 0xb45309, 0x334155, 0x78350f];
   for (let i = 0; i < 5; i++) {
-    host.addBox(0.14, 0.36, 0.18, 4.46, 1.9, -0.62 + i * 0.23, host.mat(bagCols[i], 0.72), ironingZone, false, false);
+    host.addBox(0.14, 0.36, 0.18, 4.46, 1.88, -0.62 + i * 0.23, host.mat(bagCols[i], 0.72), ironingZone, false, false);
   }
-  const ironBadge = makeBadgeSprite('SETRIKA', '#2563eb');
-  ironBadge.scale.set(0.66, 0.44, 1);
-  ironBadge.position.set(4.1, 2.38, -0.92);
-  ironingZone.add(ironBadge);
   tagInteractable(ironingZone, {
     id: 'laundry_ironing',
     kind: 'laundry_ironing',
@@ -615,34 +686,59 @@ export function buildDedicatedLaundryBuilding(
   g.add(ironingZone);
 
   // 7. FRONT-RIGHT WAITING LOUNGE (Garment rack, water dispenser, 3 chairs, indoor palm!)
-  // Rolling garment rack dividing Setrika Uap & Waiting Lounge
-  host.addBox(0.05, 1.32, 0.05, 3.05, 0.8, 1.15, slateDarkMat, g, false, false);
-  host.addBox(0.05, 1.32, 0.05, 4.15, 0.8, 1.15, slateDarkMat, g, false, false);
-  host.addBox(1.16, 0.05, 0.05, 3.6, 1.44, 1.15, slateDarkMat, g, false, false);
-  for (let i = 0; i < 5; i++) {
-    host.addBox(0.16, 0.52, 0.1, 3.2 + i * 0.2, 1.14, 1.15, host.mat(shirtCols[i], 0.82), g, false, false);
+  // Rolling chrome garment rack dividing Setrika Uap & Waiting Lounge
+  for (const rx of [3.05, 4.15]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.32, 8), chromeMat);
+    post.position.set(rx, 0.8, 1.15);
+    g.add(post);
   }
-  // Water dispenser + 3 cozy wooden-arm cushioned waiting chairs
+  const rackBar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.16, 8), chromeMat);
+  rackBar.rotation.z = Math.PI / 2;
+  rackBar.position.set(3.6, 1.44, 1.15);
+  g.add(rackBar);
+  for (let i = 0; i < 5; i++) {
+    addHangingShirt(g, 3.2 + i * 0.2, 1.14, 1.15, shirtCols[i], Math.PI / 2);
+  }
+  // Water dispenser + 3 cozy wooden-arm cushioned waiting chairs with tapered cylindrical legs
   addWaterDispenser(host, g, 4.35, 1.55, -Math.PI / 2);
-  const chairCushionMat = host.mat(0xd6c7b2, 0.82);
+  const chairCushionMat = host.mat(0xd6c7b2, 0.84);
   for (const cz of [2.1, 2.68, 3.22]) {
     const ch = new THREE.Group();
     ch.position.set(4.28, 0.14, cz);
-    host.addBox(0.5, 0.12, 0.48, 0, 0.36, 0, chairCushionMat, ch, false, true);
-    host.addBox(0.1, 0.44, 0.48, 0.2, 0.62, 0, chairCushionMat, ch, false, false);
-    host.addBox(0.52, 0.07, 0.06, 0, 0.5, -0.24, woodFrameMat, ch, false, false);
-    host.addBox(0.52, 0.07, 0.06, 0, 0.5, 0.24, woodFrameMat, ch, false, false);
-    host.addBox(0.06, 0.36, 0.06, -0.2, 0.18, -0.2, woodFrameMat, ch, false, false);
-    host.addBox(0.06, 0.36, 0.06, 0.2, 0.18, -0.2, woodFrameMat, ch, false, false);
-    host.addBox(0.06, 0.36, 0.06, -0.2, 0.18, 0.2, woodFrameMat, ch, false, false);
-    host.addBox(0.06, 0.36, 0.06, 0.2, 0.18, 0.2, woodFrameMat, ch, false, false);
+    host.addBox(0.5, 0.11, 0.46, 0, 0.36, 0, chairCushionMat, ch, false, true);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.44, 0.46), chairCushionMat);
+    back.position.set(0.21, 0.61, 0);
+    back.rotation.z = -0.14;
+    ch.add(back);
+    host.addBox(0.5, 0.06, 0.055, 0, 0.5, -0.24, woodFrameMat, ch, false, false);
+    host.addBox(0.5, 0.06, 0.055, 0, 0.5, 0.24, woodFrameMat, ch, false, false);
+    for (const [lx, lz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]] as const) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.018, 0.36, 8), woodFrameMat);
+      leg.position.set(lx, 0.18, lz);
+      ch.add(leg);
+    }
     g.add(ch);
   }
   addPottedPalm(host, g, 3.25, 3.1, 0.95);
   addPottedPalm(host, g, -3.55, -0.35, 1.05);
 
   // Cozy woven beige rug under waiting lounge + wooden accent wall slats
-  host.addBox(1.35, 0.015, 2.1, 4.05, 0.148, 2.65, host.mat(0xd6c7b2, 0.94), g, false, true);
+  const rugTex = makeCanvasTexture(128, 192, (ctx, w, h) => {
+    ctx.fillStyle = '#d6c7b2';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(120, 96, 70, 0.22)';
+    ctx.lineWidth = 3;
+    for (let y = 10; y < h; y += 14) {
+      ctx.beginPath();
+      ctx.moveTo(8, y);
+      ctx.lineTo(w - 8, y);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#9a7b56';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(5, 5, w - 10, h - 10);
+  });
+  host.addBox(1.35, 0.016, 2.1, 4.05, 0.148, 2.65, host.mat(0xffffff, 0.94, rugTex), g, false, true);
   for (let i = 0; i < 6; i++) {
     host.addBox(0.04, 2.35, 0.07, 4.74, 1.45, 1.85 + i * 0.28, woodLightMat, g, false, false);
   }
@@ -751,10 +847,6 @@ export function buildDedicatedLaundryBuilding(
   qrisFace.position.set(0.15, 1.3, 0.798);
   posGroup.add(qrisFace);
 
-  const posBadge = makeBadgeSprite('KASIR', '#0f766e');
-  posBadge.scale.set(0.62, 0.42, 1);
-  posBadge.position.set(0.15, 1.88, 0.55);
-  posGroup.add(posBadge);
   tagInteractable(posGroup, {
     id: 'laundry_pos',
     kind: 'side_business',
@@ -786,10 +878,6 @@ export function buildDedicatedLaundryBuilding(
   stainDot.position.set(-0.43, 1.095, -1.24);
   stainBoardGroup.add(stainDot);
   host.addBox(0.14, 0.035, 0.06, -0.05, 1.095, -1.2, host.mat(0xd97706, 0.7), stainBoardGroup, false, false);
-  const stainBadge = makeBadgeSprite('CEK NODA', '#0284c7');
-  stainBadge.scale.set(0.68, 0.44, 1);
-  stainBadge.position.set(-0.42, 1.72, -1.35);
-  stainBoardGroup.add(stainBadge);
   tagInteractable(stainBoardGroup, {
     id: 'laundry_stain_board',
     kind: 'laundry_stain_board',

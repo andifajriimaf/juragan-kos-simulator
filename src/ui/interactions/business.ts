@@ -6,7 +6,7 @@
 import type { GameState } from '../../types.ts';
 import type { LaundryCamView } from '../../controls/camera.ts';
 import { sfx } from '../../audio/index.ts';
-import { LAUNDRY_LOT } from '../../world/laundryBounds.ts';
+import { LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from '../../world/laundryBounds.ts';
 import { launchLaundryIronMinigame, launchLaundryStainMinigame } from '../modals/laundryMinigames.ts';
 
 /** Bagian `JuraganKosGame` yang dipakai interaksi usaha sampingan. */
@@ -131,27 +131,53 @@ export function performLaundryIroningInteraction(host: BusinessInteractionHost):
 /** Pintu ruang Laundry: masuk ke dalam toko atau keluar & tutup pintu. */
 export function performLaundryDoorInteraction(host: BusinessInteractionHost): void {
   const currentlyInside = host.isInsideLaundry();
-  const doorCx = (LAUNDRY_LOT.doorMinX + LAUNDRY_LOT.doorMaxX) * 0.5;
+  const isLux = Boolean(host.currentState().upgrades.laundry_mewah);
+  if (isLux) {
+    const doorCx = (LAUNDRY_LOT.doorMinX + LAUNDRY_LOT.doorMaxX) * 0.5;
+    if (!currentlyInside) {
+      host.setLaundryDoorOpen(true);
+      sfx.playDoor(true);
+      host.setLaundryCamView('counter');
+      host.setPlayerPos(LAUNDRY_LOT.centerX + 0.15, 0, LAUNDRY_LOT.centerZ - 0.25);
+      host.setFacingYaw(0);
+      host.clearWalkTarget();
+      host.syncAndSave();
+      host.updateLaundryServeBar();
+      host.toast('Masuk ke ruang Laundry! Tap pelanggan di depan konter untuk menerima cucian.');
+    } else {
+      host.setLaundryDoorOpen(false);
+      sfx.playDoor(false);
+      host.setLaundryCamView('free');
+      host.setPlayerPos(doorCx, 0, LAUNDRY_LOT.doorZ + 1.25);
+      host.setFacingYaw(0);
+      host.clearWalkTarget();
+      host.syncAndSave();
+      host.updateLaundryServeBar();
+      host.toast('Keluar & pintu masuk Laundry ditutup.');
+    }
+    return;
+  }
+  const basicDoorCx = (LAUNDRY_BASIC_LOT.doorMinX + LAUNDRY_BASIC_LOT.doorMaxX) * 0.5;
   if (!currentlyInside) {
     host.setLaundryDoorOpen(true);
     sfx.playDoor(true);
     host.setLaundryCamView('counter');
-    host.setPlayerPos(LAUNDRY_LOT.centerX + 0.15, 0, LAUNDRY_LOT.centerZ - 0.25);
-    host.setFacingYaw(0);
+    host.setPlayerPos(LAUNDRY_BASIC_LOT.staffHomeX, 0, LAUNDRY_BASIC_LOT.staffHomeZ);
+    host.setFacingYaw(-Math.PI / 2);
     host.clearWalkTarget();
     host.syncAndSave();
     host.updateLaundryServeBar();
-    host.toast('Masuk ke ruang Laundry! Tap pelanggan di depan konter untuk menerima cucian.');
+    host.toast('Masuk ke kios Laundry! Tap pelanggan di depan konter untuk menerima cucian.');
   } else {
     host.setLaundryDoorOpen(false);
     sfx.playDoor(false);
     host.setLaundryCamView('free');
-    host.setPlayerPos(doorCx, 0, LAUNDRY_LOT.doorZ + 1.25);
-    host.setFacingYaw(0);
+    host.setPlayerPos(basicDoorCx, 0, LAUNDRY_BASIC_LOT.doorZ - 0.95);
+    host.setFacingYaw(Math.PI);
     host.clearWalkTarget();
     host.syncAndSave();
     host.updateLaundryServeBar();
-    host.toast('Keluar & pintu masuk Laundry ditutup.');
+    host.toast('Keluar & pintu kios Laundry ditutup.');
   }
 }
 

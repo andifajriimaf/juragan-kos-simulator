@@ -168,7 +168,7 @@ import { updateRaycastTarget, type RaycastTargetHost } from './ui/interactions/r
 import { launchRpgDialogue } from './ui/dialogue/rpgDialogueLauncher';
 import { launchQuickRepairMinigame } from './ui/modals/quickRepairMinigame';
 import { launchSweepCleanMinigame } from './ui/modals/sweepCleanMinigame';
-import { isPointInsideLaundryInterior, LAUNDRY_LOT } from './world/laundryBounds';
+import { isPointInsideLaundryInterior, LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './world/laundryBounds';
 import type { LaundryCamView } from './controls/camera';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
@@ -2050,10 +2050,14 @@ class JuraganKosGame {
       }
       if (target.dataset.lbarExit) {
         sfx.playClick();
-        this.controls.laundryCamView = 'overview';
-        // Step right outside the front double glass entrance onto the Laundry entry apron!
-        this.controls.playerPos.set(LAUNDRY_LOT.centerX - 1.65, 0, LAUNDRY_LOT.doorZ + 1.25);
-        this.controls.charFacingYaw = 0;
+        this.controls.laundryCamView = 'free';
+        if (this.state.upgrades.laundry_mewah) {
+          this.controls.playerPos.set(LAUNDRY_LOT.centerX - 1.65, 0, LAUNDRY_LOT.doorZ + 1.25);
+          this.controls.charFacingYaw = 0;
+        } else {
+          this.controls.playerPos.set((LAUNDRY_BASIC_LOT.doorMinX + LAUNDRY_BASIC_LOT.doorMaxX) * 0.5, 0, LAUNDRY_BASIC_LOT.doorZ - 0.95);
+          this.controls.charFacingYaw = Math.PI;
+        }
         this.controls.clearWalkTarget();
         this.updateLaundryServeBar();
         return;
@@ -3243,12 +3247,18 @@ class JuraganKosGame {
   private focusLaundryCamera(target: LaundryCamView) {
     if (this.state.sideBusiness !== 'laundry') return;
     const p = this.controls.playerPos;
-    const insideLaundry = isPointInsideLaundryInterior(p.x, p.z);
+    const isLux = Boolean(this.state.upgrades.laundry_mewah);
+    const insideLaundry = isPointInsideLaundryInterior(p.x, p.z, isLux);
     if (!insideLaundry) return;
     this.controls.laundryCamView = target;
-    if (target === 'machines') this.controls.charFacingYaw = Math.PI;
-    else if (target === 'counter') this.controls.charFacingYaw = 0;
-    else if (target === 'ironing') this.controls.charFacingYaw = Math.PI / 2;
+    if (isLux) {
+      if (target === 'machines') this.controls.charFacingYaw = Math.PI;
+      else if (target === 'counter') this.controls.charFacingYaw = 0;
+      else if (target === 'ironing') this.controls.charFacingYaw = Math.PI / 2;
+    } else {
+      if (target === 'machines') this.controls.charFacingYaw = Math.PI / 2;
+      else if (target === 'counter') this.controls.charFacingYaw = -Math.PI / 2;
+    }
     this.updateLaundryServeBar();
   }
 
@@ -5574,8 +5584,9 @@ class JuraganKosGame {
 
     const laundry = this.state.laundry;
     if (laundry?.doorOpen) {
-      const doorCx = (LAUNDRY_LOT.doorMinX + LAUNDRY_LOT.doorMaxX) * 0.5;
-      const dist = playerFloor === 1 ? Math.hypot(px - doorCx, pz - LAUNDRY_LOT.doorZ) : 99;
+      const activeLot = this.state.upgrades.laundry_mewah ? LAUNDRY_LOT : LAUNDRY_BASIC_LOT;
+      const doorCx = (activeLot.doorMinX + activeLot.doorMaxX) * 0.5;
+      const dist = playerFloor === 1 ? Math.hypot(px - doorCx, pz - activeLot.doorZ) : 99;
       if (dist < 1.35) {
         this.passedDoors.add('laundry_door');
       } else if ((this.passedDoors.has('laundry_door') && dist > 1.75) || dist > 4.2) {

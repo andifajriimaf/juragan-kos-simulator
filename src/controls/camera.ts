@@ -27,46 +27,68 @@ export interface CameraPose {
 
 export function isInsideLaundryArea(pos: MutablePoint, state?: GameState): boolean {
   if (!state || !state.upgrades.lahan_baru || state.sideBusiness !== 'laundry') return false;
-  return isPointInsideLaundryInterior(pos.x, pos.z);
+  return isPointInsideLaundryInterior(pos.x, pos.z, Boolean(state.upgrades.laundry_mewah));
 }
 
 /** Write the target camera position/look-at into `out` (laundry fixed views, isometric orbit, or third-person). */
 export function computeDesiredCamera(view: CameraView, insideLaundry: boolean, out: CameraPose): CameraPose {
   const { pos, look } = out;
   if (insideLaundry) {
-    const cx = LAUNDRY_LOT.centerX;
-    const cz = LAUNDRY_LOT.centerZ;
-    if (view.laundryCamView === 'overview') {
-      // Cozy isometric diorama angle framing the entire Laundry interior (front-left looking across counter, washers, & Setrika Uap!)
-      pos.set(cx - 4.4, 6.2, cz + 6.9);
-      look.set(cx + 0.35, 0.95, cz - 0.55);
-      return out;
+    const isLux = view.playerPos.x > 22.0;
+    if (isLux) {
+      const cx = LAUNDRY_LOT.centerX;
+      const cz = LAUNDRY_LOT.centerZ;
+      if (view.laundryCamView === 'overview') {
+        pos.set(cx - 4.4, 6.2, cz + 6.9);
+        look.set(cx + 0.35, 0.95, cz - 0.55);
+        return out;
+      }
+      if (view.laundryCamView === 'counter') {
+        pos.set(cx + 0.15, 2.15, cz - 0.85);
+        look.set(cx + 0.15, 1.15, cz + 1.85);
+        return out;
+      }
+      if (view.laundryCamView === 'machines') {
+        pos.set(cx + 0.35, 2.05, cz + 0.25);
+        look.set(cx + 0.35, 1.25, cz - 3.3);
+        return out;
+      }
+      if (view.laundryCamView === 'ironing') {
+        pos.set(cx + 0.65, 2.1, cz + 0.25);
+        look.set(cx + 4.4, 1.25, cz - 0.95);
+        return out;
+      }
+    } else {
+      // Classic front-of-Blok-B Laundry kiosk (cx = 19.65, cz = 2.55, facing -X toward Blok B yard)
+      if (view.laundryCamView === 'counter') {
+        pos.set(20.1, 2.05, 2.55);
+        look.set(16.5, 1.15, 2.55);
+        return out;
+      }
+      if (view.laundryCamView === 'machines') {
+        pos.set(18.55, 1.95, 2.55);
+        look.set(21.0, 1.15, 2.55);
+        return out;
+      }
+      if (view.laundryCamView === 'ironing') {
+        pos.set(18.75, 1.95, 3.6);
+        look.set(20.6, 1.05, 4.4);
+        return out;
+      }
     }
-    if (view.laundryCamView === 'counter') {
-      // Clear serving angle from behind the cashier counter looking directly at the waiting customers
-      pos.set(cx + 0.15, 2.15, cz - 0.85);
-      look.set(cx + 0.15, 1.15, cz + 1.85);
-      return out;
-    }
-    if (view.laundryCamView === 'machines') {
-      // Clear view of the stacked Washer-Dryer bank & "Layanan Laundry Kilat" signage
-      pos.set(cx + 0.35, 2.05, cz + 0.25);
-      look.set(cx + 0.35, 1.25, cz - 3.3);
-      return out;
-    }
-    if (view.laundryCamView === 'ironing') {
-      // Clear view of the "Setrika Uap" steam-press stations & hanging clothes
-      pos.set(cx + 0.65, 2.1, cz + 0.25);
-      look.set(cx + 4.4, 1.25, cz - 0.95);
-      return out;
-    }
-    // Mode kamera bebas ('free'): langsung ikuti posisi & putaran kamera pemain seperti biasa (tanpa kunci ke pusat toko)
+    // Mode kamera bebas ('free'): langsung ikuti posisi & putaran kamera Juragan dari dekat!
   }
   if (view.cameraMode === 'isometric') {
     const inRoom = view.playerPos.z < -3.35;
-    // Cozy close-up dollhouse framing when inside a room (like Warung Life / Indonesian life-sim!)
-    const dist = ISO_BASE_DIST * view.isoZoom * (inRoom ? 0.56 : 1.0);
-    const pitch = inRoom ? Math.max(0.58, Math.min(0.88, view.isoPitch)) : view.isoPitch;
+    // Cozy close-up framing when inside Laundry (free camera) or a kos room so camera follows Juragan closely
+    const dist = insideLaundry
+      ? Math.max(3.1, Math.min(6.2, ISO_BASE_DIST * view.isoZoom * 0.34))
+      : ISO_BASE_DIST * view.isoZoom * (inRoom ? 0.56 : 1.0);
+    const pitch = insideLaundry
+      ? Math.max(0.42, Math.min(0.76, view.isoPitch))
+      : inRoom
+        ? Math.max(0.58, Math.min(0.88, view.isoPitch))
+        : view.isoPitch;
     const horiz = Math.cos(pitch) * dist;
     const height = Math.sin(pitch) * dist;
     pos.set(
@@ -76,14 +98,14 @@ export function computeDesiredCamera(view: CameraView, insideLaundry: boolean, o
     );
     look.set(
       view.playerPos.x,
-      view.playerPos.y + (inRoom ? 0.85 : 1.0),
-      view.playerPos.z + (inRoom ? -0.15 : 0)
+      view.playerPos.y + (insideLaundry ? 1.05 : inRoom ? 0.85 : 1.0),
+      view.playerPos.z + (inRoom && !insideLaundry ? -0.15 : 0)
     );
     return out;
   }
 
   // Third-person over-the-shoulder fallback (also supports zoom!)
-  const inRoom = view.playerPos.z < -3.4;
+  const inRoom = view.playerPos.z < -3.4 || insideLaundry;
   const dist = (inRoom ? 1.9 : 3.3) * Math.max(0.65, Math.min(1.6, view.isoZoom));
   const sinY = Math.sin(view.yaw);
   const cosY = Math.cos(view.yaw);
