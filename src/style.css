@@ -860,7 +860,6 @@ button, input, select, textarea {
 
 .title-btn-test,
 .title-btn-slot,
-.title-btn-settings,
 .title-btn-reset {
   flex: 1;
   min-width: 0;
@@ -907,8 +906,7 @@ button, input, select, textarea {
   transform: translateY(-1px);
 }
 
-.title-btn-slot,
-.title-btn-settings {
+.title-btn-slot {
   background: linear-gradient(180deg, #334155, #1e293b);
   color: #f1f5f9;
   border: 1.5px solid rgba(148, 163, 184, 0.55);
@@ -917,8 +915,7 @@ button, input, select, textarea {
     0 8px 18px rgba(15, 23, 42, 0.4);
 }
 
-.title-btn-slot:hover,
-.title-btn-settings:hover {
+.title-btn-slot:hover {
   filter: brightness(1.12);
   transform: translateY(-1px);
 }
