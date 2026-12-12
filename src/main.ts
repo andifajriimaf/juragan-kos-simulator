@@ -1910,10 +1910,6 @@ class JuraganKosGame {
       sfx.playClick();
       this.openSettingsModal();
     });
-    document.getElementById('btn-title-settings-menu')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.openSettingsModal();
-    });
 
     const titleHost: TitleScreenHost = {
       getState: () => this.state,
