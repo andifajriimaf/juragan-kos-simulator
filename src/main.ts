@@ -376,11 +376,13 @@ class JuraganKosGame {
       this.ensureRoomsAligned();
       document.getElementById('btn-reset-save')?.classList.remove('hidden');
       document.getElementById('btn-load-slot-title')?.classList.remove('hidden');
-      document.getElementById('btn-play')!.textContent = '▶ Lanjutkan Main';
-      const savePill = document.getElementById('title-save-pill');
-      if (savePill) {
-        savePill.textContent = `Save: Hari ${saved.day} · ★${(saved.rating ?? 2).toFixed(1)} · ${formatRupiah(saved.money ?? 0)}`;
-        savePill.classList.remove('hidden');
+      const playBtn = document.getElementById('btn-play')!;
+      playBtn.classList.add('is-continue');
+      const playLbl = document.getElementById('title-play-lbl');
+      if (playLbl) playLbl.textContent = '▶ Lanjutkan Main';
+      const playSub = document.getElementById('title-play-sub');
+      if (playSub) {
+        playSub.textContent = `${saved.kosName || 'Kos Berkah'} · Hari ${saved.day} · ★${(saved.rating ?? 2).toFixed(1)} · ${formatRupiah(saved.money ?? 0)}`;
       }
     } else {
       this.state = createInitialState(loadDifficultyPreference(localStorage));
@@ -400,6 +402,8 @@ class JuraganKosGame {
     this.registerModalFocusTrap();
     const versionEl = document.getElementById('app-version');
     if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
+    const titleVersionEl = document.getElementById('title-version');
+    if (titleVersionEl) titleVersionEl.textContent = `Versi ${APP_VERSION}`;
     if (new URLSearchParams(window.location.search).get('selftest') === '1') {
       window.setTimeout(() => {
         const results = runSelfTests();
@@ -1903,6 +1907,10 @@ class JuraganKosGame {
     syncDifficultyChips();
 
     document.getElementById('btn-title-settings')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.openSettingsModal();
+    });
+    document.getElementById('btn-title-settings-menu')?.addEventListener('click', () => {
       sfx.playClick();
       this.openSettingsModal();
     });
