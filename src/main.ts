@@ -94,7 +94,6 @@ import {
   type DailyEventsHost,
 } from './ui/dialogue/dailyEvents';
 import { handleWarungCustomerInteraction } from './ui/interactions/warungCustomer';
-import { runUnlockAllForTesting } from './game/testModeUnlock';
 import { notifyDoorPackageWaAction } from './ui/interactions/doorPackageWa';
 import { openCharacterArcStepDialog } from './ui/dialogue/characterArcStep';
 import { tickLaundrySystem, type LaundryTickHost } from './game/laundryTick';
@@ -1908,17 +1907,6 @@ class JuraganKosGame {
     });
     syncDifficultyChips();
 
-    document.getElementById('btn-sandbox-start')!.addEventListener('click', () => {
-      this.lockLandscapeNow();
-      sfx.playCash();
-      if (!this.hasExistingSave) {
-        this.world.setPlayerAppearance(this.state.player);
-      }
-      this.unlockAllForTesting();
-      this.hasExistingSave = true;
-      this.enterGame();
-    });
-
     const titleHost: TitleScreenHost = {
       getState: () => this.state,
       setState: (next) => {
@@ -2045,20 +2033,11 @@ class JuraganKosGame {
       this.closePauseMenu();
     });
     document.getElementById('btn-pause-save')?.addEventListener('click', () => {
-      if (this.state.testMode) {
-        sfx.playClick();
-        this.toast('Mode Tes aktif — progres tes tidak menimpa save asli.', 'warn');
-        return;
-      }
       sfx.playClick();
       this.save();
       this.closePauseMenu();
       this.modalBackToPause = true;
       this.openSettingsModal('save');
-    });
-    document.getElementById('btn-pause-exit-test')?.addEventListener('click', () => {
-      sfx.playClick();
-      window.location.reload();
     });
     document.getElementById('btn-pause-guide')?.addEventListener('click', () => {
       sfx.playClick();
@@ -3160,26 +3139,11 @@ class JuraganKosGame {
       },
       enterPhotoMode: () => this.enterPhotoMode(),
       startHudOnboardingTour: (force) => this.startHudOnboardingTour(force),
-      unlockAllForTesting: () => this.unlockAllForTesting(),
       openHelpModal: () => this.openHelpModal(),
       openExportSaveModal: () => this.openExportSaveModal(),
       openImportSaveModal: () => this.openImportSaveModal(),
       appVersion: () => APP_VERSION,
     };
-  }
-
-  private unlockAllForTesting() {
-    runUnlockAllForTesting({
-      state: this.state,
-      ensureRisk: () => this.ensureRisk(),
-      ensureRoomsAligned: () => this.ensureRoomsAligned(),
-      getAvailableRoomRents: () => this.getAvailableRoomRents(),
-      getExistingTenantNames: () => this.getExistingTenantNames(),
-      pushWaComplaint: (roomIndex, complaint) => this.pushWaComplaint(roomIndex, complaint),
-      spawnLaundryCustomer: (silent) => this.spawnLaundryCustomer(silent),
-      syncAndSave: () => this.syncAndSave(),
-      toast: (msg, tone) => this.toast(msg, tone),
-    });
   }
 
   private getAvailableRoomRents(): number[] {
@@ -4601,7 +4565,6 @@ class JuraganKosGame {
       level: getCurrentPlayerLevel(this.state),
       rating: this.state.rating,
       money: this.state.money,
-      testMode: Boolean(this.state.testMode),
       lastSavedClockText: this.lastSavedClockText,
     });
     const elDay = document.getElementById('pause-stat-day');
@@ -4611,7 +4574,6 @@ class JuraganKosGame {
     if (elLvl) elLvl.textContent = info.level;
     if (elMoney) elMoney.textContent = info.money;
     this.elPauseSaveNote.textContent = info.saveNote;
-    document.getElementById('btn-pause-exit-test')?.classList.toggle('hidden', !info.showExitTest);
     this.elPauseOverlay.classList.remove('hidden');
     sfx.setDucking(false);
     sfx.setGamePaused(true);
