@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob:; media-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'"
+  />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#ea580c" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon-512.svg?v=2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=2" />
+  <title>Kos &amp; Laundry Tycoon</title>
+  <script type="module" crossorigin src="./assets/index-DrPgey_a.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/three-BNggYdss.js">
+  <link rel="modulepreload" crossorigin href="./assets/game-content-BdwWMxCe.js">
+  <link rel="modulepreload" crossorigin href="./assets/phone-ui-D8QjG1yL.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-mBd16ZJc.css">
+</head>
+<body>
+  <div id="env-badge" class="env-badge env-main" aria-hidden="true">MAIN</div>
+  <style>@keyframes bootSlide{0%{transform:translate(-100%)}to{transform:translate(260%)}}</style>
+  <div id="boot-loader" style="position:fixed;inset:0;z-index:99999;background:#0f172a;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-family:system-ui,sans-serif;transition:opacity 0.28s ease-out;will-change:opacity;contain:strict;">
+    <img src="./icon-512.svg?v=2" alt="Kos &amp; Laundry Tycoon" style="width:76px;height:76px;border-radius:18px;box-shadow:0 10px 28px rgba(0,0,0,0.38);" />
+    <div style="font-size:20px;font-weight:800;letter-spacing:0.3px;">Kos &amp; Laundry Tycoon</div>
+    <div style="width:220px;height:10px;border-radius:999px;background:#334155;overflow:hidden;position:relative;contain:paint;">
+      <div id="boot-loader-bar" style="height:100%;width:40%;border-radius:999px;background:linear-gradient(90deg,#f97316,#facc15);will-change:transform;transform:translate3d(-100%,0,0);animation:bootSlide 1.1s linear infinite;"></div>
+    </div>
+    <div id="boot-loader-pct" style="font-size:12px;color:#cbd5e1;">Menyiapkan dunia kos 3D...</div>
+  </div>
+  <script>
+    (function(){
+      var bar = document.getElementById('boot-loader-bar');
+      var txt = document.getElementById('boot-loader-pct');
+      var el = document.getElementById('boot-loader');
+      var finished = false;
+      window.__finishBootLoader = function(){
+        if (finished) return;
+        finished = true;
+        if(bar){ bar.style.animation = 'none'; bar.style.transform = 'translate3d(0,0,0)'; bar.style.width = '100%'; }
+        if(txt) txt.textContent = 'Membuka layar utama...';
+        requestAnimationFrame(function(){
+          if(el){ el.style.opacity = '0'; setTimeout(function(){ if(el && el.parentNode) el.remove(); }, 300); }
+        });
+      };
+      setTimeout(window.__finishBootLoader, 6000);
+      window.addEventListener('load', function(){
+        setTimeout(window.__finishBootLoader, 1800);
+        if (navigator.storage && typeof navigator.storage.persist === 'function') {
+          navigator.storage.persist().catch(function(){});
+        }
+        var banner = document.getElementById('pwa-update-banner');
+        var reloading = false;
+        if('serviceWorker' in navigator){
+          navigator.serviceWorker.addEventListener('controllerchange', function(){
+            if (reloading) return;
+            reloading = true;
+            location.reload();
+          });
+          if(location.hostname !== 'localhost'){
+            navigator.serviceWorker.register('./sw.js').then(function(reg){
+              var showUpdate = function(){
+                if(banner) banner.classList.remove('hidden');
+                if(banner) banner.onclick = function(){
+                  if(reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                  else location.reload();
+                };
+              };
+              if(reg.waiting && navigator.serviceWorker.controller) showUpdate();
+              reg.addEventListener('updatefound', function(){
+                var nw = reg.installing;
+                if(!nw) return;
+                nw.addEventListener('statechange', function(){
+                  if(nw.state === 'installed' && navigator.serviceWorker.controller) showUpdate();
+                });
+              });
+            }).catch(function(){});
+          }
+        }
+        var tryLockLandscape = function(){
+          if(screen.orientation && screen.orientation.lock){
+            screen.orientation.lock('landscape').catch(function(){});
+          }
+        };
+        if('ontouchstart' in window || navigator.maxTouchPoints > 0){
+          tryLockLandscape();
+          window.addEventListener('pointerdown', tryLockLandscape, { once: true });
+        }
+      });
+    })();
+  </script>
+  <div id="game-container"></div>
+
+  <!-- PWA update: muncul otomatis kalau ada versi baru di GitHub Pages -->
+  <button id="pwa-update-banner" class="hidden" type="button">🔄 Versi baru tersedia — tap untuk muat ulang</button>
+
+  <!-- Sleek Single-Row Warung Life Style Top Bar (No Overlap!) -->
+  <header id="hud-topbar">
+    <div class="hud-left">
+      <div class="clock-block">
+        <div class="clock-top-row">
+          <div id="hud-clock-val">07.30</div>
+          <button id="btn-time-speed" class="time-speed-btn" type="button" title="Percepat Waktu (1× / 2× / 3×)" aria-label="Percepat waktu">1×</button>
+        </div>
+        <div class="clock-sub">
+          <span id="hud-day-val">Hari 1</span> &bull; <span id="hud-phase-badge">Pagi</span>
+        </div>
+      </div>
+      <div class="stat-block">
+        <div class="stat-label">REPUTASI KOS</div>
+        <div id="hud-rating-val" class="stat-rating">★ 3.0 / 5.0</div>
+        <div class="energy-row" title="Energi Juragan — klik untuk ngopi (+45⚡ Rp 10rb)">
+          <span class="energy-bolt">⚡</span>
+          <div class="energy-track"><div id="hud-energy-fill" class="energy-fill" style="width:100%"></div></div>
+          <button id="btn-coffee" class="energy-coffee-btn" type="button" title="Ngopi (+45 Energi, Rp 10.000)" aria-label="Ngopi, tambah 45 energi">☕</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <div class="money-block">
+        <div class="stat-label">SALDO JURAGAN</div>
+        <div id="hud-money-val">Rp 1.200.000</div>
+      </div>
+      <button id="btn-settings" class="icon-menu-btn" title="Jeda / Menu Pause (Esc)" aria-label="Menu Pause">⏸</button>
+    </div>
+  </header>
+
+  <!-- Compact Objective Pill + Alert Chips Stack (Top-Left below topbar, never overlaps) -->
+  <div id="hud-left-stack">
+    <div id="hud-objective" role="button" tabindex="0" aria-label="Buka detail misi saat ini">
+      <span class="obj-dot"></span>
+      <span id="obj-text">Bersihkan sampah di halaman, lalu wawancara calon anak kos di gerbang.</span>
+    </div>
+    <div id="hud-alerts" aria-live="polite"></div>
+  </div>
+
+  <!-- Smooth Sleep Transition Overlay -->
+  <div id="sleep-fade-overlay" class="sleep-fade-overlay" aria-hidden="true">
+    <div id="sleep-fade-label" class="sleep-fade-label">🌙 Beristirahat...</div>
+  </div>
+  <!-- Floating 3D-Projected Feedback Popups (+Rp, +★, +⚡) -->
+  <div id="float-feedback-layer" aria-hidden="true"></div>
+
+  <!-- Toast Notifications (Top-Right below topbar) -->
+  <div id="toast-container" role="status" aria-live="polite"></div>
+
+  <!-- Floating Realistic Smartphone Button (opens HP Juragan) -->
+  <button id="btn-phone" class="hud-phone-widget" title="Buka HP Juragan (P)" aria-label="HP Juragan">
+    <svg class="hud-phone-svg" viewBox="0 0 64 114" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="phoneBodyGrad" x1="0" y1="0" x2="64" y2="114" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#334155"/>
+          <stop offset="50%" stop-color="#0f172a"/>
+          <stop offset="100%" stop-color="#1e293b"/>
+        </linearGradient>
+        <linearGradient id="phoneScreenGrad" x1="6" y1="8" x2="58" y2="106" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#0ea5e9"/>
+          <stop offset="52%" stop-color="#14b8a6"/>
+          <stop offset="100%" stop-color="#f59e0b"/>
+        </linearGradient>
+        <linearGradient id="phoneGlare" x1="6" y1="8" x2="46" y2="62" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.34"/>
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <!-- Side buttons -->
+      <rect x="0.5" y="24" width="2.2" height="10" rx="1" fill="#475569"/>
+      <rect x="0.5" y="38" width="2.2" height="14" rx="1" fill="#475569"/>
+      <rect x="61.3" y="32" width="2.2" height="16" rx="1" fill="#475569"/>
+      <!-- Phone outer metallic frame -->
+      <rect x="2.5" y="1.5" width="59" height="111" rx="13" fill="url(#phoneBodyGrad)" stroke="#64748b" stroke-width="1.5"/>
+      <!-- Screen -->
+      <rect x="6.5" y="5.5" width="51" height="103" rx="9.5" fill="url(#phoneScreenGrad)"/>
+      <!-- Dynamic Island / Notch -->
+      <rect x="22" y="8.5" width="20" height="4.5" rx="2.25" fill="#0f172a"/>
+      <circle cx="38.2" cy="10.75" r="1.1" fill="#1e3a8a"/>
+      <!-- Mini clock on lock/home screen -->
+      <rect x="21" y="18" width="22" height="4" rx="2" fill="#ffffff" fill-opacity="0.92"/>
+      <rect x="25" y="24" width="14" height="2.2" rx="1.1" fill="#ffffff" fill-opacity="0.65"/>
+      <!-- Mini app icons row 1 (WA, Toko, Tagihan) -->
+      <rect x="11" y="36" width="11.5" height="11.5" rx="3.2" fill="#22c55e"/>
+      <circle cx="16.75" cy="41.75" r="3" fill="#ffffff"/>
+      <rect x="26.25" y="36" width="11.5" height="11.5" rx="3.2" fill="#f97316"/>
+      <rect x="29.2" y="39.5" width="5.6" height="5" rx="1" fill="#ffffff"/>
+      <rect x="41.5" y="36" width="11.5" height="11.5" rx="3.2" fill="#3b82f6"/>
+      <rect x="44.3" y="39" width="6" height="5.5" rx="1" fill="#ffffff"/>
+      <!-- Mini app icons row 2 (Bank, Kalender, Pengaturan) -->
+      <rect x="11" y="52" width="11.5" height="11.5" rx="3.2" fill="#10b981"/>
+      <rect x="13.8" y="55.5" width="6" height="4.5" rx="1" fill="#ffffff"/>
+      <rect x="26.25" y="52" width="11.5" height="11.5" rx="3.2" fill="#eab308"/>
+      <circle cx="32" cy="57.75" r="2.8" fill="#ffffff"/>
+      <rect x="41.5" y="52" width="11.5" height="11.5" rx="3.2" fill="#6366f1"/>
+      <circle cx="47.25" cy="57.75" r="2.6" fill="#ffffff"/>
+      <!-- Mini bottom dock bar -->
+      <rect x="10.5" y="88" width="43" height="13" rx="4.5" fill="#0f172a" fill-opacity="0.32"/>
+      <circle cx="18.5" cy="94.5" r="3.2" fill="#22c55e"/>
+      <circle cx="32" cy="94.5" r="3.2" fill="#f97316"/>
+      <circle cx="45.5" cy="94.5" r="3.2" fill="#38bdf8"/>
+      <!-- Home indicator -->
+      <rect x="22.5" y="104.2" width="19" height="2" rx="1" fill="#ffffff" fill-opacity="0.85"/>
+      <!-- Subtle glass reflection -->
+      <path d="M16 5.5H48C53.2 5.5 57.5 9.8 57.5 15V34L6.5 64V15C6.5 9.8 10.8 5.5 16 5.5Z" fill="url(#phoneGlare)"/>
+    </svg>
+    <span id="phone-unread-badge" class="dock-badge hidden">0</span>
+  </button>
+
+  <!-- Bottom-Right Sleek Action Dock (Warung Life style) -->
+  <nav id="hud-dock" aria-label="Aksi cepat">
+    <button id="btn-cam" class="dock-btn" title="Ganti Kamera (V)" aria-label="Ganti kamera"><span class="dock-ico" aria-hidden="true">🎥</span><span>Kamera</span></button>
+    <button id="btn-sleep" class="dock-btn dock-accent" title="Lanjut Hari Berikutnya" aria-label="Tidur, lanjut hari"><span class="dock-ico" aria-hidden="true">🌙</span><span>Tidur</span></button>
+  </nav>
+
+  <!-- Floating Interact Prompt -->
+  <div id="interact-prompt" class="hidden">
+    <span class="key-badge" id="interact-key">E</span>
+    <span id="interact-label">Interaksi</span>
+  </div>
+
+  <!-- Mode Jaga Laundry Floating Serving Bar (ala Warteg Simulator) -->
+  <div id="laundry-serve-bar" class="hidden"></div>
+
+  <!-- Harvest Moon Carry-Plant Floating Action Bar -->
+  <div id="carry-plant-bar" class="hidden">
+    <span id="carry-plant-label">🪴 Bawa Pohon Bonsai</span>
+    <button id="btn-place-carried-plant" type="button">🪴 Taruh di Sini</button>
+    <button id="btn-cancel-carried-plant" type="button">Simpan Stok</button>
+  </div>
+
+  <!-- Mobile / iOS Touch Controls -->
+  <div id="touch-controls" class="hidden">
+    <div id="joystick-zone">
+      <div id="joystick-base">
+        <div id="joystick-knob"></div>
+      </div>
+    </div>
+    <div id="touch-look-zone"></div>
+    <button id="touch-sprint-btn" type="button" aria-label="Aktifkan atau matikan mode lari">🏃 Lari</button>
+    <button id="touch-interact-btn" class="hidden">Interaksi</button>
+  </div>
+
+  <!-- Start / Game Title Screen Overlay -->
+  <div id="start-overlay">
+    <div class="title-stage">
+      <div class="title-hero">
+        <div class="title-eyebrow">INDONESIAN COZY LIFE SIM</div>
+        <div class="title-logo-row">
+          <img src="./icon-512.svg?v=2" alt="Logo Kos &amp; Laundry Tycoon" class="title-brand-icon" />
+          <h1 class="title-logo">
+            <span class="title-logo-main">KOS &amp; LAUNDRY</span>
+            <span class="title-logo-sub">TYCOON</span>
+          </h1>
+        </div>
+        <p class="title-tagline">
+          Kelola kosan sederhana, buka usaha laundry &amp; kuliner, hingga jadi juragan properti sukses!
+        </p>
+      </div>
+
+      <div class="title-menu">
+        <div id="title-save-pill" class="title-save-pill hidden"></div>
+        <div id="title-difficulty" class="title-difficulty" role="group" aria-label="Pilih kesulitan">
+          <span class="title-difficulty-lbl">Kesulitan</span>
+          <button type="button" class="title-difficulty-chip" data-difficulty="santai">Santai</button>
+          <button type="button" class="title-difficulty-chip active" data-difficulty="normal">Normal</button>
+          <button type="button" class="title-difficulty-chip" data-difficulty="ketat">Ketat</button>
+        </div>
+        <button id="btn-play" class="title-btn-play">▶ Mulai Main</button>
+        <div class="title-sub-btns">
+          <button id="btn-sandbox-start" class="title-btn-test"><span class="title-sub-ico">⚡</span><span class="title-sub-lbl">Mode Tes</span></button>
+          <button id="btn-load-slot-title" class="title-btn-slot hidden"><span class="title-sub-ico">📂</span><span class="title-sub-lbl">Load Game</span></button>
+          <button id="btn-reset-save" class="title-btn-reset hidden"><span class="title-sub-ico">↺</span><span class="title-sub-lbl">Mulai Baru</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Juragan Picker Overlay (2 Choices: Ibu Kos vs Bapak Kos!) -->
+  <div id="creator-overlay" class="hidden">
+    <div class="creator-card creator-picker-card">
+      <div class="creator-header">
+        <h2 id="creator-title">Pilih Juragan Kos</h2>
+      </div>
+      <div id="creator-controls" class="picker-body"></div>
+      <div class="creator-footer">
+        <button id="btn-creator-back" type="button" class="btn-secondary creator-back-btn">← Kembali</button>
+        <button id="btn-creator-confirm" type="button" class="btn-primary creator-confirm-btn">Mulai Jadi Juragan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RPG Visual-Novel Dialogue Overlay (bottom bar + NPC portrait on left!) -->
+  <div id="rpg-dialogue-overlay" class="hidden">
+    <div class="rpg-dialogue-stage">
+      <div class="rpg-portrait-wrap">
+        <img id="rpg-portrait-img" class="rpg-portrait-img hidden" alt="NPC Portrait" />
+        <canvas id="rpg-portrait-canvas" width="240" height="290"></canvas>
+      </div>
+      <div class="rpg-dialogue-box">
+        <div class="rpg-nameplate-row">
+          <span id="rpg-speaker-name" class="rpg-speaker-name">NPC</span>
+          <span id="rpg-speaker-role" class="rpg-speaker-role hidden">Warga</span>
+          <button id="rpg-dialogue-close" class="rpg-close-btn" title="Tutup" aria-label="Tutup dialog">✕</button>
+        </div>
+        <div id="rpg-dialogue-text" class="rpg-dialogue-text"></div>
+        <div id="rpg-dialogue-meta" class="rpg-dialogue-meta hidden"></div>
+        <div id="rpg-dialogue-choices" class="rpg-dialogue-choices"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Juragan Smartphone Overlay (Kalender, WhatsApp, Pengingat Tagihan, m-Banking) -->
+  <div id="phone-overlay" class="hidden">
+    <div class="phone-device" id="phone-device" data-phone-theme="daylight">
+      <span class="phone-hw-btn phone-hw-vol-up" aria-hidden="true"></span>
+      <span class="phone-hw-btn phone-hw-vol-dn" aria-hidden="true"></span>
+      <span class="phone-hw-btn phone-hw-power" aria-hidden="true"></span>
+      <div class="phone-screen-frame">
+        <div class="phone-status-bar">
+          <span id="phone-status-time">07.30</span>
+          <span class="phone-notch" aria-hidden="true">
+            <span class="phone-notch-speaker"></span>
+            <span class="phone-notch-cam"></span>
+          </span>
+          <div class="phone-status-right">
+            <span class="phone-signal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="phone-5g" aria-hidden="true">5G</span>
+            <span id="phone-status-weather">Cerah</span>
+            <span class="phone-batt" aria-hidden="true"><span></span></span>
+            <button id="phone-close-btn" class="phone-x-btn" title="Tutup HP">✕</button>
+          </div>
+        </div>
+        <div id="phone-screen-body" class="phone-screen-body"></div>
+        <button id="phone-home-bar" class="phone-home-bar" title="Layar Utama HP">
+          <span></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Menu Overlay (Pilihan A — Cozy Krem & Terakota) -->
+  <div id="pause-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="Menu Pause">
+    <div class="pause-card">
+      <div class="pause-header">
+        <div class="pause-header-eyebrow">KOS &amp; LAUNDRY TYCOON</div>
+        <div class="pause-header-title">Istirahat Sebentar</div>
+      </div>
+      <div class="pause-body">
+        <div class="pause-stats-strip">
+          <div class="pause-stat-cell">
+            <span class="pause-stat-lbl">HARI</span>
+            <strong id="pause-stat-day" class="pause-stat-val">Hari 1</strong>
+          </div>
+          <div class="pause-stat-cell">
+            <span class="pause-stat-lbl">LEVEL</span>
+            <strong id="pause-stat-lvl" class="pause-stat-val">Lv.1 · ★2.0</strong>
+          </div>
+          <div class="pause-stat-cell">
+            <span class="pause-stat-lbl">SALDO</span>
+            <strong id="pause-stat-money" class="pause-stat-val money">Rp 350.000</strong>
+          </div>
+        </div>
+        <button id="btn-pause-resume" class="pause-btn-resume">▶ Lanjutkan Main</button>
+        <div class="pause-grid">
+          <button id="btn-pause-save" class="pause-grid-btn">
+            <span class="pause-grid-ico">💾</span>
+            <span>Simpan</span>
+          </button>
+          <button id="btn-pause-guide" class="pause-grid-btn">
+            <span class="pause-grid-ico">📖</span>
+            <span>Panduan</span>
+          </button>
+          <button id="btn-pause-settings" class="pause-grid-btn">
+            <span class="pause-grid-ico">⚙</span>
+            <span>Pengaturan</span>
+          </button>
+          <button id="btn-pause-mainmenu" class="pause-grid-btn danger">
+            <span class="pause-grid-ico">🏠</span>
+            <span>Menu Utama</span>
+          </button>
+        </div>
+        <button id="btn-pause-exit-test" class="pause-btn-resume hidden" style="margin-top:8px;background:linear-gradient(135deg,#b45309,#dc2626);">🧪 Keluar Mode Tes (Muat Save Asli)</button>
+        <div id="pause-save-note" class="pause-footer-note">
+          Tersimpan otomatis · Dimuat lagi di tempat yang sama.
+        </div>
+        <div id="app-version" class="pause-footer-note" style="opacity:0.7;">v0.2.0</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dynamic Modal Container -->
+  <div id="modal-backdrop" class="hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div id="modal-box">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <button id="modal-back" class="modal-back-btn hidden" type="button" aria-label="Kembali ke menu Pause">← Pause</button>
+          <h2 id="modal-title">Judul</h2>
+        </div>
+        <button id="modal-close" class="modal-close-btn" aria-label="Tutup jendela">✕</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+</body>
+</html>

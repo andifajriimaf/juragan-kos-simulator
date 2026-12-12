@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bgSky" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="52%" stop-color="#1e3a5f"/>
+      <stop offset="100%" stop-color="#0ea5e9"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="0.72" cy="0.24" r="0.48">
+      <stop offset="0%" stop-color="#fde047" stop-opacity="0.55"/>
+      <stop offset="55%" stop-color="#fb923c" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#fb923c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="roofGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#c2410c"/>
+    </linearGradient>
+    <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fffbeb"/>
+      <stop offset="100%" stop-color="#fde68a"/>
+    </linearGradient>
+    <linearGradient id="washerBody" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#dbeafe"/>
+    </linearGradient>
+    <linearGradient id="waterDrum" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="55%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0369a1"/>
+    </linearGradient>
+    <linearGradient id="goldCoin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="48%" stop-color="#facc15"/>
+      <stop offset="100%" stop-color="#ca8a04"/>
+    </linearGradient>
+    <linearGradient id="groundGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#15803d"/>
+      <stop offset="100%" stop-color="#166534"/>
+    </linearGradient>
+    <filter id="softShadow" x="-12%" y="-12%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#0f172a" flood-opacity="0.38"/>
+    </filter>
+    <clipPath id="badgeClip">
+      <rect width="512" height="512" rx="112"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#badgeClip)">
+    <!-- Sky background -->
+    <rect width="512" height="512" fill="url(#bgSky)"/>
+    <rect width="512" height="512" fill="url(#sunGlow)"/>
+
+    <!-- Cozy clouds -->
+    <g fill="#ffffff" fill-opacity="0.16">
+      <ellipse cx="118" cy="96" rx="54" ry="20"/>
+      <ellipse cx="152" cy="92" rx="34" ry="18"/>
+      <ellipse cx="386" cy="84" rx="46" ry="16"/>
+    </g>
+
+    <!-- Ground lawn & warm stone path -->
+    <ellipse cx="256" cy="468" rx="310" ry="86" fill="url(#groundGrad)"/>
+    <ellipse cx="256" cy="476" rx="260" ry="42" fill="#475569" fill-opacity="0.45"/>
+
+    <!-- 2-Story Indonesian Kos House (Left-Center) -->
+    <g filter="url(#softShadow)">
+      <!-- Main house wall -->
+      <rect x="64" y="198" width="246" height="232" rx="16" fill="url(#wallGrad)" stroke="#d97706" stroke-width="4"/>
+      <!-- Ground floor accent plinth -->
+      <rect x="64" y="394" width="246" height="36" rx="10" fill="#fed7aa"/>
+      <!-- 2nd floor balcony rail -->
+      <rect x="74" y="294" width="226" height="12" rx="5" fill="#92400e"/>
+      <g stroke="#b45309" stroke-width="5" stroke-linecap="round">
+        <line x1="94" y1="274" x2="94" y2="296"/>
+        <line x1="122" y1="274" x2="122" y2="296"/>
+        <line x1="150" y1="274" x2="150" y2="296"/>
+        <line x1="178" y1="274" x2="178" y2="296"/>
+        <line x1="206" y1="274" x2="206" y2="296"/>
+        <line x1="234" y1="274" x2="234" y2="296"/>
+      </g>
+      <rect x="74" y="270" width="180" height="8" rx="4" fill="#b45309"/>
+
+      <!-- Upstairs warm glowing windows -->
+      <rect x="94" y="216" width="52" height="44" rx="8" fill="#fef08a" stroke="#92400e" stroke-width="4"/>
+      <line x1="120" y1="216" x2="120" y2="260" stroke="#92400e" stroke-width="3"/>
+      <rect x="174" y="216" width="52" height="44" rx="8" fill="#fef08a" stroke="#92400e" stroke-width="4"/>
+      <line x1="200" y1="216" x2="200" y2="260" stroke="#92400e" stroke-width="3"/>
+
+      <!-- Downstairs wooden door + glowing window -->
+      <rect x="92" y="330" width="60" height="100" rx="10" fill="#9a3412" stroke="#7c2d12" stroke-width="4"/>
+      <rect x="102" y="342" width="40" height="36" rx="5" fill="#fde68a" fill-opacity="0.85"/>
+      <circle cx="141" cy="388" r="5" fill="#facc15"/>
+
+      <rect x="172" y="334" width="56" height="50" rx="8" fill="#7dd3fc" stroke="#92400e" stroke-width="4"/>
+      <line x1="200" y1="334" x2="200" y2="384" stroke="#92400e" stroke-width="3"/>
+      <line x1="172" y1="359" x2="228" y2="359" stroke="#92400e" stroke-width="3"/>
+
+      <!-- Terracotta Genteng Roof -->
+      <polygon points="187,94 36,204 338,204" fill="url(#roofGrad)" stroke="#9a3412" stroke-width="5" stroke-linejoin="round"/>
+      <!-- Roof tile horizontal lines -->
+      <line x1="94" y1="164" x2="280" y2="164" stroke="#fed7aa" stroke-opacity="0.35" stroke-width="4" stroke-linecap="round"/>
+      <line x1="132" y1="136" x2="242" y2="136" stroke="#fed7aa" stroke-opacity="0.35" stroke-width="4" stroke-linecap="round"/>
+      <!-- Hanging "KOS" wooden signboard on roof eave -->
+      <rect x="132" y="168" width="110" height="32" rx="8" fill="#7c2d12" stroke="#fef3c7" stroke-width="3"/>
+      <text x="187" y="191" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="21" letter-spacing="2" fill="#fef08a">KOS</text>
+    </g>
+
+    <!-- Front-Load Laundry Washing Machine (Right Foreground) -->
+    <g filter="url(#softShadow)">
+      <!-- Machine body -->
+      <rect x="256" y="218" width="194" height="222" rx="24" fill="url(#washerBody)" stroke="#0284c7" stroke-width="5"/>
+      <!-- Top control panel bar -->
+      <path d="M256 242 Q256 218 280 218 L426 218 Q450 218 450 242 L450 264 L256 264 Z" fill="#0ea5e9"/>
+      <!-- Detergent drawer -->
+      <rect x="276" y="231" width="54" height="22" rx="6" fill="#e0f2fe"/>
+      <!-- Control dial + LED dots -->
+      <circle cx="358" cy="242" r="12" fill="#ffffff" stroke="#0369a1" stroke-width="3"/>
+      <line x1="358" y1="242" x2="365" y2="235" stroke="#0369a1" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="394" cy="242" r="5" fill="#fde047"/>
+      <circle cx="412" cy="242" r="5" fill="#4ade80"/>
+      <circle cx="430" cy="242" r="5" fill="#f87171"/>
+
+      <!-- Drum outer chrome ring -->
+      <circle cx="353" cy="350" r="68" fill="#e2e8f0" stroke="#0284c7" stroke-width="5"/>
+      <!-- Drum glass & swirling turquoise water -->
+      <circle cx="353" cy="350" r="52" fill="url(#waterDrum)"/>
+      <!-- Swirling wave inside drum -->
+      <path d="M303 356 Q328 334 353 352 T403 346 A52 52 0 0 1 303 356 Z" fill="#7dd3fc" fill-opacity="0.72"/>
+      <!-- Cute tumbling shirt silhouette + foam bubbles inside drum -->
+      <path d="M336 336 L346 328 L360 328 L370 336 L364 344 L360 341 L360 364 L346 364 L346 341 L342 344 Z" fill="#ffffff" fill-opacity="0.92" transform="rotate(-14 353 346)"/>
+      <circle cx="328" cy="364" r="7" fill="#ffffff" fill-opacity="0.88"/>
+      <circle cx="378" cy="366" r="9" fill="#ffffff" fill-opacity="0.82"/>
+      <circle cx="366" cy="378" r="5" fill="#ffffff" fill-opacity="0.9"/>
+      <!-- Glass highlight arc -->
+      <path d="M320 318 A44 44 0 0 1 364 307" fill="none" stroke="#ffffff" stroke-opacity="0.65" stroke-width="6" stroke-linecap="round"/>
+    </g>
+
+    <!-- Floating Laundry Soap Bubbles -->
+    <g>
+      <circle cx="432" cy="182" r="18" fill="#e0f2fe" fill-opacity="0.55" stroke="#ffffff" stroke-width="3"/>
+      <circle cx="426" cy="175" r="5" fill="#ffffff" fill-opacity="0.9"/>
+      <circle cx="458" cy="144" r="11" fill="#e0f2fe" fill-opacity="0.5" stroke="#ffffff" stroke-width="2.5"/>
+      <circle cx="404" cy="140" r="9" fill="#e0f2fe" fill-opacity="0.45" stroke="#ffffff" stroke-width="2"/>
+    </g>
+
+    <!-- Golden Tycoon Coin Badge (Top-Right) -->
+    <g filter="url(#softShadow)">
+      <circle cx="384" cy="108" r="46" fill="url(#goldCoin)" stroke="#fef08a" stroke-width="5"/>
+      <circle cx="384" cy="108" r="35" fill="none" stroke="#a16207" stroke-width="2.5" stroke-dasharray="5 4"/>
+      <text x="384" y="120" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="34" fill="#78350f">Rp</text>
+    </g>
+
+    <!-- Sparkle stars -->
+    <path d="M312 88 L317 100 L329 105 L317 110 L312 122 L307 110 L295 105 L307 100 Z" fill="#fef08a"/>
+    <path d="M74 128 L78 137 L87 141 L78 145 L74 154 L70 145 L61 141 L70 137 Z" fill="#fef08a" fill-opacity="0.9"/>
+
+    <!-- Subtle inner border frame -->
+    <rect x="6" y="6" width="500" height="500" rx="106" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="6"/>
+  </g>
+</svg>
