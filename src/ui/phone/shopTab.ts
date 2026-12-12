@@ -299,7 +299,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
         `
       : '';
     const upgCategoryOf = (id: GlobalUpgradeType): 'fasad' | 'ekspansi' | 'fasilitas' => {
-      if (id === 'fasad_mewah' || id === 'taman_mewah' || id === 'kolam_mewah' || id === 'rumah_juragan_rapi' || id === 'rumah_juragan_mewah') return 'fasad';
+      if (id === 'fasad_mewah' || id === 'taman_mewah' || id === 'kolam_mewah' || id === 'rumah_juragan_dasar' || id === 'rumah_juragan_rapi' || id === 'rumah_juragan_mewah') return 'fasad';
       if (id === 'lantai_2' || id === 'lahan_baru' || id === 'blok_b_lantai_2') return 'ekspansi';
       return 'fasilitas';
     };
@@ -325,10 +325,11 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
       const buyOnSiteOnly = upg.id === 'lahan_baru' && !bought;
       const needsZone2 = upg.id === 'kolam_mewah' && !st.upgrades.lahan_baru;
       const needsBlockBPre = upg.id === 'blok_b_lantai_2' && (!st.upgrades.lahan_baru || !st.upgrades.lantai_2);
-      const needsJuraganPre1 = upg.id === 'rumah_juragan_rapi' && (st.tenantsServed ?? 0) < 2;
+      const needsJuraganPre0 = upg.id === 'rumah_juragan_dasar' && (st.tenantsServed ?? 0) < 2;
+      const needsJuraganPre1 = upg.id === 'rumah_juragan_rapi' && !st.upgrades.rumah_juragan_dasar;
       const needsJuraganPre2 =
         upg.id === 'rumah_juragan_mewah' && (!st.upgrades.rumah_juragan_rapi || (st.tenantsServed ?? 0) < 8);
-      const lockedByPre = needsZone2 || needsBlockBPre || needsJuraganPre1 || needsJuraganPre2 || buyOnSiteOnly;
+      const lockedByPre = needsZone2 || needsBlockBPre || needsJuraganPre0 || needsJuraganPre1 || needsJuraganPre2 || buyOnSiteOnly;
       const canBuy = !bought && !lockedByPre && st.money >= upg.price;
       const cat = upgCategoryOf(upg.id);
       const btnText = bought
@@ -341,11 +342,13 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
             ? 'Buka Zona 2 Dulu'
             : needsBlockBPre
               ? 'Butuh Lt.2 & Blok B'
-              : needsJuraganPre1
+              : needsJuraganPre0
                 ? 'Layani 2 Penyewa Dulu'
-                : needsJuraganPre2
-                  ? 'Butuh Tahap Rapi & 8 Penyewa'
-                  : formatRp(upg.price);
+                : needsJuraganPre1
+                  ? 'Beli Tanah Dulu'
+                  : needsJuraganPre2
+                    ? 'Butuh Tahap Rapi & 8 Penyewa'
+                    : formatRp(upg.price);
       const isReqUpg = upg.id === 'wifi_pro' && Boolean(requestedWifiRoom);
       const showLoanHint = upg.id === 'lantai_2' && !bought && !lockedByPre && !canBuy;
       return `

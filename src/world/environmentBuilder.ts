@@ -23,8 +23,10 @@ export interface EnvironmentBuilderHost {
   yardFloorMat: THREE.MeshStandardMaterial | null;
   laundryExpansionLotGroup?: THREE.Group | null;
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
-  /** Optional: receive each Juragan-home upgrade stage group (0 simple, 1 upgraded, 2 luxury). */
+  /** Optional: receive each Juragan-home upgrade stage group (0 empty lot, 1 simple, 2 upgraded, 3 luxury). */
   registerJuraganHomeStage?: (stage: number, group: THREE.Group) => void;
+  /** Optional: register the (stage-dependent) Juragan lot collider box once. */
+  registerJuraganLotCollider?: (box: AABB) => void;
   addBox(
     w: number,
     h: number,
@@ -403,7 +405,52 @@ function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: nu
   }
 }
 
-/** Stage 0 — the simple starter home: one plain floor, faded walls, bare porch, no sign yet. */
+/** Stage 0 — empty lot: bare dirt patch, plain fence with a small "TANAH DIJUAL" sign.
+ *  The Juragan owns nothing here until the land is bought in the shop. */
+function buildEmptyJuraganLot(host: EnvironmentBuilderHost, g: THREE.Group): void {
+  const W = 6.6;
+  const D = 5.0;
+  const frontZ = D / 2;
+  const fenceZ = frontZ + 2.05;
+  host.addBox(W + 0.4, 0.07, D + 2.6, 0, 0.035, 0.6, host.mat(0x8a6f4d, 0.95), g);
+  const fenceMat = host.mat(0xb8ab8f, 0.92);
+  host.addBox(W * 0.34, 0.72, 0.14, -W * 0.33, 0.36, fenceZ, fenceMat, g);
+  host.addBox(W * 0.34, 0.72, 0.14, W * 0.33, 0.36, fenceZ, fenceMat, g);
+  host.addBox(0.24, 0.95, 0.24, -0.95, 0.48, fenceZ, host.mat(0x8a8378, 0.9), g);
+  host.addBox(0.24, 0.95, 0.24, 0.95, 0.48, fenceZ, host.mat(0x8a8378, 0.9), g);
+  const signTex = makeCanvasTexture(512, 128, (ctx, w, hh) => {
+    ctx.fillStyle = '#e8dcc0';
+    ctx.fillRect(0, 0, w, hh);
+    ctx.strokeStyle = '#8a6f4d';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(6, 6, w - 12, hh - 12);
+    ctx.fillStyle = '#6b5136';
+    ctx.font = '800 54px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('TANAH DIJUAL', w / 2, 82);
+  });
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.42, 0.06), [
+    host.mat(0x8a6f4d, 0.85),
+    host.mat(0x8a6f4d, 0.85),
+    host.mat(0x8a6f4d, 0.85),
+    host.mat(0x8a6f4d, 0.85),
+    new THREE.MeshBasicMaterial({ map: signTex }),
+    new THREE.MeshBasicMaterial({ map: signTex }),
+  ]);
+  sign.position.set(0, 1.15, fenceZ + 0.04);
+  sign.rotation.x = -0.08;
+  sign.castShadow = true;
+  g.add(sign);
+  const tuftMat = host.mat(0x5d8a4a, 0.95);
+  const tuftSpots: [number, number][] = [[-2.4, 1.2], [2.2, 0.4], [-1.2, -1.6], [2.8, -1.9], [0.6, 2.6], [-2.9, -0.6]];
+  for (const [tx, tz] of tuftSpots) {
+    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 6), tuftMat);
+    tuft.position.set(tx, 0.15, tz);
+    g.add(tuft);
+  }
+}
+
+/** Stage 1 — the simple starter home: one plain floor, faded walls, bare porch, no sign yet. */
 function buildSimpleJuraganStage(host: EnvironmentBuilderHost, g: THREE.Group, roofTex: ReturnType<typeof makeRoofTexture>): void {
   const W = 6.6;
   const D = 5.0;
@@ -529,9 +576,10 @@ function buildJuraganHome(host: EnvironmentBuilderHost, roofTex: ReturnType<type
     host.registerJuraganHomeStage?.(stage, gr);
     return gr;
   };
-  buildSimpleJuraganStage(host, makeStage(0), roofTex);
-  buildUpgradedJuraganStage(host, makeStage(1), roofTex);
-  const g = makeStage(2);
+  buildEmptyJuraganLot(host, makeStage(0));
+  buildSimpleJuraganStage(host, makeStage(1), roofTex);
+  buildUpgradedJuraganStage(host, makeStage(2), roofTex);
+  const g = makeStage(3);
 
   // Foundation + two floors (upper set back, leaving the balcony terrace in front)
   host.addBox(W + 0.2, 0.3, D + 0.2, 0, 0.15, 0, plinthMat, g);
@@ -652,14 +700,17 @@ function buildJuraganHome(host: EnvironmentBuilderHost, roofTex: ReturnType<type
     host.addBox(0.35, 0.85, hedgeLen, side * (W / 2 + 0.85), 0.42, hedgeCenterZ, hedgeMat, g);
   }
 
-  // Same solid collider footprint as the previous middle house (porch trigger zone unchanged)
-  host.colliders.push({
+  // Solid collider footprint (mutated per stage by KosWorld: tiny on the empty lot,
+  // full house footprint once built). Fallback: push statically when no registry host.
+  const lotBox: AABB = {
     minX: -1.5 - W / 2 - 0.18,
     maxX: -1.5 + W / 2 + 0.18,
     minZ: 22.9 - D / 2 - 2.22,
     maxZ: 22.9 + D / 2 + 0.18,
     floor: 1,
-  });
+  };
+  if (host.registerJuraganLotCollider) host.registerJuraganLotCollider(lotBox);
+  else host.colliders.push(lotBox);
 }
 
 function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {

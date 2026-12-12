@@ -1246,6 +1246,10 @@ export class KosWorld {
       registerJuraganHomeStage: (stage, group) => {
         this.juraganHomeStages[stage] = group;
       },
+      registerJuraganLotCollider: (box) => {
+        this.juraganLotCollider = box;
+        this.colliders.push(box);
+      },
     });
   }
 
@@ -2263,16 +2267,38 @@ export class KosWorld {
     this.syncJuraganHomeStage(state);
   }
 
-  /** Juragan's home across the street follows the purchased renovation upgrades:
-   *  simple until renovated once (Toko → Renovasi), two-floor luxury after the second.
-   *  Only one stage group is visible at a time. */
+  /** Juragan's home across the street follows purchased upgrades: empty lot until the
+   *  land is bought (Toko → Renovasi), then simple home, renovated, two-floor luxury.
+   *  Only one stage group is visible; the lot collider shrinks to the sign on the empty lot. */
   private syncJuraganHomeStage(state: GameState): void {
-    const stage = state.upgrades.rumah_juragan_mewah ? 2 : state.upgrades.rumah_juragan_rapi ? 1 : 0;
+    const stage = state.upgrades.rumah_juragan_mewah
+      ? 3
+      : state.upgrades.rumah_juragan_rapi
+        ? 2
+        : state.upgrades.rumah_juragan_dasar
+          ? 1
+          : 0;
     if (stage === this.juraganHomeStageShown) return;
     this.juraganHomeStageShown = stage;
     for (let i = 0; i < this.juraganHomeStages.length; i++) {
       const grp = this.juraganHomeStages[i];
       if (grp) grp.visible = i === stage;
+    }
+    const box = this.juraganLotCollider;
+    if (box) {
+      if (stage === 0) {
+        // Empty lot: only the little "TANAH DIJUAL" sign area is solid; the lot is walkable.
+        box.minX = -1.85;
+        box.maxX = -1.15;
+        box.minZ = 18.2;
+        box.maxZ = 18.55;
+      } else {
+        box.minX = -1.5 - 3.3 - 0.18;
+        box.maxX = -1.5 + 3.3 + 0.18;
+        box.minZ = 22.9 - 2.5 - 2.22;
+        box.maxZ = 22.9 + 2.5 + 0.18;
+      }
+      box.floor = 1;
     }
   }
 
@@ -3817,6 +3843,7 @@ export class KosWorld {
   private solidActorScratch: THREE.Object3D[] = [];
   private juraganHomeStages: THREE.Group[] = [];
   private juraganHomeStageShown = -1;
+  private juraganLotCollider: AABB | null = null;
 
   /**
    * THE single source of truth for "characters/groups the player cannot walk through".

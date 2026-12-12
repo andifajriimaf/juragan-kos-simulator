@@ -857,9 +857,14 @@ class JuraganKosGame {
           this.toast('Buka usaha Laundry Kiloan dulu di lahan sebelah sebelum upgrade Laundry Mewah!', 'warn');
           return;
         }
-        if (id === 'rumah_juragan_rapi' && (this.state.tenantsServed ?? 0) < 2) {
+        if (id === 'rumah_juragan_dasar' && (this.state.tenantsServed ?? 0) < 2) {
           sfx.playAlert();
-          this.toast('Renovasi rumah sendiri dibuka setelah minimal 2 penghuni terlayani — buktikan dulu kosnya jalan!', 'warn');
+          this.toast('Tanah seberang jalan bisa dibeli setelah minimal 2 penghuni terlayani — buktikan dulu kosnya jalan!', 'warn');
+          return;
+        }
+        if (id === 'rumah_juragan_rapi' && !this.state.upgrades.rumah_juragan_dasar) {
+          sfx.playAlert();
+          this.toast('Beli tanahnya dulu (Rumah Sederhana) sebelum direnovasi rapi.', 'warn');
           return;
         }
         if (id === 'rumah_juragan_mewah' && (!this.state.upgrades.rumah_juragan_rapi || (this.state.tenantsServed ?? 0) < 8)) {
@@ -3720,8 +3725,15 @@ class JuraganKosGame {
       this.beginSleepFade();
       return;
     }
-    this.toast(`${this.state.player.name} berjalan pulang ke rumah seberang untuk beristirahat...`);
-    this.controls.startDepartureWalk(() => this.beginSleepFade());
+    this.toast(
+      this.state.upgrades.rumah_juragan_dasar
+        ? `${this.state.player.name} berjalan pulang ke rumah seberang untuk beristirahat...`
+        : `${this.state.player.name} berjalan ke trotoar seberang kos untuk beristirahat...`
+    );
+    this.controls.startDepartureWalk(
+      () => this.beginSleepFade(),
+      Boolean(this.state.upgrades.rumah_juragan_dasar)
+    );
   }
 
   private refreshTenantActivities() {
@@ -5166,7 +5178,7 @@ class JuraganKosGame {
     }
     // Sleeping happens by entering the Juragan's own home across the street: stepping
     // through its gate onto the porch at night starts the sleep sequence in place.
-    if (this.started && !this.modalOpen && !this.isSleepingWalk && !this.pakRtIntroLocked) {
+    if (this.started && !this.modalOpen && !this.isSleepingWalk && !this.pakRtIntroLocked && this.state.upgrades.rumah_juragan_dasar) {
       const pp = this.controls.playerPos;
       if (pp.x > -2.7 && pp.x < -0.3 && pp.z > 18.2 && pp.z < 20.4 && pp.y < 1.8) {
         this.startSleepSequence(false, true);

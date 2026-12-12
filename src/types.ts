@@ -50,6 +50,7 @@ export type GlobalUpgradeType =
   | 'blok_b_lantai_2'
   | 'kolam_mewah'
   | 'laundry_mewah'
+  | 'rumah_juragan_dasar'
   | 'rumah_juragan_rapi'
   | 'rumah_juragan_mewah';
 

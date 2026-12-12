@@ -304,11 +304,18 @@ export const GLOBAL_UPGRADES: GlobalUpgradeItem[] = [
     description: 'Renovasi toko Laundry jadi Laundry Premium beraksen marmer & emas! Tarif naik jadi Rp 7.000/pcs (+40%) & cuci 25% lebih cepat. Butuh Usaha Laundry.',
   },
   {
+    id: 'rumah_juragan_dasar',
+    name: 'Beli Tanah Seberang & Bangun Rumah Sederhana',
+    price: 800_000,
+    ratingBonus: 0.15,
+    description: 'Beli tanah kosong di seberang jalan dan bangun rumah pertama Juragan: satu lantai sederhana buat pulang tidur. Terbuka setelah 2 penghuni terlayani.',
+  },
+  {
     id: 'rumah_juragan_rapi',
     name: 'Renovasi Rumah Juragan: Rapi & Berpapan Nama',
     price: 1_200_000,
     ratingBonus: 0.2,
-    description: 'Cat ulang rumah seberang jalan jadi terang, tambah kanopi teras + lampu, jalan setapak batu, dan papan "RUMAH JURAGAN". Terbuka setelah 2 penghuni terlayani.',
+    description: 'Cat ulang rumah seberang jalan jadi terang, tambah kanopi teras + lampu, jalan setapak batu, dan papan "RUMAH JURAGAN". Butuh Rumah Sederhana dulu.',
   },
   {
     id: 'rumah_juragan_mewah',
