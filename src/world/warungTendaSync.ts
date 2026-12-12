@@ -116,7 +116,14 @@ export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
     .then((rig) => {
       rig.setWalking(false);
       host.buDewiRig = rig;
-      buDewi.add(rig.group);
+      // Bu Dewi lives in world space (not parented to the stall) so she can walk in
+      // from the sidewalk at opening and walk home at closing (KosWorld.updateBuDewiWalk).
+      // Her badge rides along; she starts at the east sidewalk spawn, hidden until 17:00.
+      rig.group.add(buBadge);
+      buBadge.position.set(0, 2.05, 0);
+      rig.group.position.set(14.5, 0.13, 16.9);
+      rig.group.visible = false;
+      host.scene.add(rig.group);
     })
     .catch((err) => host.logAssetError('Gagal memuat bu-dewi.glb:', err));
 

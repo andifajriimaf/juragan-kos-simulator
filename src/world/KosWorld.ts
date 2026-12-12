@@ -4061,6 +4061,7 @@ export class KosWorld {
 
     this.updateOutdoorSeparation(state);
     this.updatePakRtIntro(dt, elapsed, playerPos, state);
+    this.updateBuDewiWalk(dt, state);
     this.updatePets(dt, elapsed, state);
     this.updateStaff(dt, elapsed, state, playerPos);
     this.updateProspectiveFlow(dt, state);
@@ -4227,6 +4228,57 @@ export class KosWorld {
       }
     }
 
+  }
+
+  private buDewiWalkState: 'away' | 'arriving' | 'present' | 'leaving' = 'away';
+
+  /**
+   * Bu Dewi walks to her warung at opening (17:00) and walks home at closing (03:00)
+   * instead of popping in/out. She enters from the east sidewalk, crosses to her stall
+   * spot behind the counter, and reverses the route when the warung closes.
+   */
+  private updateBuDewiWalk(dt: number, state: GameState): void {
+    const rig = this.buDewiRig;
+    if (!rig) return;
+    const h = ((state.timeOfDay % 24) + 24) % 24;
+    const isOpen = h >= 17 || h < 3;
+    const pos = rig.group.position;
+    const vendor = { x: 4.6, z: 19.85 };
+    const spawn = { x: 14.5, z: 16.9 };
+    if (isOpen && this.buDewiWalkState === 'away') {
+      this.buDewiWalkState = 'arriving';
+      pos.set(spawn.x, 0.13, spawn.z);
+      rig.group.visible = true;
+      rig.setWalking(true);
+    } else if (!isOpen && this.buDewiWalkState === 'present') {
+      this.buDewiWalkState = 'leaving';
+      rig.setWalking(true);
+    }
+    if (this.buDewiWalkState === 'arriving' || this.buDewiWalkState === 'leaving') {
+      const target = this.buDewiWalkState === 'arriving' ? vendor : spawn;
+      const targetY = this.buDewiWalkState === 'arriving' ? 0 : 0.13;
+      const dx = target.x - pos.x;
+      const dz = target.z - pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.18) {
+        pos.set(target.x, targetY, target.z);
+        rig.setWalking(false);
+        if (this.buDewiWalkState === 'arriving') {
+          this.buDewiWalkState = 'present';
+          rig.group.rotation.y = Math.PI;
+        } else {
+          this.buDewiWalkState = 'away';
+          rig.group.visible = false;
+        }
+      } else {
+        const step = Math.min(dist, dt * 1.35);
+        pos.x += (dx / dist) * step;
+        pos.z += (dz / dist) * step;
+        pos.y += (targetY - pos.y) * Math.min(1, dt * 4);
+        rig.group.rotation.y = Math.atan2(dx, dz);
+        rig.setWalking(true);
+      }
+    }
   }
 
   private updateMobilePerf(dt: number, elapsed: number, playerPos: THREE.Vector3) {
