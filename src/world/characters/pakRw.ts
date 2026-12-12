@@ -71,13 +71,18 @@ export function createPakRw(
       switchAction(actWave, 0.16);
     },
     update(dt: number) {
+      const safeDt = Math.min(dt, 0.05);
       if (gestureTimer > 0) {
-        gestureTimer = Math.max(0, gestureTimer - dt);
+        gestureTimer = Math.max(0, gestureTimer - safeDt);
         if (gestureTimer <= 0) {
           switchAction(walking ? actWalk : actIdle, 0.22);
         }
       }
-      mixer.update(dt);
+      mixer.update(safeDt);
+    },
+    dispose() {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(root);
     },
   };
   return character;

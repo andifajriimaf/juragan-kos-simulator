@@ -77,7 +77,7 @@ import {
 } from './roomInteriorBuilder';
 import { buildStreetLifeWorld } from './streetLifeBuilder';
 import { loadRealisticPropsWorld } from './realisticPropsLoader';
-import { updateOjolSystem, type OjolSystemHost } from './ojolSystem';
+import { OJOL_RIDER_SEAT_Y, updateOjolSystem, type OjolSystemHost } from './ojolSystem';
 import { buildKosBuildingMesh, type KosBuildingHost } from './kosBuildingBuilder';
 import { updateStaffSystem, type StaffSystemHost } from './staffSystem';
 import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from './prospectiveFlowSystem';
@@ -2920,7 +2920,7 @@ export class KosWorld {
           this.scene.add(scooter.group);
 
           // Driver sits on the scooter while riding in (package is still inside the rear bag!)
-          oj.group.position.set(startX - 0.12, 0.42, rideZ);
+          oj.group.position.set(startX - 0.12, OJOL_RIDER_SEAT_Y, rideZ);
           oj.group.rotation.y = faceYaw;
           oj.setWalking(false);
           oj.setSitting(true);
@@ -3816,6 +3816,19 @@ export class KosWorld {
         1
       );
     }
+    // Ojol courier scooter (parked/riding/departing): yaw-aware AABB so the whole bike
+    // is solid, not just the center circle — previously the ends could be walked through.
+    const pushScooter = (grp: THREE.Group) => {
+      const yaw = grp.rotation.y;
+      const fx = Math.sin(yaw);
+      const fz = Math.cos(yaw);
+      const ex = Math.abs(fx) * 0.95 + Math.abs(fz) * 0.3;
+      const ez = Math.abs(fz) * 0.95 + Math.abs(fx) * 0.3;
+      const p = grp.position;
+      allocBox(p.x - ex, p.x + ex, p.z - ez, p.z + ez, 1);
+    };
+    if (this.ojolScooter?.group.visible) pushScooter(this.ojolScooter.group);
+    if (this.departingOjol?.scooter?.group.visible) pushScooter(this.departingOjol.scooter.group);
     const pushChar = (pos: THREE.Vector3, visible = true) => {
       if (!visible) return;
       const inDoorway = pos.z > -4.05 && pos.z < -2.85;
@@ -4891,6 +4904,7 @@ export class KosWorld {
       const self = this;
       this._ojolHost = {
         get scene() { return self.scene; },
+        get playerPos() { return self.playerRoot.position; },
         get trafficVehicles() { return self.trafficVehicles; },
         get ojolRig() { return self.ojolRig; },
         get ojolScooter() { return self.ojolScooter; },
