@@ -455,7 +455,7 @@ function buildEmptyJuraganLot(host: EnvironmentBuilderHost, g: THREE.Group): voi
     ctx.fillText('LAHAN JURAGAN', w / 2, 122);
     ctx.fillStyle = '#475569';
     ctx.font = 'bold 18px sans-serif';
-    ctx.fillText('Beli di sini Rp800rb', w / 2, 160);
+    ctx.fillText('Beli di sini Rp2,5jt', w / 2, 160);
   });
   const signPivot = new THREE.Group();
   signPivot.position.set(0, 0, fenceZ + 0.35);
@@ -471,7 +471,7 @@ function buildEmptyJuraganLot(host: EnvironmentBuilderHost, g: THREE.Group): voi
   tagInteractable(signPivot, {
     id: 'juragan_land_sale',
     kind: 'juragan_land_sale',
-    label: 'Beli Tanah Seberang di Lokasi (Rp800rb)',
+    label: 'Beli Tanah Seberang di Lokasi (Rp2,5jt)',
   });
   host.interactables.push(signPivot);
   g.add(signPivot);

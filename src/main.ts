@@ -857,12 +857,12 @@ class JuraganKosGame {
           this.toast('Buka usaha Laundry Kiloan dulu di lahan sebelah sebelum upgrade Laundry Mewah!', 'warn');
           return;
         }
-        if (id === 'rumah_juragan_dasar' && ((this.state.tenantsServed ?? 0) < 2 || this.state.money < 2_500_000)) {
+        if (id === 'rumah_juragan_dasar' && ((this.state.tenantsServed ?? 0) < 2 || this.state.money < 4_000_000)) {
           sfx.playAlert();
           this.toast(
             (this.state.tenantsServed ?? 0) < 2
               ? 'Tanah seberang jalan bisa dibeli setelah minimal 2 penghuni terlayani — buktikan dulu kosnya jalan!'
-              : 'Tanah seberang jalan khusus juragan yang sudah mapan: kumpulkan saldo minimal Rp2.500.000 dulu.',
+              : 'Tanah seberang jalan khusus juragan yang sudah mapan: kumpulkan saldo minimal Rp4.000.000 dulu.',
             'warn'
           );
           return;
@@ -957,11 +957,11 @@ class JuraganKosGame {
         this.openAdoptPetModal('dog', 150_000);
       },
       onHireStaff: () => {
-        if (this.state.staffHired || this.state.money < 2_500_000) return;
-        this.state.money -= 2_500_000;
+        if (this.state.staffHired || this.state.money < 1_000_000) return;
+        this.state.money -= 1_000_000;
         this.state.staffHired = true;
         this.clampRating(0.2);
-        this.logBankTx('Rekrut Kang Ujang (Staf Penjaga Kos)', -2_500_000, 'belanja');
+        this.logBankTx('Rekrut Kang Ujang (Staf Penjaga Kos)', -1_000_000, 'belanja');
         sfx.playCash();
         this.world.playPlayerGesture('celebrate', 1.1);
         this.toast('Kang Ujang resmi bergabung menjaga & membersihkan halaman kos setiap hari!');
@@ -983,7 +983,7 @@ class JuraganKosGame {
   private phonePlantCallbacks(): Pick<PhoneCallbacks, 'onBuyPlant' | 'onPlacePlant' | 'onRemoveNearestPlant'> {
     return {
       onBuyPlant: (kind) => {
-        const price = kind === 'maple' ? 180_000 : 75_000;
+        const price = kind === 'maple' ? 450_000 : 250_000;
         if (this.state.money < price) {
           sfx.playAlert();
           this.toast('Uang kurang untuk beli tanaman hias!', 'danger');
@@ -3706,9 +3706,9 @@ class JuraganKosGame {
       this.toast('Belum bisa dibeli: layani minimal 2 penghuni dulu, buktikan kosnya jalan!', 'warn');
       return;
     }
-    if (this.state.money < 2_500_000) {
+    if (this.state.money < 4_000_000) {
       sfx.playAlert();
-      this.toast(`Belum bisa dibeli: tanah ini khusus juragan yang sudah mapan (saldo minimal Rp2.500.000, sekarang ${formatRupiah(this.state.money)}).`, 'warn');
+      this.toast(`Belum bisa dibeli: tanah ini khusus juragan yang sudah mapan (saldo minimal Rp4.000.000, sekarang ${formatRupiah(this.state.money)}).`, 'warn');
       return;
     }
     this.state.money -= def.price;

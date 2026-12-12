@@ -327,7 +327,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
       const needsBlockBPre = upg.id === 'blok_b_lantai_2' && (!st.upgrades.lahan_baru || !st.upgrades.lantai_2);
       const buyJuraganLandOnSite = upg.id === 'rumah_juragan_dasar' && !bought;
       const needsJuraganPre0 =
-        upg.id === 'rumah_juragan_dasar' && ((st.tenantsServed ?? 0) < 2 || st.money < 2_500_000);
+        upg.id === 'rumah_juragan_dasar' && ((st.tenantsServed ?? 0) < 2 || st.money < 4_000_000);
       const needsJuraganPre1 = upg.id === 'rumah_juragan_rapi' && !st.upgrades.rumah_juragan_dasar;
       const needsJuraganPre2 =
         upg.id === 'rumah_juragan_mewah' && (!st.upgrades.rumah_juragan_rapi || (st.tenantsServed ?? 0) < 8);
@@ -349,7 +349,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
                 : needsJuraganPre0
                 ? (st.tenantsServed ?? 0) < 2
                   ? 'Layani 2 Penyewa Dulu'
-                  : 'Kumpulkan Saldo Rp2,5jt Dulu'
+                  : 'Kumpulkan Saldo Rp4jt Dulu'
                 : needsJuraganPre1
                   ? 'Beli Tanah Dulu'
                   : needsJuraganPre2
@@ -379,7 +379,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
           <div class="phone-shop-card-name">Pohon Bonsai (${bonsaiStock} stok)</div>
           <div class="phone-shop-card-meta">Taruh bebas di halaman</div>
           <div style="display:flex;gap:5px;margin-top:4px;">
-            <button data-buy-plant="bonsai" class="phone-shop-btn ${st.money >= 75_000 ? 'buy' : 'locked'}" style="flex:1;" ${st.money >= 75_000 ? '' : 'disabled'}>Beli ${formatRp(75_000)}</button>
+            <button data-buy-plant="bonsai" class="phone-shop-btn ${st.money >= 250_000 ? 'buy' : 'locked'}" style="flex:1;" ${st.money >= 250_000 ? '' : 'disabled'}>Beli ${formatRp(250_000)}</button>
             <button data-place-plant="bonsai" class="phone-shop-btn ${bonsaiStock > 0 ? 'install' : 'locked'}" style="flex:1;" ${bonsaiStock > 0 ? '' : 'disabled'}>Taruh Sini</button>
           </div>
         </div>
@@ -388,7 +388,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
           <div class="phone-shop-card-name">Japanese Maple (${mapleStock} stok)</div>
           <div class="phone-shop-card-meta">Terpasang: ${placedPlants} pohon</div>
           <div style="display:flex;gap:5px;margin-top:4px;">
-            <button data-buy-plant="maple" class="phone-shop-btn ${st.money >= 180_000 ? 'buy' : 'locked'}" style="flex:1;" ${st.money >= 180_000 ? '' : 'disabled'}>Beli ${formatRp(180_000)}</button>
+            <button data-buy-plant="maple" class="phone-shop-btn ${st.money >= 450_000 ? 'buy' : 'locked'}" style="flex:1;" ${st.money >= 450_000 ? '' : 'disabled'}>Beli ${formatRp(450_000)}</button>
             <button data-place-plant="maple" class="phone-shop-btn ${mapleStock > 0 ? 'install' : 'locked'}" style="flex:1;" ${mapleStock > 0 ? '' : 'disabled'}>Taruh Sini</button>
           </div>
           ${placedPlants > 0 ? `<button id="phone-remove-nearest-plant" class="phone-shop-btn" style="margin-top:5px;width:100%;background:#fee2e2;color:#b91c1c;">Cabut Terdekat</button>` : ''}
@@ -486,7 +486,7 @@ function renderShopPetSection(ctx: ShopSectionCtx): string {
 function renderShopStaffSection(ctx: ShopSectionCtx): string {
   const { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds } = ctx;
     const staffOwned = Boolean(st.staffHired);
-    const canBuyStaff = !staffOwned && st.money >= 2_500_000;
+    const canBuyStaff = !staffOwned && st.money >= 1_000_000;
     const laundryStaffOwned = Boolean(st.laundryStaffHired);
     const hasLaundry = st.sideBusiness === 'laundry';
     const canBuyLaundryStaff = !laundryStaffOwned && hasLaundry && st.money >= 1_500_000;
@@ -500,7 +500,7 @@ function renderShopStaffSection(ctx: ShopSectionCtx): string {
               staffOwned
                 ? staffSalaryPanel('ujang', st)
                 : `<button id="phone-hire-staff" class="phone-shop-btn ${canBuyStaff ? 'buy' : 'locked'}" ${canBuyStaff ? '' : 'disabled'}>
-              ${formatRp(2_500_000)}
+              ${formatRp(1_000_000)}
             </button>`
             }
           </div>
