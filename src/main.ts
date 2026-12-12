@@ -5558,10 +5558,11 @@ class JuraganKosGame {
 
     const laundry = this.state.laundry;
     if (laundry?.doorOpen) {
-      const dist = playerFloor === 1 ? Math.hypot(px - 19.22, pz - 0.05) : 99;
-      if (dist < 1.25) {
+      const doorCx = (LAUNDRY_LOT.doorMinX + LAUNDRY_LOT.doorMaxX) * 0.5;
+      const dist = playerFloor === 1 ? Math.hypot(px - doorCx, pz - LAUNDRY_LOT.doorZ) : 99;
+      if (dist < 1.35) {
         this.passedDoors.add('laundry_door');
-      } else if ((this.passedDoors.has('laundry_door') && dist > 1.55) || dist > 3.6) {
+      } else if ((this.passedDoors.has('laundry_door') && dist > 1.75) || dist > 4.2) {
         this.passedDoors.delete('laundry_door');
         laundry.doorOpen = false;
         anyClosed = true;

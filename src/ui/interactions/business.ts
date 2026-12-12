@@ -4,7 +4,9 @@
 // interaksi punya modul sendiri; teks & efeknya tidak diubah.
 
 import type { GameState } from '../../types.ts';
+import type { LaundryCamView } from '../../controls/camera.ts';
 import { sfx } from '../../audio/index.ts';
+import { LAUNDRY_LOT } from '../../world/laundryBounds.ts';
 
 /** Bagian `JuraganKosGame` yang dipakai interaksi usaha sampingan. */
 export interface BusinessInteractionHost {
@@ -12,7 +14,7 @@ export interface BusinessInteractionHost {
   ensureLaundry(): NonNullable<GameState['laundry']>;
   isInsideLaundry(): boolean;
   setLaundryDoorOpen(open: boolean): void;
-  setLaundryCamView(view: 'counter'): void;
+  setLaundryCamView(view: LaundryCamView): void;
   setPlayerPos(x: number, y: number, z: number): void;
   setFacingYaw(yaw: number): void;
   clearWalkTarget(): void;
@@ -48,15 +50,16 @@ export function performLaundryMachineInteraction(host: BusinessInteractionHost, 
   host.handleLaundryMachineInteract(machineIdx);
 }
 
-/** Pintu ruang Laundry: masuk ke konter atau keluar & tutup pintu. */
+/** Pintu ruang Laundry: masuk ke dalam toko atau keluar & tutup pintu. */
 export function performLaundryDoorInteraction(host: BusinessInteractionHost): void {
   const currentlyInside = host.isInsideLaundry();
+  const doorCx = (LAUNDRY_LOT.doorMinX + LAUNDRY_LOT.doorMaxX) * 0.5;
   if (!currentlyInside) {
     host.setLaundryDoorOpen(true);
     sfx.playDoor(true);
-    host.setLaundryCamView('counter');
-    host.setPlayerPos(19.35, 0, 1.95);
-    host.setFacingYaw(-Math.PI / 2);
+    host.setLaundryCamView('overview');
+    host.setPlayerPos(doorCx, 0, LAUNDRY_LOT.doorZ - 1.15);
+    host.setFacingYaw(Math.PI);
     host.clearWalkTarget();
     host.syncAndSave();
     host.updateLaundryServeBar();
@@ -64,9 +67,9 @@ export function performLaundryDoorInteraction(host: BusinessInteractionHost): vo
   } else {
     host.setLaundryDoorOpen(false);
     sfx.playDoor(false);
-    host.setLaundryCamView('counter');
-    host.setPlayerPos(19.15, 0, -0.95);
-    host.setFacingYaw(Math.PI);
+    host.setLaundryCamView('overview');
+    host.setPlayerPos(doorCx, 0, LAUNDRY_LOT.doorZ + 1.25);
+    host.setFacingYaw(0);
     host.clearWalkTarget();
     host.syncAndSave();
     host.updateLaundryServeBar();

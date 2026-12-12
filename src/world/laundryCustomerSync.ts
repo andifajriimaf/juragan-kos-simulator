@@ -12,14 +12,16 @@ export interface LaundryCustomerVisualEntry {
   lastBadgeKey: string;
   targetX: number;
   targetZ: number;
+  waypoints: [number, number][];
+  wpIdx: number;
   clothesCount: number;
 }
 
 export interface DepartingLaundryCustomerEntry {
   root: THREE.Group;
   rig: AnimatedFbxCharacter | null;
-  exitX: number;
-  exitZ: number;
+  waypoints: [number, number][];
+  wpIdx: number;
 }
 
 export interface LaundryCustomerSyncHost {
@@ -76,11 +78,17 @@ export function syncLaundryCustomersVisuals(
         vis.rig?.setCarrying(true);
       }
       vis.rig?.setWalking(true);
+      const exitSideX = host.departingLaundryCustomers.length % 2 === 0 ? -9.5 : 9.5;
       host.departingLaundryCustomers.push({
         root: vis.root,
         rig: vis.rig,
-        exitX: -1.65,
-        exitZ: 5.5,
+        waypoints: [
+          [-1.65, 2.55],
+          [-1.65, 4.45],
+          [-1.65, 6.65],
+          [exitSideX, 6.65],
+        ],
+        wpIdx: 0,
       });
       host.laundryCustomerVisuals.delete(cid);
     }
@@ -91,8 +99,9 @@ export function syncLaundryCustomersVisuals(
     let vis = host.laundryCustomerVisuals.get(cust.id);
     if (!vis) {
       const root = new THREE.Group();
-      root.position.set(-1.65 + (idx - 1) * 0.25, 0.14, 5.2);
-      root.rotation.y = Math.PI;
+      const fromLeft = idx % 2 === 0;
+      root.position.set(fromLeft ? -8.2 : 8.2, 0.14, 6.65);
+      root.rotation.y = fromLeft ? Math.PI * 0.5 : -Math.PI * 0.5;
       const basket = host.createLaundryBasketMesh(false, cust.clothesCount);
       basket.position.set(0, 0.86, 0.34);
       root.add(basket);
@@ -115,6 +124,13 @@ export function syncLaundryCustomersVisuals(
         lastBadgeKey: `${cust.clothesCount}PCS|#f97316`,
         targetX: sx,
         targetZ: 1.65,
+        waypoints: [
+          [-1.65, 6.65],
+          [-1.65, 4.35],
+          [-1.65, 2.55],
+          [sx, 1.65],
+        ],
+        wpIdx: 0,
         clothesCount: cust.clothesCount,
       };
       host.laundryCustomerVisuals.set(cust.id, vis);
@@ -148,7 +164,12 @@ export function syncLaundryCustomersVisuals(
         });
     }
     vis.targetX = sx;
-    vis.targetZ = 2.95;
+    vis.targetZ = 1.65;
+    if (vis.waypoints.length > 0) {
+      const last = vis.waypoints[vis.waypoints.length - 1];
+      last[0] = sx;
+      last[1] = 1.65;
+    }
     vis.clothesCount = cust.clothesCount;
     vis.basket.visible = cust.status === 'waiting_dropoff';
     vis.rig?.setCarrying(cust.status === 'waiting_dropoff');

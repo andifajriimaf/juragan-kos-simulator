@@ -87,7 +87,11 @@ import { syncPlayerCarryPropsVisuals } from './playerCarryVisuals';
 import { stepFountainAnimation, stepPetsAnimation, type FountainAnimHost, type PetsAnimHost } from './yardAmbientAnimations';
 import { stepCameraOcclusionFade, type CameraOcclusionHost } from './cameraOcclusionSystem';
 import { syncStaffActorsVisual } from './staffActorSync';
-import { syncLaundryCustomersVisuals } from './laundryCustomerSync';
+import {
+  syncLaundryCustomersVisuals,
+  type DepartingLaundryCustomerEntry,
+  type LaundryCustomerVisualEntry,
+} from './laundryCustomerSync';
 import { syncWarungTendaVisuals } from './warungTendaSync';
 import { syncVisitorsAndTrashVisuals } from './visitorsAndTrashSync';
 import { buildYardPropsAndEarlyPolish } from './yardPropsBuilder';
@@ -263,6 +267,7 @@ export class KosWorld {
   private laundryLeftWallGroup: THREE.Group | null = null;
   private laundryDoorPivot: THREE.Group | null = null;
   private laundryDoorAngle = 0;
+  private customerNearLaundryDoor = false;
   private occRaycaster = new THREE.Raycaster();
   private occDir = new THREE.Vector3();
   private occTarget = new THREE.Vector3();
@@ -301,25 +306,8 @@ export class KosWorld {
     lastBadgeKey: string;
   }[] = [];
   private laundryCustomersGroup = new THREE.Group();
-  private laundryCustomerVisuals = new Map<
-    string,
-    {
-      root: THREE.Group;
-      rig: AnimatedFbxCharacter | null;
-      basket: THREE.Group;
-      badge: THREE.Sprite;
-      lastBadgeKey: string;
-      targetX: number;
-      targetZ: number;
-      clothesCount: number;
-    }
-  >();
-  private departingLaundryCustomers: {
-    root: THREE.Group;
-    rig: AnimatedFbxCharacter | null;
-    exitX: number;
-    exitZ: number;
-  }[] = [];
+  private laundryCustomerVisuals = new Map<string, LaundryCustomerVisualEntry>();
+  private departingLaundryCustomers: DepartingLaundryCustomerEntry[] = [];
   private warungCustomersGroup = new THREE.Group();
   private warungTendaGroup = new THREE.Group();
   private warungBuDewi: THREE.Object3D | null = null;
@@ -4558,7 +4546,8 @@ export class KosWorld {
       this.laundryRoofGroup.visible = !inLaundry;
     }
     if (this.laundryDoorPivot) {
-      const targetAngle = state.laundry?.doorOpen ? Math.PI * 0.52 : 0;
+      const targetAngle =
+        state.laundry?.doorOpen || this.customerNearLaundryDoor ? Math.PI * 0.52 : 0;
       this.laundryDoorAngle += (targetAngle - this.laundryDoorAngle) * Math.min(1, dt * 8);
       this.laundryDoorPivot.rotation.y = this.laundryDoorAngle;
     }
@@ -4989,15 +4978,24 @@ export class KosWorld {
         }
         vm.badge.position.y = 1.48 + (m.status === 'done' ? Math.sin(elapsed * 5.5 + i) * 0.08 : 0);
       });
+      let nearDoor = false;
       for (const vis of this.laundryCustomerVisuals.values()) {
-        const dx = vis.targetX - vis.root.position.x;
-        const dz = vis.targetZ - vis.root.position.z;
+        const wp = vis.wpIdx < vis.waypoints.length ? vis.waypoints[vis.wpIdx] : null;
+        const goalX = wp ? wp[0] : vis.targetX;
+        const goalZ = wp ? wp[1] : vis.targetZ;
+        const dx = goalX - vis.root.position.x;
+        const dz = goalZ - vis.root.position.z;
         const dist = Math.hypot(dx, dz);
-        if (dist > 0.06) {
-          const step = Math.min(dist, dt * 1.65);
+        if (dist > 0.08) {
+          const step = Math.min(dist, dt * 1.7);
           vis.root.position.x += (dx / dist) * step;
           vis.root.position.z += (dz / dist) * step;
           vis.root.rotation.y = Math.atan2(dx, dz);
+          vis.rig?.setWalking(true);
+        } else if (wp && vis.wpIdx < vis.waypoints.length - 1) {
+          vis.root.position.x = goalX;
+          vis.root.position.z = goalZ;
+          vis.wpIdx += 1;
           vis.rig?.setWalking(true);
         } else {
           vis.root.position.x = vis.targetX;
@@ -5005,27 +5003,45 @@ export class KosWorld {
           vis.root.rotation.y = Math.PI;
           vis.rig?.setWalking(false);
         }
+        if (Math.hypot(vis.root.position.x + 1.65, vis.root.position.z - 3.65) < 1.35) {
+          nearDoor = true;
+        }
         vis.rig?.update(dt);
         vis.badge.position.y = 2.15 + Math.sin(elapsed * 3.5) * 0.06;
       }
-      // Walk served customers out toward Blok B gate carrying their clean plastic-wrapped laundry!
+      // Walk served customers smoothly out through the glass door & down the sidewalk before despawning!
       for (let i = this.departingLaundryCustomers.length - 1; i >= 0; i--) {
         const dep = this.departingLaundryCustomers[i];
-        const dx = dep.exitX - dep.root.position.x;
-        const dz = dep.exitZ - dep.root.position.z;
+        const wp = dep.waypoints[dep.wpIdx];
+        if (!wp) {
+          dep.root.parent?.remove(dep.root);
+          this.departingLaundryCustomers.splice(i, 1);
+          continue;
+        }
+        const dx = wp[0] - dep.root.position.x;
+        const dz = wp[1] - dep.root.position.z;
         const dist = Math.hypot(dx, dz);
-        if (dist > 0.18) {
-          const step = Math.min(dist, dt * 1.75);
+        if (dist > 0.14) {
+          const step = Math.min(dist, dt * 1.8);
           dep.root.position.x += (dx / dist) * step;
           dep.root.position.z += (dz / dist) * step;
           dep.root.rotation.y = Math.atan2(dx, dz);
           dep.rig?.setWalking(true);
           dep.rig?.update(dt);
+        } else if (dep.wpIdx < dep.waypoints.length - 1) {
+          dep.wpIdx += 1;
+          dep.rig?.setWalking(true);
+          dep.rig?.update(dt);
         } else {
           dep.root.parent?.remove(dep.root);
           this.departingLaundryCustomers.splice(i, 1);
+          continue;
+        }
+        if (Math.hypot(dep.root.position.x + 1.65, dep.root.position.z - 3.65) < 1.35) {
+          nearDoor = true;
         }
       }
+      this.customerNearLaundryDoor = nearDoor;
     }
 
   }
