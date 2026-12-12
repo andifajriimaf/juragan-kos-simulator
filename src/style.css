@@ -590,6 +590,27 @@ button, input, select, textarea {
   z-index: 50;
 }
 
+.title-settings-btn {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(41, 24, 10, 0.55);
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 5;
+  backdrop-filter: blur(2px);
+}
+
+.title-settings-btn:active {
+  transform: scale(0.94);
+}
+
 .title-stage {
   width: min(390px, 46%);
   min-width: 280px;
