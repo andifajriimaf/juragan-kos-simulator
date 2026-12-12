@@ -1104,36 +1104,125 @@ button, input, select, textarea {
   text-transform: uppercase;
   padding-left: 0.36em;
 }
+.intro-sunburst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(115vmax, 760px);
+  height: min(115vmax, 760px);
+  transform: translate(-50%, -50%) scale(0.35);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(250, 204, 21, 0.14) 0deg 12deg,
+    transparent 12deg 30deg
+  );
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.45) 45%, transparent 70%);
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.45) 45%, transparent 70%);
+}
+.intro-stage-game.active .intro-sunburst {
+  animation: introSunburstSpin 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes introSunburstSpin {
+  0% { transform: translate(-50%, -50%) scale(0.35) rotate(-18deg); opacity: 0; }
+  28% { transform: translate(-50%, -50%) scale(1.02) rotate(6deg); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1.12) rotate(28deg); opacity: 0.72; }
+}
 .intro-burst {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 60vmin;
-  height: 60vmin;
-  transform: translate(-50%, -50%) scale(0.4);
+  width: 68vmin;
+  height: 68vmin;
+  transform: translate(-50%, -50%) scale(0.35);
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(204, 251, 241, 0.18) 0%, rgba(94, 234, 212, 0.07) 42%, transparent 70%);
+  background: radial-gradient(
+    circle,
+    rgba(254, 240, 138, 0.32) 0%,
+    rgba(94, 234, 212, 0.16) 40%,
+    transparent 70%
+  );
 }
 .intro-stage-game.active .intro-burst {
-  animation: introBurst 1.3s ease-out forwards;
+  animation: introBurst 1.35s ease-out forwards;
 }
 @keyframes introBurst {
-  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
-  35% { opacity: 1; }
-  100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+  0% { transform: translate(-50%, -50%) scale(0.35); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1.55); opacity: 0; }
+}
+.intro-logo-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .intro-logo {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 16px;
+  overflow: hidden;
+  border-radius: 22px;
   will-change: transform, opacity;
 }
 .intro-stage-game.active .intro-logo {
-  animation: introZoom 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: introKosBounce 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
-@keyframes introZoom {
-  0% { transform: scale(1.14); opacity: 0; }
-  100% { transform: scale(1); opacity: 1; }
+@keyframes introKosBounce {
+  0% { transform: translateY(34px) scale(0.48) rotate(-4deg); opacity: 0; }
+  48% { transform: translateY(-9px) scale(1.08) rotate(1.6deg); opacity: 1; }
+  74% { transform: translateY(3px) scale(0.97) rotate(-0.6deg); opacity: 1; }
+  100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+}
+.intro-logo-shimmer {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -45%;
+  width: 34%;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 48%,
+    rgba(254, 240, 138, 0.35) 56%,
+    transparent 100%
+  );
+  transform: skewX(-22deg) translateX(0);
+  opacity: 0;
+  pointer-events: none;
+}
+.intro-stage-game.active .intro-logo-shimmer {
+  animation: introLogoShimmer 0.85s ease-out 0.62s forwards;
+}
+@keyframes introLogoShimmer {
+  0% { transform: skewX(-22deg) translateX(0); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: skewX(-22deg) translateX(480%); opacity: 0; }
+}
+.intro-spark {
+  position: absolute;
+  font-size: clamp(16px, 3vw, 24px);
+  color: #fef08a;
+  text-shadow: 0 0 12px rgba(250, 204, 21, 0.9), 0 0 22px rgba(45, 212, 191, 0.55);
+  opacity: 0;
+  transform: scale(0);
+  pointer-events: none;
+}
+.intro-spark-1 { top: -8%; left: 10%; }
+.intro-spark-2 { top: 4%; right: 6%; }
+.intro-spark-3 { bottom: 6%; left: 4%; }
+.intro-spark-4 { bottom: -4%; right: 12%; }
+.intro-stage-game.active .intro-spark-1 { animation: introSparkPop 0.9s ease-out 0.38s forwards; }
+.intro-stage-game.active .intro-spark-2 { animation: introSparkPop 0.9s ease-out 0.52s forwards; }
+.intro-stage-game.active .intro-spark-3 { animation: introSparkPop 0.9s ease-out 0.66s forwards; }
+.intro-stage-game.active .intro-spark-4 { animation: introSparkPop 0.9s ease-out 0.78s forwards; }
+@keyframes introSparkPop {
+  0% { transform: scale(0) rotate(-35deg); opacity: 0; }
+  45% { transform: scale(1.25) rotate(12deg); opacity: 1; }
+  100% { transform: scale(0.75) rotate(35deg) translateY(-10px); opacity: 0; }
 }
 .intro-icon {
   width: clamp(72px, 12vw, 110px);
@@ -1171,8 +1260,11 @@ button, input, select, textarea {
 }
 @media (prefers-reduced-motion: reduce) {
   .intro-studio-glow,
+  .intro-sunburst,
   .intro-burst,
   .intro-logo,
+  .intro-logo-shimmer,
+  .intro-spark,
   .intro-skip {
     animation: none;
   }
@@ -5046,7 +5138,7 @@ body.auto-landscape-rotated > #rpg-dialogue-overlay,
 body.auto-landscape-rotated > #laundry-serve-bar,
 body.auto-landscape-rotated > #phone-overlay,
 body.auto-landscape-rotated > #creator-overlay,
-body.auto-landscape-rotated > #boot-loader,
+body.auto-landscape-rotated > #intro-overlay,
 body.auto-landscape-rotated > #pwa-update-banner,
 body.auto-landscape-rotated > .cinematic-overlay {
   position: absolute !important;
