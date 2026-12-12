@@ -4,6 +4,18 @@ File ini adalah panduan kerja bersama untuk semua AI coding agent yang mengerjak
 
 ---
 
+## ⛔ STATUS: DIBEKUKAN (FROZEN) — per 12 Desember 2026
+
+**Repo ini sedang di-keep/dibekukan atas permintaan pemilik.** Pemilik sedang mengerjakan/mengupdate hal lain dan tidak ingin repo ini tersentuh dulu, agar tidak ada perubahan yang tidak disengaja (pengalaman: revert massal & senggolan antar-agen).
+
+Aturan selama beku:
+- **JANGAN edit kode, jangan commit, jangan push** ke repo ini — kecuali pemilik secara eksplisit meminta perubahan tertentu di percakapan saat itu juga.
+- Jangan jalankan perintah destruktif apa pun (revert massal, cherry-pick, reset) tanpa diminta eksplisit.
+- Keadaan aman terakhir ditandai git tag **`kept-2026-12-12`** (dan commit terakhir di `main` saat pembekuan). Kode yang di luar itu dianggap bukan milik repo ini.
+- Pembekuan dicabut hanya oleh pemilik ("lanjutkan lagi"/"unfreeze").
+
+---
+
 ## 1. Visi Produk & Arah Visual
 - **Konsep:** Simulator manajemen kos & usaha sampingan 3D bergaya santai (*cozy*) ala *Warung Life Simulator*, nyaman dimainkan di HP (landscape & portrait) maupun desktop.
 - **Progresi bertahap:** Mulai dari kos sederhana/kecil yang belum rapi, lalu dibersihkan, diperbaiki, dicat, diisi furnitur, dan dikembangkan bertahap (Lantai 2, Blok B, Lantai 2 Blok B, Laundry, Warung Pecel Bu Dewi, dll.). Jangan membuat tampilan awal langsung mewah/futuristik.
