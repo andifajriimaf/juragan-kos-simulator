@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Kos & Laundry Tycoon",
-  "short_name": "Kos & Laundry",
+  "name": "KosKita Simulator: Kelola Kos & Laundry",
+  "short_name": "KosKita",
   "description": "Game simulasi 3D mengelola kosan & bisnis laundry Indonesia dari kos sederhana menjadi juragan properti sukses.",
   "start_url": "./",
   "scope": "./",
