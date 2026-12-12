@@ -1064,6 +1064,32 @@ body.auto-landscape-rotated .title-btn-reset {
   cursor: pointer;
 }
 
+/* Environment badge: shows which git branch/version is being played (dev/test/main). */
+#env-badge {
+  position: fixed;
+  top: calc(6px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  pointer-events: none;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #052e16;
+  background: rgba(74, 222, 128, 0.85);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
+}
+#env-badge.env-dev {
+  background: rgba(251, 191, 36, 0.9);
+  color: #451a03;
+}
+#env-badge.env-test {
+  background: rgba(56, 189, 248, 0.9);
+  color: #082f49;
+}
+
 /* Modals (Warm Wooden Warung Life Aesthetic!) */
 #modal-backdrop {
   position: fixed;
