@@ -13,42 +13,94 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon-512.svg?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=2" />
-  <title>Kos &amp; Laundry Tycoon</title>
-  <script type="module" crossorigin src="./assets/index-B7tTc7H5.js"></script>
+  <title>KosKita Simulator: Kelola Kos &amp; Laundry</title>
+  <script type="module" crossorigin src="./assets/index-6NSpZqlR.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/three-D3GLpoCd.js">
   <link rel="modulepreload" crossorigin href="./assets/game-content-BdwWMxCe.js">
   <link rel="modulepreload" crossorigin href="./assets/phone-ui-D8QjG1yL.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-I6JNwzGZ.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-DK0gl6wN.css">
 </head>
 <body>
   <div id="env-badge" class="env-badge env-main" aria-hidden="true">MAIN</div>
-  <style>@keyframes bootSlide{0%{transform:translate(-100%)}to{transform:translate(260%)}}</style>
-  <div id="boot-loader" style="position:fixed;inset:0;z-index:99999;background:#0f172a;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-family:system-ui,sans-serif;transition:opacity 0.28s ease-out;will-change:opacity;contain:strict;">
-    <img src="./icon-512.svg?v=2" alt="Kos &amp; Laundry Tycoon" style="width:76px;height:76px;border-radius:18px;box-shadow:0 10px 28px rgba(0,0,0,0.38);" />
-    <div style="font-size:20px;font-weight:800;letter-spacing:0.3px;">Kos &amp; Laundry Tycoon</div>
-    <div style="width:220px;height:10px;border-radius:999px;background:#334155;overflow:hidden;position:relative;contain:paint;">
-      <div id="boot-loader-bar" style="height:100%;width:40%;border-radius:999px;background:linear-gradient(90deg,#f97316,#facc15);will-change:transform;transform:translate3d(-100%,0,0);animation:bootSlide 1.1s linear infinite;"></div>
+  <!-- Intro 2 tahap langsung dari awal buka game: 1) Baby Ze Presents (sambil 3D dimuat), 2) Animasi masuk KosKita Simulator. -->
+  <div id="intro-overlay" class="intro-overlay show" aria-hidden="true" style="position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#2d2219 0%,#1c150f 65%,#0f0b08 100%);">
+    <div id="intro-stage-studio" class="intro-stage intro-stage-studio active">
+      <div class="intro-studio-glow"></div>
+      <div id="intro-babyze-media" class="intro-babyze-media"></div>
+      <div class="intro-studio-brand">
+        <span class="intro-studio-title">BABY ZE</span>
+        <span class="intro-studio-sub">PRESENTS</span>
+      </div>
     </div>
-    <div id="boot-loader-pct" style="font-size:12px;color:#cbd5e1;">Menyiapkan dunia kos 3D...</div>
+    <div id="intro-stage-game" class="intro-stage intro-stage-game">
+      <div class="intro-sunburst" aria-hidden="true"></div>
+      <div class="intro-burst" aria-hidden="true"></div>
+      <div class="intro-logo-wrap">
+        <div class="intro-logo">
+          <img src="./koskita-logo.svg" alt="KosKita Simulator" class="intro-logo-img" />
+          <div class="intro-logo-shimmer" aria-hidden="true"></div>
+        </div>
+        <span class="intro-spark intro-spark-1" aria-hidden="true">✦</span>
+        <span class="intro-spark intro-spark-2" aria-hidden="true">✦</span>
+        <span class="intro-spark intro-spark-3" aria-hidden="true">✦</span>
+        <span class="intro-spark intro-spark-4" aria-hidden="true">✦</span>
+      </div>
+    </div>
+    <div class="intro-skip">Ketuk untuk lewati</div>
   </div>
   <script>
     (function(){
-      var bar = document.getElementById('boot-loader-bar');
-      var txt = document.getElementById('boot-loader-pct');
-      var el = document.getElementById('boot-loader');
-      var finished = false;
-      window.__finishBootLoader = function(){
-        if (finished) return;
-        finished = true;
-        if(bar){ bar.style.animation = 'none'; bar.style.transform = 'translate3d(0,0,0)'; bar.style.width = '100%'; }
-        if(txt) txt.textContent = 'Membuka layar utama...';
-        requestAnimationFrame(function(){
-          if(el){ el.style.opacity = '0'; setTimeout(function(){ if(el && el.parentNode) el.remove(); }, 300); }
-        });
-      };
-      setTimeout(window.__finishBootLoader, 6000);
+      window.__introStartedAt = performance.now();
+      var ov = document.getElementById('intro-overlay');
+      var mediaBox = document.getElementById('intro-babyze-media');
+      var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced && ov) {
+        ov.classList.remove('show');
+        ov.style.display = 'none';
+      } else if (mediaBox) {
+        var ua = navigator.userAgent || '';
+        var tp = navigator.maxTouchPoints || 0;
+        var isIos = /iPad|iPhone|iPod/i.test(ua) || (/Macintosh/i.test(ua) && tp > 1) || /CriOS|FxiOS|EdgiOS/i.test(ua);
+        var isSafari = /Safari/i.test(ua) && !/Chrome|Chromium|Android|Edg|OPR|Firefox|FxiOS|CriOS/i.test(ua);
+        var probe = document.createElement('video');
+        var canVp9 = typeof probe.canPlayType === 'function' ? probe.canPlayType('video/webm; codecs="vp9"') : '';
+        var useWebm = !isIos && !isSafari && (canVp9 === 'probably' || canVp9 === 'maybe');
+        var mountWebp = function() {
+          mediaBox.innerHTML = '';
+          var img = document.createElement('img');
+          img.src = './intro/babyze_wave.webp';
+          img.alt = 'Baby Ze';
+          img.className = 'intro-babyze-asset';
+          mediaBox.appendChild(img);
+        };
+        if (useWebm) {
+          var v = document.createElement('video');
+          v.src = './intro/babyze_wave.webm';
+          v.className = 'intro-babyze-asset';
+          v.autoplay = true;
+          v.muted = true;
+          v.defaultMuted = true;
+          v.loop = true;
+          v.playsInline = true;
+          v.setAttribute('playsinline', '');
+          v.setAttribute('webkit-playsinline', '');
+          v.preload = 'auto';
+          v.addEventListener('error', mountWebp, { once: true });
+          mediaBox.appendChild(v);
+          var p = v.play();
+          if (p && typeof p.catch === 'function') p.catch(mountWebp);
+        } else {
+          mountWebp();
+        }
+      }
+      // Pengaman jika skrip utama gagal memanggil playIntroReveal()
+      setTimeout(function(){
+        if (ov && ov.dataset.played !== '1') {
+          ov.classList.add('intro-hide');
+          setTimeout(function(){ if (ov) { ov.classList.remove('show', 'intro-hide'); ov.style.display = ''; } }, 450);
+        }
+      }, 7500);
       window.addEventListener('load', function(){
-        setTimeout(window.__finishBootLoader, 1800);
         if (navigator.storage && typeof navigator.storage.persist === 'function') {
           navigator.storage.persist().catch(function(){});
         }
@@ -247,17 +299,11 @@
     <button id="btn-title-settings" type="button" class="title-settings-btn" aria-label="Pengaturan" title="Pengaturan">⚙️</button>
     <div class="title-stage">
       <div class="title-hero">
-        <div class="title-eyebrow">INDONESIAN COZY LIFE SIM</div>
         <div class="title-logo-row">
-          <img src="./icon-512.svg?v=2" alt="Logo Kos &amp; Laundry Tycoon" class="title-brand-icon" />
-          <h1 class="title-logo">
-            <span class="title-logo-main">KOS &amp; LAUNDRY</span>
-            <span class="title-logo-sub">TYCOON</span>
+          <h1 class="title-logo title-logo-emblem">
+            <img src="./koskita-logo.svg" alt="KosKita Simulator" class="title-logo-img" />
           </h1>
         </div>
-        <p class="title-tagline">
-          Kelola kosan sederhana, buka usaha laundry &amp; kuliner, hingga jadi juragan properti sukses!
-        </p>
       </div>
 
       <div class="title-menu">
@@ -348,7 +394,7 @@
   <div id="pause-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="Menu Pause">
     <div class="pause-card">
       <div class="pause-header">
-        <div class="pause-header-eyebrow">KOS &amp; LAUNDRY TYCOON</div>
+        <div class="pause-header-eyebrow">KOSKITA SIMULATOR</div>
         <div class="pause-header-title">Istirahat Sebentar</div>
       </div>
       <div class="pause-body">
