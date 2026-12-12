@@ -205,10 +205,10 @@ function buildLaundryLuxuryUpgrades(host: SideBusinessHost, g: THREE.Group, isLu
 function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaundry: boolean) {
       // === REALISTIC LAUNDRY SHOP PROPS (both Standard & Premium!) ===
       const laundryCounterZ = 1.85;
-      // 1. Digital Weighing Scale (Timbangan Digital) on counter left-center
-      host.addBox(0.38, 0.07, 0.34, -0.72, 1.055, laundryCounterZ, host.mat(0x334155, 0.38), g, false, false);
-      host.addBox(0.32, 0.025, 0.28, -0.72, 1.1, laundryCounterZ, new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.72, roughness: 0.2 }), g, false, false);
-      host.addBox(0.04, 0.24, 0.04, -0.72, 1.19, laundryCounterZ - 0.14, host.mat(0x475569, 0.4), g, false, false);
+      // 1. Digital Weighing Scale (Timbangan Digital) on counter left
+      host.addBox(0.38, 0.07, 0.34, -1.15, 1.055, laundryCounterZ, host.mat(0x334155, 0.38), g, false, false);
+      host.addBox(0.32, 0.025, 0.28, -1.15, 1.1, laundryCounterZ, new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.72, roughness: 0.2 }), g, false, false);
+      host.addBox(0.04, 0.24, 0.04, -1.15, 1.19, laundryCounterZ - 0.14, host.mat(0x475569, 0.4), g, false, false);
       const scaleLcdTex = makeCanvasTexture(128, 64, (ctx, w, h) => {
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(0, 0, w, h);
@@ -229,7 +229,7 @@ function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaun
           new THREE.MeshBasicMaterial({ map: scaleLcdTex }),
         ]
       );
-      scaleHead.position.set(-0.72, 1.33, laundryCounterZ - 0.14);
+      scaleHead.position.set(-1.15, 1.33, laundryCounterZ - 0.14);
       g.add(scaleHead);
 
       // 2. Neatly plastic-wrapped finished laundry bundles on counter center-left
@@ -237,38 +237,38 @@ function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaun
       const bundleCols = [0x60a5fa, 0xfb7185, 0x34d399];
       bundleCols.forEach((bcol, bi) => {
         const by = 1.07 + bi * 0.095;
-        host.addBox(0.38, 0.08, 0.28, -0.15, by, laundryCounterZ - 0.02, host.mat(bcol, 0.78), g, false, false);
+        host.addBox(0.38, 0.08, 0.28, -0.45, by, laundryCounterZ - 0.02, host.mat(bcol, 0.78), g, false, false);
       });
-      host.addBox(0.41, 0.3, 0.31, -0.15, 1.17, laundryCounterZ - 0.02, wrapMat, g, false, false);
+      host.addBox(0.41, 0.3, 0.31, -0.45, 1.17, laundryCounterZ - 0.02, wrapMat, g, false, false);
 
-      // 3. Papan Cek Noda (4 Botol Warna + Kemeja + Sikat) di atas sisi kiri meja konter (terlihat jelas & mudah diklik!)
+      // 3. Papan Cek Noda (4 Botol Warna + Kemeja + Sikat) di tengah meja konter (terbuka, jauh dari pintu, & jelas terlihat!)
       const basicStainGrp = new THREE.Group();
-      const stainX = -1.72;
+      const stainX = 0.48;
       const stainZ = laundryCounterZ;
       const stainY = 1.025;
       // Papan alas pemeriksaan noda
-      host.addBox(0.86, 0.03, 0.48, stainX, stainY + 0.015, stainZ, host.mat(0xe0f2fe, 0.42), basicStainGrp, false, false);
-      host.addBox(0.82, 0.01, 0.44, stainX, stainY + 0.032, stainZ, host.mat(0x0284c7, 0.35), basicStainGrp, false, false);
+      host.addBox(0.92, 0.035, 0.5, stainX, stainY + 0.017, stainZ, host.mat(0xe0f2fe, 0.42), basicStainGrp, false, false);
+      host.addBox(0.86, 0.012, 0.44, stainX, stainY + 0.036, stainZ, host.mat(0x0284c7, 0.35), basicStainGrp, false, false);
       // Kemeja putih terbentang + 2 bercak noda agar langsung dikenali
-      host.addBox(0.36, 0.02, 0.28, stainX - 0.14, stainY + 0.045, stainZ + 0.05, host.mat(0xffffff, 0.85), basicStainGrp, false, false);
-      host.addBox(0.11, 0.018, 0.1, stainX - 0.34, stainY + 0.044, stainZ + 0.01, host.mat(0xf8fafc, 0.85), basicStainGrp, false, false);
-      host.addBox(0.11, 0.018, 0.1, stainX + 0.06, stainY + 0.044, stainZ + 0.01, host.mat(0xf8fafc, 0.85), basicStainGrp, false, false);
-      host.addBox(0.08, 0.008, 0.07, stainX - 0.2, stainY + 0.058, stainZ + 0.06, host.mat(0x92400e, 0.9), basicStainGrp, false, false);
-      host.addBox(0.07, 0.008, 0.06, stainX - 0.07, stainY + 0.058, stainZ + 0.11, host.mat(0xdc2626, 0.85), basicStainGrp, false, false);
+      host.addBox(0.38, 0.022, 0.3, stainX - 0.14, stainY + 0.05, stainZ + 0.05, host.mat(0xffffff, 0.85), basicStainGrp, false, false);
+      host.addBox(0.11, 0.02, 0.1, stainX - 0.35, stainY + 0.048, stainZ + 0.01, host.mat(0xf8fafc, 0.85), basicStainGrp, false, false);
+      host.addBox(0.11, 0.02, 0.1, stainX + 0.07, stainY + 0.048, stainZ + 0.01, host.mat(0xf8fafc, 0.85), basicStainGrp, false, false);
+      host.addBox(0.09, 0.01, 0.08, stainX - 0.2, stainY + 0.064, stainZ + 0.06, host.mat(0x92400e, 0.9), basicStainGrp, false, false);
+      host.addBox(0.08, 0.01, 0.07, stainX - 0.06, stainY + 0.064, stainZ + 0.11, host.mat(0xdc2626, 0.85), basicStainGrp, false, false);
       // Sikat kayu kecil di samping kemeja
-      host.addBox(0.12, 0.028, 0.06, stainX + 0.18, stainY + 0.048, stainZ + 0.1, host.mat(0xb45309, 0.65), basicStainGrp, false, false);
-      host.addBox(0.11, 0.016, 0.055, stainX + 0.18, stainY + 0.036, stainZ + 0.1, host.mat(0xfef3c7, 0.9), basicStainGrp, false, false);
+      host.addBox(0.13, 0.03, 0.065, stainX + 0.2, stainY + 0.052, stainZ + 0.1, host.mat(0xb45309, 0.65), basicStainGrp, false, false);
+      host.addBox(0.12, 0.018, 0.058, stainX + 0.2, stainY + 0.038, stainZ + 0.1, host.mat(0xfef3c7, 0.9), basicStainGrp, false, false);
       // 4 botol pembersih warna cerah berjejer di tepi papan (Biru, Kuning, Hijau, Ungu)
       const basicStainCols = [0x38bdf8, 0xfacc15, 0x4ade80, 0xa855f7];
       basicStainCols.forEach((col, bi) => {
         const bx = stainX - 0.3 + bi * 0.2;
         const bottle = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.042, 0.048, 0.22, 10),
+          new THREE.CylinderGeometry(0.046, 0.052, 0.25, 10),
           host.mat(col, 0.32)
         );
-        bottle.position.set(bx, stainY + 0.14, stainZ - 0.14);
+        bottle.position.set(bx, stainY + 0.155, stainZ - 0.15);
         basicStainGrp.add(bottle);
-        host.addBox(0.045, 0.055, 0.055, bx, stainY + 0.27, stainZ - 0.14, host.mat(0xf8fafc, 0.28), basicStainGrp, false, false);
+        host.addBox(0.05, 0.06, 0.06, bx, stainY + 0.3, stainZ - 0.15, host.mat(0xf8fafc, 0.28), basicStainGrp, false, false);
       });
       tagInteractable(basicStainGrp, {
         id: 'laundry_stain_board',
@@ -282,14 +282,23 @@ function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaun
       host.addBox(0.46, 0.38, 0.36, -1.82, 0.33, -0.96, host.mat(isLuxLaundry ? 0xd6d3d1 : 0x38bdf8, 0.65), g, false, false);
       host.addBox(0.38, 0.12, 0.28, -1.82, 0.54, -0.96, host.mat(0xfef08a, 0.85), g, false, false);
 
-      // 4. Steam Ironing Table + Iron (Meja Setrika Uap) in right back corner (x = +1.86)
+      // 4. Meja Setrika Uap (Steam Ironing Table) di sisi kanan tengah ruang (terbuka & jelas terlihat!)
       const basicIronGrp = new THREE.Group();
-      host.addBox(0.84, 0.05, 0.38, 1.86, 0.86, -0.88, host.mat(isLuxLaundry ? 0xe2e8f0 : 0xbae6fd, 0.78), basicIronGrp, false, false);
-      host.addBox(0.05, 0.72, 0.05, 1.54, 0.5, -0.88, host.mat(0x475569, 0.45), basicIronGrp, false, false);
-      host.addBox(0.05, 0.72, 0.05, 2.18, 0.5, -0.88, host.mat(0x475569, 0.45), basicIronGrp, false, false);
-      // Compact steam iron resting on ironing board
-      host.addBox(0.18, 0.04, 0.1, 2.08, 0.905, -0.88, new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.7, roughness: 0.22 }), basicIronGrp, false, false);
-      host.addBox(0.14, 0.07, 0.08, 2.08, 0.955, -0.88, host.mat(isLuxLaundry ? 0x0f172a : 0x0284c7, 0.35), basicIronGrp, false, false);
+      const ironX = 1.78;
+      const ironZ = 0.42;
+      // Papan setrika empuk biru muda + kemeja putih + kaki silang besi gelap
+      host.addBox(0.5, 0.06, 1.08, ironX, 0.88, ironZ, host.mat(isLuxLaundry ? 0xe2e8f0 : 0x7dd3fc, 0.72), basicIronGrp, false, false);
+      host.addBox(0.44, 0.02, 0.98, ironX, 0.915, ironZ, host.mat(0xf0f9ff, 0.85), basicIronGrp, false, false);
+      host.addBox(0.055, 0.74, 0.055, ironX - 0.16, 0.5, ironZ - 0.36, host.mat(0x334155, 0.45), basicIronGrp, false, false);
+      host.addBox(0.055, 0.74, 0.055, ironX + 0.16, 0.5, ironZ - 0.36, host.mat(0x334155, 0.45), basicIronGrp, false, false);
+      host.addBox(0.055, 0.74, 0.055, ironX - 0.16, 0.5, ironZ + 0.36, host.mat(0x334155, 0.45), basicIronGrp, false, false);
+      host.addBox(0.055, 0.74, 0.055, ironX + 0.16, 0.5, ironZ + 0.36, host.mat(0x334155, 0.45), basicIronGrp, false, false);
+      // Kemeja putih di atas papan setrika
+      host.addBox(0.32, 0.02, 0.42, ironX, 0.93, ironZ + 0.12, host.mat(0xffffff, 0.88), basicIronGrp, false, false);
+      // Setrika uap krom + bodi biru cerah + tangki air uap
+      host.addBox(0.14, 0.04, 0.24, ironX, 0.945, ironZ - 0.26, new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.75, roughness: 0.2 }), basicIronGrp, false, false);
+      host.addBox(0.11, 0.09, 0.18, ironX, 1.005, ironZ - 0.27, host.mat(0x0284c7, 0.3), basicIronGrp, false, false);
+      host.addBox(0.06, 0.04, 0.16, ironX, 1.07, ironZ - 0.28, host.mat(0x0f172a, 0.4), basicIronGrp, false, false);
       tagInteractable(basicIronGrp, {
         id: 'laundry_ironing',
         kind: 'laundry_ironing',
@@ -498,7 +507,7 @@ function buildSideBusinessCounter(host: SideBusinessHost, g: THREE.Group, isLaun
 
       // Realistic POS Cash Register (Mesin Kasir Laundry) on counter right side!
       const posGroup = new THREE.Group();
-      posGroup.position.set(1.55, 1.02, counterZ);
+      posGroup.position.set(1.75, 1.02, counterZ);
       // Cash drawer base + metallic key lock
       host.addBox(0.52, 0.12, 0.4, 0, 0.06, 0, host.mat(0x1e293b, 0.35), posGroup);
       host.addBox(0.46, 0.08, 0.02, 0, 0.06, -0.205, host.mat(0x334155, 0.4), posGroup);
@@ -582,7 +591,7 @@ function buildSideBusinessCounter(host: SideBusinessHost, g: THREE.Group, isLaun
           new THREE.MeshBasicMaterial({ map: priceSignTex }),
         ]
       );
-      priceStand.position.set(-1.65, 1.14, counterZ);
+      priceStand.position.set(-2.08, 1.14, counterZ);
       g.add(priceStand);
     }
 }
