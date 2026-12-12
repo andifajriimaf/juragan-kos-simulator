@@ -137,7 +137,11 @@ export class PlayerControls {
     }
     this.departureWaypoints.push({ x: 0, z: 3.8 });
     this.departureWaypoints.push({ x: 0, z: 7.2 });
-    this.departureWaypoints.push({ x: 4.5, z: 7.2 });
+    // Home across the street: zebra crossing -> far sidewalk -> own gate -> porch.
+    this.departureWaypoints.push({ x: -0.8, z: 11.0 });
+    this.departureWaypoints.push({ x: -1.5, z: 15.6 });
+    this.departureWaypoints.push({ x: -1.5, z: 18.0 });
+    this.departureWaypoints.push({ x: -1.5, z: 19.3 });
     this.onDepartureDone = onDone;
   }
 

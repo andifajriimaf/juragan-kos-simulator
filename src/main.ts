@@ -3679,7 +3679,7 @@ class JuraganKosGame {
       return;
     }
     this.isSleepingWalk = true;
-    this.toast(`${this.state.player.name} berjalan pulang beristirahat...`);
+    this.toast(`${this.state.player.name} berjalan pulang ke rumah seberang untuk beristirahat...`);
     this.controls.startDepartureWalk(() => {
       const fadeEl = this.elSleepFade;
       const labelEl = this.elSleepFadeLabel;
@@ -3696,7 +3696,7 @@ class JuraganKosGame {
         }
       };
       if (fadeEl) {
-        if (labelEl) labelEl.textContent = '🌙 Beristirahat...';
+        if (labelEl) labelEl.textContent = '🌙 Masuk rumah & beristirahat...';
         fadeEl.classList.add('visible');
         window.setTimeout(finishWake, 340);
       } else {
