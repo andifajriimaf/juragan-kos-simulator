@@ -452,21 +452,22 @@ function buildEmptyJuraganLot(host: EnvironmentBuilderHost, g: THREE.Group): voi
 
 /** Stage 1 — the simple starter home: one plain floor, faded walls, bare porch, no sign yet. */
 function buildSimpleJuraganStage(host: EnvironmentBuilderHost, g: THREE.Group, roofTex: ReturnType<typeof makeRoofTexture>): void {
-  const W = 6.6;
-  const D = 5.0;
+  // Small starter footprint — the house physically GROWS with each renovation stage.
+  const W = 4.6;
+  const D = 3.6;
   const frontZ = D / 2;
   const fenceZ = frontZ + 2.05;
   host.addBox(W + 0.2, 0.3, D + 0.2, 0, 0.15, 0, host.mat(0x8a8378, 0.9), g);
-  host.addBox(W, 2.7, D, 0, 1.65, 0, host.mat(0xcfc4b2, 0.92), g);
-  host.addBox(W + 0.3, 0.14, D + 0.3, 0, 3.05, 0, host.mat(0xd6d3d1, 0.85), g);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(W, D) * 0.8, 1.7, 4), host.mat(0x8a5a3c, 0.9, roofTex));
-  roof.position.y = 3.95;
+  host.addBox(W, 2.4, D, 0, 1.5, 0, host.mat(0xcfc4b2, 0.92), g);
+  host.addBox(W + 0.3, 0.14, D + 0.3, 0, 2.77, 0, host.mat(0xd6d3d1, 0.85), g);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(W, D) * 0.8, 1.5, 4), host.mat(0x8a5a3c, 0.9, roofTex));
+  roof.position.y = 3.5;
   roof.rotation.y = Math.PI / 4;
   roof.castShadow = true;
   g.add(roof);
-  host.addBox(0.96, 2.1, 0.11, -0.4, 1.37, frontZ + 0.05, host.mat(0x6b4a2f, 0.85), g);
+  host.addBox(0.96, 2.1, 0.11, -0.4, 1.35, frontZ + 0.05, host.mat(0x6b4a2f, 0.85), g);
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x9db8c4, roughness: 0.3, metalness: 0.1 });
-  host.addBox(1.1, 1.12, 0.06, 1.9, 1.75, frontZ + 0.04, glassMat, g);
+  host.addBox(1.1, 1.12, 0.06, 1.35, 1.55, frontZ + 0.04, glassMat, g);
   host.addBox(W * 0.9, 0.2, 1.3, 0, 0.1, frontZ + 0.65, host.mat(0xcac2b4, 0.92), g);
   const fenceMat = host.mat(0xd8d2c4, 0.9);
   host.addBox(W * 0.34, 0.75, 0.16, -W * 0.33, 0.38, fenceZ, fenceMat, g);
@@ -475,8 +476,8 @@ function buildSimpleJuraganStage(host: EnvironmentBuilderHost, g: THREE.Group, r
 
 /** Stage 1 — tidied-up home: brighter walls, canopy porch with lamp, sign, stone path, small flower bed. */
 function buildUpgradedJuraganStage(host: EnvironmentBuilderHost, g: THREE.Group, roofTex: ReturnType<typeof makeRoofTexture>): void {
-  const W = 6.6;
-  const D = 5.0;
+  const W = 5.8;
+  const D = 4.4;
   const frontZ = D / 2;
   const fenceZ = frontZ + 2.05;
   const trimMat = host.mat(0xf8fafc, 0.65);
@@ -547,12 +548,13 @@ function buildUpgradedJuraganStage(host: EnvironmentBuilderHost, g: THREE.Group,
   g.add(sign);
 }
 
-/** The Juragan's own home across the street (middle lot x=-1.5, z=22.9): richer two-floor
- *  build than the generic neighbor houses — balcony, porch swing, flower beds, stone path,
- *  hedge-separated lot and its "RUMAH JURAGAN" sign. Same footprint/collider as before. */
+/** The Juragan's own home across the street (middle lot x=-1.5, z=22.9), largest stage:
+ *  one-floor premium build — stone trim, wall lamps, porch swing, flower beds, stone path,
+ *  hedge-separated lot and its "RUMAH JURAGAN" sign. The house GROWS each stage
+ *  (4.6×3.6 simple -> 5.8×4.4 upgraded -> 7.8×5.8 premium), never upward. */
 function buildJuraganHome(host: EnvironmentBuilderHost, roofTex: ReturnType<typeof makeRoofTexture>): void {
-  const W = 6.6;
-  const D = 5.0;
+  const W = 7.8;
+  const D = 5.8;
   const frontZ = D / 2;
   const fenceZ = frontZ + 2.05;
   const wallMat = host.mat(0xf6ead8, 0.84);

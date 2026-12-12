@@ -2293,10 +2293,14 @@ export class KosWorld {
         box.minZ = 18.2;
         box.maxZ = 18.55;
       } else {
-        box.minX = -1.5 - 3.3 - 0.18;
-        box.maxX = -1.5 + 3.3 + 0.18;
-        box.minZ = 22.9 - 2.5 - 2.22;
-        box.maxZ = 22.9 + 2.5 + 0.18;
+        // House footprint grows per stage (simple 4.6×3.6 -> upgraded 5.8×4.4 -> premium 7.8×5.8).
+        const dims = stage === 1 ? [4.6, 3.6] : stage === 2 ? [5.8, 4.4] : [7.8, 5.8];
+        const wHalf = (dims[0] ?? 6.6) / 2;
+        const dHalf = (dims[1] ?? 5.0) / 2;
+        box.minX = -1.5 - wHalf - 0.18;
+        box.maxX = -1.5 + wHalf + 0.18;
+        box.minZ = 22.9 - dHalf - 2.22;
+        box.maxZ = 22.9 + dHalf + 0.18;
       }
       box.floor = 1;
     }
