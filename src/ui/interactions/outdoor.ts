@@ -60,7 +60,7 @@ export function performBenchInteraction(host: OutdoorHost, target: InteractableI
   } else if (host.currentState().upgrades.kolam_mewah) {
     seat = pickSideSeat([4.48, 1.25, Math.PI / 2], [4.48, 2.05, Math.PI / 2]);
   } else {
-    seat = pickSideSeat([-4.68, 4.12, Math.PI], [-3.92, 4.12, Math.PI]);
+    seat = pickSideSeat([-4.68, 3.22, Math.PI], [-3.92, 3.22, Math.PI]);
   }
   if (!seat) {
     sfx.playAlert();

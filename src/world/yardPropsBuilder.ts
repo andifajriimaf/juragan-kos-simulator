@@ -107,7 +107,7 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   host.scene.add(signBoard);
 
   const bench = new THREE.Group();
-  bench.position.set(-4.3, 0, 4.15);
+  bench.position.set(-4.3, 0, 3.25);
   bench.rotation.y = Math.PI;
   const bWood = host.mat(0xffffff, 0.62, makeWoodTexture('#9a5b2c', '#6e3d19'));
   const bIron = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.34, metalness: 0.8 });
@@ -149,7 +149,7 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   host.oldGardenBench = bench;
   host.scene.add(bench);
   host.interactables.push(bench);
-  host.colliders.push({ minX: -5.25, maxX: -3.35, minZ: 3.8, maxZ: 4.5, requireNoKolamMewah: true });
+  host.colliders.push({ minX: -5.25, maxX: -3.35, minZ: 2.9, maxZ: 3.6, requireNoKolamMewah: true });
 
   host.scene.add(host.customPlantsGroup);
 
