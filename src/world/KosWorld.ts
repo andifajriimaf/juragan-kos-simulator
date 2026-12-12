@@ -2244,11 +2244,11 @@ export class KosWorld {
     this.syncJuraganHomeStage(state);
   }
 
-  /** Juragan's home across the street upgrades visually with progress: simple at first,
-   *  tidied mid-game, fully built two-floor luxury late. Only one stage group is visible. */
+  /** Juragan's home across the street follows the purchased renovation upgrades:
+   *  simple until renovated once (Toko → Renovasi), two-floor luxury after the second.
+   *  Only one stage group is visible at a time. */
   private syncJuraganHomeStage(state: GameState): void {
-    const served = state.tenantsServed ?? 0;
-    const stage = state.day >= 18 || served >= 8 ? 2 : state.day >= 5 || served >= 2 ? 1 : 0;
+    const stage = state.upgrades.rumah_juragan_mewah ? 2 : state.upgrades.rumah_juragan_rapi ? 1 : 0;
     if (stage === this.juraganHomeStageShown) return;
     this.juraganHomeStageShown = stage;
     for (let i = 0; i < this.juraganHomeStages.length; i++) {

@@ -855,6 +855,16 @@ class JuraganKosGame {
           this.toast('Buka usaha Laundry Kiloan dulu di lahan sebelah sebelum upgrade Laundry Mewah!', 'warn');
           return;
         }
+        if (id === 'rumah_juragan_rapi' && (this.state.tenantsServed ?? 0) < 2) {
+          sfx.playAlert();
+          this.toast('Renovasi rumah sendiri dibuka setelah minimal 2 penghuni terlayani — buktikan dulu kosnya jalan!', 'warn');
+          return;
+        }
+        if (id === 'rumah_juragan_mewah' && (!this.state.upgrades.rumah_juragan_rapi || (this.state.tenantsServed ?? 0) < 8)) {
+          sfx.playAlert();
+          this.toast('Rumah dua lantai butuh Renovasi Rapi dulu dan minimal 8 penghuni terlayani.', 'warn');
+          return;
+        }
         if (upg && !this.state.upgrades[id] && this.state.money >= upg.price) {
           this.state.money -= upg.price;
           this.state.upgrades[id] = true;
