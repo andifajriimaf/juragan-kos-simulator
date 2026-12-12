@@ -59,6 +59,8 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
 
   host.addBox(0.48, 2.35, 0.48, -1.65, 1.18, 5.9, brickMat);
   host.addBox(0.48, 2.35, 0.48, 1.65, 1.18, 5.9, brickMat);
+  host.colliders.push({ minX: -1.89, maxX: -1.41, minZ: 5.66, maxZ: 6.14 });
+  host.colliders.push({ minX: 1.41, maxX: 1.89, minZ: 5.66, maxZ: 6.14 });
 
   const signTex = host.makeGateSignTexture(host.currentKosName);
   const signBoard = new THREE.Mesh(

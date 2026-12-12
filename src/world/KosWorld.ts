@@ -3829,6 +3829,12 @@ export class KosWorld {
       allocBox(p.x - ex, p.x + ex, p.z - ez, p.z + ez, 1);
     };
     if (this.ojolScooter?.group.visible) pushScooter(this.ojolScooter.group);
+    // Active trash piles are solid little heaps you bump into, not walk through.
+    for (const grp of this.trashMeshes.values()) {
+      if (!grp.visible) continue;
+      const p = grp.position;
+      allocBox(p.x - 0.4, p.x + 0.4, p.z - 0.4, p.z + 0.4, 1);
+    }
     if (this.departingOjol?.scooter?.group.visible) pushScooter(this.departingOjol.scooter.group);
     const pushChar = (pos: THREE.Vector3, visible = true) => {
       if (!visible) return;
@@ -3852,6 +3858,28 @@ export class KosWorld {
       const w = this.streetWalkers[i];
       pushChar(w.rig.group.position, w.rig.group.visible);
     }
+    // Full cast pass-through guard: every other rigged character/group that can stand
+    // or walk in the world also blocks the player.
+    if (this.laundryStaffRig) pushChar(this.laundryStaffRig.group.position, this.laundryStaffRig.group.visible);
+    if (this.pakRtRig) pushChar(this.pakRtRig.group.position, this.pakRtRig.group.visible);
+    if (this.nightGuestRig) pushChar(this.nightGuestRig.group.position, this.nightGuestRig.group.visible);
+    if (this.movingInTenant) pushChar(this.movingInTenant.rig.group.position, true);
+    if (this.ojolRig) pushChar(this.ojolRig.group.position, this.ojolRig.group.visible);
+    if (this.departingOjol) pushChar(this.departingOjol.rig.group.position, this.departingOjol.rig.group.visible);
+    if (this.rivalSomadRig) pushChar(this.rivalSomadRig.group.position, this.rivalSomadRig.group.visible);
+    if (this.buDewiRig) pushChar(this.buDewiRig.group.position, this.buDewiRig.group.visible);
+    if (this.departingProspective) pushChar(this.departingProspective.rig.group.position, this.departingProspective.rig.group.visible);
+    if (this.departingNightGuest) pushChar(this.departingNightGuest.rig.group.position, this.departingNightGuest.rig.group.visible);
+    if (this.petCatGroup) pushChar(this.petCatGroup.position, this.petCatGroup.visible);
+    if (this.petDogGroup) pushChar(this.petDogGroup.position, this.petDogGroup.visible);
+    for (const vis of this.laundryCustomerVisuals.values()) {
+      pushChar(vis.root.position, vis.root.visible);
+    }
+    for (const vis of this.warungCustomerVisuals.values()) {
+      if (vis.rig) pushChar(vis.rig.group.position, vis.rig.group.visible);
+    }
+    for (const dep of this.departingWarungCustomers) pushChar(dep.root.position, dep.root.visible);
+    for (const dep of this.departingLaundryCustomers) pushChar(dep.root.position, dep.root.visible);
     return out;
   }
 
@@ -3960,6 +3988,25 @@ export class KosWorld {
         arr.push({ obj: sw.rig.group, x: p.x, y: p.y, z: p.z });
       }
     }
+    // Remaining cast (ojol + scooter, Somad, Bu Dewi, departings, customers, pets) is
+    // solid to the player too — previously missing, Juragan walked straight through them.
+    const pushActor = (obj: THREE.Object3D | undefined) => {
+      if (!obj || !obj.visible) return;
+      const p = obj.position;
+      arr.push({ obj, x: p.x, y: p.y, z: p.z });
+    };
+    pushActor(this.ojolRig?.group);
+    pushActor(this.departingOjol?.rig.group);
+    pushActor(this.ojolScooter?.group);
+    pushActor(this.rivalSomadRig?.group);
+    pushActor(this.buDewiRig?.group);
+    pushActor(this.departingProspective?.rig.group);
+    pushActor(this.departingNightGuest?.rig.group);
+    pushActor(this.petCatGroup ?? undefined);
+    pushActor(this.petDogGroup ?? undefined);
+    for (const vis of this.warungCustomerVisuals.values()) pushActor(vis.rig?.group ?? vis.root);
+    for (const dep of this.departingWarungCustomers) pushActor(dep.root);
+    for (const dep of this.departingLaundryCustomers) pushActor(dep.root);
   }
 
   private resolveNpcColliderPushout(pos: THREE.Vector3, state: GameState, skipBench = false) {

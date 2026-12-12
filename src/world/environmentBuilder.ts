@@ -208,10 +208,11 @@ function buildStreetBarriersAndPortal(host: EnvironmentBuilderHost): void {
   for (const bx of [-33.5, 35.5]) {
     const bg = new THREE.Group();
     bg.position.set(bx, 0, 0);
-    // Kos-side sidewalk barrier (z = 6.08..7.72) & across-street sidewalk barrier (z = 14.72..18.22)
+    // Kos-side sidewalk barrier & across-street sidewalk barrier (spanning the widened
+    // sidewalks); every post/pillar gets a collider so none can be walked through.
     for (const [z1, z2] of [
-      [6.15, 7.65],
-      [14.85, 18.1],
+      [4.85, 7.65],
+      [14.85, 17.6],
     ] as const) {
       const len = z2 - z1;
       const cz = (z1 + z2) / 2;
@@ -219,10 +220,15 @@ function buildStreetBarriersAndPortal(host: EnvironmentBuilderHost): void {
       host.addBox(0.14, 1.05, 0.14, 0, 0.52, z2, barrierPostMat, bg, false, false);
       host.addBox(0.1, 0.12, len, 0, 0.82, cz, barrierStripeMat, bg, false, false);
       host.addBox(0.1, 0.12, len, 0, 0.48, cz, barrierWhiteMat, bg, false, false);
+      host.colliders.push({ minX: bx - 0.1, maxX: bx + 0.1, minZ: z1 - 0.1, maxZ: z1 + 0.1, floor: 1 });
+      host.colliders.push({ minX: bx - 0.1, maxX: bx + 0.1, minZ: z2 - 0.1, maxZ: z2 + 0.1, floor: 1 });
+      host.colliders.push({ minX: bx - 0.09, maxX: bx + 0.09, minZ: z1, maxZ: z2, floor: 1 });
     }
     // Overhead neighborhood portal gate pillars & top beam across the road (visual landmark — traffic & NPCs pass underneath!)
     host.addBox(0.24, 3.6, 0.24, 0, 1.8, 7.75, barrierPostMat, bg, false, false);
     host.addBox(0.24, 3.6, 0.24, 0, 1.8, 14.68, barrierPostMat, bg, false, false);
+    host.colliders.push({ minX: bx - 0.16, maxX: bx + 0.16, minZ: 7.59, maxZ: 7.91, floor: 1 });
+    host.colliders.push({ minX: bx - 0.16, maxX: bx + 0.16, minZ: 14.52, maxZ: 14.84, floor: 1 });
     host.addBox(0.22, 0.24, 7.2, 0, 3.55, 11.22, barrierStripeMat, bg, false, false);
     host.scene.add(bg);
   }
