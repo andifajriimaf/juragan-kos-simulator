@@ -204,7 +204,9 @@ import {
 import {
   performLaundryCustomerInteraction,
   performLaundryDoorInteraction,
+  performLaundryIroningInteraction,
   performLaundryMachineInteraction,
+  performLaundryStainBoardInteraction,
   performSideBusinessInteraction,
   performWarungCustomerInteraction,
   performWarungTendaInteraction,
@@ -2179,6 +2181,8 @@ class JuraganKosGame {
               info.kind === 'side_business' ||
               info.kind === 'laundry_customer' ||
               info.kind === 'laundry_machine' ||
+              info.kind === 'laundry_stain_board' ||
+              info.kind === 'laundry_ironing' ||
               info.kind === 'street_npc'
                 ? 5.5
                 : 3.6;
@@ -2782,6 +2786,7 @@ class JuraganKosGame {
 
   /** Bagian kelas yang dipakai interaksi usaha sampingan (Laundry & Warung). */
   private businessInteractionHost(): BusinessInteractionHost {
+    const game = this;
     return {
       currentState: () => this.state,
       ensureLaundry: () => this.ensureLaundry(),
@@ -2806,6 +2811,11 @@ class JuraganKosGame {
       handleLaundryCustomerInteract: (slotIdx) => this.handleLaundryCustomerInteract(slotIdx),
       handleLaundryMachineInteract: (machineIdx) => this.handleLaundryMachineInteract(machineIdx),
       handleWarungCustomerInteract: (slotIdx) => this.handleWarungCustomerInteract(slotIdx),
+      get modalOpen() {
+        return game.modalOpen;
+      },
+      openModal: (title, bodyHtml) => this.openModal(title, bodyHtml),
+      closeModal: () => this.closeModal(),
       spendEnergy: (amount) => this.spendEnergy(amount),
       toast: (msg, variant) => this.toast(msg, variant),
       syncAndSave: () => this.syncAndSave(),
@@ -2941,6 +2951,14 @@ class JuraganKosGame {
       }
       case 'laundry_machine': {
         performLaundryMachineInteraction(this.businessInteractionHost(), target.laundryIndex ?? 0);
+        break;
+      }
+      case 'laundry_stain_board': {
+        performLaundryStainBoardInteraction(this.businessInteractionHost());
+        break;
+      }
+      case 'laundry_ironing': {
+        performLaundryIroningInteraction(this.businessInteractionHost());
         break;
       }
       case 'laundry_door': {

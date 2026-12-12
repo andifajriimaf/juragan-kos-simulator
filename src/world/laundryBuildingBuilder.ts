@@ -608,8 +608,8 @@ export function buildDedicatedLaundryBuilding(
   ironingZone.add(ironBadge);
   tagInteractable(ironingZone, {
     id: 'laundry_ironing',
-    kind: 'side_business',
-    label: 'Meja Setrika Uap (Buka Panel Laundry)',
+    kind: 'laundry_ironing',
+    label: 'Meja Setrika Uap (Setrika Pakaian)',
   });
   host.interactables.push(ironingZone);
   g.add(ironingZone);
@@ -764,12 +764,43 @@ export function buildDedicatedLaundryBuilding(
   g.add(posGroup);
 
   // Back Folding Table shifted back to lz = -1.35 (leaving a WIDE 1.2m clear corridor behind cashier!)
-  host.addBox(2.5, 0.86, 0.58, 0.15, 0.57, -1.35, woodLightMat, g, true, true);
-  host.addBox(2.62, 0.07, 0.66, 0.15, 1.04, -1.35, host.mat(0xf8fafc, 0.35), g, false, true);
+  // Also hosts the interactive Papan Pengamatan Noda (4 colorful stain-remover bottles + brush)!
+  const stainBoardGroup = new THREE.Group();
+  host.addBox(2.5, 0.86, 0.58, 0.15, 0.57, -1.35, woodLightMat, stainBoardGroup, true, true);
+  host.addBox(2.62, 0.07, 0.66, 0.15, 1.04, -1.35, host.mat(0xf8fafc, 0.35), stainBoardGroup, false, true);
+  // 4 colorful stain-remover squeeze bottles (Air, Pembersih Lemak, Enzim, Pena Tinta) on the left-center of the table
+  const stainBottleCols = [0x38bdf8, 0xfacc15, 0x4ade80, 0xa855f7];
+  stainBottleCols.forEach((col, bi) => {
+    const bx = -0.82 + bi * 0.24;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.048, 0.18, 10), host.mat(0xf8fafc, 0.35));
+    body.position.set(bx, 1.16, -1.52);
+    stainBoardGroup.add(body);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.042, 0.07, 10), host.mat(col, 0.3));
+    cap.position.set(bx, 1.285, -1.52);
+    stainBoardGroup.add(cap);
+  });
+  // White shirt laid flat on inspection board with red stain spot + wooden brush
+  host.addBox(0.54, 0.018, 0.38, -0.45, 1.084, -1.24, host.mat(0xffffff, 0.85), stainBoardGroup, false, false);
+  const stainDot = new THREE.Mesh(new THREE.CircleGeometry(0.055, 10), host.mat(0xdc2626, 0.7));
+  stainDot.rotation.x = -Math.PI / 2;
+  stainDot.position.set(-0.43, 1.095, -1.24);
+  stainBoardGroup.add(stainDot);
+  host.addBox(0.14, 0.035, 0.06, -0.05, 1.095, -1.2, host.mat(0xd97706, 0.7), stainBoardGroup, false, false);
+  const stainBadge = makeBadgeSprite('CEK NODA', '#0284c7');
+  stainBadge.scale.set(0.68, 0.44, 1);
+  stainBadge.position.set(-0.42, 1.72, -1.35);
+  stainBoardGroup.add(stainBadge);
+  tagInteractable(stainBoardGroup, {
+    id: 'laundry_stain_board',
+    kind: 'laundry_stain_board',
+    label: 'Papan Cek Noda (Bersihkan Noda 4 Botol)',
+  });
+  host.interactables.push(stainBoardGroup);
+  g.add(stainBoardGroup);
+
   const foldStacks: [number, number[]][] = [
-    [-0.65, [0x86efac, 0xf8fafc, 0x6ee7b7, 0xfef3c7]],
-    [0.12, [0xfca5a5, 0xfef3c7, 0x93c5fd]],
-    [0.85, [0x93c5fd, 0xf8fafc, 0xc4b5fd, 0xfbcfe8]],
+    [0.32, [0xfca5a5, 0xfef3c7, 0x93c5fd]],
+    [0.92, [0x93c5fd, 0xf8fafc, 0xc4b5fd, 0xfbcfe8]],
   ];
   for (const [fx, cols] of foldStacks) {
     cols.forEach((col, ci) => {

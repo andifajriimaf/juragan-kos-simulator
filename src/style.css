@@ -4564,24 +4564,28 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
   border-color: rgba(255, 255, 255, 0.35);
 }
 
-/* Mode Jaga Laundry Floating Serving Bar (ala Warteg Simulator) */
+/* Panduan 1 baris langkah aktif saat berada di dalam ruang Laundry */
 #laundry-serve-bar {
   position: fixed;
   left: 50%;
-  bottom: 72px;
+  top: 62px;
   transform: translateX(-50%);
   z-index: 42;
-  width: min(94vw, 540px);
-  background: rgba(15, 23, 42, 0.9);
-  border: 1.5px solid rgba(56, 189, 248, 0.55);
-  border-radius: 16px;
-  padding: 8px 10px;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.45);
-  color: #f8fafc;
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  max-width: min(92vw, 520px);
+  background: rgba(15, 23, 42, 0.84);
+  border: 1.5px solid rgba(250, 204, 21, 0.65);
+  border-radius: 999px;
+  padding: 5px 14px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.35);
+  color: #fef9c3;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
 }
 
 #laundry-serve-bar.hidden {
@@ -5806,6 +5810,184 @@ body.reduce-motion .hud-level-pop {
   height: 100%;
   background: linear-gradient(90deg, #f59e0b, #22c55e);
   transition: width 0.16s ease;
+}
+
+/* Minigame Laundry Simulator: Papan Noda (4 botol) & Setrika Kemeja */
+.lmini-bottles-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.lmini-bottle-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 2px solid #cbd5e1;
+  background: #f8fafc;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.lmini-bottle-btn.selected {
+  border-color: var(--ring, #0284c7);
+  background: #f0f9ff;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(2, 132, 199, 0.25);
+}
+.lmini-bottle-cap {
+  width: 14px;
+  height: 10px;
+  border-radius: 4px 4px 2px 2px;
+  background: var(--cap, #38bdf8);
+  border: 1.5px solid rgba(15, 23, 42, 0.22);
+}
+.lmini-bottle-body {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #ffffff 35%, var(--cap, #38bdf8) 100%);
+  border: 1.5px solid rgba(15, 23, 42, 0.18);
+}
+.lmini-bottle-name {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.1;
+  text-align: center;
+}
+.lmini-bottle-sub {
+  font-size: 9px;
+  font-weight: 600;
+  color: #64748b;
+  line-height: 1.1;
+  text-align: center;
+}
+.lmini-pad {
+  position: relative;
+  height: 150px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #f1f5f9, #e2e8f0);
+  border: 2px solid #cbd5e1;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lmini-iron-pad {
+  background: linear-gradient(180deg, #eff6ff, #dbeafe);
+  border-color: #93c5fd;
+}
+.lmini-shirt-svg {
+  width: 90%;
+  height: 92%;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.14));
+}
+.lmini-stain-spot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 46% 54% 52% 48% / 44% 56% 46% 54%;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  transition: transform 0.2s ease, opacity 0.24s ease;
+}
+.lmini-stain-spot.cleaned {
+  transform: translate(-50%, -50%) scale(0.45);
+  opacity: 0.22;
+}
+.lmini-wrinkle-zone {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: #64748b;
+  background: rgba(148, 163, 184, 0.18);
+  border: 1.5px dashed rgba(100, 116, 139, 0.45);
+  pointer-events: none;
+  transition: transform 0.2s ease, opacity 0.25s ease;
+}
+.lmini-wrinkle-zone.ironed {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.5);
+  transform: translate(-50%, -50%) scale(0.6);
+  opacity: 0.2;
+}
+.lmini-prompt {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #1e293b;
+  text-align: center;
+  margin-bottom: 6px;
+}
+.lmini-tool-cursor {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 26px;
+  pointer-events: none;
+  opacity: 0.78;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
+}
+.lmini-tool-cursor.active {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.12);
+}
+.lmini-iron-cursor {
+  width: 46px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lmini-iron-body {
+  display: block;
+  width: 44px;
+  height: 22px;
+  border-radius: 4px 18px 18px 4px;
+  background: linear-gradient(180deg, #ffffff 45%, #16a34a 100%);
+  border: 2.5px solid #15803d;
+  box-shadow: 0 3px 6px rgba(15, 23, 42, 0.25);
+}
+.lmini-iron-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.lmini-iron-bar-track {
+  flex: 1;
+  height: 12px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1.5px solid #cbd5e1;
+}
+.lmini-iron-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b, #facc15);
+  transition: width 0.16s ease;
+}
+.lmini-iron-pct {
+  font-size: 12px;
+  font-weight: 800;
+  color: #b45309;
+  min-width: 34px;
+  text-align: right;
 }
 
 

@@ -26,6 +26,14 @@ export function handleLaundryMachineInteractAction(
 
   if (m.status === 'idle') {
     if (held && !held.clean) {
+      if (held.stainCleaned === false) {
+        sfx.playAlert();
+        host.toast(
+          `Bersihkan dulu noda pakaian ${held.customerName} di Papan Cek Noda (4 botol warna) sebelum masuk mesin cuci!`,
+          'warn'
+        );
+        return;
+      }
       const needSoap = held.clothesCount || 1;
       const soapRisk = host.ensureRisk();
       if (!hasSuppliesInStock(soapRisk.laundrySupplies, needSoap, host.state.testMode)) {
@@ -95,6 +103,7 @@ export function handleLaundryMachineInteractAction(
     clothesCount: m.clothesCount,
     clean: true,
     fragrant: Boolean(m.hasSoftener),
+    ironed: false,
   };
   m.status = 'idle';
   m.customerId = null;
@@ -104,9 +113,8 @@ export function handleLaundryMachineInteractAction(
   m.hasDetergent = false;
   m.hasSoftener = false;
   sfx.playPlace();
-  host.focusLaundryCamera('counter');
   host.toast(
-    `Mengambil ${laundry.held.clothesCount} pakaian kering & bersih ${laundry.held.customerName} — layani pembayaran di konter!`
+    `Mengambil ${laundry.held.clothesCount} pakaian kering ${laundry.held.customerName} — bawa ke Meja Setrika Uap sebelah kanan!`
   );
   host.syncAndSave();
   if (fromModal) host.openLaundryPanelModal();

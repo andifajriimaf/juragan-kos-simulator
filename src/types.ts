@@ -292,6 +292,10 @@ export interface LaundryHeldBundle {
   clothesCount: number;
   clean: boolean;
   fragrant?: boolean; // Pakai pewangi -> bonus tip pelanggan
+  stainCleaned?: boolean; // Sudah dibersihkan nodanya di Papan Pengamatan Noda
+  stainBonus?: boolean; // Bonus bersih manual dari Papan Noda
+  ironed?: boolean; // Sudah disetrika licin di Zona Setrika Uap
+  ironBonus?: boolean; // Bonus rapi manual dari Setrika Uap
 }
 
 export interface LaundryState {
@@ -556,6 +560,8 @@ export interface InteractableInfo {
     | 'side_business'
     | 'laundry_customer'
     | 'laundry_machine'
+    | 'laundry_stain_board'
+    | 'laundry_ironing'
     | 'laundry_door'
     | 'warung_customer'
     | 'warung_tenda'

@@ -70,7 +70,10 @@ class LaundryCashierSession {
 
   this.pricePerItem = laundryPricePerItem(Boolean(this.st.upgrades.laundry_mewah));
   this.basePay = this.cust.clothesCount * this.pricePerItem;
-  this.softenerTip = this.held.fragrant ? 2_000 : 0;
+  this.softenerTip =
+    (this.held.fragrant ? 2_000 : 0) +
+    (this.held.stainBonus ? 2_000 : 0) +
+    (this.held.ironBonus ? 2_000 : 0);
   this.totalDue = this.basePay + this.softenerTip;
   this.method = this.cust.paymentMethod ?? (Math.random() < 0.42 ? 'qris' : 'cash');
   this.cashGiven = Math.max(

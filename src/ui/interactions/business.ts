@@ -7,6 +7,7 @@ import type { GameState } from '../../types.ts';
 import type { LaundryCamView } from '../../controls/camera.ts';
 import { sfx } from '../../audio/index.ts';
 import { LAUNDRY_LOT } from '../../world/laundryBounds.ts';
+import { launchLaundryIronMinigame, launchLaundryStainMinigame } from '../modals/laundryMinigames.ts';
 
 /** Bagian `JuraganKosGame` yang dipakai interaksi usaha sampingan. */
 export interface BusinessInteractionHost {
@@ -25,6 +26,9 @@ export interface BusinessInteractionHost {
   handleLaundryCustomerInteract(slotIdx: number): void;
   handleLaundryMachineInteract(machineIdx: number): void;
   handleWarungCustomerInteract(slotIdx: number): void;
+  readonly modalOpen: boolean;
+  openModal(title: string, bodyHtml: string): void;
+  closeModal(): void;
   spendEnergy(amount: number): void;
   toast(msg: string, variant?: 'ok' | 'warn' | 'danger'): void;
   syncAndSave(): void;
@@ -48,6 +52,78 @@ export function performLaundryCustomerInteraction(host: BusinessInteractionHost,
 /** Mesin cuci / pengering Laundry. */
 export function performLaundryMachineInteraction(host: BusinessInteractionHost, machineIdx: number): void {
   host.handleLaundryMachineInteract(machineIdx);
+}
+
+/** Papan Pengamatan Noda: bersihkan noda pakaian kotor memakai 4 botol pembersih warna. */
+export function performLaundryStainBoardInteraction(host: BusinessInteractionHost): void {
+  const laundry = host.ensureLaundry();
+  const held = laundry.held;
+  if (!held) {
+    sfx.playAlert();
+    host.toast('Terima dulu pakaian kotor dari pelanggan di konter untuk diperiksa nodanya!', 'warn');
+    return;
+  }
+  if (held.clean) {
+    host.toast(
+      held.ironed === false
+        ? `Pakaian ${held.customerName} sudah bersih! Bawa ke Meja Setrika Uap sebelah kanan.`
+        : `Pakaian ${held.customerName} sudah bersih & rapi — serahkan ke pelanggan di konter!`
+    );
+    return;
+  }
+  if (held.stainCleaned) {
+    host.toast(`Noda pakaian ${held.customerName} sudah bersih! Masukkan ke Mesin Cuci yang kosong.`);
+    return;
+  }
+  sfx.playClick();
+  launchLaundryStainMinigame(host, held.customerName, (manual) => {
+    held.stainCleaned = true;
+    if (manual) held.stainBonus = true;
+    host.toast(
+      manual
+        ? `Noda pakaian ${held.customerName} kinclong (+Rp 2.000 tip)! Sekarang masukkan ke Mesin Cuci.`
+        : `Noda pakaian ${held.customerName} selesai dicek — masukkan ke Mesin Cuci!`
+    );
+    host.syncAndSave();
+    host.updateLaundryServeBar();
+  });
+}
+
+/** Meja Setrika Uap: setrika pakaian kering sampai licin 100% sebelum diserahkan ke kasir. */
+export function performLaundryIroningInteraction(host: BusinessInteractionHost): void {
+  const laundry = host.ensureLaundry();
+  const held = laundry.held;
+  if (!held) {
+    sfx.playClick();
+    host.toast('Ambil dulu pakaian kering dari mesin pengering untuk disetrika di sini!');
+    return;
+  }
+  if (!held.clean) {
+    sfx.playAlert();
+    host.toast(
+      held.stainCleaned === false
+        ? `Pakaian ${held.customerName} masih kotor! Cek noda dulu di Papan Cek Noda lalu cuci di mesin.`
+        : `Pakaian ${held.customerName} masih kotor! Cuci & keringkan dulu di Mesin Cuci.`,
+      'warn'
+    );
+    return;
+  }
+  if (held.ironed) {
+    host.toast(`Pakaian ${held.customerName} sudah licin & rapi! Serahkan kembali ke pelanggan di konter.`);
+    return;
+  }
+  sfx.playClick();
+  launchLaundryIronMinigame(host, held.customerName, (manual) => {
+    held.ironed = true;
+    if (manual) held.ironBonus = true;
+    host.toast(
+      manual
+        ? `Kemeja ${held.customerName} licin & wangi (+Rp 2.000 tip)! Serahkan ke pelanggan di konter.`
+        : `Pakaian ${held.customerName} selesai disetrika — serahkan ke pelanggan di konter!`
+    );
+    host.syncAndSave();
+    host.updateLaundryServeBar();
+  });
 }
 
 /** Pintu ruang Laundry: masuk ke dalam toko atau keluar & tutup pintu. */

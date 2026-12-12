@@ -1,6 +1,8 @@
 import { sfx } from '../../audio';
 import type { GameState } from '../../types';
 import type { LaundryCamView } from '../../controls/camera';
+import { isPointInsideLaundryInterior } from '../../world/laundryBounds';
+import { getLaundryStepGuide } from '../modals/laundryMinigames';
 
 export interface LaundryUiFlowsHost {
   readonly state: GameState;
@@ -26,9 +28,25 @@ export interface LaundryUiFlowsHost {
 export function renderLaundryServeBar(host: LaundryUiFlowsHost): void {
   const bar = document.getElementById('laundry-serve-bar');
   if (!bar) return;
-  // Panel bar biru bawah dinonaktifkan agar interior Laundry lega & langsung diarahkan kamera otomatis.
-  if (!bar.classList.contains('hidden')) bar.classList.add('hidden');
-  void host;
+  const inside =
+    host.started &&
+    !host.modalOpen &&
+    !host.phoneVisible &&
+    host.state.sideBusiness === 'laundry' &&
+    Boolean(host.state.upgrades.lahan_baru) &&
+    isPointInsideLaundryInterior(host.playerPos.x, host.playerPos.z);
+
+  if (!inside) {
+    if (!bar.classList.contains('hidden')) bar.classList.add('hidden');
+    return;
+  }
+
+  const guide = getLaundryStepGuide(host.ensureLaundry());
+  if (bar.classList.contains('hidden')) bar.classList.remove('hidden');
+  if (guide !== host.lastLaundryServeBarHtml) {
+    host.lastLaundryServeBarHtml = guide;
+    bar.textContent = guide;
+  }
 }
 
 export function handleLaundryCustomerInteraction(
@@ -61,12 +79,12 @@ export function handleLaundryCustomerInteraction(
       customerName: cust.name,
       clothesCount: cust.clothesCount,
       clean: false,
+      stainCleaned: false,
     };
     cust.status = 'waiting_pickup';
     sfx.playClick();
-    host.focusLaundryCamera('machines');
     host.toast(
-      `Menerima ${cust.clothesCount} pakaian kotor dari ${cust.name} — masukkan ke Mesin Cuci Bawah yang kosong!`
+      `Menerima ${cust.clothesCount} pakaian kotor dari ${cust.name} — bersihkan nodanya dulu di Papan Cek Noda!`
     );
     host.syncAndSave();
     if (fromModal) host.openLaundryPanelModal();
@@ -74,6 +92,11 @@ export function handleLaundryCustomerInteraction(
   }
 
   if (held && held.clean && held.customerId === cust.id) {
+    if (held.ironed === false) {
+      sfx.playAlert();
+      host.toast(`Setrika dulu pakaian ${cust.name} di Meja Setrika Uap (sebelah kanan) biar licin & rapi!`, 'warn');
+      return;
+    }
     const risk = host.ensureRisk();
     if (!host.state.testMode && (risk.laundrySupplies ?? 0) < cust.clothesCount) {
       sfx.playAlert();
