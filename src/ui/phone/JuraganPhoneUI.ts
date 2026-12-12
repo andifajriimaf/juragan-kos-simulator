@@ -32,6 +32,7 @@ export interface PhoneCallbacks {
   onClaimWishReward: (roomIndex: number) => void;
   onOpenShop: () => void;
   onSendRentReminder: (roomIndex: number) => void;
+  onQuickReplyWa?: (msgId: string, replyText: string) => void;
   onNotifyDoorPackage?: () => void;
   onMarkWaRead: () => void;
   onBuyPaint: (roomIndex: number, paintId: WallPaintId) => void;

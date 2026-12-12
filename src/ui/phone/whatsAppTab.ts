@@ -3,7 +3,7 @@
 // Dipindah dari `JuraganPhoneUI.renderWhatsApp` supaya tiap aplikasi HP punya modul
 // sendiri (SRP). Isi & perilakunya tidak diubah, hanya pindah file.
 
-import type { GameState } from '../../types.ts';
+import type { GameState, WhatsAppMessage } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { escapeHtml } from '../html.ts';
@@ -132,6 +132,37 @@ function groupWhatsAppThreads(st: GameState, allMsgs: NonNullable<GameState['wha
   return threads;
 }
 
+/** Pilihan balasan cepat kontekstual supaya chat WA dari NPC terasa 2 arah (tidak seperti spam). */
+export function getWaQuickReplies(msg: WhatsAppMessage): readonly string[] {
+  const lower = (msg.text || '').toLowerCase();
+  if (msg.complaintId || /bocor|rusak|mati|berisik|kotor|panas|bau|perbaik|tolong|keluh|mampet|rembes/.test(lower)) {
+    return [
+      'Siap, segera saya cek & bereskan ya 👍',
+      'Maaf bikin nggak nyaman, langsung saya tangani 🙏',
+      'Oke, makasih sudah kasih info!',
+    ];
+  }
+  if (/sewa|transfer|bayar|lunas|nunggak|tagih|dp|deposit|gaji/.test(lower)) {
+    return [
+      'Oke sip, makasih banyak ya 👍',
+      'Diterima, makasih sudah tepat waktu 😊',
+      'Baik, kabari aja kalau ada kendala ya',
+    ];
+  }
+  if (/makasih|terima kasih|nyaman|betah|keren|senang|paket|kresek|makanan/.test(lower)) {
+    return [
+      'Sama-sama! Kabari kalau butuh apa-apa ya 😊',
+      'Syukurlah, semoga makin betah di kos 🙏',
+      'Siap, sama-sama 👍',
+    ];
+  }
+  return [
+    'Siap, makasih infonya ya 👍',
+    'Oke, sudah saya catat 🙏',
+    'Baik, kabari lagi kalau ada apa-apa 😊',
+  ];
+}
+
 function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof groupWhatsAppThreads>, view: WhatsAppTabView): WhatsAppTabResult | null {
   const activeThread = view.activeWaMsgId
     ? threads.find((t) => t.key === view.activeWaMsgId) ?? null
@@ -245,6 +276,23 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
       room?.tenant?.skinColor
     );
 
+    const quickReplyHtml =
+      latest.text && !latest.replyText
+        ? `
+          <div class="wa-quick-reply-bar">
+            <div class="wa-quick-reply-label">Balas ${escapeHtml(latest.senderName)}:</div>
+            <div class="wa-quick-reply-chips">
+              ${getWaQuickReplies(latest)
+                .map(
+                  (reply) =>
+                    `<button type="button" class="wa-quick-reply-chip" data-wa-action="quick-reply" data-wa-room="${latest.roomIndex}" data-wa-msg-id="${escapeHtml(latest.id)}" data-wa-reply="${escapeHtml(reply)}">${escapeHtml(reply)}</button>`
+                )
+                .join('')}
+            </div>
+          </div>
+        `
+        : '';
+
     return {
       scrollThreadToBottom: true,
       html: `
@@ -260,6 +308,7 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
           ${bubblesHtml}
           ${actionHtml}
         </div>
+        ${quickReplyHtml}
       `,
     };
   }

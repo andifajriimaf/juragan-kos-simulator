@@ -736,12 +736,26 @@ class JuraganKosGame {
     };
   }
 
-  private phoneWaCallbacks(): Pick<PhoneCallbacks, 'onResolvePaidComplaint' | 'onClaimWishReward' | 'onOpenShop' | 'onSendRentReminder' | 'onNotifyDoorPackage' | 'onMarkWaRead'> {
+  private phoneWaCallbacks(): Pick<PhoneCallbacks, 'onResolvePaidComplaint' | 'onClaimWishReward' | 'onOpenShop' | 'onSendRentReminder' | 'onQuickReplyWa' | 'onNotifyDoorPackage' | 'onMarkWaRead'> {
     return {
       onResolvePaidComplaint: (roomIdx) => this.resolvePaidComplaint(roomIdx),
       onClaimWishReward: (roomIdx) => this.claimWishReward(roomIdx),
       onOpenShop: () => this.openPhone('shop'),
       onSendRentReminder: (roomIdx) => this.sendRentReminderWa(roomIdx),
+      onQuickReplyWa: (msgId, replyText) => {
+        const msg = (this.state.whatsappMessages || []).find((m) => m.id === msgId);
+        if (!msg || msg.replyText) return;
+        msg.replyText = replyText;
+        msg.read = true;
+        const room = msg.roomIndex >= 0 ? this.state.rooms[msg.roomIndex] : undefined;
+        if (room?.tenant && room.tenant.name === msg.senderName) {
+          this.adjustTenantSatisfaction(room.tenant, 1);
+        }
+        sfx.playClick();
+        this.toast(`Balasan WA ke ${msg.senderName} terkirim ✓✓`, 'ok');
+        this.save();
+        this.phone.render();
+      },
       onNotifyDoorPackage: () => this.notifyDoorPackageWa(),
       onMarkWaRead: () => {
         (this.state.whatsappMessages || []).forEach((m) => {

@@ -4400,6 +4400,43 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
   padding: 6px 12px;
   border-radius: 99px;
 }
+.wa-quick-reply-bar {
+  background: #f0f2f5;
+  border-top: 1px solid #d1d5db;
+  padding: 7px 9px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.wa-quick-reply-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #475569;
+}
+.wa-quick-reply-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.wa-quick-reply-chip {
+  background: #ffffff;
+  color: #075e54;
+  border: 1.5px solid #25d366;
+  border-radius: 14px;
+  padding: 5px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.1s ease;
+}
+.wa-quick-reply-chip:hover,
+.wa-quick-reply-chip:active {
+  background: #dcf8c6;
+  transform: scale(0.98);
+}
 .cal-legend {
   display: flex;
   align-items: center;

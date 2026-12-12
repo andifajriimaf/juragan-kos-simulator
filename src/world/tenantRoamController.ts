@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import type { GameState, RoomState } from '../types';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
-import { computeSideDetour, findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam';
-import { LAUNDRY_LOT } from './laundryBounds';
-import { getSkybridgeJunctionWaypoint, getStairwayUpWaypoints } from './tenantWaypoints';
+import { computeSideDetour, findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam.ts';
+import { LAUNDRY_LOT } from './laundryBounds.ts';
+import { getSkybridgeJunctionWaypoint, getStairwayUpWaypoints } from './tenantWaypoints.ts';
 
 export interface TenantRoamState {
   mode: 'hangout' | 'walking_to_room' | 'in_room_brief' | 'walking_out_gate' | 'away_outside' | 'returning_yard';
@@ -79,6 +79,18 @@ export function updateTenantRoamStep(
   const pos = rig.group.position;
   if (rig.group.parent !== host.scene) host.scene.add(rig.group);
 
+  // Malam / jam tidur: penghuni di semua blok (Blok A & B, Lt.1 & Lt.2) tidak boleh jalan keluar kos!
+  const h = ((state.timeOfDay % 24) + 24) % 24;
+  const isBedtime = h >= 20.5 || h < 6.0 || rState?.tenant?.activity === 'sleeping';
+  if (isBedtime && roam.mode === 'walking_out_gate' && roam.returningForActivity !== 'out') {
+    roam.mode = 'walking_to_room';
+    roam.returningForActivity = rState?.tenant?.activity === 'sleeping' ? 'sleeping' : 'in_room';
+    roam.benchSeat = undefined;
+    roam.sitAtHangout = false;
+    roam.waypoints = buildToRoomWaypointsForRoam(host, rv, pos);
+    roam.wpIdx = 0;
+  }
+
   if (roam.mode === 'hangout' || roam.mode === 'in_room_brief' || roam.mode === 'away_outside') {
     updateRoamIdleMode(host, rv, idx, rState, state, dt, rig, roam, pos);
   } else {
@@ -118,6 +130,21 @@ function updateRoamIdleMode(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx:
       }
     }
     if (roam.timer <= 0) {
+      const hNow = ((state.timeOfDay % 24) + 24) % 24;
+      const isNight = hNow >= 20.5 || hNow < 6.0 || rState?.tenant?.activity === 'sleeping';
+      if (isNight) {
+        if (roam.mode === 'in_room_brief') {
+          rv.tenantRoam = undefined;
+          return;
+        }
+        roam.mode = 'walking_to_room';
+        roam.returningForActivity = rState?.tenant?.activity === 'sleeping' ? 'sleeping' : 'in_room';
+        roam.benchSeat = undefined;
+        roam.sitAtHangout = false;
+        roam.waypoints = buildToRoomWaypointsForRoam(host, rv, pos);
+        roam.wpIdx = 0;
+        return;
+      }
       if (roam.mode === 'hangout') {
         const benchSeats = getYardBenchSeats(Boolean(state.upgrades.kolam_mewah));
         const occupiedSeats = host.collectOccupiedBenchSeats(idx, true);
@@ -457,18 +484,24 @@ function pickYardSpotForRoam(host: TenantRoamHost, idx: number, pos: THREE.Vecto
 
 function buildToRoomWaypointsForRoam(host: TenantRoamHost, rv: TenantRoamRoomVisual, pos: THREE.Vector3): { x: number; y: number; z: number }[] {
     const wps: { x: number; y: number; z: number }[] = [];
+    if (pos.z > 5.9) {
+      wps.push({ x: 0.0, y: 0.0, z: 6.85 });
+      wps.push({ x: 0.0, y: 0.0, z: 4.35 });
+    }
+    const startX = wps.length > 0 ? wps[wps.length - 1].x : pos.x;
+    const startZ = wps.length > 0 ? wps[wps.length - 1].z : pos.z;
     if (rv.floor === 2) {
       const useLift = host.elevatorGroup.visible && (rv.block === 'B' || Math.random() < 0.7);
       if (useLift) {
-        const approachX = pos.x >= 7.25 ? 11.4 : 2.95;
-        host.pushKolamSafeWaypoints(wps, pos.x, pos.z, approachX, 0.55);
+        const approachX = startX >= 7.25 ? 11.4 : 2.95;
+        host.pushKolamSafeWaypoints(wps, startX, startZ, approachX, 0.55);
         wps.push({ x: approachX, y: 0.0, z: 0.55 });
         wps.push({ x: 7.25, y: 0.0, z: -2.25 });
         wps.push({ x: 7.25, y: 0.16, z: -3.95 });
         wps.push({ x: 7.25, y: host.floor2Y, z: -3.95 });
         wps.push(getSkybridgeJunctionWaypoint(host.floor2Y));
       } else {
-        host.pushKolamSafeWaypoints(wps, pos.x, pos.z, -6.82, 2.05);
+        host.pushKolamSafeWaypoints(wps, startX, startZ, -6.82, 2.05);
         wps.push(...getStairwayUpWaypoints(host.floor2Y));
         if (rv.block === 'B') {
           wps.push(getSkybridgeJunctionWaypoint(host.floor2Y));
@@ -479,7 +512,7 @@ function buildToRoomWaypointsForRoam(host: TenantRoamHost, rv: TenantRoamRoomVis
     } else {
       const entryX = rv.block === 'B' ? 11.8 : rv.centerX;
       const entryZ = rv.block === 'B' ? -0.35 : -1.95;
-      host.pushKolamSafeWaypoints(wps, pos.x, pos.z, entryX, entryZ);
+      host.pushKolamSafeWaypoints(wps, startX, startZ, entryX, entryZ);
       if (rv.block === 'B') wps.push({ x: 11.8, y: 0.0, z: -0.35 });
       wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
       wps.push({ x: rv.centerX, y: 0.14, z: -5.1 });

@@ -166,6 +166,15 @@ function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {
       case 'chase-rent':
         host.cb.onSendRentReminder(roomIdx);
         break;
+      case 'quick-reply': {
+        click();
+        const msgId = waAction.dataset.waMsgId ?? '';
+        const replyText = waAction.dataset.waReply ?? '';
+        if (msgId && replyText) {
+          host.cb.onQuickReplyWa?.(msgId, replyText);
+        }
+        break;
+      }
       case 'claim':
         host.cb.onClaimWishReward(roomIdx);
         break;

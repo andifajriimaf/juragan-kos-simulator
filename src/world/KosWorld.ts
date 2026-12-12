@@ -2659,8 +2659,19 @@ export class KosWorld {
               state.day >= (tenant.lastArcTriggerDay ?? 0) + 1
           );
           let badge: THREE.Sprite | null = null;
-          if (act === 'sleeping') {
+          const isSleepingInBed =
+            act === 'sleeping' &&
+            !rv.tenantRoam &&
+            Boolean(
+              rv.tenantRig &&
+                rv.tenantRig.group.position.z < -3.5 &&
+                Math.abs(rv.tenantRig.group.rotation.x) > 0.5
+            );
+          if (isSleepingInBed) {
             badge = makeBadgeSprite('Zzz', '#4f46e5');
+          } else if (act === 'sleeping') {
+            // Sedang jalan pulang ke kamar untuk tidur — jangan tampilkan badge Zzz di luar kamar!
+            badge = null;
           } else if (hasReadyArc) {
             badge = makeBadgeSprite('★!', '#eab308');
           } else if (tenant.rentStatus === 'late') {
@@ -4007,6 +4018,40 @@ export class KosWorld {
     for (const vis of this.warungCustomerVisuals.values()) pushActor(vis.rig?.group ?? vis.root);
     for (const dep of this.departingWarungCustomers) pushActor(dep.root);
     for (const dep of this.departingLaundryCustomers) pushActor(dep.root);
+    // Jaring pengaman otomatis: karakter NPC baru yang terdaftar di interactables juga selalu solid bagi pemain.
+    for (let i = 0; i < this.interactables.length; i++) {
+      const obj = this.interactables[i];
+      if (!obj.visible) continue;
+      const meta = obj.userData?.interactable as { kind?: string } | undefined;
+      const kind = meta?.kind;
+      if (
+        kind === 'tenant' ||
+        kind === 'prospective' ||
+        kind === 'street_npc' ||
+        kind === 'pak_rt' ||
+        kind === 'bu_dewi' ||
+        kind === 'ojol' ||
+        kind === 'staff' ||
+        kind === 'laundry_staff' ||
+        kind === 'rival' ||
+        kind === 'night_guest' ||
+        kind === 'laundry_customer' ||
+        kind === 'warung_customer' ||
+        kind === 'pet'
+      ) {
+        let already = false;
+        for (let k = 1; k < arr.length; k++) {
+          if (arr[k].obj === obj) {
+            already = true;
+            break;
+          }
+        }
+        if (!already) {
+          const p = obj.position;
+          arr.push({ obj, x: p.x, y: p.y, z: p.z });
+        }
+      }
+    }
   }
 
   private resolveNpcColliderPushout(pos: THREE.Vector3, state: GameState, skipBench = false) {
@@ -4034,6 +4079,7 @@ export class KosWorld {
       npcAvoidTurn: this.npcAvoidTurn,
       state,
       skipBench,
+      playerObj: this.playerRoot,
     });
   }
 
@@ -4169,11 +4215,8 @@ export class KosWorld {
   }
 
   private updateOutdoorSeparation(state: GameState) {
-    // Live outdoor anti-stacking separation pass so tenants, prospective tenant, Kang Ujang, & Juragan NEVER overlap!
+    // Live outdoor anti-stacking separation pass (khusus antar-NPC; pemain TIDAK boleh mendorong/menggeser NPC!)
     const outdoorRigs: { pos: THREE.Vector3; movable: boolean }[] = [];
-    if (this.playerRoot.position.y < 1.5 && this.playerRoot.position.z > -2.5) {
-      outdoorRigs.push({ pos: this.playerRoot.position, movable: false });
-    }
     this.rooms.forEach((rv, idx) => {
       const act = state.rooms[idx]?.tenant?.activity;
       if (
