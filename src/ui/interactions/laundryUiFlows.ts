@@ -83,9 +83,8 @@ export function handleLaundryCustomerInteraction(
     };
     cust.status = 'waiting_pickup';
     sfx.playClick();
-    host.focusLaundryCamera('free');
     host.toast(
-      `Menerima ${cust.clothesCount} pakaian kotor dari ${cust.name} — kamera bebas! Cek noda dulu di Papan Cek Noda.`
+      `Menerima ${cust.clothesCount} pakaian kotor dari ${cust.name}! Cek noda dulu di Papan Cek Noda.`
     );
     host.syncAndSave();
     if (fromModal) host.openLaundryPanelModal();

@@ -116,8 +116,7 @@ export function performLaundryIroningInteraction(host: BusinessInteractionHost):
   launchLaundryIronMinigame(host, held.customerName, (manual) => {
     held.ironed = true;
     if (manual) held.ironBonus = true;
-    host.setLaundryCamView('counter');
-    host.setFacingYaw(0);
+    host.setLaundryCamView('free');
     host.toast(
       manual
         ? `Kemeja ${held.customerName} licin & wangi (+Rp 2.000 tip)! Serahkan ke pelanggan di konter.`
@@ -137,7 +136,7 @@ export function performLaundryDoorInteraction(host: BusinessInteractionHost): vo
     if (!currentlyInside) {
       host.setLaundryDoorOpen(true);
       sfx.playDoor(true);
-      host.setLaundryCamView('counter');
+      host.setLaundryCamView('free');
       host.setPlayerPos(LAUNDRY_LOT.centerX + 0.15, 0, LAUNDRY_LOT.centerZ - 0.25);
       host.setFacingYaw(0);
       host.clearWalkTarget();
@@ -161,7 +160,7 @@ export function performLaundryDoorInteraction(host: BusinessInteractionHost): vo
   if (!currentlyInside) {
     host.setLaundryDoorOpen(true);
     sfx.playDoor(true);
-    host.setLaundryCamView('counter');
+    host.setLaundryCamView('free');
     host.setPlayerPos(LAUNDRY_BASIC_LOT.staffHomeX, 0, LAUNDRY_BASIC_LOT.staffHomeZ);
     host.setFacingYaw(-Math.PI / 2);
     host.clearWalkTarget();

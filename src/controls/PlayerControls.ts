@@ -518,22 +518,11 @@ export class PlayerControls {
     this.playerRoot.visible = true;
 
 
-    // Auto-orient camera behind Juragan facing customers upon entering Laundry, while keeping full 360° orbit & zoom!
     const nowInLaundry = this.isInsideLaundry(state);
-    if (nowInLaundry && !this.wasInsideLaundry) {
-      this.savedOutdoorYaw = this.isoYaw;
-      this.savedOutdoorPitch = this.isoPitch;
-      this.isoYaw = Math.PI / 2; // behind Juragan (+X) looking across counter (-X) at queuing customers!
-      this.isoPitch = 0.34;
-      this.yaw = Math.PI / 2;
-    } else if (!nowInLaundry && this.wasInsideLaundry) {
-      this.isoYaw = this.savedOutdoorYaw;
-      this.isoPitch = this.savedOutdoorPitch;
-    }
     this.wasInsideLaundry = nowInLaundry;
 
     const sprintFovBoost = !nowInLaundry && this.isSprinting ? 3.5 : 0;
-    const targetFov = (nowInLaundry ? 58 : this.cameraMode === 'isometric' ? 35 : 58) + sprintFovBoost;
+    const targetFov = (this.cameraMode === 'isometric' ? 35 : 58) + sprintFovBoost;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 8);
       this.camera.updateProjectionMatrix();
