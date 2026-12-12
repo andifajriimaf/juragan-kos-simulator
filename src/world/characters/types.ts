@@ -16,8 +16,6 @@ export interface AnimatedFbxCharacter {
   playGesture?: (gesture: CharacterGesture, duration?: number) => void;
   setLookTarget?: (worldPos: THREE.Vector3 | null) => void;
   update: (dt: number) => void;
-  /** Releases AnimationMixer bindings/actions when this rig is removed. GPU buffers are shared with cached GLB templates and stay alive. */
-  dispose?: () => void;
 }
 
 export interface QuaterniusCharOptions {

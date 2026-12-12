@@ -5,14 +5,6 @@ import type { TrafficVehicleEntity } from './streetTrafficSystem';
 
 export type OjolPhase = 'riding_in' | 'dismount_bag' | 'walk_gate' | 'walk_spot' | 'waiting';
 
-/**
- * Rider group Y while seated on the courier scooter. The courier scooter's seat top is
- * at y=0.79 (KosWorld.buildOjolScooter); the hip joint sits ~9 cm above the buttocks
- * surface and the sitting pose lowers the rig by 0.34, so group Y 0.33 puts the rider's
- * weight on the seat. Feet reach the footboard via the sitting thigh tilt in riggedNpc.
- */
-export const OJOL_RIDER_SEAT_Y = 0.33;
-
 export interface OjolScooterVisual {
   group: THREE.Group;
   wheels: THREE.Object3D[];
@@ -28,7 +20,6 @@ export interface DepartingOjolState {
 
 export interface OjolSystemHost {
   readonly scene: THREE.Scene;
-  readonly playerPos: THREE.Vector3;
   readonly trafficVehicles: readonly TrafficVehicleEntity[];
   readonly ojolRig: AnimatedFbxCharacter | null;
   readonly ojolScooter: OjolScooterVisual | null;
@@ -39,48 +30,26 @@ export interface OjolSystemHost {
   readonly onOjolParked: (() => void) | null;
 }
 
-/** Keep the walking courier from passing through the player: slide him around their radius. */
-function avoidPlayerPassThrough(host: OjolSystemHost, pos: THREE.Vector3): void {
-  const dx = pos.x - host.playerPos.x;
-  const dz = pos.z - host.playerPos.z;
-  const minD = 0.5;
-  const dSq = dx * dx + dz * dz;
-  if (dSq >= minD * minD || Math.abs(pos.y - host.playerPos.y) > 1.2) return;
-  const d = Math.sqrt(dSq);
-  if (d > 0.001) {
-    pos.x = host.playerPos.x + (dx / d) * minD;
-    pos.z = host.playerPos.z + (dz / d) * minD;
-  } else {
-    pos.x = host.playerPos.x + minD;
-  }
-}
-
 /** Memperbarui animasi kurir Ojol (datang, parkir, antar paket, & pulang). */
 export function updateOjolSystem(host: OjolSystemHost, dt: number): void {
   // Animate Ojol courier: ride scooter to front gate -> park & dismount -> open rear bag & take package -> walk inside gate -> wait!
   if (host.ojolRig) {
     const oj = host.ojolRig;
     const sc = host.ojolScooter;
-    const parkX = -1.35;
+    const parkX = -2.35;
     const parkZ = 7.98; // Asphalt roadside curb right outside sidewalk (z=7.72) — NEVER on the sidewalk!
     const laneZ = 8.45;
     if (host.ojolPhase === 'riding_in' && sc) {
       updateOjolRidingIn(host, oj, sc, parkX, parkZ, laneZ, dt);
-    } else if (host.ojolPhase === 'dismount_bag') {
       updateOjolDismountBag(host, oj, sc, dt);
     } else if (host.ojolPhase === 'walk_gate' || host.ojolPhase === 'walk_spot') {
       updateOjolWalkGate(host, oj, dt);
-    }
-    // The rig must update in EVERY phase: sitting blend, walk cycle and gestures freeze
-    // otherwise (standing "flying" on the bike while riding, frozen idle while waiting).
     oj.update(dt);
   }
 
   // Animate departing Ojol courier: walk back out gate -> return to parked scooter -> remount -> ride away!
-  // NOTE: intentionally outside the ojolRig block — after pickup ojolRig is null and the
-  // departing rig (same character) must keep updating on its own.
   if (host.departingOjol) {
-    updateDepartingOjol(host, dt);
+  updateDepartingOjol(host, dt);
   }
 }
 
@@ -106,17 +75,13 @@ function updateOjolRidingIn(host: OjolSystemHost, oj: NonNullable<OjolSystemHost
         for (const tv of host.trafficVehicles) {
           if (!tv.group.visible || tv.dir !== 1) continue;
           const gapAhead = (tv.group.position.x - sc.group.position.x) - (tv.halfLen + 1.15);
-          if (gapAhead > -0.6 && gapAhead < 3.0 && Math.abs(tv.laneZ - sc.group.position.z) < 1.6) {
+          if (gapAhead > -0.6 && gapAhead < 3.0 && Math.abs(tv.laneZ - sc.group.position.z) < 1.35) {
             ojolBlocked = true;
             break;
           }
         }
+        const speed = ojolBlocked ? 0 : Math.min(dist, dt * 6.8);
         const dir = dx >= 0 ? 1 : -1;
-        // Stop for the player standing in the scooter's path instead of riding through them.
-        const pp = host.playerPos;
-        const aheadX = (pp.x - sc.group.position.x) * dir;
-        const playerAhead = Math.abs(pp.z - sc.group.position.z) < 0.7 && aheadX > 0 && aheadX < 1.4 && Math.abs(pp.y - sc.group.position.y) < 1.2;
-        const speed = ojolBlocked || playerAhead ? 0 : Math.min(dist, dt * 6.8);
         const baseYaw = dir >= 0 ? Math.PI / 2 : -Math.PI / 2;
         if (speed > 0.001) {
           const prevZ = sc.group.position.z;
@@ -130,7 +95,7 @@ function updateOjolRidingIn(host: OjolSystemHost, oj: NonNullable<OjolSystemHost
         } else {
           sc.group.rotation.y += (baseYaw - sc.group.rotation.y) * Math.min(1, dt * 6);
         }
-        oj.group.position.set(sc.group.position.x - dir * 0.14, OJOL_RIDER_SEAT_Y, sc.group.position.z);
+        oj.group.position.set(sc.group.position.x - dir * 0.14, 0.34, sc.group.position.z);
         oj.group.rotation.y = sc.group.rotation.y;
         oj.setSitting(true);
         oj.setWalking(false);
@@ -161,7 +126,6 @@ function updateOjolWalkGate(host: OjolSystemHost, oj: NonNullable<OjolSystemHost
       const dx = tx - pos.x;
       const dz = tz - pos.z;
       const dist = Math.hypot(dx, dz);
-      avoidPlayerPassThrough(host, pos);
       if (dist < 0.26) {
         if (host.ojolPhase === 'walk_gate') {
           host.ojolPhase = 'walk_spot';
@@ -176,7 +140,6 @@ function updateOjolWalkGate(host: OjolSystemHost, oj: NonNullable<OjolSystemHost
         const step = Math.min(dist, dt * 2.35);
         pos.x += (dx / dist) * step;
         pos.z += (dz / dist) * step;
-        avoidPlayerPassThrough(host, pos);
         pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
         oj.group.rotation.y = Math.atan2(dx, dz);
         oj.setWalking(true);
@@ -189,7 +152,7 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
     const pos = doj.rig.group.position;
     const sc = doj.scooter;
     if (doj.stage === 0 || doj.stage === 1) {
-      const tx = doj.stage === 0 ? -0.35 : -1.9;
+      const tx = doj.stage === 0 ? -0.35 : -2.35;
       const tz = doj.stage === 0 ? 6.85 : 7.12;
       const dx = tx - pos.x;
       const dz = tz - pos.z;
@@ -205,10 +168,9 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
           sc.group.rotation.y = faceYaw;
           doj.rig.setWalking(false);
           doj.rig.setSitting(true);
-          doj.rig.group.position.set(sc.group.position.x - dir * 0.14, OJOL_RIDER_SEAT_Y, sc.group.position.z);
+          doj.rig.group.position.set(sc.group.position.x - dir * 0.14, 0.34, sc.group.position.z);
           doj.rig.group.rotation.y = faceYaw;
         } else {
-          doj.rig.dispose?.();
           removeAndDispose(host.scene, doj.rig.group);
           host.departingOjol = null;
         }
@@ -216,7 +178,6 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
         const step = Math.min(dist, dt * 2.3);
         pos.x += (dx / dist) * step;
         pos.z += (dz / dist) * step;
-        avoidPlayerPassThrough(host, pos);
         pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
         doj.rig.group.rotation.y = Math.atan2(dx, dz);
         doj.rig.setWalking(true);
@@ -226,8 +187,7 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
       const dx = doj.exitX - sc.group.position.x;
       const dist = Math.abs(dx);
       if (dist < 0.5) {
-        doj.rig.dispose?.();
-          removeAndDispose(host.scene, doj.rig.group);
+        removeAndDispose(host.scene, doj.rig.group);
         removeAndDispose(host.scene, sc.group);
         host.departingOjol = null;
       } else {
@@ -238,15 +198,12 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
           if (!tv.group.visible || tv.dir !== dir) continue;
           const ahead = dir === 1 ? tv.group.position.x - sc.group.position.x : sc.group.position.x - tv.group.position.x;
           const gapAhead = ahead - (tv.halfLen + 1.15);
-          if (gapAhead > -0.6 && gapAhead < 3.0 && Math.abs(tv.laneZ - sc.group.position.z) < 1.6) {
+          if (gapAhead > -0.6 && gapAhead < 3.0 && Math.abs(tv.laneZ - sc.group.position.z) < 1.35) {
             ojolBlocked = true;
             break;
           }
         }
-        const pp2 = host.playerPos;
-        const aheadX2 = (pp2.x - sc.group.position.x) * dir;
-        const playerAhead2 = Math.abs(pp2.z - sc.group.position.z) < 0.7 && aheadX2 > 0 && aheadX2 < 1.4 && Math.abs(pp2.y - sc.group.position.y) < 1.2;
-        const speed = ojolBlocked || playerAhead2 ? 0 : Math.min(dist, dt * 7.2);
+        const speed = ojolBlocked ? 0 : Math.min(dist, dt * 7.2);
         if (speed > 0.001) {
           const prevZ = sc.group.position.z;
           sc.group.position.x += dir * speed;
@@ -259,7 +216,7 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
         } else {
           sc.group.rotation.y += (baseYaw - sc.group.rotation.y) * Math.min(1, dt * 6);
         }
-        doj.rig.group.position.set(sc.group.position.x - dir * 0.14, OJOL_RIDER_SEAT_Y, sc.group.position.z);
+        doj.rig.group.position.set(sc.group.position.x - dir * 0.14, 0.34, sc.group.position.z);
         doj.rig.group.rotation.y = sc.group.rotation.y;
         doj.rig.setSitting(true);
         doj.rig.update(dt);
@@ -267,4 +224,5 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
     }
   }
 
+}
 

@@ -36,7 +36,7 @@ export class InteractionRing {
       floorY = 0.24;
     } else if (worldPos.z < -1.0 && worldPos.x >= -6.7 && worldPos.x <= 6.7) {
       floorY = worldPos.z < -3.5 ? 0.185 : 0.165;
-    } else if ((worldPos.z >= 4.6 && worldPos.z <= 8.3) || (worldPos.z >= 15.1 && worldPos.z <= 17.9)) {
+    } else if ((worldPos.z >= 6.0 && worldPos.z <= 8.3) || (worldPos.z >= 15.1 && worldPos.z <= 17.9)) {
       floorY = 0.145;
     }
     this.mesh.position.set(worldPos.x, floorY, worldPos.z);

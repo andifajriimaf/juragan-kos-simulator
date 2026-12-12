@@ -148,8 +148,7 @@ function syncProspectiveVisual(host: VisitorsAndTrashSyncHost, state: GameState)
       if (host.prospectiveBadge) host.prospectiveBadge.visible = false;
       host.prospectiveRig.playGesture?.('shake', 0.85);
       if (host.departingProspective) {
-        host.departingProspective.rig.dispose?.();
-      removeAndDispose(host.scene, host.departingProspective.rig.group);
+        removeAndDispose(host.scene, host.departingProspective.rig.group);
       }
       host.departingProspective = {
         rig: host.prospectiveRig,

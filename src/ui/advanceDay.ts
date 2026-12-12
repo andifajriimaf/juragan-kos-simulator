@@ -26,7 +26,6 @@ import {
   staffProductivityRatingBonus,
   staffStrikeChance,
 } from '../game/economy/staffSalary.ts';
-import { appendNeighborReactionWa } from '../game/neighborWa.ts';
 import { getFrontOfRoomTrashCoords } from '../game/save/saveState.ts';
 import { createRandomComplaintForRoom } from '../game/tenant/complaints.ts';
 import { shouldWarnMoveOut } from '../game/tenant/tenantRules.ts';
@@ -760,12 +759,7 @@ function settleMorningSurprises(ctx: AdvanceDayCtx): void {
       st.prospectiveArrivedHour = st.timeOfDay;
       events.push(`⭐ Calon anak kos spesial (${st.prospectiveTenant.name} — ${CHARACTER_ARCS[nextNamed].roleLabel}) menunggu di gerbang!`);
     } else {
-      st.prospectiveTenant = generateProspectiveTenant(
-        hasACRoom,
-        host.getAvailableRoomRents(),
-        host.getExistingTenantNames(),
-        rooms.filter((r) => r.tenant).length < 3
-      );
+      st.prospectiveTenant = generateProspectiveTenant(hasACRoom, host.getAvailableRoomRents(), host.getExistingTenantNames());
       st.prospectiveArrivedDay = st.day;
       st.prospectiveArrivedHour = st.timeOfDay;
       events.push(`Calon anak kos baru (${st.prospectiveTenant.name}) menunggu di gerbang!`);
@@ -776,15 +770,6 @@ function settleMorningSurprises(ctx: AdvanceDayCtx): void {
   } else {
     st.prospectiveTenant = null;
     events.push('Hari ini belum ada calon penghuni datang (cek Rating / aktifkan Promo di HP → Bank).');
-  }
-
-  // Neighborhood life: neighbors/RT only WA when something actually happened at the kos
-  // (here: a tenant left/threatened to leave today). Move-ins are hooked at placement time.
-  if (events.some((e) => /pindah|keluar|mengancam/i.test(e))) {
-    const neighborSender = appendNeighborReactionWa(st, 'moved_out');
-    if (neighborSender) {
-      events.push(`📱 ${neighborSender} mengirim pesan WA ke Juragan soal penghuni yang pergi (cek WhatsApp).`);
-    }
   }
 }
 

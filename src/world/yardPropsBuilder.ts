@@ -60,48 +60,19 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   host.addBox(0.48, 2.35, 0.48, -1.65, 1.18, 5.9, brickMat);
   host.addBox(0.48, 2.35, 0.48, 1.65, 1.18, 5.9, brickMat);
 
-  // Wrought-iron gate frame: top bar between the brick pillars, scroll curls at the
-  // ends, finial balls, and a wooden plank sign hanging from two short rods.
-  const ironMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.45, metalness: 0.75 });
-  const goldMat = host.mat(0xf59e0b, 0.35);
-  host.addBox(3.94, 0.09, 0.09, 0, 3.32, 5.9, ironMat, host.scene);
-  for (const side of [-1, 1]) {
-    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), goldMat);
-    finial.position.set(side * 1.97, 3.32, 5.9);
-    finial.castShadow = true;
-    host.scene.add(finial);
-    const capBall = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), ironMat);
-    capBall.position.set(side * 1.65, 2.48, 5.9);
-    capBall.castShadow = true;
-    host.scene.add(capBall);
-    const scroll = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.03, 8, 18, Math.PI), ironMat);
-    scroll.position.set(side * 1.58, 3.3, 5.9);
-    scroll.rotation.z = side > 0 ? Math.PI : 0;
-    scroll.castShadow = true;
-    host.scene.add(scroll);
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.42, 8), ironMat);
-    rod.position.set(side * 1.25, 3.12, 5.9);
-    host.scene.add(rod);
-  }
-  const crownJewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), goldMat);
-  crownJewel.position.set(0, 3.48, 5.9);
-  crownJewel.castShadow = true;
-  host.scene.add(crownJewel);
-
   const signTex = host.makeGateSignTexture(host.currentKosName);
-  const plankWoodMat = host.mat(0xffffff, 0.72, makeWoodTexture('#8a5a33', '#6e4525'));
   const signBoard = new THREE.Mesh(
-    new THREE.BoxGeometry(3.2, 0.85, 0.07),
+    new THREE.BoxGeometry(3.6, 0.92, 0.14),
     [
-      plankWoodMat,
-      plankWoodMat,
-      plankWoodMat,
-      plankWoodMat,
+      host.mat(0x991b1b),
+      host.mat(0x991b1b),
+      host.mat(0x991b1b),
+      host.mat(0x991b1b),
       new THREE.MeshBasicMaterial({ map: signTex }),
       new THREE.MeshBasicMaterial({ map: signTex }),
     ]
   );
-  signBoard.position.set(0, 2.52, 5.9);
+  signBoard.position.set(0, 2.68, 5.9);
   signBoard.castShadow = true;
   host.gateSignMesh = signBoard;
   host.scene.add(signBoard);

@@ -53,7 +53,7 @@ export interface SettingsModalHost {
   editPlayerCharacter(): void;
   enterPhotoMode(): void;
   startHudOnboardingTour(force?: boolean): void;
-  unlockAllForTesting(variant?: 'money-only' | 'unlock-all'): void;
+  unlockAllForTesting(): void;
   openHelpModal(): void;
   openExportSaveModal(): void;
   openImportSaveModal(): void;
@@ -400,12 +400,7 @@ function bindSettingsMiscActions(host: SettingsModalHost): void {
   });
   document.getElementById('btn-unlock-all')?.addEventListener('click', () => {
     sfx.playCash();
-    host.unlockAllForTesting('unlock-all');
-    host.closeModal();
-  });
-  document.getElementById('btn-test-money')?.addEventListener('click', () => {
-    sfx.playCash();
-    host.unlockAllForTesting('money-only');
+    host.unlockAllForTesting();
     host.closeModal();
   });
   document.getElementById('btn-open-help')?.addEventListener('click', () => {

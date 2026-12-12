@@ -87,12 +87,9 @@ export function syncStaffActorsVisual(host: StaffActorSyncHost, state: GameState
       })
       .then((rig) => {
         host.rivalSomadSpawning = false;
-        // Somad walks in from the street like the ojol courier instead of appearing at the gate.
-        rig.group.position.set(-1.15, 0.02, 8.5);
+        rig.group.position.set(-1.15, 0.02, 6.45);
         rig.group.rotation.y = Math.PI;
-        rig.setWalking(true);
-        rig.group.userData.rivalArriving = true;
-        rig.group.userData.rivalStage = somadStage;
+        rig.setWalking(false);
         const badge = makeBadgeSprite('RIVAL!', '#dc2626');
         badge.position.set(0, 2.38, 0);
         rig.group.add(badge);
@@ -104,7 +101,7 @@ export function syncStaffActorsVisual(host: StaffActorSyncHost, state: GameState
         host.interactables.push(rig.group);
         host.scene.add(rig.group);
         host.rivalSomadRig = rig;
-        // onRivalArrived fires in staffSystem when he actually reaches the gate.
+        host.onRivalArrived?.(somadStage);
       })
       .catch(() => {
         host.rivalSomadSpawning = false;

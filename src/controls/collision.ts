@@ -1,10 +1,6 @@
 import type { AABB } from '../world/KosWorld';
 import type { GameState } from '../types';
 
-/** PLN concrete utility pole positions along the street (KosWorld buildStreetLifeWorld). */
-const PLN_POLE_XS = [-24, -8.5, 9.2, 26];
-const PLN_POLE_Z = 7.55;
-
 export interface MutablePoint {
   x: number;
   y: number;
@@ -70,23 +66,6 @@ export function resolvePlayerCollisions(
           else if (minPen === toRight) pos.x = c.maxX + r;
           else if (minPen === toTop) pos.z = c.minZ - r;
           else pos.z = c.maxZ + r;
-        }
-      }
-    }
-    // Hard circular push-out for the PLN utility poles along the street (mirrors
-    // KosWorld poleXs/poleZ; pole radius up to 0.16) so the player walks around them.
-    if (playerFloor === 1) {
-      for (let pi = 0; pi < PLN_POLE_XS.length; pi++) {
-        const dxP = pos.x - PLN_POLE_XS[pi];
-        const dzP = pos.z - PLN_POLE_Z;
-        const distP = Math.hypot(dxP, dzP);
-        const minDistP = 0.17 + r;
-        if (distP < minDistP) {
-          const nxP = distP > 0.001 ? dxP / distP : 0;
-          const nzP = distP > 0.001 ? dzP / distP : 1;
-          pos.x = PLN_POLE_XS[pi] + nxP * minDistP;
-          pos.z = PLN_POLE_Z + nzP * minDistP;
-          hadCollision = true;
         }
       }
     }

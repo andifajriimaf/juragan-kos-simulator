@@ -70,7 +70,6 @@ import { getNightCliffhanger, getTomorrowTargets } from './story/hints';
 import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
 import { decideRentDay } from './game/economy/rentDay';
 import { sfx } from './audio';
-import { FrameTimer } from './frameTimer';
 import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
 import { pickAvailableSideSeat } from './world/tenantRoam';
 import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, resolveStreetNpcPortraitProfile } from './world/streetWalkers';
@@ -261,7 +260,7 @@ class JuraganKosGame {
   private world!: KosWorld;
   private controls!: PlayerControls;
   private raycaster = new THREE.Raycaster();
-  private clock = new FrameTimer();
+  private clock = new THREE.Clock();
 
   private currentTarget: InteractableInfo | null = null;
   private modalOpen = false;
@@ -741,7 +740,7 @@ class JuraganKosGame {
     };
   }
 
-  private phoneShopCallbacks(): Pick<PhoneCallbacks, 'onBuyPaint' | 'onInstallStock' | 'onBuyFurniture' | 'onBuyFurnitureAll' | 'onBuyExteriorPaint' | 'onTogglePromo' | 'onBuyUpgrade' | 'onOpenSideBusiness'> {
+  private phoneShopCallbacks(): Pick<PhoneCallbacks, 'onBuyPaint' | 'onInstallStock' | 'onBuyFurniture' | 'onBuyExteriorPaint' | 'onTogglePromo' | 'onBuyUpgrade' | 'onOpenSideBusiness'> {
     return {
       onBuyPaint: (roomIdx, pid) => {
         const paint = getWallPaint(pid);
@@ -785,31 +784,6 @@ class JuraganKosGame {
           this.syncAndSave();
           this.phone.refresh(this.state);
         }
-      },
-      onBuyFurnitureAll: (id) => {
-        const item = FURNITURE_CATALOG.find((c) => c.id === id);
-        if (!item) return;
-        const missing = this.state.rooms.filter((r) => !r.furniture[id]);
-        if (missing.length === 0) return;
-        const fromStock = Math.min(this.state.inventory[id] ?? 0, missing.length);
-        const toBuy = missing.length - fromStock;
-        const cost = toBuy * item.price;
-        if (this.state.money < cost) {
-          sfx.playAlert();
-          this.toast(`Saldo belum cukup untuk ${item.name} di ${missing.length} kamar (butuh ${formatRupiah(cost)}).`, 'warn');
-          return;
-        }
-        this.state.money -= cost;
-        if (fromStock > 0) this.state.inventory[id] -= fromStock;
-        for (const room of missing) room.furniture[id] = true;
-        this.clampRating(item.ratingBonus);
-        if (cost > 0) this.logBankTx(`Beli ${item.name} massal ×${toBuy} (${missing.length} kamar)`, -cost, 'belanja');
-        sfx.playPlace();
-        this.toast(
-          `${item.name} terpasang di ${missing.length} kamar (${missing.map((r) => r.id).join(', ')})!${cost > 0 ? ` Total ${formatRupiah(cost)}.` : ''}`
-        );
-        this.syncAndSave();
-        this.phone.refresh(this.state);
       },
       onBuyExteriorPaint: (paintId) => {
         const paint = EXTERIOR_PAINT_CATALOG.find((p) => p.id === paintId);
@@ -857,26 +831,6 @@ class JuraganKosGame {
         if (id === 'laundry_mewah' && this.state.sideBusiness !== 'laundry') {
           sfx.playAlert();
           this.toast('Buka usaha Laundry Kiloan dulu di lahan sebelah sebelum upgrade Laundry Mewah!', 'warn');
-          return;
-        }
-        if (id === 'rumah_juragan_dasar' && ((this.state.tenantsServed ?? 0) < 2 || this.state.money < 3_000_000)) {
-          sfx.playAlert();
-          this.toast(
-            (this.state.tenantsServed ?? 0) < 2
-              ? 'Tanah seberang jalan bisa dibeli setelah minimal 2 penghuni terlayani — buktikan dulu kosnya jalan!'
-              : 'Tanah seberang jalan khusus juragan yang sudah mapan: kumpulkan saldo minimal Rp3.000.000 dulu.',
-            'warn'
-          );
-          return;
-        }
-        if (id === 'rumah_juragan_rapi' && !this.state.upgrades.rumah_juragan_dasar) {
-          sfx.playAlert();
-          this.toast('Beli tanahnya dulu (Rumah Sederhana) sebelum direnovasi rapi.', 'warn');
-          return;
-        }
-        if (id === 'rumah_juragan_mewah' && (!this.state.upgrades.rumah_juragan_rapi || (this.state.tenantsServed ?? 0) < 8)) {
-          sfx.playAlert();
-          this.toast('Renovasi premium butuh Renovasi Rapi dulu dan minimal 8 penghuni terlayani.', 'warn');
           return;
         }
         if (upg && !this.state.upgrades[id] && this.state.money >= upg.price) {
@@ -959,11 +913,11 @@ class JuraganKosGame {
         this.openAdoptPetModal('dog', 150_000);
       },
       onHireStaff: () => {
-        if (this.state.staffHired || this.state.money < 1_000_000) return;
-        this.state.money -= 1_000_000;
+        if (this.state.staffHired || this.state.money < 2_500_000) return;
+        this.state.money -= 2_500_000;
         this.state.staffHired = true;
         this.clampRating(0.2);
-        this.logBankTx('Rekrut Kang Ujang (Staf Penjaga Kos)', -1_000_000, 'belanja');
+        this.logBankTx('Rekrut Kang Ujang (Staf Penjaga Kos)', -2_500_000, 'belanja');
         sfx.playCash();
         this.world.playPlayerGesture('celebrate', 1.1);
         this.toast('Kang Ujang resmi bergabung menjaga & membersihkan halaman kos setiap hari!');
@@ -985,7 +939,7 @@ class JuraganKosGame {
   private phonePlantCallbacks(): Pick<PhoneCallbacks, 'onBuyPlant' | 'onPlacePlant' | 'onRemoveNearestPlant'> {
     return {
       onBuyPlant: (kind) => {
-        const price = kind === 'maple' ? 375_000 : 250_000;
+        const price = kind === 'maple' ? 180_000 : 75_000;
         if (this.state.money < price) {
           sfx.playAlert();
           this.toast('Uang kurang untuk beli tanaman hias!', 'danger');
@@ -2026,8 +1980,11 @@ class JuraganKosGame {
       });
     }
 
-    // #btn-sleep is now a passive reminder chip (not clickable): sleeping happens by
-    // walking into the Juragan's home across the street (porch trigger in animate()).
+    document.getElementById('btn-sleep')!.addEventListener('click', () => {
+      if (this.pakRtIntroLocked) return;
+      sfx.playClick();
+      this.startSleepSequence();
+    });
 
     document.getElementById('btn-settings')!.addEventListener('click', () => {
       if (this.pakRtIntroLocked) return;
@@ -2885,10 +2842,6 @@ class JuraganKosGame {
         performFutureLotInteraction(this.lotAndBannerHost());
         break;
       }
-      case 'juragan_land_sale': {
-        this.buyJuraganLandOnSite();
-        break;
-      }
       case 'adjacent_lot_sale': {
         performAdjacentLotInteraction(this.lotAndBannerHost());
         break;
@@ -3199,7 +3152,7 @@ class JuraganKosGame {
       },
       enterPhotoMode: () => this.enterPhotoMode(),
       startHudOnboardingTour: (force) => this.startHudOnboardingTour(force),
-      unlockAllForTesting: (variant) => this.unlockAllForTesting(variant),
+      unlockAllForTesting: () => this.unlockAllForTesting(),
       openHelpModal: () => this.openHelpModal(),
       openExportSaveModal: () => this.openExportSaveModal(),
       openImportSaveModal: () => this.openImportSaveModal(),
@@ -3207,7 +3160,7 @@ class JuraganKosGame {
     };
   }
 
-  private unlockAllForTesting(variant: 'money-only' | 'unlock-all' = 'unlock-all') {
+  private unlockAllForTesting() {
     runUnlockAllForTesting({
       state: this.state,
       ensureRisk: () => this.ensureRisk(),
@@ -3218,7 +3171,7 @@ class JuraganKosGame {
       spawnLaundryCustomer: (silent) => this.spawnLaundryCustomer(silent),
       syncAndSave: () => this.syncAndSave(),
       toast: (msg, tone) => this.toast(msg, tone),
-    }, variant);
+    });
   }
 
   private getAvailableRoomRents(): number[] {
@@ -3718,61 +3671,7 @@ class JuraganKosGame {
     openSideBusinessModal(this.sideBusinessHost());
   }
 
-  /** Buy the Juragan's land directly at its TANAH DIJUAL sign across the street.
-   *  Later renovation stages stay in the phone shop (Toko → Renovasi), Harvest-Moon style. */
-  private buyJuraganLandOnSite() {
-    if (this.state.upgrades.rumah_juragan_dasar) {
-      this.toast('Ini tanah & rumahmu sendiri, Juragan. Renovasi lanjutan ada di Toko → Renovasi.');
-      return;
-    }
-    const def = GLOBAL_UPGRADES.find((u) => u.id === 'rumah_juragan_dasar');
-    if (!def) return;
-    if ((this.state.tenantsServed ?? 0) < 2) {
-      sfx.playAlert();
-      this.toast('Belum bisa dibeli: layani minimal 2 penghuni dulu, buktikan kosnya jalan!', 'warn');
-      return;
-    }
-    if (this.state.money < 3_000_000) {
-      sfx.playAlert();
-      this.toast(`Belum bisa dibeli: tanah ini khusus juragan yang sudah mapan (saldo minimal Rp3.000.000, sekarang ${formatRupiah(this.state.money)}).`, 'warn');
-      return;
-    }
-    this.state.money -= def.price;
-    this.state.upgrades.rumah_juragan_dasar = true;
-    this.clampRating(def.ratingBonus);
-    this.logBankTx(`Beli Tanah Seberang & Bangun Rumah Sederhana`, -def.price, 'belanja');
-    sfx.playBell();
-    sfx.playPlace();
-    this.world.spawnPlayerFeedback('sparkle');
-    this.toast(`🏠 Tanah seberang resmi jadi milikmu! Rumah sederhana dibangun — sekarang tidur bisa di rumah sendiri. Renovasi berikutnya lewat Toko → Renovasi.`);
-    this.syncAndSave();
-  }
-
-  private beginSleepFade() {
-    const fadeEl = this.elSleepFade;
-    const labelEl = this.elSleepFadeLabel;
-    const finishWake = () => {
-      this.isSleepingWalk = false;
-      this.controls.resetToYard();
-      this.advanceToNextDay();
-      if (labelEl) labelEl.textContent = `☀️ Selamat Pagi · Hari ${this.state.day}`;
-      sfx.playBell();
-      if (fadeEl) {
-        window.setTimeout(() => {
-          fadeEl.classList.remove('visible');
-        }, 420);
-      }
-    };
-    if (fadeEl) {
-      if (labelEl) labelEl.textContent = '🌙 Masuk rumah & beristirahat...';
-      fadeEl.classList.add('visible');
-      window.setTimeout(finishWake, 340);
-    } else {
-      finishWake();
-    }
-  }
-
-  private startSleepSequence(force = false, alreadyHome = false) {
+  private startSleepSequence(force = false) {
     if (this.modalOpen || this.isSleepingWalk || this.pakRtIntroLocked) return;
     const canSleepNow =
       force ||
@@ -3785,20 +3684,30 @@ class JuraganKosGame {
       return;
     }
     this.isSleepingWalk = true;
-    if (alreadyHome) {
-      this.toast(`${this.state.player.name} sudah di rumah — beristirahat...`);
-      this.beginSleepFade();
-      return;
-    }
-    this.toast(
-      this.state.upgrades.rumah_juragan_dasar
-        ? `${this.state.player.name} berjalan pulang ke rumah seberang untuk beristirahat...`
-        : `${this.state.player.name} berjalan ke trotoar seberang kos untuk beristirahat...`
-    );
-    this.controls.startDepartureWalk(
-      () => this.beginSleepFade(),
-      Boolean(this.state.upgrades.rumah_juragan_dasar)
-    );
+    this.toast(`${this.state.player.name} berjalan pulang beristirahat...`);
+    this.controls.startDepartureWalk(() => {
+      const fadeEl = this.elSleepFade;
+      const labelEl = this.elSleepFadeLabel;
+      const finishWake = () => {
+        this.isSleepingWalk = false;
+        this.controls.resetToYard();
+        this.advanceToNextDay();
+        if (labelEl) labelEl.textContent = `☀️ Selamat Pagi · Hari ${this.state.day}`;
+        sfx.playBell();
+        if (fadeEl) {
+          window.setTimeout(() => {
+            fadeEl.classList.remove('visible');
+          }, 420);
+        }
+      };
+      if (fadeEl) {
+        if (labelEl) labelEl.textContent = '🌙 Beristirahat...';
+        fadeEl.classList.add('visible');
+        window.setTimeout(finishWake, 340);
+      } else {
+        finishWake();
+      }
+    });
   }
 
   private refreshTenantActivities() {
@@ -4537,8 +4446,7 @@ class JuraganKosGame {
       this.state.prospectiveTenant = generateProspectiveTenant(
         hasACRoom,
         this.getAvailableRoomRents(),
-        this.getExistingTenantNames(),
-        this.state.rooms.filter((r) => r.tenant).length < 3
+        this.getExistingTenantNames()
       );
       this.state.prospectiveArrivedDay = this.state.day;
       this.state.prospectiveArrivedHour = this.state.timeOfDay;
@@ -4562,7 +4470,7 @@ class JuraganKosGame {
     window.setTimeout(() => {
       if (this.state.prospectiveTenant) return;
       const hasACRoom = this.state.rooms.some((r) => !r.tenant && Boolean(r.furniture.ac));
-      this.state.prospectiveTenant = generateProspectiveTenant(hasACRoom, this.getAvailableRoomRents(), [], true);
+      this.state.prospectiveTenant = generateProspectiveTenant(hasACRoom, this.getAvailableRoomRents());
       this.state.prospectiveArrivedDay = this.state.day;
       this.state.prospectiveArrivedHour = this.state.timeOfDay;
       sfx.playBell();
@@ -5163,10 +5071,10 @@ class JuraganKosGame {
         this.refreshTenantActivities();
         if (curHour === 21) {
           sfx.playBell();
-          this.toast('Sudah jam 21.00 malam! Pulang ke Rumah Juragan di seberang jalan untuk istirahat & pulihkan Energi 100%.', 'warn');
+          this.toast('Sudah jam 21.00 malam! Ketuk tombol Tidur di kanan bawah untuk istirahat & pulihkan Energi 100%.', 'warn');
         } else if (curHour === 23) {
           sfx.playAlert();
-          this.toast('Sudah larut malam (23.00) & Juragan mulai mengantuk! Yuk pulang ke Rumah Juragan di seberang jalan.', 'danger');
+          this.toast('Sudah larut malam (23.00) & Juragan mulai mengantuk! Yuk ketuk tombol Tidur sekarang.', 'danger');
         }
         // Frekuensi Ojol alami: kadang 1×/hari (~40%), kadang 2×/hari (~20%), kadang jeda kosong hingga maks 3 hari (~40%)
         if ((curHour === 9 || curHour === 12 || curHour === 16) && !this.state.ojolOrder.active) {
@@ -5239,14 +5147,6 @@ class JuraganKosGame {
         this.world.setPlayerWalking(true);
       } else {
         this.world.setPlayerWalking(false);
-      }
-    }
-    // Sleeping happens by entering the Juragan's own home across the street: stepping
-    // through its gate onto the porch at night starts the sleep sequence in place.
-    if (this.started && !this.modalOpen && !this.isSleepingWalk && !this.pakRtIntroLocked && this.state.upgrades.rumah_juragan_dasar) {
-      const pp = this.controls.playerPos;
-      if (pp.x > -2.7 && pp.x < -0.3 && pp.z > 18.2 && pp.z < 20.4 && pp.y < 1.8) {
-        this.startSleepSequence(false, true);
       }
     }
     const moveStep = Math.hypot(this.controls.playerPos.x - prevPx, this.controls.playerPos.z - prevPz);

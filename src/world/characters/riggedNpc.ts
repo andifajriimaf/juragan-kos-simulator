@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { AnimatedFbxCharacter, CharacterGesture, QuaterniusCharOptions, RiggedGlbBundle } from './types';
-import { computeSkinnedBox3, normalizeCharacterPaletteMaterials } from './modelUtils';
+import type { AnimatedFbxCharacter, CharacterGesture, RiggedGlbBundle } from './types';
+import { computeSkinnedBox3 } from './modelUtils';
 
 // Invisible low-poly click/aim hitbox shared by every rigged NPC
 let sharedNpcHitboxGeo: THREE.CylinderGeometry | null = null;
@@ -30,7 +30,6 @@ function prepareRiggedClone(bundle: RiggedGlbBundle, targetHeight: number) {
   const isMobileDevice =
     (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) ||
     (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
-  normalizeCharacterPaletteMaterials(cloned);
   cloned.traverse((obj) => {
     const m = obj as THREE.Mesh;
     if (m.isMesh) {
@@ -58,22 +57,6 @@ function prepareRiggedClone(bundle: RiggedGlbBundle, targetHeight: number) {
   let baseClonedY = -box.min.y * sc;
   cloned.scale.setScalar(sc);
   cloned.position.set(-center.x * sc, baseClonedY, -center.z * sc);
-  // Hemmed outfits (Ibu Kos' daster, Pak Budi's sarong) hang BELOW the feet, so mesh-box
-  // grounding leaves the soles floating in the air. When the foot bones clearly sit above
-  // the box floor, drop the rig until the soles (ankle bone minus ~9cm) rest at y=0.
-  // Pants/shorts models have feet at the box floor, so their grounding is untouched.
-  const footBones = findRigBones(cloned);
-  const soleProbe = new THREE.Vector3();
-  let soleY = Infinity;
-  for (const fb of [footBones.footLBone, footBones.footRBone]) {
-    if (!fb) continue;
-    fb.getWorldPosition(soleProbe);
-    soleY = Math.min(soleY, soleProbe.y - 0.09 * sc);
-  }
-  if (Number.isFinite(soleY) && soleY > 0.015) {
-    cloned.position.y -= soleY;
-    baseClonedY = cloned.position.y;
-  }
   root.add(cloned);
   return { root, cloned, baseClonedY, sc };
 }
@@ -185,31 +168,6 @@ function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones:
     actSpecial.clampWhenFinished = true;
   }
 
-  // Measure this clip's authored ground speed (foot excursion / duration, in world units
-  // after the clone's scale) so every character's walk cycle is timeScaled to the SAME
-  // real-world speed. Different GLBs author their strides very differently; a fixed
-  // divisor makes some skate and others strut. Falls back to 1.48 m/s when unmeasurable.
-  let walkAuthoredSpeed = 1.48;
-  const measureFoot = footLBone ?? footRBone;
-  if (actWalk && clipWalk && measureFoot && clipWalk.duration > 0.05) {
-    const dur = clipWalk.duration;
-    const probe = new THREE.Vector3();
-    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-    actWalk.play();
-    for (let i = 0; i < 16; i++) {
-      mixer.setTime((i / 16) * dur);
-      measureFoot.getWorldPosition(probe);
-      if (probe.x < minX) minX = probe.x;
-      if (probe.x > maxX) maxX = probe.x;
-      if (probe.z < minZ) minZ = probe.z;
-      if (probe.z > maxZ) maxZ = probe.z;
-    }
-    actWalk.stop();
-    mixer.setTime(0);
-    const range = Math.max(maxX - minX, maxZ - minZ);
-    if (range > 0.05) walkAuthoredSpeed = range / dur;
-  }
-
   const animState: { current: THREE.AnimationAction | null } = { current: null };
   const switchAction = (next: THREE.AnimationAction | null, fade = 0.22) => {
     if (next === animState.current) {
@@ -272,20 +230,18 @@ function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones:
   const restArmRX = bArmR?.rotation.x ?? 0;
   const restForeLX = bForeL?.rotation.x ?? 0;
   const restForeRX = bForeR?.rotation.x ?? 0;
-  return { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, walkAuthoredSpeed, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX };
+  return { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX };
 }
 
 export function createRiggedGlbNpc(
   bundle: RiggedGlbBundle,
-  targetHeight = 1.7,
-  opts?: QuaterniusCharOptions
+  targetHeight = 1.7
 ): AnimatedFbxCharacter {
-  const dynamicGrounding = Boolean(opts?.dynamicGrounding);
   const { root, cloned, baseClonedY, sc } = prepareRiggedClone(bundle, targetHeight);
   const bones = findRigBones(cloned);
   const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bHead, footLBone, footRBone, isMixamoRig } = bones;
   const { aimBoneToward, _vA } = createAimBoneToward(root);
-  const { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, walkAuthoredSpeed, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, baseClonedY);
+  const { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, baseClonedY);
   let walking = false;
   let sitting = false;
   let carrying = false;
@@ -304,7 +260,6 @@ export function createRiggedGlbNpc(
   let lastPosZ = root.position.z;
   let hasLastPos = false;
   let walkTimeScale = 1;
-  let groundAdjY = 0;
   let umbrellaGroup: THREE.Group | null = null;
   let umbrellaCanopyMat: THREE.MeshStandardMaterial | null = null;
   if (actIdle && explicitIdle && explicitIdle.duration > 0.1) {
@@ -427,7 +382,7 @@ export function createRiggedGlbNpc(
           const moved = Math.hypot(root.position.x - lastPosX, root.position.z - lastPosZ);
           const speed = moved / safeDt;
           if (speed > 0.12) {
-            const targetTs = Math.max(0.5, Math.min(2.6, speed / walkAuthoredSpeed));
+            const targetTs = Math.max(0.72, Math.min(2.25, speed / 1.48));
             walkTimeScale += (targetTs - walkTimeScale) * Math.min(1, safeDt * 8);
             actWalk.setEffectiveTimeScale(walkTimeScale);
           }
@@ -449,28 +404,6 @@ export function createRiggedGlbNpc(
         mixer.update(safeDt);
       }
 
-      // Dynamic grounding (player only): keep the lowest sole planted on the root plane
-      // while walking so feet neither sink into steps nor float mid-stride.
-      if (dynamicGrounding && !sitting) {
-        if (walking && (footLBone || footRBone)) {
-          let minSoleY = Infinity;
-          for (const fb of [footLBone, footRBone]) {
-            if (!fb) continue;
-            fb.getWorldPosition(_vA);
-            root.worldToLocal(_vA);
-            const soleY = _vA.y - 0.09 * sc;
-            if (soleY < minSoleY) minSoleY = soleY;
-          }
-          if (Number.isFinite(minSoleY)) {
-            const targetAdj = Math.max(-0.08, Math.min(0.08, -minSoleY));
-            groundAdjY += (targetAdj - groundAdjY) * Math.min(1, safeDt * 10);
-          }
-        } else {
-          groundAdjY += (0 - groundAdjY) * Math.min(1, safeDt * 6);
-        }
-        cloned.position.y = baseClonedY + groundAdjY;
-      }
-
       // Subtle natural breathing + gentle weight shift when standing idle (Walk-only GLBs never freeze stiff!)
       if (!walking && !sitting) {
         const breathe = 1 + Math.sin(idleClock * 2.2) * 0.008;
@@ -488,10 +421,8 @@ export function createRiggedGlbNpc(
         wasSitting = true;
         cloned.position.y = baseClonedY - 0.34 * sitBlend;
         // Rig-independent sitting pose: works cleanly on ALL tenant GLBs, Ibu Kos, Bapak Kos, & riders!
-        // Thighs tilt slightly downward so knees drop and feet reach the floor/footboard
-        // instead of dangling in the air under a level thigh + vertical shin.
-        aimBoneToward(bThighL, bShinL, 0.04, -0.3, 0.95, sitBlend);
-        aimBoneToward(bThighR, bShinR, -0.04, -0.3, 0.95, sitBlend);
+        aimBoneToward(bThighL, bShinL, 0.04, -0.06, 0.99, sitBlend);
+        aimBoneToward(bThighR, bShinR, -0.04, -0.06, 0.99, sitBlend);
         aimBoneToward(bShinL, bFootL, 0.0, -0.98, 0.18, sitBlend);
         aimBoneToward(bShinR, bFootR, 0.0, -0.98, 0.18, sitBlend);
         aimBoneToward(bArmL, bForeL, 0.12, -0.82, 0.55, sitBlend);
@@ -577,11 +508,6 @@ export function createRiggedGlbNpc(
         root.worldToLocal(_vA);
         umbrellaGroup.position.set(_vA.x + 0.025, _vA.y + 0.05, _vA.z + 0.045);
       }
-    },
-    dispose() {
-      // Release this clone's mixer bindings; shared GLB geometry/materials belong to the cached template.
-      mixer.stopAllAction();
-      mixer.uncacheRoot(root);
     },
   };
   return character;

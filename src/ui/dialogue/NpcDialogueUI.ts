@@ -5,7 +5,6 @@ import {
   quaterniusChars,
   QuaterniusCharOptions,
 } from '../../world/QuaterniusCharacterLoader';
-import { FrameTimer } from '../../frameTimer';
 import { getTextSpeed, visibleChars } from '../settings/textSpeed';
 
 export interface DialogueChoice {
@@ -43,7 +42,7 @@ export class NpcDialogueUI {
   private activeRig: AnimatedFbxCharacter | null = null;
   private loadSeq = 0;
   private rafId = 0;
-  private clock = new FrameTimer();
+  private clock = new THREE.Clock();
   private isOpen = false;
   private onCloseCb: (() => void) | null = null;
   private typingTimer = 0;

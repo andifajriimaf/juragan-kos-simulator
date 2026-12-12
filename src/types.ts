@@ -49,10 +49,7 @@ export type GlobalUpgradeType =
   | 'lahan_baru'
   | 'blok_b_lantai_2'
   | 'kolam_mewah'
-  | 'laundry_mewah'
-  | 'rumah_juragan_dasar'
-  | 'rumah_juragan_rapi'
-  | 'rumah_juragan_mewah';
+  | 'laundry_mewah';
 
 export type TenantTrait = 'rapi' | 'jorok' | 'berisik' | 'pelit' | 'ramah';
 
@@ -573,7 +570,6 @@ export interface InteractableInfo {
     | 'banner_kos'
     | 'adjacent_lot_sale'
     | 'future_lot_sale'
-    | 'juragan_land_sale'
     | 'dispenser_galon'
     | 'yard_chore';
   label: string;

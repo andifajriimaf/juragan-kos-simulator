@@ -1064,27 +1064,6 @@ body.auto-landscape-rotated .title-btn-reset {
   cursor: pointer;
 }
 
-/* WhatsApp rent-chase CTA (WA thread action cards): green for "due", urgent red for "late". */
-.btn-wa-chase {
-  background: linear-gradient(135deg, #25d366, #128c7e);
-  color: #fff;
-  border: none;
-  border-radius: 11px;
-  padding: 11px 14px;
-  font-size: 14px;
-  font-weight: 800;
-  cursor: pointer;
-  width: 100%;
-  box-shadow: 0 2px 8px rgba(18, 140, 126, 0.35);
-}
-.btn-wa-chase:active {
-  transform: scale(0.98);
-}
-.btn-wa-chase-late {
-  background: linear-gradient(135deg, #ef4444, #b91c1c);
-  box-shadow: 0 2px 8px rgba(185, 28, 28, 0.35);
-}
-
 /* Modals (Warm Wooden Warung Life Aesthetic!) */
 #modal-backdrop {
   position: fixed;
@@ -4886,13 +4865,7 @@ body.cutscene-locked #interact-prompt {
   opacity: 0.55;
 }
 
-/* Sleep chip in the dock is a passive REMINDER, not a button: dimmed before 21:00,
-   pulsing at night. Sleeping itself happens by walking into the Juragan's home. */
-#btn-sleep.sleep-reminder {
-  pointer-events: none;
-  cursor: default;
-  user-select: none;
-}
+/* Sleep button locked/dimmed before 21:00 */
 #btn-sleep.sleep-locked {
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.12);

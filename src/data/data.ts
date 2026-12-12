@@ -11,7 +11,7 @@ import type {
 } from '../types';
 
 export const BASE_ROOM_RENT = 150_000; // + Kasur Rp 50.000 = Rp 200.000/bulan (kost paling murah)
-export const MAX_ROOM_RENT = 2_400_000; // Tarif maksimal kost lengkap & mewah per bulan
+export const MAX_ROOM_RENT = 1_800_000; // Tarif maksimal kost lengkap & mewah per bulan
 
 export function getWallPaint(id: WallPaintId): WallPaintCatalogItem {
   return WALL_PAINT_CATALOG.find((p) => p.id === id) ?? WALL_PAINT_CATALOG[0];
@@ -78,8 +78,8 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
   {
     id: 'kasur',
     name: 'Kasur Busa + Bantal',
-    price: 550_000,
-    rentBonus: 25_000,
+    price: 350_000,
+    rentBonus: 12_500,
     ratingBonus: 0.2,
     description: 'Standar wajib agar kamar bisa disewa anak kos (tarif mulai Rp 200.000/10 hari).',
     category: 'utama',
@@ -87,8 +87,8 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
   {
     id: 'kasur_mewah',
     name: 'Kasur Springbed Empuk',
-    price: 1_800_000,
-    rentBonus: 80_000,
+    price: 750_000,
+    rentBonus: 40_000,
     ratingBonus: 0.4,
     description: 'Kasur tebal empuk dengan dipan & bantal ekstra, bikin penyewa betah!',
     category: 'utama',
@@ -96,8 +96,8 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
   {
     id: 'kipas',
     name: 'Kipas Angin Berdiri',
-    price: 225_000,
-    rentBonus: 7_500,
+    price: 180_000,
+    rentBonus: 15_000,
     ratingBonus: 0.12,
     description: 'Biar kamar gak pengap siang-siang.',
     category: 'utama',
@@ -105,8 +105,8 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
   {
     id: 'meja',
     name: 'Meja Belajar + Kursi',
-    price: 400_000,
-    rentBonus: 15_000,
+    price: 250_000,
+    rentBonus: 20_000,
     ratingBonus: 0.18,
     description: 'Cocok buat mahasiswa nugas & taruh laptop.',
     category: 'utama',
@@ -114,8 +114,8 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
   {
     id: 'meja_bagus',
     name: 'Meja Setup & Lampu Estetik',
-    price: 1_200_000,
-    rentBonus: 55_000,
+    price: 550_000,
+    rentBonus: 45_000,
     ratingBonus: 0.35,
     description: 'Meja kerja lebar + lampu meja & kursi ergonomis, incaran WFH & gamer!',
     category: 'utama',
@@ -123,8 +123,8 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
   {
     id: 'lemari',
     name: 'Lemari Pakaian Kayu',
-    price: 1_100_000,
-    rentBonus: 45_000,
+    price: 300_000,
+    rentBonus: 22_500,
     ratingBonus: 0.2,
     description: 'Baju rapi, kamar makin berkelas.',
     category: 'utama',
@@ -132,8 +132,8 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
   {
     id: 'ac',
     name: 'AC 1/2 PK Dingin',
-    price: 2_800_000,
-    rentBonus: 115_000,
+    price: 850_000,
+    rentBonus: 65_000,
     ratingBonus: 0.45,
     description: 'Bikin harga sewa melonjak & bisa terima karyawan/WFH!',
     category: 'utama',
@@ -141,8 +141,8 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
   {
     id: 'karpet',
     name: 'Karpet Estetik Bulu',
-    price: 275_000,
-    rentBonus: 10_000,
+    price: 200_000,
+    rentBonus: 15_000,
     ratingBonus: 0.2,
     description: 'Bikin lantai kamar terasa hangat & instagramable.',
     category: 'dekorasi',
@@ -150,8 +150,8 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
   {
     id: 'tanaman',
     name: 'Tanaman Hias Monstera',
-    price: 145_000,
-    rentBonus: 5_000,
+    price: 150_000,
+    rentBonus: 12_500,
     ratingBonus: 0.18,
     description: 'Nuansa segar & asri di sudut kamar.',
     category: 'dekorasi',
@@ -159,8 +159,8 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
   {
     id: 'poster',
     name: 'Lukisan & Wall Art',
-    price: 125_000,
-    rentBonus: 5_000,
+    price: 140_000,
+    rentBonus: 12_500,
     ratingBonus: 0.16,
     description: 'Hiasan dinding estetik biar kamar gak polos.',
     category: 'dekorasi',
@@ -168,8 +168,8 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
   {
     id: 'kloset',
     name: 'Kloset Duduk Keramik',
-    price: 800_000,
-    rentBonus: 35_000,
+    price: 420_000,
+    rentBonus: 32_500,
     ratingBonus: 0.25,
     description: 'Kloset duduk modern untuk kamar mandi belakang tiap kamar.',
     category: 'utama',
@@ -177,8 +177,8 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
   {
     id: 'shower',
     name: 'Shower & Keran Mandi',
-    price: 550_000,
-    rentBonus: 22_500,
+    price: 380_000,
+    rentBonus: 32_500,
     ratingBonus: 0.25,
     description: 'Shower air hangat/dingin & kaca sekat rapi di kamar mandi belakang.',
     category: 'utama',
@@ -186,8 +186,8 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
   {
     id: 'wastafel',
     name: 'Wastafel & Cermin',
-    price: 475_000,
-    rentBonus: 20_000,
+    price: 320_000,
+    rentBonus: 22_500,
     ratingBonus: 0.2,
     description: 'Wastafel keramik + cermin dinding estetik untuk kamar mandi.',
     category: 'dekorasi',
@@ -215,14 +215,14 @@ export const GLOBAL_UPGRADES: GlobalUpgradeItem[] = [
   {
     id: 'rak_sepatu',
     name: 'Rak Sepatu & Keset Teras',
-    price: 85_000,
+    price: 65_000,
     ratingBonus: 0.12,
     description: 'Teras lantai 1 langsung lebih rapi & sandal anak kos tertata (+5% kepuasan penghuni).',
   },
   {
     id: 'dispenser_bersama',
     name: 'Dispenser Galon Bersama',
-    price: 175_000,
+    price: 110_000,
     ratingBonus: 0.16,
     description: 'Sediakan air minum bersama di teras — bisa isi ulang galon tiap hari dapat iuran anak kos (naik sesuai Level)!',
   },
@@ -236,93 +236,72 @@ export const GLOBAL_UPGRADES: GlobalUpgradeItem[] = [
   {
     id: 'cctv_gerbang',
     name: 'CCTV + Lampu Teras Otomatis',
-    price: 650_000,
+    price: 450_000,
     ratingBonus: 0.25,
     description: 'Mengurangi tamu nyelonong lewat jam malam & mencegah maling jemuran laundry.',
   },
   {
     id: 'talang_air',
     name: 'Talang Air & Pelapis Anti Bocor',
-    price: 700_000,
+    price: 520_000,
     ratingBonus: 0.2,
     description: 'Mencegah kejadian atap bocor saat hujan deras (hemat Rp 200–400rb tiap insiden).',
   },
   {
     id: 'mcb_baru',
     name: 'Panel MCB Listrik Standar SNI',
-    price: 650_000,
+    price: 580_000,
     ratingBonus: 0.2,
     description: 'Mencegah korsleting listrik mendadak & menjaga peralatan elektronik lebih awet.',
   },
   {
     id: 'taman_mewah',
     name: 'Taman Hias & Kolam Mini',
-    price: 1_200_000,
+    price: 900_000,
     ratingBonus: 0.55,
     description: 'Sulap halaman kos jadi asri dengan kolam mini, batu pijakan & lampu taman!',
   },
   {
     id: 'fasad_mewah',
     name: 'Renovasi Kos Mewah Modern (+25% Sewa)',
-    price: 3_500_000,
+    price: 1_500_000,
     ratingBonus: 0.65,
     description: 'Ubah tampilan kos jadi modern mewah (kisi kayu, pilar marmer, lampu LED & papan Residence) + naikkan harga sewa 25%!',
   },
   {
     id: 'lantai_2',
     name: 'Bangun Lantai 2 (+3 Kamar: 201–203)',
-    price: 6_000_000,
+    price: 2_200_000,
     ratingBonus: 0.85,
     description: 'Tambah bangunan tingkat 2 lengkap dengan tangga bisa dinaiki, balkon & 3 kamar baru!',
   },
   {
     id: 'lahan_baru',
     name: 'Beli Lahan Sebelah: Blok B & Area Usaha',
-    price: 9_000_000,
+    price: 3_800_000,
     ratingBonus: 1.0,
     description: 'Beli lahan sebelah untuk Blok B (301–303) sekaligus buka usaha Warung Makan, Laundry, atau Sewa Kios!',
   },
   {
     id: 'blok_b_lantai_2',
     name: 'Bangun Lantai 2 Blok B (+3 Kamar: 401–403)',
-    price: 7_000_000,
+    price: 4_500_000,
     ratingBonus: 0.9,
     description: 'Tingkatkan Blok B jadi 2 lantai terhubung jembatan balkon dari Lt.2 Blok A (+3 kamar baru 401–403)! Butuh Lantai 2 & Blok B.',
   },
   {
     id: 'kolam_mewah',
     name: 'Kolam Koi Mewah Tengah (Bongkar Kolam Kiri)',
-    price: 3_500_000,
+    price: 1_850_000,
     ratingBonus: 0.75,
     description: 'Hancurkan kolam kecil di kiri & bangun kolam koi marmer mewah berair mancur megah di halaman tengah antara Blok A & Blok B! Terbuka setelah beli Zona Kedua (Blok B).',
   },
   {
     id: 'laundry_mewah',
     name: 'Upgrade Laundry Premium',
-    price: 5_000_000,
+    price: 3_000_000,
     ratingBonus: 0.45,
     description: 'Renovasi toko Laundry jadi Laundry Premium beraksen marmer & emas! Tarif naik jadi Rp 7.000/pcs (+40%) & cuci 25% lebih cepat. Butuh Usaha Laundry.',
-  },
-  {
-    id: 'rumah_juragan_dasar',
-    name: 'Beli Tanah Seberang & Bangun Rumah Sederhana',
-    price: 2_000_000,
-    ratingBonus: 0.15,
-    description: 'Beli tanah kosong di seberang jalan dan bangun rumah pertama Juragan: satu lantai sederhana buat pulang tidur. Terbuka setelah 2 penghuni terlayani & saldo minimal Rp3.000.000 — khusus juragan yang sudah mapan.',
-  },
-  {
-    id: 'rumah_juragan_rapi',
-    name: 'Renovasi Rumah Juragan: Rapi & Berpapan Nama',
-    price: 1_800_000,
-    ratingBonus: 0.2,
-    description: 'Cat ulang rumah seberang jalan jadi terang, tambah kanopi teras + lampu, jalan setapak batu, dan papan "RUMAH JURAGAN". Butuh Rumah Sederhana dulu.',
-  },
-  {
-    id: 'rumah_juragan_mewah',
-    name: 'Renovasi Rumah Juragan: Satu Lantai Premium',
-    price: 6_000_000,
-    ratingBonus: 0.35,
-    description: 'Renovasi dalam rumah Juragan tetap satu lantai: fasad batu premium, lampu dinding, ayunan teras, bedengan bunga, dan pagar tanaman pemisah lahan. Butuh Renovasi Rapi & 8 penghuni terlayani.',
   },
 ];
 
@@ -340,11 +319,11 @@ export const SIDE_BUSINESS_CATALOG: SideBusinessCatalogItem[] = [
   {
     id: 'laundry',
     name: 'Laundry Kiloan (3 Mesin Tingkat)',
-    price: 6_000_000,
+    price: 3_500_000,
     dailyIncome: 0,
     accentHex: 0x0284c7,
     signText: 'LAUNDRY 08:00–18:00',
-    description: 'Modal Rp 6 juta lengkap 3 mesin cuci & pengering tingkat! Tuang detergen/pewangi, cuci & keringkan terpisah, plus kasir Tunai/QRIS.',
+    description: 'Modal Rp 3,5 juta lengkap 3 mesin cuci & pengering tingkat! Tuang detergen/pewangi, cuci & keringkan terpisah, plus kasir Tunai/QRIS.',
   },
 ];
 
@@ -382,7 +361,7 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
   {
     id: 'minimalis',
     name: 'Minimalis Putih-Abu',
-    price: 1_500_000,
+    price: 950_000,
     unlockLevel: 2,
     rentBonusPct: 5,
     ratingBonus: 0.2,
@@ -394,7 +373,7 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
   {
     id: 'industrial',
     name: 'Industrial Beton & Bata',
-    price: 2_800_000,
+    price: 1_850_000,
     unlockLevel: 3,
     rentBonusPct: 8,
     ratingBonus: 0.3,
@@ -406,7 +385,7 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
   {
     id: 'japandi',
     name: 'Japandi Kayu Hangat',
-    price: 4_800_000,
+    price: 3_200_000,
     unlockLevel: 4,
     rentBonusPct: 12,
     ratingBonus: 0.45,
@@ -418,7 +397,7 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
   {
     id: 'sultan',
     name: 'Kos Sultan Marmer & Emas',
-    price: 9_500_000,
+    price: 6_500_000,
     unlockLevel: 5,
     rentBonusPct: 18,
     ratingBonus: 0.65,
@@ -442,7 +421,7 @@ export const YARD_DECOR_CATALOG: YardDecorCatalogItem[] = [
   {
     id: 'gazebo_taman',
     name: 'Gazebo Nongkrong Taman',
-    price: 2_000_000,
+    price: 1_350_000,
     unlockLevel: 3,
     ratingBonus: 0.45,
     description: 'Gazebo kayu buat nongkrong (+0,45★).',
@@ -722,36 +701,22 @@ export function evaluateTenantRoomMatch(
   return { matchedCount, totalWishes, bonusRent, labels };
 }
 
-/** Furnitur dasar yang masuk akal diminta penyewa pertama (semua ≤ Rp350rb, tanpa AC/luxury). */
-const STARTER_SAFE_FURNITURE: ReadonlySet<FurnitureType> = new Set(['kasur', 'meja', 'kipas', 'lemari', 'karpet', 'tanaman', 'poster']);
-
 export function generateProspectiveTenant(
   hasACRoom: boolean,
   availableRents?: number[],
-  existingNames?: Iterable<string>,
-  starterEasy = false
+  existingNames?: Iterable<string>
 ): TenantData {
   // Never spawn AC-demanding prospective tenants when no empty AC room exists yet (prevents impossible Day 1 demands!)
   const isNonAcStory = (s: { needsAC?: boolean; preferredFurniture: FurnitureType[] }) =>
     !s.needsAC && !s.preferredFurniture.includes('ac');
-  // The first three tenants of a fresh kos only ask for cheap basics: no AC, no luxury
-  // furniture, no special paint — new players shouldn't face impossible Day-1 demands.
-  const isStarterStory = (s: { needsAC?: boolean; preferredPaint?: WallPaintId; preferredFurniture: FurnitureType[] }) =>
-    isNonAcStory(s) && !s.preferredPaint && s.preferredFurniture.every((f) => STARTER_SAFE_FURNITURE.has(f));
-  const pool = starterEasy
-    ? ARCHETYPES.filter((a) => a.stories.some(isStarterStory))
-    : hasACRoom
-      ? ARCHETYPES
-      : ARCHETYPES.filter((a) => a.stories.some(isNonAcStory));
+  const pool = hasACRoom
+    ? ARCHETYPES
+    : ARCHETYPES.filter((a) => a.stories.some(isNonAcStory));
   const usedNames = new Set(
     Array.from(existingNames ?? [], (n) => n.trim().toLowerCase()).filter(Boolean)
   );
   const tpl = pick(pool.length ? pool : ARCHETYPES);
-  const validStories = starterEasy
-    ? tpl.stories.filter(isStarterStory)
-    : hasACRoom
-      ? tpl.stories
-      : tpl.stories.filter(isNonAcStory);
+  const validStories = hasACRoom ? tpl.stories : tpl.stories.filter(isNonAcStory);
   const story = pick(validStories.length ? validStories : tpl.stories);
   let isFemale =
     tpl.archetype === 'kreator' ? Math.random() < 0.78 : Math.random() < 0.5;

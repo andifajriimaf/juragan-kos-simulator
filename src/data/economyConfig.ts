@@ -46,12 +46,12 @@ export const ECONOMY_CONFIG = {
   incidents: {
     minDaysBetween: 3,
     maxDaysBetween: 5,
-    roofLeakCostMin: 450_000,
-    roofLeakCostMax: 900_000,
-    waterPumpCost: 600_000,
-    laundryTheftCompensation: 350_000,
-    cloggedPipeCost: 350_000,
-    shortCircuitCost: 550_000,
+    roofLeakCostMin: 200_000,
+    roofLeakCostMax: 400_000,
+    waterPumpCost: 250_000,
+    laundryTheftCompensation: 180_000,
+    cloggedPipeCost: 180_000,
+    shortCircuitCost: 300_000,
   },
 
   /** Penghuni nunggak, deposit 1 bulan, & dipersilakan keluar setelah 15 hari nunggak */
@@ -97,7 +97,7 @@ export const ECONOMY_CONFIG = {
     laundrySupplyPackCost: 70_000, // Deterjen + pewangi untuk 20 pakaian (~Rp 3.500/pcs)
     laundrySupplyPackUnits: 20,
     laundryCostPerItem: 3_500, // Harga jual Rp 5.000 -> untung bersih ~Rp 1.500 (30%)
-    warungSupplyPackCost: 100_000, // Bahan baku dagangan untuk 10 porsi (~Rp 10.000/porsi)
+    warungSupplyPackCost: 140_000, // Bahan baku dagangan untuk 10 porsi (~Rp 14.000/porsi)
     warungSupplyPackUnits: 10,
     warungBaseDailyGross: 90_000, // Turunkan pendapatan pasif awal warung
     warungDailySupplyCost: 60_000, // Modal bahan harian -> untung bersih ~Rp 30rb + jual langsung
@@ -122,7 +122,7 @@ export const ECONOMY_CONFIG = {
   kosMelati: {
     startChapter: 3,
     baseCheapRent: 280_000,
-    buyoutPrice: 12_000_000,
+    buyoutPrice: 4_800_000,
     ratingStart: 3.4,
     ratingMax: 4.35,
   },

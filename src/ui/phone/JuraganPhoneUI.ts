@@ -39,7 +39,6 @@ export interface PhoneCallbacks {
   onTogglePromo: () => void;
   onInstallStock: (roomIndex: number, itemId: FurnitureType) => void;
   onBuyFurniture: (roomIndex: number, itemId: FurnitureType) => void;
-  onBuyFurnitureAll: (itemId: FurnitureType) => void;
   onBuyUpgrade: (upgId: GlobalUpgradeType) => void;
   onOpenSideBusiness: () => void;
   onClaimAchievement: (achievementId: string) => void;

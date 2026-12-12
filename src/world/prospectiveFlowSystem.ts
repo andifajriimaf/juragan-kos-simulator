@@ -147,7 +147,6 @@ export function updateProspectiveFlowSystem(
       if (dp.stage === 0) {
         dp.stage = 1;
       } else {
-        dp.rig.dispose?.();
         removeAndDispose(host.scene, dp.rig.group);
         host.departingProspective = null;
       }

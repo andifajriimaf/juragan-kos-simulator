@@ -109,7 +109,7 @@ export function computeObjectiveHint(input: ObjectiveHintInput): string {
     return 'Panduan Aktivitas Harian: sapu halaman dekat pilar teras kiri atau traktir kopi saat ngobrol anak kos (+Rating & Kepuasan)!';
   }
   if (state.timeOfDay >= 21.5) {
-    return 'Sudah malam — pulang ke Rumah Juragan di seberang jalan untuk tidur, ganti hari, & pulihkan Energi 100%!';
+    return 'Sudah malam — ketuk tombol Tidur di kanan bawah untuk istirahat, ganti hari, & pulihkan Energi 100%!';
   }
   if (activeChap) {
     return `${activeChap.title}: ${activeChap.objectiveLabel} (ketuk kotak ini)`;

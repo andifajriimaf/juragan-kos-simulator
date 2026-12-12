@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimatedFbxCharacter, CharacterGesture, QuaterniusCharOptions, RiggedGlbBundle } from './types';
-import { computeSkinnedBox3, normalizeCharacterPaletteMaterials } from './modelUtils';
+import { computeSkinnedBox3 } from './modelUtils';
 
 export function createPakRw(
   bundle: RiggedGlbBundle,
@@ -16,7 +16,6 @@ export function createPakRw(
       m.receiveShadow = true;
     }
   });
-  normalizeCharacterPaletteMaterials(cloned);
 
   // Normalize Pak RW to 1.70m standing height and ground feet cleanly at y = 0
   const box = computeSkinnedBox3(cloned);
@@ -72,18 +71,13 @@ export function createPakRw(
       switchAction(actWave, 0.16);
     },
     update(dt: number) {
-      const safeDt = Math.min(dt, 0.05);
       if (gestureTimer > 0) {
-        gestureTimer = Math.max(0, gestureTimer - safeDt);
+        gestureTimer = Math.max(0, gestureTimer - dt);
         if (gestureTimer <= 0) {
           switchAction(walking ? actWalk : actIdle, 0.22);
         }
       }
-      mixer.update(safeDt);
-    },
-    dispose() {
-      mixer.stopAllAction();
-      mixer.uncacheRoot(root);
+      mixer.update(dt);
     },
   };
   return character;

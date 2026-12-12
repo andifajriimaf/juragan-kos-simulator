@@ -77,7 +77,7 @@ import {
 } from './roomInteriorBuilder';
 import { buildStreetLifeWorld } from './streetLifeBuilder';
 import { loadRealisticPropsWorld } from './realisticPropsLoader';
-import { OJOL_RIDER_SEAT_Y, updateOjolSystem, type OjolSystemHost } from './ojolSystem';
+import { updateOjolSystem, type OjolSystemHost } from './ojolSystem';
 import { buildKosBuildingMesh, type KosBuildingHost } from './kosBuildingBuilder';
 import { updateStaffSystem, type StaffSystemHost } from './staffSystem';
 import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from './prospectiveFlowSystem';
@@ -281,7 +281,6 @@ export class KosWorld {
   private nightGuestReqId = 0;
   private ojolReqId = 0;
   private occludingMeshes = new Set<THREE.Mesh>();
-  private occlusionMissStreak = new Map<THREE.Mesh, number>();
   private occlusionCandidates: THREE.Mesh[] = [];
   private occlusionCandidatePos = new Float32Array(0);
   private tenantPlacementKeys: Array<string | null> = [];
@@ -328,6 +327,8 @@ export class KosWorld {
   private pakRtOnLeft: (() => void) | null = null;
   private pakRtLeftNotified = false;
   private petCatGroup: THREE.Group | null = null;
+  private petCatTail: THREE.Object3D | null = null;
+  private petCatLegs: THREE.Object3D[] = [];
   private petDogGroup: THREE.Group | null = null;
   private acModelGroups: THREE.Group[] = [];
   private basinModelGroups: THREE.Group[] = [];
@@ -789,31 +790,26 @@ export class KosWorld {
     this.nightGuestSpawning = false;
     this.ojolSpawning = false;
     if (this.movingInTenant) {
-      this.movingInTenant.rig.dispose?.();
       removeAndDispose(this.scene, this.movingInTenant.rig.group);
       this.movingInTenant = null;
     }
     if (this.departingProspective) {
-      this.departingProspective.rig.dispose?.();
       removeAndDispose(this.scene, this.departingProspective.rig.group);
       this.departingProspective = null;
     }
     if (this.prospectiveRig) {
       this.removeInteractable(this.prospectiveRig.group);
-      this.prospectiveRig.dispose?.();
       removeAndDispose(this.scene, this.prospectiveRig.group);
       this.prospectiveRig = null;
       this.prospectiveBadge = null;
     }
     if (this.departingOjol) {
-      this.departingOjol.rig.dispose?.();
       removeAndDispose(this.scene, this.departingOjol.rig.group);
       if (this.departingOjol.scooter) removeAndDispose(this.scene, this.departingOjol.scooter.group);
       this.departingOjol = null;
     }
     if (this.ojolRig) {
       this.removeInteractable(this.ojolRig.group);
-      this.ojolRig.dispose?.();
       removeAndDispose(this.scene, this.ojolRig.group);
       this.ojolRig = null;
       this.ojolBadge = null;
@@ -824,18 +820,15 @@ export class KosWorld {
       this.ojolScooter = null;
     }
     if (this.departingNightGuest) {
-      this.departingNightGuest.rig.dispose?.();
       removeAndDispose(this.scene, this.departingNightGuest.rig.group);
       this.departingNightGuest = null;
     }
     if (this.nightGuestRig) {
       this.removeInteractable(this.nightGuestRig.group);
-      this.nightGuestRig.dispose?.();
       removeAndDispose(this.scene, this.nightGuestRig.group);
       this.nightGuestRig = null;
     }
     if (this.pakRtRig) {
-      this.pakRtRig.dispose?.();
       removeAndDispose(this.scene, this.pakRtRig.group);
       this.pakRtRig = null;
       this.pakRtBadge = null;
@@ -843,7 +836,6 @@ export class KosWorld {
     }
     if (this.rivalSomadRig) {
       this.removeInteractable(this.rivalSomadRig.group);
-      this.rivalSomadRig.dispose?.();
       removeAndDispose(this.scene, this.rivalSomadRig.group);
       this.rivalSomadRig = null;
       this.rivalSomadSpawning = false;
@@ -1017,7 +1009,10 @@ export class KosWorld {
   }
 
   private buildPetCat3D(petName = 'Kucing'): THREE.Group {
-    return buildPetCatMesh(petName);
+    const pet = buildPetCatMesh(petName);
+    this.petCatLegs = pet.legs;
+    this.petCatTail = pet.tail;
+    return pet.group;
   }
 
   private buildPetDog3D(petName = 'Pug'): THREE.Group {
@@ -1234,13 +1229,6 @@ export class KosWorld {
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
         this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
       addFluffyTree: (x, z, scale) => this.addFluffyTree(x, z, scale),
-      registerJuraganHomeStage: (stage, group) => {
-        this.juraganHomeStages[stage] = group;
-      },
-      registerJuraganLotCollider: (box) => {
-        this.juraganLotCollider = box;
-        this.colliders.push(box);
-      },
     });
   }
 
@@ -2255,46 +2243,6 @@ export class KosWorld {
     this.syncLaundryVisuals(state);
     this.syncWarungTendaVisual(state);
     this.syncWarungVisuals(state);
-    this.syncJuraganHomeStage(state);
-  }
-
-  /** Juragan's home across the street follows purchased upgrades: empty lot until the
-   *  land is bought (Toko → Renovasi), then simple home, renovated, two-floor luxury.
-   *  Only one stage group is visible; the lot collider shrinks to the sign on the empty lot. */
-  private syncJuraganHomeStage(state: GameState): void {
-    const stage = state.upgrades.rumah_juragan_mewah
-      ? 3
-      : state.upgrades.rumah_juragan_rapi
-        ? 2
-        : state.upgrades.rumah_juragan_dasar
-          ? 1
-          : 0;
-    if (stage === this.juraganHomeStageShown) return;
-    this.juraganHomeStageShown = stage;
-    for (let i = 0; i < this.juraganHomeStages.length; i++) {
-      const grp = this.juraganHomeStages[i];
-      if (grp) grp.visible = i === stage;
-    }
-    const box = this.juraganLotCollider;
-    if (box) {
-      if (stage === 0) {
-        // Empty lot: only the little "TANAH DIJUAL" sign area is solid; the lot is walkable.
-        box.minX = -1.85;
-        box.maxX = -1.15;
-        box.minZ = 18.2;
-        box.maxZ = 18.55;
-      } else {
-        // House footprint grows per stage (simple 4.6×3.6 -> upgraded 5.8×4.4 -> premium 7.8×5.8).
-        const dims = stage === 1 ? [4.6, 3.6] : stage === 2 ? [5.8, 4.4] : [7.8, 5.8];
-        const wHalf = (dims[0] ?? 6.6) / 2;
-        const dHalf = (dims[1] ?? 5.0) / 2;
-        box.minX = -1.5 - wHalf - 0.18;
-        box.maxX = -1.5 + wHalf + 0.18;
-        box.minZ = 22.9 - dHalf - 2.22;
-        box.maxZ = 22.9 + dHalf + 0.18;
-      }
-      box.floor = 1;
-    }
   }
 
   private syncPets(state: GameState) {
@@ -2315,6 +2263,8 @@ export class KosWorld {
       this.removeInteractable(this.petCatGroup);
       removeAndDispose(this.scene, this.petCatGroup);
       this.petCatGroup = null;
+      this.petCatTail = null;
+      this.petCatLegs = [];
     }
 
     // Sync 3D Anjing Pug Peliharaan
@@ -2708,9 +2658,7 @@ export class KosWorld {
               state.day >= (tenant.lastArcTriggerDay ?? 0) + 1
           );
           let badge: THREE.Sprite | null = null;
-          // Zzz only when physically asleep in the lying pose — a tenant merely scheduled
-          // as sleeping while walking home must not drag a sleep bubble up the stairs.
-          if (act === 'sleeping' && rv.tenantRig && rv.tenantRig.group.rotation.x < -1) {
+          if (act === 'sleeping') {
             badge = makeBadgeSprite('Zzz', '#4f46e5');
           } else if (hasReadyArc) {
             badge = makeBadgeSprite('★!', '#eab308');
@@ -2972,7 +2920,7 @@ export class KosWorld {
           this.scene.add(scooter.group);
 
           // Driver sits on the scooter while riding in (package is still inside the rear bag!)
-          oj.group.position.set(startX - 0.12, OJOL_RIDER_SEAT_Y, rideZ);
+          oj.group.position.set(startX - 0.12, 0.42, rideZ);
           oj.group.rotation.y = faceYaw;
           oj.setWalking(false);
           oj.setSitting(true);
@@ -3017,8 +2965,7 @@ export class KosWorld {
       this.ojolRig.setSitting(false);
       this.ojolRig.playGesture?.('nod', 0.8);
       if (this.departingOjol) {
-        this.departingOjol.rig.dispose?.();
-      removeAndDispose(this.scene, this.departingOjol.rig.group);
+        removeAndDispose(this.scene, this.departingOjol.rig.group);
         if (this.departingOjol.scooter) removeAndDispose(this.scene, this.departingOjol.scooter.group);
       }
       this.departingOjol = {
@@ -3836,50 +3783,6 @@ export class KosWorld {
       });
   }
 
-  private solidActorScratch: THREE.Object3D[] = [];
-  private juraganHomeStages: THREE.Group[] = [];
-  private juraganHomeStageShown = -1;
-  private juraganLotCollider: AABB | null = null;
-
-  /**
-   * THE single source of truth for "characters/groups the player cannot walk through".
-   * Used by fillAllColliders (AABB), getCharacterColliders, and refreshActorPositions
-   * (circle push-out). NEW CHARACTERS MUST BE ADDED HERE — nowhere else — or they will
-   * be pass-through ghosts. Reuses a scratch array: no per-frame allocation.
-   */
-  private collectSolidActors(): THREE.Object3D[] {
-    const arr = this.solidActorScratch;
-    arr.length = 0;
-    const add = (obj: THREE.Object3D | null | undefined) => {
-      if (obj && obj.visible) arr.push(obj);
-    };
-    const addRig = (rig: AnimatedFbxCharacter | null | undefined) => {
-      if (rig) add(rig.group);
-    };
-    for (const rv of this.rooms) addRig(rv.tenantRig);
-    addRig(this.prospectiveRig);
-    addRig(this.staffRig);
-    addRig(this.laundryStaffRig);
-    addRig(this.pakRtRig);
-    addRig(this.nightGuestRig);
-    addRig(this.movingInTenant?.rig);
-    addRig(this.ojolRig);
-    addRig(this.departingOjol?.rig);
-    add(this.ojolScooter?.group);
-    addRig(this.rivalSomadRig);
-    addRig(this.buDewiRig);
-    addRig(this.departingProspective?.rig);
-    addRig(this.departingNightGuest?.rig);
-    add(this.petCatGroup);
-    add(this.petDogGroup);
-    for (const vis of this.laundryCustomerVisuals.values()) add(vis.root);
-    for (const vis of this.warungCustomerVisuals.values()) add(vis.rig?.group ?? vis.root);
-    for (const dep of this.departingWarungCustomers) add(dep.root);
-    for (const dep of this.departingLaundryCustomers) add(dep.root);
-    for (const w of this.streetWalkers) addRig(w.rig);
-    return arr;
-  }
-
   /** Zero-allocation combined collider fill for PlayerControls.update() (avoids per-frame array/object GC churn). */
   public fillAllColliders(out: AABB[]): AABB[] {
     out.length = 0;
@@ -3919,8 +3822,21 @@ export class KosWorld {
       const half = inDoorway ? 0.16 : 0.28;
       allocBox(pos.x - half, pos.x + half, pos.z - half, pos.z + half, pos.y > 1.8 ? 2 : 1);
     };
-    for (const obj of this.collectSolidActors()) {
-      pushChar(obj.position, true);
+    for (let i = 0; i < this.rooms.length; i++) {
+      const rv = this.rooms[i];
+      if (rv.tenantRig && rv.tenantRig.group.visible) {
+        pushChar(rv.tenantRig.group.position, true);
+      }
+    }
+    if (this.prospectiveRig && this.prospectiveRig.group.visible) {
+      pushChar(this.prospectiveRig.group.position, true);
+    }
+    if (this.staffRig && this.staffRig.group.visible) {
+      pushChar(this.staffRig.group.position, true);
+    }
+    for (let i = 0; i < this.streetWalkers.length; i++) {
+      const w = this.streetWalkers[i];
+      pushChar(w.rig.group.position, w.rig.group.visible);
     }
     return out;
   }
@@ -3941,7 +3857,20 @@ export class KosWorld {
   /** Live AABB colliders for tenants (inside OR outside in the yard/veranda), prospective tenant, Kang Ujang, & street NPCs so Juragan cannot walk through them! */
   /** Live AABB colliders for tenants (inside OR outside in the yard/veranda), prospective tenant, Kang Ujang, & street NPCs so Juragan cannot walk through them! */
   public getCharacterColliders(): AABB[] {
-    return this.collectSolidActors().map((obj) => characterColliderAabb(obj.position));
+    const out: AABB[] = [];
+    for (const rv of this.rooms) {
+      if (rv.tenantRig && rv.tenantRig.group.visible) out.push(characterColliderAabb(rv.tenantRig.group.position));
+    }
+    if (this.prospectiveRig && this.prospectiveRig.group.visible) {
+      out.push(characterColliderAabb(this.prospectiveRig.group.position));
+    }
+    if (this.staffRig && this.staffRig.group.visible) {
+      out.push(characterColliderAabb(this.staffRig.group.position));
+    }
+    for (const w of this.streetWalkers) {
+      if (w.rig.group.visible) out.push(characterColliderAabb(w.rig.group.position));
+    }
+    return out;
   }
 
   private makeOmelanSprite(text: string): THREE.Sprite {
@@ -3977,9 +3906,45 @@ export class KosWorld {
       y: this.playerRoot.position.y,
       z: this.playerRoot.position.z,
     });
-    for (const obj of this.collectSolidActors()) {
-      const p = obj.position;
-      arr.push({ obj, x: p.x, y: p.y, z: p.z });
+    for (const rv of this.rooms) {
+      if (rv.tenantRig && rv.tenantRig.group.visible) {
+        const p = rv.tenantRig.group.position;
+        arr.push({ obj: rv.tenantRig.group, x: p.x, y: p.y, z: p.z });
+      }
+    }
+    if (this.staffRig && this.staffRig.group.visible) {
+      const p = this.staffRig.group.position;
+      arr.push({ obj: this.staffRig.group, x: p.x, y: p.y, z: p.z });
+    }
+    if (this.laundryStaffRig && this.laundryStaffRig.group.visible) {
+      const p = this.laundryStaffRig.group.position;
+      arr.push({ obj: this.laundryStaffRig.group, x: p.x, y: p.y, z: p.z });
+    }
+    if (this.prospectiveRig && this.prospectiveRig.group.visible) {
+      const p = this.prospectiveRig.group.position;
+      arr.push({ obj: this.prospectiveRig.group, x: p.x, y: p.y, z: p.z });
+    }
+    if (this.movingInTenant) {
+      const p = this.movingInTenant.rig.group.position;
+      arr.push({ obj: this.movingInTenant.rig.group, x: p.x, y: p.y, z: p.z });
+    }
+    if (this.pakRtRig && this.pakRtRig.group.visible) {
+      const p = this.pakRtRig.group.position;
+      arr.push({ obj: this.pakRtRig.group, x: p.x, y: p.y, z: p.z });
+    }
+    for (const vis of this.laundryCustomerVisuals.values()) {
+      const p = vis.root.position;
+      arr.push({ obj: vis.root, x: p.x, y: p.y, z: p.z });
+    }
+    if (this.nightGuestRig && this.nightGuestRig.group.visible) {
+      const p = this.nightGuestRig.group.position;
+      arr.push({ obj: this.nightGuestRig.group, x: p.x, y: p.y, z: p.z });
+    }
+    for (const sw of this.streetWalkers) {
+      if (sw.rig.group.visible) {
+        const p = sw.rig.group.position;
+        arr.push({ obj: sw.rig.group, x: p.x, y: p.y, z: p.z });
+      }
     }
   }
 
@@ -4139,7 +4104,6 @@ export class KosWorld {
         rv.rightWallMesh.visible = !blocksRight;
       }
     }
-
   }
 
   private updateOutdoorSeparation(state: GameState) {
@@ -4407,7 +4371,6 @@ export class KosWorld {
         lastOccCamPos: this.lastOccCamPos,
         lastOccPlayerPos: this.lastOccPlayerPos,
         occludingMeshes: this.occludingMeshes,
-        occlusionMissStreak: this.occlusionMissStreak,
         occlusionCandidates: this.occlusionCandidates,
         get occlusionCandidatePos() { return self.occlusionCandidatePos; },
         set occlusionCandidatePos(v) { self.occlusionCandidatePos = v; },
@@ -4872,7 +4835,6 @@ export class KosWorld {
         get staffRig() { return self.staffRig; },
         get nightGuestRig() { return self.nightGuestRig; },
         get rivalSomadRig() { return self.rivalSomadRig; },
-        get onRivalArrived() { return self.onRivalArrived; },
         get laundryStaffRig() { return self.laundryStaffRig; },
         get laundryStaffTargetX() { return self.laundryStaffTargetX; },
         get laundryStaffTargetZ() { return self.laundryStaffTargetZ; },
@@ -4929,7 +4891,6 @@ export class KosWorld {
       const self = this;
       this._ojolHost = {
         get scene() { return self.scene; },
-        get playerPos() { return self.playerRoot.position; },
         get trafficVehicles() { return self.trafficVehicles; },
         get ojolRig() { return self.ojolRig; },
         get ojolScooter() { return self.ojolScooter; },
@@ -4960,7 +4921,6 @@ export class KosWorld {
         if (dg.stage === 0) {
           dg.stage = 1;
         } else {
-          dg.rig.dispose?.();
           removeAndDispose(this.scene, dg.rig.group);
           this.departingNightGuest = null;
         }
@@ -5139,8 +5099,6 @@ export class KosWorld {
     this.interactables.length = 0;
     this.colliders.length = 0;
     this.actorPositions.length = 0;
-    this.occludingMeshes.clear();
-    this.occlusionMissStreak.clear();
   }
 
 }

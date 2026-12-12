@@ -15,7 +15,6 @@ export interface StaffSystemHost {
   readonly staffRig: AnimatedFbxCharacter | null;
   readonly nightGuestRig: AnimatedFbxCharacter | null;
   readonly rivalSomadRig: AnimatedFbxCharacter | null;
-  readonly onRivalArrived?: ((stage: number) => void) | null;
   readonly laundryStaffRig: AnimatedFbxCharacter | null;
   readonly laundryStaffTargetX: number;
   readonly laundryStaffTargetZ: number;
@@ -130,35 +129,15 @@ export function updateStaffSystem(
   }
 
   if (host.rivalSomadRig) {
-    const somad = host.rivalSomadRig;
-    somad.setUmbrella(state.weather === 'rain', 0x991b1b);
-    const somadPos = somad.group.position;
-    let somadArriving = false;
-    if (somad.group.userData.rivalArriving) {
-      // Walk in from the street to the gate spot (-1.15, 6.45), then stand facing the kos.
-      const dx = -1.15 - somadPos.x;
-      const dz = 6.45 - somadPos.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist < 0.18) {
-        somadPos.set(-1.15, 0.02, 6.45);
-        somad.group.rotation.y = Math.PI;
-        somad.setWalking(false);
-        somad.group.userData.rivalArriving = false;
-        host.onRivalArrived?.(Number(somad.group.userData.rivalStage ?? 0));
-      } else {
-        const step = Math.min(dist, dt * 1.5);
-        somadPos.x += (dx / dist) * step;
-        somadPos.z += (dz / dist) * step;
-        somad.group.rotation.y = Math.atan2(dx, dz);
-        somad.setWalking(true);
-        somadArriving = true;
-      }
-    }
-    const rivalDist = Math.hypot(somadPos.x - playerPos.x, somadPos.z - playerPos.z);
-    if (somadArriving || rivalDist < 15) {
-      somad.update(dt);
+    host.rivalSomadRig.setUmbrella(state.weather === 'rain', 0x991b1b);
+    const rivalDist = Math.hypot(
+      host.rivalSomadRig.group.position.x - playerPos.x,
+      host.rivalSomadRig.group.position.z - playerPos.z
+    );
+    if (rivalDist < 15) {
+      host.rivalSomadRig.update(dt);
     } else if (rivalDist < 24 && host.animFrameParity === 0) {
-      somad.update(dt * 2);
+      host.rivalSomadRig.update(dt * 2);
     }
   }
 

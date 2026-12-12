@@ -83,7 +83,7 @@ test('tanpa gangguan lain, petunjuk jatuh ke sampah / bab / fallback', () => {
   );
 });
 
-test('malam hari mengingatkan pulang ke Rumah Juragan', () => {
+test('malam hari mengingatkan tombol Tidur', () => {
   const st = base();
   st.trashSpots = st.trashSpots.map((t) => ({ ...t, active: false }));
   st.rooms = st.rooms.map((r) => ({ ...r, lampBroken: false }));
@@ -96,5 +96,5 @@ test('malam hari mengingatkan pulang ke Rumah Juragan', () => {
     day1Prefix: '',
     activeTrash: 0,
   });
-  assert.match(text, /Rumah Juragan/);
+  assert.match(text, /tombol Tidur/);
 });

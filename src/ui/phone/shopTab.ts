@@ -162,17 +162,6 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
               } else {
                 btnHtml = `<button class="phone-shop-btn ${canBuy ? 'buy' : 'locked'} shop-row-cta" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>${formatRp(item.price)}</button>`;
               }
-              // Bulk install: furniture is per-room, but one tap can fit every room that
-              // lacks it (existing stock is consumed first, the rest is bought at once).
-              if (!installed) {
-                const missingRooms = st.rooms.filter((r) => !r.furniture[item.id]);
-                if (missingRooms.length >= 2) {
-                  const needBuy = Math.max(0, missingRooms.length - stock);
-                  const bulkCost = needBuy * item.price;
-                  const bulkDisabled = st.money < bulkCost;
-                  btnHtml = `<span style="display:flex;flex-direction:column;gap:4px;">${btnHtml}<button class="phone-shop-btn ${bulkDisabled ? 'locked' : 'stock'} shop-row-cta" data-shop-buy-all="${item.id}" ${bulkDisabled ? 'disabled' : ''}>Semua Kamar ×${missingRooms.length} · ${bulkCost > 0 ? formatRp(bulkCost) : 'Stok'}</button></span>`;
-                }
-              }
               const isReqItem = item.id === 'ac' && requestedAc;
               return `
                 <div class="phone-shop-row ${installed ? 'installed' : ''}${isReqItem ? ' shop-requested' : ''}">
@@ -213,7 +202,7 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
           <h4>Panduan Toko Online</h4>
           <ul class="phone-guide-list">
             <li><b>1. Pilih Kamar:</b> Ketuk <b>K.101 / K.102 / K.103</b> di atas (kamar kosong butuh Kasur dulu biar bisa dihuni).</li>
-            <li><b>2. Beli &amp; Langsung Pasang:</b> Ketuk tombol harga — barang terpasang di kamar terpilih. Tombol <b>Semua Kamar</b> memasang furnitur yang sama ke semua kamar yang belum punya (stok dipakai dulu, sisanya dibeli sekaligus).</li>
+            <li><b>2. Beli &amp; Langsung Pasang:</b> Ketuk tombol harga — barang otomatis terpasang di kamar terpilih!</li>
             <li><b>3. Tab Renovasi, Peliharaan, &amp; Staf:</b> Upgrade bangunan &amp; tema di Renovasi, adopsi hewan di Peliharaan, dan rekrut/atur gaji staf di tab Staf.</li>
           </ul>
           <button type="button" class="phone-guide-btn" id="btn-dismiss-shop-guide">Tutup Panduan</button>
@@ -299,7 +288,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
         `
       : '';
     const upgCategoryOf = (id: GlobalUpgradeType): 'fasad' | 'ekspansi' | 'fasilitas' => {
-      if (id === 'fasad_mewah' || id === 'taman_mewah' || id === 'kolam_mewah' || id === 'rumah_juragan_dasar' || id === 'rumah_juragan_rapi' || id === 'rumah_juragan_mewah') return 'fasad';
+      if (id === 'fasad_mewah' || id === 'taman_mewah' || id === 'kolam_mewah') return 'fasad';
       if (id === 'lantai_2' || id === 'lahan_baru' || id === 'blok_b_lantai_2') return 'ekspansi';
       return 'fasilitas';
     };
@@ -325,13 +314,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
       const buyOnSiteOnly = upg.id === 'lahan_baru' && !bought;
       const needsZone2 = upg.id === 'kolam_mewah' && !st.upgrades.lahan_baru;
       const needsBlockBPre = upg.id === 'blok_b_lantai_2' && (!st.upgrades.lahan_baru || !st.upgrades.lantai_2);
-      const buyJuraganLandOnSite = upg.id === 'rumah_juragan_dasar' && !bought;
-      const needsJuraganPre0 =
-        upg.id === 'rumah_juragan_dasar' && ((st.tenantsServed ?? 0) < 2 || st.money < 3_000_000);
-      const needsJuraganPre1 = upg.id === 'rumah_juragan_rapi' && !st.upgrades.rumah_juragan_dasar;
-      const needsJuraganPre2 =
-        upg.id === 'rumah_juragan_mewah' && (!st.upgrades.rumah_juragan_rapi || (st.tenantsServed ?? 0) < 8);
-      const lockedByPre = needsZone2 || needsBlockBPre || needsJuraganPre0 || needsJuraganPre1 || needsJuraganPre2 || buyOnSiteOnly || buyJuraganLandOnSite;
+      const lockedByPre = needsZone2 || needsBlockBPre || buyOnSiteOnly;
       const canBuy = !bought && !lockedByPre && st.money >= upg.price;
       const cat = upgCategoryOf(upg.id);
       const btnText = bought
@@ -344,17 +327,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
             ? 'Buka Zona 2 Dulu'
             : needsBlockBPre
               ? 'Butuh Lt.2 & Blok B'
-              : buyJuraganLandOnSite
-                ? 'Beli di Tanahnya (Seberang Jalan)'
-                : needsJuraganPre0
-                ? (st.tenantsServed ?? 0) < 2
-                  ? 'Layani 2 Penyewa Dulu'
-                  : 'Kumpulkan Saldo Rp3jt Dulu'
-                : needsJuraganPre1
-                  ? 'Beli Tanah Dulu'
-                  : needsJuraganPre2
-                    ? 'Butuh Tahap Rapi & 8 Penyewa'
-                    : formatRp(upg.price);
+              : formatRp(upg.price);
       const isReqUpg = upg.id === 'wifi_pro' && Boolean(requestedWifiRoom);
       const showLoanHint = upg.id === 'lantai_2' && !bought && !lockedByPre && !canBuy;
       return `
@@ -379,7 +352,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
           <div class="phone-shop-card-name">Pohon Bonsai (${bonsaiStock} stok)</div>
           <div class="phone-shop-card-meta">Taruh bebas di halaman</div>
           <div style="display:flex;gap:5px;margin-top:4px;">
-            <button data-buy-plant="bonsai" class="phone-shop-btn ${st.money >= 250_000 ? 'buy' : 'locked'}" style="flex:1;" ${st.money >= 250_000 ? '' : 'disabled'}>Beli ${formatRp(250_000)}</button>
+            <button data-buy-plant="bonsai" class="phone-shop-btn ${st.money >= 75_000 ? 'buy' : 'locked'}" style="flex:1;" ${st.money >= 75_000 ? '' : 'disabled'}>Beli ${formatRp(75_000)}</button>
             <button data-place-plant="bonsai" class="phone-shop-btn ${bonsaiStock > 0 ? 'install' : 'locked'}" style="flex:1;" ${bonsaiStock > 0 ? '' : 'disabled'}>Taruh Sini</button>
           </div>
         </div>
@@ -388,7 +361,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
           <div class="phone-shop-card-name">Japanese Maple (${mapleStock} stok)</div>
           <div class="phone-shop-card-meta">Terpasang: ${placedPlants} pohon</div>
           <div style="display:flex;gap:5px;margin-top:4px;">
-            <button data-buy-plant="maple" class="phone-shop-btn ${st.money >= 375_000 ? 'buy' : 'locked'}" style="flex:1;" ${st.money >= 375_000 ? '' : 'disabled'}>Beli ${formatRp(375_000)}</button>
+            <button data-buy-plant="maple" class="phone-shop-btn ${st.money >= 180_000 ? 'buy' : 'locked'}" style="flex:1;" ${st.money >= 180_000 ? '' : 'disabled'}>Beli ${formatRp(180_000)}</button>
             <button data-place-plant="maple" class="phone-shop-btn ${mapleStock > 0 ? 'install' : 'locked'}" style="flex:1;" ${mapleStock > 0 ? '' : 'disabled'}>Taruh Sini</button>
           </div>
           ${placedPlants > 0 ? `<button id="phone-remove-nearest-plant" class="phone-shop-btn" style="margin-top:5px;width:100%;background:#fee2e2;color:#b91c1c;">Cabut Terdekat</button>` : ''}
@@ -486,7 +459,7 @@ function renderShopPetSection(ctx: ShopSectionCtx): string {
 function renderShopStaffSection(ctx: ShopSectionCtx): string {
   const { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds } = ctx;
     const staffOwned = Boolean(st.staffHired);
-    const canBuyStaff = !staffOwned && st.money >= 1_000_000;
+    const canBuyStaff = !staffOwned && st.money >= 2_500_000;
     const laundryStaffOwned = Boolean(st.laundryStaffHired);
     const hasLaundry = st.sideBusiness === 'laundry';
     const canBuyLaundryStaff = !laundryStaffOwned && hasLaundry && st.money >= 1_500_000;
@@ -500,7 +473,7 @@ function renderShopStaffSection(ctx: ShopSectionCtx): string {
               staffOwned
                 ? staffSalaryPanel('ujang', st)
                 : `<button id="phone-hire-staff" class="phone-shop-btn ${canBuyStaff ? 'buy' : 'locked'}" ${canBuyStaff ? '' : 'disabled'}>
-              ${formatRp(1_000_000)}
+              ${formatRp(2_500_000)}
             </button>`
             }
           </div>

@@ -23,10 +23,6 @@ export interface EnvironmentBuilderHost {
   yardFloorMat: THREE.MeshStandardMaterial | null;
   laundryExpansionLotGroup?: THREE.Group | null;
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
-  /** Optional: receive each Juragan-home upgrade stage group (0 empty lot, 1 simple, 2 upgraded, 3 luxury). */
-  registerJuraganHomeStage?: (stage: number, group: THREE.Group) => void;
-  /** Optional: register the (stage-dependent) Juragan lot collider box once. */
-  registerJuraganLotCollider?: (box: AABB) => void;
   addBox(
     w: number,
     h: number,
@@ -52,12 +48,10 @@ export function buildEnvironmentWorld(host: EnvironmentBuilderHost): void {
   const roofTex = makeRoofTexture();
   const houseConfigs = [
     { x: -13, z: 22.9, w: 7.0, h: 3.5, d: 5.2, wall: 0xfde8d8, roof: 0xc4562a, faceRoad: true },
+    { x: -1.5, z: 22.9, w: 6.6, h: 3.4, d: 5.0, wall: 0xe6f4ea, roof: 0x9a3412, faceRoad: true },
     { x: 11, z: 22.9, w: 6.8, h: 3.4, d: 5.2, wall: 0xe3e8fa, roof: 0xb54420, faceRoad: true },
   ];
   buildNeighborHouses(host, houseConfigs, roofTex);
-  // The Juragan's own home (middle lot, x=-1.5): a richer dedicated build — two floors,
-  // balcony, porch swing, garden and stone path, hedged off from the neighbor lots.
-  buildJuraganHome(host, roofTex);
   buildPerimeterTreesAndLamp(host);
 }
 
@@ -171,11 +165,9 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
     host.scene.add(zbar);
   }
 
-  // Warm sidewalks of EQUAL width on both sides (3m each, wide enough that no grey
-  // verge strips show): Kos side z = 4.72..7.72, across the street z = 14.72..17.72.
-  // The road itself stays a full 7m between the curbs (7.72..14.72).
-  host.addBox(160, 0.12, 3.0, 0, 0.06, 6.22, host.mat(0xdfbfa5, 0.86), host.scene, false, true);
-  host.addBox(160, 0.12, 3.0, 0, 0.06, 16.22, host.mat(0xdfbfa5, 0.86), host.scene, false, true);
+  // Wide warm sidewalk on Kos side (z = 6.08..7.72) AND extra-wide 3.5m sidewalk across the street (z = 14.72..18.22) — road stays a full 7m!
+  host.addBox(160, 0.12, 1.65, 0, 0.06, 6.9, host.mat(0xdfbfa5, 0.86), host.scene, false, true);
+  host.addBox(160, 0.12, 3.5, 0, 0.06, 16.47, host.mat(0xdfbfa5, 0.86), host.scene, false, true);
 
   // Iconic Indonesian Black-and-White painted curbs on BOTH sides of the road (Kanstin Hitam-Putih!)
   const curbBlack = host.mat(0x27272a, 0.8);
@@ -216,10 +208,10 @@ function buildStreetBarriersAndPortal(host: EnvironmentBuilderHost): void {
   for (const bx of [-33.5, 35.5]) {
     const bg = new THREE.Group();
     bg.position.set(bx, 0, 0);
-    // Kos-side sidewalk barrier (z = 4.72..7.72) & across-street sidewalk barrier (z = 14.72..17.72)
+    // Kos-side sidewalk barrier (z = 6.08..7.72) & across-street sidewalk barrier (z = 14.72..18.22)
     for (const [z1, z2] of [
-      [4.85, 7.65],
-      [14.85, 17.6],
+      [6.15, 7.65],
+      [14.85, 18.1],
     ] as const) {
       const len = z2 - z1;
       const cz = (z1 + z2) / 2;
@@ -404,356 +396,6 @@ function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: nu
       floor: 1,
     });
   }
-}
-
-/** Stage 0 — empty sale lot styled EXACTLY like the other expansion lots: wooden
- *  perimeter posts+double rails, bare dirt, and the same elevated TANAH DIJUAL
- *  signboard. The sign is interactable: the land is bought on-site by approaching it. */
-function buildEmptyJuraganLot(host: EnvironmentBuilderHost, g: THREE.Group): void {
-  const W = 6.6;
-  const D = 5.0;
-  const frontZ = D / 2;
-  const fenceZ = frontZ + 2.05;
-  const backZ = -D / 2 - 0.4;
-  const postMat = host.mat(0x78350f, 0.82);
-  const railMat = host.mat(0xa16207, 0.8);
-  host.addBox(W + 0.4, 0.07, D + 2.6, 0, 0.035, 0.6, host.mat(0x8a6f4d, 0.95), g);
-  // Perimeter posts + double rails; front has a center gate gap aligned with the path
-  const railRun = (cx: number, cz: number, len: number, alongX: boolean) => {
-    for (const ry of [0.78, 0.42]) {
-      if (alongX) host.addBox(len, 0.08, 0.08, cx, ry, cz, railMat, g, false, false);
-      else host.addBox(0.08, 0.08, len, cx, ry, cz, railMat, g, false, false);
-    }
-  };
-  railRun(-(0.95 + (W / 2 - 0.95) / 2), fenceZ, W / 2 - 0.95, true);
-  railRun(0.95 + (W / 2 - 0.95) / 2, fenceZ, W / 2 - 0.95, true);
-  railRun(0, backZ, W, true);
-  railRun(-W / 2, (fenceZ + backZ) / 2, fenceZ - backZ, false);
-  railRun(W / 2, (fenceZ + backZ) / 2, fenceZ - backZ, false);
-  for (let px = -W / 2; px <= W / 2 + 0.01; px += W / 4) {
-    host.addBox(0.14, 1.05, 0.14, px, 0.52, fenceZ, postMat, g, false, false);
-    host.addBox(0.14, 1.05, 0.14, px, 0.52, backZ, postMat, g, false, false);
-  }
-  for (const side of [-1, 1]) {
-    for (let pz = backZ + 1.6; pz < fenceZ - 0.4; pz += 1.7) {
-      host.addBox(0.14, 1.05, 0.14, side * (W / 2), 0.52, pz, postMat, g, false, false);
-    }
-    host.addBox(0.28, 1.08, 0.28, side * 0.95, 0.54, fenceZ, postMat, g, false, false);
-  }
-  // Elevated TANAH DIJUAL signboard (same style as the expansion lots), posts BEHIND the board
-  const signTex = makeCanvasTexture(360, 200, (ctx, w, h) => {
-    ctx.fillStyle = '#fef3c7';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#dc2626';
-    ctx.lineWidth = 10;
-    ctx.strokeRect(8, 8, w - 16, h - 16);
-    ctx.fillStyle = '#dc2626';
-    ctx.font = 'bold 42px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('TANAH DIJUAL', w / 2, 74);
-    ctx.fillStyle = '#1e293b';
-    ctx.font = 'bold 22px sans-serif';
-    ctx.fillText('LAHAN JURAGAN', w / 2, 122);
-    ctx.fillStyle = '#475569';
-    ctx.font = 'bold 18px sans-serif';
-    ctx.fillText('Beli di sini Rp2jt', w / 2, 160);
-  });
-  const signPivot = new THREE.Group();
-  signPivot.position.set(0, 0, fenceZ + 0.35);
-  host.addBox(0.12, 2.75, 0.12, -0.88, 1.38, -0.1, postMat, signPivot, true, false);
-  host.addBox(0.12, 2.75, 0.12, 0.88, 1.38, -0.1, postMat, signPivot, true, false);
-  host.addBox(2.35, 1.3, 0.09, 0, 2.28, 0, host.mat(0x64748b, 0.78), signPivot, true, false);
-  const face = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.26, 1.22),
-    new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.55 })
-  );
-  face.position.set(0, 2.28, 0.055);
-  signPivot.add(face);
-  tagInteractable(signPivot, {
-    id: 'juragan_land_sale',
-    kind: 'juragan_land_sale',
-    label: 'Beli Tanah Seberang di Lokasi (Rp2jt)',
-  });
-  host.interactables.push(signPivot);
-  g.add(signPivot);
-  const tuftMat = host.mat(0x5d8a4a, 0.95);
-  const tuftSpots: [number, number][] = [[-2.4, 1.2], [2.2, 0.4], [-1.2, -1.6], [2.8, -1.9], [0.6, 2.6], [-2.9, -0.6]];
-  for (const [tx, tz] of tuftSpots) {
-    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 6), tuftMat);
-    tuft.position.set(tx, 0.15, tz);
-    g.add(tuft);
-  }
-}
-
-/** Stage 1 — the simple starter home: one plain floor, faded walls, bare porch, no sign yet. */
-function buildSimpleJuraganStage(host: EnvironmentBuilderHost, g: THREE.Group, roofTex: ReturnType<typeof makeRoofTexture>): void {
-  // Small starter footprint — the house physically GROWS with each renovation stage.
-  const W = 4.6;
-  const D = 3.6;
-  const frontZ = D / 2;
-  const fenceZ = frontZ + 2.05;
-  host.addBox(W + 0.2, 0.3, D + 0.2, 0, 0.15, 0, host.mat(0x8a8378, 0.9), g);
-  host.addBox(W, 2.4, D, 0, 1.5, 0, host.mat(0xcfc4b2, 0.92), g);
-  host.addBox(W + 0.3, 0.14, D + 0.3, 0, 2.77, 0, host.mat(0xd6d3d1, 0.85), g);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(W, D) * 0.8, 1.5, 4), host.mat(0x8a5a3c, 0.9, roofTex));
-  roof.position.y = 3.5;
-  roof.rotation.y = Math.PI / 4;
-  roof.castShadow = true;
-  g.add(roof);
-  host.addBox(0.96, 2.1, 0.11, -0.4, 1.35, frontZ + 0.05, host.mat(0x6b4a2f, 0.85), g);
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x9db8c4, roughness: 0.3, metalness: 0.1 });
-  host.addBox(1.1, 1.12, 0.06, 1.35, 1.55, frontZ + 0.04, glassMat, g);
-  host.addBox(W * 0.9, 0.2, 1.3, 0, 0.1, frontZ + 0.65, host.mat(0xcac2b4, 0.92), g);
-  const fenceMat = host.mat(0xd8d2c4, 0.9);
-  host.addBox(W * 0.34, 0.75, 0.16, -W * 0.33, 0.38, fenceZ, fenceMat, g);
-  host.addBox(W * 0.34, 0.75, 0.16, W * 0.33, 0.38, fenceZ, fenceMat, g);
-}
-
-/** Stage 1 — tidied-up home: brighter walls, canopy porch with lamp, sign, stone path, small flower bed. */
-function buildUpgradedJuraganStage(host: EnvironmentBuilderHost, g: THREE.Group, roofTex: ReturnType<typeof makeRoofTexture>): void {
-  const W = 5.8;
-  const D = 4.4;
-  const frontZ = D / 2;
-  const fenceZ = frontZ + 2.05;
-  const trimMat = host.mat(0xf8fafc, 0.65);
-  const woodMat = host.mat(0x7c2d12, 0.72);
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.14, metalness: 0.35 });
-  const plinthMat = host.mat(0x64748b, 0.85);
-  host.addBox(W + 0.2, 0.3, D + 0.2, 0, 0.15, 0, plinthMat, g);
-  host.addBox(W, 2.7, D, 0, 1.65, 0, host.mat(0xf6ead8, 0.84), g);
-  host.addBox(W + 0.45, 0.16, D + 0.45, 0, 3.08, 0, trimMat, g);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(W, D) * 0.8, 2.0, 4), host.mat(0x9a3412, 0.76, roofTex));
-  roof.position.y = 4.1;
-  roof.rotation.y = Math.PI / 4;
-  roof.castShadow = true;
-  g.add(roof);
-  host.addBox(1.12, 2.22, 0.09, -0.4, 1.41, frontZ + 0.03, trimMat, g);
-  host.addBox(0.96, 2.1, 0.11, -0.4, 1.37, frontZ + 0.05, woodMat, g);
-  for (const wx of [-2.15, 2.05]) {
-    host.addBox(1.26, 1.28, 0.09, wx, 1.75, frontZ + 0.03, trimMat, g);
-    host.addBox(1.1, 1.12, 0.06, wx, 1.75, frontZ + 0.06, glassMat, g);
-  }
-  host.addBox(W * 0.92, 0.24, 1.5, 0, 0.12, frontZ + 0.72, host.mat(0xe2e8f0, 0.78), g);
-  host.addBox(1.7, 0.12, 0.42, -0.4, 0.06, frontZ + 1.55, plinthMat, g);
-  for (const px of [-2.7, 2.7]) host.addBox(0.24, 2.55, 0.24, px, 1.48, frontZ + 1.25, trimMat, g);
-  const canopy = host.addBox(W * 0.96, 0.12, 1.7, 0, 2.92, frontZ + 0.82, host.mat(0x92400e, 0.6), g);
-  canopy.rotation.x = 0.14;
-  const lamp = new THREE.Mesh(
-    new THREE.SphereGeometry(0.12, 10, 8),
-    new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.9 })
-  );
-  lamp.position.set(-0.4, 2.42, frontZ + 1.25);
-  g.add(lamp);
-  const stoneMat = host.mat(0xb6b3ad, 0.9);
-  for (let i = 0; i < 4; i++) {
-    const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.07, 10), stoneMat);
-    stone.position.set(i % 2 === 0 ? -0.14 : 0.14, 0.035, fenceZ - 0.35 - i * 0.42);
-    stone.receiveShadow = true;
-    g.add(stone);
-  }
-  const fenceMat = host.mat(0xf1f5f9, 0.8);
-  host.addBox(W * 0.34, 0.82, 0.18, -W * 0.33, 0.41, fenceZ, fenceMat, g);
-  host.addBox(W * 0.34, 0.82, 0.18, W * 0.33, 0.41, fenceZ, fenceMat, g);
-  host.addBox(0.28, 1.08, 0.28, -0.95, 0.54, fenceZ, plinthMat, g);
-  host.addBox(0.28, 1.08, 0.28, 0.95, 0.54, fenceZ, plinthMat, g);
-  const signTex = makeCanvasTexture(512, 128, (ctx, w, hh) => {
-    ctx.fillStyle = '#9a3412';
-    ctx.fillRect(0, 0, w, hh);
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(6, 6, w - 12, hh - 12);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 52px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('RUMAH JURAGAN', w / 2, 58);
-    ctx.font = '700 30px system-ui, sans-serif';
-    ctx.fillStyle = '#fde68a';
-    ctx.fillText('Juragan Kos', w / 2, 102);
-  });
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.6, 0.08), [
-    host.mat(0x9a3412, 0.6),
-    host.mat(0x9a3412, 0.6),
-    host.mat(0x9a3412, 0.6),
-    host.mat(0x9a3412, 0.6),
-    new THREE.MeshBasicMaterial({ map: signTex }),
-    new THREE.MeshBasicMaterial({ map: signTex }),
-  ]);
-  sign.position.set(0, 1.52, fenceZ + 0.06);
-  sign.castShadow = true;
-  g.add(sign);
-}
-
-/** The Juragan's own home across the street (middle lot x=-1.5, z=22.9), largest stage:
- *  one-floor premium build — stone trim, wall lamps, porch swing, flower beds, stone path,
- *  hedge-separated lot and its "RUMAH JURAGAN" sign. The house GROWS each stage
- *  (4.6×3.6 simple -> 5.8×4.4 upgraded -> 7.8×5.8 premium), never upward. */
-function buildJuraganHome(host: EnvironmentBuilderHost, roofTex: ReturnType<typeof makeRoofTexture>): void {
-  const W = 7.8;
-  const D = 5.8;
-  const frontZ = D / 2;
-  const fenceZ = frontZ + 2.05;
-  const wallMat = host.mat(0xf6ead8, 0.84);
-  const trimMat = host.mat(0xf8fafc, 0.65);
-  const woodMat = host.mat(0x7c2d12, 0.72);
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.14, metalness: 0.35 });
-  const plinthMat = host.mat(0x64748b, 0.85);
-  const tileMat = host.mat(0xe2e8f0, 0.78);
-  const canopyMat = host.mat(0x92400e, 0.6);
-  const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.1 });
-
-  // Three progressive builds on the same lot (simple -> upgraded -> luxury); KosWorld
-  // toggles visibility by player progress. Stage 2 (existing full build) is `g` below.
-  const makeStage = (stage: number): THREE.Group => {
-    const gr = new THREE.Group();
-    gr.position.set(-1.5, 0, 22.9);
-    gr.rotation.y = Math.PI; // front porch faces the road (-Z world)
-    gr.visible = stage === 0;
-    host.scene.add(gr);
-    host.registerJuraganHomeStage?.(stage, gr);
-    return gr;
-  };
-  buildEmptyJuraganLot(host, makeStage(0));
-  buildSimpleJuraganStage(host, makeStage(1), roofTex);
-  buildUpgradedJuraganStage(host, makeStage(2), roofTex);
-  const g = makeStage(3);
-
-  // Foundation + ONE floor only (the Juragan home never grows upward — renovations are
-  // finishes/interior quality, expressed here as premium facade + porch details)
-  host.addBox(W + 0.2, 0.3, D + 0.2, 0, 0.15, 0, plinthMat, g);
-  host.addBox(W, 2.7, D, 0, 1.65, 0, wallMat, g);
-  host.addBox(W + 0.45, 0.16, D + 0.45, 0, 3.08, 0, trimMat, g);
-  // Stone trim band across the front facade (premium finish)
-  host.addBox(W * 0.98, 0.34, 0.08, 0, 2.62, frontZ + 0.02, host.mat(0xb6b3ad, 0.85), g);
-
-  // Pitched roof + chimney (sits directly on the single floor's fascia)
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(W, D) * 0.8, 2.2, 4), host.mat(0x9a3412, 0.76, roofTex));
-  roof.position.set(0, 4.16, 0);
-  roof.rotation.y = Math.PI / 4;
-  roof.castShadow = true;
-  g.add(roof);
-  host.addBox(0.5, 1.1, 0.5, 1.7, 4.0, -1.1, plinthMat, g);
-
-  // Front door + ground-floor windows
-  host.addBox(1.12, 2.22, 0.09, -0.4, 1.41, frontZ + 0.03, trimMat, g);
-  host.addBox(0.96, 2.1, 0.11, -0.4, 1.37, frontZ + 0.05, woodMat, g);
-  host.addBox(0.06, 0.16, 0.05, 0.02, 1.33, frontZ + 0.12, host.mat(0xfbbf24, 0.35), g);
-  for (const wx of [-2.15, 2.05]) {
-    host.addBox(1.26, 1.28, 0.09, wx, 1.75, frontZ + 0.03, trimMat, g);
-    host.addBox(1.1, 1.12, 0.06, wx, 1.75, frontZ + 0.06, glassMat, g);
-    host.addBox(0.06, 1.14, 0.08, wx, 1.75, frontZ + 0.07, trimMat, g);
-    host.addBox(1.14, 0.06, 0.08, wx, 1.75, frontZ + 0.07, trimMat, g);
-  }
-
-  // Premium one-floor details: twin wall lamps flanking the door + potted plants on the porch
-  for (const lx of [-1.15, 0.35]) {
-    const wallLamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), lampMat);
-    wallLamp.position.set(lx, 2.3, frontZ + 0.14);
-    g.add(wallLamp);
-  }
-  for (const px of [-1.2, 0.4]) {
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.26, 10), host.mat(0xb45309, 0.78));
-    pot.position.set(px, 0.37, frontZ + 0.85);
-    pot.castShadow = true;
-    g.add(pot);
-    const plant = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8), host.mat(0x22c55e, 0.75));
-    plant.position.set(px, 0.62, frontZ + 0.85);
-    plant.castShadow = true;
-    g.add(plant);
-  }
-
-  // Porch: tiled floor, step, pillars, sloped canopy, hanging lamp, swing bench
-  host.addBox(W * 0.92, 0.24, 1.5, 0, 0.12, frontZ + 0.72, tileMat, g);
-  host.addBox(1.7, 0.12, 0.42, -0.4, 0.06, frontZ + 1.55, plinthMat, g);
-  for (const px of [-2.7, 2.7]) {
-    host.addBox(0.24, 2.55, 0.24, px, 1.48, frontZ + 1.25, trimMat, g);
-    host.addBox(0.3, 0.32, 0.3, px, 0.36, frontZ + 1.25, plinthMat, g);
-  }
-  const canopy = host.addBox(W * 0.96, 0.12, 1.7, 0, 2.92, frontZ + 0.82, canopyMat, g);
-  canopy.rotation.x = 0.14;
-  const hangLamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), lampMat);
-  hangLamp.position.set(-0.4, 2.42, frontZ + 1.25);
-  g.add(hangLamp);
-  const swingSeat = host.addBox(1.55, 0.08, 0.45, 1.95, 0.62, frontZ + 0.85, woodMat, g);
-  swingSeat.rotation.x = 0.04;
-  const swingBack = host.addBox(1.55, 0.5, 0.07, 1.95, 0.95, frontZ + 0.62, woodMat, g);
-  swingBack.rotation.x = -0.18;
-  for (const cx of [1.3, 2.6]) {
-    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 2.0, 6), plinthMat);
-    chain.position.set(cx, 1.85, frontZ + 0.95);
-    chain.rotation.x = 0.1;
-    g.add(chain);
-  }
-
-  // Flower beds flanking the porch + stepping-stone path from the gate
-  const soilMat = host.mat(0x5b4632, 0.95);
-  const flowerMats = [host.mat(0xec4899, 0.7), host.mat(0xfacc15, 0.7), host.mat(0xf8fafc, 0.7), host.mat(0xf97316, 0.7)];
-  for (const side of [-1, 1]) {
-    host.addBox(2.3, 0.16, 0.42, side * 2.05, 0.08, frontZ + 1.62, soilMat, g);
-    for (let i = 0; i < 6; i++) {
-      const flower = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), flowerMats[(i + (side > 0 ? 1 : 0)) % flowerMats.length]);
-      flower.position.set(side * 2.05 - 0.95 + i * 0.38, 0.24, frontZ + 1.62);
-      g.add(flower);
-    }
-  }
-  const stoneMat = host.mat(0xb6b3ad, 0.9);
-  for (let i = 0; i < 5; i++) {
-    const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.07, 10), stoneMat);
-    stone.position.set(i % 2 === 0 ? -0.14 : 0.14, 0.035, fenceZ - 0.35 - i * 0.42);
-    stone.receiveShadow = true;
-    g.add(stone);
-  }
-
-  // Front fence with gate gap + "RUMAH JURAGAN" sign over the gate
-  const fenceMat = host.mat(0xf1f5f9, 0.8);
-  host.addBox(W * 0.34, 0.82, 0.18, -W * 0.33, 0.41, fenceZ, fenceMat, g);
-  host.addBox(W * 0.34, 0.82, 0.18, W * 0.33, 0.41, fenceZ, fenceMat, g);
-  host.addBox(0.28, 1.08, 0.28, -0.95, 0.54, fenceZ, plinthMat, g);
-  host.addBox(0.28, 1.08, 0.28, 0.95, 0.54, fenceZ, plinthMat, g);
-  const signTex = makeCanvasTexture(512, 128, (ctx, w, hh) => {
-    ctx.fillStyle = '#9a3412';
-    ctx.fillRect(0, 0, w, hh);
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(6, 6, w - 12, hh - 12);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 52px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('RUMAH JURAGAN', w / 2, 58);
-    ctx.font = '700 30px system-ui, sans-serif';
-    ctx.fillStyle = '#fde68a';
-    ctx.fillText('Juragan Kos', w / 2, 102);
-  });
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.6, 0.08), [
-    host.mat(0x9a3412, 0.6),
-    host.mat(0x9a3412, 0.6),
-    host.mat(0x9a3412, 0.6),
-    host.mat(0x9a3412, 0.6),
-    new THREE.MeshBasicMaterial({ map: signTex }),
-    new THREE.MeshBasicMaterial({ map: signTex }),
-  ]);
-  sign.position.set(0, 1.52, fenceZ + 0.06);
-  sign.castShadow = true;
-  g.add(sign);
-
-  // Hedge rows separating this lot from the neighbor houses on both sides
-  const hedgeMat = host.mat(0x166534, 0.9);
-  const hedgeLen = fenceZ + D / 2;
-  const hedgeCenterZ = (fenceZ - D / 2) / 2;
-  for (const side of [-1, 1]) {
-    host.addBox(0.35, 0.85, hedgeLen, side * (W / 2 + 0.85), 0.42, hedgeCenterZ, hedgeMat, g);
-  }
-
-  // Solid collider footprint (mutated per stage by KosWorld: tiny on the empty lot,
-  // full house footprint once built). Fallback: push statically when no registry host.
-  const lotBox: AABB = {
-    minX: -1.5 - W / 2 - 0.18,
-    maxX: -1.5 + W / 2 + 0.18,
-    minZ: 22.9 - D / 2 - 2.22,
-    maxZ: 22.9 + D / 2 + 0.18,
-    floor: 1,
-  };
-  if (host.registerJuraganLotCollider) host.registerJuraganLotCollider(lotBox);
-  else host.colliders.push(lotBox);
 }
 
 function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
