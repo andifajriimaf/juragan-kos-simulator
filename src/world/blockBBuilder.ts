@@ -254,7 +254,8 @@ export function buildBlockBExpansionGroup(
   host.addBox(2.9, 0.2, 2.0, 7.25, floor2Y + 0.08, -2.15, modSlateMat, host.blockBSecondFloorGroup);
   host.addBox(2.9, 0.07, 0.07, 7.25, floor2Y + 1.0, -1.22, modSlateMat, host.blockBSecondFloorGroup);
   host.addBox(2.85, 0.84, 0.04, 7.25, floor2Y + 0.54, -1.22, modGlassRail, host.blockBSecondFloorGroup, false, false);
-  host.colliders.push({ minX: 5.83, maxX: 8.68, minZ: -1.26, maxZ: -1.18, floor: 2, requireBlockB: true });
+  // NOTE: no collider on the skybridge front rail — the lift-to-balcony junction at
+  // X 5.8..8.7 must stay walkable (the rail is visual glass at the slab edge).
   // Side, rear, & divider walls for Blok B Lantai 2 (extended VIP depth!)
   host.addBox(0.22, 3.2, 9.25, bx - 6.0, floor2Y + 1.68, -8.08, wallCream, host.blockBSecondFloorGroup);
   host.addBox(0.22, 3.2, 9.25, bx + 6.0, floor2Y + 1.68, -8.08, wallCream, host.blockBSecondFloorGroup);
@@ -292,8 +293,8 @@ export function buildBlockBExpansionGroup(
   }
   host.addBox(12.2, 0.07, 0.07, bx, floor2Y + 1.0, -1.22, modSlateMat, host.blockBSecondFloorGroup);
   host.addBox(12.1, 0.84, 0.04, bx, floor2Y + 0.54, -1.22, modGlassRail, host.blockBSecondFloorGroup, false, false);
-  // Balcony glass railings are solid too (front run + right-end return), previously pass-through
-  host.colliders.push({ minX: bx - 6.05, maxX: bx + 6.05, minZ: -1.26, maxZ: -1.18, floor: 2, requireBlockB: true });
+  // Right-end balcony railing return stays solid (dead-end safety edge, not on any route);
+  // the front run has NO collider so the lift ↔ skybridge ↔ balcony junction stays walkable.
   host.colliders.push({ minX: bx + 6.08, maxX: bx + 6.16, minZ: -3.48, maxZ: -1.22, floor: 2, requireBlockB: true });
   // Matching luxury white-marble pillars + gold trim + warm LED sconces for Blok B Lantai 2 when 'fasad_mewah' is active!
   host.blockBFloor2LuxPillars.visible = false;
