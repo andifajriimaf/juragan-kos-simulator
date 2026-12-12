@@ -1911,10 +1911,6 @@ class JuraganKosGame {
       sfx.playClick();
       this.openSettingsModal();
     });
-    document.getElementById('btn-title-settings-menu')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.openSettingsModal();
-    });
 
     document.getElementById('btn-sandbox-start')!.addEventListener('click', () => {
       sfx.playClick();
