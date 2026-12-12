@@ -122,7 +122,7 @@ export const ECONOMY_CONFIG = {
   kosMelati: {
     startChapter: 3,
     baseCheapRent: 280_000,
-    buyoutPrice: 15_000_000,
+    buyoutPrice: 12_000_000,
     ratingStart: 3.4,
     ratingMax: 4.35,
   },
