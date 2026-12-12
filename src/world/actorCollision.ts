@@ -35,7 +35,7 @@ export function resolveNpcColliderPushout(
     if (c.requireLuxLaundry && (state.sideBusiness !== 'laundry' || !state.upgrades.laundry_mewah)) continue;
     if (c.isLaundryDoor && state.laundry?.doorOpen) continue;
     // Never pinch NPCs against yard/poolside benches (benches still collide for the player, while NPCs route cleanly around them!)
-    if (c.minZ >= 3.5 && c.maxZ <= 4.7 && c.minX >= -5.5 && c.maxX <= -3.1) continue;
+    if (c.minZ >= 2.8 && c.maxZ <= 3.7 && c.minX >= -5.5 && c.maxX <= -3.1) continue;
     if (c.requireKolamMewah && c.maxX - c.minX < 1.2) continue;
     const closestX = Math.max(c.minX, Math.min(pos.x, c.maxX));
     const closestZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
@@ -178,7 +178,7 @@ export function steerAroundActors(
     if (c.requireBasicLaundry && (state.sideBusiness !== 'laundry' || state.upgrades.laundry_mewah)) continue;
     if (c.requireLuxLaundry && (state.sideBusiness !== 'laundry' || !state.upgrades.laundry_mewah)) continue;
       if (c.isLaundryDoor && state.laundry?.doorOpen) continue;
-      if (skipBench && c.minZ >= 3.5 && c.maxZ <= 4.7 && c.minX >= -5.5 && c.maxX <= -3.1) continue;
+      if (skipBench && c.minZ >= 2.8 && c.maxZ <= 3.7 && c.minX >= -5.5 && c.maxX <= -3.1) continue;
       if (skipBench && c.requireKolamMewah && c.maxX - c.minX < 1.2) continue;
 
       const clX = Math.max(c.minX, Math.min(lookX, c.maxX));
