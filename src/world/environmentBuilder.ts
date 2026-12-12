@@ -261,8 +261,8 @@ function buildExpansionLots(host: EnvironmentBuilderHost): void {
   const futureLotBackMat = host.mat(0x64748b, 0.78);
   let futureLotIdx = 0;
   for (const lot of [
-    { cx: -23.9, cz: -2.56, w: 10.6, d: 14.32, signX: -23.9, signZ: 3.74, rotY: 0.12, faceNegZ: false },
-    { cx: -13.3, cz: -2.56, w: 10.6, d: 14.32, signX: -13.3, signZ: 3.74, rotY: 0.12, faceNegZ: false },
+    { cx: -26.4, cz: -1.14, w: 10.6, d: 14.32, signX: -26.4, signZ: 5.15, rotY: 0.12, faceNegZ: false },
+    { cx: -14.8, cz: -1.14, w: 10.6, d: 14.32, signX: -14.8, signZ: 5.15, rotY: 0.12, faceNegZ: false },
     { cx: 28.4, cz: -1.14, w: 10.6, d: 14.32, signX: 28.4, signZ: 5.15, rotY: -0.12, faceNegZ: false },
     // Across-the-street far-left & far-right expansion lots (flush to across-street sidewalk z=18.28, facing road -Z)
     { cx: -25.4, cz: 24.28, w: 12.6, d: 12.0, signX: -25.4, signZ: 19.15, rotY: Math.PI - 0.12, faceNegZ: true },
@@ -281,21 +281,14 @@ function buildExpansionLots(host: EnvironmentBuilderHost): void {
     host.addBox(lot.w, 0.08, 0.08, lot.cx, 0.42, frontZ, futureLotRailMat, lotGroup, false, false);
     host.addBox(lot.w, 0.08, 0.08, lot.cx, 0.78, backZ, futureLotRailMat, lotGroup, false, false);
     host.addBox(0.08, 0.08, lot.d, minX, 0.78, lot.cz, futureLotRailMat, lotGroup, false, false);
-    // Lot whose east edge meets the kos west fence (x=-8): skip its east rail — the kos
-    // fence already forms that boundary, otherwise two fences overlap on the same line.
-    const skipEastFence = maxX >= -8.05;
-    if (!skipEastFence) {
-      host.addBox(0.08, 0.08, lot.d, maxX, 0.78, lot.cz, futureLotRailMat, lotGroup, false, false);
-    }
+    host.addBox(0.08, 0.08, lot.d, maxX, 0.78, lot.cz, futureLotRailMat, lotGroup, false, false);
     for (let px = minX; px <= maxX + 0.01; px += lot.w / 4) {
       host.addBox(0.14, 1.05, 0.14, px, 0.52, maxZ, futureLotPostMat, lotGroup, false, false);
       host.addBox(0.14, 1.05, 0.14, px, 0.52, minZ, futureLotPostMat, lotGroup, false, false);
     }
     for (let pz = minZ + 3.35; pz < maxZ - 0.5; pz += 3.35) {
       host.addBox(0.14, 1.05, 0.14, minX, 0.52, pz, futureLotPostMat, lotGroup, false, false);
-      if (!skipEastFence) {
-        host.addBox(0.14, 1.05, 0.14, maxX, 0.52, pz, futureLotPostMat, lotGroup, false, false);
-      }
+      host.addBox(0.14, 1.05, 0.14, maxX, 0.52, pz, futureLotPostMat, lotGroup, false, false);
     }
     // Prominent elevated "TANAH DIJUAL" signboard with posts mounted behind the board (z = -0.10) so zero wood pokes through the text!
     const signPivot = new THREE.Group();
@@ -314,13 +307,6 @@ function buildExpansionLots(host: EnvironmentBuilderHost): void {
     });
     host.interactables.push(signPivot);
     lotGroup.add(signPivot);
-    // Perimeter fence colliders: solid wood you stop AT, not through.
-    host.colliders.push({ minX, maxX, minZ: frontZ - 0.09, maxZ: frontZ + 0.09, floor: 1 });
-    host.colliders.push({ minX, maxX, minZ: backZ - 0.09, maxZ: backZ + 0.09, floor: 1 });
-    host.colliders.push({ minX: minX - 0.09, maxX: minX + 0.09, minZ, maxZ, floor: 1 });
-    if (!skipEastFence) {
-      host.colliders.push({ minX: maxX - 0.09, maxX: maxX + 0.09, minZ, maxZ, floor: 1 });
-    }
     host.scene.add(lotGroup);
     if (futureLotIdx === 3) {
       host.laundryExpansionLotGroup = lotGroup;
@@ -510,7 +496,6 @@ function buildSimpleJuraganStage(host: EnvironmentBuilderHost, g: THREE.Group, r
   host.addBox(W, 2.4, D, 0, 1.5, 0, host.mat(0xcfc4b2, 0.92), g);
   host.addBox(W + 0.3, 0.14, D + 0.3, 0, 2.77, 0, host.mat(0xd6d3d1, 0.85), g);
   const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(W, D) * 0.8, 1.5, 4), host.mat(0x8a5a3c, 0.9, roofTex));
-  roof.name = 'juraganRoof';
   roof.position.y = 3.5;
   roof.rotation.y = Math.PI / 4;
   roof.castShadow = true;
@@ -538,7 +523,6 @@ function buildUpgradedJuraganStage(host: EnvironmentBuilderHost, g: THREE.Group,
   host.addBox(W, 2.7, D, 0, 1.65, 0, host.mat(0xf6ead8, 0.84), g);
   host.addBox(W + 0.45, 0.16, D + 0.45, 0, 3.08, 0, trimMat, g);
   const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(W, D) * 0.8, 2.0, 4), host.mat(0x9a3412, 0.76, roofTex));
-  roof.name = 'juraganRoof';
   roof.position.y = 4.1;
   roof.rotation.y = Math.PI / 4;
   roof.castShadow = true;
@@ -643,7 +627,6 @@ function buildJuraganHome(host: EnvironmentBuilderHost, roofTex: ReturnType<type
 
   // Pitched roof + chimney (sits directly on the single floor's fascia)
   const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(W, D) * 0.8, 2.2, 4), host.mat(0x9a3412, 0.76, roofTex));
-  roof.name = 'juraganRoof';
   roof.position.set(0, 4.16, 0);
   roof.rotation.y = Math.PI / 4;
   roof.castShadow = true;
@@ -785,15 +768,13 @@ function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
     host.addFluffyTree(tx, tz, 0.95 + Math.random() * 0.35);
   }
 
-  // Street lamp post — set back at the inner edge of the widened sidewalk (just behind
-  // the fence line) with its arm reaching over the road; solid collider like the PLN poles.
+  // Street lamp post
   const poleMat = host.mat(0x334155, 0.55);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 4.6, 14), poleMat);
-  pole.position.set(-7.2, 2.3, 4.95);
+  pole.position.set(-7.2, 2.3, 6.22);
   pole.castShadow = true;
   host.scene.add(pole);
-  host.colliders.push({ minX: -7.38, maxX: -7.02, minZ: 4.77, maxZ: 5.13, floor: 1 });
-  host.addBox(0.1, 0.1, 2.3, -7.2, 4.55, 6.1, poleMat);
+  host.addBox(0.9, 0.1, 0.1, -6.8, 4.55, 7.0, poleMat);
   const lampGlobe = new THREE.Mesh(
     new THREE.SphereGeometry(0.22, 16, 12),
     new THREE.MeshStandardMaterial({
@@ -803,7 +784,7 @@ function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
       roughness: 0.2,
     })
   );
-  lampGlobe.position.set(-7.2, 4.42, 7.2);
+  lampGlobe.position.set(-6.5, 4.42, 7.2);
   host.scene.add(lampGlobe);
 }
 

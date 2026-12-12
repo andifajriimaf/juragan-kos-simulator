@@ -52,8 +52,7 @@ export type GlobalUpgradeType =
   | 'laundry_mewah'
   | 'rumah_juragan_dasar'
   | 'rumah_juragan_rapi'
-  | 'rumah_juragan_mewah'
-  | 'plang_kos_mewah';
+  | 'rumah_juragan_mewah';
 
 export type TenantTrait = 'rapi' | 'jorok' | 'berisik' | 'pelit' | 'ramah';
 

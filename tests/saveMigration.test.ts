@@ -57,7 +57,6 @@ function makeMinimalState(overrides: Partial<GameState> = {}): GameState {
       rumah_juragan_dasar: false,
       rumah_juragan_rapi: false,
       rumah_juragan_mewah: false,
-      plang_kos_mewah: false,
     },
     sideBusiness: 'laundry',
     laundry: { customers: [], machines: [], held: null, todayCustomersServed: 0, todayClothesWashed: 0, todayRevenue: 0, totalRevenue: 0 },

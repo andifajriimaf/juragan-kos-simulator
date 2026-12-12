@@ -137,7 +137,6 @@ export const ALL_GLOBAL_UPGRADES: readonly GlobalUpgradeType[] = [
   'rumah_juragan_dasar',
   'rumah_juragan_rapi',
   'rumah_juragan_mewah',
-  'plang_kos_mewah',
 ];
 
 export function createDefaultUpgrades(

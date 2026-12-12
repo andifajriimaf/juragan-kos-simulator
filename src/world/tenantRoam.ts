@@ -8,8 +8,8 @@ const KOLAM_MEWAH_SEATS: readonly YardSeat[] = [
 ];
 
 const STANDARD_BENCH_SEATS: readonly YardSeat[] = [
-  [-4.68, 3.22, Math.PI],
-  [-3.92, 3.22, Math.PI],
+  [-4.68, 4.12, Math.PI],
+  [-3.92, 4.12, Math.PI],
 ];
 
 /** Returns available garden/poolside bench seats `[x, z, faceYaw]` for the current upgrade state. */

@@ -26,7 +26,6 @@ import {
   steerAroundActors as steerAroundActorsImpl,
 } from './actorCollision';
 import {
-  makeFlatGateSignTexture as makeFlatGateSignTextureImpl,
   makeGateSignTexture as makeGateSignTextureImpl,
   makeOmelanSprite as makeOmelanSpriteImpl,
   makeResidenceSignTexture as makeResidenceSignTextureImpl,
@@ -591,7 +590,7 @@ export class KosWorld {
     this.scene.add(this.fillLight);
 
     this.streetLight = new THREE.PointLight(0xffcf77, 0, 24, 1);
-    this.streetLight.position.set(-7.2, 4.3, 7.2);
+    this.streetLight.position.set(-6.5, 4.3, 7.2);
     this.scene.add(this.streetLight);
     this.nightLampHalos.add(this.scene, -6.5, 4.3, 7.2, 2.35);
 
@@ -1237,9 +1236,6 @@ export class KosWorld {
       addFluffyTree: (x, z, scale) => this.addFluffyTree(x, z, scale),
       registerJuraganHomeStage: (stage, group) => {
         this.juraganHomeStages[stage] = group;
-        group.traverse((o) => {
-          if (o instanceof THREE.Mesh && o.name === 'juraganRoof') this.juraganRoofs.push(o);
-        });
       },
       registerJuraganLotCollider: (box) => {
         this.juraganLotCollider = box;
@@ -1983,13 +1979,6 @@ export class KosWorld {
         buildRoomFrontAndInterior: (cx, idx, roomNum, wc, wm, dwm, parent, baseY, addColliders, floor, block) =>
           this.buildRoomFrontAndInterior(cx, idx, roomNum, wc, wm, dwm, parent, baseY, addColliders, floor, block),
         buildLuxuryElevator: (f2y) => this.buildLuxuryElevator(f2y),
-        registerGateSignVariant: (flat, arch, archBoard) => {
-          this.gateSignVariants.push({ flat, arch, archBoard });
-        },
-        registerBlokBEastFence: (meshes, box) => {
-          this.blokBEastFenceMeshes = meshes;
-          this.blokBEastFenceBox = box;
-        },
       },
       wallCream,
       woodMat,
@@ -2046,10 +2035,6 @@ export class KosWorld {
       mat: (c, r, m) => this.mat(c, r, m),
       addBox: (w, h, d, x, y, z, mat, parent, cs, rs) => this.addBox(w, h, d, x, y, z, mat, parent, cs, rs),
       makeGateSignTexture: (name) => this.makeGateSignTexture(name),
-      makeFlatGateSignTexture: (name) => this.makeFlatGateSignTexture(name),
-      registerGateSignVariant: (flat, arch, archBoard) => {
-        this.gateSignVariants.push({ flat, arch, archBoard });
-      },
     });
   }
 
@@ -2271,44 +2256,6 @@ export class KosWorld {
     this.syncWarungTendaVisual(state);
     this.syncWarungVisuals(state);
     this.syncJuraganHomeStage(state);
-    this.syncGateSignStyle(state);
-    this.syncBlokBEastFence(state);
-  }
-
-  /** While the laundry occupies the adjacent lot, Blok B's east perimeter fence would
-   *  stand parallel and close to the laundry's own west fence — a doubled fence with a
-   *  dead alley between. Hide the Blok B fence (mesh + collider) in that case; the laundry
-   *  lot fence becomes the single boundary. */
-  private syncBlokBEastFence(state: GameState): void {
-    const laundryActive = Boolean(state.upgrades.lahan_baru && state.sideBusiness === 'laundry');
-    if (laundryActive === this.blokBEastFenceHidden) return;
-    this.blokBEastFenceHidden = laundryActive;
-    for (const mesh of this.blokBEastFenceMeshes) mesh.visible = !laundryActive;
-    const box = this.blokBEastFenceBox;
-    if (box) {
-      if (laundryActive) {
-        box.minX = 999;
-        box.maxX = 999.1;
-        box.minZ = 999;
-        box.maxZ = 999.1;
-      } else {
-        box.minX = 21.2;
-        box.maxX = 21.8;
-        box.minZ = -7.6;
-        box.maxZ = 4.6;
-      }
-      box.floor = 1;
-    }
-  }
-
-  /** Gate signs start as plain flat planks; the plang_kos_mewah renovation swaps every
-   *  gate (Blok A & B) to the arched board with iron scrolls and lanterns. */
-  private syncGateSignStyle(state: GameState): void {
-    const fancy = Boolean(state.upgrades.plang_kos_mewah);
-    for (const variant of this.gateSignVariants) {
-      variant.flat.visible = !fancy;
-      variant.arch.visible = fancy;
-    }
   }
 
   /** Juragan's home across the street follows purchased upgrades: empty lot until the
@@ -2331,12 +2278,11 @@ export class KosWorld {
     const box = this.juraganLotCollider;
     if (box) {
       if (stage === 0) {
-        // Empty lot: the front fence line is solid (stop snug at the wood rails);
-        // the sign stays interactable from the sidewalk side within targeting range.
-        box.minX = -1.5 - 3.3 - 0.09;
-        box.maxX = -1.5 + 3.3 + 0.09;
-        box.minZ = 18.16;
-        box.maxZ = 18.5;
+        // Empty lot: only the little "TANAH DIJUAL" sign area is solid; the lot is walkable.
+        box.minX = -1.85;
+        box.maxX = -1.15;
+        box.minZ = 18.2;
+        box.maxZ = 18.55;
       } else {
         // House footprint grows per stage (simple 4.6×3.6 -> upgraded 5.8×4.4 -> premium 7.8×5.8).
         const dims = stage === 1 ? [4.6, 3.6] : stage === 2 ? [5.8, 4.4] : [7.8, 5.8];
@@ -3189,10 +3135,6 @@ export class KosWorld {
     return makeGateSignTextureImpl(name);
   }
 
-  private makeFlatGateSignTexture(name: string): THREE.CanvasTexture {
-    return makeFlatGateSignTextureImpl(name);
-  }
-
   private makeResidenceSignTexture(name: string): THREE.CanvasTexture {
     return makeResidenceSignTextureImpl(name);
   }
@@ -3203,31 +3145,16 @@ export class KosWorld {
       const tex = this.makeGateSignTexture(name);
       const mats = this.gateSignMesh.material as THREE.Material[];
       if (Array.isArray(mats)) {
-        // Extruded arched board: caps share material group 0. Box board: faces at 4/5.
-        const capIdx = mats.length === 2 ? [0] : [4, 5];
-        for (const mi of capIdx) {
-          (mats[mi] as THREE.MeshBasicMaterial).map = tex;
-          mats[mi].needsUpdate = true;
-        }
+        (mats[4] as THREE.MeshBasicMaterial).map = tex;
+        (mats[5] as THREE.MeshBasicMaterial).map = tex;
+        mats[4].needsUpdate = true;
+        mats[5].needsUpdate = true;
       }
     }
     if (this.resSignMesh) {
       const mat = this.resSignMesh.material as THREE.MeshBasicMaterial;
       mat.map = this.makeResidenceSignTexture(name);
       mat.needsUpdate = true;
-    }
-    // Renovated gate boards carry the same name on their sign faces
-    // (extruded caps = group 0; flat box faces = groups 4/5).
-    const archTex = this.makeGateSignTexture(name);
-    for (const variant of this.gateSignVariants) {
-      const mats = variant.archBoard.material as THREE.Material[];
-      if (!Array.isArray(mats)) continue;
-      const capIdx = mats.length === 2 ? [0] : [4, 5];
-      for (const mi of capIdx) {
-        if (!mats[mi]) continue;
-        (mats[mi] as THREE.MeshBasicMaterial).map = archTex;
-        mats[mi].needsUpdate = true;
-      }
     }
   }
 
@@ -3911,11 +3838,6 @@ export class KosWorld {
 
   private solidActorScratch: THREE.Object3D[] = [];
   private juraganHomeStages: THREE.Group[] = [];
-  private gateSignVariants: { flat: THREE.Object3D; arch: THREE.Group; archBoard: THREE.Mesh }[] = [];
-  private blokBEastFenceMeshes: THREE.Object3D[] = [];
-  private blokBEastFenceBox: AABB | null = null;
-  private blokBEastFenceHidden = false;
-  private juraganRoofs: THREE.Mesh[] = [];
   private juraganHomeStageShown = -1;
   private juraganLotCollider: AABB | null = null;
 
@@ -3991,19 +3913,6 @@ export class KosWorld {
         1
       );
     }
-    // Ojol courier scooter (parked/riding/departing): yaw-aware AABB so the whole bike
-    // is solid, not just the center circle — previously the ends could be walked through.
-    const pushScooter = (grp: THREE.Group) => {
-      const yaw = grp.rotation.y;
-      const fx = Math.sin(yaw);
-      const fz = Math.cos(yaw);
-      const ex = Math.abs(fx) * 0.95 + Math.abs(fz) * 0.3;
-      const ez = Math.abs(fz) * 0.95 + Math.abs(fx) * 0.3;
-      const p = grp.position;
-      allocBox(p.x - ex, p.x + ex, p.z - ez, p.z + ez, 1);
-    };
-    if (this.ojolScooter?.group.visible) pushScooter(this.ojolScooter.group);
-    if (this.departingOjol?.scooter?.group.visible) pushScooter(this.departingOjol.scooter.group);
     const pushChar = (pos: THREE.Vector3, visible = true) => {
       if (!visible) return;
       const inDoorway = pos.z > -4.05 && pos.z < -2.85;
@@ -4148,10 +4057,6 @@ export class KosWorld {
   }
 
   private updateWallCutaway(cameraPos: THREE.Vector3, playerPos: THREE.Vector3, isIsometric: boolean, inRoom: boolean, playerFloor: number) {
-    // Sims-style roof lift across the street: while Juragan is inside his own lot, his
-    // home's roof disappears so the porch/player stays visible from any camera angle.
-    const inJuraganLot = playerPos.x > -6.4 && playerPos.x < 3.4 && playerPos.z > 17.6 && playerPos.z < 26.5;
-    for (const roofMesh of this.juraganRoofs) roofMesh.visible = !inJuraganLot;
     // Smart 360° Line-of-Sight Wall Cutaway for Laundry (dedicated adjacent building after `laundry_mewah`, or classic front kiosk before)
     const isLuxLaundryNow = this.currentSideBusiness.startsWith('laundry_lux_');
     if (isLuxLaundryNow) {
@@ -4188,7 +4093,7 @@ export class KosWorld {
           segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, 17.4, 21.3, -0.15, 0.25);
         this.laundryLeftWallGroup.visible = !blocksLeft;
       }
-    }
+
 
     // Smart 360° Line-of-Sight Wall Cutaway for ALL kos rooms (both Floor 1 & Floor 2, Blok A & Blok B!):
     // Automatically hides any room wall standing between the camera and Juragan from ANY rotation angle!
@@ -5236,8 +5141,6 @@ export class KosWorld {
     this.actorPositions.length = 0;
     this.occludingMeshes.clear();
     this.occlusionMissStreak.clear();
-    this.juraganRoofs.length = 0;
-    this.juraganHomeStages.length = 0;
   }
 
 }

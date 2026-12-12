@@ -299,7 +299,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
         `
       : '';
     const upgCategoryOf = (id: GlobalUpgradeType): 'fasad' | 'ekspansi' | 'fasilitas' => {
-      if (id === 'fasad_mewah' || id === 'taman_mewah' || id === 'kolam_mewah' || id === 'rumah_juragan_dasar' || id === 'rumah_juragan_rapi' || id === 'rumah_juragan_mewah' || id === 'plang_kos_mewah') return 'fasad';
+      if (id === 'fasad_mewah' || id === 'taman_mewah' || id === 'kolam_mewah' || id === 'rumah_juragan_dasar' || id === 'rumah_juragan_rapi' || id === 'rumah_juragan_mewah') return 'fasad';
       if (id === 'lantai_2' || id === 'lahan_baru' || id === 'blok_b_lantai_2') return 'ekspansi';
       return 'fasilitas';
     };

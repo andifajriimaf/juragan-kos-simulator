@@ -3,8 +3,6 @@ import type { AABB } from './KosWorld';
 import { makeCanvasTexture, tagInteractable } from './kosUtils';
 import { LAUNDRY_LOT } from './laundryBounds';
 import { makeWarmFloorTexture, makeWoodTexture } from './stylized';
-import { buildArchedGateSign } from './gateSignBuilder';
-import { makeFlatGateSignTexture, makeGateSignTexture, makeGateSubSignTexture } from './signTextures';
 
 export interface BlockBExpansionHost {
   readonly scene: THREE.Scene;
@@ -18,10 +16,6 @@ export interface BlockBExpansionHost {
   readonly blockBRoof: THREE.Group;
   readonly sideBusinessGroup: THREE.Group;
   exteriorFenceMat: THREE.MeshStandardMaterial | null;
-  registerGateSignVariant?(flat: THREE.Object3D, arch: THREE.Group, archBoard: THREE.Mesh): void;
-  /** Optional: receive the Blok B east perimeter fence meshes + its collider box
-   *  (hidden/collapsed while the adjacent laundry lot is built, to avoid double fences). */
-  registerBlokBEastFence?(meshes: THREE.Object3D[], box: AABB): void;
   readonly starterVerandaMat: THREE.MeshStandardMaterial | null;
   yardBMat: THREE.MeshStandardMaterial | null;
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
@@ -257,8 +251,7 @@ export function buildBlockBExpansionGroup(
   host.addBox(2.9, 0.2, 2.0, 7.25, floor2Y + 0.08, -2.15, modSlateMat, host.blockBSecondFloorGroup);
   host.addBox(2.9, 0.07, 0.07, 7.25, floor2Y + 1.0, -1.22, modSlateMat, host.blockBSecondFloorGroup);
   host.addBox(2.85, 0.84, 0.04, 7.25, floor2Y + 0.54, -1.22, modGlassRail, host.blockBSecondFloorGroup, false, false);
-  // NOTE: no collider on the skybridge front rail — the lift-to-balcony junction at
-  // X 5.8..8.7 must stay walkable (the rail is visual glass at the slab edge).
+  host.colliders.push({ minX: 5.83, maxX: 8.68, minZ: -1.26, maxZ: -1.18, floor: 2, requireBlockB: true });
   // Side, rear, & divider walls for Blok B Lantai 2 (extended VIP depth!)
   host.addBox(0.22, 3.2, 9.25, bx - 6.0, floor2Y + 1.68, -8.08, wallCream, host.blockBSecondFloorGroup);
   host.addBox(0.22, 3.2, 9.25, bx + 6.0, floor2Y + 1.68, -8.08, wallCream, host.blockBSecondFloorGroup);
@@ -296,8 +289,8 @@ export function buildBlockBExpansionGroup(
   }
   host.addBox(12.2, 0.07, 0.07, bx, floor2Y + 1.0, -1.22, modSlateMat, host.blockBSecondFloorGroup);
   host.addBox(12.1, 0.84, 0.04, bx, floor2Y + 0.54, -1.22, modGlassRail, host.blockBSecondFloorGroup, false, false);
-  // Right-end balcony railing return stays solid (dead-end safety edge, not on any route);
-  // the front run has NO collider so the lift ↔ skybridge ↔ balcony junction stays walkable.
+  // Balcony glass railings are solid too (front run + right-end return), previously pass-through
+  host.colliders.push({ minX: bx - 6.05, maxX: bx + 6.05, minZ: -1.26, maxZ: -1.18, floor: 2, requireBlockB: true });
   host.colliders.push({ minX: bx + 6.08, maxX: bx + 6.16, minZ: -3.48, maxZ: -1.22, floor: 2, requireBlockB: true });
   // Matching luxury white-marble pillars + gold trim + warm LED sconces for Blok B Lantai 2 when 'fasad_mewah' is active!
   host.blockBFloor2LuxPillars.visible = false;
@@ -367,53 +360,23 @@ export function buildBlockBExpansionGroup(
   }
   const fenceMatB = host.exteriorFenceMat;
   const fenceCapMatB = host.mat(0x78350f, 0.72);
-  // Front fence left section (x: 8.0 -> 12.8, z: 4.6 — behind the widened sidewalk edge)
-  host.addBox(4.8, 1.15, 0.34, 10.4, 0.58, 4.6, fenceMatB, host.blockBGroup);
-  host.addBox(4.86, 0.1, 0.4, 10.4, 1.2, 4.6, fenceCapMatB, host.blockBGroup);
-  host.colliders.push({ minX: 8.0, maxX: 12.8, minZ: 4.35, maxZ: 4.85, floor: 1 });
-  // Front fence right section (x: 16.2 -> 21.5, z: 4.6)
-  host.addBox(5.3, 1.15, 0.34, 18.85, 0.58, 4.6, fenceMatB, host.blockBGroup);
-  host.addBox(5.36, 0.1, 0.4, 18.85, 1.2, 4.6, fenceCapMatB, host.blockBGroup);
-  host.colliders.push({ minX: 16.2, maxX: 21.6, minZ: 4.35, maxZ: 4.85, floor: 1 });
+  // Front fence left section (x: 8.0 -> 12.8, z: 5.9)
+  host.addBox(4.8, 1.15, 0.34, 10.4, 0.58, 5.9, fenceMatB, host.blockBGroup);
+  host.addBox(4.86, 0.1, 0.4, 10.4, 1.2, 5.9, fenceCapMatB, host.blockBGroup);
+  host.colliders.push({ minX: 8.0, maxX: 12.8, minZ: 5.65, maxZ: 6.15, floor: 1 });
+  // Front fence right section (x: 16.2 -> 21.5, z: 5.9)
+  host.addBox(5.3, 1.15, 0.34, 18.85, 0.58, 5.9, fenceMatB, host.blockBGroup);
+  host.addBox(5.36, 0.1, 0.4, 18.85, 1.2, 5.9, fenceCapMatB, host.blockBGroup);
+  host.colliders.push({ minX: 16.2, maxX: 21.6, minZ: 5.65, maxZ: 6.15, floor: 1 });
   // Gate pillars flanking the Blok B front entrance (x = 12.85 & x = 16.15)
   for (const gx of [12.85, 16.15]) {
-    host.addBox(0.44, 1.85, 0.44, gx, 0.92, 4.6, fenceMatB, host.blockBGroup);
-    host.addBox(0.5, 0.12, 0.5, gx, 1.88, 4.6, fenceCapMatB, host.blockBGroup);
+    host.addBox(0.44, 1.85, 0.44, gx, 0.92, 5.9, fenceMatB, host.blockBGroup);
+    host.addBox(0.5, 0.12, 0.5, gx, 1.88, 5.9, fenceCapMatB, host.blockBGroup);
   }
-  // Arched wooden gate sign for Blok B (same style as Blok A: curved board, ribbon
-  // sub-sign, iron scrolls + hanging lanterns), spanning the gate pillars.
-  const blokBGateSign = buildArchedGateSign(host, {
-    width: 3.6,
-    variant: 'flat',
-    mainTex: makeGateSignTexture('Kos Berkah Blok B'),
-    subTex: makeGateSubSignTexture('VIP Residence • Free Wifi'),
-  });
-  blokBGateSign.group.position.set(bx, 1.3, 4.6);
-  blokBGateSign.group.visible = false; // plain flat plank until plang_kos_mewah is bought
-  host.blockBGroup.add(blokBGateSign.group);
-  const blokBFlatTex = makeGateSignTexture('Kos Berkah Blok B');
-  const blokBPlankWood = host.mat(0xffffff, 0.72, makeWoodTexture('#8a5a33', '#6e4525'));
-  const blokBFlatSign = new THREE.Mesh(
-    new THREE.BoxGeometry(3.6, 1.1, 0.06),
-    [
-      blokBPlankWood,
-      blokBPlankWood,
-      blokBPlankWood,
-      blokBPlankWood,
-      new THREE.MeshBasicMaterial({ map: blokBFlatTex }),
-      new THREE.MeshBasicMaterial({ map: blokBFlatTex }),
-    ]
-  );
-  blokBFlatSign.position.set(bx, 1.62, 4.6);
-  blokBFlatSign.castShadow = true;
-  host.blockBGroup.add(blokBFlatSign);
-  host.registerGateSignVariant?.(blokBFlatSign, blokBGateSign.group, blokBGateSign.board);
-  // Right perimeter fence enclosing Blok B (x: 21.5, z: -7.5 -> 4.6)
-  const eastFenceMesh = host.addBox(0.34, 1.25, 12.15, 21.5, 0.62, -1.475, fenceMatB, host.blockBGroup);
-  const eastFenceCap = host.addBox(0.4, 0.1, 12.21, 21.5, 1.28, -1.475, fenceCapMatB, host.blockBGroup);
-  const eastFenceBox = { minX: 21.2, maxX: 21.8, minZ: -7.6, maxZ: 4.6, floor: 1 as const };
-  host.colliders.push(eastFenceBox);
-  host.registerBlokBEastFence?.([eastFenceMesh, eastFenceCap], eastFenceBox);
+  // Right perimeter fence enclosing Blok B (x: 21.5, z: -7.5 -> 5.9)
+  host.addBox(0.34, 1.25, 13.5, 21.5, 0.62, -0.8, fenceMatB, host.blockBGroup);
+  host.addBox(0.4, 0.1, 13.56, 21.5, 1.28, -0.8, fenceCapMatB, host.blockBGroup);
+  host.colliders.push({ minX: 21.2, maxX: 21.8, minZ: -7.6, maxZ: 6.1, floor: 1 });
 
   // Matching Luxury Facade for Blok B (active whenever 'fasad_mewah' is purchased so Blok A & Blok B look 100% unified!)
   host.blockBLuxGroup.visible = false;
