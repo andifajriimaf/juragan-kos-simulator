@@ -47,11 +47,12 @@ export function buildEnvironmentWorld(host: EnvironmentBuilderHost): void {
   const roofTex = makeRoofTexture();
   const houseConfigs = [
     { x: -13, z: 22.9, w: 7.0, h: 3.5, d: 5.2, wall: 0xfde8d8, roof: 0xc4562a, faceRoad: true },
-    // Middle house across the street is the Juragan player's own home (sign + hedged lot, separated from neighbors)
-    { x: -1.5, z: 22.9, w: 6.6, h: 3.4, d: 5.0, wall: 0xe6f4ea, roof: 0x9a3412, faceRoad: true, juragan: true },
     { x: 11, z: 22.9, w: 6.8, h: 3.4, d: 5.2, wall: 0xe3e8fa, roof: 0xb54420, faceRoad: true },
   ];
   buildNeighborHouses(host, houseConfigs, roofTex);
+  // The Juragan's own home (middle lot, x=-1.5): a richer dedicated build — two floors,
+  // balcony, porch swing, garden and stone path, hedged off from the neighbor lots.
+  buildJuraganHome(host, roofTex);
   buildPerimeterTreesAndLamp(host);
 }
 
@@ -304,7 +305,7 @@ function buildExpansionLots(host: EnvironmentBuilderHost): void {
   }
 }
 
-function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: number; z: number; w: number; h: number; d: number; wall: number; roof: number; faceRoad: boolean; juragan?: boolean }[], roofTex: ReturnType<typeof makeRoofTexture>): void {
+function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: number; z: number; w: number; h: number; d: number; wall: number; roof: number; faceRoad: boolean }[], roofTex: ReturnType<typeof makeRoofTexture>): void {
   const hWoodMat = host.mat(0x7c2d12, 0.72);
   const hFrameMat = host.mat(0xf8fafc, 0.65);
   const hGlassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.14, metalness: 0.35 });
@@ -383,45 +384,6 @@ function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: nu
       g.add(bush);
     }
 
-    // The Juragan's own home across the street: visually separated from the neighboring
-    // lots by hedge rows and marked with its own signboard over the gate.
-    if (h.juragan) {
-      const hedgeMat = host.mat(0x166534, 0.9);
-      const hedgeLen = fenceZ + h.d / 2;
-      const hedgeCenterZ = (fenceZ - h.d / 2) / 2;
-      for (const side of [-1, 1]) {
-        host.addBox(0.35, 0.85, hedgeLen, side * (h.w / 2 + 0.85), 0.42, hedgeCenterZ, hedgeMat, g);
-      }
-      const signTex = makeCanvasTexture(512, 128, (ctx, w, hh) => {
-        ctx.fillStyle = '#9a3412';
-        ctx.fillRect(0, 0, w, hh);
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 6;
-        ctx.strokeRect(6, 6, w - 12, hh - 12);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '800 52px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('RUMAH JURAGAN', w / 2, 58);
-        ctx.font = '700 30px system-ui, sans-serif';
-        ctx.fillStyle = '#fde68a';
-        ctx.fillText('Juragan Kos', w / 2, 102);
-      });
-      const sign = new THREE.Mesh(
-        new THREE.BoxGeometry(2.4, 0.6, 0.08),
-        [
-          host.mat(0x9a3412, 0.6),
-          host.mat(0x9a3412, 0.6),
-          host.mat(0x9a3412, 0.6),
-          host.mat(0x9a3412, 0.6),
-          new THREE.MeshBasicMaterial({ map: signTex }),
-          new THREE.MeshBasicMaterial({ map: signTex }),
-        ]
-      );
-      sign.position.set(0, 1.52, fenceZ + 0.06);
-      sign.castShadow = true;
-      g.add(sign);
-    }
-
     host.scene.add(g);
 
     // Solid collider covering neighbor house, porch, & front yard fence (fenceZ = frontZ + 2.05)
@@ -433,6 +395,159 @@ function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: nu
       floor: 1,
     });
   }
+}
+
+/** The Juragan's own home across the street (middle lot x=-1.5, z=22.9): richer two-floor
+ *  build than the generic neighbor houses — balcony, porch swing, flower beds, stone path,
+ *  hedge-separated lot and its "RUMAH JURAGAN" sign. Same footprint/collider as before. */
+function buildJuraganHome(host: EnvironmentBuilderHost, roofTex: ReturnType<typeof makeRoofTexture>): void {
+  const W = 6.6;
+  const D = 5.0;
+  const frontZ = D / 2;
+  const fenceZ = frontZ + 2.05;
+  const wallMat = host.mat(0xf6ead8, 0.84);
+  const upperMat = host.mat(0xe6f4ea, 0.84);
+  const trimMat = host.mat(0xf8fafc, 0.65);
+  const woodMat = host.mat(0x7c2d12, 0.72);
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.14, metalness: 0.35 });
+  const plinthMat = host.mat(0x64748b, 0.85);
+  const tileMat = host.mat(0xe2e8f0, 0.78);
+  const canopyMat = host.mat(0x92400e, 0.6);
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.1 });
+
+  const g = new THREE.Group();
+  g.position.set(-1.5, 0, 22.9);
+  g.rotation.y = Math.PI; // front porch faces the road (-Z world)
+
+  // Foundation + two floors (upper set back, leaving the balcony terrace in front)
+  host.addBox(W + 0.2, 0.3, D + 0.2, 0, 0.15, 0, plinthMat, g);
+  host.addBox(W, 2.7, D, 0, 1.65, 0, wallMat, g);
+  host.addBox(W + 0.45, 0.16, D + 0.45, 0, 3.08, 0, trimMat, g);
+  host.addBox(5.6, 2.1, 4.3, 0, 4.21, -0.25, upperMat, g);
+  host.addBox(5.85, 0.16, 4.55, 0, 5.32, -0.25, trimMat, g);
+
+  // Pitched roof + chimney
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(W, D) * 0.8, 2.2, 4), host.mat(0x9a3412, 0.76, roofTex));
+  roof.position.set(0, 6.4, -0.25);
+  roof.rotation.y = Math.PI / 4;
+  roof.castShadow = true;
+  g.add(roof);
+  host.addBox(0.5, 1.1, 0.5, 1.7, 6.1, -1.1, plinthMat, g);
+
+  // Front door + ground-floor windows
+  host.addBox(1.12, 2.22, 0.09, -0.4, 1.41, frontZ + 0.03, trimMat, g);
+  host.addBox(0.96, 2.1, 0.11, -0.4, 1.37, frontZ + 0.05, woodMat, g);
+  host.addBox(0.06, 0.16, 0.05, 0.02, 1.33, frontZ + 0.12, host.mat(0xfbbf24, 0.35), g);
+  for (const wx of [-2.15, 2.05]) {
+    host.addBox(1.26, 1.28, 0.09, wx, 1.75, frontZ + 0.03, trimMat, g);
+    host.addBox(1.1, 1.12, 0.06, wx, 1.75, frontZ + 0.06, glassMat, g);
+    host.addBox(0.06, 1.14, 0.08, wx, 1.75, frontZ + 0.07, trimMat, g);
+    host.addBox(1.14, 0.06, 0.08, wx, 1.75, frontZ + 0.07, trimMat, g);
+  }
+
+  // Upstairs windows + balcony terrace with railing over the porch roof line
+  for (const wx of [-1.8, 0, 1.8]) {
+    host.addBox(1.05, 1.15, 0.09, wx, 4.35, 1.94, trimMat, g);
+    host.addBox(0.9, 1.0, 0.06, wx, 4.35, 1.97, glassMat, g);
+  }
+  host.addBox(3.6, 0.14, 0.95, 0, 3.22, 2.35, tileMat, g);
+  host.addBox(3.6, 0.07, 0.07, 0, 3.95, 2.78, woodMat, g);
+  for (let i = 0; i < 9; i++) {
+    host.addBox(0.05, 0.62, 0.05, -1.7 + i * 0.425, 3.6, 2.78, woodMat, g);
+  }
+
+  // Porch: tiled floor, step, pillars, sloped canopy, hanging lamp, swing bench
+  host.addBox(W * 0.92, 0.24, 1.5, 0, 0.12, frontZ + 0.72, tileMat, g);
+  host.addBox(1.7, 0.12, 0.42, -0.4, 0.06, frontZ + 1.55, plinthMat, g);
+  for (const px of [-2.7, 2.7]) {
+    host.addBox(0.24, 2.55, 0.24, px, 1.48, frontZ + 1.25, trimMat, g);
+    host.addBox(0.3, 0.32, 0.3, px, 0.36, frontZ + 1.25, plinthMat, g);
+  }
+  const canopy = host.addBox(W * 0.96, 0.12, 1.7, 0, 2.92, frontZ + 0.82, canopyMat, g);
+  canopy.rotation.x = 0.14;
+  const hangLamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), lampMat);
+  hangLamp.position.set(-0.4, 2.42, frontZ + 1.25);
+  g.add(hangLamp);
+  const swingSeat = host.addBox(1.55, 0.08, 0.45, 1.95, 0.62, frontZ + 0.85, woodMat, g);
+  swingSeat.rotation.x = 0.04;
+  const swingBack = host.addBox(1.55, 0.5, 0.07, 1.95, 0.95, frontZ + 0.62, woodMat, g);
+  swingBack.rotation.x = -0.18;
+  for (const cx of [1.3, 2.6]) {
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 2.0, 6), plinthMat);
+    chain.position.set(cx, 1.85, frontZ + 0.95);
+    chain.rotation.x = 0.1;
+    g.add(chain);
+  }
+
+  // Flower beds flanking the porch + stepping-stone path from the gate
+  const soilMat = host.mat(0x5b4632, 0.95);
+  const flowerMats = [host.mat(0xec4899, 0.7), host.mat(0xfacc15, 0.7), host.mat(0xf8fafc, 0.7), host.mat(0xf97316, 0.7)];
+  for (const side of [-1, 1]) {
+    host.addBox(2.3, 0.16, 0.42, side * 2.05, 0.08, frontZ + 1.62, soilMat, g);
+    for (let i = 0; i < 6; i++) {
+      const flower = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), flowerMats[(i + (side > 0 ? 1 : 0)) % flowerMats.length]);
+      flower.position.set(side * 2.05 - 0.95 + i * 0.38, 0.24, frontZ + 1.62);
+      g.add(flower);
+    }
+  }
+  const stoneMat = host.mat(0xb6b3ad, 0.9);
+  for (let i = 0; i < 5; i++) {
+    const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.07, 10), stoneMat);
+    stone.position.set(i % 2 === 0 ? -0.14 : 0.14, 0.035, fenceZ - 0.35 - i * 0.42);
+    stone.receiveShadow = true;
+    g.add(stone);
+  }
+
+  // Front fence with gate gap + "RUMAH JURAGAN" sign over the gate
+  const fenceMat = host.mat(0xf1f5f9, 0.8);
+  host.addBox(W * 0.34, 0.82, 0.18, -W * 0.33, 0.41, fenceZ, fenceMat, g);
+  host.addBox(W * 0.34, 0.82, 0.18, W * 0.33, 0.41, fenceZ, fenceMat, g);
+  host.addBox(0.28, 1.08, 0.28, -0.95, 0.54, fenceZ, plinthMat, g);
+  host.addBox(0.28, 1.08, 0.28, 0.95, 0.54, fenceZ, plinthMat, g);
+  const signTex = makeCanvasTexture(512, 128, (ctx, w, hh) => {
+    ctx.fillStyle = '#9a3412';
+    ctx.fillRect(0, 0, w, hh);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(6, 6, w - 12, hh - 12);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 52px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('RUMAH JURAGAN', w / 2, 58);
+    ctx.font = '700 30px system-ui, sans-serif';
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText('Juragan Kos', w / 2, 102);
+  });
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.6, 0.08), [
+    host.mat(0x9a3412, 0.6),
+    host.mat(0x9a3412, 0.6),
+    host.mat(0x9a3412, 0.6),
+    host.mat(0x9a3412, 0.6),
+    new THREE.MeshBasicMaterial({ map: signTex }),
+    new THREE.MeshBasicMaterial({ map: signTex }),
+  ]);
+  sign.position.set(0, 1.52, fenceZ + 0.06);
+  sign.castShadow = true;
+  g.add(sign);
+
+  // Hedge rows separating this lot from the neighbor houses on both sides
+  const hedgeMat = host.mat(0x166534, 0.9);
+  const hedgeLen = fenceZ + D / 2;
+  const hedgeCenterZ = (fenceZ - D / 2) / 2;
+  for (const side of [-1, 1]) {
+    host.addBox(0.35, 0.85, hedgeLen, side * (W / 2 + 0.85), 0.42, hedgeCenterZ, hedgeMat, g);
+  }
+
+  host.scene.add(g);
+
+  // Same solid collider footprint as the previous middle house (porch trigger zone unchanged)
+  host.colliders.push({
+    minX: -1.5 - W / 2 - 0.18,
+    maxX: -1.5 + W / 2 + 0.18,
+    minZ: 22.9 - D / 2 - 2.22,
+    maxZ: 22.9 + D / 2 + 0.18,
+    floor: 1,
+  });
 }
 
 function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
