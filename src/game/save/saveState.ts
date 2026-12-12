@@ -283,7 +283,7 @@ export function migrateSave(raw: string): GameState | null {
     parsed.tenantsServed = Number.isFinite(parsed.tenantsServed) ? parsed.tenantsServed : 0;
     parsed.galonStock = Number.isFinite(parsed.galonStock) ? parsed.galonStock : 0;
     parsed.tokenQuota = Number.isFinite(parsed.tokenQuota) ? parsed.tokenQuota : 0;
-    parsed.testMode = Boolean(parsed.testMode);
+    parsed.testMode = false; // Mode Tes hanya ada di branch dev: save lama dinormalkan ke permainan normal di main/test
     // Save lama belum punya difficulty → Normal (angka & perilaku tetap seperti sebelumnya).
     if (!isDifficultyId(parsed.difficulty)) parsed.difficulty = 'normal';
     parsed.risk = { ...createDefaultRiskState(), ...(parsed.risk ?? {}) };

@@ -53,7 +53,6 @@ export interface SettingsModalHost {
   editPlayerCharacter(): void;
   enterPhotoMode(): void;
   startHudOnboardingTour(force?: boolean): void;
-  unlockAllForTesting(): void;
   openHelpModal(): void;
   openExportSaveModal(): void;
   openImportSaveModal(): void;
@@ -397,11 +396,6 @@ function bindSettingsMiscActions(host: SettingsModalHost): void {
     host.syncAndSave();
     host.closeModal();
     host.toast(`Selamat! Cabang #${nextBranch} dibuka dengan bonus sewa permanen +${(nextBranch - 1) * 25}%!`);
-  });
-  document.getElementById('btn-unlock-all')?.addEventListener('click', () => {
-    sfx.playCash();
-    host.unlockAllForTesting();
-    host.closeModal();
   });
   document.getElementById('btn-open-help')?.addEventListener('click', () => {
     sfx.playClick();

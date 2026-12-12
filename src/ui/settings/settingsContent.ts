@@ -4,7 +4,7 @@ import { TEXT_SCALE_ORDER, TEXT_SCALES, type TextScaleId } from './textScale.ts'
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../../game/core/difficulty.ts';
 import type { MotionPreference } from './motionPref.ts';
 
-export type SettingsTab = 'audio' | 'kos' | 'save' | 'tes';
+export type SettingsTab = 'audio' | 'kos' | 'save';
 
 export interface SettingsSaveSlotInfo {
   index: number;
@@ -48,7 +48,6 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
         <button class="settings-tab ${activeTab === 'audio' ? 'active' : ''}" data-set-tab="audio">Audio</button>
         <button class="settings-tab ${activeTab === 'kos' ? 'active' : ''}" data-set-tab="kos">Kos &amp; Kamera</button>
         <button class="settings-tab ${activeTab === 'save' ? 'active' : ''}" data-set-tab="save">Save &amp; Panduan</button>
-        <button class="settings-tab ${activeTab === 'tes' ? 'active' : ''}" data-set-tab="tes">Mode Tes</button>
       </div>
     `;
 
@@ -57,11 +56,8 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
     bodyHtml = renderSettingsAudioTab(input);
   } else if (activeTab === 'kos') {
     bodyHtml = renderSettingsKosTab(input);
-  } else if (activeTab === 'save') {
-    bodyHtml = renderSettingsSaveTab(input);
   } else {
-    bodyHtml = renderSettingsTesTab(input);
-
+    bodyHtml = renderSettingsSaveTab(input);
   }
 
   return `${tabsHtml}${bodyHtml}`;
@@ -233,15 +229,4 @@ function renderSettingsSaveTab(input: SettingsContentInput): string {
       `;
 }
 
-function renderSettingsTesTab(input: SettingsContentInput): string {
-    return `
-        <div class="shop-section-title">Mode Tes / Sandbox</div>
-        <div class="dialog-bubble" style="margin-bottom:10px; font-size:13px;">
-          Buka instan semua upgrade (Fasad Mewah, Taman Air Mancur, Lantai 2, Blok B &amp; Lantai 2 Blok B, furnitur lengkap, saldo Rp 50jt, &amp; Rating 5.0) untuk mengetes fitur game dengan cepat.
-        </div>
-        <div class="btn-row">
-          <button id="btn-unlock-all" class="btn-success">Mode Tes: Buka Semua Fitur</button>
-        </div>
-      `;
-}
 
