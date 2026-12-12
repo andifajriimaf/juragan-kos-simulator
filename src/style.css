@@ -979,7 +979,7 @@ button, input, select, textarea {
   display: none;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(ellipse at center, #1c1917 0%, #0c0a09 62%, #000000 100%);
+  background: radial-gradient(ellipse at center, #3f3428 0%, #292019 62%, #1c150f 100%);
   opacity: 1;
   transition: opacity 0.45s ease;
   overflow: hidden;
@@ -997,27 +997,26 @@ button, input, select, textarea {
   top: 50%;
   width: 60vmin;
   height: 60vmin;
-  transform: translate(-50%, -50%) scale(0.2);
+  transform: translate(-50%, -50%) scale(0.4);
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(204, 251, 241, 0.55) 0%, rgba(94, 234, 212, 0.22) 42%, transparent 70%);
-  animation: introBurst 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  background: radial-gradient(circle, rgba(204, 251, 241, 0.18) 0%, rgba(94, 234, 212, 0.07) 42%, transparent 70%);
+  animation: introBurst 1.3s ease-out forwards;
 }
 @keyframes introBurst {
-  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0; }
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
   35% { opacity: 1; }
-  100% { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
+  100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
 }
 .intro-logo {
   display: flex;
   align-items: center;
   gap: 16px;
-  animation: introZoom 1s cubic-bezier(0.16, 1.35, 0.3, 1) forwards;
+  animation: introZoom 0.9s ease-out forwards;
   will-change: transform, opacity;
 }
 @keyframes introZoom {
-  0% { transform: scale(2.6) rotate(-3deg); opacity: 0; filter: blur(6px); }
-  55% { opacity: 1; filter: blur(0); }
-  100% { transform: scale(1) rotate(-2deg); opacity: 1; filter: blur(0); }
+  0% { transform: scale(1.14); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
 }
 .intro-icon {
   width: clamp(72px, 12vw, 110px);
