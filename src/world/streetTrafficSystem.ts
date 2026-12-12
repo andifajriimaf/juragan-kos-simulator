@@ -173,8 +173,8 @@ export function updateStreetWalkersSystem(
     w.zOffset += (desiredOffset - w.zOffset) * Math.min(1, dt * 5.5);
     w.rig.setWalking(true);
     w.rig.group.position.x += w.dir * w.speed * dt;
-    const minSafeZ = w.laneZ < 10 ? 6.48 : 15.05;
-    const maxSafeZ = w.laneZ < 10 ? 7.38 : 16.1;
+    const minSafeZ = w.laneZ < 10 ? 5.72 : 15.7;
+    const maxSafeZ = w.laneZ < 10 ? 6.72 : 16.75;
     w.rig.group.position.z = Math.max(minSafeZ, Math.min(maxSafeZ, w.laneZ + w.zOffset));
     w.rig.group.rotation.y = w.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
 
