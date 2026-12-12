@@ -37,6 +37,8 @@ export interface SettingsContentInput {
   motion?: MotionPreference;
   /** Jumlah catatan error runtime yang tersimpan lokal. */
   errorLogCount?: number;
+  /** Tombol Log Error hanya tampil di build dev (untuk laporan bug pengembang). */
+  showErrorLog?: boolean;
 }
 
 /** Tabs and body of the settings modal. Pure: every value comes from the input. */
@@ -106,10 +108,10 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
         <div class="setting-card">
           <div class="setting-card-head">Identitas Kos &amp; Juragan</div>
           <div class="setting-name-row">
-            <input id="inp-kos-name" type="text" maxlength="18" value="${escapeHtml(input.kosName)}" placeholder="Nama kos..." />
-            <button id="btn-save-kos-name" class="btn-primary">Simpan</button>
+            <input id="inp-kos-name" type="text" maxlength="18" value="${escapeHtml(input.kosName)}" placeholder="Nama kos..." readonly />
             <button id="btn-edit-char" class="btn-secondary">Ubah Karakter</button>
           </div>
+          <div class="setting-desc">Nama kos ditetapkan sekali di awal permainan dan tidak bisa diubah lagi di sini.</div>
         </div>
 
         <div class="setting-card">
@@ -181,7 +183,7 @@ function renderSettingsSaveTab(input: SettingsContentInput): string {
           <div class="setting-grid-3">
             <button id="btn-open-help" class="btn-secondary">Panduan Main</button>
             <button id="btn-replay-tour" class="btn-primary">Tur HUD</button>
-            <button id="btn-copy-error-log" class="btn-secondary">Log Error (${input.errorLogCount ?? 0})</button>
+            ${input.showErrorLog ? `<button id="btn-copy-error-log" class="btn-secondary">Log Error (${input.errorLogCount ?? 0})</button>` : ''}
           </div>
         </div>
 
