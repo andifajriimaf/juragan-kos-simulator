@@ -651,15 +651,35 @@ button, input, select, textarea {
   align-items: center;
   gap: 14px;
   margin-top: 2px;
+  /* Logo utuh ala gim cozy: melayang lembut terus-menerus. */
+  animation: titleLogoBob 3.2s ease-in-out infinite;
+}
+
+@keyframes titleLogoBob {
+  0%, 100% { transform: translateY(0) rotate(-0.4deg); }
+  50% { transform: translateY(-5px) rotate(0.6deg); }
 }
 
 .title-brand-icon {
-  width: clamp(54px, 7vw, 76px);
-  height: clamp(54px, 7vw, 76px);
-  border-radius: 18px;
+  width: clamp(62px, 8vw, 88px);
+  height: clamp(62px, 8vw, 88px);
+  border-radius: 20px;
   flex-shrink: 0;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36);
-  border: 2px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.4);
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  animation: titleIconSway 3.2s ease-in-out infinite;
+}
+
+@keyframes titleIconSway {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2.5deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title-logo-row,
+  .title-brand-icon {
+    animation: none;
+  }
 }
 
 .title-logo {
