@@ -1,4 +1,4 @@
-const APP_CACHE = 'juragan-kos-app-17d32c56';
+const APP_CACHE = 'juragan-kos-app-1543b12d';
 const MODELS_CACHE = 'juragan-kos-models-17b49f1c';
 const STATIC_CACHE = 'juragan-kos-static-41c46ed0';
 const CORE_ASSETS = ['./', './index.html', './manifest.json', './icon-512.svg?v=2', './apple-touch-icon.png?v=2', './icon-192.png?v=2', './icon-512.png?v=2'];

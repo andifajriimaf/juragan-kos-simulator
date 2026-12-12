@@ -14,11 +14,11 @@
   <link rel="icon" type="image/svg+xml" href="./icon-512.svg?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=2" />
   <title>Kos &amp; Laundry Tycoon</title>
-  <script type="module" crossorigin src="./assets/index-DE_TGh_y.js"></script>
+  <script type="module" crossorigin src="./assets/index-B6hOfNsu.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/three-D3GLpoCd.js">
   <link rel="modulepreload" crossorigin href="./assets/game-content-BdwWMxCe.js">
   <link rel="modulepreload" crossorigin href="./assets/phone-ui-D8QjG1yL.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-DN5Og64I.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-C3cL5cUH.css">
 </head>
 <body>
   <div id="env-badge" class="env-badge env-main" aria-hidden="true">MAIN</div>
@@ -268,14 +268,19 @@
           <button type="button" class="title-difficulty-chip active" data-difficulty="normal">Normal</button>
           <button type="button" class="title-difficulty-chip" data-difficulty="ketat">Ketat</button>
         </div>
-        <button id="btn-play" class="title-btn-play">▶ Mulai Main</button>
+        <button id="btn-play" class="title-btn-play">
+          <span id="title-play-lbl" class="title-btn-play-lbl">▶ Mulai Main</span>
+          <span id="title-play-sub" class="title-btn-play-sub"></span>
+        </button>
         <div class="title-sub-btns">
           <button id="btn-sandbox-start" class="title-btn-test"><span class="title-sub-ico">⚡</span><span class="title-sub-lbl">Mode Tes</span></button>
           <button id="btn-load-slot-title" class="title-btn-slot hidden"><span class="title-sub-ico">📂</span><span class="title-sub-lbl">Load Game</span></button>
+          <button id="btn-title-settings-menu" class="title-btn-settings"><span class="title-sub-ico">⚙️</span><span class="title-sub-lbl">Pengaturan</span></button>
           <button id="btn-reset-save" class="title-btn-reset hidden"><span class="title-sub-ico">↺</span><span class="title-sub-lbl">Mulai Baru</span></button>
         </div>
       </div>
     </div>
+    <div id="title-version" class="title-version-pill">v0.2.0</div>
   </div>
 
   <!-- Juragan Picker Overlay (2 Choices: Ibu Kos vs Bapak Kos!) -->
