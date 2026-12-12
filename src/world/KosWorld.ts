@@ -1234,6 +1234,9 @@ export class KosWorld {
       addFluffyTree: (x, z, scale) => this.addFluffyTree(x, z, scale),
       registerJuraganHomeStage: (stage, group) => {
         this.juraganHomeStages[stage] = group;
+        group.traverse((o) => {
+          if (o instanceof THREE.Mesh && o.name === 'juraganRoof') this.juraganRoofs.push(o);
+        });
       },
       registerJuraganLotCollider: (box) => {
         this.juraganLotCollider = box;
@@ -3835,6 +3838,7 @@ export class KosWorld {
 
   private solidActorScratch: THREE.Object3D[] = [];
   private juraganHomeStages: THREE.Group[] = [];
+  private juraganRoofs: THREE.Mesh[] = [];
   private juraganHomeStageShown = -1;
   private juraganLotCollider: AABB | null = null;
 
@@ -4054,6 +4058,10 @@ export class KosWorld {
   }
 
   private updateWallCutaway(cameraPos: THREE.Vector3, playerPos: THREE.Vector3, isIsometric: boolean, inRoom: boolean, playerFloor: number) {
+    // Sims-style roof lift across the street: while Juragan is inside his own lot, his
+    // home's roof disappears so the porch/player stays visible from any camera angle.
+    const inJuraganLot = playerPos.x > -6.4 && playerPos.x < 3.4 && playerPos.z > 17.6 && playerPos.z < 26.5;
+    for (const roofMesh of this.juraganRoofs) roofMesh.visible = !inJuraganLot;
     // Smart 360° Line-of-Sight Wall Cutaway for the dedicated Laundry building on the adjacent lot!
     const lcx = LAUNDRY_LOT.centerX;
     const lcz = LAUNDRY_LOT.centerZ;
@@ -5120,6 +5128,8 @@ export class KosWorld {
     this.actorPositions.length = 0;
     this.occludingMeshes.clear();
     this.occlusionMissStreak.clear();
+    this.juraganRoofs.length = 0;
+    this.juraganHomeStages.length = 0;
   }
 
 }

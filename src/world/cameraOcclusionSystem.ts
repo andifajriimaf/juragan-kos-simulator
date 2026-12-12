@@ -95,6 +95,22 @@ export function stepCameraOcclusionFade(
           host.occlusionCandidates.push(obj);
         }
       }
+      // Juragan home roofs (cones) are occluders too, so they cut away from any angle
+      // when the camera looks through them — the Sims-style view across the street.
+      if (obj instanceof THREE.Mesh && obj.name === 'juraganRoof') {
+        obj.getWorldPosition(host.occWorldPos);
+        if (
+          isOccluderCandidate({
+            width: 6,
+            height: 2.2,
+            depth: 6,
+            x: host.occWorldPos.x,
+            z: host.occWorldPos.z,
+          })
+        ) {
+          host.occlusionCandidates.push(obj);
+        }
+      }
       for (const child of obj.children) {
         collectMeshes(child);
       }
@@ -163,7 +179,9 @@ export function stepCameraOcclusionFade(
     } else {
       const streak = (host.occlusionMissStreak.get(mesh) ?? 0) + 1;
       if (streak >= 3) {
-        mesh.visible = true;
+        // Juragan roofs are governed by the lot cutaway in KosWorld, not by occlusion
+        // restore — restoring them here would strobe against the roof-lift every few passes.
+        if (mesh.name !== 'juraganRoof') mesh.visible = true;
         host.occlusionMissStreak.delete(mesh);
         host.occludingMeshes.delete(mesh);
       } else {

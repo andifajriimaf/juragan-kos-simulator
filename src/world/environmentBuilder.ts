@@ -496,6 +496,7 @@ function buildSimpleJuraganStage(host: EnvironmentBuilderHost, g: THREE.Group, r
   host.addBox(W, 2.4, D, 0, 1.5, 0, host.mat(0xcfc4b2, 0.92), g);
   host.addBox(W + 0.3, 0.14, D + 0.3, 0, 2.77, 0, host.mat(0xd6d3d1, 0.85), g);
   const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(W, D) * 0.8, 1.5, 4), host.mat(0x8a5a3c, 0.9, roofTex));
+  roof.name = 'juraganRoof';
   roof.position.y = 3.5;
   roof.rotation.y = Math.PI / 4;
   roof.castShadow = true;
@@ -523,6 +524,7 @@ function buildUpgradedJuraganStage(host: EnvironmentBuilderHost, g: THREE.Group,
   host.addBox(W, 2.7, D, 0, 1.65, 0, host.mat(0xf6ead8, 0.84), g);
   host.addBox(W + 0.45, 0.16, D + 0.45, 0, 3.08, 0, trimMat, g);
   const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(W, D) * 0.8, 2.0, 4), host.mat(0x9a3412, 0.76, roofTex));
+  roof.name = 'juraganRoof';
   roof.position.y = 4.1;
   roof.rotation.y = Math.PI / 4;
   roof.castShadow = true;
@@ -627,6 +629,7 @@ function buildJuraganHome(host: EnvironmentBuilderHost, roofTex: ReturnType<type
 
   // Pitched roof + chimney (sits directly on the single floor's fascia)
   const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(W, D) * 0.8, 2.2, 4), host.mat(0x9a3412, 0.76, roofTex));
+  roof.name = 'juraganRoof';
   roof.position.set(0, 4.16, 0);
   roof.rotation.y = Math.PI / 4;
   roof.castShadow = true;

@@ -39,8 +39,8 @@ export interface OccluderBoxInfo {
   z: number;
 }
 
-/** Batas area diorama yang masih dipedulikan untuk occlusion. */
-export const OCCLUDER_BOUNDS = { minX: -24, maxX: 26, minZ: -12, maxZ: 8.5 } as const;
+/** Batas area diorama yang masih dipedulikan untuk occlusion (termasuk seberang jalan). */
+export const OCCLUDER_BOUNDS = { minX: -24, maxX: 26, minZ: -12, maxZ: 26 } as const;
 
 /** Ukuran kotak minimum agar sebuah mesh dianggap penghalang pandangan. */
 export const OCCLUDER_MIN_DIM = 0.65;
