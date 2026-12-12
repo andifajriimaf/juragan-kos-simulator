@@ -325,7 +325,8 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
       const buyOnSiteOnly = upg.id === 'lahan_baru' && !bought;
       const needsZone2 = upg.id === 'kolam_mewah' && !st.upgrades.lahan_baru;
       const needsBlockBPre = upg.id === 'blok_b_lantai_2' && (!st.upgrades.lahan_baru || !st.upgrades.lantai_2);
-      const needsJuraganPre0 = upg.id === 'rumah_juragan_dasar' && (st.tenantsServed ?? 0) < 2;
+      const needsJuraganPre0 =
+        upg.id === 'rumah_juragan_dasar' && ((st.tenantsServed ?? 0) < 2 || st.money < 2_500_000);
       const needsJuraganPre1 = upg.id === 'rumah_juragan_rapi' && !st.upgrades.rumah_juragan_dasar;
       const needsJuraganPre2 =
         upg.id === 'rumah_juragan_mewah' && (!st.upgrades.rumah_juragan_rapi || (st.tenantsServed ?? 0) < 8);
@@ -343,7 +344,9 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
             : needsBlockBPre
               ? 'Butuh Lt.2 & Blok B'
               : needsJuraganPre0
-                ? 'Layani 2 Penyewa Dulu'
+                ? (st.tenantsServed ?? 0) < 2
+                  ? 'Layani 2 Penyewa Dulu'
+                  : 'Kumpulkan Saldo Rp2,5jt Dulu'
                 : needsJuraganPre1
                   ? 'Beli Tanah Dulu'
                   : needsJuraganPre2

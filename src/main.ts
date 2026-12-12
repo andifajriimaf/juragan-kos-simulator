@@ -857,9 +857,14 @@ class JuraganKosGame {
           this.toast('Buka usaha Laundry Kiloan dulu di lahan sebelah sebelum upgrade Laundry Mewah!', 'warn');
           return;
         }
-        if (id === 'rumah_juragan_dasar' && (this.state.tenantsServed ?? 0) < 2) {
+        if (id === 'rumah_juragan_dasar' && ((this.state.tenantsServed ?? 0) < 2 || this.state.money < 2_500_000)) {
           sfx.playAlert();
-          this.toast('Tanah seberang jalan bisa dibeli setelah minimal 2 penghuni terlayani — buktikan dulu kosnya jalan!', 'warn');
+          this.toast(
+            (this.state.tenantsServed ?? 0) < 2
+              ? 'Tanah seberang jalan bisa dibeli setelah minimal 2 penghuni terlayani — buktikan dulu kosnya jalan!'
+              : 'Tanah seberang jalan khusus juragan yang sudah mapan: kumpulkan saldo minimal Rp2.500.000 dulu.',
+            'warn'
+          );
           return;
         }
         if (id === 'rumah_juragan_rapi' && !this.state.upgrades.rumah_juragan_dasar) {

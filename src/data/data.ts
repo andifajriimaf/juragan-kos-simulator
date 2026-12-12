@@ -308,7 +308,7 @@ export const GLOBAL_UPGRADES: GlobalUpgradeItem[] = [
     name: 'Beli Tanah Seberang & Bangun Rumah Sederhana',
     price: 800_000,
     ratingBonus: 0.15,
-    description: 'Beli tanah kosong di seberang jalan dan bangun rumah pertama Juragan: satu lantai sederhana buat pulang tidur. Terbuka setelah 2 penghuni terlayani.',
+    description: 'Beli tanah kosong di seberang jalan dan bangun rumah pertama Juragan: satu lantai sederhana buat pulang tidur. Terbuka setelah 2 penghuni terlayani & saldo minimal Rp2.500.000 — khusus juragan yang sudah mapan.',
   },
   {
     id: 'rumah_juragan_rapi',
