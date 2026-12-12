@@ -31,6 +31,18 @@
     </div>
     <div id="boot-loader-pct" style="font-size:12px;color:#cbd5e1;">Menyiapkan dunia kos 3D...</div>
   </div>
+  <!-- Intro logo reveal (gaya MLBB): zoom dramatis sesaat setelah boot loader selesai. -->
+  <div id="intro-overlay" class="intro-overlay" aria-hidden="true">
+    <div class="intro-burst"></div>
+    <div class="intro-logo">
+      <img src="./icon-512.svg?v=2" alt="" class="intro-icon" />
+      <div class="title-logo intro-logo-text">
+        <span class="title-logo-main intro-logo-main">KOSKITA</span>
+        <span class="title-logo-sub">SIMULATOR</span>
+      </div>
+    </div>
+    <div class="intro-skip">Ketuk untuk lewati</div>
+  </div>
   <script>
     (function(){
       var bar = document.getElementById('boot-loader-bar');
