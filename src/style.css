@@ -367,7 +367,8 @@ button, input, select, textarea {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  z-index: 40;
+  /* Di atas modal (60) & menu Pause (65) supaya notifikasi tidak ketutup/blur backdrop saat overlay terbuka. */
+  z-index: 120;
   pointer-events: none;
   max-width: 280px;
 }
