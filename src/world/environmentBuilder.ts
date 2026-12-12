@@ -47,8 +47,8 @@ export function buildEnvironmentWorld(host: EnvironmentBuilderHost): void {
   const roofTex = makeRoofTexture();
   const houseConfigs = [
     { x: -13, z: 22.9, w: 7.0, h: 3.5, d: 5.2, wall: 0xfde8d8, roof: 0xc4562a, faceRoad: true },
-    // Middle house across the street is rival Juragan Somad's Kos Melati (distinct maroon roof + sign, hedged lot)
-    { x: -1.5, z: 22.9, w: 6.6, h: 3.4, d: 5.0, wall: 0xe7e5e4, roof: 0x7f1d1d, faceRoad: true, somad: true },
+    // Middle house across the street is the Juragan player's own home (sign + hedged lot, separated from neighbors)
+    { x: -1.5, z: 22.9, w: 6.6, h: 3.4, d: 5.0, wall: 0xe6f4ea, roof: 0x9a3412, faceRoad: true, juragan: true },
     { x: 11, z: 22.9, w: 6.8, h: 3.4, d: 5.2, wall: 0xe3e8fa, roof: 0xb54420, faceRoad: true },
   ];
   buildNeighborHouses(host, houseConfigs, roofTex);
@@ -304,7 +304,7 @@ function buildExpansionLots(host: EnvironmentBuilderHost): void {
   }
 }
 
-function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: number; z: number; w: number; h: number; d: number; wall: number; roof: number; faceRoad: boolean; somad?: boolean }[], roofTex: ReturnType<typeof makeRoofTexture>): void {
+function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: number; z: number; w: number; h: number; d: number; wall: number; roof: number; faceRoad: boolean; juragan?: boolean }[], roofTex: ReturnType<typeof makeRoofTexture>): void {
   const hWoodMat = host.mat(0x7c2d12, 0.72);
   const hFrameMat = host.mat(0xf8fafc, 0.65);
   const hGlassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.14, metalness: 0.35 });
@@ -383,9 +383,9 @@ function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: nu
       g.add(bush);
     }
 
-    // Juragan Somad's Kos Melati: maroon-roofed rival house, visually separated from the
-    // neighboring lots by hedge rows and marked with its own signboard over the gate.
-    if (h.somad) {
+    // The Juragan's own home across the street: visually separated from the neighboring
+    // lots by hedge rows and marked with its own signboard over the gate.
+    if (h.juragan) {
       const hedgeMat = host.mat(0x166534, 0.9);
       const hedgeLen = fenceZ + h.d / 2;
       const hedgeCenterZ = (fenceZ - h.d / 2) / 2;
@@ -393,7 +393,7 @@ function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: nu
         host.addBox(0.35, 0.85, hedgeLen, side * (h.w / 2 + 0.85), 0.42, hedgeCenterZ, hedgeMat, g);
       }
       const signTex = makeCanvasTexture(512, 128, (ctx, w, hh) => {
-        ctx.fillStyle = '#7f1d1d';
+        ctx.fillStyle = '#9a3412';
         ctx.fillRect(0, 0, w, hh);
         ctx.strokeStyle = '#fbbf24';
         ctx.lineWidth = 6;
@@ -401,18 +401,18 @@ function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: nu
         ctx.fillStyle = '#ffffff';
         ctx.font = '800 52px system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('KOS MELATI', w / 2, 58);
+        ctx.fillText('RUMAH JURAGAN', w / 2, 58);
         ctx.font = '700 30px system-ui, sans-serif';
         ctx.fillStyle = '#fde68a';
-        ctx.fillText('Juragan Somad', w / 2, 102);
+        ctx.fillText('Juragan Kos', w / 2, 102);
       });
       const sign = new THREE.Mesh(
         new THREE.BoxGeometry(2.4, 0.6, 0.08),
         [
-          host.mat(0x7f1d1d, 0.6),
-          host.mat(0x7f1d1d, 0.6),
-          host.mat(0x7f1d1d, 0.6),
-          host.mat(0x7f1d1d, 0.6),
+          host.mat(0x9a3412, 0.6),
+          host.mat(0x9a3412, 0.6),
+          host.mat(0x9a3412, 0.6),
+          host.mat(0x9a3412, 0.6),
           new THREE.MeshBasicMaterial({ map: signTex }),
           new THREE.MeshBasicMaterial({ map: signTex }),
         ]
