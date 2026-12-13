@@ -135,6 +135,7 @@ export const ALL_GLOBAL_UPGRADES: readonly GlobalUpgradeType[] = [
   'blok_b_lantai_2',
   'kolam_mewah',
   'laundry_mewah',
+  'lift',
 ];
 
 export function createDefaultUpgrades(
@@ -278,6 +279,11 @@ export function migrateSave(raw: string): GameState | null {
     parsed.inventory = { ...createEmptyInventory(), ...(parsed.inventory ?? {}) };
     const savedUpg = (parsed.upgrades ?? {}) as Partial<Record<GlobalUpgradeType, boolean>>;
     parsed.upgrades = createDefaultUpgrades(false, savedUpg);
+    // Lift kini upgrade renovasi berbayar. Save lama yang sudah punya Lantai 2 + Blok B
+    // (lift lama sudah terpasang otomatis) diberi gratis supaya liftnya tidak hilang.
+    if (parsed.upgrades.lantai_2 && parsed.upgrades.lahan_baru && !('lift' in savedUpg)) {
+      parsed.upgrades.lift = true;
+    }
     parsed.reputation = parsed.reputation ?? 60;
     // Save lawas bisa tidak punya angka dasar ini. Tanpa default, `tenantsServed += 1`
     // di main.ts berubah jadi NaN lalu tersimpan sebagai null (progres rusak).

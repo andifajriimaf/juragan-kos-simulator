@@ -11,6 +11,7 @@ export interface BlockBExpansionHost {
   readonly adjacentLotSign: THREE.Group;
   readonly blockBGroup: THREE.Group;
   readonly blockBSecondFloorGroup: THREE.Group;
+  blokBSignMesh: THREE.Mesh;
   readonly blockBFloor2LuxPillars: THREE.Group;
   readonly blockBLuxGroup: THREE.Group;
   readonly blockBRoof: THREE.Group;
@@ -210,6 +211,9 @@ export function buildBlockBExpansionGroup(
     new THREE.MeshBasicMaterial({ map: blokBTex, transparent: true })
   );
   blokBSign.position.set(bx, 3.45, -0.84);
+  // Plang nama Blok B tertutup selama Blok B masih lantai 1 — muncul setelah Lt.2 Blok B dibangun.
+  blokBSign.visible = false;
+  host.blokBSignMesh = blokBSign;
   host.blockBGroup.add(blokBSign);
 
   // Modern Minimalist Flat Overhanging Roof for Blok B (sleek charcoal slate slab + stepped penthouse + gold LED strip!)

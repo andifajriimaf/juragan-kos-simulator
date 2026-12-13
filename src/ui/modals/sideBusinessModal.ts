@@ -20,6 +20,8 @@ export interface SideBusinessModalHost {
   openWarung(): void;
   /** Pasang Laundry Kiloan sebagai usaha aktif & spawn pelanggan pertama. */
   openLaundry(): void;
+  /** Arahkan pemain ke HP → Toko Online → tab Staf untuk merekrut penjaga kos. */
+  openPhoneShopStaff(): void;
 }
 
 /** Modal pilih usaha sampingan (Warung Tenda / Laundry Kiloan). */
@@ -28,7 +30,8 @@ export function openSideBusinessModal(host: SideBusinessModalHost): void {
   const hasBlokB = Boolean(st.upgrades.lahan_baru);
   const warungOwned = host.isWarungOwned();
   const laundryOwned = st.sideBusiness === 'laundry';
-  const cards = SIDE_BUSINESS_CATALOG.map((b) => {
+  // Modal ini khusus Laundry Kiloan — Warung Makan dibuka dari plang lapaknya sendiri di trotoar seberang.
+  const cards = SIDE_BUSINESS_CATALOG.filter((b) => b.id === 'laundry').map((b) => {
     const isWarung = b.id === 'warung';
     const active = isWarung ? warungOwned : laundryOwned;
     const lockedBlokB = !isWarung && !hasBlokB;
@@ -41,9 +44,11 @@ export function openSideBusinessModal(host: SideBusinessModalHost): void {
             <strong>${b.name}</strong>
             <div style="font-size:12px; color:#57534e; margin-top:2px;">${b.description}</div>
           </div>
-          <button class="${active || locked ? 'btn-secondary' : 'btn-primary'} btn-pick-biz" data-biz="${b.id}" ${active || locked ? 'disabled' : ''}>
-            ${active ? 'Sedang Buka ✓' : lockedBlokB ? 'Butuh Blok B' : lockedNoGuard ? 'Rekrut Penjaga Kos Dulu' : `Buka (${formatRupiah(b.price)})`}
-          </button>
+          ${lockedNoGuard && !active
+            ? `<button class="btn-primary" id="btn-laundry-recruit-guard">Rekrut Penjaga Kos Dulu</button>`
+            : `<button class="${active || locked ? 'btn-secondary' : 'btn-primary'} btn-pick-biz" data-biz="${b.id}" ${active || locked ? 'disabled' : ''}>
+            ${active ? 'Sedang Buka ✓' : lockedBlokB ? 'Butuh Blok B' : `Buka (${formatRupiah(b.price)})`}
+          </button>`}
         </div>
       `;
   }).join('');
@@ -51,11 +56,15 @@ export function openSideBusinessModal(host: SideBusinessModalHost): void {
     'Usaha Sampingan Juragan',
     `
         <div class="dialog-bubble">
-          <b>Warung Tenda Pecel & Sate</b> buka di <b>trotoar seberang kos</b> (bisa langsung dibuka dari awal!) dan bisa jalan <b>barengan</b> sama <b>Laundry Blok B</b>.
+          <b>Laundry Kiloan</b> buka di <b>Blok B</b> — butuh Lahan Blok B dan <b>penjaga kos (Kang Ujang)</b> yang sudah direkrut. Warung Tenda Pecel &amp; Sate dibuka terpisah dari plang lapaknya di trotoar seberang.
         </div>
         <div class="shop-list">${cards}</div>
       `
   );
+  document.getElementById('btn-laundry-recruit-guard')?.addEventListener('click', () => {
+    sfx.playClick();
+    host.openPhoneShopStaff();
+  });
   document.querySelectorAll('.btn-pick-biz').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = (btn as HTMLElement).dataset.biz as SideBusinessType;

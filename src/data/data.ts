@@ -280,7 +280,7 @@ export const GLOBAL_UPGRADES: GlobalUpgradeItem[] = [
     name: 'Beli Lahan Sebelah: Blok B & Area Usaha',
     price: 3_800_000,
     ratingBonus: 1.0,
-    description: 'Beli lahan sebelah untuk Blok B (301–303) sekaligus buka usaha Warung Makan, Laundry, atau Sewa Kios!',
+    description: 'Beli lahan sebelah untuk Blok B (301–303) sekaligus membuka Laundry Kiloan di Blok B!',
   },
   {
     id: 'blok_b_lantai_2',
@@ -288,6 +288,13 @@ export const GLOBAL_UPGRADES: GlobalUpgradeItem[] = [
     price: 4_500_000,
     ratingBonus: 0.9,
     description: 'Tingkatkan Blok B jadi 2 lantai terhubung jembatan balkon dari Lt.2 Blok A (+3 kamar baru 401–403)! Butuh Lantai 2 & Blok B.',
+  },
+  {
+    id: 'lift',
+    name: 'Pasang Lift Antar Lantai',
+    price: 3_500_000,
+    ratingBonus: 0.3,
+    description: 'Lift kaca penghubung Lantai 1–2 agar penghuni & Juragan naik turun tanpa tangga. Muncul di bangunan setelah dibeli! Butuh Lantai 2 Blok A & Lahan Blok B.',
   },
   {
     id: 'kolam_mewah',

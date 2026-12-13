@@ -180,6 +180,7 @@ export function runCustomTestScenario(host: TestModeUnlockHost, cfg: TestScenari
     // Lt.2 Blok B mensyaratkan Lt.2 Blok A sudah ada secara konstruksi.
     host.state.upgrades.lantai_2 = true;
     host.state.upgrades.blok_b_lantai_2 = true;
+    host.state.upgrades.lift = true;
   }
 
   const idsToEnsure = [

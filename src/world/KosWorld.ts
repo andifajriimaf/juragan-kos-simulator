@@ -251,6 +251,7 @@ export class KosWorld {
   private adjacentLotSign = new THREE.Group();
   private blockBGroup = new THREE.Group();
   private blockBSecondFloorGroup = new THREE.Group();
+  private blokBSignMesh!: THREE.Mesh;
   private blockBFloor2LuxPillars = new THREE.Group();
   private blockBLuxGroup = new THREE.Group();
   private blockBRoof = new THREE.Group();
@@ -1954,6 +1955,8 @@ export class KosWorld {
         adjacentLotSign: this.adjacentLotSign,
         blockBGroup: this.blockBGroup,
         blockBSecondFloorGroup: this.blockBSecondFloorGroup,
+        get blokBSignMesh() { return self.blokBSignMesh; },
+        set blokBSignMesh(v) { self.blokBSignMesh = v; },
         blockBFloor2LuxPillars: this.blockBFloor2LuxPillars,
         blockBLuxGroup: this.blockBLuxGroup,
         blockBRoof: this.blockBRoof,
@@ -2209,7 +2212,9 @@ export class KosWorld {
     this.adjacentLotSign.visible = !hasBlockB;
     this.blockBGroup.visible = hasBlockB;
     this.blockBSecondFloorGroup.visible = hasBlockBFloor2;
-    this.elevatorGroup.visible = hasBlockB && Boolean(state.upgrades.lantai_2);
+    // Plang nama Blok B tertutup selama Blok B masih lantai 1.
+    if (this.blokBSignMesh) this.blokBSignMesh.visible = hasBlockBFloor2;
+    this.elevatorGroup.visible = hasBlockB && Boolean(state.upgrades.lantai_2) && Boolean(state.upgrades.lift);
     this.blockBRoof.position.y = hasBlockBFloor2 ? 3.18 : 0;
     if (this.rightFenceMesh) {
       this.rightFenceMesh.visible = !hasBlockB;
@@ -3204,7 +3209,7 @@ export class KosWorld {
         ctx.fillText('KLIK BUKA USAHA', w / 2, 62);
         ctx.fillStyle = '#fde68a';
         ctx.font = 'bold 23px sans-serif';
-        ctx.fillText('Warung Makan · Laundry', w / 2, 114);
+        ctx.fillText('Laundry Kiloan', w / 2, 114);
       });
       const boardMat = new THREE.MeshBasicMaterial({ map: tex });
       const sideMat = this.mat(0x0f766e, 0.7);
@@ -4700,6 +4705,7 @@ export class KosWorld {
     const hideFloor2B = isIsometric && inBuilding && inBlockB && playerFloor === 1;
     this.secondFloorGroup.visible = Boolean(state.upgrades.lantai_2) && !hideFloor2A;
     this.blockBSecondFloorGroup.visible = Boolean(state.upgrades.blok_b_lantai_2) && !hideFloor2B;
+    if (this.blokBSignMesh) this.blokBSignMesh.visible = Boolean(state.upgrades.blok_b_lantai_2) && !hideFloor2B;
     if (this.floor2RightRailMesh) {
       this.floor2RightRailMesh.visible = !state.upgrades.blok_b_lantai_2;
     }

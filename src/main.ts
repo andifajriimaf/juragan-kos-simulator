@@ -876,6 +876,11 @@ class JuraganKosGame {
           this.toast('Lantai 2 Blok B butuh Lantai 2 Blok A, Lahan Blok B, dan semua kamar Blok B Lt.1 (301–303) sudah terisi!', 'warn');
           return;
         }
+        if (id === 'lift' && (!this.state.upgrades.lantai_2 || !this.state.upgrades.lahan_baru)) {
+          sfx.playAlert();
+          this.toast('Lift butuh Lantai 2 Blok A & Lahan Blok B dulu — lift dipasang di renovasi setelah kedua blok berdiri!', 'warn');
+          return;
+        }
         if (id === 'laundry_mewah' && this.state.sideBusiness !== 'laundry') {
           sfx.playAlert();
           this.toast('Buka usaha Laundry Kiloan dulu di lahan sebelah sebelum upgrade Laundry Mewah!', 'warn');
@@ -3770,6 +3775,11 @@ class JuraganKosGame {
         if (this.isLaundryOpen() && this.state.laundry!.customers.length === 0) {
           this.spawnLaundryCustomer(true);
         }
+      },
+      openPhoneShopStaff: () => {
+        this.phone.shopCategory = 'staf';
+        this.closeModal();
+        this.openPhone('shop');
       },
     };
   }

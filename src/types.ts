@@ -49,7 +49,8 @@ export type GlobalUpgradeType =
   | 'lahan_baru'
   | 'blok_b_lantai_2'
   | 'kolam_mewah'
-  | 'laundry_mewah';
+  | 'laundry_mewah'
+  | 'lift';
 
 export type TenantTrait = 'rapi' | 'jorok' | 'berisik' | 'pelit' | 'ramah';
 
