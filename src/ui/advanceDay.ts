@@ -248,17 +248,6 @@ function advanceDayClockAndStreak(ctx: AdvanceDayCtx): void {
   // Advance day & weather
   st.day += 1;
   st.timeOfDay = 7.0;
-  // Laundry selesai dibangun tepat 1 hari setelah dibeli.
-  if (st.sideBusiness === 'laundry' && st.laundryReadyDay != null && st.day >= st.laundryReadyDay) {
-    events.push('🧺 Laundry Kiloan selesai dibangun! Sekarang sudah bisa melayani pelanggan jam 08:00–18:00.');
-    if (st.laundryReadyDay === st.day) {
-      host.pushWaSimple(
-        0,
-        'Juragan, laundry-nya sudah jadi & siap beroperasi hari ini! Mesin sudah saya tes, tinggal tunggu pelanggan datang 🧺',
-        { name: 'Kang Ujang', role: 'Penjaga & Kebersihan Kos' }
-      );
-    }
-  }
   st.weather = Math.random() < 0.35 ? 'rain' : 'sunny';
   host.ensureWeeklyChallenge();
   host.updateSeasonEventOnNewDay(events);

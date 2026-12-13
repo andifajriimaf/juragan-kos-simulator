@@ -2233,24 +2233,19 @@ export class KosWorld {
     if (this.laundryExpansionLotGroup) {
       this.laundryExpansionLotGroup.visible = !hasDedicatedLaundry;
     }
-    // Selama masa pembangunan 1 hari, plot masih kosong (papan "KLIK BUKA USAHA" tetap
-    // terlihat & bisa dilewati) — bangunan laundry baru muncul setelah selesai.
-    const laundryUnderConstruction =
-      sbType === 'laundry' && state.day < (state.laundryReadyDay ?? 0);
-    const visualSbType = laundryUnderConstruction ? 'none' : sbType;
     const sbKey =
-      visualSbType === 'laundry'
+      sbType === 'laundry'
         ? `laundry_${laundryLux ? 'lux' : 'std'}_${nextKosName}`
-        : visualSbType;
+        : sbType;
     if (sbKey !== this.currentSideBusiness) {
-      if (visualSbType === 'laundry' && laundryLux) {
+      if (sbType === 'laundry' && laundryLux) {
         this.sideBusinessGroup.position.set(LAUNDRY_LOT.centerX, 0, LAUNDRY_LOT.centerZ);
         this.sideBusinessGroup.rotation.y = 0;
       } else {
         this.sideBusinessGroup.position.set(19.65, 0, 2.55);
         this.sideBusinessGroup.rotation.y = -Math.PI / 2;
       }
-      this.rebuildSideBusinessVisual(visualSbType, laundryLux, nextKosName, sbKey);
+      this.rebuildSideBusinessVisual(sbType, laundryLux, nextKosName, sbKey);
     }
     this.syncLaundryVisuals(state);
     this.syncWarungTendaVisual(state);

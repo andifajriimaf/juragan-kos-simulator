@@ -413,7 +413,6 @@ export interface GameState {
   inventory: Record<FurnitureType, number>;
   upgrades: Record<GlobalUpgradeType, boolean>;
   sideBusiness: SideBusinessType;
-  laundryReadyDay?: number; // Hari laundry selesai dibangun (dibeli hari H → siap hari H+1)
   warungTendaOwned?: boolean; // Warung Tenda Pecel Ayam, Lele & Sate di trotoar seberang kos (bisa jalan barengan sama Laundry!)
   laundry?: LaundryState;
   warung?: WarungState;
