@@ -96,8 +96,9 @@ import {
   type DailyEventsHost,
 } from './ui/dialogue/dailyEvents';
 import { handleWarungCustomerInteraction } from './ui/interactions/warungCustomer';
-import { runUnlockAllForTesting } from './game/testModeUnlock';
-import { TEST_SCENARIOS, type TestModeVariant } from './game/testScenarios';
+import { runCustomTestScenario, runUnlockAllForTesting } from './game/testModeUnlock';
+import { type TestModeVariant, type TestScenarioConfig } from './game/testScenarios';
+import { readTestScenarioConfig, renderTestScenarioConfigHtml } from './ui/settings/settingsContent';
 import { notifyDoorPackageWaAction } from './ui/interactions/doorPackageWa';
 import { openCharacterArcStepDialog } from './ui/dialogue/characterArcStep';
 import { tickLaundrySystem, type LaundryTickHost } from './game/laundryTick';
@@ -1947,37 +1948,25 @@ class JuraganKosGame {
 
     document.getElementById('btn-sandbox-start')!.addEventListener('click', () => {
       sfx.playClick();
-      const scenarioBtns = TEST_SCENARIOS.map(
-        (s) => `<button type="button" class="btn-primary" data-test-scenario="${s.id}" style="width:100%; padding:10px 12px; text-align:left;">${s.label}<span style="display:block;font-size:11px;font-weight:600;opacity:0.85;">${s.desc}</span></button>`,
-      ).join('');
       this.openModal(
-        'Mode Tes — Pilih Titik Mulai',
+        'Mode Tes — Atur Isi Permainanmu',
         `
-          <div class="dialog-bubble" style="margin-bottom:12px; font-size:13px;">
-            Semua skenario mulai dari <b>Hari 1</b> dengan Rp50jt, dan bisa diganti kapan saja dari
-            Pengaturan → Mode Tes (pindah skenario selalu mereset permainan ke awal).
-          </div>
-          <div style="display:flex; flex-direction:column; gap:8px; max-height:52vh; overflow-y:auto;">
-            ${scenarioBtns}
+          <div style="max-height:56vh; overflow-y:auto;">
+            ${renderTestScenarioConfigHtml()}
           </div>
         `,
       );
-      const startVariant = (variant: TestModeVariant) => {
+      document.getElementById('btn-test-custom-start')?.addEventListener('click', () => {
+        const cfg = readTestScenarioConfig();
         this.closeModal();
         this.lockLandscapeNow();
         sfx.playCash();
         if (!this.hasExistingSave) {
           this.world.setPlayerAppearance(this.state.player);
         }
-        this.unlockAllForTesting(variant);
+        this.unlockCustomForTesting(cfg);
         this.hasExistingSave = true;
         this.enterGame();
-      };
-      document.querySelectorAll<HTMLButtonElement>('[data-test-scenario]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const v = btn.dataset.testScenario as TestModeVariant | undefined;
-          if (v) startVariant(v);
-        });
       });
     });
 
@@ -3225,12 +3214,32 @@ class JuraganKosGame {
       enterPhotoMode: () => this.enterPhotoMode(),
       startHudOnboardingTour: (force) => this.startHudOnboardingTour(force),
       unlockAllForTesting: (variant) => this.unlockAllForTesting(variant),
+      unlockCustomForTesting: (cfg) => this.unlockCustomForTesting(cfg),
       closePauseMenu: () => this.closePauseMenu(),
       openHelpModal: () => this.openHelpModal(),
       openExportSaveModal: () => this.openExportSaveModal(),
       openImportSaveModal: () => this.openImportSaveModal(),
       appVersion: () => APP_VERSION,
     };
+  }
+
+  private unlockCustomForTesting(cfg: TestScenarioConfig) {
+    // Sama seperti varian preset: selalu dari Hari 1, karakter & nama kos dipertahankan.
+    const fresh = createInitialState(getDifficulty(this.state).id);
+    fresh.player = { ...this.state.player };
+    fresh.kosName = this.state.kosName;
+    this.state = fresh;
+    runCustomTestScenario({
+      state: this.state,
+      ensureRisk: () => this.ensureRisk(),
+      ensureRoomsAligned: () => this.ensureRoomsAligned(),
+      getAvailableRoomRents: () => this.getAvailableRoomRents(),
+      getExistingTenantNames: () => this.getExistingTenantNames(),
+      pushWaComplaint: (roomIndex, complaint) => this.pushWaComplaint(roomIndex, complaint),
+      spawnLaundryCustomer: (silent) => this.spawnLaundryCustomer(silent),
+      syncAndSave: () => this.syncAndSave(),
+      toast: (msg, tone) => this.toast(msg, tone),
+    }, cfg);
   }
 
   private unlockAllForTesting(variant: TestModeVariant = 'unlock-all') {

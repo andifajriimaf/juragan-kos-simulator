@@ -22,7 +22,8 @@ import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from '../../game/save
 import { formatErrorReport, loadErrorLog } from '../../game/core/errorLog.ts';
 import { clearAllSaveProgress } from '../../game/save/saveState.ts';
 import type { CameraMode } from '../../controls/PlayerControls.ts';
-import type { TestModeVariant } from '../../game/testScenarios.ts';
+import type { TestModeVariant, TestScenarioConfig } from '../../game/testScenarios.ts';
+import { readTestScenarioConfig } from '../settings/settingsContent.ts';
 import { sfx } from '../../audio/index.ts';
 
 /** Bagian `JuraganKosGame` yang dipakai modal pengaturan. */
@@ -55,6 +56,8 @@ export interface SettingsModalHost {
   enterPhotoMode(): void;
   startHudOnboardingTour(force?: boolean): void;
   unlockAllForTesting(variant?: TestModeVariant): void;
+  /** Mode Tes custom dari panel centang (kamar terisi pilihan pemain). */
+  unlockCustomForTesting(cfg: TestScenarioConfig): void;
   /** Tutup menu pause yang berada di belakang modal ini (dipakai setelah Mode Tes diterapkan). */
   closePauseMenu(): void;
   openHelpModal(): void;
@@ -322,21 +325,17 @@ function bindSettingsMiscActions(host: SettingsModalHost): void {
     host.closeModal();
     host.toast(`Selamat! Cabang #${nextBranch} dibuka dengan bonus sewa permanen +${(nextBranch - 1) * 25}%!`);
   });
-  document.querySelectorAll<HTMLButtonElement>('[data-test-scenario]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const variant = btn.dataset.testScenario as TestModeVariant | undefined;
-      if (!variant) return;
-      sfx.playCash();
-      try {
-        host.unlockAllForTesting(variant);
-      } catch {
-        sfx.playAlert();
-        host.toast('Mode Tes gagal diterapkan — coba lagi atau muat ulang halaman.', 'danger');
-        return;
-      }
-      host.closeModal();
-      host.closePauseMenu();
-    });
+  document.getElementById('btn-test-custom-start')?.addEventListener('click', () => {
+    sfx.playCash();
+    try {
+      host.unlockCustomForTesting(readTestScenarioConfig());
+    } catch {
+      sfx.playAlert();
+      host.toast('Mode Tes gagal diterapkan — coba lagi atau muat ulang halaman.', 'danger');
+      return;
+    }
+    host.closeModal();
+    host.closePauseMenu();
   });
   document.getElementById('btn-open-help')?.addEventListener('click', () => {
     sfx.playClick();

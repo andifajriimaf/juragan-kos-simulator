@@ -1,5 +1,5 @@
 import { escapeHtml } from '../html.ts';
-import { TEST_SCENARIOS } from '../../game/testScenarios.ts';
+import { TEST_CUSTOM_ROOM_CHOICES } from '../../game/testScenarios.ts';
 import { TEXT_SPEED_ORDER, TEXT_SPEEDS, type TextSpeedId } from './textSpeed.ts';
 import { TEXT_SCALE_ORDER, TEXT_SCALES, type TextScaleId } from './textScale.ts';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../../game/core/difficulty.ts';
@@ -257,23 +257,60 @@ function renderSettingsSaveTab(input: SettingsContentInput): string {
       `;
 }
 
+const TEST_ROOM_GROUPS: ReadonlyArray<{ label: string; ids: number[] }> = [
+  { label: 'Blok A — Lantai 1', ids: [101, 102, 103] },
+  { label: 'Blok A — Lantai 2', ids: [201, 202, 203] },
+  { label: 'Blok B — Lantai 1', ids: [301, 302, 303] },
+  { label: 'Blok B — Lantai 2', ids: [401, 402, 403] },
+];
+
+/** Panel konfigurasi Mode Tes custom (ala custom room): centang kamar & opsi, lalu mulai. */
+export function renderTestScenarioConfigHtml(): string {
+  const groupsHtml = TEST_ROOM_GROUPS.map((g) => {
+    const boxes = g.ids
+      .map((id) => {
+        const choice = TEST_CUSTOM_ROOM_CHOICES.find((c) => c.id === id);
+        return `<label style="display:inline-flex;align-items:center;gap:4px;margin:2px 6px 2px 0;font-size:12.5px;"><input type="checkbox" name="tst-room" value="${id}"> ${choice ? escapeHtml(choice.label) : id}</label>`;
+      })
+      .join('');
+    return `<div style="margin-top:6px;"><div style="font-size:11px;font-weight:800;color:#9a3412;letter-spacing:0.04em;">${escapeHtml(g.label)}</div><div>${boxes}</div></div>`;
+  }).join('');
+  return `
+        <div class="dialog-bubble" style="margin-bottom:8px; font-size:13px;">
+          Atur isi permainan barumu sendiri (mulai <b>Hari 1</b>, langsung reset):
+        </div>
+        <div style="display:flex;flex-direction:column;gap:3px;font-size:13px;">
+          <label><input type="checkbox" id="tst-money" checked> 💰 Uang unlimited (Rp50jt + bebas belanja)</label>
+          <label><input type="checkbox" id="tst-furniture" checked> 🛋️ Furnitur lengkap di kamar terisi</label>
+          <label><input type="checkbox" id="tst-staff"> 👨‍🌾 Rekrut Kang Ujang (penjaga kos)</label>
+          <label><input type="checkbox" id="tst-laundry"> 🧺 Buka Laundry Kiloan (+Blok B & penjaga)</label>
+        </div>
+        <div style="margin-top:4px;font-size:12px;font-weight:700;">Kamar yang mulai terisi penghuni:</div>
+        ${groupsHtml}
+        <button type="button" id="btn-test-custom-start" class="btn-primary" style="width:100%;padding:12px;margin-top:12px;">▶ Mulai Mode Tes (Reset ke Hari 1)</button>
+      `;
+}
+
+/** Baca centangan panel Mode Tes dari DOM menjadi konfigurasi custom. */
+export function readTestScenarioConfig(): import('../../game/testScenarios.ts').TestScenarioConfig {
+  const checked = (id: string): boolean =>
+    (document.getElementById(id) as HTMLInputElement | null)?.checked ?? false;
+  const filledRoomIds = Array.from(
+    document.querySelectorAll<HTMLInputElement>('input[name="tst-room"]:checked'),
+  ).map((el) => Number(el.value)).filter((n) => Number.isFinite(n));
+  return {
+    moneyUnlimited: checked('tst-money'),
+    filledRoomIds,
+    furnitureComplete: checked('tst-furniture'),
+    staffHired: checked('tst-staff'),
+    laundryOpen: checked('tst-laundry'),
+  };
+}
+
 function renderSettingsTesTab(_input: SettingsContentInput): string {
-    const scenarioBtns = TEST_SCENARIOS.map(
-      (s) => `
-          <button type="button" class="btn-primary test-scenario-btn" data-test-scenario="${s.id}" style="text-align:left;">
-            ${escapeHtml(s.label)}
-            <span style="display:block;font-size:11px;font-weight:600;opacity:0.85;">${escapeHtml(s.desc)}</span>
-          </button>`,
-    ).join('');
     return `
         <div class="shop-section-title">Mode Tes / Sandbox</div>
-        <div class="dialog-bubble" style="margin-bottom:10px; font-size:13px;">
-          Pilih titik mulai pengujian — semua skenario mulai dari <b>Hari 1</b> (pindah skenario selalu mereset).
-          Uang selalu Rp50jt di Mode Tes.
-        </div>
-        <div class="btn-row" style="display:flex;flex-direction:column;gap:8px;">
-          ${scenarioBtns}
-        </div>
+        ${renderTestScenarioConfigHtml()}
       `;
 }
 
