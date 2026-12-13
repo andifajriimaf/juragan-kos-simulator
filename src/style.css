@@ -3258,6 +3258,74 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
   flex-direction: column;
   overflow: visible;
   box-sizing: border-box;
+  transition: width 0.34s cubic-bezier(0.22, 1, 0.36, 1), height 0.34s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.34s ease;
+}
+.phone-device.phone-landscape {
+  width: min(640px, 92vw, calc((100dvh - 24px) * 1.65));
+  height: min(410px, calc(100dvh - 24px));
+  max-height: calc(100vh - 24px);
+  border-radius: 30px;
+}
+.phone-device.phone-landscape .phone-screen-frame {
+  border-radius: 26px;
+}
+.phone-device.phone-landscape .phone-hw-vol-up {
+  left: 108px;
+  top: -3.5px;
+  width: 34px;
+  height: 3.5px;
+  border-radius: 3px 3px 0 0;
+}
+.phone-device.phone-landscape .phone-hw-vol-dn {
+  left: 150px;
+  top: -3.5px;
+  width: 34px;
+  height: 3.5px;
+  border-radius: 3px 3px 0 0;
+}
+.phone-device.phone-landscape .phone-hw-power {
+  right: auto;
+  top: auto;
+  bottom: -3.5px;
+  left: 132px;
+  width: 50px;
+  height: 3.5px;
+  border-radius: 0 0 3px 3px;
+}
+@keyframes phoneRotateToLandscape {
+  0% { transform: rotate(-18deg) scale(0.92); opacity: 0.86; }
+  60% { transform: rotate(2.2deg) scale(1.015); opacity: 1; }
+  100% { transform: rotate(0deg) scale(1); opacity: 1; }
+}
+@keyframes phoneRotateToPortrait {
+  0% { transform: rotate(18deg) scale(0.92); opacity: 0.86; }
+  60% { transform: rotate(-2.2deg) scale(1.015); opacity: 1; }
+  100% { transform: rotate(0deg) scale(1); opacity: 1; }
+}
+.phone-device.phone-rot-to-land {
+  animation: phoneRotateToLandscape 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.phone-device.phone-rot-to-port {
+  animation: phoneRotateToPortrait 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+body.reduce-motion .phone-device,
+body.reduce-motion .phone-device.phone-rot-to-land,
+body.reduce-motion .phone-device.phone-rot-to-port {
+  transition: none !important;
+  animation: none !important;
+}
+.phone-device.phone-landscape .shop-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.phone-device.phone-landscape .phone-shop-tab {
+  flex-direction: row;
+  gap: 5px;
+  padding: 6px 8px;
+  font-size: 11px;
+}
+.phone-device.phone-landscape .phone-shop-tab-ico {
+  font-size: 13px;
 }
 .phone-device[data-phone-theme="daylight"] {
   /* Natural Silver-Titanium finish for Daylight theme */
@@ -3766,11 +3834,19 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
     padding: 4px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
   }
   .phone-device {
-    width: clamp(224px, calc((100dvh - 10px) * 0.60), 286px);
+    width: clamp(216px, calc((100dvh - 10px) * 0.58), 276px);
     max-width: 86%;
     height: calc(100dvh - 10px);
     max-height: calc(100dvh - 10px);
     border-radius: 26px;
+    padding: 4px;
+  }
+  .phone-device.phone-landscape {
+    width: clamp(390px, calc((100dvh - 12px) * 1.68), 640px);
+    max-width: 92vw;
+    height: calc(100dvh - 12px);
+    max-height: calc(100dvh - 12px);
+    border-radius: 24px;
     padding: 4px;
   }
   .phone-screen-frame {
@@ -5927,13 +6003,20 @@ body.auto-landscape-rotated > .cinematic-overlay {
 }
 
 body.auto-landscape-rotated .phone-device {
-  width: clamp(218px, calc((100vw - 10px) * 0.59), 278px) !important;
+  width: clamp(212px, calc((100vw - 10px) * 0.57), 270px) !important;
   max-width: 88% !important;
   height: calc(100% - 10px) !important;
   max-height: calc(100% - 10px) !important;
   border-radius: 24px !important;
   padding: 5px !important;
   overflow: hidden !important;
+}
+body.auto-landscape-rotated .phone-device.phone-landscape {
+  width: clamp(380px, calc((100vw - 12px) * 1.62), 620px) !important;
+  max-width: 92% !important;
+  height: calc(100% - 12px) !important;
+  max-height: calc(100% - 12px) !important;
+  border-radius: 22px !important;
 }
 body.auto-landscape-rotated .phone-screen-frame {
   border-radius: 19px !important;

@@ -166,6 +166,24 @@ export class JuraganPhoneUI {
   }
 
   private lastRenderKey: string | null = null;
+  private wasLandscapeApp = false;
+
+  private syncPhoneOrientation(animate: boolean): void {
+    const dev = this.deviceEl;
+    if (!dev) return;
+    const isLandscape = this.activeTab === 'shop' || this.activeTab === 'renovasi';
+    const changed = isLandscape !== this.wasLandscapeApp;
+    this.wasLandscapeApp = isLandscape;
+    dev.classList.toggle('phone-landscape', isLandscape);
+    if (animate && changed) {
+      dev.classList.remove('phone-rot-to-land', 'phone-rot-to-port');
+      // Force reflow so rapid back-and-forth transitions replay cleanly
+      void dev.offsetWidth;
+      dev.classList.add(isLandscape ? 'phone-rot-to-land' : 'phone-rot-to-port');
+    } else if (!animate) {
+      dev.classList.remove('phone-rot-to-land', 'phone-rot-to-port');
+    }
+  }
 
   private getRenderKey(): string {
     switch (this.activeTab) {
@@ -208,7 +226,10 @@ export class JuraganPhoneUI {
 
     const statusTime = document.getElementById('phone-status-time');
     if (statusTime) statusTime.textContent = formatClock(st.timeOfDay);
-    if (this.deviceEl) this.deviceEl.dataset.phoneTheme = this.phoneTheme;
+    if (this.deviceEl) {
+      this.deviceEl.dataset.phoneTheme = this.phoneTheme;
+      this.syncPhoneOrientation(this.lastRenderKey !== null);
+    }
 
     if (this.activeTab === 'theme') {
       this.screenEl.innerHTML = renderPhoneThemeTab(this.phoneTheme);
