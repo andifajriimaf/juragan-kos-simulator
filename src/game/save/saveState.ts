@@ -5,6 +5,7 @@ import { SAVE_BACKUP_KEYS, SAVE_KEY } from './saveBackup.ts';
 import { clearCheckpoint, stripLegacyCheckpoint, writeCheckpoint, type CheckpointStorage } from './checkpoint.ts';
 import { DIFFICULTY_PRESETS, isDifficultyId, type DifficultyId } from '../core/difficulty.ts';
 import { applyVersionedSaveMigrations, CURRENT_SAVE_VERSION, detectSaveVersion } from './saveMigration.ts';
+import { isPlausibleGameState, unwrapStateJson } from './saveManager.ts';
 
 const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
   name: 'Bapak Kos',
@@ -227,8 +228,13 @@ export function migrateLegacyCheckpoint(state: GameState): GameState {
 
 export function migrateSave(raw: string): GameState | null {
   try {
-    const parsed = JSON.parse(raw) as GameState;
-    if (!parsed || !Array.isArray(parsed.rooms) || parsed.rooms.length < 3) return null;
+    // Terima envelope SaveManager maupun GameState mentah (format lama), lalu validasi dari unknown.
+    const stateJson = unwrapStateJson(raw);
+    if (!stateJson) return null;
+    const unknownParsed: unknown = JSON.parse(stateJson);
+    if (!isPlausibleGameState(unknownParsed)) return null;
+    const parsed = unknownParsed;
+    if (!Array.isArray(parsed.rooms) || parsed.rooms.length < 3) return null;
     const fromVersion = detectSaveVersion(parsed);
 
     // Migrate rooms cleanly

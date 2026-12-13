@@ -2,13 +2,10 @@
 // Slot hanya menyalin isi save aktif, jadi save aktif tetap satu sumber kebenaran.
 // Bebas dependency agar bisa diuji dengan storage tiruan.
 
-import { SAVE_KEY, type SaveStorage } from './saveBackup.ts';
+import { SAVE_KEY, SAVE_SLOT_KEYS, type SaveStorage } from './saveBackup.ts';
+import { readSlotMetaIndex, unwrapStateJson, writeSlotMetaIndex } from './saveManager.ts';
 
-export const SAVE_SLOT_KEYS = [
-  'juragan_kos_slot_1',
-  'juragan_kos_slot_2',
-  'juragan_kos_slot_3',
-] as const;
+export { SAVE_SLOT_KEYS } from './saveBackup.ts';
 
 export const SAVE_SLOT_COUNT = SAVE_SLOT_KEYS.length;
 
@@ -23,38 +20,56 @@ export interface SaveSlotInfo {
   note?: string;
 }
 
-/** Info ringkas tiap slot; null kalau slot kosong atau isinya rusak. */
+/** Ringkasan ringan tiap slot dari indeks metadata; payload HANYA di-parse sekali untuk slot lawas (lalu diindeks). */
 export function listSaveSlots(storage: SaveStorage): (SaveSlotInfo | null)[] {
-  return SAVE_SLOT_KEYS.map((key, i) => {
+  const meta = readSlotMetaIndex(storage);
+  let indexDirty = false;
+  const result = SAVE_SLOT_KEYS.map((key, i) => {
+    if (meta[i]) {
+      // Indeks ada — tidak perlu menyentuh payload sama sekali.
+      return meta[i];
+    }
     try {
       const raw = storage.getItem(key);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as { state?: string; savedAt?: number; note?: string } | Record<string, unknown>;
-      // Format baru: { savedAt, note?, state: "<json GameState>" }. Format lama: GameState langsung.
-      const stateJson =
-        typeof (parsed as { state?: unknown }).state === 'string'
-          ? ((parsed as { state: string }).state)
-          : raw;
+      const noteRaw = typeof (parsed as { note?: unknown }).note === 'string' ? (parsed as { note: string }).note.trim() : '';
       const savedAt = typeof (parsed as { savedAt?: unknown }).savedAt === 'number'
         ? (parsed as { savedAt: number }).savedAt
         : 0;
-      const rawNote = typeof (parsed as { note?: unknown }).note === 'string'
-        ? (parsed as { note: string }).note.trim()
-        : '';
+      // Wrapper slot lama { savedAt, note?, state } atau envelope SaveManager langsung.
+      const innerState = typeof (parsed as { state?: unknown }).state === 'string'
+        ? unwrapStateJson((parsed as { state: string }).state) ?? (parsed as { state: string }).state
+        : unwrapStateJson(raw) ?? raw;
+      const stateJson = innerState;
       const state = JSON.parse(stateJson) as { kosName?: string; day?: number; rating?: number };
       if (!state || typeof state.day !== 'number') return null;
-      return {
+      const info: SaveSlotInfo = {
         index: i + 1,
         kosName: String(state.kosName || 'Kos Berkah'),
         day: state.day,
         rating: typeof state.rating === 'number' ? state.rating : 0,
         savedAt,
-        ...(rawNote ? { note: rawNote } : {}),
+        ...(noteRaw ? { note: noteRaw } : {}),
       };
+      meta[i] = info;
+      indexDirty = true;
+      return info;
     } catch {
       return null;
     }
   });
+  if (indexDirty) writeSlotMetaIndex(storage, result);
+  return result;
+}
+
+/** Perbarui satu entri indeks metadata slot (dipakai saveToSlot/deleteSlot). */
+function patchSlotMeta(storage: SaveStorage, index: number, info: SaveSlotInfo | null): void {
+  const meta = readSlotMetaIndex(storage);
+  const at = index - 1;
+  if (at < 0 || at >= SAVE_SLOT_KEYS.length) return;
+  meta[at] = info;
+  writeSlotMetaIndex(storage, meta);
 }
 
 /** Salin save aktif ke slot. Mengembalikan false kalau belum ada save aktif. */
@@ -67,10 +82,24 @@ export function saveToSlot(storage: SaveStorage, index: number, savedAt = Date.n
   try {
     const payload = cleanNote ? { savedAt, note: cleanNote, state: current } : { savedAt, state: current };
     storage.setItem(key, JSON.stringify(payload));
-    return true;
   } catch {
     return false;
   }
+  // Perbarui indeks metadata dari save yang baru saja disalin (parse sekali, saat simpan saja).
+  try {
+    const state = JSON.parse(unwrapStateJson(current) ?? current) as { kosName?: string; day?: number; rating?: number };
+    if (state && typeof state.day === 'number') {
+      patchSlotMeta(storage, index, {
+        index,
+        kosName: String(state.kosName || 'Kos Berkah'),
+        day: state.day,
+        rating: typeof state.rating === 'number' ? state.rating : 0,
+        savedAt,
+        ...(cleanNote ? { note: cleanNote } : {}),
+      });
+    }
+  } catch { /* payload tetap tersimpan; indeks menyusul saat listSaveSlots berikutnya */ }
+  return true;
 }
 
 /**
@@ -84,7 +113,10 @@ export function readSlot(storage: SaveStorage, index: number): string | null {
     const raw = storage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { state?: unknown };
-    if (typeof parsed.state === 'string') return parsed.state;
+    // Envelope SaveManager / format slot lama sama-sama membungkus state sebagai string.
+    if (typeof parsed.state === 'string') {
+      return unwrapStateJson(parsed.state) ?? parsed.state;
+    }
     // Format lama: isi slot adalah GameState langsung.
     return raw;
   } catch {
@@ -100,4 +132,5 @@ export function deleteSlot(storage: SaveStorage, index: number): void {
   } catch {
     /* ignore */
   }
+  patchSlotMeta(storage, index, null);
 }

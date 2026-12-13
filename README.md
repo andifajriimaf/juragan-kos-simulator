@@ -1,4 +1,4 @@
-# Kos & Laundry Tycoon
+# KosKita Simulator: Kelola Kos & Laundry
 
 Game simulasi 3D santai: mulai dari kos warisan yang kumuh, rapikan lingkungan, terima anak kos, buka Warung Pecel & Laundry, sampai jadi Juragan properti di dua blok. Dibuat sebagai PWA (bisa dipasang di iOS & Android) dengan Three.js.
 

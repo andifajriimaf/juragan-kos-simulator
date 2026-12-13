@@ -40,11 +40,13 @@ function open(setup: (st: GameState) => void) {
   const dialogue = cfg as DialogueOpenConfig;
   const labels = dialogue.choices.map((c) => c.label);
   const pick = (re: RegExp) => {
-    const c = dialogue.choices.find((x) => re.test(x.label));
-    assert.ok(c, `choice ${re} not found in ${labels.join(' | ')}`);
+    const active = cfg as DialogueOpenConfig;
+    const activeLabels = active.choices.map((x) => x.label);
+    const c = active.choices.find((x) => re.test(x.label));
+    assert.ok(c, `choice ${re} not found in ${activeLabels.join(' | ')}`);
     c.onSelect();
   };
-  return { st, dialogue, labels, calls, pick };
+  return { st, dialogue, labels, calls, pick, currentDialogue: () => cfg as DialogueOpenConfig };
 }
 
 test('no tenant in the room opens nothing', () => {
@@ -92,9 +94,23 @@ test('carried Bu Dewi order jumps to the top, ahead of the Ojol handoff', () => 
   assert.equal(repair?.disabled, true);
 });
 
-test('evicting a paid tenant refunds the deposit and empties the room', () => {
-  const { st, pick } = open((s) => { s.money = 500_000; s.rooms[0].tenant = tenant({ depositPaid: 150_000 }); });
+test('evicting a paid tenant asks confirmation first; canceling keeps tenant, confirming refunds and empties room', () => {
+  const { st, pick, currentDialogue } = open((s) => { s.money = 500_000; s.rooms[0].tenant = tenant({ depositPaid: 150_000 }); });
   pick(/^Keluarkan dari Kamar/);
-  assert.equal(st.money, 350_000);
-  assert.equal(st.rooms[0].tenant, null);
+  // Must NOT evict on first click — confirmation dialogue opens instead!
+  assert.equal(st.money, 500_000);
+  assert.ok(st.rooms[0].tenant, 'tenant must still be in room before confirmation');
+  assert.match(currentDialogue().speakerName, /Konfirmasi/);
+
+  // Canceling keeps the tenant and money intact
+  pick(/^Batal/);
+  assert.equal(st.money, 500_000);
+  assert.ok(st.rooms[0].tenant, 'canceling eviction must keep tenant');
+
+  // Re-open and confirm eviction
+  const second = open((s) => { s.money = 500_000; s.rooms[0].tenant = tenant({ depositPaid: 150_000 }); });
+  second.pick(/^Keluarkan dari Kamar/);
+  second.pick(/^Ya, Keluarkan dari Kamar/);
+  assert.equal(second.st.money, 350_000);
+  assert.equal(second.st.rooms[0].tenant, null);
 });

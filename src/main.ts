@@ -21,6 +21,7 @@ import {
 import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrateFurniture } from './game/core/furniture';
 import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createDefaultUpgrades, createInitialState, createRoom, getFrontOfRoomTrashCoords, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/save/saveState';
 import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/save/saveBackup';
+import { SaveManager } from './game/save/saveManager';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/save/checkpoint';
 import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from './game/save/saveSlots';
 import { decodeSaveCode, encodeSaveCode, isValidSaveState } from './game/save/saveCode';
@@ -110,6 +111,7 @@ import {
   syncReturnToTitleDom,
   type TitleScreenHost,
 } from './ui/titleScreen';
+import { playIntroReveal } from './ui/introReveal';
 import { runSelfTests, showSelfTestResults } from './ui/selftest';
 import { getRoomCenterX as getRoomCenterXCoord, updateTenantActivities } from './game/tenant/tenantSchedule';
 import {
@@ -376,11 +378,13 @@ class JuraganKosGame {
       this.ensureRoomsAligned();
       document.getElementById('btn-reset-save')?.classList.remove('hidden');
       document.getElementById('btn-load-slot-title')?.classList.remove('hidden');
-      document.getElementById('btn-play')!.textContent = '▶ Lanjutkan Main';
-      const savePill = document.getElementById('title-save-pill');
-      if (savePill) {
-        savePill.textContent = `Save: Hari ${saved.day} · ★${(saved.rating ?? 2).toFixed(1)} · ${formatRupiah(saved.money ?? 0)}`;
-        savePill.classList.remove('hidden');
+      const playBtn = document.getElementById('btn-play')!;
+      playBtn.classList.add('is-continue');
+      const playLbl = document.getElementById('title-play-lbl');
+      if (playLbl) playLbl.textContent = '▶ Lanjutkan Main';
+      const playSub = document.getElementById('title-play-sub');
+      if (playSub) {
+        playSub.textContent = `${saved.kosName || 'Kos Berkah'} · Hari ${saved.day} · ★${(saved.rating ?? 2).toFixed(1)} · ${formatRupiah(saved.money ?? 0)}`;
       }
     } else {
       this.state = createInitialState(loadDifficultyPreference(localStorage));
@@ -400,6 +404,8 @@ class JuraganKosGame {
     this.registerModalFocusTrap();
     const versionEl = document.getElementById('app-version');
     if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
+    const titleVersionEl = document.getElementById('title-version');
+    if (titleVersionEl) titleVersionEl.textContent = `Versi ${APP_VERSION}`;
     if (new URLSearchParams(window.location.search).get('selftest') === '1') {
       window.setTimeout(() => {
         const results = runSelfTests();
@@ -410,6 +416,7 @@ class JuraganKosGame {
     this.animate();
   }
 
+  private saveManager = new SaveManager(localStorage, () => clearErrorLog(localStorage));
   private saveDebounceTimer: number | null = null;
 
   private calcPixelRatio(w: number, h: number): number {
@@ -729,12 +736,26 @@ class JuraganKosGame {
     };
   }
 
-  private phoneWaCallbacks(): Pick<PhoneCallbacks, 'onResolvePaidComplaint' | 'onClaimWishReward' | 'onOpenShop' | 'onSendRentReminder' | 'onNotifyDoorPackage' | 'onMarkWaRead'> {
+  private phoneWaCallbacks(): Pick<PhoneCallbacks, 'onResolvePaidComplaint' | 'onClaimWishReward' | 'onOpenShop' | 'onSendRentReminder' | 'onQuickReplyWa' | 'onNotifyDoorPackage' | 'onMarkWaRead'> {
     return {
       onResolvePaidComplaint: (roomIdx) => this.resolvePaidComplaint(roomIdx),
       onClaimWishReward: (roomIdx) => this.claimWishReward(roomIdx),
       onOpenShop: () => this.openPhone('shop'),
       onSendRentReminder: (roomIdx) => this.sendRentReminderWa(roomIdx),
+      onQuickReplyWa: (msgId, replyText) => {
+        const msg = (this.state.whatsappMessages || []).find((m) => m.id === msgId);
+        if (!msg || msg.replyText) return;
+        msg.replyText = replyText;
+        msg.read = true;
+        const room = msg.roomIndex >= 0 ? this.state.rooms[msg.roomIndex] : undefined;
+        if (room?.tenant && room.tenant.name === msg.senderName) {
+          this.adjustTenantSatisfaction(room.tenant, 1);
+        }
+        sfx.playClick();
+        this.toast(`Balasan WA ke ${msg.senderName} terkirim ✓✓`, 'ok');
+        this.save();
+        this.phone.render();
+      },
       onNotifyDoorPackage: () => this.notifyDoorPackageWa(),
       onMarkWaRead: () => {
         (this.state.whatsappMessages || []).forEach((m) => {
@@ -1271,27 +1292,20 @@ class JuraganKosGame {
     }
     // Mode Tes runs in-memory only so it NEVER overwrites the player's real progress save!
     if (this.state.testMode) {
+      this.saveManager.cancelPending();
       if (this.elPauseSaveNote) {
         this.elPauseSaveNote.textContent = 'Mode Tes aktif · progres aslimu tetap aman (tidak tertimpa).';
       }
       return;
     }
-    try {
-      backupCurrentSave();
-      localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
+    // Ring backup dulu (lapis terakhir bila HP mati di tengah tulis), lalu envelope SaveManager.
+    // Kuota penuh ditangani SaveManager dengan mengosongkan log error lalu mencoba sekali lagi.
+    backupCurrentSave();
+    const result = this.saveManager.writeNow(this.state);
+    if (result.ok) {
       this.markSavedNow();
-    } catch {
-      // Kuota localStorage bisa penuh karena save aktif + 3 cadangan + 3 slot + checkpoint + log error.
-      // Log error paling tidak berharga, jadi kosongkan dulu lalu coba simpan sekali lagi.
-      clearErrorLog(localStorage);
-      try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
-        this.markSavedNow();
-      } catch {
-        if (this.elPauseSaveNote) {
-          this.elPauseSaveNote.textContent = 'Peringatan: gagal menyimpan ke penyimpanan browser (kuota penuh).';
-        }
-      }
+    } else if (this.elPauseSaveNote) {
+      this.elPauseSaveNote.textContent = 'Peringatan: gagal menyimpan ke penyimpanan browser (kuota penuh).';
     }
   }
 
@@ -3119,7 +3133,7 @@ class JuraganKosGame {
     }
   }
 
-  private openSettingsModal(tab?: SettingsTab) {
+  openSettingsModal(tab?: SettingsTab) {
     openSettingsModal(this.settingsModalHost(), tab);
   }
 
@@ -5027,7 +5041,7 @@ class JuraganKosGame {
     }
     if (!this.bootLoaderDismissed) {
       this.bootLoaderDismissed = true;
-      (window as Window & { __finishBootLoader?: () => void }).__finishBootLoader?.();
+      playIntroReveal();
     }
   };
 

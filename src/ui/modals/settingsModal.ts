@@ -87,6 +87,8 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       motion: getMotionPreference(localStorage),
       difficulty: getDifficulty(st).id,
       errorLogCount: loadErrorLog(localStorage).length,
+      // Log Error hanya untuk build dev — di test/main tombolnya tidak dirender sama sekali.
+      showErrorLog: __GIT_BRANCH__ === 'dev',
     })
   );
 
@@ -95,8 +97,11 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
   bindSettingsTabButtons(host);
   bindSettingsAudio(host);
   bindSettingsKos(host);
-  bindSettingsSaveTransfer(host);
   bindSettingsMiscActions(host);
+  document.getElementById('btn-settings-done')?.addEventListener('click', () => {
+    sfx.playClick();
+    host.closeModal();
+  });
 }
 
 function bindSettingsTextPrefs(host: SettingsModalHost): void {
@@ -145,20 +150,24 @@ function bindSettingsSaveSlots(host: SettingsModalHost): void {
     document.getElementById(`btn-slot-save-${i}`)?.addEventListener('click', () => {
       sfx.playClick();
       const existing = listSaveSlots(localStorage)[i - 1];
-      // Sebagian webview memblokir window.prompt: jangan sampai tombol Simpan jadi diam saja.
-      let noteInput: string | null = '';
-      try {
-        noteInput =
-          typeof window.prompt === 'function'
-            ? window.prompt(
-                `Beri nama / catatan untuk Slot ${i} (opsional, mis. "Sebelum beli Blok B"):`,
-                existing?.note ?? ''
-              )
-            : '';
-      } catch {
-        noteInput = '';
+      // Slot yang sudah ada namanya: simpan ulang tidak perlu ditanya lagi, nama lama dipakai terus.
+      // Prompt hanya muncul untuk slot baru / yang belum punya catatan.
+      let noteInput: string | null = existing?.note ?? '';
+      if (!existing?.note) {
+        // Sebagian webview memblokir window.prompt: jangan sampai tombol Simpan jadi diam saja.
+        try {
+          noteInput =
+            typeof window.prompt === 'function'
+              ? window.prompt(
+                  `Beri nama / catatan untuk Slot ${i} (opsional, mis. "Sebelum beli Blok B"):`,
+                  ''
+                )
+              : '';
+        } catch {
+          noteInput = '';
+        }
+        if (noteInput === null) return;
       }
-      if (noteInput === null) return;
       const cleanNote = noteInput.trim().slice(0, 40);
       sfx.playCash();
       host.save();
@@ -255,13 +264,7 @@ function bindSettingsAudio(host: SettingsModalHost): void {
 }
 
 function bindSettingsKos(host: SettingsModalHost): void {
-  document.getElementById('btn-save-kos-name')?.addEventListener('click', () => {
-    const inp = document.getElementById('inp-kos-name') as HTMLInputElement;
-    const val = (inp.value || '').trim().slice(0, 18) || 'Kos Berkah';
-    host.renameKos(val);
-    sfx.playCash();
-    host.toast(`Nama kos diubah menjadi "${val}"! Cek papan nama di gerbang & fasad!`);
-  });
+  // Nama kos dikunci setelah ditetapkan di awal permainan — tidak ada handler ubah nama di sini.
   document.getElementById('btn-edit-char')?.addEventListener('click', () => {
     sfx.playClick();
     host.closeModal();
@@ -285,88 +288,6 @@ function bindSettingsKos(host: SettingsModalHost): void {
         : 'Cuaca kembali Cerah!'
     );
     host.openSettingsModal('kos');
-  });
-}
-
-function bindSettingsSaveTransfer(host: SettingsModalHost): void {
-  document.getElementById('btn-download-save-json')?.addEventListener('click', () => {
-    sfx.playClick();
-    const live = host.currentState();
-    const json = JSON.stringify(live, null, 2);
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `juragan-kos-hari-${live.day}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    host.toast('File backup .json berhasil diunduh!');
-  });
-  document.getElementById('btn-upload-save-json')?.addEventListener('click', () => {
-    sfx.playClick();
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.json,application/json';
-    input.onchange = async () => {
-      const file = input.files?.[0];
-      if (!file) return;
-      try {
-        const text = await file.text();
-        const parsed = JSON.parse(text) as GameState;
-        if (
-          !parsed ||
-          typeof parsed !== 'object' ||
-          typeof parsed.money !== 'number' ||
-          !Number.isFinite(parsed.money) ||
-          !Array.isArray(parsed.rooms) ||
-          parsed.rooms.length === 0 ||
-          parsed.rooms.length > 24
-        ) {
-          throw new Error('Format file save tidak valid');
-        }
-        // Reject duplicate room IDs and sanitize/clamp imported fields against XSS & extreme values
-        const seenRoomIds = new Set<number>();
-        for (const r of parsed.rooms) {
-          if (!r || typeof r.id !== 'number' || !Number.isInteger(r.id) || seenRoomIds.has(r.id)) {
-            throw new Error('ID kamar tidak valid atau duplikat');
-          }
-          seenRoomIds.add(r.id);
-        }
-        parsed.money = Math.max(-50_000_000, Math.min(999_000_000, Math.round(parsed.money)));
-        parsed.day =
-          typeof parsed.day === 'number' && Number.isFinite(parsed.day)
-            ? Math.max(1, Math.min(9999, Math.floor(parsed.day)))
-            : 1;
-        parsed.rating =
-          typeof parsed.rating === 'number' && Number.isFinite(parsed.rating)
-            ? Math.max(1.0, Math.min(5.0, parsed.rating))
-            : 2.5;
-        parsed.kosName = String(parsed.kosName || 'Kos Berkah')
-          .replace(/[<>"'&]/g, '')
-          .trim()
-          .slice(0, 18) || 'Kos Berkah';
-        if (parsed.player && typeof parsed.player.name === 'string') {
-          parsed.player.name = parsed.player.name.replace(/[<>"'&]/g, '').trim().slice(0, 20) || 'Juragan';
-        }
-        parsed.testMode = false;
-        // Simpan save yang sekarang ke ring backup dulu, supaya salah impor masih bisa dipulihkan.
-        rotateBackup(localStorage);
-        localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
-        const loaded = loadState();
-        if (!loaded) throw new Error('Gagal memuat data save');
-        host.replaceState(loaded);
-        host.ensureRoomsAligned();
-        host.syncAndSave();
-        host.closeModal();
-        host.toast(`Backup Hari ${host.currentState().day} berhasil dimuat!`);
-      } catch {
-        sfx.playAlert();
-        host.toast('File save .json tidak valid atau rusak!', 'danger');
-      }
-    };
-    input.click();
   });
 }
 
@@ -452,14 +373,6 @@ function bindSettingsMiscActions(host: SettingsModalHost): void {
            <textarea readonly style="width:100%;height:170px;font-family:monospace;font-size:11px;padding:8px;border-radius:8px;border:1px solid #d6d3d1;">${report.replace(/</g, '&lt;')}</textarea>`
       );
     }
-  });
-  document.getElementById('btn-export-save')?.addEventListener('click', () => {
-    sfx.playClick();
-    host.openExportSaveModal();
-  });
-  document.getElementById('btn-import-save')?.addEventListener('click', () => {
-    sfx.playClick();
-    host.openImportSaveModal();
   });
   document.getElementById('btn-reset-in-menu')?.addEventListener('click', () => {
     sfx.playAlert();
