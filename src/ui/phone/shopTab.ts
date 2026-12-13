@@ -22,7 +22,13 @@ import {
   salaryOfferOptions,
 } from '../../game/economy/staffSalary.ts';
 import { escapeHtml } from '../html.ts';
-import { canBuildBlockBFloor2, canBuildFloor2, canOpenBlockB } from '../../game/progressionRules.ts';
+import {
+  canBuildBlockBFloor2,
+  canBuildFloor2,
+  canOpenBlockB,
+  ESSENTIAL_FURNITURE_SUMMARY,
+  getUpgradeRequirements,
+} from '../../game/progressionRules.ts';
 
 export type ShopCategoryTab = 'furnitur' | 'kamar_mandi' | 'dekor_cat' | 'renovasi' | 'peliharaan' | 'staf';
 
@@ -413,7 +419,14 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
       // Lantai 2 Blok B: wajib Blok B Lt.1 penuh (aturan 2).
       const needsBlockBPre = upg.id === 'blok_b_lantai_2' && !canBuildBlockBFloor2(st);
       const needsLiftPre = upg.id === 'lift' && (!st.upgrades.lantai_2 || !st.upgrades.lahan_baru);
-      const lockedByPre = needsZone2 || needsFloor2Pre || needsBlockBPre || needsLiftPre || buyOnSiteOnly;
+      const needsLaundryPre = upg.id === 'laundry_mewah' && st.sideBusiness !== 'laundry';
+      const lockedByPre =
+        needsZone2 ||
+        needsFloor2Pre ||
+        needsBlockBPre ||
+        needsLiftPre ||
+        needsLaundryPre ||
+        buyOnSiteOnly;
       const canBuy = !bought && !lockedByPre && st.money >= upg.price;
       const cat = upgCategoryOf(upg.id);
       const btnText = bought
@@ -421,16 +434,35 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
         : buyOnSiteOnly
           ? blockBUnlocked
             ? 'Beli di Papan Lahan Sebelah'
-            : 'Butuh Blok A Lt.2 & Penuh'
+            : 'Syarat Belum Lengkap'
           : needsZone2
-            ? 'Buka Zona 2 Dulu'
+            ? 'Buka Blok B Dulu'
             : needsFloor2Pre
-              ? 'Kamar Dasar Belum Lengkap'
+              ? 'Syarat Belum Lengkap'
               : needsBlockBPre
-                ? 'Blok B Lt.1 Belum Penuh'
+                ? 'Syarat Belum Lengkap'
                 : needsLiftPre
                   ? 'Butuh Lt.2 & Blok B'
-                  : formatRp(upg.price);
+                  : needsLaundryPre
+                    ? 'Buka Laundry Dulu'
+                    : formatRp(upg.price);
+      const reqs = bought ? [] : getUpgradeRequirements(st, upg.id);
+      const showReqBox = reqs.length > 0 && reqs.some((r) => !r.met);
+      const needsEssentialsHint =
+        showReqBox &&
+        (upg.id === 'lantai_2' || upg.id === 'lahan_baru' || upg.id === 'blok_b_lantai_2');
+      const reqListHtml = showReqBox
+        ? `<div class="phone-req-list">${reqs
+            .map(
+              (r) =>
+                `<div class="phone-req-item ${r.met ? 'met' : 'unmet'}"><span>${r.met ? '✓' : '✗'}</span><span>${r.label}</span></div>`,
+            )
+            .join('')}${
+            needsEssentialsHint
+              ? `<div class="phone-req-note">7 pokok: ${ESSENTIAL_FURNITURE_SUMMARY}</div>`
+              : ''
+          }</div>`
+        : '';
       const isReqUpg = upg.id === 'wifi_pro' && Boolean(requestedWifiRoom);
       const showLoanHint = upg.id === 'lantai_2' && !bought && !lockedByPre && !canBuy;
       return `
@@ -438,6 +470,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
             <span class="phone-renov-tag tag-${cat}">${upgBadgeLabel(cat)}</span>
             <div class="phone-shop-card-name">${upg.name}${isReqUpg && requestedWifiRoom ? ` <span class="shop-req-badge">Diminta K.${requestedWifiRoom.id}</span>` : ''}</div>
             <div class="phone-shop-card-meta">+${upg.ratingBonus.toFixed(2)} Rating</div>
+            ${reqListHtml}
             <button class="phone-shop-btn ${bought ? 'done' : canBuy ? 'buy' : 'locked'}" data-shop-upg="${upg.id}" ${canBuy ? '' : 'disabled'}>
               ${btnText}
             </button>

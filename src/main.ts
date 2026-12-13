@@ -20,7 +20,14 @@ import {
 } from './types';
 import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrateFurniture } from './game/core/furniture';
 import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createDefaultUpgrades, createInitialState, createRoom, getFrontOfRoomTrashCoords, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/save/saveState';
-import { blockBMissingRequirements, canBuildBlockBFloor2, canBuildFloor2, canOpenBlockB, floor2MissingRequirements } from './game/progressionRules';
+import {
+  blockBFloor2MissingRequirements,
+  blockBMissingRequirements,
+  canBuildBlockBFloor2,
+  canBuildFloor2,
+  canOpenBlockB,
+  floor2MissingRequirements,
+} from './game/progressionRules';
 import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/save/saveBackup';
 import { SaveManager } from './game/save/saveManager';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/save/checkpoint';
@@ -873,7 +880,10 @@ class JuraganKosGame {
         }
         if (id === 'blok_b_lantai_2' && !canBuildBlockBFloor2(this.state)) {
           sfx.playAlert();
-          this.toast('Lantai 2 Blok B butuh Lantai 2 Blok A, Lahan Blok B, dan semua kamar Blok B Lt.1 (301–303) sudah terisi!', 'warn');
+          this.toast(
+            `Lantai 2 Blok B belum bisa dibangun. Syarat: ${blockBFloor2MissingRequirements(this.state).join(' + ')}.`,
+            'warn'
+          );
           return;
         }
         if (id === 'lift' && (!this.state.upgrades.lantai_2 || !this.state.upgrades.lahan_baru)) {
