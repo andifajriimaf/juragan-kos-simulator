@@ -29,12 +29,12 @@ export const STORY_MILESTONES: StoryMilestoneDef[] = [
   },
   {
     id: 'milestone_floor1_full',
-    speaker: 'Ibu Kos',
-    speakerRole: 'Penasihat & Keluarga Juragan',
-    avatarEmoji: '👩🏽',
+    speaker: 'Pak RT Hendra',
+    speakerRole: 'Ketua RT 04',
+    avatarEmoji: '👨🏽‍🦳',
     title: 'Lantai 1 Penuh Pertama Kali!',
     body: (kosName) =>
-      `"Alhamdulillah, Nak! Ketiga kamar Lantai 1 di ${kosName} akhirnya terisi penuh! Dulu rumah ini sepi banget, sekarang tiap sore ramai tawa anak kos. Terus jaga kebersihan & kumpulkan modal buat naik ke Lantai 2 ya!"`,
+      `"Alhamdulillah, Juragan! Ketiga kamar Lantai 1 di ${kosName} akhirnya terisi penuh! Dulu rumah warisan ini sepi banget, sekarang tiap sore ramai tawa anak kos. Terus jaga kebersihan & kumpulkan modal buat naik ke Lantai 2 ya!"`,
     rewardMoney: 60_000,
     rewardRating: 0.1,
     isTriggered: (st) =>
@@ -64,12 +64,12 @@ export const STORY_MILESTONES: StoryMilestoneDef[] = [
   },
   {
     id: 'milestone_kolam_mewah',
-    speaker: 'Ibu Kos',
-    speakerRole: 'Penasihat & Keluarga Juragan',
+    speaker: 'Pak RT Hendra',
+    speakerRole: 'Ketua RT 04',
     avatarEmoji: '✨',
     title: 'Ikon Baru: Kolam Koi Mewah Tengah!',
     body: (kosName) =>
-      `"MasyaAllah indah banget, Nak! Kolam koi marmer berair mancur di tengah halaman bikin ${kosName} serasa vila mewah! Tadi anak-anak kos langsung pada foto-foto di pinggir kolam. Ini pasti bikin rating melesat!"`,
+      `"MasyaAllah indah banget, Juragan! Kolam koi marmer berair mancur di tengah halaman bikin ${kosName} serasa vila mewah! Tadi anak-anak kos langsung pada foto-foto di pinggir kolam. Ini pasti bikin rating melesat!"`,
     rewardMoney: 150_000,
     rewardRating: 0.15,
     isTriggered: (st) => Boolean(st.upgrades.kolam_mewah && st.upgrades.lahan_baru),
