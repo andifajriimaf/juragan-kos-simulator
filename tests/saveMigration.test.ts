@@ -52,6 +52,7 @@ function makeMinimalState(overrides: Partial<GameState> = {}): GameState {
       lantai_2: true,
       lahan_baru: true,
       blok_b_lantai_2: true,
+      lift: false,
       kolam_mewah: false,
       laundry_mewah: false,
     },
