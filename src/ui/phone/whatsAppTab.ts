@@ -48,7 +48,6 @@ export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAp
     scrollThreadToBottom: false,
     html: `
       <div class="phone-app-header wa-header">
-        <button id="phone-go-home" class="phone-back-btn">←</button>
         <div class="phone-header-copy">
           <div class="wa-chat-name">WhatsApp Juragan</div>
           <div class="wa-chat-sub">${unreadCount > 0 ? `${unreadCount} pesan belum dibaca` : `${threads.length} ruang chat aktif`}</div>
@@ -306,7 +305,6 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
       scrollThreadToBottom: true,
       html: `
         <div class="phone-app-header wa-header">
-          <button id="wa-back" class="phone-back-btn">←</button>
           <img class="wa-avatar-sm" src="${avatarSrc}" alt="${escapeHtml(latest.senderName)}" />
           <div class="phone-header-copy">
             <div class="wa-chat-name">${escapeHtml(latest.senderName)}</div>

@@ -110,11 +110,28 @@ export class JuraganPhoneUI {
       sfx.playClick();
       this.close();
     }, { signal: this.abort.signal });
+    document.getElementById('phone-nav-back')?.addEventListener('click', () => {
+      sfx.playClick();
+      if (this.activeTab === 'wa' && this.activeWaMsgId) {
+        this.activeWaMsgId = null;
+        this.render();
+      } else if (this.activeTab !== 'home') {
+        this.activeTab = 'home';
+        this.activeWaMsgId = null;
+        this.render();
+      } else {
+        this.close();
+      }
+    }, { signal: this.abort.signal });
     document.getElementById('phone-home-bar')?.addEventListener('click', () => {
       sfx.playClick();
       this.activeTab = 'home';
       this.activeWaMsgId = null;
       this.render();
+    }, { signal: this.abort.signal });
+    document.getElementById('phone-nav-close')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.close();
     }, { signal: this.abort.signal });
     this.overlay.addEventListener('click', (e) => {
       if (e.target === this.overlay) {

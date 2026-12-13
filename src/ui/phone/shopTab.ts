@@ -252,7 +252,6 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
 
   return `
       <div class="phone-app-header shop-header">
-        <button id="phone-go-home" class="phone-back-btn">←</button>
         <div class="phone-header-copy phone-header-summary">
           <div class="wa-chat-name">Toko Online</div>
           <div class="shop-bal-pill">${formatRp(st.money)}</div>
@@ -297,7 +296,6 @@ export function renderRenovasiApp(st: GameState, view: ShopTabView): string {
   };
   return `
     <div class="phone-app-header renov-header">
-      <button id="phone-go-home" class="phone-back-btn">←</button>
       <div class="phone-header-copy phone-header-summary">
         <div class="wa-chat-name">Renovasi Kos</div>
         <div class="shop-bal-pill">${formatRp(st.money)}</div>
@@ -324,7 +322,6 @@ export function renderStaffApp(st: GameState): string {
   };
   return `
     <div class="phone-app-header staff-header">
-      <button id="phone-go-home" class="phone-back-btn">←</button>
       <div class="phone-header-copy phone-header-summary">
         <div class="wa-chat-name">Staf &amp; Gaji</div>
         <div class="shop-bal-pill">${formatRp(st.money)}</div>
@@ -375,20 +372,29 @@ function renderShopDecorCatSection(ctx: ShopSectionCtx): string {
 function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
   const { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds } = ctx;
     const curBiz = SIDE_BUSINESS_CATALOG.find((b) => b.id === st.sideBusiness);
-    const bizMeta = !st.upgrades.lahan_baru
-      ? 'Butuh Lahan Blok B dulu (papan lahan sebelah)'
-      : curBiz
-        ? curBiz.name
-        : st.staffHired
-          ? 'Siap dibuka — tap Buka'
-          : 'Butuh penjaga kos (Kang Ujang) dulu — rekrut di tab Staf';
-    const bizCard = `
-          <div class="phone-shop-biz">
-            <div>
-              <div class="phone-shop-card-name">Laundry Kiloan Blok B</div>
-              <div class="phone-shop-card-meta">${bizMeta}</div>
-            </div>
-            <button id="phone-shop-side-biz" class="phone-shop-btn stock" ${st.upgrades.lahan_baru ? '' : 'disabled'}>${curBiz ? 'Kelola' : 'Buka'}</button>
+    const laundryBizReqs = curBiz
+      ? []
+      : [
+          { met: Boolean(st.upgrades.lahan_baru), label: 'Lahan Blok B sudah dibeli' },
+          { met: Boolean(st.staffHired), label: 'Penjaga Kos (Kang Ujang) sudah direkrut' },
+        ];
+    const showLaundryReqBox = laundryBizReqs.some((r) => !r.met);
+    const laundryReqHtml = showLaundryReqBox
+      ? `<div class="phone-req-list">${laundryBizReqs
+          .map(
+            (r) =>
+              `<div class="phone-req-item ${r.met ? 'met' : 'unmet'}"><span>${r.met ? '✓' : '✗'}</span><span>${r.label}</span></div>`,
+          )
+          .join('')}</div>`
+      : '';
+    const bizCanOpen = Boolean(st.upgrades.lahan_baru);
+    const bizCardHtml = `
+          <div class="phone-shop-card ${curBiz ? 'installed' : ''}">
+            <span class="phone-renov-tag tag-ekspansi">Ekspansi</span>
+            <div class="phone-shop-card-name">Laundry Kiloan Blok B</div>
+            <div class="phone-shop-card-meta">${curBiz ? curBiz.name : 'Usaha sampingan di depan Blok B'}</div>
+            ${laundryReqHtml}
+            <button id="phone-shop-side-biz" class="phone-shop-btn ${curBiz ? 'install' : bizCanOpen ? 'buy' : 'locked'}" ${bizCanOpen ? '' : 'disabled'}>${curBiz ? 'Kelola' : bizCanOpen ? 'Buka Usaha' : 'Buka Blok B Dulu'}</button>
           </div>
         `;
     const upgCategoryOf = (id: GlobalUpgradeType): 'fasad' | 'ekspansi' | 'fasilitas' => {
@@ -561,7 +567,8 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
           </div>
         `
       : '';
-    return `${bizCard}${filterBar}${extPaintHtml}<div class="phone-shop-grid">${upgCards}${specialCards}</div>`;
+    const showBizCard = rf === 'all' || rf === 'ekspansi';
+    return `${filterBar}${extPaintHtml}<div class="phone-shop-grid">${upgCards}${showBizCard ? bizCardHtml : ''}${specialCards}</div>`;
 }
 
 function renderShopPetSection(ctx: ShopSectionCtx): string {

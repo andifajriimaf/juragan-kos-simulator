@@ -54,7 +54,6 @@ export function renderRivalTab(st: GameState, view: RivalTabView): string {
 
   return `
       <div class="phone-app-header rival-header">
-        <button id="phone-go-home" class="phone-back-btn">←</button>
         <div class="phone-header-copy phone-header-summary">
           <div class="wa-chat-name">Rival &amp; Prestasi</div>
           <div class="shop-bal-pill">★ ${st.rating.toFixed(2)}</div>

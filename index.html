@@ -376,9 +376,17 @@
           </div>
         </div>
         <div id="phone-screen-body" class="phone-screen-body"></div>
-        <button id="phone-home-bar" class="phone-home-bar" title="Layar Utama HP">
-          <span></span>
-        </button>
+        <nav class="phone-nav-bar" aria-label="Navigasi HP">
+          <button id="phone-nav-back" class="phone-nav-btn" type="button" title="Kembali" aria-label="Kembali">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+          </button>
+          <button id="phone-home-bar" class="phone-nav-btn phone-nav-home" type="button" title="Beranda HP" aria-label="Beranda HP">
+            <span class="phone-nav-circle" aria-hidden="true"></span>
+          </button>
+          <button id="phone-nav-close" class="phone-nav-btn" type="button" title="Tutup HP" aria-label="Tutup HP">
+            <span class="phone-nav-square" aria-hidden="true"></span>
+          </button>
+        </nav>
       </div>
     </div>
   </div>

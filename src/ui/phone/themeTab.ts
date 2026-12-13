@@ -15,7 +15,6 @@ export function isPhoneTheme(value: unknown): value is PhoneTheme {
 export function renderPhoneThemeTab(theme: PhoneTheme): string {
   return `
     <div class="phone-app-header phone-theme-header">
-      <button id="phone-go-home" class="phone-back-btn" type="button" aria-label="Kembali ke beranda HP">←</button>
       <div class="phone-header-copy">
         <div class="wa-chat-name">Tema HP</div>
         <div class="wa-chat-sub">Pilih tampilan HP Juragan</div>

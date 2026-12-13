@@ -99,45 +99,19 @@ interface HomeSectionCtx {
 }
 
 function renderHomeHero(ctx: HomeSectionCtx): string {
-  const { st, theme, cal, weatherLabel, kosTitle, occCount, totalRooms, unreadWa } = ctx;
-  return     theme === 'superapp'
-      ? `
+  const { st, kosTitle, occCount, totalRooms, unreadWa } = ctx;
+  return `
           <div class="phone-hero-widget">
             <div class="phone-hero-top">
-              <div class="phone-hero-date">${cal.dayName}, ${cal.date} ${cal.monthName} ${cal.year} · Hari ${st.day} · ${weatherLabel}</div>
+              <div class="phone-hero-kos">${kosTitle}</div>
               <span class="phone-hero-rating">★ ${st.rating.toFixed(1)}</span>
             </div>
-            <div class="phone-hero-bal">${formatRp(st.money)}</div>
-            <div class="phone-hero-meta">${kosTitle} · ${occCount}/${totalRooms} Kamar Terisi</div>
-          </div>
-        `
-      : theme === 'glass'
-      ? `
-          <div class="phone-hero-widget">
-            <div class="phone-hero-top">
-              <div class="phone-hero-date">${cal.dayName}, ${cal.date} ${cal.monthName} ${cal.year} · Hari ${st.day} · ${weatherLabel}</div>
-              <span class="phone-hero-rating">★ ${st.rating.toFixed(1)}</span>
-            </div>
-            <div class="phone-hero-kos">${kosTitle}</div>
-            <div class="phone-hero-bal">${formatRp(st.money)}</div>
-            <div class="phone-hero-meta">
-              <span>${occCount}/${totalRooms} Kamar</span>
-              <span>·</span>
-              <span>${unreadWa > 0 ? `${unreadWa} WA Baru` : 'Semua WA Terbaca'}</span>
+            <div class="phone-hero-bottom">
+              <div class="phone-hero-bal">${formatRp(st.money)}</div>
+              <div class="phone-hero-meta">${occCount}/${totalRooms} Kamar${unreadWa > 0 ? ` · ${unreadWa} WA` : ''}</div>
             </div>
           </div>
-        `
-      : `
-          <div class="phone-hero-widget">
-            <div class="phone-hero-top">
-              <div class="phone-hero-date">${cal.dayName}, ${cal.date} ${cal.monthName} ${cal.year} · Hari ${st.day}</div>
-              <span class="phone-hero-rating">${weatherLabel} · ★ ${st.rating.toFixed(1)}</span>
-            </div>
-            <div class="phone-hero-kos">Dompet ${kosTitle}</div>
-            <div class="phone-hero-bal">${formatRp(st.money)}</div>
-            <div class="phone-hero-meta">${occCount}/${totalRooms} Kamar Terisi${unreadWa > 0 ? ` · ${unreadWa} WA Baru` : ''}</div>
-          </div>
-        `;;
+        `;
 }
 
 function renderHomeApps(ctx: HomeSectionCtx): string {

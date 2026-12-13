@@ -51,7 +51,6 @@ export function renderBankTab(st: GameState, view: BankTabView): string {
   const bankTabContent = renderBankTabContent(ctx);
   return `
       <div class="phone-app-header bank-header">
-        <button id="phone-go-home" class="phone-back-btn">←</button>
         <div class="phone-header-copy phone-header-summary">
           <div>
             <div class="wa-chat-name">m-Banking</div>
