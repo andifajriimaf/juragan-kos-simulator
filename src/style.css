@@ -5503,18 +5503,73 @@ body.reduce-motion .phone-device.phone-rot-to-port {
     font-size: 9px;
     padding: 3px 5px;
   }
+  /* Kalender ramping: legend 1 baris, judul hari & kartu detail tetap muat. */
+  .cal-legend {
+    gap: 2px 6px;
+    font-size: 9px;
+    padding: 0 0 3px;
+  }
+  .cal-mark-due,
+  .cal-mark-event,
+  .cal-mark-today {
+    width: 6px;
+    height: 6px;
+  }
+  .cal-card {
+    padding: 5px;
+    border-radius: 10px;
+  }
   .cal-weekdays {
     gap: 2px;
-    font-size: 8.5px;
+    padding-bottom: 4px;
+    margin-bottom: 4px;
+  }
+  .cal-weekday {
+    font-size: 8px;
+    letter-spacing: 0;
+    font-weight: 800;
   }
   .cal-grid {
     gap: 2px;
   }
   .cal-cell {
-    padding: 3px 1px;
-    min-height: 24px;
+    padding: 2px 1px;
+    min-height: 22px;
     font-size: 9.5px;
     border-radius: 6px;
+  }
+  .cal-markers {
+    min-height: 5px;
+    gap: 2px;
+  }
+  .cal-markers span {
+    width: 4px;
+    height: 4px;
+  }
+  .cal-detail-card {
+    margin-top: 5px;
+    padding: 7px;
+    border-radius: 10px;
+    gap: 5px;
+  }
+  .cal-detail-head {
+    font-size: 10px;
+    gap: 4px;
+  }
+  .cal-detail-item {
+    padding: 6px 7px;
+    font-size: 10px;
+    gap: 3px;
+  }
+  .cal-detail-top { gap: 4px; }
+  .cal-detail-foot { gap: 4px; }
+  .cal-pill {
+    font-size: 9px;
+    padding: 1px 5px;
+  }
+  .cal-remind-btn {
+    font-size: 9px;
+    padding: 3px 6px;
   }
   .rival-vs-grid {
     gap: 4px;
