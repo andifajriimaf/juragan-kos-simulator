@@ -102,7 +102,7 @@ function renderHomeHero(ctx: HomeSectionCtx): string {
       ? `
           <div class="phone-hero-widget">
             <div class="phone-hero-top">
-              <div class="phone-hero-date">${cal.dayName}, ${cal.date} ${cal.monthName} · Hari ${st.day} · ${weatherLabel}</div>
+              <div class="phone-hero-date">${cal.dayName}, ${cal.date} ${cal.monthName} ${cal.year} · Hari ${st.day} · ${weatherLabel}</div>
               <span class="phone-hero-rating">★ ${st.rating.toFixed(1)}</span>
             </div>
             <div class="phone-hero-bal">${formatRp(st.money)}</div>
@@ -113,7 +113,7 @@ function renderHomeHero(ctx: HomeSectionCtx): string {
       ? `
           <div class="phone-hero-widget">
             <div class="phone-hero-top">
-              <div class="phone-hero-date">${cal.dayName}, ${cal.date} ${cal.monthName} · Hari ${st.day} · ${weatherLabel}</div>
+              <div class="phone-hero-date">${cal.dayName}, ${cal.date} ${cal.monthName} ${cal.year} · Hari ${st.day} · ${weatherLabel}</div>
               <span class="phone-hero-rating">★ ${st.rating.toFixed(1)}</span>
             </div>
             <div class="phone-hero-kos">${kosTitle}</div>
@@ -128,7 +128,7 @@ function renderHomeHero(ctx: HomeSectionCtx): string {
       : `
           <div class="phone-hero-widget">
             <div class="phone-hero-top">
-              <div class="phone-hero-date">${cal.dayName}, ${cal.date} ${cal.monthName} · Hari ${st.day}</div>
+              <div class="phone-hero-date">${cal.dayName}, ${cal.date} ${cal.monthName} ${cal.year} · Hari ${st.day}</div>
               <span class="phone-hero-rating">${weatherLabel} · ★ ${st.rating.toFixed(1)}</span>
             </div>
             <div class="phone-hero-kos">Dompet ${kosTitle}</div>
