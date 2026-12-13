@@ -83,7 +83,7 @@ export function renderBillingTab(st: GameState): string {
   return `
       <div class="phone-app-header bill-header">
         <button id="phone-go-home" class="phone-back-btn">←</button>
-        <div>
+        <div class="phone-header-copy">
           <div class="wa-chat-name">Tagihan &amp; Sewa Kos</div>
           <div class="wa-chat-sub">${occupied.length} kamar terisi</div>
         </div>

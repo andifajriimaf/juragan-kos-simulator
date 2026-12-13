@@ -190,7 +190,7 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
   const html = `
       <div class="phone-app-header cal-header">
         <button id="phone-go-home" class="phone-back-btn">←</button>
-        <div>
+        <div class="phone-header-copy">
           <div class="wa-chat-name">${cal.monthName} (Bulan ${cal.monthNum})</div>
           <div class="wa-chat-sub">Klik tanggal untuk lihat event &amp; tagihan</div>
         </div>

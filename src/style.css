@@ -4228,6 +4228,194 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
 .bank-tx-amt.out { color: #dc2626; }
 .phone-empty { text-align: center; color: #64748b; font-size: 12.5px; padding: 24px 10px; }
 
+/* HP Juragan: responsif terhadap lebar layar HP di dalam game, bukan viewport. */
+.phone-device {
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+}
+.phone-device :is(button, input) {
+  -webkit-text-size-adjust: inherit;
+  text-size-adjust: inherit;
+  font-family: inherit;
+}
+.phone-screen-body {
+  container: juragan-phone / inline-size;
+  font-size: 12.2px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.phone-status-right {
+  white-space: nowrap;
+}
+.phone-notch {
+  flex-shrink: 1;
+  min-width: 36px;
+  gap: 4px;
+}
+.phone-notch-cam {
+  flex-shrink: 0;
+}
+.phone-app-header,
+.phone-room-bar,
+:is(.phone-home, .phone-scroll-body, .wa-list, .wa-thread) > * {
+  flex-shrink: 0;
+}
+.phone-room-pills {
+  min-width: 0;
+}
+.phone-app-header :is(.phone-back-btn, .wa-avatar-sm),
+.wa-list-item :is(.wa-avatar, .wa-open-dot),
+.wa-list-time,
+.room-pill-dot {
+  flex-shrink: 0;
+}
+.phone-header-copy {
+  flex: 1;
+  min-width: 0;
+}
+.phone-header-summary,
+.phone-detail-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.phone-header-summary > *,
+.phone-detail-row > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.phone-header-summary .shop-bal-pill {
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+  padding-inline: 8px;
+}
+.phone-hero-top,
+.phone-hero-meta,
+.phone-theme-switcher,
+.phone-quick-note,
+.phone-shop-biz,
+.bank-promo-card,
+.bank-card-stats,
+.bank-tx-row,
+.bill-card-top,
+.cal-legend,
+.cal-detail-head,
+.cal-detail-top,
+.cal-detail-foot {
+  flex-wrap: wrap;
+  column-gap: 8px;
+  row-gap: 5px;
+}
+.phone-scroll-body :is(.bank-tx-amt, .bill-badge, .cal-pill),
+.phone-home .phone-quick-title {
+  white-space: normal;
+}
+.phone-sub-tab {
+  flex-wrap: wrap;
+  text-align: center;
+}
+.phone-shop-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.phone-shop-tab {
+  white-space: normal;
+  padding-inline: 4px;
+}
+.phone-shop-tab,
+.phone-sub-tab,
+.phone-room-pill,
+.phone-shop-btn {
+  font-size: calc(11px * var(--ui-text-scale));
+  line-height: 1.25;
+}
+.phone-shop-btn,
+.phone-paint-chip {
+  min-width: 0;
+}
+.phone-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 5px;
+  margin-top: 5px;
+}
+.phone-card-actions > * {
+  flex: 1 1 auto;
+  width: auto;
+  max-width: 100%;
+}
+.phone-card-actions > input {
+  flex-basis: 6em;
+}
+.phone-shop-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px 9px;
+}
+.shop-row-cta {
+  min-width: 0;
+  max-width: 100%;
+  align-self: center;
+}
+.phone-shop-row-info .phone-shop-card-meta {
+  text-align: left;
+}
+.phone-paint-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.phone-paint-info,
+.wa-list-name {
+  min-width: 0;
+}
+.bank-report-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cal-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+@container juragan-phone (max-width: 320px) {
+  .phone-shop-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .shop-row-cta {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+@container juragan-phone (max-width: 260px) {
+  .phone-app-header {
+    gap: 6px;
+    padding: 7px 9px;
+  }
+  .phone-shop-tabs,
+  .phone-sub-tabs {
+    padding-inline: 7px;
+  }
+  .phone-shop-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bank-report-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bank-report-box {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 2px 8px;
+    text-align: left;
+  }
+  .bank-report-val {
+    margin-top: 0;
+  }
+}
+
 /* Interactive HUD Onboarding Spotlight Tour */
 .hud-tour-highlight {
   z-index: 125 !important;

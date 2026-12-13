@@ -32,7 +32,7 @@ export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAp
   const unreadCount = allMsgs.filter((m) => !m.read).length;
   const waGuideHtml = view.showWaGuide
     ? `
-        <div class="phone-guide-card" style="margin:8px 10px 4px;">
+        <div class="phone-guide-card">
           <h4>Panduan WhatsApp Juragan</h4>
           <ul class="phone-guide-list">
             <li><b>1 Ruang per Penghuni:</b> Semua chat dari anak kos yang sama otomatis tergabung rapi.</li>
@@ -49,15 +49,17 @@ export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAp
     html: `
       <div class="phone-app-header wa-header">
         <button id="phone-go-home" class="phone-back-btn">←</button>
-        <div style="flex:1;min-width:0;">
+        <div class="phone-header-copy">
           <div class="wa-chat-name">WhatsApp Juragan</div>
           <div class="wa-chat-sub">${unreadCount > 0 ? `${unreadCount} pesan belum dibaca` : `${threads.length} ruang chat aktif`}</div>
         </div>
-        <button id="btn-toggle-wa-guide" class="shop-help-btn ${view.showWaGuide ? 'active' : ''}" type="button" title="Panduan WhatsApp">?</button>
+        <button id="btn-toggle-wa-guide" class="phone-back-btn shop-help-btn ${view.showWaGuide ? 'active' : ''}" type="button" title="Panduan WhatsApp">?</button>
       </div>
-      ${waGuideHtml}
-      ${pkgBannerHtml}
-      <div class="wa-list">${listHtml}</div>
+      <div class="wa-list">
+        ${waGuideHtml}
+        ${pkgBannerHtml}
+        ${listHtml}
+      </div>
     `,
   };
 }
@@ -251,7 +253,7 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
         <div class="phone-app-header wa-header">
           <button id="wa-back" class="phone-back-btn">←</button>
           <img class="wa-avatar-sm" src="${avatarSrc}" alt="${escapeHtml(latest.senderName)}" />
-          <div>
+          <div class="phone-header-copy">
             <div class="wa-chat-name">${escapeHtml(latest.senderName)}</div>
             <div class="wa-chat-sub">${latest.roomId > 0 ? `Kamar ${latest.roomId} · ` : ''}${escapeHtml(latest.senderRole)}</div>
           </div>
@@ -317,7 +319,7 @@ function renderWhatsAppPackageBanner(st: GameState): string {
   const pkgRoom = pendingPkg ? st.rooms[pendingPkg.roomIndex] : null;
   const pkgBannerHtml = pendingPkg
     ? `
-        <div class="wa-action-card" style="margin:8px 10px 4px;background:#ecfdf5;border:1px solid #86efac;">
+        <div class="wa-action-card" style="background:#ecfdf5;border:1px solid #86efac;">
           <div class="wa-action-title" style="color:#166534;">${pendingPkg.kind === 'kresek' ? '🛍️ Kresek Makanan' : '📦 Paket'} di Depan Pintu Kamar ${pkgRoom?.id ?? ''}</div>
           <div class="wa-action-sub" style="color:#15803d;"><b>${pendingPkg.itemLabel}</b> untuk <b>${pendingPkg.tenantName}</b> sudah kamu taruh di depan pintu.</div>
           <button id="wa-btn-notify-pkg" class="btn-success" style="margin-top:6px;">

@@ -52,11 +52,13 @@ export function renderBankTab(st: GameState, view: BankTabView): string {
   return `
       <div class="phone-app-header bank-header">
         <button id="phone-go-home" class="phone-back-btn">←</button>
-        <div style="flex:1;min-width:0;">
-          <div class="wa-chat-name">m-Banking</div>
-          <div class="wa-chat-sub">${escapeHtml(st.player.name)}</div>
+        <div class="phone-header-copy phone-header-summary">
+          <div>
+            <div class="wa-chat-name">m-Banking</div>
+            <div class="wa-chat-sub">${escapeHtml(st.player.name)}</div>
+          </div>
+          <div class="shop-bal-pill">${formatRp(st.money)}</div>
         </div>
-        <div class="shop-bal-pill">${formatRp(st.money)}</div>
       </div>
       <div class="phone-sub-tabs bank-tabs">
         <button type="button" class="phone-sub-tab ${view.bankTab === 'ringkasan' ? 'active' : ''}" data-bank-tab="ringkasan">Ringkasan</button>
@@ -119,7 +121,7 @@ function renderBankTabContent(ctx: BankTabContentCtx): string {
             </div>
           </div>
           <div class="bill-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+            <div class="phone-detail-row" style="margin-bottom:5px;">
               <strong style="font-size:12px;color:#0f172a;">⚡ Estimasi Tagihan (10 Hari)</strong>
               <span style="font-size:12px;font-weight:800;color:#1d4ed8;">${formatRp(estMonthlyTotal)}/10 hari</span>
             </div>
@@ -228,15 +230,15 @@ function renderBankLoanCard(st: GameState, view: BankTabView, loanBal: number, l
                       view.showInstallmentForm
                         ? `
                           <div class="loan-installment-box" style="width:100%;margin-top:6px;padding:8px;border-radius:10px;background:#fff;border:1px solid #fecaca;">
-                            <div style="font-size:11px;color:#475569;margin-bottom:5px;display:flex;justify-content:space-between;gap:6px;">
+                            <div class="phone-detail-row" style="font-size:11px;color:#475569;margin-bottom:5px;">
                               <span>Minimal cicil: <b style="color:#b91c1c;">${formatRp(minCicil)}</b></span>
                               <span>Kas: <b style="color:#0f172a;">${formatRp(Math.max(0, st.money))}</b></span>
                             </div>
-                            <div style="display:flex;gap:6px;align-items:center;">
-                              <input id="phone-installment-input" type="number" inputmode="numeric" min="${minCicil}" max="${loanBal}" step="10000" value="${defaultCicil}" style="flex:1;min-width:0;padding:7px 9px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:700;color:#0f172a;" />
-                              <button id="phone-repay-custom" class="phone-shop-btn buy" style="white-space:nowrap;width:auto;padding:8px 12px;">Bayar Cicilan</button>
+                            <div class="phone-card-actions">
+                              <input id="phone-installment-input" type="number" inputmode="numeric" min="${minCicil}" max="${loanBal}" step="10000" value="${defaultCicil}" style="min-width:0;padding:7px 9px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:700;color:#0f172a;" />
+                              <button id="phone-repay-custom" class="phone-shop-btn buy">Bayar Cicilan</button>
                             </div>
-                            <div style="display:flex;gap:5px;margin-top:6px;">
+                            <div class="phone-card-actions">
                               <button type="button" class="loan-quick-chip" data-cicil="${minCicil}">Min (${formatRp(minCicil)})</button>
                               <button type="button" class="loan-quick-chip" data-cicil="${quarter}">25%</button>
                               <button type="button" class="loan-quick-chip" data-cicil="${half}">50%</button>

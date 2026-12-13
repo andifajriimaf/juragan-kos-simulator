@@ -55,10 +55,10 @@ export function renderRivalTab(st: GameState, view: RivalTabView): string {
   return `
       <div class="phone-app-header rival-header">
         <button id="phone-go-home" class="phone-back-btn">←</button>
-        <div style="flex:1;min-width:0;">
+        <div class="phone-header-copy phone-header-summary">
           <div class="wa-chat-name">Rival &amp; Prestasi</div>
+          <div class="shop-bal-pill">★ ${st.rating.toFixed(2)}</div>
         </div>
-        <div class="shop-bal-pill">★ ${st.rating.toFixed(2)}</div>
       </div>
       <div class="phone-sub-tabs rival-tabs">
         <button type="button" class="phone-sub-tab ${view.rivalTab === 'rival' ? 'active' : ''}" data-rival-tab="rival">Rival</button>
@@ -127,7 +127,7 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
                     .map(
                       (rv) => `
                     <div class="cal-detail-card" style="background:#ffffff;border-color:#e7e5e4;margin-bottom:6px;padding:9px 11px;">
-                      <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:#1c1917;">
+                      <div class="phone-detail-row" style="font-size:11.5px;font-weight:700;color:#1c1917;">
                         <span>${rv.author} · <span style="color:#0284c7;">${rv.tag}</span></span>
                         <span style="color:#d97706;">${'★'.repeat(rv.stars)}${'☆'.repeat(5 - rv.stars)}</span>
                       </div>
@@ -164,7 +164,7 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
                     .slice(-6)
                     .reverse()
                     .map(
-                      (a) => `<div style="display:flex;justify-content:space-between;font-size:11.5px;color:#44403c;padding:4px 0;border-bottom:1px dashed #e2e8f0;">
+                      (a) => `<div class="phone-detail-row" style="font-size:11.5px;color:#44403c;padding:4px 0;border-bottom:1px dashed #e2e8f0;">
                         <b>${escapeHtml(a.name)}</b><span>K.${a.roomId} · Hari ${a.day}</span>
                       </div>`
                     )
@@ -250,7 +250,7 @@ function renderArcBadges(st: GameState, sp: ReturnType<typeof ensureStoryProgres
         : activeRoom
         ? `Kamar ${activeRoom.id} · ${step}/3`
         : 'Belum datang';
-      return `<div style="display:flex;justify-content:space-between;font-size:11.5px;padding:3px 0;border-bottom:1px dashed #e2e8f0;"><span><b>${def.name}</b> (${def.roleLabel})</span><span style="color:${done ? '#15803d' : failed ? '#dc2626' : '#475569'};font-weight:700;">${status}</span></div>`;
+      return `<div class="phone-detail-row" style="font-size:11.5px;padding:3px 0;border-bottom:1px dashed #e2e8f0;"><span><b>${def.name}</b> (${def.roleLabel})</span><span style="color:${done ? '#15803d' : failed ? '#dc2626' : '#475569'};font-weight:700;">${status}</span></div>`;
     })
     .join('');;
 }
