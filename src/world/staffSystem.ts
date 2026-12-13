@@ -143,7 +143,7 @@ export function updateStaffSystem(
 
   // Mbak Rini (Staf Penjaga Laundry): 08:00-18:00
   if (host.laundryStaffRig) {
-    const laundryOpen = state.timeOfDay >= 8 && state.timeOfDay < 18;
+    const laundryOpen = state.sideBusiness === 'laundry' && state.timeOfDay >= 8 && state.timeOfDay < 18;
     host.laundryStaffRig.group.visible = laundryOpen;
     if (laundryOpen) {
       const pos = host.laundryStaffRig.group.position;

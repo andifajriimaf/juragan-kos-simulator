@@ -3188,45 +3188,9 @@ export class KosWorld {
   }
 
   private buildEmptySideBusinessPlot(g: THREE.Group) {
-      // Unmistakable open kiosk foundation + double-sided signboard + floating badge!
+      // Lahan kosong polos: pembukaan laundry dipindah ke HP → Toko Online → Renovasi,
+      // jadi tidak ada papan "KLIK BUKA USAHA" yang berdiri di lahan kosong lagi.
       this.addBox(3.8, 0.12, 2.8, 0, 0.06, 0, this.mat(0xd6d3d1, 0.85), g);
-      const postMat = this.mat(0x78350f, 0.8);
-      this.addBox(0.12, 1.75, 0.12, -1.15, 0.88, 0, postMat, g);
-      this.addBox(0.12, 1.75, 0.12, 1.15, 0.88, 0, postMat, g);
-      const tex = makeCanvasTexture(380, 160, (ctx, w, h) => {
-        ctx.fillStyle = '#0f766e';
-        ctx.beginPath();
-        ctx.roundRect(0, 0, w, h, 16);
-        ctx.fill();
-        ctx.strokeStyle = '#fde68a';
-        ctx.lineWidth = 8;
-        ctx.beginPath();
-        ctx.roundRect(6, 6, w - 12, h - 12, 12);
-        ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 34px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('KLIK BUKA USAHA', w / 2, 62);
-        ctx.fillStyle = '#fde68a';
-        ctx.font = 'bold 23px sans-serif';
-        ctx.fillText('Laundry Kiloan', w / 2, 114);
-      });
-      const boardMat = new THREE.MeshBasicMaterial({ map: tex });
-      const sideMat = this.mat(0x0f766e, 0.7);
-      const board = new THREE.Mesh(
-        new THREE.BoxGeometry(2.6, 1.1, 0.12),
-        [sideMat, sideMat, sideMat, sideMat, boardMat, boardMat]
-      );
-      board.position.set(0, 1.48, 0);
-      g.add(board);
-      const badge = makeBadgeSprite('BUKA', '#0d9488');
-      badge.position.set(0, 2.65, 0);
-      g.add(badge);
-      tagInteractable(g, {
-        id: 'side_business',
-        kind: 'side_business',
-        label: 'Buka Usaha di Lahan Sebelah (Warung / Laundry)',
-      });
   }
 
   private getSideBusinessHost(): SideBusinessHost {

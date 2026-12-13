@@ -373,8 +373,8 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
       ? `
           <div class="phone-shop-biz">
             <div>
-              <div class="phone-shop-card-name">Usaha Blok B</div>
-              <div class="phone-shop-card-meta">${curBiz ? curBiz.name : 'Warung / Laundry'}</div>
+              <div class="phone-shop-card-name">Laundry Kiloan Blok B</div>
+              <div class="phone-shop-card-meta">${curBiz ? curBiz.name : st.staffHired ? 'Siap dibuka — butuh Blok B & penjaga kos' : 'Butuh penjaga kos (Kang Ujang) dulu'}</div>
             </div>
             <button id="phone-shop-side-biz" class="phone-shop-btn stock">${curBiz ? 'Kelola' : 'Buka'}</button>
           </div>
