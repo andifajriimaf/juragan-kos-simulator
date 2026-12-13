@@ -7,7 +7,9 @@ import {
 } from '../data/data';
 import { ensureStoryProgress } from '../story/story';
 import { createDefaultLaundryState, createDefaultUpgrades, createRoom } from './save/saveState';
-import type { GameState, TenantActivity, TenantComplaint } from '../types';
+import { ALL_FURNITURE_TYPES } from './core/furniture';
+import type { TestModeVariant, TestScenarioConfig } from './testScenarios';
+import type { GameState, RoomState, TenantActivity, TenantComplaint } from '../types';
 
 export interface TestModeUnlockHost {
   readonly state: GameState;
@@ -21,7 +23,49 @@ export interface TestModeUnlockHost {
   toast(msg: string, tone?: 'ok' | 'warn' | 'danger'): void;
 }
 
-export type TestModeVariant = 'money-only' | 'unlock-all';
+export type { TestModeVariant } from './testScenarios';
+export { TEST_SCENARIOS } from './testScenarios';
+
+/** Lengkapi semua furnitur di satu kamar (untuk skenario penuh). */
+function furnishRoomComplete(room: RoomState): void {
+  room.lampBroken = false;
+  for (const f of ALL_FURNITURE_TYPES) room.furniture[f] = true;
+}
+
+/** Isi kamar dengan penghuni demo (dipakai semua skenario "penuh"). */
+function fillRoomWithDemoTenant(host: TestModeUnlockHost, room: RoomState): void {
+  if (room.tenant) return;
+  const t = generateProspectiveTenant(true);
+  const match = evaluateTenantRoomMatch(t, room);
+  t.agreedRent = computeRoomRent(room.furniture, room.wallPaint, true) + match.bonusRent;
+  t.matchScore = match.matchedCount;
+  t.rentStatus = 'paid';
+  t.missedPayments = 0;
+  t.nextBillDay = host.state.day + 30;
+  t.daysStayed = 3;
+  t.activity = 'in_room';
+  room.doorOpen = false;
+  room.tenant = t;
+}
+
+function ensureScenarioRooms(host: TestModeUnlockHost, ids: number[]): void {
+  for (const id of ids) {
+    if (host.state.rooms.some((r) => r.id === id)) continue;
+    const floor: 1 | 2 = id >= 200 && id < 300 || id >= 400 ? 2 : 1;
+    const block: 'A' | 'B' = id >= 300 ? 'B' : 'A';
+    host.state.rooms.push(createRoom(id, floor, block, true, false));
+  }
+  host.ensureRoomsAligned();
+}
+
+function fillRooms(host: TestModeUnlockHost, ids: number[]): void {
+  for (const id of ids) {
+    const room = host.state.rooms.find((r) => r.id === id);
+    if (!room) continue;
+    furnishRoomComplete(room);
+    fillRoomWithDemoTenant(host, room);
+  }
+}
 
 /**
  * Mode Tes variants:
@@ -43,6 +87,42 @@ export function runUnlockAllForTesting(host: TestModeUnlockHost, variant: TestMo
     host.toast('Mode Tes: Duit saja — mulai dari Hari 1 dengan saldo Rp 50 jt, tanpa aset yang terbuka. Pindah varian selalu mereset ke awal.');
     return;
   }
+  // Skenario bertingkat: mulai tepat dari titik progresi yang mau dites,
+  // tanpa harus memainkannya dari Hari 1.
+  if (variant === 'blok-a-full' || variant === 'blok-a-lt2-full' || variant === 'all-full') {
+    const risk = host.ensureRisk();
+    risk.laundrySupplies = 999;
+    risk.warungSupplies = 999;
+    host.state.wifiBroken = false;
+
+    fillRooms(host, [101, 102, 103]);
+
+    if (variant === 'blok-a-lt2-full' || variant === 'all-full') {
+      host.state.upgrades.lantai_2 = true;
+      ensureScenarioRooms(host, [201, 202, 203]);
+      fillRooms(host, [201, 202, 203]);
+    }
+    if (variant === 'all-full') {
+      host.state.upgrades.lahan_baru = true;
+      host.state.upgrades.blok_b_lantai_2 = true;
+      ensureScenarioRooms(host, [301, 302, 303, 401, 402, 403]);
+      fillRooms(host, [301, 302, 303, 401, 402, 403]);
+      // Aturan 3: laundry hanya bisa dibuka bila penjaga kos direkrut.
+      host.state.staffHired = true;
+      activateTestLaundry(host);
+    }
+    host.ensureRoomsAligned();
+    host.syncAndSave();
+    host.toast(
+      variant === 'blok-a-full'
+        ? 'Mode Tes: Blok A penuh — kamar dasar terisi & furnitur lengkap. Syarat Lantai 2 terpenuhi!'
+        : variant === 'blok-a-lt2-full'
+          ? 'Mode Tes: Blok A Lt.2 penuh — syarat buka Lahan Blok B terpenuhi!'
+          : 'Mode Tes: Semua blok dibangun & penuh, Kang Ujang direkrut, laundry buka. Tinggal uji endgame!'
+    );
+    return;
+  }
+
   host.state.rating = 5.0;
   host.state.wifiBroken = false;
   const riskTes = host.ensureRisk();
@@ -68,6 +148,72 @@ export function runUnlockAllForTesting(host: TestModeUnlockHost, variant: TestMo
   activateTestLaundry(host);
   host.syncAndSave();
   host.toast('Mode Tes aktif! Semua fitur terbuka: Rp 50 jt, Lantai 2, Blok B Laundry, & Warung Pecel Bu Dewi di seberang kos!');
+}
+
+/**
+ * Mode Tes custom: game baru mulai normal, tapi isinya ditentukan pemain dari
+ * panel konfigurasi (kamar terisi per nomor, furnitur lengkap, uang, staf, laundry).
+ * Pemanggil me-reset state ke Hari 1 lebih dulu (seperti varian lain).
+ */
+export function runCustomTestScenario(host: TestModeUnlockHost, cfg: TestScenarioConfig): void {
+  ensureStoryProgress(host.state).prologueSeen = true;
+  host.state.testMode = true;
+  const risk = host.ensureRisk();
+  risk.loanBalance = 0;
+  risk.criticalDebtStartDay = null;
+  risk.emergencyRescueStartDay = null;
+  risk.laundrySupplies = 999;
+  risk.warungSupplies = 999;
+  host.state.wifiBroken = false;
+  if (cfg.moneyUnlimited) {
+    host.state.money = Math.max(host.state.money, 50_000_000);
+    host.state.totalEarned = Math.max(host.state.totalEarned, 50_000_000);
+  }
+
+  const filled = cfg.filledRoomIds;
+  const needsFloor2A = filled.some((id) => id >= 200 && id < 300);
+  const needsBlockB = filled.some((id) => id >= 300 && id < 400);
+  const needsBlockB2 = filled.some((id) => id >= 400);
+  if (needsFloor2A) host.state.upgrades.lantai_2 = true;
+  if (needsBlockB || needsBlockB2) host.state.upgrades.lahan_baru = true;
+  if (needsBlockB2) {
+    // Lt.2 Blok B mensyaratkan Lt.2 Blok A sudah ada secara konstruksi.
+    host.state.upgrades.lantai_2 = true;
+    host.state.upgrades.blok_b_lantai_2 = true;
+    host.state.upgrades.lift = true;
+  }
+
+  const idsToEnsure = [
+    ...(needsFloor2A || needsBlockB2 ? [201, 202, 203] : []),
+    ...(needsBlockB || needsBlockB2 ? [301, 302, 303] : []),
+    ...(needsBlockB2 ? [401, 402, 403] : []),
+  ];
+  ensureScenarioRooms(host, idsToEnsure);
+
+  for (const id of filled) {
+    const room = host.state.rooms.find((r) => r.id === id);
+    if (!room) continue;
+    if (cfg.furnitureComplete) furnishRoomComplete(room);
+    else room.lampBroken = false;
+    fillRoomWithDemoTenant(host, room);
+  }
+
+  if (cfg.staffHired) host.state.staffHired = true;
+  if (cfg.laundryOpen) {
+    // Laundry butuh Blok B + penjaga kos (aturan progresi) — penuhi prasyaratnya.
+    host.state.upgrades.lahan_baru = true;
+    ensureScenarioRooms(host, [301, 302, 303]);
+    host.state.staffHired = true;
+    activateTestLaundry(host);
+  }
+
+  host.ensureRoomsAligned();
+  host.syncAndSave();
+  host.toast(
+    `Mode Tes custom aktif: ${filled.length} kamar terisi${cfg.furnitureComplete ? ' + furnitur lengkap' : ''}` +
+      `${cfg.moneyUnlimited ? ', uang unlimited' : ''}${cfg.staffHired ? ', Kang Ujang direkrut' : ''}` +
+      `${cfg.laundryOpen ? ', laundry buka' : ''}. Selamat menguji!`
+  );
 }
 
 function ensureAllTestRooms(host: TestModeUnlockHost): void {

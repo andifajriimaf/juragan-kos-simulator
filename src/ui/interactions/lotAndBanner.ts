@@ -6,7 +6,12 @@
 import type { GameState } from '../../types.ts';
 import { formatRp as formatRupiah, GLOBAL_UPGRADES } from '../../data/data.ts';
 import { createRoom } from '../../game/save/saveState.ts';
-import { canOpenBlockB, occupiedCount } from '../../game/progressionRules.ts';
+import {
+  canOpenBlockB,
+  ESSENTIAL_FURNITURE_SUMMARY,
+  essentialsCompleteCount,
+  occupiedCount,
+} from '../../game/progressionRules.ts';
 import type { DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
 import { sfx } from '../../audio/index.ts';
 
@@ -58,14 +63,17 @@ export function performFutureLotInteraction(host: LotAndBannerHost): void {
 export function performAdjacentLotInteraction(host: LotAndBannerHost): void {
   const st = host.currentState();
   if (st.upgrades.lahan_baru) return;
-  // Aturan 2: Lahan Blok B butuh Lantai 2 Blok A dibangun + kamar Lt.2-nya penuh.
+  // Aturan 2: Lahan Blok B butuh Lt.2 Blok A jadi + kamar 201–203 penuh + 7 kebutuhan pokok lengkap.
   const floor2Rooms = st.rooms.filter((r) => (r.block ?? 'A') === 'A' && r.floor === 2);
   const blockBUnlocked = canOpenBlockB(st);
   if (!blockBUnlocked) {
     sfx.playClick();
-    const lt2Status = st.upgrades.lantai_2 ? '✓ Sudah dibangun' : '✗ Belum dibangun (HP → Toko Online → Renovasi → Ekspansi)';
+    const lt2Status = st.upgrades.lantai_2 ? '✓ Sudah dibangun' : '✗ Belum dibangun (HP → Renovasi → Ekspansi)';
     const roomStatus = floor2Rooms.length > 0
       ? `${occupiedCount(floor2Rooms)}/${floor2Rooms.length} kamar Lantai 2 terisi`
+      : 'Lantai 2 belum ada';
+    const furnStatus = floor2Rooms.length > 0
+      ? `${essentialsCompleteCount(floor2Rooms)}/${floor2Rooms.length} kamar lengkap`
       : 'Lantai 2 belum ada';
     host.openBlockingDialogue({
       speakerName: 'Papan Tanah Dijual — Lahan Sebelah',
@@ -74,7 +82,9 @@ export function performAdjacentLotInteraction(host: LotAndBannerHost): void {
         `Lahan Kos Blok B belum bisa dibeli sekarang.\n\n` +
         `Untuk membuka pembelian lahan ini, selesaikan dulu:\n` +
         `• Bangun Kos Blok A Lantai 2: ${lt2Status}\n` +
-        `• Penuhi semua kamar Lantai 2 Blok A: ${roomStatus}`,
+        `• Penuhi semua kamar Lantai 2 Blok A (201–203): ${roomStatus}\n` +
+        `• Lengkapi 7 kebutuhan pokok kamar 201–203: ${furnStatus}\n` +
+        `  (${ESSENTIAL_FURNITURE_SUMMARY})`,
       choices: [
         {
           label: 'Oke, Mengerti',

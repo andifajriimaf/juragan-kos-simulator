@@ -19,14 +19,14 @@ test('start shows the target small and adds the FX group', () => {
   assert.equal(scene.children.length, 1);
 });
 
-test('update rises the building and finishes after the duration', () => {
+test('update rises the building and finishes after the 6s duration', () => {
   const { scene, target, roof, anim } = setup();
   anim.start(scene, 'lahan_baru', target, roof, 0, 14.5);
-  assert.equal(anim.update(2, scene), false);
+  assert.equal(anim.update(2.5, scene), false);
   assert.ok(target.scale.y > 0.05);
   assert.ok(target.scale.y < 1);
 
-  assert.equal(anim.update(2.5, scene), true);
+  assert.equal(anim.update(4.0, scene), true);
   assert.equal(target.scale.y, 1);
   assert.equal(target.position.y, 0);
   assert.equal(scene.children.length, 0);

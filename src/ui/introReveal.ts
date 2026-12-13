@@ -3,10 +3,10 @@
 //    WebM VP9 + alpha untuk Chrome/Android/Firefox, fallback WebP animasi untuk iOS/Safari).
 // 2) Animasi masuk logo "KOSKITA SIMULATOR" (pantulan elastis, sunburst, kilau, bintang),
 //    lalu memudar mulus ke layar judul.
-// Bisa dilewati kapan saja dengan tap, dan menghormati prefers-reduced-motion.
+// Berjalan penuh sampai selesai, dan menghormati prefers-reduced-motion.
 
-const STUDIO_DURATION_MS = 2400;
-const STUDIO_MIN_REMAINING_MS = 700;
+const STUDIO_DURATION_MS = 4000;
+const STUDIO_MIN_REMAINING_MS = 1400;
 const STAGE_CROSSFADE_MS = 320;
 const GAME_LOGO_DURATION_MS = 2000;
 const FADE_OUT_MS = 420;
@@ -160,7 +160,6 @@ export function playIntroReveal(): void {
     if (dismissed) return;
     dismissed = true;
     clearAllTimers();
-    overlay.removeEventListener('pointerdown', onTap);
     overlay.classList.add('intro-hide');
     window.setTimeout(() => {
       cleanupMedia();
@@ -170,11 +169,6 @@ export function playIntroReveal(): void {
       gameStage?.classList.remove('active', 'leaving');
     }, FADE_OUT_MS);
   };
-
-  const onTap = (): void => {
-    dismiss();
-  };
-  overlay.addEventListener('pointerdown', onTap);
 
   if (studioStage && gameStage) {
     const startedAt = (window as IntroBootWindow).__introStartedAt;

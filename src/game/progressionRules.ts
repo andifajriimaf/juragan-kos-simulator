@@ -1,13 +1,22 @@
 // Aturan progresi ekspansi & usaha (pure, tanpa DOM/Three.js):
-// 1. Lantai 2 Blok A hanya bisa dibangun bila kamar lantai dasar (101-103) semua
-//    terisi DAN semua furnitur di kamar-kamar itu sudah dibeli lengkap.
-// 2. Lahan Blok B hanya bisa dibuka bila Lantai 2 Blok A sudah dibangun dan kamar
-//    lantai 2-nya (201-203) semua terisi. Lantai 2 Blok B mensyaratkan hal yang sama
-//    untuk kamar Blok B lantai 1 (301-303).
-// 3. Laundry Kiloan hanya bisa dibuka bila penjaga kos (Kang Ujang) sudah direkrut.
+// 1. Lantai 2 Blok A: kamar Lt.1 Blok A (101–103) terisi penuh + 7 kebutuhan pokok lengkap.
+// 2. Lahan Blok B: Lantai 2 Blok A jadi + kamar Lt.2 Blok A (201–203) terisi penuh + 7 kebutuhan pokok lengkap.
+// 3. Lantai 2 Blok B: Lantai 2 Blok A + Blok B ada + kamar Lt.1 Blok B (301–303) terisi penuh + 7 kebutuhan pokok lengkap.
+// 4. Laundry Kiloan: penjaga kos (Kang Ujang) sudah direkrut.
+// 7 kebutuhan pokok per kamar: Kasur (Busa/Springbed), Pendingin (Kipas/AC), Meja (Belajar/Setup),
+// Lemari, Kloset, Shower, dan Wastafel. Dekor & upgrade mewah bersifat opsional.
 
 import type { GameState, RoomState } from '../types.ts';
-import { ALL_FURNITURE_TYPES } from './core/furniture.ts';
+
+export const ESSENTIAL_FURNITURE_COUNT = 7;
+
+export const ESSENTIAL_FURNITURE_SUMMARY =
+  'Kasur, Kipas/AC, Meja, Lemari, Kloset, Shower, Wastafel';
+
+export interface UpgradeRequirementItem {
+  label: string;
+  met: boolean;
+}
 
 function roomsOf(state: GameState, block: 'A' | 'B', floor: 1 | 2): RoomState[] {
   return state.rooms.filter((r) => (r.block ?? 'A') === block && r.floor === floor);
@@ -17,17 +26,45 @@ export function occupiedCount(rooms: readonly RoomState[]): number {
   return rooms.filter((r) => r.tenant !== null).length;
 }
 
-/** Kamar lantai dasar Blok A (101-103) semua ada penghuninya. */
+/** Hitung berapa dari 7 kebutuhan pokok yang sudah terpasang di 1 kamar. */
+export function roomEssentialsCount(room: RoomState): number {
+  const f = room.furniture;
+  if (!f) return 0;
+  let count = 0;
+  if (f.kasur || f.kasur_mewah) count += 1;
+  if (f.kipas || f.ac) count += 1;
+  if (f.meja || f.meja_bagus) count += 1;
+  if (f.lemari) count += 1;
+  if (f.kloset) count += 1;
+  if (f.shower) count += 1;
+  if (f.wastafel) count += 1;
+  return count;
+}
+
+/** Apakah 1 kamar sudah memenuhi seluruh 7 kebutuhan pokok (4 inti + 3 kamar mandi). */
+export function isRoomEssentialsComplete(room: RoomState): boolean {
+  return roomEssentialsCount(room) >= ESSENTIAL_FURNITURE_COUNT;
+}
+
+/** Jumlah kamar dalam daftar yang sudah lengkap 7 kebutuhan pokoknya. */
+export function essentialsCompleteCount(rooms: readonly RoomState[]): number {
+  return rooms.filter((r) => isRoomEssentialsComplete(r)).length;
+}
+
+function floorEssentialsComplete(state: GameState, block: 'A' | 'B', floor: 1 | 2): boolean {
+  const rooms = roomsOf(state, block, floor);
+  return rooms.length >= 3 && rooms.every((r) => isRoomEssentialsComplete(r));
+}
+
+/** Kamar lantai dasar Blok A (101–103) semua ada penghuninya. */
 export function groundFloorFullyOccupied(state: GameState): boolean {
   const rooms = roomsOf(state, 'A', 1);
   return rooms.length >= 3 && rooms.every((r) => r.tenant !== null);
 }
 
-/** Semua jenis furnitur sudah dibeli di semua kamar lantai dasar Blok A. */
+/** 7 kebutuhan pokok lengkap di semua kamar lantai dasar Blok A (101–103). */
 export function groundFloorFurnitureComplete(state: GameState): boolean {
-  const rooms = roomsOf(state, 'A', 1);
-  if (rooms.length === 0) return false;
-  return rooms.every((r) => ALL_FURNITURE_TYPES.every((f) => r.furniture?.[f] === true));
+  return floorEssentialsComplete(state, 'A', 1);
 }
 
 /** Syarat bangun Lantai 2 Blok A (aturan 1). */
@@ -35,61 +72,293 @@ export function canBuildFloor2(state: GameState): boolean {
   return groundFloorFullyOccupied(state) && groundFloorFurnitureComplete(state);
 }
 
-/** Kamar Lantai 2 Blok A (201-203) semua terisi. */
+/** Kamar Lantai 2 Blok A (201–203) semua terisi. */
 export function floor2RoomsFilled(state: GameState): boolean {
   const rooms = roomsOf(state, 'A', 2);
   return rooms.length >= 3 && rooms.every((r) => r.tenant !== null);
 }
 
-/** Syarat buka Lahan Blok B (aturan 2): Lantai 2 dibangun + kamar Lt.2 penuh. */
-export function canOpenBlockB(state: GameState): boolean {
-  return Boolean(state.upgrades.lantai_2) && floor2RoomsFilled(state);
+/** 7 kebutuhan pokok lengkap di semua kamar Lantai 2 Blok A (201–203). */
+export function floor2FurnitureComplete(state: GameState): boolean {
+  return floorEssentialsComplete(state, 'A', 2);
 }
 
-/** Kamar Blok B lantai 1 (301-303) semua terisi. */
+/** Syarat buka Lahan Blok B (aturan 2): Lt.2 Blok A jadi + kamar 201–203 penuh + 7 pokok lengkap. */
+export function canOpenBlockB(state: GameState): boolean {
+  return (
+    Boolean(state.upgrades.lantai_2) &&
+    floor2RoomsFilled(state) &&
+    floor2FurnitureComplete(state)
+  );
+}
+
+/** Kamar Blok B lantai 1 (301–303) semua terisi. */
 export function blockBFloor1Filled(state: GameState): boolean {
   const rooms = roomsOf(state, 'B', 1);
   return rooms.length >= 3 && rooms.every((r) => r.tenant !== null);
 }
 
-/** Syarat bangun Lantai 2 Blok B: Blok B ada + Lt.1-nya penuh. */
+/** 7 kebutuhan pokok lengkap di semua kamar Blok B lantai 1 (301–303). */
+export function blockBFloor1FurnitureComplete(state: GameState): boolean {
+  return floorEssentialsComplete(state, 'B', 1);
+}
+
+/** Syarat bangun Lantai 2 Blok B: Lt.2 Blok A + Blok B ada + kamar 301–303 penuh + 7 pokok lengkap. */
 export function canBuildBlockBFloor2(state: GameState): boolean {
   return (
     Boolean(state.upgrades.lantai_2) &&
     Boolean(state.upgrades.lahan_baru) &&
-    blockBFloor1Filled(state)
+    blockBFloor1Filled(state) &&
+    blockBFloor1FurnitureComplete(state)
   );
 }
 
-/** Penjaga kos (Kang Ujang) sudah direkrut — syarat buka laundry (aturan 3). */
+/** Penjaga kos (Kang Ujang) sudah direkrut — syarat buka laundry (aturan 4). */
 export function hasKosGuard(state: GameState): boolean {
   return Boolean(state.staffHired);
 }
 
-/** Ringkasan syarat yang belum terpenuhi untuk Lantai 2 (untuk pesan UI). */
+/** Checklist syarat terstruktur untuk ditampilkan di kartu Renovasi HP. */
+export function getUpgradeRequirements(
+  state: GameState,
+  upgradeId: keyof GameState['upgrades'],
+): UpgradeRequirementItem[] {
+  if (upgradeId === 'lantai_2') {
+    const rooms = roomsOf(state, 'A', 1);
+    const total = Math.max(rooms.length, 3);
+    return [
+      {
+        label: `Kamar 101–103 terisi (${occupiedCount(rooms)}/${total})`,
+        met: groundFloorFullyOccupied(state),
+      },
+      {
+        label: `7 pokok kamar 101–103 lengkap (${essentialsCompleteCount(rooms)}/${total} kamar)`,
+        met: groundFloorFurnitureComplete(state),
+      },
+    ];
+  }
+  if (upgradeId === 'lahan_baru') {
+    const rooms = roomsOf(state, 'A', 2);
+    const total = Math.max(rooms.length, 3);
+    const hasLt2 = Boolean(state.upgrades.lantai_2);
+    return [
+      {
+        label: 'Bangun Lantai 2 Blok A',
+        met: hasLt2,
+      },
+      {
+        label: hasLt2
+          ? `Kamar 201–203 terisi (${occupiedCount(rooms)}/${total})`
+          : 'Kamar 201–203 terisi (0/3)',
+        met: floor2RoomsFilled(state),
+      },
+      {
+        label: hasLt2
+          ? `7 pokok kamar 201–203 lengkap (${essentialsCompleteCount(rooms)}/${total} kamar)`
+          : '7 pokok kamar 201–203 lengkap (0/3 kamar)',
+        met: floor2FurnitureComplete(state),
+      },
+    ];
+  }
+  if (upgradeId === 'blok_b_lantai_2') {
+    const rooms = roomsOf(state, 'B', 1);
+    const total = Math.max(rooms.length, 3);
+    const hasBlokB = Boolean(state.upgrades.lantai_2 && state.upgrades.lahan_baru);
+    return [
+      {
+        label: 'Bangun Lt.2 Blok A & Beli Blok B',
+        met: hasBlokB,
+      },
+      {
+        label: hasBlokB
+          ? `Kamar 301–303 terisi (${occupiedCount(rooms)}/${total})`
+          : 'Kamar 301–303 terisi (0/3)',
+        met: blockBFloor1Filled(state),
+      },
+      {
+        label: hasBlokB
+          ? `7 pokok kamar 301–303 lengkap (${essentialsCompleteCount(rooms)}/${total} kamar)`
+          : '7 pokok kamar 301–303 lengkap (0/3 kamar)',
+        met: blockBFloor1FurnitureComplete(state),
+      },
+    ];
+  }
+  if (upgradeId === 'lift') {
+    return [
+      { label: 'Bangun Lantai 2 Blok A', met: Boolean(state.upgrades.lantai_2) },
+      { label: 'Beli Lahan Blok B', met: Boolean(state.upgrades.lahan_baru) },
+    ];
+  }
+  if (upgradeId === 'laundry_mewah') {
+    return [
+      { label: 'Buka Usaha Laundry Kiloan dulu', met: state.sideBusiness === 'laundry' },
+    ];
+  }
+  if (upgradeId === 'kolam_mewah') {
+    return [
+      { label: 'Beli Lahan Blok B dulu', met: Boolean(state.upgrades.lahan_baru) },
+    ];
+  }
+  return [];
+}
+
+/** Ringkasan syarat yang belum terpenuhi untuk Lantai 2 (untuk pesan toast). */
 export function floor2MissingRequirements(state: GameState): string[] {
   const missing: string[] = [];
+  const rooms = roomsOf(state, 'A', 1);
   if (!groundFloorFullyOccupied(state)) {
-    const rooms = roomsOf(state, 'A', 1);
-    missing.push(`penuhi semua kamar lantai dasar (${occupiedCount(rooms)}/${rooms.length})`);
+    missing.push(`penuhi kamar 101–103 (${occupiedCount(rooms)}/${Math.max(rooms.length, 3)})`);
   }
   if (!groundFloorFurnitureComplete(state)) {
-    missing.push('lengkapi semua furnitur di kamar lantai dasar');
+    missing.push(
+      `lengkapi 7 kebutuhan pokok kamar 101–103 (${essentialsCompleteCount(rooms)}/${Math.max(rooms.length, 3)} kamar)`,
+    );
   }
   return missing;
 }
 
-/** Ringkasan syarat yang belum terpenuhi untuk Blok B (untuk pesan UI). */
+/** Ringkasan syarat yang belum terpenuhi untuk Blok B (untuk pesan toast). */
 export function blockBMissingRequirements(state: GameState): string[] {
   const missing: string[] = [];
-  if (!state.upgrades.lantai_2) missing.push('bangun Lantai 2 Blok A dulu');
+  if (!state.upgrades.lantai_2) {
+    missing.push('bangun Lantai 2 Blok A dulu');
+    return missing;
+  }
+  const rooms = roomsOf(state, 'A', 2);
   if (!floor2RoomsFilled(state)) {
-    const rooms = roomsOf(state, 'A', 2);
+    missing.push(`penuhi kamar 201–203 (${occupiedCount(rooms)}/${Math.max(rooms.length, 3)})`);
+  }
+  if (!floor2FurnitureComplete(state)) {
     missing.push(
-      rooms.length
-        ? `penuhi semua kamar Lantai 2 Blok A (${occupiedCount(rooms)}/${rooms.length})`
-        : 'bangun Lantai 2 Blok A dulu',
+      `lengkapi 7 kebutuhan pokok kamar 201–203 (${essentialsCompleteCount(rooms)}/${Math.max(rooms.length, 3)} kamar)`,
     );
   }
   return missing;
+}
+
+/** Ringkasan syarat yang belum terpenuhi untuk Lantai 2 Blok B (untuk pesan toast). */
+export function blockBFloor2MissingRequirements(state: GameState): string[] {
+  const missing: string[] = [];
+  if (!state.upgrades.lantai_2 || !state.upgrades.lahan_baru) {
+    missing.push('bangun Lantai 2 Blok A & beli Lahan Blok B dulu');
+    return missing;
+  }
+  const rooms = roomsOf(state, 'B', 1);
+  if (!blockBFloor1Filled(state)) {
+    missing.push(`penuhi kamar 301–303 (${occupiedCount(rooms)}/${Math.max(rooms.length, 3)})`);
+  }
+  if (!blockBFloor1FurnitureComplete(state)) {
+    missing.push(
+      `lengkapi 7 kebutuhan pokok kamar 301–303 (${essentialsCompleteCount(rooms)}/${Math.max(rooms.length, 3)} kamar)`,
+    );
+  }
+  return missing;
+}
+
+export type ExpansionReminderId =
+  | 'lantai_2'
+  | 'lahan_baru'
+  | 'lift'
+  | 'blok_b_lantai_2'
+  | 'laundry'
+  | 'laundry_mewah';
+
+export interface ExpansionReminderSpec {
+  id: ExpansionReminderId;
+  role: string;
+  actionTarget: 'renovasi' | 'adjacent_lot' | 'side_business';
+  actionLabel: string;
+  actionSublabel: string;
+  dismissLabel: string;
+  text: (kosName: string, playerName: string) => string;
+}
+
+const EXPANSION_REMINDER_SPECS: readonly ExpansionReminderSpec[] = [
+  {
+    id: 'lantai_2',
+    role: 'Ketua RT 04 · Kabar Ekspansi #1',
+    actionTarget: 'renovasi',
+    actionLabel: 'Upgrade Sekarang',
+    actionSublabel: 'Langsung buka HP → Renovasi untuk Bangun Lantai 2 Blok A',
+    dismissLabel: 'Nanti Saja',
+    text: (kos, player) =>
+      `"Wah mantap, ${player}! Semua kamar lantai dasar ${kos} (101–103) sudah penuh dan 7 kebutuhan pokoknya lengkap semua. Sekarang kamu sudah bisa Bangun Lantai 2 Blok A (+3 kamar 201–203)!"`,
+  },
+  {
+    id: 'lahan_baru',
+    role: 'Ketua RT 04 · Kabar Ekspansi #2',
+    actionTarget: 'adjacent_lot',
+    actionLabel: 'Upgrade Sekarang',
+    actionSublabel: 'Langsung ke depan Papan Tanah Dijual Blok B biar tinggal beli',
+    dismissLabel: 'Nanti Saja',
+    text: (kos, player) =>
+      `"Luar biasa, ${player}! Lantai 2 Blok A ${kos} (201–203) sudah penuh dan 7 kebutuhan pokoknya lengkap. Lahan Blok B di sebelah kanan sekarang resmi terbuka dan siap dibeli!"`,
+  },
+  {
+    id: 'lift',
+    role: 'Ketua RT 04 · Kabar Ekspansi #3',
+    actionTarget: 'renovasi',
+    actionLabel: 'Upgrade Sekarang',
+    actionSublabel: 'Langsung buka HP → Renovasi untuk Pasang Lift Antar Lantai',
+    dismissLabel: 'Nanti Saja',
+    text: (_kos, player) =>
+      `"Selamat atas berdirinya Blok B, ${player}! Karena Lantai 2 Blok A dan Lahan Blok B sudah jadi, sekarang kamu sudah bisa Pasang Lift Antar Lantai biar penghuni makin nyaman."`,
+  },
+  {
+    id: 'blok_b_lantai_2',
+    role: 'Ketua RT 04 · Kabar Ekspansi #4',
+    actionTarget: 'renovasi',
+    actionLabel: 'Upgrade Sekarang',
+    actionSublabel: 'Langsung buka HP → Renovasi untuk Bangun Lantai 2 Blok B',
+    dismissLabel: 'Nanti Saja',
+    text: (_kos, player) =>
+      `"Keren banget, ${player}! Kamar Blok B Lantai 1 (301–303) sudah penuh dan 7 kebutuhan pokoknya lengkap. Sekarang saatnya Bangun Lantai 2 Blok B (+3 kamar 401–403 + jembatan balkon)!"`,
+  },
+  {
+    id: 'laundry',
+    role: 'Ketua RT 04 · Kabar Usaha #5',
+    actionTarget: 'side_business',
+    actionLabel: 'Upgrade Sekarang',
+    actionSublabel: 'Langsung buka menu Buka Usaha Laundry Kiloan',
+    dismissLabel: 'Nanti Saja',
+    text: (_kos, player) =>
+      `"Bagus, ${player}! Kang Ujang sudah menjaga kos dan Lahan Blok B juga sudah siap. Syarat Buka Usaha Laundry Kiloan sudah terpenuhi — mau langsung buka sekarang?"`,
+  },
+  {
+    id: 'laundry_mewah',
+    role: 'Ketua RT 04 · Kabar Usaha #6',
+    actionTarget: 'renovasi',
+    actionLabel: 'Upgrade Sekarang',
+    actionSublabel: 'Langsung buka HP → Renovasi untuk Upgrade Laundry Premium',
+    dismissLabel: 'Nanti Saja',
+    text: (kos, player) =>
+      `"Selamat atas dibukanya Laundry Kiloan di ${kos}, ${player}! Kalau modal sudah siap Rp 3 juta, kamu sudah bisa Upgrade Laundry Premium biar pindah ke gedung Laundry besar di sebelah kanan!"`,
+  },
+];
+
+function isExpansionReminderReady(state: GameState, id: ExpansionReminderId): boolean {
+  switch (id) {
+    case 'lantai_2':
+      return !state.upgrades.lantai_2 && canBuildFloor2(state);
+    case 'lahan_baru':
+      return !state.upgrades.lahan_baru && canOpenBlockB(state);
+    case 'lift':
+      return !state.upgrades.lift && Boolean(state.upgrades.lantai_2) && Boolean(state.upgrades.lahan_baru);
+    case 'blok_b_lantai_2':
+      return !state.upgrades.blok_b_lantai_2 && canBuildBlockBFloor2(state);
+    case 'laundry':
+      return state.sideBusiness !== 'laundry' && Boolean(state.upgrades.lahan_baru) && hasKosGuard(state);
+    case 'laundry_mewah':
+      return !state.upgrades.laundry_mewah && state.sideBusiness === 'laundry';
+  }
+}
+
+/** Ambil dialog pengingat Pak RT Hendra berikutnya yang syaratnya baru terpenuhi & belum pernah tampil. */
+export function getNextExpansionReminder(state: GameState): ExpansionReminderSpec | null {
+  const seen = state.seenExpansionReminders ?? [];
+  for (const spec of EXPANSION_REMINDER_SPECS) {
+    if (seen.includes(spec.id)) continue;
+    if (isExpansionReminderReady(state, spec.id)) return spec;
+  }
+  return null;
 }

@@ -18,11 +18,11 @@ import { renderCalendarTab } from './calendarTab.ts';
 import { renderRivalTab } from './rivalTab.ts';
 import { handlePhoneScreenClick } from './screenActions.ts';
 import { renderWhatsAppTab } from './whatsAppTab.ts';
-import { renderShopTab } from './shopTab.ts';
+import { renderRenovasiApp, renderShopTab, renderStaffApp } from './shopTab.ts';
 import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, renderPhoneThemeTab, type PhoneTheme } from './themeTab.ts';
 
-export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'rival' | 'theme';
+export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' | 'rival' | 'theme';
 export type { ShopCategoryTab };
 import type { ShopCategoryTab } from './shopTab.ts';
 
@@ -87,6 +87,7 @@ export class JuraganPhoneUI {
   shopRoomIdx = 0;
   showPhoneGuide = false;
   showShopGuide = false;
+  showInstalledItems = false;
   showWaGuide = false;
   showInstallmentForm = false;
   phoneTheme: PhoneTheme = 'daylight';
@@ -105,15 +106,28 @@ export class JuraganPhoneUI {
       // ignore storage errors
     }
 
-    document.getElementById('phone-close-btn')?.addEventListener('click', () => {
+    document.getElementById('phone-nav-back')?.addEventListener('click', () => {
       sfx.playClick();
-      this.close();
+      if (this.activeTab === 'wa' && this.activeWaMsgId) {
+        this.activeWaMsgId = null;
+        this.render();
+      } else if (this.activeTab !== 'home') {
+        this.activeTab = 'home';
+        this.activeWaMsgId = null;
+        this.render();
+      } else {
+        this.close();
+      }
     }, { signal: this.abort.signal });
     document.getElementById('phone-home-bar')?.addEventListener('click', () => {
       sfx.playClick();
       this.activeTab = 'home';
       this.activeWaMsgId = null;
       this.render();
+    }, { signal: this.abort.signal });
+    document.getElementById('phone-nav-close')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.close();
     }, { signal: this.abort.signal });
     this.overlay.addEventListener('click', (e) => {
       if (e.target === this.overlay) {
@@ -124,6 +138,14 @@ export class JuraganPhoneUI {
     // Satu listener untuk seluruh isi layar HP (event delegation).
     // Render cukup mengganti innerHTML, jadi tidak ada listener baru tiap render.
     this.screenEl.addEventListener('click', (e) => this.handleScreenClick(e), { signal: this.abort.signal });
+    this.screenEl.addEventListener('change', (e) => {
+      const target = e.target;
+      if (target instanceof HTMLSelectElement && target.id === 'phone-shop-room-select') {
+        sfx.playClick();
+        this.shopRoomIdx = Number(target.value);
+        this.render();
+      }
+    }, { signal: this.abort.signal });
   }
 
   /** Removes every phone listener registered in the constructor. */
@@ -156,19 +178,58 @@ export class JuraganPhoneUI {
     this.cb.onClose();
   }
 
-  private lastRenderedTab: PhoneAppTab | null = null;
+  private lastRenderKey: string | null = null;
+  private wasLandscapeApp = false;
+
+  private syncPhoneOrientation(animate: boolean): void {
+    const dev = this.deviceEl;
+    if (!dev) return;
+    const isLandscape = this.activeTab === 'shop' || this.activeTab === 'renovasi';
+    const changed = isLandscape !== this.wasLandscapeApp;
+    this.wasLandscapeApp = isLandscape;
+    dev.classList.toggle('phone-landscape', isLandscape);
+    if (animate && changed) {
+      dev.classList.remove('phone-rot-to-land', 'phone-rot-to-port');
+      // Force reflow so rapid back-and-forth transitions replay cleanly
+      void dev.offsetWidth;
+      dev.classList.add(isLandscape ? 'phone-rot-to-land' : 'phone-rot-to-port');
+    } else if (!animate) {
+      dev.classList.remove('phone-rot-to-land', 'phone-rot-to-port');
+    }
+  }
+
+  private getRenderKey(): string {
+    switch (this.activeTab) {
+      case 'shop':
+        return `shop:${this.shopCategory}:${this.shopRoomIdx}`;
+      case 'renovasi':
+        return `renovasi:${this.renovasiFilter}`;
+      case 'bank':
+        return `bank:${this.bankTab}`;
+      case 'billing':
+        return `billing:${this.billingBlock}`;
+      case 'rival':
+        return `rival:${this.rivalTab}:${this.rivalAchTab}`;
+      case 'wa':
+        return `wa:${this.activeWaMsgId ?? 'list'}`;
+      default:
+        return this.activeTab;
+    }
+  }
 
   render() {
     const st = this.state;
     if (!st) return;
 
-    // Pertahankan posisi scroll & angka cicilan yang sedang diketik saat refresh() dipanggil pada tab yang sama
-    const sameTab = this.lastRenderedTab === this.activeTab;
-    const prevScreenScroll = sameTab ? this.screenEl.scrollTop : 0;
-    const prevBodyScroll = sameTab
-      ? (this.screenEl.querySelector<HTMLElement>('.phone-scroll-body')?.scrollTop ?? 0)
+    // Pertahankan posisi scroll & angka cicilan hanya jika masih di tab & sub-tab yang sama;
+    // setiap pindah aplikasi / kategori / sub-tab otomatis kembali ke paling atas.
+    const renderKey = this.getRenderKey();
+    const sameView = this.lastRenderKey === renderKey;
+    const prevScreenScroll = sameView ? this.screenEl.scrollTop : 0;
+    const prevBodyScroll = sameView
+      ? (this.screenEl.querySelector<HTMLElement>('.phone-scroll-body, .phone-shop-body')?.scrollTop ?? 0)
       : 0;
-    const prevInst = sameTab
+    const prevInst = sameView
       ? (document.getElementById('phone-installment-input') as HTMLInputElement | null)
       : null;
     const prevInstVal = prevInst ? prevInst.value : null;
@@ -178,7 +239,10 @@ export class JuraganPhoneUI {
 
     const statusTime = document.getElementById('phone-status-time');
     if (statusTime) statusTime.textContent = formatClock(st.timeOfDay);
-    if (this.deviceEl) this.deviceEl.dataset.phoneTheme = this.phoneTheme;
+    if (this.deviceEl) {
+      this.deviceEl.dataset.phoneTheme = this.phoneTheme;
+      this.syncPhoneOrientation(this.lastRenderKey !== null);
+    }
 
     if (this.activeTab === 'theme') {
       this.screenEl.innerHTML = renderPhoneThemeTab(this.phoneTheme);
@@ -210,12 +274,36 @@ export class JuraganPhoneUI {
       });
     } else if (this.activeTab === 'shop') {
       if (this.shopRoomIdx >= st.rooms.length) this.shopRoomIdx = 0;
-      this.screenEl.innerHTML = renderShopTab(st, {
-        shopCategory: this.shopCategory,
+      if (this.shopCategory === 'renovasi') {
+        this.screenEl.innerHTML = renderRenovasiApp(st, {
+          shopCategory: 'renovasi',
+          shopRoomIdx: this.shopRoomIdx,
+          renovasiFilter: this.renovasiFilter,
+          showShopGuide: this.showShopGuide,
+          showInstalledItems: this.showInstalledItems,
+        });
+      } else if (this.shopCategory === 'staf') {
+        this.screenEl.innerHTML = renderStaffApp(st);
+      } else {
+        this.screenEl.innerHTML = renderShopTab(st, {
+          shopCategory: this.shopCategory,
+          shopRoomIdx: this.shopRoomIdx,
+          renovasiFilter: this.renovasiFilter,
+          showShopGuide: this.showShopGuide,
+          showInstalledItems: this.showInstalledItems,
+        });
+      }
+    } else if (this.activeTab === 'renovasi') {
+      if (this.shopRoomIdx >= st.rooms.length) this.shopRoomIdx = 0;
+      this.screenEl.innerHTML = renderRenovasiApp(st, {
+        shopCategory: 'renovasi',
         shopRoomIdx: this.shopRoomIdx,
         renovasiFilter: this.renovasiFilter,
         showShopGuide: this.showShopGuide,
+        showInstalledItems: this.showInstalledItems,
       });
+    } else if (this.activeTab === 'staf') {
+      this.screenEl.innerHTML = renderStaffApp(st);
     } else if (this.activeTab === 'rival') {
       this.screenEl.innerHTML = renderRivalTab(st, {
         rivalTab: this.rivalTab,
@@ -223,12 +311,12 @@ export class JuraganPhoneUI {
       });
     }
 
-    this.lastRenderedTab = this.activeTab;
+    this.lastRenderKey = renderKey;
 
-    if (sameTab) {
+    if (sameView) {
       if (prevScreenScroll > 0) this.screenEl.scrollTop = prevScreenScroll;
       if (prevBodyScroll > 0 && !(this.activeTab === 'wa' && this.activeWaMsgId)) {
-        const nextBody = this.screenEl.querySelector<HTMLElement>('.phone-scroll-body');
+        const nextBody = this.screenEl.querySelector<HTMLElement>('.phone-scroll-body, .phone-shop-body');
         if (nextBody) nextBody.scrollTop = prevBodyScroll;
       }
       if (prevInstVal !== null) {
@@ -246,6 +334,12 @@ export class JuraganPhoneUI {
             }
           }
         }
+      }
+    } else {
+      this.screenEl.scrollTop = 0;
+      if (!(this.activeTab === 'wa' && this.activeWaMsgId)) {
+        const nextBody = this.screenEl.querySelector<HTMLElement>('.phone-scroll-body, .phone-shop-body');
+        if (nextBody) nextBody.scrollTop = 0;
       }
     }
   }
