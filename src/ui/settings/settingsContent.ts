@@ -4,7 +4,7 @@ import { TEXT_SCALE_ORDER, TEXT_SCALES, type TextScaleId } from './textScale.ts'
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../../game/core/difficulty.ts';
 import type { MotionPreference } from './motionPref.ts';
 
-export type SettingsTab = 'audio' | 'kos' | 'save' | 'tes';
+export type SettingsTab = 'audio' | 'kos' | 'save';
 
 export interface SettingsSaveSlotInfo {
   index: number;
@@ -50,7 +50,6 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
         <button class="settings-tab ${activeTab === 'audio' ? 'active' : ''}" data-set-tab="audio">Audio</button>
         <button class="settings-tab ${activeTab === 'kos' ? 'active' : ''}" data-set-tab="kos">Kos &amp; Kamera</button>
         <button class="settings-tab ${activeTab === 'save' ? 'active' : ''}" data-set-tab="save">Save &amp; Panduan</button>
-        <button class="settings-tab ${activeTab === 'tes' ? 'active' : ''}" data-set-tab="tes">Mode Tes</button>
       </div>
     `;
 
@@ -59,10 +58,8 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
     bodyHtml = renderSettingsAudioTab(input);
   } else if (activeTab === 'kos') {
     bodyHtml = renderSettingsKosTab(input);
-  } else if (activeTab === 'save') {
-    bodyHtml = renderSettingsSaveTab(input);
   } else {
-    bodyHtml = renderSettingsTesTab(input);
+    bodyHtml = renderSettingsSaveTab(input);
   }
 
   return `
@@ -254,21 +251,6 @@ function renderSettingsSaveTab(input: SettingsContentInput): string {
           </div>
         </div>
       </div>
-      `;
-}
-
-function renderSettingsTesTab(input: SettingsContentInput): string {
-    return `
-        <div class="shop-section-title">Mode Tes / Sandbox</div>
-        <div class="dialog-bubble" style="margin-bottom:10px; font-size:13px;">
-          Pilih varian Mode Tes:
-          <b>Duit Saja</b> — saldo Rp 50jt, sisanya main dari awal seperti biasa (semua aset dibeli sendiri).
-          <b>Duit + Semua Aset</b> — instan membuka semua upgrade (Fasad Mewah, Taman Air Mancur, Lantai 2, Blok B &amp; Lantai 2 Blok B, furnitur lengkap, Rating 5.0, demo penghuni &amp; laundry) untuk mengetes fitur dengan cepat.
-        </div>
-        <div class="btn-row" style="display:flex;flex-direction:column;gap:8px;">
-          <button id="btn-test-money" class="btn-primary">Mode Tes: Duit Saja (Main dari Awal)</button>
-          <button id="btn-unlock-all" class="btn-success">Mode Tes: Duit + Semua Aset Terbuka</button>
-        </div>
       `;
 }
 
