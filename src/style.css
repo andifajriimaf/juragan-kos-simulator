@@ -2220,21 +2220,45 @@ body.auto-landscape-rotated .title-btn-reset {
   left: 50%;
   transform: translateX(-50%);
   z-index: 95;
-  width: min(300px, calc(100vw - 32px));
-  background: rgba(28, 25, 23, 0.9);
-  border: 1.5px solid rgba(251, 146, 60, 0.7);
+  width: min(320px, calc(100vw - 32px));
+  background: rgba(28, 25, 23, 0.92);
+  border: 1.5px solid rgba(251, 146, 60, 0.72);
   border-radius: 14px;
   padding: 10px 14px;
   color: #fff7ed;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
-  pointer-events: none;
+  pointer-events: auto;
+}
+
+.hud-build-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
 }
 
 .hud-build-title {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
-  margin-bottom: 6px;
-  text-align: center;
+  line-height: 1.25;
+}
+
+.hud-build-skip {
+  flex-shrink: 0;
+  border: 1px solid rgba(251, 146, 60, 0.55);
+  background: rgba(251, 146, 60, 0.16);
+  color: #fed7aa;
+  border-radius: 8px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hud-build-skip:hover {
+  background: rgba(251, 146, 60, 0.32);
+  color: #ffffff;
 }
 
 .hud-build-track {

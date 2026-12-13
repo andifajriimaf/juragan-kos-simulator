@@ -33,6 +33,17 @@ export class PlayerControls {
   public charFacingYaw = Math.PI;
   private smoothCamPos = new THREE.Vector3(7.5, 9.5, 12.2);
   private smoothLookTarget = new THREE.Vector3(0, 1.0, 2.0);
+  private cinematicPos = new THREE.Vector3();
+  private cinematicLook = new THREE.Vector3();
+  private cinematicOrbit: {
+    targetX: number;
+    targetY: number;
+    targetZ: number;
+    radius: number;
+    height: number;
+    elapsed: number;
+    duration: number;
+  } | null = null;
   private walkTarget: THREE.Vector3 | null = null;
 
   // Touch joystick & look state (iOS / Android)
@@ -125,6 +136,36 @@ export class PlayerControls {
     this.playerPos.set(x, y, z);
     if (facingYaw !== undefined) this.charFacingYaw = facingYaw;
     this.syncCameraImmediate();
+  }
+
+  /** Mulai sorotan kamera sinematik (orbit lembut mengelilingi bangunan selama konstruksi). */
+  public startCinematicOrbit(
+    targetX: number,
+    targetY: number,
+    targetZ: number,
+    radius: number,
+    height: number,
+    duration: number,
+  ): void {
+    this.walkTarget = null;
+    this.cinematicOrbit = {
+      targetX,
+      targetY,
+      targetZ,
+      radius,
+      height,
+      elapsed: 0,
+      duration: Math.max(0.5, duration),
+    };
+  }
+
+  /** Hentikan sorotan kamera sinematik dan kembalikan kamera secara halus ke pemain. */
+  public stopCinematicOrbit(): void {
+    this.cinematicOrbit = null;
+  }
+
+  public isCinematicActive(): boolean {
+    return this.cinematicOrbit !== null;
   }
 
   public startDepartureWalk(onDone: () => void) {
@@ -517,6 +558,28 @@ export class PlayerControls {
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 8);
       this.camera.updateProjectionMatrix();
+    }
+
+    if (this.cinematicOrbit) {
+      const c = this.cinematicOrbit;
+      c.elapsed += dt;
+      const t = Math.min(1, c.elapsed / c.duration);
+      const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const angle = -0.42 + ease * 0.84;
+      const zoomFactor = 1.08 - ease * 0.14;
+      const r = c.radius * zoomFactor;
+      this.cinematicPos.set(
+        c.targetX + Math.sin(angle) * r,
+        c.height + Math.sin(ease * Math.PI) * 0.9,
+        c.targetZ + Math.cos(angle) * r,
+      );
+      this.cinematicLook.set(c.targetX, c.targetY, c.targetZ);
+      this.smoothCamPos.lerp(this.cinematicPos, Math.min(1, dt * 4.2));
+      this.smoothLookTarget.lerp(this.cinematicLook, Math.min(1, dt * 5.2));
+      this.camera.position.copy(this.smoothCamPos);
+      this.camera.lookAt(this.smoothLookTarget);
+      if (t >= 1) this.cinematicOrbit = null;
+      return;
     }
 
     const { pos, look } = this.computeDesiredCamera(state);

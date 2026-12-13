@@ -22,6 +22,8 @@ export interface SideBusinessModalHost {
   openLaundry(): void;
   /** Arahkan pemain ke HP → Toko Online → tab Staf untuk merekrut penjaga kos. */
   openPhoneShopStaff(): void;
+  /** Putar animasi pembangunan + kamera sinematik saat Laundry dibuka. */
+  triggerExpansionConstruction?: (kind: 'laundry', label: string) => void;
 }
 
 /** Modal pilih usaha sampingan (Warung Tenda / Laundry Kiloan). */
@@ -93,6 +95,9 @@ export function openSideBusinessModal(host: SideBusinessModalHost): void {
       }
       host.syncAndSave();
       host.closeModal();
+      if (id === 'laundry') {
+        host.triggerExpansionConstruction?.('laundry', spec.name);
+      }
     });
   });
 }

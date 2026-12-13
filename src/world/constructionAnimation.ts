@@ -1,7 +1,22 @@
 import * as THREE from 'three';
 import { removeAndDispose } from './disposeObject.ts';
 
-export type ConstructionKind = 'lantai_2' | 'lahan_baru' | 'blok_b_lantai_2';
+export type ConstructionKind =
+  | 'lantai_2'
+  | 'lahan_baru'
+  | 'lift'
+  | 'blok_b_lantai_2'
+  | 'laundry'
+  | 'laundry_mewah';
+
+export const CONSTRUCTION_DURATION_SEC = 6.0;
+
+export interface ConstructionStartOptions {
+  centerZ?: number;
+  halfW?: number;
+  scafH?: number;
+  duration?: number;
+}
 
 interface DustPuff {
   mesh: THREE.Mesh;
@@ -10,6 +25,17 @@ interface DustPuff {
   baseZ: number;
   phase: number;
   speed: number;
+}
+
+interface SparkleBurst {
+  mesh: THREE.Mesh;
+  baseX: number;
+  baseY: number;
+  baseZ: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  spin: number;
 }
 
 interface ConstructionAnimState {
@@ -22,11 +48,13 @@ interface ConstructionAnimState {
   fxGroup: THREE.Group;
   scaffoldGroup: THREE.Group;
   dustPuffs: DustPuff[];
+  sparkles: SparkleBurst[];
 }
 
 /**
- * 4-second construction animation (bamboo scaffolding + orange tarp + rising dust puffs + smooth rise)
- * when building Lantai 2, Blok B, or Blok B Lantai 2. Zero external assets, cleaned up via removeAndDispose.
+ * 6-second construction animation (bamboo scaffolding + orange tarp + rising dust puffs
+ * + smooth rise + golden completion sparkles) when building major expansions.
+ * Zero external assets, zero per-frame allocations, cleaned up via removeAndDispose.
  */
 export class ConstructionAnimation {
   private anim: ConstructionAnimState | null = null;
@@ -37,16 +65,19 @@ export class ConstructionAnimation {
     targetGroup: THREE.Group,
     roofGroup: THREE.Group | null,
     anchorY: number,
-    centerX: number
+    centerX: number,
+    opts?: ConstructionStartOptions,
   ): void {
     this.cancel(scene);
 
-    const centerZ = -4.35;
-    const halfW = 6.55;
-    const frontZ = centerZ + 3.45;
-    const backZ = centerZ - 3.35;
+    const centerZ = opts?.centerZ ?? -4.35;
+    const halfW = opts?.halfW ?? 6.55;
     const scafBaseY = anchorY;
-    const scafH = 3.35;
+    const scafH = opts?.scafH ?? 3.35;
+    const duration = opts?.duration ?? CONSTRUCTION_DURATION_SEC;
+    const halfD = Math.min(3.45, Math.max(1.85, halfW * 0.55));
+    const frontZ = centerZ + halfD;
+    const backZ = centerZ - halfD;
 
     const fxGroup = new THREE.Group();
     const scaffoldGroup = new THREE.Group();
@@ -74,14 +105,14 @@ export class ConstructionAnimation {
       scaffoldGroup.add(pole);
     }
     const beamGeo = new THREE.BoxGeometry(halfW * 2 + 0.3, 0.09, 0.14);
-    for (const by of [scafBaseY + 1.15, scafBaseY + 2.35, scafBaseY + scafH - 0.12]) {
+    for (const frac of [0.34, 0.7, 0.96]) {
       const beam = new THREE.Mesh(beamGeo, plankMat);
-      beam.position.set(centerX, by, frontZ);
+      beam.position.set(centerX, scafBaseY + scafH * frac, frontZ);
       scaffoldGroup.add(beam);
     }
     // Orange construction tarp banner across the front scaffolding
-    const tarp = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 1.75, 1.15), tarpMat);
-    tarp.position.set(centerX, scafBaseY + 1.75, frontZ + 0.09);
+    const tarp = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 1.75, Math.min(1.25, scafH * 0.36)), tarpMat);
+    tarp.position.set(centerX, scafBaseY + scafH * 0.52, frontZ + 0.09);
     scaffoldGroup.add(tarp);
     fxGroup.add(scaffoldGroup);
 
@@ -104,6 +135,37 @@ export class ConstructionAnimation {
       dustPuffs.push({ mesh, baseX, baseY, baseZ, phase: (i * 0.23) % 1, speed: 0.55 + (i % 4) * 0.14 });
     }
 
+    // Golden celebration sparkles that burst cleanly in the final reveal phase
+    const sparkGeo = new THREE.OctahedronGeometry(0.22, 0);
+    const sparkColors = [0xfacc15, 0xf59e0b, 0xfef08a, 0x38bdf8];
+    const sparkles: SparkleBurst[] = [];
+    for (let i = 0; i < 12; i++) {
+      const sMat = new THREE.MeshBasicMaterial({
+        color: sparkColors[i % sparkColors.length],
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(sparkGeo, sMat);
+      const frac = i / 11;
+      const baseX = centerX - halfW * 0.85 + frac * (halfW * 1.7);
+      const baseY = scafBaseY + scafH * (0.45 + (i % 3) * 0.22);
+      const baseZ = frontZ + 0.35;
+      mesh.position.set(baseX, baseY, baseZ);
+      mesh.visible = false;
+      fxGroup.add(mesh);
+      sparkles.push({
+        mesh,
+        baseX,
+        baseY,
+        baseZ,
+        vx: (frac - 0.5) * 2.2,
+        vy: 1.6 + (i % 3) * 0.65,
+        vz: 0.65 + (i % 2) * 0.4,
+        spin: 4.0 + (i % 4) * 1.4,
+      });
+    }
+
     scene.add(fxGroup);
     targetGroup.visible = true;
     targetGroup.scale.set(1, 0.05, 1);
@@ -113,14 +175,20 @@ export class ConstructionAnimation {
     this.anim = {
       kind,
       elapsed: 0,
-      duration: 4.0,
+      duration,
       targetGroup,
       roofGroup,
       anchorY,
       fxGroup,
       scaffoldGroup,
       dustPuffs,
+      sparkles,
     };
+  }
+
+  /** Whether a construction animation is currently playing. */
+  isActive(): boolean {
+    return this.anim !== null;
   }
 
   /** Alias of `cancel` for teardown symmetry with the other world subsystems. */
@@ -146,8 +214,8 @@ export class ConstructionAnimation {
     anim.elapsed += dt;
     const t = Math.min(1, anim.elapsed / anim.duration);
 
-    // Smooth ease-out rise from 12%..86% of the 4s animation
-    const riseRaw = Math.max(0, Math.min(1, (t - 0.1) / 0.76));
+    // Smooth ease-out rise from 8%..78% of the animation, then reveal & celebrate 78%..100%
+    const riseRaw = Math.max(0, Math.min(1, (t - 0.08) / 0.7));
     const ease = 1 - Math.pow(1 - riseRaw, 3);
     const scaleY = 0.05 + ease * 0.95;
     anim.targetGroup.visible = true;
@@ -157,18 +225,19 @@ export class ConstructionAnimation {
       anim.roofGroup.position.y = scaleY * 3.18;
     }
 
-    // Subtle construction vibration on scaffolding; sink away smoothly in the final 15%
-    if (t < 0.85) {
+    // Subtle construction vibration on scaffolding; sink away smoothly in 76%..90%
+    if (t < 0.76) {
       anim.scaffoldGroup.position.y = Math.sin(anim.elapsed * 26) * 0.025;
       anim.scaffoldGroup.scale.setScalar(1);
     } else {
-      const out = (t - 0.85) / 0.15;
-      anim.scaffoldGroup.position.y = -out * 0.65;
-      anim.scaffoldGroup.scale.set(1, Math.max(0.05, 1 - out), 1);
+      const out = Math.min(1, (t - 0.76) / 0.14);
+      anim.scaffoldGroup.position.y = -out * 0.75;
+      anim.scaffoldGroup.scale.set(1, Math.max(0.02, 1 - out), 1);
+      if (out >= 1) anim.scaffoldGroup.visible = false;
     }
 
     // Billowing dust puffs
-    const fadeOut = t > 0.82 ? Math.max(0, 1 - (t - 0.82) / 0.18) : 1;
+    const fadeOut = t > 0.76 ? Math.max(0, 1 - (t - 0.76) / 0.18) : 1;
     for (const p of anim.dustPuffs) {
       p.phase = (p.phase + dt * p.speed) % 1;
       const sc = 0.55 + p.phase * 1.45;
@@ -176,9 +245,27 @@ export class ConstructionAnimation {
       p.mesh.position.set(
         p.baseX + Math.sin(anim.elapsed * 2.5 + p.baseX) * 0.28,
         p.baseY + p.phase * 2.1,
-        p.baseZ + p.phase * 0.45
+        p.baseZ + p.phase * 0.45,
       );
       (p.mesh.material as THREE.MeshBasicMaterial).opacity = Math.sin(p.phase * Math.PI) * 0.62 * fadeOut;
+    }
+
+    // Golden celebration sparkles in final reveal (76%..100%)
+    if (t >= 0.76) {
+      const st = Math.min(1, (t - 0.76) / 0.24);
+      const sparkAlpha = Math.sin(st * Math.PI);
+      for (const s of anim.sparkles) {
+        s.mesh.visible = true;
+        s.mesh.position.set(
+          s.baseX + s.vx * st,
+          s.baseY + s.vy * st - 0.9 * st * st,
+          s.baseZ + s.vz * st,
+        );
+        s.mesh.rotation.y = anim.elapsed * s.spin;
+        s.mesh.rotation.x = anim.elapsed * s.spin * 0.7;
+        s.mesh.scale.setScalar(0.6 + sparkAlpha * 0.9);
+        (s.mesh.material as THREE.MeshBasicMaterial).opacity = sparkAlpha * 0.95;
+      }
     }
 
     if (t >= 1) {

@@ -81,6 +81,7 @@ import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstall
 import { decideRentDay } from './game/economy/rentDay';
 import { sfx } from './audio';
 import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
+import { CONSTRUCTION_DURATION_SEC, type ConstructionKind } from './world/constructionAnimation';
 import { pickAvailableSideSeat } from './world/tenantRoam';
 import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, resolveStreetNpcPortraitProfile } from './world/streetWalkers';
 import { PlayerControls } from './controls/PlayerControls';
@@ -925,7 +926,13 @@ class JuraganKosGame {
           }
           this.ensureRoomsAligned();
           this.syncAndSave();
-          if (id === 'lantai_2' || id === 'lahan_baru' || id === 'blok_b_lantai_2') {
+          if (
+            id === 'lantai_2' ||
+            id === 'lahan_baru' ||
+            id === 'blok_b_lantai_2' ||
+            id === 'lift' ||
+            id === 'laundry_mewah'
+          ) {
             this.phone.close();
             this.triggerExpansionConstruction(id, upg.name);
           } else {
@@ -3808,6 +3815,9 @@ class JuraganKosGame {
         this.closeModal();
         this.openPhone('staf');
       },
+      triggerExpansionConstruction: (kind, label) => {
+        this.triggerExpansionConstruction(kind, label);
+      },
     };
   }
 
@@ -3871,43 +3881,80 @@ class JuraganKosGame {
     });
   }
 
-  private triggerExpansionConstruction(kind: 'lantai_2' | 'lahan_baru' | 'blok_b_lantai_2', label: string) {
-    this.world.playConstructionAnimation(kind);
+  private triggerExpansionConstruction(kind: ConstructionKind, label: string) {
+    const focus = this.world.playConstructionAnimation(kind);
+    this.controls.startCinematicOrbit(
+      focus.targetX,
+      focus.targetY,
+      focus.targetZ,
+      focus.radius,
+      focus.height,
+      CONSTRUCTION_DURATION_SEC,
+    );
     sfx.playRepair();
 
-    // Floating 4-second construction progress banner on HUD
+    // Floating 6-second construction progress banner on HUD with optional Skip button
     document.getElementById('hud-build-progress')?.remove();
     const banner = document.createElement('div');
     banner.id = 'hud-build-progress';
     banner.className = 'hud-build-progress';
     banner.innerHTML = `
-      <div class="hud-build-title">🏗️ Membangun ${escapeHtml(label)}...</div>
+      <div class="hud-build-head">
+        <div class="hud-build-title">🏗️ Membangun ${escapeHtml(label)}...</div>
+        <button type="button" class="hud-build-skip" id="btn-skip-construction">Lewati</button>
+      </div>
       <div class="hud-build-track"><div class="hud-build-fill" id="hud-build-fill"></div></div>
     `;
     document.body.appendChild(banner);
 
+    let finished = false;
     const startAt = performance.now();
-    const durationMs = 4000;
-    const hammerDelays = [350, 1150, 1950, 2750];
+    const durationMs = CONSTRUCTION_DURATION_SEC * 1000;
+    const hammerDelays = [400, 1250, 2150, 3050, 3950, 4650];
+    const timers: number[] = [];
     for (const ms of hammerDelays) {
-      window.setTimeout(() => sfx.playPlace(), ms);
+      timers.push(window.setTimeout(() => {
+        if (!finished) sfx.playPlace();
+      }, ms));
     }
+
+    const finishConstruction = (skipped: boolean) => {
+      if (finished) return;
+      finished = true;
+      for (const tid of timers) window.clearTimeout(tid);
+      banner.remove();
+      if (skipped) {
+        this.world.cancelConstructionAnimation();
+        this.controls.stopCinematicOrbit();
+      }
+      sfx.playBell();
+      if (kind === 'lahan_baru') {
+        this.toast(
+          `🎉 ${label} selesai dibangun! Fitur baru terbuka: warga yang lewat di jalan kadang menawarkan Promo Furnitur Keliling (-30%)!`,
+        );
+      } else if (kind === 'lift') {
+        this.toast(`🎉 ${label} siap dipakai! Penghuni & Juragan kini bisa naik-turun lewat Lift Kaca!`);
+      } else if (kind === 'laundry' || kind === 'laundry_mewah') {
+        this.toast(`🎉 ${label} selesai dibangun & siap melayani pelanggan!`);
+      } else {
+        this.toast(`🎉 ${label} resmi selesai dibangun! Kamar baru siap disewakan, Juragan!`);
+      }
+    };
+
+    document.getElementById('btn-skip-construction')?.addEventListener('click', () => {
+      sfx.playClick();
+      finishConstruction(true);
+    });
+
     const tickBar = () => {
+      if (finished) return;
       const pct = Math.min(100, Math.round(((performance.now() - startAt) / durationMs) * 100));
       const fill = document.getElementById('hud-build-fill');
       if (fill) fill.style.width = `${pct}%`;
       if (pct < 100) {
         window.requestAnimationFrame(tickBar);
       } else {
-        banner.remove();
-        sfx.playBell();
-        if (kind === 'lahan_baru') {
-          this.toast(
-            `🎉 ${label} selesai dibangun! Fitur baru terbuka: warga yang lewat di jalan kadang menawarkan Promo Furnitur Keliling (-30%)!`
-          );
-        } else {
-          this.toast(`🎉 ${label} resmi selesai dibangun! Kamar baru siap disewakan, Juragan!`);
-        }
+        finishConstruction(false);
       }
     };
     window.requestAnimationFrame(tickBar);

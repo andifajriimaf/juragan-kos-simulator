@@ -749,21 +749,83 @@ export class KosWorld {
 
   /** Ojol baru boleh diambil paketnya setelah parkir, turun, buka bagasi, & berdiri di spot tunggu */
   /**
-   * Play a 4-second construction animation (bamboo scaffolding + orange tarp + rising dust puffs + smooth rise)
-   * when building Lantai 2, Blok B, or Blok B Lantai 2. Zero external assets, cleaned up via removeAndDispose.
+   * Play a 6-second construction animation (bamboo scaffolding + orange tarp + rising dust puffs
+   * + smooth rise + golden completion sparkles) for any of the 6 major expansions, and return
+   * the cinematic camera orbit focus preset.
    */
-  public playConstructionAnimation(kind: ConstructionKind) {
-    const isFloor2A = kind === 'lantai_2';
-    const isBlockB2 = kind === 'blok_b_lantai_2';
-    const targetGroup = isFloor2A
-      ? this.secondFloorGroup
-      : isBlockB2
-        ? this.blockBSecondFloorGroup
-        : this.blockBGroup;
-    const roofGroup = isFloor2A ? this.roofGroup : isBlockB2 ? this.blockBRoof : null;
-    const anchorY = isFloor2A || isBlockB2 ? 3.18 : 0;
-    const centerX = isFloor2A ? 0 : 14.5;
-    this.construction.start(this.scene, kind, targetGroup, roofGroup, anchorY, centerX);
+  public playConstructionAnimation(kind: ConstructionKind): {
+    targetX: number;
+    targetY: number;
+    targetZ: number;
+    radius: number;
+    height: number;
+  } {
+    if (kind === 'lantai_2') {
+      this.construction.start(this.scene, kind, this.secondFloorGroup, this.roofGroup, 3.18, 0, {
+        centerZ: -4.35,
+        halfW: 6.55,
+        scafH: 3.35,
+      });
+      return { targetX: 0, targetY: 4.5, targetZ: -4.35, radius: 15.5, height: 8.8 };
+    }
+    if (kind === 'blok_b_lantai_2') {
+      this.construction.start(this.scene, kind, this.blockBSecondFloorGroup, this.blockBRoof, 3.18, 14.5, {
+        centerZ: -4.35,
+        halfW: 6.55,
+        scafH: 3.35,
+      });
+      return { targetX: 14.5, targetY: 4.5, targetZ: -4.35, radius: 16.0, height: 9.0 };
+    }
+    if (kind === 'lift') {
+      this.construction.start(this.scene, kind, this.elevatorGroup, null, 0, 7.25, {
+        centerZ: -4.05,
+        halfW: 2.1,
+        scafH: 6.1,
+      });
+      return { targetX: 7.25, targetY: 3.2, targetZ: -4.05, radius: 11.5, height: 6.8 };
+    }
+    if (kind === 'laundry') {
+      this.construction.start(this.scene, kind, this.sideBusinessGroup, null, 0, 19.65, {
+        centerZ: 2.55,
+        halfW: 2.8,
+        scafH: 3.2,
+      });
+      return { targetX: 19.65, targetY: 1.8, targetZ: 2.55, radius: 10.5, height: 5.6 };
+    }
+    if (kind === 'laundry_mewah') {
+      this.construction.start(
+        this.scene,
+        kind,
+        this.sideBusinessGroup,
+        null,
+        0,
+        LAUNDRY_LOT.centerX,
+        {
+          centerZ: LAUNDRY_LOT.centerZ,
+          halfW: 4.6,
+          scafH: 4.2,
+        },
+      );
+      return {
+        targetX: LAUNDRY_LOT.centerX,
+        targetY: 2.4,
+        targetZ: LAUNDRY_LOT.centerZ,
+        radius: 14.0,
+        height: 7.4,
+      };
+    }
+    // lahan_baru (Blok B)
+    this.construction.start(this.scene, kind, this.blockBGroup, null, 0, 14.5, {
+      centerZ: -4.35,
+      halfW: 6.55,
+      scafH: 3.35,
+    });
+    return { targetX: 14.5, targetY: 2.2, targetZ: -4.35, radius: 16.0, height: 8.4 };
+  }
+
+  public cancelConstructionAnimation(): void {
+    this.construction.cancel(this.scene);
+    this.shadowDirty = true;
   }
 
   private updateConstructionAnimation(dt: number) {
