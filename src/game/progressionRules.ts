@@ -254,3 +254,111 @@ export function blockBFloor2MissingRequirements(state: GameState): string[] {
   }
   return missing;
 }
+
+export type ExpansionReminderId =
+  | 'lantai_2'
+  | 'lahan_baru'
+  | 'lift'
+  | 'blok_b_lantai_2'
+  | 'laundry'
+  | 'laundry_mewah';
+
+export interface ExpansionReminderSpec {
+  id: ExpansionReminderId;
+  role: string;
+  actionTarget: 'renovasi' | 'ack_only';
+  actionLabel: string;
+  actionSublabel: string;
+  dismissLabel: string;
+  text: (kosName: string, playerName: string) => string;
+}
+
+const EXPANSION_REMINDER_SPECS: readonly ExpansionReminderSpec[] = [
+  {
+    id: 'lantai_2',
+    role: 'Ketua RT 04 · Kabar Ekspansi #1',
+    actionTarget: 'renovasi',
+    actionLabel: 'Buka App Renovasi',
+    actionSublabel: 'Bangun Lantai 2 Blok A (+3 kamar 201–203)',
+    dismissLabel: 'Siap Pak RT, Nanti Saya Cek',
+    text: (kos, player) =>
+      `"Wah mantap, ${player}! Semua kamar lantai dasar ${kos} (101–103) sudah penuh dan 7 kebutuhan pokoknya lengkap semua. Sekarang kamu sudah bisa Bangun Lantai 2 Blok A lewat aplikasi Renovasi di HP Juragan!"`,
+  },
+  {
+    id: 'lahan_baru',
+    role: 'Ketua RT 04 · Kabar Ekspansi #2',
+    actionTarget: 'renovasi',
+    actionLabel: 'Lihat di App Renovasi',
+    actionSublabel: 'Cek detail Lahan Blok B lalu beli di papan sebelah kanan',
+    dismissLabel: 'Siap Pak RT, Meluncur ke Papan Lahan!',
+    text: (kos, player) =>
+      `"Luar biasa, ${player}! Lantai 2 Blok A ${kos} (201–203) sudah penuh dan 7 kebutuhan pokoknya lengkap. Lahan di sebelah kanan sekarang resmi terbuka — datang ke Papan Tanah Dijual untuk Beli Lahan Blok B!"`,
+  },
+  {
+    id: 'lift',
+    role: 'Ketua RT 04 · Kabar Ekspansi #3',
+    actionTarget: 'renovasi',
+    actionLabel: 'Buka App Renovasi',
+    actionSublabel: 'Pasang Lift Kaca Antar Lantai',
+    dismissLabel: 'Sip Pak RT, Nanti Saya Pasang',
+    text: (_kos, player) =>
+      `"Selamat atas berdirinya Blok B, ${player}! Karena Lantai 2 Blok A dan Lahan Blok B sudah jadi, sekarang kamu juga sudah bisa Pasang Lift Antar Lantai di aplikasi Renovasi biar penghuni makin nyaman."`,
+  },
+  {
+    id: 'blok_b_lantai_2',
+    role: 'Ketua RT 04 · Kabar Ekspansi #4',
+    actionTarget: 'renovasi',
+    actionLabel: 'Buka App Renovasi',
+    actionSublabel: 'Bangun Lantai 2 Blok B (+3 kamar 401–403)',
+    dismissLabel: 'Siap Pak RT, Nanti Saya Bangun',
+    text: (_kos, player) =>
+      `"Keren banget, ${player}! Kamar Blok B Lantai 1 (301–303) sudah penuh dan 7 kebutuhan pokoknya lengkap. Sekarang saatnya Bangun Lantai 2 Blok B lengkap dengan jembatan balkon lewat aplikasi Renovasi!"`,
+  },
+  {
+    id: 'laundry',
+    role: 'Ketua RT 04 · Kabar Usaha #5',
+    actionTarget: 'ack_only',
+    actionLabel: 'Siap Pak RT, Saya Cek ke Blok B!',
+    actionSublabel: '',
+    dismissLabel: 'Siap Pak RT!',
+    text: (_kos, player) =>
+      `"Bagus, ${player}! Kang Ujang sudah menjaga kos dan Lahan Blok B juga sudah siap. Syarat Buka Usaha Laundry Kiloan sudah terpenuhi — datang ke Papan Usaha di depan Blok B untuk mulai buka Laundry!"`,
+  },
+  {
+    id: 'laundry_mewah',
+    role: 'Ketua RT 04 · Kabar Usaha #6',
+    actionTarget: 'renovasi',
+    actionLabel: 'Buka App Renovasi',
+    actionSublabel: 'Upgrade Laundry Premium (+40% tarif, cuci 25% lebih cepat)',
+    dismissLabel: 'Siap Pak RT, Kumpulkan Modal Dulu',
+    text: (kos, player) =>
+      `"Selamat atas dibukanya Laundry Kiloan di ${kos}, ${player}! Kalau modal sudah siap Rp 3 juta, kamu sudah bisa Upgrade Laundry Premium di aplikasi Renovasi biar pindah ke gedung Laundry besar di sebelah kanan!"`,
+  },
+];
+
+function isExpansionReminderReady(state: GameState, id: ExpansionReminderId): boolean {
+  switch (id) {
+    case 'lantai_2':
+      return !state.upgrades.lantai_2 && canBuildFloor2(state);
+    case 'lahan_baru':
+      return !state.upgrades.lahan_baru && canOpenBlockB(state);
+    case 'lift':
+      return !state.upgrades.lift && Boolean(state.upgrades.lantai_2) && Boolean(state.upgrades.lahan_baru);
+    case 'blok_b_lantai_2':
+      return !state.upgrades.blok_b_lantai_2 && canBuildBlockBFloor2(state);
+    case 'laundry':
+      return state.sideBusiness !== 'laundry' && Boolean(state.upgrades.lahan_baru) && hasKosGuard(state);
+    case 'laundry_mewah':
+      return !state.upgrades.laundry_mewah && state.sideBusiness === 'laundry';
+  }
+}
+
+/** Ambil dialog pengingat Pak RT Hendra berikutnya yang syaratnya baru terpenuhi & belum pernah tampil. */
+export function getNextExpansionReminder(state: GameState): ExpansionReminderSpec | null {
+  const seen = state.seenExpansionReminders ?? [];
+  for (const spec of EXPANSION_REMINDER_SPECS) {
+    if (seen.includes(spec.id)) continue;
+    if (isExpansionReminderReady(state, spec.id)) return spec;
+  }
+  return null;
+}

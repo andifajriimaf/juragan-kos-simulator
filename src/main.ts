@@ -27,6 +27,7 @@ import {
   canBuildFloor2,
   canOpenBlockB,
   floor2MissingRequirements,
+  getNextExpansionReminder,
 } from './game/progressionRules';
 import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/save/saveBackup';
 import { SaveManager } from './game/save/saveManager';
@@ -1315,6 +1316,7 @@ class JuraganKosGame {
       onClose: () => {
         this.modalOpen = false;
         if (this.started) this.controls.setEnabled(true);
+        queueMicrotask(() => this.checkExpansionReminders());
       },
     };
   }
@@ -2657,6 +2659,7 @@ class JuraganKosGame {
     this.lastFocusedBeforeModal = null;
     if (this.started) {
       this.controls.setEnabled(true);
+      queueMicrotask(() => this.checkExpansionReminders());
     }
   }
 
@@ -4282,6 +4285,69 @@ class JuraganKosGame {
     this.updateHUD();
     this.save();
     this.checkStoryMilestones();
+    this.checkExpansionReminders();
+  }
+
+  private checkExpansionReminders() {
+    if (!this.started || this.modalOpen || this.dialogue.visible || this.phone.visible || this.pakRtIntroLocked) {
+      return;
+    }
+    const sp = ensureStoryProgress(this.state);
+    if (!sp.prologueSeen) return;
+    const reminder = getNextExpansionReminder(this.state);
+    if (!reminder) return;
+
+    if (!this.state.seenExpansionReminders) this.state.seenExpansionReminders = [];
+    this.state.seenExpansionReminders.push(reminder.id);
+    this.save();
+    sfx.playCash();
+
+    const kosName = this.state.kosName || 'KosKita';
+    const playerName = this.state.player.name || 'Juragan';
+    const choices: DialogueChoice[] =
+      reminder.actionTarget === 'renovasi'
+        ? [
+            {
+              label: reminder.actionLabel,
+              sublabel: reminder.actionSublabel,
+              tone: 'success',
+              onSelect: () => {
+                this.closeDialogueAndResume();
+                this.phone.renovasiFilter = 'ekspansi';
+                this.openPhone('renovasi');
+              },
+            },
+            {
+              label: reminder.dismissLabel,
+              tone: 'default',
+              onSelect: () => {
+                this.closeDialogueAndResume();
+                queueMicrotask(() => this.checkExpansionReminders());
+              },
+            },
+          ]
+        : [
+            {
+              label: reminder.actionLabel,
+              tone: 'primary',
+              onSelect: () => {
+                this.closeDialogueAndResume();
+                queueMicrotask(() => this.checkExpansionReminders());
+              },
+            },
+          ];
+
+    this.openBlockingDialogue({
+      speakerName: 'Pak RT Hendra',
+      speakerRole: reminder.role,
+      portrait: this.portraitForStreetNpc('Pak RT Hendra'),
+      text: reminder.text(kosName, playerName),
+      choices,
+      onClose: () => {
+        this.resumeAfterDialogue();
+        queueMicrotask(() => this.checkExpansionReminders());
+      },
+    });
   }
 
   private checkStoryMilestones() {
