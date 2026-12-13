@@ -369,17 +369,22 @@ function renderShopDecorCatSection(ctx: ShopSectionCtx): string {
 function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
   const { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds } = ctx;
     const curBiz = SIDE_BUSINESS_CATALOG.find((b) => b.id === st.sideBusiness);
-    const bizCard = st.upgrades.lahan_baru
-      ? `
+    const bizMeta = !st.upgrades.lahan_baru
+      ? 'Butuh Lahan Blok B dulu (papan lahan sebelah)'
+      : curBiz
+        ? curBiz.name
+        : st.staffHired
+          ? 'Siap dibuka — tap Buka'
+          : 'Butuh penjaga kos (Kang Ujang) dulu — rekrut di tab Staf';
+    const bizCard = `
           <div class="phone-shop-biz">
             <div>
               <div class="phone-shop-card-name">Laundry Kiloan Blok B</div>
-              <div class="phone-shop-card-meta">${curBiz ? curBiz.name : st.staffHired ? 'Siap dibuka — butuh Blok B & penjaga kos' : 'Butuh penjaga kos (Kang Ujang) dulu'}</div>
+              <div class="phone-shop-card-meta">${bizMeta}</div>
             </div>
-            <button id="phone-shop-side-biz" class="phone-shop-btn stock">${curBiz ? 'Kelola' : 'Buka'}</button>
+            <button id="phone-shop-side-biz" class="phone-shop-btn stock" ${st.upgrades.lahan_baru ? '' : 'disabled'}>${curBiz ? 'Kelola' : 'Buka'}</button>
           </div>
-        `
-      : '';
+        `;
     const upgCategoryOf = (id: GlobalUpgradeType): 'fasad' | 'ekspansi' | 'fasilitas' => {
       if (id === 'fasad_mewah' || id === 'taman_mewah' || id === 'kolam_mewah') return 'fasad';
       if (id === 'lantai_2' || id === 'lahan_baru' || id === 'blok_b_lantai_2') return 'ekspansi';
