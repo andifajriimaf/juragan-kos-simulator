@@ -4379,14 +4379,22 @@ class JuraganKosGame {
       },
     ];
 
-    this.openBlockingDialogue({
+    const pakRtPortrait: QuaterniusCharOptions = {
+      gender: 'male',
+      outfitStyle: 'batik',
+      skinColor: 0xd9a074,
+      hairColor: 0x334155,
+      shirtColor: 0x7c2d12,
+      pantsColor: 0x1e293b,
+      accessory: 'peci',
+    };
+    this.openRpgDialogue({
       speakerName: 'Pak RT Hendra',
       speakerRole: reminder.role,
-      portrait: this.portraitForStreetNpc('Pak RT Hendra'),
+      portrait: pakRtPortrait,
       text: reminder.text(kosName, playerName),
       choices,
       onClose: () => {
-        this.resumeAfterDialogue();
         queueMicrotask(() => this.checkExpansionReminders());
       },
     });
