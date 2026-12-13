@@ -1,6 +1,4 @@
-// Layar Beranda (home) HP Juragan: widget saldo/kamar, grid aplikasi, panduan, dan
-// pemilih tema HP. Dipindah dari `JuraganPhoneUI.renderHome` supaya tiap aplikasi HP
-// punya modul sendiri (SRP). Isi & perilakunya tidak diubah, hanya pindah file.
+// Layar Beranda HP Juragan: widget saldo/kamar, grid aplikasi dan panduan.
 
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
@@ -8,9 +6,10 @@ import { ACHIEVEMENTS } from '../../story/achievements.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
 import { getCalendarDate } from './calendarTab.ts';
+import type { PhoneTheme } from './themeTab.ts';
 
 export interface HomeTabView {
-  phoneTheme: 'daylight' | 'glass' | 'superapp';
+  phoneTheme: PhoneTheme;
   showPhoneGuide: boolean;
 }
 
@@ -67,20 +66,12 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
         ${guideHtml}
         ${heroHtml}
         ${appsHtml}
-        <div class="phone-bottom-dock">
-          <div class="phone-theme-switcher" role="group" aria-label="Pilih Tema HP">
-            <span class="phone-theme-lbl">Tema</span>
-            <button type="button" class="phone-theme-chip ${theme === 'glass' ? 'active' : ''}" data-phone-theme="glass">Glass</button>
-            <button type="button" class="phone-theme-chip ${theme === 'daylight' ? 'active' : ''}" data-phone-theme="daylight">Daylight</button>
-            <button type="button" class="phone-theme-chip ${theme === 'superapp' ? 'active' : ''}" data-phone-theme="superapp">Pro</button>
+        <div class="phone-quick-note">
+          <div class="phone-quick-text">
+            <div class="phone-quick-title">Panduan HP Juragan</div>
+            <div class="phone-quick-sub">Tips belanja, tagihan &amp; keluhan anak kos</div>
           </div>
-          <div class="phone-quick-note">
-            <div class="phone-quick-text">
-              <div class="phone-quick-title">Panduan HP Juragan</div>
-              <div class="phone-quick-sub">Tips belanja, tagihan &amp; keluhan anak kos</div>
-            </div>
-            <button type="button" class="phone-help-link" id="btn-open-phone-guide">Lihat</button>
-          </div>
+          <button type="button" class="phone-help-link" id="btn-open-phone-guide">Lihat</button>
         </div>
       </div>
     `;
@@ -148,82 +139,27 @@ function renderHomeHero(ctx: HomeSectionCtx): string {
 }
 
 function renderHomeApps(ctx: HomeSectionCtx): string {
-  const { theme, unreadWa, dueCount, claimableAchCount, occCount, totalRooms, svgWa, svgCal, svgBill, svgBank, svgShop, svgRooms, svgRival } = ctx;
-  return     theme === 'superapp'
-      ? `
-          <div class="phone-app-quick-row">
-            <button class="phone-app-icon phone-app-mini" data-app="wa">
-              <span class="phone-app-glyph app-wa" aria-hidden="true">${svgWa}</span>
-              ${unreadWa > 0 ? `<span class="phone-app-badge">${unreadWa}</span>` : ''}
-              <span class="phone-app-label">WA</span>
-            </button>
-            <button class="phone-app-icon phone-app-mini" data-app="calendar">
-              <span class="phone-app-glyph app-cal" aria-hidden="true">${svgCal}</span>
-              <span class="phone-app-label">Kalender</span>
-            </button>
-            <button class="phone-app-icon phone-app-mini" data-app="billing">
-              <span class="phone-app-glyph app-bill" aria-hidden="true">${svgBill}</span>
-              ${dueCount > 0 ? `<span class="phone-app-badge">${dueCount}</span>` : ''}
-              <span class="phone-app-label">Tagihan</span>
-            </button>
-            <button class="phone-app-icon phone-app-mini" data-app="bank">
-              <span class="phone-app-glyph app-bank" aria-hidden="true">${svgBank}</span>
-              <span class="phone-app-label">Bank</span>
-            </button>
-          </div>
-          <div class="phone-app-feature-row">
-            <button class="phone-app-feature app-shop" data-app="shop">
-              <span class="phone-app-feature-ico" aria-hidden="true">${svgShop}</span>
-              <span class="phone-app-feature-title">Toko Online</span>
-              <span class="phone-app-feature-sub">Furnitur, Cat, Pet &amp; Renovasi</span>
-            </button>
-            <button class="phone-app-feature app-rival" data-app="rival">
-              ${claimableAchCount > 0 ? `<span class="phone-app-badge">${claimableAchCount}</span>` : ''}
-              <span class="phone-app-feature-ico" aria-hidden="true">${svgRival}</span>
-              <span class="phone-app-feature-title">Rival &amp; Misi</span>
-              <span class="phone-app-feature-sub">Saingi Somad &amp; Klaim Bonus</span>
-            </button>
-            <button class="phone-app-feature app-rooms" data-app="rooms">
-              <span class="phone-app-feature-ico" aria-hidden="true">${svgRooms}</span>
-              <span class="phone-app-feature-title">Kamar Kos</span>
-              <span class="phone-app-feature-sub">${occCount}/${totalRooms} Kamar Terisi</span>
-            </button>
-          </div>
-        `
-      : `
-          <div class="phone-app-grid">
-            <button class="phone-app-icon" data-app="wa">
-              <span class="phone-app-glyph app-wa" aria-hidden="true">${svgWa}</span>
-              ${unreadWa > 0 ? `<span class="phone-app-badge">${unreadWa}</span>` : ''}
-              <span class="phone-app-label">WhatsApp</span>
-            </button>
-            <button class="phone-app-icon" data-app="calendar">
-              <span class="phone-app-glyph app-cal" aria-hidden="true">${svgCal}</span>
-              <span class="phone-app-label">Kalender</span>
-            </button>
-            <button class="phone-app-icon" data-app="billing">
-              <span class="phone-app-glyph app-bill" aria-hidden="true">${svgBill}</span>
-              ${dueCount > 0 ? `<span class="phone-app-badge">${dueCount}</span>` : ''}
-              <span class="phone-app-label">Tagihan</span>
-            </button>
-            <button class="phone-app-icon" data-app="bank">
-              <span class="phone-app-glyph app-bank" aria-hidden="true">${svgBank}</span>
-              <span class="phone-app-label">m-Banking</span>
-            </button>
-            <button class="phone-app-icon" data-app="shop">
-              <span class="phone-app-glyph app-shop" aria-hidden="true">${svgShop}</span>
-              <span class="phone-app-label">Toko Online</span>
-            </button>
-            <button class="phone-app-icon" data-app="rooms">
-              <span class="phone-app-glyph app-rooms" aria-hidden="true">${svgRooms}</span>
-              <span class="phone-app-label">Kamar Kos</span>
-            </button>
-            <button class="phone-app-icon" data-app="rival">
-              <span class="phone-app-glyph app-rival" aria-hidden="true">${svgRival}</span>
-              ${claimableAchCount > 0 ? `<span class="phone-app-badge">${claimableAchCount}</span>` : ''}
-              <span class="phone-app-label">Rival &amp; Misi</span>
-            </button>
-          </div>
-        `;;
+  const { theme, unreadWa, dueCount, claimableAchCount, svgWa, svgCal, svgBill, svgBank, svgShop, svgRooms, svgRival } = ctx;
+  const svgTheme = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M18 6a12 12 0 1 0 0 24h1.5a2.5 2.5 0 0 0 1.9-4.1 2 2 0 0 1 1.5-3.4H27a3 3 0 0 0 3-3C30 12 24.6 6 18 6Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 18h.01M16 12.5h.01M22 13h.01M26 17h.01" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>`;
+  const apps = [
+    { id: 'wa', color: 'wa', label: 'WhatsApp', short: 'WA', icon: svgWa, count: unreadWa },
+    { id: 'calendar', color: 'cal', label: 'Kalender', icon: svgCal },
+    { id: 'billing', color: 'bill', label: 'Tagihan', icon: svgBill, count: dueCount },
+    { id: 'bank', color: 'bank', label: 'm-Banking', short: 'Bank', icon: svgBank },
+    { id: 'shop', color: 'shop', label: 'Toko Online', short: 'Toko', icon: svgShop },
+    { id: 'rooms', color: 'rooms', label: 'Kamar Kos', short: 'Kamar', icon: svgRooms },
+    { id: 'rival', color: 'rival', label: 'Rival & Misi', short: 'Rival', icon: svgRival, count: claimableAchCount },
+    { id: 'theme', color: 'theme', label: 'Tema HP', short: 'Tema', icon: svgTheme },
+  ];
+  const renderApp = ({ id, color, label, short, icon, count = 0 }: (typeof apps)[number], variant = '') => {
+    const name = escapeHtml(label);
+    return `
+      <button type="button" class="phone-app-icon${variant}" data-app="${id}" aria-label="${name}${count > 0 ? ` (${count})` : ''}">
+        <span class="phone-app-glyph app-${color}" aria-hidden="true">${icon}</span>
+        <span class="phone-app-label" aria-hidden="true">${short ? `<span class="phone-app-label-full">${name}</span><span class="phone-app-label-short">${short}</span>` : name}</span>
+        ${count > 0 ? `<span class="phone-app-badge" aria-hidden="true">${Math.min(count, 99)}${count > 99 ? '+' : ''}</span>` : ''}
+      </button>`;
+  };
+  return `<div class="phone-app-grid">${apps.map((app, index) => renderApp(app, theme === 'superapp' && index >= 4 ? ' phone-app-feature' : '')).join('')}</div>`;
 }
 
