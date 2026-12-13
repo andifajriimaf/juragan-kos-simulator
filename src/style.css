@@ -3241,7 +3241,7 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
 }
 .phone-device {
   position: relative;
-  width: min(348px, 88vw, calc((100dvh - 18px) * 0.54));
+  width: min(326px, 88vw, calc((100dvh - 18px) * 0.52));
   height: min(650px, calc(100dvh - 18px));
   max-height: calc(100vh - 18px);
   /* Sleek Dark Smartphone Chassis */
@@ -3577,8 +3577,11 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
 .phone-app-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px 2px;
-  padding: 2px 2px;
+  gap: 5px 0;
+  width: 100%;
+  max-width: 248px;
+  margin: 0 auto;
+  padding: 2px 0;
 }
 .phone-app-icon {
   position: relative;
@@ -3763,15 +3766,15 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
     padding: 4px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
   }
   .phone-device {
-    width: clamp(240px, calc((100dvh - 10px) * 0.8), 320px);
+    width: clamp(208px, calc((100dvh - 10px) * 0.56), 276px);
     max-width: 88%;
     height: calc(100dvh - 10px);
     max-height: calc(100dvh - 10px);
-    border-radius: 24px;
+    border-radius: 26px;
     padding: 4px;
   }
   .phone-screen-frame {
-    border-radius: 19px;
+    border-radius: 21px;
   }
   .phone-status-bar {
     padding: 2px 8px 3px;
@@ -3822,10 +3825,13 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
   }
   .phone-app-label { font-size: 9px; }
   .phone-quick-note {
-    padding: 4px 8px;
+    padding: 4px 7px;
     border-radius: 10px;
+    gap: 4px;
   }
-  .phone-quick-title { font-size: 9.5px; white-space: nowrap; }
+  .phone-quick-title { font-size: 9px; white-space: nowrap; }
+  .phone-quick-actions { gap: 4px; }
+  .phone-help-link { padding: 3px 6px; font-size: 9px; }
   .phone-quick-btn { padding: 3px 8px; font-size: 9.5px; }
   .phone-quick-sub { display: none; }
   /* WhatsApp di layar pendek: rapatkan header, daftar chat & gelembung supaya
