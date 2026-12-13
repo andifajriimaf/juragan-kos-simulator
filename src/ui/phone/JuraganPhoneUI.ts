@@ -165,19 +165,40 @@ export class JuraganPhoneUI {
     this.cb.onClose();
   }
 
-  private lastRenderedTab: PhoneAppTab | null = null;
+  private lastRenderKey: string | null = null;
+
+  private getRenderKey(): string {
+    switch (this.activeTab) {
+      case 'shop':
+        return `shop:${this.shopCategory}:${this.shopRoomIdx}`;
+      case 'renovasi':
+        return `renovasi:${this.renovasiFilter}`;
+      case 'bank':
+        return `bank:${this.bankTab}`;
+      case 'billing':
+        return `billing:${this.billingBlock}`;
+      case 'rival':
+        return `rival:${this.rivalTab}:${this.rivalAchTab}`;
+      case 'wa':
+        return `wa:${this.activeWaMsgId ?? 'list'}`;
+      default:
+        return this.activeTab;
+    }
+  }
 
   render() {
     const st = this.state;
     if (!st) return;
 
-    // Pertahankan posisi scroll & angka cicilan yang sedang diketik saat refresh() dipanggil pada tab yang sama
-    const sameTab = this.lastRenderedTab === this.activeTab;
-    const prevScreenScroll = sameTab ? this.screenEl.scrollTop : 0;
-    const prevBodyScroll = sameTab
-      ? (this.screenEl.querySelector<HTMLElement>('.phone-scroll-body')?.scrollTop ?? 0)
+    // Pertahankan posisi scroll & angka cicilan hanya jika masih di tab & sub-tab yang sama;
+    // setiap pindah aplikasi / kategori / sub-tab otomatis kembali ke paling atas.
+    const renderKey = this.getRenderKey();
+    const sameView = this.lastRenderKey === renderKey;
+    const prevScreenScroll = sameView ? this.screenEl.scrollTop : 0;
+    const prevBodyScroll = sameView
+      ? (this.screenEl.querySelector<HTMLElement>('.phone-scroll-body, .phone-shop-body')?.scrollTop ?? 0)
       : 0;
-    const prevInst = sameTab
+    const prevInst = sameView
       ? (document.getElementById('phone-installment-input') as HTMLInputElement | null)
       : null;
     const prevInstVal = prevInst ? prevInst.value : null;
@@ -256,12 +277,12 @@ export class JuraganPhoneUI {
       });
     }
 
-    this.lastRenderedTab = this.activeTab;
+    this.lastRenderKey = renderKey;
 
-    if (sameTab) {
+    if (sameView) {
       if (prevScreenScroll > 0) this.screenEl.scrollTop = prevScreenScroll;
       if (prevBodyScroll > 0 && !(this.activeTab === 'wa' && this.activeWaMsgId)) {
-        const nextBody = this.screenEl.querySelector<HTMLElement>('.phone-scroll-body');
+        const nextBody = this.screenEl.querySelector<HTMLElement>('.phone-scroll-body, .phone-shop-body');
         if (nextBody) nextBody.scrollTop = prevBodyScroll;
       }
       if (prevInstVal !== null) {
@@ -279,6 +300,12 @@ export class JuraganPhoneUI {
             }
           }
         }
+      }
+    } else {
+      this.screenEl.scrollTop = 0;
+      if (!(this.activeTab === 'wa' && this.activeWaMsgId)) {
+        const nextBody = this.screenEl.querySelector<HTMLElement>('.phone-scroll-body, .phone-shop-body');
+        if (nextBody) nextBody.scrollTop = 0;
       }
     }
   }
