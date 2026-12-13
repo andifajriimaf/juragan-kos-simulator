@@ -3190,7 +3190,7 @@ export class KosWorld {
   private buildEmptySideBusinessPlot(g: THREE.Group) {
       // Lahan kosong polos: pembukaan laundry dipindah ke HP → Toko Online → Renovasi,
       // jadi tidak ada papan "KLIK BUKA USAHA" yang berdiri di lahan kosong lagi.
-      this.addBox(3.8, 0.12, 2.8, 0, 0.06, 0, this.mat(0xd6d3d1, 0.85), g);
+      // Sengaja kosong total — tidak ada slab/pondasi putih yang tertinggal.
   }
 
   private getSideBusinessHost(): SideBusinessHost {
