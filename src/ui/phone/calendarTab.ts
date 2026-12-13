@@ -141,7 +141,13 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
     dueByDate.set(d, arr);
   });
 
-  let cells = '';
+  // Grid 7 kolom (Senin–Minggu) supaya judul hari sejajar dengan tanggalnya.
+  // Bulan kos 30 hari; sel kosong di awal/akhir hanya penjaga baris agar tetap rapi.
+  const firstWeekday = getWeekdayForDate(1).weekdayIndex;
+  const cellsArr: string[] = [];
+  for (let i = 0; i < firstWeekday; i++) {
+    cellsArr.push('<span class="cal-cell cal-cell-empty" aria-hidden="true"></span>');
+  }
   for (let d = 1; d <= 30; d++) {
     const isToday = d === cal.date;
     const isSelected = d === selDate;
@@ -150,16 +156,21 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
     const hasDue = Boolean(dueRooms && dueRooms.length > 0);
     const hasEvent = dayEvents.length > 0;
     const isSunday = (d - 1) % 7 === 6;
-    cells += `
-        <button type="button" class="cal-cell ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${hasDue ? 'has-due' : ''} ${hasEvent ? 'has-event' : ''} ${isSunday ? 'is-sunday' : ''}" data-cal-date="${d}">
+    cellsArr.push(`
+        <button type="button" class="cal-cell ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${hasDue ? 'has-due' : ''} ${hasEvent ? 'has-event' : ''} ${isSunday ? 'is-sunday' : ''}" data-cal-date="${d}" aria-label="${getWeekdayForDate(d).dayName}, ${d}" ${isToday ? 'aria-current="date"' : ''}>
           <span class="cal-num">${d}</span>
           <span class="cal-markers">
             ${hasDue ? `<span class="cal-mark-due" title="${dueRooms!.length} tagihan sewa"></span>` : ''}
             ${hasEvent ? `<span class="cal-mark-event" title="${dayEvents[0].title}"></span>` : ''}
           </span>
         </button>
-      `;
+      `);
   }
+  const tailBlanks = (7 - ((firstWeekday + 30) % 7)) % 7;
+  for (let i = 0; i < tailBlanks; i++) {
+    cellsArr.push('<span class="cal-cell cal-cell-empty" aria-hidden="true"></span>');
+  }
+  const cells = cellsArr.join('');
   const weekdaysHtml = WEEKDAY_SHORT.map(
     (label, idx) => `<span class="cal-weekday ${idx === 6 ? 'is-sunday' : ''}">${label}</span>`
   ).join('');
@@ -226,8 +237,10 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
           <span><i class="cal-mark-event"></i> Event Kos</span>
           <span><i class="cal-mark-today"></i> Hari Ini</span>
         </div>
-        <div class="cal-weekdays">${weekdaysHtml}</div>
-        <div class="cal-grid">${cells}</div>
+        <div class="cal-card">
+          <div class="cal-weekdays">${weekdaysHtml}</div>
+          <div class="cal-grid">${cells}</div>
+        </div>
         <div class="cal-detail-card">
           <div class="cal-detail-head">
             <span>${selWeekday.dayName}, ${selDate} ${cal.monthName}</span>

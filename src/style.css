@@ -4457,7 +4457,9 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 10.5px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: calc(10px * var(--ui-text-scale));
   font-weight: 700;
   color: #475569;
   padding: 2px 2px 4px;
@@ -4476,27 +4478,49 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
 .cal-mark-due { background: #ef4444; }
 .cal-mark-event { background: #8b5cf6; }
 .cal-mark-today { background: #ea580c; border-radius: 2px; }
+/* Kalender: judul hari & tanggal sama-sama 7 kolom dengan gap yang sama,
+   jadi Senin selalu di atas tanggal 1, 8, 15, … */
+.cal-card {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 8px;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+}
 .cal-weekdays {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
-  padding: 0 8px 2px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  padding: 0 0 6px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid #eef2f7;
   text-align: center;
 }
 .cal-weekday {
-  font-size: 10px;
+  min-width: 0;
+  font-size: calc(9.5px * var(--ui-text-scale));
   font-weight: 800;
   color: #475569;
   letter-spacing: 0.02em;
   text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .cal-weekday.is-sunday {
   color: #dc2626;
 }
 .cal-grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+.cal-cell-empty {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+  pointer-events: none;
 }
 .cal-cell.is-sunday .cal-num {
   color: #dc2626;
@@ -4507,30 +4531,44 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
 }
 .cal-cell {
   position: relative;
+  min-width: 0;
+  aspect-ratio: 1 / 1;
   background: #fff;
   border: 1.5px solid #e2e8f0;
-  border-radius: 9px;
-  padding: 6px 3px 5px;
+  border-radius: 10px;
+  padding: 3px 2px 2px;
   text-align: center;
-  font-size: 12px;
+  font-size: calc(12px * var(--ui-text-scale));
   font-weight: 700;
   color: #334155;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  justify-content: center;
+  gap: 2px;
   transition: transform 0.1s ease, border-color 0.12s ease, background 0.12s ease;
 }
 .cal-cell:hover { background: #f8fafc; transform: translateY(-1px); }
-.cal-cell.today { background: #ea580c; color: #fff; border-color: #c2410c; }
+.cal-cell.today {
+  background: linear-gradient(160deg, #f97316, #ea580c);
+  color: #fff;
+  border-color: #c2410c;
+  font-weight: 800;
+  box-shadow: 0 4px 10px rgba(234, 88, 12, 0.32);
+}
+.cal-cell.today .cal-num { color: #fff; }
 .cal-cell.has-due { border-color: #fca5a5; background: #fff5f5; }
 .cal-cell.has-event { border-color: #c4b5fd; }
-.cal-cell.today.has-due, .cal-cell.today.has-event { background: #ea580c; color: #fff; border-color: #c2410c; }
+.cal-cell.today.has-due,
+.cal-cell.today.has-event {
+  background: linear-gradient(160deg, #f97316, #ea580c);
+  color: #fff;
+  border-color: #c2410c;
+}
 .cal-cell.selected {
-  outline: 2px solid #2563eb;
-  outline-offset: 1px;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.35);
 }
 .cal-markers {
   display: flex;
@@ -4826,9 +4864,6 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
 }
 .bank-report-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.cal-grid {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 @container juragan-phone (max-width: 320px) {
@@ -5926,12 +5961,12 @@ body.cutscene-locked #hud-alerts { display: none !important; }
   box-shadow: none;
   transform: none;
 }
-.cal-grid {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  padding: 8px;
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+/* Sel kosong (penjaga baris) tetap seukuran tanggal tapi tanpa kartu. */
+.cal-cell-empty {
+  border: 1.5px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
 }
 
 /* ── Floating 3D Feedback Popups (+Rp, +★, +⚡) ──────────── */
