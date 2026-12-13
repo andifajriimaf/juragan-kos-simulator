@@ -315,7 +315,8 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
       const needsFloor2Pre = upg.id === 'lantai_2' && !canBuildFloor2(st);
       // Lantai 2 Blok B: wajib Blok B Lt.1 penuh (aturan 2).
       const needsBlockBPre = upg.id === 'blok_b_lantai_2' && !canBuildBlockBFloor2(st);
-      const lockedByPre = needsZone2 || needsFloor2Pre || needsBlockBPre || buyOnSiteOnly;
+      const needsLiftPre = upg.id === 'lift' && (!st.upgrades.lantai_2 || !st.upgrades.lahan_baru);
+      const lockedByPre = needsZone2 || needsFloor2Pre || needsBlockBPre || needsLiftPre || buyOnSiteOnly;
       const canBuy = !bought && !lockedByPre && st.money >= upg.price;
       const cat = upgCategoryOf(upg.id);
       const btnText = bought
@@ -330,7 +331,9 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
               ? 'Kamar Dasar Belum Lengkap'
               : needsBlockBPre
                 ? 'Blok B Lt.1 Belum Penuh'
-                : formatRp(upg.price);
+                : needsLiftPre
+                  ? 'Butuh Lt.2 & Blok B'
+                  : formatRp(upg.price);
       const isReqUpg = upg.id === 'wifi_pro' && Boolean(requestedWifiRoom);
       const showLoanHint = upg.id === 'lantai_2' && !bought && !lockedByPre && !canBuy;
       return `
