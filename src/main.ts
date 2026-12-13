@@ -3215,6 +3215,7 @@ class JuraganKosGame {
       startHudOnboardingTour: (force) => this.startHudOnboardingTour(force),
       unlockAllForTesting: (variant) => this.unlockAllForTesting(variant),
       unlockCustomForTesting: (cfg) => this.unlockCustomForTesting(cfg),
+      applyCustomInGame: (cfg) => this.applyCustomInGame(cfg),
       closePauseMenu: () => this.closePauseMenu(),
       openHelpModal: () => this.openHelpModal(),
       openExportSaveModal: () => this.openExportSaveModal(),
@@ -3240,6 +3241,23 @@ class JuraganKosGame {
       syncAndSave: () => this.syncAndSave(),
       toast: (msg, tone) => this.toast(msg, tone),
     }, cfg);
+  }
+
+  /** Terapkan konfigurasi Mode Tes langsung ke run yang sedang jalan (tanpa reset). */
+  private applyCustomInGame(cfg: TestScenarioConfig) {
+    runCustomTestScenario({
+      state: this.state,
+      ensureRisk: () => this.ensureRisk(),
+      ensureRoomsAligned: () => this.ensureRoomsAligned(),
+      getAvailableRoomRents: () => this.getAvailableRoomRents(),
+      getExistingTenantNames: () => this.getExistingTenantNames(),
+      pushWaComplaint: (roomIndex, complaint) => this.pushWaComplaint(roomIndex, complaint),
+      spawnLaundryCustomer: (silent) => this.spawnLaundryCustomer(silent),
+      syncAndSave: () => this.syncAndSave(),
+      toast: (msg, tone) => this.toast(msg, tone),
+    }, cfg);
+    this.ensureRoomsAligned();
+    this.phone.refresh(this.state);
   }
 
   private unlockAllForTesting(variant: TestModeVariant = 'unlock-all') {

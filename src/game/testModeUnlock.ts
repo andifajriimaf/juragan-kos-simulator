@@ -166,7 +166,7 @@ export function runCustomTestScenario(host: TestModeUnlockHost, cfg: TestScenari
   risk.warungSupplies = 999;
   host.state.wifiBroken = false;
   if (cfg.moneyUnlimited) {
-    host.state.money = 50_000_000;
+    host.state.money = Math.max(host.state.money, 50_000_000);
     host.state.totalEarned = Math.max(host.state.totalEarned, 50_000_000);
   }
 

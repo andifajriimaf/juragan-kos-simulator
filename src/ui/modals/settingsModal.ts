@@ -58,6 +58,8 @@ export interface SettingsModalHost {
   unlockAllForTesting(variant?: TestModeVariant): void;
   /** Mode Tes custom dari panel centang (kamar terisi pilihan pemain). */
   unlockCustomForTesting(cfg: TestScenarioConfig): void;
+  /** Terapkan konfigurasi centang langsung ke permainan yang sedang jalan (tanpa reset). */
+  applyCustomInGame(cfg: TestScenarioConfig): void;
   /** Tutup menu pause yang berada di belakang modal ini (dipakai setelah Mode Tes diterapkan). */
   closePauseMenu(): void;
   openHelpModal(): void;
@@ -324,6 +326,18 @@ function bindSettingsMiscActions(host: SettingsModalHost): void {
     host.syncAndSave();
     host.closeModal();
     host.toast(`Selamat! Cabang #${nextBranch} dibuka dengan bonus sewa permanen +${(nextBranch - 1) * 25}%!`);
+  });
+  document.getElementById('btn-test-custom-apply')?.addEventListener('click', () => {
+    sfx.playCash();
+    try {
+      host.applyCustomInGame(readTestScenarioConfig());
+    } catch {
+      sfx.playAlert();
+      host.toast('Mode Tes gagal diterapkan — coba lagi atau muat ulang halaman.', 'danger');
+      return;
+    }
+    host.closeModal();
+    host.closePauseMenu();
   });
   document.getElementById('btn-test-custom-start')?.addEventListener('click', () => {
     sfx.playCash();

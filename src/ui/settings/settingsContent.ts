@@ -277,7 +277,7 @@ export function renderTestScenarioConfigHtml(): string {
   }).join('');
   return `
         <div class="dialog-bubble" style="margin-bottom:8px; font-size:13px;">
-          Atur isi permainan barumu sendiri (mulai <b>Hari 1</b>, langsung reset):
+          Atur isi permainanmu sendiri — mulai baru dari <b>Hari 1</b>, atau terapkan langsung ke permainan yang sedang jalan:
         </div>
         <div style="display:flex;flex-direction:column;gap:3px;font-size:13px;">
           <label><input type="checkbox" id="tst-money" checked> 💰 Uang unlimited (Rp50jt + bebas belanja)</label>
@@ -311,6 +311,8 @@ function renderSettingsTesTab(_input: SettingsContentInput): string {
     return `
         <div class="shop-section-title">Mode Tes / Sandbox</div>
         ${renderTestScenarioConfigHtml()}
+        <button type="button" id="btn-test-custom-apply" class="btn-success" style="width:100%;padding:12px;margin-top:10px;">⚡ Terapkan ke Permainan Sekarang (Tanpa Reset)</button>
+        <div style="font-size:11.5px;color:#78716c;margin-top:6px;">Tombol hijau menerapkan centangan langsung ke run yang sedang jalan (kamar kosong diisi, furnitur dilengkapi, uang ditambah). Tombol oranye di atas tetap mulai baru dari Hari 1.</div>
       `;
 }
 
