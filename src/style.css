@@ -3766,8 +3766,8 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
     padding: 4px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
   }
   .phone-device {
-    width: clamp(246px, calc((100dvh - 10px) * 0.66), 310px);
-    max-width: 88%;
+    width: clamp(224px, calc((100dvh - 10px) * 0.60), 286px);
+    max-width: 86%;
     height: calc(100dvh - 10px);
     max-height: calc(100dvh - 10px);
     border-radius: 26px;
@@ -5927,8 +5927,8 @@ body.auto-landscape-rotated > .cinematic-overlay {
 }
 
 body.auto-landscape-rotated .phone-device {
-  width: clamp(236px, calc((100vw - 10px) * 0.64), 300px) !important;
-  max-width: 90% !important;
+  width: clamp(218px, calc((100vw - 10px) * 0.59), 278px) !important;
+  max-width: 88% !important;
   height: calc(100% - 10px) !important;
   max-height: calc(100% - 10px) !important;
   border-radius: 24px !important;
