@@ -137,6 +137,13 @@ function groupWhatsAppThreads(st: GameState, allMsgs: NonNullable<GameState['wha
 /** Pilihan balasan cepat kontekstual supaya chat WA dari NPC terasa 2 arah (tidak seperti spam). */
 export function getWaQuickReplies(msg: WhatsAppMessage): readonly string[] {
   const lower = (msg.text || '').toLowerCase();
+  if (/izin pulang|pulang dulu/.test(lower)) {
+    return [
+      'Oke Jang, hati-hati di jalan ya 👍',
+      'Makasih ya, besok pagi gas lagi 💪',
+      'Siap, gerbang biar saya yang cek malam ini 🔐',
+    ];
+  }
   if (msg.complaintId || /bocor|rusak|mati|berisik|kotor|panas|bau|perbaik|tolong|keluh|mampet|rembes/.test(lower)) {
     return [
       'Siap, segera saya cek & bereskan ya 👍',

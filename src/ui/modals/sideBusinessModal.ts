@@ -4,6 +4,7 @@
 
 import type { GameState, SideBusinessType } from '../../types.ts';
 import { formatRp as formatRupiah, SIDE_BUSINESS_CATALOG } from '../../data/data.ts';
+import { hasKosGuard } from '../../game/progressionRules.ts';
 import { sfx } from '../../audio/index.ts';
 
 /** Bagian `JuraganKosGame` yang dipakai modal usaha sampingan. */
@@ -31,14 +32,17 @@ export function openSideBusinessModal(host: SideBusinessModalHost): void {
     const isWarung = b.id === 'warung';
     const active = isWarung ? warungOwned : laundryOwned;
     const lockedBlokB = !isWarung && !hasBlokB;
+    // Aturan 3: laundry butuh penjaga kos (Kang Ujang) yang sudah direkrut.
+    const lockedNoGuard = !isWarung && !lockedBlokB && !hasKosGuard(st);
+    const locked = lockedBlokB || lockedNoGuard;
     return `
         <div class="shop-item">
           <div>
             <strong>${b.name}</strong>
             <div style="font-size:12px; color:#57534e; margin-top:2px;">${b.description}</div>
           </div>
-          <button class="${active || lockedBlokB ? 'btn-secondary' : 'btn-primary'} btn-pick-biz" data-biz="${b.id}" ${active || lockedBlokB ? 'disabled' : ''}>
-            ${active ? 'Sedang Buka ✓' : lockedBlokB ? 'Butuh Blok B' : `Buka (${formatRupiah(b.price)})`}
+          <button class="${active || locked ? 'btn-secondary' : 'btn-primary'} btn-pick-biz" data-biz="${b.id}" ${active || locked ? 'disabled' : ''}>
+            ${active ? 'Sedang Buka ✓' : lockedBlokB ? 'Butuh Blok B' : lockedNoGuard ? 'Rekrut Penjaga Kos Dulu' : `Buka (${formatRupiah(b.price)})`}
           </button>
         </div>
       `;
@@ -58,6 +62,11 @@ export function openSideBusinessModal(host: SideBusinessModalHost): void {
       const spec = SIDE_BUSINESS_CATALOG.find((x) => x.id === id);
       if (!spec) return;
       const live = host.currentState();
+      if (id === 'laundry' && !hasKosGuard(live)) {
+        sfx.playAlert();
+        host.toast('Laundry Kiloan butuh penjaga kos! Rekrut Kang Ujang dulu di HP → Toko Online → Staf.', 'danger');
+        return;
+      }
       if (live.money < spec.price) {
         sfx.playAlert();
         host.toast(`Uang kurang! Butuh ${formatRupiah(spec.price)}.`, 'danger');
