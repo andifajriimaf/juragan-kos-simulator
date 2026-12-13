@@ -27,6 +27,9 @@ export interface CameraOcclusionHost {
   occlusionCacheDirty: boolean;
 }
 
+const desiredHiddenScratch = new Set<THREE.Mesh>();
+const occHitsScratch: THREE.Intersection[] = [];
+
 export function stepCameraOcclusionFade(
   host: CameraOcclusionHost,
   cameraPos: THREE.Vector3,
@@ -55,7 +58,8 @@ export function stepCameraOcclusionFade(
   // Collect this pass's desired-hidden set WITHOUT touching visibility yet: meshes are
   // only restored after several consecutive misses (hysteresis), so a wall sitting right
   // on the raycast threshold stops strobing on/off while the camera sways.
-  const desiredHidden = new Set<THREE.Mesh>();
+  desiredHiddenScratch.clear();
+  const desiredHidden = desiredHiddenScratch;
 
   if (host.occlusionCacheDirty || host.occlusionCandidates.length === 0) {
     host.occlusionCacheDirty = false;
@@ -162,8 +166,10 @@ export function stepCameraOcclusionFade(
     host.occRaycaster.near = 0.2;
     host.occRaycaster.far = dist - 0.45;
 
-    const hits = host.occRaycaster.intersectObjects(candidates, false);
-    for (const hit of hits) {
+    occHitsScratch.length = 0;
+    host.occRaycaster.intersectObjects(candidates, false, occHitsScratch);
+    for (let h = 0; h < occHitsScratch.length; h++) {
+      const hit = occHitsScratch[h];
       const obj = hit.object;
       if (!(obj instanceof THREE.Mesh)) continue;
       if (hit.point.y <= playerPos.y + 0.35) continue;

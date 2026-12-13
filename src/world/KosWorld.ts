@@ -354,6 +354,14 @@ export class KosWorld {
   private snowSpeeds: Float32Array | null = null;
   private isSnowing = false;
   private actorPositions: { obj: THREE.Object3D; x: number; y: number; z: number }[] = [];
+  private readonly actorPool: { obj: THREE.Object3D; x: number; y: number; z: number }[] = [];
+  private actorCount = 0;
+  private readonly outdoorRigPool: { pos: THREE.Vector3; movable: boolean }[] = [];
+  private outdoorRigCount = 0;
+  private readonly trafficCollidersPool: AABB[] = [];
+  private readonly trafficCollidersOut: AABB[] = [];
+  private static readonly BU_DEWI_VENDOR = { x: 4.6, z: 19.85 } as const;
+  private static readonly BU_DEWI_SPAWN = { x: 14.5, z: 16.9 } as const;
   private treeModelMounts: { group: THREE.Group; scale: number }[] = [];
   private staffRig: AnimatedFbxCharacter | null = null;
   private staffPatrolIdx = 0;
@@ -3930,15 +3938,25 @@ export class KosWorld {
 
   /** Live AABB colliders for moving traffic vehicles so Juragan can NEVER walk through cars or motorbikes! */
   public getTrafficColliders(): AABB[] {
-    return this.trafficVehicles
-      .filter((v) => v.group.visible)
-      .map((v) => ({
-        minX: v.group.position.x - v.halfLen,
-        maxX: v.group.position.x + v.halfLen,
-        minZ: v.laneZ - v.halfWidth,
-        maxZ: v.laneZ + v.halfWidth,
-        floor: 1,
-      }));
+    let count = 0;
+    for (let i = 0; i < this.trafficVehicles.length; i++) {
+      const v = this.trafficVehicles[i];
+      if (!v.group.visible) continue;
+      let slot = this.trafficCollidersPool[count];
+      if (!slot) {
+        slot = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, floor: 1 };
+        this.trafficCollidersPool[count] = slot;
+      }
+      slot.minX = v.group.position.x - v.halfLen;
+      slot.maxX = v.group.position.x + v.halfLen;
+      slot.minZ = v.laneZ - v.halfWidth;
+      slot.maxZ = v.laneZ + v.halfWidth;
+      slot.floor = 1;
+      this.trafficCollidersOut[count] = slot;
+      count++;
+    }
+    this.trafficCollidersOut.length = count;
+    return this.trafficCollidersOut;
   }
 
   /** Live AABB colliders for tenants (inside OR outside in the yard/veranda), prospective tenant, Kang Ujang, & street NPCs so Juragan cannot walk through them! */
@@ -3984,74 +4002,56 @@ export class KosWorld {
     if (idx !== -1) this.interactables.splice(idx, 1);
   }
 
+  private pushActorPooled(obj: THREE.Object3D | undefined, checkVisible = true): void {
+    if (!obj || (checkVisible && !obj.visible)) return;
+    const p = obj.position;
+    const idx = this.actorCount++;
+    let slot = this.actorPool[idx];
+    if (!slot) {
+      slot = { obj, x: p.x, y: p.y, z: p.z };
+      this.actorPool[idx] = slot;
+    } else {
+      slot.obj = obj;
+      slot.x = p.x;
+      slot.y = p.y;
+      slot.z = p.z;
+    }
+    this.actorPositions[idx] = slot;
+  }
+
   private refreshActorPositions() {
-    const arr = this.actorPositions;
-    arr.length = 0;
-    arr.push({
-      obj: this.playerRoot,
-      x: this.playerRoot.position.x,
-      y: this.playerRoot.position.y,
-      z: this.playerRoot.position.z,
-    });
-    for (const rv of this.rooms) {
-      if (rv.tenantRig && rv.tenantRig.group.visible) {
-        const p = rv.tenantRig.group.position;
-        arr.push({ obj: rv.tenantRig.group, x: p.x, y: p.y, z: p.z });
-      }
+    this.actorCount = 0;
+    this.pushActorPooled(this.playerRoot, false);
+    for (let i = 0; i < this.rooms.length; i++) {
+      const rig = this.rooms[i].tenantRig;
+      if (rig) this.pushActorPooled(rig.group);
     }
-    if (this.staffRig && this.staffRig.group.visible) {
-      const p = this.staffRig.group.position;
-      arr.push({ obj: this.staffRig.group, x: p.x, y: p.y, z: p.z });
-    }
-    if (this.laundryStaffRig && this.laundryStaffRig.group.visible) {
-      const p = this.laundryStaffRig.group.position;
-      arr.push({ obj: this.laundryStaffRig.group, x: p.x, y: p.y, z: p.z });
-    }
-    if (this.prospectiveRig && this.prospectiveRig.group.visible) {
-      const p = this.prospectiveRig.group.position;
-      arr.push({ obj: this.prospectiveRig.group, x: p.x, y: p.y, z: p.z });
-    }
-    if (this.movingInTenant) {
-      const p = this.movingInTenant.rig.group.position;
-      arr.push({ obj: this.movingInTenant.rig.group, x: p.x, y: p.y, z: p.z });
-    }
-    if (this.pakRtRig && this.pakRtRig.group.visible) {
-      const p = this.pakRtRig.group.position;
-      arr.push({ obj: this.pakRtRig.group, x: p.x, y: p.y, z: p.z });
-    }
+    if (this.staffRig) this.pushActorPooled(this.staffRig.group);
+    if (this.laundryStaffRig) this.pushActorPooled(this.laundryStaffRig.group);
+    if (this.prospectiveRig) this.pushActorPooled(this.prospectiveRig.group);
+    if (this.movingInTenant) this.pushActorPooled(this.movingInTenant.rig.group, false);
+    if (this.pakRtRig) this.pushActorPooled(this.pakRtRig.group);
     for (const vis of this.laundryCustomerVisuals.values()) {
-      const p = vis.root.position;
-      arr.push({ obj: vis.root, x: p.x, y: p.y, z: p.z });
+      this.pushActorPooled(vis.root, false);
     }
-    if (this.nightGuestRig && this.nightGuestRig.group.visible) {
-      const p = this.nightGuestRig.group.position;
-      arr.push({ obj: this.nightGuestRig.group, x: p.x, y: p.y, z: p.z });
-    }
-    for (const sw of this.streetWalkers) {
-      if (sw.rig.group.visible) {
-        const p = sw.rig.group.position;
-        arr.push({ obj: sw.rig.group, x: p.x, y: p.y, z: p.z });
-      }
+    if (this.nightGuestRig) this.pushActorPooled(this.nightGuestRig.group);
+    for (let i = 0; i < this.streetWalkers.length; i++) {
+      this.pushActorPooled(this.streetWalkers[i].rig.group);
     }
     // Remaining cast (ojol + scooter, Somad, Bu Dewi, departings, customers, pets) is
     // solid to the player too — previously missing, Juragan walked straight through them.
-    const pushActor = (obj: THREE.Object3D | undefined) => {
-      if (!obj || !obj.visible) return;
-      const p = obj.position;
-      arr.push({ obj, x: p.x, y: p.y, z: p.z });
-    };
-    pushActor(this.ojolRig?.group);
-    pushActor(this.departingOjol?.rig.group);
-    pushActor(this.ojolScooter?.group);
-    pushActor(this.rivalSomadRig?.group);
-    pushActor(this.buDewiRig?.group);
-    pushActor(this.departingProspective?.rig.group);
-    pushActor(this.departingNightGuest?.rig.group);
-    pushActor(this.petCatGroup ?? undefined);
-    pushActor(this.petDogGroup ?? undefined);
-    for (const vis of this.warungCustomerVisuals.values()) pushActor(vis.rig?.group ?? vis.root);
-    for (const dep of this.departingWarungCustomers) pushActor(dep.root);
-    for (const dep of this.departingLaundryCustomers) pushActor(dep.root);
+    this.pushActorPooled(this.ojolRig?.group);
+    this.pushActorPooled(this.departingOjol?.rig.group);
+    this.pushActorPooled(this.ojolScooter?.group);
+    this.pushActorPooled(this.rivalSomadRig?.group);
+    this.pushActorPooled(this.buDewiRig?.group);
+    this.pushActorPooled(this.departingProspective?.rig.group);
+    this.pushActorPooled(this.departingNightGuest?.rig.group);
+    this.pushActorPooled(this.petCatGroup ?? undefined);
+    this.pushActorPooled(this.petDogGroup ?? undefined);
+    for (const vis of this.warungCustomerVisuals.values()) this.pushActorPooled(vis.rig?.group ?? vis.root);
+    for (let i = 0; i < this.departingWarungCustomers.length; i++) this.pushActorPooled(this.departingWarungCustomers[i].root);
+    for (let i = 0; i < this.departingLaundryCustomers.length; i++) this.pushActorPooled(this.departingLaundryCustomers[i].root);
     // Jaring pengaman otomatis: karakter NPC baru yang terdaftar di interactables juga selalu solid bagi pemain.
     for (let i = 0; i < this.interactables.length; i++) {
       const obj = this.interactables[i];
@@ -4074,18 +4074,18 @@ export class KosWorld {
         kind === 'pet'
       ) {
         let already = false;
-        for (let k = 1; k < arr.length; k++) {
-          if (arr[k].obj === obj) {
+        for (let k = 1; k < this.actorCount; k++) {
+          if (this.actorPositions[k].obj === obj) {
             already = true;
             break;
           }
         }
         if (!already) {
-          const p = obj.position;
-          arr.push({ obj, x: p.x, y: p.y, z: p.z });
+          this.pushActorPooled(obj, false);
         }
       }
     }
+    this.actorPositions.length = this.actorCount;
   }
 
   private resolveNpcColliderPushout(pos: THREE.Vector3, state: GameState, skipBench = false) {
@@ -4248,10 +4248,23 @@ export class KosWorld {
     }
   }
 
+  private pushOutdoorRig(pos: THREE.Vector3, movable: boolean): void {
+    const idx = this.outdoorRigCount++;
+    let slot = this.outdoorRigPool[idx];
+    if (!slot) {
+      slot = { pos, movable };
+      this.outdoorRigPool[idx] = slot;
+    } else {
+      slot.pos = pos;
+      slot.movable = movable;
+    }
+  }
+
   private updateOutdoorSeparation(state: GameState) {
     // Live outdoor anti-stacking separation pass (khusus antar-NPC; pemain TIDAK boleh mendorong/menggeser NPC!)
-    const outdoorRigs: { pos: THREE.Vector3; movable: boolean }[] = [];
-    this.rooms.forEach((rv, idx) => {
+    this.outdoorRigCount = 0;
+    for (let idx = 0; idx < this.rooms.length; idx++) {
+      const rv = this.rooms[idx];
       const act = state.rooms[idx]?.tenant?.activity;
       if (
         rv.tenantRig &&
@@ -4265,17 +4278,18 @@ export class KosWorld {
           rv.tenantRig.isSitting ||
             (rv.tenantRoam?.sitAtHangout && rv.tenantRoam.benchSeat && rv.tenantRoam.mode === 'hangout')
         );
-        outdoorRigs.push({ pos: rv.tenantRig.group.position, movable: !isSeated });
+        this.pushOutdoorRig(rv.tenantRig.group.position, !isSeated);
       }
-    });
+    }
     if (this.prospectiveRig && this.prospectiveRig.group.visible) {
-      outdoorRigs.push({ pos: this.prospectiveRig.group.position, movable: false });
+      this.pushOutdoorRig(this.prospectiveRig.group.position, false);
     }
     const minSep = 0.88;
-    for (let i = 0; i < outdoorRigs.length; i++) {
-      for (let j = i + 1; j < outdoorRigs.length; j++) {
-        const a = outdoorRigs[i];
-        const b = outdoorRigs[j];
+    const count = this.outdoorRigCount;
+    for (let i = 0; i < count; i++) {
+      const a = this.outdoorRigPool[i];
+      for (let j = i + 1; j < count; j++) {
+        const b = this.outdoorRigPool[j];
         if (!a.movable && !b.movable) continue;
         let dx = b.pos.x - a.pos.x;
         let dz = b.pos.z - a.pos.z;
@@ -4304,7 +4318,6 @@ export class KosWorld {
         }
       }
     }
-
   }
 
   private buDewiWalkState: 'away' | 'arriving' | 'present' | 'leaving' = 'away';
@@ -4320,8 +4333,8 @@ export class KosWorld {
     const h = ((state.timeOfDay % 24) + 24) % 24;
     const isOpen = h >= 17 || h < 3;
     const pos = rig.group.position;
-    const vendor = { x: 4.6, z: 19.85 };
-    const spawn = { x: 14.5, z: 16.9 };
+    const vendor = KosWorld.BU_DEWI_VENDOR;
+    const spawn = KosWorld.BU_DEWI_SPAWN;
     if (isOpen && this.buDewiWalkState === 'away') {
       this.buDewiWalkState = 'arriving';
       pos.set(spawn.x, 0.13, spawn.z);
