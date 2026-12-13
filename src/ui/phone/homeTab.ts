@@ -68,10 +68,13 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
         ${appsHtml}
         <div class="phone-quick-note">
           <div class="phone-quick-text">
-            <div class="phone-quick-title">Panduan HP Juragan</div>
-            <div class="phone-quick-sub">Tips belanja, tagihan &amp; keluhan anak kos</div>
+            <div class="phone-quick-title">Panduan &amp; Tema HP</div>
+            <div class="phone-quick-sub">Tips belanja, tagihan &amp; ganti tema</div>
           </div>
-          <button type="button" class="phone-help-link" id="btn-open-phone-guide">Lihat</button>
+          <div class="phone-quick-actions">
+            <button type="button" class="phone-help-link" data-app="theme">Tema</button>
+            <button type="button" class="phone-help-link" id="btn-open-phone-guide">Panduan</button>
+          </div>
         </div>
       </div>
     `;
@@ -139,8 +142,7 @@ function renderHomeHero(ctx: HomeSectionCtx): string {
 }
 
 function renderHomeApps(ctx: HomeSectionCtx): string {
-  const { theme, unreadWa, dueCount, claimableAchCount, svgWa, svgCal, svgBill, svgBank, svgShop, svgRooms, svgRival } = ctx;
-  const svgTheme = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M18 6a12 12 0 1 0 0 24h1.5a2.5 2.5 0 0 0 1.9-4.1 2 2 0 0 1 1.5-3.4H27a3 3 0 0 0 3-3C30 12 24.6 6 18 6Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 18h.01M16 12.5h.01M22 13h.01M26 17h.01" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>`;
+  const { unreadWa, dueCount, claimableAchCount, svgWa, svgCal, svgBill, svgBank, svgShop, svgRooms, svgRival } = ctx;
   const svgRenov = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M7 18.5 18 8l11 10.5" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 16v13h15V16" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M15.5 29v-6.5h5V29M22.5 9.5h4v4" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const svgStaff = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><circle cx="15" cy="13" r="4.5" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M7.5 27.5c.8-4.2 3.8-6.5 7.5-6.5s6.7 2.3 7.5 6.5" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/><circle cx="24.5" cy="14.5" r="3.2" stroke="#fff" stroke-width="1.9"/><path d="M23.5 21.3c2.5.4 4.5 2.1 5.2 5.2" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg>`;
   const apps = [
@@ -153,17 +155,16 @@ function renderHomeApps(ctx: HomeSectionCtx): string {
     { id: 'staf', color: 'staff', label: 'Staf Kos', short: 'Staf', icon: svgStaff },
     { id: 'rooms', color: 'rooms', label: 'Kamar Kos', short: 'Kamar', icon: svgRooms },
     { id: 'rival', color: 'rival', label: 'Rival & Misi', short: 'Rival', icon: svgRival, count: claimableAchCount },
-    { id: 'theme', color: 'theme', label: 'Tema HP', short: 'Tema', icon: svgTheme },
   ];
-  const renderApp = ({ id, color, label, short, icon, count = 0 }: (typeof apps)[number], variant = '') => {
+  const renderApp = ({ id, color, label, short, icon, count = 0 }: (typeof apps)[number]) => {
     const name = escapeHtml(label);
     return `
-      <button type="button" class="phone-app-icon${variant}" data-app="${id}" aria-label="${name}${count > 0 ? ` (${count})` : ''}">
+      <button type="button" class="phone-app-icon" data-app="${id}" aria-label="${name}${count > 0 ? ` (${count})` : ''}">
         <span class="phone-app-glyph app-${color}" aria-hidden="true">${icon}</span>
         <span class="phone-app-label" aria-hidden="true">${short ? `<span class="phone-app-label-full">${name}</span><span class="phone-app-label-short">${short}</span>` : name}</span>
         ${count > 0 ? `<span class="phone-app-badge" aria-hidden="true">${Math.min(count, 99)}${count > 99 ? '+' : ''}</span>` : ''}
       </button>`;
   };
-  return `<div class="phone-app-grid">${apps.map((app, index) => renderApp(app, theme === 'superapp' && index >= 4 ? ' phone-app-feature' : '')).join('')}</div>`;
+  return `<div class="phone-app-grid">${apps.map((app) => renderApp(app)).join('')}</div>`;
 }
 
