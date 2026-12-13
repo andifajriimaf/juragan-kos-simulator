@@ -648,7 +648,9 @@ class JuraganKosGame {
     window.visualViewport?.addEventListener('scroll', syncViewportSize, { signal: this.uiAbort.signal });
     const canvasHost = document.getElementById('game-container');
     if (canvasHost && typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(syncViewportSize).observe(canvasHost);
+      this.viewportResizeObserver?.disconnect();
+      this.viewportResizeObserver = new ResizeObserver(syncViewportSize);
+      this.viewportResizeObserver.observe(canvasHost);
     }
   }
 
@@ -5113,6 +5115,7 @@ class JuraganKosGame {
     );
   };
 
+  private viewportResizeObserver: ResizeObserver | null = null;
   private readonly uiAbort = new AbortController();
   private disposed = false;
 
@@ -5120,6 +5123,8 @@ class JuraganKosGame {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.viewportResizeObserver?.disconnect();
+    this.viewportResizeObserver = null;
     this.uiAbort.abort();
     this.phone.dispose();
     this.controls.dispose();
