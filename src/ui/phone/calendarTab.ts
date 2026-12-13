@@ -9,10 +9,15 @@ import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 export const WEEKDAY_NAMES = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as const;
 export const WEEKDAY_SHORT = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] as const;
 
+/** Tahun pertama kalender kos. Hari 1 = Senin, 1 Januari 2024 (sama seperti kalender asli). */
+export const CALENDAR_START_YEAR = 2024;
+
 export interface CalendarDateInfo {
   date: number;
   monthName: string;
   monthNum: number;
+  /** Tahun kalender kos, naik sendiri setelah Desember. */
+  year: number;
   dayName: string;
   dayShort: string;
   weekdayIndex: number;
@@ -41,6 +46,7 @@ export function getCalendarDate(day: number): CalendarDateInfo {
     date: dateInMonth,
     monthName: months[monthIdx % 12],
     monthNum: monthIdx + 1,
+    year: CALENDAR_START_YEAR + Math.floor(monthIdx / 12),
     dayName: wd.dayName,
     dayShort: wd.dayShort,
     weekdayIndex: wd.weekdayIndex,
@@ -157,7 +163,7 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
     const hasEvent = dayEvents.length > 0;
     const isSunday = (d - 1) % 7 === 6;
     cellsArr.push(`
-        <button type="button" class="cal-cell ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${hasDue ? 'has-due' : ''} ${hasEvent ? 'has-event' : ''} ${isSunday ? 'is-sunday' : ''}" data-cal-date="${d}" aria-label="${getWeekdayForDate(d).dayName}, ${d}" ${isToday ? 'aria-current="date"' : ''}>
+        <button type="button" class="cal-cell ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${hasDue ? 'has-due' : ''} ${hasEvent ? 'has-event' : ''} ${isSunday ? 'is-sunday' : ''}" data-cal-date="${d}" aria-label="${getWeekdayForDate(d).dayName}, ${d} ${cal.monthName} ${cal.year}" ${isToday ? 'aria-current="date"' : ''}>
           <span class="cal-num">${d}</span>
           <span class="cal-markers">
             ${hasDue ? `<span class="cal-mark-due" title="${dueRooms!.length} tagihan sewa"></span>` : ''}
@@ -227,8 +233,8 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
       <div class="phone-app-header cal-header">
         <button id="phone-go-home" class="phone-back-btn">←</button>
         <div class="phone-header-copy">
-          <div class="wa-chat-name">${cal.monthName} (Bulan ${cal.monthNum})</div>
-          <div class="wa-chat-sub">${cal.dayName}, ${cal.date} ${cal.monthName} · Klik tanggal</div>
+          <div class="wa-chat-name">${cal.monthName} ${cal.year}</div>
+          <div class="wa-chat-sub">${cal.dayName}, ${cal.date} · Bulan ${((cal.monthNum - 1) % 12) + 1} · Klik tanggal</div>
         </div>
       </div>
       <div class="phone-scroll-body">
@@ -243,7 +249,7 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
         </div>
         <div class="cal-detail-card">
           <div class="cal-detail-head">
-            <span>${selWeekday.dayName}, ${selDate} ${cal.monthName}</span>
+            <span>${selWeekday.dayName}, ${selDate} ${cal.monthName} ${cal.year}</span>
             ${selDate === cal.date ? '<span class="cal-today-tag">Hari Ini</span>' : ''}
           </div>
           ${selBodyHtml}
