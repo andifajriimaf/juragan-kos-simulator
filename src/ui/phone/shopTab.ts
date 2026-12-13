@@ -213,10 +213,10 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
   return `
       <div class="phone-app-header shop-header">
         <button id="phone-go-home" class="phone-back-btn">←</button>
-        <div style="flex:1; min-width:0;">
+        <div class="phone-header-copy phone-header-summary">
           <div class="wa-chat-name">Toko Online</div>
+          <div class="shop-bal-pill">${formatRp(st.money)}</div>
         </div>
-        <div class="shop-bal-pill">${formatRp(st.money)}</div>
         <button id="btn-toggle-shop-guide" class="phone-back-btn shop-help-btn" title="Panduan Toko">?</button>
       </div>
       <div class="phone-shop-tabs">${tabsHtml}</div>
@@ -351,18 +351,18 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
           <span class="phone-renov-tag tag-fasad">Tanaman Hias</span>
           <div class="phone-shop-card-name">Pohon Bonsai (${bonsaiStock} stok)</div>
           <div class="phone-shop-card-meta">Taruh bebas di halaman</div>
-          <div style="display:flex;gap:5px;margin-top:4px;">
-            <button data-buy-plant="bonsai" class="phone-shop-btn ${st.money >= 75_000 ? 'buy' : 'locked'}" style="flex:1;" ${st.money >= 75_000 ? '' : 'disabled'}>Beli ${formatRp(75_000)}</button>
-            <button data-place-plant="bonsai" class="phone-shop-btn ${bonsaiStock > 0 ? 'install' : 'locked'}" style="flex:1;" ${bonsaiStock > 0 ? '' : 'disabled'}>Taruh Sini</button>
+          <div class="phone-card-actions">
+            <button data-buy-plant="bonsai" class="phone-shop-btn ${st.money >= 75_000 ? 'buy' : 'locked'}" ${st.money >= 75_000 ? '' : 'disabled'}>Beli ${formatRp(75_000)}</button>
+            <button data-place-plant="bonsai" class="phone-shop-btn ${bonsaiStock > 0 ? 'install' : 'locked'}" ${bonsaiStock > 0 ? '' : 'disabled'}>Taruh Sini</button>
           </div>
         </div>
         <div class="phone-shop-card">
           <span class="phone-renov-tag tag-fasad">Tanaman Hias</span>
           <div class="phone-shop-card-name">Japanese Maple (${mapleStock} stok)</div>
           <div class="phone-shop-card-meta">Terpasang: ${placedPlants} pohon</div>
-          <div style="display:flex;gap:5px;margin-top:4px;">
-            <button data-buy-plant="maple" class="phone-shop-btn ${st.money >= 180_000 ? 'buy' : 'locked'}" style="flex:1;" ${st.money >= 180_000 ? '' : 'disabled'}>Beli ${formatRp(180_000)}</button>
-            <button data-place-plant="maple" class="phone-shop-btn ${mapleStock > 0 ? 'install' : 'locked'}" style="flex:1;" ${mapleStock > 0 ? '' : 'disabled'}>Taruh Sini</button>
+          <div class="phone-card-actions">
+            <button data-buy-plant="maple" class="phone-shop-btn ${st.money >= 180_000 ? 'buy' : 'locked'}" ${st.money >= 180_000 ? '' : 'disabled'}>Beli ${formatRp(180_000)}</button>
+            <button data-place-plant="maple" class="phone-shop-btn ${mapleStock > 0 ? 'install' : 'locked'}" ${mapleStock > 0 ? '' : 'disabled'}>Taruh Sini</button>
           </div>
           ${placedPlants > 0 ? `<button id="phone-remove-nearest-plant" class="phone-shop-btn" style="margin-top:5px;width:100%;background:#fee2e2;color:#b91c1c;">Cabut Terdekat</button>` : ''}
         </div>

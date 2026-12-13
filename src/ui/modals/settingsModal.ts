@@ -53,6 +53,9 @@ export interface SettingsModalHost {
   editPlayerCharacter(): void;
   enterPhotoMode(): void;
   startHudOnboardingTour(force?: boolean): void;
+  unlockAllForTesting(variant?: 'money-only' | 'unlock-all'): void;
+  /** Tutup menu pause yang berada di belakang modal ini (dipakai setelah Mode Tes diterapkan). */
+  closePauseMenu(): void;
   openHelpModal(): void;
   openExportSaveModal(): void;
   openImportSaveModal(): void;
@@ -95,6 +98,10 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
   bindSettingsAudio(host);
   bindSettingsKos(host);
   bindSettingsMiscActions(host);
+  document.getElementById('btn-settings-done')?.addEventListener('click', () => {
+    sfx.playClick();
+    host.closeModal();
+  });
 }
 
 function bindSettingsTextPrefs(host: SettingsModalHost): void {
@@ -313,6 +320,30 @@ function bindSettingsMiscActions(host: SettingsModalHost): void {
     host.syncAndSave();
     host.closeModal();
     host.toast(`Selamat! Cabang #${nextBranch} dibuka dengan bonus sewa permanen +${(nextBranch - 1) * 25}%!`);
+  });
+  document.getElementById('btn-unlock-all')?.addEventListener('click', () => {
+    sfx.playCash();
+    try {
+      host.unlockAllForTesting('unlock-all');
+    } catch {
+      sfx.playAlert();
+      host.toast('Mode Tes gagal diterapkan — coba lagi atau muat ulang halaman.', 'danger');
+      return;
+    }
+    host.closeModal();
+    host.closePauseMenu();
+  });
+  document.getElementById('btn-test-money')?.addEventListener('click', () => {
+    sfx.playCash();
+    try {
+      host.unlockAllForTesting('money-only');
+    } catch {
+      sfx.playAlert();
+      host.toast('Mode Tes gagal diterapkan — coba lagi atau muat ulang halaman.', 'danger');
+      return;
+    }
+    host.closeModal();
+    host.closePauseMenu();
   });
   document.getElementById('btn-open-help')?.addEventListener('click', () => {
     sfx.playClick();

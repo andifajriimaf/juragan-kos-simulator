@@ -119,6 +119,8 @@ export interface SteerOptions {
   npcAvoidTurn: WeakMap<THREE.Object3D, { sign: 1 | -1; expiresAt: number }>;
   state?: GameState;
   skipBench?: boolean;
+  /** Objek pemain — diabaikan saat NPC menghindari aktor agar NPC tidak pernah terdorong/bergeser oleh pemain. */
+  playerObj?: THREE.Object3D;
 }
 
 /** Steer an NPC around actors, static props and the koi pond, returning a normalized direction. */
@@ -129,7 +131,7 @@ export function steerAroundActors(
   goalDz: number,
   opts: SteerOptions
 ): { dirX: number; dirZ: number } {
-  const { actorPositions, colliders, koiPondVisible, npcAvoidTurn, state, skipBench = false } = opts;
+  const { actorPositions, colliders, koiPondVisible, npcAvoidTurn, state, skipBench = false, playerObj } = opts;
   const len = Math.hypot(goalDx, goalDz);
   if (len < 0.001) return { dirX: 0, dirZ: 0 };
   const fx = goalDx / len;
@@ -138,6 +140,7 @@ export function steerAroundActors(
   let steerZ = 0;
   for (const a of actorPositions) {
     if (a.obj === selfObj) continue;
+    if (playerObj && a.obj === playerObj) continue;
     if (skipBench) continue; // Approaching a reserved bench seat: never bounce off seated neighbors!
     if (Math.abs(a.y - pos.y) > 1.2) continue;
     const ox = a.x - pos.x;

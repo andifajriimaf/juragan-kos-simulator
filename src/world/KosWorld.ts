@@ -479,6 +479,7 @@ export class KosWorld {
     elapsedSec: number;
   } | null = null;
   private nightGuestRig: AnimatedFbxCharacter | null = null;
+  private nightGuestArrival: { stage: 0 | 1 | 2; targetX: number; targetZ: number } | null = null;
   private nightGuestSpawning = false;
   private departingNightGuest: { rig: AnimatedFbxCharacter; stage: 0 | 1 } | null = null;
   private ojolRig: AnimatedFbxCharacter | null = null;
@@ -2659,8 +2660,19 @@ export class KosWorld {
               state.day >= (tenant.lastArcTriggerDay ?? 0) + 1
           );
           let badge: THREE.Sprite | null = null;
-          if (act === 'sleeping') {
+          const isSleepingInBed =
+            act === 'sleeping' &&
+            !rv.tenantRoam &&
+            Boolean(
+              rv.tenantRig &&
+                rv.tenantRig.group.position.z < -3.5 &&
+                Math.abs(rv.tenantRig.group.rotation.x) > 0.5
+            );
+          if (isSleepingInBed) {
             badge = makeBadgeSprite('Zzz', '#4f46e5');
+          } else if (act === 'sleeping') {
+            // Sedang jalan pulang ke kamar untuk tidur — jangan tampilkan badge Zzz di luar kamar!
+            badge = null;
           } else if (hasReadyArc) {
             badge = makeBadgeSprite('★!', '#eab308');
           } else if (tenant.rentStatus === 'late') {
@@ -2870,6 +2882,8 @@ export class KosWorld {
         set departingProspective(v) { self.departingProspective = v; },
         get nightGuestRig() { return self.nightGuestRig; },
         set nightGuestRig(v) { self.nightGuestRig = v; },
+        get nightGuestArrival() { return self.nightGuestArrival; },
+        set nightGuestArrival(v) { self.nightGuestArrival = v ?? null; },
         get nightGuestSpawning() { return self.nightGuestSpawning; },
         set nightGuestSpawning(v) { self.nightGuestSpawning = v; },
         get nightGuestReqId() { return self.nightGuestReqId; },
@@ -4007,6 +4021,40 @@ export class KosWorld {
     for (const vis of this.warungCustomerVisuals.values()) pushActor(vis.rig?.group ?? vis.root);
     for (const dep of this.departingWarungCustomers) pushActor(dep.root);
     for (const dep of this.departingLaundryCustomers) pushActor(dep.root);
+    // Jaring pengaman otomatis: karakter NPC baru yang terdaftar di interactables juga selalu solid bagi pemain.
+    for (let i = 0; i < this.interactables.length; i++) {
+      const obj = this.interactables[i];
+      if (!obj.visible) continue;
+      const meta = obj.userData?.interactable as { kind?: string } | undefined;
+      const kind = meta?.kind;
+      if (
+        kind === 'tenant' ||
+        kind === 'prospective' ||
+        kind === 'street_npc' ||
+        kind === 'pak_rt' ||
+        kind === 'bu_dewi' ||
+        kind === 'ojol' ||
+        kind === 'staff' ||
+        kind === 'laundry_staff' ||
+        kind === 'rival' ||
+        kind === 'night_guest' ||
+        kind === 'laundry_customer' ||
+        kind === 'warung_customer' ||
+        kind === 'pet'
+      ) {
+        let already = false;
+        for (let k = 1; k < arr.length; k++) {
+          if (arr[k].obj === obj) {
+            already = true;
+            break;
+          }
+        }
+        if (!already) {
+          const p = obj.position;
+          arr.push({ obj, x: p.x, y: p.y, z: p.z });
+        }
+      }
+    }
   }
 
   private resolveNpcColliderPushout(pos: THREE.Vector3, state: GameState, skipBench = false) {
@@ -4034,6 +4082,7 @@ export class KosWorld {
       npcAvoidTurn: this.npcAvoidTurn,
       state,
       skipBench,
+      playerObj: this.playerRoot,
     });
   }
 
@@ -4061,6 +4110,7 @@ export class KosWorld {
 
     this.updateOutdoorSeparation(state);
     this.updatePakRtIntro(dt, elapsed, playerPos, state);
+    this.updateBuDewiWalk(dt, state);
     this.updatePets(dt, elapsed, state);
     this.updateStaff(dt, elapsed, state, playerPos);
     this.updateProspectiveFlow(dt, state);
@@ -4168,11 +4218,8 @@ export class KosWorld {
   }
 
   private updateOutdoorSeparation(state: GameState) {
-    // Live outdoor anti-stacking separation pass so tenants, prospective tenant, Kang Ujang, & Juragan NEVER overlap!
+    // Live outdoor anti-stacking separation pass (khusus antar-NPC; pemain TIDAK boleh mendorong/menggeser NPC!)
     const outdoorRigs: { pos: THREE.Vector3; movable: boolean }[] = [];
-    if (this.playerRoot.position.y < 1.5 && this.playerRoot.position.z > -2.5) {
-      outdoorRigs.push({ pos: this.playerRoot.position, movable: false });
-    }
     this.rooms.forEach((rv, idx) => {
       const act = state.rooms[idx]?.tenant?.activity;
       if (
@@ -4227,6 +4274,57 @@ export class KosWorld {
       }
     }
 
+  }
+
+  private buDewiWalkState: 'away' | 'arriving' | 'present' | 'leaving' = 'away';
+
+  /**
+   * Bu Dewi walks to her warung at opening (17:00) and walks home at closing (03:00)
+   * instead of popping in/out. She enters from the east sidewalk, crosses to her stall
+   * spot behind the counter, and reverses the route when the warung closes.
+   */
+  private updateBuDewiWalk(dt: number, state: GameState): void {
+    const rig = this.buDewiRig;
+    if (!rig) return;
+    const h = ((state.timeOfDay % 24) + 24) % 24;
+    const isOpen = h >= 17 || h < 3;
+    const pos = rig.group.position;
+    const vendor = { x: 4.6, z: 19.85 };
+    const spawn = { x: 14.5, z: 16.9 };
+    if (isOpen && this.buDewiWalkState === 'away') {
+      this.buDewiWalkState = 'arriving';
+      pos.set(spawn.x, 0.13, spawn.z);
+      rig.group.visible = true;
+      rig.setWalking(true);
+    } else if (!isOpen && this.buDewiWalkState === 'present') {
+      this.buDewiWalkState = 'leaving';
+      rig.setWalking(true);
+    }
+    if (this.buDewiWalkState === 'arriving' || this.buDewiWalkState === 'leaving') {
+      const target = this.buDewiWalkState === 'arriving' ? vendor : spawn;
+      const targetY = this.buDewiWalkState === 'arriving' ? 0 : 0.13;
+      const dx = target.x - pos.x;
+      const dz = target.z - pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.18) {
+        pos.set(target.x, targetY, target.z);
+        rig.setWalking(false);
+        if (this.buDewiWalkState === 'arriving') {
+          this.buDewiWalkState = 'present';
+          rig.group.rotation.y = Math.PI;
+        } else {
+          this.buDewiWalkState = 'away';
+          rig.group.visible = false;
+        }
+      } else {
+        const step = Math.min(dist, dt * 1.35);
+        pos.x += (dx / dist) * step;
+        pos.z += (dz / dist) * step;
+        pos.y += (targetY - pos.y) * Math.min(1, dt * 4);
+        rig.group.rotation.y = Math.atan2(dx, dz);
+        rig.setWalking(true);
+      }
+    }
   }
 
   private updateMobilePerf(dt: number, elapsed: number, playerPos: THREE.Vector3) {
@@ -4932,6 +5030,8 @@ export class KosWorld {
         get rooms() { return self.rooms; },
         get prospectiveRig() { return self.prospectiveRig; },
         get nightGuestRig() { return self.nightGuestRig; },
+        get nightGuestArrival() { return self.nightGuestArrival; },
+        set nightGuestArrival(v) { self.nightGuestArrival = v ?? null; },
         get prospectivePhase() { return self.prospectivePhase; },
         set prospectivePhase(v) { self.prospectivePhase = v; },
         get movingInTenant() { return self.movingInTenant; },

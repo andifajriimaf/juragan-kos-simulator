@@ -3,7 +3,7 @@
 // Dipindah dari `JuraganPhoneUI.renderWhatsApp` supaya tiap aplikasi HP punya modul
 // sendiri (SRP). Isi & perilakunya tidak diubah, hanya pindah file.
 
-import type { GameState } from '../../types.ts';
+import type { GameState, WhatsAppMessage } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { escapeHtml } from '../html.ts';
@@ -32,7 +32,7 @@ export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAp
   const unreadCount = allMsgs.filter((m) => !m.read).length;
   const waGuideHtml = view.showWaGuide
     ? `
-        <div class="phone-guide-card" style="margin:8px 10px 4px;">
+        <div class="phone-guide-card">
           <h4>Panduan WhatsApp Juragan</h4>
           <ul class="phone-guide-list">
             <li><b>1 Ruang per Penghuni:</b> Semua chat dari anak kos yang sama otomatis tergabung rapi.</li>
@@ -49,15 +49,17 @@ export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAp
     html: `
       <div class="phone-app-header wa-header">
         <button id="phone-go-home" class="phone-back-btn">←</button>
-        <div style="flex:1;min-width:0;">
+        <div class="phone-header-copy">
           <div class="wa-chat-name">WhatsApp Juragan</div>
           <div class="wa-chat-sub">${unreadCount > 0 ? `${unreadCount} pesan belum dibaca` : `${threads.length} ruang chat aktif`}</div>
         </div>
-        <button id="btn-toggle-wa-guide" class="shop-help-btn ${view.showWaGuide ? 'active' : ''}" type="button" title="Panduan WhatsApp">?</button>
+        <button id="btn-toggle-wa-guide" class="phone-back-btn shop-help-btn ${view.showWaGuide ? 'active' : ''}" type="button" title="Panduan WhatsApp">?</button>
       </div>
-      ${waGuideHtml}
-      ${pkgBannerHtml}
-      <div class="wa-list">${listHtml}</div>
+      <div class="wa-list">
+        ${waGuideHtml}
+        ${pkgBannerHtml}
+        ${listHtml}
+      </div>
     `,
   };
 }
@@ -130,6 +132,37 @@ function groupWhatsAppThreads(st: GameState, allMsgs: NonNullable<GameState['wha
       return openB - openA;
     });
   return threads;
+}
+
+/** Pilihan balasan cepat kontekstual supaya chat WA dari NPC terasa 2 arah (tidak seperti spam). */
+export function getWaQuickReplies(msg: WhatsAppMessage): readonly string[] {
+  const lower = (msg.text || '').toLowerCase();
+  if (msg.complaintId || /bocor|rusak|mati|berisik|kotor|panas|bau|perbaik|tolong|keluh|mampet|rembes/.test(lower)) {
+    return [
+      'Siap, segera saya cek & bereskan ya 👍',
+      'Maaf bikin nggak nyaman, langsung saya tangani 🙏',
+      'Oke, makasih sudah kasih info!',
+    ];
+  }
+  if (/sewa|transfer|bayar|lunas|nunggak|tagih|dp|deposit|gaji/.test(lower)) {
+    return [
+      'Oke sip, makasih banyak ya 👍',
+      'Diterima, makasih sudah tepat waktu 😊',
+      'Baik, kabari aja kalau ada kendala ya',
+    ];
+  }
+  if (/makasih|terima kasih|nyaman|betah|keren|senang|paket|kresek|makanan/.test(lower)) {
+    return [
+      'Sama-sama! Kabari kalau butuh apa-apa ya 😊',
+      'Syukurlah, semoga makin betah di kos 🙏',
+      'Siap, sama-sama 👍',
+    ];
+  }
+  return [
+    'Siap, makasih infonya ya 👍',
+    'Oke, sudah saya catat 🙏',
+    'Baik, kabari lagi kalau ada apa-apa 😊',
+  ];
 }
 
 function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof groupWhatsAppThreads>, view: WhatsAppTabView): WhatsAppTabResult | null {
@@ -245,13 +278,30 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
       room?.tenant?.skinColor
     );
 
+    const quickReplyHtml =
+      latest.text && !latest.replyText
+        ? `
+          <div class="wa-quick-reply-bar">
+            <div class="wa-quick-reply-label">Balas ${escapeHtml(latest.senderName)}:</div>
+            <div class="wa-quick-reply-chips">
+              ${getWaQuickReplies(latest)
+                .map(
+                  (reply) =>
+                    `<button type="button" class="wa-quick-reply-chip" data-wa-action="quick-reply" data-wa-room="${latest.roomIndex}" data-wa-msg-id="${escapeHtml(latest.id)}" data-wa-reply="${escapeHtml(reply)}">${escapeHtml(reply)}</button>`
+                )
+                .join('')}
+            </div>
+          </div>
+        `
+        : '';
+
     return {
       scrollThreadToBottom: true,
       html: `
         <div class="phone-app-header wa-header">
           <button id="wa-back" class="phone-back-btn">←</button>
           <img class="wa-avatar-sm" src="${avatarSrc}" alt="${escapeHtml(latest.senderName)}" />
-          <div>
+          <div class="phone-header-copy">
             <div class="wa-chat-name">${escapeHtml(latest.senderName)}</div>
             <div class="wa-chat-sub">${latest.roomId > 0 ? `Kamar ${latest.roomId} · ` : ''}${escapeHtml(latest.senderRole)}</div>
           </div>
@@ -260,6 +310,7 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
           ${bubblesHtml}
           ${actionHtml}
         </div>
+        ${quickReplyHtml}
       `,
     };
   }
@@ -317,7 +368,7 @@ function renderWhatsAppPackageBanner(st: GameState): string {
   const pkgRoom = pendingPkg ? st.rooms[pendingPkg.roomIndex] : null;
   const pkgBannerHtml = pendingPkg
     ? `
-        <div class="wa-action-card" style="margin:8px 10px 4px;background:#ecfdf5;border:1px solid #86efac;">
+        <div class="wa-action-card" style="background:#ecfdf5;border:1px solid #86efac;">
           <div class="wa-action-title" style="color:#166534;">${pendingPkg.kind === 'kresek' ? '🛍️ Kresek Makanan' : '📦 Paket'} di Depan Pintu Kamar ${pkgRoom?.id ?? ''}</div>
           <div class="wa-action-sub" style="color:#15803d;"><b>${pendingPkg.itemLabel}</b> untuk <b>${pendingPkg.tenantName}</b> sudah kamu taruh di depan pintu.</div>
           <button id="wa-btn-notify-pkg" class="btn-success" style="margin-top:6px;">

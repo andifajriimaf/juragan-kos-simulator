@@ -165,10 +165,6 @@ export function updateStreetWalkersSystem(
         break;
       }
     }
-    const aheadP = (playerPos.x - wx) * w.dir;
-    if (aheadP > -0.35 && aheadP < 1.8 && Math.abs(playerPos.z - wz) < 0.75) {
-      desiredOffset = playerPos.z >= w.laneZ ? -0.38 : 0.38;
-    }
 
     w.zOffset += (desiredOffset - w.zOffset) * Math.min(1, dt * 5.5);
     w.rig.setWalking(true);
