@@ -492,6 +492,7 @@ export interface GameState {
   activeSeasonEvent?: SeasonEventState | null;
   cariKosReviews?: CariKosReview[];
   weeklyChallenge?: WeeklyChallengeState;
+  seenExpansionReminders?: string[];
 }
 
 export type KosThemeId = 'klasik' | 'minimalis' | 'industrial' | 'japandi' | 'sultan';

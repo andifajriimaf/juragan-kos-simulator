@@ -749,21 +749,83 @@ export class KosWorld {
 
   /** Ojol baru boleh diambil paketnya setelah parkir, turun, buka bagasi, & berdiri di spot tunggu */
   /**
-   * Play a 4-second construction animation (bamboo scaffolding + orange tarp + rising dust puffs + smooth rise)
-   * when building Lantai 2, Blok B, or Blok B Lantai 2. Zero external assets, cleaned up via removeAndDispose.
+   * Play a 6-second construction animation (bamboo scaffolding + orange tarp + rising dust puffs
+   * + smooth rise + golden completion sparkles) for any of the 6 major expansions, and return
+   * the cinematic camera orbit focus preset.
    */
-  public playConstructionAnimation(kind: ConstructionKind) {
-    const isFloor2A = kind === 'lantai_2';
-    const isBlockB2 = kind === 'blok_b_lantai_2';
-    const targetGroup = isFloor2A
-      ? this.secondFloorGroup
-      : isBlockB2
-        ? this.blockBSecondFloorGroup
-        : this.blockBGroup;
-    const roofGroup = isFloor2A ? this.roofGroup : isBlockB2 ? this.blockBRoof : null;
-    const anchorY = isFloor2A || isBlockB2 ? 3.18 : 0;
-    const centerX = isFloor2A ? 0 : 14.5;
-    this.construction.start(this.scene, kind, targetGroup, roofGroup, anchorY, centerX);
+  public playConstructionAnimation(kind: ConstructionKind): {
+    targetX: number;
+    targetY: number;
+    targetZ: number;
+    radius: number;
+    height: number;
+  } {
+    if (kind === 'lantai_2') {
+      this.construction.start(this.scene, kind, this.secondFloorGroup, this.roofGroup, 3.18, 0, {
+        centerZ: -4.35,
+        halfW: 6.55,
+        scafH: 3.35,
+      });
+      return { targetX: 0, targetY: 4.5, targetZ: -4.35, radius: 15.5, height: 8.8 };
+    }
+    if (kind === 'blok_b_lantai_2') {
+      this.construction.start(this.scene, kind, this.blockBSecondFloorGroup, this.blockBRoof, 3.18, 14.5, {
+        centerZ: -4.35,
+        halfW: 6.55,
+        scafH: 3.35,
+      });
+      return { targetX: 14.5, targetY: 4.5, targetZ: -4.35, radius: 16.0, height: 9.0 };
+    }
+    if (kind === 'lift') {
+      this.construction.start(this.scene, kind, this.elevatorGroup, null, 0, 7.25, {
+        centerZ: -4.05,
+        halfW: 2.1,
+        scafH: 6.1,
+      });
+      return { targetX: 7.25, targetY: 3.2, targetZ: -4.05, radius: 11.5, height: 6.8 };
+    }
+    if (kind === 'laundry') {
+      this.construction.start(this.scene, kind, this.sideBusinessGroup, null, 0, 19.65, {
+        centerZ: 2.55,
+        halfW: 2.8,
+        scafH: 3.2,
+      });
+      return { targetX: 19.65, targetY: 1.8, targetZ: 2.55, radius: 10.5, height: 5.6 };
+    }
+    if (kind === 'laundry_mewah') {
+      this.construction.start(
+        this.scene,
+        kind,
+        this.sideBusinessGroup,
+        null,
+        0,
+        LAUNDRY_LOT.centerX,
+        {
+          centerZ: LAUNDRY_LOT.centerZ,
+          halfW: 4.6,
+          scafH: 4.2,
+        },
+      );
+      return {
+        targetX: LAUNDRY_LOT.centerX,
+        targetY: 2.4,
+        targetZ: LAUNDRY_LOT.centerZ,
+        radius: 14.0,
+        height: 7.4,
+      };
+    }
+    // lahan_baru (Blok B)
+    this.construction.start(this.scene, kind, this.blockBGroup, null, 0, 14.5, {
+      centerZ: -4.35,
+      halfW: 6.55,
+      scafH: 3.35,
+    });
+    return { targetX: 14.5, targetY: 2.2, targetZ: -4.35, radius: 16.0, height: 8.4 };
+  }
+
+  public cancelConstructionAnimation(): void {
+    this.construction.cancel(this.scene);
+    this.shadowDirty = true;
   }
 
   private updateConstructionAnimation(dt: number) {
@@ -3188,45 +3250,9 @@ export class KosWorld {
   }
 
   private buildEmptySideBusinessPlot(g: THREE.Group) {
-      // Unmistakable open kiosk foundation + double-sided signboard + floating badge!
-      this.addBox(3.8, 0.12, 2.8, 0, 0.06, 0, this.mat(0xd6d3d1, 0.85), g);
-      const postMat = this.mat(0x78350f, 0.8);
-      this.addBox(0.12, 1.75, 0.12, -1.15, 0.88, 0, postMat, g);
-      this.addBox(0.12, 1.75, 0.12, 1.15, 0.88, 0, postMat, g);
-      const tex = makeCanvasTexture(380, 160, (ctx, w, h) => {
-        ctx.fillStyle = '#0f766e';
-        ctx.beginPath();
-        ctx.roundRect(0, 0, w, h, 16);
-        ctx.fill();
-        ctx.strokeStyle = '#fde68a';
-        ctx.lineWidth = 8;
-        ctx.beginPath();
-        ctx.roundRect(6, 6, w - 12, h - 12, 12);
-        ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 34px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('KLIK BUKA USAHA', w / 2, 62);
-        ctx.fillStyle = '#fde68a';
-        ctx.font = 'bold 23px sans-serif';
-        ctx.fillText('Laundry Kiloan', w / 2, 114);
-      });
-      const boardMat = new THREE.MeshBasicMaterial({ map: tex });
-      const sideMat = this.mat(0x0f766e, 0.7);
-      const board = new THREE.Mesh(
-        new THREE.BoxGeometry(2.6, 1.1, 0.12),
-        [sideMat, sideMat, sideMat, sideMat, boardMat, boardMat]
-      );
-      board.position.set(0, 1.48, 0);
-      g.add(board);
-      const badge = makeBadgeSprite('BUKA', '#0d9488');
-      badge.position.set(0, 2.65, 0);
-      g.add(badge);
-      tagInteractable(g, {
-        id: 'side_business',
-        kind: 'side_business',
-        label: 'Buka Usaha di Lahan Sebelah (Warung / Laundry)',
-      });
+      // Lahan kosong polos: pembukaan laundry dipindah ke HP → Toko Online → Renovasi,
+      // jadi tidak ada papan "KLIK BUKA USAHA" yang berdiri di lahan kosong lagi.
+      // Sengaja kosong total — tidak ada slab/pondasi putih yang tertinggal.
   }
 
   private getSideBusinessHost(): SideBusinessHost {
