@@ -2247,6 +2247,10 @@ export class KosWorld {
       }
       this.rebuildSideBusinessVisual(sbType, laundryLux, nextKosName, sbKey);
     }
+    // Selama masa pembangunan 1 hari, bangunan laundry belum muncul sama sekali.
+    if (sbType === 'laundry') {
+      this.sideBusinessGroup.visible = state.day >= (state.laundryReadyDay ?? 0);
+    }
     this.syncLaundryVisuals(state);
     this.syncWarungTendaVisual(state);
     this.syncWarungVisuals(state);

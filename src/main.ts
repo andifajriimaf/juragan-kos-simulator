@@ -3365,6 +3365,7 @@ class JuraganKosGame {
   private isLaundryOpen(): boolean {
     return (
       this.state.sideBusiness === 'laundry' &&
+      this.state.day >= (this.state.laundryReadyDay ?? 0) &&
       !this.state.laundry?.manuallyClosed &&
       isLaundryOpenTime(this.state.timeOfDay)
     );
@@ -3770,6 +3771,11 @@ class JuraganKosGame {
       },
       openLaundry: () => {
         this.state.sideBusiness = 'laundry';
+        // Jeda pembangunan 1 hari: laundry baru jadi & beroperasi esok hari,
+        // bangunan tidak langsung muncul di depan pemain.
+        if (this.state.laundryReadyDay == null) {
+          this.state.laundryReadyDay = this.state.day + 1;
+        }
         this.ensureLaundry();
         this.laundrySpawnTimer = 1.5;
         if (this.isLaundryOpen() && this.state.laundry!.customers.length === 0) {

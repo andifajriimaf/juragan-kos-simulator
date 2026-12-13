@@ -378,6 +378,7 @@ function spawnTestProspectiveTenant(host: TestModeUnlockHost): void {
 function activateTestLaundry(host: TestModeUnlockHost): void {
   // Activate Laundry Simulator at 10:30 pagi with 2 customers ready at Blok B; Warung Bu Dewi is always open across the street!
   host.state.sideBusiness = 'laundry';
+  host.state.laundryReadyDay = host.state.day; // Mode Tes: langsung jadi, tanpa jeda pembangunan.
   host.state.timeOfDay = 10.5;
   host.state.laundry = createDefaultLaundryState();
   host.spawnLaundryCustomer(true);

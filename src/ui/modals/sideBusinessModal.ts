@@ -89,7 +89,7 @@ export function openSideBusinessModal(host: SideBusinessModalHost): void {
         host.toast(`${spec.name} resmi dibuka di trotoar seberang kos! Layani pembeli jam 10:00–23:00.`);
       } else {
         host.openLaundry();
-        host.toast(`${spec.name} resmi dibuka! Layani pelanggan jam 08:00–18:00 (Rp 5.000/pakaian).`);
+        host.toast(`${spec.name} sedang dibangun — besok sudah jadi & bisa layani pelanggan jam 08:00–18:00 (Rp 5.000/pakaian).`);
       }
       host.syncAndSave();
       host.closeModal();
