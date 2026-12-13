@@ -5148,18 +5148,166 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
 
 @container juragan-phone (max-width: 260px) {
   .phone-app-header {
-    gap: 6px;
-    padding: 7px 9px;
+    gap: 5px;
+    padding: 6px 7px;
   }
-  .phone-shop-tabs,
+  .phone-back-btn {
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+  }
+  .phone-app-title {
+    font-size: 11.5px;
+    line-height: 1.2;
+  }
+  .phone-app-sub {
+    font-size: 9px;
+  }
+  .shop-bal-pill {
+    font-size: 9.5px;
+    padding: 2px 6px;
+  }
+  .shop-help-btn {
+    width: 22px;
+    height: 22px;
+    font-size: 10px;
+  }
+  /* Beranda: cegah teks/tombol terpotong di lebar ramping */
+  .phone-hero-top {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .phone-hero-date { font-size: 8.5px; }
+  .phone-hero-rating { font-size: 8.5px; padding: 1px 5px; }
+  .phone-hero-kos { font-size: 11px; }
+  .phone-hero-bal { font-size: 15px; }
+  .phone-hero-meta { font-size: 9px; flex-wrap: wrap; gap: 3px; }
+  .phone-quick-note {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 5px 7px;
+  }
+  .phone-quick-title {
+    font-size: 9.5px;
+    white-space: normal;
+  }
+  .phone-quick-sub { font-size: 8.5px; }
+  .phone-help-link {
+    font-size: 9px;
+    padding: 3px 6px;
+  }
+  /* Toko Online, Renovasi & Staf */
+  .phone-shop-tabs {
+    gap: 3px;
+    padding: 5px 5px;
+  }
+  .phone-shop-tab {
+    padding: 4px 2px;
+    font-size: 8.5px;
+    gap: 2px;
+    border-radius: 8px;
+  }
+  .phone-shop-tab svg {
+    width: 14px;
+    height: 14px;
+  }
   .phone-sub-tabs {
-    padding-inline: 7px;
+    padding: 5px 6px;
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+  .phone-sub-tab {
+    font-size: 9.5px;
+    padding: 4px 6px;
+  }
+  .phone-shop-body {
+    padding: 6px;
+    gap: 6px;
+  }
+  .shop-room-bar {
+    padding: 5px 6px;
+    gap: 4px;
+  }
+  .shop-room-select {
+    font-size: 10px;
+    padding: 4px 6px;
+  }
+  .shop-sec-head {
+    font-size: 10px;
+    gap: 4px;
+  }
+  .shop-sec-badge {
+    font-size: 8.5px;
+    padding: 1px 5px;
+  }
+  .shop-grid-2 {
+    gap: 5px;
+  }
+  .shop-grid-card {
+    padding: 6px 5px;
+    gap: 3px;
+    border-radius: 10px;
+  }
+  .shop-grid-ico {
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+    border-radius: 8px;
+  }
+  .shop-grid-name {
+    font-size: 9.8px;
+    line-height: 1.2;
+  }
+  .shop-grid-rent {
+    font-size: 8.5px;
+  }
+  .shop-grid-tag {
+    font-size: 8px;
+    padding: 1px 4px;
+  }
+  .shop-grid-cta {
+    font-size: 9px;
+    padding: 4px 4px;
+  }
+  .shop-installed-head {
+    font-size: 9.5px;
+    padding: 6px 7px;
+  }
+  .shop-installed-pill {
+    font-size: 8.5px;
+    padding: 2px 6px;
   }
   .phone-shop-grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
   }
+  .phone-shop-card,
+  .phone-shop-row {
+    padding: 7px;
+  }
+  .phone-shop-card-ico {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+  .phone-shop-card-name {
+    font-size: 10.5px;
+  }
+  .phone-shop-card-meta {
+    font-size: 9px;
+  }
+  .phone-shop-btn {
+    font-size: 9.5px;
+    padding: 5px 7px;
+  }
+  .shop-req-list {
+    font-size: 9px;
+  }
+  /* Tagihan, m-Banking, Kalender, Kamar, Rival, WA & Tema */
   .bank-report-grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
   }
   .bank-report-box {
     display: flex;
@@ -5168,9 +5316,66 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
     align-items: center;
     gap: 2px 8px;
     text-align: left;
+    padding: 6px 8px;
   }
+  .bank-report-lbl { font-size: 9px; }
   .bank-report-val {
     margin-top: 0;
+    font-size: 11px;
+  }
+  .bank-tx-row {
+    padding: 6px 7px;
+    gap: 4px;
+  }
+  .bank-tx-title { font-size: 10.5px; }
+  .bank-tx-sub { font-size: 9px; }
+  .bank-tx-amt { font-size: 10.5px; }
+  .loan-quick-chip {
+    font-size: 9px;
+    padding: 3px 5px;
+  }
+  .cal-weekdays {
+    gap: 2px;
+    font-size: 8.5px;
+  }
+  .cal-grid {
+    gap: 2px;
+  }
+  .cal-cell {
+    padding: 3px 1px;
+    min-height: 24px;
+    font-size: 9.5px;
+    border-radius: 6px;
+  }
+  .rival-vs-grid {
+    gap: 4px;
+  }
+  .rival-vs-col {
+    padding: 6px 5px;
+  }
+  .rival-vs-lbl { font-size: 8.5px; }
+  .rival-vs-val { font-size: 12px; }
+  .rival-vs-sub { font-size: 8.5px; }
+  .phone-theme-option {
+    padding: 6px;
+    gap: 6px;
+    font-size: 10.5px;
+  }
+  .phone-theme-copy small { font-size: 9px; }
+  .phone-theme-active { font-size: 9.5px; }
+  .wa-list-item {
+    padding: 6px 7px;
+    gap: 6px;
+  }
+  .wa-list-name { font-size: 10.5px; }
+  .wa-list-preview { font-size: 9.5px; }
+  .wa-bubble {
+    font-size: 10.5px;
+    padding: 6px 8px;
+  }
+  .wa-quick-reply-chip {
+    font-size: 9.5px;
+    padding: 4px 7px;
   }
 }
 
