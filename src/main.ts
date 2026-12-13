@@ -4304,38 +4304,33 @@ class JuraganKosGame {
 
     const kosName = this.state.kosName || 'KosKita';
     const playerName = this.state.player.name || 'Juragan';
-    const choices: DialogueChoice[] =
-      reminder.actionTarget === 'renovasi'
-        ? [
-            {
-              label: reminder.actionLabel,
-              sublabel: reminder.actionSublabel,
-              tone: 'success',
-              onSelect: () => {
-                this.closeDialogueAndResume();
-                this.phone.renovasiFilter = 'ekspansi';
-                this.openPhone('renovasi');
-              },
-            },
-            {
-              label: reminder.dismissLabel,
-              tone: 'default',
-              onSelect: () => {
-                this.closeDialogueAndResume();
-                queueMicrotask(() => this.checkExpansionReminders());
-              },
-            },
-          ]
-        : [
-            {
-              label: reminder.actionLabel,
-              tone: 'primary',
-              onSelect: () => {
-                this.closeDialogueAndResume();
-                queueMicrotask(() => this.checkExpansionReminders());
-              },
-            },
-          ];
+    const choices: DialogueChoice[] = [
+      {
+        label: reminder.actionLabel,
+        sublabel: reminder.actionSublabel,
+        tone: 'success',
+        onSelect: () => {
+          this.closeDialogueAndResume();
+          if (reminder.actionTarget === 'renovasi') {
+            this.phone.renovasiFilter = 'ekspansi';
+            this.openPhone('renovasi');
+          } else if (reminder.actionTarget === 'adjacent_lot') {
+            this.controls.teleportTo(15.2, 0, 6.7, Math.PI);
+            this.toast('Kamu sudah di depan Papan Tanah Dijual Blok B — klik papan untuk beli!', 'ok');
+          } else if (reminder.actionTarget === 'side_business') {
+            this.openSideBusinessModal();
+          }
+        },
+      },
+      {
+        label: reminder.dismissLabel,
+        tone: 'default',
+        onSelect: () => {
+          this.closeDialogueAndResume();
+          queueMicrotask(() => this.checkExpansionReminders());
+        },
+      },
+    ];
 
     this.openBlockingDialogue({
       speakerName: 'Pak RT Hendra',

@@ -123,12 +123,15 @@ test('pengingat Pak RT Hendra muncul berurutan saat syarat tiap tahap (1–6) te
   st.seenExpansionReminders = ['lantai_2'];
   assert.equal(getNextExpansionReminder(st), null, 'tidak spam setelah sudah tampil');
 
-  // Tahap 2: Lahan Blok B
+  // Tahap 2: Lahan Blok B -> arahkan ke depan papan lahan sebelah
   st.upgrades.lantai_2 = true;
   st.rooms.push(createRoom(201, 2, 'A'), createRoom(202, 2, 'A'), createRoom(203, 2, 'A'));
   for (const id of [201, 202, 203]) fillRoom(st, id);
   furnishEssentials(st, [201, 202, 203]);
-  assert.equal(getNextExpansionReminder(st)?.id, 'lahan_baru');
+  const lotRem = getNextExpansionReminder(st);
+  assert.equal(lotRem?.id, 'lahan_baru');
+  assert.equal(lotRem?.actionTarget, 'adjacent_lot');
+  assert.equal(lotRem?.dismissLabel, 'Nanti Saja');
   st.seenExpansionReminders.push('lahan_baru');
 
   // Tahap 3: Lift (saat Blok B sudah dibeli)
