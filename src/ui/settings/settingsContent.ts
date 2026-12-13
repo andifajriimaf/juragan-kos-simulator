@@ -1,4 +1,5 @@
 import { escapeHtml } from '../html.ts';
+import { TEST_SCENARIOS } from '../../game/testScenarios.ts';
 import { TEXT_SPEED_ORDER, TEXT_SPEEDS, type TextSpeedId } from './textSpeed.ts';
 import { TEXT_SCALE_ORDER, TEXT_SCALES, type TextScaleId } from './textScale.ts';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../../game/core/difficulty.ts';
@@ -256,17 +257,22 @@ function renderSettingsSaveTab(input: SettingsContentInput): string {
       `;
 }
 
-function renderSettingsTesTab(input: SettingsContentInput): string {
+function renderSettingsTesTab(_input: SettingsContentInput): string {
+    const scenarioBtns = TEST_SCENARIOS.map(
+      (s) => `
+          <button type="button" class="btn-primary test-scenario-btn" data-test-scenario="${s.id}" style="text-align:left;">
+            ${escapeHtml(s.label)}
+            <span style="display:block;font-size:11px;font-weight:600;opacity:0.85;">${escapeHtml(s.desc)}</span>
+          </button>`,
+    ).join('');
     return `
         <div class="shop-section-title">Mode Tes / Sandbox</div>
         <div class="dialog-bubble" style="margin-bottom:10px; font-size:13px;">
-          Pilih varian Mode Tes:
-          <b>Duit Saja</b> — saldo Rp 50jt, sisanya main dari awal seperti biasa (semua aset dibeli sendiri).
-          <b>Duit + Semua Aset</b> — instan membuka semua upgrade (Fasad Mewah, Taman Air Mancur, Lantai 2, Blok B &amp; Lantai 2 Blok B, furnitur lengkap, Rating 5.0, demo penghuni &amp; laundry) untuk mengetes fitur dengan cepat.
+          Pilih titik mulai pengujian — semua skenario mulai dari <b>Hari 1</b> (pindah skenario selalu mereset).
+          Uang selalu Rp50jt di Mode Tes.
         </div>
         <div class="btn-row" style="display:flex;flex-direction:column;gap:8px;">
-          <button id="btn-test-money" class="btn-primary">Mode Tes: Duit Saja (Main dari Awal)</button>
-          <button id="btn-unlock-all" class="btn-success">Mode Tes: Duit + Semua Aset Terbuka</button>
+          ${scenarioBtns}
         </div>
       `;
 }

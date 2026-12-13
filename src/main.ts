@@ -97,6 +97,7 @@ import {
 } from './ui/dialogue/dailyEvents';
 import { handleWarungCustomerInteraction } from './ui/interactions/warungCustomer';
 import { runUnlockAllForTesting } from './game/testModeUnlock';
+import { TEST_SCENARIOS, type TestModeVariant } from './game/testScenarios';
 import { notifyDoorPackageWaAction } from './ui/interactions/doorPackageWa';
 import { openCharacterArcStepDialog } from './ui/dialogue/characterArcStep';
 import { tickLaundrySystem, type LaundryTickHost } from './game/laundryTick';
@@ -1946,20 +1947,22 @@ class JuraganKosGame {
 
     document.getElementById('btn-sandbox-start')!.addEventListener('click', () => {
       sfx.playClick();
+      const scenarioBtns = TEST_SCENARIOS.map(
+        (s) => `<button type="button" class="btn-primary" data-test-scenario="${s.id}" style="width:100%; padding:10px 12px; text-align:left;">${s.label}<span style="display:block;font-size:11px;font-weight:600;opacity:0.85;">${s.desc}</span></button>`,
+      ).join('');
       this.openModal(
-        'Mode Tes — Pilih Varian',
+        'Mode Tes — Pilih Titik Mulai',
         `
           <div class="dialog-bubble" style="margin-bottom:12px; font-size:13px;">
-            Dua-duanya mulai dari <b>Hari 1</b> dan bisa diganti kapan saja dari Pengaturan → Mode Tes
-            (pindah varian selalu mereset permainan ke awal).
+            Semua skenario mulai dari <b>Hari 1</b> dengan Rp50jt, dan bisa diganti kapan saja dari
+            Pengaturan → Mode Tes (pindah skenario selalu mereset permainan ke awal).
           </div>
-          <div style="display:flex; flex-direction:column; gap:10px;">
-            <button id="btn-test-variant-money" class="btn-primary" style="width:100%; padding:12px;">💰 Mode Tes: Duit Saja (Main dari Awal)</button>
-            <button id="btn-test-variant-unlock" class="btn-success" style="width:100%; padding:12px;">🏙️ Mode Tes: Duit + Semua Aset Terbuka</button>
+          <div style="display:flex; flex-direction:column; gap:8px; max-height:52vh; overflow-y:auto;">
+            ${scenarioBtns}
           </div>
         `,
       );
-      const startVariant = (variant: 'money-only' | 'unlock-all') => {
+      const startVariant = (variant: TestModeVariant) => {
         this.closeModal();
         this.lockLandscapeNow();
         sfx.playCash();
@@ -1970,8 +1973,12 @@ class JuraganKosGame {
         this.hasExistingSave = true;
         this.enterGame();
       };
-      document.getElementById('btn-test-variant-money')?.addEventListener('click', () => startVariant('money-only'));
-      document.getElementById('btn-test-variant-unlock')?.addEventListener('click', () => startVariant('unlock-all'));
+      document.querySelectorAll<HTMLButtonElement>('[data-test-scenario]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const v = btn.dataset.testScenario as TestModeVariant | undefined;
+          if (v) startVariant(v);
+        });
+      });
     });
 
     const titleHost: TitleScreenHost = {
@@ -3226,7 +3233,7 @@ class JuraganKosGame {
     };
   }
 
-  private unlockAllForTesting(variant: 'money-only' | 'unlock-all' = 'unlock-all') {
+  private unlockAllForTesting(variant: TestModeVariant = 'unlock-all') {
     // Setiap varian Mode Tes SELALU mulai dari awal (Hari 1): pindah varian mereset
     // permainan, jadi aset dari varian sebelumnya tidak ikut terbawa. Hanya karakter
     // pemain & nama kos yang dipertahankan.
