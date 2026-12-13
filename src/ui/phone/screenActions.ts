@@ -8,6 +8,7 @@ import type { FurnitureType, GameState, GlobalUpgradeType, KosThemeId, StaffId, 
 import { sfx } from '../../audio/index.ts';
 import type { PhoneAppTab, PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { ShopCategoryTab } from './shopTab.ts';
+import type { BillingBlockFilter } from './billingTab.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, type PhoneTheme } from './themeTab.ts';
 
 /** State HP yang boleh dibaca/diubah handler klik (disediakan oleh shell HP). */
@@ -18,6 +19,7 @@ export interface PhoneScreenHost {
   activeTab: PhoneAppTab;
   activeWaMsgId: string | null;
   selectedCalDate: number | null;
+  billingBlock: BillingBlockFilter;
   shopCategory: ShopCategoryTab;
   shopRoomIdx: number;
   renovasiFilter: 'all' | 'fasad' | 'ekspansi' | 'fasilitas';
@@ -244,8 +246,18 @@ function handlePhoneCalendarSection(ctx: PhoneClickCtx): boolean {
 }
 
 function handlePhoneBillingSection(ctx: PhoneClickCtx): boolean {
-  const { host, st, pick, click, goHome } = ctx;
+  const { host, pick, click } = ctx;
   // ── Tagihan ──
+  const blockTab = pick('[data-bill-block]');
+  if (blockTab) {
+    click();
+    const blk = blockTab.dataset.billBlock;
+    if (blk === 'A' || blk === 'B' || blk === 'all') {
+      host.billingBlock = blk;
+      host.render();
+    }
+    return true;
+  }
   const remindBtn = pick('[data-remind]');
   if (remindBtn) {
     host.cb.onSendRentReminder(Number(remindBtn.dataset.remind));

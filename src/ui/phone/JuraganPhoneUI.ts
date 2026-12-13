@@ -11,7 +11,7 @@ import {
 
 import { formatClock } from '../../data/data';
 import { sfx } from '../../audio';
-import { renderBillingTab } from './billingTab.ts';
+import { renderBillingTab, type BillingBlockFilter } from './billingTab.ts';
 import { renderBankTab } from './bankTab.ts';
 import { renderHomeTab } from './homeTab.ts';
 import { renderCalendarTab } from './calendarTab.ts';
@@ -79,6 +79,7 @@ export class JuraganPhoneUI {
   activeTab: PhoneAppTab = 'home';
   activeWaMsgId: string | null = null;
   selectedCalDate: number | null = null;
+  billingBlock: BillingBlockFilter = 'A';
   shopCategory: ShopCategoryTab = 'furnitur';
   bankTab: 'ringkasan' | 'pinjaman' | 'mutasi' = 'ringkasan';
   rivalTab: 'rival' | 'cerita' | 'prestasi' = 'rival';
@@ -201,7 +202,7 @@ export class JuraganPhoneUI {
       this.selectedCalDate = out.selectedCalDate;
       this.screenEl.innerHTML = out.html;
     } else if (this.activeTab === 'billing') {
-      this.screenEl.innerHTML = renderBillingTab(st);
+      this.screenEl.innerHTML = renderBillingTab(st, this.billingBlock);
     } else if (this.activeTab === 'bank') {
       this.screenEl.innerHTML = renderBankTab(st, {
         bankTab: this.bankTab,
