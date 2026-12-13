@@ -18,11 +18,11 @@ import { renderCalendarTab } from './calendarTab.ts';
 import { renderRivalTab } from './rivalTab.ts';
 import { handlePhoneScreenClick } from './screenActions.ts';
 import { renderWhatsAppTab } from './whatsAppTab.ts';
-import { renderShopTab } from './shopTab.ts';
+import { renderRenovasiApp, renderShopTab, renderStaffApp } from './shopTab.ts';
 import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, renderPhoneThemeTab, type PhoneTheme } from './themeTab.ts';
 
-export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'rival' | 'theme';
+export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' | 'rival' | 'theme';
 export type { ShopCategoryTab };
 import type { ShopCategoryTab } from './shopTab.ts';
 
@@ -87,6 +87,7 @@ export class JuraganPhoneUI {
   shopRoomIdx = 0;
   showPhoneGuide = false;
   showShopGuide = false;
+  showInstalledItems = false;
   showWaGuide = false;
   showInstallmentForm = false;
   phoneTheme: PhoneTheme = 'daylight';
@@ -124,6 +125,14 @@ export class JuraganPhoneUI {
     // Satu listener untuk seluruh isi layar HP (event delegation).
     // Render cukup mengganti innerHTML, jadi tidak ada listener baru tiap render.
     this.screenEl.addEventListener('click', (e) => this.handleScreenClick(e), { signal: this.abort.signal });
+    this.screenEl.addEventListener('change', (e) => {
+      const target = e.target;
+      if (target instanceof HTMLSelectElement && target.id === 'phone-shop-room-select') {
+        sfx.playClick();
+        this.shopRoomIdx = Number(target.value);
+        this.render();
+      }
+    }, { signal: this.abort.signal });
   }
 
   /** Removes every phone listener registered in the constructor. */
@@ -210,12 +219,36 @@ export class JuraganPhoneUI {
       });
     } else if (this.activeTab === 'shop') {
       if (this.shopRoomIdx >= st.rooms.length) this.shopRoomIdx = 0;
-      this.screenEl.innerHTML = renderShopTab(st, {
-        shopCategory: this.shopCategory,
+      if (this.shopCategory === 'renovasi') {
+        this.screenEl.innerHTML = renderRenovasiApp(st, {
+          shopCategory: 'renovasi',
+          shopRoomIdx: this.shopRoomIdx,
+          renovasiFilter: this.renovasiFilter,
+          showShopGuide: this.showShopGuide,
+          showInstalledItems: this.showInstalledItems,
+        });
+      } else if (this.shopCategory === 'staf') {
+        this.screenEl.innerHTML = renderStaffApp(st);
+      } else {
+        this.screenEl.innerHTML = renderShopTab(st, {
+          shopCategory: this.shopCategory,
+          shopRoomIdx: this.shopRoomIdx,
+          renovasiFilter: this.renovasiFilter,
+          showShopGuide: this.showShopGuide,
+          showInstalledItems: this.showInstalledItems,
+        });
+      }
+    } else if (this.activeTab === 'renovasi') {
+      if (this.shopRoomIdx >= st.rooms.length) this.shopRoomIdx = 0;
+      this.screenEl.innerHTML = renderRenovasiApp(st, {
+        shopCategory: 'renovasi',
         shopRoomIdx: this.shopRoomIdx,
         renovasiFilter: this.renovasiFilter,
         showShopGuide: this.showShopGuide,
+        showInstalledItems: this.showInstalledItems,
       });
+    } else if (this.activeTab === 'staf') {
+      this.screenEl.innerHTML = renderStaffApp(st);
     } else if (this.activeTab === 'rival') {
       this.screenEl.innerHTML = renderRivalTab(st, {
         rivalTab: this.rivalTab,

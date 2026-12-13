@@ -2333,7 +2333,7 @@ class JuraganKosGame {
     });
   }
 
-  private openPhone(tab: 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' = 'home') {
+  private openPhone(tab: 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' = 'home') {
     this.dialogue.close(true);
     this.elModalBackdrop.classList.add('hidden');
     this.modalOpen = true;
@@ -3777,9 +3777,8 @@ class JuraganKosGame {
         }
       },
       openPhoneShopStaff: () => {
-        this.phone.shopCategory = 'staf';
         this.closeModal();
-        this.openPhone('shop');
+        this.openPhone('staf');
       },
     };
   }

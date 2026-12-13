@@ -3703,6 +3703,8 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
 .app-bill { background: linear-gradient(135deg, #f59e0b, #b45309); }
 .app-bank { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
 .app-shop { background: linear-gradient(135deg, #f97316, #dc2626); }
+.app-renov { background: linear-gradient(135deg, #d97706, #b45309); }
+.app-staff { background: linear-gradient(135deg, #0d9488, #0f766e); }
 .app-rival { background: linear-gradient(135deg, #8b5cf6, #4f46e5); }
 .app-theme { background: linear-gradient(135deg, #6366f1, #4338ca); }
 
@@ -3837,32 +3839,203 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
 }
 .phone-shop-tabs {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  scrollbar-width: none;
   gap: 5px;
-  padding: 7px 10px;
+  padding: 6px 10px;
   background: #ffffff;
   border-bottom: 1px solid #f1f5f9;
   flex-shrink: 0;
 }
+.phone-shop-tabs::-webkit-scrollbar { display: none; }
 .phone-shop-tab {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 0 0 auto;
   text-align: center;
-  border: none;
+  border: 1px solid #e2e8f0;
   background: #f8fafc;
-  color: #64748b;
-  border-radius: 10px;
-  padding: 6px 8px;
-  font-size: 10.5px;
+  color: #475569;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.14s ease, color 0.14s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 .phone-shop-tab.active {
   background: #fff7ed;
-  color: #ea580c;
-  box-shadow: inset 0 0 0 1.5px #fdba74;
+  border-color: #f97316;
+  color: #c2410c;
+  box-shadow: none;
+}
+.renov-header {
+  background: linear-gradient(135deg, #d97706, #b45309) !important;
+  color: #ffffff !important;
+}
+.staff-header {
+  background: linear-gradient(135deg, #0d9488, #0f766e) !important;
+  color: #ffffff !important;
+}
+.phone-room-select {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+.shop-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #64748b;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin: 2px 2px 7px;
+}
+.shop-sec-badge {
+  background: #ffedd5;
+  color: #c2410c;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+}
+.shop-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.shop-grid-card {
+  position: relative;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 9px 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+.shop-grid-card.is-upgrade {
+  border-color: #fdba74;
+  background: linear-gradient(180deg, #fffbf5 0%, #ffffff 100%);
+}
+.shop-grid-card.shop-requested {
+  border-color: #f97316;
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.2);
+}
+.shop-grid-tag {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  font-size: 8.5px;
+  font-weight: 800;
+  padding: 2px 5px;
+  border-radius: 6px;
+  letter-spacing: 0.02em;
+}
+.shop-grid-tag.upg {
+  background: #fef3c7;
+  color: #b45309;
+}
+.shop-grid-tag.req {
+  background: #ffedd5;
+  color: #c2410c;
+}
+.shop-grid-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+}
+.shop-grid-card.is-upgrade .shop-grid-ico {
+  background: #ffedd5;
+}
+.shop-grid-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #0f172a;
+  min-height: 28px;
+}
+.shop-grid-rent {
+  align-self: flex-start;
+  background: #ecfdf5;
+  color: #15803d;
+  font-size: 9.8px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.shop-grid-cta {
+  margin-top: auto;
+  width: 100%;
+  padding: 6px 4px !important;
+  font-size: 11px !important;
+  border-radius: 9px !important;
+}
+.shop-grid-cta.is-upg.buy {
+  background: linear-gradient(135deg, #d97706, #f59e0b) !important;
+}
+.shop-all-done {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: center;
+}
+.shop-installed-drawer {
+  margin-top: 10px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.shop-installed-head {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #166534;
+  cursor: pointer;
+}
+.shop-installed-pills {
+  padding: 0 8px 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.shop-installed-pill {
+  background: #ffffff;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
 }
 .phone-room-bar {
   display: flex;
@@ -4808,12 +4981,13 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
   text-align: center;
 }
 .phone-shop-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
 }
 .phone-shop-tab {
-  white-space: normal;
-  padding-inline: 4px;
+  white-space: nowrap;
+  padding-inline: 10px;
 }
 .phone-shop-tab,
 .phone-sub-tab,

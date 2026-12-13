@@ -141,12 +141,16 @@ function renderHomeHero(ctx: HomeSectionCtx): string {
 function renderHomeApps(ctx: HomeSectionCtx): string {
   const { theme, unreadWa, dueCount, claimableAchCount, svgWa, svgCal, svgBill, svgBank, svgShop, svgRooms, svgRival } = ctx;
   const svgTheme = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M18 6a12 12 0 1 0 0 24h1.5a2.5 2.5 0 0 0 1.9-4.1 2 2 0 0 1 1.5-3.4H27a3 3 0 0 0 3-3C30 12 24.6 6 18 6Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 18h.01M16 12.5h.01M22 13h.01M26 17h.01" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>`;
+  const svgRenov = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M7 18.5 18 8l11 10.5" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 16v13h15V16" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M15.5 29v-6.5h5V29M22.5 9.5h4v4" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const svgStaff = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><circle cx="15" cy="13" r="4.5" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M7.5 27.5c.8-4.2 3.8-6.5 7.5-6.5s6.7 2.3 7.5 6.5" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/><circle cx="24.5" cy="14.5" r="3.2" stroke="#fff" stroke-width="1.9"/><path d="M23.5 21.3c2.5.4 4.5 2.1 5.2 5.2" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg>`;
   const apps = [
     { id: 'wa', color: 'wa', label: 'WhatsApp', short: 'WA', icon: svgWa, count: unreadWa },
     { id: 'calendar', color: 'cal', label: 'Kalender', icon: svgCal },
     { id: 'billing', color: 'bill', label: 'Tagihan', icon: svgBill, count: dueCount },
     { id: 'bank', color: 'bank', label: 'm-Banking', short: 'Bank', icon: svgBank },
     { id: 'shop', color: 'shop', label: 'Toko Online', short: 'Toko', icon: svgShop },
+    { id: 'renovasi', color: 'renov', label: 'Renovasi', short: 'Renov', icon: svgRenov },
+    { id: 'staf', color: 'staff', label: 'Staf Kos', short: 'Staf', icon: svgStaff },
     { id: 'rooms', color: 'rooms', label: 'Kamar Kos', short: 'Kamar', icon: svgRooms },
     { id: 'rival', color: 'rival', label: 'Rival & Misi', short: 'Rival', icon: svgRival, count: claimableAchCount },
     { id: 'theme', color: 'theme', label: 'Tema HP', short: 'Tema', icon: svgTheme },

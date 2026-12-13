@@ -29,6 +29,7 @@ export interface PhoneScreenHost {
   showPhoneGuide: boolean;
   showWaGuide: boolean;
   showShopGuide: boolean;
+  showInstalledItems: boolean;
   showInstallmentForm: boolean;
   phoneTheme: PhoneTheme;
   render(): void;
@@ -188,13 +189,16 @@ function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {
         host.shopRoomIdx = roomIdx;
         if (kind === 'paint') {
           host.shopCategory = 'dekor_cat';
+          host.activeTab = 'shop';
         } else if (kind === 'ac') {
           host.shopCategory = 'furnitur';
+          host.activeTab = 'shop';
         } else if (kind === 'wifi_pro') {
-          host.shopCategory = 'renovasi';
           host.renovasiFilter = 'fasilitas';
+          host.activeTab = 'renovasi';
+        } else {
+          host.activeTab = 'shop';
         }
-        host.activeTab = 'shop';
         host.render();
         requestAnimationFrame(() => {
           const hl = host.screenEl.querySelector('.shop-requested');
@@ -418,10 +422,10 @@ function handlePhoneShopSection(ctx: PhoneClickCtx): boolean {
     host.render();
     return true;
   }
-  const shopRoomBtn = pick('[data-shop-room]');
-  if (shopRoomBtn) {
+  const toggleInstalledBtn = pick('[data-shop-toggle-installed]');
+  if (toggleInstalledBtn) {
     click();
-    host.shopRoomIdx = Number(shopRoomBtn.dataset.shopRoom);
+    host.showInstalledItems = !host.showInstalledItems;
     host.render();
     return true;
   }

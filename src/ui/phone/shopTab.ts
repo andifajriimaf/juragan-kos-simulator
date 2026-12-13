@@ -69,6 +69,7 @@ export interface ShopTabView {
   shopRoomIdx: number;
   renovasiFilter: 'all' | 'fasad' | 'ekspansi' | 'fasilitas';
   showShopGuide: boolean;
+  showInstalledItems?: boolean;
 }
 
 /** HTML layar Toko Online sesuai kategori aktif. */
@@ -91,7 +92,12 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
       )
     : undefined;
 
-  const roomPills = st.rooms
+  const bathIds: FurnitureType[] = ['kloset', 'shower', 'wastafel'];
+  const decorIds: FurnitureType[] = ['karpet', 'tanaman', 'poster'];
+  const furnIds: FurnitureType[] = ['kasur', 'kasur_mewah', 'kipas', 'meja', 'meja_bagus', 'lemari', 'ac'];
+  const allRoomItemIds: FurnitureType[] = [...furnIds, ...bathIds, ...decorIds];
+
+  const roomOptions = st.rooms
     .map((r, i) => {
       const c = r.tenant?.complaint;
       const hasReq = Boolean(
@@ -100,35 +106,31 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
           ((c.kind === 'paint' && r.wallPaint !== c.targetPaint) ||
             (c.kind === 'ac' && !r.furniture.ac))
       );
-      return `
-          <button class="phone-room-pill ${i === shopRoomIdx ? 'active' : ''}${hasReq ? ' has-req' : ''}" data-shop-room="${i}">
-            <span class="room-pill-dot ${r.tenant ? 'occ' : 'empty'}"></span>K.${r.id}${hasReq ? ' ★' : ''}
-          </button>
-        `;
+      const blk = r.block === 'B' || r.id >= 300 ? 'B' : 'A';
+      const fl = typeof r.floor === 'number' ? r.floor : (r.id >= 200 && r.id < 300) || r.id >= 400 ? 2 : 1;
+      const filled = allRoomItemIds.filter((fid) => !!r.furniture[fid]).length;
+      const dot = r.tenant ? '🟢' : '⚪';
+      return `<option value="${i}" ${i === shopRoomIdx ? 'selected' : ''}>${dot} K.${r.id} · Blok ${blk} Lt.${fl} (${filled}/${allRoomItemIds.length})${hasReq ? ' ★' : ''}</option>`;
     })
     .join('');
 
-  const tabs: { id: ShopCategoryTab; label: string }[] = [
-    { id: 'furnitur', label: 'Furnitur' },
-    { id: 'kamar_mandi', label: 'K. Mandi' },
-    { id: 'dekor_cat', label: 'Dekor & Cat' },
-    { id: 'renovasi', label: 'Renovasi' },
-    { id: 'peliharaan', label: 'Peliharaan' },
-    { id: 'staf', label: 'Staf' },
+  const tabs: { id: ShopCategoryTab; label: string; ico: string }[] = [
+    { id: 'furnitur', label: 'Furnitur', ico: '🛋️' },
+    { id: 'kamar_mandi', label: 'K. Mandi', ico: '🚿' },
+    { id: 'dekor_cat', label: 'Dekor & Cat', ico: '🎨' },
+    { id: 'peliharaan', label: 'Peliharaan', ico: '🐱' },
   ];
+  const activeShopCat: ShopCategoryTab =
+    view.shopCategory === 'renovasi' || view.shopCategory === 'staf' ? 'furnitur' : view.shopCategory;
   const tabsHtml = tabs
     .map(
       (t) => `
-          <button class="phone-shop-tab ${view.shopCategory === t.id ? 'active' : ''}" data-shop-cat="${t.id}">
-            ${t.label}
+          <button type="button" class="phone-shop-tab ${activeShopCat === t.id ? 'active' : ''}" data-shop-cat="${t.id}">
+            <span>${t.ico}</span> ${t.label}
           </button>
         `
     )
     .join('');
-
-  const bathIds: FurnitureType[] = ['kloset', 'shower', 'wastafel'];
-  const decorIds: FurnitureType[] = ['karpet', 'tanaman', 'poster'];
-  const furnIds: FurnitureType[] = ['kasur', 'kasur_mewah', 'kipas', 'meja', 'meja_bagus', 'lemari', 'ac'];
 
   const furnIcons: Record<FurnitureType, string> = {
     kasur: '🛏️',
@@ -146,55 +148,86 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
     poster: '🖼️',
   };
 
+  const upgradeHint = (id: FurnitureType): string | null => {
+    if (id === 'kasur_mewah' && activeRoom.furniture.kasur) return 'UPGRADE KASUR';
+    if (id === 'meja_bagus' && activeRoom.furniture.meja) return 'UPGRADE MEJA';
+    if (id === 'ac' && activeRoom.furniture.kipas) return 'UPGRADE KIPAS';
+    return null;
+  };
+
   const renderCatalogCards = (ids: FurnitureType[]) => {
     const items = FURNITURE_CATALOG.filter((c) => ids.includes(c.id));
-    return `
-        <div class="phone-shop-list">
-          ${items
-            .map((item) => {
-              const installed = !!activeRoom.furniture[item.id];
-              const stock = ownedCount(item.id);
-              const canBuy = !installed && st.money >= item.price;
-              let btnHtml = '';
-              if (installed) {
-                btnHtml = `<button class="phone-shop-btn done shop-row-cta" disabled>✓ Terpasang</button>`;
-              } else if (stock > 0) {
-                btnHtml = `<button class="phone-shop-btn stock shop-row-cta" data-shop-stock="${item.id}">Pasang (${stock})</button>`;
-              } else {
-                btnHtml = `<button class="phone-shop-btn ${canBuy ? 'buy' : 'locked'} shop-row-cta" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>${formatRp(item.price)}</button>`;
-              }
-              const isReqItem = item.id === 'ac' && requestedAc;
-              return `
-                <div class="phone-shop-row ${installed ? 'installed' : ''}${isReqItem ? ' shop-requested' : ''}">
-                  <span class="phone-shop-card-ico" aria-hidden="true">${furnIcons[item.id] || '📦'}</span>
-                  <div class="phone-shop-row-info">
-                    <div class="phone-shop-card-name">${item.name}${isReqItem ? ` <span class="shop-req-badge">Diminta K.${activeRoom.id}</span>` : ''}</div>
-                    <span class="phone-shop-card-meta">+${formatRp(item.rentBonus * 4)}/10 hari</span>
+    const buyable = items.filter((item) => !activeRoom.furniture[item.id]);
+    const installed = items.filter((item) => !!activeRoom.furniture[item.id]);
+    const showInstalled = !!view.showInstalledItems;
+
+    const buyableHtml =
+      buyable.length > 0
+        ? `
+          <div class="shop-sec-head">
+            <span>Bisa Dibeli</span>
+            <span class="shop-sec-badge">${buyable.length} item</span>
+          </div>
+          <div class="shop-grid-2">
+            ${buyable
+              .map((item) => {
+                const stock = ownedCount(item.id);
+                const canBuy = st.money >= item.price;
+                const upgTag = upgradeHint(item.id);
+                const isReqItem = item.id === 'ac' && requestedAc;
+                let btnHtml = '';
+                if (stock > 0) {
+                  btnHtml = `<button type="button" class="phone-shop-btn stock shop-grid-cta" data-shop-stock="${item.id}">Pasang (${stock})</button>`;
+                } else {
+                  btnHtml = `<button type="button" class="phone-shop-btn ${canBuy ? 'buy' : 'locked'} shop-grid-cta${upgTag ? ' is-upg' : ''}" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>${formatRp(item.price)}</button>`;
+                }
+                return `
+                  <div class="shop-grid-card${upgTag ? ' is-upgrade' : ''}${isReqItem ? ' shop-requested' : ''}">
+                    ${isReqItem ? `<span class="shop-grid-tag req">Diminta K.${activeRoom.id}</span>` : upgTag ? `<span class="shop-grid-tag upg">${upgTag}</span>` : ''}
+                    <span class="shop-grid-ico" aria-hidden="true">${furnIcons[item.id] || '📦'}</span>
+                    <div class="shop-grid-name">${item.name}</div>
+                    <span class="shop-grid-rent">+${formatRp(item.rentBonus * 4)}/10 hr</span>
+                    ${btnHtml}
                   </div>
-                  ${btnHtml}
-                </div>
-              `;
-            })
-            .join('')}
-        </div>
-      `;
+                `;
+              })
+              .join('')}
+          </div>
+        `
+        : `<div class="shop-all-done">✓ Semua item kategori ini sudah terpasang di K.${activeRoom.id}!</div>`;
+
+    const installedHtml =
+      installed.length > 0
+        ? `
+          <div class="shop-installed-drawer">
+            <button type="button" class="shop-installed-head" data-shop-toggle-installed="1">
+              <span>✓ Sudah Terpasang (${installed.length})</span>
+              <span>${showInstalled ? '▴ Tutup' : '▾ Lihat'}</span>
+            </button>
+            ${
+              showInstalled
+                ? `<div class="shop-installed-pills">${installed
+                    .map((it) => `<span class="shop-installed-pill">${furnIcons[it.id] || '✓'} ${it.name}</span>`)
+                    .join('')}</div>`
+                : ''
+            }
+          </div>
+        `
+        : '';
+
+    return `${buyableHtml}${installedHtml}`;
   };
 
   const ctx: ShopSectionCtx = { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds };
   let bodyHtml = '';
-  if (view.shopCategory === 'furnitur') {
+  if (activeShopCat === 'furnitur') {
     bodyHtml = renderCatalogCards(furnIds);
-  } else if (view.shopCategory === 'kamar_mandi') {
+  } else if (activeShopCat === 'kamar_mandi') {
     bodyHtml = renderCatalogCards(bathIds);
-  } else if (view.shopCategory === 'dekor_cat') {
+  } else if (activeShopCat === 'dekor_cat') {
     bodyHtml = renderShopDecorCatSection(ctx);
-  } else if (view.shopCategory === 'renovasi') {
-    bodyHtml = renderShopRenovasiSection(ctx);
-  } else if (view.shopCategory === 'peliharaan') {
+  } else if (activeShopCat === 'peliharaan') {
     bodyHtml = renderShopPetSection(ctx);
-  } else if (view.shopCategory === 'staf') {
-    bodyHtml = renderShopStaffSection(ctx);
-
   }
 
   const shopGuideHtml = view.showShopGuide
@@ -202,9 +235,9 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
         <div class="phone-guide-card shop-guide-card">
           <h4>Panduan Toko Online</h4>
           <ul class="phone-guide-list">
-            <li><b>1. Pilih Kamar:</b> Ketuk <b>K.101 / K.102 / K.103</b> di atas (kamar kosong butuh Kasur dulu biar bisa dihuni).</li>
+            <li><b>1. Pilih Kamar:</b> Pilih kamar lewat menu dropdown di atas (kamar kosong butuh Kasur dulu biar bisa dihuni).</li>
             <li><b>2. Beli &amp; Langsung Pasang:</b> Ketuk tombol harga — barang otomatis terpasang di kamar terpilih!</li>
-            <li><b>3. Tab Renovasi, Peliharaan, &amp; Staf:</b> Upgrade bangunan &amp; tema di Renovasi, adopsi hewan di Peliharaan, dan rekrut/atur gaji staf di tab Staf.</li>
+            <li><b>3. Renovasi &amp; Staf:</b> Sekarang punya aplikasi sendiri di Beranda HP Juragan supaya lebih lega.</li>
           </ul>
           <button type="button" class="phone-guide-btn" id="btn-dismiss-shop-guide">Tutup Panduan</button>
         </div>
@@ -222,11 +255,11 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
       </div>
       <div class="phone-shop-tabs">${tabsHtml}</div>
       ${
-        view.shopCategory !== 'renovasi' && view.shopCategory !== 'peliharaan' && view.shopCategory !== 'staf'
+        activeShopCat !== 'peliharaan'
           ? `
             <div class="phone-room-bar">
-              <span class="phone-room-bar-lbl">Kamar:</span>
-              <div class="phone-room-pills">${roomPills}</div>
+              <label class="phone-room-bar-lbl" for="phone-shop-room-select">Kamar:</label>
+              <select id="phone-shop-room-select" class="phone-room-select" aria-label="Pilih Kamar Tujuan">${roomOptions}</select>
             </div>
           `
           : ''
@@ -236,6 +269,65 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
         ${bodyHtml}
       </div>
     `;
+}
+
+/** Aplikasi Renovasi Kos terpisah di Beranda HP. */
+export function renderRenovasiApp(st: GameState, view: ShopTabView): string {
+  const activeRoom = st.rooms[view.shopRoomIdx] ?? st.rooms[0];
+  const requestedWifiRoom = !st.upgrades.wifi_pro
+    ? st.rooms.find(
+        (r) => r.tenant?.complaint && !r.tenant.complaint.resolved && r.tenant.complaint.kind === 'wifi_pro'
+      )
+    : undefined;
+  const ctx: ShopSectionCtx = {
+    st,
+    view,
+    activeRoom,
+    requestedPaint: null,
+    requestedAc: false,
+    requestedWifiRoom,
+    renderCatalogCards: () => '',
+    decorIds: [],
+  };
+  return `
+    <div class="phone-app-header renov-header">
+      <button id="phone-go-home" class="phone-back-btn">←</button>
+      <div class="phone-header-copy phone-header-summary">
+        <div class="wa-chat-name">Renovasi Kos</div>
+        <div class="shop-bal-pill">${formatRp(st.money)}</div>
+      </div>
+    </div>
+    <div class="phone-scroll-body phone-shop-body">
+      ${renderShopRenovasiSection(ctx)}
+    </div>
+  `;
+}
+
+/** Aplikasi Staf & Gaji terpisah di Beranda HP. */
+export function renderStaffApp(st: GameState): string {
+  const activeRoom = st.rooms[0];
+  const ctx: ShopSectionCtx = {
+    st,
+    view: { shopCategory: 'staf', shopRoomIdx: 0, renovasiFilter: 'all', showShopGuide: false },
+    activeRoom,
+    requestedPaint: null,
+    requestedAc: false,
+    requestedWifiRoom: undefined,
+    renderCatalogCards: () => '',
+    decorIds: [],
+  };
+  return `
+    <div class="phone-app-header staff-header">
+      <button id="phone-go-home" class="phone-back-btn">←</button>
+      <div class="phone-header-copy phone-header-summary">
+        <div class="wa-chat-name">Staf &amp; Gaji</div>
+        <div class="shop-bal-pill">${formatRp(st.money)}</div>
+      </div>
+    </div>
+    <div class="phone-scroll-body phone-shop-body">
+      ${renderShopStaffSection(ctx)}
+    </div>
+  `;
 }
 
 interface ShopSectionCtx {
