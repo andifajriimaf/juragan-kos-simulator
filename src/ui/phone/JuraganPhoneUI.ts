@@ -106,10 +106,6 @@ export class JuraganPhoneUI {
       // ignore storage errors
     }
 
-    document.getElementById('phone-close-btn')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.close();
-    }, { signal: this.abort.signal });
     document.getElementById('phone-nav-back')?.addEventListener('click', () => {
       sfx.playClick();
       if (this.activeTab === 'wa' && this.activeWaMsgId) {
