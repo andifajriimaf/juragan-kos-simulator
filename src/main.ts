@@ -22,6 +22,7 @@ import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrat
 import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createDefaultUpgrades, createInitialState, createRoom, getFrontOfRoomTrashCoords, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/save/saveState';
 import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/save/saveBackup';
 import { SaveManager } from './game/save/saveManager';
+import { runUnlockAllForTesting } from './game/testModeUnlock';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/save/checkpoint';
 import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from './game/save/saveSlots';
 import { decodeSaveCode, encodeSaveCode, isValidSaveState } from './game/save/saveCode';
@@ -735,12 +736,26 @@ class JuraganKosGame {
     };
   }
 
-  private phoneWaCallbacks(): Pick<PhoneCallbacks, 'onResolvePaidComplaint' | 'onClaimWishReward' | 'onOpenShop' | 'onSendRentReminder' | 'onNotifyDoorPackage' | 'onMarkWaRead'> {
+  private phoneWaCallbacks(): Pick<PhoneCallbacks, 'onResolvePaidComplaint' | 'onClaimWishReward' | 'onOpenShop' | 'onSendRentReminder' | 'onQuickReplyWa' | 'onNotifyDoorPackage' | 'onMarkWaRead'> {
     return {
       onResolvePaidComplaint: (roomIdx) => this.resolvePaidComplaint(roomIdx),
       onClaimWishReward: (roomIdx) => this.claimWishReward(roomIdx),
       onOpenShop: () => this.openPhone('shop'),
       onSendRentReminder: (roomIdx) => this.sendRentReminderWa(roomIdx),
+      onQuickReplyWa: (msgId, replyText) => {
+        const msg = (this.state.whatsappMessages || []).find((m) => m.id === msgId);
+        if (!msg || msg.replyText) return;
+        msg.replyText = replyText;
+        msg.read = true;
+        const room = msg.roomIndex >= 0 ? this.state.rooms[msg.roomIndex] : undefined;
+        if (room?.tenant && room.tenant.name === msg.senderName) {
+          this.adjustTenantSatisfaction(room.tenant, 1);
+        }
+        sfx.playClick();
+        this.toast(`Balasan WA ke ${msg.senderName} terkirim ✓✓`, 'ok');
+        this.save();
+        this.phone.render();
+      },
       onNotifyDoorPackage: () => this.notifyDoorPackageWa(),
       onMarkWaRead: () => {
         (this.state.whatsappMessages || []).forEach((m) => {
@@ -1912,6 +1927,36 @@ class JuraganKosGame {
       this.openSettingsModal();
     });
 
+    document.getElementById('btn-sandbox-start')!.addEventListener('click', () => {
+      sfx.playClick();
+      this.openModal(
+        'Mode Tes — Pilih Varian',
+        `
+          <div class="dialog-bubble" style="margin-bottom:12px; font-size:13px;">
+            Dua-duanya mulai dari <b>Hari 1</b> dan bisa diganti kapan saja dari Pengaturan → Mode Tes
+            (pindah varian selalu mereset permainan ke awal).
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <button id="btn-test-variant-money" class="btn-primary" style="width:100%; padding:12px;">💰 Mode Tes: Duit Saja (Main dari Awal)</button>
+            <button id="btn-test-variant-unlock" class="btn-success" style="width:100%; padding:12px;">🏙️ Mode Tes: Duit + Semua Aset Terbuka</button>
+          </div>
+        `,
+      );
+      const startVariant = (variant: 'money-only' | 'unlock-all') => {
+        this.closeModal();
+        this.lockLandscapeNow();
+        sfx.playCash();
+        if (!this.hasExistingSave) {
+          this.world.setPlayerAppearance(this.state.player);
+        }
+        this.unlockAllForTesting(variant);
+        this.hasExistingSave = true;
+        this.enterGame();
+      };
+      document.getElementById('btn-test-variant-money')?.addEventListener('click', () => startVariant('money-only'));
+      document.getElementById('btn-test-variant-unlock')?.addEventListener('click', () => startVariant('unlock-all'));
+    });
+
     const titleHost: TitleScreenHost = {
       getState: () => this.state,
       setState: (next) => {
@@ -2285,7 +2330,8 @@ class JuraganKosGame {
     c.resolved = true;
     ensureStoryProgress(this.state).complaintsResolvedCount += 1;
     const wa = (this.state.whatsappMessages || []).find((m) => m.complaintId === c.id);
-    if (wa) wa.replyText = 'Oke siap, tukang langsung saya kirim buat perbaiki sekarang ya!';
+    // Balasan pilihan Juragan di WhatsApp tidak boleh ditimpa saat keluhan diselesaikan.
+    if (wa && !wa.replyText) wa.replyText = 'Oke siap, tukang langsung saya kirim buat perbaiki sekarang ya!';
     this.clampRating(0.15);
     sfx.playCash();
     this.toast(`Biaya perbaikan −${formatRupiah(c.repairCost)}. ${t.name} lega & Rating +0.15!`);
@@ -2304,7 +2350,8 @@ class JuraganKosGame {
     if (newRent > (t.agreedRent || 0)) t.agreedRent = newRent;
     this.adjustTenantSatisfaction(t, 15);
     const wa = (this.state.whatsappMessages || []).find((m) => m.complaintId === c.id);
-    if (wa) wa.replyText = 'Sudah saya pasang/ganti sesuai permintaan ya, semoga makin betah!';
+    // Pertahankan balasan yang sudah dipilih Juragan; isi otomatis hanya bila belum ada.
+    if (wa && !wa.replyText) wa.replyText = 'Sudah saya pasang/ganti sesuai permintaan ya, semoga makin betah!';
     this.clampRating(0.25);
     sfx.playCash();
       this.toast(`${t.name} super senang! Kepuasan +15%, Rating +0,25★, & sewa Kamar ${room.id} jadi ${formatRupiah(t.agreedRent || newRent)}/10 hari!`);
@@ -3144,11 +3191,34 @@ class JuraganKosGame {
       },
       enterPhotoMode: () => this.enterPhotoMode(),
       startHudOnboardingTour: (force) => this.startHudOnboardingTour(force),
+      unlockAllForTesting: (variant) => this.unlockAllForTesting(variant),
+      closePauseMenu: () => this.closePauseMenu(),
       openHelpModal: () => this.openHelpModal(),
       openExportSaveModal: () => this.openExportSaveModal(),
       openImportSaveModal: () => this.openImportSaveModal(),
       appVersion: () => APP_VERSION,
     };
+  }
+
+  private unlockAllForTesting(variant: 'money-only' | 'unlock-all' = 'unlock-all') {
+    // Setiap varian Mode Tes SELALU mulai dari awal (Hari 1): pindah varian mereset
+    // permainan, jadi aset dari varian sebelumnya tidak ikut terbawa. Hanya karakter
+    // pemain & nama kos yang dipertahankan.
+    const fresh = createInitialState(getDifficulty(this.state).id);
+    fresh.player = { ...this.state.player };
+    fresh.kosName = this.state.kosName;
+    this.state = fresh;
+    runUnlockAllForTesting({
+      state: this.state,
+      ensureRisk: () => this.ensureRisk(),
+      ensureRoomsAligned: () => this.ensureRoomsAligned(),
+      getAvailableRoomRents: () => this.getAvailableRoomRents(),
+      getExistingTenantNames: () => this.getExistingTenantNames(),
+      pushWaComplaint: (roomIndex, complaint) => this.pushWaComplaint(roomIndex, complaint),
+      spawnLaundryCustomer: (silent) => this.spawnLaundryCustomer(silent),
+      syncAndSave: () => this.syncAndSave(),
+      toast: (msg, tone) => this.toast(msg, tone),
+    }, variant);
   }
 
   private getAvailableRoomRents(): number[] {
@@ -4587,7 +4657,7 @@ class JuraganKosGame {
   private closePauseMenu() {
     this.elPauseOverlay.classList.add('hidden');
     this.modalOpen = false;
-    this.controls.setEnabled(true);
+    if (this.started) this.controls.setEnabled(true);
     this.clock.getDelta();
     this.lastRenderTime = 0;
     this.lastPlayerInputAt = performance.now();

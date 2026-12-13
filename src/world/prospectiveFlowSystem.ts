@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GameState } from '../types';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
-import { removeAndDispose } from './disposeObject';
+import { removeAndDispose } from './disposeObject.ts';
 
 export type ProspectivePhase = 'arriving_sidewalk' | 'arriving_gate' | 'waiting';
 
@@ -19,6 +19,12 @@ export interface DepartingProspectiveState {
   exitX: number;
 }
 
+export interface NightGuestArrivalState {
+  stage: 0 | 1 | 2;
+  targetX: number;
+  targetZ: number;
+}
+
 export interface ProspectiveRoomSlot {
   door: { targetAngle: number };
   tenantRig: AnimatedFbxCharacter | null;
@@ -29,6 +35,7 @@ export interface ProspectiveFlowHost {
   readonly rooms: ReadonlyArray<ProspectiveRoomSlot>;
   readonly prospectiveRig: AnimatedFbxCharacter | null;
   readonly nightGuestRig: AnimatedFbxCharacter | null;
+  nightGuestArrival?: NightGuestArrivalState | null;
   prospectivePhase: ProspectivePhase;
   movingInTenant: MovingInTenantState | null;
   departingProspective: DepartingProspectiveState | null;
@@ -134,27 +141,53 @@ export function updateProspectiveFlowSystem(
     }
   }
 
-  // 3. Rejected prospective tenant walking back out through the gate and down the sidewalk
+  // 3. Rejected prospective tenant walking back out through the front gate and down the front sidewalk
   if (host.departingProspective) {
     const dp = host.departingProspective;
     const pos = dp.rig.group.position;
-    const tx = dp.stage === 0 ? 0.35 : dp.exitX;
-    const tz = 6.92;
+    if (dp.stage === 0 && pos.z >= 4.75) {
+      dp.stage = 1;
+    }
+    if (dp.stage === 1 && pos.z >= 6.65) {
+      dp.stage = 2;
+    }
+    const tx = dp.stage < 2 ? 0.2 : dp.exitX;
+    const tz = dp.stage === 0 ? 4.95 : 6.92;
     const dx = tx - pos.x;
     const dz = tz - pos.z;
     const dist = Math.hypot(dx, dz);
     if (dist < 0.35) {
-      if (dp.stage === 0) {
-        dp.stage = 1;
+      if (dp.stage < 2) {
+        dp.stage += 1;
       } else {
         removeAndDispose(host.scene, dp.rig.group);
         host.departingProspective = null;
       }
     } else {
       const step = Math.min(dist, dt * 2.1);
-      const { dirX, dirZ } = host.steerAroundActors(dp.rig.group, pos, dx, dz, state, false);
+      let dirX: number;
+      let dirZ: number;
+      if (dp.stage === 2) {
+        // Sudah di trotoar depan: jalan lurus menyusuri trotoar tanpa berbelok balik ke halaman/belakang kos
+        dirX = dx / dist;
+        dirZ = dz / dist;
+      } else {
+        const steered = host.steerAroundActors(dp.rig.group, pos, dx, dz, state, false);
+        dirX = steered.dirX;
+        dirZ = steered.dirZ;
+        // Jangan pernah terbelok mundur ke belakang kos saat keluar lewat gerbang depan!
+        if (dz > 0.1 && dirZ < 0.35) {
+          dirZ = 0.65;
+          const nLen = Math.hypot(dirX, dirZ) || 1;
+          dirX /= nLen;
+          dirZ /= nLen;
+        }
+      }
       pos.x += dirX * step;
       pos.z += dirZ * step;
+      if (dp.stage < 2 && pos.z < 3.4) {
+        pos.z = 3.4;
+      }
       pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
       dp.rig.group.rotation.y = Math.atan2(dirX, dirZ);
       dp.rig.setWalking(true);
@@ -162,5 +195,44 @@ export function updateProspectiveFlowSystem(
     }
   }
 
-  host.nightGuestRig?.update(dt);
+  // 4. Night guest walks in from the outer sidewalk -> front gate -> target room porch (no pop-in!)
+  if (host.nightGuestRig) {
+    const ng = host.nightGuestRig;
+    const arr = host.nightGuestArrival;
+    if (arr) {
+      const pos = ng.group.position;
+      const tx = arr.stage < 2 ? 0.2 : arr.targetX;
+      const tz = arr.stage === 0 ? 6.92 : arr.stage === 1 ? 4.35 : arr.targetZ;
+      const dx = tx - pos.x;
+      const dz = tz - pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.28) {
+        if (arr.stage === 0) {
+          arr.stage = 1;
+        } else if (arr.stage === 1) {
+          arr.stage = 2;
+        } else {
+          pos.set(arr.targetX, 0.14, arr.targetZ);
+          ng.group.rotation.y = Math.PI;
+          ng.setWalking(false);
+          host.nightGuestArrival = null;
+        }
+      } else {
+        const step = Math.min(dist, dt * 1.95);
+        const steered =
+          arr.stage === 0
+            ? { dirX: dx / dist, dirZ: dz / dist }
+            : host.steerAroundActors(ng.group, pos, dx, dz, state, false);
+        pos.x += steered.dirX * step;
+        pos.z += steered.dirZ * step;
+        pos.y = pos.z >= 6.02 ? 0.13 : pos.z <= -1.4 ? 0.14 : 0.02;
+        if (arr.stage > 0) {
+          host.resolveNpcColliderPushout(pos, state, false);
+        }
+        ng.group.rotation.y = Math.atan2(steered.dirX, steered.dirZ);
+        ng.setWalking(true);
+      }
+    }
+    ng.update(dt);
+  }
 }

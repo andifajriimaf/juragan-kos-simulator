@@ -20,8 +20,9 @@ import { handlePhoneScreenClick } from './screenActions.ts';
 import { renderWhatsAppTab } from './whatsAppTab.ts';
 import { renderShopTab } from './shopTab.ts';
 import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
+import { isPhoneTheme, PHONE_THEME_KEY, renderPhoneThemeTab, type PhoneTheme } from './themeTab.ts';
 
-export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'rival';
+export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'rival' | 'theme';
 export type { ShopCategoryTab };
 import type { ShopCategoryTab } from './shopTab.ts';
 
@@ -32,6 +33,7 @@ export interface PhoneCallbacks {
   onClaimWishReward: (roomIndex: number) => void;
   onOpenShop: () => void;
   onSendRentReminder: (roomIndex: number) => void;
+  onQuickReplyWa?: (msgId: string, replyText: string) => void;
   onNotifyDoorPackage?: () => void;
   onMarkWaRead: () => void;
   onBuyPaint: (roomIndex: number, paintId: WallPaintId) => void;
@@ -86,7 +88,7 @@ export class JuraganPhoneUI {
   showShopGuide = false;
   showWaGuide = false;
   showInstallmentForm = false;
-  phoneTheme: 'daylight' | 'glass' | 'superapp' = 'daylight';
+  phoneTheme: PhoneTheme = 'daylight';
   state: GameState | null = null;
   cb: PhoneCallbacks;
 
@@ -96,10 +98,8 @@ export class JuraganPhoneUI {
     this.screenEl = document.getElementById('phone-screen-body')!;
     this.deviceEl = document.getElementById('phone-device');
     try {
-      const savedTheme = localStorage.getItem('juragan_kos_phone_theme_v1');
-      if (savedTheme === 'glass' || savedTheme === 'daylight' || savedTheme === 'superapp') {
-        this.phoneTheme = savedTheme;
-      }
+      const savedTheme = localStorage.getItem(PHONE_THEME_KEY);
+      if (isPhoneTheme(savedTheme)) this.phoneTheme = savedTheme;
     } catch {
       // ignore storage errors
     }
@@ -177,11 +177,11 @@ export class JuraganPhoneUI {
 
     const statusTime = document.getElementById('phone-status-time');
     if (statusTime) statusTime.textContent = formatClock(st.timeOfDay);
-    const statusWeather = document.getElementById('phone-status-weather');
-    if (statusWeather) statusWeather.textContent = st.weather === 'rain' ? 'Hujan' : st.weather === 'snow' ? 'Salju' : 'Cerah';
     if (this.deviceEl) this.deviceEl.dataset.phoneTheme = this.phoneTheme;
 
-    if (this.activeTab === 'home') {
+    if (this.activeTab === 'theme') {
+      this.screenEl.innerHTML = renderPhoneThemeTab(this.phoneTheme);
+    } else if (this.activeTab === 'home') {
       this.screenEl.innerHTML = renderHomeTab(st, {
         phoneTheme: this.phoneTheme,
         showPhoneGuide: this.showPhoneGuide,

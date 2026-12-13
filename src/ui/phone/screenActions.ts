@@ -8,6 +8,7 @@ import type { FurnitureType, GameState, GlobalUpgradeType, KosThemeId, StaffId, 
 import { sfx } from '../../audio/index.ts';
 import type { PhoneAppTab, PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { ShopCategoryTab } from './shopTab.ts';
+import { isPhoneTheme, PHONE_THEME_KEY, type PhoneTheme } from './themeTab.ts';
 
 /** State HP yang boleh dibaca/diubah handler klik (disediakan oleh shell HP). */
 export interface PhoneScreenHost {
@@ -27,7 +28,7 @@ export interface PhoneScreenHost {
   showWaGuide: boolean;
   showShopGuide: boolean;
   showInstallmentForm: boolean;
-  phoneTheme: 'daylight' | 'glass' | 'superapp';
+  phoneTheme: PhoneTheme;
   render(): void;
 }
 
@@ -124,16 +125,17 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
   // ── Layar utama ──
   const themeBtn = pick('[data-phone-theme]');
   if (themeBtn) {
-    const next = themeBtn.dataset.phoneTheme as 'daylight' | 'glass' | 'superapp';
-    if (next === host.phoneTheme) return true;
+    const next = themeBtn.dataset.phoneTheme;
+    if (!isPhoneTheme(next) || next === host.phoneTheme) return true;
     click();
     host.phoneTheme = next;
     try {
-      localStorage.setItem('juragan_kos_phone_theme_v1', next);
+      localStorage.setItem(PHONE_THEME_KEY, next);
     } catch {
       // ignore
     }
     host.render();
+    host.screenEl.querySelector<HTMLElement>(`[data-phone-theme="${next}"]`)?.focus({ preventScroll: true });
     return true;
   }
   const appBtn = pick('[data-app]');
@@ -166,6 +168,15 @@ function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {
       case 'chase-rent':
         host.cb.onSendRentReminder(roomIdx);
         break;
+      case 'quick-reply': {
+        click();
+        const msgId = waAction.dataset.waMsgId ?? '';
+        const replyText = waAction.dataset.waReply ?? '';
+        if (msgId && replyText) {
+          host.cb.onQuickReplyWa?.(msgId, replyText);
+        }
+        break;
+      }
       case 'claim':
         host.cb.onClaimWishReward(roomIdx);
         break;
