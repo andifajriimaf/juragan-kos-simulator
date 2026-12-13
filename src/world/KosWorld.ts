@@ -42,6 +42,13 @@ import { NightLampHalos } from './nightLampHalos';
 import { ConstructionAnimation, type ConstructionKind } from './constructionAnimation';
 import { WeatherSkySystem, type WeatherSkyHost } from './weatherSkySystem';
 import {
+  stepKoiPondAnimation,
+  stepLaundryAnimation,
+  stepWarungAnimation,
+  type KoiPondAnimHost,
+  type SideBusinessAnimHost,
+} from './sideBusinessAnimSystem';
+import {
   updateStreetWalkersSystem,
   updateTrafficSystem,
   type StreetWalkerEntity,
@@ -4756,44 +4763,39 @@ export class KosWorld {
     return { inRoom, playerFloor, showRoofA, showRoofB };
   }
 
-  private updateKoiPond(elapsed: number, playerPos: THREE.Vector3) {
-    // Animate luxury centerpiece koi pond (swimming koi + expanding ripples) when owned & near camera!
-    if (this.kolamMewahGroup.visible && Math.hypot(playerPos.x - 7.45, playerPos.z - 1.65) < 20) {
-      const cxK = 7.45;
-      const czK = 1.65;
-      for (const koi of this.kolamMewahKoi) {
-        const ang = elapsed * koi.speed + koi.phase;
-        koi.mesh.position.x = cxK + Math.cos(ang) * koi.radius;
-        koi.mesh.position.z = czK + Math.sin(ang) * koi.radius;
-        koi.mesh.rotation.y = -ang + (koi.speed > 0 ? 0 : Math.PI);
-      }
-      for (let i = 0; i < this.kolamMewahRipples.length; i++) {
-        const rp = this.kolamMewahRipples[i];
-        const phase = (elapsed * 0.65 + i / this.kolamMewahRipples.length) % 1;
-        const sc = 0.6 + phase * 1.65;
-        rp.scale.set(sc, sc, 1);
-        (rp.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.45;
-      }
-      for (const drop of this.kolamMewahDrops) {
-        const t = (elapsed * 1.35 + drop.phase) % 1;
-        let r = 0;
-        let y = 0.32;
-        if (drop.tier === 0) {
-          // Top spire jet spraying up & arcing down into upper bowl (y: 1.96 -> 2.32 -> 1.56)
-          r = 0.06 + t * 0.36;
-          y = 1.94 + Math.sin(t * Math.PI) * 0.42 - t * 0.38;
-        } else if (drop.tier === 1) {
-          // Cascading from upper bowl rim (r=0.48, y=1.56) into lower bowl (r=0.72, y=0.96)
-          r = 0.47 + t * 0.24;
-          y = 1.56 - t * t * 0.6;
-        } else {
-          // Cascading from lower bowl rim (r=0.88, y=0.96) into koi pond surface (r=1.18, y=0.32)
-          r = 0.87 + t * 0.3;
-          y = 0.96 - t * t * 0.64;
-        }
-        drop.mesh.position.set(cxK + Math.cos(drop.angle) * r, y, czK + Math.sin(drop.angle) * r);
-      }
+  private _koiPondHost: KoiPondAnimHost | null = null;
+  private _sideBusinessAnimHost: SideBusinessAnimHost | null = null;
+
+  private getSideBusinessAnimHost(): SideBusinessAnimHost {
+    let host = this._sideBusinessAnimHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get laundryMachines() { return self.laundryMachines; },
+        get laundryCustomerVisuals() { return self.laundryCustomerVisuals; },
+        get departingLaundryCustomers() { return self.departingLaundryCustomers; },
+        get warungCustomerVisuals() { return self.warungCustomerVisuals; },
+        get departingWarungCustomers() { return self.departingWarungCustomers; },
+        get customerNearLaundryDoor() { return self.customerNearLaundryDoor; },
+        set customerNearLaundryDoor(v: boolean) { self.customerNearLaundryDoor = v; },
+      };
+      this._sideBusinessAnimHost = host;
     }
+    return host;
+  }
+
+  private updateKoiPond(elapsed: number, playerPos: THREE.Vector3) {
+    let host = this._koiPondHost;
+    if (!host) {
+      host = {
+        kolamMewahGroup: this.kolamMewahGroup,
+        kolamMewahKoi: this.kolamMewahKoi,
+        kolamMewahRipples: this.kolamMewahRipples,
+        kolamMewahDrops: this.kolamMewahDrops,
+      };
+      this._koiPondHost = host;
+    }
+    stepKoiPondAnimation(host, elapsed, playerPos);
   }
 
   private _fountainHost: FountainAnimHost | null = null;
@@ -5146,134 +5148,11 @@ export class KosWorld {
   }
 
   private updateLaundryMachines(dt: number, elapsed: number, state: GameState) {
-    // Animate spinning stacked washer (bottom) & dryer (top) drums, swirling water, warm heat glow, & vibration!
-    if (state.sideBusiness === 'laundry' && state.laundry) {
-      state.laundry.machines.forEach((m, i) => {
-        const vm = this.laundryMachines[i];
-        if (!vm) return;
-        const isWashing = m.status === 'washing';
-        const isDrying = m.status === 'drying';
-        vm.waterDisc.visible = isWashing;
-        vm.dryerGlowDisc.visible = isDrying;
-        if (isWashing) {
-          vm.drumSpinGroup.rotation.z += dt * 8.5;
-          vm.waterDisc.rotation.z = Math.sin(elapsed * 6.5 + i * 1.3) * 0.28;
-          vm.group.position.x = vm.baseX + Math.sin(elapsed * 42 + i * 2) * 0.0045;
-        } else if (isDrying) {
-          vm.dryerSpinGroup.rotation.z -= dt * 6.2;
-          vm.group.position.x = vm.baseX + Math.sin(elapsed * 32 + i * 2) * 0.003;
-        } else {
-          vm.group.position.x = vm.baseX;
-        }
-        vm.badge.position.y = 1.48 + (m.status === 'done' ? Math.sin(elapsed * 5.5 + i) * 0.08 : 0);
-      });
-      let nearDoor = false;
-      for (const vis of this.laundryCustomerVisuals.values()) {
-        const wp = vis.wpIdx < vis.waypoints.length ? vis.waypoints[vis.wpIdx] : null;
-        const goalX = wp ? wp[0] : vis.targetX;
-        const goalZ = wp ? wp[1] : vis.targetZ;
-        const dx = goalX - vis.root.position.x;
-        const dz = goalZ - vis.root.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.08) {
-          const step = Math.min(dist, dt * 1.7);
-          vis.root.position.x += (dx / dist) * step;
-          vis.root.position.z += (dz / dist) * step;
-          vis.root.rotation.y = Math.atan2(dx, dz);
-          vis.rig?.setWalking(true);
-        } else if (wp && vis.wpIdx < vis.waypoints.length - 1) {
-          vis.root.position.x = goalX;
-          vis.root.position.z = goalZ;
-          vis.wpIdx += 1;
-          vis.rig?.setWalking(true);
-        } else {
-          vis.root.position.x = vis.targetX;
-          vis.root.position.z = vis.targetZ;
-          vis.root.rotation.y = Math.PI;
-          vis.rig?.setWalking(false);
-        }
-        if (Math.hypot(vis.root.position.x + 1.65, vis.root.position.z - 3.65) < 1.35) {
-          nearDoor = true;
-        }
-        vis.rig?.update(dt);
-        vis.badge.position.y = 2.15 + Math.sin(elapsed * 3.5) * 0.06;
-      }
-      // Walk served customers smoothly out through the glass door & down the sidewalk before despawning!
-      for (let i = this.departingLaundryCustomers.length - 1; i >= 0; i--) {
-        const dep = this.departingLaundryCustomers[i];
-        const wp = dep.waypoints[dep.wpIdx];
-        if (!wp) {
-          dep.root.parent?.remove(dep.root);
-          this.departingLaundryCustomers.splice(i, 1);
-          continue;
-        }
-        const dx = wp[0] - dep.root.position.x;
-        const dz = wp[1] - dep.root.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.14) {
-          const step = Math.min(dist, dt * 1.8);
-          dep.root.position.x += (dx / dist) * step;
-          dep.root.position.z += (dz / dist) * step;
-          dep.root.rotation.y = Math.atan2(dx, dz);
-          dep.rig?.setWalking(true);
-          dep.rig?.update(dt);
-        } else if (dep.wpIdx < dep.waypoints.length - 1) {
-          dep.wpIdx += 1;
-          dep.rig?.setWalking(true);
-          dep.rig?.update(dt);
-        } else {
-          dep.root.parent?.remove(dep.root);
-          this.departingLaundryCustomers.splice(i, 1);
-          continue;
-        }
-        if (Math.hypot(dep.root.position.x + 1.65, dep.root.position.z - 3.65) < 1.35) {
-          nearDoor = true;
-        }
-      }
-      this.customerNearLaundryDoor = nearDoor;
-    }
-
+    stepLaundryAnimation(this.getSideBusinessAnimHost(), dt, elapsed, state);
   }
 
   private updateWarungCustomers(dt: number, elapsed: number, state: GameState) {
-    // Animate interactive Warung Blok B customers walking in, waiting at counter, & departing!
-    if (state.sideBusiness === 'warung') {
-      for (const vis of this.warungCustomerVisuals.values()) {
-        const dx = vis.targetX - vis.root.position.x;
-        const dz = vis.targetZ - vis.root.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.06) {
-          const step = Math.min(dist, dt * 1.55);
-          vis.root.position.x += (dx / dist) * step;
-          vis.root.position.z += (dz / dist) * step;
-          vis.root.rotation.y = Math.atan2(dx, dz);
-          vis.rig?.setWalking(true);
-        } else {
-          vis.root.rotation.y = Math.PI;
-          vis.rig?.setWalking(false);
-        }
-        vis.rig?.update(dt);
-        vis.badge.position.y = 2.15 + Math.sin(elapsed * 3.5) * 0.06;
-      }
-      for (let i = this.departingWarungCustomers.length - 1; i >= 0; i--) {
-        const dep = this.departingWarungCustomers[i];
-        const dx = dep.exitX - dep.root.position.x;
-        const dz = dep.exitZ - dep.root.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.2) {
-          const step = Math.min(dist, dt * 1.7);
-          dep.root.position.x += (dx / dist) * step;
-          dep.root.position.z += (dz / dist) * step;
-          dep.root.rotation.y = Math.atan2(dx, dz);
-          dep.rig?.setWalking(true);
-          dep.rig?.update(dt);
-        } else {
-          dep.root.parent?.remove(dep.root);
-          this.departingWarungCustomers.splice(i, 1);
-        }
-      }
-    }
-
+    stepWarungAnimation(this.getSideBusinessAnimHost(), dt, elapsed, state);
   }
 
   private updateTraffic(dt: number, playerPos: THREE.Vector3) {
@@ -5307,6 +5186,10 @@ export class KosWorld {
     this.interactables.length = 0;
     this.colliders.length = 0;
     this.actorPositions.length = 0;
+    this.actorPool.length = 0;
+    this.outdoorRigPool.length = 0;
+    this.trafficCollidersPool.length = 0;
+    this.trafficCollidersOut.length = 0;
     this.occludingMeshes.clear();
     this.occlusionMissStreak.clear();
   }

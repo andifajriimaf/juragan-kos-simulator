@@ -1,0 +1,309 @@
+import * as THREE from 'three';
+import type { GameState } from '../types';
+import { disposeObject3D } from './disposeObject';
+
+export interface LaundryMachineVisualRef {
+  readonly group: THREE.Object3D;
+  readonly baseX: number;
+  readonly drumSpinGroup: THREE.Object3D;
+  readonly dryerSpinGroup: THREE.Object3D;
+  readonly waterDisc: THREE.Object3D;
+  readonly dryerGlowDisc: THREE.Object3D;
+  readonly badge: THREE.Object3D;
+}
+
+export interface WalkableRigRef {
+  setWalking(walking: boolean): void;
+  update(dt: number): void;
+}
+
+export interface LaundryCustomerVisualRef {
+  readonly root: THREE.Object3D;
+  readonly badge: THREE.Object3D;
+  readonly rig?: WalkableRigRef | null;
+  readonly targetX: number;
+  readonly targetZ: number;
+  readonly waypoints: ReadonlyArray<readonly [number, number]>;
+  wpIdx: number;
+}
+
+export interface DepartingLaundryCustomerRef {
+  readonly root: THREE.Object3D;
+  readonly rig?: WalkableRigRef | null;
+  readonly waypoints: ReadonlyArray<readonly [number, number]>;
+  wpIdx: number;
+}
+
+export interface WarungCustomerVisualRef {
+  readonly root: THREE.Object3D;
+  readonly badge: THREE.Object3D;
+  readonly rig?: WalkableRigRef | null;
+  readonly targetX: number;
+  readonly targetZ: number;
+}
+
+export interface DepartingWarungCustomerRef {
+  readonly root: THREE.Object3D;
+  readonly rig?: WalkableRigRef | null;
+  readonly exitX: number;
+  readonly exitZ: number;
+}
+
+export interface KoiFishRef {
+  readonly mesh: THREE.Object3D;
+  readonly radius: number;
+  readonly speed: number;
+  readonly phase: number;
+}
+
+export interface KoiDropRef {
+  readonly mesh: THREE.Object3D;
+  readonly tier: number;
+  readonly angle: number;
+  readonly phase: number;
+}
+
+export interface SideBusinessAnimHost {
+  readonly laundryMachines: readonly LaundryMachineVisualRef[];
+  readonly laundryCustomerVisuals: ReadonlyMap<string, LaundryCustomerVisualRef>;
+  readonly departingLaundryCustomers: DepartingLaundryCustomerRef[];
+  readonly warungCustomerVisuals: ReadonlyMap<string, WarungCustomerVisualRef>;
+  readonly departingWarungCustomers: DepartingWarungCustomerRef[];
+  customerNearLaundryDoor: boolean;
+}
+
+export interface KoiPondAnimHost {
+  readonly kolamMewahGroup: THREE.Object3D;
+  readonly kolamMewahKoi: readonly KoiFishRef[];
+  readonly kolamMewahRipples: readonly THREE.Mesh[];
+  readonly kolamMewahDrops: readonly KoiDropRef[];
+}
+
+const LAUNDRY_DOOR_X = -1.65;
+const LAUNDRY_DOOR_Z = 3.65;
+const LAUNDRY_DOOR_SENSOR_RADIUS = 1.35;
+const KOI_POND_CENTER_X = 7.45;
+const KOI_POND_CENTER_Z = 1.65;
+const KOI_POND_CULL_RADIUS = 20;
+
+function removeAndDisposeNode(root: THREE.Object3D): void {
+  root.parent?.remove(root);
+  disposeObject3D(root);
+}
+
+export function stepLaundryAnimation(
+  host: SideBusinessAnimHost,
+  dt: number,
+  elapsed: number,
+  state: GameState
+): void {
+  if (state.sideBusiness !== 'laundry' || !state.laundry) return;
+
+  const machines = state.laundry.machines;
+  for (let i = 0; i < machines.length; i++) {
+    const machine = machines[i];
+    const visual = host.laundryMachines[i];
+    if (!visual) continue;
+
+    const isWashing = machine.status === 'washing';
+    const isDrying = machine.status === 'drying';
+    visual.waterDisc.visible = isWashing;
+    visual.dryerGlowDisc.visible = isDrying;
+
+    if (isWashing) {
+      visual.drumSpinGroup.rotation.z += dt * 8.5;
+      visual.waterDisc.rotation.z = Math.sin(elapsed * 6.5 + i * 1.3) * 0.28;
+      visual.group.position.x = visual.baseX + Math.sin(elapsed * 42 + i * 2) * 0.0045;
+    } else if (isDrying) {
+      visual.dryerSpinGroup.rotation.z -= dt * 6.2;
+      visual.group.position.x = visual.baseX + Math.sin(elapsed * 32 + i * 2) * 0.003;
+    } else {
+      visual.group.position.x = visual.baseX;
+    }
+
+    visual.badge.position.y =
+      1.48 + (machine.status === 'done' ? Math.sin(elapsed * 5.5 + i) * 0.08 : 0);
+  }
+
+  let nearDoor = false;
+
+  for (const vis of host.laundryCustomerVisuals.values()) {
+    const wp = vis.wpIdx < vis.waypoints.length ? vis.waypoints[vis.wpIdx] : null;
+    const goalX = wp ? wp[0] : vis.targetX;
+    const goalZ = wp ? wp[1] : vis.targetZ;
+    const dx = goalX - vis.root.position.x;
+    const dz = goalZ - vis.root.position.z;
+    const dist = Math.hypot(dx, dz);
+
+    if (dist > 0.08) {
+      const step = Math.min(dist, dt * 1.7);
+      vis.root.position.x += (dx / dist) * step;
+      vis.root.position.z += (dz / dist) * step;
+      vis.root.rotation.y = Math.atan2(dx, dz);
+      vis.rig?.setWalking(true);
+    } else if (wp && vis.wpIdx < vis.waypoints.length - 1) {
+      vis.root.position.x = goalX;
+      vis.root.position.z = goalZ;
+      vis.wpIdx += 1;
+      vis.rig?.setWalking(true);
+    } else {
+      vis.root.position.x = vis.targetX;
+      vis.root.position.z = vis.targetZ;
+      vis.root.rotation.y = Math.PI;
+      vis.rig?.setWalking(false);
+    }
+
+    if (
+      Math.hypot(vis.root.position.x - LAUNDRY_DOOR_X, vis.root.position.z - LAUNDRY_DOOR_Z) <
+      LAUNDRY_DOOR_SENSOR_RADIUS
+    ) {
+      nearDoor = true;
+    }
+
+    vis.rig?.update(dt);
+    vis.badge.position.y = 2.15 + Math.sin(elapsed * 3.5) * 0.06;
+  }
+
+  for (let i = host.departingLaundryCustomers.length - 1; i >= 0; i--) {
+    const dep = host.departingLaundryCustomers[i];
+    const wp = dep.waypoints[dep.wpIdx];
+    if (!wp) {
+      removeAndDisposeNode(dep.root);
+      host.departingLaundryCustomers.splice(i, 1);
+      continue;
+    }
+
+    const dx = wp[0] - dep.root.position.x;
+    const dz = wp[1] - dep.root.position.z;
+    const dist = Math.hypot(dx, dz);
+
+    if (dist > 0.14) {
+      const step = Math.min(dist, dt * 1.8);
+      dep.root.position.x += (dx / dist) * step;
+      dep.root.position.z += (dz / dist) * step;
+      dep.root.rotation.y = Math.atan2(dx, dz);
+      dep.rig?.setWalking(true);
+      dep.rig?.update(dt);
+    } else if (dep.wpIdx < dep.waypoints.length - 1) {
+      dep.wpIdx += 1;
+      dep.rig?.setWalking(true);
+      dep.rig?.update(dt);
+    } else {
+      removeAndDisposeNode(dep.root);
+      host.departingLaundryCustomers.splice(i, 1);
+      continue;
+    }
+
+    if (
+      Math.hypot(dep.root.position.x - LAUNDRY_DOOR_X, dep.root.position.z - LAUNDRY_DOOR_Z) <
+      LAUNDRY_DOOR_SENSOR_RADIUS
+    ) {
+      nearDoor = true;
+    }
+  }
+
+  host.customerNearLaundryDoor = nearDoor;
+}
+
+export function stepWarungAnimation(
+  host: SideBusinessAnimHost,
+  dt: number,
+  elapsed: number,
+  state: GameState
+): void {
+  if (state.sideBusiness !== 'warung') return;
+
+  for (const vis of host.warungCustomerVisuals.values()) {
+    const dx = vis.targetX - vis.root.position.x;
+    const dz = vis.targetZ - vis.root.position.z;
+    const dist = Math.hypot(dx, dz);
+
+    if (dist > 0.06) {
+      const step = Math.min(dist, dt * 1.55);
+      vis.root.position.x += (dx / dist) * step;
+      vis.root.position.z += (dz / dist) * step;
+      vis.root.rotation.y = Math.atan2(dx, dz);
+      vis.rig?.setWalking(true);
+    } else {
+      vis.root.rotation.y = Math.PI;
+      vis.rig?.setWalking(false);
+    }
+
+    vis.rig?.update(dt);
+    vis.badge.position.y = 2.15 + Math.sin(elapsed * 3.5) * 0.06;
+  }
+
+  for (let i = host.departingWarungCustomers.length - 1; i >= 0; i--) {
+    const dep = host.departingWarungCustomers[i];
+    const dx = dep.exitX - dep.root.position.x;
+    const dz = dep.exitZ - dep.root.position.z;
+    const dist = Math.hypot(dx, dz);
+
+    if (dist > 0.2) {
+      const step = Math.min(dist, dt * 1.7);
+      dep.root.position.x += (dx / dist) * step;
+      dep.root.position.z += (dz / dist) * step;
+      dep.root.rotation.y = Math.atan2(dx, dz);
+      dep.rig?.setWalking(true);
+      dep.rig?.update(dt);
+    } else {
+      removeAndDisposeNode(dep.root);
+      host.departingWarungCustomers.splice(i, 1);
+    }
+  }
+}
+
+export function stepKoiPondAnimation(
+  host: KoiPondAnimHost,
+  elapsed: number,
+  playerPos: THREE.Vector3
+): void {
+  if (!host.kolamMewahGroup.visible) return;
+  if (
+    Math.hypot(playerPos.x - KOI_POND_CENTER_X, playerPos.z - KOI_POND_CENTER_Z) >=
+    KOI_POND_CULL_RADIUS
+  ) {
+    return;
+  }
+
+  for (let i = 0; i < host.kolamMewahKoi.length; i++) {
+    const koi = host.kolamMewahKoi[i];
+    const ang = elapsed * koi.speed + koi.phase;
+    koi.mesh.position.x = KOI_POND_CENTER_X + Math.cos(ang) * koi.radius;
+    koi.mesh.position.z = KOI_POND_CENTER_Z + Math.sin(ang) * koi.radius;
+    koi.mesh.rotation.y = -ang + (koi.speed > 0 ? 0 : Math.PI);
+  }
+
+  const rippleCount = host.kolamMewahRipples.length;
+  for (let i = 0; i < rippleCount; i++) {
+    const rp = host.kolamMewahRipples[i];
+    const phase = (elapsed * 0.65 + i / rippleCount) % 1;
+    const sc = 0.6 + phase * 1.65;
+    rp.scale.set(sc, sc, 1);
+    if (rp.material instanceof THREE.MeshBasicMaterial) {
+      rp.material.opacity = (1 - phase) * 0.45;
+    }
+  }
+
+  for (let i = 0; i < host.kolamMewahDrops.length; i++) {
+    const drop = host.kolamMewahDrops[i];
+    const t = (elapsed * 1.35 + drop.phase) % 1;
+    let r = 0;
+    let y = 0.32;
+    if (drop.tier === 0) {
+      r = 0.06 + t * 0.36;
+      y = 1.94 + Math.sin(t * Math.PI) * 0.42 - t * 0.38;
+    } else if (drop.tier === 1) {
+      r = 0.47 + t * 0.24;
+      y = 1.56 - t * t * 0.6;
+    } else {
+      r = 0.87 + t * 0.3;
+      y = 0.96 - t * t * 0.64;
+    }
+    drop.mesh.position.set(
+      KOI_POND_CENTER_X + Math.cos(drop.angle) * r,
+      y,
+      KOI_POND_CENTER_Z + Math.sin(drop.angle) * r
+    );
+  }
+}
