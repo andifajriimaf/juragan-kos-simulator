@@ -3771,6 +3771,21 @@ class JuraganKosGame {
       openLaundry: () => {
         this.state.sideBusiness = 'laundry';
         this.ensureLaundry();
+        // Bangunan laundry muncul sekarang — kalau pemain sedang berdiri di dalam
+        // lahannya (mis. habis klik papan di depan), geser keluar ke depan pintu
+        // supaya tidak ketelan bangunan / nembus ke dalam secara tiba-tiba.
+        {
+          const isLux = Boolean(this.state.upgrades.laundry_mewah);
+          const p = this.controls.playerPos;
+          if (isPointInsideLaundryInterior(p.x, p.z, isLux)) {
+            if (isLux) {
+              p.set((LAUNDRY_LOT.doorMinX + LAUNDRY_LOT.doorMaxX) / 2, 0, LAUNDRY_LOT.doorZ + 1.3);
+            } else {
+              p.set((LAUNDRY_BASIC_LOT.doorMinX + LAUNDRY_BASIC_LOT.doorMaxX) / 2, 0, LAUNDRY_BASIC_LOT.doorZ - 0.95);
+            }
+            this.controls.clearWalkTarget();
+          }
+        }
         this.laundrySpawnTimer = 1.5;
         if (this.isLaundryOpen() && this.state.laundry!.customers.length === 0) {
           this.spawnLaundryCustomer(true);
