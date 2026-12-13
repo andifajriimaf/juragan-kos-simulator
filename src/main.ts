@@ -22,7 +22,6 @@ import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrat
 import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createDefaultUpgrades, createInitialState, createRoom, getFrontOfRoomTrashCoords, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/save/saveState';
 import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/save/saveBackup';
 import { SaveManager } from './game/save/saveManager';
-import { runUnlockAllForTesting } from './game/testModeUnlock';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/save/checkpoint';
 import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from './game/save/saveSlots';
 import { decodeSaveCode, encodeSaveCode, isValidSaveState } from './game/save/saveCode';
@@ -1927,36 +1926,6 @@ class JuraganKosGame {
       this.openSettingsModal();
     });
 
-    document.getElementById('btn-sandbox-start')!.addEventListener('click', () => {
-      sfx.playClick();
-      this.openModal(
-        'Mode Tes — Pilih Varian',
-        `
-          <div class="dialog-bubble" style="margin-bottom:12px; font-size:13px;">
-            Dua-duanya mulai dari <b>Hari 1</b> dan bisa diganti kapan saja dari Pengaturan → Mode Tes
-            (pindah varian selalu mereset permainan ke awal).
-          </div>
-          <div style="display:flex; flex-direction:column; gap:10px;">
-            <button id="btn-test-variant-money" class="btn-primary" style="width:100%; padding:12px;">💰 Mode Tes: Duit Saja (Main dari Awal)</button>
-            <button id="btn-test-variant-unlock" class="btn-success" style="width:100%; padding:12px;">🏙️ Mode Tes: Duit + Semua Aset Terbuka</button>
-          </div>
-        `,
-      );
-      const startVariant = (variant: 'money-only' | 'unlock-all') => {
-        this.closeModal();
-        this.lockLandscapeNow();
-        sfx.playCash();
-        if (!this.hasExistingSave) {
-          this.world.setPlayerAppearance(this.state.player);
-        }
-        this.unlockAllForTesting(variant);
-        this.hasExistingSave = true;
-        this.enterGame();
-      };
-      document.getElementById('btn-test-variant-money')?.addEventListener('click', () => startVariant('money-only'));
-      document.getElementById('btn-test-variant-unlock')?.addEventListener('click', () => startVariant('unlock-all'));
-    });
-
     const titleHost: TitleScreenHost = {
       getState: () => this.state,
       setState: (next) => {
@@ -3191,34 +3160,11 @@ class JuraganKosGame {
       },
       enterPhotoMode: () => this.enterPhotoMode(),
       startHudOnboardingTour: (force) => this.startHudOnboardingTour(force),
-      unlockAllForTesting: (variant) => this.unlockAllForTesting(variant),
-      closePauseMenu: () => this.closePauseMenu(),
       openHelpModal: () => this.openHelpModal(),
       openExportSaveModal: () => this.openExportSaveModal(),
       openImportSaveModal: () => this.openImportSaveModal(),
       appVersion: () => APP_VERSION,
     };
-  }
-
-  private unlockAllForTesting(variant: 'money-only' | 'unlock-all' = 'unlock-all') {
-    // Setiap varian Mode Tes SELALU mulai dari awal (Hari 1): pindah varian mereset
-    // permainan, jadi aset dari varian sebelumnya tidak ikut terbawa. Hanya karakter
-    // pemain & nama kos yang dipertahankan.
-    const fresh = createInitialState(getDifficulty(this.state).id);
-    fresh.player = { ...this.state.player };
-    fresh.kosName = this.state.kosName;
-    this.state = fresh;
-    runUnlockAllForTesting({
-      state: this.state,
-      ensureRisk: () => this.ensureRisk(),
-      ensureRoomsAligned: () => this.ensureRoomsAligned(),
-      getAvailableRoomRents: () => this.getAvailableRoomRents(),
-      getExistingTenantNames: () => this.getExistingTenantNames(),
-      pushWaComplaint: (roomIndex, complaint) => this.pushWaComplaint(roomIndex, complaint),
-      spawnLaundryCustomer: (silent) => this.spawnLaundryCustomer(silent),
-      syncAndSave: () => this.syncAndSave(),
-      toast: (msg, tone) => this.toast(msg, tone),
-    }, variant);
   }
 
   private getAvailableRoomRents(): number[] {
