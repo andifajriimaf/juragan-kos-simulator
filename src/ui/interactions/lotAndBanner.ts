@@ -6,6 +6,7 @@
 import type { GameState } from '../../types.ts';
 import { formatRp as formatRupiah, GLOBAL_UPGRADES } from '../../data/data.ts';
 import { createRoom } from '../../game/save/saveState.ts';
+import { canOpenBlockB, occupiedCount } from '../../game/progressionRules.ts';
 import type { DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
 import { sfx } from '../../audio/index.ts';
 
@@ -57,15 +58,15 @@ export function performFutureLotInteraction(host: LotAndBannerHost): void {
 export function performAdjacentLotInteraction(host: LotAndBannerHost): void {
   const st = host.currentState();
   if (st.upgrades.lahan_baru) return;
-  const blockARooms = st.rooms.filter((r) => r.block === 'A');
-  const blockAOccupied = blockARooms.filter((r) => r.tenant !== null).length;
-  const blockBUnlocked =
-    Boolean(st.upgrades.lantai_2) && blockARooms.length >= 6 && blockAOccupied >= blockARooms.length;
+  // Aturan 2: Lahan Blok B butuh Lantai 2 Blok A dibangun + kamar Lt.2-nya penuh.
+  const floor2Rooms = st.rooms.filter((r) => (r.block ?? 'A') === 'A' && r.floor === 2);
+  const blockBUnlocked = canOpenBlockB(st);
   if (!blockBUnlocked) {
     sfx.playClick();
     const lt2Status = st.upgrades.lantai_2 ? '✓ Sudah dibangun' : '✗ Belum dibangun (HP → Toko Online → Renovasi → Ekspansi)';
-    const roomTarget = st.upgrades.lantai_2 ? blockARooms.length : 6;
-    const roomStatus = `${blockAOccupied}/${roomTarget} kamar terisi`;
+    const roomStatus = floor2Rooms.length > 0
+      ? `${occupiedCount(floor2Rooms)}/${floor2Rooms.length} kamar Lantai 2 terisi`
+      : 'Lantai 2 belum ada';
     host.openBlockingDialogue({
       speakerName: 'Papan Tanah Dijual — Lahan Sebelah',
       speakerRole: 'Belum Terbuka',
@@ -73,7 +74,7 @@ export function performAdjacentLotInteraction(host: LotAndBannerHost): void {
         `Lahan Kos Blok B belum bisa dibeli sekarang.\n\n` +
         `Untuk membuka pembelian lahan ini, selesaikan dulu:\n` +
         `• Bangun Kos Blok A Lantai 2: ${lt2Status}\n` +
-        `• Penuhi semua kamar Kos Blok A: ${roomStatus}`,
+        `• Penuhi semua kamar Lantai 2 Blok A: ${roomStatus}`,
       choices: [
         {
           label: 'Oke, Mengerti',

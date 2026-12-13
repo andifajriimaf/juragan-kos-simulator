@@ -22,6 +22,7 @@ import {
   salaryOfferOptions,
 } from '../../game/economy/staffSalary.ts';
 import { escapeHtml } from '../html.ts';
+import { canBuildBlockBFloor2, canBuildFloor2, canOpenBlockB } from '../../game/progressionRules.ts';
 
 export type ShopCategoryTab = 'furnitur' | 'kamar_mandi' | 'dekor_cat' | 'renovasi' | 'peliharaan' | 'staf';
 
@@ -303,18 +304,18 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
           <button class="phone-renov-chip ${rf === 'fasilitas' ? 'active' : ''}" data-renov-filter="fasilitas">Fasilitas</button>
         </div>
       `;
-    const blockARooms = st.rooms.filter((r) => r.block === 'A');
-    const blockBUnlocked =
-      Boolean(st.upgrades.lantai_2) &&
-      blockARooms.length >= 6 &&
-      blockARooms.every((r) => r.tenant !== null);
+    // Aturan progresi: Blok B butuh Lantai 2 dibangun + kamar Lt.2 Blok A penuh.
+    const blockBUnlocked = canOpenBlockB(st);
     const filteredUpgrades = GLOBAL_UPGRADES.filter((u) => rf === 'all' || upgCategoryOf(u.id) === rf);
     const upgCards = filteredUpgrades.map((upg) => {
       const bought = st.upgrades[upg.id];
       const buyOnSiteOnly = upg.id === 'lahan_baru' && !bought;
       const needsZone2 = upg.id === 'kolam_mewah' && !st.upgrades.lahan_baru;
-      const needsBlockBPre = upg.id === 'blok_b_lantai_2' && (!st.upgrades.lahan_baru || !st.upgrades.lantai_2);
-      const lockedByPre = needsZone2 || needsBlockBPre || buyOnSiteOnly;
+      // Lantai 2 Blok A: wajib kamar dasar penuh + furnitur dasar lengkap (aturan 1).
+      const needsFloor2Pre = upg.id === 'lantai_2' && !canBuildFloor2(st);
+      // Lantai 2 Blok B: wajib Blok B Lt.1 penuh (aturan 2).
+      const needsBlockBPre = upg.id === 'blok_b_lantai_2' && !canBuildBlockBFloor2(st);
+      const lockedByPre = needsZone2 || needsFloor2Pre || needsBlockBPre || buyOnSiteOnly;
       const canBuy = !bought && !lockedByPre && st.money >= upg.price;
       const cat = upgCategoryOf(upg.id);
       const btnText = bought
@@ -325,9 +326,11 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
             : 'Butuh Blok A Lt.2 & Penuh'
           : needsZone2
             ? 'Buka Zona 2 Dulu'
-            : needsBlockBPre
-              ? 'Butuh Lt.2 & Blok B'
-              : formatRp(upg.price);
+            : needsFloor2Pre
+              ? 'Kamar Dasar Belum Lengkap'
+              : needsBlockBPre
+                ? 'Blok B Lt.1 Belum Penuh'
+                : formatRp(upg.price);
       const isReqUpg = upg.id === 'wifi_pro' && Boolean(requestedWifiRoom);
       const showLoanHint = upg.id === 'lantai_2' && !bought && !lockedByPre && !canBuy;
       return `

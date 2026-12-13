@@ -20,6 +20,7 @@ import {
 } from './types';
 import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrateFurniture } from './game/core/furniture';
 import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createDefaultUpgrades, createInitialState, createRoom, getFrontOfRoomTrashCoords, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/save/saveState';
+import { blockBMissingRequirements, canBuildBlockBFloor2, canBuildFloor2, canOpenBlockB, floor2MissingRequirements } from './game/progressionRules';
 import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/save/saveBackup';
 import { SaveManager } from './game/save/saveManager';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/save/checkpoint';
@@ -851,9 +852,25 @@ class JuraganKosGame {
           this.toast('Beli Zona Kedua (Lahan Blok B) dulu untuk membuka Kolam Koi Mewah Tengah!', 'warn');
           return;
         }
-        if (id === 'blok_b_lantai_2' && (!this.state.upgrades.lantai_2 || !this.state.upgrades.lahan_baru)) {
+        if (id === 'lantai_2' && !canBuildFloor2(this.state)) {
           sfx.playAlert();
-          this.toast('Bangun Lantai 2 Blok A & beli Lahan Blok B dulu sebelum tingkatkan Lantai 2 Blok B!', 'warn');
+          this.toast(
+            `Lantai 2 belum bisa dibangun. Syarat: ${floor2MissingRequirements(this.state).join(' + ')}.`,
+            'warn'
+          );
+          return;
+        }
+        if (id === 'lahan_baru' && !canOpenBlockB(this.state)) {
+          sfx.playAlert();
+          this.toast(
+            `Lahan Blok B belum bisa dibuka. Syarat: ${blockBMissingRequirements(this.state).join(' + ')}.`,
+            'warn'
+          );
+          return;
+        }
+        if (id === 'blok_b_lantai_2' && !canBuildBlockBFloor2(this.state)) {
+          sfx.playAlert();
+          this.toast('Lantai 2 Blok B butuh Lantai 2 Blok A, Lahan Blok B, dan semua kamar Blok B Lt.1 (301–303) sudah terisi!', 'warn');
           return;
         }
         if (id === 'laundry_mewah' && this.state.sideBusiness !== 'laundry') {
@@ -5053,6 +5070,12 @@ class JuraganKosGame {
         this.world.playStaffGesture('shake', 1.1);
         this.world.playNightGuestGesture('shake', 1.1);
         this.toast('Kang Ujang berhasil menertibkan & memulangkan tamu jam malam! (+Rating)');
+        // Aturan 5: kerja selesai dikabarkan sendiri lewat WA, tanpa disuruh.
+        this.pushWaSimple(
+          Math.max(0, this.state.nightGuest.roomIndex),
+          'Juragan, tamu jam malam tanpa izin sudah saya tertibkan & pulangkan. Kos aman lagi 👍',
+          { name: 'Kang Ujang', role: 'Penjaga & Kebersihan Kos' }
+        );
         this.syncAndSave();
       }
   }
@@ -5060,6 +5083,21 @@ class JuraganKosGame {
   private tickHourChangeEvents(prevHour: number, curHour: number): void {
       if (curHour !== prevHour) {
         this.refreshTenantActivities();
+        // Aturan 4: laundry tutup jam 18.00 → Kang Ujang izin pulang lewat WA (bukan jaga 24 jam).
+        if (
+          prevHour < 18 &&
+          curHour >= 18 &&
+          this.state.sideBusiness === 'laundry' &&
+          this.state.staffHired &&
+          !isStaffOnStrike(this.state, 'ujang', this.state.day)
+        ) {
+          this.pushWaSimple(
+            0,
+            'Juragan, laundry sudah tutup jam 18.00. Halaman & gerbang sudah saya cek aman — Kang Ujang izin pulang dulu ya, besok pagi saya masuk lagi jam 06.00. 🙏',
+            { name: 'Kang Ujang', role: 'Penjaga & Kebersihan Kos' }
+          );
+          this.syncAndSave();
+        }
         if (curHour === 21) {
           sfx.playBell();
           this.toast('Sudah jam 21.00 malam! Ketuk tombol Tidur di kanan bawah untuk istirahat & pulihkan Energi 100%.', 'warn');

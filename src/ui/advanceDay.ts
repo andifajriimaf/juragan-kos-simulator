@@ -409,6 +409,12 @@ function settleTenDayBillingAndStaff(ctx: AdvanceDayCtx): void {
         ? `Kang Ujang menyapu bersih halaman kos & tampak bersemangat (moral ${getStaffMorale(st, 'ujang')}%).`
         : 'Kang Ujang menyapu bersih halaman kos pagi ini.'
     );
+    // Aturan 5: sapu halaman dikerjakan sendiri tiap pagi, lalu dikabarkan lewat WA.
+    host.pushWaSimple(
+      0,
+      'Juragan, halaman kos sudah saya sapu bersih pagi ini. Sampah di teras & halaman sudah beres semua 👍',
+      { name: 'Kang Ujang', role: 'Penjaga & Kebersihan Kos' }
+    );
   }
 
   host.clearGreetedStreetNpcs();
