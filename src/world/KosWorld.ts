@@ -1226,10 +1226,9 @@ export class KosWorld {
   ): THREE.MeshStandardMaterial {
     if (this.isAndroidGpu) {
       // Fast Lambert shader on Android GPUs (3x-4x faster fragment throughput on Adreno 610/Mali, same crisp colors & textures!)
-      return new THREE.MeshLambertMaterial({
-        color,
-        map,
-      }) as unknown as THREE.MeshStandardMaterial;
+      const lambertParams: THREE.MeshLambertMaterialParameters = { color };
+      if (map) lambertParams.map = map;
+      return new THREE.MeshLambertMaterial(lambertParams) as unknown as THREE.MeshStandardMaterial;
     }
     const useBump = Boolean(map) && !this.isMobileGpu;
     if (useBump && !this.sharedBumpMap) {
