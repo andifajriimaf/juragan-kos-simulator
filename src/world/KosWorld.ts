@@ -502,6 +502,7 @@ export class KosWorld {
   private ojolSpawning = false;
   private ojolPkgBox: THREE.Mesh | null = null;
   private playerCarryPkgGroup: THREE.Group | null = null;
+  private playerCarryingProp = false;
   private doorDroppedPkgGroup: THREE.Group | null = null;
   private playerCarryKresekGroup: THREE.Group | null = null;
   private doorDroppedKresekGroup: THREE.Group | null = null;
@@ -649,6 +650,7 @@ export class KosWorld {
         }
         this.playerRig = char;
         this.playerRoot.add(char.group);
+        char.setCarrying(this.playerCarryingProp);
       })
       .catch((err) => logAssetError('Gagal memuat karakter pemain:', err));
   }
@@ -3571,6 +3573,10 @@ export class KosWorld {
   }
 
   private syncPlayerCarryProps(state: GameState) {
+    const held = state.laundry?.held ?? null;
+    const carryingPkg = Boolean(state.ojolOrder?.active && state.ojolOrder.pickedUp && !state.ojolOrder.placedAtDoor);
+    const carryingKresek = Boolean(state.buDewiOrder && state.buDewiOrder.pickedUp && !state.buDewiOrder.placedAtDoor);
+    this.playerCarryingProp = Boolean(held) || carryingPkg || carryingKresek;
     const self = this;
     syncPlayerCarryPropsVisuals(
       {

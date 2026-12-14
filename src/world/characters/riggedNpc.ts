@@ -459,15 +459,15 @@ export function createRiggedGlbNpc(
       if (sitBlend < 0.2 && (carryBlend > 0.01 || umbrellaBlend > 0.01)) {
         wasCarrying = true;
         if (carryBlend > 0.01 && umbrellaBlend > 0.01) {
-          aimBoneToward(bArmL, bForeL, 0.12, -0.72, 0.68, carryBlend);
-          aimBoneToward(bForeL, bHandL, -0.1, -0.05, 0.99, carryBlend);
+          aimBoneToward(bArmL, bForeL, 0.1, -0.52, 0.85, carryBlend);
+          aimBoneToward(bForeL, bHandL, -0.16, 0.1, 0.98, carryBlend);
           aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
           aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
         } else if (carryBlend > 0.01) {
-          aimBoneToward(bArmL, bForeL, 0.08, -0.72, 0.69, carryBlend);
-          aimBoneToward(bForeL, bHandL, -0.32, -0.05, 0.94, carryBlend);
-          aimBoneToward(bArmR, bForeR, -0.08, -0.72, 0.69, carryBlend);
-          aimBoneToward(bForeR, bHandR, 0.32, -0.05, 0.94, carryBlend);
+          aimBoneToward(bArmL, bForeL, 0.08, -0.52, 0.85, carryBlend);
+          aimBoneToward(bForeL, bHandL, -0.28, 0.1, 0.95, carryBlend);
+          aimBoneToward(bArmR, bForeR, -0.08, -0.52, 0.85, carryBlend);
+          aimBoneToward(bForeR, bHandR, 0.28, 0.1, 0.95, carryBlend);
         } else if (umbrellaBlend > 0.01) {
           aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
           aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
