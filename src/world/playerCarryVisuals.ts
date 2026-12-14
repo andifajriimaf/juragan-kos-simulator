@@ -59,7 +59,7 @@ function buildKresekMesh(host: PlayerCarryVisualsHost): THREE.Group {
 export function syncPlayerCarryPropsVisuals(host: PlayerCarryVisualsHost, state: GameState): void {
   if (!host.playerLaundryBasket) {
     const holder = new THREE.Group();
-    holder.position.set(0, 0.86, 0.34);
+    holder.position.set(0, 0.92, 0.34);
     const dirty = host.createLaundryBasketMesh(false);
     const clean = host.createLaundryBasketMesh(true);
     holder.add(dirty);
@@ -77,7 +77,7 @@ export function syncPlayerCarryPropsVisuals(host: PlayerCarryVisualsHost, state:
 
   if (!host.playerCarryPkgGroup) {
     const pg = new THREE.Group();
-    pg.position.set(0, 0.84, 0.32);
+    pg.position.set(0, 1.04, 0.34);
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.26), host.mat(0xd99b52, 0.82));
     pg.add(box);
     const tape = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.035, 0.06), host.mat(0x92400e, 0.7));
@@ -93,12 +93,12 @@ export function syncPlayerCarryPropsVisuals(host: PlayerCarryVisualsHost, state:
   host.playerCarryPkgGroup.visible = carryingPkg && !held;
   if (host.playerCarryPkgGroup.visible) {
     const isRainCarry = state.weather === 'rain' && host.playerRoot.position.z > -3.15;
-    host.playerCarryPkgGroup.position.set(isRainCarry ? 0.16 : 0, 0.84, 0.32);
+    host.playerCarryPkgGroup.position.set(isRainCarry ? 0.08 : 0, 1.04, 0.34);
   }
 
   if (!host.playerCarryKresekGroup) {
     const kg = buildKresekMesh(host);
-    kg.position.set(0.24, 0.66, 0.28);
+    kg.position.set(0.2, 0.76, 0.3);
     kg.visible = false;
     host.playerRoot.add(kg);
     host.playerCarryKresekGroup = kg;
@@ -106,7 +106,7 @@ export function syncPlayerCarryPropsVisuals(host: PlayerCarryVisualsHost, state:
   host.playerCarryKresekGroup.visible = carryingKresek && !held && !carryingPkg;
   if (host.playerCarryKresekGroup.visible) {
     const isRainKresek = state.weather === 'rain' && host.playerRoot.position.z > -3.15;
-    host.playerCarryKresekGroup.position.set(isRainKresek ? 0.24 : 0.0, 0.68, 0.3);
+    host.playerCarryKresekGroup.position.set(isRainKresek ? 0.2 : 0.0, 0.76, 0.3);
   }
 
   if (!host.doorDroppedKresekGroup) {
