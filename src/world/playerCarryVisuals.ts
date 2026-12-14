@@ -77,7 +77,7 @@ export function syncPlayerCarryPropsVisuals(host: PlayerCarryVisualsHost, state:
 
   if (!host.playerCarryPkgGroup) {
     const pg = new THREE.Group();
-    pg.position.set(0, 1.04, 0.34);
+    pg.position.set(0, 1.11, 0.33);
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.26), host.mat(0xd99b52, 0.82));
     pg.add(box);
     const tape = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.035, 0.06), host.mat(0x92400e, 0.7));
@@ -93,7 +93,7 @@ export function syncPlayerCarryPropsVisuals(host: PlayerCarryVisualsHost, state:
   host.playerCarryPkgGroup.visible = carryingPkg && !held;
   if (host.playerCarryPkgGroup.visible) {
     const isRainCarry = state.weather === 'rain' && host.playerRoot.position.z > -3.15;
-    host.playerCarryPkgGroup.position.set(isRainCarry ? 0.08 : 0, 1.04, 0.34);
+    host.playerCarryPkgGroup.position.set(isRainCarry ? 0.08 : 0, 1.11, 0.33);
   }
 
   if (!host.playerCarryKresekGroup) {
