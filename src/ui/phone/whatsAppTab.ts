@@ -143,6 +143,13 @@ export function getWaQuickReplies(msg: WhatsAppMessage): readonly string[] {
       'Siap, gerbang biar saya yang cek malam ini 🔐',
     ];
   }
+  if (/ganti rugi|nggak dianter|nggak diambil|hilang|ilang|telat|kecewa|parah|marah|😠|😡/.test(lower)) {
+    return [
+      'Maaf banget ya, sudah saya ganti rugi 🙏',
+      'Aduh kelupaan tadi, maaf banget nggak bakal terulang 😔',
+      'Iya maaf salah saya, lain kali langsung saya antar cepat!',
+    ];
+  }
   if (msg.complaintId || /bocor|rusak|mati|berisik|kotor|panas|bau|perbaik|tolong|keluh|mampet|rembes/.test(lower)) {
     return [
       'Siap, segera saya cek & bereskan ya 👍',
@@ -157,7 +164,7 @@ export function getWaQuickReplies(msg: WhatsAppMessage): readonly string[] {
       'Baik, kabari aja kalau ada kendala ya',
     ];
   }
-  if (/makasih|terima kasih|nyaman|betah|keren|senang|paket|kresek|makanan/.test(lower)) {
+  if (/makasih|terima kasih|nyaman|betah|keren|senang|mantap|enak|puas/.test(lower)) {
     return [
       'Sama-sama! Kabari kalau butuh apa-apa ya 😊',
       'Syukurlah, semoga makin betah di kos 🙏',
