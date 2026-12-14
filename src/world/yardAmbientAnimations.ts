@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { GameState } from '../types';
+import type { AABB } from './KosWorld.ts';
+import { resolveNpcColliderPushout, type ActorPosition } from './actorCollision.ts';
 import type { PetParts } from './petMeshes.ts';
 
 const CAT_SPOTS: ReadonlyArray<readonly [number, number]> = [
@@ -17,6 +19,9 @@ const DOG_SPOTS: ReadonlyArray<readonly [number, number]> = [
 ];
 
 const LEG_TROT_OFFSETS = [0, Math.PI, Math.PI, 0] as const;
+const PET_MIN_SEP = 0.72;
+const PET_AVOID_RADIUS = 1.05;
+const PET_ACTOR_MIN_SEP = 0.64;
 
 interface PetRoamState {
   tx: number;
@@ -33,6 +38,8 @@ export interface FountainAnimHost {
 export interface PetsAnimHost {
   readonly petCatGroup: THREE.Group | null;
   readonly petDogGroup: THREE.Group | null;
+  readonly actorPositions?: readonly ActorPosition[];
+  readonly colliders?: AABB[];
 }
 
 export function stepFountainAnimation(
@@ -118,8 +125,48 @@ function turnTowardsYaw(pet: THREE.Group, targetYaw: number, dt: number, turnRat
   pet.rotation.y += diff * Math.min(1, dt * turnRate);
 }
 
+function advancePetWithAvoidance(
+  pet: THREE.Group,
+  otherPet: THREE.Group | null,
+  goalDx: number,
+  goalDz: number,
+  dist: number,
+  step: number,
+  dt: number,
+  turnRate: number
+): void {
+  let dirX = goalDx / dist;
+  let dirZ = goalDz / dist;
+
+  if (otherPet && otherPet.visible) {
+    const ox = otherPet.position.x - pet.position.x;
+    const oz = otherPet.position.z - pet.position.z;
+    const oDist = Math.hypot(ox, oz);
+    if (oDist > 0.001 && oDist < PET_AVOID_RADIUS) {
+      const forwardDot = (ox * dirX + oz * dirZ) / oDist;
+      if (forwardDot > 0.15) {
+        const cross = dirX * oz - dirZ * ox;
+        const sideSign = cross >= 0 ? -1 : 1;
+        const avoidWeight = (1 - oDist / PET_AVOID_RADIUS) * 1.2;
+        dirX += -dirZ * sideSign * avoidWeight;
+        dirZ += dirX * sideSign * avoidWeight;
+        const len = Math.hypot(dirX, dirZ);
+        if (len > 0.001) {
+          dirX /= len;
+          dirZ /= len;
+        }
+      }
+    }
+  }
+
+  pet.position.x += dirX * step;
+  pet.position.z += dirZ * step;
+  turnTowardsYaw(pet, Math.atan2(dirX, dirZ), dt, turnRate);
+}
+
 function stepPetRoam(
   pet: THREE.Group,
+  otherPet: THREE.Group | null,
   spots: ReadonlyArray<readonly [number, number]>,
   dt: number,
   elapsed: number,
@@ -142,11 +189,12 @@ function stepPetRoam(
     pet.rotation.x = 0;
     if (roam.wait <= 0) {
       let next = spots[Math.floor(Math.random() * spots.length)];
-      for (
-        let tries = 0;
-        tries < 4 && Math.hypot(next[0] - pet.position.x, next[1] - pet.position.z) < 0.6;
-        tries++
-      ) {
+      for (let tries = 0; tries < 6; tries++) {
+        const tooCloseToSelf = Math.hypot(next[0] - pet.position.x, next[1] - pet.position.z) < 0.6;
+        const tooCloseToOther =
+          Boolean(otherPet && otherPet.visible) &&
+          Math.hypot(next[0] - otherPet!.position.x, next[1] - otherPet!.position.z) < 0.95;
+        if (!tooCloseToSelf && !tooCloseToOther) break;
         next = spots[Math.floor(Math.random() * spots.length)];
       }
       roam.tx = next[0];
@@ -161,8 +209,7 @@ function stepPetRoam(
   const dist = Math.hypot(dx, dz);
   if (dist > 0.1) {
     const step = Math.min(dist, dt * speed);
-    pet.position.x += (dx / dist) * step;
-    pet.position.z += (dz / dist) * step;
+    advancePetWithAvoidance(pet, otherPet, dx, dz, dist, step, dt, 7.5);
     const phase = ((pet.userData.petPhase as number | undefined) ?? 0) + (step / strideLen) * Math.PI;
     pet.userData.petPhase = phase;
     applyPetGait(pet, phase, true, dt, elapsed);
@@ -170,7 +217,6 @@ function stepPetRoam(
     pet.position.y = 0.02 + hop * hopAmp;
     pet.rotation.z = Math.sin(phase) * 0.015;
     pet.rotation.x = -hop * 0.018;
-    turnTowardsYaw(pet, Math.atan2(dx, dz), dt, 7.5);
   } else {
     pet.position.y = 0.02;
     pet.rotation.z = 0;
@@ -181,6 +227,7 @@ function stepPetRoam(
 
 function stepPetToSpot(
   pet: THREE.Group,
+  otherPet: THREE.Group | null,
   shelterX: number,
   shelterZ: number,
   dt: number,
@@ -194,21 +241,71 @@ function stepPetToSpot(
   const dist = Math.hypot(dx, dz);
   if (dist > 0.08) {
     const step = Math.min(dist, dt * speed);
-    pet.position.x += (dx / dist) * step;
-    pet.position.z += (dz / dist) * step;
+    advancePetWithAvoidance(pet, otherPet, dx, dz, dist, step, dt, 8.5);
     const phase = ((pet.userData.petPhase as number | undefined) ?? 0) + (step / 0.34) * Math.PI;
     pet.userData.petPhase = phase;
     applyPetGait(pet, phase, true, dt, elapsed);
     pet.position.y = 0.02 + Math.abs(Math.sin(phase)) * hopAmp;
     pet.rotation.z = Math.sin(phase) * 0.015;
     pet.rotation.x = 0;
-    turnTowardsYaw(pet, Math.atan2(dx, dz), dt, 8.5);
   } else {
     applyPetGait(pet, (pet.userData.petPhase as number | undefined) ?? 0, false, dt, elapsed);
     pet.position.set(shelterX, 0.02, shelterZ);
     turnTowardsYaw(pet, faceYaw, dt, 5);
     pet.rotation.z = 0;
     pet.rotation.x = 0;
+  }
+}
+
+function separatePets(cat: THREE.Group, dog: THREE.Group): void {
+  if (!cat.visible || !dog.visible) return;
+  let dx = dog.position.x - cat.position.x;
+  let dz = dog.position.z - cat.position.z;
+  let dist = Math.hypot(dx, dz);
+  if (dist >= PET_MIN_SEP) return;
+  if (dist < 0.001) {
+    dx = 1;
+    dz = 0;
+    dist = 1;
+  }
+  const halfPush = (PET_MIN_SEP - dist) * 0.5;
+  const nx = (dx / dist) * halfPush;
+  const nz = (dz / dist) * halfPush;
+  cat.position.x -= nx;
+  cat.position.z -= nz;
+  dog.position.x += nx;
+  dog.position.z += nz;
+}
+
+function pushPetOutOfActorsAndProps(
+  pet: THREE.Group,
+  otherPet: THREE.Group | null,
+  host: PetsAnimHost,
+  state: GameState
+): void {
+  if (!pet.visible) return;
+  const actors = host.actorPositions;
+  if (actors) {
+    for (let i = 0; i < actors.length; i++) {
+      const a = actors[i];
+      if (a.obj === pet || a.obj === otherPet) continue;
+      if (Math.abs(a.y - pet.position.y) > 1.2) continue;
+      const dx = pet.position.x - a.x;
+      const dz = pet.position.z - a.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < PET_ACTOR_MIN_SEP) {
+        if (dist > 0.001) {
+          const push = PET_ACTOR_MIN_SEP - dist;
+          pet.position.x += (dx / dist) * push;
+          pet.position.z += (dz / dist) * push;
+        } else {
+          pet.position.z += PET_ACTOR_MIN_SEP;
+        }
+      }
+    }
+  }
+  if (host.colliders) {
+    resolveNpcColliderPushout(pet.position, host.colliders, state);
   }
 }
 
@@ -219,20 +316,34 @@ export function stepPetsAnimation(
   state: GameState
 ): void {
   const cat = host.petCatGroup;
+  const dog = host.petDogGroup;
+
   if (cat) {
     if (state.weather === 'rain') {
-      stepPetToSpot(cat, -1.75, -2.15, dt, elapsed, 1.85, 0.016, 0.22);
+      stepPetToSpot(cat, dog, -1.75, -2.15, dt, elapsed, 1.85, 0.016, 0.22);
     } else {
-      stepPetRoam(cat, CAT_SPOTS, dt, elapsed, 1.35, 0.018, 0.34);
+      stepPetRoam(cat, dog, CAT_SPOTS, dt, elapsed, 1.35, 0.018, 0.34);
     }
   }
 
-  const dog = host.petDogGroup;
   if (dog) {
     if (state.weather === 'rain') {
-      stepPetToSpot(dog, -0.85, -2.15, dt, elapsed, 1.9, 0.022, -0.18);
+      stepPetToSpot(dog, cat, -0.85, -2.15, dt, elapsed, 1.9, 0.022, -0.18);
     } else {
-      stepPetRoam(dog, DOG_SPOTS, dt, elapsed, 1.4, 0.022, 0.38);
+      stepPetRoam(dog, cat, DOG_SPOTS, dt, elapsed, 1.4, 0.022, 0.38);
     }
+  }
+
+  if (cat && dog) {
+    separatePets(cat, dog);
+  }
+  if (cat) {
+    pushPetOutOfActorsAndProps(cat, dog, host, state);
+  }
+  if (dog) {
+    pushPetOutOfActorsAndProps(dog, cat, host, state);
+  }
+  if (cat && dog) {
+    separatePets(cat, dog);
   }
 }
