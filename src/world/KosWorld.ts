@@ -2849,7 +2849,7 @@ export class KosWorld {
                 mode: 'returning_yard',
                 waypoints: this.buildExitRoomWaypoints(rv, seat),
                 wpIdx: 0,
-                timer: 8.5 + ((idx * 2.9) % 6.5),
+                timer: 35 + ((idx * 4.3) % 20),
                 faceYaw: seat[2],
                 doorAutoClose: true,
                 benchSeat: sitOnBench ? seat : undefined,
@@ -2882,7 +2882,7 @@ export class KosWorld {
                 mode: 'returning_yard',
                 waypoints: this.buildExitRoomWaypoints(rv, spot),
                 wpIdx: 0,
-                timer: 8.0,
+                timer: 30 + ((idx * 3.5) % 16),
                 faceYaw: spot[2],
                 doorAutoClose: true,
               };
@@ -2895,33 +2895,34 @@ export class KosWorld {
             // Dynamic living yard hangout — ALWAYS walks out of their room first (opening door & descending stairs if Floor 2!)
             if (rig.group.parent !== this.scene) this.scene.add(rig.group);
             if (!rv.tenantRoam) {
-              // Spread tenants widely across Blok A & Blok B yards/verandas (never clumping in one spot or inside the central pond!)
-              const chatSpots: [number, number, number][] = state.upgrades.lahan_baru
-                ? [
-                    [-2.35, 3.85, Math.PI * 0.28],
-                    [11.8, 4.5, Math.PI * 0.72],
-                    [-3.1, -0.25, 0.12],
-                    [15.2, 4.2, -Math.PI * 0.75],
-                    [-0.8, 4.6, Math.PI * 0.85],
-                    [12.6, -0.25, 0.18],
-                    [2.4, -0.25, -0.2],
-                    [16.8, -0.25, -0.22],
-                    [3.1, 4.5, -Math.PI * 0.65],
-                    [13.8, 1.9, Math.PI * 0.3],
-                    [1.5, 1.85, Math.PI * 0.4],
-                    [7.45, 5.15, Math.PI],
-                  ]
-                : [
-                    [-2.35, 3.85, Math.PI * 0.28],
-                    [3.1, 4.5, -Math.PI * 0.65],
-                    [-3.1, -0.25, 0.12],
-                    [2.4, -0.25, -0.2],
-                    [-0.8, 4.6, Math.PI * 0.85],
-                    [1.5, 1.85, Math.PI * 0.4],
-                    [-2.2, 2.9, -Math.PI * 0.3],
-                    [4.2, 1.8, -Math.PI * 0.55],
-                    [0.3, 3.6, Math.PI],
-                  ];
+              // Fixed, obstacle-free hangout spots (own veranda, dispenser, gazebo, or spaced yard spots)
+              const chatSpots: [number, number, number][] = [];
+              if (rv.floor === 1) {
+                chatSpots.push([rv.centerX + 0.65, -1.85, 0]);
+              }
+              if (state.upgrades.dispenser_bersama) {
+                chatSpots.push([4.85, -2.55, Math.PI * 0.5]);
+              }
+              if (state.yardDecor?.gazebo_taman) {
+                chatSpots.push([-3.55, 2.8, -Math.PI * 0.5]);
+              }
+              if (state.upgrades.lahan_baru) {
+                chatSpots.push(
+                  [-2.35, 3.85, Math.PI * 0.28],
+                  [12.4, 4.45, Math.PI * 0.72],
+                  [15.6, 4.1, -Math.PI * 0.75],
+                  [2.4, 0.3, Math.PI * 0.35],
+                  [13.6, 2.25, Math.PI * 0.45]
+                );
+              } else {
+                chatSpots.push(
+                  [-2.35, 3.85, Math.PI * 0.28],
+                  [2.8, 3.85, -Math.PI * 0.65],
+                  [2.4, 0.3, Math.PI * 0.35],
+                  [-1.85, 0.45, Math.PI * 0.25],
+                  [1.6, 4.55, Math.PI]
+                );
+              }
               const spot = chatSpots[idx % chatSpots.length];
               rig.setSitting(false);
               rig.setWalking(true);
@@ -2932,7 +2933,7 @@ export class KosWorld {
                 mode: 'returning_yard',
                 waypoints: this.buildExitRoomWaypoints(rv, spot),
                 wpIdx: 0,
-                timer: 3.5 + ((idx * 3.1) % 7.5),
+                timer: 30 + ((idx * 3.7) % 18),
                 faceYaw: spot[2],
                 doorAutoClose: true,
               };
