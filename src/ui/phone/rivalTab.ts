@@ -86,7 +86,7 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
   const { st, view, rival, tier, sp, achRows, arcBadges, buyMelatiBtn, activeCount, claimedCount } = ctx;
   return     view.rivalTab === 'rival'
       ? `
-          <div class="bill-card" style="background:linear-gradient(135deg,#eef2ff,#f5f3ff);border-color:#c4b5fd;">
+          <div class="bill-card rival-vs-card" style="background:linear-gradient(135deg,#eef2ff,#f5f3ff);border-color:#c4b5fd;">
             <div class="cal-detail-top">
               <strong>${escapeHtml(st.kosName || 'Kos Berkah')} vs ${escapeHtml(rival.rivalKosName)}</strong>
               <span class="cal-pill ${rival.isWinning ? 'event' : 'due'}">${rival.bought ? 'Diakuisisi!' : rival.isWinning ? 'Unggul!' : 'Tertinggal'}</span>
