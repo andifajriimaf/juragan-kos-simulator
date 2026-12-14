@@ -75,7 +75,7 @@ export interface HudUpdateHost {
   updateLaundryServeBar(): void;
   elements: HudElements;
   cache: HudCache;
-  openPhone(tab: 'wa' | 'billing'): void;
+  openPhone(tab: 'wa' | 'billing' | 'staf'): void;
   toast(msg: string, variant?: 'ok' | 'warn' | 'danger'): void;
 }
 
@@ -302,6 +302,9 @@ function updateHudAlertPills(host: HudUpdateHost): void {
       if (alerts.dueCount > 0) {
         pills.push(`<button type="button" class="hud-alert-pill due" data-alert-act="billing">💸 ${alerts.dueCount} Tagihan</button>`);
       }
+      if (alerts.staffStrikeCount > 0) {
+        pills.push(`<button type="button" class="hud-alert-pill rival" data-alert-act="staff_strike">⚠️ Staf Mogok</button>`);
+      }
       alertsEl.innerHTML = pills.join('');
       alertsEl.querySelectorAll<HTMLButtonElement>('[data-alert-act]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -317,6 +320,10 @@ function updateHudAlertPills(host: HudUpdateHost): void {
                 : 'Semua lampu kamar sudah menyala normal.'
             );
           } else if (act === 'billing') host.openPhone('billing');
+          else if (act === 'staff_strike') {
+            host.openPhone('staf');
+            host.toast('Staf sedang mogok karena gaji tertunggak — lunasi di menu Staf HP!', 'warn');
+          }
           else if (act === 'gate') host.toast('Calon anak kos sedang menunggu di depan gerbang kos!');
           else if (act === 'rival')
             host.toast('Juragan Somad (Rival Kos Melati) menunggu di depan gerbang — dekati untuk bicara!');

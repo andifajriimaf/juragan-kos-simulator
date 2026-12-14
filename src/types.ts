@@ -194,6 +194,7 @@ export interface TenantData {
   trait?: TenantTrait;
   satisfaction?: number; // 0..100 (default 72)
   lastSatisfactionDelta?: number; // Perubahan kepuasan hari ini untuk ringkasan malam
+  zeroSatisfactionDays?: number; // Hari berturut-turut kepuasan kritis (<=5%) sebelum pamit pindah
   depositPaid?: number; // Deposit 1 bulan saat masuk sebagai pengaman
   storyArcId?: NamedArcId;
   storyArcStep?: number; // 0..3 (3 = selesai)

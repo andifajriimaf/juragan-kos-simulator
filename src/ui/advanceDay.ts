@@ -10,6 +10,12 @@ import { computeRoomRent, formatRp as formatRupiah, generateProspectiveTenant } 
 import { getRoomBlock } from '../game/economy/roomRent.ts';
 import { finalizeBillingCycleForTenant } from '../game/economy/rentUpgrade.ts';
 import {
+  evaluateZeroSatisfactionMoveOut,
+  pruneLongSessionHistory,
+  resolveOvernightOjolOrder,
+  tickPendingRentNegotiations,
+} from '../game/core/qaResilience.ts';
+import {
   BILLING_CYCLE_DAYS,
   ECONOMY_CONFIG,
   effectiveLateChance,
@@ -213,11 +219,15 @@ function settleSideBusinessAndOvernight(ctx: AdvanceDayCtx): void {
     host.despawnNightGuestImmediate();
   }
 
-  // Overnight: tenant picks up any package or Bu Dewi kresek left at their door
-  if (st.ojolOrder?.active && st.ojolOrder.placedAtDoor) {
-    st.ojolOrder.active = false;
-    st.ojolOrder.placedAtDoor = false;
-    st.ojolOrder.notifiedViaWa = false;
+  // Overnight: tenant picks up any package or Bu Dewi kresek left at their door;
+  // missed/ghost Ojol orders are cleanly resolved so packages never stick in hand overnight.
+  const ojolRes = resolveOvernightOjolOrder(st);
+  if (ojolRes.kind === 'missed_overnight' && typeof ojolRes.roomIndex === 'number') {
+    const missedRoom = rooms[ojolRes.roomIndex];
+    if (missedRoom?.tenant) host.adjustTenantSatisfaction(missedRoom.tenant, -8);
+    host.clampRating(-0.12, 'routine');
+    if (ojolRes.waText) host.pushWaSimple(ojolRes.roomIndex, ojolRes.waText);
+    if (ojolRes.eventText) events.push(ojolRes.eventText);
   }
   if (st.buDewiOrder && st.buDewiOrder.placedAtDoor) {
     if (!st.buDewiOrder.notifiedViaWa) {
@@ -254,6 +264,12 @@ function advanceDayClockAndStreak(ctx: AdvanceDayCtx): void {
   host.ensureWeeklyChallenge();
   host.updateSeasonEventOnNewDay(events);
   host.maybeTriggerSocialDrama(events);
+  const negoActions = tickPendingRentNegotiations(st);
+  for (const act of negoActions) {
+    host.pushWaSimple(act.roomIndex, act.waText);
+    if (act.eventText) events.push(act.eventText);
+  }
+  pruneLongSessionHistory(st);
   if (st.day % 3 === 0) {
     const occForRev = rooms.filter((r) => r.tenant);
     if (occForRev.length > 0) {
@@ -486,6 +502,21 @@ function settleRoomRentDay(ctx: AdvanceDayCtx, r: RoomState, rIdx: number, roomH
           `Juragan, ada barang di Kamar ${r.id} kondisinya udah rusak (<30%)! Tolong segera diservis dong biar nyaman.`
         );
       }
+    }
+
+    const zeroSatRes = evaluateZeroSatisfactionMoveOut(st, rIdx);
+    if (zeroSatRes.movedOut) {
+      if (zeroSatRes.waText && zeroSatRes.tenantName) {
+        host.pushWaSimple(rIdx, zeroSatRes.waText, {
+          name: zeroSatRes.tenantName,
+          role: t.archetypeLabel || 'Anak Kos',
+        });
+      }
+      if (zeroSatRes.reviewText && zeroSatRes.tenantName) {
+        host.addCariKosReview(zeroSatRes.tenantName, 1, zeroSatRes.reviewText, 'Pindah');
+      }
+      if (zeroSatRes.eventText) events.push(zeroSatRes.eventText);
+      return;
     }
 
     // Keputusan harian sewa dihitung modul murni `decideRentDay` (bisa dites), efeknya tetap di sini.

@@ -56,5 +56,6 @@ test('computeHudAlerts counts active complaints, broken lamps, due rent, gate, a
   assert.equal(summary.complaintCount, 1);
   assert.equal(summary.brokenLampCount, 1);
   assert.equal(summary.dueCount, 2);
-  assert.equal(summary.key, '1|1|1|none|1|1|2');
+  assert.equal(summary.staffStrikeCount, 0);
+  assert.equal(summary.key, '1|1|1|none|1|1|2|0');
 });

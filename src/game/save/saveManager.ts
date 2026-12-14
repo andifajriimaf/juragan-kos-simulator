@@ -104,12 +104,14 @@ export function writeSlotMetaIndex(storage: SaveStorage, meta: (SaveSlotInfo | n
 export class SaveManager {
   private storage: SaveStorage;
   private onQuotaRecover?: () => void;
+  private onQuotaError?: () => void;
   private debounceTimer: number | null = null;
   private dirty = false;
 
-  constructor(storage: SaveStorage = localStorage, onQuotaRecover?: () => void) {
+  constructor(storage: SaveStorage = localStorage, onQuotaRecover?: () => void, onQuotaError?: () => void) {
     this.storage = storage;
     this.onQuotaRecover = onQuotaRecover;
+    this.onQuotaError = onQuotaError;
   }
 
   /** Serialize -> envelope -> storage. Hanya dari milestone/lifecycle, tidak per-frame. */
@@ -130,6 +132,7 @@ export class SaveManager {
         this.dirty = false;
         return { ok: true, savedAt };
       } catch {
+        this.onQuotaError?.();
         return { ok: false, reason: 'quota' };
       }
     }
