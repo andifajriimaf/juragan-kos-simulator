@@ -42,7 +42,7 @@ export class NpcDialogueUI {
   private activeRig: AnimatedFbxCharacter | null = null;
   private loadSeq = 0;
   private rafId = 0;
-  private clock = new THREE.Clock();
+  private timer = new THREE.Timer();
   private isOpen = false;
   private onCloseCb: (() => void) | null = null;
   private typingTimer = 0;
@@ -246,7 +246,7 @@ export class NpcDialogueUI {
 
   private startLoop() {
     if (this.rafId) return;
-    this.clock.getDelta();
+    this.timer.update();
     let lastDraw = 0;
     const tick = (now = performance.now()) => {
       if (!this.isOpen) {
@@ -256,7 +256,8 @@ export class NpcDialogueUI {
       this.rafId = requestAnimationFrame(tick);
       if (now - lastDraw < 50) return; // Cap 3D bust portrait ~20 FPS (halus & adem di HP)
       lastDraw = now;
-      const dt = Math.min(this.clock.getDelta(), 0.08);
+      this.timer.update(now);
+      const dt = Math.min(this.timer.getDelta(), 0.08);
       this.activeRig?.update(dt);
       this.renderer?.render(this.scene, this.camera);
     };
