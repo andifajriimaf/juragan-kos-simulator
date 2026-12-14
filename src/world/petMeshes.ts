@@ -1,18 +1,82 @@
 import * as THREE from 'three';
 import { makeBadgeSprite } from './kosUtils.ts';
+import { createGltfLoader } from './gltfLoader.ts';
+import { removeAndDispose } from './disposeObject.ts';
 
 /**
- * Articulated low-poly pets built from primitives so all four legs, tail, and head
- * animate smoothly during walking and resting. Each pet group carries
- * `userData.petParts = { legs, tail, head, headBaseY }`.
+ * Articulated low-poly pets built from sculpted organic GLBs (`public/models/pets/*.glb`)
+ * with an instant procedural fallback while loading. All four legs and tail animate
+ * smoothly during walking and resting via `userData.petParts = { legs, tail, head, headBaseY }`.
  * Legs order: [frontLeft, frontRight, backLeft, backRight]; models face +Z.
  */
 
 export interface PetParts {
-  legs: THREE.Group[];
-  tail: THREE.Group | null;
-  head: THREE.Group | null;
+  legs: THREE.Object3D[];
+  tail: THREE.Object3D | null;
+  head: THREE.Object3D | null;
   headBaseY: number;
+}
+
+const isMobileGpu = (): boolean =>
+  typeof window !== 'undefined' &&
+  (Boolean(window.matchMedia?.('(pointer: coarse)').matches) ||
+    /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
+
+function mountPetGlb(
+  root: THREE.Group,
+  fallbackGroup: THREE.Group,
+  url: string,
+  targetScale: number,
+  legsOut?: THREE.Object3D[]
+): void {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+  const loader = createGltfLoader();
+  loader
+    .loadAsync(url)
+    .then((gltf) => {
+      // Guard: skip if pet was already removed/disposed before load finished
+      if (!root.parent) return;
+      const model = gltf.scene;
+      model.scale.setScalar(targetScale);
+      const cast = !isMobileGpu();
+      const interactableTag = root.userData.interactable;
+      model.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.isMesh) {
+          mesh.castShadow = cast;
+          mesh.receiveShadow = true;
+          if (interactableTag) {
+            mesh.userData.interactable = interactableTag;
+          }
+        }
+      });
+
+      const legNames = ['leg_fl', 'leg_fr', 'leg_bl', 'leg_br'];
+      const glbLegs: THREE.Object3D[] = [];
+      for (const name of legNames) {
+        const node = model.getObjectByName(name);
+        if (node) glbLegs.push(node);
+      }
+      const glbTail = model.getObjectByName('tail') ?? null;
+
+      removeAndDispose(root, fallbackGroup);
+      root.add(model);
+
+      const parts: PetParts = {
+        legs: glbLegs,
+        tail: glbTail,
+        head: null,
+        headBaseY: 0,
+      };
+      root.userData.petParts = parts;
+      if (legsOut) {
+        legsOut.length = 0;
+        legsOut.push(...glbLegs);
+      }
+    })
+    .catch(() => {
+      // Keep procedural fallback silently if offline/unloaded
+    });
 }
 
 function std(color: number, roughness = 0.85): THREE.MeshStandardMaterial {
@@ -73,6 +137,9 @@ export function buildPetDogMesh(petName = 'Pug'): THREE.Group {
   hitBox.position.set(0, 0.32, 0);
   g.add(hitBox);
 
+  const fallback = new THREE.Group();
+  g.add(fallback);
+
   const cream = std(0xe9dcc3, 0.9);
   const dark = std(0x4a3826, 0.9);
   const pink = std(0xe8a0a0, 0.8);
@@ -81,10 +148,10 @@ export function buildPetDogMesh(petName = 'Pug'): THREE.Group {
   // Stocky body (faces +Z)
   const body = ball(cream, 0.34, 0.3, 0.46);
   body.position.set(0, 0.26, -0.02);
-  g.add(body);
+  fallback.add(body);
   const chest = ball(cream, 0.3, 0.28, 0.26);
   chest.position.set(0, 0.25, 0.14);
-  g.add(chest);
+  fallback.add(chest);
 
   // Head group: big pug head, dark mask muzzle, floppy dark ears
   const head = new THREE.Group();
@@ -109,16 +176,16 @@ export function buildPetDogMesh(petName = 'Pug'): THREE.Group {
     ear.rotation.z = side * 0.25;
     head.add(ear);
   }
-  g.add(head);
+  fallback.add(head);
 
   // Short articulated legs with dark paws
-  const legs = [
+  const legs: THREE.Object3D[] = [
     makeLeg(-0.1, 0.2, 0.16, 0.035, 0.2, cream, dark),
     makeLeg(0.1, 0.2, 0.16, 0.035, 0.2, cream, dark),
     makeLeg(-0.105, 0.2, -0.2, 0.038, 0.2, cream, dark),
     makeLeg(0.105, 0.2, -0.2, 0.038, 0.2, cream, dark),
   ];
-  for (let i = 0; i < legs.length; i++) g.add(legs[i]);
+  for (let i = 0; i < legs.length; i++) fallback.add(legs[i]);
 
   // Curled tail (torus arc) on a wagging pivot
   const tail = new THREE.Group();
@@ -131,7 +198,7 @@ export function buildPetDogMesh(petName = 'Pug'): THREE.Group {
   curl.rotation.x = 0.5;
   curl.castShadow = true;
   tail.add(curl);
-  g.add(tail);
+  fallback.add(tail);
 
   const collar = new THREE.Mesh(
     new THREE.TorusGeometry(0.115, 0.018, 8, 20),
@@ -139,14 +206,16 @@ export function buildPetDogMesh(petName = 'Pug'): THREE.Group {
   );
   collar.position.set(0, 0.335, 0.2);
   collar.rotation.x = Math.PI / 2 - 0.35;
-  g.add(collar);
+  fallback.add(collar);
 
-  return finishPet(g, petName, '#d97706', 0.72, {
+  finishPet(g, petName, '#d97706', 0.72, {
     legs,
     tail,
     head,
     headBaseY: head.position.y,
   });
+  mountPetGlb(g, fallback, './models/pets/pug_dog.glb', 1.05);
+  return g;
 }
 
 /** Articulated orange tabby cat: swinging legs, curved tail, alert ears. */
@@ -163,6 +232,9 @@ export function buildPetCatMesh(petName = 'Kucing'): {
   hitBox.position.set(0, 0.28, 0);
   g.add(hitBox);
 
+  const fallback = new THREE.Group();
+  g.add(fallback);
+
   const orange = std(0xe8913a, 0.9);
   const cream = std(0xf7ead7, 0.9);
   const darkStripe = std(0xc46a24, 0.9);
@@ -172,15 +244,15 @@ export function buildPetCatMesh(petName = 'Kucing'): {
   // Slim body with cream belly/chest patch
   const body = ball(orange, 0.24, 0.22, 0.4);
   body.position.set(0, 0.22, -0.02);
-  g.add(body);
+  fallback.add(body);
   const belly = ball(cream, 0.17, 0.16, 0.3);
   belly.position.set(0, 0.18, 0.05);
-  g.add(belly);
+  fallback.add(belly);
   for (let i = 0; i < 3; i++) {
     const stripe = ball(darkStripe, 0.255, 0.06, 0.045);
     stripe.position.set(0, 0.3 - i * 0.012, -0.14 + i * 0.11);
     stripe.rotation.x = 0.35;
-    g.add(stripe);
+    fallback.add(stripe);
   }
 
   // Head group: round head, cream muzzle, triangle ears with pink inner
@@ -210,16 +282,16 @@ export function buildPetCatMesh(petName = 'Kucing'): {
     inner.rotation.z = side * -0.18;
     head.add(inner);
   }
-  g.add(head);
+  fallback.add(head);
 
   // Slender articulated legs with cream paws
-  const legs = [
+  const legs: THREE.Object3D[] = [
     makeLeg(-0.075, 0.17, 0.13, 0.024, 0.17, orange, cream),
     makeLeg(0.075, 0.17, 0.13, 0.024, 0.17, orange, cream),
     makeLeg(-0.08, 0.17, -0.16, 0.027, 0.17, orange, cream),
     makeLeg(0.08, 0.17, -0.16, 0.027, 0.17, orange, cream),
   ];
-  for (let i = 0; i < legs.length; i++) g.add(legs[i]);
+  for (let i = 0; i < legs.length; i++) fallback.add(legs[i]);
 
   // Curved upright tail: three chained segments on one wagging pivot
   const tail = new THREE.Group();
@@ -239,7 +311,7 @@ export function buildPetCatMesh(petName = 'Kucing'): {
     parent.add(seg);
     parent = seg;
   }
-  g.add(tail);
+  fallback.add(tail);
 
   finishPet(g, petName, '#f97316', 0.65, {
     legs,
@@ -247,6 +319,7 @@ export function buildPetCatMesh(petName = 'Kucing'): {
     head,
     headBaseY: head.position.y,
   });
+  mountPetGlb(g, fallback, './models/pets/cat_oyen.glb', 0.96, legs);
 
   return { group: g, legs, tail };
 }
