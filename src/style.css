@@ -5253,12 +5253,26 @@ body.reduce-motion .phone-device.phone-rot-to-port {
 .bank-card {
   background: linear-gradient(135deg, #1d4ed8, #0f172a);
   color: #fff;
-  border-radius: 12px;
-  padding: 9px 11px;
+  border-radius: 11px;
+  padding: 8px 10px;
 }
-.bank-card-lbl { font-size: 8.5px; opacity: 0.82; letter-spacing: 0.05em; }
-.bank-card-bal { font-size: 16.5px; font-weight: 900; margin: 2px 0 5px; line-height: 1.15; }
-.bank-card-stats { display: flex; justify-content: space-between; align-items: center; gap: 4px 8px; font-size: 9.5px; color: #bfdbfe; }
+.bank-card-lbl { font-size: 8px; opacity: 0.82; letter-spacing: 0.05em; }
+.bank-card-bal { font-size: 15px; font-weight: 900; margin: 2px 0 4px; line-height: 1.15; }
+.bank-card-stats {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  font-size: 8.8px;
+  color: #bfdbfe;
+  white-space: nowrap;
+}
+.bank-card-stats span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .bill-card.bank-section-card {
   padding: 7px 8px;
   gap: 4px;
@@ -5374,7 +5388,6 @@ body.reduce-motion .phone-device.phone-rot-to-port {
 .phone-quick-note,
 .phone-shop-biz,
 .bank-promo-card,
-.bank-card-stats,
 .bank-tx-row,
 .bill-card-top,
 .cal-legend,
@@ -6986,9 +6999,9 @@ body.text-scale-besar #phone-screen-body .wa-chat-name,
 body.text-scale-besar #phone-screen-body .wa-list-name,
 body.text-scale-besar #phone-screen-body .phone-hero-kos { font-size: calc(13.5px * var(--ui-text-scale)); }
 body.text-scale-kecil #phone-screen-body .phone-hero-bal,
+body.text-scale-besar #phone-screen-body .phone-hero-bal { font-size: calc(20.9px * var(--ui-text-scale)) !important; }
 body.text-scale-kecil #phone-screen-body .bank-card-bal,
-body.text-scale-besar #phone-screen-body .phone-hero-bal,
-body.text-scale-besar #phone-screen-body .bank-card-bal { font-size: calc(20.9px * var(--ui-text-scale)) !important; }
+body.text-scale-besar #phone-screen-body .bank-card-bal { font-size: calc(15px * var(--ui-text-scale)) !important; }
 body.text-scale-kecil #phone-screen-body .phone-hero-rating,
 body.text-scale-besar #phone-screen-body .phone-hero-rating { font-size: calc(11.3px * var(--ui-text-scale)); }
 body.text-scale-kecil #phone-screen-body .wa-bubble-text,
