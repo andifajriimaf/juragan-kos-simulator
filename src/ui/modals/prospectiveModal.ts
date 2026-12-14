@@ -277,9 +277,10 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
         : match.matchedCount > 0
         ? `★ Cocok ${match.matchedCount}/${match.totalWishes} (+${formatRupiah(match.bonusRent)})`
         : 'Siap huni';
+      const lampNote = room.lampBroken ? ' · ⚠️ Lampu mati' : '';
       choices.push({
         label: `Tempatkan di Kamar ${room.id} (${formatRupiah(finalRent)}/10 hari)`,
-        sublabel: `${reason}${match.labels.length > 0 ? ' · ' + match.labels.join(', ') : ''}`,
+        sublabel: `${reason}${match.labels.length > 0 ? ' · ' + match.labels.join(', ') : ''}${lampNote}`,
         tone: canAccept ? 'success' : 'default',
         disabled: !canAccept,
         onSelect: () => {

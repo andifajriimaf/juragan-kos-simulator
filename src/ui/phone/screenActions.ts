@@ -10,6 +10,9 @@ import type { PhoneAppTab, PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { ShopCategoryTab } from './shopTab.ts';
 import type { BillingBlockFilter } from './billingTab.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, type PhoneTheme } from './themeTab.ts';
+import { createTapDebounce } from '../../game/core/qaResilience.ts';
+
+const allowMoneyTap = createTapDebounce(280);
 
 /** State HP yang boleh dibaca/diubah handler klik (disediakan oleh shell HP). */
 export interface PhoneScreenHost {
@@ -45,6 +48,18 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
     const el = start.closest<HTMLElement>(sel);
     return el && host.screenEl.contains(el) ? el : null;
   };
+  // Anti double-tap pada tombol aksi/transaksi di layar sentuh HP (tab navigasi tetap instan).
+  const clickedBtn = pick('button');
+  if (clickedBtn) {
+    const ds = clickedBtn.dataset;
+    const isNavOnly = Boolean(
+      ds.openApp || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovasiFilter || ds.calDate || ds.waOpen || clickedBtn.id === 'phone-go-home'
+    );
+    if (!isNavOnly) {
+      const tapKey = `${clickedBtn.id || ''}|${JSON.stringify(ds)}|${clickedBtn.textContent?.trim().slice(0, 24) || ''}`;
+      if (!allowMoneyTap(tapKey)) return;
+    }
+  }
   const click = () => sfx.playClick();
   const goHome = () => {
     host.activeTab = 'home';
