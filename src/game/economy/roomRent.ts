@@ -1,8 +1,13 @@
 import type { GameState, RoomState } from '../../types';
+import { MAX_ROOM_RENT } from '../../data/data.ts';
 
 export const MIN_CUSTOM_RENT_DELTA = -100_000;
 export const MAX_CUSTOM_RENT_DELTA = 150_000;
 export const MIN_EFFECTIVE_ROOM_RENT = 250_000;
+
+export function getRoomBlock(room: Pick<RoomState, 'id' | 'block'>): 'A' | 'B' {
+  return room.block === 'B' || room.id >= 300 ? 'B' : 'A';
+}
 
 export function clampCustomRentDelta(delta?: number): number {
   if (!Number.isFinite(delta)) return 0;
@@ -18,7 +23,10 @@ export function computeEffectiveRoomRent(
   const safeBase = Math.max(0, baseRent);
   const clampedMarkup = Math.max(-20, Math.min(25, markupPct || 0));
   const roundedBase = Math.round((safeBase * tierMultiplier * (1 + clampedMarkup / 100)) / 5_000) * 5_000;
-  return Math.max(MIN_EFFECTIVE_ROOM_RENT, roundedBase + clampCustomRentDelta(customDelta));
+  return Math.min(
+    MAX_ROOM_RENT,
+    Math.max(MIN_EFFECTIVE_ROOM_RENT, roundedBase + clampCustomRentDelta(customDelta))
+  );
 }
 
 export interface HudAlertSummary {

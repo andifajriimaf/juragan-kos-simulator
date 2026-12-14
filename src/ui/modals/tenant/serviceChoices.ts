@@ -1,5 +1,6 @@
 import type { FurnitureType } from '../../../types.ts';
 import { computeRoomRent, formatRp as formatRupiah, FURNITURE_CATALOG } from '../../../data/data.ts';
+import { computeRoomEffectiveRentForState } from '../../../game/economy/rentUpgrade.ts';
 import { ECONOMY_CONFIG } from '../../../data/economyConfig.ts';
 import { ensureStoryProgress } from '../../../story/story.ts';
 import { CHARACTER_ARCS } from '../../../story/arcs.ts';
@@ -174,13 +175,16 @@ function addComplaintChoices(ctx: TenantChoiceCtx): void {
             if (t.complaint && !t.complaint.resolved) {
               t.complaint.resolved = true;
               ensureStoryProgress(st).complaintsResolvedCount += 1;
-              const newRent = computeRoomRent(room.furniture, room.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
-              if (newRent > (t.agreedRent || 0)) t.agreedRent = newRent;
+              const newRent = computeRoomEffectiveRentForState(st, room);
+              if (newRent > Math.max(t.agreedRent || 0, t.pendingRent || 0)) {
+                t.pendingRent = newRent;
+                t.pendingRentDay = st.day;
+              }
               host.adjustTenantSatisfaction(t, 15);
               host.clampRating(0.25);
               sfx.playCash();
               host.toast(
-                `${t.name} super senang! +0,25★ Rating & sewa kamar naik jadi ${formatRupiah(t.agreedRent || newRent)}/10 hari!`
+                `${t.name} super senang! +0,25★ Rating & sewa kamar naik jadi ${formatRupiah(t.pendingRent || t.agreedRent || newRent)}/10 hari mulai tagihan depan!`
               );
               host.syncAndSave();
               host.closeModal();

@@ -24,7 +24,7 @@ export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilt
   const totalMonthly = occupied.reduce((acc, r) => {
     const rent =
       r.tenant!.agreedRent ||
-      computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
+      computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, getRoomBlock(r));
     return acc + rent;
   }, 0);
   const lateCount = occupied.filter((r) => r.tenant!.rentStatus === 'late').length;
@@ -47,7 +47,7 @@ export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilt
     const roomIdx = st.rooms.indexOf(r);
     const rent =
       t.agreedRent ||
-      computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
+      computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, getRoomBlock(r));
     const itemCount = Object.values(r.furniture).filter(Boolean).length;
     const billDay = t.nextBillDay ?? st.day;
     const remain = Math.max(0, billDay - st.day);
@@ -74,12 +74,19 @@ export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilt
       t.rentStatus === 'late' && typeof t.politePayDay === 'number'
         ? ` · <b style="color:#b45309;">janji bayar H.${t.politePayDay}</b>`
         : '';
+    const nextRentNote = t.moveOutOnCycleEnd
+      ? ` · <b style="color:#b45309;">pamit pindah akhir siklus</b>`
+      : t.rentNegotiation?.status === 'pending'
+        ? ` · <b style="color:#0284c7;">nego tarif di WA</b>`
+        : typeof t.pendingRent === 'number' && t.pendingRent > rent
+          ? ` · <b style="color:#15803d;">→ ${formatRp(t.pendingRent)} siklus depan</b>`
+          : '';
     return `
         <div class="bill-card ${t.rentStatus}">
           <div class="bill-card-top">
             <div class="bill-room-col">
               <div class="bill-room">Kamar ${r.id} · ${escapeHtml(t.name)}</div>
-              <div class="bill-meta">${itemCount} barang · <b>${formatRp(rent)}</b>/10 hari${promiseNote}</div>
+              <div class="bill-meta">${itemCount} barang · <b>${formatRp(rent)}</b>/10 hari${promiseNote}${nextRentNote}</div>
             </div>
             ${statusBadge}
           </div>

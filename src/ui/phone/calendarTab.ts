@@ -4,6 +4,7 @@
 
 import type { GameState } from '../../types.ts';
 import { computeRoomRent, formatRp } from '../../data/data.ts';
+import { getRoomBlock } from '../../game/economy/roomRent.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 
 export const WEEKDAY_NAMES = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as const;
@@ -133,7 +134,7 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
     const t = r.tenant;
     const billDay = t.nextBillDay ?? st.day;
     const d = ((billDay - 1) % 30) + 1;
-    const rent = t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
+    const rent = t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, getRoomBlock(r));
     const arr = dueByDate.get(d) || [];
     arr.push({
       roomIdx,

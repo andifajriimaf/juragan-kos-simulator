@@ -5,7 +5,8 @@
 import type { FurnitureType, GameState, RoomState } from '../../types.ts';
 import { computeRoomRent, formatRp as formatRupiah, FURNITURE_CATALOG, getWallPaint, roomHasBed } from '../../data/data.ts';
 import { ALL_FURNITURE_TYPES } from '../../game/core/furniture.ts';
-import { clampCustomRentDelta, computeEffectiveRoomRent } from '../../game/economy/roomRent.ts';
+import { clampCustomRentDelta, computeEffectiveRoomRent, getRoomBlock } from '../../game/economy/roomRent.ts';
+import { applyManualCustomRentDelta, applyRoomUpgradeRentAdjustment } from '../../game/economy/rentUpgrade.ts';
 import { getRatingTierInfo } from '../../data/economyConfig.ts';
 import { sfx } from '../../audio/index.ts';
 
@@ -86,7 +87,7 @@ function renderInventoryStockHtml(st: GameState): { html: string; invEntries: Fu
 }
 
 function renderRoomCardHtml(st: GameState, r: RoomState, rIdx: number, tierInfo: ReturnType<typeof getRatingTierInfo>, markupPct: number, invEntries: FurnitureType[]): string {
-    const baseRent = computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
+    const baseRent = computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, getRoomBlock(r));
     const customDelta = clampCustomRentDelta(r.customRentDelta);
     const rent = computeEffectiveRoomRent(baseRent, tierInfo.rentMultiplier, markupPct, customDelta);
     const deltaLabel =
@@ -104,7 +105,7 @@ function renderRoomCardHtml(st: GameState, r: RoomState, rIdx: number, tierInfo:
         : 'Belum ada furnitur';
 
     const paint = getWallPaint(r.wallPaint);
-    const floorTag = r.block === 'B' ? 'Blok B' : r.floor === 2 ? 'Lt.2' : 'Lt.1';
+    const floorTag = getRoomBlock(r) === 'B' ? 'Blok B VIP (+20%)' : r.floor === 2 ? 'Lt.2' : 'Lt.1';
 
     const statusBadge = r.tenant
       ? r.tenant.rentStatus === 'late'
@@ -180,19 +181,15 @@ function bindRoomDeltaButtons(host: RoomsModalHost, st: GameState): void {
       if (!room) return;
       const prevDelta = room.customRentDelta ?? 0;
       const nextDelta = step === 0 ? 0 : Math.max(-100_000, Math.min(150_000, prevDelta + step));
-      if (nextDelta === prevDelta) return;
-      const deltaDiff = nextDelta - prevDelta;
-      room.customRentDelta = nextDelta;
-      if (room.tenant) {
-        room.tenant.agreedRent = Math.max(250_000, (room.tenant.agreedRent || 350_000) + deltaDiff);
-        if (deltaDiff > 0) host.adjustTenantSatisfaction(room.tenant, -3);
-        else host.adjustTenantSatisfaction(room.tenant, 2);
-      }
+      const adj = applyManualCustomRentDelta(st, rIdx, nextDelta);
+      if (!adj.changed) return;
       sfx.playClick();
       host.toast(
-        nextDelta === 0
+        adj.nextDelta === 0
           ? `Tarif khusus Kamar ${room.id} dikembalikan ke standar.`
-          : `Tarif Kamar ${room.id} diatur ${nextDelta > 0 ? `+${formatRupiah(nextDelta)}` : `−${formatRupiah(Math.abs(nextDelta))}`}.`
+          : adj.nextDelta < prevDelta
+            ? `Tarif Kamar ${room.id} diturunkan ke ${adj.nextDelta > 0 ? `+${formatRupiah(adj.nextDelta)}` : `−${formatRupiah(Math.abs(adj.nextDelta))}`}${room.tenant ? ` (kepuasan +${adj.satisfactionDelta}%)` : ''}.`
+            : `Tarif Kamar ${room.id} diatur +${formatRupiah(adj.nextDelta)}${room.tenant ? ' (berlaku tagihan depan)' : ''}.`
       );
       host.syncAndSave();
       openRoomsModal(host);
@@ -212,7 +209,8 @@ function bindInstallButtons(host: RoomsModalHost, st: GameState): void {
         const item = FURNITURE_CATALOG.find((c) => c.id === ft)!;
         host.clampRating(item.ratingBonus);
         sfx.playPlace();
-        host.toast(`${item.name} terpasang di Kamar ${room.id}!`);
+        const rentRes = applyRoomUpgradeRentAdjustment(st, rIdx, item.name, { furnitureId: ft });
+        host.toast(rentRes.toastText ?? `${item.name} terpasang di Kamar ${room.id}!`);
         host.syncAndSave();
         openRoomsModal(host);
       }
