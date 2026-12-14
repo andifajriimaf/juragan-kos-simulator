@@ -27,8 +27,10 @@ export function updateTenantActivities(
 ): boolean {
   const h = state.timeOfDay;
   const day = state.day;
+  const maxYardTenants = state.upgrades.lahan_baru ? 3 : 2;
+  const maxBenchSitters = state.upgrades.kolam_mewah ? 2 : 1;
+  let yardCount = 0;
   let benchCount = 0;
-  const maxBenchSitters = state.upgrades.kolam_mewah ? 3 : 2;
   let chattingCount = 0;
   let shoppingCount = 0;
   let changed = false;
@@ -43,12 +45,13 @@ export function updateTenantActivities(
     }
     const baseSeed = day * 97 + idx * 31 + (Math.abs(nameHash) % 53);
 
-    const wakeHour = 6.15 + tenantRand(baseSeed + 1) * 2.1; // 06:09 .. 08:21
+    const wakeHour = 6.15 + tenantRand(baseSeed + 1) * 1.85; // 06:09 .. 08:00
     const sleepHour = 21.15 + tenantRand(baseSeed + 2) * 0.45; // 21:09 .. 21:36
     const phaseOffset = tenantRand(baseSeed + 3) * 1.8;
     const slot = Math.floor((h + phaseOffset) / 2.4);
     const roll = tenantRand(baseSeed + slot * 19 + 7);
     const isNearBedtime = h >= 20.25;
+    const isEveningPeak = h >= 16.0 && h < 19.75;
 
     const isJustMovedIn =
       t.movedInDay === day &&
@@ -56,37 +59,48 @@ export function updateTenantActivities(
       h >= t.movedInHour &&
       h < t.movedInHour + 2.5;
 
+    const departHour = 7.5 + tenantRand(baseSeed + 4) * 2.3; // 07:30 .. 09:48
+    const returnHour = 13.5 + tenantRand(baseSeed + 5) * 2.5; // 13:30 .. 16:00
+
     let next: TenantActivity = prev;
     if (h >= sleepHour || (h < wakeHour && !isJustMovedIn)) {
       next = 'sleeping';
     } else if (isJustMovedIn) {
       next = 'in_room';
     } else if (isNearBedtime) {
-      if (prev === 'in_room' || prev === 'sleeping' || prev === 'out') {
+      if (h >= 20.5 || prev === 'in_room' || prev === 'sleeping' || prev === 'out') {
         next = 'in_room';
       } else {
         next = prev;
       }
-    } else if (
-      h >= 8.5 + tenantRand(baseSeed + 4) * 1.5 &&
-      h < 13.5 + tenantRand(baseSeed + 5) * 1.5 &&
-      tenantRand(baseSeed + 6) < 0.24
-    ) {
+    } else if (h >= departHour && h < returnHour && tenantRand(baseSeed + 6) < 0.38) {
       next = 'out';
     } else if (
-      shoppingCount < 2 &&
+      yardCount < maxYardTenants &&
+      shoppingCount < 1 &&
       state.upgrades.lahan_baru &&
       state.sideBusiness === 'warung' &&
-      roll < 0.22
+      roll < (isEveningPeak ? 0.28 : 0.18)
     ) {
       next = 'shopping_kios';
       shoppingCount++;
-    } else if (benchCount < maxBenchSitters && roll < (h >= 16.0 ? 0.56 : 0.42)) {
+      yardCount++;
+    } else if (
+      yardCount < maxYardTenants &&
+      benchCount < maxBenchSitters &&
+      roll < (isEveningPeak ? 0.56 : 0.36)
+    ) {
       next = 'garden_bench';
       benchCount++;
-    } else if (chattingCount < (h >= 16.5 ? 3 : 2) && roll < (h >= 16.5 ? 0.82 : 0.68)) {
+      yardCount++;
+    } else if (
+      yardCount < maxYardTenants &&
+      chattingCount < (isEveningPeak ? 2 : 1) &&
+      roll < (isEveningPeak ? 0.78 : 0.54)
+    ) {
       next = 'chatting_yard';
       chattingCount++;
+      yardCount++;
     } else if (h >= 13.0 && h < 15.8 && roll > 0.84) {
       next = 'sleeping';
     } else {
