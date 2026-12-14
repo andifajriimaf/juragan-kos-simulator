@@ -296,7 +296,7 @@ test('Two-round negotiation: counter_middle deals immediately for ramah or advan
   st1.rooms[0].tenant = makeTenant({ agreedRent: 350_000, dailyBudget: 300_000, trait: 'ramah' });
   st1.rooms[0].furniture.ac = true;
   st1.rooms[0].furniture.kasur_mewah = true;
-  st1.rooms[0].furniture.tv = true;
+  st1.rooms[0].furniture.meja_bagus = true;
   const up1 = applyRoomUpgradeRentAdjustment(st1, 0, 'AC', { furnitureId: 'ac' });
   assert.equal(up1.status, 'negotiating');
   const r1 = resolveRentNegotiation(st1, 0, 'counter_middle');
