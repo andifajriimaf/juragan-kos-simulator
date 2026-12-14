@@ -119,24 +119,24 @@ function renderBankTabContent(ctx: BankTabContentCtx): string {
               <div class="bank-report-val ${netProfit >= 0 ? 'in' : 'out'}">${netProfit >= 0 ? '+' : '−'}${formatRp(Math.abs(netProfit))}</div>
             </div>
           </div>
-          <div class="bill-card">
-            <div class="phone-detail-row" style="margin-bottom:5px;">
-              <strong style="font-size:12px;color:#0f172a;">⚡ Estimasi Tagihan (10 Hari)</strong>
-              <span style="font-size:12px;font-weight:800;color:#1d4ed8;">${formatRp(estMonthlyTotal)}/10 hari</span>
+          <div class="bill-card bank-section-card">
+            <div class="phone-detail-row bank-section-head">
+              <strong>⚡ Estimasi Tagihan (10 Hari)</strong>
+              <span class="bank-section-amt">${formatRp(estMonthlyTotal)}/10 hari</span>
             </div>
-            <div class="cal-detail-desc" style="line-height:1.55;">
+            <div class="cal-detail-desc bank-section-desc">
               Listrik (${acCount} AC, ${fanCount} Kipas): <b>${formatRp(estElec)}</b> · Air: <b>${formatRp(estWater)}</b><br/>
               Iuran RT: <b>${formatRp(mb.rtAndTrashFee)}</b>${estStaff > 0 ? ` · Staf: <b>${formatRp(estStaff)}</b>` : ''} · PBB/thn: <b>${formatRp(mb.annualPbbTax)}</b>
             </div>
           </div>
           ${
             st.sideBusiness !== 'none'
-              ? `<div class="bill-card" style="background:#ecfeff;border-color:#a5f3fc;">
-                  <div style="font-weight:800;font-size:12px;color:#155e75;margin-bottom:4px;">📦 Stok Bahan Usaha (${st.story?.ucokCourierActive ? 'Diskon 20%!' : 'Untung ±30%'})</div>
-                  <div class="cal-detail-desc">
+              ? `<div class="bill-card bank-section-card" style="background:#ecfeff;border-color:#a5f3fc;">
+                  <div class="bank-section-title" style="color:#155e75;">📦 Stok Bahan Usaha (${st.story?.ucokCourierActive ? 'Diskon 20%!' : 'Untung ±30%'})</div>
+                  <div class="cal-detail-desc bank-section-desc">
                     ${st.sideBusiness === 'laundry' ? `Stok Deterjen: <b>${risk?.laundrySupplies ?? 0} pakaian</b>` : `Stok Warung: <b>${risk?.warungSupplies ?? 0} porsi</b>`}
                   </div>
-                  <button id="phone-buy-supplies" class="phone-shop-btn buy" style="margin-top:6px;width:100%;">
+                  <button id="phone-buy-supplies" class="phone-shop-btn buy bank-section-btn">
                     ${st.sideBusiness === 'laundry' ? `Beli Stok Deterjen +${ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits} pcs (${st.testMode ? 'GRATIS' : formatRp(laundryPackCost)})` : `Beli Bahan Warung +${ECONOMY_CONFIG.sideBusiness.warungSupplyPackUnits} porsi (${st.testMode ? 'GRATIS' : formatRp(warungPackCost)})`}
                   </button>
                 </div>`
@@ -144,10 +144,10 @@ function renderBankTabContent(ctx: BankTabContentCtx): string {
           }
           <div class="bank-promo-card ${promoOn ? 'active' : ''}">
             <div style="min-width:0;">
-              <div class="phone-shop-card-name">Promo Diskon 15% Kamar</div>
-              <div style="font-size:10.5px;color:#64748b;margin-top:2px;">${promoOn ? 'Aktif — calon penyewa 2× lebih cepat!' : 'Tarik calon penghuni 2× lebih cepat'}</div>
+              <div class="bank-promo-title">Promo Diskon 15% Kamar</div>
+              <div class="bank-promo-sub">${promoOn ? 'Aktif — calon penyewa 2× lebih cepat!' : 'Tarik calon penghuni 2× lebih cepat'}</div>
             </div>
-            <button id="phone-toggle-promo" class="phone-shop-btn ${promoOn ? 'done' : 'buy'}" style="width:auto;padding:7px 12px;margin-top:0;">
+            <button id="phone-toggle-promo" class="phone-shop-btn ${promoOn ? 'done' : 'buy'} bank-promo-btn">
               ${promoOn ? 'Aktif ✓' : 'Aktifkan'}
             </button>
           </div>
@@ -155,12 +155,12 @@ function renderBankTabContent(ctx: BankTabContentCtx): string {
       : view.bankTab === 'pinjaman'
       ? `
           ${loanCardHtml}
-          <div class="bill-card" style="border-left:4px solid ${tier.badgeColor};">
+          <div class="bill-card bank-section-card" style="border-left:4px solid ${tier.badgeColor};">
             <div class="cal-detail-top">
-              <strong style="color:${tier.badgeColor};">${tier.label}</strong>
-              <span style="font-size:11px;font-weight:700;color:#475569;">Reputasi ${st.reputation ?? 60}/100</span>
+              <strong style="color:${tier.badgeColor};font-size:10.5px;">${tier.label}</strong>
+              <span style="font-size:9.5px;font-weight:700;color:#475569;">Reputasi ${st.reputation ?? 60}/100</span>
             </div>
-            <div class="cal-detail-desc">${tier.effectsSummary}</div>
+            <div class="cal-detail-desc bank-section-desc">${tier.effectsSummary}</div>
           </div>
         `
       : `
@@ -191,11 +191,11 @@ function renderBankTxList(history: NonNullable<GameState['bankHistory']>): strin
 
 function renderBankLoanCard(st: GameState, view: BankTabView, loanBal: number, loanSource: NonNullable<GameState['risk']>['loanSource'], unpaidStaffArrears: number, criticalLeft: number | null, risk: GameState['risk'], tier: ReturnType<typeof getRatingTierInfo>, occRooms: GameState['rooms']): string {
   return `
-      <div class="bill-card" style="background:${loanBal > 0 || st.money < 0 ? '#fef2f2' : '#ffffff'};border-color:${loanBal > 0 || st.money < 0 ? '#fca5a5' : '#e2e8f0'};">
-        <div style="font-weight:800;font-size:12.5px;color:${loanBal > 0 || st.money < 0 ? '#991b1b' : '#0f172a'};margin-bottom:4px;">
+      <div class="bill-card bank-section-card" style="background:${loanBal > 0 || st.money < 0 ? '#fef2f2' : '#ffffff'};border-color:${loanBal > 0 || st.money < 0 ? '#fca5a5' : '#e2e8f0'};">
+        <div class="bank-section-title" style="color:${loanBal > 0 || st.money < 0 ? '#991b1b' : '#0f172a'};">
           🏦 Pinjaman &amp; Penyelamatan Kas ${criticalLeft !== null ? `· KRITIS ${criticalLeft} HARI LAGI!` : ''}
         </div>
-        <div class="cal-detail-desc">
+        <div class="cal-detail-desc bank-section-desc">
           Utang Aktif: <b>${formatRp(loanBal)}</b>${loanBal > 0 ? ` (${loanSource === 'rentenir' ? 'Rentenir 20%/bln' : loanSource === 'kur' ? 'KUR Ekspansi 5%/bln' : 'Bank/RT 10%/bln'})` : ' (Bebas utang)'}
         </div>
         ${
