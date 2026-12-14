@@ -16,6 +16,7 @@ export interface TenantRoamState {
   sitAtHangout?: boolean;
   returningForActivity?: 'sleeping' | 'in_room' | 'out';
   stuckSec?: number;
+  totalStuckSec?: number;
   bestDist?: number;
   stuckCount?: number;
 }
@@ -151,79 +152,62 @@ function updateRoamIdleMode(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx:
         const freeBench = findFreeBenchSeat(benchSeats, occupiedSeats);
         const roll = Math.random();
         const facilitySpots: [number, number, number][] = [];
+        if (state.upgrades.dispenser_bersama) {
+          facilitySpots.push([4.85, -2.55, Math.PI * 0.5]);
+        }
         if (state.upgrades.lahan_baru && state.sideBusiness === 'laundry') {
           facilitySpots.push([LAUNDRY_LOT.centerX - 1.65, LAUNDRY_LOT.doorZ + 1.2, Math.PI]);
+        }
+        if (state.upgrades.lahan_baru && state.sideBusiness === 'warung') {
+          facilitySpots.push([17.55, 2.75, Math.PI / 2]);
         }
         if (state.yardDecor?.gazebo_taman) {
           facilitySpots.push([-3.55, 2.8, -Math.PI * 0.5]);
         }
-        if (roll < 0.3) {
-          roam.mode = 'walking_out_gate';
-          roam.benchSeat = undefined;
-          roam.sitAtHangout = false;
-          const exitSideX = Math.random() < 0.5 ? -8.5 : 8.5;
-          const wps: { x: number; y: number; z: number }[] = [];
-          host.pushKolamSafeWaypoints(wps, pos.x, pos.z, 0.0, 4.35);
-          wps.push({ x: 0.0, y: 0.0, z: 4.35 });
-          wps.push({ x: 0.0, y: 0.0, z: 7.2 });
-          wps.push({ x: exitSideX, y: 0.0, z: 7.6 });
-          roam.waypoints = wps;
-          roam.wpIdx = 0;
-        } else if (!atBenchSeat && freeBench && roll < 0.52) {
+        const farFacilitySpots = facilitySpots.filter((s) => Math.hypot(s[0] - pos.x, s[1] - pos.z) >= 2.2);
+
+        if (!atBenchSeat && freeBench && roll < 0.16) {
           roam.mode = 'returning_yard';
           roam.faceYaw = freeBench[2];
           roam.benchSeat = freeBench;
           roam.sitAtHangout = true;
           const wps: { x: number; y: number; z: number }[] = [];
-          host.pushKolamSafeWaypoints(wps, pos.x, pos.z, freeBench[0], freeBench[1]);
-          wps.push({ x: freeBench[0], y: 0.0, z: freeBench[1] });
+          pushLaneWaypoints(host, wps, pos.x, pos.z, freeBench[0], freeBench[1]);
           roam.waypoints = wps;
           roam.wpIdx = 0;
-        } else if (facilitySpots.length > 0 && roll < 0.7) {
-          const fSpot = facilitySpots[Math.floor(Math.random() * facilitySpots.length)];
+        } else if (farFacilitySpots.length > 0 && roll < 0.28) {
+          const fSpot = farFacilitySpots[Math.floor(Math.random() * farFacilitySpots.length)];
           roam.mode = 'returning_yard';
           roam.faceYaw = fSpot[2];
           roam.benchSeat = undefined;
           roam.sitAtHangout = false;
           const wps: { x: number; y: number; z: number }[] = [];
-          host.pushKolamSafeWaypoints(wps, pos.x, pos.z, fSpot[0], fSpot[1]);
-          wps.push({ x: fSpot[0], y: 0.0, z: fSpot[1] });
+          pushLaneWaypoints(host, wps, pos.x, pos.z, fSpot[0], fSpot[1]);
           roam.waypoints = wps;
           roam.wpIdx = 0;
-        } else if (roll < 0.88) {
+        } else {
+          // Default: return calmly to room instead of pacing aimlessly around the yard
           roam.mode = 'walking_to_room';
           roam.benchSeat = undefined;
           roam.sitAtHangout = false;
           roam.waypoints = buildToRoomWaypointsForRoam(host, rv, pos);
           roam.wpIdx = 0;
-        } else {
-          const spot = pickYardSpotForRoam(host, idx, pos, state);
-          roam.mode = 'returning_yard';
-          roam.faceYaw = spot[2];
-          roam.benchSeat = undefined;
-          roam.sitAtHangout = false;
-          const wps: { x: number; y: number; z: number }[] = [];
-          host.pushKolamSafeWaypoints(wps, pos.x, pos.z, spot[0], spot[1]);
-          wps.push({ x: spot[0], y: 0.0, z: spot[1] });
-          roam.waypoints = wps;
-          roam.wpIdx = 0;
         }
       } else if (roam.mode === 'in_room_brief') {
-        const spot = pickYardSpotForRoam(host, idx, pos, state);
+        const spot = pickYardSpotForRoam(host, rv, idx, pos, state);
         roam.mode = 'returning_yard';
         roam.faceYaw = spot[2];
         roam.waypoints = host.buildExitRoomWaypoints(rv, spot);
         roam.wpIdx = 0;
       } else if (roam.mode === 'away_outside') {
-        const spot = pickYardSpotForRoam(host, idx, pos, state);
+        const spot = pickYardSpotForRoam(host, rv, idx, pos, state);
         roam.mode = 'returning_yard';
         roam.faceYaw = spot[2];
         const wps: { x: number; y: number; z: number }[] = [
           { x: 0.0, y: 0.0, z: 6.95 },
           { x: 0.0, y: 0.0, z: 4.35 },
         ];
-        host.pushKolamSafeWaypoints(wps, 0.0, 4.35, spot[0], spot[1]);
-        wps.push({ x: spot[0], y: 0.0, z: spot[1] });
+        pushLaneWaypoints(host, wps, 0.0, 4.35, spot[0], spot[1]);
         roam.waypoints = wps;
         roam.wpIdx = 0;
       }
@@ -240,12 +224,13 @@ function updateRoamWalking(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx: 
       const dist3 = Math.hypot(dx, dy, dz);
       const speed = 1.48;
       if (dist3 > 0.12) {
-        moveRoamTowardWaypoint(host, idx, state, dt, rig, roam, pos, wp);
+        moveRoamTowardWaypoint(host, rv, idx, state, dt, rig, roam, pos, wp);
 
       } else {
         pos.set(wp.x, wp.y, wp.z);
         roam.wpIdx += 1;
         roam.stuckSec = 0;
+        roam.totalStuckSec = 0;
         roam.bestDist = undefined;
         roam.stuckCount = 0;
         if (roam.wpIdx >= roam.waypoints.length) {
@@ -282,7 +267,7 @@ function updateRoamWalking(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx: 
             }
           } else if (roam.mode === 'walking_to_room') {
             roam.mode = 'in_room_brief';
-            roam.timer = 12 + Math.random() * 8;
+            roam.timer = 35 + Math.random() * 20;
           } else if (roam.mode === 'walking_out_gate' && roam.returningForActivity === 'out') {
             if (roam.doorAutoClose) {
               rv.door.targetAngle = rState?.doorOpen ? Math.PI * 0.55 : 0;
@@ -291,7 +276,7 @@ function updateRoamWalking(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx: 
             rig.group.visible = false;
           } else if (roam.mode === 'walking_out_gate') {
             roam.mode = 'away_outside';
-            roam.timer = 18 + Math.random() * 14;
+            roam.timer = 30 + Math.random() * 18;
           } else if (roam.sitAtHangout && roam.benchSeat) {
             const occupiedNow = host.collectOccupiedBenchSeats(idx, true);
             if (isBenchSeatTaken(roam.benchSeat, occupiedNow)) {
@@ -303,36 +288,34 @@ function updateRoamWalking(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx: 
                 roam.benchSeat = altSeat;
                 roam.sitAtHangout = true;
                 const wps: { x: number; y: number; z: number }[] = [];
-                host.pushKolamSafeWaypoints(wps, pos.x, pos.z, altSeat[0], altSeat[1]);
-                wps.push({ x: altSeat[0], y: 0.0, z: altSeat[1] });
+                pushLaneWaypoints(host, wps, pos.x, pos.z, altSeat[0], altSeat[1]);
                 roam.waypoints = wps;
                 roam.wpIdx = 0;
               } else {
-                const fresh = pickYardSpotForRoam(host, idx, pos, state);
+                const fresh = pickYardSpotForRoam(host, rv, idx, pos, state);
                 roam.mode = 'returning_yard';
                 roam.faceYaw = fresh[2];
                 roam.benchSeat = undefined;
                 roam.sitAtHangout = false;
                 const wps: { x: number; y: number; z: number }[] = [];
-                host.pushKolamSafeWaypoints(wps, pos.x, pos.z, fresh[0], fresh[1]);
-                wps.push({ x: fresh[0], y: 0.0, z: fresh[1] });
+                pushLaneWaypoints(host, wps, pos.x, pos.z, fresh[0], fresh[1]);
                 roam.waypoints = wps;
                 roam.wpIdx = 0;
               }
             } else {
               roam.mode = 'hangout';
-              roam.timer = 14 + Math.random() * 8;
+              roam.timer = 35 + Math.random() * 22;
             }
           } else {
             roam.mode = 'hangout';
-            roam.timer = 10 + Math.random() * 7;
+            roam.timer = 30 + Math.random() * 20;
           }
         }
       }
     }
 }
 
-function moveRoamTowardWaypoint(host: TenantRoamHost, idx: number, state: GameState, dt: number, rig: AnimatedFbxCharacter, roam: TenantRoamState, pos: THREE.Vector3, wp: { x: number; y: number; z: number }): void {
+function moveRoamTowardWaypoint(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx: number, state: GameState, dt: number, rig: AnimatedFbxCharacter, roam: TenantRoamState, pos: THREE.Vector3, wp: { x: number; y: number; z: number }): void {
     const dx = wp.x - pos.x;
     const dy = wp.y - pos.y;
     const dz = wp.z - pos.z;
@@ -361,9 +344,34 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, idx: number, state: GameSt
           if (roam.bestDist === undefined || newDist3 < roam.bestDist - 0.06) {
             roam.bestDist = newDist3;
             roam.stuckSec = 0;
+            roam.totalStuckSec = 0;
           } else if (!onStairsOrBalcony && (moved < horizStep * 0.35 || newDist3 >= roam.bestDist - 0.03)) {
             roam.stuckSec = (roam.stuckSec ?? 0) + dt;
-            if (roam.stuckSec > 0.5) {
+            roam.totalStuckSec = (roam.totalStuckSec ?? 0) + dt;
+            if (roam.totalStuckSec >= 2.5) {
+              // Anti-stuck guarantee: never shuffle or walk in place longer than 2.5s
+              roam.stuckSec = 0;
+              roam.totalStuckSec = 0;
+              roam.bestDist = undefined;
+              roam.stuckCount = 0;
+              if (roam.mode === 'returning_yard') {
+                roam.mode = 'hangout';
+                roam.benchSeat = undefined;
+                roam.sitAtHangout = false;
+                roam.faceYaw = 0;
+                roam.timer = 30 + Math.random() * 18;
+                rig.setWalking(false);
+                rig.setSitting(false);
+                return;
+              }
+              if (roam.wpIdx < roam.waypoints.length - 1) {
+                roam.wpIdx += 1;
+              } else {
+                pos.set(wp.x, wp.y, wp.z);
+              }
+              return;
+            }
+            if (roam.stuckSec > 0.55) {
               roam.stuckSec = 0;
               roam.bestDist = undefined;
               roam.stuckCount = (roam.stuckCount ?? 0) + 1;
@@ -390,17 +398,19 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, idx: number, state: GameSt
               } else if (pos.y < 1.8 && pos.x < -2.6 && pos.z > 2.6) {
                 roam.waypoints.splice(roam.wpIdx, 0, { x: -2.2, y: 0.0, z: 2.2 });
               } else if (roam.mode === 'returning_yard' && roam.stuckCount >= 2) {
-                const fresh = pickYardSpotForRoam(host, idx, pos, state);
-                roam.faceYaw = fresh[2];
+                // Settle calmly instead of picking yet another random detour
+                roam.mode = 'hangout';
                 roam.benchSeat = undefined;
-                const wps: { x: number; y: number; z: number }[] = [{ x: 0.0, y: 0.0, z: 2.2 }];
-                host.pushKolamSafeWaypoints(wps, 0.0, 2.2, fresh[0], fresh[1]);
-                wps.push({ x: fresh[0], y: 0.0, z: fresh[1] });
-                roam.waypoints = wps;
-                roam.wpIdx = 0;
+                roam.sitAtHangout = false;
+                roam.faceYaw = 0;
+                roam.timer = 30 + Math.random() * 18;
                 roam.stuckCount = 0;
+                roam.totalStuckSec = 0;
+                rig.setWalking(false);
+                rig.setSitting(false);
+                return;
               } else {
-                const detour = computeSideDetour(pos.x, pos.z, dx, dz, turnSign, 1.65, Boolean(state.upgrades.lahan_baru));
+                const detour = computeSideDetour(pos.x, pos.z, dx, dz, turnSign, 1.5, Boolean(state.upgrades.lahan_baru));
                 if (roam.waypoints.length >= 10) {
                   roam.waypoints[roam.wpIdx] = { x: detour.x, y: pos.y, z: detour.z };
                 } else {
@@ -430,28 +440,53 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, idx: number, state: GameSt
         }
 }
 
-function pickYardSpotForRoam(host: TenantRoamHost, idx: number, pos: THREE.Vector3, state: GameState): [number, number, number] {
+function pushLaneWaypoints(
+  host: TenantRoamHost,
+  wps: { x: number; y: number; z: number }[],
+  fromX: number,
+  fromZ: number,
+  toX: number,
+  toZ: number
+): void {
+  // Follow the clear veranda/yard corridor before turning instead of cutting diagonally through props
+  const crossingTeras = (fromZ <= -1.2 && toZ >= 1.2) || (fromZ >= 1.2 && toZ <= -1.2);
+  if (crossingTeras && Math.abs(toX - fromX) > 2.2) {
+    const laneZ = fromZ <= -1.2 ? -1.45 : 1.55;
+    host.pushKolamSafeWaypoints(wps, fromX, fromZ, toX, laneZ);
+    wps.push({ x: toX, y: 0.0, z: laneZ });
+    host.pushKolamSafeWaypoints(wps, toX, laneZ, toX, toZ);
+  } else {
+    host.pushKolamSafeWaypoints(wps, fromX, fromZ, toX, toZ);
+  }
+  wps.push({ x: toX, y: 0.0, z: toZ });
+}
+
+function pickYardSpotForRoam(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx: number, pos: THREE.Vector3, state: GameState): [number, number, number] {
     const spots: [number, number, number][] = [
       [2.4, 0.3, Math.PI * 0.35],
       [2.8, 3.85, -Math.PI * 0.65],
       [-1.85, 0.45, Math.PI * 0.25],
       [-3.4, 0.55, -Math.PI * 0.25],
-      [-3.5, 4.65, Math.PI * 0.75],
       [1.6, 4.55, Math.PI],
-      [-5.2, 0.2, Math.PI * 0.2],
-      [3.15, -0.45, Math.PI * 0.4],
     ];
+    if (rv.floor === 1) {
+      spots.push([rv.centerX + 0.65, -1.85, 0]);
+    }
+    if (state.upgrades.dispenser_bersama) {
+      spots.push([4.85, -2.55, Math.PI * 0.5]);
+    }
     if (state.upgrades.lahan_baru) {
       spots.push(
         [12.4, 4.45, Math.PI * 0.75],
         [13.6, 2.25, Math.PI * 0.45],
         [15.6, 4.1, -Math.PI * 0.7],
-        [12.6, -0.35, 0.15],
-        [15.2, 0.6, -Math.PI * 0.35],
-        [7.45, 4.65, Math.PI]
+        [12.6, -0.35, 0.15]
       );
       if (state.sideBusiness === 'laundry') {
         spots.push([LAUNDRY_LOT.centerX - 1.65, LAUNDRY_LOT.doorZ + 1.2, Math.PI]);
+      }
+      if (state.sideBusiness === 'warung') {
+        spots.push([17.55, 2.75, Math.PI / 2]);
       }
     }
     if (state.yardDecor?.gazebo_taman) {

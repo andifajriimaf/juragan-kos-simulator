@@ -56,3 +56,33 @@ test('newly moved-in tenants stay in_room unpacking instead of vanishing out imm
     assert.equal(r.tenant?.activity, 'in_room');
   }
 });
+
+test('yard tenants are strictly capped at max 2 (Blok A) and max 3 (with Blok B) even with 12 rooms full', () => {
+  const names = [
+    'Sari', 'Budi', 'Rina', 'Andi', 'Dina', 'Fajar',
+    'Clarissa', 'Dimas', 'Ucok', 'Tono', 'Laras', 'Bagas',
+  ];
+  const yardActs = new Set(['garden_bench', 'chatting_yard', 'shopping_kios', 'strolling_yard']);
+  for (const hasBlockB of [false, true]) {
+    const cap = hasBlockB ? 3 : 2;
+    for (const hour of [9.0, 11.5, 14.0, 17.0, 18.5]) {
+      const st = mockScheduleState(hour, names);
+      st.upgrades.lahan_baru = hasBlockB;
+      st.upgrades.kolam_mewah = hasBlockB;
+      st.sideBusiness = hasBlockB ? 'warung' : 'none';
+      updateTenantActivities(st);
+      const inYard = st.rooms.filter((r) => r.tenant && yardActs.has(r.tenant.activity ?? '')).length;
+      assert.ok(inYard <= cap, `Expected <= ${cap} in yard at ${hour}:00 (Blok B=${hasBlockB}), got ${inYard}`);
+    }
+  }
+});
+
+test('outdoor yard tenants return to in_room at 20:30 so the yard stays quiet at night', () => {
+  const st = mockScheduleState(20.5, ['Sari', 'Budi', 'Rina']);
+  st.rooms[0].tenant!.activity = 'chatting_yard';
+  st.rooms[1].tenant!.activity = 'garden_bench';
+  updateTenantActivities(st);
+  for (const r of st.rooms) {
+    assert.equal(r.tenant?.activity, 'in_room');
+  }
+});
