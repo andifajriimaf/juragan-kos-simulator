@@ -1,5 +1,6 @@
 import type { GameState, RoomState } from '../../types';
 import { MAX_ROOM_RENT } from '../../data/data.ts';
+import { isStaffOnStrike } from './staffSalary.ts';
 
 export const MIN_CUSTOM_RENT_DELTA = -100_000;
 export const MAX_CUSTOM_RENT_DELTA = 150_000;
@@ -37,6 +38,7 @@ export interface HudAlertSummary {
   complaintCount: number;
   brokenLampCount: number;
   dueCount: number;
+  staffStrikeCount: number;
   key: string;
 }
 
@@ -54,7 +56,7 @@ export function isRivalSomadAtGate(
 
 export function computeHudAlerts(
   state: Pick<GameState, 'rooms' | 'prospectiveTenant' | 'ojolOrder'> &
-    Partial<Pick<GameState, 'story' | 'upgrades' | 'rating' | 'buDewiOrder'>>
+    Partial<Pick<GameState, 'story' | 'upgrades' | 'rating' | 'buDewiOrder' | 'day' | 'risk' | 'staffHired' | 'laundryStaffHired'>>
 ): HudAlertSummary {
   const complaintCount = state.rooms.filter(
     (r: RoomState) => Boolean(r.tenant?.complaint && !r.tenant.complaint.resolved)
@@ -80,6 +82,12 @@ export function computeHudAlerts(
         : !bd.notifiedViaWa
           ? 'wa'
           : 'none';
+  let staffStrikeCount = 0;
+  if (typeof state.day === 'number' && state.risk) {
+    const strikeState = { risk: state.risk };
+    if (state.staffHired && isStaffOnStrike(strikeState, 'ujang', state.day)) staffStrikeCount += 1;
+    if (state.laundryStaffHired && isStaffOnStrike(strikeState, 'rini', state.day)) staffStrikeCount += 1;
+  }
   return {
     hasProspective,
     hasOjol,
@@ -88,6 +96,7 @@ export function computeHudAlerts(
     complaintCount,
     brokenLampCount,
     dueCount,
-    key: `${hasProspective ? 1 : 0}|${hasOjol ? 1 : 0}|${hasRival ? 1 : 0}|${buDewiStatus}|${complaintCount}|${brokenLampCount}|${dueCount}`,
+    staffStrikeCount,
+    key: `${hasProspective ? 1 : 0}|${hasOjol ? 1 : 0}|${hasRival ? 1 : 0}|${buDewiStatus}|${complaintCount}|${brokenLampCount}|${dueCount}|${staffStrikeCount}`,
   };
 }

@@ -45,6 +45,7 @@ import {
   computeRoomEffectiveRentForState,
   resolveRentNegotiation,
 } from './game/economy/rentUpgrade';
+import { shouldGuardBuyBedFirst } from './game/core/qaResilience';
 import {
   computeRoomRent,
   evaluateTenantRoomMatch,
@@ -434,7 +435,17 @@ class JuraganKosGame {
     this.animate();
   }
 
-  private saveManager = new SaveManager(localStorage, () => clearErrorLog(localStorage));
+  private lastQuotaToastAt = 0;
+  private saveManager = new SaveManager(
+    localStorage,
+    () => clearErrorLog(localStorage),
+    () => {
+      const now = performance.now();
+      if (now - this.lastQuotaToastAt < 8000) return;
+      this.lastQuotaToastAt = now;
+      this.toast('Memori penyimpanan HP penuh — autosave gagal! Hapus slot lama atau ekspor save JSON.', 'danger');
+    }
+  );
   private saveDebounceTimer: number | null = null;
 
   private calcPixelRatio(w: number, h: number): number {
@@ -471,11 +482,13 @@ class JuraganKosGame {
     // Protect mobile/tablet WebGL tabs from sudden context loss or silent data loss on OS tab suspend
     this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
-      this.save();
+      this.flushSaveNow();
+      this.toast('Tampilan 3D terputus sementara (RAM HP penuh) — memulihkan otomatis...', 'warn');
     }, { signal: this.uiAbort.signal });
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
       this.world.syncState(this.state);
       this.renderer.render(this.scene(), this.camera);
+      this.toast('Tampilan 3D berhasil dipulihkan!', 'ok');
     }, { signal: this.uiAbort.signal });
     // pagehide/visibilitychange sudah ditangani sekali di bawah lewat flushSaveNow() (simpan sinkron),
     // jadi tidak didaftarkan lagi di sini agar tidak menulis save dua kali.
@@ -695,6 +708,25 @@ class JuraganKosGame {
         sfx.resumeFromBackground();
       }
     }, { signal: this.uiAbort.signal });
+    // Android / WebView Hardware Back guard: tutup modal/HP aktif atau buka Menu Pause (jangan langsung keluar game).
+    try {
+      window.history.pushState({ koskitaGuard: true }, '');
+    } catch { /* ignore restricted history */ }
+    window.addEventListener('popstate', () => {
+      if (!this.started) return;
+      try {
+        window.history.pushState({ koskitaGuard: true }, '');
+      } catch { /* ignore */ }
+      if (this.dialogue.visible) {
+        this.dialogue.close();
+      } else if (this.modalOpen) {
+        this.closeModal();
+      } else if (this.phone.visible) {
+        this.phone.close();
+      } else {
+        this.openPauseMenu();
+      }
+    }, { signal: this.uiAbort.signal });
     let lastErrToastAt = 0;
     window.addEventListener('error', (ev) => {
       const msg = String(ev?.message || '');
@@ -807,6 +839,11 @@ class JuraganKosGame {
         const paint = getWallPaint(pid);
         const room = this.state.rooms[roomIdx];
         if (room && room.wallPaint !== pid && this.state.money >= paint.price) {
+          if (shouldGuardBuyBedFirst(this.state, paint.price, false)) {
+            sfx.playAlert();
+            this.toast('Simpan modal untuk beli Kasur dulu ya Juragan, supaya kamar pertama bisa langsung disewa!', 'warn');
+            return;
+          }
           this.state.money -= paint.price;
           room.wallPaint = pid;
           if (pid !== 'krem') this.clampRating(0.15);
@@ -845,6 +882,12 @@ class JuraganKosGame {
         const item = FURNITURE_CATALOG.find((c) => c.id === id);
         const room = this.state.rooms[roomIdx];
         if (item && room && !room.furniture[id] && this.state.money >= item.price) {
+          const isBed = id === 'kasur' || id === 'kasur_mewah';
+          if (shouldGuardBuyBedFirst(this.state, item.price, isBed)) {
+            sfx.playAlert();
+            this.toast('Simpan modal untuk beli Kasur dulu ya Juragan, supaya kamar pertama bisa langsung disewa!', 'warn');
+            return;
+          }
           this.state.money -= item.price;
           room.furniture[id] = true;
           this.clampRating(item.ratingBonus);
@@ -2683,6 +2726,7 @@ class JuraganKosGame {
 
   openModal(title: string, html: string) {
     this.dialogue.close(true);
+    if (this.phone.visible) this.phone.close();
     if (!this.modalOpen && document.activeElement instanceof HTMLElement) {
       this.lastFocusedBeforeModal = document.activeElement;
     }

@@ -7,7 +7,7 @@ import { computeRoomRent, formatRp as formatRupiah, FURNITURE_CATALOG, getWallPa
 import { ALL_FURNITURE_TYPES } from '../../game/core/furniture.ts';
 import { clampCustomRentDelta, computeEffectiveRoomRent, getRoomBlock } from '../../game/economy/roomRent.ts';
 import { applyManualCustomRentDelta, applyRoomUpgradeRentAdjustment } from '../../game/economy/rentUpgrade.ts';
-import { getRatingTierInfo } from '../../data/economyConfig.ts';
+import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { sfx } from '../../audio/index.ts';
 
 /** Bagian `JuraganKosGame` yang dipakai modal status kamar. */
@@ -50,7 +50,7 @@ export function openRoomsModal(host: RoomsModalHost): void {
   bindMarkupButtons(host, st, risk, markupPct);
   bindRoomDeltaButtons(host, st);
   bindInstallButtons(host, st);
-
+  bindRoomMaintenanceButtons(host, st);
 }
 
 function renderMarkupHeaderHtml(st: GameState, markupPct: number, markupLabel: string, markupNote: string): string {
@@ -125,6 +125,24 @@ function renderRoomCardHtml(st: GameState, r: RoomState, rIdx: number, tierInfo:
       })
       .join('');
 
+    const brokenFurns = ALL_FURNITURE_TYPES.filter(
+      (ft) => r.furniture[ft] && (r.furnitureCondition?.[ft] ?? 100) < ECONOMY_CONFIG.maintenance.brokenThreshold
+    );
+    const lampCost = 25_000;
+    const maintBtns = [
+      ...brokenFurns.map((ft) => {
+        const cat = FURNITURE_CATALOG.find((c) => c.id === ft);
+        const cond = Math.round(r.furnitureCondition?.[ft] ?? 20);
+        const repairCost = Math.max(20_000, Math.round(((cat?.price ?? 250_000) * 0.25) / 5_000) * 5_000);
+        return `<button type="button" class="btn-secondary" data-repair-room="${rIdx}" data-repair-furn="${ft}" style="flex:0 1 auto;padding:6px 10px;font-size:12px;">🔧 Servis ${cat?.name ?? ft} (${cond}%) −${formatRupiah(repairCost)}</button>`;
+      }),
+      ...(r.lampBroken
+        ? [
+            `<button type="button" class="btn-secondary" data-fix-lamp-room="${rIdx}" style="flex:0 1 auto;padding:6px 10px;font-size:12px;">💡 Ganti Lampu −${formatRupiah(lampCost)}</button>`,
+          ]
+        : []),
+    ].join('');
+
     return `
         <div class="card-row" style="flex-direction:column; align-items:stretch;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
@@ -144,6 +162,7 @@ function renderRoomCardHtml(st: GameState, r: RoomState, rIdx: number, tierInfo:
             </div>
           </div>
           ${installBtns ? `<div class="btn-row">${installBtns}</div>` : ''}
+          ${maintBtns ? `<div class="btn-row">${maintBtns}</div>` : ''}
         </div>
       `;
 }
@@ -214,6 +233,53 @@ function bindInstallButtons(host: RoomsModalHost, st: GameState): void {
         host.syncAndSave();
         openRoomsModal(host);
       }
+    });
+  });
+}
+
+function bindRoomMaintenanceButtons(host: RoomsModalHost, st: GameState): void {
+  host.elModalBody.querySelectorAll<HTMLButtonElement>('[data-repair-room]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const rIdx = Number(btn.dataset.repairRoom);
+      const ft = btn.dataset.repairFurn as FurnitureType;
+      const room = st.rooms[rIdx];
+      if (!room || !room.furniture[ft]) return;
+      const cat = FURNITURE_CATALOG.find((c) => c.id === ft);
+      const repairCost = Math.max(20_000, Math.round(((cat?.price ?? 250_000) * 0.25) / 5_000) * 5_000);
+      if (!st.testMode && st.money < repairCost) {
+        sfx.playAlert();
+        host.toast(`Saldo belum cukup untuk servis (butuh ${formatRupiah(repairCost)}).`, 'warn');
+        return;
+      }
+      if (!st.testMode) st.money -= repairCost;
+      room.furnitureCondition = { ...(room.furnitureCondition ?? {}), [ft]: 100 };
+      if (room.cheapRepairRiskUntilDay) delete room.cheapRepairRiskUntilDay[ft];
+      if (room.tenant) host.adjustTenantSatisfaction(room.tenant, 6);
+      sfx.playPlace();
+      host.toast(`${cat?.name ?? ft} di Kamar ${room.id} berhasil diservis (100%)!`);
+      host.syncAndSave();
+      openRoomsModal(host);
+    });
+  });
+
+  const lampCost = 25_000;
+  host.elModalBody.querySelectorAll<HTMLButtonElement>('[data-fix-lamp-room]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const rIdx = Number(btn.dataset.fixLampRoom);
+      const room = st.rooms[rIdx];
+      if (!room || !room.lampBroken) return;
+      if (!st.testMode && st.money < lampCost) {
+        sfx.playAlert();
+        host.toast(`Saldo belum cukup ganti lampu (butuh ${formatRupiah(lampCost)}).`, 'warn');
+        return;
+      }
+      if (!st.testMode) st.money -= lampCost;
+      room.lampBroken = false;
+      if (room.tenant) host.adjustTenantSatisfaction(room.tenant, 6);
+      sfx.playPlace();
+      host.toast(`Lampu Kamar ${room.id} sudah diganti & menyala normal!`);
+      host.syncAndSave();
+      openRoomsModal(host);
     });
   });
 }
