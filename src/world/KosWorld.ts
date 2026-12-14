@@ -5026,6 +5026,8 @@ export class KosWorld {
       host = {
         get petCatGroup() { return self.petCatGroup; },
         get petDogGroup() { return self.petDogGroup; },
+        get actorPositions() { return self.actorPositions; },
+        get colliders() { return self.colliders; },
       };
       this._petsHost = host;
     }
