@@ -6,6 +6,7 @@
 import type { GameState, WhatsAppMessage } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
+import { computeMiddleCounterRent } from '../../game/economy/rentUpgrade.ts';
 import { escapeHtml } from '../html.ts';
 import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
 
@@ -239,14 +240,25 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
       rentNego && rentNego.status === 'pending' && room?.tenant?.name === latest.senderName
     );
     if (hasPendingRentNego && rentNego && room) {
+      const round = rentNego.round ?? 1;
+      const middleRent = computeMiddleCounterRent(rentNego.offerRent, rentNego.proposedRent);
+      const canCounterMiddle = round < 2 && middleRent > rentNego.offerRent && middleRent < rentNego.proposedRent;
+      const roundBadge = round >= 2 ? ' (Ronde 2/2 · Tawaran Terakhir)' : '';
       actionHtml += `
           <div class="wa-action-card">
-            <div class="wa-action-title">Nego Kenaikan Sewa Kamar ${room.id}</div>
+            <div class="wa-action-title">Nego Kenaikan Sewa Kamar ${room.id}${roundBadge}</div>
             <div class="wa-action-sub">Tarif baru: <b>${formatRp(rentNego.proposedRent)}</b> · Tawaran ${escapeHtml(latest.senderName)}: <b>${formatRp(rentNego.offerRent)}</b>/10 hari (berlaku tagihan depan).</div>
             <div style="display:flex;flex-direction:column;gap:5px;margin-top:6px;">
               <button data-wa-action="rent-nego-accept" data-wa-room="${latest.roomIndex}" class="btn-success">
                 Kasih Harga Nego (${formatRp(rentNego.offerRent)}) · +6% Kepuasan
               </button>
+              ${
+                canCounterMiddle
+                  ? `<button data-wa-action="rent-nego-counter" data-wa-room="${latest.roomIndex}" class="phone-btn-secondary">
+                      Tawar Tengah (${formatRp(middleRent)}) · Nego Lagi
+                    </button>`
+                  : ''
+              }
               <button data-wa-action="rent-nego-insist" data-wa-room="${latest.roomIndex}" class="phone-btn-primary">
                 Tetap Harga Penuh (${formatRp(rentNego.proposedRent)})
               </button>

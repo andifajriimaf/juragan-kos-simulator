@@ -8,6 +8,8 @@ import {
   applyGlobalUpgradeRentAdjustment,
   applyManualCustomRentDelta,
   applyRoomUpgradeRentAdjustment,
+  computeMiddleCounterRent,
+  computeNegotiationOfferRent,
   computeRoomEffectiveRentForState,
   finalizeBillingCycleForTenant,
   resolveRentNegotiation,
@@ -277,4 +279,53 @@ test('Early-game low-rating floor clamp does not spam WA when effective rent sta
   const res = applyRoomUpgradeRentAdjustment(st, 0, 'Lemari Kayu', { furnitureId: 'lemari' });
   assert.equal(res.status, 'no_increase');
   assert.equal((st.whatsappMessages ?? []).length, 0);
+});
+
+test('Realistic negotiation floor: 800k target never drops to 300k even for low-budget pelit tenant', () => {
+  const lowBudgetPelit = makeTenant({ agreedRent: 250_000, dailyBudget: 260_000, trait: 'pelit' });
+  const offer = computeNegotiationOfferRent(lowBudgetPelit, 250_000, 800_000);
+  assert.ok(offer >= 560_000, `expected realistic offer >= 560k, got ${offer}`);
+  assert.ok(offer < 800_000, `expected offer < 800k, got ${offer}`);
+  const mid = computeMiddleCounterRent(offer, 800_000);
+  assert.ok(mid > offer && mid < 800_000, `expected middle between ${offer} and 800k, got ${mid}`);
+});
+
+test('Two-round negotiation: counter_middle deals immediately for ramah or advances cleanly to round 2 for pelit', () => {
+  // 1. Friendly tenant accepts middle counter immediately
+  const st1 = makeState();
+  st1.rooms[0].tenant = makeTenant({ agreedRent: 350_000, dailyBudget: 300_000, trait: 'ramah' });
+  st1.rooms[0].furniture.ac = true;
+  st1.rooms[0].furniture.kasur_mewah = true;
+  st1.rooms[0].furniture.tv = true;
+  const up1 = applyRoomUpgradeRentAdjustment(st1, 0, 'AC', { furnitureId: 'ac' });
+  assert.equal(up1.status, 'negotiating');
+  const r1 = resolveRentNegotiation(st1, 0, 'counter_middle');
+  assert.equal(r1.ok, true);
+  assert.equal(r1.outcome, 'accepted_middle');
+  assert.equal(st1.rooms[0].tenant.rentNegotiation, null);
+  assert.ok((st1.rooms[0].tenant.pendingRent ?? 0) > (up1.offerRent ?? 0));
+
+  // 2. Pelit tenant counters once more in Round 2, then resolves cleanly with accept_offer
+  const st2 = makeState();
+  st2.rooms[0].tenant = makeTenant({ agreedRent: 400_000, dailyBudget: 350_000, trait: 'pelit' });
+  st2.rooms[0].furniture.ac = true;
+  st2.rooms[0].furniture.kasur_mewah = true;
+  const up2 = applyRoomUpgradeRentAdjustment(st2, 0, 'AC', { furnitureId: 'ac' });
+  assert.equal(up2.status, 'negotiating');
+  const offer1 = up2.offerRent ?? 0;
+
+  const r2 = resolveRentNegotiation(st2, 0, 'counter_middle');
+  assert.equal(r2.ok, true);
+  assert.equal(r2.outcome, 'countered_round2');
+  assert.equal(st2.rooms[0].tenant.rentNegotiation?.round, 2);
+  assert.ok((r2.nextOfferRent ?? 0) > offer1, 'round 2 offer should move upward');
+  // Exactly one active negotiation WA message
+  const activeWaCount = (st2.whatsappMessages ?? []).filter((m) => m.isRentNegotiation).length;
+  assert.equal(activeWaCount, 1);
+
+  const r2Final = resolveRentNegotiation(st2, 0, 'accept_offer');
+  assert.equal(r2Final.ok, true);
+  assert.equal(r2Final.outcome, 'accepted_offer');
+  assert.equal(r2Final.finalRent, r2.nextOfferRent);
+  assert.equal(st2.rooms[0].tenant.rentNegotiation, null);
 });
