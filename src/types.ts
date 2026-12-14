@@ -118,6 +118,8 @@ export interface WhatsAppMessage {
   complaintId?: string;
   replyText?: string;
   isReminder?: boolean;
+  rentUpgradeDay?: number;
+  isRentNegotiation?: boolean;
 }
 
 export interface BankTransaction {
@@ -140,6 +142,14 @@ export interface OjolOrderState {
   price?: number;
   arrivedDay?: number;
   arrivedHour?: number;
+}
+
+export interface PendingRentNegotiation {
+  proposedRent: number;
+  offerRent: number;
+  reasons: string[];
+  day: number;
+  status: 'pending' | 'accepted_offer' | 'insisted_full';
 }
 
 export interface TenantData {
@@ -167,6 +177,11 @@ export interface TenantData {
   daysStayed: number;
   missedPayments: number;
   agreedRent: number;
+  pendingRent?: number; // Tarif baru yang sudah disepakati & berlaku mulai siklus tagihan berikutnya
+  pendingRentReasons?: string[]; // Rangkuman upgrade yang memicu penyesuaian tarif
+  pendingRentDay?: number; // Hari terakhir penyesuaian tarif dicatat (maks 1 WA rangkuman/hari/kamar)
+  rentNegotiation?: PendingRentNegotiation | null; // Nego aktif jika kenaikan melewati budget atau sifat pelit
+  moveOutOnCycleEnd?: boolean; // Penghuni pamit pindah sopan setelah siklus tagihan saat ini berakhir
   nextBillDay?: number; // Hari jatuh tempo tagihan sewa berikutnya (tiap BILLING_CYCLE_DAYS = 10 hari)
   lastScheduleReminderBillDay?: number; // Siklus jatuh tempo terakhir yang sudah dikirimi pengingat jadwal WA
   lastBuDewiDay?: number; // Hari terakhir anak kos ini nitip Warung Bu Dewi (maks 1x/hari per penghuni)

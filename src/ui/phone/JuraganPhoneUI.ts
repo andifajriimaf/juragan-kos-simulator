@@ -34,6 +34,7 @@ export interface PhoneCallbacks {
   onOpenShop: () => void;
   onSendRentReminder: (roomIndex: number) => void;
   onQuickReplyWa?: (msgId: string, replyText: string) => void;
+  onResolveRentNegotiation?: (roomIndex: number, decision: 'accept_offer' | 'insist_full') => void;
   onNotifyDoorPackage?: () => void;
   onMarkWaRead: () => void;
   onBuyPaint: (roomIndex: number, paintId: WallPaintId) => void;

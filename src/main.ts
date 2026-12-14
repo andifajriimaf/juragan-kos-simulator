@@ -38,7 +38,13 @@ import { getWarungOrderSpec } from './game/economy/warungOrders';
 import { createRandomComplaintForRoom } from './game/tenant/complaints';
 import { applySatisfactionChange, shouldWarnMoveOut } from './game/tenant/tenantRules';
 import { describeJuraganLevel } from './game/core/progression';
-import { computeEffectiveRoomRent, computeHudAlerts } from './game/economy/roomRent';
+import { computeEffectiveRoomRent, computeHudAlerts, getRoomBlock } from './game/economy/roomRent';
+import {
+  applyGlobalUpgradeRentAdjustment,
+  applyRoomUpgradeRentAdjustment,
+  computeRoomEffectiveRentForState,
+  resolveRentNegotiation,
+} from './game/economy/rentUpgrade';
 import {
   computeRoomRent,
   evaluateTenantRoomMatch,
@@ -747,12 +753,24 @@ class JuraganKosGame {
     };
   }
 
-  private phoneWaCallbacks(): Pick<PhoneCallbacks, 'onResolvePaidComplaint' | 'onClaimWishReward' | 'onOpenShop' | 'onSendRentReminder' | 'onQuickReplyWa' | 'onNotifyDoorPackage' | 'onMarkWaRead'> {
+  private phoneWaCallbacks(): Pick<PhoneCallbacks, 'onResolvePaidComplaint' | 'onClaimWishReward' | 'onOpenShop' | 'onSendRentReminder' | 'onQuickReplyWa' | 'onResolveRentNegotiation' | 'onNotifyDoorPackage' | 'onMarkWaRead'> {
     return {
       onResolvePaidComplaint: (roomIdx) => this.resolvePaidComplaint(roomIdx),
       onClaimWishReward: (roomIdx) => this.claimWishReward(roomIdx),
       onOpenShop: () => this.openPhone('shop'),
       onSendRentReminder: (roomIdx) => this.sendRentReminderWa(roomIdx),
+      onResolveRentNegotiation: (roomIdx, decision) => {
+        const room = this.state.rooms[roomIdx];
+        const avatar = room?.tenant ? this.portraitImageForTenant(room.tenant) : '';
+        const res = resolveRentNegotiation(this.state, roomIdx, decision, avatar);
+        if (!res.ok) return;
+        sfx.playClick();
+        if (res.toastText) {
+          this.toast(res.toastText, res.outcome === 'will_move_out' ? 'warn' : 'ok');
+        }
+        this.syncAndSave();
+        this.phone.refresh(this.state);
+      },
       onQuickReplyWa: (msgId, replyText) => {
         const msg = (this.state.whatsappMessages || []).find((m) => m.id === msgId);
         if (!msg || msg.replyText) return;
@@ -791,7 +809,11 @@ class JuraganKosGame {
           if (pid !== 'krem') this.clampRating(0.15);
           if (paint.price > 0) this.logBankTx(`Cat ${paint.name} (K.${room.id})`, -paint.price, 'belanja');
           sfx.playPlace();
-          this.toast(`Kamar ${room.id} dicat ${paint.name}!`);
+          const rentRes = applyRoomUpgradeRentAdjustment(this.state, roomIdx, `Cat ${paint.name}`, {
+            wallPaint: pid,
+            avatarUrl: room.tenant ? this.portraitImageForTenant(room.tenant) : '',
+          });
+          this.toast(rentRes.toastText ?? `Kamar ${room.id} dicat ${paint.name}!`);
           this.syncAndSave();
           this.phone.refresh(this.state);
         }
@@ -804,8 +826,14 @@ class JuraganKosGame {
           room.furniture[id] = true;
           this.clampRating(item.ratingBonus);
           sfx.playPlace();
-          const newRent = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
-          this.toast(`${item.name} terpasang di K.${room.id}! Sewa ${formatRupiah(newRent)}/10 hari.`);
+          const rentRes = applyRoomUpgradeRentAdjustment(this.state, roomIdx, item.name, {
+            furnitureId: id,
+            avatarUrl: room.tenant ? this.portraitImageForTenant(room.tenant) : '',
+          });
+          this.toast(
+            rentRes.toastText ??
+              `${item.name} terpasang di K.${room.id}! Sewa ${formatRupiah(rentRes.newRent)}/10 hari.`
+          );
           this.syncAndSave();
           this.phone.refresh(this.state);
         }
@@ -819,8 +847,14 @@ class JuraganKosGame {
           this.clampRating(item.ratingBonus);
           this.logBankTx(`Beli ${item.name} (K.${room.id})`, -item.price, 'belanja');
           sfx.playPlace();
-          const newRent = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
-          this.toast(`${item.name} terpasang di K.${room.id}! Sewa ${formatRupiah(newRent)}/10 hari.`);
+          const rentRes = applyRoomUpgradeRentAdjustment(this.state, roomIdx, item.name, {
+            furnitureId: id,
+            avatarUrl: room.tenant ? this.portraitImageForTenant(room.tenant) : '',
+          });
+          this.toast(
+            rentRes.toastText ??
+              `${item.name} terpasang di K.${room.id}! Sewa ${formatRupiah(rentRes.newRent)}/10 hari.`
+          );
           this.syncAndSave();
           this.phone.refresh(this.state);
         }
@@ -924,6 +958,9 @@ class JuraganKosGame {
             );
           }
           this.ensureRoomsAligned();
+          if (id === 'fasad_mewah') {
+            applyGlobalUpgradeRentAdjustment(this.state, 'Fasad Mewah', (t) => this.portraitImageForTenant(t));
+          }
           this.syncAndSave();
           if (
             id === 'lantai_2' ||
@@ -1630,16 +1667,17 @@ class JuraganKosGame {
       );
     }
     this.state.kosTheme = themeId;
-    for (const r of this.state.rooms) {
-      if (r.tenant) {
-        const updatedRent = computeRoomRent(r.furniture, r.wallPaint, this.state.upgrades.fasad_mewah, themeId);
-        if (updatedRent > (r.tenant.agreedRent || 0)) {
-          r.tenant.agreedRent = updatedRent;
-        }
-      }
-    }
+    const summary = applyGlobalUpgradeRentAdjustment(
+      this.state,
+      `Tema ${item.name}`,
+      (t) => this.portraitImageForTenant(t)
+    );
     sfx.playCash();
-    this.toast(`Tema Fasad "${item.name}" aktif! Sewa naik +${item.rentBonusPct}%.`);
+    this.toast(
+      summary.affectedCount > 0
+        ? `Tema Fasad "${item.name}" aktif! Tarif ${summary.affectedCount} kamar menyesuaikan mulai tagihan depan.`
+        : `Tema Fasad "${item.name}" aktif! Sewa naik +${item.rentBonusPct}%.`
+    );
     this.syncAndSave();
   }
 
@@ -2358,15 +2396,21 @@ class JuraganKosGame {
     if (!t || !c || c.resolved) return;
     c.resolved = true;
     ensureStoryProgress(this.state).complaintsResolvedCount += 1;
-    const newRent = computeRoomRent(room.furniture, room.wallPaint, this.state.upgrades.fasad_mewah, this.state.kosTheme);
-    if (newRent > (t.agreedRent || 0)) t.agreedRent = newRent;
+    const newRent = computeRoomEffectiveRentForState(this.state, room);
+    if (newRent > Math.max(t.agreedRent || 0, t.pendingRent || 0)) {
+      t.pendingRent = newRent;
+      t.pendingRentDay = this.state.day;
+    }
     this.adjustTenantSatisfaction(t, 15);
     const wa = (this.state.whatsappMessages || []).find((m) => m.complaintId === c.id);
     // Pertahankan balasan yang sudah dipilih Juragan; isi otomatis hanya bila belum ada.
     if (wa && !wa.replyText) wa.replyText = 'Sudah saya pasang/ganti sesuai permintaan ya, semoga makin betah!';
     this.clampRating(0.25);
     sfx.playCash();
-      this.toast(`${t.name} super senang! Kepuasan +15%, Rating +0,25★, & sewa Kamar ${room.id} jadi ${formatRupiah(t.agreedRent || newRent)}/10 hari!`);
+    const displayRent = t.pendingRent || t.agreedRent || newRent;
+    this.toast(
+      `${t.name} super senang! Kepuasan +15%, Rating +0,25★, & sewa Kamar ${room.id} jadi ${formatRupiah(displayRent)}/10 hari mulai tagihan depan!`
+    );
     this.syncAndSave();
     this.phone.refresh(this.state);
   }
@@ -3215,7 +3259,7 @@ class JuraganKosGame {
     const lux = this.state.upgrades.fasad_mewah;
     const vacantWithBed = this.state.rooms.filter((r) => !r.tenant && roomHasBed(r));
     const source = vacantWithBed.length > 0 ? vacantWithBed : this.state.rooms;
-    return source.map((r) => computeRoomRent(r.furniture, r.wallPaint, lux));
+    return source.map((r) => computeRoomRent(r.furniture, r.wallPaint, lux, this.state.kosTheme, getRoomBlock(r)));
   }
 
   private getExistingTenantNames(): string[] {

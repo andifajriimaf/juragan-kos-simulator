@@ -787,11 +787,14 @@ export function generateProspectiveTenant(
   };
 }
 
+export const BLOCK_B_VIP_MULTIPLIER = 1.2;
+
 export function computeRoomRent(
   furniture: Record<FurnitureType, boolean>,
   wallPaint?: WallPaintId,
   isModernLuxury = false,
-  kosTheme?: KosThemeId
+  kosTheme?: KosThemeId,
+  block?: 'A' | 'B'
 ): number {
   let total = BASE_ROOM_RENT;
   for (const item of FURNITURE_CATALOG) {
@@ -813,6 +816,9 @@ export function computeRoomRent(
     if (theme && theme.rentBonusPct > 0) {
       total = Math.round(total * (1 + theme.rentBonusPct / 100));
     }
+  }
+  if (block === 'B') {
+    total = Math.round(total * BLOCK_B_VIP_MULTIPLIER);
   }
   return Math.min(MAX_ROOM_RENT, Math.round(total / 5_000) * 5_000);
 }

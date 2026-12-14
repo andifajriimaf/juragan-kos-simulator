@@ -1,0 +1,560 @@
+import type {
+  FurnitureType,
+  GameState,
+  RoomState,
+  TenantData,
+  WallPaintId,
+  WhatsAppMessage,
+} from '../../types.ts';
+import { computeRoomRent, formatClock, formatRp, MAX_ROOM_RENT } from '../../data/data.ts';
+import { getRatingTierInfo } from '../../data/economyConfig.ts';
+import {
+  clampCustomRentDelta,
+  computeEffectiveRoomRent,
+  getRoomBlock,
+  MIN_EFFECTIVE_ROOM_RENT,
+} from './roomRent.ts';
+
+export interface RentUpgradeOptions {
+  furnitureId?: FurnitureType;
+  wallPaint?: WallPaintId;
+  isGlobal?: boolean;
+  /** Jika true, jangan kirim WA terpisah karena sedang memenuhi keluhan WA aktif. */
+  suppressWa?: boolean;
+  avatarUrl?: string;
+}
+
+export interface RentUpgradeResult {
+  status: 'empty' | 'no_increase' | 'complaint_deferred' | 'accepted' | 'negotiating';
+  roomId: number;
+  oldRent: number;
+  newRent: number;
+  offerRent?: number;
+  satisfactionDelta: number;
+  toastText?: string;
+}
+
+export interface GlobalRentUpgradeSummary {
+  affectedCount: number;
+  acceptedCount: number;
+  negotiatingCount: number;
+}
+
+export interface RentNegotiationResolution {
+  ok: boolean;
+  outcome?: 'accepted_offer' | 'insisted_stayed' | 'insisted_story_stayed' | 'will_move_out';
+  finalRent?: number;
+  satisfactionDelta: number;
+  toastText?: string;
+}
+
+export interface CycleFinalizeResult {
+  movedOut: boolean;
+  tenantName: string;
+  promotedRent: number | null;
+}
+
+function roundTo5k(amount: number): number {
+  return Math.round(amount / 5_000) * 5_000;
+}
+
+function clampRoomRent(amount: number): number {
+  return Math.min(MAX_ROOM_RENT, Math.max(MIN_EFFECTIVE_ROOM_RENT, roundTo5k(amount)));
+}
+
+/** Hitung tarif efektif sebuah kamar pada state saat ini (sudah termasuk Blok B VIP +20%, tier, markup, & batas min/maks). */
+export function computeRoomEffectiveRentForState(
+  st: Pick<GameState, 'upgrades' | 'kosTheme' | 'rating' | 'risk'>,
+  room: Pick<RoomState, 'id' | 'block' | 'furniture' | 'wallPaint' | 'customRentDelta'>
+): number {
+  const baseRent = computeRoomRent(
+    room.furniture,
+    room.wallPaint,
+    Boolean(st.upgrades?.fasad_mewah),
+    st.kosTheme,
+    getRoomBlock(room)
+  );
+  const tierMult = getRatingTierInfo(st.rating ?? 2).rentMultiplier;
+  const markupPct = st.risk?.rentMarkupPct ?? 0;
+  return computeEffectiveRoomRent(baseRent, tierMult, markupPct, room.customRentDelta);
+}
+
+/** Hitung ambang batas budget penghuni dengan mempertimbangkan matchScore & sifat karakter. */
+export function computeTenantRentComfortCap(tenant: TenantData): number {
+  const baseBudget = Number.isFinite(tenant.dailyBudget) && tenant.dailyBudget > 0 ? tenant.dailyBudget : 500_000;
+  const matchAllowance = (tenant.matchScore ?? 0) * 35_000;
+  let cap = baseBudget + matchAllowance + 80_000;
+  if (tenant.trait === 'pelit') cap -= 60_000;
+  else if (tenant.trait === 'ramah') cap += 75_000;
+  return cap;
+}
+
+/** Apakah kenaikan harga ini memicu penghuni meminta negosiasi lewat WhatsApp? */
+export function shouldTriggerRentNegotiation(
+  tenant: TenantData,
+  currentRent: number,
+  targetRent: number
+): boolean {
+  const cap = computeTenantRentComfortCap(tenant);
+  const jump = targetRent - currentRent;
+  if (targetRent > cap) return true;
+  if (tenant.trait === 'pelit' && jump >= 150_000) return true;
+  return false;
+}
+
+/** Hitung tawaran harga nego yang masuk akal di antara harga lama & harga baru. */
+export function computeNegotiationOfferRent(
+  tenant: TenantData,
+  currentRent: number,
+  targetRent: number
+): number {
+  const cap = computeTenantRentComfortCap(tenant);
+  const midpoint = currentRent + (targetRent - currentRent) * 0.55;
+  const preferred = Math.min(midpoint, Math.max(currentRent + 25_000, cap));
+  const rounded = clampRoomRent(preferred);
+  if (rounded >= targetRent) {
+    return Math.max(currentRent + 5_000, targetRent - 25_000);
+  }
+  if (rounded <= currentRent) {
+    return Math.min(targetRent - 5_000, currentRent + 25_000);
+  }
+  return rounded;
+}
+
+function isMatchingActiveComplaint(
+  tenant: TenantData,
+  opts?: RentUpgradeOptions
+): boolean {
+  const c = tenant.complaint;
+  if (!c || c.resolved) return false;
+  if (c.kind === 'ac' && opts?.furnitureId === 'ac') return true;
+  if (c.kind === 'paint' && opts?.wallPaint && opts.wallPaint === c.targetPaint) return true;
+  return false;
+}
+
+function mergeReasons(existing: string[] | undefined, nextReason: string, sameDay: boolean): string[] {
+  const base = sameDay && Array.isArray(existing) ? [...existing] : [];
+  if (nextReason && !base.includes(nextReason)) {
+    base.push(nextReason);
+  }
+  return base;
+}
+
+function formatReasonsList(reasons: string[]): string {
+  if (reasons.length === 0) return 'upgrade kamar';
+  if (reasons.length === 1) return reasons[0];
+  if (reasons.length === 2) return `${reasons[0]} & ${reasons[1]}`;
+  return `${reasons.slice(0, -1).join(', ')}, & ${reasons[reasons.length - 1]}`;
+}
+
+function upsertRentUpgradeWaMessage(
+  st: GameState,
+  roomIndex: number,
+  room: RoomState,
+  tenant: TenantData,
+  text: string,
+  isNegotiation: boolean,
+  avatarUrl = ''
+): void {
+  st.whatsappMessages ??= [];
+  const timeLabel = formatClock(st.timeOfDay ?? 8);
+  const existing = [...st.whatsappMessages]
+    .reverse()
+    .find(
+      (m) =>
+        m.roomIndex === roomIndex &&
+        m.senderName === tenant.name &&
+        m.rentUpgradeDay === st.day &&
+        !m.replyText
+    );
+  if (existing) {
+    existing.text = text;
+    existing.timeLabel = timeLabel;
+    existing.read = false;
+    existing.isRentNegotiation = isNegotiation;
+    return;
+  }
+  const msg: WhatsAppMessage = {
+    id: `wa_rent_${st.day}_${room.id}_${st.whatsappMessages.length + 1}`,
+    roomIndex,
+    roomId: room.id,
+    senderName: tenant.name,
+    senderRole: tenant.archetypeLabel || 'Anak Kos',
+    avatarUrl,
+    day: st.day,
+    timeLabel,
+    text,
+    read: false,
+    rentUpgradeDay: st.day,
+    isRentNegotiation: isNegotiation,
+  };
+  st.whatsappMessages.push(msg);
+  if (st.whatsappMessages.length > 60) {
+    st.whatsappMessages = st.whatsappMessages.slice(-60);
+  }
+}
+
+function adjustSatisfactionClamped(tenant: TenantData, delta: number): void {
+  const prev = tenant.satisfaction ?? 74;
+  tenant.satisfaction = Math.max(0, Math.min(100, Math.round(prev + delta)));
+  tenant.lastSatisfactionDelta = (tenant.lastSatisfactionDelta ?? 0) + delta;
+}
+
+/**
+ * Evaluasi penyesuaian harga kamar saat furnitur dipasang, kamar dicat, atau fasad/tema di-upgrade.
+ * - Kamar kosong: tidak kirim WA, harga baru langsung siap untuk calon berikutnya.
+ * - Kamar terisi: selalu berlaku mulai siklus tagihan berikutnya (`pendingRent`) — tidak menagih dadakan
+ *   di siklus berjalan ataupun menaikkan tagihan `due`/`late` yang sudah jatuh tempo.
+ * - Beberapa upgrade di hari yang sama digabung jadi 1 chat WA rangkuman per kamar.
+ * - Jika melewati budget (atau penghuni `pelit` / karakter cerita), memicu negosiasi WA.
+ */
+export function applyRoomUpgradeRentAdjustment(
+  st: GameState,
+  roomIndex: number,
+  reasonLabel: string,
+  opts?: RentUpgradeOptions
+): RentUpgradeResult {
+  const room = st.rooms[roomIndex];
+  if (!room) {
+    return { status: 'empty', roomId: 0, oldRent: 0, newRent: 0, satisfactionDelta: 0 };
+  }
+  const targetRent = computeRoomEffectiveRentForState(st, room);
+  const tenant = room.tenant;
+  if (!tenant) {
+    return {
+      status: 'empty',
+      roomId: room.id,
+      oldRent: targetRent,
+      newRent: targetRent,
+      satisfactionDelta: 0,
+    };
+  }
+
+  const currentRent = tenant.agreedRent || computeRoomRent(
+    room.furniture,
+    room.wallPaint,
+    Boolean(st.upgrades?.fasad_mewah),
+    st.kosTheme,
+    getRoomBlock(room)
+  );
+  const baselineRent = Math.max(currentRent, tenant.pendingRent ?? 0);
+
+  // Jangan pernah menurunkan sewa gara-gara upgrade (misal penghuni dulu dapat bonus kecocokan tinggi).
+  if (targetRent <= baselineRent) {
+    return {
+      status: 'no_increase',
+      roomId: room.id,
+      oldRent: currentRent,
+      newRent: baselineRent,
+      satisfactionDelta: 0,
+    };
+  }
+
+  // Jika upgrade ini tepat memenuhi keluhan/request aktif penghuni, simpan pendingRent tanpa WA dobel.
+  if (isMatchingActiveComplaint(tenant, opts)) {
+    const sameDay = tenant.pendingRentDay === st.day;
+    tenant.pendingRent = targetRent;
+    tenant.pendingRentReasons = mergeReasons(tenant.pendingRentReasons, reasonLabel, sameDay);
+    tenant.pendingRentDay = st.day;
+    tenant.rentNegotiation = null;
+    tenant.moveOutOnCycleEnd = false;
+    return {
+      status: 'complaint_deferred',
+      roomId: room.id,
+      oldRent: currentRent,
+      newRent: targetRent,
+      satisfactionDelta: 0,
+      toastText: `Permintaan ${tenant.name} terpenuhi! Konfirmasi di WA untuk klaim +0,25★ & sewa ${formatRp(targetRent)} (berlaku tagihan depan).`,
+    };
+  }
+
+  const sameDay =
+    tenant.pendingRentDay === st.day || tenant.rentNegotiation?.day === st.day;
+  const existingReasons = tenant.rentNegotiation?.reasons ?? tenant.pendingRentReasons;
+  const mergedReasons = mergeReasons(existingReasons, reasonLabel, sameDay);
+  const reasonText = formatReasonsList(mergedReasons);
+  const needsNego = shouldTriggerRentNegotiation(tenant, currentRent, targetRent);
+
+  if (needsNego) {
+    const offerRent = computeNegotiationOfferRent(tenant, currentRent, targetRent);
+    tenant.rentNegotiation = {
+      proposedRent: targetRent,
+      offerRent,
+      reasons: mergedReasons,
+      day: st.day,
+      status: 'pending',
+    };
+    tenant.pendingRentDay = st.day;
+    tenant.moveOutOnCycleEnd = false;
+
+    if (!opts?.suppressWa) {
+      const waText = `Juragan, Kamar ${room.id} makin bagus nih (${reasonText}), tapi tarif ${formatRp(targetRent)}/10 hari agak berat buat budget saya 😅 Boleh nego jadi ${formatRp(offerRent)} mulai tagihan depan nggak?`;
+      upsertRentUpgradeWaMessage(st, roomIndex, room, tenant, waText, true, opts?.avatarUrl);
+    }
+
+    return {
+      status: 'negotiating',
+      roomId: room.id,
+      oldRent: currentRent,
+      newRent: targetRent,
+      offerRent,
+      satisfactionDelta: 0,
+      toastText: `${tenant.name} (K.${room.id}) kirim WA minta nego tarif baru ${formatRp(targetRent)} → ${formatRp(offerRent)} (cek WhatsApp).`,
+    };
+  }
+
+  // Masuk budget → langsung setuju untuk tagihan berikutnya!
+  const isPremiumJump =
+    opts?.furnitureId === 'kasur_mewah' ||
+    opts?.furnitureId === 'meja_bagus' ||
+    opts?.furnitureId === 'ac';
+  const satDelta = isPremiumJump ? 8 : 5;
+  adjustSatisfactionClamped(tenant, satDelta);
+
+  tenant.pendingRent = targetRent;
+  tenant.pendingRentReasons = mergedReasons;
+  tenant.pendingRentDay = st.day;
+  tenant.rentNegotiation = null;
+  tenant.moveOutOnCycleEnd = false;
+
+  if (!opts?.suppressWa) {
+    const waText = `Wah makasih banyak Juragan, Kamar ${room.id} sekarang tambah ${reasonText}! Siap, mulai tagihan depan sewanya jadi ${formatRp(targetRent)}/10 hari ya 😊`;
+    upsertRentUpgradeWaMessage(st, roomIndex, room, tenant, waText, false, opts?.avatarUrl);
+  }
+
+  return {
+    status: 'accepted',
+    roomId: room.id,
+    oldRent: currentRent,
+    newRent: targetRent,
+    satisfactionDelta: satDelta,
+    toastText: `Tarif K.${room.id} naik ${formatRp(currentRent)} → ${formatRp(targetRent)} (berlaku tagihan depan).`,
+  };
+}
+
+/**
+ * Terapkan penyesuaian sewa untuk upgrade global (Fasad Mewah / Ganti Tema Kos) ke semua kamar terisi
+ * yang tarif barunya memang lebih tinggi.
+ */
+export function applyGlobalUpgradeRentAdjustment(
+  st: GameState,
+  reasonLabel: string,
+  avatarForTenant?: (t: TenantData) => string
+): GlobalRentUpgradeSummary {
+  let affectedCount = 0;
+  let acceptedCount = 0;
+  let negotiatingCount = 0;
+  st.rooms.forEach((room, idx) => {
+    if (!room.tenant) return;
+    const res = applyRoomUpgradeRentAdjustment(st, idx, reasonLabel, {
+      isGlobal: true,
+      avatarUrl: avatarForTenant ? avatarForTenant(room.tenant) : '',
+    });
+    if (res.status === 'accepted') {
+      affectedCount += 1;
+      acceptedCount += 1;
+    } else if (res.status === 'negotiating') {
+      affectedCount += 1;
+      negotiatingCount += 1;
+    }
+  });
+  return { affectedCount, acceptedCount, negotiatingCount };
+}
+
+/**
+ * Keputusan Juragan di WhatsApp untuk nego kenaikan sewa penghuni:
+ * - `accept_offer`: kasih harga nego → penghuni senang (+6% kepuasan), `pendingRent = offerRent`.
+ * - `insist_full`: tetap harga penuh →
+ *    - karakter cerita aktif (`storyArcId && !storyArcDone`): tetap bertahan (-10% kepuasan) agar arc tidak putus;
+ *    - jauh di atas budget atau sifat `pelit`: pamit pindah sopan di akhir siklus (`moveOutOnCycleEnd = true`);
+ *    - masih tipis di atas budget: terpaksa setuju harga penuh (-8% kepuasan).
+ */
+export function resolveRentNegotiation(
+  st: GameState,
+  roomIndex: number,
+  decision: 'accept_offer' | 'insist_full',
+  avatarUrl = ''
+): RentNegotiationResolution {
+  const room = st.rooms[roomIndex];
+  const tenant = room?.tenant;
+  const nego = tenant?.rentNegotiation;
+  if (!room || !tenant || !nego || nego.status !== 'pending') {
+    return { ok: false, satisfactionDelta: 0 };
+  }
+
+  const waList = (st.whatsappMessages ??= []);
+  const negoWa = [...waList]
+    .reverse()
+    .find((m) => m.roomIndex === roomIndex && m.senderName === tenant.name && m.isRentNegotiation);
+
+  const timeLabel = formatClock(st.timeOfDay ?? 8);
+  const pushFollowUp = (juraganReply: string, tenantReply: string) => {
+    if (negoWa) {
+      negoWa.replyText = juraganReply;
+      negoWa.isRentNegotiation = false;
+      negoWa.read = true;
+    }
+    waList.push({
+      id: `wa_rent_res_${st.day}_${room.id}_${waList.length + 1}`,
+      roomIndex,
+      roomId: room.id,
+      senderName: tenant.name,
+      senderRole: tenant.archetypeLabel || 'Anak Kos',
+      avatarUrl: avatarUrl || negoWa?.avatarUrl || '',
+      day: st.day,
+      timeLabel,
+      text: tenantReply,
+      read: true,
+    });
+    if (waList.length > 60) {
+      st.whatsappMessages = waList.slice(-60);
+    }
+  };
+
+  if (decision === 'accept_offer') {
+    tenant.pendingRent = nego.offerRent;
+    tenant.pendingRentReasons = [...nego.reasons];
+    tenant.rentNegotiation = null;
+    tenant.moveOutOnCycleEnd = false;
+    adjustSatisfactionClamped(tenant, 6);
+    pushFollowUp(
+      `Boleh, khusus buat ${tenant.name} saya kasih ${formatRp(nego.offerRent)}/10 hari mulai tagihan depan ya 👍`,
+      `Asik makasih banget Juragan baik hati! Deal ${formatRp(nego.offerRent)} mulai tagihan depan ya 😊🙏`
+    );
+    return {
+      ok: true,
+      outcome: 'accepted_offer',
+      finalRent: nego.offerRent,
+      satisfactionDelta: 6,
+      toastText: `Nego disepakati! Sewa K.${room.id} (${tenant.name}) jadi ${formatRp(nego.offerRent)} mulai tagihan depan (+6% kepuasan).`,
+    };
+  }
+
+  // decision === 'insist_full'
+  const isActiveStoryTenant = Boolean(tenant.storyArcId && !tenant.storyArcDone);
+  const cap = computeTenantRentComfortCap(tenant);
+  const cannotAfford = !isActiveStoryTenant && (nego.proposedRent > cap + 100_000 || tenant.trait === 'pelit');
+
+  if (isActiveStoryTenant) {
+    tenant.pendingRent = nego.proposedRent;
+    tenant.pendingRentReasons = [...nego.reasons];
+    tenant.rentNegotiation = null;
+    tenant.moveOutOnCycleEnd = false;
+    adjustSatisfactionClamped(tenant, -10);
+    pushFollowUp(
+      `Maaf ya ${tenant.name}, fasilitasnya sudah naik kelas jadi tarif tetap ${formatRp(nego.proposedRent)} mulai tagihan depan.`,
+      `Waduh lumayan berat sih Juragan, tapi saya masih butuh banget tinggal di sini. Saya usahakan ${formatRp(nego.proposedRent)} mulai tagihan depan ya 😔`
+    );
+    return {
+      ok: true,
+      outcome: 'insisted_story_stayed',
+      finalRent: nego.proposedRent,
+      satisfactionDelta: -10,
+      toastText: `${tenant.name} tetap bertahan dengan tarif ${formatRp(nego.proposedRent)} mulai tagihan depan (kepuasan −10%).`,
+    };
+  }
+
+  if (cannotAfford) {
+    tenant.pendingRent = undefined;
+    tenant.pendingRentReasons = undefined;
+    tenant.rentNegotiation = null;
+    tenant.moveOutOnCycleEnd = true;
+    adjustSatisfactionClamped(tenant, -8);
+    pushFollowUp(
+      `Maaf ya ${tenant.name}, tarif Kamar ${room.id} sudah fix di ${formatRp(nego.proposedRent)}/10 hari mulai tagihan depan.`,
+      `Waduh berat banget buat kantong saya Juragan 😅 Saya lanjut sampai siklus tagihan ini selesai dulu, habis itu saya pamit pindah ya. Makasih selama ini 🙏`
+    );
+    return {
+      ok: true,
+      outcome: 'will_move_out',
+      satisfactionDelta: -8,
+      toastText: `${tenant.name} (K.${room.id}) tidak sanggup & akan pamit pindah setelah siklus tagihan ini selesai.`,
+    };
+  }
+
+  tenant.pendingRent = nego.proposedRent;
+  tenant.pendingRentReasons = [...nego.reasons];
+  tenant.rentNegotiation = null;
+  tenant.moveOutOnCycleEnd = false;
+  adjustSatisfactionClamped(tenant, -8);
+  pushFollowUp(
+    `Maaf ya ${tenant.name}, tarif Kamar ${room.id} tetap ${formatRp(nego.proposedRent)}/10 hari mulai tagihan depan.`,
+    `Baik Juragan, agak berat sih tapi kamarnya memang makin nyaman. Saya coba usahakan ${formatRp(nego.proposedRent)} mulai tagihan depan ya.`
+  );
+  return {
+    ok: true,
+    outcome: 'insisted_stayed',
+    finalRent: nego.proposedRent,
+    satisfactionDelta: -8,
+    toastText: `${tenant.name} setuju mencoba tarif ${formatRp(nego.proposedRent)} mulai tagihan depan (kepuasan −8%).`,
+  };
+}
+
+/**
+ * Penyesuaian tarif khusus manual dari menu Kamar Kos (`customRentDelta`).
+ * - Jika diturunkan (`deltaDiff < 0`): langsung menurunkan `agreedRent` (dan `pendingRent` jika ada) + kepuasan +6%.
+ * - Jika dinaikkan (`deltaDiff > 0`): dijadwalkan ke `pendingRent` (berlaku siklus depan, tidak menagih dadakan tagihan `due`/`late`) + kepuasan −3%.
+ */
+export function applyManualCustomRentDelta(
+  st: GameState,
+  roomIndex: number,
+  nextDeltaRaw: number
+): { changed: boolean; nextDelta: number; satisfactionDelta: number } {
+  const room = st.rooms[roomIndex];
+  if (!room) return { changed: false, nextDelta: 0, satisfactionDelta: 0 };
+  const prevDelta = clampCustomRentDelta(room.customRentDelta);
+  const nextDelta = clampCustomRentDelta(nextDeltaRaw);
+  if (nextDelta === prevDelta) return { changed: false, nextDelta, satisfactionDelta: 0 };
+
+  const deltaDiff = nextDelta - prevDelta;
+  room.customRentDelta = nextDelta;
+  const tenant = room.tenant;
+  if (!tenant) return { changed: true, nextDelta, satisfactionDelta: 0 };
+
+  if (deltaDiff < 0) {
+    tenant.agreedRent = clampRoomRent((tenant.agreedRent || 350_000) + deltaDiff);
+    if (typeof tenant.pendingRent === 'number' && tenant.pendingRent > 0) {
+      tenant.pendingRent = clampRoomRent(tenant.pendingRent + deltaDiff);
+    }
+    const gain = nextDelta < 0 ? 6 : 2;
+    adjustSatisfactionClamped(tenant, gain);
+    return { changed: true, nextDelta, satisfactionDelta: gain };
+  }
+
+  // Kenaikan manual berlaku di siklus berikutnya agar adil bagi penghuni yang sedang due/late
+  const baseForNext = tenant.pendingRent ?? tenant.agreedRent ?? 350_000;
+  tenant.pendingRent = clampRoomRent(baseForNext + deltaDiff);
+  adjustSatisfactionClamped(tenant, -3);
+  return { changed: true, nextDelta, satisfactionDelta: -3 };
+}
+
+/**
+ * Dipanggil setiap kali penghuni melunasi tagihan siklus berjalan dan masuk ke siklus berikutnya.
+ * - Jika `moveOutOnCycleEnd`: penghuni pamit pindah sopan setelah lunas, kamar jadi kosong siap diisi penghuni baru.
+ * - Jika `pendingRent`: promosikan `agreedRent = pendingRent` untuk siklus baru.
+ */
+export function finalizeBillingCycleForTenant(
+  st: GameState,
+  roomIndex: number
+): CycleFinalizeResult {
+  const room = st.rooms[roomIndex];
+  const tenant = room?.tenant;
+  if (!room || !tenant) {
+    return { movedOut: false, tenantName: '', promotedRent: null };
+  }
+  const tenantName = tenant.name;
+  if (tenant.moveOutOnCycleEnd) {
+    room.tenant = null;
+    if (st.story?.tenantRoster) {
+      delete st.story.tenantRoster[String(room.id)];
+    }
+    return { movedOut: true, tenantName, promotedRent: null };
+  }
+  if (typeof tenant.pendingRent === 'number' && tenant.pendingRent > 0) {
+    tenant.agreedRent = clampRoomRent(tenant.pendingRent);
+    tenant.pendingRent = undefined;
+    tenant.pendingRentReasons = undefined;
+    return { movedOut: false, tenantName, promotedRent: tenant.agreedRent };
+  }
+  return { movedOut: false, tenantName, promotedRent: null };
+}

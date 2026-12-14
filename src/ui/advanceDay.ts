@@ -7,6 +7,8 @@
 
 import type { GameState, RoomState, TenantComplaint, TrashSpotState } from '../types.ts';
 import { computeRoomRent, formatRp as formatRupiah, generateProspectiveTenant } from '../data/data.ts';
+import { getRoomBlock } from '../game/economy/roomRent.ts';
+import { finalizeBillingCycleForTenant } from '../game/economy/rentUpgrade.ts';
 import {
   BILLING_CYCLE_DAYS,
   ECONOMY_CONFIG,
@@ -523,7 +525,7 @@ function settleRoomRentDay(ctx: AdvanceDayCtx, r: RoomState, rIdx: number, roomH
       r.tenant = null;
       return;
     } else if (rentDay.kind === 'pay_promise') {
-      const fullRent = t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
+      const fullRent = t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, getRoomBlock(r));
       const rent = Math.max(0, fullRent - (t.partialRentPaid ?? 0));
       t.rentStatus = 'paid';
       host.recordWeeklyProgress('collect_rent');
@@ -545,6 +547,18 @@ function settleRoomRentDay(ctx: AdvanceDayCtx, r: RoomState, rIdx: number, roomH
         events.push(`💛 ${t.name} kasih bonus terima kasih +${formatRupiah(tip)} & review bagus!`);
       }
       t.graceBonusEligible = false;
+      const cycleRes = finalizeBillingCycleForTenant(st, rIdx);
+      if (cycleRes.movedOut) {
+        events.push(`👋 ${cycleRes.tenantName} (Kamar ${r.id}) pamit pindah sopan setelah siklus tagihannya lunas.`);
+        host.pushWaSimple(
+          rIdx,
+          'Terima kasih Juragan, sewa siklus terakhir sudah lunas. Saya pamit pindah hari ini ya, semoga kosnya makin ramai 🙏',
+          { name: cycleRes.tenantName, role: t.archetypeLabel || 'Anak Kos' }
+        );
+        return;
+      } else if (cycleRes.promotedRent) {
+        events.push(`📈 Tarif baru Kamar ${r.id} (${cycleRes.tenantName}) mulai aktif: ${formatRupiah(cycleRes.promotedRent)}/10 hari.`);
+      }
     } else if (rentDay.kind === 'keep_late') {
       t.missedPayments = rentDay.missedPayments;
     } else if (rentDay.kind === 'flee') {

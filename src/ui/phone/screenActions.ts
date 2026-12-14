@@ -171,6 +171,14 @@ function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {
       case 'chase-rent':
         host.cb.onSendRentReminder(roomIdx);
         break;
+      case 'rent-nego-accept':
+        click();
+        host.cb.onResolveRentNegotiation?.(roomIdx, 'accept_offer');
+        break;
+      case 'rent-nego-insist':
+        click();
+        host.cb.onResolveRentNegotiation?.(roomIdx, 'insist_full');
+        break;
       case 'quick-reply': {
         click();
         const msgId = waAction.dataset.waMsgId ?? '';
