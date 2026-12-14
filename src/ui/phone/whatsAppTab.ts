@@ -257,7 +257,7 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
 
     const bubblesHtml = activeThread.items
       .map((m) =>
-        m.isReminder || m.id.startsWith('wa_pkg_')
+        m.isReminder
           ? `
               ${
                 m.replyText
