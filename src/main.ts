@@ -274,7 +274,7 @@ class JuraganKosGame {
   private world!: KosWorld;
   private controls!: PlayerControls;
   private raycaster = new THREE.Raycaster();
-  private clock = new THREE.Clock();
+  private timer = new THREE.Timer();
 
   private currentTarget: InteractableInfo | null = null;
   private modalOpen = false;
@@ -1820,7 +1820,7 @@ class JuraganKosGame {
       this.controls.syncCameraImmediate(this.state);
       this.controls.setEnabled(true);
       this.controls.showTouchControlsIfMobile();
-      this.clock.getDelta();
+      this.timer.update();
       this.lastRenderTime = 0;
       this.lastPlayerInputAt = performance.now();
       sfx.setGamePaused(false);
@@ -4872,7 +4872,7 @@ class JuraganKosGame {
     this.elPauseOverlay.classList.add('hidden');
     this.modalOpen = false;
     if (this.started) this.controls.setEnabled(true);
-    this.clock.getDelta();
+    this.timer.update();
     this.lastRenderTime = 0;
     this.lastPlayerInputAt = performance.now();
     sfx.setGamePaused(false);
@@ -5138,12 +5138,12 @@ class JuraganKosGame {
     requestAnimationFrame(this.animate);
     // Battery-saver: pause 3D rendering when tab/app is hidden; cap mobile to smooth ~36 FPS!
     if (document.hidden) {
-      this.clock.getDelta();
+      this.timer.update(now);
       return;
     }
     const isPaused = this.started && !this.elPauseOverlay.classList.contains('hidden');
     if (isPaused || (!this.started && this.titleScreenFrozen)) {
-      this.clock.getDelta();
+      this.timer.update(now);
       return;
     }
     if (this.isMobileDevice) {
@@ -5152,7 +5152,7 @@ class JuraganKosGame {
         this.started &&
         (this.phone.visible || (this.modalOpen && !this.dialogue.visible && !this.laundryPanelOpen));
       if (isOpaqueUiOpen) {
-        this.clock.getDelta();
+        this.timer.update(now);
         return;
       }
       // Vsync-aligned thermal-friendly frame pacing on 60Hz iOS & Android (avoids 36ms/50ms vsync beat stutter!):
@@ -5171,7 +5171,8 @@ class JuraganKosGame {
       if (now - this.lastRenderTime < minFrameMs) return;
       this.lastRenderTime = now;
     }
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    this.timer.update(now);
+    const dt = Math.min(this.timer.getDelta(), 0.05);
     this.elapsed += dt;
 
     if (this.started && !this.modalOpen) {
