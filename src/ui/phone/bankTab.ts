@@ -101,8 +101,14 @@ function renderBankTabContent(ctx: BankTabContentCtx): string {
             <div class="bank-card-lbl">SALDO REKENING AKTIF</div>
             <div class="bank-card-bal">${formatRp(st.money)}</div>
             <div class="bank-card-stats">
-              <span>Masuk: <b>${formatRp(st.totalEarned)}</b></span>
-              <span>Keluar: <b>${formatRp(totalOut)}</b></span>
+              <div class="bank-card-stat">
+                <span class="bank-card-stat-lbl">Masuk</span>
+                <b class="bank-card-stat-val in">${formatRp(st.totalEarned)}</b>
+              </div>
+              <div class="bank-card-stat">
+                <span class="bank-card-stat-lbl">Keluar</span>
+                <b class="bank-card-stat-val out">${formatRp(totalOut)}</b>
+              </div>
             </div>
           </div>
           <div class="bank-report-grid">

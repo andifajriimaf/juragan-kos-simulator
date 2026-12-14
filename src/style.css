@@ -5259,20 +5259,32 @@ body.reduce-motion .phone-device.phone-rot-to-port {
 .bank-card-lbl { font-size: 8px; opacity: 0.82; letter-spacing: 0.05em; }
 .bank-card-bal { font-size: 15px; font-weight: 900; margin: 2px 0 4px; line-height: 1.15; }
 .bank-card-stats {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
-  font-size: 8.8px;
-  color: #bfdbfe;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+.bank-card-stat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.bank-card-stat-lbl {
+  font-size: 7.8px;
+  color: rgba(191, 219, 254, 0.85);
+  line-height: 1.15;
+}
+.bank-card-stat-val {
+  font-size: 9.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
   white-space: nowrap;
 }
-.bank-card-stats span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+.bank-card-stat-val.in { color: #bbf7d0; }
+.bank-card-stat-val.out { color: #fecaca; }
 .bill-card.bank-section-card {
   padding: 7px 8px;
   gap: 4px;
