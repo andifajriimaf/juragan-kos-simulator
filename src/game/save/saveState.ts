@@ -252,7 +252,11 @@ export function migrateSave(raw: string): GameState | null {
               ? r.tenant.preferredFurniture
               : [],
             missedPayments: r.tenant.missedPayments ?? 0,
-            agreedRent: r.tenant.agreedRent ?? computeRoomRent(furn, r.wallPaint ?? 'krem'),
+            agreedRent: r.tenant.agreedRent ?? computeRoomRent(furn, r.wallPaint ?? 'krem', false, undefined, block),
+            pendingRent:
+              typeof r.tenant.pendingRent === 'number' && Number.isFinite(r.tenant.pendingRent) && r.tenant.pendingRent > 0
+                ? r.tenant.pendingRent
+                : undefined,
             matchScore: r.tenant.matchScore ?? 0,
             trait: r.tenant.trait ?? 'ramah',
             satisfaction: r.tenant.satisfaction ?? 74,

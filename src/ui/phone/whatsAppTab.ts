@@ -117,15 +117,17 @@ function groupWhatsAppThreads(st: GameState, allMsgs: NonNullable<GameState['wha
       const roomA = st.rooms[a.latest.roomIndex];
       const roomB = st.rooms[b.latest.roomIndex];
       const openA =
-        roomA?.tenant?.complaint &&
+        (roomA?.tenant?.complaint &&
         !roomA.tenant.complaint.resolved &&
-        a.items.some((m) => m.complaintId === roomA.tenant?.complaint?.id)
+        a.items.some((m) => m.complaintId === roomA.tenant?.complaint?.id)) ||
+        roomA?.tenant?.rentNegotiation?.status === 'pending'
           ? 1
           : 0;
       const openB =
-        roomB?.tenant?.complaint &&
+        (roomB?.tenant?.complaint &&
         !roomB.tenant.complaint.resolved &&
-        b.items.some((m) => m.complaintId === roomB.tenant?.complaint?.id)
+        b.items.some((m) => m.complaintId === roomB.tenant?.complaint?.id)) ||
+        roomB?.tenant?.rentNegotiation?.status === 'pending'
           ? 1
           : 0;
       return openB - openA;
@@ -232,6 +234,26 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
     } else if (hasComplaintInThread) {
       actionHtml = `<div class="wa-resolved-pill">✓ Keluhan sebelumnya sudah ditangani!</div>`;
     }
+    const rentNego = room?.tenant?.rentNegotiation;
+    const hasPendingRentNego = Boolean(
+      rentNego && rentNego.status === 'pending' && room?.tenant?.name === latest.senderName
+    );
+    if (hasPendingRentNego && rentNego && room) {
+      actionHtml += `
+          <div class="wa-action-card">
+            <div class="wa-action-title">Nego Kenaikan Sewa Kamar ${room.id}</div>
+            <div class="wa-action-sub">Tarif baru: <b>${formatRp(rentNego.proposedRent)}</b> · Tawaran ${escapeHtml(latest.senderName)}: <b>${formatRp(rentNego.offerRent)}</b>/10 hari (berlaku tagihan depan).</div>
+            <div style="display:flex;flex-direction:column;gap:5px;margin-top:6px;">
+              <button data-wa-action="rent-nego-accept" data-wa-room="${latest.roomIndex}" class="btn-success">
+                Kasih Harga Nego (${formatRp(rentNego.offerRent)}) · +6% Kepuasan
+              </button>
+              <button data-wa-action="rent-nego-insist" data-wa-room="${latest.roomIndex}" class="phone-btn-primary">
+                Tetap Harga Penuh (${formatRp(rentNego.proposedRent)})
+              </button>
+            </div>
+          </div>
+        `;
+    }
     if (room?.tenant && (room.tenant.rentStatus === 'late' || room.tenant.rentStatus === 'due')) {
       const isLate = room.tenant.rentStatus === 'late';
       const lateLimit = ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
@@ -292,7 +314,7 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
     );
 
     const quickReplyHtml =
-      latest.text && !latest.replyText
+      latest.text && !latest.replyText && !hasPendingRentNego
         ? `
           <div class="wa-quick-reply-bar">
             <div class="wa-quick-reply-label">Balas ${escapeHtml(latest.senderName)}:</div>
@@ -336,9 +358,11 @@ function renderWhatsAppThreadList(st: GameState, threads: ReturnType<typeof grou
           .map(({ key, items, latest }) => {
             const room = st.rooms[latest.roomIndex];
             const isOpen = Boolean(
-              room?.tenant?.complaint &&
+              (room?.tenant?.complaint &&
                 !room.tenant.complaint.resolved &&
-                items.some((m) => m.complaintId === room.tenant?.complaint?.id)
+                items.some((m) => m.complaintId === room.tenant?.complaint?.id)) ||
+                (room?.tenant?.rentNegotiation?.status === 'pending' &&
+                  room.tenant.name === latest.senderName)
             );
             const title = latest.roomId > 0 ? `${latest.senderName} (Kmr ${latest.roomId})` : latest.senderName;
             const avatarSrc = makeUniqueNpcAvatar(

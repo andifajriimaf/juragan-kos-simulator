@@ -1,4 +1,5 @@
 import { formatRp as formatRupiah } from '../../../data/data.ts';
+import { finalizeBillingCycleForTenant } from '../../../game/economy/rentUpgrade.ts';
 import { BILLING_CYCLE_DAYS, ECONOMY_CONFIG, nextRentBillDay, politePayDelayDays } from '../../../data/economyConfig.ts';
 import { ensureStoryProgress } from '../../../story/story.ts';
 import { CHARACTER_ARCS } from '../../../story/arcs.ts';
@@ -22,11 +23,18 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
         st.totalEarned += rent;
         ensureStoryProgress(st).rentsCollectedCount += 1;
         host.logBankTx(`Sewa bulanan Kamar ${room.id} (${t.name})`, rent, 'sewa');
+        const cycleRes = finalizeBillingCycleForTenant(st, roomIndex);
         sfx.playCash();
         host.playPlayerGesture('celebrate', 1.1);
-        host.playTenantGesture(roomIndex, 'nod', 1.1);
+        if (!cycleRes.movedOut) host.playTenantGesture(roomIndex, 'nod', 1.1);
         host.spawnRoomFeedback(roomIndex, 'cash');
-        host.toast(`Terima sewa dari ${t.name} +${formatRupiah(rent)}! Tagihan berikut ${BILLING_CYCLE_DAYS} hari lagi.`);
+        host.toast(
+          cycleRes.movedOut
+            ? `Terima sewa terakhir ${cycleRes.tenantName} +${formatRupiah(rent)}. ${cycleRes.tenantName} pamit pindah & Kamar ${room.id} kini kosong.`
+            : cycleRes.promotedRent
+              ? `Terima sewa ${t.name} +${formatRupiah(rent)}! Tarif siklus depan mulai aktif: ${formatRupiah(cycleRes.promotedRent)}.`
+              : `Terima sewa dari ${t.name} +${formatRupiah(rent)}! Tagihan berikut ${BILLING_CYCLE_DAYS} hari lagi.`
+        );
         host.syncAndSave();
         host.closeModal();
       },
@@ -97,6 +105,7 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
         st.totalEarned += remainingLateRent;
         ensureStoryProgress(st).rentsCollectedCount += 1;
         host.logBankTx(`Tagih Paksa Kamar ${room.id} (${t.name})`, remainingLateRent, 'sewa');
+        finalizeBillingCycleForTenant(st, roomIndex);
 
         // Penalties & personality effects
         host.clampRating(cc.forceRatingPenalty, 'routine');

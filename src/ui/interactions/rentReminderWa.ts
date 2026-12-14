@@ -1,5 +1,7 @@
 import { sfx } from '../../audio';
 import { computeRoomRent, formatRp as formatRupiah } from '../../data/data';
+import { finalizeBillingCycleForTenant } from '../../game/economy/rentUpgrade';
+import { getRoomBlock } from '../../game/economy/roomRent';
 import { nextRentBillDay } from '../../data/economyConfig';
 import { ensureStoryProgress } from '../../story/story';
 import type { GameState } from '../../types';
@@ -33,7 +35,7 @@ export function sendRentReminderWaAction(host: RentReminderWaHost, roomIndex: nu
   if (!t) return;
   const rent =
     t.agreedRent ||
-    computeRoomRent(room.furniture, room.wallPaint, host.state.upgrades.fasad_mewah, host.state.kosTheme);
+    computeRoomRent(room.furniture, room.wallPaint, host.state.upgrades.fasad_mewah, host.state.kosTheme, getRoomBlock(room));
   const timeLabel = `${String(Math.floor(host.state.timeOfDay) % 24).padStart(2, '0')}.${String(
     Math.floor((host.state.timeOfDay % 1) * 60)
   ).padStart(2, '0')}`;
@@ -79,6 +81,7 @@ export function sendRentReminderWaAction(host: RentReminderWaHost, roomIndex: nu
     t.partialRentPaid = 0;
     t.nextBillDay = nextRentBillDay(host.state.day);
     ensureStoryProgress(host.state).rentsCollectedCount += 1;
+    const cycleRes = finalizeBillingCycleForTenant(host.state, roomIndex);
 
     host.logBankTx(
       wasLate
@@ -100,7 +103,11 @@ export function sendRentReminderWaAction(host: RentReminderWaHost, roomIndex: nu
       replyText: wasLate
         ? `Halo ${t.name}, penagihan ulang tunggakan sewa Kamar ${room.id} sebesar ${formatRupiah(totalPaid)} (termasuk denda keterlambatan) ya.`
         : `Halo ${t.name}, pengingat tagihan kos bulanan Kamar ${room.id} sebesar ${formatRupiah(rent)} ya.`,
-      text: `Siap Juragan! Barusan sudah saya transfer ${formatRupiah(totalPaid)} ke rekening m-Banking Juragan ya. Terima kasih 🙏`,
+      text: cycleRes.movedOut
+        ? `Siap Juragan! Barusan sudah saya transfer ${formatRupiah(totalPaid)} untuk siklus terakhir. Saya pamit pindah hari ini ya, makasih selama ini 🙏`
+        : cycleRes.promotedRent
+          ? `Siap Juragan! Barusan sudah saya transfer ${formatRupiah(totalPaid)} ke rekening m-Banking Juragan ya. Mulai siklus depan siap tarif baru ${formatRupiah(cycleRes.promotedRent)} 🙏`
+          : `Siap Juragan! Barusan sudah saya transfer ${formatRupiah(totalPaid)} ke rekening m-Banking Juragan ya. Terima kasih 🙏`,
       read: true,
       isReminder: true,
     });

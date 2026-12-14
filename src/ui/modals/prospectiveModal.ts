@@ -12,7 +12,7 @@ import {
   roomHasBed,
 } from '../../data/data.ts';
 import { computeDeposit, getRatingTierInfo, nextRentBillDay } from '../../data/economyConfig.ts';
-import { computeEffectiveRoomRent } from '../../game/economy/roomRent.ts';
+import { computeEffectiveRoomRent, getRoomBlock } from '../../game/economy/roomRent.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
 import { sfx } from '../../audio/index.ts';
@@ -159,7 +159,7 @@ function buildProspectiveKosShortcomings(st: GameState, pt: NonNullable<GameStat
         const minRent = Math.min(
           ...emptyReady.map((r) =>
             Math.round(
-              computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme) * mult
+              computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, getRoomBlock(r)) * mult
             )
           )
         );
@@ -253,7 +253,7 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
     });
   } else {
     for (const { room, rIdx } of readyRooms) {
-      const baseRentRaw = computeRoomRent(room.furniture, room.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
+      const baseRentRaw = computeRoomRent(room.furniture, room.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, getRoomBlock(room));
       const tierMult = getRatingTierInfo(st.rating).rentMultiplier;
       const baseRent = computeEffectiveRoomRent(
         baseRentRaw,
