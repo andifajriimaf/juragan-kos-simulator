@@ -150,6 +150,10 @@ export interface PendingRentNegotiation {
   reasons: string[];
   day: number;
   status: 'pending' | 'accepted_offer' | 'insisted_full';
+  /** Ronde nego aktif: 1 = tawaran awal penghuni (bisa Tawar Tengah), 2 = tawaran terakhir penghuni. */
+  round?: 1 | 2;
+  /** Hari terakhir pengingat WA dikirim saat nego belum dijawab. */
+  remindedDay?: number;
 }
 
 export interface TenantData {

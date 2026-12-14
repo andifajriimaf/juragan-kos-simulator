@@ -190,6 +190,10 @@ function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {
         click();
         host.cb.onResolveRentNegotiation?.(roomIdx, 'accept_offer');
         break;
+      case 'rent-nego-counter':
+        click();
+        host.cb.onResolveRentNegotiation?.(roomIdx, 'counter_middle');
+        break;
       case 'rent-nego-insist':
         click();
         host.cb.onResolveRentNegotiation?.(roomIdx, 'insist_full');
