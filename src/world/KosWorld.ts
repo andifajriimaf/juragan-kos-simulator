@@ -249,6 +249,9 @@ export class KosWorld {
   private fountainRipples: THREE.Mesh[] = [];
   private fasadMewahGroup = new THREE.Group();
   private rakSepatuGroup = new THREE.Group();
+  private rakSepatuFloor2Group = new THREE.Group();
+  private rakSepatuBlockBGroup = new THREE.Group();
+  private rakSepatuBlockBFloor2Group = new THREE.Group();
   private dispenserGroup = new THREE.Group();
   private jemuranGroup = new THREE.Group();
   private yardChoreGroup = new THREE.Group();
@@ -1749,27 +1752,49 @@ export class KosWorld {
   }
 
   private buildCheapUpgrades(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material) {
-    // 0. UPGRADE MURAH AWAL (Rak Sepatu, Dispenser Galon, Jemuran) + Sapu & Penyiram Harian
+    // 0. UPGRADE MURAH AWAL (Rak Sepatu & Keset Teras merata per kamar & blok, Dispenser Galon) + Sapu & Penyiram Harian
+    const shoeMatBlue = this.mat(0x2563eb, 0.75);
+    const shoeMatRed = this.mat(0xdc2626, 0.75);
+    const shoeMatGreen = this.mat(0x16a34a, 0.75);
+    const kesetMat = this.mat(0x92400e, 0.92);
+    const addRoomRackAndMat = (
+      cx: number,
+      baseY: number,
+      pairAlt: boolean,
+      target: THREE.Group
+    ) => {
+      const rx = cx - 1.18;
+      const rz = -3.68;
+      this.addBox(0.72, 0.035, 0.28, rx, baseY + 0.14, rz, woodMat, target);
+      this.addBox(0.72, 0.035, 0.28, rx, baseY + 0.40, rz, woodMat, target);
+      this.addBox(0.72, 0.035, 0.28, rx, baseY + 0.66, rz, woodMat, target);
+      this.addBox(0.045, 0.70, 0.28, rx - 0.34, baseY + 0.35, rz, darkWoodMat, target);
+      this.addBox(0.045, 0.70, 0.28, rx + 0.34, baseY + 0.35, rz, darkWoodMat, target);
+      const s1 = pairAlt ? shoeMatGreen : shoeMatBlue;
+      const s2 = pairAlt ? shoeMatBlue : shoeMatRed;
+      this.addBox(0.10, 0.04, 0.20, rx - 0.18, baseY + 0.18, rz, s1, target);
+      this.addBox(0.10, 0.04, 0.20, rx - 0.06, baseY + 0.18, rz, s1, target);
+      this.addBox(0.10, 0.04, 0.20, rx + 0.08, baseY + 0.44, rz, s2, target);
+      this.addBox(0.10, 0.04, 0.20, rx + 0.20, baseY + 0.44, rz, s2, target);
+      this.addBox(0.75, 0.02, 0.45, cx, baseY + 0.16, -2.55, kesetMat, target);
+    };
+
     this.rakSepatuGroup.visible = false;
-    {
-      const rx = -5.55;
-      const rz = -3.72;
-      this.addBox(0.92, 0.04, 0.32, rx, 0.14, rz, woodMat, this.rakSepatuGroup);
-      this.addBox(0.92, 0.04, 0.32, rx, 0.42, rz, woodMat, this.rakSepatuGroup);
-      this.addBox(0.92, 0.04, 0.32, rx, 0.70, rz, woodMat, this.rakSepatuGroup);
-      this.addBox(0.05, 0.74, 0.32, rx - 0.44, 0.37, rz, darkWoodMat, this.rakSepatuGroup);
-      this.addBox(0.05, 0.74, 0.32, rx + 0.44, 0.37, rz, darkWoodMat, this.rakSepatuGroup);
-      // Sepasang sandal rapi di rak + keset teras
-      this.addBox(0.11, 0.04, 0.22, rx - 0.24, 0.18, rz, this.mat(0x2563eb, 0.75), this.rakSepatuGroup);
-      this.addBox(0.11, 0.04, 0.22, rx - 0.11, 0.18, rz, this.mat(0x2563eb, 0.75), this.rakSepatuGroup);
-      this.addBox(0.11, 0.04, 0.22, rx + 0.12, 0.46, rz, this.mat(0xdc2626, 0.75), this.rakSepatuGroup);
-      this.addBox(0.11, 0.04, 0.22, rx + 0.25, 0.46, rz, this.mat(0xdc2626, 0.75), this.rakSepatuGroup);
-      const kesetMat = this.mat(0x92400e, 0.92);
-      for (const kx of [-4.0, 0, 4.0]) {
-        this.addBox(0.75, 0.02, 0.45, kx, 0.16, -2.55, kesetMat, this.rakSepatuGroup);
-      }
-      this.scene.add(this.rakSepatuGroup);
-    }
+    this.rakSepatuFloor2Group.visible = false;
+    this.rakSepatuBlockBGroup.visible = false;
+    this.rakSepatuBlockBFloor2Group.visible = false;
+    [-4.0, 0, 4.0].forEach((cx, i) => {
+      addRoomRackAndMat(cx, 0, i % 2 === 1, this.rakSepatuGroup);
+      addRoomRackAndMat(cx, 3.18, i % 2 === 0, this.rakSepatuFloor2Group);
+    });
+    [10.5, 14.5, 18.5].forEach((cx, i) => {
+      addRoomRackAndMat(cx, 0, i % 2 === 0, this.rakSepatuBlockBGroup);
+      addRoomRackAndMat(cx, 3.18, i % 2 === 1, this.rakSepatuBlockBFloor2Group);
+    });
+    this.scene.add(this.rakSepatuGroup);
+    this.secondFloorGroup.add(this.rakSepatuFloor2Group);
+    this.blockBGroup.add(this.rakSepatuBlockBGroup);
+    this.blockBSecondFloorGroup.add(this.rakSepatuBlockBFloor2Group);
 
     this.dispenserGroup.visible = false;
     {
@@ -2240,7 +2265,11 @@ export class KosWorld {
     this.kumuhDecalGroup.visible =
       !state.upgrades.fasad_mewah && (!state.exteriorPaint || state.exteriorPaint === 'default');
     this.syncCustomPlants(state.customPlants ?? []);
-    this.rakSepatuGroup.visible = Boolean(state.upgrades.rak_sepatu);
+    const hasRakSepatu = Boolean(state.upgrades.rak_sepatu);
+    this.rakSepatuGroup.visible = hasRakSepatu;
+    this.rakSepatuFloor2Group.visible = hasRakSepatu;
+    this.rakSepatuBlockBGroup.visible = hasRakSepatu;
+    this.rakSepatuBlockBFloor2Group.visible = hasRakSepatu;
     this.dispenserGroup.visible = Boolean(state.upgrades.dispenser_bersama);
     // Jemuran deferred to a future update per user request
     this.jemuranGroup.visible = false;
