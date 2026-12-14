@@ -40,10 +40,19 @@ export interface GlobalRentUpgradeSummary {
   negotiatingCount: number;
 }
 
+export type RentNegotiationDecision = 'accept_offer' | 'counter_middle' | 'insist_full';
+
 export interface RentNegotiationResolution {
   ok: boolean;
-  outcome?: 'accepted_offer' | 'insisted_stayed' | 'insisted_story_stayed' | 'will_move_out';
+  outcome?:
+    | 'accepted_offer'
+    | 'accepted_middle'
+    | 'countered_round2'
+    | 'insisted_stayed'
+    | 'insisted_story_stayed'
+    | 'will_move_out';
   finalRent?: number;
+  nextOfferRent?: number;
   satisfactionDelta: number;
   toastText?: string;
 }
@@ -102,16 +111,23 @@ export function shouldTriggerRentNegotiation(
   return false;
 }
 
-/** Hitung tawaran harga nego yang masuk akal di antara harga lama & harga baru. */
+/** Hitung tawaran harga nego yang realistis di antara harga lama & harga baru (maksimal potongan ~22–30% dari tarif baru). */
 export function computeNegotiationOfferRent(
   tenant: TenantData,
   currentRent: number,
   targetRent: number
 ): number {
   const cap = computeTenantRentComfortCap(tenant);
-  const midpoint = currentRent + (targetRent - currentRent) * 0.55;
-  const preferred = Math.min(midpoint, Math.max(currentRent + 25_000, cap));
-  const rounded = clampRoomRent(preferred);
+  const jump = Math.max(0, targetRent - currentRent);
+  // Batas bawah realistis agar penghuni tidak menawar anjlok (mis. 800rb jadi 300rb):
+  // - pelit: minimal 70% dari tarif baru
+  // - normal: minimal 74% dari tarif baru
+  // - ramah: minimal 78% dari tarif baru
+  const minTargetRatio = tenant.trait === 'pelit' ? 0.7 : tenant.trait === 'ramah' ? 0.78 : 0.74;
+  const realisticFloor = Math.max(currentRent + jump * 0.42, targetRent * minTargetRatio);
+  const midpoint = currentRent + jump * 0.58;
+  const desired = Math.min(midpoint, Math.max(realisticFloor, cap));
+  const rounded = clampRoomRent(Math.max(realisticFloor, desired));
   if (rounded >= targetRent) {
     return Math.max(currentRent + 5_000, targetRent - 25_000);
   }
@@ -119,6 +135,15 @@ export function computeNegotiationOfferRent(
     return Math.min(targetRent - 5_000, currentRent + 25_000);
   }
   return rounded;
+}
+
+/** Hitung harga jalan tengah untuk tombol "Tawar Tengah" (ronde 2 nego). */
+export function computeMiddleCounterRent(offerRent: number, proposedRent: number): number {
+  if (proposedRent - offerRent < 10_000) return proposedRent;
+  const mid = clampRoomRent((offerRent + proposedRent) * 0.5);
+  if (mid <= offerRent) return Math.min(proposedRent, offerRent + 5_000);
+  if (mid >= proposedRent) return Math.max(offerRent, proposedRent - 5_000);
+  return mid;
 }
 
 function isMatchingActiveComplaint(
@@ -372,7 +397,7 @@ export function applyGlobalUpgradeRentAdjustment(
 export function resolveRentNegotiation(
   st: GameState,
   roomIndex: number,
-  decision: 'accept_offer' | 'insist_full',
+  decision: RentNegotiationDecision,
   avatarUrl = ''
 ): RentNegotiationResolution {
   const room = st.rooms[roomIndex];
@@ -388,7 +413,7 @@ export function resolveRentNegotiation(
     .find((m) => m.roomIndex === roomIndex && m.senderName === tenant.name && m.isRentNegotiation);
 
   const timeLabel = formatClock(st.timeOfDay ?? 8);
-  const pushFollowUp = (juraganReply: string, tenantReply: string) => {
+  const pushFollowUp = (juraganReply: string, tenantReply: string, keepNegotiating = false) => {
     if (negoWa) {
       negoWa.replyText = juraganReply;
       negoWa.isRentNegotiation = false;
@@ -405,6 +430,7 @@ export function resolveRentNegotiation(
       timeLabel,
       text: tenantReply,
       read: true,
+      isRentNegotiation: keepNegotiating || undefined,
     });
     if (waList.length > 60) {
       st.whatsappMessages = waList.slice(-60);
@@ -428,6 +454,57 @@ export function resolveRentNegotiation(
       satisfactionDelta: 6,
       toastText: `Nego disepakati! Sewa K.${room.id} (${tenant.name}) jadi ${formatRp(nego.offerRent)} mulai tagihan depan (+6% kepuasan).`,
     };
+  }
+
+  if (decision === 'counter_middle' && (nego.round ?? 1) < 2) {
+    const middleRent = computeMiddleCounterRent(nego.offerRent, nego.proposedRent);
+    if (middleRent > nego.offerRent && middleRent < nego.proposedRent) {
+      const cap = computeTenantRentComfortCap(tenant);
+      const acceptsMiddle = tenant.trait === 'ramah' || (tenant.trait !== 'pelit' && middleRent <= cap + 140_000);
+      if (acceptsMiddle) {
+        tenant.pendingRent = middleRent;
+        tenant.pendingRentReasons = [...nego.reasons];
+        tenant.rentNegotiation = null;
+        tenant.moveOutOnCycleEnd = false;
+        adjustSatisfactionClamped(tenant, 2);
+        pushFollowUp(
+          `Kalau ${formatRp(nego.offerRent)} belum masuk nih ${tenant.name}, gimana kalau kita ambil tengah di ${formatRp(middleRent)}/10 hari mulai tagihan depan?`,
+          `Oke deh Juragan, ${formatRp(middleRent)} masih adil buat saya soalnya kamarnya makin nyaman. Deal ya! 🤝😊`
+        );
+        return {
+          ok: true,
+          outcome: 'accepted_middle',
+          finalRent: middleRent,
+          satisfactionDelta: 2,
+          toastText: `Tawar tengah deal! Sewa K.${room.id} (${tenant.name}) jadi ${formatRp(middleRent)} mulai tagihan depan (+2% kepuasan).`,
+        };
+      }
+
+      // Ronde 2: penghuni naikkan tawarannya satu langkah lagi sebagai tawaran terakhir
+      const rawFinal = clampRoomRent((nego.offerRent + middleRent) * 0.5);
+      const finalOffer =
+        rawFinal > nego.offerRent && rawFinal < middleRent
+          ? rawFinal
+          : Math.min(middleRent - 5_000, nego.offerRent + 5_000);
+      const nextOffer = finalOffer > nego.offerRent && finalOffer < nego.proposedRent ? finalOffer : middleRent;
+      const prevOffer = nego.offerRent;
+      nego.offerRent = nextOffer;
+      nego.round = 2;
+      nego.day = st.day;
+      nego.remindedDay = undefined;
+      pushFollowUp(
+        `Kalau ${formatRp(prevOffer)} masih terlalu rendah ${tenant.name}, gimana kalau kita ketemu tengah di ${formatRp(middleRent)}/10 hari?`,
+        `Aduh masih agak mepet buat saya Juragan 😅 Mentok banget saya sanggup di ${formatRp(nextOffer)}/10 hari mulai tagihan depan, gimana bisa? 🙏`,
+        true
+      );
+      return {
+        ok: true,
+        outcome: 'countered_round2',
+        nextOfferRent: nextOffer,
+        satisfactionDelta: 0,
+        toastText: `${tenant.name} menaikkan tawarannya jadi ${formatRp(nextOffer)} (tawaran terakhir).`,
+      };
+    }
   }
 
   // decision === 'insist_full'
