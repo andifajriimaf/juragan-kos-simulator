@@ -140,30 +140,30 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
         `
       : view.rivalTab === 'cerita'
       ? `
-          <div class="bill-card">
-            <div style="font-weight:800;font-size:12px;color:#0f172a;margin-bottom:6px;">📖 Cerita Pribadi Anak Kos (${sp.completedCharacterArcs?.length ?? 0}/${Object.keys(CHARACTER_ARCS).length})</div>
+          <div class="bill-card cerita-card">
+            <div class="cerita-card-title">📖 Cerita Pribadi Anak Kos (${sp.completedCharacterArcs?.length ?? 0}/${Object.keys(CHARACTER_ARCS).length})</div>
             ${arcBadges}
           </div>
-          <div class="bill-card">
-            <div style="font-weight:800;font-size:12px;color:#0f172a;margin-bottom:6px;">🏁 Koleksi Ending (${sp.seenEndings?.length ?? 0}/${ENDING_CATALOG.length})</div>
+          <div class="bill-card cerita-card">
+            <div class="cerita-card-title">🏁 Koleksi Ending (${sp.seenEndings?.length ?? 0}/${ENDING_CATALOG.length})</div>
             ${ENDING_CATALOG.map((e) => {
               const seen = (sp.seenEndings ?? []).includes(e.id);
-              return `<div style="display:flex;gap:7px;padding:5px 0;border-bottom:1px dashed #e2e8f0;font-size:11.5px;color:${seen ? '#166534' : '#78716c'};">
+              return `<div class="cerita-ending-row" style="color:${seen ? '#166534' : '#78716c'};">
                 <span>${seen ? '✅' : '🔒'}</span>
-                <div><b>${seen ? e.title : 'Ending belum tercapai'}</b><div style="font-size:11px;color:#57534e;">${seen ? 'Sudah tercapai' : e.hint}</div></div>
+                <div><b>${seen ? e.title : 'Ending belum tercapai'}</b><div class="cerita-ending-hint">${seen ? 'Sudah tercapai' : e.hint}</div></div>
               </div>`;
             }).join('')}
           </div>
-          <div class="bill-card">
-            <div style="font-weight:800;font-size:12px;color:#0f172a;margin-bottom:6px;">🎓 Alumni Kos (${sp.alumni?.length ?? 0})</div>
+          <div class="bill-card cerita-card">
+            <div class="cerita-card-title">🎓 Alumni Kos (${sp.alumni?.length ?? 0})</div>
             ${
               (sp.alumni?.length ?? 0) === 0
-                ? `<div style="font-size:11.5px;color:#78716c;">Belum ada alumni. Penghuni yang pindah baik-baik akan tercatat di sini &amp; merekomendasikan kos.</div>`
+                ? `<div class="cerita-alumni-empty">Belum ada alumni. Penghuni yang pindah baik-baik akan tercatat di sini &amp; merekomendasikan kos.</div>`
                 : (sp.alumni ?? [])
                     .slice(-6)
                     .reverse()
                     .map(
-                      (a) => `<div class="phone-detail-row" style="font-size:11.5px;color:#44403c;padding:4px 0;border-bottom:1px dashed #e2e8f0;">
+                      (a) => `<div class="cerita-alumni-row">
                         <b>${escapeHtml(a.name)}</b><span>K.${a.roomId} · Hari ${a.day}</span>
                       </div>`
                     )
@@ -249,7 +249,7 @@ function renderArcBadges(st: GameState, sp: ReturnType<typeof ensureStoryProgres
         : activeRoom
         ? `Kamar ${activeRoom.id} · ${step}/3`
         : 'Belum datang';
-      return `<div class="phone-detail-row" style="font-size:11.5px;padding:3px 0;border-bottom:1px dashed #e2e8f0;"><span><b>${def.name}</b> (${def.roleLabel})</span><span style="color:${done ? '#15803d' : failed ? '#dc2626' : '#475569'};font-weight:700;">${status}</span></div>`;
+      return `<div class="cerita-arc-row"><span class="cerita-arc-name"><b>${def.name}</b> <small>(${def.roleLabel})</small></span><span class="cerita-arc-status" style="color:${done ? '#15803d' : failed ? '#dc2626' : '#475569'};">${status}</span></div>`;
     })
     .join('');;
 }
