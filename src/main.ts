@@ -1791,6 +1791,11 @@ class JuraganKosGame {
   private buyYardDecor(decorId: YardDecorId) {
     const item = YARD_DECOR_CATALOG.find((d) => d.id === decorId);
     if (!item) return;
+    if (decorId === 'gazebo_taman' && !this.state.upgrades.kolam_mewah) {
+      sfx.playAlert();
+      this.toast('Upgrade ke Kolam Koi Mewah Tengah dulu sebelum pasang Gazebo agar halaman tidak bentrok!', 'warn');
+      return;
+    }
     const lvl = this.getEffectiveUnlockLevel();
     if (lvl < item.unlockLevel) {
       sfx.playAlert();
