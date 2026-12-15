@@ -50,6 +50,7 @@ export function openLaundryCashierModal(
 class LaundryCashierSession {
   private givenChange = 0;
   private qrisVerified = false;
+  private completed = false;
   private readonly pricePerItem: number;
   private readonly basePay: number;
   private readonly softenerTip: number;
@@ -84,6 +85,13 @@ class LaundryCashierSession {
   }
 
   private completeCheckout(): void {
+    if (this.completed) return;
+    const activeIdx = this.laundry.customers.findIndex((c) => c.id === this.cust.id);
+    if (activeIdx < 0 || !this.laundry.held || this.laundry.held.customerId !== this.cust.id) {
+      this.host.closeModal();
+      return;
+    }
+    this.completed = true;
     const risk = this.host.ensureRisk();
     if (!this.st.testMode) {
       risk.laundrySupplies = consumeLaundrySupplies(risk.laundrySupplies ?? 0, this.cust.clothesCount);
@@ -95,7 +103,7 @@ class LaundryCashierSession {
     this.laundry.todayRevenue += this.totalDue;
     this.laundry.totalRevenue += this.totalDue;
     this.laundry.held = null;
-    this.laundry.customers.splice(this.slotIdx, 1);
+    this.laundry.customers.splice(activeIdx, 1);
     const sp = ensureStoryProgress(this.st);
     sp.laundryServedCount = (sp.laundryServedCount ?? 0) + 1;
     this.host.logBankTx(
