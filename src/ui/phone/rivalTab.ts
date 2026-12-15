@@ -11,7 +11,7 @@ import { ACHIEVEMENTS } from '../../story/achievements.ts';
 import { CHARACTER_ARCS } from '../../story/arcs.ts';
 import { ENDING_CATALOG } from '../../story/endings.ts';
 import { getDailyVillageGossip } from '../../story/gossip.ts';
-import { ensureStoryProgress, getRivalStats } from '../../story/story.ts';
+import { ensureStoryProgress, getCurrentPlayerLevel, getRivalStats } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
 
 export interface RivalTabView {
@@ -255,10 +255,19 @@ function renderArcBadges(st: GameState, sp: ReturnType<typeof ensureStoryProgres
 }
 
 function renderBuyMelatiBtn(st: GameState, rival: ReturnType<typeof getRivalStats>): string {
-  return     rival.kosMelatiActive && !rival.bought
-      ? `<button type="button" id="phone-buy-melati" class="phone-shop-btn buy" style="margin-top:8px;width:100%;">Beli Lahan Kos Melati (${st.testMode ? 'GRATIS · Mode Tes' : formatRp(ECONOMY_CONFIG.kosMelati.buyoutPrice)})</button>`
-      : rival.bought
-      ? `<div style="margin-top:6px;font-size:11.5px;font-weight:700;color:#15803d;">✓ Lahan Kos Melati resmi milikmu!</div>`
-      : '';;
+  if (rival.bought) {
+    return `<div style="margin-top:6px;font-size:11.5px;font-weight:700;color:#15803d;">✓ Lahan Kos Melati resmi milikmu!</div>`;
+  }
+  if (!rival.kosMelatiActive || getCurrentPlayerLevel(st) < 7) {
+    return '';
+  }
+  const price = st.testMode ? 0 : ECONOMY_CONFIG.kosMelati.buyoutPrice;
+  const canAfford = st.money >= price;
+  const label = st.testMode
+    ? 'Beli Lahan Kos Melati (GRATIS · Mode Tes)'
+    : canAfford
+    ? `Beli Lahan Kos Melati (${formatRp(price)})`
+    : `Beli Lahan Kos Melati (${formatRp(price)} · Saldo kurang)`;
+  return `<button type="button" id="phone-buy-melati" class="phone-shop-btn ${canAfford ? 'buy' : 'locked'}"${canAfford ? '' : ' disabled'} style="margin-top:8px;width:100%;">${label}</button>`;
 }
 
