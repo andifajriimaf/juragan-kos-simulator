@@ -309,6 +309,7 @@ class JuraganKosGame {
   private titleScreenFrozen = false;
   private titleBootFramesLeft = 45;
   private introWalkActive = false;
+  private introCamElapsed = 0;
   private firstProspectScheduled = false;
   private elapsed = 0;
   // Adaptive render quality: lower the pixel ratio when actual GPU frame time stays over budget.
@@ -4584,6 +4585,7 @@ class JuraganKosGame {
       this.controls.setEnabled(false);
       this.world.setPlayerWalking(true);
       this.introWalkActive = true;
+      this.introCamElapsed = 0;
       this.toast('Melangkah masuk ke kosan warisan orang tua...');
       this.world.startPakRtIntro(() => {
         this.introWalkActive = false;
@@ -4869,6 +4871,7 @@ class JuraganKosGame {
             this.closeModal();
             this.controls.setEnabled(true);
             this.world.playPlayerGesture('celebrate', 1.0);
+            this.showChapterBanner('BAB 1', 'WARISAN KOS TERBENGKALAI');
             this.toast(`Bab 1 dimulai! Sapu halaman & ganti bohlam Kamar 103 dulu ya!`);
             this.startHudOnboardingTour();
           },
@@ -5332,6 +5335,7 @@ class JuraganKosGame {
       this.updateRaycast();
     }
     if (onTitleScreen) this.updateTitleCamera();
+    else if (this.introWalkActive) this.updateIntroCinematicCamera(dt);
     if (!this.isMobileDevice && this.world.consumeShadowDirty()) {
       this.renderer.shadowMap.needsUpdate = true;
     }
@@ -5562,6 +5566,46 @@ class JuraganKosGame {
           }
         }
       }
+  }
+
+  private updateIntroCinematicCamera(dt: number) {
+    this.introCamElapsed += dt;
+    const t = Math.min(1, this.introCamElapsed / 3.0);
+    const s = t * t * (3 - 2 * t);
+    // Wide sweeping shot showing the abandoned Blok A facade -> eases toward Juragan & Pak RT.
+    const cx = -4.2 + (2.15 - -4.2) * s;
+    const cy = 3.25 + (2.18 - 3.25) * s;
+    const cz = 8.4 + (6.35 - 8.4) * s;
+    const lx = 0.0;
+    const ly = 2.05 + (1.5 - 2.05) * s;
+    const lz = -2.4 + (1.5 - -2.4) * s;
+    this.camera.position.set(cx, cy, cz);
+    this.camera.lookAt(lx, ly, lz);
+  }
+
+  private showChapterBanner(kicker: string, title: string) {
+    document.getElementById('chapter-title-banner')?.remove();
+    const el = document.createElement('div');
+    el.id = 'chapter-title-banner';
+    el.setAttribute('aria-live', 'polite');
+    el.style.cssText =
+      'position:fixed;top:16%;left:50%;transform:translate(-50%,-6px);z-index:420;pointer-events:none;' +
+      'text-align:center;padding:10px 24px;border-radius:14px;' +
+      'background:linear-gradient(90deg,rgba(28,25,23,0),rgba(28,25,23,0.78) 20%,rgba(28,25,23,0.78) 80%,rgba(28,25,23,0));' +
+      'color:#fefce8;opacity:0;transition:opacity 0.45s ease,transform 0.45s ease;max-width:90vw;';
+    el.innerHTML =
+      `<div style="font-size:11px;font-weight:800;letter-spacing:0.22em;color:#fcd34d;margin-bottom:2px;">${kicker}</div>` +
+      `<div style="font-size:18px;font-weight:900;letter-spacing:0.06em;text-shadow:0 2px 8px rgba(0,0,0,0.45);">${title}</div>`;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => {
+      el.style.opacity = '1';
+      el.style.transform = 'translate(-50%,0)';
+    });
+    window.setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transform = 'translate(-50%,-6px)';
+      window.setTimeout(() => el.remove(), 480);
+    }, 2400);
   }
 
   private updatePlayerAudioAndEnergy(dt: number, prevPx: number, prevPz: number): boolean {
