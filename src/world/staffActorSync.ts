@@ -82,7 +82,7 @@ export function syncStaffActorsVisual(host: StaffActorSyncHost, state: GameState
         pantsColor: 0x0f172a,
         bodyBuild: 60,
         heightRatio: 54,
-        customGlbUrl: './models/smooth/karyawan.glb',
+        customGlbUrl: './models/smooth/juragan-somad.glb',
         customGlbHeight: 1.74,
       })
       .then((rig) => {

@@ -60,6 +60,14 @@ export function launchRpgDialogue(
   }
 
   const p = { ...cfg.portrait };
+  // Guarantee signature NPCs always render their official 3D GLB portrait across every dialog.
+  if (spName.includes('bu dewi')) {
+    p.customGlbUrl = './models/smooth/bu-dewi.glb';
+    p.customGlbHeight = 1.62;
+  } else if (spName.includes('somad') || spRole.includes('kos melati')) {
+    p.customGlbUrl = './models/smooth/juragan-somad.glb';
+    p.customGlbHeight = 1.74;
+  }
   if (!p.customGlbUrl && !p.isPakRw && !p.isOjol && !p.isIbuKos && !p.isBapakKos) {
     if (isPlayerOrObjectDialog) {
       if (host.state.player.useIbuKosModel || host.state.player.gender === 'female') {

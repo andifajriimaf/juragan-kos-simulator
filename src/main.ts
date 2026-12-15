@@ -5705,6 +5705,7 @@ class JuraganKosGame {
           shirtColor: 0xd97706,
           pantsColor: 0x1e293b,
           customGlbUrl: './models/smooth/bu-dewi.glb',
+          customGlbHeight: 1.62,
         },
         text: `"Wah, bersih banget halamannya, ${this.state.player.name}! Saya Bu Dewi, tetangga warung seberang. Ini saya bawakan Es Teh Manis gratis buat Juragan baru ${kosName} biar makin semangat beres-beres!"`,
         choices: [
@@ -5741,7 +5742,8 @@ class JuraganKosGame {
           hairColor: 0x1c1917,
           shirtColor: 0x7f1d1d,
           pantsColor: 0x0f172a,
-          customGlbUrl: './models/smooth/karyawan.glb',
+          customGlbUrl: './models/smooth/juragan-somad.glb',
+          customGlbHeight: 1.74,
         },
         text: `"Hehe, cuma ganti bohlam doang? Kosan tua tembok kelupas kayak ${kosName} ini paling sebulan juga tutup lagi! Anak kos zaman sekarang maunya kos rapi & mewah, bukan bangunan terbengkalai."`,
         choices: [

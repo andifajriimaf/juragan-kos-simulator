@@ -40,7 +40,8 @@ export function openRivalSomadVisitDialogue(host: StoryEpisodesHost): void {
     hairColor: 0x1c1917,
     shirtColor: 0x7f1d1d,
     pantsColor: 0x0f172a,
-    customGlbUrl: './models/smooth/karyawan.glb',
+    customGlbUrl: './models/smooth/juragan-somad.glb',
+    customGlbHeight: 1.74,
   };
 
   const finishStage = (nextStage: number, ratingDelta: number, satDelta: number, toastMsg: string) => {
