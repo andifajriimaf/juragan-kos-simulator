@@ -47,7 +47,7 @@ function furnishEssentials(state: GameState, ids: number[], upgraded = false): v
   }
 }
 
-test('aturan 1: Lantai 2 butuh kamar dasar penuh + 7 kebutuhan pokok (dekor & upgrade mewah opsional)', () => {
+test('aturan 1: Lantai 2 butuh kamar dasar penuh + 7 kebutuhan pokok + Fasad Mewah terpasang', () => {
   const st = createInitialState();
   assert.equal(canBuildFloor2(st), false);
   for (const id of [101, 102, 103]) fillRoom(st, id);
@@ -58,12 +58,16 @@ test('aturan 1: Lantai 2 butuh kamar dasar penuh + 7 kebutuhan pokok (dekor & up
   assert.equal(roomEssentialsCount(st.rooms[0]), ESSENTIAL_FURNITURE_COUNT);
   assert.equal(isRoomEssentialsComplete(st.rooms[0]), true);
   assert.equal(groundFloorFurnitureComplete(st), true);
+  assert.equal(canBuildFloor2(st), false, 'Fasad Mewah belum terpasang');
+
+  st.upgrades.fasad_mewah = true;
   assert.equal(canBuildFloor2(st), true);
 
   // Versi upgrade (Springbed, AC, Meja Setup) juga dihitung lengkap tanpa perlu versi dasar
   const stUp = createInitialState();
   for (const id of [101, 102, 103]) fillRoom(stUp, id);
   furnishEssentials(stUp, [101, 102, 103], true);
+  stUp.upgrades.fasad_mewah = true;
   assert.equal(canBuildFloor2(stUp), true);
 
   // Salah satu dari 7 pokok hilang (misal kloset) -> gagal lagi
@@ -98,7 +102,7 @@ test('aturan 4 & checklist: laundry butuh penjaga kos dan checklist Renovasi aku
   assert.equal(hasKosGuard(st), true);
 
   const lt2Reqs = getUpgradeRequirements(st, 'lantai_2');
-  assert.equal(lt2Reqs.length, 2);
+  assert.equal(lt2Reqs.length, 3);
   assert.equal(lt2Reqs.every((r) => !r.met), true);
 
   const liftReqs = getUpgradeRequirements(st, 'lift');
@@ -116,9 +120,11 @@ test('pengingat Pak RT Hendra muncul berurutan saat syarat tiap tahap (1–6) te
   const st = createInitialState();
   assert.equal(getNextExpansionReminder(st), null);
 
-  // Tahap 1: Lantai 2 Blok A
+  // Tahap 1: Lantai 2 Blok A (butuh kamar penuh + 7 pokok + Fasad Mewah)
   for (const id of [101, 102, 103]) fillRoom(st, id);
   furnishEssentials(st, [101, 102, 103]);
+  assert.equal(getNextExpansionReminder(st), null, 'belum muncul sebelum Fasad Mewah');
+  st.upgrades.fasad_mewah = true;
   assert.equal(getNextExpansionReminder(st)?.id, 'lantai_2');
   st.seenExpansionReminders = ['lantai_2'];
   assert.equal(getNextExpansionReminder(st), null, 'tidak spam setelah sudah tampil');

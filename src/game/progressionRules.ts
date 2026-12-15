@@ -1,5 +1,5 @@
 // Aturan progresi ekspansi & usaha (pure, tanpa DOM/Three.js):
-// 1. Lantai 2 Blok A: kamar Lt.1 Blok A (101–103) terisi penuh + 7 kebutuhan pokok lengkap.
+// 1. Lantai 2 Blok A: kamar Lt.1 Blok A (101–103) terisi penuh + 7 kebutuhan pokok lengkap + Fasad Mewah terpasang.
 // 2. Lahan Blok B: Lantai 2 Blok A jadi + kamar Lt.2 Blok A (201–203) terisi penuh + 7 kebutuhan pokok lengkap.
 // 3. Lantai 2 Blok B: Lantai 2 Blok A + Blok B ada + kamar Lt.1 Blok B (301–303) terisi penuh + 7 kebutuhan pokok lengkap.
 // 4. Laundry Kiloan: penjaga kos (Kang Ujang) sudah direkrut.
@@ -67,9 +67,13 @@ export function groundFloorFurnitureComplete(state: GameState): boolean {
   return floorEssentialsComplete(state, 'A', 1);
 }
 
-/** Syarat bangun Lantai 2 Blok A (aturan 1). */
+/** Syarat bangun Lantai 2 Blok A (aturan 1): kamar 101–103 penuh, 7 pokok lengkap, & Fasad Mewah terpasang. */
 export function canBuildFloor2(state: GameState): boolean {
-  return groundFloorFullyOccupied(state) && groundFloorFurnitureComplete(state);
+  return (
+    groundFloorFullyOccupied(state) &&
+    groundFloorFurnitureComplete(state) &&
+    Boolean(state.upgrades.fasad_mewah)
+  );
 }
 
 /** Kamar Lantai 2 Blok A (201–203) semua terisi. */
@@ -134,6 +138,10 @@ export function getUpgradeRequirements(
       {
         label: `7 pokok kamar 101–103 lengkap (${essentialsCompleteCount(rooms)}/${total} kamar)`,
         met: groundFloorFurnitureComplete(state),
+      },
+      {
+        label: 'Renovasi Fasad Mewah Blok A terpasang',
+        met: Boolean(state.upgrades.fasad_mewah),
       },
     ];
   }
@@ -213,6 +221,9 @@ export function floor2MissingRequirements(state: GameState): string[] {
     missing.push(
       `lengkapi 7 kebutuhan pokok kamar 101–103 (${essentialsCompleteCount(rooms)}/${Math.max(rooms.length, 3)} kamar)`,
     );
+  }
+  if (!state.upgrades.fasad_mewah) {
+    missing.push('pasang Renovasi Fasad Mewah Blok A dulu');
   }
   return missing;
 }
