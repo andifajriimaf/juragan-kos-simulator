@@ -314,7 +314,9 @@ class JuraganKosGame {
   private titleScreenFrozen = false;
   private titleBootFramesLeft = 45;
   private introWalkActive = false;
+  private introCinActive = false;
   private introCamElapsed = 0;
+  private introCinDoneCb: (() => void) | null = null;
   private signGlanceLeft = 0;
   private firstProspectScheduled = false;
   private elapsed = 0;
@@ -4680,6 +4682,7 @@ class JuraganKosGame {
       this.playIntroMorningFade();
       this.world.setPlayerWalking(true);
       this.introWalkActive = true;
+      this.introCinActive = true;
       this.introCamElapsed = 0;
       const traitLabel =
         selectedTrait === 'ramah'
@@ -4688,10 +4691,57 @@ class JuraganKosGame {
             ? 'Bakat Cekatan (Hemat 20% Energi)'
             : 'Bakat Hemat (+Rp 50rb Modal)';
       this.toast(`Hari 1 dimulai · ${traitLabel}`);
+
+      let pakRtArrived = false;
+      let cinDone = false;
+      let prologueOpened = false;
+      const removeSkipBtn = () => document.getElementById('btn-skip-intro-cin')?.remove();
+      const openPrologueOnce = () => {
+        if (prologueOpened) return;
+        prologueOpened = true;
+        this.introCinActive = false;
+        this.introCinDoneCb = null;
+        removeSkipBtn();
+        this.showStoryPrologue();
+      };
+
+      this.introCinDoneCb = () => {
+        cinDone = true;
+        this.introCinActive = false;
+        this.introCinDoneCb = null;
+        removeSkipBtn();
+        if (pakRtArrived) openPrologueOnce();
+      };
+
+      removeSkipBtn();
+      const skipBtn = document.createElement('button');
+      skipBtn.id = 'btn-skip-intro-cin';
+      skipBtn.type = 'button';
+      skipBtn.textContent = 'Lewati ⏭';
+      skipBtn.style.cssText =
+        'position:fixed;right:16px;bottom:16px;z-index:430;padding:8px 14px;border-radius:999px;' +
+        'border:1px solid rgba(255,255,255,0.35);background:rgba(28,25,23,0.72);color:#fefce8;' +
+        'font-size:12.5px;font-weight:800;cursor:pointer;backdrop-filter:blur(4px);';
+      skipBtn.addEventListener(
+        'click',
+        () => {
+          sfx.playClick();
+          this.introWalkActive = false;
+          this.world.setPlayerWalking(false);
+          this.controls.playerPos.z = 3.72;
+          pakRtArrived = true;
+          cinDone = true;
+          openPrologueOnce();
+        },
+        { once: true }
+      );
+      document.body.appendChild(skipBtn);
+
       this.world.startPakRtIntro(() => {
         this.introWalkActive = false;
         this.world.setPlayerWalking(false);
-        this.showStoryPrologue();
+        pakRtArrived = true;
+        if (cinDone) openPrologueOnce();
       });
     };
 
@@ -5486,7 +5536,7 @@ class JuraganKosGame {
       this.updateRaycast();
     }
     if (onTitleScreen) this.updateTitleCamera();
-    else if (this.introWalkActive) this.updateIntroCinematicCamera(dt);
+    else if (this.introCinActive) this.updateIntroCinematicCamera(dt);
     else if (this.signGlanceLeft > 0) this.updateSignGlanceCamera(dt);
     if (!this.isMobileDevice && this.world.consumeShadowDirty()) {
       this.renderer.shadowMap.needsUpdate = true;
@@ -5815,17 +5865,43 @@ class JuraganKosGame {
 
   private updateIntroCinematicCamera(dt: number) {
     this.introCamElapsed += dt;
-    const t = Math.min(1, this.introCamElapsed / 3.0);
-    const s = t * t * (3 - 2 * t);
-    // Wide sweeping shot showing the abandoned Blok A facade -> eases toward Juragan & Pak RT.
-    const cx = -4.2 + (2.15 - -4.2) * s;
-    const cy = 3.25 + (2.18 - 3.25) * s;
-    const cz = 8.4 + (6.35 - 8.4) * s;
-    const lx = 0.0;
-    const ly = 2.05 + (1.5 - 2.05) * s;
-    const lz = -2.4 + (1.5 - -2.4) * s;
-    this.camera.position.set(cx, cy, cz);
-    this.camera.lookAt(lx, ly, lz);
+    const total = 5.5;
+    if (this.introCamElapsed >= total) {
+      const cb = this.introCinDoneCb;
+      this.introCinDoneCb = null;
+      this.introCinActive = false;
+      cb?.();
+      return;
+    }
+    const split = 2.8;
+    if (this.introCamElapsed < split) {
+      // Phase 1 (0–2.8s): low eye-level sweep showing the abandoned Blok A facade as Juragan walks in.
+      const u = this.introCamElapsed / split;
+      const s = u * u * (3 - 2 * u);
+      const cx = -3.45 + (-1.65 - -3.45) * s;
+      const cy = 1.92 + (1.72 - 1.92) * s;
+      const cz = 6.95 + (5.95 - 6.95) * s;
+      const lx = 0.0;
+      const ly = 1.82 + (1.42 - 1.82) * s;
+      const lz = -1.9 + (3.65 - -1.9) * s;
+      this.camera.position.set(cx, cy, cz);
+      this.camera.lookAt(lx, ly, lz);
+    } else {
+      // Phase 2 (2.8–5.5s): smooth eye-level orbit showing Juragan from the front + Pak RT Hendra!
+      const u = Math.min(1, (this.introCamElapsed - split) / (total - split));
+      const s = u * u * (3 - 2 * u);
+      const pivotX = this.controls.playerPos.x;
+      const pivotZ = Math.min(4.0, this.controls.playerPos.z);
+      const startAngle = Math.atan2(5.95 - pivotZ, -1.65 - pivotX);
+      const endAngle = 0.58;
+      const angle = startAngle + (endAngle - startAngle) * s;
+      const radius = 2.82 + (2.55 - 2.82) * s;
+      const cx = pivotX + Math.cos(angle) * radius;
+      const cz = pivotZ + Math.sin(angle) * radius;
+      const cy = 1.72 + (1.66 - 1.72) * s;
+      this.camera.position.set(cx, cy, cz);
+      this.camera.lookAt(pivotX, 1.38, pivotZ - 0.15);
+    }
   }
 
   private showChapterBanner(kicker: string, title: string) {
