@@ -87,11 +87,16 @@ export function openRivalSomadVisitDialogue(host: StoryEpisodesHost): void {
   }
 
   if (stage === 1) {
+    const stage1Opening = state.upgrades.lahan_baru
+      ? state.sideBusiness !== 'none'
+        ? 'Wah, berani juga kamu buka Blok B & usaha sampingan ya!'
+        : 'Wah, berani juga kamu perluas lahan sampai Blok B ya!'
+      : 'Wah, makin ramai dan rapi aja nih kosanmu!';
     host.openRpgDialogue({
       speakerName: 'Juragan Somad',
       speakerRole: 'Pemilik Kos Melati (Rival)',
       portrait,
-      text: `"Wah, berani juga kamu buka Blok B & usaha sampingan ya! Awas aja, minggu ini Kos Melati bakal pasang spanduk diskon besar-besaran biar calon anak kos pindah ke tempat saya semua!"`,
+      text: `"${stage1Opening} Awas aja, minggu ini Kos Melati bakal pasang spanduk diskon besar-besaran biar calon anak kos pindah ke tempat saya semua!"`,
       choices: [
         {
           label: 'Fokus jaga kualitas & kenyamanan kamar kami!',

@@ -1206,6 +1206,7 @@ class JuraganKosGame {
         if (price > 0) this.logBankTx('Akuisisi Lahan Kos Melati (Seberang)', -price, 'belanja');
         sp.kosMelatiBought = true;
         sp.kosMelatiDefeated = true;
+        sp.rivalSomadStage = Math.max(sp.rivalSomadStage ?? 0, 3);
         this.clampRating(0.35, 'story');
         this.adjustReputation(15);
         sfx.playCash();

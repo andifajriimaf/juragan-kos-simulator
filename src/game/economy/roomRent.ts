@@ -45,6 +45,7 @@ export interface HudAlertSummary {
 export function isRivalSomadAtGate(
   state: Pick<GameState, 'story' | 'upgrades' | 'rating'>
 ): boolean {
+  if (state.story?.kosMelatiBought) return false;
   const claimedCnt = state.story?.claimedChapters?.length ?? 0;
   const somadStage = state.story?.rivalSomadStage ?? 0;
   return (
