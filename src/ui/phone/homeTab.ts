@@ -118,6 +118,7 @@ function renderHomeApps(ctx: HomeSectionCtx): string {
   const { unreadWa, dueCount, claimableAchCount, svgWa, svgCal, svgBill, svgBank, svgShop, svgTheme, svgRival } = ctx;
   const svgRenov = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M7 18.5 18 8l11 10.5" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 16v13h15V16" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M15.5 29v-6.5h5V29M22.5 9.5h4v4" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const svgStaff = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><circle cx="15" cy="13" r="4.5" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M7.5 27.5c.8-4.2 3.8-6.5 7.5-6.5s6.7 2.3 7.5 6.5" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/><circle cx="24.5" cy="14.5" r="3.2" stroke="#fff" stroke-width="1.9"/><path d="M23.5 21.3c2.5.4 4.5 2.1 5.2 5.2" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg>`;
+  const svgKosTheme = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M18 7.5a10.5 10.5 0 1 0 0 21c1.7 0 2.7-1.1 2.7-2.3 0-.6-.2-1.1-.6-1.5-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4a4.5 4.5 0 0 0 4.5-4.5c0-5.2-4.7-9.4-10.5-9.4Z" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="15" r="1.6" fill="#fff"/><circle cx="18" cy="12.5" r="1.6" fill="#fff"/><circle cx="23" cy="15" r="1.6" fill="#fff"/><circle cx="12.5" cy="20.5" r="1.6" fill="#fff"/></svg>`;
   const apps = [
     { id: 'wa', color: 'wa', label: 'WhatsApp', short: 'WA', icon: svgWa, count: unreadWa },
     { id: 'calendar', color: 'cal', label: 'Kalender', icon: svgCal },
@@ -125,9 +126,10 @@ function renderHomeApps(ctx: HomeSectionCtx): string {
     { id: 'bank', color: 'bank', label: 'm-Banking', short: 'Bank', icon: svgBank },
     { id: 'shop', color: 'shop', label: 'Toko Online', short: 'Toko', icon: svgShop },
     { id: 'renovasi', color: 'renov', label: 'Renovasi', short: 'Renov', icon: svgRenov },
+    { id: 'tema_kos', color: 'theme', label: 'Tema Kos', short: 'Tema Kos', icon: svgKosTheme },
     { id: 'staf', color: 'staff', label: 'Staf Kos', short: 'Staf', icon: svgStaff },
     { id: 'rival', color: 'rival', label: 'Rival & Misi', short: 'Rival', icon: svgRival, count: claimableAchCount },
-    { id: 'theme', color: 'theme', label: 'Tema HP', short: 'Tema', icon: svgTheme },
+    { id: 'theme', color: 'theme', label: 'Tema HP', short: 'Tema HP', icon: svgTheme },
   ];
   const renderApp = ({ id, color, label, short, icon, count = 0 }: (typeof apps)[number]) => {
     const name = escapeHtml(label);

@@ -435,16 +435,8 @@ export interface YardDecorCatalogItem {
   description: string;
 }
 
-export const YARD_DECOR_CATALOG: YardDecorCatalogItem[] = [
-  {
-    id: 'gazebo_taman',
-    name: 'Gazebo Nongkrong Taman',
-    price: 1_350_000,
-    unlockLevel: 3,
-    ratingBonus: 0.45,
-    description: 'Gazebo kayu buat nongkrong (+0,45★).',
-  },
-];
+/** Gazebo dihapus karena menutupi jalan halaman; katalog dipertahankan kosong agar save lama tetap kompatibel. */
+export const YARD_DECOR_CATALOG: YardDecorCatalogItem[] = [];
 
 export const LAUNDRY_CUSTOMER_POOL = [
   { name: 'Mbak Rina', isFemale: true, hasHijab: true, shirtColor: 0xf472b6, pantsColor: 0x1e293b, skinColor: 0xf1c27d, hairColor: 0x1f2937 },

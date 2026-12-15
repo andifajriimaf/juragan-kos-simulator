@@ -399,6 +399,9 @@ export class KosWorld {
   private staffRig: AnimatedFbxCharacter | null = null;
   private staffPatrolIdx = 0;
   private staffWaitTimer = 0;
+  private staffStuckTimer = 0;
+  private staffLastX = 0;
+  private staffLastZ = 0;
   private staffDirX = 0;
   private staffDirZ = 1;
   private staffSpawning = false;
@@ -3119,9 +3122,6 @@ export class KosWorld {
               if (state.upgrades.dispenser_bersama) {
                 chatSpots.push([4.85, -2.55, Math.PI * 0.5]);
               }
-              if (state.yardDecor?.gazebo_taman) {
-                chatSpots.push([-3.55, 2.8, -Math.PI * 0.5]);
-              }
               if (state.upgrades.lahan_baru) {
                 chatSpots.push(
                   [-2.35, 3.85, Math.PI * 0.28],
@@ -3568,41 +3568,13 @@ export class KosWorld {
     });
   }
 
-  private syncYardDecor3D(state: GameState) {
+  private syncYardDecor3D(_state: GameState) {
     if (this.motorCanopyGroup) {
       this.motorCanopyGroup.visible = false;
     }
-
-    const wantGazebo = Boolean(state.yardDecor?.gazebo_taman);
-    if (wantGazebo && !this.gazeboTamanGroup) {
-      const g = new THREE.Group();
-      g.position.set(-5.15, 0, 2.8);
-      const wood = this.mat(0x92400e, 0.78);
-      const darkWood = this.mat(0x5c2b0e, 0.8);
-      const thatch = this.mat(0xb45309, 0.88);
-      this.addBox(2.4, 0.24, 2.4, 0, 0.12, 0, darkWood, g);
-      for (const px of [-1.05, 1.05]) {
-        for (const pz of [-1.05, 1.05]) {
-          this.addBox(0.11, 2.15, 0.11, px, 1.2, pz, wood, g);
-        }
-      }
-      const benchBack = this.addBox(2.0, 0.08, 0.45, 0, 0.52, -0.85, wood, g);
-      const benchFront = this.addBox(2.0, 0.08, 0.45, 0, 0.52, 0.85, wood, g);
-      const tableMesh = this.addBox(0.9, 0.42, 0.65, 0, 0.44, 0, darkWood, g);
-      const gazeboSeatInfo = { kind: 'garden_bench' as const, id: 'gazebo_taman', label: 'Duduk Santai di Gazebo' };
-      tagInteractable(benchBack, gazeboSeatInfo);
-      tagInteractable(benchFront, gazeboSeatInfo);
-      tagInteractable(tableMesh, gazeboSeatInfo);
-      this.interactables.push(benchBack, benchFront, tableMesh);
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(2.05, 0.95, 4), thatch);
-      roof.position.set(0, 2.7, 0);
-      roof.rotation.y = Math.PI / 4;
-      g.add(roof);
-      this.scene.add(g);
-      this.gazeboTamanGroup = g;
-      this.colliders.push({ minX: -6.35, maxX: -3.95, minZ: 1.6, maxZ: 4.0, floor: 1, requireGazebo: true });
+    if (this.gazeboTamanGroup) {
+      this.gazeboTamanGroup.visible = false;
     }
-    if (this.gazeboTamanGroup) this.gazeboTamanGroup.visible = wantGazebo;
   }
 
   private syncDramaBadge3D(state: GameState) {
@@ -5276,6 +5248,12 @@ export class KosWorld {
         get animFrameParity() { return self.animFrameParity; },
         get staffWaitTimer() { return self.staffWaitTimer; },
         set staffWaitTimer(v) { self.staffWaitTimer = v; },
+        get staffStuckTimer() { return self.staffStuckTimer; },
+        set staffStuckTimer(v) { self.staffStuckTimer = v; },
+        get staffLastX() { return self.staffLastX; },
+        set staffLastX(v) { self.staffLastX = v; },
+        get staffLastZ() { return self.staffLastZ; },
+        set staffLastZ(v) { self.staffLastZ = v; },
         get staffPatrolIdx() { return self.staffPatrolIdx; },
         set staffPatrolIdx(v) { self.staffPatrolIdx = v; },
         get staffDirX() { return self.staffDirX; },

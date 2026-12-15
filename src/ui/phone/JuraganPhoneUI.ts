@@ -18,11 +18,11 @@ import { renderCalendarTab } from './calendarTab.ts';
 import { renderRivalTab } from './rivalTab.ts';
 import { handlePhoneScreenClick } from './screenActions.ts';
 import { renderWhatsAppTab } from './whatsAppTab.ts';
-import { renderRenovasiApp, renderShopTab, renderStaffApp, type RenovasiFilter } from './shopTab.ts';
+import { renderKosThemeApp, renderRenovasiApp, renderShopTab, renderStaffApp, type RenovasiFilter } from './shopTab.ts';
 import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, renderPhoneThemeTab, type PhoneTheme } from './themeTab.ts';
 
-export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' | 'rival' | 'theme';
+export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'tema_kos' | 'staf' | 'rival' | 'theme';
 export type { ShopCategoryTab };
 import type { ShopCategoryTab } from './shopTab.ts';
 
@@ -186,7 +186,7 @@ export class JuraganPhoneUI {
   private syncPhoneOrientation(animate: boolean): void {
     const dev = this.deviceEl;
     if (!dev) return;
-    const isLandscape = this.activeTab === 'shop' || this.activeTab === 'renovasi';
+    const isLandscape = this.activeTab === 'shop' || this.activeTab === 'renovasi' || this.activeTab === 'tema_kos';
     const changed = isLandscape !== this.wasLandscapeApp;
     this.wasLandscapeApp = isLandscape;
     dev.classList.toggle('phone-landscape', isLandscape);
@@ -304,6 +304,8 @@ export class JuraganPhoneUI {
         showShopGuide: this.showShopGuide,
         showInstalledItems: this.showInstalledItems,
       });
+    } else if (this.activeTab === 'tema_kos') {
+      this.screenEl.innerHTML = renderKosThemeApp(st);
     } else if (this.activeTab === 'staf') {
       this.screenEl.innerHTML = renderStaffApp(st);
     } else if (this.activeTab === 'rival') {
