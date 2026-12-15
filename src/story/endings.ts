@@ -34,7 +34,7 @@ export function getEndingSummary(state: GameState): EndingSummary {
   }
 
   // 2) Kalah dari Kos Melati
-  if (rival.kosMelatiActive && rival.isWinning && state.rating < 3.4) {
+  if (rival.kosMelatiActive && !boughtMelati && !rival.isWinning && state.rating < 3.4) {
     return {
       id: 'kalah_rival',
       title: 'Ending Rival: Kalah dari Kos Melati',
