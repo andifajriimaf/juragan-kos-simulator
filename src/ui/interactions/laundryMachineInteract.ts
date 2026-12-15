@@ -38,7 +38,7 @@ export function handleLaundryMachineInteractAction(
       const soapRisk = host.ensureRisk();
       if (!hasSuppliesInStock(soapRisk.laundrySupplies, needSoap, host.state.testMode)) {
         sfx.playAlert();
-        host.toast(`Deterjen habis (butuh ${needSoap} pcs)! Beli stok di HP → Toko Online → Bahan Laundry.`, 'warn');
+        host.toast(`Deterjen habis (butuh ${needSoap} pcs)! Beli stok di HP → Bank.`, 'warn');
         return;
       }
       m.status = 'prep_wash';
@@ -48,6 +48,7 @@ export function handleLaundryMachineInteractAction(
       m.progress = 0;
       m.hasDetergent = false;
       m.hasSoftener = false;
+      m.stainBonus = Boolean(held.stainBonus);
       laundry.held = null;
       sfx.playPlace();
       host.syncAndSave();
@@ -103,6 +104,7 @@ export function handleLaundryMachineInteractAction(
     clothesCount: m.clothesCount,
     clean: true,
     fragrant: Boolean(m.hasSoftener),
+    stainBonus: Boolean(m.stainBonus),
     ironed: false,
   };
   m.status = 'idle';
@@ -112,6 +114,7 @@ export function handleLaundryMachineInteractAction(
   m.progress = 0;
   m.hasDetergent = false;
   m.hasSoftener = false;
+  m.stainBonus = false;
   sfx.playPlace();
   host.toast(
     `Mengambil ${laundry.held.clothesCount} pakaian kering ${laundry.held.customerName} — bawa ke Meja Setrika Uap sebelah kanan!`

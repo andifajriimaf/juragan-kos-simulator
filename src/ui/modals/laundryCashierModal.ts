@@ -121,6 +121,14 @@ class LaundryCashierSession {
   }
 
   renderCashier(): void {
+    const bonusParts: string[] = [];
+    if (this.held.fragrant) bonusParts.push('Pewangi');
+    if (this.held.stainBonus) bonusParts.push('Noda Kinclong');
+    if (this.held.ironBonus) bonusParts.push('Setrika Rapi');
+    const bonusLine =
+      this.softenerTip > 0
+        ? `✨ Bonus Tip (${bonusParts.join(' + ')}): <b style="color:#16a34a;">+${formatRupiah(this.softenerTip)}</b><br/>`
+        : '';
     const receiptHtml = `
         <div class="dialog-bubble" style="background:#f8fafc; border-color:#cbd5e1; margin-bottom:10px;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -129,7 +137,7 @@ class LaundryCashierSession {
           </div>
           <div style="font-size:13px; color:#334155; margin-top:6px; line-height:1.55;">
             Cuci &amp; Keringkan (${this.cust.clothesCount} pakaian × ${formatRupiah(this.pricePerItem)}): <b>${formatRupiah(this.basePay)}</b><br/>
-            ${this.held.fragrant ? `🌸 Bonus Pewangi Ekstra: <b style="color:#16a34a;">+${formatRupiah(this.softenerTip)}</b><br/>` : ''}
+            ${bonusLine}
             <span style="font-size:14.5px;">Total Tagihan: <b style="color:#0f172a;">${formatRupiah(this.totalDue)}</b></span>
           </div>
         </div>
