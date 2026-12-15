@@ -486,3 +486,163 @@ export function makeWoodTexture(base = '#874f26', grain = '#633516'): THREE.Canv
     2
   );
 }
+
+/** Tekstur bata merah ekspos khas pagar & pilar kos Indonesia (256×256 ringan untuk HP). */
+export function makeBrickTexture(
+  base = '#b4532a',
+  alt = '#9a3f1e',
+  mortar = '#cfc3b4',
+  repX = 1.5,
+  repY = 3.5
+): THREE.CanvasTexture {
+  return createCanvasTex(
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = mortar;
+      ctx.fillRect(0, 0, w, h);
+      const rows = 8;
+      const cols = 4;
+      const rowH = h / rows;
+      const colW = w / cols;
+      const gap = 3;
+      for (let r = 0; r < rows; r++) {
+        const offset = (r % 2) * (colW * 0.5);
+        for (let c = -1; c <= cols; c++) {
+          const bx = c * colW + offset + gap * 0.5;
+          const by = r * rowH + gap * 0.5;
+          const bw = colW - gap;
+          const bh = rowH - gap;
+          const hash = ((r * 31 + c * 17) & 7) / 7;
+          ctx.fillStyle = hash > 0.5 ? base : alt;
+          ctx.fillRect(bx, by, bw, bh);
+          ctx.fillStyle = 'rgba(255,235,215,0.08)';
+          ctx.fillRect(bx, by, bw, 3);
+          ctx.fillStyle = 'rgba(40,15,5,0.12)';
+          ctx.fillRect(bx, by + bh - 3, bw, 3);
+        }
+      }
+    },
+    repX,
+    repY
+  );
+}
+
+/** Tekstur dinding kos terbengkalai (plester retak, rembesan hujan, lumut bawah, & bata kelupas — 256×256 ringan untuk HP). */
+export function makeAbandonedWallTexture(): THREE.CanvasTexture {
+  return createCanvasTex(
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#bab3a2';
+      ctx.fillRect(0, 0, w, h);
+      let seed = 4219;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      // Blotchy weathering
+      for (let i = 0; i < 95; i++) {
+        ctx.fillStyle =
+          i % 3 === 0
+            ? 'rgba(90,82,66,0.16)'
+            : i % 3 === 1
+              ? 'rgba(65,74,52,0.14)'
+              : 'rgba(215,208,192,0.15)';
+        ctx.fillRect(rand() * (w - 20), rand() * (h - 20), 10 + rand() * 34, 8 + rand() * 26);
+      }
+      // Vertical rainwater streaks from roof eaves
+      for (let i = 0; i < 16; i++) {
+        const x = rand() * (w - 8);
+        const sh = 45 + rand() * 110;
+        const grd = ctx.createLinearGradient(0, 0, 0, sh);
+        grd.addColorStop(0, 'rgba(56,52,42,0.45)');
+        grd.addColorStop(1, 'rgba(56,52,42,0)');
+        ctx.fillStyle = grd;
+        ctx.fillRect(x, 0, 3 + rand() * 7, sh);
+      }
+      // Rising damp & moss near bottom
+      const bot = ctx.createLinearGradient(0, h * 0.58, 0, h);
+      bot.addColorStop(0, 'rgba(54,66,38,0)');
+      bot.addColorStop(0.55, 'rgba(68,72,46,0.44)');
+      bot.addColorStop(1, 'rgba(42,54,28,0.82)');
+      ctx.fillStyle = bot;
+      ctx.fillRect(0, h * 0.58, w, h * 0.42);
+
+      // Plaster cracks
+      ctx.strokeStyle = 'rgba(44,38,32,0.62)';
+      ctx.lineWidth = 1.4;
+      for (let k = 0; k < 7; k++) {
+        let x = rand() * (w - 20);
+        let y = rand() * (h - 40);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        for (let s = 0; s < 5; s++) {
+          x += (rand() - 0.5) * 20;
+          y += 8 + rand() * 14;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      // Exposed raw red-brick peeling plaster spots
+      for (const [px, py, pw, ph] of [
+        [34, 130, 52, 38],
+        [156, 72, 48, 34],
+        [104, 174, 58, 40],
+      ] as const) {
+        ctx.fillStyle = '#6e665a';
+        ctx.fillRect(px - 2, py - 2, pw + 4, ph + 4);
+        ctx.fillStyle = '#8b4228';
+        ctx.fillRect(px, py, pw, ph);
+        ctx.fillStyle = '#a3998b';
+        for (let by = py + 8; by < py + ph; by += 9) {
+          ctx.fillRect(px, by, pw, 1.5);
+          const off = Math.floor((by - py) / 9) % 2 === 0 ? 0 : 8;
+          for (let bx = px + off; bx < px + pw; bx += 16) {
+            ctx.fillRect(bx, by - 8, 1.5, 8);
+          }
+        }
+      }
+    },
+    2,
+    1
+  );
+}
+
+/** Tekstur lantai teras semen kasar retak untuk kondisi awal terbengkalai (256×256 ringan untuk HP). */
+export function makeCrackedCementTexture(): THREE.CanvasTexture {
+  return createCanvasTex(
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#8e8a82';
+      ctx.fillRect(0, 0, w, h);
+      let seed = 7331;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      for (let i = 0; i < 75; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(65,70,52,0.18)' : 'rgba(165,160,150,0.15)';
+        ctx.fillRect(rand() * (w - 20), rand() * (h - 20), 10 + rand() * 34, 8 + rand() * 28);
+      }
+      ctx.strokeStyle = 'rgba(42,40,36,0.68)';
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 8; i++) {
+        let x = rand() * (w - 16);
+        let y = rand() * (h - 16);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        for (let s = 0; s < 5; s++) {
+          x += (rand() - 0.5) * 32;
+          y += (rand() - 0.5) * 32;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    },
+    4,
+    1.5
+  );
+}

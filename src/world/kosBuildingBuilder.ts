@@ -84,6 +84,7 @@ export function buildKosBuildingMesh(host: KosBuildingHost): void {
   buildKosBaseStructure(host, wallCream, innerFloorMat, verandaTileMat);
   buildKosRoof(host, wallCream, woodMat, darkWoodMat, roofTileMat);
   buildKosVeranda(host, wallCream, woodMat, darkWoodMat, roofTileMat);
+  buildKosFacadeDetails(host, darkWoodMat);
   buildStarterRoomsAndWifi(host, wallCream, woodMat, darkWoodMat, roofTileMat);
   // Build luxury & expansion groups (hidden until purchased so kos starts humble!)
   host.buildLuxuryAndExpansionUpgrades(wallCream, woodMat, darkWoodMat, roofTileMat);
@@ -167,6 +168,11 @@ function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat:
     gableMesh.castShadow = true;
     gableMesh.receiveShadow = true;
     host.roofGroup.add(gableMesh);
+    // Kisi ventilasi segitiga di dinding gunungan samping khas kos Indonesia
+    const louverX = gx < 0 ? gx - 0.14 : gx + 0.04;
+    for (let vy = 0; vy < 4; vy++) {
+      host.addBox(0.05, 0.075, 1.1 - vy * 0.22, louverX, 3.48 + vy * 0.15, -4.45, darkWoodMat, host.roofGroup, false, false);
+    }
   }
   // Front & rear top fascia beams bridging ceiling to roof eaves seamlessly
   host.addBox(12.24, 0.22, 0.2, 0, 3.22, -1.25, wallCream, host.roofGroup);
@@ -220,6 +226,12 @@ function buildKosVeranda(host: KosBuildingHost, wallCream: THREE.Material, woodM
     host.colliders.push({ minX: px - 0.22, maxX: px + 0.22, minZ: -1.45, maxZ: -1.05 });
   }
 
+  // Plafon teras & balok kaso kayu di bawah atap teras Blok A Lt.1
+  host.addBox(12.6, 0.08, 2.5, 0, 3.16, -2.35, host.mat(0xede0cc, 0.88), host.scene, false, true);
+  for (let kx = -5.4; kx <= 5.4; kx += 1.2) {
+    host.addBox(0.07, 0.09, 2.35, kx, 3.11, -2.35, darkWoodMat, host.scene, false, false);
+  }
+
   // Realistic hanging veranda lantern lamps (metal shade + warm bulb!)
   const lampMetalMat = new THREE.MeshStandardMaterial({
     color: 0x1f2937,
@@ -257,6 +269,51 @@ function buildKosVeranda(host: KosBuildingHost, wallCream: THREE.Material, woodM
       host.porchLights.push(pLight);
     }
   }
+}
+
+/** Detail fasad kos Indonesia: plinth batu bawah dinding, siku kayu tiang teras, lis tepi teras, & kotak sekring PLN utama. */
+function buildKosFacadeDetails(host: KosBuildingHost, darkWoodMat: THREE.Material): void {
+  const stonePlinthMat = host.mat(0x64748b, 0.88);
+  const stepLipMat = host.mat(0x9a8672, 0.78);
+  const mcbBoxMat = host.mat(0xcbd5e1, 0.52);
+  const mcbPipeMat = host.mat(0x64748b, 0.65);
+  const mcbScreenMat = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    emissive: 0x10b981,
+    emissiveIntensity: 0.45,
+    roughness: 0.3,
+  });
+
+  // 1. Stone skirting plinth along front room walls (cleanly skipping the 3 doorways at cx = -4, 0, +4)
+  for (const [segMinX, segMaxX] of [
+    [-6.05, -4.62],
+    [-3.38, -0.62],
+    [0.62, 3.38],
+    [4.62, 6.05],
+  ] as const) {
+    const w = segMaxX - segMinX;
+    host.addBox(w, 0.24, 0.06, (segMinX + segMaxX) / 2, 0.26, -3.37, stonePlinthMat, host.scene, false, true);
+  }
+  // Side exterior wall base plinth (left & right ends of Blok A)
+  host.addBox(0.06, 0.28, 7.3, -6.12, 0.14, -7.08, stonePlinthMat, host.scene, false, true);
+  host.addBox(0.06, 0.28, 7.3, 6.12, 0.14, -7.08, stonePlinthMat, host.scene, false, true);
+
+  // 2. Veranda front bullnose step trim (visual edge between teras & paving halaman)
+  host.addBox(13.06, 0.05, 0.14, 0, 0.13, -1.11, stepLipMat, host.scene, false, true);
+
+  // 3. Diagonal wooden knee-braces (siku penyangga balok) on the 4 veranda pillars
+  for (const px of [-6.0, -2.0, 2.0, 6.0]) {
+    for (const dir of [-1, 1] as const) {
+      if ((px === -6.0 && dir === -1) || (px === 6.0 && dir === 1)) continue;
+      const brace = host.addBox(0.38, 0.075, 0.08, px + dir * 0.2, 2.86, -1.25, darkWoodMat, host.scene, false, false);
+      brace.rotation.z = dir * 0.72;
+    }
+  }
+
+  // 4. Main PLN distribution / MCB panel box + vertical PVC conduit pipe on left veranda wall
+  host.addBox(0.32, 0.42, 0.12, -5.58, 2.05, -3.36, mcbBoxMat, host.scene, false, true);
+  host.addBox(0.18, 0.1, 0.02, -5.58, 2.12, -3.29, mcbScreenMat, host.scene, false, false);
+  host.addBox(0.05, 0.92, 0.05, -5.58, 2.68, -3.38, mcbPipeMat, host.scene, false, false);
 }
 
 function buildStarterRoomsAndWifi(host: KosBuildingHost, wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material): void {
