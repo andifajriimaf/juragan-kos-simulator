@@ -3086,7 +3086,10 @@ export class KosWorld {
   }
 
   private createKresekBag(): THREE.Group {
-    return createDetailedKresekMesh((c, r) => this.mat(c, r));
+    const kg = createDetailedKresekMesh((c, r) => this.mat(c, r));
+    kg.position.set(0.24, 0.54, 0.14);
+    kg.visible = false;
+    return kg;
   }
 
   private pushKolamSafeWaypoints(
