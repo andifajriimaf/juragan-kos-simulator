@@ -350,6 +350,8 @@ export interface WarungState {
   totalRevenue: number;
 }
 
+export type StarterTraitId = 'ramah' | 'cekatan' | 'hemat';
+
 export interface StoryProgress {
   prologueSeen: boolean;
   claimedChapters: number[];
@@ -428,6 +430,7 @@ export interface GameState {
   tokenQuota?: number; // Kuota saldo agen Token Listrik PLN
   customPlants?: { id: string; kind: 'bonsai' | 'maple'; x: number; z: number }[];
   story?: StoryProgress;
+  starterTrait?: StarterTraitId;
   rating: number; // 1.0..5.0
   rooms: RoomState[];
   inventory: Record<FurnitureType, number>;
