@@ -510,21 +510,24 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
         </div>
       ` : '';
     const playerLvl = st.testMode ? 10 : getCurrentPlayerLevel(st);
+    const hasFloor2 = Boolean(st.upgrades.lantai_2);
     const unlockedThemes = st.unlockedThemes ?? ['klasik'];
     const themeCards = showFasadPlants
       ? KOS_THEME_CATALOG.filter((t) => t.id !== 'klasik')
           .map((t) => {
             const isOwned = unlockedThemes.includes(t.id);
             const isActive = (st.kosTheme ?? 'klasik') === t.id;
-            const isLocked = playerLvl < t.unlockLevel;
+            const needsFloor2 = !hasFloor2 && !st.testMode;
+            const isLocked = needsFloor2 || playerLvl < t.unlockLevel;
             const canBuy = !isLocked && (isOwned || st.testMode || st.money >= t.price);
+            const lockText = needsFloor2 ? 'Terkunci · Bangun Lantai 2 dulu' : `Terkunci (Lv.${t.unlockLevel})`;
             return `
                 <div class="phone-shop-card ${isActive ? 'installed' : ''}">
-                  <span class="phone-renov-tag tag-fasad">Tema Fasad · Lv.${t.unlockLevel}</span>
+                  <span class="phone-renov-tag tag-fasad">Tema Fasad · ${needsFloor2 ? 'Syarat Lt.2' : `Lv.${t.unlockLevel}`}</span>
                   <div class="phone-shop-card-name">${t.name}</div>
                   <div class="phone-shop-card-meta">${t.description}</div>
                   <button data-kos-theme="${t.id}" class="phone-shop-btn ${isActive ? 'done' : isLocked ? 'locked' : canBuy ? 'buy' : 'locked'}" ${isActive || !canBuy ? 'disabled' : ''}>
-                    ${isActive ? 'Aktif' : isLocked ? `Terkunci (Lv.${t.unlockLevel})` : isOwned ? 'Pakai Tema' : formatRp(t.price)}
+                    ${isActive ? 'Aktif' : isLocked ? lockText : isOwned ? 'Pakai Tema' : formatRp(t.price)}
                   </button>
                 </div>
               `;

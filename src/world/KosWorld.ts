@@ -2473,6 +2473,9 @@ export class KosWorld {
     this.secondFloorGroup.visible = hasFloor2;
     this.roofGroup.position.y = hasFloor2 ? 3.18 : 0;
     this.ceilingMesh.position.y = hasFloor2 ? 6.4 : 3.22;
+    if (this.resSignMesh) {
+      this.resSignMesh.position.set(0, hasFloor2 ? 3.38 : 3.04, hasFloor2 ? -1.0 : -0.92);
+    }
 
     const hasBlockB = Boolean(state.upgrades.lahan_baru);
     const hasBlockBFloor2 = hasBlockB && Boolean(state.upgrades.blok_b_lantai_2);

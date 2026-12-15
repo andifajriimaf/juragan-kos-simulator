@@ -1715,6 +1715,11 @@ class JuraganKosGame {
   private buyOrEquipKosTheme(themeId: KosThemeId) {
     const item = KOS_THEME_CATALOG.find((t) => t.id === themeId);
     if (!item) return;
+    if (themeId !== 'klasik' && !this.state.upgrades.lantai_2 && !this.state.testMode) {
+      sfx.playAlert();
+      this.toast('Tema Kos baru terbuka setelah Bangun Lantai 2 selesai!', 'warn');
+      return;
+    }
     const lvl = this.getEffectiveUnlockLevel();
     if (lvl < item.unlockLevel) {
       sfx.playAlert();
