@@ -25,13 +25,15 @@ export function resolvePlayerCollisions(
 
   for (let pass = 0; pass < 2; pass++) {
     for (const c of colliders) {
+      const hasKolamMewah = Boolean(state.upgrades.kolam_mewah && state.upgrades.lahan_baru);
       if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
       if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
-      if (c.requireTaman && (!state.upgrades.taman_mewah || state.upgrades.kolam_mewah)) continue;
+      if (c.requireLift && (!state.upgrades.lahan_baru || !state.upgrades.lantai_2 || !state.upgrades.lift)) continue;
+      if (c.requireTaman && (!state.upgrades.taman_mewah || hasKolamMewah)) continue;
       if (c.requireFasadMewah && !state.upgrades.fasad_mewah) continue;
       if (c.requireGazebo && !state.yardDecor?.gazebo_taman) continue;
-      if (c.requireKolamMewah && !state.upgrades.kolam_mewah) continue;
-      if (c.requireNoKolamMewah && state.upgrades.kolam_mewah && state.upgrades.lahan_baru) continue;
+      if (c.requireKolamMewah && !hasKolamMewah) continue;
+      if (c.requireNoKolamMewah && hasKolamMewah) continue;
       if (c.requireLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry')) continue;
       if (c.requireBasicLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry' || state.upgrades.laundry_mewah)) continue;
       if (c.requireLuxLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry' || !state.upgrades.laundry_mewah)) continue;

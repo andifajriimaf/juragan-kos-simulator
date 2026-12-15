@@ -187,6 +187,7 @@ export interface AABB {
   floor?: 1 | 2;
   requireNoBlockB?: boolean;
   requireBlockB?: boolean;
+  requireLift?: boolean;
   requireTaman?: boolean;
   requireFasadMewah?: boolean;
   requireGazebo?: boolean;
@@ -283,6 +284,8 @@ export class KosWorld {
   private adjacentLotSign = new THREE.Group();
   private blockBGroup = new THREE.Group();
   private blockBSecondFloorGroup = new THREE.Group();
+  private skybridgeBackRailGroup = new THREE.Group();
+  private liftFloor2LandingGroup = new THREE.Group();
   private blokBSignMesh!: THREE.Mesh;
   private blockBFloor2LuxPillars = new THREE.Group();
   private blockBLuxGroup = new THREE.Group();
@@ -2221,6 +2224,7 @@ export class KosWorld {
         adjacentLotSign: this.adjacentLotSign,
         blockBGroup: this.blockBGroup,
         blockBSecondFloorGroup: this.blockBSecondFloorGroup,
+        skybridgeBackRailGroup: this.skybridgeBackRailGroup,
         get blokBSignMesh() { return self.blokBSignMesh; },
         set blokBSignMesh(v) { self.blokBSignMesh = v; },
         blockBFloor2LuxPillars: this.blockBFloor2LuxPillars,
@@ -2528,7 +2532,10 @@ export class KosWorld {
     this.blockBSecondFloorGroup.visible = hasBlockBFloor2;
     // Plang nama Blok B tertutup selama Blok B masih lantai 1.
     if (this.blokBSignMesh) this.blokBSignMesh.visible = hasBlockBFloor2;
-    this.elevatorGroup.visible = hasBlockB && Boolean(state.upgrades.lantai_2) && Boolean(state.upgrades.lift);
+    const hasLift = hasBlockB && Boolean(state.upgrades.lantai_2) && Boolean(state.upgrades.lift);
+    this.elevatorGroup.visible = hasLift;
+    this.skybridgeBackRailGroup.visible = !hasLift;
+    this.liftFloor2LandingGroup.visible = hasLift && !hasBlockBFloor2;
     this.blockBRoof.position.y = hasBlockBFloor2 ? 3.18 : 0;
     if (this.rightFenceMesh) {
       this.rightFenceMesh.visible = !hasBlockB;
@@ -3570,6 +3577,14 @@ export class KosWorld {
     g.add(cabin);
     this.elevatorCabinGroup = cabin;
 
+    // Floor 2 connecting landing bridge from Blok A balcony to Elevator door (shown only before Blok B Lt.2 skybridge replaces it!)
+    this.addBox(2.55, 0.2, 2.0, -0.05, floor2Y + 0.08, 1.9, frameMat, this.liftFloor2LandingGroup);
+    this.addBox(2.55, 0.07, 0.07, -0.05, floor2Y + 1.0, 2.83, frameMat, this.liftFloor2LandingGroup);
+    this.addBox(2.48, 0.84, 0.04, -0.05, floor2Y + 0.54, 2.83, glassMat, this.liftFloor2LandingGroup, false, false);
+    this.addBox(0.07, 0.07, 2.0, 1.18, floor2Y + 1.0, 1.9, frameMat, this.liftFloor2LandingGroup);
+    this.addBox(0.04, 0.84, 1.92, 1.18, floor2Y + 0.54, 1.9, glassMat, this.liftFloor2LandingGroup, false, false);
+    g.add(this.liftFloor2LandingGroup);
+
     this.scene.add(g);
     this.colliders.push({
       minX: 6.22,
@@ -3578,6 +3593,7 @@ export class KosWorld {
       maxZ: -3.14,
       floor: 1,
       requireBlockB: true,
+      requireLift: true,
     });
   }
 
@@ -4987,7 +5003,8 @@ export class KosWorld {
     this.blockBSecondFloorGroup.visible = Boolean(state.upgrades.blok_b_lantai_2) && !hideFloor2B;
     if (this.blokBSignMesh) this.blokBSignMesh.visible = Boolean(state.upgrades.blok_b_lantai_2) && !hideFloor2B;
     if (this.floor2RightRailMesh) {
-      this.floor2RightRailMesh.visible = !state.upgrades.blok_b_lantai_2;
+      const hasLiftAccess = Boolean(state.upgrades.lift && state.upgrades.lahan_baru);
+      this.floor2RightRailMesh.visible = !state.upgrades.blok_b_lantai_2 && !hasLiftAccess;
     }
     // Also hide the front kos residence sign when inside a room so it never obscures the view!
     this.fasadMewahGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofA;

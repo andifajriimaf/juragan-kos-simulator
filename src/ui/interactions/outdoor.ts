@@ -96,12 +96,12 @@ export function performElevatorInteraction(host: OutdoorHost, target: Interactab
   host.setPlayerSitting(false);
   if (goingUp) {
     host.setElevatorTargetFloor(2);
-    const destX = st.upgrades.blok_b_lantai_2 ? 7.25 : 5.45;
-    host.teleportTo(destX, FLOOR2_Y, -2.15, 0);
+    const destY = st.upgrades.blok_b_lantai_2 ? 3.39 : 3.32;
+    host.teleportTo(7.25, destY, -2.15, 0);
     host.toast('Ding! Lift tiba di Lantai 2.');
   } else {
     host.setElevatorTargetFloor(1);
-    host.teleportTo(7.25, 0, -2.2, 0);
+    host.teleportTo(7.25, 0.1, -2.2, 0);
     host.toast('Ding! Lift tiba di Lantai 1.');
   }
 }
