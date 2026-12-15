@@ -31,7 +31,16 @@ import {
   makeResidenceSignTexture as makeResidenceSignTextureImpl,
 } from './signTextures';
 import { buildPetCatMesh, buildPetDogMesh } from './petMeshes';
-import { createFurnitureSlotBox, createKresekBag as createKresekBagImpl, createUmbrellaMesh } from './propMeshes';
+import { createFurnitureSlotBox } from './propMeshes';
+import { buildOjolScooterMesh } from './ojolScooterMesh';
+import {
+  createDetailedBroomMesh,
+  createDetailedCoffeeMugMesh,
+  createDetailedKresekMesh,
+  createDetailedParcelMesh,
+  createDetailedUmbrellaMesh,
+  createDetailedWateringCanMesh,
+} from './handPropMeshes';
 import { CloudSystem } from './clouds';
 import { RainParticles } from './rainParticles';
 import { RainWetness } from './rainWetness';
@@ -90,7 +99,7 @@ import { updateStaffSystem, type StaffSystemHost } from './staffSystem';
 import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from './prospectiveFlowSystem';
 import { buildRoomVipExtrasGroup } from './roomVipExtrasBuilder';
 import { buildLaundryBasketMesh } from './laundryBasketMesh';
-import { syncPlayerCarryPropsVisuals } from './playerCarryVisuals';
+import { syncPlayerCarryPropsVisuals, updatePlayerCarryKresekHand } from './playerCarryVisuals';
 import { stepFountainAnimation, stepPetsAnimation, type FountainAnimHost, type PetsAnimHost } from './yardAmbientAnimations';
 import { stepCameraOcclusionFade, type CameraOcclusionHost } from './cameraOcclusionSystem';
 import { syncStaffActorsVisual } from './staffActorSync';
@@ -503,7 +512,7 @@ export class KosWorld {
   private departingNightGuest: { rig: AnimatedFbxCharacter; stage: 0 | 1 } | null = null;
   private ojolRig: AnimatedFbxCharacter | null = null;
   private ojolSpawning = false;
-  private ojolPkgBox: THREE.Mesh | null = null;
+  private ojolPkgBox: THREE.Object3D | null = null;
   private playerCarryPkgGroup: THREE.Group | null = null;
   private playerCarryingProp = false;
   private doorDroppedPkgGroup: THREE.Group | null = null;
@@ -513,6 +522,11 @@ export class KosWorld {
   private playerHandPropMeshes: Record<'broom' | 'watering' | 'coffee', THREE.Group> | null = null;
   private playerHandPropKind: 'broom' | 'watering' | 'coffee' | null = null;
   private playerHandPropTimer = 0;
+  private playerHandPropDuration = 1.6;
+  private readonly _handPropR = new THREE.Vector3();
+  private readonly _handPropL = new THREE.Vector3();
+  private readonly _handPropDir = new THREE.Vector3();
+  private readonly _handPropUp = new THREE.Vector3(0, 1, 0);
   private ojolBadge: THREE.Sprite | null = null;
   private ojolScooter: { group: THREE.Group; wheels: THREE.Object3D[]; bagLid: THREE.Object3D } | null = null;
   private ojolPhase: 'riding_in' | 'dismount_bag' | 'walk_gate' | 'walk_spot' | 'waiting' = 'waiting';
@@ -929,32 +943,14 @@ export class KosWorld {
 
   private ensurePlayerHandProps() {
     if (this.playerHandPropGroup) return;
+    const matFn = (c: number, r?: number, m?: THREE.Texture) => this.mat(c, r, m);
     const root = new THREE.Group();
-    root.position.set(0.26, 0.86, 0.28);
+    root.position.set(0, 0, 0);
 
-    // Clean recognizable wooden-handle flat-bristle broom (angled cleanly forward & down to the ground)
-    const broom = new THREE.Group();
-    broom.rotation.x = 0.55;
-    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.12, 6), this.mat(0x92400e, 0.85));
-    stick.position.set(0, -0.18, 0);
-    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.055), this.mat(0x1e293b, 0.7));
-    collar.position.set(0, -0.72, 0);
-    const bristles = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.05), this.mat(0xb45309, 0.95));
-    bristles.position.set(0, -0.82, 0);
-    broom.add(stick, collar, bristles);
-
-    const watering = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.22, 8), this.mat(0x16a34a, 0.45));
-    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.26, 6), this.mat(0x15803d, 0.45));
-    spout.position.set(0, 0.04, 0.16);
-    spout.rotation.x = 1.05;
-    watering.add(body, spout);
-
-    const coffee = new THREE.Group();
-    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.048, 0.12, 8), this.mat(0xf8fafc, 0.3));
-    const brew = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.015, 8), this.mat(0x451a03, 0.2));
-    brew.position.y = 0.055;
-    coffee.add(mug, brew);
+    const broom = createDetailedBroomMesh(matFn);
+    broom.rotation.set(0, 0, 0);
+    const watering = createDetailedWateringCanMesh(matFn);
+    const coffee = createDetailedCoffeeMugMesh(matFn);
 
     root.add(broom, watering, coffee);
     root.visible = false;
@@ -966,12 +962,17 @@ export class KosWorld {
   public setPlayerHandProp(kind: 'broom' | 'watering' | 'coffee' | null, duration = 1.6) {
     this.ensurePlayerHandProps();
     this.playerHandPropKind = kind;
+    this.playerHandPropDuration = Math.max(0.2, duration);
     this.playerHandPropTimer = kind ? duration : 0;
     if (this.playerHandPropGroup && this.playerHandPropMeshes) {
       this.playerHandPropGroup.visible = Boolean(kind);
       this.playerHandPropMeshes.broom.visible = kind === 'broom';
       this.playerHandPropMeshes.watering.visible = kind === 'watering';
       this.playerHandPropMeshes.coffee.visible = kind === 'coffee';
+    }
+    if (kind && this.playerRig?.playGesture) {
+      const gesture = kind === 'broom' ? 'sweep' : kind === 'coffee' ? 'sip' : 'water';
+      this.playerRig.playGesture(gesture, duration);
     }
   }
 
@@ -3039,7 +3040,7 @@ export class KosWorld {
         .then((oj) => {
           this.ojolSpawning = false;
           if (ojolReqId !== this.ojolReqId) return;
-          const scooter = this.buildOjolScooter();
+          const scooter = buildOjolScooterMesh((c, r) => this.mat(c, r));
           const startX = -22.5;
           const rideZ = 8.45; // Real asphalt road lane (sidewalk ends at z=7.72)!
           const faceYaw = Math.PI / 2;
@@ -3054,13 +3055,9 @@ export class KosWorld {
           oj.setSitting(true);
           oj.setCarrying(false);
 
-          // Cardboard package / food box (hidden until driver opens the rear bag after parking!)
-          const pkgBox = new THREE.Mesh(
-            new THREE.BoxGeometry(0.36, 0.28, 0.32),
-            this.mat(state.ojolOrder.orderType === 'food' ? 0xf97316 : 0xd97706, 0.7)
-          );
-          pkgBox.position.set(0.0, 0.96, 0.34);
-          pkgBox.castShadow = true;
+          // Realistic kraft cardboard parcel / food box (hidden until driver opens the rear bag after parking!)
+          const pkgBox = createDetailedParcelMesh((c, r) => this.mat(c, r), 0.34, 0.24, 0.28);
+          pkgBox.position.set(0.0, 1.12, 0.34);
           pkgBox.visible = false;
           oj.group.add(pkgBox);
           const badge = makeBadgeSprite('OJOL', '#16a34a');
@@ -3109,70 +3106,6 @@ export class KosWorld {
     }
   }
 
-  private buildOjolScooter(): { group: THREE.Group; wheels: THREE.Object3D[]; bagLid: THREE.Object3D } {
-    // Indonesian green-black matic scooter facing +Z with rear insulated Ojol delivery bag & hinged lid!
-    const g = new THREE.Group();
-    attachContactShadow(g, 0.56, 0.96, 0.02);
-    const wheels: THREE.Object3D[] = [];
-    const tireMat = this.mat(0x111827, 0.92);
-    const rimMat = this.mat(0xcbd5e1, 0.35);
-    const greenMat = this.mat(0x16a34a, 0.45);
-    const darkMat = this.mat(0x1e293b, 0.72);
-    const metalMat = this.mat(0x94a3b8, 0.35);
-    const stripeMat = this.mat(0xfacc15, 0.5);
-
-    for (const wz of [0.62, -0.58]) {
-      const wheelGrp = new THREE.Group();
-      wheelGrp.position.set(0, 0.28, wz);
-      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.14, 14), tireMat);
-      tire.rotation.z = Math.PI / 2;
-      tire.castShadow = true;
-      wheelGrp.add(tire);
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.16, 10), rimMat);
-      rim.rotation.z = Math.PI / 2;
-      wheelGrp.add(rim);
-      g.add(wheelGrp);
-      wheels.push(wheelGrp);
-    }
-
-    // Lower deck / footboard + main green side body + black seat
-    this.addBox(0.46, 0.12, 0.88, 0, 0.26, 0.02, darkMat, g);
-    this.addBox(0.44, 0.34, 0.72, 0, 0.5, -0.26, greenMat, g);
-    this.addBox(0.38, 0.14, 0.74, 0, 0.72, -0.22, darkMat, g);
-    // Front shield fairing + glowing headlight + handlebars + mirrors
-    const shield = this.addBox(0.44, 0.72, 0.16, 0, 0.68, 0.48, greenMat, g);
-    shield.rotation.x = -0.18;
-    const headLight = new THREE.Mesh(
-      new THREE.BoxGeometry(0.2, 0.12, 0.06),
-      new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 0.95 })
-    );
-    headLight.position.set(0, 0.84, 0.58);
-    g.add(headLight);
-    const tailLight = new THREE.Mesh(
-      new THREE.BoxGeometry(0.22, 0.1, 0.05),
-      new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.8 })
-    );
-    tailLight.position.set(0, 0.56, -0.64);
-    g.add(tailLight);
-    this.addBox(0.68, 0.05, 0.05, 0, 1.06, 0.36, metalMat, g);
-    this.addBox(0.14, 0.06, 0.06, -0.34, 1.06, 0.36, darkMat, g);
-    this.addBox(0.14, 0.06, 0.06, 0.34, 1.06, 0.36, darkMat, g);
-    // Kickstand
-    const stand = this.addBox(0.04, 0.32, 0.04, -0.24, 0.15, -0.08, metalMat, g);
-    stand.rotation.z = 0.28;
-
-    // Rear Ojol Insulated Delivery Bag/Box with hinged top lid!
-    this.addBox(0.46, 0.4, 0.44, 0, 0.94, -0.66, greenMat, g);
-    this.addBox(0.47, 0.07, 0.45, 0, 0.94, -0.66, stripeMat, g);
-    const lidPivot = new THREE.Group();
-    lidPivot.position.set(0, 1.14, -0.88);
-    const lidMesh = this.addBox(0.48, 0.08, 0.46, 0, 0.04, 0.22, this.mat(0x15803d, 0.45), lidPivot);
-    lidMesh.castShadow = true;
-    g.add(lidPivot);
-
-    return { group: g, wheels, bagLid: lidPivot };
-  }
-
   private isUnderRoof(x: number, y: number, z: number, state: GameState): boolean {
     return isUnderRoofInBounds(x, y, z, {
       blockBActive: Boolean(state.upgrades.lahan_baru),
@@ -3182,7 +3115,7 @@ export class KosWorld {
   }
 
   private createKresekBag(): THREE.Group {
-    return createKresekBagImpl();
+    return createDetailedKresekMesh((c, r) => this.mat(c, r));
   }
 
   private pushKolamSafeWaypoints(
@@ -3719,7 +3652,7 @@ export class KosWorld {
   }
 
   private createUmbrella(canopyHex: number): THREE.Group {
-    return createUmbrellaMesh(canopyHex, (color, roughness) => this.mat(color, roughness));
+    return createDetailedUmbrellaMesh(canopyHex, (color, roughness) => this.mat(color, roughness));
   }
 
   private buildRainSystem() {
@@ -4172,7 +4105,7 @@ export class KosWorld {
       this.resolvePlayerActorCollisions(playerPos);
     }
     this.updateElevator(dt, playerPos);
-    this.updatePlayerHandProp(dt, elapsed);
+    this.updatePlayerHandProp(dt, elapsed, state);
     this.updateQuestMarker(dt, elapsed, state);
     const { inRoom, playerFloor, showRoofA, showRoofB } = this.updateRoomCutaway(dt, playerPos, cameraPos, isIsometric, state);
     this.updateKoiPond(elapsed, playerPos);
@@ -4685,16 +4618,39 @@ export class KosWorld {
     }
   }
 
-  private updatePlayerHandProp(dt: number, elapsed: number) {
-    // Animate temporary 3D hand prop (broom, watering can, coffee mug)
-    if (this.playerHandPropGroup && this.playerHandPropTimer > 0) {
+  private updatePlayerHandProp(dt: number, elapsed: number, state: GameState) {
+    // Keep 1-hand kresek snapped cleanly below the player's carrying hand fingertips every frame
+    const isRainOutside = state.weather === 'rain' && this.playerRoot.position.z > -3.15;
+    updatePlayerCarryKresekHand(this.playerCarryKresekGroup, this.playerRig, elapsed, isRainOutside);
+
+    // Animate temporary 3D hand prop (2-hand broom sweep, coffee sip-to-lips, watering can pour)
+    if (this.playerHandPropGroup && this.playerHandPropMeshes && this.playerHandPropTimer > 0) {
       this.playerHandPropTimer -= dt;
+      const rig = this.playerRig;
       if (this.playerHandPropKind === 'broom') {
-        this.playerHandPropGroup.rotation.set(0, Math.sin(elapsed * 10) * 0.22, Math.sin(elapsed * 10) * 0.14);
+        const broom = this.playerHandPropMeshes.broom;
+        if (rig?.getHandPosition?.('right', this._handPropR) && rig.getHandPosition('left', this._handPropL)) {
+          this._handPropDir.subVectors(this._handPropR, this._handPropL).normalize();
+          broom.quaternion.setFromUnitVectors(this._handPropUp, this._handPropDir);
+          broom.position.copy(this._handPropL).addScaledVector(this._handPropDir, 0.12);
+          broom.position.z += 0.038;
+        }
+      } else if (this.playerHandPropKind === 'coffee') {
+        const mug = this.playerHandPropMeshes.coffee;
+        const progress = 1 - Math.max(0, this.playerHandPropTimer) / this.playerHandPropDuration;
+        const sipLift =
+          progress < 0.32 ? progress / 0.32 : progress < 0.68 ? 1 : Math.max(0, (1 - progress) / 0.32);
+        const s = sipLift * sipLift * (3 - 2 * sipLift);
+        if (rig?.getHandPosition?.('right', this._handPropR)) {
+          mug.position.set(this._handPropR.x + 0.125, this._handPropR.y + 0.055, this._handPropR.z + 0.032);
+          mug.rotation.set(0.22 * s, Math.PI - 0.15, -0.26 * s);
+        }
       } else if (this.playerHandPropKind === 'watering') {
-        this.playerHandPropGroup.rotation.x = 0.25 + Math.sin(elapsed * 8) * 0.18;
-      } else {
-        this.playerHandPropGroup.rotation.set(0, 0, Math.sin(elapsed * 6) * 0.08);
+        const can = this.playerHandPropMeshes.watering;
+        if (rig?.getHandPosition?.('right', this._handPropR)) {
+          can.position.set(this._handPropR.x - 0.02, this._handPropR.y - 0.1, this._handPropR.z + 0.08);
+          can.rotation.set(0.28 + Math.sin(elapsed * 6.5) * 0.16, 0, 0);
+        }
       }
       if (this.playerHandPropTimer <= 0) {
         this.playerHandPropGroup.visible = false;
