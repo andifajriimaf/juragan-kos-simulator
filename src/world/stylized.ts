@@ -437,6 +437,32 @@ export function makeRoofTexture(): THREE.CanvasTexture {
   );
 }
 
+export function makeNeutralWallTexture(): THREE.CanvasTexture {
+  return createCanvasTex(
+    512,
+    512,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#f5f5f5';
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 160; i++) {
+        const x = Math.random() * w;
+        const y = Math.random() * h;
+        const r = 12 + Math.random() * 44;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.24)' : 'rgba(180, 185, 192, 0.14)';
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let i = 0; i < 1400; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(110, 116, 124, 0.08)' : 'rgba(255, 255, 255, 0.12)';
+        ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      }
+    },
+    4,
+    2
+  );
+}
+
 export function makeWallTexture(): THREE.CanvasTexture {
   return createCanvasTex(
     512,
