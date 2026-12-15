@@ -11,6 +11,7 @@ export interface BlockBExpansionHost {
   readonly adjacentLotSign: THREE.Group;
   readonly blockBGroup: THREE.Group;
   readonly blockBSecondFloorGroup: THREE.Group;
+  readonly skybridgeBackRailGroup: THREE.Group;
   blokBSignMesh: THREE.Mesh;
   readonly blockBFloor2LuxPillars: THREE.Group;
   readonly blockBLuxGroup: THREE.Group;
@@ -251,6 +252,10 @@ export function buildBlockBExpansionGroup(
   host.addBox(2.9, 0.2, 2.0, 7.25, floor2Y + 0.08, -2.15, modSlateMat, host.blockBSecondFloorGroup);
   host.addBox(2.9, 0.07, 0.07, 7.25, floor2Y + 1.0, -1.22, modSlateMat, host.blockBSecondFloorGroup);
   host.addBox(2.85, 0.84, 0.04, 7.25, floor2Y + 0.54, -1.22, modGlassRail, host.blockBSecondFloorGroup, false, false);
+  // Back safety glass railing on skybridge when Lift is NOT yet installed (hidden once Lift connects to the back!)
+  host.addBox(2.9, 0.07, 0.07, 7.25, floor2Y + 1.0, -3.08, modSlateMat, host.skybridgeBackRailGroup);
+  host.addBox(2.85, 0.84, 0.04, 7.25, floor2Y + 0.54, -3.08, modGlassRail, host.skybridgeBackRailGroup, false, false);
+  host.blockBSecondFloorGroup.add(host.skybridgeBackRailGroup);
   // Side, rear, & divider walls for Blok B Lantai 2 (extended VIP depth!)
   host.addBox(0.22, 3.2, 9.25, bx - 6.0, floor2Y + 1.68, -8.08, wallCream, host.blockBSecondFloorGroup);
   host.addBox(0.22, 3.2, 9.25, bx + 6.0, floor2Y + 1.68, -8.08, wallCream, host.blockBSecondFloorGroup);
