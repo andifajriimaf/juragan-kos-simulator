@@ -801,6 +801,15 @@ export class KosWorld {
     radius: number;
     height: number;
   } {
+    if (kind === 'cat_bangunan') {
+      this.construction.start(this.scene, kind, this.starterRenovatedGroup, null, 0, 0, {
+        centerZ: -4.35,
+        halfW: 6.55,
+        scafH: 3.35,
+        duration: 3.2,
+      });
+      return { targetX: 0, targetY: 2.0, targetZ: -3.4, radius: 13.5, height: 4.8 };
+    }
     if (kind === 'lantai_2') {
       this.construction.start(this.scene, kind, this.secondFloorGroup, this.roofGroup, 3.18, 0, {
         centerZ: -4.35,
