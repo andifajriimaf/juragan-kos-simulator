@@ -289,6 +289,36 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
         `;
     }
 
+    const bdOrder = st.buDewiOrder;
+    if (bdOrder && bdOrder.roomIndex === latest.roomIndex) {
+      if (bdOrder.status === 'pending_wa') {
+        actionHtml += `
+          <div class="wa-action-card" style="background:#fff7ed;border:1px solid #fdba74;">
+            <div class="wa-action-title" style="color:#9a3412;">🍢 Titip Warung Bu Dewi (Batas 21:30)</div>
+            <div class="wa-action-sub">${escapeHtml(bdOrder.tenantName)} titip <b>${escapeHtml(bdOrder.itemLabel)}</b> · Uang makan <b>${formatRp(bdOrder.cost)}</b> ditransfer saat kamu sanggupi + tip <b>${formatRp(bdOrder.tip)}</b>.</div>
+            <div style="display:flex;gap:6px;margin-top:6px;">
+              <button data-wa-action="budewi-accept" data-wa-room="${latest.roomIndex}" class="btn-success" style="flex:1;">
+                ✅ Sanggup Antar
+              </button>
+              <button data-wa-action="budewi-decline" data-wa-room="${latest.roomIndex}" class="phone-btn-secondary" style="flex:1;">
+                🙏 Lagi Sibuk (Tolak)
+              </button>
+            </div>
+          </div>
+        `;
+      } else if (!bdOrder.pickedUp && !bdOrder.placedAtDoor) {
+        actionHtml += `
+          <div class="wa-action-card" style="background:#fffbeb;border:1px solid #fcd34d;">
+            <div class="wa-action-title" style="color:#92400e;">🍢 Titipan Aktif: ${escapeHtml(bdOrder.itemLabel)}</div>
+            <div class="wa-action-sub">Beli di Warung Bu Dewi seberang & antar sebelum <b>21:30</b>. Mendadak sibuk? Bisa batal & kembalikan uang titipan (${formatRp(bdOrder.cost)}).</div>
+            <button data-wa-action="budewi-cancel" data-wa-room="${latest.roomIndex}" class="phone-btn-secondary" style="margin-top:6px;width:100%;">
+              🙏 Batal & Kembalikan Uang Titipan
+            </button>
+          </div>
+        `;
+      }
+    }
+
     const bubblesHtml = activeThread.items
       .map((m) =>
         m.isReminder
