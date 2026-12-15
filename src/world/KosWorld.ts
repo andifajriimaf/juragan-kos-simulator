@@ -2424,6 +2424,8 @@ export class KosWorld {
       this.starterWallMat.color.setHex(
         activeTheme ? activeTheme.wallHex : extPaint ? extPaint.hex : hasLuxFacade ? 0xffffff : 0xdad4c8
       );
+      this.starterWallMat.roughness = activeTheme?.id === 'sultan' ? 0.45 : activeTheme?.id === 'japandi' ? 0.72 : 0.88;
+      this.starterWallMat.metalness = activeTheme?.id === 'sultan' ? 0.08 : 0.0;
     }
     if (this.exteriorFenceMat) {
       this.exteriorFenceMat.color.setHex(
@@ -2437,12 +2439,21 @@ export class KosWorld {
         this.starterVerandaMat.needsUpdate = true;
       }
       this.starterVerandaMat.color.setHex(activeTheme ? activeTheme.trimHex : isCleanedUp ? 0xffffff : 0xb8b3a8);
+      this.starterVerandaMat.roughness = activeTheme?.id === 'sultan' ? 0.38 : activeTheme?.id === 'japandi' ? 0.62 : 0.85;
+      this.starterVerandaMat.metalness = activeTheme?.id === 'sultan' ? 0.18 : 0.0;
     }
     if (this.starterRoofMat) {
       this.starterRoofMat.color.setHex(activeTheme ? activeTheme.roofHex : isCleanedUp ? 0xffffff : 0x7d604e);
+      this.starterRoofMat.roughness =
+        activeTheme?.id === 'sultan' ? 0.34 : activeTheme?.id === 'japandi' ? 0.52 : activeTheme?.id === 'industrial' ? 0.65 : 0.82;
+      this.starterRoofMat.metalness = activeTheme?.id === 'sultan' ? 0.28 : activeTheme?.id === 'minimalis' ? 0.12 : 0.04;
     }
     if (this.starterRibMat) {
-      this.starterRibMat.color.setHex(activeTheme ? activeTheme.trimHex : isCleanedUp ? 0xd45a2c : 0x654533);
+      this.starterRibMat.color.setHex(
+        activeTheme ? (activeTheme.ribHex ?? activeTheme.trimHex) : isCleanedUp ? 0xd45a2c : 0x654533
+      );
+      this.starterRibMat.roughness = activeTheme?.id === 'sultan' ? 0.25 : activeTheme?.id === 'japandi' ? 0.5 : 0.78;
+      this.starterRibMat.metalness = activeTheme?.id === 'sultan' ? 0.62 : activeTheme?.id === 'industrial' ? 0.22 : 0.05;
     }
 
     // 3D Hiasan Halaman Late-Game (Kanopi Parkiran Motor & Gazebo Taman)
