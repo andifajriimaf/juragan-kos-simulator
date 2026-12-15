@@ -314,7 +314,6 @@ class JuraganKosGame {
   private introCinActive = false;
   private introCamElapsed = 0;
   private introCinDoneCb: (() => void) | null = null;
-  private signGlanceLeft = 0;
   private firstProspectScheduled = false;
   private elapsed = 0;
   // Adaptive render quality: lower the pixel ratio when actual GPU frame time stays over budget.
@@ -4749,13 +4748,8 @@ class JuraganKosGame {
       this.world.playPakRtGesture('celebrate', 1.3);
       this.world.playPlayerGesture('nod', 0.9);
       this.closeModal();
-      this.controls.setEnabled(false);
-      this.signGlanceLeft = 2.2;
       this.toast(`Papan nama "${chosen}" terpasang di gerbang depan!`, 'ok');
-      window.setTimeout(() => {
-        this.signGlanceLeft = 0;
-        this.showPakRtNameReaction(chosen, pakRtPortrait);
-      }, 2200);
+      this.showPakRtNameReaction(chosen, pakRtPortrait);
     };
     document.getElementById('btn-confirm-intro-kos')?.addEventListener('click', confirm);
     inp?.addEventListener('keydown', (e) => {
@@ -5438,7 +5432,6 @@ class JuraganKosGame {
     }
     if (onTitleScreen) this.updateTitleCamera();
     else if (this.introCinActive) this.updateIntroCinematicCamera(dt);
-    else if (this.signGlanceLeft > 0) this.updateSignGlanceCamera(dt);
     if (!this.isMobileDevice && this.world.consumeShadowDirty()) {
       this.renderer.shadowMap.needsUpdate = true;
     }
@@ -5669,18 +5662,6 @@ class JuraganKosGame {
           }
         }
       }
-  }
-
-  private updateSignGlanceCamera(dt: number) {
-    this.signGlanceLeft = Math.max(0, this.signGlanceLeft - dt);
-    const t = 1 - this.signGlanceLeft / 2.2;
-    const s = t * t * (3 - 2 * t);
-    // Frame the full 3.6m x 0.92m front gate nameplate at (0, 2.68, 5.9) clearly from outside the gate.
-    const cx = 0.55 - 0.55 * s;
-    const cy = 2.3 + 0.22 * s;
-    const cz = 10.6 - 1.0 * s;
-    this.camera.position.set(cx, cy, cz);
-    this.camera.lookAt(0.0, 2.68, 5.9);
   }
 
   private checkDay1IntroBeats(sp: ReturnType<typeof ensureStoryProgress>): boolean {
