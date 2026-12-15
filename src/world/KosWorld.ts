@@ -820,7 +820,7 @@ export class KosWorld {
       return { targetX: 0, targetY: 2.0, targetZ: -3.4, radius: 13.5, height: 4.8 };
     }
     if (kind === 'lantai_2') {
-      this.construction.start(this.scene, kind, this.secondFloorGroup, this.roofGroup, FLOOR2_Y, 0, {
+      this.construction.start(this.scene, kind, this.secondFloorGroup, this.roofGroup, 3.18, 0, {
         centerZ: -4.35,
         halfW: 6.55,
         scafH: 3.35,
@@ -1909,7 +1909,7 @@ export class KosWorld {
       target: THREE.Group
     ) => {
       const rx = cx - 1.18;
-      const rz = -3.68;
+      const rz = -3.18;
       this.addBox(0.72, 0.035, 0.28, rx, baseY + 0.14, rz, woodMat, target);
       this.addBox(0.72, 0.035, 0.28, rx, baseY + 0.40, rz, woodMat, target);
       this.addBox(0.72, 0.035, 0.28, rx, baseY + 0.66, rz, woodMat, target);
@@ -2515,7 +2515,7 @@ export class KosWorld {
     this.syncDramaBadge3D(state);
     const hasFloor2 = Boolean(state.upgrades.lantai_2);
     this.secondFloorGroup.visible = hasFloor2;
-    this.roofGroup.position.y = hasFloor2 ? FLOOR2_Y : 0;
+    this.roofGroup.position.y = hasFloor2 ? 3.18 : 0;
     this.ceilingMesh.position.y = hasFloor2 ? 6.4 : 3.22;
     if (this.resSignMesh) {
       this.resSignMesh.position.set(0, hasFloor2 ? 3.38 : 3.04, hasFloor2 ? -1.0 : -0.92);

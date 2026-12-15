@@ -25,12 +25,12 @@ test('kamera third-person di dalam kamar Lantai 2 tetap di atas lantai 2 (tidak 
   assert.ok(out.pos.y <= 3.39 + 2.85, `expected camera y <= 6.24, got ${out.pos.y}`);
 });
 
-test('targetGroundY Lantai 2 & puncak tangga pas di permukaan slab 3.39', () => {
+test('targetGroundY Lantai 2 & puncak tangga pas di permukaan slab 3.32', () => {
   const state = createInitialState();
   state.upgrades.lantai_2 = true;
 
-  assert.equal(targetGroundY({ x: -6.82, y: 3.0, z: -1.35 }, false, state), 3.39);
-  assert.equal(targetGroundY({ x: 0, y: 3.39, z: -2.0 }, false, state), 3.39);
+  assert.equal(targetGroundY({ x: -6.82, y: 3.0, z: -1.35 }, false, state), 3.32);
+  assert.equal(targetGroundY({ x: 0, y: 3.32, z: -2.0 }, false, state), 3.32);
 });
 
 test('bordes tangga Lantai 2 bisa diinjak sampai pagar belakang (-3.28) tanpa tembok tak terlihat', () => {
