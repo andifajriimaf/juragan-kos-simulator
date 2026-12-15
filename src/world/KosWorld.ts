@@ -3459,7 +3459,7 @@ export class KosWorld {
   }
 
   public setElevatorTargetFloor(floor: 1 | 2) {
-    this.elevatorTargetY = floor === 2 ? FLOOR2_Y : 0;
+    this.elevatorTargetY = floor === 2 ? 3.18 : 0;
     this.elevatorDoorHoldTimer = 1.9;
   }
 
