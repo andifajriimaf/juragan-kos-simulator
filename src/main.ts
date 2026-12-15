@@ -3380,6 +3380,12 @@ class JuraganKosGame {
       graphicsLite: () => this.graphicsLite,
       applyGraphicsPreset: (lite, showToast) => this.applyGraphicsPreset(lite, showToast),
       replaceState: (next) => {
+        this.world.cancelConstructionAnimation();
+        this.world.setPlayerSitting(false);
+        this.world.setTalkingTenantRoom(null);
+        this.laundryPanelOpen = false;
+        this.carriedPlantKind = null;
+        this.controls.teleportTo(0, 0, 2.2, Math.PI);
         this.state = next;
         this.hasExistingSave = true;
       },
