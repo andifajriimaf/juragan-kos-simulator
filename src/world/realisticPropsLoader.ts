@@ -327,7 +327,7 @@ function buildSnowMounds(host: RealisticPropsHost, loader: ReturnType<typeof cre
 }
 
 function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
-  loader.load('./models/props/snow_pine.glb?v=3', (gltf) => {
+  loader.load('./models/props/snow_pine.glb?v=4', (gltf) => {
       const tpl = gltf.scene;
       const pineSpots: [number, number, number][] = [
         [-11.2, 4.0, 0.72],
@@ -338,17 +338,26 @@ function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typeof cr
         [16.5, 19.6, 0.82],
       ];
       for (const [px, pz, sc] of pineSpots) {
+        const mount = new THREE.Group();
+        mount.position.set(px, 0, pz);
         const clone = tpl.clone(true);
-        clone.position.set(px, 0, pz);
         clone.scale.setScalar(sc);
         clone.rotation.y = (px + pz) * 0.7;
         clone.traverse((c) => {
           if (c instanceof THREE.Mesh) {
             c.castShadow = true;
             c.receiveShadow = true;
+            if (c.material instanceof THREE.MeshStandardMaterial) {
+              c.material = c.material.clone();
+              if ((c.material.name || '').toLowerCase().includes('snow_cap')) {
+                c.visible = false;
+              }
+            }
           }
         });
-        host.snowCoverGroup.add(clone);
+        mount.add(clone);
+        host.scene.add(mount);
+        host.treeModelMounts.push({ group: mount, scale: sc });
       }
     });
 }
