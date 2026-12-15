@@ -96,7 +96,7 @@ export type TenantActivity =
 
 export interface TenantComplaint {
   id: string;
-  kind: 'ac' | 'paint' | 'wifi_pro' | 'mati_lampu' | 'atap_bocor' | 'pipa_bocor' | 'ac_bocor' | 'plafon_rusak';
+  kind: 'ac' | 'paint' | 'wifi_pro' | 'rak_sepatu' | 'mati_lampu' | 'atap_bocor' | 'pipa_bocor' | 'ac_bocor' | 'plafon_rusak';
   targetPaint?: WallPaintId;
   message: string;
   rewardMoney: number;

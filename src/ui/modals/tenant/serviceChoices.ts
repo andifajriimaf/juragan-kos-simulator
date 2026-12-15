@@ -164,7 +164,8 @@ function addComplaintChoices(ctx: TenantChoiceCtx): void {
       const fulfilled =
         (c.kind === 'ac' && Boolean(room.furniture.ac)) ||
         (c.kind === 'paint' && room.wallPaint === c.targetPaint) ||
-        (c.kind === 'wifi_pro' && Boolean(st.upgrades.wifi_pro));
+        (c.kind === 'wifi_pro' && Boolean(st.upgrades.wifi_pro)) ||
+        (c.kind === 'rak_sepatu' && Boolean(st.upgrades.rak_sepatu));
       ctx.metaHtml += `<br/><b>💬 Keluhan:</b> "${c.message}"`;
       if (fulfilled) {
         choices.push({

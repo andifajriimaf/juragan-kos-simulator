@@ -146,7 +146,7 @@ export const CORE_LEVELS: StoryChapter[] = [
       {
         id: 'l3_renovate',
         label:
-          'Beli 1 Upgrade / Renovasi apa saja (CCTV, WiFi, Taman, Fasad, Cat luar, Tema, atau Tanaman Hias di Toko → Renovasi)',
+          'Beli 1 Upgrade / Renovasi apa saja (Cat luar, Taman, Fasad, WiFi, Rak Sepatu, Tema, atau Tanaman Hias di Toko → Renovasi)',
         progressText: (st) => (hasAnyRenovation(st) ? '1/1' : '0/1'),
         isDone: (st) => hasAnyRenovation(st),
       },
