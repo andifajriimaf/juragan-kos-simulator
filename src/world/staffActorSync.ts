@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GameState } from '../types';
+import { isRivalSomadAtGate } from '../game/economy/roomRent';
 import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { makeBadgeSprite, tagInteractable } from './kosUtils';
 import { LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './laundryBounds';
@@ -63,12 +64,8 @@ export function syncStaffActorsVisual(host: StaffActorSyncHost, state: GameState
     host.staffRig = null;
   }
 
-  const claimedCnt = state.story?.claimedChapters?.length ?? 0;
   const somadStage = state.story?.rivalSomadStage ?? 0;
-  const somadShouldVisit =
-    (somadStage === 0 && claimedCnt >= 2) ||
-    (somadStage === 1 && (claimedCnt >= 5 || Boolean(state.upgrades.lahan_baru))) ||
-    (somadStage === 2 && claimedCnt >= 6 && state.rating >= 4.25);
+  const somadShouldVisit = isRivalSomadAtGate(state);
   if (somadShouldVisit && !host.rivalSomadRig && !host.rivalSomadSpawning) {
     host.rivalSomadSpawning = true;
     quaterniusChars
@@ -87,7 +84,7 @@ export function syncStaffActorsVisual(host: StaffActorSyncHost, state: GameState
       })
       .then((rig) => {
         host.rivalSomadSpawning = false;
-        rig.group.position.set(-1.15, 0.02, 6.45);
+        rig.group.position.set(-1.15, 0.13, 6.45);
         rig.group.rotation.y = Math.PI;
         rig.setWalking(false);
         const badge = makeBadgeSprite('RIVAL!', '#dc2626');
