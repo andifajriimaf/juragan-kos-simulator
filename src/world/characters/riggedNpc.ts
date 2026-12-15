@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { AnimatedFbxCharacter, CharacterGesture, RiggedGlbBundle } from './types';
+import type { AnimatedFbxCharacter, CarryStyle, CharacterGesture, RiggedGlbBundle } from './types';
 import { computeSkinnedBox3 } from './modelUtils';
+import { createPalmUmbrellaMesh } from '../handPropMeshes';
 
 // Invisible low-poly click/aim hitbox shared by every rigged NPC
 let sharedNpcHitboxGeo: THREE.CylinderGeometry | null = null;
@@ -245,6 +246,7 @@ export function createRiggedGlbNpc(
   let walking = false;
   let sitting = false;
   let carrying = false;
+  let carryStyle: CarryStyle = 'two_hand';
   let hasUmbrella = false;
   let sitBlend = 0;
   let carryBlend = 0;
@@ -252,6 +254,8 @@ export function createRiggedGlbNpc(
   let wasSitting = false;
   let wasCarrying = false;
   let gestureTimer = 0;
+  let gestureDuration = 1.6;
+  let gestureKind: CharacterGesture | null = null;
   let idleClock = Math.random() * Math.PI * 2;
   let lookTarget: THREE.Vector3 | null = null;
   let headYawCur = 0;
@@ -319,31 +323,17 @@ export function createRiggedGlbNpc(
         }
       }
     },
-    setCarrying(c: boolean) {
+    setCarrying(c: boolean, style: CarryStyle = 'two_hand') {
       carrying = c;
+      if (c) carryStyle = style;
     },
     setUmbrella(visible: boolean, canopyHex = 0x2563eb) {
       hasUmbrella = visible;
       if (visible && !umbrellaGroup) {
-        umbrellaGroup = new THREE.Group();
-        // Pivot (0, 0, 0) sits right in the palm so tilting never pulls the shaft out of the hand!
-        const pole = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.014, 0.014, 0.94, 6),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
-        );
-        pole.position.y = 0.41;
-        umbrellaGroup.add(pole);
-        umbrellaCanopyMat = new THREE.MeshStandardMaterial({
-          color: canopyHex,
-          roughness: 0.55,
-          side: THREE.DoubleSide,
-        });
-        const canopy = new THREE.Mesh(
-          new THREE.SphereGeometry(0.52, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45),
-          umbrellaCanopyMat
-        );
-        canopy.position.y = 0.36;
-        umbrellaGroup.add(canopy);
+        // Realistic 8-panel scalloped umbrella with pivot (0, 0, 0) dead-center in the palm
+        const built = createPalmUmbrellaMesh(canopyHex);
+        umbrellaGroup = built.group;
+        umbrellaCanopyMat = built.canopyMat;
         umbrellaGroup.position.set(-0.18, 0.98, 0.16);
         umbrellaGroup.rotation.set(-0.14, 0, 0.16);
         root.add(umbrellaGroup);
@@ -354,15 +344,34 @@ export function createRiggedGlbNpc(
       }
     },
     setBuildAndHeight(_bodyBuild: number, _heightRatio: number) {},
-    playGesture(_gesture: CharacterGesture, duration = 1.6) {
+    playGesture(gesture: CharacterGesture, duration = 1.6) {
       // While walking, keep the locomotion clip: swapping it for a gesture makes the feet slide.
       if (walking) return;
+      gestureKind = gesture;
+      gestureDuration = Math.max(0.2, duration);
       gestureTimer = duration;
-      if (actSpecial) {
+      const isProceduralPropGesture = gesture === 'sweep' || gesture === 'water' || gesture === 'sip';
+      if (actSpecial && !isProceduralPropGesture) {
         // Restart a finished one-shot gesture instead of holding its final pose.
         actSpecial.time = 0;
         switchAction(actSpecial, 0.16);
       }
+    },
+    getHandPosition(side: 'left' | 'right', out: THREE.Vector3): boolean {
+      const handBone = side === 'left' ? bHandL : bHandR;
+      const foreBone = side === 'left' ? bForeL : bForeR;
+      if (!handBone) return false;
+      handBone.updateWorldMatrix(true, false);
+      handBone.getWorldPosition(out);
+      root.worldToLocal(out);
+      if (foreBone) {
+        foreBone.updateWorldMatrix(true, false);
+        foreBone.getWorldPosition(_vB);
+        root.worldToLocal(_vB);
+        _vB.subVectors(out, _vB).normalize();
+        out.addScaledVector(_vB, 0.024);
+      }
+      return true;
     },
     setLookTarget(worldPos: THREE.Vector3 | null) {
       lookTarget = worldPos;
@@ -453,21 +462,66 @@ export function createRiggedGlbNpc(
       }
 
       // Smooth, rig-independent arm pose with slerp blend:
-      // - Dry + carrying: BOTH hands reach forward & slightly inward to hold the package/basket
-      // - Rain + carrying: RIGHT hand holds umbrella up, LEFT hand holds package/kresek
+      // - Dry + carrying (two_hand): BOTH hands reach forward & slightly inward to hold parcel/basket
+      // - Dry + carrying (one_hand): RIGHT arm hangs naturally at side carrying kresek by straps; left arm free
+      // - Rain + carrying: RIGHT hand holds umbrella up, LEFT hand holds package or hangs with kresek
       // - Rain only: RIGHT hand holds umbrella up
-      if (sitBlend < 0.2 && (carryBlend > 0.01 || umbrellaBlend > 0.01)) {
+      // - Procedural prop gestures (sweep, water, sip): natural two-hand/one-hand action poses
+      const activePropGesture =
+        !sitting && gestureTimer > 0 && (gestureKind === 'sweep' || gestureKind === 'water' || gestureKind === 'sip')
+          ? gestureKind
+          : null;
+      if (activePropGesture === 'sweep') {
+        wasCarrying = true;
+        const sw = Math.sin(idleClock * 8.0);
+        // Right hand grips upper broom handle near center-chest, left hand grips lower handle near waist/thigh
+        // so the broom stands steeply (~70°) with bristles sweeping right across the floor!
+        aimBoneToward(bArmR, bForeR, -0.04 + sw * 0.14, -0.44, 0.88, 1);
+        aimBoneToward(bForeR, bHandR, 0.48 + sw * 0.14, 0.18, 0.85, 1);
+        aimBoneToward(bArmL, bForeL, 0.08 + sw * 0.16, -0.86, 0.48, 1);
+        aimBoneToward(bForeL, bHandL, -0.42 + sw * 0.20, -0.48, 0.76, 1);
+      } else if (activePropGesture === 'sip') {
+        wasCarrying = true;
+        const progress = 1 - gestureTimer / Math.max(0.2, gestureDuration);
+        // Smooth lift-to-mouth curve: rise (0..0.32), hold sip (0.32..0.68), lower (0.68..1.0)
+        const sipLift =
+          progress < 0.32
+            ? progress / 0.32
+            : progress < 0.68
+              ? 1
+              : Math.max(0, (1 - progress) / 0.32);
+        const s = sipLift * sipLift * (3 - 2 * sipLift);
+        // Keep forearm horizontal-ish near chin/side so fingers grip the C-handle from the side (never dipping into the rim!)
+        aimBoneToward(bArmR, bForeR, -0.18 + s * 0.06, -0.78 + s * 0.42, 0.58 + s * 0.30, 1);
+        aimBoneToward(bForeR, bHandR, 0.28 + s * 0.48, 0.04 + s * 0.36, 0.92 - s * 0.32, 1);
+      } else if (activePropGesture === 'water') {
+        wasCarrying = true;
+        const pour = 0.5 + 0.5 * Math.sin(idleClock * 6.0);
+        aimBoneToward(bArmR, bForeR, -0.12, -0.62 + pour * 0.12, 0.76, 1);
+        aimBoneToward(bForeR, bHandR, 0.08, -0.12 + pour * 0.10, 0.98, 1);
+      } else if (sitBlend < 0.2 && (carryBlend > 0.01 || umbrellaBlend > 0.01)) {
         wasCarrying = true;
         if (carryBlend > 0.01 && umbrellaBlend > 0.01) {
-          aimBoneToward(bArmL, bForeL, 0.1, -0.52, 0.85, carryBlend);
-          aimBoneToward(bForeL, bHandL, -0.16, 0.1, 0.98, carryBlend);
+          if (carryStyle === 'one_hand') {
+            aimBoneToward(bArmL, bForeL, 0.18, -0.92, 0.32, carryBlend);
+            aimBoneToward(bForeL, bHandL, 0.04, -0.84, 0.52, carryBlend);
+          } else {
+            aimBoneToward(bArmL, bForeL, 0.1, -0.52, 0.85, carryBlend);
+            aimBoneToward(bForeL, bHandL, -0.16, 0.1, 0.98, carryBlend);
+          }
           aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
           aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
         } else if (carryBlend > 0.01) {
-          aimBoneToward(bArmL, bForeL, 0.08, -0.52, 0.85, carryBlend);
-          aimBoneToward(bForeL, bHandL, -0.28, 0.1, 0.95, carryBlend);
-          aimBoneToward(bArmR, bForeR, -0.08, -0.52, 0.85, carryBlend);
-          aimBoneToward(bForeR, bHandR, 0.28, 0.1, 0.95, carryBlend);
+          if (carryStyle === 'one_hand') {
+            // Natural relaxed one-hand grocery bag carry on right side
+            aimBoneToward(bArmR, bForeR, -0.18, -0.92, 0.32, carryBlend);
+            aimBoneToward(bForeR, bHandR, -0.04, -0.84, 0.52, carryBlend);
+          } else {
+            aimBoneToward(bArmL, bForeL, 0.08, -0.52, 0.85, carryBlend);
+            aimBoneToward(bForeL, bHandL, -0.28, 0.1, 0.95, carryBlend);
+            aimBoneToward(bArmR, bForeR, -0.08, -0.52, 0.85, carryBlend);
+            aimBoneToward(bForeR, bHandR, 0.28, 0.1, 0.95, carryBlend);
+          }
         } else if (umbrellaBlend > 0.01) {
           aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
           aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
