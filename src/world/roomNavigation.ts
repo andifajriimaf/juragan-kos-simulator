@@ -12,8 +12,8 @@ export interface RoofBoundsContext {
 export function isUnderRoofInBounds(x: number, y: number, z: number, ctx: RoofBoundsContext): boolean {
   // Kos Blok A rooms + roofed porch/teras (overhang reaches z = -1.1)
   if (x >= -7.8 && x <= 6.8 && z >= -11.2 && z <= -1.1) return true;
-  // Kos Blok B rooms + roofed porch/teras
-  if (ctx.blockBActive && x >= 7.8 && x <= 21.8 && z >= -11.2 && z <= -1.1) return true;
+  // Kos Blok B rooms + roofed porch/teras (VIP spa bathrooms extend to z = -12.68)
+  if (ctx.blockBActive && x >= 7.8 && x <= 21.8 && z >= -12.8 && z <= -1.1) return true;
   // Floor 2 roofed corridor & connecting bridge
   if (y >= 2.2 && z <= -1.0) return true;
   // Dedicated Luxury Laundry building on the adjacent lot right next to Blok B (after `laundry_mewah`)

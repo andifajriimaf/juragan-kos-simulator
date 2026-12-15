@@ -5,10 +5,11 @@ import type { MutablePoint } from './collision';
 export function clampToUpperFloor(pos: MutablePoint, state: GameState) {
   // Strict Lantai 2 floor-footprint guard so player can NEVER walk onto thin air / float!
   if (pos.y > 1.8) {
-    const maxFloor2X = state.upgrades.blok_b_lantai_2 ? 20.32 : 5.82;
+    const hasLift = Boolean(state.upgrades.lift && state.upgrades.lahan_baru && state.upgrades.lantai_2);
+    const maxFloor2X = state.upgrades.blok_b_lantai_2 ? 20.32 : hasLift ? 8.15 : 5.82;
     if (pos.x > maxFloor2X) pos.x = maxFloor2X;
-    // Skybridge corridor between Blok A (x=5.82) & Blok B (x=8.55) stays on balcony strip
-    if (state.upgrades.blok_b_lantai_2 && pos.x > 5.85 && pos.x < 8.55) {
+    // Skybridge / Lift corridor between Blok A (x=5.82) & Blok B (x=8.55) stays on balcony strip
+    if ((state.upgrades.blok_b_lantai_2 || hasLift) && pos.x > 5.85 && pos.x < 8.55) {
       pos.z = Math.max(-2.75, Math.min(-1.42, pos.z));
     }
     // Left edge of stair landing
@@ -58,7 +59,13 @@ export function targetGroundY(pos: MutablePoint, isSitting: boolean, state: Game
     (pos.z >= 5.88 && pos.z <= 7.82) ||
     (pos.z >= 14.68 && pos.z <= 18.25);
   const onBlockBVeranda = Boolean(state.upgrades.lahan_baru) && pos.x > 7.8 && pos.z < -1.1;
-  let targetGroundY = onBlockBVeranda ? 0.21 : pos.z < -1.1 ? 0.14 : onSidewalk ? 0.13 : 0.0;
+  const onLiftLobbyF1 =
+    Boolean(state.upgrades.lift && state.upgrades.lahan_baru && state.upgrades.lantai_2) &&
+    pos.x >= 5.75 &&
+    pos.x <= 8.75 &&
+    pos.z >= -4.2 &&
+    pos.z <= -0.8;
+  let targetGroundY = onBlockBVeranda ? 0.21 : onLiftLobbyF1 ? 0.1 : pos.z < -1.1 ? 0.14 : onSidewalk ? 0.13 : 0.0;
   if (isSitting) {
     targetGroundY = pos.y;
   } else if (state.upgrades.lantai_2) {
@@ -72,11 +79,11 @@ export function targetGroundY(pos: MutablePoint, isSitting: boolean, state: Game
       targetGroundY = t * 3.32;
     } else if (
       pos.y > 1.8 &&
-      pos.x <= (state.upgrades.blok_b_lantai_2 ? 20.6 : 6.2) &&
+      pos.x <= (state.upgrades.blok_b_lantai_2 ? 20.6 : state.upgrades.lift && state.upgrades.lahan_baru ? 8.35 : 6.2) &&
       pos.x >= -7.65 &&
       pos.z <= -1.05
     ) {
-      targetGroundY = 3.32;
+      targetGroundY = Boolean(state.upgrades.blok_b_lantai_2) && pos.x > 7.8 ? 3.39 : 3.32;
     }
   }
   return targetGroundY;

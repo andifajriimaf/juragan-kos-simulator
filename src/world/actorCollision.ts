@@ -23,13 +23,15 @@ export function resolveNpcColliderPushout(
     const c = colliders[i];
     if (c.floor === 2) continue;
     if (c.maxZ < -2.75) continue; // Keep room interiors & doorways unobstructed for tenant pathing
+    const hasKolamMewah = Boolean(state.upgrades.kolam_mewah && state.upgrades.lahan_baru);
     if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
     if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
-    if (c.requireTaman && (!state.upgrades.taman_mewah || state.upgrades.kolam_mewah)) continue;
+    if (c.requireLift && (!state.upgrades.lahan_baru || !state.upgrades.lantai_2 || !state.upgrades.lift)) continue;
+    if (c.requireTaman && (!state.upgrades.taman_mewah || hasKolamMewah)) continue;
     if (c.requireFasadMewah && !state.upgrades.fasad_mewah) continue;
     if (c.requireGazebo && !state.yardDecor?.gazebo_taman) continue;
-    if (c.requireKolamMewah && !state.upgrades.kolam_mewah) continue;
-    if (c.requireNoKolamMewah && state.upgrades.kolam_mewah) continue;
+    if (c.requireKolamMewah && !hasKolamMewah) continue;
+    if (c.requireNoKolamMewah && hasKolamMewah) continue;
     if (c.requireLaundry && state.sideBusiness !== 'laundry') continue;
     if (c.requireBasicLaundry && (state.sideBusiness !== 'laundry' || state.upgrades.laundry_mewah)) continue;
     if (c.requireLuxLaundry && (state.sideBusiness !== 'laundry' || !state.upgrades.laundry_mewah)) continue;
@@ -170,13 +172,15 @@ export function steerAroundActors(
     for (let i = 0; i < colliders.length; i++) {
       const c = colliders[i];
       if (c.floor === 2 || c.maxZ < -2.75) continue;
+      const hasKolamMewah = Boolean(state.upgrades.kolam_mewah && state.upgrades.lahan_baru);
       if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
       if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
-      if (c.requireTaman && (!state.upgrades.taman_mewah || state.upgrades.kolam_mewah)) continue;
+      if (c.requireLift && (!state.upgrades.lahan_baru || !state.upgrades.lantai_2 || !state.upgrades.lift)) continue;
+      if (c.requireTaman && (!state.upgrades.taman_mewah || hasKolamMewah)) continue;
       if (c.requireFasadMewah && !state.upgrades.fasad_mewah) continue;
       if (c.requireGazebo && !state.yardDecor?.gazebo_taman) continue;
-      if (c.requireKolamMewah && !state.upgrades.kolam_mewah) continue;
-      if (c.requireNoKolamMewah && state.upgrades.kolam_mewah) continue;
+      if (c.requireKolamMewah && !hasKolamMewah) continue;
+      if (c.requireNoKolamMewah && hasKolamMewah) continue;
       if (c.requireLaundry && state.sideBusiness !== 'laundry') continue;
     if (c.requireBasicLaundry && (state.sideBusiness !== 'laundry' || state.upgrades.laundry_mewah)) continue;
     if (c.requireLuxLaundry && (state.sideBusiness !== 'laundry' || !state.upgrades.laundry_mewah)) continue;
