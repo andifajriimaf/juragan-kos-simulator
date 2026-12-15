@@ -15,6 +15,7 @@ import {
 } from '../settings/motionPref.ts';
 import { getTextSpeedId, setTextSpeed, TEXT_SPEED_ORDER, TEXT_SPEEDS } from '../settings/textSpeed.ts';
 import { getDifficulty } from '../../game/core/difficulty.ts';
+import { DAYS_PER_SEASON, getSeasonForDay } from '../../game/core/seasons.ts';
 import { createInitialState, loadState, SAVE_KEY } from '../../game/save/saveState.ts';
 import { isValidSaveState } from '../../game/save/saveCode.ts';
 import { rotateBackup } from '../../game/save/saveBackup.ts';
@@ -84,8 +85,10 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       motion: getMotionPreference(localStorage),
       difficulty: getDifficulty(st).id,
       errorLogCount: loadErrorLog(localStorage).length,
-      // Log Error hanya untuk build dev — di test/main tombolnya tidak dirender sama sekali.
+      // Log Error & ganti Cuaca/Musim manual hanya untuk build dev — di test/main disembunyikan.
       showErrorLog: __GIT_BRANCH__ === 'dev',
+      day: st.day,
+      showDevWeatherControls: __GIT_BRANCH__ === 'dev',
     })
   );
 
@@ -284,6 +287,19 @@ function bindSettingsKos(host: SettingsModalHost): void {
         ? 'Musim Salju tiba! Salju turun menyelimuti halaman & pohon pinus bersalju muncul!'
         : 'Cuaca kembali Cerah!'
     );
+    host.openSettingsModal('kos');
+  });
+  document.getElementById('btn-toggle-season')?.addEventListener('click', () => {
+    sfx.playClick();
+    const live = host.currentState();
+    const curIdx = Math.floor((Math.max(1, live.day) - 1) / DAYS_PER_SEASON) % 4;
+    const nextIdx = (curIdx + 1) % 4;
+    const cycleBase = Math.floor((Math.max(1, live.day) - 1) / (DAYS_PER_SEASON * 4)) * (DAYS_PER_SEASON * 4);
+    live.day = cycleBase + nextIdx * DAYS_PER_SEASON + 1;
+    const nextSeason = getSeasonForDay(live.day);
+    live.weather = nextSeason.id === 'winter' ? 'snow' : nextSeason.id === 'autumn' ? 'rain' : 'sunny';
+    host.syncAndSave();
+    host.toast(`${nextSeason.icon} Musim berganti ke ${nextSeason.label} (Hari ${live.day})!`);
     host.openSettingsModal('kos');
   });
 }

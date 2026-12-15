@@ -2444,6 +2444,10 @@ class JuraganKosGame {
     const wa = (this.state.whatsappMessages || []).find((m) => m.complaintId === c.id);
     // Balasan pilihan Juragan di WhatsApp tidak boleh ditimpa saat keluhan diselesaikan.
     if (wa && !wa.replyText) wa.replyText = 'Oke siap, tukang langsung saya kirim buat perbaiki sekarang ya!';
+    const latestRoomWa = (this.state.whatsappMessages || []).find((m) => m.roomIndex === roomIndex);
+    if (latestRoomWa && !latestRoomWa.replyText) {
+      latestRoomWa.replyText = 'Oke siap, tukang langsung saya kirim buat perbaiki sekarang ya!';
+    }
     this.clampRating(0.15);
     sfx.playCash();
     this.toast(`Biaya perbaikan −${formatRupiah(c.repairCost)}. ${t.name} lega & Rating +0.15!`);
@@ -2467,6 +2471,10 @@ class JuraganKosGame {
     const wa = (this.state.whatsappMessages || []).find((m) => m.complaintId === c.id);
     // Pertahankan balasan yang sudah dipilih Juragan; isi otomatis hanya bila belum ada.
     if (wa && !wa.replyText) wa.replyText = 'Sudah saya pasang/ganti sesuai permintaan ya, semoga makin betah!';
+    const latestRoomWa = (this.state.whatsappMessages || []).find((m) => m.roomIndex === roomIndex);
+    if (latestRoomWa && !latestRoomWa.replyText) {
+      latestRoomWa.replyText = 'Sudah saya pasang/ganti sesuai permintaan ya, semoga makin betah!';
+    }
     this.clampRating(0.25);
     sfx.playCash();
     const displayRent = t.pendingRent || t.agreedRent || newRent;
