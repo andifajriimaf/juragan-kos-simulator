@@ -45,3 +45,10 @@ test('bordes tangga Lantai 2 bisa diinjak sampai pagar belakang (-3.28) tanpa te
   clampToUpperFloor(pastRail, state);
   assert.equal(pastRail.z, -3.28);
 });
+
+test('targetGroundY teras marmer Blok B Lantai 1 sejajar di 0.21', () => {
+  const state = createInitialState();
+  state.upgrades.lahan_baru = true;
+  assert.equal(targetGroundY({ x: 14.5, y: 0.14, z: -2.2 }, false, state), 0.21);
+  assert.equal(targetGroundY({ x: 0, y: 0.14, z: -2.2 }, false, state), 0.14);
+});
