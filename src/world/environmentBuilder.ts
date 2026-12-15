@@ -69,14 +69,20 @@ function buildGrassAndDistant(host: EnvironmentBuilderHost): void {
   // Distant silhouette trees & neighbor rooftops behind & beside the kos so the horizon feels lush & expansive!
   const distTrunkMat = host.mat(0x5c3a21, 0.92);
   const distLeafMats = [host.mat(0x2d6a4f, 0.88), host.mat(0x1b4332, 0.9), host.mat(0x40916c, 0.86)];
-  const distWallMat = host.mat(0xd6cfc2, 0.9);
-  const distRoofMat = host.mat(0x8c3b20, 0.86);
+  const distWallMats = [
+    host.mat(0xefe2d2, 0.9),
+    host.mat(0xe2ede6, 0.9),
+    host.mat(0xf2e4d8, 0.9),
+  ];
+  const distTrimMat = host.mat(0xf8fafc, 0.85);
+  const distWinMat = host.mat(0x64748b, 0.45);
+  const distRoofMat = host.mat(0x9a3f22, 0.84, makeRoofTexture());
   const distantTrees: [number, number, number][] = [
     [-36, -24, 1.05], [-26, -28, 1.15], [-16, -30, 1.05], [-6, -31, 1.15], [5, -31, 1.1],
     [16, -30, 1.15], [26, -28, 1.05], [36, -25, 1.1], [44, -22, 1.05],
     [-40, -10, 1.1], [-38, 2, 1.0], [44, -8, 1.1], [46, 4, 1.0],
   ];
-  const distCrownGeo = new THREE.DodecahedronGeometry(1, 1);
+  const distCrownGeo = new THREE.SphereGeometry(1, 10, 8);
   distantTrees.forEach(([tx, tz, sc], ti) => {
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * sc, 0.24 * sc, 2.4 * sc, 7), distTrunkMat);
     trunk.position.set(tx, 1.2 * sc, tz);
@@ -98,13 +104,19 @@ function buildGrassAndDistant(host: EnvironmentBuilderHost): void {
     [-28, -22, 6.2, 4.4], [-14, -24, 7.0, 4.8], [6, -25, 6.8, 4.6], [26, -23, 6.4, 4.5],
     [-34, -14, 5.8, 4.2], [43.5, -14, 6.2, 4.4],
   ];
-  for (const [hx, hz, hw, hd] of distantHouses) {
-    host.addBox(hw, 3.2, hd, hx, 1.6, hz, distWallMat, host.scene, false, false);
-    const hr = new THREE.Mesh(new THREE.ConeGeometry(Math.max(hw, hd) * 0.72, 2.2, 4), distRoofMat);
+  distantHouses.forEach(([hx, hz, hw, hd], hi) => {
+    host.addBox(hw, 3.2, hd, hx, 1.6, hz, distWallMats[hi % distWallMats.length], host.scene, false, false);
+    host.addBox(hw + 0.36, 0.14, hd + 0.36, hx, 3.22, hz, distTrimMat, host.scene, false, false);
+    // Simple front-facing windows so distant houses read as warm neighborhood homes
+    for (const wx of [-hw * 0.24, hw * 0.24]) {
+      host.addBox(1.05, 1.05, 0.08, hx + wx, 1.8, hz + hd / 2 + 0.02, distTrimMat, host.scene, false, false);
+      host.addBox(0.9, 0.9, 0.06, hx + wx, 1.8, hz + hd / 2 + 0.04, distWinMat, host.scene, false, false);
+    }
+    const hr = new THREE.Mesh(new THREE.ConeGeometry(Math.max(hw, hd) * 0.75, 2.25, 4), distRoofMat);
     hr.rotation.y = Math.PI / 4;
-    hr.position.set(hx, 4.2, hz);
+    hr.position.set(hx, 4.35, hz);
     host.scene.add(hr);
-  }
+  });
 }
 
 function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
@@ -165,9 +177,46 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
     host.scene.add(zbar);
   }
 
-  // Wide warm sidewalk on Kos side (z = 6.08..7.72) AND extra-wide 3.5m sidewalk across the street (z = 14.72..18.22) — road stays a full 7m!
-  host.addBox(160, 0.12, 1.65, 0, 0.06, 6.9, host.mat(0xdfbfa5, 0.86), host.scene, false, true);
-  host.addBox(160, 0.12, 3.5, 0, 0.06, 16.47, host.mat(0xdfbfa5, 0.86), host.scene, false, true);
+  // Wide warm textured concrete-tile sidewalks on Kos side (z = 6.08..7.72) AND across the street (z = 14.72..18.22)
+  const kosSidewalkMat = host.mat(0xffffff, 0.86, makeWarmFloorTexture('#e3c7ae', '#d9bb9f', '#bfa287', 44, 1));
+  const oppSidewalkMat = host.mat(0xffffff, 0.86, makeWarmFloorTexture('#e3c7ae', '#d9bb9f', '#bfa287', 44, 2));
+  host.addBox(160, 0.12, 1.65, 0, 0.06, 6.9, kosSidewalkMat, host.scene, false, true);
+  host.addBox(160, 0.12, 3.5, 0, 0.06, 16.47, oppSidewalkMat, host.scene, false, true);
+
+  // Stormwater iron drainage grates (besi selokan) flush along both curbs
+  const grateFrameMat = host.mat(0x334155, 0.6);
+  const grateSlotMat = host.mat(0x0f172a, 0.9);
+  for (const gx of [-15, -6.5, 6.5, 16]) {
+    for (const gz of [8.02, 14.42]) {
+      host.addBox(0.76, 0.02, 0.34, gx, 0.015, gz, grateFrameMat, host.scene, false, true);
+      host.addBox(0.62, 0.024, 0.05, gx, 0.016, gz - 0.08, grateSlotMat, host.scene, false, false);
+      host.addBox(0.62, 0.024, 0.05, gx, 0.016, gz, grateSlotMat, host.scene, false, false);
+      host.addBox(0.62, 0.024, 0.05, gx, 0.016, gz + 0.08, grateSlotMat, host.scene, false, false);
+    }
+  }
+
+  // Cozy terracotta sidewalk planter pots tucked along the outer edge across the street (z = 18.02, clear of walkers)
+  const planterPotMat = host.mat(0xb4532a, 0.82);
+  const planterRimMat = host.mat(0x9a3f1e, 0.8);
+  const planterLeafMat = host.mat(0x2e7d32, 0.85);
+  const potGeo = new THREE.CylinderGeometry(0.24, 0.18, 0.34, 10);
+  const rimGeo = new THREE.CylinderGeometry(0.27, 0.25, 0.06, 10);
+  const bushGeo = new THREE.SphereGeometry(0.28, 10, 8);
+  for (const px of [-17.5, -7.2, 4.8, 16.5]) {
+    const pot = new THREE.Mesh(potGeo, planterPotMat);
+    pot.position.set(px, 0.29, 17.98);
+    pot.castShadow = true;
+    pot.receiveShadow = true;
+    host.scene.add(pot);
+    const rim = new THREE.Mesh(rimGeo, planterRimMat);
+    rim.position.set(px, 0.46, 17.98);
+    host.scene.add(rim);
+    const bush = new THREE.Mesh(bushGeo, planterLeafMat);
+    bush.scale.set(1.15, 0.85, 1.1);
+    bush.position.set(px, 0.62, 17.98);
+    bush.castShadow = true;
+    host.scene.add(bush);
+  }
 
   // Iconic Indonesian Black-and-White painted curbs on BOTH sides of the road (Kanstin Hitam-Putih!)
   const curbBlack = host.mat(0x27272a, 0.8);
@@ -322,6 +371,7 @@ function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: nu
   const hLampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.75 });
   const hFenceMat = host.mat(0xf1f5f9, 0.8);
 
+  const hWallTex = makeWallTexture();
   for (const h of houseConfigs) {
     const g = new THREE.Group();
     g.position.set(h.x, 0, h.z);
@@ -329,9 +379,9 @@ function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: nu
     if (h.faceRoad) g.rotation.y = Math.PI;
 
     const frontZ = h.d / 2;
-    // Stone foundation plinth + main house body + white fascia trim
+    // Stone foundation plinth + textured plaster house body + white fascia trim
     host.addBox(h.w + 0.2, 0.3, h.d + 0.2, 0, 0.15, 0, hPlinthMat, g);
-    host.addBox(h.w, h.h, h.d, 0, h.h / 2 + 0.12, 0, host.mat(h.wall, 0.84), g);
+    host.addBox(h.w, h.h, h.d, 0, h.h / 2 + 0.12, 0, host.mat(h.wall, 0.86, hWallTex), g);
     host.addBox(h.w + 0.45, 0.16, h.d + 0.45, 0, h.h + 0.16, 0, hFrameMat, g);
 
     // Pitched tiled roof with overhanging eaves
@@ -411,7 +461,7 @@ function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
     [-22.2, 2.6], [-22.5, -7.8], [-15.0, -14.8],
     [35.6, 2.6], [35.8, -7.8], [28.4, -14.8],
     [-5.5, -16.2], [2.0, -16.5], [14.5, -17.2],
-    [-7.0, 19.3], [17.2, 20.5],
+    [-7.0, 19.3], [19.2, 21.8],
   ];
   for (const [tx, tz] of treeCoords) {
     host.addFluffyTree(tx, tz, 0.95 + Math.random() * 0.35);
