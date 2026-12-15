@@ -188,19 +188,34 @@ function loadMapleProp(host: RealisticPropsHost, loader: ReturnType<typeof creat
 }
 
 function loadLightSwitchProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
-  // 4e. Wall Light Switch (.glb) mounted beside every room's door
+  // 4e. Wall Light Switch (.glb) mounted beside every room's door (normalized to original 0.13m height)
   loader.load('./models/props/light_switch.glb?v=3', (gltf) => {
     const tpl = gltf.scene;
+    const b = new THREE.Box3().setFromObject(tpl);
+    const sz = b.getSize(new THREE.Vector3());
+    const ctr = b.getCenter(new THREE.Vector3());
+    const sc = 0.13 / Math.max(sz.x, sz.y, 0.01);
     for (const mount of host.lightSwitchMounts) {
-      mount.clear();
+      // Keep the invisible raycast hitbox mesh intact while replacing any old visual children
+      for (let i = mount.children.length - 1; i >= 0; i--) {
+        const ch = mount.children[i];
+        if (ch instanceof THREE.Mesh && ch.material instanceof THREE.MeshBasicMaterial && !ch.material.visible) {
+          continue;
+        }
+        mount.remove(ch);
+      }
+      const holder = new THREE.Group();
       const clone = tpl.clone(true);
+      clone.position.set(-ctr.x, -ctr.y, -ctr.z);
       clone.traverse((c) => {
         if (c instanceof THREE.Mesh) {
           c.castShadow = false;
           c.receiveShadow = true;
         }
       });
-      mount.add(clone);
+      holder.add(clone);
+      holder.scale.setScalar(sc);
+      mount.add(holder);
     }
   });
 }
