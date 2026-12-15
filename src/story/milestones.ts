@@ -20,12 +20,12 @@ export const STORY_MILESTONES: StoryMilestoneDef[] = [
   {
     id: 'rival_act1_taunt',
     speaker: 'Juragan Somad',
-    speakerRole: 'Rival — Pemilik Kos Megah Seberang',
+    speakerRole: 'Rival — Pemilik Kos Melati Seberang',
     avatarEmoji: '😏',
     title: 'Babak 1 Rival: Sindiran Juragan Somad',
     body: (kosName) =>
-      `"Hahaha, jadi ini ${kosName} yang katanya mau bersaing sama Kos Megah saya? Kamar masih sedikit, cat kusam begini mana betah anak kuliahan! Coba lihat aja, sebulan lagi juga pada pindah ke tempat saya!"`,
-    isTriggered: (st) => st.day >= 2 && st.rooms.some((r) => r.tenant !== null),
+      `"Hahaha, jadi ini ${kosName} yang katanya mau bersaing sama Kos Melati saya? Kamar masih sedikit begini mana betah anak kuliahan! Coba lihat aja, sebulan lagi juga pada pindah ke tempat saya!"`,
+    isTriggered: (st) => !st.story?.kosMelatiBought && st.day >= 2 && st.rooms.some((r) => r.tenant !== null),
   },
   {
     id: 'milestone_floor1_full',
@@ -60,7 +60,7 @@ export const STORY_MILESTONES: StoryMilestoneDef[] = [
     title: 'Babak 2 Rival: Juragan Somad Mulai Panik!',
     body: (kosName) =>
       `"Lho?! Kok ${kosName} sudah bertingkat dan malah beli lahan Blok B segala?! Anak kos di tempat saya kemarin pada ngomongin kosanmu yang bersih & ramah... Awas ya, saya nggak akan kalah semudah itu!"`,
-    isTriggered: (st) => Boolean(st.upgrades.lantai_2 && st.upgrades.lahan_baru),
+    isTriggered: (st) => !st.story?.kosMelatiBought && Boolean(st.upgrades.lantai_2 && st.upgrades.lahan_baru),
   },
   {
     id: 'milestone_kolam_mewah',
