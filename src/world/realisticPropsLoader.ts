@@ -329,11 +329,12 @@ function buildSnowMounds(host: RealisticPropsHost, loader: ReturnType<typeof cre
 function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   loader.load('./models/props/snow_pine.glb?v=4', (gltf) => {
       const tpl = gltf.scene;
+      // Placed strictly outside Blok A, Blok B, and all "TANAH DIJUAL" expansion lots
       const pineSpots: [number, number, number][] = [
-        [-11.2, 4.0, 0.72],
-        [-11.6, -4.5, 0.82],
-        [23.6, 3.8, 0.76],
-        [24.0, -4.2, 0.8],
+        [-21.2, 4.5, 0.74],
+        [-21.2, -10.5, 0.82],
+        [34.8, 4.5, 0.76],
+        [34.8, -10.5, 0.8],
         [-18.5, 19.6, 0.78],
         [16.5, 19.6, 0.82],
       ];

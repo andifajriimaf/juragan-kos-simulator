@@ -210,8 +210,8 @@ function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones:
       }
     }
     if (Number.isFinite(minFootY)) {
-      const desiredAnkleY = 0.095;
-      if (minFootY < desiredAnkleY - 0.015 || minFootY > desiredAnkleY + 0.14) {
+      const desiredAnkleY = 0.115;
+      if (minFootY < desiredAnkleY - 0.01 || minFootY > desiredAnkleY + 0.14) {
         baseClonedY += desiredAnkleY - minFootY;
         cloned.position.y = baseClonedY;
       }
