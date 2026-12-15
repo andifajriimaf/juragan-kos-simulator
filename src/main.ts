@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import './style.css';
 import { setTextureMaxAnisotropy } from './world/stylized';
+import { getSeasonForDay, pickWeatherForSeason } from './game/core/seasons.ts';
 import {
   FurnitureType,
   GameState,
@@ -322,6 +323,7 @@ class JuraganKosGame {
   // DOM refs
   private elMoney = document.getElementById('hud-money-val')!;
   private elDay = document.getElementById('hud-day-val')!;
+  private elSeason = document.getElementById('hud-season-badge');
   private elClock = document.getElementById('hud-clock-val')!;
   private elPhase = document.getElementById('hud-phase-badge')!;
   private elRating = document.getElementById('hud-rating-val')!;
@@ -1632,6 +1634,12 @@ class JuraganKosGame {
       events.push('🌙 Pekan Lebaran tiba! Cek HP → CariKos & Event buat bagi THR staf & raih rating tinggi.');
       return;
     }
+    const seasonMeta = getSeasonForDay(this.state.day);
+    if (seasonMeta.dayInSeason === 1 && this.state.day > 1) {
+      events.push(`${seasonMeta.icon} ${seasonMeta.label} telah tiba! Nikmati suasana & cuaca baru selama 10 hari ke depan.`);
+    }
+    this.state.weather = pickWeatherForSeason(seasonMeta.id, Math.random());
+
     const cycle = Math.floor((this.state.day - 1) / 4) % 3;
     if (cycle === 1) {
       this.state.activeSeasonEvent = {
@@ -1650,7 +1658,9 @@ class JuraganKosGame {
         desc: 'Hujan sering turun — anak kos lebih sering lapar malam & nitip Warung Bu Dewi!',
         dayStarted: this.state.day,
       };
-      this.state.weather = Math.random() < 0.75 ? 'rain' : 'sunny';
+      if (seasonMeta.id !== 'winter') {
+        this.state.weather = Math.random() < 0.75 ? 'rain' : 'sunny';
+      }
       if ((this.state.day - 1) % 4 === 0) {
         events.push('🌧️ Musim Hujan Ekstrem! Bawa payung & cek jastip Warung Pecel Bu Dewi malam ini.');
       }
@@ -4610,6 +4620,7 @@ class JuraganKosGame {
         elements: {
           money: this.elMoney,
           day: this.elDay,
+          season: this.elSeason,
           clock: this.elClock,
           phase: this.elPhase,
           rating: this.elRating,

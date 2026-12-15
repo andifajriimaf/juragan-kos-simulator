@@ -93,6 +93,7 @@ import {
 } from './roomInteriorBuilder';
 import { buildStreetLifeWorld } from './streetLifeBuilder';
 import { loadRealisticPropsWorld } from './realisticPropsLoader';
+import { SeasonalFoliageSystem } from './seasonalFoliageSystem';
 import { OJOL_RIDER_SEAT_Y, updateOjolSystem, type OjolSystemHost } from './ojolSystem';
 import { buildKosBuildingMesh, type KosBuildingHost } from './kosBuildingBuilder';
 import { updateStaffSystem, type StaffSystemHost } from './staffSystem';
@@ -382,6 +383,7 @@ export class KosWorld {
   private static readonly BU_DEWI_VENDOR = { x: 4.6, z: 19.85 } as const;
   private static readonly BU_DEWI_SPAWN = { x: 14.5, z: 16.9 } as const;
   private treeModelMounts: { group: THREE.Group; scale: number }[] = [];
+  private readonly seasonalFoliage = new SeasonalFoliageSystem();
   private staffRig: AnimatedFbxCharacter | null = null;
   private staffPatrolIdx = 0;
   private staffWaitTimer = 0;
@@ -641,6 +643,7 @@ export class KosWorld {
     this.buildKosBuilding();
     this.buildYardAndProps();
     this.loadRealisticProps();
+    this.seasonalFoliage.init(this.scene);
     this.buildClouds();
     this.buildStreetLife();
     this.buildRainSystem();
@@ -2690,8 +2693,10 @@ export class KosWorld {
               }
               const lastPt = wps.length > 0 ? wps[wps.length - 1] : curPos;
               this.pushKolamSafeWaypoints(wps, lastPt.x, lastPt.z, 0.0, 4.35);
+              const exitSideX = (idx % 2 === 0 ? -1 : 1) * 24;
               wps.push({ x: 0.0, y: 0.0, z: 4.35 });
-              wps.push({ x: 0.0, y: 0.0, z: 7.45 });
+              wps.push({ x: 0.0, y: 0.0, z: 6.92 });
+              wps.push({ x: exitSideX, y: 0.0, z: 6.92 });
               if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
               rv.tenantRoam = {
                 mode: 'walking_out_gate',
@@ -3426,8 +3431,13 @@ export class KosWorld {
       this.dramaBadgeSprite.visible = false;
       return;
     }
-    const pos = rv.tenantRig?.group.position;
-    if (pos && rv.tenantRig?.group.parent === this.scene) {
+    const rig = rv.tenantRig;
+    if (rig && !rig.group.visible) {
+      this.dramaBadgeSprite.visible = false;
+      return;
+    }
+    const pos = rig?.group.position;
+    if (pos && rig?.group.parent === this.scene) {
       this.dramaBadgeBaseY = pos.y + 2.45;
       this.dramaBadgeSprite.position.set(pos.x, this.dramaBadgeBaseY, pos.z);
     } else {
@@ -3437,18 +3447,23 @@ export class KosWorld {
     this.dramaBadgeSprite.visible = true;
   }
 
-  /** Per-frame badge follow: tracks the drama tenant while walking and hides itself when the drama ends or its room vanishes. */
+  /** Per-frame badge follow: tracks the drama tenant while walking and hides itself when the tenant is away or drama ends. */
   private updateDramaBadge(state: GameState, elapsed: number): void {
     const sprite = this.dramaBadgeSprite;
-    if (!sprite || !sprite.visible) return;
+    if (!sprite) return;
     const drama = state.activeDrama && !state.activeDrama.resolved ? state.activeDrama : null;
     const rv = drama ? this.rooms[drama.roomIndex] : undefined;
     if (!drama || !rv) {
       sprite.visible = false;
       return;
     }
-    const bob = Math.sin(elapsed * 4.2) * 0.08;
     const rig = rv.tenantRig;
+    if (rig && !rig.group.visible) {
+      sprite.visible = false;
+      return;
+    }
+    sprite.visible = true;
+    const bob = Math.sin(elapsed * 4.2) * 0.08;
     if (rig && rig.group.parent === this.scene) {
       sprite.position.set(rig.group.position.x, rig.group.position.y + 2.45 + bob, rig.group.position.z);
     } else {
@@ -4130,7 +4145,7 @@ export class KosWorld {
     this.updateTraffic(dt, playerPos);
     this.updateMobilePerf(dt, elapsed, playerPos);
     this.updateDramaBadge(state, elapsed);
-    const raining = this.updateWeather(dt, state, playerPos);
+    const raining = this.updateWeather(dt, elapsed, state, playerPos);
     this.updateStreetWalkers(dt, state, playerPos);
     this.updateWifiAlert(elapsed, state);
     this.clouds.drift(dt);
@@ -4492,8 +4507,10 @@ export class KosWorld {
     return host;
   }
 
-  private updateWeather(dt: number, state: GameState, playerPos: THREE.Vector3): boolean {
-    return this.weatherSky.updateWeather(this.getWeatherSkyHost(), dt, state, playerPos);
+  private updateWeather(dt: number, elapsed: number, state: GameState, playerPos: THREE.Vector3): boolean {
+    const isRaining = this.weatherSky.updateWeather(this.getWeatherSkyHost(), dt, state, playerPos);
+    this.seasonalFoliage.update(dt, elapsed, state.day, state.weather ?? 'sunny', this.treeModelMounts);
+    return isRaining;
   }
 
   private updateStreetWalkers(dt: number, state: GameState, playerPos: THREE.Vector3) {

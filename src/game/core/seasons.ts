@@ -1,0 +1,128 @@
+export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
+export type WeatherId = 'sunny' | 'rain' | 'snow';
+
+export const DAYS_PER_SEASON = 10;
+
+export interface SeasonMeta {
+  readonly id: SeasonId;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly icon: string;
+  readonly dayInSeason: number;
+  readonly foliageTintHex: number;
+  readonly foliageRainTintHex: number;
+  readonly foliageEmissiveHex: number;
+  readonly foliageEmissiveIntensity: number;
+  readonly particleColorHex: number | null;
+  readonly windSpeed: number;
+  readonly windAmp: number;
+  readonly applicantChanceBonus: number;
+  readonly acSatisfactionBonus: number;
+  readonly warungDemandBonus: number;
+}
+
+const SEASON_ORDER: readonly SeasonId[] = ['spring', 'summer', 'autumn', 'winter'];
+
+const SEASON_DEFS: Record<SeasonId, Omit<SeasonMeta, 'dayInSeason'>> = {
+  spring: {
+    id: 'spring',
+    label: 'Musim Semi',
+    shortLabel: 'Semi',
+    icon: '🌸',
+    foliageTintHex: 0xd9f99d,
+    foliageRainTintHex: 0xa3c978,
+    foliageEmissiveHex: 0x365314,
+    foliageEmissiveIntensity: 0.14,
+    particleColorHex: 0xf9a8d4,
+    windSpeed: 1.05,
+    windAmp: 0.011,
+    applicantChanceBonus: 0.12,
+    acSatisfactionBonus: 0,
+    warungDemandBonus: 0,
+  },
+  summer: {
+    id: 'summer',
+    label: 'Musim Panas',
+    shortLabel: 'Panas',
+    icon: '☀️',
+    foliageTintHex: 0xffffff,
+    foliageRainTintHex: 0xbfd4b8,
+    foliageEmissiveHex: 0x000000,
+    foliageEmissiveIntensity: 0,
+    particleColorHex: null,
+    windSpeed: 0.85,
+    windAmp: 0.008,
+    applicantChanceBonus: 0,
+    acSatisfactionBonus: 3,
+    warungDemandBonus: 0,
+  },
+  autumn: {
+    id: 'autumn',
+    label: 'Musim Gugur',
+    shortLabel: 'Gugur',
+    icon: '🍂',
+    foliageTintHex: 0xffc069,
+    foliageRainTintHex: 0xd99b4e,
+    foliageEmissiveHex: 0xc2410c,
+    foliageEmissiveIntensity: 0.48,
+    particleColorHex: 0xf97316,
+    windSpeed: 1.35,
+    windAmp: 0.016,
+    applicantChanceBonus: 0,
+    acSatisfactionBonus: 0,
+    warungDemandBonus: 0.15,
+  },
+  winter: {
+    id: 'winter',
+    label: 'Musim Salju',
+    shortLabel: 'Salju',
+    icon: '❄️',
+    foliageTintHex: 0xdfe9f3,
+    foliageRainTintHex: 0xcbd5e1,
+    foliageEmissiveHex: 0x94b8d8,
+    foliageEmissiveIntensity: 0.24,
+    particleColorHex: null,
+    windSpeed: 0.9,
+    windAmp: 0.009,
+    applicantChanceBonus: 0,
+    acSatisfactionBonus: 0,
+    warungDemandBonus: 0.1,
+  },
+};
+
+export function getSeasonForDay(day: number): SeasonMeta {
+  const safeDay = Math.max(1, Math.floor(Number.isFinite(day) ? day : 1));
+  const zeroBased = safeDay - 1;
+  const seasonIdx = Math.floor(zeroBased / DAYS_PER_SEASON) % SEASON_ORDER.length;
+  const id = SEASON_ORDER[seasonIdx];
+  const dayInSeason = (zeroBased % DAYS_PER_SEASON) + 1;
+  return {
+    ...SEASON_DEFS[id],
+    dayInSeason,
+  };
+}
+
+export function getSeasonMeta(id: SeasonId, dayInSeason = 1): SeasonMeta {
+  return {
+    ...SEASON_DEFS[id],
+    dayInSeason: Math.max(1, Math.min(DAYS_PER_SEASON, Math.floor(dayInSeason))),
+  };
+}
+
+export function formatSeasonBadge(meta: SeasonMeta): string {
+  return `${meta.icon} ${meta.shortLabel} · H${meta.dayInSeason}`;
+}
+
+export function pickWeatherForSeason(seasonId: SeasonId, roll: number): WeatherId {
+  const r = Math.max(0, Math.min(0.999999, roll));
+  switch (seasonId) {
+    case 'spring':
+      return r < 0.25 ? 'rain' : 'sunny';
+    case 'summer':
+      return r < 0.22 ? 'rain' : 'sunny';
+    case 'autumn':
+      return r < 0.45 ? 'rain' : 'sunny';
+    case 'winter':
+      return r < 0.72 ? 'snow' : 'sunny';
+  }
+}
