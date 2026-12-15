@@ -151,6 +151,7 @@ function logAssetError(context: string, err: unknown): void {
 import {
   makeAbandonedWallTexture,
   makeAsphaltBumpTexture,
+  makeNeutralWallTexture,
   makeAsphaltTexture,
   makeBumpTexture,
   makeCrackedCementTexture,
@@ -248,6 +249,7 @@ export class KosWorld {
   private starterRenovatedGroup = new THREE.Group();
   private starterWallMat: THREE.MeshStandardMaterial | null = null;
   private starterCleanWallTex: THREE.Texture | null = null;
+  private starterNeutralWallTex: THREE.Texture | null = null;
   private starterAbandonedWallTex: THREE.Texture | null = null;
   private exteriorFenceMat: THREE.MeshStandardMaterial | null = null;
   private starterVerandaMat: THREE.MeshStandardMaterial | null = null;
@@ -2445,7 +2447,11 @@ export class KosWorld {
     this.starterRoofPatchGroup.visible = !isCleanedUp;
     this.starterRenovatedGroup.visible = isCleanedUp && !hasLuxFacade;
     if (this.starterWallMat) {
-      const targetWallMap = isCleanedUp ? this.starterCleanWallTex : this.starterAbandonedWallTex;
+      const targetWallMap = !isCleanedUp
+        ? this.starterAbandonedWallTex
+        : activeTheme
+          ? (this.starterNeutralWallTex ??= makeNeutralWallTexture())
+          : this.starterCleanWallTex;
       if (targetWallMap && this.starterWallMat.map !== targetWallMap) {
         this.starterWallMat.map = targetWallMap;
         this.starterWallMat.needsUpdate = true;
@@ -2457,6 +2463,13 @@ export class KosWorld {
       this.starterWallMat.metalness = activeTheme?.id === 'sultan' ? 0.08 : 0.0;
     }
     if (this.exteriorFenceMat) {
+      const targetFenceMap = activeTheme
+        ? (this.starterNeutralWallTex ??= makeNeutralWallTexture())
+        : this.starterCleanWallTex;
+      if (targetFenceMap && this.exteriorFenceMat.map !== targetFenceMap) {
+        this.exteriorFenceMat.map = targetFenceMap;
+        this.exteriorFenceMat.needsUpdate = true;
+      }
       this.exteriorFenceMat.color.setHex(
         activeTheme ? activeTheme.wallHex : extPaint ? extPaint.hex : hasLuxFacade ? 0xf8fafc : 0xf0dfd0
       );
