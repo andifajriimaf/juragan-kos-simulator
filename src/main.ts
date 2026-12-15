@@ -26,9 +26,14 @@ import {
   blockBMissingRequirements,
   canBuildBlockBFloor2,
   canBuildFloor2,
+  canBuyFasadMewah,
+  canBuyTamanMewah,
   canOpenBlockB,
+  canUseKosTheme,
+  fasadMewahMissingRequirements,
   floor2MissingRequirements,
   getNextExpansionReminder,
+  isBuildingPainted,
 } from './game/progressionRules';
 import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/save/saveBackup';
 import { SaveManager } from './game/save/saveManager';
@@ -927,16 +932,22 @@ class JuraganKosGame {
           this.toast(`Saldo belum cukup untuk cat luar ${paint.name} (${formatRupiah(paint.price)}).`, 'warn');
           return;
         }
+        const wasUncleaned = !isBuildingPainted(this.state);
         if (paint.price > 0) {
           this.state.money -= paint.price;
           this.logBankTx(`Cat Luar Kos: ${paint.name}`, -paint.price, 'belanja');
         }
         this.state.exteriorPaint = paintId;
         this.clampRating(0.08);
-        sfx.playPlace();
-        this.world.spawnPlayerFeedback('sparkle');
-        this.toast(`Cat luar bangunan kos berubah jadi ${paint.name}!`);
         this.syncAndSave();
+        if (wasUncleaned && paintId !== 'default') {
+          this.phone.close();
+          this.triggerExpansionConstruction('cat_bangunan', 'Rapikan & Cat Bangunan Kos', 3.2);
+        } else {
+          sfx.playPlace();
+          this.world.spawnPlayerFeedback('sparkle');
+          this.toast(`Cat luar bangunan kos berubah jadi ${paint.name}!`);
+        }
         this.phone.refresh(this.state);
       },
       onTogglePromo: () => {
@@ -951,6 +962,19 @@ class JuraganKosGame {
       },
       onBuyUpgrade: (id) => {
         const upg = GLOBAL_UPGRADES.find((u) => u.id === id);
+        if (id === 'taman_mewah' && !canBuyTamanMewah(this.state)) {
+          sfx.playAlert();
+          this.toast('Rapikan & Cat Bangunan dulu sebelum membangun Taman Hias!', 'warn');
+          return;
+        }
+        if (id === 'fasad_mewah' && !canBuyFasadMewah(this.state)) {
+          sfx.playAlert();
+          this.toast(
+            `Fasad Mewah belum bisa dibangun. Syarat: ${fasadMewahMissingRequirements(this.state).join(' + ')}.`,
+            'warn'
+          );
+          return;
+        }
         if (id === 'kolam_mewah' && !this.state.upgrades.lahan_baru) {
           sfx.playAlert();
           this.toast('Beli Zona Kedua (Lahan Blok B) dulu untuk membuka Kolam Koi Mewah Tengah!', 'warn');
@@ -1712,9 +1736,14 @@ class JuraganKosGame {
   private buyOrEquipKosTheme(themeId: KosThemeId) {
     const item = KOS_THEME_CATALOG.find((t) => t.id === themeId);
     if (!item) return;
-    if (themeId !== 'klasik' && !this.state.upgrades.lantai_2 && !this.state.testMode) {
+    if (themeId !== 'klasik' && !canUseKosTheme(this.state) && !this.state.testMode) {
       sfx.playAlert();
-      this.toast('Tema Kos baru terbuka setelah Bangun Lantai 2 selesai!', 'warn');
+      this.toast(
+        !this.state.upgrades.lantai_2
+          ? 'Tema Kos baru terbuka setelah Bangun Lantai 2 & kamar 201–203 penuh!'
+          : 'Penuhi dulu semua kamar Lantai 2 (201–203) untuk membuka Tema Kos!',
+        'warn'
+      );
       return;
     }
     const lvl = this.getEffectiveUnlockLevel();
@@ -3964,7 +3993,11 @@ class JuraganKosGame {
     });
   }
 
-  private triggerExpansionConstruction(kind: ConstructionKind, label: string) {
+  private triggerExpansionConstruction(
+    kind: ConstructionKind,
+    label: string,
+    durationSec: number = CONSTRUCTION_DURATION_SEC,
+  ) {
     const focus = this.world.playConstructionAnimation(kind);
     this.controls.startCinematicOrbit(
       focus.targetX,
@@ -3972,18 +4005,19 @@ class JuraganKosGame {
       focus.targetZ,
       focus.radius,
       focus.height,
-      CONSTRUCTION_DURATION_SEC,
+      durationSec,
     );
     sfx.playRepair();
 
-    // Floating 6-second construction progress banner on HUD with optional Skip button
+    // Floating construction progress banner on HUD with optional Skip button
     document.getElementById('hud-build-progress')?.remove();
     const banner = document.createElement('div');
     banner.id = 'hud-build-progress';
     banner.className = 'hud-build-progress';
+    const actionVerb = kind === 'cat_bangunan' ? 'Merapikan' : 'Membangun';
     banner.innerHTML = `
       <div class="hud-build-head">
-        <div class="hud-build-title">🏗️ Membangun ${escapeHtml(label)}...</div>
+        <div class="hud-build-title">🏗️ ${actionVerb} ${escapeHtml(label)}...</div>
         <button type="button" class="hud-build-skip" id="btn-skip-construction">Lewati</button>
       </div>
       <div class="hud-build-track"><div class="hud-build-fill" id="hud-build-fill"></div></div>
@@ -3992,8 +4026,8 @@ class JuraganKosGame {
 
     let finished = false;
     const startAt = performance.now();
-    const durationMs = CONSTRUCTION_DURATION_SEC * 1000;
-    const hammerDelays = [400, 1250, 2150, 3050, 3950, 4650];
+    const durationMs = durationSec * 1000;
+    const hammerDelays = [400, 1250, 2150, 3050, 3950, 4650].filter((ms) => ms < durationMs - 300);
     const timers: number[] = [];
     for (const ms of hammerDelays) {
       timers.push(window.setTimeout(() => {

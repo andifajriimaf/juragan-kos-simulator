@@ -1,8 +1,11 @@
 // Aturan progresi ekspansi & usaha (pure, tanpa DOM/Three.js):
+// 0. Rapikan & Cat Bangunan → syarat Taman Hias & Fasad Mewah.
+// 0b. Fasad Mewah: sudah Cat Bangunan + kamar 101–103 terisi penuh.
 // 1. Lantai 2 Blok A: kamar Lt.1 Blok A (101–103) terisi penuh + 7 kebutuhan pokok lengkap + Fasad Mewah terpasang.
+// 1b. Tema Kos: Lantai 2 Blok A jadi + kamar Lt.2 Blok A (201–203) terisi penuh.
 // 2. Lahan Blok B: Lantai 2 Blok A jadi + kamar Lt.2 Blok A (201–203) terisi penuh + 7 kebutuhan pokok lengkap.
 // 3. Lantai 2 Blok B: Lantai 2 Blok A + Blok B ada + kamar Lt.1 Blok B (301–303) terisi penuh + 7 kebutuhan pokok lengkap.
-// 4. Laundry Kiloan: penjaga kos (Kang Ujang) sudah direkrut.
+// 4. Laundry Kiloan: Lahan Blok B ada + kamar Lt.1 Blok B (301–303) terisi penuh + penjaga kos (Kang Ujang) direkrut.
 // 7 kebutuhan pokok per kamar: Kasur (Busa/Springbed), Pendingin (Kipas/AC), Meja (Belajar/Setup),
 // Lemari, Kloset, Shower, dan Wastafel. Dekor & upgrade mewah bersifat opsional.
 
@@ -117,9 +120,38 @@ export function canBuildBlockBFloor2(state: GameState): boolean {
   );
 }
 
+/** Bangunan luar sudah dirapikan/dicat (tidak lagi kumuh). */
+export function isBuildingPainted(state: GameState): boolean {
+  return Boolean(
+    (state.exteriorPaint && state.exteriorPaint !== 'default') ||
+      state.upgrades.fasad_mewah ||
+      (state.kosTheme && state.kosTheme !== 'klasik'),
+  );
+}
+
+/** Syarat beli Taman Hias & Kolam Mini: bangunan sudah dicat/rapi (bukan kos kumuh). */
+export function canBuyTamanMewah(state: GameState): boolean {
+  return isBuildingPainted(state);
+}
+
+/** Syarat beli Renovasi Fasad Mewah: bangunan sudah dicat + kamar 101–103 terisi penuh. */
+export function canBuyFasadMewah(state: GameState): boolean {
+  return isBuildingPainted(state) && groundFloorFullyOccupied(state);
+}
+
+/** Syarat buka kustomisasi Tema Kos: Lantai 2 sudah jadi + kamar 201–203 terisi penuh. */
+export function canUseKosTheme(state: GameState): boolean {
+  return Boolean(state.upgrades.lantai_2) && floor2RoomsFilled(state);
+}
+
 /** Penjaga kos (Kang Ujang) sudah direkrut — syarat buka laundry (aturan 4). */
 export function hasKosGuard(state: GameState): boolean {
   return Boolean(state.staffHired);
+}
+
+/** Syarat buka Laundry Kiloan Blok B: Blok B dibeli + kamar Lt.1 Blok B (301–303) penuh + Kang Ujang direkrut. */
+export function canOpenLaundry(state: GameState): boolean {
+  return Boolean(state.upgrades.lahan_baru) && blockBFloor1Filled(state) && hasKosGuard(state);
 }
 
 /** Checklist syarat terstruktur untuk ditampilkan di kartu Renovasi HP. */
@@ -127,6 +159,28 @@ export function getUpgradeRequirements(
   state: GameState,
   upgradeId: keyof GameState['upgrades'],
 ): UpgradeRequirementItem[] {
+  if (upgradeId === 'taman_mewah') {
+    return [
+      {
+        label: 'Rapikan & Cat Bangunan dulu',
+        met: isBuildingPainted(state),
+      },
+    ];
+  }
+  if (upgradeId === 'fasad_mewah') {
+    const rooms = roomsOf(state, 'A', 1);
+    const total = Math.max(rooms.length, 3);
+    return [
+      {
+        label: 'Rapikan & Cat Bangunan dulu',
+        met: isBuildingPainted(state),
+      },
+      {
+        label: `Kamar 101–103 terisi (${occupiedCount(rooms)}/${total})`,
+        met: groundFloorFullyOccupied(state),
+      },
+    ];
+  }
   if (upgradeId === 'lantai_2') {
     const rooms = roomsOf(state, 'A', 1);
     const total = Math.max(rooms.length, 3);
@@ -208,6 +262,19 @@ export function getUpgradeRequirements(
     ];
   }
   return [];
+}
+
+/** Ringkasan syarat yang belum terpenuhi untuk Fasad Mewah (untuk pesan toast). */
+export function fasadMewahMissingRequirements(state: GameState): string[] {
+  const missing: string[] = [];
+  if (!isBuildingPainted(state)) {
+    missing.push('Rapikan & Cat Bangunan dulu');
+  }
+  const rooms = roomsOf(state, 'A', 1);
+  if (!groundFloorFullyOccupied(state)) {
+    missing.push(`penuhi kamar 101–103 (${occupiedCount(rooms)}/${Math.max(rooms.length, 3)})`);
+  }
+  return missing;
 }
 
 /** Ringkasan syarat yang belum terpenuhi untuk Lantai 2 (untuk pesan toast). */
@@ -358,7 +425,7 @@ function isExpansionReminderReady(state: GameState, id: ExpansionReminderId): bo
     case 'blok_b_lantai_2':
       return !state.upgrades.blok_b_lantai_2 && canBuildBlockBFloor2(state);
     case 'laundry':
-      return state.sideBusiness !== 'laundry' && Boolean(state.upgrades.lahan_baru) && hasKosGuard(state);
+      return state.sideBusiness !== 'laundry' && canOpenLaundry(state);
     case 'laundry_mewah':
       return !state.upgrades.laundry_mewah && state.sideBusiness === 'laundry';
   }
