@@ -43,11 +43,17 @@ export function openWarungCashierModal(
   const total = cust.price + recipeBonus + cookTip;
   const method = cust.paymentMethod ?? 'cash';
 
+  let finalized = false;
   const finalize = (note: string) => {
+    if (finalized) return;
     const w = host.ensureWarung();
     const idx = w.customers.findIndex((c) => c.id === cust.id);
-    if (idx >= 0) w.customers.splice(idx, 1);
-    else if (slotIdx < w.customers.length) w.customers.splice(slotIdx, 1);
+    if (idx < 0) {
+      host.closeModal();
+      return;
+    }
+    finalized = true;
+    w.customers.splice(idx, 1);
     if (!st.testMode) risk.warungSupplies = Math.max(0, (risk.warungSupplies ?? 1) - 1);
     w.todayServed += 1;
     w.todayRevenue += total;
