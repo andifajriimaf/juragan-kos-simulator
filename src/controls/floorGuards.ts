@@ -55,7 +55,7 @@ export function blockStairClipping(pos: MutablePoint, curX: number, curZ: number
 export function targetGroundY(pos: MutablePoint, isSitting: boolean, state: GameState): number {
   // Smooth elevation for Lantai 2 staircase + 2nd floor balcony + veranda step + BOTH raised sidewalks!
   const onSidewalk =
-    (pos.z >= 6.02 && pos.z <= 7.82) ||
+    (pos.z >= 5.88 && pos.z <= 7.82) ||
     (pos.z >= 14.68 && pos.z <= 18.25);
   let targetGroundY = pos.z < -1.1 ? 0.14 : onSidewalk ? 0.13 : 0.0;
   if (isSitting) {
