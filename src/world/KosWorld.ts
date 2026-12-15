@@ -1460,10 +1460,7 @@ export class KosWorld {
     this.starterRoofPatchGroup.add(rustPatch);
     this.roofGroup.add(this.starterRoofPatchGroup);
 
-    // 4. Cluttered old crates, dented rusty bucket, & leaning wooden plank in porch corner (far left & right)
-    this.addBox(0.62, 0.44, 0.46, -5.65, 0.36, -1.75, oldWoodMat, this.starterKumuhGroup);
-    const crateTop = this.addBox(0.48, 0.34, 0.38, -5.58, 0.74, -1.78, oldWoodMat, this.starterKumuhGroup);
-    crateTop.rotation.y = 0.24;
+    // 4. Dented rusty bucket & leaning wooden plank tucked against far-right porch wall (no blocking crates on walkable porch)
     const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.34, 10), rustMat);
     bucket.position.set(5.55, 0.31, -1.65);
     this.starterKumuhGroup.add(bucket);
