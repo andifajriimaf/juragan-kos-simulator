@@ -114,7 +114,7 @@ function loadEamesChairProp(host: RealisticPropsHost, loader: ReturnType<typeof 
 
 function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 4. Clean Realistic Oak Tree Model (.glb) mounted around the kos & street (tree_2/tree_3 had broken offset/tilted exports)
-  const treeUrls = ['./models/props/tree.glb'];
+  const treeUrls = ['./models/props/tree.glb?v=3'];
   treeUrls.forEach((url, variantIdx) => {
     loader.load(url, (gltf) => {
       const tpl = gltf.scene;
@@ -171,7 +171,7 @@ function loadBedProp(host: RealisticPropsHost, loader: ReturnType<typeof createG
 
 function loadBonsaiProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 4c. Ornamental Bonsai (.glb) template for free player placement from Toko Online
-  loader.load('./models/props/bonsai.glb?v=2', (gltf) => {
+  loader.load('./models/props/bonsai.glb?v=3', (gltf) => {
     host.bonsaiTemplate = gltf.scene;
     host.refreshCustomPlantModels();
   });
@@ -179,7 +179,7 @@ function loadBonsaiProp(host: RealisticPropsHost, loader: ReturnType<typeof crea
 
 function loadMapleProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 4d. Ornamental Japanese Maple (.glb) template for free player placement from Toko Online
-  loader.load('./models/props/japanese_maple.glb?v=2', (gltf) => {
+  loader.load('./models/props/japanese_maple.glb?v=3', (gltf) => {
     host.mapleTemplate = gltf.scene;
     host.refreshCustomPlantModels();
   });
@@ -327,7 +327,7 @@ function buildSnowMounds(host: RealisticPropsHost, loader: ReturnType<typeof cre
 }
 
 function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
-  loader.load('./models/props/snow_pine.glb', (gltf) => {
+  loader.load('./models/props/snow_pine.glb?v=3', (gltf) => {
       const tpl = gltf.scene;
       const pineSpots: [number, number, number][] = [
         [-11.2, 4.0, 0.72],
