@@ -7,6 +7,7 @@ import { formatRp as formatRupiah } from '../../data/data.ts';
 import { describeJuraganLevel } from '../../game/core/progression.ts';
 import { computeObjectiveHint } from '../../game/core/objectiveHint.ts';
 import { computeHudAlerts } from '../../game/economy/roomRent.ts';
+import { formatSeasonBadge, getSeasonForDay } from '../../game/core/seasons.ts';
 import { ACHIEVEMENTS } from '../../story/achievements.ts';
 import {
   ensureStoryProgress,
@@ -20,6 +21,7 @@ import { sfx } from '../../audio/index.ts';
 export interface HudElements {
   money: HTMLElement;
   day: HTMLElement;
+  season?: HTMLElement | null;
   clock: HTMLElement;
   phase: HTMLElement;
   rating: HTMLElement;
@@ -36,6 +38,7 @@ export interface HudElements {
 export interface HudCache {
   money: string;
   day: string;
+  season?: string;
   clock: string;
   phase: string;
   rating: string;
@@ -121,6 +124,16 @@ function updateHudStats(host: HudUpdateHost): void {
   if (dayStr !== cache.day) {
     cache.day = dayStr;
     els.day.textContent = dayStr;
+  }
+  if (els.season) {
+    const seasonMeta = getSeasonForDay(st.day);
+    const seasonStr = formatSeasonBadge(seasonMeta);
+    if (seasonStr !== cache.season) {
+      cache.season = seasonStr;
+      els.season.textContent = seasonStr;
+      els.season.dataset.season = seasonMeta.id;
+      els.season.title = `${seasonMeta.label} — Hari ke-${seasonMeta.dayInSeason} dari 10`;
+    }
   }
   const h = Math.floor(st.timeOfDay) % 24;
   const m = Math.floor((st.timeOfDay % 1) * 60);
