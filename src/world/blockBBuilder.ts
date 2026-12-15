@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { AABB } from './KosWorld';
 import { makeCanvasTexture, tagInteractable } from './kosUtils';
 import { LAUNDRY_LOT } from './laundryBounds';
-import { makeWarmFloorTexture, makeWoodTexture } from './stylized';
+import { makeBrickTexture, makeWallTexture, makeWarmFloorTexture, makeWoodTexture } from './stylized';
 
 export interface BlockBExpansionHost {
   readonly scene: THREE.Scene;
@@ -167,6 +167,16 @@ export function buildBlockBExpansionGroup(
   host.addBox(12.22, 3.2, 0.18, bx, 1.68, -12.68, wallCream, host.blockBGroup);
   host.addBox(0.18, 3.2, 5.9, bx - 2.0, 1.68, -6.45, wallCream, host.blockBGroup);
   host.addBox(0.18, 3.2, 5.9, bx + 2.0, 1.68, -6.45, wallCream, host.blockBGroup);
+  // Solid side & room-divider wall colliders for Blok B (applies to Floor 1 & Floor 2, gated by requireBlockB)
+  for (const wx of [bx - 6.0, bx - 2.0, bx + 2.0, bx + 6.0]) {
+    host.colliders.push({
+      minX: wx - 0.22,
+      maxX: wx + 0.22,
+      minZ: -9.45,
+      maxZ: -3.4,
+      requireBlockB: true,
+    });
+  }
   // Modern architectural square pillars with vertical wood slats, charcoal base, gold collar, & warm wall sconces!
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
     host.addBox(0.36, 3.12, 0.36, bx + px, 1.62, -1.25, modSlateMat, host.blockBGroup);
@@ -330,29 +340,58 @@ export function buildBlockBExpansionGroup(
   host.colliders.push({ minX: lcx - 4.7, maxX: lcx + 4.5, minZ: lcz - 3.65, maxZ: lcz - 2.7, floor: 1, requireLuxLaundry: true });
   host.colliders.push({ minX: lcx + 3.8, maxX: lcx + 4.8, minZ: lcz - 2.5, maxZ: lcz + 0.6, floor: 1, requireLuxLaundry: true });
 
-  // Matching Front Fence (with Gate opening) + Right Perimeter Fence for Blok B — shares exact same exterior fence material as Blok A!
+  // Matching Front Fence (with Gate opening) + Right Perimeter Fence for Blok B — unified with Blok A!
   if (!host.exteriorFenceMat) {
-    host.exteriorFenceMat = host.mat(0xf0dfd0, 0.84);
+    host.exteriorFenceMat = host.mat(0xf0dfd0, 0.86, makeWallTexture());
   }
   const fenceMatB = host.exteriorFenceMat;
-  const fenceCapMatB = host.mat(0x78350f, 0.72);
+  const fenceCapMatB = host.mat(0x94a3b8, 0.82);
+  const fencePlinthMatB = host.mat(0x64748b, 0.88);
+  const brickMatB = host.mat(0xffffff, 0.84, makeBrickTexture());
+  const rosterFrameB = host.mat(0x78716c, 0.85);
+  const rosterVoidB = host.mat(0x334155, 0.92);
+  const sconceIronB = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.65 });
+  const sconceGlowB = new THREE.MeshStandardMaterial({
+    color: 0xfef3c7,
+    emissive: 0xfbbf24,
+    emissiveIntensity: 0.72,
+    roughness: 0.25,
+  });
   // Front fence left section (x: 8.0 -> 12.8, z: 5.9)
-  host.addBox(4.8, 1.15, 0.34, 10.4, 0.58, 5.9, fenceMatB, host.blockBGroup);
-  host.addBox(4.86, 0.1, 0.4, 10.4, 1.2, 5.9, fenceCapMatB, host.blockBGroup);
-  host.colliders.push({ minX: 8.0, maxX: 12.8, minZ: 5.65, maxZ: 6.15, floor: 1 });
+  host.addBox(4.8, 1.15, 0.3, 10.4, 0.58, 5.9, fenceMatB, host.blockBGroup);
+  host.addBox(4.84, 0.2, 0.36, 10.4, 0.1, 5.9, fencePlinthMatB, host.blockBGroup, false, true);
+  host.addBox(4.88, 0.09, 0.4, 10.4, 1.19, 5.9, fenceCapMatB, host.blockBGroup, true, true);
+  for (const rx of [9.5, 11.3]) {
+    host.addBox(0.68, 0.34, 0.33, rx, 0.84, 5.9, rosterFrameB, host.blockBGroup, false, true);
+    host.addBox(0.54, 0.22, 0.34, rx, 0.84, 5.9, rosterVoidB, host.blockBGroup, false, false);
+    host.addBox(0.56, 0.04, 0.35, rx, 0.84, 5.9, rosterFrameB, host.blockBGroup, false, false);
+  }
+  host.colliders.push({ minX: 8.0, maxX: 12.8, minZ: 5.65, maxZ: 6.15, floor: 1, requireBlockB: true });
   // Front fence right section (x: 16.2 -> 21.5, z: 5.9)
-  host.addBox(5.3, 1.15, 0.34, 18.85, 0.58, 5.9, fenceMatB, host.blockBGroup);
-  host.addBox(5.36, 0.1, 0.4, 18.85, 1.2, 5.9, fenceCapMatB, host.blockBGroup);
-  host.colliders.push({ minX: 16.2, maxX: 21.6, minZ: 5.65, maxZ: 6.15, floor: 1 });
-  // Gate pillars flanking the Blok B front entrance (x = 12.85 & x = 16.15)
+  host.addBox(5.3, 1.15, 0.3, 18.85, 0.58, 5.9, fenceMatB, host.blockBGroup);
+  host.addBox(5.34, 0.2, 0.36, 18.85, 0.1, 5.9, fencePlinthMatB, host.blockBGroup, false, true);
+  host.addBox(5.38, 0.09, 0.4, 18.85, 1.19, 5.9, fenceCapMatB, host.blockBGroup, true, true);
+  for (const rx of [17.7, 19.9]) {
+    host.addBox(0.68, 0.34, 0.33, rx, 0.84, 5.9, rosterFrameB, host.blockBGroup, false, true);
+    host.addBox(0.54, 0.22, 0.34, rx, 0.84, 5.9, rosterVoidB, host.blockBGroup, false, false);
+    host.addBox(0.56, 0.04, 0.35, rx, 0.84, 5.9, rosterFrameB, host.blockBGroup, false, false);
+  }
+  host.colliders.push({ minX: 16.2, maxX: 21.6, minZ: 5.65, maxZ: 6.15, floor: 1, requireBlockB: true });
+  // Textured red-brick gate pillars with plinth, stepped coping, & warm sconce lanterns (matching Blok A!)
   for (const gx of [12.85, 16.15]) {
-    host.addBox(0.44, 1.85, 0.44, gx, 0.92, 5.9, fenceMatB, host.blockBGroup);
-    host.addBox(0.5, 0.12, 0.5, gx, 1.88, 5.9, fenceCapMatB, host.blockBGroup);
+    host.addBox(0.56, 0.3, 0.56, gx, 0.15, 5.9, fencePlinthMatB, host.blockBGroup, false, true);
+    host.addBox(0.46, 1.92, 0.46, gx, 1.06, 5.9, brickMatB, host.blockBGroup);
+    host.addBox(0.58, 0.1, 0.58, gx, 2.02, 5.9, fenceCapMatB, host.blockBGroup, true, true);
+    host.addBox(0.48, 0.06, 0.48, gx, 2.1, 5.9, fencePlinthMatB, host.blockBGroup, false, true);
+    host.addBox(0.2, 0.05, 0.16, gx, 1.62, 6.19, sconceIronB, host.blockBGroup, false, false);
+    host.addBox(0.15, 0.22, 0.14, gx, 1.75, 6.19, sconceGlowB, host.blockBGroup, false, false);
+    host.addBox(0.22, 0.05, 0.18, gx, 1.88, 6.19, sconceIronB, host.blockBGroup, false, false);
   }
   // Right perimeter fence enclosing Blok B (x: 21.5, z: -7.5 -> 5.9)
-  host.addBox(0.34, 1.25, 13.5, 21.5, 0.62, -0.8, fenceMatB, host.blockBGroup);
-  host.addBox(0.4, 0.1, 13.56, 21.5, 1.28, -0.8, fenceCapMatB, host.blockBGroup);
-  host.colliders.push({ minX: 21.2, maxX: 21.8, minZ: -7.6, maxZ: 6.1, floor: 1 });
+  host.addBox(0.3, 1.25, 13.5, 21.5, 0.62, -0.8, fenceMatB, host.blockBGroup);
+  host.addBox(0.38, 0.22, 13.56, 21.5, 0.11, -0.8, fencePlinthMatB, host.blockBGroup, false, true);
+  host.addBox(0.4, 0.09, 13.6, 21.5, 1.28, -0.8, fenceCapMatB, host.blockBGroup, true, true);
+  host.colliders.push({ minX: 21.2, maxX: 21.8, minZ: -7.6, maxZ: 6.1, floor: 1, requireBlockB: true });
 
   // Matching Luxury Facade for Blok B (active whenever 'fasad_mewah' is purchased so Blok A & Blok B look 100% unified!)
   host.blockBLuxGroup.visible = false;

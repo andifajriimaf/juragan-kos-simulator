@@ -57,7 +57,8 @@ export function targetGroundY(pos: MutablePoint, isSitting: boolean, state: Game
   const onSidewalk =
     (pos.z >= 5.88 && pos.z <= 7.82) ||
     (pos.z >= 14.68 && pos.z <= 18.25);
-  let targetGroundY = pos.z < -1.1 ? 0.14 : onSidewalk ? 0.13 : 0.0;
+  const onBlockBVeranda = Boolean(state.upgrades.lahan_baru) && pos.x > 7.8 && pos.z < -1.1;
+  let targetGroundY = onBlockBVeranda ? 0.21 : pos.z < -1.1 ? 0.14 : onSidewalk ? 0.13 : 0.0;
   if (isSitting) {
     targetGroundY = pos.y;
   } else if (state.upgrades.lantai_2) {

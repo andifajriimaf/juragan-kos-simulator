@@ -4296,7 +4296,7 @@ export class KosWorld {
       playerPos.z,
       prevZ,
       state.upgrades.lahan_baru,
-      state.sideBusiness === 'laundry'
+      Boolean(state.upgrades.lahan_baru && state.sideBusiness === 'laundry' && state.upgrades.laundry_mewah)
     );
     if (clamped.x !== playerPos.x || clamped.z !== playerPos.z) {
       playerPos.x = clamped.x;
@@ -4428,26 +4428,31 @@ export class KosWorld {
         Math.abs(playerPos.x - rv.centerX) < 2.05;
       // Generous padded bounds so adjacent wall/door/window panels never fill the lens when rotating camera
       const pad = 1.45;
+      const isVipB = rv.block === 'B';
+      const backMinZ = isVipB ? -12.75 : -8.55;
+      const backMaxZ = isVipB ? -11.95 : -7.75;
+      const sideMinZ = isVipB ? -12.6 : -8.4;
+      const backCamThreshold = isVipB ? -12.1 : -7.9;
       const blocksFront = segmentIntersectsBox2D(
         cameraPos.x, cameraPos.z, playerPos.x, playerPos.z,
         rv.centerX - 2.0 - pad, rv.centerX + 2.0 + pad, -3.65, -2.85
       );
       const blocksBack = segmentIntersectsBox2D(
         cameraPos.x, cameraPos.z, playerPos.x, playerPos.z,
-        rv.centerX - 2.05 - pad, rv.centerX + 2.05 + pad, -8.55, -7.75
+        rv.centerX - 2.05 - pad, rv.centerX + 2.05 + pad, backMinZ, backMaxZ
       );
       const blocksLeft = segmentIntersectsBox2D(
         cameraPos.x, cameraPos.z, playerPos.x, playerPos.z,
-        rv.centerX - 2.35, rv.centerX - 1.65, -8.4 - pad * 0.5, -2.9 + pad * 0.5
+        rv.centerX - 2.35, rv.centerX - 1.65, sideMinZ - pad * 0.5, -2.9 + pad * 0.5
       );
       const blocksRight = segmentIntersectsBox2D(
         cameraPos.x, cameraPos.z, playerPos.x, playerPos.z,
-        rv.centerX + 1.65, rv.centerX + 2.35, -8.4 - pad * 0.5, -2.9 + pad * 0.5
+        rv.centerX + 1.65, rv.centerX + 2.35, sideMinZ - pad * 0.5, -2.9 + pad * 0.5
       );
 
       if (isPlayerInThisRoom) {
         rv.frontWallGroup.visible = false;
-        rv.backWallMesh.visible = !blocksBack && cameraPos.z > -7.9;
+        rv.backWallMesh.visible = !blocksBack && cameraPos.z > backCamThreshold;
         rv.leftWallMesh.visible = !blocksLeft;
         rv.rightWallMesh.visible = !blocksRight;
       } else {
