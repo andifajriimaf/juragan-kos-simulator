@@ -31,9 +31,11 @@ export class InteractionRing {
     // underneath raised veranda tiles, room slabs, Blok B marble porch, or sidewalks.
     let floorY = 0.045;
     if (worldPos.y > 2.6) {
-      floorY = 3.36;
+      floorY = worldPos.x > 7.8 ? 3.41 : 3.36;
     } else if (worldPos.z < -1.0 && worldPos.x > 9.8 && worldPos.x < 23.0) {
       floorY = 0.24;
+    } else if (worldPos.z < -0.8 && worldPos.x > 5.75 && worldPos.x < 8.75) {
+      floorY = 0.125;
     } else if (worldPos.z < -1.0 && worldPos.x >= -6.7 && worldPos.x <= 6.7) {
       floorY = worldPos.z < -3.5 ? 0.185 : 0.165;
     } else if ((worldPos.z >= 6.0 && worldPos.z <= 8.3) || (worldPos.z >= 15.1 && worldPos.z <= 17.9)) {
