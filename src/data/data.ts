@@ -11,7 +11,12 @@ import type {
 } from '../types';
 
 export const BASE_ROOM_RENT = 150_000; // + Kasur Rp 50.000 = Rp 200.000/bulan (kost paling murah)
-export const MAX_ROOM_RENT = 1_800_000; // Tarif maksimal kost lengkap & mewah per bulan
+export const MAX_ROOM_RENT = 1_800_000; // Tarif maksimal Blok A (kost standar/nyaman) per bulan
+export const MAX_ROOM_RENT_BLOCK_B = 2_800_000; // Tarif maksimal Blok B VIP (furnitur mewah & balkon) per bulan
+
+export function getMaxRoomRent(block?: 'A' | 'B'): number {
+  return block === 'B' ? MAX_ROOM_RENT_BLOCK_B : MAX_ROOM_RENT;
+}
 
 export function getWallPaint(id: WallPaintId): WallPaintCatalogItem {
   return WALL_PAINT_CATALOG.find((p) => p.id === id) ?? WALL_PAINT_CATALOG[0];
@@ -754,7 +759,8 @@ export function generateProspectiveTenant(
   if (availableRents && availableRents.length > 0) {
     const pickedRent = pick(availableRents);
     const wiggle = Math.round((Math.random() * 60_000) / 10_000) * 10_000;
-    monthlyBudget = Math.min(MAX_ROOM_RENT, Math.max(200_000, pickedRent + wiggle));
+    const budgetCeiling = pickedRent > MAX_ROOM_RENT ? MAX_ROOM_RENT_BLOCK_B : MAX_ROOM_RENT;
+    monthlyBudget = Math.min(budgetCeiling, Math.max(200_000, pickedRent + wiggle));
   } else {
     monthlyBudget = hasACRoom
       ? Math.round((600_000 + Math.random() * 900_000) / 10_000) * 10_000
@@ -793,7 +799,7 @@ export function generateProspectiveTenant(
   };
 }
 
-export const BLOCK_B_VIP_MULTIPLIER = 1.2;
+export const BLOCK_B_VIP_MULTIPLIER = 1.35;
 
 export function computeRoomRent(
   furniture: Record<FurnitureType, boolean>,
@@ -826,7 +832,7 @@ export function computeRoomRent(
   if (block === 'B') {
     total = Math.round(total * BLOCK_B_VIP_MULTIPLIER);
   }
-  return Math.min(MAX_ROOM_RENT, Math.round(total / 5_000) * 5_000);
+  return Math.min(getMaxRoomRent(block), Math.round(total / 5_000) * 5_000);
 }
 
 export function formatRp(amount: number): string {

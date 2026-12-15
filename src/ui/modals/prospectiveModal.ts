@@ -256,13 +256,15 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
     });
   } else {
     for (const { room, rIdx } of readyRooms) {
-      const baseRentRaw = computeRoomRent(room.furniture, room.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, getRoomBlock(room));
+      const roomBlock = getRoomBlock(room);
+      const baseRentRaw = computeRoomRent(room.furniture, room.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, roomBlock);
       const tierMult = getRatingTierInfo(st.rating).rentMultiplier;
       const baseRent = computeEffectiveRoomRent(
         baseRentRaw,
         tierMult,
         st.risk?.rentMarkupPct ?? 0,
-        room.customRentDelta
+        room.customRentDelta,
+        roomBlock
       );
       const match = evaluateTenantRoomMatch(pt, room);
       const finalRent = Math.round((baseRent + match.bonusRent) * rentMultiplier);

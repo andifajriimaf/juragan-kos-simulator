@@ -1,5 +1,5 @@
 import type { GameState, RoomState } from '../../types';
-import { MAX_ROOM_RENT } from '../../data/data.ts';
+import { getMaxRoomRent } from '../../data/data.ts';
 import { isStaffOnStrike } from './staffSalary.ts';
 
 export const MIN_CUSTOM_RENT_DELTA = -100_000;
@@ -19,13 +19,14 @@ export function computeEffectiveRoomRent(
   baseRent: number,
   tierMultiplier: number,
   markupPct: number,
-  customDelta?: number
+  customDelta?: number,
+  block?: 'A' | 'B'
 ): number {
   const safeBase = Math.max(0, baseRent);
   const clampedMarkup = Math.max(-20, Math.min(25, markupPct || 0));
   const roundedBase = Math.round((safeBase * tierMultiplier * (1 + clampedMarkup / 100)) / 5_000) * 5_000;
   return Math.min(
-    MAX_ROOM_RENT,
+    getMaxRoomRent(block),
     Math.max(MIN_EFFECTIVE_ROOM_RENT, roundedBase + clampCustomRentDelta(customDelta))
   );
 }
