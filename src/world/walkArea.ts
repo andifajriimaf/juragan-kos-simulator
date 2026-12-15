@@ -67,7 +67,8 @@ export function clampPlayerPosition(
   }
   const yardMaxX = hasBlockB ? WALK_AREA.yardMaxXWithBlockB : WALK_AREA.yardMaxXWithoutBlockB;
   if ((clampedX < WALK_AREA.yardMinX || clampedX > yardMaxX) && clampedZ < WALK_AREA.roadZ) {
-    if (prevZ < WALK_AREA.roadZ) {
+    const nearYardSideWall = clampedX >= WALK_AREA.yardMinX - 0.85 && clampedX <= yardMaxX + 0.85;
+    if (prevZ < WALK_AREA.roadZ && nearYardSideWall) {
       if (hasLaundryLot && clampedX >= LAUNDRY_LOT.lotMinX - 0.6) {
         clampedX = Math.max(LAUNDRY_LOT.lotMinX, Math.min(LAUNDRY_LOT.lotMaxX, clampedX));
         clampedZ = Math.max(LAUNDRY_LOT.lotMinZ, clampedZ);
@@ -76,7 +77,7 @@ export function clampPlayerPosition(
         clampedX = Math.max(WALK_AREA.yardMinX, Math.min(yardMaxX, clampedX));
       }
     } else {
-      // Dari jalan depan: tahan di batas jalan, jangan masuk lahan samping yang belum dibeli.
+      // Dari jalan/trotoar depan (termasuk jika terdorong NPC): tahan di batas trotoar, jangan pernah pental X ke kos!
       clampedZ = WALK_AREA.roadZ;
     }
   }
