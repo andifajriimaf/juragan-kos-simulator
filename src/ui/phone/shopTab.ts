@@ -69,11 +69,13 @@ function staffSalaryPanel(id: StaffId, st: GameState): string {
   `;
 }
 
+export type RenovasiFilter = 'all' | 'fasad' | 'tema' | 'taman' | 'ekspansi' | 'fasilitas';
+
 export interface ShopTabView {
   shopCategory: ShopCategoryTab;
   /** Indeks kamar tujuan belanja (sudah dijepit ke rentang kamar oleh shell). */
   shopRoomIdx: number;
-  renovasiFilter: 'all' | 'fasad' | 'ekspansi' | 'fasilitas';
+  renovasiFilter: RenovasiFilter;
   showShopGuide: boolean;
   showInstalledItems?: boolean;
 }
@@ -397,18 +399,27 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
             <button id="phone-shop-side-biz" class="phone-shop-btn ${curBiz ? 'install' : bizCanOpen ? 'buy' : 'locked'}" ${bizCanOpen ? '' : 'disabled'}>${curBiz ? 'Kelola' : bizCanOpen ? 'Buka Usaha' : 'Buka Blok B Dulu'}</button>
           </div>
         `;
-    const upgCategoryOf = (id: GlobalUpgradeType): 'fasad' | 'ekspansi' | 'fasilitas' => {
-      if (id === 'fasad_mewah' || id === 'taman_mewah' || id === 'kolam_mewah') return 'fasad';
+    const upgCategoryOf = (id: GlobalUpgradeType): 'fasad' | 'taman' | 'ekspansi' | 'fasilitas' => {
+      if (id === 'fasad_mewah') return 'fasad';
+      if (id === 'taman_mewah' || id === 'kolam_mewah') return 'taman';
       if (id === 'lantai_2' || id === 'lahan_baru' || id === 'blok_b_lantai_2') return 'ekspansi';
       return 'fasilitas';
     };
-    const upgBadgeLabel = (cat: 'fasad' | 'ekspansi' | 'fasilitas') =>
-      cat === 'fasad' ? 'Fasad & Taman' : cat === 'ekspansi' ? 'Ekspansi' : 'Fasilitas';
+    const upgBadgeLabel = (cat: 'fasad' | 'taman' | 'ekspansi' | 'fasilitas') =>
+      cat === 'fasad'
+        ? 'Cat & Fasad'
+        : cat === 'taman'
+          ? 'Taman & Hiasan'
+          : cat === 'ekspansi'
+            ? 'Ekspansi'
+            : 'Fasilitas';
     const rf = view.renovasiFilter;
     const filterBar = `
         <div class="phone-renov-filters">
           <button class="phone-renov-chip ${rf === 'all' ? 'active' : ''}" data-renov-filter="all">Semua</button>
-          <button class="phone-renov-chip ${rf === 'fasad' ? 'active' : ''}" data-renov-filter="fasad">Fasad &amp; Taman</button>
+          <button class="phone-renov-chip ${rf === 'fasad' ? 'active' : ''}" data-renov-filter="fasad">Cat &amp; Fasad</button>
+          <button class="phone-renov-chip ${rf === 'tema' ? 'active' : ''}" data-renov-filter="tema">Tema</button>
+          <button class="phone-renov-chip ${rf === 'taman' ? 'active' : ''}" data-renov-filter="taman">Taman &amp; Hiasan</button>
           <button class="phone-renov-chip ${rf === 'ekspansi' ? 'active' : ''}" data-renov-filter="ekspansi">Ekspansi</button>
           <button class="phone-renov-chip ${rf === 'fasilitas' ? 'active' : ''}" data-renov-filter="fasilitas">Fasilitas</button>
         </div>
@@ -487,8 +498,9 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
     const bonsaiStock = st.plantStock?.bonsai ?? 0;
     const mapleStock = st.plantStock?.maple ?? 0;
     const placedPlants = st.customPlants?.length ?? 0;
-    const showFasadPlants = rf === 'all' || rf === 'fasad';
-    const plantCards = showFasadPlants ? `
+    const showTaman = rf === 'all' || rf === 'taman';
+    const showTema = rf === 'all' || rf === 'tema';
+    const plantCards = showTaman ? `
         <div class="phone-shop-card">
           <span class="phone-renov-tag tag-fasad">Tanaman Hias</span>
           <div class="phone-shop-card-name">Pohon Bonsai (${bonsaiStock} stok)</div>
@@ -512,7 +524,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
     const playerLvl = st.testMode ? 10 : getCurrentPlayerLevel(st);
     const hasFloor2 = Boolean(st.upgrades.lantai_2);
     const unlockedThemes = st.unlockedThemes ?? ['klasik'];
-    const themeCards = showFasadPlants
+    const themeCards = showTema
       ? KOS_THEME_CATALOG.filter((t) => t.id !== 'klasik')
           .map((t) => {
             const isOwned = unlockedThemes.includes(t.id);
@@ -532,8 +544,10 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
                 </div>
               `;
           })
-          .join('') +
-        YARD_DECOR_CATALOG.map((d) => {
+          .join('')
+      : '';
+    const yardDecorCards = showTaman
+      ? YARD_DECOR_CATALOG.map((d) => {
           const isOwned = Boolean(st.yardDecor?.[d.id]);
           const isLocked = playerLvl < d.unlockLevel;
           const canBuy = !isOwned && !isLocked && (st.testMode || st.money >= d.price);
@@ -549,7 +563,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
             `;
         }).join('')
       : '';
-    const specialCards = `${themeCards}${plantCards}`;
+    const specialCards = `${themeCards}${yardDecorCards}${plantCards}`;
     const curExtPaint = st.exteriorPaint || 'default';
     const showExtPaint = rf === 'all' || rf === 'fasad';
     const extPaintHtml = showExtPaint
