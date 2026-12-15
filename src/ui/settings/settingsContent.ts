@@ -126,6 +126,7 @@ function renderSettingsAudioTab(input: SettingsContentInput): string {
 }
 
 function renderSettingsKosTab(input: SettingsContentInput): string {
+    const diffPreset = DIFFICULTY_PRESETS[input.difficulty ?? 'normal'];
     return `
       <div class="settings-cols-2">
         <div class="settings-col-stack">
@@ -133,19 +134,19 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
             <div class="setting-card-head">Identitas Kos &amp; Juragan</div>
             <div class="setting-name-row">
               <input id="inp-kos-name" type="text" maxlength="18" value="${escapeHtml(input.kosName)}" placeholder="Nama kos..." readonly />
-              <button id="btn-edit-char" class="btn-secondary">Ubah Karakter</button>
+              <span class="setting-lock-tag" title="Tingkat kesulitan">${escapeHtml(diffPreset.label)}</span>
             </div>
-            <div class="setting-desc">Nama kos ditetapkan sekali di awal permainan dan tidak bisa diubah lagi di sini.</div>
+            <div class="setting-desc">Nama kos, karakter Juragan, &amp; kesulitan ditetapkan saat awal main baru.</div>
           </div>
 
           <div class="setting-card">
-            <div class="setting-card-head">${input.showDevWeatherControls ? 'Kamera, Grafis &amp; Cuaca (Dev)' : 'Kamera &amp; Grafis'}</div>
+            <div class="setting-card-head">${input.showDevWeatherControls ? 'Kamera, Grafis &amp; Cuaca' : 'Kamera &amp; Grafis'}</div>
             <div class="setting-grid-2">
               <button id="btn-set-cam" class="btn-secondary">
-                Kamera: ${input.cameraMode === 'isometric' ? 'Diorama Isometrik' : 'Third-Person Dekat'}
+                Kamera: ${input.cameraMode === 'isometric' ? 'Isometrik' : 'Dekat (3rd Person)'}
               </button>
               <button id="btn-toggle-gfx" class="${input.graphicsLite ? 'btn-primary' : 'btn-secondary'}">
-                Grafis: ${input.graphicsLite ? 'Ringan (Hemat HP)' : 'Standar (Penuh)'}
+                Grafis: ${input.graphicsLite ? 'Ringan (Hemat HP)' : 'Standar'}
               </button>
               ${
                 input.showDevWeatherControls
@@ -153,7 +154,7 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
                       const sm = getSeasonForDay(input.day ?? 1);
                       return `
               <button id="btn-toggle-weather" class="${input.weather === 'rain' || input.weather === 'snow' ? 'btn-primary' : 'btn-secondary'}">
-                Cuaca: ${input.weather === 'rain' ? 'Hujan Deras' : input.weather === 'snow' ? 'Salju' : 'Cerah'}
+                Cuaca: ${input.weather === 'rain' ? 'Hujan' : input.weather === 'snow' ? 'Salju' : 'Cerah'}
               </button>
               <button id="btn-toggle-season" class="btn-secondary">
                 Musim: ${sm.icon} ${sm.shortLabel}
@@ -161,13 +162,13 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
                     })()
                   : ''
               }
-              <button id="btn-photo-mode" class="btn-secondary">Mode Foto Estetik</button>
+              <button id="btn-photo-mode" class="btn-secondary">Mode Foto</button>
             </div>
           </div>
         </div>
 
         <div class="setting-card">
-          <div class="setting-card-head">Teks &amp; Kesulitan</div>
+          <div class="setting-card-head">Teks &amp; Tampilan</div>
 
           <div class="setting-inline-row">
             <span class="setting-inline-lbl">Kecepatan Teks</span>
@@ -196,18 +197,6 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
               <button id="btn-motion-reduce" class="${(input.motion ?? 'auto') === 'reduce' ? 'btn-primary' : 'btn-secondary'}">Kurangi</button>
             </div>
           </div>
-          <div class="setting-hint">"Kurangi" mematikan transisi &amp; animasi menu/HUD tanpa mengubah setelan HP. Gerak 3D karakter tetap wajar.</div>
-
-          <div class="setting-inline-row">
-            <span class="setting-inline-lbl">Kesulitan <span class="setting-lock-tag">Terkunci</span></span>
-            <div class="setting-seg setting-seg-locked">
-              ${DIFFICULTY_ORDER.map((id) => {
-                const active = (input.difficulty ?? 'normal') === id;
-                return `<button id="btn-difficulty-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}" disabled aria-disabled="true">${DIFFICULTY_PRESETS[id].label}</button>`;
-              }).join('')}
-            </div>
-          </div>
-          <div class="setting-hint">${escapeHtml(DIFFICULTY_PRESETS[input.difficulty ?? 'normal'].desc)} Hanya bisa dipilih saat awal main baru.</div>
         </div>
       </div>
       `;
@@ -252,7 +241,7 @@ function renderSettingsSaveTab(input: SettingsContentInput): string {
         <div class="settings-col-stack">
           <div class="setting-card">
             <div class="setting-card-head">Panduan &amp; Laporan Bug</div>
-            <div class="setting-grid-3">
+            <div class="setting-grid-2">
               <button id="btn-open-help" class="btn-secondary">Panduan Main</button>
               <button id="btn-replay-tour" class="btn-primary">Tur HUD</button>
               ${input.showErrorLog ? `<button id="btn-copy-error-log" class="btn-secondary">Log Error (${input.errorLogCount ?? 0})</button>` : ''}
@@ -260,12 +249,12 @@ function renderSettingsSaveTab(input: SettingsContentInput): string {
           </div>
 
           <div class="setting-card">
-            <div class="setting-card-head">Cabang Baru (Cabang #${input.branchCount}) &amp; Reset</div>
+            <div class="setting-card-head">Cabang Baru (#${input.branchCount}) &amp; Reset</div>
             <div class="setting-grid-2">
               <button id="btn-prestige-branch" class="${input.hasLandUpgrade && input.rating >= 4.8 ? 'btn-success' : 'btn-secondary'}">
-                ${input.hasLandUpgrade && input.rating >= 4.8 ? `Buka Cabang #${input.branchCount + 1} (+25% Sewa!)` : 'Cabang Baru (Blok B & ★4.8)'}
+                ${input.hasLandUpgrade && input.rating >= 4.8 ? `Buka Cabang #${input.branchCount + 1}` : 'Cabang Baru (Blok B & ★4.8)'}
               </button>
-              <button id="btn-reset-in-menu" class="btn-danger">Reset Game ke Hari 1</button>
+              <button id="btn-reset-in-menu" class="btn-danger">Reset ke Hari 1</button>
             </div>
           </div>
         </div>

@@ -44,10 +44,11 @@ test('kos name is escaped before it reaches the input value', () => {
 
 test('camera, graphics and dev-only weather/season labels follow their state', () => {
   const prod = renderSettingsModalHtml(input({ activeTab: 'kos', showDevWeatherControls: false }));
-  assert.match(prod, /Kamera: Diorama Isometrik/);
+  assert.match(prod, /Kamera: Isometrik/);
   assert.match(prod, /Grafis: Standar/);
   assert.doesNotMatch(prod, /btn-toggle-weather/);
   assert.doesNotMatch(prod, /btn-toggle-season/);
+  assert.doesNotMatch(prod, /btn-edit-char/);
 
   const devSunny = renderSettingsModalHtml(input({ activeTab: 'kos', showDevWeatherControls: true, day: 1 }));
   assert.match(devSunny, /Cuaca: Cerah/);
@@ -56,9 +57,9 @@ test('camera, graphics and dev-only weather/season labels follow their state', (
   const close = renderSettingsModalHtml(
     input({ activeTab: 'kos', showDevWeatherControls: true, cameraMode: 'third-person', graphicsLite: true, weather: 'rain', day: 25 })
   );
-  assert.match(close, /Kamera: Third-Person Dekat/);
+  assert.match(close, /Kamera: Dekat \(3rd Person\)/);
   assert.match(close, /Grafis: Ringan/);
-  assert.match(close, /Hujan Deras/);
+  assert.match(close, /Cuaca: Hujan/);
   assert.match(close, /Musim: 🍂 Gugur/);
 
   const win = renderSettingsModalHtml(input({ activeTab: 'kos', showDevWeatherControls: true, weather: 'snow', day: 32 }));
@@ -85,14 +86,13 @@ test('text speed chips mark the active preset', () => {
   assert.match(slow, /id="btn-text-speed-lambat" class="btn-primary"/);
 });
 
-test('difficulty chips mark the active preset and stay locked mid-game', () => {
+test('difficulty badge reflects active preset and character cannot be edited mid-game', () => {
   const normal = renderSettingsModalHtml(input({ activeTab: 'kos' }));
-  assert.match(normal, /id="btn-difficulty-normal" class="btn-primary" disabled/);
-  assert.match(normal, /Keseimbangan standar game/);
+  assert.match(normal, /<span class="setting-lock-tag" title="Tingkat kesulitan">Normal<\/span>/);
+  assert.doesNotMatch(normal, /btn-edit-char/);
 
   const ketat = renderSettingsModalHtml(input({ activeTab: 'kos', difficulty: 'ketat' }));
-  assert.match(ketat, /id="btn-difficulty-ketat" class="btn-primary" disabled/);
-  assert.match(ketat, /Modal tipis, tagihan lebih besar/);
+  assert.match(ketat, /<span class="setting-lock-tag" title="Tingkat kesulitan">Ketat<\/span>/);
 });
 
 test('motion row defaults to following the phone and can be reduced', () => {

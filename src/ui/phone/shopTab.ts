@@ -324,6 +324,49 @@ export function renderRenovasiApp(st: GameState, view: ShopTabView): string {
   `;
 }
 
+/** Aplikasi Tema Kos terpisah di Beranda HP agar menu Renovasi tidak penuh scroll. */
+export function renderKosThemeApp(st: GameState): string {
+  const playerLvl = st.testMode ? 10 : getCurrentPlayerLevel(st);
+  const hasFloor2 = Boolean(st.upgrades.lantai_2);
+  const floor2Full = floor2RoomsFilled(st);
+  const unlockedThemes = st.unlockedThemes ?? ['klasik'];
+  const activeTheme = st.kosTheme ?? 'klasik';
+  const cards = KOS_THEME_CATALOG.map((t) => {
+    const isKlasik = t.id === 'klasik';
+    const isOwned = isKlasik || unlockedThemes.includes(t.id);
+    const isActive = activeTheme === t.id;
+    const needsThemePre = !isKlasik && !canUseKosTheme(st) && !st.testMode;
+    const isLocked = !isKlasik && (needsThemePre || playerLvl < t.unlockLevel);
+    const canBuy = !isLocked && (isOwned || st.testMode || st.money >= t.price);
+    const lockText = !hasFloor2 && !st.testMode
+      ? 'Terkunci · Bangun Lantai 2 dulu'
+      : !floor2Full && !st.testMode
+        ? 'Terkunci · Penuhi Kamar 201–203'
+        : `Terkunci (Lv.${t.unlockLevel})`;
+    return `
+      <div class="phone-shop-card ${isActive ? 'installed' : ''}">
+        <span class="phone-renov-tag tag-fasad">${isKlasik ? 'Tema Bawaan' : `Tema Fasad · ${needsThemePre ? 'Syarat Lt.2 Penuh' : `Lv.${t.unlockLevel}`}`}</span>
+        <div class="phone-shop-card-name">${t.name}</div>
+        <div class="phone-shop-card-meta">${t.description}</div>
+        <button data-kos-theme="${t.id}" class="phone-shop-btn ${isActive ? 'done' : isLocked ? 'locked' : canBuy ? 'buy' : 'locked'}" ${isActive || !canBuy ? 'disabled' : ''}>
+          ${isActive ? 'Aktif ✓' : isLocked ? lockText : isOwned ? 'Pakai Tema' : formatRp(t.price)}
+        </button>
+      </div>
+    `;
+  }).join('');
+  return `
+    <div class="phone-app-header renov-header">
+      <div class="phone-header-copy phone-header-summary">
+        <div class="wa-chat-name">Tema Fasad Kos</div>
+        <div class="shop-bal-pill">${formatRp(st.money)}</div>
+      </div>
+    </div>
+    <div class="phone-scroll-body phone-shop-body">
+      <div class="phone-shop-grid">${cards}</div>
+    </div>
+  `;
+}
+
 /** Aplikasi Staf & Gaji terpisah di Beranda HP. */
 export function renderStaffApp(st: GameState): string {
   const activeRoom = st.rooms[0];
@@ -449,7 +492,6 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
         <div class="phone-renov-filters">
           <button class="phone-renov-chip ${rf === 'all' ? 'active' : ''}" data-renov-filter="all">Semua</button>
           <button class="phone-renov-chip ${rf === 'fasad' ? 'active' : ''}" data-renov-filter="fasad">Cat &amp; Fasad</button>
-          <button class="phone-renov-chip ${rf === 'tema' ? 'active' : ''}" data-renov-filter="tema">Tema</button>
           <button class="phone-renov-chip ${rf === 'taman' ? 'active' : ''}" data-renov-filter="taman">Taman &amp; Hiasan</button>
           <button class="phone-renov-chip ${rf === 'ekspansi' ? 'active' : ''}" data-renov-filter="ekspansi">Ekspansi</button>
           <button class="phone-renov-chip ${rf === 'fasilitas' ? 'active' : ''}" data-renov-filter="fasilitas">Fasilitas</button>
@@ -559,7 +601,6 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
     const mapleStock = st.plantStock?.maple ?? 0;
     const placedPlants = st.customPlants?.length ?? 0;
     const showTaman = rf === 'all' || rf === 'taman';
-    const showTema = rf === 'all' || rf === 'tema';
     const plantCards = showTaman ? `
         <div class="phone-shop-card">
           <span class="phone-renov-tag tag-fasad">Tanaman Hias</span>
@@ -582,47 +623,15 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
         </div>
       ` : '';
     const playerLvl = st.testMode ? 10 : getCurrentPlayerLevel(st);
-    const hasFloor2 = Boolean(st.upgrades.lantai_2);
-    const floor2Full = floor2RoomsFilled(st);
-    const unlockedThemes = st.unlockedThemes ?? ['klasik'];
-    const themeCards = showTema
-      ? KOS_THEME_CATALOG.filter((t) => t.id !== 'klasik')
-          .map((t) => {
-            const isOwned = unlockedThemes.includes(t.id);
-            const isActive = (st.kosTheme ?? 'klasik') === t.id;
-            const needsThemePre = !canUseKosTheme(st) && !st.testMode;
-            const isLocked = needsThemePre || playerLvl < t.unlockLevel;
-            const canBuy = !isLocked && (isOwned || st.testMode || st.money >= t.price);
-            const lockText = !hasFloor2 && !st.testMode
-              ? 'Terkunci · Bangun Lantai 2 dulu'
-              : !floor2Full && !st.testMode
-                ? 'Terkunci · Penuhi Kamar 201–203'
-                : `Terkunci (Lv.${t.unlockLevel})`;
-            return `
-                <div class="phone-shop-card ${isActive ? 'installed' : ''}">
-                  <span class="phone-renov-tag tag-fasad">Tema Fasad · ${needsThemePre ? 'Syarat Lt.2 Penuh' : `Lv.${t.unlockLevel}`}</span>
-                  <div class="phone-shop-card-name">${t.name}</div>
-                  <div class="phone-shop-card-meta">${t.description}</div>
-                  <button data-kos-theme="${t.id}" class="phone-shop-btn ${isActive ? 'done' : isLocked ? 'locked' : canBuy ? 'buy' : 'locked'}" ${isActive || !canBuy ? 'disabled' : ''}>
-                    ${isActive ? 'Aktif' : isLocked ? lockText : isOwned ? 'Pakai Tema' : formatRp(t.price)}
-                  </button>
-                </div>
-              `;
-          })
-          .join('')
-      : '';
     const yardDecorCards = showTaman
       ? YARD_DECOR_CATALOG.map((d) => {
           const isOwned = Boolean(st.yardDecor?.[d.id]);
-          const needsKolamMewah = d.id === 'gazebo_taman' && !st.upgrades.kolam_mewah;
-          const isLocked = needsKolamMewah || playerLvl < d.unlockLevel;
-          const lockLabel = needsKolamMewah
-            ? 'Terkunci · Upgrade Kolam Koi dulu'
-            : `Terkunci (Lv.${d.unlockLevel})`;
+          const isLocked = playerLvl < d.unlockLevel;
+          const lockLabel = `Terkunci (Lv.${d.unlockLevel})`;
           const canBuy = !isOwned && !isLocked && (st.testMode || st.money >= d.price);
           return `
               <div class="phone-shop-card ${isOwned ? 'installed' : ''}">
-                <span class="phone-renov-tag tag-fasad">Hiasan Halaman · ${needsKolamMewah ? 'Syarat Kolam Koi' : `Lv.${d.unlockLevel}`}</span>
+                <span class="phone-renov-tag tag-fasad">Hiasan Halaman · Lv.${d.unlockLevel}</span>
                 <div class="phone-shop-card-name">${d.name}</div>
                 <div class="phone-shop-card-meta">${d.description}</div>
                 <button data-yard-decor="${d.id}" class="phone-shop-btn ${isOwned ? 'done' : isLocked ? 'locked' : canBuy ? 'buy' : 'locked'}" ${isOwned || !canBuy ? 'disabled' : ''}>
@@ -632,7 +641,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
             `;
         }).join('')
       : '';
-    const specialCards = `${themeCards}${yardDecorCards}${plantCards}`;
+    const specialCards = `${yardDecorCards}${plantCards}`;
     const showExtPaint = rf === 'all' || rf === 'fasad';
     const paintItem = EXTERIOR_PAINT_CATALOG.find((p) => p.id === 'krem_cerah') ?? EXTERIOR_PAINT_CATALOG[1];
     const alreadyPainted = isBuildingPainted(st);

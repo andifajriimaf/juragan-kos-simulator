@@ -41,7 +41,7 @@ export function syncStaffActorsVisual(host: StaffActorSyncHost, state: GameState
       .then((rig) => {
         host.staffSpawning = false;
         if (!state.staffHired) return;
-        rig.group.position.set(-3.2, 0.02, 2.1);
+        rig.group.position.set(0.4, 0.02, 3.8);
         rig.setWalking(true);
         const badge = makeBadgeSprite('STAF', '#16a34a');
         badge.position.set(0, 2.34, 0);

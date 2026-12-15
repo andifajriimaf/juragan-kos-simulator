@@ -274,12 +274,7 @@ function bindSettingsAudio(host: SettingsModalHost): void {
 }
 
 function bindSettingsKos(host: SettingsModalHost): void {
-  // Nama kos dikunci setelah ditetapkan di awal permainan — tidak ada handler ubah nama di sini.
-  document.getElementById('btn-edit-char')?.addEventListener('click', () => {
-    sfx.playClick();
-    host.closeModal();
-    host.editPlayerCharacter();
-  });
+  // Nama kos & karakter Juragan dikunci setelah awal permainan.
   document.getElementById('btn-set-cam')?.addEventListener('click', () => {
     sfx.playClick();
     host.toggleCameraMode();
