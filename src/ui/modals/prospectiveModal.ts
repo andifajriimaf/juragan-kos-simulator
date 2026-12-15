@@ -68,7 +68,10 @@ function openProspectiveChat(host: ProspectiveModalHost, st: GameState, pt: NonN
       `Halo Juragan! Saya ${pt.name}, lagi cari kosan dekat sini. Kira-kira di ${kosName} fasilitasnya sesuai kebutuhan saya gak ya?`,
       `Siang Juragan ${kosName}! Saya ${pt.name}. Sebelum lihat kamar, boleh jelasin dulu aturan sama kisaran harganya?`,
     ];
-    const q = openingQuestions[pt.name.length % openingQuestions.length];
+    const isFirstEverTenant = st.tenantsServed === 0 && st.rooms.every((r) => r.tenant === null);
+    const q = isFirstEverTenant
+      ? `Permisi Juragan! Saya ${pt.name}. Wah, kosan lama ini sudah mulai dibersihkan & lampunya nyala lagi ya! Saya tertarik jadi penghuni pertama di ${kosName} — boleh jelasin fasilitas & harganya?`
+      : openingQuestions[pt.name.length % openingQuestions.length];
 
     const handleReply = (agreeChance: number, mult: number, agreeMsg: string, rejectMsg: string) => handleProspectiveReply(host, st, pt, kosName, portrait, portraitImage, agreeChance, mult, agreeMsg, rejectMsg);
 

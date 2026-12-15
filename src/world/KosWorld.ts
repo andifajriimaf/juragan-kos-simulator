@@ -46,6 +46,7 @@ import { RainParticles } from './rainParticles';
 import { RainWetness } from './rainWetness';
 import { appendKolamSafeWaypoints, buildExitRoomWaypointsInRoom, isUnderRoofInBounds } from './roomNavigation';
 import { FeedbackSystem } from './feedback';
+import { IntroAtmosphere } from './introAtmosphere';
 import { InteractionRing } from './interactionRing';
 import { NightLampHalos } from './nightLampHalos';
 import { ConstructionAnimation, type ConstructionKind } from './constructionAnimation';
@@ -246,6 +247,7 @@ export class KosWorld {
   private starterKumuhGroup = new THREE.Group();
   private starterRoofPatchGroup = new THREE.Group();
   private starterRenovatedGroup = new THREE.Group();
+  private introAtmosphere = new IntroAtmosphere();
   private starterWallMat: THREE.MeshStandardMaterial | null = null;
   private starterCleanWallTex: THREE.Texture | null = null;
   private starterAbandonedWallTex: THREE.Texture | null = null;
@@ -1611,6 +1613,7 @@ export class KosWorld {
     this.addBox(0.04, 0.04, 0.15, -5.58, 0.74, -3.28, this.mat(0x334155, 0.4), this.starterRenovatedGroup, false, false);
     this.starterRenovatedGroup.visible = false;
     this.scene.add(this.starterRenovatedGroup);
+    this.scene.add(this.introAtmosphere.group);
   }
 
   private buildKosBuilding() {
@@ -2363,6 +2366,7 @@ export class KosWorld {
     this.syncRooms(state);
     this.syncVisitorsAndTrash(state);
     this.syncOjolActor(state);
+    this.introAtmosphere.sync(state);
   }
 
   private syncLayoutFacade(state: GameState) {
@@ -4250,6 +4254,7 @@ export class KosWorld {
       this.resolvePlayerActorCollisions(playerPos);
     }
     this.updateElevator(dt, playerPos);
+    this.introAtmosphere.update(dt, elapsed);
     this.updatePlayerHandProp(dt, elapsed, state);
     this.updateQuestMarker(dt, elapsed, state);
     const { inRoom, playerFloor, showRoofA, showRoofB } = this.updateRoomCutaway(dt, playerPos, cameraPos, isIsometric, state);
