@@ -85,6 +85,41 @@ button, input, select, textarea {
   font-weight: 700;
   text-transform: uppercase;
   margin-top: 1px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.hud-season-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(244, 114, 182, 0.22);
+  color: #fce7f3;
+}
+.hud-season-pill[data-season="summer"] {
+  background: rgba(250, 204, 21, 0.22);
+  color: #fef08a;
+  border-color: rgba(250, 204, 21, 0.45);
+}
+.hud-season-pill[data-season="autumn"] {
+  background: rgba(249, 115, 22, 0.26);
+  color: #fed7aa;
+  border-color: rgba(249, 115, 22, 0.5);
+}
+.hud-season-pill[data-season="winter"] {
+  background: rgba(56, 189, 248, 0.24);
+  color: #e0f2fe;
+  border-color: rgba(125, 211, 252, 0.5);
 }
 
 .stat-label {
