@@ -300,6 +300,7 @@ export interface LaundryMachineState {
   progress: number; // 0..1 (untuk fase washing atau drying)
   hasDetergent?: boolean; // Sudah masukkan detergen ke laci mesin cuci bawah
   hasSoftener?: boolean; // Sudah masukkan pewangi ke laci mesin cuci bawah (+bonus tip wangi!)
+  stainBonus?: boolean; // Bawa bonus tip noda bersih manual dari Papan Cek Noda
   condition?: number; // 0..100% kondisi mesin cuci
   cheapRepairRiskUntilDay?: number;
 }
