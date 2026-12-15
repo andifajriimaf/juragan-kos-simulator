@@ -135,7 +135,7 @@ function createAimBoneToward(root: THREE.Group) {
     }
     bone.quaternion.premultiply(_qLocalDelta);
   };
-  return { aimBoneToward, _vA };
+  return { aimBoneToward, _vA, _vB };
 }
 
 function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones: ReturnType<typeof findRigBones>, root: THREE.Group, baseClonedY: number) {
@@ -240,7 +240,7 @@ export function createRiggedGlbNpc(
   const { root, cloned, baseClonedY, sc } = prepareRiggedClone(bundle, targetHeight);
   const bones = findRigBones(cloned);
   const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bHead, footLBone, footRBone, isMixamoRig } = bones;
-  const { aimBoneToward, _vA } = createAimBoneToward(root);
+  const { aimBoneToward, _vA, _vB } = createAimBoneToward(root);
   const { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, baseClonedY);
   let walking = false;
   let sitting = false;
@@ -419,14 +419,14 @@ export function createRiggedGlbNpc(
 
       if (sitBlend > 0.01) {
         wasSitting = true;
-        cloned.position.y = baseClonedY - 0.34 * sitBlend;
-        // Rig-independent sitting pose: works cleanly on ALL tenant GLBs, Ibu Kos, Bapak Kos, & riders!
-        // Thighs tilt slightly downward so knees drop and feet reach the floor/footboard
-        // instead of dangling in the air under a level thigh + vertical shin.
-        aimBoneToward(bThighL, bShinL, 0.04, -0.3, 0.95, sitBlend);
-        aimBoneToward(bThighR, bShinR, -0.04, -0.3, 0.95, sitBlend);
-        aimBoneToward(bShinL, bFootL, 0.0, -0.98, 0.18, sitBlend);
-        aimBoneToward(bShinR, bFootR, 0.0, -0.98, 0.18, sitBlend);
+        // Bench/chair seat tops sit at y ≈ 0.46–0.48m; drop hips by 0.23m (not 0.34m)
+        // and keep thighs nearly level so pelvis & thighs rest cleanly ON TOP of the slats
+        // instead of clipping through the seat wood.
+        cloned.position.y = baseClonedY - 0.23 * sitBlend;
+        aimBoneToward(bThighL, bShinL, 0.04, -0.04, 0.99, sitBlend);
+        aimBoneToward(bThighR, bShinR, -0.04, -0.04, 0.99, sitBlend);
+        aimBoneToward(bShinL, bFootL, 0.0, -0.99, 0.12, sitBlend);
+        aimBoneToward(bShinR, bFootR, 0.0, -0.99, 0.12, sitBlend);
         aimBoneToward(bArmL, bForeL, 0.12, -0.82, 0.55, sitBlend);
         aimBoneToward(bForeL, bHandL, -0.22, -0.35, 0.91, sitBlend);
         if (umbrellaBlend <= 0.01) {
@@ -508,7 +508,16 @@ export function createRiggedGlbNpc(
         bHandR.updateWorldMatrix(true, false);
         bHandR.getWorldPosition(_vA);
         root.worldToLocal(_vA);
-        umbrellaGroup.position.set(_vA.x + 0.025, _vA.y + 0.05, _vA.z + 0.045);
+        if (bForeR) {
+          bForeR.updateWorldMatrix(true, false);
+          bForeR.getWorldPosition(_vB);
+          root.worldToLocal(_vB);
+          // Step 2.4cm past the wrist joint along forearm->hand so the shaft sits dead-center inside the palm
+          // (just behind the curled fingers) identically on both legacy (#1-#4) and rebuilt (#5-#17) rigs.
+          _vB.subVectors(_vA, _vB).normalize();
+          _vA.addScaledVector(_vB, 0.024);
+        }
+        umbrellaGroup.position.set(_vA.x + 0.018, _vA.y - 0.03, _vA.z - 0.012);
       }
     },
     dispose() {
