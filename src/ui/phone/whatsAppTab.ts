@@ -355,8 +355,9 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
       room?.tenant?.skinColor
     );
 
+    const hasInlineAction = actionHtml.trim().length > 0;
     const quickReplyHtml =
-      latest.text && !latest.replyText && !hasPendingRentNego
+      latest.text && !latest.replyText && !hasPendingRentNego && !hasInlineAction
         ? `
           <div class="wa-quick-reply-bar">
             <div class="wa-quick-reply-label">Balas ${escapeHtml(latest.senderName)}:</div>

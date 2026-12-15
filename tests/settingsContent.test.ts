@@ -43,18 +43,28 @@ test('kos name is escaped before it reaches the input value', () => {
   assert.doesNotMatch(html, /<script>/);
 });
 
-test('camera, graphics and weather labels follow their state', () => {
-  const iso = renderSettingsModalHtml(input({ activeTab: 'kos' }));
-  assert.match(iso, /Kamera: Diorama Isometrik/);
-  assert.match(iso, /Grafis: Standar/);
-  assert.match(iso, /Cuaca: Cerah/);
+test('camera, graphics and dev-only weather/season labels follow their state', () => {
+  const prod = renderSettingsModalHtml(input({ activeTab: 'kos', showDevWeatherControls: false }));
+  assert.match(prod, /Kamera: Diorama Isometrik/);
+  assert.match(prod, /Grafis: Standar/);
+  assert.doesNotMatch(prod, /btn-toggle-weather/);
+  assert.doesNotMatch(prod, /btn-toggle-season/);
 
-  const close = renderSettingsModalHtml(input({ activeTab: 'kos', cameraMode: 'third-person', graphicsLite: true, weather: 'rain' }));
+  const devSunny = renderSettingsModalHtml(input({ activeTab: 'kos', showDevWeatherControls: true, day: 1 }));
+  assert.match(devSunny, /Cuaca: Cerah/);
+  assert.match(devSunny, /Musim: 🌸 Semi/);
+
+  const close = renderSettingsModalHtml(
+    input({ activeTab: 'kos', showDevWeatherControls: true, cameraMode: 'third-person', graphicsLite: true, weather: 'rain', day: 25 })
+  );
   assert.match(close, /Kamera: Third-Person Dekat/);
   assert.match(close, /Grafis: Ringan/);
   assert.match(close, /Hujan Deras/);
+  assert.match(close, /Musim: 🍂 Gugur/);
 
-  assert.match(renderSettingsModalHtml(input({ activeTab: 'kos', weather: 'snow' })), /Musim Salju/);
+  const win = renderSettingsModalHtml(input({ activeTab: 'kos', showDevWeatherControls: true, weather: 'snow', day: 32 }));
+  assert.match(win, /Cuaca: Salju/);
+  assert.match(win, /Musim: ❄️ Salju/);
 });
 
 test('new branch button only unlocks with the land upgrade and 4.8 rating', () => {

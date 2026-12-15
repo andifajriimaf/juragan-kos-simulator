@@ -2,6 +2,7 @@ import { escapeHtml } from '../html.ts';
 import { TEXT_SPEED_ORDER, TEXT_SPEEDS, type TextSpeedId } from './textSpeed.ts';
 import { TEXT_SCALE_ORDER, TEXT_SCALES, type TextScaleId } from './textScale.ts';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../../game/core/difficulty.ts';
+import { getSeasonForDay } from '../../game/core/seasons.ts';
 import type { MotionPreference } from './motionPref.ts';
 
 export type SettingsTab = 'audio' | 'kos' | 'save';
@@ -39,6 +40,10 @@ export interface SettingsContentInput {
   errorLogCount?: number;
   /** Tombol Log Error hanya tampil di build dev (untuk laporan bug pengembang). */
   showErrorLog?: boolean;
+  /** Hari permainan saat ini (untuk badge musim di tombol dev). */
+  day?: number;
+  /** Tombol ganti Cuaca & Musim manual hanya tampil di build dev (nonaktif di test/main). */
+  showDevWeatherControls?: boolean;
 }
 
 /** Tabs and body of the settings modal. Pure: every value comes from the input. */
@@ -130,7 +135,7 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
 
 
           <div class="setting-card">
-            <div class="setting-card-head">Kamera, Grafis &amp; Cuaca</div>
+            <div class="setting-card-head">${input.showDevWeatherControls ? 'Kamera, Grafis &amp; Cuaca (Dev)' : 'Kamera &amp; Grafis'}</div>
             <div class="setting-grid-2">
               <button id="btn-set-cam" class="btn-secondary">
                 Kamera: ${input.cameraMode === 'isometric' ? 'Diorama Isometrik' : 'Third-Person Dekat'}
@@ -138,9 +143,20 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
               <button id="btn-toggle-gfx" class="${input.graphicsLite ? 'btn-primary' : 'btn-secondary'}">
                 Grafis: ${input.graphicsLite ? 'Ringan (Hemat HP)' : 'Standar (Penuh)'}
               </button>
+              ${
+                input.showDevWeatherControls
+                  ? (() => {
+                      const sm = getSeasonForDay(input.day ?? 1);
+                      return `
               <button id="btn-toggle-weather" class="${input.weather === 'rain' || input.weather === 'snow' ? 'btn-primary' : 'btn-secondary'}">
-                Cuaca: ${input.weather === 'rain' ? 'Hujan Deras' : input.weather === 'snow' ? 'Musim Salju' : 'Cerah'}
+                Cuaca: ${input.weather === 'rain' ? 'Hujan Deras' : input.weather === 'snow' ? 'Salju' : 'Cerah'}
               </button>
+              <button id="btn-toggle-season" class="btn-secondary">
+                Musim: ${sm.icon} ${sm.shortLabel}
+              </button>`;
+                    })()
+                  : ''
+              }
               <button id="btn-photo-mode" class="btn-secondary">Mode Foto Estetik</button>
             </div>
           </div>
