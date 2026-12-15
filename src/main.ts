@@ -35,6 +35,14 @@ import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/save/ch
 import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from './game/save/saveSlots';
 import { decodeSaveCode, encodeSaveCode, isValidSaveState } from './game/save/saveCode';
 import { getWarungOrderSpec } from './game/economy/warungOrders';
+import {
+  acceptWaBuDewiRequest,
+  cancelAcceptedBuDewiOrder,
+  cleanupBuDewiOrderForVacatedRoom,
+  declineWaBuDewiRequest,
+  evaluateBuDewiDeadline,
+  trySpawnWaBuDewiRequest,
+} from './game/economy/buDewiErrand';
 import { createRandomComplaintForRoom } from './game/tenant/complaints';
 import { applySatisfactionChange, shouldWarnMoveOut } from './game/tenant/tenantRules';
 import { describeJuraganLevel } from './game/core/progression';
@@ -788,7 +796,7 @@ class JuraganKosGame {
     };
   }
 
-  private phoneWaCallbacks(): Pick<PhoneCallbacks, 'onResolvePaidComplaint' | 'onClaimWishReward' | 'onOpenShop' | 'onSendRentReminder' | 'onQuickReplyWa' | 'onResolveRentNegotiation' | 'onNotifyDoorPackage' | 'onMarkWaRead'> {
+  private phoneWaCallbacks(): Pick<PhoneCallbacks, 'onResolvePaidComplaint' | 'onClaimWishReward' | 'onOpenShop' | 'onSendRentReminder' | 'onQuickReplyWa' | 'onResolveRentNegotiation' | 'onBuDewiWaAction' | 'onNotifyDoorPackage' | 'onMarkWaRead'> {
     return {
       onResolvePaidComplaint: (roomIdx) => this.resolvePaidComplaint(roomIdx),
       onClaimWishReward: (roomIdx) => this.claimWishReward(roomIdx),
@@ -806,6 +814,7 @@ class JuraganKosGame {
         this.syncAndSave();
         this.phone.refresh(this.state);
       },
+      onBuDewiWaAction: (roomIdx, action) => this.handleBuDewiWaAction(roomIdx, action),
       onQuickReplyWa: (msgId, replyText) => {
         const msg = (this.state.whatsappMessages || []).find((m) => m.id === msgId);
         if (!msg || msg.replyText) return;
@@ -2490,6 +2499,54 @@ class JuraganKosGame {
     this.toast(
       `${t.name} super senang! Kepuasan +15%, Rating +0,25★, & sewa Kamar ${room.id} jadi ${formatRupiah(displayRent)}/10 hari mulai tagihan depan!`
     );
+    this.syncAndSave();
+    this.phone.refresh(this.state);
+  }
+
+  private handleBuDewiWaAction(roomIdx: number, action: 'accept' | 'decline' | 'cancel'): void {
+    if (action === 'accept') {
+      const res = acceptWaBuDewiRequest(this.state, roomIdx);
+      if (!res) return;
+      this.logBankTx(`Uang Titipan Makan Bu Dewi (${res.tenantName})`, res.cost, 'usaha');
+      this.pushWaSimple(
+        roomIdx,
+        `Makasih Juragan! Uang ${formatRupiah(res.cost)} sudah saya transfer ya buat ${res.itemLabel}. Nanti pas diantar saya kasih tip ${formatRupiah(res.tip)}!`
+      );
+      sfx.playCash();
+      this.toast(`${res.tenantName} transfer ${formatRupiah(res.cost)} untuk titip ${res.itemLabel} — beli di Warung Bu Dewi sebelum 21:30!`);
+      this.syncAndSave();
+      this.phone.refresh(this.state);
+      return;
+    }
+    if (action === 'decline') {
+      const res = declineWaBuDewiRequest(this.state, roomIdx);
+      if (!res) return;
+      this.pushWaSimple(roomIdx, `Siap Juragan, nggak apa-apa kalau lagi sibuk! Saya cari makan sendiri aja ya.`);
+      sfx.playClick();
+      this.toast(`Titipan ${res.itemLabel} dari ${res.tenantName} ditolak sopan (tanpa penalti rating).`);
+      this.syncAndSave();
+      this.phone.refresh(this.state);
+      return;
+    }
+    const res = cancelAcceptedBuDewiOrder(this.state, roomIdx);
+    if (!res.ok) {
+      this.toast(
+        res.reason === 'insufficient_funds'
+          ? `Saldo kurang untuk mengembalikan uang titipan ${formatRupiah(res.needed ?? 0)}.`
+          : 'Titipan sudah tidak bisa dibatalkan.',
+        'warn'
+      );
+      return;
+    }
+    if (res.refunded > 0) {
+      this.logBankTx(`Kembalikan Uang Titipan Bu Dewi (${res.tenantName})`, -res.refunded, 'usaha');
+    }
+    this.pushWaSimple(
+      roomIdx,
+      `Siap Juragan, nggak apa-apa kalau lagi sibuk. Uang titipan ${res.itemLabel} sudah saya terima balik ya!`
+    );
+    sfx.playClick();
+    this.toast(`Titipan ${res.itemLabel} dibatalkan & uang ${formatRupiah(res.refunded)} dikembalikan ke ${res.tenantName}.`);
     this.syncAndSave();
     this.phone.refresh(this.state);
   }
@@ -5356,8 +5413,59 @@ class JuraganKosGame {
         this.spendEnergy(5);
         this.updateHUD();
       }
+      // Auto-clean orphaned Bu Dewi order if tenant moved out/vacated
+      if (this.state.buDewiOrder && !this.state.rooms[this.state.buDewiOrder.roomIndex]?.tenant) {
+        const cleaned = cleanupBuDewiOrderForVacatedRoom(this.state, this.state.buDewiOrder.roomIndex);
+        if (cleaned.cleared && cleaned.refunded > 0) {
+          this.logBankTx('Kembalikan Titipan Bu Dewi (Kamar Kosong)', -cleaned.refunded, 'usaha');
+        }
+        this.syncAndSave();
+      }
+      // Spawn at most 1 optional WA food-errand request between 18:00–20:00 (when not heavy rain)
+      if (
+        curHour > prevHour &&
+        curHour >= 18 &&
+        curHour <= 20 &&
+        this.state.weather !== 'rain' &&
+        !this.state.buDewiOrder &&
+        this.state.buDewiWaPromptDay !== this.state.day &&
+        Math.random() < 0.45
+      ) {
+        const spawned = trySpawnWaBuDewiRequest(this.state, (b) => this.scaleRewardByLevel(b));
+        if (spawned) {
+          this.pushWaSimple(spawned.roomIndex, spawned.waText);
+          sfx.playBell();
+          this.toast(
+            `📱 WA Baru: ${spawned.tenantName} tanya boleh titip ${spawned.itemLabel} di Bu Dewi (bisa Terima/Tolak di WA).`,
+            'ok'
+          );
+          this.updateHUD();
+          this.save();
+        }
+      }
+      // Enforce 21:30 deadline live
+      if (this.state.buDewiOrder && this.state.timeOfDay >= (this.state.buDewiOrder.deadlineHour ?? 21.5)) {
+        const dl = evaluateBuDewiDeadline(this.state);
+        if (dl.kind === 'expired_pending_wa') {
+          this.pushWaSimple(dl.roomIndex, dl.waText);
+          this.syncAndSave();
+        } else if (dl.kind === 'expired_unbought') {
+          const rm = this.state.rooms[dl.roomIndex];
+          if (rm?.tenant) this.adjustTenantSatisfaction(rm.tenant, dl.satisfactionDelta);
+          if (dl.refunded > 0) {
+            this.logBankTx(`Kembalikan Titipan Bu Dewi Lewat 21:30 (${dl.tenantName})`, -dl.refunded, 'usaha');
+          }
+          this.pushWaSimple(dl.roomIndex, dl.waText);
+          this.toast(
+            `⏰ Titipan ${dl.itemLabel} (${dl.tenantName}) lewat 21:30 & belum dibeli — dibatalkan otomatis, uang titipan dikembalikan.`,
+            'warn'
+          );
+          this.syncAndSave();
+        }
+      }
       if (
         this.state.buDewiOrder &&
+        this.state.buDewiOrder.status !== 'pending_wa' &&
         !this.state.buDewiOrder.placedAtDoor &&
         this.state.timeOfDay >= 21.0 &&
         this.state.timeOfDay < 21.5 &&

@@ -229,7 +229,10 @@ function settleSideBusinessAndOvernight(ctx: AdvanceDayCtx): void {
     if (ojolRes.waText) host.pushWaSimple(ojolRes.roomIndex, ojolRes.waText);
     if (ojolRes.eventText) events.push(ojolRes.eventText);
   }
-  if (st.buDewiOrder && st.buDewiOrder.placedAtDoor) {
+  if (st.buDewiOrder?.status === 'pending_wa') {
+    // Permintaan WA yang tidak dijawab sampai tidur dibersihkan tanpa penalti berat
+    st.buDewiOrder = null;
+  } else if (st.buDewiOrder && st.buDewiOrder.placedAtDoor) {
     if (!st.buDewiOrder.notifiedViaWa) {
       // Uang jastip sudah dibayar di muka saat pesan → yang masuk lagi hanya tipnya,
       // sama seperti jalur antar manual (jangan sampai ongkosnya dibayar dua kali).

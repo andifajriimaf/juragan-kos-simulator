@@ -198,6 +198,18 @@ function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {
         click();
         host.cb.onResolveRentNegotiation?.(roomIdx, 'insist_full');
         break;
+      case 'budewi-accept':
+        click();
+        host.cb.onBuDewiWaAction?.(roomIdx, 'accept');
+        break;
+      case 'budewi-decline':
+        click();
+        host.cb.onBuDewiWaAction?.(roomIdx, 'decline');
+        break;
+      case 'budewi-cancel':
+        click();
+        host.cb.onBuDewiWaAction?.(roomIdx, 'cancel');
+        break;
       case 'quick-reply': {
         click();
         const msgId = waAction.dataset.waMsgId ?? '';

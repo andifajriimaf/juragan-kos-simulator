@@ -1,5 +1,6 @@
 import { sfx } from '../../audio';
 import { formatRp as formatRupiah } from '../../data/data';
+import { computeBuDewiDeliveryPayout } from '../../game/economy/buDewiErrand';
 import type { applyRatingDelta } from '../../data/economyConfig';
 import type { GameState } from '../../types';
 import type { JuraganPhoneUI } from '../phone/JuraganPhoneUI';
@@ -45,8 +46,11 @@ export function notifyDoorPackageWaAction(host: DoorPackageWaHost): void {
     const t = room?.tenant;
     bdOrder.notifiedViaWa = true;
     host.recordDailyActivity();
-    const totalBack = bdOrder.paidUpfront ? bdOrder.tip : bdOrder.cost + bdOrder.tip;
-    const payDesc = bdOrder.paidUpfront ? `tip ${formatRupiah(totalBack)}` : `${formatRupiah(totalBack)} (termasuk tip)`;
+    const payout = computeBuDewiDeliveryPayout(bdOrder, host.state.timeOfDay);
+    const totalBack = payout.totalBack;
+    const payDesc = bdOrder.paidUpfront
+      ? `tip ${formatRupiah(totalBack)}${payout.isLate ? ' (telat 50%)' : ''}`
+      : `${formatRupiah(totalBack)} (termasuk tip${payout.isLate ? ' 50%' : ''})`;
     const { isSleeping, isOut } = resolveWaPresence(host, bdOrder.roomIndex, t?.activity);
     const hh = String(Math.floor(host.state.timeOfDay) % 24).padStart(2, '0');
     const mm = String(Math.floor((host.state.timeOfDay % 1) * 60)).padStart(2, '0');
@@ -75,11 +79,11 @@ export function notifyDoorPackageWaAction(host: DoorPackageWaHost): void {
     }
 
     host.state.money += totalBack;
-    host.state.totalEarned += bdOrder.tip;
+    host.state.totalEarned += payout.effectiveTip;
     host.logBankTx(`Titip Beli Bu Dewi Depan Pintu (${bdOrder.tenantName})`, totalBack, 'usaha');
     host.recordWeeklyProgress('jastip_warung', 1);
-    if (t) host.adjustTenantSatisfaction(t, 12);
-    host.clampRating(0.06, 'satisfaction');
+    if (t) host.adjustTenantSatisfaction(t, payout.satisfactionDelta);
+    host.clampRating(payout.ratingDelta, 'satisfaction');
     const replyBody = isOut
       ? `Makasih banyak Juragan! Begitu sampai kos langsung saya ambil kresek ${bdOrder.itemLabel}-nya. Ini saya transfer ${payDesc} ya!`
       : `Makasih banyak Juragan! Sebentar lagi saya buka pintu ambil kresek ${bdOrder.itemLabel}-nya. Ini saya transfer ${payDesc} ya!`;

@@ -73,15 +73,16 @@ export function computeHudAlerts(
     rating: state.rating ?? 0,
   });
   const bd = state.buDewiOrder;
-  const buDewiStatus: HudAlertSummary['buDewiStatus'] = !bd
-    ? 'none'
-    : !bd.pickedUp
-      ? 'buy'
-      : !bd.placedAtDoor
-        ? 'deliver'
-        : !bd.notifiedViaWa
-          ? 'wa'
-          : 'none';
+  const buDewiStatus: HudAlertSummary['buDewiStatus'] =
+    !bd || bd.status === 'pending_wa'
+      ? 'none'
+      : !bd.pickedUp
+        ? 'buy'
+        : !bd.placedAtDoor
+          ? 'deliver'
+          : !bd.notifiedViaWa
+            ? 'wa'
+            : 'none';
   let staffStrikeCount = 0;
   if (typeof state.day === 'number' && state.risk) {
     const strikeState = { risk: state.risk };
