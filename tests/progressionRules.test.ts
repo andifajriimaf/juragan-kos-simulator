@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import {
   canBuildBlockBFloor2,
   canBuildFloor2,
+  canBuildLift,
   canBuyFasadMewah,
   canBuyTamanMewah,
+  canHireKosGuard,
   canOpenBlockB,
   canOpenLaundry,
+  canUpgradeLaundryMewah,
   canUseKosTheme,
   ESSENTIAL_FURNITURE_COUNT,
   floor2FurnitureComplete,
@@ -20,6 +23,7 @@ import {
   roomEssentialsCount,
 } from '../src/game/progressionRules.ts';
 import { createInitialState, createRoom } from '../src/game/save/saveState.ts';
+import { ensureStoryProgress } from '../src/story/story.ts';
 import type { GameState } from '../src/types.ts';
 
 function fillRoom(state: GameState, id: number): void {
@@ -115,10 +119,11 @@ test('aturan 4 & checklist: laundry butuh penjaga kos dan checklist Renovasi aku
   assert.equal(liftReqs.every((r) => !r.met), true);
 
   const laundryPremReqs = getUpgradeRequirements(st, 'laundry_mewah');
-  assert.equal(laundryPremReqs.length, 1);
-  assert.equal(laundryPremReqs[0].met, false);
+  assert.equal(laundryPremReqs.length, 3);
+  assert.equal(laundryPremReqs.every((r) => !r.met), true);
   st.sideBusiness = 'laundry';
   assert.equal(getUpgradeRequirements(st, 'laundry_mewah')[0].met, true);
+  assert.equal(getUpgradeRequirements(st, 'laundry_mewah')[1].met, false);
 });
 
 test('pengingat Pak RT Hendra muncul berurutan saat syarat tiap tahap (1–6) terpenuhi, hanya 1x per tahap', () => {
@@ -145,25 +150,33 @@ test('pengingat Pak RT Hendra muncul berurutan saat syarat tiap tahap (1–6) te
   assert.equal(lotRem?.dismissLabel, 'Nanti Saja');
   st.seenExpansionReminders.push('lahan_baru');
 
-  // Tahap 3: Lift (saat Blok B sudah dibeli)
+  // Tahap 3: Lantai 2 Blok B (setelah Blok B dibeli & kamar 301–303 penuh + 7 pokok lengkap)
   st.upgrades.lahan_baru = true;
   st.rooms.push(createRoom(301, 1, 'B'), createRoom(302, 1, 'B'), createRoom(303, 1, 'B'));
-  assert.equal(getNextExpansionReminder(st)?.id, 'lift');
-  st.seenExpansionReminders.push('lift');
-
-  // Tahap 4: Lantai 2 Blok B
+  assert.equal(getNextExpansionReminder(st), null, 'lift belum siap sebelum Blok B Lt.2 & 1 penghuni');
   for (const id of [301, 302, 303]) fillRoom(st, id);
   furnishEssentials(st, [301, 302, 303], true);
   assert.equal(getNextExpansionReminder(st)?.id, 'blok_b_lantai_2');
   st.seenExpansionReminders.push('blok_b_lantai_2');
 
-  // Tahap 5: Buka Usaha Laundry Kiloan (Blok B + Kang Ujang)
+  // Tahap 4: Lift (butuh Blok B Lt.2 sudah dibangun + min 1 penghuni di 401–403)
+  st.upgrades.blok_b_lantai_2 = true;
+  st.rooms.push(createRoom(401, 2, 'B'), createRoom(402, 2, 'B'), createRoom(403, 2, 'B'));
+  assert.equal(getNextExpansionReminder(st), null, 'lift belum siap sebelum ada 1 penghuni di 401–403');
+  fillRoom(st, 401);
+  assert.equal(getNextExpansionReminder(st)?.id, 'lift');
+  st.seenExpansionReminders.push('lift');
+
+  // Tahap 5: Buka Usaha Laundry Kiloan (Blok B + 301–303 penuh + Kang Ujang)
   st.staffHired = true;
   assert.equal(getNextExpansionReminder(st)?.id, 'laundry');
   st.seenExpansionReminders.push('laundry');
 
-  // Tahap 6: Upgrade Laundry Premium
+  // Tahap 6: Upgrade Laundry Premium (butuh Laundry dibuka + Mbak Rini + min 10 pelanggan)
   st.sideBusiness = 'laundry';
+  assert.equal(getNextExpansionReminder(st), null, 'belum siap sebelum Mbak Rini & 10 pelanggan');
+  st.laundryStaffHired = true;
+  ensureStoryProgress(st).laundryServedCount = 10;
   assert.equal(getNextExpansionReminder(st)?.id, 'laundry_mewah');
   st.seenExpansionReminders.push('laundry_mewah');
   assert.equal(getNextExpansionReminder(st), null);
@@ -194,11 +207,35 @@ test('aturan renovasi berjenjang: Cat → Taman & Fasad Mewah, Lt.2 Penuh → Te
   for (const id of [201, 202, 203]) fillRoom(st, id);
   assert.equal(canUseKosTheme(st), true);
 
-  // Laundry butuh Blok B + kamar 301–303 penuh + Kang Ujang
+  // Kang Ujang butuh Blok B + kamar 301–303 penuh
+  assert.equal(canHireKosGuard(st), false);
   st.upgrades.lahan_baru = true;
-  st.staffHired = true;
   st.rooms.push(createRoom(301, 1, 'B'), createRoom(302, 1, 'B'), createRoom(303, 1, 'B'));
-  assert.equal(canOpenLaundry(st), false);
+  assert.equal(canHireKosGuard(st), false);
   for (const id of [301, 302, 303]) fillRoom(st, id);
+  assert.equal(canHireKosGuard(st), true);
+
+  // Laundry butuh Blok B + kamar 301–303 penuh + Kang Ujang
+  assert.equal(canOpenLaundry(st), false);
+  st.staffHired = true;
   assert.equal(canOpenLaundry(st), true);
+
+  // Upgrade Laundry Premium butuh Laundry dibuka + Mbak Rini + min 10 pelanggan dilayani
+  assert.equal(canUpgradeLaundryMewah(st), false);
+  st.sideBusiness = 'laundry';
+  assert.equal(canUpgradeLaundryMewah(st), false);
+  st.laundryStaffHired = true;
+  const sp = ensureStoryProgress(st);
+  sp.laundryServedCount = 9;
+  assert.equal(canUpgradeLaundryMewah(st), false);
+  sp.laundryServedCount = 10;
+  assert.equal(canUpgradeLaundryMewah(st), true);
+
+  // Lift butuh Blok B Lantai 2 (401–403) + minimal 1 penghuni di Blok B Lt.2
+  assert.equal(canBuildLift(st), false);
+  st.upgrades.blok_b_lantai_2 = true;
+  st.rooms.push(createRoom(401, 2, 'B'), createRoom(402, 2, 'B'), createRoom(403, 2, 'B'));
+  assert.equal(canBuildLift(st), false);
+  fillRoom(st, 401);
+  assert.equal(canBuildLift(st), true);
 });

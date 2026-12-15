@@ -26,13 +26,17 @@ import {
   blockBFloor1Filled,
   canBuildBlockBFloor2,
   canBuildFloor2,
+  canBuildLift,
   canBuyFasadMewah,
   canBuyTamanMewah,
+  canHireKosGuard,
   canOpenBlockB,
   canOpenLaundry,
+  canUpgradeLaundryMewah,
   canUseKosTheme,
   ESSENTIAL_FURNITURE_SUMMARY,
   floor2RoomsFilled,
+  getKosGuardRequirements,
   getUpgradeRequirements,
   isBuildingPainted,
   occupiedCount,
@@ -461,8 +465,8 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
       const needsFloor2Pre = upg.id === 'lantai_2' && !canBuildFloor2(st);
       // Lantai 2 Blok B: wajib Blok B Lt.1 penuh (aturan 2).
       const needsBlockBPre = upg.id === 'blok_b_lantai_2' && !canBuildBlockBFloor2(st);
-      const needsLiftPre = upg.id === 'lift' && (!st.upgrades.lantai_2 || !st.upgrades.lahan_baru);
-      const needsLaundryPre = upg.id === 'laundry_mewah' && st.sideBusiness !== 'laundry';
+      const needsLiftPre = upg.id === 'lift' && !canBuildLift(st);
+      const needsLaundryPre = upg.id === 'laundry_mewah' && !canUpgradeLaundryMewah(st);
       const lockedByPre =
         needsTamanPre ||
         needsFasadPre ||
@@ -491,9 +495,9 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
                   : needsBlockBPre
                     ? 'Syarat Belum Lengkap'
                     : needsLiftPre
-                      ? 'Butuh Lt.2 & Blok B'
+                      ? 'Syarat Belum Lengkap'
                       : needsLaundryPre
-                        ? 'Buka Laundry Dulu'
+                        ? 'Syarat Belum Lengkap'
                         : formatRp(upg.price);
       const reqs = bought ? [] : getUpgradeRequirements(st, upg.id);
       const showReqBox = reqs.length > 0 && reqs.some((r) => !r.met);
@@ -656,7 +660,18 @@ function renderShopPetSection(ctx: ShopSectionCtx): string {
 function renderShopStaffSection(ctx: ShopSectionCtx): string {
   const { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds } = ctx;
     const staffOwned = Boolean(st.staffHired);
-    const canBuyStaff = !staffOwned && st.money >= 2_500_000;
+    const staffUnlocked = canHireKosGuard(st);
+    const staffReqs = staffOwned ? [] : getKosGuardRequirements(st);
+    const staffReqHtml =
+      !staffOwned && staffReqs.some((r) => !r.met)
+        ? `<div class="phone-req-list">${staffReqs
+            .map(
+              (r) =>
+                `<div class="phone-req-item ${r.met ? 'met' : 'unmet'}"><span>${r.met ? '✓' : '✗'}</span><span>${r.label}</span></div>`,
+            )
+            .join('')}</div>`
+        : '';
+    const canBuyStaff = !staffOwned && staffUnlocked && st.money >= 2_500_000;
     const laundryStaffOwned = Boolean(st.laundryStaffHired);
     const hasLaundry = st.sideBusiness === 'laundry';
     const canBuyLaundryStaff = !laundryStaffOwned && hasLaundry && st.money >= 1_500_000;
@@ -666,11 +681,12 @@ function renderShopStaffSection(ctx: ShopSectionCtx): string {
             <span class="phone-renov-tag tag-staf">Staf Kos</span>
             <div class="phone-shop-card-name">Kang Ujang (Staf Kos)</div>
             <div class="phone-shop-card-meta">Auto sapu halaman &amp; jaga kos</div>
+            ${staffReqHtml}
             ${
               staffOwned
                 ? staffSalaryPanel('ujang', st)
                 : `<button id="phone-hire-staff" class="phone-shop-btn ${canBuyStaff ? 'buy' : 'locked'}" ${canBuyStaff ? '' : 'disabled'}>
-              ${formatRp(2_500_000)}
+              ${!staffUnlocked ? 'Syarat Belum Lengkap' : formatRp(2_500_000)}
             </button>`
             }
           </div>

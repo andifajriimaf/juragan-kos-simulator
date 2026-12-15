@@ -5,7 +5,10 @@
 // 1b. Tema Kos: Lantai 2 Blok A jadi + kamar Lt.2 Blok A (201–203) terisi penuh.
 // 2. Lahan Blok B: Lantai 2 Blok A jadi + kamar Lt.2 Blok A (201–203) terisi penuh + 7 kebutuhan pokok lengkap.
 // 3. Lantai 2 Blok B: Lantai 2 Blok A + Blok B ada + kamar Lt.1 Blok B (301–303) terisi penuh + 7 kebutuhan pokok lengkap.
-// 4. Laundry Kiloan: Lahan Blok B ada + kamar Lt.1 Blok B (301–303) terisi penuh + penjaga kos (Kang Ujang) direkrut.
+// 4. Rekrut Kang Ujang: Lahan Blok B sudah dibeli + kamar Lt.1 Blok B (301–303) terisi penuh.
+// 5. Laundry Kiloan: Lahan Blok B ada + kamar Lt.1 Blok B (301–303) terisi penuh + penjaga kos (Kang Ujang) direkrut.
+// 6. Upgrade Laundry Premium: Laundry dibuka + Staf Laundry (Mbak Rini) direkrut + minimal 10 pelanggan Laundry dilayani.
+// 7. Lift Antar Lantai: Lantai 2 Blok B (401–403) sudah dibangun + minimal 1 penghuni di Blok B Lt.2.
 // 7 kebutuhan pokok per kamar: Kasur (Busa/Springbed), Pendingin (Kipas/AC), Meja (Belajar/Setup),
 // Lemari, Kloset, Shower, dan Wastafel. Dekor & upgrade mewah bersifat opsional.
 
@@ -144,14 +147,103 @@ export function canUseKosTheme(state: GameState): boolean {
   return Boolean(state.upgrades.lantai_2) && floor2RoomsFilled(state);
 }
 
-/** Penjaga kos (Kang Ujang) sudah direkrut — syarat buka laundry (aturan 4). */
+export const LAUNDRY_PREMIUM_MIN_CUSTOMERS = 10;
+
+/** Penjaga kos (Kang Ujang) sudah direkrut — syarat buka laundry. */
 export function hasKosGuard(state: GameState): boolean {
   return Boolean(state.staffHired);
+}
+
+/** Syarat rekrut Kang Ujang: Lahan Blok B sudah dibeli + kamar Lt.1 Blok B (301–303) penuh. */
+export function canHireKosGuard(state: GameState): boolean {
+  return Boolean(state.upgrades.lahan_baru) && blockBFloor1Filled(state);
+}
+
+/** Checklist syarat rekrut Kang Ujang untuk ditampilkan di tab Staf HP. */
+export function getKosGuardRequirements(state: GameState): UpgradeRequirementItem[] {
+  const rooms = roomsOf(state, 'B', 1);
+  const total = Math.max(rooms.length, 3);
+  const hasBlokB = Boolean(state.upgrades.lahan_baru);
+  return [
+    { label: 'Beli Lahan Blok B dulu', met: hasBlokB },
+    {
+      label: hasBlokB
+        ? `Kamar 301–303 terisi penuh (${occupiedCount(rooms)}/${total})`
+        : 'Kamar 301–303 terisi penuh (0/3)',
+      met: blockBFloor1Filled(state),
+    },
+  ];
+}
+
+/** Ringkasan syarat belum terpenuhi untuk rekrut Kang Ujang (toast). */
+export function kosGuardMissingRequirements(state: GameState): string[] {
+  const missing: string[] = [];
+  if (!state.upgrades.lahan_baru) {
+    missing.push('beli Lahan Blok B dulu');
+  }
+  const rooms = roomsOf(state, 'B', 1);
+  if (!blockBFloor1Filled(state)) {
+    missing.push(`penuhi kamar 301–303 (${occupiedCount(rooms)}/${Math.max(rooms.length, 3)})`);
+  }
+  return missing;
 }
 
 /** Syarat buka Laundry Kiloan Blok B: Blok B dibeli + kamar Lt.1 Blok B (301–303) penuh + Kang Ujang direkrut. */
 export function canOpenLaundry(state: GameState): boolean {
   return Boolean(state.upgrades.lahan_baru) && blockBFloor1Filled(state) && hasKosGuard(state);
+}
+
+/** Jumlah total pelanggan Laundry yang pernah dilayani. */
+export function totalLaundryServed(state: GameState): number {
+  return Math.max(state.story?.laundryServedCount ?? 0, state.laundry?.todayCustomersServed ?? 0);
+}
+
+/** Syarat Upgrade Laundry Premium: Laundry dibuka + Mbak Rini direkrut + minimal 10 pelanggan dilayani. */
+export function canUpgradeLaundryMewah(state: GameState): boolean {
+  return (
+    state.sideBusiness === 'laundry' &&
+    Boolean(state.laundryStaffHired) &&
+    totalLaundryServed(state) >= LAUNDRY_PREMIUM_MIN_CUSTOMERS
+  );
+}
+
+/** Ringkasan syarat belum terpenuhi untuk Upgrade Laundry Premium (toast). */
+export function laundryMewahMissingRequirements(state: GameState): string[] {
+  const missing: string[] = [];
+  if (state.sideBusiness !== 'laundry') {
+    missing.push('buka usaha Laundry Kiloan dulu');
+  }
+  if (!state.laundryStaffHired) {
+    missing.push('rekrut Mbak Rini (Staf Laundry)');
+  }
+  const served = totalLaundryServed(state);
+  if (served < LAUNDRY_PREMIUM_MIN_CUSTOMERS) {
+    missing.push(`layani minimal ${LAUNDRY_PREMIUM_MIN_CUSTOMERS} pelanggan Laundry (${served}/${LAUNDRY_PREMIUM_MIN_CUSTOMERS})`);
+  }
+  return missing;
+}
+
+/** Minimal 1 kamar di Blok B Lantai 2 (401–403) sudah terisi penghuni. */
+export function blockBFloor2HasTenant(state: GameState): boolean {
+  return occupiedCount(roomsOf(state, 'B', 2)) >= 1;
+}
+
+/** Syarat Pasang Lift: Lantai 2 Blok B sudah dibangun + minimal 1 penghuni di Blok B Lt.2 (401–403). */
+export function canBuildLift(state: GameState): boolean {
+  return Boolean(state.upgrades.blok_b_lantai_2) && blockBFloor2HasTenant(state);
+}
+
+/** Ringkasan syarat belum terpenuhi untuk Pasang Lift (toast). */
+export function liftMissingRequirements(state: GameState): string[] {
+  const missing: string[] = [];
+  if (!state.upgrades.blok_b_lantai_2) {
+    missing.push('bangun Lantai 2 Blok B (Kamar 401–403) dulu');
+  }
+  const occ = occupiedCount(roomsOf(state, 'B', 2));
+  if (occ < 1) {
+    missing.push(`isi minimal 1 kamar di Blok B Lt.2 (${occ}/1)`);
+  }
+  return missing;
 }
 
 /** Checklist syarat terstruktur untuk ditampilkan di kartu Renovasi HP. */
@@ -246,14 +338,27 @@ export function getUpgradeRequirements(
     ];
   }
   if (upgradeId === 'lift') {
+    const hasBlokBLt2 = Boolean(state.upgrades.blok_b_lantai_2);
+    const occ = occupiedCount(roomsOf(state, 'B', 2));
     return [
-      { label: 'Bangun Lantai 2 Blok A', met: Boolean(state.upgrades.lantai_2) },
-      { label: 'Beli Lahan Blok B', met: Boolean(state.upgrades.lahan_baru) },
+      { label: 'Bangun Lantai 2 Blok B (Kamar 401–403)', met: hasBlokBLt2 },
+      {
+        label: hasBlokBLt2
+          ? `Minimal 1 penghuni di Blok B Lt.2 (${Math.min(1, occ)}/1)`
+          : 'Minimal 1 penghuni di Blok B Lt.2 (0/1)',
+        met: blockBFloor2HasTenant(state),
+      },
     ];
   }
   if (upgradeId === 'laundry_mewah') {
+    const served = totalLaundryServed(state);
     return [
       { label: 'Buka Usaha Laundry Kiloan dulu', met: state.sideBusiness === 'laundry' },
+      { label: 'Rekrut Mbak Rini (Staf Laundry)', met: Boolean(state.laundryStaffHired) },
+      {
+        label: `Layani min. ${LAUNDRY_PREMIUM_MIN_CUSTOMERS} pelanggan Laundry (${Math.min(LAUNDRY_PREMIUM_MIN_CUSTOMERS, served)}/${LAUNDRY_PREMIUM_MIN_CUSTOMERS})`,
+        met: served >= LAUNDRY_PREMIUM_MIN_CUSTOMERS,
+      },
     ];
   }
   if (upgradeId === 'kolam_mewah') {
@@ -380,7 +485,7 @@ const EXPANSION_REMINDER_SPECS: readonly ExpansionReminderSpec[] = [
     actionSublabel: 'Langsung buka HP → Renovasi untuk Pasang Lift Antar Lantai',
     dismissLabel: 'Nanti Saja',
     text: (_kos, player) =>
-      `"Selamat atas berdirinya Blok B, ${player}! Karena Lantai 2 Blok A dan Lahan Blok B sudah jadi, sekarang kamu sudah bisa Pasang Lift Antar Lantai biar penghuni makin nyaman."`,
+      `"Selamat, ${player}! Lantai 2 Blok B (401–403) sudah berdiri dan mulai terisi penghuni. Sekarang kamu sudah bisa Pasang Lift Antar Lantai biar anak kos makin nyaman!"`,
   },
   {
     id: 'blok_b_lantai_2',
@@ -410,7 +515,7 @@ const EXPANSION_REMINDER_SPECS: readonly ExpansionReminderSpec[] = [
     actionSublabel: 'Langsung buka HP → Renovasi untuk Upgrade Laundry Premium',
     dismissLabel: 'Nanti Saja',
     text: (kos, player) =>
-      `"Selamat atas dibukanya Laundry Kiloan di ${kos}, ${player}! Kalau modal sudah siap Rp 3 juta, kamu sudah bisa Upgrade Laundry Premium biar pindah ke gedung Laundry besar di sebelah kanan!"`,
+      `"Laundry Kiloan ${kos} makin ramai sampai tembus 10+ pelanggan dan Mbak Rini sudah sigap membantu, ${player}! Sekarang kamu sudah memenuhi syarat Upgrade Laundry Premium ke gedung besar!"`,
   },
 ];
 
@@ -421,13 +526,13 @@ function isExpansionReminderReady(state: GameState, id: ExpansionReminderId): bo
     case 'lahan_baru':
       return !state.upgrades.lahan_baru && canOpenBlockB(state);
     case 'lift':
-      return !state.upgrades.lift && Boolean(state.upgrades.lantai_2) && Boolean(state.upgrades.lahan_baru);
+      return !state.upgrades.lift && canBuildLift(state);
     case 'blok_b_lantai_2':
       return !state.upgrades.blok_b_lantai_2 && canBuildBlockBFloor2(state);
     case 'laundry':
       return state.sideBusiness !== 'laundry' && canOpenLaundry(state);
     case 'laundry_mewah':
-      return !state.upgrades.laundry_mewah && state.sideBusiness === 'laundry';
+      return !state.upgrades.laundry_mewah && canUpgradeLaundryMewah(state);
   }
 }
 
