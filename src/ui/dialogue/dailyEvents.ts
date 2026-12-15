@@ -204,7 +204,9 @@ function tryDilemmaCardDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
   // 3) Dilemma Card (1x per 1-2 days, always 2 clear trade-off choices!)
   const daysSinceDil = host.state.day - (sp.lastDilemmaDay ?? 0);
   if (daysSinceDil >= 2) {
-    const avail = DILEMMA_CARDS.filter((d) => host.state.day >= d.minDay);
+    const avail = DILEMMA_CARDS.filter(
+      (d) => host.state.day >= d.minDay && !(d.id === 'perang_harga_melati' && sp.kosMelatiBought)
+    );
     if (avail.length > 0) {
       sp.lastDilemmaDay = host.state.day;
       const card = avail[host.state.day % avail.length];
