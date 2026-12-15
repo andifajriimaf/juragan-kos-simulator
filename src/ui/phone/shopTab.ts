@@ -28,7 +28,9 @@ import {
   canBuildFloor2,
   canBuildLift,
   canBuyFasadMewah,
+  canBuyRakSepatu,
   canBuyTamanMewah,
+  canBuyWifiPro,
   canHireKosGuard,
   canOpenBlockB,
   canOpenLaundry,
@@ -39,6 +41,7 @@ import {
   getKosGuardRequirements,
   getUpgradeRequirements,
   isBuildingPainted,
+  isHiddenUpgrade,
   occupiedCount,
 } from '../../game/progressionRules.ts';
 
@@ -454,10 +457,19 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
       `;
     // Aturan progresi: Blok B butuh Lantai 2 dibangun + kamar Lt.2 Blok A penuh.
     const blockBUnlocked = canOpenBlockB(st);
-    const filteredUpgrades = GLOBAL_UPGRADES.filter((u) => rf === 'all' || upgCategoryOf(u.id) === rf);
+    const requestedRakRoom = !st.upgrades.rak_sepatu
+      ? st.rooms.find(
+          (r) => r.tenant?.complaint && !r.tenant.complaint.resolved && r.tenant.complaint.kind === 'rak_sepatu'
+        )
+      : undefined;
+    const filteredUpgrades = GLOBAL_UPGRADES.filter(
+      (u) => !isHiddenUpgrade(u.id) && (rf === 'all' || upgCategoryOf(u.id) === rf)
+    );
     const upgCards = filteredUpgrades.map((upg) => {
       const bought = st.upgrades[upg.id];
       const buyOnSiteOnly = upg.id === 'lahan_baru' && !bought;
+      const needsWifiPre = upg.id === 'wifi_pro' && !canBuyWifiPro(st);
+      const needsRakPre = upg.id === 'rak_sepatu' && !canBuyRakSepatu(st);
       const needsTamanPre = upg.id === 'taman_mewah' && !canBuyTamanMewah(st);
       const needsFasadPre = upg.id === 'fasad_mewah' && !canBuyFasadMewah(st);
       const needsZone2 = upg.id === 'kolam_mewah' && !st.upgrades.lahan_baru;
@@ -468,6 +480,8 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
       const needsLiftPre = upg.id === 'lift' && !canBuildLift(st);
       const needsLaundryPre = upg.id === 'laundry_mewah' && !canUpgradeLaundryMewah(st);
       const lockedByPre =
+        needsWifiPre ||
+        needsRakPre ||
         needsTamanPre ||
         needsFasadPre ||
         needsZone2 ||
@@ -484,21 +498,25 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
           ? blockBUnlocked
             ? 'Beli di Papan Lahan Sebelah'
             : 'Syarat Belum Lengkap'
-          : needsTamanPre
-            ? 'Cat Bangunan Dulu'
-            : needsFasadPre
-              ? 'Syarat Belum Lengkap'
-              : needsZone2
-                ? 'Buka Blok B Dulu'
-                : needsFloor2Pre
+          : needsWifiPre
+            ? 'Tunggu Komplain WiFi'
+            : needsRakPre
+              ? 'Tunggu Diminta Anak Kos'
+              : needsTamanPre
+                ? 'Cat Bangunan Dulu'
+                : needsFasadPre
                   ? 'Syarat Belum Lengkap'
-                  : needsBlockBPre
-                    ? 'Syarat Belum Lengkap'
-                    : needsLiftPre
+                  : needsZone2
+                    ? 'Buka Blok B Dulu'
+                    : needsFloor2Pre
                       ? 'Syarat Belum Lengkap'
-                      : needsLaundryPre
+                      : needsBlockBPre
                         ? 'Syarat Belum Lengkap'
-                        : formatRp(upg.price);
+                        : needsLiftPre
+                          ? 'Syarat Belum Lengkap'
+                          : needsLaundryPre
+                            ? 'Syarat Belum Lengkap'
+                            : formatRp(upg.price);
       const reqs = bought ? [] : getUpgradeRequirements(st, upg.id);
       const showReqBox = reqs.length > 0 && reqs.some((r) => !r.met);
       const needsEssentialsHint =
@@ -516,12 +534,18 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
               : ''
           }</div>`
         : '';
-      const isReqUpg = upg.id === 'wifi_pro' && Boolean(requestedWifiRoom);
+      const reqRoomForUpg =
+        upg.id === 'wifi_pro'
+          ? requestedWifiRoom
+          : upg.id === 'rak_sepatu'
+            ? requestedRakRoom
+            : undefined;
+      const isReqUpg = Boolean(reqRoomForUpg);
       const showLoanHint = upg.id === 'lantai_2' && !bought && !lockedByPre && !canBuy;
       return `
           <div class="phone-shop-card ${bought ? 'installed' : ''}${isReqUpg ? ' shop-requested' : ''}">
             <span class="phone-renov-tag tag-${cat}">${upgBadgeLabel(cat)}</span>
-            <div class="phone-shop-card-name">${upg.name}${isReqUpg && requestedWifiRoom ? ` <span class="shop-req-badge">Diminta K.${requestedWifiRoom.id}</span>` : ''}</div>
+            <div class="phone-shop-card-name">${upg.name}${isReqUpg && reqRoomForUpg ? ` <span class="shop-req-badge">Diminta K.${reqRoomForUpg.id}</span>` : ''}</div>
             <div class="phone-shop-card-meta">+${upg.ratingBonus.toFixed(2)} Rating</div>
             ${reqListHtml}
             <button class="phone-shop-btn ${bought ? 'done' : canBuy ? 'buy' : 'locked'}" data-shop-upg="${upg.id}" ${canBuy ? '' : 'disabled'}>

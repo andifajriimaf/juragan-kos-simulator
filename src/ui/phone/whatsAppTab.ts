@@ -214,7 +214,14 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
         const fulfilled =
           (complaint.kind === 'ac' && Boolean(room.furniture.ac)) ||
           (complaint.kind === 'paint' && room.wallPaint === complaint.targetPaint) ||
-          (complaint.kind === 'wifi_pro' && Boolean(st.upgrades.wifi_pro));
+          (complaint.kind === 'wifi_pro' && Boolean(st.upgrades.wifi_pro)) ||
+          (complaint.kind === 'rak_sepatu' && Boolean(st.upgrades.rak_sepatu));
+        const guideText =
+          complaint.kind === 'wifi_pro'
+            ? 'Panduan: klik <b>Buka Toko</b> di bawah untuk langsung ke <b>Renovasi → Fasilitas → Router WiFi Fiber 100Mbps</b>, lalu kembali ke WA ini untuk konfirmasi.'
+            : complaint.kind === 'rak_sepatu'
+              ? 'Panduan: klik <b>Buka Toko</b> di bawah untuk langsung ke <b>Renovasi → Fasilitas → Rak Sepatu Bersama</b>, lalu kembali ke WA ini untuk konfirmasi.'
+              : 'Buka Toko untuk pasang barang/cat yang diminta (+0,25★ Rating & sewa kamar naik)';
         actionHtml = fulfilled
           ? `
               <div class="wa-action-card">
@@ -227,7 +234,7 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
           : `
               <div class="wa-action-card">
                 <div class="wa-action-title">Permintaan Upgrade Kamar ${room.id}</div>
-                <div class="wa-action-sub">Buka Toko untuk pasang barang/cat yang diminta (+0,25★ Rating &amp; sewa kamar naik)</div>
+                <div class="wa-action-sub">${guideText}</div>
                 <button data-wa-action="shop" data-wa-room="${latest.roomIndex}" data-wa-kind="${complaint.kind}" class="btn-primary">Buka Toko [B]</button>
               </div>
             `;

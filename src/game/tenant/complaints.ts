@@ -1,12 +1,20 @@
 import { getWallPaint } from '../../data/data.ts';
 import type { RoomState, TenantComplaint } from '../../types.ts';
 
-/** Pick a random emergency complaint for a room; AC issues only appear when the room has an AC. */
+export interface ComplaintSpawnContext {
+  blockAFull?: boolean;
+  hasWifiPro?: boolean;
+  hasRakSepatu?: boolean;
+  occupiedCount?: number;
+}
+
+/** Pick a random complaint/request for a room; AC/WiFi/Rak Sepatu only appear when relevant. */
 export function createRandomComplaintForRoom(
   targetRoom: RoomState,
   day: number,
   random: () => number = Math.random,
-  chapterLevel = 6
+  chapterLevel = 6,
+  ctx?: ComplaintSpawnContext
 ): TenantComplaint {
   const earlyScale = chapterLevel <= 5 ? 0.4 : 1;
   const scaleRepair = (base: number) => Math.max(15_000, Math.round((base * earlyScale) / 5_000) * 5_000);
@@ -36,6 +44,22 @@ export function createRandomComplaintForRoom(
       message: 'Juragan, AC kamar saya bocor netes air nih! Tolong panggil teknisi AC ya.',
       rewardMoney: 0,
       repairCost: scaleRepair(135_000),
+    });
+  }
+  if (ctx?.blockAFull && !ctx.hasWifiPro) {
+    emergencies.push({
+      kind: 'wifi_pro',
+      message:
+        'Juragan, kosan makin rame jadi WiFi sering lemot dipakai bareng-bareng! Bisa upgrade ke Router WiFi Fiber 100Mbps? (Klik "Buka Toko" di bawah → Renovasi → Fasilitas)',
+      rewardMoney: 0,
+    });
+  }
+  if ((ctx?.occupiedCount ?? 0) >= 2 && !ctx?.hasRakSepatu) {
+    emergencies.push({
+      kind: 'rak_sepatu',
+      message:
+        'Juragan, sandal & sepatu di teras mulai berantakan nih. Boleh pasang Rak Sepatu Bersama? (Klik "Buka Toko" di bawah → Renovasi → Fasilitas)',
+      rewardMoney: 0,
     });
   }
   const pick = emergencies[Math.floor(random() * emergencies.length)];

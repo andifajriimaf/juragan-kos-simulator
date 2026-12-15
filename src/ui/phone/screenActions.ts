@@ -232,7 +232,7 @@ function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {
         } else if (kind === 'ac') {
           host.shopCategory = 'furnitur';
           host.activeTab = 'shop';
-        } else if (kind === 'wifi_pro') {
+        } else if (kind === 'wifi_pro' || kind === 'rak_sepatu') {
           host.renovasiFilter = 'fasilitas';
           host.activeTab = 'renovasi';
         } else {
