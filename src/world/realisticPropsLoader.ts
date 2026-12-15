@@ -42,7 +42,7 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
 
 function loadAcProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 1. Realistic Air Conditioner (.glb) centered & scaled cleanly inside every room's AC slot
-  loader.load('./models/props/ac.glb', (gltf) => {
+  loader.load('./models/props/ac.glb?v=3', (gltf) => {
     const tpl = gltf.scene;
     const b = new THREE.Box3().setFromObject(tpl);
     const sz = b.getSize(new THREE.Vector3());
@@ -71,7 +71,7 @@ function loadAcProp(host: RealisticPropsHost, loader: ReturnType<typeof createGl
 function loadBasinProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 2. Realistic Porcelain Basin (.glb) mounted on every room's bathroom vanity (desktop only; mobile keeps lightweight built-in basin to save 2.4MB x 12 rooms VRAM)
   if (!host.isMobileGpu) {
-    loader.load('./models/props/basin.glb', (gltf) => {
+    loader.load('./models/props/basin.glb?v=3', (gltf) => {
       const tpl = gltf.scene;
       const b = new THREE.Box3().setFromObject(tpl);
       const sz = b.getSize(new THREE.Vector3());
@@ -97,7 +97,7 @@ function loadBasinProp(host: RealisticPropsHost, loader: ReturnType<typeof creat
 
 function loadEamesChairProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 3. Realistic Eames Chair (.glb) mounted on every room's study desk
-  loader.load('./models/props/chair_eames.glb', (gltf) => {
+  loader.load('./models/props/chair_eames.glb?v=3', (gltf) => {
     const tpl = gltf.scene;
     for (const mount of host.chairModelGroups) {
       const clone = tpl.clone(true);
@@ -146,7 +146,7 @@ function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<typeof cre
 
 function loadBedProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 4b. Realistic 3D Bed (.glb) mounted on every room's bed & luxury bed slots
-  loader.load('./models/props/bed.glb?v=2', (gltf) => {
+  loader.load('./models/props/bed.glb?v=3', (gltf) => {
     const tpl = gltf.scene;
     for (const entry of host.bedModelGroups) {
       entry.group.clear();
@@ -159,7 +159,9 @@ function loadBedProp(host: RealisticPropsHost, loader: ReturnType<typeof createG
           c.receiveShadow = true;
           if (entry.isLuxury && c.name === 'Plane001' && c.material instanceof THREE.MeshStandardMaterial) {
             const luxMat = c.material.clone();
+            luxMat.map = null;
             luxMat.color.setHex(0xe11d48);
+            luxMat.needsUpdate = true;
             c.material = luxMat;
           }
         }
@@ -187,7 +189,7 @@ function loadMapleProp(host: RealisticPropsHost, loader: ReturnType<typeof creat
 
 function loadLightSwitchProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 4e. Wall Light Switch (.glb) mounted beside every room's door
-  loader.load('./models/props/light_switch.glb', (gltf) => {
+  loader.load('./models/props/light_switch.glb?v=3', (gltf) => {
     const tpl = gltf.scene;
     for (const mount of host.lightSwitchMounts) {
       mount.clear();
@@ -205,7 +207,7 @@ function loadLightSwitchProp(host: RealisticPropsHost, loader: ReturnType<typeof
 
 function loadStandingFanProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
   // 4f. Realistic 3D Standing Fan (.glb) mounted on every room's fan slot (facing bed/center)
-  loader.load('./models/props/fan_room.glb?v=2', (gltf) => {
+  loader.load('./models/props/fan_room.glb?v=3', (gltf) => {
     const tpl = gltf.scene;
     for (const fg of host.fanModelGroups) {
       fg.clear();
