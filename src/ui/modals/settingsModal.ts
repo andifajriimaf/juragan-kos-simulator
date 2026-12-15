@@ -4,6 +4,7 @@
 // modal punya modul sendiri; teks & perilaku tiap tombolnya tidak diubah.
 
 import type { GameState } from '../../types.ts';
+import { ensureStoryProgress } from '../../story/story.ts';
 import { renderSettingsModalHtml, type SettingsTab } from '../settings/settingsContent.ts';
 import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, TEXT_SCALES } from '../settings/textScale.ts';
 import {
@@ -338,6 +339,9 @@ function bindSettingsMiscActions(host: SettingsModalHost): void {
     next.kosName = before.kosName;
     next.branchCount = nextBranch;
     next.money = 1_500_000;
+    if (before.story?.seenEndings?.length) {
+      ensureStoryProgress(next).seenEndings = [...before.story.seenEndings];
+    }
     host.replaceState(next);
     host.syncAndSave();
     host.closeModal();

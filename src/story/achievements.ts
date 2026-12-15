@@ -86,7 +86,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     desc: 'Ganti cat luar bangunan kos atau renovasi Taman/Fasad Mewah.',
     rewardMoney: 220_000,
     rewardRating: 0.15,
-    isUnlocked: (st) => Boolean(st.exteriorPaint || st.upgrades.taman_mewah || st.upgrades.fasad_mewah),
+    isUnlocked: (st) => Boolean((st.exteriorPaint && st.exteriorPaint !== 'default') || st.upgrades.taman_mewah || st.upgrades.fasad_mewah),
   },
   {
     id: 'expand_block_b',
@@ -99,7 +99,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'block_b_floor2',
     title: 'Menara Kembar Blok B',
-    desc: 'Bangun Lantai 2 Blok B (Kamar 303–304) untuk kapasitas 12 kamar.',
+    desc: 'Bangun Lantai 2 Blok B (Kamar 401–403) untuk kapasitas 12 kamar.',
     rewardMoney: 600_000,
     rewardRating: 0.2,
     isUnlocked: (st) => Boolean(st.upgrades.blok_b_lantai_2),
@@ -115,7 +115,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'beat_rival',
     title: 'Kalahkan Juragan Somad!',
-    desc: 'Lampaui Rating (≥ 4.4) & jumlah penghuni (≥ 5) Kos Megah milik rival sebelah.',
+    desc: 'Lampaui Rating (≥ 4.4) & jumlah penghuni (≥ 5) Kos Melati milik rival sebelah.',
     rewardMoney: 400_000,
     rewardRating: 0.2,
     isUnlocked: (st) => st.rating >= 4.4 && st.rooms.filter((r) => r.tenant !== null).length >= 5,

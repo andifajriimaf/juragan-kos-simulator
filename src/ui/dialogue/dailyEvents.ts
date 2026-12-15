@@ -65,9 +65,11 @@ function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
       host.state.rooms.forEach((r) => {
         if (r.tenant) host.adjustTenantSatisfaction(r.tenant, opt.satisfactionAllDelta);
       });
-      if (ev.id === 'kerja_bakti' && isA) {
-        const sp = ensureStoryProgress(host.state);
-        sp.communityEventsDone = (sp.communityEventsDone ?? 0) + 1;
+      if (isA && (ev.id === 'kerja_bakti' || ev.id === 'tujuh_belasan' || ev.id === 'banjir_kampung' || ev.id === 'posyandu_donor' || ev.id === 'bazar_umkm')) {
+        const spCur = ensureStoryProgress(host.state);
+        spCur.communityEventsDone = (spCur.communityEventsDone ?? 0) + 1;
+      }
+      if ((ev.id === 'kerja_bakti' || ev.id === 'banjir_kampung') && isA) {
         host.state.trashSpots.forEach((s) => {
           if (s.roomIndex === null) s.active = false;
         });
@@ -331,15 +333,19 @@ export function maybeTriggerDailyDramaDialog(host: DailyEventsHost): void {
       aLabel: 'Boleh banget! Suguhi kopi & gorengan (Rp 30.000)',
       aSub: 'Video viral! +0,25★ Rating & bonus endorse +Rp 300.000',
       onA: () => {
-        if (host.state.money >= 30_000) {
-          host.state.money -= 30_000;
+        if (host.state.testMode || host.state.money >= 30_000) {
+          const cost = host.state.testMode ? 0 : 30_000;
+          host.state.money -= cost;
           host.state.money += 300_000;
           host.state.totalEarned += 300_000;
           host.clampRating(0.25);
-          host.logBankTx('Viral Review Kosan oleh Konten Kreator', 270_000, 'lainnya');
+          host.logBankTx('Viral Review Kosan oleh Konten Kreator', 300_000 - cost, 'lainnya');
           sfx.playCash();
           host.world.spawnPlayerFeedback('cash');
-          host.toast('Video kosanmu FYP! Dapat +Rp 270.000 bersih & +0,25★ Rating!');
+          host.toast(`Video kosanmu FYP! Dapat +${formatRupiah(300_000 - cost)} bersih & +0,25★ Rating!`);
+        } else {
+          sfx.playAlert();
+          host.toast('Saldo belum cukup Rp 30.000 untuk suguhkan kopi & gorengan.', 'warn');
         }
         host.closeModal();
         host.syncAndSave();
@@ -385,15 +391,16 @@ export function maybeTriggerDailyDramaDialog(host: DailyEventsHost): void {
       aLabel: 'Ikut Kerja Bakti & Traktir Gorengan (Rp 35.000)',
       aSub: 'Semua sampah halaman bersih +0,20★ Rating',
       onA: () => {
-        const sp = ensureStoryProgress(host.state);
-        sp.communityEventsDone = (sp.communityEventsDone ?? 0) + 1;
-        if (host.state.money >= 35_000) {
-          host.state.money -= 35_000;
+        if (host.state.testMode || host.state.money >= 35_000) {
+          const spCur = ensureStoryProgress(host.state);
+          spCur.communityEventsDone = (spCur.communityEventsDone ?? 0) + 1;
+          const cost = host.state.testMode ? 0 : 35_000;
+          host.state.money -= cost;
           host.state.trashSpots.forEach((t) => {
             t.active = false;
           });
           host.clampRating(0.2);
-          host.logBankTx('Kerja Bakti RT & Gorengan Warga', -35_000, 'lainnya');
+          if (cost > 0) host.logBankTx('Kerja Bakti RT & Gorengan Warga', -cost, 'lainnya');
           sfx.playSweep();
           host.world.spawnPlayerFeedback('sparkle');
           host.toast('Kerja bakti sukses! Halaman kinclong & warga makin akrab (+0,20★)!');

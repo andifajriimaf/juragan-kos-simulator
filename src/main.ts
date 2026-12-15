@@ -1637,6 +1637,12 @@ class JuraganKosGame {
   private updateSeasonEventOnNewDay(events: string[]) {
     const lvl = this.getEffectiveUnlockLevel();
     const calDate = ((this.state.day - 1) % 30) + 1;
+    const seasonMeta = getSeasonForDay(this.state.day);
+    if (seasonMeta.dayInSeason === 1 && this.state.day > 1) {
+      events.push(`${seasonMeta.icon} ${seasonMeta.label} telah tiba! Nikmati suasana & cuaca baru selama 10 hari ke depan.`);
+    }
+    this.state.weather = pickWeatherForSeason(seasonMeta.id, Math.random());
+
     if (lvl < 3) {
       this.state.activeSeasonEvent = {
         kind: 'normal',
@@ -1644,6 +1650,17 @@ class JuraganKosGame {
         desc: 'Naik ke Level 3 untuk membuka Event Musiman (Tanggal Tua, Musim Maba, Hujan Ekstrem, & Lebaran).',
         dayStarted: this.state.day,
       };
+      return;
+    }
+    if (lvl >= 5 && this.state.day % 28 === 0) {
+      this.state.activeSeasonEvent = {
+        kind: 'lebaran',
+        label: 'Pekan Lebaran & Mudik',
+        desc: 'Suasana Lebaran! Kamu bisa bagi THR Staf (Rp 150.000) di HP untuk bonus +0,20★ rating.',
+        dayStarted: this.state.day,
+        thrPaid: false,
+      };
+      events.push('🌙 Pekan Lebaran tiba! Cek HP → CariKos & Event buat bagi THR staf & raih rating tinggi.');
       return;
     }
     if (calDate >= 25) {
@@ -1658,22 +1675,6 @@ class JuraganKosGame {
       }
       return;
     }
-    if (lvl >= 5 && this.state.day % 28 === 0) {
-      this.state.activeSeasonEvent = {
-        kind: 'lebaran',
-        label: 'Pekan Lebaran & Mudik',
-        desc: 'Suasana Lebaran! Kamu bisa bagi THR Staf (Rp 150.000) di HP untuk bonus +0,20★ rating.',
-        dayStarted: this.state.day,
-        thrPaid: false,
-      };
-      events.push('🌙 Pekan Lebaran tiba! Cek HP → CariKos & Event buat bagi THR staf & raih rating tinggi.');
-      return;
-    }
-    const seasonMeta = getSeasonForDay(this.state.day);
-    if (seasonMeta.dayInSeason === 1 && this.state.day > 1) {
-      events.push(`${seasonMeta.icon} ${seasonMeta.label} telah tiba! Nikmati suasana & cuaca baru selama 10 hari ke depan.`);
-    }
-    this.state.weather = pickWeatherForSeason(seasonMeta.id, Math.random());
 
     const cycle = Math.floor((this.state.day - 1) / 4) % 3;
     if (cycle === 1) {
