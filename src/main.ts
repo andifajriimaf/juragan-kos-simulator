@@ -312,6 +312,7 @@ class JuraganKosGame {
   private titleBootFramesLeft = 45;
   private introWalkActive = false;
   private introCamElapsed = 0;
+  private signGlanceLeft = 0;
   private firstProspectScheduled = false;
   private elapsed = 0;
   // Adaptive render quality: lower the pixel ratio when actual GPU frame time stays over budget.
@@ -4414,6 +4415,7 @@ class JuraganKosGame {
     }
     const sp = ensureStoryProgress(this.state);
     if (!sp.prologueSeen) return;
+    if (this.checkDay1IntroBeats(sp)) return;
     const reminder = getNextExpansionReminder(this.state);
     if (!reminder) return;
 
@@ -4697,7 +4699,13 @@ class JuraganKosGame {
       this.world.playPakRtGesture('celebrate', 1.3);
       this.world.playPlayerGesture('nod', 0.9);
       this.closeModal();
-      this.showPakRtNameReaction(chosen, pakRtPortrait);
+      this.controls.setEnabled(false);
+      this.signGlanceLeft = 1.25;
+      this.toast(`Papan nama "${chosen}" terpasang di gerbang depan!`, 'ok');
+      window.setTimeout(() => {
+        this.signGlanceLeft = 0;
+        this.showPakRtNameReaction(chosen, pakRtPortrait);
+      }, 1250);
     };
     document.getElementById('btn-confirm-intro-kos')?.addEventListener('click', confirm);
     inp?.addEventListener('keydown', (e) => {
@@ -5380,6 +5388,7 @@ class JuraganKosGame {
     }
     if (onTitleScreen) this.updateTitleCamera();
     else if (this.introWalkActive) this.updateIntroCinematicCamera(dt);
+    else if (this.signGlanceLeft > 0) this.updateSignGlanceCamera(dt);
     if (!this.isMobileDevice && this.world.consumeShadowDirty()) {
       this.renderer.shadowMap.needsUpdate = true;
     }
@@ -5610,6 +5619,99 @@ class JuraganKosGame {
           }
         }
       }
+  }
+
+  private updateSignGlanceCamera(dt: number) {
+    this.signGlanceLeft = Math.max(0, this.signGlanceLeft - dt);
+    const t = 1 - this.signGlanceLeft / 1.25;
+    const s = t * t * (3 - 2 * t);
+    // Smooth 1.25s hero glance onto the newly installed front gate nameplate.
+    const cx = 1.4 - 0.85 * s;
+    const cy = 2.25 + 0.25 * s;
+    const cz = 7.75 - 0.55 * s;
+    this.camera.position.set(cx, cy, cz);
+    this.camera.lookAt(0.0, 2.75, 5.65);
+  }
+
+  private checkDay1IntroBeats(sp: ReturnType<typeof ensureStoryProgress>): boolean {
+    if (this.state.testMode || sp.claimedChapters.length > 0) return false;
+    const done = sp.completedSideStories;
+    const kosName = this.state.kosName || 'Kos Berkah';
+
+    // Beat 1: Bu Dewi brings a free welcome Es Teh (+25% energy) once yard trash is all swept!
+    if (!done.includes('intro_bu_dewi_esteh') && this.state.trashSpots.every((t) => !t.active)) {
+      done.push('intro_bu_dewi_esteh');
+      this.save();
+      sfx.playBell();
+      this.openRpgDialogue({
+        speakerName: 'Bu Dewi',
+        speakerRole: 'Tetangga · Pemilik Warung Pecel',
+        portrait: this.portraitForStreetNpc('Bu Dewi'),
+        text: `"Wah, bersih banget halamannya, ${this.state.player.name}! Saya Bu Dewi, tetangga warung seberang. Ini saya bawakan Es Teh Manis gratis buat Juragan baru ${kosName} biar makin semangat beres-beres!"`,
+        choices: [
+          {
+            label: 'Terima kasih banyak, Bu Dewi! (+25% Energi)',
+            sublabel: 'Minum Es Teh Manis segar',
+            tone: 'success',
+            onSelect: () => {
+              sfx.playCash();
+              this.state.energy = Math.min(100, (this.state.energy ?? 100) + 25);
+              this.save();
+              this.updateHUD();
+              this.closeModal();
+              this.toast('Segar! Energi bertambah +25% dari Es Teh Bu Dewi.', 'ok');
+            },
+          },
+        ],
+      });
+      return true;
+    }
+
+    // Beat 2: Rival Juragan Somad passes by on the sidewalk & taunts once Room 103 lamp is fixed!
+    if (!done.includes('intro_somad_taunt') && this.state.rooms.every((r) => !r.lampBroken)) {
+      done.push('intro_somad_taunt');
+      this.save();
+      this.openRpgDialogue({
+        speakerName: 'Juragan Somad',
+        speakerRole: 'Rival · Pemilik Kos Sebelah',
+        portrait: {
+          gender: 'male',
+          outfitStyle: 'batik',
+          skinColor: 0xc68642,
+          hairColor: 0x1c1917,
+          shirtColor: 0x334155,
+          pantsColor: 0x0f172a,
+          accessory: 'glasses',
+        },
+        text: `"Hehe, cuma ganti bohlam doang? Kosan tua tembok kelupas kayak ${kosName} ini paling sebulan juga tutup lagi! Anak kos zaman sekarang maunya kos rapi & mewah, bukan bangunan terbengkalai."`,
+        choices: [
+          {
+            label: '"Lihat saja nanti, Juragan Somad!"',
+            sublabel: 'Buktikan kosan ini bakal jadi kebanggaan RT 04',
+            tone: 'primary',
+            onSelect: () => {
+              sfx.playClick();
+              this.closeModal();
+              this.toast('Tekad membara! Rapikan, cat luar, & buat Juragan Somad melongo!', 'ok');
+            },
+          },
+          {
+            label: '"Pelan-pelan saja, yang penting berkah."',
+            sublabel: 'Tetap tenang & fokus melayani penghuni (+0,05 Rating)',
+            tone: 'success',
+            onSelect: () => {
+              sfx.playClick();
+              this.clampRating(0.05, 'story');
+              this.save();
+              this.closeModal();
+              this.toast('Sikap tenangmu dipuji warga sekitar (+0,05 Rating).', 'ok');
+            },
+          },
+        ],
+      });
+      return true;
+    }
+    return false;
   }
 
   private updateIntroCinematicCamera(dt: number) {
