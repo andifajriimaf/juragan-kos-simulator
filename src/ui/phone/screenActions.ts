@@ -7,7 +7,7 @@
 import type { FurnitureType, GameState, GlobalUpgradeType, KosThemeId, StaffId, WallPaintId, YardDecorId } from '../../types.ts';
 import { sfx } from '../../audio/index.ts';
 import type { PhoneAppTab, PhoneCallbacks } from './JuraganPhoneUI.ts';
-import type { ShopCategoryTab } from './shopTab.ts';
+import type { RenovasiFilter, ShopCategoryTab } from './shopTab.ts';
 import type { BillingBlockFilter } from './billingTab.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, type PhoneTheme } from './themeTab.ts';
 import { createTapDebounce } from '../../game/core/qaResilience.ts';
@@ -25,7 +25,7 @@ export interface PhoneScreenHost {
   billingBlock: BillingBlockFilter;
   shopCategory: ShopCategoryTab;
   shopRoomIdx: number;
-  renovasiFilter: 'all' | 'fasad' | 'ekspansi' | 'fasilitas';
+  renovasiFilter: RenovasiFilter;
   bankTab: 'ringkasan' | 'pinjaman' | 'mutasi';
   rivalTab: 'rival' | 'cerita' | 'prestasi';
   rivalAchTab: 'active' | 'claimed' | 'all';
@@ -457,7 +457,7 @@ function handlePhoneShopSection(ctx: PhoneClickCtx): boolean {
   const renovBtn = pick('[data-renov-filter]');
   if (renovBtn) {
     click();
-    host.renovasiFilter = renovBtn.dataset.renovFilter as 'all' | 'fasad' | 'ekspansi' | 'fasilitas';
+    host.renovasiFilter = renovBtn.dataset.renovFilter as RenovasiFilter;
     host.render();
     return true;
   }
