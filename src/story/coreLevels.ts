@@ -252,7 +252,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     id: 7,
     title: 'Level 7: Kalahkan Rival Juragan Somad',
     narrative:
-      'Kos sudah besar dan sibuk! Rekrut Kang Ujang, tambah penghuni, dan salip reputasi Kos Megah Seberang.',
+      'Kos sudah besar dan sibuk! Rekrut Kang Ujang, tambah penghuni, dan salip reputasi Kos Melati Seberang.',
     objectiveLabel: 'Selesaikan 3 misi menyaingi rival',
     rewardMoney: 750_000,
     rewardRating: 0.35,
@@ -342,7 +342,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     id: 10,
     title: 'Level 10: Menara Kembar Blok B',
     narrative:
-      'Antrean pencari kos makin panjang setelah Kolam Koi viral! Bangun Lantai 2 Blok B (Kamar 303–304) untuk kapasitas 12 kamar.',
+      'Antrean pencari kos makin panjang setelah Kolam Koi viral! Bangun Lantai 2 Blok B (Kamar 401–403) untuk kapasitas 12 kamar.',
     objectiveLabel: 'Ekspansi Lantai 2 Blok B & ramaikan kamar',
     rewardMoney: 900_000,
     rewardRating: 0.25,
