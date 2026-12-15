@@ -487,7 +487,7 @@ export function maybeTriggerDailyDramaDialog(host: DailyEventsHost): void {
       aLabel: 'Ikut Penilaian Lomba Sekarang!',
       aSub: 'Rating ≥ 3,5★ & bersih → Menang +Rp 350.000 & +0,30★',
       onA: () => {
-        const clean = !host.state.trashSpots.some((t) => t.active);
+        const clean = !host.state.trashSpots.some((t) => t.active && t.roomIndex === null);
         if (host.state.rating >= 3.5 && clean) {
           host.state.money += 350_000;
           host.state.totalEarned += 350_000;
@@ -516,14 +516,7 @@ export function maybeTriggerDailyDramaDialog(host: DailyEventsHost): void {
   host.openRpgDialogue({
     speakerName: pick.speaker,
     speakerRole: pick.role,
-    portrait: {
-      gender: 'male',
-      outfitStyle: 'batik',
-      skinColor: 0xd9a074,
-      hairColor: 0x1c1917,
-      shirtColor: 0xea580c,
-      pantsColor: 0x1e293b,
-    },
+    portrait: host.portraitForStreetNpc(pick.speaker),
     text: pick.text,
     choices: [
       { label: pick.aLabel, sublabel: pick.aSub, tone: 'success', onSelect: pick.onA },
