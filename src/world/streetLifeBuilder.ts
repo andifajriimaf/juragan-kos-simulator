@@ -326,6 +326,20 @@ function bakeMeshToParentGeo(mesh: THREE.Mesh): THREE.BufferGeometry {
 }
 
 function splitCarWheelsIntoPivots(host: StreetLifeHost, root: THREE.Object3D): THREE.Object3D[] {
+    // Prefer pre-pivoted wheel nodes (e.g. jeep_compass.glb Wheel_FL/FR/BL/BR) for zero runtime splitting cost
+    const namedWheels: THREE.Object3D[] = [];
+    for (const wn of ['Wheel_FL', 'Wheel_FR', 'Wheel_BL', 'Wheel_BR']) {
+      const w = root.getObjectByName(wn);
+      if (w) {
+        w.userData.spinAxis = 'x';
+        w.userData.spinDir = 1;
+        namedWheels.push(w);
+      }
+    }
+    if (namedWheels.length === 4) {
+      return namedWheels;
+    }
+
     const tireMesh = root.getObjectByName('Tire') as THREE.Mesh | undefined;
     const rimsMesh = root.getObjectByName('Rims') as THREE.Mesh | undefined;
     if (!tireMesh || !tireMesh.geometry || !tireMesh.parent) return [];
