@@ -3,14 +3,17 @@ import type { GameState } from '../types';
 import { isStaffOnStrike } from '../game/economy/staffSalary';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 
-/** Waypoint patroli halaman Kang Ujang (dideklarasikan statis agar zero-allocation per frame). */
-const STAFF_PATROL_WAYPOINTS: ReadonlyArray<readonly [number, number]> = [
-  [-1.2, 4.4],
-  [3.3, 3.6],
-  [3.5, 0.9],
-  [0.6, 0.85],
-  [-1.4, 1.5],
+/** Waypoint patroli halaman Kang Ujang (lega dari kolam, kursi taman lama, tangga, & pagar; zero-allocation per frame). */
+export const STAFF_PATROL_WAYPOINTS: ReadonlyArray<readonly [number, number]> = [
+  [-1.0, 4.2],
+  [2.6, 4.0],
+  [2.8, 1.2],
+  [0.4, 1.1],
+  [-1.1, 1.8],
 ];
+
+/** Posisi jaga gerbang sore-malam Kang Ujang (lega dari pagar depan z=5,65). */
+export const STAFF_NIGHT_GUARD_POS: readonly [number, number] = [-2.1, 4.95];
 
 export interface StaffSystemHost {
   readonly staffRig: AnimatedFbxCharacter | null;
@@ -25,6 +28,9 @@ export interface StaffSystemHost {
   readonly laundryStaffBasketClean: THREE.Object3D | null;
   readonly animFrameParity: number;
   staffWaitTimer: number;
+  staffStuckTimer: number;
+  staffLastX: number;
+  staffLastZ: number;
   staffPatrolIdx: number;
   staffDirX: number;
   staffDirZ: number;
@@ -58,24 +64,28 @@ export function updateStaffSystem(
       let guardFaceYaw: number | null = null;
       let waiting = false;
       const chasingGuest = Boolean(state.nightGuest.active && host.nightGuestRig);
+      const isPatrolling = !chasingGuest && state.timeOfDay < 17.5;
 
       if (chasingGuest && host.nightGuestRig) {
         const np = host.nightGuestRig.group.position;
         tx = np.x;
         tz = np.z + 0.9;
         host.staffWaitTimer = 0;
+        host.staffStuckTimer = 0;
       } else if (state.timeOfDay >= 17.5) {
-        tx = -2.3;
-        tz = 5.35;
+        tx = STAFF_NIGHT_GUARD_POS[0];
+        tz = STAFF_NIGHT_GUARD_POS[1];
         guardFaceYaw = 0;
         host.staffWaitTimer = 0;
+        host.staffStuckTimer = 0;
       } else {
         const [wx, wz] = STAFF_PATROL_WAYPOINTS[host.staffPatrolIdx % STAFF_PATROL_WAYPOINTS.length];
         tx = wx;
         tz = wz;
         const distToWp = Math.hypot(tx - sp.x, tz - sp.z);
-        if (distToWp <= 0.22) {
+        if (distToWp <= 0.28) {
           waiting = true;
+          host.staffStuckTimer = 0;
           host.staffWaitTimer += dt;
           if (host.staffWaitTimer >= 2.4) {
             host.staffWaitTimer = 0;
@@ -89,9 +99,11 @@ export function updateStaffSystem(
       const dz = tz - sp.z;
       const dStaff = Math.hypot(dx, dz);
       const speed = chasingGuest ? 2.25 : 1.28;
-      const isMoving = !waiting && dStaff > 0.18;
+      const isMoving = !waiting && dStaff > 0.2;
       if (isMoving) {
-        const { dirX, dirZ } = host.steerAroundActors(host.staffRig.group, sp, dx, dz, state, false);
+        const prevX = sp.x;
+        const prevZ = sp.z;
+        const { dirX, dirZ } = host.steerAroundActors(host.staffRig.group, sp, dx, dz, state, true);
         const blend = Math.min(1, dt * 6.5);
         host.staffDirX += (dirX - host.staffDirX) * blend;
         host.staffDirZ += (dirZ - host.staffDirZ) * blend;
@@ -104,6 +116,26 @@ export function updateStaffSystem(
         sp.z += nz * step;
         sp.y = 0.02;
         host.resolveNpcColliderPushout(sp, state, false);
+
+        // Deteksi macet ringan: jika langkah efektif sangat kecil selama >= 1,6 detik saat patroli, lanjut ke waypoint berikutnya.
+        if (isPatrolling) {
+          const movedFromSample = Math.hypot(sp.x - host.staffLastX, sp.z - host.staffLastZ);
+          const movedThisFrame = Math.hypot(sp.x - prevX, sp.z - prevZ);
+          if (movedFromSample < 0.14 && movedThisFrame < dt * speed * 0.45) {
+            host.staffStuckTimer += dt;
+            if (host.staffStuckTimer >= 1.6) {
+              host.staffStuckTimer = 0;
+              host.staffWaitTimer = 0;
+              host.staffPatrolIdx = (host.staffPatrolIdx + 1) % STAFF_PATROL_WAYPOINTS.length;
+              host.staffLastX = sp.x;
+              host.staffLastZ = sp.z;
+            }
+          } else {
+            host.staffStuckTimer = 0;
+            host.staffLastX = sp.x;
+            host.staffLastZ = sp.z;
+          }
+        }
 
         const targetYaw = Math.atan2(nx, nz);
         let diff = targetYaw - host.staffRig.group.rotation.y;

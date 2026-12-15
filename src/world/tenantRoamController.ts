@@ -161,9 +161,6 @@ function updateRoamIdleMode(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx:
         if (state.upgrades.lahan_baru && state.sideBusiness === 'warung') {
           facilitySpots.push([17.55, 2.75, Math.PI / 2]);
         }
-        if (state.yardDecor?.gazebo_taman) {
-          facilitySpots.push([-3.55, 2.8, -Math.PI * 0.5]);
-        }
         const farFacilitySpots = facilitySpots.filter((s) => Math.hypot(s[0] - pos.x, s[1] - pos.z) >= 2.2);
 
         if (!atBenchSeat && freeBench && roll < 0.16) {
@@ -488,9 +485,6 @@ function pickYardSpotForRoam(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx
       if (state.sideBusiness === 'warung') {
         spots.push([17.55, 2.75, Math.PI / 2]);
       }
-    }
-    if (state.yardDecor?.gazebo_taman) {
-      spots.push([-3.55, 2.8, -Math.PI * 0.5]);
     }
 
     const takenCoords: [number, number][] = [];

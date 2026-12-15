@@ -7866,10 +7866,27 @@ body.reduce-motion .hud-level-pop {
   gap: 4px;
   margin-top: 3px;
 }
+.settings-shell .setting-grid-2,
+.settings-shell .setting-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.settings-shell .setting-grid-2 button,
+.settings-shell .setting-grid-3 button,
+.settings-shell .setting-slot-actions button {
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.25;
+  text-align: center;
+  min-width: 0;
+}
 .settings-shell .setting-slot-chip {
   background: #f5ead8;
   color: #57534e;
   border: 1px solid #e7d3b5;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .settings-shell .setting-slot-actions {
   display: flex;
