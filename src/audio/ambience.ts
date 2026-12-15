@@ -19,9 +19,11 @@ export class AmbiencePlayer {
   private cicadaCooldown = 4.5;
   private breezeCooldown = 9.0;
   private thunderCooldown = 14.0;
-  private baksoCooldown = 24.0;
-  private vendorBellCooldown = 28.0;
-  private rondaCooldown = 30.0;
+  private baksoCooldown = 16.0;
+  private vendorBellCooldown = 22.0;
+  private rondaCooldown = 26.0;
+  private tokekCooldown = 36.0;
+  private frogCooldown = 7.0;
   private trafficCooldown = 1.4;
   private footstepTimer = 0;
 
@@ -108,73 +110,92 @@ export class AmbiencePlayer {
       this.footstepTimer = 0.08;
     }
 
-    // Dynamic ambient nature SFX (morning birds, evening crickets, soft rain thunder)
+    // Dynamic Indonesian neighborhood & nature ambience (attenuated indoors instead of muted completely)
+    const indoorMul = isIndoors ? 0.38 : 1.0;
+    const isNightHour = timeOfDay >= 18.5 || timeOfDay < 5.3;
+
     if (this.isRaining) {
       this.thunderCooldown -= dt;
       if (this.thunderCooldown <= 0) {
         this.thunderCooldown = 18 + Math.random() * 20;
         this.playSoftThunder();
       }
-    } else if (timeOfDay >= 5.5 && timeOfDay < 16.5 && !isIndoors) {
-      if (timeOfDay < 8.5) {
+      if (isNightHour) {
+        this.frogCooldown -= dt;
+        if (this.frogCooldown <= 0) {
+          this.frogCooldown = 5.5 + Math.random() * 6.5;
+          this.playRainFrog(indoorMul);
+        }
+      }
+    } else if (timeOfDay >= 5.3 && timeOfDay < 16.5) {
+      if (timeOfDay < 8.8) {
         this.roosterCooldown -= dt;
         if (this.roosterCooldown <= 0) {
-          this.roosterCooldown = 26 + Math.random() * 18;
-          this.playRoosterCrow();
+          this.roosterCooldown = 18 + Math.random() * 14;
+          this.playRoosterCrow(indoorMul);
         }
       }
       this.birdCooldown -= dt;
       if (this.birdCooldown <= 0) {
-        this.birdCooldown = 7.5 + Math.random() * 8.5;
-        this.playBirdChirp();
+        this.birdCooldown = 4.8 + Math.random() * 5.8;
+        this.playBirdChirp(indoorMul);
       }
       if (timeOfDay >= 10.0 && timeOfDay < 17.5) {
         this.baksoCooldown -= dt;
         if (this.baksoCooldown <= 0) {
-          this.baksoCooldown = 28 + Math.random() * 22;
-          this.playBaksoClink();
+          this.baksoCooldown = 18 + Math.random() * 16;
+          this.playBaksoClink(indoorMul);
         }
       }
-      if (timeOfDay >= 12.0) {
+      if (timeOfDay >= 12.0 && !isIndoors) {
         this.breezeCooldown -= dt;
         if (this.breezeCooldown <= 0) {
-          this.breezeCooldown = 14 + Math.random() * 12;
+          this.breezeCooldown = 13 + Math.random() * 10;
           this.playSoftBreeze();
         }
       }
-    } else if (timeOfDay >= 16.5 && timeOfDay < 18.5 && !isIndoors) {
+    } else if (timeOfDay >= 16.5 && timeOfDay < 18.5) {
       // Cozy Indonesian golden-hour / senja ambience: gentle cicadas (tonggeret), returning birds, & street vendor bell
       this.cicadaCooldown -= dt;
       if (this.cicadaCooldown <= 0) {
-        this.cicadaCooldown = 6.5 + Math.random() * 6.0;
-        this.playCicadaHum();
+        this.cicadaCooldown = 4.5 + Math.random() * 4.2;
+        this.playCicadaHum(indoorMul);
       }
       this.birdCooldown -= dt;
       if (this.birdCooldown <= 0) {
-        this.birdCooldown = 10.0 + Math.random() * 9.0;
-        this.playBirdChirp();
+        this.birdCooldown = 7.5 + Math.random() * 6.5;
+        this.playBirdChirp(indoorMul);
       }
       this.vendorBellCooldown -= dt;
       if (this.vendorBellCooldown <= 0) {
-        this.vendorBellCooldown = 26 + Math.random() * 20;
-        this.playStreetVendorBell();
+        this.vendorBellCooldown = 20 + Math.random() * 16;
+        this.playStreetVendorBell(indoorMul);
       }
-      this.breezeCooldown -= dt;
-      if (this.breezeCooldown <= 0) {
-        this.breezeCooldown = 12 + Math.random() * 10;
-        this.playSoftBreeze();
+      if (!isIndoors) {
+        this.breezeCooldown -= dt;
+        if (this.breezeCooldown <= 0) {
+          this.breezeCooldown = 11 + Math.random() * 9;
+          this.playSoftBreeze();
+        }
       }
-    } else if ((timeOfDay >= 18.5 || timeOfDay < 5.2) && !isIndoors) {
+    } else if (isNightHour) {
+      // Iconic Indonesian night crickets (jangkrik) — rhythmic & softly audible even inside rooms
       this.cricketCooldown -= dt;
       if (this.cricketCooldown <= 0) {
-        this.cricketCooldown = 3.2 + Math.random() * 4.5;
-        this.playCricketChirp();
+        this.cricketCooldown = 1.6 + Math.random() * 1.9;
+        this.playCricketChirp(indoorMul);
+      }
+      // Occasional distant house gecko (tokek) call at night
+      this.tokekCooldown -= dt;
+      if (this.tokekCooldown <= 0) {
+        this.tokekCooldown = 38 + Math.random() * 30;
+        this.playTokekCall(indoorMul);
       }
       if (timeOfDay >= 21.0 || timeOfDay < 3.5) {
         this.rondaCooldown -= dt;
         if (this.rondaCooldown <= 0) {
-          this.rondaCooldown = 34 + Math.random() * 24;
-          this.playKentongan();
+          this.rondaCooldown = 28 + Math.random() * 20;
+          this.playKentongan(indoorMul);
         }
       }
     }
@@ -214,8 +235,8 @@ export class AmbiencePlayer {
   }
 
   /** Realistic FM-synthesized Indonesian neighborhood songbird (burung gereja / kutilang) — stereo panned & independent of BGM mute */
-  private playBirdChirp() {
-    const volScale = this.core.effectiveAmbienceVol(0.022);
+  private playBirdChirp(volMul = 1) {
+    const volScale = this.core.effectiveAmbienceVol(0.028 * volMul);
     if (!this.core.ctx || volScale <= 0.001) return;
     const ctx = this.core.ctx;
     const now = ctx.currentTime;
@@ -280,62 +301,92 @@ export class AmbiencePlayer {
   }
 
   /** Iconic distant Indonesian tukang bakso / mie ayam ceramic bowl clink ("ting-ting-ting!") */
-  private playBaksoClink() {
+  private playBaksoClink(volMul = 1) {
     if (!this.core.ctx || this.core.settings.muted) return;
     const pan = (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.25);
     const hits = [0, 0.17, 0.34, 0.68, 0.85];
     for (const d of hits) {
-      this.core.tone(2480 + Math.random() * 60, 0.085, 'sine', 0.016, d, 2420, false, 3200, 'ambience', pan);
-      this.core.tone(4960, 0.045, 'triangle', 0.007, d, 4880, false, 5400, 'ambience', pan);
+      this.core.tone(2480 + Math.random() * 60, 0.085, 'sine', 0.02 * volMul, d, 2420, false, 3200, 'ambience', pan);
+      this.core.tone(4960, 0.045, 'triangle', 0.009 * volMul, d, 4880, false, 5400, 'ambience', pan);
     }
   }
 
   /** Soft distant Indonesian night patrol bamboo kentongan ("tok-tok-tok") */
-  private playKentongan() {
+  private playKentongan(volMul = 1) {
     if (!this.core.ctx || this.core.settings.muted) return;
     const pan = (Math.random() * 2 - 1) * 0.55;
     const hits = [0, 0.24, 0.48];
     for (const d of hits) {
-      this.core.tone(360, 0.09, 'triangle', 0.022, d, 290, false, 750, 'ambience', pan);
+      this.core.tone(360, 0.09, 'triangle', 0.026 * volMul, d, 290, false, 750, 'ambience', pan);
     }
   }
 
   /** Soft distant Indonesian morning rooster crow (kukuruyuk!) */
-  private playRoosterCrow() {
+  private playRoosterCrow(volMul = 1) {
     if (!this.core.ctx || this.core.settings.muted) return;
     const pan = (Math.random() * 2 - 1) * 0.6;
-    this.core.tone(540, 0.14, 'sawtooth', 0.022, 0, 620, false, 1400, 'ambience', pan);
-    this.core.tone(680, 0.13, 'sawtooth', 0.025, 0.16, 760, false, 1500, 'ambience', pan);
-    this.core.tone(720, 0.12, 'sawtooth', 0.024, 0.31, 660, false, 1400, 'ambience', pan);
-    this.core.tone(860, 0.52, 'sawtooth', 0.028, 0.45, 580, false, 1550, 'ambience', pan);
+    this.core.tone(540, 0.14, 'sawtooth', 0.025 * volMul, 0, 620, false, 1400, 'ambience', pan);
+    this.core.tone(680, 0.13, 'sawtooth', 0.028 * volMul, 0.16, 760, false, 1500, 'ambience', pan);
+    this.core.tone(720, 0.12, 'sawtooth', 0.026 * volMul, 0.31, 660, false, 1400, 'ambience', pan);
+    this.core.tone(860, 0.52, 'sawtooth', 0.03 * volMul, 0.45, 580, false, 1550, 'ambience', pan);
   }
 
-  private playCricketChirp() {
-    const f = 3850 + Math.random() * 250;
+  /** Layered Indonesian night crickets (jangkrik) with rhythmic 4–5 pulse chirps */
+  private playCricketChirp(volMul = 1) {
+    const f = 3950 + Math.random() * 320;
+    const pan = (Math.random() * 2 - 1) * 0.65;
+    const pulses = 4 + (Math.random() < 0.45 ? 1 : 0);
+    for (let i = 0; i < pulses; i++) {
+      this.core.tone(f, 0.042, 'sine', 0.028 * volMul, i * 0.068, f * 0.985, false, 4800, 'ambience', pan);
+      this.core.tone(f * 1.018, 0.036, 'triangle', 0.012 * volMul, i * 0.068 + 0.004, f * 0.995, false, 5200, 'ambience', pan);
+    }
+  }
+
+  /** Iconic distant Indonesian house gecko ("to-kek!") call at night */
+  private playTokekCall(volMul = 1) {
+    if (!this.core.ctx || this.core.settings.muted) return;
+    const pan = (Math.random() * 2 - 1) * 0.55;
+    const repeats = 2;
+    for (let i = 0; i < repeats; i++) {
+      const baseD = i * 0.95;
+      // "To-" (low resonant bark)
+      this.core.tone(420, 0.14, 'triangle', 0.02 * volMul, baseD, 340, false, 900, 'ambience', pan);
+      // "-kek!" (bright descending rasp)
+      this.core.tone(680, 0.24, 'triangle', 0.024 * volMul, baseD + 0.2, 410, false, 1300, 'ambience', pan);
+      this.core.noiseBurst(0.14, 0.012 * volMul, 'bandpass', 1100, 2.2, baseD + 0.2, false, 'ambience', pan);
+    }
+  }
+
+  /** Cozy Indonesian night-rain frog croak ("kong-kong") */
+  private playRainFrog(volMul = 1) {
+    if (!this.core.ctx || this.core.settings.muted) return;
     const pan = (Math.random() * 2 - 1) * 0.6;
-    for (let i = 0; i < 3; i++) {
-      this.core.tone(f, 0.045, 'sine', 0.018, i * 0.075, f * 0.98, false, undefined, 'ambience', pan);
+    const base = 210 + Math.random() * 45;
+    for (let i = 0; i < 2; i++) {
+      const d = i * 0.28;
+      this.core.tone(base, 0.16, 'triangle', 0.024 * volMul, d, base * 1.32, false, 720, 'ambience', pan);
+      this.core.tone(base * 2, 0.11, 'sine', 0.01 * volMul, d + 0.02, base * 2.4, false, 1100, 'ambience', pan);
     }
   }
 
   /** Soft Indonesian dusk cicada / tonggeret hum during golden hour (16:30–18:30) */
-  private playCicadaHum() {
+  private playCicadaHum(volMul = 1) {
     if (!this.core.ctx || this.core.settings.muted) return;
     const pan = (Math.random() * 2 - 1) * 0.65;
     const base = 4200 + Math.random() * 320;
-    this.core.tone(base, 0.95, 'sine', 0.011, 0, base * 0.99, false, 4800, 'ambience', pan);
-    this.core.tone(base * 1.012, 0.9, 'sine', 0.008, 0.04, base * 1.005, false, 4800, 'ambience', pan);
+    this.core.tone(base, 0.95, 'sine', 0.015 * volMul, 0, base * 0.99, false, 4800, 'ambience', pan);
+    this.core.tone(base * 1.012, 0.9, 'sine', 0.011 * volMul, 0.04, base * 1.005, false, 4800, 'ambience', pan);
   }
 
   /** Soft distant afternoon street-vendor handbell (es podeng / tahu bulat / kue putu vibe) */
-  private playStreetVendorBell() {
+  private playStreetVendorBell(volMul = 1) {
     if (!this.core.ctx || this.core.settings.muted) return;
     const pan = (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.25);
     const hits = [0, 0.22, 0.44];
     for (let i = 0; i < hits.length; i++) {
       const f = i === 1 ? 1567.98 : 1318.51; // E6 - G6 - E6 gentle bell
-      this.core.tone(f, 0.18, 'sine', 0.013, hits[i], f * 0.995, false, 2400, 'ambience', pan);
-      this.core.tone(f * 2, 0.09, 'triangle', 0.005, hits[i], f * 1.99, false, 4200, 'ambience', pan);
+      this.core.tone(f, 0.18, 'sine', 0.017 * volMul, hits[i], f * 0.995, false, 2400, 'ambience', pan);
+      this.core.tone(f * 2, 0.09, 'triangle', 0.007 * volMul, hits[i], f * 1.99, false, 4200, 'ambience', pan);
     }
   }
 
