@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import {
   canBuildBlockBFloor2,
   canBuildFloor2,
+  canBuyFasadMewah,
+  canBuyTamanMewah,
   canOpenBlockB,
+  canOpenLaundry,
+  canUseKosTheme,
   ESSENTIAL_FURNITURE_COUNT,
   floor2FurnitureComplete,
   getNextExpansionReminder,
@@ -11,6 +15,7 @@ import {
   groundFloorFurnitureComplete,
   groundFloorFullyOccupied,
   hasKosGuard,
+  isBuildingPainted,
   isRoomEssentialsComplete,
   roomEssentialsCount,
 } from '../src/game/progressionRules.ts';
@@ -162,4 +167,38 @@ test('pengingat Pak RT Hendra muncul berurutan saat syarat tiap tahap (1–6) te
   assert.equal(getNextExpansionReminder(st)?.id, 'laundry_mewah');
   st.seenExpansionReminders.push('laundry_mewah');
   assert.equal(getNextExpansionReminder(st), null);
+});
+
+test('aturan renovasi berjenjang: Cat → Taman & Fasad Mewah, Lt.2 Penuh → Tema Kos, Blok B Lt.1 Penuh → Laundry', () => {
+  const st = createInitialState();
+
+  // Awal kumuh: belum dicat → Taman & Fasad Mewah terkunci
+  assert.equal(isBuildingPainted(st), false);
+  assert.equal(canBuyTamanMewah(st), false);
+  assert.equal(canBuyFasadMewah(st), false);
+
+  // Setelah Rapikan & Cat Bangunan → Taman terbuka, Fasad Mewah masih tunggu 101–103 penuh
+  st.exteriorPaint = 'krem_cerah';
+  assert.equal(isBuildingPainted(st), true);
+  assert.equal(canBuyTamanMewah(st), true);
+  assert.equal(canBuyFasadMewah(st), false);
+
+  for (const id of [101, 102, 103]) fillRoom(st, id);
+  assert.equal(canBuyFasadMewah(st), true);
+
+  // Tema Kos butuh Lantai 2 jadi + kamar 201–203 penuh
+  assert.equal(canUseKosTheme(st), false);
+  st.upgrades.lantai_2 = true;
+  st.rooms.push(createRoom(201, 2, 'A'), createRoom(202, 2, 'A'), createRoom(203, 2, 'A'));
+  assert.equal(canUseKosTheme(st), false);
+  for (const id of [201, 202, 203]) fillRoom(st, id);
+  assert.equal(canUseKosTheme(st), true);
+
+  // Laundry butuh Blok B + kamar 301–303 penuh + Kang Ujang
+  st.upgrades.lahan_baru = true;
+  st.staffHired = true;
+  st.rooms.push(createRoom(301, 1, 'B'), createRoom(302, 1, 'B'), createRoom(303, 1, 'B'));
+  assert.equal(canOpenLaundry(st), false);
+  for (const id of [301, 302, 303]) fillRoom(st, id);
+  assert.equal(canOpenLaundry(st), true);
 });

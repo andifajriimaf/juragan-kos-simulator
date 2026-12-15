@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { removeAndDispose } from './disposeObject.ts';
 
 export type ConstructionKind =
+  | 'cat_bangunan'
   | 'lantai_2'
   | 'lahan_baru'
   | 'lift'

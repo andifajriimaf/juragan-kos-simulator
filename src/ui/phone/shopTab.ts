@@ -23,11 +23,19 @@ import {
 } from '../../game/economy/staffSalary.ts';
 import { escapeHtml } from '../html.ts';
 import {
+  blockBFloor1Filled,
   canBuildBlockBFloor2,
   canBuildFloor2,
+  canBuyFasadMewah,
+  canBuyTamanMewah,
   canOpenBlockB,
+  canOpenLaundry,
+  canUseKosTheme,
   ESSENTIAL_FURNITURE_SUMMARY,
+  floor2RoomsFilled,
   getUpgradeRequirements,
+  isBuildingPainted,
+  occupiedCount,
 } from '../../game/progressionRules.ts';
 
 export type ShopCategoryTab = 'furnitur' | 'kamar_mandi' | 'dekor_cat' | 'renovasi' | 'peliharaan' | 'staf';
@@ -374,10 +382,18 @@ function renderShopDecorCatSection(ctx: ShopSectionCtx): string {
 function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
   const { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds } = ctx;
     const curBiz = SIDE_BUSINESS_CATALOG.find((b) => b.id === st.sideBusiness);
+    const blockBFloor1Rooms = st.rooms.filter((r) => (r.block ?? 'A') === 'B' && r.floor === 1);
+    const blockBFloor1Total = Math.max(blockBFloor1Rooms.length, 3);
     const laundryBizReqs = curBiz
       ? []
       : [
           { met: Boolean(st.upgrades.lahan_baru), label: 'Lahan Blok B sudah dibeli' },
+          {
+            met: blockBFloor1Filled(st),
+            label: st.upgrades.lahan_baru
+              ? `Kamar Lt.1 Blok B (301–303) penuh (${occupiedCount(blockBFloor1Rooms)}/${blockBFloor1Total})`
+              : 'Kamar Lt.1 Blok B (301–303) penuh (0/3)',
+          },
           { met: Boolean(st.staffHired), label: 'Penjaga Kos (Kang Ujang) sudah direkrut' },
         ];
     const showLaundryReqBox = laundryBizReqs.some((r) => !r.met);
@@ -389,20 +405,28 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
           )
           .join('')}</div>`
       : '';
-    const bizCanOpen = Boolean(st.upgrades.lahan_baru);
+    const bizCanOpen = Boolean(curBiz) || canOpenLaundry(st);
     const bizCardHtml = `
           <div class="phone-shop-card ${curBiz ? 'installed' : ''}">
             <span class="phone-renov-tag tag-ekspansi">Ekspansi</span>
             <div class="phone-shop-card-name">Laundry Kiloan Blok B</div>
             <div class="phone-shop-card-meta">${curBiz ? curBiz.name : 'Usaha sampingan di depan Blok B'}</div>
             ${laundryReqHtml}
-            <button id="phone-shop-side-biz" class="phone-shop-btn ${curBiz ? 'install' : bizCanOpen ? 'buy' : 'locked'}" ${bizCanOpen ? '' : 'disabled'}>${curBiz ? 'Kelola' : bizCanOpen ? 'Buka Usaha' : 'Buka Blok B Dulu'}</button>
+            <button id="phone-shop-side-biz" class="phone-shop-btn ${curBiz ? 'install' : bizCanOpen ? 'buy' : 'locked'}" ${bizCanOpen ? '' : 'disabled'}>${curBiz ? 'Kelola' : bizCanOpen ? 'Buka Usaha' : 'Syarat Belum Lengkap'}</button>
           </div>
         `;
     const upgCategoryOf = (id: GlobalUpgradeType): 'fasad' | 'taman' | 'ekspansi' | 'fasilitas' => {
       if (id === 'fasad_mewah') return 'fasad';
       if (id === 'taman_mewah' || id === 'kolam_mewah') return 'taman';
-      if (id === 'lantai_2' || id === 'lahan_baru' || id === 'blok_b_lantai_2') return 'ekspansi';
+      if (
+        id === 'lantai_2' ||
+        id === 'lahan_baru' ||
+        id === 'blok_b_lantai_2' ||
+        id === 'lift' ||
+        id === 'laundry_mewah'
+      ) {
+        return 'ekspansi';
+      }
       return 'fasilitas';
     };
     const upgBadgeLabel = (cat: 'fasad' | 'taman' | 'ekspansi' | 'fasilitas') =>
@@ -430,6 +454,8 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
     const upgCards = filteredUpgrades.map((upg) => {
       const bought = st.upgrades[upg.id];
       const buyOnSiteOnly = upg.id === 'lahan_baru' && !bought;
+      const needsTamanPre = upg.id === 'taman_mewah' && !canBuyTamanMewah(st);
+      const needsFasadPre = upg.id === 'fasad_mewah' && !canBuyFasadMewah(st);
       const needsZone2 = upg.id === 'kolam_mewah' && !st.upgrades.lahan_baru;
       // Lantai 2 Blok A: wajib kamar dasar penuh + furnitur dasar lengkap (aturan 1).
       const needsFloor2Pre = upg.id === 'lantai_2' && !canBuildFloor2(st);
@@ -438,6 +464,8 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
       const needsLiftPre = upg.id === 'lift' && (!st.upgrades.lantai_2 || !st.upgrades.lahan_baru);
       const needsLaundryPre = upg.id === 'laundry_mewah' && st.sideBusiness !== 'laundry';
       const lockedByPre =
+        needsTamanPre ||
+        needsFasadPre ||
         needsZone2 ||
         needsFloor2Pre ||
         needsBlockBPre ||
@@ -452,17 +480,21 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
           ? blockBUnlocked
             ? 'Beli di Papan Lahan Sebelah'
             : 'Syarat Belum Lengkap'
-          : needsZone2
-            ? 'Buka Blok B Dulu'
-            : needsFloor2Pre
+          : needsTamanPre
+            ? 'Cat Bangunan Dulu'
+            : needsFasadPre
               ? 'Syarat Belum Lengkap'
-              : needsBlockBPre
-                ? 'Syarat Belum Lengkap'
-                : needsLiftPre
-                  ? 'Butuh Lt.2 & Blok B'
-                  : needsLaundryPre
-                    ? 'Buka Laundry Dulu'
-                    : formatRp(upg.price);
+              : needsZone2
+                ? 'Buka Blok B Dulu'
+                : needsFloor2Pre
+                  ? 'Syarat Belum Lengkap'
+                  : needsBlockBPre
+                    ? 'Syarat Belum Lengkap'
+                    : needsLiftPre
+                      ? 'Butuh Lt.2 & Blok B'
+                      : needsLaundryPre
+                        ? 'Buka Laundry Dulu'
+                        : formatRp(upg.price);
       const reqs = bought ? [] : getUpgradeRequirements(st, upg.id);
       const showReqBox = reqs.length > 0 && reqs.some((r) => !r.met);
       const needsEssentialsHint =
@@ -523,19 +555,24 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
       ` : '';
     const playerLvl = st.testMode ? 10 : getCurrentPlayerLevel(st);
     const hasFloor2 = Boolean(st.upgrades.lantai_2);
+    const floor2Full = floor2RoomsFilled(st);
     const unlockedThemes = st.unlockedThemes ?? ['klasik'];
     const themeCards = showTema
       ? KOS_THEME_CATALOG.filter((t) => t.id !== 'klasik')
           .map((t) => {
             const isOwned = unlockedThemes.includes(t.id);
             const isActive = (st.kosTheme ?? 'klasik') === t.id;
-            const needsFloor2 = !hasFloor2 && !st.testMode;
-            const isLocked = needsFloor2 || playerLvl < t.unlockLevel;
+            const needsThemePre = !canUseKosTheme(st) && !st.testMode;
+            const isLocked = needsThemePre || playerLvl < t.unlockLevel;
             const canBuy = !isLocked && (isOwned || st.testMode || st.money >= t.price);
-            const lockText = needsFloor2 ? 'Terkunci · Bangun Lantai 2 dulu' : `Terkunci (Lv.${t.unlockLevel})`;
+            const lockText = !hasFloor2 && !st.testMode
+              ? 'Terkunci · Bangun Lantai 2 dulu'
+              : !floor2Full && !st.testMode
+                ? 'Terkunci · Penuhi Kamar 201–203'
+                : `Terkunci (Lv.${t.unlockLevel})`;
             return `
                 <div class="phone-shop-card ${isActive ? 'installed' : ''}">
-                  <span class="phone-renov-tag tag-fasad">Tema Fasad · ${needsFloor2 ? 'Syarat Lt.2' : `Lv.${t.unlockLevel}`}</span>
+                  <span class="phone-renov-tag tag-fasad">Tema Fasad · ${needsThemePre ? 'Syarat Lt.2 Penuh' : `Lv.${t.unlockLevel}`}</span>
                   <div class="phone-shop-card-name">${t.name}</div>
                   <div class="phone-shop-card-meta">${t.description}</div>
                   <button data-kos-theme="${t.id}" class="phone-shop-btn ${isActive ? 'done' : isLocked ? 'locked' : canBuy ? 'buy' : 'locked'}" ${isActive || !canBuy ? 'disabled' : ''}>
@@ -564,28 +601,24 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
         }).join('')
       : '';
     const specialCards = `${themeCards}${yardDecorCards}${plantCards}`;
-    const curExtPaint = st.exteriorPaint || 'default';
     const showExtPaint = rf === 'all' || rf === 'fasad';
-    const extPaintHtml = showExtPaint
+    const paintItem = EXTERIOR_PAINT_CATALOG.find((p) => p.id === 'krem_cerah') ?? EXTERIOR_PAINT_CATALOG[1];
+    const alreadyPainted = isBuildingPainted(st);
+    const canBuyPaint = !alreadyPainted && st.money >= paintItem.price;
+    const extPaintCardHtml = showExtPaint
       ? `
-          <div class="phone-sub-heading" style="margin:6px 0 6px;">Cat Luar Bangunan Kos</div>
-          <div class="phone-paint-grid" style="margin-bottom:10px;">
-            ${EXTERIOR_PAINT_CATALOG.map((p) => {
-              const active = curExtPaint === p.id;
-              const canAfford = active || st.money >= p.price;
-              return `
-                <button class="phone-paint-chip ${active ? 'active' : ''}" data-ext-paint="${p.id}" ${canAfford ? '' : 'disabled'}>
-                  <span class="phone-paint-dot" style="background:${p.swatch};"></span>
-                  <span>${p.name}</span>
-                  <small>${active ? 'Dipakai' : p.price === 0 ? 'Gratis' : formatRp(p.price)}</small>
-                </button>
-              `;
-            }).join('')}
+          <div class="phone-shop-card ${alreadyPainted ? 'installed' : ''}">
+            <span class="phone-renov-tag tag-fasad">Cat &amp; Fasad</span>
+            <div class="phone-shop-card-name">Rapikan &amp; Cat Bangunan Kos</div>
+            <div class="phone-shop-card-meta">Bersihkan dinding kusam &amp; cat ulang fasad jadi Krem Hangat rapi (+0.08★)</div>
+            <button class="phone-shop-btn ${alreadyPainted ? 'done' : canBuyPaint ? 'buy' : 'locked'}" data-ext-paint="${paintItem.id}" ${canBuyPaint ? '' : 'disabled'}>
+              ${alreadyPainted ? 'Sudah Dicat ✓' : formatRp(paintItem.price)}
+            </button>
           </div>
         `
       : '';
     const showBizCard = rf === 'all' || rf === 'ekspansi';
-    return `${filterBar}${extPaintHtml}<div class="phone-shop-grid">${upgCards}${showBizCard ? bizCardHtml : ''}${specialCards}</div>`;
+    return `${filterBar}<div class="phone-shop-grid">${extPaintCardHtml}${upgCards}${showBizCard ? bizCardHtml : ''}${specialCards}</div>`;
 }
 
 function renderShopPetSection(ctx: ShopSectionCtx): string {

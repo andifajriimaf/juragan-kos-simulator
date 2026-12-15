@@ -4,7 +4,7 @@
 
 import type { GameState, SideBusinessType } from '../../types.ts';
 import { formatRp as formatRupiah, SIDE_BUSINESS_CATALOG } from '../../data/data.ts';
-import { hasKosGuard } from '../../game/progressionRules.ts';
+import { blockBFloor1Filled, hasKosGuard } from '../../game/progressionRules.ts';
 import { sfx } from '../../audio/index.ts';
 
 /** Bagian `JuraganKosGame` yang dipakai modal usaha sampingan. */
@@ -37,9 +37,10 @@ export function openSideBusinessModal(host: SideBusinessModalHost): void {
     const isWarung = b.id === 'warung';
     const active = isWarung ? warungOwned : laundryOwned;
     const lockedBlokB = !isWarung && !hasBlokB;
-    // Aturan 3: laundry butuh penjaga kos (Kang Ujang) yang sudah direkrut.
-    const lockedNoGuard = !isWarung && !lockedBlokB && !hasKosGuard(st);
-    const locked = lockedBlokB || lockedNoGuard;
+    const lockedBlokBFull = !isWarung && !lockedBlokB && !blockBFloor1Filled(st);
+    // Aturan 4: laundry butuh Blok B + kamar Lt.1 Blok B (301–303) penuh + penjaga kos (Kang Ujang).
+    const lockedNoGuard = !isWarung && !lockedBlokB && !lockedBlokBFull && !hasKosGuard(st);
+    const locked = lockedBlokB || lockedBlokBFull || lockedNoGuard;
     return `
         <div class="shop-item">
           <div>
@@ -49,7 +50,7 @@ export function openSideBusinessModal(host: SideBusinessModalHost): void {
           ${lockedNoGuard && !active
             ? `<button class="btn-primary" id="btn-laundry-recruit-guard">Rekrut Penjaga Kos Dulu</button>`
             : `<button class="${active || locked ? 'btn-secondary' : 'btn-primary'} btn-pick-biz" data-biz="${b.id}" ${active || locked ? 'disabled' : ''}>
-            ${active ? 'Sedang Buka ✓' : lockedBlokB ? 'Butuh Blok B' : `Buka (${formatRupiah(b.price)})`}
+            ${active ? 'Sedang Buka ✓' : lockedBlokB ? 'Butuh Blok B' : lockedBlokBFull ? 'Penuhi K.301–303 Dulu' : `Buka (${formatRupiah(b.price)})`}
           </button>`}
         </div>
       `;
@@ -58,7 +59,7 @@ export function openSideBusinessModal(host: SideBusinessModalHost): void {
     'Usaha Sampingan Juragan',
     `
         <div class="dialog-bubble">
-          <b>Laundry Kiloan</b> buka di <b>Blok B</b> — butuh Lahan Blok B dan <b>penjaga kos (Kang Ujang)</b> yang sudah direkrut. Warung Tenda Pecel &amp; Sate dibuka terpisah dari plang lapaknya di trotoar seberang.
+          <b>Laundry Kiloan</b> buka di <b>Blok B</b> — butuh Lahan Blok B, <b>kamar lantai bawah Blok B (301–303) penuh</b>, dan <b>penjaga kos (Kang Ujang)</b> yang sudah direkrut. Warung Tenda Pecel &amp; Sate dibuka terpisah dari plang lapaknya di trotoar seberang.
         </div>
         <div class="shop-list">${cards}</div>
       `
@@ -73,6 +74,11 @@ export function openSideBusinessModal(host: SideBusinessModalHost): void {
       const spec = SIDE_BUSINESS_CATALOG.find((x) => x.id === id);
       if (!spec) return;
       const live = host.currentState();
+      if (id === 'laundry' && !blockBFloor1Filled(live)) {
+        sfx.playAlert();
+        host.toast('Penuhi dulu semua kamar lantai bawah Blok B (301–303) sebelum buka Laundry Kiloan!', 'danger');
+        return;
+      }
       if (id === 'laundry' && !hasKosGuard(live)) {
         sfx.playAlert();
         host.toast('Laundry Kiloan butuh penjaga kos! Rekrut Kang Ujang dulu di HP → Toko Online → Staf.', 'danger');
