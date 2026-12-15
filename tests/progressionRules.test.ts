@@ -5,7 +5,9 @@ import {
   canBuildFloor2,
   canBuildLift,
   canBuyFasadMewah,
+  canBuyRakSepatu,
   canBuyTamanMewah,
+  canBuyWifiPro,
   canHireKosGuard,
   canOpenBlockB,
   canOpenLaundry,
@@ -19,6 +21,7 @@ import {
   groundFloorFullyOccupied,
   hasKosGuard,
   isBuildingPainted,
+  isHiddenUpgrade,
   isRoomEssentialsComplete,
   roomEssentialsCount,
 } from '../src/game/progressionRules.ts';
@@ -238,4 +241,28 @@ test('aturan renovasi berjenjang: Cat → Taman & Fasad Mewah, Lt.2 Penuh → Te
   assert.equal(canBuildLift(st), false);
   fillRoom(st, 401);
   assert.equal(canBuildLift(st), true);
+
+  // WiFi Fiber butuh Blok A penuh (3/3) + komplain WiFi lemot di WA
+  const stWifi = createInitialState();
+  assert.equal(canBuyWifiPro(stWifi), false);
+  fillRoom(stWifi, 101);
+  stWifi.rooms[0].tenant!.complaint = { id: 'w1', kind: 'wifi_pro', message: 'WiFi lemot', rewardMoney: 0, resolved: false };
+  assert.equal(canBuyWifiPro(stWifi), false, 'belum boleh beli sebelum Blok A penuh 3/3');
+  fillRoom(stWifi, 102);
+  fillRoom(stWifi, 103);
+  assert.equal(canBuyWifiPro(stWifi), true);
+  stWifi.rooms[0].tenant!.complaint.resolved = true;
+  assert.equal(canBuyWifiPro(stWifi), false);
+
+  // Rak Sepatu butuh diminta anak kos di WA
+  assert.equal(canBuyRakSepatu(stWifi), false);
+  stWifi.rooms[1].tenant!.complaint = { id: 'r1', kind: 'rak_sepatu', message: 'Minta rak sepatu', rewardMoney: 0, resolved: false };
+  assert.equal(canBuyRakSepatu(stWifi), true);
+
+  // CCTV, Talang Air, & Panel MCB sementara disembunyikan dari Toko
+  assert.equal(isHiddenUpgrade('cctv_gerbang'), true);
+  assert.equal(isHiddenUpgrade('talang_air'), true);
+  assert.equal(isHiddenUpgrade('mcb_baru'), true);
+  assert.equal(isHiddenUpgrade('wifi_pro'), false);
+  assert.equal(isHiddenUpgrade('rak_sepatu'), false);
 });

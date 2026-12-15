@@ -33,13 +33,19 @@ import {
   fasadMewahMissingRequirements,
   floor2MissingRequirements,
   canBuildLift,
+  canBuyRakSepatu,
+  canBuyWifiPro,
   canHireKosGuard,
   canUpgradeLaundryMewah,
   getNextExpansionReminder,
+  groundFloorFullyOccupied,
   isBuildingPainted,
+  isHiddenUpgrade,
   kosGuardMissingRequirements,
   laundryMewahMissingRequirements,
   liftMissingRequirements,
+  rakSepatuMissingRequirements,
+  wifiProMissingRequirements,
 } from './game/progressionRules';
 import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/save/saveBackup';
 import { SaveManager } from './game/save/saveManager';
@@ -971,6 +977,27 @@ class JuraganKosGame {
       },
       onBuyUpgrade: (id) => {
         const upg = GLOBAL_UPGRADES.find((u) => u.id === id);
+        if (isHiddenUpgrade(id)) {
+          sfx.playAlert();
+          this.toast('Fasilitas ini belum tersedia di Toko saat ini.', 'warn');
+          return;
+        }
+        if (id === 'wifi_pro' && !canBuyWifiPro(this.state)) {
+          sfx.playAlert();
+          this.toast(
+            `Router WiFi Fiber belum terbuka. Syarat: ${wifiProMissingRequirements(this.state).join(' + ')}.`,
+            'warn'
+          );
+          return;
+        }
+        if (id === 'rak_sepatu' && !canBuyRakSepatu(this.state)) {
+          sfx.playAlert();
+          this.toast(
+            `Rak Sepatu belum terbuka. Syarat: ${rakSepatuMissingRequirements(this.state).join(' + ')}.`,
+            'warn'
+          );
+          return;
+        }
         if (id === 'taman_mewah' && !canBuyTamanMewah(this.state)) {
           sfx.playAlert();
           this.toast('Rapikan & Cat Bangunan dulu sebelum membangun Taman Hias!', 'warn');
@@ -6128,12 +6155,36 @@ class JuraganKosGame {
 
     const targetRoom = candidates[Math.floor(Math.random() * candidates.length)];
     const targetIdx = this.state.rooms.indexOf(targetRoom);
-    const cmp = createRandomComplaintForRoom(targetRoom, this.state.day, Math.random, getCurrentPlayerLevel(this.state));
+    const occupiedRoomsCount = this.state.rooms.filter((r) => r.tenant !== null).length;
+    const cmp = createRandomComplaintForRoom(
+      targetRoom,
+      this.state.day,
+      Math.random,
+      getCurrentPlayerLevel(this.state),
+      {
+        blockAFull: groundFloorFullyOccupied(this.state),
+        hasWifiPro: Boolean(this.state.upgrades.wifi_pro),
+        hasRakSepatu: Boolean(this.state.upgrades.rak_sepatu),
+        occupiedCount: occupiedRoomsCount,
+      }
+    );
     targetRoom.tenant!.complaint = cmp;
     sp.lastComplaintDay = this.state.day;
     this.pushWaComplaint(targetIdx, cmp);
     sfx.playBell();
-    this.toast(`WA Baru dari ${targetRoom.tenant!.name} (Kamar ${targetRoom.id})! Ada keluhan kamar — cek HP Juragan.`, 'warn');
+    if (cmp.kind === 'wifi_pro') {
+      this.toast(
+        `WA Baru dari ${targetRoom.tenant!.name} (K.${targetRoom.id}): WiFi lemot! Buka HP → WhatsApp → klik "Buka Toko" (Renovasi → Fasilitas → Router WiFi Fiber).`,
+        'warn'
+      );
+    } else if (cmp.kind === 'rak_sepatu') {
+      this.toast(
+        `WA Baru dari ${targetRoom.tenant!.name} (K.${targetRoom.id}): Minta Rak Sepatu! Buka HP → WhatsApp → klik "Buka Toko" (Renovasi → Fasilitas → Rak Sepatu).`,
+        'warn'
+      );
+    } else {
+      this.toast(`WA Baru dari ${targetRoom.tenant!.name} (Kamar ${targetRoom.id})! Ada keluhan kamar — cek HP Juragan.`, 'warn');
+    }
     this.syncAndSave();
   }
 

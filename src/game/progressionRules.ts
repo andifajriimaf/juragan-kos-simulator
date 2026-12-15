@@ -147,6 +147,59 @@ export function canUseKosTheme(state: GameState): boolean {
   return Boolean(state.upgrades.lantai_2) && floor2RoomsFilled(state);
 }
 
+export const HIDDEN_UPGRADE_IDS: readonly (keyof GameState['upgrades'])[] = [
+  'cctv_gerbang',
+  'talang_air',
+  'mcb_baru',
+];
+
+/** Upgrade yang sementara disembunyikan dari Toko karena belum punya model 3D/GLB. */
+export function isHiddenUpgrade(id: keyof GameState['upgrades']): boolean {
+  return HIDDEN_UPGRADE_IDS.includes(id);
+}
+
+/** Ada anak kos yang sedang komplain WiFi lemot (belum selesai). */
+export function hasWifiProRequest(state: GameState): boolean {
+  return state.rooms.some(
+    (r) => r.tenant?.complaint && !r.tenant.complaint.resolved && r.tenant.complaint.kind === 'wifi_pro',
+  );
+}
+
+/** Syarat beli Router WiFi Fiber: Blok A Lt.1 penuh (3/3) + ada anak kos yang komplain WiFi lemot di WA. */
+export function canBuyWifiPro(state: GameState): boolean {
+  return groundFloorFullyOccupied(state) && hasWifiProRequest(state);
+}
+
+/** Ringkasan syarat belum terpenuhi untuk Router WiFi Fiber (toast). */
+export function wifiProMissingRequirements(state: GameState): string[] {
+  const missing: string[] = [];
+  const rooms = roomsOf(state, 'A', 1);
+  if (!groundFloorFullyOccupied(state)) {
+    missing.push(`penuhi kamar Blok A Lt.1 (${occupiedCount(rooms)}/${Math.max(rooms.length, 3)})`);
+  }
+  if (!hasWifiProRequest(state)) {
+    missing.push('tunggu ada anak kos yang komplain WiFi lemot di WA');
+  }
+  return missing;
+}
+
+/** Ada anak kos yang sedang meminta Rak Sepatu di WA (belum selesai). */
+export function hasRakSepatuRequest(state: GameState): boolean {
+  return state.rooms.some(
+    (r) => r.tenant?.complaint && !r.tenant.complaint.resolved && r.tenant.complaint.kind === 'rak_sepatu',
+  );
+}
+
+/** Syarat beli Rak Sepatu: hanya terbuka ketika ada penghuni yang meminta Rak Sepatu di WA. */
+export function canBuyRakSepatu(state: GameState): boolean {
+  return hasRakSepatuRequest(state);
+}
+
+/** Ringkasan syarat belum terpenuhi untuk Rak Sepatu (toast). */
+export function rakSepatuMissingRequirements(state: GameState): string[] {
+  return hasRakSepatuRequest(state) ? [] : ['tunggu ada anak kos yang minta Rak Sepatu di WA'];
+}
+
 export const LAUNDRY_PREMIUM_MIN_CUSTOMERS = 10;
 
 /** Penjaga kos (Kang Ujang) sudah direkrut — syarat buka laundry. */
@@ -251,6 +304,28 @@ export function getUpgradeRequirements(
   state: GameState,
   upgradeId: keyof GameState['upgrades'],
 ): UpgradeRequirementItem[] {
+  if (upgradeId === 'wifi_pro') {
+    const rooms = roomsOf(state, 'A', 1);
+    const total = Math.max(rooms.length, 3);
+    return [
+      {
+        label: `Blok A Lt.1 terisi penuh (${occupiedCount(rooms)}/${total})`,
+        met: groundFloorFullyOccupied(state),
+      },
+      {
+        label: 'Ada anak kos komplain WiFi lemot di WA',
+        met: hasWifiProRequest(state),
+      },
+    ];
+  }
+  if (upgradeId === 'rak_sepatu') {
+    return [
+      {
+        label: 'Ada anak kos meminta Rak Sepatu di WA',
+        met: hasRakSepatuRequest(state),
+      },
+    ];
+  }
   if (upgradeId === 'taman_mewah') {
     return [
       {
