@@ -131,6 +131,8 @@ import type { HelpTab } from './ui/help/helpContent';
 import { renderSettingsModalHtml, type SettingsTab } from './ui/settings/settingsContent';
 import { escapeHtml } from './ui/html';
 import { renderBankruptcyModalHtml } from './ui/modals/bankruptcyModal';
+import { renderIntroLetterModalHtml } from './ui/modals/introLetterModal';
+import type { StarterTraitId } from './types';
 import { HUD_TOUR_STEPS, renderHudTourCard } from './ui/help/hudTour';
 import { pauseMenuText } from './ui/modals/pauseMenu';
 import {
@@ -4389,8 +4391,10 @@ class JuraganKosGame {
   }
 
   private spendEnergy(amount: number) {
+    const effective =
+      this.state.starterTrait === 'cekatan' ? Math.max(1, Math.round(amount * 0.8)) : amount;
     const cur = this.state.energy ?? 100;
-    this.state.energy = Math.max(0, cur - amount);
+    this.state.energy = Math.max(0, cur - effective);
     if (this.state.energy <= 0 && !this.modalOpen) {
       const coffeePrice = this.state.testMode ? 0 : 15_000;
       const canBuy = this.state.money >= coffeePrice;
@@ -4648,50 +4652,84 @@ class JuraganKosGame {
     return this.hudHost;
   }
   private startIntroCutscene() {
-    // Show brief warm inheritance letter before Juragan walks into the abandoned kos yard.
+    // Show vintage polaroid + inheritance letter + starter trait picker before Juragan walks in.
     this.pakRtIntroLocked = true;
     document.body.classList.add('cutscene-locked');
     this.controls.setEnabled(false);
     this.controls.playerPos.set(0.0, 0.02, 7.05);
     this.controls.charFacingYaw = Math.PI;
-    const playerName = (this.state.player.name || 'Nak').replace(/</g, '&lt;');
-    this.openModal(
-      'Surat Wasiat Orang Tua',
-      `
-      <div style="background:#fefce8;border:1.5px solid #e7d5a8;border-radius:14px;padding:14px 16px;text-align:left;color:#44403c;line-height:1.55;font-size:13.5px;margin-bottom:12px;">
-        <div style="font-weight:800;color:#78350f;margin-bottom:6px;">Untuk ${playerName} tersayang,</div>
-        <p style="margin:0 0 8px 0;">
-          Ayah &amp; Ibu menitipkan kosan lama 3 kamar di <b>RT 04</b> ini untukmu. Sudah bertahun-tahun kosong dan agak terbengkalai — temboknya mulai kelupas, atapnya ditambal seng, dan halamannya berantakan.
-        </p>
-        <p style="margin:0;">
-          Bersihkan pelan-pelan, cat lagi, lalu bangun jadi kosan yang nyaman &amp; ramai seperti dulu ya. Pak RT Hendra sudah menunggu di gerbang depan.
-        </p>
-        <div style="text-align:right;font-style:italic;color:#78716c;margin-top:8px;font-size:12.5px;">— Ayah &amp; Ibu</div>
-      </div>
-      <button id="btn-start-intro-walk" class="btn-primary" style="width:100%;">
-        Masuk ke Halaman Kos (Hari 1)
-      </button>
-      `
-    );
+    let selectedTrait: StarterTraitId = this.state.starterTrait ?? 'ramah';
     let walkStarted = false;
+
     const beginWalk = () => {
       if (walkStarted) return;
       walkStarted = true;
       sfx.playClick();
+      this.state.starterTrait = selectedTrait;
+      if (selectedTrait === 'ramah') {
+        this.clampRating(0.15, 'story');
+      } else if (selectedTrait === 'hemat') {
+        this.state.money += 50_000;
+        this.logBankTx('Tabungan Awal (Bakat Hemat)', 50_000, 'lainnya');
+      }
+      this.save();
       this.closeModal();
       this.controls.setEnabled(false);
+      this.playIntroMorningFade();
       this.world.setPlayerWalking(true);
       this.introWalkActive = true;
       this.introCamElapsed = 0;
-      this.toast('Melangkah masuk ke kosan warisan orang tua...');
+      const traitLabel =
+        selectedTrait === 'ramah'
+          ? 'Bakat Ramah (+0,15 Rating)'
+          : selectedTrait === 'cekatan'
+            ? 'Bakat Cekatan (Hemat 20% Energi)'
+            : 'Bakat Hemat (+Rp 50rb Modal)';
+      this.toast(`Hari 1 dimulai · ${traitLabel}`);
       this.world.startPakRtIntro(() => {
         this.introWalkActive = false;
         this.world.setPlayerWalking(false);
         this.showStoryPrologue();
       });
     };
-    document.getElementById('btn-start-intro-walk')?.addEventListener('click', beginWalk, { once: true });
-    document.getElementById('modal-close')?.addEventListener('click', beginWalk, { once: true });
+
+    const renderLetter = () => {
+      this.openModal(
+        'Surat Wasiat Orang Tua',
+        renderIntroLetterModalHtml(this.state.player.name, selectedTrait)
+      );
+      document.querySelectorAll<HTMLButtonElement>('#intro-trait-list .intro-trait-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const picked = btn.dataset.trait as StarterTraitId | undefined;
+          if (!picked || picked === selectedTrait) return;
+          sfx.playClick();
+          selectedTrait = picked;
+          renderLetter();
+        });
+      });
+      document.getElementById('btn-start-intro-walk')?.addEventListener('click', beginWalk, { once: true });
+      document.getElementById('modal-close')?.addEventListener('click', beginWalk, { once: true });
+    };
+
+    renderLetter();
+  }
+
+  private playIntroMorningFade() {
+    document.getElementById('intro-morning-fade')?.remove();
+    const curtain = document.createElement('div');
+    curtain.id = 'intro-morning-fade';
+    curtain.style.cssText =
+      'position:fixed;inset:0;z-index:410;pointer-events:none;' +
+      'background:radial-gradient(circle at 50% 35%,rgba(254,243,199,0.35),rgba(28,25,23,0.92));' +
+      'opacity:1;transition:opacity 0.9s ease-out;';
+    document.body.appendChild(curtain);
+    sfx.playBell();
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        curtain.style.opacity = '0';
+      });
+    });
+    window.setTimeout(() => curtain.remove(), 950);
   }
 
   private showStoryPrologue() {
@@ -4969,6 +5007,12 @@ class JuraganKosGame {
             this.controls.setEnabled(true);
             this.world.playPlayerGesture('celebrate', 1.0);
             this.showChapterBanner('BAB 1', 'WARISAN KOS TERBENGKALAI');
+            this.pushWaSimple(
+              -1,
+              `Halo Juragan! Selamat menempati ${this.state.kosName || 'Kos Berkah'}. Biar cepat ramai, mulai dari: 1) Sapu sampah halaman, 2) Perbaiki lampu Kamar 103, 3) Sambut calon penghuni pertama di depan. Semangat ya!`,
+              { name: 'Pak RT Hendra', role: 'Ketua RT 04 · Panduan Hari 1' }
+            );
+            this.save();
             this.toast(`Bab 1 dimulai! Sapu halaman & ganti bohlam Kamar 103 dulu ya!`);
             this.startHudOnboardingTour();
           },
