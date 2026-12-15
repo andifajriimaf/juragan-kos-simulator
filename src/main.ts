@@ -32,8 +32,14 @@ import {
   canUseKosTheme,
   fasadMewahMissingRequirements,
   floor2MissingRequirements,
+  canBuildLift,
+  canHireKosGuard,
+  canUpgradeLaundryMewah,
   getNextExpansionReminder,
   isBuildingPainted,
+  kosGuardMissingRequirements,
+  laundryMewahMissingRequirements,
+  liftMissingRequirements,
 } from './game/progressionRules';
 import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/save/saveBackup';
 import { SaveManager } from './game/save/saveManager';
@@ -1007,14 +1013,20 @@ class JuraganKosGame {
           );
           return;
         }
-        if (id === 'lift' && (!this.state.upgrades.lantai_2 || !this.state.upgrades.lahan_baru)) {
+        if (id === 'lift' && !canBuildLift(this.state)) {
           sfx.playAlert();
-          this.toast('Lift butuh Lantai 2 Blok A & Lahan Blok B dulu — lift dipasang di renovasi setelah kedua blok berdiri!', 'warn');
+          this.toast(
+            `Lift belum bisa dipasang. Syarat: ${liftMissingRequirements(this.state).join(' + ')}.`,
+            'warn'
+          );
           return;
         }
-        if (id === 'laundry_mewah' && this.state.sideBusiness !== 'laundry') {
+        if (id === 'laundry_mewah' && !canUpgradeLaundryMewah(this.state)) {
           sfx.playAlert();
-          this.toast('Buka usaha Laundry Kiloan dulu di lahan sebelah sebelum upgrade Laundry Mewah!', 'warn');
+          this.toast(
+            `Laundry Premium belum bisa di-upgrade. Syarat: ${laundryMewahMissingRequirements(this.state).join(' + ')}.`,
+            'warn'
+          );
           return;
         }
         if (upg && !this.state.upgrades[id] && this.state.money >= upg.price) {
@@ -1106,7 +1118,16 @@ class JuraganKosGame {
         this.openAdoptPetModal('dog', 150_000);
       },
       onHireStaff: () => {
-        if (this.state.staffHired || this.state.money < 2_500_000) return;
+        if (this.state.staffHired) return;
+        if (!canHireKosGuard(this.state)) {
+          sfx.playAlert();
+          this.toast(
+            `Belum bisa rekrut Kang Ujang. Syarat: ${kosGuardMissingRequirements(this.state).join(' + ')}.`,
+            'warn'
+          );
+          return;
+        }
+        if (this.state.money < 2_500_000) return;
         this.state.money -= 2_500_000;
         this.state.staffHired = true;
         this.clampRating(0.2);
