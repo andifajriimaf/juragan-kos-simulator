@@ -47,7 +47,7 @@ export function syncLaundryCustomersVisuals(
   for (const [cid, vis] of host.laundryCustomerVisuals.entries()) {
     if (!activeIds.has(cid)) {
       host.removeInteractable(vis.root);
-      const laundryClosed = state.timeOfDay < 8 || state.timeOfDay >= 18;
+      const laundryClosed = Boolean(laundry.manuallyClosed) || state.timeOfDay < 8 || state.timeOfDay >= 18;
       if (laundryClosed) {
         const closedTex = makeCanvasTexture(380, 74, (ctx, w, h) => {
           ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';

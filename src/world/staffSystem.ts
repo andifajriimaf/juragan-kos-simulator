@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GameState } from '../types';
+import { isStaffOnStrike } from '../game/economy/staffSalary';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 
 /** Waypoint patroli halaman Kang Ujang (dideklarasikan statis agar zero-allocation per frame). */
@@ -45,9 +46,10 @@ export function updateStaffSystem(
   state: GameState,
   playerPos: THREE.Vector3
 ): void {
-  // Kang Ujang: 06:00-17:30 patroli halaman; 17:30-23:00 jaga gerbang; 23:00-06:00 pulang.
+  // Kang Ujang: 06:00-17:30 patroli halaman; 17:30-23:00 jaga gerbang; 23:00-06:00 pulang (sembunyi saat mogok).
   if (host.staffRig) {
-    const staffOnDuty = state.timeOfDay >= 6 && state.timeOfDay < 23;
+    const ujangStrike = isStaffOnStrike(state, 'ujang', state.day);
+    const staffOnDuty = !ujangStrike && state.timeOfDay >= 6 && state.timeOfDay < 23;
     host.staffRig.group.visible = staffOnDuty;
     if (staffOnDuty) {
       const sp = host.staffRig.group.position;
@@ -141,9 +143,15 @@ export function updateStaffSystem(
     }
   }
 
-  // Mbak Rini (Staf Penjaga Laundry): 08:00-18:00
+  // Mbak Rini (Staf Penjaga Laundry): 08:00-18:00 (sembunyi saat mogok atau Laundry ditutup manual)
   if (host.laundryStaffRig) {
-    const laundryOpen = state.sideBusiness === 'laundry' && state.timeOfDay >= 8 && state.timeOfDay < 18;
+    const riniStrike = isStaffOnStrike(state, 'rini', state.day);
+    const laundryOpen =
+      !riniStrike &&
+      state.sideBusiness === 'laundry' &&
+      !state.laundry?.manuallyClosed &&
+      state.timeOfDay >= 8 &&
+      state.timeOfDay < 18;
     host.laundryStaffRig.group.visible = laundryOpen;
     if (laundryOpen) {
       const pos = host.laundryStaffRig.group.position;
