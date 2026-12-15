@@ -18,7 +18,7 @@ import { renderCalendarTab } from './calendarTab.ts';
 import { renderRivalTab } from './rivalTab.ts';
 import { handlePhoneScreenClick } from './screenActions.ts';
 import { renderWhatsAppTab } from './whatsAppTab.ts';
-import { renderRenovasiApp, renderShopTab, renderStaffApp } from './shopTab.ts';
+import { renderRenovasiApp, renderShopTab, renderStaffApp, type RenovasiFilter } from './shopTab.ts';
 import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, renderPhoneThemeTab, type PhoneTheme } from './themeTab.ts';
 
@@ -85,7 +85,7 @@ export class JuraganPhoneUI {
   shopCategory: ShopCategoryTab = 'furnitur';
   bankTab: 'ringkasan' | 'pinjaman' | 'mutasi' = 'ringkasan';
   rivalTab: 'rival' | 'cerita' | 'prestasi' = 'rival';
-  renovasiFilter: 'all' | 'fasad' | 'ekspansi' | 'fasilitas' = 'all';
+  renovasiFilter: RenovasiFilter = 'all';
   shopRoomIdx = 0;
   showPhoneGuide = false;
   showShopGuide = false;
