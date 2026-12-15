@@ -1167,6 +1167,11 @@ class JuraganKosGame {
       onBuyKosMelati: () => {
         const sp = ensureStoryProgress(this.state);
         if (sp.kosMelatiBought) return;
+        if (getCurrentPlayerLevel(this.state) < 7) {
+          sfx.playAlert();
+          this.toast('Akuisisi Kos Melati baru terbuka di Level 7 (babak Rival Juragan Somad)!', 'warn');
+          return;
+        }
         const price = this.state.testMode ? 0 : ECONOMY_CONFIG.kosMelati.buyoutPrice;
         if (this.state.money < price) {
           sfx.playAlert();
