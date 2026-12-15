@@ -4,6 +4,7 @@ import { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } 
 import { disposeSprite, makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox2D, tagInteractable } from './kosUtils';
 import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion';
 import { disposeObject3D, removeAndDispose } from './disposeObject';
+import { SultanThemeFx } from './sultanThemeFx';
 import { BoxGeometryCache } from './geometryCache';
 import { chooseObstacleTurnSign, computeSideDetour, findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam';
 import { STREET_WALKER_POOL } from './streetWalkers';
@@ -257,6 +258,7 @@ export class KosWorld {
   private starterAbandonedVerandaTex: THREE.Texture | null = null;
   private starterRoofMat: THREE.MeshStandardMaterial | null = null;
   private starterRibMat: THREE.MeshStandardMaterial | null = null;
+  private sultanFx!: SultanThemeFx;
   private ceilingMesh!: THREE.Mesh;
   private tamanMewahGroup = new THREE.Group();
   private kolamMewahGroup = new THREE.Group();
@@ -559,6 +561,7 @@ export class KosWorld {
 
   constructor() {
     this.scene = new THREE.Scene();
+    this.sultanFx = new SultanThemeFx(this.scene);
     this.scene.background = this.weatherSky.currentSky;
     this.scene.fog = new THREE.Fog(0x9bd6f2, 28, 78);
 
@@ -2497,6 +2500,12 @@ export class KosWorld {
       this.starterRibMat.roughness = activeTheme?.id === 'sultan' ? 0.25 : activeTheme?.id === 'japandi' ? 0.5 : 0.78;
       this.starterRibMat.metalness = activeTheme?.id === 'sultan' ? 0.62 : activeTheme?.id === 'industrial' ? 0.22 : 0.05;
     }
+    this.sultanFx.setState(
+      activeTheme?.id === 'sultan',
+      state.upgrades.lantai_2,
+      this.starterRibMat,
+      this.starterWallMat
+    );
 
     // 3D Hiasan Halaman Late-Game (Kanopi Parkiran Motor & Gazebo Taman)
     this.syncYardDecor3D(state);
@@ -4320,6 +4329,7 @@ export class KosWorld {
     const { inRoom, playerFloor, showRoofA, showRoofB } = this.updateRoomCutaway(dt, playerPos, cameraPos, isIsometric, state);
     this.updateKoiPond(elapsed, playerPos);
     this.updateFountain(elapsed, playerPos);
+    this.sultanFx.update(elapsed, this.starterRibMat, this.starterWallMat);
 
     this.updateWallCutaway(cameraPos, playerPos, isIsometric, inRoom, playerFloor);
     this.updateOcclusion(cameraPos, playerPos, state, dt, elapsed, isIsometric, showRoofA, showRoofB);
@@ -5383,6 +5393,7 @@ export class KosWorld {
     this.nightLampHalos.dispose();
     this.interactRingView.dispose();
     this.rainWetness.dispose();
+    this.sultanFx.dispose();
     this.construction.dispose(this.scene);
     disposeObject3D(this.scene);
     this.boxGeoCache.dispose();
