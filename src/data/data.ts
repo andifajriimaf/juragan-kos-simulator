@@ -349,6 +349,8 @@ export interface KosThemeCatalogItem {
   wallHex: number;
   trimHex: number;
   roofHex: number;
+  /** Warna opsional rusuk/garis genteng (fallback ke trimHex). */
+  ribHex?: number;
   description: string;
 }
 
@@ -372,10 +374,11 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
     unlockLevel: 2,
     rentBonusPct: 5,
     ratingBonus: 0.2,
-    wallHex: 0xf8fafc,
-    trimHex: 0x334155,
-    roofHex: 0x1e293b,
-    description: 'Fasad putih-abu modern (+5% sewa).',
+    wallHex: 0xcbe0f5,
+    trimHex: 0x475569,
+    roofHex: 0x263547,
+    ribHex: 0x64748b,
+    description: 'Fasad putih-abu sejuk & genteng slate modern (+5% sewa).',
   },
   {
     id: 'industrial',
@@ -384,10 +387,11 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
     unlockLevel: 3,
     rentBonusPct: 8,
     ratingBonus: 0.3,
-    wallHex: 0x94a3b8,
-    trimHex: 0x18181b,
-    roofHex: 0x27272a,
-    description: 'Beton ekspos & hitam doff (+8% sewa).',
+    wallHex: 0x7d8590,
+    trimHex: 0x27272a,
+    roofHex: 0x3b231e,
+    ribHex: 0x9a3412,
+    description: 'Beton ekspos tegas, genteng bata-arang & trim hitam (+8% sewa).',
   },
   {
     id: 'japandi',
@@ -396,10 +400,11 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
     unlockLevel: 4,
     rentBonusPct: 12,
     ratingBonus: 0.45,
-    wallHex: 0xf5f0e6,
-    trimHex: 0xb45309,
-    roofHex: 0x44403c,
-    description: 'Krem lembut & kayu oak (+12% sewa).',
+    wallHex: 0xbcd4b8,
+    trimHex: 0x9a5b2c,
+    roofHex: 0x3e2723,
+    ribHex: 0xc87d32,
+    description: 'Dinding sage villa, genteng cedar & teras kayu oak hangat (+12% sewa).',
   },
   {
     id: 'sultan',
@@ -408,10 +413,11 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
     unlockLevel: 5,
     rentBonusPct: 18,
     ratingBonus: 0.65,
-    wallHex: 0xfffbeb,
-    trimHex: 0xd97706,
+    wallHex: 0xfff0c2,
+    trimHex: 0xc88a1e,
     roofHex: 0x0f172a,
-    description: 'Marmer krem & list emas (+18% sewa).',
+    ribHex: 0xfbbf24,
+    description: 'Dinding marmer gading berkilau, genteng obsidian & rusuk emas mewah (+18% sewa).',
   },
 ];
 
