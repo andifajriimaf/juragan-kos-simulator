@@ -87,9 +87,10 @@ function renderInventoryStockHtml(st: GameState): { html: string; invEntries: Fu
 }
 
 function renderRoomCardHtml(st: GameState, r: RoomState, rIdx: number, tierInfo: ReturnType<typeof getRatingTierInfo>, markupPct: number, invEntries: FurnitureType[]): string {
-    const baseRent = computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, getRoomBlock(r));
+    const roomBlock = getRoomBlock(r);
+    const baseRent = computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, roomBlock);
     const customDelta = clampCustomRentDelta(r.customRentDelta);
-    const rent = computeEffectiveRoomRent(baseRent, tierInfo.rentMultiplier, markupPct, customDelta);
+    const rent = computeEffectiveRoomRent(baseRent, tierInfo.rentMultiplier, markupPct, customDelta, roomBlock);
     const deltaLabel =
       customDelta === 0
         ? 'Standar'

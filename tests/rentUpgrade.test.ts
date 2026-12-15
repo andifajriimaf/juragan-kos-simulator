@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { computeRoomRent, MAX_ROOM_RENT } from '../src/data/data.ts';
+import {
+  BLOCK_B_VIP_MULTIPLIER,
+  computeRoomRent,
+  FURNITURE_CATALOG,
+  MAX_ROOM_RENT,
+  MAX_ROOM_RENT_BLOCK_B,
+} from '../src/data/data.ts';
 import { createInitialState, migrateSave } from '../src/game/save/saveState.ts';
 import { computeEffectiveRoomRent, MIN_EFFECTIVE_ROOM_RENT } from '../src/game/economy/roomRent.ts';
 import {
@@ -59,17 +65,26 @@ function makeState(): GameState {
   return st;
 }
 
-test('Block B VIP gives +20% rent bonus over Block A and clamps to MAX_ROOM_RENT', () => {
+test('Block B VIP gives +35% rent bonus over Block A and scales up to MAX_ROOM_RENT_BLOCK_B', () => {
   const st = makeState();
   const furn = { ...st.rooms[0].furniture, kasur: true, lemari: true, meja: true };
   const rentA = computeRoomRent(furn, 'krem', false, 'klasik', 'A');
   const rentB = computeRoomRent(furn, 'krem', false, 'klasik', 'B');
-  assert.equal(rentB, Math.round((rentA * 1.2) / 5_000) * 5_000);
+  assert.equal(rentB, Math.round((rentA * BLOCK_B_VIP_MULTIPLIER) / 5_000) * 5_000);
   assert.ok(rentB > rentA);
 
-  // Effective rent respects both floor and ceiling
-  assert.equal(computeEffectiveRoomRent(100_000, 1.0, -20, -100_000), MIN_EFFECTIVE_ROOM_RENT);
-  assert.equal(computeEffectiveRoomRent(1_800_000, 1.5, 25, 150_000), MAX_ROOM_RENT);
+  // Fully furnished luxury rooms: Blok A caps at Rp 1.800.000 while Blok B VIP reaches Rp 2.800.000
+  const fullFurn = Object.fromEntries(FURNITURE_CATALOG.map((f) => [f.id, true])) as typeof st.rooms[0]['furniture'];
+  const fullA = computeRoomRent(fullFurn, 'sage', true, 'sultan', 'A');
+  const fullB = computeRoomRent(fullFurn, 'sage', true, 'sultan', 'B');
+  assert.equal(fullA, MAX_ROOM_RENT);
+  assert.equal(fullB, MAX_ROOM_RENT_BLOCK_B);
+  assert.ok(fullB > fullA);
+
+  // Effective rent respects both floor and per-block ceiling
+  assert.equal(computeEffectiveRoomRent(100_000, 1.0, -20, -100_000, 'A'), MIN_EFFECTIVE_ROOM_RENT);
+  assert.equal(computeEffectiveRoomRent(1_800_000, 1.5, 25, 150_000, 'A'), MAX_ROOM_RENT);
+  assert.equal(computeEffectiveRoomRent(2_500_000, 1.5, 25, 150_000, 'B'), MAX_ROOM_RENT_BLOCK_B);
 });
 
 test('Empty room upgrade does not send WA and immediately updates room effective rent', () => {
