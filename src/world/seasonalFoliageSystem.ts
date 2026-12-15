@@ -6,21 +6,6 @@ export interface TreeMountRef {
   readonly scale: number;
 }
 
-const LEAF_COUNT = 24;
-
-interface LeafParticle {
-  x: number;
-  y: number;
-  z: number;
-  vy: number;
-  vx: number;
-  vz: number;
-  rx: number;
-  ry: number;
-  rz: number;
-  phase: number;
-}
-
 interface CachedFoliageEntry {
   readonly mesh: THREE.Mesh;
   readonly baseX: number;
@@ -29,49 +14,16 @@ interface CachedFoliageEntry {
 }
 
 /**
- * Zero-allocation seasonal foliage-only wind rustle (trunk/roots stay 100% rooted),
- * seasonal foliage color tinting, and ultra-light floating petal/leaf instanced particles.
+ * Zero-allocation seasonal foliage-only wind rustle (trunk/roots stay 100% rooted)
+ * and seasonal foliage color tinting (falling weather particles are handled exclusively by rain & snow).
  */
 export class SeasonalFoliageSystem {
-  private instancedLeaves: THREE.InstancedMesh | null = null;
-  private leafGeo: THREE.PlaneGeometry | null = null;
-  private leafMat: THREE.MeshBasicMaterial | null = null;
-  private readonly particles: LeafParticle[] = [];
   private readonly foliageEntries: CachedFoliageEntry[] = [];
-  private readonly dummy = new THREE.Object3D();
   private lastTintKey = '';
   private lastTreeChildCount = -1;
 
-  public init(scene: THREE.Scene): void {
-    this.leafGeo = new THREE.PlaneGeometry(0.15, 0.09);
-    this.leafMat = new THREE.MeshBasicMaterial({
-      color: 0xf9a8d4,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.88,
-      depthWrite: false,
-    });
-    this.instancedLeaves = new THREE.InstancedMesh(this.leafGeo, this.leafMat, LEAF_COUNT);
-    this.instancedLeaves.frustumCulled = false;
-    this.instancedLeaves.visible = false;
-    this.instancedLeaves.renderOrder = 2;
-
-    this.particles.length = 0;
-    for (let i = 0; i < LEAF_COUNT; i++) {
-      this.particles.push({
-        x: -11 + ((i * 7.3) % 30),
-        y: 0.6 + ((i * 2.1) % 5.4),
-        z: -5 + ((i * 5.7) % 20),
-        vy: 0.35 + (i % 4) * 0.12,
-        vx: 0.25 + (i % 3) * 0.14,
-        vz: ((i % 5) - 2) * 0.08,
-        rx: i * 0.7,
-        ry: i * 1.1,
-        rz: i * 0.5,
-        phase: i * 0.91,
-      });
-    }
-    scene.add(this.instancedLeaves);
+  public init(_scene: THREE.Scene): void {
+    // Seasonal falling petals/leaves disabled; only rain and snow fall.
   }
 
   private rebuildFoliageCache(treeMounts: readonly TreeMountRef[]): void {
@@ -96,7 +48,7 @@ export class SeasonalFoliageSystem {
   }
 
   public update(
-    dt: number,
+    _dt: number,
     elapsed: number,
     day: number,
     weather: WeatherId,
@@ -165,46 +117,9 @@ export class SeasonalFoliageSystem {
       entry.mesh.position.x = entry.baseX + gustShift + wave * (amp * 1.4);
       entry.mesh.position.z = entry.baseZ + wave2 * (amp * 0.9);
     }
-
-    // 3. Ultra-light instanced petals (Spring) / falling leaves (Autumn)
-    if (!this.instancedLeaves || !this.leafMat) return;
-    if (meta.particleColorHex === null) {
-      this.instancedLeaves.visible = false;
-      return;
-    }
-    this.instancedLeaves.visible = true;
-    this.leafMat.color.setHex(meta.particleColorHex);
-
-    const windMult = isRain ? 2.1 : 1.0;
-    const step = Math.min(dt, 0.05);
-    for (let i = 0; i < LEAF_COUNT; i++) {
-      const p = this.particles[i];
-      p.y -= p.vy * step * (isRain ? 1.45 : 1.0);
-      p.x += (p.vx * windMult + Math.sin(elapsed * 1.8 + p.phase) * 0.35) * step;
-      p.z += (p.vz + Math.cos(elapsed * 1.4 + p.phase) * 0.25) * step;
-      p.rx += 1.6 * step;
-      p.ry += 2.1 * step;
-      p.rz += 1.1 * step;
-      if (p.y < 0.15) {
-        p.y = 5.4 + (i % 3) * 0.65;
-        p.x = -11 + ((i * 7.3 + elapsed * 1.7) % 30);
-        p.z = -5 + ((i * 5.7) % 20);
-      }
-      if (p.x > 21) p.x = -12;
-      this.dummy.position.set(p.x, p.y, p.z);
-      this.dummy.rotation.set(p.rx, p.ry, p.rz);
-      this.dummy.updateMatrix();
-      this.instancedLeaves.setMatrixAt(i, this.dummy.matrix);
-    }
-    this.instancedLeaves.instanceMatrix.needsUpdate = true;
   }
 
   public dispose(): void {
-    this.leafGeo?.dispose();
-    this.leafMat?.dispose();
-    this.leafGeo = null;
-    this.leafMat = null;
-    this.instancedLeaves = null;
     this.foliageEntries.length = 0;
   }
 }
