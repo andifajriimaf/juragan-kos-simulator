@@ -586,15 +586,19 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
     const yardDecorCards = showTaman
       ? YARD_DECOR_CATALOG.map((d) => {
           const isOwned = Boolean(st.yardDecor?.[d.id]);
-          const isLocked = playerLvl < d.unlockLevel;
+          const needsKolamMewah = d.id === 'gazebo_taman' && !st.upgrades.kolam_mewah;
+          const isLocked = needsKolamMewah || playerLvl < d.unlockLevel;
+          const lockLabel = needsKolamMewah
+            ? 'Terkunci · Upgrade Kolam Koi dulu'
+            : `Terkunci (Lv.${d.unlockLevel})`;
           const canBuy = !isOwned && !isLocked && (st.testMode || st.money >= d.price);
           return `
               <div class="phone-shop-card ${isOwned ? 'installed' : ''}">
-                <span class="phone-renov-tag tag-fasad">Hiasan Halaman · Lv.${d.unlockLevel}</span>
+                <span class="phone-renov-tag tag-fasad">Hiasan Halaman · ${needsKolamMewah ? 'Syarat Kolam Koi' : `Lv.${d.unlockLevel}`}</span>
                 <div class="phone-shop-card-name">${d.name}</div>
                 <div class="phone-shop-card-meta">${d.description}</div>
                 <button data-yard-decor="${d.id}" class="phone-shop-btn ${isOwned ? 'done' : isLocked ? 'locked' : canBuy ? 'buy' : 'locked'}" ${isOwned || !canBuy ? 'disabled' : ''}>
-                  ${isOwned ? 'Terpasang' : isLocked ? `Terkunci (Lv.${d.unlockLevel})` : formatRp(d.price)}
+                  ${isOwned ? 'Terpasang' : isLocked ? lockLabel : formatRp(d.price)}
                 </button>
               </div>
             `;
