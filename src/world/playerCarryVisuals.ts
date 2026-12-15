@@ -98,7 +98,7 @@ export function syncPlayerCarryPropsVisuals(host: PlayerCarryVisualsHost, state:
 
   if (!host.playerCarryKresekGroup) {
     const kg = buildKresekMesh(host);
-    kg.position.set(0.2, 0.76, 0.3);
+    kg.position.set(0.0, 0.84, 0.46);
     kg.visible = false;
     host.playerRoot.add(kg);
     host.playerCarryKresekGroup = kg;
@@ -106,7 +106,8 @@ export function syncPlayerCarryPropsVisuals(host: PlayerCarryVisualsHost, state:
   host.playerCarryKresekGroup.visible = carryingKresek && !held && !carryingPkg;
   if (host.playerCarryKresekGroup.visible) {
     const isRainKresek = state.weather === 'rain' && host.playerRoot.position.z > -3.15;
-    host.playerCarryKresekGroup.position.set(isRainKresek ? 0.2 : 0.0, 0.76, 0.3);
+    // Align top handles (y + 0.29m) directly into the outstretched hand(s) instead of floating near the waist
+    host.playerCarryKresekGroup.position.set(isRainKresek ? 0.18 : 0.0, isRainKresek ? 0.8 : 0.84, isRainKresek ? 0.44 : 0.46);
   }
 
   if (!host.doorDroppedKresekGroup) {

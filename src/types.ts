@@ -450,11 +450,17 @@ export interface GameState {
     cost: number;
     tip: number;
     paidUpfront?: boolean;
+    /** 'pending_wa' = penghuni baru chat WA minta titip (belum transfer); default 'accepted' */
+    status?: 'pending_wa' | 'accepted';
+    /** Jam batas antar (default 21.5 = 21:30) */
+    deadlineHour?: number;
     pickedUp: boolean;
     placedAtDoor?: boolean;
     notifiedViaWa?: boolean;
     day: number;
   } | null;
+  /** Hari terakhir WA otomatis titip Warung Bu Dewi dikirim (maks 1×/malam) */
+  buDewiWaPromptDay?: number;
   whatsappMessages?: WhatsAppMessage[];
   bankHistory?: BankTransaction[];
   totalEarned: number;

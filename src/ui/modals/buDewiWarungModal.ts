@@ -60,7 +60,8 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
     return;
   }
 
-  const order = st.buDewiOrder;
+  const rawOrder = st.buDewiOrder;
+  const order = rawOrder && rawOrder.status !== 'pending_wa' ? rawOrder : null;
   const menu = [
     { id: 'ayam', label: '🍗 Pecel Ayam + Nasi', price: 18_000, energy: 45 },
     { id: 'lele', label: '🐟 Pecel Lele + Nasi', price: 15_000, energy: 38 },

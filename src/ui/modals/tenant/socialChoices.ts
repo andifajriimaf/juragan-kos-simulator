@@ -1,4 +1,11 @@
 import { formatRp as formatRupiah } from '../../../data/data.ts';
+import {
+  BU_DEWI_DEFAULT_DEADLINE_HOUR,
+  BU_DEWI_ERRAND_COMBOS,
+  cancelAcceptedBuDewiOrder,
+  computeBuDewiDeliveryPayout,
+  isBuDewiOrderAccepted,
+} from '../../../game/economy/buDewiErrand.ts';
 import { ensureStoryProgress } from '../../../story/story.ts';
 import { TENANT_SIDE_STORIES } from '../../../story/sideStories.ts';
 import { sfx } from '../../../audio/index.ts';
@@ -35,48 +42,72 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
   }
 
   const bdOrder = st.buDewiOrder;
-  if (bdOrder && bdOrder.roomIndex === roomIndex && bdOrder.pickedUp && !bdOrder.placedAtDoor) {
-    const totalBack = bdOrder.paidUpfront ? bdOrder.tip : bdOrder.cost + bdOrder.tip;
+  if (isBuDewiOrderAccepted(bdOrder) && bdOrder.roomIndex === roomIndex && bdOrder.pickedUp && !bdOrder.placedAtDoor) {
+    const payout = computeBuDewiDeliveryPayout(bdOrder, st.timeOfDay);
     const rewardLabel = bdOrder.paidUpfront
-      ? `Tip jastip +${formatRupiah(totalBack)}`
-      : `Ganti uang + tip jastip +${formatRupiah(totalBack)}`;
+      ? `Tip jastip +${formatRupiah(payout.totalBack)}${payout.isLate ? ' (telat 50%)' : ''}`
+      : `Ganti uang + tip jastip +${formatRupiah(payout.totalBack)}${payout.isLate ? ' (telat 50%)' : ''}`;
     choices.unshift({
       label: `🍢 Serahkan Titipan Warung Bu Dewi (${bdOrder.itemLabel})`,
-      sublabel: `${rewardLabel} · +12% kepuasan`,
+      sublabel: `${rewardLabel} · +${payout.satisfactionDelta}% kepuasan`,
       tone: 'success',
       onSelect: () => {
         st.buDewiOrder = null;
-        st.money += totalBack;
-        st.totalEarned += bdOrder.tip;
-        host.logBankTx(`Titip Beli Bu Dewi (${t.name})`, totalBack, 'usaha');
+        st.money += payout.totalBack;
+        st.totalEarned += payout.effectiveTip;
+        host.logBankTx(`Titip Beli Bu Dewi (${t.name})`, payout.totalBack, 'usaha');
         host.recordWeeklyProgress('jastip_warung', 1);
-        host.adjustTenantSatisfaction(t, 12);
-        host.clampRating(0.06, 'satisfaction');
+        host.adjustTenantSatisfaction(t, payout.satisfactionDelta);
+        host.clampRating(payout.ratingDelta, 'satisfaction');
         host.recordDailyActivity();
         sfx.playCash();
         host.playPlayerGesture('celebrate', 1.0);
         host.playTenantGesture(roomIndex, 'wave', 1.1);
         host.spawnRoomFeedback(roomIndex, 'heart');
         host.closeModal();
-        host.toast(`${t.name}: "Makasih banyak Juragan!" ${rewardLabel} & +12% kepuasan!`);
+        host.toast(
+          payout.isLate
+            ? `${t.name}: "Wah agak dingin nih, tapi makasih ya Juragan!" ${rewardLabel} & +${payout.satisfactionDelta}% kepuasan.`
+            : `${t.name}: "Makasih banyak Juragan!" ${rewardLabel} & +${payout.satisfactionDelta}% kepuasan!`
+        );
         host.syncAndSave();
       },
     });
-  } else if (host.isBuDewiOpen() && (!bdOrder || bdOrder.day !== st.day) && t.lastBuDewiDay !== st.day) {
+  } else if (isBuDewiOrderAccepted(bdOrder) && bdOrder.roomIndex === roomIndex && !bdOrder.pickedUp && !bdOrder.placedAtDoor) {
+    choices.push({
+      label: `🙏 Maaf Lagi Sibuk — Batalkan Titipan ${bdOrder.itemLabel}`,
+      sublabel: `Kembalikan uang titipan ${formatRupiah(bdOrder.cost)} · tanpa penalti rating`,
+      tone: 'default',
+      onSelect: () => {
+        const res = cancelAcceptedBuDewiOrder(st, roomIndex);
+        if (!res.ok) {
+          host.toast(
+            res.reason === 'insufficient_funds'
+              ? `Saldo kurang untuk mengembalikan uang titipan ${formatRupiah(res.needed ?? bdOrder.cost)}.`
+              : 'Titipan sudah tidak bisa dibatalkan.',
+            'warn'
+          );
+          return;
+        }
+        if (res.refunded > 0) {
+          host.logBankTx(`Kembalikan Uang Titipan Bu Dewi (${t.name})`, -res.refunded, 'usaha');
+        }
+        host.pushWaSimple(
+          roomIndex,
+          `Siap Juragan, nggak apa-apa kalau lagi sibuk. Uang titipan ${res.itemLabel} sudah saya terima balik ya!`
+        );
+        host.closeModal();
+        host.toast(`Titipan ${res.itemLabel} dibatalkan & uang ${formatRupiah(res.refunded)} dikembalikan ke ${t.name}.`);
+        host.syncAndSave();
+      },
+    });
+  } else if (host.isBuDewiOpen() && st.timeOfDay <= 21.0 && !bdOrder && t.lastBuDewiDay !== st.day) {
     choices.push({
       label: `🍢 Tanya ${t.name} Mau Titip Warung Pecel Bu Dewi?`,
-      sublabel: `Warung buka 17:00–03:00 · uang makan langsung dititip di muka, antar dapat tip & +12% kepuasan`,
+      sublabel: `Batas antar 21:30 · uang makan langsung dititip di muka, antar dapat tip & +12% kepuasan`,
       tone: 'primary',
       onSelect: () => {
-        const combos = [
-          { itemLabel: 'Pecel Ayam + Es Teh Manis', cost: 23_000 },
-          { itemLabel: 'Pecel Lele + Es Teh Manis', cost: 20_000 },
-          { itemLabel: 'Sate Usus + Kopi', cost: 16_000 },
-          { itemLabel: 'Sate Kulit Ayam + Susu', cost: 18_000 },
-          { itemLabel: 'Pecel Ayam + Kopi', cost: 24_000 },
-          { itemLabel: 'Pecel Lele + Susu', cost: 22_000 },
-        ];
-        const pick = combos[Math.floor(Math.random() * combos.length)];
+        const pick = BU_DEWI_ERRAND_COMBOS[Math.floor(Math.random() * BU_DEWI_ERRAND_COMBOS.length)];
         const tip = host.scaleRewardByLevel(4_500);
         t.lastBuDewiDay = st.day;
         st.money += pick.cost;
@@ -88,12 +119,14 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
           cost: pick.cost,
           tip,
           paidUpfront: true,
+          status: 'accepted',
+          deadlineHour: BU_DEWI_DEFAULT_DEADLINE_HOUR,
           pickedUp: false,
           day: st.day,
         };
         host.pushWaSimple(
           roomIndex,
-          `Juragan, ini uang ${formatRupiah(pick.cost)} ya buat titip ${pick.itemLabel} di Warung Bu Dewi seberang! Nanti pas diantar saya kasih tip ${formatRupiah(tip)}!`
+          `Juragan, ini uang ${formatRupiah(pick.cost)} ya buat titip ${pick.itemLabel} di Warung Bu Dewi seberang (sebelum 21:30)! Nanti pas diantar saya kasih tip ${formatRupiah(tip)}!`
         );
         sfx.playCash();
         host.closeModal();

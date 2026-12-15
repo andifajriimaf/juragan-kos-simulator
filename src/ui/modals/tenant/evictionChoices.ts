@@ -1,4 +1,5 @@
 import { formatRp as formatRupiah } from '../../../data/data.ts';
+import { cleanupBuDewiOrderForVacatedRoom } from '../../../game/economy/buDewiErrand.ts';
 import { ECONOMY_CONFIG } from '../../../data/economyConfig.ts';
 import { ensureStoryProgress } from '../../../story/story.ts';
 import { sfx } from '../../../audio/index.ts';
@@ -6,7 +7,7 @@ import type { TenantChoiceCtx } from './context.ts';
 
 /** Keluarkan/usir penghuni (deposit & pengembalian) plus "Tutup obrolan". */
 export function addEvictionChoices(ctx: TenantChoiceCtx): void {
-  const { host, st, room, t, rent, choices } = ctx;
+  const { host, st, room, t, rent, roomIndex, choices } = ctx;
   const evictionDeposit = t.depositPaid ?? 0;
   const evictionRefund =
     t.rentStatus === 'paid'
@@ -51,6 +52,10 @@ export function addEvictionChoices(ctx: TenantChoiceCtx): void {
     const spEvict = ensureStoryProgress(st);
     if (spEvict.tenantRoster) delete spEvict.tenantRoster[String(room.id)];
     room.tenant = null;
+    const cleanedBd = cleanupBuDewiOrderForVacatedRoom(st, roomIndex);
+    if (cleanedBd.cleared && cleanedBd.refunded > 0) {
+      host.logBankTx(`Kembalikan Titipan Bu Dewi (${name} keluar)`, -cleanedBd.refunded, 'usaha');
+    }
     sfx.playAlert();
     host.syncAndSave();
     host.closeModal();
