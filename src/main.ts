@@ -2329,6 +2329,7 @@ class JuraganKosGame {
               this._rayWorldPos.x - this.controls.playerPos.x,
               this._rayWorldPos.z - this.controls.playerPos.z
             );
+            const dy = Math.abs(this._rayWorldPos.y - (this.controls.playerPos.y + 0.9));
             const maxDist =
               info.kind === 'garden_bench' ||
               info.kind === 'elevator' ||
@@ -2340,7 +2341,7 @@ class JuraganKosGame {
               info.kind === 'street_npc'
                 ? 5.5
                 : 3.6;
-            if (dist <= maxDist) {
+            if (dist <= maxDist && dy <= 2.2) {
               this.performInteraction(info);
             }
             return;

@@ -817,7 +817,7 @@ export class KosWorld {
       return { targetX: 0, targetY: 2.0, targetZ: -3.4, radius: 13.5, height: 4.8 };
     }
     if (kind === 'lantai_2') {
-      this.construction.start(this.scene, kind, this.secondFloorGroup, this.roofGroup, 3.18, 0, {
+      this.construction.start(this.scene, kind, this.secondFloorGroup, this.roofGroup, FLOOR2_Y, 0, {
         centerZ: -4.35,
         halfW: 6.55,
         scafH: 3.35,
@@ -2099,10 +2099,11 @@ export class KosWorld {
   private buildFloor2BlockA(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material, steelMat: THREE.Material, marbleMat: THREE.Material, goldMat: THREE.Material, teakMat: THREE.Material, ledStripMat: THREE.Material, floor2Y: number) {
     // 3. LANTAI 2 (2nd Story: Balcony, Walkable Staircase, & Rooms 201–203)
     this.secondFloorGroup.visible = false;
-    // 2nd-floor slab + balcony deck
-    this.addBox(12.6, 0.22, 6.45, 0, floor2Y, -4.35, this.mat(0xe7e5e4, 0.78), this.secondFloorGroup);
+    // 2nd-floor slab + balcony deck (shares starterVerandaMat so Kos Theme colors apply seamlessly)
+    const floor2DeckMat = this.starterVerandaMat ?? this.mat(0xe7e5e4, 0.78);
+    this.addBox(12.6, 0.22, 6.45, 0, floor2Y, -4.35, floor2DeckMat, this.secondFloorGroup);
     // Landing bridge flush with 2nd-floor slab & Room 201 wall (zero gap!) + safety guard rails
-    this.addBox(1.88, 0.22, 2.48, -6.74, floor2Y, -2.35, this.mat(0xe7e5e4, 0.78), this.secondFloorGroup);
+    this.addBox(1.88, 0.22, 2.48, -6.74, floor2Y, -2.35, floor2DeckMat, this.secondFloorGroup);
     // Back safety railing on landing (flush with Room 201 front wall line)
     this.addBox(1.75, 0.95, 0.08, -6.8, floor2Y + 0.52, -3.54, steelMat, this.secondFloorGroup);
     // Left safety railing on landing
@@ -2485,7 +2486,7 @@ export class KosWorld {
     this.syncDramaBadge3D(state);
     const hasFloor2 = Boolean(state.upgrades.lantai_2);
     this.secondFloorGroup.visible = hasFloor2;
-    this.roofGroup.position.y = hasFloor2 ? 3.18 : 0;
+    this.roofGroup.position.y = hasFloor2 ? FLOOR2_Y : 0;
     this.ceilingMesh.position.y = hasFloor2 ? 6.4 : 3.22;
     if (this.resSignMesh) {
       this.resSignMesh.position.set(0, hasFloor2 ? 3.38 : 3.04, hasFloor2 ? -1.0 : -0.92);
