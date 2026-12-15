@@ -4847,12 +4847,12 @@ class JuraganKosGame {
       this.world.playPlayerGesture('nod', 0.9);
       this.closeModal();
       this.controls.setEnabled(false);
-      this.signGlanceLeft = 1.25;
+      this.signGlanceLeft = 2.2;
       this.toast(`Papan nama "${chosen}" terpasang di gerbang depan!`, 'ok');
       window.setTimeout(() => {
         this.signGlanceLeft = 0;
         this.showPakRtNameReaction(chosen, pakRtPortrait);
-      }, 1250);
+      }, 2200);
     };
     document.getElementById('btn-confirm-intro-kos')?.addEventListener('click', confirm);
     inp?.addEventListener('keydown', (e) => {
@@ -5772,14 +5772,14 @@ class JuraganKosGame {
 
   private updateSignGlanceCamera(dt: number) {
     this.signGlanceLeft = Math.max(0, this.signGlanceLeft - dt);
-    const t = 1 - this.signGlanceLeft / 1.25;
+    const t = 1 - this.signGlanceLeft / 2.2;
     const s = t * t * (3 - 2 * t);
-    // Smooth 1.25s hero glance onto the newly installed front gate nameplate.
-    const cx = 1.4 - 0.85 * s;
-    const cy = 2.25 + 0.25 * s;
-    const cz = 7.75 - 0.55 * s;
+    // Frame the full 3.6m x 0.92m front gate nameplate at (0, 2.68, 5.9) clearly from outside the gate.
+    const cx = 0.55 - 0.55 * s;
+    const cy = 2.3 + 0.22 * s;
+    const cz = 10.6 - 1.0 * s;
     this.camera.position.set(cx, cy, cz);
-    this.camera.lookAt(0.0, 2.75, 5.65);
+    this.camera.lookAt(0.0, 2.68, 5.9);
   }
 
   private checkDay1IntroBeats(sp: ReturnType<typeof ensureStoryProgress>): boolean {
@@ -5795,7 +5795,16 @@ class JuraganKosGame {
       this.openRpgDialogue({
         speakerName: 'Bu Dewi',
         speakerRole: 'Tetangga · Pemilik Warung Pecel',
-        portrait: this.portraitForStreetNpc('Bu Dewi'),
+        portrait: {
+          gender: 'female',
+          outfitStyle: 'batik',
+          accessory: 'none',
+          skinColor: 0xe6b89c,
+          hairColor: 0x1c1917,
+          shirtColor: 0xd97706,
+          pantsColor: 0x1e293b,
+          customGlbUrl: './models/smooth/bu-dewi.glb',
+        },
         text: `"Wah, bersih banget halamannya, ${this.state.player.name}! Saya Bu Dewi, tetangga warung seberang. Ini saya bawakan Es Teh Manis gratis buat Juragan baru ${kosName} biar makin semangat beres-beres!"`,
         choices: [
           {
@@ -5822,15 +5831,16 @@ class JuraganKosGame {
       this.save();
       this.openRpgDialogue({
         speakerName: 'Juragan Somad',
-        speakerRole: 'Rival · Pemilik Kos Sebelah',
+        speakerRole: 'Rival · Pemilik Kos Melati',
         portrait: {
           gender: 'male',
           outfitStyle: 'batik',
-          skinColor: 0xc68642,
-          hairColor: 0x1c1917,
-          shirtColor: 0x334155,
-          pantsColor: 0x0f172a,
           accessory: 'glasses',
+          skinColor: 0xd69e72,
+          hairColor: 0x1c1917,
+          shirtColor: 0x7f1d1d,
+          pantsColor: 0x0f172a,
+          customGlbUrl: './models/smooth/karyawan.glb',
         },
         text: `"Hehe, cuma ganti bohlam doang? Kosan tua tembok kelupas kayak ${kosName} ini paling sebulan juga tutup lagi! Anak kos zaman sekarang maunya kos rapi & mewah, bukan bangunan terbengkalai."`,
         choices: [
