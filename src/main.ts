@@ -4680,7 +4680,7 @@ class JuraganKosGame {
       speakerName: 'Pak RT Hendra',
       speakerRole: 'Ketua RT 04 · Prolog Cerita',
       portrait: pakRtPortrait,
-      text: `"Wah, akhirnya datang juga! Selamat datang di RT 04, ${this.state.player.name}! Saya Pak RT Hendra. Almarhum orang tuamu dulu titip pesan agar kosan 3 kamar ini diteruskan dan dibesarkan. Sebelum mulai menerima anak kos, kamu mau kasih nama apa buat kosan ini?"`,
+      text: `"Wah, akhirnya datang juga! Selamat datang di RT 04, ${this.state.player.name}! Saya Pak RT Hendra. Almarhum orang tuamu dulu titip pesan agar kosan 3 kamar ini diteruskan. Memang kondisinya agak terbengkalai — tembok kelupas, atap tambalan, & halaman berantakan — tapi pelan-pelan dibersihkan, dicat luar, lalu renovasi Fasad Mewah pasti ramai lagi! Sebelum mulai, kamu mau kasih nama apa buat kosan ini?"`,
       choices: [
         {
           label: 'Tentukan Nama Kosan Sekarang',
@@ -4978,6 +4978,12 @@ class JuraganKosGame {
         localStorage.setItem('juragan_kos_hud_tour_v2', '1');
       } catch {
         // ignore
+      }
+      if (
+        (this.state.story?.claimedChapters?.length ?? 0) === 0 &&
+        (this.state.trashSpots.some((t) => t.active) || this.state.rooms.some((r) => r.lampBroken))
+      ) {
+        this.toast('Langkah pertama: bersihkan sampah di halaman/teras, lalu masuk Kamar 103 (kanan) untuk perbaiki lampu!');
       }
     };
 
