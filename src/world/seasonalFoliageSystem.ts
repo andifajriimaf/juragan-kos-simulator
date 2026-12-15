@@ -121,9 +121,23 @@ export class SeasonalFoliageSystem {
       this.lastTreeChildCount = loadedChildren;
       const targetHex = isRain ? meta.foliageRainTintHex : meta.foliageTintHex;
       for (let i = 0; i < this.foliageEntries.length; i++) {
-        const mat = this.foliageEntries[i].mesh.material;
+        const mesh = this.foliageEntries[i].mesh;
+        const mat = mesh.material;
         if (mat instanceof THREE.MeshStandardMaterial) {
-          const isInnerDark = (mat.name || '').toLowerCase().includes('dark');
+          const matName = (mat.name || '').toLowerCase();
+          if (matName.includes('snow_cap')) {
+            // Year-round pine trees: show snow cap layer ONLY in winter/snow
+            mesh.visible = meta.id === 'winter';
+            continue;
+          }
+          if (matName.includes('pine_boughs')) {
+            // Evergreen pine needles stay naturally green year-round (subtle rain/winter shift)
+            mat.color.setHex(meta.id === 'winter' ? 0xb7d4cc : isRain ? 0xc2d8c2 : 0xffffff);
+            mat.emissive.setHex(0x000000);
+            mat.emissiveIntensity = 0;
+            continue;
+          }
+          const isInnerDark = matName.includes('dark');
           if (meta.id === 'winter' && isInnerDark) {
             // Keep lower/inner canopy natural cool evergreen so winter trees aren't solid white
             mat.color.setHex(0xa8c6be);
