@@ -32,7 +32,7 @@ export interface OjolSystemHost {
   readonly trafficVehicles: readonly TrafficVehicleEntity[];
   readonly ojolRig: AnimatedFbxCharacter | null;
   readonly ojolScooter: OjolScooterVisual | null;
-  readonly ojolPkgBox: THREE.Mesh | null;
+  readonly ojolPkgBox: THREE.Object3D | null;
   ojolPhase: OjolPhase;
   ojolPhaseTimer: number;
   departingOjol: DepartingOjolState | null;

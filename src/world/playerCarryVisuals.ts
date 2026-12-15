@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameState } from '../types';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
+import { createDetailedKresekMesh, createDetailedParcelMesh } from './handPropMeshes';
 
 export interface PlayerCarryRoomSlot {
   centerX: number;
@@ -23,40 +24,30 @@ export interface PlayerCarryVisualsHost {
   createLaundryBasketMesh(clean: boolean, clothesCount?: number): THREE.Group;
 }
 
-function buildKresekMesh(host: PlayerCarryVisualsHost): THREE.Group {
-  const kg = new THREE.Group();
-  const bagMat = new THREE.MeshStandardMaterial({
-    color: 0xef4444,
-    roughness: 0.42,
-    metalness: 0.05,
-    transparent: true,
-    opacity: 0.92,
-  });
-  const knotMat = host.mat(0xdc2626, 0.45);
-  const boxMat = host.mat(0xf8fafc, 0.72);
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.145, 0.24, 10), bagMat);
-  body.position.y = 0.12;
-  body.scale.set(1.08, 1.0, 0.78);
-  kg.add(body);
-  const styro = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.14), boxMat);
-  styro.position.y = 0.08;
-  kg.add(styro);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.075, 0.06, 8), knotMat);
-  neck.position.y = 0.255;
-  kg.add(neck);
-  const handleL = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.011, 6, 10, Math.PI), bagMat);
-  handleL.position.set(-0.025, 0.29, 0);
-  handleL.rotation.z = 0.25;
-  kg.add(handleL);
-  const handleR = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.011, 6, 10, Math.PI), bagMat);
-  handleR.position.set(0.025, 0.29, 0);
-  handleR.rotation.z = -0.25;
-  kg.add(handleR);
-  return kg;
+// Reusable scratch vector to keep per-frame hand tracking at zero GPU/heap allocations
+const _kresekHandPos = new THREE.Vector3();
+
+/** Per-frame zero-allocation hand tracker so the 1-hand kresek hangs cleanly below the fingertips with subtle walk sway. */
+export function updatePlayerCarryKresekHand(
+  kg: THREE.Group | null,
+  rig: AnimatedFbxCharacter | null,
+  elapsed: number,
+  isRainOutside: boolean
+): void {
+  if (!kg || !kg.visible || !rig?.getHandPosition) return;
+  const side: 'left' | 'right' = isRainOutside ? 'left' : 'right';
+  if (rig.getHandPosition(side, _kresekHandPos)) {
+    const xSign = side === 'right' ? -1 : 1;
+    kg.position.set(_kresekHandPos.x + xSign * 0.015, _kresekHandPos.y - 0.305, _kresekHandPos.z + 0.02);
+    const sway = rig.isWalking ? 0.12 : 0.02;
+    kg.rotation.set(Math.sin(elapsed * 6.5) * sway, 0, Math.cos(elapsed * 6.5) * sway * 0.4);
+  }
 }
 
 /** Menyinkronkan visual 3D bawaan Juragan (keranjang laundry, paket Ojol, kresek Bu Dewi) dan titipan di depan pintu kamar. */
 export function syncPlayerCarryPropsVisuals(host: PlayerCarryVisualsHost, state: GameState): void {
+  const matFn = (c: number, r?: number, m?: THREE.Texture) => host.mat(c, r, m);
+
   if (!host.playerLaundryBasket) {
     const holder = new THREE.Group();
     holder.position.set(0, 0.92, 0.34);
@@ -76,16 +67,8 @@ export function syncPlayerCarryPropsVisuals(host: PlayerCarryVisualsHost, state:
   const carryingKresek = Boolean(state.buDewiOrder && state.buDewiOrder.pickedUp && !state.buDewiOrder.placedAtDoor);
 
   if (!host.playerCarryPkgGroup) {
-    const pg = new THREE.Group();
-    pg.position.set(0, 1.11, 0.33);
-    const box = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.26), host.mat(0xd99b52, 0.82));
-    pg.add(box);
-    const tape = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.035, 0.06), host.mat(0x92400e, 0.7));
-    tape.position.y = 0.095;
-    pg.add(tape);
-    const label = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.01, 0.09), host.mat(0xf8fafc, 0.5));
-    label.position.set(0.06, 0.112, 0.05);
-    pg.add(label);
+    const pg = createDetailedParcelMesh(matFn, 0.32, 0.22, 0.26);
+    pg.position.set(0, 1.17, 0.34);
     pg.visible = false;
     host.playerRoot.add(pg);
     host.playerCarryPkgGroup = pg;
@@ -93,25 +76,26 @@ export function syncPlayerCarryPropsVisuals(host: PlayerCarryVisualsHost, state:
   host.playerCarryPkgGroup.visible = carryingPkg && !held;
   if (host.playerCarryPkgGroup.visible) {
     const isRainCarry = state.weather === 'rain' && host.playerRoot.position.z > -3.15;
-    host.playerCarryPkgGroup.position.set(isRainCarry ? 0.08 : 0, 1.11, 0.33);
+    host.playerCarryPkgGroup.position.set(isRainCarry ? 0.08 : 0, 1.17, 0.34);
   }
 
   if (!host.playerCarryKresekGroup) {
-    const kg = buildKresekMesh(host);
-    kg.position.set(0.0, 0.84, 0.46);
+    const kg = createDetailedKresekMesh(matFn);
+    kg.position.set(-0.27, 0.56, 0.22);
     kg.visible = false;
     host.playerRoot.add(kg);
     host.playerCarryKresekGroup = kg;
   }
-  host.playerCarryKresekGroup.visible = carryingKresek && !held && !carryingPkg;
-  if (host.playerCarryKresekGroup.visible) {
+  const showKresek = carryingKresek && !held && !carryingPkg;
+  host.playerCarryKresekGroup.visible = showKresek;
+  if (showKresek) {
     const isRainKresek = state.weather === 'rain' && host.playerRoot.position.z > -3.15;
-    // Align top handles (y + 0.29m) directly into the outstretched hand(s) instead of floating near the waist
-    host.playerCarryKresekGroup.position.set(isRainKresek ? 0.18 : 0.0, isRainKresek ? 0.8 : 0.84, isRainKresek ? 0.44 : 0.46);
+    // Fallback position before the next per-frame bone sync runs
+    host.playerCarryKresekGroup.position.set(isRainKresek ? 0.27 : -0.27, 0.56, 0.22);
   }
 
   if (!host.doorDroppedKresekGroup) {
-    const dkg = buildKresekMesh(host);
+    const dkg = createDetailedKresekMesh(matFn);
     dkg.visible = false;
     host.scene.add(dkg);
     host.doorDroppedKresekGroup = dkg;
@@ -130,16 +114,7 @@ export function syncPlayerCarryPropsVisuals(host: PlayerCarryVisualsHost, state:
   }
 
   if (!host.doorDroppedPkgGroup) {
-    const dg = new THREE.Group();
-    const box = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.28), host.mat(0xd99b52, 0.82));
-    box.position.y = 0.12;
-    dg.add(box);
-    const tape = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.035, 0.065), host.mat(0x92400e, 0.7));
-    tape.position.y = 0.225;
-    dg.add(tape);
-    const label = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.01, 0.09), host.mat(0xf8fafc, 0.5));
-    label.position.set(0.06, 0.242, 0.05);
-    dg.add(label);
+    const dg = createDetailedParcelMesh(matFn, 0.34, 0.24, 0.28);
     dg.visible = false;
     host.scene.add(dg);
     host.doorDroppedPkgGroup = dg;
@@ -148,7 +123,7 @@ export function syncPlayerCarryPropsVisuals(host: PlayerCarryVisualsHost, state:
   if (showDoorPkg) {
     const targetRv = host.rooms[state.ojolOrder.roomIndex];
     if (targetRv) {
-      host.doorDroppedPkgGroup.position.set(targetRv.centerX + 0.56, targetRv.baseY + 0.16, -3.12);
+      host.doorDroppedPkgGroup.position.set(targetRv.centerX + 0.56, targetRv.baseY + 0.28, -3.12);
       host.doorDroppedPkgGroup.visible = true;
     } else {
       host.doorDroppedPkgGroup.visible = false;
@@ -158,7 +133,8 @@ export function syncPlayerCarryPropsVisuals(host: PlayerCarryVisualsHost, state:
   }
 
   host.playerLaundryBasket.visible = Boolean(held);
-  host.playerRig?.setCarrying(Boolean(held) || carryingPkg || carryingKresek);
+  const carryAny = Boolean(held) || carryingPkg || carryingKresek;
+  host.playerRig?.setCarrying(carryAny, showKresek ? 'one_hand' : 'two_hand');
   if (held && host.playerBasketDirtyGroup && host.playerBasketCleanGroup) {
     host.playerBasketDirtyGroup.visible = !held.clean;
     host.playerBasketCleanGroup.visible = held.clean;
