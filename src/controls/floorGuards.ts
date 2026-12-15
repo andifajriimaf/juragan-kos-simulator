@@ -68,14 +68,14 @@ export function targetGroundY(pos: MutablePoint, isSitting: boolean, state: Game
       pos.z >= -1.65;
     if (onStairs) {
       const t = Math.max(0, Math.min(1, (1.65 - pos.z) / 3.0));
-      targetGroundY = t * 3.39;
+      targetGroundY = t * 3.32;
     } else if (
       pos.y > 1.8 &&
       pos.x <= (state.upgrades.blok_b_lantai_2 ? 20.6 : 6.2) &&
       pos.x >= -7.65 &&
       pos.z <= -1.05
     ) {
-      targetGroundY = 3.39;
+      targetGroundY = 3.32;
     }
   }
   return targetGroundY;
