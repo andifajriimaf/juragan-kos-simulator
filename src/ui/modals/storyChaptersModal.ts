@@ -104,13 +104,39 @@ export function openStoryChaptersModal(host: StoryChaptersModalHost, filter?: St
           })
           .join('');
 
+  const isCleanedUp =
+    Boolean(st.upgrades.fasad_mewah) ||
+    Boolean(st.exteriorPaint && st.exteriorPaint !== 'default') ||
+    Boolean(st.kosTheme);
+  const hasLux = Boolean(st.upgrades.fasad_mewah);
+  const hasFloor2 = Boolean(st.upgrades.lantai_2);
+  const roadmapSteps = [
+    { label: 'Terbengkalai', done: true },
+    { label: 'Cat Rapi', done: isCleanedUp },
+    { label: 'Fasad Mewah', done: hasLux },
+    { label: 'Lantai 2', done: hasFloor2 },
+  ];
+  const roadmapHtml = roadmapSteps
+    .map((step, idx) => {
+      const nextStep = !step.done && (idx === 0 || roadmapSteps[idx - 1].done);
+      const bg = step.done ? '#dcfce7' : nextStep ? '#fef3c7' : '#f5f5f4';
+      const fg = step.done ? '#166534' : nextStep ? '#92400e' : '#78716c';
+      const border = step.done ? '#86efac' : nextStep ? '#f59e0b' : '#e7e5e4';
+      const mark = step.done ? '✓ ' : nextStep ? '▶ ' : '';
+      return `<span style="font-size:11px;font-weight:800;padding:3px 7px;border-radius:999px;background:${bg};color:${fg};border:1px solid ${border};white-space:nowrap;">${mark}${step.label}</span>`;
+    })
+    .join('<span style="color:#a8a29e;font-size:11px;">→</span>');
+
   host.openModal(
     `Level & Misi Kos (Lv.${activeId} / ${MAX_STORY_LEVEL})`,
     `
-        <div class="dialog-bubble" style="background:linear-gradient(135deg,#fffbeb,#fef3c7); border-color:#f59e0b; margin-bottom:10px;">
+        <div class="dialog-bubble" style="background:linear-gradient(135deg,#fffbeb,#fef3c7); border-color:#f59e0b; margin-bottom:8px;">
           <strong>Progres ${st.kosName || 'Kos Berkah'} &mdash; Level ${activeId} / ${MAX_STORY_LEVEL}</strong>
           <div style="font-size:12px; color:#78350f; margin-top:3px;">
             Ketuk tiap level untuk buka/tutup daftar sub-misinya. Selesaikan semua centang (✓) untuk naik level &amp; klaim bonus!
+          </div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:8px;">
+            ${roadmapHtml}
           </div>
         </div>
         <div class="shop-tabs" style="margin-bottom:10px;">
@@ -169,11 +195,44 @@ export function openStoryChaptersModal(host: StoryChaptersModalHost, filter?: St
       host.logBankTx(`Hadiah ${ch.title}`, ch.rewardMoney, 'sewa');
       sfx.playCash();
       host.celebrateChapterReward();
-      host.toast(
-        `Naik ke Level ${Math.min(MAX_STORY_LEVEL, id + 1)}! Bonus +${formatRupiah(ch.rewardMoney)} & +${ch.rewardRating.toFixed(2)} Rating!`
-      );
+      if (id === 1) {
+        spawnMiniCelebrationSparkles();
+        host.toast(
+          `Level 1 Tuntas! Kosan mulai hidup — berikutnya beli Cat Eksterior agar lumut & terpal atap hilang!`,
+          'ok'
+        );
+      } else {
+        host.toast(
+          `Naik ke Level ${Math.min(MAX_STORY_LEVEL, id + 1)}! Bonus +${formatRupiah(ch.rewardMoney)} & +${ch.rewardRating.toFixed(2)} Rating!`
+        );
+      }
       host.syncAndSave();
       host.afterChapterClaim(id);
     });
   });
+}
+
+function spawnMiniCelebrationSparkles(): void {
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:460;overflow:hidden;';
+  const colors = ['#fbbf24', '#34d399', '#60a5fa', '#f472b6', '#fde047'];
+  for (let i = 0; i < 18; i++) {
+    const dot = document.createElement('div');
+    const left = 18 + ((i * 37) % 64);
+    const delay = (i % 6) * 60;
+    dot.style.cssText =
+      `position:absolute;top:24%;left:${left}%;width:8px;height:8px;border-radius:2px;` +
+      `background:${colors[i % colors.length]};opacity:1;` +
+      `transform:translate(0,0) rotate(${i * 25}deg);` +
+      `transition:transform 1.1s cubic-bezier(.2,.8,.3,1) ${delay}ms,opacity 1.1s ease ${delay}ms;`;
+    host.appendChild(dot);
+    requestAnimationFrame(() => {
+      const dx = ((i % 2 === 0 ? 1 : -1) * (24 + (i % 5) * 18));
+      const dy = 110 + (i % 4) * 38;
+      dot.style.transform = `translate(${dx}px,${dy}px) rotate(${i * 95}deg)`;
+      dot.style.opacity = '0';
+    });
+  }
+  document.body.appendChild(host);
+  window.setTimeout(() => host.remove(), 1650);
 }
