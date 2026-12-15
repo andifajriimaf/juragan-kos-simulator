@@ -62,7 +62,10 @@ export function computeDesiredCamera(view: CameraView, insideLaundry: boolean, o
   const sinP = Math.sin(view.pitch);
   pos.set(
     Math.max(-11.5, Math.min(36.0, view.playerPos.x + sinY * cosP * dist + cosY * 0.25)),
-    Math.max(0.9, Math.min(inRoom ? 2.85 : 6.2, view.playerPos.y + 1.55 - sinP * dist)),
+    Math.max(
+      view.playerPos.y + 0.9,
+      Math.min(view.playerPos.y + (inRoom ? 2.85 : 6.2), view.playerPos.y + 1.55 - sinP * dist)
+    ),
     Math.max(-14.0, Math.min(25.5, view.playerPos.z + cosY * cosP * dist - sinY * 0.25))
   );
   look.set(

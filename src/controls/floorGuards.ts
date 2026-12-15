@@ -17,9 +17,9 @@ export function clampToUpperFloor(pos: MutablePoint, state: GameState) {
     if (pos.x > -6.02 && pos.z > -1.42) {
       pos.z = -1.42;
     }
-    // Back edge of stair landing (no floor behind z = -2.42 when x < -5.85)
-    if (pos.x < -5.85 && pos.z < -2.42) {
-      pos.z = -2.42;
+    // Back edge of stair landing (flush with rear safety railing at z = -3.54)
+    if (pos.x < -5.85 && pos.z < -3.28) {
+      pos.z = -3.28;
     }
   }
 }
@@ -68,14 +68,14 @@ export function targetGroundY(pos: MutablePoint, isSitting: boolean, state: Game
       pos.z >= -1.65;
     if (onStairs) {
       const t = Math.max(0, Math.min(1, (1.65 - pos.z) / 3.0));
-      targetGroundY = t * 3.32;
+      targetGroundY = t * 3.39;
     } else if (
       pos.y > 1.8 &&
       pos.x <= (state.upgrades.blok_b_lantai_2 ? 20.6 : 6.2) &&
       pos.x >= -7.65 &&
       pos.z <= -1.05
     ) {
-      targetGroundY = 3.32;
+      targetGroundY = 3.39;
     }
   }
   return targetGroundY;
