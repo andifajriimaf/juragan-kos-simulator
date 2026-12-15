@@ -4550,20 +4550,49 @@ class JuraganKosGame {
     return this.hudHost;
   }
   private startIntroCutscene() {
-    // Juragan starts outside on the front sidewalk and walks into the kos yard while Pak RT approaches!
+    // Show brief warm inheritance letter before Juragan walks into the abandoned kos yard.
     this.pakRtIntroLocked = true;
     document.body.classList.add('cutscene-locked');
     this.controls.setEnabled(false);
     this.controls.playerPos.set(0.0, 0.02, 7.05);
     this.controls.charFacingYaw = Math.PI;
-    this.world.setPlayerWalking(true);
-    this.introWalkActive = true;
-    this.toast('Melangkah masuk ke kosan warisan orang tua...');
-    this.world.startPakRtIntro(() => {
-      this.introWalkActive = false;
-      this.world.setPlayerWalking(false);
-      this.showStoryPrologue();
-    });
+    const playerName = (this.state.player.name || 'Nak').replace(/</g, '&lt;');
+    this.openModal(
+      'Surat Wasiat Orang Tua',
+      `
+      <div style="background:#fefce8;border:1.5px solid #e7d5a8;border-radius:14px;padding:14px 16px;text-align:left;color:#44403c;line-height:1.55;font-size:13.5px;margin-bottom:12px;">
+        <div style="font-weight:800;color:#78350f;margin-bottom:6px;">Untuk ${playerName} tersayang,</div>
+        <p style="margin:0 0 8px 0;">
+          Ayah &amp; Ibu menitipkan kosan lama 3 kamar di <b>RT 04</b> ini untukmu. Sudah bertahun-tahun kosong dan agak terbengkalai — temboknya mulai kelupas, atapnya ditambal seng, dan halamannya berantakan.
+        </p>
+        <p style="margin:0;">
+          Bersihkan pelan-pelan, cat lagi, lalu bangun jadi kosan yang nyaman &amp; ramai seperti dulu ya. Pak RT Hendra sudah menunggu di gerbang depan.
+        </p>
+        <div style="text-align:right;font-style:italic;color:#78716c;margin-top:8px;font-size:12.5px;">— Ayah &amp; Ibu</div>
+      </div>
+      <button id="btn-start-intro-walk" class="btn-primary" style="width:100%;">
+        Masuk ke Halaman Kos (Hari 1)
+      </button>
+      `
+    );
+    let walkStarted = false;
+    const beginWalk = () => {
+      if (walkStarted) return;
+      walkStarted = true;
+      sfx.playClick();
+      this.closeModal();
+      this.controls.setEnabled(false);
+      this.world.setPlayerWalking(true);
+      this.introWalkActive = true;
+      this.toast('Melangkah masuk ke kosan warisan orang tua...');
+      this.world.startPakRtIntro(() => {
+        this.introWalkActive = false;
+        this.world.setPlayerWalking(false);
+        this.showStoryPrologue();
+      });
+    };
+    document.getElementById('btn-start-intro-walk')?.addEventListener('click', beginWalk, { once: true });
+    document.getElementById('modal-close')?.addEventListener('click', beginWalk, { once: true });
   }
 
   private showStoryPrologue() {
@@ -4827,11 +4856,11 @@ class JuraganKosGame {
         accessory: p.accessory,
         isIbuKos: Boolean(p.useIbuKosModel),
       },
-      text: `"Resmi juga jadi Juragan ${this.state.kosName || 'Kos Berkah'}! Memang sekarang baru 3 kamar sederhana dan lampu Kamar 103 masih putus. Yuk kita sapu halaman dan perbaiki lampu kamar dulu, baru sebentar lagi kita sambut calon anak kos pertama!"`,
+      text: `"Resmi juga jadi Juragan ${this.state.kosName || 'Kos Berkah'}! Memang sekarang masih terbengkalai — tembok kelupas, halaman berantakan, dan lampu Kamar 103 masih putus. Yuk kita sapu halaman dan perbaiki lampu kamar dulu, baru kita sambut anak kos pertama dan renovasi pelan-pelan!"`,
       choices: [
         {
           label: 'Ayo Mulai Kelola Kosan!',
-          sublabel: 'Mulai Bab 1: Warisan Kos Sederhana',
+          sublabel: 'Mulai Bab 1: Warisan Kos Terbengkalai',
           tone: 'success',
           onSelect: () => {
             sfx.playBell();
