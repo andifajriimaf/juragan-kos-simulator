@@ -377,6 +377,10 @@ function loadHighwayRoadProp(host: RealisticPropsHost, loader: ReturnType<typeof
           c.receiveShadow = true;
           if (c.name === 'road' && host.roadTileMat) {
             c.material = host.roadTileMat;
+          } else if (c.name === 'Cube' || c.name === 'Cube001') {
+            // Built-in 12.8m grey slab in highway_road.glb protrudes 1.1m past the front fence into the yard;
+            // hide it since environmentBuilder already provides warm sidewalks & black-white curbs.
+            c.visible = false;
           }
         }
       });
