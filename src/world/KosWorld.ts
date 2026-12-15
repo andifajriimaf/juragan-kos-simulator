@@ -4,6 +4,7 @@ import { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } 
 import { disposeSprite, makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox2D, tagInteractable } from './kosUtils';
 import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion';
 import { disposeObject3D, removeAndDispose } from './disposeObject';
+import { clampPlayerPosition } from './walkArea';
 import { SultanThemeFx } from './sultanThemeFx';
 import { BoxGeometryCache } from './geometryCache';
 import { chooseObstacleTurnSign, computeSideDetour, findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam';
@@ -4257,8 +4258,22 @@ export class KosWorld {
     resolveNpcColliderPushoutImpl(pos, this.colliders, state, skipBench);
   }
 
-  private resolvePlayerActorCollisions(playerPos: THREE.Vector3) {
+  private resolvePlayerActorCollisions(playerPos: THREE.Vector3, state: GameState) {
+    const prevZ = playerPos.z;
     resolvePlayerActorCollisionsImpl(playerPos, this.actorPositions, this.playerRoot);
+    const clamped = clampPlayerPosition(
+      playerPos.x,
+      playerPos.z,
+      prevZ,
+      state.upgrades.lahan_baru,
+      state.sideBusiness === 'laundry'
+    );
+    if (clamped.x !== playerPos.x || clamped.z !== playerPos.z) {
+      playerPos.x = clamped.x;
+      playerPos.z = clamped.z;
+      this.playerRoot.position.x = clamped.x;
+      this.playerRoot.position.z = clamped.z;
+    }
   }
 
   private npcAvoidTurn = new WeakMap<THREE.Object3D, { sign: 1 | -1; expiresAt: number }>();
@@ -4292,7 +4307,7 @@ export class KosWorld {
   ) {
     this.refreshActorPositions();
     if (!this.playerRig?.isSitting) {
-      this.resolvePlayerActorCollisions(playerPos);
+      this.resolvePlayerActorCollisions(playerPos, state);
     }
     this.updateElevator(dt, playerPos);
     this.updatePlayerHandProp(dt, elapsed, state);

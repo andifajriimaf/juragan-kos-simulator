@@ -44,3 +44,17 @@ test('clampPlayerPosition menahan pemain di tembok samping tanpa teleport ke dep
     z: 2.0,
   });
 });
+
+test('terdorong NPC di trotoar melewati roadZ tidak pernah mementalkan X kembali ke halaman kos', () => {
+  // Pemain diam di trotoar kiri (x = -14) lalu terdorong NPC ke z = 6.15 (< roadZ):
+  // Z harus ditahan di roadZ (6.35) dan X tetap -14, BUKAN terpental ke -7.55!
+  assert.deepEqual(clampPlayerPosition(-14.0, 6.15, 6.15, false), {
+    x: -14.0,
+    z: WALK_AREA.roadZ,
+  });
+  // Sama untuk trotoar kanan (x = 16) sebelum Blok B dibeli
+  assert.deepEqual(clampPlayerPosition(16.0, 6.1, 6.1, false), {
+    x: 16.0,
+    z: WALK_AREA.roadZ,
+  });
+});
