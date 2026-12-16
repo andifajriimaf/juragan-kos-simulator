@@ -23,6 +23,27 @@ export interface RaycastTargetHost {
 }
 
 const nearbyTargetsScratch: THREE.Object3D[] = [];
+const benchWorldPosScratch = new THREE.Vector3();
+const benchForwardScratch = new THREE.Vector3();
+const benchQuatScratch = new THREE.Quaternion();
+
+function isPlayerNearBenchFront(obj: THREE.Object3D, playerPos: THREE.Vector3): boolean {
+  let benchRoot = obj;
+  while (
+    benchRoot.parent &&
+    (benchRoot.parent.userData.interactable as InteractableInfo | undefined)?.kind === 'garden_bench'
+  ) {
+    benchRoot = benchRoot.parent;
+  }
+  benchRoot.getWorldPosition(benchWorldPosScratch);
+  const dx = playerPos.x - benchWorldPosScratch.x;
+  const dz = playerPos.z - benchWorldPosScratch.z;
+  if (dx * dx + dz * dz > 1.5 * 1.5) return false;
+  benchRoot.getWorldQuaternion(benchQuatScratch);
+  benchForwardScratch.set(0, 0, 1).applyQuaternion(benchQuatScratch);
+  const forwardDot = dx * benchForwardScratch.x + dz * benchForwardScratch.z;
+  return forwardDot >= -0.15;
+}
 
 export function updateRaycastTarget(host: RaycastTargetHost): void {
   const isIso = host.cameraMode === 'isometric';
@@ -69,6 +90,9 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
 
       const info = hit.object.userData.interactable as InteractableInfo | undefined;
       if (info) {
+        if (info.kind === 'garden_bench' && !isPlayerNearBenchFront(hit.object, host.playerPos)) {
+          continue;
+        }
         hit.object.getWorldPosition(host.rayWorldPos);
         const d = host.rayWorldPos.distanceTo(host.playerPos);
         if (d <= 4.5 && !host.isInteractableSkipped(info, host.rayWorldPos, d)) {
@@ -134,6 +158,9 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
       if (d < maxRange) {
         const info = obj.userData.interactable as InteractableInfo | undefined;
         if (info && !host.isInteractableSkipped(info, worldPos, d)) {
+          if (info.kind === 'garden_bench' && !isPlayerNearBenchFront(obj, host.playerPos)) {
+            continue;
+          }
           let bias = 0;
           if (info.kind === 'banner_kos') {
             bias = -1.35;

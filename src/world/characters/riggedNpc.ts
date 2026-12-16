@@ -234,10 +234,18 @@ function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones:
   return { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX };
 }
 
+export interface RiggedSitPoseOptions {
+  dropY?: number;
+  handsOnThighs?: boolean;
+}
+
 export function createRiggedGlbNpc(
   bundle: RiggedGlbBundle,
-  targetHeight = 1.7
+  targetHeight = 1.7,
+  sitPose?: RiggedSitPoseOptions
 ): AnimatedFbxCharacter {
+  const sitDropY = sitPose?.dropY ?? 0.23;
+  const sitHandsOnThighs = sitPose?.handsOnThighs === true;
   const { root, cloned, baseClonedY, sc } = prepareRiggedClone(bundle, targetHeight);
   const bones = findRigBones(cloned);
   const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bHead, footLBone, footRBone, isMixamoRig } = bones;
@@ -431,20 +439,32 @@ export function createRiggedGlbNpc(
         // Bench/chair seat tops sit at y ≈ 0.46–0.48m; drop hips by 0.23m (not 0.34m)
         // and keep thighs nearly level so pelvis & thighs rest cleanly ON TOP of the slats
         // instead of clipping through the seat wood.
-        cloned.position.y = baseClonedY - 0.23 * sitBlend;
+        cloned.position.y = baseClonedY - sitDropY * sitBlend;
         aimBoneToward(bThighL, bShinL, 0.04, -0.04, 0.99, sitBlend);
         aimBoneToward(bThighR, bShinR, -0.04, -0.04, 0.99, sitBlend);
         aimBoneToward(bShinL, bFootL, 0.0, -0.99, 0.12, sitBlend);
         aimBoneToward(bShinR, bFootR, 0.0, -0.99, 0.12, sitBlend);
-        aimBoneToward(bArmL, bForeL, 0.12, -0.82, 0.55, sitBlend);
-        aimBoneToward(bForeL, bHandL, -0.22, -0.35, 0.91, sitBlend);
-        if (umbrellaBlend <= 0.01) {
-          aimBoneToward(bArmR, bForeR, -0.12, -0.82, 0.55, sitBlend);
-          aimBoneToward(bForeR, bHandR, 0.22, -0.35, 0.91, sitBlend);
+        if (sitHandsOnThighs) {
+          aimBoneToward(bArmL, bForeL, 0.04, -0.96, 0.24, sitBlend);
+          aimBoneToward(bForeL, bHandL, -0.14, -0.82, 0.55, sitBlend);
+          if (umbrellaBlend <= 0.01) {
+            aimBoneToward(bArmR, bForeR, -0.04, -0.96, 0.24, sitBlend);
+            aimBoneToward(bForeR, bHandR, 0.14, -0.82, 0.55, sitBlend);
+          } else {
+            aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
+            aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
+          }
         } else {
-          // Keep right hand holding umbrella handle close to shoulder so canopy centers over head!
-          aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
-          aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
+          aimBoneToward(bArmL, bForeL, 0.12, -0.82, 0.55, sitBlend);
+          aimBoneToward(bForeL, bHandL, -0.22, -0.35, 0.91, sitBlend);
+          if (umbrellaBlend <= 0.01) {
+            aimBoneToward(bArmR, bForeR, -0.12, -0.82, 0.55, sitBlend);
+            aimBoneToward(bForeR, bHandR, 0.22, -0.35, 0.91, sitBlend);
+          } else {
+            // Keep right hand holding umbrella handle close to shoulder so canopy centers over head!
+            aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
+            aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
+          }
         }
       } else if (wasSitting) {
         wasSitting = false;
