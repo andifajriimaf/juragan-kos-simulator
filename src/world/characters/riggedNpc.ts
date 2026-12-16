@@ -304,6 +304,11 @@ export function createRiggedGlbNpc(
       if (walking === w) return;
       walking = w;
       character.isWalking = w;
+      if (w && gestureTimer > 0) {
+        // Immediately interrupt standing gestures (e.g. wave after sweeping) when walking starts so feet never float/slide.
+        gestureTimer = 0;
+        gestureKind = null;
+      }
       if (gestureTimer <= 0) applyWalkState(w);
     },
     setSitting(s: boolean) {
