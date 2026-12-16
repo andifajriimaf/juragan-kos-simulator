@@ -3,7 +3,6 @@ import type { AnimatedFbxCharacter, QuaterniusCharOptions, RiggedGlbBundle } fro
 import { attachContactShadow } from './characters/contactShadow';
 import { applyTextureFallbacks } from './characters/modelUtils';
 import { createRiggedGlbNpc } from './characters/riggedNpc';
-import { createPakRw } from './characters/pakRw';
 
 export type { AnimatedFbxCharacter, CharacterGesture, QuaterniusCharOptions } from './characters/types';
 export { attachContactShadow } from './characters/contactShadow';
@@ -84,7 +83,7 @@ class QuaterniusCharacterManager {
     if (this.pakRwCache) return this.pakRwCache;
     if (this.pakRwLoading) return this.pakRwLoading;
     const gltfLoader = createGltfLoader();
-    this.pakRwLoading = gltfLoader.loadAsync('./models/pak_rw.glb?v=2').then((gltf) => {
+    this.pakRwLoading = gltfLoader.loadAsync('./models/pak_rw.glb?v=3').then((gltf) => {
       applyTextureFallbacks(gltf.scene);
       this.pakRwCache = { scene: gltf.scene, clips: gltf.animations ?? [] };
       return this.pakRwCache;
@@ -102,7 +101,7 @@ class QuaterniusCharacterManager {
       ch = createRiggedGlbNpc(ojolBundle, 1.68);
     } else if (opts.isPakRw) {
       const pakRwBundle = await this.loadPakRw();
-      ch = createPakRw(pakRwBundle, opts);
+      ch = createRiggedGlbNpc(pakRwBundle, 1.68);
     } else if (opts.isBapakKos) {
       const priaBundle = await this.loadRiggedGlb('./models/pemilik-pria.glb');
       ch = createRiggedGlbNpc(priaBundle, 1.68, { dropY: 0.14, handsOnThighs: true });
