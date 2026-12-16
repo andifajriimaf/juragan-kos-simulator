@@ -19,7 +19,15 @@
 <body>
   <div id="env-badge" class="env-badge env-main" aria-hidden="true">MAIN</div>
   <!-- Intro 2 tahap langsung dari awal buka game: 1) Baby Ze Presents (sambil 3D dimuat), 2) Animasi masuk KosKita Simulator. -->
-  <div id="intro-overlay" class="intro-overlay show" aria-hidden="true" style="position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#2d2219 0%,#1c150f 65%,#0f0b08 100%);">
+  <div id="intro-overlay" class="intro-overlay show" aria-hidden="true" style="position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#2f2117 0%,#1a120c 62%,#0c0805 100%);">
+    <div class="intro-motes" aria-hidden="true">
+      <span class="intro-mote intro-mote-1"></span>
+      <span class="intro-mote intro-mote-2"></span>
+      <span class="intro-mote intro-mote-3"></span>
+      <span class="intro-mote intro-mote-4"></span>
+      <span class="intro-mote intro-mote-5"></span>
+      <span class="intro-mote intro-mote-6"></span>
+    </div>
     <div id="intro-stage-studio" class="intro-stage intro-stage-studio active">
       <div class="intro-studio-glow"></div>
       <div id="intro-babyze-media" class="intro-babyze-media"></div>
@@ -27,20 +35,28 @@
         <span class="intro-studio-title">BABY ZE</span>
         <span class="intro-studio-sub">PRESENTS</span>
       </div>
+      <div class="intro-loading-pill" aria-hidden="true">
+        <span class="intro-loading-dot"></span>
+        <span>Menyiapkan dunia KosKita...</span>
+      </div>
     </div>
     <div id="intro-stage-game" class="intro-stage intro-stage-game">
       <div class="intro-sunburst" aria-hidden="true"></div>
       <div class="intro-burst" aria-hidden="true"></div>
+      <div class="intro-ring" aria-hidden="true"></div>
       <div class="intro-logo-wrap">
         <div class="intro-logo">
-          <img src="./koskita-logo.svg" alt="KosKita Simulator" class="intro-logo-img" />
+          <img src="./koskita-logo.webp?v=1" alt="KosKita Simulator" class="intro-logo-img" />
           <div class="intro-logo-shimmer" aria-hidden="true"></div>
         </div>
         <span class="intro-spark intro-spark-1" aria-hidden="true">✦</span>
         <span class="intro-spark intro-spark-2" aria-hidden="true">✦</span>
         <span class="intro-spark intro-spark-3" aria-hidden="true">✦</span>
         <span class="intro-spark intro-spark-4" aria-hidden="true">✦</span>
+        <span class="intro-spark intro-spark-5" aria-hidden="true">✦</span>
+        <span class="intro-spark intro-spark-6" aria-hidden="true">✦</span>
       </div>
+      <div class="intro-tagline" aria-hidden="true">Bangun &amp; Kelola Kos Impianmu</div>
     </div>
   </div>
   <script>
@@ -297,7 +313,7 @@
       <div class="title-hero">
         <div class="title-logo-row">
           <h1 class="title-logo title-logo-emblem">
-            <img src="./koskita-logo.svg" alt="KosKita Simulator" class="title-logo-img" />
+            <img src="./koskita-logo.webp?v=1" alt="KosKita Simulator" class="title-logo-img" />
           </h1>
         </div>
       </div>
