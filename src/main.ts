@@ -3043,6 +3043,7 @@ class JuraganKosGame {
       getTenantWalkState: (roomIdx) => this.world.getTenantWalkState(roomIdx),
       isTenantInsideRoom: (roomIdx) => this.world.isTenantRigInsideRoom(roomIdx),
       isTenantSleeping: (roomIdx) => this.world.isTenantRigSleeping(roomIdx),
+      recordDailyActivity: () => this.recordDailyActivity(),
     };
   }
 
