@@ -1429,7 +1429,7 @@ export class KosWorld {
   private buildStarterKumuhDetails() {
     // Stage 1 (Hari 1): Kosan Warisan Terbengkalai — plester kelupas bata, lumut, seng karat + terpal biru,
     // palang jendela 103, papan miring pudar, sulur liar di tiang, semen retak, & rumput liar.
-    // Stage 2 (Cat Eksterior): Semua hilang -> starterRenovatedGroup (papan Tamu Wajib Lapor, bangku teras, keran air).
+    // Stage 2 (Cat Eksterior): Semua hilang -> starterRenovatedGroup (papan Tamu Wajib Lapor, keran air).
     // Stage 3 (fasad_mewah): Kos Berkah Residence modern mewah!
     if (this.starterWallMat) {
       this.starterCleanWallTex = this.starterWallMat.map;
@@ -1621,12 +1621,6 @@ export class KosWorld {
       false,
       false
     );
-    // Cozy wooden veranda bench tucked neatly on far-right veranda (clear of Room 103 door & dispenser!)
-    const benchWood = this.mat(0xffffff, 0.72, makeWoodTexture('#8f5428', '#653717'));
-    const benchLeg = this.mat(0xffffff, 0.76, makeWoodTexture('#573016', '#331a0a'));
-    this.addBox(1.06, 0.065, 0.38, 5.26, 0.5, -1.68, benchWood, this.starterRenovatedGroup);
-    this.addBox(0.075, 0.38, 0.32, 4.82, 0.28, -1.68, benchLeg, this.starterRenovatedGroup);
-    this.addBox(0.075, 0.38, 0.32, 5.7, 0.28, -1.68, benchLeg, this.starterRenovatedGroup);
     // Wall water faucet on far-left veranda wall
     this.addBox(0.04, 0.62, 0.04, -5.58, 0.45, -3.36, this.mat(0x64748b, 0.55), this.starterRenovatedGroup, false, false);
     this.addBox(0.04, 0.04, 0.15, -5.58, 0.74, -3.28, this.mat(0x334155, 0.4), this.starterRenovatedGroup, false, false);
