@@ -107,7 +107,7 @@ class QuaterniusCharacterManager {
       const pakBudiBundle = await this.loadRiggedGlb('./models/pak-budi-3d.glb?v=2');
       ch = createRiggedGlbNpc(pakBudiBundle, 1.68);
     } else if (opts.isIbuKos) {
-      const ibuBundle = await this.loadRiggedGlb('./models/ibu_kos.glb');
+      const ibuBundle = await this.loadRiggedGlb('./models/pemilik-wanita.glb');
       ch = createRiggedGlbNpc(ibuBundle, 1.62);
     } else {
       // Fallback to lightweight smooth GLB characters instead of legacy 18 MB FBX assets
