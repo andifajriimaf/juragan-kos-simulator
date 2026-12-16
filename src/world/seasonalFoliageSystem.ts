@@ -95,6 +95,11 @@ export class SeasonalFoliageSystem {
             mat.color.setHex(0xa8c6be);
             mat.emissive.setHex(0x1e3a3a);
             mat.emissiveIntensity = 0.08;
+          } else if (meta.id === 'spring' && isInnerDark) {
+            // Full-bloom sakura pink: inner/lower canopy uses a deeper warm rose-pink for natural canopy depth
+            mat.color.setHex(isRain ? 0xd17da3 : 0xe88db4);
+            mat.emissive.setHex(0xbe185d);
+            mat.emissiveIntensity = isRain ? 0.22 : 0.30;
           } else {
             mat.color.setHex(targetHex);
             mat.emissive.setHex(meta.foliageEmissiveHex);
