@@ -3065,40 +3065,82 @@ body.auto-landscape-rotated .title-btn-reset {
   gap: 14px;
 }
 .picker-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 12px 12px 14px;
+  padding: 10px 12px 13px;
   border-radius: 18px;
-  border: 2.5px solid #e7e5e4;
-  background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+  border: 2px solid #ead8be;
+  background: linear-gradient(180deg, #fffdf9 0%, #fff8ee 100%);
   cursor: pointer;
-  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
   text-align: center;
 }
 .picker-card:hover {
-  transform: translateY(-3px);
+  transform: translateY(-2px);
   border-color: #f59e0b;
-  box-shadow: 0 10px 24px rgba(217, 119, 6, 0.16);
+  box-shadow: 0 8px 20px rgba(180, 83, 9, 0.14);
 }
 .picker-card.active {
   border-color: #ea580c;
-  background: linear-gradient(180deg, #ffedd5 0%, #fffbeb 100%);
-  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.2), 0 12px 26px rgba(234, 88, 12, 0.22);
+  background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%);
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.18), 0 10px 24px rgba(234, 88, 12, 0.2);
+}
+.picker-card-badge {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ea580c, #f97316);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: 0 3px 8px rgba(234, 88, 12, 0.35);
 }
 .picker-img-wrap {
+  position: relative;
   width: 100%;
   aspect-ratio: 3 / 4;
-  max-height: 250px;
+  max-height: 240px;
   border-radius: 14px;
   overflow: hidden;
-  background: linear-gradient(180deg, #fef9c3 0%, #fde68a 100%);
+  background: radial-gradient(ellipse at 50% 78%, rgba(255, 255, 255, 0.92) 0%, #fff3df 48%, #f4d7b2 100%);
+  border: 1px solid rgba(217, 155, 82, 0.28);
   margin-bottom: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.picker-img-wrap img {
+.picker-img-wrap::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 9%;
+  width: 54%;
+  height: 12px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(120, 53, 15, 0.22) 0%, rgba(120, 53, 15, 0) 72%);
+  pointer-events: none;
+}
+.picker-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 12px;
+  font-weight: 700;
+  color: #9a3412;
+}
+.picker-img-wrap img,
+.picker-img-wrap canvas {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -3106,24 +3148,25 @@ body.auto-landscape-rotated .title-btn-reset {
   display: block;
 }
 .picker-card-title {
-  font-size: 18px;
-  font-weight: 800;
-  color: #1c1917;
-  margin-bottom: 4px;
+  font-size: 16.5px;
+  font-weight: 900;
+  color: #292524;
+  margin-bottom: 3px;
 }
 .picker-card-desc {
-  font-size: 12.5px;
-  color: #57534e;
+  font-size: 12px;
+  color: #78716c;
   line-height: 1.35;
 }
 .picker-name-row {
-  margin-top: 14px;
+  margin-top: 12px;
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #f5f5f4;
-  padding: 10px 14px;
-  border-radius: 12px;
+  background: #fffaf2;
+  border: 1.5px solid #ead8be;
+  padding: 9px 13px;
+  border-radius: 13px;
 }
 .picker-name-row label {
   font-size: 13px;
