@@ -122,6 +122,7 @@ import { CharacterCreatorUI, DEFAULT_APPEARANCE } from './ui/CharacterCreator';
 import { DialogueChoice, NpcDialogueUI } from './ui/dialogue/NpcDialogueUI';
 import { JuraganPhoneUI, makeUniqueNpcAvatar } from './ui/phone/JuraganPhoneUI';
 import type { PhoneCallbacks } from './ui/phone/JuraganPhoneUI';
+import { getWhatsAppThreadKey } from './ui/phone/whatsAppTab';
 import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
 import { playCinematic } from './ui/dialogue/cinematic';
 import {
@@ -854,12 +855,15 @@ class JuraganKosGame {
         this.phone.render();
       },
       onNotifyDoorPackage: () => this.notifyDoorPackageWa(),
-      onMarkWaRead: () => {
-        (this.state.whatsappMessages || []).forEach((m) => {
-          m.read = true;
-        });
-        const spWa = ensureStoryProgress(this.state);
-        spWa.waOpenedCount = (spWa.waOpenedCount ?? 0) + 1;
+      onMarkWaRead: (threadKey?: string) => {
+        if (threadKey) {
+          (this.state.whatsappMessages || []).forEach((m) => {
+            if (getWhatsAppThreadKey(m) === threadKey) m.read = true;
+          });
+        } else {
+          const spWa = ensureStoryProgress(this.state);
+          spWa.waOpenedCount = (spWa.waOpenedCount ?? 0) + 1;
+        }
         this.updateHUD();
         this.save();
       },

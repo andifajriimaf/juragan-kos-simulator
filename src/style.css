@@ -5066,6 +5066,33 @@ body.reduce-motion .phone-device.phone-rot-to-port {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.wa-list-item--unread {
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+.wa-list-item--unread .wa-list-time {
+  color: #16a34a;
+  font-weight: 800;
+}
+.wa-list-item--unread .wa-list-preview {
+  color: #0f172a;
+  font-weight: 700;
+}
+.wa-unread-badge {
+  flex: 0 0 auto;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: #25d366;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(37, 211, 102, 0.35);
+}
 .wa-open-dot {
   flex: 0 0 18px;
   width: 18px;
