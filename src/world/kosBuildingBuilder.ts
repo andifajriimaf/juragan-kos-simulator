@@ -17,6 +17,7 @@ export interface KosBuildingHost {
   readonly porchBulbMats: THREE.MeshStandardMaterial[];
   readonly porchLights: THREE.PointLight[];
   readonly nightLampHalos: NightLampHalos;
+  readonly floor1BasePillars: THREE.Group;
   acModelGroups: THREE.Group[];
   basinModelGroups: THREE.Group[];
   chairModelGroups: THREE.Group[];
@@ -215,16 +216,17 @@ function buildKosVeranda(host: KosBuildingHost, wallCream: THREE.Material, woodM
   host.addBox(12.24, 0.18, 0.22, 0, 3.1, -1.25, darkWoodMat);
   const pillarGeo = new THREE.CylinderGeometry(0.125, 0.14, 2.66, 16);
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-    host.addBox(0.38, 0.34, 0.38, px, 0.27, -1.25, umpakMat);
-    host.addBox(0.42, 0.06, 0.42, px, 0.45, -1.25, umpakTrimMat);
+    host.addBox(0.38, 0.34, 0.38, px, 0.27, -1.25, umpakMat, host.floor1BasePillars);
+    host.addBox(0.42, 0.06, 0.42, px, 0.45, -1.25, umpakTrimMat, host.floor1BasePillars);
     const pillar = new THREE.Mesh(pillarGeo, woodMat);
     pillar.position.set(px, 1.78, -1.25);
     pillar.castShadow = true;
     pillar.receiveShadow = true;
-    host.scene.add(pillar);
-    host.addBox(0.34, 0.1, 0.34, px, 3.02, -1.25, darkWoodMat);
+    host.floor1BasePillars.add(pillar);
+    host.addBox(0.34, 0.1, 0.34, px, 3.02, -1.25, darkWoodMat, host.floor1BasePillars);
     host.colliders.push({ minX: px - 0.22, maxX: px + 0.22, minZ: -1.45, maxZ: -1.05 });
   }
+  host.scene.add(host.floor1BasePillars);
 
   // Plafon teras & balok kaso kayu di bawah atap teras Blok A Lt.1
   host.addBox(12.6, 0.08, 2.5, 0, 3.16, -2.35, host.mat(0xede0cc, 0.88), host.scene, false, true);
@@ -305,7 +307,7 @@ function buildKosFacadeDetails(host: KosBuildingHost, darkWoodMat: THREE.Materia
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
     for (const dir of [-1, 1] as const) {
       if ((px === -6.0 && dir === -1) || (px === 6.0 && dir === 1)) continue;
-      const brace = host.addBox(0.38, 0.075, 0.08, px + dir * 0.2, 2.86, -1.25, darkWoodMat, host.scene, false, false);
+      const brace = host.addBox(0.38, 0.075, 0.08, px + dir * 0.2, 2.86, -1.25, darkWoodMat, host.floor1BasePillars, false, false);
       brace.rotation.z = dir * 0.72;
     }
   }

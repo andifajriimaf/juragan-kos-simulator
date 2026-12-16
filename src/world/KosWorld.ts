@@ -278,6 +278,8 @@ export class KosWorld {
   private dispenserGroup = new THREE.Group();
   private jemuranGroup = new THREE.Group();
   private yardChoreGroup = new THREE.Group();
+  private floor1BasePillars = new THREE.Group();
+  private floor2BasePillars = new THREE.Group();
   private floor2LuxPillars = new THREE.Group();
   private secondFloorGroup = new THREE.Group();
   private floor2RightRailMesh: THREE.Mesh | null = null;
@@ -287,6 +289,8 @@ export class KosWorld {
   private skybridgeBackRailGroup = new THREE.Group();
   private liftFloor2LandingGroup = new THREE.Group();
   private blokBSignMesh!: THREE.Mesh;
+  private blockBFloor1BasePillars = new THREE.Group();
+  private blockBFloor2BasePillars = new THREE.Group();
   private blockBFloor2LuxPillars = new THREE.Group();
   private blockBLuxGroup = new THREE.Group();
   private blockBRoof = new THREE.Group();
@@ -1655,6 +1659,7 @@ export class KosWorld {
       get porchBulbMats() { return self.porchBulbMats; },
       get porchLights() { return self.porchLights; },
       get nightLampHalos() { return self.nightLampHalos; },
+      get floor1BasePillars() { return self.floor1BasePillars; },
       get acModelGroups() { return self.acModelGroups; },
       set acModelGroups(v) { self.acModelGroups = v; },
       get basinModelGroups() { return self.basinModelGroups; },
@@ -2135,14 +2140,15 @@ export class KosWorld {
     for (const px of [-6.0, -2.0, 2.0, 6.0]) {
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 3.1, 14), woodMat);
       p.position.set(px, floor2Y + 1.6, -1.25);
-      this.secondFloorGroup.add(p);
-      this.addBox(0.32, 0.09, 0.32, px, floor2Y + 2.98, -1.25, darkWoodMat, this.secondFloorGroup, false, false);
+      this.floor2BasePillars.add(p);
+      this.addBox(0.32, 0.09, 0.32, px, floor2Y + 2.98, -1.25, darkWoodMat, this.floor2BasePillars, false, false);
       for (const dir of [-1, 1] as const) {
         if ((px === -6.0 && dir === -1) || (px === 6.0 && dir === 1)) continue;
-        const brace = this.addBox(0.36, 0.07, 0.075, px + dir * 0.2, floor2Y + 2.83, -1.25, darkWoodMat, this.secondFloorGroup, false, false);
+        const brace = this.addBox(0.36, 0.07, 0.075, px + dir * 0.2, floor2Y + 2.83, -1.25, darkWoodMat, this.floor2BasePillars, false, false);
         brace.rotation.z = dir * 0.72;
       }
     }
+    this.secondFloorGroup.add(this.floor2BasePillars);
     this.addBox(12.2, 0.08, 0.08, 0, floor2Y + 0.98, -1.22, darkWoodMat, this.secondFloorGroup);
     this.addBox(12.2, 0.05, 0.05, 0, floor2Y + 0.52, -1.22, steelMat, this.secondFloorGroup);
     for (let bx = -5.8; bx <= 5.8; bx += 0.65) {
@@ -2203,6 +2209,8 @@ export class KosWorld {
         skybridgeBackRailGroup: this.skybridgeBackRailGroup,
         get blokBSignMesh() { return self.blokBSignMesh; },
         set blokBSignMesh(v) { self.blokBSignMesh = v; },
+        blockBFloor1BasePillars: this.blockBFloor1BasePillars,
+        blockBFloor2BasePillars: this.blockBFloor2BasePillars,
         blockBFloor2LuxPillars: this.blockBFloor2LuxPillars,
         blockBLuxGroup: this.blockBLuxGroup,
         blockBRoof: this.blockBRoof,
@@ -4954,10 +4962,16 @@ export class KosWorld {
       this.floor2RightRailMesh.visible = !state.upgrades.blok_b_lantai_2 && !hasLiftAccess;
     }
     // Also hide the front kos residence sign when inside a room so it never obscures the view!
-    this.fasadMewahGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofA;
-    this.floor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah) && !hideFloor2A;
-    this.blockBLuxGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofB;
-    this.blockBFloor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah) && !hideFloor2B;
+    // Tiang dasar (kayu/slate) dan tiang marmer Fasad Mewah dibuat saling eksklusif agar tidak pernah menumpuk dobel di kamera The Sims.
+    const hasFasadMewah = Boolean(state.upgrades.fasad_mewah);
+    this.fasadMewahGroup.visible = hasFasadMewah && showRoofA;
+    this.floor1BasePillars.visible = !hasFasadMewah;
+    this.floor2LuxPillars.visible = hasFasadMewah && !hideFloor2A;
+    this.floor2BasePillars.visible = !hasFasadMewah;
+    this.blockBLuxGroup.visible = hasFasadMewah && showRoofB;
+    this.blockBFloor1BasePillars.visible = !hasFasadMewah;
+    this.blockBFloor2LuxPillars.visible = hasFasadMewah && !hideFloor2B;
+    this.blockBFloor2BasePillars.visible = !hasFasadMewah;
     return { inRoom, playerFloor, showRoofA, showRoofB };
   }
 
