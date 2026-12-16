@@ -83,8 +83,6 @@ function findRigBones(cloned: THREE.Group) {
   const bHandR = findBone('hand.R', 'RightHand', 'mixamorigRightHand', 'mixamorig:RightHand');
   const bFootL = findBone('foot.L', 'LeftFoot', 'mixamorigLeftFoot', 'mixamorig:LeftFoot', 'mixamorig:LeftToeBase');
   const bFootR = findBone('foot.R', 'RightFoot', 'mixamorigRightFoot', 'mixamorig:RightFoot', 'mixamorig:RightToeBase');
-  const bSpine = findBone('spine', 'Spine', 'mixamorigSpine', 'mixamorig:Spine');
-  const bChest = findBone('chest', 'Chest', 'Spine1', 'Spine2', 'mixamorigSpine1', 'mixamorig:Spine1');
   const bHead = findBone('head', 'Head', 'mixamorigHead', 'mixamorig:Head');
   // Bone naming differs between rigs: fall back to any left/right foot or toe bone.
   let footLBone = bFootL;
@@ -97,7 +95,7 @@ function findRigBones(cloned: THREE.Group) {
     });
   }
   const isMixamoRig = Boolean(bArmL?.name.includes('mixamorig') || bThighL?.name.includes('mixamorig'));
-  return { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bSpine, bChest, bHead, footLBone, footRBone, isMixamoRig };
+  return { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bHead, footLBone, footRBone, isMixamoRig };
 }
 
 function createAimBoneToward(root: THREE.Group) {
@@ -242,7 +240,7 @@ export function createRiggedGlbNpc(
 ): AnimatedFbxCharacter {
   const { root, cloned, baseClonedY, sc } = prepareRiggedClone(bundle, targetHeight);
   const bones = findRigBones(cloned);
-  const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bSpine, bChest, bHead, footLBone, footRBone, isMixamoRig } = bones;
+  const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bHead, footLBone, footRBone, isMixamoRig } = bones;
   const { aimBoneToward, _vA, _vB } = createAimBoneToward(root);
   const { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, baseClonedY);
   let walking = false;
@@ -302,13 +300,28 @@ export function createRiggedGlbNpc(
     },
     setSitting(s: boolean) {
       if (sitting === s) return;
+      const was = sitting;
       sitting = s;
       character.isSitting = s;
       if (s) {
         applyWalkState(false);
+      } else if (was) {
+        // Snap immediately back to standing pose when getting up so the character
+        // never floats/glides off the bench in a sitting pose before standing.
+        sitBlend = 0;
+        wasSitting = false;
+        cloned.position.y = baseClonedY;
+        if (!walking && !actIdle) {
+          resetToStandPose();
+        } else {
+          if (bThighL) bThighL.rotation.x = restThighLX;
+          if (bThighR) bThighR.rotation.x = restThighRX;
+          if (bShinL && bShinL !== bThighL) bShinL.rotation.x = restShinLX;
+          if (bShinR && bShinR !== bThighR) bShinR.rotation.x = restShinRX;
+          if (bArmL) bArmL.rotation.x = restArmLX;
+          if (bArmR) bArmR.rotation.x = restArmRX;
+        }
       }
-      // Let sitBlend animate smoothly 1 -> 0 so the character performs the natural
-      // forward-lean & rise stand-up arc instead of snapping upright in 1 frame.
     },
     setCarrying(c: boolean, style: CarryStyle = 'two_hand') {
       carrying = c;
@@ -408,36 +421,26 @@ export function createRiggedGlbNpc(
         cloned.scale.setScalar(sc);
       }
 
-      // Smooth blends for sitting/standing arc (~0.42s standing still, brisker if immediately walking), carrying, & umbrella!
-      const sitRate = !sitting && walking ? 9.5 : 4.8;
-      sitBlend += ((sitting ? 1 : 0) - sitBlend) * Math.min(1, safeDt * sitRate);
-      if (!sitting && sitBlend < 0.015) sitBlend = 0;
+      // Smooth blends for sitting (~0.38s), carrying, & umbrella so limbs never pop abruptly!
+      sitBlend += ((sitting ? 1 : 0) - sitBlend) * Math.min(1, safeDt * 6.5);
       carryBlend += ((!sitting && carrying ? 1 : 0) - carryBlend) * Math.min(1, safeDt * 10);
       umbrellaBlend += ((hasUmbrella ? 1 : 0) - umbrellaBlend) * Math.min(1, safeDt * 10);
 
       if (sitBlend > 0.01) {
         wasSitting = true;
-        // Eased sit/stand progress + natural forward-lean bell curve during sit-down & stand-up
-        // (torso leans forward over feet to shift weight, hands rest/push on thighs, then settles upright)
-        const easeSit = sitBlend * sitBlend * (3 - 2 * sitBlend);
-        const leanBell = Math.sin(sitBlend * Math.PI);
-        const standLean = !sitting ? leanBell * 0.92 : leanBell * 0.65;
-        cloned.position.y = baseClonedY - 0.23 * easeSit;
-        if (bSpine && bChest && standLean > 0.01) {
-          aimBoneToward(bSpine, bChest, 0.0, 0.92, 0.39, standLean);
-        }
-        aimBoneToward(bThighL, bShinL, 0.04, -0.04, 0.99, easeSit);
-        aimBoneToward(bThighR, bShinR, -0.04, -0.04, 0.99, easeSit);
-        // Tuck shins slightly back under knees during mid-standup for natural push-off
-        const shinZ = 0.10 - 0.22 * leanBell;
-        aimBoneToward(bShinL, bFootL, 0.0, -0.98, shinZ, easeSit);
-        aimBoneToward(bShinR, bFootR, 0.0, -0.98, shinZ, easeSit);
-        // Hands rest directly on top of mid-thighs while seated & push softly off thighs while standing up
-        aimBoneToward(bArmL, bForeL, 0.03, -0.97, 0.22 + 0.10 * leanBell, easeSit);
-        aimBoneToward(bForeL, bHandL, -0.13, -0.78 - 0.06 * leanBell, 0.62, easeSit);
+        // Bench/chair seat tops sit at y ≈ 0.46–0.48m; drop hips by 0.23m (not 0.34m)
+        // and keep thighs nearly level so pelvis & thighs rest cleanly ON TOP of the slats
+        // instead of clipping through the seat wood.
+        cloned.position.y = baseClonedY - 0.23 * sitBlend;
+        aimBoneToward(bThighL, bShinL, 0.04, -0.04, 0.99, sitBlend);
+        aimBoneToward(bThighR, bShinR, -0.04, -0.04, 0.99, sitBlend);
+        aimBoneToward(bShinL, bFootL, 0.0, -0.99, 0.12, sitBlend);
+        aimBoneToward(bShinR, bFootR, 0.0, -0.99, 0.12, sitBlend);
+        aimBoneToward(bArmL, bForeL, 0.12, -0.82, 0.55, sitBlend);
+        aimBoneToward(bForeL, bHandL, -0.22, -0.35, 0.91, sitBlend);
         if (umbrellaBlend <= 0.01) {
-          aimBoneToward(bArmR, bForeR, -0.03, -0.97, 0.22 + 0.10 * leanBell, easeSit);
-          aimBoneToward(bForeR, bHandR, 0.13, -0.78 - 0.06 * leanBell, 0.62, easeSit);
+          aimBoneToward(bArmR, bForeR, -0.12, -0.82, 0.55, sitBlend);
+          aimBoneToward(bForeR, bHandR, 0.22, -0.35, 0.91, sitBlend);
         } else {
           // Keep right hand holding umbrella handle close to shoulder so canopy centers over head!
           aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
