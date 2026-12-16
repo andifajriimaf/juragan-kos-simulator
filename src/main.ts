@@ -2043,7 +2043,8 @@ class JuraganKosGame {
     });
 
     const btnTimeSpeed = document.getElementById('btn-time-speed');
-    btnTimeSpeed?.addEventListener('click', () => {
+    btnTimeSpeed?.addEventListener('click', (e) => {
+      e.stopPropagation();
       sfx.playClick();
       this.timeSpeed = this.timeSpeed === 1 ? 2 : this.timeSpeed === 2 ? 3 : 1;
       btnTimeSpeed.textContent = `${this.timeSpeed}×`;
@@ -2055,7 +2056,95 @@ class JuraganKosGame {
       );
     });
 
-    document.getElementById('btn-coffee')?.addEventListener('click', () => {
+    const openClockCalendar = () => {
+      if (!this.started || this.modalOpen) return;
+      sfx.playClick();
+      this.openPhone('calendar');
+    };
+    const hudClockCard = document.getElementById('hud-clock-card');
+    hudClockCard?.addEventListener('click', openClockCalendar);
+    hudClockCard?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openClockCalendar();
+      }
+    });
+
+    const openReputationPopup = () => {
+      if (!this.started || this.modalOpen) return;
+      sfx.playClick();
+      const rating = this.state.rating;
+      const tier = getRatingTierInfo(rating);
+      const lvl = getCurrentPlayerLevel(this.state);
+      const activeChapter = getActiveChapter(this.state);
+      const curEnergy = Math.round(this.state.energy ?? 100);
+      const occupied = this.state.rooms.filter((r) => r.tenant).length;
+      const totalRooms = this.state.rooms.length;
+      const nextGoalHtml = activeChapter
+        ? `<div style="font-size:12.5px;margin-top:4px;color:#334155;">
+            <strong>Lv.${activeChapter.id} — ${activeChapter.title}</strong><br/>
+            <span>🎯 ${activeChapter.objectiveLabel}</span>
+          </div>`
+        : `<div style="font-size:12.5px;margin-top:4px;color:#15803d;"><strong>🏆 Semua ${MAX_STORY_LEVEL} level sudah tuntas!</strong></div>`;
+      this.openModal(
+        '⭐ Ringkasan Reputasi & Level Kos',
+        `
+          <div style="display:grid;gap:8px;font-size:13px;">
+            <div class="dialog-bubble" style="margin:0;padding:9px 11px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong>★ ${rating.toFixed(1)} / 5.0 · Lv.${lvl}/${MAX_STORY_LEVEL}</strong>
+                <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:${tier.badgeColor};color:#fff;">${tier.label}</span>
+              </div>
+              <div style="font-size:12px;color:#475569;margin-top:4px;">${tier.effectsSummary}</div>
+              <div style="font-size:11.5px;color:#64748b;margin-top:3px;">🏠 Kamar terisi: <strong>${occupied}/${totalRooms}</strong></div>
+            </div>
+            <div class="dialog-bubble" style="margin:0;padding:9px 11px;">
+              <strong>📈 Syarat Naik Level Berikutnya</strong>
+              ${nextGoalHtml}
+            </div>
+            <div class="dialog-bubble" style="margin:0;padding:9px 11px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong>⚡ Energi Juragan</strong>
+                <strong>${curEnergy}%</strong>
+              </div>
+              <div style="height:8px;border-radius:999px;background:#e2e8f0;overflow:hidden;margin-top:5px;">
+                <div style="height:100%;width:${Math.max(0, Math.min(100, curEnergy))}%;background:${curEnergy <= 25 ? '#ef4444' : curEnergy <= 55 ? '#f59e0b' : '#22c55e'};border-radius:999px;"></div>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+            <button class="btn-primary" id="btn-rep-open-missions" style="flex:1;min-width:120px;">📋 Misi &amp; Level</button>
+            <button class="btn-success" id="btn-rep-open-coffee" style="flex:1;min-width:120px;">☕ Ngopi / Tidur</button>
+            <button class="btn-secondary" id="btn-rep-close">Tutup</button>
+          </div>
+        `
+      );
+      document.getElementById('btn-rep-open-missions')?.addEventListener('click', () => {
+        sfx.playClick();
+        this.closeModal();
+        this.openStoryChaptersModal();
+      });
+      document.getElementById('btn-rep-open-coffee')?.addEventListener('click', () => {
+        sfx.playClick();
+        this.closeModal();
+        document.getElementById('btn-coffee')?.click();
+      });
+      document.getElementById('btn-rep-close')?.addEventListener('click', () => {
+        sfx.playClick();
+        this.closeModal();
+      });
+    };
+    const hudRepCard = document.getElementById('hud-reputation-card');
+    hudRepCard?.addEventListener('click', openReputationPopup);
+    hudRepCard?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openReputationPopup();
+      }
+    });
+
+    document.getElementById('btn-coffee')?.addEventListener('click', (e) => {
+      e.stopPropagation();
       const cur = Math.round(this.state.energy ?? 100);
       const coffeePrice = this.state.testMode ? 0 : 15_000;
       const canBuy = this.state.money >= coffeePrice;
