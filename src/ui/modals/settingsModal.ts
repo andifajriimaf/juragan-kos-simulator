@@ -14,7 +14,7 @@ import {
   setMotionPreference,
   type MotionPreference,
 } from '../settings/motionPref.ts';
-import { getTextSpeedId, setTextSpeed, TEXT_SPEED_ORDER, TEXT_SPEEDS } from '../settings/textSpeed.ts';
+import { getTextSpeedId } from '../settings/textSpeed.ts';
 import { getDifficulty } from '../../game/core/difficulty.ts';
 import { DAYS_PER_SEASON, getSeasonForDay } from '../../game/core/seasons.ts';
 import { createInitialState, loadState, SAVE_KEY } from '../../game/save/saveState.ts';
@@ -115,15 +115,6 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
 }
 
 function bindSettingsTextPrefs(host: SettingsModalHost): void {
-  for (const id of TEXT_SPEED_ORDER) {
-    document.getElementById(`btn-text-speed-${id}`)?.addEventListener('click', () => {
-      sfx.playClick();
-      setTextSpeed(id, localStorage);
-      host.toast(`Kecepatan teks dialog: ${TEXT_SPEEDS[id].label}.`);
-      host.openSettingsModal('kos');
-    });
-  }
-
   for (const id of TEXT_SCALE_ORDER) {
     document.getElementById(`btn-text-scale-${id}`)?.addEventListener('click', () => {
       sfx.playClick();

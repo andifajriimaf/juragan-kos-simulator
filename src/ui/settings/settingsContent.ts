@@ -1,6 +1,6 @@
 import { escapeHtml } from '../html.ts';
 import { TEST_CUSTOM_ROOM_CHOICES } from '../../game/testScenarios.ts';
-import { TEXT_SPEED_ORDER, TEXT_SPEEDS, type TextSpeedId } from './textSpeed.ts';
+import type { TextSpeedId } from './textSpeed.ts';
 import { TEXT_SCALE_ORDER, TEXT_SCALES, type TextScaleId } from './textScale.ts';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../../game/core/difficulty.ts';
 import { getSeasonForDay } from '../../game/core/seasons.ts';
@@ -171,16 +171,6 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
           <div class="setting-card-head">Teks &amp; Tampilan</div>
 
           <div class="setting-inline-row">
-            <span class="setting-inline-lbl">Kecepatan Teks</span>
-            <div class="setting-seg">
-              ${TEXT_SPEED_ORDER.map((id) => {
-                const active = (input.textSpeed ?? 'cepat') === id;
-                return `<button id="btn-text-speed-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${TEXT_SPEEDS[id].label}</button>`;
-              }).join('')}
-            </div>
-          </div>
-
-          <div class="setting-inline-row">
             <span class="setting-inline-lbl">Ukuran Teks</span>
             <div class="setting-seg">
               ${TEXT_SCALE_ORDER.map((id) => {
@@ -204,7 +194,7 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
 
 function renderSettingsSaveTab(input: SettingsContentInput): string {
     return `
-      <div class="settings-cols-2">
+      <div class="settings-cols-2 settings-save-cols">
         <div class="setting-card">
           <div class="setting-card-head">Slot Save Manual (3 Slot)</div>
           <div class="setting-slot-list">
@@ -216,16 +206,16 @@ function renderSettingsSaveTab(input: SettingsContentInput): string {
                   ? new Date(slot.savedAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
                   : '';
                 const metaHtml = slot
-                  ? `<span class="setting-slot-chip">🏠 ${escapeHtml(slot.kosName)}</span>` +
-                    `<span class="setting-slot-chip">📅 Hari ${slot.day}</span>` +
-                    `<span class="setting-slot-chip">★ ${slot.rating.toFixed(2)}</span>` +
-                    (savedLabel ? `<span class="setting-slot-chip">🕐 ${escapeHtml(savedLabel)}</span>` : '')
-                  : '<span class="setting-slot-chip setting-slot-chip-empty">Belum ada save</span>';
+                  ? `<span class="setting-slot-summary">${escapeHtml(slot.kosName)} · Hari ${slot.day} · ★${slot.rating.toFixed(1)}</span>` +
+                    (savedLabel ? `<span class="setting-slot-time">${escapeHtml(savedLabel)}</span>` : '')
+                  : '<span class="setting-slot-summary setting-slot-summary-empty">Kosong</span>';
                 return `<div class="setting-slot-row ${slot ? 'setting-slot-filled' : 'setting-slot-empty'}">
-                  <div class="setting-slot-badge" aria-hidden="true">${i}</div>
-                  <div class="setting-slot-info">
-                    <span class="setting-slot-title">${escapeHtml(title)}</span>
-                    <span class="setting-slot-meta">${metaHtml}</span>
+                  <div class="setting-slot-head">
+                    <div class="setting-slot-badge" aria-hidden="true">${i}</div>
+                    <div class="setting-slot-info">
+                      <span class="setting-slot-title">${escapeHtml(title)}</span>
+                      <span class="setting-slot-meta">${metaHtml}</span>
+                    </div>
                   </div>
                   <div class="setting-slot-actions">
                     ${slot ? `<button id="btn-slot-load-${i}" class="btn-secondary">Muat</button>` : ''}

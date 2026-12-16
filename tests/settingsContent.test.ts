@@ -76,14 +76,10 @@ test('new branch button only unlocks with the land upgrade and 4.8 rating', () =
   assert.match(unlocked, /Buka Cabang #3/);
 });
 
-test('text speed chips mark the active preset', () => {
+test('text speed setting is hidden so dialogs use default speed', () => {
   const html = renderSettingsModalHtml(input({ activeTab: 'kos' }));
-  // Default ke Cepat saat input tidak diisi
-  assert.match(html, /id="btn-text-speed-cepat" class="btn-primary"/);
-  assert.match(html, /id="btn-text-speed-instan" class="btn-secondary"/);
-
-  const slow = renderSettingsModalHtml(input({ activeTab: 'kos', textSpeed: 'lambat' }));
-  assert.match(slow, /id="btn-text-speed-lambat" class="btn-primary"/);
+  assert.doesNotMatch(html, /btn-text-speed-/);
+  assert.doesNotMatch(html, /Kecepatan Teks/);
 });
 
 test('difficulty badge reflects active preset and character cannot be edited mid-game', () => {

@@ -324,14 +324,13 @@ export function renderRenovasiApp(st: GameState, view: ShopTabView): string {
   `;
 }
 
-/** Aplikasi Tema Kos terpisah di Beranda HP agar menu Renovasi tidak penuh scroll. */
-export function renderKosThemeApp(st: GameState): string {
+function renderKosThemeCardsHtml(st: GameState): string {
   const playerLvl = st.testMode ? 10 : getCurrentPlayerLevel(st);
   const hasFloor2 = Boolean(st.upgrades.lantai_2);
   const floor2Full = floor2RoomsFilled(st);
   const unlockedThemes = st.unlockedThemes ?? ['klasik'];
   const activeTheme = st.kosTheme ?? 'klasik';
-  const cards = KOS_THEME_CATALOG.map((t) => {
+  return KOS_THEME_CATALOG.map((t) => {
     const isKlasik = t.id === 'klasik';
     const isOwned = isKlasik || unlockedThemes.includes(t.id);
     const isActive = activeTheme === t.id;
@@ -354,6 +353,11 @@ export function renderKosThemeApp(st: GameState): string {
       </div>
     `;
   }).join('');
+}
+
+/** Aplikasi Tema Kos (fallback jika masih dibuka langsung). */
+export function renderKosThemeApp(st: GameState): string {
+  const cards = renderKosThemeCardsHtml(st);
   return `
     <div class="phone-app-header renov-header">
       <div class="phone-header-copy phone-header-summary">
@@ -492,6 +496,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
         <div class="phone-renov-filters">
           <button class="phone-renov-chip ${rf === 'all' ? 'active' : ''}" data-renov-filter="all">Semua</button>
           <button class="phone-renov-chip ${rf === 'fasad' ? 'active' : ''}" data-renov-filter="fasad">Cat &amp; Fasad</button>
+          <button class="phone-renov-chip ${rf === 'tema' ? 'active' : ''}" data-renov-filter="tema">Tema Kos</button>
           <button class="phone-renov-chip ${rf === 'taman' ? 'active' : ''}" data-renov-filter="taman">Taman &amp; Hiasan</button>
           <button class="phone-renov-chip ${rf === 'ekspansi' ? 'active' : ''}" data-renov-filter="ekspansi">Ekspansi</button>
           <button class="phone-renov-chip ${rf === 'fasilitas' ? 'active' : ''}" data-renov-filter="fasilitas">Fasilitas</button>
@@ -659,7 +664,8 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
         `
       : '';
     const showBizCard = rf === 'all' || rf === 'ekspansi';
-    return `${filterBar}<div class="phone-shop-grid">${extPaintCardHtml}${upgCards}${showBizCard ? bizCardHtml : ''}${specialCards}</div>`;
+    const kosThemeCardsHtml = rf === 'tema' ? renderKosThemeCardsHtml(st) : '';
+    return `${filterBar}<div class="phone-shop-grid">${kosThemeCardsHtml}${extPaintCardHtml}${upgCards}${showBizCard ? bizCardHtml : ''}${specialCards}</div>`;
 }
 
 function renderShopPetSection(ctx: ShopSectionCtx): string {
