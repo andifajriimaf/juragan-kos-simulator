@@ -33,6 +33,8 @@ export interface RoomDoorHost {
   isTenantInsideRoom?(roomIndex: number): boolean;
   /** True when the tenant rig is in the lying-down sleeping pose. */
   isTenantSleeping?(roomIndex: number): boolean;
+  /** Catat aktivitas harian (Paket COD / titip kresek) untuk misi & target harian. */
+  recordDailyActivity?(): void;
 }
 
 /** Schedule activity corrected by physical presence: a tenant visibly inside (but whose schedule still says e.g. waiting_ojol/out) counts as home; a tenant scheduled as sleeping but visibly sitting awake also counts as home and awake. */
@@ -204,6 +206,7 @@ function handleOjolDoorDelivery(host: RoomDoorHost, st: GameState, room: GameSta
       document.getElementById('btn-drop-pkg-door')?.addEventListener('click', () => {
         order.placedAtDoor = true;
         order.notifiedViaWa = true;
+        host.recordDailyActivity?.();
         sfx.playPlace();
         host.playPlayerGesture('repair', 0.8);
         host.closeModal();
@@ -261,6 +264,7 @@ function handleKresekDoorDelivery(host: RoomDoorHost, st: GameState, room: GameS
       document.getElementById('btn-drop-kresek-door')?.addEventListener('click', () => {
         bdOrder.placedAtDoor = true;
         bdOrder.notifiedViaWa = true;
+        host.recordDailyActivity?.();
         sfx.playPlace();
         host.playPlayerGesture('repair', 0.8);
         host.closeModal();
