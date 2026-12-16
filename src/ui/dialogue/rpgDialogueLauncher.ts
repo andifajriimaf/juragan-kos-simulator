@@ -69,6 +69,15 @@ export function launchRpgDialogue(
   } else if (spName.includes('somad') || spRole.includes('kos melati')) {
     p.customGlbUrl = './models/smooth/juragan-somad.glb';
     p.customGlbHeight = 1.74;
+  } else if (spName.includes('pak rt') || spName.includes('pak rw') || spName.includes('hendra')) {
+    p.isPakRw = true;
+    p.customGlbUrl = undefined;
+  } else if (spName.includes('mbak rini') || (spRole.includes('laundry') && !isPlayerOrObjectDialog)) {
+    p.customGlbUrl = './models/smooth/laundry-staff.glb';
+    p.customGlbHeight = 1.62;
+  } else if (spName.includes('kang ujang') || spRole.includes('montir')) {
+    p.customGlbUrl = './models/smooth/montir-staff.glb';
+    p.customGlbHeight = 1.7;
   }
   if (!p.customGlbUrl && !p.isPakRw && !p.isOjol && !p.isIbuKos && !p.isBapakKos) {
     if (isPlayerOrObjectDialog) {
