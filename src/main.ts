@@ -5130,7 +5130,7 @@ class JuraganKosGame {
     const portraitImage =
       p.gender === 'female'
         ? './portraits/pemilik_wanita.jpg'
-        : './portraits/bapak_kos.png';
+        : './portraits/pemilik_pria.jpg';
     this.openRpgDialogue({
       speakerName: p.name,
       speakerRole: `Pemilik ${this.state.kosName || 'Kos Berkah'}`,

@@ -104,8 +104,8 @@ class QuaterniusCharacterManager {
       const pakRwBundle = await this.loadPakRw();
       ch = createPakRw(pakRwBundle, opts);
     } else if (opts.isBapakKos) {
-      const pakBudiBundle = await this.loadRiggedGlb('./models/pak-budi-3d.glb?v=2');
-      ch = createRiggedGlbNpc(pakBudiBundle, 1.68);
+      const priaBundle = await this.loadRiggedGlb('./models/pemilik-pria.glb');
+      ch = createRiggedGlbNpc(priaBundle, 1.68, { dropY: 0.14, handsOnThighs: true });
     } else if (opts.isIbuKos) {
       const ibuBundle = await this.loadRiggedGlb('./models/pemilik-wanita.glb');
       ch = createRiggedGlbNpc(ibuBundle, 1.62, { dropY: 0.14, handsOnThighs: true });
