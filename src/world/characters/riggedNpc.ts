@@ -436,11 +436,11 @@ export function createRiggedGlbNpc(
         aimBoneToward(bThighR, bShinR, -0.04, -0.04, 0.99, sitBlend);
         aimBoneToward(bShinL, bFootL, 0.0, -0.99, 0.12, sitBlend);
         aimBoneToward(bShinR, bFootR, 0.0, -0.99, 0.12, sitBlend);
-        aimBoneToward(bArmL, bForeL, 0.12, -0.82, 0.55, sitBlend);
-        aimBoneToward(bForeL, bHandL, -0.22, -0.35, 0.91, sitBlend);
+        aimBoneToward(bArmL, bForeL, 0.04, -0.96, 0.25, sitBlend);
+        aimBoneToward(bForeL, bHandL, -0.14, -0.84, 0.52, sitBlend);
         if (umbrellaBlend <= 0.01) {
-          aimBoneToward(bArmR, bForeR, -0.12, -0.82, 0.55, sitBlend);
-          aimBoneToward(bForeR, bHandR, 0.22, -0.35, 0.91, sitBlend);
+          aimBoneToward(bArmR, bForeR, -0.04, -0.96, 0.25, sitBlend);
+          aimBoneToward(bForeR, bHandR, 0.14, -0.84, 0.52, sitBlend);
         } else {
           // Keep right hand holding umbrella handle close to shoulder so canopy centers over head!
           aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
