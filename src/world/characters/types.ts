@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import type { HeadAccessory, OutfitStyle } from '../../types';
 
-export type CharacterGesture = 'wave' | 'knock' | 'repair' | 'nod' | 'shake' | 'celebrate' | 'sweep' | 'water' | 'sip';
+export type CharacterGesture = 'wave' | 'knock' | 'repair' | 'router' | 'nod' | 'shake' | 'celebrate' | 'sweep' | 'water' | 'sip';
 export type CarryStyle = 'two_hand' | 'one_hand';
 
 export interface AnimatedFbxCharacter {

@@ -410,6 +410,7 @@ export class KosWorld {
   private staffSpawning = false;
   private rivalSomadRig: AnimatedFbxCharacter | null = null;
   private rivalSomadSpawning = false;
+  private departingRivalSomad: { rig: AnimatedFbxCharacter; dir: 1 | -1; laneZ: number } | null = null;
   private laundryStaffRig: AnimatedFbxCharacter | null = null;
   private laundryStaffSpawning = false;
   private laundryStaffBasketDirty: THREE.Group | null = null;
@@ -912,6 +913,11 @@ export class KosWorld {
     this.playerRig?.playGesture?.(gesture, duration);
   }
 
+  /** Kunci gerak pemain sementara saat animasi menyapu sampah berlangsung agar tidak meluncur aneh. */
+  public isPlayerMovementLocked(): boolean {
+    return this.playerHandPropKind === 'broom' && this.playerHandPropTimer > 0;
+  }
+
   public resetTransientActors() {
     this.pakRtReqId++;
     this.nightGuestReqId++;
@@ -969,6 +975,10 @@ export class KosWorld {
       removeAndDispose(this.scene, this.rivalSomadRig.group);
       this.rivalSomadRig = null;
       this.rivalSomadSpawning = false;
+    }
+    if (this.departingRivalSomad) {
+      removeAndDispose(this.scene, this.departingRivalSomad.rig.group);
+      this.departingRivalSomad = null;
     }
   }
 
@@ -1976,37 +1986,6 @@ export class KosWorld {
       this.addBox(0.32, 0.40, 0.04, jx + 0.38, 0.91, jz, this.mat(0x10b981, 0.85), this.jemuranGroup);
       this.scene.add(this.jemuranGroup);
     }
-
-    // Titik Sapu & Siram Halaman (di teras depan antara Kamar 102–103 agar langsung terlihat & tidak ketutupan tangga!)
-    {
-      const cx = 2.05;
-      const cz = -3.12;
-      this.yardChoreGroup.position.set(cx, 0.16, cz);
-      // Sapu lidi bersandar + gembor siram hijau (posisi lokal di dalam yardChoreGroup agar deteksi jarak akurat!)
-      const broomStick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.18, 6), woodMat);
-      broomStick.position.set(-0.04, 0.62, -0.05);
-      broomStick.rotation.x = -0.14;
-      broomStick.rotation.z = -0.12;
-      this.yardChoreGroup.add(broomStick);
-      const broomHead = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.30, 7), this.mat(0xa16207, 0.9));
-      broomHead.position.set(0.03, 0.15, 0.02);
-      this.yardChoreGroup.add(broomHead);
-      const canMat = this.mat(0x16a34a, 0.5);
-      const canBody = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.24, 8), canMat);
-      canBody.position.set(0.32, 0.12, 0.06);
-      this.yardChoreGroup.add(canBody);
-      const canSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.24, 6), this.mat(0x15803d, 0.5));
-      canSpout.position.set(0.45, 0.19, 0.12);
-      canSpout.rotation.z = -0.95;
-      this.yardChoreGroup.add(canSpout);
-      tagInteractable(this.yardChoreGroup, {
-        id: 'yard_chore',
-        kind: 'yard_chore',
-        label: 'Sapu Halaman / Siram Tanaman',
-      });
-      this.scene.add(this.yardChoreGroup);
-      this.interactables.push(this.yardChoreGroup);
-    }
   }
 
   private buildGardenPonds(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material) {
@@ -2626,6 +2605,8 @@ export class KosWorld {
         set rivalSomadRig(v) { self.rivalSomadRig = v; },
         get rivalSomadSpawning() { return self.rivalSomadSpawning; },
         set rivalSomadSpawning(v) { self.rivalSomadSpawning = v; },
+        get departingRivalSomad() { return self.departingRivalSomad; },
+        set departingRivalSomad(v) { self.departingRivalSomad = v; },
         get laundryStaffRig() { return self.laundryStaffRig; },
         set laundryStaffRig(v) { self.laundryStaffRig = v; },
         get laundryStaffSpawning() { return self.laundryStaffSpawning; },
@@ -5261,6 +5242,9 @@ export class KosWorld {
         get staffRig() { return self.staffRig; },
         get nightGuestRig() { return self.nightGuestRig; },
         get rivalSomadRig() { return self.rivalSomadRig; },
+        get departingRivalSomad() { return self.departingRivalSomad; },
+        set departingRivalSomad(v) { self.departingRivalSomad = v; },
+        removeDepartingRival: (group) => removeAndDispose(self.scene, group),
         get laundryStaffRig() { return self.laundryStaffRig; },
         get laundryStaffTargetX() { return self.laundryStaffTargetX; },
         get laundryStaffTargetZ() { return self.laundryStaffTargetZ; },

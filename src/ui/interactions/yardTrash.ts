@@ -40,8 +40,8 @@ export function performTrashInteraction(host: YardTrashHost, trashId?: string): 
       st.money += 15_000;
       st.totalEarned += 15_000;
       host.clampRating(0.08, 'cleanliness');
+      host.recordDailyActivity();
       sfx.playSweep();
-      host.playPlayerGesture('repair', 0.95);
       host.setPlayerHandProp('broom', 1.6);
       host.spawnPlayerFeedback(sweptManually ? 'sparkle' : 'dust');
       host.toast(

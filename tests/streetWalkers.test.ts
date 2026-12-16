@@ -48,3 +48,26 @@ test('non-human speakers resolve to themed icons instead of human portraits', ()
   const url = makeSpeakerIconDataUrl('🐶', '#fef3c7');
   assert.ok(url.startsWith('data:image/svg+xml;charset=utf-8,'));
 });
+
+test('street walkers never reuse signature NPC GLBs or collide with Pak RT Hendra name', () => {
+  const reservedSignatureGlbs = [
+    'pak_rw.glb',
+    'bu-dewi.glb',
+    'juragan-somad.glb',
+    'pemilik-pria.glb',
+    'pemilik-wanita.glb',
+    'laundry-staff.glb',
+    'montir-staff.glb',
+    'ojol-smooth.glb',
+    'warung-pecel-lele.glb',
+  ];
+  const seenGlbs = new Set<string>();
+  for (const w of STREET_WALKER_POOL) {
+    assert.ok(!w.name.toLowerCase().includes('hendra'), `street walker ${w.name} must not collide with Pak RT Hendra`);
+    for (const reserved of reservedSignatureGlbs) {
+      assert.ok(!w.glb.includes(reserved), `street walker ${w.name} must not use reserved GLB ${reserved}`);
+    }
+    assert.ok(!seenGlbs.has(w.glb), `street walker ${w.name} shares duplicate GLB ${w.glb}`);
+    seenGlbs.add(w.glb);
+  }
+});

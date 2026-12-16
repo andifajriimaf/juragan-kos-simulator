@@ -442,7 +442,7 @@ export const LAUNDRY_CUSTOMER_POOL = [
   { name: 'Mbak Rina', isFemale: true, hasHijab: true, shirtColor: 0xf472b6, pantsColor: 0x1e293b, skinColor: 0xf1c27d, hairColor: 0x1f2937 },
   { name: 'Mas Dimas', isFemale: false, hasHijab: false, shirtColor: 0x38bdf8, pantsColor: 0x334155, skinColor: 0xe0ac69, hairColor: 0x1c1917 },
   { name: 'Kak Citra', isFemale: true, hasHijab: false, shirtColor: 0xa78bfa, pantsColor: 0x1e3a8a, skinColor: 0xf1c27d, hairColor: 0x292524 },
-  { name: 'Pak Hendra', isFemale: false, hasHijab: false, shirtColor: 0x34d399, pantsColor: 0x3f3f46, skinColor: 0xc68642, hairColor: 0x171717 },
+  { name: 'Pak Wahyu', isFemale: false, hasHijab: false, shirtColor: 0x34d399, pantsColor: 0x3f3f46, skinColor: 0xc68642, hairColor: 0x171717 },
   { name: 'Teh Nisa', isFemale: true, hasHijab: true, shirtColor: 0xfbbf24, pantsColor: 0x1f2937, skinColor: 0xe0ac69, hairColor: 0x1f2937 },
   { name: 'Bang Eko', isFemale: false, hasHijab: false, shirtColor: 0xfb7185, pantsColor: 0x1e293b, skinColor: 0xc68642, hairColor: 0x171717 },
   { name: 'Bu Wati', isFemale: true, hasHijab: false, shirtColor: 0x2dd4bf, pantsColor: 0x334155, skinColor: 0xe0ac69, hairColor: 0x27272a },

@@ -363,7 +363,8 @@ export function createRiggedGlbNpc(
       gestureKind = gesture;
       gestureDuration = Math.max(0.2, duration);
       gestureTimer = duration;
-      const isProceduralPropGesture = gesture === 'sweep' || gesture === 'water' || gesture === 'sip';
+      const isProceduralPropGesture =
+        gesture === 'sweep' || gesture === 'water' || gesture === 'sip' || gesture === 'router';
       if (actSpecial && !isProceduralPropGesture) {
         // Restart a finished one-shot gesture instead of holding its final pose.
         actSpecial.time = 0;
@@ -493,7 +494,9 @@ export function createRiggedGlbNpc(
       // - Rain only: RIGHT hand holds umbrella up
       // - Procedural prop gestures (sweep, water, sip): natural two-hand/one-hand action poses
       const activePropGesture =
-        !sitting && gestureTimer > 0 && (gestureKind === 'sweep' || gestureKind === 'water' || gestureKind === 'sip')
+        !sitting &&
+        gestureTimer > 0 &&
+        (gestureKind === 'sweep' || gestureKind === 'water' || gestureKind === 'sip' || gestureKind === 'router')
           ? gestureKind
           : null;
       if (activePropGesture === 'sweep') {
@@ -524,6 +527,16 @@ export function createRiggedGlbNpc(
         const pour = 0.5 + 0.5 * Math.sin(idleClock * 6.0);
         aimBoneToward(bArmR, bForeR, -0.12, -0.62 + pour * 0.12, 0.76, 1);
         aimBoneToward(bForeR, bHandR, 0.08, -0.12 + pour * 0.10, 0.98, 1);
+      } else if (activePropGesture === 'router') {
+        // Animasi khusus perbaiki Router WiFi: tangan kiri menopang bodi router setinggi bahu,
+        // tangan kanan mengetuk tombol reset & menyetel antena berirama (berbeda dari saklar lampu).
+        wasCarrying = true;
+        const tap = Math.sin(idleClock * 11.5);
+        const antenna = Math.sin(idleClock * 5.2);
+        aimBoneToward(bArmL, bForeL, 0.14, -0.22, 0.96, 1);
+        aimBoneToward(bForeL, bHandL, -0.22, 0.42, 0.88, 1);
+        aimBoneToward(bArmR, bForeR, -0.12 + antenna * 0.12, -0.06 + tap * 0.12, 0.98, 1);
+        aimBoneToward(bForeR, bHandR, 0.18 + antenna * 0.18, 0.56 + tap * 0.22, 0.78, 1);
       } else if (sitBlend < 0.2 && (carryBlend > 0.01 || umbrellaBlend > 0.01)) {
         wasCarrying = true;
         if (carryBlend > 0.01 && umbrellaBlend > 0.01) {

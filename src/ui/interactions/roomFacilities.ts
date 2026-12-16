@@ -22,7 +22,7 @@ export interface RoomFacilitiesHost {
   openRpgDialogue(cfg: DialogueOpenConfig): void;
   openQuickRepairMinigame(title: string, desc: string, onDone: (perfect?: boolean) => void): void;
   scheduleFirstProspectiveAfterLamp(): void;
-  playPlayerGesture(gesture: 'repair', duration?: number): void;
+  playPlayerGesture(gesture: 'repair' | 'router', duration?: number): void;
   spawnPlayerFeedback(kind: 'sparkle'): void;
   spawnRoomFeedback(roomIndex: number, kind: 'sparkle'): void;
 }
@@ -38,7 +38,7 @@ export function performWifiInteraction(host: RoomFacilitiesHost): void {
         st.wifiBroken = false;
         host.clampRating(0.15);
         sfx.playRepair();
-        host.playPlayerGesture('repair', 1.15);
+        host.playPlayerGesture('router', 1.5);
         host.spawnPlayerFeedback('sparkle');
         host.toast('Router WiFi lancar lagi! Rating +0,15★ & penghuni kembali tenang.');
         host.syncAndSave();

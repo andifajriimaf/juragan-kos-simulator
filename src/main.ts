@@ -6117,6 +6117,7 @@ class JuraganKosGame {
   }
 
   private updatePlayerAudioAndEnergy(dt: number, prevPx: number, prevPz: number): boolean {
+    this.controls.movementLocked = this.world.isPlayerMovementLocked();
     this.controls.update(
       dt,
       this.elapsed,

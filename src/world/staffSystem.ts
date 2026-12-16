@@ -19,6 +19,8 @@ export interface StaffSystemHost {
   readonly staffRig: AnimatedFbxCharacter | null;
   readonly nightGuestRig: AnimatedFbxCharacter | null;
   readonly rivalSomadRig: AnimatedFbxCharacter | null;
+  departingRivalSomad: { rig: AnimatedFbxCharacter; dir: 1 | -1; laneZ: number } | null;
+  removeDepartingRival(group: THREE.Object3D): void;
   readonly laundryStaffRig: AnimatedFbxCharacter | null;
   readonly laundryStaffTargetX: number;
   readonly laundryStaffTargetZ: number;
@@ -172,6 +174,28 @@ export function updateStaffSystem(
       host.rivalSomadRig.update(dt);
     } else if (rivalDist < 24 && host.animFrameParity === 0) {
       host.rivalSomadRig.update(dt * 2);
+    }
+  }
+
+  // Juragan Somad selesai dialog di gerbang -> jalan pergi ke trotoar depan sampai keluar layar.
+  if (host.departingRivalSomad) {
+    const dep = host.departingRivalSomad;
+    const pos = dep.rig.group.position;
+    dep.rig.setUmbrella(state.weather === 'rain', 0x991b1b);
+    dep.rig.setWalking(true);
+    const speed = 1.75;
+    if (pos.z < dep.laneZ - 0.06) {
+      pos.z = Math.min(dep.laneZ, pos.z + speed * dt);
+      dep.rig.group.rotation.y = 0;
+    } else {
+      pos.z = dep.laneZ;
+      pos.x += dep.dir * speed * dt;
+      dep.rig.group.rotation.y = dep.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
+    }
+    dep.rig.update(dt);
+    if (Math.abs(pos.x) > 24) {
+      host.removeDepartingRival(dep.rig.group);
+      host.departingRivalSomad = null;
     }
   }
 
