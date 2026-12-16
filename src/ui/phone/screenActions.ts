@@ -262,7 +262,9 @@ function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {
   const waItem = pick('[data-mid]');
   if (waItem) {
     click();
-    host.activeWaMsgId = waItem.dataset.mid || null;
+    const mid = waItem.dataset.mid || null;
+    host.activeWaMsgId = mid;
+    if (mid) host.cb.onMarkWaRead(mid);
     host.render();
     return true;
   }

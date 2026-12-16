@@ -37,7 +37,7 @@ export interface PhoneCallbacks {
   onResolveRentNegotiation?: (roomIndex: number, decision: 'accept_offer' | 'counter_middle' | 'insist_full') => void;
   onBuDewiWaAction?: (roomIndex: number, action: 'accept' | 'decline' | 'cancel') => void;
   onNotifyDoorPackage?: () => void;
-  onMarkWaRead: () => void;
+  onMarkWaRead: (threadKey?: string) => void;
   onBuyPaint: (roomIndex: number, paintId: WallPaintId) => void;
   onBuyExteriorPaint: (paintId: 'default' | 'putih' | 'sage' | 'terakota' | 'biru' | 'krem_cerah') => void;
   onTogglePromo: () => void;
