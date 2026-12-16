@@ -8,7 +8,7 @@ import { applyVersionedSaveMigrations, CURRENT_SAVE_VERSION, detectSaveVersion }
 import { isPlausibleGameState, unwrapStateJson } from './saveManager.ts';
 
 const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
-  name: 'Bapak Kos',
+  name: 'Pemilik Pria',
   gender: 'male',
   useIbuKosModel: false,
   bodyBuild: 70,

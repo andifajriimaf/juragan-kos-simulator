@@ -38,6 +38,8 @@ export function launchRpgDialogue(
     spName.startsWith('sapu') ||
     spName.includes('ibu kos') ||
     spName.includes('bapak kos') ||
+    spName.includes('pemilik wanita') ||
+    spName.includes('pemilik pria') ||
     spName.includes('juragan') ||
     spRole.includes('saklar') ||
     spRole.includes('insiden') ||
