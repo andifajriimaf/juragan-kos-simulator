@@ -26,6 +26,11 @@ const nearbyTargetsScratch: THREE.Object3D[] = [];
 const benchWorldPosScratch = new THREE.Vector3();
 const benchForwardScratch = new THREE.Vector3();
 const benchQuatScratch = new THREE.Quaternion();
+const PET_INTERACT_MAX_DIST = 1.45;
+
+function isPetKind(kind: InteractableInfo['kind']): boolean {
+  return kind === 'pet_cat' || kind === 'pet_dog';
+}
 
 function isPlayerNearBenchFront(obj: THREE.Object3D, playerPos: THREE.Vector3): boolean {
   let benchRoot = obj;
@@ -95,7 +100,8 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
         }
         hit.object.getWorldPosition(host.rayWorldPos);
         const d = host.rayWorldPos.distanceTo(host.playerPos);
-        if (d <= 4.5 && !host.isInteractableSkipped(info, host.rayWorldPos, d)) {
+        const maxHitDist = isPetKind(info.kind) ? PET_INTERACT_MAX_DIST : 4.5;
+        if (d <= maxHitDist && !host.isInteractableSkipped(info, host.rayWorldPos, d)) {
           found = info;
           host.highlightPos.copy(host.rayWorldPos);
           hasFoundPos = true;
@@ -155,7 +161,8 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
         worldPos.x - host.playerPos.x,
         worldPos.z - host.playerPos.z
       );
-      if (d < maxRange) {
+      const infoRange = objInfo && isPetKind(objInfo.kind) ? PET_INTERACT_MAX_DIST : maxRange;
+      if (d < infoRange) {
         const info = obj.userData.interactable as InteractableInfo | undefined;
         if (info && !host.isInteractableSkipped(info, worldPos, d)) {
           if (info.kind === 'garden_bench' && !isPlayerNearBenchFront(obj, host.playerPos)) {

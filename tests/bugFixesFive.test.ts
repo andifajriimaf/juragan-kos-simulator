@@ -66,6 +66,25 @@ test('WA quick replies adapt to complaint, rent, thanks, and general info messag
   assert.match(lateRentTalkReplies[2], /ketentuan awal/i);
   assert.doesNotMatch(lateRentTalkReplies[0], /ganti rugi/i);
 
+  const farewellReplies = getWaQuickReplies(
+    waMsg('Waduh berat banget buat kantong saya Juragan 😅 Saya lanjut sampai siklus tagihan ini selesai dulu, habis itu saya pamit pindah ya. Makasih selama ini 🙏')
+  );
+  assert.equal(farewellReplies.length, 3);
+  assert.match(farewellReplies[0], /sukses|terima kasih/i);
+  assert.doesNotMatch(farewellReplies[1], /tepat waktu/i);
+
+  const thesisReplies = getWaQuickReplies(
+    waMsg('Juragan! Besok saya sidang skripsi jam 8 pagi, deg-degan banget. Boleh minta doa & kopi hangat?')
+  );
+  assert.equal(thesisReplies.length, 3);
+  assert.match(thesisReplies[0], /semangat|doakan/i);
+
+  const gradReplies = getWaQuickReplies(
+    waMsg('JURAGAN!! Saya LULUS sidang skripsi! Mau traktir anak kos di teras kos, Juragan wajib datang ya!')
+  );
+  assert.equal(gradReplies.length, 3);
+  assert.match(gradReplies[0], /selamat/i);
+
   const missedFoodReplies = getWaQuickReplies(
     waMsg('Gapapa Juragan, kayaknya lagi sibuk ya. Saya sudah masak mie aja buat makan malam hehe.')
   );
