@@ -413,7 +413,7 @@ function settleTenDayBillingAndStaff(ctx: AdvanceDayCtx): void {
     }
     if (struckToday.length > 0) {
       events.push(
-        `😤 ${struckToday.join(' & ')} tidak masuk kerja hari ini — moralnya rendah karena gajinya dipotong. Naikkan gajinya di HP → Toko Online → Renovasi → Staf.`
+        `😤 ${struckToday.join(' & ')} tidak masuk kerja hari ini — moralnya rendah karena gajinya dipotong. Naikkan gajinya di HP → Staf Kos.`
       );
     }
   }
@@ -823,7 +823,7 @@ function settleMorningSurprises(ctx: AdvanceDayCtx): void {
     st.prospectiveTenant = null;
   } else {
     st.prospectiveTenant = null;
-    events.push('Hari ini belum ada calon penghuni datang (cek Rating / aktifkan Promo di HP → Bank).');
+    events.push('Hari ini belum ada calon penghuni datang (cek Rating / aktifkan Promo di HP → m-Banking).');
   }
 }
 

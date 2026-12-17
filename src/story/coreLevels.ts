@@ -28,7 +28,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l1_trash',
-        label: 'Bersihkan semua sampah di halaman & teras (klik sampah atau pakai Sapu di teras)',
+        label: 'Bersihkan semua sampah di halaman & teras (dekati & klik tumpukan sampah)',
         progressText: (st) => {
           const total = st.trashSpots.length || 1;
           const cleaned = st.trashSpots.filter((t) => !t.active).length;

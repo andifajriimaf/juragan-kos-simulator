@@ -81,7 +81,7 @@ export function openSideBusinessModal(host: SideBusinessModalHost): void {
       }
       if (id === 'laundry' && !hasKosGuard(live)) {
         sfx.playAlert();
-        host.toast('Laundry Kiloan butuh penjaga kos! Rekrut Kang Ujang dulu di HP → Toko Online → Staf.', 'danger');
+        host.toast('Laundry Kiloan butuh penjaga kos! Rekrut Kang Ujang dulu di HP → Staf Kos.', 'danger');
         return;
       }
       if (live.money < spec.price) {

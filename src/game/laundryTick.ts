@@ -117,7 +117,7 @@ function syncLaundryCustomerSpawning(host: LaundryTickHost, laundry: ReturnType<
       if (activeCustomerIds.size > 0) {
         host.toast('Laundry tutup order baru (18:00) — selesaikan cucian yang sedang berjalan ya!', 'warn');
       } else {
-        host.toast('Laundry tutup (18:00) — omzet hari ini tercatat di HP → Bank.', 'warn');
+        host.toast('Laundry tutup (18:00) — omzet hari ini tercatat di HP → m-Banking.', 'warn');
       }
     }
   }

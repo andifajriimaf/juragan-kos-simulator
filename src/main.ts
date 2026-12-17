@@ -1653,7 +1653,7 @@ class JuraganKosGame {
     if (wc.kind === kind && !wc.claimed && wc.progress < wc.target) {
       wc.progress = Math.min(wc.target, wc.progress + amount);
       if (wc.progress >= wc.target) {
-        this.toast(`Target Mingguan selesai! Klaim hadiahnya di HP → CariKos & Mingguan.`);
+        this.toast(`Target Mingguan selesai! Klaim hadiahnya di HP → Rival & Misi.`);
       }
     }
   }
@@ -1712,7 +1712,7 @@ class JuraganKosGame {
         dayStarted: this.state.day,
         thrPaid: false,
       };
-      events.push('🌙 Pekan Lebaran tiba! Cek HP → CariKos & Event buat bagi THR staf & raih rating tinggi.');
+      events.push('🌙 Pekan Lebaran tiba! Cek HP → Rival & Misi buat bagi THR staf & raih rating tinggi.');
       return;
     }
     if (calDate >= 25) {

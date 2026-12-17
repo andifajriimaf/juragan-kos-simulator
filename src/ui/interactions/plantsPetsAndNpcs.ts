@@ -320,7 +320,7 @@ function buildStreetDealChoice(host: PlantsPetsAndNpcsHost, st: GameState, targe
                 host.playPlayerGesture('celebrate', 0.9);
                 host.spawnPlayerFeedback('sparkle');
                 host.closeModal();
-                host.toast(`Berhasil borong ${dealItem.name} diskon 30%! Pasang ke kamar lewat HP → Toko → Stok.`);
+                host.toast(`Berhasil borong ${dealItem.name} diskon 30%! Pasang ke kamar lewat HP → Toko Online.`);
                 host.syncAndSave();
               },
             },
