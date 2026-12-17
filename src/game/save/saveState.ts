@@ -332,6 +332,11 @@ export function migrateSave(raw: string): GameState | null {
         }
       }
     }
+    if (parsed.pulledWeedIds !== undefined) {
+      parsed.pulledWeedIds = Array.isArray(parsed.pulledWeedIds)
+        ? parsed.pulledWeedIds.filter((id): id is string => typeof id === 'string')
+        : [];
+    }
     if (parsed.prospectiveTenant) {
       parsed.prospectiveTenant = {
         ...parsed.prospectiveTenant,

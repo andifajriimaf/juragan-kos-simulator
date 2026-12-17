@@ -20,7 +20,7 @@ export interface YardTrashHost {
   adjustTenantSatisfaction(t: NonNullable<RoomState['tenant']>, delta: number): void;
   openQuickRepairMinigame(title: string, desc: string, onDone: (perfect?: boolean) => void): void;
   openSweepCleanMinigame(title: string, desc: string, onDone: (sweptManually: boolean) => void): void;
-  playPlayerGesture(gesture: 'repair', duration?: number): void;
+  playPlayerGesture(gesture: 'repair' | 'drop', duration?: number): void;
   setPlayerHandProp(kind: 'broom' | 'watering', duration?: number): void;
   spawnPlayerFeedback(kind: 'dust' | 'sparkle'): void;
 }
@@ -40,8 +40,8 @@ export function performTrashInteraction(host: YardTrashHost, trashId?: string): 
       st.money += 15_000;
       st.totalEarned += 15_000;
       host.clampRating(0.08, 'cleanliness');
+      host.recordDailyActivity();
       sfx.playSweep();
-      host.playPlayerGesture('repair', 0.95);
       host.setPlayerHandProp('broom', 1.6);
       host.spawnPlayerFeedback(sweptManually ? 'sparkle' : 'dust');
       host.toast(
@@ -52,6 +52,32 @@ export function performTrashInteraction(host: YardTrashHost, trashId?: string): 
       host.syncAndSave();
     }
   );
+}
+
+/** Cabut satu rumpun rumput liar di conblock halaman ala Harvest Moon (permanen tersimpan di save). */
+export function performWeedInteraction(host: YardTrashHost, weedId?: string): void {
+  if (!weedId) return;
+  const st = host.currentState();
+  const pulled = (st.pulledWeedIds ??= []);
+  if (pulled.includes(weedId)) return;
+  pulled.push(weedId);
+  const totalWeeds = 16;
+  const allCleared = pulled.length >= totalWeeds;
+  sfx.playSweep();
+  host.playPlayerGesture('drop', 0.85);
+  host.spawnPlayerFeedback(allCleared ? 'sparkle' : 'dust');
+  if (allCleared) {
+    st.money += 25_000;
+    st.totalEarned += 25_000;
+    host.logBankTx('Bersihkan Semua Rumput Liar', 25_000, 'lainnya');
+    host.clampRating(0.1, 'cleanliness');
+    host.recordDailyActivity();
+    host.toast('🌿 Semua rumput liar halaman bersih! Bonus rapi +Rp 25.000 & +0,10★ Rating!');
+  } else {
+    host.clampRating(0.01, 'cleanliness');
+    host.toast(`🌿 Rumput liar dicabut! (${pulled.length}/${totalWeeds})`);
+  }
+  host.syncAndSave();
 }
 
 /** Tugas halaman harian: sapu pagi (sebelum 14.00) atau siram sore. */

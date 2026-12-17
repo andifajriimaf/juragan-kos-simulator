@@ -69,7 +69,7 @@ export function launchRpgDialogue(
   } else if (spName.includes('somad') || spRole.includes('kos melati')) {
     p.customGlbUrl = './models/smooth/juragan-somad.glb';
     p.customGlbHeight = 1.74;
-  } else if (spName.includes('pak rt') || spName.includes('pak rw') || spName.includes('hendra')) {
+  } else if (spName.includes('pak rt') || spName.includes('pak rw') || (spName.includes('hendra') && spRole.includes('rt'))) {
     p.isPakRw = true;
     p.customGlbUrl = undefined;
   } else if (spName.includes('mbak rini') || (spRole.includes('laundry') && !isPlayerOrObjectDialog)) {
@@ -88,7 +88,7 @@ export function launchRpgDialogue(
         p.isBapakKos = true;
         p.gender = 'male';
       }
-    } else if (spName.includes('pak rt') || spName.includes('pak rw') || spName.includes('hendra')) {
+    } else if (spName.includes('pak rt') || spName.includes('pak rw') || (spName.includes('hendra') && spRole.includes('rt'))) {
       p.isPakRw = true;
     } else if (spName.includes('ojol') || spRole.includes('kurir') || spRole.includes('ojol') || spRole.includes('ojek')) {
       p.isOjol = true;

@@ -1,4 +1,5 @@
 import { escapeHtml } from '../html.ts';
+import { TEST_CUSTOM_ROOM_CHOICES } from '../../game/testScenarios.ts';
 import type { TextSpeedId } from './textSpeed.ts';
 import { TEXT_SCALE_ORDER, TEXT_SCALES, type TextScaleId } from './textScale.ts';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../../game/core/difficulty.ts';

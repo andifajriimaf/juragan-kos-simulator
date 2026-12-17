@@ -23,6 +23,7 @@ import {
   isBuildingPainted,
   isHiddenUpgrade,
   isRoomEssentialsComplete,
+  isRoomFloorFull,
   roomEssentialsCount,
 } from '../src/game/progressionRules.ts';
 import { createInitialState, createRoom } from '../src/game/save/saveState.ts';
@@ -54,19 +55,19 @@ function furnishEssentials(state: GameState, ids: number[], upgraded = false): v
     }
     r.furniture.lemari = true;
     r.furniture.kloset = true;
-    r.furniture.shower = true;
-    r.furniture.wastafel = true;
   }
 }
 
-test('aturan 1: Lantai 2 butuh kamar dasar penuh + 7 kebutuhan pokok + Fasad Mewah terpasang', () => {
+test('aturan 1: Lantai 2 butuh kamar dasar penuh + 5 kebutuhan pokok + Fasad Mewah terpasang', () => {
   const st = createInitialState();
   assert.equal(canBuildFloor2(st), false);
   for (const id of [101, 102, 103]) fillRoom(st, id);
   assert.equal(groundFloorFullyOccupied(st), true);
-  assert.equal(canBuildFloor2(st), false, '7 kebutuhan pokok belum lengkap');
+  assert.equal(isRoomFloorFull(st, st.rooms[0]), true);
+  assert.equal(canBuildFloor2(st), false, '5 kebutuhan pokok belum lengkap');
 
   furnishEssentials(st, [101, 102, 103]);
+  assert.equal(roomEssentialsCount(st.rooms[0]), 5);
   assert.equal(roomEssentialsCount(st.rooms[0]), ESSENTIAL_FURNITURE_COUNT);
   assert.equal(isRoomEssentialsComplete(st.rooms[0]), true);
   assert.equal(groundFloorFurnitureComplete(st), true);
@@ -82,12 +83,12 @@ test('aturan 1: Lantai 2 butuh kamar dasar penuh + 7 kebutuhan pokok + Fasad Mew
   stUp.upgrades.fasad_mewah = true;
   assert.equal(canBuildFloor2(stUp), true);
 
-  // Salah satu dari 7 pokok hilang (misal kloset) -> gagal lagi
+  // Salah satu dari 5 pokok hilang (misal kloset) -> gagal lagi
   st.rooms[0].furniture.kloset = false;
   assert.equal(canBuildFloor2(st), false);
 });
 
-test('aturan 2 & 3: Blok B & Lt.2 Blok B butuh kamar lantai sebelumnya penuh + 7 kebutuhan pokok lengkap', () => {
+test('aturan 2 & 3: Blok B & Lt.2 Blok B butuh kamar lantai sebelumnya penuh + 5 kebutuhan pokok lengkap', () => {
   const st = createInitialState();
   st.upgrades.lantai_2 = true;
   st.rooms.push(createRoom(201, 2, 'A'), createRoom(202, 2, 'A'), createRoom(203, 2, 'A'));

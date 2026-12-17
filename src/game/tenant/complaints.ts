@@ -3,6 +3,8 @@ import type { RoomState, TenantComplaint } from '../../types.ts';
 
 export interface ComplaintSpawnContext {
   blockAFull?: boolean;
+  /** True jika semua kamar di blok & lantai yang sama dengan targetRoom sudah terisi penuh. */
+  floorFull?: boolean;
   hasWifiPro?: boolean;
   hasRakSepatu?: boolean;
   occupiedCount?: number;
@@ -44,6 +46,22 @@ export function createRandomComplaintForRoom(
       message: 'Juragan, AC kamar saya bocor netes air nih! Tolong panggil teknisi AC ya.',
       rewardMoney: 0,
       repairCost: scaleRepair(135_000),
+    });
+  }
+  if (ctx?.floorFull && !targetRoom.furniture.ac) {
+    emergencies.push({
+      kind: 'ac',
+      message:
+        'Juragan, kosan di lantai ini udah penuh & siang lumayan gerah! Boleh upgrade kamar saya pasang AC? Saya siap harga sewa kamar naik +Rp 260.000/10 hr kok 😊 (Klik "Buka Toko" di bawah → Furnitur → AC Dingin)',
+      rewardMoney: 0,
+    });
+  }
+  if (ctx?.floorFull && !targetRoom.furniture.kasur_mewah) {
+    emergencies.push({
+      kind: 'kasur_mewah',
+      message:
+        'Juragan, pengen tidur makin empuk nih — boleh upgrade kamar saya ke Kasur Springbed? Saya siap harga sewa kamar naik +Rp 160.000/10 hr ya 😊 (Klik "Buka Toko" di bawah → Furnitur → Kasur Springbed)',
+      rewardMoney: 0,
     });
   }
   if (ctx?.blockAFull && !ctx.hasWifiPro) {

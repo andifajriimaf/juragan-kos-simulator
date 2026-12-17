@@ -83,7 +83,7 @@ export function performAdjacentLotInteraction(host: LotAndBannerHost): void {
         `Untuk membuka pembelian lahan ini, selesaikan dulu:\n` +
         `• Bangun Kos Blok A Lantai 2: ${lt2Status}\n` +
         `• Penuhi semua kamar Lantai 2 Blok A (201–203): ${roomStatus}\n` +
-        `• Lengkapi 7 kebutuhan pokok kamar 201–203: ${furnStatus}\n` +
+        `• Lengkapi 5 kebutuhan pokok kamar 201–203: ${furnStatus}\n` +
         `  (${ESSENTIAL_FURNITURE_SUMMARY})`,
       choices: [
         {

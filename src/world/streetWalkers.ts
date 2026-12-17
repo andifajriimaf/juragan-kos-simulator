@@ -24,7 +24,7 @@ export const STREET_WALKER_POOL: readonly StreetWalkerSpec[] = [
   { name: 'Mas Galih', role: 'Mahasiswa Tetangga', gender: 'male', shirt: 0x06b6d4, tint: 0xe0f7fa, glb: './models/smooth/mahasiswa.glb', glbHeight: 1.69 },
   { name: 'Bu Tini', role: 'Ibu Rumah Tangga', gender: 'female', shirt: 0xeab308, tint: 0xfef0d5, glb: './models/sari.glb', glbHeight: 1.62 },
   { name: 'Mas Yoga', role: 'Desainer Grafis', gender: 'male', shirt: 0x6366f1, tint: 0xe8eaf6, glb: './models/smooth/gamer.glb', glbHeight: 1.68 },
-  { name: 'Pak Hendra', role: 'Pegawai Bank', gender: 'male', shirt: 0x22c55e, tint: 0xe8f5e9, glb: './models/smooth/karyawan.glb', glbHeight: 1.7 },
+  { name: 'Pak Wahyu', role: 'Pegawai Bank', gender: 'male', shirt: 0x22c55e, tint: 0xe8f5e9, glb: './models/smooth/karyawan.glb', glbHeight: 1.7 },
 ];
 
 export function findStreetWalkerByName(name: string): StreetWalkerSpec | undefined {

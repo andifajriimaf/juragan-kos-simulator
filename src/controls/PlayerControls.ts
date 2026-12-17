@@ -55,9 +55,8 @@ export class PlayerControls {
   public isSprinting = false;
   public sprintLocked = false;
   public canSprint = true;
-  private wasInsideLaundry = false;
-  private savedOutdoorYaw = Math.atan2(7.2, 9.4);
-  private savedOutdoorPitch = 0.66;
+  /** Kunci gerak sementara (misal selama animasi menyapu sampah). */
+  public movementLocked = false;
   private departureWaypoints: { x: number; z: number }[] = [];
   private onDepartureDone: (() => void) | null = null;
   private lastTrafficWarnTime = -10;
@@ -353,6 +352,10 @@ export class PlayerControls {
         while (diff < -Math.PI) diff += Math.PI * 2;
         this.charFacingYaw += diff * Math.min(1, dt * 13);
       }
+    } else if (this.movementLocked) {
+      this.walkTarget = null;
+      this.isSprinting = false;
+      this.onWalkState(false);
     } else if (this.enabled) {
       const move = this.computeManualMoveVelocity(dt, state);
       vx = move.vx;
@@ -551,7 +554,6 @@ export class PlayerControls {
 
 
     const nowInLaundry = this.isInsideLaundry(state);
-    this.wasInsideLaundry = nowInLaundry;
 
     const sprintFovBoost = !nowInLaundry && this.isSprinting ? 3.5 : 0;
     const targetFov = (this.cameraMode === 'isometric' ? 35 : 58) + sprintFovBoost;

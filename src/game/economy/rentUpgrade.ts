@@ -154,6 +154,7 @@ function isMatchingActiveComplaint(
   const c = tenant.complaint;
   if (!c || c.resolved) return false;
   if (c.kind === 'ac' && opts?.furnitureId === 'ac') return true;
+  if (c.kind === 'kasur_mewah' && opts?.furnitureId === 'kasur_mewah') return true;
   if (c.kind === 'paint' && opts?.wallPaint && opts.wallPaint === c.targetPaint) return true;
   return false;
 }

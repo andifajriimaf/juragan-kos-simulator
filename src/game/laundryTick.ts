@@ -1,5 +1,5 @@
 import { sfx } from '../audio';
-import { formatRp as formatRupiah, LAUNDRY_CLOSE_HOUR, LAUNDRY_WASH_SECONDS } from '../data/data';
+import { LAUNDRY_CLOSE_HOUR, LAUNDRY_WASH_SECONDS } from '../data/data';
 import { LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from '../world/laundryBounds';
 import { type applyRatingDelta, hasSuppliesInStock } from '../data/economyConfig';
 import { ensureStoryProgress } from '../story/story';
@@ -117,7 +117,7 @@ function syncLaundryCustomerSpawning(host: LaundryTickHost, laundry: ReturnType<
       if (activeCustomerIds.size > 0) {
         host.toast('Laundry tutup order baru (18:00) — selesaikan cucian yang sedang berjalan ya!', 'warn');
       } else {
-        host.toast('Laundry tutup (18:00) — omzet hari ini tercatat di HP → Bank.', 'warn');
+        host.toast('Laundry tutup (18:00) — omzet hari ini tercatat di HP → m-Banking.', 'warn');
       }
     }
   }

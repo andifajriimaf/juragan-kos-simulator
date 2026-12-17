@@ -48,7 +48,7 @@ export interface TenantModalHost {
   /** Efek di atas kamar (uang / hati) sebagai umpan balik. */
   spawnRoomFeedback(roomIndex: number, kind: 'cash' | 'heart'): void;
   /** Properti tangan pemain (mis. gelas kopi) selama beberapa detik. */
-  setPlayerHandProp(kind: 'coffee', duration?: number): void;
+  setPlayerHandProp(kind: 'coffee' | 'serve_coffee', duration?: number): void;
 }
 
 

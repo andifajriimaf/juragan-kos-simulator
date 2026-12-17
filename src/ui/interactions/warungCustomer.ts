@@ -22,7 +22,7 @@ export function handleWarungCustomerInteraction(host: WarungCustomerHost, slotId
   const risk = host.ensureRisk();
   if (!hasSuppliesInStock(risk.warungSupplies, 1, host.state.testMode)) {
     sfx.playAlert();
-    host.toast('Stok bahan baku Warung habis! Beli stok dulu di HP → Bank.', 'warn');
+    host.toast('Stok bahan baku Warung habis! Beli stok dulu di HP → m-Banking.', 'warn');
     return;
   }
 

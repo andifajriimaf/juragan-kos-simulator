@@ -96,7 +96,7 @@ export type TenantActivity =
 
 export interface TenantComplaint {
   id: string;
-  kind: 'ac' | 'paint' | 'wifi_pro' | 'rak_sepatu' | 'mati_lampu' | 'atap_bocor' | 'pipa_bocor' | 'ac_bocor' | 'plafon_rusak';
+  kind: 'ac' | 'kasur_mewah' | 'paint' | 'wifi_pro' | 'rak_sepatu' | 'mati_lampu' | 'atap_bocor' | 'pipa_bocor' | 'ac_bocor' | 'plafon_rusak';
   targetPaint?: WallPaintId;
   message: string;
   rewardMoney: number;
@@ -442,6 +442,7 @@ export interface GameState {
   warung?: WarungState;
   wifiBroken: boolean;
   trashSpots: TrashSpotState[];
+  pulledWeedIds?: string[];
   prospectiveTenant: TenantData | null;
   prospectiveArrivedHour?: number;
   prospectiveArrivedDay?: number;
@@ -603,10 +604,12 @@ export interface InteractableInfo {
     | 'adjacent_lot_sale'
     | 'future_lot_sale'
     | 'dispenser_galon'
-    | 'yard_chore';
+    | 'yard_chore'
+    | 'weed';
   label: string;
   roomIndex?: number;
   trashId?: string;
+  weedId?: string;
   slotType?: FurnitureType;
   laundryIndex?: number;
   warungIndex?: number;

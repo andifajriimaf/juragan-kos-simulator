@@ -13,6 +13,8 @@ export interface BlockBExpansionHost {
   readonly blockBSecondFloorGroup: THREE.Group;
   readonly skybridgeBackRailGroup: THREE.Group;
   blokBSignMesh: THREE.Mesh;
+  readonly blockBFloor1BasePillars: THREE.Group;
+  readonly blockBFloor2BasePillars: THREE.Group;
   readonly blockBFloor2LuxPillars: THREE.Group;
   readonly blockBLuxGroup: THREE.Group;
   readonly blockBRoof: THREE.Group;
@@ -179,12 +181,13 @@ export function buildBlockBExpansionGroup(
     });
   }
   // Modern architectural square pillars with vertical wood slats, charcoal base, gold collar, & warm wall sconces!
+  // Dimasukkan ke blockBFloor1BasePillars agar otomatis disembunyikan saat Fasad Mewah aktif (tidak menumpuk dobel).
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-    host.addBox(0.36, 3.12, 0.36, bx + px, 1.62, -1.25, modSlateMat, host.blockBGroup);
-    host.addBox(0.38, 2.35, 0.12, bx + px, 1.68, -1.07, modSlatWood, host.blockBGroup);
-    host.addBox(0.42, 0.06, 0.42, bx + px, 0.48, -1.25, modGoldMat, host.blockBGroup);
-    host.addBox(0.42, 0.06, 0.42, bx + px, 2.9, -1.25, modGoldMat, host.blockBGroup);
-    host.addBox(0.1, 0.36, 0.08, bx + px, 2.05, -0.99, modLedWarm, host.blockBGroup, false, false);
+    host.addBox(0.36, 3.12, 0.36, bx + px, 1.62, -1.25, modSlateMat, host.blockBFloor1BasePillars);
+    host.addBox(0.38, 2.35, 0.12, bx + px, 1.68, -1.07, modSlatWood, host.blockBFloor1BasePillars);
+    host.addBox(0.42, 0.06, 0.42, bx + px, 0.48, -1.25, modGoldMat, host.blockBFloor1BasePillars);
+    host.addBox(0.42, 0.06, 0.42, bx + px, 2.9, -1.25, modGoldMat, host.blockBFloor1BasePillars);
+    host.addBox(0.1, 0.36, 0.08, bx + px, 2.05, -0.99, modLedWarm, host.blockBFloor1BasePillars, false, false);
     host.colliders.push({
       minX: bx + px - 0.24,
       maxX: bx + px + 0.24,
@@ -194,6 +197,7 @@ export function buildBlockBExpansionGroup(
       requireBlockB: true,
     });
   }
+  host.blockBGroup.add(host.blockBFloor1BasePillars);
   // Modern horizontal charcoal fascia & warm LED cove strip along Blok B Lt.1 front canopy
   host.addBox(12.7, 0.24, 0.36, bx, 3.12, -1.16, modSlateMat, host.blockBGroup);
   host.addBox(12.5, 0.05, 0.06, bx, 2.98, -1.04, modLedWarm, host.blockBGroup, false, false);
@@ -265,13 +269,13 @@ export function buildBlockBExpansionGroup(
   // Right-end modern frameless glass safety railing closing the balcony outside Kamar 403
   host.addBox(0.07, 0.07, 2.32, bx + 6.12, floor2Y + 1.0, -2.35, modSlateMat, host.blockBSecondFloorGroup);
   host.addBox(0.04, 0.84, 2.26, bx + 6.12, floor2Y + 0.54, -2.35, modGlassRail, host.blockBSecondFloorGroup, false, false);
-  // Blok B Lantai 2 modern square wood-slat & gold pillars + frameless glass balcony railing
+  // Blok B Lantai 2 modern square wood-slat & gold pillars (hidden when Fasad Mewah marble pillars are active)
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-    host.addBox(0.36, 3.12, 0.36, bx + px, floor2Y + 1.62, -1.25, modSlateMat, host.blockBSecondFloorGroup);
-    host.addBox(0.38, 2.35, 0.12, bx + px, floor2Y + 1.68, -1.07, modSlatWood, host.blockBSecondFloorGroup);
-    host.addBox(0.42, 0.06, 0.42, bx + px, floor2Y + 0.48, -1.25, modGoldMat, host.blockBSecondFloorGroup);
-    host.addBox(0.42, 0.06, 0.42, bx + px, floor2Y + 2.9, -1.25, modGoldMat, host.blockBSecondFloorGroup);
-    host.addBox(0.1, 0.36, 0.08, bx + px, floor2Y + 2.05, -0.99, modLedWarm, host.blockBSecondFloorGroup, false, false);
+    host.addBox(0.36, 3.12, 0.36, bx + px, floor2Y + 1.62, -1.25, modSlateMat, host.blockBFloor2BasePillars);
+    host.addBox(0.38, 2.35, 0.12, bx + px, floor2Y + 1.68, -1.07, modSlatWood, host.blockBFloor2BasePillars);
+    host.addBox(0.42, 0.06, 0.42, bx + px, floor2Y + 0.48, -1.25, modGoldMat, host.blockBFloor2BasePillars);
+    host.addBox(0.42, 0.06, 0.42, bx + px, floor2Y + 2.9, -1.25, modGoldMat, host.blockBFloor2BasePillars);
+    host.addBox(0.1, 0.36, 0.08, bx + px, floor2Y + 2.05, -0.99, modLedWarm, host.blockBFloor2BasePillars, false, false);
     host.colliders.push({
       minX: bx + px - 0.24,
       maxX: bx + px + 0.24,
@@ -281,6 +285,7 @@ export function buildBlockBExpansionGroup(
       requireBlockB: true,
     });
   }
+  host.blockBSecondFloorGroup.add(host.blockBFloor2BasePillars);
   host.addBox(12.2, 0.07, 0.07, bx, floor2Y + 1.0, -1.22, modSlateMat, host.blockBSecondFloorGroup);
   host.addBox(12.1, 0.84, 0.04, bx, floor2Y + 0.54, -1.22, modGlassRail, host.blockBSecondFloorGroup, false, false);
   // Matching luxury white-marble pillars + gold trim + warm LED sconces for Blok B Lantai 2 when 'fasad_mewah' is active!
