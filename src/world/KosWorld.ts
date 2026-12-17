@@ -5038,8 +5038,8 @@ export class KosWorld {
     this.updateCameraOcclusionFade(cameraPos, playerPos);
 
     if (this.playerRig) {
-      const targetLean = this.playerSprinting ? 0.14 : 0;
-      this.playerRig.group.rotation.x += (targetLean - this.playerRig.group.rotation.x) * Math.min(1, dt * 10);
+      // Postur lari tetap tegak lurus (tanpa condong miring ke depan).
+      this.playerRig.group.rotation.x = 0;
       this.playerRig.update(dt);
     }
 
