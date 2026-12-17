@@ -38,7 +38,7 @@ export function handleLaundryMachineInteractAction(
       const soapRisk = host.ensureRisk();
       if (!hasSuppliesInStock(soapRisk.laundrySupplies, needSoap, host.state.testMode)) {
         sfx.playAlert();
-        host.toast(`Deterjen habis (butuh ${needSoap} pcs)! Beli stok di HP → Bank.`, 'warn');
+        host.toast(`Deterjen habis (butuh ${needSoap} pcs)! Beli stok di HP → m-Banking.`, 'warn');
         return;
       }
       m.status = 'prep_wash';

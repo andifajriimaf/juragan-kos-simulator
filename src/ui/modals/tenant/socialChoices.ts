@@ -164,8 +164,8 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
             host.clampRating(0.08, 'satisfaction');
             host.recordDailyActivity();
             sfx.playBell();
-            host.playPlayerGesture('celebrate', 0.9);
-            host.setPlayerHandProp('coffee', 1.8);
+            host.setPlayerHandProp('serve_coffee', 1.6);
+            host.playTenantGesture(roomIndex, 'nod', 1.2);
             host.spawnRoomFeedback(roomIndex, 'heart');
             host.toast(`${t.name} senang banget ditraktir kopi! −${formatRupiah(coffeeCost)}, kepuasan +8% & rating naik.`);
             host.syncAndSave();

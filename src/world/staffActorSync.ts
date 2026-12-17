@@ -12,6 +12,7 @@ export interface StaffActorSyncHost {
   staffSpawning: boolean;
   rivalSomadRig: AnimatedFbxCharacter | null;
   rivalSomadSpawning: boolean;
+  departingRivalSomad: { rig: AnimatedFbxCharacter; dir: 1 | -1; laneZ: number } | null;
   laundryStaffRig: AnimatedFbxCharacter | null;
   laundryStaffSpawning: boolean;
   laundryStaffBasketDirty: THREE.Group | null;
@@ -104,8 +105,15 @@ export function syncStaffActorsVisual(host: StaffActorSyncHost, state: GameState
         host.rivalSomadSpawning = false;
       });
   } else if (!somadShouldVisit && host.rivalSomadRig) {
-    host.removeInteractable(host.rivalSomadRig.group);
-    host.scene.remove(host.rivalSomadRig.group);
+    const leavingRig = host.rivalSomadRig;
+    host.removeInteractable(leavingRig.group);
+    // Hapus badge merah 'RIVAL!' agar Juragan Somad jalan pergi rapi di trotoar tanpa menghilang mendadak.
+    for (let i = leavingRig.group.children.length - 1; i >= 0; i--) {
+      const ch = leavingRig.group.children[i];
+      if (ch instanceof THREE.Sprite) leavingRig.group.remove(ch);
+    }
+    leavingRig.setWalking(true);
+    host.departingRivalSomad = { rig: leavingRig, dir: 1, laneZ: 6.92 };
     host.rivalSomadRig = null;
   }
 

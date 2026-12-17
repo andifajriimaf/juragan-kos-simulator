@@ -163,6 +163,7 @@ function addComplaintChoices(ctx: TenantChoiceCtx): void {
     } else {
       const fulfilled =
         (c.kind === 'ac' && Boolean(room.furniture.ac)) ||
+        (c.kind === 'kasur_mewah' && Boolean(room.furniture.kasur_mewah)) ||
         (c.kind === 'paint' && room.wallPaint === c.targetPaint) ||
         (c.kind === 'wifi_pro' && Boolean(st.upgrades.wifi_pro)) ||
         (c.kind === 'rak_sepatu' && Boolean(st.upgrades.rak_sepatu));

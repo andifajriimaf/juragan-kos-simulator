@@ -248,6 +248,7 @@ export class KosWorld {
   private playerReqId = 0;
   private roofGroup!: THREE.Group;
   private starterKumuhGroup = new THREE.Group();
+  private starterWeedGroups = new Map<string, THREE.Group>();
   private starterRoofPatchGroup = new THREE.Group();
   private starterRenovatedGroup = new THREE.Group();
   private starterWallMat: THREE.MeshStandardMaterial | null = null;
@@ -272,9 +273,14 @@ export class KosWorld {
   private fountainRipples: THREE.Mesh[] = [];
   private fasadMewahGroup = new THREE.Group();
   private rakSepatuGroup = new THREE.Group();
+  private rakSepatuFloor2Group = new THREE.Group();
+  private rakSepatuBlockBGroup = new THREE.Group();
+  private rakSepatuBlockBFloor2Group = new THREE.Group();
   private dispenserGroup = new THREE.Group();
   private jemuranGroup = new THREE.Group();
   private yardChoreGroup = new THREE.Group();
+  private floor1BasePillars = new THREE.Group();
+  private floor2BasePillars = new THREE.Group();
   private floor2LuxPillars = new THREE.Group();
   private secondFloorGroup = new THREE.Group();
   private floor2RightRailMesh: THREE.Mesh | null = null;
@@ -284,6 +290,8 @@ export class KosWorld {
   private skybridgeBackRailGroup = new THREE.Group();
   private liftFloor2LandingGroup = new THREE.Group();
   private blokBSignMesh!: THREE.Mesh;
+  private blockBFloor1BasePillars = new THREE.Group();
+  private blockBFloor2BasePillars = new THREE.Group();
   private blockBFloor2LuxPillars = new THREE.Group();
   private blockBLuxGroup = new THREE.Group();
   private blockBRoof = new THREE.Group();
@@ -407,6 +415,7 @@ export class KosWorld {
   private staffSpawning = false;
   private rivalSomadRig: AnimatedFbxCharacter | null = null;
   private rivalSomadSpawning = false;
+  private departingRivalSomad: { rig: AnimatedFbxCharacter; dir: 1 | -1; laneZ: number } | null = null;
   private laundryStaffRig: AnimatedFbxCharacter | null = null;
   private laundryStaffSpawning = false;
   private laundryStaffBasketDirty: THREE.Group | null = null;
@@ -537,7 +546,7 @@ export class KosWorld {
   private doorDroppedKresekGroup: THREE.Group | null = null;
   private playerHandPropGroup: THREE.Group | null = null;
   private playerHandPropMeshes: Record<'broom' | 'watering' | 'coffee', THREE.Group> | null = null;
-  private playerHandPropKind: 'broom' | 'watering' | 'coffee' | null = null;
+  private playerHandPropKind: 'broom' | 'watering' | 'coffee' | 'serve_coffee' | null = null;
   private playerHandPropTimer = 0;
   private playerHandPropDuration = 1.6;
   private readonly _handPropR = new THREE.Vector3();
@@ -752,6 +761,11 @@ export class KosWorld {
 
   public setPlayerSprinting(sprinting: boolean) {
     this.playerSprinting = sprinting;
+    this.playerRig?.setSprinting?.(sprinting);
+  }
+
+  public setPlayerHoldingPhone(holding: boolean, instant = false) {
+    this.playerRig?.setHoldingPhone?.(holding, instant);
   }
 
   /** Toggle lightweight graphics preset (reduces street walkers & traffic vehicles without lowering 1.0x resolution) */
@@ -909,6 +923,11 @@ export class KosWorld {
     this.playerRig?.playGesture?.(gesture, duration);
   }
 
+  /** Kunci gerak pemain sementara saat animasi menyapu sampah berlangsung agar tidak meluncur aneh. */
+  public isPlayerMovementLocked(): boolean {
+    return this.playerHandPropKind === 'broom' && this.playerHandPropTimer > 0;
+  }
+
   public resetTransientActors() {
     this.pakRtReqId++;
     this.nightGuestReqId++;
@@ -967,6 +986,10 @@ export class KosWorld {
       this.rivalSomadRig = null;
       this.rivalSomadSpawning = false;
     }
+    if (this.departingRivalSomad) {
+      removeAndDispose(this.scene, this.departingRivalSomad.rig.group);
+      this.departingRivalSomad = null;
+    }
   }
 
   private ensurePlayerHandProps() {
@@ -987,7 +1010,7 @@ export class KosWorld {
     this.playerHandPropMeshes = { broom, watering, coffee };
   }
 
-  public setPlayerHandProp(kind: 'broom' | 'watering' | 'coffee' | null, duration = 1.6) {
+  public setPlayerHandProp(kind: 'broom' | 'watering' | 'coffee' | 'serve_coffee' | null, duration = 1.6) {
     this.ensurePlayerHandProps();
     this.playerHandPropKind = kind;
     this.playerHandPropDuration = Math.max(0.2, duration);
@@ -996,7 +1019,18 @@ export class KosWorld {
       this.playerHandPropGroup.visible = Boolean(kind);
       this.playerHandPropMeshes.broom.visible = kind === 'broom';
       this.playerHandPropMeshes.watering.visible = kind === 'watering';
-      this.playerHandPropMeshes.coffee.visible = kind === 'coffee';
+      this.playerHandPropMeshes.coffee.visible = kind === 'coffee' || kind === 'serve_coffee';
+    }
+    if (kind && this.playerRig?.playGesture) {
+      const gesture =
+        kind === 'broom'
+          ? 'sweep'
+          : kind === 'coffee'
+            ? 'sip'
+            : kind === 'serve_coffee'
+              ? 'serve_coffee'
+              : 'water';
+      this.playerRig.playGesture(gesture, duration);
     }
     if (kind && this.playerRig?.playGesture) {
       const gesture = kind === 'broom' ? 'sweep' : kind === 'coffee' ? 'sip' : 'water';
@@ -1116,6 +1150,17 @@ export class KosWorld {
 
   public getPetDogPos(): THREE.Vector3 | null {
     return this.petDogGroup ? this.petDogGroup.position.clone() : null;
+  }
+
+  public triggerPetHappy(kind: 'cat' | 'dog', playerPos?: THREE.Vector3, duration = 1.65): void {
+    const pet = kind === 'cat' ? this.petCatGroup : this.petDogGroup;
+    if (!pet) return;
+    pet.userData.petHappyTimer = duration;
+    pet.userData.petHappyDur = duration;
+    if (playerPos) {
+      pet.userData.petHappyTargetX = playerPos.x;
+      pet.userData.petHappyTargetZ = playerPos.z;
+    }
   }
 
   public playStaffGesture(gesture: CharacterGesture, duration = 1.1) {
@@ -1568,30 +1613,37 @@ export class KosWorld {
       }
     }
 
-    // 6. Dented rusty bucket & leaning wooden plank tucked against far-right porch wall (clear of walkway)
-    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.34, 10), rustMat);
-    bucket.position.set(5.55, 0.31, -1.65);
-    this.starterKumuhGroup.add(bucket);
-    const plank = this.addBox(0.16, 1.45, 0.06, 5.82, 0.82, -2.35, oldWoodMat, this.starterKumuhGroup);
-    plank.rotation.z = 0.22;
-
-    // 7. Wild weed clumps along veranda edge, front fence, & yard edges
+    // 7. Wild weed clumps along veranda edge, front fence, & yard edges (bisa dicabut satu-satu ala Harvest Moon!)
     const weedSpots: [number, number][] = [
       [-5.7, -0.96], [-3.7, -0.98], [-1.6, -0.96], [1.8, -0.97], [4.5, -0.95], [6.1, -0.94],
       [-6.2, 5.1], [-4.8, 5.25], [-2.4, 5.3], [2.8, 5.2], [5.1, 5.15], [6.4, 4.8],
       [-6.5, 1.8], [-6.4, -0.4], [6.5, 1.4], [6.4, -0.6],
     ];
-    for (const [wx, wz] of weedSpots) {
+    const shortBladeGeo = new THREE.ConeGeometry(0.11, 0.34, 5);
+    const tallBladeGeo = new THREE.ConeGeometry(0.11, 0.48, 5);
+    weedSpots.forEach(([wx, wz], wIdx) => {
+      const weedId = `weed_${wIdx}`;
+      const weedGrp = new THREE.Group();
+      weedGrp.position.set(wx, 0, wz);
       for (let i = 0; i < 3; i++) {
         const blade = new THREE.Mesh(
-          new THREE.ConeGeometry(0.11, 0.34 + (i % 2) * 0.14, 5),
+          i % 2 === 1 ? tallBladeGeo : shortBladeGeo,
           i === 1 ? dryWeedMat : weedMat
         );
-        blade.position.set(wx + (i - 1) * 0.12, 0.18, wz + ((i * 7) % 3 - 1) * 0.09);
+        blade.position.set((i - 1) * 0.12, 0.18, ((i * 7) % 3 - 1) * 0.09);
         blade.rotation.z = (i - 1) * 0.24;
-        this.starterKumuhGroup.add(blade);
+        weedGrp.add(blade);
       }
-    }
+      tagInteractable(weedGrp, {
+        id: weedId,
+        kind: 'weed',
+        weedId,
+        label: '🌿 Cabut Rumput Liar',
+      });
+      this.starterKumuhGroup.add(weedGrp);
+      this.starterWeedGroups.set(weedId, weedGrp);
+      this.interactables.push(weedGrp);
+    });
 
     this.scene.add(this.starterKumuhGroup);
 
@@ -1642,6 +1694,7 @@ export class KosWorld {
       get porchBulbMats() { return self.porchBulbMats; },
       get porchLights() { return self.porchLights; },
       get nightLampHalos() { return self.nightLampHalos; },
+      get floor1BasePillars() { return self.floor1BasePillars; },
       get acModelGroups() { return self.acModelGroups; },
       set acModelGroups(v) { self.acModelGroups = v; },
       get basinModelGroups() { return self.basinModelGroups; },
@@ -1894,27 +1947,49 @@ export class KosWorld {
   }
 
   private buildCheapUpgrades(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material) {
-    // 0. UPGRADE MURAH AWAL (Rak Sepatu, Dispenser Galon, Jemuran) + Sapu & Penyiram Harian
-    this.rakSepatuGroup.visible = false;
-    {
-      const rx = -5.55;
+    // 0. UPGRADE MURAH AWAL (Rak Sepatu & Keset Teras merata per kamar & blok, Dispenser Galon) + Sapu & Penyiram Harian
+    const shoeMatBlue = this.mat(0x2563eb, 0.75);
+    const shoeMatRed = this.mat(0xdc2626, 0.75);
+    const shoeMatGreen = this.mat(0x16a34a, 0.75);
+    const kesetMat = this.mat(0x92400e, 0.92);
+    const addRoomRackAndMat = (
+      cx: number,
+      baseY: number,
+      pairAlt: boolean,
+      target: THREE.Group
+    ) => {
+      const rx = cx - 1.18;
       const rz = -3.18;
-      this.addBox(0.92, 0.04, 0.32, rx, 0.14, rz, woodMat, this.rakSepatuGroup);
-      this.addBox(0.92, 0.04, 0.32, rx, 0.42, rz, woodMat, this.rakSepatuGroup);
-      this.addBox(0.92, 0.04, 0.32, rx, 0.70, rz, woodMat, this.rakSepatuGroup);
-      this.addBox(0.05, 0.74, 0.32, rx - 0.44, 0.37, rz, darkWoodMat, this.rakSepatuGroup);
-      this.addBox(0.05, 0.74, 0.32, rx + 0.44, 0.37, rz, darkWoodMat, this.rakSepatuGroup);
-      // Sepasang sandal rapi di rak + keset teras
-      this.addBox(0.11, 0.04, 0.22, rx - 0.24, 0.18, rz, this.mat(0x2563eb, 0.75), this.rakSepatuGroup);
-      this.addBox(0.11, 0.04, 0.22, rx - 0.11, 0.18, rz, this.mat(0x2563eb, 0.75), this.rakSepatuGroup);
-      this.addBox(0.11, 0.04, 0.22, rx + 0.12, 0.46, rz, this.mat(0xdc2626, 0.75), this.rakSepatuGroup);
-      this.addBox(0.11, 0.04, 0.22, rx + 0.25, 0.46, rz, this.mat(0xdc2626, 0.75), this.rakSepatuGroup);
-      const kesetMat = this.mat(0x92400e, 0.92);
-      for (const kx of [-4.0, 0, 4.0]) {
-        this.addBox(0.75, 0.02, 0.45, kx, 0.16, -2.55, kesetMat, this.rakSepatuGroup);
-      }
-      this.scene.add(this.rakSepatuGroup);
-    }
+      this.addBox(0.72, 0.035, 0.28, rx, baseY + 0.14, rz, woodMat, target);
+      this.addBox(0.72, 0.035, 0.28, rx, baseY + 0.40, rz, woodMat, target);
+      this.addBox(0.72, 0.035, 0.28, rx, baseY + 0.66, rz, woodMat, target);
+      this.addBox(0.045, 0.70, 0.28, rx - 0.34, baseY + 0.35, rz, darkWoodMat, target);
+      this.addBox(0.045, 0.70, 0.28, rx + 0.34, baseY + 0.35, rz, darkWoodMat, target);
+      const s1 = pairAlt ? shoeMatGreen : shoeMatBlue;
+      const s2 = pairAlt ? shoeMatBlue : shoeMatRed;
+      this.addBox(0.10, 0.04, 0.20, rx - 0.18, baseY + 0.18, rz, s1, target);
+      this.addBox(0.10, 0.04, 0.20, rx - 0.06, baseY + 0.18, rz, s1, target);
+      this.addBox(0.10, 0.04, 0.20, rx + 0.08, baseY + 0.44, rz, s2, target);
+      this.addBox(0.10, 0.04, 0.20, rx + 0.20, baseY + 0.44, rz, s2, target);
+      this.addBox(0.75, 0.02, 0.45, cx, baseY + 0.16, -2.55, kesetMat, target);
+    };
+
+    this.rakSepatuGroup.visible = false;
+    this.rakSepatuFloor2Group.visible = false;
+    this.rakSepatuBlockBGroup.visible = false;
+    this.rakSepatuBlockBFloor2Group.visible = false;
+    [-4.0, 0, 4.0].forEach((cx, i) => {
+      addRoomRackAndMat(cx, 0, i % 2 === 1, this.rakSepatuGroup);
+      addRoomRackAndMat(cx, 3.18, i % 2 === 0, this.rakSepatuFloor2Group);
+    });
+    [10.5, 14.5, 18.5].forEach((cx, i) => {
+      addRoomRackAndMat(cx, 0, i % 2 === 0, this.rakSepatuBlockBGroup);
+      addRoomRackAndMat(cx, 3.18, i % 2 === 1, this.rakSepatuBlockBFloor2Group);
+    });
+    this.scene.add(this.rakSepatuGroup);
+    this.secondFloorGroup.add(this.rakSepatuFloor2Group);
+    this.blockBGroup.add(this.rakSepatuBlockBGroup);
+    this.blockBSecondFloorGroup.add(this.rakSepatuBlockBFloor2Group);
 
     this.dispenserGroup.visible = false;
     {
@@ -1950,37 +2025,6 @@ export class KosWorld {
       this.addBox(0.32, 0.38, 0.04, jx, 0.92, jz, this.mat(0xf59e0b, 0.85), this.jemuranGroup);
       this.addBox(0.32, 0.40, 0.04, jx + 0.38, 0.91, jz, this.mat(0x10b981, 0.85), this.jemuranGroup);
       this.scene.add(this.jemuranGroup);
-    }
-
-    // Titik Sapu & Siram Halaman (di teras depan antara Kamar 102–103 agar langsung terlihat & tidak ketutupan tangga!)
-    {
-      const cx = 2.05;
-      const cz = -3.12;
-      this.yardChoreGroup.position.set(cx, 0.16, cz);
-      // Sapu lidi bersandar + gembor siram hijau (posisi lokal di dalam yardChoreGroup agar deteksi jarak akurat!)
-      const broomStick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.18, 6), woodMat);
-      broomStick.position.set(-0.04, 0.62, -0.05);
-      broomStick.rotation.x = -0.14;
-      broomStick.rotation.z = -0.12;
-      this.yardChoreGroup.add(broomStick);
-      const broomHead = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.30, 7), this.mat(0xa16207, 0.9));
-      broomHead.position.set(0.03, 0.15, 0.02);
-      this.yardChoreGroup.add(broomHead);
-      const canMat = this.mat(0x16a34a, 0.5);
-      const canBody = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.24, 8), canMat);
-      canBody.position.set(0.32, 0.12, 0.06);
-      this.yardChoreGroup.add(canBody);
-      const canSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.24, 6), this.mat(0x15803d, 0.5));
-      canSpout.position.set(0.45, 0.19, 0.12);
-      canSpout.rotation.z = -0.95;
-      this.yardChoreGroup.add(canSpout);
-      tagInteractable(this.yardChoreGroup, {
-        id: 'yard_chore',
-        kind: 'yard_chore',
-        label: 'Sapu Halaman / Siram Tanaman',
-      });
-      this.scene.add(this.yardChoreGroup);
-      this.interactables.push(this.yardChoreGroup);
     }
   }
 
@@ -2131,14 +2175,15 @@ export class KosWorld {
     for (const px of [-6.0, -2.0, 2.0, 6.0]) {
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 3.1, 14), woodMat);
       p.position.set(px, floor2Y + 1.6, -1.25);
-      this.secondFloorGroup.add(p);
-      this.addBox(0.32, 0.09, 0.32, px, floor2Y + 2.98, -1.25, darkWoodMat, this.secondFloorGroup, false, false);
+      this.floor2BasePillars.add(p);
+      this.addBox(0.32, 0.09, 0.32, px, floor2Y + 2.98, -1.25, darkWoodMat, this.floor2BasePillars, false, false);
       for (const dir of [-1, 1] as const) {
         if ((px === -6.0 && dir === -1) || (px === 6.0 && dir === 1)) continue;
-        const brace = this.addBox(0.36, 0.07, 0.075, px + dir * 0.2, floor2Y + 2.83, -1.25, darkWoodMat, this.secondFloorGroup, false, false);
+        const brace = this.addBox(0.36, 0.07, 0.075, px + dir * 0.2, floor2Y + 2.83, -1.25, darkWoodMat, this.floor2BasePillars, false, false);
         brace.rotation.z = dir * 0.72;
       }
     }
+    this.secondFloorGroup.add(this.floor2BasePillars);
     this.addBox(12.2, 0.08, 0.08, 0, floor2Y + 0.98, -1.22, darkWoodMat, this.secondFloorGroup);
     this.addBox(12.2, 0.05, 0.05, 0, floor2Y + 0.52, -1.22, steelMat, this.secondFloorGroup);
     for (let bx = -5.8; bx <= 5.8; bx += 0.65) {
@@ -2199,6 +2244,8 @@ export class KosWorld {
         skybridgeBackRailGroup: this.skybridgeBackRailGroup,
         get blokBSignMesh() { return self.blokBSignMesh; },
         set blokBSignMesh(v) { self.blokBSignMesh = v; },
+        blockBFloor1BasePillars: this.blockBFloor1BasePillars,
+        blockBFloor2BasePillars: this.blockBFloor2BasePillars,
         blockBFloor2LuxPillars: this.blockBFloor2LuxPillars,
         blockBLuxGroup: this.blockBLuxGroup,
         blockBRoof: this.blockBRoof,
@@ -2400,11 +2447,18 @@ export class KosWorld {
     const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant);
     const bannerUnlocked = state.tenantsServed > 0 || state.rooms.some((r) => r.tenant !== null);
     if (this.gateBannerMesh) this.gateBannerMesh.visible = Boolean(state.bannerInstalled) && hasEmptyRoomForBanner;
-    if (this.gateBannerPlaceholder) this.gateBannerPlaceholder.visible = bannerUnlocked && !state.bannerInstalled && hasEmptyRoomForBanner;
+    if (this.gateBannerPlaceholder) {
+      this.gateBannerPlaceholder.name = 'gateBannerPlaceholder';
+      this.gateBannerPlaceholder.visible = bannerUnlocked && !state.bannerInstalled && hasEmptyRoomForBanner;
+    }
     this.kumuhDecalGroup.visible =
       !state.upgrades.fasad_mewah && (!state.exteriorPaint || state.exteriorPaint === 'default');
     this.syncCustomPlants(state.customPlants ?? []);
-    this.rakSepatuGroup.visible = Boolean(state.upgrades.rak_sepatu);
+    const hasRakSepatu = Boolean(state.upgrades.rak_sepatu);
+    this.rakSepatuGroup.visible = hasRakSepatu;
+    this.rakSepatuFloor2Group.visible = hasRakSepatu;
+    this.rakSepatuBlockBGroup.visible = hasRakSepatu;
+    this.rakSepatuBlockBFloor2Group.visible = hasRakSepatu;
     this.dispenserGroup.visible = Boolean(state.upgrades.dispenser_bersama);
     // Jemuran deferred to a future update per user request
     this.jemuranGroup.visible = false;
@@ -2421,6 +2475,10 @@ export class KosWorld {
     const isCleanedUp = hasLuxFacade || Boolean(extPaint) || Boolean(activeTheme);
     this.fasadMewahGroup.visible = hasLuxFacade;
     this.starterKumuhGroup.visible = !isCleanedUp;
+    const pulledWeeds = state.pulledWeedIds;
+    this.starterWeedGroups.forEach((grp, weedId) => {
+      grp.visible = !isCleanedUp && !(pulledWeeds && pulledWeeds.includes(weedId));
+    });
     this.starterRoofPatchGroup.visible = !isCleanedUp;
     this.starterRenovatedGroup.visible = isCleanedUp && !hasLuxFacade;
     if (this.starterWallMat) {
@@ -2597,6 +2655,8 @@ export class KosWorld {
         set rivalSomadRig(v) { self.rivalSomadRig = v; },
         get rivalSomadSpawning() { return self.rivalSomadSpawning; },
         set rivalSomadSpawning(v) { self.rivalSomadSpawning = v; },
+        get departingRivalSomad() { return self.departingRivalSomad; },
+        set departingRivalSomad(v) { self.departingRivalSomad = v; },
         get laundryStaffRig() { return self.laundryStaffRig; },
         set laundryStaffRig(v) { self.laundryStaffRig = v; },
         get laundryStaffSpawning() { return self.laundryStaffSpawning; },
@@ -4841,6 +4901,12 @@ export class KosWorld {
           mug.position.set(this._handPropR.x + 0.125, this._handPropR.y + 0.055, this._handPropR.z + 0.032);
           mug.rotation.set(0.22 * s, Math.PI - 0.15, -0.26 * s);
         }
+      } else if (this.playerHandPropKind === 'serve_coffee') {
+        const mug = this.playerHandPropMeshes.coffee;
+        if (rig?.getHandPosition?.('right', this._handPropR)) {
+          mug.position.set(this._handPropR.x + 0.04, this._handPropR.y + 0.055, this._handPropR.z + 0.085);
+          mug.rotation.set(0, Math.PI, 0);
+        }
       } else if (this.playerHandPropKind === 'watering') {
         const can = this.playerHandPropMeshes.watering;
         if (rig?.getHandPosition?.('right', this._handPropR)) {
@@ -4944,10 +5010,16 @@ export class KosWorld {
       this.floor2RightRailMesh.visible = !state.upgrades.blok_b_lantai_2 && !hasLiftAccess;
     }
     // Also hide the front kos residence sign when inside a room so it never obscures the view!
-    this.fasadMewahGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofA;
-    this.floor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah) && !hideFloor2A;
-    this.blockBLuxGroup.visible = Boolean(state.upgrades.fasad_mewah) && showRoofB;
-    this.blockBFloor2LuxPillars.visible = Boolean(state.upgrades.fasad_mewah) && !hideFloor2B;
+    // Tiang dasar (kayu/slate) dan tiang marmer Fasad Mewah dibuat saling eksklusif agar tidak pernah menumpuk dobel di kamera The Sims.
+    const hasFasadMewah = Boolean(state.upgrades.fasad_mewah);
+    this.fasadMewahGroup.visible = hasFasadMewah && showRoofA;
+    this.floor1BasePillars.visible = !hasFasadMewah;
+    this.floor2LuxPillars.visible = hasFasadMewah && !hideFloor2A;
+    this.floor2BasePillars.visible = !hasFasadMewah;
+    this.blockBLuxGroup.visible = hasFasadMewah && showRoofB;
+    this.blockBFloor1BasePillars.visible = !hasFasadMewah;
+    this.blockBFloor2LuxPillars.visible = hasFasadMewah && !hideFloor2B;
+    this.blockBFloor2BasePillars.visible = !hasFasadMewah;
     return { inRoom, playerFloor, showRoofA, showRoofB };
   }
 
@@ -5016,8 +5088,8 @@ export class KosWorld {
     this.updateCameraOcclusionFade(cameraPos, playerPos);
 
     if (this.playerRig) {
-      const targetLean = this.playerSprinting ? 0.14 : 0;
-      this.playerRig.group.rotation.x += (targetLean - this.playerRig.group.rotation.x) * Math.min(1, dt * 10);
+      // Postur lari tetap tegak lurus (tanpa condong miring ke depan).
+      this.playerRig.group.rotation.x = 0;
       this.playerRig.update(dt);
     }
 
@@ -5232,6 +5304,9 @@ export class KosWorld {
         get staffRig() { return self.staffRig; },
         get nightGuestRig() { return self.nightGuestRig; },
         get rivalSomadRig() { return self.rivalSomadRig; },
+        get departingRivalSomad() { return self.departingRivalSomad; },
+        set departingRivalSomad(v) { self.departingRivalSomad = v; },
+        removeDepartingRival: (group) => removeAndDispose(self.scene, group),
         get laundryStaffRig() { return self.laundryStaffRig; },
         get laundryStaffTargetX() { return self.laundryStaffTargetX; },
         get laundryStaffTargetZ() { return self.laundryStaffTargetZ; },

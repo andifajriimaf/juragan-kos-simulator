@@ -36,6 +36,7 @@ import {
 } from '../game/economy/staffSalary.ts';
 import { getFrontOfRoomTrashCoords } from '../game/save/saveState.ts';
 import { createRandomComplaintForRoom } from '../game/tenant/complaints.ts';
+import { groundFloorFullyOccupied, isRoomFloorFull } from '../game/progressionRules.ts';
 import { shouldWarnMoveOut } from '../game/tenant/tenantRules.ts';
 import {
   createNamedArcTenant,
@@ -413,7 +414,7 @@ function settleTenDayBillingAndStaff(ctx: AdvanceDayCtx): void {
     }
     if (struckToday.length > 0) {
       events.push(
-        `😤 ${struckToday.join(' & ')} tidak masuk kerja hari ini — moralnya rendah karena gajinya dipotong. Naikkan gajinya di HP → Toko Online → Renovasi → Staf.`
+        `😤 ${struckToday.join(' & ')} tidak masuk kerja hari ini — moralnya rendah karena gajinya dipotong. Naikkan gajinya di HP → Staf Kos.`
       );
     }
   }
@@ -710,7 +711,13 @@ function settleMorningSurprises(ctx: AdvanceDayCtx): void {
   ) {
     const targetRoom = activeRooms[Math.floor(Math.random() * activeRooms.length)];
     const targetIdx = rooms.indexOf(targetRoom);
-    const cmp = createRandomComplaintForRoom(targetRoom, st.day, Math.random, getCurrentPlayerLevel(st));
+    const cmp = createRandomComplaintForRoom(targetRoom, st.day, Math.random, getCurrentPlayerLevel(st), {
+      blockAFull: groundFloorFullyOccupied(st),
+      floorFull: isRoomFloorFull(st, targetRoom),
+      hasWifiPro: Boolean(st.upgrades.wifi_pro),
+      hasRakSepatu: Boolean(st.upgrades.rak_sepatu),
+      occupiedCount: ctx.occupiedCount,
+    });
     targetRoom.tenant!.complaint = cmp;
     sp.lastComplaintDay = st.day;
     host.pushWaComplaint(targetIdx, cmp);
@@ -823,7 +830,7 @@ function settleMorningSurprises(ctx: AdvanceDayCtx): void {
     st.prospectiveTenant = null;
   } else {
     st.prospectiveTenant = null;
-    events.push('Hari ini belum ada calon penghuni datang (cek Rating / aktifkan Promo di HP → Bank).');
+    events.push('Hari ini belum ada calon penghuni datang (cek Rating / aktifkan Promo di HP → m-Banking).');
   }
 }
 

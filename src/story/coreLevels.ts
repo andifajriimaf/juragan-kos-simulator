@@ -28,7 +28,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l1_trash',
-        label: 'Bersihkan semua sampah di halaman & teras (klik sampah atau pakai Sapu di teras)',
+        label: 'Bersihkan semua sampah di halaman & teras (dekati & klik tumpukan sampah)',
         progressText: (st) => {
           const total = st.trashSpots.length || 1;
           const cleaned = st.trashSpots.filter((t) => !t.active).length;
@@ -146,7 +146,7 @@ export const CORE_LEVELS: StoryChapter[] = [
       {
         id: 'l3_renovate',
         label:
-          'Beli 1 Upgrade / Renovasi apa saja (Cat luar, Taman, Fasad, WiFi, Rak Sepatu, Tema, atau Tanaman Hias di Toko → Renovasi)',
+          'Beli 1 Upgrade / Renovasi apa saja (Cat luar, Taman, Fasad, WiFi, Rak Sepatu, Tema Kos, atau Tanaman Hias di HP → Renovasi)',
         progressText: (st) => (hasAnyRenovation(st) ? '1/1' : '0/1'),
         isDone: (st) => hasAnyRenovation(st),
       },
@@ -186,14 +186,14 @@ export const CORE_LEVELS: StoryChapter[] = [
     id: 5,
     title: 'Level 5: Naik Tingkat ke Lantai 2',
     narrative:
-      'Permintaan kamar makin membludak! Buka HP → Toko Online → Renovasi → Ekspansi untuk membangun Ekspansi Lantai 2, lalu isi kasur & ramaikan kamar baru. Dana belum cukup? Ajukan KUR Lantai 2 di m-Banking → Pinjaman!',
+      'Permintaan kamar makin membludak! Buka HP → Renovasi → Ekspansi untuk membangun Ekspansi Lantai 2, lalu isi kasur & ramaikan kamar baru. Dana belum cukup? Ajukan KUR Lantai 2 di m-Banking → Pinjaman!',
     objectiveLabel: 'Selesaikan 2 misi ekspansi Lantai 2',
     rewardMoney: 400_000,
     rewardRating: 0.3,
     missions: [
       {
         id: 'l5_floor2',
-        label: 'Bangun Ekspansi Lantai 2 (Toko Online → Renovasi → Ekspansi)',
+        label: 'Bangun Ekspansi Lantai 2 (HP → Renovasi → Ekspansi)',
         progressText: (st) => (st.upgrades.lantai_2 ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.upgrades.lantai_2),
       },
@@ -222,7 +222,7 @@ export const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l6_biz',
-        label: 'Buka usaha sampingan Warung / Laundry (HP → Toko Online → Renovasi → Usaha Blok B)',
+        label: 'Buka usaha sampingan Warung / Laundry (HP → Renovasi → Ekspansi)',
         progressText: (st) => (st.sideBusiness !== 'none' ? '1/1' : '0/1'),
         isDone: (st) => st.sideBusiness !== 'none',
       },
@@ -259,7 +259,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l7_staff',
-        label: 'Rekrut Kang Ujang sebagai penjaga kos (HP → Toko Online → Staf)',
+        label: 'Rekrut Kang Ujang sebagai penjaga kos (HP → Staf Kos)',
         progressText: (st) => (st.staffHired ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.staffHired),
       },
@@ -288,7 +288,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l8_both',
-        label: 'Miliki Ekspansi Lantai 2 & Lahan Blok B (HP → Toko Online → Renovasi → Ekspansi)',
+        label: 'Miliki Ekspansi Lantai 2 & Lahan Blok B (HP → Renovasi → Ekspansi)',
         progressText: (st) => {
           const n = (st.upgrades.lantai_2 ? 1 : 0) + (st.upgrades.lahan_baru ? 1 : 0);
           return `${n}/2`;
@@ -326,7 +326,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l9_kolam',
-        label: 'Bangun Kolam Koi Mewah Tengah (HP → Toko Online → Renovasi → Fasad & Taman)',
+        label: 'Bangun Kolam Koi Mewah Tengah (HP → Renovasi → Taman & Hiasan)',
         progressText: (st) => (st.upgrades.kolam_mewah ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.upgrades.kolam_mewah),
       },
@@ -349,7 +349,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l10_b2',
-        label: 'Bangun Ekspansi Lantai 2 Blok B (HP → Toko Online → Renovasi → Ekspansi)',
+        label: 'Bangun Ekspansi Lantai 2 Blok B (HP → Renovasi → Ekspansi)',
         progressText: (st) => (st.upgrades.blok_b_lantai_2 ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.upgrades.blok_b_lantai_2),
       },

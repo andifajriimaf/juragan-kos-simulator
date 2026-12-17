@@ -277,7 +277,7 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
   // Pooled via mobileRoomLight/mobileBathLight so 16 rooms don't add 32 PointLights to the GPU shader!
 
   const darknessBox = new THREE.Mesh(
-    new THREE.BoxGeometry(4.62, 3.08, 4.12),
+    new THREE.BoxGeometry(3.7, 2.9, 3.92),
     new THREE.MeshBasicMaterial({
       color: 0x04060d,
       transparent: true,
@@ -286,7 +286,8 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
       depthWrite: false,
     })
   );
-  darknessBox.position.set(cx, baseY + 1.56, -5.56);
+  darknessBox.name = 'roomDarknessBox';
+  darknessBox.position.set(cx, baseY + 1.62, -5.5);
   darknessBox.visible = false;
   darknessBox.renderOrder = 2;
   parent.add(darknessBox);

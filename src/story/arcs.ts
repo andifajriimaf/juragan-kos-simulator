@@ -80,7 +80,7 @@ export const CHARACTER_ARCS: Record<NamedArcId, CharacterArcDef> = {
       {
         step: 1,
         title: 'Skripsi Dimas & Kiriman Telat',
-        waTeaser: 'Juragan, maaf banget... kiriman ortu buat bayar kos bulan ini telat 3 hari karena proyek skripsi. Bisa ngobrol bentar?',
+        waTeaser: 'Juragan, maaf banget... kiriman ortu buat bayar kos bulan ini telat 3 hari karena proyek skripsi. Boleh minta jeda sebentar ya? 🙏',
         minDaysStayed: 2,
         dialogIntro: (roomId) =>
           `"Juragan, maaf banget ganggu... Saya Dimas (Kamar ${roomId}). Skripsi lagi revisi berat, kiriman dari rumah telat 3 hari. Boleh minta tempo sebentar?"`,

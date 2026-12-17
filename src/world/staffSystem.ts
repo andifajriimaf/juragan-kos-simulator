@@ -19,6 +19,8 @@ export interface StaffSystemHost {
   readonly staffRig: AnimatedFbxCharacter | null;
   readonly nightGuestRig: AnimatedFbxCharacter | null;
   readonly rivalSomadRig: AnimatedFbxCharacter | null;
+  departingRivalSomad: { rig: AnimatedFbxCharacter; dir: 1 | -1; laneZ: number } | null;
+  removeDepartingRival(group: THREE.Object3D): void;
   readonly laundryStaffRig: AnimatedFbxCharacter | null;
   readonly laundryStaffTargetX: number;
   readonly laundryStaffTargetZ: number;
@@ -172,6 +174,33 @@ export function updateStaffSystem(
       host.rivalSomadRig.update(dt);
     } else if (rivalDist < 24 && host.animFrameParity === 0) {
       host.rivalSomadRig.update(dt * 2);
+    }
+  }
+
+  // Juragan Somad selesai dialog di gerbang -> berbalik mulus & jalan pergi di trotoar depan sampai keluar layar.
+  if (host.departingRivalSomad) {
+    const dep = host.departingRivalSomad;
+    const pos = dep.rig.group.position;
+    dep.rig.setUmbrella(state.weather === 'rain', 0x991b1b);
+    dep.rig.setWalking(true);
+    const speed = 1.38;
+    let targetYaw: number;
+    if (pos.z < dep.laneZ - 0.06) {
+      pos.z = Math.min(dep.laneZ, pos.z + speed * dt);
+      targetYaw = 0;
+    } else {
+      pos.z = dep.laneZ;
+      pos.x += dep.dir * speed * dt;
+      targetYaw = dep.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
+    }
+    let yawDiff = targetYaw - dep.rig.group.rotation.y;
+    while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+    while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+    dep.rig.group.rotation.y += yawDiff * Math.min(1, dt * 8);
+    dep.rig.update(dt);
+    if (Math.abs(pos.x) > 24) {
+      host.removeDepartingRival(dep.rig.group);
+      host.departingRivalSomad = null;
     }
   }
 

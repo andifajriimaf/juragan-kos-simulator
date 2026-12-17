@@ -5,22 +5,16 @@ import { getSeasonForDay, pickWeatherForSeason } from './game/core/seasons.ts';
 import {
   FurnitureType,
   GameState,
-  GlobalUpgradeType,
   InteractableInfo,
   KosThemeId,
   LaundryState,
   RoomState,
-  SideBusinessType,
   StaffId,
-  TenantActivity,
   TenantComplaint,
-  TrashSpotState,
-  WallPaintId,
   WeeklyChallengeState,
   YardDecorId,
 } from './types';
-import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrateFurniture } from './game/core/furniture';
-import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createDefaultUpgrades, createInitialState, createRoom, getFrontOfRoomTrashCoords, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/save/saveState';
+import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadState } from './game/save/saveState';
 import {
   blockBFloor2MissingRequirements,
   blockBMissingRequirements,
@@ -41,18 +35,17 @@ import {
   groundFloorFullyOccupied,
   isBuildingPainted,
   isHiddenUpgrade,
+  isRoomFloorFull,
   kosGuardMissingRequirements,
   laundryMewahMissingRequirements,
   liftMissingRequirements,
   rakSepatuMissingRequirements,
   wifiProMissingRequirements,
 } from './game/progressionRules';
-import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/save/saveBackup';
+import { backupCurrentSave } from './game/save/saveBackup';
 import { SaveManager } from './game/save/saveManager';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/save/checkpoint';
-import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from './game/save/saveSlots';
-import { decodeSaveCode, encodeSaveCode, isValidSaveState } from './game/save/saveCode';
-import { getWarungOrderSpec } from './game/economy/warungOrders';
+import { listSaveSlots } from './game/save/saveSlots';
 import {
   acceptWaBuDewiRequest,
   cancelAcceptedBuDewiOrder,
@@ -62,9 +55,9 @@ import {
   trySpawnWaBuDewiRequest,
 } from './game/economy/buDewiErrand';
 import { createRandomComplaintForRoom } from './game/tenant/complaints';
-import { applySatisfactionChange, shouldWarnMoveOut } from './game/tenant/tenantRules';
+import { applySatisfactionChange } from './game/tenant/tenantRules';
 import { describeJuraganLevel } from './game/core/progression';
-import { computeEffectiveRoomRent, computeHudAlerts, getRoomBlock } from './game/economy/roomRent';
+import { getRoomBlock } from './game/economy/roomRent';
 import {
   applyGlobalUpgradeRentAdjustment,
   applyRoomUpgradeRentAdjustment,
@@ -74,7 +67,6 @@ import {
 import { shouldGuardBuyBedFirst } from './game/core/qaResilience';
 import {
   computeRoomRent,
-  evaluateTenantRoomMatch,
   EXTERIOR_PAINT_CATALOG,
   formatRp as formatRupiah,
   FURNITURE_CATALOG,
@@ -82,35 +74,23 @@ import {
   getWallPaint,
   GLOBAL_UPGRADES,
   KOS_THEME_CATALOG,
-  LAUNDRY_CLOSE_HOUR,
   LAUNDRY_CUSTOMER_POOL,
-  LAUNDRY_WASH_SECONDS,
   roomHasBed,
-  SIDE_BUSINESS_CATALOG,
   YARD_DECOR_CATALOG,
 } from './data/data';
 import {
-  createNamedArcTenant,
   ensureStoryProgress,
   getActiveChapter,
   getCurrentPlayerLevel,
   getRivalStats,
   MAX_STORY_LEVEL,
-  pickNextNamedArcForChapter,
-  STORY_CHAPTERS,
   syncAlumni,
 } from './story/story';
-import { CHARACTER_ARCS } from './story/arcs';
-import { TRAIT_LABELS } from './story/traits';
 import { TENANT_SIDE_STORIES } from './story/sideStories';
 import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './story/endings';
 import { ACHIEVEMENTS } from './story/achievements';
-import { WEEKLY_EVENTS } from './story/events';
-import { DILEMMA_CARDS } from './story/dilemmas';
 import { STORY_MILESTONES } from './story/milestones';
-import { getDailyVillageGossip } from './story/gossip';
-import { getNightCliffhanger, getTomorrowTargets } from './story/hints';
-import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
+import { applyRatingDelta, BILLING_CYCLE_DAYS, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
 import { decideRentDay } from './game/economy/rentDay';
 import { sfx } from './audio';
 import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
@@ -267,7 +247,7 @@ import {
   performStreetNpcInteraction,
   type PlantsPetsAndNpcsHost,
 } from './ui/interactions/plantsPetsAndNpcs';
-import { performTrashInteraction, performYardChoreInteraction, type YardTrashHost } from './ui/interactions/yardTrash';
+import { performTrashInteraction, performWeedInteraction, performYardChoreInteraction, type YardTrashHost } from './ui/interactions/yardTrash';
 import { performDispenserInteraction, type KioskHost } from './ui/interactions/kiosk';
 import {
   performFurnitureSlotInteraction,
@@ -916,6 +896,18 @@ class JuraganKosGame {
         const item = FURNITURE_CATALOG.find((c) => c.id === id);
         const room = this.state.rooms[roomIdx];
         if (item && room && !room.furniture[id] && this.state.money >= item.price) {
+          if (!this.state.testMode && (id === 'ac' || id === 'kasur_mewah')) {
+            const req = room.tenant?.complaint;
+            const hasMatchingReq = Boolean(req && !req.resolved && req.kind === id);
+            if (!hasMatchingReq) {
+              sfx.playAlert();
+              this.toast(
+                `${item.name} hanya bisa dipasang saat penghuni kamar ini memintanya lewat WA (setelah lantai terisi penuh).`,
+                'warn'
+              );
+              return;
+            }
+          }
           const isBed = id === 'kasur' || id === 'kasur_mewah';
           if (shouldGuardBuyBedFirst(this.state, item.price, isBed)) {
             sfx.playAlert();
@@ -1650,7 +1642,7 @@ class JuraganKosGame {
     if (wc.kind === kind && !wc.claimed && wc.progress < wc.target) {
       wc.progress = Math.min(wc.target, wc.progress + amount);
       if (wc.progress >= wc.target) {
-        this.toast(`Target Mingguan selesai! Klaim hadiahnya di HP → CariKos & Mingguan.`);
+        this.toast(`Target Mingguan selesai! Klaim hadiahnya di HP → Rival & Misi.`);
       }
     }
   }
@@ -1709,7 +1701,7 @@ class JuraganKosGame {
         dayStarted: this.state.day,
         thrPaid: false,
       };
-      events.push('🌙 Pekan Lebaran tiba! Cek HP → CariKos & Event buat bagi THR staf & raih rating tinggi.');
+      events.push('🌙 Pekan Lebaran tiba! Cek HP → Rival & Misi buat bagi THR staf & raih rating tinggi.');
       return;
     }
     if (calDate >= 25) {
@@ -2614,6 +2606,20 @@ class JuraganKosGame {
     this.controls.setEnabled(false);
     this.controls.releasePointerLock();
     this.phone.open(this.state, tab);
+    this.world.setPlayerWalking(false);
+    this.world.setPlayerHoldingPhone(true, true);
+    if (this.isMobileDevice) {
+      // Render 1 frame pose pegang HP sebelum 3D dipause di HP (tetap 0% panas GPU saat baca HP).
+      this.world.update(
+        0.016,
+        this.elapsed,
+        this.state,
+        this.controls.playerPos,
+        this.camera.position,
+        this.controls.cameraMode === 'isometric'
+      );
+      this.renderer.render(this.scene(), this.camera);
+    }
   }
 
   private resolvePaidComplaint(roomIndex: number) {
@@ -3200,6 +3206,7 @@ class JuraganKosGame {
       spawnFeedbackBurst: (position, kind) => this.world.spawnFeedbackBurst(position, kind),
       petCatPos: () => this.world.getPetCatPos(),
       petDogPos: () => this.world.getPetDogPos(),
+      triggerPetHappy: (kind) => this.world.triggerPetHappy(kind, this.controls.playerPos),
       openRpgDialogue: (cfg) => this.openRpgDialogue(cfg),
       closeModal: () => this.closeModal(),
       toast: (msg, variant) => this.toast(msg, variant),
@@ -3241,6 +3248,10 @@ class JuraganKosGame {
       }
       case 'trash': {
         performTrashInteraction(this.yardTrashHost(), target.trashId);
+        break;
+      }
+      case 'weed': {
+        performWeedInteraction(this.yardTrashHost(), target.weedId);
         break;
       }
       case 'future_lot_sale': {
@@ -5607,6 +5618,7 @@ class JuraganKosGame {
     }
     this.world.setPlayerSitting(this.controls.isSitting);
     this.world.setPlayerSprinting(isSprintingNow);
+    this.world.setPlayerHoldingPhone(this.phone.visible);
     this.world.update(
       dt,
       this.elapsed,
@@ -6018,6 +6030,7 @@ class JuraganKosGame {
   }
 
   private updatePlayerAudioAndEnergy(dt: number, prevPx: number, prevPz: number): boolean {
+    this.controls.movementLocked = this.world.isPlayerMovementLocked();
     this.controls.update(
       dt,
       this.elapsed,
@@ -6152,6 +6165,7 @@ class JuraganKosGame {
       getCurrentPlayerLevel(this.state),
       {
         blockAFull: groundFloorFullyOccupied(this.state),
+        floorFull: isRoomFloorFull(this.state, targetRoom),
         hasWifiPro: Boolean(this.state.upgrades.wifi_pro),
         hasRakSepatu: Boolean(this.state.upgrades.rak_sepatu),
         occupiedCount: occupiedRoomsCount,
@@ -6169,6 +6183,16 @@ class JuraganKosGame {
     } else if (cmp.kind === 'rak_sepatu') {
       this.toast(
         `WA Baru dari ${targetRoom.tenant!.name} (K.${targetRoom.id}): Minta Rak Sepatu! Buka HP → WhatsApp → klik "Buka Toko" (Renovasi → Fasilitas → Rak Sepatu).`,
+        'warn'
+      );
+    } else if (cmp.kind === 'ac') {
+      this.toast(
+        `WA Baru dari ${targetRoom.tenant!.name} (K.${targetRoom.id}): Minta upgrade AC (+Rp 260.000/10 hr sewa)! Cek HP → WhatsApp.`,
+        'warn'
+      );
+    } else if (cmp.kind === 'kasur_mewah') {
+      this.toast(
+        `WA Baru dari ${targetRoom.tenant!.name} (K.${targetRoom.id}): Minta upgrade Kasur Springbed (+Rp 160.000/10 hr sewa)! Cek HP → WhatsApp.`,
         'warn'
       );
     } else {

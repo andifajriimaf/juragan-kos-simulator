@@ -100,7 +100,7 @@ export function handleLaundryCustomerInteraction(
     const risk = host.ensureRisk();
     if (!host.state.testMode && (risk.laundrySupplies ?? 0) < cust.clothesCount) {
       sfx.playAlert();
-      host.toast('Stok deterjen & pewangi Laundry kurang! Restok di HP → Bank.', 'warn');
+      host.toast('Stok deterjen & pewangi Laundry kurang! Restok di HP → m-Banking.', 'warn');
       return;
     }
     host.openLaundryCashierModal(slotIdx, fromModal);

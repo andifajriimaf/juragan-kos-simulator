@@ -17,6 +17,7 @@ export interface KosBuildingHost {
   readonly porchBulbMats: THREE.MeshStandardMaterial[];
   readonly porchLights: THREE.PointLight[];
   readonly nightLampHalos: NightLampHalos;
+  readonly floor1BasePillars: THREE.Group;
   acModelGroups: THREE.Group[];
   basinModelGroups: THREE.Group[];
   chairModelGroups: THREE.Group[];
@@ -215,15 +216,22 @@ function buildKosVeranda(host: KosBuildingHost, wallCream: THREE.Material, woodM
   host.addBox(12.24, 0.18, 0.22, 0, 3.1, -1.25, darkWoodMat);
   const pillarGeo = new THREE.CylinderGeometry(0.125, 0.14, 2.66, 16);
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-    host.addBox(0.38, 0.34, 0.38, px, 0.27, -1.25, umpakMat);
-    host.addBox(0.42, 0.06, 0.42, px, 0.45, -1.25, umpakTrimMat);
+    host.addBox(0.38, 0.34, 0.38, px, 0.27, -1.25, umpakMat, host.floor1BasePillars);
+    host.addBox(0.42, 0.06, 0.42, px, 0.45, -1.25, umpakTrimMat, host.floor1BasePillars);
     const pillar = new THREE.Mesh(pillarGeo, woodMat);
     pillar.position.set(px, 1.78, -1.25);
     pillar.castShadow = true;
     pillar.receiveShadow = true;
-    host.scene.add(pillar);
-    host.addBox(0.34, 0.1, 0.34, px, 3.02, -1.25, darkWoodMat);
+    host.floor1BasePillars.add(pillar);
+    host.addBox(0.34, 0.1, 0.34, px, 3.02, -1.25, darkWoodMat, host.floor1BasePillars);
     host.colliders.push({ minX: px - 0.22, maxX: px + 0.22, minZ: -1.45, maxZ: -1.05 });
+  }
+  host.scene.add(host.floor1BasePillars);
+
+  // Plafon teras & balok kaso kayu di bawah atap teras Blok A Lt.1
+  host.addBox(12.6, 0.08, 2.5, 0, 3.16, -2.35, host.mat(0xede0cc, 0.88), host.scene, false, true);
+  for (let kx = -5.4; kx <= 5.4; kx += 1.2) {
+    host.addBox(0.07, 0.09, 2.35, kx, 3.11, -2.35, darkWoodMat, host.scene, false, false);
   }
 
   // Plafon teras & balok kaso kayu di bawah atap teras Blok A Lt.1
@@ -305,7 +313,7 @@ function buildKosFacadeDetails(host: KosBuildingHost, darkWoodMat: THREE.Materia
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
     for (const dir of [-1, 1] as const) {
       if ((px === -6.0 && dir === -1) || (px === 6.0 && dir === 1)) continue;
-      const brace = host.addBox(0.38, 0.075, 0.08, px + dir * 0.2, 2.86, -1.25, darkWoodMat, host.scene, false, false);
+      const brace = host.addBox(0.38, 0.075, 0.08, px + dir * 0.2, 2.86, -1.25, darkWoodMat, host.floor1BasePillars, false, false);
       brace.rotation.z = dir * 0.72;
     }
   }
@@ -322,25 +330,59 @@ function buildStarterRoomsAndWifi(host: KosBuildingHost, wallCream: THREE.Materi
     host.buildRoomFrontAndInterior(cx, idx, 101 + idx, wallCream, woodMat, darkWoodMat);
   });
 
-  // WiFi Router on veranda wall
+  // WiFi Router on veranda wall (ukuran tetap persis 0.42 × 0.14 × 0.22 m, desain dua-warna hitam-putih modern)
   const wifiGroup = new THREE.Group();
   wifiGroup.position.set(-2.0, 2.05, -3.32);
-  host.addBox(0.42, 0.14, 0.22, 0, 0, 0, host.mat(0x1e293b, 0.45), wifiGroup);
-  const ant1 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.28, 8), host.mat(0x0f172a));
-  ant1.position.set(-0.14, 0.16, -0.04);
-  wifiGroup.add(ant1);
-  const ant2 = ant1.clone();
-  ant2.position.x = 0.14;
-  wifiGroup.add(ant2);
+  const routerWhiteMat = host.mat(0xf1f5f9, 0.36);
+  const routerDarkMat = host.mat(0x1e293b, 0.34);
+  const routerVentMat = host.mat(0x0f172a, 0.72);
+  const routerAntMat = host.mat(0x111827, 0.38);
 
+  // Wall bracket + two-tone layered chassis (white base + matte charcoal top deck, total 0.42 × 0.12 × 0.22 m)
+  host.addBox(0.32, 0.11, 0.02, 0, -0.005, -0.105, routerVentMat, wifiGroup, false, false);
+  host.addBox(0.42, 0.068, 0.22, 0, -0.024, 0, routerWhiteMat, wifiGroup, true, true);
+  host.addBox(0.412, 0.048, 0.212, 0, 0.032, 0, routerDarkMat, wifiGroup, true, true);
+  host.addBox(0.39, 0.012, 0.19, 0, 0.059, 0, routerVentMat, wifiGroup, false, false);
+
+  // Twin recessed top cooling grilles & front ventilation louvers
+  host.addBox(0.11, 0.006, 0.095, -0.095, 0.066, -0.01, routerDarkMat, wifiGroup, false, false);
+  host.addBox(0.11, 0.006, 0.095, 0.095, 0.066, -0.01, routerDarkMat, wifiGroup, false, false);
+  for (const side of [-1, 1] as const) {
+    for (let s = 0; s < 4; s++) {
+      host.addBox(0.009, 0.03, 0.008, side * (0.115 + s * 0.02), -0.024, 0.11, routerVentMat, wifiGroup, false, false);
+    }
+  }
+
+  // Two realistic hinged & tapered dual-band antennas (same height as before)
+  const antHingeGeo = new THREE.CylinderGeometry(0.022, 0.024, 0.045, 10);
+  const antMastGeo = new THREE.CylinderGeometry(0.01, 0.017, 0.26, 10);
+  const antTipGeo = new THREE.SphereGeometry(0.01, 8, 6);
+  for (const side of [-1, 1] as const) {
+    const antPivot = new THREE.Group();
+    antPivot.position.set(side * 0.155, 0.055, -0.045);
+    antPivot.rotation.z = -side * 0.07;
+    const hinge = new THREE.Mesh(antHingeGeo, routerDarkMat);
+    hinge.position.y = 0.015;
+    const mast = new THREE.Mesh(antMastGeo, routerAntMat);
+    mast.position.y = 0.155;
+    const tip = new THREE.Mesh(antTipGeo, routerAntMat);
+    tip.position.y = 0.285;
+    antPivot.add(hinge, mast, tip);
+    wifiGroup.add(antPivot);
+  }
+
+  // Front LED status bar (3 micro indicator dots sharing wifiLedMat so all glow green when OK & blink red when broken)
   host.wifiLedMat = new THREE.MeshStandardMaterial({
     color: 0x22c55e,
     emissive: 0x22c55e,
     emissiveIntensity: 0.9,
   });
-  const led = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), host.wifiLedMat);
-  led.position.set(0, 0, 0.11);
-  wifiGroup.add(led);
+  const ledDotGeo = new THREE.BoxGeometry(0.022, 0.012, 0.012);
+  for (const lx of [-0.048, -0.016, 0.016, 0.048]) {
+    const led = new THREE.Mesh(ledDotGeo, host.wifiLedMat);
+    led.position.set(lx, 0.03, 0.106);
+    wifiGroup.add(led);
+  }
 
   host.wifiAlertSprite = makeBadgeSprite('WiFi!', '#dc2626');
   host.wifiAlertSprite.position.set(0, 0.65, 0.15);
