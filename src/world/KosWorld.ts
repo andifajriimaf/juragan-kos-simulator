@@ -4491,18 +4491,16 @@ export class KosWorld {
   }
 
   private updateOutdoorSeparation(state: GameState) {
-    // Live outdoor anti-stacking separation pass (khusus antar-NPC; pemain TIDAK boleh mendorong/menggeser NPC!)
+    // Live anti-stacking separation pass untuk semua NPC lantai 1 (penghuni, staf, tamu, ojol, warga trotoar, pelanggan).
+    // Pemain TIDAK ikut di sini karena pemain tidak boleh mendorong/menggeser NPC.
     this.outdoorRigCount = 0;
     for (let idx = 0; idx < this.rooms.length; idx++) {
       const rv = this.rooms[idx];
-      const act = state.rooms[idx]?.tenant?.activity;
       if (
         rv.tenantRig &&
         rv.tenantRig.group.visible &&
         rv.tenantRig.group.position.y < 0.5 &&
-        rv.tenantRig.group.position.z > -1.0 &&
-        rv.tenantRig.group.position.z < 4.8 &&
-        (act === 'chatting_yard' || act === 'strolling_yard' || act === 'shopping_kios' || act === 'garden_bench')
+        rv.tenantRig.group.position.z > -2.6
       ) {
         const isSeated = Boolean(
           rv.tenantRig.isSitting ||
@@ -4514,13 +4512,69 @@ export class KosWorld {
     if (this.prospectiveRig && this.prospectiveRig.group.visible) {
       this.pushOutdoorRig(this.prospectiveRig.group.position, false);
     }
-    const minSep = 0.88;
+    if (this.staffRig && this.staffRig.group.visible && this.staffRig.group.position.y < 0.5) {
+      this.pushOutdoorRig(this.staffRig.group.position, true);
+    }
+    if (this.laundryStaffRig && this.laundryStaffRig.group.visible) {
+      this.pushOutdoorRig(this.laundryStaffRig.group.position, false);
+    }
+    if (this.pakRtRig && this.pakRtRig.group.visible) {
+      this.pushOutdoorRig(this.pakRtRig.group.position, false);
+    }
+    if (this.nightGuestRig && this.nightGuestRig.group.visible && this.nightGuestRig.group.position.y < 0.5) {
+      this.pushOutdoorRig(this.nightGuestRig.group.position, true);
+    }
+    if (this.movingInTenant && this.movingInTenant.rig.group.visible && this.movingInTenant.rig.group.position.y < 0.5) {
+      this.pushOutdoorRig(this.movingInTenant.rig.group.position, true);
+    }
+    if (this.departingProspective && this.departingProspective.rig.group.visible) {
+      this.pushOutdoorRig(this.departingProspective.rig.group.position, true);
+    }
+    if (this.departingNightGuest && this.departingNightGuest.rig.group.visible && this.departingNightGuest.rig.group.position.y < 0.5) {
+      this.pushOutdoorRig(this.departingNightGuest.rig.group.position, true);
+    }
+    if (this.ojolRig && this.ojolRig.group.visible) {
+      this.pushOutdoorRig(this.ojolRig.group.position, false);
+    }
+    if (this.departingOjol && this.departingOjol.rig.group.visible) {
+      this.pushOutdoorRig(this.departingOjol.rig.group.position, true);
+    }
+    if (this.rivalSomadRig && this.rivalSomadRig.group.visible) {
+      this.pushOutdoorRig(this.rivalSomadRig.group.position, this.rivalSomadRig.isWalking);
+    }
+    if (this.buDewiRig && this.buDewiRig.group.visible) {
+      this.pushOutdoorRig(this.buDewiRig.group.position, this.buDewiWalkState !== 'present');
+    }
+    for (let i = 0; i < this.streetWalkers.length; i++) {
+      const w = this.streetWalkers[i];
+      if (w.rig.group.visible) {
+        this.pushOutdoorRig(w.rig.group.position, w.pecelPhase === 'walk');
+      }
+    }
+    for (const vis of this.warungCustomerVisuals.values()) {
+      const g = vis.rig?.group ?? vis.root;
+      if (g.visible) this.pushOutdoorRig(g.position, false);
+    }
+    for (const vis of this.laundryCustomerVisuals.values()) {
+      if (vis.root.visible) this.pushOutdoorRig(vis.root.position, false);
+    }
+    for (let i = 0; i < this.departingWarungCustomers.length; i++) {
+      const c = this.departingWarungCustomers[i];
+      if (c.root.visible) this.pushOutdoorRig(c.root.position, true);
+    }
+    for (let i = 0; i < this.departingLaundryCustomers.length; i++) {
+      const c = this.departingLaundryCustomers[i];
+      if (c.root.visible) this.pushOutdoorRig(c.root.position, true);
+    }
+
+    const minSep = 0.78;
     const count = this.outdoorRigCount;
     for (let i = 0; i < count; i++) {
       const a = this.outdoorRigPool[i];
       for (let j = i + 1; j < count; j++) {
         const b = this.outdoorRigPool[j];
         if (!a.movable && !b.movable) continue;
+        if (Math.abs(a.pos.y - b.pos.y) > 0.6) continue;
         let dx = b.pos.x - a.pos.x;
         let dz = b.pos.z - a.pos.z;
         let dist = Math.hypot(dx, dz);
@@ -4530,7 +4584,7 @@ export class KosWorld {
             dz = 0.7;
             dist = 1;
           }
-          const push = (minSep - dist) * 0.55;
+          const push = (minSep - dist) * 0.58;
           const nx = (dx / dist) * push;
           const nz = (dz / dist) * push;
           if (a.movable && b.movable) {
@@ -4539,11 +4593,11 @@ export class KosWorld {
             b.pos.x += nx;
             b.pos.z += nz;
           } else if (a.movable) {
-            a.pos.x -= nx * 1.6;
-            a.pos.z -= nz * 1.6;
+            a.pos.x -= nx * 1.65;
+            a.pos.z -= nz * 1.65;
           } else if (b.movable) {
-            b.pos.x += nx * 1.6;
-            b.pos.z += nz * 1.6;
+            b.pos.x += nx * 1.65;
+            b.pos.z += nz * 1.65;
           }
         }
       }
