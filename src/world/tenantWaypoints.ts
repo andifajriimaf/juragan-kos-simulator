@@ -6,6 +6,21 @@ export interface TenantWaypoint {
 
 const STAIR_X = -6.82;
 
+/** True when an actor is entering, climbing, or exiting the narrow left exterior staircase (x ≈ -6.82). */
+export function isInStairwayCorridor(
+  posX: number,
+  posY: number,
+  posZ: number,
+  wpX: number,
+  wpY: number,
+  wpZ: number
+): boolean {
+  if (posY > 0.2 || wpY > 0.2) return true;
+  const headingToStairBase = Math.abs(wpX - STAIR_X) < 0.55 && wpZ >= -2.4 && wpZ <= 2.35;
+  const nearStairZone = Math.abs(posX - STAIR_X) < 1.35 && posZ >= -2.5 && posZ <= 3.1;
+  return headingToStairBase && nearStairZone;
+}
+
 /** Shared ground-to-floor-2 route over the exterior staircase. */
 export function getStairwayUpWaypoints(floor2Y: number, groundY = 0): TenantWaypoint[] {
   return [

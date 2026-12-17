@@ -4499,8 +4499,9 @@ export class KosWorld {
       if (
         rv.tenantRig &&
         rv.tenantRig.group.visible &&
-        rv.tenantRig.group.position.y < 0.5 &&
-        rv.tenantRig.group.position.z > -2.6
+        rv.tenantRig.group.position.y < 0.15 &&
+        rv.tenantRig.group.position.z > -2.6 &&
+        !(rv.tenantRig.group.position.x < -5.85 && rv.tenantRig.group.position.z < 2.25)
       ) {
         const isSeated = Boolean(
           rv.tenantRig.isSitting ||

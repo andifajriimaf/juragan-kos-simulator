@@ -3,7 +3,7 @@ import type { GameState, RoomState } from '../types';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { computeSideDetour, findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam.ts';
 import { LAUNDRY_LOT } from './laundryBounds.ts';
-import { getSkybridgeJunctionWaypoint, getStairwayUpWaypoints } from './tenantWaypoints.ts';
+import { getSkybridgeJunctionWaypoint, getStairwayUpWaypoints, isInStairwayCorridor } from './tenantWaypoints.ts';
 
 export interface TenantRoamState {
   mode: 'hangout' | 'walking_to_room' | 'in_room_brief' | 'walking_out_gate' | 'away_outside' | 'returning_yard';
@@ -325,7 +325,7 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, rv: TenantRoamRoomVisual, 
           const prevZ = pos.z;
           const nearLiftShaft =
             host.elevatorGroup.visible && Math.abs(pos.x - 7.25) < 1.15 && (pos.z < -2.35 || wp.z < -2.35);
-          const onStairsOrBalcony = pos.y > 0.2 || wp.y > 0.2 || nearLiftShaft;
+          const onStairsOrBalcony = isInStairwayCorridor(pos.x, pos.y, pos.z, wp.x, wp.y, wp.z) || nearLiftShaft;
           const { dirX, dirZ } = onStairsOrBalcony
             ? { dirX: dx / horiz, dirZ: dz / horiz }
             : host.steerAroundActors(rig.group, pos, dx, dz, state, Boolean(roam.benchSeat));
