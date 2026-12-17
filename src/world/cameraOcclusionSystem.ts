@@ -80,7 +80,8 @@ export function stepCameraOcclusionFade(
         obj instanceof THREE.Sprite ||
         obj instanceof THREE.SkinnedMesh ||
         obj instanceof THREE.InstancedMesh ||
-        obj instanceof THREE.Points
+        obj instanceof THREE.Points ||
+        obj.name === 'roomDarknessBox'
       ) {
         return;
       }
