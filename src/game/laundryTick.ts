@@ -1,5 +1,5 @@
 import { sfx } from '../audio';
-import { formatRp as formatRupiah, LAUNDRY_CLOSE_HOUR, LAUNDRY_WASH_SECONDS } from '../data/data';
+import { LAUNDRY_CLOSE_HOUR, LAUNDRY_WASH_SECONDS } from '../data/data';
 import { LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from '../world/laundryBounds';
 import { type applyRatingDelta, hasSuppliesInStock } from '../data/economyConfig';
 import { ensureStoryProgress } from '../story/story';

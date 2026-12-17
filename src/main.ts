@@ -5,22 +5,16 @@ import { getSeasonForDay, pickWeatherForSeason } from './game/core/seasons.ts';
 import {
   FurnitureType,
   GameState,
-  GlobalUpgradeType,
   InteractableInfo,
   KosThemeId,
   LaundryState,
   RoomState,
-  SideBusinessType,
   StaffId,
-  TenantActivity,
   TenantComplaint,
-  TrashSpotState,
-  WallPaintId,
   WeeklyChallengeState,
   YardDecorId,
 } from './types';
-import { ALL_FURNITURE_TYPES, createEmptyFurniture, createEmptyInventory, migrateFurniture } from './game/core/furniture';
-import { clearAllSaveProgress, createDefaultLaundryState, createDefaultRiskState, createDefaultUpgrades, createInitialState, createRoom, getFrontOfRoomTrashCoords, loadState, SAVE_KEY, TRASH_CANDIDATES } from './game/save/saveState';
+import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadState } from './game/save/saveState';
 import {
   blockBFloor2MissingRequirements,
   blockBMissingRequirements,
@@ -48,12 +42,10 @@ import {
   rakSepatuMissingRequirements,
   wifiProMissingRequirements,
 } from './game/progressionRules';
-import { backupCurrentSave, rotateBackup, SAVE_BACKUP_KEYS } from './game/save/saveBackup';
+import { backupCurrentSave } from './game/save/saveBackup';
 import { SaveManager } from './game/save/saveManager';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/save/checkpoint';
-import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from './game/save/saveSlots';
-import { decodeSaveCode, encodeSaveCode, isValidSaveState } from './game/save/saveCode';
-import { getWarungOrderSpec } from './game/economy/warungOrders';
+import { listSaveSlots } from './game/save/saveSlots';
 import {
   acceptWaBuDewiRequest,
   cancelAcceptedBuDewiOrder,
@@ -63,9 +55,9 @@ import {
   trySpawnWaBuDewiRequest,
 } from './game/economy/buDewiErrand';
 import { createRandomComplaintForRoom } from './game/tenant/complaints';
-import { applySatisfactionChange, shouldWarnMoveOut } from './game/tenant/tenantRules';
+import { applySatisfactionChange } from './game/tenant/tenantRules';
 import { describeJuraganLevel } from './game/core/progression';
-import { computeEffectiveRoomRent, computeHudAlerts, getRoomBlock } from './game/economy/roomRent';
+import { getRoomBlock } from './game/economy/roomRent';
 import {
   applyGlobalUpgradeRentAdjustment,
   applyRoomUpgradeRentAdjustment,
@@ -75,7 +67,6 @@ import {
 import { shouldGuardBuyBedFirst } from './game/core/qaResilience';
 import {
   computeRoomRent,
-  evaluateTenantRoomMatch,
   EXTERIOR_PAINT_CATALOG,
   formatRp as formatRupiah,
   FURNITURE_CATALOG,
@@ -83,35 +74,23 @@ import {
   getWallPaint,
   GLOBAL_UPGRADES,
   KOS_THEME_CATALOG,
-  LAUNDRY_CLOSE_HOUR,
   LAUNDRY_CUSTOMER_POOL,
-  LAUNDRY_WASH_SECONDS,
   roomHasBed,
-  SIDE_BUSINESS_CATALOG,
   YARD_DECOR_CATALOG,
 } from './data/data';
 import {
-  createNamedArcTenant,
   ensureStoryProgress,
   getActiveChapter,
   getCurrentPlayerLevel,
   getRivalStats,
   MAX_STORY_LEVEL,
-  pickNextNamedArcForChapter,
-  STORY_CHAPTERS,
   syncAlumni,
 } from './story/story';
-import { CHARACTER_ARCS } from './story/arcs';
-import { TRAIT_LABELS } from './story/traits';
 import { TENANT_SIDE_STORIES } from './story/sideStories';
 import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './story/endings';
 import { ACHIEVEMENTS } from './story/achievements';
-import { WEEKLY_EVENTS } from './story/events';
-import { DILEMMA_CARDS } from './story/dilemmas';
 import { STORY_MILESTONES } from './story/milestones';
-import { getDailyVillageGossip } from './story/gossip';
-import { getNightCliffhanger, getTomorrowTargets } from './story/hints';
-import { applyRatingDelta, BILLING_CYCLE_DAYS, computeDeposit, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
+import { applyRatingDelta, BILLING_CYCLE_DAYS, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
 import { decideRentDay } from './game/economy/rentDay';
 import { sfx } from './audio';
 import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';

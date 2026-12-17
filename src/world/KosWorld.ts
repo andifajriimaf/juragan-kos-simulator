@@ -1615,13 +1615,15 @@ export class KosWorld {
       [-6.2, 5.1], [-4.8, 5.25], [-2.4, 5.3], [2.8, 5.2], [5.1, 5.15], [6.4, 4.8],
       [-6.5, 1.8], [-6.4, -0.4], [6.5, 1.4], [6.4, -0.6],
     ];
+    const shortBladeGeo = new THREE.ConeGeometry(0.11, 0.34, 5);
+    const tallBladeGeo = new THREE.ConeGeometry(0.11, 0.48, 5);
     weedSpots.forEach(([wx, wz], wIdx) => {
       const weedId = `weed_${wIdx}`;
       const weedGrp = new THREE.Group();
       weedGrp.position.set(wx, 0, wz);
       for (let i = 0; i < 3; i++) {
         const blade = new THREE.Mesh(
-          new THREE.ConeGeometry(0.11, 0.34 + (i % 2) * 0.14, 5),
+          i % 2 === 1 ? tallBladeGeo : shortBladeGeo,
           i === 1 ? dryWeedMat : weedMat
         );
         blade.position.set((i - 1) * 0.12, 0.18, ((i * 7) % 3 - 1) * 0.09);
