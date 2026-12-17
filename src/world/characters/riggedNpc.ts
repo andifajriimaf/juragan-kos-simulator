@@ -550,6 +550,7 @@ export function createRiggedGlbNpc(
           gestureKind === 'water' ||
           gestureKind === 'sip' ||
           gestureKind === 'serve_coffee' ||
+          gestureKind === 'pet' ||
           gestureKind === 'router' ||
           gestureKind === 'bulb' ||
           gestureKind === 'drop')
@@ -641,6 +642,25 @@ export function createRiggedGlbNpc(
         aimBoneToward(bForeL, bHandL, -0.18, -0.52 - 0.26 * dip, 0.82 - 0.12 * dip, 1);
         aimBoneToward(bArmR, bForeR, -0.1, -0.74 - 0.18 * dip, 0.66 - 0.08 * dip, 1);
         aimBoneToward(bForeR, bHandR, 0.18, -0.52 - 0.26 * dip, 0.82 - 0.12 * dip, 1);
+      } else if (activePropGesture === 'pet') {
+        // Animasi khusus mengelus peliharaan: membungkuk ramah & tangan kanan mengusap kepala peliharaan bolak-balik.
+        wasCarrying = true;
+        const progress = 1 - gestureTimer / Math.max(0.2, gestureDuration);
+        const rawDip =
+          progress < 0.22
+            ? progress / 0.22
+            : progress < 0.78
+              ? 1
+              : Math.max(0, (1 - progress) / 0.22);
+        const dip = rawDip * rawDip * (3 - 2 * rawDip);
+        const stroke = Math.sin(idleClock * 11.5);
+        desiredBodyLeanX = 0.24 * dip;
+        desiredBodyDropY = 0.14 * dip;
+        desiredHeadPitch = 0.3 * dip;
+        aimBoneToward(bArmR, bForeR, -0.08 + stroke * 0.06 * dip, -0.78 - 0.16 * dip, 0.56 + 0.12 * dip, 1);
+        aimBoneToward(bForeR, bHandR, 0.14 + stroke * 0.18 * dip, -0.62 - 0.18 * dip, 0.72 + stroke * 0.12 * dip, 1);
+        aimBoneToward(bArmL, bForeL, 0.14, -0.82 - 0.06 * dip, 0.42, 1);
+        aimBoneToward(bForeL, bHandL, -0.14, -0.45, 0.82, 1);
       } else if (sitBlend < 0.2 && phoneBlend > 0.01 && carryBlend <= 0.01 && umbrellaBlend <= 0.01) {
         // Pose pegang & melihat HP Juragan saat layar HP sedang dibuka.
         wasCarrying = true;

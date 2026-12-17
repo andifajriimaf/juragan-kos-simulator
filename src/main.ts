@@ -3250,6 +3250,7 @@ class JuraganKosGame {
       spawnFeedbackBurst: (position, kind) => this.world.spawnFeedbackBurst(position, kind),
       petCatPos: () => this.world.getPetCatPos(),
       petDogPos: () => this.world.getPetDogPos(),
+      triggerPetHappy: (kind) => this.world.triggerPetHappy(kind, this.controls.playerPos),
       openRpgDialogue: (cfg) => this.openRpgDialogue(cfg),
       closeModal: () => this.closeModal(),
       toast: (msg, variant) => this.toast(msg, variant),

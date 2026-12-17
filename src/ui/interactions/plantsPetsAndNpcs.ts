@@ -20,7 +20,8 @@ export interface PlantsPetsAndNpcsHost {
   /** Tanaman yang sedang diangkat Juragan (kalau ada). */
   carriedPlantKind(): 'bonsai' | 'maple' | null;
   startCarryingPlant(kind: 'bonsai' | 'maple'): void;
-  playPlayerGesture(gesture: 'wave' | 'repair' | 'celebrate', duration?: number): void;
+  playPlayerGesture(gesture: 'wave' | 'repair' | 'celebrate' | 'pet', duration?: number): void;
+  triggerPetHappy(kind: 'cat' | 'dog'): void;
   spawnPlayerFeedback(kind: 'sparkle'): void;
   playStaffGesture(gesture: 'nod', duration?: number): void;
   spawnFeedbackBurst(position: THREE.Vector3, kind: 'heart'): void;
@@ -71,7 +72,8 @@ export function performPlacedPlantInteraction(host: PlantsPetsAndNpcsHost, targe
 /** Kucing peliharaan: elus sekali sehari (+Rating & energi). */
 export function performPetCatInteraction(host: PlantsPetsAndNpcsHost): void {
   const st = host.currentState();
-  host.playPlayerGesture('wave', 1.0);
+  host.playPlayerGesture('pet', 1.45);
+  host.triggerPetHappy('cat');
   const catPos = host.petCatPos();
   if (catPos) {
     catPos.y += 0.5;
@@ -93,7 +95,8 @@ export function performPetCatInteraction(host: PlantsPetsAndNpcsHost): void {
 /** Anjing Pug peliharaan: elus sekali sehari (+Rating & energi). */
 export function performPetDogInteraction(host: PlantsPetsAndNpcsHost): void {
   const st = host.currentState();
-  host.playPlayerGesture('wave', 1.0);
+  host.playPlayerGesture('pet', 1.45);
+  host.triggerPetHappy('dog');
   const dogPos = host.petDogPos();
   if (dogPos) {
     dogPos.y += 0.5;

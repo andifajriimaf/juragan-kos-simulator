@@ -309,6 +309,45 @@ function pushPetOutOfActorsAndProps(
   }
 }
 
+function stepPetHappyReaction(pet: THREE.Group, isDog: boolean, dt: number, elapsed: number): boolean {
+  const timer = (pet.userData.petHappyTimer as number | undefined) ?? 0;
+  if (timer <= 0) return false;
+  const nextTimer = Math.max(0, timer - dt);
+  pet.userData.petHappyTimer = nextTimer;
+  const dur = (pet.userData.petHappyDur as number | undefined) ?? 1.6;
+  const t = 1 - nextTimer / Math.max(0.2, dur);
+
+  const tx = pet.userData.petHappyTargetX as number | undefined;
+  const tz = pet.userData.petHappyTargetZ as number | undefined;
+  if (typeof tx === 'number' && typeof tz === 'number') {
+    const dx = tx - pet.position.x;
+    const dz = tz - pet.position.z;
+    if (dx * dx + dz * dz > 0.01) {
+      turnTowardsYaw(pet, Math.atan2(dx, dz), dt, 9.5);
+    }
+  }
+
+  if (nextTimer <= 0) {
+    pet.position.y = 0.02;
+    pet.rotation.z = 0;
+    pet.rotation.x = 0;
+    pet.scale.set(1, 1, 1);
+    return true;
+  }
+
+  const hopFreq = isDog ? 3.5 : 2.5;
+  const hopAmp = isDog ? 0.16 : 0.11;
+  const hop = Math.abs(Math.sin(t * Math.PI * hopFreq));
+  const wagFreq = isDog ? 18 : 13;
+  const wagAmp = isDog ? 0.14 : 0.1;
+  pet.position.y = 0.02 + hop * hopAmp;
+  pet.rotation.z = Math.sin(elapsed * wagFreq) * wagAmp;
+  pet.rotation.x = -hop * (isDog ? 0.09 : 0.06);
+  pet.scale.set(1 + 0.05 * hop, 1 + 0.07 * hop, 1 - 0.04 * hop);
+  applyPetGait(pet, elapsed * (isDog ? 11 : 8), false, dt, elapsed * 1.8);
+  return true;
+}
+
 export function stepPetsAnimation(
   host: PetsAnimHost,
   dt: number,
@@ -318,7 +357,7 @@ export function stepPetsAnimation(
   const cat = host.petCatGroup;
   const dog = host.petDogGroup;
 
-  if (cat) {
+  if (cat && !stepPetHappyReaction(cat, false, dt, elapsed)) {
     if (state.weather === 'rain') {
       stepPetToSpot(cat, dog, -1.75, -2.15, dt, elapsed, 1.85, 0.016, 0.22);
     } else {
@@ -326,7 +365,7 @@ export function stepPetsAnimation(
     }
   }
 
-  if (dog) {
+  if (dog && !stepPetHappyReaction(dog, true, dt, elapsed)) {
     if (state.weather === 'rain') {
       stepPetToSpot(dog, cat, -0.85, -2.15, dt, elapsed, 1.9, 0.022, -0.18);
     } else {

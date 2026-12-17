@@ -81,7 +81,8 @@ export function stepCameraOcclusionFade(
         obj instanceof THREE.SkinnedMesh ||
         obj instanceof THREE.InstancedMesh ||
         obj instanceof THREE.Points ||
-        obj.name === 'roomDarknessBox'
+        obj.name === 'roomDarknessBox' ||
+        obj.name === 'gateBannerPlaceholder'
       ) {
         return;
       }
@@ -173,6 +174,8 @@ export function stepCameraOcclusionFade(
       const hit = occHitsScratch[h];
       const obj = hit.object;
       if (!(obj instanceof THREE.Mesh)) continue;
+      // Jangan pernah sentuh/hidupkan ulang mesh yang memang sedang disembunyikan oleh logika game (mis. bayangan spanduk saat kos penuh).
+      if (!obj.visible && !host.occludingMeshes.has(obj)) continue;
       if (hit.point.y <= playerPos.y + 0.35) continue;
       desiredHidden.add(obj);
     }

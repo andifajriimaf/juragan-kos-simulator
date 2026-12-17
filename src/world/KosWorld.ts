@@ -1148,6 +1148,17 @@ export class KosWorld {
     return this.petDogGroup ? this.petDogGroup.position.clone() : null;
   }
 
+  public triggerPetHappy(kind: 'cat' | 'dog', playerPos?: THREE.Vector3, duration = 1.65): void {
+    const pet = kind === 'cat' ? this.petCatGroup : this.petDogGroup;
+    if (!pet) return;
+    pet.userData.petHappyTimer = duration;
+    pet.userData.petHappyDur = duration;
+    if (playerPos) {
+      pet.userData.petHappyTargetX = playerPos.x;
+      pet.userData.petHappyTargetZ = playerPos.z;
+    }
+  }
+
   public playStaffGesture(gesture: CharacterGesture, duration = 1.1) {
     this.staffRig?.playGesture?.(gesture, duration);
   }
@@ -2430,7 +2441,10 @@ export class KosWorld {
     const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant);
     const bannerUnlocked = state.tenantsServed > 0 || state.rooms.some((r) => r.tenant !== null);
     if (this.gateBannerMesh) this.gateBannerMesh.visible = Boolean(state.bannerInstalled) && hasEmptyRoomForBanner;
-    if (this.gateBannerPlaceholder) this.gateBannerPlaceholder.visible = bannerUnlocked && !state.bannerInstalled && hasEmptyRoomForBanner;
+    if (this.gateBannerPlaceholder) {
+      this.gateBannerPlaceholder.name = 'gateBannerPlaceholder';
+      this.gateBannerPlaceholder.visible = bannerUnlocked && !state.bannerInstalled && hasEmptyRoomForBanner;
+    }
     this.kumuhDecalGroup.visible =
       !state.upgrades.fasad_mewah && (!state.exteriorPaint || state.exteriorPaint === 'default');
     this.syncCustomPlants(state.customPlants ?? []);
