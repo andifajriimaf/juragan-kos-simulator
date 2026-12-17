@@ -148,7 +148,7 @@ function addFacilityMissions(level: number, objective: string, lower: string, ou
       Boolean(st.bannerInstalled || (st.exteriorPaint && st.exteriorPaint !== 'default') || st.upgrades.fasad_mewah);
     out.push({
       id: `l${level}_facade`,
-      label: 'Rapikan fasad depan (pasang spanduk pagar / cat luar / Fasad Mewah di Toko Online → Renovasi)',
+      label: 'Rapikan fasad depan (pasang spanduk pagar / cat luar / Fasad Mewah di HP → Renovasi → Cat & Fasad)',
       progressText: (st) => (isDone(st) ? '1/1' : '0/1'),
       isDone,
     });
@@ -158,7 +158,7 @@ function addFacilityMissions(level: number, objective: string, lower: string, ou
     const isDone = (st: GameState) => Boolean(st.upgrades.fasad_mewah);
     out.push({
       id: `l${level}_fasad_mewah`,
-      label: 'Pasang upgrade Fasad Mewah kos (HP → Toko Online → Renovasi → Fasad & Taman)',
+      label: 'Pasang upgrade Fasad Mewah kos (HP → Renovasi → Cat & Fasad)',
       progressText: (st) => (isDone(st) ? '1/1' : '0/1'),
       isDone,
     });
@@ -183,7 +183,7 @@ function addFacilityMissions(level: number, objective: string, lower: string, ou
       sharedKeys.filter((k) => Boolean(st.upgrades[k])).length;
     out.push({
       id: `l${level}_shared_facilities`,
-      label: `Pasang minimal ${count} fasilitas bersama (HP → Toko Online → Renovasi → Fasilitas)`,
+      label: `Pasang minimal ${count} fasilitas bersama (HP → Renovasi → Fasilitas)`,
       progressText: (st) => `${Math.min(count, getSharedCount(st))}/${count}`,
       isDone: (st) => getSharedCount(st) >= count,
     });
@@ -192,7 +192,7 @@ function addFacilityMissions(level: number, objective: string, lower: string, ou
   if (lower.includes('bersihkan')) {
     out.push({
       id: `l${level}_clean`,
-      label: 'Bersihkan semua sampah di kosan (klik sampah atau pakai Sapu di teras)',
+      label: 'Bersihkan semua sampah di kosan (dekati & klik tumpukan sampah)',
       progressText: (st) => {
         const active = st.trashSpots.filter((s) => s.active).length;
         return active === 0 ? 'Bersih' : `Sisa ${active}`;
@@ -234,7 +234,7 @@ function addSocialMissions(level: number, objective: string, lower: string, out:
     const isDone = (st: GameState) => Boolean(st.staffHired && st.laundryStaffHired);
     out.push({
       id: `l${level}_staff`,
-      label: 'Rekrut kedua staf — Kang Ujang & Mbak Rini (HP → Toko Online → Staf)',
+      label: 'Rekrut kedua staf — Kang Ujang & Mbak Rini (HP → Staf Kos)',
       progressText: (st) => `${(st.staffHired ? 1 : 0) + (st.laundryStaffHired ? 1 : 0)}/2`,
       isDone,
     });

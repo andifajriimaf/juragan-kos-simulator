@@ -248,6 +248,7 @@ export class KosWorld {
   private playerReqId = 0;
   private roofGroup!: THREE.Group;
   private starterKumuhGroup = new THREE.Group();
+  private starterWeedGroups = new Map<string, THREE.Group>();
   private starterRoofPatchGroup = new THREE.Group();
   private starterRenovatedGroup = new THREE.Group();
   private starterWallMat: THREE.MeshStandardMaterial | null = null;
@@ -1597,23 +1598,35 @@ export class KosWorld {
       }
     }
 
-    // 7. Wild weed clumps along veranda edge, front fence, & yard edges
+    // 7. Wild weed clumps along veranda edge, front fence, & yard edges (bisa dicabut satu-satu ala Harvest Moon!)
     const weedSpots: [number, number][] = [
       [-5.7, -0.96], [-3.7, -0.98], [-1.6, -0.96], [1.8, -0.97], [4.5, -0.95], [6.1, -0.94],
       [-6.2, 5.1], [-4.8, 5.25], [-2.4, 5.3], [2.8, 5.2], [5.1, 5.15], [6.4, 4.8],
       [-6.5, 1.8], [-6.4, -0.4], [6.5, 1.4], [6.4, -0.6],
     ];
-    for (const [wx, wz] of weedSpots) {
+    weedSpots.forEach(([wx, wz], wIdx) => {
+      const weedId = `weed_${wIdx}`;
+      const weedGrp = new THREE.Group();
+      weedGrp.position.set(wx, 0, wz);
       for (let i = 0; i < 3; i++) {
         const blade = new THREE.Mesh(
           new THREE.ConeGeometry(0.11, 0.34 + (i % 2) * 0.14, 5),
           i === 1 ? dryWeedMat : weedMat
         );
-        blade.position.set(wx + (i - 1) * 0.12, 0.18, wz + ((i * 7) % 3 - 1) * 0.09);
+        blade.position.set((i - 1) * 0.12, 0.18, ((i * 7) % 3 - 1) * 0.09);
         blade.rotation.z = (i - 1) * 0.24;
-        this.starterKumuhGroup.add(blade);
+        weedGrp.add(blade);
       }
-    }
+      tagInteractable(weedGrp, {
+        id: weedId,
+        kind: 'weed',
+        weedId,
+        label: '🌿 Cabut Rumput Liar',
+      });
+      this.starterKumuhGroup.add(weedGrp);
+      this.starterWeedGroups.set(weedId, weedGrp);
+      this.interactables.push(weedGrp);
+    });
 
     this.scene.add(this.starterKumuhGroup);
 
@@ -2442,6 +2455,10 @@ export class KosWorld {
     const isCleanedUp = hasLuxFacade || Boolean(extPaint) || Boolean(activeTheme);
     this.fasadMewahGroup.visible = hasLuxFacade;
     this.starterKumuhGroup.visible = !isCleanedUp;
+    const pulledWeeds = state.pulledWeedIds;
+    this.starterWeedGroups.forEach((grp, weedId) => {
+      grp.visible = !isCleanedUp && !(pulledWeeds && pulledWeeds.includes(weedId));
+    });
     this.starterRoofPatchGroup.visible = !isCleanedUp;
     this.starterRenovatedGroup.visible = isCleanedUp && !hasLuxFacade;
     if (this.starterWallMat) {

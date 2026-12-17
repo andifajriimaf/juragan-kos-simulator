@@ -270,7 +270,7 @@ import {
   performStreetNpcInteraction,
   type PlantsPetsAndNpcsHost,
 } from './ui/interactions/plantsPetsAndNpcs';
-import { performTrashInteraction, performYardChoreInteraction, type YardTrashHost } from './ui/interactions/yardTrash';
+import { performTrashInteraction, performWeedInteraction, performYardChoreInteraction, type YardTrashHost } from './ui/interactions/yardTrash';
 import { performDispenserInteraction, type KioskHost } from './ui/interactions/kiosk';
 import {
   performFurnitureSlotInteraction,
@@ -3291,6 +3291,10 @@ class JuraganKosGame {
       }
       case 'trash': {
         performTrashInteraction(this.yardTrashHost(), target.trashId);
+        break;
+      }
+      case 'weed': {
+        performWeedInteraction(this.yardTrashHost(), target.weedId);
         break;
       }
       case 'future_lot_sale': {

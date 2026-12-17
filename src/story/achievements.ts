@@ -155,7 +155,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ending_first',
     title: 'Penutup Cerita Pertama',
-    desc: 'Capai ending pertamamu dan simpan di Koleksi Ending (HP → Rival & Pencapaian).',
+    desc: 'Capai ending pertamamu dan simpan di Koleksi Ending (HP → Rival & Misi).',
     rewardMoney: 250_000,
     rewardRating: 0.1,
     isUnlocked: (st) => (st.story?.seenEndings?.length ?? 0) >= 1,
