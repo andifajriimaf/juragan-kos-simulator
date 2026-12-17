@@ -321,7 +321,7 @@ export function createRiggedGlbNpc(
     setSprinting(s: boolean) {
       sprinting = s;
     },
-    setHoldingPhone(holding: boolean) {
+    setHoldingPhone(holding: boolean, instant = false) {
       holdingPhone = holding;
       if (holding && !handPhoneGroup) {
         const phone = new THREE.Group();
@@ -343,6 +343,9 @@ export function createRiggedGlbNpc(
         phone.visible = false;
         root.add(phone);
         handPhoneGroup = phone;
+      }
+      if (instant) {
+        phoneBlend = holding && !walking && !sitting && !carrying && gestureTimer <= 0 ? 1 : 0;
       }
     },
     setSitting(s: boolean) {
@@ -444,8 +447,8 @@ export function createRiggedGlbNpc(
           const moved = Math.hypot(root.position.x - lastPosX, root.position.z - lastPosZ);
           const speed = moved / safeDt;
           if (speed > 0.12) {
-            const sprintBoost = sprinting ? 1.14 : 1.0;
-            const targetTs = Math.max(0.72, Math.min(2.45, (speed / 1.48) * sprintBoost));
+            const sprintBoost = sprinting ? 1.12 : 1.0;
+            const targetTs = Math.max(0.72, Math.min(2.4, (speed / 1.48) * sprintBoost));
             walkTimeScale += (targetTs - walkTimeScale) * Math.min(1, safeDt * 8);
             actWalk.setEffectiveTimeScale(walkTimeScale);
           }
@@ -551,8 +554,9 @@ export function createRiggedGlbNpc(
           gestureKind === 'drop')
           ? gestureKind
           : null;
-      let desiredBodyLeanX = sprintBlend * 0.13;
-      let desiredBodyDropY = sprintBlend > 0.02 ? -Math.abs(Math.sin(idleClock * 11.5)) * 0.032 * sprintBlend : 0;
+      // Postur lari tetap tegak (tanpa condong miring ke depan agar tidak seperti mau jatuh).
+      let desiredBodyLeanX = 0;
+      let desiredBodyDropY = 0;
       let desiredHeadPitch = phoneBlend * 0.22;
       if (activePropGesture === 'sweep') {
         wasCarrying = true;

@@ -2650,6 +2650,20 @@ class JuraganKosGame {
     this.controls.setEnabled(false);
     this.controls.releasePointerLock();
     this.phone.open(this.state, tab);
+    this.world.setPlayerWalking(false);
+    this.world.setPlayerHoldingPhone(true, true);
+    if (this.isMobileDevice) {
+      // Render 1 frame pose pegang HP sebelum 3D dipause di HP (tetap 0% panas GPU saat baca HP).
+      this.world.update(
+        0.016,
+        this.elapsed,
+        this.state,
+        this.controls.playerPos,
+        this.camera.position,
+        this.controls.cameraMode === 'isometric'
+      );
+      this.renderer.render(this.scene(), this.camera);
+    }
   }
 
   private resolvePaidComplaint(roomIndex: number) {

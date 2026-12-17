@@ -177,21 +177,26 @@ export function updateStaffSystem(
     }
   }
 
-  // Juragan Somad selesai dialog di gerbang -> jalan pergi ke trotoar depan sampai keluar layar.
+  // Juragan Somad selesai dialog di gerbang -> berbalik mulus & jalan pergi di trotoar depan sampai keluar layar.
   if (host.departingRivalSomad) {
     const dep = host.departingRivalSomad;
     const pos = dep.rig.group.position;
     dep.rig.setUmbrella(state.weather === 'rain', 0x991b1b);
     dep.rig.setWalking(true);
-    const speed = 1.75;
+    const speed = 1.38;
+    let targetYaw: number;
     if (pos.z < dep.laneZ - 0.06) {
       pos.z = Math.min(dep.laneZ, pos.z + speed * dt);
-      dep.rig.group.rotation.y = 0;
+      targetYaw = 0;
     } else {
       pos.z = dep.laneZ;
       pos.x += dep.dir * speed * dt;
-      dep.rig.group.rotation.y = dep.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
+      targetYaw = dep.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
     }
+    let yawDiff = targetYaw - dep.rig.group.rotation.y;
+    while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+    while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+    dep.rig.group.rotation.y += yawDiff * Math.min(1, dt * 8);
     dep.rig.update(dt);
     if (Math.abs(pos.x) > 24) {
       host.removeDepartingRival(dep.rig.group);

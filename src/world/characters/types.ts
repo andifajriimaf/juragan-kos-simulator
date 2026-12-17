@@ -22,7 +22,7 @@ export interface AnimatedFbxCharacter {
   isSitting: boolean;
   setWalking: (walking: boolean) => void;
   setSprinting?: (sprinting: boolean) => void;
-  setHoldingPhone?: (holding: boolean) => void;
+  setHoldingPhone?: (holding: boolean, instant?: boolean) => void;
   setSitting: (sitting: boolean) => void;
   setCarrying: (carrying: boolean, style?: CarryStyle) => void;
   setUmbrella: (visible: boolean, canopyHex?: number) => void;

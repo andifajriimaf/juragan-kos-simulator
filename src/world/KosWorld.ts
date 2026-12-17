@@ -763,8 +763,8 @@ export class KosWorld {
     this.playerRig?.setSprinting?.(sprinting);
   }
 
-  public setPlayerHoldingPhone(holding: boolean) {
-    this.playerRig?.setHoldingPhone?.(holding);
+  public setPlayerHoldingPhone(holding: boolean, instant = false) {
+    this.playerRig?.setHoldingPhone?.(holding, instant);
   }
 
   /** Toggle lightweight graphics preset (reduces street walkers & traffic vehicles without lowering 1.0x resolution) */
@@ -1589,13 +1589,6 @@ export class KosWorld {
         this.starterKumuhGroup.add(leaf);
       }
     }
-
-    // 6. Dented rusty bucket & leaning wooden plank tucked against far-right porch wall (clear of walkway)
-    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.34, 10), rustMat);
-    bucket.position.set(5.55, 0.31, -1.65);
-    this.starterKumuhGroup.add(bucket);
-    const plank = this.addBox(0.16, 1.45, 0.06, 5.82, 0.82, -2.35, oldWoodMat, this.starterKumuhGroup);
-    plank.rotation.z = 0.22;
 
     // 7. Wild weed clumps along veranda edge, front fence, & yard edges
     const weedSpots: [number, number][] = [
