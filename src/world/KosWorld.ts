@@ -4618,6 +4618,9 @@ export class KosWorld {
         rig.setWalking(true);
       }
     }
+    const buDewiWalkingOutside =
+      this.buDewiWalkState === 'arriving' || this.buDewiWalkState === 'leaving';
+    rig.setUmbrella(this.isRaining && buDewiWalkingOutside, 0xd97706);
   }
 
   private updateMobilePerf(dt: number, elapsed: number, playerPos: THREE.Vector3) {
