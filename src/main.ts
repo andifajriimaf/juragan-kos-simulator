@@ -3007,6 +3007,8 @@ class JuraganKosGame {
     this.elModalBody.innerHTML = html;
     this.elModalBack?.classList.toggle('hidden', !this.modalBackToPause);
     this.elModalBackdrop.classList.remove('hidden');
+    this.elModalBody.scrollTop = 0;
+    if (this.elModalBody.parentElement) this.elModalBody.parentElement.scrollTop = 0;
     const closeBtn = document.getElementById('modal-close');
     if (closeBtn instanceof HTMLElement) closeBtn.focus({ preventScroll: true });
   }

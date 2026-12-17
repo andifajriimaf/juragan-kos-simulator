@@ -1,4 +1,4 @@
-const APP_CACHE = 'juragan-kos-app-v297';
+const APP_CACHE = 'juragan-kos-app-v298';
 const MODELS_CACHE = 'juragan-kos-models-v63';
 const STATIC_CACHE = 'juragan-kos-static-v1';
 const CORE_ASSETS = ['./', './index.html', './manifest.json', './koskita-logo.webp?v=1', './apple-touch-icon.png?v=4', './icon-192.png?v=4', './icon-512.png?v=4', './icon-512-maskable.png?v=4'];
