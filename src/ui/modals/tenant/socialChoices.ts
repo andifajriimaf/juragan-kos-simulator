@@ -145,9 +145,9 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
           return;
         }
         host.closeModal();
-        host.openQuickRepairMinigame(
+        host.openBrewCoffeeMinigame(
           `☕ Seduh Kopi Panas buat ${t.name}`,
-          `Ketuk 3× untuk menyeduh kopi panas & traktir ${t.name} (biaya −${formatRupiah(coffeeCost)} → +8% kepuasan & +0,08★ rating)!`,
+          `Ikuti 3 langkah menyeduh kopi panas & traktir ${t.name} (biaya −${formatRupiah(coffeeCost)} → +8% kepuasan & +0,08★ rating)!`,
           () => {
             if (st.money < coffeeCost) {
               host.toast(`Uang kurang! Butuh ${formatRupiah(coffeeCost)} untuk traktir kopi.`, 'warn');

@@ -41,6 +41,8 @@ export interface ProspectiveModalHost {
   portraitImageForTenant(t: ProspectiveTenant): string;
   /** Jalan alami calon penghuni dari gerbang depan ke kamar barunya. */
   walkProspectiveIntoRoom(roomIndex: number): void;
+  /** Buka Toko Online di HP supaya pemain bisa langsung beli Kasur. */
+  openShop(): void;
   playPlayerGesture(gesture: 'celebrate', duration?: number): void;
   spawnPlayerFeedback(kind: 'cash'): void;
 }
@@ -250,9 +252,15 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
   const choices: DialogueChoice[] = [];
   if (readyRooms.length === 0) {
     choices.push({
-      label: 'Belum ada kamar kosong yang punya Kasur (Beli di Toko [B] dulu)',
-      disabled: true,
-      onSelect: () => {},
+      label: '🛏️ Belum ada kamar berkasur — Buka Toko Online (HP) untuk beli Kasur',
+      sublabel: 'Beli Kasur di Toko Online → masuk ke kamar kosong & pasang di slot kasur, lalu temui calon penghuni lagi',
+      tone: 'primary',
+      onSelect: () => {
+        sfx.playClick();
+        host.closeModal();
+        host.openShop();
+        host.toast('Pilih "Kasur Dasar" di Toko Online, lalu masuk kamar kosong & ketuk slot kasur untuk memasang!', 'ok');
+      },
     });
   } else {
     for (const { room, rIdx } of readyRooms) {

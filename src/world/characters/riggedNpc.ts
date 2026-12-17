@@ -515,11 +515,11 @@ export function createRiggedGlbNpc(
         aimBoneToward(bShinL, bFootL, 0.0, -0.99, 0.12, sitBlend);
         aimBoneToward(bShinR, bFootR, 0.0, -0.99, 0.12, sitBlend);
         if (sitHandsOnThighs) {
-          aimBoneToward(bArmL, bForeL, 0.04, -0.96, 0.24, sitBlend);
-          aimBoneToward(bForeL, bHandL, -0.14, -0.82, 0.55, sitBlend);
+          aimBoneToward(bArmL, bForeL, 0.06, -0.94, 0.34, sitBlend);
+          aimBoneToward(bForeL, bHandL, -0.12, -0.52, 0.85, sitBlend);
           if (umbrellaBlend <= 0.01) {
-            aimBoneToward(bArmR, bForeR, -0.04, -0.96, 0.24, sitBlend);
-            aimBoneToward(bForeR, bHandR, 0.14, -0.82, 0.55, sitBlend);
+            aimBoneToward(bArmR, bForeR, -0.06, -0.94, 0.34, sitBlend);
+            aimBoneToward(bForeR, bHandR, 0.12, -0.52, 0.85, sitBlend);
           } else {
             aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
             aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
