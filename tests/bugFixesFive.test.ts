@@ -51,6 +51,13 @@ test('WA quick replies adapt to complaint, rent, thanks, and general info messag
   assert.equal(thanksReplies.length, 3);
   assert.match(thanksReplies[0], /Sama-sama/i);
 
+  const parcelTipReplies = getWaQuickReplies(
+    waMsg('Makasih banyak Juragan! Paket Belanja Online (Kurir) di depan pintu sudah saya ambil masuk ke Kamar 103. Ini saya transfer tip Rp 6.500 ya!')
+  );
+  assert.equal(parcelTipReplies.length, 3);
+  assert.match(parcelTipReplies[0], /Sama-sama|tip/i);
+  assert.doesNotMatch(parcelTipReplies.join(' '), /tepat waktu/i);
+
   const refundReplies = getWaQuickReplies(
     waMsg('Juragan, Paket Belanja Online (Kurir) saya udah diambil dari kurir kok nggak dianter ke kamar sampai > 3 jam?! Saya minta ganti rugi Rp 85.000 ya 😠')
   );

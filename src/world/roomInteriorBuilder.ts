@@ -893,7 +893,7 @@ function buildRoomRug(host: RoomInteriorHost, cx: number, idx: number, baseY: nu
 }
 
 function buildRoomAmbientDetails(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, parent: THREE.Object3D, frontWallGroup: THREE.Group): void {
-  // Cozy Indonesian Room Ambient Details (tikar pandan, sajadah, jam dinding, kalender, gorden biru, & sinar matahari!)
+  // Cozy Indonesian Room Ambient Details (tikar pandan, jam dinding, kalender, gorden biru, & sinar matahari!)
   const tikarTex = makeCanvasTexture(128, 128, (ctx, w, h) => {
     ctx.fillStyle = '#e5b96f';
     ctx.fillRect(0, 0, w, h);
@@ -916,32 +916,6 @@ function buildRoomAmbientDetails(host: RoomInteriorHost, cx: number, idx: number
   tikar.rotation.x = -Math.PI / 2;
   tikar.position.set(cx - 0.1, baseY + 0.168, -5.05);
   parent.add(tikar);
-
-  const sajadahTex = makeCanvasTexture(96, 160, (ctx, w, h) => {
-    ctx.fillStyle = '#14532d';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#eab308';
-    ctx.lineWidth = 5;
-    ctx.strokeRect(6, 6, w - 12, h - 12);
-    ctx.fillStyle = '#eab308';
-    ctx.beginPath();
-    ctx.moveTo(w / 2, 26);
-    ctx.lineTo(w - 22, 62);
-    ctx.lineTo(w - 22, 126);
-    ctx.lineTo(22, 126);
-    ctx.lineTo(22, 62);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(w / 2 - 14, 72, 28, 34);
-  });
-  const sajadah = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.62, 1.04),
-    new THREE.MeshStandardMaterial({ map: sajadahTex, roughness: 0.9 })
-  );
-  sajadah.rotation.x = -Math.PI / 2;
-  sajadah.position.set(cx + 1.05, baseY + 0.17, -4.65);
-  parent.add(sajadah);
 
   // Wall clock & Indonesian calendar on back wall
   const clockTex = makeCanvasTexture(96, 96, (ctx, w, h) => {
