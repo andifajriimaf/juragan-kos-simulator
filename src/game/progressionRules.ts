@@ -1,23 +1,23 @@
 // Aturan progresi ekspansi & usaha (pure, tanpa DOM/Three.js):
 // 0. Rapikan & Cat Bangunan → syarat Taman Hias & Fasad Mewah.
 // 0b. Fasad Mewah: sudah Cat Bangunan + kamar 101–103 terisi penuh.
-// 1. Lantai 2 Blok A: kamar Lt.1 Blok A (101–103) terisi penuh + 7 kebutuhan pokok lengkap + Fasad Mewah terpasang.
+// 1. Lantai 2 Blok A: kamar Lt.1 Blok A (101–103) terisi penuh + 5 kebutuhan pokok lengkap + Fasad Mewah terpasang.
 // 1b. Tema Kos: Lantai 2 Blok A jadi + kamar Lt.2 Blok A (201–203) terisi penuh.
-// 2. Lahan Blok B: Lantai 2 Blok A jadi + kamar Lt.2 Blok A (201–203) terisi penuh + 7 kebutuhan pokok lengkap.
-// 3. Lantai 2 Blok B: Lantai 2 Blok A + Blok B ada + kamar Lt.1 Blok B (301–303) terisi penuh + 7 kebutuhan pokok lengkap.
+// 2. Lahan Blok B: Lantai 2 Blok A jadi + kamar Lt.2 Blok A (201–203) terisi penuh + 5 kebutuhan pokok lengkap.
+// 3. Lantai 2 Blok B: Lantai 2 Blok A + Blok B ada + kamar Lt.1 Blok B (301–303) terisi penuh + 5 kebutuhan pokok lengkap.
 // 4. Rekrut Kang Ujang: Lahan Blok B sudah dibeli + kamar Lt.1 Blok B (301–303) terisi penuh.
 // 5. Laundry Kiloan: Lahan Blok B ada + kamar Lt.1 Blok B (301–303) terisi penuh + penjaga kos (Kang Ujang) direkrut.
 // 6. Upgrade Laundry Premium: Laundry dibuka + Staf Laundry (Mbak Rini) direkrut + minimal 10 pelanggan Laundry dilayani.
 // 7. Lift Antar Lantai: Lantai 2 Blok B (401–403) sudah dibangun + minimal 1 penghuni di Blok B Lt.2.
-// 7 kebutuhan pokok per kamar: Kasur (Busa/Springbed), Pendingin (Kipas/AC), Meja (Belajar/Setup),
-// Lemari, Kloset, Shower, dan Wastafel. Dekor & upgrade mewah bersifat opsional.
+// 5 kebutuhan pokok per kamar: Kasur (Busa/Springbed), Pendingin (Kipas/AC), Meja (Belajar/Setup),
+// Lemari, dan Kloset. Shower, Wastafel, Dekor, serta upgrade mewah (AC / Springbed via request WA) bersifat opsional.
 
 import type { GameState, RoomState } from '../types.ts';
 
-export const ESSENTIAL_FURNITURE_COUNT = 7;
+export const ESSENTIAL_FURNITURE_COUNT = 5;
 
 export const ESSENTIAL_FURNITURE_SUMMARY =
-  'Kasur, Kipas/AC, Meja, Lemari, Kloset, Shower, Wastafel';
+  'Kasur, Kipas/AC, Meja, Lemari, Kloset';
 
 export interface UpgradeRequirementItem {
   label: string;
@@ -32,7 +32,7 @@ export function occupiedCount(rooms: readonly RoomState[]): number {
   return rooms.filter((r) => r.tenant !== null).length;
 }
 
-/** Hitung berapa dari 7 kebutuhan pokok yang sudah terpasang di 1 kamar. */
+/** Hitung berapa dari 5 kebutuhan pokok yang sudah terpasang di 1 kamar. */
 export function roomEssentialsCount(room: RoomState): number {
   const f = room.furniture;
   if (!f) return 0;
@@ -42,12 +42,19 @@ export function roomEssentialsCount(room: RoomState): number {
   if (f.meja || f.meja_bagus) count += 1;
   if (f.lemari) count += 1;
   if (f.kloset) count += 1;
-  if (f.shower) count += 1;
-  if (f.wastafel) count += 1;
   return count;
 }
 
-/** Apakah 1 kamar sudah memenuhi seluruh 7 kebutuhan pokok (4 inti + 3 kamar mandi). */
+/** Apakah seluruh kamar pada blok & lantai yang sama dengan kamar ini sudah terisi penuh (syarat request WA AC/Springbed). */
+export function isRoomFloorFull(state: GameState, room: RoomState): boolean {
+  const blk: 'A' | 'B' = room.block === 'B' || room.id >= 300 ? 'B' : 'A';
+  const fl: 1 | 2 =
+    room.floor === 2 || (room.id >= 200 && room.id < 300) || room.id >= 400 ? 2 : 1;
+  const peers = roomsOf(state, blk, fl);
+  return peers.length >= 3 && peers.every((r) => r.tenant !== null);
+}
+
+/** Apakah 1 kamar sudah memenuhi seluruh 5 kebutuhan pokok. */
 export function isRoomEssentialsComplete(room: RoomState): boolean {
   return roomEssentialsCount(room) >= ESSENTIAL_FURNITURE_COUNT;
 }
@@ -357,7 +364,7 @@ export function getUpgradeRequirements(
         met: groundFloorFullyOccupied(state),
       },
       {
-        label: `7 pokok kamar 101–103 lengkap (${essentialsCompleteCount(rooms)}/${total} kamar)`,
+        label: `5 pokok kamar 101–103 lengkap (${essentialsCompleteCount(rooms)}/${total} kamar)`,
         met: groundFloorFurnitureComplete(state),
       },
       {
@@ -383,8 +390,8 @@ export function getUpgradeRequirements(
       },
       {
         label: hasLt2
-          ? `7 pokok kamar 201–203 lengkap (${essentialsCompleteCount(rooms)}/${total} kamar)`
-          : '7 pokok kamar 201–203 lengkap (0/3 kamar)',
+          ? `5 pokok kamar 201–203 lengkap (${essentialsCompleteCount(rooms)}/${total} kamar)`
+          : '5 pokok kamar 201–203 lengkap (0/3 kamar)',
         met: floor2FurnitureComplete(state),
       },
     ];
@@ -406,8 +413,8 @@ export function getUpgradeRequirements(
       },
       {
         label: hasBlokB
-          ? `7 pokok kamar 301–303 lengkap (${essentialsCompleteCount(rooms)}/${total} kamar)`
-          : '7 pokok kamar 301–303 lengkap (0/3 kamar)',
+          ? `5 pokok kamar 301–303 lengkap (${essentialsCompleteCount(rooms)}/${total} kamar)`
+          : '5 pokok kamar 301–303 lengkap (0/3 kamar)',
         met: blockBFloor1FurnitureComplete(state),
       },
     ];
@@ -466,7 +473,7 @@ export function floor2MissingRequirements(state: GameState): string[] {
   }
   if (!groundFloorFurnitureComplete(state)) {
     missing.push(
-      `lengkapi 7 kebutuhan pokok kamar 101–103 (${essentialsCompleteCount(rooms)}/${Math.max(rooms.length, 3)} kamar)`,
+      `lengkapi 5 kebutuhan pokok kamar 101–103 (${essentialsCompleteCount(rooms)}/${Math.max(rooms.length, 3)} kamar)`,
     );
   }
   if (!state.upgrades.fasad_mewah) {
@@ -488,7 +495,7 @@ export function blockBMissingRequirements(state: GameState): string[] {
   }
   if (!floor2FurnitureComplete(state)) {
     missing.push(
-      `lengkapi 7 kebutuhan pokok kamar 201–203 (${essentialsCompleteCount(rooms)}/${Math.max(rooms.length, 3)} kamar)`,
+      `lengkapi 5 kebutuhan pokok kamar 201–203 (${essentialsCompleteCount(rooms)}/${Math.max(rooms.length, 3)} kamar)`,
     );
   }
   return missing;
@@ -507,7 +514,7 @@ export function blockBFloor2MissingRequirements(state: GameState): string[] {
   }
   if (!blockBFloor1FurnitureComplete(state)) {
     missing.push(
-      `lengkapi 7 kebutuhan pokok kamar 301–303 (${essentialsCompleteCount(rooms)}/${Math.max(rooms.length, 3)} kamar)`,
+      `lengkapi 5 kebutuhan pokok kamar 301–303 (${essentialsCompleteCount(rooms)}/${Math.max(rooms.length, 3)} kamar)`,
     );
   }
   return missing;
@@ -540,7 +547,7 @@ const EXPANSION_REMINDER_SPECS: readonly ExpansionReminderSpec[] = [
     actionSublabel: 'Langsung buka HP → Renovasi untuk Bangun Lantai 2 Blok A',
     dismissLabel: 'Nanti Saja',
     text: (kos, player) =>
-      `"Wah mantap, ${player}! Semua kamar lantai dasar ${kos} (101–103) sudah penuh dan 7 kebutuhan pokoknya lengkap semua. Sekarang kamu sudah bisa Bangun Lantai 2 Blok A (+3 kamar 201–203)!"`,
+      `"Wah mantap, ${player}! Semua kamar lantai dasar ${kos} (101–103) sudah penuh dan 5 kebutuhan pokoknya lengkap semua. Sekarang kamu sudah bisa Bangun Lantai 2 Blok A (+3 kamar 201–203)!"`,
   },
   {
     id: 'lahan_baru',
@@ -550,7 +557,7 @@ const EXPANSION_REMINDER_SPECS: readonly ExpansionReminderSpec[] = [
     actionSublabel: 'Langsung ke depan Papan Tanah Dijual Blok B biar tinggal beli',
     dismissLabel: 'Nanti Saja',
     text: (kos, player) =>
-      `"Luar biasa, ${player}! Lantai 2 Blok A ${kos} (201–203) sudah penuh dan 7 kebutuhan pokoknya lengkap. Lahan Blok B di sebelah kanan sekarang resmi terbuka dan siap dibeli!"`,
+      `"Luar biasa, ${player}! Lantai 2 Blok A ${kos} (201–203) sudah penuh dan 5 kebutuhan pokoknya lengkap. Lahan Blok B di sebelah kanan sekarang resmi terbuka dan siap dibeli!"`,
   },
   {
     id: 'lift',
@@ -570,7 +577,7 @@ const EXPANSION_REMINDER_SPECS: readonly ExpansionReminderSpec[] = [
     actionSublabel: 'Langsung buka HP → Renovasi untuk Bangun Lantai 2 Blok B',
     dismissLabel: 'Nanti Saja',
     text: (_kos, player) =>
-      `"Keren banget, ${player}! Kamar Blok B Lantai 1 (301–303) sudah penuh dan 7 kebutuhan pokoknya lengkap. Sekarang saatnya Bangun Lantai 2 Blok B (+3 kamar 401–403 + jembatan balkon)!"`,
+      `"Keren banget, ${player}! Kamar Blok B Lantai 1 (301–303) sudah penuh dan 5 kebutuhan pokoknya lengkap. Sekarang saatnya Bangun Lantai 2 Blok B (+3 kamar 401–403 + jembatan balkon)!"`,
   },
   {
     id: 'laundry',

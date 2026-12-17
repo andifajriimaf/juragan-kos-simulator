@@ -233,6 +233,7 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
       } else {
         const fulfilled =
           (complaint.kind === 'ac' && Boolean(room.furniture.ac)) ||
+          (complaint.kind === 'kasur_mewah' && Boolean(room.furniture.kasur_mewah)) ||
           (complaint.kind === 'paint' && room.wallPaint === complaint.targetPaint) ||
           (complaint.kind === 'wifi_pro' && Boolean(st.upgrades.wifi_pro)) ||
           (complaint.kind === 'rak_sepatu' && Boolean(st.upgrades.rak_sepatu));
@@ -241,7 +242,11 @@ function renderWhatsAppThreadView(st: GameState, threads: ReturnType<typeof grou
             ? 'Panduan: klik <b>Buka Toko</b> di bawah untuk langsung ke <b>Renovasi → Fasilitas → Router WiFi Fiber 100Mbps</b>, lalu kembali ke WA ini untuk konfirmasi.'
             : complaint.kind === 'rak_sepatu'
               ? 'Panduan: klik <b>Buka Toko</b> di bawah untuk langsung ke <b>Renovasi → Fasilitas → Rak Sepatu Bersama</b>, lalu kembali ke WA ini untuk konfirmasi.'
-              : 'Buka Toko untuk pasang barang/cat yang diminta (+0,25★ Rating & sewa kamar naik)';
+              : complaint.kind === 'ac'
+                ? 'Pasang <b>AC Dingin</b> lewat tombol <b>Buka Toko</b> → sewa kamar otomatis naik <b>+Rp 260.000/10 hr</b> & +0,25★ Rating!'
+                : complaint.kind === 'kasur_mewah'
+                  ? 'Pasang <b>Kasur Springbed</b> lewat tombol <b>Buka Toko</b> → sewa kamar otomatis naik <b>+Rp 160.000/10 hr</b> & +0,25★ Rating!'
+                  : 'Buka Toko untuk pasang barang/cat yang diminta (+0,25★ Rating & sewa kamar naik)';
         actionHtml = fulfilled
           ? `
               <div class="wa-action-card">

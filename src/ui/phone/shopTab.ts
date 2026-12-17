@@ -109,6 +109,9 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
   const requestedAc = Boolean(
     activeReq && !activeReq.resolved && activeReq.kind === 'ac' && !activeRoom.furniture.ac
   );
+  const requestedSpringbed = Boolean(
+    activeReq && !activeReq.resolved && activeReq.kind === 'kasur_mewah' && !activeRoom.furniture.kasur_mewah
+  );
   const requestedWifiRoom = !st.upgrades.wifi_pro
     ? st.rooms.find(
         (r) => r.tenant?.complaint && !r.tenant.complaint.resolved && r.tenant.complaint.kind === 'wifi_pro'
@@ -127,7 +130,8 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
         c &&
           !c.resolved &&
           ((c.kind === 'paint' && r.wallPaint !== c.targetPaint) ||
-            (c.kind === 'ac' && !r.furniture.ac))
+            (c.kind === 'ac' && !r.furniture.ac) ||
+            (c.kind === 'kasur_mewah' && !r.furniture.kasur_mewah))
       );
       const blk = r.block === 'B' || r.id >= 300 ? 'B' : 'A';
       const fl = typeof r.floor === 'number' ? r.floor : (r.id >= 200 && r.id < 300) || r.id >= 400 ? 2 : 1;
@@ -197,16 +201,24 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
                 const stock = ownedCount(item.id);
                 const canBuy = st.money >= item.price;
                 const upgTag = upgradeHint(item.id);
-                const isReqItem = item.id === 'ac' && requestedAc;
+                const isReqItem =
+                  (item.id === 'ac' && requestedAc) ||
+                  (item.id === 'kasur_mewah' && requestedSpringbed);
+                const needsWaRequest =
+                  !st.testMode &&
+                  stock === 0 &&
+                  ((item.id === 'ac' && !requestedAc) || (item.id === 'kasur_mewah' && !requestedSpringbed));
                 let btnHtml = '';
                 if (stock > 0) {
                   btnHtml = `<button type="button" class="phone-shop-btn stock shop-grid-cta" data-shop-stock="${item.id}">Pasang (${stock})</button>`;
+                } else if (needsWaRequest) {
+                  btnHtml = `<button type="button" class="phone-shop-btn locked shop-grid-cta" disabled>Tunggu Request WA</button>`;
                 } else {
                   btnHtml = `<button type="button" class="phone-shop-btn ${canBuy ? 'buy' : 'locked'} shop-grid-cta${upgTag ? ' is-upg' : ''}" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>${formatRp(item.price)}</button>`;
                 }
                 return `
                   <div class="shop-grid-card${upgTag ? ' is-upgrade' : ''}${isReqItem ? ' shop-requested' : ''}">
-                    ${isReqItem ? `<span class="shop-grid-tag req">Diminta K.${activeRoom.id}</span>` : upgTag ? `<span class="shop-grid-tag upg">${upgTag}</span>` : ''}
+                    ${isReqItem ? `<span class="shop-grid-tag req">Diminta K.${activeRoom.id}</span>` : needsWaRequest ? `<span class="shop-grid-tag upg">Khusus Request WA</span>` : upgTag ? `<span class="shop-grid-tag upg">${upgTag}</span>` : ''}
                     <span class="shop-grid-ico" aria-hidden="true">${furnIcons[item.id] || '📦'}</span>
                     <div class="shop-grid-name">${item.name}</div>
                     <span class="shop-grid-rent">+${formatRp(item.rentBonus * 4)}/10 hr</span>
@@ -577,7 +589,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
             )
             .join('')}${
             needsEssentialsHint
-              ? `<div class="phone-req-note">7 pokok: ${ESSENTIAL_FURNITURE_SUMMARY}</div>`
+              ? `<div class="phone-req-note">5 pokok: ${ESSENTIAL_FURNITURE_SUMMARY}</div>`
               : ''
           }</div>`
         : '';

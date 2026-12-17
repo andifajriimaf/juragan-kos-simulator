@@ -229,7 +229,7 @@ function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {
         if (kind === 'paint') {
           host.shopCategory = 'dekor_cat';
           host.activeTab = 'shop';
-        } else if (kind === 'ac') {
+        } else if (kind === 'ac' || kind === 'kasur_mewah') {
           host.shopCategory = 'furnitur';
           host.activeTab = 'shop';
         } else if (kind === 'wifi_pro' || kind === 'rak_sepatu') {

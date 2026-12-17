@@ -41,6 +41,7 @@ import {
   groundFloorFullyOccupied,
   isBuildingPainted,
   isHiddenUpgrade,
+  isRoomFloorFull,
   kosGuardMissingRequirements,
   laundryMewahMissingRequirements,
   liftMissingRequirements,
@@ -919,6 +920,18 @@ class JuraganKosGame {
         const item = FURNITURE_CATALOG.find((c) => c.id === id);
         const room = this.state.rooms[roomIdx];
         if (item && room && !room.furniture[id] && this.state.money >= item.price) {
+          if (!this.state.testMode && (id === 'ac' || id === 'kasur_mewah')) {
+            const req = room.tenant?.complaint;
+            const hasMatchingReq = Boolean(req && !req.resolved && req.kind === id);
+            if (!hasMatchingReq) {
+              sfx.playAlert();
+              this.toast(
+                `${item.name} hanya bisa dipasang saat penghuni kamar ini memintanya lewat WA (setelah lantai terisi penuh).`,
+                'warn'
+              );
+              return;
+            }
+          }
           const isBed = id === 'kasur' || id === 'kasur_mewah';
           if (shouldGuardBuyBedFirst(this.state, item.price, isBed)) {
             sfx.playAlert();
@@ -6272,6 +6285,7 @@ class JuraganKosGame {
       getCurrentPlayerLevel(this.state),
       {
         blockAFull: groundFloorFullyOccupied(this.state),
+        floorFull: isRoomFloorFull(this.state, targetRoom),
         hasWifiPro: Boolean(this.state.upgrades.wifi_pro),
         hasRakSepatu: Boolean(this.state.upgrades.rak_sepatu),
         occupiedCount: occupiedRoomsCount,
@@ -6289,6 +6303,16 @@ class JuraganKosGame {
     } else if (cmp.kind === 'rak_sepatu') {
       this.toast(
         `WA Baru dari ${targetRoom.tenant!.name} (K.${targetRoom.id}): Minta Rak Sepatu! Buka HP → WhatsApp → klik "Buka Toko" (Renovasi → Fasilitas → Rak Sepatu).`,
+        'warn'
+      );
+    } else if (cmp.kind === 'ac') {
+      this.toast(
+        `WA Baru dari ${targetRoom.tenant!.name} (K.${targetRoom.id}): Minta upgrade AC (+Rp 260.000/10 hr sewa)! Cek HP → WhatsApp.`,
+        'warn'
+      );
+    } else if (cmp.kind === 'kasur_mewah') {
+      this.toast(
+        `WA Baru dari ${targetRoom.tenant!.name} (K.${targetRoom.id}): Minta upgrade Kasur Springbed (+Rp 160.000/10 hr sewa)! Cek HP → WhatsApp.`,
         'warn'
       );
     } else {
