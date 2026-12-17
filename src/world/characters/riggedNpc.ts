@@ -245,12 +245,18 @@ export function createRiggedGlbNpc(
   targetHeight = 1.7,
   sitPose?: RiggedSitPoseOptions
 ): AnimatedFbxCharacter {
-  const sitDropY = sitPose?.dropY ?? 0.23;
+  let sitDropY = sitPose?.dropY ?? 0.23;
   const sitHandsOnThighs = sitPose?.handsOnThighs === true;
   const { root, cloned, baseClonedY, sc } = prepareRiggedClone(bundle, targetHeight);
   const bones = findRigBones(cloned);
   const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bSpine, bHead, footLBone, footRBone, isMixamoRig } = bones;
   const { aimBoneToward, _vA, _vB } = createAimBoneToward(root);
+  if (sitHandsOnThighs && bThighL) {
+    root.updateMatrixWorld(true);
+    bThighL.getWorldPosition(_vA);
+    root.worldToLocal(_vA);
+    sitDropY = Math.max(sitDropY, _vA.y - targetHeight * 0.293);
+  }
   const { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, baseClonedY);
   let walking = false;
   let sprinting = false;
