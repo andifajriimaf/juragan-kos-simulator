@@ -760,6 +760,11 @@ export class KosWorld {
 
   public setPlayerSprinting(sprinting: boolean) {
     this.playerSprinting = sprinting;
+    this.playerRig?.setSprinting?.(sprinting);
+  }
+
+  public setPlayerHoldingPhone(holding: boolean) {
+    this.playerRig?.setHoldingPhone?.(holding);
   }
 
   /** Toggle lightweight graphics preset (reduces street walkers & traffic vehicles without lowering 1.0x resolution) */

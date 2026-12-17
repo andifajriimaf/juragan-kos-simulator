@@ -22,7 +22,7 @@ export interface RoomFacilitiesHost {
   openRpgDialogue(cfg: DialogueOpenConfig): void;
   openQuickRepairMinigame(title: string, desc: string, onDone: (perfect?: boolean) => void): void;
   scheduleFirstProspectiveAfterLamp(): void;
-  playPlayerGesture(gesture: 'repair' | 'router', duration?: number): void;
+  playPlayerGesture(gesture: 'repair' | 'router' | 'bulb', duration?: number): void;
   spawnPlayerFeedback(kind: 'sparkle'): void;
   spawnRoomFeedback(roomIndex: number, kind: 'sparkle'): void;
 }
@@ -93,7 +93,7 @@ export function performLampInteraction(host: RoomFacilitiesHost, roomIndex: numb
             host.logBankTx(`Ganti Bohlam Kamar ${room.id}`, -cost, 'perbaikan');
             host.clampRating(0.15);
             sfx.playRepair();
-            host.playPlayerGesture('repair', 1.1);
+            host.playPlayerGesture('bulb', 1.25);
             host.spawnRoomFeedback(roomIndex, 'sparkle');
             host.toast(`Bohlam Kamar ${room.id} menyala terang (−${formatRupiah(cost)}, +0,15★ Rating)!`);
             host.syncAndSave();

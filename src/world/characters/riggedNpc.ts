@@ -252,6 +252,8 @@ export function createRiggedGlbNpc(
   const { aimBoneToward, _vA, _vB } = createAimBoneToward(root);
   const { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, baseClonedY);
   let walking = false;
+  let sprinting = false;
+  let holdingPhone = false;
   let sitting = false;
   let carrying = false;
   let carryStyle: CarryStyle = 'two_hand';
@@ -259,6 +261,8 @@ export function createRiggedGlbNpc(
   let sitBlend = 0;
   let carryBlend = 0;
   let umbrellaBlend = 0;
+  let sprintBlend = 0;
+  let phoneBlend = 0;
   let wasSitting = false;
   let wasCarrying = false;
   let gestureTimer = 0;
@@ -268,12 +272,15 @@ export function createRiggedGlbNpc(
   let lookTarget: THREE.Vector3 | null = null;
   let headYawCur = 0;
   let prevAppliedHeadYaw = 0;
+  let headPitchCur = 0;
+  let prevAppliedHeadPitch = 0;
   let lastPosX = root.position.x;
   let lastPosZ = root.position.z;
   let hasLastPos = false;
   let walkTimeScale = 1;
   let umbrellaGroup: THREE.Group | null = null;
   let umbrellaCanopyMat: THREE.MeshStandardMaterial | null = null;
+  let handPhoneGroup: THREE.Group | null = null;
   if (actIdle && explicitIdle && explicitIdle.duration > 0.1) {
     // Randomize idle clip starting phase so nearby NPCs never bob in robotic unison
     actIdle.time = Math.random() * explicitIdle.duration;
@@ -310,6 +317,33 @@ export function createRiggedGlbNpc(
         gestureKind = null;
       }
       if (gestureTimer <= 0) applyWalkState(w);
+    },
+    setSprinting(s: boolean) {
+      sprinting = s;
+    },
+    setHoldingPhone(holding: boolean) {
+      holdingPhone = holding;
+      if (holding && !handPhoneGroup) {
+        const phone = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(0.068, 0.132, 0.012),
+          new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.35, metalness: 0.45 })
+        );
+        const screen = new THREE.Mesh(
+          new THREE.BoxGeometry(0.058, 0.114, 0.004),
+          new THREE.MeshStandardMaterial({
+            color: 0x60a5fa,
+            emissive: 0x3b82f6,
+            emissiveIntensity: 0.55,
+            roughness: 0.2,
+          })
+        );
+        screen.position.z = -0.006;
+        phone.add(body, screen);
+        phone.visible = false;
+        root.add(phone);
+        handPhoneGroup = phone;
+      }
     },
     setSitting(s: boolean) {
       if (sitting === s) return;
@@ -364,7 +398,12 @@ export function createRiggedGlbNpc(
       gestureDuration = Math.max(0.2, duration);
       gestureTimer = duration;
       const isProceduralPropGesture =
-        gesture === 'sweep' || gesture === 'water' || gesture === 'sip' || gesture === 'router';
+        gesture === 'sweep' ||
+        gesture === 'water' ||
+        gesture === 'sip' ||
+        gesture === 'router' ||
+        gesture === 'bulb' ||
+        gesture === 'drop';
       if (actSpecial && !isProceduralPropGesture) {
         // Restart a finished one-shot gesture instead of holding its final pose.
         actSpecial.time = 0;
@@ -405,7 +444,8 @@ export function createRiggedGlbNpc(
           const moved = Math.hypot(root.position.x - lastPosX, root.position.z - lastPosZ);
           const speed = moved / safeDt;
           if (speed > 0.12) {
-            const targetTs = Math.max(0.72, Math.min(2.25, speed / 1.48));
+            const sprintBoost = sprinting ? 1.14 : 1.0;
+            const targetTs = Math.max(0.72, Math.min(2.45, (speed / 1.48) * sprintBoost));
             walkTimeScale += (targetTs - walkTimeScale) * Math.min(1, safeDt * 8);
             actWalk.setEffectiveTimeScale(walkTimeScale);
           }
@@ -416,10 +456,14 @@ export function createRiggedGlbNpc(
       } else {
         hasLastPos = false;
       }
-      // Undo any previous additive head yaw before mixer/rest evaluation so heads NEVER accumulate & spin 360°!
+      // Undo any previous additive head yaw/pitch before mixer/rest evaluation so heads NEVER accumulate!
       if (bHead && prevAppliedHeadYaw !== 0) {
         bHead.rotation.y -= prevAppliedHeadYaw;
         prevAppliedHeadYaw = 0;
+      }
+      if (bHead && prevAppliedHeadPitch !== 0) {
+        bHead.rotation.x -= prevAppliedHeadPitch;
+        prevAppliedHeadPitch = 0;
       }
       if (walking && !sitting) {
         mixer.update(safeDt);
@@ -435,10 +479,13 @@ export function createRiggedGlbNpc(
         cloned.scale.setScalar(sc);
       }
 
-      // Smooth blends for sitting (~0.38s), carrying, & umbrella so limbs never pop abruptly!
+      // Smooth blends for sitting (~0.38s), carrying, umbrella, sprinting, & holding phone so limbs never pop abruptly!
       sitBlend += ((sitting ? 1 : 0) - sitBlend) * Math.min(1, safeDt * 6.5);
       carryBlend += ((!sitting && carrying ? 1 : 0) - carryBlend) * Math.min(1, safeDt * 10);
       umbrellaBlend += ((hasUmbrella ? 1 : 0) - umbrellaBlend) * Math.min(1, safeDt * 10);
+      sprintBlend += ((walking && sprinting && !sitting ? 1 : 0) - sprintBlend) * Math.min(1, safeDt * 9);
+      const wantsPhonePose = holdingPhone && !walking && !sitting && !carrying && gestureTimer <= 0;
+      phoneBlend += ((wantsPhonePose ? 1 : 0) - phoneBlend) * Math.min(1, safeDt * 10);
 
       if (sitBlend > 0.01) {
         wasSitting = true;
@@ -496,9 +543,17 @@ export function createRiggedGlbNpc(
       const activePropGesture =
         !sitting &&
         gestureTimer > 0 &&
-        (gestureKind === 'sweep' || gestureKind === 'water' || gestureKind === 'sip' || gestureKind === 'router')
+        (gestureKind === 'sweep' ||
+          gestureKind === 'water' ||
+          gestureKind === 'sip' ||
+          gestureKind === 'router' ||
+          gestureKind === 'bulb' ||
+          gestureKind === 'drop')
           ? gestureKind
           : null;
+      let desiredBodyLeanX = sprintBlend * 0.13;
+      let desiredBodyDropY = sprintBlend > 0.02 ? -Math.abs(Math.sin(idleClock * 11.5)) * 0.032 * sprintBlend : 0;
+      let desiredHeadPitch = phoneBlend * 0.22;
       if (activePropGesture === 'sweep') {
         wasCarrying = true;
         const sw = Math.sin(idleClock * 8.0);
@@ -537,6 +592,38 @@ export function createRiggedGlbNpc(
         aimBoneToward(bForeL, bHandL, -0.22, 0.42, 0.88, 1);
         aimBoneToward(bArmR, bForeR, -0.12 + antenna * 0.12, -0.06 + tap * 0.12, 0.98, 1);
         aimBoneToward(bForeR, bHandR, 0.18 + antenna * 0.18, 0.56 + tap * 0.22, 0.78, 1);
+      } else if (activePropGesture === 'bulb') {
+        // Animasi khusus ganti bohlam: tangan kanan menjangkau tinggi ke atas memutar bohlam, kepala mendongak.
+        wasCarrying = true;
+        const twist = Math.sin(idleClock * 10.5);
+        desiredHeadPitch = -0.26;
+        aimBoneToward(bArmR, bForeR, -0.1 + twist * 0.06, 0.74, 0.66, 1);
+        aimBoneToward(bForeR, bHandR, 0.12 + twist * 0.16, 0.94, 0.28, 1);
+        aimBoneToward(bArmL, bForeL, 0.14, -0.78, 0.58, 1);
+        aimBoneToward(bForeL, bHandL, -0.18, -0.12, 0.96, 1);
+      } else if (activePropGesture === 'drop') {
+        // Animasi khusus taruh paket/kresek di depan pintu: membungkuk halus lalu letakkan ke lantai dengan 2 tangan.
+        wasCarrying = true;
+        const progress = 1 - gestureTimer / Math.max(0.2, gestureDuration);
+        const rawDip =
+          progress < 0.38
+            ? progress / 0.38
+            : progress < 0.62
+              ? 1
+              : Math.max(0, (1 - progress) / 0.38);
+        const dip = rawDip * rawDip * (3 - 2 * rawDip);
+        desiredBodyLeanX = 0.22 * dip;
+        desiredBodyDropY = 0.1 * dip;
+        desiredHeadPitch = 0.24 * dip;
+        aimBoneToward(bArmL, bForeL, 0.1, -0.74 - 0.18 * dip, 0.66 - 0.08 * dip, 1);
+        aimBoneToward(bForeL, bHandL, -0.18, -0.52 - 0.26 * dip, 0.82 - 0.12 * dip, 1);
+        aimBoneToward(bArmR, bForeR, -0.1, -0.74 - 0.18 * dip, 0.66 - 0.08 * dip, 1);
+        aimBoneToward(bForeR, bHandR, 0.18, -0.52 - 0.26 * dip, 0.82 - 0.12 * dip, 1);
+      } else if (sitBlend < 0.2 && phoneBlend > 0.01 && carryBlend <= 0.01 && umbrellaBlend <= 0.01) {
+        // Pose pegang & melihat HP Juragan saat layar HP sedang dibuka.
+        wasCarrying = true;
+        aimBoneToward(bArmR, bForeR, -0.14, -0.58, 0.78, phoneBlend);
+        aimBoneToward(bForeR, bHandR, 0.34, 0.36, 0.86, phoneBlend);
       } else if (sitBlend < 0.2 && (carryBlend > 0.01 || umbrellaBlend > 0.01)) {
         wasCarrying = true;
         if (carryBlend > 0.01 && umbrellaBlend > 0.01) {
@@ -574,7 +661,13 @@ export function createRiggedGlbNpc(
           resetToStandPose();
         }
       }
-      // Natural clamped head look-at (±35°) when Juragan is nearby or conversing!
+      if (sitBlend <= 0.01) {
+        cloned.rotation.x += (desiredBodyLeanX - cloned.rotation.x) * Math.min(1, safeDt * 12);
+        cloned.position.y = baseClonedY - desiredBodyDropY;
+      } else {
+        cloned.rotation.x = 0;
+      }
+      // Natural clamped head look-at (±35°) & gentle pitch (phone/bulb/drop)
       if (bHead) {
         let desiredYaw = 0;
         if (lookTarget) {
@@ -594,6 +687,22 @@ export function createRiggedGlbNpc(
         if (Math.abs(headYawCur) > 0.005) {
           bHead.rotation.y += headYawCur;
           prevAppliedHeadYaw = headYawCur;
+        }
+        headPitchCur += (desiredHeadPitch - headPitchCur) * Math.min(1, safeDt * 10);
+        if (Math.abs(headPitchCur) > 0.005) {
+          bHead.rotation.x += headPitchCur;
+          prevAppliedHeadPitch = headPitchCur;
+        }
+      }
+      if (handPhoneGroup) {
+        const showPhone = phoneBlend > 0.25 && sitBlend < 0.2 && !carrying && !hasUmbrella && gestureTimer <= 0;
+        handPhoneGroup.visible = showPhone;
+        if (showPhone && bHandR) {
+          bHandR.updateWorldMatrix(true, false);
+          bHandR.getWorldPosition(_vA);
+          root.worldToLocal(_vA);
+          handPhoneGroup.position.set(_vA.x - 0.015, _vA.y + 0.04, _vA.z + 0.045);
+          handPhoneGroup.rotation.set(-0.42, -0.18, 0.08);
         }
       }
       if (hasUmbrella && umbrellaGroup && bHandR) {

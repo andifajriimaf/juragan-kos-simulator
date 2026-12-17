@@ -1,7 +1,19 @@
 import type * as THREE from 'three';
 import type { HeadAccessory, OutfitStyle } from '../../types';
 
-export type CharacterGesture = 'wave' | 'knock' | 'repair' | 'router' | 'nod' | 'shake' | 'celebrate' | 'sweep' | 'water' | 'sip';
+export type CharacterGesture =
+  | 'wave'
+  | 'knock'
+  | 'repair'
+  | 'router'
+  | 'bulb'
+  | 'drop'
+  | 'nod'
+  | 'shake'
+  | 'celebrate'
+  | 'sweep'
+  | 'water'
+  | 'sip';
 export type CarryStyle = 'two_hand' | 'one_hand';
 
 export interface AnimatedFbxCharacter {
@@ -9,6 +21,8 @@ export interface AnimatedFbxCharacter {
   isWalking: boolean;
   isSitting: boolean;
   setWalking: (walking: boolean) => void;
+  setSprinting?: (sprinting: boolean) => void;
+  setHoldingPhone?: (holding: boolean) => void;
   setSitting: (sitting: boolean) => void;
   setCarrying: (carrying: boolean, style?: CarryStyle) => void;
   setUmbrella: (visible: boolean, canopyHex?: number) => void;

@@ -26,7 +26,7 @@ export interface RoomDoorHost {
   openRpgDialogue(cfg: DialogueOpenConfig): void;
   portraitForTenant(t: DoorTenant, roomIdx?: number): DialogueOpenConfig['portrait'];
   portraitImageForTenant(t: DoorTenant): string;
-  playPlayerGesture(gesture: 'repair' | 'knock', duration?: number): void;
+  playPlayerGesture(gesture: 'repair' | 'knock' | 'drop', duration?: number): void;
   playTenantGesture(roomIndex: number, gesture: 'wave', duration?: number): void;
   getTenantWalkState?(roomIndex: number): 'moving_in' | 'walking_back' | 'in_room_brief' | null;
   /** True when the tenant rig is physically inside the room bounds right now (source of truth over the schedule activity). */
@@ -208,7 +208,7 @@ function handleOjolDoorDelivery(host: RoomDoorHost, st: GameState, room: GameSta
         order.notifiedViaWa = true;
         host.recordDailyActivity?.();
         sfx.playPlace();
-        host.playPlayerGesture('repair', 0.8);
+        host.playPlayerGesture('drop', 0.95);
         host.closeModal();
         const isAwakeHere = act === 'in_room';
         host.toast(
@@ -266,7 +266,7 @@ function handleKresekDoorDelivery(host: RoomDoorHost, st: GameState, room: GameS
         bdOrder.notifiedViaWa = true;
         host.recordDailyActivity?.();
         sfx.playPlace();
-        host.playPlayerGesture('repair', 0.8);
+        host.playPlayerGesture('drop', 0.95);
         host.closeModal();
         const isAwakeHere = act === 'in_room';
         host.toast(

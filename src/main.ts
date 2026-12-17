@@ -5706,6 +5706,7 @@ class JuraganKosGame {
     }
     this.world.setPlayerSitting(this.controls.isSitting);
     this.world.setPlayerSprinting(isSprintingNow);
+    this.world.setPlayerHoldingPhone(this.phone.visible);
     this.world.update(
       dt,
       this.elapsed,
