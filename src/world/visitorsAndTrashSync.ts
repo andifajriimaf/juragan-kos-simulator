@@ -235,7 +235,7 @@ function syncNightGuestVisual(host: VisitorsAndTrashSyncHost, state: GameState):
         hairColor: 0x1c1917,
         shirtColor: 0x27272a,
         pantsColor: 0x3f3f46,
-        customGlbUrl: './models/smooth/gamer.glb',
+        customGlbUrl: './models/smooth/tamu-malam.glb',
         customGlbHeight: 1.68,
       })
       .then((ng) => {

@@ -78,6 +78,15 @@ export function launchRpgDialogue(
   } else if (spName.includes('kang ujang') || spRole.includes('montir')) {
     p.customGlbUrl = './models/smooth/montir-staff.glb';
     p.customGlbHeight = 1.7;
+  } else if (
+    spName.includes('tamu jam malam') ||
+    spName.includes('tamu berbayar malam') ||
+    spName.includes('tamu asing') ||
+    spRole.includes('tamu jam malam') ||
+    spRole.includes('jam malam')
+  ) {
+    p.customGlbUrl = './models/smooth/tamu-malam.glb';
+    p.customGlbHeight = 1.68;
   }
   if (!p.customGlbUrl && !p.isPakRw && !p.isOjol && !p.isIbuKos && !p.isBapakKos) {
     if (isPlayerOrObjectDialog) {
