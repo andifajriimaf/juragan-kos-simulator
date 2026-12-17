@@ -164,6 +164,18 @@ function advancePetWithAvoidance(
   turnTowardsYaw(pet, Math.atan2(dirX, dirZ), dt, turnRate);
 }
 
+function petGroundY(x: number, z: number, state: GameState): number {
+  const onBlockBVeranda = Boolean(state.upgrades.lahan_baru) && x > 7.8 && z < -1.1;
+  const onLiftLobbyF1 =
+    Boolean(state.upgrades.lift && state.upgrades.lahan_baru && state.upgrades.lantai_2) &&
+    x >= 5.75 &&
+    x <= 8.75 &&
+    z >= -4.2 &&
+    z <= -0.8;
+  const floorY = onBlockBVeranda ? 0.21 : onLiftLobbyF1 ? 0.1 : z < -1.1 ? 0.14 : 0.0;
+  return floorY + 0.02;
+}
+
 function stepPetRoam(
   pet: THREE.Group,
   otherPet: THREE.Group | null,
@@ -172,7 +184,8 @@ function stepPetRoam(
   elapsed: number,
   speed: number,
   hopAmp: number,
-  strideLen: number
+  strideLen: number,
+  state: GameState
 ): void {
   let roam = pet.userData.petRoam as PetRoamState | undefined;
   if (!roam) {
@@ -183,7 +196,7 @@ function stepPetRoam(
   if (roam.wait > 0) {
     roam.wait -= dt;
     applyPetGait(pet, (pet.userData.petPhase as number | undefined) ?? 0, false, dt, elapsed);
-    pet.position.y = 0.02;
+    pet.position.y = petGroundY(pet.position.x, pet.position.z, state);
     pet.scale.set(1, 1 + Math.sin(elapsed * 2.4) * 0.014, 1);
     pet.rotation.z = 0;
     pet.rotation.x = 0;
@@ -214,11 +227,11 @@ function stepPetRoam(
     pet.userData.petPhase = phase;
     applyPetGait(pet, phase, true, dt, elapsed);
     const hop = Math.abs(Math.sin(phase));
-    pet.position.y = 0.02 + hop * hopAmp;
+    pet.position.y = petGroundY(pet.position.x, pet.position.z, state) + hop * hopAmp;
     pet.rotation.z = Math.sin(phase) * 0.015;
     pet.rotation.x = -hop * 0.018;
   } else {
-    pet.position.y = 0.02;
+    pet.position.y = petGroundY(pet.position.x, pet.position.z, state);
     pet.rotation.z = 0;
     pet.rotation.x = 0;
     roam.wait = 1.0 + Math.random() * 1.6;
@@ -234,7 +247,8 @@ function stepPetToSpot(
   elapsed: number,
   speed: number,
   hopAmp: number,
-  faceYaw: number
+  faceYaw: number,
+  state: GameState
 ): void {
   const dx = shelterX - pet.position.x;
   const dz = shelterZ - pet.position.z;
@@ -245,12 +259,12 @@ function stepPetToSpot(
     const phase = ((pet.userData.petPhase as number | undefined) ?? 0) + (step / 0.34) * Math.PI;
     pet.userData.petPhase = phase;
     applyPetGait(pet, phase, true, dt, elapsed);
-    pet.position.y = 0.02 + Math.abs(Math.sin(phase)) * hopAmp;
+    pet.position.y = petGroundY(pet.position.x, pet.position.z, state) + Math.abs(Math.sin(phase)) * hopAmp;
     pet.rotation.z = Math.sin(phase) * 0.015;
     pet.rotation.x = 0;
   } else {
     applyPetGait(pet, (pet.userData.petPhase as number | undefined) ?? 0, false, dt, elapsed);
-    pet.position.set(shelterX, 0.02, shelterZ);
+    pet.position.set(shelterX, petGroundY(shelterX, shelterZ, state), shelterZ);
     turnTowardsYaw(pet, faceYaw, dt, 5);
     pet.rotation.z = 0;
     pet.rotation.x = 0;
@@ -309,7 +323,13 @@ function pushPetOutOfActorsAndProps(
   }
 }
 
-function stepPetHappyReaction(pet: THREE.Group, isDog: boolean, dt: number, elapsed: number): boolean {
+function stepPetHappyReaction(
+  pet: THREE.Group,
+  isDog: boolean,
+  dt: number,
+  elapsed: number,
+  state: GameState
+): boolean {
   const timer = (pet.userData.petHappyTimer as number | undefined) ?? 0;
   if (timer <= 0) return false;
   const nextTimer = Math.max(0, timer - dt);
@@ -327,8 +347,9 @@ function stepPetHappyReaction(pet: THREE.Group, isDog: boolean, dt: number, elap
     }
   }
 
+  const baseY = petGroundY(pet.position.x, pet.position.z, state);
   if (nextTimer <= 0) {
-    pet.position.y = 0.02;
+    pet.position.y = baseY;
     pet.rotation.z = 0;
     pet.rotation.x = 0;
     pet.scale.set(1, 1, 1);
@@ -340,7 +361,7 @@ function stepPetHappyReaction(pet: THREE.Group, isDog: boolean, dt: number, elap
   const hop = Math.abs(Math.sin(t * Math.PI * hopFreq));
   const wagFreq = isDog ? 18 : 13;
   const wagAmp = isDog ? 0.14 : 0.1;
-  pet.position.y = 0.02 + hop * hopAmp;
+  pet.position.y = baseY + hop * hopAmp;
   pet.rotation.z = Math.sin(elapsed * wagFreq) * wagAmp;
   pet.rotation.x = -hop * (isDog ? 0.09 : 0.06);
   pet.scale.set(1 + 0.05 * hop, 1 + 0.07 * hop, 1 - 0.04 * hop);
@@ -357,19 +378,19 @@ export function stepPetsAnimation(
   const cat = host.petCatGroup;
   const dog = host.petDogGroup;
 
-  if (cat && !stepPetHappyReaction(cat, false, dt, elapsed)) {
+  if (cat && !stepPetHappyReaction(cat, false, dt, elapsed, state)) {
     if (state.weather === 'rain') {
-      stepPetToSpot(cat, dog, -1.75, -2.15, dt, elapsed, 1.85, 0.016, 0.22);
+      stepPetToSpot(cat, dog, -1.75, -2.15, dt, elapsed, 1.85, 0.016, 0.22, state);
     } else {
-      stepPetRoam(cat, dog, CAT_SPOTS, dt, elapsed, 1.35, 0.018, 0.34);
+      stepPetRoam(cat, dog, CAT_SPOTS, dt, elapsed, 1.35, 0.018, 0.34, state);
     }
   }
 
-  if (dog && !stepPetHappyReaction(dog, true, dt, elapsed)) {
+  if (dog && !stepPetHappyReaction(dog, true, dt, elapsed, state)) {
     if (state.weather === 'rain') {
-      stepPetToSpot(dog, cat, -0.85, -2.15, dt, elapsed, 1.9, 0.022, -0.18);
+      stepPetToSpot(dog, cat, -0.85, -2.15, dt, elapsed, 1.9, 0.022, -0.18, state);
     } else {
-      stepPetRoam(dog, cat, DOG_SPOTS, dt, elapsed, 1.4, 0.022, 0.38);
+      stepPetRoam(dog, cat, DOG_SPOTS, dt, elapsed, 1.4, 0.022, 0.38, state);
     }
   }
 
@@ -384,5 +405,13 @@ export function stepPetsAnimation(
   }
   if (cat && dog) {
     separatePets(cat, dog);
+  }
+  if (cat) {
+    const minY = petGroundY(cat.position.x, cat.position.z, state);
+    if (cat.position.y < minY) cat.position.y = minY;
+  }
+  if (dog) {
+    const minY = petGroundY(dog.position.x, dog.position.z, state);
+    if (dog.position.y < minY) dog.position.y = minY;
   }
 }
