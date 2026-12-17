@@ -152,11 +152,11 @@ export function getWaQuickReplies(msg: WhatsAppMessage): readonly string[] {
       'Siap, gerbang biar saya yang cek malam ini 🔐',
     ];
   }
-  if (/telat.*bayar|bayar.*telat|kiriman.*telat|bisa ngobrol|minta waktu|minta keringanan|tunda bayar/.test(lower)) {
+  if (/telat.*bayar|bayar.*telat|kiriman.*telat|minta jeda|minta waktu|minta keringanan|tunda bayar/.test(lower)) {
     return [
-      'Boleh, yuk ngobrol sebentar di depan kamar ya 👍',
-      'Gapapa santai aja, nanti kita omongin baik-baik kok 😊',
-      'Siap, saya samperin sebentar ya',
+      'Oke gapapa, saya kasih jeda 3 hari ya. Fokus dulu aja 👍',
+      'Boleh, saya kasih kelonggaran beberapa hari. Kabari kalau sudah masuk 😊',
+      'Maaf belum bisa, pembayaran tetap ikut ketentuan awal ya 🙏',
     ];
   }
   if (/masak mie|lagi sibuk|makan malam hehe/.test(lower)) {
