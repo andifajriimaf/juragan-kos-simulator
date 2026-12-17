@@ -83,3 +83,45 @@ export function clampPlayerPosition(
   }
   return { x: clampedX, z: clampedZ };
 }
+
+export interface DepartureWaypoint {
+  x: number;
+  z: number;
+}
+
+const SIDEWALK_DEPARTURE_Z = 7.2;
+const SIDEWALK_DEPARTURE_STEP = 4.5;
+
+/**
+ * Bangun rute jalan pulang saat klik Tidur:
+ * - Jika pemain sudah di luar halaman kos (trotoar/jalan, z >= roadZ - 0.15),
+ *   langsung melangkah ke garis trotoar terdekat lalu meninggalkan trotoar ke arah ujung terdekat
+ *   (tidak pernah berbalik masuk halaman kos / menembus pagar).
+ * - Jika di dalam kos, turun tangga (bila di Lt.2) lalu keluar melewati gerbang depan.
+ */
+export function buildDepartureWaypoints(x: number, y: number, z: number): DepartureWaypoint[] {
+  if (z >= WALK_AREA.roadZ - 0.15) {
+    const waypoints: DepartureWaypoint[] = [];
+    const startX = Math.max(WALK_AREA.minX, Math.min(WALK_AREA.maxX, x));
+    if (Math.abs(z - SIDEWALK_DEPARTURE_Z) > 0.35) {
+      waypoints.push({ x: startX, z: SIDEWALK_DEPARTURE_Z });
+    }
+    const exitDir = startX < 0 ? -1 : 1;
+    const exitX = Math.max(
+      WALK_AREA.minX,
+      Math.min(WALK_AREA.maxX, startX + exitDir * SIDEWALK_DEPARTURE_STEP)
+    );
+    waypoints.push({ x: exitX, z: SIDEWALK_DEPARTURE_Z });
+    return waypoints;
+  }
+
+  const waypoints: DepartureWaypoint[] = [];
+  if (y > 1.8) {
+    waypoints.push({ x: -6.85, z: -1.6 });
+    waypoints.push({ x: -6.85, z: 1.8 });
+  }
+  waypoints.push({ x: 0, z: 3.8 });
+  waypoints.push({ x: 0, z: SIDEWALK_DEPARTURE_Z });
+  waypoints.push({ x: SIDEWALK_DEPARTURE_STEP, z: SIDEWALK_DEPARTURE_Z });
+  return waypoints;
+}
