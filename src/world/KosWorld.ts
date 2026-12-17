@@ -558,6 +558,7 @@ export class KosWorld {
   private readonly _handPropL = new THREE.Vector3();
   private readonly _handPropDir = new THREE.Vector3();
   private readonly _handPropUp = new THREE.Vector3(0, 1, 0);
+  private readonly _actorWorldPos = new THREE.Vector3();
   private ojolBadge: THREE.Sprite | null = null;
   private ojolScooter: { group: THREE.Group; wheels: THREE.Object3D[]; bagLid: THREE.Object3D } | null = null;
   private ojolPhase: 'riding_in' | 'dismount_bag' | 'walk_gate' | 'walk_spot' | 'waiting' = 'waiting';
@@ -4139,14 +4140,18 @@ export class KosWorld {
     if (this.departingNightGuest) pushChar(this.departingNightGuest.rig.group.position, this.departingNightGuest.rig.group.visible);
     if (this.petCatGroup) pushChar(this.petCatGroup.position, this.petCatGroup.visible);
     if (this.petDogGroup) pushChar(this.petDogGroup.position, this.petDogGroup.visible);
+    const pushObjChar = (obj: THREE.Object3D | null | undefined) => {
+      if (!obj || !this.isInVisibleScene(obj)) return;
+      pushChar(this.getActorWorldPos(obj), true);
+    };
     for (const vis of this.laundryCustomerVisuals.values()) {
-      pushChar(vis.root.position, vis.root.visible);
+      pushObjChar(vis.root);
     }
     for (const vis of this.warungCustomerVisuals.values()) {
-      if (vis.rig) pushChar(vis.rig.group.position, vis.rig.group.visible);
+      pushObjChar(vis.rig?.group ?? vis.root);
     }
-    for (const dep of this.departingWarungCustomers) pushChar(dep.root.position, dep.root.visible);
-    for (const dep of this.departingLaundryCustomers) pushChar(dep.root.position, dep.root.visible);
+    for (const dep of this.departingWarungCustomers) pushObjChar(dep.root);
+    for (const dep of this.departingLaundryCustomers) pushObjChar(dep.root);
     return out;
   }
 
@@ -4216,9 +4221,26 @@ export class KosWorld {
     if (idx !== -1) this.interactables.splice(idx, 1);
   }
 
+  private isInVisibleScene(obj: THREE.Object3D): boolean {
+    let cur: THREE.Object3D | null = obj;
+    while (cur) {
+      if (!cur.visible) return false;
+      if (cur === this.scene) return true;
+      cur = cur.parent;
+    }
+    return false;
+  }
+
+  private getActorWorldPos(obj: THREE.Object3D): THREE.Vector3 {
+    if (obj.parent === this.scene) return obj.position;
+    return obj.getWorldPosition(this._actorWorldPos);
+  }
+
   private pushActorPooled(obj: THREE.Object3D | undefined, checkVisible = true): void {
-    if (!obj || (checkVisible && !obj.visible)) return;
-    const p = obj.position;
+    if (!obj) return;
+    if (checkVisible && !this.isInVisibleScene(obj)) return;
+    if (!checkVisible && !obj.parent) return;
+    const p = this.getActorWorldPos(obj);
     const idx = this.actorCount++;
     let slot = this.actorPool[idx];
     if (!slot) {
@@ -4246,7 +4268,7 @@ export class KosWorld {
     if (this.movingInTenant) this.pushActorPooled(this.movingInTenant.rig.group, false);
     if (this.pakRtRig) this.pushActorPooled(this.pakRtRig.group);
     for (const vis of this.laundryCustomerVisuals.values()) {
-      this.pushActorPooled(vis.root, false);
+      this.pushActorPooled(vis.root, true);
     }
     if (this.nightGuestRig) this.pushActorPooled(this.nightGuestRig.group);
     for (let i = 0; i < this.streetWalkers.length; i++) {
@@ -4269,7 +4291,7 @@ export class KosWorld {
     // Jaring pengaman otomatis: karakter NPC baru yang terdaftar di interactables juga selalu solid bagi pemain.
     for (let i = 0; i < this.interactables.length; i++) {
       const obj = this.interactables[i];
-      if (!obj.visible) continue;
+      if (!this.isInVisibleScene(obj)) continue;
       const meta = obj.userData?.interactable as { kind?: string } | undefined;
       const kind = meta?.kind;
       if (
@@ -4503,8 +4525,9 @@ export class KosWorld {
       if (
         rv.tenantRig &&
         rv.tenantRig.group.visible &&
-        rv.tenantRig.group.position.y < 0.5 &&
-        rv.tenantRig.group.position.z > -2.6
+        rv.tenantRig.group.position.y < 0.15 &&
+        rv.tenantRig.group.position.z > -2.6 &&
+        !(rv.tenantRig.group.position.x < -5.85 && rv.tenantRig.group.position.z < 2.25)
       ) {
         const isSeated = Boolean(
           rv.tenantRig.isSitting ||
@@ -4555,21 +4578,8 @@ export class KosWorld {
         this.pushOutdoorRig(w.rig.group.position, w.pecelPhase === 'walk');
       }
     }
-    for (const vis of this.warungCustomerVisuals.values()) {
-      const g = vis.rig?.group ?? vis.root;
-      if (g.visible) this.pushOutdoorRig(g.position, false);
-    }
-    for (const vis of this.laundryCustomerVisuals.values()) {
-      if (vis.root.visible) this.pushOutdoorRig(vis.root.position, false);
-    }
-    for (let i = 0; i < this.departingWarungCustomers.length; i++) {
-      const c = this.departingWarungCustomers[i];
-      if (c.root.visible) this.pushOutdoorRig(c.root.position, true);
-    }
-    for (let i = 0; i < this.departingLaundryCustomers.length; i++) {
-      const c = this.departingLaundryCustomers[i];
-      if (c.root.visible) this.pushOutdoorRig(c.root.position, true);
-    }
+    // Catatan: pelanggan Laundry & Warung berada di ruang koordinat lokal `sideBusinessGroup`,
+    // jadi tidak boleh dicampur ke pool koordinat dunia ini (menghindari dorongan hantu & deadlock di depan kasir).
 
     const minSep = 0.78;
     const count = this.outdoorRigCount;
@@ -4588,20 +4598,25 @@ export class KosWorld {
             dz = 0.7;
             dist = 1;
           }
-          const push = (minSep - dist) * 0.58;
-          const nx = (dx / dist) * push;
-          const nz = (dz / dist) * push;
+          const push = (minSep - dist) * 0.54;
+          const ux = dx / dist;
+          const uz = dz / dist;
+          // Tambah geseran lateral ke kanan agar 2 NPC yang papasan adu kepala selalu saling minggir, tidak deadlock.
+          const lx = -uz * push * 0.42;
+          const lz = ux * push * 0.42;
+          const nx = ux * push;
+          const nz = uz * push;
           if (a.movable && b.movable) {
-            a.pos.x -= nx;
-            a.pos.z -= nz;
-            b.pos.x += nx;
-            b.pos.z += nz;
+            a.pos.x -= nx - lx;
+            a.pos.z -= nz - lz;
+            b.pos.x += nx + lx;
+            b.pos.z += nz + lz;
           } else if (a.movable) {
-            a.pos.x -= nx * 1.65;
-            a.pos.z -= nz * 1.65;
+            a.pos.x -= nx * 1.45 - lx * 1.35;
+            a.pos.z -= nz * 1.45 - lz * 1.35;
           } else if (b.movable) {
-            b.pos.x += nx * 1.65;
-            b.pos.z += nz * 1.65;
+            b.pos.x += nx * 1.45 + lx * 1.35;
+            b.pos.z += nz * 1.45 + lz * 1.35;
           }
         }
       }

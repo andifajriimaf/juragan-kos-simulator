@@ -179,9 +179,30 @@ export function stepLaundryAnimation(
 
     if (dist > 0.14) {
       const step = Math.min(dist, dt * 1.8);
-      dep.root.position.x += (dx / dist) * step;
-      dep.root.position.z += (dz / dist) * step;
-      dep.root.rotation.y = Math.atan2(dx, dz);
+      let dirX = dx / dist;
+      let dirZ = dz / dist;
+      // Minggir sedikit ke samping jika papasan dengan pelanggan yang antre/masuk di dekat kasir (anti adu kepala).
+      for (const other of host.laundryCustomerVisuals.values()) {
+        const odx = other.root.position.x - dep.root.position.x;
+        const odz = other.root.position.z - dep.root.position.z;
+        const odist = Math.hypot(odx, odz);
+        if (odist > 0.001 && odist < 0.78) {
+          const forwardDot = (odx * dirX + odz * dirZ) / odist;
+          if (forwardDot > 0.15) {
+            const perpX = -dirZ;
+            const perpZ = dirX;
+            const sideSign = odx * perpX + odz * perpZ >= 0 ? -1 : 1;
+            dirX += perpX * sideSign * 0.65;
+            dirZ += perpZ * sideSign * 0.65;
+            const norm = Math.hypot(dirX, dirZ) || 1;
+            dirX /= norm;
+            dirZ /= norm;
+          }
+        }
+      }
+      dep.root.position.x += dirX * step;
+      dep.root.position.z += dirZ * step;
+      dep.root.rotation.y = Math.atan2(dirX, dirZ);
       dep.rig?.setWalking(true);
       dep.rig?.update(dt);
     } else if (dep.wpIdx < dep.waypoints.length - 1) {

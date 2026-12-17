@@ -5,9 +5,17 @@ import {
   getSkybridgeJunctionWaypoint,
   getStairwayDownWaypoints,
   getStairwayUpWaypoints,
+  isInStairwayCorridor,
 } from '../src/world/tenantWaypoints.ts';
 
 const FLOOR2_Y = 3.28;
+
+test('isInStairwayCorridor recognizes ground-level stair base approach so tenants never stall under stairs', () => {
+  assert.equal(isInStairwayCorridor(-6.4, 0, 2.7, -6.82, 0, 2.05), true);
+  assert.equal(isInStairwayCorridor(-6.82, 0.24, 1.5, -6.82, 3.24, -1.3), true);
+  assert.equal(isInStairwayCorridor(0, 0, 3.0, -6.82, 0, 2.05), false);
+  assert.equal(isInStairwayCorridor(-4.0, 0, 1.5, -4.0, 0.08, -1.95), false);
+});
 
 test('stairway up route preserves the ground approach and all stair elevations', () => {
   assert.deepEqual(getStairwayUpWaypoints(FLOOR2_Y), [

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameState } from '../types';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { removeAndDispose } from './disposeObject.ts';
+import { isInStairwayCorridor } from './tenantWaypoints.ts';
 
 export type ProspectivePhase = 'arriving_sidewalk' | 'arriving_gate' | 'waiting';
 
@@ -126,11 +127,16 @@ export function updateProspectiveFlowSystem(
       const step = Math.min(dist, dt * 2.25);
       const horiz = Math.hypot(dx, dz);
       if (horiz > 0.05) {
-        const { dirX, dirZ } = host.steerAroundActors(mt.rig.group, pos, dx, dz, state, false);
+        const onStairsOrBalcony = isInStairwayCorridor(pos.x, pos.y, pos.z, wp.x, wp.y, wp.z);
+        const { dirX, dirZ } = onStairsOrBalcony
+          ? { dirX: dx / horiz, dirZ: dz / horiz }
+          : host.steerAroundActors(mt.rig.group, pos, dx, dz, state, false);
         const horizStep = (horiz / dist) * step;
         pos.x += dirX * horizStep;
         pos.z += dirZ * horizStep;
-        host.resolveNpcColliderPushout(pos, state, false);
+        if (!onStairsOrBalcony) {
+          host.resolveNpcColliderPushout(pos, state, false);
+        }
         pos.y += (dy / dist) * step;
         mt.rig.group.rotation.y = Math.atan2(dirX, dirZ);
       } else {
