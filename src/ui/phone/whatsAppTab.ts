@@ -152,7 +152,21 @@ export function getWaQuickReplies(msg: WhatsAppMessage): readonly string[] {
       'Siap, gerbang biar saya yang cek malam ini 🔐',
     ];
   }
-  if (/ganti rugi|nggak dianter|nggak diambil|hilang|ilang|telat|kecewa|parah|marah|😠|😡/.test(lower)) {
+  if (/telat.*bayar|bayar.*telat|kiriman.*telat|bisa ngobrol|minta waktu|minta keringanan|tunda bayar/.test(lower)) {
+    return [
+      'Boleh, yuk ngobrol sebentar di depan kamar ya 👍',
+      'Gapapa santai aja, nanti kita omongin baik-baik kok 😊',
+      'Siap, saya samperin sebentar ya',
+    ];
+  }
+  if (/masak mie|lagi sibuk|makan malam hehe/.test(lower)) {
+    return [
+      'Maaf banget ya tadi lagi sibuk, besok saya bantu beliin deh 🙏',
+      'Aduh maaf kelewat tadi, selamat makan mie-nya ya 😊',
+      'Hehe maaf ya tadi repot banget, lain kali langsung saya antar 👍',
+    ];
+  }
+  if (/ganti rugi|nggak dianter|nggak diambil|hilang|ilang|kecewa|parah|marah|😠|😡/.test(lower)) {
     return [
       'Maaf banget ya, sudah saya ganti rugi 🙏',
       'Aduh kelupaan tadi, maaf banget nggak bakal terulang 😔',
