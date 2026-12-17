@@ -180,11 +180,53 @@ export function getWaQuickReplies(msg: WhatsAppMessage): readonly string[] {
       'Oke, makasih sudah kasih info!',
     ];
   }
+  if (/pamit pindah|pindah kos|keluar kos|berat banget buat kantong/.test(lower)) {
+    return [
+      'Siap, terima kasih sudah ngekos di sini ya. Sukses selalu 🙏',
+      'Baik, saya pahami. Semoga lancar di tempat baru nanti 😊',
+      'Makasih banyak ya, pintu kos selalu terbuka kalau mau balik 👍',
+    ];
+  }
+  if (/lulus|cum laude|traktir|cicipin|kue bolu|resep rahasia|akur banget|kabar baik/.test(lower)) {
+    return [
+      'Alhamdulillah, selamat ya! Ikut senang banget dengarnya 🎉',
+      'Wah keren banget! Siap, nanti saya samperin langsung ya 😊',
+      'Mantap! Selamat ya, terima kasih sudah berbagi kabar baik 🙏',
+    ];
+  }
+  if (/sidang|skripsi|minta doa|deg-degan|lomba|voting|final/.test(lower)) {
+    return [
+      'Semangat ya! Saya doakan lancar & sukses, nanti saya siapin kopi ☕🙏',
+      'Bismillah pasti bisa! Fokus & istirahat yang cukup ya 💪',
+      'Siap, didoakan lancar semua urusannya! Kabari hasilnya ya 😊',
+    ];
+  }
+  if (/ribut|adu mulut/.test(lower)) {
+    return [
+      'Siap, saya langsung ke sana buat bantu tenangkan ya!',
+      'Oke terima kasih infonya, segera saya cek ke kamar 🙏',
+      'Baik, jangan panik ya — saya bantu mediasi sekarang 👍',
+    ];
+  }
+  if (/kerja sama|tawarin|perpanjang kontrak|katering/.test(lower)) {
+    return [
+      'Menarik banget! Yuk kita obrolin langsung detailnya ya 🤝',
+      'Siap, ide bagus tuh! Nanti kita ketemu bahas bareng 😊',
+      'Oke, nanti saya cek dulu lalu kita bicarakan langsung ya 👍',
+    ];
+  }
   if (/sewa|transfer|bayar|lunas|nunggak|tagih|dp|deposit|gaji/.test(lower)) {
     return [
       'Oke sip, makasih banyak ya 👍',
       'Diterima, makasih sudah tepat waktu 😊',
       'Baik, kabari aja kalau ada kendala ya',
+    ];
+  }
+  if (/boleh |bisa pasang|bisa dibantu|tanya-tanya|tanya kamar|pinjam|kunci gerbang|parkir|konten|masak bareng/.test(lower)) {
+    return [
+      'Boleh dong! Nanti kita obrolin langsung di teras ya 😊',
+      'Siap, nanti saya cek & bantu aturkan ya 👍',
+      'Oke, ketemu langsung sebentar yuk biar jelas 🙏',
     ];
   }
   if (/makasih|terima kasih|nyaman|betah|keren|senang|mantap|enak|puas/.test(lower)) {

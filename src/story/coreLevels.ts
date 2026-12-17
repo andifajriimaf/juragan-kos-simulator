@@ -22,7 +22,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     title: 'Level 1: Warisan Kos Kumuh',
     narrative:
       'Kosan baru saja diwariskan dalam kondisi kumuh. Rapikan lingkungan dan terima anak kos pertamamu!',
-    objectiveLabel: 'Selesaikan 4 misi awal merapikan kos',
+    objectiveLabel: 'Selesaikan 5 misi awal merapikan kos',
     rewardMoney: 75_000,
     rewardRating: 0.15,
     missions: [
@@ -35,6 +35,23 @@ export const CORE_LEVELS: StoryChapter[] = [
           return `${cleaned}/${total}`;
         },
         isDone: (st) => st.trashSpots.every((t) => !t.active),
+      },
+      {
+        id: 'l1_weeds',
+        label: 'Cabut minimal 5 rumput liar di halaman & pagar (dekati & klik rumput liar)',
+        progressText: (st) => {
+          const autoCleared =
+            (st.exteriorPaint && st.exteriorPaint !== 'default') ||
+            (st.kosTheme && st.kosTheme !== 'klasik') ||
+            !!st.upgrades.fasad_mewah;
+          const pulled = autoCleared ? 5 : Math.min(5, st.pulledWeedIds?.length ?? 0);
+          return `${pulled}/5`;
+        },
+        isDone: (st) =>
+          (st.exteriorPaint && st.exteriorPaint !== 'default') ||
+          (st.kosTheme && st.kosTheme !== 'klasik') ||
+          !!st.upgrades.fasad_mewah ||
+          (st.pulledWeedIds?.length ?? 0) >= 5,
       },
       {
         id: 'l1_lamp',
