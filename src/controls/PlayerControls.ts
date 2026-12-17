@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AABB } from '../world/KosWorld';
 import { GameState } from '../types';
-import { clampPlayerPosition, clampWalkArea } from '../world/walkArea';
+import { buildDepartureWaypoints, clampPlayerPosition, clampWalkArea } from '../world/walkArea';
 import { computeDesiredCamera, isInsideLaundryArea, type CameraMode, type CameraPose, type LaundryCamView } from './camera';
 import { resolvePlayerCollisions } from './collision';
 import { blockStairClipping, clampToUpperFloor, targetGroundY } from './floorGuards';
@@ -171,14 +171,11 @@ export class PlayerControls {
     this.standUpForward();
     this.walkTarget = null;
     this.enabled = false;
-    this.departureWaypoints = [];
-    if (this.playerPos.y > 1.8) {
-      this.departureWaypoints.push({ x: -6.85, z: -1.6 });
-      this.departureWaypoints.push({ x: -6.85, z: 1.8 });
-    }
-    this.departureWaypoints.push({ x: 0, z: 3.8 });
-    this.departureWaypoints.push({ x: 0, z: 7.2 });
-    this.departureWaypoints.push({ x: 4.5, z: 7.2 });
+    this.departureWaypoints = buildDepartureWaypoints(
+      this.playerPos.x,
+      this.playerPos.y,
+      this.playerPos.z
+    );
     this.onDepartureDone = onDone;
   }
 
