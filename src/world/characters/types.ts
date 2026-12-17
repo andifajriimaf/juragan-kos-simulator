@@ -13,7 +13,8 @@ export type CharacterGesture =
   | 'celebrate'
   | 'sweep'
   | 'water'
-  | 'sip';
+  | 'sip'
+  | 'serve_coffee';
 export type CarryStyle = 'two_hand' | 'one_hand';
 
 export interface AnimatedFbxCharacter {

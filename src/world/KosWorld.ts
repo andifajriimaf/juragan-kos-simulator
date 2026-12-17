@@ -545,7 +545,7 @@ export class KosWorld {
   private doorDroppedKresekGroup: THREE.Group | null = null;
   private playerHandPropGroup: THREE.Group | null = null;
   private playerHandPropMeshes: Record<'broom' | 'watering' | 'coffee', THREE.Group> | null = null;
-  private playerHandPropKind: 'broom' | 'watering' | 'coffee' | null = null;
+  private playerHandPropKind: 'broom' | 'watering' | 'coffee' | 'serve_coffee' | null = null;
   private playerHandPropTimer = 0;
   private playerHandPropDuration = 1.6;
   private readonly _handPropR = new THREE.Vector3();
@@ -1009,7 +1009,7 @@ export class KosWorld {
     this.playerHandPropMeshes = { broom, watering, coffee };
   }
 
-  public setPlayerHandProp(kind: 'broom' | 'watering' | 'coffee' | null, duration = 1.6) {
+  public setPlayerHandProp(kind: 'broom' | 'watering' | 'coffee' | 'serve_coffee' | null, duration = 1.6) {
     this.ensurePlayerHandProps();
     this.playerHandPropKind = kind;
     this.playerHandPropDuration = Math.max(0.2, duration);
@@ -1018,10 +1018,17 @@ export class KosWorld {
       this.playerHandPropGroup.visible = Boolean(kind);
       this.playerHandPropMeshes.broom.visible = kind === 'broom';
       this.playerHandPropMeshes.watering.visible = kind === 'watering';
-      this.playerHandPropMeshes.coffee.visible = kind === 'coffee';
+      this.playerHandPropMeshes.coffee.visible = kind === 'coffee' || kind === 'serve_coffee';
     }
     if (kind && this.playerRig?.playGesture) {
-      const gesture = kind === 'broom' ? 'sweep' : kind === 'coffee' ? 'sip' : 'water';
+      const gesture =
+        kind === 'broom'
+          ? 'sweep'
+          : kind === 'coffee'
+            ? 'sip'
+            : kind === 'serve_coffee'
+              ? 'serve_coffee'
+              : 'water';
       this.playerRig.playGesture(gesture, duration);
     }
   }
@@ -4856,6 +4863,12 @@ export class KosWorld {
         if (rig?.getHandPosition?.('right', this._handPropR)) {
           mug.position.set(this._handPropR.x + 0.125, this._handPropR.y + 0.055, this._handPropR.z + 0.032);
           mug.rotation.set(0.22 * s, Math.PI - 0.15, -0.26 * s);
+        }
+      } else if (this.playerHandPropKind === 'serve_coffee') {
+        const mug = this.playerHandPropMeshes.coffee;
+        if (rig?.getHandPosition?.('right', this._handPropR)) {
+          mug.position.set(this._handPropR.x + 0.04, this._handPropR.y + 0.055, this._handPropR.z + 0.085);
+          mug.rotation.set(0, Math.PI, 0);
         }
       } else if (this.playerHandPropKind === 'watering') {
         const can = this.playerHandPropMeshes.watering;

@@ -549,6 +549,7 @@ export function createRiggedGlbNpc(
         (gestureKind === 'sweep' ||
           gestureKind === 'water' ||
           gestureKind === 'sip' ||
+          gestureKind === 'serve_coffee' ||
           gestureKind === 'router' ||
           gestureKind === 'bulb' ||
           gestureKind === 'drop')
@@ -581,6 +582,23 @@ export function createRiggedGlbNpc(
         // Keep forearm horizontal-ish near chin/side so fingers grip the C-handle from the side (never dipping into the rim!)
         aimBoneToward(bArmR, bForeR, -0.18 + s * 0.06, -0.78 + s * 0.42, 0.58 + s * 0.30, 1);
         aimBoneToward(bForeR, bHandR, 0.28 + s * 0.48, 0.04 + s * 0.36, 0.92 - s * 0.32, 1);
+      } else if (activePropGesture === 'serve_coffee') {
+        // Animasi khusus menyerahkan kopi ke NPC: tangan kanan mengulurkan gelas ke depan setinggi dada,
+        // tangan kiri menopang sopan & kepala sedikit mengangguk ramah (berbeda dari minum sendiri / celebrate).
+        wasCarrying = true;
+        const progress = 1 - gestureTimer / Math.max(0.2, gestureDuration);
+        const rawOffer =
+          progress < 0.28
+            ? progress / 0.28
+            : progress < 0.72
+              ? 1
+              : Math.max(0, (1 - progress) / 0.28);
+        const offer = rawOffer * rawOffer * (3 - 2 * rawOffer);
+        desiredHeadPitch = 0.14 * offer;
+        aimBoneToward(bArmR, bForeR, -0.1 + 0.04 * offer, -0.68 + 0.42 * offer, 0.72 + 0.26 * offer, 1);
+        aimBoneToward(bForeR, bHandR, 0.16 * offer, -0.06 + 0.14 * offer, 0.98, 1);
+        aimBoneToward(bArmL, bForeL, 0.12 - 0.04 * offer, -0.76 + 0.3 * offer, 0.62 + 0.28 * offer, 1);
+        aimBoneToward(bForeL, bHandL, -0.22 * offer, -0.12 + 0.14 * offer, 0.95, 1);
       } else if (activePropGesture === 'water') {
         wasCarrying = true;
         const pour = 0.5 + 0.5 * Math.sin(idleClock * 6.0);
