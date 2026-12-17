@@ -93,28 +93,31 @@ class QuaterniusCharacterManager {
 
   public async createAsync(opts: QuaterniusCharOptions): Promise<AnimatedFbxCharacter> {
     let ch: AnimatedFbxCharacter;
+    // Match the main character's (Pemilik Kos) exact sitting pose: dropY=0.14 & handsOnThighs=true
+    // keeps pelvis/thighs resting naturally on garden bench slats with feet planted on the ground.
+    const pixarSitPose = { dropY: 0.14, handsOnThighs: true };
     if (opts.customGlbUrl) {
       const bundle = await this.loadRiggedGlb(opts.customGlbUrl);
-      ch = createRiggedGlbNpc(bundle, opts.customGlbHeight ?? 1.66);
+      ch = createRiggedGlbNpc(bundle, opts.customGlbHeight ?? 1.66, pixarSitPose);
     } else if (opts.isOjol) {
       const ojolBundle = await this.loadOjol();
       ch = createRiggedGlbNpc(ojolBundle, 1.68);
     } else if (opts.isPakRw) {
       const pakRwBundle = await this.loadPakRw();
-      ch = createRiggedGlbNpc(pakRwBundle, 1.68);
+      ch = createRiggedGlbNpc(pakRwBundle, 1.68, pixarSitPose);
     } else if (opts.isBapakKos) {
       const priaBundle = await this.loadRiggedGlb('./models/pemilik-pria.glb');
-      ch = createRiggedGlbNpc(priaBundle, 1.68, { dropY: 0.14, handsOnThighs: true });
+      ch = createRiggedGlbNpc(priaBundle, 1.68, pixarSitPose);
     } else if (opts.isIbuKos) {
       const ibuBundle = await this.loadRiggedGlb('./models/pemilik-wanita.glb');
-      ch = createRiggedGlbNpc(ibuBundle, 1.62, { dropY: 0.14, handsOnThighs: true });
+      ch = createRiggedGlbNpc(ibuBundle, 1.62, pixarSitPose);
     } else {
       // Fallback to lightweight smooth GLB characters instead of legacy 18 MB FBX assets
       const fallbackUrl =
         opts.gender === 'female' ? './models/smooth/karyawati.glb' : './models/smooth/mahasiswa.glb';
       const fallbackHeight = opts.gender === 'female' ? 1.62 : 1.68;
       const bundle = await this.loadRiggedGlb(fallbackUrl);
-      ch = createRiggedGlbNpc(bundle, fallbackHeight);
+      ch = createRiggedGlbNpc(bundle, fallbackHeight, pixarSitPose);
     }
     if (!ch.group.getObjectByName('__contactShadow')) {
       attachContactShadow(ch.group, 0.42, 0.42, 0.022);
