@@ -93,9 +93,9 @@ class QuaterniusCharacterManager {
 
   public async createAsync(opts: QuaterniusCharOptions): Promise<AnimatedFbxCharacter> {
     let ch: AnimatedFbxCharacter;
-    // Stylized Pixar GLB rigs have hips at y ≈ 0.64m; dropY=0.08 keeps thighs & hands
-    // resting cleanly ON TOP of garden bench slats (y = 0.45–0.47m) without wood clipping.
-    const pixarSitPose = { dropY: 0.08, handsOnThighs: true };
+    // Match the main character's (Pemilik Kos) exact sitting pose: dropY=0.14 & handsOnThighs=true
+    // keeps pelvis/thighs resting naturally on garden bench slats with feet planted on the ground.
+    const pixarSitPose = { dropY: 0.14, handsOnThighs: true };
     if (opts.customGlbUrl) {
       const bundle = await this.loadRiggedGlb(opts.customGlbUrl);
       ch = createRiggedGlbNpc(bundle, opts.customGlbHeight ?? 1.66, pixarSitPose);
