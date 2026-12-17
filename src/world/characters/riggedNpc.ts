@@ -83,6 +83,7 @@ function findRigBones(cloned: THREE.Group) {
   const bHandR = findBone('hand.R', 'RightHand', 'mixamorigRightHand', 'mixamorig:RightHand');
   const bFootL = findBone('foot.L', 'LeftFoot', 'mixamorigLeftFoot', 'mixamorig:LeftFoot', 'mixamorig:LeftToeBase');
   const bFootR = findBone('foot.R', 'RightFoot', 'mixamorigRightFoot', 'mixamorig:RightFoot', 'mixamorig:RightToeBase');
+  const bSpine = findBone('spine', 'Spine', 'Spine1', 'mixamorigSpine', 'mixamorig:Spine', 'chest', 'Chest');
   const bHead = findBone('head', 'Head', 'mixamorigHead', 'mixamorig:Head');
   // Bone naming differs between rigs: fall back to any left/right foot or toe bone.
   let footLBone = bFootL;
@@ -95,7 +96,7 @@ function findRigBones(cloned: THREE.Group) {
     });
   }
   const isMixamoRig = Boolean(bArmL?.name.includes('mixamorig') || bThighL?.name.includes('mixamorig'));
-  return { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bHead, footLBone, footRBone, isMixamoRig };
+  return { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bSpine, bHead, footLBone, footRBone, isMixamoRig };
 }
 
 function createAimBoneToward(root: THREE.Group) {
@@ -248,7 +249,7 @@ export function createRiggedGlbNpc(
   const sitHandsOnThighs = sitPose?.handsOnThighs === true;
   const { root, cloned, baseClonedY, sc } = prepareRiggedClone(bundle, targetHeight);
   const bones = findRigBones(cloned);
-  const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bHead, footLBone, footRBone, isMixamoRig } = bones;
+  const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bSpine, bHead, footLBone, footRBone, isMixamoRig } = bones;
   const { aimBoneToward, _vA, _vB } = createAimBoneToward(root);
   const { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, baseClonedY);
   let walking = false;
@@ -274,6 +275,8 @@ export function createRiggedGlbNpc(
   let prevAppliedHeadYaw = 0;
   let headPitchCur = 0;
   let prevAppliedHeadPitch = 0;
+  let spineBendCur = 0;
+  let prevAppliedSpineBend = 0;
   let lastPosX = root.position.x;
   let lastPosZ = root.position.z;
   let hasLastPos = false;
@@ -468,6 +471,10 @@ export function createRiggedGlbNpc(
         bHead.rotation.x -= prevAppliedHeadPitch;
         prevAppliedHeadPitch = 0;
       }
+      if (bSpine && prevAppliedSpineBend !== 0) {
+        bSpine.rotation.x -= prevAppliedSpineBend;
+        prevAppliedSpineBend = 0;
+      }
       if (walking && !sitting) {
         mixer.update(safeDt);
       } else if (actIdle || (gestureTimer > 0 && actSpecial)) {
@@ -556,9 +563,8 @@ export function createRiggedGlbNpc(
           gestureKind === 'drop')
           ? gestureKind
           : null;
-      // Postur lari tetap tegak (tanpa condong miring ke depan agar tidak seperti mau jatuh).
-      let desiredBodyLeanX = 0;
-      let desiredBodyDropY = 0;
+      // Postur tetap tegak menapak lantai; membungkuk hanya lewat tulang pinggang (bSpine) agar kaki tidak pernah tenggelam.
+      let desiredSpineBend = 0;
       let desiredHeadPitch = phoneBlend * 0.22;
       if (activePropGesture === 'sweep') {
         wasCarrying = true;
@@ -635,15 +641,14 @@ export function createRiggedGlbNpc(
               ? 1
               : Math.max(0, (1 - progress) / 0.38);
         const dip = rawDip * rawDip * (3 - 2 * rawDip);
-        desiredBodyLeanX = 0.22 * dip;
-        desiredBodyDropY = 0.1 * dip;
+        desiredSpineBend = 0.34 * dip;
         desiredHeadPitch = 0.24 * dip;
-        aimBoneToward(bArmL, bForeL, 0.1, -0.74 - 0.18 * dip, 0.66 - 0.08 * dip, 1);
-        aimBoneToward(bForeL, bHandL, -0.18, -0.52 - 0.26 * dip, 0.82 - 0.12 * dip, 1);
-        aimBoneToward(bArmR, bForeR, -0.1, -0.74 - 0.18 * dip, 0.66 - 0.08 * dip, 1);
-        aimBoneToward(bForeR, bHandR, 0.18, -0.52 - 0.26 * dip, 0.82 - 0.12 * dip, 1);
+        aimBoneToward(bArmL, bForeL, 0.1, -0.78 - 0.14 * dip, 0.62 - 0.08 * dip, 1);
+        aimBoneToward(bForeL, bHandL, -0.18, -0.58 - 0.22 * dip, 0.78 - 0.12 * dip, 1);
+        aimBoneToward(bArmR, bForeR, -0.1, -0.78 - 0.14 * dip, 0.62 - 0.08 * dip, 1);
+        aimBoneToward(bForeR, bHandR, 0.18, -0.58 - 0.22 * dip, 0.78 - 0.12 * dip, 1);
       } else if (activePropGesture === 'pet') {
-        // Animasi khusus mengelus peliharaan: membungkuk ramah & tangan kanan mengusap kepala peliharaan bolak-balik.
+        // Animasi khusus mengelus peliharaan: pinggang (bSpine) membungkuk ramah, kaki tetap menapak lantai, & tangan kanan mengusap kepala peliharaan.
         wasCarrying = true;
         const progress = 1 - gestureTimer / Math.max(0.2, gestureDuration);
         const rawDip =
@@ -654,13 +659,12 @@ export function createRiggedGlbNpc(
               : Math.max(0, (1 - progress) / 0.22);
         const dip = rawDip * rawDip * (3 - 2 * rawDip);
         const stroke = Math.sin(idleClock * 11.5);
-        desiredBodyLeanX = 0.24 * dip;
-        desiredBodyDropY = 0.14 * dip;
+        desiredSpineBend = 0.38 * dip;
         desiredHeadPitch = 0.3 * dip;
-        aimBoneToward(bArmR, bForeR, -0.08 + stroke * 0.06 * dip, -0.78 - 0.16 * dip, 0.56 + 0.12 * dip, 1);
-        aimBoneToward(bForeR, bHandR, 0.14 + stroke * 0.18 * dip, -0.62 - 0.18 * dip, 0.72 + stroke * 0.12 * dip, 1);
-        aimBoneToward(bArmL, bForeL, 0.14, -0.82 - 0.06 * dip, 0.42, 1);
-        aimBoneToward(bForeL, bHandL, -0.14, -0.45, 0.82, 1);
+        aimBoneToward(bArmR, bForeR, -0.06 + stroke * 0.05 * dip, -0.86 - 0.08 * dip, 0.48 + 0.1 * dip, 1);
+        aimBoneToward(bForeR, bHandR, 0.12 + stroke * 0.18 * dip, -0.72 - 0.12 * dip, 0.64 + stroke * 0.1 * dip, 1);
+        aimBoneToward(bArmL, bForeL, 0.16, -0.9, 0.32, 1);
+        aimBoneToward(bForeL, bHandL, -0.1, -0.7, 0.56, 1);
       } else if (sitBlend < 0.2 && phoneBlend > 0.01 && carryBlend <= 0.01 && umbrellaBlend <= 0.01) {
         // Pose pegang & melihat HP Juragan saat layar HP sedang dibuka.
         wasCarrying = true;
@@ -703,11 +707,17 @@ export function createRiggedGlbNpc(
           resetToStandPose();
         }
       }
+      cloned.rotation.x = 0;
       if (sitBlend <= 0.01) {
-        cloned.rotation.x += (desiredBodyLeanX - cloned.rotation.x) * Math.min(1, safeDt * 12);
-        cloned.position.y = baseClonedY - desiredBodyDropY;
-      } else {
-        cloned.rotation.x = 0;
+        cloned.position.y = baseClonedY;
+      }
+      if (bSpine) {
+        const targetSpine = sitBlend <= 0.01 ? desiredSpineBend : 0;
+        spineBendCur += (targetSpine - spineBendCur) * Math.min(1, safeDt * 12);
+        if (Math.abs(spineBendCur) > 0.005) {
+          bSpine.rotation.x += spineBendCur;
+          prevAppliedSpineBend = spineBendCur;
+        }
       }
       // Natural clamped head look-at (±35°) & gentle pitch (phone/bulb/drop)
       if (bHead) {
