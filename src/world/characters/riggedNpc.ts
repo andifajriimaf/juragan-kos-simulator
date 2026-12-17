@@ -416,8 +416,9 @@ export function createRiggedGlbNpc(
         gesture === 'router' ||
         gesture === 'bulb' ||
         gesture === 'drop';
-      if (actSpecial && !isProceduralPropGesture) {
-        // Restart a finished one-shot gesture instead of holding its final pose.
+      if (actSpecial && !isProceduralPropGesture && gesture === 'wave' && !sitting && !hasUmbrella && !carrying) {
+        // Restart a finished one-shot wave gesture instead of holding its final pose.
+        // Never fire Wave for 'nod' or while sitting/holding umbrella/carrying, which would fight procedural arm aims.
         actSpecial.time = 0;
         switchAction(actSpecial, 0.16);
       }

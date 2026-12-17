@@ -400,8 +400,13 @@ export class KosWorld {
   private outdoorRigCount = 0;
   private readonly trafficCollidersPool: AABB[] = [];
   private readonly trafficCollidersOut: AABB[] = [];
-  private static readonly BU_DEWI_VENDOR = { x: 4.6, z: 19.85 } as const;
-  private static readonly BU_DEWI_SPAWN = { x: 14.5, z: 16.9 } as const;
+  private static readonly BU_DEWI_ARRIVE_ROUTE = [
+    { x: 14.5, y: 0.13, z: 16.9 }, // spawn di trotoar timur
+    { x: 7.25, y: 0.13, z: 16.9 }, // ikut trotoar sampai depan sisi timur Warung Pecel
+    { x: 7.25, y: 0.0, z: 20.95 }, // muter sisi timur warung (bebas collider maxX=6.55 & pohon x=8.5)
+    { x: 4.6, y: 0.0, z: 20.95 }, // ke belakang tenda warung
+    { x: 4.6, y: 0.0, z: 19.85 }, // posisi jaga di balik meja pecel
+  ] as const;
   private treeModelMounts: { group: THREE.Group; scale: number }[] = [];
   private readonly seasonalFoliage = new SeasonalFoliageSystem();
   private staffRig: AnimatedFbxCharacter | null = null;
@@ -4546,11 +4551,12 @@ export class KosWorld {
   }
 
   private buDewiWalkState: 'away' | 'arriving' | 'present' | 'leaving' = 'away';
+  private buDewiRouteIdx = 0;
 
   /**
    * Bu Dewi walks to her warung at opening (17:00) and walks home at closing (03:00)
-   * instead of popping in/out. She enters from the east sidewalk, crosses to her stall
-   * spot behind the counter, and reverses the route when the warung closes.
+   * instead of popping in/out. She follows the sidewalk up to Warung Pecel, then loops
+   * around the east side behind the stall so she never clips through the warung counter.
    */
   private updateBuDewiWalk(dt: number, state: GameState): void {
     const rig = this.buDewiRig;
@@ -4558,38 +4564,56 @@ export class KosWorld {
     const h = ((state.timeOfDay % 24) + 24) % 24;
     const isOpen = h >= 17 || h < 3;
     const pos = rig.group.position;
-    const vendor = KosWorld.BU_DEWI_VENDOR;
-    const spawn = KosWorld.BU_DEWI_SPAWN;
+    const route = KosWorld.BU_DEWI_ARRIVE_ROUTE;
+    const lastIdx = route.length - 1;
     if (isOpen && this.buDewiWalkState === 'away') {
       this.buDewiWalkState = 'arriving';
-      pos.set(spawn.x, 0.13, spawn.z);
+      this.buDewiRouteIdx = 1;
+      pos.set(route[0].x, route[0].y, route[0].z);
       rig.group.visible = true;
+      rig.setWalking(true);
+    } else if (isOpen && this.buDewiWalkState === 'leaving') {
+      this.buDewiWalkState = 'arriving';
+      this.buDewiRouteIdx = Math.min(lastIdx, this.buDewiRouteIdx + 1);
       rig.setWalking(true);
     } else if (!isOpen && this.buDewiWalkState === 'present') {
       this.buDewiWalkState = 'leaving';
+      this.buDewiRouteIdx = lastIdx - 1;
+      rig.setWalking(true);
+    } else if (!isOpen && this.buDewiWalkState === 'arriving') {
+      this.buDewiWalkState = 'leaving';
+      this.buDewiRouteIdx = Math.max(0, this.buDewiRouteIdx - 1);
       rig.setWalking(true);
     }
     if (this.buDewiWalkState === 'arriving' || this.buDewiWalkState === 'leaving') {
-      const target = this.buDewiWalkState === 'arriving' ? vendor : spawn;
-      const targetY = this.buDewiWalkState === 'arriving' ? 0 : 0.13;
+      const target = route[this.buDewiRouteIdx];
       const dx = target.x - pos.x;
       const dz = target.z - pos.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < 0.18) {
-        pos.set(target.x, targetY, target.z);
-        rig.setWalking(false);
+      if (dist < 0.14) {
+        pos.set(target.x, target.y, target.z);
         if (this.buDewiWalkState === 'arriving') {
-          this.buDewiWalkState = 'present';
-          rig.group.rotation.y = Math.PI;
+          if (this.buDewiRouteIdx < lastIdx) {
+            this.buDewiRouteIdx++;
+          } else {
+            this.buDewiWalkState = 'present';
+            rig.setWalking(false);
+            rig.group.rotation.y = Math.PI;
+          }
         } else {
-          this.buDewiWalkState = 'away';
-          rig.group.visible = false;
+          if (this.buDewiRouteIdx > 0) {
+            this.buDewiRouteIdx--;
+          } else {
+            this.buDewiWalkState = 'away';
+            rig.setWalking(false);
+            rig.group.visible = false;
+          }
         }
       } else {
         const step = Math.min(dist, dt * 1.35);
         pos.x += (dx / dist) * step;
         pos.z += (dz / dist) * step;
-        pos.y += (targetY - pos.y) * Math.min(1, dt * 4);
+        pos.y += (target.y - pos.y) * Math.min(1, dt * 6);
         rig.group.rotation.y = Math.atan2(dx, dz);
         rig.setWalking(true);
       }
