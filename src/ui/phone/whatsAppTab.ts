@@ -215,7 +215,14 @@ export function getWaQuickReplies(msg: WhatsAppMessage): readonly string[] {
       'Oke, nanti saya cek dulu lalu kita bicarakan langsung ya 👍',
     ];
   }
-  if (/sewa|transfer|bayar|lunas|nunggak|tagih|dp|deposit|gaji/.test(lower)) {
+  if (/paket|kurir|\btip\b/.test(lower) && /makasih|terima kasih|ambil|sampai|antar/.test(lower)) {
+    return [
+      'Sama-sama! Makasih juga tip-nya ya 😊',
+      'Siap, senang bisa bantu! Kabari kalau ada paket lagi 👍',
+      'Oke sip, sama-sama ya 🙏',
+    ];
+  }
+  if (/sewa|bayar|lunas|nunggak|tagih|dp|deposit|gaji/.test(lower) || (/transfer/.test(lower) && !/\btip\b/.test(lower))) {
     return [
       'Oke sip, makasih banyak ya 👍',
       'Diterima, makasih sudah tepat waktu 😊',

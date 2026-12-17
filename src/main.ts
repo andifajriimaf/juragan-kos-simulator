@@ -196,6 +196,7 @@ import {
 import { updateRaycastTarget, type RaycastTargetHost } from './ui/interactions/raycastTargetSystem';
 import { launchRpgDialogue } from './ui/dialogue/rpgDialogueLauncher';
 import { launchQuickRepairMinigame } from './ui/modals/quickRepairMinigame';
+import { launchBrewCoffeeMinigame } from './ui/modals/brewCoffeeMinigame';
 import { launchSweepCleanMinigame } from './ui/modals/sweepCleanMinigame';
 import { isPointInsideLaundryInterior, LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './world/laundryBounds';
 import type { LaundryCamView } from './controls/camera';
@@ -2957,6 +2958,21 @@ class JuraganKosGame {
     );
   }
 
+  private openBrewCoffeeMinigame(title: string, desc: string, onDone: () => void) {
+    const self = this;
+    launchBrewCoffeeMinigame(
+      {
+        get modalOpen() { return self.modalOpen; },
+        openModal: (t, h) => this.openModal(t, h),
+        closeModal: () => this.closeModal(),
+        recordWeeklyProgress: (k, d) => this.recordWeeklyProgress(k, d),
+      },
+      title,
+      desc,
+      onDone
+    );
+  }
+
   private openSweepCleanMinigame(
     title: string,
     desc: string,
@@ -3469,6 +3485,7 @@ class JuraganKosGame {
       portraitForTenant: (t) => this.portraitForTenant(t),
       portraitImageForTenant: (t) => this.portraitImageForTenant(t),
       walkProspectiveIntoRoom: (roomIdx) => this.world.walkProspectiveIntoRoom(roomIdx),
+      openShop: () => this.openShopModal(),
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
     };
@@ -3505,6 +3522,7 @@ class JuraganKosGame {
       pushWaSimple: (roomIdx, text) => this.pushWaSimple(roomIdx, text),
       openShopModal: () => this.openShopModal(),
       openQuickRepairMinigame: (title, desc, onDone) => this.openQuickRepairMinigame(title, desc, onDone),
+      openBrewCoffeeMinigame: (title, desc, onDone) => this.openBrewCoffeeMinigame(title, desc, onDone),
       openFurnitureRepairModal: (roomIdx, fId) => this.openFurnitureRepairModal(roomIdx, fId),
       openDramaMediation: (room) => this.openDramaMediation(room),
       openCharacterArcStep: (roomIdx, arcId, stepIdx) => this.openCharacterArcStep(roomIdx, arcId, stepIdx),
