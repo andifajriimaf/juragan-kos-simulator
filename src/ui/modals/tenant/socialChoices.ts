@@ -112,6 +112,7 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
         t.lastBuDewiDay = st.day;
         st.money += pick.cost;
         host.logBankTx(`Uang Titipan Makan Bu Dewi (${t.name})`, pick.cost, 'usaha');
+        st.buDewiWaPromptDay = st.day;
         st.buDewiOrder = {
           roomIndex,
           tenantName: t.name,
@@ -124,10 +125,6 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
           pickedUp: false,
           day: st.day,
         };
-        host.pushWaSimple(
-          roomIndex,
-          `Juragan, ini uang ${formatRupiah(pick.cost)} ya buat titip ${pick.itemLabel} di Warung Bu Dewi seberang (sebelum 21:30)! Nanti pas diantar saya kasih tip ${formatRupiah(tip)}!`
-        );
         sfx.playCash();
         host.closeModal();
         host.toast(`${t.name} langsung kasih uang ${formatRupiah(pick.cost)} buat titip ${pick.itemLabel} di Warung Bu Dewi!`);
