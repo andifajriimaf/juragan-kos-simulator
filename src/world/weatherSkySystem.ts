@@ -61,6 +61,8 @@ const TENANT_UMBRELLA_COLORS = [0xec4899, 0x0ea5e9, 0xf59e0b, 0x8b5cf6] as const
 export class WeatherSkySystem {
   public isRaining = false;
   public isSnowing = false;
+  /** Eksposur tone-mapping terakhir yang dihitung dari pencahayaan siang-malam. */
+  public exposure = 1.18;
 
   private lastLitHour = -1;
   private lastLitRain = false;
@@ -188,6 +190,7 @@ export class WeatherSkySystem {
     this.lastLitRain = isRaining;
 
     const light = computeLighting(hour, isRaining);
+    this.exposure = light.exposure;
     const {
       sunIntensity,
       hemiIntensity,
@@ -224,8 +227,8 @@ export class WeatherSkySystem {
     host.scene.background = this.currentSky;
     if (host.scene.fog instanceof THREE.Fog) {
       host.scene.fog.color.copy(this.currentSky);
-      host.scene.fog.near = this.isRaining ? 22 : 34;
-      host.scene.fog.far = this.isRaining ? 62 : 88;
+      host.scene.fog.near = light.fogNear;
+      host.scene.fog.far = light.fogFar;
     }
 
     const newSunX = Math.cos(sunAngle) * 20;

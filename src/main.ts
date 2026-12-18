@@ -3435,6 +3435,7 @@ class JuraganKosGame {
 
   private laundrySpawnTimer = 2.0;
   private raycastTimer = 0;
+  private lastToneExposure = 1.18;
   private laundryNotifiedOpenDay = -1;
   private laundryNotifiedCloseDay = -1;
   private buDewiRemindDay = -1;
@@ -5784,6 +5785,11 @@ class JuraganKosGame {
     else if (this.introCinActive) this.updateIntroCinematicCamera(dt);
     if (!this.isMobileDevice && this.world.consumeShadowDirty()) {
       this.renderer.shadowMap.needsUpdate = true;
+    }
+    const toneExposure = this.world.getToneMappingExposure();
+    if (toneExposure !== this.lastToneExposure) {
+      this.lastToneExposure = toneExposure;
+      this.renderer.toneMappingExposure = toneExposure;
     }
     this.renderer.render(this.scene(), this.camera);
     if (onTitleScreen) {

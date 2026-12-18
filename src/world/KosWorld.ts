@@ -4984,6 +4984,11 @@ export class KosWorld {
     return true;
   }
 
+  /** Eksposur tone-mapping terkini dari pencahayaan siang-malam (diterapkan renderer di main.ts). */
+  public getToneMappingExposure(): number {
+    return this.weatherSky.exposure;
+  }
+
   private updateCloudMatrices() {
     this.clouds.updateMatrices();
   }
