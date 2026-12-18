@@ -1,8 +1,7 @@
 // Aturan progresi ekspansi & usaha (pure, tanpa DOM/Three.js):
-// 0. Rapikan & Cat Bangunan → syarat Taman Hias & Fasad Mewah.
-// 0b. Fasad Mewah: sudah Cat Bangunan + kamar 101–103 terisi penuh.
-// 1. Lantai 2 Blok A: kamar Lt.1 Blok A (101–103) terisi penuh + 5 kebutuhan pokok lengkap + Fasad Mewah terpasang.
-// 1b. Tema Kos: Lantai 2 Blok A jadi + kamar Lt.2 Blok A (201–203) terisi penuh.
+// 0. Rapikan & Cat Bangunan → syarat Taman Hias.
+// 1. Lantai 2 Blok A: kamar Lt.1 Blok A (101–103) terisi penuh + 5 kebutuhan pokok lengkap.
+// 1b. Renovasi Kos Mewah Modern & Tema Kos: Lantai 2 jadi + kamar Lt.2 Blok A (201–203) terisi penuh.
 // 2. Lahan Blok B: Lantai 2 Blok A jadi + kamar Lt.2 Blok A (201–203) terisi penuh + 5 kebutuhan pokok lengkap.
 // 3. Lantai 2 Blok B: Lantai 2 Blok A + Blok B ada + kamar Lt.1 Blok B (301–303) terisi penuh + 5 kebutuhan pokok lengkap.
 // 4. Rekrut Kang Ujang: Lahan Blok B sudah dibeli + kamar Lt.1 Blok B (301–303) terisi penuh.
@@ -80,13 +79,9 @@ export function groundFloorFurnitureComplete(state: GameState): boolean {
   return floorEssentialsComplete(state, 'A', 1);
 }
 
-/** Syarat bangun Lantai 2 Blok A (aturan 1): kamar 101–103 penuh, 7 pokok lengkap, & Fasad Mewah terpasang. */
+/** Syarat bangun Lantai 2 Blok A: kamar 101–103 penuh dan 5 kebutuhan pokok lengkap. */
 export function canBuildFloor2(state: GameState): boolean {
-  return (
-    groundFloorFullyOccupied(state) &&
-    groundFloorFurnitureComplete(state) &&
-    Boolean(state.upgrades.fasad_mewah)
-  );
+  return groundFloorFullyOccupied(state) && groundFloorFurnitureComplete(state);
 }
 
 /** Kamar Lantai 2 Blok A (201–203) semua terisi. */
@@ -144,9 +139,9 @@ export function canBuyTamanMewah(state: GameState): boolean {
   return isBuildingPainted(state);
 }
 
-/** Syarat beli Renovasi Fasad Mewah: bangunan sudah dicat + kamar 101–103 terisi penuh. */
+/** Syarat beli Renovasi Kos Mewah Modern: Lantai 2 sudah dibangun dan kamar 201–203 penuh. */
 export function canBuyFasadMewah(state: GameState): boolean {
-  return isBuildingPainted(state) && groundFloorFullyOccupied(state);
+  return Boolean(state.upgrades.lantai_2) && floor2RoomsFilled(state);
 }
 
 /** Syarat buka kustomisasi Tema Kos: Lantai 2 sudah jadi + kamar 201–203 terisi penuh. */
@@ -342,16 +337,16 @@ export function getUpgradeRequirements(
     ];
   }
   if (upgradeId === 'fasad_mewah') {
-    const rooms = roomsOf(state, 'A', 1);
+    const rooms = roomsOf(state, 'A', 2);
     const total = Math.max(rooms.length, 3);
     return [
       {
-        label: 'Rapikan & Cat Bangunan dulu',
-        met: isBuildingPainted(state),
+        label: 'Bangun Lantai 2 Blok A dulu',
+        met: Boolean(state.upgrades.lantai_2),
       },
       {
-        label: `Kamar 101–103 terisi (${occupiedCount(rooms)}/${total})`,
-        met: groundFloorFullyOccupied(state),
+        label: `Penuhi kamar 201–203 (${occupiedCount(rooms)}/${total})`,
+        met: floor2RoomsFilled(state),
       },
     ];
   }
@@ -366,10 +361,6 @@ export function getUpgradeRequirements(
       {
         label: `5 pokok kamar 101–103 lengkap (${essentialsCompleteCount(rooms)}/${total} kamar)`,
         met: groundFloorFurnitureComplete(state),
-      },
-      {
-        label: 'Renovasi Fasad Mewah Blok A terpasang',
-        met: Boolean(state.upgrades.fasad_mewah),
       },
     ];
   }
@@ -451,15 +442,15 @@ export function getUpgradeRequirements(
   return [];
 }
 
-/** Ringkasan syarat yang belum terpenuhi untuk Fasad Mewah (untuk pesan toast). */
+/** Ringkasan syarat yang belum terpenuhi untuk Renovasi Kos Mewah Modern. */
 export function fasadMewahMissingRequirements(state: GameState): string[] {
   const missing: string[] = [];
-  if (!isBuildingPainted(state)) {
-    missing.push('Rapikan & Cat Bangunan dulu');
+  if (!state.upgrades.lantai_2) {
+    missing.push('bangun Lantai 2 Blok A dulu');
   }
-  const rooms = roomsOf(state, 'A', 1);
-  if (!groundFloorFullyOccupied(state)) {
-    missing.push(`penuhi kamar 101–103 (${occupiedCount(rooms)}/${Math.max(rooms.length, 3)})`);
+  const rooms = roomsOf(state, 'A', 2);
+  if (!floor2RoomsFilled(state)) {
+    missing.push(`penuhi kamar 201–203 (${occupiedCount(rooms)}/${Math.max(rooms.length, 3)})`);
   }
   return missing;
 }
@@ -475,9 +466,6 @@ export function floor2MissingRequirements(state: GameState): string[] {
     missing.push(
       `lengkapi 5 kebutuhan pokok kamar 101–103 (${essentialsCompleteCount(rooms)}/${Math.max(rooms.length, 3)} kamar)`,
     );
-  }
-  if (!state.upgrades.fasad_mewah) {
-    missing.push('pasang Renovasi Fasad Mewah Blok A dulu');
   }
   return missing;
 }

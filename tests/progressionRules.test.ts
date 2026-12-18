@@ -58,7 +58,7 @@ function furnishEssentials(state: GameState, ids: number[], upgraded = false): v
   }
 }
 
-test('aturan 1: Lantai 2 butuh kamar dasar penuh + 5 kebutuhan pokok + Fasad Mewah terpasang', () => {
+test('aturan 1: Lantai 2 butuh kamar dasar penuh + 5 kebutuhan pokok, tanpa Renovasi Mewah lebih dulu', () => {
   const st = createInitialState();
   assert.equal(canBuildFloor2(st), false);
   for (const id of [101, 102, 103]) fillRoom(st, id);
@@ -71,16 +71,12 @@ test('aturan 1: Lantai 2 butuh kamar dasar penuh + 5 kebutuhan pokok + Fasad Mew
   assert.equal(roomEssentialsCount(st.rooms[0]), ESSENTIAL_FURNITURE_COUNT);
   assert.equal(isRoomEssentialsComplete(st.rooms[0]), true);
   assert.equal(groundFloorFurnitureComplete(st), true);
-  assert.equal(canBuildFloor2(st), false, 'Fasad Mewah belum terpasang');
-
-  st.upgrades.fasad_mewah = true;
-  assert.equal(canBuildFloor2(st), true);
+  assert.equal(canBuildFloor2(st), true, 'Renovasi Mewah bukan syarat untuk membangun Lt.2');
 
   // Versi upgrade (Springbed, AC, Meja Setup) juga dihitung lengkap tanpa perlu versi dasar
   const stUp = createInitialState();
   for (const id of [101, 102, 103]) fillRoom(stUp, id);
   furnishEssentials(stUp, [101, 102, 103], true);
-  stUp.upgrades.fasad_mewah = true;
   assert.equal(canBuildFloor2(stUp), true);
 
   // Salah satu dari 5 pokok hilang (misal kloset) -> gagal lagi
@@ -115,7 +111,7 @@ test('aturan 4 & checklist: laundry butuh penjaga kos dan checklist Renovasi aku
   assert.equal(hasKosGuard(st), true);
 
   const lt2Reqs = getUpgradeRequirements(st, 'lantai_2');
-  assert.equal(lt2Reqs.length, 3);
+  assert.equal(lt2Reqs.length, 2);
   assert.equal(lt2Reqs.every((r) => !r.met), true);
 
   const liftReqs = getUpgradeRequirements(st, 'lift');
@@ -134,11 +130,9 @@ test('pengingat Pak RT Hendra muncul berurutan saat syarat tiap tahap (1–6) te
   const st = createInitialState();
   assert.equal(getNextExpansionReminder(st), null);
 
-  // Tahap 1: Lantai 2 Blok A (butuh kamar penuh + 7 pokok + Fasad Mewah)
+  // Tahap 1: Lantai 2 Blok A (butuh kamar dasar penuh + 5 pokok)
   for (const id of [101, 102, 103]) fillRoom(st, id);
   furnishEssentials(st, [101, 102, 103]);
-  assert.equal(getNextExpansionReminder(st), null, 'belum muncul sebelum Fasad Mewah');
-  st.upgrades.fasad_mewah = true;
   assert.equal(getNextExpansionReminder(st)?.id, 'lantai_2');
   st.seenExpansionReminders = ['lantai_2'];
   assert.equal(getNextExpansionReminder(st), null, 'tidak spam setelah sudah tampil');
@@ -186,29 +180,29 @@ test('pengingat Pak RT Hendra muncul berurutan saat syarat tiap tahap (1–6) te
   assert.equal(getNextExpansionReminder(st), null);
 });
 
-test('aturan renovasi berjenjang: Cat → Taman & Fasad Mewah, Lt.2 Penuh → Tema Kos, Blok B Lt.1 Penuh → Laundry', () => {
+test('aturan renovasi berjenjang: Cat membuka Taman; Lt.2 penuh membuka Fasad Mewah & Tema Kos', () => {
   const st = createInitialState();
 
-  // Awal kumuh: belum dicat → Taman & Fasad Mewah terkunci
+  // Awal kumuh: belum dicat → Taman terkunci, dan Fasad Mewah masih menunggu Lt.2.
   assert.equal(isBuildingPainted(st), false);
   assert.equal(canBuyTamanMewah(st), false);
   assert.equal(canBuyFasadMewah(st), false);
 
-  // Setelah Rapikan & Cat Bangunan → Taman terbuka, Fasad Mewah masih tunggu 101–103 penuh
   st.exteriorPaint = 'krem_cerah';
   assert.equal(isBuildingPainted(st), true);
   assert.equal(canBuyTamanMewah(st), true);
   assert.equal(canBuyFasadMewah(st), false);
 
-  for (const id of [101, 102, 103]) fillRoom(st, id);
-  assert.equal(canBuyFasadMewah(st), true);
-
-  // Tema Kos butuh Lantai 2 jadi + kamar 201–203 penuh
-  assert.equal(canUseKosTheme(st), false);
+  // Setelah Lt.2 dibangun, renovasi tetap terkunci sampai kamar 201–203 terisi penuh.
   st.upgrades.lantai_2 = true;
   st.rooms.push(createRoom(201, 2, 'A'), createRoom(202, 2, 'A'), createRoom(203, 2, 'A'));
-  assert.equal(canUseKosTheme(st), false);
+  assert.equal(canBuyFasadMewah(st), false);
+  assert.deepEqual(getUpgradeRequirements(st, 'fasad_mewah').map((r) => r.met), [true, false]);
   for (const id of [201, 202, 203]) fillRoom(st, id);
+  assert.equal(canBuyFasadMewah(st), true);
+  assert.deepEqual(getUpgradeRequirements(st, 'fasad_mewah').map((r) => r.met), [true, true]);
+
+  // Tema Kos memakai syarat Lt.2 jadi + kamar 201–203 penuh yang sama.
   assert.equal(canUseKosTheme(st), true);
 
   // Kang Ujang butuh Blok B + kamar 301–303 penuh

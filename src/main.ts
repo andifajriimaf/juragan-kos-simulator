@@ -1001,7 +1001,7 @@ class JuraganKosGame {
         if (id === 'fasad_mewah' && !canBuyFasadMewah(this.state)) {
           sfx.playAlert();
           this.toast(
-            `Fasad Mewah belum bisa dibangun. Syarat: ${fasadMewahMissingRequirements(this.state).join(' + ')}.`,
+            `Renovasi Kos Mewah Modern belum bisa dibeli. Syarat: ${fasadMewahMissingRequirements(this.state).join(' + ')}.`,
             'warn'
           );
           return;
