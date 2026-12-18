@@ -470,10 +470,15 @@ export function makeWallTexture(): THREE.CanvasTexture {
     (ctx, w, h) => {
       ctx.fillStyle = '#f8e6d2';
       ctx.fillRect(0, 0, w, h);
+      let seed = 5501;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
       for (let i = 0; i < 160; i++) {
-        const x = Math.random() * w;
-        const y = Math.random() * h;
-        const r = 12 + Math.random() * 44;
+        const x = rand() * w;
+        const y = rand() * h;
+        const r = 12 + rand() * 44;
         ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 252, 245, 0.22)' : 'rgba(214, 178, 142, 0.15)';
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -482,7 +487,34 @@ export function makeWallTexture(): THREE.CanvasTexture {
       // Fine sunlit stucco plaster grain
       for (let i = 0; i < 1400; i++) {
         ctx.fillStyle = i % 2 === 0 ? 'rgba(128, 98, 72, 0.08)' : 'rgba(255, 255, 255, 0.11)';
-        ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+        ctx.fillRect(rand() * w, rand() * h, 2, 2);
+      }
+      // Elusan plester (trowel) tipis — permukaan terasa buatan tangan, bukan bidang datar
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 34; i++) {
+        const x = rand() * w;
+        const y = rand() * h;
+        const len = 60 + rand() * 140;
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.12)' : 'rgba(196, 164, 132, 0.1)';
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + len * 0.5, y + (rand() - 0.5) * 14, x + len, y + (rand() - 0.5) * 8);
+        ctx.stroke();
+      }
+      // Rambut retak plester halus (tipis, kontras rendah)
+      ctx.strokeStyle = 'rgba(122, 100, 82, 0.3)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 4; i++) {
+        let cx = rand() * w;
+        let cy = rand() * h;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        for (let s = 0; s < 6; s++) {
+          cx += (rand() - 0.5) * 26;
+          cy += 12 + rand() * 16;
+          ctx.lineTo(cx, cy);
+        }
+        ctx.stroke();
       }
     },
     4,
@@ -497,14 +529,57 @@ export function makeWoodTexture(base = '#874f26', grain = '#633516'): THREE.Canv
     (ctx, w, h) => {
       ctx.fillStyle = base;
       ctx.fillRect(0, 0, w, h);
+      let seed = 9187;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      // Serat kayu halus (pores) — banyak garis tipis bergelombang searah serat
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 180; i++) {
+        const y = rand() * h;
+        ctx.strokeStyle = i % 3 === 0 ? grain : 'rgba(0, 0, 0, 0.12)';
+        ctx.globalAlpha = 0.08 + rand() * 0.12;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(
+          w * 0.33,
+          y + (rand() - 0.5) * 6,
+          w * 0.66,
+          y + (rand() - 0.5) * 6,
+          w,
+          y + (rand() - 0.5) * 4
+        );
+        ctx.stroke();
+      }
+      // Pita warna kayu bergelombang
       ctx.strokeStyle = grain;
       ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.26;
       for (let y = 6; y < h; y += 14) {
-        ctx.globalAlpha = 0.32;
         ctx.beginPath();
         ctx.moveTo(0, y);
         ctx.bezierCurveTo(w * 0.33, y + 4, w * 0.66, y - 4, w, y);
         ctx.stroke();
+      }
+      // Mata kayu (knots) — cincin gelap konsentris
+      for (const [kx, ky, kr] of [
+        [70, 62, 13],
+        [188, 161, 9],
+      ] as const) {
+        ctx.strokeStyle = grain;
+        ctx.lineWidth = 2;
+        for (let ring = kr; ring > 0; ring -= 3) {
+          ctx.globalAlpha = ring === kr ? 0.24 : 0.16;
+          ctx.beginPath();
+          ctx.ellipse(kx, ky, ring, ring * 0.62, 0.4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 0.2;
+        ctx.fillStyle = grain;
+        ctx.beginPath();
+        ctx.ellipse(kx, ky, 3.2, 2, 0.4, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.globalAlpha = 1;
     },
