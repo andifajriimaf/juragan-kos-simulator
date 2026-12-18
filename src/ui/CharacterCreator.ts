@@ -310,8 +310,8 @@ export class CharacterCreatorUI {
       if (!rig.group.parent) this.liveScene.add(rig.group);
       rig.update(0.016);
       frameCameraToRig(this.liveCamera, rig.group, 1.06);
-      // Play cheerful waving/celebrate animation whenever selected!
-      rig.playGesture?.('celebrate', 2.4);
+      // Play cheerful waving animation whenever selected!
+      rig.playGesture?.('wave', 2.4);
 
       const targetWrap = document.getElementById(isIbu ? 'picker-wrap-ibu' : 'picker-wrap-bapak');
       if (targetWrap && this.liveCanvas.parentElement !== targetWrap) {
