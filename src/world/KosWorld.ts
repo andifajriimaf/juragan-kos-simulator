@@ -163,6 +163,7 @@ import {
   makeWallTexture,
   makeWoodTexture,
 } from './stylized';
+import { getDetailTexture, pickDetailKind } from './detailTextures';
 import {
   AnimatedFbxCharacter,
   attachContactShadow,
@@ -1388,10 +1389,12 @@ export class KosWorld {
     roughness = 0.78,
     map?: THREE.Texture
   ): THREE.MeshStandardMaterial {
+    // Material polos (tanpa tekstur dari pemanggil) tetap diberi tekstur detail mikro prosedural
+    // yang netral & kontras rendah, supaya permukaannya tidak terlihat seperti plastik datar.
+    const surfaceMap = map ?? getDetailTexture(pickDetailKind(roughness));
     if (this.isAndroidGpu) {
       // Fast Lambert shader on Android GPUs (3x-4x faster fragment throughput on Adreno 610/Mali, same crisp colors & textures!)
-      const lambertParams: THREE.MeshLambertMaterialParameters = { color };
-      if (map) lambertParams.map = map;
+      const lambertParams: THREE.MeshLambertMaterialParameters = { color, map: surfaceMap };
       return new THREE.MeshLambertMaterial(lambertParams) as unknown as THREE.MeshStandardMaterial;
     }
     const useBump = Boolean(map) && !this.isMobileGpu;
@@ -1404,8 +1407,8 @@ export class KosWorld {
       roughness,
       metalness: 0.04,
       flatShading: false,
+      map: surfaceMap,
     };
-    if (map) params.map = map;
     if (useBump && this.sharedBumpMap) {
       params.bumpMap = this.sharedBumpMap;
       params.bumpScale = 0.025;
