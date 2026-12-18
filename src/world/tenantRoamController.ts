@@ -97,7 +97,17 @@ export function updateTenantRoamStep(
     updateRoamIdleMode(host, rv, idx, rState, state, dt, rig, roam, pos);
   } else {
     updateRoamWalking(host, rv, idx, rState, state, dt, rig, roam, pos);
+  }
 
+  // Keep ground-floor tenant feet flush on top of sidewalk (0.13), veranda tiles (0.145), and room floor (0.16)
+  if (pos.y < 1.2 && roam.mode !== 'away_outside') {
+    if (pos.z >= 6.02 && pos.y < 0.13) {
+      pos.y = 0.13;
+    } else if (pos.z <= -1.04 && pos.z >= -3.5 && pos.y < 0.145) {
+      pos.y = 0.145;
+    } else if (pos.z < -3.5 && pos.y < 0.16) {
+      pos.y = 0.16;
+    }
   }
 
   const nearOwnDoor =
@@ -116,6 +126,17 @@ export function updateTenantRoamStep(
 function updateRoamIdleMode(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx: number, rState: RoomState | undefined, state: GameState, dt: number, rig: AnimatedFbxCharacter, roam: TenantRoamState, pos: THREE.Vector3): void {
   if (roam.mode === 'hangout' || roam.mode === 'in_room_brief' || roam.mode === 'away_outside') {
     rig.setWalking(false);
+    // If the bench this tenant was sitting on was removed (e.g. replaced by Kolam Koi Tengah), stand them up immediately
+    if (roam.sitAtHangout && roam.benchSeat) {
+      const seats = getYardBenchSeats(Boolean(state.upgrades.kolam_mewah));
+      const seatStillExists = seats.some(
+        (s) => Math.hypot(s[0] - roam.benchSeat![0], s[1] - roam.benchSeat![1]) < 0.35
+      );
+      if (!seatStillExists) {
+        roam.sitAtHangout = false;
+        roam.benchSeat = undefined;
+      }
+    }
     const atBenchSeat =
       roam.mode === 'hangout' &&
       Boolean(roam.sitAtHangout && roam.benchSeat) &&
