@@ -402,6 +402,7 @@ function buildMotorbikeRider(host: VehicleFactoryHost, bike: THREE.Group, helmet
       bike.updateMatrixWorld(true);
       rig.setWalking(false);
       rig.setSitting(true);
+      rig.setRiding?.(true);
       // safeDt is clamped to 0.05s inside rig.update(), so step 25x after attaching to reach 100% seated pose!
       for (let step = 0; step < 25; step++) {
         rig.update(0.05);

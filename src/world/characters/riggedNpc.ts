@@ -262,6 +262,7 @@ export function createRiggedGlbNpc(
   let sprinting = false;
   let holdingPhone = false;
   let sitting = false;
+  let riding = false;
   let carrying = false;
   let carryStyle: CarryStyle = 'two_hand';
   let hasUmbrella = false;
@@ -270,6 +271,7 @@ export function createRiggedGlbNpc(
   let umbrellaBlend = 0;
   let sprintBlend = 0;
   let phoneBlend = 0;
+  let rideBlend = 0;
   let wasSitting = false;
   let wasCarrying = false;
   let gestureTimer = 0;
@@ -385,6 +387,10 @@ export function createRiggedGlbNpc(
     setCarrying(c: boolean, style: CarryStyle = 'two_hand') {
       carrying = c;
       if (c) carryStyle = style;
+    },
+    /** Nunggang motor/boncengan: saat duduk, kedua tangan menggenggam stang (bukan di paha). */
+    setRiding(r: boolean) {
+      riding = r;
     },
     setUmbrella(visible: boolean, canopyHex = 0x2563eb) {
       hasUmbrella = visible;
@@ -503,6 +509,7 @@ export function createRiggedGlbNpc(
       sprintBlend += ((walking && sprinting && !sitting ? 1 : 0) - sprintBlend) * Math.min(1, safeDt * 9);
       const wantsPhonePose = holdingPhone && !walking && !sitting && !carrying && gestureTimer <= 0;
       phoneBlend += ((wantsPhonePose ? 1 : 0) - phoneBlend) * Math.min(1, safeDt * 10);
+      rideBlend += ((riding && sitting ? 1 : 0) - rideBlend) * Math.min(1, safeDt * 8);
 
       if (sitBlend > 0.01) {
         wasSitting = true;
@@ -534,6 +541,15 @@ export function createRiggedGlbNpc(
             // Keep right hand holding umbrella handle close to shoulder so canopy centers over head!
             aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
             aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
+          }
+        }
+        if (rideBlend > 0.01) {
+          // Pegangan stang motor: lengan ke depan-bawah, siku menekuk memegang handlebar
+          aimBoneToward(bArmL, bForeL, 0.22, -0.5, 0.84, rideBlend);
+          aimBoneToward(bForeL, bHandL, -0.16, -0.18, 0.97, rideBlend);
+          if (umbrellaBlend <= 0.01) {
+            aimBoneToward(bArmR, bForeR, -0.22, -0.5, 0.84, rideBlend);
+            aimBoneToward(bForeR, bHandR, 0.16, -0.18, 0.97, rideBlend);
           }
         }
       } else if (wasSitting) {

@@ -93,6 +93,7 @@ function updateOjolRidingIn(host: OjolSystemHost, oj: NonNullable<OjolSystemHost
         sc.group.rotation.y = Math.PI / 2;
         // Dismount onto the sidewalk right beside the rear delivery bag!
         oj.setSitting(false);
+        oj.setRiding?.(false);
         oj.setWalking(false);
         oj.group.position.set(parkX - 0.55, 0.13, 7.12);
         oj.group.rotation.y = 0; // Face the rear delivery bag (+Z)
@@ -133,6 +134,7 @@ function updateOjolRidingIn(host: OjolSystemHost, oj: NonNullable<OjolSystemHost
         oj.group.position.set(sc.group.position.x - dir * 0.14, OJOL_RIDER_SEAT_Y, sc.group.position.z);
         oj.group.rotation.y = sc.group.rotation.y;
         oj.setSitting(true);
+        oj.setRiding?.(true);
         oj.setWalking(false);
       }
 }
@@ -205,6 +207,7 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
           sc.group.rotation.y = faceYaw;
           doj.rig.setWalking(false);
           doj.rig.setSitting(true);
+          doj.rig.setRiding?.(true);
           doj.rig.group.position.set(sc.group.position.x - dir * 0.14, OJOL_RIDER_SEAT_Y, sc.group.position.z);
           doj.rig.group.rotation.y = faceYaw;
         } else {

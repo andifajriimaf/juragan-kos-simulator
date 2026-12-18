@@ -3435,6 +3435,7 @@ export class KosWorld {
           oj.group.rotation.y = faceYaw;
           oj.setWalking(false);
           oj.setSitting(true);
+          oj.setRiding?.(true);
           oj.setCarrying(false);
 
           // Realistic kraft cardboard parcel / food box (hidden until driver opens the rear bag after parking!)
@@ -3470,6 +3471,7 @@ export class KosWorld {
       if (this.ojolBadge) this.ojolBadge.visible = false;
       this.ojolRig.setCarrying(false);
       this.ojolRig.setSitting(false);
+      this.ojolRig.setRiding?.(false);
       this.ojolRig.playGesture?.('nod', 0.8);
       if (this.departingOjol) {
         removeAndDispose(this.scene, this.departingOjol.rig.group);

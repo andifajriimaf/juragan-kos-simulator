@@ -26,6 +26,8 @@ export interface AnimatedFbxCharacter {
   setSprinting?: (sprinting: boolean) => void;
   setHoldingPhone?: (holding: boolean, instant?: boolean) => void;
   setSitting: (sitting: boolean) => void;
+  /** Duduk sambil nunggang motor: kedua tangan menggenggam stang. */
+  setRiding?: (riding: boolean) => void;
   setCarrying: (carrying: boolean, style?: CarryStyle) => void;
   setUmbrella: (visible: boolean, canopyHex?: number) => void;
   setRaincoat?: (visible: boolean, colorHex?: number) => void;
