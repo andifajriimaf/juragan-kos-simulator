@@ -42,7 +42,7 @@ export function performTrashInteraction(host: YardTrashHost, trashId?: string): 
       host.clampRating(0.08, 'cleanliness');
       host.recordDailyActivity();
       sfx.playSweep();
-      host.setPlayerHandProp('broom', 1.6);
+      host.setPlayerHandProp('broom', 0.75);
       host.spawnPlayerFeedback(sweptManually ? 'sparkle' : 'dust');
       host.toast(
         sweptManually
@@ -117,7 +117,7 @@ export function performYardChoreInteraction(host: YardTrashHost): void {
           host.clampRating(0.05 * cleared, 'cleanliness');
           sfx.playSweep();
           host.playPlayerGesture('repair', 1.0);
-          host.setPlayerHandProp('broom', 1.8);
+          host.setPlayerHandProp('broom', 0.75);
           host.spawnPlayerFeedback('sparkle');
           host.toast(`Semua ${cleared} sampah halaman disapu bersih! +${formatRupiah(pay)}.`);
           host.syncAndSave();
@@ -168,7 +168,7 @@ export function performYardChoreInteraction(host: YardTrashHost): void {
       }
       sfx.playSweep();
       host.playPlayerGesture('repair', 1.0);
-      host.setPlayerHandProp(isMorning ? 'broom' : 'watering', 1.8);
+      host.setPlayerHandProp(isMorning ? 'broom' : 'watering', isMorning ? 0.75 : 1.5);
       host.spawnPlayerFeedback('sparkle');
       const trashNote = clearedYard > 0 ? ` (${clearedYard} sampah halaman ikut bersih!)` : '';
       host.toast(

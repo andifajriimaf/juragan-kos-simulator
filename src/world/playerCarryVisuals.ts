@@ -13,6 +13,7 @@ export interface PlayerCarryVisualsHost {
   readonly playerRoot: THREE.Group;
   readonly playerRig: AnimatedFbxCharacter | null;
   readonly rooms: ReadonlyArray<PlayerCarryRoomSlot>;
+  readonly carryingPlant?: boolean;
   playerLaundryBasket: THREE.Group | null;
   playerBasketDirtyGroup: THREE.Group | null;
   playerBasketCleanGroup: THREE.Group | null;
@@ -133,8 +134,8 @@ export function syncPlayerCarryPropsVisuals(host: PlayerCarryVisualsHost, state:
   }
 
   host.playerLaundryBasket.visible = Boolean(held);
-  const carryAny = Boolean(held) || carryingPkg || carryingKresek;
-  host.playerRig?.setCarrying(carryAny, showKresek ? 'one_hand' : 'two_hand');
+  const carryAny = Boolean(held) || carryingPkg || carryingKresek || Boolean(host.carryingPlant);
+  host.playerRig?.setCarrying(carryAny, showKresek && !host.carryingPlant ? 'one_hand' : 'two_hand');
   if (held && host.playerBasketDirtyGroup && host.playerBasketCleanGroup) {
     host.playerBasketDirtyGroup.visible = !held.clean;
     host.playerBasketCleanGroup.visible = held.clean;

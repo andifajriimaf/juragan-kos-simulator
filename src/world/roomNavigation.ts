@@ -64,6 +64,7 @@ export interface ExitRoomWaypointContext {
   floor2Y: number;
   elevatorVisible: boolean;
   koiPondVisible: boolean;
+  tamanPondVisible?: boolean;
   random?: () => number;
 }
 
@@ -81,6 +82,7 @@ export function buildExitRoomWaypointsInRoom(
     floor2Y: ctx.floor2Y,
     useLift,
     destinationX: spot[0],
+    tamanPondVisible: ctx.tamanPondVisible,
   });
   // If central Koi Pond is active, insert clean detour waypoints around pond + flank benches
   if (ctx.koiPondVisible && wps.length > 0) {

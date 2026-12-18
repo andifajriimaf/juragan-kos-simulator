@@ -55,11 +55,12 @@ export interface ExitRoomWaypointInput {
   floor2Y: number;
   useLift: boolean;
   destinationX: number;
+  tamanPondVisible?: boolean;
 }
 
 /** Builds the fixed part of a room-exit route; lift selection stays with the caller. */
 export function getExitRoomBaseWaypoints(input: ExitRoomWaypointInput): TenantWaypoint[] {
-  const { floor, block, centerX, floor2Y, useLift, destinationX } = input;
+  const { floor, block, centerX, floor2Y, useLift, destinationX, tamanPondVisible } = input;
   const wps: TenantWaypoint[] = [];
   if (floor === 2) {
     wps.push({ x: centerX, y: floor2Y, z: -2.22 });
@@ -75,6 +76,10 @@ export function getExitRoomBaseWaypoints(input: ExitRoomWaypointInput): TenantWa
     }
   } else {
     wps.push({ x: centerX, y: 0.08, z: -1.95 });
+    if (block === 'A' && centerX < -2.0 && tamanPondVisible) {
+      wps.push({ x: 0.0, y: 0.08, z: -1.95 });
+      wps.push({ x: 0.0, y: 0.0, z: -0.4 });
+    }
     if (block === 'B') wps.push({ x: 11.8, y: 0, z: -0.35 });
   }
   return wps;

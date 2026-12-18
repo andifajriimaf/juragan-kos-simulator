@@ -234,25 +234,28 @@ export function steerAroundActors(
   }
 
   // Steer NPCs smoothly around the compact central luxury koi pond without stuttering (tangent matches travel direction!)
-  if (koiPondVisible && pos.y < 1.8) {
+  if (koiPondVisible && !skipBench && pos.y < 1.8) {
     const px = 7.45 - pos.x;
     const pz = 1.65 - pos.z;
     const pd = Math.hypot(px, pz);
     if (pd > 0.001 && pd < 2.65) {
       const outX = -px / pd;
       const outZ = -pz / pd;
-      // Pick whichever tangent (CW or CCW) aligns with the NPC's intended forward direction so it NEVER fights itself!
-      let tangX = -outZ;
-      let tangZ = outX;
-      if (tangX * fx + tangZ * fz < 0) {
-        tangX = -tangX;
-        tangZ = -tangZ;
+      const movingAwayFromPond = fx * outX + fz * outZ;
+      if (movingAwayFromPond <= 0.2 || pd < 2.15) {
+        // Pick whichever tangent (CW or CCW) aligns with the NPC's intended forward direction so it NEVER fights itself!
+        let tangX = -outZ;
+        let tangZ = outX;
+        if (tangX * fx + tangZ * fz < 0) {
+          tangX = -tangX;
+          tangZ = -tangZ;
+        }
+        const tRamp = 1 - pd / 2.65;
+        const pushTang = movingAwayFromPond > 0.2 ? 0 : tRamp * 1.75;
+        const pushOut = pd < 2.25 ? ((2.25 - pd) / 0.45) * 1.9 : 0;
+        steerX += tangX * pushTang + outX * pushOut;
+        steerZ += tangZ * pushTang + outZ * pushOut;
       }
-      const tRamp = 1 - pd / 2.65;
-      const pushTang = tRamp * 1.75;
-      const pushOut = pd < 2.25 ? ((2.25 - pd) / 0.45) * 1.9 : 0;
-      steerX += tangX * pushTang + outX * pushOut;
-      steerZ += tangZ * pushTang + outZ * pushOut;
     }
   }
   const rx = fx + steerX;

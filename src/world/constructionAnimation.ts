@@ -3,6 +3,14 @@ import { removeAndDispose } from './disposeObject.ts';
 
 export type ConstructionKind =
   | 'cat_bangunan'
+  | 'fasad_mewah'
+  | 'tema_kos'
+  | 'taman_mewah'
+  | 'kolam_mewah'
+  | 'rak_sepatu'
+  | 'dispenser_bersama'
+  | 'fasilitas'
+  | 'yard_decor'
   | 'lantai_2'
   | 'lahan_baru'
   | 'lift'
