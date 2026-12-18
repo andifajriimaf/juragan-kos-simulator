@@ -50,11 +50,22 @@ export interface DepartingWarungCustomerRef {
   readonly exitZ: number;
 }
 
+export interface KoiJumpAnimationRef {
+  readonly interval: number;
+  readonly phase: number;
+  readonly duration: number;
+  readonly height: number;
+  readonly splashGroup: THREE.Group;
+  readonly splashRing: THREE.Mesh;
+  readonly splashDrops: readonly THREE.Mesh[];
+}
+
 export interface KoiFishRef {
   readonly mesh: THREE.Object3D;
   readonly radius: number;
   readonly speed: number;
   readonly phase: number;
+  readonly jump?: KoiJumpAnimationRef;
 }
 
 export interface KoiDropRef {
@@ -86,6 +97,8 @@ const LAUNDRY_DOOR_SENSOR_RADIUS = 1.35;
 const KOI_POND_CENTER_X = 7.45;
 const KOI_POND_CENTER_Z = 1.65;
 const KOI_POND_CULL_RADIUS = 20;
+const KOI_SPLASH_DURATION = 0.82;
+const KOI_WATER_SURFACE_Y = 0.255;
 
 function removeAndDisposeNode(root: THREE.Object3D): void {
   root.parent?.remove(root);
@@ -291,8 +304,52 @@ export function stepKoiPondAnimation(
   for (let i = 0; i < host.kolamMewahKoi.length; i++) {
     const koi = host.kolamMewahKoi[i];
     const ang = elapsed * koi.speed + koi.phase;
-    koi.mesh.position.x = KOI_POND_CENTER_X + Math.cos(ang) * koi.radius;
-    koi.mesh.position.z = KOI_POND_CENTER_Z + Math.sin(ang) * koi.radius;
+    const x = KOI_POND_CENTER_X + Math.cos(ang) * koi.radius;
+    const z = KOI_POND_CENTER_Z + Math.sin(ang) * koi.radius;
+    let y = KOI_WATER_SURFACE_Y;
+
+    const jump = koi.jump;
+    if (jump) {
+      const cycleTime = (elapsed + jump.phase) % jump.interval;
+      const jumping = cycleTime < jump.duration;
+      if (jumping) {
+        y += Math.sin((cycleTime / jump.duration) * Math.PI) * jump.height;
+      }
+
+      const splashElapsed = cycleTime - jump.duration;
+      const splashActive = splashElapsed >= 0 && splashElapsed < KOI_SPLASH_DURATION;
+      if (jump.splashGroup.visible !== splashActive) jump.splashGroup.visible = splashActive;
+      if (splashActive) {
+        const splashProgress = splashElapsed / KOI_SPLASH_DURATION;
+        const entryElapsed = elapsed - splashElapsed;
+        const entryAng = entryElapsed * koi.speed + koi.phase;
+        jump.splashGroup.position.set(
+          KOI_POND_CENTER_X + Math.cos(entryAng) * koi.radius,
+          0,
+          KOI_POND_CENTER_Z + Math.sin(entryAng) * koi.radius
+        );
+        const ringScale = 0.22 + splashProgress * 0.82;
+        jump.splashRing.scale.set(ringScale, ringScale, 1);
+        if (jump.splashRing.material instanceof THREE.MeshBasicMaterial) {
+          jump.splashRing.material.opacity = (1 - splashProgress) * 0.52;
+        }
+
+        const dropRadius = 0.05 + splashProgress * 0.28;
+        const dropHeight = Math.sin(splashProgress * Math.PI) * 0.2;
+        for (let di = 0; di < jump.splashDrops.length; di++) {
+          const drop = jump.splashDrops[di];
+          const dropAng = (di / jump.splashDrops.length) * Math.PI * 2 + koi.phase;
+          drop.position.set(
+            Math.cos(dropAng) * dropRadius,
+            0.316 + dropHeight,
+            Math.sin(dropAng) * dropRadius
+          );
+          if (!drop.visible) drop.visible = true;
+        }
+      }
+    }
+
+    koi.mesh.position.set(x, y, z);
     koi.mesh.rotation.y = -ang + (koi.speed > 0 ? 0 : Math.PI);
   }
 

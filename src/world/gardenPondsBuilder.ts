@@ -5,6 +5,7 @@ import { makeWoodTexture } from './stylized';
 import { getPropTexture } from './propTextures';
 import { getEdgeFoamTexture, getSkyReflectionTexture, getWaterRippleTexture } from './waterTextures';
 import type { ButterflyRef, FernSwayRef } from './gardenLifeSystem';
+import type { KoiFishRef } from './sideBusinessAnimSystem';
 
 export interface GardenPondsHost {
   readonly scene: THREE.Scene;
@@ -16,7 +17,7 @@ export interface GardenPondsHost {
   readonly fountainDrops: THREE.Mesh[];
   readonly fountainRipples: THREE.Mesh[];
   readonly kolamMewahDrops: { mesh: THREE.Mesh; angle: number; phase: number; tier: number }[];
-  readonly kolamMewahKoi: { mesh: THREE.Group; radius: number; speed: number; phase: number }[];
+  readonly kolamMewahKoi: KoiFishRef[];
   readonly kolamMewahRipples: THREE.Mesh[];
   readonly tamanFerns: FernSwayRef[];
   readonly kolamFerns: FernSwayRef[];
@@ -751,6 +752,8 @@ function buildCentralKoiLife(
     [0xf8fafc, 0xef4444],
     [0xfb923c, 0x1e293b],
   ];
+  const splashRingGeometry = new THREE.RingGeometry(0.28, 0.34, 20);
+  const splashDropGeometry = new THREE.SphereGeometry(0.028, 6, 5);
   koiPairs.forEach(([primary, spot], ki) => {
     const kg = buildKoiFishMesh(host, primary, spot, 1.05);
     const radius = 0.74 + (ki % 3) * 0.23;
@@ -758,11 +761,43 @@ function buildCentralKoiLife(
     kg.position.set(cxK + Math.cos(phase) * radius, 0.255, czK + Math.sin(phase) * radius);
     kg.rotation.y = -phase;
     host.kolamMewahGroup.add(kg);
+
+    const splashMaterial = new THREE.MeshBasicMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const splashGroup = new THREE.Group();
+    splashGroup.visible = false;
+    const splashRing = new THREE.Mesh(splashRingGeometry, splashMaterial);
+    splashRing.rotation.x = -Math.PI / 2;
+    splashRing.position.y = 0.316;
+    splashGroup.add(splashRing);
+    const splashDrops: THREE.Mesh[] = [];
+    for (let di = 0; di < 3; di++) {
+      const drop = new THREE.Mesh(splashDropGeometry, splashMaterial);
+      drop.visible = false;
+      splashGroup.add(drop);
+      splashDrops.push(drop);
+    }
+    host.kolamMewahGroup.add(splashGroup);
+
+    const jumpInterval = 24 + Math.random() * 18;
     host.kolamMewahKoi.push({
       mesh: kg,
       radius,
       speed: (ki % 2 === 0 ? 1 : -1) * (0.45 + ki * 0.08),
       phase,
+      jump: {
+        interval: jumpInterval,
+        phase: Math.random() * jumpInterval,
+        duration: 1.35,
+        height: 0.78,
+        splashGroup,
+        splashRing,
+        splashDrops,
+      },
     });
   });
 
