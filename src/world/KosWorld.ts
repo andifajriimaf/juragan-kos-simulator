@@ -167,6 +167,13 @@ import { getDetailTexture, pickDetailKind } from './detailTextures';
 import { addContactShadowDecal } from './buildingContactShadows';
 import { getRoomSurfaceTexture } from './roomSurfaceTextures';
 import {
+  getSheetPatternTexture,
+  sheetPaletteForTheme,
+  sheetPatternForRoom,
+  sheetRoleColor,
+  type SheetRole,
+} from './bedSheetTextures';
+import {
   AnimatedFbxCharacter,
   attachContactShadow,
   CharacterGesture,
@@ -1380,6 +1387,10 @@ export class KosWorld {
 
   private sharedBumpMap: THREE.CanvasTexture | null = null;
   private readonly boxGeoCache = new BoxGeometryCache();
+  /** Tema kos aktif untuk warna sprei (klasik/minimalis/industrial/japandi/sultan). */
+  private bedSheetTheme = 'klasik';
+  /** Semua material sprei yang dibuat, supaya warnanya ikut berganti saat tema kos berubah. */
+  private readonly bedSheetMats: { mat: THREE.MeshStandardMaterial; roomIdx: number; role: SheetRole }[] = [];
   private isMobileGpu =
     (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) ||
     (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
@@ -1416,6 +1427,26 @@ export class KosWorld {
       params.bumpScale = 0.025;
     }
     return new THREE.MeshStandardMaterial(params);
+  }
+
+  /** Material sprei bermotif: warna dari palet tema kos aktif, motif dari nomor kamar. */
+  private bedSheetMaterial(roomIndex: number, role: SheetRole, roughness = 0.85): THREE.MeshStandardMaterial {
+    const palette = sheetPaletteForTheme(this.bedSheetTheme);
+    const mat = this.mat(
+      sheetRoleColor(palette, role),
+      roughness,
+      getSheetPatternTexture(sheetPatternForRoom(roomIndex))
+    );
+    this.bedSheetMats.push({ mat, roomIdx: roomIndex, role });
+    return mat;
+  }
+
+  /** Ganti warna seluruh sprei saat tema kos berganti (motif tiap kamar tetap sama). */
+  private refreshBedSheets(themeId: string): void {
+    const palette = sheetPaletteForTheme(themeId);
+    for (const entry of this.bedSheetMats) {
+      entry.mat.color.setHex(sheetRoleColor(palette, entry.role));
+    }
   }
 
   /** Disables shadow casting on small static decor meshes for mobile/tablet GPUs (characters keep their shadows). */
@@ -2023,6 +2054,7 @@ export class KosWorld {
       lightSwitchMounts: this.lightSwitchMounts,
       fanModelGroups: this.fanModelGroups,
       mat: (color, roughness, map) => this.mat(color, roughness, map),
+      sheetMat: (roomIndex, role, roughness) => this.bedSheetMaterial(roomIndex, role, roughness),
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
         this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
       createSlotBox: (x, y, z, w, h, d, roomIndex, slotType, label, parent) =>
@@ -2572,6 +2604,12 @@ export class KosWorld {
       state.kosTheme && state.kosTheme !== 'klasik'
         ? KOS_THEME_CATALOG.find((t) => t.id === state.kosTheme)
         : null;
+    // Warna sprei mengikuti tema kos aktif (motif tiap kamar tetap, tanpa tekstur baru)
+    const sheetTheme = state.kosTheme && state.kosTheme !== 'klasik' ? state.kosTheme : 'klasik';
+    if (sheetTheme !== this.bedSheetTheme) {
+      this.bedSheetTheme = sheetTheme;
+      this.refreshBedSheets(sheetTheme);
+    }
     // 3-stage progression: Stage 1 (abandoned) -> Stage 2 (painted/cleaned up) -> Stage 3 (fasad_mewah)
     const isCleanedUp = hasLuxFacade || Boolean(extPaint) || Boolean(activeTheme);
     this.fasadMewahGroup.visible = hasLuxFacade;

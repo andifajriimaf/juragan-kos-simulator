@@ -4,6 +4,7 @@ import type { AABB } from './KosWorld';
 import { makeBadgeSprite, makeCanvasTexture, tagInteractable } from './kosUtils';
 import { makeWoodTexture } from './stylized';
 import { getPropTexture } from './propTextures';
+import type { SheetRole } from './bedSheetTextures';
 
 export interface RoomInteriorHost {
   readonly colliders: AABB[];
@@ -16,6 +17,8 @@ export interface RoomInteriorHost {
   readonly lightSwitchMounts: THREE.Group[];
   readonly fanModelGroups: THREE.Group[];
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
+  /** Material sprei bermotif: warna dari tema kos aktif, motif dari nomor kamar. */
+  sheetMat(roomIndex: number, role: SheetRole, roughness?: number): THREE.MeshStandardMaterial;
   addBox(
     w: number,
     h: number,
@@ -346,9 +349,9 @@ function buildRoomBeds(host: RoomInteriorHost, cx: number, idx: number, baseY: n
   const linenMap = getPropTexture('linen');
   // Mattress + piping rim — kain tenun asli, bukan warna datar
   host.addBox(1.48, 0.24, 1.92, 0, 0.4, 0, host.mat(0xf8fafc, 0.88, linenMap), bedGroup);
-  // Folded blanket + top turn-back cuff
-  host.addBox(1.51, 0.12, 1.18, 0, 0.51, 0.36, host.mat(0x0284c7, 0.85, linenMap), bedGroup);
-  host.addBox(1.52, 0.06, 0.22, 0, 0.56, -0.18, host.mat(0xbae6fd, 0.86, linenMap), bedGroup);
+  // Folded blanket + top turn-back cuff — warna & motif sprei mengikuti tema kos + nomor kamar
+  host.addBox(1.51, 0.12, 1.18, 0, 0.51, 0.36, host.sheetMat(idx, 'main', 0.85), bedGroup);
+  host.addBox(1.52, 0.06, 0.22, 0, 0.56, -0.18, host.sheetMat(idx, 'accent', 0.86), bedGroup);
   // Bantal kepala
   const pillow = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.14, 0.42, 8, 14),
@@ -390,9 +393,9 @@ function buildRoomBeds(host: RoomInteriorHost, cx: number, idx: number, baseY: n
   const propWoodMap = getPropTexture('wood');
   host.addBox(1.74, 0.24, 2.08, 0, 0.2, 0, host.mat(0x451a03, 0.72, propWoodMap), luxBed);
   host.addBox(1.68, 0.34, 1.98, 0, 0.48, 0, host.mat(0xfffbeb, 0.88, linenMap), luxBed);
-  // Plush duvet + bed runner
-  host.addBox(1.72, 0.18, 1.32, 0, 0.64, 0.32, host.mat(0xf472b6, 0.84, linenMap), luxBed);
-  host.addBox(1.74, 0.05, 0.34, 0, 0.72, 0.72, host.mat(0xbe185d, 0.82, linenMap), luxBed);
+  // Plush duvet + bed runner — sprei bermotif sesuai tema kos
+  host.addBox(1.72, 0.18, 1.32, 0, 0.64, 0.32, host.sheetMat(idx, 'main', 0.84), luxBed);
+  host.addBox(1.74, 0.05, 0.34, 0, 0.72, 0.72, host.sheetMat(idx, 'deep', 0.82), luxBed);
   // 2 fluffy pillows + 1 bolster
   for (const px of [-0.38, 0.38]) {
     const p2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.38, 8, 14), host.mat(0xffffff, 0.86, linenMap));
