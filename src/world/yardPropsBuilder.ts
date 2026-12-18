@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeWoodTexture } from './stylized';
+import { getPropTexture } from './propTextures';
 import { tagInteractable } from './kosUtils';
 
 export interface YardPropCollider {
@@ -82,9 +83,21 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   const bench = new THREE.Group();
   bench.position.set(-4.3, 0, 4.15);
   bench.rotation.y = Math.PI;
-  const bWood = host.mat(0xffffff, 0.62, makeWoodTexture('#9a5b2c', '#6e3d19'));
-  const bIron = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.34, metalness: 0.8 });
-  const bBrass = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.28, metalness: 0.85 });
+  // Kayu jati taman termakan cuaca: pakai tekstur motif kayu properti yang sudah ada (hemat memori)
+  const bWood = host.mat(0xb56b34, 0.76, getPropTexture('wood'));
+  // Besi tempa taman: logam sikat, roughness tinggi (kusam kena cuaca) + metalness baja
+  const bIron = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.44,
+    metalness: 0.72,
+    map: getPropTexture('brushedSteel'),
+  });
+  const bBrass = new THREE.MeshStandardMaterial({
+    color: 0xd97706,
+    roughness: 0.32,
+    metalness: 0.82,
+    map: getPropTexture('brushedSteel'),
+  });
 
   for (const sz of [-0.18, -0.06, 0.06, 0.18]) {
     host.addBox(1.86, 0.045, 0.095, 0, 0.45, sz, bWood, bench);

@@ -4,6 +4,7 @@ import { formatLaundryBrandName } from './laundryBounds';
 import type { LaundryMachineVisual, SideBusinessHost } from './sideBusinessBuilder';
 import { makeWallTexture, makeWoodTexture } from './stylized';
 import { getPropTexture } from './propTextures';
+import { getDetailTexture } from './detailTextures';
 
 /** Helper: warm Indonesian batik pattern painted onto a small canvas texture. */
 function makeBatikTexture(): THREE.CanvasTexture {
@@ -34,7 +35,7 @@ function makeBatikTexture(): THREE.CanvasTexture {
 function addPottedPalm(host: SideBusinessHost, parent: THREE.Object3D, x: number, z: number, scale = 1): void {
   const grp = new THREE.Group();
   grp.position.set(x, 0.14, z);
-  const potMat = host.mat(0xd6d3d1, 0.72);
+  const potMat = host.mat(0xd6d3d1, 0.86, getDetailTexture('matte'));
   const soilMat = host.mat(0x451a03, 0.92);
   const leafMat = host.mat(0x2f855a, 0.65);
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * scale, 0.14 * scale, 0.34 * scale, 8), potMat);

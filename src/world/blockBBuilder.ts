@@ -3,6 +3,7 @@ import type { AABB } from './KosWorld';
 import { makeCanvasTexture, tagInteractable } from './kosUtils';
 import { LAUNDRY_LOT } from './laundryBounds';
 import { makeBrickTexture, makeWallTexture, makeWarmFloorTexture, makeWoodTexture } from './stylized';
+import { getPropTexture } from './propTextures';
 
 export interface BlockBExpansionHost {
   readonly scene: THREE.Scene;
@@ -67,8 +68,9 @@ export function buildBlockBExpansionGroup(
 ): void {
   // 4. ADJACENT LAND PLOT ("TANAH DIJUAL") -> Transforms into KOS BLOK B (Rooms 301–303)!
   host.adjacentLotSign.visible = true;
-  const postMat = host.mat(0x78350f, 0.82);
-  const lotRailMat = host.mat(0xa16207, 0.8);
+  // Pagar kayu lahan kosong: kayu termakan cuaca (tekstur motif kayu properti yang sudah ada)
+  const postMat = host.mat(0x8a4a1e, 0.9, getPropTexture('wood'));
+  const lotRailMat = host.mat(0xb0722c, 0.88, getPropTexture('wood'));
   // Perimeter wooden post-and-rail fence matching the left & right expansion lots (disappears when Blok B is built)
   const lotCx = 15.2;
   const lotCz = -1.14;
@@ -355,12 +357,22 @@ export function buildBlockBExpansionGroup(
     host.exteriorFenceMat = host.mat(0xf0dfd0, 0.86, makeWallTexture());
   }
   const fenceMatB = host.exteriorFenceMat;
-  const fenceCapMatB = host.mat(0x94a3b8, 0.82);
+  const fenceCapMatB = new THREE.MeshStandardMaterial({
+    color: 0x94a3b8,
+    roughness: 0.42,
+    metalness: 0.65,
+    map: getPropTexture('brushedSteel'),
+  });
   const fencePlinthMatB = host.mat(0x64748b, 0.88);
   const brickMatB = host.mat(0xffffff, 0.84, makeBrickTexture());
   const rosterFrameB = host.mat(0x78716c, 0.85);
   const rosterVoidB = host.mat(0x334155, 0.92);
-  const sconceIronB = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.65 });
+  const sconceIronB = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.44,
+    metalness: 0.7,
+    map: getPropTexture('brushedSteel'),
+  });
   const sconceGlowB = new THREE.MeshStandardMaterial({
     color: 0xfef3c7,
     emissive: 0xfbbf24,

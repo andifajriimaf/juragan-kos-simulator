@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { AABB } from './KosWorld';
 import { tagInteractable } from './kosUtils';
 import { makeWoodTexture } from './stylized';
+import { getPropTexture } from './propTextures';
 
 export interface GardenPondsHost {
   readonly scene: THREE.Scene;
@@ -783,8 +784,13 @@ function buildCentralKoiLife(
 
 function buildCentralPondBenches(host: GardenPondsHost, cxK: number, czK: number): void {
   // Two matching teak & wrought-iron park benches flanking left & right sides facing the central pond
-  const pondBenchWood = host.mat(0xffffff, 0.62, makeWoodTexture('#9a5b2c', '#6e3d19'));
-  const pondBenchIron = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.34, metalness: 0.8 });
+  const pondBenchWood = host.mat(0xb56b34, 0.76, getPropTexture('wood'));
+  const pondBenchIron = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.44,
+    metalness: 0.72,
+    map: getPropTexture('brushedSteel'),
+  });
   for (const side of [-1, 1]) {
     const pb = new THREE.Group();
     const pbx = cxK + side * 2.95;
