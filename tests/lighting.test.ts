@@ -73,3 +73,27 @@ test('warna ambient hangat di pagi & sore golden hour, sejuk di malam hari', () 
   assert.equal(computeLighting(23).ambientColorHex, 0x3b5998);
   assert.ok(computeLighting(17.2).cozyGlow > 0);
 });
+
+test('kontras siang-malam: matahari jelas dominan, ambient & fill tipis', () => {
+  const day = computeLighting(12);
+  const night = computeLighting(23);
+  assert.ok(day.sunIntensity > day.hemiIntensity * 2);
+  assert.ok(day.ambientIntensity < day.sunIntensity * 0.2);
+  assert.ok(day.fillLightIntensity < day.sunIntensity * 0.1);
+  assert.ok(night.fillLightIntensity < day.fillLightIntensity);
+});
+
+test('eksposur & fog menyesuaikan: siang tidak over-bright, malam tidak gelap total', () => {
+  const day = computeLighting(12);
+  const night = computeLighting(23);
+  assert.ok(night.exposure > day.exposure);
+  assert.ok(night.exposure <= 1.4);
+  assert.ok(day.exposure >= 1.0);
+  assert.ok(night.fogFar < day.fogFar);
+  assert.ok(night.fogNear < night.fogFar);
+  assert.ok(computeLighting(18).exposure > day.exposure);
+  // Hujan: fog lebih rapat & eksposur sedikit dinaikkan agar tetap terbaca
+  const rain = computeLighting(12, true);
+  assert.ok(rain.fogFar < day.fogFar);
+  assert.ok(rain.exposure > day.exposure);
+});

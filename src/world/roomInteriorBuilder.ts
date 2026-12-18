@@ -3,6 +3,8 @@ import type { FurnitureType } from '../types';
 import type { AABB } from './KosWorld';
 import { makeBadgeSprite, makeCanvasTexture, tagInteractable } from './kosUtils';
 import { makeWoodTexture } from './stylized';
+import { getPropTexture } from './propTextures';
+import type { SheetRole } from './bedSheetTextures';
 
 export interface RoomInteriorHost {
   readonly colliders: AABB[];
@@ -15,6 +17,8 @@ export interface RoomInteriorHost {
   readonly lightSwitchMounts: THREE.Group[];
   readonly fanModelGroups: THREE.Group[];
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
+  /** Material sprei bermotif: warna dari tema kos aktif, motif dari nomor kamar. */
+  sheetMat(roomIndex: number, role: SheetRole, roughness?: number): THREE.MeshStandardMaterial;
   addBox(
     w: number,
     h: number,
@@ -342,15 +346,16 @@ function buildRoomBeds(host: RoomInteriorHost, cx: number, idx: number, baseY: n
     host.addBox(0.08, 0.14, 0.08, lx, 0.07, lz, darkWoodMat, bedGroup);
   }
   host.addBox(1.56, 0.18, 2.02, 0, 0.19, 0, darkWoodMat, bedGroup);
-  // Mattress + piping rim
-  host.addBox(1.48, 0.24, 1.92, 0, 0.4, 0, host.mat(0xf8fafc, 0.88), bedGroup);
-  // Folded blanket + top turn-back cuff
-  host.addBox(1.51, 0.12, 1.18, 0, 0.51, 0.36, host.mat(0x0284c7, 0.85), bedGroup);
-  host.addBox(1.52, 0.06, 0.22, 0, 0.56, -0.18, host.mat(0xbae6fd, 0.86), bedGroup);
+  const linenMap = getPropTexture('linen');
+  // Mattress + piping rim — kain tenun asli, bukan warna datar
+  host.addBox(1.48, 0.24, 1.92, 0, 0.4, 0, host.mat(0xf8fafc, 0.88, linenMap), bedGroup);
+  // Folded blanket + top turn-back cuff — warna & motif sprei mengikuti tema kos + nomor kamar
+  host.addBox(1.51, 0.12, 1.18, 0, 0.51, 0.36, host.sheetMat(idx, 'main', 0.85), bedGroup);
+  host.addBox(1.52, 0.06, 0.22, 0, 0.56, -0.18, host.sheetMat(idx, 'accent', 0.86), bedGroup);
   // Bantal kepala
   const pillow = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.14, 0.42, 8, 14),
-    host.mat(0xfef3c7, 0.88)
+    host.mat(0xfef3c7, 0.88, linenMap)
   );
   pillow.rotation.z = Math.PI / 2;
   pillow.scale.set(0.7, 1, 1.15);
@@ -359,7 +364,7 @@ function buildRoomBeds(host: RoomInteriorHost, cx: number, idx: number, baseY: n
   // Guling panjang khas Indonesia!
   const bolster = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.11, 0.72, 8, 12),
-    host.mat(0xe0f2fe, 0.88)
+    host.mat(0xe0f2fe, 0.88, linenMap)
   );
   bolster.rotation.x = Math.PI / 2;
   bolster.position.set(0.42, 0.57, -0.18);
@@ -385,14 +390,15 @@ function buildRoomBeds(host: RoomInteriorHost, cx: number, idx: number, baseY: n
     leg.position.set(lx, 0.05, lz);
     luxBed.add(leg);
   }
-  host.addBox(1.74, 0.24, 2.08, 0, 0.2, 0, host.mat(0x451a03, 0.72), luxBed);
-  host.addBox(1.68, 0.34, 1.98, 0, 0.48, 0, host.mat(0xfffbeb, 0.88), luxBed);
-  // Plush duvet + bed runner
-  host.addBox(1.72, 0.18, 1.32, 0, 0.64, 0.32, host.mat(0xf472b6, 0.84), luxBed);
-  host.addBox(1.74, 0.05, 0.34, 0, 0.72, 0.72, host.mat(0xbe185d, 0.82), luxBed);
+  const propWoodMap = getPropTexture('wood');
+  host.addBox(1.74, 0.24, 2.08, 0, 0.2, 0, host.mat(0x451a03, 0.72, propWoodMap), luxBed);
+  host.addBox(1.68, 0.34, 1.98, 0, 0.48, 0, host.mat(0xfffbeb, 0.88, linenMap), luxBed);
+  // Plush duvet + bed runner — sprei bermotif sesuai tema kos
+  host.addBox(1.72, 0.18, 1.32, 0, 0.64, 0.32, host.sheetMat(idx, 'main', 0.84), luxBed);
+  host.addBox(1.74, 0.05, 0.34, 0, 0.72, 0.72, host.sheetMat(idx, 'deep', 0.82), luxBed);
   // 2 fluffy pillows + 1 bolster
   for (const px of [-0.38, 0.38]) {
-    const p2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.38, 8, 14), host.mat(0xffffff, 0.86));
+    const p2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.38, 8, 14), host.mat(0xffffff, 0.86, linenMap));
     p2.rotation.z = Math.PI / 2;
     p2.scale.set(0.78, 1, 1.15);
     p2.position.set(px, 0.73, -0.68);
@@ -400,14 +406,14 @@ function buildRoomBeds(host: RoomInteriorHost, cx: number, idx: number, baseY: n
   }
   const luxBolster = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.11, 0.76, 8, 12),
-    host.mat(0xfce7f3, 0.88)
+    host.mat(0xfce7f3, 0.88, linenMap)
   );
   luxBolster.rotation.x = Math.PI / 2;
   luxBolster.position.set(0, 0.74, -0.15);
   luxBed.add(luxBolster);
   // Tall tufted headboard with fabric buttons
-  host.addBox(1.8, 1.14, 0.14, 0, 0.68, -1.0, host.mat(0x78350f, 0.65), luxBed);
-  host.addBox(1.66, 0.86, 0.07, 0, 0.75, -0.92, host.mat(0xfde68a, 0.88), luxBed);
+  host.addBox(1.8, 1.14, 0.14, 0, 0.68, -1.0, host.mat(0x78350f, 0.65, propWoodMap), luxBed);
+  host.addBox(1.66, 0.86, 0.07, 0, 0.75, -0.92, host.mat(0xfde68a, 0.88, linenMap), luxBed);
   for (const bx of [-0.55, -0.18, 0.18, 0.55]) {
     for (const by of [0.64, 0.92]) {
       const btn = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), brassKnobMat);
@@ -425,6 +431,14 @@ function buildRoomBeds(host: RoomInteriorHost, cx: number, idx: number, baseY: n
 
 function buildRoomFan(host: RoomInteriorHost, cx: number, idx: number, baseY: number, parent: THREE.Object3D, chromeMetalMat: THREE.Material, darkMetalMat: THREE.Material, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>): THREE.Group {
   const fanBlades = new THREE.Group();
+  const brushedMap = getPropTexture('brushedSteel');
+  // Tiang & sangkar kipas: baja sikat (map logam sikat + metalness baja yang tepat)
+  const fanMetalMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    roughness: 0.24,
+    metalness: 0.82,
+    map: brushedMap,
+  });
   // 2. Kipas Angin Berdiri (alas pemberat, tombol speed, tiang krom, sangkar kawat + 3 bilah kipas)
   const fanGroup = new THREE.Group();
   fanGroup.position.set(cx - 1.45, baseY + 0.16, -4.45);
@@ -434,7 +448,7 @@ function buildRoomFan(host: RoomInteriorHost, cx: number, idx: number, baseY: nu
   const fanBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.06, 20), host.mat(0x1e293b, 0.45));
   fanBase.position.y = 0.03;
   fanGroup.add(fanBase);
-  const fanLowerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.048, 0.55, 12), host.mat(0xf1f5f9, 0.4));
+  const fanLowerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.048, 0.55, 12), host.mat(0xf1f5f9, 0.32, brushedMap));
   fanLowerPole.position.y = 0.33;
   fanGroup.add(fanLowerPole);
   // Speed button panel (0/1/2/3)
@@ -443,7 +457,7 @@ function buildRoomFan(host: RoomInteriorHost, cx: number, idx: number, baseY: nu
   speedColors.forEach((sc, si) => {
     host.addBox(0.035, 0.022, 0.02, 0.045, 0.5 - si * 0.04, 0.065, host.mat(sc, 0.35), fanGroup, false, false);
   });
-  const fanPole = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.65, 12), chromeMetalMat);
+  const fanPole = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.65, 12), fanMetalMat);
   fanPole.position.y = 0.92;
   fanGroup.add(fanPole);
   // Motor housing + wire cage
@@ -454,10 +468,10 @@ function buildRoomFan(host: RoomInteriorHost, cx: number, idx: number, baseY: nu
   fanMotor.position.z = -0.09;
   fanHeadWrap.add(fanMotor);
   // Outer protective wire ring + inner ring
-  const cageRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.012, 8, 24), chromeMetalMat);
+  const cageRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.012, 8, 24), fanMetalMat);
   cageRing.position.z = 0.04;
   fanHeadWrap.add(cageRing);
-  const cageMidRing = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.008, 6, 20), chromeMetalMat);
+  const cageMidRing = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.008, 6, 20), fanMetalMat);
   cageMidRing.position.z = 0.085;
   fanHeadWrap.add(cageMidRing);
   // Front logo cap
@@ -467,7 +481,7 @@ function buildRoomFan(host: RoomInteriorHost, cx: number, idx: number, baseY: nu
   fanHeadWrap.add(cageCap);
   // Radial guard spokes
   for (let a = 0; a < 6; a++) {
-    const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.55, 6), chromeMetalMat);
+    const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.55, 6), fanMetalMat);
     spoke.rotation.z = (a * Math.PI) / 6;
     spoke.position.z = 0.07;
     fanHeadWrap.add(spoke);
@@ -647,6 +661,8 @@ function buildRoomBathroomFixtures(host: RoomInteriorHost, cx: number, idx: numb
 function buildRoomStudyDesks(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, isVipB: boolean, parent: THREE.Object3D, darkWoodMat: THREE.Material, woodMat: THREE.Material, darkMetalMat: THREE.Material, porcelainMat: THREE.Material, brassKnobMat: THREE.Material, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>): { deskZ: number } {
   // 3. Meja Belajar — on Blok B shifted forward to z = -5.82 so there is generous 2.5m spacing from the 65" Smart TV!
   const deskZ = isVipB ? -5.82 : -6.58;
+  const brushedMap = getPropTexture('brushedSteel');
+  const linenMap = getPropTexture('linen');
   const deskGroup = new THREE.Group();
   deskGroup.position.set(cx + 1.46, baseY + 0.16, deskZ);
   deskGroup.rotation.y = -Math.PI / 2;
@@ -685,7 +701,7 @@ function buildRoomStudyDesks(host: RoomInteriorHost, cx: number, idx: number, ba
   const proDesk = new THREE.Group();
   proDesk.position.set(cx + 1.46, baseY + 0.16, deskZ);
   proDesk.rotation.y = -Math.PI / 2;
-  host.addBox(1.28, 0.06, 0.66, 0, 0.77, 0, host.mat(0xf8fafc, 0.32), proDesk);
+  host.addBox(1.28, 0.06, 0.66, 0, 0.77, 0, host.mat(0xf8fafc, 0.3, brushedMap), proDesk);
   for (const lx of [-0.58, 0.58]) {
     host.addBox(0.05, 0.76, 0.05, lx, 0.38, -0.26, darkMetalMat, proDesk);
     host.addBox(0.05, 0.76, 0.05, lx, 0.38, 0.26, darkMetalMat, proDesk);
@@ -725,8 +741,8 @@ function buildRoomStudyDesks(host: RoomInteriorHost, cx: number, idx: number, ba
     spoke.rotation.y = -ang;
     proDesk.add(spoke);
   }
-  host.addBox(0.46, 0.07, 0.44, -0.04, 0.46, 0.54, host.mat(0x1e293b, 0.55), proDesk);
-  host.addBox(0.44, 0.56, 0.07, -0.04, 0.78, 0.72, host.mat(0x0284c7, 0.52), proDesk);
+  host.addBox(0.46, 0.07, 0.44, -0.04, 0.46, 0.54, host.mat(0x1e293b, 0.82, linenMap), proDesk);
+  host.addBox(0.44, 0.56, 0.07, -0.04, 0.78, 0.72, host.mat(0x0284c7, 0.82, linenMap), proDesk);
   host.addBox(0.04, 0.18, 0.28, -0.27, 0.58, 0.54, darkMetalMat, proDesk);
   host.addBox(0.04, 0.18, 0.28, 0.19, 0.58, 0.54, darkMetalMat, proDesk);
   proDesk.visible = false;
