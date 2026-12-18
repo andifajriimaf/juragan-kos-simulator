@@ -159,7 +159,7 @@ import {
   makeBumpTexture,
   makeCrackedCementTexture,
   makeGrassTexture,
-  makeRoofTexture,
+  getKosRoofTexture,
   makeWarmFloorTexture,
   makeWallTexture,
   makeWoodTexture,
@@ -2669,7 +2669,18 @@ export class KosWorld {
       this.starterVerandaMat.metalness = activeTheme?.id === 'sultan' ? 0.18 : 0.0;
     }
     if (this.starterRoofMat) {
-      this.starterRoofMat.color.setHex(activeTheme ? activeTheme.roofHex : isCleanedUp ? 0xffffff : 0x7d604e);
+      const targetRoofMap = getKosRoofTexture(activeTheme?.id ?? 'klasik');
+      if (this.starterRoofMat.map !== targetRoofMap) {
+        this.starterRoofMat.map = targetRoofMap;
+        this.starterRoofMat.needsUpdate = true;
+      }
+      const roofTint =
+        activeTheme?.id === 'japandi'
+          ? 0xa66b3f
+          : activeTheme?.id === 'industrial'
+            ? 0x53565a
+            : activeTheme?.roofHex;
+      this.starterRoofMat.color.setHex(roofTint ?? (isCleanedUp ? 0xffffff : 0x7d604e));
       this.starterRoofMat.roughness =
         activeTheme?.id === 'sultan' ? 0.34 : activeTheme?.id === 'japandi' ? 0.52 : activeTheme?.id === 'industrial' ? 0.65 : 0.82;
       this.starterRoofMat.metalness = activeTheme?.id === 'sultan' ? 0.28 : activeTheme?.id === 'minimalis' ? 0.12 : 0.04;

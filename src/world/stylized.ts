@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { KosThemeId } from '../types';
 
 let maxTexAnisotropy = 4;
 
@@ -435,6 +436,150 @@ export function makeRoofTexture(): THREE.CanvasTexture {
     8,
     3
   );
+}
+
+const kosRoofTextureCache: Partial<Record<KosThemeId, THREE.CanvasTexture>> = {};
+
+/** One shared, theme-specific roof texture for every roof tile in the kos. */
+export function getKosRoofTexture(themeId: KosThemeId): THREE.CanvasTexture {
+  const cached = kosRoofTextureCache[themeId];
+  if (cached) return cached;
+  const texture =
+    themeId === 'klasik'
+      ? makeRoofTexture()
+      : createCanvasTex(256, 256, (ctx, w, h) => drawThemedRoof(ctx, w, h, themeId), 8, 3);
+  texture.userData.shared = true;
+  kosRoofTextureCache[themeId] = texture;
+  return texture;
+}
+
+function drawThemedRoof(ctx: CanvasRenderingContext2D, w: number, h: number, themeId: KosThemeId): void {
+  if (themeId === 'minimalis') drawSlateRoof(ctx, w, h);
+  else if (themeId === 'industrial') drawCharcoalBrickRoof(ctx, w, h);
+  else if (themeId === 'japandi') drawCedarRoof(ctx, w, h);
+  else drawObsidianRoof(ctx, w, h);
+}
+
+function drawSlateRoof(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const tileW = 64;
+  const tileH = 32;
+  ctx.fillStyle = '#646b75';
+  ctx.fillRect(0, 0, w, h);
+  for (let row = 0; row * tileH < h; row++) {
+    const offset = row % 2 === 0 ? 0 : -tileW / 2;
+    for (let col = -1; col * tileW < w; col++) {
+      const x = col * tileW + offset;
+      const y = row * tileH;
+      const gradient = ctx.createLinearGradient(x, y, x + tileW, y + tileH);
+      gradient.addColorStop(0, '#f3f4f6');
+      gradient.addColorStop(0.42, '#c6cbd1');
+      gradient.addColorStop(1, '#777f89');
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.roundRect(x + 2, y + 2, tileW - 4, tileH - 3, 3);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(45, 51, 60, 0.62)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+      ctx.beginPath();
+      ctx.moveTo(x + 5, y + tileH - 5);
+      ctx.lineTo(x + 5, y + 5);
+      ctx.lineTo(x + tileW - 5, y + 5);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawCharcoalBrickRoof(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const brickW = 32;
+  const brickH = 16;
+  ctx.fillStyle = '#484b50';
+  ctx.fillRect(0, 0, w, h);
+  for (let row = 0; row * brickH < h; row++) {
+    const offset = row % 2 === 0 ? 0 : -brickW / 2;
+    for (let col = -1; col * brickW < w; col++) {
+      const x = col * brickW + offset;
+      const y = row * brickH;
+      const gradient = ctx.createLinearGradient(x, y, x + brickW, y + brickH);
+      gradient.addColorStop(0, '#d4d5d7');
+      gradient.addColorStop(0.38, '#a4a7ab');
+      gradient.addColorStop(1, '#656a70');
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.roundRect(x + 1.5, y + 1.5, brickW - 3, brickH - 3, 3);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(36, 39, 43, 0.6)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(35, 38, 42, 0.28)';
+      ctx.fillRect(x + 7 + ((row + col) % 3) * 9, y + 6, 2, 2);
+      ctx.fillRect(x + 21, y + 15, 1.5, 2);
+    }
+  }
+}
+
+function drawCedarRoof(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const shingleW = 64;
+  const shingleH = 32;
+  ctx.fillStyle = '#615b55';
+  ctx.fillRect(0, 0, w, h);
+  for (let row = 0; row * shingleH < h; row++) {
+    const offset = row % 2 === 0 ? 0 : -shingleW / 2;
+    for (let col = -1; col * shingleW < w; col++) {
+      const x = col * shingleW + offset;
+      const y = row * shingleH;
+      const gradient = ctx.createLinearGradient(x, y, x, y + shingleH);
+      gradient.addColorStop(0, '#eee9e3');
+      gradient.addColorStop(0.32, '#c8c0b7');
+      gradient.addColorStop(1, '#898179');
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.roundRect(x + 2, y + 1, shingleW - 4, shingleH - 2, [3, 3, 11, 11]);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(62, 55, 48, 0.58)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      for (let grain = 0; grain < 3; grain++) {
+        const grainY = y + 9 + grain * 8;
+        ctx.strokeStyle = grain % 2 === 0 ? 'rgba(255, 255, 255, 0.34)' : 'rgba(58, 48, 39, 0.18)';
+        ctx.beginPath();
+        ctx.moveTo(x + 9, grainY);
+        ctx.quadraticCurveTo(x + shingleW * 0.52, grainY - 2 + grain, x + shingleW - 8, grainY + 1);
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+function drawObsidianRoof(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const tile = 64;
+  ctx.fillStyle = '#353b44';
+  ctx.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += tile) {
+    for (let x = 0; x < w; x += tile) {
+      const gradient = ctx.createLinearGradient(x, y, x + tile, y + tile);
+      gradient.addColorStop(0, '#e2e4e7');
+      gradient.addColorStop(0.18, '#b9bec5');
+      gradient.addColorStop(0.62, '#858c96');
+      gradient.addColorStop(1, '#4e5661');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(x + 2, y + 2, tile - 4, tile - 4);
+      ctx.strokeStyle = 'rgba(37, 42, 49, 0.72)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 2, y + 2, tile - 4, tile - 4);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(x + 10, y + 17);
+      ctx.lineTo(x + 21, y + 12);
+      ctx.lineTo(x + 30, y + 21);
+      ctx.lineTo(x + 44, y + 16);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.fillRect(x + 7, y + 6, tile * 0.42, 2);
+    }
+  }
 }
 
 export function makeNeutralWallTexture(): THREE.CanvasTexture {

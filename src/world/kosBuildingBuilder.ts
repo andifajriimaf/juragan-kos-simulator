@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { NightLampHalos } from './nightLampHalos';
 import { makeBadgeSprite, tagInteractable } from './kosUtils';
 import {
-  makeRoofTexture,
+  getKosRoofTexture,
   makeWallTexture,
   makeWarmFloorTexture,
   makeWoodTexture,
@@ -79,7 +79,7 @@ export function buildKosBuildingMesh(host: KosBuildingHost): void {
     makeWarmFloorTexture('#f3d4b8', '#ecc8a7', '#d4ad8c', 9, 2)
   );
   host.starterVerandaMat = verandaTileMat;
-  const roofTileMat = host.mat(0xffffff, 0.72, makeRoofTexture());
+  const roofTileMat = host.mat(0xffffff, 0.72, getKosRoofTexture('klasik'));
   host.starterRoofMat = roofTileMat;
 
   buildKosBaseStructure(host, wallCream, innerFloorMat, verandaTileMat);
