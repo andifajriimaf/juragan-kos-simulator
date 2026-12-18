@@ -3,6 +3,7 @@ import { makeBadgeSprite, makeCanvasTexture, tagInteractable } from './kosUtils'
 import { formatLaundryBrandName } from './laundryBounds';
 import type { LaundryMachineVisual, SideBusinessHost } from './sideBusinessBuilder';
 import { makeWallTexture, makeWoodTexture } from './stylized';
+import { getPropTexture } from './propTextures';
 
 /** Helper: warm Indonesian batik pattern painted onto a small canvas texture. */
 function makeBatikTexture(): THREE.CanvasTexture {
@@ -79,8 +80,15 @@ function buildStackedWasherTower(
   interactiveIndex: number | null,
   isLuxLaundry: boolean
 ): void {
-  const bodyMat = host.mat(isLuxLaundry ? 0xdbeafe : 0xd4d4d8, 0.34);
-  const trimMat = host.mat(0x52525b, 0.38);
+  const brushedMap = getPropTexture('brushedSteel');
+  // Badan mesin cuci/pengering: enamel baja dengan tekstur logam sikat + metalness yang tepat
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: isLuxLaundry ? 0xdbeafe : 0xd4d4d8,
+    roughness: 0.3,
+    metalness: 0.38,
+    map: brushedMap,
+  });
+  const trimMat = host.mat(0x52525b, 0.34, brushedMap);
   const bezelMat = host.mat(0x3f3f46, 0.28);
   const glassMat = new THREE.MeshStandardMaterial({
     color: 0xfef3c7,
@@ -99,7 +107,7 @@ function buildStackedWasherTower(
   host.addBox(0.96, 1.88, 0.76, 0, 0.94, 0, bodyMat, mg, false, true);
   // Divider & top control panels
   // Metallic brushed casing, chrome rim bezels, recessed digital LED control panels & soap drawers!
-  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2, metalness: 0.78 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2, metalness: 0.78, map: brushedMap });
   const darkPanelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.3 });
   const dialGlowMat = new THREE.MeshStandardMaterial({
     color: 0x38bdf8,
@@ -622,7 +630,12 @@ export function buildDedicatedLaundryBuilding(
     }
   });
   const ironBoardMat = host.mat(0xffffff, 0.78, ironBoardTex);
-  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.78, roughness: 0.18 });
+  const chromeMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    metalness: 0.78,
+    roughness: 0.18,
+    map: getPropTexture('brushedSteel'),
+  });
   const addHangingShirt = (parent: THREE.Group, hx: number, hy: number, hz: number, color: number, rotY: number) => {
     const sg = new THREE.Group();
     sg.position.set(hx, hy, hz);
@@ -701,7 +714,7 @@ export function buildDedicatedLaundryBuilding(
   }
   // Water dispenser + 3 cozy wooden-arm cushioned waiting chairs with tapered cylindrical legs
   addWaterDispenser(host, g, 4.35, 1.55, -Math.PI / 2);
-  const chairCushionMat = host.mat(0xd6c7b2, 0.84);
+  const chairCushionMat = host.mat(0xd6c7b2, 0.86, getPropTexture('linen'));
   for (const cz of [2.1, 2.68, 3.22]) {
     const ch = new THREE.Group();
     ch.position.set(4.28, 0.14, cz);

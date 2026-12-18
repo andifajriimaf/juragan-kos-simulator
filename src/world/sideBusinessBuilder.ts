@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeBadgeSprite, makeCanvasTexture, tagInteractable } from './kosUtils';
+import { getPropTexture } from './propTextures';
 
 export interface LaundryMachineVisual {
   group: THREE.Group;
@@ -638,7 +639,12 @@ function buildWarungProps(host: SideBusinessHost, g: THREE.Group): void {
 function buildLaundryMachines(host: SideBusinessHost, g: THREE.Group, isLuxLaundry: boolean): void {
       // 3 hyper-detailed front-loading commercial washing machines placed tightly side-by-side along back wall!
       const machineXs = [-0.88, 0, 0.88];
-      const brushedMetalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.42, roughness: 0.28 });
+      const brushedMetalMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        metalness: 0.72,
+        roughness: 0.26,
+        map: getPropTexture('brushedSteel'),
+      });
       const darkRubberMat = host.mat(0x1e293b, 0.88);
       const chromeBezelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.82, roughness: 0.16 });
       machineXs.forEach((wx, mi) => {
@@ -688,7 +694,7 @@ function buildWasherUnit(host: SideBusinessHost, mg: THREE.Group, brushedMetalMa
         }
         host.addBox(0.75, 0.05, 0.61, 0, 0.06, 0, host.mat(0x334155, 0.72), mg);
         // Main enameled appliance cabinet + sleek top worktop lid
-        host.addBox(0.78, 0.9, 0.64, 0, 0.53, 0, host.mat(0xf8fafc, 0.22), mg);
+        host.addBox(0.78, 0.9, 0.64, 0, 0.53, 0, host.mat(0xf8fafc, 0.26, getPropTexture('brushedSteel')), mg);
         host.addBox(0.79, 0.04, 0.66, 0, 0.99, 0, brushedMetalMat, mg);
         // Side recessed shadow grooves
         host.addBox(0.79, 0.015, 0.02, 0, 0.8, 0.32, host.mat(0xcbd5e1, 0.4), mg);
@@ -808,7 +814,7 @@ function buildDryerUnit(host: SideBusinessHost, mg: THREE.Group, brushedMetalMat
         // Stacking bracket trim between bottom washer & top dryer
         host.addBox(0.79, 0.035, 0.65, 0, 1.02, 0, host.mat(0x334155, 0.55), mg);
         // Dryer main cabinet (warm pearl-silver tint to distinguish from bottom washer)
-        host.addBox(0.78, 0.86, 0.62, 0, 1.465, -0.005, host.mat(0xf1f5f9, 0.24), mg);
+        host.addBox(0.78, 0.86, 0.62, 0, 1.465, -0.005, host.mat(0xf1f5f9, 0.26, getPropTexture('brushedSteel')), mg);
         host.addBox(0.79, 0.035, 0.64, 0, 1.91, -0.005, brushedMetalMat, mg);
         // Dryer upper control fascia (dark slate + warm amber accent)
         host.addBox(0.78, 0.16, 0.045, 0, 1.81, 0.305, host.mat(0x1e293b, 0.32), mg);
