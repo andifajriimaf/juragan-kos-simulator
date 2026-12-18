@@ -4568,6 +4568,7 @@ export class KosWorld {
     const raining = this.updateWeather(dt, elapsed, state, playerPos);
     this.updateStreetWalkers(dt, state, playerPos);
     this.updateWifiAlert(elapsed, state);
+    this.updateRouterInstallFx(dt);
     this.clouds.drift(dt);
     if (this.animFrameParity === 0) {
       this.updateCloudMatrices();
@@ -5055,6 +5056,59 @@ export class KosWorld {
       this.wifiAlertSprite.position.y = 0.65 + pulse * 0.12;
     }
 
+  }
+
+  private routerInstallGroup: THREE.Group | null = null;
+  private routerInstallT = 0;
+
+  /** Efek pasang Router WiFi: gelombang sinyal mengembang dari router (tanpa perancah bangun gedung). */
+  public playRouterInstallFx(): { targetX: number; targetY: number; targetZ: number; radius: number; height: number } {
+    this.cancelRouterInstallFx();
+    const g = new THREE.Group();
+    g.position.set(-2.0, 2.05, -3.32);
+    const ringGeo = new THREE.RingGeometry(0.09, 0.125, 24);
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    for (let i = 0; i < 3; i++) {
+      const r = new THREE.Mesh(ringGeo, i === 0 ? mat : mat.clone());
+      r.position.z = 0.05;
+      g.add(r);
+    }
+    this.scene.add(g);
+    this.routerInstallGroup = g;
+    this.routerInstallT = 1.6;
+    return { targetX: -2.0, targetY: 2.05, targetZ: -3.32, radius: 4.2, height: 2.3 };
+  }
+
+  public cancelRouterInstallFx() {
+    const g = this.routerInstallGroup;
+    if (!g) return;
+    removeAndDispose(this.scene, g);
+    this.routerInstallGroup = null;
+    this.routerInstallT = 0;
+  }
+
+  private updateRouterInstallFx(dt: number) {
+    const g = this.routerInstallGroup;
+    if (!g) return;
+    this.routerInstallT -= dt;
+    if (this.routerInstallT <= 0) {
+      this.cancelRouterInstallFx();
+      return;
+    }
+    const t = 1 - this.routerInstallT / 1.6;
+    for (let i = 0; i < g.children.length; i++) {
+      const r = g.children[i] as THREE.Mesh;
+      const p = (t * 1.6 + i / 3) % 1;
+      const sc = 0.7 + p * 3.2;
+      r.scale.set(sc, sc, 1);
+      (r.material as THREE.MeshBasicMaterial).opacity = (1 - p) * 0.85;
+    }
   }
 
   public consumeShadowDirty(): boolean {

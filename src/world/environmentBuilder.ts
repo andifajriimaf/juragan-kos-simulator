@@ -12,7 +12,6 @@ import {
   makeWoodTexture,
 } from './stylized';
 import { getPropTexture } from './propTextures';
-import { getDetailTexture } from './detailTextures';
 
 export interface EnvironmentBuilderHost {
   readonly scene: THREE.Scene;
@@ -195,31 +194,6 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
       host.addBox(0.62, 0.024, 0.05, gx, 0.016, gz, grateSlotMat, host.scene, false, false);
       host.addBox(0.62, 0.024, 0.05, gx, 0.016, gz + 0.08, grateSlotMat, host.scene, false, false);
     }
-  }
-
-  // Cozy terracotta sidewalk planter pots tucked along the outer edge across the street (z = 18.02, clear of walkers)
-  // Pot terakota: pakai tekstur detail matte bersama (kesan tanah liat, bukan warna datar)
-  const clayMap = getDetailTexture('matte');
-  const planterPotMat = host.mat(0xb4532a, 0.86, clayMap);
-  const planterRimMat = host.mat(0x9a3f1e, 0.84, clayMap);
-  const planterLeafMat = host.mat(0x2e7d32, 0.85);
-  const potGeo = new THREE.CylinderGeometry(0.24, 0.18, 0.34, 10);
-  const rimGeo = new THREE.CylinderGeometry(0.27, 0.25, 0.06, 10);
-  const bushGeo = new THREE.SphereGeometry(0.28, 10, 8);
-  for (const px of [-17.5, -7.2, 4.8, 16.5]) {
-    const pot = new THREE.Mesh(potGeo, planterPotMat);
-    pot.position.set(px, 0.29, 17.98);
-    pot.castShadow = true;
-    pot.receiveShadow = true;
-    host.scene.add(pot);
-    const rim = new THREE.Mesh(rimGeo, planterRimMat);
-    rim.position.set(px, 0.46, 17.98);
-    host.scene.add(rim);
-    const bush = new THREE.Mesh(bushGeo, planterLeafMat);
-    bush.scale.set(1.15, 0.85, 1.1);
-    bush.position.set(px, 0.62, 17.98);
-    bush.castShadow = true;
-    host.scene.add(bush);
   }
 
   // Iconic Indonesian Black-and-White painted curbs on BOTH sides of the road (Kanstin Hitam-Putih!)
