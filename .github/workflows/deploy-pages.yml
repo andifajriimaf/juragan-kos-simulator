@@ -1,4 +1,4 @@
-name: Build, Test, & Trigger Vercel Deploy
+name: Build, Test, & Deploy to Vercel
 
 on:
   push:
@@ -26,26 +26,20 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run build
-      - name: Trigger Vercel Deploy Hook
+      - name: Deploy dist to Vercel
         if: github.event_name != 'pull_request'
         env:
           REF_NAME: ${{ github.ref_name }}
-          VERCEL_HOOK_MAIN: ${{ secrets.VERCEL_HOOK_MAIN }}
-          VERCEL_HOOK_TEST: ${{ secrets.VERCEL_HOOK_TEST }}
-          VERCEL_HOOK_DEV: ${{ secrets.VERCEL_HOOK_DEV }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
-          if [ "$REF_NAME" = "main" ]; then
-            HOOK_URL="$VERCEL_HOOK_MAIN"
-          elif [ "$REF_NAME" = "test" ]; then
-            HOOK_URL="$VERCEL_HOOK_TEST"
-          elif [ "$REF_NAME" = "dev" ]; then
-            HOOK_URL="$VERCEL_HOOK_DEV"
-          else
-            HOOK_URL=""
-          fi
-          if [ -z "$HOOK_URL" ]; then
-            echo "No Vercel deploy hook configured for branch $REF_NAME; skipping."
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "VERCEL_TOKEN is not configured yet; skipping Vercel deploy."
             exit 0
           fi
-          curl -fsS -X POST "$HOOK_URL" > /dev/null
-          echo "Triggered Vercel deploy hook for branch $REF_NAME."
+          npx --yes vercel@latest link --yes --project=kos-kita --token="$VERCEL_TOKEN"
+          cp -R .vercel dist/.vercel
+          if [ "$REF_NAME" = "main" ]; then
+            npx --yes vercel@latest deploy ./dist --prod --yes --token="$VERCEL_TOKEN"
+          else
+            npx --yes vercel@latest deploy ./dist --yes --token="$VERCEL_TOKEN"
+          fi
