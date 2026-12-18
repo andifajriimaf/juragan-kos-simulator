@@ -36,10 +36,10 @@ jobs:
             echo "VERCEL_TOKEN is not configured yet; skipping Vercel deploy."
             exit 0
           fi
-          npx --yes vercel@latest link --yes --scope=andifajriimafs-projects --project=kos-kita --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest link --yes --project=kos-kita --token="$VERCEL_TOKEN"
           cp -R .vercel dist/.vercel
           if [ "$REF_NAME" = "main" ]; then
-            npx --yes vercel@latest deploy ./dist --prod --yes --scope=andifajriimafs-projects --token="$VERCEL_TOKEN"
+            npx --yes vercel@latest deploy ./dist --prod --yes --token="$VERCEL_TOKEN"
           else
-            npx --yes vercel@latest deploy ./dist --yes --scope=andifajriimafs-projects --token="$VERCEL_TOKEN"
+            npx --yes vercel@latest deploy ./dist --yes --token="$VERCEL_TOKEN"
           fi
