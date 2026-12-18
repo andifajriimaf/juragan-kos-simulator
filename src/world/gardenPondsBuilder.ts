@@ -3,6 +3,7 @@ import type { AABB } from './KosWorld';
 import { tagInteractable } from './kosUtils';
 import { makeWoodTexture } from './stylized';
 import { getPropTexture } from './propTextures';
+import { getEdgeFoamTexture, getSkyReflectionTexture, getWaterRippleTexture } from './waterTextures';
 
 export interface GardenPondsHost {
   readonly scene: THREE.Scene;
@@ -328,9 +329,9 @@ function buildSmallGardenPond(
   host.tamanMewahGroup.visible = false;
   const fx0 = -4.3;
   const fz0 = 1.35;
-  const andesiteMat = host.mat(andesiteTex ? 0xffffff : 0x525b66, 0.78, andesiteTex);
+  const andesiteMat = host.mat(andesiteTex ? 0xffffff : 0x525b66, 0.92, andesiteTex);
   const copingMat = host.mat(travertineTex ? 0xffffff : 0xdfd5c3, 0.48, travertineTex);
-  const rockMat = host.mat(0x64748b, 0.84);
+  const rockMat = host.mat(0x64748b, 0.94);
   const mossRockMat = host.mat(0x4d7c52, 0.88);
   const fernMat = host.mat(0x15803d, 0.74);
 
@@ -371,10 +372,37 @@ function buildSmallGardenPond(
       transparent: true,
       opacity: 0.68,
       envMapIntensity: 2.0,
+      map: getWaterRippleTexture(),
     })
   );
   pondWater.position.set(fx0, 0.275, fz0);
   host.tamanMewahGroup.add(pondWater);
+
+  // Pantulan langit palsu berawan (bergeser pelan) + buih kecil di tepi kolam
+  const pondSkyRefl = new THREE.Mesh(
+    new THREE.CircleGeometry(1.4, 28),
+    new THREE.MeshBasicMaterial({
+      map: getSkyReflectionTexture(),
+      transparent: true,
+      opacity: 0.26,
+      depthWrite: false,
+    })
+  );
+  pondSkyRefl.rotation.x = -Math.PI / 2;
+  pondSkyRefl.position.set(fx0, 0.297, fz0);
+  host.tamanMewahGroup.add(pondSkyRefl);
+  const pondEdgeFoam = new THREE.Mesh(
+    new THREE.RingGeometry(1.32, 1.46, 32),
+    new THREE.MeshBasicMaterial({
+      map: getEdgeFoamTexture(),
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+    })
+  );
+  pondEdgeFoam.rotation.x = -Math.PI / 2;
+  pondEdgeFoam.position.set(fx0, 0.298, fz0);
+  host.tamanMewahGroup.add(pondEdgeFoam);
 
   // Soft white aerated foam ring + 4 expanding animated ripple rings
   const splashFoam = new THREE.Mesh(
@@ -506,10 +534,37 @@ function buildCentralPondBasin(
       transparent: true,
       opacity: 0.66,
       envMapIntensity: 2.1,
+      map: getWaterRippleTexture(),
     })
   );
   kWater.position.set(cxK, 0.285, czK);
   host.kolamMewahGroup.add(kWater);
+
+  // Pantulan langit palsu berawan (bergeser pelan) + buih kecil di bibir kolam koi
+  const kSkyRefl = new THREE.Mesh(
+    new THREE.CircleGeometry(1.45, 28),
+    new THREE.MeshBasicMaterial({
+      map: getSkyReflectionTexture(),
+      transparent: true,
+      opacity: 0.26,
+      depthWrite: false,
+    })
+  );
+  kSkyRefl.rotation.x = -Math.PI / 2;
+  kSkyRefl.position.set(cxK, 0.312, czK);
+  host.kolamMewahGroup.add(kSkyRefl);
+  const kEdgeFoam = new THREE.Mesh(
+    new THREE.RingGeometry(1.37, 1.51, 32),
+    new THREE.MeshBasicMaterial({
+      map: getEdgeFoamTexture(),
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+    })
+  );
+  kEdgeFoam.rotation.x = -Math.PI / 2;
+  kEdgeFoam.position.set(cxK, 0.313, czK);
+  host.kolamMewahGroup.add(kEdgeFoam);
 
   return { cxK, czK, luxMarbleMat, luxGoldMat, luxDarkStoneMat };
 }
@@ -874,6 +929,7 @@ function buildLatheFountain(
     roughness: 0.06,
     clearcoat: 1.0,
     envMapIntensity: 1.8,
+    map: getWaterRippleTexture(),
   });
 
   const fountainPts: THREE.Vector2[] = [

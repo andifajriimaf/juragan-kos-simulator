@@ -3,6 +3,7 @@ import type { GameState } from '../types';
 import type { AABB } from './KosWorld.ts';
 import { resolveNpcColliderPushout, type ActorPosition } from './actorCollision.ts';
 import type { PetParts } from './petMeshes.ts';
+import { scrollWaterTextures } from './waterTextures.ts';
 
 const CAT_SPOTS: ReadonlyArray<readonly [number, number]> = [
   [-1.3, 1.35],
@@ -85,6 +86,7 @@ export function stepFountainAnimation(
       rMesh.material.opacity = (1 - phase) * 0.62;
     }
   }
+  scrollWaterTextures(elapsed);
 }
 
 function applyPetGait(

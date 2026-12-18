@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameState } from '../types';
 import { disposeObject3D } from './disposeObject';
+import { scrollWaterTextures } from './waterTextures';
 
 export interface LaundryMachineVisualRef {
   readonly group: THREE.Object3D;
@@ -327,4 +328,5 @@ export function stepKoiPondAnimation(
       KOI_POND_CENTER_Z + Math.sin(drop.angle) * r
     );
   }
+  scrollWaterTextures(elapsed);
 }
