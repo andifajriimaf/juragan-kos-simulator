@@ -8,6 +8,7 @@ export interface GardenPondsHost {
   readonly colliders: AABB[];
   readonly interactables: THREE.Object3D[];
   readonly tamanMewahGroup: THREE.Group;
+  readonly tamanLampsGroup?: THREE.Group;
   readonly kolamMewahGroup: THREE.Group;
   readonly fountainDrops: THREE.Mesh[];
   readonly fountainRipples: THREE.Mesh[];
@@ -1027,7 +1028,15 @@ function buildGardenLanternsAndPlanters(host: GardenPondsHost, fBrassMat: THREE.
     const finial = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), fBrassMat);
     finial.position.y = 0.98;
     lamp.add(finial);
-    host.tamanMewahGroup.add(lamp);
+    (host.tamanLampsGroup ?? host.tamanMewahGroup).add(lamp);
+    // Mirror the same 4 garden bollard lamps onto the Block B yard when Kolam Koi Tengah is built
+    const lampB = lamp.clone(true);
+    lampB.position.set(14.5 + gx, 0, gz);
+    host.kolamMewahGroup.add(lampB);
+  }
+  if (host.tamanLampsGroup) {
+    host.tamanLampsGroup.visible = false;
+    host.scene.add(host.tamanLampsGroup);
   }
 
   // Detailed teak-slatted garden planters with soil bed, layered foliage, & natural flower clusters

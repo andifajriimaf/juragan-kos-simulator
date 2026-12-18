@@ -264,6 +264,7 @@ export class KosWorld {
   private sultanFx!: SultanThemeFx;
   private ceilingMesh!: THREE.Mesh;
   private tamanMewahGroup = new THREE.Group();
+  private tamanLampsGroup = new THREE.Group();
   private kolamMewahGroup = new THREE.Group();
   private oldGardenBench: THREE.Group | null = null;
   private kolamMewahKoi: { mesh: THREE.Group; radius: number; speed: number; phase: number }[] = [];
@@ -2125,6 +2126,7 @@ export class KosWorld {
         colliders: this.colliders,
         interactables: this.interactables,
         tamanMewahGroup: this.tamanMewahGroup,
+        tamanLampsGroup: this.tamanLampsGroup,
         kolamMewahGroup: this.kolamMewahGroup,
         fountainDrops: this.fountainDrops,
         fountainRipples: this.fountainRipples,
@@ -2532,6 +2534,7 @@ export class KosWorld {
     // Sync luxury & property expansion upgrades
     const hasKolamMewah = Boolean(state.upgrades.kolam_mewah) && Boolean(state.upgrades.lahan_baru);
     this.tamanMewahGroup.visible = Boolean(state.upgrades.taman_mewah) && !hasKolamMewah;
+    this.tamanLampsGroup.visible = Boolean(state.upgrades.taman_mewah);
     this.kolamMewahGroup.visible = hasKolamMewah;
     if (this.oldGardenBench) this.oldGardenBench.visible = !hasKolamMewah;
     const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant);
