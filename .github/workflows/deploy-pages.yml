@@ -46,5 +46,11 @@ jobs:
           if [ "$REF_NAME" = "main" ]; then
             npx --yes vercel@latest deploy --prebuilt --prod --yes --token="$VERCEL_TOKEN"
           else
-            npx --yes vercel@latest deploy --prebuilt --yes --token="$VERCEL_TOKEN"
+            DEPLOY_URL=$(npx --yes vercel@latest deploy --prebuilt --yes --token="$VERCEL_TOKEN" | tail -n 1 | tr -d '\r\n ')
+            echo "Preview deployment URL: $DEPLOY_URL"
+            if [ "$REF_NAME" = "dev" ]; then
+              npx --yes vercel@latest alias set "$DEPLOY_URL" kos-kita-delta-dev.vercel.app --token="$VERCEL_TOKEN"
+            elif [ "$REF_NAME" = "test" ]; then
+              npx --yes vercel@latest alias set "$DEPLOY_URL" kos-kita-delta-test.vercel.app --token="$VERCEL_TOKEN"
+            fi
           fi
