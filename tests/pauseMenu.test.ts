@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pauseMenuText } from '../src/ui/modals/pauseMenu.ts';
 
-const base = { day: 12, level: 4, rating: 3.46, money: 1_250_000, testMode: false };
+const base = { day: 12, level: 4, rating: 3.46, money: 1_250_000 };
 
 test('pause stats show day, level with rating, and money', () => {
   const info = pauseMenuText(base);
@@ -16,9 +16,3 @@ test('save note mentions the last save time when known', () => {
   assert.match(pauseMenuText(base).saveNote, /Tersimpan otomatis/);
 });
 
-test('test mode explains itself and shows the exit button', () => {
-  const info = pauseMenuText({ ...base, testMode: true });
-  assert.match(info.saveNote, /Mode Tes/);
-  assert.equal(info.showExitTest, true);
-  assert.equal(pauseMenuText(base).showExitTest, false);
-});

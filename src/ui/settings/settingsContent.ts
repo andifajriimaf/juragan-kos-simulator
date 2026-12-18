@@ -6,7 +6,7 @@ import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../../g
 import { getSeasonForDay } from '../../game/core/seasons.ts';
 import type { MotionPreference } from './motionPref.ts';
 
-export type SettingsTab = 'audio' | 'kos' | 'save' | 'tes';
+export type SettingsTab = 'audio' | 'kos' | 'save';
 
 export interface SettingsSaveSlotInfo {
   index: number;
@@ -56,7 +56,6 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
         <button class="settings-tab ${activeTab === 'audio' ? 'active' : ''}" data-set-tab="audio">Audio</button>
         <button class="settings-tab ${activeTab === 'kos' ? 'active' : ''}" data-set-tab="kos">Kos &amp; Kamera</button>
         <button class="settings-tab ${activeTab === 'save' ? 'active' : ''}" data-set-tab="save">Save &amp; Panduan</button>
-        <button class="settings-tab ${activeTab === 'tes' ? 'active' : ''}" data-set-tab="tes">Mode Tes</button>
       </div>
     `;
 
@@ -65,11 +64,8 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
     bodyHtml = renderSettingsAudioTab(input);
   } else if (activeTab === 'kos') {
     bodyHtml = renderSettingsKosTab(input);
-  } else if (activeTab === 'save') {
-    bodyHtml = renderSettingsSaveTab(input);
   } else {
-    bodyHtml = renderSettingsTesTab(input);
-
+    bodyHtml = renderSettingsSaveTab(input);
   }
 
   return `
@@ -138,6 +134,7 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
             </div>
             <div class="setting-desc">Nama kos, karakter Juragan, &amp; kesulitan ditetapkan saat awal main baru.</div>
           </div>
+
 
           <div class="setting-card">
             <div class="setting-card-head">${input.showDevWeatherControls ? 'Kamera, Grafis &amp; Cuaca' : 'Kamera &amp; Grafis'}</div>
@@ -252,62 +249,4 @@ function renderSettingsSaveTab(input: SettingsContentInput): string {
       `;
 }
 
-const TEST_ROOM_GROUPS: ReadonlyArray<{ label: string; ids: number[] }> = [
-  { label: 'Blok A — Lantai 1', ids: [101, 102, 103] },
-  { label: 'Blok A — Lantai 2', ids: [201, 202, 203] },
-  { label: 'Blok B — Lantai 1', ids: [301, 302, 303] },
-  { label: 'Blok B — Lantai 2', ids: [401, 402, 403] },
-];
-
-/** Panel konfigurasi Mode Tes custom (ala custom room): centang kamar & opsi, lalu mulai. */
-export function renderTestScenarioConfigHtml(): string {
-  const groupsHtml = TEST_ROOM_GROUPS.map((g) => {
-    const boxes = g.ids
-      .map((id) => {
-        const choice = TEST_CUSTOM_ROOM_CHOICES.find((c) => c.id === id);
-        return `<label style="display:inline-flex;align-items:center;gap:4px;margin:2px 6px 2px 0;font-size:12.5px;"><input type="checkbox" name="tst-room" value="${id}"> ${choice ? escapeHtml(choice.label) : id}</label>`;
-      })
-      .join('');
-    return `<div style="margin-top:6px;"><div style="font-size:11px;font-weight:800;color:#9a3412;letter-spacing:0.04em;">${escapeHtml(g.label)}</div><div>${boxes}</div></div>`;
-  }).join('');
-  return `
-        <div class="dialog-bubble" style="margin-bottom:8px; font-size:13px;">
-          Atur isi permainanmu sendiri — mulai baru dari <b>Hari 1</b>, atau terapkan langsung ke permainan yang sedang jalan:
-        </div>
-        <div style="display:flex;flex-direction:column;gap:3px;font-size:13px;">
-          <label><input type="checkbox" id="tst-money" checked> 💰 Uang unlimited (Rp50jt + bebas belanja)</label>
-          <label><input type="checkbox" id="tst-furniture" checked> 🛋️ Furnitur lengkap di kamar terisi</label>
-          <label><input type="checkbox" id="tst-staff"> 👨‍🌾 Rekrut Kang Ujang (penjaga kos)</label>
-          <label><input type="checkbox" id="tst-laundry"> 🧺 Buka Laundry Kiloan (+Blok B & penjaga)</label>
-        </div>
-        <div style="margin-top:4px;font-size:12px;font-weight:700;">Kamar yang mulai terisi penghuni:</div>
-        ${groupsHtml}
-        <button type="button" id="btn-test-custom-start" class="btn-primary" style="width:100%;padding:12px;margin-top:12px;">▶ Mulai Mode Tes (Reset ke Hari 1)</button>
-      `;
-}
-
-/** Baca centangan panel Mode Tes dari DOM menjadi konfigurasi custom. */
-export function readTestScenarioConfig(): import('../../game/testScenarios.ts').TestScenarioConfig {
-  const checked = (id: string): boolean =>
-    (document.getElementById(id) as HTMLInputElement | null)?.checked ?? false;
-  const filledRoomIds = Array.from(
-    document.querySelectorAll<HTMLInputElement>('input[name="tst-room"]:checked'),
-  ).map((el) => Number(el.value)).filter((n) => Number.isFinite(n));
-  return {
-    moneyUnlimited: checked('tst-money'),
-    filledRoomIds,
-    furnitureComplete: checked('tst-furniture'),
-    staffHired: checked('tst-staff'),
-    laundryOpen: checked('tst-laundry'),
-  };
-}
-
-function renderSettingsTesTab(_input: SettingsContentInput): string {
-    return `
-        <div class="shop-section-title">Mode Tes / Sandbox</div>
-        ${renderTestScenarioConfigHtml()}
-        <button type="button" id="btn-test-custom-apply" class="btn-success" style="width:100%;padding:12px;margin-top:10px;">⚡ Terapkan ke Permainan Sekarang (Tanpa Reset)</button>
-        <div style="font-size:11.5px;color:#78716c;margin-top:6px;">Tombol hijau menerapkan centangan langsung ke run yang sedang jalan (kamar kosong diisi, furnitur dilengkapi, uang ditambah). Tombol oranye di atas tetap mulai baru dari Hari 1.</div>
-      `;
-}
 

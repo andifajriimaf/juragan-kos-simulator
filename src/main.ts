@@ -119,9 +119,6 @@ import {
   type DailyEventsHost,
 } from './ui/dialogue/dailyEvents';
 import { handleWarungCustomerInteraction } from './ui/interactions/warungCustomer';
-import { runCustomTestScenario, runUnlockAllForTesting } from './game/testModeUnlock';
-import { type TestModeVariant, type TestScenarioConfig } from './game/testScenarios';
-import { readTestScenarioConfig, renderTestScenarioConfigHtml } from './ui/settings/settingsContent';
 import { notifyDoorPackageWaAction } from './ui/interactions/doorPackageWa';
 import { openCharacterArcStepDialog } from './ui/dialogue/characterArcStep';
 import { tickLaundrySystem, type LaundryTickHost } from './game/laundryTick';
@@ -2261,30 +2258,6 @@ class JuraganKosGame {
       this.openSettingsModal();
     });
 
-    document.getElementById('btn-sandbox-start')!.addEventListener('click', () => {
-      sfx.playClick();
-      this.openModal(
-        'Mode Tes — Atur Isi Permainanmu',
-        `
-          <div style="max-height:56vh; overflow-y:auto;">
-            ${renderTestScenarioConfigHtml()}
-          </div>
-        `,
-      );
-      document.getElementById('btn-test-custom-start')?.addEventListener('click', () => {
-        const cfg = readTestScenarioConfig();
-        this.closeModal();
-        this.lockLandscapeNow();
-        sfx.playCash();
-        if (!this.hasExistingSave) {
-          this.world.setPlayerAppearance(this.state.player);
-        }
-        this.unlockCustomForTesting(cfg);
-        this.hasExistingSave = true;
-        this.enterGame();
-      });
-    });
-
     const titleHost: TitleScreenHost = {
       getState: () => this.state,
       setState: (next) => {
@@ -2411,20 +2384,11 @@ class JuraganKosGame {
       this.closePauseMenu();
     });
     document.getElementById('btn-pause-save')?.addEventListener('click', () => {
-      if (this.state.testMode) {
-        sfx.playClick();
-        this.toast('Mode Tes aktif — progres tes tidak menimpa save asli.', 'warn');
-        return;
-      }
       sfx.playClick();
       this.save();
       this.closePauseMenu();
       this.modalBackToPause = true;
       this.openSettingsModal('save');
-    });
-    document.getElementById('btn-pause-exit-test')?.addEventListener('click', () => {
-      sfx.playClick();
-      window.location.reload();
     });
     document.getElementById('btn-pause-guide')?.addEventListener('click', () => {
       sfx.playClick();
@@ -3639,72 +3603,11 @@ class JuraganKosGame {
       },
       enterPhotoMode: () => this.enterPhotoMode(),
       startHudOnboardingTour: (force) => this.startHudOnboardingTour(force),
-      unlockAllForTesting: (variant) => this.unlockAllForTesting(variant),
-      unlockCustomForTesting: (cfg) => this.unlockCustomForTesting(cfg),
-      applyCustomInGame: (cfg) => this.applyCustomInGame(cfg),
-      closePauseMenu: () => this.closePauseMenu(),
       openHelpModal: () => this.openHelpModal(),
       openExportSaveModal: () => this.openExportSaveModal(),
       openImportSaveModal: () => this.openImportSaveModal(),
       appVersion: () => APP_VERSION,
     };
-  }
-
-  private unlockCustomForTesting(cfg: TestScenarioConfig) {
-    // Sama seperti varian preset: selalu dari Hari 1, karakter & nama kos dipertahankan.
-    const fresh = createInitialState(getDifficulty(this.state).id);
-    fresh.player = { ...this.state.player };
-    fresh.kosName = this.state.kosName;
-    this.state = fresh;
-    runCustomTestScenario({
-      state: this.state,
-      ensureRisk: () => this.ensureRisk(),
-      ensureRoomsAligned: () => this.ensureRoomsAligned(),
-      getAvailableRoomRents: () => this.getAvailableRoomRents(),
-      getExistingTenantNames: () => this.getExistingTenantNames(),
-      pushWaComplaint: (roomIndex, complaint) => this.pushWaComplaint(roomIndex, complaint),
-      spawnLaundryCustomer: (silent) => this.spawnLaundryCustomer(silent),
-      syncAndSave: () => this.syncAndSave(),
-      toast: (msg, tone) => this.toast(msg, tone),
-    }, cfg);
-  }
-
-  /** Terapkan konfigurasi Mode Tes langsung ke run yang sedang jalan (tanpa reset). */
-  private applyCustomInGame(cfg: TestScenarioConfig) {
-    runCustomTestScenario({
-      state: this.state,
-      ensureRisk: () => this.ensureRisk(),
-      ensureRoomsAligned: () => this.ensureRoomsAligned(),
-      getAvailableRoomRents: () => this.getAvailableRoomRents(),
-      getExistingTenantNames: () => this.getExistingTenantNames(),
-      pushWaComplaint: (roomIndex, complaint) => this.pushWaComplaint(roomIndex, complaint),
-      spawnLaundryCustomer: (silent) => this.spawnLaundryCustomer(silent),
-      syncAndSave: () => this.syncAndSave(),
-      toast: (msg, tone) => this.toast(msg, tone),
-    }, cfg);
-    this.ensureRoomsAligned();
-    this.phone.refresh(this.state);
-  }
-
-  private unlockAllForTesting(variant: TestModeVariant = 'unlock-all') {
-    // Setiap varian Mode Tes SELALU mulai dari awal (Hari 1): pindah varian mereset
-    // permainan, jadi aset dari varian sebelumnya tidak ikut terbawa. Hanya karakter
-    // pemain & nama kos yang dipertahankan.
-    const fresh = createInitialState(getDifficulty(this.state).id);
-    fresh.player = { ...this.state.player };
-    fresh.kosName = this.state.kosName;
-    this.state = fresh;
-    runUnlockAllForTesting({
-      state: this.state,
-      ensureRisk: () => this.ensureRisk(),
-      ensureRoomsAligned: () => this.ensureRoomsAligned(),
-      getAvailableRoomRents: () => this.getAvailableRoomRents(),
-      getExistingTenantNames: () => this.getExistingTenantNames(),
-      pushWaComplaint: (roomIndex, complaint) => this.pushWaComplaint(roomIndex, complaint),
-      spawnLaundryCustomer: (silent) => this.spawnLaundryCustomer(silent),
-      syncAndSave: () => this.syncAndSave(),
-      toast: (msg, tone) => this.toast(msg, tone),
-    }, variant);
   }
 
   private getAvailableRoomRents(): number[] {
@@ -5458,7 +5361,6 @@ class JuraganKosGame {
       level: getCurrentPlayerLevel(this.state),
       rating: this.state.rating,
       money: this.state.money,
-      testMode: Boolean(this.state.testMode),
       lastSavedClockText: this.lastSavedClockText,
     });
     const elDay = document.getElementById('pause-stat-day');
@@ -5468,7 +5370,6 @@ class JuraganKosGame {
     if (elLvl) elLvl.textContent = info.level;
     if (elMoney) elMoney.textContent = info.money;
     this.elPauseSaveNote.textContent = info.saveNote;
-    document.getElementById('btn-pause-exit-test')?.classList.toggle('hidden', !info.showExitTest);
     this.elPauseOverlay.classList.remove('hidden');
     sfx.setDucking(false);
     sfx.setGamePaused(true);

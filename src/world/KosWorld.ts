@@ -1128,6 +1128,10 @@ export class KosWorld {
               : 'water';
       this.playerRig.playGesture(gesture, duration);
     }
+    if (kind && this.playerRig?.playGesture) {
+      const gesture = kind === 'broom' ? 'sweep' : kind === 'coffee' ? 'sip' : 'water';
+      this.playerRig.playGesture(gesture, duration);
+    }
   }
 
   public setPlayerCarriedPlant(kind: 'bonsai' | 'maple' | null) {

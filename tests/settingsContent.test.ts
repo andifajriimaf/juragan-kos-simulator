@@ -17,11 +17,12 @@ function input(overrides: Partial<SettingsContentInput> = {}): SettingsContentIn
   };
 }
 
-test('all four tabs are always present and only the active one is highlighted', () => {
-  for (const tab of ['audio', 'kos', 'save', 'tes'] as const) {
+test('all three tabs are always present and only the active one is highlighted', () => {
+  for (const tab of ['audio', 'kos', 'save'] as const) {
     const html = renderSettingsModalHtml(input({ activeTab: tab }));
     assert.match(html, new RegExp(`class="settings-tab active" data-set-tab="${tab}"`));
-    for (const other of ['audio', 'kos', 'save', 'tes'] as const) {
+    assert.doesNotMatch(html, /data-set-tab="tes"/);
+    for (const other of ['audio', 'kos', 'save'] as const) {
       if (other !== tab) assert.doesNotMatch(html, new RegExp(`class="settings-tab active" data-set-tab="${other}"`));
     }
   }

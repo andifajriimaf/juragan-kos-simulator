@@ -234,6 +234,12 @@ function buildKosVeranda(host: KosBuildingHost, wallCream: THREE.Material, woodM
     host.addBox(0.07, 0.09, 2.35, kx, 3.11, -2.35, darkWoodMat, host.scene, false, false);
   }
 
+  // Plafon teras & balok kaso kayu di bawah atap teras Blok A Lt.1
+  host.addBox(12.6, 0.08, 2.5, 0, 3.16, -2.35, host.mat(0xede0cc, 0.88), host.scene, false, true);
+  for (let kx = -5.4; kx <= 5.4; kx += 1.2) {
+    host.addBox(0.07, 0.09, 2.35, kx, 3.11, -2.35, darkWoodMat, host.scene, false, false);
+  }
+
   // Realistic hanging veranda lantern lamps (metal shade + warm bulb!)
   const lampMetalMat = new THREE.MeshStandardMaterial({
     color: 0x1f2937,
