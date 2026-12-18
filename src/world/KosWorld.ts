@@ -498,6 +498,8 @@ export class KosWorld {
   private talkingTenantRoomIndex: number | null = null;
   private rain = new RainParticles();
   private rainWetness = new RainWetness();
+  /** Material atap genteng, teras, & pagar yang ikut basah saat hujan. */
+  private readonly rainWetExtMats: THREE.MeshStandardMaterial[] = [];
   private roadMat: THREE.MeshStandardMaterial | null = null;
   private roadTileMat: THREE.MeshStandardMaterial | null = null;
   private yardFloorMat: THREE.MeshStandardMaterial | null = null;
@@ -683,6 +685,7 @@ export class KosWorld {
 
     this.buildEnvironment();
     this.buildKosBuilding();
+    this.collectRainWetGroup(this.blockBRoof);
     this.buildYardAndProps();
     this.loadRealisticProps();
     this.seasonalFoliage.init(this.scene);
@@ -1830,11 +1833,11 @@ export class KosWorld {
       get starterWallMat() { return self.starterWallMat; },
       set starterWallMat(v) { self.starterWallMat = v; },
       get starterVerandaMat() { return self.starterVerandaMat; },
-      set starterVerandaMat(v) { self.starterVerandaMat = v; },
+      set starterVerandaMat(v) { self.starterVerandaMat = v; self.addRainWetExt(v); },
       get starterRoofMat() { return self.starterRoofMat; },
-      set starterRoofMat(v) { self.starterRoofMat = v; },
+      set starterRoofMat(v) { self.starterRoofMat = v; self.addRainWetExt(v); },
       get starterRibMat() { return self.starterRibMat; },
-      set starterRibMat(v) { self.starterRibMat = v; },
+      set starterRibMat(v) { self.starterRibMat = v; self.addRainWetExt(v); },
       get ceilingMesh() { return self.ceilingMesh; },
       set ceilingMesh(v) { self.ceilingMesh = v; },
       get roofGroup() { return self.roofGroup; },
@@ -2380,7 +2383,7 @@ export class KosWorld {
         blockBRoof: this.blockBRoof,
         sideBusinessGroup: this.sideBusinessGroup,
         get exteriorFenceMat() { return self.exteriorFenceMat; },
-        set exteriorFenceMat(v) { self.exteriorFenceMat = v; },
+        set exteriorFenceMat(v) { self.exteriorFenceMat = v; self.addRainWetExt(v); },
         starterVerandaMat: this.starterVerandaMat,
         get yardBMat() { return self.yardBMat; },
         set yardBMat(v) { self.yardBMat = v; },
@@ -2435,7 +2438,7 @@ export class KosWorld {
       kumuhDecalGroup: this.kumuhDecalGroup,
       currentKosName: this.currentKosName,
       get exteriorFenceMat() { return self.exteriorFenceMat; },
-      set exteriorFenceMat(v) { self.exteriorFenceMat = v; },
+      set exteriorFenceMat(v) { self.exteriorFenceMat = v; self.addRainWetExt(v); },
       get rightFenceMesh() { return self.rightFenceMesh; },
       set rightFenceMesh(v) { self.rightFenceMesh = v; },
       get gateSignMesh() { return self.gateSignMesh; },
@@ -4910,6 +4913,31 @@ export class KosWorld {
 
   }
 
+  /** Daftarkan material atap/teras/pagar supaya ikut basah saat hujan (satu material sekali). */
+  private addRainWetExt(mat: THREE.Material | null | undefined) {
+    if (!mat) return;
+    const sm = mat as THREE.MeshStandardMaterial;
+    if (!(sm.color instanceof THREE.Color)) return;
+    if (this.rainWetExtMats.includes(sm)) return;
+    this.rainWetExtMats.push(sm);
+  }
+
+  /** Kumpulkan material atap dari grup atap (mis. atap Blok B) sekali waktu dunia dibangun. */
+  private collectRainWetGroup(group: THREE.Object3D) {
+    group.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (!(m instanceof THREE.Material)) continue;
+        const sm = m as THREE.MeshStandardMaterial;
+        if (!(sm.color instanceof THREE.Color)) continue;
+        // Lampu/LED yang menyala tetap terang — jangan digelapkan basah hujan
+        if (sm.emissive && sm.emissive.r + sm.emissive.g + sm.emissive.b > 0.05) continue;
+        this.addRainWetExt(m);
+      }
+    });
+  }
+
   private _weatherSkyHost: WeatherSkyHost | null = null;
   private _tenantRoamHost: TenantRoamHost | null = null;
   private _streetWalkerCtx: StreetWalkerUpdateContext | null = null;
@@ -4926,6 +4954,7 @@ export class KosWorld {
       get roadTileMat() { return self.roadTileMat; },
       get yardFloorMat() { return self.yardFloorMat; },
       get yardBMat() { return self.yardBMat; },
+      get rainWetExtMats() { return self.rainWetExtMats; },
       get snowGroup() { return self.snowGroup; },
       get snowCoverGroup() { return self.snowCoverGroup; },
       get snowGeo() { return self.snowGeo; },

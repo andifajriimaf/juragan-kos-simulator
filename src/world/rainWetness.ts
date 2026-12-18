@@ -14,6 +14,22 @@ export interface WetSurfaces {
   roadTile: THREE.MeshStandardMaterial | null;
   yard: THREE.MeshStandardMaterial | null;
   yardB: THREE.MeshStandardMaterial | null;
+  /** Material atap genteng, teras, & pagar yang ikut basah saat hujan. */
+  exterior: ReadonlyArray<THREE.MeshStandardMaterial | null>;
+}
+
+/** Nilai dasar (kering) material luar yang sedang dibasahi hujan. */
+interface ExtWetBase {
+  r: number;
+  g: number;
+  b: number;
+  roughness: number;
+  metalness: number;
+  appliedR: number;
+  appliedG: number;
+  appliedB: number;
+  appliedRoughness: number;
+  appliedMetalness: number;
 }
 
 /** Rain puddles, ripple rings, and the wetness look applied to road and yard materials. */
@@ -21,6 +37,7 @@ export class RainWetness {
   readonly puddlesGroup = new THREE.Group();
   private ripples: PuddleRipple[] = [];
   private wetness = 0;
+  private readonly extBase = new Map<THREE.MeshStandardMaterial, ExtWetBase>();
 
   build(scene: THREE.Scene): void {
     // High-detail organic mirror-like rain puddles + animated expanding raindrop ripple rings!
@@ -123,6 +140,57 @@ export class RainWetness {
         ym.color.setRGB(1 - w * 0.15, 1 - w * 0.13, 1 - w * 0.1);
       }
     }
+    // Atap genteng, teras & pagar: gelap + kilap tipis, naik-turun pelan mengikuti nilai basah yang sama
+    for (const em of surfaces.exterior) {
+      if (!em) continue;
+      if (w > 0.001) {
+        let base = this.extBase.get(em);
+        if (!base) {
+          base = {
+            r: em.color.r,
+            g: em.color.g,
+            b: em.color.b,
+            roughness: em.roughness,
+            metalness: em.metalness,
+            appliedR: em.color.r,
+            appliedG: em.color.g,
+            appliedB: em.color.b,
+            appliedRoughness: em.roughness,
+            appliedMetalness: em.metalness,
+          };
+          this.extBase.set(em, base);
+        } else {
+          // Warna/roughness material diganti tema atau cat saat hujan → ambil ulang nilai dasarnya
+          if (
+            Math.abs(em.color.r - base.appliedR) > 0.004 ||
+            Math.abs(em.color.g - base.appliedG) > 0.004 ||
+            Math.abs(em.color.b - base.appliedB) > 0.004
+          ) {
+            base.r = em.color.r;
+            base.g = em.color.g;
+            base.b = em.color.b;
+          }
+          if (Math.abs(em.roughness - base.appliedRoughness) > 0.01) base.roughness = em.roughness;
+          if (Math.abs(em.metalness - base.appliedMetalness) > 0.01) base.metalness = em.metalness;
+        }
+        em.color.setRGB(base.r * (1 - w * 0.3), base.g * (1 - w * 0.27), base.b * (1 - w * 0.21));
+        em.roughness = base.roughness * (1 - w * 0.55);
+        em.metalness = base.metalness + w * 0.14;
+        base.appliedR = em.color.r;
+        base.appliedG = em.color.g;
+        base.appliedB = em.color.b;
+        base.appliedRoughness = em.roughness;
+        base.appliedMetalness = em.metalness;
+      } else {
+        const base = this.extBase.get(em);
+        if (base) {
+          em.color.setRGB(base.r, base.g, base.b);
+          em.roughness = base.roughness;
+          em.metalness = base.metalness;
+          this.extBase.delete(em);
+        }
+      }
+    }
   }
 
   /** Removes the puddle group and frees its geometries/materials/texture. Shared road/yard surface materials belong to the caller and are left untouched. */
@@ -130,5 +198,11 @@ export class RainWetness {
     this.puddlesGroup.parent?.remove(this.puddlesGroup);
     disposeObject3D(this.puddlesGroup);
     this.ripples = [];
+    for (const [em, base] of this.extBase) {
+      em.color.setRGB(base.r, base.g, base.b);
+      em.roughness = base.roughness;
+      em.metalness = base.metalness;
+    }
+    this.extBase.clear();
   }
 }

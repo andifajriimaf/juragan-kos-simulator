@@ -19,6 +19,8 @@ export interface WeatherSkyHost {
   readonly roadTileMat: THREE.MeshStandardMaterial | null;
   readonly yardFloorMat: THREE.MeshStandardMaterial | null;
   readonly yardBMat: THREE.MeshStandardMaterial | null;
+  /** Material atap genteng, teras, & pagar untuk efek basah saat hujan. */
+  readonly rainWetExtMats: readonly THREE.MeshStandardMaterial[];
   readonly snowGroup: THREE.Group;
   readonly snowCoverGroup: THREE.Group;
   readonly snowGeo?: THREE.BufferGeometry | null;
@@ -85,6 +87,7 @@ export class WeatherSkySystem {
       roadTile: host.roadTileMat,
       yard: host.yardFloorMat,
       yardB: host.yardBMat,
+      exterior: host.rainWetExtMats,
     });
 
     const rainChanged = raining !== this.isRaining;
