@@ -164,6 +164,7 @@ import {
   makeWoodTexture,
 } from './stylized';
 import { getDetailTexture, pickDetailKind } from './detailTextures';
+import { addContactShadowDecal } from './buildingContactShadows';
 import {
   AnimatedFbxCharacter,
   attachContactShadow,
@@ -1776,6 +1777,9 @@ export class KosWorld {
 
   private buildKosBuilding() {
     buildKosBuildingMesh(this.getKosBuildingHost());
+    // Bayangan kontak lembut di tanah untuk Blok A & terasnya (shadow map real-time mati di HP).
+    addContactShadowDecal(this.scene, { centerX: 0, centerZ: -7.085, halfWidth: 6.11, halfDepth: 3.685 });
+    addContactShadowDecal(this.scene, { centerX: 0, centerZ: -2.3, halfWidth: 6.5, halfDepth: 1.2 });
   }
 
   private getKosBuildingHost(): KosBuildingHost {
@@ -2368,6 +2372,9 @@ export class KosWorld {
       ledStripMat,
       floor2Y
     );
+    // Bayangan kontak lembut di tanah untuk Blok B — menempel di grupnya agar ikut tersembunyi
+    // selama lahan_baru belum dibeli.
+    addContactShadowDecal(this.blockBGroup, { centerX: 14.5, centerZ: -6.935, halfWidth: 6.11, halfDepth: 5.835 });
   }
 
   private createSlotBox(
@@ -3561,6 +3568,16 @@ export class KosWorld {
           label: `Kelola ${title}`,
         });
       }
+    }
+    if (type === 'laundry' && laundryLuxury) {
+      // Gedung Laundry premium di lot sendiri: floor 9.8 x 7.4 di pusat grup.
+      addContactShadowDecal(g, { centerX: 0, centerZ: 0, halfWidth: 4.9, halfDepth: 3.7 });
+    } else if (type === 'laundry') {
+      // Kios laundry standar: floor 5.15 x 3.55, z bergeser 0.4.
+      addContactShadowDecal(g, { centerX: 0, centerZ: 0.4, halfWidth: 2.58, halfDepth: 1.78 });
+    } else if (type !== 'none') {
+      // Kios / warung: floor 3.85 x 2.6 di pusat grup.
+      addContactShadowDecal(g, { centerX: 0, centerZ: 0, halfWidth: 1.93, halfDepth: 1.3 });
     }
     this.sideBusinessGroup.add(g);
     if (type === 'warung') {
