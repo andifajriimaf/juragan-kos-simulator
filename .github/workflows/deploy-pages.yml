@@ -37,9 +37,13 @@ jobs:
             exit 0
           fi
           npx --yes vercel@latest link --yes --project=kos-kita --token="$VERCEL_TOKEN"
-          cp -R .vercel dist/.vercel
+          rm -rf /tmp/vercel-out
+          mkdir -p /tmp/vercel-out
+          cp -R dist/. /tmp/vercel-out/
+          cp -R .vercel /tmp/vercel-out/.vercel
+          cd /tmp/vercel-out
           if [ "$REF_NAME" = "main" ]; then
-            npx --yes vercel@latest deploy ./dist --prod --yes --token="$VERCEL_TOKEN"
+            npx --yes vercel@latest deploy --prod --yes --token="$VERCEL_TOKEN"
           else
-            npx --yes vercel@latest deploy ./dist --yes --token="$VERCEL_TOKEN"
+            npx --yes vercel@latest deploy --yes --token="$VERCEL_TOKEN"
           fi
