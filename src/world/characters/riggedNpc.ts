@@ -544,6 +544,8 @@ export function createRiggedGlbNpc(
           }
         }
         if (rideBlend > 0.01) {
+          // Condong ke depan sedikit (badan agak menunduk) biar tangan kelihatan memegang stang
+          aimBoneToward(bSpine, bHead, 0, 0.9, 0.42, rideBlend * 0.82);
           // Pegangan stang motor: lengan ke depan-bawah, siku menekuk memegang handlebar
           aimBoneToward(bArmL, bForeL, 0.22, -0.5, 0.84, rideBlend);
           aimBoneToward(bForeL, bHandL, -0.16, -0.18, 0.97, rideBlend);
