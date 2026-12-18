@@ -842,6 +842,78 @@ export class KosWorld {
       });
       return { targetX: 0, targetY: 2.0, targetZ: -3.4, radius: 13.5, height: 4.8 };
     }
+    if (kind === 'fasad_mewah') {
+      this.construction.start(this.scene, kind, this.fasadMewahGroup, null, 0, 0, {
+        centerZ: -1.5,
+        halfW: 6.65,
+        scafH: 3.45,
+        duration: 3.4,
+      });
+      return { targetX: 0, targetY: 2.2, targetZ: -2.2, radius: 14.5, height: 5.2 };
+    }
+    if (kind === 'tema_kos') {
+      this.construction.start(this.scene, kind, this.starterRenovatedGroup, null, 0, 0, {
+        centerZ: -4.35,
+        halfW: 6.55,
+        scafH: 3.35,
+        duration: 2.6,
+      });
+      return { targetX: 0, targetY: 2.1, targetZ: -3.2, radius: 13.8, height: 4.9 };
+    }
+    if (kind === 'taman_mewah') {
+      this.construction.start(this.scene, kind, this.tamanMewahGroup, null, 0, -4.3, {
+        centerZ: 1.35,
+        halfW: 2.2,
+        scafH: 2.1,
+        duration: 3.0,
+      });
+      return { targetX: -4.3, targetY: 1.2, targetZ: 1.35, radius: 8.6, height: 4.2 };
+    }
+    if (kind === 'kolam_mewah') {
+      this.construction.start(this.scene, kind, this.kolamMewahGroup, null, 0, 7.45, {
+        centerZ: 1.65,
+        halfW: 2.4,
+        scafH: 2.4,
+        duration: 3.4,
+      });
+      return { targetX: 7.45, targetY: 1.4, targetZ: 1.65, radius: 9.8, height: 4.8 };
+    }
+    if (kind === 'rak_sepatu') {
+      this.construction.start(this.scene, kind, this.rakSepatuGroup, null, 0, 0, {
+        centerZ: -2.2,
+        halfW: 4.8,
+        scafH: 1.9,
+        duration: 2.4,
+      });
+      return { targetX: 0, targetY: 1.2, targetZ: -2.2, radius: 10.5, height: 4.0 };
+    }
+    if (kind === 'dispenser_bersama') {
+      this.construction.start(this.scene, kind, this.dispenserGroup, null, 0, 5.4, {
+        centerZ: -2.6,
+        halfW: 1.4,
+        scafH: 2.0,
+        duration: 2.4,
+      });
+      return { targetX: 5.4, targetY: 1.2, targetZ: -2.6, radius: 7.5, height: 3.6 };
+    }
+    if (kind === 'fasilitas') {
+      this.construction.start(this.scene, kind, this.starterRenovatedGroup, null, 0, 0, {
+        centerZ: -3.2,
+        halfW: 5.6,
+        scafH: 3.2,
+        duration: 2.4,
+      });
+      return { targetX: 0, targetY: 2.0, targetZ: -2.8, radius: 12.6, height: 4.6 };
+    }
+    if (kind === 'yard_decor') {
+      this.construction.start(this.scene, kind, this.starterRenovatedGroup, null, 0, 0, {
+        centerZ: 2.4,
+        halfW: 4.2,
+        scafH: 2.2,
+        duration: 2.4,
+      });
+      return { targetX: 0, targetY: 1.4, targetZ: 2.2, radius: 10.5, height: 4.4 };
+    }
     if (kind === 'lantai_2') {
       this.construction.start(this.scene, kind, this.secondFloorGroup, this.roofGroup, 3.18, 0, {
         centerZ: -4.35,
@@ -1048,14 +1120,24 @@ export class KosWorld {
     this.playerCarriedPlantKind = kind;
     if (!kind) {
       if (this.playerCarriedPlantGroup) this.playerCarriedPlantGroup.visible = false;
+      const stillCarryingOther =
+        Boolean(this.playerLaundryBasket?.visible) ||
+        Boolean(this.playerCarryPkgGroup?.visible) ||
+        Boolean(this.playerCarryKresekGroup?.visible);
+      this.playerCarryingProp = stillCarryingOther;
+      this.playerRig?.setCarrying(
+        stillCarryingOther,
+        Boolean(this.playerCarryKresekGroup?.visible) ? 'one_hand' : 'two_hand'
+      );
       return;
     }
     if (!this.playerCarriedPlantGroup) {
       this.playerCarriedPlantGroup = new THREE.Group();
-      this.playerCarriedPlantGroup.position.set(0, 0.88, 0.46);
+      this.playerCarriedPlantGroup.position.set(0, 1.04, 0.34);
       this.playerRoot.add(this.playerCarriedPlantGroup);
     }
     const g = this.playerCarriedPlantGroup;
+    g.position.set(0, 1.04, 0.34);
     g.clear();
     const tpl = kind === 'maple' ? this.mapleTemplate : this.bonsaiTemplate;
     if (tpl) {
@@ -1087,6 +1169,8 @@ export class KosWorld {
       g.add(pot, soil, trunk, foliage);
     }
     g.visible = true;
+    this.playerCarryingProp = true;
+    this.playerRig?.setCarrying(true, 'two_hand');
   }
 
   public playTenantGesture(roomIndex: number, gesture: CharacterGesture, duration = 1.15) {
@@ -2932,6 +3016,9 @@ export class KosWorld {
                   wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
                 }
                 wps.push(...getStairwayDownWaypoints(FLOOR2_Y));
+              } else if (rv.block === 'A' && rv.centerX < -2.0 && this.tamanMewahGroup.visible) {
+                wps.push({ x: 0.0, y: 0.08, z: -1.95 });
+                wps.push({ x: 0.0, y: 0.0, z: -0.4 });
               } else if (rv.block === 'B' && curPos.z < -1.0) {
                 wps.push({ x: 11.8, y: 0.0, z: -0.35 });
               }
@@ -2939,8 +3026,8 @@ export class KosWorld {
               this.pushKolamSafeWaypoints(wps, lastPt.x, lastPt.z, 0.0, 4.35);
               const exitSideX = (idx % 2 === 0 ? -1 : 1) * 24;
               wps.push({ x: 0.0, y: 0.0, z: 4.35 });
-              wps.push({ x: 0.0, y: 0.0, z: 6.92 });
-              wps.push({ x: exitSideX, y: 0.0, z: 6.92 });
+              wps.push({ x: 0.0, y: 0.13, z: 6.92 });
+              wps.push({ x: exitSideX, y: 0.13, z: 6.92 });
               if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
               rv.tenantRoam = {
                 mode: 'walking_out_gate',
@@ -3385,6 +3472,7 @@ export class KosWorld {
       floor2Y: FLOOR2_Y,
       elevatorVisible: this.elevatorGroup.visible,
       koiPondVisible: this.kolamMewahGroup.visible,
+      tamanPondVisible: this.tamanMewahGroup.visible,
     });
   }
 
@@ -3778,7 +3866,8 @@ export class KosWorld {
     const held = state.laundry?.held ?? null;
     const carryingPkg = Boolean(state.ojolOrder?.active && state.ojolOrder.pickedUp && !state.ojolOrder.placedAtDoor);
     const carryingKresek = Boolean(state.buDewiOrder && state.buDewiOrder.pickedUp && !state.buDewiOrder.placedAtDoor);
-    this.playerCarryingProp = Boolean(held) || carryingPkg || carryingKresek;
+    const carryingPlant = Boolean(this.playerCarriedPlantKind);
+    this.playerCarryingProp = Boolean(held) || carryingPkg || carryingKresek || carryingPlant;
     const self = this;
     syncPlayerCarryPropsVisuals(
       {
@@ -3786,6 +3875,7 @@ export class KosWorld {
         get playerRoot() { return self.playerRoot; },
         get playerRig() { return self.playerRig; },
         get rooms() { return self.rooms; },
+        carryingPlant,
         get playerLaundryBasket() { return self.playerLaundryBasket; },
         set playerLaundryBasket(v) { self.playerLaundryBasket = v; },
         get playerBasketDirtyGroup() { return self.playerBasketDirtyGroup; },
@@ -4820,6 +4910,7 @@ export class KosWorld {
       get rooms() { return self.rooms; },
       get elevatorGroup() { return self.elevatorGroup; },
       get kolamMewahGroup() { return self.kolamMewahGroup; },
+      get tamanMewahGroup() { return self.tamanMewahGroup; },
       get secondFloorGroup() { return self.secondFloorGroup; },
       get blockBGroup() { return self.blockBGroup; },
       get blockBSecondFloorGroup() { return self.blockBSecondFloorGroup; },

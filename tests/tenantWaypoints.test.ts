@@ -54,6 +54,21 @@ test('ground-floor room exit routes preserve the room and Block B approach point
   ]);
 });
 
+test('Kamar 101 routes along porch past Kamar 102 when Taman Mewah fountain is active', () => {
+  assert.deepEqual(getExitRoomBaseWaypoints({
+    floor: 1, block: 'A', centerX: -4.2, floor2Y: FLOOR2_Y, useLift: false, destinationX: 0, tamanPondVisible: true,
+  }), [
+    { x: -4.2, y: 0.08, z: -1.95 },
+    { x: 0, y: 0.08, z: -1.95 },
+    { x: 0, y: 0, z: -0.4 },
+  ]);
+  assert.deepEqual(getExitRoomBaseWaypoints({
+    floor: 1, block: 'A', centerX: -4.2, floor2Y: FLOOR2_Y, useLift: false, destinationX: 0, tamanPondVisible: false,
+  }), [
+    { x: -4.2, y: 0.08, z: -1.95 },
+  ]);
+});
+
 test('floor-2 lift exit route preserves elevator waypoints and destination-side choice', () => {
   const base = { floor: 2 as const, block: 'A' as const, centerX: 4, floor2Y: FLOOR2_Y, useLift: true };
   assert.deepEqual(getExitRoomBaseWaypoints({ ...base, destinationX: 7.25 }), [

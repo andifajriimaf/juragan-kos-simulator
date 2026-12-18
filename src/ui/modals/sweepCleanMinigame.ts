@@ -166,7 +166,7 @@ export function launchSweepCleanMinigame(
 
     if (cleanedCount >= spots.length) {
       sfx.playCash();
-      finishTimer = window.setTimeout(() => finish(true), 240);
+      finishTimer = window.setTimeout(() => finish(true), 140);
     }
   };
 

@@ -36,6 +36,7 @@ export interface TenantRoamHost {
   readonly rooms: readonly TenantRoamRoomVisual[];
   readonly elevatorGroup: THREE.Object3D;
   readonly kolamMewahGroup: THREE.Object3D;
+  readonly tamanMewahGroup?: THREE.Object3D;
   readonly secondFloorGroup: THREE.Object3D;
   readonly blockBGroup: THREE.Object3D;
   readonly blockBSecondFloorGroup: THREE.Object3D;
@@ -201,7 +202,7 @@ function updateRoamIdleMode(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx:
         roam.mode = 'returning_yard';
         roam.faceYaw = spot[2];
         const wps: { x: number; y: number; z: number }[] = [
-          { x: 0.0, y: 0.0, z: 6.95 },
+          { x: 0.0, y: 0.13, z: 6.95 },
           { x: 0.0, y: 0.0, z: 4.35 },
         ];
         pushLaneWaypoints(host, wps, 0.0, 4.35, spot[0], spot[1]);
@@ -333,6 +334,9 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, rv: TenantRoamRoomVisual, 
           pos.x += dirX * horizStep;
           pos.z += dirZ * horizStep;
           pos.y += (dy / dist3) * step;
+          if (!onStairsOrBalcony && pos.z >= 6.02 && pos.y < 0.13) {
+            pos.y = 0.13;
+          }
           if (!onStairsOrBalcony) {
             host.resolveNpcColliderPushout(pos, state, Boolean(roam.benchSeat));
           }
@@ -392,6 +396,8 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, rv: TenantRoamRoomVisual, 
                 const escZ = pos.z < 1.65 ? -1.15 : 4.45;
                 const escX = pos.x < 5.6 ? 3.75 : pos.x > 9.3 ? 11.15 : pos.x;
                 roam.waypoints.splice(roam.wpIdx, 0, { x: escX, y: 0.0, z: escZ });
+              } else if (host.tamanMewahGroup?.visible && pos.y < 1.8 && pos.x < -1.8 && pos.z > -0.8 && pos.z < 3.6) {
+                roam.waypoints.splice(roam.wpIdx, 0, { x: -1.2, y: 0.0, z: 0.25 });
               } else if (pos.y < 1.8 && pos.x < -2.6 && pos.z > 2.6) {
                 roam.waypoints.splice(roam.wpIdx, 0, { x: -2.2, y: 0.0, z: 2.2 });
               } else if (roam.mode === 'returning_yard' && roam.stuckCount >= 2) {
@@ -463,7 +469,7 @@ function pickYardSpotForRoam(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx
       [2.4, 0.3, Math.PI * 0.35],
       [2.8, 3.85, -Math.PI * 0.65],
       [-1.85, 0.45, Math.PI * 0.25],
-      [-3.4, 0.55, -Math.PI * 0.25],
+      host.tamanMewahGroup?.visible ? [-1.1, 0.55, -Math.PI * 0.25] : [-3.4, 0.55, -Math.PI * 0.25],
       [1.6, 4.55, Math.PI],
     ];
     if (rv.floor === 1) {
@@ -514,7 +520,7 @@ function pickYardSpotForRoam(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx
 function buildToRoomWaypointsForRoam(host: TenantRoamHost, rv: TenantRoamRoomVisual, pos: THREE.Vector3): { x: number; y: number; z: number }[] {
     const wps: { x: number; y: number; z: number }[] = [];
     if (pos.z > 5.9) {
-      wps.push({ x: 0.0, y: 0.0, z: 6.85 });
+      wps.push({ x: 0.0, y: 0.13, z: 6.85 });
       wps.push({ x: 0.0, y: 0.0, z: 4.35 });
     }
     const startX = wps.length > 0 ? wps[wps.length - 1].x : pos.x;
@@ -539,10 +545,15 @@ function buildToRoomWaypointsForRoam(host: TenantRoamHost, rv: TenantRoamRoomVis
       wps.push({ x: rv.centerX, y: host.floor2Y, z: -2.22 });
       wps.push({ x: rv.centerX, y: host.floor2Y, z: -5.1 });
     } else {
-      const entryX = rv.block === 'B' ? 11.8 : rv.centerX;
-      const entryZ = rv.block === 'B' ? -0.35 : -1.95;
+      const routeVia102 = rv.block === 'A' && rv.centerX < -2.0 && Boolean(host.tamanMewahGroup?.visible);
+      const entryX = rv.block === 'B' ? 11.8 : routeVia102 ? 0.0 : rv.centerX;
+      const entryZ = rv.block === 'B' ? -0.35 : routeVia102 ? -0.4 : -1.95;
       host.pushKolamSafeWaypoints(wps, startX, startZ, entryX, entryZ);
       if (rv.block === 'B') wps.push({ x: 11.8, y: 0.0, z: -0.35 });
+      if (routeVia102) {
+        wps.push({ x: 0.0, y: 0.0, z: -0.4 });
+        wps.push({ x: 0.0, y: 0.08, z: -1.95 });
+      }
       wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
       wps.push({ x: rv.centerX, y: 0.14, z: -5.1 });
     }

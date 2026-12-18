@@ -949,13 +949,11 @@ class JuraganKosGame {
         this.state.exteriorPaint = paintId;
         this.clampRating(0.08);
         this.syncAndSave();
+        this.phone.close();
         if (wasUncleaned && paintId !== 'default') {
-          this.phone.close();
           this.triggerExpansionConstruction('cat_bangunan', 'Rapikan & Cat Bangunan Kos', 3.2);
         } else {
-          sfx.playPlace();
-          this.world.spawnPlayerFeedback('sparkle');
-          this.toast(`Cat luar bangunan kos berubah jadi ${paint.name}!`);
+          this.triggerExpansionConstruction('cat_bangunan', `Cat Luar ${paint.name}`, 2.4);
         }
         this.phone.refresh(this.state);
       },
@@ -1081,6 +1079,7 @@ class JuraganKosGame {
             applyGlobalUpgradeRentAdjustment(this.state, 'Fasad Mewah', (t) => this.portraitImageForTenant(t));
           }
           this.syncAndSave();
+          this.phone.close();
           if (
             id === 'lantai_2' ||
             id === 'lahan_baru' ||
@@ -1088,11 +1087,15 @@ class JuraganKosGame {
             id === 'lift' ||
             id === 'laundry_mewah'
           ) {
-            this.phone.close();
             this.triggerExpansionConstruction(id, upg.name);
+          } else if (id === 'fasad_mewah' || id === 'kolam_mewah') {
+            this.triggerExpansionConstruction(id, upg.name, 3.4);
+          } else if (id === 'taman_mewah') {
+            this.triggerExpansionConstruction('taman_mewah', upg.name, 3.0);
+          } else if (id === 'rak_sepatu' || id === 'dispenser_bersama') {
+            this.triggerExpansionConstruction(id, upg.name, 2.4);
           } else {
-            sfx.playRepair();
-            this.toast(`${upg.name} selesai dibangun! Selamat Juragan!`);
+            this.triggerExpansionConstruction('fasilitas', upg.name, 2.4);
           }
           this.phone.refresh(this.state);
         }
@@ -1832,6 +1835,8 @@ class JuraganKosGame {
         : `Tema Fasad "${item.name}" aktif! Sewa naik +${item.rentBonusPct}%.`
     );
     this.syncAndSave();
+    this.phone.close();
+    this.triggerExpansionConstruction('tema_kos', `Tema ${item.name}`, 2.6);
   }
 
   private buyYardDecor(decorId: YardDecorId) {
@@ -1867,8 +1872,9 @@ class JuraganKosGame {
       'Fasilitas Halaman'
     );
     sfx.playCash();
-    this.toast(`${item.name} selesai dibangun di halaman (+${item.ratingBonus.toFixed(2)}★)!`);
     this.syncAndSave();
+    this.phone.close();
+    this.triggerExpansionConstruction('yard_decor', item.name, 2.4);
   }
 
   private payLebaranThr() {
@@ -4197,7 +4203,16 @@ class JuraganKosGame {
     const banner = document.createElement('div');
     banner.id = 'hud-build-progress';
     banner.className = 'hud-build-progress';
-    const actionVerb = kind === 'cat_bangunan' ? 'Merapikan' : 'Membangun';
+    const actionVerb =
+      kind === 'cat_bangunan'
+        ? 'Mengecat'
+        : kind === 'fasad_mewah'
+          ? 'Merenovasi'
+          : kind === 'tema_kos'
+            ? 'Mengganti'
+            : kind === 'rak_sepatu' || kind === 'dispenser_bersama' || kind === 'fasilitas'
+              ? 'Memasang'
+              : 'Membangun';
     banner.innerHTML = `
       <div class="hud-build-head">
         <div class="hud-build-title">🏗️ ${actionVerb} ${escapeHtml(label)}...</div>
@@ -4236,6 +4251,16 @@ class JuraganKosGame {
         this.toast(`🎉 ${label} siap dipakai! Penghuni & Juragan kini bisa naik-turun lewat Lift Kaca!`);
       } else if (kind === 'laundry' || kind === 'laundry_mewah') {
         this.toast(`🎉 ${label} selesai dibangun & siap melayani pelanggan!`);
+      } else if (kind === 'fasad_mewah') {
+        this.toast(`✨ ${label} selesai! Tiang marmer, lampu LED, & fasad mewah aktif!`);
+      } else if (kind === 'tema_kos') {
+        this.toast(`🎨 ${label} berhasil diterapkan ke seluruh bangunan kos!`);
+      } else if (kind === 'cat_bangunan') {
+        this.toast(`🎨 ${label} selesai! Tampilan bangunan kos makin segar!`);
+      } else if (kind === 'taman_mewah' || kind === 'kolam_mewah' || kind === 'yard_decor') {
+        this.toast(`🌿 ${label} selesai dibangun di halaman kos! Makin asri & nyaman!`);
+      } else if (kind === 'rak_sepatu' || kind === 'dispenser_bersama' || kind === 'fasilitas') {
+        this.toast(`🔧 ${label} selesai dipasang & langsung aktif untuk seluruh penghuni!`);
       } else {
         this.toast(`🎉 ${label} resmi selesai dibangun! Kamar baru siap disewakan, Juragan!`);
       }
