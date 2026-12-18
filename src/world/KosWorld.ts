@@ -104,6 +104,7 @@ import { buildRoomVipExtrasGroup } from './roomVipExtrasBuilder';
 import { buildLaundryBasketMesh } from './laundryBasketMesh';
 import { syncPlayerCarryPropsVisuals, updatePlayerCarryKresekHand } from './playerCarryVisuals';
 import { stepFountainAnimation, stepPetsAnimation, type FountainAnimHost, type PetsAnimHost } from './yardAmbientAnimations';
+import { stepGardenLifeAnimation, type ButterflyRef, type FernSwayRef, type GardenLifeHost } from './gardenLifeSystem';
 import { stepCameraOcclusionFade, type CameraOcclusionHost } from './cameraOcclusionSystem';
 import { syncStaffActorsVisual } from './staffActorSync';
 import {
@@ -279,6 +280,9 @@ export class KosWorld {
   private oldGardenBench: THREE.Group | null = null;
   private kolamMewahKoi: { mesh: THREE.Group; radius: number; speed: number; phase: number }[] = [];
   private kolamMewahRipples: THREE.Mesh[] = [];
+  private readonly tamanFerns: FernSwayRef[] = [];
+  private readonly kolamFerns: FernSwayRef[] = [];
+  private readonly tamanButterflies: ButterflyRef[] = [];
   private kolamMewahDrops: { mesh: THREE.Mesh; angle: number; phase: number; tier: number }[] = [];
   private fountainDrops: THREE.Mesh[] = [];
   private fountainRipples: THREE.Mesh[] = [];
@@ -2173,6 +2177,9 @@ export class KosWorld {
         kolamMewahDrops: this.kolamMewahDrops,
         kolamMewahKoi: this.kolamMewahKoi,
         kolamMewahRipples: this.kolamMewahRipples,
+        tamanFerns: this.tamanFerns,
+        kolamFerns: this.kolamFerns,
+        tamanButterflies: this.tamanButterflies,
         mat: (color, roughness, map) => this.mat(color, roughness, map),
         addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
           this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
@@ -4539,6 +4546,7 @@ export class KosWorld {
     const { inRoom, playerFloor, showRoofA, showRoofB } = this.updateRoomCutaway(dt, playerPos, cameraPos, isIsometric, state);
     this.updateKoiPond(elapsed, playerPos);
     this.updateFountain(elapsed, playerPos);
+    this.updateGardenLife(elapsed, playerPos);
     this.sultanFx.update(elapsed, this.starterRibMat, this.starterWallMat);
 
     this.updateWallCutaway(cameraPos, playerPos, isIsometric, inRoom, playerFloor);
@@ -5354,6 +5362,23 @@ export class KosWorld {
       this._fountainHost = host;
     }
     stepFountainAnimation(host, elapsed, playerPos);
+  }
+
+  private _gardenLifeHost: GardenLifeHost | null = null;
+
+  private updateGardenLife(elapsed: number, playerPos: THREE.Vector3) {
+    let host = this._gardenLifeHost;
+    if (!host) {
+      host = {
+        tamanMewahGroup: this.tamanMewahGroup,
+        kolamMewahGroup: this.kolamMewahGroup,
+        tamanFerns: this.tamanFerns,
+        kolamFerns: this.kolamFerns,
+        tamanButterflies: this.tamanButterflies,
+      };
+      this._gardenLifeHost = host;
+    }
+    stepGardenLifeAnimation(host, elapsed, playerPos);
   }
   private updateOcclusion(
     cameraPos: THREE.Vector3,
