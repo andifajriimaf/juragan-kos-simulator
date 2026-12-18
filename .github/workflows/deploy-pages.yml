@@ -1,4 +1,4 @@
-name: Publish branch builds to GitHub Pages (gh-pages branch)
+name: Build, Test, & Trigger Vercel Deploy
 
 on:
   push:
@@ -8,10 +8,10 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: "publish-pages-${{ github.ref }}"
+  group: "deploy-vercel-${{ github.ref }}"
   cancel-in-progress: true
 
 jobs:
@@ -26,30 +26,26 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run build
-      - name: Publish dist to gh-pages subfolder
+      - name: Trigger Vercel Deploy Hook
         if: github.event_name != 'pull_request'
         env:
           REF_NAME: ${{ github.ref_name }}
+          VERCEL_HOOK_MAIN: ${{ secrets.VERCEL_HOOK_MAIN }}
+          VERCEL_HOOK_TEST: ${{ secrets.VERCEL_HOOK_TEST }}
+          VERCEL_HOOK_DEV: ${{ secrets.VERCEL_HOOK_DEV }}
         run: |
-          TARGET=""
-          if [ "$REF_NAME" = "dev" ]; then TARGET="dev"; elif [ "$REF_NAME" = "test" ]; then TARGET="test"; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin gh-pages
-          git worktree add /tmp/wt gh-pages
-          if [ -z "$TARGET" ]; then
-            find /tmp/wt -mindepth 1 -maxdepth 1 ! -name dev ! -name test ! -name .git -exec rm -rf {} +
-            cp -R dist/. /tmp/wt/
+          if [ "$REF_NAME" = "main" ]; then
+            HOOK_URL="$VERCEL_HOOK_MAIN"
+          elif [ "$REF_NAME" = "test" ]; then
+            HOOK_URL="$VERCEL_HOOK_TEST"
+          elif [ "$REF_NAME" = "dev" ]; then
+            HOOK_URL="$VERCEL_HOOK_DEV"
           else
-            rm -rf "/tmp/wt/$TARGET"
-            mkdir -p "/tmp/wt/$TARGET"
-            cp -R dist/. "/tmp/wt/$TARGET/"
+            HOOK_URL=""
           fi
-          cd /tmp/wt
-          git add -A
-          if git diff --cached --quiet; then
-            echo "no changes to publish"
-          else
-            git commit -m "publish: ${REF_NAME} build ${GITHUB_SHA}"
-            git push origin gh-pages
+          if [ -z "$HOOK_URL" ]; then
+            echo "No Vercel deploy hook configured for branch $REF_NAME; skipping."
+            exit 0
           fi
+          curl -fsS -X POST "$HOOK_URL" > /dev/null
+          echo "Triggered Vercel deploy hook for branch $REF_NAME."
