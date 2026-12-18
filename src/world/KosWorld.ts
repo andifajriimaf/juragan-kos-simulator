@@ -165,6 +165,7 @@ import {
 } from './stylized';
 import { getDetailTexture, pickDetailKind } from './detailTextures';
 import { addContactShadowDecal } from './buildingContactShadows';
+import { getRoomSurfaceTexture } from './roomSurfaceTextures';
 import {
   AnimatedFbxCharacter,
   attachContactShadow,
@@ -1864,6 +1865,7 @@ export class KosWorld {
       color: getWallPaint('krem').hex,
       roughness: 0.88,
       metalness: 0.02,
+      map: getRoomSurfaceTexture('plaster'),
     });
     const isVipB = block === 'B';
     const bedExt = isVipB ? 1.2 : 0; // Blok B bedrooms are +1.2m deeper (5.85m VIP suite!)
@@ -1879,7 +1881,7 @@ export class KosWorld {
     const rightWallMesh = this.addBox(0.04, 3.05, bedDepth, cx + 1.88, baseY + 1.64, bedCenterZ, wallMat, parent, false, true);
     const bedFloorMat = isVipB
       ? this.mat(0xffffff, 0.28, makeWarmFloorTexture('#f8f4ee', '#efe7dc', '#dfd3c3', 6, 4))
-      : this.mat(0xf5e6cc, 0.85);
+      : this.mat(0xf5e6cc, 0.85, getRoomSurfaceTexture('woodPlank'));
     this.addBox(3.96, 0.16, 0.95 + bedExt, cx, baseY + 0.08, -7.72 - bedExt / 2, bedFloorMat, parent, false, true);
     if (isVipB) {
       // Seamless luxury cream-marble floor overlay across the entire VIP bedroom
@@ -1916,7 +1918,7 @@ export class KosWorld {
     // REAR EN-SUITE BATHROOM EXTENSION (Blok B: spacious 3.2m luxury marble spa bathroom!)
     const bathFloorMat = isVipB
       ? this.mat(0xffffff, 0.25, makeWarmFloorTexture('#f1f5f9', '#e2e8f0', '#cbd5e1', 5, 4))
-      : this.mat(0xbae6fd, 0.35);
+      : this.mat(0xbae6fd, 0.42, getRoomSurfaceTexture('bathTile'));
     this.addBox(3.96, 0.16, bathDepth, cx, baseY + 0.08, bathCenterZ, bathFloorMat, parent, false, true);
     const backWallMesh = this.addBox(3.96, 3.08, 0.18, cx, baseY + 1.64, backZ, wallMat, parent);
     this.addBox(0.18, 3.08, bathDepth, cx - 1.92, baseY + 1.64, bathCenterZ, wallMat, parent);
