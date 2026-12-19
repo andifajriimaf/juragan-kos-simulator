@@ -3,7 +3,7 @@
 // untuk ditempati. Dipindah dari `main.ts` supaya modal punya modul sendiri;
 // teks, peluang setuju, & urutan pilihannya tidak diubah.
 
-import type { GameState, RoomState } from '../../types.ts';
+import type { FurnitureType, GameState, RoomState, WallPaintId } from '../../types.ts';
 import {
   computeRoomRent,
   evaluateTenantRoomMatch,
@@ -258,26 +258,38 @@ interface MissingRoomWish {
   rent: number;
 }
 
+interface WishRef {
+  kind: 'paint' | 'furniture';
+  id: string;
+}
+
+/** Semua permintaan khusus calon penghuni (cat + furnitur + AC wajib). */
+function listWantedRoomWishes(pt: NonNullable<GameState['prospectiveTenant']>): WishRef[] {
+  const wishes: WishRef[] = [];
+  if (pt.preferredPaint) wishes.push({ kind: 'paint', id: pt.preferredPaint });
+  const wanted = [...(pt.preferredFurniture ?? [])];
+  if (pt.needsAC && !wanted.includes('ac')) wanted.push('ac');
+  for (const fId of wanted) wishes.push({ kind: 'furniture', id: fId });
+  return wishes;
+}
+
+/** Apakah kamar ini sudah memenuhi satu permintaan khusus (termasuk versi upgrade). */
+function roomSatisfiesWish(room: RoomState, wish: WishRef): boolean {
+  if (wish.kind === 'paint') return room.wallPaint === wish.id;
+  return (
+    Boolean(room.furniture[wish.id as FurnitureType]) ||
+    (wish.id === 'kasur' && Boolean(room.furniture.kasur_mewah)) ||
+    (wish.id === 'meja' && Boolean(room.furniture.meja_bagus)) ||
+    (wish.id === 'kipas' && Boolean(room.furniture.ac))
+  );
+}
+
 /** Permintaan khusus calon penghuni yang belum terpenuhi di kamar ini (bisa dibeli lewat Toko). */
 function listMissingRoomWishes(
   pt: NonNullable<GameState['prospectiveTenant']>,
   room: RoomState
-): { kind: 'paint' | 'furniture'; id: string }[] {
-  const missing: { kind: 'paint' | 'furniture'; id: string }[] = [];
-  if (pt.preferredPaint && room.wallPaint !== pt.preferredPaint) {
-    missing.push({ kind: 'paint', id: pt.preferredPaint });
-  }
-  const wanted = [...(pt.preferredFurniture ?? [])];
-  if (pt.needsAC && !wanted.includes('ac')) wanted.push('ac');
-  for (const fId of wanted) {
-    const ok =
-      Boolean(room.furniture[fId]) ||
-      (fId === 'kasur' && Boolean(room.furniture.kasur_mewah)) ||
-      (fId === 'meja' && Boolean(room.furniture.meja_bagus)) ||
-      (fId === 'kipas' && Boolean(room.furniture.ac));
-    if (!ok) missing.push({ kind: 'furniture', id: fId });
-  }
-  return missing;
+): WishRef[] {
+  return listWantedRoomWishes(pt).filter((wish) => !roomSatisfiesWish(room, wish));
 }
 
 function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: NonNullable<GameState['prospectiveTenant']>, portrait: ReturnType<ProspectiveModalHost['portraitForTenant']>, rentMultiplier: number): void {
@@ -287,6 +299,18 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
 
   const choices: DialogueChoice[] = [];
   const missingWishes = new Map<string, MissingRoomWish>();
+  // Permintaan khusus yang sudah ada di salah satu kamar siap huni tidak perlu
+  // dibelikan lagi — cukup pilih kamar yang sudah cocok (tidak perlu cat semua kamar).
+  const wantedWishes = listWantedRoomWishes(pt);
+  const satisfiedWishKeys = new Set<string>();
+  for (const { room } of readyRooms) {
+    for (const wish of wantedWishes) {
+      if (roomSatisfiesWish(room, wish)) satisfiedWishKeys.add(`${wish.kind}:${wish.id}`);
+    }
+  }
+  const satisfiedWishCount = wantedWishes.filter((w) =>
+    satisfiedWishKeys.has(`${w.kind}:${w.id}`)
+  ).length;
   if (readyRooms.length === 0) {
     choices.push({
       label: '🛏️ Belum ada kamar berkasur — Buka Toko Online (HP) untuk beli Kasur',
@@ -300,7 +324,17 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
       },
     });
   } else {
-    for (const { room, rIdx } of readyRooms) {
+    // Hitung data tiap kamar sekali, lalu pilih SATU kamar rekomendasi untuk dilengkapi:
+    // paling sedikit permintaan yang kurang (tie-break sewa termurah). Jadi pemain
+    // cukup melengkapi satu kamar — tidak perlu mengecat semua kamar.
+    interface RoomCandidate {
+      room: RoomState;
+      rIdx: number;
+      baseRent: number;
+      match: ReturnType<typeof evaluateTenantRoomMatch>;
+      missing: WishRef[];
+    }
+    const candidates: RoomCandidate[] = readyRooms.map(({ room, rIdx }) => {
       const roomBlock = getRoomBlock(room);
       const baseRentRaw = computeRoomRent(room.furniture, room.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, roomBlock);
       const tierMult = getRatingTierInfo(st.rating).rentMultiplier;
@@ -311,7 +345,28 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
         room.customRentDelta,
         roomBlock
       );
-      const match = evaluateTenantRoomMatch(pt, room);
+      return {
+        room,
+        rIdx,
+        baseRent,
+        match: evaluateTenantRoomMatch(pt, room),
+        missing: listMissingRoomWishes(pt, room),
+      };
+    });
+    let targetIdx = -1;
+    let targetMissing = Infinity;
+    let targetRent = Infinity;
+    for (const c of candidates) {
+      if (
+        c.missing.length < targetMissing ||
+        (c.missing.length === targetMissing && c.baseRent < targetRent)
+      ) {
+        targetIdx = c.rIdx;
+        targetMissing = c.missing.length;
+        targetRent = c.baseRent;
+      }
+    }
+    for (const { room, rIdx, baseRent, match, missing } of candidates) {
       const finalRent = Math.round((baseRent + match.bonusRent) * rentMultiplier);
       const hasAC = Boolean(room.furniture.ac);
       const acWarning = pt.needsAC && !hasAC;
@@ -328,24 +383,23 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
         ? `★ Cocok ${match.matchedCount}/${match.totalWishes} (+${formatRupiah(match.bonusRent)})`
         : 'Siap huni';
       const lampNote = room.lampBroken ? ' · ⚠️ Lampu mati' : '';
-      for (const wish of listMissingRoomWishes(pt, room)) {
-        const key = `${wish.kind}:${wish.id}`;
-        const prev = missingWishes.get(key);
-        if (prev && prev.rent <= baseRent) continue;
-        const catalog =
-          wish.kind === 'paint'
-            ? WALL_PAINT_CATALOG.find((p) => p.id === wish.id)
-            : FURNITURE_CATALOG.find((f) => f.id === wish.id);
-        const baseName = catalog?.name ?? wish.id;
-        missingWishes.set(key, {
-          kind: wish.kind,
-          id: wish.id,
-          name: wish.kind === 'paint' ? `Cat ${baseName}` : baseName,
-          price: catalog?.price ?? 0,
-          roomIndex: rIdx,
-          roomId: room.id,
-          rent: baseRent,
-        });
+      if (rIdx === targetIdx) {
+        for (const wish of missing) {
+          const catalog =
+            wish.kind === 'paint'
+              ? WALL_PAINT_CATALOG.find((p) => p.id === wish.id)
+              : FURNITURE_CATALOG.find((f) => f.id === wish.id);
+          const baseName = catalog?.name ?? wish.id;
+          missingWishes.set(`${wish.kind}:${wish.id}`, {
+            kind: wish.kind,
+            id: wish.id,
+            name: wish.kind === 'paint' ? `Cat ${baseName}` : baseName,
+            price: catalog?.price ?? 0,
+            roomIndex: rIdx,
+            roomId: room.id,
+            rent: baseRent,
+          });
+        }
       }
       choices.push({
         label: `Tempatkan di Kamar ${room.id} (${formatRupiah(finalRent)}/10 hari)`,
@@ -399,7 +453,7 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
       const shopTabLabel = wish.kind === 'paint' ? 'Dekor & Cat' : 'Furnitur';
       choices.push({
         label: `🛒 Beli ${wish.name} untuk Kamar ${wish.roomId} (${formatRupiah(wish.price)})`,
-        sublabel: `Belum ada di kamar · buka Toko Online → ${shopTabLabel} · permintaan ${pt.name}`,
+        sublabel: `Belum ada kamar yang cocok · buka Toko Online → ${shopTabLabel} · permintaan ${pt.name}`,
         tone: 'primary',
         onSelect: () => {
           sfx.playClick();
@@ -426,7 +480,11 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
     speakerName: pt.name,
     speakerRole: `Pilih Kamar · ${pt.archetypeLabel}`,
     text: `"Siap Juragan! Saya mau masuk kamar yang mana nih?"`,
-    metaHtml: `<b>Permintaan Khusus:</b> ${escapeHtml(pt.wishSummary)}`,
+    metaHtml: `<b>Permintaan Khusus:</b> ${escapeHtml(pt.wishSummary)}${
+      wantedWishes.length > 0
+        ? `<br/><b>Status kamar siap huni:</b> ${satisfiedWishCount}/${wantedWishes.length} permintaan sudah ada`
+        : ''
+    }`,
     portrait,
     choices,
   });
