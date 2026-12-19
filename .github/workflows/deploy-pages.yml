@@ -24,7 +24,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm test
+      - run: set -o pipefail; npm test 2>&1 | tee /tmp/test.log; code=$?; if [ $code -ne 0 ]; then grep -n -A14 '^not ok' /tmp/test.log | head -80; fi; exit $code
       - run: npm run build
       - name: Deploy dist to Vercel
         if: github.event_name != 'pull_request'
