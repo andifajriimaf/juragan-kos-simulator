@@ -22,6 +22,68 @@ export interface RoomsModalHost {
   syncAndSave(): void;
 }
 
+/** Filter daftar kamar di aplikasi Kamar Kos (HP Juragan). */
+export type RoomStatusFilter = 'all' | 'occupied' | 'empty' | 'due';
+export type RoomStatusCounts = Record<RoomStatusFilter, number>;
+
+export interface RoomStatusFilterDef {
+  id: RoomStatusFilter;
+  label: string;
+}
+
+export const ROOM_STATUS_FILTERS: readonly RoomStatusFilterDef[] = [
+  { id: 'all', label: 'Semua' },
+  { id: 'occupied', label: 'Terisi' },
+  { id: 'empty', label: 'Kosong' },
+  { id: 'due', label: 'Jatuh Tempo' },
+];
+
+/** Pilihan filter terakhir diingat selama sesi, tanpa mengubah data save. */
+let sessionRoomFilter: RoomStatusFilter = 'all';
+
+export function getActiveRoomFilter(): RoomStatusFilter {
+  return sessionRoomFilter;
+}
+
+export function setActiveRoomFilter(filter: RoomStatusFilter): void {
+  sessionRoomFilter = filter;
+}
+
+export function isRoomStatusFilter(value: unknown): value is RoomStatusFilter {
+  return value === 'all' || value === 'occupied' || value === 'empty' || value === 'due';
+}
+
+/** Apakah kamar masuk ke filter status yang sedang dipilih. */
+export function roomMatchesStatusFilter(room: RoomState, filter: RoomStatusFilter): boolean {
+  const tenant = room.tenant;
+  if (filter === 'occupied') return Boolean(tenant);
+  if (filter === 'empty') return !tenant;
+  if (filter === 'due') return Boolean(tenant && (tenant.rentStatus === 'due' || tenant.rentStatus === 'late'));
+  return true;
+}
+
+/** Jumlah kamar untuk tiap filter (angka kecil di chip). */
+export function countRoomsByStatus(rooms: readonly RoomState[]): RoomStatusCounts {
+  let occupied = 0;
+  let due = 0;
+  for (let i = 0; i < rooms.length; i++) {
+    const tenant = rooms[i].tenant;
+    if (!tenant) continue;
+    occupied++;
+    if (tenant.rentStatus === 'due' || tenant.rentStatus === 'late') due++;
+  }
+  return { all: rooms.length, occupied, empty: rooms.length - occupied, due };
+}
+
+/** Baris chip filter di atas daftar kamar; chip aktif disorot. */
+export function renderRoomStatusFilterHtml(counts: RoomStatusCounts, active: RoomStatusFilter): string {
+  const chips = ROOM_STATUS_FILTERS.map((f) => {
+    const on = f.id === active;
+    return `<button type="button" class="room-filter-chip${on ? ' active' : ''}" data-room-filter="${f.id}" aria-pressed="${on ? 'true' : 'false'}">${f.label}<span class="room-filter-count" aria-hidden="true">${counts[f.id]}</span></button>`;
+  }).join('');
+  return `<div class="room-filter-row" role="group" aria-label="Filter status kamar">${chips}</div>`;
+}
+
 /** Modal status kamar: tarif sewa kos, tarif khusus kamar, dan pemasangan stok. */
 export function openRoomsModal(host: RoomsModalHost): void {
   const st = host.currentState();
@@ -42,15 +104,36 @@ export function openRoomsModal(host: RoomsModalHost): void {
   html += renderMarkupHeaderHtml(st, markupPct, markupLabel, markupNote);
   const { html: invHtml, invEntries } = renderInventoryStockHtml(st);
   html += invHtml;
+  const filter = getActiveRoomFilter();
+  html += renderRoomStatusFilterHtml(countRoomsByStatus(st.rooms), filter);
+  let shown = 0;
   st.rooms.forEach((r, rIdx) => {
+    if (!roomMatchesStatusFilter(r, filter)) return;
+    shown++;
     html += renderRoomCardHtml(st, r, rIdx, tierInfo, markupPct, invEntries);
   });
+  if (shown === 0) {
+    html += `<div class="dialog-bubble room-filter-empty">Belum ada kamar untuk filter ini.</div>`;
+  }
   host.openModal(`Status Kamar Kos (${st.rooms.length} Kamar)`, html);
 
   bindMarkupButtons(host, st, risk, markupPct);
   bindRoomDeltaButtons(host, st);
   bindInstallButtons(host, st);
   bindRoomMaintenanceButtons(host, st);
+  bindRoomStatusFilterButtons(host);
+}
+
+function bindRoomStatusFilterButtons(host: RoomsModalHost): void {
+  host.elModalBody.querySelectorAll<HTMLButtonElement>('[data-room-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.roomFilter;
+      if (!isRoomStatusFilter(next) || next === getActiveRoomFilter()) return;
+      sfx.playClick();
+      setActiveRoomFilter(next);
+      openRoomsModal(host);
+    });
+  });
 }
 
 function renderMarkupHeaderHtml(st: GameState, markupPct: number, markupLabel: string, markupNote: string): string {
