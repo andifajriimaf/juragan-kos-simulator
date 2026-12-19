@@ -2932,7 +2932,7 @@ class JuraganKosGame {
     this.updateHUD();
   }
 
-  private openPhone(tab: 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' | 'rival' = 'home') {
+  private openPhone(tab: 'home' | 'wa' | 'calendar' | 'tugas' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' | 'rival' = 'home') {
     if (this.photoModeActive) this.exitPhotoMode(false);
     this.setCameraPanelOpen(false);
     // HP dibuka: notifikasi dianggap sudah dilihat, badge merah hilang.

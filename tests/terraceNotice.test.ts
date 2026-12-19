@@ -5,6 +5,20 @@ import type { GameState } from '../src/types.ts';
 import { createInitialState } from '../src/game/save/saveState.ts';
 import { computeTerraceNotice } from '../src/game/core/terraceNotice.ts';
 import { buildTerraceNoticeBoard, updateTerraceNoticeBoard } from '../src/world/terraceNoticeBoard.ts';
+import { performNoticeBoardInteraction } from '../src/ui/interactions/terraceNotice.ts';
+
+function finishAllTasks(st: GameState, except: Partial<NonNullable<GameState['dailyChores']>> = {}): void {
+  st.dailyChores = {
+    day: st.day,
+    sweptMorning: true,
+    wateredAfternoon: true,
+    coffeeSoldCount: 1,
+    codDelivered: true,
+    coffeeTenantIds: [],
+    galonRefilled: false,
+    ...except,
+  };
+}
 
 function setTenant(
   st: GameState,
@@ -21,12 +35,24 @@ function setTenant(
   } as unknown as NonNullable<GameState['rooms'][number]['tenant']>;
 }
 
-test('papan memilih satu pengingat terpenting: tagihan, keluhan, event musim, lalu kalem', () => {
+test('papan memilih satu pengingat terpenting: tagihan, keluhan, event musim, sisa tugas, lalu kalem', () => {
   const st = createInitialState();
-  assert.equal(computeTerraceNotice(st).kind, 'calm');
-  assert.equal(computeTerraceNotice(st).app, 'home');
+  const tasks = computeTerraceNotice(st);
+  assert.equal(tasks.kind, 'tasks');
+  assert.equal(tasks.title, '4 Tugas Harian Tersisa');
+  assert.equal(tasks.app, 'tugas');
+  assert.equal(tasks.key, 'tasks:4');
 
-  // Event musim aktif terpilih saat tidak ada tagihan/keluhan.
+  // Sisa tugas harian mengikuti progres dailyChores hari ini.
+  finishAllTasks(st, { sweptMorning: false, coffeeSoldCount: 0 });
+  const twoLeft = computeTerraceNotice(st);
+  assert.equal(twoLeft.kind, 'tasks');
+  assert.equal(twoLeft.title, '2 Tugas Harian Tersisa');
+  assert.equal(twoLeft.app, 'tugas');
+  assert.equal(twoLeft.key, 'tasks:2');
+  assert.notEqual(twoLeft.key, tasks.key);
+
+  // Event musim aktif lebih penting daripada sisa tugas harian.
   st.activeSeasonEvent = {
     kind: 'musim_maba',
     label: 'Musim Mahasiswa Baru',
@@ -52,17 +78,34 @@ test('papan memilih satu pengingat terpenting: tagihan, keluhan, event musim, la
   assert.equal(due.kind, 'due');
   assert.match(due.detail, /2 kamar/);
   assert.equal(due.app, 'billing');
+
+  // Semua tugas tuntas & tidak ada pengingat lain -> semua aman.
+  const done = createInitialState();
+  finishAllTasks(done);
+  const calm = computeTerraceNotice(done);
+  assert.equal(calm.kind, 'calm');
+  assert.equal(calm.app, 'home');
 });
 
 test('kunci isi papan hanya berubah saat data pengingat berubah', () => {
   const st = createInitialState();
-  const calmA = computeTerraceNotice(st);
-  const calmB = computeTerraceNotice(st);
-  assert.equal(calmA.key, calmB.key);
+  const tasksA = computeTerraceNotice(st);
+  const tasksB = computeTerraceNotice(st);
+  assert.equal(tasksA.key, 'tasks:4');
+  assert.equal(tasksA.key, tasksB.key);
+
+  // Jumlah sisa tugas berubah -> kunci berubah; jumlah sama -> kunci tetap.
+  finishAllTasks(st, { sweptMorning: false, coffeeSoldCount: 0 });
+  const tasksTwo = computeTerraceNotice(st);
+  assert.equal(tasksTwo.key, 'tasks:2');
+  assert.notEqual(tasksTwo.key, tasksA.key);
+  const sameCountOtherSet = createInitialState();
+  finishAllTasks(sameCountOtherSet, { wateredAfternoon: false, codDelivered: false });
+  assert.equal(computeTerraceNotice(sameCountOtherSet).key, 'tasks:2');
 
   setTenant(st, 0, 'due', true);
   const dueOne = computeTerraceNotice(st);
-  assert.notEqual(dueOne.key, calmA.key);
+  assert.notEqual(dueOne.key, tasksTwo.key);
   assert.equal(dueOne.key, computeTerraceNotice(st).key);
 
   setTenant(st, 1, 'due', true);
@@ -71,6 +114,7 @@ test('kunci isi papan hanya berubah saat data pengingat berubah', () => {
 
   // Event Lebaran yang THR-nya sudah dibagi tidak lagi jadi pengingat.
   const lebaran = createInitialState();
+  finishAllTasks(lebaran);
   lebaran.activeSeasonEvent = {
     kind: 'lebaran',
     label: 'Pekan Lebaran & Mudik',
@@ -119,4 +163,32 @@ test('papan pengumuman dipasang sekali di dinding teras & bisa diketuk', () => {
     key: 'due:2',
   });
   assert.equal(refs.lastKey, 'due:2');
+});
+
+test('ketuk papan membuka HP di aplikasi Tugas saat ada sisa tugas harian', () => {
+  const st = createInitialState();
+  finishAllTasks(st, { sweptMorning: false, coffeeSoldCount: 0 });
+  const opened: string[] = [];
+  performNoticeBoardInteraction({
+    currentState: () => st,
+    openPhone: (tab) => opened.push(tab),
+  });
+  assert.deepEqual(opened, ['tugas']);
+
+  // Tagihan jatuh tempo tetap lebih dulu membuka Tagihan.
+  setTenant(st, 0, 'due', true);
+  performNoticeBoardInteraction({
+    currentState: () => st,
+    openPhone: (tab) => opened.push(tab),
+  });
+  assert.deepEqual(opened, ['tugas', 'billing']);
+
+  // Semua tugas tuntas -> kembali ke Beranda.
+  const done = createInitialState();
+  finishAllTasks(done);
+  performNoticeBoardInteraction({
+    currentState: () => done,
+    openPhone: (tab) => opened.push(tab),
+  });
+  assert.deepEqual(opened, ['tugas', 'billing', 'home']);
 });
