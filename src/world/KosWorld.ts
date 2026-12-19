@@ -107,6 +107,12 @@ import type { RoofEdgeLightRefs } from './roofEdgeLights';
 import { buildGardenLamps, type GardenLampRefs } from './gardenLamps';
 import { buildTerraceNoticeBoard, updateTerraceNoticeBoard, type TerraceNoticeBoardRefs } from './terraceNoticeBoard';
 import { buildTerraceStringLights, updateTerraceStringLights, type TerraceStringLightsRefs } from './terraceStringLights';
+import {
+  buildTerraceWindChime,
+  updateTerraceWindChime,
+  WindChimeTimer,
+  type TerraceWindChimeRefs,
+} from './terraceWindChime';
 import type { TerraceNotice } from '../game/core/terraceNotice';
 import { updateStaffSystem, type StaffSystemHost } from './staffSystem';
 import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from './prospectiveFlowSystem';
@@ -296,6 +302,7 @@ export class KosWorld {
   private roofEdgeLights: RoofEdgeLightRefs | null = null;
   private gardenLamps: GardenLampRefs | null = null;
   private terraceStringLights: TerraceStringLightsRefs | null = null;
+  private terraceWindChime: TerraceWindChimeRefs | null = null;
   private noticeBoard: TerraceNoticeBoardRefs | null = null;
   private sultanFx!: SultanThemeFx;
   private ceilingMesh!: THREE.Mesh;
@@ -620,8 +627,11 @@ export class KosWorld {
   public onTrafficHonk: ((kind: 'car' | 'motor') => void) | null = null;
   /** Guntur lembut dipicu setelah kilatan petir (jarak 0..1 & pan -0.7..0.7). */
   public onLightningThunder: ((distance: number, pan: number) => void) | null = null;
+  /** Denting lonceng angin teras (volume 0..1) saat sudah dimiliki & tertiup angin. */
+  public onWindChime: ((volume: number) => void) | null = null;
   private readonly lightningStorm = new LightningStorm();
   private readonly shootingStar = new ShootingStar();
+  private readonly windChimeTimer = new WindChimeTimer();
   private shootingStarLine: THREE.Line | null = null;
   private shootingStarMat: THREE.LineBasicMaterial | null = null;
   private shootingStarGeo: THREE.BufferGeometry | null = null;
@@ -766,6 +776,8 @@ export class KosWorld {
     this.buildKosBuilding();
     // Untaian lampu hias di tepi atap teras (menyala & berkelip pelan saat malam).
     this.terraceStringLights = buildTerraceStringLights(this.roofGroup);
+    // Lonceng angin kecil di tiang teras (tersembunyi sampai dibeli di Toko).
+    this.terraceWindChime = buildTerraceWindChime(this.scene);
     this.collectRainWetGroup(this.blockBRoof);
     this.buildYardAndProps();
     // Papan pengumuman kecil di dinding teras (dibuat sekali, teks diperbarui saat pengingat berubah).
@@ -4761,6 +4773,13 @@ export class KosWorld {
     this.updateLightning(dt, state.timeOfDay, raining);
     this.updateShootingStar(dt, state.timeOfDay, state.weather ?? 'sunny');
     this.updateTerraceStringLights(elapsed, state.timeOfDay, state.weather ?? 'sunny');
+    this.updateTerraceWindChime(
+      dt,
+      elapsed,
+      state.timeOfDay,
+      state.weather ?? 'sunny',
+      Boolean(state.yardDecor?.lonceng_angin)
+    );
   }
 
   private updateWallCutaway(cameraPos: THREE.Vector3, playerPos: THREE.Vector3, isIsometric: boolean, inRoom: boolean, playerFloor: number) {
@@ -5411,6 +5430,19 @@ export class KosWorld {
   /** Untaian lampu teras: nyala & berkelip pelan saat malam, redup saat hujan, padam siang. */
   private updateTerraceStringLights(elapsed: number, hour: number, weather: 'sunny' | 'rain' | 'snow') {
     updateTerraceStringLights(this.terraceStringLights, elapsed, hour, weather);
+  }
+
+  /** Lonceng angin teras: bergoyang pelan memakai elapsed & berbunyi "ting-ting" sesekali. */
+  private updateTerraceWindChime(
+    dt: number,
+    elapsed: number,
+    hour: number,
+    weather: 'sunny' | 'rain' | 'snow',
+    owned: boolean
+  ) {
+    updateTerraceWindChime(this.terraceWindChime, elapsed, owned);
+    const volume = this.windChimeTimer.update(dt, hour, weather, owned);
+    if (volume > 0) this.onWindChime?.(volume);
   }
 
   /** Kilatan petir singkat di langit + picu suara guntur; berhenti saat hujan reda. */
