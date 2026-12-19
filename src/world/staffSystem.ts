@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import type { GameState } from '../types';
 import { isStaffOnStrike } from '../game/economy/staffSalary';
+import {
+  isKosGuardOnDutyTime,
+  isLaundryOpenTime,
+  KOS_GUARD_NIGHT_SHIFT_HOUR,
+} from '../game/economy/businessHours.ts';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 
 /** Waypoint patroli halaman Kang Ujang (lega dari kolam, kursi taman lama, tangga, & pagar; zero-allocation per frame). */
@@ -57,7 +62,7 @@ export function updateStaffSystem(
   // Kang Ujang: 06:00-17:30 patroli halaman; 17:30-23:00 jaga gerbang; 23:00-06:00 pulang (sembunyi saat mogok).
   if (host.staffRig) {
     const ujangStrike = isStaffOnStrike(state, 'ujang', state.day);
-    const staffOnDuty = !ujangStrike && state.timeOfDay >= 6 && state.timeOfDay < 23;
+    const staffOnDuty = !ujangStrike && isKosGuardOnDutyTime(state.timeOfDay);
     host.staffRig.group.visible = staffOnDuty;
     if (staffOnDuty) {
       const sp = host.staffRig.group.position;
@@ -66,7 +71,7 @@ export function updateStaffSystem(
       let guardFaceYaw: number | null = null;
       let waiting = false;
       const chasingGuest = Boolean(state.nightGuest.active && host.nightGuestRig);
-      const isPatrolling = !chasingGuest && state.timeOfDay < 17.5;
+      const isPatrolling = !chasingGuest && state.timeOfDay < KOS_GUARD_NIGHT_SHIFT_HOUR;
 
       if (chasingGuest && host.nightGuestRig) {
         const np = host.nightGuestRig.group.position;
@@ -74,7 +79,7 @@ export function updateStaffSystem(
         tz = np.z + 0.9;
         host.staffWaitTimer = 0;
         host.staffStuckTimer = 0;
-      } else if (state.timeOfDay >= 17.5) {
+      } else if (state.timeOfDay >= KOS_GUARD_NIGHT_SHIFT_HOUR) {
         tx = STAFF_NIGHT_GUARD_POS[0];
         tz = STAFF_NIGHT_GUARD_POS[1];
         guardFaceYaw = 0;
@@ -204,15 +209,14 @@ export function updateStaffSystem(
     }
   }
 
-  // Mbak Rini (Staf Penjaga Laundry): 08:00-18:00 (sembunyi saat mogok atau Laundry ditutup manual)
+  // Mbak Rini (Staf Penjaga Laundry): ikut jam buka Laundry 08.00–18.00 (sembunyi saat mogok atau ditutup manual)
   if (host.laundryStaffRig) {
     const riniStrike = isStaffOnStrike(state, 'rini', state.day);
     const laundryOpen =
       !riniStrike &&
       state.sideBusiness === 'laundry' &&
       !state.laundry?.manuallyClosed &&
-      state.timeOfDay >= 8 &&
-      state.timeOfDay < 18;
+      isLaundryOpenTime(state.timeOfDay);
     host.laundryStaffRig.group.visible = laundryOpen;
     if (laundryOpen) {
       const pos = host.laundryStaffRig.group.position;

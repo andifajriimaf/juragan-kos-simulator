@@ -5,7 +5,8 @@
 // urutan tombolnya tidak diubah.
 
 import type { GameState } from '../../types.ts';
-import { formatRp as formatRupiah, LAUNDRY_CLOSE_HOUR } from '../../data/data.ts';
+import { formatRp as formatRupiah, LAUNDRY_CLOSE_HOUR, LAUNDRY_OPEN_HOUR } from '../../data/data.ts';
+import { isWithinOpenHours } from '../../game/economy/businessHours.ts';
 import { laundryPricePerItem } from '../../game/economy/laundryService.ts';
 import { sfx } from '../../audio/index.ts';
 
@@ -44,6 +45,11 @@ export function openLaundryPanelModal(host: LaundryPanelModalHost): void {
   const h = Math.floor(st.timeOfDay);
   const mins = Math.floor((st.timeOfDay - h) * 60);
   const jamStr = `${String(h).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+  const openLabel = `${String(LAUNDRY_OPEN_HOUR).padStart(2, '0')}:00`;
+  const closeLabel = `${String(LAUNDRY_CLOSE_HOUR).padStart(2, '0')}:00`;
+  // Toko Laundry ikut jam kerja stafnya (Mbak Rini): buka 08.00, tutup 18.00.
+  const withinStaffHours = isWithinOpenHours(st.timeOfDay, LAUNDRY_OPEN_HOUR, LAUNDRY_CLOSE_HOUR);
+  const beforeOpen = st.timeOfDay < LAUNDRY_OPEN_HOUR;
 
   const heldBanner = held
     ? `<div class="dialog-bubble" style="background:${held.clean ? '#ecfdf5' : '#fff7ed'}; border-color:${held.clean ? '#10b981' : '#f97316'}; margin-bottom:10px;">
@@ -58,7 +64,7 @@ export function openLaundryPanelModal(host: LaundryPanelModalHost): void {
   const customerRows =
     laundry.customers.length === 0
       ? `<div style="font-size:13px; color:#64748b; padding:6px 0;">
-             ${isOpen ? 'Menunggu pelanggan laundry datang...' : 'Laundry sedang tutup (jam buka 08:00–18:00).'}
+             ${isOpen ? 'Menunggu pelanggan laundry datang...' : `Laundry sedang tutup (jam kerja staf ${openLabel}–${closeLabel}).`}
            </div>`
       : laundry.customers
           .map((c, idx) => {
@@ -123,7 +129,7 @@ export function openLaundryPanelModal(host: LaundryPanelModalHost): void {
       <div class="dialog-bubble" style="background:linear-gradient(135deg,#e0f2fe,#bae6fd); border-color:#0284c7; margin-bottom:10px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
           <strong>🧺 Laundry Simulator (${isOpen ? 'BUKA' : 'TUTUP'} · Jam ${jamStr})</strong>
-          <span class="pill-tag ${isOpen ? 'ok' : ''}">08:00 – 18:00</span>
+          <span class="pill-tag ${isOpen ? 'ok' : ''}">${openLabel} – ${closeLabel}</span>
         </div>
         <div style="font-size:12.5px; color:#0c4a6e; margin-top:4px;">
           Omset Hari Ini: <b>${formatRupiah(laundry.todayRevenue)}</b> (${laundry.todayCustomersServed} pelanggan · ${laundry.todayClothesWashed} pakaian) &bull; Total: <b>${formatRupiah(laundry.totalRevenue)}</b>
@@ -136,11 +142,13 @@ export function openLaundryPanelModal(host: LaundryPanelModalHost): void {
       ${machineRows}
       <div class="btn-row" style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
         ${
-          st.timeOfDay < LAUNDRY_CLOSE_HOUR
+          withinStaffHours
             ? laundry.manuallyClosed
-              ? `<button class="btn-success" id="btn-toggle-laundry-open">Buka Laundry Kembali (Sampai 18:00)</button>`
+              ? `<button class="btn-success" id="btn-toggle-laundry-open">Buka Laundry Kembali (Sampai ${closeLabel})</button>`
               : `<button class="btn-danger" id="btn-toggle-laundry-open">Tutup Laundry &amp; Keluar Area</button>`
-            : `<button class="btn-secondary" disabled>Sudah Tutup (Lewat 18:00)</button>`
+            : beforeOpen
+              ? `<button class="btn-secondary" disabled>Belum Buka (Jam ${openLabel} — Jam Kerja Staf)</button>`
+              : `<button class="btn-secondary" disabled>Sudah Tutup (Lewat ${closeLabel} — Staf Pulang)</button>`
         }
         <button class="btn-secondary" id="btn-switch-biz">Ganti Jenis Usaha (Warung / Laundry)</button>
       </div>
@@ -160,8 +168,14 @@ export function openLaundryPanelModal(host: LaundryPanelModalHost): void {
     });
   });
   document.getElementById('btn-toggle-laundry-open')?.addEventListener('click', () => {
-    if (host.currentState().timeOfDay >= LAUNDRY_CLOSE_HOUR) {
-      host.toast('Sudah lewat jam 18:00 — Laundry baru bisa dibuka lagi besok jam 08:00!', 'warn');
+    const now = host.currentState().timeOfDay;
+    if (!isWithinOpenHours(now, LAUNDRY_OPEN_HOUR, LAUNDRY_CLOSE_HOUR)) {
+      host.toast(
+        now < LAUNDRY_OPEN_HOUR
+          ? `Laundry ikut jam kerja staf: baru buka jam ${openLabel}!`
+          : `Sudah lewat jam ${closeLabel} — Laundry tutup & staf sudah pulang, besok buka lagi jam ${openLabel}!`,
+        'warn'
+      );
       return;
     }
     if (!laundry.manuallyClosed) {

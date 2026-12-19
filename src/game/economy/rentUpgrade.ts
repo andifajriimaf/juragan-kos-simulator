@@ -199,6 +199,7 @@ function upsertRentUpgradeWaMessage(
     existing.timeLabel = timeLabel;
     existing.read = false;
     existing.isRentNegotiation = isNegotiation;
+    existing.waContext = isNegotiation ? 'rent_nego' : 'rent_upgrade';
     return;
   }
   const msg: WhatsAppMessage = {
@@ -214,6 +215,7 @@ function upsertRentUpgradeWaMessage(
     read: false,
     rentUpgradeDay: st.day,
     isRentNegotiation: isNegotiation,
+    waContext: isNegotiation ? 'rent_nego' : 'rent_upgrade',
   };
   st.whatsappMessages.push(msg);
   if (st.whatsappMessages.length > 60) {
@@ -433,6 +435,7 @@ export function resolveRentNegotiation(
       text: tenantReply,
       read: true,
       isRentNegotiation: keepNegotiating || undefined,
+      waContext: 'rent_nego_followup',
     });
     if (waList.length > 60) {
       st.whatsappMessages = waList.slice(-60);

@@ -120,6 +120,8 @@ export interface WhatsAppMessage {
   isReminder?: boolean;
   rentUpgradeDay?: number;
   isRentNegotiation?: boolean;
+  /** Konteks percakapan agar pilihan balasan cepat WA cocok dengan isi chat. */
+  waContext?: 'rent_upgrade' | 'rent_nego' | 'rent_nego_followup';
 }
 
 export interface BankTransaction {

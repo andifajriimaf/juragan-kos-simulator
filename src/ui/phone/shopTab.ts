@@ -102,15 +102,25 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
   const ownedCount = (id: FurnitureType) => st.inventory[id] ?? 0;
 
   const activeReq = activeRoom.tenant?.complaint;
+  // Calon penghuni yang menunggu di gerbang juga dianggap meminta barang/cat yang belum ada
+  // di kamar kosong, supaya tombol "Beli ..." dari modal calon penghuni langsung bisa dipakai.
+  const prospect = !activeRoom.tenant ? st.prospectiveTenant : null;
+  const prospectFurn = prospect?.preferredFurniture ?? [];
+  const prospectAc = Boolean(prospect && (prospect.needsAC || prospectFurn.includes('ac')));
+  const prospectSpringbed = Boolean(prospect && prospectFurn.includes('kasur_mewah'));
   const requestedPaint =
     activeReq && !activeReq.resolved && activeReq.kind === 'paint' && activeRoom.wallPaint !== activeReq.targetPaint
       ? activeReq.targetPaint
-      : null;
+      : prospect?.preferredPaint && activeRoom.wallPaint !== prospect.preferredPaint
+        ? prospect.preferredPaint
+        : null;
   const requestedAc = Boolean(
-    activeReq && !activeReq.resolved && activeReq.kind === 'ac' && !activeRoom.furniture.ac
+    (activeReq && !activeReq.resolved && activeReq.kind === 'ac' && !activeRoom.furniture.ac) ||
+      (prospectAc && !activeRoom.furniture.ac)
   );
   const requestedSpringbed = Boolean(
-    activeReq && !activeReq.resolved && activeReq.kind === 'kasur_mewah' && !activeRoom.furniture.kasur_mewah
+    (activeReq && !activeReq.resolved && activeReq.kind === 'kasur_mewah' && !activeRoom.furniture.kasur_mewah) ||
+      (prospectSpringbed && !activeRoom.furniture.kasur_mewah)
   );
   const requestedWifiRoom = !st.upgrades.wifi_pro
     ? st.rooms.find(
@@ -201,9 +211,36 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
                 const stock = ownedCount(item.id);
                 const canBuy = st.money >= item.price;
                 const upgTag = upgradeHint(item.id);
+                const isProspectWish = (() => {
+                  if (!prospect) return false;
+                  const wishes = [...prospectFurn];
+                  if (prospect.needsAC && !wishes.includes('ac')) wishes.push('ac');
+                  return wishes.some((fId) => {
+                    const satisfied =
+                      Boolean(activeRoom.furniture[fId]) ||
+                      (fId === 'kasur' && Boolean(activeRoom.furniture.kasur_mewah)) ||
+                      (fId === 'meja' && Boolean(activeRoom.furniture.meja_bagus)) ||
+                      (fId === 'kipas' && Boolean(activeRoom.furniture.ac));
+                    if (satisfied) return false;
+                    return (
+                      fId === item.id ||
+                      (fId === 'kasur' && item.id === 'kasur_mewah') ||
+                      (fId === 'meja' && item.id === 'meja_bagus') ||
+                      (fId === 'kipas' && item.id === 'ac')
+                    );
+                  });
+                })();
+                const isTenantReq = Boolean(
+                  activeReq &&
+                    !activeReq.resolved &&
+                    ((item.id === 'ac' && activeReq.kind === 'ac') ||
+                      (item.id === 'kasur_mewah' && activeReq.kind === 'kasur_mewah'))
+                );
                 const isReqItem =
                   (item.id === 'ac' && requestedAc) ||
-                  (item.id === 'kasur_mewah' && requestedSpringbed);
+                  (item.id === 'kasur_mewah' && requestedSpringbed) ||
+                  isProspectWish;
+                const reqTagText = isTenantReq ? `Diminta K.${activeRoom.id}` : `Diminta Calon K.${activeRoom.id}`;
                 const needsWaRequest =
                   !st.testMode &&
                   stock === 0 &&
@@ -218,7 +255,7 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
                 }
                 return `
                   <div class="shop-grid-card${upgTag ? ' is-upgrade' : ''}${isReqItem ? ' shop-requested' : ''}">
-                    ${isReqItem ? `<span class="shop-grid-tag req">Diminta K.${activeRoom.id}</span>` : needsWaRequest ? `<span class="shop-grid-tag upg">Khusus Request WA</span>` : upgTag ? `<span class="shop-grid-tag upg">${upgTag}</span>` : ''}
+                    ${isReqItem ? `<span class="shop-grid-tag req">${reqTagText}</span>` : needsWaRequest ? `<span class="shop-grid-tag upg">Khusus Request WA</span>` : upgTag ? `<span class="shop-grid-tag upg">${upgTag}</span>` : ''}
                     <span class="shop-grid-ico" aria-hidden="true">${furnIcons[item.id] || '📦'}</span>
                     <div class="shop-grid-name">${item.name}</div>
                     <span class="shop-grid-rent">+${formatRp(item.rentBonus * 4)}/10 hr</span>
@@ -445,6 +482,7 @@ interface ShopSectionCtx {
 
 function renderShopDecorCatSection(ctx: ShopSectionCtx): string {
   const { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds } = ctx;
+    const prospectPaint = !activeRoom.tenant && st.prospectiveTenant?.preferredPaint === requestedPaint;
     const paintHtml = WALL_PAINT_CATALOG.map((p) => {
       const isCurrent = activeRoom.wallPaint === p.id;
       const isReqPaint = p.id === requestedPaint;
@@ -455,7 +493,7 @@ function renderShopDecorCatSection(ctx: ShopSectionCtx): string {
             <span class="phone-paint-info">
               <b>${p.name}</b>
               <small>${isCurrent ? 'Aktif' : p.price === 0 ? 'Gratis' : formatRp(p.price)}</small>
-              ${isReqPaint ? `<span class="shop-req-badge">Diminta K.${activeRoom.id}</span>` : ''}
+              ${isReqPaint ? `<span class="shop-req-badge">${prospectPaint ? `Diminta Calon K.${activeRoom.id}` : `Diminta K.${activeRoom.id}`}</span>` : ''}
             </span>
           </button>
         `;

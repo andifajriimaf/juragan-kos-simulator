@@ -57,7 +57,7 @@ import {
 import { createRandomComplaintForRoom } from './game/tenant/complaints';
 import { applySatisfactionChange } from './game/tenant/tenantRules';
 import { describeJuraganLevel } from './game/core/progression';
-import { getRoomBlock } from './game/economy/roomRent';
+import { computeEffectiveRoomRent, getRoomBlock } from './game/economy/roomRent';
 import {
   applyGlobalUpgradeRentAdjustment,
   applyRoomUpgradeRentAdjustment,
@@ -146,7 +146,6 @@ import {
   canNegotiateStaffSalary,
   getStaffMorale,
   getStaffSalary,
-  isStaffOnStrike,
   markStaffSalaryNegotiated,
   setStaffStrikeUntil,
   staffProductivityRatingBonus,
@@ -179,6 +178,7 @@ import { computeObjectiveHint } from './game/core/objectiveHint';
 import { consumeLaundrySupplies, laundryPricePerItem } from './game/economy/laundryService';
 import { supplyPackCost } from './game/economy/supplyService';
 import { isBuDewiOpenTime, isLaundryOpenTime } from './game/economy/businessHours';
+import { staffGoingHomeWaMessages } from './game/economy/staffHomeWa';
 import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals';
 import { sendRentReminderWaAction } from './ui/interactions/rentReminderWa';
 import { handleLaundryMachineInteractAction } from './ui/interactions/laundryMachineInteract';
@@ -903,7 +903,14 @@ class JuraganKosGame {
           if (!this.state.testMode && (id === 'ac' || id === 'kasur_mewah')) {
             const req = room.tenant?.complaint;
             const hasMatchingReq = Boolean(req && !req.resolved && req.kind === id);
-            if (!hasMatchingReq) {
+            const prospect = this.state.prospectiveTenant;
+            const wantedByProspect = Boolean(
+              prospect &&
+                !room.tenant &&
+                ((id === 'ac' && (prospect.needsAC || prospect.preferredFurniture.includes('ac'))) ||
+                  (id === 'kasur_mewah' && prospect.preferredFurniture.includes('kasur_mewah')))
+            );
+            if (!hasMatchingReq && !wantedByProspect) {
               sfx.playAlert();
               this.toast(
                 `${item.name} hanya bisa dipasang saat penghuni kamar ini memintanya lewat WA (setelah lantai terisi penuh).`,
@@ -3459,6 +3466,22 @@ class JuraganKosGame {
     this.openPhone('shop');
   }
 
+  /** Buka Toko Online langsung ke barang/cat yang diminta calon penghuni di kamar tertentu. */
+  private openShopForWish(kind: 'paint' | 'furniture', id: string, roomIndex: number) {
+    this.openPhone('shop');
+    if (this.state.rooms.length > 0) {
+      this.phone.shopRoomIdx = Math.max(0, Math.min(roomIndex, this.state.rooms.length - 1));
+    }
+    const isDecor = id === 'karpet' || id === 'tanaman' || id === 'poster';
+    const isBath = id === 'kloset' || id === 'shower' || id === 'wastafel';
+    this.phone.shopCategory = kind === 'paint' || isDecor ? 'dekor_cat' : isBath ? 'kamar_mandi' : 'furnitur';
+    this.phone.refresh(this.state);
+    requestAnimationFrame(() => {
+      const hl = this.phone.screenEl.querySelector('.shop-requested');
+      if (hl) hl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }
+
 
 
   private openRoomsModal() {
@@ -3485,6 +3508,7 @@ class JuraganKosGame {
       portraitImageForTenant: (t) => this.portraitImageForTenant(t),
       walkProspectiveIntoRoom: (roomIdx) => this.world.walkProspectiveIntoRoom(roomIdx),
       openShop: () => this.openShopModal(),
+      openShopForWish: (kind, id, roomIdx) => this.openShopForWish(kind, id, roomIdx),
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
     };
@@ -3642,7 +3666,15 @@ class JuraganKosGame {
     const lux = this.state.upgrades.fasad_mewah;
     const vacantWithBed = this.state.rooms.filter((r) => !r.tenant && roomHasBed(r));
     const source = vacantWithBed.length > 0 ? vacantWithBed : this.state.rooms;
-    return source.map((r) => computeRoomRent(r.furniture, r.wallPaint, lux, this.state.kosTheme, getRoomBlock(r)));
+    const tierMult = getRatingTierInfo(this.state.rating).rentMultiplier;
+    const markupPct = this.state.risk?.rentMarkupPct ?? 0;
+    // Pakai sewa efektif (tier rating, markup, delta kamar) supaya budget calon penghuni
+    // selalu cocok dengan harga kamar yang tampil di modal pilih kamar.
+    return source.map((r) => {
+      const block = getRoomBlock(r);
+      const base = computeRoomRent(r.furniture, r.wallPaint, lux, this.state.kosTheme, block);
+      return computeEffectiveRoomRent(base, tierMult, markupPct, r.customRentDelta, block);
+    });
   }
 
   private getExistingTenantNames(): string[] {
@@ -5955,19 +5987,13 @@ class JuraganKosGame {
   private tickHourChangeEvents(prevHour: number, curHour: number): void {
       if (curHour !== prevHour) {
         this.refreshTenantActivities();
-        // Aturan 4: laundry tutup jam 18.00 → Kang Ujang izin pulang lewat WA (bukan jaga 24 jam).
-        if (
-          prevHour < 18 &&
-          curHour >= 18 &&
-          this.state.sideBusiness === 'laundry' &&
-          this.state.staffHired &&
-          !isStaffOnStrike(this.state, 'ujang', this.state.day)
-        ) {
-          this.pushWaSimple(
-            0,
-            'Juragan, laundry sudah tutup jam 18.00. Halaman & gerbang sudah saya cek aman — Kang Ujang izin pulang dulu ya, besok pagi saya masuk lagi jam 06.00. 🙏',
-            { name: 'Kang Ujang', role: 'Penjaga & Kebersihan Kos' }
-          );
+        // Aturan 4: staf yang pulang kerja mengabari lewat WA — Mbak Rini (18.00, ikut jam tutup Laundry)
+        // & Kang Ujang (23.00, selesai jaga gerbang). Bukan jaga 24 jam.
+        const staffHomeWa = staffGoingHomeWaMessages(this.state, prevHour, curHour);
+        for (const msg of staffHomeWa) {
+          this.pushWaSimple(0, msg.text, { name: msg.name, role: msg.role });
+        }
+        if (staffHomeWa.length > 0) {
           this.syncAndSave();
         }
         if (curHour === 21) {
