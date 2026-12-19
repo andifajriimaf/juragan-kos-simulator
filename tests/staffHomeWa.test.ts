@@ -37,7 +37,10 @@ test('tidak ada WA saat jam biasa, saat mogok, atau saat Laundry tidak aktif', (
   assert.equal(staffGoingHomeWaMessages(makeState({ laundryStaffHired: false }), 17, 18).length, 0);
 
   const strike = makeState();
-  strike.risk.staffStrikeUntilDay = strike.day;
+  strike.risk = {
+    ...(strike.risk ?? { loanBalance: 0, loanSource: 'none', loanInterestRate: 0 }),
+    staffStrikeUntilDay: strike.day,
+  };
   assert.equal(staffGoingHomeWaMessages(strike, 17, 18).length, 0);
   assert.equal(staffGoingHomeWaMessages(strike, 22, 23).length, 0);
 });
