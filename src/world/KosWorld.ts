@@ -171,7 +171,7 @@ import {
   makeWarmFloorTexture,
   makeWoodTexture,
 } from './stylized';
-import { detailNormalScale, getDetailNormalTexture, getDetailRoughnessTexture, getDetailTexture, pickDetailKind } from './detailTextures';
+import { detailNormalScale, getDetailMetalnessTexture, getDetailNormalTexture, getDetailRoughnessTexture, getDetailTexture, pickDetailKind } from './detailTextures';
 import { addContactShadowDecal } from './buildingContactShadows';
 import { getRoomSurfaceTexture } from './roomSurfaceTextures';
 import {
@@ -1469,6 +1469,12 @@ export class KosWorld {
     if (roughnessTex) {
       params.roughnessMap = roughnessTex;
       params.roughness = roughness; // tetap pakai nilai dasar sebagai multiplier
+    }
+    // Metalness map sangat ringan (0..0.15) agar kilau logam/keramik tidak rata.
+    const metalTex = getDetailMetalnessTexture(detailKind);
+    if (metalTex) {
+      params.metalnessMap = metalTex;
+      params.metalness = 0.04;
     }
 
     return new THREE.MeshStandardMaterial(params);

@@ -259,3 +259,55 @@ export function getDetailRoughnessTexture(kind: DetailTextureKind): THREE.Canvas
   roughnessCache[kind] = tex;
   return tex;
 }
+
+const metalnessCache: Partial<Record<DetailTextureKind, THREE.CanvasTexture>> = {};
+
+/**
+ * Metalness map sangat ringan (0.0–0.15) supaya hanya permukaan logam/keramik yang
+ * sedikit mengkilap lebih kuat. Dipakai sebagai `metalnessMap` dengan multiplier kecil.
+ */
+function makeDetailMetalnessTexture(kind: DetailTextureKind): THREE.CanvasTexture {
+  const src = document.createElement('canvas');
+  src.width = SIZE;
+  src.height = SIZE;
+  const sctx = src.getContext('2d');
+  if (sctx) drawDetail(sctx, SIZE, SIZE, kind);
+
+  const out = document.createElement('canvas');
+  out.width = SIZE;
+  out.height = SIZE;
+  const octx = out.getContext('2d');
+  if (octx && sctx) {
+    const srcData = sctx.getImageData(0, 0, SIZE, SIZE).data;
+    const img = octx.createImageData(SIZE, SIZE);
+    const d = img.data;
+    for (let i = 0; i < SIZE * SIZE; i++) {
+      const o = i * 4;
+      const y = (srcData[o] * 0.299 + srcData[o + 1] * 0.587 + srcData[o + 2] * 0.114) / 255;
+      // Hanya bagian paling terang yang sedikit naik metalness (maks 0.15).
+      const v = Math.round(y * 38);
+      d[o] = v;
+      d[o + 1] = v;
+      d[o + 2] = v;
+      d[o + 3] = 255;
+    }
+    octx.putImageData(img, 0, 0);
+  }
+  const tex = new THREE.CanvasTexture(out);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  const repeat = kind === 'weave' ? 4 : 6;
+  tex.repeat.set(repeat, repeat);
+  tex.userData.shared = true;
+  return tex;
+}
+
+/** Ambil (dan cache) metalness map mikro untuk satu jenis permukaan. */
+export function getDetailMetalnessTexture(kind: DetailTextureKind): THREE.CanvasTexture {
+  const existing = metalnessCache[kind];
+  if (existing) return existing;
+  const tex = makeDetailMetalnessTexture(kind);
+  metalnessCache[kind] = tex;
+  return tex;
+}
