@@ -494,12 +494,13 @@ class JuraganKosGame {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.basePixelRatio = this.calcPixelRatio(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(this.basePixelRatio * this.dynQualityScale);
-    // Disable heavy real-time shadow pass on mobile to keep sharp 1.5x+AA resolution cool & stutter-free;
-    // PC keeps full real-time soft shadows!
-    this.renderer.shadowMap.enabled = !this.isMobileDevice;
+    // Soft real-time sun shadows (PCFSoft = the wide, soft penumbra that reads as "real light").
+    // The shadow map is only re-rendered when the sun moves or the layout changes (autoUpdate=false),
+    // so even phones pay a depth pass a few times per in-game hour, not every frame.
+    this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.18;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -3672,7 +3673,7 @@ class JuraganKosGame {
     } catch {
       // ignore storage errors
     }
-    this.renderer.shadowMap.enabled = !lite && !this.isMobileDevice;
+    this.renderer.shadowMap.enabled = !lite;
     if (!lite) {
       this.renderer.shadowMap.needsUpdate = true;
     }
@@ -5977,7 +5978,7 @@ class JuraganKosGame {
     if (onTitleScreen) this.updateTitleCamera();
     else if (this.introCinActive) this.updateIntroCinematicCamera(dt);
     this.updateRoomDoorLabel();
-    if (!this.isMobileDevice && this.world.consumeShadowDirty()) {
+    if (this.renderer.shadowMap.enabled && this.world.consumeShadowDirty()) {
       this.renderer.shadowMap.needsUpdate = true;
     }
     const toneExposure = this.world.getToneMappingExposure();

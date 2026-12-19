@@ -108,7 +108,7 @@ export function buildRoomVipExtrasGroup(
   const tubShell = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.38, 0.56, 20), vipMarble);
   tubShell.scale.set(2.05, 1, 0.98);
   tubShell.position.set(0, 0.28, 0);
-  tubShell.castShadow = !host.isMobileGpu;
+  tubShell.castShadow = true;
   tubShell.receiveShadow = true;
   tubGroup.add(tubShell);
   const tubRim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 10, 24), vipMarble);

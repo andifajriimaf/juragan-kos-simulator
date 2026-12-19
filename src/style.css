@@ -5336,12 +5336,6 @@ body.reduce-motion .phone-device.phone-rot-to-port {
 .wa-bubble.incoming { background: #fff; align-self: flex-start; }
 .wa-bubble.outgoing { background: #dcf8c6; align-self: flex-end; }
 .wa-bubble-time { font-size: 10px; color: #64748b; text-align: right; margin-top: 4px; }
-.wa-bubble-sender {
-  font-size: calc(10px * var(--ui-text-scale));
-  font-weight: 800;
-  color: #0f766e;
-  margin-bottom: 2px;
-}
 .wa-action-card {
   background: #fff;
   border-radius: 12px;

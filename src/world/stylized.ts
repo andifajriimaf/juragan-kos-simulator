@@ -28,29 +28,6 @@ function createCanvasTex(
   return tex;
 }
 
-export function makeBumpTexture(repeatX = 4, repeatY = 4, grain = 28): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d')!;
-  const img = ctx.createImageData(128, 128);
-  const d = img.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const v = 128 + Math.round((Math.random() - 0.5) * grain * 2);
-    d[i] = v;
-    d[i + 1] = v;
-    d[i + 2] = v;
-    d[i + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(repeatX, repeatY);
-  tex.anisotropy = maxTexAnisotropy;
-  return tex;
-}
-
 export function makeGrassTexture(): THREE.CanvasTexture {
   return createCanvasTex(
     512,

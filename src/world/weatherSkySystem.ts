@@ -252,6 +252,14 @@ export class WeatherSkySystem {
     host.ambientLight.color.setHex(light.ambientColorHex);
     host.fillLight.intensity = light.fillLightIntensity;
 
+    // Pantulan lingkungan (PMREM) ikut meredup di malam/hujan — tanpa ini material
+    // logam & keramik tetap terlihat "menyala" di ruangan gelap.
+    const envIntensity = Math.min(0.6, 0.08 + sunIntensity * 0.21);
+    const envScene = host.scene as THREE.Scene & { environmentIntensity?: number };
+    if (envScene.environmentIntensity !== envIntensity) {
+      envScene.environmentIntensity = envIntensity;
+    }
+
     if (host.skyDomeMat) {
       const horizon = this.tmpSkyHorizon.copy(this.currentSky);
       const zenith = this.tmpSkyZenith.copy(this.currentSky);

@@ -2,11 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GameState } from '../src/types.ts';
 import { createInitialState } from '../src/game/save/saveState.ts';
-import {
-  WA_GROUP_THREAD_KEY,
-  isWaGroupActive,
-  renderWhatsAppTab,
-} from '../src/ui/phone/whatsAppTab.ts';
+import { getWhatsAppThreadKey, renderWhatsAppTab } from '../src/ui/phone/whatsAppTab.ts';
 
 function makeState(twoBlocks: boolean): GameState {
   const st = createInitialState();
@@ -46,33 +42,28 @@ function makeState(twoBlocks: boolean): GameState {
   return st;
 }
 
-test('sebelum punya dua blok, chat WA tetap terpisah per penghuni', () => {
+test('sebelum punya dua blok, chat WA terpisah per penghuni', () => {
   const st = makeState(false);
-  assert.equal(isWaGroupActive(st), false);
   const view = renderWhatsAppTab(st, { activeWaMsgId: null, showWaGuide: false });
   assert.equal((view.html.match(/class="wa-list-item/g) ?? []).length, 2);
-  assert.ok(!view.html.includes(WA_GROUP_THREAD_KEY));
 });
 
-test('kos dua blok menggabungkan chat penghuni jadi satu Grup Penghuni Kos', () => {
+test('kos dua blok tetap memisahkan chat per penghuni (tanpa grup WA)', () => {
   const st = makeState(true);
-  assert.equal(isWaGroupActive(st), true);
   const view = renderWhatsAppTab(st, { activeWaMsgId: null, showWaGuide: false });
-  assert.equal((view.html.match(/class="wa-list-item/g) ?? []).length, 1);
-  assert.ok(view.html.includes(`data-mid="${WA_GROUP_THREAD_KEY}"`));
-  assert.match(view.html, /Grup Penghuni Kos/);
-  assert.match(view.html, /Sari: Juragan, lampu kamar mati\./);
+  assert.equal((view.html.match(/class="wa-list-item/g) ?? []).length, 2);
+  assert.match(view.html, /Budi \(Kmr 101\)/);
+  assert.match(view.html, /Sari \(Kmr 102\)/);
+  assert.ok(!view.html.includes('Grup Penghuni Kos'));
 
-  const thread = renderWhatsAppTab(st, { activeWaMsgId: WA_GROUP_THREAD_KEY, showWaGuide: false });
-  assert.match(thread.html, /Grup Penghuni Kos/);
-  assert.match(thread.html, /2 penghuni/);
+  const budiKey = getWhatsAppThreadKey({ senderName: 'Budi', roomId: 101 });
+  const thread = renderWhatsAppTab(st, { activeWaMsgId: budiKey, showWaGuide: false });
   assert.ok(thread.html.includes('Juragan, AC kamar saya kurang dingin nih.'));
-  assert.ok(thread.html.includes('Juragan, lampu kamar mati.'));
-  assert.match(thread.html, /wa-bubble-sender">Budi · K\.101/);
-  assert.match(thread.html, /wa-bubble-sender">Sari · K\.102/);
+  assert.ok(!thread.html.includes('Juragan, lampu kamar mati.'));
+  assert.ok(!thread.html.includes('wa-bubble-sender'));
 });
 
-test('pesan pengumuman/sistem tetap punya ruang sendiri di luar grup', () => {
+test('pesan pengumuman/sistem tetap punya ruang sendiri', () => {
   const st = makeState(true);
   st.whatsappMessages!.push({
     id: 'm3',
@@ -87,6 +78,6 @@ test('pesan pengumuman/sistem tetap punya ruang sendiri di luar grup', () => {
     read: true,
   });
   const view = renderWhatsAppTab(st, { activeWaMsgId: null, showWaGuide: false });
-  assert.equal((view.html.match(/class="wa-list-item/g) ?? []).length, 2);
+  assert.equal((view.html.match(/class="wa-list-item/g) ?? []).length, 3);
   assert.match(view.html, /Kang Ujang \(Kmr 101\)/);
 });

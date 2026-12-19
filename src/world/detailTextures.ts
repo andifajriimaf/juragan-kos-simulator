@@ -113,3 +113,96 @@ export function getDetailTexture(kind: DetailTextureKind): THREE.CanvasTexture {
   cache[kind] = tex;
   return tex;
 }
+
+const normalCache: Partial<Record<DetailTextureKind, THREE.CanvasTexture>> = {};
+
+/**
+ * Kekuatan normal map per jenis permukaan. Sengaja halus: pola detail dipakai dengan
+ * repeat tetap, sementara `map` pemanggil sering punya repeat lain, jadi tonjolan yang
+ * terlalu kuat akan terbaca sebagai tiling yang salah. Cukup untuk memecah kilap rata.
+ */
+export function detailNormalScale(kind: DetailTextureKind): number {
+  if (kind === 'weave') return 0.3;
+  if (kind === 'brushed') return 0.12;
+  return 0.2;
+}
+
+/**
+ * Normal map prosedural yang diturunkan dari pola detail yang sama, supaya cahaya
+ * benar-benar menangkap butiran/anyaman permukaan (bukan cuma warna rata).
+ * Dibuat sekali per jenis (128²) dan dibagi ke semua material pemakainya.
+ */
+function makeDetailNormalTexture(kind: DetailTextureKind): THREE.CanvasTexture {
+  const src = document.createElement('canvas');
+  src.width = SIZE;
+  src.height = SIZE;
+  const sctx = src.getContext('2d');
+  if (sctx) drawDetail(sctx, SIZE, SIZE, kind);
+
+  const out = document.createElement('canvas');
+  out.width = SIZE;
+  out.height = SIZE;
+  const octx = out.getContext('2d');
+  if (octx && sctx) {
+    const srcData = sctx.getImageData(0, 0, SIZE, SIZE).data;
+    const img = octx.createImageData(SIZE, SIZE);
+    const d = img.data;
+    // Tinggi permukaan = kecerahan pola detail; samarkan dulu agar tidak bergerigi.
+    const height = new Float32Array(SIZE * SIZE);
+    for (let i = 0; i < SIZE * SIZE; i++) {
+      const o = i * 4;
+      height[i] = (srcData[o] * 0.299 + srcData[o + 1] * 0.587 + srcData[o + 2] * 0.114) / 255;
+    }
+    const strength = detailNormalScale(kind);
+    const at = (x: number, y: number): number => {
+      const cx = x < 0 ? 0 : x >= SIZE ? SIZE - 1 : x;
+      const cy = y < 0 ? 0 : y >= SIZE ? SIZE - 1 : y;
+      return height[cy * SIZE + cx];
+    };
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        // Sobel: kemiringan permukaan ke arah X dan Y.
+        const dx =
+          at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) -
+          (at(x - 1, y - 1) + 2 * at(x - 1, y) + at(x - 1, y + 1));
+        const dy =
+          at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) -
+          (at(x - 1, y - 1) + 2 * at(x, y - 1) + at(x + 1, y - 1));
+        let nx = -dx * strength * 4;
+        let ny = -dy * strength * 4;
+        const nz = 1;
+        const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+        nx /= len;
+        ny /= len;
+        const nzn = nz / len;
+        const o = (y * SIZE + x) * 4;
+        d[o] = Math.round((nx * 0.5 + 0.5) * 255);
+        d[o + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+        d[o + 2] = Math.round((nzn * 0.5 + 0.5) * 255);
+        d[o + 3] = 255;
+      }
+    }
+    octx.putImageData(img, 0, 0);
+  }
+  const tex = new THREE.CanvasTexture(out);
+  // Normal map = data linier, bukan warna sRGB.
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  // Repeat lebih rapat dari tekstur detail: normal map ini menempel di permukaan besar
+  // (tanah, jalan, dinding) maupun kotak kecil, jadi butirannya harus tetap halus di
+  // dua skala itu — beda frekuensi dari warna justru terbaca sebagai grain, bukan tiling.
+  const repeat = kind === 'weave' ? 4 : 6;
+  tex.repeat.set(repeat, repeat);
+  tex.userData.shared = true;
+  return tex;
+}
+
+/** Ambil (dan cache) normal map mikro untuk satu jenis permukaan. */
+export function getDetailNormalTexture(kind: DetailTextureKind): THREE.CanvasTexture {
+  const existing = normalCache[kind];
+  if (existing) return existing;
+  const tex = makeDetailNormalTexture(kind);
+  normalCache[kind] = tex;
+  return tex;
+}

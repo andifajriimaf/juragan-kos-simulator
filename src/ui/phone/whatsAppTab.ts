@@ -91,30 +91,15 @@ function collectWhatsAppMessages(st: GameState) {
   return allMsgs;
 }
 
-/** Kunci grup ruang chat WhatsApp (1 ruang per nama pengirim + nomor kamar). */
+/** Kunci ruang chat WhatsApp (1 ruang per nama pengirim + nomor kamar). */
 export function getWhatsAppThreadKey(m: Pick<WhatsAppMessage, 'senderName' | 'roomId'>): string {
   return `${m.senderName}::${m.roomId}`;
 }
-
-/** Kunci & nama grup penghuni kos yang aktif saat kos punya dua blok (Blok A & Blok B). */
-export const WA_GROUP_THREAD_KEY = '__grup_penghuni_kos__';
-const WA_GROUP_NAME = 'Grup Penghuni Kos';
-const WA_GROUP_AVATAR =
-  'data:image/svg+xml;charset=utf-8,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#0f766e"/><circle cx="23" cy="25" r="8" fill="#fde68a"/><circle cx="42" cy="27" r="7" fill="#bbf7d0"/><path d="M8 54c1-9 7-15 15-15s13 6 14 15z" fill="#fde68a"/><path d="M28 54c1-8 6-13 14-13s12 5 14 13z" fill="#bbf7d0"/></svg>'
-  );
 
 export interface WaThread {
   key: string;
   items: NonNullable<GameState['whatsappMessages']>;
   latest: NonNullable<GameState['whatsappMessages']>[number];
-  isGroup?: boolean;
-}
-
-/** Kos sudah punya dua blok (Blok A & Blok B) → chat penghuni digabung ke satu grup WA. */
-export function isWaGroupActive(st: Pick<GameState, 'upgrades'>): boolean {
-  return Boolean(st.upgrades?.lahan_baru);
 }
 
 function threadNeedsAction(st: GameState, thread: WaThread): number {
@@ -130,18 +115,8 @@ function threadNeedsAction(st: GameState, thread: WaThread): number {
 
 function groupWhatsAppThreads(st: GameState, allMsgs: NonNullable<GameState['whatsappMessages']>): WaThread[] {
   // Group all messages by NPC (senderName + roomId) into 1 conversation thread per NPC, newest thread first.
-  // Saat kos sudah punya dua blok, semua chat penghuni digabung ke satu grup supaya daftar chat tidak panjang.
-  const groupEnabled = isWaGroupActive(st);
   const threadMap = new Map<string, typeof allMsgs>();
-  const groupItems: typeof allMsgs = [];
   for (const m of allMsgs) {
-    if (groupEnabled) {
-      const room = m.roomIndex >= 0 ? st.rooms[m.roomIndex] : undefined;
-      if (room?.tenant && room.tenant.name === m.senderName) {
-        groupItems.push(m);
-        continue;
-      }
-    }
     const k = getWhatsAppThreadKey(m);
     const arr = threadMap.get(k);
     if (arr) {
@@ -159,14 +134,6 @@ function groupWhatsAppThreads(st: GameState, allMsgs: NonNullable<GameState['wha
       latest: items[items.length - 1],
     }))
     .reverse();
-  if (groupItems.length > 0) {
-    threads.unshift({
-      key: WA_GROUP_THREAD_KEY,
-      items: groupItems,
-      latest: groupItems[groupItems.length - 1],
-      isGroup: true,
-    });
-  }
   threads.sort((a, b) => {
     const unreadA = a.items.some((m) => !m.read) ? 1 : 0;
     const unreadB = b.items.some((m) => !m.read) ? 1 : 0;
@@ -466,43 +433,21 @@ function renderWhatsAppThreadView(st: GameState, threads: WaThread[], view: What
   if (activeThread) {
     const latest = activeThread.latest;
     const room = st.rooms[latest.roomIndex];
-    const isGroup = Boolean(activeThread.isGroup);
     const latestActionHtml = buildWaThreadActionCards(
       st,
       latest.roomIndex,
       latest.senderName,
       activeThread.items,
-      !isGroup
+      true
     );
-    let actionHtml = latestActionHtml;
-    if (isGroup) {
-      // Grup: kartu tindakan untuk kamar lain yang juga masih butuh ditangani (maks 4 kartu).
-      const parts: string[] = [];
-      if (latestActionHtml.trim().length > 0) parts.push(latestActionHtml);
-      const seenRooms = new Set<number>([latest.roomIndex]);
-      let shown = parts.length;
-      for (let i = activeThread.items.length - 1; i >= 0 && shown < 4; i--) {
-        const m = activeThread.items[i];
-        if (m.roomIndex < 0 || seenRooms.has(m.roomIndex)) continue;
-        seenRooms.add(m.roomIndex);
-        const cards = buildWaThreadActionCards(st, m.roomIndex, m.senderName, activeThread.items, false);
-        if (cards.trim().length > 0) {
-          parts.push(cards);
-          shown++;
-        }
-      }
-      actionHtml = parts.join('');
-    }
+    const actionHtml = latestActionHtml;
     const rentNego = room?.tenant?.rentNegotiation;
     const hasPendingRentNego = Boolean(
       rentNego && rentNego.status === 'pending' && room?.tenant?.name === latest.senderName
     );
     const bubblesHtml = activeThread.items
-      .map((m) => {
-        const senderTag = isGroup
-          ? `<div class="wa-bubble-sender">${escapeHtml(m.senderName)}${m.roomId > 0 ? ` · K.${m.roomId}` : ''}</div>`
-          : '';
-        return m.isReminder
+      .map((m) =>
+        m.isReminder
           ? `
               ${
                 m.replyText
@@ -511,13 +456,12 @@ function renderWhatsAppThreadView(st: GameState, threads: WaThread[], view: What
               }
               ${
                 m.text
-                  ? `<div class="wa-bubble incoming">${senderTag}<div class="wa-bubble-text">${escapeHtml(m.text)}</div><div class="wa-bubble-time">Hari ${m.day} · ${escapeHtml(m.timeLabel)}</div></div>`
+                  ? `<div class="wa-bubble incoming"><div class="wa-bubble-text">${escapeHtml(m.text)}</div><div class="wa-bubble-time">Hari ${m.day} · ${escapeHtml(m.timeLabel)}</div></div>`
                   : ''
               }
             `
           : `
               <div class="wa-bubble incoming">
-                ${senderTag}
                 <div class="wa-bubble-text">${escapeHtml(m.text)}</div>
                 <div class="wa-bubble-time">Hari ${m.day} · ${escapeHtml(m.timeLabel)}</div>
               </div>
@@ -526,20 +470,18 @@ function renderWhatsAppThreadView(st: GameState, threads: WaThread[], view: What
                   ? `<div class="wa-bubble outgoing"><div class="wa-bubble-text">${escapeHtml(m.replyText)}</div><div class="wa-bubble-time">Juragan ✓✓</div></div>`
                   : ''
               }
-            `;
-      })
+            `
+      )
       .join('');
 
-    const memberCount = isGroup
-      ? new Set(activeThread.items.map((m) => m.roomIndex).filter((i) => i >= 0 && st.rooms[i]?.tenant)).size
-      : 0;
-    const avatarSrc = isGroup
-      ? WA_GROUP_AVATAR
-      : makeUniqueNpcAvatar(latest.senderName, latest.senderRole, room?.tenant?.shirtColor, room?.tenant?.skinColor);
-    const headerName = isGroup ? WA_GROUP_NAME : latest.senderName;
-    const headerSub = isGroup
-      ? `${memberCount} penghuni · Blok A &amp; Blok B`
-      : `${latest.roomId > 0 ? `Kamar ${latest.roomId} · ` : ''}${escapeHtml(latest.senderRole)}`;
+    const avatarSrc = makeUniqueNpcAvatar(
+      latest.senderName,
+      latest.senderRole,
+      room?.tenant?.shirtColor,
+      room?.tenant?.skinColor
+    );
+    const headerName = latest.senderName;
+    const headerSub = `${latest.roomId > 0 ? `Kamar ${latest.roomId} · ` : ''}${escapeHtml(latest.senderRole)}`;
 
     const hasInlineAction = latestActionHtml.trim().length > 0;
     const quickReplyHtml =
@@ -584,20 +526,17 @@ function renderWhatsAppThreadList(st: GameState, threads: WaThread[]): string {
   return     threads.length === 0
       ? `<div class="phone-empty">Belum ada pesan WhatsApp dari anak kos.</div>`
       : threads
-          .map(({ key, items, latest, isGroup }) => {
+          .map(({ key, items, latest }) => {
             const room = st.rooms[latest.roomIndex];
-            const isOpen = threadNeedsAction(st, { key, items, latest, isGroup }) > 0;
+            const isOpen = threadNeedsAction(st, { key, items, latest }) > 0;
             const unreadInThread = items.filter((m) => !m.read).length;
-            const title = isGroup
-              ? WA_GROUP_NAME
-              : latest.roomId > 0
-                ? `${latest.senderName} (Kmr ${latest.roomId})`
-                : latest.senderName;
-            const avatarSrc = isGroup
-              ? WA_GROUP_AVATAR
-              : makeUniqueNpcAvatar(latest.senderName, latest.senderRole, room?.tenant?.shirtColor, room?.tenant?.skinColor);
-            const previewText = latest.text || latest.replyText || '';
-            const preview = isGroup ? `${latest.senderName}: ${previewText}` : previewText;
+            const title = latest.roomId > 0 ? `${latest.senderName} (Kmr ${latest.roomId})` : latest.senderName;
+            const avatarSrc = makeUniqueNpcAvatar(
+              latest.senderName,
+              latest.senderRole,
+              room?.tenant?.shirtColor,
+              room?.tenant?.skinColor
+            );
             return `
                 <button class="wa-list-item${unreadInThread > 0 ? ' wa-list-item--unread' : ''}" data-mid="${key.replace(/"/g, '&quot;')}">
                   <img class="wa-avatar" src="${avatarSrc}" alt="${escapeHtml(title)}" />
@@ -606,7 +545,7 @@ function renderWhatsAppThreadList(st: GameState, threads: WaThread[]): string {
                       <span class="wa-list-name">${escapeHtml(title)}</span>
                       <span class="wa-list-time">H-${latest.day}</span>
                     </div>
-                    <div class="wa-list-preview">${escapeHtml(preview)}</div>
+                    <div class="wa-list-preview">${escapeHtml(latest.text || latest.replyText || '')}</div>
                   </div>
                   ${unreadInThread > 0 ? `<span class="wa-unread-badge" title="${unreadInThread} pesan belum dibaca">${unreadInThread > 9 ? '9+' : unreadInThread}</span>` : ''}
                   ${isOpen ? `<span class="wa-open-dot" title="Perlu ditangani">!</span>` : ''}

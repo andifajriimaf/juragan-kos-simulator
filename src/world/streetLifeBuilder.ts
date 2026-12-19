@@ -54,7 +54,7 @@ function buildStreetVehicles(host: StreetLifeHost): { gltfLoader: ReturnType<typ
               });
           clone.traverse((child) => {
             if (!(child instanceof THREE.Mesh)) return;
-            child.castShadow = !host.isMobileGpu;
+            child.castShadow = true;
             child.receiveShadow = true;
             if (child.name === 'CarPaint') {
               child.material = paintMat;
@@ -115,7 +115,7 @@ function buildStreetMotorbikes(host: StreetLifeHost, gltfLoader: ReturnType<type
             });
         clone.traverse((child) => {
           if (!(child instanceof THREE.Mesh)) return;
-          child.castShadow = !host.isMobileGpu;
+          child.castShadow = true;
           child.receiveShadow = true;
           const mats = Array.isArray(child.material) ? child.material : [child.material];
           const mapped = mats.map((m) => (m?.name === 'BikePaint' ? paintMat : m));
@@ -458,13 +458,13 @@ function splitCarWheelsIntoPivots(host: StreetLifeHost, root: THREE.Object3D): T
 
     if (splitTires.rest) {
       const staticTireMesh = new THREE.Mesh(splitTires.rest, tireMesh.material);
-      staticTireMesh.castShadow = !host.isMobileGpu;
+      staticTireMesh.castShadow = true;
       staticTireMesh.receiveShadow = true;
       parentObj.add(staticTireMesh);
     }
     if (splitRims.rest && rimsMesh) {
       const staticRimMesh = new THREE.Mesh(splitRims.rest, rimsMesh.material);
-      staticRimMesh.castShadow = !host.isMobileGpu;
+      staticRimMesh.castShadow = true;
       staticRimMesh.receiveShadow = true;
       parentObj.add(staticRimMesh);
     }
@@ -482,14 +482,14 @@ function splitCarWheelsIntoPivots(host: StreetLifeHost, root: THREE.Object3D): T
       if (tg) {
         tg.translate(-spec.cx, -spec.cy, -spec.cz);
         const tm = new THREE.Mesh(tg, tireMesh.material);
-        tm.castShadow = !host.isMobileGpu;
+        tm.castShadow = true;
         tm.receiveShadow = true;
         pivot.add(tm);
       }
       if (rg && rimsMesh) {
         rg.translate(-spec.cx, -spec.cy, -spec.cz);
         const rm = new THREE.Mesh(rg, rimsMesh.material);
-        rm.castShadow = !host.isMobileGpu;
+        rm.castShadow = true;
         rm.receiveShadow = true;
         pivot.add(rm);
       }

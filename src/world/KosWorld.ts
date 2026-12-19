@@ -161,7 +161,6 @@ import {
   makeAbandonedWallTexture,
   makeAsphaltBumpTexture,
   makeAsphaltTexture,
-  makeBumpTexture,
   makeCrackedCementTexture,
   makeGrassTexture,
   getKosRoofTexture,
@@ -169,7 +168,7 @@ import {
   makeWarmFloorTexture,
   makeWoodTexture,
 } from './stylized';
-import { getDetailTexture, pickDetailKind } from './detailTextures';
+import { detailNormalScale, getDetailNormalTexture, getDetailTexture, pickDetailKind } from './detailTextures';
 import { addContactShadowDecal } from './buildingContactShadows';
 import { getRoomSurfaceTexture } from './roomSurfaceTextures';
 import {
@@ -652,11 +651,13 @@ export class KosWorld {
     skyDome.renderOrder = -1;
     this.scene.add(skyDome);
 
-    // Bright, pleasant stylized daylight & clear moonlit night (never pitch black on mobile/Android!)
-    this.ambientLight = new THREE.AmbientLight(0xeef4ff, 0.42);
+    // Bright, pleasant daylight & clear moonlit night (never pitch black on mobile/Android!)
+    // Ambient/hemisphere are deliberately low relative to the sun so surfaces keep readable
+    // form and shadow depth instead of washing out flat. Live values come from computeLighting().
+    this.ambientLight = new THREE.AmbientLight(0xeef4ff, 0.2);
     this.scene.add(this.ambientLight);
 
-    this.hemiLight = new THREE.HemisphereLight(0xdbeeff, 0x9c8b78, 0.85);
+    this.hemiLight = new THREE.HemisphereLight(0xdbeeff, 0x9c8b78, 0.44);
     this.scene.add(this.hemiLight);
 
     this.sunLight = new THREE.DirectionalLight(0xffe8cc, 2.05);
@@ -665,8 +666,11 @@ export class KosWorld {
       (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) ||
       (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
     this.isMobileGpu = isMobileGpu;
-    this.sunLight.castShadow = !isMobileGpu;
-    this.sunLight.shadow.mapSize.set(isMobileGpu ? 512 : 1024, isMobileGpu ? 512 : 1024);
+    // Soft real-time sun shadows on every device. The shadow map only re-renders when the sun
+    // moves or the layout changes (renderer.shadowMap.autoUpdate = false), so a phone pays a
+    // depth pass a handful of times per in-game hour instead of every frame.
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.set(isMobileGpu ? 1024 : 2048, isMobileGpu ? 1024 : 2048);
     // Pool 2 dynamic room PointLights across ALL devices (PC + Mobile) instead of 32 static per-room PointLights!
     // Cuts active PointLights in WebGL fragment shaders from ~36 down to 5 — massive late-game FPS boost when kos is huge!
     this.mobileRoomLight = new THREE.PointLight(0xffe9bd, 0.0, 7.5);
@@ -804,7 +808,7 @@ export class KosWorld {
     this.playerRig?.setHoldingPhone?.(holding, instant);
   }
 
-  /** Toggle lightweight graphics preset (reduces street walkers & traffic vehicles without lowering 1.0x resolution) */
+  /** Toggle lightweight graphics preset (reduces street walkers, traffic vehicles & the soft sun shadow pass without lowering 1.0x resolution) */
   public setGraphicsLite(lite: boolean) {
     this.streetWalkers.forEach((w, idx) => {
       w.rig.group.visible = !lite || idx < 2;
@@ -812,6 +816,8 @@ export class KosWorld {
     this.trafficVehicles.forEach((v, idx) => {
       v.group.visible = !lite || idx < 2;
     });
+    this.sunLight.castShadow = !lite;
+    this.shadowDirty = true;
   }
 
   public setLaundryStaffTask(
@@ -1404,7 +1410,6 @@ export class KosWorld {
     }
   }
 
-  private sharedBumpMap: THREE.CanvasTexture | null = null;
   private readonly boxGeoCache = new BoxGeometryCache();
   /** Tema kos aktif untuk warna sprei (klasik/minimalis/industrial/japandi/sultan). */
   private bedSheetTheme = 'klasik';
@@ -1423,16 +1428,12 @@ export class KosWorld {
   ): THREE.MeshStandardMaterial {
     // Material polos (tanpa tekstur dari pemanggil) tetap diberi tekstur detail mikro prosedural
     // yang netral & kontras rendah, supaya permukaannya tidak terlihat seperti plastik datar.
-    const surfaceMap = map ?? getDetailTexture(pickDetailKind(roughness));
+    const detailKind = pickDetailKind(roughness);
+    const surfaceMap = map ?? getDetailTexture(detailKind);
     if (this.isAndroidGpu) {
       // Fast Lambert shader on Android GPUs (3x-4x faster fragment throughput on Adreno 610/Mali, same crisp colors & textures!)
       const lambertParams: THREE.MeshLambertMaterialParameters = { color, map: surfaceMap };
       return new THREE.MeshLambertMaterial(lambertParams) as unknown as THREE.MeshStandardMaterial;
-    }
-    const useBump = Boolean(map) && !this.isMobileGpu;
-    if (useBump && !this.sharedBumpMap) {
-      this.sharedBumpMap = makeBumpTexture(4, 4, 24);
-      this.sharedBumpMap.userData.shared = true;
     }
     const params: THREE.MeshStandardMaterialParameters = {
       color,
@@ -1441,10 +1442,12 @@ export class KosWorld {
       flatShading: false,
       map: surfaceMap,
     };
-    if (useBump && this.sharedBumpMap) {
-      params.bumpMap = this.sharedBumpMap;
-      params.bumpScale = 0.025;
-    }
+    // Normal map mikro (dari pola detail yang sama) supaya cahaya menangkap butiran
+    // anyaman/plester/goresan logam — ini yang membuat permukaan terasa "bertekstur",
+    // bukan cat rata. Menggantikan bumpMap lama yang lebih kasar & kurang akurat.
+    const normalScale = detailNormalScale(detailKind);
+    params.normalMap = getDetailNormalTexture(detailKind);
+    params.normalScale = new THREE.Vector2(normalScale, normalScale);
     return new THREE.MeshStandardMaterial(params);
   }
 
@@ -2584,7 +2587,7 @@ export class KosWorld {
     clone.scale.setScalar(kind === 'maple' ? 0.85 : 1.0);
     clone.traverse((c) => {
       if (c instanceof THREE.Mesh) {
-        c.castShadow = !this.isMobileGpu;
+        c.castShadow = true;
         c.receiveShadow = true;
       }
     });
@@ -5888,8 +5891,6 @@ export class KosWorld {
     this.construction.dispose(this.scene);
     disposeObject3D(this.scene);
     this.boxGeoCache.dispose();
-    this.sharedBumpMap?.dispose();
-    this.sharedBumpMap = null;
     this.interactables.length = 0;
     this.colliders.length = 0;
     this.actorPositions.length = 0;
