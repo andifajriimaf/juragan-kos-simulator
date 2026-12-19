@@ -600,6 +600,7 @@ export interface InteractableInfo {
     | 'bath_door'
     | 'trash'
     | 'wifi'
+    | 'notice_board'
     | 'lamp'
     | 'prospective'
     | 'tenant'

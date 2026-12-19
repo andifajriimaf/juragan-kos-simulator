@@ -71,6 +71,12 @@ export function isInteractionSkipped(
     if (p.z < wallZ) return true;
   }
 
+  if (info.kind === 'notice_board') {
+    // Papan pengumuman di dinding teras — jangan terpicu dari dalam kamar di baliknya.
+    const wallZ = probe.worldPos ? probe.worldPos.z - 0.12 : -3.5;
+    if (p.z < wallZ) return true;
+  }
+
   if (info.kind === 'lamp') {
     // Saklar lampu ada di dinding DALAM kamar — hanya muncul saat Juragan benar-benar di dalam.
     if (p.z > -3.72) return true;

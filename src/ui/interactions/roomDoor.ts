@@ -35,6 +35,8 @@ export interface RoomDoorHost {
   isTenantSleeping?(roomIndex: number): boolean;
   /** Catat aktivitas harian (Paket COD / titip kresek) untuk misi & target harian. */
   recordDailyActivity?(): void;
+  /** Tandai paket COD sudah diantar hari ini (checklist Tugas Harian). */
+  markCodDelivered?(): void;
 }
 
 /** Schedule activity corrected by physical presence: a tenant visibly inside (but whose schedule still says e.g. waiting_ojol/out) counts as home; a tenant scheduled as sleeping but visibly sitting awake also counts as home and awake. */
@@ -207,6 +209,7 @@ function handleOjolDoorDelivery(host: RoomDoorHost, st: GameState, room: GameSta
         order.placedAtDoor = true;
         order.notifiedViaWa = true;
         host.recordDailyActivity?.();
+        host.markCodDelivered?.();
         sfx.playPlace();
         host.playPlayerGesture('drop', 0.95);
         host.closeModal();

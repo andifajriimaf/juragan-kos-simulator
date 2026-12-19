@@ -10,6 +10,7 @@ import type { PhoneAppTab, PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { RenovasiFilter, ShopCategoryTab } from './shopTab.ts';
 import type { BillingBlockFilter } from './billingTab.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, type PhoneTheme } from './themeTab.ts';
+import { isDailyTaskId } from '../../game/core/dailyTaskList.ts';
 import { createTapDebounce } from '../../game/core/qaResilience.ts';
 
 const allowMoneyTap = createTapDebounce(280);
@@ -70,6 +71,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
   const ctx: PhoneClickCtx = { host, st, pick, click, goHome };
   if (handlePhoneNavSection(ctx)) return;
   if (handlePhoneHomeSection(ctx)) return;
+  if (handlePhoneTasksSection(ctx)) return;
   if (handlePhoneWaSection(ctx)) return;
   if (handlePhoneCalendarSection(ctx)) return;
   if (handlePhoneBillingSection(ctx)) return;
@@ -171,6 +173,17 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
     return true;
   }
   return false;
+}
+
+function handlePhoneTasksSection(ctx: PhoneClickCtx): boolean {
+  const { host, pick, click } = ctx;
+  // ── Tugas Harian ──
+  const taskRow = pick('[data-task]');
+  if (!taskRow) return false;
+  click();
+  const id = taskRow.dataset.task;
+  if (isDailyTaskId(id)) host.cb.onTapDailyTask?.(id);
+  return true;
 }
 
 function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {

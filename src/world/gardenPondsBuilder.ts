@@ -14,6 +14,8 @@ export interface GardenPondsHost {
   readonly tamanMewahGroup: THREE.Group;
   readonly tamanLampsGroup?: THREE.Group;
   readonly kolamMewahGroup: THREE.Group;
+  /** Material kaca lampu taman bersama (emissive diatur dari state pencahayaan). */
+  readonly gardenLampBulbMat?: THREE.MeshStandardMaterial | null;
   readonly fountainDrops: THREE.Mesh[];
   readonly fountainRipples: THREE.Mesh[];
   readonly kolamMewahDrops: { mesh: THREE.Mesh; angle: number; phase: number; tier: number }[];
@@ -832,42 +834,51 @@ function buildCentralKoiLife(
   const rockMat = host.mat(0x64748b, 0.82);
   const mossMat = host.mat(0x4d7c52, 0.86);
   const fernMat = host.mat(0x16a34a, 0.72);
-  const bollardLampMat = new THREE.MeshPhysicalMaterial({
-    color: 0xfef9c3,
-    emissive: 0xf59e0b,
-    emissiveIntensity: 0.95,
-    roughness: 0.2,
-    transparent: true,
-    opacity: 0.92,
-  });
+  const bollardLampMat =
+    host.gardenLampBulbMat ??
+    new THREE.MeshPhysicalMaterial({
+      color: 0xfef9c3,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.95,
+      roughness: 0.2,
+      transparent: true,
+      opacity: 0.92,
+    });
+  // Geometri tiang lentera kolam dibuat sekali & dipakai bersama keempat tiang.
+  const bollardPlinthGeo = new THREE.CylinderGeometry(0.1, 0.12, 0.08, 8);
+  const bollardPostGeo = new THREE.CylinderGeometry(0.062, 0.078, 0.48, 8);
+  const bollardCollarGeo = new THREE.CylinderGeometry(0.082, 0.082, 0.028, 8);
+  const bollardDiffuserGeo = new THREE.CylinderGeometry(0.064, 0.058, 0.16, 10);
+  const bollardCapGeo = new THREE.ConeGeometry(0.115, 0.08, 8);
+  const bollardKnobGeo = new THREE.SphereGeometry(0.022, 8, 6);
 
   for (let bi = 0; bi < 4; bi++) {
     const a = (bi * Math.PI) / 2 + Math.PI / 4;
     const bx = cxK + Math.cos(a) * 1.88;
     const bz = czK + Math.sin(a) * 1.88;
 
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.08, 8), luxDarkStoneMat);
+    const plinth = new THREE.Mesh(bollardPlinthGeo, luxDarkStoneMat);
     plinth.position.set(bx, 0.04, bz);
     host.kolamMewahGroup.add(plinth);
 
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.078, 0.48, 8), luxDarkStoneMat);
+    const post = new THREE.Mesh(bollardPostGeo, luxDarkStoneMat);
     post.position.set(bx, 0.3, bz);
     post.castShadow = true;
     host.kolamMewahGroup.add(post);
 
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.028, 8), luxGoldMat);
+    const collar = new THREE.Mesh(bollardCollarGeo, luxGoldMat);
     collar.position.set(bx, 0.55, bz);
     host.kolamMewahGroup.add(collar);
 
-    const diffuser = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.058, 0.16, 10), bollardLampMat);
+    const diffuser = new THREE.Mesh(bollardDiffuserGeo, bollardLampMat);
     diffuser.position.set(bx, 0.64, bz);
     host.kolamMewahGroup.add(diffuser);
 
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.08, 8), luxDarkStoneMat);
+    const cap = new THREE.Mesh(bollardCapGeo, luxDarkStoneMat);
     cap.position.set(bx, 0.76, bz);
     host.kolamMewahGroup.add(cap);
 
-    const capKnob = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), luxGoldMat);
+    const capKnob = new THREE.Mesh(bollardKnobGeo, luxGoldMat);
     capKnob.position.set(bx, 0.81, bz);
     host.kolamMewahGroup.add(capKnob);
 
@@ -1153,24 +1164,32 @@ function buildGardenButterflies(host: GardenPondsHost): void {
 function buildGardenLanternsAndPlanters(host: GardenPondsHost, fBrassMat: THREE.Material): void {
   // Architectural wrought-iron garden lantern bollards along yard path
   const lampIronMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.32, metalness: 0.78 });
-  const lampGlassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xfef9c3,
-    emissive: 0xfbbf24,
-    emissiveIntensity: 1.05,
-    roughness: 0.18,
-    transparent: true,
-    opacity: 0.92,
-  });
-  for (const [gx, gz] of [[-2.3, 0.5], [-2.3, 2.5], [2.3, 0.5], [2.3, 2.5]]) {
+  // Kaca lampu taman memakai material bersama (emissive diatur dari state pencahayaan).
+  const lampGlassMat =
+    host.gardenLampBulbMat ??
+    new THREE.MeshPhysicalMaterial({
+      color: 0xfef9c3,
+      emissive: 0xfbbf24,
+      emissiveIntensity: 1.05,
+      roughness: 0.18,
+      transparent: true,
+      opacity: 0.92,
+    });
+  // Geometri tiang lentera dibuat sekali & dibagikan ke semua tiang (termasuk cermin Blok B).
+  const postGeo = new THREE.CylinderGeometry(0.045, 0.062, 0.62, 10);
+  const glassGeo = new THREE.CylinderGeometry(0.062, 0.056, 0.2, 12);
+  const capGeo = new THREE.ConeGeometry(0.15, 0.1, 4);
+  const finialGeo = new THREE.SphereGeometry(0.022, 8, 8);
+  const buildLantern = (parent: THREE.Object3D, x: number, z: number) => {
     const lamp = new THREE.Group();
-    lamp.position.set(gx, 0, gz);
+    lamp.position.set(x, 0, z);
     host.addBox(0.2, 0.06, 0.2, 0, 0.03, 0, lampIronMat, lamp);
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.062, 0.62, 10), lampIronMat);
+    const post = new THREE.Mesh(postGeo, lampIronMat);
     post.position.y = 0.35;
     post.castShadow = true;
     lamp.add(post);
     host.addBox(0.18, 0.03, 0.18, 0, 0.66, 0, lampIronMat, lamp, false, false);
-    const diffuser = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.056, 0.2, 12), lampGlassMat);
+    const diffuser = new THREE.Mesh(glassGeo, lampGlassMat);
     diffuser.position.y = 0.77;
     lamp.add(diffuser);
     for (const cx of [-0.075, 0.075]) {
@@ -1178,19 +1197,20 @@ function buildGardenLanternsAndPlanters(host: GardenPondsHost, fBrassMat: THREE.
         host.addBox(0.014, 0.22, 0.014, cx, 0.77, cz, lampIronMat, lamp, false, false);
       }
     }
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.1, 4), lampIronMat);
+    const cap = new THREE.Mesh(capGeo, lampIronMat);
     cap.rotation.y = Math.PI / 4;
     cap.position.y = 0.92;
     cap.castShadow = true;
     lamp.add(cap);
-    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), fBrassMat);
+    const finial = new THREE.Mesh(finialGeo, fBrassMat);
     finial.position.y = 0.98;
     lamp.add(finial);
-    (host.tamanLampsGroup ?? host.tamanMewahGroup).add(lamp);
+    parent.add(lamp);
+  };
+  for (const [gx, gz] of [[-2.3, 0.5], [-2.3, 2.5], [2.3, 0.5], [2.3, 2.5]]) {
+    buildLantern(host.tamanLampsGroup ?? host.tamanMewahGroup, gx, gz);
     // Mirror the same 4 garden bollard lamps onto the Block B yard when Kolam Koi Tengah is built
-    const lampB = lamp.clone(true);
-    lampB.position.set(14.5 + gx, 0, gz);
-    host.kolamMewahGroup.add(lampB);
+    buildLantern(host.kolamMewahGroup, 14.5 + gx, gz);
   }
   if (host.tamanLampsGroup) {
     host.tamanLampsGroup.visible = false;

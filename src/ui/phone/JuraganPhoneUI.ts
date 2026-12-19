@@ -16,6 +16,8 @@ import { renderBankTab } from './bankTab.ts';
 import { renderFinanceTab } from './financeTab.ts';
 import { renderHomeTab } from './homeTab.ts';
 import { renderCalendarTab } from './calendarTab.ts';
+import { renderTasksTab } from './tasksTab.ts';
+import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
 import { renderRivalTab } from './rivalTab.ts';
 import { handlePhoneScreenClick } from './screenActions.ts';
 import { renderWhatsAppTab } from './whatsAppTab.ts';
@@ -23,7 +25,7 @@ import { renderKosThemeApp, renderRenovasiApp, renderShopTab, renderStaffApp, ty
 import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, renderPhoneThemeTab, type PhoneTheme } from './themeTab.ts';
 
-export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'keuangan' | 'shop' | 'renovasi' | 'tema_kos' | 'staf' | 'rival' | 'theme';
+export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'tugas' | 'billing' | 'bank' | 'keuangan' | 'shop' | 'renovasi' | 'tema_kos' | 'staf' | 'rival' | 'theme';
 export type { ShopCategoryTab };
 import type { ShopCategoryTab } from './shopTab.ts';
 
@@ -69,6 +71,8 @@ export interface PhoneCallbacks {
   onClaimWeeklyChallenge?: () => void;
   onPayLebaranThr?: () => void;
   onOpenRooms?: () => void;
+  /** Ketuk baris tugas di aplikasi Tugas (langsung kerjakan / diarahkan ke lokasinya). */
+  onTapDailyTask?: (taskId: DailyTaskId) => void;
   onClose: () => void;
 }
 
@@ -268,6 +272,8 @@ export class JuraganPhoneUI {
       const out = renderCalendarTab(st, this.selectedCalDate);
       this.selectedCalDate = out.selectedCalDate;
       this.screenEl.innerHTML = out.html;
+    } else if (this.activeTab === 'tugas') {
+      this.screenEl.innerHTML = renderTasksTab(st);
     } else if (this.activeTab === 'billing') {
       this.screenEl.innerHTML = renderBillingTab(st, this.billingBlock);
     } else if (this.activeTab === 'bank') {

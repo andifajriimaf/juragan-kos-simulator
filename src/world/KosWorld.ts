@@ -102,6 +102,9 @@ import { setRoofAccentTheme, type RoofAccentTiles } from './roofAccentTiles';
 import { blockBRoofTrimFor } from './blockBRoofTrim';
 import { updateRoofRunoff, type RoofRunoffRefs } from './roofRunoff';
 import type { RoofEdgeLightRefs } from './roofEdgeLights';
+import { buildGardenLamps, type GardenLampRefs } from './gardenLamps';
+import { buildTerraceNoticeBoard, updateTerraceNoticeBoard, type TerraceNoticeBoardRefs } from './terraceNoticeBoard';
+import type { TerraceNotice } from '../game/core/terraceNotice';
 import { updateStaffSystem, type StaffSystemHost } from './staffSystem';
 import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from './prospectiveFlowSystem';
 import { buildRoomVipExtrasGroup } from './roomVipExtrasBuilder';
@@ -280,6 +283,8 @@ export class KosWorld {
   private starterFasciaMat: THREE.MeshStandardMaterial | null = null;
   private roofRunoffStreams: RoofRunoffRefs | null = null;
   private roofEdgeLights: RoofEdgeLightRefs | null = null;
+  private gardenLamps: GardenLampRefs | null = null;
+  private noticeBoard: TerraceNoticeBoardRefs | null = null;
   private sultanFx!: SultanThemeFx;
   private ceilingMesh!: THREE.Mesh;
   private tamanMewahGroup = new THREE.Group();
@@ -704,9 +709,13 @@ export class KosWorld {
     this.ensurePlayerHandProps();
 
     this.buildEnvironment();
+    // Lampu taman dibuat sekali sebelum bangunan taman/kolam (kaca lampu taman memakai material bersama).
+    this.gardenLamps = buildGardenLamps(this.scene, this.isMobileGpu);
     this.buildKosBuilding();
     this.collectRainWetGroup(this.blockBRoof);
     this.buildYardAndProps();
+    // Papan pengumuman kecil di dinding teras (dibuat sekali, teks diperbarui saat pengingat berubah).
+    this.noticeBoard = buildTerraceNoticeBoard(this.scene, this.interactables);
     this.loadRealisticProps();
     this.seasonalFoliage.init(this.scene);
     this.buildClouds();
@@ -718,6 +727,11 @@ export class KosWorld {
 
   public setInteractHighlight(worldPos: THREE.Vector3 | null) {
     this.interactRingView.setHighlight(worldPos);
+  }
+
+  /** Perbarui teks papan pengumuman teras (hanya menggambar ulang saat isinya berubah). */
+  public setTerraceNotice(notice: TerraceNotice | null): void {
+    updateTerraceNoticeBoard(this.noticeBoard, notice);
   }
 
   public setPlayerAppearance(appearance: PlayerAppearance): Promise<void> {
@@ -2213,6 +2227,7 @@ export class KosWorld {
         tamanMewahGroup: this.tamanMewahGroup,
         tamanLampsGroup: this.tamanLampsGroup,
         kolamMewahGroup: this.kolamMewahGroup,
+        gardenLampBulbMat: this.gardenLamps ? this.gardenLamps.bulbMat : null,
         fountainDrops: this.fountainDrops,
         fountainRipples: this.fountainRipples,
         kolamMewahDrops: this.kolamMewahDrops,
@@ -5083,6 +5098,7 @@ export class KosWorld {
       get departingNightGuest() { return self.departingNightGuest; },
       get rooms() { return self.rooms; },
       get roofEdgeLights() { return self.roofEdgeLights; },
+      get gardenLamps() { return self.gardenLamps; },
       isUnderRoof: (x, y, z, s) => self.isUnderRoof(x, y, z, s),
       updateConstructionAnimation: (dt) => self.updateConstructionAnimation(dt),
       markShadowDirty: () => {
