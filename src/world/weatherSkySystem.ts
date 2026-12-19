@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GameState } from '../types';
-import { computeLighting } from './lighting.ts';
+import { computeLighting, computeMorningMist, MORNING_MIST_SKY_HEX, type MistWeather } from './lighting.ts';
 import { updateRoofEdgeLights, type RoofEdgeLightRefs } from './roofEdgeLights.ts';
 import { updateGardenLamps, type GardenLampRefs } from './gardenLamps.ts';
 import type { NightLampHalos } from './nightLampHalos';
@@ -74,8 +74,13 @@ export class WeatherSkySystem {
 
   private lastLitHour = -1;
   private lastLitRain = false;
+  private lastLitWeather: MistWeather = 'sunny';
   private lastShadowSunX = 999;
   private lastShadowSunY = 999;
+  /** Warna pucat lembut untuk kabut pagi (dibuat sekali, tanpa alokasi per frame). */
+  private readonly mistSkyColor = new THREE.Color(MORNING_MIST_SKY_HEX);
+  /** Boost cahaya kilat terakhir yang sudah ditambahkan ke lampu (untuk mengembalikan basis). */
+  private lastFlashBoost = 0;
 
   private readonly skyColorRain = new THREE.Color(0x64748b);
   private readonly skyColorDay = new THREE.Color(0x9bd6f2);
@@ -190,14 +195,26 @@ export class WeatherSkySystem {
     return raining;
   }
 
-  public updateDayNightLighting(host: WeatherSkyHost, hour: number, isRaining = false): void {
-    if (Math.abs(hour - this.lastLitHour) < 0.015 && isRaining === this.lastLitRain) {
+  public updateDayNightLighting(
+    host: WeatherSkyHost,
+    hour: number,
+    isRaining = false,
+    weather?: MistWeather
+  ): void {
+    const effWeather: MistWeather = weather ?? (isRaining ? 'rain' : 'sunny');
+    if (
+      Math.abs(hour - this.lastLitHour) < 0.015 &&
+      isRaining === this.lastLitRain &&
+      effWeather === this.lastLitWeather
+    ) {
       return;
     }
     this.lastLitHour = hour;
     this.lastLitRain = isRaining;
+    this.lastLitWeather = effWeather;
 
     const light = computeLighting(hour, isRaining);
+    const mist = computeMorningMist(hour, effWeather);
     this.exposure = light.exposure;
     const {
       sunIntensity,
@@ -224,6 +241,10 @@ export class WeatherSkySystem {
     if (isRaining) {
       this.currentSky.lerp(this.skyColorRain, 0.52);
     }
+    // Kabut pagi: langit sedikit lebih pucat di halaman saat pagi cerah.
+    if (mist > 0) {
+      this.currentSky.lerp(this.mistSkyColor, mist * 0.38);
+    }
 
     for (const wm of host.cozyWindowMats) {
       wm.emissiveIntensity = cozyGlow;
@@ -237,8 +258,9 @@ export class WeatherSkySystem {
     host.scene.background = this.currentSky;
     if (host.scene.fog instanceof THREE.Fog) {
       host.scene.fog.color.copy(this.currentSky);
-      host.scene.fog.near = light.fogNear;
-      host.scene.fog.far = light.fogFar;
+      // Kabut pagi mendekatkan jarak fog agar halaman terlihat berkabut tipis.
+      host.scene.fog.near = light.fogNear * (1 - mist * 0.45);
+      host.scene.fog.far = light.fogFar * (1 - mist * 0.38);
     }
 
     const newSunX = Math.cos(sunAngle) * 20;
@@ -255,6 +277,8 @@ export class WeatherSkySystem {
     host.ambientLight.intensity = ambientIntensity;
     host.ambientLight.color.setHex(light.ambientColorHex);
     host.fillLight.intensity = light.fillLightIntensity;
+    // Basis lampu baru ditulis: boost kilat sebelumnya sudah tidak berlaku.
+    this.lastFlashBoost = 0;
 
     // Pantulan lingkungan (PMREM) ikut meredup di malam/hujan — tanpa ini material
     // logam & keramik tetap terlihat "menyala" di ruangan gelap.
@@ -273,6 +297,10 @@ export class WeatherSkySystem {
       } else {
         zenith.multiplyScalar(0.76);
       }
+      if (mist > 0) {
+        zenith.lerp(this.mistSkyColor, mist * 0.32);
+        horizon.lerp(this.mistSkyColor, mist * 0.5);
+      }
       host.skyDomeMat.uniforms.topColor.value.copy(zenith);
       host.skyDomeMat.uniforms.horizonColor.value.copy(horizon);
       host.skyDomeMat.uniforms.sunDir.value.copy(host.sunLight.position).normalize();
@@ -287,5 +315,28 @@ export class WeatherSkySystem {
     host.streetLight.intensity = nightLampIntensity * 1.4;
     host.streetLight.visible = lampOn;
     host.nightLampHalos.set(light.haloOpacity, lampOn);
+  }
+
+  /**
+   * Terapkan kilatan petir ke langit & lampu sekitar (dipanggil tiap frame,
+   * tanpa alokasi). `flashPower` 0..1; arah `dirX/Y/Z` satuan bola langit.
+   */
+  public applyLightning(host: WeatherSkyHost, flashPower: number, dirX: number, dirY: number, dirZ: number): void {
+    const power = Math.max(0, Math.min(1, Number.isFinite(flashPower) ? flashPower : 0));
+    if (host.skyDomeMat) {
+      const u = host.skyDomeMat.uniforms;
+      const powerUniform = u.lightningPower;
+      if (powerUniform) powerUniform.value = power;
+      const dirUniform = u.lightningDir;
+      if (dirUniform && power > 0) {
+        (dirUniform.value as THREE.Vector3).set(dirX, dirY, dirZ);
+      }
+    }
+    const boost = power * 1.6;
+    const delta = boost - this.lastFlashBoost;
+    this.lastFlashBoost = boost;
+    if (delta === 0) return;
+    host.hemiLight.intensity = Math.max(0, host.hemiLight.intensity + delta * 0.95);
+    host.ambientLight.intensity = Math.max(0, host.ambientLight.intensity + delta * 0.55);
   }
 }

@@ -18,6 +18,8 @@ import { renderHomeTab } from './homeTab.ts';
 import { renderCalendarTab } from './calendarTab.ts';
 import { renderTasksTab } from './tasksTab.ts';
 import { renderReportTab } from './reportTab.ts';
+import { renderMapTab } from './mapTab.ts';
+import type { KosMapPlayerPos } from '../../game/core/kosMap.ts';
 import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
 import { renderRivalTab } from './rivalTab.ts';
 import { handlePhoneScreenClick } from './screenActions.ts';
@@ -26,7 +28,7 @@ import { renderKosThemeApp, renderRenovasiApp, renderShopTab, renderStaffApp, ty
 import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, renderPhoneThemeTab, type PhoneTheme } from './themeTab.ts';
 
-export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'tugas' | 'laporan' | 'billing' | 'bank' | 'keuangan' | 'shop' | 'renovasi' | 'tema_kos' | 'staf' | 'rival' | 'theme';
+export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'tugas' | 'laporan' | 'peta' | 'billing' | 'bank' | 'keuangan' | 'shop' | 'renovasi' | 'tema_kos' | 'staf' | 'rival' | 'theme';
 export type { ShopCategoryTab };
 import type { ShopCategoryTab } from './shopTab.ts';
 
@@ -71,7 +73,7 @@ export interface PhoneCallbacks {
   onBuyYardDecor?: (decorId: YardDecorId) => void;
   onClaimWeeklyChallenge?: () => void;
   onPayLebaranThr?: () => void;
-  onOpenRooms?: () => void;
+  onOpenRooms?: (roomId?: number) => void;
   /** Ketuk baris tugas di aplikasi Tugas (langsung kerjakan / diarahkan ke lokasinya). */
   onTapDailyTask?: (taskId: DailyTaskId) => void;
   onClose: () => void;
@@ -103,6 +105,8 @@ export class JuraganPhoneUI {
   showInstallmentForm = false;
   phoneTheme: PhoneTheme = 'daylight';
   state: GameState | null = null;
+  /** Posisi pemain di dunia untuk penanda "Kamu" di Peta Kos (referensi langsung, tanpa alokasi). */
+  private playerPos: KosMapPlayerPos | null = null;
   cb: PhoneCallbacks;
 
   constructor(cb: PhoneCallbacks) {
@@ -166,6 +170,11 @@ export class JuraganPhoneUI {
 
   public get visible(): boolean {
     return !this.overlay.classList.contains('hidden');
+  }
+
+  /** Simpan referensi posisi pemain agar Peta Kos bisa menampilkan penanda "Kamu". */
+  public setPlayerPosition(pos: KosMapPlayerPos | null): void {
+    this.playerPos = pos;
   }
 
   public open(state: GameState, tab: PhoneAppTab = 'home') {
@@ -285,6 +294,8 @@ export class JuraganPhoneUI {
         weekOffset: this.reportWeekOffset,
         selectedDay: this.selectedReportDay,
       });
+    } else if (this.activeTab === 'peta') {
+      this.screenEl.innerHTML = renderMapTab(st, { playerPos: this.playerPos });
     } else if (this.activeTab === 'billing') {
       this.screenEl.innerHTML = renderBillingTab(st, this.billingBlock);
     } else if (this.activeTab === 'bank') {

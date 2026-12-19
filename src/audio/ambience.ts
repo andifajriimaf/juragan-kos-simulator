@@ -18,7 +18,6 @@ export class AmbiencePlayer {
   private cricketCooldown = 2.0;
   private cicadaCooldown = 4.5;
   private breezeCooldown = 9.0;
-  private thunderCooldown = 14.0;
   private baksoCooldown = 16.0;
   private vendorBellCooldown = 22.0;
   private rondaCooldown = 26.0;
@@ -115,11 +114,6 @@ export class AmbiencePlayer {
     const isNightHour = timeOfDay >= 18.5 || timeOfDay < 5.3;
 
     if (this.isRaining) {
-      this.thunderCooldown -= dt;
-      if (this.thunderCooldown <= 0) {
-        this.thunderCooldown = 18 + Math.random() * 20;
-        this.playSoftThunder();
-      }
       if (isNightHour) {
         this.frogCooldown -= dt;
         if (this.frogCooldown <= 0) {
@@ -395,14 +389,5 @@ export class AmbiencePlayer {
     if (!this.core.ctx || this.core.settings.muted) return;
     const pan = (Math.random() * 2 - 1) * 0.4;
     this.core.noiseBurst(1.6, 0.022, 'bandpass', 520, 1.2, 0, false, 'ambience', pan);
-  }
-
-  private playSoftThunder() {
-    const pan = (Math.random() * 2 - 1) * 0.45;
-    // Crisp 1–3 kHz upper crack audible on phone speakers, followed by warm deep rumble!
-    this.core.noiseBurst(0.11, 0.1, 'bandpass', 1900, 1.4, 0, false, 'ambience', pan);
-    this.core.noiseBurst(0.32, 0.09, 'bandpass', 900, 0.9, 0.06, false, 'ambience', pan);
-    this.core.noiseBurst(1.9, 0.16, 'lowpass', 180, 0.8, 0.1, false, 'ambience', pan);
-    this.core.tone(68, 1.4, 'sine', 0.045, 0.14, 38, false, 150, 'ambience', pan);
   }
 }

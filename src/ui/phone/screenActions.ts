@@ -57,7 +57,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
   if (clickedBtn) {
     const ds = clickedBtn.dataset;
     const isNavOnly = Boolean(
-      ds.openApp || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovasiFilter || ds.calDate || ds.waOpen || clickedBtn.id === 'phone-go-home'
+      ds.openApp || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovasiFilter || ds.calDate || ds.waOpen || ds.mapRoom || clickedBtn.id === 'phone-go-home'
     );
     if (!isNavOnly) {
       const tapKey = `${clickedBtn.id || ''}|${JSON.stringify(ds)}|${clickedBtn.textContent?.trim().slice(0, 24) || ''}`;
@@ -76,6 +76,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
   if (handlePhoneHomeSection(ctx)) return;
   if (handlePhoneTasksSection(ctx)) return;
   if (handlePhoneReportSection(ctx)) return;
+  if (handlePhoneMapSection(ctx)) return;
   if (handlePhoneWaSection(ctx)) return;
   if (handlePhoneCalendarSection(ctx)) return;
   if (handlePhoneBillingSection(ctx)) return;
@@ -215,6 +216,17 @@ function handlePhoneReportSection(ctx: PhoneClickCtx): boolean {
     return true;
   }
   return false;
+}
+
+function handlePhoneMapSection(ctx: PhoneClickCtx): boolean {
+  const { host, pick, click } = ctx;
+  // ── Peta Kos ──
+  const roomBtn = pick('[data-map-room]');
+  if (!roomBtn) return false;
+  click();
+  const roomId = Number(roomBtn.dataset.mapRoom);
+  if (Number.isFinite(roomId)) host.cb.onOpenRooms?.(roomId);
+  return true;
 }
 
 function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {

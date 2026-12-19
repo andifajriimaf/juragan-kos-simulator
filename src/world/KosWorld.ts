@@ -52,6 +52,8 @@ import { InteractionRing } from './interactionRing';
 import { NightLampHalos } from './nightLampHalos';
 import { ConstructionAnimation, type ConstructionKind } from './constructionAnimation';
 import { WeatherSkySystem, type WeatherSkyHost } from './weatherSkySystem';
+import { LightningStorm } from './lightningStorm';
+import { ShootingStar } from './shootingStar';
 import {
   stepKoiPondAnimation,
   stepLaundryAnimation,
@@ -104,6 +106,7 @@ import { updateRoofRunoff, type RoofRunoffRefs } from './roofRunoff';
 import type { RoofEdgeLightRefs } from './roofEdgeLights';
 import { buildGardenLamps, type GardenLampRefs } from './gardenLamps';
 import { buildTerraceNoticeBoard, updateTerraceNoticeBoard, type TerraceNoticeBoardRefs } from './terraceNoticeBoard';
+import { buildTerraceStringLights, updateTerraceStringLights, type TerraceStringLightsRefs } from './terraceStringLights';
 import type { TerraceNotice } from '../game/core/terraceNotice';
 import { updateStaffSystem, type StaffSystemHost } from './staffSystem';
 import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from './prospectiveFlowSystem';
@@ -292,6 +295,7 @@ export class KosWorld {
   private roofRunoffStreams: RoofRunoffRefs | null = null;
   private roofEdgeLights: RoofEdgeLightRefs | null = null;
   private gardenLamps: GardenLampRefs | null = null;
+  private terraceStringLights: TerraceStringLightsRefs | null = null;
   private noticeBoard: TerraceNoticeBoardRefs | null = null;
   private sultanFx!: SultanThemeFx;
   private ceilingMesh!: THREE.Mesh;
@@ -614,6 +618,16 @@ export class KosWorld {
   public onOjolParked: (() => void) | null = null;
   public onRivalArrived: ((stage: number) => void) | null = null;
   public onTrafficHonk: ((kind: 'car' | 'motor') => void) | null = null;
+  /** Guntur lembut dipicu setelah kilatan petir (jarak 0..1 & pan -0.7..0.7). */
+  public onLightningThunder: ((distance: number, pan: number) => void) | null = null;
+  private readonly lightningStorm = new LightningStorm();
+  private readonly shootingStar = new ShootingStar();
+  private shootingStarLine: THREE.Line | null = null;
+  private shootingStarMat: THREE.LineBasicMaterial | null = null;
+  private shootingStarGeo: THREE.BufferGeometry | null = null;
+  private shootingStarPosAttr: THREE.BufferAttribute | null = null;
+  private shootingStarPosArr: Float32Array | null = null;
+  private shootingStarVisible = false;
   private ojolHonkCooldown = 0;
   private tenantIds: (string | null)[] = Array(12).fill(null);
 
@@ -635,6 +649,8 @@ export class KosWorld {
         horizonColor: { value: new THREE.Color(0xffe9cf) },
         sunDir: { value: new THREE.Vector3(0.45, 0.72, 0.52).normalize() },
         sunStrength: { value: 1.0 },
+        lightningDir: { value: new THREE.Vector3(0, 1, -0.2).normalize() },
+        lightningPower: { value: 0 },
       },
       vertexShader: `
         varying vec3 vPos;
@@ -648,6 +664,8 @@ export class KosWorld {
         uniform vec3 horizonColor;
         uniform vec3 sunDir;
         uniform float sunStrength;
+        uniform vec3 lightningDir;
+        uniform float lightningPower;
         varying vec3 vPos;
         void main() {
           vec3 dir = normalize(vPos);
@@ -656,6 +674,8 @@ export class KosWorld {
           float sd = max(dot(dir, sunDir), 0.0);
           col += vec3(1.0, 0.94, 0.80) * pow(sd, 120.0) * 1.4 * sunStrength;
           col += vec3(1.0, 0.88, 0.68) * pow(sd, 12.0) * 0.25 * sunStrength;
+          float ld = max(dot(dir, lightningDir), 0.0);
+          col += vec3(0.78, 0.86, 1.0) * (pow(ld, 22.0) * 1.8 + 0.22) * lightningPower;
           gl_FragColor = vec4(col, 1.0);
         }
       `,
@@ -663,6 +683,30 @@ export class KosWorld {
     const skyDome = new THREE.Mesh(new THREE.SphereGeometry(165, 24, 16), this.skyDomeMat);
     skyDome.renderOrder = -1;
     this.scene.add(skyDome);
+
+    // Satu geometri garis tipis bersama untuk bintang jatuh di langit malam.
+    const starPosArr = new Float32Array(6);
+    const starPosAttr = new THREE.BufferAttribute(starPosArr, 3);
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', starPosAttr);
+    const starMat = new THREE.LineBasicMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      fog: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const starLine = new THREE.Line(starGeo, starMat);
+    starLine.name = 'shooting-star';
+    starLine.frustumCulled = false;
+    starLine.visible = false;
+    this.shootingStarGeo = starGeo;
+    this.shootingStarMat = starMat;
+    this.shootingStarPosAttr = starPosAttr;
+    this.shootingStarPosArr = starPosArr;
+    this.shootingStarLine = starLine;
+    this.scene.add(starLine);
 
     // Bright, pleasant daylight & clear moonlit night (never pitch black on mobile/Android!)
     // Ambient/hemisphere are deliberately low relative to the sun so surfaces keep readable
@@ -720,6 +764,8 @@ export class KosWorld {
     // Lampu taman dibuat sekali sebelum bangunan taman/kolam (kaca lampu taman memakai material bersama).
     this.gardenLamps = buildGardenLamps(this.scene, this.isMobileGpu);
     this.buildKosBuilding();
+    // Untaian lampu hias di tepi atap teras (menyala & berkelip pelan saat malam).
+    this.terraceStringLights = buildTerraceStringLights(this.roofGroup);
     this.collectRainWetGroup(this.blockBRoof);
     this.buildYardAndProps();
     // Papan pengumuman kecil di dinding teras (dibuat sekali, teks diperbarui saat pengingat berubah).
@@ -4711,7 +4757,10 @@ export class KosWorld {
       this.updateCloudMatrices();
     }
 
-    this.updateDayNightLighting(state.timeOfDay, raining);
+    this.updateDayNightLighting(state.timeOfDay, raining, state.weather ?? 'sunny');
+    this.updateLightning(dt, state.timeOfDay, raining);
+    this.updateShootingStar(dt, state.timeOfDay, state.weather ?? 'sunny');
+    this.updateTerraceStringLights(elapsed, state.timeOfDay, state.weather ?? 'sunny');
   }
 
   private updateWallCutaway(cameraPos: THREE.Vector3, playerPos: THREE.Vector3, isIsometric: boolean, inRoom: boolean, playerFloor: number) {
@@ -5351,9 +5400,66 @@ export class KosWorld {
     stepCameraOcclusionFade(host, cameraPos, playerPos);
   }
 
-  private updateDayNightLighting(hour: number, isRaining = false) {
-    this.weatherSky.updateDayNightLighting(this.getWeatherSkyHost(), hour, isRaining);
+  private updateDayNightLighting(
+    hour: number,
+    isRaining = false,
+    weather: 'sunny' | 'rain' | 'snow' = 'sunny'
+  ) {
+    this.weatherSky.updateDayNightLighting(this.getWeatherSkyHost(), hour, isRaining, weather);
   }
+
+  /** Untaian lampu teras: nyala & berkelip pelan saat malam, redup saat hujan, padam siang. */
+  private updateTerraceStringLights(elapsed: number, hour: number, weather: 'sunny' | 'rain' | 'snow') {
+    updateTerraceStringLights(this.terraceStringLights, elapsed, hour, weather);
+  }
+
+  /** Kilatan petir singkat di langit + picu suara guntur; berhenti saat hujan reda. */
+  private updateLightning(dt: number, hour: number, raining: boolean) {
+    const storm = this.lightningStorm;
+    storm.update(dt, raining, hour);
+    this.weatherSky.applyLightning(
+      this.getWeatherSkyHost(),
+      storm.flashPower,
+      storm.flashDirX,
+      storm.flashDirY,
+      storm.flashDirZ
+    );
+    if (storm.struckThisFrame) {
+      this.onLightningThunder?.(storm.strikeDistance, storm.strikePan);
+    }
+  }
+
+  /** Bintang jatuh sesekali di malam cerah; garis tipis bersama, tanpa alokasi per frame. */
+  private updateShootingStar(dt: number, hour: number, weather: 'sunny' | 'rain' | 'snow') {
+    const star = this.shootingStar;
+    star.update(dt, hour, weather);
+    const line = this.shootingStarLine;
+    const mat = this.shootingStarMat;
+    const attr = this.shootingStarPosAttr;
+    const arr = this.shootingStarPosArr;
+    if (!line || !mat || !attr || !arr) return;
+    if (!star.active) {
+      if (this.shootingStarVisible) {
+        this.shootingStarVisible = false;
+        line.visible = false;
+        mat.opacity = 0;
+      }
+      return;
+    }
+    arr[0] = star.headX;
+    arr[1] = star.headY;
+    arr[2] = star.headZ;
+    arr[3] = star.tailX;
+    arr[4] = star.tailY;
+    arr[5] = star.tailZ;
+    attr.needsUpdate = true;
+    mat.opacity = star.alpha * 0.85;
+    if (!this.shootingStarVisible) {
+      this.shootingStarVisible = true;
+      line.visible = true;
+    }
+  }
+
   private updateElevator(dt: number, playerPos: THREE.Vector3) {
     // Smoothly glide luxury elevator cabin between Floor 1 & Floor 2 + slide doors open when Juragan or tenants use it
     if (this.elevatorCabinGroup && this.elevatorGroup.visible) {

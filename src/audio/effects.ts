@@ -1,5 +1,36 @@
 import type { AudioCore, FootstepSurface } from './core.ts';
 
+/** Profil suara guntur prosedural berdasarkan jarak kilat (0 = dekat, 1 = jauh). */
+export interface ThunderProfile {
+  delay: number;
+  volume: number;
+  pan: number;
+  crackFreq: number;
+  rumbleFreq: number;
+  rumbleDuration: number;
+  lowpassFreq: number;
+  subFreq: number;
+  subVolume: number;
+}
+
+export function buildThunderProfile(distance: number, pan = 0): ThunderProfile {
+  const d = Math.max(0, Math.min(1, Number.isFinite(distance) ? distance : 0.5));
+  const p = Math.max(-0.85, Math.min(0.85, Number.isFinite(pan) ? pan : 0));
+  const falloff = 1 - d * 0.62;
+  const rumbleFreq = 900 - d * 330;
+  return {
+    delay: 0.25 + d * 2.1,
+    volume: falloff,
+    pan: p,
+    crackFreq: 1900 - d * 550,
+    rumbleFreq,
+    rumbleDuration: 1.5 + d * 0.8,
+    lowpassFreq: Math.max(70, rumbleFreq - 650),
+    subFreq: 72 - d * 22,
+    subVolume: 0.04 * falloff,
+  };
+}
+
 /** One-shot gameplay sound effects. */
 export class SoundEffects {
   protected readonly core: AudioCore;
@@ -142,6 +173,39 @@ export class SoundEffects {
     this.core.tone(1046.5, 0.2, 'triangle', 0.14, 0.3);
     this.core.tone(1318.51, 0.34, 'sine', 0.1, 0.42);
     this.core.noiseBurst(0.08, 0.04, 'highpass', 5200, 1.4, 0.42);
+  }
+
+  /**
+   * Guntur lembut prosedural dari AudioCore. `distance` 0..1: 0 = dekat (lebih
+   * keras, crack singkat, jeda pendek), 1 = jauh (lirih, gemuruh dalam, jeda lama).
+   */
+  playThunder(distance = 0.5, pan = 0) {
+    const p = buildThunderProfile(distance, pan);
+    this.core.noiseBurst(0.14, 0.09 * p.volume, 'bandpass', p.crackFreq, 1.35, p.delay, false, 'ambience', p.pan);
+    this.core.noiseBurst(0.38, 0.085 * p.volume, 'bandpass', p.rumbleFreq, 0.9, p.delay + 0.06, false, 'ambience', p.pan);
+    this.core.noiseBurst(
+      p.rumbleDuration,
+      0.15 * p.volume,
+      'lowpass',
+      p.lowpassFreq,
+      0.8,
+      p.delay + 0.12,
+      false,
+      'ambience',
+      p.pan
+    );
+    this.core.tone(
+      p.subFreq,
+      p.rumbleDuration * 0.85,
+      'sine',
+      p.subVolume,
+      p.delay + 0.14,
+      p.subFreq * 0.55,
+      false,
+      150,
+      'ambience',
+      p.pan
+    );
   }
 
   playBell() {
