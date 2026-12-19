@@ -528,6 +528,8 @@ export interface GameState {
     emergencyAdvanceRentUsed?: boolean;
     comboCount?: number;
     bonusClaimed?: boolean;
+    /** Perayaan semua tugas harian tuntas sudah dijalankan hari ini (sekali/hari). */
+    celebratedAllDone?: boolean;
   };
   happyStreakDays?: number;
   hasPetCat?: boolean; // 3D Kucing Peliharaan
