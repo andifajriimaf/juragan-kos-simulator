@@ -146,7 +146,6 @@ import {
   canNegotiateStaffSalary,
   getStaffMorale,
   getStaffSalary,
-  isStaffOnStrike,
   markStaffSalaryNegotiated,
   setStaffStrikeUntil,
   staffProductivityRatingBonus,
@@ -179,6 +178,7 @@ import { computeObjectiveHint } from './game/core/objectiveHint';
 import { consumeLaundrySupplies, laundryPricePerItem } from './game/economy/laundryService';
 import { supplyPackCost } from './game/economy/supplyService';
 import { isBuDewiOpenTime, isLaundryOpenTime } from './game/economy/businessHours';
+import { staffGoingHomeWaMessages } from './game/economy/staffHomeWa';
 import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals';
 import { sendRentReminderWaAction } from './ui/interactions/rentReminderWa';
 import { handleLaundryMachineInteractAction } from './ui/interactions/laundryMachineInteract';
@@ -5986,19 +5986,13 @@ class JuraganKosGame {
   private tickHourChangeEvents(prevHour: number, curHour: number): void {
       if (curHour !== prevHour) {
         this.refreshTenantActivities();
-        // Aturan 4: laundry tutup jam 18.00 → Kang Ujang izin pulang lewat WA (bukan jaga 24 jam).
-        if (
-          prevHour < 18 &&
-          curHour >= 18 &&
-          this.state.sideBusiness === 'laundry' &&
-          this.state.staffHired &&
-          !isStaffOnStrike(this.state, 'ujang', this.state.day)
-        ) {
-          this.pushWaSimple(
-            0,
-            'Juragan, laundry sudah tutup jam 18.00. Halaman & gerbang sudah saya cek aman — Kang Ujang izin pulang dulu ya, besok pagi saya masuk lagi jam 06.00. 🙏',
-            { name: 'Kang Ujang', role: 'Penjaga & Kebersihan Kos' }
-          );
+        // Aturan 4: staf yang pulang kerja mengabari lewat WA — Mbak Rini (18.00, ikut jam tutup Laundry)
+        // & Kang Ujang (23.00, selesai jaga gerbang). Bukan jaga 24 jam.
+        const staffHomeWa = staffGoingHomeWaMessages(this.state, prevHour, curHour);
+        for (const msg of staffHomeWa) {
+          this.pushWaSimple(0, msg.text, { name: msg.name, role: msg.role });
+        }
+        if (staffHomeWa.length > 0) {
           this.syncAndSave();
         }
         if (curHour === 21) {

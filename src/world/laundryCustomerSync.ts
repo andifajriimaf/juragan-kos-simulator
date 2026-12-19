@@ -3,6 +3,7 @@ import type { GameState } from '../types';
 import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { pickDynamicTenantGlb } from './tenantModels';
 import { makeBadgeSprite, makeCanvasTexture, tagInteractable } from './kosUtils';
+import { isLaundryOpenTime } from '../game/economy/businessHours.ts';
 
 export interface LaundryCustomerVisualEntry {
   root: THREE.Group;
@@ -47,7 +48,7 @@ export function syncLaundryCustomersVisuals(
   for (const [cid, vis] of host.laundryCustomerVisuals.entries()) {
     if (!activeIds.has(cid)) {
       host.removeInteractable(vis.root);
-      const laundryClosed = Boolean(laundry.manuallyClosed) || state.timeOfDay < 8 || state.timeOfDay >= 18;
+      const laundryClosed = Boolean(laundry.manuallyClosed) || !isLaundryOpenTime(state.timeOfDay);
       if (laundryClosed) {
         const closedTex = makeCanvasTexture(380, 74, (ctx, w, h) => {
           ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
