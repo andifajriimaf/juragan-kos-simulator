@@ -240,9 +240,13 @@ function updateRoamWalking(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx: 
       const dx = wp.x - pos.x;
       const dy = wp.y - pos.y;
       const dz = wp.z - pos.z;
-      const dist3 = Math.hypot(dx, dy, dz);
-      const speed = 1.48;
-      if (dist3 > 0.12) {
+      const horiz = Math.hypot(dx, dz);
+      const dist3 = Math.hypot(horiz, dy);
+      // Lantai teras (0.145) & kamar (0.16) mengangkat pos.y sedikit di atas y=0 waypoint.
+      // Anggap waypoint tercapai jika jarak horizontal sudah dekat dan selisih y hanya setinggi
+      // lantai, supaya penghuni tidak "jalan di tempat" mengejar waypoint yang tak pernah tercapai.
+      const reached = dist3 <= 0.12 || (horiz <= 0.12 && Math.abs(dy) <= 0.18);
+      if (!reached) {
         moveRoamTowardWaypoint(host, rv, idx, state, dt, rig, roam, pos, wp);
 
       } else {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GameState } from '../types';
-import { computeLighting } from './lighting';
+import { computeLighting } from './lighting.ts';
 import type { NightLampHalos } from './nightLampHalos';
 import type { RainParticles } from './rainParticles';
 import type { RainWetness } from './rainWetness';
@@ -171,14 +171,13 @@ export class WeatherSkySystem {
       host.rooms.forEach((rv, idx) => {
         const rState = state.rooms[idx];
         if (!rv.tenantRig || !rState?.tenant) return;
-        const act = rState.tenant.activity || 'in_room';
-        const tp = rv.tenantRig.group.position;
-        const isOutdoors =
-          act !== 'in_room' &&
-          act !== 'sleeping' &&
-          act !== 'out' &&
-          !host.isUnderRoof(tp.x, tp.y, tp.z, state);
-        rv.tenantRig.setUmbrella(raining && isOutdoors, TENANT_UMBRELLA_COLORS[idx % TENANT_UMBRELLA_COLORS.length]);
+        // Payung mengikuti posisi nyata penghuni, bukan status aktivitasnya: penghuni dengan
+        // aktivitas 'in_room'/'sleeping'/'out' tetap bisa sedang berjalan di halaman (pulang
+        // atau pergi), jadi payung hanya dilepas saat benar-benar berada di bawah atap.
+        const rig = rv.tenantRig;
+        const tp = rig.group.position;
+        const isOutdoors = rig.group.visible && !host.isUnderRoof(tp.x, tp.y, tp.z, state);
+        rig.setUmbrella(raining && isOutdoors, TENANT_UMBRELLA_COLORS[idx % TENANT_UMBRELLA_COLORS.length]);
       });
     }
 
