@@ -66,14 +66,16 @@ export function polishGltfMaterials(root: THREE.Object3D): void {
           tex.needsUpdate = true;
         }
       }
-      // Model statis (bukan karakter) tanpa map mikro → tambahkan tekstur mikro halus.
-      if (hasUv && !skinned) {
-        if (!std.normalMap) {
-          std.normalMap = getGltfMicroNormal();
-          std.normalScale = new THREE.Vector2(0.16, 0.16);
-        }
+      // Semua model (termasuk karakter skinned) dapat roughness map mikro halus supaya
+      // kilapnya tidak seragam; normal map mikro hanya untuk model statis supaya
+      // wajah/tubuh karakter tidak ikut berbutir.
+      if (hasUv) {
         if (!std.roughnessMap && std.roughness > 0.25) {
           std.roughnessMap = getGltfMicroRough();
+        }
+        if (!skinned && !std.normalMap) {
+          std.normalMap = getGltfMicroNormal();
+          std.normalScale = new THREE.Vector2(0.16, 0.16);
         }
       }
     }

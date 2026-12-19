@@ -3,6 +3,7 @@ import { createGltfLoader } from './gltfLoader';
 import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { removeAndDispose } from './disposeObject';
 import { makeBadgeSprite, tagInteractable } from './kosUtils';
+import { addPropContactShadow } from './buildingContactShadows';
 
 export interface WarungTendaCollider {
   minX: number;
@@ -40,6 +41,8 @@ export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
   }
 
   const g = host.warungTendaGroup;
+  // Bayangan kontak lembut di bawah tenda warung supaya tidak terlihat melayang.
+  addPropContactShadow(g, 0, 0, 2.3);
 
   const gltfLoader = createGltfLoader();
   gltfLoader.load(

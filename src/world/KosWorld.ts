@@ -173,6 +173,7 @@ import {
 } from './stylized';
 import { detailNormalScale, getDetailMetalnessTexture, getDetailNormalTexture, getDetailRoughnessTexture, getDetailTexture, pickDetailKind } from './detailTextures';
 import { addContactShadowDecal, addPropContactShadow } from './buildingContactShadows';
+import { getPatternNormalTexture } from './textureNormals';
 import { getRoomSurfaceTexture } from './roomSurfaceTextures';
 import {
   getSheetPatternTexture,
@@ -1473,9 +1474,20 @@ export class KosWorld {
     // Normal map mikro (dari pola detail yang sama) supaya cahaya menangkap butiran
     // anyaman/plester/goresan logam — ini yang membuat permukaan terasa "bertekstur",
     // bukan cat rata. Menggantikan bumpMap lama yang lebih kasar & kurang akurat.
-    const normalScale = detailNormalScale(detailKind);
-    params.normalMap = getDetailNormalTexture(detailKind);
-    params.normalScale = new THREE.Vector2(normalScale, normalScale);
+    // Kalau material memakai tekstur pola dunia (genteng, bata, ubin, kayu), normal map
+    // diturunkan dari pola itu: mortar bata masuk, lengkung genteng & nat ubin kena cahaya.
+    const patternNormal =
+      map && map.userData?.relief === true && !this.isAndroidGpu
+        ? getPatternNormalTexture(map, map.userData?.reliefInvert === true)
+        : null;
+    if (patternNormal) {
+      params.normalMap = patternNormal;
+      params.normalScale = new THREE.Vector2(0.55, 0.55);
+    } else {
+      const normalScale = detailNormalScale(detailKind);
+      params.normalMap = getDetailNormalTexture(detailKind);
+      params.normalScale = new THREE.Vector2(normalScale, normalScale);
+    }
 
     // Tambahkan roughness map sederhana (berbasis pola detail) supaya permukaan tidak
     // terlihat terlalu glossy seragam. Nilainya di-clamp agar tidak terlalu kasar.
@@ -3561,6 +3573,8 @@ export class KosWorld {
           const faceYaw = Math.PI / 2;
           scooter.group.position.set(startX, 0.02, rideZ);
           scooter.group.rotation.y = faceYaw;
+          // Bayangan kontak lembut di bawah motor ojol (ikut bergerak bersama motornya).
+          addPropContactShadow(scooter.group, 0, 0, 1.0);
           this.scene.add(scooter.group);
 
           // Driver sits on the scooter while riding in (package is still inside the rear bag!)
