@@ -50,6 +50,7 @@ export class AudioCore {
   }
 
   ensure(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
     if (!this.ctx) {
       const AC =
         window.AudioContext ||
