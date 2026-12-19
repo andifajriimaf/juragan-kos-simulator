@@ -51,12 +51,12 @@ function makeState(): GameState {
 
 test('modal pilih kamar menawarkan tombol Beli untuk permintaan calon penghuni yang belum ada', () => {
   const st = makeState();
-  let cfg: DialogueOpenConfig | null = null;
+  const dialogues: DialogueOpenConfig[] = [];
   const shopCalls: { kind: 'paint' | 'furniture'; id: string; roomIndex: number }[] = [];
   const host = {
     currentState: () => st,
     openRpgDialogue: (c: DialogueOpenConfig) => {
-      cfg = c;
+      dialogues.push(c);
     },
     closeModal: () => {},
     toast: () => {},
@@ -76,8 +76,9 @@ test('modal pilih kamar menawarkan tombol Beli untuk permintaan calon penghuni y
   } as unknown as ProspectiveModalHost;
 
   openProspectiveModal(host, 'rooms', 1);
-  assert.ok(cfg);
-  const choices = cfg!.choices;
+  const cfg = dialogues[0];
+  assert.ok(cfg, 'modal pilih kamar harus membuka dialog');
+  const choices = cfg.choices;
   const labels = choices.map((c) => c.label);
 
   const acChoice = choices.find((c) => c.label.startsWith('🛒 Beli AC'));
