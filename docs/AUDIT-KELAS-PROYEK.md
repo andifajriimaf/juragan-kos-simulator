@@ -1,4 +1,4 @@
-# Audit Kelas Seluruh Project — Kos & Laundry Tycoon
+# Audit Kelas Seluruh Project — KosKita Simulator
 
 Tanggal audit: sesudah commit `78719e7` (CI `build` + `deploy` lolos).
 Metode: inventarisasi semua deklarasi `class` di `src/**/*.ts`, ukuran file dari

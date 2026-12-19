@@ -1,6 +1,6 @@
 # AGENTS.md — Panduan Bersama (Devin, OhMyGame, FreeMilk)
 
-File ini adalah panduan kerja bersama untuk semua AI coding agent yang mengerjakan repo **Kos & Laundry Tycoon (`juragan-kos-simulator`)** agar desain, performa, dan kualitas kode tetap konsisten dan tidak saling tabrakan.
+File ini adalah panduan kerja bersama untuk semua AI coding agent yang mengerjakan repo **KosKita Simulator (`juragan-kos-simulator`)** agar desain, performa, dan kualitas kode tetap konsisten dan tidak saling tabrakan.
 
 ---
 

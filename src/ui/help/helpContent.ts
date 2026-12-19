@@ -93,7 +93,7 @@ export function renderHelpModalHtml(active: HelpTab): string {
           </div>
           <div class="guide-card">
             <div class="guide-ico">💬</div>
-            <div class="guide-title">Side-Story &amp; Nongkrong</div>
+            <div class="guide-title">Cerita Pribadi &amp; Nongkrong</div>
             <div class="guide-desc">Ajak ngobrol anak kos saat nongkrong atau dengarkan curhat mereka untuk bonus Rating &amp; hubungan makin akrab.</div>
           </div>
           <div class="guide-card">

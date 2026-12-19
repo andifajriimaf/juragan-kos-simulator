@@ -12,6 +12,7 @@ export interface CharacterArcStepDef {
   dialogIntro: (roomId: number, state: GameState) => string;
   optionA: {
     label: string;
+    /** Detail efek lengkap (arsip); dialog hanya menampilkan 2 efek utama (biaya + Rating). */
     sublabel: string;
     cost?: number;
     requiresUpgradeOrFurniture?: 'ac' | 'floor1';
@@ -33,6 +34,7 @@ export interface CharacterArcStepDef {
   };
   optionB: {
     label: string;
+    /** Detail efek lengkap (arsip); dialog hanya menampilkan 2 efek utama (biaya + Rating). */
     sublabel: string;
     cost?: number;
     moneyDelta?: number;

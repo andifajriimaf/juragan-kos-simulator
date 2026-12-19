@@ -9,7 +9,7 @@ Game simulasi 3D santai: mulai dari kos warisan yang kumuh, rapikan lingkungan, 
 - HP Juragan: Toko Online, WhatsApp anak kos, Kalender & Tagihan, m-Banking, KUR, Rival Kos Somad.
 - Usaha sampingan: Warung Pecel, Laundry Kiloan, Kios Teras (galon & token PLN).
 - **Negosiasi gaji staf**: Kang Ujang & Mbak Rini punya gaji yang dibayar tiap 10 hari, moral, dan 4 pilihan tawaran (potong 10%, tetap, naik 10%, naik 25%). Naik gaji → moral naik → kerja lebih rapi (bonus rating harian); potong gaji → hemat kas tapi tawarannya bisa ditolak dan staf mogok kerja sehari.
-- Bab cerita, 100 level, misi harian, drama sosial, weekly challenge, side-story, dan ending.
+- Bab cerita, 100 level, misi harian, drama sosial, weekly challenge, cerita pribadi, dan ending.
 - Ekonomi: sewa, tagihan tiap 10 hari, perawatan barang, pinjaman bank/rentenir/KUR, rating & reputasi.
 - **Nunggak**: penghuni yang tidak bayar sampai **15 hari** dipersilakan keluar (deposit 1 bulan jadi pengaman). Kalau Juragan menagih baik-baik, dia janji bayar **besok** — kalau tidak ditepati, dia langsung keluar hari itu.
 - Suara prosedural penuh (Web Audio): BGM pagi/sore/malam/hujan, burung, jangkrik, kentongan, thunder, footstep.
@@ -26,7 +26,7 @@ Game simulasi 3D santai: mulai dari kos warisan yang kumuh, rapikan lingkungan, 
 - **Sistem alumni**: penghuni yang pindah/keluar otomatis tercatat di `story.alumni` (nama, kamar, hari), tampil di HP → **Rival & Pencapaian** (kartu "🎓 Alumni Kos"), dan setiap alumni baru memberi bonus kecil +0,05★ (merekomendasikan kos ke temannya).
 - **Event mingguan (6)**: kerja bakti, mati listrik, 17-an, banjir musim hujan, posyandu & donor darah, bazar UMKM.
 - **Dilema (11 kartu)**: tarif sewa 10%/20%, tamu malam berbayar, tamu VIP, jam malam Warung, aturan merokok, utang vs renovasi, tukang murah vs teknisi, perang harga, WiFi hemat, dan lainnya.
-- **6 ending**: Emas, Seimbang, Bisnis, Sahabat (semua cerita pribadi tuntas), Kalah Rival, Bangkrut.
+- **6 ending**: Emas, Seimbang, Bisnis, Sahabat (5 cerita arc & 8 cerita pribadi tuntas), Kalah Rival, Bangkrut.
 - **Koleksi Ending** di HP → **Rival & Pencapaian**: semua ending yang pernah tercapai tercatat (`seenEndings` di save), sisanya tampil dengan petunjuk cara mencapainya.
 - **Achievement ending (3)**: Penutup Cerita Pertama, Ending Emas Juragan Panutan, dan Ending Sahabat Keluarga Besar Kos.
 - **Cutscene ending**: saat ending pertama kali tercapai, layar berubah sinematik (letterbox + judul besar + ringkasan cerita) sebelum kembali ke modal ending — tap untuk mempercepat, dan otomatis redup kalau perangkat memakai "kurangi animasi".
@@ -97,7 +97,7 @@ src/main.ts            # game loop, interaksi, HUD, orkestrasi
 src/game/              # logika murni: save/ (save, migrasi, backup, slot, checkpoint), economy/ (sewa, tagihan harian, gaji staf, laundry, warung, stok), tenant/ (aturan, jadwal, keluhan penghuni), core/ (kesulitan, progresi, petunjuk objektif, aturan objek, furnitur, RNG, errorLog, selfChecks)
 src/world/KosWorld.ts  # diorama 3D, NPC, cuaca, properti
 src/world/             # modul murni 3D: lighting, occlusion, disposeObject, tenantModels, tenantRoam, tenantWaypoints, streetWalkers, kosUtils, walkArea; characters/ (model karakter NPC/pemain)
-src/story/             # bab cerita, misi, side-story, dilemma, ending
+src/story/             # bab cerita, misi, cerita pribadi, dilemma, ending
 src/data/              # data game (data.ts) & semua angka balancing (economyConfig.ts)
 src/ui/                # phone/ (HP Juragan), modals/, dialogue/ (dialog RPG, cinematic), settings/, help/ (konten bantuan, HUD tour), pembuat karakter, tampilan ?selftest=1
 docs/AUDIT-KELAS-PROYEK.md # audit kelas: inventarisasi 19 class, god class yang tersisa, dan rencana pemecahan per kelompok fungsi
