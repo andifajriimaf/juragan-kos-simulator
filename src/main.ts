@@ -256,6 +256,8 @@ import {
 } from './ui/interactions/plantsPetsAndNpcs';
 import { performTrashInteraction, performWeedInteraction, performYardChoreInteraction, type YardTrashHost } from './ui/interactions/yardTrash';
 import { performDispenserInteraction, type KioskHost } from './ui/interactions/kiosk';
+import { performNoticeBoardInteraction, type TerraceNoticeHost } from './ui/interactions/terraceNotice';
+import { computeTerraceNotice } from './game/core/terraceNotice';
 import {
   performFurnitureSlotInteraction,
   performLampInteraction,
@@ -2746,7 +2748,7 @@ class JuraganKosGame {
     this.updateHUD();
   }
 
-  private openPhone(tab: 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' = 'home') {
+  private openPhone(tab: 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' | 'rival' = 'home') {
     if (this.photoModeActive) this.exitPhotoMode(false);
     this.setCameraPanelOpen(false);
     // HP dibuka: notifikasi dianggap sudah dilihat, badge merah hilang.
@@ -3291,6 +3293,14 @@ class JuraganKosGame {
     };
   }
 
+  /** Bagian kelas yang dipakai papan pengumuman di dinding teras. */
+  private noticeBoardHost(): TerraceNoticeHost {
+    return {
+      currentState: () => this.state,
+      openPhone: (tab) => this.openPhone(tab),
+    };
+  }
+
   /** Bagian kelas yang dipakai interaksi WiFi, saklar lampu, & furnitur kamar. */
   private roomFacilitiesHost(): RoomFacilitiesHost {
     return {
@@ -3466,6 +3476,10 @@ class JuraganKosGame {
       }
       case 'dispenser_galon': {
         performDispenserInteraction(this.kioskHost(), target);
+        break;
+      }
+      case 'notice_board': {
+        performNoticeBoardInteraction(this.noticeBoardHost());
         break;
       }
       case 'wifi': {
@@ -5055,6 +5069,8 @@ class JuraganKosGame {
 
   private updateHUD() {
     updateHUD(this.hudUpdateHost());
+    // Papan pengumuman teras ikut pengingat paling penting hari ini (gambar ulang hanya saat berubah).
+    this.world.setTerraceNotice(computeTerraceNotice(this.state));
   }
 
   /** Host HUD: elemen DOM, cache nilai terakhir, & aksi pill peringatan. */
