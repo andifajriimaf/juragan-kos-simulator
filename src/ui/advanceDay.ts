@@ -24,6 +24,7 @@ import {
 } from '../data/economyConfig.ts';
 import { ALL_FURNITURE_TYPES } from '../game/core/furniture.ts';
 import { pushPhoneBadge } from '../game/core/phoneBadge.ts';
+import { recordDailyReportSnapshot } from '../game/core/weeklyReport.ts';
 import { getDifficulty, scaleLateChance } from '../game/core/difficulty.ts';
 import { areAllTenantsHappy, isBillingDay, nextHappyStreak, settleBillingCycle } from '../game/economy/dayTick.ts';
 import { decideRentDay } from '../game/economy/rentDay.ts';
@@ -98,6 +99,8 @@ export function advanceToNextDay(host: AdvanceDayHost): void {
   const risk = host.ensureRisk();
   const sp = ensureStoryProgress(st);
   host.saveChapterCheckpoint();
+  // Simpan ringkasan hari yang berakhir untuk Laporan Mingguan di HP.
+  recordDailyReportSnapshot(st);
 
   // Reset daily satisfaction delta trackers before computing today's changes
   rooms.forEach((r) => {

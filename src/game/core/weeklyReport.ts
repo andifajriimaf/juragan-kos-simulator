@@ -1,0 +1,177 @@
+// Laporan Mingguan di HP Juragan: ringkasan 7 hari terakhir dari riwayat mutasi
+// m-banking (pemasukan/pengeluaran per hari) + dailyChores (tugas harian selesai).
+// Riwayat harian ringkas dicatat saat ganti hari agar tugas, keluhan tuntas, &
+// perubahan rating tiap hari bisa direkap. Murni tanpa DOM/Three.js.
+
+import type { BankTransaction, DailyReportSnapshot, GameState } from '../../types.ts';
+import { computeDailyTaskSummary } from './dailyTaskList.ts';
+
+export const REPORT_DAYS = 7;
+/** Simpan cukup 8 minggu riwayat harian supaya save tetap ringan. */
+export const REPORT_HISTORY_MAX = 56;
+
+export interface ReportDayTransaction {
+  id: string;
+  title: string;
+  amount: number;
+  category: BankTransaction['category'];
+}
+
+export interface WeeklyReportDay {
+  day: number;
+  income: number;
+  expense: number;
+  tasksDone: number;
+  tasksTotal: number;
+  transactions: readonly ReportDayTransaction[];
+}
+
+export interface WeeklyReport {
+  /** Indeks minggu (0-based) dari Hari 1. */
+  weekIndex: number;
+  /** Nomor minggu (1-based). */
+  weekNumber: number;
+  startDay: number;
+  endDay: number;
+  isCurrentWeek: boolean;
+  canGoPrev: boolean;
+  canGoNext: boolean;
+  days: readonly WeeklyReportDay[];
+  incomeTotal: number;
+  expenseTotal: number;
+  tasksDoneTotal: number;
+  complaintsResolvedTotal: number;
+  ratingChange: number;
+  hasData: boolean;
+  key: string;
+}
+
+export type WeeklyReportInput = Pick<GameState, 'day' | 'rating'> &
+  Partial<Pick<GameState, 'bankHistory' | 'dailyChores' | 'dailyReportHistory' | 'story'>>;
+
+export type DailyReportRecordInput = Pick<GameState, 'day' | 'rating' | 'dailyReportHistory'> &
+  Partial<Pick<GameState, 'dailyChores' | 'story'>>;
+
+/** Catat ringkasan hari yang sedang berjalan saat ganti hari (idempoten per hari). */
+export function recordDailyReportSnapshot(state: DailyReportRecordInput): void {
+  const day = Math.max(1, Math.floor(state.day));
+  const list = (state.dailyReportHistory ??= []);
+  const snapshot: DailyReportSnapshot = {
+    day,
+    tasksDone: computeDailyTaskSummary({ day, dailyChores: state.dailyChores }).doneCount,
+    complaintsTotal: state.story?.complaintsResolvedCount ?? 0,
+    rating: state.rating,
+  };
+  const idx = list.findIndex((s) => s.day === day);
+  if (idx >= 0) list[idx] = snapshot;
+  else list.push(snapshot);
+  if (list.length > REPORT_HISTORY_MAX) list.splice(0, list.length - REPORT_HISTORY_MAX);
+}
+
+/** Nomor minggu (0-based) untuk satu hari; minggu 7 hari mulai Hari 1. */
+export function weekIndexOfDay(day: number): number {
+  return Math.floor((Math.max(1, Math.floor(day)) - 1) / REPORT_DAYS);
+}
+
+/** Bangun laporan mingguan untuk `weekOffset` (0 = minggu ini, -1 = minggu lalu, dst). */
+export function buildWeeklyReport(state: WeeklyReportInput, weekOffset = 0): WeeklyReport {
+  const day = Math.max(1, Math.floor(Number.isFinite(state.day) ? state.day : 1));
+  const currentWeekIndex = weekIndexOfDay(day);
+  const rawOffset = Math.round(Number.isFinite(weekOffset) ? weekOffset : 0);
+  const offset = Math.max(-currentWeekIndex, Math.min(0, rawOffset));
+  const weekIndex = currentWeekIndex + offset;
+  const startDay = weekIndex * REPORT_DAYS + 1;
+  const endDay = startDay + REPORT_DAYS - 1;
+  const isCurrentWeek = weekIndex === currentWeekIndex;
+
+  const snapByDay = new Map<number, DailyReportSnapshot>();
+  const history = state.dailyReportHistory ?? [];
+  for (let i = 0; i < history.length; i++) snapByDay.set(history[i].day, history[i]);
+
+  const taskSummary = computeDailyTaskSummary({ day, dailyChores: state.dailyChores });
+  const todayTasks = taskSummary.doneCount;
+  const tasksTotal = taskSummary.total || 4;
+  const todayComplaints = state.story?.complaintsResolvedCount ?? 0;
+
+  const txByDay = new Map<number, ReportDayTransaction[]>();
+  const bank = state.bankHistory ?? [];
+  for (let i = 0; i < bank.length; i++) {
+    const tx = bank[i];
+    if (tx.day < startDay || tx.day > endDay) continue;
+    let arr = txByDay.get(tx.day);
+    if (!arr) {
+      arr = [];
+      txByDay.set(tx.day, arr);
+    }
+    arr.push({ id: tx.id, title: tx.title, amount: tx.amount, category: tx.category });
+  }
+
+  const lastDay = isCurrentWeek ? Math.min(day, endDay) : endDay;
+  const days: WeeklyReportDay[] = [];
+  let incomeTotal = 0;
+  let expenseTotal = 0;
+  let tasksDoneTotal = 0;
+  for (let d = startDay; d <= lastDay; d++) {
+    const txs = txByDay.get(d) ?? [];
+    let income = 0;
+    let expense = 0;
+    for (let i = 0; i < txs.length; i++) {
+      const amount = txs[i].amount;
+      if (amount >= 0) income += amount;
+      else expense += -amount;
+    }
+    const tasksDone = d === day ? todayTasks : snapByDay.get(d)?.tasksDone ?? 0;
+    incomeTotal += income;
+    expenseTotal += expense;
+    tasksDoneTotal += tasksDone;
+    days.push({ day: d, income, expense, tasksDone, tasksTotal, transactions: txs });
+  }
+
+  // Keluhan yang tuntas di minggu ini = selisih capaian kumulatif tiap hari.
+  let complaintsResolvedTotal = 0;
+  let prevComplaints: number | null = snapByDay.get(startDay - 1)?.complaintsTotal ?? null;
+  for (let d = startDay; d <= lastDay; d++) {
+    const cur = d === day ? todayComplaints : snapByDay.get(d)?.complaintsTotal ?? null;
+    if (cur === null) continue;
+    if (prevComplaints !== null && cur > prevComplaints) complaintsResolvedTotal += cur - prevComplaints;
+    prevComplaints = cur;
+  }
+
+  // Perubahan rating = rating akhir minggu (atau sekarang) dibanding sebelum minggu ini.
+  const baselineRating = snapByDay.get(startDay - 1)?.rating ?? null;
+  let endRating: number | null = null;
+  if (day >= startDay && day <= endDay) {
+    endRating = state.rating;
+  } else {
+    for (let d = lastDay; d >= startDay; d--) {
+      const snap = snapByDay.get(d);
+      if (snap) {
+        endRating = snap.rating;
+        break;
+      }
+    }
+  }
+  const ratingChange =
+    baselineRating !== null && endRating !== null ? Math.round((endRating - baselineRating) * 100) / 100 : 0;
+
+  const hasData =
+    incomeTotal > 0 || expenseTotal > 0 || tasksDoneTotal > 0 || complaintsResolvedTotal > 0 || ratingChange !== 0;
+
+  return {
+    weekIndex,
+    weekNumber: weekIndex + 1,
+    startDay,
+    endDay,
+    isCurrentWeek,
+    canGoPrev: offset > -currentWeekIndex,
+    canGoNext: offset < 0,
+    days,
+    incomeTotal,
+    expenseTotal,
+    tasksDoneTotal,
+    complaintsResolvedTotal,
+    ratingChange,
+    hasData,
+    key: `${weekIndex}:${lastDay}:${incomeTotal}:${expenseTotal}:${tasksDoneTotal}:${complaintsResolvedTotal}:${ratingChange}:${days.length}`,
+  };
+}
