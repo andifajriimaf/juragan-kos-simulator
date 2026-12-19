@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createSeededRandom } from '../src/game/core/rng.ts';
 import { YARD_DECOR_CATALOG } from '../src/data/data.ts';
 import { createInitialState } from '../src/game/save/saveState.ts';
-import { renderShopTab } from '../src/ui/phone/shopTab.ts';
+import { renderRenovasiApp } from '../src/ui/phone/shopTab.ts';
 import {
   buildTerraceWindChime,
   computeWindChimeSwingX,
@@ -86,7 +86,7 @@ test('lonceng angin baru bisa dibeli di Toko setelah Blok B Lantai 2 dibangun', 
     renovasiFilter: 'taman' as const,
     showShopGuide: false,
   };
-  const lockedHtml = renderShopTab(st, view);
+  const lockedHtml = renderRenovasiApp(st, view);
   const lockedBtn = yardDecorButtonHtml(lockedHtml);
   assert.match(lockedHtml, /Syarat: Bangun Lantai 2 Blok B/);
   assert.match(lockedBtn, /^<button data-yard-decor="lonceng_angin"/);
@@ -95,7 +95,7 @@ test('lonceng angin baru bisa dibeli di Toko setelah Blok B Lantai 2 dibangun', 
   assert.doesNotMatch(lockedBtn, /Rp 45\.000/);
 
   st.upgrades.blok_b_lantai_2 = true;
-  const unlockedHtml = renderShopTab(st, view);
+  const unlockedHtml = renderRenovasiApp(st, view);
   const unlockedBtn = yardDecorButtonHtml(unlockedHtml);
   assert.doesNotMatch(unlockedHtml, /Syarat: Bangun Lantai 2 Blok B/);
   assert.match(unlockedBtn, /^<button data-yard-decor="lonceng_angin"[^>]*class="[^"]*buy/);
