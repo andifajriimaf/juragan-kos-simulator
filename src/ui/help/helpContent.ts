@@ -23,7 +23,7 @@ export function renderHelpModalHtml(active: HelpTab): string {
           <div class="guide-card">
             <div class="guide-ico">🔍</div>
             <div class="guide-title">Kamera &amp; Zoom</div>
-            <div class="guide-desc"><b>Cubit 2 jari</b> di layar HP atau <b>scroll mouse</b> di PC untuk Zoom In/Out. Tombol <b>Kamera</b> ganti Diorama / Dekat.</div>
+            <div class="guide-desc"><b>Cubit 2 jari</b> di layar HP atau <b>scroll mouse</b> di PC untuk Zoom In/Out. Tombol <b>Kamera</b> ganti Diorama / Dekat, dan tombol <b>📷 Foto</b> membekukan waktu + menyembunyikan HUD untuk kamera bebas (Esc untuk keluar).</div>
           </div>
           <div class="guide-card">
             <div class="guide-ico">👆</div>

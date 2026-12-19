@@ -3,6 +3,7 @@ import type { NightLampHalos } from './nightLampHalos';
 import { makeBadgeSprite, tagInteractable } from './kosUtils';
 import { addRoofAccentTiles, type RoofAccentTiles } from './roofAccentTiles';
 import { buildRoofRunoffStreams, type RoofRunoffRefs } from './roofRunoff';
+import { buildRoofEdgeLights, type RoofEdgeLightRefs } from './roofEdgeLights';
 import {
   getKosRoofTexture,
   getKosWallTexture,
@@ -32,6 +33,7 @@ export interface KosBuildingHost {
   starterGutterMat: THREE.MeshStandardMaterial | null;
   starterFasciaMat: THREE.MeshStandardMaterial | null;
   roofRunoffStreams: RoofRunoffRefs | null;
+  roofEdgeLights: RoofEdgeLightRefs | null;
   ceilingMesh: THREE.Mesh;
   roofGroup: THREE.Group;
   wifiLedMat: THREE.MeshStandardMaterial;
@@ -216,6 +218,8 @@ function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat:
   }
   // Cucuran air hujan dari tepi atap ke talang tegak (hanya tampil saat hujan).
   host.roofRunoffStreams = buildRoofRunoffStreams(host.roofGroup);
+  // Fixture lampu hangat di tepi atap (menyala saat senja/malam & hujan, redup saat siang cerah).
+  host.roofEdgeLights = buildRoofEdgeLights(host.roofGroup, host.isMobileGpu);
 
   host.scene.add(host.roofGroup);
   host.buildStarterKumuhDetails();

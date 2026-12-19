@@ -8,9 +8,8 @@ import { describeJuraganLevel } from '../../game/core/progression.ts';
 import { computeObjectiveHint } from '../../game/core/objectiveHint.ts';
 import { computeHudAlerts } from '../../game/economy/roomRent.ts';
 import { formatSeasonBadge, getSeasonForDay } from '../../game/core/seasons.ts';
-import { ACHIEVEMENTS } from '../../story/achievements.ts';
+import { computePhoneBadgeCount } from '../../game/core/phoneBadge.ts';
 import {
-  ensureStoryProgress,
   getActiveChapter,
   getCurrentPlayerLevel,
   MAX_STORY_LEVEL,
@@ -196,12 +195,9 @@ function updateHudPhoneBadge(host: HudUpdateHost): void {
   const st = host.currentState();
   const els = host.elements;
   const cache = host.cache;
-  // Update HP Juragan badge (unread WhatsApp + claimable Achievements!)
-  const unreadWa = (st.whatsappMessages || []).filter((msg) => !msg.read).length;
-  const spBadge = ensureStoryProgress(st);
-  const claimedAchSet = new Set(spBadge.claimedAchievements || []);
-  const claimableAch = ACHIEVEMENTS.filter((a) => !claimedAchSet.has(a.id) && a.isUnlocked(st)).length;
-  const totalPhoneNotif = unreadWa + claimableAch;
+  // Badge merah HP Juragan: penyewa baru, tagihan jatuh tempo, keluhan,
+  // plus chat WA/prestasi yang belum terlihat sejak HP terakhir dibuka.
+  const totalPhoneNotif = computePhoneBadgeCount(st);
   const badgeEl = els.phoneBadge;
   if (badgeEl && totalPhoneNotif !== cache.notif) {
     cache.notif = totalPhoneNotif;

@@ -1,8 +1,19 @@
 import * as THREE from 'three';
 import { AABB } from '../world/KosWorld';
-import { GameState } from '../types';
+import { GameState, type CameraDistancePreset } from '../types';
 import { buildDepartureWaypoints, clampPlayerPosition, clampWalkArea } from '../world/walkArea';
 import { computeDesiredCamera, isInsideLaundryArea, type CameraMode, type CameraPose, type LaundryCamView } from './camera';
+import { cameraPresetZoom } from './cameraPresets';
+import {
+  beginPhotoCamera,
+  computePhotoCameraPose,
+  createPhotoCameraState,
+  orbitPhotoCamera as orbitPhotoCam,
+  panPhotoCamera as panPhotoCam,
+  raisePhotoCamera as raisePhotoCam,
+  zoomPhotoCamera as zoomPhotoCam,
+  type PhotoCameraState,
+} from './photoCamera';
 import { resolvePlayerCollisions } from './collision';
 import { blockStairClipping, clampToUpperFloor, targetGroundY } from './floorGuards';
 import { bindDesktopInput } from './desktopInput';
@@ -24,6 +35,11 @@ export class PlayerControls {
   public laundryCamView: LaundryCamView = 'free';
   private autoYawTarget: number | null = null;
   private autoPitchTarget: number | null = null;
+  /** Preset jarak kamera aktif (dekat/sedang/lebar); jaraknya meluncur halus ke target. */
+  public cameraPreset: CameraDistancePreset = 'sedang';
+  private zoomTarget: number | null = null;
+  /** State kamera bebas Mode Foto (orbit/zoom/geser). */
+  public readonly photo: PhotoCameraState = createPhotoCameraState();
 
   private playerRoot: THREE.Group;
   private onWalkState: (walking: boolean) => void;
@@ -91,6 +107,7 @@ export class PlayerControls {
     this.joyX = 0;
     this.joyY = 0;
     this.walkTarget = null;
+    this.photo.active = false;
     this.enabled = false;
   }
 
@@ -242,11 +259,30 @@ export class PlayerControls {
   }
 
   public zoomIn() {
+    this.zoomTarget = null;
     this.isoZoom = Math.max(0.38, this.isoZoom - 0.16);
   }
 
   public zoomOut() {
+    this.zoomTarget = null;
     this.isoZoom = Math.min(1.85, this.isoZoom + 0.16);
+  }
+
+  /** Pilih preset jarak kamera; `instant` dipakai saat memuat save supaya langsung pas. */
+  public setCameraPreset(preset: CameraDistancePreset, instant = false): void {
+    this.cameraPreset = preset;
+    const zoom = cameraPresetZoom(preset);
+    if (instant) {
+      this.zoomTarget = null;
+      this.isoZoom = zoom;
+      return;
+    }
+    this.zoomTarget = zoom;
+  }
+
+  /** Zoom manual (gulir/cubit) mengalahkan peluncuran preset yang sedang berjalan. */
+  public clearZoomTarget(): void {
+    this.zoomTarget = null;
   }
 
   public toggleCameraMode(): CameraMode {
@@ -254,6 +290,73 @@ export class PlayerControls {
     this.applyFovForMode();
     this.syncCameraImmediate();
     return this.cameraMode;
+  }
+
+  /** Apakah kamera bebas Mode Foto sedang aktif. */
+  public get photoMode(): boolean {
+    return this.photo.active;
+  }
+
+  /**
+   * Masuk Mode Foto: kamera bebas (orbit/zoom/geser) mulai dari pose kamera
+   * saat ini supaya tampilan tidak melompat. Pemain diam beku di tempatnya.
+   */
+  public enterPhotoMode(): void {
+    if (this.photo.active) return;
+    this.cancelAutoCamera();
+    this.walkTarget = null;
+    this.isSprinting = false;
+    this.departureWaypoints = [];
+    this.joyX = 0;
+    this.joyY = 0;
+    this.keys.clear();
+    this.enabled = true;
+    beginPhotoCamera(
+      this.photo,
+      this.camera.position.x,
+      this.camera.position.y,
+      this.camera.position.z,
+      this.smoothLookTarget.x,
+      this.smoothLookTarget.y,
+      this.smoothLookTarget.z
+    );
+    this.applyPhotoPose();
+    this.onWalkState(false);
+  }
+
+  /** Keluar Mode Foto: kamera kembali halus ke Juragan pada update berikutnya. */
+  public exitPhotoMode(): void {
+    if (!this.photo.active) return;
+    this.photo.active = false;
+    this.keys.clear();
+  }
+
+  /** Mode Foto: putar orbit kamera bebas (dari drag mouse / sentuhan). */
+  public photoOrbit(dYaw: number, dPitch: number): void {
+    if (!this.photo.active) return;
+    orbitPhotoCam(this.photo, dYaw, dPitch);
+    this.applyPhotoPose();
+  }
+
+  /** Mode Foto: zoom jarak kamera (faktor > 1 menjauh, < 1 mendekat). */
+  public photoZoom(factor: number): void {
+    if (!this.photo.active) return;
+    zoomPhotoCam(this.photo, factor);
+    this.applyPhotoPose();
+  }
+
+  /** Mode Foto: geser titik fokus sejauh seretan jari (piksel layar). */
+  public photoPanPixels(dxPx: number, dyPx: number): void {
+    if (!this.photo.active) return;
+    const scale = this.photo.dist * 0.0022;
+    panPhotoCam(this.photo, -dxPx * scale, dyPx * scale);
+    this.applyPhotoPose();
+  }
+
+  private applyPhotoPose(): void {
+    computePhotoCameraPose(this.photo, this.smoothCamPos, this.smoothLookTarget);
+    this.camera.position.copy(this.smoothCamPos);
+    this.camera.lookAt(this.smoothLookTarget);
   }
 
   private applyFovForMode() {
@@ -321,6 +424,11 @@ export class PlayerControls {
     // memuat save atau membeli Lahan Blok B sudah memakai batas area yang benar.
     this.hasBlockB = Boolean(state.upgrades.lahan_baru);
     this.hasLaundryLot = Boolean(state.upgrades.lahan_baru && state.sideBusiness === 'laundry' && state.upgrades.laundry_mewah);
+
+    if (this.photo.active) {
+      this.updatePhotoCamera(dt);
+      return;
+    }
 
     if (this.departureWaypoints.length > 0) {
       const wp = this.departureWaypoints[0];
@@ -540,7 +648,42 @@ export class PlayerControls {
       }
   }
 
+  /** Luncurkan isoZoom ke target preset dengan halus (hanya angka, tanpa alokasi). */
+  private tweenZoom(dt: number): void {
+    const target = this.zoomTarget;
+    if (target === null) return;
+    const diff = target - this.isoZoom;
+    if (Math.abs(diff) < 0.004) {
+      this.isoZoom = target;
+      this.zoomTarget = null;
+      return;
+    }
+    this.isoZoom += diff * Math.min(1, dt * 6.5);
+  }
+
+  /** Mode Foto: geser/naik-turunkan titik fokus lewat WASD + Q/E (pemain tetap beku). */
+  private updatePhotoCamera(dt: number): void {
+    let right = 0;
+    let forward = 0;
+    let lift = 0;
+    if (this.enabled) {
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) right += 1;
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) right -= 1;
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) forward += 1;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) forward -= 1;
+      if (this.keys.has('KeyE') || this.keys.has('Space')) lift += 1;
+      if (this.keys.has('KeyQ')) lift -= 1;
+    }
+    this.onWalkState(false);
+    if (right === 0 && forward === 0 && lift === 0) return;
+    const step = Math.max(3.5, this.photo.dist * 0.85) * dt;
+    if (right !== 0 || forward !== 0) panPhotoCam(this.photo, right * step, forward * step);
+    if (lift !== 0) raisePhotoCam(this.photo, lift * step * 0.6);
+    this.applyPhotoPose();
+  }
+
   private syncPlayerGroundAndCamera(dt: number, state: GameState, movingSpeed: number): void {
+    this.tweenZoom(dt);
     this.onWalkState(movingSpeed > 0.05);
     const groundY = targetGroundY(this.playerPos, this.isSitting, state);
     this.playerPos.y += (groundY - this.playerPos.y) * Math.min(1, dt * 15);

@@ -274,14 +274,32 @@
 
   <!-- Bottom-Right Sleek Action Dock (Warung Life style) -->
   <nav id="hud-dock" aria-label="Aksi cepat">
+    <div id="camera-preset-group" class="cam-preset-group" role="group" aria-label="Preset jarak kamera">
+      <button type="button" class="cam-preset-btn" data-cam-preset="dekat" aria-pressed="false" title="Kamera Dekat">Dekat</button>
+      <button type="button" class="cam-preset-btn active" data-cam-preset="sedang" aria-pressed="true" title="Kamera Sedang">Sedang</button>
+      <button type="button" class="cam-preset-btn" data-cam-preset="lebar" aria-pressed="false" title="Kamera Lebar">Lebar</button>
+    </div>
     <button id="btn-cam" class="dock-btn" title="Ganti Kamera (V)" aria-label="Ganti kamera"><span class="dock-ico" aria-hidden="true">🎥</span><span>Kamera</span></button>
+    <button id="btn-hud-photo" class="dock-btn" title="Mode Foto: waktu beku &amp; kamera bebas (Esc untuk keluar)" aria-label="Mode Foto"><span class="dock-ico" aria-hidden="true">📷</span><span>Foto</span></button>
     <button id="btn-sleep" class="dock-btn dock-accent" title="Lanjut Hari Berikutnya" aria-label="Tidur, lanjut hari"><span class="dock-ico" aria-hidden="true">🌙</span><span>Tidur</span></button>
   </nav>
+
+  <!-- Mode Foto: tombol keluar + petunjuk kamera bebas (HUD lain disembunyikan) -->
+  <div id="photo-mode-bar" class="photo-mode-bar hidden">
+    <button id="btn-exit-photo-mode" type="button" class="photo-exit-btn" title="Keluar Mode Foto (Esc)" aria-label="Keluar Mode Foto">✕ Keluar Mode Foto</button>
+    <span id="photo-mode-hint" class="photo-mode-hint" aria-hidden="true">Seret: putar · Gulir: zoom · WASD: geser</span>
+  </div>
 
   <!-- Floating Interact Prompt -->
   <div id="interact-prompt" class="hidden">
     <span class="key-badge" id="interact-key">E</span>
     <span id="interact-label">Interaksi</span>
+  </div>
+
+  <!-- Label ringkas pintu kamar terisi: nama penyewa & sisa hari sewa -->
+  <div id="room-door-label" class="room-door-label" aria-hidden="true">
+    <span id="room-door-label-name" class="room-door-label-name"></span>
+    <span id="room-door-label-days" class="room-door-label-days"></span>
   </div>
 
   <!-- Mode Jaga Laundry Floating Serving Bar (ala Warteg Simulator) -->

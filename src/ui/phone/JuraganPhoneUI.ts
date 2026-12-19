@@ -13,6 +13,7 @@ import { formatClock } from '../../data/data';
 import { sfx } from '../../audio';
 import { renderBillingTab, type BillingBlockFilter } from './billingTab.ts';
 import { renderBankTab } from './bankTab.ts';
+import { renderFinanceTab } from './financeTab.ts';
 import { renderHomeTab } from './homeTab.ts';
 import { renderCalendarTab } from './calendarTab.ts';
 import { renderRivalTab } from './rivalTab.ts';
@@ -22,7 +23,7 @@ import { renderKosThemeApp, renderRenovasiApp, renderShopTab, renderStaffApp, ty
 import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, renderPhoneThemeTab, type PhoneTheme } from './themeTab.ts';
 
-export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'tema_kos' | 'staf' | 'rival' | 'theme';
+export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'keuangan' | 'shop' | 'renovasi' | 'tema_kos' | 'staf' | 'rival' | 'theme';
 export type { ShopCategoryTab };
 import type { ShopCategoryTab } from './shopTab.ts';
 
@@ -274,6 +275,8 @@ export class JuraganPhoneUI {
         bankTab: this.bankTab,
         showInstallmentForm: this.showInstallmentForm,
       });
+    } else if (this.activeTab === 'keuangan') {
+      this.screenEl.innerHTML = renderFinanceTab(st);
     } else if (this.activeTab === 'shop') {
       if (this.shopRoomIdx >= st.rooms.length) this.shopRoomIdx = 0;
       if (this.shopCategory === 'renovasi') {

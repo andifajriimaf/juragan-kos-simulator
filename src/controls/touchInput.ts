@@ -13,6 +13,10 @@ class TouchInputBinder {
   private joyOriginX = 0;
   private joyOriginY = 0;
   private joyActivated = false;
+  // Mode Foto: seretan sisi kiri = geser fokus kamera bebas.
+  private lastPanX = 0;
+  private lastPanY = 0;
+  private panDragDist = 0;
   private readonly joyBase = document.getElementById('joystick-base');
   private readonly joyKnob = document.getElementById('joystick-knob');
   private readonly lookZone = document.getElementById('touch-look-zone');
@@ -85,8 +89,14 @@ class TouchInputBinder {
     const endOpts: AddEventListenerOptions | undefined = this.signal ? { signal: this.signal } : undefined;
     surface.addEventListener('touchstart', (e) => {
       if (!this.host.enabled) return;
-      if (e.touches.length === 2 && this.joyTouchId === null) {
+      if (e.touches.length === 2 && (this.host.photoMode || this.joyTouchId === null)) {
         e.preventDefault();
+        if (this.host.photoMode && this.joyTouchId !== null) {
+          // Di Mode Foto dua jari selalu cubit zoom (geser fokus dilepas dulu).
+          this.joyTouchId = null;
+          this.joyActivated = false;
+          this.hideFloatingJoy();
+        }
         this.lookTouchId = null;
         this.host.wasDragging = true;
         pinchDist = Math.hypot(
@@ -102,6 +112,9 @@ class TouchInputBinder {
           this.joyTouchId = t.identifier;
           this.joyOriginX = pt.x;
           this.joyOriginY = pt.y;
+          this.lastPanX = pt.x;
+          this.lastPanY = pt.y;
+          this.panDragDist = 0;
           this.joyActivated = false;
           this.host.wasDragging = false;
         } else if (this.lookTouchId === null && t.identifier !== this.joyTouchId) {
@@ -116,14 +129,19 @@ class TouchInputBinder {
 
     surface.addEventListener('touchmove', (e) => {
       if (!this.host.enabled) return;
-      if (e.touches.length === 2 && this.joyTouchId === null) {
+      if (e.touches.length === 2 && (this.host.photoMode || this.joyTouchId === null)) {
         e.preventDefault();
         const curDist = Math.hypot(
           e.touches[0].clientX - e.touches[1].clientX,
           e.touches[0].clientY - e.touches[1].clientY
         );
         if (pinchDist > 0) {
-          this.host.isoZoom = Math.max(0.38, Math.min(1.85, this.host.isoZoom - (curDist - pinchDist) * 0.004));
+          if (this.host.photoMode) {
+            this.host.photoZoom(Math.exp(-(curDist - pinchDist) * 0.004));
+          } else {
+            this.host.clearZoomTarget();
+            this.host.isoZoom = Math.max(0.38, Math.min(1.85, this.host.isoZoom - (curDist - pinchDist) * 0.004));
+          }
         }
         pinchDist = curDist;
         this.host.wasDragging = true;
@@ -131,8 +149,22 @@ class TouchInputBinder {
       }
       for (const t of Array.from(e.changedTouches)) {
         if (t.identifier === this.joyTouchId) {
-          this.updateFloatingJoy(t);
-          if (this.joyActivated) e.preventDefault();
+          if (this.host.photoMode) {
+            const pt = this.mapTouch(t);
+            const dx = pt.x - this.lastPanX;
+            const dy = pt.y - this.lastPanY;
+            this.lastPanX = pt.x;
+            this.lastPanY = pt.y;
+            this.panDragDist += Math.hypot(dx, dy);
+            if (this.panDragDist > 4) {
+              e.preventDefault();
+              this.host.wasDragging = true;
+              this.host.photoPanPixels(dx, dy);
+            }
+          } else {
+            this.updateFloatingJoy(t);
+            if (this.joyActivated) e.preventDefault();
+          }
         } else if (t.identifier === this.lookTouchId) {
           const pt = this.mapTouch(t);
           const dx = pt.x - this.lastLookX;
@@ -143,13 +175,17 @@ class TouchInputBinder {
           if (touchDragDist > 5) {
             e.preventDefault();
             this.host.wasDragging = true;
-            this.host.cancelAutoCamera();
-            if (this.host.cameraMode === 'isometric') {
-              this.host.isoYaw -= dx * 0.008;
-              this.host.isoPitch = Math.max(0.28, Math.min(1.18, this.host.isoPitch + dy * 0.0055));
+            if (this.host.photoMode) {
+              this.host.photoOrbit(-dx * 0.0065, dy * 0.0045);
             } else {
-              this.host.yaw -= dx * 0.0065;
-              this.host.pitch = Math.max(-0.75, Math.min(0.35, this.host.pitch - dy * 0.006));
+              this.host.cancelAutoCamera();
+              if (this.host.cameraMode === 'isometric') {
+                this.host.isoYaw -= dx * 0.008;
+                this.host.isoPitch = Math.max(0.28, Math.min(1.18, this.host.isoPitch + dy * 0.0055));
+              } else {
+                this.host.yaw -= dx * 0.0065;
+                this.host.pitch = Math.max(-0.75, Math.min(0.35, this.host.pitch - dy * 0.006));
+              }
             }
           }
         }

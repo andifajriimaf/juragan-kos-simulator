@@ -132,6 +132,23 @@ export interface BankTransaction {
   category: 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya';
 }
 
+/** Preset jarak kamera gameplay: dekat, sedang, lebar. */
+export type CameraDistancePreset = 'dekat' | 'sedang' | 'lebar';
+
+/** Notifikasi HP Juragan yang belum dibuka (badge merah di ikon HP). */
+export interface PhoneBadgeState {
+  /** Penyewa baru mulai pindah masuk. */
+  tenant: number;
+  /** Tagihan sewa jatuh tempo. */
+  due: number;
+  /** Keluhan penghuni. */
+  complaint: number;
+  /** Chat WA belum dibaca saat HP terakhir dibuka (badge hilang saat HP dibuka). */
+  seenWa: number;
+  /** Prestasi siap klaim saat HP terakhir dibuka. */
+  seenAch: number;
+}
+
 export interface OjolOrderState {
   active: boolean;
   roomIndex: number;
@@ -470,6 +487,10 @@ export interface GameState {
   buDewiWaPromptDay?: number;
   whatsappMessages?: WhatsAppMessage[];
   bankHistory?: BankTransaction[];
+  /** Notifikasi HP Juragan yang belum dibuka (penyewa baru, tagihan jatuh tempo, keluhan). */
+  phoneBadge?: PhoneBadgeState;
+  /** Preset jarak kamera terakhir yang dipilih (dekat/sedang/lebar), ikut di save. */
+  cameraPreset?: CameraDistancePreset;
   totalEarned: number;
   totalSpent?: number;
   tenantsServed: number;

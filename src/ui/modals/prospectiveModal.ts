@@ -14,6 +14,7 @@ import {
 } from '../../data/data.ts';
 import { computeDeposit, getRatingTierInfo, nextRentBillDay } from '../../data/economyConfig.ts';
 import { computeEffectiveRoomRent, getRoomBlock } from '../../game/economy/roomRent.ts';
+import { pushPhoneBadge } from '../../game/core/phoneBadge.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
 import { sfx } from '../../audio/index.ts';
@@ -367,6 +368,8 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
             movedInDay: st.day,
             movedInHour: st.timeOfDay,
           };
+          // Notifikasi badge HP: penyewa baru mulai pindah masuk.
+          pushPhoneBadge(st, 'tenant');
           if (pt.storyArcId) {
             const spArc = ensureStoryProgress(st);
             if (!spArc.spawnedNamedTenants?.includes(pt.storyArcId)) {
