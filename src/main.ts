@@ -725,6 +725,9 @@ class JuraganKosGame {
     this.world.onTrafficHonk = (kind) => {
       sfx.playHorn(kind);
     };
+    this.world.onLightningThunder = (distance, pan) => {
+      sfx.playThunder(distance, pan);
+    };
     this.controls = new PlayerControls(
       this.camera,
       this.renderer.domElement,

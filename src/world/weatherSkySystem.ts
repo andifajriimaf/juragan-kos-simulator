@@ -76,6 +76,8 @@ export class WeatherSkySystem {
   private lastLitRain = false;
   private lastShadowSunX = 999;
   private lastShadowSunY = 999;
+  /** Boost cahaya kilat terakhir yang sudah ditambahkan ke lampu (untuk mengembalikan basis). */
+  private lastFlashBoost = 0;
 
   private readonly skyColorRain = new THREE.Color(0x64748b);
   private readonly skyColorDay = new THREE.Color(0x9bd6f2);
@@ -255,6 +257,8 @@ export class WeatherSkySystem {
     host.ambientLight.intensity = ambientIntensity;
     host.ambientLight.color.setHex(light.ambientColorHex);
     host.fillLight.intensity = light.fillLightIntensity;
+    // Basis lampu baru ditulis: boost kilat sebelumnya sudah tidak berlaku.
+    this.lastFlashBoost = 0;
 
     // Pantulan lingkungan (PMREM) ikut meredup di malam/hujan — tanpa ini material
     // logam & keramik tetap terlihat "menyala" di ruangan gelap.
@@ -287,5 +291,28 @@ export class WeatherSkySystem {
     host.streetLight.intensity = nightLampIntensity * 1.4;
     host.streetLight.visible = lampOn;
     host.nightLampHalos.set(light.haloOpacity, lampOn);
+  }
+
+  /**
+   * Terapkan kilatan petir ke langit & lampu sekitar (dipanggil tiap frame,
+   * tanpa alokasi). `flashPower` 0..1; arah `dirX/Y/Z` satuan bola langit.
+   */
+  public applyLightning(host: WeatherSkyHost, flashPower: number, dirX: number, dirY: number, dirZ: number): void {
+    const power = Math.max(0, Math.min(1, Number.isFinite(flashPower) ? flashPower : 0));
+    if (host.skyDomeMat) {
+      const u = host.skyDomeMat.uniforms;
+      const powerUniform = u.lightningPower;
+      if (powerUniform) powerUniform.value = power;
+      const dirUniform = u.lightningDir;
+      if (dirUniform && power > 0) {
+        (dirUniform.value as THREE.Vector3).set(dirX, dirY, dirZ);
+      }
+    }
+    const boost = power * 1.6;
+    const delta = boost - this.lastFlashBoost;
+    this.lastFlashBoost = boost;
+    if (delta === 0) return;
+    host.hemiLight.intensity = Math.max(0, host.hemiLight.intensity + delta * 0.95);
+    host.ambientLight.intensity = Math.max(0, host.ambientLight.intensity + delta * 0.55);
   }
 }

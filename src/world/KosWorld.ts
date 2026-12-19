@@ -52,6 +52,7 @@ import { InteractionRing } from './interactionRing';
 import { NightLampHalos } from './nightLampHalos';
 import { ConstructionAnimation, type ConstructionKind } from './constructionAnimation';
 import { WeatherSkySystem, type WeatherSkyHost } from './weatherSkySystem';
+import { LightningStorm } from './lightningStorm';
 import {
   stepKoiPondAnimation,
   stepLaundryAnimation,
@@ -614,6 +615,9 @@ export class KosWorld {
   public onOjolParked: (() => void) | null = null;
   public onRivalArrived: ((stage: number) => void) | null = null;
   public onTrafficHonk: ((kind: 'car' | 'motor') => void) | null = null;
+  /** Guntur lembut dipicu setelah kilatan petir (jarak 0..1 & pan -0.7..0.7). */
+  public onLightningThunder: ((distance: number, pan: number) => void) | null = null;
+  private readonly lightningStorm = new LightningStorm();
   private ojolHonkCooldown = 0;
   private tenantIds: (string | null)[] = Array(12).fill(null);
 
@@ -635,6 +639,8 @@ export class KosWorld {
         horizonColor: { value: new THREE.Color(0xffe9cf) },
         sunDir: { value: new THREE.Vector3(0.45, 0.72, 0.52).normalize() },
         sunStrength: { value: 1.0 },
+        lightningDir: { value: new THREE.Vector3(0, 1, -0.2).normalize() },
+        lightningPower: { value: 0 },
       },
       vertexShader: `
         varying vec3 vPos;
@@ -648,6 +654,8 @@ export class KosWorld {
         uniform vec3 horizonColor;
         uniform vec3 sunDir;
         uniform float sunStrength;
+        uniform vec3 lightningDir;
+        uniform float lightningPower;
         varying vec3 vPos;
         void main() {
           vec3 dir = normalize(vPos);
@@ -656,6 +664,8 @@ export class KosWorld {
           float sd = max(dot(dir, sunDir), 0.0);
           col += vec3(1.0, 0.94, 0.80) * pow(sd, 120.0) * 1.4 * sunStrength;
           col += vec3(1.0, 0.88, 0.68) * pow(sd, 12.0) * 0.25 * sunStrength;
+          float ld = max(dot(dir, lightningDir), 0.0);
+          col += vec3(0.78, 0.86, 1.0) * (pow(ld, 22.0) * 1.8 + 0.22) * lightningPower;
           gl_FragColor = vec4(col, 1.0);
         }
       `,
@@ -4712,6 +4722,7 @@ export class KosWorld {
     }
 
     this.updateDayNightLighting(state.timeOfDay, raining);
+    this.updateLightning(dt, state.timeOfDay, raining);
   }
 
   private updateWallCutaway(cameraPos: THREE.Vector3, playerPos: THREE.Vector3, isIsometric: boolean, inRoom: boolean, playerFloor: number) {
@@ -5354,6 +5365,23 @@ export class KosWorld {
   private updateDayNightLighting(hour: number, isRaining = false) {
     this.weatherSky.updateDayNightLighting(this.getWeatherSkyHost(), hour, isRaining);
   }
+
+  /** Kilatan petir singkat di langit + picu suara guntur; berhenti saat hujan reda. */
+  private updateLightning(dt: number, hour: number, raining: boolean) {
+    const storm = this.lightningStorm;
+    storm.update(dt, raining, hour);
+    this.weatherSky.applyLightning(
+      this.getWeatherSkyHost(),
+      storm.flashPower,
+      storm.flashDirX,
+      storm.flashDirY,
+      storm.flashDirZ
+    );
+    if (storm.struckThisFrame) {
+      this.onLightningThunder?.(storm.strikeDistance, storm.strikePan);
+    }
+  }
+
   private updateElevator(dt: number, playerPos: THREE.Vector3) {
     // Smoothly glide luxury elevator cabin between Floor 1 & Floor 2 + slide doors open when Juragan or tenants use it
     if (this.elevatorCabinGroup && this.elevatorGroup.visible) {
