@@ -185,9 +185,9 @@ export function runSelfChecks(): SelfTestResult[] {
     () => {
       const l31 = chapter(31);
       const l40 = chapter(40);
-      return l31.title.includes('Se-Kota') && l40.title.includes('Juragan Properti Sejati');
+      return l31.title.includes('Se-Kota') && l40.title.includes('Lantai 2 Blok B');
     },
-    'Level 31 & 40 harus memakai EARLY_MASTER_BEATS'
+    'Level 31 harus memakai EARLY_MASTER_BEATS & Level 40 ekspansi besar'
   );
 
   check(
@@ -199,12 +199,12 @@ export function runSelfChecks(): SelfTestResult[] {
       return (
         l45.title.includes('Gang Seberang') &&
         l75.title.includes('Lokasi Foto') &&
-        l100.title.includes('Seratus Level') &&
+        l100.title.includes('Juragan Sejati') &&
         l45.narrative.length > 40 &&
         l100.narrative.length > 40
       );
     },
-    'Level 45, 75, dan 100 harus memakai LATE_MASTER_BEATS'
+    'Level 45, 75, dan 100 harus punya cerita khusus'
   );
 
   check(
