@@ -21,9 +21,11 @@ function stepUntilStar(
   maxSteps = 2000,
   dt = 0.1
 ): number {
+  let wasActive = star.active;
   for (let i = 1; i <= maxSteps; i++) {
     star.update(dt, hour, weather, rng);
-    if (star.active) return i * dt;
+    if (star.active && !wasActive) return i * dt;
+    wasActive = star.active;
   }
   return -1;
 }
