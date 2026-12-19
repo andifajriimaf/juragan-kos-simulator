@@ -4,7 +4,9 @@ import type { KosThemeId } from '../types';
 let maxTexAnisotropy = 4;
 
 export function setTextureMaxAnisotropy(maxSupported: number) {
-  maxTexAnisotropy = Math.max(1, Math.min(4, Math.floor(maxSupported || 1)));
+  // Desktop GPU kuat: anisotropi 8 bikin tekstur lantai/jalan tajam di sudut miring.
+  // (Pemanggil di main.ts sudah membatasi ke 4 di perangkat mobile demi suhu HP.)
+  maxTexAnisotropy = Math.max(1, Math.min(8, Math.floor(maxSupported || 1)));
 }
 
 function createCanvasTex(
