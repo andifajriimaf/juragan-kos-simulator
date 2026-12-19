@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GameState } from '../src/types.ts';
 import { createInitialState } from '../src/game/save/saveState.ts';
-import { computeDailyTaskSummary, isDailyTaskId } from '../src/game/core/dailyTaskList.ts';
+import { computeDailyTaskSummary, countPendingDailyTasks, isDailyTaskId } from '../src/game/core/dailyTaskList.ts';
 import { renderTasksTab } from '../src/ui/phone/tasksTab.ts';
+import { renderHomeTab } from '../src/ui/phone/homeTab.ts';
 
 function withChores(overrides: Partial<NonNullable<GameState['dailyChores']>>): GameState {
   const st = createInitialState();
@@ -86,4 +87,50 @@ test('layar Tugas menampilkan header hijau, persentase, progress bar, dan centan
   assert.equal((html.match(/class="task-row"/g) || []).length, 2);
   assert.match(html, /class="task-row-check done"[^>]*>✓/);
   assert.match(html, /data-task="package"/);
+});
+
+function tugasButtonHtml(st: GameState): string {
+  const html = renderHomeTab(st, { phoneTheme: 'daylight', showPhoneGuide: false });
+  const at = html.indexOf('data-app="tugas"');
+  assert.notEqual(at, -1);
+  const btnStart = html.lastIndexOf('<button', at);
+  const btnEnd = html.indexOf('</button>', at);
+  return html.slice(btnStart, btnEnd);
+}
+
+test('sisa tugas harian dihitung 4 dikurangi yang selesai dan reset saat ganti hari', () => {
+  assert.equal(countPendingDailyTasks(createInitialState()), 4);
+  assert.equal(countPendingDailyTasks(withChores({ sweptMorning: true, coffeeSoldCount: 1 })), 2);
+  assert.equal(
+    countPendingDailyTasks(
+      withChores({ sweptMorning: true, wateredAfternoon: true, coffeeSoldCount: 2, codDelivered: true })
+    ),
+    0
+  );
+
+  const st = withChores({ sweptMorning: true, wateredAfternoon: true, coffeeSoldCount: 2, codDelivered: true });
+  st.day += 1;
+  assert.equal(countPendingDailyTasks(st), 4);
+});
+
+test('badge sisa tugas tampil di ikon Tugas beranda dan hilang saat semua selesai', () => {
+  const fresh = tugasButtonHtml(createInitialState());
+  assert.match(fresh, /aria-label="Tugas \(4\)"/);
+  assert.match(fresh, /class="phone-app-badge" aria-hidden="true">4<\/span>/);
+
+  const half = tugasButtonHtml(withChores({ sweptMorning: true, coffeeSoldCount: 1 }));
+  assert.match(half, /aria-label="Tugas \(2\)"/);
+  assert.match(half, /class="phone-app-badge" aria-hidden="true">2<\/span>/);
+
+  const done = tugasButtonHtml(
+    withChores({ sweptMorning: true, wateredAfternoon: true, coffeeSoldCount: 2, codDelivered: true })
+  );
+  assert.match(done, /aria-label="Tugas"/);
+  assert.equal(done.includes('phone-app-badge'), false);
+
+  const st = withChores({ sweptMorning: true, coffeeSoldCount: 1 });
+  st.day += 1;
+  const nextDay = tugasButtonHtml(st);
+  assert.match(nextDay, /aria-label="Tugas \(4\)"/);
+  assert.match(nextDay, /class="phone-app-badge" aria-hidden="true">4<\/span>/);
 });

@@ -83,3 +83,14 @@ export function computeDailyTaskSummary(
     key: `${sweepDone ? 1 : 0}${waterDone ? 1 : 0}${coffeeDone ? 1 : 0}${packageDone ? 1 : 0}|${coffeeCount}|${chores?.day ?? 0}`,
   };
 }
+
+/**
+ * Jumlah tugas harian yang belum selesai hari ini (4 dikurangi yang sudah) untuk
+ * badge kecil di ikon aplikasi Tugas. Ikut reset otomatis saat ganti hari.
+ */
+export function countPendingDailyTasks(
+  state: Pick<GameState, 'day'> & Partial<Pick<GameState, 'dailyChores'>>
+): number {
+  const summary = computeDailyTaskSummary(state);
+  return Math.max(0, summary.total - summary.doneCount);
+}
