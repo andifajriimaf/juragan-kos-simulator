@@ -35,6 +35,7 @@ function addOjolHandoffChoice(ctx: TenantChoiceCtx): void {
         ord.active = false;
         ord.placedAtDoor = false;
         ord.notifiedViaWa = false;
+        host.ensureDailyChores().codDelivered = true;
         const tip = host.scaleRewardByLevel(5_000);
         st.money += tip;
         st.totalEarned += tip;

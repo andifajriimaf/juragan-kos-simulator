@@ -68,6 +68,7 @@ import {
 import { shouldGuardBuyBedFirst } from './game/core/qaResilience';
 import { DEFAULT_CAMERA_PRESET, isCameraDistancePreset } from './controls/cameraPresets';
 import { clearPhoneBadge, pushPhoneBadge, syncPhoneBadgeSeen } from './game/core/phoneBadge';
+import type { DailyTaskId } from './game/core/dailyTaskList';
 import {
   computeRoomRent,
   EXTERIOR_PAINT_CATALOG,
@@ -820,7 +821,95 @@ class JuraganKosGame {
       ...this.phonePlantCallbacks(),
       ...this.phoneLoanCallbacks(),
       ...this.phoneThemeCallbacks(),
+      ...this.phoneTaskCallbacks(),
     };
+  }
+
+  /** Callback aplikasi Tugas di HP Juragan: ketuk baris tugas harian. */
+  private phoneTaskCallbacks(): Pick<PhoneCallbacks, 'onTapDailyTask'> {
+    return {
+      onTapDailyTask: (taskId) => this.handleDailyTaskTap(taskId),
+    };
+  }
+
+  /** Ketuk baris Tugas Harian: langsung kerjakan atau arahkan ke lokasinya. */
+  private handleDailyTaskTap(taskId: DailyTaskId) {
+    const st = this.state;
+    const chores = this.ensureDailyChores();
+    if (taskId === 'sweep') {
+      if (chores.sweptMorning) {
+        sfx.playClick();
+        this.toast('Sapu halaman pagi sudah beres hari ini ✓');
+        return;
+      }
+      if (st.timeOfDay >= 14) {
+        sfx.playAlert();
+        this.toast('Sapu halaman dikerjakan pagi (sebelum 14.00) — besok pagi ya!', 'warn');
+        return;
+      }
+      this.phone.close();
+      performYardChoreInteraction(this.yardTrashHost());
+      return;
+    }
+    if (taskId === 'water') {
+      if (chores.wateredAfternoon) {
+        sfx.playClick();
+        this.toast('Siram tanaman & rapikan teras sore sudah beres hari ini ✓');
+        return;
+      }
+      if (st.timeOfDay < 14) {
+        sfx.playAlert();
+        this.toast('Siram tanaman & rapikan teras bisa dikerjakan sore (mulai 14.00).', 'warn');
+        return;
+      }
+      this.phone.close();
+      performYardChoreInteraction(this.yardTrashHost());
+      return;
+    }
+    if (taskId === 'coffee') {
+      if (chores.coffeeSoldCount >= 3) {
+        sfx.playClick();
+        this.toast('Traktir kopi sudah 3× hari ini ✓');
+        return;
+      }
+      const roomIdx = st.rooms.findIndex((r) => Boolean(r.tenant));
+      if (roomIdx < 0) {
+        sfx.playAlert();
+        this.toast('Belum ada penghuni — isi kamar dulu buat traktir kopi hangat.', 'warn');
+        return;
+      }
+      this.phone.close();
+      this.openTenantModal(roomIdx);
+      return;
+    }
+    // Antar paket Ojol/COD ke kamar penghuni.
+    if (chores.codDelivered) {
+      sfx.playClick();
+      this.toast('Paket COD hari ini sudah diantar ✓');
+      return;
+    }
+    const order = st.ojolOrder;
+    if (!order || !order.active) {
+      sfx.playAlert();
+      this.toast('Belum ada paket Ojol/COD buat diantar hari ini.', 'warn');
+      return;
+    }
+    const room = st.rooms[order.roomIndex];
+    if (!order.pickedUp) {
+      this.phone.close();
+      sfx.playClick();
+      this.toast(`Ambil dulu paket ${order.itemLabel} di gerbang depan, lalu antar ke Kamar ${room?.id ?? order.roomIndex + 101}.`, 'warn');
+      return;
+    }
+    if (order.placedAtDoor) {
+      this.phone.close();
+      sfx.playClick();
+      this.toast(`Paket sudah di depan pintu Kamar ${room?.id ?? order.roomIndex + 101} — buka HP → WA buat kabari ${order.tenantName}.`);
+      return;
+    }
+    this.phone.close();
+    if (room?.tenant) this.openTenantModal(order.roomIndex);
+    else this.toast(`Antar ${order.itemLabel} ke Kamar ${room?.id ?? order.roomIndex + 101}.`, 'warn');
   }
 
   private phoneWaCallbacks(): Pick<PhoneCallbacks, 'onResolvePaidComplaint' | 'onClaimWishReward' | 'onOpenShop' | 'onSendRentReminder' | 'onQuickReplyWa' | 'onResolveRentNegotiation' | 'onBuDewiWaAction' | 'onNotifyDoorPackage' | 'onMarkWaRead'> {
@@ -3250,6 +3339,9 @@ class JuraganKosGame {
       isTenantInsideRoom: (roomIdx) => this.world.isTenantRigInsideRoom(roomIdx),
       isTenantSleeping: (roomIdx) => this.world.isTenantRigSleeping(roomIdx),
       recordDailyActivity: () => this.recordDailyActivity(),
+      markCodDelivered: () => {
+        this.ensureDailyChores().codDelivered = true;
+      },
     };
   }
 
