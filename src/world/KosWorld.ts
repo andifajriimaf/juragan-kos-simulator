@@ -4753,7 +4753,7 @@ export class KosWorld {
       this.updateCloudMatrices();
     }
 
-    this.updateDayNightLighting(state.timeOfDay, raining);
+    this.updateDayNightLighting(state.timeOfDay, raining, state.weather ?? 'sunny');
     this.updateLightning(dt, state.timeOfDay, raining);
     this.updateShootingStar(dt, state.timeOfDay, state.weather ?? 'sunny');
   }
@@ -5395,8 +5395,12 @@ export class KosWorld {
     stepCameraOcclusionFade(host, cameraPos, playerPos);
   }
 
-  private updateDayNightLighting(hour: number, isRaining = false) {
-    this.weatherSky.updateDayNightLighting(this.getWeatherSkyHost(), hour, isRaining);
+  private updateDayNightLighting(
+    hour: number,
+    isRaining = false,
+    weather: 'sunny' | 'rain' | 'snow' = 'sunny'
+  ) {
+    this.weatherSky.updateDayNightLighting(this.getWeatherSkyHost(), hour, isRaining, weather);
   }
 
   /** Kilatan petir singkat di langit + picu suara guntur; berhenti saat hujan reda. */

@@ -2,6 +2,31 @@
 // Dipisah dari KosWorld supaya bisa diuji tanpa WebGL dan gampang diatur.
 
 export type SkyPhase = 'morning' | 'day' | 'evening' | 'dusk' | 'night';
+export type MistWeather = 'sunny' | 'rain' | 'snow';
+
+/** Rentang kabut pagi tipis (jam in-game) dan warna pucat campurannya. */
+export const MORNING_MIST_START_HOUR = 5.0;
+export const MORNING_MIST_END_HOUR = 7.5;
+export const MORNING_MIST_SKY_HEX = 0xe6eef5;
+
+function smoothMist(t: number): number {
+  const x = Math.max(0, Math.min(1, t));
+  return x * x * (3 - 2 * x);
+}
+
+/**
+ * Kekuatan kabut pagi 0..1 dari jam & cuaca yang sudah ada: naik halus
+ * 05.00–05.45, puncak 05.45–06.30, memudar halus 06.30–07.30, dan nol saat
+ * hujan/salju atau di luar rentang pagi. Murni, tanpa alokasi.
+ */
+export function computeMorningMist(hour: number, weather: MistWeather = 'sunny'): number {
+  if (weather !== 'sunny') return 0;
+  const h = ((hour % 24) + 24) % 24;
+  if (h < MORNING_MIST_START_HOUR || h >= MORNING_MIST_END_HOUR) return 0;
+  if (h < 5.75) return smoothMist((h - MORNING_MIST_START_HOUR) / 0.75);
+  if (h < 6.5) return 1;
+  return 1 - smoothMist((h - 6.5) / (MORNING_MIST_END_HOUR - 6.5));
+}
 
 export interface LightingState {
   phase: SkyPhase;
