@@ -1,9 +1,41 @@
-// Bab cerita inti (Level 1–15). Dipindah dari `story.ts` supaya teks & syarat misi
-// bisa diedit tanpa membuka logika level Master. Isinya tidak diubah, hanya pindah file.
+// Bab cerita inti (Level 1–15) + bab ekspansi besar tiap kelipatan 10 (Level 20–100).
+// Dipisah dari `story.ts` supaya teks & syarat misi bisa diedit tanpa membuka logika level Master.
 
 import type { GameState } from '../types';
 import type { StoryChapter } from './story.ts';
 import { ensureStoryProgress, makeChapter } from './story.ts';
+import { roomEssentialsCount } from '../game/progressionRules.ts';
+
+/** Kamar Blok A pada satu lantai. */
+function blockARooms(st: GameState, floor: 1 | 2): GameState['rooms'] {
+  return st.rooms.filter((r) => r.floor === floor && (r.block ?? 'A') === 'A');
+}
+
+/** Jumlah kamar Blok A di lantai itu yang sudah lengkap 5 kebutuhan pokok. */
+function essentialsDone(st: GameState, floor: 1 | 2): number {
+  return blockARooms(st, floor).filter((r) => roomEssentialsCount(r) >= 5).length;
+}
+
+/** Jumlah kamar Blok A di lantai itu yang sudah ada penghuninya. */
+function filledRooms(st: GameState, floor: 1 | 2): number {
+  return blockARooms(st, floor).filter((r) => r.tenant !== null).length;
+}
+
+/** Total penghuni aktif di seluruh kamar. */
+function totalTenants(st: GameState): number {
+  return st.rooms.filter((r) => r.tenant !== null).length;
+}
+
+/** Jumlah fasilitas premium yang sudah terpasang. */
+function premiumCount(st: GameState): number {
+  return (
+    (st.upgrades.fasad_mewah ? 1 : 0) +
+    (st.upgrades.kolam_mewah ? 1 : 0) +
+    (st.upgrades.laundry_mewah ? 1 : 0) +
+    (st.upgrades.lantai_2 ? 1 : 0) +
+    (st.upgrades.lahan_baru ? 1 : 0)
+  );
+}
 
 /** Renovasi apa pun dianggap sah: upgrade, cat luar, tema fasad, atau tanaman hias (stok/terpasang) */
 function hasAnyRenovation(st: GameState): boolean {
@@ -18,7 +50,6 @@ function hasAnyRenovation(st: GameState): boolean {
 export const CORE_LEVELS: StoryChapter[] = [
   makeChapter({
     id: 1,
-
     title: 'Level 1: Warisan Kos Kumuh',
     narrative:
       'Kosan baru saja diwariskan dalam kondisi kumuh. Rapikan lingkungan dan terima anak kos pertamamu!',
@@ -62,8 +93,8 @@ export const CORE_LEVELS: StoryChapter[] = [
       {
         id: 'l1_tenant',
         label: 'Terima minimal 1 penghuni kos pertama (sambut calon penghuni di gerbang)',
-        progressText: (st) => `${Math.min(1, st.rooms.filter((r) => r.tenant !== null).length)}/1`,
-        isDone: (st) => st.rooms.some((r) => r.tenant !== null),
+        progressText: (st) => `${Math.min(1, totalTenants(st))}/1`,
+        isDone: (st) => totalTenants(st) >= 1,
       },
       {
         id: 'l1_upgrade',
@@ -98,16 +129,14 @@ export const CORE_LEVELS: StoryChapter[] = [
       {
         id: 'l2_banner',
         label: 'Pasang plang "TERIMA KOS" di pagar depan',
-        progressText: (st) =>
-          st.bannerInstalled || st.rooms.filter((r) => r.tenant !== null).length >= 2 ? '1/1' : '0/1',
-        isDone: (st) =>
-          Boolean(st.bannerInstalled) || st.rooms.filter((r) => r.tenant !== null).length >= 2,
+        progressText: (st) => (st.bannerInstalled || totalTenants(st) >= 2 ? '1/1' : '0/1'),
+        isDone: (st) => Boolean(st.bannerInstalled) || totalTenants(st) >= 2,
       },
       {
         id: 'l2_tenants',
         label: 'Miliki minimal 2 penghuni aktif',
-        progressText: (st) => `${Math.min(2, st.rooms.filter((r) => r.tenant !== null).length)}/2`,
-        isDone: (st) => st.rooms.filter((r) => r.tenant !== null).length >= 2,
+        progressText: (st) => `${Math.min(2, totalTenants(st))}/2`,
+        isDone: (st) => totalTenants(st) >= 2,
       },
       {
         id: 'l2_wa_chat',
@@ -137,28 +166,17 @@ export const CORE_LEVELS: StoryChapter[] = [
   }),
   makeChapter({
     id: 3,
-    title: 'Level 3: Lantai 1 Penuh & Bebas Kumuh',
-    narrative:
-      'Kos mulai ramai! Penuhi seluruh 3 kamar Lantai 1, naikkan reputasi, dan renovasi tampilan luar kos.',
-    objectiveLabel: 'Selesaikan 3 misi renovasi Lantai 1',
+    title: 'Level 3: Lantai 1 Penuh',
+    narrative: 'Kos mulai ramai. Isi seluruh kamar Lantai 1 dan renovasi sedikit tampilannya.',
+    objectiveLabel: 'Isi 3 kamar Lantai 1 & beli 1 renovasi',
     rewardMoney: 200_000,
-    rewardRating: 0.25,
+    rewardRating: 0.2,
     missions: [
       {
         id: 'l3_full_f1',
         label: 'Isi seluruh 3 kamar Lantai 1 Blok A (belikan kasur di HP → Toko Online → Furnitur)',
-        progressText: (st) => {
-          const occ = st.rooms.filter((r) => r.floor === 1 && (r.block ?? 'A') === 'A' && r.tenant !== null).length;
-          return `${Math.min(3, occ)}/3`;
-        },
-        isDone: (st) =>
-          st.rooms.filter((r) => r.floor === 1 && (r.block ?? 'A') === 'A' && r.tenant !== null).length >= 3,
-      },
-      {
-        id: 'l3_rating',
-        label: 'Capai Rating Kos minimal 3.2',
-        progressText: (st) => `★${st.rating.toFixed(1)}/3.2`,
-        isDone: (st) => Number(st.rating.toFixed(1)) >= 3.2,
+        progressText: (st) => `${Math.min(3, filledRooms(st, 1))}/3`,
+        isDone: (st) => filledRooms(st, 1) >= 3,
       },
       {
         id: 'l3_renovate',
@@ -171,317 +189,199 @@ export const CORE_LEVELS: StoryChapter[] = [
   }),
   makeChapter({
     id: 4,
-    title: 'Level 4: Sahabat Anak Kos & Peliharaan Kos',
-    narrative:
-      'Anak kos makin betah kalau Juragan ramah! Dengarkan cerita anak kos dan adopsi peliharaan kos (Kucing atau Anjing Pug).',
-    objectiveLabel: 'Selesaikan 3 misi keakraban & peliharaan',
-    rewardMoney: 250_000,
-    rewardRating: 0.25,
+    title: 'Level 4: Lengkapi Isi Kamar',
+    narrative: 'Anak kos betah kalau kamarnya lengkap. Lengkapi kebutuhan pokok tiap kamar.',
+    objectiveLabel: 'Lengkapi 5 kebutuhan pokok di 2 kamar & Rating 3.2',
+    rewardMoney: 200_000,
+    rewardRating: 0.2,
     missions: [
       {
-        id: 'l4_sidestory',
-        label: 'Selesaikan 2 cerita pribadi / Side-Story (ajak ngobrol anak kos langsung)',
+        id: 'l4_essentials',
+        label: 'Lengkapi 5 kebutuhan pokok (Kasur, Kipas/AC, Meja, Lemari, Kloset) di minimal 2 kamar',
+        progressText: (st) => `${Math.min(2, essentialsDone(st, 1))}/2 kamar`,
+        isDone: (st) => essentialsDone(st, 1) >= 2,
+      },
+      {
+        id: 'l4_rating',
+        label: 'Capai Rating Kos minimal 3.2',
+        progressText: (st) => `★${st.rating.toFixed(1)}/3.2`,
+        isDone: (st) => Number(st.rating.toFixed(1)) >= 3.2,
+      },
+    ],
+  }),
+  makeChapter({
+    id: 5,
+    title: 'Level 5: Keakraban & Modal',
+    narrative: 'Dengarkan cerita anak kos, adopsi peliharaan, dan kumpulkan modal ekspansi.',
+    objectiveLabel: '2 Side-Story, 1 peliharaan, & omset Rp 500rb',
+    rewardMoney: 250_000,
+    rewardRating: 0.2,
+    missions: [
+      {
+        id: 'l5_sidestory',
+        label: 'Selesaikan 2 cerita pribadi / Side-Story (ajak ngobrol anak kos)',
         progressText: (st) => `${Math.min(2, ensureStoryProgress(st).completedSideStories.length)}/2`,
         isDone: (st) => ensureStoryProgress(st).completedSideStories.length >= 2,
       },
       {
-        id: 'l4_cat',
-        label: 'Adopsi peliharaan kos — Kucing / Anjing Pug (HP → Toko Online → Peliharaan)',
+        id: 'l5_pet',
+        label: 'Adopsi 1 peliharaan kos (Kucing / Anjing Pug) di HP → Toko Online → Peliharaan',
         progressText: (st) => (st.hasPetCat || st.hasPetDog ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.hasPetCat || st.hasPetDog),
       },
       {
-        id: 'l4_rating',
-        label: 'Capai Rating Kos minimal 3.8',
-        progressText: (st) => `★${st.rating.toFixed(1)}/3.8`,
-        isDone: (st) => Number(st.rating.toFixed(1)) >= 3.8,
-      },
-    ],
-  }),
-
-  makeChapter({
-    id: 5,
-    title: 'Level 5: Naik Tingkat ke Lantai 2',
-    narrative:
-      'Permintaan kamar makin membludak! Buka HP → Renovasi → Ekspansi untuk membangun Ekspansi Lantai 2, lalu isi kasur & ramaikan kamar baru. Dana belum cukup? Ajukan KUR Lantai 2 di m-Banking → Pinjaman!',
-    objectiveLabel: 'Selesaikan 2 misi ekspansi Lantai 2',
-    rewardMoney: 400_000,
-    rewardRating: 0.3,
-    missions: [
-      {
-        id: 'l5_floor2',
-        label: 'Bangun Ekspansi Lantai 2 (HP → Renovasi → Ekspansi)',
-        progressText: (st) => (st.upgrades.lantai_2 ? '1/1' : '0/1'),
-        isDone: (st) => Boolean(st.upgrades.lantai_2),
-      },
-      {
-        id: 'l5_tenants',
-        label: 'Miliki minimal 4 penghuni aktif',
-        progressText: (st) => `${Math.min(4, st.rooms.filter((r) => r.tenant !== null).length)}/4`,
-        isDone: (st) => st.rooms.filter((r) => r.tenant !== null).length >= 4,
+        id: 'l5_income',
+        label: 'Kumpulkan total omset minimal Rp 500.000',
+        progressText: (st) => `${Math.min(500, Math.floor(st.totalEarned / 1_000))}rb/500rb`,
+        isDone: (st) => st.totalEarned >= 500_000,
       },
     ],
   }),
   makeChapter({
     id: 6,
-    title: 'Level 6: Juragan Blok B & Usaha Sampingan',
-    narrative:
-      'Lahan sebelah kos siap diakuisisi! Beli Lahan Blok B, buka Warung Makan atau Laundry Kiloan, dan layani pelanggan.',
-    objectiveLabel: 'Selesaikan 3 misi Blok B & usaha sampingan',
-    rewardMoney: 500_000,
-    rewardRating: 0.3,
+    title: 'Level 6: Kamar Lengkap Semua',
+    narrative: 'Pastikan semua kamar Lantai 1 benar-benar lengkap, bukan cuma terisi.',
+    objectiveLabel: 'Lengkapi 5 kebutuhan pokok di 3 kamar Lantai 1',
+    rewardMoney: 250_000,
+    rewardRating: 0.2,
     missions: [
       {
-        id: 'l6_blokb',
-        label: 'Beli Lahan Baru Blok B (jalan ke trotoar kanan kos & klik papan TANAH DIJUAL)',
-        progressText: (st) => (st.upgrades.lahan_baru ? '1/1' : '0/1'),
-        isDone: (st) => Boolean(st.upgrades.lahan_baru),
-      },
-      {
-        id: 'l6_biz',
-        label: 'Buka usaha sampingan Warung / Laundry (HP → Renovasi → Ekspansi)',
-        progressText: (st) => (st.sideBusiness !== 'none' ? '1/1' : '0/1'),
-        isDone: (st) => st.sideBusiness !== 'none',
-      },
-      {
-        id: 'l6_serve',
-        label: 'Layani minimal 5 pelanggan Warung/Laundry',
-        progressText: (st) => {
-          const sp = ensureStoryProgress(st);
-          const served =
-            (sp.warungServedCount ?? 0) +
-            (sp.laundryServedCount ?? 0) +
-            (st.laundry?.todayCustomersServed ?? 0);
-          return `${Math.min(5, served)}/5`;
-        },
-        isDone: (st) => {
-          const sp = ensureStoryProgress(st);
-          const served =
-            (sp.warungServedCount ?? 0) +
-            (sp.laundryServedCount ?? 0) +
-            (st.laundry?.todayCustomersServed ?? 0);
-          return served >= 5;
-        },
+        id: 'l6_essentials_all',
+        label: 'Lengkapi 5 kebutuhan pokok di seluruh 3 kamar Lantai 1',
+        progressText: (st) => `${Math.min(3, essentialsDone(st, 1))}/3 kamar`,
+        isDone: (st) => essentialsDone(st, 1) >= 3,
       },
     ],
   }),
   makeChapter({
     id: 7,
-    title: 'Level 7: Kalahkan Rival Juragan Somad',
-    narrative:
-      'Kos sudah besar dan sibuk! Rekrut Kang Ujang, tambah penghuni, dan salip reputasi Kos Melati Seberang.',
-    objectiveLabel: 'Selesaikan 3 misi menyaingi rival',
-    rewardMoney: 750_000,
-    rewardRating: 0.35,
+    title: 'Level 7: Reputasi Naik',
+    narrative: 'Kos yang rapi mulai dikenal. Naikkan rating sedikit lagi.',
+    objectiveLabel: 'Capai Rating Kos minimal 3.6',
+    rewardMoney: 250_000,
+    rewardRating: 0.2,
     missions: [
       {
-        id: 'l7_staff',
-        label: 'Rekrut Kang Ujang sebagai penjaga kos (HP → Staf Kos)',
-        progressText: (st) => (st.staffHired ? '1/1' : '0/1'),
-        isDone: (st) => Boolean(st.staffHired),
-      },
-      {
-        id: 'l7_tenants',
-        label: 'Miliki minimal 6 penghuni aktif',
-        progressText: (st) => `${Math.min(6, st.rooms.filter((r) => r.tenant !== null).length)}/6`,
-        isDone: (st) => st.rooms.filter((r) => r.tenant !== null).length >= 6,
-      },
-      {
         id: 'l7_rating',
-        label: 'Capai Rating Kos minimal 4.4',
-        progressText: (st) => `★${st.rating.toFixed(1)}/4.4`,
-        isDone: (st) => Number(st.rating.toFixed(1)) >= 4.4,
+        label: 'Capai Rating Kos minimal 3.6',
+        progressText: (st) => `★${st.rating.toFixed(1)}/3.6`,
+        isDone: (st) => Number(st.rating.toFixed(1)) >= 3.6,
       },
     ],
   }),
   makeChapter({
     id: 8,
-    title: 'Level 8: Juragan Kos Legendaris',
-    narrative:
-      'Kosanmu kini jadi kebanggaan se-kecamatan! Penuhi standar tertinggi untuk naik ke jenjang Juragan Master (Level 9–100).',
-    objectiveLabel: 'Selesaikan 4 misi juragan legendaris',
-    rewardMoney: 1_500_000,
+    title: 'Level 8: Cerita Anak Kos',
+    narrative: 'Makin banyak penghuni, makin banyak cerita. Dengarkan mereka.',
+    objectiveLabel: 'Selesaikan 4 Side-Story',
+    rewardMoney: 300_000,
     rewardRating: 0.2,
     missions: [
       {
-        id: 'l8_both',
-        label: 'Miliki Ekspansi Lantai 2 & Lahan Blok B (HP → Renovasi → Ekspansi)',
-        progressText: (st) => {
-          const n = (st.upgrades.lantai_2 ? 1 : 0) + (st.upgrades.lahan_baru ? 1 : 0);
-          return `${n}/2`;
-        },
-        isDone: (st) => Boolean(st.upgrades.lantai_2 && st.upgrades.lahan_baru),
-      },
-      {
-        id: 'l8_tenants',
-        label: 'Miliki minimal 7 penghuni aktif',
-        progressText: (st) => `${Math.min(7, st.rooms.filter((r) => r.tenant !== null).length)}/7`,
-        isDone: (st) => st.rooms.filter((r) => r.tenant !== null).length >= 7,
-      },
-      {
-        id: 'l8_income',
-        label: 'Capai total omset minimal Rp 15.000.000',
-        progressText: (st) => `${Math.min(15, Math.floor(st.totalEarned / 1_000_000))}/15jt`,
-        isDone: (st) => st.totalEarned >= 15_000_000,
-      },
-      {
-        id: 'l8_rating',
-        label: 'Capai Rating Kos minimal 4.8',
-        progressText: (st) => `★${st.rating.toFixed(1)}/4.8`,
-        isDone: (st) => Number(st.rating.toFixed(1)) >= 4.8,
-      },
-    ],
-  }),
-  makeChapter({
-    id: 9,
-    title: 'Level 9: Renovasi Kolam Koi Mewah',
-    narrative:
-      'Zona Kedua (Blok B) sudah di tangan! Bongkar kolam lama di kiri dan bangun Kolam Koi Mewah Tengah sebagai ikon kosanmu.',
-    objectiveLabel: 'Bangun Kolam Koi Mewah & tambah penghuni',
-    rewardMoney: 650_000,
-    rewardRating: 0.2,
-    missions: [
-      {
-        id: 'l9_kolam',
-        label: 'Bangun Kolam Koi Mewah Tengah (HP → Renovasi → Taman & Hiasan)',
-        progressText: (st) => (st.upgrades.kolam_mewah ? '1/1' : '0/1'),
-        isDone: (st) => Boolean(st.upgrades.kolam_mewah),
-      },
-      {
-        id: 'l9_side',
-        label: 'Selesaikan minimal 4 cerita pribadi / Side-Story (ajak ngobrol anak kos)',
+        id: 'l8_sidestory',
+        label: 'Selesaikan minimal 4 cerita pribadi / Side-Story',
         progressText: (st) => `${Math.min(4, ensureStoryProgress(st).completedSideStories.length)}/4`,
         isDone: (st) => ensureStoryProgress(st).completedSideStories.length >= 4,
       },
     ],
   }),
   makeChapter({
-    id: 10,
-    title: 'Level 10: Menara Kembar Blok B',
-    narrative:
-      'Antrean pencari kos makin panjang setelah Kolam Koi viral! Bangun Lantai 2 Blok B (Kamar 401–403) untuk kapasitas 12 kamar.',
-    objectiveLabel: 'Ekspansi Lantai 2 Blok B & ramaikan kamar',
-    rewardMoney: 900_000,
-    rewardRating: 0.25,
+    id: 9,
+    title: 'Level 9: Kumpulkan Modal Ekspansi',
+    narrative: 'Lantai 2 butuh dana. Kumpulkan modal dulu sebelum membangun.',
+    objectiveLabel: 'Capai total omset Rp 1.500.000',
+    rewardMoney: 300_000,
+    rewardRating: 0.2,
     missions: [
       {
-        id: 'l10_b2',
-        label: 'Bangun Ekspansi Lantai 2 Blok B (HP → Renovasi → Ekspansi)',
-        progressText: (st) => (st.upgrades.blok_b_lantai_2 ? '1/1' : '0/1'),
-        isDone: (st) => Boolean(st.upgrades.blok_b_lantai_2),
+        id: 'l9_income',
+        label: 'Capai total omset minimal Rp 1.500.000',
+        progressText: (st) => `${Math.min(15, Math.floor(st.totalEarned / 100_000) / 10)}jt/1,5jt`,
+        isDone: (st) => st.totalEarned >= 1_500_000,
       },
+    ],
+  }),
+
+  // === EKSPANSI BESAR PERTAMA (kelipatan 10) ===
+  makeChapter({
+    id: 10,
+    title: 'Level 10: Ekspansi Besar — Bangun Lantai 2',
+    narrative:
+      'Kos Lantai 1 sudah penuh dan lengkap. Inilah saatnya ekspansi besar: bangun Lantai 2 Blok A (+3 kamar 201–203). Dana kurang? Ajukan KUR di m-Banking → Pinjaman.',
+    objectiveLabel: 'Ekspansi Besar: Bangun Lantai 2 Blok A',
+    rewardMoney: 600_000,
+    rewardRating: 0.3,
+    missions: [
       {
-        id: 'l10_occ',
-        label: 'Miliki minimal 9 penghuni aktif',
-        progressText: (st) => `${Math.min(9, st.rooms.filter((r) => r.tenant !== null).length)}/9`,
-        isDone: (st) => st.rooms.filter((r) => r.tenant !== null).length >= 9,
+        id: 'l10_floor2',
+        label: 'Bangun Ekspansi Lantai 2 Blok A (HP → Renovasi → Ekspansi)',
+        progressText: (st) => (st.upgrades.lantai_2 ? '1/1' : '0/1'),
+        isDone: (st) => Boolean(st.upgrades.lantai_2),
       },
     ],
   }),
 
   makeChapter({
     id: 11,
-    title: 'Level 11: Kunjungan Vlogger & Viral Sekota',
-    narrative:
-      'Seorang vlogger properti penasaran dengan kosanmu yang punya taman, kolam mewah, dan usaha sampingan ramai!',
-    objectiveLabel: 'Buktikan layanan prima ke warga & pelanggan',
-    rewardMoney: 800_000,
+    title: 'Level 11: Isi Lantai 2',
+    narrative: 'Kamar baru sudah berdiri. Isi supaya kos makin ramai.',
+    objectiveLabel: 'Isi minimal 2 kamar di Lantai 2',
+    rewardMoney: 300_000,
     rewardRating: 0.2,
     missions: [
       {
-        id: 'l11_served',
-        label: 'Layani total 15 pelanggan Warung/Laundry',
-        progressText: (st) => {
-          const sp = ensureStoryProgress(st);
-          const served = (sp.warungServedCount ?? 0) + (sp.laundryServedCount ?? 0) + (st.laundry?.todayCustomersServed ?? 0);
-          return `${Math.min(15, served)}/15`;
-        },
-        isDone: (st) => {
-          const sp = ensureStoryProgress(st);
-          return (sp.warungServedCount ?? 0) + (sp.laundryServedCount ?? 0) + (st.laundry?.todayCustomersServed ?? 0) >= 15;
-        },
-      },
-      {
-        id: 'l11_greet',
-        label: 'Sapa total 10 warga sekitar',
-        progressText: (st) => `${Math.min(10, ensureStoryProgress(st).passersbyGreetedCount ?? 0)}/10`,
-        isDone: (st) => (ensureStoryProgress(st).passersbyGreetedCount ?? 0) >= 10,
+        id: 'l11_fill2',
+        label: 'Isi minimal 2 kamar di Lantai 2 (201–203)',
+        progressText: (st) => `${Math.min(2, filledRooms(st, 2))}/2`,
+        isDone: (st) => filledRooms(st, 2) >= 2,
       },
     ],
   }),
   makeChapter({
     id: 12,
-    title: 'Level 12: Harmoni Keluarga Besar Kos',
-    narrative:
-      'Dengan hampir semua kamar terisi, keakraban Juragan dengan anak kos jadi kunci agar semua betah jangka panjang.',
-    objectiveLabel: 'Dengarkan 6 Side-Story & jaga 10 penghuni',
-    rewardMoney: 1_000_000,
+    title: 'Level 12: Penghuni Bertambah',
+    narrative: 'Kos dua lantai butuh lebih banyak penghuni.',
+    objectiveLabel: 'Miliki minimal 6 penghuni aktif',
+    rewardMoney: 350_000,
     rewardRating: 0.2,
     missions: [
       {
-        id: 'l12_side',
-        label: 'Selesaikan minimal 6 cerita pribadi / Side-Story (ajak ngobrol anak kos)',
-        progressText: (st) => `${Math.min(6, ensureStoryProgress(st).completedSideStories.length)}/6`,
-        isDone: (st) => ensureStoryProgress(st).completedSideStories.length >= 6,
-      },
-      {
-        id: 'l12_occ',
-        label: 'Miliki minimal 10 penghuni aktif',
-        progressText: (st) => `${Math.min(10, st.rooms.filter((r) => r.tenant !== null).length)}/10`,
-        isDone: (st) => st.rooms.filter((r) => r.tenant !== null).length >= 10,
+        id: 'l12_tenants',
+        label: 'Miliki minimal 6 penghuni aktif',
+        progressText: (st) => `${Math.min(6, totalTenants(st))}/6`,
+        isDone: (st) => totalTenants(st) >= 6,
       },
     ],
   }),
   makeChapter({
     id: 13,
-    title: 'Level 13: Lomba Kos Terbaik se-Kecamatan',
-    narrative:
-      'Pak RT mendaftarkan kosanmu ke Lomba Indekos Bersih & Estetik tingkat Kecamatan! Pastikan semua fasilitas puncak aktif.',
-    objectiveLabel: 'Lengkapi fasilitas unggulan & omset Rp 25jt',
-    rewardMoney: 1_200_000,
+    title: 'Level 13: Rating Makin Baik',
+    narrative: 'Kos dua lantai yang rapi menarik perhatian.',
+    objectiveLabel: 'Capai Rating Kos minimal 4.0',
+    rewardMoney: 350_000,
     rewardRating: 0.2,
     missions: [
       {
-        id: 'l13_income',
-        label: 'Capai total omset minimal Rp 25.000.000',
-        progressText: (st) => `${Math.min(25, Math.floor(st.totalEarned / 1_000_000))}/25jt`,
-        isDone: (st) => st.totalEarned >= 25_000_000,
-      },
-      {
-        id: 'l13_pets',
-        label: 'Adopsi Kucing & Anjing Pug sebagai maskot kos (HP → Toko Online → Peliharaan)',
-        progressText: (st) => `${(st.hasPetCat ? 1 : 0) + (st.hasPetDog ? 1 : 0)}/2`,
-        isDone: (st) => Boolean(st.hasPetCat && st.hasPetDog),
+        id: 'l13_rating',
+        label: 'Capai Rating Kos minimal 4.0',
+        progressText: (st) => `★${st.rating.toFixed(1)}/4.0`,
+        isDone: (st) => Number(st.rating.toFixed(1)) >= 4.0,
       },
     ],
   }),
   makeChapter({
     id: 14,
-    title: 'Level 14: Kerajaan Bisnis Terpadu',
-    narrative:
-      'Kos, Warung, dan Laundry kini berjalan bak ekosistem bisnis mandiri yang disegani para pengusaha muda sekitar.',
-    objectiveLabel: 'Layani 25 pelanggan & selesaikan 5 keluhan',
-    rewardMoney: 1_400_000,
+    title: 'Level 14: Omset Meningkat',
+    narrative: 'Pendapatan kos mulai stabil.',
+    objectiveLabel: 'Capai total omset Rp 5.000.000',
+    rewardMoney: 400_000,
     rewardRating: 0.2,
     missions: [
       {
-        id: 'l14_served',
-        label: 'Layani total 25 pelanggan Warung/Laundry',
-        progressText: (st) => {
-          const sp = ensureStoryProgress(st);
-          const served = (sp.warungServedCount ?? 0) + (sp.laundryServedCount ?? 0) + (st.laundry?.todayCustomersServed ?? 0);
-          return `${Math.min(25, served)}/25`;
-        },
-        isDone: (st) => {
-          const sp = ensureStoryProgress(st);
-          return (sp.warungServedCount ?? 0) + (sp.laundryServedCount ?? 0) + (st.laundry?.todayCustomersServed ?? 0) >= 25;
-        },
-      },
-      {
-        id: 'l14_comp',
-        label: 'Selesaikan total 5 keluhan atau perbaikan kamar',
-        progressText: (st) => `${Math.min(5, ensureStoryProgress(st).complaintsResolvedCount)}/5`,
-        isDone: (st) => ensureStoryProgress(st).complaintsResolvedCount >= 5,
+        id: 'l14_income',
+        label: 'Capai total omset minimal Rp 5.000.000',
+        progressText: (st) => `${Math.min(5, Math.floor(st.totalEarned / 1_000_000))}jt/5jt`,
+        isDone: (st) => st.totalEarned >= 5_000_000,
       },
     ],
   }),
@@ -489,29 +389,218 @@ export const CORE_LEVELS: StoryChapter[] = [
     id: 15,
     title: 'Level 15: Taipan Properti Nusantara',
     narrative:
-      'Dari kos 3 kamar kumuh warisan keluarga, kini namamu melegenda di seluruh kota! Siap menembus puncak Master Level 16–100.',
-    objectiveLabel: 'Tembus omset Rp 35jt & Rating 4.9',
+      'Dari kos 3 kamar kumuh warisan keluarga, kini namamu mulai dikenal. Siap menembus puncak Master Level 16–100.',
+    objectiveLabel: 'Rating 4.4 & selesaikan 6 Side-Story',
     rewardMoney: 2_000_000,
     rewardRating: 0.25,
     missions: [
       {
-        id: 'l15_income',
-        label: 'Capai total omset minimal Rp 35.000.000',
-        progressText: (st) => `${Math.min(35, Math.floor(st.totalEarned / 1_000_000))}/35jt`,
-        isDone: (st) => st.totalEarned >= 35_000_000,
+        id: 'l15_rating',
+        label: 'Capai Rating Kos minimal 4.4',
+        progressText: (st) => `★${st.rating.toFixed(1)}/4.4`,
+        isDone: (st) => Number(st.rating.toFixed(1)) >= 4.4,
       },
       {
-        id: 'l15_rating',
+        id: 'l15_side',
+        label: 'Selesaikan minimal 6 cerita pribadi / Side-Story',
+        progressText: (st) => `${Math.min(6, ensureStoryProgress(st).completedSideStories.length)}/6`,
+        isDone: (st) => ensureStoryProgress(st).completedSideStories.length >= 6,
+      },
+    ],
+  }),
+];
+
+/**
+ * Bab ekspansi besar — hanya di level kelipatan 10 (20, 30, … 100).
+ * Level lain (16–100) tetap dihasilkan otomatis oleh `buildMasterLevel` di `story.ts`.
+ */
+export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
+  20: makeChapter({
+    id: 20,
+    title: 'Level 20: Ekspansi Besar — Lahan Blok B',
+    narrative:
+      'Antrean pencari kos makin panjang. Ekspansi besar berikutnya: akuisisi lahan sebelah dan bangun Blok B (+3 kamar VIP 301–303).',
+    objectiveLabel: 'Ekspansi Besar: Beli Lahan Blok B',
+    rewardMoney: 1_200_000,
+    rewardRating: 0.3,
+    missions: [
+      {
+        id: 'l20_blokb',
+        label: 'Beli Lahan Baru Blok B (jalan ke trotoar kanan kos & klik papan TANAH DIJUAL)',
+        progressText: (st) => (st.upgrades.lahan_baru ? '1/1' : '0/1'),
+        isDone: (st) => Boolean(st.upgrades.lahan_baru),
+      },
+    ],
+  }),
+  30: makeChapter({
+    id: 30,
+    title: 'Level 30: Ekspansi Besar — Laundry Kiloan',
+    narrative:
+      'Blok B sudah berdiri dan terisi. Ekspansi besar berikutnya: buka usaha Laundry Kiloan (butuh penjaga kos Kang Ujang).',
+    objectiveLabel: 'Ekspansi Besar: Buka Laundry Kiloan',
+    rewardMoney: 1_500_000,
+    rewardRating: 0.3,
+    missions: [
+      {
+        id: 'l30_laundry',
+        label: 'Buka Laundry Kiloan di Blok B (butuh Kang Ujang sebagai penjaga kos)',
+        progressText: (st) => (st.sideBusiness === 'laundry' ? '1/1' : '0/1'),
+        isDone: (st) => st.sideBusiness === 'laundry',
+      },
+    ],
+  }),
+  40: makeChapter({
+    id: 40,
+    title: 'Level 40: Ekspansi Besar — Lantai 2 Blok B',
+    narrative:
+      'Kapasitas Blok B masih bisa digandakan. Ekspansi besar berikutnya: bangun Lantai 2 Blok B (Kamar 401–403) — total 12 kamar.',
+    objectiveLabel: 'Ekspansi Besar: Bangun Lantai 2 Blok B',
+    rewardMoney: 1_800_000,
+    rewardRating: 0.3,
+    missions: [
+      {
+        id: 'l40_b2',
+        label: 'Bangun Ekspansi Lantai 2 Blok B (HP → Renovasi → Ekspansi)',
+        progressText: (st) => (st.upgrades.blok_b_lantai_2 ? '1/1' : '0/1'),
+        isDone: (st) => Boolean(st.upgrades.blok_b_lantai_2),
+      },
+    ],
+  }),
+  50: makeChapter({
+    id: 50,
+    title: 'Level 50: Ekspansi Besar — Kolam Koi Mewah',
+    narrative:
+      'Kos 12 kamar butuh ikon. Ekspansi besar berikutnya: bangun Kolam Koi Mewah Tengah sebagai wajah kosanmu.',
+    objectiveLabel: 'Ekspansi Besar: Bangun Kolam Koi Mewah',
+    rewardMoney: 2_200_000,
+    rewardRating: 0.35,
+    missions: [
+      {
+        id: 'l50_kolam',
+        label: 'Bangun Kolam Koi Mewah Tengah (HP → Renovasi → Taman & Hiasan)',
+        progressText: (st) => (st.upgrades.kolam_mewah ? '1/1' : '0/1'),
+        isDone: (st) => Boolean(st.upgrades.kolam_mewah),
+      },
+    ],
+  }),
+  60: makeChapter({
+    id: 60,
+    title: 'Level 60: Ekspansi Besar — Laundry Premium',
+    narrative:
+      'Laundry makin ramai. Ekspansi besar berikutnya: naikkan ke gedung Laundry Premium.',
+    objectiveLabel: 'Ekspansi Besar: Upgrade Laundry Premium',
+    rewardMoney: 2_600_000,
+    rewardRating: 0.35,
+    missions: [
+      {
+        id: 'l60_premium',
+        label: 'Upgrade Laundry Premium (butuh Mbak Rini & min. 10 pelanggan)',
+        progressText: (st) => (st.upgrades.laundry_mewah ? '1/1' : '0/1'),
+        isDone: (st) => Boolean(st.upgrades.laundry_mewah),
+      },
+      {
+        id: 'l60_refill',
+        label: 'Isi ulang kamar (total 16 penghuni dilayani)',
+        progressText: (st) => `${Math.min(16, st.tenantsServed)}/16`,
+        isDone: (st) => st.tenantsServed >= 16,
+      },
+    ],
+  }),
+  70: makeChapter({
+    id: 70,
+    title: 'Level 70: Ekspansi Besar — Fasad Mewah',
+    narrative:
+      'Saatnya kos terlihat sekelas hotel butik. Ekspansi besar berikutnya: Renovasi Kos Mewah Modern.',
+    objectiveLabel: 'Ekspansi Besar: Pasang Fasad Mewah',
+    rewardMoney: 3_000_000,
+    rewardRating: 0.4,
+    missions: [
+      {
+        id: 'l70_fasad',
+        label: 'Pasang Renovasi Kos Mewah Modern / Fasad Mewah (HP → Renovasi → Cat & Fasad)',
+        progressText: (st) => (st.upgrades.fasad_mewah ? '1/1' : '0/1'),
+        isDone: (st) => Boolean(st.upgrades.fasad_mewah),
+      },
+    ],
+  }),
+  80: makeChapter({
+    id: 80,
+    title: 'Level 80: Ekspansi Besar — Kapasitas Maksimal',
+    narrative:
+      'Semua blok berdiri. Ekspansi besar berikutnya: penuhi seluruh 12 kamar dan tembus omset Rp 85 juta.',
+    objectiveLabel: 'Ekspansi Besar: 12 kamar penuh & omset Rp 85 juta',
+    rewardMoney: 3_500_000,
+    rewardRating: 0.4,
+    missions: [
+      {
+        id: 'l80_income',
+        label: 'Capai total omset Rp 85 juta',
+        progressText: (st) => `${Math.min(85, Math.floor(st.totalEarned / 1_000_000))}/85jt`,
+        isDone: (st) => st.totalEarned >= 85_000_000,
+      },
+      {
+        id: 'l80_tenants',
+        label: 'Miliki 12 kamar terisi penghuni',
+        progressText: (st) => `${Math.min(12, totalTenants(st))}/12`,
+        isDone: (st) => totalTenants(st) >= 12,
+      },
+      {
+        id: 'l80_premium',
+        label: 'Miliki minimal 2 fasilitas premium (Fasad, Kolam, Laundry Premium, Lt.2, Blok B)',
+        progressText: (st) => `${Math.min(2, premiumCount(st))}/2`,
+        isDone: (st) => premiumCount(st) >= 2,
+      },
+    ],
+  }),
+  90: makeChapter({
+    id: 90,
+    title: 'Level 90: Ekspansi Besar — Reputasi Kota',
+    narrative:
+      'Kosmu mulai dibicarakan se-kota. Ekspansi besar berikutnya: reputasi puncak dan pelanggan setia.',
+    objectiveLabel: 'Ekspansi Besar: Rating 4.9 & 50 Side-Story',
+    rewardMoney: 4_000_000,
+    rewardRating: 0.45,
+    missions: [
+      {
+        id: 'l90_rating',
         label: 'Capai Rating Kos minimal 4.9',
         progressText: (st) => `★${st.rating.toFixed(1)}/4.9`,
         isDone: (st) => Number(st.rating.toFixed(1)) >= 4.9,
       },
       {
-        id: 'l15_side',
-        label: 'Selesaikan minimal 8 cerita pribadi / Side-Story (ajak ngobrol anak kos)',
-        progressText: (st) => `${Math.min(8, ensureStoryProgress(st).completedSideStories.length)}/8`,
-        isDone: (st) => ensureStoryProgress(st).completedSideStories.length >= 8,
+        id: 'l90_side',
+        label: 'Selesaikan minimal 50 cerita pribadi / Side-Story',
+        progressText: (st) => `${Math.min(50, ensureStoryProgress(st).completedSideStories.length)}/50`,
+        isDone: (st) => ensureStoryProgress(st).completedSideStories.length >= 50,
       },
     ],
   }),
-];
+  100: makeChapter({
+    id: 100,
+    title: 'Level 100: Ekspansi Besar — Juragan Sejati',
+    narrative: 'Puncak perjalanan: kos legendaris dengan omset Rp 100 juta.',
+    objectiveLabel: 'Ekspansi Besar: omset Rp 100 juta & Rating 5.0',
+    rewardMoney: 5_000_000,
+    rewardRating: 0.5,
+    missions: [
+      {
+        id: 'l100_income',
+        label: 'Capai total omset Rp 100 juta',
+        progressText: (st) => `${Math.min(100, Math.floor(st.totalEarned / 1_000_000))}/100jt`,
+        isDone: (st) => st.totalEarned >= 100_000_000,
+      },
+      {
+        id: 'l100_rating',
+        label: 'Capai Rating Kos 5.0',
+        progressText: (st) => `★${st.rating.toFixed(1)}/5.0`,
+        isDone: (st) => Number(st.rating.toFixed(1)) >= 5.0,
+      },
+      {
+        id: 'l100_premium',
+        label: 'Miliki minimal 2 fasilitas premium',
+        progressText: (st) => `${Math.min(2, premiumCount(st))}/2`,
+        isDone: (st) => premiumCount(st) >= 2,
+      },
+    ],
+  }),
+};

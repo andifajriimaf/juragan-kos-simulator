@@ -8,7 +8,7 @@ import {
 } from './masterBeats.ts';
 import { TRAIT_LABELS } from './traits.ts';
 import { CHARACTER_ARCS } from './arcs.ts';
-import { CORE_LEVELS } from './coreLevels.ts';
+import { CORE_LEVELS, EXPANSION_LEVELS } from './coreLevels.ts';
 
 export interface StoryMission {
   id: string;
@@ -432,7 +432,7 @@ export const STORY_CHAPTERS: StoryChapter[] = [
   ...Array.from({ length: MAX_STORY_LEVEL - CORE_LEVELS.length }, (_, idx) =>
     buildMasterLevel(CORE_LEVELS.length + 1 + idx)
   ),
-];
+].map((ch) => EXPANSION_LEVELS[ch.id] ?? ch);
 
 export function getActiveChapter(state: GameState): StoryChapter | null {
   const sp = ensureStoryProgress(state);
