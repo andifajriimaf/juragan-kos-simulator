@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
+import { addPropContactShadow } from './buildingContactShadows';
 
 export interface RealisticPropsHost {
   readonly scene: THREE.Scene;
@@ -139,6 +140,8 @@ function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<typeof cre
           }
         });
         mount.group.add(clone);
+        // Pangkal pohon GLB juga diberi bayangan kontak lembut (group.clear di atas menghapus decal awal).
+        addPropContactShadow(mount.group, 0, 0, 0.95 * mount.scale);
       });
     });
   });

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import './style.css';
-import { setTextureMaxAnisotropy } from './world/stylized';
+import { setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
+import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { getSeasonForDay, pickWeatherForSeason } from './game/core/seasons.ts';
 import {
   CameraDistancePreset,
@@ -547,6 +548,9 @@ class JuraganKosGame {
     // Desktop boleh anisotropi 8 (tekstur tajam saat dilihat miring); HP dibatasi 4 demi suhu.
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     setTextureMaxAnisotropy(this.isMobileDevice ? Math.min(4, maxAniso) : maxAniso);
+    // Desktop: tekstur prosedural digambar 1.5× lebih besar supaya tidak blur saat kamera dekat.
+    // HP tetap 1× demi memori & waktu muat.
+    setTextureQualityScale(this.isMobileDevice ? 1 : 1.5);
     this.world = new KosWorld();
     let savedGfx: string | null = null;
     try {
@@ -558,58 +562,139 @@ class JuraganKosGame {
     this.applyGraphicsPreset(this.graphicsLite, false);
     // Procedural HDRI Sky Environment Map via PMREMGenerator (deferred after first frame so boot loader stays smooth; skip on Android GPUs)
     if (!this.isAndroidDevice) {
-      window.setTimeout(() => {
-        try {
-          const pmrem = new THREE.PMREMGenerator(this.renderer);
-          pmrem.compileEquirectangularShader();
-          const envScene = new THREE.Scene();
-          const envGeo = new THREE.SphereGeometry(20, 24, 16);
-          const envMat = new THREE.ShaderMaterial({
-            side: THREE.BackSide,
-            uniforms: {
-              topColor: { value: new THREE.Color(0x5ea9e8) },
-              horizonColor: { value: new THREE.Color(0xfff1dc) },
-              bottomColor: { value: new THREE.Color(0x7c6550) },
-              sunDir: { value: new THREE.Vector3(0.5, 0.72, 0.48).normalize() },
-            },
-            vertexShader: `
-              varying vec3 vWorldPos;
-              void main() {
-                vWorldPos = position;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-              }
-            `,
-            fragmentShader: `
-              uniform vec3 topColor;
-              uniform vec3 horizonColor;
-              uniform vec3 bottomColor;
-              uniform vec3 sunDir;
-              varying vec3 vWorldPos;
-              void main() {
-                vec3 dir = normalize(vWorldPos);
-                float h = dir.y;
-                vec3 col = h >= 0.0
-                  ? mix(horizonColor, topColor, pow(clamp(h, 0.0, 1.0), 0.55))
-                  : mix(horizonColor, bottomColor, pow(clamp(-h, 0.0, 1.0), 0.5));
-                float sunDot = max(dot(dir, sunDir), 0.0);
-                col += vec3(1.0, 0.92, 0.76) * pow(sunDot, 24.0) * 1.6;
-                gl_FragColor = vec4(col, 1.0);
-              }
-            `,
-          });
-          envScene.add(new THREE.Mesh(envGeo, envMat));
-          const envRT = pmrem.fromScene(envScene, 0.04);
-          this.world.scene.environment = envRT.texture;
-          (this.world.scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = 0.36;
-          envGeo.dispose();
-          envMat.dispose();
-          pmrem.dispose();
-        } catch {
-          // Fallback safely on restricted WebGL contexts
-        }
-      }, 150);
+      window.setTimeout(() => this.rebuildEnvironmentMap(), 150);
     }
   }
+
+  // ── Environment map dinamis (PMREM) ───────────────────────────────────────
+  private envRT: THREE.WebGLRenderTarget | null = null;
+  private envScene: THREE.Scene | null = null;
+  private envGeo: THREE.SphereGeometry | null = null;
+  private envMat: THREE.ShaderMaterial | null = null;
+  private pmrem: THREE.PMREMGenerator | null = null;
+  private readonly envBuiltTop = new THREE.Color(0x5ea9e8);
+  private readonly envBuiltHorizon = new THREE.Color(0xfff1dc);
+  private readonly envBuiltSunDir = new THREE.Vector3(0.5, 0.72, 0.48);
+  private envRefreshTimer = 0;
+
+  /**
+   * Bangun (atau bangun ulang) environment map dari warna langit & arah matahari saat ini,
+   * supaya pantulan di logam/keramik ikut berubah saat pagi → siang → senja → malam.
+   */
+  private rebuildEnvironmentMap(): void {
+    try {
+      const sky = this.world.getSkyEnv();
+      if (sky) {
+        this.envBuiltTop.copy(sky.top);
+        this.envBuiltHorizon.copy(sky.horizon);
+        this.envBuiltSunDir.copy(sky.sunDir).normalize();
+      }
+      if (!this.envScene) {
+        this.envScene = new THREE.Scene();
+        this.envGeo = new THREE.SphereGeometry(20, 24, 16);
+        this.envMat = new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          uniforms: {
+            topColor: { value: new THREE.Color(0x5ea9e8) },
+            horizonColor: { value: new THREE.Color(0xfff1dc) },
+            bottomColor: { value: new THREE.Color(0x7c6550) },
+            sunDir: { value: new THREE.Vector3(0.5, 0.72, 0.48).normalize() },
+          },
+          vertexShader: `
+            varying vec3 vWorldPos;
+            void main() {
+              vWorldPos = position;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 topColor;
+            uniform vec3 horizonColor;
+            uniform vec3 bottomColor;
+            uniform vec3 sunDir;
+            varying vec3 vWorldPos;
+            void main() {
+              vec3 dir = normalize(vWorldPos);
+              float h = dir.y;
+              vec3 col = h >= 0.0
+                ? mix(horizonColor, topColor, pow(clamp(h, 0.0, 1.0), 0.55))
+                : mix(horizonColor, bottomColor, pow(clamp(-h, 0.0, 1.0), 0.5));
+              float sunDot = max(dot(dir, sunDir), 0.0);
+              col += vec3(1.0, 0.92, 0.76) * pow(sunDot, 24.0) * 1.6;
+              gl_FragColor = vec4(col, 1.0);
+            }
+          `,
+        });
+        this.envScene.add(new THREE.Mesh(this.envGeo, this.envMat));
+      }
+      const envMat = this.envMat;
+      if (!envMat) return;
+      (envMat.uniforms.topColor.value as THREE.Color).copy(this.envBuiltTop);
+      (envMat.uniforms.horizonColor.value as THREE.Color).copy(this.envBuiltHorizon);
+      (envMat.uniforms.sunDir.value as THREE.Vector3).copy(this.envBuiltSunDir).normalize();
+
+      if (!this.pmrem) {
+        this.pmrem = new THREE.PMREMGenerator(this.renderer);
+        this.pmrem.compileEquirectangularShader();
+      }
+      const nextRT = this.pmrem.fromScene(this.envScene, 0.04);
+      const prevRT = this.envRT;
+      this.world.scene.environment = nextRT.texture;
+      this.envRT = nextRT;
+      prevRT?.dispose();
+      (this.world.scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = 0.36;
+    } catch {
+      // Fallback safely on restricted WebGL contexts
+    }
+  }
+
+  /** Cek berkala apakah langit berubah cukup jauh untuk membangun ulang environment map. */
+  private maybeRefreshEnvironmentMap(dt: number): void {
+    if (this.isAndroidDevice) return;
+    this.envRefreshTimer -= dt;
+    if (this.envRefreshTimer > 0) return;
+    this.envRefreshTimer = 1.5;
+    const sky = this.world.getSkyEnv();
+    if (!sky) return;
+    const dTop =
+      Math.abs(sky.top.r - this.envBuiltTop.r) +
+      Math.abs(sky.top.g - this.envBuiltTop.g) +
+      Math.abs(sky.top.b - this.envBuiltTop.b);
+    const dHor =
+      Math.abs(sky.horizon.r - this.envBuiltHorizon.r) +
+      Math.abs(sky.horizon.g - this.envBuiltHorizon.g) +
+      Math.abs(sky.horizon.b - this.envBuiltHorizon.b);
+    const dSun = sky.sunDir.distanceTo(this.envBuiltSunDir);
+    // Ambang lebar: lingkungan hanya dibangun ulang beberapa kali per hari in-game,
+    // jadi pantulan ikut jam tanpa biaya PMREM tiap beberapa detik.
+    if (dTop > 0.16 || dHor > 0.16 || dSun > 0.35) {
+      this.rebuildEnvironmentMap();
+    }
+  }
+
+  /** Render satu frame lewat post-processing (desktop) atau langsung (HP / mode ringan). */
+  private renderScene(): void {
+    if (!this.isMobileDevice && !this.graphicsLite) {
+      if (!this.postProcess) {
+        try {
+          this.postProcess = createPostProcess(this.renderer, this.scene(), this.camera);
+          const size = this.renderer.getSize(new THREE.Vector2());
+          this.postProcess.resize(size.x, size.y, this.renderer.getPixelRatio());
+        } catch {
+          this.postProcess = null;
+          this.postProcessDisabled = true;
+        }
+      }
+      if (this.postProcess) {
+        this.postProcess.render();
+        return;
+      }
+    }
+    this.renderer.render(this.scene(), this.camera);
+  }
+
+  private postProcess: PostProcessRig | null = null;
+  private postProcessDisabled = false;
 
   private initWorldCallbacksAndControls(): void {
     this.world.onOjolParked = () => {
@@ -687,6 +772,7 @@ class JuraganKosGame {
         this.camera.updateProjectionMatrix();
         this.renderer.setPixelRatio(nextDpr);
         this.renderer.setSize(w, h, false);
+        this.postProcess?.resize(w, h, nextDpr);
         this.renderer.domElement.style.width = '100%';
         this.renderer.domElement.style.height = '100%';
         this.renderer.domElement.style.display = 'block';
@@ -3676,6 +3762,8 @@ class JuraganKosGame {
   private laundrySpawnTimer = 2.0;
   private raycastTimer = 0;
   private lastToneExposure = 1.18;
+  /** Jeda antar-refresh shadow map saat ada aktor bergerak (detik). */
+  private shadowActorRefreshTimer = 0;
   private laundryNotifiedOpenDay = -1;
   private laundryNotifiedCloseDay = -1;
   private buDewiRemindDay = -1;
@@ -5999,6 +6087,16 @@ class JuraganKosGame {
     this.controls.dispose();
     this.world.dispose();
     this.dialogue.dispose();
+    this.postProcess?.dispose();
+    this.postProcess = null;
+    this.envRT?.dispose();
+    this.envRT = null;
+    this.envGeo?.dispose();
+    this.envGeo = null;
+    this.envMat?.dispose();
+    this.envMat = null;
+    this.pmrem?.dispose();
+    this.pmrem = null;
     this.renderer.dispose();
   }
 
@@ -6118,15 +6216,26 @@ class JuraganKosGame {
     if (onTitleScreen) this.updateTitleCamera();
     else if (this.introCinActive) this.updateIntroCinematicCamera(dt);
     this.updateRoomDoorLabel();
-    if (this.renderer.shadowMap.enabled && this.world.consumeShadowDirty()) {
-      this.renderer.shadowMap.needsUpdate = true;
+    if (this.renderer.shadowMap.enabled) {
+      if (this.world.consumeShadowDirty()) {
+        this.renderer.shadowMap.needsUpdate = true;
+      } else {
+        // Aktor bergerak → segarkan shadow map berkala supaya bayangan tidak tertinggal.
+        const moved = this.world.hasMovingActors(this.controls.playerPos);
+        this.shadowActorRefreshTimer -= dt;
+        if (moved && !photoModeNow && this.shadowActorRefreshTimer <= 0) {
+          this.shadowActorRefreshTimer = this.isMobileDevice ? 0.2 : 0.08;
+          this.renderer.shadowMap.needsUpdate = true;
+        }
+      }
     }
     const toneExposure = this.world.getToneMappingExposure();
     if (toneExposure !== this.lastToneExposure) {
       this.lastToneExposure = toneExposure;
       this.renderer.toneMappingExposure = toneExposure;
     }
-    this.renderer.render(this.scene(), this.camera);
+    this.maybeRefreshEnvironmentMap(dt);
+    this.renderScene();
     if (onTitleScreen) {
       this.titleBootFramesLeft -= 1;
       if (this.titleBootFramesLeft <= 0) {

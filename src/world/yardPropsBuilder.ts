@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { makeWoodTexture } from './stylized';
 import { getPropTexture } from './propTextures';
 import { tagInteractable } from './kosUtils';
+import { addPropContactShadow } from './buildingContactShadows';
 
 export interface YardPropCollider {
   minX: number;
@@ -83,6 +84,8 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   const bench = new THREE.Group();
   bench.position.set(-4.3, 0, 4.15);
   bench.rotation.y = Math.PI;
+  // Bayangan kontak lembut di bawah bangku taman supaya tidak terlihat melayang.
+  addPropContactShadow(bench, 0, 0, 1.2);
   // Kayu jati taman termakan cuaca: pakai tekstur motif kayu properti yang sudah ada (hemat memori)
   const bWood = host.mat(0xb56b34, 0.76, getPropTexture('wood'));
   // Besi tempa taman: logam sikat, roughness tinggi (kusam kena cuaca) + metalness baja

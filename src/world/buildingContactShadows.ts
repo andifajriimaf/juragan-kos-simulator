@@ -94,3 +94,27 @@ export function addContactShadowDecal(
   parent.add(mesh);
   return mesh;
 }
+
+/**
+ * Bayangan kontak bulat lembut untuk objek kecil (pohon, pot, bangku, properti halaman)
+ * supaya tidak terlihat melayang saat bayangan real-time tidak menutup area itu.
+ * Memakai tekstur & material bersama yang sama dengan decal bangunan (tanpa tekstur baru).
+ */
+export function addPropContactShadow(
+  parent: THREE.Object3D,
+  x: number,
+  z: number,
+  radius: number
+): THREE.Mesh | null {
+  ensureShared();
+  if (!sharedGeo || !sharedMat) return null;
+  const mesh = new THREE.Mesh(sharedGeo, sharedMat);
+  mesh.name = '__propContactShadow';
+  mesh.position.set(x, SHADOW_Y, z);
+  mesh.scale.set(radius, 1, radius);
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.renderOrder = 0;
+  parent.add(mesh);
+  return mesh;
+}

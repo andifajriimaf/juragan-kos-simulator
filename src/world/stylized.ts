@@ -9,6 +9,18 @@ export function setTextureMaxAnisotropy(maxSupported: number) {
   maxTexAnisotropy = Math.max(1, Math.min(8, Math.floor(maxSupported || 1)));
 }
 
+/** Ambil anisotropi maksimum yang sedang berlaku (dipakai juga untuk material GLB). */
+export function getTextureMaxAnisotropy(): number {
+  return maxTexAnisotropy;
+}
+
+let textureQualityScale = 1;
+
+/** Skala resolusi tekstur prosedural (1 = standar HP, 1.5 = desktop lebih tajam). */
+export function setTextureQualityScale(scale: number) {
+  textureQualityScale = Math.max(0.5, Math.min(2, scale));
+}
+
 function createCanvasTex(
   w: number,
   h: number,
@@ -17,10 +29,12 @@ function createCanvasTex(
   repeatY = 1
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  const cw = Math.max(16, Math.round(w * textureQualityScale));
+  const ch = Math.max(16, Math.round(h * textureQualityScale));
+  canvas.width = cw;
+  canvas.height = ch;
   const ctx = canvas.getContext('2d')!;
-  draw(ctx, w, h);
+  draw(ctx, cw, ch);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;

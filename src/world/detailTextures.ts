@@ -10,7 +10,7 @@ import * as THREE from 'three';
  */
 export type DetailTextureKind = 'matte' | 'weave' | 'brushed';
 
-const SIZE = 128;
+const SIZE = 256;
 
 const cache: Partial<Record<DetailTextureKind, THREE.CanvasTexture>> = {};
 
