@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameState } from '../types';
 import { computeLighting } from './lighting.ts';
 import { updateRoofEdgeLights, type RoofEdgeLightRefs } from './roofEdgeLights.ts';
+import { updateGardenLamps, type GardenLampRefs } from './gardenLamps.ts';
 import type { NightLampHalos } from './nightLampHalos';
 import type { RainParticles } from './rainParticles';
 import type { RainWetness } from './rainWetness';
@@ -38,6 +39,8 @@ export interface WeatherSkyHost {
   readonly porchBulbMats: THREE.MeshStandardMaterial[];
   /** Fixture & lampu tepi atap Blok A (menyala saat senja/malam & hujan). */
   readonly roofEdgeLights: RoofEdgeLightRefs | null;
+  /** Fixture & lampu taman di sepanjang halaman & dekat gazebo. */
+  readonly gardenLamps: GardenLampRefs | null;
   readonly playerRig: UmbrellaRig | null;
   readonly streetWalkers: readonly { rig: UmbrellaRig; umbrellaColor: number }[];
   readonly laundryCustomerVisuals: ReadonlyMap<string, { root: THREE.Object3D; rig?: UmbrellaRig | null }>;
@@ -229,6 +232,7 @@ export class WeatherSkySystem {
       bm.emissiveIntensity = bulbGlow;
     }
     updateRoofEdgeLights(host.roofEdgeLights, light);
+    updateGardenLamps(host.gardenLamps, light);
 
     host.scene.background = this.currentSky;
     if (host.scene.fog instanceof THREE.Fog) {
