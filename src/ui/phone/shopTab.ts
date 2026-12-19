@@ -336,6 +336,10 @@ export function renderRenovasiApp(st: GameState, view: ShopTabView): string {
   `;
 }
 
+function themePreviewHex(color: number): string {
+  return `#${color.toString(16).padStart(6, '0')}`;
+}
+
 function renderKosThemeCardsHtml(st: GameState): string {
   const playerLvl = st.testMode ? 10 : getCurrentPlayerLevel(st);
   const hasFloor2 = Boolean(st.upgrades.lantai_2);
@@ -354,10 +358,29 @@ function renderKosThemeCardsHtml(st: GameState): string {
       : !floor2Full && !st.testMode
         ? 'Terkunci · Penuhi Kamar 201–203'
         : `Terkunci (Lv.${t.unlockLevel})`;
+    const previewStateClass = isActive ? 'is-active' : isLocked ? 'is-locked' : '';
+    const previewStateLabel = isActive ? 'Aktif' : isLocked ? 'Terkunci' : '';
+    const previewColors =
+      `--theme-preview-wall:${themePreviewHex(t.wallHex)};` +
+      `--theme-preview-roof:${themePreviewHex(t.roofHex)};` +
+      `--theme-preview-lis:${themePreviewHex(t.fasciaHex)};`;
     return `
       <div class="phone-shop-card ${isActive ? 'installed' : ''}">
         <span class="phone-renov-tag tag-fasad">${isKlasik ? 'Tema Bawaan' : `Tema Fasad · ${needsThemePre ? 'Syarat Lt.2 Penuh' : `Lv.${t.unlockLevel}`}`}</span>
         <div class="phone-shop-card-name">${t.name}</div>
+        <div class="phone-theme-preview ${previewStateClass}" data-theme-preview="${t.id}" style="${previewColors}" role="img" aria-label="Pratinjau warna ${escapeHtml(t.name)}: dinding, genteng, dan lis${isActive ? ', aktif' : isLocked ? ', terkunci' : ''}">
+          <div class="phone-theme-preview-scene" aria-hidden="true">
+            <div class="phone-theme-preview-roof"></div>
+            <div class="phone-theme-preview-wall"><span class="phone-theme-preview-window"></span><span class="phone-theme-preview-door"></span></div>
+            <div class="phone-theme-preview-lis"></div>
+          </div>
+          <div class="phone-theme-preview-legend" aria-hidden="true">
+            <span><i class="preview-wall-key"></i>Dinding</span>
+            <span><i class="preview-roof-key"></i>Genteng</span>
+            <span><i class="preview-lis-key"></i>Lis</span>
+          </div>
+          ${previewStateLabel ? `<span class="phone-theme-preview-state" aria-hidden="true">${previewStateLabel}</span>` : ''}
+        </div>
         <div class="phone-shop-card-meta">${t.description}</div>
         <button data-kos-theme="${t.id}" class="phone-shop-btn ${isActive ? 'done' : isLocked ? 'locked' : canBuy ? 'buy' : 'locked'}" ${isActive || !canBuy ? 'disabled' : ''}>
           ${isActive ? 'Aktif ✓' : isLocked ? lockText : isOwned ? 'Pakai Tema' : formatRp(t.price)}

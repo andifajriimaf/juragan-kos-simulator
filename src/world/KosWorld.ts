@@ -127,6 +127,8 @@ import { EXTERIOR_PAINT_CATALOG, getWallPaint, KOS_THEME_CATALOG, roomHasBed } f
 import { ALL_FURNITURE_TYPES } from '../game/core/furniture';
 import { recordRuntimeError } from '../game/core/errorLog';
 
+const CLASSIC_KOS_THEME = KOS_THEME_CATALOG.find((theme) => theme.id === 'klasik')!;
+
 function logAssetError(context: string, err: unknown): void {
   console.error(context, err);
   try {
@@ -154,14 +156,13 @@ function logAssetError(context: string, err: unknown): void {
 import {
   makeAbandonedWallTexture,
   makeAsphaltBumpTexture,
-  makeNeutralWallTexture,
   makeAsphaltTexture,
   makeBumpTexture,
   makeCrackedCementTexture,
   makeGrassTexture,
   getKosRoofTexture,
+  getKosWallTexture,
   makeWarmFloorTexture,
-  makeWallTexture,
   makeWoodTexture,
 } from './stylized';
 import { getDetailTexture, pickDetailKind } from './detailTextures';
@@ -263,8 +264,6 @@ export class KosWorld {
   private starterRoofPatchGroup = new THREE.Group();
   private starterRenovatedGroup = new THREE.Group();
   private starterWallMat: THREE.MeshStandardMaterial | null = null;
-  private starterCleanWallTex: THREE.Texture | null = null;
-  private starterNeutralWallTex: THREE.Texture | null = null;
   private starterAbandonedWallTex: THREE.Texture | null = null;
   private exteriorFenceMat: THREE.MeshStandardMaterial | null = null;
   private starterVerandaMat: THREE.MeshStandardMaterial | null = null;
@@ -272,6 +271,9 @@ export class KosWorld {
   private starterAbandonedVerandaTex: THREE.Texture | null = null;
   private starterRoofMat: THREE.MeshStandardMaterial | null = null;
   private starterRibMat: THREE.MeshStandardMaterial | null = null;
+  private starterRidgeMat: THREE.MeshStandardMaterial | null = null;
+  private starterGutterMat: THREE.MeshStandardMaterial | null = null;
+  private starterFasciaMat: THREE.MeshStandardMaterial | null = null;
   private sultanFx!: SultanThemeFx;
   private ceilingMesh!: THREE.Mesh;
   private tamanMewahGroup = new THREE.Group();
@@ -1607,7 +1609,6 @@ export class KosWorld {
     // Stage 2 (Cat Eksterior): Semua hilang -> starterRenovatedGroup (papan Tamu Wajib Lapor, keran air).
     // Stage 3 (fasad_mewah): Kos Berkah Residence modern mewah!
     if (this.starterWallMat) {
-      this.starterCleanWallTex = this.starterWallMat.map;
       this.starterAbandonedWallTex = makeAbandonedWallTexture();
       this.starterWallMat.map = this.starterAbandonedWallTex;
       this.starterWallMat.needsUpdate = true;
@@ -1842,6 +1843,12 @@ export class KosWorld {
       set starterRoofMat(v) { self.starterRoofMat = v; self.addRainWetExt(v); },
       get starterRibMat() { return self.starterRibMat; },
       set starterRibMat(v) { self.starterRibMat = v; self.addRainWetExt(v); },
+      get starterRidgeMat() { return self.starterRidgeMat; },
+      set starterRidgeMat(v) { self.starterRidgeMat = v; self.addRainWetExt(v); },
+      get starterGutterMat() { return self.starterGutterMat; },
+      set starterGutterMat(v) { self.starterGutterMat = v; self.addRainWetExt(v); },
+      get starterFasciaMat() { return self.starterFasciaMat; },
+      set starterFasciaMat(v) { self.starterFasciaMat = v; self.addRainWetExt(v); },
       get ceilingMesh() { return self.ceilingMesh; },
       set ceilingMesh(v) { self.ceilingMesh = v; },
       get roofGroup() { return self.roofGroup; },
@@ -2622,6 +2629,7 @@ export class KosWorld {
     }
     // 3-stage progression: Stage 1 (abandoned) -> Stage 2 (painted/cleaned up) -> Stage 3 (fasad_mewah)
     const isCleanedUp = hasLuxFacade || Boolean(extPaint) || Boolean(activeTheme);
+    const roofTrimTheme = activeTheme ?? (isCleanedUp ? CLASSIC_KOS_THEME : null);
     this.fasadMewahGroup.visible = hasLuxFacade;
     this.starterKumuhGroup.visible = !isCleanedUp;
     const pulledWeeds = state.pulledWeedIds;
@@ -2633,9 +2641,7 @@ export class KosWorld {
     if (this.starterWallMat) {
       const targetWallMap = !isCleanedUp
         ? this.starterAbandonedWallTex
-        : activeTheme
-          ? (this.starterNeutralWallTex ??= makeNeutralWallTexture())
-          : this.starterCleanWallTex;
+        : getKosWallTexture(activeTheme?.id ?? 'klasik');
       if (targetWallMap && this.starterWallMat.map !== targetWallMap) {
         this.starterWallMat.map = targetWallMap;
         this.starterWallMat.needsUpdate = true;
@@ -2647,9 +2653,7 @@ export class KosWorld {
       this.starterWallMat.metalness = activeTheme?.id === 'sultan' ? 0.08 : 0.0;
     }
     if (this.exteriorFenceMat) {
-      const targetFenceMap = activeTheme
-        ? (this.starterNeutralWallTex ??= makeNeutralWallTexture())
-        : this.starterCleanWallTex;
+      const targetFenceMap = getKosWallTexture(activeTheme?.id ?? 'klasik');
       if (targetFenceMap && this.exteriorFenceMat.map !== targetFenceMap) {
         this.exteriorFenceMat.map = targetFenceMap;
         this.exteriorFenceMat.needsUpdate = true;
@@ -2687,10 +2691,25 @@ export class KosWorld {
     }
     if (this.starterRibMat) {
       this.starterRibMat.color.setHex(
-        activeTheme ? (activeTheme.ribHex ?? activeTheme.trimHex) : isCleanedUp ? 0xd45a2c : 0x654533
+        roofTrimTheme ? (roofTrimTheme.ribHex ?? roofTrimTheme.trimHex) : isCleanedUp ? 0xd45a2c : 0x654533
       );
       this.starterRibMat.roughness = activeTheme?.id === 'sultan' ? 0.25 : activeTheme?.id === 'japandi' ? 0.5 : 0.78;
       this.starterRibMat.metalness = activeTheme?.id === 'sultan' ? 0.62 : activeTheme?.id === 'industrial' ? 0.22 : 0.05;
+    }
+    if (this.starterRidgeMat) {
+      this.starterRidgeMat.color.setHex(roofTrimTheme?.ridgeHex ?? (isCleanedUp ? 0x9e3514 : 0x654533));
+      this.starterRidgeMat.roughness = activeTheme?.id === 'sultan' ? 0.25 : activeTheme?.id === 'japandi' ? 0.5 : 0.72;
+      this.starterRidgeMat.metalness = activeTheme?.id === 'sultan' ? 0.58 : activeTheme?.id === 'industrial' ? 0.18 : 0.05;
+    }
+    if (this.starterGutterMat) {
+      this.starterGutterMat.color.setHex(roofTrimTheme?.gutterHex ?? 0x64748b);
+      this.starterGutterMat.roughness = activeTheme?.id === 'sultan' ? 0.24 : 0.42;
+      this.starterGutterMat.metalness = activeTheme?.id === 'sultan' ? 0.72 : activeTheme?.id === 'japandi' ? 0.25 : 0.45;
+    }
+    if (this.starterFasciaMat) {
+      this.starterFasciaMat.color.setHex(roofTrimTheme?.fasciaHex ?? 0x451a03);
+      this.starterFasciaMat.roughness = activeTheme?.id === 'sultan' ? 0.32 : activeTheme?.id === 'japandi' ? 0.52 : 0.78;
+      this.starterFasciaMat.metalness = activeTheme?.id === 'sultan' ? 0.55 : activeTheme?.id === 'industrial' ? 0.16 : 0.04;
     }
     this.sultanFx.setState(
       activeTheme?.id === 'sultan',

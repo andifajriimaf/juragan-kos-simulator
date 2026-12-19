@@ -356,6 +356,9 @@ export interface KosThemeCatalogItem {
   roofHex: number;
   /** Warna opsional rusuk/garis genteng (fallback ke trimHex). */
   ribHex?: number;
+  ridgeHex: number;
+  gutterHex: number;
+  fasciaHex: number;
   description: string;
 }
 
@@ -370,6 +373,10 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
     wallHex: 0xf4e4c9,
     trimHex: 0x8d5524,
     roofHex: 0x9a3412,
+    ribHex: 0xd45a2c,
+    ridgeHex: 0x9e3514,
+    gutterHex: 0x64748b,
+    fasciaHex: 0x451a03,
     description: 'Tema bawaan kosan rumahan yang hangat dan akrab.',
   },
   {
@@ -383,6 +390,9 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
     trimHex: 0x475569,
     roofHex: 0x263547,
     ribHex: 0x64748b,
+    ridgeHex: 0x64748b,
+    gutterHex: 0x94a3b8,
+    fasciaHex: 0x475569,
     description: 'Fasad putih bersih modern & genteng slate (+5% sewa).',
   },
   {
@@ -396,6 +406,9 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
     trimHex: 0x27272a,
     roofHex: 0x3b231e,
     ribHex: 0x9a3412,
+    ridgeHex: 0x9a3412,
+    gutterHex: 0x52525b,
+    fasciaHex: 0x27272a,
     description: 'Beton ekspos tegas, genteng bata-arang & trim hitam (+8% sewa).',
   },
   {
@@ -409,6 +422,9 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
     trimHex: 0x9a5b2c,
     roofHex: 0x3e2723,
     ribHex: 0xc87d32,
+    ridgeHex: 0xc87d32,
+    gutterHex: 0xa66b3f,
+    fasciaHex: 0x9a5b2c,
     description: 'Dinding hijau sage villa, genteng cedar & teras kayu oak (+12% sewa).',
   },
   {
@@ -422,6 +438,9 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
     trimHex: 0xc88a1e,
     roofHex: 0x0f172a,
     ribHex: 0xfbbf24,
+    ridgeHex: 0xfbbf24,
+    gutterHex: 0xd4a017,
+    fasciaHex: 0xc88a1e,
     description: 'Dinding champagne-emas mewah, genteng obsidian & rusuk emas (+18% sewa).',
   },
 ];
