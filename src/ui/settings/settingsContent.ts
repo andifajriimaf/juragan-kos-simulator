@@ -1,12 +1,12 @@
 import { escapeHtml } from '../html.ts';
-import { TEST_CUSTOM_ROOM_CHOICES } from '../../game/testScenarios.ts';
+import { TEST_CUSTOM_ROOM_CHOICES, TEST_SCENARIOS } from '../../game/testScenarios.ts';
 import type { TextSpeedId } from './textSpeed.ts';
 import { TEXT_SCALE_ORDER, TEXT_SCALES, type TextScaleId } from './textScale.ts';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../../game/core/difficulty.ts';
 import { getSeasonForDay } from '../../game/core/seasons.ts';
 import type { MotionPreference } from './motionPref.ts';
 
-export type SettingsTab = 'audio' | 'kos' | 'save';
+export type SettingsTab = 'audio' | 'kos' | 'save' | 'tes';
 
 export interface SettingsSaveSlotInfo {
   index: number;
@@ -45,6 +45,8 @@ export interface SettingsContentInput {
   day?: number;
   /** Tombol ganti Cuaca & Musim manual hanya tampil di build dev (nonaktif di test/main). */
   showDevWeatherControls?: boolean;
+  /** Tab Mode Tes hanya tampil di build dev. */
+  showTestMode?: boolean;
 }
 
 /** Tabs and body of the settings modal. Pure: every value comes from the input. */
@@ -56,6 +58,7 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
         <button class="settings-tab ${activeTab === 'audio' ? 'active' : ''}" data-set-tab="audio">Audio</button>
         <button class="settings-tab ${activeTab === 'kos' ? 'active' : ''}" data-set-tab="kos">Kos &amp; Kamera</button>
         <button class="settings-tab ${activeTab === 'save' ? 'active' : ''}" data-set-tab="save">Save &amp; Panduan</button>
+        ${input.showTestMode ? `<button class="settings-tab ${activeTab === 'tes' ? 'active' : ''}" data-set-tab="tes">Mode Tes</button>` : ''}
       </div>
     `;
 
@@ -64,6 +67,8 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
     bodyHtml = renderSettingsAudioTab(input);
   } else if (activeTab === 'kos') {
     bodyHtml = renderSettingsKosTab(input);
+  } else if (activeTab === 'tes' && input.showTestMode) {
+    bodyHtml = renderSettingsTesTab();
   } else {
     bodyHtml = renderSettingsSaveTab(input);
   }
@@ -184,6 +189,46 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
               <button id="btn-motion-reduce" class="${(input.motion ?? 'auto') === 'reduce' ? 'btn-primary' : 'btn-secondary'}">Kurangi</button>
             </div>
           </div>
+        </div>
+      </div>
+      `;
+}
+
+function renderSettingsTesTab(): string {
+  return `
+      <div class="setting-card">
+        <div class="setting-card-head">Mode Tes / Sandbox (khusus build dev)</div>
+        <div class="dialog-bubble" style="margin-bottom:10px; font-size:13px;">
+          Mulai cepat dari titik progresi tertentu tanpa bermain dari Hari 1. Progres tes hanya disimpan di memori
+          dan <b>tidak menimpa save asli</b>.
+        </div>
+        <div class="setting-grid-2">
+          ${TEST_SCENARIOS.map(
+            (sc) => `<button id="btn-test-${sc.id}" class="btn-secondary" title="${escapeHtml(sc.desc)}">${sc.label}</button>`
+          ).join('')}
+        </div>
+        <div class="btn-row" style="margin-top:10px;">
+          <button id="btn-test-custom" class="btn-secondary">Mode Tes Custom…</button>
+        </div>
+      </div>
+      <div class="setting-card">
+        <div class="setting-card-head">Mode Tes Custom</div>
+        <div class="dialog-bubble" style="margin-bottom:10px; font-size:13px;">
+          Game baru mulai normal; centang sendiri isi awalnya.
+        </div>
+        <div class="setting-inline-row" style="flex-wrap:wrap; gap:6px;">
+          ${TEST_CUSTOM_ROOM_CHOICES.map(
+            (r) => `<button id="btn-test-room-${r.id}" class="btn-secondary btn-test-room" data-room-id="${r.id}">${escapeHtml(r.label)}</button>`
+          ).join('')}
+        </div>
+        <div class="setting-grid-2" style="margin-top:10px;">
+          <button id="btn-test-opt-money" class="btn-secondary" data-opt="moneyUnlimited">Uang Unlimited: Mati</button>
+          <button id="btn-test-opt-furniture" class="btn-secondary" data-opt="furnitureComplete">Furnitur Lengkap: Mati</button>
+          <button id="btn-test-opt-staff" class="btn-secondary" data-opt="staffHired">Rekrut Kang Ujang: Mati</button>
+          <button id="btn-test-opt-laundry" class="btn-secondary" data-opt="laundryOpen">Buka Laundry: Mati</button>
+        </div>
+        <div class="btn-row" style="margin-top:10px;">
+          <button id="btn-test-custom-start" class="btn-success">Mulai Mode Tes Custom</button>
         </div>
       </div>
       `;

@@ -28,6 +28,20 @@ test('all three tabs are always present and only the active one is highlighted',
   }
 });
 
+test('Mode Tes tab hanya tampil di build dev (showTestMode)', () => {
+  const prod = renderSettingsModalHtml(input({ activeTab: 'save' }));
+  assert.doesNotMatch(prod, /data-set-tab="tes"/);
+  assert.doesNotMatch(prod, /btn-test-/);
+
+  const dev = renderSettingsModalHtml(input({ activeTab: 'tes', showTestMode: true }));
+  assert.match(dev, /class="settings-tab active" data-set-tab="tes"/);
+  assert.match(dev, /id="btn-test-unlock-all"/);
+  assert.match(dev, /id="btn-test-custom-start"/);
+  // Tab tes di build non-dev jatuh ke tab Save, tidak membocorkan panel Mode Tes.
+  const fallback = renderSettingsModalHtml(input({ activeTab: 'tes', showTestMode: false }));
+  assert.doesNotMatch(fallback, /btn-test-/);
+});
+
 test('audio tab renders volume percentages and mute state', () => {
   const html = renderSettingsModalHtml(input());
   assert.match(html, /Volume Utama \(Master\)<\/span>\s*<span id="lbl-vol-master">80%/);

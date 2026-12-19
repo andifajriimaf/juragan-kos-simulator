@@ -16,3 +16,10 @@ test('save note mentions the last save time when known', () => {
   assert.match(pauseMenuText(base).saveNote, /Tersimpan otomatis/);
 });
 
+test('Mode Tes explains itself and offers the exit button', () => {
+  const info = pauseMenuText({ ...base, testMode: true });
+  assert.match(info.saveNote, /Mode Tes/);
+  assert.equal(info.showExitTest, true);
+  assert.equal(pauseMenuText(base).showExitTest, false);
+});
+

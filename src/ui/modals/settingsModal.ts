@@ -25,6 +25,7 @@ import { formatErrorReport, loadErrorLog } from '../../game/core/errorLog.ts';
 import { clearAllSaveProgress } from '../../game/save/saveState.ts';
 import type { CameraMode } from '../../controls/PlayerControls.ts';
 import { sfx } from '../../audio/index.ts';
+import { TEST_SCENARIOS, type TestModeVariant, type TestScenarioConfig } from '../../game/testScenarios.ts';
 
 /** Bagian `JuraganKosGame` yang dipakai modal pengaturan. */
 export interface SettingsModalHost {
@@ -55,6 +56,10 @@ export interface SettingsModalHost {
   editPlayerCharacter(): void;
   enterPhotoMode(): void;
   startHudOnboardingTour(force?: boolean): void;
+  /** Mode Tes (hanya build dev): buka semua fitur pada skenario tertentu. */
+  unlockAllForTesting(variant?: TestModeVariant): void;
+  /** Mode Tes (hanya build dev): mulai dengan isi kamar/pilihan yang dicentang pemain. */
+  runCustomTestScenario(cfg: TestScenarioConfig): void;
   openHelpModal(): void;
   openExportSaveModal(): void;
   openImportSaveModal(): void;
@@ -90,6 +95,7 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       showErrorLog: __GIT_BRANCH__ === 'dev',
       day: st.day,
       showDevWeatherControls: __GIT_BRANCH__ === 'dev',
+      showTestMode: __GIT_BRANCH__ === 'dev',
     })
   );
 
@@ -99,6 +105,9 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
   bindSettingsAudio(host);
   bindSettingsKos(host);
   bindSettingsMiscActions(host);
+  if (host.getSettingsTab() === 'tes') {
+    bindSettingsTes(host);
+  }
   document.getElementById('btn-settings-done')?.addEventListener('click', () => {
     sfx.playClick();
     host.closeModal();
@@ -361,6 +370,80 @@ function bindSettingsMiscActions(host: SettingsModalHost): void {
     host.syncAndSave();
     host.closeModal();
     host.toast('Game dimulai ulang dari Hari 1!', 'warn');
+  });
+}
+
+/** Tab Mode Tes (hanya dirender di build dev): pilih skenario siap pakai atau atur sendiri. */
+function bindSettingsTes(host: SettingsModalHost): void {
+  const customRooms = new Set<number>();
+  const customOpts = {
+    moneyUnlimited: false,
+    furnitureComplete: false,
+    staffHired: false,
+    laundryOpen: false,
+  };
+  const optLabels: Record<keyof typeof customOpts, string> = {
+    moneyUnlimited: 'Uang Unlimited',
+    furnitureComplete: 'Furnitur Lengkap',
+    staffHired: 'Rekrut Kang Ujang',
+    laundryOpen: 'Buka Laundry',
+  };
+
+  for (const sc of TEST_SCENARIOS) {
+    document.getElementById(`btn-test-${sc.id}`)?.addEventListener('click', () => {
+      sfx.playCash();
+      const difficultyId = getDifficulty(host.currentState()).id;
+      host.replaceState(createInitialState(difficultyId));
+      host.unlockAllForTesting(sc.id);
+      host.applyPlayerAndKosNameToWorld();
+      host.syncAndSave();
+      host.closeModal();
+    });
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.btn-test-room').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sfx.playClick();
+      const id = Number(btn.dataset.roomId);
+      if (customRooms.has(id)) {
+        customRooms.delete(id);
+        btn.className = 'btn-secondary btn-test-room';
+      } else {
+        customRooms.add(id);
+        btn.className = 'btn-primary btn-test-room';
+      }
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-opt]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sfx.playClick();
+      const key = btn.dataset.opt as keyof typeof customOpts;
+      customOpts[key] = !customOpts[key];
+      btn.className = customOpts[key] ? 'btn-primary' : 'btn-secondary';
+      btn.textContent = `${optLabels[key]}: ${customOpts[key] ? 'Nyala' : 'Mati'}`;
+    });
+  });
+
+  document.getElementById('btn-test-custom')?.addEventListener('click', () => {
+    sfx.playClick();
+    host.openSettingsModal('tes');
+  });
+
+  document.getElementById('btn-test-custom-start')?.addEventListener('click', () => {
+    sfx.playCash();
+    const difficultyId = getDifficulty(host.currentState()).id;
+    host.replaceState(createInitialState(difficultyId));
+    host.runCustomTestScenario({
+      moneyUnlimited: customOpts.moneyUnlimited,
+      filledRoomIds: [...customRooms].sort((a, b) => a - b),
+      furnitureComplete: customOpts.furnitureComplete,
+      staffHired: customOpts.staffHired,
+      laundryOpen: customOpts.laundryOpen,
+    });
+    host.applyPlayerAndKosNameToWorld();
+    host.syncAndSave();
+    host.closeModal();
   });
 }
 
