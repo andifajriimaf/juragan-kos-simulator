@@ -537,7 +537,9 @@ class JuraganKosGame {
       220
     );
 
-    setTextureMaxAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
+    // Desktop boleh anisotropi 8 (tekstur tajam saat dilihat miring); HP dibatasi 4 demi suhu.
+    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+    setTextureMaxAnisotropy(this.isMobileDevice ? Math.min(4, maxAniso) : maxAniso);
     this.world = new KosWorld();
     let savedGfx: string | null = null;
     try {

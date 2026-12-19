@@ -206,3 +206,56 @@ export function getDetailNormalTexture(kind: DetailTextureKind): THREE.CanvasTex
   normalCache[kind] = tex;
   return tex;
 }
+
+const roughnessCache: Partial<Record<DetailTextureKind, THREE.CanvasTexture>> = {};
+
+/**
+ * Roughness map sederhana dari pola detail yang sama: mencerahkan/menggelapkan
+ * kilap permukaan secara halus (nilai mendekati 1.0 supaya roughness material tidak
+ * ikut turun drastis). Dipakai sebagai `roughnessMap` sehingga glossy tidak rata.
+ */
+function makeDetailRoughnessTexture(kind: DetailTextureKind): THREE.CanvasTexture {
+  const src = document.createElement('canvas');
+  src.width = SIZE;
+  src.height = SIZE;
+  const sctx = src.getContext('2d');
+  if (sctx) drawDetail(sctx, SIZE, SIZE, kind);
+
+  const out = document.createElement('canvas');
+  out.width = SIZE;
+  out.height = SIZE;
+  const octx = out.getContext('2d');
+  if (octx && sctx) {
+    const srcData = sctx.getImageData(0, 0, SIZE, SIZE).data;
+    const img = octx.createImageData(SIZE, SIZE);
+    const d = img.data;
+    for (let i = 0; i < SIZE * SIZE; i++) {
+      const o = i * 4;
+      const y = (srcData[o] * 0.299 + srcData[o + 1] * 0.587 + srcData[o + 2] * 0.114) / 255;
+      // Petakan ke 200..255 (~0.78..1.0) supaya roughness tetap dekat nilai material.
+      const v = Math.round(200 + y * 55);
+      d[o] = v;
+      d[o + 1] = v;
+      d[o + 2] = v;
+      d[o + 3] = 255;
+    }
+    octx.putImageData(img, 0, 0);
+  }
+  const tex = new THREE.CanvasTexture(out);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  const repeat = kind === 'weave' ? 4 : 6;
+  tex.repeat.set(repeat, repeat);
+  tex.userData.shared = true;
+  return tex;
+}
+
+/** Ambil (dan cache) roughness map mikro untuk satu jenis permukaan. */
+export function getDetailRoughnessTexture(kind: DetailTextureKind): THREE.CanvasTexture {
+  const existing = roughnessCache[kind];
+  if (existing) return existing;
+  const tex = makeDetailRoughnessTexture(kind);
+  roughnessCache[kind] = tex;
+  return tex;
+}

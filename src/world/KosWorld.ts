@@ -168,7 +168,7 @@ import {
   makeWarmFloorTexture,
   makeWoodTexture,
 } from './stylized';
-import { detailNormalScale, getDetailNormalTexture, getDetailTexture, pickDetailKind } from './detailTextures';
+import { detailNormalScale, getDetailNormalTexture, getDetailRoughnessTexture, getDetailTexture, pickDetailKind } from './detailTextures';
 import { addContactShadowDecal } from './buildingContactShadows';
 import { getRoomSurfaceTexture } from './roomSurfaceTextures';
 import {
@@ -1448,6 +1448,15 @@ export class KosWorld {
     const normalScale = detailNormalScale(detailKind);
     params.normalMap = getDetailNormalTexture(detailKind);
     params.normalScale = new THREE.Vector2(normalScale, normalScale);
+
+    // Tambahkan roughness map sederhana (berbasis pola detail) supaya permukaan tidak
+    // terlihat terlalu glossy seragam. Nilainya di-clamp agar tidak terlalu kasar.
+    const roughnessTex = getDetailRoughnessTexture(detailKind);
+    if (roughnessTex) {
+      params.roughnessMap = roughnessTex;
+      params.roughness = roughness; // tetap pakai nilai dasar sebagai multiplier
+    }
+
     return new THREE.MeshStandardMaterial(params);
   }
 
