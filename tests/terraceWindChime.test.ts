@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createSeededRandom } from '../src/game/core/rng.ts';
 import { YARD_DECOR_CATALOG } from '../src/data/data.ts';
+import { createInitialState } from '../src/game/save/saveState.ts';
+import { renderShopTab } from '../src/ui/phone/shopTab.ts';
 import {
   buildTerraceWindChime,
   computeWindChimeSwingX,
@@ -43,11 +45,20 @@ function stepUntilChime(
   return { at: -1, volume: 0 };
 }
 
+function yardDecorButtonHtml(html: string): string {
+  const start = html.indexOf('<button data-yard-decor="lonceng_angin"');
+  assert.ok(start >= 0, 'tombol lonceng angin ada di kartu Toko');
+  const end = html.indexOf('</button>', start);
+  assert.ok(end >= 0, 'tombol lonceng angin tertutup rapi');
+  return html.slice(start, end + '</button>'.length);
+}
+
 test('lonceng angin dijual di Toko & bunyinya lebih pelan saat malam', () => {
   const item = YARD_DECOR_CATALOG.find((d) => d.id === 'lonceng_angin');
   assert.ok(item, 'lonceng angin ada di katalog dekor Toko');
   assert.ok(item.price > 0);
   assert.equal(item.unlockLevel, 1);
+  assert.equal(item.requiredUpgrade, 'blok_b_lantai_2');
   assert.ok(item.name.length > 0 && item.description.length > 0);
 
   assert.equal(isWindChimeNightHour(20), true);
@@ -63,6 +74,33 @@ test('lonceng angin dijual di Toko & bunyinya lebih pelan saat malam', () => {
   assert.equal(computeWindChimeVolume(12), 1);
   assert.equal(computeWindChimeVolume(20), WIND_CHIME_NIGHT_VOLUME);
   assert.ok(computeWindChimeVolume(20) < computeWindChimeVolume(12));
+});
+
+test('lonceng angin baru bisa dibeli di Toko setelah Blok B Lantai 2 dibangun', () => {
+  const st = createInitialState();
+  st.money = 5_000_000;
+  st.upgrades.blok_b_lantai_2 = false;
+  const view = {
+    shopCategory: 'dekor_cat' as const,
+    shopRoomIdx: 0,
+    renovasiFilter: 'taman' as const,
+    showShopGuide: false,
+  };
+  const lockedHtml = renderShopTab(st, view);
+  const lockedBtn = yardDecorButtonHtml(lockedHtml);
+  assert.match(lockedHtml, /Syarat: Bangun Lantai 2 Blok B/);
+  assert.match(lockedBtn, /^<button data-yard-decor="lonceng_angin"/);
+  assert.match(lockedBtn, /disabled/);
+  assert.match(lockedBtn, /Terkunci/);
+  assert.doesNotMatch(lockedBtn, /Rp 45\.000/);
+
+  st.upgrades.blok_b_lantai_2 = true;
+  const unlockedHtml = renderShopTab(st, view);
+  const unlockedBtn = yardDecorButtonHtml(unlockedHtml);
+  assert.doesNotMatch(unlockedHtml, /Syarat: Bangun Lantai 2 Blok B/);
+  assert.match(unlockedBtn, /^<button data-yard-decor="lonceng_angin"[^>]*class="[^"]*buy/);
+  assert.doesNotMatch(unlockedBtn, /disabled/);
+  assert.match(unlockedBtn, /Rp 45\.000/);
 });
 
 test('jeda bunyi acak sesekali & lebih jarang saat hujan', () => {
