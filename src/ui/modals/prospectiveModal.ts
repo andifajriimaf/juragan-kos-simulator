@@ -335,10 +335,11 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
           wish.kind === 'paint'
             ? WALL_PAINT_CATALOG.find((p) => p.id === wish.id)
             : FURNITURE_CATALOG.find((f) => f.id === wish.id);
+        const baseName = catalog?.name ?? wish.id;
         missingWishes.set(key, {
           kind: wish.kind,
           id: wish.id,
-          name: catalog?.name ?? wish.id,
+          name: wish.kind === 'paint' ? `Cat ${baseName}` : baseName,
           price: catalog?.price ?? 0,
           roomIndex: rIdx,
           roomId: room.id,
