@@ -172,7 +172,7 @@ import {
   makeWoodTexture,
 } from './stylized';
 import { detailNormalScale, getDetailMetalnessTexture, getDetailNormalTexture, getDetailRoughnessTexture, getDetailTexture, pickDetailKind } from './detailTextures';
-import { addContactShadowDecal } from './buildingContactShadows';
+import { addContactShadowDecal, addPropContactShadow } from './buildingContactShadows';
 import { getRoomSurfaceTexture } from './roomSurfaceTextures';
 import {
   getSheetPatternTexture,
@@ -1582,6 +1582,8 @@ export class KosWorld {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = ((x * 7 + z * 13) % 6.28);
+    // Bayangan kontak lembut di pangkal pohon supaya tidak terlihat melayang.
+    addPropContactShadow(g, 0, 0, 0.9 * scale);
     this.treeModelMounts.push({ group: g, scale });
     this.colliders.push({
       minX: x - 0.38 * scale,
@@ -2636,6 +2638,8 @@ export class KosWorld {
       }
     });
     grp.add(clone);
+    // Bayangan kontak lembut di bawah pot supaya tidak terlihat melayang.
+    addPropContactShadow(grp, 0, 0, kind === 'maple' ? 0.75 : 0.55);
   }
 
   public syncState(state: GameState) {
@@ -5239,9 +5243,57 @@ export class KosWorld {
     return true;
   }
 
+  private shadowMotionProbe: number | null = null;
+
+  /**
+   * Deteksi murah apakah ada aktor (pemain, penghuni, pejalan kaki, lalu lintas)
+   * yang berpindah sejak pemanggilan terakhir. Dipakai main.ts untuk menyegarkan
+   * shadow map secara berkala hanya saat ada yang bergerak — bayangan tidak lagi
+   * tertinggal di posisi lama, tapi HP tetap tidak kena depth pass tiap frame.
+   */
+  public hasMovingActors(playerPos: THREE.Vector3): boolean {
+    let probe = playerPos.x * 1.7 + playerPos.z * 2.3;
+    for (const rv of this.rooms) {
+      const rig = rv.tenantRig;
+      const p = rig?.group.position;
+      if (rig?.group.visible && p) probe += p.x * 3.1 + p.z * 5.7;
+    }
+    for (const w of this.streetWalkers) {
+      const p = w.rig.group.position;
+      probe += p.x * 7.9 + p.z * 11.3;
+    }
+    for (const v of this.trafficVehicles) {
+      const p = v.group.position;
+      probe += p.x * 13.7 + p.z * 17.9;
+    }
+    const prev = this.shadowMotionProbe;
+    this.shadowMotionProbe = probe;
+    if (prev === null) return true;
+    return Math.abs(probe - prev) > 0.002;
+  }
+
   /** Eksposur tone-mapping terkini dari pencahayaan siang-malam (diterapkan renderer di main.ts). */
   public getToneMappingExposure(): number {
     return this.weatherSky.exposure;
+  }
+
+  private skyEnvCache: { top: THREE.Color; horizon: THREE.Color; sunDir: THREE.Vector3 } | null = null;
+
+  /**
+   * Referensi langsung ke warna langit & arah matahari yang sedang aktif (tanpa alokasi).
+   * Dipakai main.ts untuk membangun ulang environment map PMREM saat jam berganti.
+   */
+  public getSkyEnv(): { top: THREE.Color; horizon: THREE.Color; sunDir: THREE.Vector3 } | null {
+    if (!this.skyDomeMat) return null;
+    if (!this.skyEnvCache) {
+      const u = this.skyDomeMat.uniforms;
+      this.skyEnvCache = {
+        top: u.topColor.value as THREE.Color,
+        horizon: u.horizonColor.value as THREE.Color,
+        sunDir: u.sunDir.value as THREE.Vector3,
+      };
+    }
+    return this.skyEnvCache;
   }
 
   private updateCloudMatrices() {
