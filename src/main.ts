@@ -672,12 +672,14 @@ class JuraganKosGame {
     }
   }
 
-  /** Render satu frame lewat post-processing (desktop) atau langsung (HP / mode ringan). */
+  /** Render satu frame lewat post-processing (desktop & HP non-ringan) atau langsung (mode ringan). */
   private renderScene(): void {
-    if (!this.isMobileDevice && !this.graphicsLite) {
+    if (!this.graphicsLite && !this.postProcessDisabled) {
       if (!this.postProcess) {
         try {
-          this.postProcess = createPostProcess(this.renderer, this.scene(), this.camera);
+          this.postProcess = createPostProcess(this.renderer, this.scene(), this.camera, {
+            mobile: this.isMobileDevice,
+          });
           const size = this.renderer.getSize(new THREE.Vector2());
           this.postProcess.resize(size.x, size.y, this.renderer.getPixelRatio());
         } catch {
@@ -3901,6 +3903,11 @@ class JuraganKosGame {
     if (!lite) {
       this.renderer.shadowMap.needsUpdate = true;
     }
+    // Mode ringan: buang composer post-processing supaya GPU tidak menanggung pass tambahan.
+    if (lite && this.postProcess) {
+      this.postProcess.dispose();
+      this.postProcess = null;
+    }
     this.world.setGraphicsLite(lite);
     if (showToast) {
       this.toast(
@@ -6222,9 +6229,22 @@ class JuraganKosGame {
       } else {
         // Aktor bergerak → segarkan shadow map berkala supaya bayangan tidak tertinggal.
         const moved = this.world.hasMovingActors(this.controls.playerPos);
+        // Pemain lari / bergerak cepat: refresh tiap frame (desktop) supaya bayangan
+        // pemain tidak pernah tertinggal; HP dipercepat ke ~20 fps.
+        const playerStep = Math.hypot(
+          this.controls.playerPos.x - prevPx,
+          this.controls.playerPos.z - prevPz
+        );
+        const rushing = this.started && (isSprintingNow || playerStep > 0.085);
         this.shadowActorRefreshTimer -= dt;
         if (moved && !photoModeNow && this.shadowActorRefreshTimer <= 0) {
-          this.shadowActorRefreshTimer = this.isMobileDevice ? 0.2 : 0.08;
+          this.shadowActorRefreshTimer = rushing
+            ? this.isMobileDevice
+              ? 0.05
+              : 0
+            : this.isMobileDevice
+              ? 0.2
+              : 0.08;
           this.renderer.shadowMap.needsUpdate = true;
         }
       }

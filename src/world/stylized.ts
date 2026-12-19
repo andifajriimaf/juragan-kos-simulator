@@ -29,12 +29,17 @@ function createCanvasTex(
   repeatY = 1
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  const cw = Math.max(16, Math.round(w * textureQualityScale));
-  const ch = Math.max(16, Math.round(h * textureQualityScale));
+  const s = textureQualityScale;
+  const cw = Math.max(16, Math.round(w * s));
+  const ch = Math.max(16, Math.round(h * s));
   canvas.width = cw;
   canvas.height = ch;
   const ctx = canvas.getContext('2d')!;
-  draw(ctx, cw, ch);
+  // Gambar di koordinat logis (w×h) lalu di-transform: pola, kerapatan butiran, &
+  // ketebalan garis tetap sama persis, hanya resolusi kanvasnya yang naik — jadi
+  // tepi tekstur lebih tajam tanpa mengubah tampilan/kerapatan tekstur.
+  if (s !== 1) ctx.scale(s, s);
+  draw(ctx, w, h);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
@@ -70,6 +75,25 @@ export function makeGrassTexture(): THREE.CanvasTexture {
         ctx.moveTo(x, y);
         ctx.lineTo(x + (Math.random() - 0.5) * 4, y - 5 - Math.random() * 6);
         ctx.stroke();
+      }
+      // Bekas injakan / bercak tanah kering supaya rumput tidak merata hijau sempurna
+      for (let i = 0; i < 26; i++) {
+        const x = Math.random() * w;
+        const y = Math.random() * h;
+        const r = 12 + Math.random() * 34;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(122, 96, 62, 0.16)' : 'rgba(88, 110, 56, 0.2)';
+        ctx.beginPath();
+        ctx.ellipse(x, y, r, r * (0.5 + Math.random() * 0.5), Math.random() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Bunga liar kecil (kuning/putih) tersebar tipis
+      for (let i = 0; i < 70; i++) {
+        const x = Math.random() * w;
+        const y = Math.random() * h;
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(250, 244, 180, 0.4)' : 'rgba(255, 255, 255, 0.32)';
+        ctx.beginPath();
+        ctx.arc(x, y, 1.2 + Math.random() * 1.5, 0, Math.PI * 2);
+        ctx.fill();
       }
     },
     18,
@@ -189,6 +213,38 @@ export function makeAsphaltTexture(repX = 22, repY = 1, withEdgeLines = true): T
           ctx.fillRect(Math.random() * w, 22 + Math.random() * 12, 3, 3);
           ctx.fillRect(Math.random() * w, h - 34 + Math.random() * 12, 3, 3);
         }
+      }
+
+      // Tambalan aspal (bekas perbaikan jalan) — kotak gelap dengan tepi tajam
+      for (let i = 0; i < 5; i++) {
+        const px = Math.random() * w;
+        const py = 40 + Math.random() * (h - 80);
+        const pw = 60 + Math.random() * 140;
+        const ph = 24 + Math.random() * 50;
+        const pg = ctx.createLinearGradient(px, py, px + pw, py + ph);
+        pg.addColorStop(0, 'rgba(32, 36, 42, 0.55)');
+        pg.addColorStop(1, 'rgba(54, 60, 68, 0.3)');
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.roundRect(px, py, pw, ph, 6);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(12, 14, 18, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+      // Noda oli & rembesan air kotor di badan jalan
+      for (let i = 0; i < 14; i++) {
+        const ox = Math.random() * w;
+        const oy = 30 + Math.random() * (h - 60);
+        const rx = 12 + Math.random() * 34;
+        const ry = 8 + Math.random() * 18;
+        const og = ctx.createRadialGradient(ox, oy, 2, ox, oy, rx);
+        og.addColorStop(0, 'rgba(8, 9, 12, 0.5)');
+        og.addColorStop(1, 'rgba(8, 9, 12, 0)');
+        ctx.fillStyle = og;
+        ctx.beginPath();
+        ctx.ellipse(ox, oy, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       // Fine weathered tar-sealed hairline cracks

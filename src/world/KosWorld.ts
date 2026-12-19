@@ -2624,6 +2624,8 @@ export class KosWorld {
       }
     });
     grp.add(clone);
+    // Bayangan kontak lembut di bawah pot supaya tidak terlihat melayang.
+    addPropContactShadow(grp, 0, 0, kind === 'maple' ? 0.75 : 0.55);
   }
 
   public syncState(state: GameState) {

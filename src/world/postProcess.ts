@@ -3,18 +3,28 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 
 /**
- * Post-processing ringan untuk desktop (bukan untuk HP / mode Grafis Ringan):
- * - color grading halus (saturasi + kontras lembut)
- * - vignette tipis agar fokus ke tengah layar
- * Urutan: RenderPass (linear) → GradeShader (linear) → OutputPass (tone map ACES +
- * konversi sRGB, memakai renderer.toneMapping / toneMappingExposure yang sudah ada).
+ * Post-processing ringan untuk desktop & HP non-ringan:
+ * - RenderPass (linear)
+ * - UnrealBloomPass tipis (desktop saja) → lampu taman, lampu teras, & jendela
+ *   malam terlihat benar-benar menyala
+ * - GradeShader (saturasi + vignette tipis)
+ * - OutputPass (tone map ACES + konversi sRGB, ikut renderer.toneMappingExposure)
+ * - FXAA (penghalus tepi di layar)
+ * Di HP, bloom & MSAA dimatikan supaya GPU tetap dingin.
  */
 export interface PostProcessRig {
   render(): void;
   resize(width: number, height: number, pixelRatio: number): void;
   dispose(): void;
+}
+
+export interface PostProcessOptions {
+  /** HP: bloom & MSAA dilewati — hanya grade + FXAA. */
+  mobile?: boolean;
 }
 
 const GradeShader = {
@@ -65,37 +75,54 @@ const GradeShader = {
 export function createPostProcess(
   renderer: THREE.WebGLRenderer,
   scene: THREE.Scene,
-  camera: THREE.Camera
+  camera: THREE.Camera,
+  options: PostProcessOptions = {}
 ): PostProcessRig {
+  const mobile = options.mobile === true;
   const size = renderer.getSize(new THREE.Vector2());
   const pixelRatio = renderer.getPixelRatio();
   const width = Math.max(1, Math.round(size.x * pixelRatio));
   const height = Math.max(1, Math.round(size.y * pixelRatio));
 
-  // Render target HDR + MSAA (WebGL2) supaya hasil post-process tetap tanpa gerigi.
+  // Render target HDR + MSAA 4× (desktop). Di HP tanpa MSAA supaya hemat bandwidth.
   const rt = new THREE.WebGLRenderTarget(width, height, {
     type: THREE.HalfFloatType,
-    samples: 4,
+    samples: mobile ? 0 : 4,
   });
 
   const composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(pixelRatio);
   composer.setSize(size.x, size.y);
 
-  const renderPass = new RenderPass(scene, camera);
-  composer.addPass(renderPass);
+  composer.addPass(new RenderPass(scene, camera));
 
-  const gradePass = new ShaderPass(GradeShader);
-  composer.addPass(gradePass);
+  if (!mobile) {
+    // Bloom tipis: hanya piksel paling terang (lampur/jendela) yang mekar.
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.16, 0.4, 0.86);
+    composer.addPass(bloomPass);
+  }
 
-  const outputPass = new OutputPass();
-  composer.addPass(outputPass);
+  composer.addPass(new ShaderPass(GradeShader));
+
+  // Tone mapping + konversi sRGB harus sebelum FXAA (FXAA bekerja di ruang layar).
+  composer.addPass(new OutputPass());
+
+  const fxaaPass = new ShaderPass(FXAAShader);
+  const setFxaaResolution = (w: number, h: number, dpr: number): void => {
+    const uniform = fxaaPass.material.uniforms['resolution'];
+    if (uniform && uniform.value instanceof THREE.Vector2) {
+      uniform.value.set(1 / Math.max(1, w * dpr), 1 / Math.max(1, h * dpr));
+    }
+  };
+  setFxaaResolution(size.x, size.y, pixelRatio);
+  composer.addPass(fxaaPass);
 
   return {
     render: () => composer.render(),
     resize(w: number, h: number, dpr: number) {
       composer.setPixelRatio(dpr);
       composer.setSize(Math.max(1, w), Math.max(1, h));
+      setFxaaResolution(w, h, dpr);
     },
     dispose() {
       composer.dispose();

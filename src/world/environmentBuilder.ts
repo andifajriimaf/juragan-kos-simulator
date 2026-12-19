@@ -12,6 +12,7 @@ import {
   makeWoodTexture,
 } from './stylized';
 import { getPropTexture } from './propTextures';
+import { addPropContactShadow } from './buildingContactShadows';
 
 export interface EnvironmentBuilderHost {
   readonly scene: THREE.Scene;
@@ -418,6 +419,8 @@ function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: nu
       const bush = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), host.mat(0x22c55e, 0.75));
       bush.position.set(potX, 0.68, frontZ + 1.05);
       g.add(bush);
+      // Bayangan kontak lembut di bawah pot tanaman tetangga.
+      addPropContactShadow(g, potX, frontZ + 1.05, 0.42);
     }
 
     host.scene.add(g);
@@ -456,6 +459,8 @@ function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
   pole.position.set(-7.2, 2.3, 6.22);
   pole.castShadow = true;
   host.scene.add(pole);
+  // Bayangan kontak lembut di kaki tiang lampu jalan.
+  addPropContactShadow(host.scene, -7.2, 6.22, 0.5);
   host.colliders.push({ minX: -7.38, maxX: -7.02, minZ: 6.04, maxZ: 6.4, floor: 1 });
   host.addBox(0.9, 0.1, 0.1, -6.8, 4.55, 7.0, poleMat);
   const lampGlobe = new THREE.Mesh(
