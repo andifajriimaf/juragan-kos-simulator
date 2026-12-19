@@ -274,15 +274,22 @@
 
   <!-- Bottom-Right Sleek Action Dock (Warung Life style) -->
   <nav id="hud-dock" aria-label="Aksi cepat">
+    <button id="btn-cam-menu" class="dock-btn" type="button" aria-expanded="false" aria-controls="camera-panel" title="Kamera &amp; Foto" aria-label="Buka tutup kontrol kamera dan foto"><span class="dock-ico" aria-hidden="true">🎥</span><span>Kamera</span></button>
+    <button id="btn-sleep" class="dock-btn dock-accent" title="Lanjut Hari Berikutnya" aria-label="Tidur, lanjut hari"><span class="dock-ico" aria-hidden="true">🌙</span><span>Tidur</span></button>
+  </nav>
+
+  <!-- Panel lipat kamera: ganti kamera, mode foto, dan preset jarak -->
+  <div id="camera-panel" class="camera-panel hidden" role="group" aria-label="Kontrol kamera dan foto">
+    <div class="camera-panel-row">
+      <button id="btn-cam" class="dock-btn camera-panel-btn" type="button" title="Ganti Kamera (V)" aria-label="Ganti kamera"><span class="dock-ico" aria-hidden="true">🎥</span><span>Ganti</span></button>
+      <button id="btn-hud-photo" class="dock-btn camera-panel-btn" type="button" title="Mode Foto: waktu beku &amp; kamera bebas (Esc untuk keluar)" aria-label="Mode Foto"><span class="dock-ico" aria-hidden="true">📷</span><span>Foto</span></button>
+    </div>
     <div id="camera-preset-group" class="cam-preset-group" role="group" aria-label="Preset jarak kamera">
       <button type="button" class="cam-preset-btn" data-cam-preset="dekat" aria-pressed="false" title="Kamera Dekat">Dekat</button>
       <button type="button" class="cam-preset-btn active" data-cam-preset="sedang" aria-pressed="true" title="Kamera Sedang">Sedang</button>
       <button type="button" class="cam-preset-btn" data-cam-preset="lebar" aria-pressed="false" title="Kamera Lebar">Lebar</button>
     </div>
-    <button id="btn-cam" class="dock-btn" title="Ganti Kamera (V)" aria-label="Ganti kamera"><span class="dock-ico" aria-hidden="true">🎥</span><span>Kamera</span></button>
-    <button id="btn-hud-photo" class="dock-btn" title="Mode Foto: waktu beku &amp; kamera bebas (Esc untuk keluar)" aria-label="Mode Foto"><span class="dock-ico" aria-hidden="true">📷</span><span>Foto</span></button>
-    <button id="btn-sleep" class="dock-btn dock-accent" title="Lanjut Hari Berikutnya" aria-label="Tidur, lanjut hari"><span class="dock-ico" aria-hidden="true">🌙</span><span>Tidur</span></button>
-  </nav>
+  </div>
 
   <!-- Mode Foto: tombol keluar + petunjuk kamera bebas (HUD lain disembunyikan) -->
   <div id="photo-mode-bar" class="photo-mode-bar hidden">

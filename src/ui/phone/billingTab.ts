@@ -72,35 +72,35 @@ export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilt
             : 'bill-remind-btn';
     const promiseNote =
       t.rentStatus === 'late' && typeof t.politePayDay === 'number'
-        ? ` · <b style="color:#b45309;">janji bayar H.${t.politePayDay}</b>`
+        ? ` · janji H.${t.politePayDay}`
         : '';
     const nextRentNote = t.moveOutOnCycleEnd
-      ? ` · <b style="color:#b45309;">pamit pindah akhir siklus</b>`
+      ? ` · pamit siklus`
       : t.rentNegotiation?.status === 'pending'
-        ? ` · <b style="color:#0284c7;">nego tarif di WA</b>`
+        ? ` · nego WA`
         : typeof t.pendingRent === 'number' && t.pendingRent > rent
-          ? ` · <b style="color:#15803d;">→ ${formatRp(t.pendingRent)} siklus depan</b>`
+          ? ` · naik ${formatRp(t.pendingRent)}`
           : '';
     return `
         <div class="bill-card ${t.rentStatus}">
           <div class="bill-card-top">
             <div class="bill-room-col">
               <div class="bill-room">Kamar ${r.id} · ${escapeHtml(t.name)}</div>
-              <div class="bill-meta">${itemCount} barang · <b>${formatRp(rent)}</b>/10 hari${promiseNote}${nextRentNote}</div>
+              <div class="bill-meta">${formatRp(rent)}/10 hr · ${itemCount} barang${promiseNote}${nextRentNote}</div>
             </div>
             ${statusBadge}
           </div>
           <button class="${btnCls}" data-remind="${roomIdx}"${reminderDisabled ? ' disabled' : ''}>
             ${
               t.rentStatus === 'late'
-                ? '🔔 Tagih Tunggakan via WA'
+                ? '🔔 Tagih Tunggakan'
                 : t.rentStatus === 'due'
-                  ? '💳 Tagih Sewa via WA'
+                  ? '💳 Tagih Sewa'
                   : reminderSent
-                    ? '✓ Pengingat Terkirim'
+                    ? '✓ Terkirim'
                     : reminderTooEarly
-                      ? '📅 Pengingat aktif H-2'
-                      : '📅 Kirim Pengingat Jadwal'
+                      ? '📅 Pengingat H-2'
+                      : '📅 Kirim Pengingat'
             }
           </button>
         </div>
@@ -156,14 +156,16 @@ export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilt
   return `
       <div class="phone-app-header bill-header">
         <div class="phone-header-copy">
-          <div class="wa-chat-name">Tagihan &amp; Sewa Kos</div>
+          <div class="wa-chat-name">Tagihan</div>
           <div class="wa-chat-sub">${occupied.length} kamar terisi</div>
         </div>
       </div>
-      <div class="phone-scroll-body">
-        <div class="bill-hero-card">
-          <div class="bill-hero-lbl">POTENSI SEWA BULANAN</div>
-          <div class="bill-hero-val">${formatRp(totalMonthly)}</div>
+      <div class="phone-scroll-body bill-body">
+        <div class="bill-summary-card">
+          <div class="bill-summary-top">
+            <span class="bill-summary-lbl">Potensi sewa 10 hari</span>
+            <b class="bill-summary-val">${formatRp(totalMonthly)}</b>
+          </div>
           <div class="bill-hero-pills">
             <span class="bill-hero-pill paid">✓ ${paidCount} Lunas</span>
             ${dueCount > 0 ? `<span class="bill-hero-pill due">⏳ ${dueCount} Jatuh Tempo</span>` : ''}
