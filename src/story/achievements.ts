@@ -34,7 +34,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'side_story_friend',
     title: 'Juragan Sahabat Anak Kos',
-    desc: 'Selesaikan minimal 2 Cerita Pribadi (Side-Story) anak kos.',
+    desc: 'Selesaikan minimal 2 cerita pribadi anak kos.',
     rewardMoney: 80_000,
     rewardRating: 0.12,
     isUnlocked: (st) => (st.story?.completedSideStories.length ?? 0) >= 2,
@@ -171,7 +171,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ending_sahabat',
     title: 'Ending Sahabat Keluarga Besar Kos',
-    desc: 'Capai Ending Sahabat: semua 5 arc & 8 cerita pribadi tuntas.',
+    desc: 'Capai Ending Sahabat: 5 cerita arc & 8 cerita pribadi tuntas.',
     rewardMoney: 600_000,
     rewardRating: 0.2,
     isUnlocked: (st) => Boolean(st.story?.seenEndings?.includes('sahabat')),

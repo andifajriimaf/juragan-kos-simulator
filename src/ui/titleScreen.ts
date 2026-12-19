@@ -88,7 +88,7 @@ export function openTitleSlotPickerModal(host: TitleScreenHost): void {
     .join('');
 
   host.openModal(
-    'Load Game',
+    'Muat Game',
     `${autosaveCard}
      <div class="setting-card">
        <div class="setting-card-head">Slot Save Manual (3 Slot)</div>

@@ -47,9 +47,9 @@ export function getEndingSummary(state: GameState): EndingSummary {
   if (arcsDone >= 5 && sideDone >= 8) {
     return {
       id: 'sahabat',
-      title: 'Ending Hangat: Keluarga Besar Kos',
-      subtitle: 'Semua Cerita Pribadi Tuntas',
-      body: `${state.kosName} bukan cuma bisnis — semua anak kos punya cerita yang tuntas: skripsi, wisuda, sampai Mbah Darmi dan cucu-cucunya. Warga RT 04 menyebut kosmu sebagai rumah kedua sejati${boughtMelati ? ', bahkan Kos Melati ikut jadi bagian keluarga besar ini' : ''}.`,
+      title: 'Ending Sahabat: Keluarga Besar Kos',
+      subtitle: '5 Arc & 8 Cerita Pribadi Tuntas',
+      body: `${state.kosName} bukan cuma bisnis — anak-anak kos punya cerita yang tuntas: skripsi, wisuda, sampai Mbah Darmi dan cucu-cucunya. Warga RT 04 menyebut kosmu sebagai rumah kedua sejati${boughtMelati ? ', bahkan Kos Melati ikut jadi bagian keluarga besar ini' : ''}.`,
     };
   }
 
@@ -96,7 +96,7 @@ export const ENDING_CATALOG: EndingCatalogEntry[] = [
   { id: 'emas', title: 'Ending Emas: Juragan Panutan', hint: 'Reputasi ≥ 75 & 3 cerita pribadi selesai' },
   { id: 'seimbang', title: 'Ending Seimbang: Juragan Sukses', hint: 'Bisnis lancar & reputasi terjaga' },
   { id: 'bisnis', title: 'Ending Bisnis: Taipan Bertangan Besi', hint: 'Reputasi < 40 atau 3 cerita pribadi gagal' },
-  { id: 'sahabat', title: 'Ending Sahabat: Keluarga Besar Kos', hint: '5 arc & 8 cerita pribadi tuntas' },
+  { id: 'sahabat', title: 'Ending Sahabat: Keluarga Besar Kos', hint: '5 cerita arc & 8 cerita pribadi tuntas' },
   { id: 'kalah_rival', title: 'Ending Kalah Rival: Kos Melati Unggul', hint: 'Kos Melati unggul & Rating < 3,4' },
   { id: 'bangkrut', title: 'Ending Bangkrut: Kos Disita', hint: 'Kas minus dengan utang menumpuk' },
 ];

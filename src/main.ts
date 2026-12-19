@@ -97,6 +97,7 @@ import {
   syncAlumni,
 } from './story/story';
 import { TENANT_SIDE_STORIES } from './story/sideStories';
+import { CHARACTER_ARCS } from './story/arcs';
 import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './story/endings';
 import { ACHIEVEMENTS } from './story/achievements';
 import { STORY_MILESTONES } from './story/milestones';
@@ -4929,7 +4930,7 @@ class JuraganKosGame {
             <div style="font-weight:800;color:#b45309;font-size:13px;margin-bottom:4px;">🏆 ${ending.subtitle}</div>
             <p style="margin:0;line-height:1.6;">${ending.body}</p>
             <div style="margin-top:8px;font-size:12.5px;color:#475569;">
-              Rating: <b>★${this.state.rating.toFixed(2)}</b> · Reputasi: <b>${this.state.reputation ?? 60}/100</b> · Arc Anak Kos Selesai: <b>${sp.completedCharacterArcs?.length ?? 0}/5</b>
+              Rating: <b>★${this.state.rating.toFixed(2)}</b> · Reputasi: <b>${this.state.reputation ?? 60}/100</b> · Cerita Arc Anak Kos: <b>${sp.completedCharacterArcs?.length ?? 0}/${Object.keys(CHARACTER_ARCS).length}</b>
             </div>
           </div>
           <button class="btn-primary" id="btn-ending-continue">Lanjutkan Bermain &amp; Ekspansi Cabang</button>
@@ -5952,7 +5953,7 @@ class JuraganKosGame {
     this.save();
     this.openRpgDialogue({
       speakerName: t.name,
-      speakerRole: `Side-Story · ${def.title}`,
+      speakerRole: `Cerita Pribadi · ${def.title}`,
       portrait: this.portraitForTenant(t),
       portraitImage: this.portraitImageForTenant(t),
       text: def.intro(t.name, room.id),
@@ -5966,12 +5967,12 @@ class JuraganKosGame {
             if (!sp.completedSideStories.includes(key)) sp.completedSideStories.push(key);
             if (def.optionA.cost) {
               this.state.money -= def.optionA.cost;
-              this.logBankTx(`Side-Story: ${def.title} (${t.name})`, -def.optionA.cost, 'belanja');
+              this.logBankTx(`Cerita Pribadi: ${def.title} (${t.name})`, -def.optionA.cost, 'belanja');
             }
             if (def.optionA.rewardMoney) {
               this.state.money += def.optionA.rewardMoney;
               this.state.totalEarned += def.optionA.rewardMoney;
-              this.logBankTx(`Hadiah Side-Story: ${def.title} (${t.name})`, def.optionA.rewardMoney, 'sewa');
+              this.logBankTx(`Hadiah Cerita Pribadi: ${def.title} (${t.name})`, def.optionA.rewardMoney, 'sewa');
             }
             this.clampRating(def.optionA.rewardRating);
             sfx.playCash();
@@ -5992,7 +5993,7 @@ class JuraganKosGame {
             if (def.optionB.rewardMoney) {
               this.state.money += def.optionB.rewardMoney;
               this.state.totalEarned += def.optionB.rewardMoney;
-              this.logBankTx(`Hadiah Side-Story: ${def.title} (${t.name})`, def.optionB.rewardMoney, 'lainnya');
+              this.logBankTx(`Hadiah Cerita Pribadi: ${def.title} (${t.name})`, def.optionB.rewardMoney, 'lainnya');
             }
             this.clampRating(def.optionB.rewardRating);
             sfx.playClick();

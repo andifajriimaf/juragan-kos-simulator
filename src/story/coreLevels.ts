@@ -213,13 +213,13 @@ export const CORE_LEVELS: StoryChapter[] = [
     id: 5,
     title: 'Level 5: Keakraban & Modal',
     narrative: 'Dengarkan cerita anak kos, adopsi peliharaan, dan kumpulkan modal ekspansi.',
-    objectiveLabel: '2 Side-Story, 1 peliharaan, & omset Rp 500rb',
+    objectiveLabel: '2 cerita pribadi, 1 peliharaan, & omset Rp 500rb',
     rewardMoney: 250_000,
     rewardRating: 0.2,
     missions: [
       {
         id: 'l5_sidestory',
-        label: 'Selesaikan 2 cerita pribadi / Side-Story (ajak ngobrol anak kos)',
+        label: 'Selesaikan 2 cerita pribadi (ajak ngobrol anak kos)',
         progressText: (st) => `${Math.min(2, ensureStoryProgress(st).completedSideStories.length)}/2`,
         isDone: (st) => ensureStoryProgress(st).completedSideStories.length >= 2,
       },
@@ -273,13 +273,13 @@ export const CORE_LEVELS: StoryChapter[] = [
     id: 8,
     title: 'Level 8: Cerita Anak Kos',
     narrative: 'Makin banyak penghuni, makin banyak cerita. Dengarkan mereka.',
-    objectiveLabel: 'Selesaikan 4 Side-Story',
+    objectiveLabel: 'Selesaikan 4 cerita pribadi',
     rewardMoney: 300_000,
     rewardRating: 0.2,
     missions: [
       {
         id: 'l8_sidestory',
-        label: 'Selesaikan minimal 4 cerita pribadi / Side-Story',
+        label: 'Selesaikan minimal 4 cerita pribadi',
         progressText: (st) => `${Math.min(4, ensureStoryProgress(st).completedSideStories.length)}/4`,
         isDone: (st) => ensureStoryProgress(st).completedSideStories.length >= 4,
       },
@@ -390,7 +390,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     title: 'Level 15: Taipan Properti Nusantara',
     narrative:
       'Dari kos 3 kamar kumuh warisan keluarga, kini namamu mulai dikenal. Siap menembus puncak Master Level 16–100.',
-    objectiveLabel: 'Rating 4.4 & selesaikan 6 Side-Story',
+    objectiveLabel: 'Rating 4.4 & selesaikan 6 cerita pribadi',
     rewardMoney: 2_000_000,
     rewardRating: 0.25,
     missions: [
@@ -402,7 +402,7 @@ export const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l15_side',
-        label: 'Selesaikan minimal 6 cerita pribadi / Side-Story',
+        label: 'Selesaikan minimal 6 cerita pribadi',
         progressText: (st) => `${Math.min(6, ensureStoryProgress(st).completedSideStories.length)}/6`,
         isDone: (st) => ensureStoryProgress(st).completedSideStories.length >= 6,
       },
@@ -528,7 +528,7 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
     title: 'Level 80: Ekspansi Besar — Kapasitas Maksimal',
     narrative:
       'Semua blok berdiri. Ekspansi besar berikutnya: penuhi seluruh 12 kamar dan tembus omset Rp 85 juta.',
-    objectiveLabel: 'Ekspansi Besar: 12 kamar penuh & omset Rp 85 juta',
+    objectiveLabel: 'Ekspansi Besar: isi semua 12 kamar & omset Rp 85 juta',
     rewardMoney: 3_500_000,
     rewardRating: 0.4,
     missions: [
@@ -557,7 +557,7 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
     title: 'Level 90: Ekspansi Besar — Reputasi Kota',
     narrative:
       'Kosmu mulai dibicarakan se-kota. Ekspansi besar berikutnya: reputasi puncak dan pelanggan setia.',
-    objectiveLabel: 'Ekspansi Besar: Rating 4.9 & 50 Side-Story',
+    objectiveLabel: 'Ekspansi Besar: Rating 4.9 & 50 cerita pribadi',
     rewardMoney: 4_000_000,
     rewardRating: 0.45,
     missions: [
@@ -569,7 +569,7 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
       },
       {
         id: 'l90_side',
-        label: 'Selesaikan minimal 50 cerita pribadi / Side-Story',
+        label: 'Selesaikan minimal 50 cerita pribadi',
         progressText: (st) => `${Math.min(50, ensureStoryProgress(st).completedSideStories.length)}/50`,
         isDone: (st) => ensureStoryProgress(st).completedSideStories.length >= 50,
       },

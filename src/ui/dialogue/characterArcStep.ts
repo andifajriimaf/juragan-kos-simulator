@@ -25,6 +25,42 @@ export interface CharacterArcStepHost {
   toast(msg: string, tone?: 'ok' | 'warn' | 'danger'): void;
 }
 
+/** Label ringkas biaya/uang satu pilihan arc (untuk sublabel pilihan). */
+function arcMoneyLabel(opt: { cost?: number; moneyDelta?: number }): string {
+  if (opt.cost && opt.cost > 0) return `Biaya ${formatRupiah(opt.cost)}`;
+  if (opt.moneyDelta && opt.moneyDelta > 0) return `+${formatRupiah(opt.moneyDelta)}`;
+  if (opt.moneyDelta && opt.moneyDelta < 0) return `−${formatRupiah(-opt.moneyDelta)}`;
+  return 'Gratis';
+}
+
+/** Label ringkas efek Rating satu pilihan arc. */
+function arcRatingLabel(ratingDelta: number): string {
+  const sign = ratingDelta >= 0 ? '+' : '−';
+  return `Rating ${sign}${Math.abs(ratingDelta).toFixed(2).replace('.', ',')}★`;
+}
+
+/**
+ * Sublabel pilihan arc: cukup 2 efek utama (biaya/uang + Rating) supaya tidak
+ * padat angka. Efek Kepuasan & Reputasi lengkap muncul di toast sesudah memilih.
+ */
+function arcChoiceSublabel(opt: { cost?: number; moneyDelta?: number; ratingDelta: number }): string {
+  return `${arcMoneyLabel(opt)} · ${arcRatingLabel(opt.ratingDelta)}`;
+}
+
+/** Efek tambahan (Kepuasan & Reputasi) untuk toast setelah pilihan arc dipilih. */
+function arcChoiceEffectNote(opt: { satisfactionDelta: number; reputationDelta: number }): string {
+  const parts: string[] = [];
+  if (opt.satisfactionDelta) {
+    const s = opt.satisfactionDelta > 0 ? '+' : '−';
+    parts.push(`Kepuasan ${s}${Math.abs(opt.satisfactionDelta)}`);
+  }
+  if (opt.reputationDelta) {
+    const r = opt.reputationDelta > 0 ? '+' : '−';
+    parts.push(`Reputasi ${r}${Math.abs(opt.reputationDelta)}`);
+  }
+  return parts.length > 0 ? ` · ${parts.join(' · ')}` : '';
+}
+
 /** Membuka dialog cabang cerita karakter anak kos (character arc step). */
 export function openCharacterArcStepDialog(
   host: CharacterArcStepHost,
@@ -123,7 +159,8 @@ export function openCharacterArcStepDialog(
     const outcomeMsg = isContract6
       ? `Arc Sari SELESAI! Kontrak 6 bulan lunas +${formatRupiah(sariContractTotal)} & jatuh tempo maju +180 hari!`
       : opt.outcomeText;
-    host.toast(outcomeMsg, isB && 'failsArc' in opt && opt.failsArc ? 'danger' : 'ok');
+    const outcomeTone = isB && 'failsArc' in opt && opt.failsArc ? 'danger' : 'ok';
+    host.toast(outcomeMsg + arcChoiceEffectNote(opt), outcomeTone);
     host.syncAndSave();
     host.closeModal();
   };
@@ -139,14 +176,14 @@ export function openCharacterArcStepDialog(
       {
         label: step.optionA.label,
         sublabel: isSariContract6OptA
-          ? `+${formatRupiah(sariContractTotal)} (6× ${formatRupiah(roomMonthlyRent)}) · Jatuh tempo maju +180 hari · Rating +0,25★`
-          : step.optionA.sublabel,
+          ? `+${formatRupiah(sariContractTotal)} (6 bln lunas) · ${arcRatingLabel(step.optionA.ratingDelta)}`
+          : arcChoiceSublabel(step.optionA),
         tone: 'success',
         onSelect: () => applyChoice(step.optionA, false),
       },
       {
         label: step.optionB.label,
-        sublabel: step.optionB.sublabel,
+        sublabel: arcChoiceSublabel(step.optionB),
         tone: 'danger',
         onSelect: () => applyChoice(step.optionB, true),
       },
