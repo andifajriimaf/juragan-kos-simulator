@@ -728,6 +728,9 @@ class JuraganKosGame {
     this.world.onLightningThunder = (distance, pan) => {
       sfx.playThunder(distance, pan);
     };
+    this.world.onWindChime = (volume) => {
+      sfx.playWindChime(volume);
+    };
     this.controls = new PlayerControls(
       this.camera,
       this.renderer.domElement,
@@ -2088,6 +2091,13 @@ class JuraganKosGame {
       this.logBankTx(`Bangun ${item.name}`, -item.price, 'belanja');
     }
     this.state.yardDecor[decorId] = true;
+    if (decorId === 'lonceng_angin') {
+      // Hiasan kecil di tiang teras: langsung terpasang tanpa animasi renovasi & HP tetap terbuka.
+      sfx.playCash();
+      this.syncAndSave();
+      this.toast('🔔 Lonceng angin terpasang di tiang teras!');
+      return;
+    }
     this.clampRating(item.ratingBonus);
     this.addCariKosReview(
       'Anak Kos',

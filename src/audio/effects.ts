@@ -208,6 +208,19 @@ export class SoundEffects {
     );
   }
 
+  /** Lonceng angin teras: dua denting logam lembut "ting-ting" prosedural dari AudioCore. */
+  playWindChime(volume = 1) {
+    const v = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 1));
+    if (v <= 0) return;
+    const pitch = 0.98 + Math.random() * 0.04;
+    // Denting pertama ("ting") lalu denting kedua sedikit lebih tinggi & lirih ("ting").
+    this.core.tone(1568 * pitch, 0.22, 'sine', 0.055 * v, 0);
+    this.core.tone(2349 * pitch, 0.16, 'triangle', 0.02 * v, 0);
+    this.core.tone(1661 * pitch, 0.2, 'sine', 0.045 * v, 0.15);
+    this.core.tone(2489 * pitch, 0.15, 'triangle', 0.016 * v, 0.15);
+    this.core.noiseBurst(0.025, 0.025 * v, 'highpass', 5200, 1.2, 0);
+  }
+
   playBell() {
     this.core.tone(784, 0.15, 'sine', 0.11, 0);
     this.core.tone(1046.5, 0.3, 'sine', 0.11, 0.12);

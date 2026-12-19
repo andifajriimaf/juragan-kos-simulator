@@ -446,7 +446,7 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
 ];
 
 export interface YardDecorCatalogItem {
-  id: 'motor_canopy' | 'gazebo_taman';
+  id: 'motor_canopy' | 'gazebo_taman' | 'lonceng_angin';
   name: string;
   price: number;
   unlockLevel: number;
@@ -454,8 +454,21 @@ export interface YardDecorCatalogItem {
   description: string;
 }
 
-/** Gazebo dihapus karena menutupi jalan halaman; katalog dipertahankan kosong agar save lama tetap kompatibel. */
-export const YARD_DECOR_CATALOG: YardDecorCatalogItem[] = [];
+/**
+ * Gazebo dihapus karena menutupi jalan halaman (save lama tetap kompatibel).
+ * Lonceng angin teras dijual di Toko Online (Dekor & Cat → Taman & Hiasan)
+ * dan baru muncul di tiang teras setelah dibeli.
+ */
+export const YARD_DECOR_CATALOG: YardDecorCatalogItem[] = [
+  {
+    id: 'lonceng_angin',
+    name: 'Lonceng Angin Teras',
+    price: 45_000,
+    unlockLevel: 1,
+    ratingBonus: 0,
+    description: 'Hiasan lonceng angin di tiang teras yang bergoyang pelan dan berbunyi "ting-ting" lembut saat angin.',
+  },
+];
 
 export const LAUNDRY_CUSTOMER_POOL = [
   { name: 'Mbak Rina', isFemale: true, hasHijab: true, shirtColor: 0xf472b6, pantsColor: 0x1e293b, skinColor: 0xf1c27d, hairColor: 0x1f2937 },

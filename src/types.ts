@@ -564,7 +564,7 @@ export interface GameState {
 }
 
 export type KosThemeId = 'klasik' | 'minimalis' | 'industrial' | 'japandi' | 'sultan';
-export type YardDecorId = 'motor_canopy' | 'gazebo_taman';
+export type YardDecorId = 'motor_canopy' | 'gazebo_taman' | 'lonceng_angin';
 
 export interface SocialDramaState {
   id: string;
