@@ -160,7 +160,6 @@ import {
   makeAbandonedWallTexture,
   makeAsphaltBumpTexture,
   makeAsphaltTexture,
-  makeBumpTexture,
   makeCrackedCementTexture,
   makeGrassTexture,
   getKosRoofTexture,
@@ -168,7 +167,7 @@ import {
   makeWarmFloorTexture,
   makeWoodTexture,
 } from './stylized';
-import { getDetailTexture, pickDetailKind } from './detailTextures';
+import { detailNormalScale, getDetailNormalTexture, getDetailTexture, pickDetailKind } from './detailTextures';
 import { addContactShadowDecal } from './buildingContactShadows';
 import { getRoomSurfaceTexture } from './roomSurfaceTextures';
 import {
@@ -1409,7 +1408,6 @@ export class KosWorld {
     }
   }
 
-  private sharedBumpMap: THREE.CanvasTexture | null = null;
   private readonly boxGeoCache = new BoxGeometryCache();
   /** Tema kos aktif untuk warna sprei (klasik/minimalis/industrial/japandi/sultan). */
   private bedSheetTheme = 'klasik';
@@ -1428,16 +1426,12 @@ export class KosWorld {
   ): THREE.MeshStandardMaterial {
     // Material polos (tanpa tekstur dari pemanggil) tetap diberi tekstur detail mikro prosedural
     // yang netral & kontras rendah, supaya permukaannya tidak terlihat seperti plastik datar.
-    const surfaceMap = map ?? getDetailTexture(pickDetailKind(roughness));
+    const detailKind = pickDetailKind(roughness);
+    const surfaceMap = map ?? getDetailTexture(detailKind);
     if (this.isAndroidGpu) {
       // Fast Lambert shader on Android GPUs (3x-4x faster fragment throughput on Adreno 610/Mali, same crisp colors & textures!)
       const lambertParams: THREE.MeshLambertMaterialParameters = { color, map: surfaceMap };
       return new THREE.MeshLambertMaterial(lambertParams) as unknown as THREE.MeshStandardMaterial;
-    }
-    const useBump = Boolean(map) && !this.isMobileGpu;
-    if (useBump && !this.sharedBumpMap) {
-      this.sharedBumpMap = makeBumpTexture(4, 4, 24);
-      this.sharedBumpMap.userData.shared = true;
     }
     const params: THREE.MeshStandardMaterialParameters = {
       color,
@@ -1446,10 +1440,12 @@ export class KosWorld {
       flatShading: false,
       map: surfaceMap,
     };
-    if (useBump && this.sharedBumpMap) {
-      params.bumpMap = this.sharedBumpMap;
-      params.bumpScale = 0.025;
-    }
+    // Normal map mikro (dari pola detail yang sama) supaya cahaya menangkap butiran
+    // anyaman/plester/goresan logam — ini yang membuat permukaan terasa "bertekstur",
+    // bukan cat rata. Menggantikan bumpMap lama yang lebih kasar & kurang akurat.
+    const normalScale = detailNormalScale(detailKind);
+    params.normalMap = getDetailNormalTexture(detailKind);
+    params.normalScale = new THREE.Vector2(normalScale, normalScale);
     return new THREE.MeshStandardMaterial(params);
   }
 
@@ -5890,8 +5886,6 @@ export class KosWorld {
     this.construction.dispose(this.scene);
     disposeObject3D(this.scene);
     this.boxGeoCache.dispose();
-    this.sharedBumpMap?.dispose();
-    this.sharedBumpMap = null;
     this.interactables.length = 0;
     this.colliders.length = 0;
     this.actorPositions.length = 0;

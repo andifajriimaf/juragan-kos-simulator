@@ -18,11 +18,11 @@ export interface ContactShadowFootprint {
 }
 
 /** Lebar tepi bayangan yang memudar di luar footprint (meter). */
-const SHADOW_MARGIN = 0.8;
+const SHADOW_MARGIN = 0.55;
 /** Sedikit di atas tanah: di atas rumput (y=0) & paving halaman (0.012–0.014), di bawah trotoar (0.12). */
 const SHADOW_Y = 0.03;
 /** Opasitas total — cukup gelap untuk menumpu bangunan, tidak sampai jadi noda hitam. */
-const SHADOW_OPACITY = 0.46;
+const SHADOW_OPACITY = 0.42;
 
 let sharedGeo: THREE.PlaneGeometry | null = null;
 let sharedMat: THREE.MeshBasicMaterial | null = null;
