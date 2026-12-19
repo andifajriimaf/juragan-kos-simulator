@@ -196,6 +196,14 @@ test('perayaan semua tugas tuntas hanya sekali per hari dan siap lagi besok', ()
   assert.equal(shouldCelebrateDailyTasks(stale), false);
 });
 
+function taskHistoryCell(html: string, day: number): string {
+  const at = html.indexOf(`data-task-history-day="${day}"`);
+  assert.notEqual(at, -1);
+  const cellStart = html.lastIndexOf('<div', at);
+  const cellEnd = html.indexOf('</div>', at);
+  return html.slice(cellStart, cellEnd);
+}
+
 test('strip riwayat tugas berisi 7 hari terakhir dengan hari ini paling terang', () => {
   const fresh = createInitialState();
   const freshDays = buildRecentTaskHistory(fresh);
@@ -245,15 +253,17 @@ test('strip riwayat tugas berisi 7 hari terakhir dengan hari ini paling terang',
   assert.match(html, /Riwayat 7 Hari/);
   assert.equal((html.match(/data-task-history-day="/g) || []).length, 7);
   assert.equal((html.match(/task-history-day today/g) || []).length, 1);
-  const todayCell = html.slice(html.indexOf('data-task-history-day="9"'));
+  const todayCell = taskHistoryCell(html, 9);
   assert.match(todayCell, /class="task-history-day today"/);
   assert.match(todayCell, /task-history-count">2\/4</);
   assert.match(todayCell, /task-history-label">Hari ini</);
   assert.match(todayCell, /aria-label="Hari ini: 2\/4 tugas selesai"/);
-  const oldCell = html.slice(html.indexOf('data-task-history-day="8"'));
+  const oldCell = taskHistoryCell(html, 8);
+  assert.match(oldCell, /class="task-history-day"/);
+  assert.equal(oldCell.includes(' today'), false);
   assert.match(oldCell, /task-history-count">2\/4</);
   assert.match(oldCell, /task-history-label">Hari 8</);
-  const fullCell = html.slice(html.indexOf('data-task-history-day="3"'));
+  const fullCell = taskHistoryCell(html, 3);
   assert.match(fullCell, /task-history-count">4\/4</);
 });
 
@@ -284,6 +294,6 @@ test('riwayat tugas tercatat otomatis saat ganti hari dan ikut tersimpan di save
   assert.equal(reloadedDays[reloadedDays.length - 2].done, 4);
   assert.equal(reloadedDays[reloadedDays.length - 2].hasData, true);
   const html = renderTasksTab(reloaded);
-  const oldCell = html.slice(html.indexOf('data-task-history-day="4"'));
+  const oldCell = taskHistoryCell(html, 4);
   assert.match(oldCell, /task-history-count">4\/4</);
 });
