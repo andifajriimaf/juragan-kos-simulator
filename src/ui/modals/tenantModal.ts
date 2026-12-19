@@ -11,6 +11,7 @@ import { addServiceChoices } from './tenant/serviceChoices.ts';
 import { addSocialChoices } from './tenant/socialChoices.ts';
 import { addRentChoices } from './tenant/rentChoices.ts';
 import { addEvictionChoices } from './tenant/evictionChoices.ts';
+import { renderRoomPaymentHistoryHtml } from './tenant/paymentHistory.ts';
 
 export type { BankTxCategory, Tenant, TenantModalHost } from './tenant/context.ts';
 
@@ -35,7 +36,7 @@ export function openTenantModal(host: TenantModalHost, roomIndex: number): void 
     speakerName: t.name,
     speakerRole: `Kamar ${room.id} · ${t.archetypeLabel}`,
     text,
-    metaHtml: ctx.metaHtml,
+    metaHtml: `${ctx.metaHtml}${renderRoomPaymentHistoryHtml(st, room.id)}`,
     portrait: host.portraitForTenant(t, roomIndex),
     portraitImage: host.portraitImageForTenant(t),
     choices,
