@@ -561,7 +561,7 @@ class JuraganKosGame {
     this.graphicsLite = savedGfx ? savedGfx === 'lite' : this.isAndroidDevice;
     this.applyGraphicsPreset(this.graphicsLite, false);
     // Procedural HDRI Sky Environment Map via PMREMGenerator (deferred after first frame so boot loader stays smooth; skip on Android GPUs)
-    if (!this.isAndroidDevice) {
+    if (!this.isAndroidDevice || !this.graphicsLite) {
       window.setTimeout(() => this.rebuildEnvironmentMap(), 150);
     }
   }
@@ -642,7 +642,7 @@ class JuraganKosGame {
       this.world.scene.environment = nextRT.texture;
       this.envRT = nextRT;
       prevRT?.dispose();
-      (this.world.scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = 0.36;
+      // environmentIntensity diatur weatherSkySystem (mengikuti kekuatan matahari).
     } catch {
       // Fallback safely on restricted WebGL contexts
     }
@@ -650,10 +650,11 @@ class JuraganKosGame {
 
   /** Cek berkala apakah langit berubah cukup jauh untuk membangun ulang environment map. */
   private maybeRefreshEnvironmentMap(dt: number): void {
-    if (this.isAndroidDevice) return;
+    // Mode ringan (termasuk default Android): tanpa environment map dinamis.
+    if (this.graphicsLite) return;
     this.envRefreshTimer -= dt;
     if (this.envRefreshTimer > 0) return;
-    this.envRefreshTimer = 1.5;
+    this.envRefreshTimer = this.isMobileDevice ? 3 : 1.5;
     const sky = this.world.getSkyEnv();
     if (!sky) return;
     const dTop =
@@ -775,6 +776,7 @@ class JuraganKosGame {
         this.renderer.setPixelRatio(nextDpr);
         this.renderer.setSize(w, h, false);
         this.postProcess?.resize(w, h, nextDpr);
+        this.aaResetPending = true;
         this.renderer.domElement.style.width = '100%';
         this.renderer.domElement.style.height = '100%';
         this.renderer.domElement.style.display = 'block';
@@ -3766,6 +3768,16 @@ class JuraganKosGame {
   private lastToneExposure = 1.18;
   /** Jeda antar-refresh shadow map saat ada aktor bergerak (detik). */
   private shadowActorRefreshTimer = 0;
+  // Deteksi kamera diam untuk temporal AA (skalar, tanpa alokasi objek di render loop).
+  private aaCamX = Number.NaN;
+  private aaCamY = 0;
+  private aaCamZ = 0;
+  private aaCamQx = 0;
+  private aaCamQy = 0;
+  private aaCamQz = 0;
+  private aaCamQw = 0;
+  private aaCamFov = 0;
+  private aaResetPending = true;
   private laundryNotifiedOpenDay = -1;
   private laundryNotifiedCloseDay = -1;
   private buDewiRemindDay = -1;
@@ -3907,6 +3919,13 @@ class JuraganKosGame {
     if (lite && this.postProcess) {
       this.postProcess.dispose();
       this.postProcess = null;
+      // Matikan jitter subpiksel temporal AA agar proyeksi kamera kembali normal.
+      this.camera.clearViewOffset();
+      this.aaResetPending = true;
+    }
+    // Kembali ke grafis standar setelah boot: environment map dinamis dibangun lagi.
+    if (!lite && this.bootLoaderDismissed) {
+      this.rebuildEnvironmentMap();
     }
     this.world.setGraphicsLite(lite);
     if (showToast) {
@@ -6223,14 +6242,16 @@ class JuraganKosGame {
     if (onTitleScreen) this.updateTitleCamera();
     else if (this.introCinActive) this.updateIntroCinematicCamera(dt);
     this.updateRoomDoorLabel();
+    let actorsMoving = true;
     if (this.renderer.shadowMap.enabled) {
       if (this.world.consumeShadowDirty()) {
         this.renderer.shadowMap.needsUpdate = true;
       } else {
         // Aktor bergerak → segarkan shadow map berkala supaya bayangan tidak tertinggal.
         const moved = this.world.hasMovingActors(this.controls.playerPos);
-        // Pemain lari / bergerak cepat: refresh tiap frame (desktop) supaya bayangan
-        // pemain tidak pernah tertinggal; HP dipercepat ke ~20 fps.
+        actorsMoving = moved;
+        // Pemain lari / bergerak cepat: refresh tiap frame supaya bayangan pemain
+        // tidak pernah tertinggal (semua perangkat).
         const playerStep = Math.hypot(
           this.controls.playerPos.x - prevPx,
           this.controls.playerPos.z - prevPz
@@ -6238,13 +6259,7 @@ class JuraganKosGame {
         const rushing = this.started && (isSprintingNow || playerStep > 0.085);
         this.shadowActorRefreshTimer -= dt;
         if (moved && !photoModeNow && this.shadowActorRefreshTimer <= 0) {
-          this.shadowActorRefreshTimer = rushing
-            ? this.isMobileDevice
-              ? 0.05
-              : 0
-            : this.isMobileDevice
-              ? 0.2
-              : 0.08;
+          this.shadowActorRefreshTimer = rushing ? 0 : this.isMobileDevice ? 0.2 : 0.08;
           this.renderer.shadowMap.needsUpdate = true;
         }
       }
@@ -6254,6 +6269,29 @@ class JuraganKosGame {
       this.lastToneExposure = toneExposure;
       this.renderer.toneMappingExposure = toneExposure;
     }
+    // Temporal AA: jalan hanya saat kamera & semua aktor diam (tanpa ghosting).
+    const camMoved =
+      Number.isNaN(this.aaCamX) ||
+      Math.abs(this.camera.position.x - this.aaCamX) +
+        Math.abs(this.camera.position.y - this.aaCamY) +
+        Math.abs(this.camera.position.z - this.aaCamZ) +
+        Math.abs(this.camera.quaternion.x - this.aaCamQx) +
+        Math.abs(this.camera.quaternion.y - this.aaCamQy) +
+        Math.abs(this.camera.quaternion.z - this.aaCamQz) +
+        Math.abs(this.camera.quaternion.w - this.aaCamQw) >
+        0.002 ||
+      Math.abs(this.camera.fov - this.aaCamFov) > 0.02;
+    this.aaCamX = this.camera.position.x;
+    this.aaCamY = this.camera.position.y;
+    this.aaCamZ = this.camera.position.z;
+    this.aaCamQx = this.camera.quaternion.x;
+    this.aaCamQy = this.camera.quaternion.y;
+    this.aaCamQz = this.camera.quaternion.z;
+    this.aaCamQw = this.camera.quaternion.w;
+    this.aaCamFov = this.camera.fov;
+    const aaStill = !camMoved && !actorsMoving && !this.aaResetPending;
+    this.aaResetPending = false;
+    this.postProcess?.setStill(aaStill);
     this.maybeRefreshEnvironmentMap(dt);
     this.renderScene();
     if (onTitleScreen) {

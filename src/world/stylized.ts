@@ -46,6 +46,9 @@ function createCanvasTex(
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
   tex.anisotropy = maxTexAnisotropy;
+  // Tandai: pola tekstur ini boleh diturunkan menjadi normal map (genteng, bata,
+  // ubin, kayu, plester) supaya relief permukaannya menangkap cahaya.
+  tex.userData.relief = true;
   return tex;
 }
 
@@ -948,7 +951,7 @@ export function makeBrickTexture(
   repX = 1.5,
   repY = 3.5
 ): THREE.CanvasTexture {
-  return createCanvasTex(
+  const texture = createCanvasTex(
     256,
     256,
     (ctx, w, h) => {
@@ -979,6 +982,9 @@ export function makeBrickTexture(
     repX,
     repY
   );
+  // Mortar lebih terang dari bata, tapi di dunia nyata mortar masuk (rendah) — balik reliefnya.
+  texture.userData.reliefInvert = true;
+  return texture;
 }
 
 /** Tekstur dinding kos terbengkalai (plester retak, rembesan hujan, lumut bawah, & bata kelupas — 256×256 ringan untuk HP). */
