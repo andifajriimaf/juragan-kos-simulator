@@ -2,7 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GameState } from '../src/types.ts';
 import { createInitialState } from '../src/game/save/saveState.ts';
-import { computeDailyTaskSummary, countPendingDailyTasks, isDailyTaskId } from '../src/game/core/dailyTaskList.ts';
+import {
+  computeDailyTaskSummary,
+  countPendingDailyTasks,
+  DAILY_TASKS_ALL_DONE_TOAST,
+  isDailyTaskId,
+  markDailyTasksCelebrated,
+  shouldCelebrateDailyTasks,
+} from '../src/game/core/dailyTaskList.ts';
 import { renderTasksTab } from '../src/ui/phone/tasksTab.ts';
 import { renderHomeTab } from '../src/ui/phone/homeTab.ts';
 
@@ -133,4 +140,56 @@ test('badge sisa tugas tampil di ikon Tugas beranda dan hilang saat semua selesa
   const nextDay = tugasButtonHtml(st);
   assert.match(nextDay, /aria-label="Tugas \(4\)"/);
   assert.match(nextDay, /class="phone-app-badge" aria-hidden="true">4<\/span>/);
+});
+
+test('perayaan semua tugas tuntas hanya sekali per hari dan siap lagi besok', () => {
+  assert.equal(DAILY_TASKS_ALL_DONE_TOAST, '🎉 Semua Tugas Harian Tuntas!');
+  assert.equal(shouldCelebrateDailyTasks(createInitialState()), false);
+  assert.equal(
+    shouldCelebrateDailyTasks(withChores({ sweptMorning: true, wateredAfternoon: true, coffeeSoldCount: 1 })),
+    false
+  );
+
+  const st = withChores({
+    sweptMorning: true,
+    wateredAfternoon: true,
+    coffeeSoldCount: 1,
+    codDelivered: true,
+  });
+  assert.equal(shouldCelebrateDailyTasks(st), true);
+  markDailyTasksCelebrated(st);
+  assert.equal(st.dailyChores?.celebratedAllDone, true);
+  assert.equal(shouldCelebrateDailyTasks(st), false);
+
+  // Muat ulang save di hari yang sama: flag ikut tersimpan → tidak merayakan lagi.
+  const loaded = JSON.parse(JSON.stringify(st)) as GameState;
+  assert.equal(shouldCelebrateDailyTasks(loaded), false);
+
+  // Ganti hari: flag lama tidak berlaku, siap merayakan lagi saat tugas baru rampung.
+  loaded.day += 1;
+  assert.equal(shouldCelebrateDailyTasks(loaded), false);
+  const nextChores: NonNullable<GameState['dailyChores']> = {
+    day: loaded.day,
+    sweptMorning: true,
+    wateredAfternoon: true,
+    codDelivered: true,
+    coffeeSoldCount: 1,
+    coffeeTenantIds: [],
+    galonRefilled: false,
+    celebratedAllDone: false,
+  };
+  loaded.dailyChores = nextChores;
+  assert.equal(shouldCelebrateDailyTasks(loaded), true);
+  nextChores.celebratedAllDone = true;
+  assert.equal(shouldCelebrateDailyTasks(loaded), false);
+
+  // Chores lama (hari sebelumnya) yang belum dibersihkan tidak memicu perayaan.
+  const stale = withChores({
+    sweptMorning: true,
+    wateredAfternoon: true,
+    coffeeSoldCount: 1,
+    codDelivered: true,
+  });
+  stale.day += 1;
+  assert.equal(shouldCelebrateDailyTasks(stale), false);
 });

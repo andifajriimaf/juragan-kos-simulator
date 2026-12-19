@@ -94,3 +94,27 @@ export function countPendingDailyTasks(
   const summary = computeDailyTaskSummary(state);
   return Math.max(0, summary.total - summary.doneCount);
 }
+
+/** Teks toast perayaan kecil saat keempat tugas harian tuntas. */
+export const DAILY_TASKS_ALL_DONE_TOAST = '🎉 Semua Tugas Harian Tuntas!';
+
+/**
+ * True bila keempat tugas hari ini sudah beres tapi perayaannya belum dijalankan
+ * hari ini. Flag `celebratedAllDone` ikut tersimpan di dailyChores & reset besok.
+ */
+export function shouldCelebrateDailyTasks(
+  state: Pick<GameState, 'day'> & Partial<Pick<GameState, 'dailyChores'>>
+): boolean {
+  const summary = computeDailyTaskSummary(state);
+  if (summary.total === 0 || summary.doneCount < summary.total) return false;
+  const chores = state.dailyChores && state.dailyChores.day === state.day ? state.dailyChores : null;
+  return !chores?.celebratedAllDone;
+}
+
+/** Tandai perayaan hari ini sudah dijalankan supaya tidak terulang di hari yang sama. */
+export function markDailyTasksCelebrated(
+  state: Pick<GameState, 'day'> & Partial<Pick<GameState, 'dailyChores'>>
+): void {
+  const chores = state.dailyChores;
+  if (chores && chores.day === state.day) chores.celebratedAllDone = true;
+}

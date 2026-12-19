@@ -134,6 +134,16 @@ export class SoundEffects {
     this.core.tone(390, 0.18, 'sine', 0.1, 0.13);
   }
 
+  /** Ceria arpeggio naik (C-E-G-C) untuk perayaan kecil, mis. semua tugas harian tuntas. */
+  playCheer() {
+    this.core.tone(523.25, 0.12, 'triangle', 0.13, 0);
+    this.core.tone(659.25, 0.12, 'triangle', 0.13, 0.1);
+    this.core.tone(783.99, 0.14, 'triangle', 0.13, 0.2);
+    this.core.tone(1046.5, 0.2, 'triangle', 0.14, 0.3);
+    this.core.tone(1318.51, 0.34, 'sine', 0.1, 0.42);
+    this.core.noiseBurst(0.08, 0.04, 'highpass', 5200, 1.4, 0.42);
+  }
+
   playBell() {
     this.core.tone(784, 0.15, 'sine', 0.11, 0);
     this.core.tone(1046.5, 0.3, 'sine', 0.11, 0.12);

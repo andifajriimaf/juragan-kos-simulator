@@ -68,7 +68,12 @@ import {
 import { shouldGuardBuyBedFirst } from './game/core/qaResilience';
 import { DEFAULT_CAMERA_PRESET, isCameraDistancePreset } from './controls/cameraPresets';
 import { clearPhoneBadge, pushPhoneBadge, syncPhoneBadgeSeen } from './game/core/phoneBadge';
-import type { DailyTaskId } from './game/core/dailyTaskList';
+import {
+  DAILY_TASKS_ALL_DONE_TOAST,
+  markDailyTasksCelebrated,
+  shouldCelebrateDailyTasks,
+  type DailyTaskId,
+} from './game/core/dailyTaskList';
 import {
   computeRoomRent,
   EXTERIOR_PAINT_CATALOG,
@@ -5013,6 +5018,8 @@ class JuraganKosGame {
       this.state.bannerInstalled = false;
       this.toast('Semua kamar sudah penuh! Spanduk "TERIMA KOS" dilepas dulu — pasang lagi nanti kalau ada kamar kosong.');
     }
+    // Rayakan semua tugas harian tuntas sekali per hari (flag ikut tersimpan di dailyChores).
+    this.checkDailyTasksCelebration();
     const newEnding = recordEndingIfNeeded(this.state);
     if (newEnding) {
       const summary = getEndingSummary(this.state);
@@ -5041,6 +5048,15 @@ class JuraganKosGame {
     this.save();
     this.checkStoryMilestones();
     this.checkExpansionReminders();
+  }
+
+  /** Perayaan kecil sekali per hari saat keempat tugas harian tuntas. */
+  private checkDailyTasksCelebration() {
+    if (!this.started || !shouldCelebrateDailyTasks(this.state)) return;
+    markDailyTasksCelebrated(this.state);
+    sfx.playCheer();
+    this.world.spawnYardCelebrationSparkles();
+    this.toast(DAILY_TASKS_ALL_DONE_TOAST);
   }
 
   private checkExpansionReminders() {

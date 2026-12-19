@@ -191,6 +191,13 @@ import {
 
 export const FLOOR2_Y = 3.28;
 
+/** Titik kilau kecil di halaman depan (kiri, tengah, kanan) saat semua tugas harian tuntas. */
+const YARD_CELEBRATION_SPOTS: readonly THREE.Vector3[] = [
+  new THREE.Vector3(-4.4, 0.15, 4.3),
+  new THREE.Vector3(0, 0.9, 5.0),
+  new THREE.Vector3(4.4, 0.15, 4.3),
+];
+
 export type FeedbackBurstKind = 'cash' | 'sparkle' | 'heart' | 'dust' | 'alert';
 
 export interface AABB {
@@ -1402,6 +1409,13 @@ export class KosWorld {
 
   public spawnFeedbackBurst(pos: THREE.Vector3, kind: FeedbackBurstKind) {
     this.feedback.spawn(this.scene, pos, kind, this.isMobileGpu);
+  }
+
+  /** Kilau kecil di halaman saat semua tugas harian tuntas (sekali per hari, titik tetap tanpa alokasi). */
+  public spawnYardCelebrationSparkles() {
+    for (let i = 0; i < YARD_CELEBRATION_SPOTS.length; i++) {
+      this.spawnFeedbackBurst(YARD_CELEBRATION_SPOTS[i], 'sparkle');
+    }
   }
 
   public spawnPlayerFeedback(kind: FeedbackBurstKind) {
