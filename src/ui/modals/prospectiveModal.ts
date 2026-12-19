@@ -10,6 +10,7 @@ import {
   formatRp as formatRupiah,
   FURNITURE_CATALOG,
   roomHasBed,
+  WALL_PAINT_CATALOG,
 } from '../../data/data.ts';
 import { computeDeposit, getRatingTierInfo, nextRentBillDay } from '../../data/economyConfig.ts';
 import { computeEffectiveRoomRent, getRoomBlock } from '../../game/economy/roomRent.ts';
@@ -43,6 +44,8 @@ export interface ProspectiveModalHost {
   walkProspectiveIntoRoom(roomIndex: number): void;
   /** Buka Toko Online di HP supaya pemain bisa langsung beli Kasur. */
   openShop(): void;
+  /** Buka Toko Online di HP langsung ke barang/cat yang diminta calon penghuni. */
+  openShopForWish?: (kind: 'paint' | 'furniture', id: string, roomIndex: number) => void;
   playPlayerGesture(gesture: 'celebrate', duration?: number): void;
   spawnPlayerFeedback(kind: 'cash'): void;
 }
@@ -244,12 +247,45 @@ function handleProspectiveReply(host: ProspectiveModalHost, st: GameState, pt: N
       }
 }
 
+interface MissingRoomWish {
+  kind: 'paint' | 'furniture';
+  id: string;
+  name: string;
+  price: number;
+  roomIndex: number;
+  roomId: number;
+  rent: number;
+}
+
+/** Permintaan khusus calon penghuni yang belum terpenuhi di kamar ini (bisa dibeli lewat Toko). */
+function listMissingRoomWishes(
+  pt: NonNullable<GameState['prospectiveTenant']>,
+  room: RoomState
+): { kind: 'paint' | 'furniture'; id: string }[] {
+  const missing: { kind: 'paint' | 'furniture'; id: string }[] = [];
+  if (pt.preferredPaint && room.wallPaint !== pt.preferredPaint) {
+    missing.push({ kind: 'paint', id: pt.preferredPaint });
+  }
+  const wanted = [...(pt.preferredFurniture ?? [])];
+  if (pt.needsAC && !wanted.includes('ac')) wanted.push('ac');
+  for (const fId of wanted) {
+    const ok =
+      Boolean(room.furniture[fId]) ||
+      (fId === 'kasur' && Boolean(room.furniture.kasur_mewah)) ||
+      (fId === 'meja' && Boolean(room.furniture.meja_bagus)) ||
+      (fId === 'kipas' && Boolean(room.furniture.ac));
+    if (!ok) missing.push({ kind: 'furniture', id: fId });
+  }
+  return missing;
+}
+
 function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: NonNullable<GameState['prospectiveTenant']>, portrait: ReturnType<ProspectiveModalHost['portraitForTenant']>, rentMultiplier: number): void {
   const readyRooms = st.rooms
     .map((room, rIdx) => ({ room, rIdx }))
     .filter(({ room }) => !room.tenant && roomHasBed(room));
 
   const choices: DialogueChoice[] = [];
+  const missingWishes = new Map<string, MissingRoomWish>();
   if (readyRooms.length === 0) {
     choices.push({
       label: '🛏️ Belum ada kamar berkasur — Buka Toko Online (HP) untuk beli Kasur',
@@ -291,6 +327,24 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
         ? `★ Cocok ${match.matchedCount}/${match.totalWishes} (+${formatRupiah(match.bonusRent)})`
         : 'Siap huni';
       const lampNote = room.lampBroken ? ' · ⚠️ Lampu mati' : '';
+      for (const wish of listMissingRoomWishes(pt, room)) {
+        const key = `${wish.kind}:${wish.id}`;
+        const prev = missingWishes.get(key);
+        if (prev && prev.rent <= baseRent) continue;
+        const catalog =
+          wish.kind === 'paint'
+            ? WALL_PAINT_CATALOG.find((p) => p.id === wish.id)
+            : FURNITURE_CATALOG.find((f) => f.id === wish.id);
+        missingWishes.set(key, {
+          kind: wish.kind,
+          id: wish.id,
+          name: catalog?.name ?? wish.id,
+          price: catalog?.price ?? 0,
+          roomIndex: rIdx,
+          roomId: room.id,
+          rent: baseRent,
+        });
+      }
       choices.push({
         label: `Tempatkan di Kamar ${room.id} (${formatRupiah(finalRent)}/10 hari)`,
         sublabel: `${reason}${match.labels.length > 0 ? ' · ' + match.labels.join(', ') : ''}${lampNote}`,
@@ -334,6 +388,23 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
           );
           host.syncAndSave();
           host.closeModal();
+        },
+      });
+    }
+    for (const wish of missingWishes.values()) {
+      const shopTabLabel = wish.kind === 'paint' ? 'Dekor & Cat' : 'Furnitur';
+      choices.push({
+        label: `🛒 Beli ${wish.name} untuk Kamar ${wish.roomId} (${formatRupiah(wish.price)})`,
+        sublabel: `Belum ada di kamar · buka Toko Online → ${shopTabLabel} · permintaan ${pt.name}`,
+        tone: 'primary',
+        onSelect: () => {
+          sfx.playClick();
+          host.closeModal();
+          host.openShopForWish?.(wish.kind, wish.id, wish.roomIndex);
+          host.toast(
+            `Beli ${wish.name} di Toko Online untuk Kamar ${wish.roomId}, lalu temui ${pt.name} lagi di gerbang ya.`,
+            'ok'
+          );
         },
       });
     }

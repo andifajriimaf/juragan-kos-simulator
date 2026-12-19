@@ -145,6 +145,27 @@ function groupWhatsAppThreads(st: GameState, allMsgs: NonNullable<GameState['wha
 /** Pilihan balasan cepat kontekstual supaya chat WA dari NPC terasa 2 arah (tidak seperti spam). */
 export function getWaQuickReplies(msg: WhatsAppMessage): readonly string[] {
   const lower = (msg.text || '').toLowerCase();
+  if (msg.waContext === 'rent_nego_followup') {
+    if (/pamit|pindah/.test(lower)) {
+      return [
+        'Siap, terima kasih sudah ngekos di sini ya. Sukses selalu 🙏',
+        'Baik, saya pahami. Semoga lancar di tempat baru nanti 😊',
+        'Makasih banyak ya, pintu kos selalu terbuka kalau mau balik 👍',
+      ];
+    }
+    return [
+      'Siap, makasih ya sudah berusaha 🙏',
+      'Oke, semoga rezekinya lancar & betah di sini ya 😊',
+      'Bagus, kalau pas transfer kabari ya 👍',
+    ];
+  }
+  if (msg.waContext === 'rent_upgrade') {
+    return [
+      'Sama-sama! Semoga makin betah ya 😊',
+      'Siap, terima kasih sudah mau lanjut ngekos 🙏',
+      'Oke, kalau ada kendala kabari aja ya 👍',
+    ];
+  }
   if (/izin pulang|pulang dulu/.test(lower)) {
     return [
       'Oke Jang, hati-hati di jalan ya 👍',

@@ -57,7 +57,7 @@ import {
 import { createRandomComplaintForRoom } from './game/tenant/complaints';
 import { applySatisfactionChange } from './game/tenant/tenantRules';
 import { describeJuraganLevel } from './game/core/progression';
-import { getRoomBlock } from './game/economy/roomRent';
+import { computeEffectiveRoomRent, getRoomBlock } from './game/economy/roomRent';
 import {
   applyGlobalUpgradeRentAdjustment,
   applyRoomUpgradeRentAdjustment,
@@ -902,7 +902,14 @@ class JuraganKosGame {
           if (!this.state.testMode && (id === 'ac' || id === 'kasur_mewah')) {
             const req = room.tenant?.complaint;
             const hasMatchingReq = Boolean(req && !req.resolved && req.kind === id);
-            if (!hasMatchingReq) {
+            const prospect = this.state.prospectiveTenant;
+            const wantedByProspect = Boolean(
+              prospect &&
+                !room.tenant &&
+                ((id === 'ac' && (prospect.needsAC || prospect.preferredFurniture.includes('ac'))) ||
+                  (id === 'kasur_mewah' && prospect.preferredFurniture.includes('kasur_mewah')))
+            );
+            if (!hasMatchingReq && !wantedByProspect) {
               sfx.playAlert();
               this.toast(
                 `${item.name} hanya bisa dipasang saat penghuni kamar ini memintanya lewat WA (setelah lantai terisi penuh).`,
@@ -3458,6 +3465,22 @@ class JuraganKosGame {
     this.openPhone('shop');
   }
 
+  /** Buka Toko Online langsung ke barang/cat yang diminta calon penghuni di kamar tertentu. */
+  private openShopForWish(kind: 'paint' | 'furniture', id: string, roomIndex: number) {
+    this.openPhone('shop');
+    if (this.state.rooms.length > 0) {
+      this.phone.shopRoomIdx = Math.max(0, Math.min(roomIndex, this.state.rooms.length - 1));
+    }
+    const isDecor = id === 'karpet' || id === 'tanaman' || id === 'poster';
+    const isBath = id === 'kloset' || id === 'shower' || id === 'wastafel';
+    this.phone.shopCategory = kind === 'paint' || isDecor ? 'dekor_cat' : isBath ? 'kamar_mandi' : 'furnitur';
+    this.phone.refresh(this.state);
+    requestAnimationFrame(() => {
+      const hl = this.phone.screenEl.querySelector('.shop-requested');
+      if (hl) hl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }
+
 
 
   private openRoomsModal() {
@@ -3484,6 +3507,7 @@ class JuraganKosGame {
       portraitImageForTenant: (t) => this.portraitImageForTenant(t),
       walkProspectiveIntoRoom: (roomIdx) => this.world.walkProspectiveIntoRoom(roomIdx),
       openShop: () => this.openShopModal(),
+      openShopForWish: (kind, id, roomIdx) => this.openShopForWish(kind, id, roomIdx),
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
     };
@@ -3641,7 +3665,15 @@ class JuraganKosGame {
     const lux = this.state.upgrades.fasad_mewah;
     const vacantWithBed = this.state.rooms.filter((r) => !r.tenant && roomHasBed(r));
     const source = vacantWithBed.length > 0 ? vacantWithBed : this.state.rooms;
-    return source.map((r) => computeRoomRent(r.furniture, r.wallPaint, lux, this.state.kosTheme, getRoomBlock(r)));
+    const tierMult = getRatingTierInfo(this.state.rating).rentMultiplier;
+    const markupPct = this.state.risk?.rentMarkupPct ?? 0;
+    // Pakai sewa efektif (tier rating, markup, delta kamar) supaya budget calon penghuni
+    // selalu cocok dengan harga kamar yang tampil di modal pilih kamar.
+    return source.map((r) => {
+      const block = getRoomBlock(r);
+      const base = computeRoomRent(r.furniture, r.wallPaint, lux, this.state.kosTheme, block);
+      return computeEffectiveRoomRent(base, tierMult, markupPct, r.customRentDelta, block);
+    });
   }
 
   private getExistingTenantNames(): string[] {
