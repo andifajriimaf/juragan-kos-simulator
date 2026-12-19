@@ -98,6 +98,7 @@ import { loadRealisticPropsWorld } from './realisticPropsLoader';
 import { SeasonalFoliageSystem } from './seasonalFoliageSystem';
 import { OJOL_RIDER_SEAT_Y, updateOjolSystem, type OjolSystemHost } from './ojolSystem';
 import { buildKosBuildingMesh, type KosBuildingHost } from './kosBuildingBuilder';
+import { setRoofAccentTheme, type RoofAccentTiles } from './roofAccentTiles';
 import { updateStaffSystem, type StaffSystemHost } from './staffSystem';
 import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from './prospectiveFlowSystem';
 import { buildRoomVipExtrasGroup } from './roomVipExtrasBuilder';
@@ -272,6 +273,7 @@ export class KosWorld {
   private starterRoofMat: THREE.MeshStandardMaterial | null = null;
   private starterRibMat: THREE.MeshStandardMaterial | null = null;
   private starterRidgeMat: THREE.MeshStandardMaterial | null = null;
+  private roofAccentTiles: RoofAccentTiles | null = null;
   private starterGutterMat: THREE.MeshStandardMaterial | null = null;
   private starterFasciaMat: THREE.MeshStandardMaterial | null = null;
   private sultanFx!: SultanThemeFx;
@@ -1845,6 +1847,8 @@ export class KosWorld {
       set starterRibMat(v) { self.starterRibMat = v; self.addRainWetExt(v); },
       get starterRidgeMat() { return self.starterRidgeMat; },
       set starterRidgeMat(v) { self.starterRidgeMat = v; self.addRainWetExt(v); },
+      get roofAccentTiles() { return self.roofAccentTiles; },
+      set roofAccentTiles(v) { self.roofAccentTiles = v; },
       get starterGutterMat() { return self.starterGutterMat; },
       set starterGutterMat(v) { self.starterGutterMat = v; self.addRainWetExt(v); },
       get starterFasciaMat() { return self.starterFasciaMat; },
@@ -2626,6 +2630,7 @@ export class KosWorld {
     if (sheetTheme !== this.bedSheetTheme) {
       this.bedSheetTheme = sheetTheme;
       this.refreshBedSheets(sheetTheme);
+      if (this.roofAccentTiles) setRoofAccentTheme(this.roofAccentTiles, sheetTheme);
     }
     // 3-stage progression: Stage 1 (abandoned) -> Stage 2 (painted/cleaned up) -> Stage 3 (fasad_mewah)
     const isCleanedUp = hasLuxFacade || Boolean(extPaint) || Boolean(activeTheme);

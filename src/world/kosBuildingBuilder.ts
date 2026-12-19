@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { NightLampHalos } from './nightLampHalos';
 import { makeBadgeSprite, tagInteractable } from './kosUtils';
+import { addRoofAccentTiles, type RoofAccentTiles } from './roofAccentTiles';
 import {
   getKosRoofTexture,
   getKosWallTexture,
@@ -26,6 +27,7 @@ export interface KosBuildingHost {
   starterRoofMat: THREE.Material | null;
   starterRibMat: THREE.MeshStandardMaterial | null;
   starterRidgeMat: THREE.MeshStandardMaterial | null;
+  roofAccentTiles: RoofAccentTiles | null;
   starterGutterMat: THREE.MeshStandardMaterial | null;
   starterFasciaMat: THREE.MeshStandardMaterial | null;
   ceilingMesh: THREE.Mesh;
@@ -152,13 +154,9 @@ function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat:
     host.roofGroup.add(rib);
   }
 
-  // Top ridge cap
+  // Theme-tinted segmented ridge caps share one instance geometry and material.
   const ridgeMat = host.mat(0x9e3514);
   host.starterRidgeMat = ridgeMat;
-  const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 14.0, 14), ridgeMat);
-  ridge.rotation.z = Math.PI / 2;
-  ridge.position.set(0, 4.72, -4.45);
-  host.roofGroup.add(ridge);
 
   // Solid triangular gable end walls (dinding gunungan segitiga) on left & right
   const gableShape = new THREE.Shape();
@@ -187,10 +185,13 @@ function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat:
   // Realistic Indonesian roof eaves: dark wood fascia board (lisplang) + metal rainwater gutter (talang) + corner downspouts!
   const lisplangMat = host.mat(0x451a03, 0.78);
   host.starterFasciaMat = lisplangMat;
+  host.roofAccentTiles = addRoofAccentTiles(host.roofGroup, ridgeMat, lisplangMat);
   const gutterMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.42, metalness: 0.45 });
   host.starterGutterMat = gutterMat;
   host.addBox(13.9, 0.2, 0.08, 0, 3.16, -0.34, lisplangMat, host.roofGroup);
   host.addBox(13.9, 0.05, 0.14, 0, 3.07, -0.34, lisplangMat, host.roofGroup);
+  host.addBox(13.9, 0.2, 0.08, 0, 3.22, -11.03, lisplangMat, host.roofGroup);
+  host.addBox(13.9, 0.05, 0.14, 0, 3.13, -11.03, lisplangMat, host.roofGroup);
   const gutterPipe = new THREE.Mesh(
     new THREE.CylinderGeometry(0.065, 0.065, 13.95, 10, 1, false, 0, Math.PI),
     gutterMat
