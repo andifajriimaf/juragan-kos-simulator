@@ -99,6 +99,7 @@ import { SeasonalFoliageSystem } from './seasonalFoliageSystem';
 import { OJOL_RIDER_SEAT_Y, updateOjolSystem, type OjolSystemHost } from './ojolSystem';
 import { buildKosBuildingMesh, type KosBuildingHost } from './kosBuildingBuilder';
 import { setRoofAccentTheme, type RoofAccentTiles } from './roofAccentTiles';
+import { updateRoofRunoff, type RoofRunoffRefs } from './roofRunoff';
 import { updateStaffSystem, type StaffSystemHost } from './staffSystem';
 import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from './prospectiveFlowSystem';
 import { buildRoomVipExtrasGroup } from './roomVipExtrasBuilder';
@@ -276,6 +277,7 @@ export class KosWorld {
   private roofAccentTiles: RoofAccentTiles | null = null;
   private starterGutterMat: THREE.MeshStandardMaterial | null = null;
   private starterFasciaMat: THREE.MeshStandardMaterial | null = null;
+  private roofRunoffStreams: RoofRunoffRefs | null = null;
   private sultanFx!: SultanThemeFx;
   private ceilingMesh!: THREE.Mesh;
   private tamanMewahGroup = new THREE.Group();
@@ -1853,6 +1855,8 @@ export class KosWorld {
       set starterGutterMat(v) { self.starterGutterMat = v; self.addRainWetExt(v); },
       get starterFasciaMat() { return self.starterFasciaMat; },
       set starterFasciaMat(v) { self.starterFasciaMat = v; self.addRainWetExt(v); },
+      get roofRunoffStreams() { return self.roofRunoffStreams; },
+      set roofRunoffStreams(v) { self.roofRunoffStreams = v; },
       get ceilingMesh() { return self.ceilingMesh; },
       set ceilingMesh(v) { self.ceilingMesh = v; },
       get roofGroup() { return self.roofGroup; },
@@ -5067,6 +5071,7 @@ export class KosWorld {
   private updateWeather(dt: number, elapsed: number, state: GameState, playerPos: THREE.Vector3): boolean {
     const isRaining = this.weatherSky.updateWeather(this.getWeatherSkyHost(), dt, state, playerPos);
     this.seasonalFoliage.update(dt, elapsed, state.day, state.weather ?? 'sunny', this.treeModelMounts);
+    updateRoofRunoff(this.roofRunoffStreams, dt, isRaining);
     return isRaining;
   }
 
