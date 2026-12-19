@@ -23,6 +23,9 @@ export interface BlockBExpansionHost {
   exteriorFenceMat: THREE.MeshStandardMaterial | null;
   readonly starterVerandaMat: THREE.MeshStandardMaterial | null;
   yardBMat: THREE.MeshStandardMaterial | null;
+  blockBRoofFasciaMat: THREE.MeshStandardMaterial | null;
+  blockBRoofEdgeMat: THREE.MeshStandardMaterial | null;
+  blockBRoofMetalMat: THREE.MeshStandardMaterial | null;
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
   addBox(
     w: number,
@@ -201,7 +204,10 @@ export function buildBlockBExpansionGroup(
   }
   host.blockBGroup.add(host.blockBFloor1BasePillars);
   // Modern horizontal charcoal fascia & warm LED cove strip along Blok B Lt.1 front canopy
-  host.addBox(12.7, 0.24, 0.36, bx, 3.12, -1.16, modSlateMat, host.blockBGroup);
+  host.blockBRoofFasciaMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.36, metalness: 0.38 });
+  host.blockBRoofEdgeMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25, metalness: 0.85 });
+  host.blockBRoofMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.5 });
+  host.addBox(12.7, 0.24, 0.36, bx, 3.12, -1.16, host.blockBRoofFasciaMat, host.blockBGroup);
   host.addBox(12.5, 0.05, 0.06, bx, 2.98, -1.04, modLedWarm, host.blockBGroup, false, false);
   // Exclusive Blok B VIP Suite signboard (navy-charcoal & gold frame — wide 512px canvas so text never clips!)
   const blokBTex = makeCanvasTexture(512, 96, (ctx, w, h) => {
@@ -235,10 +241,10 @@ export function buildBlockBExpansionGroup(
 
   // Modern Minimalist Flat Overhanging Roof for Blok B (sleek charcoal slate slab + stepped penthouse + gold LED strip!)
   host.addBox(13.8, 0.26, 12.4, bx, 3.36, -6.9, modSlateMat, host.blockBRoof);
-  host.addBox(13.9, 0.07, 0.14, bx, 3.24, -0.72, modGoldMat, host.blockBRoof);
+  host.addBox(13.9, 0.07, 0.14, bx, 3.24, -0.72, host.blockBRoofEdgeMat, host.blockBRoof);
   host.addBox(13.5, 0.05, 0.06, bx, 3.2, -0.78, modLedWarm, host.blockBRoof, false, false);
-  host.addBox(12.4, 0.34, 10.6, bx, 3.66, -7.2, host.mat(0x334155, 0.5), host.blockBRoof);
-  host.addBox(12.5, 0.06, 10.7, bx, 3.85, -7.2, modGoldMat, host.blockBRoof);
+  host.addBox(12.4, 0.34, 10.6, bx, 3.66, -7.2, host.blockBRoofMetalMat, host.blockBRoof);
+  host.addBox(12.5, 0.06, 10.7, bx, 3.85, -7.2, host.blockBRoofEdgeMat, host.blockBRoof);
   host.blockBGroup.add(host.blockBRoof);
   // Blok B rooms 301, 302, 303 (indices 6, 7, 8) with colliders!
   [-4.0, 0.0, 4.0].forEach((ox, i) => {

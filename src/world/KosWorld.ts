@@ -99,6 +99,7 @@ import { SeasonalFoliageSystem } from './seasonalFoliageSystem';
 import { OJOL_RIDER_SEAT_Y, updateOjolSystem, type OjolSystemHost } from './ojolSystem';
 import { buildKosBuildingMesh, type KosBuildingHost } from './kosBuildingBuilder';
 import { setRoofAccentTheme, type RoofAccentTiles } from './roofAccentTiles';
+import { blockBRoofTrimFor } from './blockBRoofTrim';
 import { updateRoofRunoff, type RoofRunoffRefs } from './roofRunoff';
 import { updateStaffSystem, type StaffSystemHost } from './staffSystem';
 import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from './prospectiveFlowSystem';
@@ -316,6 +317,9 @@ export class KosWorld {
   private blockBFloor2LuxPillars = new THREE.Group();
   private blockBLuxGroup = new THREE.Group();
   private blockBRoof = new THREE.Group();
+  private blockBRoofFasciaMat: THREE.MeshStandardMaterial | null = null;
+  private blockBRoofEdgeMat: THREE.MeshStandardMaterial | null = null;
+  private blockBRoofMetalMat: THREE.MeshStandardMaterial | null = null;
   private elevatorGroup = new THREE.Group();
   private elevatorCabinGroup: THREE.Group | null = null;
   private elevatorTargetY = 0;
@@ -2403,6 +2407,12 @@ export class KosWorld {
         blockBFloor2LuxPillars: this.blockBFloor2LuxPillars,
         blockBLuxGroup: this.blockBLuxGroup,
         blockBRoof: this.blockBRoof,
+        get blockBRoofFasciaMat() { return self.blockBRoofFasciaMat; },
+        set blockBRoofFasciaMat(v) { self.blockBRoofFasciaMat = v; self.addRainWetExt(v); },
+        get blockBRoofEdgeMat() { return self.blockBRoofEdgeMat; },
+        set blockBRoofEdgeMat(v) { self.blockBRoofEdgeMat = v; self.addRainWetExt(v); },
+        get blockBRoofMetalMat() { return self.blockBRoofMetalMat; },
+        set blockBRoofMetalMat(v) { self.blockBRoofMetalMat = v; self.addRainWetExt(v); },
         sideBusinessGroup: this.sideBusinessGroup,
         get exteriorFenceMat() { return self.exteriorFenceMat; },
         set exteriorFenceMat(v) { self.exteriorFenceMat = v; self.addRainWetExt(v); },
@@ -2719,6 +2729,25 @@ export class KosWorld {
       this.starterFasciaMat.color.setHex(roofTrimTheme?.fasciaHex ?? 0x451a03);
       this.starterFasciaMat.roughness = activeTheme?.id === 'sultan' ? 0.32 : activeTheme?.id === 'japandi' ? 0.52 : 0.78;
       this.starterFasciaMat.metalness = activeTheme?.id === 'sultan' ? 0.55 : activeTheme?.id === 'industrial' ? 0.16 : 0.04;
+    }
+    // Blok B: lisplang, tepi atap & aksen metal ikut tema kos yang sama dengan Blok A
+    if (roofTrimTheme) {
+      const blockBTrim = blockBRoofTrimFor(roofTrimTheme);
+      if (this.blockBRoofFasciaMat) {
+        this.blockBRoofFasciaMat.color.setHex(blockBTrim.fasciaHex);
+        this.blockBRoofFasciaMat.roughness = blockBTrim.fasciaRoughness;
+        this.blockBRoofFasciaMat.metalness = blockBTrim.fasciaMetalness;
+      }
+      if (this.blockBRoofEdgeMat) {
+        this.blockBRoofEdgeMat.color.setHex(blockBTrim.edgeHex);
+        this.blockBRoofEdgeMat.roughness = blockBTrim.edgeRoughness;
+        this.blockBRoofEdgeMat.metalness = blockBTrim.edgeMetalness;
+      }
+      if (this.blockBRoofMetalMat) {
+        this.blockBRoofMetalMat.color.setHex(blockBTrim.metalHex);
+        this.blockBRoofMetalMat.roughness = blockBTrim.metalRoughness;
+        this.blockBRoofMetalMat.metalness = blockBTrim.metalMetalness;
+      }
     }
     this.sultanFx.setState(
       activeTheme?.id === 'sultan',
