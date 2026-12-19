@@ -53,6 +53,7 @@ import { NightLampHalos } from './nightLampHalos';
 import { ConstructionAnimation, type ConstructionKind } from './constructionAnimation';
 import { WeatherSkySystem, type WeatherSkyHost } from './weatherSkySystem';
 import { LightningStorm } from './lightningStorm';
+import { ShootingStar } from './shootingStar';
 import {
   stepKoiPondAnimation,
   stepLaundryAnimation,
@@ -618,6 +619,13 @@ export class KosWorld {
   /** Guntur lembut dipicu setelah kilatan petir (jarak 0..1 & pan -0.7..0.7). */
   public onLightningThunder: ((distance: number, pan: number) => void) | null = null;
   private readonly lightningStorm = new LightningStorm();
+  private readonly shootingStar = new ShootingStar();
+  private shootingStarLine: THREE.Line | null = null;
+  private shootingStarMat: THREE.LineBasicMaterial | null = null;
+  private shootingStarGeo: THREE.BufferGeometry | null = null;
+  private shootingStarPosAttr: THREE.BufferAttribute | null = null;
+  private shootingStarPosArr: Float32Array | null = null;
+  private shootingStarVisible = false;
   private ojolHonkCooldown = 0;
   private tenantIds: (string | null)[] = Array(12).fill(null);
 
@@ -673,6 +681,30 @@ export class KosWorld {
     const skyDome = new THREE.Mesh(new THREE.SphereGeometry(165, 24, 16), this.skyDomeMat);
     skyDome.renderOrder = -1;
     this.scene.add(skyDome);
+
+    // Satu geometri garis tipis bersama untuk bintang jatuh di langit malam.
+    const starPosArr = new Float32Array(6);
+    const starPosAttr = new THREE.BufferAttribute(starPosArr, 3);
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', starPosAttr);
+    const starMat = new THREE.LineBasicMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      fog: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const starLine = new THREE.Line(starGeo, starMat);
+    starLine.name = 'shooting-star';
+    starLine.frustumCulled = false;
+    starLine.visible = false;
+    this.shootingStarGeo = starGeo;
+    this.shootingStarMat = starMat;
+    this.shootingStarPosAttr = starPosAttr;
+    this.shootingStarPosArr = starPosArr;
+    this.shootingStarLine = starLine;
+    this.scene.add(starLine);
 
     // Bright, pleasant daylight & clear moonlit night (never pitch black on mobile/Android!)
     // Ambient/hemisphere are deliberately low relative to the sun so surfaces keep readable
@@ -4723,6 +4755,7 @@ export class KosWorld {
 
     this.updateDayNightLighting(state.timeOfDay, raining);
     this.updateLightning(dt, state.timeOfDay, raining);
+    this.updateShootingStar(dt, state.timeOfDay, state.weather ?? 'sunny');
   }
 
   private updateWallCutaway(cameraPos: THREE.Vector3, playerPos: THREE.Vector3, isIsometric: boolean, inRoom: boolean, playerFloor: number) {
@@ -5379,6 +5412,37 @@ export class KosWorld {
     );
     if (storm.struckThisFrame) {
       this.onLightningThunder?.(storm.strikeDistance, storm.strikePan);
+    }
+  }
+
+  /** Bintang jatuh sesekali di malam cerah; garis tipis bersama, tanpa alokasi per frame. */
+  private updateShootingStar(dt: number, hour: number, weather: 'sunny' | 'rain' | 'snow') {
+    const star = this.shootingStar;
+    star.update(dt, hour, weather);
+    const line = this.shootingStarLine;
+    const mat = this.shootingStarMat;
+    const attr = this.shootingStarPosAttr;
+    const arr = this.shootingStarPosArr;
+    if (!line || !mat || !attr || !arr) return;
+    if (!star.active) {
+      if (this.shootingStarVisible) {
+        this.shootingStarVisible = false;
+        line.visible = false;
+        mat.opacity = 0;
+      }
+      return;
+    }
+    arr[0] = star.headX;
+    arr[1] = star.headY;
+    arr[2] = star.headZ;
+    arr[3] = star.tailX;
+    arr[4] = star.tailY;
+    arr[5] = star.tailZ;
+    attr.needsUpdate = true;
+    mat.opacity = star.alpha * 0.85;
+    if (!this.shootingStarVisible) {
+      this.shootingStarVisible = true;
+      line.visible = true;
     }
   }
 
