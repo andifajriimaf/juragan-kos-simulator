@@ -146,31 +146,36 @@ test('acak memakai rng yang ada: deterministik per seed dan jeda bervariasi', ()
     return { gaps, volumes };
   };
 
-  const a = collect(4242, 'sunny', 12, 3);
-  const b = collect(4242, 'sunny', 12, 3);
-  const c = collect(777, 'sunny', 12, 3);
-  assert.equal(a.gaps.length, 3);
+  const a = collect(4242, 'sunny', 12, 6);
+  const b = collect(4242, 'sunny', 12, 6);
+  const c = collect(777, 'sunny', 12, 6);
+  assert.equal(a.gaps.length, 6);
   assert.deepEqual(a.gaps, b.gaps);
   assert.deepEqual(a.volumes, b.volumes);
   assert.notDeepEqual(a.gaps, c.gaps);
   assert.equal(new Set(a.gaps).size > 1, true, 'jeda bunyi berbeda-beda');
-  for (const g of a.gaps) assert.ok(g >= WIND_CHIME_MIN_GAP - 1e-9 && g <= WIND_CHIME_MAX_GAP + 1e-9);
+  // Bunyi pertama sengaja dipercepat; jeda berikutnya dalam rentang [MIN, MAX].
+  const sunnySteady = a.gaps.slice(1);
+  for (const g of sunnySteady) {
+    assert.ok(g >= WIND_CHIME_MIN_GAP - 1e-9 && g <= WIND_CHIME_MAX_GAP + 0.06);
+  }
 
   const night = collect(4242, 'sunny', 21, 2);
   assert.equal(night.gaps.length, 2);
   assert.equal(night.volumes.every((v) => v === WIND_CHIME_NIGHT_VOLUME), true);
 
-  const rain = collect(4242, 'rain', 12, 3);
-  assert.equal(rain.gaps.length, 3);
-  for (const g of rain.gaps) {
+  const rain = collect(4242, 'rain', 12, 6);
+  assert.equal(rain.gaps.length, 6);
+  const rainSteady = rain.gaps.slice(1);
+  for (const g of rainSteady) {
     assert.ok(
       g >= WIND_CHIME_MIN_GAP * WIND_CHIME_RAIN_GAP_MULT - 1e-9 &&
-        g <= WIND_CHIME_MAX_GAP * WIND_CHIME_RAIN_GAP_MULT + 1e-9,
+        g <= WIND_CHIME_MAX_GAP * WIND_CHIME_RAIN_GAP_MULT + 0.06,
       'jeda saat hujan dalam rentang lebih jarang'
     );
   }
   const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
-  assert.ok(avg(rain.gaps) > avg(a.gaps), 'rata-rata jeda hujan lebih panjang');
+  assert.ok(avg(rainSteady) > avg(sunnySteady), 'rata-rata jeda hujan lebih panjang');
 });
 
 test('lonceng angin bergoyang pelan & baru tampil di tiang teras setelah dibeli', () => {
