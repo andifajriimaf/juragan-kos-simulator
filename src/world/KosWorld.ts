@@ -101,6 +101,7 @@ import { buildKosBuildingMesh, type KosBuildingHost } from './kosBuildingBuilder
 import { setRoofAccentTheme, type RoofAccentTiles } from './roofAccentTiles';
 import { blockBRoofTrimFor } from './blockBRoofTrim';
 import { updateRoofRunoff, type RoofRunoffRefs } from './roofRunoff';
+import type { RoofEdgeLightRefs } from './roofEdgeLights';
 import { updateStaffSystem, type StaffSystemHost } from './staffSystem';
 import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from './prospectiveFlowSystem';
 import { buildRoomVipExtrasGroup } from './roomVipExtrasBuilder';
@@ -279,6 +280,7 @@ export class KosWorld {
   private starterGutterMat: THREE.MeshStandardMaterial | null = null;
   private starterFasciaMat: THREE.MeshStandardMaterial | null = null;
   private roofRunoffStreams: RoofRunoffRefs | null = null;
+  private roofEdgeLights: RoofEdgeLightRefs | null = null;
   private sultanFx!: SultanThemeFx;
   private ceilingMesh!: THREE.Mesh;
   private tamanMewahGroup = new THREE.Group();
@@ -1861,6 +1863,8 @@ export class KosWorld {
       set starterFasciaMat(v) { self.starterFasciaMat = v; self.addRainWetExt(v); },
       get roofRunoffStreams() { return self.roofRunoffStreams; },
       set roofRunoffStreams(v) { self.roofRunoffStreams = v; },
+      get roofEdgeLights() { return self.roofEdgeLights; },
+      set roofEdgeLights(v) { self.roofEdgeLights = v; },
       get ceilingMesh() { return self.ceilingMesh; },
       set ceilingMesh(v) { self.ceilingMesh = v; },
       get roofGroup() { return self.roofGroup; },
@@ -5060,6 +5064,7 @@ export class KosWorld {
       get nightGuestRig() { return self.nightGuestRig; },
       get departingNightGuest() { return self.departingNightGuest; },
       get rooms() { return self.rooms; },
+      get roofEdgeLights() { return self.roofEdgeLights; },
       isUnderRoof: (x, y, z, s) => self.isUnderRoof(x, y, z, s),
       updateConstructionAnimation: (dt) => self.updateConstructionAnimation(dt),
       markShadowDirty: () => {
