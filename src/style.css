@@ -4294,6 +4294,7 @@ body.reduce-motion .phone-device.phone-rot-to-port {
 .app-rival { background: linear-gradient(135deg, #8b5cf6, #4f46e5); }
 .app-theme { background: linear-gradient(135deg, #6366f1, #4338ca); }
 .app-task { background: linear-gradient(135deg, #0f766e, #115e59); }
+.app-report { background: linear-gradient(135deg, #2563eb, #1e3a8a); }
 
 @media (max-height: 520px) {
   #phone-overlay {
@@ -4431,6 +4432,13 @@ body.reduce-motion .phone-device.phone-rot-to-port {
   .task-row-title { font-size: 10.5px; }
   .task-row-hint { font-size: 9px; }
   .task-row-check { width: 17px; height: 17px; font-size: 10px; }
+  /* Laporan Mingguan di layar pendek: kartu & baris lebih rapat. */
+  .report-week-btn { width: 22px; height: 22px; font-size: 14px; }
+  .report-summary-card { padding: 6px 8px; gap: 4px; border-radius: 10px; }
+  .report-sum-box { padding: 4px 5px; }
+  .report-sum-box b { font-size: 10px; }
+  .report-day-row { padding: 4px 7px; }
+  .report-day-detail { padding: 3px 7px 5px; }
 }
 .shop-header {
   background: linear-gradient(135deg, #f97316, #ea580c);
@@ -5029,6 +5037,226 @@ body.reduce-motion .phone-device.phone-rot-to-port {
   background: #16a34a;
   border-color: #16a34a;
   color: #fff;
+}
+
+/* ── Aplikasi Laporan Mingguan di HP Juragan ────────────── */
+.report-header {
+  background: #1e3a8a;
+}
+.report-week-nav {
+  margin-left: auto;
+  flex: 0 0 auto;
+  display: inline-flex;
+  gap: 4px;
+}
+.report-week-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.report-week-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.report-body {
+  background: #eff6ff;
+}
+.report-summary-card {
+  background: linear-gradient(135deg, #1e3a8a, #0f172a);
+  color: #fff;
+  border-radius: 12px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.report-summary-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+}
+.report-summary-lbl {
+  font-size: calc(8.8px * var(--ui-text-scale));
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.report-summary-net {
+  font-size: calc(12.5px * var(--ui-text-scale));
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.report-summary-net.in {
+  color: #86efac;
+}
+.report-summary-net.out {
+  color: #fca5a5;
+}
+.report-sum-nums {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.report-sum-box {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 5px 7px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.report-sum-box span {
+  font-size: calc(8.5px * var(--ui-text-scale));
+  color: #cbd5e1;
+  line-height: 1.2;
+}
+.report-sum-box b {
+  font-size: calc(11px * var(--ui-text-scale));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.report-sum-box.in b {
+  color: #bbf7d0;
+}
+.report-sum-box.out b {
+  color: #fecaca;
+}
+.report-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: calc(9px * var(--ui-text-scale));
+  font-weight: 700;
+  color: #e2e8f0;
+}
+.report-stat.up {
+  color: #86efac;
+}
+.report-stat.down {
+  color: #fca5a5;
+}
+.report-day-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.report-day-card {
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1px solid #bfdbfe;
+  background: #ffffff;
+}
+.report-day-card.open {
+  border-color: #60a5fa;
+}
+.report-day-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: #1e293b;
+}
+.report-day-date {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  font-size: calc(10.5px * var(--ui-text-scale));
+  font-weight: 800;
+}
+.report-day-date small {
+  font-size: calc(8.5px * var(--ui-text-scale));
+  font-weight: 700;
+  color: #64748b;
+}
+.report-day-nums {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.report-day-in {
+  font-size: calc(10px * var(--ui-text-scale));
+  font-weight: 800;
+  color: #15803d;
+}
+.report-day-out {
+  font-size: calc(9px * var(--ui-text-scale));
+  font-weight: 700;
+  color: #b91c1c;
+}
+.report-day-tasks {
+  flex: 0 0 auto;
+  font-size: calc(9px * var(--ui-text-scale));
+  font-weight: 800;
+  color: #1d4ed8;
+  background: #dbeafe;
+  border-radius: 999px;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+.report-day-detail {
+  padding: 4px 8px 7px;
+  border-top: 1px dashed #bfdbfe;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.report-tx-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: calc(9.5px * var(--ui-text-scale));
+  line-height: 1.25;
+}
+.report-tx-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #334155;
+  overflow-wrap: anywhere;
+}
+.report-tx-amt {
+  flex: 0 0 auto;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.report-tx-amt.in {
+  color: #15803d;
+}
+.report-tx-amt.out {
+  color: #dc2626;
+}
+.report-day-empty {
+  font-size: calc(9.5px * var(--ui-text-scale));
+  color: #64748b;
+  font-style: italic;
 }
 .bill-card.rival-vs-card {
   padding: 7px 8px;

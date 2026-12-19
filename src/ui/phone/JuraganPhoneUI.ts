@@ -17,6 +17,7 @@ import { renderFinanceTab } from './financeTab.ts';
 import { renderHomeTab } from './homeTab.ts';
 import { renderCalendarTab } from './calendarTab.ts';
 import { renderTasksTab } from './tasksTab.ts';
+import { renderReportTab } from './reportTab.ts';
 import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
 import { renderRivalTab } from './rivalTab.ts';
 import { handlePhoneScreenClick } from './screenActions.ts';
@@ -25,7 +26,7 @@ import { renderKosThemeApp, renderRenovasiApp, renderShopTab, renderStaffApp, ty
 import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, renderPhoneThemeTab, type PhoneTheme } from './themeTab.ts';
 
-export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'tugas' | 'billing' | 'bank' | 'keuangan' | 'shop' | 'renovasi' | 'tema_kos' | 'staf' | 'rival' | 'theme';
+export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'tugas' | 'laporan' | 'billing' | 'bank' | 'keuangan' | 'shop' | 'renovasi' | 'tema_kos' | 'staf' | 'rival' | 'theme';
 export type { ShopCategoryTab };
 import type { ShopCategoryTab } from './shopTab.ts';
 
@@ -86,6 +87,9 @@ export class JuraganPhoneUI {
   activeTab: PhoneAppTab = 'home';
   activeWaMsgId: string | null = null;
   selectedCalDate: number | null = null;
+  /** Laporan Mingguan: offset minggu (0 = minggu ini, -1 = minggu lalu) & hari yang dibuka. */
+  reportWeekOffset = 0;
+  selectedReportDay: number | null = null;
   billingBlock: BillingBlockFilter = 'A';
   shopCategory: ShopCategoryTab = 'furnitur';
   bankTab: 'ringkasan' | 'pinjaman' | 'mutasi' = 'ringkasan';
@@ -219,6 +223,8 @@ export class JuraganPhoneUI {
         return `rival:${this.rivalTab}:${this.rivalAchTab}`;
       case 'wa':
         return `wa:${this.activeWaMsgId ?? 'list'}`;
+      case 'laporan':
+        return `laporan:${this.reportWeekOffset}:${this.selectedReportDay ?? 'x'}`;
       default:
         return this.activeTab;
     }
@@ -274,6 +280,11 @@ export class JuraganPhoneUI {
       this.screenEl.innerHTML = out.html;
     } else if (this.activeTab === 'tugas') {
       this.screenEl.innerHTML = renderTasksTab(st);
+    } else if (this.activeTab === 'laporan') {
+      this.screenEl.innerHTML = renderReportTab(st, {
+        weekOffset: this.reportWeekOffset,
+        selectedDay: this.selectedReportDay,
+      });
     } else if (this.activeTab === 'billing') {
       this.screenEl.innerHTML = renderBillingTab(st, this.billingBlock);
     } else if (this.activeTab === 'bank') {

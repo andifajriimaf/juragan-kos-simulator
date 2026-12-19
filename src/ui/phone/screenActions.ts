@@ -23,6 +23,9 @@ export interface PhoneScreenHost {
   activeTab: PhoneAppTab;
   activeWaMsgId: string | null;
   selectedCalDate: number | null;
+  /** Laporan Mingguan: offset minggu aktif & hari yang rinciannya dibuka. */
+  reportWeekOffset: number;
+  selectedReportDay: number | null;
   billingBlock: BillingBlockFilter;
   shopCategory: ShopCategoryTab;
   shopRoomIdx: number;
@@ -72,6 +75,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
   if (handlePhoneNavSection(ctx)) return;
   if (handlePhoneHomeSection(ctx)) return;
   if (handlePhoneTasksSection(ctx)) return;
+  if (handlePhoneReportSection(ctx)) return;
   if (handlePhoneWaSection(ctx)) return;
   if (handlePhoneCalendarSection(ctx)) return;
   if (handlePhoneBillingSection(ctx)) return;
@@ -184,6 +188,33 @@ function handlePhoneTasksSection(ctx: PhoneClickCtx): boolean {
   const id = taskRow.dataset.task;
   if (isDailyTaskId(id)) host.cb.onTapDailyTask?.(id);
   return true;
+}
+
+function handlePhoneReportSection(ctx: PhoneClickCtx): boolean {
+  const { host, st, pick, click } = ctx;
+  // ── Laporan Mingguan ──
+  const weekBtn = pick('[data-report-week]');
+  if (weekBtn) {
+    click();
+    const delta = Number(weekBtn.dataset.reportWeek);
+    const currentWeekIndex = Math.floor((Math.max(1, st.day) - 1) / 7);
+    const rawNext = host.reportWeekOffset + (Number.isFinite(delta) ? delta : 0);
+    host.reportWeekOffset = Math.max(-currentWeekIndex, Math.min(0, rawNext));
+    host.selectedReportDay = null;
+    host.render();
+    return true;
+  }
+  const dayRow = pick('[data-report-day]');
+  if (dayRow) {
+    click();
+    const day = Number(dayRow.dataset.reportDay);
+    if (Number.isFinite(day) && day > 0) {
+      host.selectedReportDay = host.selectedReportDay === day ? null : day;
+      host.render();
+    }
+    return true;
+  }
+  return false;
 }
 
 function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {

@@ -132,6 +132,16 @@ export interface BankTransaction {
   category: 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya';
 }
 
+/** Ringkasan harian untuk Laporan Mingguan di HP (dicatat saat ganti hari). */
+export interface DailyReportSnapshot {
+  day: number;
+  tasksDone: number;
+  /** Capaian kumulatif keluhan tuntas saat hari itu berakhir. */
+  complaintsTotal: number;
+  /** Rating kos saat hari itu berakhir. */
+  rating: number;
+}
+
 /** Preset jarak kamera gameplay: dekat, sedang, lebar. */
 export type CameraDistancePreset = 'dekat' | 'sedang' | 'lebar';
 
@@ -487,6 +497,8 @@ export interface GameState {
   buDewiWaPromptDay?: number;
   whatsappMessages?: WhatsAppMessage[];
   bankHistory?: BankTransaction[];
+  /** Riwayat ringkas harian untuk Laporan Mingguan di HP (dicatat saat ganti hari). */
+  dailyReportHistory?: DailyReportSnapshot[];
   /** Notifikasi HP Juragan yang belum dibuka (penyewa baru, tagihan jatuh tempo, keluhan). */
   phoneBadge?: PhoneBadgeState;
   /** Preset jarak kamera terakhir yang dipilih (dekat/sedang/lebar), ikut di save. */
