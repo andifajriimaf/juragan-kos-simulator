@@ -106,6 +106,7 @@ import { updateRoofRunoff, type RoofRunoffRefs } from './roofRunoff';
 import type { RoofEdgeLightRefs } from './roofEdgeLights';
 import { buildGardenLamps, type GardenLampRefs } from './gardenLamps';
 import { buildTerraceNoticeBoard, updateTerraceNoticeBoard, type TerraceNoticeBoardRefs } from './terraceNoticeBoard';
+import { buildTerraceStringLights, updateTerraceStringLights, type TerraceStringLightsRefs } from './terraceStringLights';
 import type { TerraceNotice } from '../game/core/terraceNotice';
 import { updateStaffSystem, type StaffSystemHost } from './staffSystem';
 import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from './prospectiveFlowSystem';
@@ -294,6 +295,7 @@ export class KosWorld {
   private roofRunoffStreams: RoofRunoffRefs | null = null;
   private roofEdgeLights: RoofEdgeLightRefs | null = null;
   private gardenLamps: GardenLampRefs | null = null;
+  private terraceStringLights: TerraceStringLightsRefs | null = null;
   private noticeBoard: TerraceNoticeBoardRefs | null = null;
   private sultanFx!: SultanThemeFx;
   private ceilingMesh!: THREE.Mesh;
@@ -762,6 +764,8 @@ export class KosWorld {
     // Lampu taman dibuat sekali sebelum bangunan taman/kolam (kaca lampu taman memakai material bersama).
     this.gardenLamps = buildGardenLamps(this.scene, this.isMobileGpu);
     this.buildKosBuilding();
+    // Untaian lampu hias di tepi atap teras (menyala & berkelip pelan saat malam).
+    this.terraceStringLights = buildTerraceStringLights(this.roofGroup);
     this.collectRainWetGroup(this.blockBRoof);
     this.buildYardAndProps();
     // Papan pengumuman kecil di dinding teras (dibuat sekali, teks diperbarui saat pengingat berubah).
@@ -4756,6 +4760,7 @@ export class KosWorld {
     this.updateDayNightLighting(state.timeOfDay, raining, state.weather ?? 'sunny');
     this.updateLightning(dt, state.timeOfDay, raining);
     this.updateShootingStar(dt, state.timeOfDay, state.weather ?? 'sunny');
+    this.updateTerraceStringLights(elapsed, state.timeOfDay, state.weather ?? 'sunny');
   }
 
   private updateWallCutaway(cameraPos: THREE.Vector3, playerPos: THREE.Vector3, isIsometric: boolean, inRoom: boolean, playerFloor: number) {
@@ -5401,6 +5406,11 @@ export class KosWorld {
     weather: 'sunny' | 'rain' | 'snow' = 'sunny'
   ) {
     this.weatherSky.updateDayNightLighting(this.getWeatherSkyHost(), hour, isRaining, weather);
+  }
+
+  /** Untaian lampu teras: nyala & berkelip pelan saat malam, redup saat hujan, padam siang. */
+  private updateTerraceStringLights(elapsed: number, hour: number, weather: 'sunny' | 'rain' | 'snow') {
+    updateTerraceStringLights(this.terraceStringLights, elapsed, hour, weather);
   }
 
   /** Kilatan petir singkat di langit + picu suara guntur; berhenti saat hujan reda. */
