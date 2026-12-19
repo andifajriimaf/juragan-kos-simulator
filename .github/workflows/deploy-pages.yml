@@ -26,6 +26,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: |
           set +e
+          set -o pipefail
           npm test 2>&1 | tee /tmp/test.log
           code=$?
           if [ $code -ne 0 ]; then
