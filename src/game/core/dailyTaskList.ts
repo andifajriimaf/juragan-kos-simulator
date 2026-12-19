@@ -118,3 +118,50 @@ export function markDailyTasksCelebrated(
   const chores = state.dailyChores;
   if (chores && chores.day === state.day) chores.celebratedAllDone = true;
 }
+
+/** Jumlah hari pada strip riwayat tugas di aplikasi Tugas. */
+export const TASK_HISTORY_DAYS = 7;
+
+export interface TaskHistoryDay {
+  day: number;
+  done: number;
+  total: number;
+  isToday: boolean;
+  /** Ada data tercatat (hari ini atau snapshot riwayat harian hari itu). */
+  hasData: boolean;
+}
+
+/**
+ * Strip 7 hari terakhir (tertua → hari ini) dari progres tugas hari ini +
+ * snapshot dailyChores yang dicatat otomatis saat ganti hari. Murni, tidak
+ * mengubah progres hari ini.
+ */
+export function buildRecentTaskHistory(
+  state: Pick<GameState, 'day'> & Partial<Pick<GameState, 'dailyChores' | 'dailyReportHistory'>>
+): TaskHistoryDay[] {
+  const rawDay = Number.isFinite(state.day) ? state.day : 1;
+  const today = Math.max(1, Math.floor(rawDay));
+  const summary = computeDailyTaskSummary({ day: today, dailyChores: state.dailyChores });
+  const total = summary.total || 4;
+  const recorded = new Map<number, number>();
+  const history = state.dailyReportHistory ?? [];
+  for (let i = 0; i < history.length; i++) {
+    const snap = history[i];
+    const done = Math.max(0, Math.min(total, Math.floor(snap.tasksDone)));
+    recorded.set(snap.day, done);
+  }
+  const days: TaskHistoryDay[] = [];
+  for (let offset = TASK_HISTORY_DAYS - 1; offset >= 0; offset--) {
+    const day = today - offset;
+    const isToday = offset === 0;
+    if (isToday) {
+      days.push({ day, done: summary.doneCount, total, isToday: true, hasData: true });
+    } else if (day < 1) {
+      days.push({ day, done: 0, total, isToday: false, hasData: false });
+    } else {
+      const done = recorded.get(day);
+      days.push({ day, done: done ?? 0, total, isToday: false, hasData: done !== undefined });
+    }
+  }
+  return days;
+}

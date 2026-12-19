@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { GameState } from '../src/types.ts';
 import { createInitialState } from '../src/game/save/saveState.ts';
 import {
+  buildRecentTaskHistory,
   computeDailyTaskSummary,
   countPendingDailyTasks,
   DAILY_TASKS_ALL_DONE_TOAST,
@@ -10,6 +11,7 @@ import {
   markDailyTasksCelebrated,
   shouldCelebrateDailyTasks,
 } from '../src/game/core/dailyTaskList.ts';
+import { recordDailyReportSnapshot } from '../src/game/core/weeklyReport.ts';
 import { renderTasksTab } from '../src/ui/phone/tasksTab.ts';
 import { renderHomeTab } from '../src/ui/phone/homeTab.ts';
 
@@ -192,4 +194,96 @@ test('perayaan semua tugas tuntas hanya sekali per hari dan siap lagi besok', ()
   });
   stale.day += 1;
   assert.equal(shouldCelebrateDailyTasks(stale), false);
+});
+
+test('strip riwayat tugas berisi 7 hari terakhir dengan hari ini paling terang', () => {
+  const fresh = createInitialState();
+  const freshDays = buildRecentTaskHistory(fresh);
+  assert.equal(freshDays.length, 7);
+  assert.equal(freshDays[6].day, fresh.day);
+  assert.equal(freshDays[6].isToday, true);
+  assert.equal(freshDays[6].done, 0);
+  assert.equal(freshDays[0].hasData, false);
+  assert.equal(freshDays.every((d, i) => d.day === fresh.day - 6 + i), true);
+
+  const st = createInitialState();
+  st.day = 9;
+  st.dailyReportHistory = [
+    { day: 8, tasksDone: 2, complaintsTotal: 0, rating: st.rating },
+    { day: 3, tasksDone: 4, complaintsTotal: 0, rating: st.rating },
+  ];
+  st.dailyChores = {
+    day: st.day,
+    sweptMorning: true,
+    wateredAfternoon: false,
+    codDelivered: false,
+    coffeeSoldCount: 1,
+    coffeeTenantIds: [],
+    galonRefilled: false,
+  };
+  const days = buildRecentTaskHistory(st);
+  assert.equal(days.length, 7);
+  assert.deepEqual(
+    days.map((d) => d.day),
+    [3, 4, 5, 6, 7, 8, 9]
+  );
+  assert.equal(days[0].done, 4);
+  assert.equal(days[0].total, 4);
+  assert.equal(days[5].done, 2);
+  assert.equal(days[6].isToday, true);
+  assert.equal(days[6].done, 2);
+  assert.equal(days[6].total, 4);
+  assert.equal(days[1].hasData, false);
+  assert.equal(days[1].done, 0);
+
+  // Tidak mengubah progres tugas hari ini maupun riwayat yang tersimpan.
+  assert.equal(computeDailyTaskSummary(st).doneCount, 2);
+  assert.equal(st.dailyReportHistory.length, 2);
+
+  const html = renderTasksTab(st);
+  assert.match(html, /class="task-history"/);
+  assert.match(html, /Riwayat 7 Hari/);
+  assert.equal((html.match(/data-task-history-day="/g) || []).length, 7);
+  assert.equal((html.match(/task-history-day today/g) || []).length, 1);
+  const todayCell = html.slice(html.indexOf('data-task-history-day="9"'));
+  assert.match(todayCell, /class="task-history-day today"/);
+  assert.match(todayCell, /task-history-count">2\/4</);
+  assert.match(todayCell, /task-history-label">Hari ini</);
+  assert.match(todayCell, /aria-label="Hari ini: 2\/4 tugas selesai"/);
+  const oldCell = html.slice(html.indexOf('data-task-history-day="8"'));
+  assert.match(oldCell, /task-history-count">2\/4</);
+  assert.match(oldCell, /task-history-label">Hari 8</);
+  const fullCell = html.slice(html.indexOf('data-task-history-day="3"'));
+  assert.match(fullCell, /task-history-count">4\/4</);
+});
+
+test('riwayat tugas tercatat otomatis saat ganti hari dan ikut tersimpan di save', () => {
+  const st = withChores({
+    sweptMorning: true,
+    wateredAfternoon: true,
+    coffeeSoldCount: 1,
+    codDelivered: true,
+  });
+  st.day = 4;
+  st.dailyChores!.day = 4;
+  recordDailyReportSnapshot(st);
+  st.day = 5;
+
+  const days = buildRecentTaskHistory(st);
+  const yesterday = days[days.length - 2];
+  const today = days[days.length - 1];
+  assert.equal(yesterday.day, 4);
+  assert.equal(yesterday.done, 4);
+  assert.equal(yesterday.hasData, true);
+  assert.equal(today.day, 5);
+  assert.equal(today.isToday, true);
+  assert.equal(today.done, 0, 'hari baru mulai dari 0 tanpa mengubah progres lama');
+
+  const reloaded = JSON.parse(JSON.stringify(st)) as GameState;
+  const reloadedDays = buildRecentTaskHistory(reloaded);
+  assert.equal(reloadedDays[reloadedDays.length - 2].done, 4);
+  assert.equal(reloadedDays[reloadedDays.length - 2].hasData, true);
+  const html = renderTasksTab(reloaded);
+  const oldCell = html.slice(html.indexOf('data-task-history-day="4"'));
+  assert.match(oldCell, /task-history-count">4\/4</);
 });

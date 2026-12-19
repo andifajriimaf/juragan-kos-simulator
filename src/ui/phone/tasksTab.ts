@@ -3,7 +3,36 @@
 // berikon (centang hijau bila selesai, latar krem hangat untuk yang belum).
 
 import type { GameState } from '../../types.ts';
-import { computeDailyTaskSummary } from '../../game/core/dailyTaskList.ts';
+import { buildRecentTaskHistory, computeDailyTaskSummary } from '../../game/core/dailyTaskList.ts';
+
+function renderTaskHistory(st: GameState): string {
+  const days = buildRecentTaskHistory(st);
+  const cells = days
+    .map((d) => {
+      const value = d.hasData ? `${d.done}/${d.total}` : '–';
+      const label = d.isToday ? 'Hari ini' : d.day >= 1 ? `Hari ${d.day}` : '—';
+      const ariaLabel = d.isToday
+        ? `Hari ini: ${value} tugas selesai`
+        : d.hasData
+          ? `Hari ${d.day}: ${value} tugas selesai`
+          : d.day >= 1
+            ? `Hari ${d.day}: belum ada data`
+            : 'Belum ada data';
+      const cls = `task-history-day${d.isToday ? ' today' : ''}${d.hasData ? '' : ' empty'}`;
+      return `
+          <div class="${cls}" role="listitem" data-task-history-day="${d.day}" aria-label="${ariaLabel}">
+            <span class="task-history-count">${value}</span>
+            <span class="task-history-label">${label}</span>
+          </div>`;
+    })
+    .join('');
+  return `
+        <div class="task-history">
+          <div class="task-history-title">Riwayat 7 Hari</div>
+          <div class="task-history-strip" role="list" aria-label="Riwayat 7 hari tugas harian">${cells}
+          </div>
+        </div>`;
+}
 
 /** HTML layar Tugas Harian di HP Juragan. */
 export function renderTasksTab(st: GameState): string {
@@ -40,6 +69,7 @@ export function renderTasksTab(st: GameState): string {
           </div>
         </div>
         <div class="task-list">${rows}</div>
+        ${renderTaskHistory(st)}
       </div>
     `;
 }

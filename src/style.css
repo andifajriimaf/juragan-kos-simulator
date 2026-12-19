@@ -4432,6 +4432,12 @@ body.reduce-motion .phone-device.phone-rot-to-port {
   .task-row-title { font-size: 10.5px; }
   .task-row-hint { font-size: 9px; }
   .task-row-check { width: 17px; height: 17px; font-size: 10px; }
+  .task-history { padding: 4px 5px 5px; border-radius: 9px; }
+  .task-history-title { margin-bottom: 3px; font-size: 8px; }
+  .task-history-strip { gap: 3px; }
+  .task-history-day { padding: 3px 1px; border-radius: 7px; }
+  .task-history-count { font-size: 9px; }
+  .task-history-label { font-size: 7px; }
   /* Laporan Mingguan di layar pendek: kartu & baris lebih rapat. */
   .report-week-btn { width: 22px; height: 22px; font-size: 14px; }
   .report-summary-card { padding: 6px 8px; gap: 4px; border-radius: 10px; }
@@ -5037,6 +5043,62 @@ body.reduce-motion .phone-device.phone-rot-to-port {
   background: #16a34a;
   border-color: #16a34a;
   color: #fff;
+}
+.task-history {
+  margin-top: 2px;
+  padding: 6px 7px 7px;
+  border-radius: 12px;
+  border: 1px solid #99f6e4;
+  background: #ffffff;
+}
+.task-history-title {
+  margin-bottom: 5px;
+  font-size: calc(8.8px * var(--ui-text-scale));
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #0f766e;
+}
+.task-history-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.task-history-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 2px;
+  border-radius: 9px;
+  border: 1px solid #99f6e4;
+  background: #f0fdfa;
+  color: #0f766e;
+  opacity: 0.62;
+}
+.task-history-day.empty {
+  opacity: 0.36;
+}
+.task-history-day.today {
+  opacity: 1;
+  background: linear-gradient(135deg, #0f766e, #115e59);
+  border-color: #0f766e;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 118, 110, 0.3);
+}
+.task-history-count {
+  font-size: calc(10.5px * var(--ui-text-scale));
+  font-weight: 900;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.task-history-label {
+  font-size: calc(7.5px * var(--ui-text-scale));
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  opacity: 0.85;
 }
 
 /* ── Aplikasi Laporan Mingguan di HP Juragan ────────────── */
