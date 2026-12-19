@@ -6,6 +6,52 @@
   -webkit-user-select: none;
 }
 
+/* ── Token desain KosKita (palet oranye-teak, jarak, radius, ukuran teks) ──
+   Pakai token ini di aturan baru / saat menyentuh bagian lama supaya warna,
+   jarak, dan ukuran teks tetap konsisten di seluruh UI. */
+:root {
+  /* Warna utama */
+  --c-teak-950: #1b1613;
+  --c-teak-900: #241812;
+  --c-teak-800: #3a271e;
+  --c-cream-50: #fffbeb;
+  --c-cream-100: #fef3c7;
+  --c-amber-200: #fde68a;
+  --c-amber-300: #fcd34d;
+  --c-amber-400: #fbbf24;
+  --c-amber-500: #f59e0b;
+  --c-orange-600: #ea580c;
+  --c-orange-700: #c2410c;
+  --c-warm-gray-100: #efe3d3;
+  --c-warm-gray-300: #d6c5b3;
+  --c-warm-gray-500: #a8a29e;
+  --c-warm-gray-600: #78716c;
+  --c-success-400: #4ade80;
+  --c-danger-400: #f87171;
+  /* Permukaan & garis HUD */
+  --surface-hud: rgba(24, 18, 15, 0.78);
+  --surface-hud-strong: rgba(24, 18, 15, 0.92);
+  --border-hud: rgba(251, 191, 36, 0.35);
+  --shadow-hud: 0 4px 14px rgba(0, 0, 0, 0.28);
+  /* Jarak */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  /* Radius */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-pill: 999px;
+  /* Skala teks minimum (aksesibilitas) */
+  --text-min: 11px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 19px;
+  /* Target sentuh minimum */
+  --touch-min: 44px;
+}
+
 html, body {
   width: 100%;
   height: 100%;
@@ -63,13 +109,13 @@ button, input, select, textarea {
 }
 
 .clock-block, .stat-block, .money-block {
-  background: rgba(24, 18, 15, 0.78);
+  background: var(--surface-hud);
   backdrop-filter: blur(8px);
-  border: 1.5px solid rgba(251, 191, 36, 0.35);
-  border-radius: 12px;
-  padding: 6px 13px;
-  color: #fffbeb;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  border: 1.5px solid var(--border-hud);
+  border-radius: var(--radius-md);
+  padding: 6px var(--sp-3);
+  color: var(--c-cream-50);
+  box-shadow: var(--shadow-hud);
 }
 
 #hud-clock-card, #hud-reputation-card {
@@ -94,8 +140,8 @@ button, input, select, textarea {
 }
 
 .clock-sub {
-  font-size: 10.5px;
-  color: #fde68a;
+  font-size: var(--text-min);
+  color: var(--c-amber-200);
   font-weight: 700;
   text-transform: uppercase;
   margin-top: 1px;
@@ -111,8 +157,8 @@ button, input, select, textarea {
   align-items: center;
   gap: 2px;
   padding: 1px 6px;
-  border-radius: 999px;
-  font-size: 9.5px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-min);
   font-weight: 800;
   letter-spacing: 0.02em;
   text-transform: none;
@@ -137,11 +183,12 @@ button, input, select, textarea {
 }
 
 .stat-label {
-  font-size: 9.5px;
+  font-size: var(--text-min);
   letter-spacing: 0.07em;
-  color: #d6c5b3;
+  color: var(--c-warm-gray-100);
   font-weight: 800;
   text-transform: uppercase;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
 }
 
 .stat-rating {
@@ -190,10 +237,10 @@ button, input, select, textarea {
 .energy-coffee-btn {
   border: none;
   background: rgba(245, 158, 11, 0.25);
-  color: #fef3c7;
+  color: var(--c-cream-100);
   border-radius: 6px;
   padding: 1px 5px;
-  font-size: 11px;
+  font-size: var(--text-min);
   cursor: pointer;
   line-height: 1.2;
 }
@@ -240,16 +287,16 @@ button, input, select, textarea {
 }
 #hud-objective {
   max-width: 100%;
-  background: rgba(24, 18, 15, 0.72);
+  background: rgba(24, 18, 15, 0.78);
   backdrop-filter: blur(6px);
-  color: #fef3c7;
-  padding: 6px 12px;
-  border-radius: 10px;
-  border-left: 3.5px solid #f59e0b;
+  color: var(--c-cream-100);
+  padding: 6px var(--sp-3);
+  border-radius: var(--radius-sm);
+  border-left: 3.5px solid var(--c-amber-500);
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.3;
   pointer-events: auto;
   cursor: pointer;
@@ -734,7 +781,7 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
     max-width: none;
   }
   #hud-objective {
-    font-size: 11px;
+    font-size: var(--text-xs);
     padding: 5px 10px;
   }
   #joystick-base {
@@ -2219,11 +2266,12 @@ body.auto-landscape-rotated .title-btn-reset {
   }
   #hud-objective {
     padding: 4px 10px;
-    font-size: 11px;
+    font-size: var(--text-xs);
   }
   .dock-btn {
     padding: 7px 11px;
-    font-size: 11.5px;
+    font-size: var(--text-xs);
+    min-height: var(--touch-min);
   }
   .cam-preset-btn {
     padding: 5px 6px;
@@ -7974,11 +8022,12 @@ body.auto-landscape-rotated #hud-left-stack {
 }
 body.auto-landscape-rotated #hud-objective {
   padding: 4px 10px;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 body.auto-landscape-rotated .dock-btn {
   padding: 7px 11px;
-  font-size: 11.5px;
+  font-size: var(--text-xs);
+  min-height: var(--touch-min);
 }
 
 /* Lock all HUD & touch actions during Pak RT/RW intro cutscene so player finishes talking first */
@@ -8241,9 +8290,9 @@ body.cutscene-locked #hud-alerts { display: none !important; }
 .hud-alert-pill {
   pointer-events: auto;
   border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 4px 9px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 800;
   color: #fff;
   background: rgba(15, 23, 42, 0.78);
@@ -9896,5 +9945,101 @@ body.reduce-motion .hud-level-pop {
   .coffee-brew-stage *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* ===== Aksesibilitas HUD: ukuran teks minimum, kontras, & anti-tumpuk layar pendek =====
+   - Semua label HUD minimal --text-min (11px) / --text-xs (12px).
+   - Label kecil di atas latar gelap diberi kontras lebih tinggi + bayangan teks.
+   - Layar HP landscape pendek: HUD dirapatkan, teks panjang dipotong rapi
+     (line-clamp / ellipsis), dan tumpukan kiri dibatasi agar tidak menimpa
+     joystick / dock. */
+.clock-sub,
+.stat-label,
+.hud-season-pill { font-size: var(--text-min); }
+.stat-label {
+  color: var(--c-warm-gray-100);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+#hud-objective { font-size: var(--text-xs); }
+.hud-alert-pill {
+  font-size: var(--text-xs);
+  max-width: min(260px, 62vw);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dock-btn {
+  font-size: var(--text-xs);
+  min-height: 40px;
+}
+body.auto-landscape-rotated #hud-objective { font-size: var(--text-xs); }
+body.auto-landscape-rotated .dock-btn {
+  font-size: var(--text-xs);
+  min-height: var(--touch-min);
+}
+body.auto-landscape-rotated .icon-menu-btn {
+  min-width: 38px;
+  min-height: 38px;
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  #hud-left-stack {
+    max-height: calc(100dvh - 128px);
+    overflow: hidden;
+  }
+  #hud-objective {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .icon-menu-btn {
+    min-width: 38px;
+    min-height: 38px;
+  }
+}
+
+/* Layar HP landscape sangat pendek (mis. 360–420 px): prioritas HUD utama. */
+@media (max-height: 420px) and (orientation: landscape) {
+  #hud-topbar {
+    top: max(6px, env(safe-area-inset-top));
+    gap: 6px;
+  }
+  .clock-block, .stat-block, .money-block {
+    padding: 3px var(--sp-2);
+    border-radius: 10px;
+  }
+  #hud-clock-val { font-size: 16px; }
+  #hud-money-val { font-size: 14px; }
+  .stat-rating { font-size: 12.5px; }
+  #hud-left-stack {
+    top: calc(max(6px, env(safe-area-inset-top)) + 60px);
+    max-width: 230px;
+    max-height: calc(100dvh - 132px);
+    overflow: hidden;
+  }
+  #hud-objective {
+    font-size: var(--text-xs);
+    padding: 4px 8px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .hud-alert-pill {
+    font-size: var(--text-min);
+    padding: 3px 8px;
+    max-width: 210px;
+  }
+  .dock-btn {
+    font-size: var(--text-xs);
+    padding: 6px 11px;
+    min-height: var(--touch-min);
+  }
+  #btn-cam-menu, #btn-sleep { min-height: var(--touch-min); }
+  .icon-menu-btn {
+    min-width: 38px;
+    min-height: 38px;
   }
 }
