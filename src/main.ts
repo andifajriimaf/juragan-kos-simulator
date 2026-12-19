@@ -6037,9 +6037,9 @@ class JuraganKosGame {
 
   private tickGameClock(dt: number): { prevHour: number; curHour: number } {
       this.laundryPanelOpen = false;
-      // Progress in-game clock (~1 hour per 14 real seconds, scaled by timeSpeed 1x/2x/3x)
+      // Progress in-game clock (~1 hour per 28 real seconds at 1× — sengaja pelan biar santai)
       const prevHour = Math.floor(this.state.timeOfDay);
-      this.state.timeOfDay += (dt / 14) * this.timeSpeed;
+      this.state.timeOfDay += (dt / 28) * this.timeSpeed;
       if (this.state.timeOfDay >= 23.5) {
         this.state.timeOfDay = 23.5;
       }
