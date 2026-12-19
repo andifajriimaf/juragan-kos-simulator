@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GameState } from '../types';
-import { disposeObject3D } from './disposeObject';
-import { scrollWaterTextures } from './waterTextures';
+import { disposeObject3D } from './disposeObject.ts';
+import { scrollWaterTextures } from './waterTextures.ts';
 
 export interface LaundryMachineVisualRef {
   readonly group: THREE.Object3D;

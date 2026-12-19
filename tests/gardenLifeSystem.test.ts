@@ -3,18 +3,19 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { stepGardenLifeAnimation, type GardenLifeHost } from '../src/world/gardenLifeSystem.ts';
 
-function fakeMesh() {
+function fakeMesh(rotation?: { x?: number; y?: number; z?: number }) {
   return {
     visible: true,
     position: new THREE.Vector3(),
-    rotation: { x: 0, y: 0, z: 0 },
+    rotation: { x: rotation?.x ?? 0, y: rotation?.y ?? 0, z: rotation?.z ?? 0 },
   };
 }
 
 test('daun taman hanya bergoyang saat taman terlihat & pemain dekat', () => {
-  const leaf = fakeMesh();
-  const wingL = fakeMesh();
-  const wingR = fakeMesh();
+  // Pose istirahat sama seperti yang dipasang gardenPondsBuilder (leaf.x 0.72, sayap ±0.55).
+  const leaf = fakeMesh({ x: 0.72 });
+  const wingL = fakeMesh({ z: 0.55 });
+  const wingR = fakeMesh({ z: -0.55 });
   const butterfly = {
     group: fakeMesh(),
     wingL,
