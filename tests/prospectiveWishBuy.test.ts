@@ -17,7 +17,13 @@ function makeState(): GameState {
   // Kamar 102: ada kasur + cat Biru Langit, kurang AC & Kasur Springbed.
   st.rooms[1].furniture.kasur = true;
   st.rooms[1].wallPaint = 'biru';
-  st.prospectiveTenant = {
+  st.prospectiveTenant = makeReza();
+  return st;
+}
+
+/** Calon penghuni yang minta AC, kasur springbed, & cat Biru Langit. */
+function makeReza(): NonNullable<GameState['prospectiveTenant']> {
+  return {
     id: 't_reza',
     name: 'Reza',
     archetype: 'karyawan',
@@ -46,11 +52,9 @@ function makeState(): GameState {
     agreedRent: 0,
     matchScore: 0,
   } as unknown as NonNullable<GameState['prospectiveTenant']>;
-  return st;
 }
 
-test('modal pilih kamar menawarkan tombol Beli untuk permintaan calon penghuni yang belum ada', () => {
-  const st = makeState();
+function openRoomsModal(st: GameState) {
   const dialogues: DialogueOpenConfig[] = [];
   const shopCalls: { kind: 'paint' | 'furniture'; id: string; roomIndex: number }[] = [];
   const host = {
@@ -78,23 +82,67 @@ test('modal pilih kamar menawarkan tombol Beli untuk permintaan calon penghuni y
   openProspectiveModal(host, 'rooms', 1);
   const cfg = dialogues[0];
   assert.ok(cfg, 'modal pilih kamar harus membuka dialog');
-  const choices = cfg.choices;
+  return { cfg, choices: cfg.choices, shopCalls };
+}
+
+test('modal pilih kamar menawarkan tombol Beli hanya untuk kamar yang paling sedikit kurang', () => {
+  const st = makeState();
+  const { choices, shopCalls } = openRoomsModal(st);
   const labels = choices.map((c) => c.label);
 
-  const acChoice = choices.find((c) => c.label.startsWith('🛒 Beli AC'));
-  const bedChoice = choices.find((c) => c.label.startsWith('🛒 Beli Kasur Springbed Empuk'));
   const paintChoice = choices.find((c) => c.label.startsWith('🛒 Beli Cat Biru Langit'));
-  assert.ok(acChoice, labels.join(' | '));
-  assert.ok(bedChoice, labels.join(' | '));
   assert.ok(paintChoice, labels.join(' | '));
-  assert.match(acChoice!.label, /Kamar 102/);
   assert.match(paintChoice!.label, /Kamar 101/);
-  assert.equal(labels[labels.length - 1], 'Batalkan dulu');
+  // Kamar 102 kurang 2 barang, Kamar 101 kurang 1 → rekomendasi cuma Kamar 101.
+  assert.ok(!choices.some((c) => c.label.startsWith('🛒 Beli AC')), labels.join(' | '));
+  assert.ok(
+    !choices.some((c) => c.label.startsWith('🛒 Beli Kasur Springbed')),
+    labels.join(' | ')
+  );
 
-  acChoice!.onSelect();
+  // Kamar 101 sudah memenuhi AC + kasur springbed → bisa langsung ditempati.
+  const placeChoice = choices.find((c) => c.label.startsWith('Tempatkan di Kamar 101'));
+  assert.ok(placeChoice && !placeChoice.disabled, labels.join(' | '));
+
+  assert.equal(labels[labels.length - 1], 'Batalkan dulu');
   paintChoice!.onSelect();
-  assert.deepEqual(shopCalls[0], { kind: 'furniture', id: 'ac', roomIndex: 1 });
-  assert.deepEqual(shopCalls[1], { kind: 'paint', id: 'biru', roomIndex: 0 });
+  assert.deepEqual(shopCalls[0], { kind: 'paint', id: 'biru', roomIndex: 0 });
+});
+
+test('setelah cat dibeli, tombol Beli Cat hilang — tidak perlu mengecat semua kamar', () => {
+  const st = makeState();
+  st.rooms[0].wallPaint = 'biru'; // pemain beli cat untuk Kamar 101
+  const { choices } = openRoomsModal(st);
+  const labels = choices.map((c) => c.label);
+  assert.ok(
+    !choices.some((c) => c.label.startsWith('🛒 Beli')),
+    `tidak boleh ada tombol Beli lagi: ${labels.join(' | ')}`
+  );
+  const placeChoice = choices.find((c) => c.label.startsWith('Tempatkan di Kamar 101'));
+  assert.ok(placeChoice && !placeChoice.disabled, labels.join(' | '));
+  assert.match(placeChoice!.sublabel ?? '', /✓ Cat Biru Langit/);
+});
+
+test('permintaan yang sudah ada di salah satu kamar siap huni tidak perlu dibeli lagi', () => {
+  const st = createInitialState();
+  st.money = 50_000_000;
+  st.rooms[0].furniture.kasur = true;
+  st.rooms[0].wallPaint = 'krem';
+  st.rooms[1].furniture.kasur = true;
+  st.rooms[1].wallPaint = 'biru';
+  st.prospectiveTenant = {
+    ...makeReza(),
+    preferredFurniture: [],
+    needsAC: false,
+  } as NonNullable<GameState['prospectiveTenant']>;
+
+  const { choices } = openRoomsModal(st);
+  const labels = choices.map((c) => c.label);
+  // Kamar 102 sudah Biru Langit → tidak ada lagi "Beli Cat Biru Langit".
+  assert.ok(!choices.some((c) => c.label.startsWith('🛒 Beli')), labels.join(' | '));
+  const k102 = choices.find((c) => c.label.startsWith('Tempatkan di Kamar 102'));
+  assert.ok(k102, labels.join(' | '));
+  assert.match(k102!.sublabel ?? '', /✓ Cat Biru Langit/);
 });
 
 test('toko menandai permintaan calon penghuni & membolehkan beli AC untuk kamar kosong', () => {
