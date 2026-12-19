@@ -28,13 +28,10 @@ function getSharedNpcHitbox(): { geo: THREE.CylinderGeometry; mat: THREE.MeshBas
 function prepareRiggedClone(bundle: RiggedGlbBundle, targetHeight: number) {
   const root = new THREE.Group();
   const cloned = SkeletonUtils.clone(bundle.scene) as THREE.Group;
-  const isMobileDevice =
-    (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) ||
-    (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
   cloned.traverse((obj) => {
     const m = obj as THREE.Mesh;
     if (m.isMesh) {
-      m.castShadow = !isMobileDevice;
+      m.castShadow = true;
       m.receiveShadow = true;
       // Prevent SkinnedMesh bind-pose bounding spheres from falsely culling walking/carrying NPCs (e.g. Ojol)
       m.frustumCulled = false;

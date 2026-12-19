@@ -57,7 +57,7 @@ export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
       model.position.set(ctr.x * sc, -box.min.y * sc, ctr.z * sc);
       model.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
-          obj.castShadow = !host.isAndroidGpu;
+          obj.castShadow = true;
           obj.receiveShadow = true;
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           for (const mat of mats) {

@@ -56,7 +56,7 @@ function loadAcProp(host: RealisticPropsHost, loader: ReturnType<typeof createGl
       clone.position.set(-ctr.x, -ctr.y, -ctr.z);
       clone.traverse((c) => {
         if (c instanceof THREE.Mesh) {
-          c.castShadow = !host.isMobileGpu;
+          c.castShadow = true;
           c.receiveShadow = true;
         }
       });
