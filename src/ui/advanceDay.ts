@@ -23,6 +23,7 @@ import {
   nextRentBillDay,
 } from '../data/economyConfig.ts';
 import { ALL_FURNITURE_TYPES } from '../game/core/furniture.ts';
+import { pushPhoneBadge } from '../game/core/phoneBadge.ts';
 import { getDifficulty, scaleLateChance } from '../game/core/difficulty.ts';
 import { areAllTenantsHappy, isBillingDay, nextHappyStreak, settleBillingCycle } from '../game/economy/dayTick.ts';
 import { decideRentDay } from '../game/economy/rentDay.ts';
@@ -622,6 +623,8 @@ function settleRoomRentDay(ctx: AdvanceDayCtx, r: RoomState, rIdx: number, roomH
       const isLate = rentDay.kind === 'start_late';
       t.rentStatus = isLate ? 'late' : 'due';
       t.missedPayments = rentDay.missedPayments;
+      // Notifikasi badge HP: tagihan sewa jatuh tempo.
+      pushPhoneBadge(st, 'due');
       events.push(
         isLate
           ? `Tagihan bulanan Kamar ${r.id} (${t.name}) jatuh tempo & mulai nunggak!`

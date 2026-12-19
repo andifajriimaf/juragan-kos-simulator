@@ -289,6 +289,38 @@ button, input, select, textarea {
   z-index: 25;
 }
 
+/* Preset jarak kamera (dekat / sedang / lebar): satu ketukan di dock HUD */
+.cam-preset-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.cam-preset-btn {
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: calc(10.5px * var(--ui-text-scale));
+  font-weight: 800;
+  line-height: 1.15;
+  padding: 6px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+.cam-preset-btn:active {
+  transform: scale(0.94);
+}
+.cam-preset-btn.active {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+
 .dock-btn {
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -406,6 +438,60 @@ button, input, select, textarea {
   font-size: 11px;
   padding: 2px 7px;
   border-radius: 6px;
+}
+
+/* Label ringkas di atas pintu kamar terisi (nama penyewa + sisa hari sewa).
+   Muncul/memudar halus lewat opacity, tidak menangkap sentuhan, dan selalu di
+   bawah lapisan HUD supaya tidak menutupi HUD. */
+.room-door-label {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 14;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
+  color: #f8fafc;
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate3d(-999px, -999px, 0) translate(-50%, -100%);
+  transition: opacity 0.22s ease;
+  will-change: opacity, transform;
+}
+.room-door-label.show {
+  opacity: 1;
+}
+.room-door-label-name {
+  font-size: calc(11px * var(--ui-text-scale));
+  font-weight: 800;
+  line-height: 1.2;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.room-door-label-days {
+  font-size: calc(10px * var(--ui-text-scale));
+  font-weight: 700;
+  line-height: 1.2;
+  color: #bbf7d0;
+}
+body.on-title-screen .room-door-label,
+body.photo-mode .room-door-label,
+body.cutscene-locked .room-door-label,
+body:has(#phone-overlay:not(.hidden)) .room-door-label,
+body:has(#modal-backdrop:not(.hidden)) .room-door-label,
+body:has(#rpg-dialogue-overlay:not(.hidden)) .room-door-label,
+body:has(#pause-overlay:not(.hidden)) .room-door-label,
+body:has(#creator-overlay:not(.hidden)) .room-door-label {
+  opacity: 0 !important;
 }
 
 /* Toast Notifications */
@@ -2088,6 +2174,10 @@ body.auto-landscape-rotated .title-btn-reset {
   .dock-btn {
     padding: 7px 11px;
     font-size: 11.5px;
+  }
+  .cam-preset-btn {
+    padding: 5px 6px;
+    font-size: 9.8px;
   }
   .start-card {
     padding: 16px 18px;
@@ -4070,6 +4160,7 @@ body.reduce-motion .phone-device.phone-rot-to-port {
 .app-cal { background: linear-gradient(135deg, #fb923c, #ea580c); }
 .app-bill { background: linear-gradient(135deg, #f59e0b, #b45309); }
 .app-bank { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+.app-fin { background: linear-gradient(135deg, #10b981, #065f46); }
 .app-shop { background: linear-gradient(135deg, #f97316, #dc2626); }
 .app-renov { background: linear-gradient(135deg, #d97706, #b45309); }
 .app-staff { background: linear-gradient(135deg, #0d9488, #0f766e); }
@@ -5116,6 +5207,7 @@ body.reduce-motion .phone-device.phone-rot-to-port {
 .cal-header { background: #c2410c; }
 .bill-header { background: #b45309; }
 .bank-header { background: #1d4ed8; }
+.fin-header { background: #047857; }
 .phone-back-btn {
   background: rgba(255, 255, 255, 0.18);
   border: none;
@@ -5721,6 +5813,215 @@ body.reduce-motion .phone-device.phone-rot-to-port {
 .bank-tx-amt.out { color: #dc2626; }
 .phone-empty { text-align: center; color: #64748b; font-size: 12.5px; padding: 24px 10px; }
 
+/* Layar Keuangan HP: ringkasan arus kas bulanan & grafik batang sederhana. */
+.fin-summary-card {
+  background: linear-gradient(135deg, #047857, #0f172a);
+  color: #fff;
+  border-radius: 12px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.fin-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+}
+.fin-summary-month {
+  font-size: calc(11px * var(--ui-text-scale));
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+}
+.fin-summary-day {
+  font-size: calc(8.8px * var(--ui-text-scale));
+  font-weight: 700;
+  color: #a7f3d0;
+  white-space: nowrap;
+}
+.fin-summary-nums {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.fin-summary-box {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 5px 7px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.fin-summary-box span {
+  font-size: calc(8.5px * var(--ui-text-scale));
+  color: #cbd5e1;
+  line-height: 1.2;
+}
+.fin-summary-box b {
+  font-size: calc(11px * var(--ui-text-scale));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+.fin-summary-box.in b { color: #bbf7d0; }
+.fin-summary-box.out b { color: #fecaca; }
+.fin-net-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: calc(9.8px * var(--ui-text-scale));
+  font-weight: 700;
+  color: #e2e8f0;
+}
+.fin-net-row b {
+  font-size: calc(12px * var(--ui-text-scale));
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.fin-net-row.in b { color: #86efac; }
+.fin-net-row.out b { color: #fca5a5; }
+.fin-card { gap: 6px; }
+.fin-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+}
+.fin-card-title {
+  font-size: calc(10.5px * var(--ui-text-scale));
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
+}
+.fin-chart-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: calc(8.8px * var(--ui-text-scale));
+  font-weight: 700;
+  color: #475569;
+}
+.fin-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.fin-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+.fin-dot.in { background: #22c55e; }
+.fin-dot.out { background: #ef4444; }
+.fin-chart {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+}
+.fin-chart-col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.fin-chart-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 64px;
+  padding: 0 1px;
+  border-radius: 6px 6px 0 0;
+  background: #f8fafc;
+  border-bottom: 1px solid #cbd5e1;
+  overflow: hidden;
+}
+.fin-chart-col.current .fin-chart-bars {
+  background: #ecfdf5;
+  border-bottom-color: #16a34a;
+}
+.fin-bar {
+  display: block;
+  flex: 0 1 9px;
+  min-width: 4px;
+  border-radius: 3px 3px 0 0;
+}
+.fin-bar.in { background: linear-gradient(180deg, #34d399, #16a34a); }
+.fin-bar.out { background: linear-gradient(180deg, #f87171, #dc2626); }
+.fin-chart-label {
+  font-size: calc(8px * var(--ui-text-scale));
+  font-weight: 700;
+  color: #64748b;
+  white-space: nowrap;
+}
+.fin-chart-col.current .fin-chart-label {
+  color: #15803d;
+  font-weight: 800;
+}
+.fin-cat-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.fin-sec-lbl {
+  font-size: calc(8.8px * var(--ui-text-scale));
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #475569;
+}
+.fin-cat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.fin-cat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+}
+.fin-cat-lbl {
+  font-size: calc(10px * var(--ui-text-scale));
+  font-weight: 700;
+  color: #0f172a;
+}
+.fin-cat-amt {
+  font-size: calc(10px * var(--ui-text-scale));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fin-cat-amt.in { color: #15803d; }
+.fin-cat-amt.out { color: #dc2626; }
+.fin-cat-track {
+  display: block;
+  height: 5px;
+  border-radius: 99px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+.fin-cat-fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+}
+.fin-cat-fill.in { background: linear-gradient(90deg, #4ade80, #16a34a); }
+.fin-cat-fill.out { background: linear-gradient(90deg, #f87171, #dc2626); }
+
 /* HP Juragan: responsif terhadap lebar layar HP di dalam game, bukan viewport. */
 .phone-device {
   -webkit-text-size-adjust: none;
@@ -6069,6 +6370,13 @@ body.reduce-motion .phone-device.phone-rot-to-port {
   .bank-tx-title { font-size: 10.5px; }
   .bank-tx-sub { font-size: 9px; }
   .bank-tx-amt { font-size: 10.5px; }
+  /* Keuangan ramping: nilai tetap muat & grafik tidak terlalu tinggi. */
+  .fin-summary-card { padding: 8px; }
+  .fin-summary-box { padding: 4px 5px; }
+  .fin-summary-box b { font-size: 10px; }
+  .fin-net-row b { font-size: 11px; }
+  .fin-chart-bars { height: 52px; }
+  .fin-chart { gap: 3px; }
   .loan-quick-chip {
     font-size: 9px;
     padding: 3px 5px;
@@ -6669,12 +6977,59 @@ body.reduce-motion .phone-device.phone-rot-to-port {
 
 /* Mode Foto: hide all HUD & touch overlays cleanly via one body class */
 body.photo-mode #hud-topbar,
-body.photo-mode #hud-objective,
+body.photo-mode #hud-left-stack,
+body.photo-mode #btn-phone,
 body.photo-mode #hud-dock,
 body.photo-mode #touch-controls,
 body.photo-mode #interact-prompt,
+body.photo-mode #laundry-serve-bar,
+body.photo-mode #carry-plant-bar,
 body.photo-mode #toast-container {
   display: none !important;
+}
+
+/* Bilah Mode Foto: satu-satunya UI yang tersisa (tombol keluar + petunjuk). */
+.photo-mode-bar {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.photo-exit-btn {
+  pointer-events: auto;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 23, 42, 0.72);
+  color: #f8fafc;
+  font-size: calc(12px * var(--ui-text-scale));
+  font-weight: 800;
+  padding: 8px 15px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+  touch-action: none;
+}
+.photo-exit-btn:active {
+  transform: scale(0.95);
+}
+.photo-mode-hint {
+  font-size: calc(10px * var(--ui-text-scale));
+  font-weight: 700;
+  color: rgba(248, 250, 252, 0.94);
+  background: rgba(15, 23, 42, 0.58);
+  padding: 4px 10px;
+  border-radius: 999px;
+  text-align: center;
+  animation: photoHintFade 6s ease forwards;
+}
+@keyframes photoHintFade {
+  0%, 65% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 /* Mobile & Mode Ringan: avoid per-frame backdrop-filter compositing over WebGL canvas on iOS/Android */
@@ -6710,12 +7065,14 @@ body.auto-landscape-rotated > #hud-left-stack,
 body.auto-landscape-rotated > #hud-dock,
 body.auto-landscape-rotated > #touch-controls,
 body.auto-landscape-rotated > #interact-prompt,
+body.auto-landscape-rotated > #room-door-label,
 body.auto-landscape-rotated > #toast-container,
 body.auto-landscape-rotated > #start-overlay,
 body.auto-landscape-rotated > #pause-overlay,
 body.auto-landscape-rotated > #modal-backdrop,
 body.auto-landscape-rotated > #rpg-dialogue-overlay,
 body.auto-landscape-rotated > #laundry-serve-bar,
+body.auto-landscape-rotated > #photo-mode-bar,
 body.auto-landscape-rotated > #phone-overlay,
 body.auto-landscape-rotated > #creator-overlay,
 body.auto-landscape-rotated > #intro-overlay,

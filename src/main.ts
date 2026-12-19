@@ -3,6 +3,7 @@ import './style.css';
 import { setTextureMaxAnisotropy } from './world/stylized';
 import { getSeasonForDay, pickWeatherForSeason } from './game/core/seasons.ts';
 import {
+  CameraDistancePreset,
   FurnitureType,
   GameState,
   InteractableInfo,
@@ -65,6 +66,8 @@ import {
   resolveRentNegotiation,
 } from './game/economy/rentUpgrade';
 import { shouldGuardBuyBedFirst } from './game/core/qaResilience';
+import { DEFAULT_CAMERA_PRESET, isCameraDistancePreset } from './controls/cameraPresets';
+import { clearPhoneBadge, pushPhoneBadge, syncPhoneBadgeSeen } from './game/core/phoneBadge';
 import {
   computeRoomRent,
   EXTERIOR_PAINT_CATALOG,
@@ -207,6 +210,7 @@ import { openWarungCashierModal, type WarungCashierModalHost } from './ui/modals
 import { openLaundryCashierModal, type LaundryCashierModalHost } from './ui/modals/laundryCashierModal';
 import { openLaundryPanelModal, type LaundryPanelModalHost } from './ui/modals/laundryPanelModal';
 import { updateHUD, type HudUpdateHost } from './ui/hud/updateHud';
+import { updateRoomDoorLabel, type RoomDoorLabelHost } from './ui/hud/roomDoorLabel';
 import { openDaySummaryModal, type DaySummaryModalHost } from './ui/modals/daySummaryModal';
 import { openBuDewiWarungModal, type BuDewiWarungModalHost } from './ui/modals/buDewiWarungModal';
 import { advanceToNextDay, type AdvanceDayHost } from './ui/advanceDay';
@@ -356,10 +360,19 @@ class JuraganKosGame {
   private elPhoneUnreadBadge = document.getElementById('phone-unread-badge');
   private elHudObjective = document.getElementById('hud-objective');
   private elHudAlerts = document.getElementById('hud-alerts');
+  private elRoomDoorLabel = document.getElementById('room-door-label');
+  private elRoomDoorLabelName = document.getElementById('room-door-label-name');
+  private elRoomDoorLabelDays = document.getElementById('room-door-label-days');
   private elSleepBtn = document.getElementById('btn-sleep');
   private elSleepFade = document.getElementById('sleep-fade-overlay');
   private elSleepFadeLabel = document.getElementById('sleep-fade-label');
   private elFloatLayer = document.getElementById('float-feedback-layer');
+  private elPhotoModeBar = document.getElementById('photo-mode-bar');
+  private elPhotoModeHint = document.getElementById('photo-mode-hint');
+  /** Mode Foto aktif: waktu & simulasi dibekukan, HUD disembunyikan, kamera bebas. */
+  private photoModeActive = false;
+  private cameraPresetBtns: HTMLButtonElement[] = [];
+  private lastCameraPresetUi: CameraDistancePreset | null = null;
   private readonly _floatProj = new THREE.Vector3();
 
   // Cached HUD values & reusable buffers to eliminate per-frame DOM thrashing & GC churn
@@ -825,6 +838,7 @@ class JuraganKosGame {
         if (!msg || msg.replyText) return;
         msg.replyText = replyText;
         msg.read = true;
+        syncPhoneBadgeSeen(this.state);
         const room = msg.roomIndex >= 0 ? this.state.rooms[msg.roomIndex] : undefined;
         if (room?.tenant && room.tenant.name === msg.senderName) {
           this.adjustTenantSatisfaction(room.tenant, 1);
@@ -832,6 +846,7 @@ class JuraganKosGame {
         sfx.playClick();
         this.toast(`Balasan WA ke ${msg.senderName} terkirim ✓✓`, 'ok');
         this.save();
+        this.updateHUD();
         this.phone.render();
       },
       onNotifyDoorPackage: () => this.notifyDoorPackageWa(),
@@ -840,6 +855,7 @@ class JuraganKosGame {
           (this.state.whatsappMessages || []).forEach((m) => {
             if (getWhatsAppThreadKey(m) === threadKey) m.read = true;
           });
+          syncPhoneBadgeSeen(this.state);
         } else {
           const spWa = ensureStoryProgress(this.state);
           spWa.waOpenedCount = (spWa.waOpenedCount ?? 0) + 1;
@@ -1131,6 +1147,7 @@ class JuraganKosGame {
         if (!sp.claimedAchievements) sp.claimedAchievements = [];
         if (sp.claimedAchievements.includes(achId)) return;
         sp.claimedAchievements.push(achId);
+        syncPhoneBadgeSeen(this.state);
         this.state.money += ach.rewardMoney;
         this.state.totalEarned += ach.rewardMoney;
         this.clampRating(ach.rewardRating);
@@ -1995,10 +2012,46 @@ class JuraganKosGame {
     this.bindHudButtons();
     this.bindTitleScreenButtons();
     this.bindMainHudButtons();
+    this.bindCameraPresetButtons();
     this.bindPauseMenuButtons();
     this.bindWorldClick();
     this.bindTouchButtons();
     this.bindKeyboardShortcuts();
+  }
+
+  /** Tiga tombol preset jarak kamera di dock HUD (dekat / sedang / lebar). */
+  private bindCameraPresetButtons(): void {
+    const btns = document.querySelectorAll<HTMLButtonElement>('#hud-dock [data-cam-preset]');
+    for (const btn of Array.from(btns)) {
+      this.cameraPresetBtns.push(btn);
+      btn.addEventListener('click', () => {
+        if (!this.started || this.pakRtIntroLocked) return;
+        const preset = btn.dataset.camPreset;
+        if (!isCameraDistancePreset(preset)) return;
+        sfx.playClick();
+        this.applyCameraPreset(preset);
+        this.save();
+      });
+    }
+    this.syncCameraPresetUi(this.controls.cameraPreset);
+  }
+
+  /** Pasang preset jarak kamera ke kontrol (halus) dan simpan pilihannya di state. */
+  private applyCameraPreset(preset: CameraDistancePreset, instant = false): void {
+    this.state.cameraPreset = preset;
+    this.controls.setCameraPreset(preset, instant);
+    this.syncCameraPresetUi(preset);
+  }
+
+  /** Tandai tombol preset aktif (hanya menulis DOM saat pilihannya berubah). */
+  private syncCameraPresetUi(preset: CameraDistancePreset): void {
+    if (this.lastCameraPresetUi === preset) return;
+    this.lastCameraPresetUi = preset;
+    for (const btn of this.cameraPresetBtns) {
+      const on = btn.dataset.camPreset === preset;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
   }
 
   private lockLandscapeNow(): void {
@@ -2023,6 +2076,9 @@ class JuraganKosGame {
       this.started = true;
       this.elPauseOverlay.classList.add('hidden');
       this.elStartOverlay.classList.add('hidden');
+      // Ingat pilihan preset jarak kamera dari save (langsung pas, tanpa animasi).
+      const savedPreset = this.state.cameraPreset;
+      this.applyCameraPreset(isCameraDistancePreset(savedPreset) ? savedPreset : DEFAULT_CAMERA_PRESET, true);
       this.controls.syncCameraImmediate(this.state);
       this.controls.setEnabled(true);
       this.controls.showTouchControlsIfMobile();
@@ -2338,6 +2394,17 @@ class JuraganKosGame {
       this.toast(mode === 'isometric' ? 'Kamera: Diorama Isometrik' : 'Kamera: Third-Person Dekat');
     });
 
+    document.getElementById('btn-hud-photo')?.addEventListener('click', () => {
+      if (this.pakRtIntroLocked) return;
+      sfx.playClick();
+      this.togglePhotoMode();
+    });
+
+    document.getElementById('btn-exit-photo-mode')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.exitPhotoMode();
+    });
+
     if (this.elTouchSprint) {
       this.elTouchSprint.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
       this.elTouchSprint.addEventListener('click', (e) => {
@@ -2470,7 +2537,7 @@ class JuraganKosGame {
   private bindWorldClick(): void {
     // Click / Tap on 3D world: interact directly or walk to clicked ground point!
     this.renderer.domElement.addEventListener('click', (e) => {
-      if (!this.started || this.modalOpen || this.pakRtIntroLocked || this.controls.wasDragging) return;
+      if (!this.started || this.modalOpen || this.pakRtIntroLocked || this.photoModeActive || this.controls.wasDragging) return;
 
       if (this.controls.cameraMode === 'isometric') {
         const rect = this.renderer.domElement.getBoundingClientRect();
@@ -2554,6 +2621,14 @@ class JuraganKosGame {
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
       if (!this.started || this.pakRtIntroLocked) return;
+      if (this.photoModeActive) {
+        // Saat Mode Foto hanya Esc yang aktif (kamera bebas pakai drag + WASD/Q/E).
+        if (e.code === 'Escape') {
+          sfx.playClick();
+          this.exitPhotoMode();
+        }
+        return;
+      }
       if (e.code === 'Escape') {
         if (!this.elPauseOverlay.classList.contains('hidden')) {
           this.closePauseMenu();
@@ -2638,9 +2713,19 @@ class JuraganKosGame {
       read: false,
       complaintId: complaint.id,
     });
+    // Notifikasi badge merah HP Juragan: keluhan penghuni.
+    pushPhoneBadge(this.state, 'complaint');
+    this.updateHUD();
   }
 
   private openPhone(tab: 'home' | 'wa' | 'calendar' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' = 'home') {
+    if (this.photoModeActive) this.exitPhotoMode(false);
+    // HP dibuka: notifikasi dianggap sudah dilihat, badge merah hilang.
+    const badgeCleared = clearPhoneBadge(this.state);
+    if (badgeCleared) {
+      this.updateHUD();
+      this.save();
+    }
     this.dialogue.close(true);
     this.elModalBackdrop.classList.add('hidden');
     this.modalOpen = true;
@@ -2998,23 +3083,42 @@ class JuraganKosGame {
   }
 
   private enterPhotoMode() {
+    if (this.photoModeActive || !this.started || this.modalOpen || this.phone.visible || this.dialogue.visible) return;
+    this.photoModeActive = true;
+    this.controls.releasePointerLock();
+    this.controls.enterPhotoMode();
+    this.world.setPlayerWalking(false);
     document.body.classList.add('photo-mode');
-    document.getElementById('btn-exit-photo-mode')?.remove();
-    const exitBtn = document.createElement('button');
-    exitBtn.id = 'btn-exit-photo-mode';
-    exitBtn.textContent = 'Keluar Mode Foto';
-    exitBtn.style.cssText =
-      'position:fixed;bottom:18px;right:18px;z-index:9999;padding:10px 16px;border-radius:999px;border:none;background:rgba(15,23,42,0.82);color:#fff;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.35);';
-    exitBtn.addEventListener('click', () => {
-      sfx.playClick();
-      document.body.classList.remove('photo-mode');
-      exitBtn.remove();
-    });
-    document.body.appendChild(exitBtn);
-    this.toast('Mode Foto aktif! Putar kamera & ambil screenshot hasil dekorasi kosmu.');
+    if (this.elPhotoModeHint) {
+      this.elPhotoModeHint.textContent = this.isMobileDevice
+        ? 'Seret: putar · Cubit: zoom · Seret kiri: geser'
+        : 'Seret: putar · Gulir: zoom · WASD: geser';
+    }
+    this.elPhotoModeBar?.classList.remove('hidden');
+  }
+
+  /** Keluar Mode Foto: waktu & permainan lanjut, kamera kembali halus ke Juragan. */
+  private exitPhotoMode(announce = true) {
+    if (!this.photoModeActive) return;
+    this.photoModeActive = false;
+    this.controls.exitPhotoMode();
+    document.body.classList.remove('photo-mode');
+    this.elPhotoModeBar?.classList.add('hidden');
+    this.controls.setEnabled(this.started && !this.modalOpen);
+    this.timer.update();
+    this.lastRenderTime = 0;
+    this.lastPlayerInputAt = performance.now();
+    this.updateHUD();
+    if (announce) this.toast('Keluar Mode Foto — waktu berjalan lagi.');
+  }
+
+  private togglePhotoMode() {
+    if (this.photoModeActive) this.exitPhotoMode();
+    else this.enterPhotoMode();
   }
 
   openModal(title: string, html: string) {
+    if (this.photoModeActive) this.exitPhotoMode(false);
     this.dialogue.close(true);
     if (this.phone.visible) this.phone.close();
     if (!this.modalOpen && document.activeElement instanceof HTMLElement) {
@@ -3054,6 +3158,7 @@ class JuraganKosGame {
 
   /** Buka dialog RPG mode blokir (modal & kontrol pemain dimatikan sementara). */
   private openBlockingDialogue(cfg: Parameters<NpcDialogueUI['open']>[0]) {
+    if (this.photoModeActive) this.exitPhotoMode(false);
     this.modalOpen = true;
     this.controls.setEnabled(false);
     this.dialogue.open(cfg);
@@ -5435,6 +5540,7 @@ class JuraganKosGame {
   }
 
   private openPauseMenu() {
+    if (this.photoModeActive) this.exitPhotoMode(false);
     this.modalOpen = true;
     this.controls.setEnabled(false);
     const info = pauseMenuText({
@@ -5470,6 +5576,7 @@ class JuraganKosGame {
   }
 
   private returnToMainMenu() {
+    if (this.photoModeActive) this.exitPhotoMode(false);
     this.started = false;
     this.titleScreenFrozen = false;
     this.titleBootFramesLeft = 1;
@@ -5629,6 +5736,37 @@ class JuraganKosGame {
 
   private _raycastHost: RaycastTargetHost | null = null;
 
+  private _roomDoorLabelHost: RoomDoorLabelHost | null = null;
+
+  /** Label ringkas di atas pintu kamar terisi (nama penyewa + sisa hari sewa). */
+  private updateRoomDoorLabel(): void {
+    let host = this._roomDoorLabelHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get state() { return self.state; },
+        get started() { return self.started; },
+        get hidden() {
+          return self.modalOpen || self.dialogue.visible || self.photoModeActive || self.pakRtIntroLocked;
+        },
+        get isIsometric() { return self.controls.cameraMode === 'isometric'; },
+        camera: this.camera,
+        get interactables() { return self.world.interactables; },
+        get stageWidth() {
+          return document.body.classList.contains('auto-landscape-rotated') ? window.innerHeight : window.innerWidth;
+        },
+        get stageHeight() {
+          return document.body.classList.contains('auto-landscape-rotated') ? window.innerWidth : window.innerHeight;
+        },
+        labelEl: this.elRoomDoorLabel,
+        nameEl: this.elRoomDoorLabelName,
+        daysEl: this.elRoomDoorLabelDays,
+      };
+      this._roomDoorLabelHost = host;
+    }
+    updateRoomDoorLabel(host);
+  }
+
   private updateRaycast() {
     let host = this._raycastHost;
     if (!host) {
@@ -5763,9 +5901,10 @@ class JuraganKosGame {
     }
     this.timer.update(now);
     const dt = Math.min(this.timer.getDelta(), 0.05);
-    this.elapsed += dt;
+    const photoModeNow = this.started && this.photoModeActive;
+    if (!photoModeNow) this.elapsed += dt;
 
-    if (this.started && !this.modalOpen) {
+    if (this.started && !this.modalOpen && !photoModeNow) {
       const { prevHour, curHour } = this.tickGameClock(dt);
       this.tickLaundry(dt);
       this.tickWarung(dt);
@@ -5793,7 +5932,20 @@ class JuraganKosGame {
 
     const prevPx = this.controls.playerPos.x;
     const prevPz = this.controls.playerPos.z;
-    const isSprintingNow = this.updatePlayerAudioAndEnergy(dt, prevPx, prevPz);
+    let isSprintingNow = false;
+    if (photoModeNow) {
+      // Mode Foto: waktu & simulasi beku, hanya kamera bebas yang bergerak.
+      this.controls.update(
+        dt,
+        this.elapsed,
+        this.world.fillAllColliders(this.combinedColliders),
+        this.state,
+        this.checkRoadCrossing,
+        this.handleRoadCrossingHonk
+      );
+    } else {
+      isSprintingNow = this.updatePlayerAudioAndEnergy(dt, prevPx, prevPz);
+    }
     const onTitleScreen = !this.started && !this.elStartOverlay.classList.contains('hidden');
     const savedTime = this.state.timeOfDay;
     const savedWeather = this.state.weather;
@@ -5806,7 +5958,7 @@ class JuraganKosGame {
     this.world.setPlayerSprinting(isSprintingNow);
     this.world.setPlayerHoldingPhone(this.phone.visible);
     this.world.update(
-      dt,
+      photoModeNow ? 0 : dt,
       this.elapsed,
       this.state,
       this.controls.playerPos,
@@ -5818,12 +5970,13 @@ class JuraganKosGame {
       this.state.weather = savedWeather;
     }
     this.raycastTimer += dt;
-    if (this.raycastTimer >= (this.isAndroidDevice ? 0.22 : this.isMobileDevice ? 0.16 : 0.1)) {
+    if (!photoModeNow && this.raycastTimer >= (this.isAndroidDevice ? 0.22 : this.isMobileDevice ? 0.16 : 0.1)) {
       this.raycastTimer = 0;
       this.updateRaycast();
     }
     if (onTitleScreen) this.updateTitleCamera();
     else if (this.introCinActive) this.updateIntroCinematicCamera(dt);
+    this.updateRoomDoorLabel();
     if (!this.isMobileDevice && this.world.consumeShadowDirty()) {
       this.renderer.shadowMap.needsUpdate = true;
     }

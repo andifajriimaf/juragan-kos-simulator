@@ -14,6 +14,7 @@ import {
   getRoomBlock,
   MIN_EFFECTIVE_ROOM_RENT,
 } from './roomRent.ts';
+import { syncPhoneBadgeSeen } from '../core/phoneBadge.ts';
 
 export interface RentUpgradeOptions {
   furnitureId?: FurnitureType;
@@ -440,6 +441,7 @@ export function resolveRentNegotiation(
     if (waList.length > 60) {
       st.whatsappMessages = waList.slice(-60);
     }
+    syncPhoneBadgeSeen(st);
   };
 
   if (decision === 'accept_offer') {

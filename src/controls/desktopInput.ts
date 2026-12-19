@@ -39,6 +39,12 @@ export function bindDesktopInput(
     (e) => {
       if (!host.enabled) return;
       e.preventDefault();
+      if (host.photoMode) {
+        // Mode Foto: gulir jauhkan, gulir dekat mendekatkan titik fokus.
+        host.photoZoom(Math.exp(e.deltaY * 0.0012));
+        return;
+      }
+      host.clearZoomTarget();
       host.isoZoom = Math.max(0.38, Math.min(1.85, host.isoZoom + e.deltaY * 0.0009));
     },
     signal ? { passive: false, signal } : { passive: false }
@@ -72,7 +78,11 @@ export function bindDesktopInput(
     if (dragDist > 6) {
       host.wasDragging = true;
     }
-    if (host.cameraMode === 'isometric') {
+    if (host.photoMode) {
+      if (dragDist > 4) {
+        host.photoOrbit(-dx * 0.0065, dy * 0.0045);
+      }
+    } else if (host.cameraMode === 'isometric') {
       if (dragDist > 4) {
         host.cancelAutoCamera();
         host.isoYaw -= dx * 0.0065;

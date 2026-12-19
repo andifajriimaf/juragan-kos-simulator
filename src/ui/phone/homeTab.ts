@@ -40,6 +40,7 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
               <li><b>WhatsApp:</b> Baca chat, kabar, &amp; keluhan dari anak kos.</li>
               <li><b>Tagihan:</b> Cek siapa yang jatuh tempo sewa &amp; kirim pengingat WA.</li>
               <li><b>m-Banking:</b> Cek saldo, riwayat kas, &amp; cicil/lunasi pinjaman.</li>
+              <li><b>Keuangan:</b> Lihat ringkasan pemasukan &amp; pengeluaran tiap bulan dalam grafik arus kas.</li>
               <li><b>Toko Online:</b> Beli kasur, AC, cat, kamar mandi, &amp; Peliharaan (Kucing / Anjing Pug).</li>
               <li><b>Renovasi &amp; Staf:</b> Bangun Lantai 2, Blok B, Lift, Laundry, &amp; rekrut Staf Kos.</li>
               <li><b>Rival &amp; Prestasi:</b> Saingi Juragan Somad &amp; klaim bonus uang prestasi!</li>
@@ -54,10 +55,11 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
   const svgBill = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M8 5.5h20a1.5 1.5 0 0 1 1.5 1.5v23.5l-3.8-2.4-3.8 2.4-3.9-2.4-3.9 2.4-3.8-2.4-3.8 2.4V7A1.5 1.5 0 0 1 8 5.5Z" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M12 12.5h12M12 17.5h8M12 22.5h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="24.5" cy="18.5" r="4.2" fill="#fde047" stroke="#fff" stroke-width="1.4"/></svg>`;
   const svgBank = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M18 5.5 5.5 12v2.5h25V12L18 5.5Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M9.5 15v10.5M15 15v10.5M21 15v10.5M26.5 15v10.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><rect x="5.5" y="26.5" width="25" height="3.5" rx="1.5" fill="#fff"/></svg>`;
   const svgShop = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M8.5 13h19l-1.6 16.5a2.2 2.2 0 0 1-2.2 2H12.3a2.2 2.2 0 0 1-2.2-2L8.5 13Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M13 13v-2.2a5 5 0 0 1 10 0V13" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/><path d="M14.5 19.5h7M18 16v7" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+  const svgFin = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M6.5 29.8h23" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><rect x="7.8" y="20" width="5.4" height="9.8" rx="1.6" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2"/><rect x="15.3" y="15" width="5.4" height="14.8" rx="1.6" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2"/><rect x="22.8" y="9.8" width="5.4" height="20" rx="1.6" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2"/></svg>`;
   const svgTheme = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M18 6a12 12 0 1 0 10.6 17.6c.7-1.4-.3-3.1-1.9-3.1h-2.2a2.5 2.5 0 0 1-2.5-2.5c0-.6.2-1.2.6-1.7A12 12 0 0 0 18 6Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><circle cx="13" cy="14" r="1.7" fill="#fff"/><circle cx="18" cy="11.5" r="1.7" fill="#fff"/><circle cx="11.5" cy="19.5" r="1.7" fill="#fff"/><circle cx="15.5" cy="24" r="1.7" fill="#fff"/></svg>`;
   const svgRival = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M12 7h12v7a6 6 0 0 1-12 0V7Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M12 10H8.5a3 3 0 0 0 3.5 5M24 10h3.5a3 3 0 0 1-3.5 5M18 20v5.5M13 28.5h10" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/></svg>`;
 
-  const ctx: HomeSectionCtx = { st, theme, cal, weatherLabel, kosTitle, occCount, totalRooms, unreadWa, dueCount, claimableAchCount, svgWa, svgCal, svgBill, svgBank, svgShop, svgTheme, svgRival };
+  const ctx: HomeSectionCtx = { st, theme, cal, weatherLabel, kosTitle, occCount, totalRooms, unreadWa, dueCount, claimableAchCount, svgWa, svgCal, svgBill, svgBank, svgFin, svgShop, svgTheme, svgRival };
   const heroHtml = renderHomeHero(ctx);
   const appsHtml = renderHomeApps(ctx);
 
@@ -93,6 +95,7 @@ interface HomeSectionCtx {
   svgCal: string;
   svgBill: string;
   svgBank: string;
+  svgFin: string;
   svgShop: string;
   svgTheme: string;
   svgRival: string;
@@ -115,7 +118,7 @@ function renderHomeHero(ctx: HomeSectionCtx): string {
 }
 
 function renderHomeApps(ctx: HomeSectionCtx): string {
-  const { unreadWa, dueCount, claimableAchCount, svgWa, svgCal, svgBill, svgBank, svgShop, svgTheme, svgRival } = ctx;
+  const { unreadWa, dueCount, claimableAchCount, svgWa, svgCal, svgBill, svgBank, svgFin, svgShop, svgTheme, svgRival } = ctx;
   const svgRenov = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M7 18.5 18 8l11 10.5" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 16v13h15V16" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M15.5 29v-6.5h5V29M22.5 9.5h4v4" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const svgStaff = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><circle cx="15" cy="13" r="4.5" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M7.5 27.5c.8-4.2 3.8-6.5 7.5-6.5s6.7 2.3 7.5 6.5" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/><circle cx="24.5" cy="14.5" r="3.2" stroke="#fff" stroke-width="1.9"/><path d="M23.5 21.3c2.5.4 4.5 2.1 5.2 5.2" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg>`;
   const apps = [
@@ -123,6 +126,7 @@ function renderHomeApps(ctx: HomeSectionCtx): string {
     { id: 'calendar', color: 'cal', label: 'Kalender', icon: svgCal },
     { id: 'billing', color: 'bill', label: 'Tagihan', icon: svgBill, count: dueCount },
     { id: 'bank', color: 'bank', label: 'm-Banking', short: 'Bank', icon: svgBank },
+    { id: 'keuangan', color: 'fin', label: 'Keuangan', short: 'Uang', icon: svgFin },
     { id: 'shop', color: 'shop', label: 'Toko Online', short: 'Toko', icon: svgShop },
     { id: 'renovasi', color: 'renov', label: 'Renovasi', short: 'Renov', icon: svgRenov },
     { id: 'staf', color: 'staff', label: 'Staf Kos', short: 'Staf', icon: svgStaff },
