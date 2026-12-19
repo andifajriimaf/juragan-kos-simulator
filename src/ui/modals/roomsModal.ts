@@ -84,8 +84,25 @@ export function renderRoomStatusFilterHtml(counts: RoomStatusCounts, active: Roo
   return `<div class="room-filter-row" role="group" aria-label="Filter status kamar">${chips}</div>`;
 }
 
+/** Tentukan filter modal agar kamar yang dituju dari Peta Kos selalu terlihat. */
+export function resolveRoomsModalFocusFilter(
+  rooms: readonly RoomState[],
+  currentFilter: RoomStatusFilter,
+  focusRoomId?: number
+): RoomStatusFilter {
+  if (typeof focusRoomId !== 'number') return currentFilter;
+  const target = rooms.find((r) => r.id === focusRoomId);
+  if (!target) return currentFilter;
+  return roomMatchesStatusFilter(target, currentFilter) ? currentFilter : 'all';
+}
+
+/** ID kartu kamar di modal Status Kamar Kos (target scroll dari Peta Kos). */
+export function roomCardDomId(roomId: number): string {
+  return `room-card-${roomId}`;
+}
+
 /** Modal status kamar: tarif sewa kos, tarif khusus kamar, dan pemasangan stok. */
-export function openRoomsModal(host: RoomsModalHost): void {
+export function openRoomsModal(host: RoomsModalHost, focusRoomId?: number): void {
   const st = host.currentState();
   let html = '';
   const risk = host.ensureRisk();
@@ -105,12 +122,15 @@ export function openRoomsModal(host: RoomsModalHost): void {
   const { html: invHtml, invEntries } = renderInventoryStockHtml(st);
   html += invHtml;
   const filter = getActiveRoomFilter();
-  html += renderRoomStatusFilterHtml(countRoomsByStatus(st.rooms), filter);
+  const usedFilter = resolveRoomsModalFocusFilter(st.rooms, filter, focusRoomId);
+  if (usedFilter !== filter) setActiveRoomFilter(usedFilter);
+  const focusRoom = typeof focusRoomId === 'number' ? st.rooms.find((r) => r.id === focusRoomId) : undefined;
+  html += renderRoomStatusFilterHtml(countRoomsByStatus(st.rooms), usedFilter);
   let shown = 0;
   st.rooms.forEach((r, rIdx) => {
-    if (!roomMatchesStatusFilter(r, filter)) return;
+    if (!roomMatchesStatusFilter(r, usedFilter)) return;
     shown++;
-    html += renderRoomCardHtml(st, r, rIdx, tierInfo, markupPct, invEntries);
+    html += renderRoomCardHtml(st, r, rIdx, tierInfo, markupPct, invEntries, focusRoom?.id === r.id);
   });
   if (shown === 0) {
     html += `<div class="dialog-bubble room-filter-empty">Belum ada kamar untuk filter ini.</div>`;
@@ -122,6 +142,13 @@ export function openRoomsModal(host: RoomsModalHost): void {
   bindInstallButtons(host, st);
   bindRoomMaintenanceButtons(host, st);
   bindRoomStatusFilterButtons(host);
+
+  if (focusRoom && typeof document !== 'undefined') {
+    const target = document.getElementById(roomCardDomId(focusRoom.id));
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'center' });
+    }
+  }
 }
 
 function bindRoomStatusFilterButtons(host: RoomsModalHost): void {
@@ -169,7 +196,15 @@ function renderInventoryStockHtml(st: GameState): { html: string; invEntries: Fu
   return { html, invEntries };
 }
 
-function renderRoomCardHtml(st: GameState, r: RoomState, rIdx: number, tierInfo: ReturnType<typeof getRatingTierInfo>, markupPct: number, invEntries: FurnitureType[]): string {
+export function renderRoomCardHtml(
+  st: GameState,
+  r: RoomState,
+  rIdx: number,
+  tierInfo: ReturnType<typeof getRatingTierInfo>,
+  markupPct: number,
+  invEntries: FurnitureType[],
+  focused = false
+): string {
     const roomBlock = getRoomBlock(r);
     const baseRent = computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, roomBlock);
     const customDelta = clampCustomRentDelta(r.customRentDelta);
@@ -228,7 +263,7 @@ function renderRoomCardHtml(st: GameState, r: RoomState, rIdx: number, tierInfo:
     ].join('');
 
     return `
-        <div class="card-row" style="flex-direction:column; align-items:stretch;">
+        <div class="card-row${focused ? ' room-card-focus' : ''}" style="flex-direction:column; align-items:stretch;" id="${roomCardDomId(r.id)}" data-room-card="${r.id}">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <h3>Kamar ${r.id} <span class="pill-tag">${floorTag}</span> ${statusBadge}</h3>
             <strong style="color:#15803d;">${formatRupiah(rent)}/10 hari</strong>

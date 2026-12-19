@@ -125,12 +125,14 @@ function renderHomeApps(ctx: HomeSectionCtx): string {
   const svgRooms = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M6 16.5 18 7l12 9.5v12.5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V16.5Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M14.5 31v-8.5h7V31" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
   const svgTugas = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><rect x="8.5" y="7.5" width="19" height="23" rx="3.2" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><rect x="13.5" y="4.8" width="9" height="5" rx="1.8" fill="#fff" stroke="#fff" stroke-width="1.6"/><path d="M13 16.5l2.4 2.4 4.4-4.6M13 23.2l2.4 2.4 4.4-4.6" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const svgReport = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><rect x="7" y="5.5" width="22" height="25" rx="4" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M12 24v-4.5M17 24v-8M22 24v-5.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M11.5 11.5h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>`;
+  const svgMap = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M6 10.5 13 8l10 3 7-2.5v17L23 28l-10-3-7 2.5v-17Z" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M13 8v17M23 11v17" stroke="#fff" stroke-width="1.8"/><path d="M18 5.5a4 4 0 0 0-4 4c0 3 4 6 4 6s4-3 4-6a4 4 0 0 0-4-4Z" fill="#fff"/><circle cx="18" cy="9.5" r="1.4" fill="#0f766e"/></svg>`;
   const apps = [
     { id: 'wa', color: 'wa', label: 'WhatsApp', short: 'WA', icon: svgWa, count: unreadWa },
     { id: 'calendar', color: 'cal', label: 'Kalender', icon: svgCal },
     { id: 'tugas', color: 'task', label: 'Tugas', short: 'Tugas', icon: svgTugas, count: countPendingDailyTasks(st) },
     { id: 'billing', color: 'bill', label: 'Tagihan', icon: svgBill, count: dueCount },
     { id: 'rooms', color: 'rooms', label: 'Kamar Kos', short: 'Kamar', icon: svgRooms },
+    { id: 'peta', color: 'map', label: 'Peta Kos', short: 'Peta', icon: svgMap },
     { id: 'bank', color: 'bank', label: 'm-Banking', short: 'Bank', icon: svgBank },
     { id: 'keuangan', color: 'fin', label: 'Keuangan', short: 'Uang', icon: svgFin },
     { id: 'laporan', color: 'report', label: 'Laporan', short: 'Lapor', icon: svgReport },

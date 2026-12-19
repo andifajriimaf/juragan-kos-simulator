@@ -1,0 +1,67 @@
+// Layar aplikasi Peta Kos di HP Juragan: header hijau "Peta Kos" dengan
+// subjudul jumlah kamar terisi/total, denah krem lembut berisi grid kamar
+// bernomor berwarna status + penanda posisi pemain, lalu legenda kecil di
+// bawah denah. Ketuk kotak kamar untuk membuka Kamar Kos di kamar itu.
+
+import type { GameState } from '../../types.ts';
+import { buildKosMap, KOS_MAP_STATUS_LABELS, type KosMapPlayerPos } from '../../game/core/kosMap.ts';
+
+export interface MapTabView {
+  playerPos?: KosMapPlayerPos | null;
+}
+
+function playerPinHtml(xRatio: number): string {
+  const pct = Math.round(Math.max(5, Math.min(95, xRatio * 100)));
+  return `<span class="map-player-pin" data-map-player style="left:${pct}%" aria-label="Posisi kamu sekarang"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" aria-hidden="true"><path d="M12 21s6-5.1 6-10a6 6 0 1 0-12 0c0 4.9 6 10 6 10Z" fill="#0f766e"/><circle cx="12" cy="11" r="2.1" fill="#ffffff"/></svg><span class="map-player-lbl">Kamu</span></span>`;
+}
+
+/** HTML layar Peta Kos di HP Juragan. */
+export function renderMapTab(st: GameState, view?: MapTabView): string {
+  const map = buildKosMap(st, view?.playerPos ?? null);
+  const sections = map.floors
+    .map((floor) => {
+      const hasPlayer =
+        map.player.area === 'block' && map.player.block === floor.block && map.player.floor === floor.floor;
+      const roomsHtml = floor.rooms
+        .map((room) => {
+          const label = KOS_MAP_STATUS_LABELS[room.status].toLowerCase();
+          return `<button type="button" class="map-room ${room.status}" data-map-room="${room.id}" aria-label="Kamar ${room.id}: ${label}"><span class="map-room-num">${room.id}</span></button>`;
+        })
+        .join('');
+      return `
+        <section class="map-floor${hasPlayer ? ' has-player' : ''}" data-map-floor="${floor.block}-${floor.floor}" aria-label="Blok ${floor.block} lantai ${floor.floor}">
+          <div class="map-floor-head">
+            <span class="map-floor-title">Blok ${floor.block} · Lantai ${floor.floor}</span>
+            <span class="map-floor-meta">${floor.occupiedCount}/${floor.rooms.length} terisi</span>
+          </div>
+          <div class="map-room-grid">${roomsHtml}</div>
+          <div class="map-corridor">${hasPlayer ? playerPinHtml(map.player.xRatio) : ''}</div>
+        </section>`;
+    })
+    .join('');
+  const yardHasPlayer = map.player.area === 'yard';
+  return `
+      <div class="phone-app-header map-header">
+        <div class="phone-header-copy">
+          <div>
+            <div class="wa-chat-name">Peta Kos</div>
+            <div class="wa-chat-sub">${map.occupiedCount}/${map.totalCount} kamar terisi</div>
+          </div>
+        </div>
+      </div>
+      <div class="phone-scroll-body phone-clean-body map-body">
+        <div class="map-canvas" data-map-key="${map.key}">
+          <div class="map-floor-list">${sections}</div>
+          <div class="map-yard${yardHasPlayer ? ' has-player' : ''}">
+            <span class="map-yard-label">Halaman &amp; Teras</span>
+            ${yardHasPlayer ? playerPinHtml(map.player.xRatio) : ''}
+          </div>
+        </div>
+        <div class="map-legend" aria-label="Legenda status kamar">
+          <span class="map-legend-item"><span class="map-legend-dot occupied" aria-hidden="true"></span>Terisi</span>
+          <span class="map-legend-item"><span class="map-legend-dot empty" aria-hidden="true"></span>Kosong</span>
+          <span class="map-legend-item"><span class="map-legend-dot due" aria-hidden="true"></span>Jatuh Tempo</span>
+        </div>
+      </div>
+    `;
+}

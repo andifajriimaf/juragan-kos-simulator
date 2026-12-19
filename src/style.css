@@ -4295,6 +4295,7 @@ body.reduce-motion .phone-device.phone-rot-to-port {
 .app-theme { background: linear-gradient(135deg, #6366f1, #4338ca); }
 .app-task { background: linear-gradient(135deg, #0f766e, #115e59); }
 .app-report { background: linear-gradient(135deg, #2563eb, #1e3a8a); }
+.app-map { background: linear-gradient(135deg, #0d9488, #134e4a); }
 
 @media (max-height: 520px) {
   #phone-overlay {
@@ -4438,6 +4439,17 @@ body.reduce-motion .phone-device.phone-rot-to-port {
   .task-history-day { padding: 3px 1px; border-radius: 7px; }
   .task-history-count { font-size: 9px; }
   .task-history-label { font-size: 7px; }
+  /* Peta Kos di layar pendek: denah & legenda lebih rapat. */
+  .map-canvas { padding: 4px; gap: 4px; border-radius: 10px; }
+  .map-floor { padding: 3px 5px; border-radius: 8px; }
+  .map-floor-title { font-size: 9px; }
+  .map-floor-meta { font-size: 7.5px; }
+  .map-room-grid { gap: 3px; }
+  .map-room { height: 23px; padding: 2px 1px; font-size: 9px; border-radius: 6px; }
+  .map-corridor { height: 14px; margin-top: 3px; }
+  .map-yard { height: 18px; font-size: 8px; }
+  .map-player-pin { font-size: 7px; padding: 0 4px; }
+  .map-legend { font-size: 7.5px; gap: 3px 8px; }
   /* Laporan Mingguan di layar pendek: kartu & baris lebih rapat. */
   .report-week-btn { width: 22px; height: 22px; font-size: 14px; }
   .report-summary-card { padding: 6px 8px; gap: 4px; border-radius: 10px; }
@@ -5099,6 +5111,182 @@ body.reduce-motion .phone-device.phone-rot-to-port {
   line-height: 1.15;
   white-space: nowrap;
   opacity: 0.85;
+}
+
+/* ── Aplikasi Peta Kos di HP Juragan ───────────────────────── */
+.map-header {
+  background: #0f766e;
+}
+.map-body {
+  background: #f0fdfa;
+}
+.map-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid #e7d3ab;
+  background: #fdf6e3;
+}
+.map-floor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.map-floor {
+  padding: 5px 6px 4px;
+  border-radius: 10px;
+  border: 1px solid #e7d3ab;
+  background: #fffaf0;
+}
+.map-floor.has-player {
+  border-color: #0f766e;
+  box-shadow: 0 0 0 1px rgba(15, 118, 110, 0.18);
+}
+.map-floor-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.map-floor-title {
+  font-size: calc(10px * var(--ui-text-scale));
+  font-weight: 800;
+  color: #78350f;
+}
+.map-floor-meta {
+  font-size: calc(8px * var(--ui-text-scale));
+  font-weight: 700;
+  color: #92400e;
+  white-space: nowrap;
+}
+.map-room-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.map-room {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  padding: 4px 2px;
+  border-radius: 8px;
+  border: 1px solid #e7d3ab;
+  background: #fffbeb;
+  color: #78350f;
+  font-size: calc(11px * var(--ui-text-scale));
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+.map-room:active {
+  transform: scale(0.96);
+}
+.map-room.occupied {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+.map-room.empty {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+.map-room.due {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+.map-corridor {
+  position: relative;
+  height: 16px;
+  margin-top: 4px;
+  border-radius: 99px;
+  border: 1px dashed #d8c39a;
+  background: #f5ecd7;
+}
+.map-yard {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 99px;
+  border: 1px dashed #d8c39a;
+  background: #f5ecd7;
+  color: #92400e;
+  font-size: calc(8.5px * var(--ui-text-scale));
+  font-weight: 800;
+}
+.map-yard.has-player {
+  border-color: #0f766e;
+}
+.map-yard-label {
+  opacity: 0.85;
+}
+.map-player-pin {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: 99px;
+  border: 1.5px solid #0f766e;
+  background: #ffffff;
+  color: #0f766e;
+  font-size: calc(8px * var(--ui-text-scale));
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(15, 118, 110, 0.25);
+  pointer-events: none;
+  z-index: 2;
+}
+.map-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 5px;
+  font-size: calc(8.5px * var(--ui-text-scale));
+  font-weight: 700;
+  color: #57534e;
+}
+.map-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.map-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid #d6c39b;
+  display: inline-block;
+}
+.map-legend-dot.occupied {
+  background: #86efac;
+  border-color: #4ade80;
+}
+.map-legend-dot.empty {
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+.map-legend-dot.due {
+  background: #fca5a5;
+  border-color: #ef4444;
+}
+.room-card-focus {
+  border-color: #0f766e !important;
+  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.2);
 }
 
 /* ── Aplikasi Laporan Mingguan di HP Juragan ────────────── */

@@ -1713,9 +1713,9 @@ class JuraganKosGame {
       onPayLebaranThr: () => {
         this.payLebaranThr();
       },
-      onOpenRooms: () => {
+      onOpenRooms: (roomId) => {
         this.phone.close();
-        this.openRoomsModal();
+        this.openRoomsModal(roomId);
       },
       onClose: () => {
         this.modalOpen = false;
@@ -2935,7 +2935,7 @@ class JuraganKosGame {
     this.updateHUD();
   }
 
-  private openPhone(tab: 'home' | 'wa' | 'calendar' | 'tugas' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' | 'rival' = 'home') {
+  private openPhone(tab: 'home' | 'wa' | 'calendar' | 'tugas' | 'peta' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' | 'rival' = 'home') {
     if (this.photoModeActive) this.exitPhotoMode(false);
     this.setCameraPanelOpen(false);
     // HP dibuka: notifikasi dianggap sudah dilihat, badge merah hilang.
@@ -2949,6 +2949,7 @@ class JuraganKosGame {
     this.modalOpen = true;
     this.controls.setEnabled(false);
     this.controls.releasePointerLock();
+    this.phone.setPlayerPosition(this.controls.playerPos);
     this.phone.open(this.state, tab);
     this.world.setPlayerWalking(false);
     this.world.setPlayerHoldingPhone(true, true);
@@ -3835,8 +3836,8 @@ class JuraganKosGame {
 
 
 
-  private openRoomsModal() {
-    openRoomsModal(this);
+  private openRoomsModal(focusRoomId?: number) {
+    openRoomsModal(this, focusRoomId);
   }
 
 
