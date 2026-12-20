@@ -4,6 +4,7 @@
 
 import type { GameState, RoomState } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
+import { markWeedPulled } from '../../game/core/weedRegrow.ts';
 import { sfx } from '../../audio/index.ts';
 import type { BankTxCategory } from './lotAndBanner.ts';
 
@@ -61,7 +62,8 @@ export function performWeedInteraction(host: YardTrashHost, weedId?: string): vo
   const st = host.currentState();
   const pulled = (st.pulledWeedIds ??= []);
   if (pulled.includes(weedId)) return;
-  pulled.push(weedId);
+  // Rumpun baru tumbuh lagi beberapa hari kemudian (tidak setiap hari) supaya terasa alami.
+  markWeedPulled(st, weedId);
   const totalWeeds = 16;
   const allCleared = pulled.length >= totalWeeds;
   sfx.playSweep();

@@ -478,6 +478,8 @@ export interface GameState {
   wifiBroken: boolean;
   trashSpots: TrashSpotState[];
   pulledWeedIds?: string[];
+  /** Hari in-game saat rumpun rumput liar yang sudah dicabut tumbuh lagi. */
+  weedRegrowAt?: Record<string, number>;
   prospectiveTenant: TenantData | null;
   prospectiveArrivedHour?: number;
   prospectiveArrivedDay?: number;

@@ -56,6 +56,36 @@ function makeGrassBladeGeometry(height: number): THREE.BufferGeometry {
   return geo;
 }
 
+/**
+ * Zona tumbuh rumput liar halaman (x, z): diberi kedalaman supaya rumpun
+ * menyebar dua arah, bukan berbaris di satu garis. Total 16 rumpun.
+ * `gapX` menjaga mulut gerbang tetap bersih.
+ */
+const WEED_ZONES: ReadonlyArray<{
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  count: number;
+  gapX?: number;
+}> = [
+  { minX: -6.0, maxX: 6.0, minZ: -1.02, maxZ: -0.58, count: 4 }, // tepi teras
+  { minX: -6.1, maxX: 6.1, minZ: 4.86, maxZ: 5.58, count: 4, gapX: 2.1 }, // tepi pagar depan
+  { minX: -6.62, maxX: -6.14, minZ: -0.9, maxZ: 4.6, count: 3 }, // sisi kiri bangunan
+  { minX: 6.14, maxX: 6.62, minZ: -0.9, maxZ: 4.6, count: 3 }, // sisi kanan bangunan
+  { minX: -5.6, maxX: -2.7, minZ: 1.1, maxZ: 4.2, count: 1 }, // sela conblock kiri
+  { minX: 2.7, maxX: 5.6, minZ: 1.1, maxZ: 4.2, count: 1 }, // sela conblock kanan
+];
+
+/** Acak-deterministik (LCG) supaya sebaran rumput sama di setiap sesi. */
+function makeWeedRand(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
 export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): void {
   // Stage 1 (Hari 1): Kosan Warisan Terbengkalai — plester kelupas bata, lumut, seng karat + terpal biru,
   // palang jendela 103, papan miring pudar, sulur liar di tiang, semen retak, & rumput liar.
@@ -194,12 +224,24 @@ export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): vo
     }
   }
 
-  // 7. Wild weed clumps along veranda edge, front fence, & yard edges (bisa dicabut satu-satu ala Harvest Moon!)
-  const weedSpots: [number, number][] = [
-    [-5.7, -0.96], [-3.7, -0.98], [-1.6, -0.96], [1.8, -0.97], [4.5, -0.95], [6.1, -0.94],
-    [-6.2, 5.1], [-4.8, 5.25], [-2.4, 5.3], [2.8, 5.2], [5.1, 5.15], [6.4, 4.8],
-    [-6.5, 1.8], [-6.4, -0.4], [6.5, 1.4], [6.4, -0.6],
-  ];
+  // 7. Wild weed clumps: tumbuh acak di tepi teras, tepi pagar, & sela conblock —
+  //    bukan berjejer rapi — dan bisa dicabut satu-satu ala Harvest Moon!
+  //    Sebaran memakai acak-deterministik supaya posisinya sama tiap kali dimuat.
+  const weedRand = makeWeedRand(9137);
+  const weedSpots: [number, number][] = [];
+  for (const zone of WEED_ZONES) {
+    for (let i = 0; i < zone.count; i++) {
+      let x = zone.minX + weedRand() * (zone.maxX - zone.minX);
+      if (zone.gapX) {
+        // Jangan sampai rumpun tumbuh tepat di mulut gerbang.
+        for (let attempt = 0; attempt < 8 && Math.abs(x) < zone.gapX; attempt++) {
+          x = zone.minX + weedRand() * (zone.maxX - zone.minX);
+        }
+      }
+      const z = zone.minZ + weedRand() * (zone.maxZ - zone.minZ);
+      weedSpots.push([x, z]);
+    }
+  }
   // Satu geometri helai rumput berbagi: pita tipis yang meruncing & melengkung ke
   // ujung (bukan kerucut runcing), jadi rumpun terlihat seperti rumput liar sungguhan.
   const bladeGeo = makeGrassBladeGeometry(0.36);
@@ -217,8 +259,12 @@ export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): vo
     const weedId = `weed_${wIdx}`;
     const weedGrp = new THREE.Group();
     weedGrp.position.set(wx, 0, wz);
-    // 9 helai yang menyebar ke segala arah dengan tinggi & kemiringan berbeda,
-    // supaya siluetnya berumbai (bukan tiga duri berdiri).
+    // Tiap rumpun sedikit berbeda besar & arah hadapnya (tidak seragam).
+    weedGrp.scale.setScalar(0.86 + (wIdx % 5) * 0.07);
+    weedGrp.rotation.y = (wIdx * 1.7) % (Math.PI * 2);
+    // 11 helai yang menyebar ke segala arah dengan tinggi & kemiringan berbeda,
+    // supaya siluetnya berumbai (bukan tiga duri berdiri). Arah & besar rumpun
+    // ikut diacak per rumpun agar tidak terlihat seragam.
     const BLADES = 11;
     for (let i = 0; i < BLADES; i++) {
       const blade = new THREE.Mesh(bladeGeo, i % 4 === 3 ? dryWeedBladeMat : weedBladeMat);
