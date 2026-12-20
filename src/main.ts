@@ -18,31 +18,10 @@ import {
 } from './types';
 import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadState } from './game/save/saveState';
 import {
-  blockBFloor2MissingRequirements,
-  blockBMissingRequirements,
-  canBuildBlockBFloor2,
-  canBuildFloor2,
-  canBuyFasadMewah,
-  canBuyTamanMewah,
-  canOpenBlockB,
   canUseKosTheme,
-  fasadMewahMissingRequirements,
-  floor2MissingRequirements,
-  canBuildLift,
-  canBuyRakSepatu,
-  canBuyWifiPro,
-  canHireKosGuard,
-  canUpgradeLaundryMewah,
   getNextExpansionReminder,
   groundFloorFullyOccupied,
-  isBuildingPainted,
-  isHiddenUpgrade,
   isRoomFloorFull,
-  kosGuardMissingRequirements,
-  laundryMewahMissingRequirements,
-  liftMissingRequirements,
-  rakSepatuMissingRequirements,
-  wifiProMissingRequirements,
 } from './game/progressionRules';
 import { backupCurrentSave } from './game/save/saveBackup';
 import { SaveManager } from './game/save/saveManager';
@@ -66,22 +45,13 @@ import {
   computeRoomEffectiveRentForState,
   resolveRentNegotiation,
 } from './game/economy/rentUpgrade';
-import { shouldGuardBuyBedFirst } from './game/core/qaResilience';
 import { DEFAULT_CAMERA_PRESET, isCameraDistancePreset } from './controls/cameraPresets';
-import { clearPhoneBadge, pushPhoneBadge, syncPhoneBadgeSeen } from './game/core/phoneBadge';
-import {
-  DAILY_TASKS_ALL_DONE_TOAST,
-  markDailyTasksCelebrated,
-  shouldCelebrateDailyTasks,
-  type DailyTaskId,
-} from './game/core/dailyTaskList';
+import { clearPhoneBadge, pushPhoneBadge } from './game/core/phoneBadge';
+import { DAILY_TASKS_ALL_DONE_TOAST, markDailyTasksCelebrated, shouldCelebrateDailyTasks } from './game/core/dailyTaskList';
 import {
   computeRoomRent,
-  EXTERIOR_PAINT_CATALOG,
   formatRp as formatRupiah,
-  FURNITURE_CATALOG,
   generateProspectiveTenant,
-  getWallPaint,
   GLOBAL_UPGRADES,
   KOS_THEME_CATALOG,
   LAUNDRY_CUSTOMER_POOL,
@@ -99,9 +69,8 @@ import {
 import { TENANT_SIDE_STORIES } from './story/sideStories';
 import { CHARACTER_ARCS } from './story/arcs';
 import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './story/endings';
-import { ACHIEVEMENTS } from './story/achievements';
 import { STORY_MILESTONES } from './story/milestones';
-import { applyRatingDelta, BILLING_CYCLE_DAYS, computeMinInstallment, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, loanBalanceAfterBorrow, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
+import { applyRatingDelta, BILLING_CYCLE_DAYS, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
 import { decideRentDay } from './game/economy/rentDay';
 import { sfx } from './audio';
 import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
@@ -116,7 +85,6 @@ import { DialogueChoice, NpcDialogueUI } from './ui/dialogue/NpcDialogueUI';
 import { JuraganPhoneUI, makeUniqueNpcAvatar } from './ui/phone/JuraganPhoneUI';
 import type { PhoneCallbacks } from './ui/phone/JuraganPhoneUI';
 import { createPhoneCallbacks, type PhoneCallbacksHost } from './ui/phone/phoneCallbacks';
-import { getWhatsAppThreadKey } from './ui/phone/whatsAppTab';
 import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
 import { playCinematic } from './ui/dialogue/cinematic';
 import {
