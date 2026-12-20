@@ -403,6 +403,8 @@ export interface StoryProgress {
   waOpenedCount?: number;
   dailyActivityCount?: number;
   lastComplaintDay?: number;
+  /** Hari terakhir calon penghuni arc cerita sempat datang (maks 1×/hari). */
+  namedArcProspectDay?: number;
   rivalSomadStage?: number;
   buDewiEpisode?: number;
   kangUjangEpisode?: number;

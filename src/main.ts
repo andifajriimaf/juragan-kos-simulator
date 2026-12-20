@@ -2960,7 +2960,6 @@ class JuraganKosGame {
   private buDewiRemindDay = -1;
   private warungSpawnTimer = 2.5;
   private prospectiveSpawnTimer = 24;
-  private namedArcProspectAttemptedDay = 0;
   private streetHelpDay = 0;
   private streetHelpCount = 0;
   private hangoutDay = 0;
@@ -4871,12 +4870,13 @@ class JuraganKosGame {
     });
     this.prospectiveSpawnTimer -= dt * arrivalRate;
     if (this.prospectiveSpawnTimer <= 0) {
+      const sp = ensureStoryProgress(this.state);
       const nextNamed =
-        this.state.day > 1 && this.namedArcProspectAttemptedDay !== this.state.day
+        this.state.day > 1 && sp.namedArcProspectDay !== this.state.day
           ? pickNextNamedArcForChapter(this.state)
           : null;
       if (nextNamed) {
-        this.namedArcProspectAttemptedDay = this.state.day;
+        sp.namedArcProspectDay = this.state.day;
         this.state.prospectiveTenant = createNamedArcTenant(nextNamed, this.getAvailableRoomRents());
         this.state.prospectiveArrivedDay = this.state.day;
         this.state.prospectiveArrivedHour = this.state.timeOfDay;
