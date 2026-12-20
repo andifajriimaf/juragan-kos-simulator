@@ -847,7 +847,10 @@ class JuraganKosGame {
       get phoneVisible() {
         return self.phone.visible;
       },
-      closeDialogue: () => this.dialogue.close(),
+      closeDialogue: () => {
+        if (this.pakRtIntroLocked) return;
+        this.dialogue.close();
+      },
       closeModal: () => {
         if (!this.elPauseOverlay.classList.contains('hidden')) {
           this.closePauseMenu();
