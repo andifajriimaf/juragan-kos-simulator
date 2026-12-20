@@ -16,6 +16,7 @@ export interface RoomInteriorHost {
   readonly bedModelGroups: { group: THREE.Group; isLuxury: boolean }[];
   readonly lightSwitchMounts: THREE.Group[];
   readonly fanModelGroups: THREE.Group[];
+  readonly sunShaftMats?: THREE.MeshBasicMaterial[];
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
   /** Material sprei bermotif: warna dari tema kos aktif, motif dari nomor kamar. */
   sheetMat(roomIndex: number, role: SheetRole, roughness?: number): THREE.MeshStandardMaterial;
@@ -45,7 +46,7 @@ export interface RoomInteriorHost {
   ): THREE.Mesh;
 }
 
-export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, roomNum: number, wallCream: THREE.Material, darkWoodMat: THREE.Material, woodMat: THREE.Material, parent: THREE.Object3D, baseY: number, isVipB: boolean, bathCenterZ: number, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B'): { frontWallGroup: THREE.Group; doorPivot: THREE.Group; ceilingLight: THREE.PointLight; bulbMesh: THREE.Mesh; bulbMat: THREE.MeshStandardMaterial; bathLight: THREE.PointLight; bathBulbMat: THREE.MeshStandardMaterial; darknessBox: THREE.Mesh; leakPuddle: THREE.Mesh; brokenAlertSprite: THREE.Sprite } {
+export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, roomNum: number, wallCream: THREE.Material, darkWoodMat: THREE.Material, woodMat: THREE.Material, parent: THREE.Object3D, baseY: number, isVipB: boolean, bathCenterZ: number, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B'): { frontWallGroup: THREE.Group; doorPivot: THREE.Group; doorSandals: THREE.Group; ceilingLight: THREE.PointLight; bulbMesh: THREE.Mesh; bulbMat: THREE.MeshStandardMaterial; bathLight: THREE.PointLight; bathBulbMat: THREE.MeshStandardMaterial; darknessBox: THREE.Mesh; leakPuddle: THREE.Mesh; brokenAlertSprite: THREE.Sprite } {
   const frontWallGroup = new THREE.Group();
   parent.add(frontWallGroup);
 
@@ -310,12 +311,34 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
   leakPuddle.visible = false;
   parent.add(leakPuddle);
 
+  // Sepasang sandal jepit mini di depan pintu kamar (aktif saat penghuni berstatus in_room/sleeping)
+  const doorSandals = new THREE.Group();
+  doorSandals.name = `room_sandals_${roomNum}`;
+  doorSandals.position.set(cx + 0.54, baseY + 0.165, -3.14);
+  const sandalColors = [0x0ea5e9, 0x10b981, 0xf97316, 0xec4899, 0x8b5cf6, 0x14b8a6] as const;
+  const soleMat = host.mat(sandalColors[idx % sandalColors.length], 0.78);
+  const strapMat = host.mat(0xf8fafc, 0.7);
+  for (const [sx, rotY] of [
+    [-0.07, 0.08],
+    [0.07, -0.06],
+  ] as const) {
+    const sGroup = new THREE.Group();
+    sGroup.position.set(sx, 0, 0);
+    sGroup.rotation.y = rotY;
+    host.addBox(0.095, 0.02, 0.22, 0, 0.01, 0, soleMat, sGroup, false, false);
+    host.addBox(0.08, 0.016, 0.022, 0, 0.028, 0.02, strapMat, sGroup, false, false);
+    host.addBox(0.022, 0.016, 0.055, 0, 0.028, 0.048, strapMat, sGroup, false, false);
+    doorSandals.add(sGroup);
+  }
+  doorSandals.visible = false;
+  parent.add(doorSandals);
+
   const brokenAlertSprite = makeBadgeSprite('🔧', '#ea580c');
   brokenAlertSprite.position.set(cx, baseY + 2.28, -4.35);
   brokenAlertSprite.scale.set(0.58, 0.58, 1);
   brokenAlertSprite.visible = false;
   parent.add(brokenAlertSprite);
-  return { frontWallGroup, doorPivot, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, brokenAlertSprite };
+  return { frontWallGroup, doorPivot, doorSandals, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, brokenAlertSprite };
 }
 
 export function buildRoomFurniture(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, bedExt: number, isVipB: boolean, parent: THREE.Object3D, darkWoodMat: THREE.Material, woodMat: THREE.Material, backZ: number, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B'): { furnitureMeshes: Record<FurnitureType, THREE.Group>; slotMeshes: Record<FurnitureType, THREE.Mesh>; fanBlades: THREE.Group } {
@@ -1004,6 +1027,8 @@ function buildRoomAmbientDetails(host: RoomInteriorHost, cx: number, idx: number
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
+  sunShaftMat.userData.mutable = true;
+  host.sunShaftMats?.push(sunShaftMat);
   for (let si = 0; si < 3; si++) {
     const shaft = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 1.25), sunShaftMat);
     shaft.rotation.x = -Math.PI / 2;

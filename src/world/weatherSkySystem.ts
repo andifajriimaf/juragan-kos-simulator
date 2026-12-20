@@ -37,7 +37,11 @@ export interface WeatherSkyHost {
   readonly streetLight: THREE.PointLight;
   readonly nightLampHalos: NightLampHalos;
   readonly cozyWindowMats: THREE.MeshStandardMaterial[];
+  readonly tvWindowMats?: THREE.MeshStandardMaterial[];
   readonly porchBulbMats: THREE.MeshStandardMaterial[];
+  readonly sunShaftMats?: THREE.MeshBasicMaterial[];
+  readonly vehicleHeadlightMats?: THREE.MeshBasicMaterial[];
+  readonly clouds?: { syncAtmosphere(phase: 'morning' | 'day' | 'evening' | 'dusk' | 'night', t: number, isRaining: boolean, isSnow: boolean): void } | null;
   /** Fixture & lampu tepi atap Blok A (menyala saat senja/malam & hujan). */
   readonly roofEdgeLights: RoofEdgeLightRefs | null;
   /** Fixture & lampu taman di sepanjang halaman & dekat gazebo. */
@@ -272,9 +276,45 @@ export class WeatherSkySystem {
     for (const wm of host.cozyWindowMats) {
       wm.emissiveIntensity = cozyGlow;
     }
+    if (host.tvWindowMats) {
+      const tvGlow = cozyGlow > 0.01 ? cozyGlow * 0.85 : 0;
+      for (let i = 0; i < host.tvWindowMats.length; i++) {
+        host.tvWindowMats[i].emissiveIntensity = tvGlow;
+      }
+    }
     for (const bm of host.porchBulbMats) {
       bm.emissiveIntensity = bulbGlow;
     }
+    if (host.sunShaftMats && host.sunShaftMats.length > 0) {
+      const shaftOff = isRaining || light.phase === 'night' || light.phase === 'dusk';
+      let shaftOpacity = 0;
+      let shaftHex = 0xfef08a;
+      if (!shaftOff) {
+        if (light.phase === 'morning') {
+          shaftOpacity = 0.14 + light.t * 0.1;
+          shaftHex = 0xfff3c4;
+        } else if (light.phase === 'day') {
+          shaftOpacity = 0.24;
+          shaftHex = 0xfef08a;
+        } else {
+          // Golden hour sore: memudar lembut & menghangat ke jingga keemasan
+          shaftOpacity = 0.24 * (1 - light.t * 0.55);
+          shaftHex = light.t > 0.45 ? 0xfdba74 : 0xfde68a;
+        }
+      }
+      for (let i = 0; i < host.sunShaftMats.length; i++) {
+        const sm = host.sunShaftMats[i];
+        sm.opacity = shaftOpacity;
+        sm.color.setHex(shaftHex);
+      }
+    }
+    if (host.vehicleHeadlightMats && host.vehicleHeadlightMats.length > 0) {
+      const beamOp = nightLampIntensity > 0.02 ? Math.min(0.42, 0.14 + (nightLampIntensity / 8.5) * 0.28) : 0;
+      for (let i = 0; i < host.vehicleHeadlightMats.length; i++) {
+        host.vehicleHeadlightMats[i].opacity = beamOp;
+      }
+    }
+    host.clouds?.syncAtmosphere(light.phase, light.t, isRaining, isSnow);
     updateRoofEdgeLights(host.roofEdgeLights, light);
     updateGardenLamps(host.gardenLamps, light);
 

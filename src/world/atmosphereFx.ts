@@ -1,0 +1,377 @@
+import * as THREE from 'three';
+
+const RAINBOW_DURATION_SEC = 30;
+const RAIN_SPLASH_COUNT = 16;
+const FIREFLY_COUNT = 14;
+const BIRD_COUNT = 5;
+const LEAF_COUNT = 8;
+
+/** Buat tekstur gradien pelangi 64×16 shared (tanpa mipmap, sangat hemat VRAM). */
+function makeRainbowTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 16;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  // Gradien vertikal dari tepi dalam (ungu) ke tepi luar (merah) dengan fade lembut di ujung.
+  const grad = ctx.createLinearGradient(0, 0, 0, 16);
+  grad.addColorStop(0.0, 'rgba(139, 92, 246, 0.0)');
+  grad.addColorStop(0.16, 'rgba(139, 92, 246, 0.55)');
+  grad.addColorStop(0.32, 'rgba(59, 130, 246, 0.65)');
+  grad.addColorStop(0.48, 'rgba(34, 197, 94, 0.62)');
+  grad.addColorStop(0.64, 'rgba(250, 204, 21, 0.68)');
+  grad.addColorStop(0.8, 'rgba(249, 115, 22, 0.64)');
+  grad.addColorStop(0.92, 'rgba(239, 68, 68, 0.52)');
+  grad.addColorStop(1.0, 'rgba(239, 68, 68, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 16);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  return tex;
+}
+
+/**
+ * Kumpulan efek atmosfer ringan & zero-allocation di render loop:
+ * - Pelangi pasca-hujan 30 detik (`fog: false`)
+ * - Pool 16 cincin percikan rintik hujan di sekitar pemain
+ * - 14 kunang-kunang malam cerah (`THREE.Points`, 1 draw call)
+ * - 5 burung melintas tinggi (`InstancedMesh`, 1 draw call) + 8 daun gugur sore
+ */
+export class WorldAtmosphereFx {
+  // 1. Pelangi pasca-hujan
+  private readonly rainbowMesh: THREE.Mesh;
+  private readonly rainbowMat: THREE.MeshBasicMaterial;
+  private rainbowTimer = 0;
+  private wasRaining = false;
+
+  // 2. Percikan rintik hujan (16 ring pooled)
+  private readonly splashGroup = new THREE.Group();
+  private readonly splashMeshes: THREE.Mesh[] = [];
+  private readonly splashMats: THREE.MeshBasicMaterial[] = [];
+  private readonly splashGeo: THREE.RingGeometry;
+  private readonly splashAges = new Float32Array(RAIN_SPLASH_COUNT);
+  private readonly splashDurs = new Float32Array(RAIN_SPLASH_COUNT);
+
+  // 3. Kunang-kunang malam (14 titik, 1 draw call)
+  private readonly fireflies: THREE.Points;
+  private readonly fireflyMat: THREE.PointsMaterial;
+  private readonly fireflyPos = new Float32Array(FIREFLY_COUNT * 3);
+  private readonly fireflyBase = new Float32Array(FIREFLY_COUNT * 3);
+  private readonly fireflyPhases = new Float32Array(FIREFLY_COUNT);
+
+  // 4. Kawanan burung (5 instance, 1 draw call)
+  private readonly birdsInst: THREE.InstancedMesh;
+  private readonly birdGeo: THREE.BufferGeometry;
+  private readonly birdMat: THREE.MeshBasicMaterial;
+  private birdPassX = -90;
+  private birdCooldown = 14;
+  private birdActive = false;
+  private birdPhase = 0;
+
+  // 5. Daun gugur sore (8 helai pooled)
+  private readonly leafGroup = new THREE.Group();
+  private readonly leafMeshes: THREE.Mesh[] = [];
+  private readonly leafGeo: THREE.PlaneGeometry;
+  private readonly leafMats: THREE.MeshBasicMaterial[] = [];
+  private readonly leafPhases = new Float32Array(LEAF_COUNT);
+  private readonly leafOrigins = new Float32Array(LEAF_COUNT * 2);
+
+  private readonly tmpObj = new THREE.Object3D();
+  private elapsed = 0;
+
+  constructor(scene: THREE.Scene) {
+    // ── 1. Busur pelangi tipis di cakrawala belakang ──
+    const rainbowGeo = new THREE.RingGeometry(52, 58.5, 40, 1, 0, Math.PI);
+    const rainbowTex = makeRainbowTexture();
+    this.rainbowMat = new THREE.MeshBasicMaterial({
+      map: rainbowTex ?? undefined,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      fog: false,
+    });
+    this.rainbowMesh = new THREE.Mesh(rainbowGeo, this.rainbowMat);
+    this.rainbowMesh.position.set(-8, -3, -78);
+    this.rainbowMesh.rotation.y = 0.12;
+    this.rainbowMesh.visible = false;
+    this.rainbowMesh.frustumCulled = false;
+    scene.add(this.rainbowMesh);
+
+    // ── 2. Pool 16 cincin percikan rintik hujan ──
+    this.splashGeo = new THREE.RingGeometry(0.055, 0.115, 12);
+    this.splashGeo.rotateX(-Math.PI / 2);
+    this.splashGroup.name = 'rain-splash-pool';
+    this.splashGroup.visible = false;
+    for (let i = 0; i < RAIN_SPLASH_COUNT; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xdbeafe,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+      const ring = new THREE.Mesh(this.splashGeo, mat);
+      ring.position.set(0, 0.036, 0);
+      this.splashGroup.add(ring);
+      this.splashMeshes.push(ring);
+      this.splashMats.push(mat);
+      this.splashAges[i] = (i / RAIN_SPLASH_COUNT) * 0.48;
+      this.splashDurs[i] = 0.36 + (i % 4) * 0.06;
+    }
+    scene.add(this.splashGroup);
+
+    // ── 3. 14 kunang-kunang di sekitar taman/kolam koi & gang ──
+    const fireflyCenters: readonly [number, number, number][] = [
+      [5.5, 0.85, 3.2], [6.4, 1.05, 1.8], [7.2, 0.75, 4.1], [4.6, 0.95, 4.4],
+      [8.0, 1.15, 2.5], [3.8, 0.8, 2.6], [-4.8, 0.9, 3.9], [-5.8, 1.1, 2.4],
+      [-9.8, 1.0, 2.1], [-10.6, 1.25, -0.8], [-9.9, 0.95, -3.4], [1.2, 0.85, 4.6],
+      [6.8, 1.2, -1.2], [-3.2, 0.9, 4.8],
+    ];
+    for (let i = 0; i < FIREFLY_COUNT; i++) {
+      const [bx, by, bz] = fireflyCenters[i % fireflyCenters.length];
+      this.fireflyBase[i * 3] = bx;
+      this.fireflyBase[i * 3 + 1] = by;
+      this.fireflyBase[i * 3 + 2] = bz;
+      this.fireflyPos[i * 3] = bx;
+      this.fireflyPos[i * 3 + 1] = by;
+      this.fireflyPos[i * 3 + 2] = bz;
+      this.fireflyPhases[i] = i * 1.17;
+    }
+    const ffGeo = new THREE.BufferGeometry();
+    ffGeo.setAttribute('position', new THREE.BufferAttribute(this.fireflyPos, 3));
+    this.fireflyMat = new THREE.PointsMaterial({
+      color: 0xfef08a,
+      size: 0.16,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.fireflies = new THREE.Points(ffGeo, this.fireflyMat);
+    this.fireflies.visible = false;
+    this.fireflies.frustumCulled = false;
+    scene.add(this.fireflies);
+
+    // ── 4. Kawanan 5 burung low-poly (V-shape) melintas tinggi ──
+    const birdVerts = new Float32Array([
+      -0.42, 0.08, 0.05, 0.0, 0.0, -0.14, 0.0, 0.0, 0.12,
+      0.42, 0.08, 0.05, 0.0, 0.0, 0.12, 0.0, 0.0, -0.14,
+    ]);
+    this.birdGeo = new THREE.BufferGeometry();
+    this.birdGeo.setAttribute('position', new THREE.BufferAttribute(birdVerts, 3));
+    this.birdMat = new THREE.MeshBasicMaterial({
+      color: 0x334155,
+      side: THREE.DoubleSide,
+    });
+    this.birdsInst = new THREE.InstancedMesh(this.birdGeo, this.birdMat, BIRD_COUNT);
+    this.birdsInst.visible = false;
+    this.birdsInst.frustumCulled = false;
+    scene.add(this.birdsInst);
+
+    // ── 5. 8 helai daun gugur di bawah pohon halaman ──
+    this.leafGeo = new THREE.PlaneGeometry(0.11, 0.07);
+    const leafColors = [0xd97706, 0xca8a04, 0x65a30d, 0xb45309];
+    const leafTrees: readonly [number, number][] = [
+      [-12.2, 4.4], [-9.2, -7.8], [9.5, 4.6], [12.4, -2.5],
+      [-5.5, 5.2], [5.8, 4.2], [-11.4, -1.6], [8.2, 2.8],
+    ];
+    for (let i = 0; i < LEAF_COUNT; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: leafColors[i % leafColors.length],
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.88,
+      });
+      const leaf = new THREE.Mesh(this.leafGeo, mat);
+      const [ox, oz] = leafTrees[i % leafTrees.length];
+      this.leafOrigins[i * 2] = ox;
+      this.leafOrigins[i * 2 + 1] = oz;
+      this.leafPhases[i] = i * 0.85;
+      leaf.position.set(ox, 2.6 - (i % 4) * 0.55, oz);
+      this.leafGroup.add(leaf);
+      this.leafMeshes.push(leaf);
+      this.leafMats.push(mat);
+    }
+    this.leafGroup.visible = false;
+    scene.add(this.leafGroup);
+  }
+
+  /** Paksa mulai timer pelangi (dipakai unit test & transisi hujan→cerah). */
+  public triggerRainbow(): void {
+    this.rainbowTimer = RAINBOW_DURATION_SEC;
+    this.rainbowMesh.visible = true;
+  }
+
+  public getRainbowOpacity(): number {
+    return this.rainbowMesh.visible ? this.rainbowMat.opacity : 0;
+  }
+
+  public isFirefliesVisible(): boolean {
+    return this.fireflies.visible;
+  }
+
+  public isSplashVisible(): boolean {
+    return this.splashGroup.visible;
+  }
+
+  public isLeavesVisible(): boolean {
+    return this.leafGroup.visible;
+  }
+
+  public update(
+    dt: number,
+    hour: number,
+    isRaining: boolean,
+    isSnowing: boolean,
+    playerX: number,
+    playerZ: number
+  ): void {
+    if (dt <= 0) return;
+    const safeDt = dt < 0.2 ? dt : 0.016;
+    this.elapsed += safeDt;
+
+    // 1. Deteksi hujan reda → munculkan pelangi tipis 30 detik (siang/sore cerah)
+    const isDaylight = hour >= 6.5 && hour <= 18.5;
+    if (this.wasRaining && !isRaining && !isSnowing && isDaylight) {
+      this.rainbowTimer = RAINBOW_DURATION_SEC;
+    }
+    this.wasRaining = isRaining;
+    if (isRaining || isSnowing || !isDaylight) {
+      this.rainbowTimer = 0;
+    }
+    if (this.rainbowTimer > 0) {
+      this.rainbowTimer = Math.max(0, this.rainbowTimer - safeDt);
+      const elapsedRb = RAINBOW_DURATION_SEC - this.rainbowTimer;
+      const fadeIn = Math.min(1, elapsedRb / 2.5);
+      const fadeOut = Math.min(1, this.rainbowTimer / 6.0);
+      this.rainbowMat.opacity = 0.28 * fadeIn * fadeOut;
+      this.rainbowMesh.visible = this.rainbowMat.opacity > 0.005;
+    } else if (this.rainbowMesh.visible) {
+      this.rainbowMesh.visible = false;
+      this.rainbowMat.opacity = 0;
+    }
+
+    // 2. Percikan rintik hujan di sekitar pemain
+    this.splashGroup.visible = isRaining;
+    if (isRaining) {
+      for (let i = 0; i < RAIN_SPLASH_COUNT; i++) {
+        this.splashAges[i] += safeDt;
+        const dur = this.splashDurs[i];
+        if (this.splashAges[i] >= dur) {
+          this.splashAges[i] -= dur;
+          const angle = ((i * 2.39996 + this.elapsed * 3.7) % (Math.PI * 2));
+          const dist = 1.2 + ((i * 1.73 + this.elapsed * 2.1) % 7.8);
+          this.splashMeshes[i].position.set(
+            playerX + Math.cos(angle) * dist,
+            0.036,
+            playerZ + Math.sin(angle) * dist
+          );
+        }
+        const p = this.splashAges[i] / dur;
+        const sc = 0.45 + p * 1.55;
+        this.splashMeshes[i].scale.set(sc, 1, sc);
+        this.splashMats[i].opacity = (1 - p) * 0.45;
+      }
+    }
+
+    // 3. Kunang-kunang malam cerah
+    const isClearNight = (hour >= 19.0 || hour < 5.4) && !isRaining && !isSnowing;
+    this.fireflies.visible = isClearNight;
+    if (isClearNight) {
+      this.fireflyMat.opacity = 0.62 + 0.32 * Math.sin(this.elapsed * 2.4);
+      for (let i = 0; i < FIREFLY_COUNT; i++) {
+        const ph = this.fireflyPhases[i] + this.elapsed * 0.9;
+        const idx = i * 3;
+        this.fireflyPos[idx] = this.fireflyBase[idx] + Math.sin(ph) * 0.75;
+        this.fireflyPos[idx + 1] = this.fireflyBase[idx + 1] + Math.sin(ph * 1.6) * 0.24;
+        this.fireflyPos[idx + 2] = this.fireflyBase[idx + 2] + Math.cos(ph * 0.85) * 0.75;
+      }
+      (this.fireflies.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    }
+
+    // 4. Kawanan burung melintas tinggi saat siang/sore cerah
+    const allowBirds = hour >= 7.0 && hour <= 18.0 && !isRaining && !isSnowing;
+    if (!allowBirds) {
+      this.birdActive = false;
+      this.birdsInst.visible = false;
+    } else if (!this.birdActive) {
+      this.birdCooldown -= safeDt;
+      if (this.birdCooldown <= 0) {
+        this.birdActive = true;
+        this.birdPassX = -68;
+        this.birdsInst.visible = true;
+      }
+    } else {
+      this.birdPassX += safeDt * 7.5;
+      this.birdPhase += safeDt * 8.5;
+      for (let i = 0; i < BIRD_COUNT; i++) {
+        const vIdx = i - 2;
+        const bx = this.birdPassX - Math.abs(vIdx) * 1.5;
+        const bz = -36 + vIdx * 1.35 + Math.sin(this.elapsed * 0.5 + i) * 0.35;
+        const by = 22.5 + Math.sin(this.birdPhase + i * 0.9) * 0.28;
+        this.tmpObj.position.set(bx, by, bz);
+        this.tmpObj.rotation.set(0, Math.PI / 2, Math.sin(this.birdPhase + i * 0.9) * 0.32);
+        this.tmpObj.scale.setScalar(0.95 + (i % 2) * 0.15);
+        this.tmpObj.updateMatrix();
+        this.birdsInst.setMatrixAt(i, this.tmpObj.matrix);
+      }
+      this.birdsInst.instanceMatrix.needsUpdate = true;
+      if (this.birdPassX > 72) {
+        this.birdActive = false;
+        this.birdsInst.visible = false;
+        this.birdCooldown = 32;
+      }
+    }
+
+    // 5. Daun gugur melayang pelan di sore cerah
+    const allowLeaves = hour >= 15.0 && hour <= 18.6 && !isRaining && !isSnowing;
+    this.leafGroup.visible = allowLeaves;
+    if (allowLeaves) {
+      for (let i = 0; i < LEAF_COUNT; i++) {
+        const m = this.leafMeshes[i];
+        const ph = this.leafPhases[i] + this.elapsed * 1.4;
+        let y = m.position.y - safeDt * (0.42 + (i % 3) * 0.1);
+        if (y < 0.08) y = 2.95 + (i % 3) * 0.3;
+        const ox = this.leafOrigins[i * 2];
+        const oz = this.leafOrigins[i * 2 + 1];
+        m.position.set(ox + Math.sin(ph) * 0.75, y, oz + Math.cos(ph * 0.8) * 0.65);
+        m.rotation.set(ph * 1.3, ph * 0.9, Math.sin(ph) * 0.7);
+      }
+    }
+  }
+
+  public dispose(): void {
+    this.rainbowMesh.parent?.remove(this.rainbowMesh);
+    this.rainbowMesh.geometry.dispose();
+    this.rainbowMat.map?.dispose();
+    this.rainbowMat.dispose();
+
+    this.splashGroup.parent?.remove(this.splashGroup);
+    this.splashGeo.dispose();
+    for (const m of this.splashMats) m.dispose();
+    this.splashMeshes.length = 0;
+    this.splashMats.length = 0;
+
+    this.fireflies.parent?.remove(this.fireflies);
+    this.fireflies.geometry.dispose();
+    this.fireflyMat.dispose();
+
+    this.birdsInst.parent?.remove(this.birdsInst);
+    this.birdsInst.dispose();
+    this.birdGeo.dispose();
+    this.birdMat.dispose();
+
+    this.leafGroup.parent?.remove(this.leafGroup);
+    this.leafGeo.dispose();
+    for (const m of this.leafMats) m.dispose();
+    this.leafMeshes.length = 0;
+    this.leafMats.length = 0;
+  }
+}

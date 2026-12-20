@@ -15,6 +15,8 @@ export interface CheapUpgradesBuilderHost {
   readonly rakSepatuBlockBFloor2Group: THREE.Group;
   readonly dispenserGroup: THREE.Group;
   readonly jemuranGroup: THREE.Group;
+  readonly jemuranClothesGroup?: THREE.Group;
+  readonly jemuranShirtPivots?: THREE.Group[];
   readonly secondFloorGroup: THREE.Group;
   readonly blockBGroup: THREE.Group;
   readonly blockBSecondFloorGroup: THREE.Group;
@@ -263,7 +265,11 @@ export function buildCheapUpgradesGroup(
     host.addBox(0.04, 1.15, 0.04, jx + 0.65, 0.58, jz, metalMat, host.jemuranGroup);
     host.addBox(1.36, 0.035, 0.035, jx, 1.12, jz, metalMat, host.jemuranGroup);
     host.addBox(1.36, 0.035, 0.035, jx, 0.82, jz, metalMat, host.jemuranGroup);
-    // 3 baju warna-warni dijemur — kain tenun, bukan kotak warna polos
+    // 3 baju warna-warni dijemur — kain tenun, dibungkus pivot di palang agar bisa bergoyang angin & diangkat saat hujan
+    const clothesParent = host.jemuranClothesGroup ?? host.jemuranGroup;
+    if (host.jemuranClothesGroup && host.jemuranClothesGroup.parent !== host.jemuranGroup) {
+      host.jemuranGroup.add(host.jemuranClothesGroup);
+    }
     const shirtBlue = host.mat(0x3b82f6, 0.85, fabricMap);
     const shirtAmber = host.mat(0xf59e0b, 0.85, fabricMap);
     const shirtGreen = host.mat(0x10b981, 0.85, fabricMap);
@@ -272,10 +278,15 @@ export function buildCheapUpgradesGroup(
       [jx, 0.92, 0.38, shirtAmber],
       [jx + 0.38, 0.91, 0.4, shirtGreen],
     ] as const) {
-      host.addBox(0.26, height, 0.04, sx, baseY, jz, mat, host.jemuranGroup);
+      const pivot = new THREE.Group();
+      pivot.position.set(sx, 1.12, jz);
+      const dy = baseY - 1.12;
+      host.addBox(0.26, height, 0.04, 0, dy, 0, mat, pivot);
       // Lengan baju kiri & kanan
-      host.addBox(0.07, height * 0.44, 0.04, sx - 0.165, baseY + height * 0.26, jz, mat, host.jemuranGroup);
-      host.addBox(0.07, height * 0.44, 0.04, sx + 0.165, baseY + height * 0.26, jz, mat, host.jemuranGroup);
+      host.addBox(0.07, height * 0.44, 0.04, -0.165, dy + height * 0.26, 0, mat, pivot);
+      host.addBox(0.07, height * 0.44, 0.04, 0.165, dy + height * 0.26, 0, mat, pivot);
+      clothesParent.add(pivot);
+      host.jemuranShirtPivots?.push(pivot);
     }
     host.scene.add(host.jemuranGroup);
   }

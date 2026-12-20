@@ -232,6 +232,10 @@ export function syncTenantPlacementState(
   hasBrokenItem: boolean,
   hasRepairComplaint: boolean
 ): void {
+  const tenantAct = rState.tenant ? (rState.tenant.activity || 'in_room') : null;
+  if (rv.doorSandals) {
+    rv.doorSandals.visible = tenantAct === 'in_room' || tenantAct === 'sleeping';
+  }
   if (rv.tenantRig && rState.tenant) {
     const act = rState.tenant.activity || 'in_room';
     if (rv.tenantBadge) {
