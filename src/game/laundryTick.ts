@@ -109,13 +109,6 @@ function syncLaundryCustomerSpawning(host: LaundryTickHost, laundry: ReturnType<
         host.laundrySpawnTimer = (11 + Math.random() * 7) * host.getKosAttractivenessDelayFactor() * weatherMult;
       }
     }
-    // Hitung mundur timer layanan Kilat untuk pelanggan aktif
-    for (let i = 0; i < laundry.customers.length; i++) {
-      const cust = laundry.customers[i];
-      if (cust.serviceTier === 'kilat' && typeof cust.deadlineSeconds === 'number' && cust.deadlineSeconds > 0) {
-        cust.deadlineSeconds = Math.max(0, cust.deadlineSeconds - dt);
-      }
-    }
   } else {
     // Laundry closed for NEW orders (18:00 - 08:00): send home only unserved waiting customers,
     // NEVER wipe clothes that are already being washed/dried/held so Juragan can finish active orders!
@@ -139,6 +132,13 @@ function syncLaundryCustomerSpawning(host: LaundryTickHost, laundry: ReturnType<
       } else {
         host.toast('Laundry tutup (18:00) — omzet hari ini tercatat di HP → m-Banking.', 'warn');
       }
+    }
+  }
+  // Hitung mundur timer layanan Kilat untuk semua pelanggan aktif (termasuk yang masih diproses setelah jam tutup)
+  for (let i = 0; i < laundry.customers.length; i++) {
+    const cust = laundry.customers[i];
+    if (cust.serviceTier === 'kilat' && typeof cust.deadlineSeconds === 'number' && cust.deadlineSeconds > 0) {
+      cust.deadlineSeconds = Math.max(0, cust.deadlineSeconds - dt);
     }
   }
 }
