@@ -124,6 +124,12 @@ import { renderSettingsModalHtml, type SettingsTab } from './ui/settings/setting
 import { escapeHtml } from './ui/html';
 import { renderBankruptcyModalHtml } from './ui/modals/bankruptcyModal';
 import { renderIntroLetterModalHtml } from './ui/modals/introLetterModal';
+import {
+  buildIntroClosingMonologueText,
+  buildPakRtNameReactionText,
+  buildPakRtPrologueText,
+  buildPakRtVillageTourText,
+} from './story/introDialogues';
 import type { StarterTraitId } from './types';
 import { HUD_TOUR_STEPS, renderHudTourCard } from './ui/help/hudTour';
 import { pauseMenuText } from './ui/modals/pauseMenu';
@@ -4289,7 +4295,7 @@ class JuraganKosGame {
       speakerName: 'Pak RT Hendra',
       speakerRole: 'Ketua RT 04 · Prolog Cerita',
       portrait: pakRtPortrait,
-      text: `"Wah, akhirnya datang juga! Selamat datang di RT 04, ${this.state.player.name}! Saya Pak RT Hendra. Almarhum orang tuamu dulu titip pesan agar kosan 3 kamar ini diteruskan. Memang kondisinya agak terbengkalai — tembok kelupas, atap tambalan, & halaman berantakan — tapi pelan-pelan dibersihkan, dicat luar, lalu renovasi Fasad Mewah pasti ramai lagi! Sebelum mulai, kamu mau kasih nama apa buat kosan ini?"`,
+      text: buildPakRtPrologueText(this.state.player.name),
       choices: [
         {
           label: 'Tentukan Nama Kosan Sekarang',
@@ -4344,26 +4350,50 @@ class JuraganKosGame {
   }
 
   private showPakRtNameReaction(chosenName: string, pakRtPortrait: QuaterniusCharOptions) {
+    const finishPakRtIntro = () => {
+      sfx.playClick();
+      this.closeModal();
+      this.controls.setEnabled(false);
+      this.world.playPlayerGesture('wave', 1.2);
+      this.toast('Pak RT Hendra berpamitan & berjalan keluar gerbang...');
+      this.world.sendPakRtAway(() => {
+        this.showIntroClosingMonologue();
+      });
+    };
+
     this.openRpgDialogue({
       speakerName: 'Pak RT Hendra',
-      speakerRole: 'Ketua RT 04',
+      speakerRole: 'Ketua RT 04 · Kenal Lahan Kiri',
       portrait: pakRtPortrait,
-      text: `"Wah, '${chosenName}'! Nama yang cakep banget, adem didengar, dan insyaAllah bawa hoki, ${this.state.player.name}! Papan namanya sudah langsung terpasang gagah di gerbang tuh. Saya pamit keliling warga dulu ya — semoga kamar-kamarnya cepat penuh dan jadi kos kebanggaan RT 04!"`,
+      text: buildPakRtNameReactionText(chosenName, this.state.player.name),
       choices: [
         {
-          label: 'Terima kasih banyak Pak RT! Hati-hati di jalan!',
-          sublabel: 'Pak RT berpamitan keluar gerbang',
+          label: 'Ceritakan juga soal usaha & warga RT 04, Pak!',
+          sublabel: 'Info singkat Warung Bu Dewi, Laundry, Heart Events, & Festival 4 Musim',
           tone: 'primary',
           onSelect: () => {
             sfx.playClick();
-            this.closeModal();
-            this.controls.setEnabled(false);
-            this.world.playPlayerGesture('wave', 1.2);
-            this.toast('Pak RT Hendra berpamitan & berjalan keluar gerbang...');
-            this.world.sendPakRtAway(() => {
-              this.showIntroClosingMonologue();
+            this.openRpgDialogue({
+              speakerName: 'Pak RT Hendra',
+              speakerRole: 'Ketua RT 04 · Kehidupan Kampung',
+              portrait: pakRtPortrait,
+              text: buildPakRtVillageTourText(chosenName),
+              choices: [
+                {
+                  label: 'Terima kasih banyak Pak RT! Hati-hati di jalan!',
+                  sublabel: 'Pak RT berpamitan keluar gerbang',
+                  tone: 'success',
+                  onSelect: finishPakRtIntro,
+                },
+              ],
             });
           },
+        },
+        {
+          label: 'Siap Pak RT, langsung mulai bersih-bersih!',
+          sublabel: 'Lewati info singkat & langsung mulai Hari 1',
+          tone: 'default',
+          onSelect: finishPakRtIntro,
         },
       ],
     });
@@ -4532,7 +4562,7 @@ class JuraganKosGame {
         accessory: p.accessory,
         isIbuKos: Boolean(p.useIbuKosModel),
       },
-      text: `"Resmi juga jadi Juragan ${this.state.kosName || 'Kos Berkah'}! Memang sekarang masih terbengkalai — tembok kelupas, halaman berantakan, dan lampu Kamar 103 masih putus. Yuk kita sapu halaman dan perbaiki lampu kamar dulu, baru kita sambut anak kos pertama dan renovasi pelan-pelan!"`,
+      text: buildIntroClosingMonologueText(this.state.kosName || 'Kos Berkah'),
       choices: [
         {
           label: 'Ayo Mulai Kelola Kosan!',
