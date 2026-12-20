@@ -14,6 +14,8 @@ export interface RoomDoorLabelHost {
   readonly hidden: boolean;
   readonly isIsometric: boolean;
   readonly camera: THREE.PerspectiveCamera;
+  /** Posisi pemain: label hanya muncul saat pemain benar-benar dekat pintu. */
+  readonly playerPos: THREE.Vector3;
   readonly interactables: ReadonlyArray<THREE.Object3D>;
   /** Ukuran panggung (sudah memperhitungkan mode auto-landscape-rotated). */
   readonly stageWidth: number;
@@ -85,11 +87,16 @@ export function updateRoomDoorLabel(host: RoomDoorLabelHost): void {
     if (!isVisibleChain(obj)) continue;
 
     obj.getWorldPosition(doorWorld);
+    // Hanya tampil saat pemain berada dekat pintu (di depan pintu), bukan dari jauh.
+    const pdx = doorWorld.x - host.playerPos.x;
+    const pdz = doorWorld.z - host.playerPos.z;
+    if (pdx * pdx + pdz * pdz > 3.2 * 3.2) continue;
+    if (Math.abs(doorWorld.y - host.playerPos.y) > 1.6) continue;
     const dx = doorWorld.x - camera.position.x;
     const dy = doorWorld.y - camera.position.y;
     const dz = doorWorld.z - camera.position.z;
     const dist = Math.hypot(dx, dy, dz);
-    if (dist < 0.3 || dist > 42) continue;
+    if (dist < 0.3 || dist > 80) continue;
     // Pintu harus di depan kamera, bukan di belakang punggung.
     if (dx * camForward.x + dy * camForward.y + dz * camForward.z <= 0.2) continue;
 

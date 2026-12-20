@@ -97,6 +97,7 @@ import {
 } from './roomInteriorBuilder';
 import { buildStreetLifeWorld } from './streetLifeBuilder';
 import { loadRealisticPropsWorld } from './realisticPropsLoader';
+import { buildBlockBRoofSnowCaps, buildKosRoofSnowCaps, updateSnowRoofCaps, type SnowRoofRefs } from './snowDeco';
 import { SeasonalFoliageSystem } from './seasonalFoliageSystem';
 import { OJOL_RIDER_SEAT_Y, updateOjolSystem, type OjolSystemHost } from './ojolSystem';
 import { buildKosBuildingMesh, type KosBuildingHost } from './kosBuildingBuilder';
@@ -440,6 +441,8 @@ export class KosWorld {
   private fanModelGroups: THREE.Group[] = [];
   private snowGroup = new THREE.Group();
   private snowCoverGroup = new THREE.Group();
+  private roofSnowCaps: SnowRoofRefs | null = null;
+  private blockBRoofSnowCaps: SnowRoofRefs | null = null;
   private snowGeo: THREE.BufferGeometry | null = null;
   private snowSpeeds: Float32Array | null = null;
   private isSnowing = false;
@@ -774,6 +777,9 @@ export class KosWorld {
     // Lampu taman dibuat sekali sebelum bangunan taman/kolam (kaca lampu taman memakai material bersama).
     this.gardenLamps = buildGardenLamps(this.scene, this.isMobileGpu);
     this.buildKosBuilding();
+    // Tutup salju di genteng Blok A (Lt.1/Lt.2) & Blok B (Lt.1/Lt.2); ikut naik bersama atapnya.
+    this.roofSnowCaps = buildKosRoofSnowCaps(this.roofGroup);
+    this.blockBRoofSnowCaps = buildBlockBRoofSnowCaps(this.blockBRoof);
     // Untaian lampu hias di tepi atap teras (menyala & berkelip pelan saat malam).
     this.terraceStringLights = buildTerraceStringLights(this.roofGroup);
     // Lonceng angin kecil di tiang teras (tersembunyi sampai dibeli di Toko).
@@ -5145,6 +5151,8 @@ export class KosWorld {
         if (!(m instanceof THREE.Material)) continue;
         const sm = m as THREE.MeshStandardMaterial;
         if (!(sm.color instanceof THREE.Color)) continue;
+        // Material salju bersama tidak perlu ikut digelapkan basah hujan.
+        if (sm.userData?.shared) continue;
         // Lampu/LED yang menyala tetap terang — jangan digelapkan basah hujan
         if (sm.emissive && sm.emissive.r + sm.emissive.g + sm.emissive.b > 0.05) continue;
         this.addRainWetExt(m);
@@ -5240,6 +5248,10 @@ export class KosWorld {
     const isRaining = this.weatherSky.updateWeather(this.getWeatherSkyHost(), dt, state, playerPos);
     this.seasonalFoliage.update(dt, elapsed, state.day, state.weather ?? 'sunny', this.treeModelMounts);
     updateRoofRunoff(this.roofRunoffStreams, dt, isRaining);
+    // Salju di genteng Blok A & Blok B hanya tampil saat cuaca salju (tanpa alokasi per frame).
+    const snowing = state.weather === 'snow';
+    updateSnowRoofCaps(this.roofSnowCaps, snowing);
+    updateSnowRoofCaps(this.blockBRoofSnowCaps, snowing);
     return isRaining;
   }
 

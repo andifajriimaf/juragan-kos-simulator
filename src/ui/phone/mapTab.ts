@@ -40,6 +40,9 @@ export function renderMapTab(st: GameState, view?: MapTabView): string {
     })
     .join('');
   const yardHasPlayer = map.player.area === 'yard';
+  // Jalur penanda di pita halaman ditempatkan di kanan label supaya tidak menimpa tulisan.
+  const yardClamped = Math.max(0, Math.min(1, (map.player.xRatio - 0.22) / 0.72));
+  const yardPinRatio = 0.18 + yardClamped * 0.64;
   return `
       <div class="phone-app-header map-header">
         <div class="phone-header-copy">
@@ -54,14 +57,16 @@ export function renderMapTab(st: GameState, view?: MapTabView): string {
           <div class="map-floor-list">${sections}</div>
           <div class="map-yard${yardHasPlayer ? ' has-player' : ''}">
             <span class="map-yard-label">Halaman &amp; Teras</span>
-            ${yardHasPlayer ? playerPinHtml(map.player.xRatio) : ''}
+            ${yardHasPlayer ? `<span class="map-yard-track">${playerPinHtml(yardPinRatio)}</span>` : ''}
           </div>
         </div>
         <div class="map-legend" aria-label="Legenda status kamar">
           <span class="map-legend-item"><span class="map-legend-dot occupied" aria-hidden="true"></span>Terisi</span>
           <span class="map-legend-item"><span class="map-legend-dot empty" aria-hidden="true"></span>Kosong</span>
           <span class="map-legend-item"><span class="map-legend-dot due" aria-hidden="true"></span>Jatuh Tempo</span>
+          <span class="map-legend-item"><span class="map-legend-player" aria-hidden="true"></span>Kamu</span>
         </div>
+        <div class="map-hint">Ketuk kamar bernomor untuk buka Kamar Kos</div>
       </div>
     `;
 }

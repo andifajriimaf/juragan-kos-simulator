@@ -143,13 +143,17 @@ test('layar Peta Kos menampilkan header, grid kamar berstatus, legenda, dan pena
   assert.match(html, /map-legend-dot occupied/);
   assert.match(html, /map-legend-dot empty/);
   assert.match(html, /map-legend-dot due/);
+  assert.match(html, /map-legend-player/);
+  assert.match(html, /map-hint/);
   assert.match(html, /Terisi/);
   assert.match(html, /Kosong/);
   assert.match(html, /Jatuh Tempo/);
+  assert.match(html, />Kamu</);
 
   // Di halaman: penanda ada di pita halaman, bukan di denah lantai.
   const yardHtml = renderMapTab(st, { playerPos: { x: 0, y: 0, z: 4 } });
   assert.match(yardHtml, /class="map-yard has-player"/);
+  assert.match(yardHtml, /map-yard-track/);
   assert.equal((yardHtml.match(/map-floor has-player/g) || []).length, 0);
   assert.equal((yardHtml.match(/data-map-player/g) || []).length, 1);
 

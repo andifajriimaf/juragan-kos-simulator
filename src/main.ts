@@ -176,6 +176,7 @@ import {
 import { updateRaycastTarget, type RaycastTargetHost } from './ui/interactions/raycastTargetSystem';
 import { launchRpgDialogue } from './ui/dialogue/rpgDialogueLauncher';
 import { launchQuickRepairMinigame } from './ui/modals/quickRepairMinigame';
+import { launchWateringMinigame } from './ui/modals/wateringMinigame';
 import { launchBrewCoffeeMinigame } from './ui/modals/brewCoffeeMinigame';
 import { launchSweepCleanMinigame } from './ui/modals/sweepCleanMinigame';
 import { isPointInsideLaundryInterior, LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './world/laundryBounds';
@@ -2402,6 +2403,27 @@ class JuraganKosGame {
     );
   }
 
+  private openWateringMinigame(
+    title: string,
+    desc: string,
+    onDone: (perfect?: boolean) => void
+  ) {
+    const self = this;
+    launchWateringMinigame(
+      {
+        get staffHired() { return Boolean(self.state.staffHired); },
+        get modalOpen() { return self.modalOpen; },
+        openModal: (t, h) => this.openModal(t, h),
+        closeModal: () => this.closeModal(),
+        recordWeeklyProgress: (k, d) => this.recordWeeklyProgress(k, d),
+        clampRating: (d) => this.clampRating(d),
+      },
+      title,
+      desc,
+      onDone
+    );
+  }
+
   private openBrewCoffeeMinigame(title: string, desc: string, onDone: () => void) {
     const self = this;
     launchBrewCoffeeMinigame(
@@ -2593,6 +2615,7 @@ class JuraganKosGame {
       recordDailyActivity: () => this.recordDailyActivity(),
       adjustTenantSatisfaction: (t, delta) => this.adjustTenantSatisfaction(t, delta),
       openQuickRepairMinigame: (title, desc, onDone) => this.openQuickRepairMinigame(title, desc, onDone),
+      openWateringMinigame: (title, desc, onDone) => this.openWateringMinigame(title, desc, onDone),
       openSweepCleanMinigame: (title, desc, onDone) => this.openSweepCleanMinigame(title, desc, onDone),
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       setPlayerHandProp: (kind, duration) => this.world.setPlayerHandProp(kind, duration),
@@ -5096,6 +5119,7 @@ class JuraganKosGame {
         },
         get isIsometric() { return self.controls.cameraMode === 'isometric'; },
         camera: this.camera,
+        get playerPos() { return self.controls.playerPos; },
         get interactables() { return self.world.interactables; },
         get stageWidth() {
           return document.body.classList.contains('auto-landscape-rotated') ? window.innerHeight : window.innerWidth;

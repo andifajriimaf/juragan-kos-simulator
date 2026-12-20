@@ -148,9 +148,9 @@ function handleDailyTaskTap(host: PhoneCallbacksHost, taskId: DailyTaskId): void
     return;
   }
   if (taskId === 'coffee') {
-    if (chores.coffeeSoldCount >= 3) {
+    if (chores.coffeeSoldCount > 0) {
       sfx.playClick();
-      host.toast('Traktir kopi sudah 3× hari ini ✓');
+      host.toast('Traktir kopi hangat hari ini sudah beres ✓');
       return;
     }
     const roomIdx = st.rooms.findIndex((r) => Boolean(r.tenant));
