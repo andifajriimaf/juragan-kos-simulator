@@ -24,7 +24,7 @@ file kelas idealnya di bawah ~600 baris dan method-nya satu kelompok fungsi.
 | `NpcDialogueUI` | `src/ui/dialogue/NpcDialogueUI.ts` | 281 | Render dialog RPG saja |
 | `JuraganPhoneUI` | `src/ui/phone/JuraganPhoneUI.ts` | 259 | Shell HP; isi tab sudah fungsi terpisah di `phone/*Tab.ts` + `screenActions.ts` |
 | `CharacterCreatorUI` | `src/ui/CharacterCreator.ts` | 400 | Pembuat karakter pemain saja; pantau bila tumbuh melewati ~600 baris |
-| `PlayerControls` | `src/controls/PlayerControls.ts` | 495 | Gerak/kamera pemain; input sentuh, desktop, kamera, collision, floor guard sudah modul sendiri. Borderline — pecah bila method kamera/input tumbuh. |
+| `PlayerControls` | `src/controls/PlayerControls.ts` | 513 | Gerak/kamera pemain; input sentuh, desktop, kamera, collision, floor guard, gerak pemain (`playerMovement.ts`), auto-align kamera (`cameraAutoAlign.ts`), orbit sinematik, & kamera bebas sudah modul sendiri. Pertahankan. |
 | `CloudSystem` | `src/world/clouds.ts` | 71 | Awan saja |
 | `NightLampHalos` | `src/world/nightLampHalos.ts` | 49 | Halo lampu malam saja |
 | `ConstructionAnimation` | `src/world/constructionAnimation.ts` | 189 | Animasi pembangunan ekspansi saja |
