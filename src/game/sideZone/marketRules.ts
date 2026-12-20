@@ -70,6 +70,16 @@ export function ensurePendingOnlineOrders(state: GameState): PendingOnlineOrder[
     if (!raw || typeof raw !== 'object') continue;
     if (raw.kind !== 'furniture' && raw.kind !== 'plant') continue;
     if (typeof raw.itemId !== 'string' || !raw.itemId) continue;
+    let canonicalLabel: string | null = null;
+    if (raw.kind === 'furniture') {
+      const spec = FURNITURE_CATALOG.find((c) => c.id === raw.itemId);
+      if (!spec) continue;
+      canonicalLabel = spec.name;
+    } else if (raw.itemId === 'bonsai' || raw.itemId === 'maple') {
+      canonicalLabel = DECOR_PLANT_LABELS[raw.itemId];
+    } else {
+      continue;
+    }
     const qty = typeof raw.quantity === 'number' && Number.isFinite(raw.quantity) ? Math.max(1, Math.floor(raw.quantity)) : 1;
     const basePrice = typeof raw.basePrice === 'number' && Number.isFinite(raw.basePrice) ? Math.max(0, Math.round(raw.basePrice)) : 0;
     const shippingFee = typeof raw.shippingFee === 'number' && Number.isFinite(raw.shippingFee) ? Math.max(0, Math.round(raw.shippingFee)) : 0;
@@ -78,7 +88,7 @@ export function ensurePendingOnlineOrders(state: GameState): PendingOnlineOrder[
       id: typeof raw.id === 'string' && raw.id ? raw.id : `ord_${orderedDay}_${i}`,
       kind: raw.kind,
       itemId: raw.itemId,
-      label: typeof raw.label === 'string' && raw.label ? raw.label : raw.itemId,
+      label: canonicalLabel,
       quantity: qty,
       basePrice,
       shippingFee,

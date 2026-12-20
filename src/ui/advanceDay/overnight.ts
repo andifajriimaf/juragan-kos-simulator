@@ -8,6 +8,7 @@ import {
 import { areAllTenantsHappy, nextHappyStreak } from '../../game/economy/dayTick.ts';
 import { settleShippingBinMorning } from '../../game/sideZone/shippingBinRules.ts';
 import { deliverPendingOnlineOrdersMorning } from '../../game/sideZone/marketRules.ts';
+import { escapeHtml } from '../html.ts';
 import type { AdvanceDayCtx } from './types.ts';
 
 /** Fase 1: ringkasan usaha sampingan, biaya operasional harian, & penalti masalah semalam. */
@@ -164,7 +165,7 @@ export function advanceDayClockAndStreak(ctx: AdvanceDayCtx): void {
   const deliveryRes = deliverPendingOnlineOrdersMorning(st);
   if (deliveryRes.delivered) {
     events.push(
-      `📦 Kurir Paket Toko Online tiba! ${deliveryRes.summaryLines.join(', ')} (${deliveryRes.totalItems} item) sudah masuk stok gudang KosKita.`
+      `📦 Kurir Paket Toko Online tiba! ${escapeHtml(deliveryRes.summaryLines.join(', '))} (${deliveryRes.totalItems} item) sudah masuk stok gudang KosKita.`
     );
   }
   host.ensureWeeklyChallenge();
