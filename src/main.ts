@@ -1884,7 +1884,10 @@ class JuraganKosGame {
       setCameraPanelOpen: (open) => this.setCameraPanelOpen(open),
       toggleCameraMode: () => this.controls.toggleCameraMode(),
       togglePhotoMode: () => this.togglePhotoMode(),
-      openBagModal: () => openLeftLotBagModal(this.leftLotBagHost()),
+      openBagModal: () => {
+        closeLeftLotFishingOverlay();
+        openLeftLotBagModal(this.leftLotBagHost());
+      },
       exitPhotoMode: () => this.exitPhotoMode(),
       startSleepSequence: () => this.startSleepSequence(),
       openPauseMenu: () => this.openPauseMenu(),
