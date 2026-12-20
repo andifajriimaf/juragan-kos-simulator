@@ -367,8 +367,8 @@ export class FishingPondBuilder {
 
     // 8. Trigger interaktif mencakup dermaga kayu & tepi danau sekitarnya
     const triggerMat = new THREE.MeshBasicMaterial({ visible: false });
-    const trigger = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.2, 3.2), triggerMat);
-    trigger.position.set(5.4, 1.1, -2.2);
+    const trigger = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.2, 3.2), triggerMat);
+    trigger.position.set(5.55, 1.1, -2.2);
     tagInteractable(trigger, {
       id: 'left_lot_fishing_spot',
       kind: 'left_lot_fishing_spot',
@@ -378,12 +378,12 @@ export class FishingPondBuilder {
     this.interactables.push(trigger);
 
     // 9. Collider badan air danau — dipisah di sekitar dermaga supaya pemain bisa berjalan
-    //    leluasa di sepanjang tepi danau & melangkah ke atas dermaga tanpa tercebur ke air.
+    //    leluasa di sepanjang tepi danau & melangkah sampai ujung papan dermaga (X = 6.89) tanpa tercebur.
     this.colliders.push(
       // Bagian utara dermaga sampai pojok
       { minX: 5.35, maxX: LAKE_MAX_X, minZ: LAKE_MIN_Z, maxZ: -3.2, floor: 1 },
-      // Air di depan ujung timur dermaga
-      { minX: 6.45, maxX: LAKE_MAX_X, minZ: -3.2, maxZ: -1.2, floor: 1 },
+      // Air di depan ujung timur dermaga (tepat di luar tepi papan dermaga X = 6.89)
+      { minX: 6.9, maxX: LAKE_MAX_X, minZ: -3.2, maxZ: -1.2, floor: 1 },
       // Bagian selatan dermaga sampai tepi jalan kampung
       { minX: 5.35, maxX: LAKE_MAX_X, minZ: -1.2, maxZ: LAKE_MAX_Z + 0.15, floor: 1 }
     );
