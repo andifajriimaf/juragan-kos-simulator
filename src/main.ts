@@ -52,6 +52,15 @@ import {
 } from './game/progressionRules';
 import { backupCurrentSave } from './game/save/saveBackup';
 import { SaveManager } from './game/save/saveManager';
+import {
+  getDefaultSaveStorage,
+  hydrateDefaultSaveStorage,
+  isCapacitorNativePlatform,
+} from './game/save/saveStorage';
+import {
+  initCapacitorLifecycle,
+  type CapacitorLifecycleHandle,
+} from './native/capacitorLifecycle';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/save/checkpoint';
 import { listSaveSlots } from './game/save/saveSlots';
 import {
@@ -480,7 +489,7 @@ class JuraganKosGame {
       }
     } else {
       this.state = createInitialState(loadDifficultyPreference(localStorage));
-      if (listSaveSlots(localStorage).some(Boolean)) {
+      if (listSaveSlots(getDefaultSaveStorage()).some(Boolean)) {
         document.getElementById('btn-load-slot-title')?.classList.remove('hidden');
       }
     }
@@ -509,8 +518,9 @@ class JuraganKosGame {
   }
 
   private lastQuotaToastAt = 0;
+  private capacitorLifecycle: CapacitorLifecycleHandle | null = null;
   private saveManager = new SaveManager(
-    localStorage,
+    getDefaultSaveStorage(),
     () => clearErrorLog(localStorage),
     () => {
       const now = performance.now();
@@ -822,6 +832,51 @@ class JuraganKosGame {
         }
       }
     }, { signal: this.uiAbort.signal });
+    // Native Capacitor lifecycle (lock landscape, auto-pause/mute background, & tombol Back Android in-game).
+    const self = this;
+    void initCapacitorLifecycle({
+      get started() {
+        return self.started;
+      },
+      get dialogueVisible() {
+        return self.dialogue.visible;
+      },
+      get modalOpen() {
+        return self.modalOpen;
+      },
+      get phoneVisible() {
+        return self.phone.visible;
+      },
+      closeDialogue: () => this.dialogue.close(),
+      closeModal: () => {
+        if (!this.elPauseOverlay.classList.contains('hidden')) {
+          this.closePauseMenu();
+        } else {
+          this.closeModal();
+        }
+      },
+      closePhone: () => this.phone.close(),
+      openExitConfirmModal: (onConfirmExit) => this.openNativeExitConfirmModal(onConfirmExit),
+      flushSaveNow: () => this.flushSaveNow(),
+      flushNativeStorage: () => getDefaultSaveStorage().flushPendingWrites(),
+      pauseForBackground: () => {
+        this.isBackgrounded = true;
+        sfx.pauseForBackground();
+      },
+      resumeFromBackground: () => {
+        this.isBackgrounded = false;
+        sfx.resumeFromBackground();
+        if (this.started && ensureStoryProgress(this.state).prologueSeen) {
+          this.maybeShowRetentionWelcomeModal();
+        }
+      },
+    }).then((handle) => {
+      if (this.disposed) {
+        void handle.dispose();
+      } else {
+        this.capacitorLifecycle = handle;
+      }
+    });
     // Android / WebView Hardware Back guard: tutup modal/HP aktif atau buka Menu Pause (jangan langsung keluar game).
     try {
       window.history.pushState({ koskitaGuard: true }, '');
@@ -5299,10 +5354,36 @@ class JuraganKosGame {
   private readonly uiAbort = new AbortController();
   private disposed = false;
 
+  /** Modal konfirmasi keluar in-game untuk tombol Back Android di aplikasi native Capacitor (tanpa window.confirm). */
+  private openNativeExitConfirmModal(onConfirmExit: () => void): void {
+    sfx.playClick();
+    this.openModal(
+      'Keluar dari KosKita?',
+      `<div class="setting-card">
+        <p class="setting-hint">Progres kosanmu akan disimpan otomatis sebelum aplikasi ditutup.</p>
+        <div class="newgame-diff-actions">
+          <button id="btn-native-exit-cancel" class="btn-secondary" type="button">Lanjut Main</button>
+          <button id="btn-native-exit-confirm" class="btn-danger" type="button">Simpan &amp; Keluar</button>
+        </div>
+      </div>`
+    );
+    document.getElementById('btn-native-exit-cancel')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.closeModal();
+    });
+    document.getElementById('btn-native-exit-confirm')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.closeModal();
+      onConfirmExit();
+    });
+  }
+
   /** Tears down the game: stops the render loop, input listeners, world GPU resources, and the renderer. Safe to call once on page unload (non-persisted). */
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    void this.capacitorLifecycle?.dispose();
+    this.capacitorLifecycle = null;
     this.viewportResizeObserver?.disconnect();
     this.viewportResizeObserver = null;
     this.uiAbort.abort();
@@ -6071,7 +6152,15 @@ requestAnimationFrame(() => {
   requestAnimationFrame(() => {
     // `?seed=123` membuat urutan acak bisa diulang untuk reproduksi bug; tanpa seed tidak berubah apa pun.
     installSeededRandomFromQuery(window.location.search);
-    new JuraganKosGame();
+    if (isCapacitorNativePlatform()) {
+      void hydrateDefaultSaveStorage()
+        .catch(() => {})
+        .finally(() => {
+          new JuraganKosGame();
+        });
+    } else {
+      new JuraganKosGame();
+    }
   });
 });
 
