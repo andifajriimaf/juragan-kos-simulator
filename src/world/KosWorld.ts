@@ -133,6 +133,7 @@ import { buildFloor2BlockAGroup } from './floor2Builder';
 import { buildStarterKumuhDetailsGroup } from './starterKumuhBuilder';
 import { syncLayoutFacadeState, type LayoutFacadeSyncHost } from './layoutFacadeSync';
 import { syncRoomShellState, syncTenantPlacementState, type RoomTenantSyncHost } from './roomTenantSync';
+import { fillAllCollidersFrom, type ColliderFillHost } from './colliderFill';
 import {
   syncLaundryCustomersVisuals,
   type DepartingLaundryCustomerEntry,
@@ -3315,106 +3316,45 @@ export class KosWorld {
   }
 
   /** Zero-allocation combined collider fill for PlayerControls.update() (avoids per-frame array/object GC churn). */
+  private _colliderFillHost: ColliderFillHost | null = null;
+
+  /** Collider aktif frame ini (statis + kendaraan + aktor) — isinya di `./colliderFill.ts`. */
   public fillAllColliders(out: AABB[]): AABB[] {
-    out.length = 0;
-    for (let i = 0; i < this.colliders.length; i++) {
-      out.push(this.colliders[i]);
+    let host = this._colliderFillHost;
+    if (!host) {
+      const self = this;
+      host = {
+        colliders: this.colliders,
+        dynamicColliderPool: this.dynamicColliderPool,
+        get trafficVehicles() { return self.trafficVehicles; },
+        get ojolScooter() { return self.ojolScooter; },
+        get trashMeshes() { return self.trashMeshes; },
+        get departingOjol() { return self.departingOjol; },
+        get rooms() { return self.rooms; },
+        get prospectiveRig() { return self.prospectiveRig; },
+        get staffRig() { return self.staffRig; },
+        get laundryStaffRig() { return self.laundryStaffRig; },
+        get pakRtRig() { return self.pakRtRig; },
+        get nightGuestRig() { return self.nightGuestRig; },
+        get movingInTenant() { return self.movingInTenant; },
+        get ojolRig() { return self.ojolRig; },
+        get rivalSomadRig() { return self.rivalSomadRig; },
+        get buDewiRig() { return self.buDewiRig; },
+        get departingProspective() { return self.departingProspective; },
+        get departingNightGuest() { return self.departingNightGuest; },
+        get petCatGroup() { return self.petCatGroup; },
+        get petDogGroup() { return self.petDogGroup; },
+        get streetWalkers() { return self.streetWalkers; },
+        get laundryCustomerVisuals() { return self.laundryCustomerVisuals; },
+        get warungCustomerVisuals() { return self.warungCustomerVisuals; },
+        get departingWarungCustomers() { return self.departingWarungCustomers; },
+        get departingLaundryCustomers() { return self.departingLaundryCustomers; },
+        isInVisibleScene: (obj) => this.isInVisibleScene(obj),
+        getActorWorldPos: (obj) => this.getActorWorldPos(obj),
+      };
+      this._colliderFillHost = host;
     }
-    let poolIdx = 0;
-    const allocBox = (minX: number, maxX: number, minZ: number, maxZ: number, floor: 1 | 2) => {
-      let box = this.dynamicColliderPool[poolIdx];
-      if (!box) {
-        box = { minX, maxX, minZ, maxZ, floor };
-        this.dynamicColliderPool[poolIdx] = box;
-      } else {
-        box.minX = minX;
-        box.maxX = maxX;
-        box.minZ = minZ;
-        box.maxZ = maxZ;
-        box.floor = floor;
-      }
-      poolIdx++;
-      out.push(box);
-    };
-    for (let i = 0; i < this.trafficVehicles.length; i++) {
-      const v = this.trafficVehicles[i];
-      if (!v.group.visible) continue;
-      allocBox(
-        v.group.position.x - v.halfLen,
-        v.group.position.x + v.halfLen,
-        v.laneZ - v.halfWidth,
-        v.laneZ + v.halfWidth,
-        1
-      );
-    }
-    // Ojol courier scooter (parked/riding/departing): yaw-aware AABB so the whole bike
-    // is solid, not just the center circle — previously the ends could be walked through.
-    const pushScooter = (grp: THREE.Group) => {
-      const yaw = grp.rotation.y;
-      const fx = Math.sin(yaw);
-      const fz = Math.cos(yaw);
-      const ex = Math.abs(fx) * 0.95 + Math.abs(fz) * 0.3;
-      const ez = Math.abs(fz) * 0.95 + Math.abs(fx) * 0.3;
-      const p = grp.position;
-      allocBox(p.x - ex, p.x + ex, p.z - ez, p.z + ez, 1);
-    };
-    if (this.ojolScooter?.group.visible) pushScooter(this.ojolScooter.group);
-    // Active trash piles are solid little heaps you bump into, not walk through.
-    for (const grp of this.trashMeshes.values()) {
-      if (!grp.visible) continue;
-      const p = grp.position;
-      allocBox(p.x - 0.4, p.x + 0.4, p.z - 0.4, p.z + 0.4, 1);
-    }
-    if (this.departingOjol?.scooter?.group.visible) pushScooter(this.departingOjol.scooter.group);
-    const pushChar = (pos: THREE.Vector3, visible = true) => {
-      if (!visible) return;
-      const inDoorway = pos.z > -4.05 && pos.z < -2.85;
-      const half = inDoorway ? 0.16 : 0.28;
-      allocBox(pos.x - half, pos.x + half, pos.z - half, pos.z + half, pos.y > 1.8 ? 2 : 1);
-    };
-    for (let i = 0; i < this.rooms.length; i++) {
-      const rv = this.rooms[i];
-      if (rv.tenantRig && rv.tenantRig.group.visible) {
-        pushChar(rv.tenantRig.group.position, true);
-      }
-    }
-    if (this.prospectiveRig && this.prospectiveRig.group.visible) {
-      pushChar(this.prospectiveRig.group.position, true);
-    }
-    if (this.staffRig && this.staffRig.group.visible) {
-      pushChar(this.staffRig.group.position, true);
-    }
-    for (let i = 0; i < this.streetWalkers.length; i++) {
-      const w = this.streetWalkers[i];
-      pushChar(w.rig.group.position, w.rig.group.visible);
-    }
-    // Full cast pass-through guard: every other rigged character/group that can stand
-    // or walk in the world also blocks the player.
-    if (this.laundryStaffRig) pushChar(this.laundryStaffRig.group.position, this.laundryStaffRig.group.visible);
-    if (this.pakRtRig) pushChar(this.pakRtRig.group.position, this.pakRtRig.group.visible);
-    if (this.nightGuestRig) pushChar(this.nightGuestRig.group.position, this.nightGuestRig.group.visible);
-    if (this.movingInTenant) pushChar(this.movingInTenant.rig.group.position, true);
-    if (this.ojolRig) pushChar(this.ojolRig.group.position, this.ojolRig.group.visible);
-    if (this.departingOjol) pushChar(this.departingOjol.rig.group.position, this.departingOjol.rig.group.visible);
-    if (this.rivalSomadRig) pushChar(this.rivalSomadRig.group.position, this.rivalSomadRig.group.visible);
-    if (this.buDewiRig) pushChar(this.buDewiRig.group.position, this.buDewiRig.group.visible);
-    if (this.departingProspective) pushChar(this.departingProspective.rig.group.position, this.departingProspective.rig.group.visible);
-    if (this.departingNightGuest) pushChar(this.departingNightGuest.rig.group.position, this.departingNightGuest.rig.group.visible);
-    if (this.petCatGroup) pushChar(this.petCatGroup.position, this.petCatGroup.visible);
-    if (this.petDogGroup) pushChar(this.petDogGroup.position, this.petDogGroup.visible);
-    const pushObjChar = (obj: THREE.Object3D | null | undefined) => {
-      if (!obj || !this.isInVisibleScene(obj)) return;
-      pushChar(this.getActorWorldPos(obj), true);
-    };
-    for (const vis of this.laundryCustomerVisuals.values()) {
-      pushObjChar(vis.root);
-    }
-    for (const vis of this.warungCustomerVisuals.values()) {
-      pushObjChar(vis.rig?.group ?? vis.root);
-    }
-    for (const dep of this.departingWarungCustomers) pushObjChar(dep.root);
-    for (const dep of this.departingLaundryCustomers) pushObjChar(dep.root);
-    return out;
+    return fillAllCollidersFrom(host, out);
   }
 
   /** Live AABB colliders for moving traffic vehicles so Juragan can NEVER walk through cars or motorbikes! */
