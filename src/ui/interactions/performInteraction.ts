@@ -73,6 +73,11 @@ export interface PerformInteractionHost {
   openLeftLotExpansion(plotId: LeftLotExpansionPlotId): void;
   openMarketSeedShop(): void;
   openMarketFishingShop(): void;
+  openMarketFurnitureShop(): void;
+  openMarketElectronicsShop(): void;
+  openMarketSanitationShop(): void;
+  openMarketDecorMaterialShop(): void;
+  openMarketPetShop(): void;
   toast(msg: string, kind?: 'ok' | 'warn' | 'danger'): void;
 }
 
@@ -135,6 +140,26 @@ export function dispatchWorldInteraction(
     }
     case 'market_fishing_shop': {
       host.openMarketFishingShop();
+      break;
+    }
+    case 'market_furniture_shop': {
+      host.openMarketFurnitureShop();
+      break;
+    }
+    case 'market_electronics_shop': {
+      host.openMarketElectronicsShop();
+      break;
+    }
+    case 'market_sanitation_shop': {
+      host.openMarketSanitationShop();
+      break;
+    }
+    case 'market_decor_material_shop': {
+      host.openMarketDecorMaterialShop();
+      break;
+    }
+    case 'market_pet_shop': {
+      host.openMarketPetShop();
       break;
     }
     case 'street_end_locked': {

@@ -2,9 +2,24 @@
 // 1. Kios Bibit & Tani RT 04 (beli stok bibit sayur & Pupuk Subur)
 // 2. Toko Pancing & Tas RT 04 (beli Joran Pemula, Upgrade Joran Pro, & Upgrade Tas 10 -> 20 -> 35)
 
-import type { GameState, GardenCropId } from '../../types.ts';
-import { formatRp as formatRupiah } from '../../data/data.ts';
+import type {
+  FurnitureType,
+  GameState,
+  GardenCropId,
+  GlobalUpgradeType,
+  KosThemeId,
+  YardDecorId,
+} from '../../types.ts';
+import {
+  EXTERIOR_PAINT_CATALOG,
+  FURNITURE_CATALOG,
+  GLOBAL_UPGRADES,
+  KOS_THEME_CATALOG,
+  YARD_DECOR_CATALOG,
+  formatRp as formatRupiah,
+} from '../../data/data.ts';
 import { sfx } from '../../audio/index.ts';
+import { escapeHtml } from '../html.ts';
 import {
   FERTILIZER_PRICE,
   GARDEN_CROP_LIST,
@@ -20,6 +35,18 @@ import {
   getFishingRodTier,
 } from '../../game/sideZone/fishingRules.ts';
 import { getBagStatus, upgradeBagInShop } from '../../game/sideZone/bagRules.ts';
+import {
+  DECOR_PLANT_LABELS,
+  DECOR_PLANT_PRICES,
+  buyFurnitureInMarket,
+  buyPlantInMarket,
+} from '../../game/sideZone/marketRules.ts';
+import {
+  TOOL_UPGRADE_CATALOG,
+  buyToolUpgrade,
+  canBuyToolUpgrade,
+  isToolUpgradeOwned,
+} from '../../game/core/automationUpgrades.ts';
 
 export type MarketBankTxCategory = 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya';
 
@@ -31,6 +58,11 @@ export interface MarketShopModalHost {
   logBankTx(title: string, amount: number, category: MarketBankTxCategory): void;
   syncAndSave(): void;
   refreshPhone(): void;
+  buyGlobalUpgrade?: (id: GlobalUpgradeType) => void;
+  buyExteriorPaint?: (paintId: NonNullable<GameState['exteriorPaint']>) => void;
+  buyOrEquipKosTheme?: (themeId: KosThemeId) => void;
+  buyYardDecor?: (decorId: YardDecorId) => void;
+  openAdoptPetModal?: (kind: 'cat' | 'dog', price: number) => void;
 }
 
 export function openMarketSeedShopModal(host: MarketShopModalHost): void {
@@ -306,4 +338,384 @@ export function openMarketFishingShopModal(host: MarketShopModalHost): void {
   document.getElementById('btn-market-fish-close')?.addEventListener('click', () => {
     host.closeModal();
   });
+}
+
+function renderMarketFurnitureRows(st: GameState, ids: readonly FurnitureType[]): string {
+  return ids
+    .map((id) => {
+      const spec = FURNITURE_CATALOG.find((c) => c.id === id);
+      if (!spec) return '';
+      const stock = st.inventory[id] ?? 0;
+      const cost1 = st.testMode ? 0 : spec.price;
+      const canBuy1 = st.money >= cost1;
+      return `
+        <div class="card-row" style="justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:700;font-size:13.5px;color:#1c1917;">
+              ${spec.name}
+              <span class="pill-tag" style="margin-left:4px;">Stok: ${stock}</span>
+            </div>
+            <div style="font-size:11.5px;color:#57534e;">
+              +${formatRupiah(spec.rentBonus * 4)}/10 hr &bull; <b>${formatRupiah(spec.price)}</b> (tanpa ongkir)
+            </div>
+          </div>
+          <button type="button" class="btn-success" data-mkt-buy-furn="${id}" ${canBuy1 ? '' : 'disabled'} style="padding:7px 12px;font-size:12px;white-space:nowrap;">
+            Beli (${formatRupiah(spec.price)})
+          </button>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function bindMarketFurnitureBuyButtons(host: MarketShopModalHost, reopen: () => void): void {
+  document.querySelectorAll<HTMLButtonElement>('[data-mkt-buy-furn]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.mktBuyFurn as FurnitureType | undefined;
+      if (!id) return;
+      const st = host.currentState();
+      const res = buyFurnitureInMarket(st, id, 1);
+      if (!res.ok) {
+        sfx.playAlert();
+        host.toast(res.reason ?? 'Gagal membeli barang.', 'warn');
+        return;
+      }
+      if ((res.costPaid ?? 0) > 0) {
+        host.logBankTx(`Beli ${res.label ?? id} (Pasar RT 04)`, -(res.costPaid ?? 0), 'belanja');
+      }
+      sfx.playPlace();
+      host.syncAndSave();
+      host.refreshPhone();
+      host.toast(`🛍️ ${res.label ?? id} masuk stok gudang! (Stok: ${res.newStock ?? 1})`);
+      reopen();
+    });
+  });
+}
+
+/** 3. Toko Furnitur & Mebel Pasar RT 04: kasur, kasur_mewah, meja, meja_bagus, lemari. */
+export function openMarketFurnitureShopModal(host: MarketShopModalHost): void {
+  const st = host.currentState();
+  const ids: readonly FurnitureType[] = ['kasur', 'kasur_mewah', 'meja', 'meja_bagus', 'lemari'];
+  const html = `
+    <p style="font-size:12.5px;color:#57534e;margin:0 0 10px;">
+      Beli furnitur <b>harga normal (0% ongkir)</b> langsung masuk stok gudang & siap dipasang di kamar KosKita! Saldo: <b>${formatRupiah(st.money)}</b>
+    </p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      ${renderMarketFurnitureRows(st, ids)}
+    </div>
+    <div class="btn-row" style="margin-top:12px;">
+      <button type="button" class="btn-secondary" id="btn-market-cat-close">Tutup</button>
+    </div>
+  `;
+  host.openModal('🛋️ Toko Furnitur & Mebel RT 04', html);
+  bindMarketFurnitureBuyButtons(host, () => openMarketFurnitureShopModal(host));
+  document.getElementById('btn-market-cat-close')?.addEventListener('click', () => host.closeModal());
+}
+
+/** 4. Toko Elektronik RT 04: kipas, ac, plus fasilitas elektronik (WiFi Pro, CCTV, Lift, Penyiram Otomatis). */
+export function openMarketElectronicsShopModal(host: MarketShopModalHost): void {
+  const st = host.currentState();
+  const furnIds: readonly FurnitureType[] = ['kipas', 'ac'];
+  const elecUpgradeIds: readonly GlobalUpgradeType[] = ['wifi_pro', 'dispenser_bersama', 'lift'];
+  const upgRows = elecUpgradeIds
+    .map((uid) => {
+      const upg = GLOBAL_UPGRADES.find((u) => u.id === uid);
+      if (!upg) return '';
+      const owned = Boolean(st.upgrades[uid]);
+      const needsBlockB = uid === 'lift' && (!st.upgrades.lahan_baru || !st.upgrades.lantai_2);
+      const canBuy = !owned && !needsBlockB && (st.testMode || st.money >= upg.price);
+      return `
+        <div class="card-row" style="justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:700;font-size:13.5px;color:#1c1917;">${upg.name}</div>
+            <div style="font-size:11.5px;color:#57534e;">${upg.description}${needsBlockB ? ' (Butuh Blok B & Lt.2)' : ''}</div>
+          </div>
+          <button type="button" class="${owned ? 'btn-secondary' : 'btn-success'}" data-mkt-buy-upg="${uid}" ${canBuy ? '' : 'disabled'} style="padding:7px 12px;font-size:12px;white-space:nowrap;">
+            ${owned ? 'Terpasang ✓' : formatRupiah(upg.price)}
+          </button>
+        </div>
+      `;
+    })
+    .join('');
+
+  const sprinkler = TOOL_UPGRADE_CATALOG.autoSprinkler;
+  const sprinklerOwned = isToolUpgradeOwned(st, 'autoSprinkler');
+  const sprinklerCheck = canBuyToolUpgrade(st, 'autoSprinkler');
+
+  const html = `
+    <p style="font-size:12.5px;color:#57534e;margin:0 0 10px;">
+      Elektronik kamar & fasilitas pintar langsung aktif tanpa ongkir! Saldo: <b>${formatRupiah(st.money)}</b>
+    </p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      ${renderMarketFurnitureRows(st, furnIds)}
+      ${upgRows}
+      <div class="card-row" style="justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;">
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:700;font-size:13.5px;color:#1c1917;">${sprinkler.icon} ${sprinkler.name}</div>
+          <div style="font-size:11.5px;color:#57534e;">${sprinkler.description}</div>
+        </div>
+        <button type="button" class="${sprinklerOwned ? 'btn-secondary' : 'btn-success'}" id="btn-mkt-sprinkler" ${sprinklerOwned || !sprinklerCheck.ok ? 'disabled' : ''} style="padding:7px 12px;font-size:12px;white-space:nowrap;">
+          ${sprinklerOwned ? 'Terpasang ✓' : formatRupiah(sprinkler.price)}
+        </button>
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top:12px;">
+      <button type="button" class="btn-secondary" id="btn-market-cat-close">Tutup</button>
+    </div>
+  `;
+  host.openModal('❄️ Toko Elektronik RT 04', html);
+  bindMarketFurnitureBuyButtons(host, () => openMarketElectronicsShopModal(host));
+  document.querySelectorAll<HTMLButtonElement>('[data-mkt-buy-upg]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const uid = btn.dataset.mktBuyUpg as GlobalUpgradeType | undefined;
+      if (!uid || !host.buyGlobalUpgrade) return;
+      host.buyGlobalUpgrade(uid);
+      openMarketElectronicsShopModal(host);
+    });
+  });
+  document.getElementById('btn-mkt-sprinkler')?.addEventListener('click', () => {
+    const res = buyToolUpgrade(host.currentState(), 'autoSprinkler');
+    if (!res.ok) {
+      sfx.playAlert();
+      host.toast(res.reason ?? 'Gagal memasang Penyiram Otomatis.', 'warn');
+      return;
+    }
+    if (res.cost > 0) host.logBankTx(`Beli ${sprinkler.name} (Pasar RT 04)`, -res.cost, 'belanja');
+    sfx.playCheer();
+    host.syncAndSave();
+    host.refreshPhone();
+    host.toast(`🚿 ${sprinkler.name} aktif di Kebun KosKita!`);
+    openMarketElectronicsShopModal(host);
+  });
+  document.getElementById('btn-market-cat-close')?.addEventListener('click', () => host.closeModal());
+}
+
+/** 5. Toko Sanitasi & Kamar Mandi RT 04: kloset, shower, wastafel. */
+export function openMarketSanitationShopModal(host: MarketShopModalHost): void {
+  const st = host.currentState();
+  const ids: readonly FurnitureType[] = ['kloset', 'shower', 'wastafel'];
+  const html = `
+    <p style="font-size:12.5px;color:#57534e;margin:0 0 10px;">
+      Perlengkapan kamar mandi <b>harga normal Pasar (0% ongkir)</b> langsung masuk stok gudang! Saldo: <b>${formatRupiah(st.money)}</b>
+    </p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      ${renderMarketFurnitureRows(st, ids)}
+    </div>
+    <div class="btn-row" style="margin-top:12px;">
+      <button type="button" class="btn-secondary" id="btn-market-cat-close">Tutup</button>
+    </div>
+  `;
+  host.openModal('🚿 Toko Sanitasi & K. Mandi RT 04', html);
+  bindMarketFurnitureBuyButtons(host, () => openMarketSanitationShopModal(host));
+  document.getElementById('btn-market-cat-close')?.addEventListener('click', () => host.closeModal());
+}
+
+/** 6. Toko Cat, Dekor & Material RT 04: dekor kamar, tanaman halaman, cat luar, renovasi bangunan, tema & dekor taman. */
+export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): void {
+  const st = host.currentState();
+  const decorIds: readonly FurnitureType[] = ['karpet', 'tanaman', 'poster'];
+  const plantStock = st.plantStock ?? { bonsai: 0, maple: 0 };
+  const plantRows = (['bonsai', 'maple'] as const)
+    .map((kind) => {
+      const price = DECOR_PLANT_PRICES[kind];
+      const canBuy = st.testMode || st.money >= price;
+      return `
+        <div class="card-row" style="justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:700;font-size:13.5px;color:#1c1917;">
+              ${kind === 'maple' ? '🍁' : '🪴'} ${DECOR_PLANT_LABELS[kind]}
+              <span class="pill-tag" style="margin-left:4px;">Stok: ${plantStock[kind] || 0}</span>
+            </div>
+            <div style="font-size:11.5px;color:#57534e;">Tanaman hias halaman KosKita · Harga Pasar ${formatRupiah(price)}</div>
+          </div>
+          <button type="button" class="btn-success" data-mkt-buy-plant="${kind}" ${canBuy ? '' : 'disabled'} style="padding:7px 12px;font-size:12px;white-space:nowrap;">
+            Beli (${formatRupiah(price)})
+          </button>
+        </div>
+      `;
+    })
+    .join('');
+
+  const renovIds: readonly GlobalUpgradeType[] = [
+    'rak_sepatu',
+    'jemuran_bersama',
+    'lantai_2',
+    'lahan_baru',
+    'fasad_mewah',
+    'taman_mewah',
+    'kolam_mewah',
+  ];
+  const renovRows = renovIds
+    .map((uid) => {
+      const upg = GLOBAL_UPGRADES.find((u) => u.id === uid);
+      if (!upg) return '';
+      const owned = Boolean(st.upgrades[uid]);
+      const canBuy = !owned && (st.testMode || st.money >= upg.price);
+      return `
+        <div class="card-row" style="justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:700;font-size:13px;color:#1c1917;">🏗️ ${upg.name}</div>
+            <div style="font-size:11.5px;color:#57534e;">${upg.description}</div>
+          </div>
+          <button type="button" class="${owned ? 'btn-secondary' : 'btn-success'}" data-mkt-buy-upg="${uid}" ${canBuy ? '' : 'disabled'} style="padding:6px 10px;font-size:12px;white-space:nowrap;">
+            ${owned ? 'Aktif ✓' : formatRupiah(upg.price)}
+          </button>
+        </div>
+      `;
+    })
+    .join('');
+
+  const extPaintBtns = EXTERIOR_PAINT_CATALOG.map((p) => {
+    const active = (st.exteriorPaint || 'default') === p.id;
+    const canBuy = !active && (st.testMode || st.money >= p.price);
+    return `<button type="button" class="${active ? 'btn-secondary' : 'btn-success'}" data-mkt-ext-paint="${p.id}" ${canBuy ? '' : 'disabled'} style="padding:6px 10px;font-size:11.5px;">${p.name}${active ? ' ✓' : ` (${formatRupiah(p.price)})`}</button>`;
+  }).join('');
+
+  const themeBtns = KOS_THEME_CATALOG.map((t) => {
+    const owned = t.id === 'klasik' || Boolean(st.unlockedThemes?.includes(t.id));
+    const equipped = (st.kosTheme || 'klasik') === t.id;
+    const canBuy = equipped ? false : owned || st.testMode || st.money >= t.price;
+    return `<button type="button" class="${equipped ? 'btn-secondary' : 'btn-success'}" data-mkt-theme="${t.id}" ${canBuy ? '' : 'disabled'} style="padding:6px 10px;font-size:11.5px;">${t.name}${equipped ? ' (Aktif)' : owned ? ' (Pasang)' : ` (${formatRupiah(t.price)})`}</button>`;
+  }).join('');
+
+  const decorYardBtns = YARD_DECOR_CATALOG.map((d) => {
+    const owned = Boolean(st.yardDecor?.[d.id]);
+    const canBuy = !owned && (st.testMode || st.money >= d.price);
+    return `<button type="button" class="${owned ? 'btn-secondary' : 'btn-success'}" data-mkt-yard-decor="${d.id}" ${canBuy ? '' : 'disabled'} style="padding:6px 10px;font-size:11.5px;">${d.name}${owned ? ' ✓' : ` (${formatRupiah(d.price)})`}</button>`;
+  }).join('');
+
+  const html = `
+    <p style="font-size:12.5px;color:#57534e;margin:0 0 10px;">
+      Dekor kamar, tanaman hias, cat luar, tema, & paket material renovasi langsung aktif (0% ongkir)! Saldo: <b>${formatRupiah(st.money)}</b>
+    </p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      ${renderMarketFurnitureRows(st, decorIds)}
+      ${plantRows}
+      ${renovRows}
+      <div class="card-row" style="flex-direction:column;align-items:stretch;gap:6px;padding:10px 12px;">
+        <div style="font-weight:700;font-size:13px;color:#1c1917;">🎨 Cat Luar Bangunan Kos</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">${extPaintBtns}</div>
+      </div>
+      <div class="card-row" style="flex-direction:column;align-items:stretch;gap:6px;padding:10px 12px;">
+        <div style="font-weight:700;font-size:13px;color:#1c1917;">🏛️ Tema Arsitektur KosKita</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">${themeBtns}</div>
+      </div>
+      <div class="card-row" style="flex-direction:column;align-items:stretch;gap:6px;padding:10px 12px;">
+        <div style="font-weight:700;font-size:13px;color:#1c1917;">🏡 Dekorasi Halaman & Taman</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">${decorYardBtns}</div>
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top:12px;">
+      <button type="button" class="btn-secondary" id="btn-market-cat-close">Tutup</button>
+    </div>
+  `;
+  host.openModal('🎨 Toko Cat, Dekor & Material RT 04', html);
+  bindMarketFurnitureBuyButtons(host, () => openMarketDecorMaterialShopModal(host));
+  document.querySelectorAll<HTMLButtonElement>('[data-mkt-buy-plant]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const kind = btn.dataset.mktBuyPlant === 'maple' ? 'maple' : 'bonsai';
+      const res = buyPlantInMarket(host.currentState(), kind);
+      if (!res.ok) {
+        sfx.playAlert();
+        host.toast(res.reason ?? 'Gagal membeli tanaman.', 'warn');
+        return;
+      }
+      if ((res.costPaid ?? 0) > 0) {
+        host.logBankTx(`Beli ${res.label ?? kind} (Pasar RT 04)`, -(res.costPaid ?? 0), 'belanja');
+      }
+      sfx.playPlace();
+      host.syncAndSave();
+      host.refreshPhone();
+      host.toast(`🪴 ${res.label} masuk stok! (Stok: ${res.newStock ?? 1})`);
+      openMarketDecorMaterialShopModal(host);
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-mkt-buy-upg]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const uid = btn.dataset.mktBuyUpg as GlobalUpgradeType | undefined;
+      if (!uid || !host.buyGlobalUpgrade) return;
+      host.buyGlobalUpgrade(uid);
+      openMarketDecorMaterialShopModal(host);
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-mkt-ext-paint]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pid = btn.dataset.mktExtPaint as NonNullable<GameState['exteriorPaint']> | undefined;
+      if (!pid || !host.buyExteriorPaint) return;
+      host.buyExteriorPaint(pid);
+      openMarketDecorMaterialShopModal(host);
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-mkt-theme]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tid = btn.dataset.mktTheme as KosThemeId | undefined;
+      if (!tid || !host.buyOrEquipKosTheme) return;
+      host.buyOrEquipKosTheme(tid);
+      openMarketDecorMaterialShopModal(host);
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-mkt-yard-decor]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const did = btn.dataset.mktYardDecor as YardDecorId | undefined;
+      if (!did || !host.buyYardDecor) return;
+      host.buyYardDecor(did);
+      openMarketDecorMaterialShopModal(host);
+    });
+  });
+  document.getElementById('btn-market-cat-close')?.addEventListener('click', () => host.closeModal());
+}
+
+/** 7. Pet Shop RT 04: adopsi peliharaan langsung (Kucing Kampung & Anjing Kampung). */
+export function openMarketPetShopModal(host: MarketShopModalHost): void {
+  const st = host.currentState();
+  const catOwned = Boolean(st.hasPetCat || st.petCatName);
+  const dogOwned = Boolean(st.hasPetDog || st.petDogName);
+  const catNameSafe = escapeHtml(st.petCatName || 'Kucing Kos');
+  const dogNameSafe = escapeHtml(st.petDogName || 'Anjing Pug');
+  const petOffers: readonly { kind: 'cat' | 'dog'; ico: string; name: string; desc: string; price: number; owned: boolean; ownedLabel: string }[] = [
+    { kind: 'cat', ico: '🐱', name: 'Kucing Kampung Oren', desc: 'Manja & bikin penghuni makin betah di halaman kos.', price: 350_000, owned: catOwned, ownedLabel: catNameSafe },
+    { kind: 'dog', ico: '🐶', name: 'Anjing Kampung Setia', desc: 'Menjaga halaman kos & ramah menyapa penghuni.', price: 450_000, owned: dogOwned, ownedLabel: dogNameSafe },
+  ];
+  const rows = petOffers
+    .map((p) => {
+      const canBuy = !p.owned && (st.testMode || st.money >= p.price);
+      return `
+        <div class="card-row" style="justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:700;font-size:13.5px;color:#1c1917;">${p.ico} ${p.name}</div>
+            <div style="font-size:11.5px;color:#57534e;">${p.desc}</div>
+          </div>
+          <button type="button" class="${p.owned ? 'btn-secondary' : 'btn-success'}" data-mkt-adopt-pet="${p.kind}" data-mkt-pet-price="${p.price}" ${canBuy ? '' : 'disabled'} style="padding:7px 12px;font-size:12px;white-space:nowrap;">
+            ${p.owned ? `Dipelihara (${p.ownedLabel})` : `Adopsi ${formatRupiah(p.price)}`}
+          </button>
+        </div>
+      `;
+    })
+    .join('');
+
+  const adoptedLabels = [catOwned ? `🐱 ${catNameSafe}` : '', dogOwned ? `🐶 ${dogNameSafe}` : '']
+    .filter(Boolean)
+    .join(', ');
+
+  const html = `
+    <p style="font-size:12.5px;color:#57534e;margin:0 0 10px;">
+      ${adoptedLabels ? `Peliharaan di KosKita: <b>${adoptedLabels}</b>. ` : ''}Adopsi sahabat berbulu langsung di Pet Shop RT 04! Saldo: <b>${formatRupiah(st.money)}</b>
+    </p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      ${rows}
+    </div>
+    <div class="btn-row" style="margin-top:12px;">
+      <button type="button" class="btn-secondary" id="btn-market-cat-close">Tutup</button>
+    </div>
+  `;
+  host.openModal('🐾 Pet Shop RT 04', html);
+  document.querySelectorAll<HTMLButtonElement>('[data-mkt-adopt-pet]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const kind = btn.dataset.mktAdoptPet === 'dog' ? 'dog' : 'cat';
+      const price = Number(btn.dataset.mktPetPrice ?? 0);
+      if (!host.openAdoptPetModal) return;
+      host.openAdoptPetModal(kind, price);
+    });
+  });
+  document.getElementById('btn-market-cat-close')?.addEventListener('click', () => host.closeModal());
 }

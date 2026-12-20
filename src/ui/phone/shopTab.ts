@@ -23,6 +23,7 @@ import {
 } from '../../game/economy/staffSalary.ts';
 import { escapeHtml } from '../html.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
+import { computeOnlinePrice, getPendingOnlineOrderCount, hasPendingOnlineOrder } from '../../game/sideZone/marketRules.ts';
 import {
   canBuyStaffAutomation,
   canBuyToolUpgrade,
@@ -209,18 +210,31 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
     const installed = items.filter((item) => !!activeRoom.furniture[item.id]);
     const showInstalled = !!view.showInstalledItems;
 
+    const pendingOrdersCount = getPendingOnlineOrderCount(st);
+    const shippingBannerHtml = `
+      <div style="font-size:11px;line-height:1.35;padding:7px 10px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;margin-bottom:8px;">
+        🚚 <b>Toko Online HP (+15% ongkir · paket tiba besok pagi)</b>. Beli langsung tanpa ongkir di <b>Pasar RT 04</b>!${
+          pendingOrdersCount > 0
+            ? ` <span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#fb923c;color:#fff;font-weight:700;">📦 ${pendingOrdersCount} dikirim</span>`
+            : ''
+        }
+      </div>
+    `;
+
     const buyableHtml =
       buyable.length > 0
         ? `
+          ${shippingBannerHtml}
           <div class="shop-sec-head">
-            <span>Bisa Dibeli</span>
+            <span>Bisa Dipesan / Pasang Stok</span>
             <span class="shop-sec-badge">${buyable.length} item</span>
           </div>
           <div class="shop-grid-2">
             ${buyable
               .map((item) => {
                 const stock = ownedCount(item.id);
-                const canBuy = st.money >= item.price;
+                const onlineQuote = computeOnlinePrice(item.price);
+                const canBuy = st.testMode || st.money >= onlineQuote.totalPrice;
                 const upgTag = upgradeHint(item.id);
                 const isProspectWish = (() => {
                   if (!prospect) return false;
@@ -259,10 +273,12 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
                 let btnHtml = '';
                 if (stock > 0) {
                   btnHtml = `<button type="button" class="phone-shop-btn stock shop-grid-cta" data-shop-stock="${item.id}">Pasang (${stock})</button>`;
+                } else if (hasPendingOnlineOrder(st, 'furniture', item.id, shopRoomIdx)) {
+                  btnHtml = `<button type="button" class="phone-shop-btn locked shop-grid-cta" disabled>📦 Dipesan (Besok)</button>`;
                 } else if (needsWaRequest) {
                   btnHtml = `<button type="button" class="phone-shop-btn locked shop-grid-cta" disabled>Tunggu Request WA</button>`;
                 } else {
-                  btnHtml = `<button type="button" class="phone-shop-btn ${canBuy ? 'buy' : 'locked'} shop-grid-cta${upgTag ? ' is-upg' : ''}" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>${formatRp(item.price)}</button>`;
+                  btnHtml = `<button type="button" class="phone-shop-btn ${canBuy ? 'buy' : 'locked'} shop-grid-cta${upgTag ? ' is-upg' : ''}" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>Pesan ${formatRp(onlineQuote.totalPrice)}</button>`;
                 }
                 return `
                   <div class="shop-grid-card${upgTag ? ' is-upgrade' : ''}${isReqItem ? ' shop-requested' : ''}">
@@ -688,24 +704,28 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
     }).join('');
     const bonsaiStock = st.plantStock?.bonsai ?? 0;
     const mapleStock = st.plantStock?.maple ?? 0;
+    const bonsaiOnlinePrice = computeOnlinePrice(75_000).totalPrice;
+    const mapleOnlinePrice = computeOnlinePrice(180_000).totalPrice;
+    const canBuyBonsaiOnline = st.testMode || st.money >= bonsaiOnlinePrice;
+    const canBuyMapleOnline = st.testMode || st.money >= mapleOnlinePrice;
     const placedPlants = st.customPlants?.length ?? 0;
     const showTaman = rf === 'all' || rf === 'taman';
     const plantCards = showTaman ? `
         <div class="phone-shop-card">
           <span class="phone-renov-tag tag-fasad">Tanaman Hias</span>
           <div class="phone-shop-card-name">Pohon Bonsai (${bonsaiStock} stok)</div>
-          <div class="phone-shop-card-meta">Taruh bebas di halaman</div>
+          <div class="phone-shop-card-meta">Taruh bebas di halaman · Online +15% ongkir (tiba besok)</div>
           <div class="phone-card-actions">
-            <button data-buy-plant="bonsai" class="phone-shop-btn ${st.money >= 75_000 ? 'buy' : 'locked'}" ${st.money >= 75_000 ? '' : 'disabled'}>Beli ${formatRp(75_000)}</button>
+            <button data-buy-plant="bonsai" class="phone-shop-btn ${canBuyBonsaiOnline ? 'buy' : 'locked'}" ${canBuyBonsaiOnline ? '' : 'disabled'}>Pesan ${formatRp(bonsaiOnlinePrice)}</button>
             <button data-place-plant="bonsai" class="phone-shop-btn ${bonsaiStock > 0 ? 'install' : 'locked'}" ${bonsaiStock > 0 ? '' : 'disabled'}>Taruh Sini</button>
           </div>
         </div>
         <div class="phone-shop-card">
           <span class="phone-renov-tag tag-fasad">Tanaman Hias</span>
           <div class="phone-shop-card-name">Japanese Maple (${mapleStock} stok)</div>
-          <div class="phone-shop-card-meta">Terpasang: ${placedPlants} pohon</div>
+          <div class="phone-shop-card-meta">Terpasang: ${placedPlants} pohon · Online +15% ongkir (tiba besok)</div>
           <div class="phone-card-actions">
-            <button data-buy-plant="maple" class="phone-shop-btn ${st.money >= 180_000 ? 'buy' : 'locked'}" ${st.money >= 180_000 ? '' : 'disabled'}>Beli ${formatRp(180_000)}</button>
+            <button data-buy-plant="maple" class="phone-shop-btn ${canBuyMapleOnline ? 'buy' : 'locked'}" ${canBuyMapleOnline ? '' : 'disabled'}>Pesan ${formatRp(mapleOnlinePrice)}</button>
             <button data-place-plant="maple" class="phone-shop-btn ${mapleStock > 0 ? 'install' : 'locked'}" ${mapleStock > 0 ? '' : 'disabled'}>Taruh Sini</button>
           </div>
           ${placedPlants > 0 ? `<button id="phone-remove-nearest-plant" class="phone-shop-btn" style="margin-top:5px;width:100%;background:#fee2e2;color:#b91c1c;">Cabut Terdekat</button>` : ''}
