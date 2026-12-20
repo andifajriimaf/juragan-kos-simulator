@@ -3,6 +3,8 @@ import './style.css';
 import { setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { LeftLotZone } from './world/sideZone/leftLotScene';
+import { advanceLeftLotGardenDay, ensureLeftLotGarden } from './game/sideZone/gardenRules';
+import { openLeftLotGardenModal, type LeftLotGardenModalHost } from './ui/modals/leftLotGardenModal';
 import { getSeasonForDay, pickWeatherForSeason } from './game/core/seasons.ts';
 import {
   CameraDistancePreset,
@@ -2635,6 +2637,10 @@ class JuraganKosGame {
         this.transitionToZone('kos');
         break;
       }
+      case 'left_lot_garden_plot': {
+        openLeftLotGardenModal(this.leftLotGardenHost(), target.gardenPlotIndex ?? 0);
+        break;
+      }
       case 'dispenser_galon': {
         performDispenserInteraction(this.kioskHost(), target);
         break;
@@ -3877,7 +3883,28 @@ class JuraganKosGame {
   }
 
   private advanceToNextDay() {
+    const prevDay = this.state.day;
+    const wasRain = this.state.weather === 'rain';
     advanceToNextDay(this.advanceDayHost());
+    if (this.state.day > prevDay) {
+      advanceLeftLotGardenDay(this.state, wasRain);
+      this.leftLotZone?.syncGarden(this.state.leftLotGarden);
+      this.syncAndSave();
+    }
+  }
+
+  private leftLotGardenHost(): LeftLotGardenModalHost {
+    return {
+      currentState: () => this.state,
+      ensureRisk: () => this.ensureRisk(),
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      toast: (msg, variant) => this.toast(msg, variant),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      syncGardenVisuals: () => this.leftLotZone?.syncGarden(this.state.leftLotGarden),
+      syncAndSave: () => this.syncAndSave(),
+      refreshPhone: () => this.phone.refresh(this.state),
+    };
   }
 
   /** Bagian kelas yang dipakai siklus ganti hari (efek pagi, tagihan, staf, penghuni). */
@@ -5670,11 +5697,12 @@ class JuraganKosGame {
         }
         this.activeZone = 'left_lot';
         this.leftLotZone.scene.add(this.world.playerRoot);
+        this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
         this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
         this.controls.customWalkBounds = this.leftLotZone.walkBounds;
         this.controls.playerPos.set(11.4, 0, 6.25);
         this.controls.charFacingYaw = -Math.PI / 2;
-        this.toast('🗺️ Lahan Kiri — area baru siap diisi!', 'ok');
+        this.toast('🌱 Kebun KosKita (Lahan Kiri) — siap tanam & panen!', 'ok');
       } else {
         this.activeZone = 'kos';
         this.world.scene.add(this.world.playerRoot);

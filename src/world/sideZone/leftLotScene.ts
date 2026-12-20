@@ -4,9 +4,11 @@
 
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
+import type { LeftLotGardenState } from '../../types';
 import { makeCanvasTexture, tagInteractable } from '../kosUtils';
 import { makeAsphaltTexture, makeGrassTexture, makeWarmFloorTexture } from '../stylized';
 import { disposeObject3D } from '../disposeObject';
+import { GardenPlotBuilder } from './gardenPlotBuilder';
 
 export interface ZoneWalkBounds {
   readonly minX: number;
@@ -34,6 +36,7 @@ export class LeftLotZone {
   private readonly hemiSky = new THREE.Color(0x9fd7ff);
   private readonly hemiGround = new THREE.Color(0x557543);
   private readonly fog: THREE.Fog;
+  private readonly gardenPlots: GardenPlotBuilder;
 
   constructor() {
     this.scene.background = this.skyColor;
@@ -60,6 +63,11 @@ export class LeftLotZone {
     this.buildEmptyLotFenceAndSign();
     this.buildReturnPortal();
     this.buildPerimeterTrees();
+
+    this.gardenPlots = new GardenPlotBuilder();
+    this.scene.add(this.gardenPlots.group);
+    this.colliders.push(...this.gardenPlots.colliders);
+    this.interactables.push(...this.gardenPlots.interactables);
   }
 
   private addBox(
@@ -176,7 +184,7 @@ export class LeftLotZone {
       ctx.fillText('LAHAN KIRI', w / 2, 74);
       ctx.fillStyle = '#44403c';
       ctx.font = 'bold 22px sans-serif';
-      ctx.fillText('AREA BARU · SIAP DIISI', w / 2, 128);
+      ctx.fillText('KEBUN KOSKITA · 4 BEDENG', w / 2, 128);
     });
     const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.75 });
     const signGroup = new THREE.Group();
@@ -325,7 +333,13 @@ export class LeftLotZone {
     this.hemiLight.groundColor.copy(this.hemiGround);
   }
 
+  /** Sinkronkan visual 4 bedeng kebun dengan state game (nol alokasi). */
+  public syncGarden(garden?: LeftLotGardenState): void {
+    this.gardenPlots.syncState(garden);
+  }
+
   public dispose(): void {
+    this.gardenPlots.dispose();
     disposeObject3D(this.scene);
   }
 }
