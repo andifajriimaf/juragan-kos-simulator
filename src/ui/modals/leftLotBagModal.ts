@@ -13,7 +13,9 @@ import {
 import {
   consumeGardenHarvestFromBag,
   GARDEN_CROP_LIST,
+  getGardenGoldHarvestBagStock,
   getGardenHarvestBagStock,
+  getGoldHarvestPrice,
 } from '../../game/sideZone/gardenRules.ts';
 import {
   consumeExpansionHarvestFromBag,
@@ -43,6 +45,9 @@ const CROP_EMOJI: Readonly<Record<GardenCropId, string>> = {
   kangkung: '🥬',
   cabai: '🌶️',
   tomat: '🍅',
+  jagung: '🌽',
+  sawi: '🥬',
+  wortel: '🥕',
 };
 
 export function openLeftLotBagModal(host: LeftLotBagModalHost): void {
@@ -51,10 +56,13 @@ export function openLeftLotBagModal(host: LeftLotBagModalHost): void {
     const bag = getBagStatus(st);
     const fishStock = getFishBagStock(st);
     const gardenStock = getGardenHarvestBagStock(st);
+    const gardenGoldStock = getGardenGoldHarvestBagStock(st);
     const expStock = getExpansionHarvestBagStock(st);
 
     const fishEntries = FISHING_CATCH_LIST.filter((spec) => fishStock[spec.id] > 0);
-    const gardenEntries = GARDEN_CROP_LIST.filter((spec) => gardenStock[spec.id] > 0);
+    const gardenEntries = GARDEN_CROP_LIST.filter(
+      (spec) => gardenStock[spec.id] > 0 || gardenGoldStock[spec.id] > 0
+    );
     const expEntries = EXPANSION_BAG_ITEM_IDS.map((id) => EXPANSION_BAG_ITEM_SPECS[id]).filter(
       (spec) => expStock[spec.id] > 0
     );
@@ -66,11 +74,13 @@ export function openLeftLotBagModal(host: LeftLotBagModalHost): void {
     const sections: string[] = [];
 
     if (gardenEntries.length > 0) {
-      const rows = gardenEntries
-        .map((spec) => {
-          const qty = gardenStock[spec.id];
+      const rowList: string[] = [];
+      for (let i = 0; i < gardenEntries.length; i++) {
+        const spec = gardenEntries[i];
+        const qty = gardenStock[spec.id];
+        if (qty > 0) {
           const shipEst = getEstimatedShippingUnitPrice(spec.sellPrice);
-          return `
+          rowList.push(`
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;border:1px solid #bbf7d0;background:#ffffff;margin-bottom:5px;flex-wrap:wrap;">
               <div style="min-width:140px;">
                 <div style="font-size:12.5px;font-weight:700;color:#0f172a;">
@@ -83,9 +93,28 @@ export function openLeftLotBagModal(host: LeftLotBagModalHost): void {
               </div>
               <button data-bag-kind="garden" data-bag-act="ship" data-bag-id="${spec.id}" class="btn-primary" style="padding:5px 8px;font-size:11px;">📦 Kotak Kirim</button>
             </div>
-          `;
-        })
-        .join('');
+          `);
+        }
+        const gQty = gardenGoldStock[spec.id];
+        if (gQty > 0) {
+          const goldEst = getEstimatedShippingUnitPrice(getGoldHarvestPrice(spec));
+          rowList.push(`
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;border:1px solid #fde047;background:#fefce8;margin-bottom:5px;flex-wrap:wrap;">
+              <div style="min-width:140px;">
+                <div style="font-size:12.5px;font-weight:700;color:#713f12;">
+                  ${CROP_EMOJI[spec.id]} ${spec.name} ★ Emas <span style="color:#a16207;">×${gQty}</span>
+                  <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#fef08a;color:#854d0e;margin-left:4px;">1,5× Harga</span>
+                </div>
+                <div style="font-size:10.5px;color:#854d0e;margin-top:2px;">
+                  Kotak Kirim ~${formatRp(goldEst)}/panen (+bonus Bang Ucok)
+                </div>
+              </div>
+              <button data-bag-kind="garden_gold" data-bag-act="ship" data-bag-id="${spec.id}" class="btn-primary" style="padding:5px 8px;font-size:11px;">📦 Kotak Kirim</button>
+            </div>
+          `);
+        }
+      }
+      const rows = rowList.join('');
       sections.push(`
         <div style="margin-bottom:6px;">
           <div style="font-size:11px;font-weight:800;color:#166534;margin:2px 0 4px;">🥬 Hasil Kebun KosKita</div>
@@ -249,14 +278,15 @@ export function openLeftLotBagModal(host: LeftLotBagModalHost): void {
             sfx.playClick();
             host.toast(`${res.catchSpec?.name ?? 'Rongsokan'} dibuang dari Tas.`, 'ok');
           }
-        } else if (kind === 'garden' && act === 'ship') {
-          const res = consumeGardenHarvestFromBag(cur, id as GardenCropId, 'shipping_bin', 1);
+        } else if ((kind === 'garden' || kind === 'garden_gold') && act === 'ship') {
+          const isGold = kind === 'garden_gold';
+          const res = consumeGardenHarvestFromBag(cur, id as GardenCropId, 'shipping_bin', 1, isGold);
           if (!res.ok) {
             host.toast(res.reason ?? 'Gagal setor panen kebun ke Kotak Kirim.', 'warn');
             return;
           }
           sfx.playShippingBox();
-          host.toast(`${res.crop?.name ?? 'Hasil kebun'} dimasukkan ke Kotak Kirim!`, 'ok');
+          host.toast(`${res.crop?.name ?? 'Hasil kebun'}${isGold ? ' ★ Emas' : ''} dimasukkan ke Kotak Kirim!`, 'ok');
         } else if (kind === 'expansion' && act === 'ship') {
           const itemId = id as ExpansionBagItemId;
           const res = consumeExpansionHarvestFromBag(cur, itemId, 1);

@@ -147,7 +147,7 @@ describe('gardenRules (Kebun KosKita Lahan Kiri)', () => {
     advanceLeftLotGardenDay(st, true);
 
     const moneyBeforeSell = st.money;
-    const sellRes = harvestGardenPlot(st, 0, 'sell');
+    const sellRes = harvestGardenPlot(st, 0, 'sell', () => 0.99);
     assert.equal(sellRes.ok, true);
     assert.equal(sellRes.earned, GARDEN_CROPS.kangkung.sellPrice);
     assert.equal(st.money, moneyBeforeSell + GARDEN_CROPS.kangkung.sellPrice);

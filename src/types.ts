@@ -446,6 +446,10 @@ export interface StoryProgress {
   discoveredFish?: FishingCatchId[];
   /** Buku Koleksi RT 04: daftar jenis hasil panen kebun yang pernah dipanen. */
   discoveredCrops?: GardenCropId[];
+  /** Buku Koleksi RT 04: favorit bingkisan NPC yang sudah terungkap (key NPC -> GiftItemId). */
+  discoveredNpcFavorites?: Record<string, string>;
+  /** Milestone Buku Koleksi / Album RT 04 yang sudah diklaim ('half' = 50%, 'full' = 100%). */
+  claimedAlbumMilestones?: ('half' | 'full')[];
 }
 
 export interface RetentionState {
@@ -492,13 +496,17 @@ export interface DebtAndRiskState {
   bonusStarterRecipe?: boolean; // Bonus 1 resep warung saat mulai baru pasca bangkrut
 }
 
-export type GardenCropId = 'kangkung' | 'cabai' | 'tomat';
+export type GardenCropId = 'kangkung' | 'cabai' | 'tomat' | 'jagung' | 'sawi' | 'wortel';
 
 export interface LeftLotGardenPlotState {
   unlocked: boolean;
   crop: GardenCropId | null;
   growthDays: number;
   wateredToday: boolean;
+  /** Berapa kali bedeng ini diberi Pupuk Subur (naikkan peluang Panen Kualitas Emas ★). */
+  fertilizedCount?: number;
+  /** Berapa kali tanaman dirawat/disiram secara rutin sejak ditanam. */
+  careCount?: number;
 }
 
 export interface LeftLotGardenState {
@@ -510,6 +518,8 @@ export interface LeftLotGardenState {
   fertilizerStock?: number;
   /** Stok hasil panen kebun yang tersimpan di Tas pemain sebelum disetor ke Kotak Kirim. */
   harvestStock?: Partial<Record<GardenCropId, number>>;
+  /** Stok hasil panen kebun Kualitas Emas (★, 1,5× harga) yang tersimpan di Tas pemain. */
+  goldHarvestStock?: Partial<Record<GardenCropId, number>>;
 }
 
 export type FishingCatchId = 'lele' | 'nila' | 'gurame' | 'patin' | 'sepatu_tua';
@@ -546,6 +556,30 @@ export interface LeftLotShippingBinState {
   totalShippedEarned: number;
   lastPayoutDay?: number | null;
   lastPayoutAmount?: number;
+  /** Rekor setoran Kotak Kirim tertinggi yang pernah dicairkan Bang Ucok (untuk dialog spesial). */
+  bestPayoutAmount?: number;
+}
+
+export interface CommunityOrderRequirement {
+  kind: 'garden' | 'fish';
+  itemId: string;
+  label: string;
+  qty: number;
+}
+
+export interface CommunityOrderState {
+  id: string;
+  requester: string;
+  title: string;
+  description: string;
+  requirements: CommunityOrderRequirement[];
+  startDay: number;
+  deadlineDay: number;
+  rewardMoney: number;
+  rewardReputation: number;
+  rewardSeedCropId: GardenCropId;
+  rewardSeedQty: number;
+  completed: boolean;
 }
 
 export type LeftLotExpansionPlotId =
@@ -600,6 +634,8 @@ export interface GameState {
   plantStock?: { bonsai: number; maple: number };
   /** Pesanan Toko Online HP (+15% ongkir) yang dikirim kurir dan tiba besok pagi (opsional demi kompatibilitas save lama). */
   pendingOnlineOrders?: PendingOnlineOrder[];
+  /** Pesanan Komunitas Mingguan RT 04 yang aktif di HP Juragan (opsional demi kompatibilitas save lama). */
+  communityOrder?: CommunityOrderState | null;
   saveVersion?: number; // Schema version untuk migrasi save yang aman
   galonStock?: number; // Stok galon siap jual di Kios Teras
   tokenQuota?: number; // Kuota saldo agen Token Listrik PLN

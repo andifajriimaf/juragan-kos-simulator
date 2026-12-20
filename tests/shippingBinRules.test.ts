@@ -101,7 +101,7 @@ describe('shippingBinRules (Kotak Kirim Lahan Kiri)', () => {
     assert.equal(plantGardenCrop(st, 0, 'tomat').ok, true);
     st.leftLotGarden!.plots[0].growthDays = GARDEN_CROPS.tomat.growDays;
 
-    const harvRes = harvestGardenPlot(st, 0, 'shipping_bin');
+    const harvRes = harvestGardenPlot(st, 0, 'shipping_bin', () => 0.99);
     assert.equal(harvRes.ok, true);
     assert.equal(harvRes.shipped, true);
 

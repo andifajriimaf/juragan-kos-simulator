@@ -16,11 +16,59 @@ export const SHIPPING_BIN_COLLECTOR_BONUS_RATE = 0.15;
 export const SHIPPING_BIN_BULK_THRESHOLD = 3;
 export const SHIPPING_BIN_BULK_BONUS_RATE = 0.10;
 
+/** Bonus Permintaan Pengepul Harian (Hot Item Bang Ucok +35% di atas harga dasar item tersebut). */
+export const SHIPPING_BIN_HOT_ITEM_BONUS_RATE = 0.35;
+
+export interface DailyHotItemSpec {
+  readonly itemId: string;
+  readonly source: ShippingBinSource;
+  readonly label: string;
+  readonly emoji: string;
+  readonly bonusRate: number;
+}
+
+const DAILY_HOT_ITEM_POOL: readonly DailyHotItemSpec[] = [
+  { itemId: 'kangkung', source: 'garden', label: 'Kangkung', emoji: '🥬', bonusRate: SHIPPING_BIN_HOT_ITEM_BONUS_RATE },
+  { itemId: 'lele', source: 'fishing', label: 'Ikan Lele Lokal', emoji: '🐟', bonusRate: SHIPPING_BIN_HOT_ITEM_BONUS_RATE },
+  { itemId: 'tomat', source: 'garden', label: 'Tomat Segar', emoji: '🍅', bonusRate: SHIPPING_BIN_HOT_ITEM_BONUS_RATE },
+  { itemId: 'nila', source: 'fishing', label: 'Ikan Nila Segar', emoji: '🐠', bonusRate: SHIPPING_BIN_HOT_ITEM_BONUS_RATE },
+  { itemId: 'jagung', source: 'garden', label: 'Jagung Manis', emoji: '🌽', bonusRate: SHIPPING_BIN_HOT_ITEM_BONUS_RATE },
+  { itemId: 'sawi', source: 'garden', label: 'Sawi & Bayam', emoji: '🥬', bonusRate: SHIPPING_BIN_HOT_ITEM_BONUS_RATE },
+  { itemId: 'gurame', source: 'fishing', label: 'Gurame Babon', emoji: '🐡', bonusRate: SHIPPING_BIN_HOT_ITEM_BONUS_RATE },
+  { itemId: 'cabai', source: 'garden', label: 'Cabai Rawit', emoji: '🌶️', bonusRate: SHIPPING_BIN_HOT_ITEM_BONUS_RATE },
+  { itemId: 'wortel', source: 'garden', label: 'Wortel & Lobak', emoji: '🥕', bonusRate: SHIPPING_BIN_HOT_ITEM_BONUS_RATE },
+  { itemId: 'patin', source: 'fishing', label: 'Ikan Patin Sungai', emoji: '🐟', bonusRate: SHIPPING_BIN_HOT_ITEM_BONUS_RATE },
+];
+
+/** Deterministik: tentukan Hot Item Bang Ucok (+35%) untuk hari tertentu. */
+export function getDailyHotItem(day: number): DailyHotItemSpec {
+  const safeDay = Number.isFinite(day) && day >= 1 ? Math.floor(day) : 1;
+  const idx = (safeDay - 1) % DAILY_HOT_ITEM_POOL.length;
+  return DAILY_HOT_ITEM_POOL[idx];
+}
+
+/** Cek apakah item Kotak Kirim (termasuk varian Kualitas Emas `:gold`) cocok dengan Hot Item harian. */
+export function matchesHotItem(itemId: string, hotItemId: string): boolean {
+  return itemId === hotItemId || itemId === `${hotItemId}:gold`;
+}
+
+/** Hitung bonus permanen pengepul dari Milestone Buku Koleksi / Album RT 04 (+5% untuk 50%, +10% total untuk 100%). */
+export function getAlbumCollectorBonusRate(state?: GameState | null): number {
+  const claimed = state?.story?.claimedAlbumMilestones;
+  if (!Array.isArray(claimed) || claimed.length === 0) return 0;
+  if (claimed.includes('full')) return 0.10;
+  if (claimed.includes('half')) return 0.05;
+  return 0;
+}
+
 export interface ShippingBinQuote {
   itemCount: number;
   baseTotal: number;
   collectorBonus: number;
   bulkBonus: number;
+  hotItemBonus: number;
+  hotItemLabel?: string;
+  albumBonus: number;
   totalPayout: number;
   bonusPercent: number;
 }
@@ -34,6 +82,8 @@ export interface ShippingBinDepositResult {
 export interface ShippingBinSettlementResult extends ShippingBinQuote {
   settled: boolean;
   itemSummary: string;
+  isNewRecord?: boolean;
+  bangUcokDialogue?: string;
 }
 
 export function createInitialShippingBinState(): LeftLotShippingBinState {
@@ -102,6 +152,9 @@ export function ensureLeftLotShippingBin(state: GameState): LeftLotShippingBinSt
   if (bin.lastPayoutAmount !== undefined && (!Number.isFinite(bin.lastPayoutAmount) || bin.lastPayoutAmount < 0)) {
     bin.lastPayoutAmount = 0;
   }
+  if (bin.bestPayoutAmount !== undefined && (!Number.isFinite(bin.bestPayoutAmount) || bin.bestPayoutAmount < 0)) {
+    bin.bestPayoutAmount = 0;
+  }
   return bin;
 }
 
@@ -115,26 +168,38 @@ export function getShippingBinItemCount(bin?: LeftLotShippingBinState | null): n
   return count;
 }
 
-export function calculateShippingBinPayout(bin?: LeftLotShippingBinState | null): ShippingBinQuote {
+export function calculateShippingBinPayout(
+  bin?: LeftLotShippingBinState | null,
+  hotItemDay?: number,
+  albumBonusRate = 0
+): ShippingBinQuote {
   if (!bin || !Array.isArray(bin.items) || bin.items.length === 0) {
     return {
       itemCount: 0,
       baseTotal: 0,
       collectorBonus: 0,
       bulkBonus: 0,
+      hotItemBonus: 0,
+      albumBonus: 0,
       totalPayout: 0,
       bonusPercent: 0,
     };
   }
+  const hotSpec = hotItemDay !== undefined ? getDailyHotItem(hotItemDay) : null;
   let itemCount = 0;
   let baseTotal = 0;
+  let hotBaseTotal = 0;
   for (let i = 0; i < bin.items.length; i++) {
     const it = bin.items[i];
     if (!it || !Number.isFinite(it.basePrice) || !Number.isFinite(it.quantity)) continue;
     const qty = Math.floor(it.quantity);
     if (qty <= 0 || it.basePrice <= 0) continue;
+    const lineBase = Math.round(it.basePrice) * qty;
     itemCount += qty;
-    baseTotal += Math.round(it.basePrice) * qty;
+    baseTotal += lineBase;
+    if (hotSpec && matchesHotItem(it.itemId, hotSpec.itemId)) {
+      hotBaseTotal += lineBase;
+    }
   }
   if (itemCount <= 0 || baseTotal <= 0) {
     return {
@@ -142,6 +207,8 @@ export function calculateShippingBinPayout(bin?: LeftLotShippingBinState | null)
       baseTotal: 0,
       collectorBonus: 0,
       bulkBonus: 0,
+      hotItemBonus: 0,
+      albumBonus: 0,
       totalPayout: 0,
       bonusPercent: 0,
     };
@@ -149,15 +216,20 @@ export function calculateShippingBinPayout(bin?: LeftLotShippingBinState | null)
   const collectorBonus = Math.round(baseTotal * SHIPPING_BIN_COLLECTOR_BONUS_RATE);
   const qualifiesBulk = itemCount >= SHIPPING_BIN_BULK_THRESHOLD;
   const bulkBonus = qualifiesBulk ? Math.round(baseTotal * SHIPPING_BIN_BULK_BONUS_RATE) : 0;
-  const totalPayout = baseTotal + collectorBonus + bulkBonus;
-  const bonusPercent = Math.round(
-    (SHIPPING_BIN_COLLECTOR_BONUS_RATE + (qualifiesBulk ? SHIPPING_BIN_BULK_BONUS_RATE : 0)) * 100
-  );
+  const hotItemBonus =
+    hotSpec && hotBaseTotal > 0 ? Math.round(hotBaseTotal * hotSpec.bonusRate) : 0;
+  const safeAlbumRate = Number.isFinite(albumBonusRate) && albumBonusRate > 0 ? albumBonusRate : 0;
+  const albumBonus = safeAlbumRate > 0 ? Math.round(baseTotal * safeAlbumRate) : 0;
+  const totalPayout = baseTotal + collectorBonus + bulkBonus + hotItemBonus + albumBonus;
+  const bonusPercent = Math.round(((totalPayout - baseTotal) / baseTotal) * 100);
   return {
     itemCount,
     baseTotal,
     collectorBonus,
     bulkBonus,
+    hotItemBonus,
+    ...(hotItemBonus > 0 && hotSpec ? { hotItemLabel: hotSpec.label } : {}),
+    albumBonus,
     totalPayout,
     bonusPercent,
   };
@@ -211,9 +283,17 @@ export function depositToShippingBin(
  * Pencairan otomatis setiap pagi saat ganti hari:
  * Bang Ucok menjemput seluruh isi Kotak Kirim, membayar ke saldo pemain, lalu mengosongkan kotak.
  */
-export function settleShippingBinMorning(state: GameState): ShippingBinSettlementResult {
+export function settleShippingBinMorning(
+  state: GameState,
+  hotItemDay?: number
+): ShippingBinSettlementResult {
   const bin = ensureLeftLotShippingBin(state);
-  const quote = calculateShippingBinPayout(bin);
+  const effectiveHotDay =
+    hotItemDay !== undefined
+      ? hotItemDay
+      : Math.max(1, (Number.isFinite(state.day) ? Math.floor(state.day) : 1) - 1);
+  const albumRate = getAlbumCollectorBonusRate(state);
+  const quote = calculateShippingBinPayout(bin, effectiveHotDay, albumRate);
   if (quote.itemCount <= 0 || quote.totalPayout <= 0) {
     bin.items = [];
     return {
@@ -229,6 +309,18 @@ export function settleShippingBinMorning(state: GameState): ShippingBinSettlemen
   }
   const itemSummary = summaryParts.join(', ');
 
+  const prevBest = bin.bestPayoutAmount ?? 0;
+  const isNewRecord =
+    (prevBest > 0 && quote.totalPayout > prevBest) || (prevBest === 0 && quote.totalPayout >= 150_000);
+  if (quote.totalPayout > prevBest) {
+    bin.bestPayoutAmount = quote.totalPayout;
+  }
+  const bangUcokDialogue = isNewRecord
+    ? prevBest > 0
+      ? `Bang Ucok: "Waduh, pecah rekor setoran RT 04 nih, Juragan! Sampai penuh bak pikap saya — besok setor lagi ya, langganan pasar udah pada nunggu!"`
+      : `Bang Ucok: "Mantap betul setoran besar perdana dari Lahan Usaha KosKita! Keren, Juragan — besok pagi pikap saya siap jemput lagi!"`
+    : undefined;
+
   state.money += quote.totalPayout;
   state.totalEarned += quote.totalPayout;
   bin.totalShippedCount += quote.itemCount;
@@ -241,5 +333,6 @@ export function settleShippingBinMorning(state: GameState): ShippingBinSettlemen
     settled: true,
     ...quote,
     itemSummary,
+    ...(isNewRecord ? { isNewRecord: true, bangUcokDialogue } : {}),
   };
 }
