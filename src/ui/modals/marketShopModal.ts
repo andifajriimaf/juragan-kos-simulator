@@ -136,7 +136,7 @@ export function openMarketSeedShopModal(host: MarketShopModalHost): void {
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#57534e;background:#fafaf9;border:1px solid #e7e5e4;border-radius:10px;padding:6px 10px;">
           <span>Saldo: <b>${formatRupiah(st.money)}</b></span>
-          <span>Bawa bibit ke <b>Kebun Lahan Usaha</b> untuk ditanam!</span>
+          <span>Bawa bibit ke <b>Kebun &amp; Danau</b> untuk ditanam!</span>
         </div>
         ${cropRows}
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:#fefce8;border:1px solid #fde68a;">
@@ -191,7 +191,7 @@ export function openMarketSeedShopModal(host: MarketShopModalHost): void {
       playActionJuice({ text: `+${res.quantity} Bibit ${res.crop?.name ?? 'Sayur'}`, tone: 'item' });
       host.syncAndSave();
       host.refreshPhone();
-      host.toast(`🌱 Membeli ${res.quantity}× Bibit ${res.crop?.name ?? 'sayur'}! Siap tanam di Lahan Usaha.`);
+      host.toast(`🌱 Membeli ${res.quantity}× Bibit ${res.crop?.name ?? 'sayur'}! Siap tanam di Kebun & Danau.`);
       openMarketSeedShopModal(host);
     });
   });
@@ -238,7 +238,7 @@ export function openMarketFishingShopModal(host: MarketShopModalHost): void {
         <div style="padding:10px;border-radius:10px;background:#f0f9ff;border:1px solid #bae6fd;">
           <div style="font-weight:800;font-size:13.5px;color:#0c4a6e;">🎣 Joran Pancing Pemula</div>
           <p style="margin:4px 0 8px;font-size:12px;color:#475569;">
-            Wajib dimiliki agar bisa mulai memancing di Danau Lahan Usaha (buka 06.00–18.00).
+            Wajib dimiliki agar bisa mulai memancing di Kebun &amp; Danau (buka 06.00–18.00).
           </p>
           <button id="btn-buy-rod-starter" type="button" class="btn-primary" ${canBuyStarter ? '' : 'disabled'} style="width:100%;${canBuyStarter ? '' : 'opacity:0.55;cursor:not-allowed;'}">
             ${canBuyStarter ? `Beli Joran Pemula (${starterPrice === 0 ? 'Gratis · Mode Tes' : formatRupiah(starterPrice)})` : `🔒 Saldo Belum Cukup (${formatRupiah(starterPrice)})`}
@@ -326,7 +326,7 @@ export function openMarketFishingShopModal(host: MarketShopModalHost): void {
     playActionJuice({ text: '🎣 +Joran Pemula!', tone: 'fish' });
     host.syncAndSave();
     host.refreshPhone();
-    host.toast('🎣 Joran Pancing Pemula terbeli! Sekarang kamu bisa mancing di Danau Lahan Usaha.');
+    host.toast('🎣 Joran Pancing Pemula terbeli! Sekarang kamu bisa mancing di Kebun & Danau.');
     openMarketFishingShopModal(host);
   });
 

@@ -89,7 +89,7 @@ export function buildFastTravelSpots(
     },
     {
       id: 'lahan_kiri',
-      label: 'Lahan Kiri',
+      label: 'Kebun & Danau',
       zone: 'left_lot',
       x: 11.4,
       y: 0,

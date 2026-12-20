@@ -34,7 +34,7 @@ const COMMUNITY_ORDER_TEMPLATES: readonly CommunityOrderTemplate[] = [
     key: 'arisan_bu_dewi',
     requester: 'Bu Dewi',
     title: 'Katering Arisan RT 04 Bu Dewi',
-    description: 'Bu Dewi butuh bahan segar dari Lahan Usaha buat masak pecel & ikan bakar arisan warga.',
+    description: 'Bu Dewi butuh bahan segar dari Kebun & Danau buat masak pecel & ikan bakar arisan warga.',
     requirements: [
       { kind: 'garden', itemId: 'kangkung', label: 'Kangkung', qty: 2 },
       { kind: 'fish', itemId: 'lele', label: 'Ikan Lele Lokal', qty: 2 },

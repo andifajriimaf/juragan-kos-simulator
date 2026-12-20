@@ -362,12 +362,12 @@ export class LeftLotZone {
       ctx.lineWidth = 10;
       ctx.strokeRect(8, 8, w - 16, h - 16);
       ctx.fillStyle = '#7c2d12';
-      ctx.font = 'bold 40px sans-serif';
+      ctx.font = 'bold 34px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('LAHAN KIRI', w / 2, 74);
+      ctx.fillText('KEBUN & DANAU', w / 2, 74);
       ctx.fillStyle = '#44403c';
       ctx.font = 'bold 21px sans-serif';
-      ctx.fillText('KEBUN & DANAU PANCING', w / 2, 128);
+      ctx.fillText('TANAM SAYUR & MANCING', w / 2, 128);
       // Sentuhan daun kecil di bawah teks
       ctx.strokeStyle = 'rgba(101, 163, 13, 0.65)';
       ctx.lineWidth = 5;

@@ -135,7 +135,7 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
     st.prospectiveArrivedDay = undefined;
     st.prospectiveArrivedHour = undefined;
     if (hasEmptyRoom) {
-      events.push('Calon penyewa kos mulai berdatangan siang–malam (12.00–20.00) — pagi ini leluasa urus Lahan Usaha dulu!');
+      events.push('Calon penyewa kos mulai berdatangan siang–malam (12.00–20.00) — pagi ini leluasa urus Kebun & Danau dulu!');
     }
     return;
   }

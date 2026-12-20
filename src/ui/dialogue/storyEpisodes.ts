@@ -503,15 +503,15 @@ export function openPakRtStoryEpisode(host: StoryEpisodesHost, ep: number): void
     },
     {
       title: 'Episode 2/3 — Kenangan Kerja Bakti Pertama',
-      text: `"Dulu Lahan Kiri itu cuma semak belukar tempat anak-anak cari layangan putus. Waktu pertama kali dibersihkan bareng orang tuamu dan Bu Dewi, kami makan nasi bungkus sambil duduk di batu. Lihat sekarang makin asri, hati saya rasanya adem banget."`,
-      reply: 'InsyaAllah kita rawat terus Lahan Kiri & RT 04 bareng-bareng, Pak!',
+      text: `"Dulu Kebun & Danau itu cuma semak belukar tempat anak-anak cari layangan putus. Waktu pertama kali dibersihkan bareng orang tuamu dan Bu Dewi, kami makan nasi bungkus sambil duduk di batu. Lihat sekarang makin asri, hati saya rasanya adem banget."`,
+      reply: 'InsyaAllah kita rawat terus Kebun & Danau & RT 04 bareng-bareng, Pak!',
       toast: 'Cerita Pak RT Hendra Ep. 2 selesai! (+0,07★ Rating & +4% kepuasan penghuni)',
       rating: 0.07,
       sat: 4,
     },
     {
       title: 'Episode 3/3 — Amanah untuk Generasi Berikutnya',
-      text: `"Melihat ${kosName} sekarang — anak kos rukun, warung Bu Dewi ramai, Lahan Kiri hidup — saya yakin almarhum orang tuamu tersenyum lega di atas sana. Kamu bukan cuma juragan kos, Nak, kamu sudah jadi penjaga kehangatan RT 04."`,
+      text: `"Melihat ${kosName} sekarang — anak kos rukun, warung Bu Dewi ramai, Kebun & Danau hidup — saya yakin almarhum orang tuamu tersenyum lega di atas sana. Kamu bukan cuma juragan kos, Nak, kamu sudah jadi penjaga kehangatan RT 04."`,
       reply: 'Terima kasih banyak sudah selalu membimbing saya, Pak RT Hendra!',
       toast: 'Kisah Pak RT Hendra tuntas (3/3)! (+0,12★ Rating & +8% kepuasan penghuni)!',
       rating: 0.12,
@@ -661,7 +661,7 @@ export function openNpcGiftDialogue(
     speakerName: npcName,
     speakerRole: `${npcRole} · Kedekatan ${meter}`,
     portrait,
-    text: `Mau kasih bingkisan apa ke ${npcName} hari ini? (Hasil panen kebun & ikan mancing Lahan Kiri bikin kedekatan ♥ naik lebih cepat!)`,
+    text: `Mau kasih bingkisan apa ke ${npcName} hari ini? (Hasil panen & ikan mancing Kebun & Danau bikin kedekatan ♥ naik lebih cepat!)`,
     choices,
   });
 }

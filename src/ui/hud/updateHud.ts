@@ -22,7 +22,7 @@ export type HudZoneId = 'kos' | 'left_lot' | 'market';
 export type HudBagVisualState = 'ok' | 'warn' | 'full';
 
 export function formatHudZoneBadge(zone: HudZoneId): string {
-  if (zone === 'left_lot') return '🌿 Lahan Usaha';
+  if (zone === 'left_lot') return '🌿 Kebun & Danau';
   if (zone === 'market') return '🏪 Pasar RT 04';
   return '📍 KosKita';
 }

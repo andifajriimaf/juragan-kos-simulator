@@ -68,7 +68,7 @@ export function renderIntroLetterModalHtml(playerName: string, selectedTrait: St
       <div style="flex:1 1 190px;min-width:170px;">
         <div style="font-weight:800;color:#78350f;margin-bottom:4px;">Untuk ${safeName} tersayang,</div>
         <p style="margin:0 0 6px 0;">
-          Ayah &amp; Ibu menitipkan kosan lama 3 kamar di <b>RT 04</b> beserta <b>Lahan Kiri</b> (kebun sayur &amp; danau mancing kecil di seberang trotoar) untukmu.
+          Ayah &amp; Ibu menitipkan kosan lama 3 kamar di <b>RT 04</b> beserta <b>Kebun &amp; Danau</b> (kebun sayur &amp; danau mancing kecil di seberang trotoar) untukmu.
         </p>
         <p style="margin:0;">
           Rapikan kosnya, rawat kebun &amp; warga sekitar, lalu buat RT 04 ramai dan hangat lagi ya. Pak RT Hendra sudah menunggu di depan.

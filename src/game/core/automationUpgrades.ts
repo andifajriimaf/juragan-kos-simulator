@@ -50,7 +50,7 @@ export const TOOL_UPGRADE_CATALOG: Readonly<Record<ToolUpgradeId, ToolUpgradeSpe
   },
   proFishingRod: {
     id: 'proFishingRod',
-    name: 'Joran Pro Lahan Kiri',
+    name: 'Joran Pro Kebun & Danau',
     icon: '🎣',
     price: 1_500_000,
     description: 'Meningkatkan peluang dapat Ikan Patin & Gurame Babon Langka serta mengurangi sampah danau.',

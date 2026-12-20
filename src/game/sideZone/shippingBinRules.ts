@@ -318,7 +318,7 @@ export function settleShippingBinMorning(
   const bangUcokDialogue = isNewRecord
     ? prevBest > 0
       ? `Bang Ucok: "Waduh, pecah rekor setoran RT 04 nih, Juragan! Sampai penuh bak pikap saya — besok setor lagi ya, langganan pasar udah pada nunggu!"`
-      : `Bang Ucok: "Mantap betul setoran besar perdana dari Lahan Usaha KosKita! Keren, Juragan — besok pagi pikap saya siap jemput lagi!"`
+      : `Bang Ucok: "Mantap betul setoran besar perdana dari Kebun & Danau KosKita! Keren, Juragan — besok pagi pikap saya siap jemput lagi!"`
     : undefined;
 
   state.money += quote.totalPayout;

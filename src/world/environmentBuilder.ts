@@ -495,10 +495,10 @@ function buildLahanUsahaAlley(host: EnvironmentBuilderHost): void {
     ctx.fillStyle = '#fefce8';
     ctx.font = 'bold 34px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('↑ LAHAN USAHA', w / 2, 64);
+    ctx.fillText('↑ KEBUN & DANAU', w / 2, 64);
     ctx.fillStyle = '#bbf7d0';
     ctx.font = 'bold 21px sans-serif';
-    ctx.fillText('Kebun & Danau Mancing', w / 2, 108);
+    ctx.fillText('Tanam Sayur & Mancing', w / 2, 108);
   });
   const alleySignMat = host.mat(0xffffff, 0.62, alleySignTex);
   host.addBox(2.35, 0.72, 0.12, 0, 2.32, 0.15, alleySignMat, gateGroup, false, false);
@@ -618,7 +618,7 @@ function buildLahanUsahaAlley(host: EnvironmentBuilderHost): void {
   tagInteractable(portalTrigger, {
     id: 'zone_portal_left',
     kind: 'zone_portal_left',
-    label: '↑ Masuk Lahan Usaha (Kebun & Danau)',
+    label: '↑ Masuk Kebun & Danau',
   });
   host.scene.add(portalTrigger);
   host.interactables.push(portalTrigger);
