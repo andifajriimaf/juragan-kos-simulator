@@ -345,6 +345,9 @@ export function harvestExpansionPlot(
   const qty = plot.readyBatches;
   plot.readyBatches = 0;
   plot.totalHarvested += qty;
+  if (plotId !== 'fish_smokehouse') {
+    ensureLeftLotGarden(state).totalHarvested += qty;
+  }
 
   if (mode === 'sell_quick') {
     const earned = spec.baseHarvestPrice * qty;
@@ -409,6 +412,9 @@ export function processArtisanBatchToShippingBin(
   const qty = sourcePlot.readyBatches;
   sourcePlot.readyBatches = 0;
   sourcePlot.totalHarvested += qty;
+  if (sourcePlotId !== 'fish_smokehouse') {
+    ensureLeftLotGarden(state).totalHarvested += qty;
+  }
   exp.totalProcessedShipped += qty;
 
   depositToShippingBin(

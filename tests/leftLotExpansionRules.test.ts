@@ -94,10 +94,11 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
     assert.equal(exp.plots.extra_veggie.readyBatches, 0);
     assert.equal(exp.plots.extra_veggie.growthProgress, 0.5);
 
-    // Panen Rumah Kaca ke Warung Pecel
+    // Panen Rumah Kaca ke Warung Pecel & ikut dihitung ke misi Kebun KosKita
     const h = harvestExpansionPlot(st, 'greenhouse', 'warung_stock');
     assert.equal(h.ok, true);
     assert.equal(h.warungPortionsAdded, EXPANSION_PLOT_SPECS.greenhouse.warungPortions);
+    assert.equal(st.leftLotGarden?.totalHarvested, 1);
   });
 
   it('Gubuk Olahan & Tambak: Ikan Asap & Selai Buah masuk Kotak Kirim dengan nilai jual 2x', () => {
