@@ -298,7 +298,13 @@ export class LeftLotExpansionBuilder {
       const unlocked = Boolean(plot?.unlocked);
       h.lockedGroup.visible = !unlocked;
       h.unlockedGroup.visible = unlocked;
-      h.readyBeacon.visible = unlocked && (plot?.readyBatches ?? 0) > 0;
+      const legacyReady =
+        h.id === 'extra_veggie'
+          ? (expansion?.plots?.fruit_orchard?.readyBatches ?? 0)
+          : h.id === 'greenhouse'
+            ? (expansion?.plots?.fish_smokehouse?.readyBatches ?? 0)
+            : 0;
+      h.readyBeacon.visible = unlocked && ((plot?.readyBatches ?? 0) > 0 || legacyReady > 0);
     }
   }
 
