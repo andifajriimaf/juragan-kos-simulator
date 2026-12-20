@@ -7537,8 +7537,17 @@ body.reduce-motion .phone-device.phone-rot-to-port {
 }
 
 /* Spotlight per-menu Panduan HP (gaya kartu hangat seperti Panduan Awal) */
+.phone-home.tour-active {
+  padding-bottom: 10px;
+}
+.phone-home.tour-active .phone-app-grid {
+  flex-shrink: 0;
+}
+.phone-home.tour-active .phone-app-icon {
+  pointer-events: none;
+}
 .phone-home.tour-active .phone-app-icon:not(.tour-spotlight) {
-  opacity: 0.34;
+  opacity: 0.3;
   transform: scale(0.95);
   transition: opacity 0.18s ease, transform 0.18s ease;
 }
@@ -7550,16 +7559,29 @@ body.reduce-motion .phone-device.phone-rot-to-port {
   border-radius: 14px;
   box-shadow: 0 0 0 2.5px #f59e0b, 0 0 18px rgba(245, 158, 11, 0.55);
   background: rgba(254, 243, 199, 0.28);
+  scroll-margin-top: 8px;
+  scroll-margin-bottom: 132px;
   transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
+.phone-home.tour-active .phone-quick-note {
+  display: none;
+}
+.phone-device.phone-tour-locked .phone-nav-bar {
+  opacity: 0.35;
+  pointer-events: none;
+}
 .phone-tour-card {
+  position: sticky;
+  bottom: 6px;
+  z-index: 25;
   background: linear-gradient(180deg, #fffdf7, #fef3c7);
   border: 2px solid #f59e0b;
   border-radius: 14px;
-  padding: 11px 12px;
-  margin: 8px 0 6px;
+  padding: 10px 11px;
+  margin: auto 0 0;
   color: #1c1917;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  flex-shrink: 0;
 }
 .phone-tour-step {
   font-size: 10px;
@@ -7612,6 +7634,34 @@ body.reduce-motion .phone-device.phone-rot-to-port {
   font-weight: 800;
   cursor: pointer;
 }
+@media (max-height: 460px) {
+  .phone-tour-card {
+    bottom: 4px;
+    padding: 7px 9px;
+    border-radius: 11px;
+    border-width: 1.5px;
+  }
+  .phone-tour-step { font-size: 9px; }
+  .phone-tour-title { font-size: 12px; margin: 1px 0 2px; }
+  .phone-tour-desc { font-size: 10px; line-height: 1.32; margin: 0 0 6px; }
+  .phone-tour-skip,
+  .phone-tour-prev { padding: 4px 8px; font-size: 10px; border-radius: 7px; }
+  .phone-tour-next { padding: 4px 10px; font-size: 10.5px; border-radius: 7px; }
+  .phone-home.tour-active .phone-app-icon.tour-spotlight { scroll-margin-bottom: 112px; }
+}
+body.auto-landscape-rotated .phone-tour-card {
+  bottom: 4px;
+  padding: 7px 9px;
+  border-radius: 11px;
+  border-width: 1.5px;
+}
+body.auto-landscape-rotated .phone-tour-step { font-size: 9px; }
+body.auto-landscape-rotated .phone-tour-title { font-size: 12px; margin: 1px 0 2px; }
+body.auto-landscape-rotated .phone-tour-desc { font-size: 10px; line-height: 1.32; margin: 0 0 6px; }
+body.auto-landscape-rotated .phone-tour-skip,
+body.auto-landscape-rotated .phone-tour-prev { padding: 4px 8px; font-size: 10px; border-radius: 7px; }
+body.auto-landscape-rotated .phone-tour-next { padding: 4px 10px; font-size: 10.5px; border-radius: 7px; }
+body.auto-landscape-rotated .phone-home.tour-active .phone-app-icon.tour-spotlight { scroll-margin-bottom: 112px; }
 
 /* First-time HP Juragan App Guide Card */
 .phone-guide-card {

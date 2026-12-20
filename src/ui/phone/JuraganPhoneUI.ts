@@ -13,7 +13,7 @@ import { formatClock } from '../../data/data';
 import { sfx } from '../../audio';
 import { renderBillingTab, type BillingBlockFilter } from './billingTab.ts';
 import { renderBankTab, type BankSubTab } from './bankTab.ts';
-import { renderHomeTab } from './homeTab.ts';
+import { isPhoneTourActive, renderHomeTab } from './homeTab.ts';
 import { renderCalendarTab } from './calendarTab.ts';
 import { renderTasksTab } from './tasksTab.ts';
 import { renderRoomsTab } from './roomsTab.ts';
@@ -143,6 +143,7 @@ export class JuraganPhoneUI {
     }
 
     document.getElementById('phone-nav-back')?.addEventListener('click', () => {
+      if (this.isTourLocked()) return;
       sfx.playClick();
       if (this.activeTab === 'wa' && this.activeWaMsgId) {
         this.activeWaMsgId = null;
@@ -156,17 +157,20 @@ export class JuraganPhoneUI {
       }
     }, { signal: this.abort.signal });
     document.getElementById('phone-home-bar')?.addEventListener('click', () => {
+      if (this.isTourLocked()) return;
       sfx.playClick();
       this.activeTab = 'home';
       this.activeWaMsgId = null;
       this.render();
     }, { signal: this.abort.signal });
     document.getElementById('phone-nav-close')?.addEventListener('click', () => {
+      if (this.isTourLocked()) return;
       sfx.playClick();
       this.close();
     }, { signal: this.abort.signal });
     this.overlay.addEventListener('click', (e) => {
       if (e.target === this.overlay) {
+        if (this.isTourLocked()) return;
         sfx.playClick();
         this.close();
       }
@@ -213,6 +217,10 @@ export class JuraganPhoneUI {
   public refresh(state: GameState) {
     this.state = state;
     if (this.visible) this.render();
+  }
+
+  private isTourLocked(): boolean {
+    return this.activeTab === 'home' && isPhoneTourActive(this.showPhoneGuide);
   }
 
   public close() {
@@ -287,6 +295,7 @@ export class JuraganPhoneUI {
     if (statusTime) statusTime.textContent = formatClock(st.timeOfDay);
     if (this.deviceEl) {
       this.deviceEl.dataset.phoneTheme = this.phoneTheme;
+      this.deviceEl.classList.toggle('phone-tour-locked', this.isTourLocked());
       this.syncPhoneOrientation(this.lastRenderKey !== null);
     }
 
