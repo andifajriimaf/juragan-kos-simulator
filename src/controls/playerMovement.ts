@@ -29,6 +29,7 @@ export interface PlayerMovementHost extends CameraAutoAlignHost {
   readonly canSprint: boolean;
   readonly hasBlockB: boolean;
   readonly hasLaundryLot: boolean;
+  readonly customWalkBounds?: { readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number } | null;
   readonly onWalkState: (walking: boolean) => void;
   isSitting: boolean;
   isSprinting: boolean;
@@ -216,11 +217,18 @@ export function applyPlayerMovement(
   host.playerPos.z = nextZ;
   resolvePlayerCollisions(host.playerPos, host.playerRadius, colliders, state);
 
-  const walk = clampPlayerPosition(host.playerPos.x, host.playerPos.z, curZ, host.hasBlockB, host.hasLaundryLot);
-  host.playerPos.x = walk.x;
-  host.playerPos.z = walk.z;
+  if (host.customWalkBounds) {
+    const b = host.customWalkBounds;
+    host.playerPos.x = Math.max(b.minX, Math.min(b.maxX, host.playerPos.x));
+    host.playerPos.z = Math.max(b.minZ, Math.min(b.maxZ, host.playerPos.z));
+    host.playerPos.y = 0;
+  } else {
+    const walk = clampPlayerPosition(host.playerPos.x, host.playerPos.z, curZ, host.hasBlockB, host.hasLaundryLot);
+    host.playerPos.x = walk.x;
+    host.playerPos.z = walk.z;
 
-  clampToUpperFloor(host.playerPos, state);
+    clampToUpperFloor(host.playerPos, state);
+  }
 
   // Cancel tap-to-walk if collision or world/balcony boundary stopped forward progress (prevents walking in place)
   if (host.walkTarget) {
@@ -231,7 +239,9 @@ export function applyPlayerMovement(
     }
   }
 
-  blockStairClipping(host.playerPos, curX, curZ, state);
+  if (!host.customWalkBounds) {
+    blockStairClipping(host.playerPos, curX, curZ, state);
+  }
 
   const targetFacing = Math.atan2(vx, vz);
   let diff = targetFacing - host.charFacingYaw;

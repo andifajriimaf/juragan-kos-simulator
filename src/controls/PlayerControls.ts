@@ -44,6 +44,7 @@ export class PlayerControls {
   public autoPitchTarget: number | null = null;
   /** Preset jarak kamera aktif (dekat/sedang/lebar); jaraknya meluncur halus ke target. */
   public cameraPreset: CameraDistancePreset = 'sedang';
+  public customWalkBounds: { readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number } | null = null;
   private zoomTarget: number | null = null;
   /** State kamera bebas Mode Foto (orbit/zoom/geser). */
   public readonly photo: PhotoCameraState = createPhotoCameraState();
@@ -134,7 +135,12 @@ export class PlayerControls {
 
   public setWalkTarget(x: number, z: number) {
     this.standUpForward();
-    const target = clampWalkArea(x, z, this.hasBlockB, this.hasLaundryLot);
+    const target = this.customWalkBounds
+      ? {
+          x: Math.max(this.customWalkBounds.minX, Math.min(this.customWalkBounds.maxX, x)),
+          z: Math.max(this.customWalkBounds.minZ, Math.min(this.customWalkBounds.maxZ, z)),
+        }
+      : clampWalkArea(x, z, this.hasBlockB, this.hasLaundryLot);
     if (this.walkTarget) this.walkTarget.set(target.x, 0, target.z);
     else this.walkTarget = new THREE.Vector3(target.x, 0, target.z);
   }

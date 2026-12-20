@@ -37,6 +37,8 @@ export interface PlayerAudioEnergyHost {
   readonly elapsed: number;
   readonly timeSpeed: 1 | 2 | 3;
   readonly combinedColliders: AABB[];
+  readonly overrideColliders?: AABB[] | null;
+  readonly forceMovementLocked?: boolean;
   readonly introWalkActive: boolean;
   readonly isStarted: boolean;
   readonly isModalOpen: boolean;
@@ -61,11 +63,11 @@ export function updatePlayerAudioAndEnergyState(
   prevPx: number,
   prevPz: number
 ): boolean {
-  host.controls.movementLocked = host.world.isPlayerMovementLocked();
+  host.controls.movementLocked = Boolean(host.forceMovementLocked) || host.world.isPlayerMovementLocked();
   host.controls.update(
     dt,
     host.elapsed,
-    host.world.fillAllColliders(host.combinedColliders),
+    host.overrideColliders ?? host.world.fillAllColliders(host.combinedColliders),
     host.state,
     host.checkRoadCrossing,
     host.handleRoadCrossingHonk

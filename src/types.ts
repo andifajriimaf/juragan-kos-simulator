@@ -651,7 +651,9 @@ export interface InteractableInfo {
     | 'future_lot_sale'
     | 'dispenser_galon'
     | 'yard_chore'
-    | 'weed';
+    | 'weed'
+    | 'zone_portal_left'
+    | 'zone_portal_kos';
   label: string;
   roomIndex?: number;
   trashId?: string;

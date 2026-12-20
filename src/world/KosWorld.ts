@@ -914,6 +914,12 @@ export class KosWorld {
     this.playerRig?.setHoldingPhone?.(holding, instant);
   }
 
+  public updatePlayerRigOnly(dt: number): void {
+    if (!this.playerRig) return;
+    this.playerRig.group.rotation.x = 0;
+    this.playerRig.update(dt);
+  }
+
   /** Toggle lightweight graphics preset (reduces street walkers, traffic vehicles & the soft sun shadow pass without lowering 1.0x resolution) */
   public setGraphicsLite(lite: boolean) {
     this.streetWalkers.forEach((w, idx) => {
