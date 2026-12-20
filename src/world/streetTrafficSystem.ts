@@ -78,13 +78,12 @@ export function updateStreetWalkersSystem(
 ): void {
   const { walkers, talkingStreetNpcId, animFrameParity } = ctx;
   const warungOpenNow = state.timeOfDay >= 17 || state.timeOfDay < 3;
-  let warungOccupied = false;
+  let warungOccupants = 0;
   if (warungOpenNow) {
     for (let k = 0; k < walkers.length; k++) {
       const phase = walkers[k].pecelPhase;
       if (phase === 'to_warung' || phase === 'waiting') {
-        warungOccupied = true;
-        break;
+        warungOccupants++;
       }
     }
   }
@@ -113,12 +112,12 @@ export function updateStreetWalkersSystem(
       warungOpenNow &&
       w.laneZ > 12 &&
       w.pecelCooldown <= 0 &&
-      !warungOccupied &&
+      warungOccupants === 0 &&
       Math.abs(w.rig.group.position.x - 4.7) < 1.15
     ) {
       w.pecelPhase = 'to_warung';
       w.pecelTimer = 0;
-      warungOccupied = true;
+      warungOccupants++;
     }
 
     if (w.pecelPhase !== 'walk') {
@@ -132,6 +131,7 @@ export function updateStreetWalkersSystem(
           if (warungOpenNow) w.kresekMesh.visible = true;
           w.pecelPhase = 'from_warung';
           w.pecelCooldown = 36;
+          if (warungOccupants > 0) warungOccupants--;
         }
         w.rig.update(dt);
         continue;
