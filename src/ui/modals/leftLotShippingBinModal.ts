@@ -16,6 +16,7 @@ import {
 } from '../../game/sideZone/fishingRules.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
 import { sfx } from '../../audio/index.ts';
+import { playActionJuice } from '../hud/actionJuice.ts';
 
 export interface LeftLotShippingBinModalHost {
   currentState(): GameState;
@@ -118,6 +119,7 @@ export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): 
       return;
     }
     sfx.playShippingBox();
+    playActionJuice({ text: `📦 +${res.totalMoved} Ikan ke Kotak Kirim`, tone: 'harvest' });
     host.toast?.(`${res.totalMoved} ikan dari Tas masuk Kotak Kirim!`, 'ok');
     host.syncAndSave?.();
     openLeftLotShippingBinModal(host);

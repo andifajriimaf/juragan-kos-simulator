@@ -5,6 +5,7 @@
 import type { DebtAndRiskState, GameState, GardenCropId } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import { sfx } from '../../audio/index.ts';
+import { playActionJuice } from '../hud/actionJuice.ts';
 import {
   GARDEN_CROP_LIST,
   GARDEN_CROPS,
@@ -269,6 +270,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       return;
     }
     sfx.playShippingBox();
+    playActionJuice({ text: `📦 +Panen ${res.crop?.name ?? 'Sayur'}`, tone: 'harvest' });
     host.syncGardenVisuals();
     host.syncShippingBinVisuals?.();
     host.playGardenAnim?.('harvest', plotIndex, cropAnimColorHex(res.crop?.id));
@@ -290,6 +292,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       host.logBankTx(`Panen ${res.crop.name} (Bedeng #${plotNum})`, earned, 'usaha');
     }
     sfx.playCash();
+    playActionJuice({ text: `+${formatRupiah(earned)}`, tone: 'money' });
     host.syncGardenVisuals();
     host.playGardenAnim?.('harvest', plotIndex, cropAnimColorHex(res.crop?.id));
     host.syncAndSave();
@@ -306,6 +309,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       return;
     }
     sfx.playCheer();
+    playActionJuice({ text: `🌾 +${res.warungPortionsAdded ?? 0} Porsi Warung`, tone: 'harvest' });
     host.syncGardenVisuals();
     host.playGardenAnim?.('harvest', plotIndex, cropAnimColorHex(res.crop?.id));
     host.syncAndSave();

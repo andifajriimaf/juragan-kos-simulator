@@ -12,6 +12,8 @@ import type {
 } from '../../types';
 import { makeCanvasTexture, tagInteractable } from '../kosUtils';
 import { makeGrassTexture, makeRoofTexture, makeWallTexture, makeWoodTexture } from '../stylized';
+import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
+import { applyGraphicsPresetToScene } from './sideZonePerf';
 import { disposeObject3D } from '../disposeObject';
 import { GardenPlotBuilder } from './gardenPlotBuilder';
 import { FishingPondBuilder, getDockWalkableY, type FishingAnimPhase } from './fishingPondBuilder';
@@ -776,6 +778,11 @@ export class LeftLotZone {
     this.snowPoints.visible = false;
     this.snowPoints.frustumCulled = false;
     this.scene.add(this.snowPoints);
+  }
+
+  /** Terapkan 3 Preset Grafis (Hemat / Standar / Tinggi) ke Lahan Usaha (shadow, partikel, fog, envMap). */
+  public setGraphicsPreset(preset: GraphicsPresetId, envMap?: THREE.Texture | null): void {
+    applyGraphicsPresetToScene(this.scene, preset, envMap);
   }
 
   /** Sinkronkan visual 4 bedeng kebun dengan state game (nol alokasi). */
