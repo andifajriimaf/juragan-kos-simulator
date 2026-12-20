@@ -414,18 +414,6 @@ export class JuraganPhoneUI {
       if (tipHtml) {
         this.screenEl.insertAdjacentHTML('afterbegin', tipHtml);
       }
-      if (!isPhoneTourActive(this.showPhoneGuide)) {
-        const unreadWa = (st.whatsappMessages || []).filter((m) => !m.read).length;
-        const dockHtml = `
-          <nav class="phone-quick-dock" aria-label="Pintasan aplikasi inti HP">
-            <button type="button" class="phone-qd-btn ${this.activeTab === 'rooms' ? 'active' : ''}" data-app="rooms">🚪<span>Kamar</span></button>
-            <button type="button" class="phone-qd-btn ${this.activeTab === 'billing' ? 'active' : ''}" data-app="billing">🧾<span>Tagihan</span></button>
-            <button type="button" class="phone-qd-btn ${this.activeTab === 'wa' ? 'active' : ''}" data-app="wa">💬<span>WA${unreadWa > 0 ? ` (${unreadWa})` : ''}</span></button>
-            <button type="button" class="phone-qd-btn ${this.activeTab === 'peta' ? 'active' : ''}" data-app="peta">🗺️<span>Peta</span></button>
-          </nav>
-        `;
-        this.screenEl.insertAdjacentHTML('beforeend', dockHtml);
-      }
     }
 
     this.lastRenderKey = renderKey;

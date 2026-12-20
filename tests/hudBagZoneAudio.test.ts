@@ -75,13 +75,13 @@ test('index.html, style.css, modal Tas/Kotak Kirim, & tips HP memuat fitur UX mo
   const bagModal = readRepo('src/ui/modals/leftLotBagModal.ts');
   const shipModal = readRepo('src/ui/modals/leftLotShippingBinModal.ts');
 
-  assert.ok(!html.includes('id="btn-hud-bag"'));
-  assert.ok(!html.includes('id="hud-bag-val"'));
+  assert.ok(html.includes('id="btn-hud-bag"'));
+  assert.ok(html.includes('id="hud-bag-val"'));
   assert.ok(html.includes('id="hud-zone-badge"'));
 
   assert.ok(css.includes('.hud-zone-pill'));
-  assert.ok(!css.includes('.dock-bag-btn[data-bag-state="warn"]'));
-  assert.ok(!css.includes('.dock-bag-btn[data-bag-state="full"]'));
+  assert.ok(css.includes('.dock-bag-btn[data-bag-state="warn"]'));
+  assert.ok(css.includes('.dock-bag-btn[data-bag-state="full"]'));
   assert.ok(css.includes('.hud-alert-pill.laundry'));
   assert.ok(css.includes('.modal-sticky-footer'));
   assert.ok(css.includes('min-height: 42px;'));

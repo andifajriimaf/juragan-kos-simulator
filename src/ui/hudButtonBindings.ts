@@ -53,6 +53,12 @@ export function bindMainHudButtons(host: HudBindingsHost): void {
     host.openPhone();
   });
 
+  document.getElementById('btn-hud-bag')?.addEventListener('click', () => {
+    if (host.pakRtIntroLocked) return;
+    sfx.playClick();
+    host.openBagModal?.();
+  });
+
   document.getElementById('hud-zone-badge')?.addEventListener('click', () => {
     if (host.pakRtIntroLocked) return;
     sfx.playClick();

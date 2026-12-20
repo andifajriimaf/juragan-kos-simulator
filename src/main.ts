@@ -442,6 +442,8 @@ class JuraganKosGame {
   private elHudObjArrow = document.getElementById('hud-obj-arrow');
   private readonly _objArrowVec = new THREE.Vector3();
   private lastObjArrowKey = '';
+  private elHudBagBtn = document.getElementById('btn-hud-bag');
+  private elHudBagVal = document.getElementById('hud-bag-val');
   private elRoomDoorLabel = document.getElementById('room-door-label');
   private elRoomDoorLabelName = document.getElementById('room-door-label-name');
   private elRoomDoorLabelDays = document.getElementById('room-door-label-days');
@@ -4506,6 +4508,8 @@ class JuraganKosGame {
           sleepBtn: this.elSleepBtn,
           alerts: this.elHudAlerts,
           zoneBadge: this.elHudZoneBadge,
+          bagBtn: this.elHudBagBtn,
+          bagVal: this.elHudBagVal,
         },
         cache: this.hudCache,
         openPhone: (tab) => this.openPhone(tab),
