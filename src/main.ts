@@ -86,6 +86,7 @@ import { createSaveOrchestrator, type SaveOrchestrator } from './game/save/saveO
 import { checkExpansionReminders as runExpansionReminders, checkStoryMilestones as runStoryMilestones, type StoryReminderHost } from './story/storyReminders';
 import { createPhoneCallbacks, type PhoneCallbacksHost } from './ui/phone/phoneCallbacks';
 import { bindMainHudButtons, bindPauseMenuButtons, type HudBindingsHost } from './ui/hudButtonBindings';
+import { bindCameraPresetButtons, bindHudTopButtons, syncCameraPresetUi, type HudTopBindingsHost } from './ui/hudTopBindings';
 import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
 import { playCinematic } from './ui/dialogue/cinematic';
 import {
@@ -1451,38 +1452,67 @@ class JuraganKosGame {
   }
 
   /** Tiga tombol preset jarak kamera di panel kamera HUD (dekat / sedang / lebar). */
+  /** Host binding HUD atas (preset kamera, kecepatan waktu, kartu jam, reputasi, kopi). */
+  private hudTopBindingsHost(): HudTopBindingsHost {
+    const self = this;
+    return {
+      get started() {
+        return self.started;
+      },
+      get pakRtIntroLocked() {
+        return self.pakRtIntroLocked;
+      },
+      get modalOpen() {
+        return self.modalOpen;
+      },
+      get state() {
+        return self.state;
+      },
+      get cameraPresetBtns() {
+        return self.cameraPresetBtns;
+      },
+      getTimeSpeed: () => this.timeSpeed,
+      setTimeSpeed: (next) => {
+        this.timeSpeed = next;
+      },
+      getLastCameraPresetUi: () => this.lastCameraPresetUi,
+      setLastCameraPresetUi: (preset) => {
+        this.lastCameraPresetUi = preset;
+      },
+      getControlsCameraPreset: () => this.controls.cameraPreset,
+      setControlsCameraPreset: (preset, instant) => this.controls.setCameraPreset(preset, instant),
+      setStateCameraPreset: (preset) => {
+        this.state.cameraPreset = preset;
+      },
+      save: () => this.save(),
+      syncAndSave: () => this.syncAndSave(),
+      toast: (msg, variant) => this.toast(msg, variant),
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      openPhone: (tab) => this.openPhone(tab),
+      openStoryChaptersModal: () => this.openStoryChaptersModal(),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      startSleepSequence: () => this.startSleepSequence(),
+      playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
+      spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
+    };
+  }
+
+  /** Wiring tiga tombol preset jarak kamera ada di `./ui/hudTopBindings.ts`. */
   private bindCameraPresetButtons(): void {
-    const btns = document.querySelectorAll<HTMLButtonElement>('#camera-panel [data-cam-preset]');
-    for (const btn of Array.from(btns)) {
-      this.cameraPresetBtns.push(btn);
-      btn.addEventListener('click', () => {
-        if (!this.started || this.pakRtIntroLocked) return;
-        const preset = btn.dataset.camPreset;
-        if (!isCameraDistancePreset(preset)) return;
-        sfx.playClick();
-        this.applyCameraPreset(preset);
-        this.save();
-      });
-    }
-    this.syncCameraPresetUi(this.controls.cameraPreset);
+    bindCameraPresetButtons(this.hudTopBindingsHost());
   }
 
   /** Pasang preset jarak kamera ke kontrol (halus) dan simpan pilihannya di state. */
   private applyCameraPreset(preset: CameraDistancePreset, instant = false): void {
     this.state.cameraPreset = preset;
     this.controls.setCameraPreset(preset, instant);
-    this.syncCameraPresetUi(preset);
+    syncCameraPresetUi(this.hudTopBindingsHost(), preset);
   }
 
   /** Tandai tombol preset aktif (hanya menulis DOM saat pilihannya berubah). */
   private syncCameraPresetUi(preset: CameraDistancePreset): void {
-    if (this.lastCameraPresetUi === preset) return;
-    this.lastCameraPresetUi = preset;
-    for (const btn of this.cameraPresetBtns) {
-      const on = btn.dataset.camPreset === preset;
-      btn.classList.toggle('active', on);
-      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    }
+    syncCameraPresetUi(this.hudTopBindingsHost(), preset);
   }
 
   private lockLandscapeNow(): void {
@@ -1529,171 +1559,9 @@ class JuraganKosGame {
       }
   }
 
+  /** Wiring tombol HUD atas ada di `./ui/hudTopBindings.ts`. */
   private bindHudButtons(): void {
-    const openObjectiveModal = () => {
-      sfx.playClick();
-      this.openStoryChaptersModal();
-    };
-    const hudObjEl = document.getElementById('hud-objective');
-    hudObjEl?.addEventListener('click', openObjectiveModal);
-    hudObjEl?.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter' || ev.key === ' ') {
-        ev.preventDefault();
-        openObjectiveModal();
-      }
-    });
-
-    const btnTimeSpeed = document.getElementById('btn-time-speed');
-    btnTimeSpeed?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      sfx.playClick();
-      this.timeSpeed = this.timeSpeed === 1 ? 2 : this.timeSpeed === 2 ? 3 : 1;
-      btnTimeSpeed.textContent = `${this.timeSpeed}×`;
-      btnTimeSpeed.classList.toggle('fast', this.timeSpeed > 1);
-      this.toast(
-        this.timeSpeed === 1
-          ? 'Kecepatan waktu normal (1×).'
-          : `Kecepatan waktu dipercepat ${this.timeSpeed}×!`
-      );
-    });
-
-    const openClockCalendar = () => {
-      if (!this.started || this.modalOpen) return;
-      sfx.playClick();
-      this.openPhone('calendar');
-    };
-    const hudClockCard = document.getElementById('hud-clock-card');
-    hudClockCard?.addEventListener('click', openClockCalendar);
-    hudClockCard?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        openClockCalendar();
-      }
-    });
-
-    const openReputationPopup = () => {
-      if (!this.started || this.modalOpen) return;
-      sfx.playClick();
-      const rating = this.state.rating;
-      const tier = getRatingTierInfo(rating);
-      const lvl = getCurrentPlayerLevel(this.state);
-      const activeChapter = getActiveChapter(this.state);
-      const curEnergy = Math.round(this.state.energy ?? 100);
-      const occupied = this.state.rooms.filter((r) => r.tenant).length;
-      const totalRooms = this.state.rooms.length;
-      const nextGoalHtml = activeChapter
-        ? `<div style="font-size:12.5px;margin-top:4px;color:#334155;">
-            <strong>Lv.${activeChapter.id} — ${activeChapter.title}</strong><br/>
-            <span>🎯 ${activeChapter.objectiveLabel}</span>
-          </div>`
-        : `<div style="font-size:12.5px;margin-top:4px;color:#15803d;"><strong>🏆 Semua ${MAX_STORY_LEVEL} level sudah tuntas!</strong></div>`;
-      this.openModal(
-        '⭐ Ringkasan Reputasi & Level Kos',
-        `
-          <div style="display:grid;gap:8px;font-size:13px;">
-            <div class="dialog-bubble" style="margin:0;padding:9px 11px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <strong>★ ${rating.toFixed(1)} / 5.0 · Lv.${lvl}/${MAX_STORY_LEVEL}</strong>
-                <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:${tier.badgeColor};color:#fff;">${tier.label}</span>
-              </div>
-              <div style="font-size:12px;color:#475569;margin-top:4px;">${tier.effectsSummary}</div>
-              <div style="font-size:11.5px;color:#64748b;margin-top:3px;">🏠 Kamar terisi: <strong>${occupied}/${totalRooms}</strong></div>
-            </div>
-            <div class="dialog-bubble" style="margin:0;padding:9px 11px;">
-              <strong>📈 Syarat Naik Level Berikutnya</strong>
-              ${nextGoalHtml}
-            </div>
-            <div class="dialog-bubble" style="margin:0;padding:9px 11px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <strong>⚡ Energi Juragan</strong>
-                <strong>${curEnergy}%</strong>
-              </div>
-              <div style="height:8px;border-radius:999px;background:#e2e8f0;overflow:hidden;margin-top:5px;">
-                <div style="height:100%;width:${Math.max(0, Math.min(100, curEnergy))}%;background:${curEnergy <= 25 ? '#ef4444' : curEnergy <= 55 ? '#f59e0b' : '#22c55e'};border-radius:999px;"></div>
-              </div>
-            </div>
-          </div>
-          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-            <button class="btn-primary" id="btn-rep-open-missions" style="flex:1;min-width:120px;">📋 Misi &amp; Level</button>
-            <button class="btn-success" id="btn-rep-open-coffee" style="flex:1;min-width:120px;">☕ Ngopi / Tidur</button>
-            <button class="btn-secondary" id="btn-rep-close">Tutup</button>
-          </div>
-        `
-      );
-      document.getElementById('btn-rep-open-missions')?.addEventListener('click', () => {
-        sfx.playClick();
-        this.closeModal();
-        this.openStoryChaptersModal();
-      });
-      document.getElementById('btn-rep-open-coffee')?.addEventListener('click', () => {
-        sfx.playClick();
-        this.closeModal();
-        document.getElementById('btn-coffee')?.click();
-      });
-      document.getElementById('btn-rep-close')?.addEventListener('click', () => {
-        sfx.playClick();
-        this.closeModal();
-      });
-    };
-    const hudRepCard = document.getElementById('hud-reputation-card');
-    hudRepCard?.addEventListener('click', openReputationPopup);
-    hudRepCard?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        openReputationPopup();
-      }
-    });
-
-    document.getElementById('btn-coffee')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const cur = Math.round(this.state.energy ?? 100);
-      const coffeePrice = this.state.testMode ? 0 : 15_000;
-      const canBuy = this.state.money >= coffeePrice;
-      const canSleepModal =
-        this.state.timeOfDay >= 21 ||
-        this.state.timeOfDay < 5 ||
-        cur <= 0 ||
-        Boolean(this.state.testMode);
-      this.openModal(
-        '☕ Istirahat & Pulihkan Energi',
-        `
-          <div class="dialog-bubble">
-            <strong>Energi saat ini: ${cur}%</strong>
-            <p style="margin:6px 0 0;font-size:13.5px;">Pilih mau beli kopi panas untuk lanjut beraktivitas atau pulang tidur untuk memulihkan energi 100% keesokan harinya.</p>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-            <button class="btn-success" id="btn-opt-buy-coffee" ${canBuy && cur < 98 ? '' : 'disabled'}>
-              ☕ Beli Kopi Panas (+45% Energi · ${coffeePrice === 0 ? 'GRATIS · Mode Tes' : `Bayar ${formatRupiah(coffeePrice)}`})${cur >= 98 ? ' — Energi Penuh' : !canBuy ? ' — Saldo Kurang' : ''}
-            </button>
-            <button class="btn-primary" id="btn-opt-go-sleep" ${canSleepModal ? '' : 'disabled style="opacity:0.5;"'}>
-              ${canSleepModal ? '🛏️ Tidur / Pulang (Pulih 100% → Ganti Hari)' : '🛏️ Tidur Aktif Mulai Jam 21.00 (atau Energi 0%)'}
-            </button>
-            <button class="btn-secondary" id="btn-opt-cancel-coffee">Nanti dulu</button>
-          </div>
-        `
-      );
-      document.getElementById('btn-opt-buy-coffee')?.addEventListener('click', () => {
-        if (this.state.money < coffeePrice || cur >= 98) return;
-        this.state.money -= coffeePrice;
-        this.state.energy = Math.min(100, cur + 45);
-        if (coffeePrice > 0) this.logBankTx('Beli Kopi Panas (+45 Energi)', -coffeePrice, 'lainnya');
-        sfx.playCash();
-        this.world.playPlayerGesture('celebrate', 0.85);
-        this.world.spawnPlayerFeedback('sparkle');
-        this.toast(`Segar! Beli kopi panas${coffeePrice > 0 ? ' −Rp 15.000' : ''} (+45 Energi, sekarang ${Math.round(this.state.energy)}%).`);
-        this.closeModal();
-        this.syncAndSave();
-      });
-      document.getElementById('btn-opt-go-sleep')?.addEventListener('click', () => {
-        sfx.playClick();
-        this.closeModal();
-        this.startSleepSequence();
-      });
-      document.getElementById('btn-opt-cancel-coffee')?.addEventListener('click', () => {
-        sfx.playClick();
-        this.closeModal();
-      });
-    });
+    bindHudTopButtons(this.hudTopBindingsHost());
   }
 
   private bindTitleScreenButtons(): void {
