@@ -65,7 +65,7 @@ export function computeDailyTaskSummary(
       id: 'package',
       icon: '📦',
       title: 'Antar Paket',
-      hint: 'Antar paket Ojol/COD ke kamar penghuni',
+      hint: 'Tunggu paket Ojol/COD di gerbang, ambil, lalu antar ke kamar penghuni',
       done: packageDone,
     },
   ];
