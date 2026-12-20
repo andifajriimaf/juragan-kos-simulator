@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameState } from '../types';
 import { disposeSprite } from './kosUtils.ts';
+import { isPlayerOnZebraCross, ZEBRA_CROSS_HALF_X } from './roadTraffic.ts';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 
 export interface StreetWalkerEntity {
@@ -211,16 +212,32 @@ export function updateTrafficSystem(
   let ojolHonkCooldown = ctx.ojolHonkCooldown;
   if (ojolHonkCooldown > 0) ojolHonkCooldown -= dt;
 
+  const playerOnZebra = isPlayerOnZebraCross(playerPos.x, playerPos.z);
+
   for (const v of vehicles) {
     if (!v.group.visible) continue;
     const vx = v.group.position.x;
     let brakedForPlayer = false;
+    let yieldedAtZebra = false;
+    let zebraYieldGap = Infinity;
     let brakedForVehicle = false;
     let brakedForOjol = false;
 
-    if (playerPos.z >= 7.15 && playerPos.z <= 14.95 && Math.abs(v.laneZ - playerPos.z) < 2.05) {
+    if (playerOnZebra) {
+      // Berhenti ramah sebelum tepi zebra cross di kedua lajur saat Juragan menyebrang.
+      const stopLineX = -v.dir * (ZEBRA_CROSS_HALF_X + 0.55);
+      const distToStopLine = v.dir === 1 ? stopLineX - (vx + v.halfLen) : (vx - v.halfLen) - stopLineX;
+      if (distToStopLine > -0.6 && distToStopLine < 7.5) {
+        yieldedAtZebra = true;
+        zebraYieldGap = distToStopLine;
+      }
+    }
+    if (!yieldedAtZebra && playerPos.z >= 7.15 && playerPos.z <= 14.95 && Math.abs(v.laneZ - playerPos.z) < 2.05) {
       const aheadPlayer = v.dir === 1 ? playerPos.x - vx : vx - playerPos.x;
-      if (aheadPlayer > 0.2 && aheadPlayer < v.halfLen + 5.8) {
+      // Hanya rem darurat jika pemain memang masih di depan bumper depan kendaraan;
+      // bila badan kendaraan sudah melintang melewati X pemain, biarkan kendaraan tuntas melintas agar tidak mogok menutup zebra cross.
+      const minBrakeAhead = playerOnZebra ? v.halfLen - 0.15 : 0.2;
+      if (aheadPlayer > minBrakeAhead && aheadPlayer < v.halfLen + 5.8) {
         brakedForPlayer = true;
       }
     }
@@ -258,6 +275,8 @@ export function updateTrafficSystem(
     let targetSpeed = v.baseSpeed;
     if (brakedForPlayer) {
       targetSpeed = 0;
+    } else if (yieldedAtZebra) {
+      targetSpeed = zebraYieldGap <= 2.4 ? 0 : v.baseSpeed * Math.max(0, Math.min(1, (zebraYieldGap - 2.2) / 5.2));
     } else if (brakedForOjol) {
       targetSpeed = ojolGap < 2.4 ? 0 : v.baseSpeed * Math.max(0, Math.min(1, (ojolGap - 2.2) / 3.0));
     } else if (minGapAhead < 6.5) {
@@ -265,7 +284,7 @@ export function updateTrafficSystem(
       targetSpeed = factor <= 0.02 ? 0 : Math.min(v.baseSpeed, leadSpeed + (v.baseSpeed - leadSpeed) * factor);
     }
 
-    const dampRate = targetSpeed < v.currentSpeed ? (brakedForPlayer ? 11.0 : 5.5) : 2.8;
+    const dampRate = targetSpeed < v.currentSpeed ? (brakedForPlayer ? 11.0 : yieldedAtZebra ? 7.5 : 5.5) : 2.8;
     v.currentSpeed += (targetSpeed - v.currentSpeed) * (1 - Math.exp(-dampRate * dt));
     if (v.currentSpeed < 0.05 && targetSpeed === 0) v.currentSpeed = 0;
 

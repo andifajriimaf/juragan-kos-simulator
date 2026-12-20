@@ -17,6 +17,7 @@ import {
   PHONE_GUIDE_STEPS,
 } from './homeTab.ts';
 import type { BankSubTab } from './bankTab.ts';
+import type { FastTravelTargetId } from '../../game/core/kosMap.ts';
 import { isDailyTaskId } from '../../game/core/dailyTaskList.ts';
 import { createTapDebounce } from '../../game/core/qaResilience.ts';
 import { getActiveRoomFilter, isRoomStatusFilter, setActiveRoomFilter } from '../modals/roomsModal.ts';
@@ -268,6 +269,16 @@ function handlePhoneReportSection(ctx: PhoneClickCtx): boolean {
 function handlePhoneMapSection(ctx: PhoneClickCtx): boolean {
   const { host, pick, click } = ctx;
   // ── Peta Kos ──
+  const ftBtn = pick('[data-fast-travel]');
+  if (ftBtn) {
+    if (ftBtn.hasAttribute('disabled')) return true;
+    const targetId = ftBtn.dataset.fastTravel as FastTravelTargetId | undefined;
+    if (targetId) {
+      click();
+      host.cb.onFastTravel?.(targetId);
+    }
+    return true;
+  }
   const roomBtn = pick('[data-map-room]');
   if (!roomBtn) return false;
   click();

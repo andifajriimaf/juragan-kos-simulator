@@ -12,6 +12,8 @@ export interface MobilePerfHost {
   readonly animFrameParity: number;
   readonly isMobileGpu: boolean;
   readonly isAndroidGpu: boolean;
+  /** Kuadrat jarak cull interior kamar dari preset grafis aktif (opsional; fallback ke default perangkat). */
+  readonly roomCullDistSq?: number;
   mobileCullFrame: number;
   readonly rooms: ReadonlyArray<RoomVisuals>;
   readonly mobileRoomLight: THREE.PointLight | null;
@@ -34,7 +36,7 @@ export function updateMobilePerfState(host: MobilePerfHost, dt: number, playerPo
   host.mobileCullFrame++;
   const cullStride = host.isAndroidGpu ? 4 : 3;
   if (host.isMobileGpu && host.rooms.length > 0 && (host.mobileCullFrame - 1) % cullStride === 0) {
-    const cullDistSq = host.isAndroidGpu ? 132 : 196;
+    const cullDistSq = host.roomCullDistSq ?? (host.isAndroidGpu ? 132 : 196);
     for (let i = 0; i < host.rooms.length; i++) {
       const rv = host.rooms[i];
       const dx = playerPos.x - rv.centerX;

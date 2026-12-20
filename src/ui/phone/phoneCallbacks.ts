@@ -4,6 +4,7 @@
 
 import type { FurnitureType, GameState, KosThemeId, RoomState, StaffId, WallPaintId, YardDecorId } from '../../types.ts';
 import type { PhoneCallbacks } from './JuraganPhoneUI.ts';
+import type { FastTravelTargetId } from '../../game/core/kosMap.ts';
 import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
 import {
   buyStaffAutomation,
@@ -93,6 +94,7 @@ export interface PhoneCallbacksHost {
   renderPhone(): void;
   openPhone(tab: 'home' | 'wa' | 'calendar' | 'tugas' | 'peta' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' | 'rival'): void;
   openRoomsModal(roomId?: number): void;
+  fastTravelTo?(targetId: FastTravelTargetId): void;
   openTenantModal(roomIndex: number): void;
   openAdoptPetModal(kind: 'cat' | 'dog', price: number): void;
   openLaundryPanelModal(): void;
@@ -939,6 +941,10 @@ function phoneThemeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     onOpenRooms: (roomId) => {
       host.closePhone();
       host.openRoomsModal(roomId);
+    },
+    onFastTravel: (targetId) => {
+      host.closePhone();
+      host.fastTravelTo?.(targetId);
     },
     onClose: () => {
       host.setModalOpen(false);

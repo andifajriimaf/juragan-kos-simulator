@@ -19,7 +19,7 @@ import { renderTasksTab } from './tasksTab.ts';
 import { renderRoomsTab } from './roomsTab.ts';
 import { renderReportTab } from './reportTab.ts';
 import { renderMapTab } from './mapTab.ts';
-import type { KosMapPlayerPos } from '../../game/core/kosMap.ts';
+import type { FastTravelTargetId, KosMapPlayerPos } from '../../game/core/kosMap.ts';
 import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
 import { renderRivalTab } from './rivalTab.ts';
 import { handlePhoneScreenClick } from './screenActions.ts';
@@ -96,6 +96,8 @@ export interface PhoneCallbacks {
   onClaimWeeklyChallenge?: () => void;
   onPayLebaranThr?: () => void;
   onOpenRooms?: (roomId?: number) => void;
+  /** Lompat cepat (fast travel) dari Peta Kos ke titik strategis. */
+  onFastTravel?: (targetId: FastTravelTargetId) => void;
   /** Ketuk baris tugas di aplikasi Tugas (langsung kerjakan / diarahkan ke lokasinya). */
   onTapDailyTask?: (taskId: DailyTaskId) => void;
   onClose: () => void;

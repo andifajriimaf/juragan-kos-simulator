@@ -26,6 +26,7 @@ import {
 } from '../settings/touchControlsPref.ts';
 import { getTextSpeedId } from '../settings/textSpeed.ts';
 import { getDifficulty } from '../../game/core/difficulty.ts';
+import { GRAPHICS_PRESET_ORDER, nextGraphicsPreset, type GraphicsPresetId } from '../../game/core/graphicsPreset.ts';
 import { DAYS_PER_SEASON, getSeasonForDay } from '../../game/core/seasons.ts';
 import { createInitialState, loadState, SAVE_KEY } from '../../game/save/saveState.ts';
 import { isValidSaveState } from '../../game/save/saveCode.ts';
@@ -54,7 +55,8 @@ export interface SettingsModalHost {
   cameraMode(): CameraMode;
   toggleCameraMode(): void;
   graphicsLite(): boolean;
-  applyGraphicsPreset(lite: boolean, showToast?: boolean): void;
+  graphicsPreset(): GraphicsPresetId;
+  applyGraphicsPreset(preset: GraphicsPresetId, showToast?: boolean): void;
   /** Pasang save yang sudah dimuat / diimpor sebagai state aktif. */
   replaceState(next: GameState): void;
   /** Sinkronkan nama kos & tampilan pemain dari state ke dunia 3D. */
@@ -91,6 +93,7 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       kosName: st.kosName || 'Kos Berkah',
       cameraMode: host.cameraMode(),
       graphicsLite: host.graphicsLite(),
+      graphicsPreset: host.graphicsPreset(),
       weather: st.weather,
       branchCount: st.branchCount ?? 1,
       rating: st.rating,
@@ -392,9 +395,16 @@ function bindSettingsMiscActions(host: SettingsModalHost): void {
   });
   document.getElementById('btn-toggle-gfx')?.addEventListener('click', () => {
     sfx.playClick();
-    host.applyGraphicsPreset(!host.graphicsLite(), true);
+    host.applyGraphicsPreset(nextGraphicsPreset(host.graphicsPreset()), true);
     host.openSettingsModal('kos');
   });
+  for (const pid of GRAPHICS_PRESET_ORDER) {
+    document.getElementById(`btn-gfx-preset-${pid}`)?.addEventListener('click', () => {
+      sfx.playClick();
+      host.applyGraphicsPreset(pid, true);
+      host.openSettingsModal('kos');
+    });
+  }
   document.getElementById('btn-prestige-branch')?.addEventListener('click', () => {
     const before = host.currentState();
     if (!before.upgrades.lahan_baru || before.rating < 4.8) {

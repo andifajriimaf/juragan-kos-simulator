@@ -104,24 +104,53 @@ function buildGrassAndDistant(host: EnvironmentBuilderHost, neighborSnowCaps: TH
     [16, -30, 1.15], [26, -28, 1.05], [36, -25, 1.1], [44, -22, 1.05],
     [-40, -10, 1.1], [-38, 2, 1.0], [44, -8, 1.1], [46, 4, 1.0],
   ];
+  const crownOffsets: readonly [number, number, number, number, number, number][] = [
+    [0, 2.75, 0, 1.35, 1.0, 1.3],
+    [-0.75, 2.45, 0.35, 0.92, 0.78, 0.9],
+    [0.72, 2.52, -0.3, 0.95, 0.8, 0.92],
+    [0.12, 3.35, 0.1, 0.85, 0.72, 0.85],
+  ];
+  const instDummy = new THREE.Object3D();
+  const distTrunkInst = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.16, 0.24, 2.4, 7),
+    distTrunkMat,
+    distantTrees.length
+  );
+  distTrunkInst.name = 'distant-tree-trunks-instanced';
+  distTrunkInst.userData.noOcclusion = true;
   const distCrownGeo = new THREE.SphereGeometry(1, 10, 8);
+  const crownCounts = [0, 0, 0];
+  for (let ti = 0; ti < distantTrees.length; ti++) {
+    crownCounts[ti % distLeafMats.length] += crownOffsets.length;
+  }
+  const distCrownInsts = distLeafMats.map((leafMat, mi) => {
+    const inst = new THREE.InstancedMesh(distCrownGeo, leafMat, crownCounts[mi]);
+    inst.name = `distant-tree-crowns-instanced-${mi}`;
+    inst.userData.noOcclusion = true;
+    return inst;
+  });
+  const crownWriteIdx = [0, 0, 0];
   distantTrees.forEach(([tx, tz, sc], ti) => {
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * sc, 0.24 * sc, 2.4 * sc, 7), distTrunkMat);
-    trunk.position.set(tx, 1.2 * sc, tz);
-    host.scene.add(trunk);
-    const leafMat = distLeafMats[ti % distLeafMats.length];
-    for (const [ox, oy, oz, rx, ry, rz] of [
-      [0, 2.75, 0, 1.35, 1.0, 1.3],
-      [-0.75, 2.45, 0.35, 0.92, 0.78, 0.9],
-      [0.72, 2.52, -0.3, 0.95, 0.8, 0.92],
-      [0.12, 3.35, 0.1, 0.85, 0.72, 0.85],
-    ]) {
-      const crown = new THREE.Mesh(distCrownGeo, leafMat);
-      crown.position.set(tx + ox * sc, oy * sc, tz + oz * sc);
-      crown.scale.set(rx * sc, ry * sc, rz * sc);
-      host.scene.add(crown);
+    instDummy.position.set(tx, 1.2 * sc, tz);
+    instDummy.rotation.set(0, 0, 0);
+    instDummy.scale.set(sc, sc, sc);
+    instDummy.updateMatrix();
+    distTrunkInst.setMatrixAt(ti, instDummy.matrix);
+    const matIdx = ti % distLeafMats.length;
+    const crownInst = distCrownInsts[matIdx];
+    for (const [ox, oy, oz, rx, ry, rz] of crownOffsets) {
+      instDummy.position.set(tx + ox * sc, oy * sc, tz + oz * sc);
+      instDummy.scale.set(rx * sc, ry * sc, rz * sc);
+      instDummy.updateMatrix();
+      crownInst.setMatrixAt(crownWriteIdx[matIdx]++, instDummy.matrix);
     }
   });
+  distTrunkInst.instanceMatrix.needsUpdate = true;
+  host.scene.add(distTrunkInst);
+  for (const crownInst of distCrownInsts) {
+    crownInst.instanceMatrix.needsUpdate = true;
+    host.scene.add(crownInst);
+  }
   const distantHouses: [number, number, number, number][] = [
     [-28, -22, 6.2, 4.4], [-14, -24, 7.0, 4.8], [6, -25, 6.8, 4.6], [26, -23, 6.4, 4.5],
     [-34, -14, 5.8, 4.2], [43.5, -14, 6.2, 4.4],
@@ -220,47 +249,80 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
   host.addBox(160, 0.12, 1.65, 0, 0.06, 6.9, kosSidewalkMat, host.scene, false, true);
   host.addBox(160, 0.12, 3.5, 0, 0.06, 16.47, oppSidewalkMat, host.scene, false, true);
 
-  // Stormwater iron drainage grates (besi selokan) flush along both curbs
+  // Stormwater iron drainage grates (besi selokan) flush along both curbs — instanced (32 meshes -> 2 draw calls)
   const grateFrameMat = host.mat(0x334155, 0.6);
   const grateSlotMat = host.mat(0x0f172a, 0.9);
-  for (const gx of [-15, -6.5, 6.5, 16]) {
-    for (const gz of [8.02, 14.42]) {
-      host.addBox(0.76, 0.02, 0.34, gx, 0.015, gz, grateFrameMat, host.scene, false, true);
-      host.addBox(0.62, 0.024, 0.05, gx, 0.016, gz - 0.08, grateSlotMat, host.scene, false, false);
-      host.addBox(0.62, 0.024, 0.05, gx, 0.016, gz, grateSlotMat, host.scene, false, false);
-      host.addBox(0.62, 0.024, 0.05, gx, 0.016, gz + 0.08, grateSlotMat, host.scene, false, false);
+  const grateXs = [-15, -6.5, 6.5, 16];
+  const grateZs = [8.02, 14.42];
+  const roadDummy = new THREE.Object3D();
+  const grateFrameInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.76, 0.02, 0.34),
+    grateFrameMat,
+    grateXs.length * grateZs.length
+  );
+  grateFrameInst.name = 'road-grate-frames-instanced';
+  grateFrameInst.receiveShadow = true;
+  grateFrameInst.userData.noOcclusion = true;
+  const grateSlotInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.62, 0.024, 0.05),
+    grateSlotMat,
+    grateXs.length * grateZs.length * 3
+  );
+  grateSlotInst.name = 'road-grate-slots-instanced';
+  grateSlotInst.userData.noOcclusion = true;
+  let gfIdx = 0;
+  let gsIdx = 0;
+  for (const gx of grateXs) {
+    for (const gz of grateZs) {
+      roadDummy.position.set(gx, 0.015, gz);
+      roadDummy.updateMatrix();
+      grateFrameInst.setMatrixAt(gfIdx++, roadDummy.matrix);
+      for (const dz of [-0.08, 0, 0.08]) {
+        roadDummy.position.set(gx, 0.016, gz + dz);
+        roadDummy.updateMatrix();
+        grateSlotInst.setMatrixAt(gsIdx++, roadDummy.matrix);
+      }
     }
   }
+  grateFrameInst.instanceMatrix.needsUpdate = true;
+  grateSlotInst.instanceMatrix.needsUpdate = true;
+  host.scene.add(grateFrameInst, grateSlotInst);
 
   // Iconic Indonesian Black-and-White painted curbs on BOTH sides of the road (Kanstin Hitam-Putih!)
+  // InstancedMesh cuts 186 individual curb draw calls down to 2.
   const curbBlack = host.mat(0x27272a, 0.8);
   const curbWhite = host.mat(0xf8fafc, 0.8);
+  const curbGeo = new THREE.BoxGeometry(0.95, 0.18, 0.24);
+  let blackCount = 0;
+  let whiteCount = 0;
   for (let i = -46; i <= 46; i++) {
-    host.addBox(
-      0.95,
-      0.18,
-      0.24,
-      i * 0.96,
-      0.09,
-      7.72,
-      i % 2 === 0 ? curbBlack : curbWhite,
-      host.scene,
-      true,
-      true
-    );
-    host.addBox(
-      0.95,
-      0.18,
-      0.24,
-      i * 0.96,
-      0.09,
-      14.72,
-      i % 2 === 0 ? curbBlack : curbWhite,
-      host.scene,
-      true,
-      true
-    );
+    if (i % 2 === 0) blackCount += 2;
+    else whiteCount += 2;
   }
+  const curbBlackInst = new THREE.InstancedMesh(curbGeo, curbBlack, blackCount);
+  curbBlackInst.name = 'road-curb-black-instanced';
+  curbBlackInst.castShadow = true;
+  curbBlackInst.receiveShadow = true;
+  curbBlackInst.userData.noOcclusion = true;
+  const curbWhiteInst = new THREE.InstancedMesh(curbGeo, curbWhite, whiteCount);
+  curbWhiteInst.name = 'road-curb-white-instanced';
+  curbWhiteInst.castShadow = true;
+  curbWhiteInst.receiveShadow = true;
+  curbWhiteInst.userData.noOcclusion = true;
+  let bIdx = 0;
+  let wIdx = 0;
+  for (let i = -46; i <= 46; i++) {
+    const isBlack = i % 2 === 0;
+    const target = isBlack ? curbBlackInst : curbWhiteInst;
+    for (const cz of [7.72, 14.72]) {
+      roadDummy.position.set(i * 0.96, 0.09, cz);
+      roadDummy.updateMatrix();
+      target.setMatrixAt(isBlack ? bIdx++ : wIdx++, roadDummy.matrix);
+    }
+  }
+  curbBlackInst.instanceMatrix.needsUpdate = true;
+  curbWhiteInst.instanceMatrix.needsUpdate = true;
+  host.scene.add(curbBlackInst, curbWhiteInst);
 }
 
 function buildStreetBarriersAndPortal(host: EnvironmentBuilderHost): void {

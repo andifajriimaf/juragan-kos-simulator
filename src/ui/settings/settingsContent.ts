@@ -3,6 +3,7 @@ import { TEST_CUSTOM_ROOM_CHOICES, TEST_SCENARIOS } from '../../game/testScenari
 import type { TextSpeedId } from './textSpeed.ts';
 import { TEXT_SCALE_ORDER, TEXT_SCALES, type TextScaleId } from './textScale.ts';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../../game/core/difficulty.ts';
+import { GRAPHICS_PRESET_ORDER, GRAPHICS_PRESETS, type GraphicsPresetId } from '../../game/core/graphicsPreset.ts';
 import { getSeasonForDay } from '../../game/core/seasons.ts';
 import type { MotionPreference } from './motionPref.ts';
 import type { ControlHandedness } from './touchControlsPref.ts';
@@ -24,6 +25,8 @@ export interface SettingsContentInput {
   kosName: string;
   cameraMode: string;
   graphicsLite: boolean;
+  /** Preset grafis 3 tingkat (hemat / standar / tinggi); fallback ke graphicsLite bila tidak diisi. */
+  graphicsPreset?: GraphicsPresetId;
   weather?: string;
   branchCount: number;
   rating: number;
@@ -140,6 +143,8 @@ function renderSettingsAudioTab(input: SettingsContentInput): string {
 
 function renderSettingsKosTab(input: SettingsContentInput): string {
     const diffPreset = DIFFICULTY_PRESETS[input.difficulty ?? 'normal'];
+    const activeGfxPreset: GraphicsPresetId = input.graphicsPreset ?? (input.graphicsLite ? 'hemat' : 'standar');
+    const activeGfxInfo = GRAPHICS_PRESETS[activeGfxPreset];
     return `
       <div class="settings-cols-2">
         <div class="settings-col-stack">
@@ -159,8 +164,8 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
               <button id="btn-set-cam" class="btn-secondary">
                 Kamera: ${input.cameraMode === 'isometric' ? 'Isometrik' : 'Dekat (3rd Person)'}
               </button>
-              <button id="btn-toggle-gfx" class="${input.graphicsLite ? 'btn-primary' : 'btn-secondary'}">
-                Grafis: ${input.graphicsLite ? 'Ringan (Hemat HP)' : 'Standar'}
+              <button id="btn-toggle-gfx" class="${activeGfxPreset === 'hemat' ? 'btn-primary' : 'btn-secondary'}">
+                Grafis: ${activeGfxInfo.shortLabel}
               </button>
               ${
                 input.showDevWeatherControls
@@ -177,6 +182,15 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
                   : ''
               }
               <button id="btn-photo-mode" class="btn-secondary">Mode Foto</button>
+            </div>
+            <div class="setting-inline-row" style="margin-top:8px;">
+              <span class="setting-inline-lbl">Preset Grafis</span>
+              <div class="setting-seg">
+                ${GRAPHICS_PRESET_ORDER.map((pid) => {
+                  const active = activeGfxPreset === pid;
+                  return `<button id="btn-gfx-preset-${pid}" class="${active ? 'btn-primary' : 'btn-secondary'}">${GRAPHICS_PRESETS[pid].label}</button>`;
+                }).join('')}
+              </div>
             </div>
           </div>
         </div>
