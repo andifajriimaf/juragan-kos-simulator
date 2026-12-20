@@ -127,6 +127,7 @@ import { stepCameraOcclusionFade, type CameraOcclusionHost } from './cameraOcclu
 import { syncStaffActorsVisual } from './staffActorSync';
 import { updateQuestMarkerSystem, type QuestMarkerHost } from './questMarkerSystem';
 import { buildLuxuryElevatorGroup } from './elevatorBuilder';
+import { updateElevatorSystem, type ElevatorSystemHost } from './elevatorSystem';
 import { buildCheapUpgradesGroup } from './cheapUpgradesBuilder';
 import { buildLuxuryFacadeGroup } from './luxuryFacadeBuilder';
 import { buildFloor2BlockAGroup } from './floor2Builder';
@@ -4350,56 +4351,26 @@ export class KosWorld {
     }
   }
 
+  private _elevatorHost: ElevatorSystemHost | null = null;
+
+  /** Animasi kabin & pintu lift — isinya di `./elevatorSystem.ts`. */
   private updateElevator(dt: number, playerPos: THREE.Vector3) {
-    // Smoothly glide luxury elevator cabin between Floor 1 & Floor 2 + slide doors open when Juragan or tenants use it
-    if (this.elevatorCabinGroup && this.elevatorGroup.visible) {
-      const diffY = this.elevatorTargetY - this.elevatorCabinGroup.position.y;
-      if (Math.abs(diffY) > 0.005) {
-        this.elevatorCabinGroup.position.y += diffY * Math.min(1, dt * 6.5);
-      } else {
-        this.elevatorCabinGroup.position.y = this.elevatorTargetY;
-      }
-      if (this.elevatorDoorHoldTimer > 0) {
-        this.elevatorDoorHoldTimer = Math.max(0, this.elevatorDoorHoldTimer - dt);
-      }
-      const cabinY = this.elevatorCabinGroup.position.y;
-      const cabinMoving = Math.abs(this.elevatorTargetY - cabinY) > 0.14;
-      for (const ed of this.elevatorDoors) {
-        const cabinAtFloor = !cabinMoving && Math.abs(cabinY - ed.baseY) < 0.16;
-        let wantOpen = false;
-        if (cabinAtFloor) {
-          if (this.elevatorDoorHoldTimer > 0 && Math.abs(this.elevatorTargetY - ed.baseY) < 0.2) {
-            wantOpen = true;
-          } else if (
-            Math.abs(playerPos.x - 7.25) < 1.35 &&
-            playerPos.z < -2.35 &&
-            playerPos.z > -4.35 &&
-            Math.abs(playerPos.y - ed.baseY) < 0.8
-          ) {
-            wantOpen = true;
-          } else {
-            for (const rv of this.rooms) {
-              const tPos = rv.tenantRig?.group.position;
-              if (
-                tPos &&
-                rv.tenantRig?.group.parent === this.scene &&
-                Math.abs(tPos.x - 7.25) < 1.25 &&
-                tPos.z < -2.2 &&
-                tPos.z > -4.55 &&
-                Math.abs(tPos.y - ed.baseY) < 0.65
-              ) {
-                wantOpen = true;
-                break;
-              }
-            }
-          }
-        }
-        const targetOpen = wantOpen ? 1 : 0;
-        ed.open += (targetOpen - ed.open) * Math.min(1, dt * 5.5);
-        ed.doorL.position.x = -0.36 - ed.open * 0.44;
-        ed.doorR.position.x = 0.36 + ed.open * 0.44;
-      }
+    let host = this._elevatorHost;
+    if (!host) {
+      const self = this;
+      host = {
+        scene: this.scene,
+        get rooms() { return self.rooms; },
+        get elevatorGroup() { return self.elevatorGroup; },
+        get elevatorCabinGroup() { return self.elevatorCabinGroup; },
+        get elevatorTargetY() { return self.elevatorTargetY; },
+        get elevatorDoors() { return self.elevatorDoors; },
+        get elevatorDoorHoldTimer() { return self.elevatorDoorHoldTimer; },
+        set elevatorDoorHoldTimer(v) { self.elevatorDoorHoldTimer = v; },
+      };
+      this._elevatorHost = host;
     }
+    updateElevatorSystem(host, dt, playerPos);
   }
 
   private updatePlayerHandProp(dt: number, elapsed: number, state: GameState) {
