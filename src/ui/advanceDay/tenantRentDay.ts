@@ -1,0 +1,291 @@
+import type { GameState, RoomState } from '../../types.ts';
+import { computeRoomRent, formatRp as formatRupiah } from '../../data/data.ts';
+import {
+  BILLING_CYCLE_DAYS,
+  ECONOMY_CONFIG,
+  effectiveLateChance,
+  getRatingTierInfo,
+  nextRentBillDay,
+} from '../../data/economyConfig.ts';
+import { getDifficulty, scaleLateChance } from '../../game/core/difficulty.ts';
+import { ALL_FURNITURE_TYPES } from '../../game/core/furniture.ts';
+import { pushPhoneBadge } from '../../game/core/phoneBadge.ts';
+import { evaluateZeroSatisfactionMoveOut } from '../../game/core/qaResilience.ts';
+import { decideRentDay } from '../../game/economy/rentDay.ts';
+import { finalizeBillingCycleForTenant } from '../../game/economy/rentUpgrade.ts';
+import { getRoomBlock } from '../../game/economy/roomRent.ts';
+import { getFrontOfRoomTrashCoords } from '../../game/save/saveState.ts';
+import { shouldWarnMoveOut } from '../../game/tenant/tenantRules.ts';
+import { CHARACTER_ARCS } from '../../story/arcs.ts';
+import { getCurrentPlayerLevel, getRivalStats } from '../../story/story.ts';
+import type { AdvanceDayCtx } from './types.ts';
+
+/** Fase 4: keausan furnitur, tagihan & keputusan sewa tiap penghuni, teaser arc, & rating kebersihan. */
+export function settleTenantsAndRating(ctx: AdvanceDayCtx): void {
+  const { st, rooms, events, risk } = ctx;
+  // Furniture condition degradation + Tenant billing, polite-pay, keluar setelah nunggak kelamaan, & WA arc teasers!
+  const disciplineActive = st.day <= (risk.evictDisciplineUntilDay ?? 0);
+  const difficulty = getDifficulty(st);
+  const rival = getRivalStats(st);
+  rooms.forEach((r, rIdx) => {
+    const roomHasBroken = applyFurnitureWearRoom(st, r, events);
+    settleRoomRentDay(ctx, r, rIdx, roomHasBroken, disciplineActive, difficulty, rival);
+  });
+  settleCleanlinessRatingBump(ctx);
+}
+
+/** Hitung penurunan kondisi furnitur satu kamar untuk 1 hari & cek risiko servis tukang murah. */
+export function applyFurnitureWearRoom(st: GameState, r: RoomState, events: string[]): boolean {
+  // Furniture wear & cheap-repair rebreak check
+  if (!r.furnitureCondition) r.furnitureCondition = {};
+  let roomHasBroken = false;
+  const earlyWearScale = getCurrentPlayerLevel(st) <= 5 ? 0.4 : 1;
+  for (const fId of ALL_FURNITURE_TYPES) {
+    if (!r.furniture[fId]) continue;
+    const cur = r.furnitureCondition[fId] ?? 100;
+    const wear =
+      (fId === 'ac'
+        ? ECONOMY_CONFIG.maintenance.acDailyWear
+        : ECONOMY_CONFIG.maintenance.dailyWearMin +
+          Math.random() * (ECONOMY_CONFIG.maintenance.dailyWearMax - ECONOMY_CONFIG.maintenance.dailyWearMin)) *
+      earlyWearScale;
+    let nextCond = Math.max(0, +(cur - wear).toFixed(1));
+    if (
+      r.cheapRepairRiskUntilDay?.[fId] &&
+      st.day <= r.cheapRepairRiskUntilDay[fId]! &&
+      Math.random() < ECONOMY_CONFIG.maintenance.cheapTechRebreakChance * 0.45
+    ) {
+      nextCond = 20;
+      delete r.cheapRepairRiskUntilDay[fId];
+      events.push(`🔧 Servis tukang murah di Kamar ${r.id} (${fId}) kambuh rusak lagi!`);
+    }
+    r.furnitureCondition[fId] = nextCond;
+    if (nextCond < ECONOMY_CONFIG.maintenance.brokenThreshold) {
+      roomHasBroken = true;
+    }
+  }
+  return roomHasBroken;
+}
+
+function settleRoomRentDay(
+  ctx: AdvanceDayCtx,
+  r: RoomState,
+  rIdx: number,
+  roomHasBroken: boolean,
+  disciplineActive: boolean,
+  difficulty: ReturnType<typeof getDifficulty>,
+  rival: ReturnType<typeof getRivalStats>
+): void {
+  const { host, st, trashSpots, events, sp } = ctx;
+  if (!r.tenant) return;
+  const t = r.tenant;
+  t.daysStayed += 1;
+  if (!t.nextBillDay) {
+    t.nextBillDay = nextRentBillDay(st.day);
+  } else if (!t.contractBonusMonths && t.nextBillDay > st.day + BILLING_CYCLE_DAYS) {
+    // Clamp legacy 30-day saves so existing tenants switch smoothly to the 10-day billing cycle
+    t.nextBillDay = st.day + BILLING_CYCLE_DAYS;
+  }
+
+  if (roomHasBroken) {
+    host.adjustTenantSatisfaction(t, -ECONOMY_CONFIG.maintenance.brokenSatisfactionDropPerDay);
+    if (st.day % 2 === 0) {
+      host.pushWaSimple(
+        rIdx,
+        `Juragan, ada barang di Kamar ${r.id} kondisinya udah rusak (<30%)! Tolong segera diservis dong biar nyaman.`
+      );
+    }
+  }
+
+  const zeroSatRes = evaluateZeroSatisfactionMoveOut(st, rIdx);
+  if (zeroSatRes.movedOut) {
+    if (zeroSatRes.waText && zeroSatRes.tenantName) {
+      host.pushWaSimple(rIdx, zeroSatRes.waText, {
+        name: zeroSatRes.tenantName,
+        role: t.archetypeLabel || 'Anak Kos',
+      });
+    }
+    if (zeroSatRes.reviewText && zeroSatRes.tenantName) {
+      host.addCariKosReview(zeroSatRes.tenantName, 1, zeroSatRes.reviewText, 'Pindah');
+    }
+    if (zeroSatRes.eventText) events.push(zeroSatRes.eventText);
+    return;
+  }
+
+  // Keputusan harian sewa dihitung modul murni `decideRentDay` (bisa dites), efeknya tetap di sini.
+  const dayReachesBill = t.rentStatus !== 'late' && typeof t.nextBillDay === 'number' && st.day >= t.nextBillDay;
+  const rentDay = decideRentDay({
+    day: st.day,
+    rentStatus: t.rentStatus,
+    missedPayments: t.missedPayments,
+    politePayDay: t.politePayDay,
+    politeEvictOnMiss: t.politeEvictOnMiss,
+    nextBillDay: t.nextBillDay,
+    // Undian hanya diambil saat tagihan benar-benar jatuh tempo, supaya urutan acak tidak bergeser.
+    isLateRoll: dayReachesBill
+      ? Math.random() < scaleLateChance(effectiveLateChance(t.trait, t.lateChance, disciplineActive), difficulty)
+      : false,
+  });
+
+  if (rentDay.kind === 'evict_promise_broken') {
+    // Janji "bayar besok" tidak ditepati → penghuni dipersilakan keluar, deposit jadi pengaman.
+    const deposit = t.depositPaid ?? 0;
+    if (deposit > 0) {
+      st.money += deposit;
+      st.totalEarned += deposit;
+      host.logBankTx(`Deposit Penghuni Keluar Kamar ${r.id} (${t.name})`, deposit, 'sewa');
+    }
+    events.push(
+      `🚪 ${t.name} (Kamar ${r.id}) dipersilakan keluar karena tidak menepati janji bayar besoknya. Deposit +${formatRupiah(deposit)} jadi pengaman.`
+    );
+    // Kabari juga lewat WA, jangan cuma di ringkasan pagi, biar Juragan tahu kamar kosong.
+    host.pushWaSimple(
+      rIdx,
+      'Maaf Juragan, saya belum bisa bayar sampai besok. Saya pamit keluar dulu ya. Terima kasih selama ini 🙏',
+      { name: t.name, role: t.archetypeLabel || 'Anak Kos' }
+    );
+    // Sama seperti diusir: yang keluar karena nunggak BUKAN alumni yang merekomendasikan kos.
+    if (sp.tenantRoster) delete sp.tenantRoster[String(r.id)];
+    r.tenant = null;
+    return;
+  } else if (rentDay.kind === 'pay_promise') {
+    const fullRent =
+      t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, getRoomBlock(r));
+    const rent = Math.max(0, fullRent - (t.partialRentPaid ?? 0));
+    t.rentStatus = 'paid';
+    host.recordWeeklyProgress('collect_rent');
+    t.missedPayments = 0;
+    t.politePayDay = undefined;
+    t.politeEvictOnMiss = false;
+    t.partialRentPaid = 0;
+    t.nextBillDay = nextRentBillDay(st.day);
+    st.money += rent;
+    st.totalEarned += rent;
+    host.logBankTx(`Pelunasan Sewa Kamar ${r.id} (${t.name})`, rent, 'sewa');
+    events.push(`✅ ${t.name} (Kamar ${r.id}) menepati janji melunasi sisa sewa +${formatRupiah(rent)}!`);
+    if (t.graceBonusEligible && Math.random() < ECONOMY_CONFIG.collection.graceTipBonusChance) {
+      const tip = ECONOMY_CONFIG.collection.graceTipBonusAmount;
+      st.money += tip;
+      st.totalEarned += tip;
+      host.clampRating(0.08, 'satisfaction');
+      host.logBankTx(`Tip Terima Kasih Tempo (${t.name})`, tip, 'sewa');
+      events.push(`💛 ${t.name} kasih bonus terima kasih +${formatRupiah(tip)} & review bagus!`);
+    }
+    t.graceBonusEligible = false;
+    const cycleRes = finalizeBillingCycleForTenant(st, rIdx);
+    if (cycleRes.movedOut) {
+      events.push(`👋 ${cycleRes.tenantName} (Kamar ${r.id}) pamit pindah sopan setelah siklus tagihannya lunas.`);
+      host.pushWaSimple(
+        rIdx,
+        'Terima kasih Juragan, sewa siklus terakhir sudah lunas. Saya pamit pindah hari ini ya, semoga kosnya makin ramai 🙏',
+        { name: cycleRes.tenantName, role: t.archetypeLabel || 'Anak Kos' }
+      );
+      return;
+    } else if (cycleRes.promotedRent) {
+      events.push(`📈 Tarif baru Kamar ${r.id} (${cycleRes.tenantName}) mulai aktif: ${formatRupiah(cycleRes.promotedRent)}/10 hari.`);
+    }
+  } else if (rentDay.kind === 'keep_late') {
+    t.missedPayments = rentDay.missedPayments;
+  } else if (rentDay.kind === 'flee') {
+    // Nunggak kelamaan (fleeAfterLateDays) → keluar tanpa bayar.
+    t.missedPayments = rentDay.missedPayments;
+    const deposit = t.depositPaid ?? 0;
+    if (deposit > 0) {
+      st.money += deposit;
+      st.totalEarned += deposit;
+      host.logBankTx(`Deposit Penghuni Kabur Kamar ${r.id} (${t.name})`, deposit, 'sewa');
+    }
+    events.push(
+      `🏃 ${t.name} (Kamar ${r.id}) KABUR diam-diam setelah nunggak ${ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays} hari! Deposit +${formatRupiah(deposit)} jadi pengaman.`
+    );
+    // Pesan perpisahan di WA supaya kaburnya kelihatan di HP, bukan cuma di ringkasan pagi.
+    host.pushWaSimple(
+      rIdx,
+      'Juragan, maaf banget saya harus pergi diam-diam. Tunggakan belum bisa saya bayar 🙏',
+      { name: t.name, role: t.archetypeLabel || 'Anak Kos' }
+    );
+    // Kabur tanpa bayar juga bukan alumni: jangan sampai dapat bonus +0,05★ rekomendasi.
+    if (sp.tenantRoster) delete sp.tenantRoster[String(r.id)];
+    r.tenant = null;
+    return;
+  } else if (rentDay.kind === 'start_late' || rentDay.kind === 'start_due') {
+    const isLate = rentDay.kind === 'start_late';
+    t.rentStatus = isLate ? 'late' : 'due';
+    t.missedPayments = rentDay.missedPayments;
+    // Notifikasi badge HP: tagihan sewa jatuh tempo.
+    pushPhoneBadge(st, 'due');
+    events.push(
+      isLate
+        ? `Tagihan bulanan Kamar ${r.id} (${t.name}) jatuh tempo & mulai nunggak!`
+        : `Tagihan bulanan Kamar ${r.id} (${t.name}) jatuh tempo hari ini!`
+    );
+  }
+
+  // Send WA teaser when a named tenant's next 3-step arc unlocks!
+  if (t.storyArcId && !t.storyArcDone && !t.storyArcFailed) {
+    const arcDef = CHARACTER_ARCS[t.storyArcId];
+    const nextStep = arcDef?.steps[t.storyArcStep ?? 0];
+    if (
+      nextStep &&
+      t.daysStayed >= nextStep.minDaysStayed &&
+      t.lastArcTriggerDay !== st.day &&
+      (t.lastArcTriggerDay ?? 0) < st.day - 1
+    ) {
+      t.lastArcTriggerDay = st.day;
+      host.pushWaSimple(rIdx, nextStep.waTeaser);
+      events.push(`💬 WA baru dari ${t.name} (Kamar ${r.id}): ingin ngobrol soal cerita pribadinya!`);
+    }
+  }
+
+  // Kos Melati rivalry / low-rating move-out threat (1.5-2.4★ or losing to Kos Melati)
+  const tierNow = getRatingTierInfo(st.rating);
+  if (
+    shouldWarnMoveOut({
+      testMode: Boolean(st.testMode),
+      tierId: tierNow.id,
+      rivalActive: rival.kosMelatiActive,
+      rivalWinning: rival.isWinning,
+      rating: st.rating,
+      rivalRating: rival.rivalRating,
+      day: st.day,
+      satisfaction: t.satisfaction,
+    })
+  ) {
+    host.pushWaSimple(
+      rIdx,
+      `Juragan, jujur saya lagi mikir pindah ke Kos Melati di seberang karena lebih murah & di sini fasilitasnya lagi turun. Tolong perbaiki ya!`
+    );
+    events.push(`⚠️ ${t.name} (Kamar ${r.id}) kirim WA mengancam pindah ke Kos Melati!`);
+  }
+
+  // Cleanliness & Satisfaction -> natural Rating contribution!
+  const dirtyCount = trashSpots.filter((s) => s.active).length;
+  if (dirtyCount === 0 && !roomHasBroken && !st.wifiBroken) {
+    host.adjustTenantSatisfaction(t, 2);
+  } else if (dirtyCount >= 3) {
+    host.adjustTenantSatisfaction(t, -4);
+  }
+  if (Math.random() < t.messiness * 0.65) {
+    let spot = trashSpots.find((s) => s.roomIndex === rIdx);
+    if (!spot) {
+      const pos = getFrontOfRoomTrashCoords(r);
+      spot = { id: `t_r${rIdx}`, roomIndex: rIdx, x: pos.x, z: pos.z, active: false };
+      trashSpots.push(spot);
+    }
+    spot.active = true;
+  }
+}
+
+/** Bonus rating kebersihan harian bila kos bersih dan kepuasan rata-rata penghuni >= 75%. */
+export function settleCleanlinessRatingBump(ctx: AdvanceDayCtx): void {
+  const { host, rooms, trashSpots } = ctx;
+  // Cleanliness & high-satisfaction daily rating bump (slow & meaningful!)
+  const dirtyNow = trashSpots.filter((s) => s.active).length;
+  if (dirtyNow === 0 && ctx.occupiedCount > 0) {
+    const avgSat =
+      rooms.filter((r) => r.tenant).reduce((a, r) => a + (r.tenant!.satisfaction ?? 74), 0) / ctx.occupiedCount;
+    if (avgSat >= 75) {
+      host.clampRating(0.04, 'cleanliness');
+    }
+  }
+}

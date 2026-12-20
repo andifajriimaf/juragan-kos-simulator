@@ -1,0 +1,147 @@
+import { generateProspectiveTenant } from '../../data/data.ts';
+import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
+import { isStaffOnStrike } from '../../game/economy/staffSalary.ts';
+import { groundFloorFullyOccupied, isRoomFloorFull } from '../../game/progressionRules.ts';
+import { createRandomComplaintForRoom } from '../../game/tenant/complaints.ts';
+import { CHARACTER_ARCS } from '../../story/arcs.ts';
+import { createNamedArcTenant, getCurrentPlayerLevel, pickNextNamedArcForChapter } from '../../story/story.ts';
+import { sfx } from '../../audio/index.ts';
+import type { AdvanceDayCtx } from './types.ts';
+
+/** Fase 5: keluhan spontan, reset energi, gangguan pagi, progres utang/darurat rating, & spawn calon penghuni. */
+export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
+  const { host, st, rooms, trashSpots, events, risk, sp } = ctx;
+  // Room renovation request / maintenance complaint via WA (every 2-3 days)
+  const hasAnyUnresolvedComplaint = rooms.some((r) => r.tenant?.complaint && !r.tenant.complaint.resolved);
+  const daysSinceLastComplaint = st.day - (sp.lastComplaintDay ?? -99);
+  const activeRooms = rooms.filter((r) => r.tenant && (!r.tenant.complaint || r.tenant.complaint.resolved));
+  if (
+    !hasAnyUnresolvedComplaint &&
+    daysSinceLastComplaint >= 2 &&
+    activeRooms.length > 0 &&
+    Math.random() < (st.weather === 'rain' ? 0.55 : 0.45)
+  ) {
+    const targetRoom = activeRooms[Math.floor(Math.random() * activeRooms.length)];
+    const targetIdx = rooms.indexOf(targetRoom);
+    const cmp = createRandomComplaintForRoom(targetRoom, st.day, Math.random, getCurrentPlayerLevel(st), {
+      blockAFull: groundFloorFullyOccupied(st),
+      floorFull: isRoomFloorFull(st, targetRoom),
+      hasWifiPro: Boolean(st.upgrades.wifi_pro),
+      hasRakSepatu: Boolean(st.upgrades.rak_sepatu),
+      occupiedCount: ctx.occupiedCount,
+    });
+    targetRoom.tenant!.complaint = cmp;
+    sp.lastComplaintDay = st.day;
+    host.pushWaComplaint(targetIdx, cmp);
+    events.push(`💬 Permintaan renovasi / keluhan baru via WA dari ${targetRoom.tenant!.name} (Kamar ${targetRoom.id})!`);
+  }
+
+  // Reset Energy to 100% after sleep
+  st.energy = 100;
+
+  // Random yard trash (if no Kang Ujang or Kang Ujang on strike)
+  if ((!st.staffHired || isStaffOnStrike(st, 'ujang', st.day)) && Math.random() < 0.6) {
+    const yardSpots = trashSpots.filter((s) => s.roomIndex === null && !s.active);
+    if (yardSpots.length > 0) yardSpots[Math.floor(Math.random() * yardSpots.length)].active = true;
+  }
+
+  // Random WiFi outage & broken lamp
+  if (!st.wifiBroken && ctx.occupiedCount > 0 && Math.random() < (st.upgrades.wifi_pro ? 0.12 : 0.3)) {
+    st.wifiBroken = true;
+    events.push('Router WiFi di teras mendadak merah! Segera restart.');
+  }
+  if (Math.random() < 0.2) {
+    const workingRooms = rooms.filter((r) => !r.lampBroken);
+    if (workingRooms.length > 0) {
+      const picked = workingRooms[Math.floor(Math.random() * workingRooms.length)];
+      picked.lampBroken = true;
+      events.push(`Lampu Kamar ${picked.id} putus!`);
+    }
+  }
+
+  // Debt & Negative Balance progression (1: minus -> power cut + strike; 2: 14-day critical mission; 3: Juragan Bangkrut!)
+  if (!st.testMode) {
+    if (st.money < 0) {
+      risk.powerCutUntilDay = st.day + ECONOMY_CONFIG.debt.powerCutDaysOnMinus;
+      risk.staffStrikeUntilDay = st.day + 1;
+      st.wifiBroken = true;
+      if (risk.criticalDebtStartDay == null) {
+        risk.criticalDebtStartDay = st.day;
+        host.pushWaSimple(
+          0,
+          'Juragan, saldo kos minus! Listrik diputus 1 hari & staf mogok. Kamu punya 14 hari untuk melunasi utang atau kos terancam disita!',
+          { name: 'Pak RT Hendra', role: 'Peringatan Keuangan' }
+        );
+      }
+      const elapsed = st.day - risk.criticalDebtStartDay;
+      events.push(
+        `🚨 SALDO MINUS! Listrik diputus 1 hari & masa kritis "Lunasi Utang" (${Math.max(0, ECONOMY_CONFIG.debt.criticalDebtDays - elapsed)} hari lagi).`
+      );
+      if (elapsed >= ECONOMY_CONFIG.debt.criticalDebtDays) {
+        ctx.bankruptcyTriggered = 'Gagal melunasi saldo minus & utang dalam 14 hari masa kritis.';
+      }
+    } else if (risk.loanBalance <= 0) {
+      risk.criticalDebtStartDay = null;
+    }
+
+    // Rating < 1.5 Emergency Mission ("Selamatkan Nama Kos" 7 days)
+    if (st.rating < ECONOMY_CONFIG.ratingTiers.crisisMin) {
+      if (risk.emergencyRescueStartDay == null) {
+        risk.emergencyRescueStartDay = st.day;
+        host.pushWaSimple(
+          0,
+          'GAWAT! Nama kos viral jelek di grup WA kampung (Rating <1,5★)! Naikkan rating ke 2,0★ dalam 7 hari atau kos bangkrut!',
+          { name: 'Grup WA Kampung RT 04', role: 'Misi Darurat' }
+        );
+        // Mass move-out: 1 tenant leaves immediately
+        const leaveRoom = rooms.find((r) => r.tenant);
+        if (leaveRoom?.tenant) {
+          events.push(`😱 ${leaveRoom.tenant.name} (Kamar ${leaveRoom.id}) langsung pindah karena rating kos <1,5★!`);
+          // Pindah karena kos jelek juga bukan alumni yang merekomendasikan kos.
+          if (sp.tenantRoster) delete sp.tenantRoster[String(leaveRoom.id)];
+          leaveRoom.tenant = null;
+        }
+      } else {
+        const left = ECONOMY_CONFIG.ratingTiers.emergencyRescueDays - (st.day - risk.emergencyRescueStartDay);
+        if (left <= 0) {
+          ctx.bankruptcyTriggered = 'Gagal menyelesaikan misi darurat "Selamatkan Nama Kos" dalam 7 hari.';
+        }
+      }
+    } else if (st.rating >= ECONOMY_CONFIG.ratingTiers.emergencyTargetRating && risk.emergencyRescueStartDay != null) {
+      risk.emergencyRescueStartDay = null;
+      events.push('🎉 Misi Darurat "Selamatkan Nama Kos" BERHASIL! Reputasi kos mulai pulih.');
+    }
+  }
+
+  // Spawn new prospective tenant (prefer Named Arc tenants first, affected by Rating Tier & Kos Melati & Bad Review!)
+  const hasEmptyRoom = rooms.some((r) => !r.tenant);
+  const hasACRoom = rooms.some((r) => !r.tenant && Boolean(r.furniture.ac));
+  const tierFinal = getRatingTierInfo(st.rating);
+  let spawnChance = Math.min(1, 0.85 * tierFinal.spawnMultiplier);
+  if (risk.badReviewPenaltyUntilDay && st.day <= risk.badReviewPenaltyUntilDay) {
+    spawnChance *= 0.45;
+  }
+  if (st.promoDiscountActive || st.bannerInstalled) {
+    spawnChance = Math.min(1, spawnChance * 1.45);
+  }
+  if (hasEmptyRoom && (st.day <= 2 || st.testMode || Math.random() < spawnChance)) {
+    const nextNamed = pickNextNamedArcForChapter(st);
+    if (nextNamed) {
+      st.prospectiveTenant = createNamedArcTenant(nextNamed, host.getAvailableRoomRents());
+      st.prospectiveArrivedDay = st.day;
+      st.prospectiveArrivedHour = st.timeOfDay;
+      events.push(`⭐ Calon anak kos spesial (${st.prospectiveTenant.name} — ${CHARACTER_ARCS[nextNamed].roleLabel}) menunggu di gerbang!`);
+    } else {
+      st.prospectiveTenant = generateProspectiveTenant(hasACRoom, host.getAvailableRoomRents(), host.getExistingTenantNames());
+      st.prospectiveArrivedDay = st.day;
+      st.prospectiveArrivedHour = st.timeOfDay;
+      events.push(`Calon anak kos baru (${st.prospectiveTenant.name}) menunggu di gerbang!`);
+    }
+    sfx.playBell();
+  } else if (!hasEmptyRoom) {
+    st.prospectiveTenant = null;
+  } else {
+    st.prospectiveTenant = null;
+    events.push('Hari ini belum ada calon penghuni datang (cek Rating / aktifkan Promo di HP → m-Banking).');
+  }
+}
