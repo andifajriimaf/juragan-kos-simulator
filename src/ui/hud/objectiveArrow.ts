@@ -4,6 +4,7 @@
 import type { GameState } from '../../types.ts';
 import { computeHudAlerts } from '../../game/economy/roomRent.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
+import { getRoomCenterX } from '../../game/tenant/tenantSchedule.ts';
 import type { HudZoneId } from './updateHud.ts';
 
 export interface ObjectiveWorldTarget {
@@ -30,7 +31,7 @@ export function resolveActiveObjectiveTarget(
 ): ObjectiveWorldTarget | null {
   if (zone === 'left_lot') {
     const bag = getBagStatus(state);
-    if (bag.used > 0) return { label: 'Kotak Kirim', x: 5.5, y: 1.0, z: 3.5 };
+    if (bag.used > 0) return { label: 'Kotak Kirim', x: -3.45, y: 1.0, z: 3.25 };
     return { label: 'Kebun & Danau', x: -2.5, y: 0.9, z: -1.5 };
   }
   if (zone === 'market') {
@@ -48,11 +49,10 @@ export function resolveActiveObjectiveTarget(
   const brokenIdx = state.rooms.findIndex((r) => r.lampBroken);
   if (brokenIdx >= 0) {
     const brokenLamp = state.rooms[brokenIdx];
-    const slot = brokenIdx % 4;
-    const isBlockB = brokenLamp.block === 'B';
-    const roomX = isBlockB ? 11.2 : -6.2 + slot * 3.6;
-    const roomZ = isBlockB ? -5.0 + slot * 3.2 : -5.4;
-    return { label: `Kamar ${brokenLamp.id}`, x: roomX, y: 1.4, z: roomZ };
+    const roomX = getRoomCenterX(brokenIdx);
+    const isFloor2 = brokenLamp.floor === 2 || (brokenLamp.id >= 200 && brokenLamp.id < 300) || brokenLamp.id >= 400;
+    const roomY = isFloor2 ? 4.4 : 1.4;
+    return { label: `Kamar ${brokenLamp.id}`, x: roomX, y: roomY, z: -3.6 };
   }
   return null;
 }
