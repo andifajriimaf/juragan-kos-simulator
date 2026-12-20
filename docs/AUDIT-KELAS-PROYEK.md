@@ -77,7 +77,7 @@ Sudah keluar ke modul kecil oleh agent lain: `feedback`, `rainWetness`,
 `constructionAnimation`, `nightLampHalos`, `interactionRing`, `clouds`,
 `rainParticles`, `lighting`, `occlusion`, `tenantRoam`, `tenantWaypoints`,
 `tenantModels`, `streetWalkers`, `petMeshes`, `propMeshes`, `signTextures`,
-`roadTraffic`, `roomNavigation`, `actorCollision`, `disposeObject`, `questMarkerSystem`, `elevatorBuilder`, `elevatorSystem`, `cheapUpgradesBuilder`, `luxuryFacadeBuilder`, `floor2Builder`, `starterKumuhBuilder`, `layoutFacadeSync`, `ojolCourierSync`, `roomTenantSync`, `colliderFill`, dan
+`roadTraffic`, `roomNavigation`, `actorCollision`, `disposeObject`, `questMarkerSystem`, `elevatorBuilder`, `elevatorSystem`, `cheapUpgradesBuilder`, `luxuryFacadeBuilder`, `floor2Builder`, `starterKumuhBuilder`, `layoutFacadeSync`, `ojolCourierSync`, `roomTenantSync`, `colliderFill`, `wallCutaway`, `outdoorSeparation`, dan
 `world/characters/*`.
 
 Sisa di `KosWorld` (132 method) harus dipetakan per method, lalu

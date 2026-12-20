@@ -135,6 +135,8 @@ import { buildStarterKumuhDetailsGroup } from './starterKumuhBuilder';
 import { syncLayoutFacadeState, type LayoutFacadeSyncHost } from './layoutFacadeSync';
 import { syncRoomShellState, syncTenantPlacementState, type RoomTenantSyncHost } from './roomTenantSync';
 import { fillAllCollidersFrom, type ColliderFillHost } from './colliderFill';
+import { updateWallCutawayState, type WallCutawayHost } from './wallCutaway';
+import { updateOutdoorSeparationState, type OutdoorSeparationHost } from './outdoorSeparation';
 import {
   syncLaundryCustomersVisuals,
   type DepartingLaundryCustomerEntry,
@@ -3630,213 +3632,58 @@ export class KosWorld {
     this.updateTerraceWallClock(state.timeOfDay, Boolean(state.yardDecor?.jam_dinding));
   }
 
+  private _wallCutawayHost: WallCutawayHost | null = null;
+
+  /** Cutaway dinding/atap pemburu garis pandang kamera — isinya di `./wallCutaway.ts`. */
   private updateWallCutaway(cameraPos: THREE.Vector3, playerPos: THREE.Vector3, isIsometric: boolean, inRoom: boolean, playerFloor: number) {
-    // Smart 360° Line-of-Sight Wall Cutaway for Laundry (dedicated adjacent building after `laundry_mewah`, or classic front kiosk before)
-    const isLuxLaundryNow = this.currentSideBusiness.startsWith('laundry_lux_');
-    if (isLuxLaundryNow) {
-      const lcx = LAUNDRY_LOT.centerX;
-      const lcz = LAUNDRY_LOT.centerZ;
-      const playerInLaundryBounds = isPointInsideLaundryInterior(playerPos.x, playerPos.z, true);
-      if (this.laundryBackWall) {
-        const blocksBack = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, lcx - 5.0, lcx + 5.0, lcz - 3.9, lcz - 3.45);
-        this.laundryBackWall.visible = !blocksBack;
-      }
-      if (this.laundryRightWall) {
-        const blocksRight = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, lcx + 4.65, lcx + 5.1, lcz - 3.9, lcz + 3.85);
-        this.laundryRightWall.visible = !blocksRight;
-      }
-      if (this.laundryLeftWallGroup) {
-        const blocksFront =
-          playerInLaundryBounds ||
-          segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, lcx - 5.0, lcx + 5.0, lcz + 3.4, lcz + 3.95);
-        this.laundryLeftWallGroup.visible = !blocksFront;
-      }
-    } else {
-      const playerInBasicLaundry = isPointInsideLaundryInterior(playerPos.x, playerPos.z, false);
-      if (this.laundryBackWall) {
-        const blocksBack = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, 20.8, 21.3, -0.1, 5.2);
-        this.laundryBackWall.visible = !blocksBack;
-      }
-      if (this.laundryRightWall) {
-        const blocksRight = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, 17.4, 21.3, 4.85, 5.25);
-        this.laundryRightWall.visible = !blocksRight;
-      }
-      if (this.laundryLeftWallGroup) {
-        const blocksLeft =
-          playerInBasicLaundry ||
-          segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, 17.4, 21.3, -0.15, 0.25);
-        this.laundryLeftWallGroup.visible = !blocksLeft;
-      }
+    let host = this._wallCutawayHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get currentSideBusiness() { return self.currentSideBusiness; },
+        get laundryBackWall() { return self.laundryBackWall; },
+        get laundryRightWall() { return self.laundryRightWall; },
+        get laundryLeftWallGroup() { return self.laundryLeftWallGroup; },
+        get roofGroup() { return self.roofGroup; },
+        get blockBRoof() { return self.blockBRoof; },
+        get ceilingMesh() { return self.ceilingMesh; },
+        get rooms() { return self.rooms; },
+      };
+      this._wallCutawayHost = host;
     }
-
-    // Smart 360° Line-of-Sight Wall Cutaway for ALL kos rooms (both Floor 1 & Floor 2, Blok A & Blok B!):
-    // Automatically hides any room wall standing between the camera and Juragan from ANY rotation angle!
-    const camBehindBuilding = cameraPos.z < -2.5 && playerPos.z > cameraPos.z + 1.2;
-    if (camBehindBuilding && isIsometric) {
-      this.roofGroup.visible = false;
-      this.blockBRoof.visible = false;
-      this.ceilingMesh.visible = false;
-    }
-    for (const rv of this.rooms) {
-      const isPlayerInThisRoom =
-        inRoom &&
-        rv.floor === playerFloor &&
-        Math.abs(playerPos.x - rv.centerX) < 2.05;
-      // Generous padded bounds so adjacent wall/door/window panels never fill the lens when rotating camera
-      const pad = 1.45;
-      const isVipB = rv.block === 'B';
-      const backMinZ = isVipB ? -12.75 : -8.55;
-      const backMaxZ = isVipB ? -11.95 : -7.75;
-      const sideMinZ = isVipB ? -12.6 : -8.4;
-      const backCamThreshold = isVipB ? -12.1 : -7.9;
-      const blocksFront = segmentIntersectsBox2D(
-        cameraPos.x, cameraPos.z, playerPos.x, playerPos.z,
-        rv.centerX - 2.0 - pad, rv.centerX + 2.0 + pad, -3.65, -2.85
-      );
-      const blocksBack = segmentIntersectsBox2D(
-        cameraPos.x, cameraPos.z, playerPos.x, playerPos.z,
-        rv.centerX - 2.05 - pad, rv.centerX + 2.05 + pad, backMinZ, backMaxZ
-      );
-      const blocksLeft = segmentIntersectsBox2D(
-        cameraPos.x, cameraPos.z, playerPos.x, playerPos.z,
-        rv.centerX - 2.35, rv.centerX - 1.65, sideMinZ - pad * 0.5, -2.9 + pad * 0.5
-      );
-      const blocksRight = segmentIntersectsBox2D(
-        cameraPos.x, cameraPos.z, playerPos.x, playerPos.z,
-        rv.centerX + 1.65, rv.centerX + 2.35, sideMinZ - pad * 0.5, -2.9 + pad * 0.5
-      );
-
-      if (isPlayerInThisRoom) {
-        rv.frontWallGroup.visible = false;
-        rv.backWallMesh.visible = !blocksBack && cameraPos.z > backCamThreshold;
-        rv.leftWallMesh.visible = !blocksLeft;
-        rv.rightWallMesh.visible = !blocksRight;
-      } else {
-        rv.frontWallGroup.visible = !blocksFront;
-        rv.backWallMesh.visible = !blocksBack;
-        rv.leftWallMesh.visible = !blocksLeft;
-        rv.rightWallMesh.visible = !blocksRight;
-      }
-    }
+    updateWallCutawayState(host, cameraPos, playerPos, isIsometric, inRoom, playerFloor);
   }
 
-  private pushOutdoorRig(pos: THREE.Vector3, movable: boolean): void {
-    const idx = this.outdoorRigCount++;
-    let slot = this.outdoorRigPool[idx];
-    if (!slot) {
-      slot = { pos, movable };
-      this.outdoorRigPool[idx] = slot;
-    } else {
-      slot.pos = pos;
-      slot.movable = movable;
-    }
-  }
+  private _outdoorSeparationHost: OutdoorSeparationHost | null = null;
 
-  private updateOutdoorSeparation(state: GameState) {
-    // Live anti-stacking separation pass untuk semua NPC lantai 1 (penghuni, staf, tamu, ojol, warga trotoar, pelanggan).
-    // Pemain TIDAK ikut di sini karena pemain tidak boleh mendorong/menggeser NPC.
-    this.outdoorRigCount = 0;
-    for (let idx = 0; idx < this.rooms.length; idx++) {
-      const rv = this.rooms[idx];
-      if (
-        rv.tenantRig &&
-        rv.tenantRig.group.visible &&
-        rv.tenantRig.group.position.y < 0.15 &&
-        rv.tenantRig.group.position.z > -2.6 &&
-        !(rv.tenantRig.group.position.x < -5.85 && rv.tenantRig.group.position.z < 2.25)
-      ) {
-        const isSeated = Boolean(
-          rv.tenantRig.isSitting ||
-            (rv.tenantRoam?.sitAtHangout && rv.tenantRoam.benchSeat && rv.tenantRoam.mode === 'hangout')
-        );
-        this.pushOutdoorRig(rv.tenantRig.group.position, !isSeated);
-      }
+  /** Pemisahan anti-tumpuk NPC lantai 1 — isinya di `./outdoorSeparation.ts`. */
+  private updateOutdoorSeparation(_state: GameState) {
+    let host = this._outdoorSeparationHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get outdoorRigCount() { return self.outdoorRigCount; },
+        set outdoorRigCount(v) { self.outdoorRigCount = v; },
+        get outdoorRigPool() { return self.outdoorRigPool; },
+        get rooms() { return self.rooms; },
+        get prospectiveRig() { return self.prospectiveRig; },
+        get staffRig() { return self.staffRig; },
+        get laundryStaffRig() { return self.laundryStaffRig; },
+        get pakRtRig() { return self.pakRtRig; },
+        get nightGuestRig() { return self.nightGuestRig; },
+        get movingInTenant() { return self.movingInTenant; },
+        get departingProspective() { return self.departingProspective; },
+        get departingNightGuest() { return self.departingNightGuest; },
+        get ojolRig() { return self.ojolRig; },
+        get departingOjol() { return self.departingOjol; },
+        get rivalSomadRig() { return self.rivalSomadRig; },
+        get buDewiRig() { return self.buDewiRig; },
+        get buDewiWalkState() { return self.buDewiWalkState; },
+        get streetWalkers() { return self.streetWalkers; },
+      };
+      this._outdoorSeparationHost = host;
     }
-    if (this.prospectiveRig && this.prospectiveRig.group.visible) {
-      this.pushOutdoorRig(this.prospectiveRig.group.position, false);
-    }
-    if (this.staffRig && this.staffRig.group.visible && this.staffRig.group.position.y < 0.5) {
-      this.pushOutdoorRig(this.staffRig.group.position, true);
-    }
-    if (this.laundryStaffRig && this.laundryStaffRig.group.visible) {
-      this.pushOutdoorRig(this.laundryStaffRig.group.position, false);
-    }
-    if (this.pakRtRig && this.pakRtRig.group.visible) {
-      this.pushOutdoorRig(this.pakRtRig.group.position, false);
-    }
-    if (this.nightGuestRig && this.nightGuestRig.group.visible && this.nightGuestRig.group.position.y < 0.5) {
-      this.pushOutdoorRig(this.nightGuestRig.group.position, true);
-    }
-    if (this.movingInTenant && this.movingInTenant.rig.group.visible && this.movingInTenant.rig.group.position.y < 0.5) {
-      this.pushOutdoorRig(this.movingInTenant.rig.group.position, true);
-    }
-    if (this.departingProspective && this.departingProspective.rig.group.visible) {
-      this.pushOutdoorRig(this.departingProspective.rig.group.position, true);
-    }
-    if (this.departingNightGuest && this.departingNightGuest.rig.group.visible && this.departingNightGuest.rig.group.position.y < 0.5) {
-      this.pushOutdoorRig(this.departingNightGuest.rig.group.position, true);
-    }
-    if (this.ojolRig && this.ojolRig.group.visible) {
-      this.pushOutdoorRig(this.ojolRig.group.position, false);
-    }
-    if (this.departingOjol && this.departingOjol.rig.group.visible) {
-      this.pushOutdoorRig(this.departingOjol.rig.group.position, true);
-    }
-    if (this.rivalSomadRig && this.rivalSomadRig.group.visible) {
-      this.pushOutdoorRig(this.rivalSomadRig.group.position, this.rivalSomadRig.isWalking);
-    }
-    if (this.buDewiRig && this.buDewiRig.group.visible) {
-      this.pushOutdoorRig(this.buDewiRig.group.position, this.buDewiWalkState !== 'present');
-    }
-    for (let i = 0; i < this.streetWalkers.length; i++) {
-      const w = this.streetWalkers[i];
-      if (w.rig.group.visible) {
-        this.pushOutdoorRig(w.rig.group.position, w.pecelPhase === 'walk');
-      }
-    }
-    // Catatan: pelanggan Laundry & Warung berada di ruang koordinat lokal `sideBusinessGroup`,
-    // jadi tidak boleh dicampur ke pool koordinat dunia ini (menghindari dorongan hantu & deadlock di depan kasir).
-
-    const minSep = 0.78;
-    const count = this.outdoorRigCount;
-    for (let i = 0; i < count; i++) {
-      const a = this.outdoorRigPool[i];
-      for (let j = i + 1; j < count; j++) {
-        const b = this.outdoorRigPool[j];
-        if (!a.movable && !b.movable) continue;
-        if (Math.abs(a.pos.y - b.pos.y) > 0.6) continue;
-        let dx = b.pos.x - a.pos.x;
-        let dz = b.pos.z - a.pos.z;
-        let dist = Math.hypot(dx, dz);
-        if (dist < minSep) {
-          if (dist < 0.001) {
-            dx = 0.7;
-            dz = 0.7;
-            dist = 1;
-          }
-          const push = (minSep - dist) * 0.54;
-          const ux = dx / dist;
-          const uz = dz / dist;
-          // Tambah geseran lateral ke kanan agar 2 NPC yang papasan adu kepala selalu saling minggir, tidak deadlock.
-          const lx = -uz * push * 0.42;
-          const lz = ux * push * 0.42;
-          const nx = ux * push;
-          const nz = uz * push;
-          if (a.movable && b.movable) {
-            a.pos.x -= nx - lx;
-            a.pos.z -= nz - lz;
-            b.pos.x += nx + lx;
-            b.pos.z += nz + lz;
-          } else if (a.movable) {
-            a.pos.x -= nx * 1.45 - lx * 1.35;
-            a.pos.z -= nz * 1.45 - lz * 1.35;
-          } else if (b.movable) {
-            b.pos.x += nx * 1.45 + lx * 1.35;
-            b.pos.z += nz * 1.45 + lz * 1.35;
-          }
-        }
-      }
-    }
+    updateOutdoorSeparationState(host);
   }
 
   private buDewiWalkState: 'away' | 'arriving' | 'present' | 'leaving' = 'away';
