@@ -97,7 +97,7 @@ export interface AccreditationScoreBreakdown {
 export function evaluateAccreditationScore(
   state: Pick<GameState, 'rooms' | 'trashSpots' | 'rating' | 'upgrades'>
 ): AccreditationScoreBreakdown {
-  const trashCount = state.trashSpots?.length ?? 0;
+  const trashCount = state.trashSpots ? state.trashSpots.filter((t) => t.active).length : 0;
   let cleanlinessScore = Math.max(0, 28 - trashCount * 5);
   if (state.upgrades?.rak_sepatu) cleanlinessScore += 3;
   if (state.upgrades?.filter_tandon) cleanlinessScore += 4;

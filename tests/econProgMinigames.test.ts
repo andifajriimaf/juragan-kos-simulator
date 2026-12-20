@@ -91,7 +91,8 @@ describe('#40 Akreditasi Kos Teladan (4 Tingkat)', () => {
     assert.equal(getAccreditationRentCapBonus(st), 0);
 
     st.day = 14;
-    st.trashSpots = [];
+    // Sampah yang sudah dibersihkan (active: false) tidak boleh mengurangi skor kebersihan
+    st.trashSpots = st.trashSpots.map((t) => ({ ...t, active: false }));
     st.rating = 4.9;
     st.upgrades.rak_sepatu = true;
     st.upgrades.filter_tandon = true;
