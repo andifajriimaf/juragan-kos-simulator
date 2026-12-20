@@ -291,41 +291,19 @@ export function renderOperationalSummaryCard(
       : `Blok A ${occA}/${blockARooms.length}`;
 
   const laundryLine = hasLaundry
-    ? `<div style="font-size:11.5px;color:#0c4a6e;margin-top:3px;">🧺 Laundry: <b>${laundryDone} selesai</b> · <b>${laundryQueue} antre</b> · Deterjen <b>${detergentStock} pcs</b>${detergentStock < 8 ? ' ⚠️' : ''}</div>`
+    ? `<div class="phone-ops-mini-laundry">🧺 <b>${laundryDone} selesai</b> · <b>${laundryQueue} antre</b> · Deterjen <b>${detergentStock} pcs</b>${detergentStock < 8 ? ' ⚠️' : ''}</div>`
     : '';
 
-  const quickBtns: string[] = [];
-  if (dueCount > 0) {
-    quickBtns.push(`<button type="button" class="phone-help-link" data-app="billing" style="padding:4px 8px;font-size:11px;">💰 Tagihan (${dueCount})</button>`);
-  }
-  if (complaintCount > 0 || unreadWa > 0) {
-    quickBtns.push(`<button type="button" class="phone-help-link" data-app="wa" style="padding:4px 8px;font-size:11px;">💬 WA (${complaintCount > 0 ? `${complaintCount} keluhan` : unreadWa})</button>`);
-  }
-  if (bulkMaint.totalItems > 0) {
-    quickBtns.push(`<button type="button" class="phone-help-link" data-app="rooms" style="padding:4px 8px;font-size:11px;">🔧 Servis (${bulkMaint.totalItems})</button>`);
-  } else {
-    quickBtns.push(`<button type="button" class="phone-help-link" data-app="rooms" style="padding:4px 8px;font-size:11px;">🚪 Kamar</button>`);
-  }
-  quickBtns.push(`<button type="button" class="phone-help-link" data-app="tugas" style="padding:4px 8px;font-size:11px;">📋 Tugas &amp; Album</button>`);
-  if (hasLaundry && detergentStock < 8) {
-    quickBtns.push(`<button type="button" class="phone-help-link" data-app="bank" style="padding:4px 8px;font-size:11px;">🧴 Restok</button>`);
-  }
-
+  // Mini: satu strip ringkas saja supaya grid aplikasi di Beranda tidak terdorong ke bawah.
   return `
-          <div class="phone-ops-card" data-ops-summary="1" style="background:rgba(255,255,255,0.92);border:1.5px solid #cbd5e1;border-radius:14px;padding:9px 11px;margin:8px 0 10px;color:#0f172a;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;">
-              <strong>📊 Ringkasan Operasional</strong>
-              <span style="font-size:11px;color:#475569;">${occText}</span>
-            </div>
-            <div style="font-size:11.5px;color:#334155;margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;">
-              <span>Tagihan jatuh tempo: <b style="color:${dueCount > 0 ? '#b45309' : '#15803d'};">${dueCount}</b></span>
-              <span>Keluhan aktif: <b style="color:${complaintCount > 0 ? '#dc2626' : '#15803d'};">${complaintCount}</b></span>
-              ${bulkMaint.totalItems > 0 ? `<span>Perlu servis: <b style="color:#b45309;">${bulkMaint.totalItems}</b></span>` : ''}
-            </div>
+          <div class="phone-ops-card phone-ops-mini" data-ops-summary="1">
+            <span class="phone-ops-mini-title">📊 Ringkasan Operasional</span>
+            <span class="phone-ops-mini-pill">🏠 ${occText}</span>
+            <span class="phone-ops-mini-pill ${dueCount > 0 ? 'warn' : 'ok'}" title="Tagihan jatuh tempo">💰 ${dueCount}</span>
+            <span class="phone-ops-mini-pill ${complaintCount > 0 ? 'danger' : 'ok'}" title="Keluhan aktif">🔧 ${complaintCount}</span>
+            ${bulkMaint.totalItems > 0 ? `<span class="phone-ops-mini-pill warn" title="Kamar perlu servis">🛠 ${bulkMaint.totalItems}</span>` : ''}
+            ${unreadWa > 0 ? `<span class="phone-ops-mini-pill" title="Pesan WA belum dibaca">💬 ${unreadWa}</span>` : ''}
             ${laundryLine}
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;">
-              ${quickBtns.join('')}
-            </div>
           </div>
         `;
 }

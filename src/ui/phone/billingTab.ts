@@ -171,6 +171,12 @@ export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilt
       : `Belum ada penghuni di Blok ${activeBlock}.`;
 
   const eligibleIndices = getEligibleBillingReminderIndices(st);
+  const remindAllHtml =
+    eligibleIndices.length > 0
+      ? `<div class="bill-remind-all-row">
+          <button type="button" id="btn-bill-remind-all" class="bill-remind-all-btn" title="Kirim pengingat sewa ke semua kamar yang memenuhi syarat">📨 Ingatkan Semua (${eligibleIndices.length})</button>
+        </div>`
+      : '';
 
   return `
       <div class="phone-app-header bill-header">
@@ -178,7 +184,6 @@ export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilt
           <div class="wa-chat-name">Tagihan</div>
           <div class="wa-chat-sub">${occupied.length} kamar terisi</div>
         </div>
-        <button type="button" id="btn-bill-remind-all" class="bill-remind-all-btn"${eligibleIndices.length === 0 ? ' disabled' : ''} title="Kirim pengingat sewa ke semua kamar yang memenuhi syarat">📨 Ingatkan Semua (${eligibleIndices.length})</button>
       </div>
       <div class="phone-scroll-body bill-body">
         <div class="bill-summary-card">
@@ -192,6 +197,7 @@ export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilt
             ${lateCount > 0 ? `<span class="bill-hero-pill late">⚠ ${lateCount} Nunggak</span>` : ''}
           </div>
         </div>
+        ${remindAllHtml}
         ${blockTabsHtml}
         ${rowsHtml || `<div class="phone-empty">${emptyMsg}</div>`}
       </div>
