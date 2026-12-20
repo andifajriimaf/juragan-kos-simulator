@@ -5,6 +5,7 @@ import { type applyRatingDelta, hasSuppliesInStock } from '../data/economyConfig
 import { ensureStoryProgress } from '../story/story';
 import { consumeLaundrySupplies, laundryPricePerItem } from './economy/laundryService';
 import { isStaffOnStrike } from './economy/staffSalary';
+import { getRiniLaundrySpeedMultiplier } from './core/automationUpgrades';
 import type { GameState, LaundryState } from '../types';
 import type { KosWorld } from '../world/KosWorld';
 
@@ -59,11 +60,15 @@ interface LaundryTickFlags {
 
 function advanceLaundryMachines(host: LaundryTickHost, laundry: ReturnType<LaundryTickHost['ensureLaundry']>, dt: number, flags: LaundryTickFlags): void {
   // 1. Advance stacked washer (bottom) & dryer (top) progress timers
+  const riniMult =
+    !isStaffOnStrike(host.state, 'rini', host.state.day)
+      ? getRiniLaundrySpeedMultiplier(host.state)
+      : 1;
   laundry.machines.forEach((m) => {
     if (m.status === 'washing') {
       flags.anyWashing = true;
       const washDuration = (host.state.upgrades.laundry_mewah ? LAUNDRY_WASH_SECONDS * 0.75 : LAUNDRY_WASH_SECONDS) * 0.62;
-      m.progress += dt / washDuration;
+      m.progress += (dt * riniMult) / washDuration;
       if (m.progress >= 1) {
         m.progress = 0;
         m.status = 'washed';
@@ -72,7 +77,7 @@ function advanceLaundryMachines(host: LaundryTickHost, laundry: ReturnType<Laund
     } else if (m.status === 'drying') {
       flags.anyWashing = true;
       const dryDuration = (host.state.upgrades.laundry_mewah ? LAUNDRY_WASH_SECONDS * 0.75 : LAUNDRY_WASH_SECONDS) * 0.56;
-      m.progress += dt / dryDuration;
+      m.progress += (dt * riniMult) / dryDuration;
       if (m.progress >= 1) {
         m.progress = 1;
         m.status = 'done';
@@ -143,8 +148,9 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
           ]
         : [LAUNDRY_BASIC_LOT.counterStandX, LAUNDRY_BASIC_LOT.customerWorldZs[idx % 3]];
     const job = host.laundryStaffJob;
+    const staffMult = getRiniLaundrySpeedMultiplier(host.state);
     if (job.pauseTimer > 0) {
-      job.pauseTimer -= dt;
+      job.pauseTimer -= dt * staffMult;
     } else if (job.phase === 'idle') {
       // Priority 0: Automatically move finished bottom-wash clothes into top dryer when Mbak Rini is hired
       const washedIdx = laundry.machines.findIndex((m) => m.status === 'washed' && m.customerId);

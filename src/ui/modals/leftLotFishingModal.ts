@@ -264,7 +264,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
         host.syncAndSave();
         sweetSpotHit = powerPos >= 0.4 && powerPos <= 0.64;
         // Pre-roll ikan target supaya kelincahan & warna animasi 3D sesuai ikan yang menyambar
-        activeCatch = rollFishingCatch(Math.random(), sweetSpotHit);
+        activeCatch = rollFishingCatch(Math.random(), sweetSpotHit, Boolean(host.state.toolUpgrades?.proFishingRod));
         activeWeightKg = rollCatchWeightKg(activeCatch, Math.random());
         sfx.playClick();
         phase = 'casting';

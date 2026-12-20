@@ -1,6 +1,7 @@
 import { generateProspectiveTenant } from '../../data/data.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { isStaffOnStrike } from '../../game/economy/staffSalary.ts';
+import { runUjangMorningAutomation } from '../../game/core/automationUpgrades.ts';
 import { groundFloorFullyOccupied, isRoomFloorFull } from '../../game/progressionRules.ts';
 import { createRandomComplaintForRoom } from '../../game/tenant/complaints.ts';
 import { CHARACTER_ARCS } from '../../story/arcs.ts';
@@ -57,6 +58,16 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
       picked.lampBroken = true;
       events.push(`Lampu Kamar ${picked.id} putus!`);
     }
+  }
+
+  // Otomasi pagi Kang Ujang: bersihkan sampah halaman & bereskan perbaikan ringan otomatis
+  const autoUjang = runUjangMorningAutomation(st);
+  if (autoUjang.ran && (autoUjang.trashCleared > 0 || autoUjang.lampsFixed > 0 || autoUjang.wifiFixed)) {
+    const doneParts: string[] = [];
+    if (autoUjang.trashCleared > 0) doneParts.push(`${autoUjang.trashCleared} sampah halaman`);
+    if (autoUjang.lampsFixed > 0) doneParts.push(`${autoUjang.lampsFixed} lampu kamar`);
+    if (autoUjang.wifiFixed) doneParts.push('restart WiFi');
+    events.push(`🧹 Otomasi Kang Ujang bereskan pagi ini: ${doneParts.join(', ')}!`);
   }
 
   // Debt & Negative Balance progression (1: minus -> power cut + strike; 2: 14-day critical mission; 3: Juragan Bangkrut!)

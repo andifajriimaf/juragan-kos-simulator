@@ -40,12 +40,30 @@ export interface GiftResult {
   heartsAfter: number;
   pointsAfter: number;
   delta: number;
+  isFavorite?: boolean;
   reactionText: string;
   unlockedHeartEvent: HeartEventDef | null;
 }
 
 export const MAX_AFFINITY = 100;
+export const FAVORITE_GIFT_BONUS = 10;
 const HEART_THRESHOLDS: readonly number[] = [15, 35, 55, 75, 95];
+
+const TENANT_GIFT_CYCLE: readonly GiftItemId[] = ['sayur_kebun', 'ikan_kolam', 'kopi_hangat'];
+
+/** Kembalikan bingkisan favorit unik per NPC warga RT 04 maupun penghuni kos. */
+export function getFavoriteGiftForNpc(key: AffinityKey): GiftItemId {
+  if (key === 'bu_dewi') return 'sayur_kebun';
+  if (key === 'pak_rt') return 'ikan_kolam';
+  if (key === 'kang_ujang') return 'ikan_kolam';
+  if (key === 'mbak_rini') return 'kopi_hangat';
+  const namePart = key.split(':').pop() ?? key;
+  let hash = 0;
+  for (let i = 0; i < namePart.length; i++) {
+    hash = (hash * 31 + namePart.charCodeAt(i)) >>> 0;
+  }
+  return TENANT_GIFT_CYCLE[hash % TENANT_GIFT_CYCLE.length];
+}
 
 export const HEART_EVENTS: HeartEventDef[] = [
   {
@@ -209,7 +227,7 @@ export function getAvailableGiftItems(state: GameState): GiftItemDef[] {
     items.push({
       id: 'sayur_kebun',
       label: '🥬 Bingkisan Sayur Segar Lahan Kiri (Gratis)',
-      sublabel: 'Hasil panen kebun sendiri · Kedekatan +18 (Favorit Bu Dewi +24)',
+      sublabel: `Hasil panen kebun sendiri · Kedekatan +18 (★ Favorit +${18 + FAVORITE_GIFT_BONUS}: Bu Dewi & beberapa penghuni)`,
       cost: 0,
       baseAffinity: 18,
       favoriteFor: ['bu_dewi'],
@@ -221,7 +239,7 @@ export function getAvailableGiftItems(state: GameState): GiftItemDef[] {
     items.push({
       id: 'ikan_kolam',
       label: '🐟 Ikan Segar Tangkapan Lahan Kiri (Gratis)',
-      sublabel: `${bagNote}Hasil mancing sendiri · Kedekatan +18 (Favorit Pak RT & Kang Ujang +24)`,
+      sublabel: `${bagNote}Hasil mancing sendiri · Kedekatan +18 (★ Favorit +${18 + FAVORITE_GIFT_BONUS}: Pak RT, Kang Ujang & beberapa penghuni)`,
       cost: 0,
       baseAffinity: 18,
       favoriteFor: ['pak_rt', 'kang_ujang'],
@@ -231,7 +249,7 @@ export function getAvailableGiftItems(state: GameState): GiftItemDef[] {
   items.push({
     id: 'kopi_hangat',
     label: '☕ Kopi & Gorengan Hangat Teras (Rp 15.000)',
-    sublabel: 'Biaya Rp 15.000 · Kedekatan +12 (Favorit Mbak Rini & Penghuni +18)',
+    sublabel: `Biaya Rp 15.000 · Kedekatan +12 (★ Favorit +${12 + FAVORITE_GIFT_BONUS}: Mbak Rini & beberapa penghuni)`,
     cost: 15_000,
     baseAffinity: 12,
     favoriteFor: ['mbak_rini'],
@@ -281,16 +299,20 @@ function getGiftReactionText(key: AffinityKey, giftId: GiftItemId, isFavorite: b
     }
     return '"Wah, repot-repot bawain kopi hangat! Mari duduk sebentar ngobrolin kabar warga RT 04."';
   }
-  // Penghuni kos
+  // Penghuni kos (reaksi berbeda antara bingkisan favorit vs biasa)
   if (giftId === 'sayur_kebun') {
-    return '"Serius dikasih sayur segar dari kebun Lahan Kiri? Makasih banyak Juragan! Langsung berasa tinggal bareng keluarga sendiri!"';
+    return isFavorite
+      ? '"Wah, ini favoritku banget! Sayur segar petikan Lahan Kiri langsung bikin semangat masak sehat di kos! Makasih banyak, Juragan! ★"'
+      : '"Serius dikasih sayur segar dari kebun Lahan Kiri? Makasih banyak Juragan! Langsung berasa tinggal bareng keluarga sendiri!"';
   }
   if (giftId === 'ikan_kolam') {
-    return '"Wih, dapat ikan segar hasil mancing Juragan! Malam ini anak kos bisa bakar-bakar bareng di teras nih!"';
+    return isFavorite
+      ? '"Lho, kok Juragan tahu aku paling suka ikan bakar?! Ikan segar Lahan Kiri ini mantap banget, malam ini langsung kita bakar bareng di teras! ★"'
+      : '"Wih, dapat ikan segar hasil mancing Juragan! Lumayan banget buat lauk makan malam di kos!"';
   }
   return isFavorite
-    ? '"Wah kopi & gorengan hangat pas lagi capek! Juragan paling pengertian se-RT 04!"'
-    : '"Makasih banyak bingkisannya, Juragan! Bikin makin betah ngekos di sini!"';
+    ? '"Wah kopi & gorengan hangat — pas banget, ini camilan favoritku tiap sore! Juragan paling pengertian se-RT 04! ★"'
+    : '"Makasih banyak kopi & gorengannya, Juragan! Bikin makin betah ngekos di sini!"';
 }
 
 export function pickNextHeartEvent(state: GameState, npcId: VillageNpcId): HeartEventDef | null {
@@ -359,10 +381,8 @@ export function applyNpcGift(state: GameState, key: AffinityKey, giftId: GiftIte
     consumeAnyFreshFishForGift(state);
   }
 
-  const isFavorite = isVillageNpc(key)
-    ? item.favoriteFor.includes(key)
-    : giftId === 'kopi_hangat' || giftId === 'sayur_kebun';
-  const delta = isFavorite ? item.baseAffinity + 6 : item.baseAffinity;
+  const isFavorite = getFavoriteGiftForNpc(key) === giftId;
+  const delta = isFavorite ? item.baseAffinity + FAVORITE_GIFT_BONUS : item.baseAffinity;
   const pointsAfter = addNpcAffinity(state, key, delta);
   const heartsAfter = getHeartLevel(pointsAfter);
 
@@ -378,6 +398,7 @@ export function applyNpcGift(state: GameState, key: AffinityKey, giftId: GiftIte
     heartsAfter,
     pointsAfter,
     delta,
+    isFavorite,
     reactionText: getGiftReactionText(key, giftId, isFavorite),
     unlockedHeartEvent,
   };

@@ -708,6 +708,20 @@ function handlePhoneShopSection(ctx: PhoneClickCtx): boolean {
     host.render();
     return true;
   }
+  const staffAutoBtn = pick('[data-staff-automation]');
+  if (staffAutoBtn && !staffAutoBtn.hasAttribute('disabled')) {
+    click();
+    host.cb.onBuyStaffAutomation?.(staffAutoBtn.dataset.staffAutomation as 'ujangAutoMaintain' | 'riniAutoLaundry');
+    host.render();
+    return true;
+  }
+  const toolUpgradeBtn = pick('[data-tool-upgrade]');
+  if (toolUpgradeBtn && !toolUpgradeBtn.hasAttribute('disabled')) {
+    click();
+    host.cb.onBuyToolUpgrade?.(toolUpgradeBtn.dataset.toolUpgrade as 'autoSprinkler' | 'proFishingRod');
+    host.render();
+    return true;
+  }
   const buyPlantBtn = pick('[data-buy-plant]');
   if (buyPlantBtn) {
     host.cb.onBuyPlant(buyPlantBtn.dataset.buyPlant as 'bonsai' | 'maple');
