@@ -104,14 +104,17 @@ describe('Paket C: Sistem Kedekatan (♥), Bingkisan, & Heart Events', () => {
     assert.equal(HEART_EVENTS.length, 8);
   });
 
-  it('mendukung bingkisan ke penghuni kos', () => {
+  it('mendukung bingkisan ke penghuni kos dan memisahkan penghuni baru dengan nama sama', () => {
     const state = createInitialState();
     state.money = 50_000;
-    const key = getTenantAffinityKey('Dimas');
-    const res = applyNpcGift(state, key, 'kopi_hangat');
+    const oldKey = getTenantAffinityKey('Dimas', 101, 1);
+    const newKey = getTenantAffinityKey('Dimas', 101, 12);
+    const res = applyNpcGift(state, oldKey, 'kopi_hangat');
     assert.equal(res.applied, true);
     assert.equal(res.costPaid, 15_000);
-    assert.ok(getNpcAffinity(state, key) > 0);
+    assert.ok(getNpcAffinity(state, oldKey) > 0);
+    assert.equal(getNpcAffinity(state, newKey), 0);
+    assert.equal(canGiftNpcToday(state, newKey), true);
   });
 });
 

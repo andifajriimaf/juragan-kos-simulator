@@ -153,8 +153,16 @@ export const HEART_EVENTS: HeartEventDef[] = [
   },
 ];
 
-export function getTenantAffinityKey(tenantName: string): AffinityKey {
-  return `tenant:${tenantName.trim().toLowerCase()}`;
+export function getTenantAffinityKey(
+  tenantName: string,
+  roomId?: number,
+  moveInDay?: number
+): AffinityKey {
+  const norm = tenantName.trim().toLowerCase();
+  if (roomId !== undefined && moveInDay !== undefined) {
+    return `tenant:${roomId}:${moveInDay}:${norm}`;
+  }
+  return `tenant:${norm}`;
 }
 
 export function getNpcAffinity(state: GameState, key: AffinityKey): number {

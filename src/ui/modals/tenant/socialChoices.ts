@@ -29,7 +29,7 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
   const coffeeKey = `${room.id}:${t.name}`;
   const alreadyCoffeeToday = coffeeTenantIds.includes(coffeeKey);
   const isHangout = t.activity === 'chatting_yard' || t.activity === 'garden_bench';
-  const tenantKey = getTenantAffinityKey(t.name);
+  const tenantKey = getTenantAffinityKey(t.name, room.id, st.day - (t.daysStayed ?? 0));
   const tenantHearts = formatHeartMeter(getNpcAffinity(st, tenantKey));
   if (canGiftNpcToday(st, tenantKey)) {
     const giftItems = getAvailableGiftItems(st);
