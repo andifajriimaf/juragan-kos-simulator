@@ -51,8 +51,18 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
   const bestLabel = fishing.bestCatchId ? FISHING_CATCHES[fishing.bestCatchId].name : 'Belum ada';
   const energyNote = st.testMode ? 'Gratis (Mode Tes)' : `−${FISHING_ENERGY_COST} Energi`;
 
+  const isSnow = st.weather === 'snow';
+  const isRain = st.weather === 'rain';
+  const modalTitle = isSnow ? '❄️ Ice Fishing Danau Beku · Lahan Kiri' : 'Danau Pancing · Lahan Kiri';
+  const introText = isSnow
+    ? '❄️ Danau sedang membeku ala musim salju! Lempar kail lewat <b>lubang es</b> di ujung dermaga lalu tarik pas pelampung di <b>zona hijau</b>.'
+    : isRain
+      ? '🌧️ Air danau beriak kena hujan, ikan sering naik ke permukaan! Tarik kail pas pelampung di <b>zona hijau</b> biar tangkapan makin segar.'
+      : 'Danau Lahan Kiri lagi tenang. Lempar pancing dari dermaga lalu tarik pas pelampung di <b>zona hijau</b> biar peluang ikan segar makin besar!';
+  const castBtnLabel = isSnow ? `❄️ Lempar Kail ke Lubang Es (${energyNote})` : `🎣 Lempar Pancing (${energyNote})`;
+
   host.openModal(
-    'Sungai Pancing · Lahan Kiri',
+    modalTitle,
     `
       <div style="display:flex;flex-direction:column;gap:8px;">
         <div style="font-size:12px;color:#57534e;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
@@ -61,11 +71,11 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
         </div>
         <div id="fishing-stage-area" style="display:flex;flex-direction:column;gap:8px;">
           <p style="margin:0;font-size:12.5px;color:#44403c;">
-            Air sungai lagi tenang. Lempar pancing lalu tarik pas pelampung di <b>zona hijau</b> biar peluang ikan segar makin besar!
+            ${introText}
           </p>
           ${
             check.ok
-              ? `<button id="btn-fishing-cast" class="btn-primary" style="width:100%;">🎣 Lempar Pancing (${energyNote})</button>`
+              ? `<button id="btn-fishing-cast" class="btn-primary" style="width:100%;">${castBtnLabel}</button>`
               : `<div style="font-size:12.5px;color:#b45309;font-weight:600;">${check.reason ?? 'Belum bisa mancing sekarang.'}</div>
                  <button id="btn-fishing-close" class="btn-secondary" style="width:100%;">Tutup</button>`
           }
