@@ -3898,6 +3898,14 @@ export class KosWorld {
     }
   }
 
+  /**
+   * Sinkronkan state langit siang-malam KosWorld tanpa menjalankan loop update penuh,
+   * supaya `getSkyEnv()` & refresh PMREM tetap akurat saat pemain berada di zona samping.
+   */
+  public syncDayNightLighting(hour: number, weather: MistWeather = 'sunny'): void {
+    this.updateDayNightLighting(hour, weather === 'rain', weather);
+  }
+
   private updateCloudMatrices() {
     this.clouds.updateMatrices();
   }

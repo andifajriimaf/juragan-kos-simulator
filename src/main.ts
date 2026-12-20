@@ -644,11 +644,14 @@ class JuraganKosGame {
 
   /** Cek berkala apakah langit berubah cukup jauh untuk membangun ulang environment map. */
   private maybeRefreshEnvironmentMap(dt: number): void {
-    // Mode hemat (termasuk default Android) atau saat di Lahan Kiri: tanpa refresh envMap kos utama.
-    if (!GRAPHICS_PRESETS[this.graphicsPreset].envRefreshEnabled || this.activeZone !== 'kos') return;
+    // Mode hemat (termasuk default Android): tanpa refresh envMap berkala.
+    if (!GRAPHICS_PRESETS[this.graphicsPreset].envRefreshEnabled) return;
     this.envRefreshTimer -= dt;
     if (this.envRefreshTimer > 0) return;
     this.envRefreshTimer = this.isMobileDevice ? 8 : 4;
+    if (this.activeZone !== 'kos') {
+      this.world.syncDayNightLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+    }
     const sky = this.world.getSkyEnv();
     if (!sky) return;
     if (this.proceduralEnv.needsRefresh(sky)) {
