@@ -2,7 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { isPhoneTourActive, PHONE_TOUR_SEEN_KEY } from '../src/ui/phone/homeTab.ts';
+import {
+  isPhoneTourActive,
+  markPhoneTourDismissed,
+  PHONE_TOUR_SEEN_KEY,
+  resetPhoneTourSessionForTests,
+} from '../src/ui/phone/homeTab.ts';
 
 test('isPhoneTourActive: aktif jika belum pernah dilihat atau dibuka ulang manual', () => {
   const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
@@ -22,6 +27,7 @@ test('isPhoneTourActive: aktif jika belum pernah dilihat atau dibuka ulang manua
     },
   };
   try {
+    resetPhoneTourSessionForTests();
     (globalThis as { localStorage?: Storage }).localStorage = mockStorage;
     // Belum pernah dilihat -> aktif walau showPhoneGuide=false.
     assert.equal(isPhoneTourActive(false), true);
@@ -31,6 +37,33 @@ test('isPhoneTourActive: aktif jika belum pernah dilihat atau dibuka ulang manua
     // Dibuka ulang lewat tombol Panduan -> tetap aktif.
     assert.equal(isPhoneTourActive(true), true);
   } finally {
+    resetPhoneTourSessionForTests();
+    (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
+  }
+});
+
+test('markPhoneTourDismissed: tetap membuka kunci meski localStorage.setItem melempar error', () => {
+  const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+  const throwingStorage: Storage = {
+    length: 0,
+    clear: () => {},
+    getItem: () => null,
+    key: () => null,
+    removeItem: () => {},
+    setItem: () => {
+      throw new Error('QuotaExceededError');
+    },
+  };
+  try {
+    resetPhoneTourSessionForTests();
+    (globalThis as { localStorage?: Storage }).localStorage = throwingStorage;
+    assert.equal(isPhoneTourActive(false), true);
+    markPhoneTourDismissed();
+    assert.equal(isPhoneTourActive(false), false);
+    // Dibuka ulang manual masih bisa aktif.
+    assert.equal(isPhoneTourActive(true), true);
+  } finally {
+    resetPhoneTourSessionForTests();
     (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
   }
 });

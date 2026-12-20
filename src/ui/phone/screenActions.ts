@@ -10,7 +10,7 @@ import type { PhoneAppTab, PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { RenovasiFilter, ShopCategoryTab } from './shopTab.ts';
 import type { BillingBlockFilter } from './billingTab.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, type PhoneTheme } from './themeTab.ts';
-import { isPhoneTourActive, PHONE_GUIDE_STEPS } from './homeTab.ts';
+import { isPhoneTourActive, markPhoneTourDismissed, PHONE_GUIDE_STEPS } from './homeTab.ts';
 import type { BankSubTab } from './bankTab.ts';
 import { isDailyTaskId } from '../../game/core/dailyTaskList.ts';
 import { createTapDebounce } from '../../game/core/qaResilience.ts';
@@ -117,11 +117,7 @@ function handlePhoneNavSection(ctx: PhoneClickCtx): boolean {
   }
   if (pick('#btn-dismiss-phone-guide')) {
     click();
-    try {
-      localStorage.setItem('juragan_kos_phone_tour_v1', '1');
-    } catch {
-      // ignore
-    }
+    markPhoneTourDismissed();
     host.showPhoneGuide = false;
     host.phoneGuideStep = 0;
     host.render();
@@ -130,11 +126,7 @@ function handlePhoneNavSection(ctx: PhoneClickCtx): boolean {
   if (pick('#btn-next-phone-guide')) {
     click();
     if (host.phoneGuideStep + 1 >= PHONE_GUIDE_STEPS.length) {
-      try {
-        localStorage.setItem('juragan_kos_phone_tour_v1', '1');
-      } catch {
-        // ignore
-      }
+      markPhoneTourDismissed();
       host.showPhoneGuide = false;
       host.phoneGuideStep = 0;
     } else {

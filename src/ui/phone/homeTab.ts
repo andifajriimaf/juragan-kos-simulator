@@ -31,10 +31,29 @@ export const PHONE_GUIDE_STEPS: readonly PhoneGuideStep[] = [
 ];
 
 export const PHONE_TOUR_SEEN_KEY = 'juragan_kos_phone_tour_v1';
+let phoneTourDismissedInSession = false;
+
+/** Tandai Panduan HP selesai/dilewati di memori sesi & localStorage (aman jika storage penuh/diblokir). */
+export function markPhoneTourDismissed(): void {
+  phoneTourDismissedInSession = true;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(PHONE_TOUR_SEEN_KEY, '1');
+    }
+  } catch {
+    // ignore storage errors; fallback in-memory flag prevents lockout
+  }
+}
+
+/** Reset state sesi Panduan HP (khusus unit test). */
+export function resetPhoneTourSessionForTests(): void {
+  phoneTourDismissedInSession = false;
+}
 
 /** True saat Panduan HP aktif (belum pernah selesai/dilewati atau dibuka ulang manual). */
 export function isPhoneTourActive(showPhoneGuide: boolean): boolean {
   if (showPhoneGuide) return true;
+  if (phoneTourDismissedInSession) return false;
   try {
     return typeof localStorage === 'undefined' || localStorage.getItem(PHONE_TOUR_SEEN_KEY) !== '1';
   } catch {
