@@ -508,6 +508,8 @@ export class LeftLotZone {
     scatter(120, -12.0, 9.0, -8.4, 4.2, (x, z) => {
       if (Math.abs(x) < 3.3 && z > 1.1) return false;
       if (Math.abs(x - 4.3) < 1.4 && Math.abs(z - 3.85) < 0.8) return false;
+      // Area kotak panen (shipping bin) di kiri pintu masuk
+      if (x > -4.4 && x < -1.9 && z > 2.5 && z < 4.0) return false;
       if (inGardenBed(x, z) || inFishingStream(x, z) || onSteppingStones(x, z)) return false;
       return true;
     });
