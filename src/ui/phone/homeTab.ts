@@ -33,16 +33,20 @@ export const PHONE_GUIDE_STEPS: readonly PhoneGuideStep[] = [
 export const PHONE_TOUR_SEEN_KEY = 'juragan_kos_phone_tour_v1';
 let phoneTourDismissedInSession = false;
 
-/** Tandai Panduan HP selesai/dilewati di memori sesi & localStorage (aman jika storage penuh/diblokir). */
+/** Tandai Panduan HP selesai/dilewati; fallback memori sesi hanya dipakai jika localStorage gagal. */
 export function markPhoneTourDismissed(): void {
-  phoneTourDismissedInSession = true;
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(PHONE_TOUR_SEEN_KEY, '1');
+      if (localStorage.getItem(PHONE_TOUR_SEEN_KEY) === '1') {
+        phoneTourDismissedInSession = false;
+        return;
+      }
     }
   } catch {
     // ignore storage errors; fallback in-memory flag prevents lockout
   }
+  phoneTourDismissedInSession = true;
 }
 
 /** Reset state sesi Panduan HP (khusus unit test). */

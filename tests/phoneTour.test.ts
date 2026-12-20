@@ -32,9 +32,14 @@ test('isPhoneTourActive: aktif jika belum pernah dilihat atau dibuka ulang manua
     // Belum pernah dilihat -> aktif walau showPhoneGuide=false.
     assert.equal(isPhoneTourActive(false), true);
     // Sudah ditandai selesai -> nonaktif saat showPhoneGuide=false.
-    mockStorage.setItem(PHONE_TOUR_SEEN_KEY, '1');
+    markPhoneTourDismissed();
+    assert.equal(mockStorage.getItem(PHONE_TOUR_SEEN_KEY), '1');
     assert.equal(isPhoneTourActive(false), false);
+    // Reset save (localStorage dibersihkan) -> panduan aktif lagi otomatis.
+    mockStorage.removeItem(PHONE_TOUR_SEEN_KEY);
+    assert.equal(isPhoneTourActive(false), true);
     // Dibuka ulang lewat tombol Panduan -> tetap aktif.
+    markPhoneTourDismissed();
     assert.equal(isPhoneTourActive(true), true);
   } finally {
     resetPhoneTourSessionForTests();
