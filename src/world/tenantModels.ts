@@ -2,7 +2,7 @@
 // Kept in its own module so the selection logic can be unit-tested without loading THREE.
 
 export const SMOOTH_FEMALE_GLBS = [
-  './models/sari.glb',
+  './models/npcs/sari.glb',
   './models/smooth/gadis-hijab.glb',
   './models/smooth/karyawati.glb',
   './models/smooth/kreator.glb',

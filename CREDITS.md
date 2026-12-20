@@ -9,7 +9,7 @@ Kode game: MIT (lihat `LICENSE`).
 | Aset | Sumber | Catatan lisensi |
 | --- | --- | --- |
 | `models/smooth/*.glb` (mahasiswa, karyawan, gadis-hijab, ojol-smooth, dll) | Quaternius | CC0 pada umumnya; verifikasi tiap file. |
-| `models/ibu_kos.glb`, `pak-budi-3d.glb`, `pak_rw.glb` | Aset karakter (Rigify / Blender) | Rigify adalah bagian dari Blender (GPL). Hasil ekspor rig bisa dipakai di game, tapi jangan mendistribusikan file rig/rigify itu sendiri sebagai bagian dari library Blender. |
+| `models/npcs/pak-rt-hendra.glb` | Aset karakter Pak RT (Rigify / Blender) | Rigify adalah bagian dari Blender (GPL). Hasil ekspor rig bisa dipakai di game, tapi jangan mendistribusikan file rig/rigify itu sendiri sebagai bagian dari library Blender. |
 | `models/pets/cat_oyen.glb`, `pug_dog.glb` | Quaternius (pets pack) | Cek ulang lisensi paket pets. |
 | `portraits/*.png`/`*.jpg` | Render in-game / snapshot pemain | Dibuat dari model di atas; ikut ketentuan aset asalnya. |
 
