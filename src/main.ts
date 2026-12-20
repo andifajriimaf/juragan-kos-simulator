@@ -3900,6 +3900,17 @@ class JuraganKosGame {
       logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
       syncGardenVisuals: () => this.leftLotZone?.syncGarden(this.state.leftLotGarden),
       syncShippingBinVisuals: () => this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin),
+      playGardenAnim: (kind, plotIndex, colorHex) => {
+        const yaw = this.leftLotZone?.playGardenActionAnim(
+          kind,
+          plotIndex,
+          colorHex,
+          this.world.playerRoot
+        );
+        if (yaw !== null && yaw !== undefined) {
+          this.controls.charFacingYaw = yaw;
+        }
+      },
       syncAndSave: () => this.syncAndSave(),
       refreshPhone: () => this.phone.refresh(this.state),
     };
@@ -3983,6 +3994,17 @@ class JuraganKosGame {
       toast: (msg, variant) => this.toast(msg, variant),
       syncExpansionVisuals: () => this.leftLotZone?.syncExpansion(this.state.leftLotExpansion),
       syncShippingBinVisuals: () => this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin),
+      playExpansionAnim: (kind, plotId, colorHex) => {
+        const yaw = this.leftLotZone?.playExpansionActionAnim(
+          kind,
+          plotId,
+          colorHex,
+          this.world.playerRoot
+        );
+        if (yaw !== null && yaw !== undefined) {
+          this.controls.charFacingYaw = yaw;
+        }
+      },
       syncAndSave: () => this.syncAndSave(),
       refreshPhone: () => this.phone.refresh(this.state),
     };
@@ -5274,7 +5296,7 @@ class JuraganKosGame {
     if (this.activeZone === 'left_lot' && this.leftLotZone) {
       this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
       this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
-      this.leftLotZone.update(photoModeNow ? 0 : dt);
+      this.leftLotZone.update(photoModeNow ? 0 : dt, this.world.playerRoot);
     } else {
       this.world.update(
         photoModeNow ? 0 : dt,
@@ -5855,6 +5877,7 @@ class JuraganKosGame {
   private returnToKosZoneImmediate(): void {
     if (this.activeZone === 'kos') return;
     closeLeftLotFishingOverlay();
+    this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
     this.activeZone = 'kos';
     this.controls.customWalkBounds = null;
     this.controls.walkTarget = null;

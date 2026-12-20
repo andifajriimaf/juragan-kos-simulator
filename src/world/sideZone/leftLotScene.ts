@@ -4,14 +4,21 @@
 
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
-import type { LeftLotExpansionState, LeftLotGardenState, LeftLotShippingBinState } from '../../types';
+import type {
+  LeftLotExpansionPlotId,
+  LeftLotExpansionState,
+  LeftLotGardenState,
+  LeftLotShippingBinState,
+} from '../../types';
 import { makeCanvasTexture, tagInteractable } from '../kosUtils';
 import { makeCrackedCementTexture, makeGrassTexture, makeRoofTexture, makeWallTexture, makeWoodTexture } from '../stylized';
 import { disposeObject3D } from '../disposeObject';
 import { GardenPlotBuilder } from './gardenPlotBuilder';
 import { FishingPondBuilder, type FishingAnimPhase } from './fishingPondBuilder';
 import { ShippingBinBuilder } from './shippingBinBuilder';
-import { LeftLotExpansionBuilder } from './leftLotExpansionBuilder';
+import { EXPANSION_PLOT_PLACEMENTS, LeftLotExpansionBuilder } from './leftLotExpansionBuilder';
+import { GardenActionAnimator, type GardenAnimTargetCallbacks } from './gardenActionAnimator';
+import type { GardenActionKind } from '../../game/sideZone/gardenAnimState';
 
 export interface ZoneWalkBounds {
   readonly minX: number;
@@ -68,6 +75,8 @@ export class LeftLotZone {
   private readonly fishingPond: FishingPondBuilder;
   private readonly shippingBin: ShippingBinBuilder;
   private readonly expansionPlots: LeftLotExpansionBuilder;
+  private readonly gardenAnimator: GardenActionAnimator;
+  private readonly gardenAnimCallbacks: GardenAnimTargetCallbacks;
   private gravelPathTex: THREE.CanvasTexture | null = null;
 
   private grassMat!: THREE.MeshStandardMaterial;
@@ -151,6 +160,14 @@ export class LeftLotZone {
     this.scene.add(this.expansionPlots.group);
     this.colliders.push(...this.expansionPlots.colliders);
     this.interactables.push(...this.expansionPlots.interactables);
+
+    this.gardenAnimator = new GardenActionAnimator();
+    this.scene.add(this.gardenAnimator.group);
+    this.gardenAnimCallbacks = {
+      onWaterWetness: (plotIndex, w) => this.gardenPlots.setWateringWetness(plotIndex, w),
+      onSproutPopScale: (plotIndex, s) => this.gardenPlots.setSproutPopScale(plotIndex, s),
+      onFinish: (plotIndex) => this.gardenPlots.resetPlotAnimOverrides(plotIndex),
+    };
   }
 
   private addBox(
@@ -801,11 +818,60 @@ export class LeftLotZone {
     this.hemiLight.groundColor.copy(this.hemiGround);
   }
 
+  /** Putar animasi 3D tanam / siram / panen di salah satu bedeng Kebun KosKita. Mengembalikan yaw menghadap bedeng. */
+  public playGardenActionAnim(
+    kind: GardenActionKind,
+    plotIndex: number,
+    colorHex = 0x4ade80,
+    playerRoot?: THREE.Object3D | null
+  ): number | null {
+    const center = this.gardenPlots.getPlotWorldCenter(plotIndex);
+    if (!center) return null;
+    if (kind === 'water') {
+      // Mulai dari warna tanah kering agar perubahan membasah terlihat mulus
+      this.gardenPlots.setWateringWetness(plotIndex, 0.15);
+    } else if (kind === 'plant') {
+      this.gardenPlots.setSproutPopScale(plotIndex, 0.05);
+    }
+    this.gardenAnimator.trigger(kind, center[0], center[1], plotIndex, colorHex, playerRoot);
+    if (!playerRoot) return null;
+    const dx = center[0] - playerRoot.position.x;
+    const dz = center[1] - playerRoot.position.z;
+    return dx * dx + dz * dz > 0.001 ? Math.atan2(dx, dz) : null;
+  }
+
+  /** Putar animasi 3D panen di petak ekspansi Hybrid 2+2. Mengembalikan yaw menghadap petak. */
+  public playExpansionActionAnim(
+    kind: GardenActionKind,
+    plotId: LeftLotExpansionPlotId,
+    colorHex = 0x4ade80,
+    playerRoot?: THREE.Object3D | null
+  ): number | null {
+    for (let i = 0; i < EXPANSION_PLOT_PLACEMENTS.length; i++) {
+      const p = EXPANSION_PLOT_PLACEMENTS[i];
+      if (p.id === plotId) {
+        this.gardenAnimator.trigger(kind, p.x, p.z, -1, colorHex, playerRoot);
+        if (!playerRoot) return null;
+        const dx = p.x - playerRoot.position.x;
+        const dz = p.z - playerRoot.position.z;
+        return dx * dx + dz * dz > 0.001 ? Math.atan2(dx, dz) : null;
+      }
+    }
+    return null;
+  }
+
+  /** Batalkan animasi kebun yang sedang berjalan (aman saat pindah zona). */
+  public cancelGardenActionAnim(playerRoot?: THREE.Object3D | null): void {
+    this.gardenAnimator.state.active = false;
+    this.gardenAnimator.update(0.016, playerRoot, this.gardenAnimCallbacks);
+  }
+
   /** Update animasi air/es danau, basah genteng/jalan saat hujan, tutup salju genteng, & partikel (nol alokasi). */
-  public update(dt: number): void {
+  public update(dt: number, playerRoot?: THREE.Object3D | null): void {
     if (dt <= 0) return;
     const safeDt = dt < 0.2 ? dt : 0.016;
     this.fishingPond.update(safeDt);
+    this.gardenAnimator.update(safeDt, playerRoot, this.gardenAnimCallbacks);
 
     // Animasi kilau basah genteng & jalan paving saat hujan (mengering pelan saat reda, nol alokasi)
     const isRain = this.activeWeather === 'rain';
@@ -862,6 +928,7 @@ export class LeftLotZone {
     this.fishingPond.dispose();
     this.shippingBin.dispose();
     this.expansionPlots.dispose();
+    this.gardenAnimator.dispose();
     this.gravelPathTex?.dispose();
     disposeObject3D(this.scene);
   }
