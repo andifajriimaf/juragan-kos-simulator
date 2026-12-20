@@ -23,6 +23,7 @@ import {
 } from '../../game/sideZone/fishingRules.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
 import { sfx } from '../../audio/index.ts';
+import { playActionJuice } from '../hud/actionJuice.ts';
 
 export interface LeftLotFishingModalHost {
   state: GameState;
@@ -397,6 +398,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
           return;
         }
         sfx.playCheer();
+        playActionJuice({ text: `🐟 +1 ${activeCatch.name}!`, tone: 'fish', hapticMs: 20 });
         phase = 'result';
         host.setFishingAnimState('caught', activeCatch.rarityColorHex, 1);
         host.syncAndSave();

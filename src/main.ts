@@ -5,6 +5,19 @@ import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { ProceduralEnvMap, syncSceneMetalnessFallback } from './world/proceduralEnvMap';
 import { LeftLotZone } from './world/sideZone/leftLotScene';
 import { MarketZone } from './world/sideZone/marketScene';
+import {
+  applyGraphicsPresetToScene,
+  disposeSideZoneGpuExtras,
+  SideZoneIdleDisposer,
+  SideZoneLightOcclusion,
+} from './world/sideZone/sideZonePerf';
+import {
+  createPortalFloorMarker,
+  pulsePortalFloorMarker,
+  pulsePortalFloorMarkers,
+  ZonePortalWalkthroughTracker,
+  type PortalFloorMarker,
+} from './world/zonePortalWalkthrough';
 import { advanceLeftLotGardenDay, ensureLeftLotGarden, syncRainAutoWater } from './game/sideZone/gardenRules';
 import {
   canSleepNow,
@@ -335,6 +348,13 @@ class JuraganKosGame {
   private leftLotZone: LeftLotZone | null = null;
   private marketZone: MarketZone | null = null;
   private zoneTransitioning = false;
+  private readonly portalWalkthrough = new ZonePortalWalkthroughTracker();
+  private readonly sideZoneDisposer = new SideZoneIdleDisposer();
+  private readonly sideZoneOcclusion = new SideZoneLightOcclusion();
+  private readonly kosPortalMarkers: PortalFloorMarker[] = [];
+  private leftLotPortalMarker: PortalFloorMarker | null = null;
+  private marketPortalMarker: PortalFloorMarker | null = null;
+  private sideZoneIdleCheckTimer = 0;
   private elZoneFade: HTMLDivElement | null = null;
   private modalOpen = false;
   private modalBackToPause = false;
@@ -596,6 +616,11 @@ class JuraganKosGame {
     setTextureQualityScale(this.isMobileDevice ? 1 : 1.5);
     setMaxProceduralTextureSize(this.isMobileDevice ? 256 : 768);
     this.world = new KosWorld();
+    const leftLotGateMarker = createPortalFloorMarker(-10.2, 0.04, -4.3, Math.PI, 0x4ade80);
+    const marketGateMarker = createPortalFloorMarker(34.2, 0.06, 6.25, Math.PI / 2, 0x38bdf8);
+    this.world.scene.add(leftLotGateMarker.group);
+    this.world.scene.add(marketGateMarker.group);
+    this.kosPortalMarkers.push(leftLotGateMarker, marketGateMarker);
     let savedGfx: string | null = null;
     try {
       savedGfx = localStorage.getItem(GFX_PRESET_KEY);
@@ -630,6 +655,12 @@ class JuraganKosGame {
       }
       const tex = this.proceduralEnv.rebuild(this.renderer, this.world.getSkyEnv());
       this.world.scene.environment = tex ?? null;
+      if (this.leftLotZone) {
+        this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
+      }
+      if (this.marketZone) {
+        applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
+      }
       // environmentIntensity diatur weatherSkySystem (mengikuti fase & kekuatan matahari).
     } catch {
       this.world.scene.environment = null;
@@ -2973,6 +3004,12 @@ class JuraganKosGame {
       syncSceneMetalnessFallback(this.world.scene);
     }
     this.world.setGraphicsPreset(preset);
+    if (this.leftLotZone) {
+      this.leftLotZone.setGraphicsPreset(preset, this.world.scene.environment);
+    }
+    if (this.marketZone) {
+      applyGraphicsPresetToScene(this.marketZone.scene, preset, this.world.scene.environment);
+    }
     this.proceduralEnv.setMaxCachedPhases(this.graphicsLite ? 2 : this.isMobileDevice ? 3 : 6);
     if (showToast) {
       this.toast(`Grafis: ${cfg.label} aktif — ${cfg.desc}`);
@@ -5367,12 +5404,36 @@ class JuraganKosGame {
       this.leftLotZone.syncLighting(this.state.timeOfDay, zoneWeather);
       this.world.syncSharedEnvironmentIntensity(this.leftLotZone.scene, this.state.timeOfDay, zoneWeather);
       this.leftLotZone.update(photoModeNow ? 0 : dt, this.world.playerRoot);
+      if (this.leftLotPortalMarker) {
+        pulsePortalFloorMarker(this.leftLotPortalMarker, this.elapsed);
+      }
+      if (!photoModeNow) {
+        this.sideZoneOcclusion.update(
+          this.leftLotZone.scene,
+          this.world.playerRoot,
+          this.controls.playerPos,
+          this.camera.position,
+          this.isMobileDevice
+        );
+      }
     } else if (this.activeZone === 'market' && this.marketZone) {
       this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
       const zoneWeather = this.state.weather ?? 'sunny';
       this.marketZone.syncLighting(this.state.timeOfDay, zoneWeather);
       this.world.syncSharedEnvironmentIntensity(this.marketZone.scene, this.state.timeOfDay, zoneWeather);
       this.marketZone.update(photoModeNow ? 0 : dt);
+      if (this.marketPortalMarker) {
+        pulsePortalFloorMarker(this.marketPortalMarker, this.elapsed);
+      }
+      if (!photoModeNow) {
+        this.sideZoneOcclusion.update(
+          this.marketZone.scene,
+          this.world.playerRoot,
+          this.controls.playerPos,
+          this.camera.position,
+          this.isMobileDevice
+        );
+      }
     } else {
       this.world.update(
         photoModeNow ? 0 : dt,
@@ -5382,6 +5443,27 @@ class JuraganKosGame {
         this.camera.position,
         this.controls.cameraMode === 'isometric'
       );
+      pulsePortalFloorMarkers(this.kosPortalMarkers, this.elapsed);
+      this.maybeDisposeIdleSideZones(dt);
+    }
+    const canWalkthrough =
+      this.started &&
+      !photoModeNow &&
+      !this.zoneTransitioning &&
+      !this.modalOpen &&
+      !this.controls.isSitting &&
+      !this.isSleepingWalk &&
+      !this.introCinActive &&
+      !this.pakRtIntroLocked;
+    const autoZoneTarget = this.portalWalkthrough.update(
+      photoModeNow ? 0 : dt,
+      this.activeZone,
+      this.controls.playerPos.x,
+      this.controls.playerPos.z,
+      canWalkthrough
+    );
+    if (autoZoneTarget) {
+      this.transitionToZone(autoZoneTarget);
     }
     if (onTitleScreen) {
       this.state.timeOfDay = savedTime;
@@ -6017,9 +6099,41 @@ class JuraganKosGame {
     };
   }
 
+  /** Auto-dispose zona samping yang lama tidak dikunjungi saat di preset Hemat / mobile untuk menjaga VRAM. */
+  private maybeDisposeIdleSideZones(dt: number): void {
+    this.sideZoneIdleCheckTimer += dt;
+    if (this.sideZoneIdleCheckTimer < 5) return;
+    this.sideZoneIdleCheckTimer = 0;
+    const now = Date.now();
+    if (
+      this.leftLotZone &&
+      this.sideZoneDisposer.shouldDispose('left_lot', this.activeZone, this.graphicsPreset, this.isMobileDevice, now)
+    ) {
+      this.sideZoneOcclusion.clearForScene(this.leftLotZone.scene);
+      disposeSideZoneGpuExtras(this.leftLotZone.scene);
+      this.leftLotZone.dispose();
+      this.leftLotZone = null;
+      this.leftLotPortalMarker = null;
+      this.sideZoneDisposer.clear('left_lot');
+    }
+    if (
+      this.marketZone &&
+      this.sideZoneDisposer.shouldDispose('market', this.activeZone, this.graphicsPreset, this.isMobileDevice, now)
+    ) {
+      this.sideZoneOcclusion.clearForScene(this.marketZone.scene);
+      disposeSideZoneGpuExtras(this.marketZone.scene);
+      this.marketZone.dispose();
+      this.marketZone = null;
+      this.marketPortalMarker = null;
+      this.sideZoneDisposer.clear('market');
+    }
+  }
+
   private returnToKosZoneImmediate(): void {
     if (this.activeZone === 'kos') return;
     const prevZone = this.activeZone;
+    this.sideZoneOcclusion.restoreAll();
+    this.sideZoneDisposer.touch(prevZone, Date.now());
     closeLeftLotFishingOverlay();
     this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
     this.activeZone = 'kos';
@@ -6034,6 +6148,7 @@ class JuraganKosGame {
       this.controls.playerPos.set(-10.2, 0, 4.4);
       this.controls.charFacingYaw = 0;
     }
+    this.portalWalkthrough.armSpawnCooldown();
     this.controls.syncCameraImmediate();
     this.currentTarget = null;
     this.renderer.shadowMap.needsUpdate = true;
@@ -6044,6 +6159,11 @@ class JuraganKosGame {
     if (this.zoneTransitioning || this.activeZone === target) return;
     const prevZone = this.activeZone;
     this.zoneTransitioning = true;
+    this.portalWalkthrough.armSpawnCooldown();
+    this.sideZoneOcclusion.restoreAll();
+    if (prevZone !== 'kos') {
+      this.sideZoneDisposer.touch(prevZone, Date.now());
+    }
     this.controls.walkTarget = null;
     this.controls.standUp();
     const fade = this.ensureZoneFadeEl();
@@ -6062,10 +6182,14 @@ class JuraganKosGame {
       if (target === 'left_lot') {
         if (!this.leftLotZone) {
           this.leftLotZone = new LeftLotZone();
+          this.leftLotPortalMarker = createPortalFloorMarker(12.15, 0.05, 6.25, Math.PI / 2, 0xfbbf24);
+          this.leftLotZone.scene.add(this.leftLotPortalMarker.group);
           this.leftLotZone.onLightningThunder = (distance, pan) => {
             sfx.playThunder(distance, pan);
           };
         }
+        this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
+        this.sideZoneDisposer.touch('left_lot', Date.now());
         this.activeZone = 'left_lot';
         this.leftLotZone.scene.add(this.world.playerRoot);
         syncRainAutoWater(this.state);
@@ -6087,7 +6211,11 @@ class JuraganKosGame {
       } else if (target === 'market') {
         if (!this.marketZone) {
           this.marketZone = new MarketZone();
+          this.marketPortalMarker = createPortalFloorMarker(-16.2, 0.06, 6.1, -Math.PI / 2, 0x38bdf8);
+          this.marketZone.scene.add(this.marketPortalMarker.group);
         }
+        applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
+        this.sideZoneDisposer.touch('market', Date.now());
         this.activeZone = 'market';
         this.marketZone.scene.add(this.world.playerRoot);
         this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
