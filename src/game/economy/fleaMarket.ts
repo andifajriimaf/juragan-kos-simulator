@@ -84,7 +84,7 @@ export function getWeekendFleaMarketOffers(
   if (unownedDecor.length > 0) {
     const decor = unownedDecor[weekIdx % unownedDecor.length];
     const discountPct = 40;
-    const price = Math.max(50_000, Math.round((decor.price * (100 - discountPct)) / 100 / 5_000) * 5_000);
+    const price = Math.max(5_000, Math.round((decor.price * (100 - discountPct)) / 100 / 5_000) * 5_000);
     const id = `decor_${decor.id}`;
     const storageKey = `${weekIdx}:${id}`;
     offers.push({
