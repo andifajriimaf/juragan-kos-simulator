@@ -188,6 +188,10 @@ import {
   triggerExpansionConstructionFx,
   type ExpansionConstructionHost,
 } from './ui/expansionConstructionBanner';
+import {
+  tickSpontaneousComplaintState,
+  type SpontaneousComplaintHost,
+} from './game/tenant/spontaneousComplaint';
 import type { LaundryCamView } from './controls/camera';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
@@ -5598,66 +5602,24 @@ class JuraganKosGame {
   private roomPrivacyPermitted = new Set<number>();
   private roomPrivacyCooldown = 0;
 
+  private _spontaneousComplaintHost: SpontaneousComplaintHost | null = null;
+
+  /** Keluhan spontan penghuni — isinya di `./game/tenant/spontaneousComplaint.ts`. */
   private tickSpontaneousComplaint(dt: number) {
-    if (this.state.timeOfDay < 9.5 || this.state.timeOfDay > 18.5) return;
-    this.spontaneousComplaintTimer -= dt;
-    if (this.spontaneousComplaintTimer > 0) return;
-    this.spontaneousComplaintTimer = 65;
-
-    const sp = ensureStoryProgress(this.state);
-    const daysSinceLast = this.state.day - (sp.lastComplaintDay ?? -99);
-    if (daysSinceLast < 2) return;
-
-    const hasAnyActive = this.state.rooms.some((r) => r.tenant?.complaint && !r.tenant.complaint.resolved);
-    if (hasAnyActive) return;
-
-    const candidates = this.state.rooms.filter((r) => r.tenant && (!r.tenant.complaint || r.tenant.complaint.resolved));
-    if (candidates.length === 0) return;
-
-    const targetRoom = candidates[Math.floor(Math.random() * candidates.length)];
-    const targetIdx = this.state.rooms.indexOf(targetRoom);
-    const occupiedRoomsCount = this.state.rooms.filter((r) => r.tenant !== null).length;
-    const cmp = createRandomComplaintForRoom(
-      targetRoom,
-      this.state.day,
-      Math.random,
-      getCurrentPlayerLevel(this.state),
-      {
-        blockAFull: groundFloorFullyOccupied(this.state),
-        floorFull: isRoomFloorFull(this.state, targetRoom),
-        hasWifiPro: Boolean(this.state.upgrades.wifi_pro),
-        hasRakSepatu: Boolean(this.state.upgrades.rak_sepatu),
-        occupiedCount: occupiedRoomsCount,
-      }
-    );
-    targetRoom.tenant!.complaint = cmp;
-    sp.lastComplaintDay = this.state.day;
-    this.pushWaComplaint(targetIdx, cmp);
-    sfx.playBell();
-    if (cmp.kind === 'wifi_pro') {
-      this.toast(
-        `WA Baru dari ${targetRoom.tenant!.name} (K.${targetRoom.id}): WiFi lemot! Buka HP → WhatsApp → klik "Buka Toko" (Renovasi → Fasilitas → Router WiFi Fiber).`,
-        'warn'
-      );
-    } else if (cmp.kind === 'rak_sepatu') {
-      this.toast(
-        `WA Baru dari ${targetRoom.tenant!.name} (K.${targetRoom.id}): Minta Rak Sepatu! Buka HP → WhatsApp → klik "Buka Toko" (Renovasi → Fasilitas → Rak Sepatu).`,
-        'warn'
-      );
-    } else if (cmp.kind === 'ac') {
-      this.toast(
-        `WA Baru dari ${targetRoom.tenant!.name} (K.${targetRoom.id}): Minta upgrade AC (+Rp 260.000/10 hr sewa)! Cek HP → WhatsApp.`,
-        'warn'
-      );
-    } else if (cmp.kind === 'kasur_mewah') {
-      this.toast(
-        `WA Baru dari ${targetRoom.tenant!.name} (K.${targetRoom.id}): Minta upgrade Kasur Springbed (+Rp 160.000/10 hr sewa)! Cek HP → WhatsApp.`,
-        'warn'
-      );
-    } else {
-      this.toast(`WA Baru dari ${targetRoom.tenant!.name} (Kamar ${targetRoom.id})! Ada keluhan kamar — cek HP Juragan.`, 'warn');
+    let host = this._spontaneousComplaintHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get state() { return self.state; },
+        get spontaneousComplaintTimer() { return self.spontaneousComplaintTimer; },
+        set spontaneousComplaintTimer(v) { self.spontaneousComplaintTimer = v; },
+        pushWaComplaint: (roomIndex, complaint) => this.pushWaComplaint(roomIndex, complaint),
+        toast: (msg, variant) => this.toast(msg, variant),
+        syncAndSave: () => this.syncAndSave(),
+      };
+      this._spontaneousComplaintHost = host;
     }
-    this.syncAndSave();
+    tickSpontaneousComplaintState(host, dt);
   }
 
   private getJuraganCallName(): string {

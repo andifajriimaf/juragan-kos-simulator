@@ -75,8 +75,9 @@ lalu dikeluarkan dengan pola yang sama:
    judul, input dunia), `updateAutoCloseDoors` (`src/ui/autoCloseDoors.ts`), & privasi
    kamar penghuni (`src/ui/tenantRoomPrivacy.ts`: `stepOutOfRoom`, `isTenantPhysicallyInRoom`,
    `requestTenantRoomPermission`, `checkTenantRoomPrivacy`), pemasangan router WiFi
-   (`src/ui/routerInstallFx.ts`), & animasi pembangunan ekspansi
-   (`src/ui/expansionConstructionBanner.ts`).
+   (`src/ui/routerInstallFx.ts`), animasi pembangunan ekspansi
+   (`src/ui/expansionConstructionBanner.ts`), & keluhan spontan
+   (`src/game/tenant/spontaneousComplaint.ts`).
 
 ## Sisa pekerjaan `KosWorld`
 
