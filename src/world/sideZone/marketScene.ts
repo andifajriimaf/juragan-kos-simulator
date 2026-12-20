@@ -1358,7 +1358,8 @@ export class MarketZone {
       const m = new THREE.Mesh(geo, this.puddleMat);
       m.rotation.x = -Math.PI / 2;
       m.rotation.z = rot;
-      m.position.set(px, 0.036, pz);
+      // Genangan di trotoar (permukaan atas 0.12) sedikit lebih tinggi dari genangan di aspal
+      m.position.set(px, pz < 8.0 ? 0.125 : 0.036, pz);
       this.puddleGroup.add(m);
     }
     this.puddleGroup.visible = false;
