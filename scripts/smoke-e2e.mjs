@@ -1,0 +1,522 @@
+#!/usr/bin/env node
+/**
+ * E2E Smoke Test Otomatis & Gerbang Regresi — KosKita Simulator
+ * Zero-dependency (Node >= 22 + Chrome/Chromium headless via CDP).
+ *
+ * Menjalankan:
+ *  1. Build (`npm run build`) + `vite preview` lokal.
+ *  2. Viewport HP landscape 844×390: cek `?selftest=1`, 0 pageerror, 0 console.error,
+ *     glError === 0, & kanvas 3D tidak hitam pekat/kosong.
+ *  3. Start game baru → Character Creator → Intro → masuk halaman Kos utama.
+ *  4. Buka HP Juragan, cek aplikasi utama (Kamar, Toko, Tugas), tutup HP.
+ *  5. Simpan & muat ulang save (verifikasi persistensi state di localStorage).
+ */
+
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import net from 'node:net';
+
+const VIEWPORT = { width: 844, height: 390 };
+const SKIP_BUILD = process.argv.includes('--skip-build');
+const SAVE_KEY = 'juragan_kos_save_v1';
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.unref();
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      const port = typeof addr === 'object' && addr ? addr.port : 0;
+      srv.close(() => resolve(port));
+    });
+  });
+}
+
+function findChromeBinary() {
+  if (process.env.CHROME_PATH && existsSync(process.env.CHROME_PATH)) {
+    return process.env.CHROME_PATH;
+  }
+  const candidates = ['google-chrome', 'chromium', 'chromium-browser', 'google-chrome-stable'];
+  for (const bin of candidates) {
+    const res = spawnSync('which', [bin], { encoding: 'utf8' });
+    if (res.status === 0 && res.stdout.trim()) {
+      return res.stdout.trim();
+    }
+  }
+  return null;
+}
+
+async function waitForHttp(url, timeoutMs = 20_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return;
+    } catch {
+      // server belum siap
+    }
+    await sleep(200);
+  }
+  throw new Error(`Timeout menunggu server siap di ${url}`);
+}
+
+class CdpClient {
+  constructor(ws) {
+    this.ws = ws;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.listeners = new Map();
+    ws.addEventListener('message', (ev) => {
+      const msg = JSON.parse(String(ev.data));
+      if (typeof msg.id === 'number') {
+        const p = this.pending.get(msg.id);
+        if (p) {
+          this.pending.delete(msg.id);
+          if (msg.error) p.reject(new Error(`CDP ${msg.error.code}: ${msg.error.message}`));
+          else p.resolve(msg.result);
+        }
+      } else if (msg.method) {
+        const list = this.listeners.get(msg.method);
+        if (list) {
+          for (const fn of list) fn(msg.params);
+        }
+      }
+    });
+  }
+
+  on(method, fn) {
+    const list = this.listeners.get(method) ?? [];
+    list.push(fn);
+    this.listeners.set(method, list);
+  }
+
+  send(method, params = {}) {
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async eval(expression) {
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (res.exceptionDetails) {
+      throw new Error(`Eval exception: ${res.exceptionDetails.text || JSON.stringify(res.exceptionDetails)}`);
+    }
+    return res.result ? res.result.value : undefined;
+  }
+
+  async waitFor(predicateExpr, label, timeoutMs = 15_000, intervalMs = 150) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      try {
+        const ok = await this.eval(`Boolean(${predicateExpr})`);
+        if (ok) return;
+      } catch (err) {
+        if (!String(err).includes('navigated or closed')) throw err;
+      }
+      await sleep(intervalMs);
+    }
+    throw new Error(`Timeout menunggu kondisi: ${label}`);
+  }
+
+  async click(selector, label = selector) {
+    await this.waitFor(
+      `(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el || el.closest('.hidden')) return false; const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0; })()`,
+      `tombol terlihat (${label})`
+    );
+    await this.eval(`(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) throw new Error('Elemen tidak ditemukan: ' + ${JSON.stringify(selector)});
+      el.click();
+    })()`);
+  }
+
+  close() {
+    try {
+      this.ws.close();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+async function connectCdp(cdpPort) {
+  const listUrl = `http://127.0.0.1:${cdpPort}/json/list`;
+  const deadline = Date.now() + 15_000;
+  let wsUrl = null;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(listUrl);
+      if (res.ok) {
+        const targets = await res.json();
+        const page = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+        if (page) {
+          wsUrl = page.webSocketDebuggerUrl;
+          break;
+        }
+      }
+    } catch {
+      // chrome belum siap
+    }
+    await sleep(200);
+  }
+  if (!wsUrl) throw new Error('Gagal menemukan target page CDP Chrome.');
+
+  const ws = new WebSocket(wsUrl);
+  await new Promise((resolve, reject) => {
+    ws.addEventListener('open', resolve, { once: true });
+    ws.addEventListener('error', reject, { once: true });
+  });
+  return new CdpClient(ws);
+}
+
+async function sampleCanvasNonBlack(cdp) {
+  // Baca sampel piksel langsung dari WebGL canvas (via toDataURL → 2D canvas) atau PNG screenshot
+  const stats = await cdp.eval(`(async () => {
+    const canvas = document.querySelector('#game-container canvas') || document.querySelector('canvas');
+    if (!canvas || canvas.width < 100 || canvas.height < 100) {
+      return { ok: false, reason: 'canvas tidak ditemukan atau terlalu kecil', width: canvas?.width ?? 0, height: canvas?.height ?? 0 };
+    }
+    // Cek glError pada konteks WebGL aktif jika tersedia
+    let glError = 0;
+    try {
+      const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+      if (gl) glError = gl.getError();
+    } catch {}
+    return { ok: true, width: canvas.width, height: canvas.height, glError };
+  })()`);
+
+  if (!stats?.ok) {
+    throw new Error(`Canvas 3D tidak valid: ${JSON.stringify(stats)}`);
+  }
+  if (stats.glError !== 0) {
+    throw new Error(`WebGL error terdeteksi: glError=${stats.glError}`);
+  }
+
+  // Ambil screenshot halaman 844x390 via CDP lalu verifikasi piksel tidak hitam pekat/kosong
+  const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+  const pixelStats = await cdp.eval(`(async () => {
+    const img = new Image();
+    img.src = 'data:image/png;base64,' + ${JSON.stringify(shot.data)};
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = 160;
+    c.height = 74;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const data = ctx.getImageData(0, 0, c.width, c.height).data;
+    let sumLum = 0;
+    let nonBlack = 0;
+    const total = c.width * c.height;
+    let minLum = 255;
+    let maxLum = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const lum = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      sumLum += lum;
+      if (lum > 10) nonBlack++;
+      if (lum < minLum) minLum = lum;
+      if (lum > maxLum) maxLum = lum;
+    }
+    return {
+      meanLum: +(sumLum / total).toFixed(2),
+      nonBlackRatio: +(nonBlack / total).toFixed(3),
+      contrast: +(maxLum - minLum).toFixed(1),
+    };
+  })()`);
+
+  if (pixelStats.nonBlackRatio < 0.2 || pixelStats.meanLum < 12 || pixelStats.contrast < 15) {
+    throw new Error(`Kanvas 3D tampak hitam pekat/kosong: ${JSON.stringify(pixelStats)}`);
+  }
+  return { ...stats, ...pixelStats };
+}
+
+async function run() {
+  const chromeBin = findChromeBinary();
+  if (!chromeBin) {
+    console.error('Chrome/Chromium tidak ditemukan. Set CHROME_PATH atau instal google-chrome/chromium.');
+    process.exit(1);
+  }
+
+  if (!SKIP_BUILD) {
+    console.log('[1/6] Menjalankan npm run build...');
+    const build = spawnSync('npm', ['run', 'build'], { stdio: 'inherit' });
+    if (build.status !== 0) process.exit(build.status ?? 1);
+  }
+
+  const previewPort = await getFreePort();
+  const cdpPort = await getFreePort();
+  const userDataDir = mkdtempSync(join(tmpdir(), 'koskita-e2e-'));
+  const baseUrl = `http://127.0.0.1:${previewPort}`;
+
+  const previewProc = spawn(
+    process.execPath,
+    [
+      join(process.cwd(), 'node_modules/vite/bin/vite.js'),
+      'preview',
+      '--host',
+      '127.0.0.1',
+      '--port',
+      String(previewPort),
+      '--strictPort',
+      '--bypass-lock',
+    ],
+    { stdio: 'pipe' }
+  );
+
+  let chromeProc = null;
+  let cdp = null;
+  const pageErrors = [];
+  const consoleErrors = [];
+
+  try {
+    await waitForHttp(baseUrl);
+    console.log(`[2/6] Vite preview aktif di ${baseUrl}, meluncurkan Chrome headless (${VIEWPORT.width}×${VIEWPORT.height})...`);
+
+    chromeProc = spawn(
+      chromeBin,
+      [
+        '--headless=new',
+        '--no-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu-sandbox',
+        '--use-gl=angle',
+        '--use-angle=swiftshader',
+        '--enable-webgl',
+        '--ignore-gpu-blocklist',
+        `--remote-debugging-port=${cdpPort}`,
+        `--window-size=${VIEWPORT.width},${VIEWPORT.height}`,
+        `--user-data-dir=${userDataDir}`,
+        'about:blank',
+      ],
+      { stdio: 'pipe' }
+    );
+
+    cdp = await connectCdp(cdpPort);
+    await cdp.send('Page.enable');
+    await cdp.send('Runtime.enable');
+    await cdp.send('Network.enable');
+    await cdp.send('Network.setBypassServiceWorker', { bypass: true });
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: VIEWPORT.width,
+      height: VIEWPORT.height,
+      deviceScaleFactor: 2,
+      mobile: true,
+      screenOrientation: { type: 'landscapePrimary', angle: 90 },
+    });
+
+    cdp.on('Runtime.exceptionThrown', (params) => {
+      const desc = params?.exceptionDetails?.exception?.description || params?.exceptionDetails?.text || 'Uncaught exception';
+      pageErrors.push(desc);
+    });
+    cdp.on('Runtime.consoleAPICalled', (params) => {
+      if (params.type === 'error') {
+        const text = (params.args || []).map((a) => a.value ?? a.description ?? '').join(' ');
+        consoleErrors.push(text);
+      }
+    });
+
+    // --- CHECK 1: ?selftest=1 & WebGL Canvas ---
+    console.log('[3/6] Cek ?selftest=1, WebGL glError === 0, & kanvas 3D tidak hitam...');
+    await cdp.send('Page.navigate', { url: `${baseUrl}/?selftest=1` });
+    await cdp.waitFor(`document.querySelector('#game-container canvas') !== null`, 'canvas 3D termuat', 20_000);
+    let selfTestSummary = { passCount: 0, failCount: 0 };
+    const selfTestDeadline = Date.now() + 20_000;
+    while (Date.now() < selfTestDeadline) {
+      try {
+        selfTestSummary = await cdp.eval(`(() => {
+          const text = document.getElementById('modal-body')?.textContent || '';
+          const passCount = (text.match(/✓/g) || []).length;
+          const failCount = (text.match(/✗/g) || []).length;
+          return { passCount, failCount };
+        })()`);
+        if (selfTestSummary.passCount > 0 || selfTestSummary.failCount > 0) break;
+      } catch (err) {
+        if (!String(err).includes('navigated or closed')) throw err;
+      }
+      await sleep(150);
+    }
+    if (selfTestSummary.passCount === 0 || selfTestSummary.failCount > 0) {
+      throw new Error(`?selftest=1 gagal: ${JSON.stringify(selfTestSummary)}`);
+    }
+    await sleep(600);
+    const canvasCheck = await sampleCanvasNonBlack(cdp);
+    console.log(`      ✓ ?selftest=1 lolos (${selfTestSummary.passCount} cek), glError=${canvasCheck.glError}, meanLum=${canvasCheck.meanLum}, nonBlack=${canvasCheck.nonBlackRatio}`);
+
+    // --- CHECK 2: Start Game Baru → Intro → Masuk Halaman Kos Utama ---
+    console.log('[4/6] Uji alur Start Game Baru → Intro → Halaman Kos utama...');
+    await cdp.eval(`localStorage.clear()`);
+    await cdp.send('Page.navigate', { url: baseUrl });
+    await cdp.waitFor(
+      `(() => { const el = document.getElementById('btn-play'); return el && !el.closest('.hidden'); })()`,
+      'tombol Mulai di Layar Judul',
+      15_000
+    );
+    await cdp.click('#btn-play', 'Mulai Bermain');
+
+    // Jika Character Creator muncul, klik konfirmasi
+    await sleep(500);
+    const hasCreatorConfirm = await cdp.eval(
+      `(() => { const el = document.getElementById('btn-creator-confirm'); if (!el || el.closest('.hidden')) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`
+    );
+    if (hasCreatorConfirm) {
+      await cdp.click('#btn-creator-confirm', 'Konfirmasi Karakter');
+    }
+
+    // Intro letter modal (Hari 1)
+    await cdp.waitFor(
+      `document.getElementById('btn-start-intro-walk') !== null`,
+      'modal surat pengantar Intro',
+      15_000
+    );
+    await cdp.click('#btn-start-intro-walk', 'Masuk ke Halaman Kos');
+
+    // Tunggu overlay judul hilang & HUD atas aktif
+    await cdp.waitFor(
+      `document.getElementById('start-overlay')?.classList.contains('hidden') && Boolean(document.getElementById('hud-day-val')?.textContent)`,
+      'masuk halaman Kos utama',
+      15_000
+    );
+    await sleep(1000);
+
+    // Tutup dialog/modal pembuka bila sedang tampil agar HUD interaktif
+    await cdp.eval(`(() => {
+      const closeBtn = document.getElementById('modal-close');
+      if (closeBtn && !closeBtn.closest('.hidden')) closeBtn.click();
+      const rpgClose = document.getElementById('rpg-dialogue-close');
+      if (rpgClose && !rpgClose.closest('.hidden')) rpgClose.click();
+    })()`);
+
+    // Pastikan kanvas 3D in-game juga render dengan baik (tidak hitam pekat)
+    const inGameCanvas = await sampleCanvasNonBlack(cdp);
+    console.log(`      ✓ Masuk Kos utama (meanLum=${inGameCanvas.meanLum}, glError=${inGameCanvas.glError})`);
+
+    // --- CHECK 3: Buka HP Juragan, cek aplikasi utama, tutup HP ---
+    console.log('[5/6] Uji buka HP Juragan, navigasi aplikasi utama, & tutup HP...');
+    await cdp.click('#btn-phone', 'Tombol HP Juragan');
+    await cdp.waitFor(
+      `!document.getElementById('phone-overlay')?.classList.contains('hidden')`,
+      'HP Juragan terbuka',
+      10_000
+    );
+    // Lewati Panduan HP jika muncul pada sesi baru
+    await sleep(250);
+    const hasPhoneGuide = await cdp.eval(`Boolean(document.getElementById('btn-dismiss-phone-guide'))`);
+    if (hasPhoneGuide) {
+      await cdp.click('#btn-dismiss-phone-guide', 'Lewati Panduan HP');
+      await sleep(200);
+    }
+    const appIds = await cdp.eval(`Array.from(document.querySelectorAll('button.phone-app-icon[data-app]')).map((b) => b.getAttribute('data-app'))`);
+    if (!Array.isArray(appIds) || appIds.length < 4) {
+      throw new Error(`Daftar aplikasi HP Juragan tidak lengkap: ${JSON.stringify(appIds)}`);
+    }
+    for (const app of ['rooms', 'shop', 'bank', 'calendar']) {
+      if (!appIds.includes(app)) {
+        throw new Error(`Aplikasi wajib "${app}" tidak ditemukan di beranda HP Juragan.`);
+      }
+      await cdp.click(`button.phone-app-icon[data-app="${app}"]`, `App ${app}`);
+      await sleep(250);
+      const bodyLen = await cdp.eval(`(document.getElementById('phone-screen-body')?.textContent || '').trim().length`);
+      if (bodyLen < 10) {
+        throw new Error(`Layar aplikasi "${app}" kosong (panjang teks=${bodyLen}).`);
+      }
+      await cdp.click('#phone-home-bar', 'Beranda HP');
+      await sleep(200);
+    }
+    await cdp.click('#phone-nav-close', 'Tutup HP Juragan');
+    await cdp.waitFor(
+      `document.getElementById('phone-overlay')?.classList.contains('hidden')`,
+      'HP Juragan tertutup',
+      5_000
+    );
+    console.log(`      ✓ HP Juragan OK (${appIds.length} aplikasi, rooms/shop/bank/calendar dirender & ditutup mulus)`);
+
+    // --- CHECK 4: Simpan & Muat Ulang Save ---
+    console.log('[6/6] Uji simpan & muat ulang save (persistensi localStorage)...');
+    await cdp.click('#btn-settings', 'Menu Pause');
+    await sleep(300);
+    const hasPauseSave = await cdp.eval(
+      `Boolean(document.getElementById('btn-pause-save') && !document.getElementById('btn-pause-save').closest('.hidden'))`
+    );
+    if (hasPauseSave) {
+      await cdp.click('#btn-pause-save', 'Simpan Game');
+      await sleep(400);
+    }
+    const savedBefore = await cdp.eval(`(() => {
+      const raw = localStorage.getItem(${JSON.stringify(SAVE_KEY)});
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const st = typeof parsed?.state === 'string' ? JSON.parse(parsed.state) : (parsed?.state ?? parsed);
+      return { kosName: st?.kosName, day: st?.day, money: st?.money };
+    })()`);
+    if (!savedBefore || typeof savedBefore.day !== 'number' || !savedBefore.kosName) {
+      throw new Error(`Save tidak tersimpan di localStorage[${SAVE_KEY}]: ${JSON.stringify(savedBefore)}`);
+    }
+
+    // Muat ulang halaman dan verifikasi save tetap utuh & tombol Lanjutkan muncul
+    await cdp.send('Page.reload', { ignoreCache: true });
+    await cdp.waitFor(
+      `(() => { const el = document.getElementById('btn-play'); return el && !el.closest('.hidden'); })()`,
+      'Layar Judul muncul kembali setelah reload',
+      15_000
+    );
+    const savedAfter = await cdp.eval(`(() => {
+      const raw = localStorage.getItem(${JSON.stringify(SAVE_KEY)});
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const st = typeof parsed?.state === 'string' ? JSON.parse(parsed.state) : (parsed?.state ?? parsed);
+      return { kosName: st?.kosName, day: st?.day, money: st?.money };
+    })()`);
+    if (savedAfter?.kosName !== savedBefore.kosName || savedAfter?.day !== savedBefore.day) {
+      throw new Error(`Persistensi save tidak cocok setelah reload: before=${JSON.stringify(savedBefore)} after=${JSON.stringify(savedAfter)}`);
+    }
+    console.log(`      ✓ Save tersimpan & bertahan setelah reload ("${savedAfter.kosName}", Hari ${savedAfter.day})`);
+
+    // --- FINAL GATE: 0 pageerror & 0 console.error ---
+    if (pageErrors.length > 0) {
+      throw new Error(`Ditemukan ${pageErrors.length} pageerror:\n${pageErrors.join('\n')}`);
+    }
+    if (consoleErrors.length > 0) {
+      throw new Error(`Ditemukan ${consoleErrors.length} console.error:\n${consoleErrors.join('\n')}`);
+    }
+
+    console.log('\n✅ E2E SMOKE SUITE LOLOS 100% (0 pageerror, 0 console.error, glError === 0, kanvas 3D aktif, alur & save terverifikasi).');
+  } catch (err) {
+    if (cdp) {
+      try {
+        const diag = await cdp.eval(`({ url: location.href, modalTitle: document.getElementById('modal-title')?.textContent, modalBody: (document.getElementById('modal-body')?.textContent || '').slice(0, 200), toast: document.getElementById('toast-container')?.textContent?.slice(0, 200) })`);
+        console.error('DOM diagnostics:', diag);
+      } catch {
+        // ignore diagnostic errors
+      }
+    }
+    if (pageErrors.length > 0) console.error('Captured pageErrors:', pageErrors);
+    if (consoleErrors.length > 0) console.error('Captured consoleErrors:', consoleErrors);
+    throw err;
+  } finally {
+    if (cdp) cdp.close();
+    if (chromeProc) chromeProc.kill('SIGTERM');
+    previewProc.kill('SIGTERM');
+    try {
+      rmSync(userDataDir, { recursive: true, force: true });
+    } catch {
+      // ignore cleanup errors
+    }
+  }
+}
+
+run().catch((err) => {
+  console.error('\n❌ E2E SMOKE SUITE GAGAL:', err instanceof Error ? err.message : err);
+  process.exit(1);
+});
