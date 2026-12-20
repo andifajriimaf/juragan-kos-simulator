@@ -213,9 +213,30 @@ test('#25 off-screen objective arrow hides when on-screen and clamps to edge whe
   assert.equal(offRight.visible, true);
   assert.equal(offRight.leftPx, 804);
 
+  // Wide-screen diagonal target beyond right edge (ndcX=1.2, ndcY=0.8) must land on right edge, not top edge
+  const diagRight = computeOffscreenArrow(1.2, 0.8, false, 844, 390, 40);
+  assert.equal(diagRight.visible, true);
+  assert.equal(diagRight.leftPx, 804);
+
   const st = createInitialState();
-  const target = resolveActiveObjectiveTarget(st, 'kos');
-  assert.ok(target !== null);
+  st.leftLotGarden = {
+    ...(st.leftLotGarden ?? { plots: [], totalHarvested: 0, seedStock: {} }),
+    harvestStock: { kangkung: 2 },
+  };
+  const binTarget = resolveActiveObjectiveTarget(st, 'left_lot');
+  assert.ok(binTarget !== null);
+  assert.equal(binTarget.x, -3.45);
+  assert.equal(binTarget.z, 3.25);
+
+  st.trashSpots.forEach((t) => {
+    t.active = false;
+  });
+  st.rooms[0].lampBroken = true;
+  st.rooms[0].floor = 2;
+  const lampTarget = resolveActiveObjectiveTarget(st, 'kos');
+  assert.ok(lampTarget !== null);
+  assert.equal(lampTarget.x, -4.0);
+  assert.equal(lampTarget.y, 4.4);
 });
 
 test('#32 pauseMenu shows Tersimpan otomatis · barusan when recently saved', () => {

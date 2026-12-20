@@ -162,12 +162,7 @@ class SoundEngine {
 
   /** Duck BGM singkat (~0.4 dtk) untuk transisi zona yang lembut */
   public pulseZoneCrossfade(durationMs = 400) {
-    this.core.setDucking(true);
-    if (typeof window !== 'undefined') {
-      window.setTimeout(() => {
-        this.core.setDucking(false);
-      }, durationMs);
-    }
+    this.core.pulseZoneCrossfade(durationMs);
   }
 
   /** Called every animation frame from main loop for dynamic weather/time ambience & walking footsteps */
