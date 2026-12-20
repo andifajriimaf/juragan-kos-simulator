@@ -53,6 +53,8 @@ import { FeedbackSystem } from './feedback';
 import { InteractionRing } from './interactionRing';
 import { NightLampHalos } from './nightLampHalos';
 import { ConstructionAnimation, type ConstructionKind } from './constructionAnimation';
+import { triggerConstructionAnimation, type ConstructionCameraTarget } from './constructionAnimTrigger';
+import { buildRoomShellAndBathroom } from './roomShellBuilder';
 import { RenovationSpotFx } from './renovationSpotFx';
 import { WeatherSkySystem, type WeatherSkyHost } from './weatherSkySystem';
 import { LightningStorm } from './lightningStorm';
@@ -1063,159 +1065,28 @@ export class KosWorld {
    * + smooth rise + golden completion sparkles) for any of the 6 major expansions, and return
    * the cinematic camera orbit focus preset.
    */
-  public playConstructionAnimation(kind: ConstructionKind): {
-    targetX: number;
-    targetY: number;
-    targetZ: number;
-    radius: number;
-    height: number;
-  } {
-    if (kind === 'cat_bangunan') {
-      this.construction.start(this.scene, kind, null, null, 0, 0, {
-        centerZ: -4.35,
-        halfW: 6.55,
-        scafH: 3.35,
-        duration: 3.2,
-        scanColor: this.starterWallMat?.color ? this.starterWallMat.color.getHex() : 0xfde68a,
-      });
-      return { targetX: 0, targetY: 2.0, targetZ: -3.4, radius: 13.5, height: 4.8 };
-    }
-    if (kind === 'fasad_mewah') {
-      this.construction.start(this.scene, kind, this.fasadMewahGroup, null, 0, 0, {
-        centerZ: -1.5,
-        halfW: 6.65,
-        scafH: 3.45,
-        duration: 3.4,
-      });
-      return { targetX: 0, targetY: 2.2, targetZ: -2.2, radius: 14.5, height: 5.2 };
-    }
-    if (kind === 'tema_kos') {
-      this.construction.start(this.scene, kind, null, null, 0, 0, {
-        centerZ: -4.35,
-        halfW: 6.55,
-        scafH: 3.35,
-        duration: 2.6,
-        scanColor: this.starterRoofMat?.color ? this.starterRoofMat.color.getHex() : 0xf59e0b,
-      });
-      return { targetX: 0, targetY: 2.1, targetZ: -3.2, radius: 13.8, height: 4.9 };
-    }
-    if (kind === 'taman_mewah') {
-      this.construction.start(this.scene, kind, this.tamanMewahGroup, null, 0, -4.3, {
-        centerZ: 1.35,
-        halfW: 2.2,
-        scafH: 2.1,
-        duration: 3.0,
-      });
-      return { targetX: -4.3, targetY: 1.2, targetZ: 1.35, radius: 8.6, height: 4.2 };
-    }
-    if (kind === 'kolam_mewah') {
-      this.construction.start(this.scene, kind, this.kolamMewahGroup, null, 0, 7.45, {
-        centerZ: 1.65,
-        halfW: 2.4,
-        scafH: 2.4,
-        duration: 3.4,
-      });
-      return { targetX: 7.45, targetY: 1.4, targetZ: 1.65, radius: 9.8, height: 4.8 };
-    }
-    if (kind === 'rak_sepatu') {
-      this.construction.start(this.scene, kind, this.rakSepatuGroup, null, 0, 0, {
-        centerZ: -2.2,
-        halfW: 4.8,
-        scafH: 1.9,
-        duration: 2.4,
-      });
-      return { targetX: 0, targetY: 1.2, targetZ: -2.2, radius: 10.5, height: 4.0 };
-    }
-    if (kind === 'dispenser_bersama') {
-      this.construction.start(this.scene, kind, this.dispenserGroup, null, 0, 5.4, {
-        centerZ: -2.6,
-        halfW: 1.4,
-        scafH: 2.0,
-        duration: 2.4,
-      });
-      return { targetX: 5.4, targetY: 1.2, targetZ: -2.6, radius: 7.5, height: 3.6 };
-    }
-    if (kind === 'fasilitas') {
-      this.construction.start(this.scene, kind, null, null, 0, 0, {
-        centerZ: -3.2,
-        halfW: 5.6,
-        scafH: 3.2,
-        duration: 2.4,
-        scanColor: 0x94a3b8,
-      });
-      return { targetX: 0, targetY: 2.0, targetZ: -2.8, radius: 12.6, height: 4.6 };
-    }
-    if (kind === 'yard_decor') {
-      this.construction.start(this.scene, kind, null, null, 0, 0, {
-        centerZ: 2.4,
-        halfW: 4.2,
-        scafH: 2.2,
-        duration: 2.4,
-        scanColor: 0xfacc15,
-      });
-      return { targetX: 0, targetY: 1.4, targetZ: 2.2, radius: 10.5, height: 4.4 };
-    }
-    if (kind === 'lantai_2') {
-      this.construction.start(this.scene, kind, this.secondFloorGroup, this.roofGroup, 3.18, 0, {
-        centerZ: -4.35,
-        halfW: 6.55,
-        scafH: 3.35,
-      });
-      return { targetX: 0, targetY: 4.5, targetZ: -4.35, radius: 15.5, height: 8.8 };
-    }
-    if (kind === 'blok_b_lantai_2') {
-      this.construction.start(this.scene, kind, this.blockBSecondFloorGroup, this.blockBRoof, 3.18, 14.5, {
-        centerZ: -4.35,
-        halfW: 6.55,
-        scafH: 3.35,
-      });
-      return { targetX: 14.5, targetY: 4.5, targetZ: -4.35, radius: 16.0, height: 9.0 };
-    }
-    if (kind === 'lift') {
-      this.construction.start(this.scene, kind, this.elevatorGroup, null, 0, 7.25, {
-        centerZ: -4.05,
-        halfW: 2.1,
-        scafH: 6.1,
-      });
-      return { targetX: 7.25, targetY: 3.2, targetZ: -4.05, radius: 11.5, height: 6.8 };
-    }
-    if (kind === 'laundry') {
-      this.construction.start(this.scene, kind, this.sideBusinessGroup, null, 0, 19.65, {
-        centerZ: 2.55,
-        halfW: 2.8,
-        scafH: 3.2,
-      });
-      return { targetX: 19.65, targetY: 1.8, targetZ: 2.55, radius: 10.5, height: 5.6 };
-    }
-    if (kind === 'laundry_mewah') {
-      this.construction.start(
-        this.scene,
-        kind,
-        this.sideBusinessGroup,
-        null,
-        0,
-        LAUNDRY_LOT.centerX,
-        {
-          centerZ: LAUNDRY_LOT.centerZ,
-          halfW: 4.6,
-          scafH: 4.2,
-        },
-      );
-      return {
-        targetX: LAUNDRY_LOT.centerX,
-        targetY: 2.4,
-        targetZ: LAUNDRY_LOT.centerZ,
-        radius: 14.0,
-        height: 7.4,
-      };
-    }
-    // lahan_baru (Blok B)
-    this.construction.start(this.scene, kind, this.blockBGroup, null, 0, 14.5, {
-      centerZ: -4.35,
-      halfW: 6.55,
-      scafH: 3.35,
-    });
-    return { targetX: 14.5, targetY: 2.2, targetZ: -4.35, radius: 16.0, height: 8.4 };
+  public playConstructionAnimation(kind: ConstructionKind): ConstructionCameraTarget {
+    return triggerConstructionAnimation(
+      {
+        scene: this.scene,
+        construction: this.construction,
+        starterWallMat: this.starterWallMat,
+        starterRoofMat: this.starterRoofMat,
+        fasadMewahGroup: this.fasadMewahGroup,
+        tamanMewahGroup: this.tamanMewahGroup,
+        kolamMewahGroup: this.kolamMewahGroup,
+        rakSepatuGroup: this.rakSepatuGroup,
+        dispenserGroup: this.dispenserGroup,
+        secondFloorGroup: this.secondFloorGroup,
+        roofGroup: this.roofGroup,
+        blockBSecondFloorGroup: this.blockBSecondFloorGroup,
+        blockBRoof: this.blockBRoof,
+        elevatorGroup: this.elevatorGroup,
+        sideBusinessGroup: this.sideBusinessGroup,
+        blockBGroup: this.blockBGroup,
+      },
+      kind
+    );
   }
 
   public cancelConstructionAnimation(): void {
@@ -2008,114 +1879,31 @@ export class KosWorld {
     floor: 1 | 2 = 1,
     block: 'A' | 'B' = 'A'
   ) {
-    // Dedicated paintable interior wall material per room!
-    // Dilengkapi bumpMap & roughnessMap plester bersama (di-cache) untuk relief halus di non-Android.
-    const wallMat = this.isAndroidGpu
-      ? (new THREE.MeshLambertMaterial({
-          color: getWallPaint('krem').hex,
-          map: getRoomSurfaceTexture('plaster'),
-        }) as unknown as THREE.MeshStandardMaterial)
-      : new THREE.MeshStandardMaterial({
-          color: getWallPaint('krem').hex,
-          roughness: 0.9,
-          metalness: 0.02,
-          map: getRoomSurfaceTexture('plaster'),
-          bumpMap: getRoomSurfaceBumpTexture('plaster'),
-          bumpScale: 0.018,
-          roughnessMap: getRoomSurfaceRoughnessTexture('plaster'),
-        });
-    const isVipB = block === 'B';
-    const bedExt = isVipB ? 1.2 : 0; // Blok B bedrooms are +1.2m deeper (5.85m VIP suite!)
-    const divZ = -8.15 - bedExt; // -8.15 for Blok A, -9.35 for Blok B
-    const bathDepth = isVipB ? 3.2 : 2.52; // Blok B spa bathrooms are 3.2m deep!
-    const bathCenterZ = divZ - bathDepth / 2;
-    const backZ = divZ - bathDepth + 0.12; // -10.55 for Blok A, -12.43 for Blok B
-    const bedDepth = 4.65 + bedExt;
-    const bedCenterZ = -3.5 - bedDepth / 2;
-
-    // Expanded spacious bedroom depth (Blok A: z = -3.5 .. -8.15; Blok B VIP: z = -3.5 .. -9.35!)
-    const leftWallMesh = this.addBox(0.04, 3.05, bedDepth, cx - 1.88, baseY + 1.64, bedCenterZ, wallMat, parent, false, true);
-    const rightWallMesh = this.addBox(0.04, 3.05, bedDepth, cx + 1.88, baseY + 1.64, bedCenterZ, wallMat, parent, false, true);
-    if (isVipB && !this.vipBedFloorTex) {
-      this.vipBedFloorTex = makeWarmFloorTexture('#f8f4ee', '#efe7dc', '#dfd3c3', 6, 4);
-    }
-    const bedFloorMat = isVipB
-      ? this.mat(0xffffff, 0.28, this.vipBedFloorTex ?? undefined)
-      : this.mat(0xf5e6cc, 0.85, getRoomSurfaceTexture('woodPlank'));
-    const bedFloorExtDepth = 0.6 + bedExt;
-    const bedFloorSlab = this.addBox(3.96, 0.16, bedFloorExtDepth, cx, baseY + 0.08, -7.6 - bedFloorExtDepth / 2, bedFloorMat, parent, false, true);
-    bedFloorSlab.userData.noOcclusion = true;
-    // Seamless full-depth bedroom floor overlay for all rooms (Blok A & Blok B),
-    // kept at top y = baseY + 0.166 so base slab (0.16) doesn't z-fight and floor decals (tikar 0.172, leakPuddle/rug 0.175) stay visible
-    const bedFloorOverlay = this.addBox(3.84, 0.004, bedDepth, cx, baseY + 0.164, bedCenterZ, bedFloorMat, parent, false, true);
-    bedFloorOverlay.userData.noOcclusion = true;
-    this.addBox(0.18, 3.08, 0.85 + bedExt, cx - 1.92, baseY + 1.64, -7.75 - bedExt / 2, wallMat, parent);
-    this.addBox(0.18, 3.08, 0.85 + bedExt, cx + 1.92, baseY + 1.64, -7.75 - bedExt / 2, wallMat, parent);
-
-    // Divider wall at z = divZ between bedroom & rear bathroom with WIDE 1.04m doorway (cx - 0.16 .. cx + 0.88)!
-    this.addBox(1.84, 3.08, 0.16, cx - 1.08, baseY + 1.64, divZ, wallMat, parent);
-    this.addBox(1.12, 3.08, 0.16, cx + 1.44, baseY + 1.64, divZ, wallMat, parent);
-    this.addBox(1.06, 0.88, 0.16, cx + 0.36, baseY + 2.74, divZ, wallMat, parent);
-    // Frosted PVC bathroom doorway frame + REAL INTERACTIVE HINGED BATHROOM DOOR!
-    this.addBox(0.06, 2.25, 0.18, cx - 0.16, baseY + 1.24, divZ, this.mat(0xe2e8f0, 0.4), parent);
-    this.addBox(0.06, 2.25, 0.18, cx + 0.88, baseY + 1.24, divZ, this.mat(0xe2e8f0, 0.4), parent);
-    const bathDoorPivot = new THREE.Group();
-    bathDoorPivot.position.set(cx - 0.14, baseY + 0.16, divZ);
-    const bathDoorPanel = this.addBox(1.0, 2.12, 0.08, 0.5, 1.06, 0, this.mat(isVipB ? 0x1e293b : 0xbae6fd, 0.3), bathDoorPivot);
-    const bathKnob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), this.mat(isVipB ? 0xf59e0b : 0xe2e8f0, 0.25));
-    bathKnob.position.set(0.86, 1.0, 0.06);
-    bathDoorPivot.add(bathKnob);
-    const bathKnobBack = bathKnob.clone();
-    bathKnobBack.position.z = -0.06;
-    bathDoorPivot.add(bathKnobBack);
-    tagInteractable(bathDoorPivot, {
-      id: `bath_door_${idx}`,
-      kind: 'bath_door',
-      roomIndex: idx,
-      label: `Buka / Tutup Pintu Kamar Mandi ${roomNum}`,
-    });
-    parent.add(bathDoorPivot);
-    this.interactables.push(bathDoorPanel);
-
-    // REAR EN-SUITE BATHROOM EXTENSION (Blok B: spacious 3.2m luxury marble spa bathroom!)
-    const bathFloorMat = isVipB
-      ? this.mat(0xffffff, 0.25, makeWarmFloorTexture('#f1f5f9', '#e2e8f0', '#cbd5e1', 5, 4))
-      : this.mat(0xbae6fd, 0.42, getRoomSurfaceTexture('bathTile'));
-    const bathFloorSlab = this.addBox(3.96, 0.16, bathDepth, cx, baseY + 0.08, bathCenterZ, bathFloorMat, parent, false, true);
-    bathFloorSlab.userData.noOcclusion = true;
-    const backWallMesh = this.addBox(3.96, 3.08, 0.18, cx, baseY + 1.64, backZ, wallMat, parent);
-    this.addBox(0.18, 3.08, bathDepth, cx - 1.92, baseY + 1.64, bathCenterZ, wallMat, parent);
-    this.addBox(0.18, 3.08, bathDepth, cx + 1.92, baseY + 1.64, bathCenterZ, wallMat, parent);
-    // Subtle bathroom ceiling light
-    const bathBulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.11, 12, 10),
-      new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0xbae6fd, emissiveIntensity: 0.6 })
+    const self = this;
+    const {
+      wallMat,
+      leftWallMesh,
+      rightWallMesh,
+      backWallMesh,
+      bathDoorPivot,
+      isVipB,
+      bedExt,
+      divZ,
+      bathCenterZ,
+      backZ,
+    } = buildRoomShellAndBathroom(
+      {
+        isAndroidGpu: this.isAndroidGpu,
+        get vipBedFloorTex() { return self.vipBedFloorTex; },
+        set vipBedFloorTex(v) { self.vipBedFloorTex = v; },
+        interactables: this.interactables,
+        colliders: this.colliders,
+        mat: (color, roughness, map, mutable) => this.mat(color, roughness, map, mutable),
+        addBox: (w, h, d, x, y, z, material, p, castShadow, receiveShadow) =>
+          this.addBox(w, h, d, x, y, z, material, p, castShadow, receiveShadow),
+      },
+      { cx, idx, roomNum, parent, baseY, addColliders, floor, block }
     );
-    bathBulb.position.set(cx, baseY + 2.95, bathCenterZ);
-    parent.add(bathBulb);
-
-    if (addColliders) {
-      const reqB = block === 'B' ? true : undefined;
-      // Full-depth bedroom & bathroom side-wall colliders (Blok B needs up to -3.4 since only Blok A had global partition colliders!)
-      const sideMaxZ = block === 'B' ? -3.4 : -7.4;
-      this.colliders.push({ minX: cx - 2.04, maxX: cx - 1.8, minZ: backZ - 0.15, maxZ: sideMaxZ, floor, requireBlockB: reqB });
-      this.colliders.push({ minX: cx + 1.8, maxX: cx + 2.04, minZ: backZ - 0.15, maxZ: sideMaxZ, floor, requireBlockB: reqB });
-      // Divider left & right of wide 1.04m bathroom doorway (cx - 0.16 .. cx + 0.88 is OPEN!)
-      this.colliders.push({ minX: cx - 2.0, maxX: cx - 0.22, minZ: divZ - 0.1, maxZ: divZ + 0.1, floor, requireBlockB: reqB });
-      this.colliders.push({ minX: cx + 0.92, maxX: cx + 2.0, minZ: divZ - 0.1, maxZ: divZ + 0.1, floor, requireBlockB: reqB });
-      // Interactive bathroom door collider (opens when room.bathDoorOpen is true!)
-      this.colliders.push({
-        minX: cx - 0.18,
-        maxX: cx + 0.9,
-        minZ: divZ - 0.1,
-        maxZ: divZ + 0.1,
-        bathDoorRoomIndex: idx,
-        floor,
-        requireBlockB: reqB,
-      });
-      // Rear bathroom outer back wall
-      this.colliders.push({ minX: cx - 2.0, maxX: cx + 2.0, minZ: backZ - 0.15, maxZ: backZ + 0.13, floor, requireBlockB: reqB });
-    }
 
     this.buildRoomVipExtras(cx, baseY, divZ, backZ, isVipB, parent, floor, addColliders);
 
