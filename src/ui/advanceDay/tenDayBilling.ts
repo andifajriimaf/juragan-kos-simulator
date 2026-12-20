@@ -3,7 +3,8 @@ import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { getDifficulty } from '../../game/core/difficulty.ts';
 import { isBillingDay, settleBillingCycle } from '../../game/economy/dayTick.ts';
 import {
-  applyGreenUpgradeDiscountsToBills,
+  SOLAR_ELECTRICITY_DISCOUNT,
+  WATER_FILTER_WATER_DISCOUNT,
   computeDailyUtilityBill,
 } from '../../game/economy/greenUtilities.ts';
 import {
@@ -60,16 +61,16 @@ export function settleTenDayBillingAndStaff(ctx: AdvanceDayCtx): void {
       loanRate: risk.loanInterestRate || ECONOMY_CONFIG.debt.bankMonthlyInterestRate,
       loanAutoDebit: Boolean(risk.loanAutoDebit),
       billMultiplier: getDifficulty(st).billMultiplier * (getCurrentPlayerLevel(st) <= 5 ? 0.65 : 1),
+      electricityDiscount: st.upgrades.panel_surya ? SOLAR_ELECTRICITY_DISCOUNT : 0,
+      waterDiscount: st.upgrades.filter_tandon ? WATER_FILTER_WATER_DISCOUNT : 0,
     });
     const bill = settle.bills!;
-    const greenDisc = applyGreenUpgradeDiscountsToBills(bill.electricity, bill.water, st.upgrades);
-    const elecBill = greenDisc.electricity;
-    const waterBill = greenDisc.water;
-    const greenRefund = greenDisc.solarSaved + greenDisc.filterSaved;
+    const elecBill = bill.electricity;
+    const waterBill = bill.water;
     const rtBill = bill.rt;
     const pbbBill = bill.pbb;
-    monthlyBillTotal = Math.max(0, bill.total - greenRefund);
-    st.money = settle.money + greenRefund;
+    monthlyBillTotal = bill.total;
+    st.money = settle.money;
     risk.unpaidStaffSalary = settle.unpaidStaffSalary;
     host.logBankTx(
       `Tagihan Rutin 10 Hari (Listrik ${formatRupiah(elecBill)}, Air ${formatRupiah(waterBill)}, RT ${formatRupiah(rtBill)}${pbbBill > 0 ? `, PBB ${formatRupiah(pbbBill)}` : ''})`,

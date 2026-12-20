@@ -31,6 +31,10 @@ export interface MonthlySettlementInput {
   loanAutoDebit?: boolean;
   /** Pengali tagihan dari preset kesulitan (default 1). */
   billMultiplier?: number;
+  /** Diskon listrik (0..1) dari upgrade hijau seperti Panel Surya Atap. */
+  electricityDiscount?: number;
+  /** Diskon air (0..1) dari upgrade hijau seperti Filter Air Tandon. */
+  waterDiscount?: number;
 }
 
 export interface MonthlySettlementResult {
@@ -93,9 +97,11 @@ export function settleBillingCycle(input: MonthlySettlementInput): MonthlySettle
     fanOrTvRooms: input.fanOrTvRooms,
   });
   const mult = input.billMultiplier ?? 1;
+  const elecDisc = Math.max(0, Math.min(1, input.electricityDiscount ?? 0));
+  const waterDisc = Math.max(0, Math.min(1, input.waterDiscount ?? 0));
   const bills: MonthlyBillBreakdown = {
-    electricity: Math.round(raw.electricity * mult),
-    water: Math.round(raw.water * mult),
+    electricity: Math.round(raw.electricity * mult * (1 - elecDisc)),
+    water: Math.round(raw.water * mult * (1 - waterDisc)),
     rt: Math.round(raw.rt * mult),
     pbb: Math.round(raw.pbb * mult),
     total: 0,
