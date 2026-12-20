@@ -4062,6 +4062,9 @@ class JuraganKosGame {
     }
     this.ensureRoomsAligned();
     this.world.syncState(this.state);
+    if (this.leftLotZone) {
+      this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
+    }
     this.updateHUD();
     this.save();
     this.checkStoryMilestones();
