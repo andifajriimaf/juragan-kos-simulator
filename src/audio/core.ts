@@ -12,13 +12,17 @@ export type FootstepSurface = 'tile' | 'road' | 'grass';
 
 export type AudioBus = 'sfx' | 'bgm' | 'ambience';
 
-/** Web Audio graph (master, limiter, BGM/ambience buses), persisted volume settings, and synth primitives. */
+/** Web Audio graph (master, limiter, warm BGM/SFX reverb sends, ambience bus), persisted settings, and synth primitives. */
 export class AudioCore {
   ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
   private bgmBus: GainNode | null = null;
+  private bgmWarmFilter: BiquadFilterNode | null = null;
+  private bgmSendBus: GainNode | null = null;
+  private sfxReverbSend: GainNode | null = null;
   private ambienceBus: GainNode | null = null;
+  private fxNodes: AudioNode[] = [];
   private noiseBuf: AudioBuffer | null = null;
   private bgmDucked = false;
 
@@ -49,6 +53,15 @@ export class AudioCore {
     } catch {
       // ignore
     }
+    this.syncBusGains();
+  }
+
+  /** Smoothly ramp master gain on mute/unmute to avoid audio clicks/pops. */
+  private syncBusGains() {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const target = this.settings.muted ? 0.0001 : 1.0;
+    this.masterGain.gain.setTargetAtTime(target, now, 0.035);
   }
 
   ensure(): AudioContext | null {
@@ -62,7 +75,7 @@ export class AudioCore {
     if (this.ctx && !this.masterGain) {
       const ctx = this.ctx;
       const master = ctx.createGain();
-      master.gain.value = 1.0;
+      master.gain.value = this.settings.muted ? 0.0001 : 1.0;
       const comp = ctx.createDynamicsCompressor();
       comp.threshold.value = -10;
       comp.knee.value = 14;
@@ -72,9 +85,78 @@ export class AudioCore {
       master.connect(comp);
       comp.connect(ctx.destination);
 
+      // BGM bus with gentle warm low-pass smoothing so synth tones never sound harsh/8-bit
       const bgmBus = ctx.createGain();
-      bgmBus.gain.value = this.bgmDucked ? 0.5 : 1.0;
-      bgmBus.connect(master);
+      bgmBus.gain.value = this.bgmDucked ? 0.45 : 1.0;
+      const bgmWarm = ctx.createBiquadFilter();
+      bgmWarm.type = 'lowpass';
+      bgmWarm.frequency.value = 3600;
+      bgmWarm.Q.value = 0.5;
+      bgmBus.connect(bgmWarm);
+      bgmWarm.connect(master);
+
+      // Shared lightweight stereo delay/reverb send for cozy BGM atmosphere (zero per-note leak)
+      const bgmSend = ctx.createGain();
+      bgmSend.gain.value = 0.2;
+      const fxNodes: AudioNode[] = [bgmSend];
+      if (typeof ctx.createDelay === 'function') {
+        const delayL = ctx.createDelay(0.6);
+        const delayR = ctx.createDelay(0.6);
+        delayL.delayTime.value = 0.21;
+        delayR.delayTime.value = 0.31;
+        const fbL = ctx.createGain();
+        const fbR = ctx.createGain();
+        fbL.gain.value = 0.22;
+        fbR.gain.value = 0.2;
+        const dampL = ctx.createBiquadFilter();
+        const dampR = ctx.createBiquadFilter();
+        dampL.type = 'lowpass';
+        dampR.type = 'lowpass';
+        dampL.frequency.value = 1750;
+        dampR.frequency.value = 1550;
+
+        bgmSend.connect(delayL);
+        bgmSend.connect(delayR);
+        delayL.connect(dampL);
+        delayR.connect(dampR);
+        // Gentle cross-feedback for natural room width
+        dampL.connect(fbL);
+        fbL.connect(delayR);
+        dampR.connect(fbR);
+        fbR.connect(delayL);
+
+        if (typeof ctx.createStereoPanner === 'function') {
+          const panL = ctx.createStereoPanner();
+          const panR = ctx.createStereoPanner();
+          panL.pan.value = -0.45;
+          panR.pan.value = 0.45;
+          dampL.connect(panL);
+          dampR.connect(panR);
+          panL.connect(bgmBus);
+          panR.connect(bgmBus);
+          fxNodes.push(panL, panR);
+        } else {
+          dampL.connect(bgmBus);
+          dampR.connect(bgmBus);
+        }
+        fxNodes.push(delayL, delayR, fbL, fbR, dampL, dampR);
+      }
+
+      // Subtle short room-air send for melodic/chime SFX (coins, WA pop, fanfares)
+      const sfxSend = ctx.createGain();
+      sfxSend.gain.value = 0.12;
+      fxNodes.push(sfxSend);
+      if (typeof ctx.createDelay === 'function') {
+        const sfxDelay = ctx.createDelay(0.25);
+        sfxDelay.delayTime.value = 0.068;
+        const sfxDamp = ctx.createBiquadFilter();
+        sfxDamp.type = 'lowpass';
+        sfxDamp.frequency.value = 2400;
+        sfxSend.connect(sfxDelay);
+        sfxDelay.connect(sfxDamp);
+        sfxDamp.connect(master);
+        fxNodes.push(sfxDelay, sfxDamp);
+      }
 
       const ambBus = ctx.createGain();
       ambBus.gain.value = 1.0;
@@ -83,7 +165,11 @@ export class AudioCore {
       this.masterGain = master;
       this.limiter = comp;
       this.bgmBus = bgmBus;
+      this.bgmWarmFilter = bgmWarm;
+      this.bgmSendBus = bgmSend;
+      this.sfxReverbSend = sfxSend;
       this.ambienceBus = ambBus;
+      this.fxNodes = fxNodes;
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -91,13 +177,20 @@ export class AudioCore {
     return this.ctx;
   }
 
-  /** Smoothly duck BGM by ~6 dB while dialogs, phone, or modals are open */
+  /** Smoothly duck BGM by ~6.5 dB while dialogs, phone, or modals are open */
   setDucking(ducked: boolean) {
     if (this.bgmDucked === ducked) return;
     this.bgmDucked = ducked;
     if (this.ctx && this.bgmBus) {
-      this.bgmBus.gain.setTargetAtTime(ducked ? 0.5 : 1.0, this.ctx.currentTime, 0.12);
+      this.bgmBus.gain.setTargetAtTime(ducked ? 0.45 : 1.0, this.ctx.currentTime, 0.14);
     }
+  }
+
+  /** Adjust BGM warmth filter smoothly when mood shifts (e.g. lo-fi rain vs bright morning). */
+  setBgmWarmth(cutoffHz: number) {
+    if (!this.ctx || !this.bgmWarmFilter) return;
+    const clamped = Math.max(900, Math.min(4800, cutoffHz));
+    this.bgmWarmFilter.frequency.setTargetAtTime(clamped, this.ctx.currentTime, 0.35);
   }
 
   getDestNode(bus: AudioBus): AudioNode | null {
@@ -157,7 +250,9 @@ export class AudioCore {
     isBgm = false,
     filterHz?: number,
     busOverride?: AudioBus,
-    pan?: number
+    pan?: number,
+    attackSec?: number,
+    sendReverb?: boolean
   ) {
     const bus: AudioBus = busOverride ?? (isBgm ? 'bgm' : 'sfx');
     const vol =
@@ -175,19 +270,22 @@ export class AudioCore {
     // Humanize repeated SFX (clicks, cash, knocks) with tiny pitch/volume jitter so they
     // don't sound robotic; BGM notes stay exact because melody pitch matters there.
     const humanized = bus === 'sfx';
-    const freqJitter = humanized ? 1 + (Math.random() - 0.5) * 0.05 : 1;
-    const volJitter = humanized ? 0.92 + Math.random() * 0.16 : 1;
+    const freqJitter = humanized ? 1 + (Math.random() - 0.5) * 0.045 : 1;
+    const volJitter = humanized ? 0.93 + Math.random() * 0.14 : 1;
+    const safeDur = Math.max(0.02, duration);
+    const atk = Math.min(safeDur * 0.45, attackSec ?? (bus === 'bgm' ? 0.032 : 0.008));
     osc.type = type;
-    osc.frequency.setValueAtTime(freq * freqJitter, now);
+    osc.frequency.setValueAtTime(Math.max(20, freq * freqJitter), now);
     if (slideTo) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo * freqJitter), now + duration);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo * freqJitter), now + safeDur);
     }
-    gain.gain.setValueAtTime(0.0005, now);
-    gain.gain.linearRampToValueAtTime(vol * volJitter, now + (bus === 'bgm' ? 0.05 : 0.01));
-    gain.gain.exponentialRampToValueAtTime(0.0005, now + duration);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(vol * volJitter, now + atk);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + safeDur);
 
+    let flt: BiquadFilterNode | null = null;
     if (filterHz) {
-      const flt = ctx.createBiquadFilter();
+      flt = ctx.createBiquadFilter();
       flt.type = 'lowpass';
       flt.frequency.setValueAtTime(filterHz, now);
       osc.connect(flt);
@@ -196,16 +294,28 @@ export class AudioCore {
       osc.connect(gain);
     }
     const dest = this.getDestNode(bus)!;
+    let panner: StereoPannerNode | null = null;
     if (typeof pan === 'number' && typeof ctx.createStereoPanner === 'function') {
-      const panner = ctx.createStereoPanner();
+      panner = ctx.createStereoPanner();
       panner.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, pan)), now);
       gain.connect(panner);
       panner.connect(dest);
     } else {
       gain.connect(dest);
     }
+    const useReverb = sendReverb ?? bus === 'bgm';
+    if (useReverb) {
+      const send = bus === 'bgm' ? this.bgmSendBus : bus === 'sfx' ? this.sfxReverbSend : null;
+      if (send) gain.connect(send);
+    }
+    osc.onended = () => {
+      osc.disconnect();
+      if (flt) flt.disconnect();
+      gain.disconnect();
+      if (panner) panner.disconnect();
+    };
     osc.start(now);
-    osc.stop(now + duration + 0.04);
+    osc.stop(now + safeDur + 0.04);
   }
 
   noiseBurst(
@@ -230,33 +340,50 @@ export class AudioCore {
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime + delay;
+    const safeDur = Math.max(0.015, duration);
     const src = ctx.createBufferSource();
     src.buffer = this.getNoiseBuffer(ctx);
+    src.loop = true;
     const flt = ctx.createBiquadFilter();
     flt.type = filterType;
     flt.frequency.setValueAtTime(freq, now);
     flt.Q.setValueAtTime(q, now);
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0005, now);
-    gain.gain.linearRampToValueAtTime(vol, now + Math.min(0.015, duration * 0.25));
-    gain.gain.exponentialRampToValueAtTime(0.0005, now + duration);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + Math.min(0.018, safeDur * 0.25));
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + safeDur);
     src.connect(flt);
     flt.connect(gain);
     const dest = this.getDestNode(bus)!;
+    let panner: StereoPannerNode | null = null;
     if (typeof pan === 'number' && typeof ctx.createStereoPanner === 'function') {
-      const panner = ctx.createStereoPanner();
+      panner = ctx.createStereoPanner();
       panner.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, pan)), now);
       gain.connect(panner);
       panner.connect(dest);
     } else {
       gain.connect(dest);
     }
+    src.onended = () => {
+      src.disconnect();
+      flt.disconnect();
+      gain.disconnect();
+      if (panner) panner.disconnect();
+    };
     src.start(now, Math.random() * 0.8);
-    src.stop(now + duration + 0.03);
+    src.stop(now + safeDur + 0.03);
   }
 
   /** Close the AudioContext and drop every node that belonged to it. */
   dispose() {
+    for (const node of this.fxNodes) {
+      try {
+        node.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+    this.fxNodes = [];
     if (this.ctx) {
       if (this.ctx.state !== 'closed') this.ctx.close().catch(() => {});
       this.ctx = null;
@@ -267,6 +394,9 @@ export class AudioCore {
     this.masterGain = null;
     this.limiter = null;
     this.bgmBus = null;
+    this.bgmWarmFilter = null;
+    this.bgmSendBus = null;
+    this.sfxReverbSend = null;
     this.ambienceBus = null;
     this.noiseBuf = null;
   }

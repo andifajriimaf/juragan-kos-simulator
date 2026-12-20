@@ -41,14 +41,15 @@ export class SoundEffects {
 
   playFootstep(surface: FootstepSurface = 'tile') {
     if (surface === 'tile') {
-      this.core.noiseBurst(0.055, 0.07, 'bandpass', 1150 + Math.random() * 220, 2.2);
-      this.core.tone(135 + Math.random() * 20, 0.045, 'triangle', 0.04, 0, 75);
+      this.core.noiseBurst(0.048, 0.062, 'bandpass', 1200 + Math.random() * 240, 2.3);
+      this.core.tone(150 + Math.random() * 22, 0.042, 'triangle', 0.038, 0, 78, false, 620);
     } else if (surface === 'grass') {
-      this.core.noiseBurst(0.075, 0.065, 'bandpass', 780 + Math.random() * 180, 1.2);
+      this.core.noiseBurst(0.085, 0.062, 'bandpass', 760 + Math.random() * 190, 1.15);
+      this.core.tone(86 + Math.random() * 14, 0.045, 'sine', 0.028, 0.008, 52, false, 240);
     } else {
       // Asphalt / sidewalk
-      this.core.noiseBurst(0.06, 0.085, 'bandpass', 920 + Math.random() * 180, 1.6);
-      this.core.tone(110 + Math.random() * 15, 0.05, 'sine', 0.045, 0, 62);
+      this.core.noiseBurst(0.058, 0.08, 'bandpass', 940 + Math.random() * 190, 1.6);
+      this.core.tone(114 + Math.random() * 16, 0.048, 'sine', 0.044, 0, 60, false, 360);
     }
   }
 
@@ -63,14 +64,15 @@ export class SoundEffects {
 
   /** Crisp wall light switch mechanical click (ceklek!) */
   playSwitch(on: boolean) {
-    this.core.noiseBurst(0.025, 0.16, 'highpass', 1800, 1.5, 0);
+    this.core.noiseBurst(0.025, 0.15, 'highpass', 1800, 1.5, 0);
     this.core.tone(on ? 920 : 640, 0.035, 'triangle', 0.11, 0, on ? 1280 : 420);
   }
 
-  /** Pleasant 2-tone WhatsApp notification pop */
+  /** Warm cozy 2-tone marimba/waterdrop WhatsApp notification pop */
   playWhatsapp() {
-    this.core.tone(660, 0.085, 'sine', 0.11, 0, 740);
-    this.core.tone(988, 0.16, 'sine', 0.12, 0.075);
+    this.core.tone(698.46, 0.09, 'sine', 0.105, 0, 783.99, false, 2400, 'sfx', -0.06, 0.006, true);
+    this.core.tone(1046.5, 0.2, 'sine', 0.115, 0.075, undefined, false, 2800, 'sfx', 0.06, 0.006, true);
+    this.core.tone(2093.0, 0.12, 'sine', 0.035, 0.078, undefined, false, 3800, 'sfx', 0.06, 0.004, true);
   }
 
   /** Warm Animal-Crossing / Warung-Life style friendly NPC vocal blip */
@@ -87,47 +89,52 @@ export class SoundEffects {
 
   /** Bubbly laundry washing start SFX */
   playLaundryWash() {
-    this.core.noiseBurst(0.28, 0.14, 'bandpass', 620, 1.8, 0);
-    this.core.tone(280, 0.14, 'sine', 0.08, 0.04, 460);
-    this.core.tone(360, 0.16, 'sine', 0.08, 0.14, 580);
+    this.core.noiseBurst(0.28, 0.13, 'bandpass', 620, 1.8, 0);
+    this.core.tone(280, 0.14, 'sine', 0.08, 0.04, 460, false, 1400, 'sfx', 0, 0.008, true);
+    this.core.tone(360, 0.16, 'sine', 0.08, 0.14, 580, false, 1600, 'sfx', 0, 0.008, true);
   }
 
+  /** Natural metallic coin clink + warm harmonic cash chime */
   playCash() {
-    // Crisp metallic coin clink + register bell
-    this.core.noiseBurst(0.04, 0.1, 'highpass', 3200, 1.5, 0);
-    this.core.tone(1046.5, 0.11, 'triangle', 0.14, 0);
-    this.core.tone(1318.5, 0.16, 'triangle', 0.15, 0.065);
-    this.core.tone(2093.0, 0.28, 'sine', 0.11, 0.13);
+    this.core.noiseBurst(0.032, 0.085, 'highpass', 3600, 1.5, 0, false, 'sfx', -0.08);
+    this.core.tone(1046.5, 0.12, 'triangle', 0.125, 0, undefined, false, 3200, 'sfx', -0.1, 0.005, true);
+    this.core.tone(1318.51, 0.17, 'sine', 0.13, 0.06, undefined, false, 3600, 'sfx', 0.08, 0.005, true);
+    this.core.tone(1567.98, 0.22, 'sine', 0.11, 0.115, undefined, false, 3800, 'sfx', 0.12, 0.005, true);
+    this.core.tone(2093.0, 0.32, 'sine', 0.095, 0.13, undefined, false, 4400, 'sfx', 0.04, 0.004, true);
   }
 
+  /** Soft organic bamboo/wood UI tap */
   playClick() {
-    this.core.noiseBurst(0.018, 0.07, 'highpass', 2200, 1.4, 0);
-    this.core.tone(560, 0.042, 'triangle', 0.075, 0, 680);
+    this.core.noiseBurst(0.016, 0.048, 'bandpass', 1900, 1.8, 0);
+    this.core.tone(230, 0.032, 'sine', 0.052, 0, 165, false, 720, 'sfx', 0, 0.003, false);
+    this.core.tone(520, 0.044, 'sine', 0.068, 0, 640, false, 1800, 'sfx', 0, 0.004, false);
   }
 
   playDoor(open: boolean) {
     // Latch click + warm wooden swing
-    this.core.noiseBurst(0.03, 0.11, 'bandpass', 1400, 2.0, 0);
-    this.core.tone(open ? 190 : 250, 0.16, 'triangle', 0.09, 0.02, open ? 285 : 145, false, 520);
+    this.core.noiseBurst(0.028, 0.1, 'bandpass', 1450, 2.0, 0);
+    this.core.tone(open ? 195 : 255, 0.17, 'triangle', 0.088, 0.02, open ? 290 : 142, false, 540, 'sfx', 0, 0.012, false);
     if (!open) {
       // Soft wooden close thud
-      this.core.tone(110, 0.09, 'sine', 0.12, 0.14, 58);
+      this.core.tone(112, 0.095, 'sine', 0.12, 0.145, 56, false, 320);
+      this.core.noiseBurst(0.035, 0.07, 'lowpass', 420, 0.9, 0.145);
     }
   }
 
   playSweep() {
-    // Realistic soft broom bristle swoosh (srek-srek!)
-    this.core.noiseBurst(0.16, 0.16, 'bandpass', 1350, 1.1, 0);
-    this.core.noiseBurst(0.18, 0.15, 'bandpass', 1550, 1.1, 0.15);
+    // Natural 2-stroke bamboo broom bristle swoosh (srek-srek!)
+    this.core.noiseBurst(0.16, 0.145, 'bandpass', 1320, 1.15, 0);
+    this.core.noiseBurst(0.1, 0.055, 'lowpass', 460, 0.8, 0.02);
+    this.core.noiseBurst(0.18, 0.135, 'bandpass', 1580, 1.15, 0.155);
   }
 
   playRepair() {
-    // Tool ratchet clicks + bright done chime
-    this.core.noiseBurst(0.035, 0.14, 'bandpass', 1900, 2.2, 0);
-    this.core.noiseBurst(0.035, 0.14, 'bandpass', 2200, 2.2, 0.09);
-    this.core.tone(523.25, 0.11, 'triangle', 0.11, 0.16);
-    this.core.tone(783.99, 0.18, 'triangle', 0.12, 0.24);
-    this.core.tone(1046.5, 0.24, 'sine', 0.1, 0.32);
+    // Tool ratchet clicks + warm bright done chime
+    this.core.noiseBurst(0.035, 0.13, 'bandpass', 1900, 2.2, 0);
+    this.core.noiseBurst(0.035, 0.13, 'bandpass', 2250, 2.2, 0.09);
+    this.core.tone(523.25, 0.13, 'triangle', 0.105, 0.16, undefined, false, 2400, 'sfx', -0.08, 0.005, true);
+    this.core.tone(783.99, 0.19, 'sine', 0.115, 0.235, undefined, false, 2800, 'sfx', 0.06, 0.005, true);
+    this.core.tone(1046.5, 0.28, 'sine', 0.1, 0.31, undefined, false, 3400, 'sfx', 0.08, 0.005, true);
   }
 
   /** Realistic Indonesian vehicle horn — clearly distinct between motor (high sharp beep) & mobil (deep dual-tone) */
@@ -165,14 +172,54 @@ export class SoundEffects {
     this.core.tone(390, 0.18, 'sine', 0.1, 0.13);
   }
 
-  /** Ceria arpeggio naik (C-E-G-C) untuk perayaan kecil, mis. semua tugas harian tuntas. */
+  /** Ceria arpeggio naik (C-E-G-B-C) ala Harvest Moon untuk perayaan / event / naik level. */
   playCheer() {
-    this.core.tone(523.25, 0.12, 'triangle', 0.13, 0);
-    this.core.tone(659.25, 0.12, 'triangle', 0.13, 0.1);
-    this.core.tone(783.99, 0.14, 'triangle', 0.13, 0.2);
-    this.core.tone(1046.5, 0.2, 'triangle', 0.14, 0.3);
-    this.core.tone(1318.51, 0.34, 'sine', 0.1, 0.42);
-    this.core.noiseBurst(0.08, 0.04, 'highpass', 5200, 1.4, 0.42);
+    this.core.tone(523.25, 0.14, 'triangle', 0.12, 0, undefined, false, 2600, 'sfx', -0.15, 0.006, true);
+    this.core.tone(659.25, 0.14, 'triangle', 0.12, 0.09, undefined, false, 2800, 'sfx', -0.05, 0.006, true);
+    this.core.tone(783.99, 0.16, 'triangle', 0.125, 0.18, undefined, false, 3000, 'sfx', 0.05, 0.006, true);
+    this.core.tone(987.77, 0.16, 'sine', 0.11, 0.27, undefined, false, 3400, 'sfx', 0.12, 0.006, true);
+    this.core.tone(1046.5, 0.32, 'sine', 0.135, 0.35, undefined, false, 3800, 'sfx', 0, 0.006, true);
+    this.core.tone(1318.51, 0.38, 'sine', 0.095, 0.38, undefined, false, 4200, 'sfx', 0.16, 0.008, true);
+    this.core.noiseBurst(0.07, 0.032, 'highpass', 5200, 1.4, 0.38);
+  }
+
+  /** Fanfare naik level / pencapaian besar: progresi hangat + shimmer celesta. */
+  playLevelUp() {
+    this.core.tone(261.63, 0.55, 'sine', 0.1, 0, undefined, false, 600, 'sfx', 0, 0.015, true);
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+    for (let i = 0; i < notes.length; i++) {
+      const d = i * 0.085;
+      const pan = -0.18 + i * 0.09;
+      this.core.tone(notes[i], i === notes.length - 1 ? 0.52 : 0.18, 'sine', 0.115, d, undefined, false, 3800, 'sfx', pan, 0.006, true);
+      this.core.tone(notes[i] * 2, i === notes.length - 1 ? 0.34 : 0.1, 'sine', 0.04, d + 0.005, undefined, false, 4600, 'sfx', -pan * 0.6, 0.005, true);
+    }
+  }
+
+  /** Gemericik gembor siram tanaman yang lembut dan segar. */
+  playWaterPlant() {
+    this.core.noiseBurst(0.32, 0.095, 'bandpass', 1650, 1.1, 0);
+    this.core.noiseBurst(0.24, 0.06, 'highpass', 2800, 1.0, 0.06);
+    const drops = [620, 780, 940, 1120];
+    for (let i = 0; i < drops.length; i++) {
+      this.core.tone(drops[i], 0.07, 'sine', 0.05, 0.04 + i * 0.065, drops[i] * 1.32, false, 2600, 'sfx', (i % 2 === 0 ? -1 : 1) * 0.12, 0.005, true);
+    }
+  }
+
+  /** Suara cebur air / pancingan jatuh ke kolam. */
+  playSplash() {
+    this.core.tone(175, 0.11, 'sine', 0.12, 0, 68, false, 420);
+    this.core.noiseBurst(0.24, 0.135, 'bandpass', 1050, 0.9, 0.02);
+    this.core.noiseBurst(0.18, 0.075, 'highpass', 2400, 1.1, 0.05);
+    this.core.tone(540, 0.08, 'sine', 0.06, 0.08, 860, false, 2200, 'sfx', -0.1, 0.004, true);
+    this.core.tone(680, 0.09, 'sine', 0.055, 0.15, 1020, false, 2400, 'sfx', 0.12, 0.004, true);
+  }
+
+  /** Tutup kayu Kotak Kirim + bunyi konfirmasi setor hasil panen/tangkapan. */
+  playShippingBox() {
+    this.core.tone(140, 0.1, 'sine', 0.145, 0, 66, false, 360);
+    this.core.noiseBurst(0.045, 0.11, 'bandpass', 640, 1.6, 0.01);
+    this.core.tone(587.33, 0.12, 'triangle', 0.1, 0.09, undefined, false, 2400, 'sfx', -0.06, 0.005, true);
+    this.core.tone(880.0, 0.22, 'sine', 0.11, 0.16, undefined, false, 3000, 'sfx', 0.08, 0.005, true);
   }
 
   /**
@@ -222,14 +269,15 @@ export class SoundEffects {
   }
 
   playBell() {
-    this.core.tone(784, 0.15, 'sine', 0.11, 0);
-    this.core.tone(1046.5, 0.3, 'sine', 0.11, 0.12);
+    this.core.tone(784, 0.17, 'sine', 0.105, 0, undefined, false, 2800, 'sfx', -0.06, 0.005, true);
+    this.core.tone(1046.5, 0.32, 'sine', 0.11, 0.11, undefined, false, 3400, 'sfx', 0.06, 0.005, true);
+    this.core.tone(2093, 0.18, 'sine', 0.035, 0.115, undefined, false, 4400, 'sfx', 0.06, 0.004, true);
   }
 
   playPlace() {
-    // Solid wood placement thud + cozy pop
-    this.core.tone(145, 0.09, 'sine', 0.15, 0, 72);
-    this.core.noiseBurst(0.04, 0.1, 'bandpass', 720, 1.5, 0);
-    this.core.tone(540, 0.13, 'triangle', 0.1, 0.055, 680);
+    // Solid wood placement thud + cozy bamboo pop
+    this.core.tone(148, 0.095, 'sine', 0.145, 0, 70, false, 380);
+    this.core.noiseBurst(0.04, 0.095, 'bandpass', 720, 1.5, 0);
+    this.core.tone(540, 0.14, 'sine', 0.095, 0.055, 680, false, 2200, 'sfx', 0, 0.005, true);
   }
 }

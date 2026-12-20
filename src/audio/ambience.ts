@@ -4,13 +4,15 @@ import type { AudioCore, FootstepSurface } from './core.ts';
 export class AmbiencePlayer {
   timeOfDay = 8;
   isRaining = false;
-  private isSnowing = false;
+  isSnowing = false;
   private isIndoors = false;
 
-  // Continuous rain ambience nodes
+  // Continuous rain/snow ambience nodes (dual-layer filtered patter + soft drizzle)
   private rainSource: AudioBufferSourceNode | null = null;
   private rainFilter: BiquadFilterNode | null = null;
   private rainGain: GainNode | null = null;
+  private drizzleFilter: BiquadFilterNode | null = null;
+  private drizzleGain: GainNode | null = null;
 
   // Periodic nature & traffic ambience timers
   private birdCooldown = 3.5;
@@ -18,6 +20,9 @@ export class AmbiencePlayer {
   private cricketCooldown = 2.0;
   private cicadaCooldown = 4.5;
   private breezeCooldown = 9.0;
+  private waterTrickleCooldown = 7.5;
+  private rainDropCooldown = 1.4;
+  private winterWindCooldown = 5.0;
   private baksoCooldown = 16.0;
   private vendorBellCooldown = 22.0;
   private rondaCooldown = 26.0;
@@ -38,36 +43,60 @@ export class AmbiencePlayer {
     if (!this.core.ctx || !this.rainGain || !this.rainFilter) return;
     const now = this.core.ctx.currentTime;
     const targetVol = this.isRaining
-      ? this.core.effectiveAmbienceVol(this.isIndoors ? 0.075 : 0.18)
+      ? this.core.effectiveAmbienceVol(this.isIndoors ? 0.072 : 0.165)
       : this.isSnowing
-      ? this.core.effectiveAmbienceVol(this.isIndoors ? 0.03 : 0.08)
+      ? this.core.effectiveAmbienceVol(this.isIndoors ? 0.028 : 0.075)
       : 0.0001;
     this.rainGain.gain.setTargetAtTime(Math.max(0.0001, targetVol), now, 0.35);
     this.rainFilter.frequency.setTargetAtTime(
-      this.isSnowing ? (this.isIndoors ? 260 : 420) : this.isIndoors ? 480 : 980,
+      this.isSnowing ? (this.isIndoors ? 240 : 380) : this.isIndoors ? 440 : 840,
       now,
-      0.3
+      0.32
     );
+    if (this.drizzleGain && this.drizzleFilter) {
+      const drizzleVol = this.isRaining
+        ? this.core.effectiveAmbienceVol(this.isIndoors ? 0.022 : 0.062)
+        : 0.0001;
+      this.drizzleGain.gain.setTargetAtTime(Math.max(0.0001, drizzleVol), now, 0.35);
+      this.drizzleFilter.frequency.setTargetAtTime(this.isIndoors ? 1450 : 2350, now, 0.32);
+    }
   }
 
   private ensureRainLoop() {
     if (this.rainSource || !this.core.ctx || this.core.ctx.state !== 'running') return;
-    const src = this.core.ctx.createBufferSource();
-    src.buffer = this.core.getNoiseBuffer(this.core.ctx);
+    const ctx = this.core.ctx;
+    const dest = this.core.getDestNode('ambience')!;
+    const src = ctx.createBufferSource();
+    src.buffer = this.core.getNoiseBuffer(ctx);
     src.loop = true;
-    const flt = this.core.ctx.createBiquadFilter();
+
+    const flt = ctx.createBiquadFilter();
     flt.type = 'bandpass';
-    flt.frequency.value = 1150;
+    flt.frequency.value = 840;
     flt.Q.value = 0.65;
-    const gain = this.core.ctx.createGain();
+    const gain = ctx.createGain();
     gain.gain.value = 0.0001;
     src.connect(flt);
     flt.connect(gain);
-    gain.connect(this.core.getDestNode('ambience')!);
+    gain.connect(dest);
+
+    // Secondary airy high-mid rain drizzle layer (muted during snow)
+    const dFlt = ctx.createBiquadFilter();
+    dFlt.type = 'bandpass';
+    dFlt.frequency.value = 2350;
+    dFlt.Q.value = 0.9;
+    const dGain = ctx.createGain();
+    dGain.gain.value = 0.0001;
+    src.connect(dFlt);
+    dFlt.connect(dGain);
+    dGain.connect(dest);
+
     src.start();
     this.rainSource = src;
     this.rainFilter = flt;
     this.rainGain = gain;
+    this.drizzleFilter = dFlt;
+    this.drizzleGain = dGain;
   }
 
   /** Called every animation frame from main loop for dynamic weather/time ambience & walking footsteps */
@@ -114,11 +143,29 @@ export class AmbiencePlayer {
     const isNightHour = timeOfDay >= 18.5 || timeOfDay < 5.3;
 
     if (this.isRaining) {
+      this.rainDropCooldown -= dt;
+      if (this.rainDropCooldown <= 0) {
+        this.rainDropCooldown = 0.9 + Math.random() * 1.6;
+        this.playRainDrop(indoorMul);
+      }
       if (isNightHour) {
         this.frogCooldown -= dt;
         if (this.frogCooldown <= 0) {
           this.frogCooldown = 5.5 + Math.random() * 6.5;
           this.playRainFrog(indoorMul);
+        }
+      }
+    } else if (this.isSnowing) {
+      this.winterWindCooldown -= dt;
+      if (this.winterWindCooldown <= 0) {
+        this.winterWindCooldown = 5.5 + Math.random() * 6.5;
+        this.playWinterWind(indoorMul);
+      }
+      if (isNightHour) {
+        this.cricketCooldown -= dt;
+        if (this.cricketCooldown <= 0) {
+          this.cricketCooldown = 4.0 + Math.random() * 4.5;
+          this.playSnowSparkle(indoorMul);
         }
       }
     } else if (timeOfDay >= 5.3 && timeOfDay < 16.5) {
@@ -146,6 +193,13 @@ export class AmbiencePlayer {
         if (this.breezeCooldown <= 0) {
           this.breezeCooldown = 13 + Math.random() * 10;
           this.playSoftBreeze();
+        }
+      }
+      if (!isIndoors) {
+        this.waterTrickleCooldown -= dt;
+        if (this.waterTrickleCooldown <= 0) {
+          this.waterTrickleCooldown = 6.5 + Math.random() * 6.0;
+          this.playWaterTrickle();
         }
       }
     } else if (timeOfDay >= 16.5 && timeOfDay < 18.5) {
@@ -221,11 +275,23 @@ export class AmbiencePlayer {
     }
   }
 
-  /** Forget rain nodes after their AudioContext was closed. */
+  /** Stop and forget rain/snow nodes after their AudioContext was closed. */
   resetNodes() {
+    try {
+      this.rainSource?.stop();
+    } catch {
+      // ignore
+    }
+    this.rainSource?.disconnect();
+    this.rainFilter?.disconnect();
+    this.rainGain?.disconnect();
+    this.drizzleFilter?.disconnect();
+    this.drizzleGain?.disconnect();
     this.rainSource = null;
     this.rainFilter = null;
     this.rainGain = null;
+    this.drizzleFilter = null;
+    this.drizzleGain = null;
   }
 
   /** Realistic FM-synthesized Indonesian neighborhood songbird (burung gereja / kutilang) — stereo panned & independent of BGM mute */
@@ -276,8 +342,9 @@ export class AmbiencePlayer {
       osc.connect(bp);
       bp.connect(env);
       const dest = this.core.getDestNode('ambience')!;
+      let panner: StereoPannerNode | null = null;
       if (typeof ctx.createStereoPanner === 'function') {
-        const panner = ctx.createStereoPanner();
+        panner = ctx.createStereoPanner();
         panner.pan.setValueAtTime(pan, t0);
         env.connect(panner);
         panner.connect(dest);
@@ -285,6 +352,14 @@ export class AmbiencePlayer {
         env.connect(dest);
       }
 
+      osc.onended = () => {
+        osc.disconnect();
+        mod.disconnect();
+        modGain.disconnect();
+        bp.disconnect();
+        env.disconnect();
+        if (panner) panner.disconnect();
+      };
       osc.start(t0);
       mod.start(t0);
       osc.stop(t1 + 0.015);
@@ -389,5 +464,39 @@ export class AmbiencePlayer {
     if (!this.core.ctx || this.core.settings.muted) return;
     const pan = (Math.random() * 2 - 1) * 0.4;
     this.core.noiseBurst(1.6, 0.022, 'bandpass', 520, 1.2, 0, false, 'ambience', pan);
+  }
+
+  /** Delicate close raindrop plinks on terrace/leaves during rain */
+  private playRainDrop(volMul = 1) {
+    if (!this.core.ctx || this.core.settings.muted) return;
+    const pan = (Math.random() * 2 - 1) * 0.65;
+    const f = 920 + Math.random() * 680;
+    this.core.tone(f, 0.055, 'sine', 0.016 * volMul, 0, f * 1.38, false, 2400, 'ambience', pan, 0.004, false);
+  }
+
+  /** Soft cold winter wind swell during snow */
+  private playWinterWind(volMul = 1) {
+    if (!this.core.ctx || this.core.settings.muted) return;
+    const pan = (Math.random() * 2 - 1) * 0.55;
+    this.core.noiseBurst(2.2, 0.03 * volMul, 'bandpass', 360 + Math.random() * 140, 2.0, 0, false, 'ambience', pan);
+    this.core.tone(240 + Math.random() * 50, 1.8, 'sine', 0.007 * volMul, 0.15, 190, false, 520, 'ambience', pan, 0.45, false);
+  }
+
+  /** Faint icy crystalline chime sparkle during snowy evenings */
+  private playSnowSparkle(volMul = 1) {
+    if (!this.core.ctx || this.core.settings.muted) return;
+    const pan = (Math.random() * 2 - 1) * 0.6;
+    const f = 1760 + Math.random() * 520;
+    this.core.tone(f, 0.28, 'sine', 0.01 * volMul, 0, undefined, false, 3600, 'ambience', pan, 0.015, false);
+  }
+
+  /** Subtle outdoor garden pond / fountain water trickle */
+  private playWaterTrickle() {
+    if (!this.core.ctx || this.core.settings.muted) return;
+    const pan = (Math.random() * 2 - 1) * 0.45;
+    this.core.noiseBurst(0.45, 0.015, 'bandpass', 1450, 1.6, 0, false, 'ambience', pan);
+    const f = 760 + Math.random() * 340;
+    this.core.tone(f, 0.06, 'sine', 0.011, 0.08, f * 1.28, false, 2200, 'ambience', pan, 0.005, false);
+    this.core.tone(f * 1.18, 0.06, 'sine', 0.009, 0.2, f * 1.45, false, 2400, 'ambience', pan, 0.005, false);
   }
 }
