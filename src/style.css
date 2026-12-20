@@ -10520,3 +10520,46 @@ body.auto-landscape-rotated .icon-menu-btn {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
+.map-fast-travel {
+  margin-top: 8px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: rgba(15, 118, 110, 0.08);
+  border: 1px solid rgba(15, 118, 110, 0.18);
+}
+.map-ft-title {
+  font-size: calc(10px * var(--ui-text-scale));
+  font-weight: 700;
+  color: #0f766e;
+  margin-bottom: 5px;
+}
+.map-ft-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.phone-device.phone-landscape .map-ft-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.map-ft-btn {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(15, 118, 110, 0.3);
+  background: #ffffff;
+  color: #0f766e;
+  font-size: calc(10.5px * var(--ui-text-scale));
+  font-weight: 700;
+  cursor: pointer;
+}
+.map-ft-btn:hover:not(:disabled) {
+  background: #0f766e;
+  color: #ffffff;
+}
+.map-ft-btn.locked,
+.map-ft-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: #f1f5f9;
+  color: #64748b;
+  border-color: rgba(100, 116, 139, 0.25);
+}

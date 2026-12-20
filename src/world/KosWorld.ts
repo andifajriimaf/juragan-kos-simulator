@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GRAPHICS_PRESETS, type GraphicsPresetId } from '../game/core/graphicsPreset';
 import { createGltfLoader } from './gltfLoader';
 import type { SkyEnvParams } from './proceduralEnvMap';
 import { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './tenantModels';
@@ -979,16 +980,40 @@ export class KosWorld {
     this.playerRig.update(dt);
   }
 
-  /** Toggle lightweight graphics preset (reduces street walkers, traffic vehicles & the soft sun shadow pass without lowering 1.0x resolution) */
-  public setGraphicsLite(lite: boolean) {
+  private graphicsPreset: GraphicsPresetId = 'standar';
+  private roomCullDistSq = 196;
+
+  /** Terapkan salah satu dari 3 preset grafis (hemat / standar / tinggi) tanpa menurunkan pixelRatio. */
+  public setGraphicsPreset(preset: GraphicsPresetId) {
+    this.graphicsPreset = preset;
+    const cfg = GRAPHICS_PRESETS[preset];
+    this.roomCullDistSq = cfg.roomCullDistSq;
+    this.rain.setDensityScale(cfg.weatherParticleScale);
     this.streetWalkers.forEach((w, idx) => {
-      w.rig.group.visible = !lite || idx < 2;
+      w.rig.group.visible = idx < cfg.maxStreetWalkers;
     });
     this.trafficVehicles.forEach((v, idx) => {
-      v.group.visible = !lite || idx < 2;
+      v.group.visible = idx < cfg.maxTrafficVehicles;
     });
-    this.sunLight.castShadow = !lite;
+    this.sunLight.castShadow = cfg.shadowsEnabled;
+    if (cfg.shadowsEnabled && cfg.shadowMapSize > 0) {
+      const targetSize = this.isMobileGpu ? Math.min(cfg.shadowMapSize, 1024) : cfg.shadowMapSize;
+      if (this.sunLight.shadow.mapSize.x !== targetSize || this.sunLight.shadow.mapSize.y !== targetSize) {
+        this.sunLight.shadow.map?.dispose();
+        this.sunLight.shadow.map = null;
+        this.sunLight.shadow.mapSize.set(targetSize, targetSize);
+      }
+    }
     this.shadowDirty = true;
+  }
+
+  /** Toggle lightweight graphics preset (kompatibilitas lama -> memetakan ke preset 'hemat' / 'standar'). */
+  public setGraphicsLite(lite: boolean) {
+    this.setGraphicsPreset(lite ? 'hemat' : 'standar');
+  }
+
+  public getGraphicsPreset(): GraphicsPresetId {
+    return this.graphicsPreset;
   }
 
   public setLaundryStaffTask(
@@ -3745,6 +3770,7 @@ export class KosWorld {
         get animFrameParity() { return self.animFrameParity; },
         get isMobileGpu() { return self.isMobileGpu; },
         get isAndroidGpu() { return self.isAndroidGpu; },
+        get roomCullDistSq() { return self.roomCullDistSq; },
         get mobileCullFrame() { return self.mobileCullFrame; },
         set mobileCullFrame(v) { self.mobileCullFrame = v; },
         get rooms() { return self.rooms; },

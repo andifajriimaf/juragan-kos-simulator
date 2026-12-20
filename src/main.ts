@@ -201,6 +201,13 @@ import { launchBrewCoffeeMinigame } from './ui/modals/brewCoffeeMinigame';
 import { launchSweepCleanMinigame } from './ui/modals/sweepCleanMinigame';
 import { isPointInsideLaundryInterior, LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './world/laundryBounds';
 import { updateAutoCloseDoorsState, type AutoCloseDoorsHost } from './ui/autoCloseDoors';
+import { buildFastTravelSpots, type FastTravelTargetId } from './game/core/kosMap';
+import {
+  defaultGraphicsPresetForDevice,
+  GRAPHICS_PRESETS,
+  parseGraphicsPreset,
+  type GraphicsPresetId,
+} from './game/core/graphicsPreset';
 import {
   checkTenantRoomPrivacyState,
   isTenantPhysicallyInRoomState,
@@ -339,6 +346,7 @@ class JuraganKosGame {
   // frame so the raycast pass never allocates a new array (~60×/sec on desktop).
   private readonly _rayTargets: THREE.Object3D[] = [];
   private graphicsLite = false;
+  private graphicsPreset: GraphicsPresetId = 'standar';
   private timeSpeed: 1 | 2 | 3 = 1;
   private started = false;
   private titleScreenFrozen = false;
@@ -584,8 +592,10 @@ class JuraganKosGame {
     } catch {
       savedGfx = null;
     }
-    this.graphicsLite = savedGfx ? savedGfx === 'lite' : this.isAndroidDevice;
-    this.applyGraphicsPreset(this.graphicsLite, false);
+    const defaultPreset = defaultGraphicsPresetForDevice(this.isAndroidDevice, this.isMobileDevice);
+    this.graphicsPreset = parseGraphicsPreset(savedGfx, defaultPreset);
+    this.graphicsLite = this.graphicsPreset === 'hemat';
+    this.applyGraphicsPreset(this.graphicsPreset, false);
     // Sebelum PMREM selesai dibangun, clamp metalness tinggi agar material logam tidak sempat gelap.
     syncSceneMetalnessFallback(this.world.scene);
     // Procedural HDRI Sky Environment Map via PMREMGenerator (deferred after first frame so boot loader stays smooth).
@@ -620,8 +630,8 @@ class JuraganKosGame {
 
   /** Cek berkala apakah langit berubah cukup jauh untuk membangun ulang environment map. */
   private maybeRefreshEnvironmentMap(dt: number): void {
-    // Mode ringan (termasuk default Android) atau saat di Lahan Kiri: tanpa refresh envMap kos utama.
-    if (this.graphicsLite || this.activeZone !== 'kos') return;
+    // Mode hemat (termasuk default Android) atau saat di Lahan Kiri: tanpa refresh envMap kos utama.
+    if (!GRAPHICS_PRESETS[this.graphicsPreset].envRefreshEnabled || this.activeZone !== 'kos') return;
     this.envRefreshTimer -= dt;
     if (this.envRefreshTimer > 0) return;
     this.envRefreshTimer = this.isMobileDevice ? 8 : 4;
@@ -632,9 +642,14 @@ class JuraganKosGame {
     }
   }
 
-  /** Render satu frame lewat post-processing (desktop non-ringan) atau langsung (HP & mode ringan). */
+  /** Render satu frame lewat post-processing (desktop preset Tinggi) atau langsung (HP & preset Hemat/Standar). */
   private renderScene(): void {
-    if (this.activeZone === 'kos' && !this.graphicsLite && !this.isMobileDevice && !this.postProcessDisabled) {
+    if (
+      this.activeZone === 'kos' &&
+      GRAPHICS_PRESETS[this.graphicsPreset].postProcessDesktop &&
+      !this.isMobileDevice &&
+      !this.postProcessDisabled
+    ) {
       if (!this.postProcess) {
         try {
           this.postProcess = createPostProcess(this.renderer, this.scene(), this.camera, {
@@ -895,6 +910,7 @@ class JuraganKosGame {
       renderPhone: () => this.phone.render(),
       openPhone: (tab) => this.openPhone(tab),
       openRoomsModal: (roomId) => this.openRoomsModal(roomId),
+      fastTravelTo: (targetId) => this.fastTravelTo(targetId),
       openTenantModal: (roomIdx) => this.openTenantModal(roomIdx),
       openAdoptPetModal: (kind, price) => this.openAdoptPetModal(kind, price),
       openLaundryPanelModal: () => this.openLaundryPanelModal(),
@@ -2879,38 +2895,42 @@ class JuraganKosGame {
 
   private settingsTab: SettingsTab = 'audio';
 
-  private applyGraphicsPreset(lite: boolean, showToast = false) {
+  private applyGraphicsPreset(preset: GraphicsPresetId, showToast = false) {
+    const cfg = GRAPHICS_PRESETS[preset];
+    const lite = preset === 'hemat';
+    this.graphicsPreset = preset;
     this.graphicsLite = lite;
     try {
-      localStorage.setItem(GFX_PRESET_KEY, lite ? 'lite' : 'standard');
+      localStorage.setItem(GFX_PRESET_KEY, preset);
     } catch {
       // ignore storage errors
     }
-    this.renderer.shadowMap.enabled = !lite;
-    if (!lite) {
+    this.renderer.shadowMap.enabled = cfg.shadowsEnabled;
+    if (cfg.shadowsEnabled) {
       this.renderer.shadowMap.needsUpdate = true;
     }
-    // Mode ringan: buang composer post-processing supaya GPU tidak menanggung pass tambahan.
-    if (lite && this.postProcess) {
+    // Jarak pandang menyesuaikan preset grafis — TANPA pernah menurunkan pixelRatio dinamis.
+    if (this.camera.far !== cfg.cameraFar) {
+      this.camera.far = cfg.cameraFar;
+      this.camera.updateProjectionMatrix();
+    }
+    // Non-Tinggi: buang composer post-processing supaya GPU tidak menanggung pass tambahan.
+    if (!cfg.postProcessDesktop && this.postProcess) {
       this.postProcess.dispose();
       this.postProcess = null;
       // Matikan jitter subpiksel temporal AA agar proyeksi kamera kembali normal.
       this.camera.clearViewOffset();
       this.aaResetPending = true;
     }
-    // Kembali ke grafis standar setelah boot: environment map dinamis dibangun lagi.
-    if (!lite && this.bootLoaderDismissed) {
+    // Saat env refresh aktif setelah boot: environment map dinamis dibangun lagi.
+    if (cfg.envRefreshEnabled && this.bootLoaderDismissed) {
       this.rebuildEnvironmentMap();
     } else {
       syncSceneMetalnessFallback(this.world.scene);
     }
-    this.world.setGraphicsLite(lite);
+    this.world.setGraphicsPreset(preset);
     if (showToast) {
-      this.toast(
-        lite
-          ? 'Grafis: Ringan aktif (hemat baterai & lebih mulus di HP/Android, resolusi tetap tajam 1,0×).'
-          : 'Grafis: Standar aktif (bayangan & lalu lintas penuh).'
-      );
+      this.toast(`Grafis: ${cfg.label} aktif — ${cfg.desc}`);
     }
   }
 
@@ -2938,7 +2958,8 @@ class JuraganKosGame {
         this.controls.toggleCameraMode();
       },
       graphicsLite: () => this.graphicsLite,
-      applyGraphicsPreset: (lite, showToast) => this.applyGraphicsPreset(lite, showToast),
+      graphicsPreset: () => this.graphicsPreset,
+      applyGraphicsPreset: (preset, showToast) => this.applyGraphicsPreset(preset, showToast),
       replaceState: (next) => {
         this.world.cancelConstructionAnimation();
         this.world.setPlayerSitting(false);
@@ -5832,6 +5853,10 @@ class JuraganKosGame {
         get state() { return self.state; },
         get playerPos() { return self.controls.playerPos; },
         get passedDoors() { return self.passedDoors; },
+        onDoorOpened: () => {
+          sfx.playDoor(true);
+          self.world.syncState(self.state);
+        },
         onDoorClosed: () => {
           sfx.playDoor(false);
           self.world.syncState(self.state);
@@ -5850,6 +5875,39 @@ class JuraganKosGame {
       this.elZoneFade = el;
     }
     return this.elZoneFade;
+  }
+
+  private fastTravelTo(targetId: FastTravelTargetId): void {
+    const spots = buildFastTravelSpots(this.state);
+    const spot = spots.find((s) => s.id === targetId);
+    if (!spot) return;
+    if (!spot.unlocked) {
+      sfx.playAlert();
+      this.toast(spot.lockReason ?? `${spot.label} belum terbuka.`, 'warn');
+      return;
+    }
+    this.controls.walkTarget = null;
+    this.controls.standUp();
+    this.world.setPlayerSitting(false);
+    if (spot.zone === 'left_lot') {
+      if (this.activeZone === 'left_lot') {
+        this.controls.teleportTo(spot.x, spot.y, spot.z, spot.yaw);
+        this.controls.syncCameraImmediate();
+        this.toast(`Tiba di ${spot.label}!`, 'ok');
+      } else {
+        this.transitionToZone('left_lot');
+      }
+      return;
+    }
+    if (this.activeZone !== 'kos') {
+      this.returnToKosZoneImmediate();
+    }
+    this.controls.teleportTo(spot.x, spot.y, spot.z, spot.yaw);
+    this.controls.syncCameraImmediate();
+    this.currentTarget = null;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.aaResetPending = true;
+    this.toast(`Tiba di ${spot.label}!`, 'ok');
   }
 
   private returnToKosZoneImmediate(): void {

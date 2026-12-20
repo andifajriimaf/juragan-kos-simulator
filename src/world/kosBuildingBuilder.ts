@@ -147,17 +147,25 @@ function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat:
   roofFront.castShadow = true;
   host.roofGroup.add(roofFront);
 
-  // Sculpted 3D clay rib columns on front roof slope — share 1 geometry across all 25 ribs!
+  // Sculpted 3D clay rib columns on front roof slope — InstancedMesh cuts 25 draw calls to 1!
   const ribMat = host.mat(0xd45a2c, 0.72, undefined, true);
   host.starterRibMat = ribMat;
   const ribGeo = new THREE.CylinderGeometry(0.08, 0.095, 4.65, 8);
-  for (let rx = -6.6; rx <= 6.6; rx += 0.55) {
-    const rib = new THREE.Mesh(ribGeo, ribMat);
-    rib.position.set(rx, 4.0, -2.55);
-    rib.rotation.x = Math.PI / 2 + 0.34;
-    rib.castShadow = true;
-    host.roofGroup.add(rib);
+  const ribXs: number[] = [];
+  for (let rx = -6.6; rx <= 6.6; rx += 0.55) ribXs.push(rx);
+  const ribInst = new THREE.InstancedMesh(ribGeo, ribMat, ribXs.length);
+  ribInst.name = 'kos-roof-ribs-instanced';
+  ribInst.castShadow = true;
+  ribInst.userData.noOcclusion = true;
+  const ribDummy = new THREE.Object3D();
+  for (let i = 0; i < ribXs.length; i++) {
+    ribDummy.position.set(ribXs[i], 4.0, -2.55);
+    ribDummy.rotation.set(Math.PI / 2 + 0.34, 0, 0);
+    ribDummy.updateMatrix();
+    ribInst.setMatrixAt(i, ribDummy.matrix);
   }
+  ribInst.instanceMatrix.needsUpdate = true;
+  host.roofGroup.add(ribInst);
 
   // Theme-tinted segmented ridge caps share one instance geometry and material.
   const ridgeMat = host.mat(0x9e3514, undefined, undefined, true);
@@ -245,11 +253,21 @@ function buildKosVeranda(host: KosBuildingHost, wallCream: THREE.Material, woodM
   }
   host.scene.add(host.floor1BasePillars);
 
-  // Plafon teras & balok kaso kayu di bawah atap teras Blok A Lt.1
+  // Plafon teras & balok kaso kayu di bawah atap teras Blok A Lt.1 (instanced: 10 meshes -> 1 draw call)
   host.addBox(12.6, 0.08, 2.5, 0, 3.16, -2.35, host.mat(0xede0cc, 0.88), host.scene, false, true);
-  for (let kx = -5.4; kx <= 5.4; kx += 1.2) {
-    host.addBox(0.07, 0.09, 2.35, kx, 3.11, -2.35, darkWoodMat, host.scene, false, false);
+  const kasoXs: number[] = [];
+  for (let kx = -5.4; kx <= 5.4; kx += 1.2) kasoXs.push(kx);
+  const kasoInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.09, 2.35), darkWoodMat, kasoXs.length);
+  kasoInst.name = 'veranda-rafters-instanced';
+  kasoInst.userData.noOcclusion = true;
+  const kasoDummy = new THREE.Object3D();
+  for (let i = 0; i < kasoXs.length; i++) {
+    kasoDummy.position.set(kasoXs[i], 3.11, -2.35);
+    kasoDummy.updateMatrix();
+    kasoInst.setMatrixAt(i, kasoDummy.matrix);
   }
+  kasoInst.instanceMatrix.needsUpdate = true;
+  host.scene.add(kasoInst);
 
   // Realistic hanging veranda lantern lamps (metal shade + warm bulb!)
   const lampMetalMat = new THREE.MeshStandardMaterial({

@@ -33,12 +33,103 @@ const nearbyCandidatesScratch: THREE.Mesh[] = [];
 const sideScratch = { rx: 1, rz: 0 };
 const targetScratch = { x: 0, y: 0, z: 0 };
 
+/** Opasitas minimum saat dinding/atap menghalangi kamera (halus, tidak hilang mendadak). */
+export const OCCLUSION_FADE_MIN_OPACITY = 0.14;
+const OCCLUSION_FADE_IN_STEP = 0.34;
+const OCCLUSION_FADE_OUT_STEP = 0.28;
+const OCCLUSION_HYSTERESIS_MISSES = 3;
+
+function syncFadeMaterialAppearance(origMat: THREE.Material, fadeMat: THREE.Material): void {
+  const src = origMat as THREE.MeshStandardMaterial;
+  const dst = fadeMat as THREE.MeshStandardMaterial;
+  if (src.color instanceof THREE.Color && dst.color instanceof THREE.Color) {
+    dst.color.copy(src.color);
+  }
+  if ('map' in src && 'map' in dst && dst.map !== src.map) {
+    dst.map = src.map;
+    dst.needsUpdate = true;
+  }
+}
+
+/**
+ * Siapkan klon material transparan khusus untuk 1 mesh (1× saja, disimpan di userData)
+ * agar material bersama dari `matCache` (`userData.shared = true`) tidak pernah ikut berubah.
+ */
+function beginSmoothFadeOut(mesh: THREE.Mesh): void {
+  const currentMat = mesh.material;
+  if (Array.isArray(currentMat)) {
+    mesh.visible = false;
+    return;
+  }
+  let origMat = mesh.userData.__occOrigMat as THREE.Material | undefined;
+  let fadeMat = mesh.userData.__occFadeMat as THREE.Material | undefined;
+  if (!origMat) {
+    origMat = currentMat;
+    mesh.userData.__occOrigMat = origMat;
+  }
+  if (!fadeMat) {
+    fadeMat = origMat.clone();
+    fadeMat.transparent = true;
+    fadeMat.depthWrite = false;
+    fadeMat.opacity = 1;
+    fadeMat.userData = { ...fadeMat.userData, shared: false };
+    mesh.userData.__occFadeMat = fadeMat;
+  }
+  syncFadeMaterialAppearance(origMat, fadeMat);
+  if (mesh.material !== fadeMat) {
+    fadeMat.opacity = 1;
+    mesh.material = fadeMat;
+  }
+  mesh.userData.__occRestoring = false;
+  mesh.visible = true;
+}
+
+/**
+ * Majukan interpolasi opasitas untuk seluruh mesh yang sedang fade-out / fade-in.
+ * Zero-allocation: hanya memodifikasi angka `opacity` pada material yang sudah ada.
+ */
+function advanceSmoothOcclusionFade(host: CameraOcclusionHost): void {
+  if (host.occludingMeshes.size === 0) return;
+  for (const mesh of host.occludingMeshes) {
+    const fadeMat = mesh.userData.__occFadeMat as THREE.Material | undefined;
+    const origMat = mesh.userData.__occOrigMat as THREE.Material | undefined;
+    if (!fadeMat || !origMat || mesh.material !== fadeMat) {
+      if (mesh.userData.__occRestoring) {
+        mesh.visible = true;
+        mesh.userData.__occRestoring = false;
+        host.occlusionMissStreak.delete(mesh);
+        host.occludingMeshes.delete(mesh);
+      }
+      continue;
+    }
+    const restoring = mesh.userData.__occRestoring === true;
+    const target = restoring ? 1 : OCCLUSION_FADE_MIN_OPACITY;
+    const step = restoring ? OCCLUSION_FADE_OUT_STEP : OCCLUSION_FADE_IN_STEP;
+    const nextOpacity = fadeMat.opacity + (target - fadeMat.opacity) * step;
+    if (restoring && nextOpacity >= 0.985) {
+      fadeMat.opacity = 1;
+      mesh.material = origMat;
+      mesh.visible = true;
+      mesh.userData.__occRestoring = false;
+      host.occlusionMissStreak.delete(mesh);
+      host.occludingMeshes.delete(mesh);
+    } else if (!restoring && Math.abs(nextOpacity - target) < 0.01) {
+      fadeMat.opacity = target;
+    } else {
+      fadeMat.opacity = nextOpacity;
+    }
+  }
+}
+
 export function stepCameraOcclusionFade(
   host: CameraOcclusionHost,
   cameraPos: THREE.Vector3,
   playerPos: THREE.Vector3
 ): void {
   host.occFrameCount++;
+  // Lanjutkan animasi fade yang sedang berjalan agar dinding/atap tidak membeku setengah transparan saat kamera berhenti.
+  advanceSmoothOcclusionFade(host);
+
   const camMovedSq = cameraPos.distanceToSquared(host.lastOccCamPos);
   const playerMovedSq = playerPos.distanceToSquared(host.lastOccPlayerPos);
   if (camMovedSq < 0.004 && playerMovedSq < 0.004) {
@@ -212,17 +303,19 @@ export function stepCameraOcclusionFade(
     }
   }
 
-  // Apply with hysteresis: hide immediately on hit; restore only after 3 consecutive
-  // passes without a hit, which kills boundary strobing while the camera moves.
+  // Apply with hysteresis + smooth opacity fade: begin fade-out immediately on hit;
+  // start fading back to solid only after 3 consecutive passes without a hit.
   for (const mesh of host.occludingMeshes) {
     if (desiredHidden.has(mesh)) {
       host.occlusionMissStreak.set(mesh, 0);
+      if (mesh.userData.__occRestoring) {
+        mesh.userData.__occRestoring = false;
+      }
     } else {
       const streak = (host.occlusionMissStreak.get(mesh) ?? 0) + 1;
-      if (streak >= 3) {
-        mesh.visible = true;
-        host.occlusionMissStreak.delete(mesh);
-        host.occludingMeshes.delete(mesh);
+      if (streak >= OCCLUSION_HYSTERESIS_MISSES) {
+        mesh.userData.__occRestoring = true;
+        host.occlusionMissStreak.set(mesh, streak);
       } else {
         host.occlusionMissStreak.set(mesh, streak);
       }
@@ -230,9 +323,11 @@ export function stepCameraOcclusionFade(
   }
   for (const mesh of desiredHidden) {
     if (!host.occludingMeshes.has(mesh)) {
-      mesh.visible = false;
+      beginSmoothFadeOut(mesh);
       host.occludingMeshes.add(mesh);
       host.occlusionMissStreak.set(mesh, 0);
     }
   }
+  // Beri 1 langkah fade awal langsung pada pass deteksi agar transisi terasa responsif.
+  advanceSmoothOcclusionFade(host);
 }

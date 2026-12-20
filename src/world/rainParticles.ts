@@ -6,6 +6,12 @@ export class RainParticles {
   private geo: THREE.BufferGeometry | null = null;
   private velocities: Float32Array | null = null;
   private maxVerts = 0;
+  private densityScale = 1;
+
+  /** Atur skala kepadatan partikel hujan (0.25..1) sesuai preset grafis tanpa realokasi buffer. */
+  setDensityScale(scale: number): void {
+    this.densityScale = Math.max(0.25, Math.min(1, scale));
+  }
 
   build(scene: THREE.Scene, count: number): void {
     const positions = new Float32Array(count * 6); // 2 vertices per streak
@@ -38,13 +44,16 @@ export class RainParticles {
     scene.add(this.group);
   }
 
-  /** Animate falling streaks; heavy rain draws every streak, normal rain draws 62%. */
+  /** Animate falling streaks; heavy rain draws every streak, normal rain draws 62%, scaled by graphics preset. */
   update(dt: number, heavyRain: boolean): void {
     if (!this.geo || !this.velocities) return;
-    this.geo.setDrawRange(0, heavyRain ? this.maxVerts : Math.floor(this.maxVerts * 0.62));
+    const baseRatio = heavyRain ? 1 : 0.62;
+    const activeVerts = Math.max(2, Math.floor((this.maxVerts * baseRatio * this.densityScale) / 2) * 2);
+    this.geo.setDrawRange(0, activeVerts);
+    const activeStreaks = Math.min(this.velocities.length, activeVerts >> 1);
     const posAttr = this.geo.getAttribute('position') as THREE.BufferAttribute;
     const arr = posAttr.array as Float32Array;
-    for (let i = 0; i < this.velocities.length; i++) {
+    for (let i = 0; i < activeStreaks; i++) {
       const fall = this.velocities[i] * dt;
       arr[i * 6 + 1] -= fall;
       arr[i * 6 + 4] -= fall;
