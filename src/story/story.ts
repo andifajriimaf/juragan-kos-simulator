@@ -331,7 +331,8 @@ function addSocialMissions(level: number, objective: string, lower: string, out:
     const count = Number(servedMatch[1]);
     const getServed = (st: GameState) => {
       const sp = ensureStoryProgress(st);
-      return (sp.warungServedCount ?? 0) + (sp.laundryServedCount ?? 0) + (st.laundry?.todayCustomersServed ?? 0);
+      const laundryTotal = Math.max(sp.laundryServedCount ?? 0, st.laundry?.todayCustomersServed ?? 0);
+      return (sp.warungServedCount ?? 0) + laundryTotal;
     };
     out.push({
       id: `l${level}_served`,
@@ -510,16 +511,14 @@ function buildMasterLevel(level: number): StoryChapter {
       const sp = ensureStoryProgress(st);
       const served =
         (sp.warungServedCount ?? 0) +
-        (sp.laundryServedCount ?? 0) +
-        (st.laundry?.todayCustomersServed ?? 0);
+        Math.max(sp.laundryServedCount ?? 0, st.laundry?.todayCustomersServed ?? 0);
       return `${Math.min(targetServed, served)}/${targetServed}`;
     },
     isDone: (st) => {
       const sp = ensureStoryProgress(st);
       const served =
         (sp.warungServedCount ?? 0) +
-        (sp.laundryServedCount ?? 0) +
-        (st.laundry?.todayCustomersServed ?? 0);
+        Math.max(sp.laundryServedCount ?? 0, st.laundry?.todayCustomersServed ?? 0);
       return served >= targetServed;
     },
   };

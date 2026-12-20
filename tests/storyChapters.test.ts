@@ -141,6 +141,17 @@ test('Parser buildBeatMissions parses all new Harvest Moon & reputation clauses 
     guardOnly.find((m) => m.id === 'l24_guard_staff')!.isDone({ ...rich, staffHired: true, laundryStaffHired: false }),
     true
   );
+
+  // Laundry customer mission must NOT double-count todayCustomersServed + laundryServedCount
+  const servedOnly = buildBeatMissions(19, 'Layani 20 pelanggan Warung/Laundry');
+  assert.equal(
+    servedOnly[0].isDone({
+      ...rich,
+      laundry: { todayCustomersServed: 10 } as GameState['laundry'],
+      story: { ...rich.story!, warungServedCount: 5, laundryServedCount: 10 },
+    }),
+    false
+  );
 });
 
 test('Zero unparseable objectives across all EARLY_MASTER_BEATS and LATE_MASTER_BEATS', () => {
