@@ -25,6 +25,7 @@ import {
 import { ALL_FURNITURE_TYPES } from '../game/core/furniture.ts';
 import { pushPhoneBadge } from '../game/core/phoneBadge.ts';
 import { recordDailyReportSnapshot } from '../game/core/weeklyReport.ts';
+import { growBackWeeds } from '../game/core/weedRegrow.ts';
 import { getDifficulty, scaleLateChance } from '../game/core/difficulty.ts';
 import { areAllTenantsHappy, isBillingDay, nextHappyStreak, settleBillingCycle } from '../game/economy/dayTick.ts';
 import { decideRentDay } from '../game/economy/rentDay.ts';
@@ -113,6 +114,13 @@ export function advanceToNextDay(host: AdvanceDayHost): void {
   settleTenDayBillingAndStaff(ctx);
   settleTenantsAndRating(ctx);
   settleMorningSurprises(ctx);
+  // Rumput liar yang dicabut beberapa hari lalu tumbuh lagi (jarang, tidak tiap hari).
+  const regrownWeeds = growBackWeeds(st);
+  if (regrownWeeds.length > 0) {
+    events.push(
+      `🌿 ${regrownWeeds.length} rumpun rumput liar tumbuh lagi di halaman — sempat dicabut beberapa hari lalu.`
+    );
+  }
 
   host.syncAndSave();
   if (ctx.bankruptcyTriggered) {
