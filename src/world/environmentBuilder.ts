@@ -134,7 +134,9 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
   yardFloor.receiveShadow = true;
   host.scene.add(yardFloor);
 
-  // Realistic 1024px HD Indonesian pebbled asphalt road with dedicated 512px crushed-stone bump & roughness map
+  // Realistic 1024px HD Indonesian pebbled asphalt road with dedicated 512px crushed-stone bump & roughness map.
+  // Do NOT set negative polygonOffset on roadMat: pulling the asphalt plane toward the camera causes road
+  // markings & zebra cross above it to fail the depth test and vanish when pitching the camera down.
   host.roadMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: makeAsphaltTexture(20, 2, true),
@@ -143,9 +145,6 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
     roughnessMap: makeAsphaltRoughnessTexture(20, 2),
     roughness: 0.92,
     metalness: 0.03,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
   });
   // Crisp square-aspect gravel asphalt material specifically scaled for 14.75m x 7m highway_road.glb tiles
   host.roadTileMat = new THREE.MeshStandardMaterial({
@@ -169,19 +168,28 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
   host.rainWetness.build(host.scene);
 
   // Road center line + Zebra Cross right in front of the kos gate!
-  const stripeMat = host.mat(0xf5efe6, 0.85);
+  // Raised cleanly above both the base road plane (y = 0.014) and highway_road.glb top (y ≈ 0.018),
+  // with negative polygonOffset so markings stay visible at all camera pitch angles without z-fighting.
+  const stripeMat = host.mat(0xf5efe6, 0.85, undefined, true);
+  stripeMat.polygonOffset = true;
+  stripeMat.polygonOffsetFactor = -2;
+  stripeMat.polygonOffsetUnits = -2;
+  const centerStripeGeo = new THREE.PlaneGeometry(2.2, 0.2);
   for (let x = -60; x <= 60; x += 4.5) {
     if (Math.abs(x) < 3.5) continue;
-    const stripe = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.2), stripeMat);
+    const stripe = new THREE.Mesh(centerStripeGeo, stripeMat);
     stripe.rotation.x = -Math.PI / 2;
-    stripe.position.set(x, 0.025, 11.2);
+    stripe.position.set(x, 0.032, 11.2);
+    stripe.receiveShadow = true;
     host.scene.add(stripe);
   }
   // Zebra cross bars
+  const zebraBarGeo = new THREE.PlaneGeometry(2.8, 0.46);
   for (let z = 8.2; z <= 14.3; z += 1.0) {
-    const zbar = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.46), stripeMat);
+    const zbar = new THREE.Mesh(zebraBarGeo, stripeMat);
     zbar.rotation.x = -Math.PI / 2;
-    zbar.position.set(0, 0.026, z);
+    zbar.position.set(0, 0.034, z);
+    zbar.receiveShadow = true;
     host.scene.add(zbar);
   }
 
