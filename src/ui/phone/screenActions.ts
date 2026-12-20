@@ -12,6 +12,7 @@ import type { BillingBlockFilter } from './billingTab.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, type PhoneTheme } from './themeTab.ts';
 import { isDailyTaskId } from '../../game/core/dailyTaskList.ts';
 import { createTapDebounce } from '../../game/core/qaResilience.ts';
+import { getActiveRoomFilter, isRoomStatusFilter, setActiveRoomFilter } from '../modals/roomsModal.ts';
 
 const allowMoneyTap = createTapDebounce(280);
 
@@ -26,6 +27,7 @@ export interface PhoneScreenHost {
   /** Laporan Mingguan: offset minggu aktif & hari yang rinciannya dibuka. */
   reportWeekOffset: number;
   selectedReportDay: number | null;
+  roomsFocusRoomId: number | null;
   billingBlock: BillingBlockFilter;
   shopCategory: ShopCategoryTab;
   shopRoomIdx: number;
@@ -77,6 +79,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
   if (handlePhoneTasksSection(ctx)) return;
   if (handlePhoneReportSection(ctx)) return;
   if (handlePhoneMapSection(ctx)) return;
+  if (handlePhoneRoomsSection(ctx)) return;
   if (handlePhoneWaSection(ctx)) return;
   if (handlePhoneCalendarSection(ctx)) return;
   if (handlePhoneBillingSection(ctx)) return;
@@ -167,7 +170,10 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
   if (appBtn) {
     click();
     if (appBtn.dataset.app === 'rooms') {
-      host.cb.onOpenRooms?.();
+      host.roomsFocusRoomId = null;
+      host.activeTab = 'rooms';
+      host.activeWaMsgId = null;
+      host.render();
       return true;
     }
     const app = appBtn.dataset.app as PhoneAppTab;
@@ -225,8 +231,71 @@ function handlePhoneMapSection(ctx: PhoneClickCtx): boolean {
   if (!roomBtn) return false;
   click();
   const roomId = Number(roomBtn.dataset.mapRoom);
-  if (Number.isFinite(roomId)) host.cb.onOpenRooms?.(roomId);
+  host.roomsFocusRoomId = Number.isFinite(roomId) ? roomId : null;
+  host.activeTab = 'rooms';
+  host.activeWaMsgId = null;
+  host.render();
   return true;
+}
+
+function handlePhoneRoomsSection(ctx: PhoneClickCtx): boolean {
+  const { host, st, pick, click } = ctx;
+  // ── Kamar Kos (di dalam layar HP) ──
+  const filterBtn = pick('[data-room-filter]');
+  if (filterBtn) {
+    const next = filterBtn.dataset.roomFilter;
+    if (!isRoomStatusFilter(next) || next === getActiveRoomFilter()) return true;
+    click();
+    setActiveRoomFilter(next);
+    host.render();
+    return true;
+  }
+  if (pick('#btn-rent-down') || pick('#btn-rent-reset') || pick('#btn-rent-up')) {
+    const current = Math.max(-20, Math.min(25, st.risk?.rentMarkupPct ?? 0));
+    const next = pick('#btn-rent-reset') ? 0 : pick('#btn-rent-down') ? current - 5 : current + 5;
+    click();
+    host.cb.onRoomsMarkup?.(next);
+    host.render();
+    return true;
+  }
+  const deltaBtn = pick('[data-room-delta]');
+  if (deltaBtn) {
+    const rIdx = Number(deltaBtn.dataset.roomDelta);
+    const step = Number(deltaBtn.dataset.delta);
+    if (Number.isFinite(rIdx) && Number.isFinite(step)) {
+      click();
+      host.cb.onRoomsRentDelta?.(rIdx, step);
+      host.render();
+    }
+    return true;
+  }
+  const installBtn = pick('[data-install-room]');
+  if (installBtn) {
+    const rIdx = Number(installBtn.dataset.installRoom);
+    const ft = installBtn.dataset.installType as FurnitureType;
+    click();
+    host.cb.onRoomsInstall?.(rIdx, ft);
+    host.render();
+    return true;
+  }
+  const repairBtn = pick('[data-repair-room]');
+  if (repairBtn) {
+    const rIdx = Number(repairBtn.dataset.repairRoom);
+    const ft = repairBtn.dataset.repairFurn as FurnitureType;
+    click();
+    host.cb.onRoomsRepair?.(rIdx, ft);
+    host.render();
+    return true;
+  }
+  const lampBtn = pick('[data-fix-lamp-room]');
+  if (lampBtn) {
+    const rIdx = Number(lampBtn.dataset.fixLampRoom);
+    click();
+    host.cb.onRoomsFixLamp?.(rIdx);
+    host.render();
+    return true;
+  }
+  return false;
 }
 
 function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {

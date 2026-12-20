@@ -17,6 +17,7 @@ import { renderFinanceTab } from './financeTab.ts';
 import { renderHomeTab } from './homeTab.ts';
 import { renderCalendarTab } from './calendarTab.ts';
 import { renderTasksTab } from './tasksTab.ts';
+import { renderRoomsTab } from './roomsTab.ts';
 import { renderReportTab } from './reportTab.ts';
 import { renderMapTab } from './mapTab.ts';
 import type { KosMapPlayerPos } from '../../game/core/kosMap.ts';
@@ -28,7 +29,7 @@ import { renderKosThemeApp, renderRenovasiApp, renderShopTab, renderStaffApp, ty
 import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, renderPhoneThemeTab, type PhoneTheme } from './themeTab.ts';
 
-export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'tugas' | 'laporan' | 'peta' | 'billing' | 'bank' | 'keuangan' | 'shop' | 'renovasi' | 'tema_kos' | 'staf' | 'rival' | 'theme';
+export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'tugas' | 'laporan' | 'peta' | 'rooms' | 'billing' | 'bank' | 'keuangan' | 'shop' | 'renovasi' | 'tema_kos' | 'staf' | 'rival' | 'theme';
 export type { ShopCategoryTab };
 import type { ShopCategoryTab } from './shopTab.ts';
 
@@ -71,6 +72,11 @@ export interface PhoneCallbacks {
   onEmergencyAdvanceRent: () => void;
   onBuyKosTheme?: (themeId: KosThemeId) => void;
   onBuyYardDecor?: (decorId: YardDecorId) => void;
+  onRoomsMarkup?: (nextPct: number) => void;
+  onRoomsRentDelta?: (roomIdx: number, step: number) => void;
+  onRoomsInstall?: (roomIdx: number, itemId: FurnitureType) => void;
+  onRoomsRepair?: (roomIdx: number, itemId: FurnitureType) => void;
+  onRoomsFixLamp?: (roomIdx: number) => void;
   onClaimWeeklyChallenge?: () => void;
   onPayLebaranThr?: () => void;
   onOpenRooms?: (roomId?: number) => void;
@@ -92,6 +98,7 @@ export class JuraganPhoneUI {
   /** Laporan Mingguan: offset minggu (0 = minggu ini, -1 = minggu lalu) & hari yang dibuka. */
   reportWeekOffset = 0;
   selectedReportDay: number | null = null;
+  roomsFocusRoomId: number | null = null;
   billingBlock: BillingBlockFilter = 'A';
   shopCategory: ShopCategoryTab = 'furnitur';
   bankTab: 'ringkasan' | 'pinjaman' | 'mutasi' = 'ringkasan';
@@ -181,6 +188,7 @@ export class JuraganPhoneUI {
     this.state = state;
     this.activeTab = tab;
     this.activeWaMsgId = null;
+    if (tab !== 'rooms') this.roomsFocusRoomId = null;
     this.overlay.classList.remove('hidden');
     if (tab === 'wa') {
       this.cb.onMarkWaRead();
@@ -234,6 +242,8 @@ export class JuraganPhoneUI {
         return `wa:${this.activeWaMsgId ?? 'list'}`;
       case 'laporan':
         return `laporan:${this.reportWeekOffset}:${this.selectedReportDay ?? 'x'}`;
+      case 'rooms':
+        return `rooms:${this.activeTab === 'rooms' ? (this.roomsFocusRoomId ?? 'x') : 'x'}`;
       default:
         return this.activeTab;
     }
@@ -296,6 +306,15 @@ export class JuraganPhoneUI {
       });
     } else if (this.activeTab === 'peta') {
       this.screenEl.innerHTML = renderMapTab(st, { playerPos: this.playerPos });
+    } else if (this.activeTab === 'rooms') {
+      this.screenEl.innerHTML = renderRoomsTab(st, this.roomsFocusRoomId);
+      const focusId = this.roomsFocusRoomId;
+      if (focusId !== null) {
+        const card = document.getElementById(`room-card-${focusId}`);
+        if (card && typeof card.scrollIntoView === 'function') {
+          card.scrollIntoView({ block: 'center' });
+        }
+      }
     } else if (this.activeTab === 'billing') {
       this.screenEl.innerHTML = renderBillingTab(st, this.billingBlock);
     } else if (this.activeTab === 'bank') {

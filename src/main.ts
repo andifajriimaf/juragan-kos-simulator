@@ -931,6 +931,8 @@ class JuraganKosGame {
       startCarryingPlant: (kind) => this.startCarryingPlant(kind),
       triggerExpansionConstruction: (kind, label, duration) =>
         this.triggerExpansionConstruction(kind as ConstructionKind, label, duration),
+      triggerRenovationSpot: (label, x, y, z, colorHex, duration) =>
+        this.triggerRenovationSpot(label, x, y, z, colorHex, duration),
       triggerRouterInstall: (label) => this.triggerRouterInstall(label),
       ensureRoomsAligned: () => this.ensureRoomsAligned(),
       resolvePaidComplaint: (roomIdx) => this.resolvePaidComplaint(roomIdx),
@@ -1305,10 +1307,12 @@ class JuraganKosGame {
     }
     this.state.yardDecor[decorId] = true;
     if (decorId === 'lonceng_angin') {
-      // Hiasan kecil di tiang teras: langsung terpasang tanpa animasi renovasi & HP tetap terbuka.
+      // Hiasan kecil di tiang teras: langsung terpasang dengan sorot penempatan singkat di lokasinya.
       sfx.playCash();
       this.syncAndSave();
+      this.phone.close();
       this.toast('🔔 Lonceng angin terpasang di tiang teras!');
+      this.triggerRenovationSpot('Lonceng Angin Teras', 3.0, 2.4, -1.25, 0xfbbf24, 2.2);
       return;
     }
     this.clampRating(item.ratingBonus);
@@ -2181,6 +2185,7 @@ class JuraganKosGame {
       z: Number(pz.toFixed(2)),
     });
     sfx.playRepair();
+    this.world.playRenovationSpot(px, 0.45, pz, kind === 'maple' ? 0xf97316 : 0x22c55e, 0.9);
     this.world.spawnPlayerFeedback('sparkle');
     const name = kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai';
     this.toast(`${name} berhasil ditaruh di posisimu!`);
@@ -3619,6 +3624,28 @@ class JuraganKosGame {
       recordWeeklyProgress: (kind, delta) => self.recordWeeklyProgress(kind, delta),
       toast: (msg, tone) => self.toast(msg, tone),
     });
+  }
+
+  /** Sorot penempatan barang renovasi kecil (tanaman/lonceng/hiasan) + fokus kamera singkat. */
+  private triggerRenovationSpot(
+    label: string,
+    x: number,
+    y: number,
+    z: number,
+    colorHex = 0xfacc15,
+    durationSec = 2.0,
+  ) {
+    const focus = this.world.playRenovationSpot(x, y, z, colorHex);
+    this.controls.startCinematicOrbit(
+      focus.targetX,
+      focus.targetY,
+      focus.targetZ,
+      focus.radius,
+      focus.height,
+      durationSec,
+    );
+    sfx.playPlace();
+    this.toast(`✨ ${label} dipasang!`);
   }
 
   private triggerExpansionConstruction(

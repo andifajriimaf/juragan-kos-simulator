@@ -10,16 +10,20 @@ import { applyManualCustomRentDelta, applyRoomUpgradeRentAdjustment } from '../.
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { sfx } from '../../audio/index.ts';
 
-/** Bagian `JuraganKosGame` yang dipakai modal status kamar. */
-export interface RoomsModalHost {
+/** Aksi kamar yang bisa dipakai modal maupun aplikasi Kamar Kos di layar HP. */
+export interface RoomsActionHost {
   currentState(): GameState;
-  elModalBody: HTMLElement;
-  openModal(title: string, html: string): void;
   toast(msg: string, variant?: 'ok' | 'warn' | 'danger'): void;
   ensureRisk(): NonNullable<GameState['risk']>;
   adjustTenantSatisfaction(t: NonNullable<RoomState['tenant']>, delta: number): void;
   clampRating(delta: number): void;
   syncAndSave(): void;
+}
+
+/** Bagian `JuraganKosGame` yang dipakai modal status kamar. */
+export interface RoomsModalHost extends RoomsActionHost {
+  elModalBody: HTMLElement;
+  openModal(title: string, html: string): void;
 }
 
 /** Filter daftar kamar di aplikasi Kamar Kos (HP Juragan). */
@@ -101,11 +105,13 @@ export function roomCardDomId(roomId: number): string {
   return `room-card-${roomId}`;
 }
 
-/** Modal status kamar: tarif sewa kos, tarif khusus kamar, dan pemasangan stok. */
-export function openRoomsModal(host: RoomsModalHost, focusRoomId?: number): void {
-  const st = host.currentState();
+/** Isi daftar kamar (header tarif, stok, filter, kartu kamar) untuk modal atau layar HP. */
+export function buildRoomsListHtml(
+  st: GameState,
+  risk: NonNullable<GameState['risk']>,
+  focusRoomId?: number
+): string {
   let html = '';
-  const risk = host.ensureRisk();
   const markupPct = Math.max(-20, Math.min(25, risk.rentMarkupPct ?? 0));
   const tierInfo = getRatingTierInfo(st.rating);
   const markupLabel = markupPct > 0 ? `+${markupPct}%` : `${markupPct}%`;
@@ -135,14 +141,24 @@ export function openRoomsModal(host: RoomsModalHost, focusRoomId?: number): void
   if (shown === 0) {
     html += `<div class="dialog-bubble room-filter-empty">Belum ada kamar untuk filter ini.</div>`;
   }
+  return html;
+}
+
+/** Modal status kamar: tarif sewa kos, tarif khusus kamar, dan pemasangan stok. */
+export function openRoomsModal(host: RoomsModalHost, focusRoomId?: number): void {
+  const st = host.currentState();
+  const risk = host.ensureRisk();
+  const markupPct = Math.max(-20, Math.min(25, risk.rentMarkupPct ?? 0));
+  const html = buildRoomsListHtml(st, risk, focusRoomId);
   host.openModal(`Status Kamar Kos (${st.rooms.length} Kamar)`, html);
 
-  bindMarkupButtons(host, st, risk, markupPct);
+  bindMarkupButtons(host, markupPct);
   bindRoomDeltaButtons(host, st);
   bindInstallButtons(host, st);
   bindRoomMaintenanceButtons(host, st);
   bindRoomStatusFilterButtons(host);
 
+  const focusRoom = typeof focusRoomId === 'number' ? st.rooms.find((r) => r.id === focusRoomId) : undefined;
   if (focusRoom && typeof document !== 'undefined') {
     const target = document.getElementById(roomCardDomId(focusRoom.id));
     if (target && typeof target.scrollIntoView === 'function') {
@@ -286,28 +302,55 @@ export function renderRoomCardHtml(
       `;
 }
 
-function bindMarkupButtons(host: RoomsModalHost, st: GameState, risk: NonNullable<GameState['risk']>, markupPct: number): void {
-  const setMarkup = (nextPct: number) => {
-    const clamped = Math.max(-20, Math.min(25, nextPct));
-    const diff = clamped - (risk.rentMarkupPct ?? 0);
-    risk.rentMarkupPct = clamped;
-    if (diff > 0 && !(st.rating >= 4.5 && clamped <= 15)) {
-      st.rooms.forEach((rm) => {
-        if (rm.tenant) host.adjustTenantSatisfaction(rm.tenant, -4);
-      });
-    } else if (diff < 0) {
-      st.rooms.forEach((rm) => {
-        if (rm.tenant) host.adjustTenantSatisfaction(rm.tenant, 3);
-      });
-    }
-    sfx.playClick();
-    host.toast(`Tarif sewa kos diatur ke ${clamped > 0 ? `+${clamped}%` : `${clamped}%`}.`);
-    host.syncAndSave();
+/** Atur tarif sewa kos −20%…+25% (dipakai modal & aplikasi Kamar Kos di HP). */
+export function setRoomsMarkupAction(host: RoomsActionHost, nextPct: number): void {
+  const st = host.currentState();
+  const risk = host.ensureRisk();
+  const clamped = Math.max(-20, Math.min(25, nextPct));
+  const diff = clamped - (risk.rentMarkupPct ?? 0);
+  risk.rentMarkupPct = clamped;
+  if (diff > 0 && !(st.rating >= 4.5 && clamped <= 15)) {
+    st.rooms.forEach((rm) => {
+      if (rm.tenant) host.adjustTenantSatisfaction(rm.tenant, -4);
+    });
+  } else if (diff < 0) {
+    st.rooms.forEach((rm) => {
+      if (rm.tenant) host.adjustTenantSatisfaction(rm.tenant, 3);
+    });
+  }
+  sfx.playClick();
+  host.toast(`Tarif sewa kos diatur ke ${clamped > 0 ? `+${clamped}%` : `${clamped}%`}.`);
+  host.syncAndSave();
+}
+
+function bindMarkupButtons(host: RoomsModalHost, markupPct: number): void {
+  const apply = (nextPct: number) => {
+    setRoomsMarkupAction(host, nextPct);
     openRoomsModal(host);
   };
-  document.getElementById('btn-rent-down')?.addEventListener('click', () => setMarkup(markupPct - 5));
-  document.getElementById('btn-rent-reset')?.addEventListener('click', () => setMarkup(0));
-  document.getElementById('btn-rent-up')?.addEventListener('click', () => setMarkup(markupPct + 5));
+  document.getElementById('btn-rent-down')?.addEventListener('click', () => apply(markupPct - 5));
+  document.getElementById('btn-rent-reset')?.addEventListener('click', () => apply(0));
+  document.getElementById('btn-rent-up')?.addEventListener('click', () => apply(markupPct + 5));
+}
+
+/** Ubah tarif khusus satu kamar (step rupiah; 0 = reset ke standar). */
+export function applyRoomRentDeltaAction(host: RoomsActionHost, rIdx: number, step: number): void {
+  const st = host.currentState();
+  const room = st.rooms[rIdx];
+  if (!room) return;
+  const prevDelta = room.customRentDelta ?? 0;
+  const nextDelta = step === 0 ? 0 : Math.max(-100_000, Math.min(150_000, prevDelta + step));
+  const adj = applyManualCustomRentDelta(st, rIdx, nextDelta);
+  if (!adj.changed) return;
+  sfx.playClick();
+  host.toast(
+    adj.nextDelta === 0
+      ? `Tarif khusus Kamar ${room.id} dikembalikan ke standar.`
+      : adj.nextDelta < prevDelta
+        ? `Tarif Kamar ${room.id} diturunkan ke ${adj.nextDelta > 0 ? `+${formatRupiah(adj.nextDelta)}` : `−${formatRupiah(Math.abs(adj.nextDelta))}`}${room.tenant ? ` (kepuasan +${adj.satisfactionDelta}%)` : ''}.`
+        : `Tarif Kamar ${room.id} diatur +${formatRupiah(adj.nextDelta)}${room.tenant ? ' (berlaku tagihan depan)' : ''}.`
+  );
+  host.syncAndSave();
 }
 
 function bindRoomDeltaButtons(host: RoomsModalHost, st: GameState): void {
@@ -315,24 +358,27 @@ function bindRoomDeltaButtons(host: RoomsModalHost, st: GameState): void {
     btn.addEventListener('click', () => {
       const rIdx = Number(btn.dataset.roomDelta);
       const step = Number(btn.dataset.delta);
-      const room = st.rooms[rIdx];
-      if (!room) return;
-      const prevDelta = room.customRentDelta ?? 0;
-      const nextDelta = step === 0 ? 0 : Math.max(-100_000, Math.min(150_000, prevDelta + step));
-      const adj = applyManualCustomRentDelta(st, rIdx, nextDelta);
-      if (!adj.changed) return;
-      sfx.playClick();
-      host.toast(
-        adj.nextDelta === 0
-          ? `Tarif khusus Kamar ${room.id} dikembalikan ke standar.`
-          : adj.nextDelta < prevDelta
-            ? `Tarif Kamar ${room.id} diturunkan ke ${adj.nextDelta > 0 ? `+${formatRupiah(adj.nextDelta)}` : `−${formatRupiah(Math.abs(adj.nextDelta))}`}${room.tenant ? ` (kepuasan +${adj.satisfactionDelta}%)` : ''}.`
-            : `Tarif Kamar ${room.id} diatur +${formatRupiah(adj.nextDelta)}${room.tenant ? ' (berlaku tagihan depan)' : ''}.`
-      );
-      host.syncAndSave();
+      if (!st.rooms[rIdx]) return;
+      applyRoomRentDeltaAction(host, rIdx, step);
       openRoomsModal(host);
     });
   });
+}
+
+/** Pasang satu stok furnitur ke kamar. */
+export function installFurnitureStockAction(host: RoomsActionHost, rIdx: number, ft: FurnitureType): void {
+  const st = host.currentState();
+  const room = st.rooms[rIdx];
+  if (room && (st.inventory[ft] ?? 0) > 0 && !room.furniture[ft]) {
+    st.inventory[ft] -= 1;
+    room.furniture[ft] = true;
+    const item = FURNITURE_CATALOG.find((c) => c.id === ft)!;
+    host.clampRating(item.ratingBonus);
+    sfx.playPlace();
+    const rentRes = applyRoomUpgradeRentAdjustment(st, rIdx, item.name, { furnitureId: ft });
+    host.toast(rentRes.toastText ?? `${item.name} terpasang di Kamar ${room.id}!`);
+    host.syncAndSave();
+  }
 }
 
 function bindInstallButtons(host: RoomsModalHost, st: GameState): void {
@@ -340,20 +386,51 @@ function bindInstallButtons(host: RoomsModalHost, st: GameState): void {
     btn.addEventListener('click', () => {
       const rIdx = Number(btn.dataset.installRoom);
       const ft = btn.dataset.installType as FurnitureType;
-      const room = st.rooms[rIdx];
-      if (room && (st.inventory[ft] ?? 0) > 0 && !room.furniture[ft]) {
-        st.inventory[ft] -= 1;
-        room.furniture[ft] = true;
-        const item = FURNITURE_CATALOG.find((c) => c.id === ft)!;
-        host.clampRating(item.ratingBonus);
-        sfx.playPlace();
-        const rentRes = applyRoomUpgradeRentAdjustment(st, rIdx, item.name, { furnitureId: ft });
-        host.toast(rentRes.toastText ?? `${item.name} terpasang di Kamar ${room.id}!`);
-        host.syncAndSave();
-        openRoomsModal(host);
-      }
+      if (!st.rooms[rIdx]) return;
+      installFurnitureStockAction(host, rIdx, ft);
+      openRoomsModal(host);
     });
   });
+}
+
+/** Servis furnitur kamar yang rusak (kembali 100%). */
+export function repairRoomFurnitureAction(host: RoomsActionHost, rIdx: number, ft: FurnitureType): void {
+  const st = host.currentState();
+  const room = st.rooms[rIdx];
+  if (!room || !room.furniture[ft]) return;
+  const cat = FURNITURE_CATALOG.find((c) => c.id === ft);
+  const repairCost = Math.max(20_000, Math.round(((cat?.price ?? 250_000) * 0.25) / 5_000) * 5_000);
+  if (!st.testMode && st.money < repairCost) {
+    sfx.playAlert();
+    host.toast(`Saldo belum cukup untuk servis (butuh ${formatRupiah(repairCost)}).`, 'warn');
+    return;
+  }
+  if (!st.testMode) st.money -= repairCost;
+  room.furnitureCondition = { ...(room.furnitureCondition ?? {}), [ft]: 100 };
+  if (room.cheapRepairRiskUntilDay) delete room.cheapRepairRiskUntilDay[ft];
+  if (room.tenant) host.adjustTenantSatisfaction(room.tenant, 6);
+  sfx.playPlace();
+  host.toast(`${cat?.name ?? ft} di Kamar ${room.id} berhasil diservis (100%)!`);
+  host.syncAndSave();
+}
+
+/** Ganti lampu kamar yang mati. */
+export function fixRoomLampAction(host: RoomsActionHost, rIdx: number): void {
+  const st = host.currentState();
+  const room = st.rooms[rIdx];
+  if (!room || !room.lampBroken) return;
+  const lampCost = 25_000;
+  if (!st.testMode && st.money < lampCost) {
+    sfx.playAlert();
+    host.toast(`Saldo belum cukup ganti lampu (butuh ${formatRupiah(lampCost)}).`, 'warn');
+    return;
+  }
+  if (!st.testMode) st.money -= lampCost;
+  room.lampBroken = false;
+  if (room.tenant) host.adjustTenantSatisfaction(room.tenant, 6);
+  sfx.playPlace();
+  host.toast(`Lampu Kamar ${room.id} sudah diganti & menyala normal!`);
+  host.syncAndSave();
 }
 
 function bindRoomMaintenanceButtons(host: RoomsModalHost, st: GameState): void {
@@ -361,43 +438,16 @@ function bindRoomMaintenanceButtons(host: RoomsModalHost, st: GameState): void {
     btn.addEventListener('click', () => {
       const rIdx = Number(btn.dataset.repairRoom);
       const ft = btn.dataset.repairFurn as FurnitureType;
-      const room = st.rooms[rIdx];
-      if (!room || !room.furniture[ft]) return;
-      const cat = FURNITURE_CATALOG.find((c) => c.id === ft);
-      const repairCost = Math.max(20_000, Math.round(((cat?.price ?? 250_000) * 0.25) / 5_000) * 5_000);
-      if (!st.testMode && st.money < repairCost) {
-        sfx.playAlert();
-        host.toast(`Saldo belum cukup untuk servis (butuh ${formatRupiah(repairCost)}).`, 'warn');
-        return;
-      }
-      if (!st.testMode) st.money -= repairCost;
-      room.furnitureCondition = { ...(room.furnitureCondition ?? {}), [ft]: 100 };
-      if (room.cheapRepairRiskUntilDay) delete room.cheapRepairRiskUntilDay[ft];
-      if (room.tenant) host.adjustTenantSatisfaction(room.tenant, 6);
-      sfx.playPlace();
-      host.toast(`${cat?.name ?? ft} di Kamar ${room.id} berhasil diservis (100%)!`);
-      host.syncAndSave();
+      if (!st.rooms[rIdx]) return;
+      repairRoomFurnitureAction(host, rIdx, ft);
       openRoomsModal(host);
     });
   });
-
-  const lampCost = 25_000;
   host.elModalBody.querySelectorAll<HTMLButtonElement>('[data-fix-lamp-room]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const rIdx = Number(btn.dataset.fixLampRoom);
-      const room = st.rooms[rIdx];
-      if (!room || !room.lampBroken) return;
-      if (!st.testMode && st.money < lampCost) {
-        sfx.playAlert();
-        host.toast(`Saldo belum cukup ganti lampu (butuh ${formatRupiah(lampCost)}).`, 'warn');
-        return;
-      }
-      if (!st.testMode) st.money -= lampCost;
-      room.lampBroken = false;
-      if (room.tenant) host.adjustTenantSatisfaction(room.tenant, 6);
-      sfx.playPlace();
-      host.toast(`Lampu Kamar ${room.id} sudah diganti & menyala normal!`);
-      host.syncAndSave();
+      if (!st.rooms[rIdx]) return;
+      fixRoomLampAction(host, rIdx);
       openRoomsModal(host);
     });
   });

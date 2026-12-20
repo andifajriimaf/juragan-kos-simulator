@@ -25,6 +25,8 @@ export interface ConstructionStartOptions {
   halfW?: number;
   scafH?: number;
   duration?: number;
+  /** Warna sapuan renovasi (mis. warna cat/tema baru) yang bergerak di fasad. */
+  scanColor?: number;
 }
 
 interface DustPuff {
@@ -51,13 +53,17 @@ interface ConstructionAnimState {
   kind: ConstructionKind;
   elapsed: number;
   duration: number;
-  targetGroup: THREE.Group;
+  targetGroup: THREE.Group | null;
   roofGroup: THREE.Group | null;
   anchorY: number;
   fxGroup: THREE.Group;
   scaffoldGroup: THREE.Group;
   dustPuffs: DustPuff[];
   sparkles: SparkleBurst[];
+  scanBand: THREE.Mesh | null;
+  scanMat: THREE.MeshBasicMaterial | null;
+  scanBaseY: number;
+  scanH: number;
 }
 
 /**
@@ -71,7 +77,7 @@ export class ConstructionAnimation {
   start(
     scene: THREE.Scene,
     kind: ConstructionKind,
-    targetGroup: THREE.Group,
+    targetGroup: THREE.Group | null,
     roofGroup: THREE.Group | null,
     anchorY: number,
     centerX: number,
@@ -175,10 +181,28 @@ export class ConstructionAnimation {
       });
     }
 
+    // Sapuan warna renovasi (cat/tema): pita terang bergerak dari atas ke bawah fasad.
+    let scanBand: THREE.Mesh | null = null;
+    let scanMat: THREE.MeshBasicMaterial | null = null;
+    if (opts?.scanColor !== undefined) {
+      scanMat = new THREE.MeshBasicMaterial({
+        color: opts.scanColor,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      scanBand = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 0.1, 0.22, 0.05), scanMat);
+      scanBand.position.set(centerX, scafBaseY + scafH * 0.94, frontZ + 0.14);
+      fxGroup.add(scanBand);
+    }
+
     scene.add(fxGroup);
-    targetGroup.visible = true;
-    targetGroup.scale.set(1, 0.05, 1);
-    targetGroup.position.y = anchorY * (1 - 0.05);
+    if (targetGroup) {
+      targetGroup.visible = true;
+      targetGroup.scale.set(1, 0.05, 1);
+      targetGroup.position.y = anchorY * (1 - 0.05);
+    }
     if (roofGroup) roofGroup.position.y = 0.05 * 3.18;
 
     this.anim = {
@@ -192,6 +216,10 @@ export class ConstructionAnimation {
       scaffoldGroup,
       dustPuffs,
       sparkles,
+      scanBand,
+      scanMat,
+      scanBaseY: scafBaseY,
+      scanH: scafH,
     };
   }
 
@@ -209,8 +237,10 @@ export class ConstructionAnimation {
   cancel(scene: THREE.Scene): void {
     if (!this.anim) return;
     const prev = this.anim;
-    prev.targetGroup.scale.set(1, 1, 1);
-    prev.targetGroup.position.y = 0;
+    if (prev.targetGroup) {
+      prev.targetGroup.scale.set(1, 1, 1);
+      prev.targetGroup.position.y = 0;
+    }
     if (prev.roofGroup) prev.roofGroup.position.y = 3.18;
     removeAndDispose(scene, prev.fxGroup);
     this.anim = null;
@@ -227,11 +257,19 @@ export class ConstructionAnimation {
     const riseRaw = Math.max(0, Math.min(1, (t - 0.08) / 0.7));
     const ease = 1 - Math.pow(1 - riseRaw, 3);
     const scaleY = 0.05 + ease * 0.95;
-    anim.targetGroup.visible = true;
-    anim.targetGroup.scale.set(1, scaleY, 1);
-    anim.targetGroup.position.y = anim.anchorY * (1 - scaleY);
+    if (anim.targetGroup) {
+      anim.targetGroup.visible = true;
+      anim.targetGroup.scale.set(1, scaleY, 1);
+      anim.targetGroup.position.y = anim.anchorY * (1 - scaleY);
+    }
     if (anim.roofGroup) {
       anim.roofGroup.position.y = scaleY * 3.18;
+    }
+    if (anim.scanBand && anim.scanMat) {
+      const wave = (t * 2.4) % 1;
+      anim.scanBand.visible = t < 0.84;
+      anim.scanBand.position.y = anim.scanBaseY + anim.scanH * (0.94 - wave * 0.86);
+      anim.scanMat.opacity = Math.sin(wave * Math.PI) * 0.85 * (t < 0.84 ? 1 : 0);
     }
 
     // Subtle construction vibration on scaffolding; sink away smoothly in 76%..90%
@@ -278,8 +316,10 @@ export class ConstructionAnimation {
     }
 
     if (t >= 1) {
-      anim.targetGroup.scale.set(1, 1, 1);
-      anim.targetGroup.position.y = 0;
+      if (anim.targetGroup) {
+        anim.targetGroup.scale.set(1, 1, 1);
+        anim.targetGroup.position.y = 0;
+      }
       if (anim.roofGroup) anim.roofGroup.position.y = 3.18;
       removeAndDispose(scene, anim.fxGroup);
       this.anim = null;
