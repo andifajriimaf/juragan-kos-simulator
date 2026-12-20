@@ -154,7 +154,7 @@ export class ShippingBinBuilder {
         floor: 1,
       },
       {
-        minX: BIN_X + signX - SHIPPING_BIN_LAYOUT.signHalfWidth - 0.04,
+        minX: BIN_X + 0.72,
         maxX: BIN_X + signX + SHIPPING_BIN_LAYOUT.signHalfWidth + 0.04,
         minZ: BIN_Z - 0.14,
         maxZ: BIN_Z + 0.14,
