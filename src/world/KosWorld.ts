@@ -127,6 +127,7 @@ import { stepCameraOcclusionFade, type CameraOcclusionHost } from './cameraOcclu
 import { syncStaffActorsVisual } from './staffActorSync';
 import { updateQuestMarkerSystem, type QuestMarkerHost } from './questMarkerSystem';
 import { buildLuxuryElevatorGroup } from './elevatorBuilder';
+import { buildCheapUpgradesGroup } from './cheapUpgradesBuilder';
 import {
   syncLaundryCustomersVisuals,
   type DepartingLaundryCustomerEntry,
@@ -2056,7 +2057,7 @@ export class KosWorld {
       roughness: 0.2,
     });
     const floor2Y = 3.18;
-    this.buildCheapUpgrades(wallCream, woodMat, darkWoodMat);
+    this.buildCheapUpgrades(woodMat, darkWoodMat);
     this.buildGardenPonds(wallCream, woodMat, darkWoodMat, roofTileMat);
     this.buildLuxuryFacade(wallCream, woodMat, darkWoodMat, roofTileMat, steelMat, marbleMat, goldMat, teakMat, ledStripMat);
     this.buildFloor2BlockA(wallCream, woodMat, darkWoodMat, roofTileMat, steelMat, marbleMat, goldMat, teakMat, ledStripMat, floor2Y);
@@ -2259,86 +2260,28 @@ export class KosWorld {
     buildRoomDecorGroup(this.getRoomInteriorHost(), cx, idx, baseY, divZ, parent, darkWoodMat, furnitureMeshes, slotMeshes, frontWallGroup);
   }
 
-  private buildCheapUpgrades(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material) {
-    // 0. UPGRADE MURAH AWAL (Rak Sepatu & Keset Teras merata per kamar & blok, Dispenser Galon) + Sapu & Penyiram Harian
-    const shoeMatBlue = this.mat(0x2563eb, 0.75);
-    const shoeMatRed = this.mat(0xdc2626, 0.75);
-    const shoeMatGreen = this.mat(0x16a34a, 0.75);
-    const kesetMat = this.mat(0x92400e, 0.92);
-    const addRoomRackAndMat = (
-      cx: number,
-      baseY: number,
-      pairAlt: boolean,
-      target: THREE.Group
-    ) => {
-      const rx = cx - 1.18;
-      const rz = -3.18;
-      this.addBox(0.72, 0.035, 0.28, rx, baseY + 0.14, rz, woodMat, target);
-      this.addBox(0.72, 0.035, 0.28, rx, baseY + 0.40, rz, woodMat, target);
-      this.addBox(0.72, 0.035, 0.28, rx, baseY + 0.66, rz, woodMat, target);
-      this.addBox(0.045, 0.70, 0.28, rx - 0.34, baseY + 0.35, rz, darkWoodMat, target);
-      this.addBox(0.045, 0.70, 0.28, rx + 0.34, baseY + 0.35, rz, darkWoodMat, target);
-      const s1 = pairAlt ? shoeMatGreen : shoeMatBlue;
-      const s2 = pairAlt ? shoeMatBlue : shoeMatRed;
-      this.addBox(0.10, 0.04, 0.20, rx - 0.18, baseY + 0.18, rz, s1, target);
-      this.addBox(0.10, 0.04, 0.20, rx - 0.06, baseY + 0.18, rz, s1, target);
-      this.addBox(0.10, 0.04, 0.20, rx + 0.08, baseY + 0.44, rz, s2, target);
-      this.addBox(0.10, 0.04, 0.20, rx + 0.20, baseY + 0.44, rz, s2, target);
-      this.addBox(0.75, 0.02, 0.45, cx, baseY + 0.16, -2.55, kesetMat, target);
-    };
-
-    this.rakSepatuGroup.visible = false;
-    this.rakSepatuFloor2Group.visible = false;
-    this.rakSepatuBlockBGroup.visible = false;
-    this.rakSepatuBlockBFloor2Group.visible = false;
-    [-4.0, 0, 4.0].forEach((cx, i) => {
-      addRoomRackAndMat(cx, 0, i % 2 === 1, this.rakSepatuGroup);
-      addRoomRackAndMat(cx, 3.18, i % 2 === 0, this.rakSepatuFloor2Group);
-    });
-    [10.5, 14.5, 18.5].forEach((cx, i) => {
-      addRoomRackAndMat(cx, 0, i % 2 === 0, this.rakSepatuBlockBGroup);
-      addRoomRackAndMat(cx, 3.18, i % 2 === 1, this.rakSepatuBlockBFloor2Group);
-    });
-    this.scene.add(this.rakSepatuGroup);
-    this.secondFloorGroup.add(this.rakSepatuFloor2Group);
-    this.blockBGroup.add(this.rakSepatuBlockBGroup);
-    this.blockBSecondFloorGroup.add(this.rakSepatuBlockBFloor2Group);
-
-    this.dispenserGroup.visible = false;
-    {
-      // Place dispenser group origin right on the dispenser on the front veranda/teras (so yellow ring & interaction sit on the dispenser, not at world 0,0,0!)
-      this.dispenserGroup.position.set(5.45, 0, -3.08);
-      const bodyMat = this.mat(0xf8fafc, 0.32);
-      const galonMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 });
-      this.addBox(0.36, 0.86, 0.36, 0, 0.56, 0, bodyMat, this.dispenserGroup);
-      this.addBox(0.28, 0.16, 0.04, 0, 0.76, 0.17, this.mat(0x1e293b, 0.5), this.dispenserGroup);
-      const galon = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.44, 10), galonMat);
-      galon.position.set(0, 1.21, 0);
-      this.dispenserGroup.add(galon);
-      tagInteractable(this.dispenserGroup, {
-        id: 'dispenser_galon',
-        kind: 'dispenser_galon',
-        label: 'Isi Ulang Galon Bersama',
-      });
-      this.scene.add(this.dispenserGroup);
-      this.interactables.push(this.dispenserGroup);
-    }
-
-    this.jemuranGroup.visible = false;
-    {
-      const jx = -6.75;
-      const jz = 1.65;
-      const metalMat = this.mat(0xcbd5e1, 0.28);
-      this.addBox(0.04, 1.15, 0.04, jx - 0.65, 0.58, jz, metalMat, this.jemuranGroup);
-      this.addBox(0.04, 1.15, 0.04, jx + 0.65, 0.58, jz, metalMat, this.jemuranGroup);
-      this.addBox(1.36, 0.035, 0.035, jx, 1.12, jz, metalMat, this.jemuranGroup);
-      this.addBox(1.36, 0.035, 0.035, jx, 0.82, jz, metalMat, this.jemuranGroup);
-      // 3 baju warna-warni dijemur
-      this.addBox(0.32, 0.42, 0.04, jx - 0.38, 0.90, jz, this.mat(0x3b82f6, 0.85), this.jemuranGroup);
-      this.addBox(0.32, 0.38, 0.04, jx, 0.92, jz, this.mat(0xf59e0b, 0.85), this.jemuranGroup);
-      this.addBox(0.32, 0.40, 0.04, jx + 0.38, 0.91, jz, this.mat(0x10b981, 0.85), this.jemuranGroup);
-      this.scene.add(this.jemuranGroup);
-    }
+  /** Upgrade murah awal (rak sepatu, keset, dispenser, jemuran) — isinya di `./cheapUpgradesBuilder.ts`. */
+  private buildCheapUpgrades(woodMat: THREE.Material, darkWoodMat: THREE.Material) {
+    buildCheapUpgradesGroup(
+      {
+        scene: this.scene,
+        interactables: this.interactables,
+        rakSepatuGroup: this.rakSepatuGroup,
+        rakSepatuFloor2Group: this.rakSepatuFloor2Group,
+        rakSepatuBlockBGroup: this.rakSepatuBlockBGroup,
+        rakSepatuBlockBFloor2Group: this.rakSepatuBlockBFloor2Group,
+        dispenserGroup: this.dispenserGroup,
+        jemuranGroup: this.jemuranGroup,
+        secondFloorGroup: this.secondFloorGroup,
+        blockBGroup: this.blockBGroup,
+        blockBSecondFloorGroup: this.blockBSecondFloorGroup,
+        mat: (color, roughness, map) => this.mat(color, roughness, map),
+        addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
+          this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
+      },
+      woodMat,
+      darkWoodMat
+    );
   }
 
   private buildGardenPonds(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material) {
