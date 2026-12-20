@@ -1897,11 +1897,11 @@ export class KosWorld {
     const bedFloorMat = isVipB
       ? this.mat(0xffffff, 0.28, makeWarmFloorTexture('#f8f4ee', '#efe7dc', '#dfd3c3', 6, 4))
       : this.mat(0xf5e6cc, 0.85, getRoomSurfaceTexture('woodPlank'));
-    this.addBox(3.96, 0.16, 0.95 + bedExt, cx, baseY + 0.08, -7.72 - bedExt / 2, bedFloorMat, parent, false, true);
-    if (isVipB) {
-      // Seamless luxury cream-marble floor overlay across the entire VIP bedroom
-      this.addBox(3.84, 0.02, bedDepth, cx, baseY + 0.17, bedCenterZ, bedFloorMat, parent, false, true);
-    }
+    const bedFloorSlab = this.addBox(3.96, 0.16, 0.95 + bedExt, cx, baseY + 0.08, -7.72 - bedExt / 2, bedFloorMat, parent, false, true);
+    bedFloorSlab.userData.noOcclusion = true;
+    // Seamless full-depth bedroom floor overlay for all rooms (Blok A & Blok B)
+    const bedFloorOverlay = this.addBox(3.84, 0.02, bedDepth, cx, baseY + 0.17, bedCenterZ, bedFloorMat, parent, false, true);
+    bedFloorOverlay.userData.noOcclusion = true;
     this.addBox(0.18, 3.08, 0.85 + bedExt, cx - 1.92, baseY + 1.64, -7.75 - bedExt / 2, wallMat, parent);
     this.addBox(0.18, 3.08, 0.85 + bedExt, cx + 1.92, baseY + 1.64, -7.75 - bedExt / 2, wallMat, parent);
 
@@ -1934,7 +1934,8 @@ export class KosWorld {
     const bathFloorMat = isVipB
       ? this.mat(0xffffff, 0.25, makeWarmFloorTexture('#f1f5f9', '#e2e8f0', '#cbd5e1', 5, 4))
       : this.mat(0xbae6fd, 0.42, getRoomSurfaceTexture('bathTile'));
-    this.addBox(3.96, 0.16, bathDepth, cx, baseY + 0.08, bathCenterZ, bathFloorMat, parent, false, true);
+    const bathFloorSlab = this.addBox(3.96, 0.16, bathDepth, cx, baseY + 0.08, bathCenterZ, bathFloorMat, parent, false, true);
+    bathFloorSlab.userData.noOcclusion = true;
     const backWallMesh = this.addBox(3.96, 3.08, 0.18, cx, baseY + 1.64, backZ, wallMat, parent);
     this.addBox(0.18, 3.08, bathDepth, cx - 1.92, baseY + 1.64, bathCenterZ, wallMat, parent);
     this.addBox(0.18, 3.08, bathDepth, cx + 1.92, baseY + 1.64, bathCenterZ, wallMat, parent);

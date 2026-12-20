@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion';
+import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion.ts';
 
 export interface CameraOcclusionHost {
   readonly scene: THREE.Scene;
@@ -84,7 +84,8 @@ export function stepCameraOcclusionFade(
         obj instanceof THREE.InstancedMesh ||
         obj instanceof THREE.Points ||
         obj.name === 'roomDarknessBox' ||
-        obj.name === 'gateBannerPlaceholder'
+        obj.name === 'gateBannerPlaceholder' ||
+        obj.userData?.noOcclusion === true
       ) {
         return;
       }
@@ -92,6 +93,7 @@ export function stepCameraOcclusionFade(
         const p = obj.geometry.parameters;
         obj.getWorldPosition(host.occWorldPos);
         if (
+          !(p.height <= 0.25 && host.occWorldPos.y < 0.5) &&
           isOccluderCandidate({
             width: p.width,
             height: p.height,
