@@ -2727,6 +2727,11 @@ class JuraganKosGame {
         this.transitionToZone('kos');
         break;
       }
+      case 'street_end_locked': {
+        sfx.playAlert();
+        this.toast('🔒 Map belum dibuka (Segera Hadir)', 'warn');
+        break;
+      }
       case 'left_lot_garden_plot': {
         openLeftLotGardenModal(this.leftLotGardenHost(), target.gardenPlotIndex ?? 0);
         break;
@@ -6001,8 +6006,8 @@ class JuraganKosGame {
     this.controls.customWalkBounds = null;
     this.controls.walkTarget = null;
     this.world.scene.add(this.world.playerRoot);
-    this.controls.playerPos.set(-31.2, 0, 6.25);
-    this.controls.charFacingYaw = Math.PI / 2;
+    this.controls.playerPos.set(-10.2, 0, 4.4);
+    this.controls.charFacingYaw = 0;
     this.controls.syncCameraImmediate();
     this.currentTarget = null;
     this.renderer.shadowMap.needsUpdate = true;
@@ -6015,7 +6020,7 @@ class JuraganKosGame {
     this.controls.walkTarget = null;
     this.controls.standUp();
     const fade = this.ensureZoneFadeEl();
-    fade.textContent = target === 'left_lot' ? '← Menuju Lahan Kiri...' : 'Kembali ke KosKita →';
+    fade.textContent = target === 'left_lot' ? '↑ Menuju Lahan Usaha...' : 'Kembali ke KosKita →';
     fade.classList.add('visible');
     sfx.playClick();
 
@@ -6039,9 +6044,9 @@ class JuraganKosGame {
         this.activeZone = 'kos';
         this.world.scene.add(this.world.playerRoot);
         this.controls.customWalkBounds = null;
-        this.controls.playerPos.set(-31.2, 0, 6.25);
-        this.controls.charFacingYaw = Math.PI / 2;
-        this.toast('🏠 Kembali ke KosKita', 'ok');
+        this.controls.playerPos.set(-10.2, 0, 4.4);
+        this.controls.charFacingYaw = 0;
+        this.toast('🏠 Kembali ke KosKita (Gang Samping)', 'ok');
       }
       this.controls.syncCameraImmediate();
       this.currentTarget = null;
