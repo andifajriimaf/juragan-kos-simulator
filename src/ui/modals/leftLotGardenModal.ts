@@ -5,6 +5,7 @@
 import type { DebtAndRiskState, GameState, GardenCropId } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import { sfx } from '../../audio/index.ts';
+import { playActionJuice } from '../hud/actionJuice.ts';
 import {
   GARDEN_CROP_LIST,
   GARDEN_CROPS,
@@ -270,6 +271,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       return;
     }
     sfx.playHarvestPop();
+    playActionJuice({ text: `🎒 +Panen ${res.crop?.name ?? 'Sayur'}`, tone: 'harvest' });
     host.syncGardenVisuals();
     host.playGardenAnim?.('harvest', plotIndex, cropAnimColorHex(res.crop?.id));
     host.syncAndSave();

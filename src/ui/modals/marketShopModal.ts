@@ -19,6 +19,7 @@ import {
   formatRp as formatRupiah,
 } from '../../data/data.ts';
 import { sfx } from '../../audio/index.ts';
+import { playActionJuice } from '../hud/actionJuice.ts';
 import { escapeHtml } from '../html.ts';
 import {
   FERTILIZER_PRICE,
@@ -171,6 +172,7 @@ export function openMarketSeedShopModal(host: MarketShopModalHost): void {
         host.logBankTx(`Beli ${res.quantity}× Bibit ${res.crop.name} (Pasar RT 04)`, -(res.costPaid ?? 0), 'belanja');
       }
       sfx.playCash();
+      playActionJuice({ text: `+${res.quantity} Bibit ${res.crop?.name ?? 'Sayur'}`, tone: 'item' });
       host.syncAndSave();
       host.refreshPhone();
       host.toast(`🌱 Membeli ${res.quantity}× Bibit ${res.crop?.name ?? 'sayur'}! Siap tanam di Lahan Usaha.`);
@@ -191,6 +193,7 @@ export function openMarketSeedShopModal(host: MarketShopModalHost): void {
         host.logBankTx(`Beli ${res.quantity}× Pupuk Subur (Pasar RT 04)`, -(res.costPaid ?? 0), 'belanja');
       }
       sfx.playCash();
+      playActionJuice({ text: `+${res.quantity} Pupuk Subur`, tone: 'item' });
       host.syncAndSave();
       host.refreshPhone();
       host.toast(`🧪 Membeli ${res.quantity}× Pupuk Subur!`);
@@ -295,6 +298,7 @@ export function openMarketFishingShopModal(host: MarketShopModalHost): void {
       host.logBankTx('Beli Joran Pancing Pemula (Pasar RT 04)', -(res.costPaid ?? 0), 'belanja');
     }
     sfx.playCash();
+    playActionJuice({ text: '🎣 +Joran Pemula!', tone: 'fish' });
     host.syncAndSave();
     host.refreshPhone();
     host.toast('🎣 Joran Pancing Pemula terbeli! Sekarang kamu bisa mancing di Danau Lahan Usaha.');
@@ -312,6 +316,7 @@ export function openMarketFishingShopModal(host: MarketShopModalHost): void {
       host.logBankTx('Upgrade Joran Pancing Pro (Pasar RT 04)', -(res.costPaid ?? 0), 'belanja');
     }
     sfx.playCheer();
+    playActionJuice({ text: '✨ Joran Pro Aktif!', tone: 'fish' });
     host.syncAndSave();
     host.refreshPhone();
     host.toast('✨ Joran Pancing Pro aktif! Peluang ikan Langka & Segar makin mantap.');
@@ -329,6 +334,7 @@ export function openMarketFishingShopModal(host: MarketShopModalHost): void {
       host.logBankTx(`Upgrade ${res.spec.name} (Pasar RT 04)`, -(res.costPaid ?? 0), 'belanja');
     }
     sfx.playCheer();
+    playActionJuice({ text: `🎒 ${res.spec?.name ?? 'Tas Baru'} (${res.spec?.capacity ?? 20} slot)`, tone: 'item' });
     host.syncAndSave();
     host.refreshPhone();
     host.toast(`🎒 Tas di-upgrade jadi ${res.spec?.name ?? 'baru'} (${res.spec?.capacity ?? 20} slot)!`);
@@ -384,6 +390,7 @@ function bindMarketFurnitureBuyButtons(host: MarketShopModalHost, reopen: () => 
         host.logBankTx(`Beli ${res.label ?? id} (Pasar RT 04)`, -(res.costPaid ?? 0), 'belanja');
       }
       sfx.playPlace();
+      playActionJuice({ text: `🛍️ +1 ${res.label ?? id}`, tone: 'item' });
       host.syncAndSave();
       host.refreshPhone();
       host.toast(`🛍️ ${res.label ?? id} masuk stok gudang! (Stok: ${res.newStock ?? 1})`);
@@ -482,6 +489,7 @@ export function openMarketElectronicsShopModal(host: MarketShopModalHost): void 
     }
     if (res.cost > 0) host.logBankTx(`Beli ${sprinkler.name} (Pasar RT 04)`, -res.cost, 'belanja');
     sfx.playCheer();
+    playActionJuice({ text: `🚿 ${sprinkler.name} Aktif!`, tone: 'item' });
     host.syncAndSave();
     host.refreshPhone();
     host.toast(`🚿 ${sprinkler.name} aktif di Kebun KosKita!`);
@@ -624,6 +632,7 @@ export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): voi
         host.logBankTx(`Beli ${res.label ?? kind} (Pasar RT 04)`, -(res.costPaid ?? 0), 'belanja');
       }
       sfx.playPlace();
+      playActionJuice({ text: `🪴 +1 ${res.label ?? kind}`, tone: 'item' });
       host.syncAndSave();
       host.refreshPhone();
       host.toast(`🪴 ${res.label} masuk stok! (Stok: ${res.newStock ?? 1})`);
