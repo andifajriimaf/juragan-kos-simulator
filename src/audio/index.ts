@@ -5,17 +5,102 @@ import { SoundEffects } from './effects.ts';
 
 export type { AudioSettings, FootstepSurface } from './core.ts';
 
-/** Game-wide audio facade: one-shot effects plus music, ambience, settings and lifecycle. */
-class SoundEngine extends SoundEffects {
+/**
+ * Game-wide audio facade: one-shot effects plus music, ambience, settings and lifecycle.
+ * Menyusun `SoundEffects` lewat komposisi (bukan `extends`) agar tidak melanggar LSP:
+ * facade hanya meneruskan method yang memang dipakai pemanggil.
+ */
+class SoundEngine {
+  private readonly core: AudioCore;
+  private readonly effects: SoundEffects;
   private readonly ambience: AmbiencePlayer;
   private readonly bgm: BgmPlayer;
 
   constructor() {
-    super(new AudioCore());
+    this.core = new AudioCore();
+    this.effects = new SoundEffects(this.core);
     this.ambience = new AmbiencePlayer(this.core, (surface) => this.playFootstep(surface));
     this.bgm = new BgmPlayer(this.core, this.ambience);
   }
 
+  // ── Efek satu-kali (delegasi ke SoundEffects) ──────────────────────────
+  playFootstep(surface: FootstepSurface = 'tile') {
+    this.effects.playFootstep(surface);
+  }
+
+  playKnock() {
+    this.effects.playKnock();
+  }
+
+  playSwitch(on: boolean) {
+    this.effects.playSwitch(on);
+  }
+
+  playWhatsapp() {
+    this.effects.playWhatsapp();
+  }
+
+  playNpcVoice(gender: 'male' | 'female' = 'male', mood: 'happy' | 'angry' | 'neutral' = 'neutral') {
+    this.effects.playNpcVoice(gender, mood);
+  }
+
+  playLaundryWash() {
+    this.effects.playLaundryWash();
+  }
+
+  playCash() {
+    this.effects.playCash();
+  }
+
+  playClick() {
+    this.effects.playClick();
+  }
+
+  playDoor(open: boolean) {
+    this.effects.playDoor(open);
+  }
+
+  playSweep() {
+    this.effects.playSweep();
+  }
+
+  playRepair() {
+    this.effects.playRepair();
+  }
+
+  playHorn(kind: 'car' | 'motor' = 'car') {
+    this.effects.playHorn(kind);
+  }
+
+  playSizzle(kind: 'fry' | 'fan' = 'fry') {
+    this.effects.playSizzle(kind);
+  }
+
+  playAlert() {
+    this.effects.playAlert();
+  }
+
+  playCheer() {
+    this.effects.playCheer();
+  }
+
+  playThunder(distance = 0.5, pan = 0) {
+    this.effects.playThunder(distance, pan);
+  }
+
+  playWindChime(volume = 1) {
+    this.effects.playWindChime(volume);
+  }
+
+  playBell() {
+    this.effects.playBell();
+  }
+
+  playPlace() {
+    this.effects.playPlace();
+  }
+
+  // ── Pengaturan, BGM, ambience, lifecycle ────────────────────────────────
   public get settings(): AudioSettings {
     return this.core.settings;
   }
