@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeBrickTexture, makeWallTexture, makeWoodTexture } from './stylized';
+import { makeAbandonedBrickTexture, makeBrickTexture, makeWallTexture, makeWoodTexture } from './stylized';
 import { getPropTexture } from './propTextures';
 import { tagInteractable } from './kosUtils';
 import { addPropContactShadow } from './buildingContactShadows';
@@ -21,13 +21,16 @@ export interface YardPropsBuilderHost {
   readonly questMarker: THREE.Group;
   readonly kumuhDecalGroup: THREE.Group;
   readonly currentKosName: string;
-  exteriorFenceMat: THREE.Material | null;
+  exteriorFenceMat: THREE.MeshStandardMaterial | null;
+  gatePillarMat: THREE.MeshStandardMaterial | null;
+  gatePillarCleanTex: THREE.Texture | null;
+  gatePillarAbandonedTex: THREE.Texture | null;
   rightFenceMesh: THREE.Mesh | null;
   gateSignMesh: THREE.Mesh | null;
   oldGardenBench: THREE.Group | null;
   gateBannerMesh: THREE.Object3D | null;
   gateBannerPlaceholder: THREE.Mesh | null;
-  mat(color: number, roughness?: number, map?: THREE.Texture): THREE.Material;
+  mat(color: number, roughness?: number, map?: THREE.Texture, mutable?: boolean): THREE.MeshStandardMaterial;
   addBox(
     w: number,
     h: number,
@@ -45,12 +48,21 @@ export interface YardPropsBuilderHost {
 
 export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   if (!host.exteriorFenceMat) {
-    // Pagar plester bertekstur (sama seperti pagar Blok B setelah dibeli) agar tidak tampak bidang datar
-    host.exteriorFenceMat = host.mat(0xf0dfd0, 0.86, makeWallTexture());
+    // Pagar plester bertekstur (mutable agar aman diganti warna/tekstur saat upgrade cat/tema)
+    host.exteriorFenceMat = host.mat(0xf0dfd0, 0.86, makeWallTexture(), true);
   }
   const wallFenceMat = host.exteriorFenceMat;
-  // Tiang gerbang bata ekspos bertekstur (bukan merah polos)
-  const brickMat = host.mat(0xffffff, 0.84, makeBrickTexture());
+  // Tiang gerbang pintu masuk bata: awalnya kusam/berlumut, jadi bata rapi begitu upgrade cat dibeli
+  if (!host.gatePillarAbandonedTex) {
+    host.gatePillarAbandonedTex = makeAbandonedBrickTexture();
+  }
+  if (!host.gatePillarCleanTex) {
+    host.gatePillarCleanTex = makeBrickTexture();
+  }
+  if (!host.gatePillarMat) {
+    host.gatePillarMat = host.mat(0xb8aea0, 0.94, host.gatePillarAbandonedTex, true);
+  }
+  const brickMat = host.gatePillarMat;
   const fenceCapMat = new THREE.MeshStandardMaterial({
     color: 0x94a3b8,
     roughness: 0.42,

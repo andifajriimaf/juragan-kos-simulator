@@ -1185,6 +1185,92 @@ export function makeBrickTexture(
   return texture;
 }
 
+/**
+ * Tekstur tiang gerbang bata tua/kusam sebelum upgrade cat tembok dibeli:
+ * bata pudar belang, mortar kotor retak, rembesan hujan dari atas, & lumut lembap di bawah.
+ */
+export function makeAbandonedBrickTexture(repX = 1.5, repY = 3.5): THREE.CanvasTexture {
+  const texture = createCanvasTex(
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#6f685c';
+      ctx.fillRect(0, 0, w, h);
+      let seed = 8821;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      const rows = 8;
+      const cols = 4;
+      const rowH = h / rows;
+      const colW = w / cols;
+      const gap = 3.5;
+      const fadedColors = ['#7c5b4b', '#6d5043', '#856554', '#634b3f', '#786355'];
+      for (let r = 0; r < rows; r++) {
+        const offset = (r % 2) * (colW * 0.5);
+        for (let c = -1; c <= cols; c++) {
+          const bx = c * colW + offset + gap * 0.5;
+          const by = r * rowH + gap * 0.5;
+          const bw = colW - gap;
+          const bh = rowH - gap;
+          const toneIdx = Math.abs(r * 13 + c * 7) % fadedColors.length;
+          ctx.fillStyle = fadedColors[toneIdx];
+          ctx.fillRect(bx, by, bw, bh);
+          // Beberapa bata gompal / tambalan semen kusam tidak rata
+          if (((r * 17 + c * 29) & 7) === 0) {
+            ctx.fillStyle = 'rgba(138,132,118,0.58)';
+            ctx.fillRect(bx + 4, by + 3, bw * 0.55, bh * 0.6);
+          }
+          ctx.fillStyle = 'rgba(32,24,18,0.22)';
+          ctx.fillRect(bx, by + bh - 3, bw, 3);
+        }
+      }
+      // Bercak cuaca kusam & debu jalanan
+      for (let i = 0; i < 48; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(64,58,46,0.18)' : 'rgba(160,152,136,0.14)';
+        ctx.fillRect(rand() * (w - 18), rand() * (h - 18), 8 + rand() * 26, 6 + rand() * 22);
+      }
+      // Rembesan air hujan vertikal dari puncak tiang
+      for (let i = 0; i < 12; i++) {
+        const x = rand() * (w - 6);
+        const sh = 42 + rand() * 98;
+        const grd = ctx.createLinearGradient(0, 0, 0, sh);
+        grd.addColorStop(0, 'rgba(44,40,32,0.52)');
+        grd.addColorStop(1, 'rgba(44,40,32,0)');
+        ctx.fillStyle = grd;
+        ctx.fillRect(x, 0, 3 + rand() * 6, sh);
+      }
+      // Lembap & lumut hijau tua merambat dari bawah tiang
+      const moss = ctx.createLinearGradient(0, h * 0.54, 0, h);
+      moss.addColorStop(0, 'rgba(48,62,34,0)');
+      moss.addColorStop(0.55, 'rgba(58,68,40,0.46)');
+      moss.addColorStop(1, 'rgba(36,48,24,0.82)');
+      ctx.fillStyle = moss;
+      ctx.fillRect(0, h * 0.54, w, h * 0.46);
+      // Retakan tipis di plester/mortar tiang
+      ctx.strokeStyle = 'rgba(34,28,22,0.55)';
+      ctx.lineWidth = 1.3;
+      for (let k = 0; k < 5; k++) {
+        let x = rand() * (w - 16);
+        let y = rand() * (h - 32);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        for (let s = 0; s < 5; s++) {
+          x += (rand() - 0.5) * 14;
+          y += 5 + rand() * 12;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    },
+    repX,
+    repY
+  );
+  texture.userData.reliefInvert = true;
+  return texture;
+}
+
 /** Tekstur dinding kos terbengkalai (plester retak, rembesan hujan, lumut bawah, & bata kelupas — 256×256 ringan untuk HP). */
 export function makeAbandonedWallTexture(): THREE.CanvasTexture {
   return createCanvasTex(
