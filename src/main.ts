@@ -5425,6 +5425,7 @@ class JuraganKosGame {
       !this.zoneTransitioning &&
       !this.modalOpen &&
       !this.controls.isSitting &&
+      !this.isSleepingWalk &&
       !this.introCinActive &&
       !this.pakRtIntroLocked;
     const autoZoneTarget = this.portalWalkthrough.update(
