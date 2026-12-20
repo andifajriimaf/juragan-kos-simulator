@@ -89,11 +89,12 @@ export function buildGardenLamps(scene: THREE.Object3D, isMobileGpu: boolean): G
   });
 
   // Titik cahaya hangat dibuat sekali (dua di desktop, satu di HP) — menyala saat gelap/hujan.
+  // Biarkan visible=true permanen (intensity=0 saat siang) agar tidak memicu recompile shader.
   const lights: THREE.PointLight[] = [];
   for (const [lx, ly, lz] of isMobileGpu ? LIGHT_SPOTS_MOBILE : LIGHT_SPOTS_DESKTOP) {
     const pl = new THREE.PointLight(0xffb85c, 0, 9, 1.7);
     pl.position.set(lx, ly, lz);
-    pl.visible = false;
+    pl.visible = true;
     group.add(pl);
     lights.push(pl);
   }
@@ -115,10 +116,8 @@ export function updateGardenLamps(
   if (refs.bulbMat.emissiveIntensity !== glow) {
     refs.bulbMat.emissiveIntensity = glow;
   }
-  const on = light.nightLampIntensity > 0.02;
-  const intensity = light.nightLampIntensity * 0.3;
+  const intensity = light.nightLampIntensity > 0.02 ? light.nightLampIntensity * 0.3 : 0;
   for (const pl of refs.lights) {
     if (pl.intensity !== intensity) pl.intensity = intensity;
-    if (pl.visible !== on) pl.visible = on;
   }
 }

@@ -5169,7 +5169,13 @@ class JuraganKosGame {
         const rushing = this.started && (isSprintingNow || playerStep > 0.085);
         this.shadowActorRefreshTimer -= dt;
         if (moved && !photoModeNow && this.shadowActorRefreshTimer <= 0) {
-          this.shadowActorRefreshTimer = rushing ? 0 : this.isMobileDevice ? 0.2 : 0.08;
+          this.shadowActorRefreshTimer = this.isMobileDevice
+            ? rushing
+              ? 0.14
+              : 0.25
+            : rushing
+              ? 0
+              : 0.08;
           this.renderer.shadowMap.needsUpdate = true;
         }
       }

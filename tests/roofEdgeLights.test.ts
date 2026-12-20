@@ -21,7 +21,7 @@ test('fixture lampu tepi atap dibuat sekali, berbagi material, dan menempel di g
   assert.equal(refs.lights.length, 2);
   assert.equal(refs.bulbMat.emissiveIntensity, 0);
   for (const pl of refs.lights) {
-    assert.equal(pl.visible, false);
+    assert.equal(pl.visible, true);
     assert.equal(pl.intensity, 0);
   }
 
@@ -36,11 +36,11 @@ test('lampu tepi atap menyala saat senja/malam & hujan, dan redup saat siang cer
   const material = refs.bulbMat;
   const childCount = refs.group.children.length;
 
-  // Siang cerah: cozyGlow 0 & lampu mati — tepi atap tetap kalem.
+  // Siang cerah: cozyGlow 0 & lampu mati — tepi atap tetap kalem (visible tetap true agar tidak recompile shader).
   updateRoofEdgeLights(refs, { cozyGlow: 0, bulbGlow: 0.35, nightLampIntensity: 0 });
   assert.equal(refs.bulbMat.emissiveIntensity, 0);
   for (const pl of refs.lights) {
-    assert.equal(pl.visible, false);
+    assert.equal(pl.visible, true);
     assert.equal(pl.intensity, 0);
   }
 
@@ -55,12 +55,15 @@ test('lampu tepi atap menyala saat senja/malam & hujan, dan redup saat siang cer
   // Hujan siang: tetap menyala.
   updateRoofEdgeLights(refs, { cozyGlow: 0.48, bulbGlow: 1.22, nightLampIntensity: 4.2 });
   assert.ok(refs.bulbMat.emissiveIntensity > 0);
-  for (const pl of refs.lights) assert.equal(pl.visible, true);
+  for (const pl of refs.lights) assert.ok(pl.intensity > 0);
 
   // Siang cerah lagi: kembali redup.
   updateRoofEdgeLights(refs, { cozyGlow: 0, bulbGlow: 0.35, nightLampIntensity: 0 });
   assert.equal(refs.bulbMat.emissiveIntensity, 0);
-  for (const pl of refs.lights) assert.equal(pl.visible, false);
+  for (const pl of refs.lights) {
+    assert.equal(pl.visible, true);
+    assert.equal(pl.intensity, 0);
+  }
 
   // Tidak membuat objek/material baru tiap update.
   assert.equal(refs.bulbMat, material);

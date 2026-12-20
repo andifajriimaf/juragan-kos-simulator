@@ -17,7 +17,7 @@ test('lampu taman dibuat sekali, berbagi material & geometri, dan ditempatkan di
   assert.equal(refs.bulbMat.emissiveIntensity, 0);
   assert.equal(refs.lights.length, 2);
   for (const pl of refs.lights) {
-    assert.equal(pl.visible, false);
+    assert.equal(pl.visible, true);
     assert.equal(pl.intensity, 0);
   }
 
@@ -42,18 +42,18 @@ test('lampu taman menyala saat senja/malam & hujan, dan redup saat siang cerah',
   const material = refs.bulbMat;
   const childCount = refs.group.children.length;
 
-  // Siang cerah: tidak ada glow & lampu mati.
+  // Siang cerah: tidak ada glow & intensity=0 (visible tetap true agar tidak recompile shader).
   updateGardenLamps(refs, { cozyGlow: 0, bulbGlow: 0.35, nightLampIntensity: 0 });
   assert.equal(refs.bulbMat.emissiveIntensity, 0);
   for (const pl of refs.lights) {
-    assert.equal(pl.visible, false);
+    assert.equal(pl.visible, true);
     assert.equal(pl.intensity, 0);
   }
 
   // Senja awal: intensitas lampu mulai naik pelan sebelum cozyGlow penuh.
   updateGardenLamps(refs, { cozyGlow: 0, bulbGlow: 1.22, nightLampIntensity: 1.6 });
   assert.ok(refs.bulbMat.emissiveIntensity > 0);
-  for (const pl of refs.lights) assert.equal(pl.visible, true);
+  for (const pl of refs.lights) assert.ok(pl.intensity > 0);
 
   // Malam: menyala hangat.
   updateGardenLamps(refs, { cozyGlow: 0.58, bulbGlow: 1.22, nightLampIntensity: 8.5 });
@@ -66,12 +66,15 @@ test('lampu taman menyala saat senja/malam & hujan, dan redup saat siang cerah',
   // Hujan siang: tetap menyala.
   updateGardenLamps(refs, { cozyGlow: 0.48, bulbGlow: 1.22, nightLampIntensity: 4.2 });
   assert.ok(refs.bulbMat.emissiveIntensity > 0);
-  for (const pl of refs.lights) assert.equal(pl.visible, true);
+  for (const pl of refs.lights) assert.ok(pl.intensity > 0);
 
   // Siang cerah lagi: kembali redup.
   updateGardenLamps(refs, { cozyGlow: 0, bulbGlow: 0.35, nightLampIntensity: 0 });
   assert.equal(refs.bulbMat.emissiveIntensity, 0);
-  for (const pl of refs.lights) assert.equal(pl.visible, false);
+  for (const pl of refs.lights) {
+    assert.equal(pl.visible, true);
+    assert.equal(pl.intensity, 0);
+  }
 
   // Tidak membuat objek/material baru tiap update.
   assert.equal(refs.bulbMat, material);

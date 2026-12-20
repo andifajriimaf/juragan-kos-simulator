@@ -62,11 +62,13 @@ export function buildRoofEdgeLights(roofGroup: THREE.Group, isMobileGpu: boolean
   group.add(housings, bulbs);
 
   // Titik cahaya hangat dibuat sekali (dua di desktop, satu di HP) supaya tepi atap terasa hangat.
+  // Biarkan visible=true permanen (cukup atur intensity=0 saat siang) agar Three.js tidak
+  // merekompilasi ulang semua shader scene saat senja/malam/hujan.
   const lights: THREE.PointLight[] = [];
   for (const lx of isMobileGpu ? [0] : [-3.4, 3.4]) {
     const pl = new THREE.PointLight(0xffb85c, 0, 10, 1.6);
     pl.position.set(lx, 2.92, -0.62);
-    pl.visible = false;
+    pl.visible = true;
     group.add(pl);
     lights.push(pl);
   }
@@ -85,10 +87,8 @@ export function updateRoofEdgeLights(
   if (refs.bulbMat.emissiveIntensity !== glow) {
     refs.bulbMat.emissiveIntensity = glow;
   }
-  const on = light.nightLampIntensity > 0.02;
-  const intensity = light.nightLampIntensity * 0.35;
+  const intensity = light.nightLampIntensity > 0.02 ? light.nightLampIntensity * 0.35 : 0;
   for (const pl of refs.lights) {
     if (pl.intensity !== intensity) pl.intensity = intensity;
-    if (pl.visible !== on) pl.visible = on;
   }
 }

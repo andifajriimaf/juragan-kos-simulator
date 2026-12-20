@@ -19,141 +19,142 @@ export interface StreetLifeHost {
   buildRealisticMotorbike(bodyColor: number, helmetColor: number): { group: THREE.Group; wheels: THREE.Object3D[] };
 }
 
+/** Jeda antar-GLB kendaraan agar decode + splitCarWheelsIntoPivots tidak bikin freeze saat awal game. */
+function waitStreetMs(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => resolve());
+      } else {
+        resolve();
+      }
+    }, ms);
+  });
+}
+
 /** Membangun lalu lintas kendaraan & pejalan kaki di jalan raya depan kos. */
 export function buildStreetLifeWorld(host: StreetLifeHost): void {
-  const { gltfLoader, bikeSlots } = buildStreetVehicles(host);
-  buildStreetMotorbikes(host, gltfLoader, bikeSlots);
-  buildStreetPedestrians(host);
-}
-
-function buildStreetVehicles(host: StreetLifeHost): { gltfLoader: ReturnType<typeof createGltfLoader>; bikeSlots: { group: THREE.Group; color: number; vehicleRefIdx: number }[] } {
   const { audiSlots, jeepSlots, bikeSlots } = createProceduralStreetVehicles(host);
   const gltfLoader = createGltfLoader();
-  const mountCarGlb = (
-    url: string,
-    slots: { group: THREE.Group; color: number; vehicleRefIdx: number }[]
-  ) => {
-    gltfLoader.load(
-      url,
-      (gltf) => {
-        const template = gltf.scene;
-        for (const slot of slots) {
-          const clone = template.clone(true);
-          const paintMat = host.isMobileGpu
-            ? new THREE.MeshStandardMaterial({
-                color: slot.color,
-                roughness: 0.22,
-                metalness: 0.55,
-              })
-            : new THREE.MeshPhysicalMaterial({
-                color: slot.color,
-                roughness: 0.18,
-                metalness: 0.55,
-                clearcoat: 0.92,
-                clearcoatRoughness: 0.1,
-              });
-          clone.traverse((child) => {
-            if (!(child instanceof THREE.Mesh)) return;
-            child.castShadow = true;
-            child.receiveShadow = true;
-            if (child.name === 'CarPaint') {
-              child.material = paintMat;
-            } else if (child.name === 'Headlights') {
-              child.material = new THREE.MeshStandardMaterial({
-                color: 0xfffbeb,
-                emissive: 0xfff6cc,
-                emissiveIntensity: 1.6,
-                roughness: 0.18,
-              });
-            } else if (child.name === 'Taillights') {
-              child.material = new THREE.MeshStandardMaterial({
-                color: 0xdc2626,
-                emissive: 0xef4444,
-                emissiveIntensity: 1.5,
-                roughness: 0.2,
-              });
-            }
-          });
-          const wheels = splitCarWheelsIntoPivots(host, clone);
-          while (slot.group.children.length > 0) {
-            slot.group.remove(slot.group.children[0]);
-          }
-          slot.group.add(clone);
-          host.trafficVehicles[slot.vehicleRefIdx].wheels = wheels;
-        }
-      },
-      undefined,
-      () => {}
-    );
-  };
+  buildStreetPedestrians(host);
 
-  mountCarGlb('./models/vehicles/audi_rs_q8.glb', audiSlots);
-  mountCarGlb('./models/vehicles/jeep_compass.glb', jeepSlots);
-  return { gltfLoader, bikeSlots };
+  // Tunda & antrekan upgrade GLB kendaraan (~1,2 dtk setelah boot) supaya start game mulus.
+  void (async () => {
+    await waitStreetMs(host.isMobileGpu ? 1600 : 900);
+    await mountCarGlbAsync(host, gltfLoader, './models/vehicles/audi_rs_q8.glb', audiSlots);
+    await waitStreetMs(host.isMobileGpu ? 450 : 250);
+    await mountCarGlbAsync(host, gltfLoader, './models/vehicles/jeep_compass.glb', jeepSlots);
+    await waitStreetMs(host.isMobileGpu ? 450 : 250);
+    await mountMotorbikeGlbAsync(host, gltfLoader, bikeSlots);
+  })();
 }
 
-function buildStreetMotorbikes(host: StreetLifeHost, gltfLoader: ReturnType<typeof createGltfLoader>, bikeSlots: { group: THREE.Group; color: number; vehicleRefIdx: number }[]): void {
-  // Load realistic sport motorcycle (.glb) for road bikes while keeping seated rider & spinning wheels!
-  gltfLoader.load(
-    './models/vehicles/motor_sport.glb',
-    (gltf) => {
-      const template = gltf.scene;
-      for (const slot of bikeSlots) {
-        const clone = template.clone(true);
-        const paintMat = host.isMobileGpu
-          ? new THREE.MeshStandardMaterial({
-              color: slot.color,
-              roughness: 0.24,
-              metalness: 0.52,
-            })
-          : new THREE.MeshPhysicalMaterial({
-              color: slot.color,
-              roughness: 0.2,
-              metalness: 0.55,
-              clearcoat: 0.9,
-              clearcoatRoughness: 0.12,
-            });
-        clone.traverse((child) => {
-          if (!(child instanceof THREE.Mesh)) return;
-          child.castShadow = true;
-          child.receiveShadow = true;
-          const mats = Array.isArray(child.material) ? child.material : [child.material];
-          const mapped = mats.map((m) => (m?.name === 'BikePaint' ? paintMat : m));
-          child.material = Array.isArray(child.material) ? mapped : mapped[0];
-        });
-        // Extract front & rear wheel pivots (pneu & pneu_arr are Groups containing tire + rim) so bike tires spin smoothly!
-        clone.updateMatrixWorld(true);
-        const bikeWheels: THREE.Object3D[] = [];
-        for (const wheelGroupName of ['pneu', 'pneu_arr']) {
-          const wObj = clone.getObjectByName(wheelGroupName);
-          if (!wObj || !wObj.parent) continue;
-          const parentObj = wObj.parent;
-          const box = new THREE.Box3().setFromObject(wObj);
-          if (box.isEmpty()) continue;
-          const worldCenter = new THREE.Vector3();
-          box.getCenter(worldCenter);
-          const localCenter = parentObj.worldToLocal(worldCenter.clone());
-          const pivot = new THREE.Group();
-          pivot.position.copy(localCenter);
-          pivot.userData.spinAxis = 'x';
-          pivot.userData.spinDir = -1;
-          parentObj.add(pivot);
-          pivot.updateMatrixWorld(true);
-          pivot.attach(wObj);
-          bikeWheels.push(pivot);
+async function mountCarGlbAsync(
+  host: StreetLifeHost,
+  gltfLoader: ReturnType<typeof createGltfLoader>,
+  url: string,
+  slots: { group: THREE.Group; color: number; vehicleRefIdx: number }[]
+): Promise<void> {
+  try {
+    const gltf = await gltfLoader.loadAsync(url);
+    const template = gltf.scene;
+    for (const slot of slots) {
+      const clone = template.clone(true);
+      const paintMat = new THREE.MeshStandardMaterial({
+        color: slot.color,
+        roughness: 0.22,
+        metalness: 0.55,
+      });
+      clone.traverse((child) => {
+        if (!(child instanceof THREE.Mesh)) return;
+        child.castShadow = !host.isMobileGpu;
+        child.receiveShadow = true;
+        if (child.name === 'CarPaint') {
+          child.material = paintMat;
+        } else if (child.name === 'Headlights') {
+          child.material = new THREE.MeshStandardMaterial({
+            color: 0xfffbeb,
+            emissive: 0xfff6cc,
+            emissiveIntensity: 1.6,
+            roughness: 0.18,
+          });
+        } else if (child.name === 'Taillights') {
+          child.material = new THREE.MeshStandardMaterial({
+            color: 0xdc2626,
+            emissive: 0xef4444,
+            emissiveIntensity: 1.5,
+            roughness: 0.2,
+          });
         }
-        const rider = slot.group.getObjectByName('BikeRider');
-        while (slot.group.children.length > 0) {
-          slot.group.remove(slot.group.children[0]);
-        }
-        slot.group.add(clone);
-        if (rider) slot.group.add(rider);
-        host.trafficVehicles[slot.vehicleRefIdx].wheels = bikeWheels;
+      });
+      const wheels = splitCarWheelsIntoPivots(host, clone);
+      while (slot.group.children.length > 0) {
+        slot.group.remove(slot.group.children[0]);
       }
-    },
-    undefined,
-    () => {}
-  );
+      slot.group.add(clone);
+      host.trafficVehicles[slot.vehicleRefIdx].wheels = wheels;
+    }
+  } catch {
+    // Tetap pakai kendaraan prosedural bila GLB gagal dimuat.
+  }
+}
+
+async function mountMotorbikeGlbAsync(
+  host: StreetLifeHost,
+  gltfLoader: ReturnType<typeof createGltfLoader>,
+  bikeSlots: { group: THREE.Group; color: number; vehicleRefIdx: number }[]
+): Promise<void> {
+  // Load realistic sport motorcycle (.glb) for road bikes while keeping seated rider & spinning wheels!
+  try {
+    const gltf = await gltfLoader.loadAsync('./models/vehicles/motor_sport.glb');
+    const template = gltf.scene;
+    for (const slot of bikeSlots) {
+      const clone = template.clone(true);
+      const paintMat = new THREE.MeshStandardMaterial({
+        color: slot.color,
+        roughness: 0.24,
+        metalness: 0.52,
+      });
+      clone.traverse((child) => {
+        if (!(child instanceof THREE.Mesh)) return;
+        child.castShadow = !host.isMobileGpu;
+        child.receiveShadow = true;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        const mapped = mats.map((m) => (m?.name === 'BikePaint' ? paintMat : m));
+        child.material = Array.isArray(child.material) ? mapped : mapped[0];
+      });
+      // Extract front & rear wheel pivots (pneu & pneu_arr are Groups containing tire + rim) so bike tires spin smoothly!
+      clone.updateMatrixWorld(true);
+      const bikeWheels: THREE.Object3D[] = [];
+      for (const wheelGroupName of ['pneu', 'pneu_arr']) {
+        const wObj = clone.getObjectByName(wheelGroupName);
+        if (!wObj || !wObj.parent) continue;
+        const parentObj = wObj.parent;
+        const box = new THREE.Box3().setFromObject(wObj);
+        if (box.isEmpty()) continue;
+        const worldCenter = new THREE.Vector3();
+        box.getCenter(worldCenter);
+        const localCenter = parentObj.worldToLocal(worldCenter.clone());
+        const pivot = new THREE.Group();
+        pivot.position.copy(localCenter);
+        pivot.userData.spinAxis = 'x';
+        pivot.userData.spinDir = -1;
+        parentObj.add(pivot);
+        pivot.updateMatrixWorld(true);
+        pivot.attach(wObj);
+        bikeWheels.push(pivot);
+      }
+      const rider = slot.group.getObjectByName('BikeRider');
+      while (slot.group.children.length > 0) {
+        slot.group.remove(slot.group.children[0]);
+      }
+      slot.group.add(clone);
+      if (rider) slot.group.add(rider);
+      host.trafficVehicles[slot.vehicleRefIdx].wheels = bikeWheels;
+    }
+  } catch {
+    // Tetap pakai motor prosedural bila GLB gagal dimuat.
+  }
 }
 
 function buildStreetPedestrians(host: StreetLifeHost): void {
