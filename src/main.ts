@@ -354,6 +354,7 @@ class JuraganKosGame {
   private graphicsLite = false;
   private timeSpeed: 1 | 2 | 3 = 1;
   private started = false;
+  private retentionWelcomePending = false;
   private titleScreenFrozen = false;
   private titleBootFramesLeft = 45;
   private introWalkActive = false;
@@ -790,6 +791,9 @@ class JuraganKosGame {
     window.addEventListener('pageshow', () => {
       // Kembali dari bfcache/background: pastikan AudioContext & BGM hidup lagi.
       sfx.resumeFromBackground();
+      if (this.started && ensureStoryProgress(this.state).prologueSeen) {
+        this.maybeShowRetentionWelcomeModal();
+      }
     }, { signal: this.uiAbort.signal });
     let lastAssetErrToastAt = 0;
     window.addEventListener('kos-asset-error', () => {
@@ -809,6 +813,9 @@ class JuraganKosGame {
         sfx.pauseForBackground();
       } else {
         sfx.resumeFromBackground();
+        if (this.started && ensureStoryProgress(this.state).prologueSeen) {
+          this.maybeShowRetentionWelcomeModal();
+        }
       }
     }, { signal: this.uiAbort.signal });
     // Android / WebView Hardware Back guard: tutup modal/HP aktif atau buka Menu Pause (jangan langsung keluar game).
@@ -970,11 +977,16 @@ class JuraganKosGame {
   }
 
   private flushSaveNow() {
+    if (this.started && !this.retentionWelcomePending) {
+      touchLastSeenTimestamp(this.state, Date.now());
+    }
     this.saveOrchestrator.flushSaveNow();
   }
 
   private save() {
-    touchLastSeenTimestamp(this.state, Date.now());
+    if (this.started && !this.retentionWelcomePending) {
+      touchLastSeenTimestamp(this.state, Date.now());
+    }
     this.saveOrchestrator.save();
   }
 
@@ -1574,8 +1586,10 @@ class JuraganKosGame {
       this.lockLandscapeNow();
       const sp = ensureStoryProgress(this.state);
       if (!sp.prologueSeen) {
+        this.retentionWelcomePending = false;
         this.startIntroCutscene();
       } else {
+        this.retentionWelcomePending = true;
         this.toast(`Selamat datang, ${this.state.player.name}!`);
         window.setTimeout(() => {
           if (!this.maybeShowRetentionWelcomeModal()) {
@@ -1588,6 +1602,7 @@ class JuraganKosGame {
   /** Tampilkan modal ringkas klaim Offline Income & Daily Login Streak (1×/hari) untuk pemain yang kembali. */
   private maybeShowRetentionWelcomeModal(): boolean {
     if (this.modalOpen || this.pakRtIntroLocked) return false;
+    this.retentionWelcomePending = false;
     const now = Date.now();
     const offline = computeOfflineIncome(this.state, now);
     const daily = checkDailyLoginReward(this.state, now);
