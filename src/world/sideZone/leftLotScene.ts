@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
 import type { LeftLotGardenState, LeftLotShippingBinState } from '../../types';
 import { makeCanvasTexture, tagInteractable } from '../kosUtils';
-import { makeCrackedCementTexture, makeGrassTexture, makeWallTexture, makeWoodTexture } from '../stylized';
+import { makeCrackedCementTexture, makeGrassTexture, makeRoofTexture, makeWallTexture, makeWoodTexture } from '../stylized';
 import { disposeObject3D } from '../disposeObject';
 import { GardenPlotBuilder } from './gardenPlotBuilder';
 import { FishingPondBuilder } from './fishingPondBuilder';
@@ -68,6 +68,10 @@ export class LeftLotZone {
   private readonly shippingBin: ShippingBinBuilder;
 
   private grassMat!: THREE.MeshStandardMaterial;
+  private pavingMat!: THREE.MeshStandardMaterial;
+  private roofMat!: THREE.MeshStandardMaterial;
+  private roofSnowMat!: THREE.MeshStandardMaterial;
+  private readonly roofSnowCaps = new THREE.Group();
   private treeLeafMats: THREE.MeshStandardMaterial[] = [];
   private rainPoints!: THREE.Points;
   private snowPoints!: THREE.Points;
@@ -78,6 +82,8 @@ export class LeftLotZone {
   private activeWeather: LeftLotWeather = 'sunny';
   private lastLightingBucket = -1;
   private snowPhase = 0;
+  private rainWetness = 0;
+  private snowCover = 0;
 
   constructor() {
     this.scene.background = this.skyColor;
@@ -101,11 +107,24 @@ export class LeftLotZone {
     this.sunLight.shadow.normalBias = 0.025;
     this.scene.add(this.sunLight);
 
-    // Satu tekstur plester dipakai ulang untuk bahu jalan, batu tepi, pijakan, & batu alam (hemat memori HP).
+    // Satu tekstur plester & genteng dipakai ulang agar hemat memori HP.
     const plasterTex = makeWallTexture();
+    const roofTex = makeRoofTexture();
+    roofTex.repeat.set(2, 1);
+    this.roofMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.86,
+      metalness: 0.04,
+      map: roofTex,
+    });
+    this.roofSnowCaps.name = 'left-lot-roof-snow-caps';
+    this.roofSnowCaps.visible = false;
+    this.scene.add(this.roofSnowCaps);
+
     this.buildGroundAndVillagePath(plasterTex);
     this.buildEmptyLotFenceAndSign();
     this.buildReturnPortal();
+    this.buildRoofSnowCaps();
     this.buildPerimeterTrees();
     this.buildLotNatureDetails(plasterTex);
     this.buildWeatherParticles();
@@ -190,8 +209,8 @@ export class LeftLotZone {
     pavingTex.repeat.set(16, 2.2);
 
     // Jalan gang kampung Z = 5.0..10.6 (permukaan atas Y = +0.03, jelas di atas rumput -0.04)
-    const pavingMat = new THREE.MeshStandardMaterial({ map: pavingTex, roughness: 0.9 });
-    this.addBox(64, 0.06, 5.6, 0, 0.0, 7.8, pavingMat, this.scene, false, true);
+    this.pavingMat = new THREE.MeshStandardMaterial({ map: pavingTex, roughness: 0.9 });
+    this.addBox(64, 0.06, 5.6, 0, 0.0, 7.8, this.pavingMat, this.scene, false, true);
 
     // Bahu jalan tanah/kerikil tipis di sisi utara (Z = 4.6..5.0) & selatan (Z = 10.6..11.2)
     // Tidak tumpang tindih XZ dengan paving & permukaan atas Y = +0.005 (nol z-fighting)
@@ -210,14 +229,15 @@ export class LeftLotZone {
       this.scene.add(stone);
     }
 
-    // Batu pijakan santai dari gerbang masuk menuju kebun & dermaga pancing (Y = +0.03)
+    // Batu pijakan santai dari gerbang masuk melingkari depan kebun menuju dermaga danau pancing (Y = +0.03)
     const stepMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.88, map: plasterTex });
     const steppingStones: readonly [number, number][] = [
-      [0.2, 1.15],
-      [1.3, 0.65],
-      [2.6, 0.15],
-      [3.75, -0.65],
-      [4.25, -1.65],
+      [0.5, 1.35],
+      [1.85, 1.35],
+      [3.15, 1.05],
+      [4.0, -0.05],
+      [4.3, -1.15],
+      [4.4, -2.15],
     ];
     for (const [bx, bz] of steppingStones) {
       this.addBox(0.72, 0.04, 0.52, bx, 0.01, bz, stepMat, this.scene, false, true);
@@ -274,11 +294,12 @@ export class LeftLotZone {
       });
     };
 
+    // Pagar kayu memagari sisi barat, selatan (kiri & tepi gerbang), dan utara area kebun,
+    // lalu terbuka alami menghadap Danau Pancing penuh di sisi timur-utara.
     addFenceSpan(-12.4, 4.65, -2.8, 4.65);
-    addFenceSpan(2.8, 4.65, 9.4, 4.65);
-    addFenceSpan(-12.4, -8.8, 9.4, -8.8);
+    addFenceSpan(2.8, 4.65, 5.1, 4.65);
+    addFenceSpan(-12.4, -8.8, 5.1, -8.8);
     addFenceSpan(-12.4, -8.8, -12.4, 4.65);
-    addFenceSpan(9.4, -8.8, 9.4, 4.65);
 
     // Papan nama kayu cozy di samping pintu masuk
     const signTex = makeCanvasTexture(380, 190, (ctx, w, h) => {
@@ -296,7 +317,7 @@ export class LeftLotZone {
       ctx.fillText('LAHAN KIRI', w / 2, 74);
       ctx.fillStyle = '#44403c';
       ctx.font = 'bold 21px sans-serif';
-      ctx.fillText('KEBUN & SUNGAI PANCING', w / 2, 128);
+      ctx.fillText('KEBUN & DANAU PANCING', w / 2, 128);
       // Sentuhan daun kecil di bawah teks
       ctx.strokeStyle = 'rgba(101, 163, 13, 0.65)';
       ctx.lineWidth = 5;
@@ -307,7 +328,7 @@ export class LeftLotZone {
     });
     const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.75 });
     const signGroup = new THREE.Group();
-    signGroup.position.set(4.3, 0, 3.85);
+    signGroup.position.set(3.85, 0, 3.85);
     this.addBox(0.12, 1.45, 0.12, -0.75, 0.72, 0, postMat, signGroup, true, true);
     this.addBox(0.12, 1.45, 0.12, 0.75, 0.72, 0, postMat, signGroup, true, true);
     this.addBox(0.18, 0.06, 0.18, -0.75, 1.47, 0, woodMat, signGroup, true, true);
@@ -318,6 +339,11 @@ export class LeftLotZone {
     this.addBox(2.05, 0.09, 0.13, 0, 0.75, 0, woodMat, signGroup, true, true);
     this.addBox(0.09, 1.09, 0.13, -0.98, 1.25, 0, woodMat, signGroup, true, true);
     this.addBox(0.09, 1.09, 0.13, 0.98, 1.25, 0, woodMat, signGroup, true, true);
+    // Atap genteng kecil peneduh papan nama (ikut basah saat hujan & bersalju saat salju)
+    const signRoofFront = this.addBox(2.26, 0.08, 0.42, 0, 1.9, 0.17, this.roofMat, signGroup, true, true);
+    signRoofFront.rotation.x = 0.28;
+    const signRoofBack = this.addBox(2.26, 0.08, 0.42, 0, 1.9, -0.17, this.roofMat, signGroup, true, true);
+    signRoofBack.rotation.x = -0.28;
     this.scene.add(signGroup);
   }
 
@@ -340,6 +366,12 @@ export class LeftLotZone {
     this.addBox(0.22, 3.1, 0.22, 0, 1.55, 4.95, woodPostMat, rg, true, true);
     this.addBox(0.22, 3.1, 0.22, 0, 1.55, 10.65, woodPostMat, rg, true, true);
     this.addBox(0.26, 0.22, 6.2, 0, 3.05, 7.8, woodBeamMat, rg, true, true);
+    // Atap genteng kampung di atas gapura (ikut kilau basah saat hujan & tutup salju saat salju)
+    const gateRoofWest = this.addBox(0.86, 0.09, 6.55, -0.36, 3.3, 7.8, this.roofMat, rg, true, true);
+    gateRoofWest.rotation.z = 0.3;
+    const gateRoofEast = this.addBox(0.86, 0.09, 6.55, 0.36, 3.3, 7.8, this.roofMat, rg, true, true);
+    gateRoofEast.rotation.z = -0.3;
+    this.addBox(0.18, 0.12, 6.6, 0, 3.45, 7.8, this.roofMat, rg, true, true);
 
     // Papan penunjuk arah "KOSKITA →" menghadap Lahan Kiri
     const returnSignTex = makeCanvasTexture(320, 120, (ctx, w, h) => {
@@ -385,6 +417,33 @@ export class LeftLotZone {
     this.scene.add(lg);
   }
 
+  /** Tutup salju lembut di genteng gapura & atap papan nama (nol z-fighting, fade halus). */
+  private buildRoofSnowCaps(): void {
+    this.roofSnowMat = new THREE.MeshStandardMaterial({
+      color: 0xeef6ff,
+      roughness: 0.92,
+      transparent: true,
+      opacity: 0,
+    });
+    const snowMat = this.roofSnowMat;
+    // Salju di kedua lereng genteng gapura (x = 13.5, z = 7.8, terpisah +0.075 m dari genteng)
+    const gateWestSnow = this.addBox(0.84, 0.06, 6.48, 13.5 - 0.38, 3.375, 7.8, snowMat, this.roofSnowCaps, false, true);
+    gateWestSnow.rotation.z = 0.3;
+    const gateEastSnow = this.addBox(0.84, 0.06, 6.48, 13.5 + 0.38, 3.375, 7.8, snowMat, this.roofSnowCaps, false, true);
+    gateEastSnow.rotation.z = -0.3;
+    const gateRidgeSnow = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 6.4, 4, 8), snowMat);
+    gateRidgeSnow.rotation.x = Math.PI / 2;
+    gateRidgeSnow.position.set(13.5, 3.55, 7.8);
+    gateRidgeSnow.receiveShadow = true;
+    this.roofSnowCaps.add(gateRidgeSnow);
+
+    // Salju di atap genteng papan nama "LAHAN KIRI" (x = 3.85, z = 3.85)
+    const signFrontSnow = this.addBox(2.24, 0.055, 0.4, 3.85, 1.97, 3.85 + 0.19, snowMat, this.roofSnowCaps, false, true);
+    signFrontSnow.rotation.x = 0.28;
+    const signBackSnow = this.addBox(2.24, 0.055, 0.4, 3.85, 1.97, 3.85 - 0.19, snowMat, this.roofSnowCaps, false, true);
+    signBackSnow.rotation.x = -0.28;
+  }
+
   private buildPerimeterTrees(): void {
     const trunkMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -411,7 +470,7 @@ export class LeftLotZone {
       [-15.2, 1.2, 0.95],
       [-8.5, -12.2, 1.15],
       [0.5, -12.5, 1.0],
-      [11.2, -11.5, 1.1],
+      [3.6, -11.8, 1.08],
       [-11.5, 16.5, 1.0],
       [-1.5, 17.2, 1.12],
       [9.5, 16.2, 0.96],
@@ -499,26 +558,25 @@ export class LeftLotZone {
       }
     };
 
-    // Tepi dalam pagar: hindari bedeng kebun, sungai pancing, jalan masuk kerikil, batu pijakan, & papan nama.
+    // Tepi dalam pagar: hindari bedeng kebun, danau/dermaga pancing, jalan masuk kerikil, batu pijakan, & papan nama.
     const inGardenBed = (x: number, z: number) =>
       (Math.abs(x + 5.2) < 1.95 || Math.abs(x - 1.6) < 1.95) &&
       (Math.abs(z + 0.4) < 1.3 || Math.abs(z + 4.8) < 1.3);
-    const inFishingStream = (x: number, z: number) => x > 4.9 && x < 9.3 && z < 2.3;
+    const inFishingLake = (x: number, z: number) => x > 4.45 && z < 4.45;
     const onSteppingStones = (x: number, z: number) =>
-      x > -0.2 && x < 4.7 && z > -1.95 && z < 1.4;
-    scatter(120, -12.0, 9.0, -8.4, 4.2, (x, z) => {
+      x > -0.2 && x < 4.75 && z > -2.35 && z < 1.4;
+    scatter(110, -12.0, 4.6, -8.4, 4.2, (x, z) => {
       if (Math.abs(x) < 3.3 && z > 1.1) return false;
-      if (Math.abs(x - 4.3) < 1.4 && Math.abs(z - 3.85) < 0.8) return false;
+      if (Math.abs(x - 3.85) < 1.4 && Math.abs(z - 3.85) < 0.8) return false;
       // Area kotak panen (shipping bin) di kiri pintu masuk
       if (x > -4.4 && x < -1.9 && z > 2.5 && z < 4.0) return false;
-      if (inGardenBed(x, z) || inFishingStream(x, z) || onSteppingStones(x, z)) return false;
+      if (inGardenBed(x, z) || inFishingLake(x, z) || onSteppingStones(x, z)) return false;
       return true;
     });
-    // Padang rumput belakang pagar (kecuali alur sungai) & seberang jalan gang.
-    scatter(70, -19, 15, -15.5, -9.6, (x, z) => !(x > 4.9 && x < 9.3 && z > -12.8));
+    // Padang rumput belakang pagar sisi kebun (kecuali danau luas di sisi timur) & seberang jalan gang.
+    scatter(60, -19, 4.5, -15.5, -9.6, () => true);
     scatter(55, -19, 15, 17.9, 21.8, () => true);
     scatter(30, -17.5, -13.4, -8.5, 4.4, () => true);
-    scatter(30, 10.4, 15.5, -8.5, 4.4, () => true);
 
     const inst = new THREE.InstancedMesh(bladeGeo, tuftMat, positions.length);
     inst.name = 'left-lot-wild-grass';
@@ -550,10 +608,7 @@ export class LeftLotZone {
     });
     const rockSpots: readonly [number, number, number, number, number][] = [
       [-13.9, -9.5, 0.55, 0.34, 0.46],
-      [11.2, -9.3, 0.68, 0.42, 0.56],
       [-14.2, 1.6, 0.42, 0.26, 0.38],
-      [11.6, 2.8, 0.5, 0.3, 0.42],
-      [13.6, -3.4, 0.46, 0.28, 0.4],
       [-6.6, -10.6, 0.5, 0.3, 0.44],
       [2.4, -11.0, 0.42, 0.26, 0.36],
       [6.8, 19.6, 0.45, 0.27, 0.38],
@@ -646,6 +701,7 @@ export class LeftLotZone {
       this.activeWeather = w;
       this.rainPoints.visible = isRain;
       this.snowPoints.visible = isSnow;
+      this.fishingPond.syncWeather(w);
       if (isSnow) {
         this.grassMat.color.setHex(0xdcebf7);
         for (let i = 0; i < this.treeLeafMats.length; i++) {
@@ -719,11 +775,36 @@ export class LeftLotZone {
     this.hemiLight.groundColor.copy(this.hemiGround);
   }
 
-  /** Update animasi air sungai & partikel hujan/salju (nol alokasi). */
+  /** Update animasi air/es danau, basah genteng/jalan saat hujan, tutup salju genteng, & partikel (nol alokasi). */
   public update(dt: number): void {
     if (dt <= 0) return;
     const safeDt = dt < 0.2 ? dt : 0.016;
     this.fishingPond.update(safeDt);
+
+    // Animasi kilau basah genteng & jalan paving saat hujan (mengering pelan saat reda, nol alokasi)
+    const isRain = this.activeWeather === 'rain';
+    const targetWet = isRain ? 1 : 0;
+    if (isRain || this.rainWetness > 0.001) {
+      this.rainWetness += (targetWet - this.rainWetness) * Math.min(1, safeDt * (isRain ? 0.9 : 0.45));
+      if (!isRain && this.rainWetness < 0.002) this.rainWetness = 0;
+      const w = this.rainWetness;
+      this.roofMat.roughness = 0.86 - w * 0.54;
+      this.roofMat.metalness = 0.04 + w * 0.16;
+      this.roofMat.color.setRGB(1 - w * 0.24, 1 - w * 0.22, 1 - w * 0.18);
+      this.pavingMat.roughness = 0.9 - w * 0.65;
+      this.pavingMat.metalness = w * 0.2;
+      this.pavingMat.color.setRGB(1 - w * 0.26, 1 - w * 0.24, 1 - w * 0.2);
+    }
+
+    // Animasi tutup salju di genteng gapura & papan nama (menebal halus saat salju, mencair saat cerah/hujan)
+    const isSnow = this.activeWeather === 'snow';
+    const targetSnow = isSnow ? 1 : 0;
+    if (isSnow || this.snowCover > 0.001) {
+      this.snowCover += (targetSnow - this.snowCover) * Math.min(1, safeDt * (isSnow ? 1.1 : 1.6));
+      if (!isSnow && this.snowCover < 0.01) this.snowCover = 0;
+      this.roofSnowCaps.visible = this.snowCover > 0.02;
+      this.roofSnowMat.opacity = this.snowCover;
+    }
 
     if (this.rainPoints.visible) {
       const pos = this.rainPositions;
