@@ -19,7 +19,6 @@ import {
 import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadState } from './game/save/saveState';
 import {
   canUseKosTheme,
-  getNextExpansionReminder,
   groundFloorFullyOccupied,
   isRoomFloorFull,
 } from './game/progressionRules';
@@ -69,7 +68,6 @@ import {
 import { TENANT_SIDE_STORIES } from './story/sideStories';
 import { CHARACTER_ARCS } from './story/arcs';
 import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './story/endings';
-import { STORY_MILESTONES } from './story/milestones';
 import { applyRatingDelta, BILLING_CYCLE_DAYS, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
 import { decideRentDay } from './game/economy/rentDay';
 import { sfx } from './audio';
@@ -85,6 +83,7 @@ import { DialogueChoice, NpcDialogueUI } from './ui/dialogue/NpcDialogueUI';
 import { JuraganPhoneUI, makeUniqueNpcAvatar } from './ui/phone/JuraganPhoneUI';
 import type { PhoneCallbacks } from './ui/phone/JuraganPhoneUI';
 import { createSaveOrchestrator, type SaveOrchestrator } from './game/save/saveOrchestration';
+import { checkExpansionReminders as runExpansionReminders, checkStoryMilestones as runStoryMilestones, type StoryReminderHost } from './story/storyReminders';
 import { createPhoneCallbacks, type PhoneCallbacksHost } from './ui/phone/phoneCallbacks';
 import { bindMainHudButtons, bindPauseMenuButtons, type HudBindingsHost } from './ui/hudButtonBindings';
 import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
@@ -4314,120 +4313,54 @@ class JuraganKosGame {
     this.toast(DAILY_TASKS_ALL_DONE_TOAST);
   }
 
-  private checkExpansionReminders() {
-    if (!this.started || this.modalOpen || this.dialogue.visible || this.phone.visible || this.pakRtIntroLocked) {
-      return;
-    }
-    const sp = ensureStoryProgress(this.state);
-    if (!sp.prologueSeen) return;
-    if (this.checkDay1IntroBeats(sp)) return;
-    const reminder = getNextExpansionReminder(this.state);
-    if (!reminder) return;
-
-    if (!this.state.seenExpansionReminders) this.state.seenExpansionReminders = [];
-    this.state.seenExpansionReminders.push(reminder.id);
-    this.save();
-    sfx.playCash();
-
-    const kosName = this.state.kosName || 'KosKita';
-    const playerName = this.state.player.name || 'Juragan';
-    const choices: DialogueChoice[] = [
-      {
-        label: reminder.actionLabel,
-        sublabel: reminder.actionSublabel,
-        tone: 'success',
-        onSelect: () => {
-          this.closeDialogueAndResume();
-          if (reminder.actionTarget === 'renovasi') {
-            this.phone.renovasiFilter = 'ekspansi';
-            this.openPhone('renovasi');
-          } else if (reminder.actionTarget === 'adjacent_lot') {
-            this.controls.teleportTo(15.2, 0, 6.7, Math.PI);
-            this.toast('Kamu sudah di depan Papan Tanah Dijual Blok B — klik papan untuk beli!', 'ok');
-          } else if (reminder.actionTarget === 'side_business') {
-            this.openSideBusinessModal();
-          }
-        },
+  /** Host pengingat ekspansi & momen cerita (isi modul di `./story/storyReminders.ts`). */
+  private storyReminderHost(): StoryReminderHost {
+    const self = this;
+    return {
+      get started() {
+        return self.started;
       },
-      {
-        label: reminder.dismissLabel,
-        tone: 'default',
-        onSelect: () => {
-          this.closeDialogueAndResume();
-          queueMicrotask(() => this.checkExpansionReminders());
-        },
+      get modalOpen() {
+        return self.modalOpen;
       },
-    ];
-
-    const pakRtPortrait: QuaterniusCharOptions = {
-      gender: 'male',
-      outfitStyle: 'batik',
-      skinColor: 0xd9a074,
-      hairColor: 0x334155,
-      shirtColor: 0x7c2d12,
-      pantsColor: 0x1e293b,
-      accessory: 'peci',
+      get dialogueVisible() {
+        return self.dialogue.visible;
+      },
+      get phoneVisible() {
+        return self.phone.visible;
+      },
+      get pakRtIntroLocked() {
+        return self.pakRtIntroLocked;
+      },
+      get state() {
+        return self.state;
+      },
+      kosNameOr: (fallback) => self.state.kosName || fallback,
+      playerNameOr: (fallback) => self.state.player.name || fallback,
+      save: () => this.save(),
+      updateHUD: () => this.updateHUD(),
+      toast: (msg, tone) => this.toast(msg, tone),
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      openRpgDialogue: (cfg) => this.openRpgDialogue(cfg),
+      closeDialogueAndResume: () => this.closeDialogueAndResume(),
+      openPhone: (tab) => this.openPhone(tab),
+      setRenovasiFilter: (filter) => {
+        this.phone.renovasiFilter = filter;
+      },
+      openSideBusinessModal: () => this.openSideBusinessModal(),
+      teleportTo: (x, y, z, yaw) => this.controls.teleportTo(x, y, z, yaw),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      checkDay1IntroBeats: (sp) => this.checkDay1IntroBeats(sp),
     };
-    this.openRpgDialogue({
-      speakerName: 'Pak RT Hendra',
-      speakerRole: reminder.role,
-      portrait: pakRtPortrait,
-      text: reminder.text(kosName, playerName),
-      choices,
-      onClose: () => {
-        queueMicrotask(() => this.checkExpansionReminders());
-      },
-    });
+  }
+
+  private checkExpansionReminders() {
+    runExpansionReminders(this.storyReminderHost());
   }
 
   private checkStoryMilestones() {
-    if (this.modalOpen || this.dialogue.visible || this.phone.visible) return;
-    const sp = ensureStoryProgress(this.state);
-    if (!sp.prologueSeen) return;
-    if (!sp.seenMilestones) sp.seenMilestones = [];
-    const next = STORY_MILESTONES.find(
-      (m) => !sp.seenMilestones!.includes(m.id) && m.isTriggered(this.state)
-    );
-    if (!next) return;
-
-    sp.seenMilestones.push(next.id);
-    if (next.rewardMoney) {
-      this.state.money += next.rewardMoney;
-      this.state.totalEarned += next.rewardMoney;
-      this.logBankTx(`Cerita: ${next.title}`, next.rewardMoney, 'lainnya');
-    }
-    if (next.rewardRating) {
-      this.state.rating = Math.min(5.0, +(this.state.rating + next.rewardRating).toFixed(2));
-    }
-    this.save();
-    this.updateHUD();
-    sfx.playCash();
-
-    const rewardBits: string[] = [];
-    if (next.rewardMoney) rewardBits.push(`+${formatRupiah(next.rewardMoney)}`);
-    if (next.rewardRating) rewardBits.push(`+${next.rewardRating.toFixed(2)}★`);
-
-    this.openModal(
-      next.title,
-      `
-        <div class="dialog-bubble" style="background:#fffbeb;border-color:#fde68a;">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-            <span style="font-size:28px;line-height:1;">${next.avatarEmoji}</span>
-            <div>
-              <div style="font-weight:800;font-size:15px;color:#1e293b;">${next.speaker}</div>
-              <div style="font-size:12px;color:#64748b;">${next.speakerRole}</div>
-            </div>
-          </div>
-          <p style="margin:0;line-height:1.55;font-size:14px;color:#334155;">${next.body(this.state.kosName || 'Kos Sejahtera')}</p>
-        </div>
-        ${rewardBits.length > 0 ? `<div class="ds-bill-note" style="background:#dcfce7;border-color:#86efac;color:#166534;">🎁 Hadiah Momen Cerita: <b>${rewardBits.join(' · ')}</b></div>` : ''}
-        <button class="btn-primary" id="btn-milestone-ok">Lanjutkan Perjalanan!</button>
-      `
-    );
-    document.getElementById('btn-milestone-ok')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.closeModal();
-    });
+    runStoryMilestones(this.storyReminderHost());
   }
 
   private updateHUD() {
