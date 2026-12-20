@@ -128,6 +128,8 @@ import { syncStaffActorsVisual } from './staffActorSync';
 import { updateQuestMarkerSystem, type QuestMarkerHost } from './questMarkerSystem';
 import { buildLuxuryElevatorGroup } from './elevatorBuilder';
 import { buildCheapUpgradesGroup } from './cheapUpgradesBuilder';
+import { buildLuxuryFacadeGroup } from './luxuryFacadeBuilder';
+import { buildFloor2BlockAGroup } from './floor2Builder';
 import {
   syncLaundryCustomersVisuals,
   type DepartingLaundryCustomerEntry,
@@ -2059,8 +2061,8 @@ export class KosWorld {
     const floor2Y = 3.18;
     this.buildCheapUpgrades(woodMat, darkWoodMat);
     this.buildGardenPonds(wallCream, woodMat, darkWoodMat, roofTileMat);
-    this.buildLuxuryFacade(wallCream, woodMat, darkWoodMat, roofTileMat, steelMat, marbleMat, goldMat, teakMat, ledStripMat);
-    this.buildFloor2BlockA(wallCream, woodMat, darkWoodMat, roofTileMat, steelMat, marbleMat, goldMat, teakMat, ledStripMat, floor2Y);
+    this.buildLuxuryFacade(steelMat, marbleMat, goldMat, teakMat, ledStripMat);
+    this.buildFloor2BlockA(wallCream, woodMat, darkWoodMat, steelMat, floor2Y);
     this.buildBlockBExpansion(wallCream, woodMat, darkWoodMat, roofTileMat, steelMat, marbleMat, goldMat, teakMat, ledStripMat, floor2Y);
   }
 
@@ -2313,183 +2315,55 @@ export class KosWorld {
     );
   }
 
-  private buildLuxuryFacade(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material, steelMat: THREE.Material, marbleMat: THREE.Material, goldMat: THREE.Material, teakMat: THREE.Material, ledStripMat: THREE.Material) {
-    // 2. RENOVASI KOS MEWAH MODERN (sleek resort-style luxury architecture: full marble pillars, warm LED strips, designer planters, grand entrance!)
-    this.fasadMewahGroup.visible = false;
-    // Modern dark-slate architectural fascia + warm teak wood louvers + continuous warm LED strip!
-    this.addBox(12.8, 0.56, 0.22, 0, 3.05, -1.18, steelMat, this.fasadMewahGroup);
-    this.addBox(12.6, 0.07, 0.07, 0, 2.77, -1.08, ledStripMat, this.fasadMewahGroup);
-    this.addBox(12.8, 0.06, 0.24, 0, 3.34, -1.16, goldMat, this.fasadMewahGroup);
-    for (let sx = -5.8; sx <= 5.8; sx += 0.34) {
-      this.addBox(0.11, 0.44, 0.09, sx, 3.05, -1.06, teakMat, this.fasadMewahGroup);
-    }
-    // Full-height white marble pillars with gold capitals, base plinths & dual warm LED sconces!
-    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-      this.addBox(0.42, 2.9, 0.42, px, 1.52, -1.25, marbleMat, this.fasadMewahGroup);
-      this.addBox(0.48, 0.14, 0.48, px, 0.16, -1.25, steelMat, this.fasadMewahGroup);
-      this.addBox(0.46, 0.07, 0.46, px, 0.88, -1.25, goldMat, this.fasadMewahGroup);
-      this.addBox(0.46, 0.07, 0.46, px, 2.75, -1.25, goldMat, this.fasadMewahGroup);
-      // Warm architectural up/down LED wall sconce
-      this.addBox(0.13, 0.32, 0.14, px, 2.05, -1.01, steelMat, this.fasadMewahGroup);
-      const ledTop = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
-      ledTop.position.set(px, 2.22, -0.98);
-      this.fasadMewahGroup.add(ledTop);
-      const ledBot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
-      ledBot.position.set(px, 1.88, -0.98);
-      this.fasadMewahGroup.add(ledBot);
-    }
-    // Designer marble planter box on Blok A left veranda only (right side kept completely clear behind central pond!)
-    for (const px of [-4.0]) {
-      this.addBox(1.15, 0.44, 0.46, px, 0.28, -0.78, marbleMat, this.fasadMewahGroup);
-      this.addBox(1.18, 0.05, 0.48, px, 0.48, -0.78, goldMat, this.fasadMewahGroup);
-      this.colliders.push({
-        minX: px - 0.62,
-        maxX: px + 0.62,
-        minZ: -1.06,
-        maxZ: -0.5,
-        floor: 1,
-        requireFasadMewah: true,
-      });
-      for (const ox of [-0.32, 0, 0.32]) {
-        const bush = new THREE.Mesh(
-          new THREE.SphereGeometry(0.24, 12, 10),
-          this.mat(0x15803d, 0.7)
-        );
-        bush.position.set(px + ox, 0.64, -0.78);
-        bush.scale.set(1, 1.25, 0.9);
-        this.fasadMewahGroup.add(bush);
-      }
-    }
-    // Matching luxury white-marble pillars + gold trim + warm LED sconces for Lantai 2 (auto-shown when both Lantai 2 & Kos Mewah are active!)
-    this.floor2LuxPillars.visible = false;
-    const f2Y = 3.18;
-    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-      this.addBox(0.42, 2.95, 0.42, px, f2Y + 1.54, -1.25, marbleMat, this.floor2LuxPillars);
-      this.addBox(0.48, 0.14, 0.48, px, f2Y + 0.18, -1.25, steelMat, this.floor2LuxPillars);
-      this.addBox(0.46, 0.07, 0.46, px, f2Y + 0.92, -1.25, goldMat, this.floor2LuxPillars);
-      this.addBox(0.46, 0.07, 0.46, px, f2Y + 2.78, -1.25, goldMat, this.floor2LuxPillars);
-      this.addBox(0.13, 0.32, 0.14, px, f2Y + 2.05, -1.01, steelMat, this.floor2LuxPillars);
-      const ledTop2 = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
-      ledTop2.position.set(px, f2Y + 2.22, -0.98);
-      this.floor2LuxPillars.add(ledTop2);
-      const ledBot2 = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
-      ledBot2.position.set(px, f2Y + 1.88, -0.98);
-      this.floor2LuxPillars.add(ledBot2);
-    }
-    this.addBox(12.6, 0.07, 0.07, 0, f2Y + 2.96, -1.08, ledStripMat, this.floor2LuxPillars);
-    this.secondFloorGroup.add(this.floor2LuxPillars);
-    // Modern luxury dark-marble fence cap + grand illuminated gate pillars with gold bands
-    this.addBox(6.4, 0.14, 0.42, -4.8, 1.22, 5.9, steelMat, this.fasadMewahGroup);
-    this.addBox(6.4, 0.05, 0.44, -4.8, 1.3, 5.9, goldMat, this.fasadMewahGroup);
-    this.addBox(6.4, 0.14, 0.42, 4.8, 1.22, 5.9, steelMat, this.fasadMewahGroup);
-    this.addBox(6.4, 0.05, 0.44, 4.8, 1.3, 5.9, goldMat, this.fasadMewahGroup);
-    for (const gx of [-1.75, 1.75]) {
-      this.addBox(0.56, 2.35, 0.56, gx, 1.18, 5.9, marbleMat, this.fasadMewahGroup);
-      this.addBox(0.6, 0.08, 0.6, gx, 2.35, 5.9, goldMat, this.fasadMewahGroup);
-      const gateLamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.32), ledStripMat);
-      gateLamp.position.set(gx, 2.52, 5.9);
-      this.fasadMewahGroup.add(gateLamp);
-    }
-    // Luxury gold-trimmed residence board (dynamically updated with kosName!)
-    const resSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.6, 0.98),
-      new THREE.MeshBasicMaterial({ map: this.makeResidenceSignTexture(this.currentKosName), transparent: true })
+  /** Fasad Kos Mewah (pilar marmer, LED, planter, pagar gerbang, papan nama) — isinya di `./luxuryFacadeBuilder.ts`. */
+  private buildLuxuryFacade(steelMat: THREE.Material, marbleMat: THREE.Material, goldMat: THREE.Material, teakMat: THREE.Material, ledStripMat: THREE.Material) {
+    const self = this;
+    buildLuxuryFacadeGroup(
+      {
+        scene: this.scene,
+        colliders: this.colliders,
+        fasadMewahGroup: this.fasadMewahGroup,
+        floor2LuxPillars: this.floor2LuxPillars,
+        secondFloorGroup: this.secondFloorGroup,
+        get currentKosName() { return self.currentKosName; },
+        get resSignMesh() { return self.resSignMesh; },
+        set resSignMesh(v) { self.resSignMesh = v; },
+        makeResidenceSignTexture: (name) => this.makeResidenceSignTexture(name),
+        mat: (color, roughness, map) => this.mat(color, roughness, map),
+        addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
+          this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
+      },
+      steelMat,
+      marbleMat,
+      goldMat,
+      teakMat,
+      ledStripMat
     );
-    resSign.position.set(0, 3.38, -1.0);
-    this.resSignMesh = resSign;
-    this.fasadMewahGroup.add(resSign);
-    this.scene.add(this.fasadMewahGroup);
   }
 
-  private buildFloor2BlockA(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material, steelMat: THREE.Material, marbleMat: THREE.Material, goldMat: THREE.Material, teakMat: THREE.Material, ledStripMat: THREE.Material, floor2Y: number) {
-    // 3. LANTAI 2 (2nd Story: Balcony, Walkable Staircase, & Rooms 201–203)
-    this.secondFloorGroup.visible = false;
-    // 2nd-floor slab + balcony deck (shares starterVerandaMat so Kos Theme colors apply seamlessly)
-    const floor2DeckMat = this.starterVerandaMat ?? this.mat(0xe7e5e4, 0.78);
-    this.addBox(12.6, 0.22, 6.45, 0, floor2Y, -4.35, floor2DeckMat, this.secondFloorGroup);
-    // Landing bridge flush with 2nd-floor slab & Room 201 wall (zero gap!) + safety guard rails
-    this.addBox(1.88, 0.22, 2.48, -6.74, floor2Y, -2.35, floor2DeckMat, this.secondFloorGroup);
-    // Back safety railing on landing (flush with Room 201 front wall line)
-    this.addBox(1.75, 0.95, 0.08, -6.8, floor2Y + 0.52, -3.54, steelMat, this.secondFloorGroup);
-    // Left safety railing on landing
-    this.addBox(0.08, 0.95, 2.44, -7.62, floor2Y + 0.52, -2.34, steelMat, this.secondFloorGroup);
-    // Right safety railing on 2nd-floor balcony (hidden automatically once Blok B Lantai 2 skybridge connects!)
-    this.floor2RightRailMesh = this.addBox(0.08, 0.95, 2.35, 6.22, floor2Y + 0.52, -2.35, steelMat, this.secondFloorGroup);
-    // Outer side, rear, & divider walls for 2nd floor — full-depth cream exterior matching front facade uniformly!
-    this.addBox(0.22, 3.2, 7.25, -6.0, floor2Y + 1.65, -7.08, wallCream, this.secondFloorGroup);
-    this.addBox(0.22, 3.2, 7.25, 6.0, floor2Y + 1.65, -7.08, wallCream, this.secondFloorGroup);
-    this.addBox(12.22, 3.2, 0.18, 0, floor2Y + 1.65, -10.68, wallCream, this.secondFloorGroup);
-    this.addBox(0.18, 3.18, 4.0, -2.0, floor2Y + 1.65, -5.5, wallCream, this.secondFloorGroup);
-    this.addBox(0.18, 3.18, 4.0, 2.0, floor2Y + 1.65, -5.5, wallCream, this.secondFloorGroup);
-    // 2nd-floor veranda pillars, wooden knee-braces, stone wall plinth & sleek railing (open at left stair entrance)
-    const f2PlinthMat = this.mat(0x64748b, 0.88);
-    for (const [segMinX, segMaxX] of [
-      [-6.05, -4.62],
-      [-3.38, -0.62],
-      [0.62, 3.38],
-      [4.62, 6.05],
-    ] as const) {
-      const w = segMaxX - segMinX;
-      this.addBox(w, 0.22, 0.06, (segMinX + segMaxX) / 2, floor2Y + 0.25, -3.37, f2PlinthMat, this.secondFloorGroup, false, true);
-    }
-    this.addBox(12.24, 0.16, 0.2, 0, floor2Y + 3.06, -1.25, darkWoodMat, this.secondFloorGroup);
-    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 3.1, 14), woodMat);
-      p.position.set(px, floor2Y + 1.6, -1.25);
-      this.floor2BasePillars.add(p);
-      this.addBox(0.32, 0.09, 0.32, px, floor2Y + 2.98, -1.25, darkWoodMat, this.floor2BasePillars, false, false);
-      for (const dir of [-1, 1] as const) {
-        if ((px === -6.0 && dir === -1) || (px === 6.0 && dir === 1)) continue;
-        const brace = this.addBox(0.36, 0.07, 0.075, px + dir * 0.2, floor2Y + 2.83, -1.25, darkWoodMat, this.floor2BasePillars, false, false);
-        brace.rotation.z = dir * 0.72;
-      }
-    }
-    this.secondFloorGroup.add(this.floor2BasePillars);
-    this.addBox(12.2, 0.08, 0.08, 0, floor2Y + 0.98, -1.22, darkWoodMat, this.secondFloorGroup);
-    this.addBox(12.2, 0.05, 0.05, 0, floor2Y + 0.52, -1.22, steelMat, this.secondFloorGroup);
-    for (let bx = -5.8; bx <= 5.8; bx += 0.65) {
-      this.addBox(0.05, 0.92, 0.05, bx, floor2Y + 0.5, -1.22, steelMat, this.secondFloorGroup);
-    }
-    // Realistic exterior staircase on the left side with side stringers, handrails & balusters on BOTH sides!
-    const railMat = this.mat(0x1f2937, 0.45);
-    const stairRunZ = 1.5 - 10 * 0.28; // -1.3
-    const stairRiseY = 0.22 + 10 * 0.295; // 3.17
-    const stairLen = Math.hypot(1.5 - stairRunZ + 0.35, stairRiseY);
-    const stairSlope = Math.atan2(stairRiseY, 1.5 - stairRunZ);
-    for (let s = 0; s < 11; s++) {
-      const sy = 0.22 + s * 0.295;
-      const sz = 1.5 - s * 0.28;
-      // Solid wooden step + dark riser flush with side wall (zero gap!)
-      this.addBox(1.56, 0.14, 0.36, -6.82, sy, sz, woodMat, this.secondFloorGroup);
-      this.addBox(1.52, 0.26, 0.06, -6.82, sy - 0.14, sz - 0.14, darkWoodMat, this.secondFloorGroup);
-      // Vertical handrail posts (balusters) on BOTH left (-7.58) and right (-6.04) sides every 2 steps
-      if (s % 2 === 0 || s === 10) {
-        this.addBox(0.06, 0.98, 0.06, -7.58, sy + 0.52, sz, railMat, this.secondFloorGroup);
-        this.addBox(0.06, 0.98, 0.06, -6.04, sy + 0.52, sz, railMat, this.secondFloorGroup);
-      }
-    }
-    // Sloped top handrails & side stringer beams on BOTH left and right sides!
-    [-7.58, -6.04].forEach((rx) => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, stairLen), darkWoodMat);
-      rail.position.set(rx, stairRiseY / 2 + 0.98, (1.5 + stairRunZ) / 2);
-      rail.rotation.x = stairSlope;
-      this.secondFloorGroup.add(rail);
-
-      const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, stairLen), railMat);
-      midRail.position.set(rx, stairRiseY / 2 + 0.54, (1.5 + stairRunZ) / 2);
-      midRail.rotation.x = stairSlope;
-      this.secondFloorGroup.add(midRail);
-
-      const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, stairLen), darkWoodMat);
-      stringer.position.set(rx, stairRiseY / 2 + 0.04, (1.5 + stairRunZ) / 2);
-      stringer.rotation.x = stairSlope;
-      this.secondFloorGroup.add(stringer);
-    });
-    // Build upstairs rooms 201, 202, 203 (indices 3, 4, 5) with floor-2 colliders!
-    [-4.0, 0.0, 4.0].forEach((cx, i) => {
-      this.buildRoomFrontAndInterior(cx, 3 + i, 201 + i, wallCream, woodMat, darkWoodMat, this.secondFloorGroup, floor2Y, true, 2, 'A');
-    });
-    this.scene.add(this.secondFloorGroup);
+  /** Lantai 2 Blok A (slab, balkon, pilar, tangga, kamar 201–203) — isinya di `./floor2Builder.ts`. */
+  private buildFloor2BlockA(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, steelMat: THREE.Material, floor2Y: number) {
+    const self = this;
+    buildFloor2BlockAGroup(
+      {
+        scene: this.scene,
+        secondFloorGroup: this.secondFloorGroup,
+        floor2BasePillars: this.floor2BasePillars,
+        get starterVerandaMat() { return self.starterVerandaMat; },
+        get floor2RightRailMesh() { return self.floor2RightRailMesh; },
+        set floor2RightRailMesh(v) { self.floor2RightRailMesh = v; },
+        mat: (color, roughness, map) => this.mat(color, roughness, map),
+        addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
+          this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
+        buildRoomFrontAndInterior: (cx, idx, roomNum, wc, wm, dwm, parent, baseY, addColliders, floor, block) =>
+          this.buildRoomFrontAndInterior(cx, idx, roomNum, wc, wm, dwm, parent, baseY, addColliders, floor, block),
+      },
+      wallCream,
+      woodMat,
+      darkWoodMat,
+      steelMat,
+      floor2Y
+    );
   }
 
   private buildBlockBExpansion(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material, steelMat: THREE.Material, marbleMat: THREE.Material, goldMat: THREE.Material, teakMat: THREE.Material, ledStripMat: THREE.Material, floor2Y: number) {
