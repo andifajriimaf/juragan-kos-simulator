@@ -2,6 +2,7 @@ import { generateProspectiveTenant } from '../../data/data.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { isStaffOnStrike } from '../../game/economy/staffSalary.ts';
 import { runUjangMorningAutomation } from '../../game/core/automationUpgrades.ts';
+import { isProspectiveArrivalWindowOpen } from '../../game/core/gameClockTick.ts';
 import { groundFloorFullyOccupied, isRoomFloorFull } from '../../game/progressionRules.ts';
 import { createRandomComplaintForRoom } from '../../game/tenant/complaints.ts';
 import { CHARACTER_ARCS } from '../../story/arcs.ts';
@@ -124,8 +125,22 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
     }
   }
 
-  // Spawn new prospective tenant (prefer Named Arc tenants first, affected by Rating Tier & Kos Melati & Bad Review!)
+  // Mulai Hari 2+ (setelah intro/penghuni pertama): pagi 06.00–12.00 bebas tanpa calon penyewa
+  // supaya Juragan bisa fokus urus Lahan Usaha dulu; calon penyewa akan datang siang–malam (12.00–20.00).
   const hasEmptyRoom = rooms.some((r) => !r.tenant);
+  const canSpawnAtMorning =
+    Boolean(st.testMode) || isProspectiveArrivalWindowOpen(st.day, st.timeOfDay, st.tenantsServed);
+  if (!canSpawnAtMorning) {
+    st.prospectiveTenant = null;
+    st.prospectiveArrivedDay = undefined;
+    st.prospectiveArrivedHour = undefined;
+    if (hasEmptyRoom) {
+      events.push('Calon penyewa kos mulai berdatangan siang–malam (12.00–20.00) — pagi ini leluasa urus Lahan Usaha dulu!');
+    }
+    return;
+  }
+
+  // Spawn new prospective tenant (testMode atau masih dalam jendela intro)
   const hasACRoom = rooms.some((r) => !r.tenant && Boolean(r.furniture.ac));
   const tierFinal = getRatingTierInfo(st.rating);
   let spawnChance = Math.min(1, 0.85 * tierFinal.spawnMultiplier);

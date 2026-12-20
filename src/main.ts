@@ -95,11 +95,13 @@ import {
   YARD_DECOR_CATALOG,
 } from './data/data';
 import {
+  createNamedArcTenant,
   ensureStoryProgress,
   getActiveChapter,
   getCurrentPlayerLevel,
   getRivalStats,
   MAX_STORY_LEVEL,
+  pickNextNamedArcForChapter,
   syncAlumni,
 } from './story/story';
 import { TENANT_SIDE_STORIES } from './story/sideStories';
@@ -246,7 +248,12 @@ import {
   tickSpontaneousComplaintState,
   type SpontaneousComplaintHost,
 } from './game/tenant/spontaneousComplaint';
-import { tickGameClockState, type GameClockTickHost } from './game/core/gameClockTick';
+import {
+  getProspectiveArrivalRateMultiplier,
+  isProspectiveArrivalWindowOpen,
+  tickGameClockState,
+  type GameClockTickHost,
+} from './game/core/gameClockTick';
 import { tickNightGuestEventsState, type NightGuestTickHost } from './game/core/nightGuestTick';
 import {
   updatePlayerAudioAndEnergyState,
@@ -4572,13 +4579,39 @@ class JuraganKosGame {
     if (this.state.day === 1 && this.state.tenantsServed === 0 && this.state.rooms.some((r) => r.lampBroken)) {
       return;
     }
-    // Daytime arrival window 08:00 - 20:00, only when at least 1 empty room has a bed ready
-    if (this.state.timeOfDay < 8 || this.state.timeOfDay >= 20) return;
+    // Hari 2+: calon penyewa hanya datang siang–malam (12.00–21.00) agar pagi bebas urus Lahan Usaha;
+    // Hari 1 / belum terima penghuni pertama tetap boleh datang sejak 08.00.
+    if (!isProspectiveArrivalWindowOpen(this.state.day, this.state.timeOfDay, this.state.tenantsServed)) return;
     const hasReadyRoom = this.state.rooms.some((r) => !r.tenant && roomHasBed(r));
     if (!hasReadyRoom) return;
 
-    this.prospectiveSpawnTimer -= dt * (this.state.promoDiscountActive ? 2.0 : 1.0);
+    const risk = this.ensureRisk();
+    const arrivalRate = getProspectiveArrivalRateMultiplier({
+      promoDiscountActive: this.state.promoDiscountActive,
+      bannerInstalled: this.state.bannerInstalled,
+      badReviewPenaltyUntilDay: risk.badReviewPenaltyUntilDay,
+      day: this.state.day,
+    });
+    this.prospectiveSpawnTimer -= dt * arrivalRate;
     if (this.prospectiveSpawnTimer <= 0) {
+      const sp = ensureStoryProgress(this.state);
+      const nextNamed =
+        this.state.day > 1 && sp.namedArcProspectDay !== this.state.day
+          ? pickNextNamedArcForChapter(this.state)
+          : null;
+      if (nextNamed) {
+        sp.namedArcProspectDay = this.state.day;
+        this.state.prospectiveTenant = createNamedArcTenant(nextNamed, this.getAvailableRoomRents());
+        this.state.prospectiveArrivedDay = this.state.day;
+        this.state.prospectiveArrivedHour = this.state.timeOfDay;
+        this.prospectiveSpawnTimer = (26 + Math.random() * 10) * this.getKosAttractivenessDelayFactor();
+        sfx.playBell();
+        this.toast(
+          `⭐ Calon anak kos spesial (${this.state.prospectiveTenant.name} — ${CHARACTER_ARCS[nextNamed].roleLabel}) mendekati gerbang depan!`
+        );
+        this.syncAndSave();
+        return;
+      }
       const hasACRoom = this.state.rooms.some((r) => !r.tenant && Boolean(r.furniture.ac));
       this.state.prospectiveTenant = generateProspectiveTenant(
         hasACRoom,
