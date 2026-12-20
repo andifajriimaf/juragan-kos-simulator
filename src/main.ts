@@ -194,6 +194,7 @@ import {
   type SpontaneousComplaintHost,
 } from './game/tenant/spontaneousComplaint';
 import { tickGameClockState, type GameClockTickHost } from './game/core/gameClockTick';
+import { tickNightGuestEventsState, type NightGuestTickHost } from './game/core/nightGuestTick';
 import {
   updatePlayerAudioAndEnergyState,
   type PlayerAudioEnergyHost,
@@ -5195,53 +5196,24 @@ class JuraganKosGame {
     return tickGameClockState(host, dt);
   }
 
+  private _nightGuestTickHost: NightGuestTickHost | null = null;
+
+  /** Event tamu jam malam (patroli 20:00 & penertiban Kang Ujang) — isinya di `./game/core/nightGuestTick.ts`. */
   private tickNightGuestEvents(prevHour: number, curHour: number): void {
-      // Tamu malam tidak boleh tersisa di pagi/siang hari (06:00-19:30)
-      if (this.state.nightGuest.active && this.state.timeOfDay >= 6 && this.state.timeOfDay < 19.5) {
-        this.state.nightGuest.active = false;
-        this.world.despawnNightGuestImmediate();
-      }
-
-      // Night patrol event at 20:00 if tenants exist
-      if (prevHour < 20 && curHour >= 20 && !this.state.nightGuest.active) {
-        const occupied = this.state.rooms.filter((r) => r.tenant);
-        const guestChance = this.state.upgrades.cctv_gerbang ? 0.25 : 0.6;
-        if (occupied.length > 0 && Math.random() < guestChance) {
-          const picked = occupied[Math.floor(Math.random() * occupied.length)];
-          const pickedIdx = this.state.rooms.indexOf(picked);
-          this.state.nightGuest = {
-            active: true,
-            roomIndex: Math.max(0, pickedIdx),
-            name: 'Tamu Jam Malam',
-          };
-          sfx.playAlert();
-          this.toast(`Patroli Malam: ada tamu mencurigakan di depan Kamar ${picked.id}!`, 'danger');
-          this.world.syncState(this.state);
-        }
-      }
-
-      // Kang Ujang automatically confronts & expels unauthorized night guests during duty hours (06:00-23:00)!
-      if (
-        this.state.staffHired &&
-        this.state.nightGuest.active &&
-        this.state.timeOfDay >= 6 &&
-        this.state.timeOfDay < 23 &&
-        this.world.isStaffNearNightGuest()
-      ) {
-        this.state.nightGuest.active = false;
-        this.clampRating(0.15);
-        sfx.playBell();
-        this.world.playStaffGesture('shake', 1.1);
-        this.world.playNightGuestGesture('shake', 1.1);
-        this.toast('Kang Ujang berhasil menertibkan & memulangkan tamu jam malam! (+Rating)');
-        // Aturan 5: kerja selesai dikabarkan sendiri lewat WA, tanpa disuruh.
-        this.pushWaSimple(
-          Math.max(0, this.state.nightGuest.roomIndex),
-          'Juragan, tamu jam malam tanpa izin sudah saya tertibkan & pulangkan. Kos aman lagi 👍',
-          { name: 'Kang Ujang', role: 'Penjaga & Kebersihan Kos' }
-        );
-        this.syncAndSave();
-      }
+    let host = this._nightGuestTickHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get state() { return self.state; },
+        get world() { return self.world; },
+        clampRating: (delta) => this.clampRating(delta),
+        toast: (msg, variant) => this.toast(msg, variant),
+        pushWaSimple: (roomIndex, text, senderOverride) => this.pushWaSimple(roomIndex, text, senderOverride),
+        syncAndSave: () => this.syncAndSave(),
+      };
+      this._nightGuestTickHost = host;
+    }
+    tickNightGuestEventsState(host, prevHour, curHour);
   }
 
   private tickHourChangeEvents(prevHour: number, curHour: number): void {
