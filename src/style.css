@@ -8669,7 +8669,7 @@ body.reduce-motion *::after {
   position: fixed;
   left: auto;
   right: calc(max(16px, env(safe-area-inset-right)) + 76px);
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px);
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 130px);
   transform: none;
   z-index: 82;
   display: flex;
@@ -8690,7 +8690,7 @@ body.auto-landscape-rotated > #carry-plant-bar {
   position: absolute !important;
   left: auto;
   right: calc(max(12px, env(safe-area-inset-right)) + 64px);
-  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 68px);
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 122px);
   transform: none;
 }
 

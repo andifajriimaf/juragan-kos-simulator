@@ -127,7 +127,9 @@ test('style.css: tombol interaksi & bar aksi kontekstual konsisten di kanan bawa
   const carryBar = css.match(/#carry-plant-bar\s*\{[\s\S]*?\}/);
   assert.ok(carryBar, '#carry-plant-bar rule harus ada');
   assert.match(carryBar[0], /right:\s*calc\(max\(/);
+  assert.match(carryBar[0], /bottom:\s*calc\(max\([^\n]+\+\s*130px\)/);
   assert.doesNotMatch(carryBar[0], /left:\s*50%/);
+  assert.match(css, /body\.auto-landscape-rotated\s*>\s*#carry-plant-bar\s*\{[\s\S]*?\+\s*122px\)/);
 
   // Mode tangan kiri membalik seluruh aksi interaksi ke kiri bawah (tidak kembali ke tengah)
   assert.ok(css.includes('body.controls-left-handed #interact-prompt'));
