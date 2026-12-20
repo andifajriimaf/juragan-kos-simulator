@@ -70,9 +70,13 @@ test('Item #9: pinch 2 jari berurutan di sisi kiri, walk+orbit lintas sisi, hapt
     shouldStartPinchZoom([{ x: 100, w: 844 }, { x: 220, w: 844 }], 1, false, false, 'right'),
     true
   );
-  // Bila joystick sudah aktif diseret, 2 jari di sisi kiri tidak membajak joystick.
+  // Bila joystick sudah aktif diseret, 2 jari tidak membajak joystick meski jempol melewati garis tengah ke sisi kamera.
   assert.equal(
     shouldStartPinchZoom([{ x: 100, w: 844 }, { x: 220, w: 844 }], 1, false, true, 'right'),
+    false
+  );
+  assert.equal(
+    shouldStartPinchZoom([{ x: 520, w: 844 }, { x: 680, w: 844 }], 1, false, true, 'right'),
     false
   );
   // 1 jari kiri + 1 jari kanan -> tetap jalan + orbit bersamaan (bukan pinch).

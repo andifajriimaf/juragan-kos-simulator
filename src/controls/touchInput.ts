@@ -55,8 +55,8 @@ export function shouldStartPinchZoom(
   const inJoy1 = isJoystickZoneX(touches[1].x, touches[1].w, handedness);
   // 1 jari di zona joystick + 1 jari di zona kamera -> jalan & putar kamera bersamaan.
   if (inJoy0 !== inJoy1) return false;
-  // 2 jari di zona kamera -> selalu pinch zoom; 2 jari di zona joystick -> pinch bila joystick belum diseret aktif.
-  if (inJoy0 && joyTouchId !== null && joyActivated) return false;
+  // Joystick yang sudah diseret aktif tidak boleh dibajak jadi pinch meski jempol melewati garis tengah layar.
+  if (joyTouchId !== null && joyActivated) return false;
   return true;
 }
 
@@ -159,9 +159,10 @@ class TouchInputBinder {
         if (shouldStartPinchZoom(mapped, this.joyTouchId, this.host.photoMode, this.joyActivated, handedness)) {
           e.preventDefault();
           if (this.joyTouchId !== null) {
-            // Lepas touch joystick yang belum diseret aktif (atau di Mode Foto) agar cubit 2 jari mulus.
+            // Lepas touch joystick yang belum diseret aktif (atau di Mode Foto) agar cubit 2 jari mulus tanpa gerak nyangkut.
             this.joyTouchId = null;
             this.joyActivated = false;
+            this.host.setJoystick(0, 0);
             this.hideFloatingJoy();
           }
           this.lookTouchId = null;
