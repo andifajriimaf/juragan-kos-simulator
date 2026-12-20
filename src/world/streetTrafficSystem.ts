@@ -231,7 +231,8 @@ export function updateTrafficSystem(
         yieldedAtZebra = true;
         zebraYieldGap = distToStopLine;
       }
-    } else if (playerPos.z >= 7.15 && playerPos.z <= 14.95 && Math.abs(v.laneZ - playerPos.z) < 2.05) {
+    }
+    if (!yieldedAtZebra && playerPos.z >= 7.15 && playerPos.z <= 14.95 && Math.abs(v.laneZ - playerPos.z) < 2.05) {
       const aheadPlayer = v.dir === 1 ? playerPos.x - vx : vx - playerPos.x;
       if (aheadPlayer > 0.2 && aheadPlayer < v.halfLen + 5.8) {
         brakedForPlayer = true;

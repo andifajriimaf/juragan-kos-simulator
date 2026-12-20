@@ -146,6 +146,15 @@ test('zebra cross: isPlayerOnZebraCross & kendaraan berhenti ramah saat pemain m
     updateTrafficSystem(ctx, 0.05, playerOffZebra);
   }
   assert.ok(vehicle.currentSpeed > 3.0, `kendaraan harus kembali jalan, aktual=${vehicle.currentSpeed}`);
+
+  // Kendaraan yang sudah melewati garis henti > 0.6m tetap mengerem jika pemain masih di depan lajurnya
+  vehicle.group.position.x = -3.8;
+  vehicle.currentSpeed = 5.5;
+  const playerLate = new THREE.Vector3(0.5, 0, 10.0);
+  for (let i = 0; i < 25; i++) {
+    updateTrafficSystem(ctx, 0.05, playerLate);
+  }
+  assert.ok(vehicle.currentSpeed < 0.85, `kendaraan telat lewat garis henti harus tetap mengerem, aktual=${vehicle.currentSpeed}`);
 });
 
 test('fast travel Peta Kos: 4 titik strategis tersedia dan Laundry terkunci sampai usaha dibuka', () => {
