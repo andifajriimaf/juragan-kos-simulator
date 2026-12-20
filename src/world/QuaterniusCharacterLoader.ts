@@ -83,7 +83,7 @@ class QuaterniusCharacterManager {
     if (this.pakRwCache) return this.pakRwCache;
     if (this.pakRwLoading) return this.pakRwLoading;
     const gltfLoader = createGltfLoader();
-    this.pakRwLoading = gltfLoader.loadAsync('./models/pak_rw.glb?v=3').then((gltf) => {
+    this.pakRwLoading = gltfLoader.loadAsync('./models/npcs/pak-rt-hendra.glb?v=3').then((gltf) => {
       applyTextureFallbacks(gltf.scene);
       this.pakRwCache = { scene: gltf.scene, clips: gltf.animations ?? [] };
       return this.pakRwCache;
@@ -106,10 +106,10 @@ class QuaterniusCharacterManager {
       const pakRwBundle = await this.loadPakRw();
       ch = createRiggedGlbNpc(pakRwBundle, 1.68, pixarSitPose);
     } else if (opts.isBapakKos) {
-      const priaBundle = await this.loadRiggedGlb('./models/pemilik-pria.glb');
+      const priaBundle = await this.loadRiggedGlb('./models/characters/pemilik-pria.glb');
       ch = createRiggedGlbNpc(priaBundle, 1.68, pixarSitPose);
     } else if (opts.isIbuKos) {
-      const ibuBundle = await this.loadRiggedGlb('./models/pemilik-wanita.glb');
+      const ibuBundle = await this.loadRiggedGlb('./models/characters/pemilik-wanita.glb');
       ch = createRiggedGlbNpc(ibuBundle, 1.62, pixarSitPose);
     } else {
       // Fallback to lightweight smooth GLB characters instead of legacy 18 MB FBX assets

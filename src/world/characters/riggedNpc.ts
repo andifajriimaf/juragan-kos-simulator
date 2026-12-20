@@ -195,7 +195,7 @@ function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones:
 
   if (actIdle) {
     switchAction(actIdle, 0.01);
-    // Evaluate 1 frame of Idle so hip-bone Y shift (e.g. Mixamo ibu_kos.glb) is measured accurately
+    // Evaluate 1 frame of Idle so hip-bone Y shift (e.g. Mixamo rigged models) is measured accurately
     // and shoes ALWAYS stand flush on top of the road/floor instead of sinking below y=0!
     mixer.update(0.016);
     root.updateMatrixWorld(true);
