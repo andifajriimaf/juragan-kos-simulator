@@ -22,6 +22,12 @@ export interface YardPetHarmonyDailyResult {
   readonly reviewText?: string;
 }
 
+/** Bersihkan nama peliharaan agar bebas tag/karakter HTML saat dirender di ringkasan/review. */
+function sanitizePetLabel(raw: string | undefined, fallback: string): string {
+  const cleaned = (raw ?? '').replace(/[<>&"']/g, '').trim();
+  return cleaned.length > 0 ? cleaned : fallback;
+}
+
 /** Hitung bonus kepuasan harian dari Taman Mewah, Kolam Mewah, & peliharaan kos (maks +3). */
 export function computeDailyYardPetHarmonyBonus(
   state: Pick<GameState, 'upgrades' | 'hasPetCat' | 'hasPetDog' | 'petCatName' | 'petDogName'>
@@ -43,11 +49,11 @@ export function computeDailyYardPetHarmonyBonus(
   }
   if (hasCat) {
     bonus += 1;
-    highlights.push(state.petCatName || 'Kucing Kos');
+    highlights.push(sanitizePetLabel(state.petCatName, 'Kucing Kos'));
   }
   if (hasDog) {
     bonus += 1;
-    highlights.push(state.petDogName || 'Anjing Kos');
+    highlights.push(sanitizePetLabel(state.petDogName, 'Anjing Kos'));
   }
 
   return {
@@ -71,11 +77,11 @@ export function buildYardPetPositiveReview(
     pool.push('Nongkrong sore lihat ikan koi di Kolam Mewah bikin capek kerja langsung hilang!');
   }
   if (state.hasPetCat || state.petCatName) {
-    const catName = state.petCatName || 'kucing kos';
+    const catName = sanitizePetLabel(state.petCatName, 'kucing kos');
     pool.push(`Ada si ${catName} yang lucu & manja di halaman, tiap pulang kerja rasanya hangat banget!`);
   }
   if (state.hasPetDog || state.petDogName) {
-    const dogName = state.petDogName || 'anjing kos';
+    const dogName = sanitizePetLabel(state.petDogName, 'anjing kos');
     pool.push(`Si ${dogName} ramah banget nyambut anak kos di halaman, suasana kos jadi makin hidup!`);
   }
   if (pool.length === 0) {
@@ -141,7 +147,7 @@ export function getTenantPetWarmReaction(
   petKind: 'cat' | 'dog',
   petName?: string
 ): { floatingText: string; satisfactionDelta: number } {
-  const safePet = petName && petName.trim().length > 0 ? petName.trim() : petKind === 'cat' ? 'Kucing Kos' : 'Pug Kos';
+  const safePet = sanitizePetLabel(petName, petKind === 'cat' ? 'Kucing Kos' : 'Pug Kos');
   const emoji = petKind === 'cat' ? '🐱' : '🐶';
   return {
     floatingText: `❤️ ${tenantName} elus ${emoji} ${safePet}!`,
