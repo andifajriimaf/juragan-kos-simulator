@@ -47,6 +47,9 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
             return;
           }
           if (res.costPaid > 0) host.logBankTx(`Bingkisan untuk ${t.name}`, -res.costPaid, 'lainnya');
+          if (res.isBirthday && res.birthdayWaReply) {
+            host.pushWaSimple(roomIndex, res.birthdayWaReply);
+          }
           host.adjustTenantSatisfaction(t, 8);
           host.clampRating(0.05, 'satisfaction');
           sfx.playBell();

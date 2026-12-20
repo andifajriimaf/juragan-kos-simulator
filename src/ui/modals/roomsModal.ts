@@ -13,6 +13,8 @@ import {
   getRoomBlock,
   performBulkRoomMaintenance,
 } from '../../game/economy/roomRent.ts';
+import { getContractShortLabel } from '../../game/economy/rentContracts.ts';
+import { getRoomChemistrySummary } from '../../game/tenant/neighborChemistry.ts';
 import { applyManualCustomRentDelta, applyRoomUpgradeRentAdjustment } from '../../game/economy/rentUpgrade.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { sfx } from '../../audio/index.ts';
@@ -269,6 +271,15 @@ export function renderRoomCardHtml(
     const floorTag = getRoomBlock(r) === 'B' ? 'Blok B VIP (+20%)' : r.floor === 2 ? 'Lt.2' : 'Lt.1';
     const roomClass = computeRoomClass(r);
     const classBadge = `<span class="pill-tag" style="background:${roomClass.badgeBg};color:${roomClass.badgeColor};" title="Segmen target: ${roomClass.segmentLabel}">Kelas ${roomClass.label}</span>`;
+    const chem = r.tenant ? getRoomChemistrySummary(st.rooms, r.id) : null;
+    const chemHtml =
+      chem && chem.label
+        ? `<div class="muted" style="font-size:11px;margin-top:2px;color:${chem.hasHarmony && !chem.hasClash ? '#15803d' : '#b45309'};">${chem.label}</div>`
+        : '';
+    const contractTag =
+      r.tenant && r.tenant.contractType && r.tenant.contractType !== 'monthly'
+        ? `<span class="pill-tag" style="background:#eff6ff;color:#1d4ed8;">${getContractShortLabel(r.tenant.contractType)}</span>`
+        : '';
 
     const statusBadge = r.tenant
       ? r.tenant.rentStatus === 'late'
@@ -313,9 +324,10 @@ export function renderRoomCardHtml(
     return `
         <div class="card-row${focused ? ' room-card-focus' : ''}" style="flex-direction:column; align-items:stretch;" id="${roomCardDomId(r.id)}" data-room-card="${r.id}">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-            <h3>Kamar ${r.id} <span class="pill-tag">${floorTag}</span> ${classBadge} ${statusBadge}</h3>
+            <h3>Kamar ${r.id} <span class="pill-tag">${floorTag}</span> ${classBadge} ${contractTag} ${statusBadge}</h3>
             <strong style="color:#15803d;">${formatRupiah(rent)}/10 hari</strong>
           </div>
+          ${chemHtml}
           <p style="font-size:12.5px; color:#57534e; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <span class="paint-dot" style="background:${paint.cssHex}; width:12px; height:12px; display:inline-block;"></span>
             Cat: <b>${paint.name}</b> &bull; Segmen: <b>${roomClass.segmentLabel}</b> &bull; Isi: ${furnNames} ${r.lampBroken ? ' &bull; <b style="color:#dc2626;">Lampu Mati!</b>' : ''}

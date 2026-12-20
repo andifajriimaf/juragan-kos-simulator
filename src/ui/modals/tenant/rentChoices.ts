@@ -1,6 +1,12 @@
 import { formatRp as formatRupiah } from '../../../data/data.ts';
 import { finalizeBillingCycleForTenant } from '../../../game/economy/rentUpgrade.ts';
-import { BILLING_CYCLE_DAYS, ECONOMY_CONFIG, nextRentBillDay, politePayDelayDays } from '../../../data/economyConfig.ts';
+import { ECONOMY_CONFIG, politePayDelayDays } from '../../../data/economyConfig.ts';
+import {
+  buildRentContractOptions,
+  getContractShortLabel,
+  nextContractBillDay,
+} from '../../../game/economy/rentContracts.ts';
+import { computeHarmonyRentBonus } from '../../../game/tenant/neighborChemistry.ts';
 import { ensureStoryProgress } from '../../../story/story.ts';
 import { CHARACTER_ARCS } from '../../../story/arcs.ts';
 import { sfx } from '../../../audio/index.ts';
@@ -11,23 +17,29 @@ import type { TenantChoiceCtx } from './context.ts';
 export function addRentChoices(ctx: TenantChoiceCtx): void {
   const { host, st, room, t, roomIndex, rent, choices } = ctx;
   if (t.rentStatus === 'due') {
+    const harmonyBonus = computeHarmonyRentBonus(st.rooms, room.id, rent);
+    const totalRentWithHarmony = rent + harmonyBonus;
     choices.push({
-      label: `Terima uang sewa bulanan (+${formatRupiah(rent)})`,
+      label: `Terima uang sewa ${getContractShortLabel(t.contractType)} (+${formatRupiah(totalRentWithHarmony)}${harmonyBonus > 0 ? ', incl. Harmoni +5%' : ''})`,
       tone: 'success',
       onSelect: () => {
         t.rentStatus = 'paid';
         host.recordWeeklyProgress('collect_rent', 1);
         t.missedPayments = 0;
         t.politeEvictOnMiss = false;
-        t.nextBillDay = nextRentBillDay(st.day);
-        st.money += rent;
-        st.totalEarned += rent;
+        t.nextBillDay = nextContractBillDay(st.day, t.contractType);
+        st.money += totalRentWithHarmony;
+        st.totalEarned += totalRentWithHarmony;
         ensureStoryProgress(st).rentsCollectedCount += 1;
-        host.logBankTx(`Sewa bulanan Kamar ${room.id} (${t.name})`, rent, 'sewa');
+        host.logBankTx(
+          `Sewa ${getContractShortLabel(t.contractType)} Kamar ${room.id} (${t.name})${harmonyBonus > 0 ? ' + Harmoni Blok' : ''}`,
+          totalRentWithHarmony,
+          'sewa'
+        );
         const cycleRes = finalizeBillingCycleForTenant(st, roomIndex);
         sfx.playCash();
         playActionJuice({
-          text: `+${formatRupiah(rent)}`,
+          text: `+${formatRupiah(totalRentWithHarmony)}`,
           tone: 'money',
           onBurst: () => host.spawnRoomFeedback(roomIndex, 'cash'),
         });
@@ -35,15 +47,42 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
         if (!cycleRes.movedOut) host.playTenantGesture(roomIndex, 'nod', 1.1);
         host.toast(
           cycleRes.movedOut
-            ? `Terima sewa terakhir ${cycleRes.tenantName} +${formatRupiah(rent)}. ${cycleRes.tenantName} pamit pindah & Kamar ${room.id} kini kosong.`
+            ? `Terima sewa terakhir ${cycleRes.tenantName} +${formatRupiah(totalRentWithHarmony)}. ${cycleRes.tenantName} pamit pindah & Kamar ${room.id} kini kosong.`
             : cycleRes.promotedRent
-              ? `Terima sewa ${t.name} +${formatRupiah(rent)}! Tarif siklus depan mulai aktif: ${formatRupiah(cycleRes.promotedRent)}.`
-              : `Terima sewa dari ${t.name} +${formatRupiah(rent)}! Tagihan berikut ${BILLING_CYCLE_DAYS} hari lagi.`
+              ? `Terima sewa ${t.name} +${formatRupiah(totalRentWithHarmony)}! Tarif siklus depan mulai aktif: ${formatRupiah(cycleRes.promotedRent)}.`
+              : `Terima sewa dari ${t.name} +${formatRupiah(totalRentWithHarmony)}${harmonyBonus > 0 ? ' (termasuk Bonus Harmoni Blok)' : ''}! Tagihan berikut ${t.nextBillDay - st.day} hari lagi.`
         );
         host.syncAndSave();
         host.closeModal();
       },
     });
+    if (t.contractType !== 'quarterly') {
+      const qOpt = buildRentContractOptions(rent, st.day).find((o) => o.type === 'quarterly');
+      if (qOpt) {
+        choices.push({
+          label: `Perpanjang Kontrak 3 Bulan DP (+${formatRupiah(qOpt.upfrontPayment)} cair di muka!)`,
+          sublabel: qOpt.description,
+          tone: 'primary',
+          onSelect: () => {
+            t.contractType = 'quarterly';
+            t.agreedRent = qOpt.cycleRent;
+            t.rentStatus = 'paid';
+            host.recordWeeklyProgress('collect_rent', 1);
+            t.missedPayments = 0;
+            t.politeEvictOnMiss = false;
+            t.nextBillDay = nextContractBillDay(st.day, 'quarterly');
+            st.money += qOpt.upfrontPayment;
+            st.totalEarned += qOpt.upfrontPayment;
+            ensureStoryProgress(st).rentsCollectedCount += 1;
+            host.logBankTx(`Perpanjangan 3 Bulan DP Kamar ${room.id} (${t.name})`, qOpt.upfrontPayment, 'sewa');
+            sfx.playCash();
+            host.toast(`${t.name} perpanjang 3 Bulan DP (+${formatRupiah(qOpt.upfrontPayment)})!`);
+            host.syncAndSave();
+            host.closeModal();
+          },
+        });
+      }
+    }
   } else if (t.rentStatus === 'late') {
     const cc = ECONOMY_CONFIG.collection;
     const arcDef = t.storyArcId ? CHARACTER_ARCS[t.storyArcId] : null;
@@ -105,7 +144,7 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
         t.politePayDay = undefined;
         t.politeEvictOnMiss = false;
         t.partialRentPaid = 0;
-        t.nextBillDay = nextRentBillDay(st.day);
+        t.nextBillDay = nextContractBillDay(st.day, t.contractType);
         st.money += remainingLateRent;
         st.totalEarned += remainingLateRent;
         ensureStoryProgress(st).rentsCollectedCount += 1;

@@ -8,6 +8,7 @@ import { getRoomBlock } from '../../game/economy/roomRent.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { DAYS_PER_SEASON, getSeasonForDay, type SeasonId } from '../../game/core/seasons.ts';
 import { SEASONAL_FESTIVAL_DAY, SEASONAL_FESTIVALS } from '../../story/events.ts';
+import { getBirthdaysForDate } from '../../story/socialLifeEvents.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 
 export const WEEKDAY_NAMES = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as const;
@@ -163,15 +164,17 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
     const isSelected = d === selDate;
     const dueRooms = dueByDate.get(d);
     const dayEvents = getCalendarEventsForDate(d);
+    const dayBirthdays = getBirthdaysForDate(st, d);
     const hasDue = Boolean(dueRooms && dueRooms.length > 0);
-    const hasEvent = dayEvents.length > 0;
+    const hasEvent = dayEvents.length > 0 || dayBirthdays.length > 0;
     const isSunday = (d - 1) % 7 === 6;
+    const eventTitle = dayBirthdays.length > 0 ? `🎂 Ultah ${dayBirthdays[0].name}` : dayEvents[0]?.title ?? '';
     cellsArr.push(`
         <button type="button" class="cal-cell ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${hasDue ? 'has-due' : ''} ${hasEvent ? 'has-event' : ''} ${isSunday ? 'is-sunday' : ''}" data-cal-date="${d}" aria-label="${getWeekdayForDate(d).dayName}, ${d} ${cal.monthName} ${cal.year}" ${isToday ? 'aria-current="date"' : ''}>
           <span class="cal-num">${d}</span>
           <span class="cal-markers">
             ${hasDue ? `<span class="cal-mark-due" title="${dueRooms!.length} tagihan sewa"></span>` : ''}
-            ${hasEvent ? `<span class="cal-mark-event" title="${dayEvents[0].title}"></span>` : ''}
+            ${hasEvent ? `<span class="cal-mark-event" title="${eventTitle}"></span>` : ''}
           </span>
         </button>
       `);
@@ -189,7 +192,23 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
   // Selected date detail card
   const selDue = dueByDate.get(selDate) || [];
   const selEvents = getCalendarEventsForDate(selDate);
+  const selBirthdays = getBirthdaysForDate(st, selDate);
   let selBodyHtml = '';
+  if (selBirthdays.length > 0) {
+    selBodyHtml += selBirthdays
+      .map(
+        (b) => `
+          <div class="cal-detail-item event">
+            <div class="cal-detail-top">
+              <strong>🎂 Ulang Tahun ${b.name} (${b.role})</strong>
+              <span class="cal-pill event">Ultah 2× ♥</span>
+            </div>
+            <div class="cal-detail-desc">Beri bingkisan di hari H untuk 2× poin kedekatan, balasan WA spesial, & kartu kenangan di Album RT 04!</div>
+          </div>
+        `
+      )
+      .join('');
+  }
   if (selEvents.length > 0) {
     selBodyHtml += selEvents
       .map(
