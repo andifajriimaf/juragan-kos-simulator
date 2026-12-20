@@ -73,11 +73,13 @@ export function computeOffscreenArrow(
   if (onScreen || viewportW <= 0 || viewportH <= 0) {
     return { visible: false, leftPx: 0, topPx: 0, angleDeg: 0 };
   }
+  const halfW = Math.max(24, viewportW * 0.5 - marginPx);
+  const halfH = Math.max(24, viewportH * 0.5 - marginPx);
   let dx = behindCamera ? -ndcX : ndcX;
   let dy = behindCamera ? -ndcY : ndcY;
-  // NDC Y positif ke atas, layar CSS Y positif ke bawah
-  let sx = dx;
-  let sy = -dy;
+  // NDC Y positif ke atas, layar CSS Y positif ke bawah; proyeksikan ke ruang piksel layar agar aspek rasio akurat
+  let sx = dx * halfW;
+  let sy = -dy * halfH;
   const len = Math.hypot(sx, sy);
   if (len < 1e-4) {
     sx = 0;
@@ -86,8 +88,6 @@ export function computeOffscreenArrow(
     sx /= len;
     sy /= len;
   }
-  const halfW = Math.max(24, viewportW * 0.5 - marginPx);
-  const halfH = Math.max(24, viewportH * 0.5 - marginPx);
   const scaleX = Math.abs(sx) > 1e-4 ? halfW / Math.abs(sx) : Number.POSITIVE_INFINITY;
   const scaleY = Math.abs(sy) > 1e-4 ? halfH / Math.abs(sy) : Number.POSITIVE_INFINITY;
   const dist = Math.min(scaleX, scaleY);
