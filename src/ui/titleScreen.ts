@@ -140,10 +140,27 @@ export function openTitleSlotPickerModal(host: TitleScreenHost): void {
       const desc = meta
         ? `"${meta.kosName}" (Hari ${meta.day})${meta.note ? ` — ${meta.note}` : ''}`
         : `Slot ${i}`;
-      if (!window.confirm(`Yakin hapus permanen Slot ${i}: ${desc}?`)) return;
-      deleteSlot(localStorage, i);
-      host.toast(`Slot ${i} dikosongkan.`);
-      openTitleSlotPickerModal(host);
+      host.openModal(
+        `Hapus Slot ${i}?`,
+        `<div class="setting-card">
+          <div class="setting-card-head">Konfirmasi Hapus Permanen</div>
+          <p class="setting-desc">Yakin ingin mengosongkan <strong>Slot ${i}: ${escapeHtml(desc)}</strong>? Data di slot ini tidak bisa dikembalikan.</p>
+          <div class="btn-row" style="margin-top:12px;">
+            <button type="button" id="btn-title-del-cancel" class="btn-secondary">Batal</button>
+            <button type="button" id="btn-title-del-confirm" class="btn-danger">Hapus Permanen</button>
+          </div>
+        </div>`
+      );
+      document.getElementById('btn-title-del-cancel')?.addEventListener('click', () => {
+        sfx.playClick();
+        openTitleSlotPickerModal(host);
+      });
+      document.getElementById('btn-title-del-confirm')?.addEventListener('click', () => {
+        sfx.playClick();
+        deleteSlot(localStorage, i);
+        host.toast(`Slot ${i} dikosongkan.`);
+        openTitleSlotPickerModal(host);
+      });
     });
   }
 }

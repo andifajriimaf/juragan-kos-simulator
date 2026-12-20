@@ -5,6 +5,7 @@ import { TEXT_SCALE_ORDER, TEXT_SCALES, type TextScaleId } from './textScale.ts'
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../../game/core/difficulty.ts';
 import { getSeasonForDay } from '../../game/core/seasons.ts';
 import type { MotionPreference } from './motionPref.ts';
+import type { ControlHandedness } from './touchControlsPref.ts';
 
 export type SettingsTab = 'audio' | 'kos' | 'save' | 'tes';
 
@@ -37,6 +38,10 @@ export interface SettingsContentInput {
   difficulty?: DifficultyId;
   /** Preferensi animasi UI: ikut setelan HP atau dikurangi. */
   motion?: MotionPreference;
+  /** Getar haptik halus untuk interaksi sentuh HP. */
+  hapticsEnabled?: boolean;
+  /** Tata letak kontrol tangan kanan (default) atau tangan kiri. */
+  handedness?: ControlHandedness;
   /** Jumlah catatan error runtime yang tersimpan lokal. */
   errorLogCount?: number;
   /** Tombol Log Error hanya tampil di build dev (untuk laporan bug pengembang). */
@@ -194,6 +199,22 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
             <div class="setting-seg">
               <button id="btn-motion-auto" class="${(input.motion ?? 'auto') === 'auto' ? 'btn-primary' : 'btn-secondary'}">Ikut HP</button>
               <button id="btn-motion-reduce" class="${(input.motion ?? 'auto') === 'reduce' ? 'btn-primary' : 'btn-secondary'}">Kurangi</button>
+            </div>
+          </div>
+
+          <div class="setting-inline-row">
+            <span class="setting-inline-lbl">Getar Haptik</span>
+            <div class="setting-seg">
+              <button id="btn-haptics-on" class="${(input.hapticsEnabled ?? true) ? 'btn-primary' : 'btn-secondary'}">Aktif</button>
+              <button id="btn-haptics-off" class="${!(input.hapticsEnabled ?? true) ? 'btn-primary' : 'btn-secondary'}">Mati</button>
+            </div>
+          </div>
+
+          <div class="setting-inline-row">
+            <span class="setting-inline-lbl">Tata Letak Kontrol</span>
+            <div class="setting-seg">
+              <button id="btn-hand-right" class="${(input.handedness ?? 'right') === 'right' ? 'btn-primary' : 'btn-secondary'}">Tangan Kanan</button>
+              <button id="btn-hand-left" class="${(input.handedness ?? 'right') === 'left' ? 'btn-primary' : 'btn-secondary'}">Tangan Kiri</button>
             </div>
           </div>
         </div>

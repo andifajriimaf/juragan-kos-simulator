@@ -13,7 +13,7 @@ import { formatClock } from '../../data/data';
 import { sfx } from '../../audio';
 import { renderBillingTab, type BillingBlockFilter } from './billingTab.ts';
 import { renderBankTab, type BankSubTab } from './bankTab.ts';
-import { isPhoneTourActive, renderHomeTab } from './homeTab.ts';
+import { isPhoneTourActive, renderHomeTab, renderPhoneContextTip } from './homeTab.ts';
 import { renderCalendarTab } from './calendarTab.ts';
 import { renderTasksTab } from './tasksTab.ts';
 import { renderRoomsTab } from './roomsTab.ts';
@@ -398,6 +398,13 @@ export class JuraganPhoneUI {
         rivalTab: this.rivalTab,
         rivalAchTab: this.rivalAchTab,
       });
+    }
+
+    if (this.activeTab !== 'home') {
+      const tipHtml = renderPhoneContextTip(this.activeTab);
+      if (tipHtml) {
+        this.screenEl.insertAdjacentHTML('afterbegin', tipHtml);
+      }
     }
 
     this.lastRenderKey = renderKey;

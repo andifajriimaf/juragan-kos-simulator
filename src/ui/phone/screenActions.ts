@@ -10,7 +10,12 @@ import type { PhoneAppTab, PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { RenovasiFilter, ShopCategoryTab } from './shopTab.ts';
 import type { BillingBlockFilter } from './billingTab.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, type PhoneTheme } from './themeTab.ts';
-import { isPhoneTourActive, markPhoneTourDismissed, PHONE_GUIDE_STEPS } from './homeTab.ts';
+import {
+  dismissContextualPhoneTip,
+  isPhoneTourActive,
+  markPhoneTourDismissed,
+  PHONE_GUIDE_STEPS,
+} from './homeTab.ts';
 import type { BankSubTab } from './bankTab.ts';
 import { isDailyTaskId } from '../../game/core/dailyTaskList.ts';
 import { createTapDebounce } from '../../game/core/qaResilience.ts';
@@ -57,6 +62,15 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
     const el = start.closest<HTMLElement>(sel);
     return el && host.screenEl.contains(el) ? el : null;
   };
+  const tipBtn = pick('#btn-dismiss-phone-tip');
+  if (tipBtn) {
+    const appId = tipBtn.dataset.tipApp;
+    if (appId) dismissContextualPhoneTip(appId);
+    sfx.playClick();
+    host.render();
+    return;
+  }
+
   // Kunci semua menu/tombol lain selama Panduan HP aktif di beranda.
   if (host.activeTab === 'home' && isPhoneTourActive(host.showPhoneGuide)) {
     const allowedGuideBtn =
@@ -117,7 +131,7 @@ function handlePhoneNavSection(ctx: PhoneClickCtx): boolean {
   }
   if (pick('#btn-dismiss-phone-guide')) {
     click();
-    markPhoneTourDismissed();
+    // Lewati panduan opsional hanya menutup overlay tanpa menulis PHONE_TOUR_SEEN_KEY agar tips kontekstual aplikasi tetap aktif.
     host.showPhoneGuide = false;
     host.phoneGuideStep = 0;
     host.render();

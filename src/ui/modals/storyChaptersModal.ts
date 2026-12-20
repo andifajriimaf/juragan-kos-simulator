@@ -193,7 +193,7 @@ export function openStoryChaptersModal(host: StoryChaptersModalHost, filter?: St
       live.totalEarned += ch.rewardMoney;
       host.clampRating(ch.rewardRating);
       host.logBankTx(`Hadiah ${ch.title}`, ch.rewardMoney, 'sewa');
-      sfx.playCash();
+      sfx.playLevelUp();
       host.celebrateChapterReward();
       if (id === 1) {
         spawnMiniCelebrationSparkles();

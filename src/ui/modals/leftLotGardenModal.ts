@@ -192,7 +192,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       host.toast(res.reason ?? 'Gagal menyiram.', 'warn');
       return;
     }
-    sfx.playClick();
+    sfx.playWaterPlant();
     host.syncGardenVisuals();
     host.syncAndSave();
     host.toast(`Bedeng #${plotNum} sudah disiram segar!`);
@@ -210,7 +210,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       host.toast(res.reason ?? 'Belum siap dipanen.', 'warn');
       return;
     }
-    sfx.playClick();
+    sfx.playShippingBox();
     host.syncGardenVisuals();
     host.syncShippingBinVisuals?.();
     host.syncAndSave();

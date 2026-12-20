@@ -3,13 +3,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  dismissContextualPhoneTip,
+  getContextualPhoneTip,
   isPhoneTourActive,
   markPhoneTourDismissed,
   PHONE_TOUR_SEEN_KEY,
+  renderPhoneContextTip,
   resetPhoneTourSessionForTests,
 } from '../src/ui/phone/homeTab.ts';
 
-test('isPhoneTourActive: aktif jika belum pernah dilihat atau dibuka ulang manual', () => {
+test('isPhoneTourActive: tidak memblokir saat buka HP pertama kali & aktif saat dibuka manual', () => {
   const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
   const store = new Map<string, string>();
   const mockStorage: Storage = {
@@ -29,18 +32,19 @@ test('isPhoneTourActive: aktif jika belum pernah dilihat atau dibuka ulang manua
   try {
     resetPhoneTourSessionForTests();
     (globalThis as { localStorage?: Storage }).localStorage = mockStorage;
-    // Belum pernah dilihat -> aktif walau showPhoneGuide=false.
-    assert.equal(isPhoneTourActive(false), true);
-    // Sudah ditandai selesai -> nonaktif saat showPhoneGuide=false.
+    // Pertama kali buka HP: tidak mengunci layar (pakai tips kontekstual per aplikasi).
+    assert.equal(isPhoneTourActive(false), false);
+    // Dibuka manual lewat tombol Panduan -> aktif.
+    assert.equal(isPhoneTourActive(true), true);
+    // Tips kontekstual tampil sekali per aplikasi lalu hilang setelah dipahami.
+    assert.ok(getContextualPhoneTip('wa'));
+    assert.ok(renderPhoneContextTip('wa').includes('btn-dismiss-phone-tip'));
+    dismissContextualPhoneTip('wa');
+    assert.equal(getContextualPhoneTip('wa'), null);
+    // Backward-compatible: save lama dengan PHONE_TOUR_SEEN_KEY='1' tidak menampilkan tips lagi.
     markPhoneTourDismissed();
     assert.equal(mockStorage.getItem(PHONE_TOUR_SEEN_KEY), '1');
-    assert.equal(isPhoneTourActive(false), false);
-    // Reset save (localStorage dibersihkan) -> panduan aktif lagi otomatis.
-    mockStorage.removeItem(PHONE_TOUR_SEEN_KEY);
-    assert.equal(isPhoneTourActive(false), true);
-    // Dibuka ulang lewat tombol Panduan -> tetap aktif.
-    markPhoneTourDismissed();
-    assert.equal(isPhoneTourActive(true), true);
+    assert.equal(getContextualPhoneTip('shop'), null);
   } finally {
     resetPhoneTourSessionForTests();
     (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
@@ -62,11 +66,13 @@ test('markPhoneTourDismissed: tetap membuka kunci meski localStorage.setItem mel
   try {
     resetPhoneTourSessionForTests();
     (globalThis as { localStorage?: Storage }).localStorage = throwingStorage;
-    assert.equal(isPhoneTourActive(false), true);
-    markPhoneTourDismissed();
-    assert.equal(isPhoneTourActive(false), false);
-    // Dibuka ulang manual masih bisa aktif.
     assert.equal(isPhoneTourActive(true), true);
+    markPhoneTourDismissed();
+    assert.equal(isPhoneTourActive(true), false);
+    // Tips kontekstual tetap bisa ditutup di memori sesi walau storage error.
+    assert.ok(getContextualPhoneTip('rooms'));
+    dismissContextualPhoneTip('rooms');
+    assert.equal(getContextualPhoneTip('rooms'), null);
   } finally {
     resetPhoneTourSessionForTests();
     (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
@@ -79,6 +85,12 @@ test('screenActions & JuraganPhoneUI: mengunci semua klik/navigasi HP saat Pandu
   assert.ok(actionsSrc.includes("pick('#btn-next-phone-guide')"));
   assert.ok(actionsSrc.includes("pick('#btn-prev-phone-guide')"));
   assert.ok(actionsSrc.includes("pick('#btn-dismiss-phone-guide')"));
+  // Melewati panduan opsional (#btn-dismiss-phone-guide) tidak boleh menulis PHONE_TOUR_SEEN_KEY agar tips per-app tetap muncul.
+  const dismissBlock = actionsSrc.slice(
+    actionsSrc.indexOf("pick('#btn-dismiss-phone-guide')"),
+    actionsSrc.indexOf("pick('#btn-next-phone-guide')")
+  );
+  assert.equal(dismissBlock.includes('markPhoneTourDismissed'), false);
 
   const uiSrc = readFileSync(resolve('src/ui/phone/JuraganPhoneUI.ts'), 'utf8');
   assert.ok(uiSrc.includes("return this.activeTab === 'home' && isPhoneTourActive(this.showPhoneGuide)"));
