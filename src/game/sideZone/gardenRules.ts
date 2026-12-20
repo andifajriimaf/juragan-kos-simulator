@@ -173,7 +173,6 @@ export function unlockGardenPlot(state: GameState, plotIndex: number): GardenAct
   const paid = state.testMode ? 0 : cost;
   if (paid > 0) {
     state.money -= paid;
-    state.totalSpent = (state.totalSpent ?? 0) + paid;
   }
   plot.unlocked = true;
   return { ok: true, cost: paid };
@@ -205,7 +204,6 @@ export function plantGardenCrop(
   const paid = state.testMode ? 0 : spec.seedCost;
   if (paid > 0) {
     state.money -= paid;
-    state.totalSpent = (state.totalSpent ?? 0) + paid;
   }
   plot.crop = cropId;
   plot.growthDays = 0;
