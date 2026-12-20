@@ -5,6 +5,12 @@ import type { LaundryMachineVisual, SideBusinessHost } from './sideBusinessBuild
 import { makeWallTexture, makeWoodTexture } from './stylized';
 import { getPropTexture } from './propTextures';
 import { getDetailTexture } from './detailTextures';
+import {
+  buildLaundryExteriorEnhancements,
+  buildLaundryInteriorDetails,
+  buildLaundryPickupRack,
+  makeSoapFoamTexture,
+} from './laundryRealismEnhancements';
 
 /** Helper: warm Indonesian batik pattern painted onto a small canvas texture. */
 function makeBatikTexture(): THREE.CanvasTexture {
@@ -171,8 +177,14 @@ function buildStackedWasherTower(
   clothesPile.visible = interactiveIndex === null;
   drumSpinGroup.add(clothesPile);
   const waterDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(0.25, 16),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.48 })
+    new THREE.CircleGeometry(0.25, 18),
+    new THREE.MeshBasicMaterial({
+      map: interactiveIndex !== null ? makeSoapFoamTexture() : null,
+      color: interactiveIndex !== null ? 0xffffff : 0x38bdf8,
+      transparent: true,
+      opacity: 0.86,
+      depthWrite: false,
+    })
   );
   waterDisc.position.z = 0.025;
   waterDisc.visible = false;
@@ -372,10 +384,11 @@ export function buildDedicatedLaundryBuilding(
   host.addBox(0.04, 0.13, 7.2, 4.74, 0.205, 0, woodFrameMat, g, false, false);
   host.addBox(0.04, 0.13, 3.1, -4.74, 0.205, -2.1, woodFrameMat, g, false, false);
 
-  // One lightweight warm interior light for a cozy, natural shop atmosphere
+  // One lightweight warm interior light for a cozy, natural shop atmosphere (adaptif siang vs malam)
   const interiorLight = new THREE.PointLight(0xfff1dc, 1.35, 13.5, 1.4);
   interiorLight.position.set(0.15, 2.85, 0.1);
   g.add(interiorLight);
+  host.laundryRealismRefs.interiorLight = interiorLight;
 
   // 2. SOLID BACK WALL (lz = -3.65), RIGHT WALL (lx = +4.85), & LEFT GLASS WALL (lx = -4.85)
   const backWall = host.addBox(9.8, 3.35, 0.18, 0, 1.74, -3.65, wallWarmMat, g, true, true);
@@ -934,9 +947,22 @@ export function buildDedicatedLaundryBuilding(
     g.add(base);
   }
 
-  // Suspended warm pendant lamp trio + linear LED bar above cashier island
+  // Suspended warm pendant lamp trio + linear LED bar above cashier island (adaptif siang vs malam)
+  const linearLedMat = new THREE.MeshStandardMaterial({
+    color: 0xfef3c7,
+    emissive: 0xfde68a,
+    emissiveIntensity: 0.75,
+    roughness: 0.3,
+  });
+  const pendantBulbMat = new THREE.MeshStandardMaterial({
+    color: 0xfef08a,
+    emissive: 0xfbbf24,
+    emissiveIntensity: 0.85,
+    roughness: 0.25,
+  });
+  host.laundryRealismRefs.pendantMats.push(linearLedMat, pendantBulbMat);
   host.addBox(2.7, 0.07, 0.14, 0.15, 2.86, 0.55, slateDarkMat, g, false, false);
-  host.addBox(2.6, 0.03, 0.1, 0.15, 2.81, 0.55, new THREE.MeshBasicMaterial({ color: 0xfef3c7 }), g, false, false);
+  host.addBox(2.6, 0.03, 0.1, 0.15, 2.81, 0.55, linearLedMat, g, false, false);
   for (const rx of [-0.95, 1.25]) {
     host.addBox(0.025, 0.55, 0.025, rx, 3.14, 0.55, slateDarkMat, g, false, false);
   }
@@ -944,7 +970,7 @@ export function buildDedicatedLaundryBuilding(
     const dome = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.14, 12), slateDarkMat);
     dome.position.set(dx, 2.65, -1.35);
     g.add(dome);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), pendantBulbMat);
     bulb.position.set(dx, 2.57, -1.35);
     g.add(bulb);
     host.addBox(0.015, 0.72, 0.015, dx, 3.06, -1.35, slateDarkMat, g, false, false);
@@ -976,6 +1002,11 @@ export function buildDedicatedLaundryBuilding(
   roofGrp.add(extFace);
   g.add(roofGrp);
   host.laundryRoofGroup = roofGrp;
+
+  // Enhancement realisme: kanopi/awning + neon "BUKA" + papan A-frame + outdoor AC + rak pickup dinamis + jerigen 5L + uap
+  buildLaundryExteriorEnhancements(host, g, roofGrp, isLuxLaundry, host.laundryRealismRefs);
+  buildLaundryPickupRack(host, g, -4.35, -1.65, Math.PI / 2, host.laundryRealismRefs);
+  buildLaundryInteriorDetails(host, g, host.laundryRealismRefs);
 
   // Attach laundry customer group inside the building (customers line up at local z = +1.75 in front of counter!)
   g.add(host.laundryCustomersGroup);

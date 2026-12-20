@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import type { GameState } from '../types';
 import { disposeObject3D } from './disposeObject.ts';
 import { scrollWaterTextures } from './waterTextures.ts';
+import {
+  computeLaundryMachineLedState,
+  stepLaundryRealismEffects,
+  type LaundryRealismRefs,
+} from './laundryRealismEnhancements.ts';
 
 export interface LaundryMachineVisualRef {
   readonly group: THREE.Object3D;
@@ -10,6 +15,8 @@ export interface LaundryMachineVisualRef {
   readonly dryerSpinGroup: THREE.Object3D;
   readonly waterDisc: THREE.Object3D;
   readonly dryerGlowDisc: THREE.Object3D;
+  readonly ledMat?: THREE.MeshStandardMaterial;
+  readonly dryerLedMat?: THREE.MeshStandardMaterial;
   readonly badge: THREE.Object3D;
 }
 
@@ -77,6 +84,7 @@ export interface KoiDropRef {
 
 export interface SideBusinessAnimHost {
   readonly laundryMachines: readonly LaundryMachineVisualRef[];
+  readonly laundryRealismRefs?: LaundryRealismRefs;
   readonly laundryCustomerVisuals: ReadonlyMap<string, LaundryCustomerVisualRef>;
   readonly departingLaundryCustomers: DepartingLaundryCustomerRef[];
   readonly warungCustomerVisuals: ReadonlyMap<string, WarungCustomerVisualRef>;
@@ -126,7 +134,7 @@ export function stepLaundryAnimation(
 
     if (isWashing) {
       visual.drumSpinGroup.rotation.z += dt * 8.5;
-      visual.waterDisc.rotation.z = Math.sin(elapsed * 6.5 + i * 1.3) * 0.28;
+      visual.waterDisc.rotation.z -= dt * 4.2;
       visual.group.position.x = visual.baseX + Math.sin(elapsed * 42 + i * 2) * 0.0045;
     } else if (isDrying) {
       visual.dryerSpinGroup.rotation.z -= dt * 6.2;
@@ -135,8 +143,22 @@ export function stepLaundryAnimation(
       visual.group.position.x = visual.baseX;
     }
 
+    if (visual.ledMat && visual.dryerLedMat) {
+      const led = computeLaundryMachineLedState(machine.status, elapsed, i);
+      visual.ledMat.color.setHex(led.washerHex);
+      visual.ledMat.emissive.setHex(led.washerEmissiveHex);
+      visual.ledMat.emissiveIntensity = led.washerIntensity;
+      visual.dryerLedMat.color.setHex(led.dryerHex);
+      visual.dryerLedMat.emissive.setHex(led.dryerEmissiveHex);
+      visual.dryerLedMat.emissiveIntensity = led.dryerIntensity;
+    }
+
     visual.badge.position.y =
       1.48 + (machine.status === 'done' ? Math.sin(elapsed * 5.5 + i) * 0.08 : 0);
+  }
+
+  if (host.laundryRealismRefs) {
+    stepLaundryRealismEffects(host.laundryRealismRefs, dt, elapsed, state.timeOfDay, state.laundry);
   }
 
   let nearDoor = false;

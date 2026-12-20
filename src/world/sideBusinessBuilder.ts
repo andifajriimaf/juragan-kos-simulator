@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeBadgeSprite, makeCanvasTexture, tagInteractable } from './kosUtils';
 import { getPropTexture } from './propTextures';
+import { makeSoapFoamTexture, type LaundryRealismRefs } from './laundryRealismEnhancements';
 
 export interface LaundryMachineVisual {
   group: THREE.Group;
@@ -22,6 +23,7 @@ export interface SideBusinessHost {
   readonly sideBusinessGroup: THREE.Group;
   readonly laundryCustomersGroup: THREE.Group;
   readonly laundryMachines: LaundryMachineVisual[];
+  readonly laundryRealismRefs: LaundryRealismRefs;
   laundryRoofGroup: THREE.Group | null;
   laundryBackWall: THREE.Object3D | null;
   laundryRightWall: THREE.Object3D | null;
@@ -777,16 +779,14 @@ function buildWasherUnit(host: SideBusinessHost, mg: THREE.Group, brushedMetalMa
         drumSpinGroup.add(clothesPile);
         mg.add(drumSpinGroup);
 
-        // Swirling translucent water level inside porthole (clean water without foam bubbles!)
+        // Pusaran air & busa sabun prosedural di dalam kaca drum mesin cuci
         const waterDisc = new THREE.Mesh(
-          new THREE.CircleGeometry(0.195, 22, Math.PI, Math.PI),
-          new THREE.MeshStandardMaterial({
-            color: 0x38bdf8,
-            emissive: 0x0284c7,
-            emissiveIntensity: 0.25,
+          new THREE.CircleGeometry(0.195, 20),
+          new THREE.MeshBasicMaterial({
+            map: makeSoapFoamTexture(),
             transparent: true,
-            opacity: 0.56,
-            roughness: 0.12,
+            opacity: 0.86,
+            depthWrite: false,
           })
         );
         waterDisc.position.set(0, 0.45, 0.352);

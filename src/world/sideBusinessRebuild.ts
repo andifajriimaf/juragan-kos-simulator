@@ -9,6 +9,7 @@ import { removeAndDispose } from './disposeObject';
 import { tagInteractable } from './kosUtils';
 import type { LaundryCustomerVisualEntry } from './laundryCustomerSync';
 import type { SideBusinessHost } from './sideBusinessBuilder';
+import { createEmptyLaundryRealismRefs, type LaundryRealismRefs } from './laundryRealismEnhancements';
 
 /** Bagian KosWorld yang dibaca & ditulis pembangun ulang bangunan usaha. */
 export interface SideBusinessRebuildHost {
@@ -29,6 +30,7 @@ export interface SideBusinessRebuildHost {
     lastBadgeKey: string;
   }[];
   laundryRoofGroup: THREE.Group | null;
+  laundryRealismRefs: LaundryRealismRefs;
   laundryBackWall: THREE.Object3D | null;
   laundryRightWall: THREE.Object3D | null;
   laundryLeftWallGroup: THREE.Group | null;
@@ -66,6 +68,7 @@ export function rebuildSideBusinessVisualState(
 ): void {
   host.currentSideBusiness = cacheKey ?? (type === 'laundry' && laundryLuxury ? 'laundry_lux' : type);
   host.laundryMachines = [];
+  host.laundryRealismRefs = createEmptyLaundryRealismRefs();
   host.laundryRoofGroup = null;
   host.laundryBackWall = null;
   host.laundryRightWall = null;
