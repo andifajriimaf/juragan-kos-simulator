@@ -8,7 +8,8 @@ import type { FurnitureType, GameState, GlobalUpgradeType, KosThemeId, StaffId, 
 import { sfx } from '../../audio/index.ts';
 import type { PhoneAppTab, PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { RenovasiFilter, ShopCategoryTab } from './shopTab.ts';
-import type { BillingBlockFilter } from './billingTab.ts';
+import { getEligibleBillingReminderIndices, type BillingBlockFilter } from './billingTab.ts';
+import type { WaFilterMode } from './whatsAppTab.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, type PhoneTheme } from './themeTab.ts';
 import {
   dismissContextualPhoneTip,
@@ -46,6 +47,7 @@ export interface PhoneScreenHost {
   showPhoneGuide: boolean;
   phoneGuideStep: number;
   showWaGuide: boolean;
+  waFilter: WaFilterMode;
   showShopGuide: boolean;
   showInstalledItems: boolean;
   showInstallmentForm: boolean;
@@ -85,7 +87,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
   if (clickedBtn) {
     const ds = clickedBtn.dataset;
     const isNavOnly = Boolean(
-      ds.openApp || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovasiFilter || ds.calDate || ds.waOpen || ds.mapRoom || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
+      ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovasiFilter || ds.calDate || ds.waOpen || ds.mapRoom || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
     );
     if (!isNavOnly) {
       const tapKey = `${clickedBtn.id || ''}|${JSON.stringify(ds)}|${clickedBtn.textContent?.trim().slice(0, 24) || ''}`;
@@ -436,6 +438,16 @@ function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {
     host.cb.onNotifyDoorPackage?.();
     return true;
   }
+  const waFilterBtn = pick('[data-wa-filter]');
+  if (waFilterBtn) {
+    click();
+    const f = waFilterBtn.dataset.waFilter;
+    if (f === 'all' || f === 'unread' || f === 'urgent') {
+      host.waFilter = f;
+      host.render();
+    }
+    return true;
+  }
   const waItem = pick('[data-mid]');
   if (waItem) {
     click();
@@ -477,6 +489,16 @@ function handlePhoneBillingSection(ctx: PhoneClickCtx): boolean {
     if (blk === 'A' || blk === 'B' || blk === 'all') {
       host.billingBlock = blk;
       host.render();
+    }
+    return true;
+  }
+  if (pick('#btn-bill-remind-all')) {
+    const eligible = getEligibleBillingReminderIndices(ctx.st);
+    if (eligible.length > 0) {
+      click();
+      for (const idx of eligible) {
+        host.cb.onSendRentReminder(idx);
+      }
     }
     return true;
   }

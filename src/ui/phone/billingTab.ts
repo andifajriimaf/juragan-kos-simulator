@@ -9,6 +9,23 @@ import { escapeHtml } from '../html.ts';
 
 export type BillingBlockFilter = 'A' | 'B' | 'all';
 
+/** Indeks kamar yang eligible menerima pengingat/tagihan sewa saat ini. */
+export function getEligibleBillingReminderIndices(st: GameState): number[] {
+  const result: number[] = [];
+  st.rooms.forEach((r, idx) => {
+    const t = r.tenant;
+    if (!t) return;
+    const billDay = t.nextBillDay ?? st.day;
+    const remain = Math.max(0, billDay - st.day);
+    const reminderSent = t.rentStatus === 'paid' && t.lastScheduleReminderBillDay === billDay;
+    const reminderTooEarly = t.rentStatus === 'paid' && remain > 2;
+    if (!reminderSent && !reminderTooEarly) {
+      result.push(idx);
+    }
+  });
+  return result;
+}
+
 function getRoomBlock(room: GameState['rooms'][number]): 'A' | 'B' {
   return room.block === 'B' || room.id >= 300 ? 'B' : 'A';
 }
@@ -153,12 +170,15 @@ export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilt
       ? 'Belum ada anak kos yang menempati kamar.'
       : `Belum ada penghuni di Blok ${activeBlock}.`;
 
+  const eligibleIndices = getEligibleBillingReminderIndices(st);
+
   return `
       <div class="phone-app-header bill-header">
         <div class="phone-header-copy">
           <div class="wa-chat-name">Tagihan</div>
           <div class="wa-chat-sub">${occupied.length} kamar terisi</div>
         </div>
+        <button type="button" id="btn-bill-remind-all" class="bill-remind-all-btn"${eligibleIndices.length === 0 ? ' disabled' : ''} title="Kirim pengingat sewa ke semua kamar yang memenuhi syarat">📨 Ingatkan Semua (${eligibleIndices.length})</button>
       </div>
       <div class="phone-scroll-body bill-body">
         <div class="bill-summary-card">

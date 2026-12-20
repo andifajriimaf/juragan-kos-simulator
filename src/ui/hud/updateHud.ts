@@ -44,6 +44,22 @@ export function computeHudBagDisplay(state: GameState): {
   };
 }
 
+export const MAX_VISIBLE_HUD_ALERTS = 3;
+
+export function capHudAlertPills(
+  pills: readonly string[],
+  maxVisible = MAX_VISIBLE_HUD_ALERTS
+): { visible: string[]; overflowCount: number } {
+  const limit = Math.max(1, Math.floor(maxVisible));
+  if (pills.length <= limit) {
+    return { visible: [...pills], overflowCount: 0 };
+  }
+  return {
+    visible: pills.slice(0, limit),
+    overflowCount: pills.length - limit,
+  };
+}
+
 /** Elemen DOM HUD yang dipegang main. */
 export interface HudElements {
   money: HTMLElement;
@@ -84,6 +100,7 @@ export interface HudCache {
   zone?: string;
   bagText?: string;
   bagState?: string;
+  lowEnergyWarned?: boolean;
 }
 
 /** Spawn a lightweight CSS-animated floating delta pill anchored beneath a HUD stat element. */
@@ -113,7 +130,7 @@ export interface HudUpdateHost {
   updateLaundryServeBar(): void;
   elements: HudElements;
   cache: HudCache;
-  openPhone(tab: 'wa' | 'billing' | 'staf'): void;
+  openPhone(tab: 'home' | 'wa' | 'billing' | 'staf' | 'peta'): void;
   toast(msg: string, variant?: 'ok' | 'warn' | 'danger'): void;
 }
 
@@ -223,6 +240,19 @@ function updateHudStats(host: HudUpdateHost): void {
       energyFill.style.width = `${en}%`;
       energyFill.style.background =
         en <= 25 ? '#ef4444' : en <= 55 ? '#f59e0b' : 'linear-gradient(90deg, #f59e0b, #4ade80)';
+      const barParent = energyFill.parentElement;
+      if (en <= 20 && !cache.lowEnergyWarned) {
+        cache.lowEnergyWarned = true;
+        if (barParent) {
+          barParent.classList.remove('energy-low-pulse');
+          void barParent.offsetWidth;
+          barParent.classList.add('energy-low-pulse');
+        }
+        host.toast('⚡ Energi tinggal sedikit (≤20%) — istirahat atau makan dulu ya!', 'warn');
+      } else if (en > 35 && cache.lowEnergyWarned) {
+        cache.lowEnergyWarned = false;
+        barParent?.classList.remove('energy-low-pulse');
+      }
     }
   }
   const zoneBadge = els.zoneBadge;
@@ -384,11 +414,23 @@ function updateHudAlertPills(host: HudUpdateHost): void {
               : `🧺 ${alerts.laundryWaitingCount} Antre Laundry`;
         pills.push(`<button type="button" class="hud-alert-pill laundry" data-alert-act="laundry">${laundryLabel}</button>`);
       }
-      alertsEl.innerHTML = pills.join('');
+      const capped = capHudAlertPills(pills, MAX_VISIBLE_HUD_ALERTS);
+      const renderedPills = [...capped.visible];
+      if (capped.overflowCount > 0) {
+        renderedPills.push(
+          `<button type="button" class="hud-alert-pill overflow" data-alert-act="more" title="Lihat semua ringkasan kegiatan di HP">+${capped.overflowCount} lainnya</button>`
+        );
+      }
+      alertsEl.innerHTML = renderedPills.join('');
       alertsEl.querySelectorAll<HTMLButtonElement>('[data-alert-act]').forEach((btn) => {
         btn.addEventListener('click', () => {
           sfx.playClick();
           const act = btn.dataset.alertAct;
+          if (act === 'more') {
+            host.openPhone('home');
+            host.toast(`Ada ${pills.length} pengingat aktif — cek Ringkasan Operasional di HP Juragan!`, 'warn');
+            return;
+          }
           if (act === 'wa') host.openPhone('wa');
           else if (act === 'lamp') {
             const live = host.currentState();

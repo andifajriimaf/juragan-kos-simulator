@@ -404,6 +404,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
         );
         sfx.playSplash();
         if (outcome.escaped) {
+          sfx.playFishEscape();
           phase = 'escaped';
           host.setFishingAnimState('idle');
           host.toast('💨 Waduh! Ikan terlalu licin dan berhasil lepas di ujung joran!', 'warn');
@@ -430,7 +431,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
       const onTap = () => {
         if (phase !== 'reel' || !activeCatch) return;
         reelProgress = Math.min(100, reelProgress + tapGain);
-        sfx.playClick();
+        sfx.playReelTick(reelProgress / 100);
         if (reelProgress >= lastSplashMilestone) {
           lastSplashMilestone += 25;
           sfx.playSplash();

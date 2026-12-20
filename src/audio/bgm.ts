@@ -1,13 +1,15 @@
 import type { AudioCore } from './core.ts';
+import type { AmbienceZone } from './ambience.ts';
 
 /** Read-only view of the world state the music follows. */
 export interface BgmMood {
   readonly timeOfDay: number;
   readonly isRaining: boolean;
   readonly isSnowing?: boolean;
+  readonly zone?: AmbienceZone;
 }
 
-export type BgmPhase = 'morning' | 'day' | 'sunset' | 'night' | 'rain' | 'snow';
+export type BgmPhase = 'morning' | 'day' | 'sunset' | 'night' | 'rain' | 'snow' | 'market' | 'left_lot';
 
 export interface PhaseProgression {
   readonly chords: readonly (readonly number[])[];
@@ -128,12 +130,53 @@ const PROGRESSIONS: Readonly<Record<BgmPhase, PhaseProgression>> = {
     melVol: 0.028,
     melDur: 1.05,
   },
+  market: {
+    // Pasar RT 04: ritme marimba & keroncong akustik ceria hangat (di F/C)
+    chords: [
+      [174.61, 220.0, 261.63, 349.23], // F6
+      [261.63, 329.63, 392.0, 440.0], // C6
+      [233.08, 293.66, 349.23, 392.0], // Bb6
+      [196.0, 261.63, 329.63, 392.0], // C/G
+    ],
+    phraseA: [698.46, 783.99, 659.25, 587.33, 523.25, 587.33, 659.25, 523.25],
+    phraseB: [880.0, 783.99, 698.46, 659.25, 587.33, 659.25, 698.46, 523.25],
+    beatSec: 0.54,
+    warmthHz: 4100,
+    padFilter: 1380,
+    padVol: 0.021,
+    melVol: 0.036,
+    melDur: 0.44,
+  },
+  left_lot: {
+    // Kebun & Danau: petikan gitar/kecapi pastoral & suling bambu santai (di G/D)
+    chords: [
+      [196.0, 246.94, 293.66, 392.0], // Gmaj
+      [261.63, 329.63, 392.0, 493.88], // Cmaj7
+      [164.81, 246.94, 293.66, 392.0], // Em7
+      [293.66, 369.99, 440.0, 523.25], // D7/9
+    ],
+    phraseA: [587.33, 659.25, 783.99, 659.25, 587.33, 493.88, 587.33, 440.0],
+    phraseB: [783.99, 739.99, 659.25, 587.33, 493.88, 587.33, 659.25, 587.33],
+    beatSec: 0.68,
+    warmthHz: 3350,
+    padFilter: 1120,
+    padVol: 0.021,
+    melVol: 0.033,
+    melDur: 0.74,
+  },
 };
 
-export function resolveBgmPhase(timeOfDay: number, isRaining: boolean, isSnowing = false): BgmPhase {
+export function resolveBgmPhase(
+  timeOfDay: number,
+  isRaining: boolean,
+  isSnowing = false,
+  zone: AmbienceZone = 'kos'
+): BgmPhase {
   if (isSnowing) return 'snow';
   if (isRaining) return 'rain';
   if (timeOfDay >= 18.5 || timeOfDay < 5.5) return 'night';
+  if (zone === 'market') return 'market';
+  if (zone === 'left_lot') return 'left_lot';
   if (timeOfDay >= 15.5) return 'sunset';
   if (timeOfDay < 11.5) return 'morning';
   return 'day';
@@ -259,7 +302,12 @@ export class BgmPlayer {
       if (this.nextBgmTime < now - 0.5) this.nextBgmTime = now + 0.05;
       while (this.nextBgmTime < now + LOOKAHEAD_SEC) {
         const delay = Math.max(0, this.nextBgmTime - now);
-        const phase = resolveBgmPhase(this.mood.timeOfDay, this.mood.isRaining, Boolean(this.mood.isSnowing));
+        const phase = resolveBgmPhase(
+          this.mood.timeOfDay,
+          this.mood.isRaining,
+          Boolean(this.mood.isSnowing),
+          this.mood.zone ?? 'kos'
+        );
         const prog = PROGRESSIONS[phase];
         if (phase !== this.lastPhase) {
           this.lastPhase = phase;
@@ -321,6 +369,25 @@ export class BgmPlayer {
           // Sparse peaceful Javanese gender melody so night crickets breathe naturally
           if (beat === 0 || (beat === 2 && bar % 2 === 0)) {
             this.playGenderNote(note, prog.melVol, prog.melDur, delay + 0.04, beat === 0 ? -0.24 : 0.24);
+          }
+        } else if (phase === 'market') {
+          // Pasar RT 04: marimba ceria + cuk keroncong ringan
+          if (beat === 1 || beat === 3) {
+            this.playCukChord(chord, delay + 0.015);
+          }
+          if (beat === 0 || beat === 2) {
+            this.playMarimbaNote(note, prog.melVol, prog.melDur, delay + 0.015, beat === 0 ? -0.18 : 0.22);
+          } else if (beat === 3) {
+            this.playAngklungShimmer(note, prog.melVol * 0.62, delay + 0.02, 0.24);
+          }
+        } else if (phase === 'left_lot') {
+          // Kebun & Danau: petikan kecapi pastoral + suling bambu teduh
+          if (beat === 0 || beat === 2) {
+            this.playKecapiPluck(note, prog.melVol, prog.melDur, delay + 0.02, -0.2);
+          } else if (beat === 1 && bar % 2 === 0) {
+            this.playSulingNote(note, prog.melVol * 0.85, prog.melDur * 1.15, delay + 0.03, 0.2);
+          } else if (beat === 3) {
+            this.playMarimbaNote(chord[2], prog.melVol * 0.5, 0.36, delay + 0.02, 0.16);
           }
         } else if (phase === 'snow') {
           // Sparkling Harvest Moon winter music-box / celesta melody

@@ -148,6 +148,7 @@ export function launchSweepCleanMinigame(
     sfx.playSweep();
     for (const s of newlyCleaned) {
       cleanedCount += 1;
+      sfx.playComboStep(cleanedCount);
       const el = document.getElementById(`sweep-spot-${s.id}`);
       if (el) {
         el.textContent = '✨';

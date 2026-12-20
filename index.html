@@ -195,13 +195,15 @@
 
   <!-- Compact Zone Badge + Objective Pill + Alert Chips Stack (Top-Left below topbar, never overlaps) -->
   <div id="hud-left-stack">
-    <div id="hud-zone-badge" class="hud-zone-pill" data-zone="kos" aria-live="polite">📍 KosKita</div>
+    <button type="button" id="hud-zone-badge" class="hud-zone-pill" data-zone="kos" aria-live="polite" title="Ketuk untuk buka Fast Travel Peta Kos">📍 KosKita</button>
     <div id="hud-objective" role="button" tabindex="0" aria-label="Buka detail misi saat ini">
       <span class="obj-dot"></span>
       <span id="obj-text">Bersihkan sampah di halaman, lalu wawancara calon anak kos di gerbang.</span>
     </div>
     <div id="hud-alerts" aria-live="polite"></div>
   </div>
+  <div id="hud-obj-arrow" class="hud-obj-arrow hidden" aria-hidden="true"></div>
+  <div id="hud-autosave-dot" class="hud-autosave-dot hidden" aria-live="polite">💾 Tersimpan</div>
 
   <!-- Smooth Sleep Transition Overlay -->
   <div id="sleep-fade-overlay" class="sleep-fade-overlay" aria-hidden="true">
@@ -439,6 +441,7 @@
   <div id="pause-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="Menu Pause">
     <div class="pause-card">
       <div class="pause-header">
+        <button id="btn-pause-mute" type="button" class="pause-mute-btn" title="Bisukan / Nyalakan Audio" aria-label="Bisukan atau nyalakan audio">🔊</button>
         <div class="pause-header-eyebrow">KOSKITA SIMULATOR</div>
         <div class="pause-header-title">Istirahat Sebentar</div>
       </div>

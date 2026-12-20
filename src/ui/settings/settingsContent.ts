@@ -6,7 +6,7 @@ import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../../g
 import { GRAPHICS_PRESET_ORDER, GRAPHICS_PRESETS, type GraphicsPresetId } from '../../game/core/graphicsPreset.ts';
 import { getSeasonForDay } from '../../game/core/seasons.ts';
 import type { MotionPreference } from './motionPref.ts';
-import type { ControlHandedness } from './touchControlsPref.ts';
+import type { ControlHandedness, JoystickSizePreset } from './touchControlsPref.ts';
 
 export type SettingsTab = 'audio' | 'kos' | 'save' | 'tes';
 
@@ -45,6 +45,10 @@ export interface SettingsContentInput {
   hapticsEnabled?: boolean;
   /** Tata letak kontrol tangan kanan (default) atau tangan kiri. */
   handedness?: ControlHandedness;
+  /** Sensitivitas orbit kamera (0.6–1.6). */
+  cameraSensitivity?: number;
+  /** Ukuran joystick virtual (Kompak / Normal / Besar). */
+  joystickSize?: JoystickSizePreset;
   /** Jumlah catatan error runtime yang tersimpan lokal. */
   errorLogCount?: number;
   /** Tombol Log Error hanya tampil di build dev (untuk laporan bug pengembang). */
@@ -229,6 +233,20 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
             <div class="setting-seg">
               <button id="btn-hand-right" class="${(input.handedness ?? 'right') === 'right' ? 'btn-primary' : 'btn-secondary'}">Tangan Kanan</button>
               <button id="btn-hand-left" class="${(input.handedness ?? 'right') === 'left' ? 'btn-primary' : 'btn-secondary'}">Tangan Kiri</button>
+            </div>
+          </div>
+
+          <div class="setting-inline-row">
+            <span class="setting-inline-lbl">Sensitivitas Kamera (<strong id="lbl-cam-sens">${(input.cameraSensitivity ?? 1.0).toFixed(1)}×</strong>)</span>
+            <input id="rng-cam-sens" type="range" min="6" max="16" step="1" value="${Math.round((input.cameraSensitivity ?? 1.0) * 10)}" style="max-width:130px;accent-color:#f97316;" />
+          </div>
+
+          <div class="setting-inline-row">
+            <span class="setting-inline-lbl">Ukuran Joystick</span>
+            <div class="setting-seg">
+              <button id="btn-joy-compact" class="${(input.joystickSize ?? 'normal') === 'compact' ? 'btn-primary' : 'btn-secondary'}">Kompak</button>
+              <button id="btn-joy-normal" class="${(input.joystickSize ?? 'normal') === 'normal' ? 'btn-primary' : 'btn-secondary'}">Normal</button>
+              <button id="btn-joy-large" class="${(input.joystickSize ?? 'normal') === 'large' ? 'btn-primary' : 'btn-secondary'}">Besar</button>
             </div>
           </div>
         </div>

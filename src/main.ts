@@ -297,6 +297,7 @@ import { openWarungCashierModal, type WarungCashierModalHost } from './ui/modals
 import { openLaundryCashierModal, type LaundryCashierModalHost } from './ui/modals/laundryCashierModal';
 import { openLaundryPanelModal, type LaundryPanelModalHost } from './ui/modals/laundryPanelModal';
 import { updateHUD, type HudUpdateHost } from './ui/hud/updateHud';
+import { computeOffscreenArrow, resolveActiveObjectiveTarget } from './ui/hud/objectiveArrow';
 import { updateRoomDoorLabel, type RoomDoorLabelHost } from './ui/hud/roomDoorLabel';
 import { openDaySummaryModal, type DaySummaryModalHost } from './ui/modals/daySummaryModal';
 import { openBuDewiWarungModal, type BuDewiWarungModalHost } from './ui/modals/buDewiWarungModal';
@@ -428,6 +429,9 @@ class JuraganKosGame {
   private elHudObjective = document.getElementById('hud-objective');
   private elHudAlerts = document.getElementById('hud-alerts');
   private elHudZoneBadge = document.getElementById('hud-zone-badge');
+  private elHudObjArrow = document.getElementById('hud-obj-arrow');
+  private readonly _objArrowVec = new THREE.Vector3();
+  private lastObjArrowKey = '';
   private elHudBagBtn = document.getElementById('btn-hud-bag');
   private elHudBagVal = document.getElementById('hud-bag-val');
   private elRoomDoorLabel = document.getElementById('room-door-label');
@@ -469,7 +473,10 @@ class JuraganKosGame {
   };
   private combinedColliders: AABB[] = [];
   private elPauseSaveNote = document.getElementById('pause-save-note')!;
+  private elHudAutosaveDot = document.getElementById('hud-autosave-dot');
+  private autosaveDotTimer: number | null = null;
   private lastSavedClockText = '';
+  private lastSavedAtMs = 0;
 
   constructor() {
     // Environment badge: label the build by git branch (dev/test/main) + version/sha.
@@ -1086,6 +1093,8 @@ class JuraganKosGame {
         cancelPending: () => self.saveManager.cancelPending(),
         onSaved: (clockText) => {
           self.lastSavedClockText = clockText;
+          self.lastSavedAtMs = Date.now();
+          self.flashAutosaveDot();
         },
       });
     }
@@ -1097,6 +1106,21 @@ class JuraganKosGame {
       touchLastSeenTimestamp(this.state, Date.now());
     }
     this.saveOrchestrator.flushSaveNow();
+  }
+
+  private flashAutosaveDot(): void {
+    const el = this.elHudAutosaveDot;
+    if (!el || !this.started) return;
+    el.classList.remove('hidden');
+    el.classList.add('visible');
+    if (this.autosaveDotTimer !== null) {
+      window.clearTimeout(this.autosaveDotTimer);
+    }
+    this.autosaveDotTimer = window.setTimeout(() => {
+      el.classList.remove('visible');
+      el.classList.add('hidden');
+      this.autosaveDotTimer = null;
+    }, 1800);
   }
 
   private save() {
@@ -1926,6 +1950,14 @@ class JuraganKosGame {
         }
         closeLeftLotFishingOverlay();
         openLeftLotBagModal(this.leftLotBagHost());
+      },
+      openFastTravelMap: () => {
+        if (isLeftLotFishingCastInProgress()) {
+          this.toast('Selesaikan tarikan pancing dulu sebelum membuka Peta!', 'warn');
+          return;
+        }
+        closeLeftLotFishingOverlay();
+        this.openPhone('peta');
       },
       exitPhotoMode: () => this.exitPhotoMode(),
       startSleepSequence: () => this.startSleepSequence(),
@@ -4908,7 +4940,15 @@ class JuraganKosGame {
       money: this.state.money,
       testMode: Boolean(this.state.testMode),
       lastSavedClockText: this.lastSavedClockText,
+      lastSavedAtMs: this.lastSavedAtMs || undefined,
     });
+    const muteBtn = document.getElementById('btn-pause-mute');
+    if (muteBtn) {
+      const muted = sfx.settings.muted;
+      muteBtn.textContent = muted ? '🔇' : '🔊';
+      muteBtn.classList.toggle('muted', muted);
+      muteBtn.setAttribute('aria-pressed', String(muted));
+    }
     const elDay = document.getElementById('pause-stat-day');
     const elLvl = document.getElementById('pause-stat-lvl');
     const elMoney = document.getElementById('pause-stat-money');
@@ -5535,6 +5575,7 @@ class JuraganKosGame {
     if (this.activeZone === 'kos') {
       this.updateRoomDoorLabel();
     }
+    this.updateOffscreenObjectiveArrow(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
     let actorsMoving = true;
     if (this.renderer.shadowMap.enabled) {
       if (this.world.consumeShadowDirty()) {
@@ -6212,6 +6253,52 @@ class JuraganKosGame {
     this.aaResetPending = true;
   }
 
+  private updateOffscreenObjectiveArrow(hide: boolean): void {
+    const el = this.elHudObjArrow;
+    if (!el) return;
+    if (hide || !this.started) {
+      if (this.lastObjArrowKey !== 'hidden') {
+        this.lastObjArrowKey = 'hidden';
+        el.classList.add('hidden');
+      }
+      return;
+    }
+    const target = resolveActiveObjectiveTarget(this.state, this.activeZone);
+    if (!target) {
+      if (this.lastObjArrowKey !== 'hidden') {
+        this.lastObjArrowKey = 'hidden';
+        el.classList.add('hidden');
+      }
+      return;
+    }
+    this._objArrowVec.set(target.x, target.y, target.z);
+    this._objArrowVec.applyMatrix4(this.camera.matrixWorldInverse);
+    const behind = this._objArrowVec.z > 0;
+    this._objArrowVec.set(target.x, target.y, target.z).project(this.camera);
+    const arrow = computeOffscreenArrow(
+      this._objArrowVec.x,
+      this._objArrowVec.y,
+      behind,
+      window.innerWidth,
+      window.innerHeight
+    );
+    if (!arrow.visible) {
+      if (this.lastObjArrowKey !== 'hidden') {
+        this.lastObjArrowKey = 'hidden';
+        el.classList.add('hidden');
+      }
+      return;
+    }
+    const key = `${target.label}:${arrow.leftPx}:${arrow.topPx}:${arrow.angleDeg}`;
+    if (key !== this.lastObjArrowKey) {
+      this.lastObjArrowKey = key;
+      el.classList.remove('hidden');
+      el.style.left = `${arrow.leftPx}px`;
+      el.style.top = `${arrow.topPx}px`;
+      el.innerHTML = `<span class="obj-arrow-chev" style="transform:rotate(${arrow.angleDeg}deg)">➤</span><span class="obj-arrow-lbl">${target.label}</span>`;
+    }
+  }
+
   private transitionToZone(target: 'kos' | 'left_lot' | 'market'): void {
     if (this.zoneTransitioning || this.activeZone === target) return;
     const prevZone = this.activeZone;
@@ -6231,7 +6318,8 @@ class JuraganKosGame {
           ? '→ Menuju Pasar Kampung RT 04...'
           : '← Kembali ke KosKita...';
     fade.classList.add('visible');
-    sfx.playClick();
+    sfx.playZoneTransition();
+    sfx.pulseZoneCrossfade(400);
 
     window.setTimeout(() => {
       closeLeftLotFishingOverlay();

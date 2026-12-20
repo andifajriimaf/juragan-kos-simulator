@@ -8,7 +8,7 @@ export class AmbiencePlayer {
   isRaining = false;
   isSnowing = false;
   private isIndoors = false;
-  private zone: AmbienceZone = 'kos';
+  zone: AmbienceZone = 'kos';
 
   // Continuous rain/snow ambience nodes (dual-layer filtered patter + soft drizzle)
   private rainSource: AudioBufferSourceNode | null = null;
