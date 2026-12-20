@@ -1909,6 +1909,12 @@ class JuraganKosGame {
         return self._rayWorldPos;
       },
       get interactables() {
+        if (self.activeZone === 'left_lot' && self.leftLotZone) {
+          return self.leftLotZone.interactables;
+        }
+        if (self.activeZone === 'market' && self.marketZone) {
+          return self.marketZone.interactables;
+        }
         return self.world.interactables;
       },
       get isCameraModeIsometric() {
