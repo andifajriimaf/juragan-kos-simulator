@@ -57,6 +57,7 @@ export class LeftLotZone {
     this.sunLight.shadow.camera.top = 20;
     this.sunLight.shadow.camera.bottom = -20;
     this.sunLight.shadow.bias = -0.0006;
+    this.sunLight.shadow.normalBias = 0.025;
     this.scene.add(this.sunLight);
 
     this.buildGroundAndRoad();

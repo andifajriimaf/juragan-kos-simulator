@@ -542,7 +542,7 @@ class JuraganKosGame {
     this.camera = new THREE.PerspectiveCamera(
       62,
       window.innerWidth / window.innerHeight,
-      0.1,
+      0.4,
       220
     );
 

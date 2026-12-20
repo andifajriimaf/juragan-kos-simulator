@@ -10,9 +10,9 @@ import {
   createInitialLeftLotGarden,
   getGardenPlotInteractLabel,
   getPlotVisualStage,
-} from '../../game/sideZone/gardenRules';
-import { tagInteractable } from '../kosUtils';
-import { disposeObject3D } from '../disposeObject';
+} from '../../game/sideZone/gardenRules.ts';
+import { tagInteractable } from '../kosUtils.ts';
+import { disposeObject3D } from '../disposeObject.ts';
 
 interface PlotVisualRefs {
   readonly soilMesh: THREE.Mesh;
@@ -128,7 +128,7 @@ export class GardenPlotBuilder {
       plankA.rotation.y = 0.38;
       lockOverlay.add(plankA);
       const plankB = new THREE.Mesh(lockPlankGeo, lockWoodMat);
-      plankB.position.set(0, 0.28, 0);
+      plankB.position.set(0, 0.288, 0);
       plankB.rotation.y = -0.38;
       lockOverlay.add(plankB);
       plotGroup.add(lockOverlay);
