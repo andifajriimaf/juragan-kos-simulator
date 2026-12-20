@@ -8,7 +8,10 @@ import { sfx } from '../../audio/index.ts';
 import {
   GARDEN_CROP_LIST,
   GARDEN_CROPS,
+  applyFertilizerToPlot,
   ensureLeftLotGarden,
+  getGardenFertilizerStock,
+  getGardenSeedStock,
   getPlotUnlockCost,
   getPlotVisualStage,
   harvestGardenPlot,
@@ -69,14 +72,19 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       </div>
     `;
   } else if (stage === 'empty') {
+    const seedStock = getGardenSeedStock(st);
+    const totalSeeds = seedStock.kangkung + seedStock.cabai + seedStock.tomat;
     const cropButtons = GARDEN_CROP_LIST.map((crop) => {
-      const priceLabel = st.testMode ? 'Gratis' : formatRupiah(crop.seedCost);
+      const owned = seedStock[crop.id];
+      const canPlant = Boolean(st.testMode) || owned > 0;
+      const badgeLabel = st.testMode ? 'Mode Tes' : `Stok: ${owned}`;
       return `
         <button
           type="button"
           class="btn-secondary garden-plant-btn"
           data-crop="${crop.id}"
-          style="width:100%;text-align:left;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;"
+          ${canPlant ? '' : 'disabled'}
+          style="width:100%;text-align:left;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;${canPlant ? '' : 'opacity:0.55;cursor:not-allowed;'}"
         >
           <span>
             <b>${crop.name}</b>
@@ -84,16 +92,24 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
               ${crop.growDays} hari · Jual ${formatRupiah(crop.sellPrice)} / +${crop.warungPortions} porsi Warung
             </small>
           </span>
-          <b style="white-space:nowrap;">${priceLabel}</b>
+          <b style="white-space:nowrap;color:${canPlant ? '#166534' : '#b45309'};">${badgeLabel}</b>
         </button>
       `;
     }).join('');
 
+    const emptyNoticeHtml =
+      !st.testMode && totalSeeds <= 0
+        ? `<div style="padding:7px 9px;border-radius:9px;background:#fef3c7;border:1px solid #f59e0b;font-size:12px;color:#92400e;">
+            🌱 Stok bibit habis! Beli dulu di <b>Toko Tanaman Pasar RT 04</b> (ujung jalan kanan KosKita).
+          </div>`
+        : '';
+
     bodyHtml = `
       <div style="display:flex;flex-direction:column;gap:7px;">
         <p style="margin:0;font-size:12.5px;color:#57534e;">
-          Tanah gembur siap tanam. Siram 1× tiap hari (atau tunggu hujan) sampai panen.
+          Tanah gembur siap tanam. Gunakan stok bibit dari Pasar RT 04, lalu siram 1× tiap hari (atau tunggu hujan).
         </p>
+        ${emptyNoticeHtml}
         ${cropButtons}
       </div>
     `;
@@ -127,6 +143,11 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       : plot.wateredToday
         ? '💧 Sudah disiram hari ini — tunggu besok pagi untuk tumbuh.'
         : 'Belum disiram hari ini. Siram supaya besok makin besar!';
+    const fertStock = getGardenFertilizerStock(st);
+    const fertBtnHtml =
+      fertStock > 0 || st.testMode
+        ? `<button id="btn-garden-fertilize" class="btn-secondary" style="width:100%;">🧪 Pakai Pupuk Subur (+1 Hari Tumbuh · Stok: ${st.testMode ? '∞' : fertStock})</button>`
+        : '';
     bodyHtml = `
       <div style="display:flex;flex-direction:column;gap:8px;">
         <div style="font-size:13px;color:#292524;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
@@ -140,6 +161,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
         <p style="margin:0;font-size:12.5px;color:${isRainWatered ? '#1d4ed8' : plot.wateredToday ? '#15803d' : '#b45309'};">
           ${waterStatus}
         </p>
+        ${fertBtnHtml}
         ${
           plot.wateredToday
             ? `<div style="display:flex;gap:6px;">
@@ -219,6 +241,20 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
     host.syncAndSave();
     host.toast(`💧 Bedeng #${plotNum} disiram segar!`);
     host.closeModal();
+  });
+
+  document.getElementById('btn-garden-fertilize')?.addEventListener('click', () => {
+    const res = applyFertilizerToPlot(st, plotIndex);
+    if (!res.ok) {
+      sfx.playAlert();
+      host.toast(res.reason ?? 'Gagal memberi pupuk.', 'warn');
+      return;
+    }
+    sfx.playCheer();
+    host.syncGardenVisuals();
+    host.syncAndSave();
+    host.toast(`🧪 Pupuk Subur ditabur! ${res.crop?.name ?? 'Tanaman'} tumbuh +1 hari lebih cepat.`);
+    openLeftLotGardenModal(host, plotIndex);
   });
 
   document.getElementById('btn-garden-close')?.addEventListener('click', () => {

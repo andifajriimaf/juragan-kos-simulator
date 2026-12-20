@@ -15,6 +15,17 @@ export const FISHING_ENERGY_COST = 8;
 export const FISHING_MAX_CASTS_PER_DAY = 30;
 export const FISHING_OPEN_HOUR = 6;
 export const FISHING_CLOSE_HOUR = 18;
+export const FISHING_ROD_STARTER_PRICE = 120_000;
+export const FISHING_ROD_PRO_PRICE = 450_000;
+
+export type FishingRodTier = 0 | 1 | 2;
+
+export interface FishingRodPurchaseResult {
+  readonly ok: boolean;
+  readonly reason?: string;
+  readonly tier?: 1 | 2;
+  readonly costPaid?: number;
+}
 
 /** Cek apakah jam sekarang berada dalam jam buka mancing (pagi–sore 06.00–18.00). */
 export function isFishingOpenHour(timeOfDay?: number): boolean {
@@ -229,7 +240,80 @@ export function ensureLeftLotFishing(state: GameState): LeftLotFishingState {
   if (f.fishStock !== undefined) {
     f.fishStock = sanitizeFishStock(f.fishStock);
   }
+  // Kompatibilitas save lama: pemain yang sudah pernah mancing atau punya Joran Pro otomatis memiliki joran.
+  if (f.ownedFishingRod === undefined && (f.totalCaught > 0 || Boolean(state.toolUpgrades?.proFishingRod))) {
+    f.ownedFishingRod = true;
+    f.fishingRodTier = state.toolUpgrades?.proFishingRod ? 2 : 1;
+  } else if (state.toolUpgrades?.proFishingRod) {
+    f.ownedFishingRod = true;
+    f.fishingRodTier = 2;
+  } else if (f.fishingRodTier === 1 || f.fishingRodTier === 2) {
+    f.ownedFishingRod = true;
+  }
   return f;
+}
+
+/** Cek apakah pemain sudah memiliki joran pancing (read-only, aman untuk save lama). */
+export function hasOwnedFishingRod(state: GameState): boolean {
+  if (state.testMode) return true;
+  if (state.toolUpgrades?.proFishingRod) return true;
+  const f = state.leftLotFishing;
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return false;
+  if (f.ownedFishingRod === true) return true;
+  if (f.fishingRodTier === 1 || f.fishingRodTier === 2) return true;
+  return Number.isFinite(f.totalCaught) && f.totalCaught > 0;
+}
+
+/** Ambil tier joran yang dimiliki: 0 = belum punya, 1 = Pemula, 2 = Pro. */
+export function getFishingRodTier(state: GameState): FishingRodTier {
+  if (state.toolUpgrades?.proFishingRod) return 2;
+  const f = state.leftLotFishing;
+  if (f && typeof f === 'object' && !Array.isArray(f)) {
+    if (f.fishingRodTier === 2) return 2;
+    if (f.ownedFishingRod === true || f.fishingRodTier === 1) return 1;
+    if (Number.isFinite(f.totalCaught) && f.totalCaught > 0) return 1;
+  }
+  return 0;
+}
+
+/**
+ * Beli atau upgrade Joran Pancing di Toko Pancing Pasar RT 04.
+ * Tier 1 = Joran Pemula (Rp 120.000), Tier 2 = Joran Pro (Rp 450.000, peluang ikan Langka & Segar jauh naik).
+ */
+export function buyFishingRodInMarket(
+  state: GameState,
+  targetTier: 1 | 2
+): FishingRodPurchaseResult {
+  const f = ensureLeftLotFishing(state);
+  const current = getFishingRodTier(state);
+  if (targetTier === 1) {
+    if (current >= 1) {
+      return { ok: false, reason: 'Kamu sudah punya Joran Pancing!' };
+    }
+    const price = state.testMode ? 0 : FISHING_ROD_STARTER_PRICE;
+    if (state.money < price) {
+      return { ok: false, reason: 'Saldo belum cukup untuk beli Joran Pancing Pemula.' };
+    }
+    if (price > 0) state.money -= price;
+    f.ownedFishingRod = true;
+    f.fishingRodTier = 1;
+    return { ok: true, tier: 1, costPaid: price };
+  }
+  if (current >= 2) {
+    return { ok: false, reason: 'Joran Pancing kamu sudah level Pro maksimal!' };
+  }
+  if (current < 1) {
+    return { ok: false, reason: 'Beli Joran Pancing Pemula dulu sebelum upgrade ke Joran Pro.' };
+  }
+  const price = state.testMode ? 0 : FISHING_ROD_PRO_PRICE;
+  if (state.money < price) {
+    return { ok: false, reason: 'Saldo belum cukup untuk upgrade ke Joran Pancing Pro.' };
+  }
+  if (price > 0) state.money -= price;
+  f.ownedFishingRod = true;
+  f.fishingRodTier = 2;
+  state.toolUpgrades = { ...(state.toolUpgrades ?? {}), proFishingRod: true };
+  return { ok: true, tier: 2, costPaid: price };
 }
 
 /** Ambil salinan stok ikan di Tas pemain secara read-only (tidak memutasi save lama). */
@@ -280,6 +364,13 @@ export function canCastFishingLine(state: GameState): FishingCheckResult {
   }
   if (state.testMode) {
     return { ok: true, remainingCasts: FISHING_MAX_CASTS_PER_DAY };
+  }
+  if (!hasOwnedFishingRod(state)) {
+    return {
+      ok: false,
+      reason: '🎣 Belum punya joran! Beli dulu di Toko Pancing Pasar RT 04 (ujung jalan kanan).',
+      remainingCasts,
+    };
   }
   if (!isFishingOpenHour(state.timeOfDay)) {
     return {

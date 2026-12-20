@@ -40,7 +40,12 @@ import {
   STAFF_AUTOMATION_CATALOG,
   TOOL_UPGRADE_CATALOG,
 } from '../src/game/core/automationUpgrades.ts';
-import { advanceLeftLotGardenDay, harvestGardenPlot, plantGardenCrop } from '../src/game/sideZone/gardenRules.ts';
+import {
+  advanceLeftLotGardenDay,
+  buyGardenSeedsInMarket,
+  harvestGardenPlot,
+  plantGardenCrop,
+} from '../src/game/sideZone/gardenRules.ts';
 import { recordLandedFishingCatch, rollFishingCatch } from '../src/game/sideZone/fishingRules.ts';
 
 describe('Item #7: Tidur lebih awal 18.00 & konsumsi energi lebih longgar', () => {
@@ -210,6 +215,7 @@ describe('Item #11: Bingkisan Favorit per NPC & Buku Koleksi / Album RT 04', () 
     assert.equal(recordDiscoveredCrop(st, 'kangkung'), true);
 
     // Panen tomat di kebun otomatis mencatat ke Buku Koleksi
+    buyGardenSeedsInMarket(st, 'tomat', 1);
     plantGardenCrop(st, 0, 'tomat');
     st.leftLotGarden!.plots[0].growthDays = 3;
     harvestGardenPlot(st, 0, 'sell');
@@ -271,6 +277,7 @@ describe('Item #12: Otomasi Staf & Money Sink Alat Kebun/Pancing', () => {
     const st = createInitialState();
     st.money = 5_000_000;
 
+    buyGardenSeedsInMarket(st, 'kangkung', 1);
     plantGardenCrop(st, 0, 'kangkung');
     const boughtSprinkler = buyToolUpgrade(st, 'autoSprinkler');
     assert.equal(boughtSprinkler.ok, true);

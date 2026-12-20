@@ -6,13 +6,18 @@ import {
   FISHING_CATCHES,
   FISHING_ENERGY_COST,
   FISHING_MAX_CASTS_PER_DAY,
+  FISHING_ROD_PRO_PRICE,
+  FISHING_ROD_STARTER_PRICE,
+  buyFishingRodInMarket,
   canCastFishingLine,
   consumeFishFromBag,
   depositAllFishFromBagToShippingBin,
   discardTrashFromBag,
   ensureLeftLotFishing,
   getFishBagStock,
+  getFishingRodTier,
   getTotalFishInBag,
+  hasOwnedFishingRod,
   performFishingCast,
   recordLandedFishingCatch,
   resolveFishingCatch,
@@ -29,7 +34,7 @@ import {
 } from '../src/game/sideZone/bagRules.ts';
 import { applyNpcGift, getAvailableGiftItems } from '../src/story/friendship.ts';
 
-function makeStubState(overrides: Partial<GameState> = {}): GameState {
+function makeStubState(overrides: Partial<GameState> = {}, withRod = true): GameState {
   const risk = createDefaultRiskState();
   risk.warungSupplies = 10;
   return {
@@ -41,13 +46,26 @@ function makeStubState(overrides: Partial<GameState> = {}): GameState {
     totalEarned: 0,
     totalSpent: 0,
     risk,
+    ...(withRod
+      ? {
+          leftLotFishing: {
+            lastFishedDay: overrides.day ?? 1,
+            castsToday: 0,
+            totalCaught: 0,
+            bestCatchId: null,
+            pendingCatchId: null,
+            ownedFishingRod: true,
+            fishingRodTier: 1,
+          },
+        }
+      : {}),
     ...overrides,
   } as GameState;
 }
 
 describe('fishingRules (Mancing Sungai Lahan Kiri)', () => {
   it('backward-compatible: save lama tanpa leftLotFishing otomatis diinisialisasi & reset tiap ganti hari', () => {
-    const st = makeStubState({ day: 3 });
+    const st = makeStubState({ day: 3 }, false);
     assert.equal(st.leftLotFishing, undefined);
 
     const f = ensureLeftLotFishing(st);
@@ -308,5 +326,45 @@ describe('fishingRules (Mancing Sungai Lahan Kiri)', () => {
 
     const testNightSt = makeStubState({ timeOfDay: 22.0, testMode: true });
     assert.equal(canCastFishingLine(testNightSt).ok, true);
+  });
+
+  it('Toko Pancing Pasar RT 04: wajib beli joran dulu, upgrade Joran Pro, & kompatibel save lama', () => {
+    const fresh = makeStubState({ money: 50_000 }, false);
+    assert.equal(hasOwnedFishingRod(fresh), false);
+    assert.equal(getFishingRodTier(fresh), 0);
+
+    const blocked = canCastFishingLine(fresh);
+    assert.equal(blocked.ok, false);
+    assert.match(blocked.reason ?? '', /Toko Pancing Pasar RT 04/);
+
+    // Saldo kurang untuk Joran Pemula (Rp120rb) ditolak
+    assert.equal(buyFishingRodInMarket(fresh, 1).ok, false);
+
+    // Tambah saldo lalu beli Joran Pemula
+    fresh.money = 700_000;
+    const buyStarter = buyFishingRodInMarket(fresh, 1);
+    assert.equal(buyStarter.ok, true);
+    assert.equal(buyStarter.costPaid, FISHING_ROD_STARTER_PRICE);
+    assert.equal(fresh.money, 700_000 - FISHING_ROD_STARTER_PRICE);
+    assert.equal(hasOwnedFishingRod(fresh), true);
+    assert.equal(getFishingRodTier(fresh), 1);
+    assert.equal(canCastFishingLine(fresh).ok, true);
+
+    // Upgrade ke Joran Pro (Rp450rb)
+    const buyPro = buyFishingRodInMarket(fresh, 2);
+    assert.equal(buyPro.ok, true);
+    assert.equal(buyPro.costPaid, FISHING_ROD_PRO_PRICE);
+    assert.equal(getFishingRodTier(fresh), 2);
+    assert.equal(Boolean(fresh.toolUpgrades?.proFishingRod), true);
+
+    // Save lama dengan totalCaught > 0 otomatis dianggap sudah punya joran
+    const legacy = makeStubState({
+      leftLotFishing: { lastFishedDay: 2, castsToday: 0, totalCaught: 3 },
+    }, false);
+    assert.equal(hasOwnedFishingRod(legacy), true);
+    assert.equal(getFishingRodTier(legacy), 1);
+    ensureLeftLotFishing(legacy);
+    assert.equal(legacy.leftLotFishing?.ownedFishingRod, true);
+    assert.equal(canCastFishingLine(legacy).ok, true);
   });
 });

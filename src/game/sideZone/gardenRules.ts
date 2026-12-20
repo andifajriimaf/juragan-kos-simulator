@@ -12,6 +12,7 @@ import { ensureStoryProgress } from '../../story/story.ts';
 import { depositToShippingBin } from './shippingBinRules.ts';
 
 export const GARDEN_PLOT_COUNT = 4;
+export const FERTILIZER_PRICE = 30_000;
 
 /** Biaya buka bedeng (index 0 & 1 gratis sejak awal, index 2 & 3 bertahap). */
 export const GARDEN_PLOT_UNLOCK_COSTS: readonly number[] = [0, 0, 150_000, 250_000];
@@ -77,6 +78,28 @@ export interface GardenDayAdvanceSummary {
   readyCount: number;
 }
 
+export interface MarketSeedPurchaseResult {
+  readonly ok: boolean;
+  readonly reason?: string;
+  readonly crop?: GardenCropSpec;
+  readonly quantity?: number;
+  readonly costPaid?: number;
+}
+
+function sanitizeSeedStock(raw: unknown): Partial<Record<GardenCropId, number>> {
+  const clean: Partial<Record<GardenCropId, number>> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
+  const rec = raw as Record<string, unknown>;
+  for (let i = 0; i < GARDEN_CROP_LIST.length; i++) {
+    const id = GARDEN_CROP_LIST[i].id;
+    const val = rec[id];
+    if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+      clean[id] = Math.floor(val);
+    }
+  }
+  return clean;
+}
+
 function createDefaultPlot(index: number): LeftLotGardenPlotState {
   return {
     unlocked: (GARDEN_PLOT_UNLOCK_COSTS[index] ?? 0) === 0,
@@ -126,7 +149,99 @@ export function ensureLeftLotGarden(state: GameState): LeftLotGardenState {
   if (!Number.isFinite(garden.totalHarvested) || garden.totalHarvested < 0) {
     garden.totalHarvested = 0;
   }
+  if (garden.seedStock !== undefined) {
+    garden.seedStock = sanitizeSeedStock(garden.seedStock);
+  }
+  if (garden.fertilizerStock !== undefined) {
+    garden.fertilizerStock =
+      Number.isFinite(garden.fertilizerStock) && garden.fertilizerStock > 0
+        ? Math.floor(garden.fertilizerStock)
+        : 0;
+  }
   return garden;
+}
+
+/** Ambil salinan stok bibit sayur di inventaris pemain secara read-only. */
+export function getGardenSeedStock(state: GameState): Record<GardenCropId, number> {
+  const raw = state.leftLotGarden?.seedStock;
+  const clean = sanitizeSeedStock(raw);
+  return {
+    kangkung: clean.kangkung ?? 0,
+    cabai: clean.cabai ?? 0,
+    tomat: clean.tomat ?? 0,
+  };
+}
+
+/** Ambil stok Pupuk Subur (+1 hari tumbuh) secara read-only. */
+export function getGardenFertilizerStock(state: GameState): number {
+  const raw = state.leftLotGarden?.fertilizerStock;
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+}
+
+/** Beli stok bibit sayur di Toko Tanaman & Bibit Pasar RT 04. */
+export function buyGardenSeedsInMarket(
+  state: GameState,
+  cropId: GardenCropId,
+  quantity = 1
+): MarketSeedPurchaseResult {
+  const spec = GARDEN_CROPS[cropId];
+  if (!spec) {
+    return { ok: false, reason: 'Jenis bibit tidak valid.' };
+  }
+  const qty = Math.max(1, Math.min(20, Math.floor(Number.isFinite(quantity) ? quantity : 1)));
+  const totalCost = state.testMode ? 0 : spec.seedCost * qty;
+  if (state.money < totalCost) {
+    return { ok: false, reason: `Saldo belum cukup untuk beli ${qty}× bibit ${spec.name}.` };
+  }
+  const garden = ensureLeftLotGarden(state);
+  if (totalCost > 0) state.money -= totalCost;
+  garden.seedStock ??= {};
+  garden.seedStock[cropId] = (garden.seedStock[cropId] ?? 0) + qty;
+  return { ok: true, crop: spec, quantity: qty, costPaid: totalCost };
+}
+
+/** Beli Pupuk Subur di Toko Tanaman Pasar RT 04 (+1 hari tumbuh instan per pemakaian). */
+export function buyFertilizerInMarket(
+  state: GameState,
+  quantity = 1
+): MarketSeedPurchaseResult {
+  const qty = Math.max(1, Math.min(20, Math.floor(Number.isFinite(quantity) ? quantity : 1)));
+  const totalCost = state.testMode ? 0 : FERTILIZER_PRICE * qty;
+  if (state.money < totalCost) {
+    return { ok: false, reason: `Saldo belum cukup untuk beli ${qty}× Pupuk Subur.` };
+  }
+  const garden = ensureLeftLotGarden(state);
+  if (totalCost > 0) state.money -= totalCost;
+  garden.fertilizerStock = (garden.fertilizerStock ?? 0) + qty;
+  return { ok: true, quantity: qty, costPaid: totalCost };
+}
+
+/** Gunakan 1 Pupuk Subur pada bedeng yang sedang tumbuh untuk mempercepat +1 hari tumbuh. */
+export function applyFertilizerToPlot(state: GameState, plotIndex: number): GardenActionResult {
+  if (plotIndex < 0 || plotIndex >= GARDEN_PLOT_COUNT) {
+    return { ok: false, reason: 'Bedeng tidak ditemukan.' };
+  }
+  const garden = ensureLeftLotGarden(state);
+  const plot = garden.plots[plotIndex];
+  if (!plot.unlocked || !plot.crop) {
+    return { ok: false, reason: 'Belum ada tanaman di bedeng ini.' };
+  }
+  if (isPlotReadyToHarvest(plot)) {
+    return { ok: false, reason: 'Tanaman sudah siap panen, tidak perlu dipupuk lagi.' };
+  }
+  const stock = getGardenFertilizerStock(state);
+  if (!state.testMode && stock <= 0) {
+    return {
+      ok: false,
+      reason: 'Stok Pupuk Subur habis! Beli dulu di Toko Tanaman Pasar RT 04.',
+    };
+  }
+  if (!state.testMode) {
+    garden.fertilizerStock = Math.max(0, stock - 1);
+  }
+  const spec = GARDEN_CROPS[plot.crop];
+  plot.growthDays = Math.min(spec.growDays, plot.growthDays + 1);
+  return { ok: true, crop: spec };
 }
 
 export function getPlotUnlockCost(plotIndex: number): number {
@@ -201,17 +316,21 @@ export function plantGardenCrop(
   if (plot.crop !== null) {
     return { ok: false, reason: 'Bedeng ini masih ada tanamannya.' };
   }
-  if (!state.testMode && state.money < spec.seedCost) {
-    return { ok: false, reason: 'Saldo belum cukup untuk beli bibit.' };
-  }
-  const paid = state.testMode ? 0 : spec.seedCost;
-  if (paid > 0) {
-    state.money -= paid;
+  if (!state.testMode) {
+    const stock = getGardenSeedStock(state)[cropId];
+    if (stock <= 0) {
+      return {
+        ok: false,
+        reason: '🌱 Stok bibit habis! Beli dulu di Toko Tanaman Pasar RT 04 (ujung jalan kanan).',
+      };
+    }
+    garden.seedStock ??= {};
+    garden.seedStock[cropId] = Math.max(0, stock - 1);
   }
   plot.crop = cropId;
   plot.growthDays = 0;
   plot.wateredToday = state.weather === 'rain';
-  return { ok: true, cost: paid, crop: spec };
+  return { ok: true, cost: 0, crop: spec };
 }
 
 /**

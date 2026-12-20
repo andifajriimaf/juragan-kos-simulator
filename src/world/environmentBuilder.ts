@@ -346,23 +346,43 @@ function buildStreetBarriersAndPortal(host: EnvironmentBuilderHost): void {
   });
   const lockedSignMat = host.mat(0xffffff, 0.62, lockedSignTex);
 
+  const marketSignTex = makeCanvasTexture(384, 140, (ctx, w, h) => {
+    ctx.fillStyle = '#0c4a6e';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('PASAR RT 04 →', w / 2, 62);
+    ctx.fillStyle = '#bae6fd';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('Toko Bibit & Toko Pancing', w / 2, 106);
+  });
+  const marketSignMat = host.mat(0xffffff, 0.56, marketSignTex);
+
   for (const bx of [-33.5, 35.5]) {
     const bg = new THREE.Group();
     bg.position.set(bx, 0, 0);
-    // Kedua ujung jalan kiri & kanan kini tertutup palang batas trotoar yang solid.
-    for (const [z1, z2] of [
-      [4.85, 7.65],
-      [14.85, 17.6],
-    ] as const) {
-      const len = z2 - z1;
-      const cz = (z1 + z2) / 2;
-      host.addBox(0.14, 1.05, 0.14, 0, 0.52, z1, barrierPostMat, bg, false, false);
-      host.addBox(0.14, 1.05, 0.14, 0, 0.52, z2, barrierPostMat, bg, false, false);
-      host.colliders.push({ minX: bx - 0.1, maxX: bx + 0.1, minZ: z1 - 0.1, maxZ: z1 + 0.1, floor: 1 });
-      host.colliders.push({ minX: bx - 0.1, maxX: bx + 0.1, minZ: z2 - 0.1, maxZ: z2 + 0.1, floor: 1 });
-      host.addBox(0.1, 0.12, len, 0, 0.82, cz, barrierStripeMat, bg, false, false);
-      host.addBox(0.1, 0.12, len, 0, 0.48, cz, barrierWhiteMat, bg, false, false);
-      host.colliders.push({ minX: bx - 0.09, maxX: bx + 0.09, minZ: z1, maxZ: z2, floor: 1 });
+    const isLeft = bx < 0;
+    // Ujung jalan kiri (-33.5) TETAP tertutup palang solid ("Map belum dibuka").
+    // Ujung jalan kanan (+35.5) dibuka akses trotoarnya sebagai portal ke Pasar Kampung RT 04!
+    if (isLeft) {
+      for (const [z1, z2] of [
+        [4.85, 7.65],
+        [14.85, 17.6],
+      ] as const) {
+        const len = z2 - z1;
+        const cz = (z1 + z2) / 2;
+        host.addBox(0.14, 1.05, 0.14, 0, 0.52, z1, barrierPostMat, bg, false, false);
+        host.addBox(0.14, 1.05, 0.14, 0, 0.52, z2, barrierPostMat, bg, false, false);
+        host.colliders.push({ minX: bx - 0.1, maxX: bx + 0.1, minZ: z1 - 0.1, maxZ: z1 + 0.1, floor: 1 });
+        host.colliders.push({ minX: bx - 0.1, maxX: bx + 0.1, minZ: z2 - 0.1, maxZ: z2 + 0.1, floor: 1 });
+        host.addBox(0.1, 0.12, len, 0, 0.82, cz, barrierStripeMat, bg, false, false);
+        host.addBox(0.1, 0.12, len, 0, 0.48, cz, barrierWhiteMat, bg, false, false);
+        host.colliders.push({ minX: bx - 0.09, maxX: bx + 0.09, minZ: z1, maxZ: z2, floor: 1 });
+      }
     }
     // Overhead neighborhood portal gate pillars & top beam across the road (visual landmark — traffic & NPCs pass underneath!)
     host.addBox(0.24, 3.6, 0.24, 0, 1.8, 7.75, barrierPostMat, bg, false, false);
@@ -371,23 +391,40 @@ function buildStreetBarriersAndPortal(host: EnvironmentBuilderHost): void {
     host.colliders.push({ minX: bx - 0.16, maxX: bx + 0.16, minZ: 14.52, maxZ: 14.84, floor: 1 });
     host.addBox(0.22, 0.24, 7.2, 0, 3.55, 11.22, barrierStripeMat, bg, false, false);
 
-    // Papan & trigger "Map Belum Dibuka" di kedua ujung jalan (kiri & kanan)
-    const isLeft = bx < 0;
-    const signXOffset = isLeft ? 0.18 : -0.18;
-    host.addBox(0.12, 0.68, 1.85, signXOffset, 2.35, 6.25, lockedSignMat, bg, false, false);
+    if (isLeft) {
+      // Papan & trigger "Map Belum Dibuka" di ujung jalan kiri
+      host.addBox(0.12, 0.68, 1.85, 0.18, 2.35, 6.25, lockedSignMat, bg, false, false);
+      const trigger = new THREE.Mesh(
+        new THREE.BoxGeometry(2.4, 2.4, 3.4),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      trigger.position.set(bx + 1.25, 1.2, 6.25);
+      tagInteractable(trigger, {
+        id: 'street_end_locked_left',
+        kind: 'street_end_locked',
+        label: '🔒 Batas Jalan Kiri (Map Belum Dibuka)',
+      });
+      host.scene.add(trigger);
+      host.interactables.push(trigger);
+    } else {
+      // Gapura & portal masuk Pasar Kampung RT 04 di ujung jalan kanan (+35.5)
+      host.addBox(0.24, 3.6, 0.24, 0, 1.8, 4.7, barrierPostMat, bg, false, false);
+      host.addBox(0.22, 0.24, 3.3, 0, 3.55, 6.22, barrierStripeMat, bg, false, false);
+      host.addBox(0.14, 0.82, 2.35, -0.18, 2.72, 6.25, marketSignMat, bg, false, false);
 
-    const trigger = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 2.4, 3.4),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    trigger.position.set(bx + (isLeft ? 1.25 : -1.25), 1.2, 6.25);
-    tagInteractable(trigger, {
-      id: isLeft ? 'street_end_locked_left' : 'street_end_locked_right',
-      kind: 'street_end_locked',
-      label: isLeft ? '🔒 Batas Jalan Kiri (Map Belum Dibuka)' : '🔒 Batas Jalan Kanan (Map Belum Dibuka)',
-    });
-    host.scene.add(trigger);
-    host.interactables.push(trigger);
+      const portalTrigger = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 2.4, 3.6),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      portalTrigger.position.set(bx - 1.25, 1.2, 6.25);
+      tagInteractable(portalTrigger, {
+        id: 'zone_portal_market',
+        kind: 'zone_portal_market',
+        label: '→ Masuk Pasar Kampung RT 04 (Toko Bibit & Pancing)',
+      });
+      host.scene.add(portalTrigger);
+      host.interactables.push(portalTrigger);
+    }
     host.scene.add(bg);
   }
 }

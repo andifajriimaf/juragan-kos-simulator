@@ -4,6 +4,7 @@ import { setMaxProceduralTextureSize, setTextureMaxAnisotropy, setTextureQuality
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { ProceduralEnvMap, syncSceneMetalnessFallback } from './world/proceduralEnvMap';
 import { LeftLotZone } from './world/sideZone/leftLotScene';
+import { MarketZone } from './world/sideZone/marketScene';
 import { advanceLeftLotGardenDay, ensureLeftLotGarden, syncRainAutoWater } from './game/sideZone/gardenRules';
 import {
   canSleepNow,
@@ -29,6 +30,11 @@ import {
 } from './ui/modals/leftLotFishingModal';
 import { openLeftLotShippingBinModal, type LeftLotShippingBinModalHost } from './ui/modals/leftLotShippingBinModal';
 import { openLeftLotExpansionModal, type LeftLotExpansionModalHost } from './ui/modals/leftLotExpansionModal';
+import {
+  openMarketFishingShopModal,
+  openMarketSeedShopModal,
+  type MarketShopModalHost,
+} from './ui/modals/marketShopModal';
 import { openLeftLotBagModal, type LeftLotBagModalHost } from './ui/modals/leftLotBagModal';
 import { getSeasonForDay, pickWeatherForSeason } from './game/core/seasons.ts';
 import {
@@ -313,8 +319,9 @@ class JuraganKosGame {
   private timer = new THREE.Timer();
 
   private currentTarget: InteractableInfo | null = null;
-  private activeZone: 'kos' | 'left_lot' = 'kos';
+  private activeZone: 'kos' | 'left_lot' | 'market' = 'kos';
   private leftLotZone: LeftLotZone | null = null;
+  private marketZone: MarketZone | null = null;
   private zoneTransitioning = false;
   private elZoneFade: HTMLDivElement | null = null;
   private modalOpen = false;
@@ -2742,6 +2749,8 @@ class JuraganKosGame {
         openLeftLotFishing: () => openLeftLotFishingModal(this.leftLotFishingHost()),
         openLeftLotShippingBin: () => openLeftLotShippingBinModal(this.leftLotShippingBinHost()),
         openLeftLotExpansion: (plotId) => openLeftLotExpansionModal(this.leftLotExpansionHost(), plotId),
+        openMarketSeedShop: () => openMarketSeedShopModal(this.marketShopHost()),
+        openMarketFishingShop: () => openMarketFishingShopModal(this.marketShopHost()),
         toast: (msg, kind) => this.toast(msg, kind),
       },
       target
@@ -5058,9 +5067,13 @@ class JuraganKosGame {
         get cameraMode() { return self.controls.cameraMode; },
         get playerPos() { return self.controls.playerPos; },
         get interactables() {
-          return self.activeZone === 'left_lot' && self.leftLotZone
-            ? self.leftLotZone.interactables
-            : self.world.interactables;
+          if (self.activeZone === 'left_lot' && self.leftLotZone) {
+            return self.leftLotZone.interactables;
+          }
+          if (self.activeZone === 'market' && self.marketZone) {
+            return self.marketZone.interactables;
+          }
+          return self.world.interactables;
         },
         rayNdc: this._rayNdc,
         rayHits: this._rayHits,
@@ -5167,6 +5180,8 @@ class JuraganKosGame {
     this.world.dispose();
     this.leftLotZone?.dispose();
     this.leftLotZone = null;
+    this.marketZone?.dispose();
+    this.marketZone = null;
     this.dialogue.dispose();
     this.postProcess?.dispose();
     this.postProcess = null;
@@ -5251,7 +5266,9 @@ class JuraganKosGame {
       const activeColliders =
         this.activeZone === 'left_lot' && this.leftLotZone
           ? this.leftLotZone.colliders
-          : this.world.fillAllColliders(this.combinedColliders);
+          : this.activeZone === 'market' && this.marketZone
+            ? this.marketZone.colliders
+            : this.world.fillAllColliders(this.combinedColliders);
       this.controls.update(
         dt,
         this.elapsed,
@@ -5281,6 +5298,10 @@ class JuraganKosGame {
       this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
       this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
       this.leftLotZone.update(photoModeNow ? 0 : dt, this.world.playerRoot);
+    } else if (this.activeZone === 'market' && this.marketZone) {
+      this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
+      this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+      this.marketZone.update(photoModeNow ? 0 : dt);
     } else {
       this.world.update(
         photoModeNow ? 0 : dt,
@@ -5316,7 +5337,7 @@ class JuraganKosGame {
           this.controls.playerPos.z - prevPz
         );
         const moved =
-          this.activeZone === 'left_lot'
+          this.activeZone !== 'kos'
             ? playerStep > 0.002
             : this.world.hasMovingActors(this.controls.playerPos);
         actorsMoving = moved;
@@ -5681,7 +5702,9 @@ class JuraganKosGame {
         get timeSpeed() { return self.timeSpeed; },
         get combinedColliders() { return self.combinedColliders; },
         get overrideColliders() {
-          return self.activeZone === 'left_lot' && self.leftLotZone ? self.leftLotZone.colliders : null;
+          if (self.activeZone === 'left_lot' && self.leftLotZone) return self.leftLotZone.colliders;
+          if (self.activeZone === 'market' && self.marketZone) return self.marketZone.colliders;
+          return null;
         },
         get forceMovementLocked() { return self.zoneTransitioning; },
         get introWalkActive() { return self.introWalkActive; },
@@ -5699,7 +5722,7 @@ class JuraganKosGame {
         set lastSprintVisual(v) { self.lastSprintVisual = v; },
         get lastSprintLockedVisual() { return self.lastSprintLockedVisual; },
         set lastSprintLockedVisual(v) { self.lastSprintLockedVisual = v; },
-        checkRoadCrossing: (x, z) => (self.activeZone === 'left_lot' ? false : self.checkRoadCrossing(x, z)),
+        checkRoadCrossing: (x, z) => (self.activeZone !== 'kos' ? false : self.checkRoadCrossing(x, z)),
         handleRoadCrossingHonk: () => {
           if (self.activeZone === 'kos') self.handleRoadCrossingHonk();
         },
@@ -5895,8 +5918,21 @@ class JuraganKosGame {
     this.toast(`Tiba di ${spot.label}!`, 'ok');
   }
 
+  private marketShopHost(): MarketShopModalHost {
+    return {
+      currentState: () => this.state,
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      toast: (msg, variant) => this.toast(msg, variant),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      syncAndSave: () => this.syncAndSave(),
+      refreshPhone: () => this.phone.refresh(this.state),
+    };
+  }
+
   private returnToKosZoneImmediate(): void {
     if (this.activeZone === 'kos') return;
+    const prevZone = this.activeZone;
     closeLeftLotFishingOverlay();
     this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
     this.activeZone = 'kos';
@@ -5904,25 +5940,38 @@ class JuraganKosGame {
     this.controls.customGroundY = null;
     this.controls.walkTarget = null;
     this.world.scene.add(this.world.playerRoot);
-    this.controls.playerPos.set(-10.2, 0, 4.4);
-    this.controls.charFacingYaw = 0;
+    if (prevZone === 'market') {
+      this.controls.playerPos.set(33.5, 0, 6.25);
+      this.controls.charFacingYaw = -Math.PI / 2;
+    } else {
+      this.controls.playerPos.set(-10.2, 0, 4.4);
+      this.controls.charFacingYaw = 0;
+    }
     this.controls.syncCameraImmediate();
     this.currentTarget = null;
     this.renderer.shadowMap.needsUpdate = true;
     this.aaResetPending = true;
   }
 
-  private transitionToZone(target: 'kos' | 'left_lot'): void {
+  private transitionToZone(target: 'kos' | 'left_lot' | 'market'): void {
     if (this.zoneTransitioning || this.activeZone === target) return;
+    const prevZone = this.activeZone;
     this.zoneTransitioning = true;
     this.controls.walkTarget = null;
     this.controls.standUp();
     const fade = this.ensureZoneFadeEl();
-    fade.textContent = target === 'left_lot' ? '↑ Menuju Lahan Usaha...' : 'Kembali ke KosKita →';
+    fade.textContent =
+      target === 'left_lot'
+        ? '↑ Menuju Lahan Usaha...'
+        : target === 'market'
+          ? '→ Menuju Pasar Kampung RT 04...'
+          : '← Kembali ke KosKita...';
     fade.classList.add('visible');
     sfx.playClick();
 
     window.setTimeout(() => {
+      closeLeftLotFishingOverlay();
+      this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
       if (target === 'left_lot') {
         if (!this.leftLotZone) {
           this.leftLotZone = new LeftLotZone();
@@ -5939,16 +5988,33 @@ class JuraganKosGame {
           this.leftLotZone ? this.leftLotZone.getGroundY(x, z) : 0;
         this.controls.playerPos.set(11.4, 0, 6.25);
         this.controls.charFacingYaw = -Math.PI / 2;
-        this.toast('🌱 Kebun KosKita (Lahan Kiri) — siap tanam & panen!', 'ok');
+        this.toast('🌱 Kebun KosKita (Lahan Usaha) — siap tanam & panen!', 'ok');
+      } else if (target === 'market') {
+        if (!this.marketZone) {
+          this.marketZone = new MarketZone();
+        }
+        this.activeZone = 'market';
+        this.marketZone.scene.add(this.world.playerRoot);
+        this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+        this.controls.customWalkBounds = this.marketZone.walkBounds;
+        this.controls.customGroundY = null;
+        this.controls.playerPos.set(-14.6, 0, 6.1);
+        this.controls.charFacingYaw = Math.PI / 2;
+        this.toast('🏪 Pasar Kampung RT 04 — Toko Bibit & Toko Pancing buka!', 'ok');
       } else {
-        closeLeftLotFishingOverlay();
         this.activeZone = 'kos';
         this.world.scene.add(this.world.playerRoot);
         this.controls.customWalkBounds = null;
         this.controls.customGroundY = null;
-        this.controls.playerPos.set(-10.2, 0, 4.4);
-        this.controls.charFacingYaw = 0;
-        this.toast('🏠 Kembali ke KosKita (Gang Samping)', 'ok');
+        if (prevZone === 'market') {
+          this.controls.playerPos.set(33.5, 0, 6.25);
+          this.controls.charFacingYaw = -Math.PI / 2;
+          this.toast('🏠 Kembali ke KosKita (Ujung Jalan Kanan)', 'ok');
+        } else {
+          this.controls.playerPos.set(-10.2, 0, 4.4);
+          this.controls.charFacingYaw = 0;
+          this.toast('🏠 Kembali ke KosKita (Gang Samping)', 'ok');
+        }
       }
       this.controls.syncCameraImmediate();
       this.currentTarget = null;
@@ -5965,7 +6031,9 @@ class JuraganKosGame {
   }
 
   private scene() {
-    return this.activeZone === 'left_lot' && this.leftLotZone ? this.leftLotZone.scene : this.world.scene;
+    if (this.activeZone === 'left_lot' && this.leftLotZone) return this.leftLotZone.scene;
+    if (this.activeZone === 'market' && this.marketZone) return this.marketZone.scene;
+    return this.world.scene;
   }
 }
 
