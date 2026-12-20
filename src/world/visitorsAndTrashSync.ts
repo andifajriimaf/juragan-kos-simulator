@@ -3,6 +3,7 @@ import type { GameState } from '../types';
 import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './tenantModels';
 import { makeBadgeSprite, tagInteractable } from './kosUtils';
+import { buildTrashPileMesh } from './trashPileMesh';
 import { removeAndDispose } from './disposeObject';
 
 const FLOOR2_Y = 3.28;
@@ -108,18 +109,10 @@ function syncTrashVisuals(host: VisitorsAndTrashSyncHost, state: GameState): voi
               ? 0.145
               : 0.04;
       tg.position.set(spot.x, trashY, spot.z);
-      const bag = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), host.mat(0x475569));
-      bag.scale.set(1, 0.85, 1);
-      bag.position.set(0, 0.18, 0);
-      bag.castShadow = true;
-      tg.add(bag);
-      const paper = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), host.mat(0xfef3c7));
-      paper.position.set(0.22, 0.09, 0.12);
-      tg.add(paper);
-      const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.22, 10), host.mat(0x38bdf8, 0.3));
-      bottle.position.set(-0.18, 0.11, 0.15);
-      bottle.rotation.z = 0.4;
-      tg.add(bottle);
+      // Tumpukan sampah: kantong kresek kusut yang diikat, kaleng, gelas kertas,
+      // kardus, & daun kering — bukan lagi satu bola abu-abu.
+      const variant = spot.id.length + host.trashMeshes.size * 3;
+      tg.add(buildTrashPileMesh(variant));
 
       tagInteractable(tg, {
         id: `trash_${spot.id}`,

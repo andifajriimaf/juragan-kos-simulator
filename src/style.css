@@ -8132,14 +8132,18 @@ body.photo-mode #toast-container {
 
 /* Mobile & Mode Ringan: avoid per-frame backdrop-filter compositing over WebGL canvas on iOS/Android */
 @media (pointer: coarse) {
+  *,
+  *::before,
+  *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
   .clock-block,
   .stat-block,
   .money-block,
   #hud-objective,
   #interact-prompt,
   .toast {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
     background: rgba(24, 18, 15, 0.88);
   }
 }
