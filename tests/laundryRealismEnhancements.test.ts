@@ -103,16 +103,22 @@ test('computeVisiblePickupBundles sinkron dengan order aktif & selesai dan di-cl
   );
 });
 
-test('computeLaundryLightingState menyesuaikan intensitas lampu interior, neon BUKA, & kipas AC siang vs malam', () => {
+test('computeLaundryLightingState menyesuaikan intensitas lampu interior, neon BUKA, & kipas AC sesuai jam buka & tutup manual', () => {
   const noon = computeLaundryLightingState(12);
-  const evening = computeLaundryLightingState(19.5);
+  const duskOpen = computeLaundryLightingState(17.5);
+  const closedAfterHours = computeLaundryLightingState(18.5);
   const lateNight = computeLaundryLightingState(23);
+  const manuallyClosedNoon = computeLaundryLightingState(12, true);
 
-  assert.ok(evening.interiorIntensity > noon.interiorIntensity);
-  assert.ok(evening.pendantEmissiveIntensity > noon.pendantEmissiveIntensity);
-  assert.ok(evening.openSignEmissiveIntensity > noon.openSignEmissiveIntensity);
-  assert.ok(lateNight.openSignEmissiveIntensity < evening.openSignEmissiveIntensity);
+  assert.ok(lateNight.interiorIntensity > noon.interiorIntensity);
+  assert.ok(lateNight.pendantEmissiveIntensity > noon.pendantEmissiveIntensity);
+  assert.ok(duskOpen.openSignEmissiveIntensity > noon.openSignEmissiveIntensity);
+  assert.equal(closedAfterHours.openSignEmissiveIntensity, 0);
+  assert.equal(closedAfterHours.outdoorAcFanSpeed, 0);
+  assert.equal(lateNight.openSignEmissiveIntensity, 0);
   assert.equal(lateNight.outdoorAcFanSpeed, 0);
+  assert.equal(manuallyClosedNoon.openSignEmissiveIntensity, 0);
+  assert.equal(manuallyClosedNoon.outdoorAcFanSpeed, 0);
   assert.ok(noon.outdoorAcFanSpeed > 0);
 });
 
@@ -138,7 +144,7 @@ test('stepLaundryRealismEffects menyalakan bungkusan rak pickup, uap pooled, & k
   );
 
   const laundry = makeSampleLaundry(['drying', 'done', 'idle'], ['waiting_pickup']);
-  stepLaundryRealismEffects(refs, 0.1, 1.5, 19.5, laundry);
+  stepLaundryRealismEffects(refs, 0.1, 1.5, 17.5, laundry);
 
   const visibleCount = refs.pickupBundles.filter((b) => b.visible).length;
   assert.equal(visibleCount, 5);
@@ -146,7 +152,7 @@ test('stepLaundryRealismEffects menyalakan bungkusan rak pickup, uap pooled, & k
   assert.equal(dryerMesh.visible, true);
   assert.ok(dryerMesh.position.y > 2.1);
   assert.ok(fan.rotation.x > 0);
-  assert.ok(light.intensity > 1.5);
+  assert.ok(light.intensity > 1.3);
   assert.ok(openMat.emissiveIntensity > 1.0);
 
   steamGeo.dispose();

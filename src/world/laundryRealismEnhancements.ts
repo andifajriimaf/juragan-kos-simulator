@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import type { LaundryMachineState, LaundryState } from '../types';
+import { isLaundryOpenTime } from '../game/economy/businessHours.ts';
 import { makeCanvasTexture } from './kosUtils.ts';
 import type { SideBusinessHost } from './sideBusinessBuilder';
 
@@ -139,33 +140,36 @@ export function computeVisiblePickupBundles(
   return Math.max(0, Math.min(maxSlots, score));
 }
 
-/** Hitung intensitas lampu interior, neon "BUKA", & kecepatan kipas outdoor AC sesuai jam. */
-export function computeLaundryLightingState(hour: number): LaundryLightingAppearance {
+/** Hitung intensitas lampu interior, neon "BUKA", & kecepatan kipas outdoor AC sesuai jam & status buka. */
+export function computeLaundryLightingState(
+  hour: number,
+  manuallyClosed = false
+): LaundryLightingAppearance {
   const h = ((hour % 24) + 24) % 24;
   const isNight = h >= 19 || h < 6;
   const isDuskOrDawn = (h >= 6 && h < 8) || (h >= 17 && h < 19);
-  const isOpenHours = h >= 8 && h < 21;
+  const isOpen = !manuallyClosed && isLaundryOpenTime(h);
   if (isNight) {
     return {
       interiorIntensity: 1.95,
       pendantEmissiveIntensity: 1.35,
-      openSignEmissiveIntensity: isOpenHours ? 1.45 : 0.18,
-      outdoorAcFanSpeed: isOpenHours ? 5.5 : 0,
+      openSignEmissiveIntensity: isOpen ? 1.45 : 0,
+      outdoorAcFanSpeed: isOpen ? 5.5 : 0,
     };
   }
   if (isDuskOrDawn) {
     return {
       interiorIntensity: 1.45,
       pendantEmissiveIntensity: 0.85,
-      openSignEmissiveIntensity: isOpenHours ? 1.15 : 0.4,
-      outdoorAcFanSpeed: isOpenHours ? 6.0 : 2.2,
+      openSignEmissiveIntensity: isOpen ? 1.35 : 0,
+      outdoorAcFanSpeed: isOpen ? 6.0 : 0,
     };
   }
   return {
     interiorIntensity: 0.88,
     pendantEmissiveIntensity: 0.35,
-    openSignEmissiveIntensity: 0.55,
-    outdoorAcFanSpeed: 6.5,
+    openSignEmissiveIntensity: isOpen ? 0.55 : 0,
+    outdoorAcFanSpeed: isOpen ? 6.5 : 0,
   };
 }
 
@@ -532,7 +536,7 @@ export function stepLaundryRealismEffects(
   }
 
   // 2. Pencahayaan adaptif siang vs malam + neon "BUKA" + kipas outdoor AC
-  const lighting = computeLaundryLightingState(hour);
+  const lighting = computeLaundryLightingState(hour, Boolean(laundry?.manuallyClosed));
   if (refs.interiorLight) {
     refs.interiorLight.intensity = lighting.interiorIntensity;
   }
