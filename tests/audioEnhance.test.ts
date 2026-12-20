@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { AudioCore } from '../src/audio/core.ts';
 import { AmbiencePlayer } from '../src/audio/ambience.ts';
 import { SoundEffects, buildThunderProfile } from '../src/audio/effects.ts';
@@ -14,6 +16,14 @@ test('AudioCore: updateSettings, mute, effectiveAmbienceVol, & dispose berjalan 
   core.setDucking(true);
   core.setBgmWarmth(2200);
   assert.doesNotThrow(() => core.dispose());
+});
+
+test('AudioCore.noiseBurst: mengaktifkan loop buffer agar burst >2s (angin salju) tidak terpotong', () => {
+  const src = readFileSync(resolve('src/audio/core.ts'), 'utf8');
+  const idx = src.indexOf('noiseBurst(');
+  assert.ok(idx !== -1);
+  const block = src.slice(idx, idx + 1500);
+  assert.ok(block.includes('src.loop = true'), 'noiseBurst wajib mengaktifkan src.loop = true');
 });
 
 test('SoundEffects & sfx facade: seluruh SFX lama & baru aman dipanggil di lingkungan headless', () => {

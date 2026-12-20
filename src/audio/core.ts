@@ -343,6 +343,7 @@ export class AudioCore {
     const safeDur = Math.max(0.015, duration);
     const src = ctx.createBufferSource();
     src.buffer = this.getNoiseBuffer(ctx);
+    src.loop = true;
     const flt = ctx.createBiquadFilter();
     flt.type = filterType;
     flt.frequency.setValueAtTime(freq, now);
