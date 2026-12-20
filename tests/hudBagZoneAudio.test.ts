@@ -86,6 +86,9 @@ test('index.html, style.css, modal Tas/Kotak Kirim, & tips HP memuat fitur UX mo
   assert.ok(css.includes('.modal-sticky-footer'));
   assert.ok(css.includes('min-height: 42px;'));
   assert.ok(css.includes('min-height: 40px;'));
+  assert.ok(css.includes('[data-mkt-ext-paint]'));
+  assert.ok(css.includes('[data-mkt-yard-decor]'));
+  assert.ok(css.includes('[data-mkt-adopt-pet]'));
 
   assert.ok(bagModal.includes('Pasar RT 04'));
   assert.ok(!bagModal.includes('tersedia di Toko Online'));
