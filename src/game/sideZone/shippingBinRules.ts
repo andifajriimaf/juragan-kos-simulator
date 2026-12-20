@@ -68,6 +68,11 @@ export function getEligibleHotItemPool(state?: GameState | null): readonly Daily
 export function getDailyHotItem(day: number, state?: GameState | null): DailyHotItemSpec {
   const safeDay = Number.isFinite(day) && day >= 1 ? Math.floor(day) : 1;
   const pool = getEligibleHotItemPool(state);
+  const bin = state?.leftLotShippingBin;
+  if (bin && bin.lockedHotItemDay === safeDay && typeof bin.lockedHotItemId === 'string') {
+    const locked = pool.find((it) => it.itemId === bin.lockedHotItemId);
+    if (locked) return locked;
+  }
   const idx = (safeDay - 1) % pool.length;
   return pool[idx];
 }
@@ -284,6 +289,11 @@ export function depositToShippingBin(
       reason: 'Barang tidak valid untuk dimasukkan ke Kotak Kirim.',
       quote: calculateShippingBinPayout(bin),
     };
+  }
+  const safeDay = Number.isFinite(state.day) && state.day >= 1 ? Math.floor(state.day) : 1;
+  if (bin.lockedHotItemDay !== safeDay || !bin.lockedHotItemId) {
+    bin.lockedHotItemDay = safeDay;
+    bin.lockedHotItemId = getDailyHotItem(safeDay, state).itemId;
   }
   const existing = bin.items.find((it) => it.source === source && it.itemId === itemId);
   if (existing) {

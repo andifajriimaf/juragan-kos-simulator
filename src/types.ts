@@ -569,6 +569,9 @@ export interface LeftLotShippingBinState {
   lastPayoutAmount?: number;
   /** Rekor setoran Kotak Kirim tertinggi yang pernah dicairkan Bang Ucok (untuk dialog spesial). */
   bestPayoutAmount?: number;
+  /** Kunci Hot Item harian saat setoran pertama hari itu agar pembelian petak ekspansi siang tidak membatalkan bonus +35%. */
+  lockedHotItemDay?: number;
+  lockedHotItemId?: string;
 }
 
 export interface CommunityOrderRequirement {
