@@ -4739,6 +4739,7 @@ class JuraganKosGame {
       closeModal: () => this.closeModal(),
       openStoryChaptersModal: () => this.openStoryChaptersModal(),
       clampRating: (delta) => this.clampRating(delta),
+      adjustReputation: (delta) => this.adjustReputation(delta),
       adjustTenantSatisfaction: (tenant, delta) => this.adjustTenantSatisfaction(tenant, delta),
       spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
       toast: (msg, tone) => this.toast(msg, tone),

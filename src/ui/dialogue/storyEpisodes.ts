@@ -29,6 +29,7 @@ export interface StoryEpisodesHost {
   closeModal(): void;
   openStoryChaptersModal(): void;
   clampRating(delta: number): void;
+  adjustReputation?(delta: number): void;
   adjustTenantSatisfaction(tenant: NonNullable<GameState['rooms'][number]['tenant']>, delta: number): void;
   spawnPlayerFeedback(kind: 'cash' | 'sparkle' | 'heart' | 'dust' | 'alert'): void;
   toast(msg: string, tone?: 'ok' | 'warn' | 'danger'): void;
@@ -611,6 +612,7 @@ export function openNpcGiftDialogue(
               tone: 'success',
               onSelect: () => {
                 host.clampRating(he.ratingDelta);
+                host.adjustReputation?.(he.reputationDelta);
                 if (he.satisfactionAllDelta > 0) {
                   state.rooms.forEach((r) => {
                     if (r.tenant) host.adjustTenantSatisfaction(r.tenant, he.satisfactionAllDelta);
