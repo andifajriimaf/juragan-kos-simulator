@@ -127,6 +127,7 @@ export interface PhoneCallbacksHost {
   hireLaundryStaff(): void;
   negotiateStaffSalary(id: StaffId, offer: number): void;
   payStaffArrears(): void;
+  upgradeBag(): void;
 }
 
 /** Ketuk baris Tugas Harian: langsung kerjakan atau arahkan ke lokasinya. */
@@ -577,6 +578,9 @@ function phoneStaffCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     },
     onPayStaffArrears: () => {
       host.payStaffArrears();
+    },
+    onUpgradeBag: () => {
+      host.upgradeBag();
     },
   };
 }

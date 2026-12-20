@@ -72,6 +72,7 @@ export interface PhoneCallbacks {
   onHireLaundryStaff: () => void;
   onNegotiateStaffSalary?: (id: StaffId, offer: number) => void;
   onPayStaffArrears?: () => void;
+  onUpgradeBag?: () => void;
   onBuyPlant: (kind: 'bonsai' | 'maple') => void;
   onPlacePlant: (kind: 'bonsai' | 'maple') => void;
   onRemoveNearestPlant: () => void;

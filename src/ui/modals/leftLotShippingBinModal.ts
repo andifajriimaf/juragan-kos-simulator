@@ -1,6 +1,6 @@
 // Modal ringkas Kotak Kirim (Shipping Bin) Lahan Kiri:
 // menampilkan daftar panen/ikan yang dititipkan untuk dijemput Bang Ucok esok pagi,
-// rincian bonus harga pengepul (+15%) & bonus borongan (+10% bila >= 3 item), dan riwayat setor.
+// tombol cepat setor ikan dari Tas, rincian bonus pengepul (+15%) & borongan (+10% bila >= 3 item).
 
 import type { GameState } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
@@ -10,23 +10,34 @@ import {
   calculateShippingBinPayout,
   ensureLeftLotShippingBin,
 } from '../../game/sideZone/shippingBinRules.ts';
+import {
+  depositAllFishFromBagToShippingBin,
+  getTotalFishInBag,
+} from '../../game/sideZone/fishingRules.ts';
+import { getBagStatus } from '../../game/sideZone/bagRules.ts';
+import { sfx } from '../../audio/index.ts';
 
 export interface LeftLotShippingBinModalHost {
   currentState(): GameState;
   openModal(title: string, html: string): void;
   closeModal(): void;
+  openBagModal?: () => void;
+  toast?: (msg: string, tone?: 'ok' | 'warn' | 'danger') => void;
+  syncAndSave?: () => void;
 }
 
 export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): void {
   const st = host.currentState();
   const bin = ensureLeftLotShippingBin(st);
   const quote = calculateShippingBinPayout(bin);
+  const freshFishInBag = getTotalFishInBag(st, true);
+  const bag = getBagStatus(st);
 
   let itemsHtml = '';
   if (bin.items.length === 0) {
     itemsHtml = `
       <div style="padding:10px;border-radius:10px;background:#fafaf9;border:1px dashed #d6d3d1;font-size:12.5px;color:#57534e;">
-        Kotak kirim masih kosong. Masukkan hasil <b>panen kebun</b> atau <b>ikan pancingan</b> ke sini — setiap pagi saat ganti hari, <b>Bang Ucok</b> otomatis menjemput & membayar dengan harga pengepul <b>+15%</b> (jadi <b>+25%</b> kalau setor ≥${SHIPPING_BIN_BULK_THRESHOLD} item sekaligus!).
+        Kotak kirim masih kosong. Masukkan hasil <b>panen kebun</b> atau <b>ikan dari Tas</b> ke sini — setiap pagi saat ganti hari, <b>Bang Ucok</b> otomatis menjemput & membayar dengan harga pengepul <b>+15%</b> (jadi <b>+25%</b> kalau setor ≥${SHIPPING_BIN_BULK_THRESHOLD} item sekaligus!).
       </div>
     `;
   } else {
@@ -70,6 +81,14 @@ export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): 
     `;
   }
 
+  const bagDepositHtml =
+    freshFishInBag > 0
+      ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;background:#f0f9ff;border:1px solid #bae6fd;font-size:12px;">
+          <span>🎒 Di Tas ada <b>${freshFishInBag} ikan segar</b> (${bag.used}/${bag.capacity})</span>
+          <button id="btn-shipping-deposit-bag" class="btn-primary" style="padding:5px 9px;font-size:11.5px;white-space:nowrap;">📦 Setor Semua</button>
+        </div>`
+      : '';
+
   const lastPayoutNote =
     bin.lastPayoutDay && (bin.lastPayoutAmount ?? 0) > 0
       ? ` · Terakhir cair Hari ${bin.lastPayoutDay}: <b>${formatRupiah(bin.lastPayoutAmount ?? 0)}</b>`
@@ -82,11 +101,32 @@ export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): 
         <div style="font-size:11.5px;color:#78716c;">
           Total terkirim: <b>${bin.totalShippedCount} item</b> (${formatRupiah(bin.totalShippedEarned)})${lastPayoutNote}
         </div>
+        ${bagDepositHtml}
         ${itemsHtml}
-        <button id="btn-shipping-bin-close" class="btn-primary" style="width:100%;">Sip, Tutup</button>
+        <div style="display:flex;gap:8px;">
+          ${host.openBagModal ? `<button id="btn-shipping-open-bag" class="btn-secondary" style="flex:1;">🎒 Buka Tas (${bag.used}/${bag.capacity})</button>` : ''}
+          <button id="btn-shipping-bin-close" class="btn-primary" style="flex:1;">Sip, Tutup</button>
+        </div>
       </div>
     `
   );
+
+  document.getElementById('btn-shipping-deposit-bag')?.addEventListener('click', () => {
+    const res = depositAllFishFromBagToShippingBin(st);
+    if (!res.ok) {
+      host.toast?.(res.reason ?? 'Tidak ada ikan segar di Tas.', 'warn');
+      return;
+    }
+    sfx.playShippingBox();
+    host.toast?.(`${res.totalMoved} ikan dari Tas masuk Kotak Kirim!`, 'ok');
+    host.syncAndSave?.();
+    openLeftLotShippingBinModal(host);
+  });
+
+  document.getElementById('btn-shipping-open-bag')?.addEventListener('click', () => {
+    host.closeModal();
+    host.openBagModal?.();
+  });
 
   document.getElementById('btn-shipping-bin-close')?.addEventListener('click', () => {
     host.closeModal();
