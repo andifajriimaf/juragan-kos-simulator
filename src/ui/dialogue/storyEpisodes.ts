@@ -597,9 +597,6 @@ export function openNpcGiftDialogue(
 
       if (res.unlockedHeartEvent) {
         const he = res.unlockedHeartEvent;
-        const sp = ensureStoryProgress(state);
-        sp.seenHeartEvents ??= [];
-        sp.seenHeartEvents.push(he.id);
         host.openRpgDialogue({
           speakerName: he.npcName,
           speakerRole: `${he.npcRole} · ${he.title}`,
@@ -611,6 +608,11 @@ export function openNpcGiftDialogue(
               sublabel: he.rewardText,
               tone: 'success',
               onSelect: () => {
+                const sp = ensureStoryProgress(state);
+                sp.seenHeartEvents ??= [];
+                if (!sp.seenHeartEvents.includes(he.id)) {
+                  sp.seenHeartEvents.push(he.id);
+                }
                 host.clampRating(he.ratingDelta);
                 host.adjustReputation?.(he.reputationDelta);
                 if (he.satisfactionAllDelta > 0) {
