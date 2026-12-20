@@ -12,8 +12,7 @@ import {
 import { formatClock } from '../../data/data';
 import { sfx } from '../../audio';
 import { renderBillingTab, type BillingBlockFilter } from './billingTab.ts';
-import { renderBankTab } from './bankTab.ts';
-import { renderFinanceTab } from './financeTab.ts';
+import { renderBankTab, type BankSubTab } from './bankTab.ts';
 import { renderHomeTab } from './homeTab.ts';
 import { renderCalendarTab } from './calendarTab.ts';
 import { renderTasksTab } from './tasksTab.ts';
@@ -101,11 +100,12 @@ export class JuraganPhoneUI {
   roomsFocusRoomId: number | null = null;
   billingBlock: BillingBlockFilter = 'A';
   shopCategory: ShopCategoryTab = 'furnitur';
-  bankTab: 'ringkasan' | 'pinjaman' | 'mutasi' = 'ringkasan';
+  bankTab: BankSubTab = 'ringkasan';
   rivalTab: 'rival' | 'cerita' | 'prestasi' = 'rival';
   renovasiFilter: RenovasiFilter = 'all';
   shopRoomIdx = 0;
   showPhoneGuide = false;
+  phoneGuideStep = 0;
   showShopGuide = false;
   showInstalledItems = false;
   showWaGuide = false;
@@ -282,7 +282,12 @@ export class JuraganPhoneUI {
       this.screenEl.innerHTML = renderHomeTab(st, {
         phoneTheme: this.phoneTheme,
         showPhoneGuide: this.showPhoneGuide,
+        phoneGuideStep: this.phoneGuideStep,
       });
+      const spot = this.screenEl.querySelector<HTMLElement>('.phone-app-icon.tour-spotlight');
+      if (spot && typeof spot.scrollIntoView === 'function') {
+        spot.scrollIntoView({ block: 'nearest' });
+      }
     } else if (this.activeTab === 'wa') {
       const out = renderWhatsAppTab(st, {
         activeWaMsgId: this.activeWaMsgId,
@@ -323,7 +328,12 @@ export class JuraganPhoneUI {
         showInstallmentForm: this.showInstallmentForm,
       });
     } else if (this.activeTab === 'keuangan') {
-      this.screenEl.innerHTML = renderFinanceTab(st);
+      this.activeTab = 'bank';
+      this.bankTab = 'keuangan';
+      this.screenEl.innerHTML = renderBankTab(st, {
+        bankTab: this.bankTab,
+        showInstallmentForm: this.showInstallmentForm,
+      });
     } else if (this.activeTab === 'shop') {
       if (this.shopRoomIdx >= st.rooms.length) this.shopRoomIdx = 0;
       if (this.shopCategory === 'renovasi') {

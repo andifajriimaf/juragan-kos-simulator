@@ -10,6 +10,8 @@ import type { PhoneAppTab, PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { RenovasiFilter, ShopCategoryTab } from './shopTab.ts';
 import type { BillingBlockFilter } from './billingTab.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, type PhoneTheme } from './themeTab.ts';
+import { PHONE_GUIDE_STEPS } from './homeTab.ts';
+import type { BankSubTab } from './bankTab.ts';
 import { isDailyTaskId } from '../../game/core/dailyTaskList.ts';
 import { createTapDebounce } from '../../game/core/qaResilience.ts';
 import { getActiveRoomFilter, isRoomStatusFilter, setActiveRoomFilter } from '../modals/roomsModal.ts';
@@ -32,10 +34,11 @@ export interface PhoneScreenHost {
   shopCategory: ShopCategoryTab;
   shopRoomIdx: number;
   renovasiFilter: RenovasiFilter;
-  bankTab: 'ringkasan' | 'pinjaman' | 'mutasi';
+  bankTab: BankSubTab;
   rivalTab: 'rival' | 'cerita' | 'prestasi';
   rivalAchTab: 'active' | 'claimed' | 'all';
   showPhoneGuide: boolean;
+  phoneGuideStep: number;
   showWaGuide: boolean;
   showShopGuide: boolean;
   showInstalledItems: boolean;
@@ -59,7 +62,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
   if (clickedBtn) {
     const ds = clickedBtn.dataset;
     const isNavOnly = Boolean(
-      ds.openApp || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovasiFilter || ds.calDate || ds.waOpen || ds.mapRoom || clickedBtn.id === 'phone-go-home'
+      ds.openApp || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovasiFilter || ds.calDate || ds.waOpen || ds.mapRoom || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
     );
     if (!isNavOnly) {
       const tapKey = `${clickedBtn.id || ''}|${JSON.stringify(ds)}|${clickedBtn.textContent?.trim().slice(0, 24) || ''}`;
@@ -112,12 +115,36 @@ function handlePhoneNavSection(ctx: PhoneClickCtx): boolean {
       // ignore
     }
     host.showPhoneGuide = false;
+    host.phoneGuideStep = 0;
+    host.render();
+    return true;
+  }
+  if (pick('#btn-next-phone-guide')) {
+    click();
+    if (host.phoneGuideStep + 1 >= PHONE_GUIDE_STEPS.length) {
+      try {
+        localStorage.setItem('juragan_kos_phone_tour_v1', '1');
+      } catch {
+        // ignore
+      }
+      host.showPhoneGuide = false;
+      host.phoneGuideStep = 0;
+    } else {
+      host.phoneGuideStep += 1;
+    }
+    host.render();
+    return true;
+  }
+  if (pick('#btn-prev-phone-guide')) {
+    click();
+    host.phoneGuideStep = Math.max(0, host.phoneGuideStep - 1);
     host.render();
     return true;
   }
   if (pick('#btn-open-phone-guide')) {
     click();
     host.showPhoneGuide = true;
+    host.phoneGuideStep = 0;
     host.render();
     return true;
   }
@@ -486,7 +513,7 @@ function handlePhoneBankSection(ctx: PhoneClickCtx): boolean {
   const bankTabBtn = pick('[data-bank-tab]');
   if (bankTabBtn) {
     click();
-    host.bankTab = bankTabBtn.dataset.bankTab as 'ringkasan' | 'pinjaman' | 'mutasi';
+    host.bankTab = bankTabBtn.dataset.bankTab as BankSubTab;
     host.render();
     return true;
   }

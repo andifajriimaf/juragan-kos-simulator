@@ -108,8 +108,8 @@ export function financeMonthlyTrend(
   return out;
 }
 
-/** HTML layar Keuangan: ringkasan bulan ini, grafik arus kas, dan rincian kategori. */
-export function renderFinanceTab(st: GameState): string {
+/** Konten inti Keuangan (ringkasan bulan ini, grafik arus kas, rincian kategori) untuk sub-menu m-Banking. */
+export function renderFinanceBody(st: GameState): string {
   const history = st.bankHistory ?? [];
   const cal = getCalendarDate(st.day);
   const currentIdx = financeMonthIndexOf(st.day);
@@ -122,16 +122,6 @@ export function renderFinanceTab(st: GameState): string {
     : `<div class="phone-empty">Belum ada transaksi bulan ini.</div>`;
 
   return `
-      <div class="phone-app-header fin-header">
-        <div class="phone-header-copy phone-header-summary">
-          <div>
-            <div class="wa-chat-name">Keuangan</div>
-            <div class="wa-chat-sub">${cal.dayName}, ${cal.date} ${cal.monthName} ${cal.year}</div>
-          </div>
-          <div class="shop-bal-pill">${formatRp(st.money)}</div>
-        </div>
-      </div>
-      <div class="phone-scroll-body phone-clean-body">
         <div class="fin-summary-card">
           <div class="fin-summary-head">
             <span class="fin-summary-month">Arus Kas ${month.monthName} ${month.year}</span>
@@ -156,7 +146,24 @@ export function renderFinanceTab(st: GameState): string {
         <div class="bill-card fin-card">
           <div class="fin-card-title">Rincian ${month.monthName} ${month.year}</div>
           ${breakdown}
+        </div>`;
+}
+
+/** HTML layar Keuangan: ringkasan bulan ini, grafik arus kas, dan rincian kategori. */
+export function renderFinanceTab(st: GameState): string {
+  const cal = getCalendarDate(st.day);
+  return `
+      <div class="phone-app-header fin-header">
+        <div class="phone-header-copy phone-header-summary">
+          <div>
+            <div class="wa-chat-name">Keuangan</div>
+            <div class="wa-chat-sub">${cal.dayName}, ${cal.date} ${cal.monthName} ${cal.year}</div>
+          </div>
+          <div class="shop-bal-pill">${formatRp(st.money)}</div>
         </div>
+      </div>
+      <div class="phone-scroll-body phone-clean-body">
+        ${renderFinanceBody(st)}
       </div>
     `;
 }
