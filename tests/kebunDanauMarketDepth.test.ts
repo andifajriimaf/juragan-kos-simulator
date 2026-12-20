@@ -35,7 +35,13 @@ import {
   getExpansionHarvestBagStock,
   processBagItemToArtisan,
 } from '../src/game/sideZone/leftLotExpansionRules.ts';
-import { getEligibleHotItemPool } from '../src/game/sideZone/shippingBinRules.ts';
+import {
+  depositToShippingBin,
+  getDailyHotItem,
+  getEligibleHotItemPool,
+  matchesHotItem,
+  settleShippingBinMorning,
+} from '../src/game/sideZone/shippingBinRules.ts';
 import {
   COMMUNITY_ORDER_EXPANSION_TEMPLATES,
   fulfillCommunityOrder,
@@ -231,6 +237,48 @@ describe('Kebun & Danau + Pasar RT 04 Depth (#1, #2, #3, 2-Petak Ekspansi)', () 
     assert.equal(storeCatchInBag(st, 'gurame', trophyW).ok, true);
     const shipRes = consumeFishFromBag(st, 'gurame', 'shipping_bin', 1);
     assert.equal(shipRes.ok, true);
+    assert.equal(st.leftLotShippingBin?.items[0].itemId, 'gurame:trophy');
     assert.equal(st.leftLotShippingBin?.items[0].basePrice, computeFishSellPrice(gurame, gurame.maxKg));
+    assert.equal(matchesHotItem('gurame:trophy', 'gurame'), true);
+  });
+
+  it('Regresi: campuran Babon + ikan normal tidak saling timpa harga, trophy ter-clamp, & Hot Item terkunci saat setor', () => {
+    const gurame = FISHING_CATCHES.gurame;
+    const trophyW = gurame.maxKg * 0.9;
+    const st = createInitialState();
+    st.day = 9; // sebelum buka petak, day 9 != day 9 setelah buka petak (pool membesar)
+
+    // 1. Campuran 1 Babon + 1 normal -> 2 baris terpisah di Kotak Kirim dengan harga masing-masing
+    assert.equal(storeCatchInBag(st, 'gurame', trophyW).ok, true);
+    assert.equal(storeCatchInBag(st, 'gurame', gurame.minKg).ok, true);
+    assert.equal(consumeFishFromBag(st, 'gurame', 'shipping_bin', 2).ok, true);
+    const items = st.leftLotShippingBin?.items ?? [];
+    const trophyRow = items.find((it) => it.itemId === 'gurame:trophy');
+    const normalRow = items.find((it) => it.itemId === 'gurame');
+    assert.equal(trophyRow?.quantity, 1);
+    assert.equal(trophyRow?.basePrice, computeFishSellPrice(gurame, gurame.maxKg));
+    assert.equal(normalRow?.quantity, 1);
+    assert.equal(normalRow?.basePrice, gurame.sellPrice);
+
+    // 2. Konsumsi Babon lewat bingkisan/olahan men-clamp trophyFishStock agar ikan normal berikutnya tidak dapat harga Babon
+    const st2 = createInitialState();
+    assert.equal(storeCatchInBag(st2, 'gurame', trophyW).ok, true);
+    assert.equal(consumeFishFromBag(st2, 'gurame', 'gift', 1).ok, true);
+    assert.equal(st2.leftLotFishing?.trophyFishStock?.gurame ?? 0, 0);
+    assert.equal(storeCatchInBag(st2, 'gurame', gurame.minKg).ok, true);
+    assert.equal(consumeFishFromBag(st2, 'gurame', 'shipping_bin', 1).ok, true);
+    assert.equal(st2.leftLotShippingBin?.items[0].itemId, 'gurame');
+    assert.equal(st2.leftLotShippingBin?.items[0].basePrice, gurame.sellPrice);
+
+    // 3. Hot Item terkunci saat setoran pertama hari itu meski petak ekspansi dibuka sore harinya
+    const st3 = createInitialState();
+    st3.day = 10;
+    const quotedHot = getDailyHotItem(st3.day, st3);
+    depositToShippingBin(st3, 'garden', quotedHot.itemId, quotedHot.label, 50_000, 1);
+    ensureLeftLotExpansion(st3).plots.extra_veggie.unlocked = true;
+    ensureLeftLotExpansion(st3).plots.greenhouse.unlocked = true;
+    assert.equal(getDailyHotItem(st3.day, st3).itemId, quotedHot.itemId);
+    const settled = settleShippingBinMorning(st3, st3.day);
+    assert.ok(settled.hotItemBonus > 0, 'Bonus Hot Item +35% harus tetap cair setelah buka petak di hari yang sama');
   });
 });
