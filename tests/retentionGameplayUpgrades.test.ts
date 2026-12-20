@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { createInitialState } from '../src/game/save/saveState.ts';
+import { createDefaultLaundryState, createInitialState } from '../src/game/save/saveState.ts';
 import { generateProspectiveTenant } from '../src/data/data.ts';
 import {
   canSleepNow,
@@ -72,22 +72,13 @@ describe('Item #7: Tidur lebih awal 18.00 & konsumsi energi lebih longgar', () =
     const st = createInitialState();
     assert.equal(hasActiveLaundryWork(st), false);
     st.sideBusiness = 'laundry';
-    st.laundry = {
-      machines: [
-        { id: 0, status: 'idle', customerId: null, customerName: '', clothesCount: 0, progress: 0 },
-      ],
-      customers: [],
-      held: null,
-      todayRevenue: 0,
-      todayCustomersServed: 0,
-      todayClothesWashed: 0,
-      doorOpen: false,
-    };
+    const laundry = createDefaultLaundryState();
+    st.laundry = laundry;
     assert.equal(hasActiveLaundryWork(st), false);
-    st.laundry.machines[0].status = 'washing';
+    laundry.machines[0].status = 'washing';
     assert.equal(hasActiveLaundryWork(st), true);
-    st.laundry.machines[0].status = 'idle';
-    st.laundry.held = { customerId: 'c1', customerName: 'Rina', clothesCount: 4, stage: 'dirty' };
+    laundry.machines[0].status = 'idle';
+    laundry.held = { customerId: 'c1', customerName: 'Rina', clothesCount: 4, clean: false };
     assert.equal(hasActiveLaundryWork(st), true);
   });
 });
