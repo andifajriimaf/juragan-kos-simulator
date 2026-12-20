@@ -606,7 +606,7 @@ export class FishingPondBuilder {
     tagInteractable(trigger, {
       id: 'left_lot_fishing_spot',
       kind: 'left_lot_fishing_spot',
-      label: 'Mancing di Danau Lahan Kiri',
+      label: 'Mancing di Kebun & Danau',
     });
     this.group.add(trigger);
     this.interactables.push(trigger);

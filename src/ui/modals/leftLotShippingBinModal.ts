@@ -194,7 +194,7 @@ export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): 
       : '';
 
   host.openModal(
-    'Kotak Kirim · Lahan Kiri',
+    'Kotak Kirim · Kebun & Danau',
     `
       <div style="display:flex;flex-direction:column;gap:8px;">
         <div style="padding:6px 9px;border-radius:9px;background:#fff7ed;border:1px solid #fdba74;font-size:11.5px;color:#9a3412;">

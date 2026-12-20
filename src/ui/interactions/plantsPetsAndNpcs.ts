@@ -181,7 +181,7 @@ export function performStaffNpcInteraction(host: PlantsPetsAndNpcsHost): void {
         : []),
       {
         label: `💝 Beri Bingkisan ke Kang Ujang (${ujangHearts})`,
-        sublabel: 'Bagikan hasil kebun / ikan Lahan Kiri atau kopi hangat',
+        sublabel: 'Bagikan hasil Kebun & Danau atau kopi hangat',
         tone: 'success' as const,
         onSelect: () => host.openNpcGiftDialogue('kang_ujang'),
       },
@@ -217,7 +217,7 @@ export function performStaffNpcInteraction(host: PlantsPetsAndNpcsHost): void {
         : []),
       {
         label: `💝 Titip Bingkisan untuk Pak RT Hendra (${formatHeartMeter(getNpcAffinity(st, 'pak_rt'))})`,
-        sublabel: 'Bagikan hasil kebun/ikan Lahan Kiri ke Ketua RT 04',
+        sublabel: 'Bagikan hasil Kebun & Danau ke Ketua RT 04',
         tone: 'primary' as const,
         onSelect: () => host.openNpcGiftDialogue('pak_rt'),
       },

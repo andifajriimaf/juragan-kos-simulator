@@ -320,7 +320,7 @@ export function getMarketKeeperDialogue(
     const quote =
       shopKind === 'seed'
         ? `"${countdown} menuju ${festName}, Juragan! Warga sudah pada nyiapin hasil kebun terbaik — stok bibit musiman lagi laris manis nih!"`
-        : `"${countdown} lagi ${festName}, Juragan! Danau Lahan Kiri lagi ramai ikan besar, siap-siap bawa tangkapan mantap ya!"`;
+        : `"${countdown} lagi ${festName}, Juragan! Area Kebun & Danau lagi ramai ikan besar, siap-siap bawa tangkapan mantap ya!"`;
     return { speaker, quote, isFestivalCountdown: true };
   }
 
@@ -349,7 +349,7 @@ export function getMarketKeeperDialogue(
     quote:
       shopKind === 'seed'
         ? `"Selamat pagi, Juragan! ${season.label} begini enak buat rawat kebun — rajin siram & beri pupuk biar panen Kualitas Emas ★!"`
-        : `"Halo Juragan! Jangan lupa cek Hot Item Bang Ucok hari ini sebelum mancing di Danau Lahan Kiri, lumayan banget bonus +35%-nya!"`,
+        : `"Halo Juragan! Jangan lupa cek Hot Item Bang Ucok hari ini sebelum mancing di Kebun & Danau, lumayan banget bonus +35%-nya!"`,
     isFestivalCountdown: false,
   };
 }

@@ -153,7 +153,7 @@ export function advanceDayClockAndStreak(ctx: AdvanceDayCtx): void {
   const shippingRes = settleShippingBinMorning(st);
   if (shippingRes.settled) {
     host.logBankTx(
-      `Kotak Kirim Lahan Kiri (${shippingRes.itemCount} item · Bang Ucok)`,
+      `Kotak Kirim Kebun & Danau (${shippingRes.itemCount} item · Bang Ucok)`,
       shippingRes.totalPayout,
       'usaha'
     );
@@ -167,7 +167,7 @@ export function advanceDayClockAndStreak(ctx: AdvanceDayCtx): void {
       bonusParts.push('bonus Album RT 04');
     }
     events.push(
-      `Bang Ucok jemput Kotak Kirim Lahan Kiri (${shippingRes.itemSummary}) → cair +${formatRupiah(shippingRes.totalPayout)} (${bonusParts.join(' + ')})!`
+      `Bang Ucok jemput Kotak Kirim Kebun & Danau (${shippingRes.itemSummary}) → cair +${formatRupiah(shippingRes.totalPayout)} (${bonusParts.join(' + ')})!`
     );
     if (shippingRes.isNewRecord && shippingRes.bangUcokDialogue) {
       events.push(`🏆 ${shippingRes.bangUcokDialogue}`);
@@ -175,7 +175,7 @@ export function advanceDayClockAndStreak(ctx: AdvanceDayCtx): void {
   }
   const todayHot = getDailyHotItem(st.day);
   events.push(
-    `🔥 Hot Item Bang Ucok Hari Ini: ${todayHot.emoji} ${todayHot.label} (+35% di Kotak Kirim Lahan Kiri)!`
+    `🔥 Hot Item Bang Ucok Hari Ini: ${todayHot.emoji} ${todayHot.label} (+35% di Kotak Kirim Kebun & Danau)!`
   );
   ensureActiveCommunityOrder(st);
   // Pengiriman paket pesanan Toko Online HP (+15% ongkir) tiba pagi hari ke stok gudang

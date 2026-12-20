@@ -37,7 +37,7 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
     if (bestGift) {
       choices.push({
         label: `💝 Beri ${bestGift.label.replace(/^[^ ]+ /, '')} ke ${t.name} (${tenantHearts})`,
-        sublabel: `${bestGift.cost === 0 ? 'Gratis (hasil Lahan Kiri)' : `Biaya ${formatRupiah(bestGift.cost)}`} · Kedekatan ♥ naik & +8% kepuasan`,
+        sublabel: `${bestGift.cost === 0 ? 'Gratis (hasil Kebun & Danau)' : `Biaya ${formatRupiah(bestGift.cost)}`} · Kedekatan ♥ naik & +8% kepuasan`,
         tone: 'success',
         onSelect: () => {
           const res = applyNpcGift(st, tenantKey, bestGift.id);

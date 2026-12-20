@@ -4574,7 +4574,7 @@ class JuraganKosGame {
 
     this.openRpgDialogue({
       speakerName: 'Pak RT Hendra',
-      speakerRole: 'Ketua RT 04 · Kenal Lahan Kiri',
+      speakerRole: 'Ketua RT 04 · Kenal Kebun & Danau',
       portrait: pakRtPortrait,
       text: buildPakRtNameReactionText(chosenName, this.state.player.name),
       choices: [
@@ -6226,7 +6226,7 @@ class JuraganKosGame {
     const fade = this.ensureZoneFadeEl();
     fade.textContent =
       target === 'left_lot'
-        ? '↑ Menuju Lahan Usaha...'
+        ? '↑ Menuju Kebun & Danau...'
         : target === 'market'
           ? '→ Menuju Pasar Kampung RT 04...'
           : '← Kembali ke KosKita...';
@@ -6264,7 +6264,7 @@ class JuraganKosGame {
           this.leftLotZone ? this.leftLotZone.getGroundY(x, z) : 0;
         this.controls.playerPos.set(11.4, 0, 6.25);
         this.controls.charFacingYaw = -Math.PI / 2;
-        this.toast('🌱 Kebun KosKita (Lahan Usaha) — siap tanam & panen!', 'ok');
+        this.toast('🌱 Kebun & Danau KosKita — siap tanam & panen!', 'ok');
       } else if (target === 'market') {
         if (!this.marketZone) {
           this.marketZone = new MarketZone();

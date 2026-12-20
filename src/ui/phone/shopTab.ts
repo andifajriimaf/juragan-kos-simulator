@@ -781,7 +781,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
     const bagUpgradeCardHtml = showBagCard
       ? `
           <div class="phone-shop-card ${bagNext ? '' : 'installed'}">
-            <span class="phone-renov-tag tag-fasilitas">Tas Lahan Kiri</span>
+            <span class="phone-renov-tag tag-fasilitas">Tas Kebun &amp; Danau</span>
             <div class="phone-shop-card-name">🎒 ${bagNext ? `Upgrade ke ${bagNext.name}` : `${bagStatus.name} (Maks)`}</div>
             <div class="phone-shop-card-meta">Kapasitas sekarang: <b>${bagStatus.used}/${bagStatus.capacity}</b>${bagNext ? ` → naik jadi <b>${bagNext.capacity} item</b>` : ' (Lv.3 Maksimal)'}</div>
             <button data-upgrade-bag="1" class="phone-shop-btn ${!bagNext ? 'done' : bagCanBuy ? 'buy' : 'locked'}" ${!bagNext || !bagCanBuy ? 'disabled' : ''}>
@@ -795,7 +795,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
               const check = canBuyToolUpgrade(st, tid);
               return `
                 <div class="phone-shop-card ${owned ? 'installed' : ''}">
-                  <span class="phone-renov-tag tag-fasilitas">Alat Lahan Kiri</span>
+                  <span class="phone-renov-tag tag-fasilitas">Alat Kebun &amp; Danau</span>
                   <div class="phone-shop-card-name">${spec.icon} ${spec.name}</div>
                   <div class="phone-shop-card-meta">${spec.description}</div>
                   <button data-tool-upgrade="${tid}" class="phone-shop-btn ${owned ? 'done' : check.ok ? 'buy' : 'locked'}" ${owned || !check.ok ? 'disabled' : ''}>
