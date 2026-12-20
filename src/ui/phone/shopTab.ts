@@ -23,6 +23,7 @@ import {
 } from '../../game/economy/staffSalary.ts';
 import { escapeHtml } from '../html.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
+import { computeOnlinePrice, getPendingOnlineOrderCount } from '../../game/sideZone/marketRules.ts';
 import {
   canBuyStaffAutomation,
   canBuyToolUpgrade,
@@ -209,18 +210,31 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
     const installed = items.filter((item) => !!activeRoom.furniture[item.id]);
     const showInstalled = !!view.showInstalledItems;
 
+    const pendingOrdersCount = getPendingOnlineOrderCount(st);
+    const shippingBannerHtml = `
+      <div style="font-size:11px;line-height:1.35;padding:7px 10px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;margin-bottom:8px;">
+        🚚 <b>Toko Online HP (+15% ongkir · paket tiba besok pagi)</b>. Beli langsung tanpa ongkir di <b>Pasar RT 04</b>!${
+          pendingOrdersCount > 0
+            ? ` <span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#fb923c;color:#fff;font-weight:700;">📦 ${pendingOrdersCount} dikirim</span>`
+            : ''
+        }
+      </div>
+    `;
+
     const buyableHtml =
       buyable.length > 0
         ? `
+          ${shippingBannerHtml}
           <div class="shop-sec-head">
-            <span>Bisa Dibeli</span>
+            <span>Bisa Dipesan / Pasang Stok</span>
             <span class="shop-sec-badge">${buyable.length} item</span>
           </div>
           <div class="shop-grid-2">
             ${buyable
               .map((item) => {
                 const stock = ownedCount(item.id);
-                const canBuy = st.money >= item.price;
+                const onlineQuote = computeOnlinePrice(item.price);
+                const canBuy = st.testMode || st.money >= onlineQuote.totalPrice;
                 const upgTag = upgradeHint(item.id);
                 const isProspectWish = (() => {
                   if (!prospect) return false;
@@ -262,7 +276,7 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
                 } else if (needsWaRequest) {
                   btnHtml = `<button type="button" class="phone-shop-btn locked shop-grid-cta" disabled>Tunggu Request WA</button>`;
                 } else {
-                  btnHtml = `<button type="button" class="phone-shop-btn ${canBuy ? 'buy' : 'locked'} shop-grid-cta${upgTag ? ' is-upg' : ''}" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>${formatRp(item.price)}</button>`;
+                  btnHtml = `<button type="button" class="phone-shop-btn ${canBuy ? 'buy' : 'locked'} shop-grid-cta${upgTag ? ' is-upg' : ''}" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>Pesan ${formatRp(onlineQuote.totalPrice)}</button>`;
                 }
                 return `
                   <div class="shop-grid-card${upgTag ? ' is-upgrade' : ''}${isReqItem ? ' shop-requested' : ''}">

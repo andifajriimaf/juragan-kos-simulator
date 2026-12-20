@@ -56,12 +56,12 @@ export interface KosMapPlayerPos {
   z: number;
 }
 
-export type FastTravelTargetId = 'gerbang' | 'lahan_kiri' | 'laundry' | 'warung_pecel';
+export type FastTravelTargetId = 'gerbang' | 'lahan_kiri' | 'pasar' | 'laundry' | 'warung_pecel';
 
 export interface FastTravelSpot {
   readonly id: FastTravelTargetId;
   readonly label: string;
-  readonly zone: 'kos' | 'left_lot';
+  readonly zone: 'kos' | 'left_lot' | 'market';
   readonly x: number;
   readonly y: number;
   readonly z: number;
@@ -95,6 +95,16 @@ export function buildFastTravelSpots(
       y: 0,
       z: 6.25,
       yaw: -Math.PI / 2,
+      unlocked: true,
+    },
+    {
+      id: 'pasar',
+      label: 'Pasar RT 04',
+      zone: 'market',
+      x: -18.8,
+      y: 0,
+      z: 6.1,
+      yaw: Math.PI / 2,
       unlocked: true,
     },
     {

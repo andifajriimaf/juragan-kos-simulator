@@ -31,7 +31,12 @@ import {
 import { openLeftLotShippingBinModal, type LeftLotShippingBinModalHost } from './ui/modals/leftLotShippingBinModal';
 import { openLeftLotExpansionModal, type LeftLotExpansionModalHost } from './ui/modals/leftLotExpansionModal';
 import {
+  openMarketDecorMaterialShopModal,
+  openMarketElectronicsShopModal,
   openMarketFishingShopModal,
+  openMarketFurnitureShopModal,
+  openMarketPetShopModal,
+  openMarketSanitationShopModal,
   openMarketSeedShopModal,
   type MarketShopModalHost,
 } from './ui/modals/marketShopModal';
@@ -2769,6 +2774,11 @@ class JuraganKosGame {
         openLeftLotExpansion: (plotId) => openLeftLotExpansionModal(this.leftLotExpansionHost(), plotId),
         openMarketSeedShop: () => openMarketSeedShopModal(this.marketShopHost()),
         openMarketFishingShop: () => openMarketFishingShopModal(this.marketShopHost()),
+        openMarketFurnitureShop: () => openMarketFurnitureShopModal(this.marketShopHost()),
+        openMarketElectronicsShop: () => openMarketElectronicsShopModal(this.marketShopHost()),
+        openMarketSanitationShop: () => openMarketSanitationShopModal(this.marketShopHost()),
+        openMarketDecorMaterialShop: () => openMarketDecorMaterialShopModal(this.marketShopHost()),
+        openMarketPetShop: () => openMarketPetShopModal(this.marketShopHost()),
         toast: (msg, kind) => this.toast(msg, kind),
       },
       target
@@ -5951,6 +5961,16 @@ class JuraganKosGame {
       }
       return;
     }
+    if (spot.zone === 'market') {
+      if (this.activeZone === 'market') {
+        this.controls.teleportTo(spot.x, spot.y, spot.z, spot.yaw);
+        this.controls.syncCameraImmediate();
+        this.toast(`Tiba di ${spot.label}!`, 'ok');
+      } else {
+        this.transitionToZone('market');
+      }
+      return;
+    }
     if (this.activeZone !== 'kos') {
       this.returnToKosZoneImmediate();
     }
@@ -5963,6 +5983,7 @@ class JuraganKosGame {
   }
 
   private marketShopHost(): MarketShopModalHost {
+    const cbs = this.createPhoneCallbacks();
     return {
       currentState: () => this.state,
       openModal: (title, html) => this.openModal(title, html),
@@ -5971,6 +5992,11 @@ class JuraganKosGame {
       logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
       syncAndSave: () => this.syncAndSave(),
       refreshPhone: () => this.phone.refresh(this.state),
+      buyGlobalUpgrade: (id) => cbs.onBuyUpgrade(id),
+      buyExteriorPaint: (paintId) => cbs.onBuyExteriorPaint(paintId),
+      buyOrEquipKosTheme: (themeId) => this.buyOrEquipKosTheme(themeId),
+      buyYardDecor: (decorId) => this.buyYardDecor(decorId),
+      openAdoptPetModal: (kind, price) => this.openAdoptPetModal(kind, price),
     };
   }
 
@@ -6042,9 +6068,9 @@ class JuraganKosGame {
         this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
         this.controls.customWalkBounds = this.marketZone.walkBounds;
         this.controls.customGroundY = null;
-        this.controls.playerPos.set(-14.6, 0, 6.1);
+        this.controls.playerPos.set(-18.8, 0, 6.1);
         this.controls.charFacingYaw = Math.PI / 2;
-        this.toast('🏪 Pasar Kampung RT 04 — Toko Bibit & Toko Pancing buka!', 'ok');
+        this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja buka tanpa ongkir!', 'ok');
       } else {
         this.activeZone = 'kos';
         this.world.scene.add(this.world.playerRoot);

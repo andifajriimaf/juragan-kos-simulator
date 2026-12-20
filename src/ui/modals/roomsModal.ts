@@ -252,11 +252,15 @@ export function renderRoomCardHtml(
       ? `<span class="pill-tag ok">Siap Disewa</span>`
       : `<span class="pill-tag bad">Butuh Kasur</span>`;
 
-    const installBtns = invEntries
-      .filter((ft) => !r.furniture[ft])
+    const installBtns = ALL_FURNITURE_TYPES.filter((ft) => !r.furniture[ft])
       .map((ft) => {
         const item = FURNITURE_CATALOG.find((c) => c.id === ft)!;
-        return `<button class="btn-success" data-install-room="${rIdx}" data-install-type="${ft}">Pasang ${item.name.split(' ')[0]}</button>`;
+        const stock = st.inventory[ft] ?? 0;
+        const shortName = item.name.split(' ')[0];
+        if (stock > 0) {
+          return `<button class="btn-success" data-install-room="${rIdx}" data-install-type="${ft}">Pasang ${shortName} (${stock})</button>`;
+        }
+        return `<button type="button" class="btn-secondary" disabled style="opacity:0.6;cursor:not-allowed;font-size:11.5px;padding:6px 9px;" title="Beli langsung di Pasar RT 04 atau pesan Online di HP">${shortName} · Stok 0 · Beli di Pasar RT 04</button>`;
       })
       .join('');
 
