@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeWoodTexture } from './stylized';
+import { makeBrickTexture, makeWallTexture, makeWoodTexture } from './stylized';
 import { getPropTexture } from './propTextures';
 import { tagInteractable } from './kosUtils';
 import { addPropContactShadow } from './buildingContactShadows';
@@ -45,22 +45,59 @@ export interface YardPropsBuilderHost {
 
 export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   if (!host.exteriorFenceMat) {
-    host.exteriorFenceMat = host.mat(0xf0dfd0, 0.84);
+    // Pagar plester bertekstur (sama seperti pagar Blok B setelah dibeli) agar tidak tampak bidang datar
+    host.exteriorFenceMat = host.mat(0xf0dfd0, 0.86, makeWallTexture());
   }
   const wallFenceMat = host.exteriorFenceMat;
-  const brickMat = host.mat(0xb85226, 0.8);
+  // Tiang gerbang bata ekspos bertekstur (bukan merah polos)
+  const brickMat = host.mat(0xffffff, 0.84, makeBrickTexture());
+  const fenceCapMat = new THREE.MeshStandardMaterial({
+    color: 0x94a3b8,
+    roughness: 0.42,
+    metalness: 0.65,
+    map: getPropTexture('brushedSteel'),
+  });
+  const fencePlinthMat = host.mat(0x64748b, 0.88);
+  const sconceIronMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.44,
+    metalness: 0.7,
+    map: getPropTexture('brushedSteel'),
+  });
+  const sconceGlowMat = new THREE.MeshStandardMaterial({
+    color: 0xfef3c7,
+    emissive: 0xfbbf24,
+    emissiveIntensity: 0.72,
+    roughness: 0.25,
+  });
 
   host.addBox(0.3, 1.25, 13.8, -8.0, 0.62, -0.8, wallFenceMat);
+  host.addBox(0.42, 0.09, 13.84, -8.0, 1.295, -0.8, fenceCapMat, host.scene, false, true);
+  host.addBox(0.36, 0.12, 13.74, -8.0, 0.06, -0.8, fencePlinthMat, host.scene, false, true);
   host.colliders.push({ minX: -8.3, maxX: -7.7, minZ: -8.0, maxZ: 6.2 });
   host.rightFenceMesh = host.addBox(0.3, 1.25, 13.8, 8.0, 0.62, -0.8, wallFenceMat);
+  // Tutup & plinth pagar kanan ikut anak dari rightFenceMesh agar tersembunyi saat Blok B dibangun
+  host.addBox(0.42, 0.09, 13.84, 0, 0.675, 0, fenceCapMat, host.rightFenceMesh, false, true);
+  host.addBox(0.36, 0.12, 13.74, 0, -0.56, 0, fencePlinthMat, host.rightFenceMesh, false, true);
   host.colliders.push({ minX: 7.7, maxX: 8.3, minZ: -8.0, maxZ: 6.2, requireNoBlockB: true });
   host.addBox(6.4, 1.15, 0.3, -4.8, 0.58, 5.9, wallFenceMat);
+  host.addBox(6.46, 0.09, 0.4, -4.8, 1.2, 5.9, fenceCapMat, host.scene, false, true);
+  host.addBox(6.36, 0.12, 0.36, -4.8, 0.06, 5.9, fencePlinthMat, host.scene, false, true);
   host.colliders.push({ minX: -8.2, maxX: -1.6, minZ: 5.65, maxZ: 6.15 });
   host.addBox(6.4, 1.15, 0.3, 4.8, 0.58, 5.9, wallFenceMat);
+  host.addBox(6.46, 0.09, 0.4, 4.8, 1.2, 5.9, fenceCapMat, host.scene, false, true);
+  host.addBox(6.36, 0.12, 0.36, 4.8, 0.06, 5.9, fencePlinthMat, host.scene, false, true);
   host.colliders.push({ minX: 1.6, maxX: 8.2, minZ: 5.65, maxZ: 6.15 });
 
   host.addBox(0.48, 2.35, 0.48, -1.65, 1.18, 5.9, brickMat);
   host.addBox(0.48, 2.35, 0.48, 1.65, 1.18, 5.9, brickMat);
+  // Alas & lampu sconce hangat di tiang gerbang (senada dengan tiang gerbang Blok B)
+  for (const gx of [-1.65, 1.65]) {
+    host.addBox(0.56, 0.22, 0.56, gx, 0.12, 5.9, fencePlinthMat, host.scene, false, true);
+    host.addBox(0.2, 0.05, 0.16, gx, 1.62, 6.2, sconceIronMat, host.scene, false, false);
+    host.addBox(0.15, 0.22, 0.14, gx, 1.75, 6.2, sconceGlowMat, host.scene, false, false);
+    host.addBox(0.22, 0.05, 0.18, gx, 1.88, 6.2, sconceIronMat, host.scene, false, false);
+  }
   host.colliders.push({ minX: -1.95, maxX: -1.35, minZ: 5.60, maxZ: 6.20 });
   host.colliders.push({ minX: 1.35, maxX: 1.95, minZ: 5.60, maxZ: 6.20 });
 

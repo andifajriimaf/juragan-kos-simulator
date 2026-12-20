@@ -323,10 +323,12 @@ export function buildRoomFurniture(host: RoomInteriorHost, cx: number, idx: numb
   const slotMeshes = {} as Record<FurnitureType, THREE.Mesh>;
   let fanBlades = new THREE.Group();
 
-  const chromeMetalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2, metalness: 0.85 });
-  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.72 });
-  const brassKnobMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.28, metalness: 0.78 });
-  const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.16, metalness: 0.08 });
+  const brushedMap = getPropTexture('brushedSteel');
+  const porcelainMap = getPropTexture('porcelain');
+  const chromeMetalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2, metalness: 0.85, map: brushedMap });
+  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.72, map: brushedMap });
+  const brassKnobMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.28, metalness: 0.78, map: brushedMap });
+  const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.16, metalness: 0.08, map: porcelainMap });
 
   const { bedZ } = buildRoomBeds(host, cx, idx, baseY, divZ, bedExt, parent, darkWoodMat, woodMat, darkMetalMat, brassKnobMat, furnitureMeshes, slotMeshes);
   fanBlades = buildRoomFan(host, cx, idx, baseY, parent, chromeMetalMat, darkMetalMat, furnitureMeshes, slotMeshes);

@@ -2,7 +2,8 @@
 // dan jemuran. Dipisah dari KosWorld; host menyediakan grup tujuan & material.
 
 import * as THREE from 'three';
-import { tagInteractable } from './kosUtils';
+import { makeCanvasTexture, tagInteractable } from './kosUtils';
+import { getPropTexture } from './propTextures';
 
 /** Bagian KosWorld yang diisi oleh builder upgrade murah. */
 export interface CheapUpgradesBuilderHost {
@@ -38,10 +39,12 @@ export function buildCheapUpgradesGroup(
   darkWoodMat: THREE.Material
 ): void {
   // 0. UPGRADE MURAH AWAL (Rak Sepatu & Keset Teras merata per kamar & blok, Dispenser Galon) + Sapu & Penyiram Harian
-  const shoeMatBlue = host.mat(0x2563eb, 0.75);
-  const shoeMatRed = host.mat(0xdc2626, 0.75);
-  const shoeMatGreen = host.mat(0x16a34a, 0.75);
-  const kesetMat = host.mat(0x92400e, 0.92);
+  const fabricMap = getPropTexture('linen');
+  const steelMap = getPropTexture('brushedSteel');
+  const shoeMatBlue = host.mat(0x2563eb, 0.75, fabricMap);
+  const shoeMatRed = host.mat(0xdc2626, 0.75, fabricMap);
+  const shoeMatGreen = host.mat(0x16a34a, 0.75, fabricMap);
+  const kesetMat = host.mat(0x92400e, 0.92, fabricMap);
   const addRoomRackAndMat = (
     cx: number,
     baseY: number,
@@ -85,13 +88,129 @@ export function buildCheapUpgradesGroup(
   {
     // Place dispenser group origin right on the dispenser on the front veranda/teras (so yellow ring & interaction sit on the dispenser, not at world 0,0,0!)
     host.dispenserGroup.position.set(5.45, 0, -3.08);
-    const bodyMat = host.mat(0xf8fafc, 0.32);
-    const galonMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 });
+    const bodyMat = host.mat(0xf8fafc, 0.3, getPropTexture('porcelain'));
+    const darkMat = new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      roughness: 0.35,
+      metalness: 0.7,
+      map: steelMap,
+    });
     host.addBox(0.36, 0.86, 0.36, 0, 0.56, 0, bodyMat, host.dispenserGroup);
-    host.addBox(0.28, 0.16, 0.04, 0, 0.76, 0.17, host.mat(0x1e293b, 0.5), host.dispenserGroup);
-    const galon = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.44, 10), galonMat);
-    galon.position.set(0, 1.21, 0);
-    host.dispenserGroup.add(galon);
+    host.addBox(0.28, 0.16, 0.04, 0, 0.76, 0.17, darkMat, host.dispenserGroup);
+    // Botol galon plastik merah bening: tekstur rusuk, kilau, & label melingkar
+    const galonTex = makeCanvasTexture(256, 256, (ctx, w, h) => {
+      const base = ctx.createLinearGradient(0, 0, w, 0);
+      base.addColorStop(0, '#9f2f2f');
+      base.addColorStop(0.18, '#d94b48');
+      base.addColorStop(0.36, '#f27a74');
+      base.addColorStop(0.52, '#cf4341');
+      base.addColorStop(0.78, '#a83533');
+      base.addColorStop(1, '#7e2727');
+      ctx.fillStyle = base;
+      ctx.fillRect(0, 0, w, h);
+      // Rusuk melingkar botol galon (masing-masing punya bayangan & kilau)
+      for (let y = 16; y < h; y += 36) {
+        const ridge = ctx.createLinearGradient(0, y, 0, y + 12);
+        ridge.addColorStop(0, 'rgba(255, 190, 186, 0.45)');
+        ridge.addColorStop(0.45, 'rgba(255, 255, 255, 0.28)');
+        ridge.addColorStop(1, 'rgba(90, 18, 18, 0.45)');
+        ctx.fillStyle = ridge;
+        ctx.fillRect(0, y, w, 10);
+      }
+      // Kilau vertikal panjang khas plastik mengkilap
+      const sheen = ctx.createLinearGradient(0, 0, w, 0);
+      sheen.addColorStop(0, 'rgba(255,255,255,0)');
+      sheen.addColorStop(0.26, 'rgba(255,255,255,0.38)');
+      sheen.addColorStop(0.32, 'rgba(255,255,255,0.08)');
+      sheen.addColorStop(0.8, 'rgba(255,255,255,0.12)');
+      sheen.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sheen;
+      ctx.fillRect(0, 0, w, h);
+      // Butiran tetesan air kecil di dinding botol
+      let seed = 20261;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      for (let i = 0; i < 26; i++) {
+        ctx.fillStyle = 'rgba(255, 236, 234, 0.3)';
+        ctx.beginPath();
+        ctx.ellipse(rand() * w, rand() * h, 1.6, 3.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+    const galonMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.14,
+      metalness: 0.05,
+      map: galonTex,
+      transparent: true,
+      opacity: 0.9,
+    });
+    const galonBody = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.14, 0.34, 16), galonMat);
+    galonBody.position.set(0, 1.16, 0);
+    host.dispenserGroup.add(galonBody);
+    const galonShoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.145, 0.08, 16), galonMat);
+    galonShoulder.position.set(0, 1.37, 0);
+    host.dispenserGroup.add(galonShoulder);
+    const galonNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 12), galonMat);
+    galonNeck.position.set(0, 1.435, 0);
+    host.dispenserGroup.add(galonNeck);
+    // Pita label melingkar botol (terlihat dari segala sisi)
+    const labelTex = makeCanvasTexture(256, 64, (ctx, w, h) => {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(0, 0, w, 4);
+      ctx.fillRect(0, h - 4, w, 4);
+      ctx.font = 'bold 26px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('AIR MINUM', w * 0.25, h / 2);
+      ctx.fillText('AIR MINUM', w * 0.75, h / 2);
+    });
+    const labelBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.148, 0.148, 0.085, 18, 1, true),
+      new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.55, side: THREE.DoubleSide })
+    );
+    labelBand.position.set(0, 1.16, 0);
+    host.dispenserGroup.add(labelBand);
+    const galonCap = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.072, 0.04, 12), host.mat(0x7f1d1d, 0.35));
+    galonCap.position.set(0, 1.48, 0);
+    host.dispenserGroup.add(galonCap);
+    // Panel "AIR MINUM" di muka dispenser
+    const labelCanvasTex = makeCanvasTexture(128, 96, (ctx, w, h) => {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(3, 3, w - 6, h - 6);
+      ctx.fillStyle = '#fee2e2';
+      ctx.font = 'bold 20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('AIR', w / 2, 38);
+      ctx.fillText('MINUM', w / 2, 62);
+    });
+    const label = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.24, 0.18),
+      new THREE.MeshStandardMaterial({ map: labelCanvasTex, roughness: 0.6 })
+    );
+    label.position.set(0, 0.58, 0.183);
+    host.dispenserGroup.add(label);
+    // Keran air panas (merah) & dingin (biru) + baki tetes
+    for (const [tx, color] of [
+      [-0.09, 0xdc2626],
+      [0.09, 0x2563eb],
+    ] as const) {
+      const tap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.022, 0.024, 0.06, 10),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.3 })
+      );
+      tap.rotation.x = Math.PI / 2;
+      tap.position.set(tx, 0.5, 0.19);
+      host.dispenserGroup.add(tap);
+    }
+    host.addBox(0.3, 0.03, 0.1, 0, 0.12, 0.2, darkMat, host.dispenserGroup);
     tagInteractable(host.dispenserGroup, {
       id: 'dispenser_galon',
       kind: 'dispenser_galon',
@@ -105,15 +224,30 @@ export function buildCheapUpgradesGroup(
   {
     const jx = -6.75;
     const jz = 1.65;
-    const metalMat = host.mat(0xcbd5e1, 0.28);
+    const metalMat = new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      roughness: 0.28,
+      metalness: 0.78,
+      map: steelMap,
+    });
     host.addBox(0.04, 1.15, 0.04, jx - 0.65, 0.58, jz, metalMat, host.jemuranGroup);
     host.addBox(0.04, 1.15, 0.04, jx + 0.65, 0.58, jz, metalMat, host.jemuranGroup);
     host.addBox(1.36, 0.035, 0.035, jx, 1.12, jz, metalMat, host.jemuranGroup);
     host.addBox(1.36, 0.035, 0.035, jx, 0.82, jz, metalMat, host.jemuranGroup);
-    // 3 baju warna-warni dijemur
-    host.addBox(0.32, 0.42, 0.04, jx - 0.38, 0.90, jz, host.mat(0x3b82f6, 0.85), host.jemuranGroup);
-    host.addBox(0.32, 0.38, 0.04, jx, 0.92, jz, host.mat(0xf59e0b, 0.85), host.jemuranGroup);
-    host.addBox(0.32, 0.40, 0.04, jx + 0.38, 0.91, jz, host.mat(0x10b981, 0.85), host.jemuranGroup);
+    // 3 baju warna-warni dijemur — kain tenun, bukan kotak warna polos
+    const shirtBlue = host.mat(0x3b82f6, 0.85, fabricMap);
+    const shirtAmber = host.mat(0xf59e0b, 0.85, fabricMap);
+    const shirtGreen = host.mat(0x10b981, 0.85, fabricMap);
+    for (const [sx, baseY, height, mat] of [
+      [jx - 0.38, 0.9, 0.42, shirtBlue],
+      [jx, 0.92, 0.38, shirtAmber],
+      [jx + 0.38, 0.91, 0.4, shirtGreen],
+    ] as const) {
+      host.addBox(0.26, height, 0.04, sx, baseY, jz, mat, host.jemuranGroup);
+      // Lengan baju kiri & kanan
+      host.addBox(0.07, height * 0.44, 0.04, sx - 0.165, baseY + height * 0.26, jz, mat, host.jemuranGroup);
+      host.addBox(0.07, height * 0.44, 0.04, sx + 0.165, baseY + height * 0.26, jz, mat, host.jemuranGroup);
+    }
     host.scene.add(host.jemuranGroup);
   }
 }

@@ -1,44 +1,94 @@
 import * as THREE from 'three';
 
+interface PuffDatum {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly radius: number;
+  /** Skala pipih vertikal supaya puff awan terlihat menggumpal, bukan bola. */
+  readonly flat: number;
+}
+
 interface CloudDatum {
   x: number;
   y: number;
   z: number;
   scale: number;
-  puffs: [number, number, number, number][];
+  puffs: readonly PuffDatum[];
 }
 
-/** Background clouds drawn as one InstancedMesh (32 spheres -> 1 draw call). */
+/** Tekstur awan lembut (dibuat sekali, dipakai bersama semua puff). */
+function makeCloudTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const grad = ctx.createRadialGradient(64, 52, 10, 64, 64, 64);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.6, '#f7f4ee');
+  grad.addColorStop(1, '#dbe4ee');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  let seed = 7331;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 70; i++) {
+    const x = rand() * 128;
+    const y = rand() * 128;
+    const r = 6 + rand() * 16;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.2)' : 'rgba(186, 199, 214, 0.12)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  return tex;
+}
+
+/** Background clouds drawn as one InstancedMesh (semua puff -> 1 draw call). */
 export class CloudSystem {
   private instanced: THREE.InstancedMesh | null = null;
   private data: CloudDatum[] = [];
   private readonly tmp = new THREE.Object3D();
 
   build(scene: THREE.Scene): void {
-    const cloudMat = new THREE.MeshStandardMaterial({
+    const cloudMap = makeCloudTexture();
+    const params: THREE.MeshStandardMaterialParameters = {
       color: 0xfffaf3,
       roughness: 1,
       metalness: 0,
       flatShading: false,
-    });
-    const puffs: [number, number, number, number][] = [
-      [0, 0, 0, 1.25],
-      [-1.0, -0.15, 0.1, 0.95],
-      [1.05, -0.1, -0.1, 0.98],
-      [0.35, 0.45, 0.15, 0.85],
+    };
+    if (cloudMap) params.map = cloudMap;
+    const cloudMat = new THREE.MeshStandardMaterial(params);
+    // Enam puff menggumpal: lebar di tengah, pipih di bawah supaya bentuknya awan, bukan bola.
+    const puffs: readonly PuffDatum[] = [
+      { x: 0, y: 0.12, z: 0, radius: 1.35, flat: 0.62 },
+      { x: -1.16, y: -0.02, z: 0.12, radius: 1.02, flat: 0.55 },
+      { x: 1.2, y: 0.0, z: -0.08, radius: 1.06, flat: 0.58 },
+      { x: 0.52, y: 0.42, z: 0.1, radius: 0.92, flat: 0.64 },
+      { x: -0.46, y: 0.36, z: -0.16, radius: 0.86, flat: 0.6 },
+      { x: -0.02, y: -0.14, z: 0.6, radius: 0.96, flat: 0.46 },
     ];
-    const cloudCount = 8;
+    const cloudCount = 9;
     const totalInstances = cloudCount * puffs.length;
     const sphereGeo = new THREE.SphereGeometry(1, 12, 10);
     const inst = new THREE.InstancedMesh(sphereGeo, cloudMat, totalInstances);
     inst.frustumCulled = false;
     this.data = [];
     for (let i = 0; i < cloudCount; i++) {
+      const slot = i % 3;
       this.data.push({
-        x: -48 + i * 15,
-        y: 34 + (i % 3) * 3.8,
-        z: -50 - (i % 3) * 14,
-        scale: 2.15,
+        x: -52 + i * 13.2,
+        y: 33 + slot * 3.9 + (i % 2) * 1.2,
+        z: -52 - slot * 15,
+        scale: 2.1 + (i % 3) * 0.36,
         puffs,
       });
     }
@@ -51,7 +101,7 @@ export class CloudSystem {
   drift(dt: number): void {
     for (const c of this.data) {
       c.x += dt * 0.4;
-      if (c.x > 36) c.x = -36;
+      if (c.x > 42) c.x = -46;
     }
   }
 
@@ -59,9 +109,9 @@ export class CloudSystem {
     if (!this.instanced) return;
     let idx = 0;
     for (const c of this.data) {
-      for (const [px, py, pz, r] of c.puffs) {
-        this.tmp.position.set(c.x + px * c.scale, c.y + py * c.scale, c.z + pz * c.scale);
-        this.tmp.scale.setScalar(r * c.scale);
+      for (const p of c.puffs) {
+        this.tmp.position.set(c.x + p.x * c.scale, c.y + p.y * c.scale, c.z + p.z * c.scale);
+        this.tmp.scale.set(p.radius * c.scale, p.radius * c.scale * p.flat, p.radius * c.scale);
         this.tmp.updateMatrix();
         this.instanced.setMatrixAt(idx++, this.tmp.matrix);
       }
@@ -77,7 +127,9 @@ export class CloudSystem {
     inst.parent?.remove(inst);
     inst.dispose();
     inst.geometry.dispose();
-    (inst.material as THREE.Material).dispose();
+    const mat = inst.material as THREE.MeshStandardMaterial;
+    if (mat.map) mat.map.dispose();
+    mat.dispose();
     this.data = [];
   }
 }

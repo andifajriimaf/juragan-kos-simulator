@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { AABB } from './KosWorld';
 import { makeCanvasTexture } from './kosUtils';
 import { makeWoodTexture } from './stylized';
+import { getPropTexture } from './propTextures';
 
 export interface RoomVipExtrasHost {
   readonly isMobileGpu: boolean;
@@ -35,9 +36,11 @@ export function buildRoomVipExtrasGroup(
 ): void {
   if (!isVipB) return;
 
-  const vipSlate = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.45 });
-  const vipGold = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.22, metalness: 0.88 });
-  const vipMarble = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.18, metalness: 0.08 });
+  const brushedMap = getPropTexture('brushedSteel');
+  const marbleMap = getPropTexture('marble');
+  const vipSlate = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.45, map: brushedMap });
+  const vipGold = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.22, metalness: 0.88, map: brushedMap });
+  const vipMarble = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.18, metalness: 0.08, map: marbleMap });
   const vipWalnut = host.mat(0xffffff, 0.52, makeWoodTexture('#6b3b18', '#42220d'));
   const vipLedWarm = new THREE.MeshStandardMaterial({
     color: 0xfef3c7,

@@ -7,7 +7,7 @@ import * as THREE from 'three';
  * Semua tekstur netral-terang supaya warnanya datang dari `color` material (map dikalikan color),
  * dibuat sekali lalu dibagi ke semua mesh pemakai agar hemat memori GPU di HP.
  */
-export type PropTextureKind = 'linen' | 'brushedSteel' | 'wood';
+export type PropTextureKind = 'linen' | 'brushedSteel' | 'wood' | 'marble' | 'porcelain';
 
 const SIZE = 256;
 
@@ -112,6 +112,59 @@ function drawWood(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   ctx.globalAlpha = 1;
 }
 
+/** Marmer putih hangat: dasar terang dengan urat abu-abu lembut & kilau tipis. */
+function drawMarble(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  ctx.fillStyle = '#f4f5f6';
+  ctx.fillRect(0, 0, w, h);
+  const rand = makeRand(9231);
+  for (let i = 0; i < 26; i++) {
+    let x = rand() * w;
+    let y = rand() * h;
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(120, 135, 152, 0.32)' : 'rgba(170, 180, 192, 0.24)';
+    ctx.lineWidth = i % 4 === 0 ? 2.2 : 1.1;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    const segs = 4 + Math.floor(rand() * 4);
+    for (let s = 0; s < segs; s++) {
+      x += (rand() - 0.5) * w * 0.36;
+      y += (rand() - 0.35) * h * 0.3;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  for (let i = 0; i < 420; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.16)' : 'rgba(150, 160, 172, 0.08)';
+    ctx.fillRect(rand() * w, rand() * h, 2, 2);
+  }
+  // Kilau tipis diagonal seperti permukaan marmer yang dipoles.
+  const sheen = ctx.createLinearGradient(0, 0, w, h);
+  sheen.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  sheen.addColorStop(0.45, 'rgba(255, 255, 255, 0.16)');
+  sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, w, h);
+}
+
+/** Keramik porselen putih mengkilap: halus dengan bayangan lembut di beberapa titik. */
+function drawPorcelain(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  ctx.fillStyle = '#f8f9fb';
+  ctx.fillRect(0, 0, w, h);
+  const rand = makeRand(5507);
+  for (let i = 0; i < 40; i++) {
+    const x = rand() * w;
+    const y = rand() * h;
+    const r = 10 + rand() * 34;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.2)' : 'rgba(190, 200, 212, 0.1)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 300; i++) {
+    ctx.fillStyle = 'rgba(176, 188, 202, 0.07)';
+    ctx.fillRect(rand() * w, rand() * h, 2, 2);
+  }
+}
+
 function makePropTexture(kind: PropTextureKind): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = SIZE;
@@ -120,6 +173,8 @@ function makePropTexture(kind: PropTextureKind): THREE.CanvasTexture {
   if (ctx) {
     if (kind === 'linen') drawLinen(ctx, SIZE, SIZE);
     else if (kind === 'brushedSteel') drawBrushedSteel(ctx, SIZE, SIZE);
+    else if (kind === 'marble') drawMarble(ctx, SIZE, SIZE);
+    else if (kind === 'porcelain') drawPorcelain(ctx, SIZE, SIZE);
     else drawWood(ctx, SIZE, SIZE);
   }
   const tex = new THREE.CanvasTexture(canvas);

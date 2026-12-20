@@ -1344,6 +1344,15 @@ class JuraganKosGame {
       this.triggerRenovationSpot('Jam Dinding Teras', -1.2, 2.7, -3.1, 0xfbbf24, 2.2);
       return;
     }
+    if (decorId === 'pot_gantung') {
+      // Pot gantung teras: hiasan gantung, langsung terpasang dengan sorot penempatan singkat.
+      sfx.playCash();
+      this.syncAndSave();
+      this.phone.close();
+      this.toast('🪴 Pot gantung terpasang di balok teras!');
+      this.triggerRenovationSpot('Pot Gantung Teras', 5.0, 2.5, -1.25, 0x34d399, 2.2);
+      return;
+    }
     this.clampRating(item.ratingBonus);
     this.addCariKosReview(
       'Anak Kos',

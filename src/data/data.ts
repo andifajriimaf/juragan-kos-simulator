@@ -447,7 +447,7 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
 ];
 
 export interface YardDecorCatalogItem {
-  id: 'motor_canopy' | 'gazebo_taman' | 'lonceng_angin' | 'jam_dinding';
+  id: 'motor_canopy' | 'gazebo_taman' | 'lonceng_angin' | 'jam_dinding' | 'pot_gantung';
   name: string;
   price: number;
   unlockLevel: number;
@@ -459,9 +459,9 @@ export interface YardDecorCatalogItem {
 
 /**
  * Gazebo dihapus karena menutupi jalan halaman (save lama tetap kompatibel).
- * Lonceng angin teras & jam dinding teras dijual di Toko Online
- * (Dekor & Cat → Taman & Hiasan) dan baru muncul di teras setelah dibeli —
- * keduanya baru bisa dibeli setelah seluruh Blok A & Blok B dibangun
+ * Lonceng angin teras, jam dinding teras, & pot gantung teras dijual di Toko
+ * Online (Dekor & Cat → Taman & Hiasan) dan baru muncul di teras setelah
+ * dibeli — semuanya baru bisa dibeli setelah seluruh Blok A & Blok B dibangun
  * (Blok B Lantai 2).
  */
 export const YARD_DECOR_CATALOG: YardDecorCatalogItem[] = [
@@ -482,6 +482,15 @@ export const YARD_DECOR_CATALOG: YardDecorCatalogItem[] = [
     ratingBonus: 0,
     requiredUpgrade: 'blok_b_lantai_2',
     description: 'Jam dinding 24 jam di dinding teras yang jarumnya mengikuti waktu kos, jadi tahu jam berapa tanpa buka HP.',
+  },
+  {
+    id: 'pot_gantung',
+    name: 'Pot Gantung Teras',
+    price: 55_000,
+    unlockLevel: 1,
+    ratingBonus: 0,
+    requiredUpgrade: 'blok_b_lantai_2',
+    description: 'Pot bunga gantung di balok teras yang daunnya bergoyang pelan tertiup angin, bikin teras terasa segar.',
   },
 ];
 

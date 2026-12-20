@@ -5,7 +5,15 @@
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
 import { makeCanvasTexture, tagInteractable } from '../kosUtils';
-import { makeAsphaltTexture, makeGrassTexture, makeWarmFloorTexture } from '../stylized';
+import {
+  makeAsphaltTexture,
+  makeCrackedCementTexture,
+  makeGrassTexture,
+  makeWallTexture,
+  makeWarmFloorTexture,
+  makeWoodTexture,
+} from '../stylized';
+import { getPropTexture } from '../propTextures';
 import { disposeObject3D } from '../disposeObject';
 
 export interface ZoneWalkBounds {
@@ -13,6 +21,22 @@ export interface ZoneWalkBounds {
   readonly maxX: number;
   readonly minZ: number;
   readonly maxZ: number;
+}
+
+/** Satu helai rumput liar melengkung — dibuat sekali lalu dipakai bersama semua instance. */
+function makeWildBladeGeometry(height: number): THREE.BufferGeometry {
+  const geo = new THREE.PlaneGeometry(0.075, height, 1, 4);
+  geo.translate(0, height / 2, 0);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.max(0, Math.min(1, pos.getY(i) / height));
+    pos.setX(i, pos.getX(i) * (1 - t * 0.86));
+    pos.setZ(i, t * t * height * 0.42);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.userData.shared = true;
+  return geo;
 }
 
 export class LeftLotZone {
@@ -56,10 +80,13 @@ export class LeftLotZone {
     this.sunLight.shadow.bias = -0.0006;
     this.scene.add(this.sunLight);
 
-    this.buildGroundAndRoad();
+    // Satu tekstur plester dipakai ulang untuk marka jalan, curb, & batu (hemat memori HP).
+    const plasterTex = makeWallTexture();
+    this.buildGroundAndRoad(plasterTex);
     this.buildEmptyLotFenceAndSign();
     this.buildReturnPortal();
     this.buildPerimeterTrees();
+    this.buildLotNatureDetails(plasterTex);
   }
 
   private addBox(
@@ -82,7 +109,7 @@ export class LeftLotZone {
     return mesh;
   }
 
-  private buildGroundAndRoad(): void {
+  private buildGroundAndRoad(plasterTex: THREE.Texture): void {
     const grassTex = makeGrassTexture();
     grassTex.repeat.set(14, 12);
     const grassMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95 });
@@ -98,8 +125,8 @@ export class LeftLotZone {
     const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.92 });
     this.addBox(64, 0.08, 6.8, 0, -0.01, 11.2, roadMat, this.scene, false, true);
 
-    // Dashed yellow road center line
-    const lineMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.85 });
+    // Dashed yellow road center line (cat jalan sedikit bertekstur)
+    const lineMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.85, map: plasterTex });
     for (let lx = -26; lx <= 26; lx += 3.6) {
       this.addBox(1.8, 0.02, 0.16, lx, 0.035, 11.2, lineMat, this.scene, false, false);
     }
@@ -111,9 +138,9 @@ export class LeftLotZone {
     this.addBox(64, 0.12, 2.85, 0, 0.04, 6.25, sidewalkMat, this.scene, false, true);
     this.addBox(64, 0.12, 2.85, 0, 0.04, 16.2, sidewalkMat, this.scene, false, true);
 
-    // Black & white sidewalk curbs
-    const curbBlack = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.82 });
-    const curbWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.78 });
+    // Black & white sidewalk curbs — plester dicat, bukan bidang polos
+    const curbBlack = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.82, map: plasterTex });
+    const curbWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.78, map: plasterTex });
     for (let cx = -28; cx <= 28; cx += 1.4) {
       const m = Math.abs(Math.round(cx / 1.4)) % 2 === 0 ? curbBlack : curbWhite;
       this.addBox(1.4, 0.14, 0.22, cx, 0.05, 7.72, m, this.scene, false, true);
@@ -122,12 +149,32 @@ export class LeftLotZone {
   }
 
   private buildEmptyLotFenceAndSign(): void {
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x9a6337, roughness: 0.86 });
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x714423, roughness: 0.88 });
-    const gravelMat = new THREE.MeshStandardMaterial({ color: 0xd6cab8, roughness: 0.94 });
+    const woodMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.86,
+      map: makeWoodTexture('#9a6337', '#6f4723'),
+    });
+    const postMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.88,
+      map: makeWoodTexture('#7a4a26', '#553018'),
+    });
+    const gravelMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.94,
+      map: makeCrackedCementTexture(),
+    });
 
     // Gravel driveway apron into the open empty lot
-    this.addBox(5.6, 0.04, 3.2, 0, 0.01, 3.2, gravelMat, this.scene, false, true);
+    this.addBox(5.6, 0.04, 3.2, 0, 0.012, 3.2, gravelMat, this.scene, false, true);
+
+    // Lahan kosong yang sudah dibersihkan di dalam pagar — siap diisi bangunan
+    const lotSoilMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.95,
+      map: makeWarmFloorTexture('#cdb894', '#c2ac86', '#a8936d', 5, 3),
+    });
+    this.addBox(16.2, 0.024, 8.2, -1.4, 0.014, -2.9, lotSoilMat, this.scene, false, true);
 
     // Wooden fence around empty lot (x = -12.4..9.4, z = -8.8..4.65) with open front entrance x = -2.8..2.8
     const addFenceSpan = (x1: number, z1: number, x2: number, z2: number) => {
@@ -144,7 +191,11 @@ export class LeftLotZone {
       const steps = Math.max(1, Math.round(len / 2.6));
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
-        this.addBox(0.14, 1.02, 0.14, x1 + dx * t, 0.51, z1 + dz * t, postMat, this.scene, true, true);
+        const px = x1 + dx * t;
+        const pz = z1 + dz * t;
+        this.addBox(0.14, 1.02, 0.14, px, 0.51, pz, postMat, this.scene, true, true);
+        // Tutup puncak tiang kayu supaya pagar terlihat rapi, bukan balok terpotong
+        this.addBox(0.18, 0.05, 0.18, px, 1.045, pz, woodMat, this.scene, true, true);
       }
       this.colliders.push({
         minX: Math.min(x1, x2) - 0.14,
@@ -163,34 +214,67 @@ export class LeftLotZone {
     addFenceSpan(-12.4, -8.8, -12.4, 4.65);
     addFenceSpan(9.4, -8.8, 9.4, 4.65);
 
-    // Cozy signboard beside the entrance
+    // Cozy signboard beside the entrance: papan kertas hangat berbingkai kayu
     const signTex = makeCanvasTexture(380, 190, (ctx, w, h) => {
-      ctx.fillStyle = '#fef3c7';
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#fff7e6');
+      grad.addColorStop(1, '#f2dcb4');
+      ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = '#b45309';
       ctx.lineWidth = 10;
       ctx.strokeRect(8, 8, w - 16, h - 16);
-      ctx.fillStyle = '#92400e';
-      ctx.font = 'bold 38px sans-serif';
+      ctx.fillStyle = '#7c2d12';
+      ctx.font = 'bold 40px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('LAHAN KIRI', w / 2, 74);
-      ctx.fillStyle = '#44403c';
-      ctx.font = 'bold 22px sans-serif';
-      ctx.fillText('AREA BARU · SIAP DIISI', w / 2, 128);
+      ctx.fillText('LAHAN KIRI', w / 2, 78);
+      ctx.fillStyle = '#57534e';
+      ctx.font = 'bold 21px sans-serif';
+      ctx.fillText('AREA BARU · SIAP DIISI', w / 2, 126);
+      // Sentuhan daun kecil di bawah teks
+      ctx.strokeStyle = 'rgba(101, 163, 13, 0.65)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(w / 2 - 22, 156);
+      ctx.quadraticCurveTo(w / 2, 140, w / 2 + 22, 156);
+      ctx.stroke();
     });
     const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.75 });
     const signGroup = new THREE.Group();
     signGroup.position.set(4.3, 0, 3.85);
     this.addBox(0.12, 1.45, 0.12, -0.75, 0.72, 0, postMat, signGroup, true, true);
     this.addBox(0.12, 1.45, 0.12, 0.75, 0.72, 0, postMat, signGroup, true, true);
+    this.addBox(0.18, 0.06, 0.18, -0.75, 1.47, 0, woodMat, signGroup, true, true);
+    this.addBox(0.18, 0.06, 0.18, 0.75, 1.47, 0, woodMat, signGroup, true, true);
     this.addBox(1.85, 0.92, 0.1, 0, 1.25, 0, signMat, signGroup, true, true);
+    // Bingkai kayu di sekeliling papan
+    this.addBox(2.05, 0.09, 0.13, 0, 1.75, 0, woodMat, signGroup, true, true);
+    this.addBox(2.05, 0.09, 0.13, 0, 0.75, 0, woodMat, signGroup, true, true);
+    this.addBox(0.09, 1.09, 0.13, -0.98, 1.25, 0, woodMat, signGroup, true, true);
+    this.addBox(0.09, 1.09, 0.13, 0.98, 1.25, 0, woodMat, signGroup, true, true);
     this.scene.add(signGroup);
   }
 
   private buildReturnPortal(): void {
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72 });
-    const yellowMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55 });
-    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
+    const steelMap = getPropTexture('brushedSteel');
+    const postMat = new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      roughness: 0.72,
+      metalness: 0.55,
+      map: steelMap,
+    });
+    const yellowMat = new THREE.MeshStandardMaterial({
+      color: 0xf59e0b,
+      roughness: 0.55,
+      metalness: 0.25,
+      map: steelMap,
+    });
+    const whiteMat = new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      roughness: 0.6,
+      metalness: 0.2,
+      map: steelMap,
+    });
 
     // Right edge return portal back to KosKita (x = +13.5)
     const rx = 13.5;
@@ -211,7 +295,10 @@ export class LeftLotZone {
 
     // Direction signpost "KOSKITA ->" facing the left lot
     const returnSignTex = makeCanvasTexture(320, 120, (ctx, w, h) => {
-      ctx.fillStyle = '#0f172a';
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#0f172a');
+      grad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = '#f59e0b';
       ctx.lineWidth = 8;
@@ -224,6 +311,11 @@ export class LeftLotZone {
     const returnSignMat = new THREE.MeshStandardMaterial({ map: returnSignTex, roughness: 0.65 });
     const signBoard = this.addBox(0.12, 0.68, 1.85, -0.18, 2.55, 6.25, returnSignMat, rg, false, false);
     signBoard.rotation.y = 0;
+    // Bingkai logam tipis di sekeliling papan arah
+    this.addBox(0.12, 0.07, 2.05, -0.18, 2.92, 6.25, postMat, rg, false, false);
+    this.addBox(0.12, 0.07, 2.05, -0.18, 2.18, 6.25, postMat, rg, false, false);
+    this.addBox(0.12, 0.81, 0.07, -0.18, 2.55, 5.27, postMat, rg, false, false);
+    this.addBox(0.12, 0.81, 0.07, -0.18, 2.55, 7.23, postMat, rg, false, false);
     this.scene.add(rg);
 
     // Interactive trigger box on the right sidewalk so yellow interact button pops up
@@ -256,10 +348,24 @@ export class LeftLotZone {
   }
 
   private buildPerimeterTrees(): void {
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.92 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f8f47, roughness: 0.85 });
-    const trunkGeo = new THREE.CylinderGeometry(0.18, 0.26, 2.1, 7);
-    const crownGeo = new THREE.DodecahedronGeometry(1.35, 1);
+    const trunkMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.92,
+      map: makeWoodTexture('#6b4423', '#452a15'),
+    });
+    const leafMats = [
+      new THREE.MeshStandardMaterial({ color: 0x2c6a34, roughness: 0.88 }), // bawah gelap
+      new THREE.MeshStandardMaterial({ color: 0x3f8a3d, roughness: 0.84 }), // hijau sedang
+      new THREE.MeshStandardMaterial({ color: 0x59a544, roughness: 0.8 }), // puncak kena matahari
+    ];
+    const rootGeo = new THREE.CylinderGeometry(0.24, 0.42, 0.55, 10);
+    const trunkGeo = new THREE.CylinderGeometry(0.17, 0.27, 2.1, 10);
+    const branchGeo = new THREE.CylinderGeometry(0.055, 0.1, 1.05, 7);
+    const leafGeo = new THREE.DodecahedronGeometry(1, 1);
+    rootGeo.userData.shared = true;
+    trunkGeo.userData.shared = true;
+    branchGeo.userData.shared = true;
+    leafGeo.userData.shared = true;
 
     const spots: readonly [number, number, number][] = [
       [-15.5, -6.5, 1.05],
@@ -271,20 +377,154 @@ export class LeftLotZone {
       [-1.5, 20.2, 1.12],
       [9.5, 19.6, 0.96],
     ];
+    const branches: readonly [number, number, number, number, number][] = [
+      [0.32, 2.05, 0.16, 0.35, -0.58],
+      [-0.34, 2.1, 0.2, 0.42, 0.56],
+    ];
+    const clusters: readonly [number, number, number, number, number, number, number][] = [
+      [0, 2.95, 0, 1.15, 0.72, 1.12, 1],
+      [-0.78, 2.5, 0.38, 0.86, 0.62, 0.82, 0],
+      [0.82, 2.55, 0.32, 0.84, 0.64, 0.8, 0],
+      [0.14, 2.52, -0.78, 0.88, 0.62, 0.84, 0],
+      [-0.6, 2.62, -0.5, 0.78, 0.58, 0.76, 1],
+      [-0.34, 3.2, 0.36, 0.72, 0.54, 0.7, 2],
+    ];
     for (const [tx, tz, sc] of spots) {
       const tree = new THREE.Group();
       tree.position.set(tx, 0, tz);
       tree.scale.setScalar(sc);
+      const root = new THREE.Mesh(rootGeo, trunkMat);
+      root.position.y = 0.27;
+      root.castShadow = true;
+      root.receiveShadow = true;
+      tree.add(root);
       const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-      trunk.position.y = 1.05;
+      trunk.position.y = 1.25;
       trunk.castShadow = true;
+      trunk.receiveShadow = true;
       tree.add(trunk);
-      const crown = new THREE.Mesh(crownGeo, leafMat);
-      crown.position.y = 2.65;
-      crown.castShadow = true;
-      tree.add(crown);
+      for (const [bx, by, bz, rx, rz] of branches) {
+        const branch = new THREE.Mesh(branchGeo, trunkMat);
+        branch.position.set(bx, by, bz);
+        branch.rotation.set(rx, 0, rz);
+        branch.castShadow = true;
+        tree.add(branch);
+      }
+      for (const [px, py, pz, sx, sy, sz, mi] of clusters) {
+        const puff = new THREE.Mesh(leafGeo, leafMats[mi]);
+        puff.position.set(px, py, pz);
+        puff.scale.set(sx, sy, sz);
+        puff.rotation.set(px * 0.7, py * 1.1, pz * 0.6);
+        puff.castShadow = true;
+        puff.receiveShadow = true;
+        tree.add(puff);
+      }
       this.scene.add(tree);
     }
+  }
+
+  /** Rumput liar berumpun (satu InstancedMesh) & batu alam di tepi lahan. */
+  private buildLotNatureDetails(plasterTex: THREE.Texture): void {
+    const bladeGeo = makeWildBladeGeometry(1);
+    const tuftMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.92,
+      side: THREE.DoubleSide,
+    });
+    const tuftColors = [new THREE.Color(0x3f7d36), new THREE.Color(0x5c9a44), new THREE.Color(0x74a94f)];
+
+    // Acak deterministik agar sebaran rumput sama di setiap sesi.
+    let seed = 20261220;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const positions: { x: number; z: number; s: number; rot: number }[] = [];
+    const scatter = (
+      count: number,
+      minX: number,
+      maxX: number,
+      minZ: number,
+      maxZ: number,
+      keep: (x: number, z: number) => boolean
+    ) => {
+      let tries = 0;
+      let added = 0;
+      while (added < count && tries < count * 8) {
+        tries++;
+        const x = minX + rand() * (maxX - minX);
+        const z = minZ + rand() * (maxZ - minZ);
+        if (!keep(x, z)) continue;
+        positions.push({ x, z, s: 0.22 + rand() * 0.2, rot: rand() * Math.PI * 2 });
+        added++;
+      }
+    };
+
+    // Tepi dalam pagar (di luar petak tanah yang sudah dibersihkan), hindari jalan masuk & papan nama.
+    scatter(120, -12.0, 9.0, -8.4, 4.2, (x, z) => {
+      if (Math.abs(x) < 3.3 && z > 1.1) return false;
+      if (Math.abs(x - 4.3) < 1.4 && Math.abs(z - 3.85) < 0.8) return false;
+      return Math.abs(x + 1.4) > 8.4 || Math.abs(z + 2.9) > 4.4;
+    });
+    // Padang rumput belakang pagar & seberang trotoar.
+    scatter(70, -19, 15, -15.5, -9.6, () => true);
+    scatter(55, -19, 15, 17.9, 21.8, () => true);
+    scatter(30, -17.5, -13.4, -8.5, 4.4, () => true);
+    scatter(30, 10.4, 15.5, -8.5, 4.4, () => true);
+
+    const inst = new THREE.InstancedMesh(bladeGeo, tuftMat, positions.length);
+    inst.name = 'left-lot-wild-grass';
+    inst.frustumCulled = false;
+    const scratch = new THREE.Object3D();
+    const scratchColor = new THREE.Color();
+    for (let i = 0; i < positions.length; i++) {
+      const p = positions[i];
+      scratch.position.set(p.x, 0, p.z);
+      scratch.rotation.set(0, p.rot, 0);
+      scratch.scale.set(p.s * 0.9, p.s, p.s * 0.9);
+      scratch.updateMatrix();
+      inst.setMatrixAt(i, scratch.matrix);
+      scratchColor.copy(tuftColors[i % tuftColors.length]);
+      inst.setColorAt(i, scratchColor);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    inst.receiveShadow = true;
+    this.scene.add(inst);
+
+    // Batu alam rendah di tepi lahan — satu geometri & satu material bersama.
+    const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+    rockGeo.userData.shared = true;
+    const rockMat = new THREE.MeshStandardMaterial({
+      color: 0x8f938d,
+      roughness: 0.95,
+      map: plasterTex,
+    });
+    const rockSpots: readonly [number, number, number, number, number][] = [
+      [-13.9, -9.5, 0.55, 0.34, 0.46],
+      [11.2, -9.3, 0.68, 0.42, 0.56],
+      [-14.2, 1.6, 0.42, 0.26, 0.38],
+      [11.6, 2.8, 0.5, 0.3, 0.42],
+      [13.6, -3.4, 0.46, 0.28, 0.4],
+      [-6.6, -10.6, 0.5, 0.3, 0.44],
+      [2.4, -11.0, 0.42, 0.26, 0.36],
+      [6.8, 19.6, 0.45, 0.27, 0.38],
+      [-15.3, 19.6, 0.55, 0.34, 0.45],
+      [-9.8, 18.8, 0.38, 0.24, 0.34],
+    ];
+    const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockSpots.length);
+    rocks.name = 'left-lot-rocks';
+    rocks.frustumCulled = false;
+    for (let i = 0; i < rockSpots.length; i++) {
+      const [x, z, sx, sy, sz] = rockSpots[i];
+      scratch.position.set(x, sy * 0.82, z);
+      scratch.rotation.set(0, i * 1.31, 0);
+      scratch.scale.set(sx, sy, sz);
+      scratch.updateMatrix();
+      rocks.setMatrixAt(i, scratch.matrix);
+    }
+    rocks.instanceMatrix.needsUpdate = true;
+    this.scene.add(rocks);
   }
 
   /** Sinkronkan warna langit, kabut, & matahari dengan jam dan cuaca KosKita (nol alokasi). */

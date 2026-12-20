@@ -115,6 +115,7 @@ import {
   WindChimeTimer,
   type TerraceWindChimeRefs,
 } from './terraceWindChime';
+import { buildTerraceHangingPot, updateTerraceHangingPot, type TerraceHangingPotRefs } from './terraceHangingPot';
 import type { TerraceNotice } from '../game/core/terraceNotice';
 import { updateStaffSystem, type StaffSystemHost } from './staffSystem';
 import { updateProspectiveFlowSystem, type ProspectiveFlowHost } from './prospectiveFlowSystem';
@@ -320,6 +321,7 @@ export class KosWorld {
   private gardenLamps: GardenLampRefs | null = null;
   private terraceStringLights: TerraceStringLightsRefs | null = null;
   private terraceWindChime: TerraceWindChimeRefs | null = null;
+  private terraceHangingPot: TerraceHangingPotRefs | null = null;
   private terraceWallClock: TerraceWallClockRefs | null = null;
   private noticeBoard: TerraceNoticeBoardRefs | null = null;
   private sultanFx!: SultanThemeFx;
@@ -802,6 +804,8 @@ export class KosWorld {
     this.terraceStringLights = buildTerraceStringLights(this.roofGroup);
     // Lonceng angin kecil di tiang teras (tersembunyi sampai dibeli di Toko).
     this.terraceWindChime = buildTerraceWindChime(this.scene);
+    // Pot gantung di balok teras (tersembunyi sampai dibeli di Toko).
+    this.terraceHangingPot = buildTerraceHangingPot(this.scene);
     this.collectRainWetGroup(this.blockBRoof);
     this.buildYardAndProps();
     // Papan pengumuman kecil di dinding teras (dibuat sekali, teks diperbarui saat pengingat berubah).
@@ -3507,6 +3511,7 @@ export class KosWorld {
       Boolean(state.yardDecor?.lonceng_angin)
     );
     this.updateTerraceWallClock(state.timeOfDay, Boolean(state.yardDecor?.jam_dinding));
+    this.updateTerraceHangingPot(elapsed, Boolean(state.yardDecor?.pot_gantung));
   }
 
   private _wallCutawayHost: WallCutawayHost | null = null;
@@ -3942,6 +3947,11 @@ export class KosWorld {
   /** Jam dinding teras: terlihat setelah dibeli, jarumnya mengikuti jam in-game. */
   private updateTerraceWallClock(hour: number, owned: boolean) {
     updateTerraceWallClock(this.terraceWallClock, hour, owned);
+  }
+
+  /** Pot gantung teras: terlihat setelah dibeli, pot & daun sulurnya bergoyang pelan. */
+  private updateTerraceHangingPot(elapsed: number, owned: boolean) {
+    updateTerraceHangingPot(this.terraceHangingPot, elapsed, owned);
   }
 
   /** Kilatan petir singkat di langit + picu suara guntur; berhenti saat hujan reda. */
