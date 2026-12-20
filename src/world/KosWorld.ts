@@ -137,7 +137,13 @@ import { syncRoomShellState, syncTenantPlacementState, type RoomTenantSyncHost }
 import { fillAllCollidersFrom, type ColliderFillHost } from './colliderFill';
 import { updateWallCutawayState, type WallCutawayHost } from './wallCutaway';
 import { updateOutdoorSeparationState, type OutdoorSeparationHost } from './outdoorSeparation';
-import { updatePakRtIntroState, type PakRtIntroHost } from './pakRtIntroSystem';
+import { startPakRtIntroState, updatePakRtIntroState, type PakRtIntroHost } from './pakRtIntroSystem';
+import {
+  applyWalkerTintColor,
+  rotateStreetWalkerFor,
+  type StreetWalkerSwapHost,
+} from './streetWalkerSwap';
+import { resetTransientActorsState, type TransientResetHost } from './transientReset';
 import {
   syncLaundryCustomersVisuals,
   type DepartingLaundryCustomerEntry,
@@ -1166,68 +1172,66 @@ export class KosWorld {
     return this.playerHandPropKind === 'broom' && this.playerHandPropTimer > 0;
   }
 
+  private _transientResetHost: TransientResetHost | null = null;
+
+  /** Reset semua aktor sementara — isinya di `./transientReset.ts`. */
   public resetTransientActors() {
-    this.pakRtReqId++;
-    this.nightGuestReqId++;
-    this.ojolReqId++;
-    this.prospectiveId = null;
-    this.nightGuestSpawning = false;
-    this.ojolSpawning = false;
-    if (this.movingInTenant) {
-      removeAndDispose(this.scene, this.movingInTenant.rig.group);
-      this.movingInTenant = null;
+    let host = this._transientResetHost;
+    if (!host) {
+      const self = this;
+      host = {
+        scene: this.scene,
+        get pakRtReqId() { return self.pakRtReqId; },
+        set pakRtReqId(v) { self.pakRtReqId = v; },
+        get nightGuestReqId() { return self.nightGuestReqId; },
+        set nightGuestReqId(v) { self.nightGuestReqId = v; },
+        get ojolReqId() { return self.ojolReqId; },
+        set ojolReqId(v) { self.ojolReqId = v; },
+        get prospectiveId() { return self.prospectiveId; },
+        set prospectiveId(v) { self.prospectiveId = v; },
+        get nightGuestSpawning() { return self.nightGuestSpawning; },
+        set nightGuestSpawning(v) { self.nightGuestSpawning = v; },
+        get ojolSpawning() { return self.ojolSpawning; },
+        set ojolSpawning(v) { self.ojolSpawning = v; },
+        get movingInTenant() { return self.movingInTenant; },
+        set movingInTenant(v) { self.movingInTenant = v; },
+        get departingProspective() { return self.departingProspective; },
+        set departingProspective(v) { self.departingProspective = v; },
+        get prospectiveRig() { return self.prospectiveRig; },
+        set prospectiveRig(v) { self.prospectiveRig = v; },
+        get prospectiveBadge() { return self.prospectiveBadge; },
+        set prospectiveBadge(v) { self.prospectiveBadge = v; },
+        get departingOjol() { return self.departingOjol; },
+        set departingOjol(v) { self.departingOjol = v; },
+        get ojolRig() { return self.ojolRig; },
+        set ojolRig(v) { self.ojolRig = v; },
+        get ojolBadge() { return self.ojolBadge; },
+        set ojolBadge(v) { self.ojolBadge = v; },
+        get ojolPkgBox() { return self.ojolPkgBox; },
+        set ojolPkgBox(v) { self.ojolPkgBox = v; },
+        get ojolScooter() { return self.ojolScooter; },
+        set ojolScooter(v) { self.ojolScooter = v; },
+        get departingNightGuest() { return self.departingNightGuest; },
+        set departingNightGuest(v) { self.departingNightGuest = v; },
+        get nightGuestRig() { return self.nightGuestRig; },
+        set nightGuestRig(v) { self.nightGuestRig = v; },
+        get pakRtRig() { return self.pakRtRig; },
+        set pakRtRig(v) { self.pakRtRig = v; },
+        get pakRtBadge() { return self.pakRtBadge; },
+        set pakRtBadge(v) { self.pakRtBadge = v; },
+        get pakRtPhase() { return self.pakRtPhase; },
+        set pakRtPhase(v) { self.pakRtPhase = v; },
+        get rivalSomadRig() { return self.rivalSomadRig; },
+        set rivalSomadRig(v) { self.rivalSomadRig = v; },
+        get rivalSomadSpawning() { return self.rivalSomadSpawning; },
+        set rivalSomadSpawning(v) { self.rivalSomadSpawning = v; },
+        get departingRivalSomad() { return self.departingRivalSomad; },
+        set departingRivalSomad(v) { self.departingRivalSomad = v; },
+        removeInteractable: (obj) => this.removeInteractable(obj),
+      };
+      this._transientResetHost = host;
     }
-    if (this.departingProspective) {
-      removeAndDispose(this.scene, this.departingProspective.rig.group);
-      this.departingProspective = null;
-    }
-    if (this.prospectiveRig) {
-      this.removeInteractable(this.prospectiveRig.group);
-      removeAndDispose(this.scene, this.prospectiveRig.group);
-      this.prospectiveRig = null;
-      this.prospectiveBadge = null;
-    }
-    if (this.departingOjol) {
-      removeAndDispose(this.scene, this.departingOjol.rig.group);
-      if (this.departingOjol.scooter) removeAndDispose(this.scene, this.departingOjol.scooter.group);
-      this.departingOjol = null;
-    }
-    if (this.ojolRig) {
-      this.removeInteractable(this.ojolRig.group);
-      removeAndDispose(this.scene, this.ojolRig.group);
-      this.ojolRig = null;
-      this.ojolBadge = null;
-      this.ojolPkgBox = null;
-    }
-    if (this.ojolScooter) {
-      removeAndDispose(this.scene, this.ojolScooter.group);
-      this.ojolScooter = null;
-    }
-    if (this.departingNightGuest) {
-      removeAndDispose(this.scene, this.departingNightGuest.rig.group);
-      this.departingNightGuest = null;
-    }
-    if (this.nightGuestRig) {
-      this.removeInteractable(this.nightGuestRig.group);
-      removeAndDispose(this.scene, this.nightGuestRig.group);
-      this.nightGuestRig = null;
-    }
-    if (this.pakRtRig) {
-      removeAndDispose(this.scene, this.pakRtRig.group);
-      this.pakRtRig = null;
-      this.pakRtBadge = null;
-      this.pakRtPhase = 'idle';
-    }
-    if (this.rivalSomadRig) {
-      this.removeInteractable(this.rivalSomadRig.group);
-      removeAndDispose(this.scene, this.rivalSomadRig.group);
-      this.rivalSomadRig = null;
-      this.rivalSomadSpawning = false;
-    }
-    if (this.departingRivalSomad) {
-      removeAndDispose(this.scene, this.departingRivalSomad.rig.group);
-      this.departingRivalSomad = null;
-    }
+    resetTransientActorsState(host);
   }
 
   private ensurePlayerHandProps() {
@@ -1343,47 +1347,9 @@ export class KosWorld {
     this.prospectiveRig.group.rotation.y = Math.atan2(playerPos.x - p.x, playerPos.z - p.z);
   }
 
+  /** Mulai cutscene Pak RT (muat rig & jalan mendekat) — isinya di `./pakRtIntroSystem.ts`. */
   public startPakRtIntro(onArrived: () => void) {
-    if (this.pakRtRig) {
-      this.scene.remove(this.pakRtRig.group);
-      this.pakRtRig = null;
-      this.pakRtBadge = null;
-    }
-    this.pakRtPhase = 'approach';
-    this.pakRtOnArrived = onArrived;
-    this.pakRtOnLeft = null;
-    this.pakRtLeftNotified = false;
-    const reqId = ++this.pakRtReqId;
-    quaterniusChars
-      .createAsync({
-      gender: 'male',
-      outfitStyle: 'batik',
-      accessory: 'peci',
-      skinColor: 0xd9a074,
-      hairColor: 0x334155,
-      shirtColor: 0x7c2d12,
-      pantsColor: 0x1e293b,
-      bodyBuild: 62,
-      heightRatio: 52,
-      isPakRw: true,
-    })
-      .then((rig) => {
-        if (reqId !== this.pakRtReqId) return;
-        rig.group.position.set(0.2, 0.02, -0.45);
-        rig.group.rotation.y = 0;
-        rig.setWalking(true);
-
-        const badge = makeBadgeSprite('PAK RT', '#d97706');
-        badge.position.set(0, 2.38, 0);
-        rig.group.add(badge);
-
-        this.scene.add(rig.group);
-        this.pakRtRig = rig;
-        this.pakRtBadge = badge;
-      })
-      .catch(() => {
-        onArrived();
-      });
+    startPakRtIntroState(this.getPakRtIntroHost(), onArrived);
   }
 
   public playPakRtGesture(gesture: CharacterGesture, duration = 1.1) {
@@ -3226,97 +3192,34 @@ export class KosWorld {
     });
   }
 
+  /** Warnai material warga trotoar — isinya di `./streetWalkerSwap.ts`. */
   private applyWalkerTint(root: THREE.Object3D, tintHex: number) {
-    const tintColor = new THREE.Color(tintHex);
-    root.traverse((obj) => {
-      if (!(obj instanceof THREE.Mesh) || !obj.material || obj.name === '__contactShadow') return;
-      const applyTint = (m: THREE.Material) => {
-        const cloned = m.clone();
-        cloned.userData.__walkerTintClone = true;
-        if ('color' in cloned && cloned.color instanceof THREE.Color) {
-          cloned.color.multiply(tintColor);
-        }
-        return cloned;
-      };
-      obj.material = Array.isArray(obj.material)
-        ? obj.material.map(applyTint)
-        : applyTint(obj.material);
-    });
+    applyWalkerTintColor(root, tintHex);
   }
 
+  private _streetWalkerSwapHost: StreetWalkerSwapHost | null = null;
+
+  /** Ganti rig warga trotoar dengan spesimen pool berikutnya — isinya di `./streetWalkerSwap.ts`. */
   private rotateStreetWalker(w: (typeof this.streetWalkers)[number], spawnX: number) {
-    if (w.swapping || this.talkingStreetNpcId === w.id) return;
-    // Throttle SkinnedMesh cloning to at most once every 35s to prevent periodic GC/skeleton-clone micro-stutters!
-    const nowMs = performance.now();
-    if (nowMs - this.lastWalkerRotateAt < 35_000) return;
-    this.lastWalkerRotateAt = nowMs;
-    const activePoolIdxs = new Set(this.streetWalkers.map((item) => item.poolIdx));
-    let nextIdx = -1;
-    for (let step = 0; step < this.streetWalkerPool.length; step++) {
-      const candidate = (this.streetWalkerCursor + step) % this.streetWalkerPool.length;
-      if (!activePoolIdxs.has(candidate)) {
-        nextIdx = candidate;
-        this.streetWalkerCursor = (candidate + 1) % this.streetWalkerPool.length;
-        break;
-      }
+    let host = this._streetWalkerSwapHost;
+    if (!host) {
+      const self = this;
+      host = {
+        scene: this.scene,
+        interactables: this.interactables,
+        get streetWalkers() { return self.streetWalkers; },
+        streetWalkerPool: this.streetWalkerPool,
+        get streetWalkerCursor() { return self.streetWalkerCursor; },
+        set streetWalkerCursor(v) { self.streetWalkerCursor = v; },
+        get lastWalkerRotateAt() { return self.lastWalkerRotateAt; },
+        set lastWalkerRotateAt(v) { self.lastWalkerRotateAt = v; },
+        get talkingStreetNpcId() { return self.talkingStreetNpcId; },
+        get isRaining() { return self.isRaining; },
+        removeInteractable: (obj) => this.removeInteractable(obj),
+      };
+      this._streetWalkerSwapHost = host;
     }
-    if (nextIdx < 0) return;
-
-    const spec = this.streetWalkerPool[nextIdx];
-    w.swapping = true;
-    quaterniusChars
-      .createAsync({
-        gender: spec.gender,
-        outfitStyle: spec.gender === 'female' ? 'polo' : 'shirt',
-        bodyBuild: 42,
-        heightRatio: 48,
-        accessory: 'none',
-        skinColor: 0xe6b89c,
-        hairColor: 0x1c1917,
-        shirtColor: spec.shirt,
-        pantsColor: 0x334155,
-        customGlbUrl: spec.glb,
-        customGlbHeight: spec.glbHeight,
-      })
-      .then((newRig) => {
-        w.swapping = false;
-        if (this.talkingStreetNpcId === w.id) return;
-        this.applyWalkerTint(newRig.group, spec.tint);
-        // Remove previous rig cleanly (dispose only cloned materials; geometries & textures are shared in cache)
-        const oldGroup = w.rig.group;
-        this.removeInteractable(oldGroup);
-        oldGroup.remove(w.kresekMesh);
-        this.scene.remove(oldGroup);
-        oldGroup.traverse((obj) => {
-          if (obj instanceof THREE.Mesh && obj.material && obj.name !== '__contactShadow') {
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            mats.forEach((m) => {
-              if (m.userData?.__walkerTintClone) m.dispose();
-            });
-          }
-        });
-
-        newRig.group.position.set(spawnX, 0.12, w.laneZ);
-        newRig.group.rotation.y = w.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
-        newRig.setWalking(true);
-        newRig.setUmbrella(this.isRaining, w.umbrellaColor);
-        tagInteractable(newRig.group, {
-          id: w.id,
-          kind: 'street_npc',
-          label: `Ngobrol dengan ${spec.name} (${spec.role})`,
-          npcName: spec.name,
-          npcRole: spec.role,
-        });
-        newRig.group.add(w.kresekMesh);
-        this.scene.add(newRig.group);
-        this.interactables.push(newRig.group);
-        w.rig = newRig;
-        w.poolIdx = nextIdx;
-        w.spawnT = 1;
-      })
-      .catch(() => {
-        w.swapping = false;
-      });
+    rotateStreetWalkerFor(host, w, spawnX);
   }
 
   /** Zero-allocation combined collider fill for PlayerControls.update() (avoids per-frame array/object GC churn). */
@@ -4540,13 +4443,14 @@ export class KosWorld {
 
   private _pakRtIntroHost: PakRtIntroHost | null = null;
 
-  /** Cutscene Pak RT Hendra — isinya di `./pakRtIntroSystem.ts`. */
-  private updatePakRtIntro(dt: number, elapsed: number, _playerPos: THREE.Vector3, state: GameState) {
+  private getPakRtIntroHost(): PakRtIntroHost {
     let host = this._pakRtIntroHost;
     if (!host) {
       const self = this;
       host = {
         scene: this.scene,
+        get pakRtReqId() { return self.pakRtReqId; },
+        set pakRtReqId(v) { self.pakRtReqId = v; },
         get pakRtRig() { return self.pakRtRig; },
         set pakRtRig(v) { self.pakRtRig = v; },
         get pakRtBadge() { return self.pakRtBadge; },
@@ -4562,7 +4466,12 @@ export class KosWorld {
       };
       this._pakRtIntroHost = host;
     }
-    updatePakRtIntroState(host, dt, elapsed, state);
+    return host;
+  }
+
+  /** Cutscene Pak RT Hendra — isinya di `./pakRtIntroSystem.ts`. */
+  private updatePakRtIntro(dt: number, elapsed: number, _playerPos: THREE.Vector3, state: GameState) {
+    updatePakRtIntroState(this.getPakRtIntroHost(), dt, elapsed, state);
   }
 
   private updatePets(dt: number, elapsed: number, state: GameState) {

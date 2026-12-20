@@ -3,7 +3,8 @@
 
 import * as THREE from 'three';
 import type { GameState } from '../types';
-import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
+import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
+import { makeBadgeSprite } from './kosUtils';
 
 export type PakRtPhase =
   | 'idle'
@@ -17,12 +18,57 @@ export type PakRtPhase =
 /** Bagian KosWorld yang dibaca & ditulis cutscene Pak RT. */
 export interface PakRtIntroHost {
   readonly scene: THREE.Scene;
+  pakRtReqId: number;
   pakRtRig: AnimatedFbxCharacter | null;
   pakRtBadge: THREE.Sprite | null;
   pakRtPhase: PakRtPhase;
   pakRtOnArrived: (() => void) | null;
   pakRtOnLeft: (() => void) | null;
   pakRtLeftNotified: boolean;
+}
+
+/** Mulai cutscene Pak RT: buang rig lama, lalu muat rig baru & berjalan mendekat. */
+export function startPakRtIntroState(host: PakRtIntroHost, onArrived: () => void): void {
+  if (host.pakRtRig) {
+    host.scene.remove(host.pakRtRig.group);
+    host.pakRtRig = null;
+    host.pakRtBadge = null;
+  }
+  host.pakRtPhase = 'approach';
+  host.pakRtOnArrived = onArrived;
+  host.pakRtOnLeft = null;
+  host.pakRtLeftNotified = false;
+  const reqId = ++host.pakRtReqId;
+  quaterniusChars
+    .createAsync({
+      gender: 'male',
+      outfitStyle: 'batik',
+      accessory: 'peci',
+      skinColor: 0xd9a074,
+      hairColor: 0x334155,
+      shirtColor: 0x7c2d12,
+      pantsColor: 0x1e293b,
+      bodyBuild: 62,
+      heightRatio: 52,
+      isPakRw: true,
+    })
+    .then((rig) => {
+      if (reqId !== host.pakRtReqId) return;
+      rig.group.position.set(0.2, 0.02, -0.45);
+      rig.group.rotation.y = 0;
+      rig.setWalking(true);
+
+      const badge = makeBadgeSprite('PAK RT', '#d97706');
+      badge.position.set(0, 2.38, 0);
+      rig.group.add(badge);
+
+      host.scene.add(rig.group);
+      host.pakRtRig = rig;
+      host.pakRtBadge = badge;
+    })
+    .catch(() => {
+      onArrived();
+    });
 }
 
 export function updatePakRtIntroState(
