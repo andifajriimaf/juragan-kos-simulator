@@ -166,7 +166,12 @@ export class LeftLotZone {
     this.gardenAnimCallbacks = {
       onWaterWetness: (plotIndex, w) => this.gardenPlots.setWateringWetness(plotIndex, w),
       onSproutPopScale: (plotIndex, s) => this.gardenPlots.setSproutPopScale(plotIndex, s),
-      onFinish: (plotIndex) => this.gardenPlots.resetPlotAnimOverrides(plotIndex),
+      onFinish: (plotIndex, kind) => {
+        this.gardenPlots.resetPlotAnimOverrides(plotIndex);
+        if (kind === 'water') {
+          this.gardenPlots.setWateringWetness(plotIndex, 1);
+        }
+      },
     };
   }
 

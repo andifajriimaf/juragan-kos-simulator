@@ -26,7 +26,7 @@ const SPARKLE_COUNT = 8;
 export interface GardenAnimTargetCallbacks {
   onWaterWetness?: (plotIndex: number, wetness: number) => void;
   onSproutPopScale?: (plotIndex: number, scale: number) => void;
-  onFinish?: (plotIndex: number) => void;
+  onFinish?: (plotIndex: number, kind: GardenActionKind | null) => void;
 }
 
 export class GardenActionAnimator {
@@ -44,6 +44,7 @@ export class GardenActionAnimator {
 
   private hadActiveLastFrame = false;
   private lastPlotIndex = -1;
+  private lastKind: GardenActionKind | null = null;
 
   constructor() {
     this.group.name = 'left_lot_garden_action_animator';
@@ -148,6 +149,7 @@ export class GardenActionAnimator {
     startGardenAnim(this.state, kind, targetX, targetZ, plotIndex, colorHex, px, pz);
     this.harvestItemMat.color.setHex(colorHex);
     this.lastPlotIndex = plotIndex;
+    this.lastKind = kind;
     this.hadActiveLastFrame = true;
 
     // Hadapkan karakter ke arah bedeng kebun secara halus
@@ -182,8 +184,9 @@ export class GardenActionAnimator {
         this.hideAllProps();
         if (playerRoot) playerRoot.position.y = baseGroundY;
         if (this.lastPlotIndex >= 0) {
-          callbacks?.onFinish?.(this.lastPlotIndex);
+          callbacks?.onFinish?.(this.lastPlotIndex, this.lastKind);
           this.lastPlotIndex = -1;
+          this.lastKind = null;
         }
         this.hadActiveLastFrame = false;
       }
@@ -204,8 +207,9 @@ export class GardenActionAnimator {
     if (t < 0 || !kind) {
       this.hideAllProps();
       if (playerRoot) playerRoot.position.y = baseGroundY;
-      if (plotIndex >= 0) callbacks?.onFinish?.(plotIndex);
+      if (plotIndex >= 0) callbacks?.onFinish?.(plotIndex, kind);
       this.lastPlotIndex = -1;
+      this.lastKind = null;
       this.hadActiveLastFrame = false;
       return;
     }
