@@ -87,6 +87,7 @@ import { checkExpansionReminders as runExpansionReminders, checkStoryMilestones 
 import { createPhoneCallbacks, type PhoneCallbacksHost } from './ui/phone/phoneCallbacks';
 import { bindMainHudButtons, bindPauseMenuButtons, type HudBindingsHost } from './ui/hudButtonBindings';
 import { bindCameraPresetButtons, bindHudTopButtons, syncCameraPresetUi, type HudTopBindingsHost } from './ui/hudTopBindings';
+import { bindKeyboardShortcuts, bindTouchButtons, bindWorldClick, type WorldInputBindingsHost } from './ui/worldInputBindings';
 import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
 import { playCinematic } from './ui/dialogue/cinematic';
 import {
@@ -1755,139 +1756,101 @@ class JuraganKosGame {
     bindPauseMenuButtons(host);
   }
 
+  /** Host binding input dunia (klik 3D, tombol sentuh, keyboard). */
+  private worldInputBindingsHost(): WorldInputBindingsHost {
+    const self = this;
+    return {
+      get started() {
+        return self.started;
+      },
+      get modalOpen() {
+        return self.modalOpen;
+      },
+      get dialogueVisible() {
+        return self.dialogue.visible;
+      },
+      get pakRtIntroLocked() {
+        return self.pakRtIntroLocked;
+      },
+      get photoModeActive() {
+        return self.photoModeActive;
+      },
+      get currentTarget() {
+        return self.currentTarget;
+      },
+      get elTouchInteract() {
+        return self.elTouchInteract;
+      },
+      get btnPlaceCarriedPlant() {
+        return self.btnPlaceCarriedPlant;
+      },
+      get btnCancelCarriedPlant() {
+        return self.btnCancelCarriedPlant;
+      },
+      get elPauseOverlay() {
+        return self.elPauseOverlay;
+      },
+      get canvasEl() {
+        return self.renderer.domElement;
+      },
+      get camera() {
+        return self.camera;
+      },
+      get raycaster() {
+        return self.raycaster;
+      },
+      get rayNdc() {
+        return self._rayNdc;
+      },
+      get rayWorldPos() {
+        return self._rayWorldPos;
+      },
+      get interactables() {
+        return self.world.interactables;
+      },
+      get isCameraModeIsometric() {
+        return self.controls.cameraMode === 'isometric';
+      },
+      get wasDragging() {
+        return self.controls.wasDragging;
+      },
+      get playerPos() {
+        return self.controls.playerPos;
+      },
+      get uiAbortSignal() {
+        return self.uiAbort.signal;
+      },
+      get phoneVisible() {
+        return self.phone.visible;
+      },
+      toggleCameraMode: () => this.controls.toggleCameraMode(),
+      performInteraction: (info) => this.performInteraction(info),
+      isInteractableSkipped: (info) => this.isInteractableSkipped(info),
+      exitPhotoMode: () => this.exitPhotoMode(),
+      closePauseMenu: () => this.closePauseMenu(),
+      closeModal: () => this.closeModal(),
+      openPauseMenu: () => this.openPauseMenu(),
+      openShopModal: () => this.openShopModal(),
+      closePhone: () => this.phone.close(),
+      openPhone: () => this.openPhone(),
+      openRoomsModal: () => this.openRoomsModal(),
+      toast: (msg) => this.toast(msg),
+      placeCarriedPlant: () => this.placeCarriedPlant(),
+      cancelCarryingPlant: () => this.cancelCarryingPlant(),
+    };
+  }
+
+  /** Wiring klik dunia, tombol sentuh, & pintasan keyboard ada di `./ui/worldInputBindings.ts`. */
   private bindWorldClick(): void {
-    // Click / Tap on 3D world: interact directly or walk to clicked ground point!
-    this.renderer.domElement.addEventListener('click', (e) => {
-      if (!this.started || this.modalOpen || this.pakRtIntroLocked || this.photoModeActive || this.controls.wasDragging) return;
-
-      if (this.controls.cameraMode === 'isometric') {
-        const rect = this.renderer.domElement.getBoundingClientRect();
-        const isRot = document.body.classList.contains('auto-landscape-rotated');
-        const ndc = this._rayNdc.set(
-          isRot
-            ? ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1
-            : ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
-          isRot
-            ? ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1
-            : -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1
-        );
-        this.raycaster.setFromCamera(ndc, this.camera);
-        this.raycaster.far = 45;
-
-        // 1. Did user click an interactable object directly?
-        const objHits = this.raycaster.intersectObjects(this.world.interactables, true);
-        for (const hit of objHits) {
-          let visible = true;
-          let cur: THREE.Object3D | null = hit.object;
-          while (cur) {
-            if (!cur.visible) {
-              visible = false;
-              break;
-            }
-            cur = cur.parent;
-          }
-          if (!visible) continue;
-          const info = hit.object.userData.interactable as InteractableInfo | undefined;
-          if (info && !this.isInteractableSkipped(info)) {
-            hit.object.getWorldPosition(this._rayWorldPos);
-            const dist = Math.hypot(
-              this._rayWorldPos.x - this.controls.playerPos.x,
-              this._rayWorldPos.z - this.controls.playerPos.z
-            );
-            const dy = Math.abs(this._rayWorldPos.y - (this.controls.playerPos.y + 0.9));
-            const maxDist =
-              info.kind === 'garden_bench' ||
-              info.kind === 'elevator' ||
-              info.kind === 'side_business' ||
-              info.kind === 'laundry_customer' ||
-              info.kind === 'laundry_machine' ||
-              info.kind === 'laundry_stain_board' ||
-              info.kind === 'laundry_ironing' ||
-              info.kind === 'street_npc'
-                ? 5.5
-                : 3.6;
-            if (dist <= maxDist && dy <= 2.2) {
-              this.performInteraction(info);
-            }
-            return;
-          }
-        }
-
-        // Tap-to-walk dihapus — pergerakan karakter murni lewat joystick / WASD
-        return;
-      }
-
-      if (this.currentTarget) {
-        this.performInteraction(this.currentTarget);
-      }
-    });
+    bindWorldClick(this.worldInputBindingsHost());
   }
 
   private bindTouchButtons(): void {
-    // Touch interact button
-    this.elTouchInteract.addEventListener('click', () => {
-      if (this.currentTarget && !this.modalOpen) {
-        this.performInteraction(this.currentTarget);
-      }
-    });
-    this.btnPlaceCarriedPlant.addEventListener('click', () => {
-      this.placeCarriedPlant();
-    });
-    this.btnCancelCarriedPlant.addEventListener('click', () => {
-      this.cancelCarryingPlant();
-    });
+    bindTouchButtons(this.worldInputBindingsHost());
   }
 
   private bindKeyboardShortcuts(): void {
-    // Keyboard shortcuts
-    window.addEventListener('keydown', (e) => {
-      if (!this.started || this.pakRtIntroLocked) return;
-      if (this.photoModeActive) {
-        // Saat Mode Foto hanya Esc yang aktif (kamera bebas pakai drag + WASD/Q/E).
-        if (e.code === 'Escape') {
-          sfx.playClick();
-          this.exitPhotoMode();
-        }
-        return;
-      }
-      if (e.code === 'Escape') {
-        if (!this.elPauseOverlay.classList.contains('hidden')) {
-          this.closePauseMenu();
-          return;
-        }
-        if (this.modalOpen || this.dialogue.visible) {
-          this.closeModal();
-          return;
-        }
-        this.openPauseMenu();
-        return;
-      }
-      if (e.code === 'KeyB') {
-        if (this.modalOpen) this.closeModal();
-        else this.openShopModal();
-        return;
-      }
-      if (e.code === 'KeyP') {
-        if (this.phone.visible) this.phone.close();
-        else this.openPhone();
-        return;
-      }
-      if (e.code === 'Tab') {
-        e.preventDefault();
-        if (this.modalOpen) this.closeModal();
-        else this.openRoomsModal();
-        return;
-      }
-      if (e.code === 'KeyV' && !this.modalOpen) {
-        sfx.playClick();
-        const mode = this.controls.toggleCameraMode();
-        this.toast(mode === 'isometric' ? 'Kamera: Diorama Isometrik' : 'Kamera: Third-Person Dekat');
-        return;
-      }
-      if ((e.code === 'KeyE' || e.code === 'KeyF') && !this.modalOpen && this.currentTarget) {
-        this.performInteraction(this.currentTarget);
-      }
-    }, { signal: this.uiAbort.signal });
+    bindKeyboardShortcuts(this.worldInputBindingsHost());
   }
 
   logBankTx(
