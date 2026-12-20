@@ -9,7 +9,7 @@ import { makeCanvasTexture, tagInteractable } from '../kosUtils';
 import { makeCrackedCementTexture, makeGrassTexture, makeRoofTexture, makeWallTexture, makeWoodTexture } from '../stylized';
 import { disposeObject3D } from '../disposeObject';
 import { GardenPlotBuilder } from './gardenPlotBuilder';
-import { FishingPondBuilder } from './fishingPondBuilder';
+import { FishingPondBuilder, type FishingAnimPhase } from './fishingPondBuilder';
 import { ShippingBinBuilder } from './shippingBinBuilder';
 
 export interface ZoneWalkBounds {
@@ -682,6 +682,15 @@ export class LeftLotZone {
 
   public syncShippingBin(bin?: LeftLotShippingBinState | null): void {
     this.shippingBin.syncState(bin);
+  }
+
+  /** Atur animasi mancing 3D ala Fish It di dermaga/lubang es Lahan Kiri (nol alokasi). */
+  public setFishingAnimState(
+    phase: FishingAnimPhase,
+    rarityColorHex?: number,
+    reelTension?: number
+  ): void {
+    this.fishingPond.setFishingAnimState(phase, rarityColorHex, reelTension);
   }
 
   /** Sinkronkan warna langit, kabut, matahari, partikel & nuansa cuaca ('sunny' | 'rain' | 'snow'). */

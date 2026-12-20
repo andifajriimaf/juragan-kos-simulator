@@ -6,9 +6,15 @@ import { ProceduralEnvMap } from './world/proceduralEnvMap';
 import { LeftLotZone } from './world/sideZone/leftLotScene';
 import { advanceLeftLotGardenDay, ensureLeftLotGarden } from './game/sideZone/gardenRules';
 import { ensureLeftLotShippingBin } from './game/sideZone/shippingBinRules';
+import { upgradeBagInShop } from './game/sideZone/bagRules';
 import { openLeftLotGardenModal, type LeftLotGardenModalHost } from './ui/modals/leftLotGardenModal';
-import { openLeftLotFishingModal, type LeftLotFishingModalHost } from './ui/modals/leftLotFishingModal';
+import {
+  closeLeftLotFishingOverlay,
+  openLeftLotFishingModal,
+  type LeftLotFishingModalHost,
+} from './ui/modals/leftLotFishingModal';
 import { openLeftLotShippingBinModal, type LeftLotShippingBinModalHost } from './ui/modals/leftLotShippingBinModal';
+import { openLeftLotBagModal, type LeftLotBagModalHost } from './ui/modals/leftLotBagModal';
 import { getSeasonForDay, pickWeatherForSeason } from './game/core/seasons.ts';
 import {
   CameraDistancePreset,
@@ -911,6 +917,7 @@ class JuraganKosGame {
       hireLaundryStaff: () => this.hireLaundryStaff(),
       negotiateStaffSalary: (id, offer) => this.negotiateStaffSalary(id, offer),
       payStaffArrears: () => this.payStaffArrears(),
+      upgradeBag: () => this.upgradeBag(),
     };
   }
 
@@ -3873,17 +3880,57 @@ class JuraganKosGame {
     };
   }
 
-  private leftLotFishingHost(): LeftLotFishingModalHost {
+  private openBagUpgradeShop() {
+    this.phone.renovasiFilter = 'fasilitas';
+    this.openPhone('renovasi');
+    this.phone.refresh(this.state);
+  }
+
+  private leftLotBagHost(): LeftLotBagModalHost {
     return {
       currentState: () => this.state,
-      ensureRisk: () => this.ensureRisk(),
       openModal: (title, html) => this.openModal(title, html),
       closeModal: () => this.closeModal(),
+      openShopModal: () => this.openBagUpgradeShop(),
       toast: (msg, variant) => this.toast(msg, variant),
-      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
-      syncShippingBinVisuals: () => this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin),
-      syncAndSave: () => this.syncAndSave(),
-      refreshPhone: () => this.phone.refresh(this.state),
+      syncAndSave: () => {
+        this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin);
+        this.syncAndSave();
+        this.phone.refresh(this.state);
+      },
+    };
+  }
+
+  private upgradeBag() {
+    const res = upgradeBagInShop(this.state);
+    if (!res.ok || !res.spec) {
+      sfx.playAlert();
+      this.toast(res.reason ?? 'Belum bisa upgrade Tas.', 'warn');
+      return;
+    }
+    if (res.costPaid && res.costPaid > 0) {
+      this.logBankTx(`Upgrade Tas: ${res.spec.name}`, -res.costPaid, 'belanja');
+    }
+    sfx.playCash();
+    this.toast(`🎒 Berhasil upgrade ke ${res.spec.name} (kapasitas ${res.spec.capacity} item)!`, 'ok');
+    this.syncAndSave();
+    this.phone.refresh(this.state);
+  }
+
+  private leftLotFishingHost(): LeftLotFishingModalHost {
+    return {
+      state: this.state,
+      getWeather: () => this.state.weather ?? 'sunny',
+      setFishingAnimState: (phase, rarityColorHex, reelTension) =>
+        this.leftLotZone?.setFishingAnimState(phase, rarityColorHex, reelTension),
+      openBagModal: () => openLeftLotBagModal(this.leftLotBagHost()),
+      openShopModal: () => this.openBagUpgradeShop(),
+      toast: (msg, variant) => this.toast(msg, variant),
+      syncAndSave: () => {
+        this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin);
+        this.syncAndSave();
+        this.phone.refresh(this.state);
+      },
     };
   }
 
@@ -3892,6 +3939,13 @@ class JuraganKosGame {
       currentState: () => this.state,
       openModal: (title, html) => this.openModal(title, html),
       closeModal: () => this.closeModal(),
+      openBagModal: () => openLeftLotBagModal(this.leftLotBagHost()),
+      toast: (msg, variant) => this.toast(msg, variant),
+      syncAndSave: () => {
+        this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin);
+        this.syncAndSave();
+        this.phone.refresh(this.state);
+      },
     };
   }
 
@@ -5753,6 +5807,7 @@ class JuraganKosGame {
 
   private returnToKosZoneImmediate(): void {
     if (this.activeZone === 'kos') return;
+    closeLeftLotFishingOverlay();
     this.activeZone = 'kos';
     this.controls.customWalkBounds = null;
     this.controls.walkTarget = null;
@@ -5790,6 +5845,7 @@ class JuraganKosGame {
         this.controls.charFacingYaw = -Math.PI / 2;
         this.toast('🌱 Kebun KosKita (Lahan Kiri) — siap tanam & panen!', 'ok');
       } else {
+        closeLeftLotFishingOverlay();
         this.activeZone = 'kos';
         this.world.scene.add(this.world.playerRoot);
         this.controls.customWalkBounds = null;

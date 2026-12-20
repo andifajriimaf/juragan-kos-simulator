@@ -22,6 +22,7 @@ import {
   salaryOfferOptions,
 } from '../../game/economy/staffSalary.ts';
 import { escapeHtml } from '../html.ts';
+import { getBagStatus } from '../../game/sideZone/bagRules.ts';
 import {
   blockBFloor1Filled,
   canBuildBlockBFloor2,
@@ -743,8 +744,24 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
         `
       : '';
     const showBizCard = rf === 'all' || rf === 'ekspansi';
+    const showBagCard = rf === 'all' || rf === 'fasilitas';
+    const bagStatus = getBagStatus(st);
+    const bagNext = bagStatus.nextLevel;
+    const bagCanBuy = Boolean(bagNext && (st.testMode || st.money >= bagNext.price));
+    const bagUpgradeCardHtml = showBagCard
+      ? `
+          <div class="phone-shop-card ${bagNext ? '' : 'installed'}">
+            <span class="phone-renov-tag tag-fasilitas">Tas Lahan Kiri</span>
+            <div class="phone-shop-card-name">🎒 ${bagNext ? `Upgrade ke ${bagNext.name}` : `${bagStatus.name} (Maks)`}</div>
+            <div class="phone-shop-card-meta">Kapasitas sekarang: <b>${bagStatus.used}/${bagStatus.capacity}</b>${bagNext ? ` → naik jadi <b>${bagNext.capacity} item</b>` : ' (Lv.3 Maksimal)'}</div>
+            <button data-upgrade-bag="1" class="phone-shop-btn ${!bagNext ? 'done' : bagCanBuy ? 'buy' : 'locked'}" ${!bagNext || !bagCanBuy ? 'disabled' : ''}>
+              ${!bagNext ? 'Maksimal ✓' : formatRp(bagNext.price)}
+            </button>
+          </div>
+        `
+      : '';
     const kosThemeCardsHtml = rf === 'tema' ? renderKosThemeCardsHtml(st) : '';
-    return `${filterBar}<div class="phone-shop-grid">${kosThemeCardsHtml}${extPaintCardHtml}${upgCards}${showBizCard ? bizCardHtml : ''}${specialCards}</div>`;
+    return `${filterBar}<div class="phone-shop-grid">${kosThemeCardsHtml}${bagUpgradeCardHtml}${extPaintCardHtml}${upgCards}${showBizCard ? bizCardHtml : ''}${specialCards}</div>`;
 }
 
 function renderShopPetSection(ctx: ShopSectionCtx): string {
