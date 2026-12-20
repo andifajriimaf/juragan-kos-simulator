@@ -10621,7 +10621,15 @@ body.controls-left-handed #hud-dock {
   right: auto !important;
   left: max(14px, env(safe-area-inset-left)) !important;
 }
-body.controls-left-handed #btn-interact {
+body.controls-left-handed #touch-interact-btn {
   right: auto !important;
   left: calc(max(16px, env(safe-area-inset-left)) + 76px) !important;
+  transform: none !important;
+}
+@media (max-width: 600px) {
+  body.controls-left-handed:not(.auto-landscape-rotated) #touch-interact-btn {
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+  }
 }

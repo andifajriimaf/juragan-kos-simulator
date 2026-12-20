@@ -49,6 +49,7 @@ test('Item #3 & #4 CSS: safe-area, target sentuh >=44px, filter Kamar Kos, & now
   assert.ok(css.includes('.phone-rooms-body .room-filter-row {\n  min-height: 44px;'));
   assert.ok(css.includes('.phone-tour-actions button,\n.hud-tour-actions button,\n.phone-ctx-tip-btn {\n  white-space: nowrap;'));
   assert.ok(css.includes('body.controls-left-handed #touch-sprint-btn'));
+  assert.ok(css.includes('body.controls-left-handed #touch-interact-btn'));
 });
 
 test('Item #5: AudioCore memiliki auto-resume mobile & SFX baru terpasang di modal terkait', () => {
