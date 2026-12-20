@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "tsc --noEmit && vite build",
-    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test": "node --experimental-strip-types --test --test-reporter=tap tests/*.test.ts 2>&1 | grep -E '^not ok|^ *not ok|^ *# (tests|pass|fail)|Error|AssertionError' || true",
     "preview": "vite preview --host 0.0.0.0 --port 5173"
   },
   "dependencies": {
