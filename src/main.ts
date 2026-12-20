@@ -3812,7 +3812,7 @@ class JuraganKosGame {
 
   private maybeShowBab6Ending() {
     const sp = ensureStoryProgress(this.state);
-    if (sp.endingSeen) return;
+    if (sp.endingSeen || this.modalOpen || this.dialogue.visible) return;
     const rival = getRivalStats(this.state);
     const hasBlokB = Boolean(this.state.upgrades.lahan_baru);
     if ((sp.kosMelatiBought || (rival.defeated && hasBlokB && getCurrentPlayerLevel(this.state) >= 6))) {
