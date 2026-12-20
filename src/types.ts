@@ -508,6 +508,8 @@ export interface LeftLotGardenState {
   seedStock?: Partial<Record<GardenCropId, number>>;
   /** Stok pupuk percepat tumbuh (+1 hari) dari Toko Tanaman Pasar RT 04. */
   fertilizerStock?: number;
+  /** Stok hasil panen kebun yang tersimpan di Tas pemain sebelum disetor ke Kotak Kirim. */
+  harvestStock?: Partial<Record<GardenCropId, number>>;
 }
 
 export type FishingCatchId = 'lele' | 'nila' | 'gurame' | 'patin' | 'sepatu_tua';
@@ -561,10 +563,14 @@ export interface LeftLotExpansionPlotState {
   totalHarvested: number;
 }
 
+export type ExpansionBagItemId = LeftLotExpansionPlotId | 'ikan_asap' | 'selai_buah';
+
 export interface LeftLotExpansionState {
   plots: Record<LeftLotExpansionPlotId, LeftLotExpansionPlotState>;
   lastAdvancedDay: number;
   totalProcessedShipped: number;
+  /** Stok hasil panen petak ekspansi & produk olahan 2× yang tersimpan di Tas pemain. */
+  harvestStock?: Partial<Record<ExpansionBagItemId, number>>;
 }
 
 export interface GameState {

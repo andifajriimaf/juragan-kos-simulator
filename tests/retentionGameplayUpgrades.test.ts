@@ -144,12 +144,12 @@ describe('Item #10: Daily Login Streak 7 hari, Offline Income cap 8 jam, & Kalen
     assert.equal(tooSoon.eligible, false);
     assert.equal(tooSoon.amount, 0);
 
-    // 48 jam offline → tetap dikap di 8 jam
+    // 48 jam offline → tetap dikap di 8 jam (fokus kamar + Laundry; Warung Tenda pemain sudah dinonaktifkan)
     const capped = computeOfflineIncome(st, t0 + 48 * 3_600_000);
     assert.equal(capped.eligible, true);
     assert.equal(capped.cappedHours, OFFLINE_MAX_HOURS);
     const expected =
-      (OFFLINE_PER_OCCUPIED_ROOM_PER_HOUR + OFFLINE_WARUNG_PER_HOUR + OFFLINE_LAUNDRY_PER_HOUR) *
+      (OFFLINE_PER_OCCUPIED_ROOM_PER_HOUR + OFFLINE_LAUNDRY_PER_HOUR) *
       OFFLINE_MAX_HOURS;
     assert.equal(capped.amount, expected);
 

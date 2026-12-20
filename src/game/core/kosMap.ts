@@ -110,7 +110,7 @@ export function buildFastTravelSpots(
     },
     {
       id: 'warung_pecel',
-      label: 'Warung Pecel',
+      label: 'Warung Bu Dewi',
       zone: 'kos',
       x: 4.7,
       y: 0,

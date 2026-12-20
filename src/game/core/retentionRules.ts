@@ -45,13 +45,13 @@ export const DAILY_LOGIN_REWARDS: readonly DailyLoginRewardTier[] = [
   },
   {
     day: 3,
-    label: 'Hari 3 · Paket Bibit & Warung',
+    label: 'Hari 3 · Paket Kebun & Deterjen',
     money: 50_000,
     reputationDelta: 0,
     ratingDelta: 0,
-    warungSupplies: 4,
-    laundrySupplies: 0,
-    summary: '+Rp 50.000 · Stok Warung +4',
+    warungSupplies: 0,
+    laundrySupplies: 4,
+    summary: '+Rp 50.000 · Stok Deterjen +4',
   },
   {
     day: 4,
@@ -89,8 +89,8 @@ export const DAILY_LOGIN_REWARDS: readonly DailyLoginRewardTier[] = [
     money: 150_000,
     reputationDelta: 4,
     ratingDelta: 0.05,
-    warungSupplies: 4,
-    laundrySupplies: 4,
+    warungSupplies: 0,
+    laundrySupplies: 6,
     summary: '+Rp 150.000 · Reputasi +4 · Rating +0,05★',
   },
 ];
@@ -236,7 +236,7 @@ export function claimDailyLoginReward(
 export function computeOfflineIncome(state: GameState, nowMs = Date.now()): OfflineIncomePreview {
   const lastSeen = state.retention?.lastSeenTimestamp;
   const occupiedRooms = state.rooms.filter((r) => Boolean(r.tenant)).length;
-  const hasWarung = Boolean(state.warungTendaOwned);
+  const hasWarung = false;
   const hasLaundry = state.sideBusiness === 'laundry';
   const hourlyRate =
     occupiedRooms * OFFLINE_PER_OCCUPIED_ROOM_PER_HOUR +

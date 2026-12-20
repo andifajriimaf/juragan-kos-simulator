@@ -142,14 +142,14 @@ function renderBankTabContent(ctx: BankTabContentCtx): string {
             </div>
           </div>
           ${
-            st.sideBusiness !== 'none'
+            st.sideBusiness === 'laundry'
               ? `<div class="bill-card bank-section-card" style="background:#ecfeff;border-color:#a5f3fc;">
-                  <div class="bank-section-title" style="color:#155e75;">📦 Stok Bahan Usaha (${st.story?.ucokCourierActive ? 'Diskon 20%!' : 'Untung ±30%'})</div>
+                  <div class="bank-section-title" style="color:#155e75;">📦 Stok Deterjen Laundry (${st.story?.ucokCourierActive ? 'Diskon 20%!' : 'Untung ±30%'})</div>
                   <div class="cal-detail-desc bank-section-desc">
-                    ${st.sideBusiness === 'laundry' ? `Stok Deterjen: <b>${risk?.laundrySupplies ?? 0} pakaian</b>` : `Stok Warung: <b>${risk?.warungSupplies ?? 0} porsi</b>`}
+                    Stok Deterjen: <b>${risk?.laundrySupplies ?? 0} pakaian</b>
                   </div>
                   <button id="phone-buy-supplies" class="phone-shop-btn buy bank-section-btn">
-                    ${st.sideBusiness === 'laundry' ? `Beli Stok Deterjen +${ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits} pcs (${st.testMode ? 'GRATIS' : formatRp(laundryPackCost)})` : `Beli Bahan Warung +${ECONOMY_CONFIG.sideBusiness.warungSupplyPackUnits} porsi (${st.testMode ? 'GRATIS' : formatRp(warungPackCost)})`}
+                    Beli Stok Deterjen +${ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits} pcs (${st.testMode ? 'GRATIS' : formatRp(laundryPackCost)})
                   </button>
                 </div>`
               : ''

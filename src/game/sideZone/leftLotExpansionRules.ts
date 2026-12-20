@@ -4,17 +4,20 @@
 // Bebas DOM & Three.js, 100% backward-compatible dengan save lama.
 
 import type {
+  ExpansionBagItemId,
   GameState,
   LeftLotExpansionPlotId,
   LeftLotExpansionPlotState,
   LeftLotExpansionState,
+  ShippingBinSource,
 } from '../../types.ts';
 import { createDefaultRiskState } from '../save/saveState.ts';
+import { hasBagSpace } from './bagRules.ts';
 import { ensureLeftLotGarden } from './gardenRules.ts';
 import { depositToShippingBin } from './shippingBinRules.ts';
 
 export type ExpansionSide = 'left' | 'right';
-export type ExpansionHarvestMode = 'shipping_bin' | 'warung_stock' | 'sell_quick';
+export type ExpansionHarvestMode = 'bag' | 'shipping_bin' | 'warung_stock' | 'sell_quick';
 export type ArtisanProductId = 'selai_buah' | 'ikan_asap';
 
 export const PROCESSED_SHIPPING_MULTIPLIER = 2;
@@ -151,9 +154,101 @@ export interface ExpansionHarvestResult {
   readonly ok: boolean;
   readonly reason?: string;
   readonly batchesHarvested?: number;
+  readonly remainingBatches?: number;
+  readonly storedInBag?: boolean;
   readonly earned?: number;
   readonly warungPortionsAdded?: number;
   readonly shippedValue?: number;
+}
+
+export interface ExpansionBagItemSpec {
+  readonly id: ExpansionBagItemId;
+  readonly name: string;
+  readonly emoji: string;
+  readonly source: ShippingBinSource;
+  readonly shippingItemId: string;
+  readonly shippingBasePrice: number;
+  readonly isProcessed: boolean;
+}
+
+export const EXPANSION_BAG_ITEM_IDS: readonly ExpansionBagItemId[] = [
+  'extra_veggie',
+  'fruit_orchard',
+  'greenhouse',
+  'fish_smokehouse',
+  'ikan_asap',
+  'selai_buah',
+];
+
+export const EXPANSION_BAG_ITEM_SPECS: Readonly<Record<ExpansionBagItemId, ExpansionBagItemSpec>> = {
+  extra_veggie: {
+    id: 'extra_veggie',
+    name: EXPANSION_PLOT_SPECS.extra_veggie.harvestLabel,
+    emoji: EXPANSION_PLOT_SPECS.extra_veggie.emoji,
+    source: 'garden',
+    shippingItemId: 'exp_extra_veggie',
+    shippingBasePrice: EXPANSION_PLOT_SPECS.extra_veggie.baseHarvestPrice,
+    isProcessed: false,
+  },
+  fruit_orchard: {
+    id: 'fruit_orchard',
+    name: EXPANSION_PLOT_SPECS.fruit_orchard.harvestLabel,
+    emoji: EXPANSION_PLOT_SPECS.fruit_orchard.emoji,
+    source: 'garden',
+    shippingItemId: 'exp_fruit_orchard',
+    shippingBasePrice: EXPANSION_PLOT_SPECS.fruit_orchard.baseHarvestPrice,
+    isProcessed: false,
+  },
+  greenhouse: {
+    id: 'greenhouse',
+    name: EXPANSION_PLOT_SPECS.greenhouse.harvestLabel,
+    emoji: EXPANSION_PLOT_SPECS.greenhouse.emoji,
+    source: 'garden',
+    shippingItemId: 'exp_greenhouse',
+    shippingBasePrice: EXPANSION_PLOT_SPECS.greenhouse.baseHarvestPrice,
+    isProcessed: false,
+  },
+  fish_smokehouse: {
+    id: 'fish_smokehouse',
+    name: ARTISAN_PRODUCTS.ikan_asap.name,
+    emoji: EXPANSION_PLOT_SPECS.fish_smokehouse.emoji,
+    source: 'fishing',
+    shippingItemId: 'exp_fish_smokehouse',
+    shippingBasePrice: EXPANSION_PLOT_SPECS.fish_smokehouse.baseHarvestPrice * PROCESSED_SHIPPING_MULTIPLIER,
+    isProcessed: true,
+  },
+  ikan_asap: {
+    id: 'ikan_asap',
+    name: ARTISAN_PRODUCTS.ikan_asap.name,
+    emoji: '🔥',
+    source: 'fishing',
+    shippingItemId: 'artisan_ikan_asap',
+    shippingBasePrice: ARTISAN_PRODUCTS.ikan_asap.shippedPrice,
+    isProcessed: true,
+  },
+  selai_buah: {
+    id: 'selai_buah',
+    name: ARTISAN_PRODUCTS.selai_buah.name,
+    emoji: '🍓',
+    source: 'garden',
+    shippingItemId: 'artisan_selai_buah',
+    shippingBasePrice: ARTISAN_PRODUCTS.selai_buah.shippedPrice,
+    isProcessed: true,
+  },
+};
+
+function sanitizeExpansionBagStock(raw: unknown): Partial<Record<ExpansionBagItemId, number>> {
+  const clean: Partial<Record<ExpansionBagItemId, number>> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
+  const rec = raw as Record<string, unknown>;
+  for (let i = 0; i < EXPANSION_BAG_ITEM_IDS.length; i++) {
+    const id = EXPANSION_BAG_ITEM_IDS[i];
+    const val = rec[id];
+    if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+      clean[id] = Math.floor(val);
+    }
+  }
+  return clean;
 }
 
 function makeDefaultPlotState(): LeftLotExpansionPlotState {
@@ -214,7 +309,84 @@ export function ensureLeftLotExpansion(state: GameState): LeftLotExpansionState 
   if (!Number.isFinite(exp.totalProcessedShipped) || exp.totalProcessedShipped < 0) {
     exp.totalProcessedShipped = 0;
   }
+  if (exp.harvestStock !== undefined) {
+    exp.harvestStock = sanitizeExpansionBagStock(exp.harvestStock);
+  }
   return exp;
+}
+
+/** Ambil salinan stok hasil panen ekspansi & olahan 2× di Tas pemain. */
+export function getExpansionHarvestBagStock(state: GameState): Record<ExpansionBagItemId, number> {
+  const clean = sanitizeExpansionBagStock(state.leftLotExpansion?.harvestStock);
+  return {
+    extra_veggie: clean.extra_veggie ?? 0,
+    fruit_orchard: clean.fruit_orchard ?? 0,
+    greenhouse: clean.greenhouse ?? 0,
+    fish_smokehouse: clean.fish_smokehouse ?? 0,
+    ikan_asap: clean.ikan_asap ?? 0,
+    selai_buah: clean.selai_buah ?? 0,
+  };
+}
+
+/** Jumlah total item hasil panen ekspansi & olahan 2× di Tas pemain. */
+export function getTotalExpansionHarvestInBag(state: GameState): number {
+  const stock = getExpansionHarvestBagStock(state);
+  let total = 0;
+  for (let i = 0; i < EXPANSION_BAG_ITEM_IDS.length; i++) {
+    total += stock[EXPANSION_BAG_ITEM_IDS[i]];
+  }
+  return total;
+}
+
+/** Setor hasil panen ekspansi / olahan 2× dari Tas ke Kotak Kirim. */
+export function consumeExpansionHarvestFromBag(
+  state: GameState,
+  itemId: ExpansionBagItemId,
+  quantity = 1
+): ExpansionHarvestResult {
+  const spec = EXPANSION_BAG_ITEM_SPECS[itemId];
+  if (!spec) return { ok: false, reason: 'Item hasil ekspansi tidak valid.' };
+  const qty = Math.max(1, Math.floor(Number.isFinite(quantity) ? quantity : 1));
+  const exp = ensureLeftLotExpansion(state);
+  const current = getExpansionHarvestBagStock(state)[itemId];
+  if (current < qty) {
+    return { ok: false, reason: `Stok ${spec.name} di Tas kurang (tersedia ${current}).` };
+  }
+  exp.harvestStock ??= {};
+  const next = current - qty;
+  if (next > 0) {
+    exp.harvestStock[itemId] = next;
+  } else {
+    delete exp.harvestStock[itemId];
+  }
+  depositToShippingBin(state, spec.source, spec.shippingItemId, spec.name, spec.shippingBasePrice, qty);
+  if (spec.isProcessed) {
+    exp.totalProcessedShipped += qty;
+  }
+  return {
+    ok: true,
+    batchesHarvested: qty,
+    shippedValue: spec.shippingBasePrice * qty,
+  };
+}
+
+/** Setor seluruh hasil panen ekspansi & olahan 2× dari Tas ke Kotak Kirim sekaligus. */
+export function depositAllExpansionHarvestFromBagToShippingBin(
+  state: GameState
+): { ok: boolean; totalMoved: number; reason?: string } {
+  const stock = getExpansionHarvestBagStock(state);
+  let totalMoved = 0;
+  for (let i = 0; i < EXPANSION_BAG_ITEM_IDS.length; i++) {
+    const id = EXPANSION_BAG_ITEM_IDS[i];
+    const qty = stock[id];
+    if (qty <= 0) continue;
+    const res = consumeExpansionHarvestFromBag(state, id, qty);
+    if (res.ok) totalMoved += qty;
+  }
+  if (totalMoved <= 0) {
+    return { ok: false, totalMoved: 0, reason: 'Tidak ada hasil panen ekspansi di Tas.' };
+  }
+  return { ok: true, totalMoved };
 }
 
 export function canUnlockExpansionPlot(
@@ -342,6 +514,27 @@ export function harvestExpansionPlot(
   }
 
   const spec = EXPANSION_PLOT_SPECS[plotId];
+  if (mode === 'bag') {
+    const space = hasBagSpace(state, 1);
+    if (!space.ok) {
+      return { ok: false, reason: space.reason };
+    }
+    const take = Math.min(plot.readyBatches, space.status.remaining);
+    plot.readyBatches -= take;
+    plot.totalHarvested += take;
+    if (plotId !== 'fish_smokehouse') {
+      ensureLeftLotGarden(state).totalHarvested += take;
+    }
+    exp.harvestStock ??= {};
+    exp.harvestStock[plotId] = (exp.harvestStock[plotId] ?? 0) + take;
+    return {
+      ok: true,
+      batchesHarvested: take,
+      remainingBatches: plot.readyBatches,
+      storedInBag: true,
+    };
+  }
+
   const qty = plot.readyBatches;
   plot.readyBatches = 0;
   plot.totalHarvested += qty;
@@ -429,5 +622,50 @@ export function processArtisanBatchToShippingBin(
     ok: true,
     batchesHarvested: qty,
     shippedValue: product.shippedPrice * qty,
+  };
+}
+
+/**
+ * Olah hasil Kebun Buah / Tambak di Gubuk Olahan menjadi Selai Buah / Ikan Asap (nilai 2×)
+ * dan simpan ke Tas pemain dulu agar pemain menyetor sendiri ke Kotak Kirim.
+ */
+export function processArtisanBatchToBag(
+  state: GameState,
+  productId: ArtisanProductId
+): ExpansionHarvestResult {
+  const exp = ensureLeftLotExpansion(state);
+  if (!exp.plots.fish_smokehouse.unlocked) {
+    return { ok: false, reason: 'Buka dulu Tambak Ikan & Gubuk Olahan untuk membuat olahan 2×.' };
+  }
+  const sourcePlotId: LeftLotExpansionPlotId =
+    productId === 'selai_buah' ? 'fruit_orchard' : 'fish_smokehouse';
+  const sourcePlot = exp.plots[sourcePlotId];
+  if (!sourcePlot.unlocked || sourcePlot.readyBatches <= 0) {
+    return {
+      ok: false,
+      reason:
+        productId === 'selai_buah'
+          ? 'Belum ada buah siap panen di Kebun Buah untuk diolah jadi selai.'
+          : 'Belum ada ikan tambak siap olah di Tambak Ikan.',
+    };
+  }
+  const space = hasBagSpace(state, 1);
+  if (!space.ok) {
+    return { ok: false, reason: space.reason };
+  }
+  const take = Math.min(sourcePlot.readyBatches, space.status.remaining);
+  sourcePlot.readyBatches -= take;
+  sourcePlot.totalHarvested += take;
+  if (sourcePlotId !== 'fish_smokehouse') {
+    ensureLeftLotGarden(state).totalHarvested += take;
+  }
+  exp.harvestStock ??= {};
+  exp.harvestStock[productId] = (exp.harvestStock[productId] ?? 0) + take;
+  return {
+    ok: true,
+    batchesHarvested: take,
+    remainingBatches: sourcePlot.readyBatches,
+    storedInBag: true,
+    shippedValue: ARTISAN_PRODUCTS[productId].shippedPrice * take,
   };
 }

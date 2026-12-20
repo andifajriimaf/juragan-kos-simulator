@@ -9,6 +9,7 @@ import type {
 } from '../../types.ts';
 import { createDefaultRiskState } from '../save/saveState.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
+import { hasBagSpace } from './bagRules.ts';
 import { depositToShippingBin } from './shippingBinRules.ts';
 
 export const GARDEN_PLOT_COUNT = 4;
@@ -61,7 +62,7 @@ export const GARDEN_CROP_LIST: readonly GardenCropSpec[] = [
 
 export type GardenPlotVisualStage = 'locked' | 'empty' | 'seedling' | 'growing' | 'ready';
 
-export type GardenHarvestMode = 'sell' | 'warung_stock' | 'shipping_bin';
+export type GardenHarvestMode = 'bag' | 'sell' | 'warung_stock' | 'shipping_bin';
 
 export interface GardenActionResult {
   ok: boolean;
@@ -70,6 +71,7 @@ export interface GardenActionResult {
   earned?: number;
   warungPortionsAdded?: number;
   shipped?: boolean;
+  storedInBag?: boolean;
   crop?: GardenCropSpec;
 }
 
@@ -158,7 +160,77 @@ export function ensureLeftLotGarden(state: GameState): LeftLotGardenState {
         ? Math.floor(garden.fertilizerStock)
         : 0;
   }
+  if (garden.harvestStock !== undefined) {
+    garden.harvestStock = sanitizeSeedStock(garden.harvestStock);
+  }
   return garden;
+}
+
+/** Ambil salinan stok hasil panen kebun yang sedang disimpan di Tas pemain. */
+export function getGardenHarvestBagStock(state: GameState): Record<GardenCropId, number> {
+  const clean = sanitizeSeedStock(state.leftLotGarden?.harvestStock);
+  return {
+    kangkung: clean.kangkung ?? 0,
+    cabai: clean.cabai ?? 0,
+    tomat: clean.tomat ?? 0,
+  };
+}
+
+/** Jumlah total item hasil panen kebun yang sedang ada di Tas pemain. */
+export function getTotalGardenHarvestInBag(state: GameState): number {
+  const stock = getGardenHarvestBagStock(state);
+  return stock.kangkung + stock.cabai + stock.tomat;
+}
+
+/** Ambil hasil panen kebun dari Tas untuk disetor ke Kotak Kirim atau dijual. */
+export function consumeGardenHarvestFromBag(
+  state: GameState,
+  cropId: GardenCropId,
+  mode: 'shipping_bin' | 'sell',
+  quantity = 1
+): GardenActionResult {
+  const spec = GARDEN_CROPS[cropId];
+  if (!spec) return { ok: false, reason: 'Jenis sayur tidak valid.' };
+  const qty = Math.max(1, Math.floor(Number.isFinite(quantity) ? quantity : 1));
+  const garden = ensureLeftLotGarden(state);
+  const current = getGardenHarvestBagStock(state)[cropId];
+  if (current < qty) {
+    return { ok: false, reason: `Stok ${spec.name} di Tas kurang (tersedia ${current}).` };
+  }
+  garden.harvestStock ??= {};
+  const next = current - qty;
+  if (next > 0) {
+    garden.harvestStock[cropId] = next;
+  } else {
+    delete garden.harvestStock[cropId];
+  }
+  if (mode === 'shipping_bin') {
+    depositToShippingBin(state, 'garden', spec.id, spec.name, spec.sellPrice, qty);
+    return { ok: true, shipped: true, crop: spec };
+  }
+  const earned = spec.sellPrice * qty;
+  state.money += earned;
+  state.totalEarned += earned;
+  return { ok: true, earned, crop: spec };
+}
+
+/** Setor seluruh hasil panen kebun dari Tas ke Kotak Kirim sekaligus. */
+export function depositAllGardenHarvestFromBagToShippingBin(
+  state: GameState
+): { ok: boolean; totalMoved: number; reason?: string } {
+  const stock = getGardenHarvestBagStock(state);
+  let totalMoved = 0;
+  for (let i = 0; i < GARDEN_CROP_LIST.length; i++) {
+    const spec = GARDEN_CROP_LIST[i];
+    const qty = stock[spec.id];
+    if (qty <= 0) continue;
+    const res = consumeGardenHarvestFromBag(state, spec.id, 'shipping_bin', qty);
+    if (res.ok) totalMoved += qty;
+  }
+  if (totalMoved <= 0) {
+    return { ok: false, totalMoved: 0, reason: 'Tidak ada hasil panen kebun di Tas.' };
+  }
+  return { ok: true, totalMoved };
 }
 
 /** Ambil salinan stok bibit sayur di inventaris pemain secara read-only. */
@@ -384,6 +456,12 @@ export function harvestGardenPlot(
     return { ok: false, reason: 'Tanaman belum siap dipanen.' };
   }
   const spec = GARDEN_CROPS[plot.crop];
+  if (mode === 'bag') {
+    const space = hasBagSpace(state, 1);
+    if (!space.ok) {
+      return { ok: false, reason: space.reason };
+    }
+  }
   plot.crop = null;
   plot.growthDays = 0;
   plot.wateredToday = false;
@@ -392,6 +470,12 @@ export function harvestGardenPlot(
   sp.discoveredCrops ??= [];
   if (!sp.discoveredCrops.includes(spec.id)) {
     sp.discoveredCrops.push(spec.id);
+  }
+
+  if (mode === 'bag') {
+    garden.harvestStock ??= {};
+    garden.harvestStock[spec.id] = (garden.harvestStock[spec.id] ?? 0) + 1;
+    return { ok: true, storedInBag: true, crop: spec };
   }
 
   if (mode === 'sell') {

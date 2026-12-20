@@ -6137,6 +6137,9 @@ class JuraganKosGame {
           this.leftLotZone = new LeftLotZone();
           this.leftLotPortalMarker = createPortalFloorMarker(12.15, 0.05, 6.25, Math.PI / 2, 0xfbbf24);
           this.leftLotZone.scene.add(this.leftLotPortalMarker.group);
+          this.leftLotZone.onLightningThunder = (distance, pan) => {
+            sfx.playThunder(distance, pan);
+          };
         }
         this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
         this.sideZoneDisposer.touch('left_lot', Date.now());
