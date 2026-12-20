@@ -352,7 +352,6 @@ export function openEpilogueEndingModal(host: StoryEpisodesHost): void {
   const state = host.getState();
   const sp = ensureStoryProgress(state);
   sp.epilogueSeen = true;
-  sp.endingSeen = true;
   const summary = getEndingSummary(state);
   recordEndingIfNeeded(state);
   host.save();
