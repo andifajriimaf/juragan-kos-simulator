@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import {
   isOccluderCandidate,
   OCCLUDER_MIN_DIM,
@@ -7,6 +8,7 @@ import {
   rayTarget,
   sideAxis,
 } from '../src/world/occlusion.ts';
+import { stepCameraOcclusionFade, type CameraOcclusionHost } from '../src/world/cameraOcclusionSystem.ts';
 
 test('HP memakai 1 ray, desktop 3 ray yang simetris', () => {
   const mobile = occlusionRayOffsets(true);
@@ -70,4 +72,61 @@ test('helper occlusion mendukung scratch out dan referensi offset tetap (nol alo
   const targetRes = rayTarget({ x: 1, y: 0, z: 2 }, { rx: 1, rz: 0 }, [0.5, 1.35], targetOut);
   assert.equal(targetRes, targetOut);
   assert.deepEqual(targetOut, { x: 1.5, y: 1.35, z: 2 });
+});
+
+test('stepCameraOcclusionFade mengabaikan slab lantai datar & mesh userData.noOcclusion, tapi tetap menangkap tembok', () => {
+  const scene = new THREE.Scene();
+  const mat = new THREE.MeshBasicMaterial();
+
+  const groundFloorSlab = new THREE.Mesh(new THREE.BoxGeometry(3.96, 0.16, 2.52), mat);
+  groundFloorSlab.position.set(0, 0.08, -8.5);
+  scene.add(groundFloorSlab);
+
+  const upperRoomFloor = new THREE.Mesh(new THREE.BoxGeometry(3.84, 0.02, 4.65), mat);
+  upperRoomFloor.position.set(0, 3.27, -5.8);
+  upperRoomFloor.userData.noOcclusion = true;
+  scene.add(upperRoomFloor);
+
+  const elevatedCeiling = new THREE.Mesh(new THREE.BoxGeometry(4, 0.2, 4), mat);
+  elevatedCeiling.position.set(0, 3.2, -5.8);
+  scene.add(elevatedCeiling);
+
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(3.96, 3.08, 0.18), mat);
+  wall.position.set(0, 1.64, -8.15);
+  scene.add(wall);
+
+  scene.updateMatrixWorld(true);
+
+  const host: CameraOcclusionHost = {
+    scene,
+    playerRoot: new THREE.Group(),
+    rainGroup: new THREE.Group(),
+    puddlesGroup: new THREE.Group(),
+    snowGroup: null,
+    snowCoverGroup: null,
+    customPlantsGroup: new THREE.Group(),
+    groundPlane: new THREE.Mesh(),
+    isMobileGpu: false,
+    occRaycaster: new THREE.Raycaster(),
+    occDir: new THREE.Vector3(),
+    occTarget: new THREE.Vector3(),
+    occWorldPos: new THREE.Vector3(),
+    lastOccCamPos: new THREE.Vector3(99, 99, 99),
+    lastOccPlayerPos: new THREE.Vector3(99, 99, 99),
+    occludingMeshes: new Set(),
+    occlusionMissStreak: new Map(),
+    occlusionCandidates: [],
+    occlusionCandidatePos: new Float32Array(0),
+    occFrameCount: 1,
+    occlusionCacheDirty: true,
+  };
+
+  stepCameraOcclusionFade(host, new THREE.Vector3(0, 4, 2), new THREE.Vector3(0, 0, -9));
+
+  assert.equal(host.occlusionCandidates.includes(groundFloorSlab), false);
+  assert.equal(host.occlusionCandidates.includes(upperRoomFloor), false);
+  assert.equal(host.occlusionCandidates.includes(elevatedCeiling), true);
+  assert.equal(host.occlusionCandidates.includes(wall), true);
+  assert.equal(groundFloorSlab.visible, true);
+  assert.equal(upperRoomFloor.visible, true);
 });
