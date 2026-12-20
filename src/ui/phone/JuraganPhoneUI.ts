@@ -32,6 +32,20 @@ export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'tugas' | 'laporan' | 'pe
 export type { ShopCategoryTab };
 import type { ShopCategoryTab } from './shopTab.ts';
 
+/** Tab HP Juragan yang memakai chassis landscape lebar agar muat di layar HP landscape pendek. */
+export function isLandscapePhoneTab(tab: PhoneAppTab): boolean {
+  return (
+    tab === 'shop' ||
+    tab === 'renovasi' ||
+    tab === 'tema_kos' ||
+    tab === 'rooms' ||
+    tab === 'peta' ||
+    tab === 'laporan' ||
+    tab === 'bank' ||
+    tab === 'keuangan'
+  );
+}
+
 export { makeUniqueNpcAvatar };
 
 export interface PhoneCallbacks {
@@ -212,7 +226,7 @@ export class JuraganPhoneUI {
   private syncPhoneOrientation(animate: boolean): void {
     const dev = this.deviceEl;
     if (!dev) return;
-    const isLandscape = this.activeTab === 'shop' || this.activeTab === 'renovasi' || this.activeTab === 'tema_kos';
+    const isLandscape = isLandscapePhoneTab(this.activeTab);
     const changed = isLandscape !== this.wasLandscapeApp;
     this.wasLandscapeApp = isLandscape;
     dev.classList.toggle('phone-landscape', isLandscape);

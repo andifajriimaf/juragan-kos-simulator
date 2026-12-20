@@ -699,11 +699,16 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   position: fixed;
   left: max(16px, env(safe-area-inset-left));
   bottom: max(16px, env(safe-area-inset-bottom));
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: rgba(28, 25, 23, 0.72);
   color: #fef3c7;
   border: 1.5px solid rgba(254, 243, 199, 0.45);
   border-radius: 999px;
-  padding: 8px 13px;
+  padding: 10px 15px;
   font-weight: 800;
   font-size: 12px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
@@ -4381,10 +4386,11 @@ body.reduce-motion .phone-device.phone-rot-to-port {
     border-radius: 18px;
   }
   .phone-nav-bar {
-    padding: 2px 12px 1px;
+    padding: 2px 10px 1px;
   }
   .phone-nav-btn {
-    height: 20px;
+    min-height: 36px;
+    height: 36px;
   }
   .phone-home {
     padding: 6px 8px;
@@ -4437,10 +4443,10 @@ body.reduce-motion .phone-device.phone-rot-to-port {
     padding: 6px 8px;
   }
   .phone-back-btn {
-    flex: 0 0 24px;
-    width: 24px;
-    height: 24px;
-    font-size: 12px;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    font-size: 14px;
   }
   .phone-app-header .shop-help-btn {
     flex: 0 0 20px;
@@ -7785,10 +7791,10 @@ body.reduce-motion .phone-device.phone-rot-to-port {
     margin: 0 !important;
   }
   .modal-close-btn {
-    width: 24px !important;
-    height: 24px !important;
-    font-size: 12px !important;
-    border-radius: 6px !important;
+    width: 36px !important;
+    height: 36px !important;
+    font-size: 15px !important;
+    border-radius: 9px !important;
   }
   #modal-body .setting-card {
     padding: 8px 10px !important;
@@ -8187,11 +8193,14 @@ body.auto-landscape-rotated > #game-container,
 body.auto-landscape-rotated > #hud-topbar,
 body.auto-landscape-rotated > #hud-left-stack,
 body.auto-landscape-rotated > #hud-dock,
+body.auto-landscape-rotated > #btn-phone,
 body.auto-landscape-rotated > #touch-controls,
 body.auto-landscape-rotated > #interact-prompt,
 body.auto-landscape-rotated > #room-door-label,
 body.auto-landscape-rotated > #camera-panel,
 body.auto-landscape-rotated > #toast-container,
+body.auto-landscape-rotated > #sleep-fade-overlay,
+body.auto-landscape-rotated > #float-feedback-layer,
 body.auto-landscape-rotated > #start-overlay,
 body.auto-landscape-rotated > #pause-overlay,
 body.auto-landscape-rotated > #modal-backdrop,
@@ -8243,10 +8252,10 @@ body.auto-landscape-rotated .modal-header h2 {
   margin: 0 !important;
 }
 body.auto-landscape-rotated .modal-close-btn {
-  width: 24px !important;
-  height: 24px !important;
-  font-size: 12px !important;
-  border-radius: 6px !important;
+  width: 36px !important;
+  height: 36px !important;
+  font-size: 15px !important;
+  border-radius: 9px !important;
 }
 body.auto-landscape-rotated #modal-box,
 body.auto-landscape-rotated .rpg-dialogue-box,
@@ -8334,13 +8343,55 @@ body.auto-landscape-rotated .icon-menu-btn {
   font-size: 17px;
 }
 body.auto-landscape-rotated #hud-left-stack {
-  top: calc(max(8px, env(safe-area-inset-top)) + 74px);
+  top: calc(max(6px, env(safe-area-inset-top)) + 60px);
   left: max(10px, env(safe-area-inset-left));
-  max-width: 260px;
+  max-width: 230px;
+  max-height: calc(100% - 132px);
+  overflow: hidden;
 }
 body.auto-landscape-rotated #hud-objective {
-  padding: 4px 10px;
+  padding: 4px 8px;
   font-size: var(--text-xs);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+body.auto-landscape-rotated .hud-alert-pill {
+  font-size: var(--text-min);
+  padding: 3px 8px;
+  max-width: 210px;
+}
+body.auto-landscape-rotated .rpg-portrait-wrap,
+body.auto-landscape-rotated #rpg-portrait-canvas,
+body.auto-landscape-rotated #rpg-portrait-img {
+  flex: 0 0 108px !important;
+  width: 108px !important;
+  height: 130px !important;
+}
+body.auto-landscape-rotated .rpg-dialogue-text {
+  font-size: 11.5px !important;
+  line-height: 1.32 !important;
+  margin-bottom: 4px !important;
+}
+body.auto-landscape-rotated .rpg-choice-btn {
+  padding: 4px 8px !important;
+}
+body.auto-landscape-rotated .rpg-choice-label {
+  font-size: 11px !important;
+}
+body.auto-landscape-rotated .rpg-choice-sub {
+  font-size: 9.5px !important;
+}
+body.auto-landscape-rotated .phone-nav-btn {
+  min-height: 36px;
+  height: 36px;
+}
+body.auto-landscape-rotated .phone-back-btn {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  font-size: 14px;
 }
 body.auto-landscape-rotated .dock-btn {
   padding: 7px 11px;
@@ -10401,3 +10452,21 @@ body.auto-landscape-rotated .icon-menu-btn {
 .phone-rooms-body .room-filter-chip { flex: 0 0 auto; padding: 4px 8px; font-size: calc(9.5px * var(--ui-text-scale)); }
 .phone-rooms-body .room-rent-adj-row { gap: 4px; }
 .phone-rooms-body .room-adj-btn { padding: 4px 7px; font-size: calc(9.5px * var(--ui-text-scale)); }
+
+/* Tata letak 2 kolom di HP Juragan mode landscape lebar (Kamar Kos & Peta Kos) */
+.phone-device.phone-landscape .phone-rooms-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  align-content: start;
+}
+.phone-device.phone-landscape .phone-rooms-body > .room-filter-row,
+.phone-device.phone-landscape .phone-rooms-body > .room-filter-empty,
+.phone-device.phone-landscape .phone-rooms-body > .card-row:not([data-room-card]) {
+  grid-column: 1 / -1;
+}
+.phone-device.phone-landscape .map-floor-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}

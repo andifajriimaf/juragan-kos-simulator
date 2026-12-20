@@ -1,11 +1,54 @@
 import type { InputHost } from './inputHost';
 
+export const JOYSTICK_LEFT_SPLIT_RATIO = 0.48;
+export const JOYSTICK_EDGE_MARGIN = 68;
+
+/** Clamp floating joystick origin so the 114–124px ring never clips past viewport edges. */
+export function clampFloatingJoyOrigin(
+  x: number,
+  y: number,
+  viewportW: number,
+  viewportH: number,
+  margin = JOYSTICK_EDGE_MARGIN
+): { x: number; y: number } {
+  const safeW = Math.max(0, viewportW);
+  const safeH = Math.max(0, viewportH);
+  const mx = Math.min(margin, safeW * 0.5);
+  const my = Math.min(margin, safeH * 0.5);
+  return {
+    x: Math.max(mx, Math.min(safeW - mx, x)),
+    y: Math.max(my, Math.min(safeH - my, y)),
+  };
+}
+
+/**
+ * Decide whether a 2-finger gesture should start pinch zoom.
+ * In normal mode, 1 finger on left half + 1 on right half must allow simultaneous walk + orbit
+ * regardless of which thumb touched down first.
+ */
+export function shouldStartPinchZoom(
+  touches: readonly { x: number; w: number }[],
+  joyTouchId: number | null,
+  photoMode: boolean
+): boolean {
+  if (touches.length !== 2) return false;
+  if (photoMode) return true;
+  if (joyTouchId !== null) return false;
+  const split0 = touches[0].w * JOYSTICK_LEFT_SPLIT_RATIO;
+  const split1 = touches[1].w * JOYSTICK_LEFT_SPLIT_RATIO;
+  const left0 = touches[0].x < split0;
+  const left1 = touches[1].x < split1;
+  return left0 === left1;
+}
+
 /** Floating joystick (left half), 1-finger orbit (right half) and 2-finger pinch zoom on the canvas. */
 export function bindTouchInput(host: InputHost, dom: HTMLElement, signal?: AbortSignal) {
   new TouchInputBinder(host, signal).bind(dom);
 }
 
 class TouchInputBinder {
+  private readonly host: InputHost;
+  private readonly signal?: AbortSignal;
   private joyTouchId: number | null = null;
   private lookTouchId: number | null = null;
   private lastLookX = 0;
@@ -21,10 +64,10 @@ class TouchInputBinder {
   private readonly joyKnob = document.getElementById('joystick-knob');
   private readonly lookZone = document.getElementById('touch-look-zone');
 
-  constructor(
-    private readonly host: InputHost,
-    private readonly signal?: AbortSignal
-  ) {}
+  constructor(host: InputHost, signal?: AbortSignal) {
+    this.host = host;
+    this.signal = signal;
+  }
 
   bind(dom: HTMLElement): void {
     this.bindOrbitSurface(dom);
@@ -53,8 +96,8 @@ class TouchInputBinder {
 
   private mapTouch(t: Touch) {
     return document.body.classList.contains('auto-landscape-rotated')
-      ? { x: t.clientY, y: window.innerWidth - t.clientX, w: window.innerHeight }
-      : { x: t.clientX, y: t.clientY, w: window.innerWidth };
+      ? { x: t.clientY, y: window.innerWidth - t.clientX, w: window.innerHeight, h: window.innerWidth }
+      : { x: t.clientX, y: t.clientY, w: window.innerWidth, h: window.innerHeight };
   }
 
   private updateFloatingJoy(touch: Touch): void {
@@ -66,11 +109,17 @@ class TouchInputBinder {
       if (dist < 7) return;
       this.joyActivated = true;
       this.host.wasDragging = true;
+      const clamped = clampFloatingJoyOrigin(this.joyOriginX, this.joyOriginY, pt.w, pt.h);
+      this.joyOriginX = clamped.x;
+      this.joyOriginY = clamped.y;
+      dx = pt.x - this.joyOriginX;
+      dy = pt.y - this.joyOriginY;
       this.showFloatingJoy(this.joyOriginX, this.joyOriginY);
     }
-    if (dist > 56) {
-      dx = (dx / dist) * 56;
-      dy = (dy / dist) * 56;
+    const clampedDist = Math.hypot(dx, dy);
+    if (clampedDist > 56) {
+      dx = (dx / clampedDist) * 56;
+      dy = (dy / clampedDist) * 56;
     }
     this.host.setJoystick(dx / 56, dy / 56);
     this.host.clearWalkTarget();
@@ -89,25 +138,28 @@ class TouchInputBinder {
     const endOpts: AddEventListenerOptions | undefined = this.signal ? { signal: this.signal } : undefined;
     surface.addEventListener('touchstart', (e) => {
       if (!this.host.enabled) return;
-      if (e.touches.length === 2 && (this.host.photoMode || this.joyTouchId === null)) {
-        e.preventDefault();
-        if (this.host.photoMode && this.joyTouchId !== null) {
-          // Di Mode Foto dua jari selalu cubit zoom (geser fokus dilepas dulu).
-          this.joyTouchId = null;
-          this.joyActivated = false;
-          this.hideFloatingJoy();
+      if (e.touches.length === 2) {
+        const mapped = [this.mapTouch(e.touches[0]), this.mapTouch(e.touches[1])];
+        if (shouldStartPinchZoom(mapped, this.joyTouchId, this.host.photoMode)) {
+          e.preventDefault();
+          if (this.host.photoMode && this.joyTouchId !== null) {
+            // Di Mode Foto dua jari selalu cubit zoom (geser fokus dilepas dulu).
+            this.joyTouchId = null;
+            this.joyActivated = false;
+            this.hideFloatingJoy();
+          }
+          this.lookTouchId = null;
+          this.host.wasDragging = true;
+          pinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          return;
         }
-        this.lookTouchId = null;
-        this.host.wasDragging = true;
-        pinchDist = Math.hypot(
-          e.touches[0].clientX - e.touches[1].clientX,
-          e.touches[0].clientY - e.touches[1].clientY
-        );
-        return;
       }
       for (const t of Array.from(e.changedTouches)) {
         const pt = this.mapTouch(t);
-        const isLeftHalf = pt.x < pt.w * 0.48;
+        const isLeftHalf = pt.x < pt.w * JOYSTICK_LEFT_SPLIT_RATIO;
         if (isLeftHalf && this.joyTouchId === null) {
           this.joyTouchId = t.identifier;
           this.joyOriginX = pt.x;
@@ -129,7 +181,7 @@ class TouchInputBinder {
 
     surface.addEventListener('touchmove', (e) => {
       if (!this.host.enabled) return;
-      if (e.touches.length === 2 && (this.host.photoMode || this.joyTouchId === null)) {
+      if (e.touches.length === 2 && pinchDist > 0 && (this.host.photoMode || this.joyTouchId === null)) {
         e.preventDefault();
         const curDist = Math.hypot(
           e.touches[0].clientX - e.touches[1].clientX,
