@@ -328,6 +328,11 @@ export function recordLandedFishingCatch(
     return { ok: false, reason: 'Hasil tangkapan tidak valid.', remainingCasts: 0 };
   }
   const f = ensureLeftLotFishing(state);
+  // Save dengan totalCaught === 0 yang baru saja mendaratkan ikan pertama harus mulai memakai fishStock
+  // supaya ikan pending (belum disimpan ke Tas) tidak dianggap bingkisan legacy gratis.
+  if (f.fishStock === undefined && f.totalCaught === 0) {
+    f.fishStock = {};
+  }
   const catchSpec = FISHING_CATCHES[catchId];
   f.pendingCatchId = catchSpec.id;
   f.pendingSweetSpot = sweetSpotHit;
