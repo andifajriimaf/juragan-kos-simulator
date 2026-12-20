@@ -88,10 +88,12 @@ async function mountCarGlbAsync(
         }
       });
       const wheels = splitCarWheelsIntoPivots(host, clone);
+      const beam = slot.group.getObjectByName('vehicle_headlight_beam');
       while (slot.group.children.length > 0) {
         slot.group.remove(slot.group.children[0]);
       }
       slot.group.add(clone);
+      if (beam) slot.group.add(beam);
       host.trafficVehicles[slot.vehicleRefIdx].wheels = wheels;
     }
   } catch {
@@ -145,11 +147,13 @@ async function mountMotorbikeGlbAsync(
         bikeWheels.push(pivot);
       }
       const rider = slot.group.getObjectByName('BikeRider');
+      const beam = slot.group.getObjectByName('vehicle_headlight_beam');
       while (slot.group.children.length > 0) {
         slot.group.remove(slot.group.children[0]);
       }
       slot.group.add(clone);
       if (rider) slot.group.add(rider);
+      if (beam) slot.group.add(beam);
       host.trafficVehicles[slot.vehicleRefIdx].wheels = bikeWheels;
     }
   } catch {

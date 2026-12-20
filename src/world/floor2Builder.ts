@@ -10,6 +10,7 @@ export interface Floor2BuilderHost {
   readonly secondFloorGroup: THREE.Group;
   readonly floor2BasePillars: THREE.Group;
   readonly starterVerandaMat: THREE.MeshStandardMaterial | null;
+  readonly porchBulbMats?: THREE.MeshStandardMaterial[];
   floor2RightRailMesh: THREE.Mesh | null;
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
   addBox(
@@ -134,5 +135,64 @@ export function buildFloor2BlockAGroup(
   [-4.0, 0.0, 4.0].forEach((cx, i) => {
     host.buildRoomFrontAndInterior(cx, 3 + i, 201 + i, wallCream, woodMat, darkWoodMat, host.secondFloorGroup, floor2Y, true, 2, 'A');
   });
+
+  // Lampu step-light hangat tangga & koridor Lt.2 (emissive + halo, 0 PointLight baru, ikut porchBulbMats)
+  const stepLampHousingMat = host.mat(0x1f2937, 0.5);
+  const stepLampEmissiveMat = new THREE.MeshStandardMaterial({
+    color: 0xfef3c7,
+    emissive: 0xfbbf24,
+    emissiveIntensity: 0,
+    roughness: 0.25,
+  });
+  stepLampEmissiveMat.userData.mutable = true;
+  host.porchBulbMats?.push(stepLampEmissiveMat);
+  const stepHaloGeo = new THREE.CircleGeometry(0.28, 12);
+  const stepHaloMat = new THREE.MeshBasicMaterial({
+    color: 0xfde68a,
+    transparent: true,
+    opacity: 0.16,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+  for (const sIdx of [1, 4, 7, 10]) {
+    const sy = 0.22 + sIdx * 0.295 + 0.18;
+    const sz = 1.5 - sIdx * 0.28;
+    host.addBox(0.05, 0.09, 0.18, -6.07, sy, sz, stepLampHousingMat, host.secondFloorGroup, false, false);
+    host.addBox(0.03, 0.05, 0.14, -6.1, sy, sz, stepLampEmissiveMat, host.secondFloorGroup, false, false);
+    const halo = new THREE.Mesh(stepHaloGeo, stepHaloMat);
+    halo.rotation.y = -Math.PI / 2;
+    halo.position.set(-6.115, sy, sz);
+    host.secondFloorGroup.add(halo);
+  }
+  for (const lx of [-4.0, 0.0, 4.0]) {
+    // Tempel di depan dinding header pintu (wajah depan z = -3.39, di atas bovenlicht y = +2.96)
+    host.addBox(0.22, 0.08, 0.06, lx, floor2Y + 3.08, -3.36, stepLampHousingMat, host.secondFloorGroup, false, false);
+    host.addBox(0.18, 0.05, 0.04, lx, floor2Y + 3.06, -3.32, stepLampEmissiveMat, host.secondFloorGroup, false, false);
+    const halo = new THREE.Mesh(stepHaloGeo, stepHaloMat);
+    halo.position.set(lx, floor2Y + 3.06, -3.29);
+    host.secondFloorGroup.add(halo);
+  }
+
+  // 3 pot bunga gantung di railing balkon Lantai 2 (0 castShadow, ringan)
+  const railPotMat = host.mat(0xc2410c, 0.78);
+  const railLeafMat = host.mat(0x15803d, 0.78);
+  const flowerColors = [0xf43f5e, 0xfbbf24, 0xec4899] as const;
+  const potXs = [-3.6, 0.0, 3.6] as const;
+  for (let pi = 0; pi < potXs.length; pi++) {
+    const px = potXs[pi];
+    host.addBox(0.54, 0.2, 0.22, px, floor2Y + 0.94, -1.16, railPotMat, host.secondFloorGroup, false, false);
+    const bush = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), railLeafMat);
+    bush.scale.set(1.45, 0.75, 0.85);
+    bush.position.set(px, floor2Y + 1.09, -1.16);
+    host.secondFloorGroup.add(bush);
+    const flMat = host.mat(flowerColors[pi], 0.65);
+    for (const fx of [-0.12, 0.0, 0.12]) {
+      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), flMat);
+      fl.position.set(px + fx, floor2Y + 1.18 + (fx === 0 ? 0.02 : 0), -1.14);
+      host.secondFloorGroup.add(fl);
+    }
+  }
+
   host.scene.add(host.secondFloorGroup);
 }

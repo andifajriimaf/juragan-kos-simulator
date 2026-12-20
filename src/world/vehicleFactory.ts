@@ -3,6 +3,7 @@ import { quaterniusChars } from './QuaterniusCharacterLoader';
 
 export interface VehicleFactoryHost {
   readonly isMobileGpu: boolean;
+  readonly vehicleHeadlightMats?: THREE.MeshBasicMaterial[];
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
   addBox(
     w: number,
@@ -16,6 +17,77 @@ export interface VehicleFactoryHost {
     castShadow?: boolean,
     receiveShadow?: boolean
   ): THREE.Mesh;
+}
+
+let sharedHeadlightBeamTex: THREE.CanvasTexture | null = null;
+let sharedHeadlightBeamGeo: THREE.PlaneGeometry | null = null;
+
+/** Tekstur gradien 64×64 shared untuk sorot lampu depan mobil/motor di aspal (0 PointLight baru). */
+export function getVehicleHeadlightBeamTexture(): THREE.CanvasTexture | null {
+  if (sharedHeadlightBeamTex) return sharedHeadlightBeamTex;
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const grad = ctx.createRadialGradient(8, 32, 2, 28, 32, 34);
+  grad.addColorStop(0.0, 'rgba(255, 248, 210, 0.95)');
+  grad.addColorStop(0.45, 'rgba(254, 240, 138, 0.42)');
+  grad.addColorStop(1.0, 'rgba(254, 240, 138, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.userData.shared = true;
+  sharedHeadlightBeamTex = tex;
+  return tex;
+}
+
+export function disposeVehicleFactorySharedResources(): void {
+  if (sharedHeadlightBeamTex) {
+    sharedHeadlightBeamTex.dispose();
+    sharedHeadlightBeamTex = null;
+  }
+  if (sharedHeadlightBeamGeo) {
+    sharedHeadlightBeamGeo.dispose();
+    sharedHeadlightBeamGeo = null;
+  }
+}
+
+export function attachVehicleHeadlightBeam(
+  parent: THREE.Object3D,
+  frontX: number,
+  isBike: boolean,
+  registry?: THREE.MeshBasicMaterial[]
+): void {
+  if (!sharedHeadlightBeamGeo) {
+    sharedHeadlightBeamGeo = new THREE.PlaneGeometry(1, 1);
+    sharedHeadlightBeamGeo.rotateX(-Math.PI / 2);
+  }
+  const tex = getVehicleHeadlightBeamTexture();
+  const beamMat = new THREE.MeshBasicMaterial({
+    map: tex ?? undefined,
+    color: 0xfef3c7,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  beamMat.userData.mutable = true;
+  registry?.push(beamMat);
+  const beam = new THREE.Mesh(sharedHeadlightBeamGeo, beamMat);
+  beam.name = 'vehicle_headlight_beam';
+  const len = isBike ? 3.2 : 4.4;
+  const wid = isBike ? 1.35 : 2.25;
+  beam.scale.set(len, 1, wid);
+  beam.position.set(frontX + len * 0.45, 0.045, 0);
+  parent.add(beam);
 }
 
 export function buildRealisticCar(host: VehicleFactoryHost, color: number, isMpv: boolean): { group: THREE.Group; wheels: THREE.Object3D[] } {
@@ -186,6 +258,7 @@ function buildCarLights(host: VehicleFactoryHost, car: THREE.Group, mats: Return
     host.addBox(0.1, 0.05, 0.12, halfL + 0.06, 0.53, lz * 1.18, turnMat, car, false, false);
     host.addBox(0.1, 0.13, 0.32, -halfL - 0.06, 0.62, lz, tlMat, car, false, false);
   }
+  attachVehicleHeadlightBeam(car, halfL + 0.05, false, host.vehicleHeadlightMats);
   const exhaustTip = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.16, 10), chromeMat);
   exhaustTip.rotation.z = Math.PI / 2;
   exhaustTip.position.set(-halfL - 0.1, 0.22, 0.44);
@@ -233,6 +306,7 @@ export function buildRealisticMotorbike(host: VehicleFactoryHost, bodyColor: num
   buildMotorbikeWheels(host, bike, mats, wheels);
   buildMotorbikeBody(host, bike, mats);
   buildMotorbikeControls(host, bike, mats);
+  attachVehicleHeadlightBeam(bike, 0.85, true, host.vehicleHeadlightMats);
   buildMotorbikeRider(host, bike, helmetColor);
 
   return { group: bike, wheels };

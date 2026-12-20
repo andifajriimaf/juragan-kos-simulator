@@ -39,6 +39,8 @@ export interface EnvironmentBuilderHost {
   neighborRoofRunoff?: NeighborRoofRunoffRefs | null;
   porchBulbMats?: THREE.MeshStandardMaterial[];
   porchLights?: THREE.PointLight[];
+  cozyWindowMats?: THREE.MeshStandardMaterial[];
+  tvWindowMats?: THREE.MeshStandardMaterial[];
   addRainWetExt?(mat: THREE.Material | null | undefined): void;
   mat(color: number, roughness?: number, map?: THREE.Texture, mutable?: boolean): THREE.MeshStandardMaterial;
   addBox(
@@ -254,7 +256,7 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
   // Stormwater iron drainage grates (besi selokan) flush along both curbs — instanced (32 meshes -> 2 draw calls)
   const grateFrameMat = host.mat(0x334155, 0.6);
   const grateSlotMat = host.mat(0x0f172a, 0.9);
-  const grateXs = [-15, -6.5, 6.5, 16];
+  const grateXs = [-15, -9.8, -6.5, -2.6, 2.6, 6.5, 11.5, 16];
   const grateZs = [8.02, 14.42];
   const roadDummy = new THREE.Object3D();
   const grateFrameInst = new THREE.InstancedMesh(
@@ -712,16 +714,36 @@ function buildNeighborHouses(
 ): void {
   const hWoodMat = host.mat(0x7c2d12, 0.72);
   const hFrameMat = host.mat(0xf8fafc, 0.65);
-  const hGlassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.14, metalness: 0.35 });
+  const hWarmGlassMat = new THREE.MeshStandardMaterial({
+    color: 0x7dd3fc,
+    emissive: 0xfde68a,
+    emissiveIntensity: 0,
+    roughness: 0.16,
+    metalness: 0.28,
+  });
+  hWarmGlassMat.userData.mutable = true;
+  host.cozyWindowMats?.push(hWarmGlassMat);
+  const hTvGlassMat = new THREE.MeshStandardMaterial({
+    color: 0x7dd3fc,
+    emissive: 0x60a5fa,
+    emissiveIntensity: 0,
+    roughness: 0.16,
+    metalness: 0.28,
+  });
+  hTvGlassMat.userData.mutable = true;
+  host.tvWindowMats?.push(hTvGlassMat);
   const hPlinthMat = host.mat(0x64748b, 0.85);
   const hTileMat = host.mat(0xe2e8f0, 0.78);
   const hCanopyMat = host.mat(0x334155, 0.6, undefined, true);
   host.addRainWetExt?.(hCanopyMat);
-  const hLampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.75 });
+  const hLampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0 });
+  hLampMat.userData.mutable = true;
+  host.porchBulbMats?.push(hLampMat);
   const hFenceMat = host.mat(0xf1f5f9, 0.8);
 
   const hWallTex = makeWallTexture();
-  for (const h of houseConfigs) {
+  for (let hi = 0; hi < houseConfigs.length; hi++) {
+    const h = houseConfigs[hi];
     const g = new THREE.Group();
     g.position.set(h.x, 0, h.z);
     // Across-the-street houses rotate 180° so their front porch, door, & windows face the road (-Z)!
@@ -768,10 +790,13 @@ function buildNeighborHouses(
     porchLamp.position.set(-0.35, 2.56, frontZ + 0.16);
     g.add(porchLamp);
 
-    // 2 Front framed glass windows (left & right of door) with sills & cross-bars
-    for (const wx of [-h.w * 0.32, h.w * 0.22]) {
+    // 2 Front framed glass windows (left & right of door) — variasi kuning hangat & pendar TV biru saat malam
+    const frontWinXs = [-h.w * 0.32, h.w * 0.22] as const;
+    for (let wi = 0; wi < frontWinXs.length; wi++) {
+      const wx = frontWinXs[wi];
+      const winGlassMat = (hi + wi) % 3 === 1 ? hTvGlassMat : hWarmGlassMat;
       host.addBox(1.26, 1.28, 0.09, wx, 1.65, frontZ + 0.03, hFrameMat, g);
-      host.addBox(1.1, 1.12, 0.06, wx, 1.65, frontZ + 0.06, hGlassMat, g);
+      host.addBox(1.1, 1.12, 0.06, wx, 1.65, frontZ + 0.06, winGlassMat, g);
       host.addBox(0.06, 1.14, 0.08, wx, 1.65, frontZ + 0.07, hFrameMat, g);
       host.addBox(1.14, 0.06, 0.08, wx, 1.65, frontZ + 0.07, hFrameMat, g);
       host.addBox(1.38, 0.08, 0.18, wx, 1.0, frontZ + 0.08, hPlinthMat, g);
@@ -779,7 +804,7 @@ function buildNeighborHouses(
 
     // Side window + wall-mounted AC outdoor unit
     host.addBox(0.09, 1.05, 1.1, h.w / 2 + 0.03, 1.75, 0, hFrameMat, g);
-    host.addBox(0.06, 0.9, 0.96, h.w / 2 + 0.06, 1.75, 0, hGlassMat, g);
+    host.addBox(0.06, 0.9, 0.96, h.w / 2 + 0.06, 1.75, 0, hWarmGlassMat, g);
     host.addBox(0.28, 0.44, 0.62, -h.w / 2 - 0.14, 2.25, 0.8, hFrameMat, g);
 
     // Low front yard fence + potted shrubs flanking the porch
@@ -852,5 +877,38 @@ function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
   );
   lampGlobe.position.set(-7.2, 4.38, 7.26);
   host.scene.add(lampGlobe);
+
+  // Tiang PLN/PJU pendukung di sisi timur & seberang + kabel udara PLN melengkung (THREE.Line, 0 castShadow)
+  const auxPoles: readonly [number, number][] = [
+    [-20.5, 6.22],
+    [8.2, 6.22],
+    [22.0, 6.22],
+  ];
+  const auxPoleGeo = new THREE.CylinderGeometry(0.075, 0.105, 4.6, 10);
+  for (const [px, pz] of auxPoles) {
+    const auxPole = new THREE.Mesh(auxPoleGeo, poleMat);
+    auxPole.position.set(px, 2.3, pz);
+    host.scene.add(auxPole);
+    host.addBox(0.46, 0.07, 0.07, px, 4.35, pz, poleMat, host.scene, false, false);
+  }
+  const cableMat = new THREE.LineBasicMaterial({ color: 0x1e293b });
+  const poleChainXs = [-20.5, -7.2, 8.2, 22.0];
+  for (let ci = 0; ci < poleChainXs.length - 1; ci++) {
+    const x0 = poleChainXs[ci];
+    const x1 = poleChainXs[ci + 1];
+    for (const zOff of [-0.16, 0.16]) {
+      const pts: THREE.Vector3[] = [];
+      const segs = 10;
+      for (let s = 0; s <= segs; s++) {
+        const u = s / segs;
+        const cx = x0 + (x1 - x0) * u;
+        const sag = 0.48 * 4 * u * (1 - u);
+        pts.push(new THREE.Vector3(cx, 4.38 - sag, 6.22 + zOff));
+      }
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+      const cable = new THREE.Line(lineGeo, cableMat);
+      host.scene.add(cable);
+    }
+  }
 }
 

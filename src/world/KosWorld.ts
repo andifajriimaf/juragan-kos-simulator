@@ -93,8 +93,10 @@ import {
 import {
   buildRealisticCar as buildRealisticCarMesh,
   buildRealisticMotorbike as buildRealisticMotorbikeMesh,
+  disposeVehicleFactorySharedResources,
   type VehicleFactoryHost,
 } from './vehicleFactory';
+import { WorldAtmosphereFx } from './atmosphereFx';
 import { buildEnvironmentWorld } from './environmentBuilder';
 import {
   buildRoomDecor as buildRoomDecorGroup,
@@ -302,6 +304,7 @@ export interface RoomVisuals {
   rightWallMesh: THREE.Mesh;
   door: DoorVisual;
   bathDoor: DoorVisual;
+  doorSandals?: THREE.Group;
   ceilingLight: THREE.PointLight;
   bulbMesh: THREE.Mesh;
   bulbMat: THREE.MeshStandardMaterial;
@@ -386,6 +389,15 @@ export class KosWorld {
   private rakSepatuBlockBFloor2Group = new THREE.Group();
   private dispenserGroup = new THREE.Group();
   private jemuranGroup = new THREE.Group();
+  private jemuranClothesGroup = new THREE.Group();
+  private jemuranShirtPivots: THREE.Group[] = [];
+  private sunShaftMats: THREE.MeshBasicMaterial[] = [];
+  private tvWindowMats: THREE.MeshStandardMaterial[] = [];
+  private vehicleHeadlightMats: THREE.MeshBasicMaterial[] = [];
+  private swayTrees: { group: THREE.Group; phase: number }[] = [];
+  private atmosphereFx!: WorldAtmosphereFx;
+  private warungCookingSteam: THREE.Object3D | null = null;
+  private ambientSwayElapsed = 0;
   private yardChoreGroup = new THREE.Group();
   private floor1BasePillars = new THREE.Group();
   private floor2BasePillars = new THREE.Group();
@@ -713,6 +725,7 @@ export class KosWorld {
   constructor() {
     this.scene = new THREE.Scene();
     this.sultanFx = new SultanThemeFx(this.scene);
+    this.atmosphereFx = new WorldAtmosphereFx(this.scene);
     this.scene.background = this.weatherSky.currentSky;
     this.scene.fog = new THREE.Fog(0x9bd6f2, 28, 78);
 
@@ -760,7 +773,7 @@ export class KosWorld {
           col += vec3(1.0, 0.94, 0.80) * (pow(sdSafe, 128.0) * sdMask) * 1.45 * sunStrength;
           col += vec3(1.0, 0.86, 0.64) * (pow(sdSafe, 10.0) * sdMask) * 0.28 * sunStrength;
           col += vec3(1.0, 0.78, 0.52) * (pow(sdSafe, 3.0) * sdMask) * horizonBand * 0.22 * sunStrength;
-          // Bintang malam halus (aktif otomatis saat langit gelap & matahari terbenam)
+          // Bintang malam halus + cakram Bulan & halo lembut (0 VRAM ekstra, guard anti-NaN Metal/Adreno)
           float skyLuma = dot(topColor, vec3(0.299, 0.587, 0.114));
           float nightMask = smoothstep(0.18, 0.04, skyLuma) * smoothstep(0.12, 0.45, h) * (1.0 - clamp(sunStrength, 0.0, 1.0));
           if (nightMask > 0.01) {
@@ -768,6 +781,13 @@ export class KosWorld {
             float starHash = fract(sin(dot(starUv, vec2(127.1, 311.7))) * 43758.5453);
             float star = step(0.9965, starHash) * (0.55 + 0.45 * fract(starHash * 19.3));
             col += vec3(0.88, 0.93, 1.0) * star * nightMask * 0.9;
+            vec3 moonDir = vec3(-0.415, 0.545, -0.728);
+            float md = max(dot(dir, moonDir), 0.0);
+            float mdSafe = max(md, 1e-4);
+            float mdMask = step(1e-4, md);
+            float moonDisc = smoothstep(0.9982, 0.9989, md);
+            float moonHalo = (pow(mdSafe, 26.0) * mdMask) * 0.34 + (pow(mdSafe, 6.0) * mdMask) * 0.08;
+            col += (vec3(0.96, 0.97, 1.0) * moonDisc * 1.15 + vec3(0.76, 0.86, 1.0) * moonHalo) * nightMask;
           }
           // Redupkan bagian bawah cakrawala secara halus agar menyatu dengan fog tanah
           if (dir.y < 0.0) {
@@ -1675,6 +1695,8 @@ export class KosWorld {
       set neighborRoofRunoff(v) { self.neighborRoofRunoff = v; },
       porchBulbMats: this.porchBulbMats,
       porchLights: this.porchLights,
+      cozyWindowMats: this.cozyWindowMats,
+      tvWindowMats: this.tvWindowMats,
       addRainWetExt: (mat) => self.addRainWetExt(mat),
       mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
@@ -1690,6 +1712,7 @@ export class KosWorld {
     // Bayangan kontak lembut di pangkal pohon supaya tidak terlihat melayang.
     addPropContactShadow(g, 0, 0, 0.9 * scale);
     this.treeModelMounts.push({ group: g, scale });
+    this.swayTrees.push({ group: g, phase: x * 0.73 + z * 0.41 });
     this.colliders.push({
       minX: x - 0.38 * scale,
       maxX: x + 0.38 * scale,
@@ -1919,7 +1942,7 @@ export class KosWorld {
 
     this.buildRoomVipExtras(cx, baseY, divZ, backZ, isVipB, parent, floor, addColliders);
 
-    const { frontWallGroup, doorPivot, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, leakDropsGroup, leakDrops, brokenAlertSprite } = this.buildRoomFront(cx, idx, roomNum, wallCream, darkWoodMat, woodMat, parent, baseY, isVipB, bathCenterZ, addColliders, floor, block);
+    const { frontWallGroup, doorPivot, doorSandals, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, leakDropsGroup, leakDrops, brokenAlertSprite } = this.buildRoomFront(cx, idx, roomNum, wallCream, darkWoodMat, woodMat, parent, baseY, isVipB, bathCenterZ, addColliders, floor, block);
 
     const { furnitureMeshes, slotMeshes, fanBlades } = this.buildRoomFurniture(cx, idx, baseY, divZ, bedExt, isVipB, parent, darkWoodMat, woodMat, backZ, addColliders, floor, block);
     this.buildRoomDecor(cx, idx, baseY, divZ, parent, darkWoodMat, furnitureMeshes, slotMeshes, frontWallGroup);
@@ -1938,6 +1961,7 @@ export class KosWorld {
       rightWallMesh,
       door: { pivot: doorPivot, targetAngle: 0, currentAngle: 0 },
       bathDoor: { pivot: bathDoorPivot, targetAngle: 0, currentAngle: 0 },
+      doorSandals,
       ceilingLight,
       bulbMesh,
       bulbMat,
@@ -1987,6 +2011,7 @@ export class KosWorld {
       bedModelGroups: this.bedModelGroups,
       lightSwitchMounts: this.lightSwitchMounts,
       fanModelGroups: this.fanModelGroups,
+      sunShaftMats: this.sunShaftMats,
       mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
       sheetMat: (roomIndex, role, roughness) => this.bedSheetMaterial(roomIndex, role, roughness),
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
@@ -2020,6 +2045,8 @@ export class KosWorld {
         rakSepatuBlockBFloor2Group: this.rakSepatuBlockBFloor2Group,
         dispenserGroup: this.dispenserGroup,
         jemuranGroup: this.jemuranGroup,
+        jemuranClothesGroup: this.jemuranClothesGroup,
+        jemuranShirtPivots: this.jemuranShirtPivots,
         secondFloorGroup: this.secondFloorGroup,
         blockBGroup: this.blockBGroup,
         blockBSecondFloorGroup: this.blockBSecondFloorGroup,
@@ -2096,6 +2123,7 @@ export class KosWorld {
         secondFloorGroup: this.secondFloorGroup,
         floor2BasePillars: this.floor2BasePillars,
         get starterVerandaMat() { return self.starterVerandaMat; },
+        porchBulbMats: this.porchBulbMats,
         get floor2RightRailMesh() { return self.floor2RightRailMesh; },
         set floor2RightRailMesh(v) { self.floor2RightRailMesh = v; },
         mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
@@ -2904,6 +2932,7 @@ export class KosWorld {
     }
     if (!this.warungEmbers || this.warungEmbers.parent === null) {
       this.warungEmbers = this.warungTendaGroup.getObjectByName('warung_embers') ?? null;
+      this.warungCookingSteam = this.warungTendaGroup.getObjectByName('warung_cooking_steam') ?? null;
     }
     if (!this.warungClosedBadge || this.warungClosedBadge.parent === null) {
       this.warungClosedBadge = this.warungTendaGroup.getObjectByName('warung_closed_badge') ?? null;
@@ -3083,6 +3112,7 @@ export class KosWorld {
   private getVehicleFactoryHost(): VehicleFactoryHost {
     return {
       isMobileGpu: this.isMobileGpu,
+      vehicleHeadlightMats: this.vehicleHeadlightMats,
       mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
         this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
@@ -3483,6 +3513,55 @@ export class KosWorld {
     );
     this.updateTerraceWallClock(state.timeOfDay, Boolean(state.yardDecor?.jam_dinding));
     this.updateTerraceHangingPot(elapsed, Boolean(state.yardDecor?.pot_gantung));
+    this.atmosphereFx.update(
+      dt,
+      state.timeOfDay,
+      raining,
+      this.weatherSky.isSnowing,
+      playerPos.x,
+      playerPos.z
+    );
+    this.updateAmbientWindAndSteam(dt, raining);
+  }
+
+  /** Animasi zero-alloc: pohon bergoyang angin, jemuran bergoyang & diangkat saat hujan, serta uap masakan Warung Bu Dewi. */
+  private updateAmbientWindAndSteam(dt: number, isRaining: boolean): void {
+    this.ambientSwayElapsed += dt;
+    const t = this.ambientSwayElapsed;
+    const windAmp = isRaining ? 0.042 : 0.016;
+    const windFreq = isRaining ? 2.6 : 1.25;
+    for (let i = 0; i < this.swayTrees.length; i++) {
+      const tr = this.swayTrees[i];
+      tr.group.rotation.z = Math.sin(t * windFreq + tr.phase) * windAmp;
+      tr.group.rotation.x = Math.cos(t * windFreq * 0.8 + tr.phase) * windAmp * 0.55;
+    }
+
+    // Baju jemuran bergoyang angin & otomatis diangkat/sembunyi saat hujan deras
+    this.jemuranClothesGroup.visible = !isRaining;
+    if (!isRaining && this.jemuranGroup.visible) {
+      for (let i = 0; i < this.jemuranShirtPivots.length; i++) {
+        this.jemuranShirtPivots[i].rotation.x = Math.sin(t * 2.1 + i * 1.15) * 0.14;
+      }
+    }
+
+    // Kepulan uap masakan Warung Bu Dewi saat warung buka & Bu Dewi hadir (ikut visibilitas bara api)
+    if (this.warungCookingSteam) {
+      const steamOn = Boolean(this.warungEmbers?.visible);
+      this.warungCookingSteam.visible = steamOn;
+      if (steamOn) {
+        const puffs = this.warungCookingSteam.children;
+        for (let i = 0; i < puffs.length; i++) {
+          const puff = puffs[i] as THREE.Mesh;
+          const ph = ((t * 0.72 + (typeof puff.userData.phase === 'number' ? puff.userData.phase : i)) % 1.0);
+          puff.position.y = ph * 0.95;
+          puff.position.x = (i - 2) * 0.04 + Math.sin(t * 1.8 + i * 1.3) * 0.08 * ph;
+          const sc = 0.65 + ph * 0.9;
+          puff.scale.setScalar(sc);
+          const m = puff.material as THREE.MeshBasicMaterial;
+          m.opacity = (1 - ph) * 0.34;
+        }
+      }
+    }
   }
 
   private _wallCutawayHost: WallCutawayHost | null = null;
@@ -3649,7 +3728,11 @@ export class KosWorld {
       get streetLight() { return self.streetLight; },
       get nightLampHalos() { return self.nightLampHalos; },
       get cozyWindowMats() { return self.cozyWindowMats; },
+      get tvWindowMats() { return self.tvWindowMats; },
       get porchBulbMats() { return self.porchBulbMats; },
+      get sunShaftMats() { return self.sunShaftMats; },
+      get vehicleHeadlightMats() { return self.vehicleHeadlightMats; },
+      get clouds() { return self.clouds; },
       get playerRig() { return self.playerRig; },
       get streetWalkers() { return self.streetWalkers; },
       get laundryCustomerVisuals() { return self.laundryCustomerVisuals; },
@@ -4638,6 +4721,8 @@ export class KosWorld {
   public dispose(): void {
     this.feedback.dispose(this.scene);
     this.clouds.dispose();
+    this.atmosphereFx.dispose();
+    disposeVehicleFactorySharedResources();
     this.rain.dispose();
     this.nightLampHalos.dispose();
     this.interactRingView.dispose();

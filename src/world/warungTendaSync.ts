@@ -95,6 +95,28 @@ export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
   embers.name = 'warung_embers';
   g.add(embers);
 
+  // Pool 5 puff uap masakan hangat di atas wajan Warung Bu Dewi (zero-alloc saat animasi di KosWorld)
+  const steamGroup = new THREE.Group();
+  steamGroup.name = 'warung_cooking_steam';
+  steamGroup.position.set(0.95, 1.06, 0.35);
+  steamGroup.visible = false;
+  const steamGeo = new THREE.SphereGeometry(0.1, 7, 6);
+  for (let si = 0; si < 5; si++) {
+    const puff = new THREE.Mesh(
+      steamGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xf8fafc,
+        transparent: true,
+        opacity: 0.26,
+        depthWrite: false,
+      })
+    );
+    puff.position.set((si - 2) * 0.05, si * 0.18, (si % 2 === 0 ? 1 : -1) * 0.04);
+    puff.userData.phase = si * 1.25;
+    steamGroup.add(puff);
+  }
+  g.add(steamGroup);
+
   const buDewi = new THREE.Group();
   buDewi.name = 'bu_dewi_npc';
   buDewi.position.set(0.1, 0, -0.35);
