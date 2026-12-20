@@ -76,8 +76,9 @@ lalu dikeluarkan dengan pola yang sama:
    kamar penghuni (`src/ui/tenantRoomPrivacy.ts`: `stepOutOfRoom`, `isTenantPhysicallyInRoom`,
    `requestTenantRoomPermission`, `checkTenantRoomPrivacy`), pemasangan router WiFi
    (`src/ui/routerInstallFx.ts`), animasi pembangunan ekspansi
-   (`src/ui/expansionConstructionBanner.ts`), & keluhan spontan
-   (`src/game/tenant/spontaneousComplaint.ts`).
+   (`src/ui/expansionConstructionBanner.ts`), keluhan spontan
+   (`src/game/tenant/spontaneousComplaint.ts`), & update pemain per frame
+   (`src/ui/playerAudioEnergy.ts`).
 
 ## Sisa pekerjaan `KosWorld`
 

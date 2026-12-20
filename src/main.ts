@@ -192,6 +192,10 @@ import {
   tickSpontaneousComplaintState,
   type SpontaneousComplaintHost,
 } from './game/tenant/spontaneousComplaint';
+import {
+  updatePlayerAudioAndEnergyState,
+  type PlayerAudioEnergyHost,
+} from './ui/playerAudioEnergy';
 import type { LaundryCamView } from './controls/camera';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
@@ -5492,82 +5496,43 @@ class JuraganKosGame {
     }, 2400);
   }
 
+  private _playerAudioEnergyHost: PlayerAudioEnergyHost | null = null;
+
+  /** Update pemain per frame (gerak, ambience, energi) — isinya di `./ui/playerAudioEnergy.ts`. */
   private updatePlayerAudioAndEnergy(dt: number, prevPx: number, prevPz: number): boolean {
-    this.controls.movementLocked = this.world.isPlayerMovementLocked();
-    this.controls.update(
-      dt,
-      this.elapsed,
-      this.world.fillAllColliders(this.combinedColliders),
-      this.state,
-      this.checkRoadCrossing,
-      this.handleRoadCrossingHonk
-    );
-    if (this.introWalkActive) {
-      // Auto-walk Juragan smoothly from the outside sidewalk through the gate into the yard!
-      const targetZ = 3.72;
-      if (this.controls.playerPos.z > targetZ) {
-        this.controls.playerPos.z = Math.max(targetZ, this.controls.playerPos.z - dt * 1.95);
-        this.controls.charFacingYaw = Math.PI;
-        this.world.setPlayerWalking(true);
-      } else {
-        this.world.setPlayerWalking(false);
-      }
+    let host = this._playerAudioEnergyHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get controls() { return self.controls; },
+        get world() { return self.world; },
+        get state() { return self.state; },
+        get elapsed() { return self.elapsed; },
+        get timeSpeed() { return self.timeSpeed; },
+        get combinedColliders() { return self.combinedColliders; },
+        get introWalkActive() { return self.introWalkActive; },
+        get isStarted() { return self.started; },
+        get isModalOpen() { return self.modalOpen; },
+        get isDialogueVisible() { return self.dialogue.visible; },
+        get isPhoneVisible() { return self.phone.visible; },
+        get elEnergyFill() { return self.elEnergyFill; },
+        get elJoyBase() { return self.elJoyBase; },
+        get elJoyKnob() { return self.elJoyKnob; },
+        get elTouchSprint() { return self.elTouchSprint; },
+        get lastEnergyPct() { return self.lastEnergyPct; },
+        set lastEnergyPct(v) { self.lastEnergyPct = v; },
+        get lastSprintVisual() { return self.lastSprintVisual; },
+        set lastSprintVisual(v) { self.lastSprintVisual = v; },
+        get lastSprintLockedVisual() { return self.lastSprintLockedVisual; },
+        set lastSprintLockedVisual(v) { self.lastSprintLockedVisual = v; },
+        checkRoadCrossing: (x, z) => self.checkRoadCrossing(x, z),
+        handleRoadCrossingHonk: () => self.handleRoadCrossingHonk(),
+        updateAutoCloseDoors: () => this.updateAutoCloseDoors(),
+        checkTenantRoomPrivacy: (d) => this.checkTenantRoomPrivacy(d),
+      };
+      this._playerAudioEnergyHost = host;
     }
-    const moveStep = Math.hypot(this.controls.playerPos.x - prevPx, this.controls.playerPos.z - prevPz);
-    const isWalkingNow = this.started && !this.controls.isSitting && moveStep > 0.004;
-    const pzNow = this.controls.playerPos.z;
-    const pxNow = this.controls.playerPos.x;
-    const isIndoorsNow = pzNow < -3.55 || (pxNow > 16.0 && pxNow < 21.3 && pzNow > 0.7 && pzNow < 4.4);
-    const surfaceNow = isIndoorsNow || pzNow < -1.1 ? 'tile' : pzNow >= 5.9 ? 'road' : 'grass';
-    const moveSpeedRatio = dt > 0.001 ? (moveStep / dt) / 3.8 : 1;
-    sfx.updateAmbience(
-      dt,
-      this.state.timeOfDay,
-      this.state.weather ?? 'sunny',
-      isWalkingNow,
-      isIndoorsNow,
-      surfaceNow,
-      moveSpeedRatio,
-      this.timeSpeed
-    );
-    const uiOverlayOpen = !this.started || this.modalOpen || this.dialogue.visible || this.phone.visible;
-    sfx.setDucking(uiOverlayOpen);
-    const passingVeh = this.started && !isIndoorsNow && pzNow >= 2.2
-      ? this.world.getPassingVehicleSound(pxNow, pzNow)
-      : null;
-    sfx.updateTrafficAudio(dt, this.started && !isIndoorsNow && pzNow >= 2.2, passingVeh);
-    this.updateAutoCloseDoors();
-    this.checkTenantRoomPrivacy(dt);
-    this.controls.canSprint = (this.state.energy ?? 100) > 8;
-    const isSprintingNow = this.started && isWalkingNow && this.controls.isSprinting;
-    if (isSprintingNow) {
-      // Gentle realistic stamina drain while sprinting (~2.1% energy/sec; stops automatically at 8%)
-      this.state.energy = Math.max(8, (this.state.energy ?? 100) - dt * 2.1);
-      const pct = Math.round(this.state.energy);
-      if (this.elEnergyFill && pct !== this.lastEnergyPct) {
-        this.lastEnergyPct = pct;
-        this.elEnergyFill.style.width = `${pct}%`;
-      }
-    } else if (this.controls.isSitting && (this.state.energy ?? 100) < 100) {
-      this.state.energy = Math.min(100, (this.state.energy ?? 100) + dt * 5.5);
-      const pct = Math.round(this.state.energy);
-      if (this.elEnergyFill && pct !== this.lastEnergyPct) {
-        this.lastEnergyPct = pct;
-        this.elEnergyFill.style.width = `${pct}%`;
-      }
-    }
-    if (isSprintingNow !== this.lastSprintVisual) {
-      this.lastSprintVisual = isSprintingNow;
-      this.elJoyBase?.classList.toggle('sprinting', isSprintingNow);
-      this.elJoyKnob?.classList.toggle('sprinting', isSprintingNow);
-    }
-    const locked = this.controls.sprintLocked;
-    if (this.elTouchSprint && locked !== this.lastSprintLockedVisual) {
-      this.lastSprintLockedVisual = locked;
-      this.elTouchSprint.classList.toggle('active', locked);
-      this.elTouchSprint.textContent = locked ? '🏃 Lari: ON' : '🏃 Lari';
-    }
-    return isSprintingNow;
+    return updatePlayerAudioAndEnergyState(host, dt, prevPx, prevPz);
   }
 
   private updateTitleCamera(): void {
