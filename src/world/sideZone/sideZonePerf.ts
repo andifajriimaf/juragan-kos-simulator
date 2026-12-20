@@ -16,6 +16,30 @@ const SIDE_ZONE_FOG_RANGE: Readonly<Record<GraphicsPresetId, { readonly near: nu
 };
 
 /**
+ * Lepas resource GPU ekstra di scene zona samping sebelum `zone.dispose()`:
+ * - `Light.shadow.map` (WebGLRenderTarget bayangan tidak di-dispose oleh `disposeObject3D`)
+ * - `InstancedMesh.dispose()` (buffer `instanceMatrix`/`instanceColor`)
+ */
+export function disposeSideZoneGpuExtras(scene: THREE.Scene): void {
+  scene.traverse((obj) => {
+    if (obj instanceof THREE.Light && 'shadow' in obj) {
+      const shadow = (obj as THREE.DirectionalLight | THREE.SpotLight).shadow;
+      if (shadow?.map) {
+        shadow.map.dispose();
+        shadow.map = null;
+      }
+      if (shadow?.mapPass) {
+        shadow.mapPass.dispose();
+        shadow.mapPass = null;
+      }
+    }
+    if (obj instanceof THREE.InstancedMesh) {
+      obj.dispose();
+    }
+  });
+}
+
+/**
  * Terapkan 3 Preset Grafis (Hemat / Standar / Tinggi) ke scene zona samping manapun
  * (`LeftLotZone` maupun `MarketZone`) secara aman tanpa realokasi buffer partikel.
  */

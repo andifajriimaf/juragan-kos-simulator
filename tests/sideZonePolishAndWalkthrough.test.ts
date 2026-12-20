@@ -3,6 +3,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import {
   applyGraphicsPresetToScene,
+  disposeSideZoneGpuExtras,
   SIDE_ZONE_IDLE_DISPOSE_HEMAT_MS,
   SIDE_ZONE_IDLE_DISPOSE_MOBILE_MS,
   SideZoneIdleDisposer,
@@ -150,6 +151,32 @@ test('SideZoneLightOcclusion memudarkan atap/pohon penghalang tanpa mengubah mat
   occ.update(secondScene, playerRoot, playerPos, camPos, false);
   occ.clearForScene(scene);
   assert.equal(canopy.userData.__sideOccFadeMat, undefined, 'klon material fade harus di-dispose walau bukan cachedScene');
+});
+
+test('disposeSideZoneGpuExtras melepaskan shadow.map lampu & buffer InstancedMesh sebelum unload zona', () => {
+  const scene = new THREE.Scene();
+  const sun = new THREE.DirectionalLight(0xffffff, 1);
+  let shadowDisposed = false;
+  sun.shadow.map = {
+    dispose: () => {
+      shadowDisposed = true;
+    },
+  } as unknown as THREE.WebGLRenderTarget;
+  scene.add(sun);
+
+  const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 4);
+  let instDisposed = false;
+  const origDispose = inst.dispose.bind(inst);
+  inst.dispose = () => {
+    instDisposed = true;
+    origDispose();
+  };
+  scene.add(inst);
+
+  disposeSideZoneGpuExtras(scene);
+  assert.equal(shadowDisposed, true);
+  assert.equal(sun.shadow.map, null);
+  assert.equal(instDisposed, true);
 });
 
 test('playActionJuice & triggerActionHaptic aman di lingkungan tanpa DOM/vibrate', () => {

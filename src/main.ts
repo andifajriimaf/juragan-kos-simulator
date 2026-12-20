@@ -7,6 +7,7 @@ import { LeftLotZone } from './world/sideZone/leftLotScene';
 import { MarketZone } from './world/sideZone/marketScene';
 import {
   applyGraphicsPresetToScene,
+  disposeSideZoneGpuExtras,
   SideZoneIdleDisposer,
   SideZoneLightOcclusion,
 } from './world/sideZone/sideZonePerf';
@@ -6065,6 +6066,7 @@ class JuraganKosGame {
       this.sideZoneDisposer.shouldDispose('left_lot', this.activeZone, this.graphicsPreset, this.isMobileDevice, now)
     ) {
       this.sideZoneOcclusion.clearForScene(this.leftLotZone.scene);
+      disposeSideZoneGpuExtras(this.leftLotZone.scene);
       this.leftLotZone.dispose();
       this.leftLotZone = null;
       this.leftLotPortalMarker = null;
@@ -6075,6 +6077,7 @@ class JuraganKosGame {
       this.sideZoneDisposer.shouldDispose('market', this.activeZone, this.graphicsPreset, this.isMobileDevice, now)
     ) {
       this.sideZoneOcclusion.clearForScene(this.marketZone.scene);
+      disposeSideZoneGpuExtras(this.marketZone.scene);
       this.marketZone.dispose();
       this.marketZone = null;
       this.marketPortalMarker = null;
