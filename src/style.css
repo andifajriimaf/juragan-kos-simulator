@@ -10932,6 +10932,9 @@ body.controls-left-handed #carry-plant-bar {
 .hud-obj-arrow.hidden {
   display: none;
 }
+body.auto-landscape-rotated .hud-obj-arrow {
+  position: absolute;
+}
 .obj-arrow-chev {
   display: inline-block;
   color: #fbbf24;

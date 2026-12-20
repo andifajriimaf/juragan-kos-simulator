@@ -6275,12 +6275,14 @@ class JuraganKosGame {
     this._objArrowVec.applyMatrix4(this.camera.matrixWorldInverse);
     const behind = this._objArrowVec.z > 0;
     this._objArrowVec.set(target.x, target.y, target.z).project(this.camera);
+    const stageW = document.body.clientWidth || window.innerWidth;
+    const stageH = document.body.clientHeight || window.innerHeight;
     const arrow = computeOffscreenArrow(
       this._objArrowVec.x,
       this._objArrowVec.y,
       behind,
-      window.innerWidth,
-      window.innerHeight
+      stageW,
+      stageH
     );
     if (!arrow.visible) {
       if (this.lastObjArrowKey !== 'hidden') {
