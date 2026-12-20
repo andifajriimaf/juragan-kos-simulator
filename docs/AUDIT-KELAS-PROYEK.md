@@ -74,8 +74,9 @@ lalu dikeluarkan dengan pola yang sama:
    Sudah keluar: `bindUI` (kini delegasi tipis ke binding per bagian: HUD, layar
    judul, input dunia), `updateAutoCloseDoors` (`src/ui/autoCloseDoors.ts`), & privasi
    kamar penghuni (`src/ui/tenantRoomPrivacy.ts`: `stepOutOfRoom`, `isTenantPhysicallyInRoom`,
-   `requestTenantRoomPermission`, `checkTenantRoomPrivacy`), & pemasangan router WiFi
-   (`src/ui/routerInstallFx.ts`).
+   `requestTenantRoomPermission`, `checkTenantRoomPrivacy`), pemasangan router WiFi
+   (`src/ui/routerInstallFx.ts`), & animasi pembangunan ekspansi
+   (`src/ui/expansionConstructionBanner.ts`).
 
 ## Sisa pekerjaan `KosWorld`
 

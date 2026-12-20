@@ -184,6 +184,10 @@ import {
   type TenantRoomPrivacyHost,
 } from './ui/tenantRoomPrivacy';
 import { triggerRouterInstallFx, type RouterInstallFxHost } from './ui/routerInstallFx';
+import {
+  triggerExpansionConstructionFx,
+  type ExpansionConstructionHost,
+} from './ui/expansionConstructionBanner';
 import type { LaundryCamView } from './controls/camera';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
@@ -3595,107 +3599,25 @@ class JuraganKosGame {
     sfx.playPlace();
   }
 
+  private _expansionConstructionHost: ExpansionConstructionHost | null = null;
+
+  /** Animasi pembangunan/renovasi ekspansi — isinya di `./ui/expansionConstructionBanner.ts`. */
   private triggerExpansionConstruction(
     kind: ConstructionKind,
     label: string,
     durationSec: number = CONSTRUCTION_DURATION_SEC,
   ) {
-    const focus = this.world.playConstructionAnimation(kind);
-    this.controls.startCinematicOrbit(
-      focus.targetX,
-      focus.targetY,
-      focus.targetZ,
-      focus.radius,
-      focus.height,
-      durationSec,
-    );
-    sfx.playRepair();
-
-    // Floating construction progress banner on HUD with optional Skip button
-    document.getElementById('hud-build-progress')?.remove();
-    const banner = document.createElement('div');
-    banner.id = 'hud-build-progress';
-    banner.className = 'hud-build-progress';
-    const actionVerb =
-      kind === 'cat_bangunan'
-        ? 'Mengecat'
-        : kind === 'fasad_mewah'
-          ? 'Merenovasi'
-          : kind === 'tema_kos'
-            ? 'Mengganti'
-            : kind === 'rak_sepatu' || kind === 'dispenser_bersama' || kind === 'fasilitas'
-              ? 'Memasang'
-              : 'Membangun';
-    banner.innerHTML = `
-      <div class="hud-build-head">
-        <div class="hud-build-title">🏗️ ${actionVerb} ${escapeHtml(label)}...</div>
-        <button type="button" class="hud-build-skip" id="btn-skip-construction">Lewati</button>
-      </div>
-      <div class="hud-build-track"><div class="hud-build-fill" id="hud-build-fill"></div></div>
-    `;
-    document.body.appendChild(banner);
-
-    let finished = false;
-    const startAt = performance.now();
-    const durationMs = durationSec * 1000;
-    const hammerDelays = [400, 1250, 2150, 3050, 3950, 4650].filter((ms) => ms < durationMs - 300);
-    const timers: number[] = [];
-    for (const ms of hammerDelays) {
-      timers.push(window.setTimeout(() => {
-        if (!finished) sfx.playPlace();
-      }, ms));
+    let host = this._expansionConstructionHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get world() { return self.world; },
+        get controls() { return self.controls; },
+        toast: (msg, variant) => this.toast(msg, variant),
+      };
+      this._expansionConstructionHost = host;
     }
-
-    const finishConstruction = (skipped: boolean) => {
-      if (finished) return;
-      finished = true;
-      for (const tid of timers) window.clearTimeout(tid);
-      banner.remove();
-      if (skipped) {
-        this.world.cancelConstructionAnimation();
-        this.controls.stopCinematicOrbit();
-      }
-      sfx.playBell();
-      if (kind === 'lahan_baru') {
-        this.toast(
-          `🎉 ${label} selesai dibangun! Fitur baru terbuka: warga yang lewat di jalan kadang menawarkan Promo Furnitur Keliling (-30%)!`,
-        );
-      } else if (kind === 'lift') {
-        this.toast(`🎉 ${label} siap dipakai! Penghuni & Juragan kini bisa naik-turun lewat Lift Kaca!`);
-      } else if (kind === 'laundry' || kind === 'laundry_mewah') {
-        this.toast(`🎉 ${label} selesai dibangun & siap melayani pelanggan!`);
-      } else if (kind === 'fasad_mewah') {
-        this.toast(`✨ ${label} selesai! Tiang marmer, lampu LED, & fasad mewah aktif!`);
-      } else if (kind === 'tema_kos') {
-        this.toast(`🎨 ${label} berhasil diterapkan ke seluruh bangunan kos!`);
-      } else if (kind === 'cat_bangunan') {
-        this.toast(`🎨 ${label} selesai! Tampilan bangunan kos makin segar!`);
-      } else if (kind === 'taman_mewah' || kind === 'kolam_mewah' || kind === 'yard_decor') {
-        this.toast(`🌿 ${label} selesai dibangun di halaman kos! Makin asri & nyaman!`);
-      } else if (kind === 'rak_sepatu' || kind === 'dispenser_bersama' || kind === 'fasilitas') {
-        this.toast(`🔧 ${label} selesai dipasang & langsung aktif untuk seluruh penghuni!`);
-      } else {
-        this.toast(`🎉 ${label} resmi selesai dibangun! Kamar baru siap disewakan, Juragan!`);
-      }
-    };
-
-    document.getElementById('btn-skip-construction')?.addEventListener('click', () => {
-      sfx.playClick();
-      finishConstruction(true);
-    });
-
-    const tickBar = () => {
-      if (finished) return;
-      const pct = Math.min(100, Math.round(((performance.now() - startAt) / durationMs) * 100));
-      const fill = document.getElementById('hud-build-fill');
-      if (fill) fill.style.width = `${pct}%`;
-      if (pct < 100) {
-        window.requestAnimationFrame(tickBar);
-      } else {
-        finishConstruction(false);
-      }
-    };
-    window.requestAnimationFrame(tickBar);
+    triggerExpansionConstructionFx(host, kind, label, durationSec);
   }
 
   /** Animasi pasang Router WiFi: sorot router di dinding teras + gelombang sinyal (bukan animasi bangun gedung). */
