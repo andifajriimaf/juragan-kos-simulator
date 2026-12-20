@@ -1,0 +1,889 @@
+// Callback aplikasi HP Juragan (WA, Toko, Staf, Tanaman, Pinjaman, Tema, Tugas).
+// Dipindah dari `main.ts` supaya orkestrator tidak lagi memegang aturan bisnis HP.
+// Teks, harga, urutan cek, dan angka TIDAK diubah — hanya sumber `this` diganti host.
+
+import type { GameState, KosThemeId, RoomState, StaffId, WallPaintId, YardDecorId } from '../../types.ts';
+import type { PhoneCallbacks } from './JuraganPhoneUI.ts';
+import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
+import { sfx } from '../../audio/index.ts';
+import {
+  EXTERIOR_PAINT_CATALOG,
+  FURNITURE_CATALOG,
+  GLOBAL_UPGRADES,
+  formatRp as formatRupiah,
+  getWallPaint,
+  roomHasBed,
+} from '../../data/data.ts';
+import {
+  blockBFloor2MissingRequirements,
+  blockBMissingRequirements,
+  canBuildBlockBFloor2,
+  canBuildFloor2,
+  canBuildLift,
+  canBuyFasadMewah,
+  canBuyRakSepatu,
+  canBuyTamanMewah,
+  canBuyWifiPro,
+  canHireKosGuard,
+  canOpenBlockB,
+  canUpgradeLaundryMewah,
+  fasadMewahMissingRequirements,
+  floor2MissingRequirements,
+  isBuildingPainted,
+  isHiddenUpgrade,
+  kosGuardMissingRequirements,
+  laundryMewahMissingRequirements,
+  liftMissingRequirements,
+  rakSepatuMissingRequirements,
+  wifiProMissingRequirements,
+} from '../../game/progressionRules.ts';
+import { applyGlobalUpgradeRentAdjustment, applyRoomUpgradeRentAdjustment, resolveRentNegotiation } from '../../game/economy/rentUpgrade.ts';
+import { shouldGuardBuyBedFirst } from '../../game/core/qaResilience.ts';
+import { syncPhoneBadgeSeen } from '../../game/core/phoneBadge.ts';
+import { createRoom } from '../../game/save/saveState.ts';
+import { ensureStoryProgress, getCurrentPlayerLevel } from '../../story/story.ts';
+import { ACHIEVEMENTS } from '../../story/achievements.ts';
+import {
+  BILLING_CYCLE_DAYS,
+  ECONOMY_CONFIG,
+  computeMinInstallment,
+  getRatingTierInfo,
+  loanBalanceAfterBorrow,
+  nextRentBillDay,
+} from '../../data/economyConfig.ts';
+import { supplyPackCost } from '../../game/economy/supplyService.ts';
+import { getWhatsAppThreadKey } from './whatsAppTab.ts';
+
+type Tenant = NonNullable<RoomState['tenant']>;
+type RatingSource = 'routine' | 'upgrade' | 'story' | 'cleanliness' | 'satisfaction';
+type BankCategory = 'sewa' | 'usaha' | 'belanja' | 'perbaikan' | 'lainnya';
+
+/** Kemampuan orkestrator yang dipakai callback HP (antarmuka sempit, pola host-interface). */
+export interface PhoneCallbacksHost {
+  readonly state: GameState;
+  toast(msg: string, variant?: 'ok' | 'warn' | 'danger'): void;
+  clampRating(delta: number, source?: RatingSource): void;
+  logBankTx(title: string, amount: number, category: BankCategory): void;
+  syncAndSave(): void;
+  save(): void;
+  updateHUD(): void;
+  ensureRisk(): NonNullable<GameState['risk']>;
+  ensureDailyChores(): NonNullable<GameState['dailyChores']>;
+  adjustTenantSatisfaction(t: Tenant, delta: number): void;
+  adjustReputation(delta: number): void;
+  portraitImageForTenant(t: { name: string; archetypeLabel?: string; shirtColor?: number; skinColor?: number }): string;
+
+  // Aplikasi HP
+  closePhone(): void;
+  refreshPhone(): void;
+  renderPhone(): void;
+  openPhone(tab: 'home' | 'wa' | 'calendar' | 'tugas' | 'peta' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' | 'rival'): void;
+  openRoomsModal(roomId?: number): void;
+  openTenantModal(roomIndex: number): void;
+  openAdoptPetModal(kind: 'cat' | 'dog', price: number): void;
+  openLaundryPanelModal(): void;
+  openSideBusinessModal(): void;
+  setModalOpen(open: boolean): void;
+  setControlsEnabled(enabled: boolean): void;
+  checkExpansionReminders(): void;
+
+  // Dunia & pemain
+  playerPos(): { x: number; z: number };
+  playPlayerGesture(gesture: 'celebrate', duration?: number): void;
+  spawnPlayerFeedback(kind: 'cash'): void;
+  performYardChore(): void;
+  startCarryingPlant(kind: 'bonsai' | 'maple'): void;
+  triggerExpansionConstruction(kind: string, label: string, duration?: number): void;
+  triggerRouterInstall(label: string): void;
+  ensureRoomsAligned(): void;
+
+  // Alur lain yang tetap tinggal di orkestrator
+  resolvePaidComplaint(roomIndex: number): void;
+  claimWishReward(roomIndex: number): void;
+  sendRentReminderWa(roomIndex: number): void;
+  handleBuDewiWaAction(roomIndex: number, action: 'accept' | 'decline' | 'cancel'): void;
+  notifyDoorPackageWa(): void;
+  buyOrEquipKosTheme(themeId: KosThemeId): void;
+  buyYardDecor(decorId: YardDecorId): void;
+  claimWeeklyChallenge(): void;
+  payLebaranThr(): void;
+  maybeShowBab6Ending(): void;
+  hireLaundryStaff(): void;
+  negotiateStaffSalary(id: StaffId, offer: number): void;
+  payStaffArrears(): void;
+}
+
+/** Ketuk baris Tugas Harian: langsung kerjakan atau arahkan ke lokasinya. */
+function handleDailyTaskTap(host: PhoneCallbacksHost, taskId: DailyTaskId): void {
+  const st = host.state;
+  const chores = host.ensureDailyChores();
+  if (taskId === 'sweep') {
+    if (chores.sweptMorning) {
+      sfx.playClick();
+      host.toast('Sapu halaman pagi sudah beres hari ini ✓');
+      return;
+    }
+    if (st.timeOfDay >= 14) {
+      sfx.playAlert();
+      host.toast('Sapu halaman dikerjakan pagi (sebelum 14.00) — besok pagi ya!', 'warn');
+      return;
+    }
+    host.closePhone();
+    host.performYardChore();
+    return;
+  }
+  if (taskId === 'water') {
+    if (chores.wateredAfternoon) {
+      sfx.playClick();
+      host.toast('Siram tanaman & rapikan teras sore sudah beres hari ini ✓');
+      return;
+    }
+    if (st.timeOfDay < 14) {
+      sfx.playAlert();
+      host.toast('Siram tanaman & rapikan teras bisa dikerjakan sore (mulai 14.00).', 'warn');
+      return;
+    }
+    host.closePhone();
+    host.performYardChore();
+    return;
+  }
+  if (taskId === 'coffee') {
+    if (chores.coffeeSoldCount >= 3) {
+      sfx.playClick();
+      host.toast('Traktir kopi sudah 3× hari ini ✓');
+      return;
+    }
+    const roomIdx = st.rooms.findIndex((r) => Boolean(r.tenant));
+    if (roomIdx < 0) {
+      sfx.playAlert();
+      host.toast('Belum ada penghuni — isi kamar dulu buat traktir kopi hangat.', 'warn');
+      return;
+    }
+    host.closePhone();
+    host.openTenantModal(roomIdx);
+    return;
+  }
+  // Antar paket Ojol/COD ke kamar penghuni.
+  if (chores.codDelivered) {
+    sfx.playClick();
+    host.toast('Paket COD hari ini sudah diantar ✓');
+    return;
+  }
+  const order = st.ojolOrder;
+  if (!order || !order.active) {
+    sfx.playAlert();
+    host.toast('Belum ada paket Ojol/COD buat diantar hari ini.', 'warn');
+    return;
+  }
+  const room = st.rooms[order.roomIndex];
+  if (!order.pickedUp) {
+    host.closePhone();
+    sfx.playClick();
+    host.toast(
+      `Ambil dulu paket ${order.itemLabel} di gerbang depan, lalu antar ke Kamar ${room?.id ?? order.roomIndex + 101}.`,
+      'warn'
+    );
+    return;
+  }
+  if (order.placedAtDoor) {
+    host.closePhone();
+    sfx.playClick();
+    host.toast(
+      `Paket sudah di depan pintu Kamar ${room?.id ?? order.roomIndex + 101} — buka HP → WA buat kabari ${order.tenantName}.`
+    );
+    return;
+  }  host.closePhone();
+  if (room?.tenant) host.openTenantModal(order.roomIndex);
+  else host.toast(`Antar ${order.itemLabel} ke Kamar ${room?.id ?? order.roomIndex + 101}.`, 'warn');
+}
+
+function phoneWaCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
+  return {
+    onResolvePaidComplaint: (roomIdx) => host.resolvePaidComplaint(roomIdx),
+    onClaimWishReward: (roomIdx) => host.claimWishReward(roomIdx),
+    onOpenShop: () => host.openPhone('shop'),
+    onSendRentReminder: (roomIdx) => host.sendRentReminderWa(roomIdx),
+    onResolveRentNegotiation: (roomIdx, decision) => {
+      const room = host.state.rooms[roomIdx];
+      const avatar = room?.tenant ? host.portraitImageForTenant(room.tenant) : '';
+      const res = resolveRentNegotiation(host.state, roomIdx, decision, avatar);
+      if (!res.ok) return;
+      sfx.playClick();
+      if (res.toastText) {
+        host.toast(res.toastText, res.outcome === 'will_move_out' ? 'warn' : 'ok');
+      }
+      host.syncAndSave();
+      host.refreshPhone();
+    },
+    onBuDewiWaAction: (roomIdx, action) => host.handleBuDewiWaAction(roomIdx, action),
+    onQuickReplyWa: (msgId, replyText) => {
+      const msg = (host.state.whatsappMessages || []).find((m) => m.id === msgId);
+      if (!msg || msg.replyText) return;
+      msg.replyText = replyText;
+      msg.read = true;
+      syncPhoneBadgeSeen(host.state);
+      const room = msg.roomIndex >= 0 ? host.state.rooms[msg.roomIndex] : undefined;
+      if (room?.tenant && room.tenant.name === msg.senderName) {
+        host.adjustTenantSatisfaction(room.tenant, 1);
+      }
+      sfx.playClick();
+      host.toast(`Balasan WA ke ${msg.senderName} terkirim ✓✓`, 'ok');
+      host.save();
+      host.updateHUD();
+      host.renderPhone();
+    },
+    onNotifyDoorPackage: () => host.notifyDoorPackageWa(),
+    onMarkWaRead: (threadKey?: string) => {
+      if (threadKey) {
+        (host.state.whatsappMessages || []).forEach((m) => {
+          if (getWhatsAppThreadKey(m) === threadKey) m.read = true;
+        });
+        syncPhoneBadgeSeen(host.state);
+      } else {
+        const spWa = ensureStoryProgress(host.state);
+        spWa.waOpenedCount = (spWa.waOpenedCount ?? 0) + 1;
+      }
+      host.updateHUD();
+      host.save();
+    },
+  };
+}
+
+function phoneTaskCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
+  return {
+    onTapDailyTask: (taskId) => handleDailyTaskTap(host, taskId),
+  };
+}
+
+function phoneShopCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
+  return {
+    onBuyPaint: (roomIdx, pid) => {
+      const paint = getWallPaint(pid);
+      const room = host.state.rooms[roomIdx];
+      if (room && room.wallPaint !== pid && host.state.money >= paint.price) {
+        if (shouldGuardBuyBedFirst(host.state, paint.price, false)) {
+          sfx.playAlert();
+          host.toast('Simpan modal untuk beli Kasur dulu ya Juragan, supaya kamar pertama bisa langsung disewa!', 'warn');
+          return;
+        }
+        host.state.money -= paint.price;
+        room.wallPaint = pid;
+        if (pid !== 'krem') host.clampRating(0.15);
+        if (paint.price > 0) host.logBankTx(`Cat ${paint.name} (K.${room.id})`, -paint.price, 'belanja');
+        sfx.playPlace();
+        const rentRes = applyRoomUpgradeRentAdjustment(host.state, roomIdx, `Cat ${paint.name}`, {
+          wallPaint: pid,
+          avatarUrl: room.tenant ? host.portraitImageForTenant(room.tenant) : '',
+        });
+        host.toast(rentRes.toastText ?? `Kamar ${room.id} dicat ${paint.name}!`);
+        host.syncAndSave();
+        host.refreshPhone();
+      }
+    },
+    onInstallStock: (roomIdx, id) => {
+      const item = FURNITURE_CATALOG.find((c) => c.id === id);
+      const room = host.state.rooms[roomIdx];
+      if (item && room && !room.furniture[id] && (host.state.inventory[id] ?? 0) > 0) {
+        host.state.inventory[id] -= 1;
+        room.furniture[id] = true;
+        host.clampRating(item.ratingBonus);
+        sfx.playPlace();
+        const rentRes = applyRoomUpgradeRentAdjustment(host.state, roomIdx, item.name, {
+          furnitureId: id,
+          avatarUrl: room.tenant ? host.portraitImageForTenant(room.tenant) : '',
+        });
+        host.toast(
+          rentRes.toastText ??
+            `${item.name} terpasang di K.${room.id}! Sewa ${formatRupiah(rentRes.newRent)}/10 hari.`
+        );
+        host.syncAndSave();
+        host.refreshPhone();
+      }
+    },
+    onBuyFurniture: (roomIdx, id) => {
+      const item = FURNITURE_CATALOG.find((c) => c.id === id);
+      const room = host.state.rooms[roomIdx];
+      if (item && room && !room.furniture[id] && host.state.money >= item.price) {
+        if (!host.state.testMode && (id === 'ac' || id === 'kasur_mewah')) {
+          const req = room.tenant?.complaint;
+          const hasMatchingReq = Boolean(req && !req.resolved && req.kind === id);
+          const prospect = host.state.prospectiveTenant;
+          const wantedByProspect = Boolean(
+            prospect &&
+              !room.tenant &&
+              ((id === 'ac' && (prospect.needsAC || prospect.preferredFurniture.includes('ac'))) ||
+                (id === 'kasur_mewah' && prospect.preferredFurniture.includes('kasur_mewah')))
+          );
+          if (!hasMatchingReq && !wantedByProspect) {
+            sfx.playAlert();
+            host.toast(
+              `${item.name} hanya bisa dipasang saat penghuni kamar ini memintanya lewat WA (setelah lantai terisi penuh).`,
+              'warn'
+            );
+            return;
+          }
+        }
+        const isBed = id === 'kasur' || id === 'kasur_mewah';
+        if (shouldGuardBuyBedFirst(host.state, item.price, isBed)) {
+          sfx.playAlert();
+          host.toast('Simpan modal untuk beli Kasur dulu ya Juragan, supaya kamar pertama bisa langsung disewa!', 'warn');
+          return;
+        }
+        host.state.money -= item.price;
+        room.furniture[id] = true;
+        host.clampRating(item.ratingBonus);
+        host.logBankTx(`Beli ${item.name} (K.${room.id})`, -item.price, 'belanja');
+        sfx.playPlace();
+        const rentRes = applyRoomUpgradeRentAdjustment(host.state, roomIdx, item.name, {
+          furnitureId: id,
+          avatarUrl: room.tenant ? host.portraitImageForTenant(room.tenant) : '',
+        });
+        host.toast(
+          rentRes.toastText ?? `${item.name} terpasang di K.${room.id}! Sewa ${formatRupiah(rentRes.newRent)}/10 hari.`
+        );
+        host.syncAndSave();
+        host.refreshPhone();
+      }
+    },
+    onBuyExteriorPaint: (paintId) => {
+      const paint = EXTERIOR_PAINT_CATALOG.find((p) => p.id === paintId);
+      if (!paint) return;
+      if ((host.state.exteriorPaint || 'default') === paintId) return;
+      if (host.state.money < paint.price) {
+        sfx.playAlert();
+        host.toast(`Saldo belum cukup untuk cat luar ${paint.name} (${formatRupiah(paint.price)}).`, 'warn');
+        return;
+      }
+      const wasUncleaned = !isBuildingPainted(host.state);
+      if (paint.price > 0) {
+        host.state.money -= paint.price;
+        host.logBankTx(`Cat Luar Kos: ${paint.name}`, -paint.price, 'belanja');
+      }
+      host.state.exteriorPaint = paintId;
+      host.clampRating(0.08);
+      host.syncAndSave();
+      host.closePhone();
+      if (wasUncleaned && paintId !== 'default') {
+        host.triggerExpansionConstruction('cat_bangunan', 'Rapikan & Cat Bangunan Kos', 3.2);
+      } else {
+        host.triggerExpansionConstruction('cat_bangunan', `Cat Luar ${paint.name}`, 2.4);
+      }
+      host.refreshPhone();
+    },
+    onTogglePromo: () => {
+      host.state.promoDiscountActive = !host.state.promoDiscountActive;
+      host.toast(
+        host.state.promoDiscountActive
+          ? 'Promo Diskon 15% Kamar Kosong AKTIF! Calon anak kos datang 2× lebih cepat.'
+          : 'Promo Diskon 15% dimatikan — harga sewa kembali normal.'
+      );
+      host.syncAndSave();
+      host.refreshPhone();
+    },
+    onBuyUpgrade: (id) => {
+      const st = host.state;
+      const upg = GLOBAL_UPGRADES.find((u) => u.id === id);
+      if (isHiddenUpgrade(id)) {
+        sfx.playAlert();
+        host.toast('Fasilitas ini belum tersedia di Toko saat ini.', 'warn');
+        return;
+      }
+      if (id === 'wifi_pro' && !canBuyWifiPro(st)) {
+        sfx.playAlert();
+        host.toast(`Router WiFi Fiber belum terbuka. Syarat: ${wifiProMissingRequirements(st).join(' + ')}.`, 'warn');
+        return;
+      }
+      if (id === 'rak_sepatu' && !canBuyRakSepatu(st)) {
+        sfx.playAlert();
+        host.toast(`Rak Sepatu belum terbuka. Syarat: ${rakSepatuMissingRequirements(st).join(' + ')}.`, 'warn');
+        return;
+      }
+      if (id === 'taman_mewah' && !canBuyTamanMewah(st)) {
+        sfx.playAlert();
+        host.toast('Rapikan & Cat Bangunan dulu sebelum membangun Taman Hias!', 'warn');
+        return;
+      }
+      if (id === 'fasad_mewah' && !canBuyFasadMewah(st)) {
+        sfx.playAlert();
+        host.toast(`Renovasi Kos Mewah Modern belum bisa dibeli. Syarat: ${fasadMewahMissingRequirements(st).join(' + ')}.`, 'warn');
+        return;
+      }
+      if (id === 'kolam_mewah' && !st.upgrades.lahan_baru) {
+        sfx.playAlert();
+        host.toast('Beli Zona Kedua (Lahan Blok B) dulu untuk membuka Kolam Koi Mewah Tengah!', 'warn');
+        return;
+      }
+      if (id === 'lantai_2' && !canBuildFloor2(st)) {
+        sfx.playAlert();
+        host.toast(`Lantai 2 belum bisa dibangun. Syarat: ${floor2MissingRequirements(st).join(' + ')}.`, 'warn');
+        return;
+      }
+      if (id === 'lahan_baru' && !canOpenBlockB(st)) {
+        sfx.playAlert();
+        host.toast(`Lahan Blok B belum bisa dibuka. Syarat: ${blockBMissingRequirements(st).join(' + ')}.`, 'warn');
+        return;
+      }
+      if (id === 'blok_b_lantai_2' && !canBuildBlockBFloor2(st)) {
+        sfx.playAlert();
+        host.toast(`Lantai 2 Blok B belum bisa dibangun. Syarat: ${blockBFloor2MissingRequirements(st).join(' + ')}.`, 'warn');
+        return;
+      }
+      if (id === 'lift' && !canBuildLift(st)) {
+        sfx.playAlert();
+        host.toast(`Lift belum bisa dipasang. Syarat: ${liftMissingRequirements(st).join(' + ')}.`, 'warn');
+        return;
+      }
+      if (id === 'laundry_mewah' && !canUpgradeLaundryMewah(st)) {
+        sfx.playAlert();
+        host.toast(`Laundry Premium belum bisa di-upgrade. Syarat: ${laundryMewahMissingRequirements(st).join(' + ')}.`, 'warn');
+        return;
+      }
+      if (upg && !st.upgrades[id] && st.money >= upg.price) {
+        st.money -= upg.price;
+        st.upgrades[id] = true;
+        host.clampRating(upg.ratingBonus);
+        host.logBankTx(`Renovasi: ${upg.name}`, -upg.price, 'belanja');
+        if (id === 'lantai_2' && !st.rooms.some((r) => r.id === 201)) {
+          st.rooms.push(createRoom(201, 2, 'A', false, false), createRoom(202, 2, 'A', false, false), createRoom(203, 2, 'A', false, false));
+        }
+        if (id === 'lahan_baru' && !st.rooms.some((r) => r.id === 301)) {
+          st.rooms.push(createRoom(301, 1, 'B', false, false), createRoom(302, 1, 'B', false, false), createRoom(303, 1, 'B', false, false));
+        }
+        if (id === 'blok_b_lantai_2' && !st.rooms.some((r) => r.id === 401)) {
+          st.rooms.push(createRoom(401, 2, 'B', false, false), createRoom(402, 2, 'B', false, false), createRoom(403, 2, 'B', false, false));
+        }
+        host.ensureRoomsAligned();
+        if (id === 'fasad_mewah') {
+          applyGlobalUpgradeRentAdjustment(st, 'Fasad Mewah', (t) => host.portraitImageForTenant(t));
+        }
+        host.syncAndSave();
+        host.closePhone();
+        if (id === 'lantai_2' || id === 'lahan_baru' || id === 'blok_b_lantai_2' || id === 'lift' || id === 'laundry_mewah') {
+          host.triggerExpansionConstruction(id, upg.name);
+        } else if (id === 'wifi_pro') {
+          host.triggerRouterInstall(upg.name);
+        } else if (id === 'fasad_mewah' || id === 'kolam_mewah') {
+          host.triggerExpansionConstruction(id, upg.name, 3.4);
+        } else if (id === 'taman_mewah') {
+          host.triggerExpansionConstruction('taman_mewah', upg.name, 3.0);
+        } else if (id === 'rak_sepatu' || id === 'dispenser_bersama') {
+          host.triggerExpansionConstruction(id, upg.name, 2.4);
+        } else {
+          host.triggerExpansionConstruction('fasilitas', upg.name, 2.4);
+        }
+        host.refreshPhone();
+      }
+    },
+    onOpenSideBusiness: () => {
+      host.closePhone();
+      if (host.state.sideBusiness === 'laundry') {
+        host.openLaundryPanelModal();
+      } else {
+        host.openSideBusinessModal();
+      }
+    },
+  };
+}
+
+function phoneStaffCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
+  return {
+    onClaimAchievement: (achId) => {
+      const ach = ACHIEVEMENTS.find((a) => a.id === achId);
+      if (!ach || !ach.isUnlocked(host.state)) return;
+      const sp = ensureStoryProgress(host.state);
+      if (!sp.claimedAchievements) sp.claimedAchievements = [];
+      if (sp.claimedAchievements.includes(achId)) return;
+      sp.claimedAchievements.push(achId);
+      syncPhoneBadgeSeen(host.state);
+      host.state.money += ach.rewardMoney;
+      host.state.totalEarned += ach.rewardMoney;
+      host.clampRating(ach.rewardRating);
+      host.logBankTx(`Prestasi: ${ach.title}`, ach.rewardMoney, 'lainnya');
+      sfx.playCash();
+      host.playPlayerGesture('celebrate', 1.25);
+      host.spawnPlayerFeedback('cash');
+      host.toast(`Prestasi "${ach.title}" diklaim! +${formatRupiah(ach.rewardMoney)} & +${ach.rewardRating.toFixed(2)}★`);
+      host.syncAndSave();
+      host.refreshPhone();
+    },
+    onAdoptPetCat: () => {
+      if (host.state.hasPetCat || host.state.money < 150_000) return;
+      host.closePhone();
+      host.openAdoptPetModal('cat', 150_000);
+    },
+    onAdoptPetDog: () => {
+      if (host.state.hasPetDog || host.state.money < 150_000) return;
+      host.closePhone();
+      host.openAdoptPetModal('dog', 150_000);
+    },
+    onHireStaff: () => {
+      if (host.state.staffHired) return;
+      if (!canHireKosGuard(host.state)) {
+        sfx.playAlert();
+        host.toast(`Belum bisa rekrut Kang Ujang. Syarat: ${kosGuardMissingRequirements(host.state).join(' + ')}.`, 'warn');
+        return;
+      }
+      if (host.state.money < 2_500_000) return;
+      host.state.money -= 2_500_000;
+      host.state.staffHired = true;
+      host.clampRating(0.2);
+      host.logBankTx('Rekrut Kang Ujang (Staf Penjaga Kos)', -2_500_000, 'belanja');
+      sfx.playCash();
+      host.playPlayerGesture('celebrate', 1.1);
+      host.toast('Kang Ujang resmi bergabung menjaga & membersihkan halaman kos setiap hari!');
+      host.syncAndSave();
+      host.refreshPhone();
+    },
+    onHireLaundryStaff: () => {
+      host.hireLaundryStaff();
+    },
+    onNegotiateStaffSalary: (id, offer) => {
+      host.negotiateStaffSalary(id, offer);
+    },
+    onPayStaffArrears: () => {
+      host.payStaffArrears();
+    },
+  };
+}
+
+function phonePlantCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
+  return {
+    onBuyPlant: (kind) => {
+      const price = kind === 'maple' ? 180_000 : 75_000;
+      if (host.state.money < price) {
+        sfx.playAlert();
+        host.toast('Uang kurang untuk beli tanaman hias!', 'danger');
+        return;
+      }
+      host.state.money -= price;
+      if (!host.state.plantStock) host.state.plantStock = { bonsai: 0, maple: 0 };
+      host.state.plantStock[kind] = (host.state.plantStock[kind] || 0) + 1;
+      host.logBankTx(kind === 'maple' ? 'Beli Japanese Maple' : 'Beli Pohon Bonsai', -price, 'belanja');
+      sfx.playCash();
+      host.syncAndSave();
+      host.closePhone();
+      host.startCarryingPlant(kind);
+      host.toast(
+        `${kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai'} sudah di tangan! Jalan ke titik halaman lalu klik "Taruh di Sini".`
+      );
+    },
+    onPlacePlant: (kind) => {
+      if (!host.state.plantStock || (host.state.plantStock[kind] || 0) <= 0) {
+        sfx.playAlert();
+        host.toast('Stok tanaman habis — beli dulu di Toko Online!', 'warn');
+        return;
+      }
+      host.closePhone();
+      host.startCarryingPlant(kind);
+      host.toast(
+        `Membawa ${kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai'} — jalan ke lokasi halaman lalu klik "Taruh di Sini"!`
+      );
+    },
+    onRemoveNearestPlant: () => {
+      const list = host.state.customPlants || [];
+      if (list.length === 0) return;
+      const p = host.playerPos();
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      list.forEach((item, i) => {
+        const d = Math.hypot(item.x - p.x, item.z - p.z);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
+      });
+      const [removed] = list.splice(bestIdx, 1);
+      if (!host.state.plantStock) host.state.plantStock = { bonsai: 0, maple: 0 };
+      host.state.plantStock[removed.kind] = (host.state.plantStock[removed.kind] || 0) + 1;
+      sfx.playClick();
+      host.toast(`${removed.kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai'} dicabut & dikembalikan ke stok!`);
+      host.syncAndSave();
+    },
+  };
+}
+
+function phoneLoanTakeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
+  return {
+    onBuyKosMelati: () => {
+      const st = host.state;
+      const sp = ensureStoryProgress(st);
+      if (sp.kosMelatiBought) return;
+      if (getCurrentPlayerLevel(st) < 7) {
+        sfx.playAlert();
+        host.toast('Akuisisi Kos Melati baru terbuka di Level 7 (babak Rival Juragan Somad)!', 'warn');
+        return;
+      }
+      const price = st.testMode ? 0 : ECONOMY_CONFIG.kosMelati.buyoutPrice;
+      if (st.money < price) {
+        sfx.playAlert();
+        host.toast(`Saldo belum cukup ${formatRupiah(price)} untuk akuisisi Kos Melati!`, 'warn');
+        return;
+      }
+      st.money -= price;
+      if (price > 0) host.logBankTx('Akuisisi Lahan Kos Melati (Seberang)', -price, 'belanja');
+      sp.kosMelatiBought = true;
+      sp.kosMelatiDefeated = true;
+      sp.rivalSomadStage = Math.max(sp.rivalSomadStage ?? 0, 3);
+      host.clampRating(0.35, 'story');
+      host.adjustReputation(15);
+      sfx.playCash();
+      host.toast('Lahan Kos Melati resmi diakuisisi! Kamu sekarang penguasa properti RT 04!');
+      host.syncAndSave();
+      host.refreshPhone();
+      host.maybeShowBab6Ending();
+    },
+    onTakeLoan: (kind) => {
+      const st = host.state;
+      const risk = host.ensureRisk();
+      if (risk.loanBalance > 0) {
+        host.toast('Lunasi dulu pinjaman aktif sebelum mengajukan lagi.', 'warn');
+        return;
+      }
+      const tier = getRatingTierInfo(st.rating);
+      if ((kind === 'bank' || kind === 'kur') && !tier.loanAllowed) {
+        sfx.playAlert();
+        host.toast('Bank menolak pinjaman karena Rating < 2,5★! Tersisa opsi Rentenir (20%/bln).', 'danger');
+        return;
+      }
+      const amt =
+        kind === 'kur'
+          ? 2_500_000
+          : kind === 'bank'
+            ? ECONOMY_CONFIG.debt.bankLoanAmount
+            : ECONOMY_CONFIG.debt.sharkLoanAmount;
+      const rate =
+        kind === 'kur'
+          ? 0.05
+          : kind === 'bank'
+            ? ECONOMY_CONFIG.debt.bankMonthlyInterestRate
+            : ECONOMY_CONFIG.debt.sharkMonthlyInterestRate;
+      st.money += amt;
+      risk.loanBalance = loanBalanceAfterBorrow(amt, rate);
+      risk.loanSource = kind;
+      risk.loanInterestRate = rate;
+      host.logBankTx(
+        kind === 'kur'
+          ? 'Pencairan Kredit KUR Modal Lantai 2 (Bunga 5%/bln)'
+          : kind === 'bank'
+            ? 'Pencairan Pinjaman Bank/RT (Bunga 10%/bln)'
+            : 'Pinjaman Rentenir Darurat (Bunga 20%/bln)',
+        amt,
+        'lainnya'
+      );
+      sfx.playCash();
+      host.toast(
+        kind === 'kur'
+          ? `Kredit KUR ${formatRupiah(amt)} cair! Langsung bangun Lantai 2 di Toko, total cicilan ${formatRupiah(risk.loanBalance)}.`
+          : `Pinjaman ${formatRupiah(amt)} cair! Total kewajiban: ${formatRupiah(risk.loanBalance)}.`,
+        kind === 'kur' ? 'ok' : 'warn'
+      );
+      host.syncAndSave();
+    },
+    onToggleLoanAutoDebit: () => {
+      const risk = host.ensureRisk();
+      risk.loanAutoDebit = !risk.loanAutoDebit;
+      host.toast(
+        risk.loanAutoDebit
+          ? '🏦 Auto-Debit Cicilan Bulanan AKTIF — cicilan minimal otomatis terpotong tiap 30 hari jika saldo cukup.'
+          : '🏦 Auto-Debit Cicilan Bulanan dimatikan (kembali bayar manual di m-Banking).'
+      );
+      host.syncAndSave();
+    },
+  };
+}
+
+function phoneRepayCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
+  return {
+    onRepayLoan: (amount?: number) => {
+      const risk = host.ensureRisk();
+      if (risk.loanBalance <= 0) return;
+      const minInstallment = computeMinInstallment(risk.loanBalance);
+      let pay: number;
+      if (typeof amount === 'number' && Number.isFinite(amount)) {
+        const requested = Math.round(amount);
+        if (requested <= 0) {
+          sfx.playAlert();
+          host.toast('Masukkan nominal cicilan yang valid!', 'warn');
+          return;
+        }
+        pay = Math.min(requested, risk.loanBalance);
+        if (pay < minInstallment) {
+          sfx.playAlert();
+          host.toast(`Minimal cicilan ${formatRupiah(minInstallment)}!`, 'warn');
+          return;
+        }
+        if (host.state.money < pay) {
+          sfx.playAlert();
+          host.toast(`Saldo kas kurang (${formatRupiah(Math.max(0, host.state.money))}) untuk cicil ${formatRupiah(pay)}!`, 'warn');
+          return;
+        }
+      } else {
+        if (host.state.money < risk.loanBalance) {
+          sfx.playAlert();
+          host.toast(`Saldo kas belum cukup untuk melunasi ${formatRupiah(risk.loanBalance)}. Pilih Nyicil dulu ya!`, 'warn');
+          return;
+        }
+        pay = risk.loanBalance;
+      }
+      host.state.money -= pay;
+      risk.loanBalance -= pay;
+      const isFull = risk.loanBalance <= 0;
+      host.logBankTx(isFull ? 'Pelunasan Utang' : 'Cicilan Utang', -pay, 'lainnya');
+      if (isFull) {
+        risk.loanBalance = 0;
+        risk.loanSource = 'none';
+        // Samakan dengan auto-debit: bunga yang tersisa jangan nyangkut di utang yang sudah lunas.
+        risk.loanInterestRate = 0;
+        if (host.state.money >= 0) risk.criticalDebtStartDay = null;
+        host.toast('Alhamdulillah! Utang lunas total!');
+      } else {
+        host.toast(`Cicil utang ${formatRupiah(pay)}. Sisa utang: ${formatRupiah(risk.loanBalance)}.`);
+      }
+      sfx.playCash();
+      host.syncAndSave();
+    },
+    onBuySupplies: (kind) => {
+      const risk = host.ensureRisk();
+      const cost = host.state.testMode ? 0 : supplyPackCost(kind, Boolean(host.state.story?.ucokCourierActive));
+      if (host.state.money < cost) {
+        sfx.playAlert();
+        host.toast(`Saldo belum cukup ${formatRupiah(cost)} untuk beli stok bahan!`, 'warn');
+        return;
+      }
+      host.state.money -= cost;
+      if (kind === 'laundry') {
+        risk.laundrySupplies = (risk.laundrySupplies ?? 0) + ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits;
+        if (cost > 0) host.logBankTx('Beli Stok Deterjen & Pewangi Laundry', -cost, 'belanja');
+        host.toast(`Stok deterjen bertambah +${ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits} pakaian!`);
+      } else {
+        risk.warungSupplies = (risk.warungSupplies ?? 0) + ECONOMY_CONFIG.sideBusiness.warungSupplyPackUnits;
+        if (cost > 0) host.logBankTx('Beli Bahan Baku Dagangan Warung', -cost, 'belanja');
+        host.toast(`Stok bahan Warung bertambah +${ECONOMY_CONFIG.sideBusiness.warungSupplyPackUnits} porsi!`);
+      }
+      sfx.playCash();
+      host.syncAndSave();
+    },
+  };
+}
+
+function phoneEmergencyCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
+  return {
+    onEmergencySellFurniture: () => {
+      // Jual satu furnitur non-kasur seharga 50% harga beli.
+      for (const r of host.state.rooms) {
+        const sellable = FURNITURE_CATALOG.find(
+          (f) => f.id !== 'kasur' && f.id !== 'kasur_mewah' && r.furniture[f.id]
+        );
+        if (sellable) {
+          r.furniture[sellable.id] = false;
+          const refund = Math.round(sellable.price * ECONOMY_CONFIG.debt.sellFurnitureRefundRatio);
+          host.state.money += refund;
+          host.logBankTx(`Jual Darurat ${sellable.name} (Kamar ${r.id}, 50%)`, refund, 'lainnya');
+          if (r.tenant) host.adjustTenantSatisfaction(r.tenant, -12);
+          sfx.playCash();
+          host.toast(`Jual ${sellable.name} Kamar ${r.id} → dapat +${formatRupiah(refund)}!`);
+          host.syncAndSave();
+          return;
+        }
+      }
+      host.toast('Tidak ada furnitur non-kasur yang bisa dijual.', 'warn');
+    },
+    onEmergencyDailyRent: () => {
+      const chores = host.ensureDailyChores();
+      if (chores.emergencyDailyRentUsed) {
+        host.toast('Sewa harian darurat sudah dipakai hari ini (maks. 1×/hari).', 'warn');
+        return;
+      }
+      const emptyRoom = host.state.rooms.find((r) => !r.tenant && roomHasBed(r));
+      if (!emptyRoom) {
+        host.toast('Butuh minimal 1 kamar kosong berkasur untuk sewa harian darurat.', 'warn');
+        return;
+      }
+      chores.emergencyDailyRentUsed = true;
+      const income = ECONOMY_CONFIG.debt.dailyRentalMinIncome + (emptyRoom.furniture.ac ? 35_000 : 0);
+      host.state.money += income;
+      host.state.totalEarned += income;
+      host.logBankTx(`Sewa Harian Darurat Kamar ${emptyRoom.id}`, income, 'sewa');
+      host.clampRating(-0.04, 'routine');
+      sfx.playCash();
+      host.toast(`Kamar ${emptyRoom.id} disewakan harian +${formatRupiah(income)}!`);
+      host.syncAndSave();
+    },
+  };
+}
+
+function phoneThemeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
+  return {
+    onEmergencyAdvanceRent: () => {
+      const chores = host.ensureDailyChores();
+      if (chores.emergencyAdvanceRentUsed) {
+        host.toast('Minta bayar di muka sudah dipakai hari ini (maks. 1×/hari).', 'warn');
+        return;
+      }
+      const target = host.state.rooms.find(
+        (r) =>
+          r.tenant &&
+          r.tenant.rentStatus === 'paid' &&
+          ((r.tenant.nextBillDay ?? nextRentBillDay(host.state.day)) - host.state.day) <= BILLING_CYCLE_DAYS
+      );
+      if (!target?.tenant) {
+        host.toast(
+          `Tidak ada penghuni aktif (jatuh tempo ≤${BILLING_CYCLE_DAYS} hari) yang bisa dimintai bayar di muka.`,
+          'warn'
+        );
+        return;
+      }
+      chores.emergencyAdvanceRentUsed = true;
+      const advance = Math.round((target.tenant.agreedRent || 250_000) * 0.5);
+      host.state.money += advance;
+      host.state.totalEarned += advance;
+      target.tenant.nextBillDay = (target.tenant.nextBillDay ?? nextRentBillDay(host.state.day)) + Math.ceil(BILLING_CYCLE_DAYS / 2);
+      host.adjustTenantSatisfaction(target.tenant, ECONOMY_CONFIG.debt.advanceRentSatisfactionPenalty);
+      host.logBankTx(`Minta Bayar di Muka Kamar ${target.id} (${target.tenant.name})`, advance, 'sewa');
+      sfx.playCash();
+      host.toast(`${target.tenant.name} bayar di muka +${formatRupiah(advance)}, tapi kepuasannya turun!`, 'warn');
+      host.syncAndSave();
+    },
+    onBuyKosTheme: (themeId) => {
+      host.buyOrEquipKosTheme(themeId);
+    },
+    onBuyYardDecor: (decorId) => {
+      host.buyYardDecor(decorId);
+    },
+    onClaimWeeklyChallenge: () => {
+      host.claimWeeklyChallenge();
+    },
+    onPayLebaranThr: () => {
+      host.payLebaranThr();
+    },
+    onOpenRooms: (roomId) => {
+      host.closePhone();
+      host.openRoomsModal(roomId);
+    },
+    onClose: () => {
+      host.setModalOpen(false);
+      host.setControlsEnabled(true);
+      queueMicrotask(() => host.checkExpansionReminders());
+    },
+  };
+}
+
+/** Semua callback aplikasi HP Juragan, dirakit dari kelompok fitur di atas. */
+export function createPhoneCallbacks(host: PhoneCallbacksHost): PhoneCallbacks {
+  return {
+    ...phoneWaCallbacks(host),
+    ...phoneShopCallbacks(host),
+    ...phoneStaffCallbacks(host),
+    ...phonePlantCallbacks(host),
+    ...phoneLoanTakeCallbacks(host),
+    ...phoneRepayCallbacks(host),
+    ...phoneEmergencyCallbacks(host),
+    ...phoneThemeCallbacks(host),
+    ...phoneTaskCallbacks(host),
+  } as PhoneCallbacks;
+}
+
+/** Tipe bantu untuk pemanggil yang menyusun host. */
+export type PhoneBankCategory = 'sewa' | 'usaha' | 'belanja' | 'perbaikan' | 'lainnya';
+export type PhoneRatingSource = 'routine' | 'upgrade' | 'story' | 'cleanliness' | 'satisfaction';
+export type PhoneTenant = NonNullable<RoomState['tenant']>;
