@@ -131,7 +131,7 @@ function handlePhoneNavSection(ctx: PhoneClickCtx): boolean {
   }
   if (pick('#btn-dismiss-phone-guide')) {
     click();
-    markPhoneTourDismissed();
+    // Lewati panduan opsional hanya menutup overlay tanpa menulis PHONE_TOUR_SEEN_KEY agar tips kontekstual aplikasi tetap aktif.
     host.showPhoneGuide = false;
     host.phoneGuideStep = 0;
     host.render();

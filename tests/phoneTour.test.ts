@@ -85,6 +85,12 @@ test('screenActions & JuraganPhoneUI: mengunci semua klik/navigasi HP saat Pandu
   assert.ok(actionsSrc.includes("pick('#btn-next-phone-guide')"));
   assert.ok(actionsSrc.includes("pick('#btn-prev-phone-guide')"));
   assert.ok(actionsSrc.includes("pick('#btn-dismiss-phone-guide')"));
+  // Melewati panduan opsional (#btn-dismiss-phone-guide) tidak boleh menulis PHONE_TOUR_SEEN_KEY agar tips per-app tetap muncul.
+  const dismissBlock = actionsSrc.slice(
+    actionsSrc.indexOf("pick('#btn-dismiss-phone-guide')"),
+    actionsSrc.indexOf("pick('#btn-next-phone-guide')")
+  );
+  assert.equal(dismissBlock.includes('markPhoneTourDismissed'), false);
 
   const uiSrc = readFileSync(resolve('src/ui/phone/JuraganPhoneUI.ts'), 'utf8');
   assert.ok(uiSrc.includes("return this.activeTab === 'home' && isPhoneTourActive(this.showPhoneGuide)"));
