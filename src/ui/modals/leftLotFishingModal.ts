@@ -200,7 +200,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
     if (phase === 'cast') {
       const fullWarningHtml = bag.isFull
         ? `<div style="padding:7px 9px;border-radius:9px;background:rgba(127,29,29,0.55);border:1px solid rgba(252,165,165,0.45);font-size:11px;color:#fecaca;margin-bottom:7px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span>Tas penuh (${bag.used}/${bag.capacity})! Setor ke Kotak Kirim / Warung atau upgrade Tas di Toko.</span>
+            <span>Tas penuh (${bag.used}/${bag.capacity})! Setor dulu ke Kotak Kirim atau upgrade Tas.</span>
             ${
               bag.nextLevel
                 ? `<button id="fi-upgrade-shop" style="flex-shrink:0;padding:4px 8px;border-radius:7px;border:none;background:#f59e0b;color:#0f172a;font-size:10.5px;font-weight:800;cursor:pointer;">🛒 Upgrade</button>`

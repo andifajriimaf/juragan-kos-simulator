@@ -20,6 +20,7 @@ import {
   unlockGardenPlot,
   waterGardenPlot,
 } from '../../game/sideZone/gardenRules.ts';
+import { getBagStatus } from '../../game/sideZone/bagRules.ts';
 import { getEstimatedShippingUnitPrice } from '../../game/sideZone/shippingBinRules.ts';
 
 export type GardenBankTxCategory = 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya';
@@ -51,10 +52,9 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
   const plot = garden.plots[plotIndex];
   if (!plot) return;
 
-  const risk = host.ensureRisk();
   const plotNum = plotIndex + 1;
   const stage = getPlotVisualStage(plot);
-  const warungStock = risk.warungSupplies ?? 0;
+  const bag = getBagStatus(st);
 
   let bodyHtml = '';
 
@@ -89,7 +89,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
           <span>
             <b>${crop.name}</b>
             <small style="display:block;color:#57534e;">
-              ${crop.growDays} hari · Jual ${formatRupiah(crop.sellPrice)} / +${crop.warungPortions} porsi Warung
+              ${crop.growDays} hari · Kotak Kirim ~${formatRupiah(getEstimatedShippingUnitPrice(crop.sellPrice))}+
             </small>
           </span>
           <b style="white-space:nowrap;color:${canPlant ? '#166534' : '#b45309'};">${badgeLabel}</b>
@@ -116,22 +116,23 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
   } else if (stage === 'ready' && plot.crop) {
     const spec = GARDEN_CROPS[plot.crop];
     const shipEst = getEstimatedShippingUnitPrice(spec.sellPrice);
+    const fullNote = bag.isFull
+      ? `<div style="padding:7px 9px;border-radius:9px;background:#fef2f2;border:1px solid #fca5a5;font-size:11.5px;color:#b91c1c;">
+          Tas penuh (${bag.used}/${bag.capacity})! Setor dulu ke Kotak Kirim atau upgrade Tas.
+        </div>`
+      : '';
     bodyHtml = `
       <div style="display:flex;flex-direction:column;gap:8px;">
         <p style="margin:0;font-size:13px;color:#166534;font-weight:700;">
           ${spec.name} di Bedeng #${plotNum} sudah ranum & siap dipanen!
         </p>
-        <div style="display:flex;flex-direction:column;gap:6px;">
-          <button id="btn-garden-harvest-ship" class="btn-primary" style="width:100%;">
-            📦 Masuk Kotak Kirim (est. ${formatRupiah(shipEst)}+ · Cair Pagi)
-          </button>
-          <button id="btn-garden-harvest-sell" class="btn-secondary" style="width:100%;">
-            Jual Cepat Sekarang (+${formatRupiah(spec.sellPrice)})
-          </button>
-          <button id="btn-garden-harvest-warung" class="btn-secondary" style="width:100%;">
-            Simpan ke Stok Warung (+${spec.warungPortions} porsi · sekarang ${warungStock})
-          </button>
-        </div>
+        ${fullNote}
+        <button id="btn-garden-harvest-bag" class="btn-primary" style="width:100%;">
+          🎒 Panen ke Tas (${bag.used}/${bag.capacity}) · est. Kotak Kirim ${formatRupiah(shipEst)}+
+        </button>
+        <p style="margin:0;font-size:11px;color:#64748b;">
+          Hasil panen masuk ke Tas dulu — setor sendiri ke <b>Kotak Kirim</b> untuk cair besok pagi + bonus Bang Ucok!
+        </p>
       </div>
     `;
   } else if (plot.crop) {
@@ -180,7 +181,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       <div style="display:flex;flex-direction:column;gap:8px;">
         <div style="font-size:12px;color:#57534e;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
           <span>Saldo: <b>${formatRupiah(st.money)}</b></span>
-          <span>Stok Warung: <b>${warungStock} porsi</b> · Panen: <b>${garden.totalHarvested}×</b></span>
+          <span>🎒 Tas: <b>${bag.used}/${bag.capacity}</b> · Panen: <b>${garden.totalHarvested}×</b></span>
         </div>
         ${bodyHtml}
       </div>
@@ -261,57 +262,21 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
     host.closeModal();
   });
 
-  document.getElementById('btn-garden-harvest-ship')?.addEventListener('click', () => {
-    const res = harvestGardenPlot(st, plotIndex, 'shipping_bin');
+  document.getElementById('btn-garden-harvest-bag')?.addEventListener('click', () => {
+    const res = harvestGardenPlot(st, plotIndex, 'bag');
     if (!res.ok) {
       sfx.playAlert();
-      host.toast(res.reason ?? 'Belum siap dipanen.', 'warn');
+      host.toast(res.reason ?? 'Gagal memanen ke Tas.', 'warn');
       return;
     }
-    sfx.playShippingBox();
-    host.syncGardenVisuals();
-    host.syncShippingBinVisuals?.();
-    host.playGardenAnim?.('harvest', plotIndex, cropAnimColorHex(res.crop?.id));
-    host.syncAndSave();
-    host.refreshPhone();
-    host.toast(`Panen ${res.crop?.name ?? 'sayur'} masuk Kotak Kirim! Besok pagi Bang Ucok jemput.`);
-    host.closeModal();
-  });
-
-  document.getElementById('btn-garden-harvest-sell')?.addEventListener('click', () => {
-    const res = harvestGardenPlot(st, plotIndex, 'sell');
-    if (!res.ok) {
-      sfx.playAlert();
-      host.toast(res.reason ?? 'Belum siap dipanen.', 'warn');
-      return;
-    }
-    const earned = res.earned ?? 0;
-    if (earned > 0 && res.crop) {
-      host.logBankTx(`Panen ${res.crop.name} (Bedeng #${plotNum})`, earned, 'usaha');
-    }
-    sfx.playCash();
+    sfx.playPlace();
     host.syncGardenVisuals();
     host.playGardenAnim?.('harvest', plotIndex, cropAnimColorHex(res.crop?.id));
     host.syncAndSave();
     host.refreshPhone();
-    host.toast(`Panen ${res.crop?.name ?? 'sayur'} laku ${formatRupiah(earned)}!`);
-    host.closeModal();
-  });
-
-  document.getElementById('btn-garden-harvest-warung')?.addEventListener('click', () => {
-    const res = harvestGardenPlot(st, plotIndex, 'warung_stock');
-    if (!res.ok) {
-      sfx.playAlert();
-      host.toast(res.reason ?? 'Belum siap dipanen.', 'warn');
-      return;
-    }
-    sfx.playCheer();
-    host.syncGardenVisuals();
-    host.playGardenAnim?.('harvest', plotIndex, cropAnimColorHex(res.crop?.id));
-    host.syncAndSave();
-    host.refreshPhone();
+    const afterBag = getBagStatus(st);
     host.toast(
-      `Panen ${res.crop?.name ?? 'sayur'} masuk stok Warung (+${res.warungPortionsAdded ?? 0} porsi)!`
+      `🎒 Panen ${res.crop?.name ?? 'sayur'} masuk Tas (${afterBag.used}/${afterBag.capacity})! Setor ke Kotak Kirim untuk cair besok pagi.`
     );
     host.closeModal();
   });
