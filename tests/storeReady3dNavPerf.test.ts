@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
 import { createInitialState } from '../src/game/save/saveState.ts';
+import { getRoomCenterX } from '../src/game/tenant/tenantSchedule.ts';
 import { updateAutoCloseDoorsState, type AutoCloseDoorsHost } from '../src/ui/autoCloseDoors.ts';
 import { isPlayerOnZebraCross, isVehicleNearRoadCrossing } from '../src/world/roadTraffic.ts';
 import {
@@ -12,6 +13,7 @@ import {
   type TrafficVehicleEntity,
 } from '../src/world/streetTrafficSystem.ts';
 import { buildFastTravelSpots } from '../src/game/core/kosMap.ts';
+import { LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from '../src/world/laundryBounds.ts';
 import {
   defaultGraphicsPresetForDevice,
   GRAPHICS_PRESET_ORDER,
@@ -103,7 +105,6 @@ test('auto-door: menghormati privasi kamar berpenghuni dari luar, tapi tetap mem
 
 test('auto-door: kamar mandi Blok B memakai posisi pintu z=-9.35 agar bisa keluar otomatis dari dalam', () => {
   const state = createInitialState();
-  // Tambahkan kamar Blok B di indeks 6 (getRoomCenterX(6) = 10.6)
   state.rooms.push({
     ...state.rooms[0],
     id: 7,
@@ -114,7 +115,7 @@ test('auto-door: kamar mandi Blok B memakai posisi pintu z=-9.35 agar bisa kelua
   });
   const roomIdx = state.rooms.length - 1;
   // Pemain berada di dalam WC Blok B mendekati pintu di z = -9.35 (cx + 0.36)
-  const playerPos = { x: 10.6 + 0.36, y: 0, z: -9.9 };
+  const playerPos = { x: getRoomCenterX(roomIdx) + 0.36, y: 0, z: -9.9 };
   const host: AutoCloseDoorsHost = {
     state,
     playerPos,
@@ -125,6 +126,42 @@ test('auto-door: kamar mandi Blok B memakai posisi pintu z=-9.35 agar bisa kelua
 
   updateAutoCloseDoorsState(host);
   assert.equal(state.rooms[roomIdx].bathDoorOpen, true);
+});
+
+test('auto-door: pintu Laundry tidak langsung terbuka ulang di titik keluar interaksi, tapi tetap buka saat mendekat ke kusen', () => {
+  const state = createInitialState();
+  state.upgrades.lahan_baru = true;
+  state.sideBusiness = 'laundry';
+  assert.ok(state.laundry);
+  const laundry = state.laundry;
+  laundry.doorOpen = false;
+
+  const basicDoorCx = (LAUNDRY_BASIC_LOT.doorMinX + LAUNDRY_BASIC_LOT.doorMaxX) * 0.5;
+  const playerPos = { x: basicDoorCx, y: 0, z: LAUNDRY_BASIC_LOT.doorZ - 0.95 };
+  const host: AutoCloseDoorsHost = {
+    state,
+    playerPos,
+    passedDoors: new Set(),
+    onDoorOpened: () => {},
+    onDoorClosed: () => {},
+  };
+
+  // Titik keluar interaksi Laundry standar (jarak 0.95m) -> tetap tertutup
+  updateAutoCloseDoorsState(host);
+  assert.equal(laundry.doorOpen, false);
+
+  // Titik keluar interaksi Laundry mewah (jarak 1.25m) -> tetap tertutup
+  state.upgrades.laundry_mewah = true;
+  const luxDoorCx = (LAUNDRY_LOT.doorMinX + LAUNDRY_LOT.doorMaxX) * 0.5;
+  playerPos.x = luxDoorCx;
+  playerPos.z = LAUNDRY_LOT.doorZ + 1.25;
+  updateAutoCloseDoorsState(host);
+  assert.equal(laundry.doorOpen, false);
+
+  // Berjalan mendekat langsung ke kusen (jarak 0.6m) -> otomatis terbuka
+  playerPos.z = LAUNDRY_LOT.doorZ + 0.6;
+  updateAutoCloseDoorsState(host);
+  assert.equal(laundry.doorOpen, true);
 });
 
 test('zebra cross: isPlayerOnZebraCross & kendaraan berhenti ramah saat pemain menyeberang', () => {

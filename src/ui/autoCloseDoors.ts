@@ -100,7 +100,9 @@ export function updateAutoCloseDoorsState(host: AutoCloseDoorsHost): void {
       if (host.passedDoors.size > 0) {
         host.passedDoors.delete('laundry_door');
       }
-      if (dist < 1.45) {
+      // Jarak buka otomatis < 0.85m agar saat pemain keluar lewat tombol interaksi
+      // (yang menempatkan pemain di ±0.95m / ±1.25m dari kusen) pintu tidak langsung terbuka ulang.
+      if (dist < 0.85) {
         laundry.doorOpen = true;
         host.passedDoors.add('laundry_door');
         anyOpened = true;
