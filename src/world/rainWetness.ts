@@ -124,25 +124,29 @@ export class RainWetness {
       }
     }
     if (surfaces.road) {
-      surfaces.road.roughness = 0.92 - w * 0.72;
-      surfaces.road.metalness = 0.03 + w * 0.24;
+      if (typeof surfaces.road.roughness === 'number') surfaces.road.roughness = 0.92 - w * 0.72;
+      if (typeof surfaces.road.metalness === 'number') surfaces.road.metalness = 0.03 + w * 0.24;
       surfaces.road.color.setRGB(1 - w * 0.3, 1 - w * 0.27, 1 - w * 0.21);
     }
     if (surfaces.roadTile) {
-      surfaces.roadTile.roughness = 0.92 - w * 0.72;
-      surfaces.roadTile.metalness = 0.03 + w * 0.24;
+      if (typeof surfaces.roadTile.roughness === 'number') surfaces.roadTile.roughness = 0.92 - w * 0.72;
+      if (typeof surfaces.roadTile.metalness === 'number') surfaces.roadTile.metalness = 0.03 + w * 0.24;
       surfaces.roadTile.color.setRGB(1 - w * 0.3, 1 - w * 0.27, 1 - w * 0.21);
     }
     for (const ym of [surfaces.yard, surfaces.yardB]) {
       if (ym) {
-        ym.roughness = 0.72 - w * 0.46;
-        ym.metalness = 0.04 + w * 0.16;
+        if (typeof ym.roughness === 'number') ym.roughness = 0.72 - w * 0.46;
+        if (typeof ym.metalness === 'number') ym.metalness = 0.04 + w * 0.16;
         ym.color.setRGB(1 - w * 0.15, 1 - w * 0.13, 1 - w * 0.1);
       }
     }
     // Atap genteng, teras & pagar: gelap + kilap tipis, naik-turun pelan mengikuti nilai basah yang sama
     for (const em of surfaces.exterior) {
       if (!em) continue;
+      // Android graphicsLite memakai MeshLambertMaterial (roughness/metalness = undefined);
+      // guard agar operasi aritmetika tidak pernah menyetel NaN ke material.
+      const hasRoughness = typeof em.roughness === 'number' && Number.isFinite(em.roughness);
+      const hasMetalness = typeof em.metalness === 'number' && Number.isFinite(em.metalness);
       if (w > 0.001) {
         let base = this.extBase.get(em);
         if (!base) {
@@ -150,13 +154,13 @@ export class RainWetness {
             r: em.color.r,
             g: em.color.g,
             b: em.color.b,
-            roughness: em.roughness,
-            metalness: em.metalness,
+            roughness: hasRoughness ? em.roughness : 0.78,
+            metalness: hasMetalness ? em.metalness : 0.04,
             appliedR: em.color.r,
             appliedG: em.color.g,
             appliedB: em.color.b,
-            appliedRoughness: em.roughness,
-            appliedMetalness: em.metalness,
+            appliedRoughness: hasRoughness ? em.roughness : 0.78,
+            appliedMetalness: hasMetalness ? em.metalness : 0.04,
           };
           this.extBase.set(em, base);
         } else {
@@ -170,23 +174,27 @@ export class RainWetness {
             base.g = em.color.g;
             base.b = em.color.b;
           }
-          if (Math.abs(em.roughness - base.appliedRoughness) > 0.01) base.roughness = em.roughness;
-          if (Math.abs(em.metalness - base.appliedMetalness) > 0.01) base.metalness = em.metalness;
+          if (hasRoughness && Math.abs(em.roughness - base.appliedRoughness) > 0.01) base.roughness = em.roughness;
+          if (hasMetalness && Math.abs(em.metalness - base.appliedMetalness) > 0.01) base.metalness = em.metalness;
         }
         em.color.setRGB(base.r * (1 - w * 0.3), base.g * (1 - w * 0.27), base.b * (1 - w * 0.21));
-        em.roughness = base.roughness * (1 - w * 0.55);
-        em.metalness = base.metalness + w * 0.14;
+        if (hasRoughness) {
+          em.roughness = base.roughness * (1 - w * 0.55);
+          base.appliedRoughness = em.roughness;
+        }
+        if (hasMetalness) {
+          em.metalness = base.metalness + w * 0.14;
+          base.appliedMetalness = em.metalness;
+        }
         base.appliedR = em.color.r;
         base.appliedG = em.color.g;
         base.appliedB = em.color.b;
-        base.appliedRoughness = em.roughness;
-        base.appliedMetalness = em.metalness;
       } else {
         const base = this.extBase.get(em);
         if (base) {
           em.color.setRGB(base.r, base.g, base.b);
-          em.roughness = base.roughness;
-          em.metalness = base.metalness;
+          if (hasRoughness) em.roughness = base.roughness;
+          if (hasMetalness) em.metalness = base.metalness;
           this.extBase.delete(em);
         }
       }
@@ -200,8 +208,8 @@ export class RainWetness {
     this.ripples = [];
     for (const [em, base] of this.extBase) {
       em.color.setRGB(base.r, base.g, base.b);
-      em.roughness = base.roughness;
-      em.metalness = base.metalness;
+      if (typeof em.roughness === 'number' && Number.isFinite(em.roughness)) em.roughness = base.roughness;
+      if (typeof em.metalness === 'number' && Number.isFinite(em.metalness)) em.metalness = base.metalness;
     }
     this.extBase.clear();
   }

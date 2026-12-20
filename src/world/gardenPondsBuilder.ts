@@ -24,7 +24,7 @@ export interface GardenPondsHost {
   readonly tamanFerns: FernSwayRef[];
   readonly kolamFerns: FernSwayRef[];
   readonly tamanButterflies: ButterflyRef[];
-  mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
+  mat(color: number, roughness?: number, map?: THREE.Texture, mutable?: boolean): THREE.MeshStandardMaterial;
   addBox(
     w: number,
     h: number,
@@ -321,7 +321,7 @@ export function buildGardenPondsGroup(
   _roofTileMat: THREE.Material
 ): void {
   const pebbleTex = makePebbleFloorTexture();
-  const basinFloorMat = host.mat(0xffffff, 0.85, pebbleTex);
+  const basinFloorMat = host.mat(0xffffff, 0.85, pebbleTex, true);
   if (!pebbleTex) basinFloorMat.color.setHex(0x134e6f);
 
   const andesiteTex = makeNaturalStoneTexture('#525b66', '#6b7280', '#334155', '#94a3b8', true, 101);
