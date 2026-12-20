@@ -300,28 +300,39 @@ export function rollFishingCatch(rngValue: number, sweetSpotHit = false): Fishin
   return pool[pool.length - 1];
 }
 
-export function performFishingCast(
-  state: GameState,
-  rngValue = Math.random(),
-  sweetSpotHit = false
-): FishingCastResult {
+/** Potong energi & kuota lemparan harian saat pemain melempar pancing (termasuk jika ikan nanti lepas). */
+export function spendFishingCastAttempt(state: GameState): FishingCheckResult {
   const check = canCastFishingLine(state);
-  if (!check.ok) {
-    return { ok: false, reason: check.reason, remainingCasts: check.remainingCasts };
-  }
+  if (!check.ok) return check;
   const f = ensureLeftLotFishing(state);
   if (!state.testMode) {
     state.energy = Math.max(0, (state.energy ?? 100) - FISHING_ENERGY_COST);
     f.castsToday += 1;
   }
-  const catchSpec = rollFishingCatch(rngValue, sweetSpotHit);
-  const weightKg = rollCatchWeightKg(catchSpec, (rngValue * 7.13) % 1);
+  const remainingCasts = state.testMode
+    ? FISHING_MAX_CASTS_PER_DAY
+    : Math.max(0, FISHING_MAX_CASTS_PER_DAY - f.castsToday);
+  return { ok: true, remainingCasts };
+}
+
+/** Catat ikan yang benar-benar berhasil ditarik (tanpa mengundi ulang & tanpa potong kuota lagi). */
+export function recordLandedFishingCatch(
+  state: GameState,
+  catchId: FishingCatchId,
+  sweetSpotHit: boolean,
+  weightKg: number
+): FishingCastResult {
+  if (!isValidFishingCatchId(catchId)) {
+    return { ok: false, reason: 'Hasil tangkapan tidak valid.', remainingCasts: 0 };
+  }
+  const f = ensureLeftLotFishing(state);
+  const catchSpec = FISHING_CATCHES[catchId];
   f.pendingCatchId = catchSpec.id;
   f.pendingSweetSpot = sweetSpotHit;
   f.pendingWeightKg = weightKg;
   if (!catchSpec.isTrash) {
     f.totalCaught += 1;
-    const prevBest = f.bestCatchId ? FISHING_CATCHES[f.bestCatchId] : null;
+    const prevBest = f.bestCatchId && isValidFishingCatchId(f.bestCatchId) ? FISHING_CATCHES[f.bestCatchId] : null;
     if (!prevBest || catchSpec.sellPrice > prevBest.sellPrice) {
       f.bestCatchId = catchSpec.id;
     }
@@ -330,6 +341,20 @@ export function performFishingCast(
     ? FISHING_MAX_CASTS_PER_DAY
     : Math.max(0, FISHING_MAX_CASTS_PER_DAY - f.castsToday);
   return { ok: true, catchSpec, weightKg, remainingCasts };
+}
+
+export function performFishingCast(
+  state: GameState,
+  rngValue = Math.random(),
+  sweetSpotHit = false
+): FishingCastResult {
+  const spent = spendFishingCastAttempt(state);
+  if (!spent.ok) {
+    return { ok: false, reason: spent.reason, remainingCasts: spent.remainingCasts };
+  }
+  const catchSpec = rollFishingCatch(rngValue, sweetSpotHit);
+  const weightKg = rollCatchWeightKg(catchSpec, (rngValue * 7.13) % 1);
+  return recordLandedFishingCatch(state, catchSpec.id, sweetSpotHit, weightKg);
 }
 
 /** Simpan hasil tangkapan ke Tas pemain (`leftLotFishing.fishStock`) dan bersihkan pendingCatchId. */

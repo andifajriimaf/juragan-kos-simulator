@@ -12,9 +12,10 @@ import {
   FISHING_ENERGY_COST,
   FISHING_MAX_CASTS_PER_DAY,
   isValidFishingCatchId,
-  performFishingCast,
+  recordLandedFishingCatch,
   rollCatchWeightKg,
   rollFishingCatch,
+  spendFishingCastAttempt,
   storeCatchInBag,
   type FishingCatchSpec,
 } from '../../game/sideZone/fishingRules.ts';
@@ -265,12 +266,13 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
       }
 
       castBtn?.addEventListener('click', () => {
-        const recheck = canCastFishingLine(host.state);
-        if (!recheck.ok) {
-          host.toast(recheck.reason ?? 'Belum bisa mancing sekarang.', 'warn');
+        const spent = spendFishingCastAttempt(host.state);
+        if (!spent.ok) {
+          host.toast(spent.reason ?? 'Belum bisa mancing sekarang.', 'warn');
           render();
           return;
         }
+        host.syncAndSave();
         sweetSpotHit = powerPos >= 0.4 && powerPos <= 0.64;
         // Pre-roll ikan target supaya kelincahan & warna animasi 3D sesuai ikan yang menyambar
         activeCatch = rollFishingCatch(Math.random(), sweetSpotHit);
@@ -442,34 +444,13 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
           progLabelEl.style.color = inGreen ? '#4ade80' : '#fbbf24';
         }
 
-        if (reelProgress >= 100) {
-          // Resmi catat lemparan & pendingCatchId di GameState (potong energi & kuota harian)
-          const rolled = performFishingCast(host.state, Math.random(), sweetSpotHit);
-          if (!rolled.ok) {
-            host.toast(rolled.reason ?? 'Gagal menarik ikan.', 'warn');
-            phase = 'cast';
-            host.setFishingAnimState('idle');
-            render();
-            return;
-          }
-          // Pastikan hasil yang disimpan persis sama dengan ikan yang tadi ditarik
-          const fState = ensureLeftLotFishing(host.state);
-          if (activeCatch) {
-            fState.pendingCatchId = activeCatch.id as FishingCatchId;
-            fState.pendingWeightKg = activeWeightKg;
-            if (
-              !activeCatch.isTrash &&
-              (!fState.bestCatchId ||
-                !isValidFishingCatchId(fState.bestCatchId) ||
-                activeCatch.sellPrice > FISHING_CATCHES[fState.bestCatchId].sellPrice)
-            ) {
-              fState.bestCatchId = activeCatch.id;
-            }
-          }
+        if (reelProgress >= 100 && activeCatch) {
+          // Catat persis ikan yang berhasil ditarik (energi & kuota sudah dipotong saat lempar)
+          recordLandedFishingCatch(host.state, activeCatch.id, sweetSpotHit, activeWeightKg);
           sfx.playSplash();
           sfx.playCheer();
           phase = 'result';
-          host.setFishingAnimState('caught', activeCatch?.rarityColorHex, 1);
+          host.setFishingAnimState('caught', activeCatch.rarityColorHex, 1);
           host.syncAndSave();
           render();
           return;
