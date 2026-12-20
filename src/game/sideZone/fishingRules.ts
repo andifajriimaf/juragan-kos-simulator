@@ -467,8 +467,12 @@ export function depositAllFishFromBagToShippingBin(state: GameState): {
   return { ok: true, totalMoved };
 }
 
-/** Buang rongsokan (sepatu tua) dari Tas agar tas rapi. */
-export function discardTrashFromBag(state: GameState, catchId: FishingCatchId): FishingResolveResult {
+/** Buang rongsokan (sepatu tua) dari Tas agar tas rapi (default 1 buah). */
+export function discardTrashFromBag(
+  state: GameState,
+  catchId: FishingCatchId,
+  qty = 1
+): FishingResolveResult {
   if (!isValidFishingCatchId(catchId)) {
     return { ok: false, reason: 'Item tidak valid.' };
   }
@@ -482,8 +486,15 @@ export function discardTrashFromBag(state: GameState, catchId: FishingCatchId): 
   if (available <= 0) {
     return { ok: false, reason: 'Tidak ada rongsokan di Tas.' };
   }
-  delete stock[catchId];
-  return { ok: true, consumedCount: available, catchSpec: spec };
+  const removeCount = Math.min(available, Math.max(1, Math.floor(Number.isFinite(qty) ? qty : 1)));
+  const remaining = available - removeCount;
+  if (remaining <= 0) {
+    delete stock[catchId];
+  } else {
+    stock[catchId] = remaining;
+  }
+  f.fishStock = stock;
+  return { ok: true, consumedCount: removeCount, catchSpec: spec };
 }
 
 export function resolveFishingCatch(
