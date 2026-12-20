@@ -85,28 +85,39 @@ function openRoomsModal(st: GameState) {
   return { cfg, choices: cfg.choices, shopCalls };
 }
 
-test('modal pilih kamar menawarkan tombol Beli hanya untuk kamar yang paling sedikit kurang', () => {
+test('modal pilih kamar: tombol keranjang hanya untuk yang WAJIB; opsional cuma disebut', () => {
   const st = makeState();
-  const { choices, shopCalls } = openRoomsModal(st);
+  // Reza wajib AC (needsAC). Cat biru & kasur springbed hanya pelengkap.
+  const { choices } = openRoomsModal(st);
   const labels = choices.map((c) => c.label);
 
-  const paintChoice = choices.find((c) => c.label.startsWith('🛒 Beli Cat Biru Langit'));
-  assert.ok(paintChoice, labels.join(' | '));
-  assert.match(paintChoice!.label, /Kamar 101/);
-  // Kamar 102 kurang 2 barang, Kamar 101 kurang 1 → rekomendasi cuma Kamar 101.
-  assert.ok(!choices.some((c) => c.label.startsWith('🛒 Beli AC')), labels.join(' | '));
-  assert.ok(
-    !choices.some((c) => c.label.startsWith('🛒 Beli Kasur Springbed')),
-    labels.join(' | ')
-  );
+  // Tidak ada tombol Beli Cat / Beli Kasur Springbed — itu opsional.
+  assert.ok(!choices.some((c) => c.label.startsWith('🛒 Beli Cat')), labels.join(' | '));
+  assert.ok(!choices.some((c) => c.label.startsWith('🛒 Beli Kasur Springbed')), labels.join(' | '));
+  // Tidak ada kekurangan wajib di kamar rekomendasi (101 punya AC) → tidak ada tombol Beli sama sekali.
+  assert.ok(!choices.some((c) => c.label.startsWith('🛒 Beli')), labels.join(' | '));
 
-  // Kamar 101 sudah memenuhi AC + kasur springbed → bisa langsung ditempati.
+  // Kamar 101 memenuhi AC → bisa langsung ditempati meski cat masih krem (opsional).
   const placeChoice = choices.find((c) => c.label.startsWith('Tempatkan di Kamar 101'));
   assert.ok(placeChoice && !placeChoice.disabled, labels.join(' | '));
 
   assert.equal(labels[labels.length - 1], 'Batalkan dulu');
-  paintChoice!.onSelect();
-  assert.deepEqual(shopCalls[0], { kind: 'paint', id: 'biru', roomIndex: 0 });
+});
+
+test('kekurangan WAJIB menampilkan tombol keranjang yang mengarah ke toko', () => {
+  const st = makeState();
+  // Cabut AC dari kedua kamar → Reza tidak bisa masuk mana pun sampai AC dibeli.
+  st.rooms[0].furniture.ac = false;
+  st.rooms[1].furniture.ac = false;
+  const { choices, shopCalls } = openRoomsModal(st);
+  const labels = choices.map((c) => c.label);
+
+  const acChoice = choices.find((c) => c.label.startsWith('🛒 Beli AC'));
+  assert.ok(acChoice, labels.join(' | '));
+  assert.match(acChoice!.label, /WAJIB/);
+  acChoice!.onSelect();
+  // Kamar rekomendasi = yang paling sedikit kurang, tie-break sewa termurah (102).
+  assert.deepEqual(shopCalls[0], { kind: 'furniture', id: 'ac', roomIndex: 1 });
 });
 
 test('setelah cat dibeli, tombol Beli Cat hilang — tidak perlu mengecat semua kamar', () => {

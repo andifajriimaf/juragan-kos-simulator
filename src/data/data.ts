@@ -495,6 +495,8 @@ interface ArchetypeTemplate {
     wishSummary: string;
     preferredPaint?: WallPaintId;
     preferredFurniture: FurnitureType[];
+    /** Furnitur yang WAJIB ada menurut calon penghuni ini (subset wishlist). Kosong = semua pelengkap. */
+    requiredFurniture?: FurnitureType[];
     needsAC: boolean;
   }[];
   excuses: string[];
@@ -549,6 +551,7 @@ const ARCHETYPES: ArchetypeTemplate[] = [
         wishSummary: 'Wajib ada AC, meja setup bagus, & suka cat Abu Modern.',
         preferredPaint: 'modern',
         preferredFurniture: ['ac', 'meja_bagus'],
+        requiredFurniture: ['ac'],
         needsAC: true,
       },
       {
@@ -556,6 +559,7 @@ const ARCHETYPES: ArchetypeTemplate[] = [
         wishSummary: 'Pengen AC, kasur springbed empuk, & cat Biru Langit.',
         preferredPaint: 'biru',
         preferredFurniture: ['ac', 'kasur_mewah'],
+        requiredFurniture: ['ac'],
         needsAC: true,
       },
     ],
@@ -611,12 +615,14 @@ const ARCHETYPES: ArchetypeTemplate[] = [
         wishSummary: 'Cari kamar ber-AC, kasur empuk, & lemari pakaian rapi.',
         preferredPaint: 'modern',
         preferredFurniture: ['ac', 'kasur_mewah', 'lemari'],
+        requiredFurniture: ['ac'],
         needsAC: true,
       },
       {
         bio: 'Kerja 9–5 disiplin, bayar sewa selalu tepat waktu asal kamar nyaman & adem.',
         wishSummary: 'Butuh AC & lemari pakaian.',
         preferredFurniture: ['ac', 'lemari'],
+        requiredFurniture: ['ac', 'lemari'],
         needsAC: true,
       },
     ],
@@ -641,6 +647,7 @@ const ARCHETYPES: ArchetypeTemplate[] = [
         wishSummary: 'Minta meja setup bagus + kipas/AC & WiFi lancar!',
         preferredPaint: 'biru',
         preferredFurniture: ['meja_bagus', 'kipas'],
+        requiredFurniture: ['meja_bagus'],
         needsAC: false,
       },
     ],
@@ -805,6 +812,7 @@ export function generateProspectiveTenant(
     wishSummary: story.wishSummary,
     preferredPaint: story.preferredPaint,
     preferredFurniture: [...story.preferredFurniture],
+    requiredFurniture: [...(story.requiredFurniture ?? [])],
     excuse: pick(tpl.excuses),
     dailyBudget: monthlyBudget, // Budget bulanan calon anak kos sesuai kamar yang tersedia
     shirtColor: pick(tpl.shirtColors),
