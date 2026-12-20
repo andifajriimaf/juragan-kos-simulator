@@ -5,7 +5,14 @@
 import type { FurnitureType, GameState, RoomState } from '../../types.ts';
 import { computeRoomRent, formatRp as formatRupiah, FURNITURE_CATALOG, getWallPaint, roomHasBed } from '../../data/data.ts';
 import { ALL_FURNITURE_TYPES } from '../../game/core/furniture.ts';
-import { clampCustomRentDelta, computeEffectiveRoomRent, getRoomBlock } from '../../game/economy/roomRent.ts';
+import {
+  clampCustomRentDelta,
+  computeBulkRoomMaintenanceSummary,
+  computeEffectiveRoomRent,
+  computeRoomClass,
+  getRoomBlock,
+  performBulkRoomMaintenance,
+} from '../../game/economy/roomRent.ts';
 import { applyManualCustomRentDelta, applyRoomUpgradeRentAdjustment } from '../../game/economy/rentUpgrade.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { sfx } from '../../audio/index.ts';
@@ -125,6 +132,25 @@ export function buildRoomsListHtml(
       : 'Tarif tinggi: pemasukan naik, tapi calon bisa menolak & kepuasan penghuni turun.';
 
   html += renderMarkupHeaderHtml(st, markupPct, markupLabel, markupNote);
+  const bulkMaint = computeBulkRoomMaintenanceSummary(st);
+  if (bulkMaint.totalItems > 0) {
+    const detailParts: string[] = [];
+    if (bulkMaint.brokenFurnitureCount > 0) detailParts.push(`${bulkMaint.brokenFurnitureCount} barang aus`);
+    if (bulkMaint.brokenLampCount > 0) detailParts.push(`${bulkMaint.brokenLampCount} lampu mati`);
+    const canAffordBulk = Boolean(st.testMode || st.money >= bulkMaint.totalCost);
+    html += `
+      <div class="card-row" style="flex-direction:column;align-items:stretch;background:#f0fdf4;border:1.5px solid #86efac;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong style="color:#166534;">🔧 Aksi Massal Perawatan Kamar</strong>
+          <span class="pill-tag ok">${detailParts.join(' · ')}</span>
+        </div>
+        <div style="font-size:12px;color:#15803d;margin:4px 0 8px;">Rawat &amp; servis semua barang aus/lampu mati di seluruh kamar sekaligus (+6% kepuasan tiap kamar).</div>
+        <button type="button" class="btn-success" id="btn-rooms-bulk-maintain" ${canAffordBulk ? '' : 'disabled'}>
+          🔧 Servis Semua Sekaligus (${bulkMaint.totalItems} item · −${formatRupiah(bulkMaint.totalCost)})
+        </button>
+      </div>
+    `;
+  }
   const { html: invHtml, invEntries } = renderInventoryStockHtml(st);
   html += invHtml;
   const filter = getActiveRoomFilter();
@@ -241,6 +267,8 @@ export function renderRoomCardHtml(
 
     const paint = getWallPaint(r.wallPaint);
     const floorTag = getRoomBlock(r) === 'B' ? 'Blok B VIP (+20%)' : r.floor === 2 ? 'Lt.2' : 'Lt.1';
+    const roomClass = computeRoomClass(r);
+    const classBadge = `<span class="pill-tag" style="background:${roomClass.badgeBg};color:${roomClass.badgeColor};" title="Segmen target: ${roomClass.segmentLabel}">Kelas ${roomClass.label}</span>`;
 
     const statusBadge = r.tenant
       ? r.tenant.rentStatus === 'late'
@@ -285,12 +313,12 @@ export function renderRoomCardHtml(
     return `
         <div class="card-row${focused ? ' room-card-focus' : ''}" style="flex-direction:column; align-items:stretch;" id="${roomCardDomId(r.id)}" data-room-card="${r.id}">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-            <h3>Kamar ${r.id} <span class="pill-tag">${floorTag}</span> ${statusBadge}</h3>
+            <h3>Kamar ${r.id} <span class="pill-tag">${floorTag}</span> ${classBadge} ${statusBadge}</h3>
             <strong style="color:#15803d;">${formatRupiah(rent)}/10 hari</strong>
           </div>
           <p style="font-size:12.5px; color:#57534e; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <span class="paint-dot" style="background:${paint.cssHex}; width:12px; height:12px; display:inline-block;"></span>
-            Cat: <b>${paint.name}</b> &bull; Isi: ${furnNames} ${r.lampBroken ? ' &bull; <b style="color:#dc2626;">Lampu Mati!</b>' : ''}
+            Cat: <b>${paint.name}</b> &bull; Segmen: <b>${roomClass.segmentLabel}</b> &bull; Isi: ${furnNames} ${r.lampBroken ? ' &bull; <b style="color:#dc2626;">Lampu Mati!</b>' : ''}
           </p>
           <div class="room-rent-adj-row">
             <span class="room-rent-adj-lbl">Tarif khusus: <b>${deltaLabel}</b></span>
@@ -437,7 +465,27 @@ export function fixRoomLampAction(host: RoomsActionHost, rIdx: number): void {
   host.syncAndSave();
 }
 
+/** Aksi massal: servis seluruh barang aus & lampu mati di semua kamar sekaligus. */
+export function bulkMaintainRoomsAction(host: RoomsActionHost): void {
+  const st = host.currentState();
+  const res = performBulkRoomMaintenance(st);
+  if (!res.ok) {
+    sfx.playAlert();
+    host.toast(res.reason ?? 'Gagal melakukan servis massal.', 'warn');
+    return;
+  }
+  sfx.playPlace();
+  host.toast(
+    `🔧 Servis massal beres! ${res.repairedFurniture} barang & ${res.fixedLamps} lampu di ${res.affectedRooms} kamar kembali 100% (−${formatRupiah(res.totalCost)}).`
+  );
+  host.syncAndSave();
+}
+
 function bindRoomMaintenanceButtons(host: RoomsModalHost, st: GameState): void {
+  document.getElementById('btn-rooms-bulk-maintain')?.addEventListener('click', () => {
+    bulkMaintainRoomsAction(host);
+    openRoomsModal(host);
+  });
   host.elModalBody.querySelectorAll<HTMLButtonElement>('[data-repair-room]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const rIdx = Number(btn.dataset.repairRoom);

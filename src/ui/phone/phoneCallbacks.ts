@@ -68,6 +68,7 @@ import { supplyPackCost } from '../../game/economy/supplyService.ts';
 import { getWhatsAppThreadKey } from './whatsAppTab.ts';
 import {
   applyRoomRentDeltaAction,
+  bulkMaintainRoomsAction,
   fixRoomLampAction,
   installFurnitureStockAction,
   repairRoomFurnitureAction,
@@ -304,6 +305,7 @@ function phoneRoomsCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     onRoomsInstall: (roomIdx, ft) => installFurnitureStockAction(actionHost, roomIdx, ft),
     onRoomsRepair: (roomIdx, ft) => repairRoomFurnitureAction(actionHost, roomIdx, ft),
     onRoomsFixLamp: (roomIdx) => fixRoomLampAction(actionHost, roomIdx),
+    onRoomsBulkMaintain: () => bulkMaintainRoomsAction(actionHost),
   };
 }
 

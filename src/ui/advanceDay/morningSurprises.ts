@@ -8,6 +8,7 @@ import { groundFloorFullyOccupied, isRoomFloorFull } from '../../game/progressio
 import { createRandomComplaintForRoom } from '../../game/tenant/complaints.ts';
 import { CHARACTER_ARCS } from '../../story/arcs.ts';
 import { createNamedArcTenant, getCurrentPlayerLevel, pickNextNamedArcForChapter } from '../../story/story.ts';
+import { getHighestAvailableRoomClass } from '../../game/economy/roomRent.ts';
 import { sfx } from '../../audio/index.ts';
 import type { AdvanceDayCtx } from './types.ts';
 
@@ -161,7 +162,12 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
       st.prospectiveArrivedHour = st.timeOfDay;
       events.push(`⭐ Calon anak kos spesial (${st.prospectiveTenant.name} — ${CHARACTER_ARCS[nextNamed].roleLabel}) menunggu di gerbang!`);
     } else {
-      st.prospectiveTenant = generateProspectiveTenant(hasACRoom, host.getAvailableRoomRents(), host.getExistingTenantNames());
+      st.prospectiveTenant = generateProspectiveTenant(
+        hasACRoom,
+        host.getAvailableRoomRents(),
+        host.getExistingTenantNames(),
+        getHighestAvailableRoomClass(st.rooms)
+      );
       st.prospectiveArrivedDay = st.day;
       st.prospectiveArrivedHour = st.timeOfDay;
       events.push(`Calon anak kos baru (${st.prospectiveTenant.name}) menunggu di gerbang!`);

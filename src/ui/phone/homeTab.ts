@@ -2,7 +2,10 @@
 
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
+import { computeBulkRoomMaintenanceSummary, getRoomBlock } from '../../game/economy/roomRent.ts';
+import { getCommunityOrderProgress } from '../../game/sideZone/communityOrderRules.ts';
 import { ACHIEVEMENTS } from '../../story/achievements.ts';
+import { getCollectionBookSummary } from '../../story/collectionBook.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
 import { getCalendarDate } from './calendarTab.ts';
@@ -27,6 +30,7 @@ export const PHONE_GUIDE_STEPS: readonly PhoneGuideStep[] = [
   { appId: 'renovasi', title: 'Renovasi', desc: 'Upgrade kos bertahap: taman, kolam, Lantai 2, Blok B, Lift, hingga Laundry Kiloan.' },
   { appId: 'staf', title: 'Staf Kos', desc: 'Rekrut & kelola staf kebersihan/operasional supaya kos tetap terurus saat makin ramai.' },
   { appId: 'rival', title: 'Rival & Misi', desc: 'Pantau persaingan dengan Juragan Somad & klaim hadiah prestasi uang tunai.' },
+  { appId: 'tugas', title: 'Tugas & Album', desc: 'Cek Agenda Harian, Pesanan Komunitas RT 04, Favorit NPC, & Buku Koleksi Album RT 04.' },
   { appId: 'theme', title: 'Tema HP', desc: 'Ganti tampilan layar beranda HP sesukamu (Daylight, Glass, atau Superapp).' },
 ];
 
@@ -157,6 +161,10 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
   const spHome = ensureStoryProgress(st);
   const claimedSetHome = new Set(spHome.claimedAchievements || []);
   const claimableAchCount = ACHIEVEMENTS.filter((a) => !claimedSetHome.has(a.id) && a.isUnlocked(st)).length;
+  const orderProg = getCommunityOrderProgress(st);
+  const albumSummary = getCollectionBookSummary(st);
+  const claimableAlbumCount = albumSummary.milestones.filter((m) => m.unlocked && !m.claimed).length;
+  const tugasBadgeCount = (orderProg.canFulfill ? 1 : 0) + claimableAlbumCount;
   const cal = getCalendarDate(st.day);
   const occCount = st.rooms.filter((r) => !!r.tenant).length;
   const totalRooms = st.rooms.length;
@@ -194,13 +202,15 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
   const svgTheme = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M18 6a12 12 0 1 0 10.6 17.6c.7-1.4-.3-3.1-1.9-3.1h-2.2a2.5 2.5 0 0 1-2.5-2.5c0-.6.2-1.2.6-1.7A12 12 0 0 0 18 6Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><circle cx="13" cy="14" r="1.7" fill="#fff"/><circle cx="18" cy="11.5" r="1.7" fill="#fff"/><circle cx="11.5" cy="19.5" r="1.7" fill="#fff"/><circle cx="15.5" cy="24" r="1.7" fill="#fff"/></svg>`;
   const svgRival = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M12 7h12v7a6 6 0 0 1-12 0V7Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M12 10H8.5a3 3 0 0 0 3.5 5M24 10h3.5a3 3 0 0 1-3.5 5M18 20v5.5M13 28.5h10" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/></svg>`;
 
-  const ctx: HomeSectionCtx = { st, theme, cal, weatherLabel, kosTitle, occCount, totalRooms, unreadWa, dueCount, claimableAchCount, highlightAppId: activeStep?.appId ?? null, svgWa, svgCal, svgBill, svgBank, svgShop, svgTheme, svgRival };
+  const ctx: HomeSectionCtx = { st, theme, cal, weatherLabel, kosTitle, occCount, totalRooms, unreadWa, dueCount, claimableAchCount, tugasBadgeCount, highlightAppId: activeStep?.appId ?? null, svgWa, svgCal, svgBill, svgBank, svgShop, svgTheme, svgRival };
   const heroHtml = renderHomeHero(ctx);
+  const opsHtml = renderOperationalSummaryCard(st, dueCount, unreadWa);
   const appsHtml = renderHomeApps(ctx);
 
   return `
       <div class="phone-home theme-${theme}${tourActive ? ' tour-active' : ''}">
         ${heroHtml}
+        ${opsHtml}
         ${appsHtml}
         ${guideHtml}
         <div class="phone-quick-note">
@@ -226,6 +236,7 @@ interface HomeSectionCtx {
   unreadWa: number;
   dueCount: number;
   claimableAchCount: number;
+  tugasBadgeCount: number;
   highlightAppId: string | null;
   svgWa: string;
   svgCal: string;
@@ -252,18 +263,87 @@ function renderHomeHero(ctx: HomeSectionCtx): string {
         `;
 }
 
+/** #10 Kartu Ringkasan Operasional Juragan: okupansi Blok A/B, tagihan, keluhan, & status Laundry + aksi cepat. */
+export function renderOperationalSummaryCard(
+  st: GameState,
+  dueCount: number,
+  unreadWa: number
+): string {
+  const blockARooms = st.rooms.filter((r) => getRoomBlock(r) === 'A');
+  const blockBRooms = st.rooms.filter((r) => getRoomBlock(r) === 'B');
+  const occA = blockARooms.filter((r) => Boolean(r.tenant)).length;
+  const occB = blockBRooms.filter((r) => Boolean(r.tenant)).length;
+  const complaintCount = st.rooms.filter(
+    (r) => Boolean(r.tenant?.complaint && !r.tenant.complaint.resolved)
+  ).length;
+  const bulkMaint = computeBulkRoomMaintenanceSummary(st);
+
+  const hasLaundry = st.sideBusiness === 'laundry' || Boolean(st.laundry);
+  const laundryMachines = st.laundry?.machines ?? [];
+  const laundryCustomers = st.laundry?.customers ?? [];
+  const laundryDone = laundryMachines.filter((m) => m.status === 'done').length;
+  const laundryQueue = laundryCustomers.length;
+  const detergentStock = st.risk?.laundrySupplies ?? 0;
+
+  const occText =
+    blockBRooms.length > 0
+      ? `Blok A ${occA}/${blockARooms.length} · Blok B ${occB}/${blockBRooms.length}`
+      : `Blok A ${occA}/${blockARooms.length}`;
+
+  const laundryLine = hasLaundry
+    ? `<div style="font-size:11.5px;color:#0c4a6e;margin-top:3px;">🧺 Laundry: <b>${laundryDone} selesai</b> · <b>${laundryQueue} antre</b> · Deterjen <b>${detergentStock} pcs</b>${detergentStock < 8 ? ' ⚠️' : ''}</div>`
+    : '';
+
+  const quickBtns: string[] = [];
+  if (dueCount > 0) {
+    quickBtns.push(`<button type="button" class="phone-help-link" data-app="billing" style="padding:4px 8px;font-size:11px;">💰 Tagihan (${dueCount})</button>`);
+  }
+  if (complaintCount > 0 || unreadWa > 0) {
+    quickBtns.push(`<button type="button" class="phone-help-link" data-app="wa" style="padding:4px 8px;font-size:11px;">💬 WA (${complaintCount > 0 ? `${complaintCount} keluhan` : unreadWa})</button>`);
+  }
+  if (bulkMaint.totalItems > 0) {
+    quickBtns.push(`<button type="button" class="phone-help-link" data-app="rooms" style="padding:4px 8px;font-size:11px;">🔧 Servis (${bulkMaint.totalItems})</button>`);
+  } else {
+    quickBtns.push(`<button type="button" class="phone-help-link" data-app="rooms" style="padding:4px 8px;font-size:11px;">🚪 Kamar</button>`);
+  }
+  quickBtns.push(`<button type="button" class="phone-help-link" data-app="tugas" style="padding:4px 8px;font-size:11px;">📋 Tugas &amp; Album</button>`);
+  if (hasLaundry && detergentStock < 8) {
+    quickBtns.push(`<button type="button" class="phone-help-link" data-app="bank" style="padding:4px 8px;font-size:11px;">🧴 Restok</button>`);
+  }
+
+  return `
+          <div class="phone-ops-card" data-ops-summary="1" style="background:rgba(255,255,255,0.92);border:1.5px solid #cbd5e1;border-radius:14px;padding:9px 11px;margin:8px 0 10px;color:#0f172a;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;">
+              <strong>📊 Ringkasan Operasional</strong>
+              <span style="font-size:11px;color:#475569;">${occText}</span>
+            </div>
+            <div style="font-size:11.5px;color:#334155;margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;">
+              <span>Tagihan jatuh tempo: <b style="color:${dueCount > 0 ? '#b45309' : '#15803d'};">${dueCount}</b></span>
+              <span>Keluhan aktif: <b style="color:${complaintCount > 0 ? '#dc2626' : '#15803d'};">${complaintCount}</b></span>
+              ${bulkMaint.totalItems > 0 ? `<span>Perlu servis: <b style="color:#b45309;">${bulkMaint.totalItems}</b></span>` : ''}
+            </div>
+            ${laundryLine}
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;">
+              ${quickBtns.join('')}
+            </div>
+          </div>
+        `;
+}
+
 function renderHomeApps(ctx: HomeSectionCtx): string {
-  const { unreadWa, dueCount, claimableAchCount, highlightAppId, svgWa, svgCal, svgBill, svgBank, svgShop, svgTheme, svgRival } = ctx;
+  const { unreadWa, dueCount, claimableAchCount, tugasBadgeCount, highlightAppId, svgWa, svgCal, svgBill, svgBank, svgShop, svgTheme, svgRival } = ctx;
   const svgRenov = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M7 18.5 18 8l11 10.5" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 16v13h15V16" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M15.5 29v-6.5h5V29M22.5 9.5h4v4" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const svgStaff = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><circle cx="15" cy="13" r="4.5" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M7.5 27.5c.8-4.2 3.8-6.5 7.5-6.5s6.7 2.3 7.5 6.5" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/><circle cx="24.5" cy="14.5" r="3.2" stroke="#fff" stroke-width="1.9"/><path d="M23.5 21.3c2.5.4 4.5 2.1 5.2 5.2" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg>`;
   const svgRooms = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M6 16.5 18 7l12 9.5v12.5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V16.5Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M14.5 31v-8.5h7V31" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
   const svgReport = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><rect x="7" y="5.5" width="22" height="25" rx="4" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M12 24v-4.5M17 24v-8M22 24v-5.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M11.5 11.5h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>`;
   const svgMap = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M6 10.5 13 8l10 3 7-2.5v17L23 28l-10-3-7 2.5v-17Z" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M13 8v17M23 11v17" stroke="#fff" stroke-width="1.8"/><path d="M18 5.5a4 4 0 0 0-4 4c0 3 4 6 4 6s4-3 4-6a4 4 0 0 0-4-4Z" fill="#fff"/><circle cx="18" cy="9.5" r="1.4" fill="#0f766e"/></svg>`;
+  const svgTugas = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><rect x="7" y="6" width="22" height="24" rx="4" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M12 13.5l2 2 4-4M12 21.5l2 2 4-4M20.5 14h4M20.5 22h4" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const apps = [
     { id: 'wa', color: 'wa', label: 'WhatsApp', short: 'WA', icon: svgWa, count: unreadWa },
     { id: 'calendar', color: 'cal', label: 'Kalender', icon: svgCal },
     { id: 'billing', color: 'bill', label: 'Tagihan', icon: svgBill, count: dueCount },
     { id: 'rooms', color: 'rooms', label: 'Kamar Kos', short: 'Kamar', icon: svgRooms },
+    { id: 'tugas', color: 'report', label: 'Tugas & Album', short: 'Tugas', icon: svgTugas, count: tugasBadgeCount },
     { id: 'peta', color: 'map', label: 'Peta Kos', short: 'Peta', icon: svgMap },
     { id: 'bank', color: 'bank', label: 'm-Banking', short: 'Bank', icon: svgBank },
     { id: 'laporan', color: 'report', label: 'Laporan', short: 'Lapor', icon: svgReport },

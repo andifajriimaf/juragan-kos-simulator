@@ -312,6 +312,8 @@ export type SideBusinessType = 'none' | 'warung' | 'laundry' | 'kios';
 /** Staf yang bisa digaji & dinegosiasikan upahnya */
 export type StaffId = 'ujang' | 'rini';
 
+export type LaundryServiceTier = 'reguler' | 'kilat';
+
 export interface LaundryCustomer {
   id: string;
   name: string;
@@ -320,6 +322,12 @@ export interface LaundryCustomer {
   machineIndex?: number;
   paymentMethod?: 'cash' | 'qris'; // Tunai (butuh kembalian) atau QRIS
   cashGiven?: number; // Uang tunai yang diserahkan pelanggan (misal Rp 20.000 / 50.000 / 100.000)
+  /** Paket layanan Laundry: reguler (standar) atau kilat (+45% tarif & batas waktu ketat). */
+  serviceTier?: LaundryServiceTier;
+  /** Sisa waktu layanan (detik nyata) khusus order Kilat untuk bonus tepat waktu. */
+  deadlineSeconds?: number;
+  /** ID kamar jika pelanggan ini adalah penghuni kos yang berlangganan Laundry. */
+  tenantRoomId?: number;
   shirtColor: number;
   pantsColor: number;
   skinColor: number;

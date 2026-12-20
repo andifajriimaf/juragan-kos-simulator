@@ -93,6 +93,7 @@ export interface PhoneCallbacks {
   onRoomsInstall?: (roomIdx: number, itemId: FurnitureType) => void;
   onRoomsRepair?: (roomIdx: number, itemId: FurnitureType) => void;
   onRoomsFixLamp?: (roomIdx: number) => void;
+  onRoomsBulkMaintain?: () => void;
   onClaimWeeklyChallenge?: () => void;
   onFulfillCommunityOrder?: () => void;
   onClaimAlbumMilestone?: (milestoneId: 'half' | 'full') => void;
