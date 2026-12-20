@@ -2,15 +2,21 @@ import * as THREE from 'three';
 import './style.css';
 import { setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
-import { ProceduralEnvMap } from './world/proceduralEnvMap';
+import { ProceduralEnvMap, syncSceneMetalnessFallback } from './world/proceduralEnvMap';
 import { LeftLotZone } from './world/sideZone/leftLotScene';
 import { advanceLeftLotGardenDay, ensureLeftLotGarden } from './game/sideZone/gardenRules';
 import { ensureLeftLotShippingBin } from './game/sideZone/shippingBinRules';
 import { advanceLeftLotExpansionDay, ensureLeftLotExpansion } from './game/sideZone/leftLotExpansionRules';
+import { upgradeBagInShop } from './game/sideZone/bagRules';
 import { openLeftLotGardenModal, type LeftLotGardenModalHost } from './ui/modals/leftLotGardenModal';
-import { openLeftLotFishingModal, type LeftLotFishingModalHost } from './ui/modals/leftLotFishingModal';
+import {
+  closeLeftLotFishingOverlay,
+  openLeftLotFishingModal,
+  type LeftLotFishingModalHost,
+} from './ui/modals/leftLotFishingModal';
 import { openLeftLotShippingBinModal, type LeftLotShippingBinModalHost } from './ui/modals/leftLotShippingBinModal';
 import { openLeftLotExpansionModal, type LeftLotExpansionModalHost } from './ui/modals/leftLotExpansionModal';
+import { openLeftLotBagModal, type LeftLotBagModalHost } from './ui/modals/leftLotBagModal';
 import { getSeasonForDay, pickWeatherForSeason } from './game/core/seasons.ts';
 import {
   CameraDistancePreset,
@@ -538,6 +544,9 @@ class JuraganKosGame {
       this.toast('Tampilan 3D terputus sementara (RAM HP penuh) — memulihkan otomatis...', 'warn');
     }, { signal: this.uiAbort.signal });
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.world.scene.environment = null;
+      this.proceduralEnv.dispose();
+      this.rebuildEnvironmentMap(true);
       this.world.syncState(this.state);
       this.renderer.render(this.scene(), this.camera);
       this.toast('Tampilan 3D berhasil dipulihkan!', 'ok');
@@ -577,10 +586,12 @@ class JuraganKosGame {
     }
     this.graphicsLite = savedGfx ? savedGfx === 'lite' : this.isAndroidDevice;
     this.applyGraphicsPreset(this.graphicsLite, false);
-    // Procedural HDRI Sky Environment Map via PMREMGenerator (deferred after first frame so boot loader stays smooth; skip on Android GPUs)
-    if (!this.isAndroidDevice || !this.graphicsLite) {
-      window.setTimeout(() => this.rebuildEnvironmentMap(), 150);
-    }
+    // Sebelum PMREM selesai dibangun, clamp metalness tinggi agar material logam tidak sempat gelap.
+    syncSceneMetalnessFallback(this.world.scene);
+    // Procedural HDRI Sky Environment Map via PMREMGenerator (deferred after first frame so boot loader stays smooth).
+    // Di graphicsLite/Android tetap dibangun 1× (di-cache, tanpa refresh per-frame di maybeRefreshEnvironmentMap)
+    // supaya material logam tetap mendapat refleksi langit & tidak pernah tampil hitam pekat.
+    window.setTimeout(() => this.rebuildEnvironmentMap(), 150);
   }
 
   // ── Environment map dinamis (PMREM prosedural ringan) ─────────────────────
@@ -591,15 +602,19 @@ class JuraganKosGame {
    * Bangun (atau bangun ulang) environment map dari warna langit, pantulan tanah, & arah
    * matahari saat ini, supaya pantulan di kayu/keramik/air/logam ikut berubah alami.
    */
-  private rebuildEnvironmentMap(): void {
+  private rebuildEnvironmentMap(force = false): void {
     try {
-      const tex = this.proceduralEnv.rebuild(this.renderer, this.world.getSkyEnv());
-      if (tex) {
-        this.world.scene.environment = tex;
+      if (force) {
+        this.proceduralEnv.dispose();
       }
+      const tex = this.proceduralEnv.rebuild(this.renderer, this.world.getSkyEnv());
+      this.world.scene.environment = tex ?? null;
       // environmentIntensity diatur weatherSkySystem (mengikuti fase & kekuatan matahari).
     } catch {
+      this.world.scene.environment = null;
       // Fallback safely on restricted WebGL contexts
+    } finally {
+      syncSceneMetalnessFallback(this.world.scene);
     }
   }
 
@@ -913,6 +928,7 @@ class JuraganKosGame {
       hireLaundryStaff: () => this.hireLaundryStaff(),
       negotiateStaffSalary: (id, offer) => this.negotiateStaffSalary(id, offer),
       payStaffArrears: () => this.payStaffArrears(),
+      upgradeBag: () => this.upgradeBag(),
     };
   }
 
@@ -1524,6 +1540,9 @@ class JuraganKosGame {
       this.titleScreenFrozen = false;
       this.modalOpen = false;
       this.started = true;
+      // Di mode Lite, envMap saat layar judul masih merekam sunset menu; bangun ulang sekali
+      // setelah frame gameplay pertama memperbarui langit sesuai jam in-game.
+      window.setTimeout(() => this.rebuildEnvironmentMap(), 120);
       this.elPauseOverlay.classList.add('hidden');
       this.elStartOverlay.classList.add('hidden');
       // Ingat pilihan preset jarak kamera dari save (langsung pas, tanpa animasi).
@@ -2882,6 +2901,8 @@ class JuraganKosGame {
     // Kembali ke grafis standar setelah boot: environment map dinamis dibangun lagi.
     if (!lite && this.bootLoaderDismissed) {
       this.rebuildEnvironmentMap();
+    } else {
+      syncSceneMetalnessFallback(this.world.scene);
     }
     this.world.setGraphicsLite(lite);
     if (showToast) {
@@ -3884,17 +3905,57 @@ class JuraganKosGame {
     };
   }
 
-  private leftLotFishingHost(): LeftLotFishingModalHost {
+  private openBagUpgradeShop() {
+    this.phone.renovasiFilter = 'fasilitas';
+    this.openPhone('renovasi');
+    this.phone.refresh(this.state);
+  }
+
+  private leftLotBagHost(): LeftLotBagModalHost {
     return {
       currentState: () => this.state,
-      ensureRisk: () => this.ensureRisk(),
       openModal: (title, html) => this.openModal(title, html),
       closeModal: () => this.closeModal(),
+      openShopModal: () => this.openBagUpgradeShop(),
       toast: (msg, variant) => this.toast(msg, variant),
-      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
-      syncShippingBinVisuals: () => this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin),
-      syncAndSave: () => this.syncAndSave(),
-      refreshPhone: () => this.phone.refresh(this.state),
+      syncAndSave: () => {
+        this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin);
+        this.syncAndSave();
+        this.phone.refresh(this.state);
+      },
+    };
+  }
+
+  private upgradeBag() {
+    const res = upgradeBagInShop(this.state);
+    if (!res.ok || !res.spec) {
+      sfx.playAlert();
+      this.toast(res.reason ?? 'Belum bisa upgrade Tas.', 'warn');
+      return;
+    }
+    if (res.costPaid && res.costPaid > 0) {
+      this.logBankTx(`Upgrade Tas: ${res.spec.name}`, -res.costPaid, 'belanja');
+    }
+    sfx.playCash();
+    this.toast(`🎒 Berhasil upgrade ke ${res.spec.name} (kapasitas ${res.spec.capacity} item)!`, 'ok');
+    this.syncAndSave();
+    this.phone.refresh(this.state);
+  }
+
+  private leftLotFishingHost(): LeftLotFishingModalHost {
+    return {
+      state: this.state,
+      getWeather: () => this.state.weather ?? 'sunny',
+      setFishingAnimState: (phase, rarityColorHex, reelTension) =>
+        this.leftLotZone?.setFishingAnimState(phase, rarityColorHex, reelTension),
+      openBagModal: () => openLeftLotBagModal(this.leftLotBagHost()),
+      openShopModal: () => this.openBagUpgradeShop(),
+      toast: (msg, variant) => this.toast(msg, variant),
+      syncAndSave: () => {
+        this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin);
+        this.syncAndSave();
+        this.phone.refresh(this.state);
+      },
     };
   }
 
@@ -3903,6 +3964,13 @@ class JuraganKosGame {
       currentState: () => this.state,
       openModal: (title, html) => this.openModal(title, html),
       closeModal: () => this.closeModal(),
+      openBagModal: () => openLeftLotBagModal(this.leftLotBagHost()),
+      toast: (msg, variant) => this.toast(msg, variant),
+      syncAndSave: () => {
+        this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin);
+        this.syncAndSave();
+        this.phone.refresh(this.state);
+      },
     };
   }
 
@@ -4739,6 +4807,13 @@ class JuraganKosGame {
     sfx.setDucking(true);
     this.hasExistingSave = true;
     syncReturnToTitleDom(this.state, this.elStartOverlay);
+    // Kembalikan refleksi sunset layar judul (cache hit di ProceduralEnvMap) untuk mode Lite juga.
+    window.setTimeout(() => {
+      if (!this.started) {
+        this.rebuildEnvironmentMap();
+        if (this.titleScreenFrozen) this.renderScene();
+      }
+    }, 120);
   }
 
   private expandedStoryLevels = new Set<number>();
@@ -5779,6 +5854,7 @@ class JuraganKosGame {
 
   private returnToKosZoneImmediate(): void {
     if (this.activeZone === 'kos') return;
+    closeLeftLotFishingOverlay();
     this.activeZone = 'kos';
     this.controls.customWalkBounds = null;
     this.controls.walkTarget = null;
@@ -5817,6 +5893,7 @@ class JuraganKosGame {
         this.controls.charFacingYaw = -Math.PI / 2;
         this.toast('🌱 Kebun KosKita (Lahan Kiri) — siap tanam & panen!', 'ok');
       } else {
+        closeLeftLotFishingOverlay();
         this.activeZone = 'kos';
         this.world.scene.add(this.world.playerRoot);
         this.controls.customWalkBounds = null;

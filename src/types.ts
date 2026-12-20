@@ -486,6 +486,9 @@ export interface LeftLotFishingState {
   bestCatchId?: FishingCatchId | null;
   pendingCatchId?: FishingCatchId | null;
   pendingSweetSpot?: boolean;
+  pendingWeightKg?: number;
+  /** Stok ikan/tangkapan di Tas pemain (bisa ditaruh ke Kotak Kirim, Warung, atau bingkisan warga). */
+  fishStock?: Partial<Record<FishingCatchId, number>>;
 }
 
 export type ShippingBinSource = 'garden' | 'fishing';
@@ -559,6 +562,8 @@ export interface GameState {
   leftLotShippingBin?: LeftLotShippingBinState;
   /** Ekspansi 4 petak Hybrid 2+2 Lahan Kiri (opsional agar save lama tetap kompatibel). */
   leftLotExpansion?: LeftLotExpansionState;
+  /** Level kapasitas Tas pemain (1=10, 2=20, 3=35; opsional agar save lama tetap kompatibel). */
+  bagLevel?: 1 | 2 | 3;
   wifiBroken: boolean;
   trashSpots: TrashSpotState[];
   pulledWeedIds?: string[];

@@ -63,7 +63,7 @@ const ENV_VERTEX_SHADER = /* glsl */ `
   }
 `;
 
-const ENV_FRAGMENT_SHADER = /* glsl */ `
+export const ENV_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 topColor;
   uniform vec3 horizonColor;
   uniform vec3 bottomColor;
@@ -73,11 +73,14 @@ const ENV_FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vWorldPos;
 
   void main() {
-    vec3 dir = normalize(vWorldPos);
+    float vLen = length(vWorldPos);
+    vec3 dir = vLen > 1e-5 ? vWorldPos / vLen : vec3(0.0, 1.0, 0.0);
     float h = dir.y;
+    float upH = max(clamp(h, 0.0, 1.0), 1e-4);
+    float downH = max(clamp(-h, 0.0, 1.0), 1e-4);
     vec3 col = h >= 0.0
-      ? mix(horizonColor, topColor, pow(clamp(h, 0.0, 1.0), 0.56))
-      : mix(horizonColor, bottomColor, pow(clamp(-h, 0.0, 1.0), 0.48));
+      ? mix(horizonColor, topColor, pow(upH, 0.56))
+      : mix(horizonColor, bottomColor, pow(downH, 0.48));
 
     // Pita awan lembut (tanpa tekstur) supaya pantulan di air, keramik, & logam terasa organik.
     float cloudBand = smoothstep(0.06, 0.52, h) * (1.0 - smoothstep(0.55, 0.94, h));
@@ -85,18 +88,58 @@ const ENV_FRAGMENT_SHADER = /* glsl */ `
     col += mix(horizonColor, vec3(1.0, 0.98, 0.95), 0.5) * cloudBand * cloudWave * 0.14 * (0.25 + 0.75 * sunStrength);
 
     // Cahaya matahari & Mie glow di sekitar azimuth matahari (redup otomatis saat malam/hujan).
+    // Guard pow(0.0, y) agar tidak menghasilkan NaN pada GPU Metal/Adreno/Mali (RGBA16F).
     float sunDot = max(dot(dir, sunDir), 0.0);
-    col += vec3(1.0, 0.94, 0.82) * pow(sunDot, 28.0) * 1.65 * sunStrength;
-    col += vec3(1.0, 0.84, 0.62) * pow(sunDot, 5.0) * 0.28 * sunStrength;
+    float sunSafe = max(sunDot, 1e-4);
+    float sunMask = step(1e-4, sunDot);
+    col += vec3(1.0, 0.94, 0.82) * (pow(sunSafe, 28.0) * sunMask) * 1.65 * sunStrength;
+    col += vec3(1.0, 0.84, 0.62) * (pow(sunSafe, 5.0) * sunMask) * 0.28 * sunStrength;
 
     // Pendar hangat lampu teras/jendela di pita horizon rendah saat senja & malam.
     float lanternBand = exp(-abs(h - 0.02) * 10.0);
     float lanternAz = 0.65 + 0.35 * sin(dir.x * 3.0 + dir.z * 2.0);
     col += vec3(1.0, 0.76, 0.44) * lanternBand * lanternAz * 0.38 * warmBounce;
 
+    col = clamp(col, vec3(0.0), vec3(4.0));
     gl_FragColor = vec4(col, 1.0);
   }
 `;
+
+/**
+ * Fallback ringan untuk material logam (`metalness` tinggi) ketika `scene.environment === null`
+ * (mis. mode ringan / context WebGL terbatas). Tanpa envMap, permukaan metalik di PBR Three.js
+ * kehilangan refleksi spekular lingkungan dan tampak hitam pekat; helper ini men-clamp `metalness`
+ * ke <= maxMetalness dan otomatis memulihkan nilai asli begitu `scene.environment` tersedia lagi.
+ */
+export function syncSceneMetalnessFallback(scene: THREE.Scene, maxMetalness = 0.25): void {
+  const hasEnv = scene.environment !== null;
+  scene.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.material) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (let i = 0; i < mats.length; i++) {
+      const m = mats[i] as THREE.MeshStandardMaterial;
+      if (typeof m.metalness !== 'number' || !Number.isFinite(m.metalness)) continue;
+      if (!hasEnv) {
+        if (m.metalness > maxMetalness) {
+          if (typeof m.userData.origMetalness !== 'number') {
+            m.userData.origMetalness = m.metalness;
+          }
+          m.metalness = maxMetalness;
+          m.userData.clampedMetalness = maxMetalness;
+        }
+      } else if (typeof m.userData.origMetalness === 'number') {
+        // Pulihkan nilai asli hanya jika belum ditimpa oleh tema/sinkronisasi lain (mis. tema Sultan).
+        const clamped = typeof m.userData.clampedMetalness === 'number' ? m.userData.clampedMetalness : maxMetalness;
+        if (Math.abs(m.metalness - clamped) < 1e-4) {
+          m.metalness = m.userData.origMetalness;
+        }
+        delete m.userData.origMetalness;
+        delete m.userData.clampedMetalness;
+      }
+    }
+  });
+}
 
 const MAX_CACHED_ENV_PHASES = 10;
 
@@ -113,6 +156,22 @@ export function quantizeSkyEnvKey(sky: SkyEnvParams): string {
     `${q(sky.sunDir.x, 0.25)},${q(sky.sunDir.y, 0.25)},${q(sky.sunDir.z, 0.25)}|` +
     `${q(sky.sunStrength, 0.25)}|${q(sky.warmBounceStrength, 0.2)}`
   );
+}
+
+/**
+ * Cek apakah WebGL context mendukung render-to-texture HalfFloat/Float yang dibutuhkan
+ * `THREE.PMREMGenerator.fromScene()`. Pada GPU mobile lama / WebGL terbatas tanpa ekstensi
+ * ini, Three.js tetap mengembalikan texture (kosong/hitam) walau framebuffer gagal; jadi kita
+ * harus mendeteksinya lebih awal agar `syncSceneMetalnessFallback` tetap aktif.
+ */
+export function supportsPmremHalfFloat(renderer: THREE.WebGLRenderer): boolean {
+  const caps = renderer.capabilities as { isWebGL2?: boolean } | undefined;
+  const ext = renderer.extensions as { has?: (name: string) => boolean } | undefined;
+  if (!ext?.has) return true;
+  if (caps?.isWebGL2) {
+    return Boolean(ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float'));
+  }
+  return Boolean(ext.has('EXT_color_buffer_half_float') || ext.has('WEBGL_color_buffer_float'));
 }
 
 /**
@@ -166,11 +225,18 @@ export class ProceduralEnvMap {
   }
 
   public rebuild(renderer: THREE.WebGLRenderer, sky: SkyEnvParams | null): THREE.Texture | null {
+    if (!supportsPmremHalfFloat(renderer)) {
+      return null;
+    }
     if (sky) {
       this.builtTop.copy(sky.top);
       this.builtHorizon.copy(sky.horizon);
       this.builtGround.copy(sky.ground);
-      this.builtSunDir.copy(sky.sunDir).normalize();
+      if (sky.sunDir.lengthSq() > 1e-8) {
+        this.builtSunDir.copy(sky.sunDir).normalize();
+      } else {
+        this.builtSunDir.set(0.5, 0.72, 0.48).normalize();
+      }
       this.builtSunStrength = sky.sunStrength;
       this.builtWarmBounce = sky.warmBounceStrength;
     }

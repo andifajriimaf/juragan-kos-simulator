@@ -3,6 +3,7 @@
 
 import type { GameState } from '../types';
 import { ensureStoryProgress } from './story.ts';
+import { consumeAnyFreshFishForGift, getTotalFishInBag } from '../game/sideZone/fishingRules.ts';
 
 export type VillageNpcId = 'bu_dewi' | 'kang_ujang' | 'mbak_rini' | 'pak_rt';
 export type AffinityKey = VillageNpcId | `tenant:${string}`;
@@ -201,6 +202,8 @@ export function getAvailableGiftItems(state: GameState): GiftItemDef[] {
   const items: GiftItemDef[] = [];
   const harvested = state.leftLotGarden?.totalHarvested ?? 0;
   const caught = state.leftLotFishing?.totalCaught ?? 0;
+  const hasLegacyCatch = caught > 0 && state.leftLotFishing?.fishStock === undefined;
+  const fishInBag = getTotalFishInBag(state, true);
 
   if (harvested > 0) {
     items.push({
@@ -213,11 +216,12 @@ export function getAvailableGiftItems(state: GameState): GiftItemDef[] {
     });
   }
 
-  if (caught > 0) {
+  if (fishInBag > 0 || hasLegacyCatch) {
+    const bagNote = fishInBag > 0 ? `Stok di Tas: ${fishInBag} ekor · ` : '';
     items.push({
       id: 'ikan_kolam',
       label: '🐟 Ikan Segar Tangkapan Lahan Kiri (Gratis)',
-      sublabel: 'Hasil mancing sendiri · Kedekatan +18 (Favorit Pak RT & Kang Ujang +24)',
+      sublabel: `${bagNote}Hasil mancing sendiri · Kedekatan +18 (Favorit Pak RT & Kang Ujang +24)`,
       cost: 0,
       baseAffinity: 18,
       favoriteFor: ['pak_rt', 'kang_ujang'],
@@ -351,6 +355,9 @@ export function applyNpcGift(state: GameState, key: AffinityKey, giftId: GiftIte
   }
 
   if (cost > 0) state.money -= cost;
+  if (giftId === 'ikan_kolam') {
+    consumeAnyFreshFishForGift(state);
+  }
 
   const isFavorite = isVillageNpc(key)
     ? item.favoriteFor.includes(key)

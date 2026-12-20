@@ -687,6 +687,13 @@ function handlePhoneShopSection(ctx: PhoneClickCtx): boolean {
     host.render();
     return true;
   }
+  const upgradeBagBtn = pick('[data-upgrade-bag]');
+  if (upgradeBagBtn && !upgradeBagBtn.hasAttribute('disabled')) {
+    click();
+    host.cb.onUpgradeBag?.();
+    host.render();
+    return true;
+  }
   const buyPlantBtn = pick('[data-buy-plant]');
   if (buyPlantBtn) {
     host.cb.onBuyPlant(buyPlantBtn.dataset.buyPlant as 'bonsai' | 'maple');

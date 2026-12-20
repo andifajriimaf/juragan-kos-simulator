@@ -7,11 +7,25 @@ import {
   FISHING_ENERGY_COST,
   FISHING_MAX_CASTS_PER_DAY,
   canCastFishingLine,
+  consumeFishFromBag,
+  depositAllFishFromBagToShippingBin,
+  discardTrashFromBag,
   ensureLeftLotFishing,
+  getFishBagStock,
+  getTotalFishInBag,
   performFishingCast,
   resolveFishingCatch,
+  rollCatchWeightKg,
   rollFishingCatch,
+  storeCatchInBag,
 } from '../src/game/sideZone/fishingRules.ts';
+import {
+  BAG_LEVEL_SPECS,
+  getBagStatus,
+  hasBagSpace,
+  upgradeBagInShop,
+} from '../src/game/sideZone/bagRules.ts';
+import { applyNpcGift, getAvailableGiftItems } from '../src/story/friendship.ts';
 
 function makeStubState(overrides: Partial<GameState> = {}): GameState {
   const risk = createDefaultRiskState();
@@ -151,5 +165,110 @@ describe('fishingRules (Mancing Sungai Lahan Kiri)', () => {
     assert.equal(invalidSell.ok, false);
     assert.equal(st.money, 150_000);
     assert.equal(st.totalEarned, 50_000);
+  });
+
+  it('Fish It Tas: tangkapan disimpan ke fishStock, lalu dikonsumsi lewat Kotak Kirim, Warung, buang sampah, & bingkisan warga', () => {
+    const st = makeStubState({ money: 100_000 });
+    const cast = performFishingCast(st, 0.99, true); // gurame
+    assert.equal(cast.ok, true);
+    assert.ok(cast.weightKg && cast.weightKg >= FISHING_CATCHES.gurame.minKg && cast.weightKg <= FISHING_CATCHES.gurame.maxKg);
+
+    // Simpan ke Tas (tanpa jual langsung!)
+    const stored = storeCatchInBag(st, 'gurame');
+    assert.equal(stored.ok, true);
+    assert.equal(stored.storedInBag, true);
+    assert.equal(st.money, 100_000);
+    assert.equal(getFishBagStock(st).gurame, 1);
+    assert.equal(getTotalFishInBag(st, true), 1);
+
+    // Tambah nila & sepatu tua ke Tas
+    assert.equal(storeCatchInBag(st, 'nila').ok, true);
+    assert.equal(storeCatchInBag(st, 'sepatu_tua').ok, true);
+    assert.equal(getTotalFishInBag(st, false), 3);
+    assert.equal(getTotalFishInBag(st, true), 2);
+
+    // Buang sepatu tua
+    assert.equal(discardTrashFromBag(st, 'sepatu_tua').ok, true);
+    assert.equal(getFishBagStock(st).sepatu_tua, 0);
+
+    // Konsumsi 1 nila ke Warung Pecel
+    const toWarung = consumeFishFromBag(st, 'nila', 'warung_stock', 1);
+    assert.equal(toWarung.ok, true);
+    assert.equal(toWarung.warungPortionsAdded, FISHING_CATCHES.nila.warungPortions);
+    assert.equal(getFishBagStock(st).nila, 0);
+
+    // Bingkisan warga mengonsumsi 1 ikan segar dari Tas
+    const gifts = getAvailableGiftItems(st);
+    assert.ok(gifts.some((g) => g.id === 'ikan_kolam'));
+    const giftRes = applyNpcGift(st, 'pak_rt', 'ikan_kolam');
+    assert.equal(giftRes.applied, true);
+    assert.equal(getFishBagStock(st).gurame, 0);
+
+    // Setor semua ikan segar ke Kotak Kirim
+    assert.equal(storeCatchInBag(st, 'lele').ok, true);
+    assert.equal(storeCatchInBag(st, 'patin').ok, true);
+    const shipAll = depositAllFishFromBagToShippingBin(st);
+    assert.equal(shipAll.ok, true);
+    assert.equal(shipAll.totalMoved, 2);
+    assert.equal(getTotalFishInBag(st, true), 0);
+    assert.equal(st.leftLotShippingBin?.items.length, 2);
+
+    // rollCatchWeightKg deterministik & dalam batas
+    assert.equal(rollCatchWeightKg(FISHING_CATCHES.lele, 0), FISHING_CATCHES.lele.minKg);
+  });
+
+  it('Kapasitas Tas terbatas (Lv.1=10, Lv.2=20 Rp350rb, Lv.3=35 Rp900rb), guard saat penuh, & upgrade di Toko', () => {
+    const st = makeStubState({ money: 1_500_000 });
+    // Save lama tanpa bagLevel default ke Lv.1 (10 slot)
+    assert.equal(st.bagLevel, undefined);
+    const initBag = getBagStatus(st);
+    assert.equal(initBag.level, 1);
+    assert.equal(initBag.capacity, 10);
+    assert.equal(initBag.nextLevel?.level, 2);
+    assert.equal(initBag.nextLevel?.price, 350_000);
+
+    // Isi sampai penuh 10 item
+    for (let i = 0; i < 10; i++) {
+      assert.equal(storeCatchInBag(st, 'lele').ok, true);
+    }
+    assert.equal(getBagStatus(st).isFull, true);
+    assert.equal(hasBagSpace(st, 1).ok, false);
+    assert.match(hasBagSpace(st, 1).reason ?? '', /Tas penuh \(10\/10\)/);
+    assert.equal(canCastFishingLine(st).ok, false);
+    assert.equal(storeCatchInBag(st, 'nila').ok, false);
+
+    // Upgrade ke Lv.2 (20 slot, Rp350.000)
+    const up2 = upgradeBagInShop(st);
+    assert.equal(up2.ok, true);
+    assert.equal(up2.newLevel, 2);
+    assert.equal(st.bagLevel, 2);
+    assert.equal(st.money, 1_500_000 - BAG_LEVEL_SPECS[2].price);
+    assert.equal(getBagStatus(st).capacity, 20);
+    assert.equal(canCastFishingLine(st).ok, true);
+
+    // Upgrade ke Lv.3 (35 slot, Rp900.000)
+    const up3 = upgradeBagInShop(st);
+    assert.equal(up3.ok, true);
+    assert.equal(up3.newLevel, 3);
+    assert.equal(st.money, 1_500_000 - BAG_LEVEL_SPECS[2].price - BAG_LEVEL_SPECS[3].price);
+    assert.equal(getBagStatus(st).capacity, 35);
+    assert.equal(getBagStatus(st).nextLevel, null);
+
+    // Sudah maksimal ditolak
+    assert.equal(upgradeBagInShop(st).ok, false);
+
+    // Save lama dengan item >10 tidak dihapus, hanya dicegah tambah baru sampai dikosongkan/upgrade
+    const legacyOver = makeStubState({ money: 100_000 });
+    legacyOver.leftLotFishing = {
+      lastFishedDay: 1,
+      castsToday: 0,
+      totalCaught: 12,
+      fishStock: { lele: 12 },
+    };
+    assert.equal(getFishBagStock(legacyOver).lele, 12);
+    assert.equal(storeCatchInBag(legacyOver, 'nila').ok, false);
+    assert.equal(getFishBagStock(legacyOver).lele, 12);
+    // Saldo kurang untuk upgrade ke Lv.2 ditolak
+    assert.equal(upgradeBagInShop(legacyOver).ok, false);
   });
 });
