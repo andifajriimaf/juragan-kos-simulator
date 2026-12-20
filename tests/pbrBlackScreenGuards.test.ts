@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
-import { ENV_FRAGMENT_SHADER, syncSceneMetalnessFallback } from '../src/world/proceduralEnvMap.ts';
+import {
+  ENV_FRAGMENT_SHADER,
+  ProceduralEnvMap,
+  supportsPmremHalfFloat,
+  syncSceneMetalnessFallback,
+} from '../src/world/proceduralEnvMap.ts';
 import { RainWetness } from '../src/world/rainWetness.ts';
 
 const ROOT = path.resolve('.');
@@ -104,4 +109,22 @@ test('basinFloorMat di gardenPondsBuilder.ts ditandai mutable = true agar tidak 
     src.includes('const basinFloorMat = host.mat(0xffffff, 0.85, pebbleTex, true);'),
     'basinFloorMat harus dibuat dengan mutable = true'
   );
+});
+
+test('supportsPmremHalfFloat & ProceduralEnvMap.rebuild mengembalikan null saat HalfFloat FBO tidak didukung', () => {
+  const unsupportedRenderer = {
+    capabilities: { isWebGL2: true },
+    extensions: { has: () => false },
+  } as unknown as THREE.WebGLRenderer;
+  const supportedRenderer = {
+    capabilities: { isWebGL2: true },
+    extensions: { has: (name: string) => name === 'EXT_color_buffer_half_float' },
+  } as unknown as THREE.WebGLRenderer;
+
+  assert.equal(supportsPmremHalfFloat(unsupportedRenderer), false);
+  assert.equal(supportsPmremHalfFloat(supportedRenderer), true);
+
+  const env = new ProceduralEnvMap();
+  assert.equal(env.rebuild(unsupportedRenderer, null), null);
+  env.dispose();
 });

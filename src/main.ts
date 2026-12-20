@@ -600,9 +600,7 @@ class JuraganKosGame {
         this.proceduralEnv.dispose();
       }
       const tex = this.proceduralEnv.rebuild(this.renderer, this.world.getSkyEnv());
-      if (tex) {
-        this.world.scene.environment = tex;
-      }
+      this.world.scene.environment = tex ?? null;
       // environmentIntensity diatur weatherSkySystem (mengikuti fase & kekuatan matahari).
     } catch {
       this.world.scene.environment = null;

@@ -153,6 +153,22 @@ export function quantizeSkyEnvKey(sky: SkyEnvParams): string {
 }
 
 /**
+ * Cek apakah WebGL context mendukung render-to-texture HalfFloat/Float yang dibutuhkan
+ * `THREE.PMREMGenerator.fromScene()`. Pada GPU mobile lama / WebGL terbatas tanpa ekstensi
+ * ini, Three.js tetap mengembalikan texture (kosong/hitam) walau framebuffer gagal; jadi kita
+ * harus mendeteksinya lebih awal agar `syncSceneMetalnessFallback` tetap aktif.
+ */
+export function supportsPmremHalfFloat(renderer: THREE.WebGLRenderer): boolean {
+  const caps = renderer.capabilities as { isWebGL2?: boolean } | undefined;
+  const ext = renderer.extensions as { has?: (name: string) => boolean } | undefined;
+  if (!ext?.has) return true;
+  if (caps?.isWebGL2) {
+    return Boolean(ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float'));
+  }
+  return Boolean(ext.has('EXT_color_buffer_half_float') || ext.has('WEBGL_color_buffer_float'));
+}
+
+/**
  * Generator PMREM environment map prosedural yang ringan (tanpa file HDR eksternal).
  * Menyimpan cache per fase langit (pagi/siang/sore/malam/hujan) agar transisi hari berikutnya
  * tidak pernah memicu stall `pmrem.fromScene()` berulang, dan seluruh resource GPU di-dispose rapi.
@@ -203,6 +219,9 @@ export class ProceduralEnvMap {
   }
 
   public rebuild(renderer: THREE.WebGLRenderer, sky: SkyEnvParams | null): THREE.Texture | null {
+    if (!supportsPmremHalfFloat(renderer)) {
+      return null;
+    }
     if (sky) {
       this.builtTop.copy(sky.top);
       this.builtHorizon.copy(sky.horizon);
