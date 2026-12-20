@@ -709,12 +709,32 @@ export function pickNextNamedArcForChapter(state: GameState): NamedArcId | null 
     ...(sp.completedCharacterArcs ?? []),
     ...state.rooms.map((r) => r.tenant?.storyArcId).filter((x): x is NamedArcId => Boolean(x)),
   ]);
-  const order: NamedArcId[] = ['dimas', 'sari', 'ucok', 'rina_tono', 'mbah_darmi'];
+  const order: NamedArcId[] = [
+    'dimas',
+    'sari',
+    'ucok',
+    'rina_tono',
+    'mbah_darmi',
+    'bayu',
+    'anggita',
+    'fajar',
+    'lintang',
+  ];
+  const dayUnlockByArc: Record<NamedArcId, number> = {
+    dimas: 1,
+    sari: 2,
+    ucok: 3,
+    rina_tono: 4,
+    mbah_darmi: 6,
+    bayu: 8,
+    anggita: 10,
+    fajar: 12,
+    lintang: 14,
+  };
   for (const id of order) {
     if (existingArcs.has(id)) continue;
     const def = CHARACTER_ARCS[id];
-    // Dimas always appears first (Bab 1), Sari & Ucok Bab 2 (or day >= 2), Rina & Tono Bab 3 (or day >= 4), Mbah Darmi Bab 4 (or day >= 6)
-    const dayUnlock = id === 'dimas' ? 1 : id === 'sari' ? 2 : id === 'ucok' ? 3 : id === 'rina_tono' ? 4 : 6;
+    const dayUnlock = dayUnlockByArc[id];
     if (level >= def.unlockChapter || state.day >= dayUnlock || state.testMode) {
       // Mbah Darmi needs an empty floor 1 room
       if (id === 'mbah_darmi' && !state.rooms.some((r) => !r.tenant && r.floor === 1)) continue;

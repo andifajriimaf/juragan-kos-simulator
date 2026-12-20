@@ -1,6 +1,5 @@
-// Event mingguan (6 kartu, dipilih per 7 hari di main.ts).
+// Event mingguan (7 kartu, dipilih per 7 hari di main.ts).
 // Dipindah dari story.ts supaya teks & angka event bisa diedit tanpa membuka logika cerita.
-// Isinya tidak diubah sama sekali, hanya pindah file.
 
 export interface WeeklyEventDef {
   id:
@@ -9,7 +8,8 @@ export interface WeeklyEventDef {
     | 'tujuh_belasan'
     | 'banjir_kampung'
     | 'posyandu_donor'
-    | 'bazar_umkm';
+    | 'bazar_umkm'
+    | 'pasar_kaget_lahan_kiri';
   title: string;
   speaker: string;
   text: string;
@@ -176,6 +176,30 @@ export const WEEKLY_EVENTS: WeeklyEventDef[] = [
       reputationDelta: 0,
       satisfactionAllDelta: -2,
       outcome: 'Kamu fokus istirahat. Warga sedikit kecewa karena Warung tidak ikut meramaikan bazar.',
+    },
+  },
+  {
+    id: 'pasar_kaget_lahan_kiri',
+    title: 'Event Mingguan: Pasar Kaget Lahan Kiri!',
+    speaker: 'Pak RT Hendra',
+    text: '"Pagi Juragan! Warga RT 04 & Bu Dewi usul gelar Pasar Kaget Akhir Pekan di Lahan Kiri sebelah kos. Mau bantu sponsori tenda & listrik pasar biar makin ramai?"',
+    optionA: {
+      label: 'Sponsori tenda & listrik pasar (Rp 110.000)',
+      sublabel: 'Biaya Rp 110.000 · Rating +0,20★ · Reputasi +16 · Kepuasan semua +12',
+      cost: 110_000,
+      ratingDelta: 0.2,
+      reputationDelta: 16,
+      satisfactionAllDelta: 12,
+      outcome: 'Pasar Kaget di Lahan Kiri sukses besar! Warga memuji kosanmu yang ramah lingkungan sekitar, Juragan Somad sampai melongo.',
+    },
+    optionB: {
+      label: 'Izinkan pakai Lahan Kiri tanpa sponsor dekor',
+      sublabel: 'Gratis · Rating +0,05★ · Reputasi +5 · Kepuasan semua +3',
+      cost: 0,
+      ratingDelta: 0.05,
+      reputationDelta: 5,
+      satisfactionAllDelta: 3,
+      outcome: 'Warga tetap berterima kasih boleh memakai Lahan Kiri untuk lapak akhir pekan.',
     },
   },
 ];
