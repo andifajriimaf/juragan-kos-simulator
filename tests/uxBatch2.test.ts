@@ -9,6 +9,7 @@ import {
   waterAllGardenPlots,
 } from '../src/ui/modals/leftLotGardenModal.ts';
 import {
+  canPurchaseMarketGlobalUpgrade,
   isMarketAffordableFilterOn,
   renderMarketAffordableToggleHtml,
   renderMarketFurnitureRows,
@@ -68,6 +69,13 @@ test('#27 market shop shows Stok: X badge and Bisa Dibeli filter hides unafforda
   const toggleHtml = renderMarketAffordableToggleHtml(true);
   assert.ok(toggleHtml.includes('data-mkt-filter-affordable="1"'));
   assert.ok(toggleHtml.includes('Bisa Dibeli'));
+
+  // Upgrades whose progression prerequisites aren't met must not pass Bisa Dibeli even with abundant cash.
+  st.money = 50_000_000;
+  assert.equal(canPurchaseMarketGlobalUpgrade(st, 'rak_sepatu'), false);
+  assert.equal(canPurchaseMarketGlobalUpgrade(st, 'lantai_2'), false);
+  assert.equal(canPurchaseMarketGlobalUpgrade(st, 'kolam_mewah'), false);
+
   setMarketAffordableFilter(false);
 });
 

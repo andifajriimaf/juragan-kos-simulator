@@ -44,6 +44,18 @@ import {
 } from '../../game/sideZone/fishingRules.ts';
 import { getBagStatus, upgradeBagInShop } from '../../game/sideZone/bagRules.ts';
 import {
+  canBuildBlockBFloor2,
+  canBuildFloor2,
+  canBuildLift,
+  canBuyFasadMewah,
+  canBuyRakSepatu,
+  canBuyTamanMewah,
+  canBuyWifiPro,
+  canOpenBlockB,
+  canUpgradeLaundryMewah,
+  isHiddenUpgrade,
+} from '../../game/progressionRules.ts';
+import {
   DECOR_PLANT_LABELS,
   DECOR_PLANT_PRICES,
   applyMarketDailyPromoPrice,
@@ -597,6 +609,23 @@ export function openMarketFurnitureShopModal(host: MarketShopModalHost): void {
   document.getElementById('btn-market-cat-close')?.addEventListener('click', () => host.closeModal());
 }
 
+/** Cek apakah global upgrade benar-benar bisa dibeli sekarang (saldo + prasyarat progresi). */
+export function canPurchaseMarketGlobalUpgrade(st: GameState, uid: GlobalUpgradeType): boolean {
+  const upg = GLOBAL_UPGRADES.find((u) => u.id === uid);
+  if (!upg || isHiddenUpgrade(uid) || st.upgrades[uid]) return false;
+  if (uid === 'wifi_pro' && !canBuyWifiPro(st)) return false;
+  if (uid === 'rak_sepatu' && !canBuyRakSepatu(st)) return false;
+  if (uid === 'taman_mewah' && !canBuyTamanMewah(st)) return false;
+  if (uid === 'fasad_mewah' && !canBuyFasadMewah(st)) return false;
+  if (uid === 'kolam_mewah' && !st.upgrades.lahan_baru) return false;
+  if (uid === 'lantai_2' && !canBuildFloor2(st)) return false;
+  if (uid === 'lahan_baru' && !canOpenBlockB(st)) return false;
+  if (uid === 'blok_b_lantai_2' && !canBuildBlockBFloor2(st)) return false;
+  if (uid === 'lift' && !canBuildLift(st)) return false;
+  if (uid === 'laundry_mewah' && !canUpgradeLaundryMewah(st)) return false;
+  return Boolean(st.testMode) || st.money >= upg.price;
+}
+
 /** 4. Toko Elektronik RT 04: kipas, ac, plus fasilitas elektronik (WiFi Pro, CCTV, Lift, Penyiram Otomatis). */
 export function openMarketElectronicsShopModal(host: MarketShopModalHost): void {
   const st = host.currentState();
@@ -608,8 +637,8 @@ export function openMarketElectronicsShopModal(host: MarketShopModalHost): void 
       const upg = GLOBAL_UPGRADES.find((u) => u.id === uid);
       if (!upg) return '';
       const owned = Boolean(st.upgrades[uid]);
-      const needsBlockB = uid === 'lift' && (!st.upgrades.lahan_baru || !st.upgrades.lantai_2);
-      const canBuy = !owned && !needsBlockB && (st.testMode || st.money >= upg.price);
+      const needsBlockB = uid === 'lift' && !canBuildLift(st);
+      const canBuy = canPurchaseMarketGlobalUpgrade(st, uid);
       if (affordableOnly && !canBuy) return '';
       return `
         <div class="card-row" style="justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;">
@@ -764,7 +793,7 @@ export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): voi
       const upg = GLOBAL_UPGRADES.find((u) => u.id === uid);
       if (!upg) return '';
       const owned = Boolean(st.upgrades[uid]);
-      const canBuy = !owned && (st.testMode || st.money >= upg.price);
+      const canBuy = canPurchaseMarketGlobalUpgrade(st, uid);
       if (affordableOnly && !canBuy) return '';
       return `
         <div class="card-row" style="justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;">
