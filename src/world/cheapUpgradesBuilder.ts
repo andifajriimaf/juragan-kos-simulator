@@ -149,31 +149,42 @@ export function buildCheapUpgradesGroup(
     });
     const galonBody = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.14, 0.34, 16), galonMat);
     galonBody.position.set(0, 1.16, 0);
+    // Putar agar sambungan tekstur berada di belakang botol, bukan menghadap pemain.
+    galonBody.rotation.y = Math.PI;
     host.dispenserGroup.add(galonBody);
     const galonShoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.145, 0.08, 16), galonMat);
     galonShoulder.position.set(0, 1.37, 0);
+    galonShoulder.rotation.y = Math.PI;
     host.dispenserGroup.add(galonShoulder);
     const galonNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 12), galonMat);
     galonNeck.position.set(0, 1.435, 0);
+    galonNeck.rotation.y = Math.PI;
     host.dispenserGroup.add(galonNeck);
-    // Pita label melingkar botol (terlihat dari segala sisi)
+    // Pita label melingkar botol (label besar menghadap depan, kecil di samping)
     const labelTex = makeCanvasTexture(256, 64, (ctx, w, h) => {
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = '#b91c1c';
       ctx.fillRect(0, 0, w, 4);
       ctx.fillRect(0, h - 4, w, 4);
-      ctx.font = 'bold 26px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('AIR MINUM', w * 0.25, h / 2);
-      ctx.fillText('AIR MINUM', w * 0.75, h / 2);
+      ctx.fillStyle = '#b91c1c';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText('AIR MINUM', w * 0.5, h / 2);
+      // Garis aksen merah di kiri-kanan label
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(10, h * 0.28, 28, 4);
+      ctx.fillRect(10, h * 0.62, 28, 4);
+      ctx.fillRect(w - 38, h * 0.28, 28, 4);
+      ctx.fillRect(w - 38, h * 0.62, 28, 4);
     });
     const labelBand = new THREE.Mesh(
       new THREE.CylinderGeometry(0.148, 0.148, 0.085, 18, 1, true),
       new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.55, side: THREE.DoubleSide })
     );
     labelBand.position.set(0, 1.16, 0);
+    labelBand.rotation.y = Math.PI;
     host.dispenserGroup.add(labelBand);
     const galonCap = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.072, 0.04, 12), host.mat(0x7f1d1d, 0.35));
     galonCap.position.set(0, 1.48, 0);
