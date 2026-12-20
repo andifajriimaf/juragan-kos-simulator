@@ -101,6 +101,32 @@ test('auto-door: menghormati privasi kamar berpenghuni dari luar, tapi tetap mem
   assert.equal(state.rooms[0].doorOpen, true);
 });
 
+test('auto-door: kamar mandi Blok B memakai posisi pintu z=-9.35 agar bisa keluar otomatis dari dalam', () => {
+  const state = createInitialState();
+  // Tambahkan kamar Blok B di indeks 6 (getRoomCenterX(6) = 10.6)
+  state.rooms.push({
+    ...state.rooms[0],
+    id: 7,
+    block: 'B',
+    floor: 1,
+    tenant: null,
+    bathDoorOpen: false,
+  });
+  const roomIdx = state.rooms.length - 1;
+  // Pemain berada di dalam WC Blok B mendekati pintu di z = -9.35 (cx + 0.36)
+  const playerPos = { x: 10.6 + 0.36, y: 0, z: -9.9 };
+  const host: AutoCloseDoorsHost = {
+    state,
+    playerPos,
+    passedDoors: new Set(),
+    onDoorOpened: () => {},
+    onDoorClosed: () => {},
+  };
+
+  updateAutoCloseDoorsState(host);
+  assert.equal(state.rooms[roomIdx].bathDoorOpen, true);
+});
+
 test('zebra cross: isPlayerOnZebraCross & kendaraan berhenti ramah saat pemain menyeberang', () => {
   assert.equal(isPlayerOnZebraCross(0, 11), true);
   assert.equal(isPlayerOnZebraCross(1.8, 7.2), true);

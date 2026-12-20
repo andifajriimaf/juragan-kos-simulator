@@ -55,7 +55,10 @@ export function updateAutoCloseDoorsState(host: AutoCloseDoorsHost): void {
       }
     }
 
-    const bathDoorDist = sameFloor ? Math.hypot(px - cx, pz - -8.15) : 99;
+    // Pintu kamar mandi berada di z = -8.15 (Blok A) atau z = -9.35 (Blok B), dengan pusat bukaan di cx + 0.36.
+    const bathDoorZ = room.block === 'B' ? -9.35 : -8.15;
+    const bathDoorX = cx + 0.36;
+    const bathDoorDist = sameFloor ? Math.hypot(px - bathDoorX, pz - bathDoorZ) : 99;
     const bathKey = `bath_${i}`;
     if (room.bathDoorOpen) {
       if (bathDoorDist < 1.25) {
@@ -69,7 +72,7 @@ export function updateAutoCloseDoorsState(host: AutoCloseDoorsHost): void {
       if (host.passedDoors.size > 0) {
         host.passedDoors.delete(bathKey);
       }
-      const insideBath = pz < -8.25;
+      const insideBath = pz < bathDoorZ - 0.1;
       const canAutoOpenBath = insideBath || !room.tenant || Boolean(room.invitedIn);
       if (canAutoOpenBath && bathDoorDist < 1.15) {
         room.bathDoorOpen = true;
