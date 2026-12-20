@@ -2,6 +2,7 @@ import type {
   FurnitureCatalogItem,
   FurnitureType,
   GlobalUpgradeItem,
+  GlobalUpgradeType,
   KosThemeId,
   RoomState,
   TenantArchetype,
@@ -451,13 +452,16 @@ export interface YardDecorCatalogItem {
   price: number;
   unlockLevel: number;
   ratingBonus: number;
+  /** Upgrade yang wajib sudah dibangun sebelum dekor boleh dibeli. */
+  requiredUpgrade?: GlobalUpgradeType;
   description: string;
 }
 
 /**
  * Gazebo dihapus karena menutupi jalan halaman (save lama tetap kompatibel).
  * Lonceng angin teras dijual di Toko Online (Dekor & Cat → Taman & Hiasan)
- * dan baru muncul di tiang teras setelah dibeli.
+ * dan baru muncul di tiang teras setelah dibeli — serta baru bisa dibeli
+ * setelah Blok B Lantai 2 dibangun.
  */
 export const YARD_DECOR_CATALOG: YardDecorCatalogItem[] = [
   {
@@ -466,6 +470,7 @@ export const YARD_DECOR_CATALOG: YardDecorCatalogItem[] = [
     price: 45_000,
     unlockLevel: 1,
     ratingBonus: 0,
+    requiredUpgrade: 'blok_b_lantai_2',
     description: 'Hiasan lonceng angin di tiang teras yang bergoyang pelan dan berbunyi "ting-ting" lembut saat angin.',
   },
 ];

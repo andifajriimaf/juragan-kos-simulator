@@ -2077,6 +2077,12 @@ class JuraganKosGame {
       this.toast(`${item.name} terbuka di Level ${item.unlockLevel}!`, 'warn');
       return;
     }
+    if (item.requiredUpgrade && !this.state.upgrades[item.requiredUpgrade]) {
+      const reqName = GLOBAL_UPGRADES.find((u) => u.id === item.requiredUpgrade)?.name ?? 'bangunan prasyarat';
+      sfx.playAlert();
+      this.toast(`${item.name} baru bisa dibeli setelah ${reqName}!`, 'warn');
+      return;
+    }
     this.state.yardDecor ??= {};
     if (this.state.yardDecor[decorId]) {
       this.toast(`${item.name} sudah terpasang di halaman!`);
