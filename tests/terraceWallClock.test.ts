@@ -109,7 +109,7 @@ test('jam dinding dibuat sekali di dinding teras & jarum hanya diputar saat meni
   updateTerraceWallClock(refs, 12 + 5 / 60);
   assert.equal(refs.lastMinute, 725);
   assert.ok(Math.abs(refs.minuteHand.rotation.z + (TAU * 5) / 60) < 1e-6);
-  assert.ok(refs.hourHand.rotation.z > hourZ, 'jarum jam maju searah jarum jam');
+  assert.ok(refs.hourHand.rotation.z < hourZ, 'jarum jam maju searah jarum jam');
   assert.ok(Math.abs(refs.hourHand.rotation.z + wallClockHourAngle(12 + 5 / 60)) < 1e-9);
   assert.ok(Math.abs(hourZ + wallClockHourAngle(12)) < 1e-9);
 
