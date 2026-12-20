@@ -24,6 +24,7 @@ export interface LeftLotExpansionModalHost {
   toast(msg: string, tone?: 'ok' | 'warn' | 'danger'): void;
   syncExpansionVisuals(): void;
   syncShippingBinVisuals(): void;
+  playExpansionAnim?(kind: 'plant' | 'water' | 'harvest', plotId: LeftLotExpansionPlotId, colorHex?: number): void;
   syncAndSave(): void;
   refreshPhone(): void;
 }
@@ -154,8 +155,9 @@ export function openLeftLotExpansionModal(
       );
       host.syncExpansionVisuals();
       host.syncShippingBinVisuals();
+      host.playExpansionAnim?.('harvest', plotId, plotId === 'fruit_orchard' ? 0xf97316 : 0x4ade80);
       host.syncAndSave();
-      render();
+      host.closeModal();
     });
 
     document.getElementById('exp-warung-btn')?.addEventListener('click', () => {
@@ -167,8 +169,9 @@ export function openLeftLotExpansionModal(
       sfx.playPlace();
       host.toast(`+${res.warungPortionsAdded ?? 0} porsi masuk stok Warung Pecel!`, 'ok');
       host.syncExpansionVisuals();
+      host.playExpansionAnim?.('harvest', plotId, plotId === 'fruit_orchard' ? 0xef4444 : 0x22c55e);
       host.syncAndSave();
-      render();
+      host.closeModal();
     });
 
     document.getElementById('exp-artisan-fish')?.addEventListener('click', () => {

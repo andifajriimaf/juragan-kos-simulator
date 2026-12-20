@@ -20,6 +20,15 @@ const LAKE_MAX_X = 32.0;
 const LAKE_MIN_Z = -32.0;
 const LAKE_MAX_Z = 3.75;
 
+import {
+  DOCK_DECK_START_X,
+  DOCK_DECK_Y,
+  DOCK_RAMP_START_X,
+  getDockWalkableY,
+} from '../../game/sideZone/gardenAnimState';
+
+export { DOCK_DECK_Y, getDockWalkableY };
+
 export class FishingPondBuilder {
   public readonly group = new THREE.Group();
   public readonly colliders: AABB[] = [];
@@ -316,6 +325,15 @@ export class FishingPondBuilder {
       dockGroup.add(plank);
     }
 
+    // Ramp kayu landai di pangkal barat dermaga (X = 4.12..4.74) agar pemain bisa naik mulus seperti tangga
+    const rampGeo = new THREE.BoxGeometry(0.66, 0.07, 1.84);
+    const ramp = new THREE.Mesh(rampGeo, plankMat);
+    ramp.position.set(-1.38, 0.14, 0);
+    ramp.rotation.z = Math.atan2(DOCK_DECK_Y, DOCK_DECK_START_X - DOCK_RAMP_START_X);
+    ramp.castShadow = true;
+    ramp.receiveShadow = true;
+    dockGroup.add(ramp);
+
     // Pagar sandaran kayu rendah di sisi utara dermaga + tiang lentera hangat
     const railPostGeo = new THREE.BoxGeometry(0.09, 0.72, 0.09);
     for (const rx of [-0.95, 0.0, 0.95]) {
@@ -546,16 +564,18 @@ export class FishingPondBuilder {
     this.group.add(trigger);
     this.interactables.push(trigger);
 
-    // 9. Collider solid dermaga & badan air danau:
-    //    Karena kaki pemain di Lahan Kiri berjalan di Y = 0 sedangkan papan dermaga berada di Y = +0.28,
-    //    seluruh badan/tiang/pagar dermaga dibuat solid agar kaki tidak menembus papan kayu maupun air.
+    // 9. Collider solid tepi dermaga & badan air danau:
+    //    Dek dermaga (X = 4.12..6.84, Z = -2.98..-1.42) BISA DINAIKI mulus lewat getDockWalkableY(),
+    //    sementara sisi pagar utara, tepi selatan, & ujung timur tetap solid agar tidak tercebur ke air.
     this.colliders.push(
-      // Dermaga / jembatan mancing solid (X = 4.78..6.9, Z = -3.18..-1.22)
-      { minX: 4.78, maxX: 6.9, minZ: -3.18, maxZ: -1.22, floor: 1 },
+      // Pagar & tepi utara dermaga (solid)
+      { minX: 4.65, maxX: 6.92, minZ: -3.26, maxZ: -2.98, floor: 1 },
+      // Tepi selatan dermaga (solid agar tidak jatuh ke air)
+      { minX: 4.65, maxX: 6.92, minZ: -1.42, maxZ: -1.14, floor: 1 },
       // Bagian utara dermaga sampai pojok
       { minX: 5.35, maxX: LAKE_MAX_X, minZ: LAKE_MIN_Z, maxZ: -3.18, floor: 1 },
-      // Air di depan ujung timur dermaga
-      { minX: 6.9, maxX: LAKE_MAX_X, minZ: -3.18, maxZ: -1.22, floor: 1 },
+      // Air di depan ujung timur dermaga (solid tepat di ujung papan)
+      { minX: 6.84, maxX: LAKE_MAX_X, minZ: -3.18, maxZ: -1.22, floor: 1 },
       // Bagian selatan dermaga sampai tepi jalan kampung
       { minX: 5.35, maxX: LAKE_MAX_X, minZ: -1.22, maxZ: LAKE_MAX_Z + 0.15, floor: 1 }
     );
