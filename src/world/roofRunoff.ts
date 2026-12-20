@@ -15,6 +15,12 @@ export interface RoofRunoffRefs {
   readonly material: THREE.MeshBasicMaterial;
 }
 
+export interface NeighborRoofRunoffRefs {
+  readonly groups: THREE.Group[];
+  readonly material: THREE.MeshBasicMaterial;
+  lastRaining: boolean;
+}
+
 const STREAK_SIZE = 64;
 /** Lapisan air di talang depan (talang membentang 13.9 m). */
 const GUTTER_SHEET_WIDTH = 13.4;
@@ -118,6 +124,80 @@ export function updateRoofRunoff(refs: RoofRunoffRefs | null, dt: number, rainin
     refs.material.opacity = raining ? 0.5 : 0;
   }
   if (!raining) return;
+  const map = refs.material.map;
+  if (map) map.offset.y = (map.offset.y - dt * 1.9) % 1;
+}
+
+/** Material bersama untuk cucuran air hujan tepi atap rumah tetangga seberang kos. */
+export function createNeighborRoofRunoffRefs(): NeighborRoofRunoffRefs {
+  const material = new THREE.MeshBasicMaterial({
+    map: getStreakTexture(),
+    color: 0xdbeafe,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  return { groups: [], material, lastRaining: false };
+}
+
+/**
+ * Pasang tirai cucuran air hujan ringan di tepi kanopi depan & sudut atap rumah seberang kos.
+ * Memakai satu tekstur garis air bersama sehingga mengalir serempak dengan cucuran kos utama.
+ */
+export function attachNeighborHouseRunoff(
+  refs: NeighborRoofRunoffRefs,
+  houseGroup: THREE.Group,
+  width: number,
+  height: number,
+  depth: number
+): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'neighbor-roof-runoff';
+  group.visible = false;
+  group.userData.noOcclusion = true;
+
+  const frontZ = depth / 2;
+  // Cucuran tipis di tepi kanopi depan (menghadap jalan) + 2 talang sudut depan atap.
+  const eaveStrip = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.88, 0.34), refs.material);
+  eaveStrip.position.set(0, 2.58, frontZ + 1.48);
+  eaveStrip.userData.noOcclusion = true;
+  group.add(eaveStrip);
+
+  const cornerGeo = new THREE.CylinderGeometry(0.036, 0.03, height * 0.82, 6, 1, true);
+  for (const side of [-1, 1] as const) {
+    const stream = new THREE.Mesh(cornerGeo, refs.material);
+    stream.position.set(side * (width * 0.5 + 0.16), height * 0.52, frontZ + 0.16);
+    stream.userData.noOcclusion = true;
+    group.add(stream);
+  }
+
+  houseGroup.add(group);
+  refs.groups.push(group);
+  return group;
+}
+
+/**
+ * Tampilkan/sembunyikan cucuran air hujan rumah tetangga tanpa alokasi per frame.
+ * Tekstur `streakTexture` sudah digeser bersama oleh `updateRoofRunoff`; bila dipanggil
+ * mandiri (mis. unit test), `scrollOffset` tetap menggeser `map.offset.y`.
+ */
+export function updateNeighborRoofRunoff(
+  refs: NeighborRoofRunoffRefs | null,
+  dt: number,
+  raining: boolean,
+  scrollTexture = false
+): void {
+  if (!refs) return;
+  if (refs.lastRaining !== raining) {
+    refs.lastRaining = raining;
+    refs.material.opacity = raining ? 0.45 : 0;
+    const groups = refs.groups;
+    for (let i = 0; i < groups.length; i++) {
+      groups[i].visible = raining;
+    }
+  }
+  if (!raining || !scrollTexture) return;
   const map = refs.material.map;
   if (map) map.offset.y = (map.offset.y - dt * 1.9) % 1;
 }

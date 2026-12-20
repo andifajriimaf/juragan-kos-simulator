@@ -10,6 +10,11 @@ export interface SnowRoofRefs {
   lastVisible: boolean;
 }
 
+export interface NeighborRoofSnowRefs {
+  readonly caps: THREE.Object3D[];
+  lastVisible: boolean;
+}
+
 export interface SnowMoundZone {
   readonly minX: number;
   readonly maxX: number;
@@ -198,4 +203,45 @@ export function updateSnowRoofCaps(refs: SnowRoofRefs | null, snowing: boolean):
   if (refs.lastVisible === snowing) return;
   refs.lastVisible = snowing;
   refs.group.visible = snowing;
+}
+
+/**
+ * Pasang tutup salju limas sebagai anak mesh genteng rumah tetangga (`simsRoof`),
+ * terangkat +0.08m agar nol z-fighting dan otomatis ikut tersembunyi saat occlusion.
+ */
+export function attachNeighborRoofSnowCap(roof: THREE.Mesh, radius: number, height: number): THREE.Mesh {
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.99, height, 4), getSnowMaterial());
+  cap.name = 'neighbor-roof-snow-cap';
+  cap.position.y = 0.08;
+  cap.receiveShadow = true;
+  cap.visible = false;
+  cap.userData.noOcclusion = true;
+  roof.add(cap);
+  return cap;
+}
+
+/**
+ * Pasang lapisan salju tipis sebagai anak kanopi teras rumah tetangga,
+ * terangkat +0.095m agar nol z-fighting dan ikut tersembunyi saat occlusion.
+ */
+export function attachNeighborCanopySnowCap(canopy: THREE.Mesh, width: number, depth: number): THREE.Mesh {
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(width, 0.06, depth), getSnowMaterial());
+  cap.name = 'neighbor-canopy-snow-cap';
+  cap.position.y = 0.095;
+  cap.receiveShadow = true;
+  cap.visible = false;
+  cap.userData.noOcclusion = true;
+  canopy.add(cap);
+  return cap;
+}
+
+/** Tampilkan/sembunyikan seluruh tutup salju atap rumah tetangga tanpa alokasi per frame. */
+export function updateNeighborRoofSnowCaps(refs: NeighborRoofSnowRefs | null, snowing: boolean): void {
+  if (!refs) return;
+  if (refs.lastVisible === snowing) return;
+  refs.lastVisible = snowing;
+  const caps = refs.caps;
+  for (let i = 0; i < caps.length; i++) {
+    caps[i].visible = snowing;
+  }
 }
