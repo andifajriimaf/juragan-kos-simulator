@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
+import { ProceduralEnvMap } from './world/proceduralEnvMap';
 import { LeftLotZone } from './world/sideZone/leftLotScene';
 import { advanceLeftLotGardenDay, ensureLeftLotGarden } from './game/sideZone/gardenRules';
 import { openLeftLotGardenModal, type LeftLotGardenModalHost } from './ui/modals/leftLotGardenModal';
@@ -568,83 +569,21 @@ class JuraganKosGame {
     }
   }
 
-  // ── Environment map dinamis (PMREM) ───────────────────────────────────────
-  private envRT: THREE.WebGLRenderTarget | null = null;
-  private envScene: THREE.Scene | null = null;
-  private envGeo: THREE.SphereGeometry | null = null;
-  private envMat: THREE.ShaderMaterial | null = null;
-  private pmrem: THREE.PMREMGenerator | null = null;
-  private readonly envBuiltTop = new THREE.Color(0x5ea9e8);
-  private readonly envBuiltHorizon = new THREE.Color(0xfff1dc);
-  private readonly envBuiltSunDir = new THREE.Vector3(0.5, 0.72, 0.48);
+  // ── Environment map dinamis (PMREM prosedural ringan) ─────────────────────
+  private readonly proceduralEnv = new ProceduralEnvMap();
   private envRefreshTimer = 0;
 
   /**
-   * Bangun (atau bangun ulang) environment map dari warna langit & arah matahari saat ini,
-   * supaya pantulan di logam/keramik ikut berubah saat pagi → siang → senja → malam.
+   * Bangun (atau bangun ulang) environment map dari warna langit, pantulan tanah, & arah
+   * matahari saat ini, supaya pantulan di kayu/keramik/air/logam ikut berubah alami.
    */
   private rebuildEnvironmentMap(): void {
     try {
-      const sky = this.world.getSkyEnv();
-      if (sky) {
-        this.envBuiltTop.copy(sky.top);
-        this.envBuiltHorizon.copy(sky.horizon);
-        this.envBuiltSunDir.copy(sky.sunDir).normalize();
+      const tex = this.proceduralEnv.rebuild(this.renderer, this.world.getSkyEnv());
+      if (tex) {
+        this.world.scene.environment = tex;
       }
-      if (!this.envScene) {
-        this.envScene = new THREE.Scene();
-        this.envGeo = new THREE.SphereGeometry(20, 24, 16);
-        this.envMat = new THREE.ShaderMaterial({
-          side: THREE.BackSide,
-          uniforms: {
-            topColor: { value: new THREE.Color(0x5ea9e8) },
-            horizonColor: { value: new THREE.Color(0xfff1dc) },
-            bottomColor: { value: new THREE.Color(0x7c6550) },
-            sunDir: { value: new THREE.Vector3(0.5, 0.72, 0.48).normalize() },
-          },
-          vertexShader: `
-            varying vec3 vWorldPos;
-            void main() {
-              vWorldPos = position;
-              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }
-          `,
-          fragmentShader: `
-            uniform vec3 topColor;
-            uniform vec3 horizonColor;
-            uniform vec3 bottomColor;
-            uniform vec3 sunDir;
-            varying vec3 vWorldPos;
-            void main() {
-              vec3 dir = normalize(vWorldPos);
-              float h = dir.y;
-              vec3 col = h >= 0.0
-                ? mix(horizonColor, topColor, pow(clamp(h, 0.0, 1.0), 0.55))
-                : mix(horizonColor, bottomColor, pow(clamp(-h, 0.0, 1.0), 0.5));
-              float sunDot = max(dot(dir, sunDir), 0.0);
-              col += vec3(1.0, 0.92, 0.76) * pow(sunDot, 24.0) * 1.6;
-              gl_FragColor = vec4(col, 1.0);
-            }
-          `,
-        });
-        this.envScene.add(new THREE.Mesh(this.envGeo, this.envMat));
-      }
-      const envMat = this.envMat;
-      if (!envMat) return;
-      (envMat.uniforms.topColor.value as THREE.Color).copy(this.envBuiltTop);
-      (envMat.uniforms.horizonColor.value as THREE.Color).copy(this.envBuiltHorizon);
-      (envMat.uniforms.sunDir.value as THREE.Vector3).copy(this.envBuiltSunDir).normalize();
-
-      if (!this.pmrem) {
-        this.pmrem = new THREE.PMREMGenerator(this.renderer);
-        this.pmrem.compileEquirectangularShader();
-      }
-      const nextRT = this.pmrem.fromScene(this.envScene, 0.04);
-      const prevRT = this.envRT;
-      this.world.scene.environment = nextRT.texture;
-      this.envRT = nextRT;
-      prevRT?.dispose();
-      // environmentIntensity diatur weatherSkySystem (mengikuti kekuatan matahari).
+      // environmentIntensity diatur weatherSkySystem (mengikuti fase & kekuatan matahari).
     } catch {
       // Fallback safely on restricted WebGL contexts
     }
@@ -659,18 +598,7 @@ class JuraganKosGame {
     this.envRefreshTimer = this.isMobileDevice ? 3 : 1.5;
     const sky = this.world.getSkyEnv();
     if (!sky) return;
-    const dTop =
-      Math.abs(sky.top.r - this.envBuiltTop.r) +
-      Math.abs(sky.top.g - this.envBuiltTop.g) +
-      Math.abs(sky.top.b - this.envBuiltTop.b);
-    const dHor =
-      Math.abs(sky.horizon.r - this.envBuiltHorizon.r) +
-      Math.abs(sky.horizon.g - this.envBuiltHorizon.g) +
-      Math.abs(sky.horizon.b - this.envBuiltHorizon.b);
-    const dSun = sky.sunDir.distanceTo(this.envBuiltSunDir);
-    // Ambang lebar: lingkungan hanya dibangun ulang beberapa kali per hari in-game,
-    // jadi pantulan ikut jam tanpa biaya PMREM tiap beberapa detik.
-    if (dTop > 0.16 || dHor > 0.16 || dSun > 0.35) {
+    if (this.proceduralEnv.needsRefresh(sky)) {
       this.rebuildEnvironmentMap();
     }
   }
@@ -4997,14 +4925,7 @@ class JuraganKosGame {
     this.dialogue.dispose();
     this.postProcess?.dispose();
     this.postProcess = null;
-    this.envRT?.dispose();
-    this.envRT = null;
-    this.envGeo?.dispose();
-    this.envGeo = null;
-    this.envMat?.dispose();
-    this.envMat = null;
-    this.pmrem?.dispose();
-    this.pmrem = null;
+    this.proceduralEnv.dispose();
     this.renderer.dispose();
   }
 
