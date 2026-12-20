@@ -49,6 +49,89 @@ export function buildStreetLifeWorld(host: StreetLifeHost): void {
   })();
 }
 
+const carGlbTemplateCache = new Map<string, Promise<THREE.Object3D>>();
+
+function loadCarGlbTemplate(
+  gltfLoader: ReturnType<typeof createGltfLoader>,
+  url: string
+): Promise<THREE.Object3D> {
+  let pending = carGlbTemplateCache.get(url);
+  if (!pending) {
+    pending = gltfLoader.loadAsync(url).then((gltf) => gltf.scene);
+    carGlbTemplateCache.set(url, pending);
+  }
+  return pending;
+}
+
+/**
+ * Pasang model mobil .glb realistis ke grup kendaraan prosedural + kembalikan pivot roda.
+ * Dipakai bersama oleh lalu lintas jalan raya KosKita dan kendaraan Pasar RT 04.
+ */
+export async function upgradeGroupWithCarGlb(
+  group: THREE.Group,
+  url: string,
+  color: number,
+  isMobileGpu: boolean
+): Promise<THREE.Object3D[]> {
+  try {
+    const template = await loadCarGlbTemplate(createGltfLoader(), url);
+    return applyCarGlbTemplate(group, template, color, isMobileGpu);
+  } catch {
+    // Tetap pakai kendaraan prosedural bila GLB gagal dimuat.
+    return [];
+  }
+}
+
+function applyCarGlbTemplate(
+  group: THREE.Group,
+  template: THREE.Object3D,
+  color: number,
+  isMobileGpu: boolean
+): THREE.Object3D[] {
+  const clone = template.clone(true);
+  const paintMat = new THREE.MeshStandardMaterial({
+    color,
+    roughness: 0.22,
+    metalness: 0.55,
+  });
+  clone.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return;
+    // Geometri & material template dipakai bersama klon zona lain (KosKita <-> Pasar): jangan ikut di-dispose.
+    if (child.geometry) child.geometry.userData.shared = true;
+    const srcMats = Array.isArray(child.material) ? child.material : [child.material];
+    for (const m of srcMats) {
+      if (m) m.userData.shared = true;
+    }
+    child.castShadow = !isMobileGpu;
+    child.receiveShadow = true;
+    if (child.name === 'CarPaint') {
+      child.material = paintMat;
+    } else if (child.name === 'Headlights') {
+      child.material = new THREE.MeshStandardMaterial({
+        color: 0xfffbeb,
+        emissive: 0xfff6cc,
+        emissiveIntensity: 1.6,
+        roughness: 0.18,
+      });
+    } else if (child.name === 'Taillights') {
+      child.material = new THREE.MeshStandardMaterial({
+        color: 0xdc2626,
+        emissive: 0xef4444,
+        emissiveIntensity: 1.5,
+        roughness: 0.2,
+      });
+    }
+  });
+  const wheels = splitCarWheelsIntoPivots(clone);
+  const beam = group.getObjectByName('vehicle_headlight_beam');
+  while (group.children.length > 0) {
+    group.remove(group.children[0]);
+  }
+  group.add(clone);
+  if (beam) group.add(beam);
+  return wheels;
+}
+
 async function mountCarGlbAsync(
   host: StreetLifeHost,
   gltfLoader: ReturnType<typeof createGltfLoader>,
@@ -56,44 +139,9 @@ async function mountCarGlbAsync(
   slots: { group: THREE.Group; color: number; vehicleRefIdx: number }[]
 ): Promise<void> {
   try {
-    const gltf = await gltfLoader.loadAsync(url);
-    const template = gltf.scene;
+    const template = await loadCarGlbTemplate(gltfLoader, url);
     for (const slot of slots) {
-      const clone = template.clone(true);
-      const paintMat = new THREE.MeshStandardMaterial({
-        color: slot.color,
-        roughness: 0.22,
-        metalness: 0.55,
-      });
-      clone.traverse((child) => {
-        if (!(child instanceof THREE.Mesh)) return;
-        child.castShadow = !host.isMobileGpu;
-        child.receiveShadow = true;
-        if (child.name === 'CarPaint') {
-          child.material = paintMat;
-        } else if (child.name === 'Headlights') {
-          child.material = new THREE.MeshStandardMaterial({
-            color: 0xfffbeb,
-            emissive: 0xfff6cc,
-            emissiveIntensity: 1.6,
-            roughness: 0.18,
-          });
-        } else if (child.name === 'Taillights') {
-          child.material = new THREE.MeshStandardMaterial({
-            color: 0xdc2626,
-            emissive: 0xef4444,
-            emissiveIntensity: 1.5,
-            roughness: 0.2,
-          });
-        }
-      });
-      const wheels = splitCarWheelsIntoPivots(host, clone);
-      const beam = slot.group.getObjectByName('vehicle_headlight_beam');
-      while (slot.group.children.length > 0) {
-        slot.group.remove(slot.group.children[0]);
-      }
-      slot.group.add(clone);
-      if (beam) slot.group.add(beam);
+      const wheels = applyCarGlbTemplate(slot.group, template, slot.color, host.isMobileGpu);
       host.trafficVehicles[slot.vehicleRefIdx].wheels = wheels;
     }
   } catch {
@@ -330,7 +378,7 @@ function bakeMeshToParentGeo(mesh: THREE.Mesh): THREE.BufferGeometry {
     return baked;
 }
 
-function splitCarWheelsIntoPivots(host: StreetLifeHost, root: THREE.Object3D): THREE.Object3D[] {
+function splitCarWheelsIntoPivots(root: THREE.Object3D): THREE.Object3D[] {
     // Prefer pre-pivoted wheel nodes (e.g. jeep_compass.glb Wheel_FL/FR/BL/BR) for zero runtime splitting cost
     const namedWheels: THREE.Object3D[] = [];
     for (const wn of ['Wheel_FL', 'Wheel_FR', 'Wheel_BL', 'Wheel_BR']) {

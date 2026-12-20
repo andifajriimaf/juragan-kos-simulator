@@ -350,21 +350,38 @@ function buildStreetBarriersAndPortal(host: EnvironmentBuilderHost): void {
   });
   const lockedSignMat = host.mat(0xffffff, 0.62, lockedSignTex);
 
-  const marketSignTex = makeCanvasTexture(384, 140, (ctx, w, h) => {
-    ctx.fillStyle = '#0c4a6e';
+  // Gapura kayu Pasar (senada gapura Kebun & Danau di Lahan Kiri)
+  const portalPostMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.85,
+    map: makeWoodTexture('#6b4423', '#452a15'),
+  });
+  const portalBeamMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.82,
+    map: makeWoodTexture('#9a6337', '#6f4723'),
+  });
+  const portalRoofMat = host.mat(0xffffff, 0.84, makeRoofTexture(), true);
+  host.addRainWetExt?.(portalBeamMat);
+  host.addRainWetExt?.(portalRoofMat);
+  const marketSignTex = makeCanvasTexture(360, 140, (ctx, w, h) => {
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, '#451a03');
+    grad.addColorStop(1, '#6b3410');
+    ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#38bdf8';
+    ctx.strokeStyle = '#f59e0b';
     ctx.lineWidth = 8;
     ctx.strokeRect(6, 6, w - 12, h - 12);
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 32px sans-serif';
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'bold 34px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('PASAR RT 04 →', w / 2, 62);
-    ctx.fillStyle = '#bae6fd';
+    ctx.fillText('PASAR RT 04  →', w / 2, 64);
+    ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('Toko Bibit & Toko Pancing', w / 2, 106);
+    ctx.fillText('Toko Bibit & Toko Pancing', w / 2, 108);
   });
-  const marketSignMat = host.mat(0xffffff, 0.56, marketSignTex);
+  const marketSignMat = host.mat(0xffffff, 0.65, marketSignTex);
 
   for (const bx of [-33.5, 35.5]) {
     const bg = new THREE.Group();
@@ -389,11 +406,17 @@ function buildStreetBarriersAndPortal(host: EnvironmentBuilderHost): void {
       }
     }
     // Overhead neighborhood portal gate pillars & top beam across the road (visual landmark — traffic & NPCs pass underneath!)
-    host.addBox(0.24, 3.6, 0.24, 0, 1.8, 7.75, barrierPostMat, bg, false, false);
-    host.addBox(0.24, 3.6, 0.24, 0, 1.8, 14.68, barrierPostMat, bg, false, false);
+    // Gapura Pasar di ujung kanan memakai kayu & atap genteng yang sama dengan gapura Kebun & Danau.
+    const postMat = isLeft ? barrierPostMat : portalPostMat;
+    const beamMat = isLeft ? barrierStripeMat : portalBeamMat;
+    const postH = isLeft ? 3.6 : 3.1;
+    const postY = isLeft ? 1.8 : 1.55;
+    const beamY = isLeft ? 3.55 : 3.05;
+    host.addBox(0.24, postH, 0.24, 0, postY, 7.75, postMat, bg, false, false);
+    host.addBox(0.24, postH, 0.24, 0, postY, 14.68, postMat, bg, false, false);
     host.colliders.push({ minX: bx - 0.16, maxX: bx + 0.16, minZ: 7.59, maxZ: 7.91, floor: 1 });
     host.colliders.push({ minX: bx - 0.16, maxX: bx + 0.16, minZ: 14.52, maxZ: 14.84, floor: 1 });
-    host.addBox(0.22, 0.24, 7.2, 0, 3.55, 11.22, barrierStripeMat, bg, false, false);
+    host.addBox(0.22, 0.24, 7.2, 0, beamY, 11.22, beamMat, bg, false, false);
 
     if (isLeft) {
       // Papan & trigger "Map Belum Dibuka" di ujung jalan kiri
@@ -411,10 +434,26 @@ function buildStreetBarriersAndPortal(host: EnvironmentBuilderHost): void {
       host.scene.add(trigger);
       host.interactables.push(trigger);
     } else {
-      // Gapura & portal masuk Pasar Kampung RT 04 di ujung jalan kanan (+35.5)
-      host.addBox(0.24, 3.6, 0.24, 0, 1.8, 4.7, barrierPostMat, bg, false, false);
-      host.addBox(0.22, 0.24, 3.3, 0, 3.55, 6.22, barrierStripeMat, bg, false, false);
-      host.addBox(0.14, 0.82, 2.35, -0.18, 2.72, 6.25, marketSignMat, bg, false, false);
+      // Gapura kayu & portal masuk Pasar Kampung RT 04 di ujung jalan kanan (+35.5)
+      host.addBox(0.22, 3.1, 0.22, 0, 1.55, 4.7, portalPostMat, bg, false, false);
+      host.addBox(0.22, 0.22, 0.26, 0, 3.05, 6.22, portalBeamMat, bg, false, false);
+      // Atap genteng kampung di atas gapura Pasar (senada gapura Kebun & Danau)
+      const roofRoadA = host.addBox(0.86, 0.09, 7.0, 0.36, 3.3, 11.3, portalRoofMat, bg, false, false);
+      roofRoadA.rotation.z = -0.3;
+      const roofRoadB = host.addBox(0.86, 0.09, 7.0, -0.36, 3.3, 11.3, portalRoofMat, bg, false, false);
+      roofRoadB.rotation.z = 0.3;
+      host.addBox(0.18, 0.12, 7.05, 0, 3.45, 11.3, portalRoofMat, bg, false, false);
+      const roofWalkA = host.addBox(0.86, 0.09, 3.1, 0.36, 3.3, 6.2, portalRoofMat, bg, false, false);
+      roofWalkA.rotation.z = -0.3;
+      const roofWalkB = host.addBox(0.86, 0.09, 3.1, -0.36, 3.3, 6.2, portalRoofMat, bg, false, false);
+      roofWalkB.rotation.z = 0.3;
+      host.addBox(0.18, 0.12, 3.15, 0, 3.45, 6.2, portalRoofMat, bg, false, false);
+      // Papan penunjuk arah "PASAR RT 04 →" + bingkai kayu
+      host.addBox(0.12, 0.68, 1.85, -0.18, 2.35, 6.25, marketSignMat, bg, false, false);
+      host.addBox(0.14, 0.07, 2.05, -0.18, 2.72, 6.25, portalBeamMat, bg, false, false);
+      host.addBox(0.14, 0.07, 2.05, -0.18, 1.98, 6.25, portalBeamMat, bg, false, false);
+      host.addBox(0.14, 0.81, 0.07, -0.18, 2.35, 5.27, portalBeamMat, bg, false, false);
+      host.addBox(0.14, 0.81, 0.07, -0.18, 2.35, 7.23, portalBeamMat, bg, false, false);
 
       const portalTrigger = new THREE.Mesh(
         new THREE.BoxGeometry(2.6, 2.4, 3.6),
@@ -470,40 +509,56 @@ function buildLahanUsahaAlley(host: EnvironmentBuilderHost): void {
   alleyRoad.receiveShadow = true;
   host.scene.add(alleyRoad);
 
-  // Gapura kayu kampung + plang "↑ LAHAN USAHA" di ujung gang
-  const postMat = host.mat(0x6b4423, 0.88, getPropTexture('wood'));
-  const roofMat = host.mat(0x9a3412, 0.84, makeRoofTexture(), true);
+  // Gapura kayu kampung + plang "↑ KEBUN & DANAU" di ujung gang (senada gapura Kebun & Danau)
+  const postMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.85,
+    map: makeWoodTexture('#6b4423', '#452a15'),
+  });
+  const beamMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.82,
+    map: makeWoodTexture('#9a6337', '#6f4723'),
+  });
+  const roofMat = host.mat(0xffffff, 0.84, makeRoofTexture(), true);
   host.addRainWetExt?.(roofMat);
+  host.addRainWetExt?.(beamMat);
   const gateGroup = new THREE.Group();
   gateGroup.position.set(alleyCenterX, 0, -5.5);
-  host.addBox(0.2, 2.85, 0.2, -1.32, 1.42, 0, postMat, gateGroup, true, false);
-  host.addBox(0.2, 2.85, 0.2, 1.32, 1.42, 0, postMat, gateGroup, true, false);
-  host.addBox(2.95, 0.2, 0.24, 0, 2.78, 0, postMat, gateGroup, true, false);
-  const roofSlopeA = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.1, 0.85), roofMat);
-  roofSlopeA.position.set(0, 3.04, 0.34);
-  roofSlopeA.rotation.x = 0.38;
-  gateGroup.add(roofSlopeA);
-  const roofSlopeB = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.1, 0.85), roofMat);
-  roofSlopeB.position.set(0, 3.04, -0.34);
-  roofSlopeB.rotation.x = -0.38;
-  gateGroup.add(roofSlopeB);
+  host.addBox(0.22, 3.1, 0.22, -1.32, 1.55, 0, postMat, gateGroup, true, true);
+  host.addBox(0.22, 3.1, 0.22, 1.32, 1.55, 0, postMat, gateGroup, true, true);
+  host.addBox(3.1, 0.22, 0.26, 0, 3.05, 0, beamMat, gateGroup, true, true);
+  // Atap genteng kampung di atas gapura (senada gapura Kebun & Danau)
+  const roofSlopeA = host.addBox(3.25, 0.09, 0.86, 0, 3.3, 0.36, roofMat, gateGroup, true, true);
+  roofSlopeA.rotation.x = -0.3;
+  const roofSlopeB = host.addBox(3.25, 0.09, 0.86, 0, 3.3, -0.36, roofMat, gateGroup, true, true);
+  roofSlopeB.rotation.x = 0.3;
+  host.addBox(3.3, 0.12, 0.18, 0, 3.45, 0, roofMat, gateGroup, true, true);
 
   const alleySignTex = makeCanvasTexture(360, 140, (ctx, w, h) => {
-    ctx.fillStyle = '#14532d';
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, '#451a03');
+    grad.addColorStop(1, '#6b3410');
+    ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#fde68a';
+    ctx.strokeStyle = '#f59e0b';
     ctx.lineWidth = 8;
     ctx.strokeRect(6, 6, w - 12, h - 12);
-    ctx.fillStyle = '#fefce8';
+    ctx.fillStyle = '#fef3c7';
     ctx.font = 'bold 34px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('↑ KEBUN & DANAU', w / 2, 64);
-    ctx.fillStyle = '#bbf7d0';
+    ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 21px sans-serif';
     ctx.fillText('Tanam Sayur & Mancing', w / 2, 108);
   });
-  const alleySignMat = host.mat(0xffffff, 0.62, alleySignTex);
-  host.addBox(2.35, 0.72, 0.12, 0, 2.32, 0.15, alleySignMat, gateGroup, false, false);
+  const alleySignMat = host.mat(0xffffff, 0.65, alleySignTex);
+  host.addBox(2.35, 0.72, 0.12, 0, 2.35, 0.15, alleySignMat, gateGroup, false, false);
+  // Bingkai kayu di sekeliling papan arah (senada gapura Kebun & Danau)
+  host.addBox(2.55, 0.08, 0.16, 0, 2.75, 0.15, beamMat, gateGroup, false, false);
+  host.addBox(2.55, 0.08, 0.16, 0, 1.95, 0.15, beamMat, gateGroup, false, false);
+  host.addBox(0.08, 0.88, 0.16, -1.235, 2.35, 0.15, beamMat, gateGroup, false, false);
+  host.addBox(0.08, 0.88, 0.16, 1.235, 2.35, 0.15, beamMat, gateGroup, false, false);
   host.scene.add(gateGroup);
 
   // Dua tiang lentera kampung hangat di sepanjang gang kecil (ikut siklus senja/malam/hujan)
