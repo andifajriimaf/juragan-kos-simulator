@@ -32,9 +32,11 @@ export function updateMobilePerfState(host: MobilePerfHost, dt: number, playerPo
     }
   }
   host.mobileCullFrame++;
-  if (host.isMobileGpu && host.rooms.length > 0 && (!host.isAndroidGpu || host.mobileCullFrame % 4 === 0)) {
+  const cullStride = host.isAndroidGpu ? 4 : 3;
+  if (host.isMobileGpu && host.rooms.length > 0 && (host.mobileCullFrame - 1) % cullStride === 0) {
     const cullDistSq = host.isAndroidGpu ? 132 : 196;
-    for (const rv of host.rooms) {
+    for (let i = 0; i < host.rooms.length; i++) {
+      const rv = host.rooms[i];
       const dx = playerPos.x - rv.centerX;
       const dy = (playerPos.y - rv.baseY) * 2.2;
       const dz = playerPos.z - -6.0;
@@ -42,7 +44,7 @@ export function updateMobilePerfState(host: MobilePerfHost, dt: number, playerPo
       const fm = rv.furnitureMeshes as Record<string, THREE.Group>;
       for (const k in fm) {
         const fg = fm[k];
-        if (fg.userData.installed) {
+        if (fg.userData.installed && fg.visible !== showInterior) {
           fg.visible = showInterior;
         }
       }
@@ -50,11 +52,14 @@ export function updateMobilePerfState(host: MobilePerfHost, dt: number, playerPo
   }
 
   // On mobile/tablet GPUs, move the 2 pooled room PointLights to whichever room the player is closest to
-  // (cuts active PointLights in WebGL fragment shaders from 31 down to 4 — massive tablet FPS boost!)
+  // (cuts active PointLights in WebGL fragment shaders from 31 down to 4 — massive tablet FPS boost!).
+  // Keep visible=true permanently (use intensity=0 when off) so Three.js never changes NUM_POINT_LIGHTS
+  // and recompiles all scene shaders when the player walks across the room radius.
   if (host.mobileRoomLight && host.mobileBathLight && host.rooms.length > 0) {
     let bestRv = host.rooms[0];
     let bestD2 = Infinity;
-    for (const rv of host.rooms) {
+    for (let i = 0; i < host.rooms.length; i++) {
+      const rv = host.rooms[i];
       const dx = playerPos.x - rv.centerX;
       const dy = (playerPos.y - rv.baseY) * 2.5;
       const dz = playerPos.z - -6.5;
@@ -65,17 +70,23 @@ export function updateMobilePerfState(host: MobilePerfHost, dt: number, playerPo
       }
     }
     if (bestD2 < 72) {
+      const roomIntensity = bestRv.ceilingLight.intensity > 0.02 ? bestRv.ceilingLight.intensity : 0;
+      const bathIntensity = bestRv.bathLight.intensity > 0.02 ? bestRv.bathLight.intensity : 0;
       host.mobileRoomLight.position.copy(bestRv.ceilingLight.position);
-      host.mobileRoomLight.intensity = bestRv.ceilingLight.intensity;
-      host.mobileRoomLight.visible = bestRv.ceilingLight.intensity > 0.02;
+      if (host.mobileRoomLight.intensity !== roomIntensity) {
+        host.mobileRoomLight.intensity = roomIntensity;
+      }
       host.mobileBathLight.position.copy(bestRv.bathLight.position);
-      host.mobileBathLight.intensity = bestRv.bathLight.intensity;
-      host.mobileBathLight.visible = bestRv.bathLight.intensity > 0.02;
+      if (host.mobileBathLight.intensity !== bathIntensity) {
+        host.mobileBathLight.intensity = bathIntensity;
+      }
     } else {
-      host.mobileRoomLight.intensity = 0;
-      host.mobileRoomLight.visible = false;
-      host.mobileBathLight.intensity = 0;
-      host.mobileBathLight.visible = false;
+      if (host.mobileRoomLight.intensity !== 0) {
+        host.mobileRoomLight.intensity = 0;
+      }
+      if (host.mobileBathLight.intensity !== 0) {
+        host.mobileBathLight.intensity = 0;
+      }
     }
   }
 }

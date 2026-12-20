@@ -77,6 +77,17 @@ export function updateStreetWalkersSystem(
   playerPos: THREE.Vector3
 ): void {
   const { walkers, talkingStreetNpcId, animFrameParity } = ctx;
+  const warungOpenNow = state.timeOfDay >= 17 || state.timeOfDay < 3;
+  let warungOccupied = false;
+  if (warungOpenNow) {
+    for (let k = 0; k < walkers.length; k++) {
+      const phase = walkers[k].pecelPhase;
+      if (phase === 'to_warung' || phase === 'waiting') {
+        warungOccupied = true;
+        break;
+      }
+    }
+  }
   for (let i = 0; i < walkers.length; i++) {
     const w = walkers[i];
     if (!w.rig.group.visible) continue;
@@ -97,20 +108,17 @@ export function updateStreetWalkersSystem(
     }
 
     if (w.pecelCooldown > 0) w.pecelCooldown = Math.max(0, w.pecelCooldown - dt);
-    const warungOpenNow = state.timeOfDay >= 17 || state.timeOfDay < 3;
-    const anyoneAtWarung = walkers.some(
-      (other) => other !== w && (other.pecelPhase === 'to_warung' || other.pecelPhase === 'waiting')
-    );
     if (
       w.pecelPhase === 'walk' &&
       warungOpenNow &&
       w.laneZ > 12 &&
       w.pecelCooldown <= 0 &&
-      !anyoneAtWarung &&
+      !warungOccupied &&
       Math.abs(w.rig.group.position.x - 4.7) < 1.15
     ) {
       w.pecelPhase = 'to_warung';
       w.pecelTimer = 0;
+      warungOccupied = true;
     }
 
     if (w.pecelPhase !== 'walk') {
