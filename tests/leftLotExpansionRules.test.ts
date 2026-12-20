@@ -135,8 +135,12 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
     const clearance = signLeftEdge - SHIPPING_BIN_LAYOUT.lidHalfWidth;
     assert.ok(clearance >= 0.35, `Clearance papan Kotak Kirim terlalu sempit: ${clearance}`);
 
-    // 2) Keempat petak (2 kiri + 2 seberang/kanan) berada dalam walkBounds & dekat tepi jalan (Z=13.0)
-    assert.equal(EXPANSION_PLOT_PLACEMENTS.length, 4);
+    // 2) 2 petak besar (Kiri: Rumah Kaca, Kanan: Full Lahan Tanah) berada dalam walkBounds & dekat tepi jalan (Z=13.0)
+    assert.equal(EXPANSION_PLOT_PLACEMENTS.length, 2);
+    assert.equal(EXPANSION_PLOT_PLACEMENTS[0].id, 'greenhouse');
+    assert.equal(EXPANSION_PLOT_PLACEMENTS[1].id, 'extra_veggie');
+    assert.ok(EXPANSION_PLOT_PLACEMENTS[0].x < 0, 'Rumah Kaca harus di sisi kiri');
+    assert.ok(EXPANSION_PLOT_PLACEMENTS[1].x > 0, 'Full Lahan Tanah harus di sisi kanan');
     for (const p of EXPANSION_PLOT_PLACEMENTS) {
       assert.ok(p.x >= -11.5 && p.x <= 11.5, `Plot ${p.id} X=${p.x} di luar area pandang`);
       assert.ok(p.z >= 12.0 && p.z <= 14.5, `Plot ${p.id} Z=${p.z} terlalu jauh dari jalan`);

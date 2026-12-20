@@ -14,6 +14,7 @@ import {
   harvestExpansionPlot,
   MAX_READY_BATCHES_PER_PLOT,
   processArtisanBatchToBag,
+  processBagItemToArtisan,
   unlockExpansionPlot,
 } from '../../game/sideZone/leftLotExpansionRules.ts';
 
@@ -136,21 +137,34 @@ export function openLeftLotExpansionModal(
         </div>`
       : '';
 
-    const artisanHtml = isSmokehouse
-      ? `
+    const artisanHtml =
+      isGreenhouse || isSmokehouse
+        ? `
         <div style="padding:8px 10px;border-radius:10px;background:#fff7ed;border:1px solid #fdba74;font-size:11.5px;color:#9a3412;display:flex;flex-direction:column;gap:6px;">
-          <b>🔥 Gubuk Olahan 2× (Simpan ke Tas → Setor ke Kotak Kirim)</b>
+          <b>🔥 Meja Olahan 2× Nilai Jual (Olah dari Tas → Setor ke Kotak Kirim)</b>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button id="exp-artisan-fish" class="btn-primary" style="flex:1;font-size:11.5px;padding:6px 8px;" ${ready > 0 ? '' : 'disabled'}>
-              🔥 Olah Ikan Asap (${formatRp(ARTISAN_PRODUCTS.ikan_asap.shippedPrice)}/batch)
+            <button id="exp-bag-artisan-fish" class="btn-primary" style="flex:1;font-size:11.5px;padding:6px 8px;">
+              🔥 Olah Ikan di Tas → Ikan Asap (${formatRp(ARTISAN_PRODUCTS.ikan_asap.shippedPrice)})
             </button>
-            <button id="exp-artisan-jam" class="btn-secondary" style="flex:1;font-size:11.5px;padding:6px 8px;" ${hasFruitReady ? '' : 'disabled'}>
-              🍓 Olah Selai Buah (${formatRp(ARTISAN_PRODUCTS.selai_buah.shippedPrice)}/batch)
+            <button id="exp-bag-artisan-jam" class="btn-secondary" style="flex:1;font-size:11.5px;padding:6px 8px;">
+              🍓 Olah Panen di Tas → Selai Buah (${formatRp(ARTISAN_PRODUCTS.selai_buah.shippedPrice)})
             </button>
           </div>
+          ${
+            isSmokehouse
+              ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button id="exp-artisan-fish" class="btn-secondary" style="flex:1;font-size:11px;padding:5px 7px;" ${ready > 0 ? '' : 'disabled'}>
+                    🔥 Olah Batch Tambak
+                  </button>
+                  <button id="exp-artisan-jam" class="btn-secondary" style="flex:1;font-size:11px;padding:5px 7px;" ${hasFruitReady ? '' : 'disabled'}>
+                    🍓 Olah Batch Kebun Buah
+                  </button>
+                </div>`
+              : ''
+          }
         </div>
       `
-      : '';
+        : '';
 
     const html = `
       <div style="display:flex;flex-direction:column;gap:8px;">
@@ -199,6 +213,42 @@ export function openLeftLotExpansionModal(
       host.syncAndSave();
       host.refreshPhone();
       host.closeModal();
+    });
+
+    document.getElementById('exp-bag-artisan-fish')?.addEventListener('click', () => {
+      const cur = host.currentState();
+      const res = processBagItemToArtisan(cur, 'ikan_asap');
+      if (!res.ok) {
+        sfx.playAlert();
+        host.toast(res.reason ?? 'Belum ada ikan di Tas untuk diasap.', 'warn');
+        return;
+      }
+      sfx.playHarvestPop();
+      host.toast(
+        `🔥 1× ${res.consumedLabel ?? 'Ikan'} diolah jadi Ikan Asap 2× (${formatRp(ARTISAN_PRODUCTS.ikan_asap.shippedPrice)})! Setor ke Kotak Kirim Kebun & Danau.`,
+        'ok'
+      );
+      host.syncExpansionVisuals();
+      host.syncAndSave();
+      render();
+    });
+
+    document.getElementById('exp-bag-artisan-jam')?.addEventListener('click', () => {
+      const cur = host.currentState();
+      const res = processBagItemToArtisan(cur, 'selai_buah');
+      if (!res.ok) {
+        sfx.playAlert();
+        host.toast(res.reason ?? 'Belum ada hasil panen di Tas untuk dibuat Selai Buah.', 'warn');
+        return;
+      }
+      sfx.playHarvestPop();
+      host.toast(
+        `🍓 1× ${res.consumedLabel ?? 'Hasil Panen'} diolah jadi Selai Buah 2× (${formatRp(ARTISAN_PRODUCTS.selai_buah.shippedPrice)})! Setor ke Kotak Kirim Kebun & Danau.`,
+        'ok'
+      );
+      host.syncExpansionVisuals();
+      host.syncAndSave();
+      render();
     });
 
     document.getElementById('exp-artisan-fish')?.addEventListener('click', () => {

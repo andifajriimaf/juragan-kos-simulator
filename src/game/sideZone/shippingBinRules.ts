@@ -40,11 +40,36 @@ const DAILY_HOT_ITEM_POOL: readonly DailyHotItemSpec[] = [
   { itemId: 'patin', source: 'fishing', label: 'Ikan Patin Sungai', emoji: '🐟', bonusRate: SHIPPING_BIN_HOT_ITEM_BONUS_RATE },
 ];
 
-/** Deterministik: tentukan Hot Item Bang Ucok (+35%) untuk hari tertentu. */
-export function getDailyHotItem(day: number): DailyHotItemSpec {
+const EXPANSION_HOT_ITEMS: Readonly<Record<'extra_veggie' | 'greenhouse', readonly DailyHotItemSpec[]>> = {
+  extra_veggie: [
+    { itemId: 'exp_extra_veggie', source: 'garden', label: 'Hasil Full Lahan Tanah', emoji: '🥬', bonusRate: SHIPPING_BIN_HOT_ITEM_BONUS_RATE },
+  ],
+  greenhouse: [
+    { itemId: 'exp_greenhouse', source: 'garden', label: 'Panen Rumah Kaca', emoji: '🌿', bonusRate: SHIPPING_BIN_HOT_ITEM_BONUS_RATE },
+    { itemId: 'artisan_selai_buah', source: 'garden', label: 'Selai Buah (Olahan 2×)', emoji: '🍓', bonusRate: SHIPPING_BIN_HOT_ITEM_BONUS_RATE },
+    { itemId: 'artisan_ikan_asap', source: 'fishing', label: 'Ikan Asap (Olahan 2×)', emoji: '🔥', bonusRate: SHIPPING_BIN_HOT_ITEM_BONUS_RATE },
+  ],
+};
+
+/** Kumpulkan pool Hot Item aktif untuk state tertentu (otomatis ikutkan hasil petak ekspansi & olahan bila sudah terbuka). */
+export function getEligibleHotItemPool(state?: GameState | null): readonly DailyHotItemSpec[] {
+  const plots = state?.leftLotExpansion?.plots;
+  if (!plots) return DAILY_HOT_ITEM_POOL;
+  const hasSoil = Boolean(plots.extra_veggie?.unlocked || plots.fruit_orchard?.unlocked);
+  const hasGh = Boolean(plots.greenhouse?.unlocked || plots.fish_smokehouse?.unlocked);
+  if (!hasSoil && !hasGh) return DAILY_HOT_ITEM_POOL;
+  const pool: DailyHotItemSpec[] = [...DAILY_HOT_ITEM_POOL];
+  if (hasSoil) pool.push(...EXPANSION_HOT_ITEMS.extra_veggie);
+  if (hasGh) pool.push(...EXPANSION_HOT_ITEMS.greenhouse);
+  return pool;
+}
+
+/** Deterministik: tentukan Hot Item Bang Ucok (+35%) untuk hari tertentu (ikutkan hasil ekspansi bila sudah terbuka). */
+export function getDailyHotItem(day: number, state?: GameState | null): DailyHotItemSpec {
   const safeDay = Number.isFinite(day) && day >= 1 ? Math.floor(day) : 1;
-  const idx = (safeDay - 1) % DAILY_HOT_ITEM_POOL.length;
-  return DAILY_HOT_ITEM_POOL[idx];
+  const pool = getEligibleHotItemPool(state);
+  const idx = (safeDay - 1) % pool.length;
+  return pool[idx];
 }
 
 /** Cek apakah item Kotak Kirim (termasuk varian Kualitas Emas `:gold`) cocok dengan Hot Item harian. */
@@ -171,7 +196,8 @@ export function getShippingBinItemCount(bin?: LeftLotShippingBinState | null): n
 export function calculateShippingBinPayout(
   bin?: LeftLotShippingBinState | null,
   hotItemDay?: number,
-  albumBonusRate = 0
+  albumBonusRate = 0,
+  state?: GameState | null
 ): ShippingBinQuote {
   if (!bin || !Array.isArray(bin.items) || bin.items.length === 0) {
     return {
@@ -185,7 +211,7 @@ export function calculateShippingBinPayout(
       bonusPercent: 0,
     };
   }
-  const hotSpec = hotItemDay !== undefined ? getDailyHotItem(hotItemDay) : null;
+  const hotSpec = hotItemDay !== undefined ? getDailyHotItem(hotItemDay, state) : null;
   let itemCount = 0;
   let baseTotal = 0;
   let hotBaseTotal = 0;
@@ -293,7 +319,7 @@ export function settleShippingBinMorning(
       ? hotItemDay
       : Math.max(1, (Number.isFinite(state.day) ? Math.floor(state.day) : 1) - 1);
   const albumRate = getAlbumCollectorBonusRate(state);
-  const quote = calculateShippingBinPayout(bin, effectiveHotDay, albumRate);
+  const quote = calculateShippingBinPayout(bin, effectiveHotDay, albumRate, state);
   if (quote.itemCount <= 0 || quote.totalPayout <= 0) {
     bin.items = [];
     return {

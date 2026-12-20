@@ -9,6 +9,67 @@ import { SEASONAL_FESTIVAL_DAY } from '../../story/events.ts';
 /** Ongkos kirim Toko Online di HP (+15% dari harga normal Pasar RT 04). */
 export const ONLINE_SHIPPING_FEE_RATE = 0.15;
 
+/** Diskon Promo Harian Pasar RT 04 (-15% khusus belanja langsung di ruko yang sedang promo hari itu). */
+export const MARKET_DAILY_PROMO_DISCOUNT_RATE = 0.15;
+
+export type MarketPromoCategoryId =
+  | 'seed'
+  | 'fishing'
+  | 'furniture'
+  | 'electronics'
+  | 'sanitation'
+  | 'decor_material'
+  | 'pet';
+
+export interface DailyMarketPromoSpec {
+  readonly category: MarketPromoCategoryId;
+  readonly shopName: string;
+  readonly emoji: string;
+  readonly discountRate: number;
+}
+
+export const MARKET_DAILY_PROMO_POOL: readonly DailyMarketPromoSpec[] = [
+  { category: 'pet', shopName: 'Pet Shop RT 04', emoji: '🐾', discountRate: MARKET_DAILY_PROMO_DISCOUNT_RATE },
+  { category: 'seed', shopName: 'Kios Bibit & Tani RT 04', emoji: '🌱', discountRate: MARKET_DAILY_PROMO_DISCOUNT_RATE },
+  { category: 'fishing', shopName: 'Toko Pancing & Tas RT 04', emoji: '🎣', discountRate: MARKET_DAILY_PROMO_DISCOUNT_RATE },
+  { category: 'furniture', shopName: 'Toko Furnitur & Mebel', emoji: '🛋️', discountRate: MARKET_DAILY_PROMO_DISCOUNT_RATE },
+  { category: 'electronics', shopName: 'Toko Elektronik RT 04', emoji: '🔌', discountRate: MARKET_DAILY_PROMO_DISCOUNT_RATE },
+  { category: 'sanitation', shopName: 'Toko Sanitasi & K. Mandi', emoji: '🚿', discountRate: MARKET_DAILY_PROMO_DISCOUNT_RATE },
+  { category: 'decor_material', shopName: 'Toko Cat, Dekor & Material', emoji: '🎨', discountRate: MARKET_DAILY_PROMO_DISCOUNT_RATE },
+];
+
+/** Deterministik: tentukan 1 ruko Pasar RT 04 yang mendapat Promo Harian Diskon 15% untuk hari tertentu. */
+export function getDailyMarketPromo(day: number): DailyMarketPromoSpec {
+  const safeDay = Number.isFinite(day) && day >= 1 ? Math.floor(day) : 1;
+  const idx = (safeDay - 1) % MARKET_DAILY_PROMO_POOL.length;
+  return MARKET_DAILY_PROMO_POOL[idx];
+}
+
+/** Cek apakah kategori ruko tertentu sedang Promo Diskon 15% hari ini. */
+export function isMarketCategoryOnPromo(day: number, category: MarketPromoCategoryId): boolean {
+  return getDailyMarketPromo(day).category === category;
+}
+
+/** Hitung harga belanja langsung di Pasar RT 04 dengan memperhitungkan Promo Harian (-15% bila ruko promo hari itu). */
+export function applyMarketDailyPromoPrice(
+  basePrice: number,
+  day: number,
+  category: MarketPromoCategoryId
+): number {
+  const safeBase = Number.isFinite(basePrice) && basePrice > 0 ? Math.round(basePrice) : 0;
+  if (safeBase <= 0 || !isMarketCategoryOnPromo(day, category)) return safeBase;
+  const discounted = safeBase * (1 - MARKET_DAILY_PROMO_DISCOUNT_RATE);
+  return Math.max(500, Math.round(discounted / 500) * 500);
+}
+
+/** Petakan FurnitureType ke kategori ruko Pasar RT 04 untuk cek Promo Harian. */
+export function getFurnitureMarketCategory(id: FurnitureType): MarketPromoCategoryId {
+  if (id === 'kipas' || id === 'ac') return 'electronics';
+  if (id === 'kloset' || id === 'shower' || id === 'wastafel') return 'sanitation';
+  if (id === 'karpet' || id === 'tanaman' || id === 'poster') return 'decor_material';
+  return 'furniture';
+}
+
 export const DECOR_PLANT_PRICES: Readonly<Record<'maple' | 'bonsai', number>> = {
   maple: 180_000,
   bonsai: 75_000,
@@ -135,7 +196,7 @@ export function getPendingOnlineOrderCount(state: GameState): number {
   return total;
 }
 
-/** Beli furnitur/elektronik/sanitasi/dekor langsung di ruko Pasar RT 04 (harga normal, langsung masuk stok gudang). */
+/** Beli furnitur/elektronik/sanitasi/dekor langsung di ruko Pasar RT 04 (harga normal atau -15% saat Promo Harian ruko, langsung masuk stok gudang). */
 export function buyFurnitureInMarket(
   state: GameState,
   id: FurnitureType,
@@ -144,7 +205,9 @@ export function buyFurnitureInMarket(
   const spec = FURNITURE_CATALOG.find((c) => c.id === id);
   if (!spec) return { ok: false, reason: 'Barang tidak ditemukan di katalog.' };
   const qty = Math.max(1, Math.min(20, Math.floor(Number.isFinite(quantity) ? quantity : 1)));
-  const cost = state.testMode ? 0 : spec.price * qty;
+  const category = getFurnitureMarketCategory(id);
+  const unitPrice = applyMarketDailyPromoPrice(spec.price, state.day, category);
+  const cost = state.testMode ? 0 : unitPrice * qty;
   if (state.money < cost) {
     return { ok: false, reason: `Saldo kurang! Butuh Rp ${cost.toLocaleString('id-ID')}.` };
   }
@@ -202,9 +265,9 @@ export function orderFurnitureOnline(
   };
 }
 
-/** Beli tanaman hias halaman (Japanese Maple / Bonsai) langsung di Toko Cat, Dekor & Material Pasar RT 04 (harga normal, langsung masuk stok). */
+/** Beli tanaman hias halaman (Japanese Maple / Bonsai) langsung di Toko Cat, Dekor & Material Pasar RT 04 (harga normal / -15% saat Promo Harian, langsung masuk stok). */
 export function buyPlantInMarket(state: GameState, kind: 'maple' | 'bonsai'): MarketPurchaseResult {
-  const basePrice = DECOR_PLANT_PRICES[kind];
+  const basePrice = applyMarketDailyPromoPrice(DECOR_PLANT_PRICES[kind], state.day, 'decor_material');
   const label = DECOR_PLANT_LABELS[kind];
   const cost = state.testMode ? 0 : basePrice;
   if (state.money < cost) {

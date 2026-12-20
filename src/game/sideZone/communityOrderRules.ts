@@ -5,11 +5,13 @@
 import type {
   CommunityOrderRequirement,
   CommunityOrderState,
+  ExpansionBagItemId,
   FishingCatchId,
   GameState,
   GardenCropId,
 } from '../../types.ts';
 import { getFishBagStock } from './fishingRules.ts';
+import { getExpansionHarvestBagStock } from './leftLotExpansionRules.ts';
 import {
   GARDEN_CROPS,
   ensureLeftLotGarden,
@@ -88,6 +90,38 @@ const COMMUNITY_ORDER_TEMPLATES: readonly CommunityOrderTemplate[] = [
   },
 ];
 
+/** Template Pesanan Komunitas tier tinggi (hadiah besar Rp 560rb–780rb) aktif bila petak ekspansi sudah terbuka. */
+export const COMMUNITY_ORDER_EXPANSION_TEMPLATES: readonly CommunityOrderTemplate[] = [
+  {
+    key: 'panen_raya_pak_rt',
+    requester: 'Pak RT Hendra',
+    title: 'Bazar Panen Raya RT 04 (Tier Tinggi)',
+    description: 'Pak RT memesan hasil Full Lahan Tanah & ikan segar untuk bazar warga akhir pekan.',
+    requirements: [
+      { kind: 'expansion', itemId: 'extra_veggie', label: 'Hasil Full Lahan Tanah', qty: 1 },
+      { kind: 'fish', itemId: 'nila', label: 'Ikan Nila Segar', qty: 2 },
+    ],
+    rewardMoney: 560_000,
+    rewardReputation: 10,
+    rewardSeedCropId: 'jagung',
+    rewardSeedQty: 4,
+  },
+  {
+    key: 'hampers_artisan_bu_dewi',
+    requester: 'Bu Dewi (Warung)',
+    title: 'Hampers Olahan Premium RT 04 (Tier Sultan)',
+    description: 'Bu Dewi butuh produk olahan 2× (Ikan Asap & Selai Buah) untuk hampers tamu kecamatan!',
+    requirements: [
+      { kind: 'expansion', itemId: 'ikan_asap', label: 'Ikan Asap (Olahan 2×)', qty: 1 },
+      { kind: 'expansion', itemId: 'selai_buah', label: 'Selai Buah (Olahan 2×)', qty: 1 },
+    ],
+    rewardMoney: 780_000,
+    rewardReputation: 14,
+    rewardSeedCropId: 'tomat',
+    rewardSeedQty: 5,
+  },
+];
+
 export const COMMUNITY_ORDER_DURATION_DAYS = 3;
 export const COMMUNITY_ORDER_CYCLE_DAYS = 4;
 
@@ -112,8 +146,14 @@ export interface CommunityOrderFulfillResult {
   readonly seedName?: string;
 }
 
-function buildOrderForCycle(cycleIndex: number, startDay: number): CommunityOrderState {
-  const tpl = COMMUNITY_ORDER_TEMPLATES[cycleIndex % COMMUNITY_ORDER_TEMPLATES.length];
+function buildOrderForCycle(cycleIndex: number, startDay: number, state?: GameState): CommunityOrderState {
+  const plots = state?.leftLotExpansion?.plots;
+  const hasSoil = Boolean(plots?.extra_veggie?.unlocked || plots?.fruit_orchard?.unlocked);
+  const hasGh = Boolean(plots?.greenhouse?.unlocked || plots?.fish_smokehouse?.unlocked);
+  const pool: CommunityOrderTemplate[] = [...COMMUNITY_ORDER_TEMPLATES];
+  if (hasSoil) pool.push(COMMUNITY_ORDER_EXPANSION_TEMPLATES[0]);
+  if (hasGh) pool.push(COMMUNITY_ORDER_EXPANSION_TEMPLATES[1]);
+  const tpl = pool[cycleIndex % pool.length];
   return {
     id: `${tpl.key}_c${cycleIndex}`,
     requester: tpl.requester,
@@ -146,18 +186,22 @@ export function ensureActiveCommunityOrder(state: GameState): CommunityOrderStat
     }
   }
   const cycleIndex = Math.floor((day - 1) / COMMUNITY_ORDER_CYCLE_DAYS);
-  const next = buildOrderForCycle(cycleIndex, day);
+  const next = buildOrderForCycle(cycleIndex, day, state);
   state.communityOrder = next;
   return next;
 }
 
-/** Hitung jumlah stok di Tas yang tersedia untuk 1 item Pesanan Komunitas (panen normal + Emas ★). */
+/** Hitung jumlah stok di Tas yang tersedia untuk 1 item Pesanan Komunitas (panen normal + Emas ★ + hasil ekspansi/olahan). */
 function getBagCountForRequirement(state: GameState, req: CommunityOrderRequirement): number {
   if (req.kind === 'garden') {
     const id = req.itemId as GardenCropId;
     const regular = getGardenHarvestBagStock(state)[id] ?? 0;
     const gold = getGardenGoldHarvestBagStock(state)[id] ?? 0;
     return regular + gold;
+  }
+  if (req.kind === 'expansion') {
+    const expId = req.itemId as ExpansionBagItemId;
+    return getExpansionHarvestBagStock(state)[expId] ?? 0;
   }
   const fishId = req.itemId as FishingCatchId;
   return getFishBagStock(state)[fishId] ?? 0;
@@ -215,6 +259,12 @@ export function fulfillCommunityOrder(state: GameState): CommunityOrderFulfillRe
         if (left > 0) garden.goldHarvestStock[id] = left;
         else delete garden.goldHarvestStock[id];
       }
+    } else if (req.kind === 'expansion' && state.leftLotExpansion?.harvestStock) {
+      const expId = req.itemId as ExpansionBagItemId;
+      const have = state.leftLotExpansion.harvestStock[expId] ?? 0;
+      const left = Math.max(0, have - req.qty);
+      if (left > 0) state.leftLotExpansion.harvestStock[expId] = left;
+      else delete state.leftLotExpansion.harvestStock[expId];
     } else if (state.leftLotFishing?.fishStock) {
       const fishId = req.itemId as FishingCatchId;
       const have = state.leftLotFishing.fishStock[fishId] ?? 0;

@@ -3,6 +3,7 @@
 // 2. Toko Pancing & Tas RT 04 (beli Joran Pemula, Upgrade Joran Pro, & Upgrade Tas 10 -> 20 -> 35)
 
 import type {
+  FishingBaitId,
   FurnitureType,
   GameState,
   GardenCropId,
@@ -32,17 +33,26 @@ import {
 } from '../../game/sideZone/gardenRules.ts';
 import { getDailyHotItem } from '../../game/sideZone/shippingBinRules.ts';
 import {
+  FISHING_BAITS,
+  FISHING_BAIT_IDS,
   FISHING_ROD_PRO_PRICE,
   FISHING_ROD_STARTER_PRICE,
+  buyFishingBaitInMarket,
   buyFishingRodInMarket,
+  getFishingBaitStock,
   getFishingRodTier,
 } from '../../game/sideZone/fishingRules.ts';
 import { getBagStatus, upgradeBagInShop } from '../../game/sideZone/bagRules.ts';
 import {
   DECOR_PLANT_LABELS,
   DECOR_PLANT_PRICES,
+  applyMarketDailyPromoPrice,
   buyFurnitureInMarket,
   buyPlantInMarket,
+  getDailyMarketPromo,
+  getFurnitureMarketCategory,
+  isMarketCategoryOnPromo,
+  type MarketPromoCategoryId,
   getMarketKeeperDialogue,
 } from '../../game/sideZone/marketRules.ts';
 import {
@@ -73,13 +83,13 @@ export function openMarketSeedShopModal(host: MarketShopModalHost): void {
   const st = host.currentState();
   const stock = getGardenSeedStock(st);
   const fertStock = getGardenFertilizerStock(st);
-  const hotItem = getDailyHotItem(st.day);
+  const hotItem = getDailyHotItem(st.day, st);
   const keeper = getMarketKeeperDialogue(st.day, st.weather, 'seed');
 
   const cropRows = GARDEN_CROP_LIST.map((crop) => {
     const owned = stock[crop.id];
     const inSeason = st.testMode || isCropInSeason(crop, st.day, st.weather);
-    const unitPrice = st.testMode ? 0 : crop.seedCost;
+    const unitPrice = st.testMode ? 0 : applyMarketDailyPromoPrice(crop.seedCost, st.day, 'seed');
     const bulkPrice = unitPrice * 5;
     const canBuy1 = inSeason && (st.testMode || st.money >= unitPrice);
     const canBuy5 = inSeason && (st.testMode || st.money >= bulkPrice);
@@ -120,7 +130,7 @@ export function openMarketSeedShopModal(host: MarketShopModalHost): void {
     `;
   }).join('');
 
-  const fertPrice = st.testMode ? 0 : FERTILIZER_PRICE;
+  const fertPrice = st.testMode ? 0 : applyMarketDailyPromoPrice(FERTILIZER_PRICE, st.day, 'seed');
   const canFert1 = st.testMode || st.money >= fertPrice;
   const canFert3 = st.testMode || st.money >= fertPrice * 3;
 
@@ -128,6 +138,7 @@ export function openMarketSeedShopModal(host: MarketShopModalHost): void {
     '🌱 Kios Bibit & Tani RT 04',
     `
       <div style="display:flex;flex-direction:column;gap:8px;">
+        ${renderMarketPromoBanner(st.day, 'seed')}
         <div style="padding:6px 9px;border-radius:9px;background:${keeper.isFestivalCountdown ? '#fdf2f8' : '#f0fdfa'};border:1px solid ${keeper.isFestivalCountdown ? '#f9a8d4' : '#99f6e4'};font-size:11.5px;color:#134e4a;">
           <b>${escapeHtml(keeper.speaker)}:</b> ${escapeHtml(keeper.quote)}
         </div>
@@ -286,24 +297,57 @@ export function openMarketFishingShopModal(host: MarketShopModalHost): void {
       </div>
     `;
 
-  const hotItem = getDailyHotItem(st.day);
+  const hotItem = getDailyHotItem(st.day, st);
   const keeper = getMarketKeeperDialogue(st.day, st.weather, 'fishing');
+  const isFishingPromo = isMarketCategoryOnPromo(st.day, 'fishing');
+  const dailyPromo = getDailyMarketPromo(st.day);
+  const promoBannerHtml = isFishingPromo
+    ? `<div style="padding:6px 9px;border-radius:9px;background:#fef2f2;border:1px solid #fca5a5;font-size:11.5px;color:#b91c1c;font-weight:800;">🏷️ PROMO HARI INI: Diskon 15% untuk Umpan Pancing di ruko ini!</div>`
+    : `<div style="padding:5px 9px;border-radius:9px;background:#f8fafc;border:1px solid #e2e8f0;font-size:11px;color:#475569;">🏷️ Promo Pasar Hari Ini (-15%): <b>${dailyPromo.emoji} ${escapeHtml(dailyPromo.shopName)}</b></div>`;
+
+  const baitStock = getFishingBaitStock(st);
+  const baitSectionHtml = `
+    <div style="padding:9px 10px;border-radius:10px;background:#f0fdf4;border:1px solid #86efac;display:flex;flex-direction:column;gap:6px;">
+      <div style="font-weight:800;font-size:12.5px;color:#166534;">🪱 Umpan Pancing Habis Pakai</div>
+      ${FISHING_BAIT_IDS.map((bid) => {
+        const sp = FISHING_BAITS[bid];
+        const unit = st.testMode ? 0 : applyMarketDailyPromoPrice(sp.price, st.day, 'fishing');
+        const unit5 = unit * 5;
+        const can1 = st.testMode || st.money >= unit;
+        const can5 = st.testMode || st.money >= unit5;
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:#fff;border:1px solid #dcfce7;">
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:700;font-size:12px;color:#14532d;">${sp.emoji} ${sp.name} <span class="pill-tag">Stok: ${baitStock[bid]}</span></div>
+              <div style="font-size:10.5px;color:#475569;">${sp.description}</div>
+            </div>
+            <div style="display:flex;gap:4px;flex-shrink:0;">
+              <button type="button" class="btn-success market-buy-bait" data-bait="${bid}" data-qty="1" ${can1 ? '' : 'disabled'} style="padding:5px 8px;font-size:11px;">+1 (${formatRupiah(unit)})</button>
+              <button type="button" class="btn-secondary market-buy-bait" data-bait="${bid}" data-qty="5" ${can5 ? '' : 'disabled'} style="padding:5px 8px;font-size:11px;">+5</button>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
 
   host.openModal(
     '🎣 Toko Pancing & Tas RT 04',
     `
       <div style="display:flex;flex-direction:column;gap:8px;">
+        ${promoBannerHtml}
         <div style="padding:6px 9px;border-radius:9px;background:${keeper.isFestivalCountdown ? '#fdf2f8' : '#f0f9ff'};border:1px solid ${keeper.isFestivalCountdown ? '#f9a8d4' : '#bae6fd'};font-size:11.5px;color:#0c4a6e;">
           <b>${escapeHtml(keeper.speaker)}:</b> ${escapeHtml(keeper.quote)}
         </div>
         <div style="padding:6px 9px;border-radius:9px;background:#fff7ed;border:1px solid #fdba74;font-size:11.5px;color:#9a3412;">
-          🔥 <b>Hot Item Bang Ucok Hari Ini:</b> ${hotItem.emoji} <b>${escapeHtml(hotItem.label)}</b> (+35% di Kotak Kirim!)
+          🔥 <b>Hot Item Bang Ucok Hari Ini:</b> ${hotItem.emoji} <b>${escapeHtml(hotItem.label)}</b> (+35% di Kotak Kirim Kebun & Danau!)
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#57534e;background:#fafaf9;border:1px solid #e7e5e4;border-radius:10px;padding:6px 10px;">
           <span>Saldo: <b>${formatRupiah(st.money)}</b></span>
           <span>Joran: <b>${rodTier === 0 ? 'Belum Punya' : rodTier === 1 ? 'Pemula' : 'Pro ✨'}</b> · Tas: <b>Lv.${bag.level}</b></span>
         </div>
         ${rodSectionHtml}
+        ${baitSectionHtml}
         ${bagSectionHtml}
         <button id="btn-market-fish-close" type="button" class="btn-secondary" style="width:100%;">
           Tutup
@@ -311,6 +355,29 @@ export function openMarketFishingShopModal(host: MarketShopModalHost): void {
       </div>
     `
   );
+
+  document.querySelectorAll<HTMLButtonElement>('.market-buy-bait').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const baitId = btn.dataset.bait as FishingBaitId | undefined;
+      const qty = Number(btn.dataset.qty ?? '1');
+      if (!baitId) return;
+      const res = buyFishingBaitInMarket(st, baitId, qty);
+      if (!res.ok) {
+        sfx.playAlert();
+        host.toast(res.reason ?? 'Gagal membeli umpan.', 'warn');
+        return;
+      }
+      if ((res.costPaid ?? 0) > 0) {
+        host.logBankTx(`Beli ${qty}× ${res.baitName ?? 'Umpan'} (Pasar RT 04)`, -(res.costPaid ?? 0), 'belanja');
+      }
+      sfx.playCash();
+      playActionJuice({ text: `+${qty} ${res.baitName ?? 'Umpan'}`, tone: 'item' });
+      host.syncAndSave();
+      host.refreshPhone();
+      host.toast(`🪱 Membeli ${qty}× ${res.baitName ?? 'Umpan'}! Pasang di modal mancing Kebun & Danau.`);
+      openMarketFishingShopModal(host);
+    });
+  });
 
   document.getElementById('btn-buy-rod-starter')?.addEventListener('click', () => {
     const res = buyFishingRodInMarket(st, 1);
@@ -371,14 +438,29 @@ export function openMarketFishingShopModal(host: MarketShopModalHost): void {
   });
 }
 
+function renderMarketPromoBanner(day: number, category: MarketPromoCategoryId): string {
+  const promo = getDailyMarketPromo(day);
+  if (promo.category === category) {
+    return `<div style="padding:6px 9px;border-radius:9px;background:#fef2f2;border:1px solid #fca5a5;font-size:11.5px;color:#b91c1c;font-weight:800;">🏷️ PROMO HARIAN PASAR: Diskon 15% khusus belanja langsung di ruko ini hari ini!</div>`;
+  }
+  return `<div style="padding:5px 9px;border-radius:9px;background:#f8fafc;border:1px solid #e2e8f0;font-size:11px;color:#475569;">🏷️ Promo Diskon 15% Hari Ini: <b>${promo.emoji} ${escapeHtml(promo.shopName)}</b></div>`;
+}
+
 function renderMarketFurnitureRows(st: GameState, ids: readonly FurnitureType[]): string {
+  const promoCategory = getDailyMarketPromo(st.day).category;
   return ids
     .map((id) => {
       const spec = FURNITURE_CATALOG.find((c) => c.id === id);
       if (!spec) return '';
       const stock = st.inventory[id] ?? 0;
-      const cost1 = st.testMode ? 0 : spec.price;
+      const cat = getFurnitureMarketCategory(id);
+      const isPromo = cat === promoCategory;
+      const unitPrice = applyMarketDailyPromoPrice(spec.price, st.day, cat);
+      const cost1 = st.testMode ? 0 : unitPrice;
       const canBuy1 = st.money >= cost1;
+      const priceLabel = isPromo
+        ? `<s style="color:#94a3b8;">${formatRupiah(spec.price)}</s> <b style="color:#dc2626;">${formatRupiah(unitPrice)} (-15%)</b>`
+        : `<b>${formatRupiah(unitPrice)}</b> (tanpa ongkir)`;
       return `
         <div class="card-row" style="justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;">
           <div style="flex:1;min-width:0;">
@@ -387,11 +469,11 @@ function renderMarketFurnitureRows(st: GameState, ids: readonly FurnitureType[])
               <span class="pill-tag" style="margin-left:4px;">Stok: ${stock}</span>
             </div>
             <div style="font-size:11.5px;color:#57534e;">
-              +${formatRupiah(spec.rentBonus * 4)}/10 hr &bull; <b>${formatRupiah(spec.price)}</b> (tanpa ongkir)
+              +${formatRupiah(spec.rentBonus * 4)}/10 hr &bull; ${priceLabel}
             </div>
           </div>
           <button type="button" class="btn-success" data-mkt-buy-furn="${id}" ${canBuy1 ? '' : 'disabled'} style="padding:7px 12px;font-size:12px;white-space:nowrap;">
-            Beli (${formatRupiah(spec.price)})
+            Beli (${formatRupiah(unitPrice)})
           </button>
         </div>
       `;
@@ -429,6 +511,7 @@ export function openMarketFurnitureShopModal(host: MarketShopModalHost): void {
   const st = host.currentState();
   const ids: readonly FurnitureType[] = ['kasur', 'kasur_mewah', 'meja', 'meja_bagus', 'lemari'];
   const html = `
+    <div style="margin-bottom:8px;">${renderMarketPromoBanner(st.day, 'furniture')}</div>
     <p style="font-size:12.5px;color:#57534e;margin:0 0 10px;">
       Beli furnitur <b>harga normal (0% ongkir)</b> langsung masuk stok gudang & siap dipasang di kamar KosKita! Saldo: <b>${formatRupiah(st.money)}</b>
     </p>
@@ -528,6 +611,7 @@ export function openMarketSanitationShopModal(host: MarketShopModalHost): void {
   const st = host.currentState();
   const ids: readonly FurnitureType[] = ['kloset', 'shower', 'wastafel'];
   const html = `
+    <div style="margin-bottom:8px;">${renderMarketPromoBanner(st.day, 'sanitation')}</div>
     <p style="font-size:12.5px;color:#57534e;margin:0 0 10px;">
       Perlengkapan kamar mandi <b>harga normal Pasar (0% ongkir)</b> langsung masuk stok gudang! Saldo: <b>${formatRupiah(st.money)}</b>
     </p>

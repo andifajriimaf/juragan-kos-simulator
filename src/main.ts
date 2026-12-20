@@ -4347,7 +4347,11 @@ class JuraganKosGame {
     if (this.leftLotZone) {
       this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
       this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
+      this.leftLotZone.syncHotItem(this.state.day, this.state);
       this.leftLotZone.syncExpansion(this.state.leftLotExpansion);
+    }
+    if (this.marketZone) {
+      this.marketZone.syncDailyPromo(this.state.day);
     }
     this.updateHUD();
     this.save();
@@ -6252,6 +6256,7 @@ class JuraganKosGame {
         syncRainAutoWater(this.state);
         this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
         this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
+        this.leftLotZone.syncHotItem(this.state.day, this.state);
         this.leftLotZone.syncExpansion(ensureLeftLotExpansion(this.state));
         this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
         this.world.applySharedEnvironmentTo(
@@ -6275,6 +6280,7 @@ class JuraganKosGame {
         this.sideZoneDisposer.touch('market', Date.now());
         this.activeZone = 'market';
         this.marketZone.scene.add(this.world.playerRoot);
+        this.marketZone.syncDailyPromo(this.state.day);
         this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
         this.world.applySharedEnvironmentTo(
           this.marketZone.scene,
