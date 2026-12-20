@@ -192,6 +192,7 @@ import {
   tickSpontaneousComplaintState,
   type SpontaneousComplaintHost,
 } from './game/tenant/spontaneousComplaint';
+import { tickGameClockState, type GameClockTickHost } from './game/core/gameClockTick';
 import {
   updatePlayerAudioAndEnergyState,
   type PlayerAudioEnergyHost,
@@ -5133,87 +5134,34 @@ class JuraganKosGame {
     }
   };
 
+  private _gameClockTickHost: GameClockTickHost | null = null;
+
+  /** Tick jam permainan (timeOfDay, energi per jam, titipan Bu Dewi) — isinya di `./game/core/gameClockTick.ts`. */
   private tickGameClock(dt: number): { prevHour: number; curHour: number } {
-      this.laundryPanelOpen = false;
-      // Progress in-game clock (~1 hour per 28 real seconds at 1× — sengaja pelan biar santai)
-      const prevHour = Math.floor(this.state.timeOfDay);
-      this.state.timeOfDay += (dt / 28) * this.timeSpeed;
-      if (this.state.timeOfDay >= 23.5) {
-        this.state.timeOfDay = 23.5;
-      }
-      const curHour = Math.floor(this.state.timeOfDay);
-      // Natural hourly stamina drain (-5 energi setiap ganti jam saat tidak sedang duduk beristirahat)
-      if (curHour > prevHour && !this.controls.isSitting) {
-        this.spendEnergy(5);
-        this.updateHUD();
-      }
-      // Auto-clean orphaned Bu Dewi order if tenant moved out/vacated
-      if (this.state.buDewiOrder && !this.state.rooms[this.state.buDewiOrder.roomIndex]?.tenant) {
-        const cleaned = cleanupBuDewiOrderForVacatedRoom(this.state, this.state.buDewiOrder.roomIndex);
-        if (cleaned.cleared && cleaned.refunded > 0) {
-          this.logBankTx('Kembalikan Titipan Bu Dewi (Kamar Kosong)', -cleaned.refunded, 'usaha');
-        }
-        this.syncAndSave();
-      }
-      // Spawn at most 1 optional WA food-errand request between 18:00–20:00 (when not heavy rain)
-      if (
-        curHour > prevHour &&
-        curHour >= 18 &&
-        curHour <= 20 &&
-        this.state.weather !== 'rain' &&
-        !this.state.buDewiOrder &&
-        this.state.buDewiWaPromptDay !== this.state.day &&
-        Math.random() < 0.45
-      ) {
-        const spawned = trySpawnWaBuDewiRequest(this.state, (b) => this.scaleRewardByLevel(b));
-        if (spawned) {
-          this.pushWaSimple(spawned.roomIndex, spawned.waText);
-          sfx.playBell();
-          this.toast(
-            `📱 WA Baru: ${spawned.tenantName} tanya boleh titip ${spawned.itemLabel} di Bu Dewi (bisa Terima/Tolak di WA).`,
-            'ok'
-          );
-          this.updateHUD();
-          this.save();
-        }
-      }
-      // Enforce 21:30 deadline live
-      if (this.state.buDewiOrder && this.state.timeOfDay >= (this.state.buDewiOrder.deadlineHour ?? 21.5)) {
-        const dl = evaluateBuDewiDeadline(this.state);
-        if (dl.kind === 'expired_pending_wa') {
-          this.pushWaSimple(dl.roomIndex, dl.waText);
-          this.syncAndSave();
-        } else if (dl.kind === 'expired_unbought') {
-          const rm = this.state.rooms[dl.roomIndex];
-          if (rm?.tenant) this.adjustTenantSatisfaction(rm.tenant, dl.satisfactionDelta);
-          if (dl.refunded > 0) {
-            this.logBankTx(`Kembalikan Titipan Bu Dewi Lewat 21:30 (${dl.tenantName})`, -dl.refunded, 'usaha');
-          }
-          this.pushWaSimple(dl.roomIndex, dl.waText);
-          this.toast(
-            `⏰ Titipan ${dl.itemLabel} (${dl.tenantName}) lewat 21:30 & belum dibeli — dibatalkan otomatis, uang titipan dikembalikan.`,
-            'warn'
-          );
-          this.syncAndSave();
-        }
-      }
-      if (
-        this.state.buDewiOrder &&
-        this.state.buDewiOrder.status !== 'pending_wa' &&
-        !this.state.buDewiOrder.placedAtDoor &&
-        this.state.timeOfDay >= 21.0 &&
-        this.state.timeOfDay < 21.5 &&
-        this.buDewiRemindDay !== this.state.day
-      ) {
-        this.buDewiRemindDay = this.state.day;
-        sfx.playBell();
-        const bd = this.state.buDewiOrder;
-        this.toast(
-          `⏰ Pengingat: Titipan ${bd.itemLabel} buat ${bd.tenantName} belum diantar! Sebentar lagi jam tidur (21:30).`,
-          'warn'
-        );
-      }
-      return { prevHour, curHour };
+    let host = this._gameClockTickHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get state() { return self.state; },
+        get controls() { return self.controls; },
+        get timeSpeed() { return self.timeSpeed; },
+        get laundryPanelOpen() { return self.laundryPanelOpen; },
+        set laundryPanelOpen(v) { self.laundryPanelOpen = v; },
+        get buDewiRemindDay() { return self.buDewiRemindDay; },
+        set buDewiRemindDay(v) { self.buDewiRemindDay = v; },
+        spendEnergy: (amount) => this.spendEnergy(amount),
+        updateHUD: () => this.updateHUD(),
+        logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+        syncAndSave: () => this.syncAndSave(),
+        save: () => this.save(),
+        pushWaSimple: (roomIndex, text) => this.pushWaSimple(roomIndex, text),
+        adjustTenantSatisfaction: (t, delta) => this.adjustTenantSatisfaction(t, delta),
+        scaleRewardByLevel: (baseRp) => this.scaleRewardByLevel(baseRp),
+        toast: (msg, variant) => this.toast(msg, variant),
+      };
+      this._gameClockTickHost = host;
+    }
+    return tickGameClockState(host, dt);
   }
 
   private tickNightGuestEvents(prevHour: number, curHour: number): void {
