@@ -93,9 +93,9 @@ describe('gameClockTick — laju waktu 45 detik per jam in-game (1×)', () => {
 });
 
 describe('isProspectiveArrivalWindowOpen — aturan jam datang calon penyewa kos', () => {
-  it('konstanta jam datang sesuai: reguler 12.00–21.00 & pengecualian intro 08.00–21.00', () => {
+  it('konstanta jam datang sesuai: reguler 12.00–20.00 & pengecualian intro 08.00–20.00', () => {
     assert.equal(PROSPECTIVE_ARRIVAL_START_HOUR, 12);
-    assert.equal(PROSPECTIVE_ARRIVAL_END_HOUR, 21);
+    assert.equal(PROSPECTIVE_ARRIVAL_END_HOUR, 20);
     assert.equal(PROSPECTIVE_INTRO_START_HOUR, 8);
   });
 
@@ -105,11 +105,11 @@ describe('isProspectiveArrivalWindowOpen — aturan jam datang calon penyewa kos
     assert.equal(isProspectiveArrivalWindowOpen(5, 11.99, 3), false);
   });
 
-  it('Hari 2+ (setelah punya penghuni pertama): calon penyewa boleh datang siang–malam 12.00–21.00', () => {
+  it('Hari 2+ (setelah punya penghuni pertama): calon penyewa boleh datang siang–malam 12.00–19.59 (batas tunggu 3 jam tuntas sebelum 23.30)', () => {
     assert.equal(isProspectiveArrivalWindowOpen(2, 12, 1), true);
     assert.equal(isProspectiveArrivalWindowOpen(2, 16.5, 2), true);
-    assert.equal(isProspectiveArrivalWindowOpen(4, 21, 3), true);
-    assert.equal(isProspectiveArrivalWindowOpen(4, 21.01, 3), false);
+    assert.equal(isProspectiveArrivalWindowOpen(4, 19.99, 3), true);
+    assert.equal(isProspectiveArrivalWindowOpen(4, 20, 3), false);
     assert.equal(isProspectiveArrivalWindowOpen(4, 23, 3), false);
   });
 

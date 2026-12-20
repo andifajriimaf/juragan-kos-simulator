@@ -126,7 +126,7 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
   }
 
   // Mulai Hari 2+ (setelah intro/penghuni pertama): pagi 06.00–12.00 bebas tanpa calon penyewa
-  // supaya Juragan bisa fokus urus Lahan Usaha dulu; calon penyewa akan datang siang–malam (12.00–21.00).
+  // supaya Juragan bisa fokus urus Lahan Usaha dulu; calon penyewa akan datang siang–malam (12.00–20.00).
   const hasEmptyRoom = rooms.some((r) => !r.tenant);
   const canSpawnAtMorning =
     Boolean(st.testMode) || isProspectiveArrivalWindowOpen(st.day, st.timeOfDay, st.tenantsServed);
@@ -135,7 +135,7 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
     st.prospectiveArrivedDay = undefined;
     st.prospectiveArrivedHour = undefined;
     if (hasEmptyRoom) {
-      events.push('Calon penyewa kos mulai berdatangan siang–malam (12.00–21.00) — pagi ini leluasa urus Lahan Usaha dulu!');
+      events.push('Calon penyewa kos mulai berdatangan siang–malam (12.00–20.00) — pagi ini leluasa urus Lahan Usaha dulu!');
     }
     return;
   }
