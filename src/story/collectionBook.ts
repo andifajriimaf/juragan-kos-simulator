@@ -141,10 +141,31 @@ export function recordDiscoveredFish(state: GameState, catchId: FishingCatchId):
   return true;
 }
 
+/** Kumpulkan crop dari save lama yang belum memiliki field `discoveredCrops`. */
+function collectLegacyBackfillCrops(state: GameState): GardenCropId[] {
+  if ((state.leftLotGarden?.totalHarvested ?? 0) <= 0) return [];
+  const found = new Set<GardenCropId>();
+  const plots = state.leftLotGarden?.plots ?? [];
+  for (const p of plots) {
+    if (p.crop && p.growthDays > 0) {
+      found.add(p.crop);
+    }
+  }
+  const bagStock = state.leftLotGarden?.harvestStock;
+  if (bagStock && typeof bagStock === 'object') {
+    for (const crop of COLLECTIBLE_CROPS) {
+      if ((bagStock[crop.id] ?? 0) > 0) found.add(crop.id);
+    }
+  }
+  return Array.from(found);
+}
+
 /** Catat jenis tanaman kebun yang pernah dipanen ke Buku Koleksi. */
 export function recordDiscoveredCrop(state: GameState, cropId: GardenCropId): boolean {
   const sp = ensureStoryProgress(state);
-  sp.discoveredCrops ??= [];
+  if (sp.discoveredCrops === undefined) {
+    sp.discoveredCrops = collectLegacyBackfillCrops(state);
+  }
   if (sp.discoveredCrops.includes(cropId)) return false;
   sp.discoveredCrops.push(cropId);
   return true;
@@ -167,12 +188,9 @@ export function getCollectionBookSummary(state: GameState): CollectionBookSummar
 
   const cropSet = new Set<string>(sp.discoveredCrops ?? []);
   // Auto-backfill hanya untuk save lama yang belum punya field discoveredCrops
-  if (sp.discoveredCrops === undefined && (state.leftLotGarden?.totalHarvested ?? 0) > 0) {
-    const plots = state.leftLotGarden?.plots ?? [];
-    for (const p of plots) {
-      if (p.crop && p.growthDays > 0) {
-        cropSet.add(p.crop);
-      }
+  if (sp.discoveredCrops === undefined) {
+    for (const c of collectLegacyBackfillCrops(state)) {
+      cropSet.add(c);
     }
   }
 

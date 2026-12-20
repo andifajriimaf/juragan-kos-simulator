@@ -636,14 +636,28 @@ export function harvestGardenPlot(
   const isGold = rng() < goldChance;
   const effectivePrice = isGold ? getGoldHarvestPrice(spec) : spec.sellPrice;
 
+  const hadLegacyHarvests = garden.totalHarvested > 0;
+  const sp = ensureStoryProgress(state);
+  if (sp.discoveredCrops === undefined) {
+    const legacyCrops = new Set<GardenCropId>();
+    if (hadLegacyHarvests) {
+      for (const p of garden.plots) {
+        if (p.crop && p.growthDays > 0) legacyCrops.add(p.crop);
+      }
+      if (garden.harvestStock) {
+        for (const cropSpec of GARDEN_CROP_LIST) {
+          if ((garden.harvestStock[cropSpec.id] ?? 0) > 0) legacyCrops.add(cropSpec.id);
+        }
+      }
+    }
+    sp.discoveredCrops = Array.from(legacyCrops);
+  }
   plot.crop = null;
   plot.growthDays = 0;
   plot.wateredToday = false;
   plot.fertilizedCount = 0;
   plot.careCount = 0;
   garden.totalHarvested += 1;
-  const sp = ensureStoryProgress(state);
-  sp.discoveredCrops ??= [];
   if (!sp.discoveredCrops.includes(spec.id)) {
     sp.discoveredCrops.push(spec.id);
   }
