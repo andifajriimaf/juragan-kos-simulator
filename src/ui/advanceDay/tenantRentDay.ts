@@ -9,6 +9,10 @@ import {
 } from '../../data/economyConfig.ts';
 import { getDifficulty, scaleLateChance } from '../../game/core/difficulty.ts';
 import { ALL_FURNITURE_TYPES } from '../../game/core/furniture.ts';
+import {
+  PREVENTIVE_SERVICE_WEAR_SCALE,
+  isPreventiveMaintenanceActive,
+} from '../../game/core/preventiveMaintenance.ts';
 import { pushPhoneBadge } from '../../game/core/phoneBadge.ts';
 import { evaluateZeroSatisfactionMoveOut } from '../../game/core/qaResilience.ts';
 import { decideRentDay } from '../../game/economy/rentDay.ts';
@@ -16,6 +20,7 @@ import { finalizeBillingCycleForTenant } from '../../game/economy/rentUpgrade.ts
 import { getRoomBlock } from '../../game/economy/roomRent.ts';
 import { getFrontOfRoomTrashCoords } from '../../game/save/saveState.ts';
 import { shouldWarnMoveOut } from '../../game/tenant/tenantRules.ts';
+import { applyDailyYardPetHarmony } from '../../game/tenant/yardPetHarmony.ts';
 import { CHARACTER_ARCS } from '../../story/arcs.ts';
 import { getCurrentPlayerLevel, getRivalStats } from '../../story/story.ts';
 import type { AdvanceDayCtx } from './types.ts';
@@ -40,6 +45,8 @@ export function applyFurnitureWearRoom(st: GameState, r: RoomState, events: stri
   if (!r.furnitureCondition) r.furnitureCondition = {};
   let roomHasBroken = false;
   const earlyWearScale = getCurrentPlayerLevel(st) <= 5 ? 0.4 : 1;
+  const preventiveWearScale = isPreventiveMaintenanceActive(st) ? PREVENTIVE_SERVICE_WEAR_SCALE : 1;
+  const totalWearScale = earlyWearScale * preventiveWearScale;
   for (const fId of ALL_FURNITURE_TYPES) {
     if (!r.furniture[fId]) continue;
     const cur = r.furnitureCondition[fId] ?? 100;
@@ -48,7 +55,7 @@ export function applyFurnitureWearRoom(st: GameState, r: RoomState, events: stri
         ? ECONOMY_CONFIG.maintenance.acDailyWear
         : ECONOMY_CONFIG.maintenance.dailyWearMin +
           Math.random() * (ECONOMY_CONFIG.maintenance.dailyWearMax - ECONOMY_CONFIG.maintenance.dailyWearMin)) *
-      earlyWearScale;
+      totalWearScale;
     let nextCond = Math.max(0, +(cur - wear).toFixed(1));
     if (
       r.cheapRepairRiskUntilDay?.[fId] &&
@@ -278,7 +285,18 @@ function settleRoomRentDay(
 
 /** Bonus rating kebersihan harian bila kos bersih dan kepuasan rata-rata penghuni >= 75%. */
 export function settleCleanlinessRatingBump(ctx: AdvanceDayCtx): void {
-  const { host, rooms, trashSpots } = ctx;
+  const { host, st, rooms, trashSpots, events } = ctx;
+  // Bonus suasana hidup Taman/Kolam Mewah & peliharaan kos (+kepuasan harian & peluang review 5★)
+  if (ctx.occupiedCount > 0) {
+    const harmony = applyDailyYardPetHarmony(
+      st,
+      (author, stars, text, tag) => host.addCariKosReview(author, stars, text, tag),
+      events
+    );
+    if (harmony.reviewPosted) {
+      host.clampRating(0.05, 'satisfaction');
+    }
+  }
   // Cleanliness & high-satisfaction daily rating bump (slow & meaningful!)
   const dirtyNow = trashSpots.filter((s) => s.active).length;
   if (dirtyNow === 0 && ctx.occupiedCount > 0) {

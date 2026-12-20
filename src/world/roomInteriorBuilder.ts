@@ -5,6 +5,7 @@ import { makeBadgeSprite, makeCanvasTexture, tagInteractable } from './kosUtils'
 import { makeWoodTexture } from './stylized';
 import { getPropTexture } from './propTextures';
 import type { SheetRole } from './bedSheetTextures';
+import { createRoomLeakDrops } from './roomDamageFx';
 
 export interface RoomInteriorHost {
   readonly colliders: AABB[];
@@ -45,7 +46,7 @@ export interface RoomInteriorHost {
   ): THREE.Mesh;
 }
 
-export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, roomNum: number, wallCream: THREE.Material, darkWoodMat: THREE.Material, woodMat: THREE.Material, parent: THREE.Object3D, baseY: number, isVipB: boolean, bathCenterZ: number, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B'): { frontWallGroup: THREE.Group; doorPivot: THREE.Group; ceilingLight: THREE.PointLight; bulbMesh: THREE.Mesh; bulbMat: THREE.MeshStandardMaterial; bathLight: THREE.PointLight; bathBulbMat: THREE.MeshStandardMaterial; darknessBox: THREE.Mesh; leakPuddle: THREE.Mesh; brokenAlertSprite: THREE.Sprite } {
+export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, roomNum: number, wallCream: THREE.Material, darkWoodMat: THREE.Material, woodMat: THREE.Material, parent: THREE.Object3D, baseY: number, isVipB: boolean, bathCenterZ: number, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B'): { frontWallGroup: THREE.Group; doorPivot: THREE.Group; ceilingLight: THREE.PointLight; bulbMesh: THREE.Mesh; bulbMat: THREE.MeshStandardMaterial; bathLight: THREE.PointLight; bathBulbMat: THREE.MeshStandardMaterial; darknessBox: THREE.Mesh; leakPuddle: THREE.Mesh; leakDropsGroup: THREE.Group; leakDrops: THREE.Mesh[]; brokenAlertSprite: THREE.Sprite } {
   const frontWallGroup = new THREE.Group();
   parent.add(frontWallGroup);
 
@@ -310,12 +311,14 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
   leakPuddle.visible = false;
   parent.add(leakPuddle);
 
+  const { leakDropsGroup, leakDrops } = createRoomLeakDrops(cx, baseY, parent);
+
   const brokenAlertSprite = makeBadgeSprite('🔧', '#ea580c');
   brokenAlertSprite.position.set(cx, baseY + 2.28, -4.35);
   brokenAlertSprite.scale.set(0.58, 0.58, 1);
   brokenAlertSprite.visible = false;
   parent.add(brokenAlertSprite);
-  return { frontWallGroup, doorPivot, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, brokenAlertSprite };
+  return { frontWallGroup, doorPivot, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, leakDropsGroup, leakDrops, brokenAlertSprite };
 }
 
 export function buildRoomFurniture(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, bedExt: number, isVipB: boolean, parent: THREE.Object3D, darkWoodMat: THREE.Material, woodMat: THREE.Material, backZ: number, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B'): { furnitureMeshes: Record<FurnitureType, THREE.Group>; slotMeshes: Record<FurnitureType, THREE.Mesh>; fanBlades: THREE.Group } {

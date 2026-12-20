@@ -5,7 +5,11 @@
 
 import * as THREE from 'three';
 import type { GameState, InteractableInfo } from '../../types';
-import { formatRoomDoorDaysLeft, getRoomDoorInfo } from '../../game/core/roomDoorLabel.ts';
+import {
+  formatRoomDoorDaysLeft,
+  getRoomConditionIndicator,
+  getRoomDoorInfo,
+} from '../../game/core/roomDoorLabel.ts';
 
 export interface RoomDoorLabelHost {
   readonly state: GameState;
@@ -38,6 +42,7 @@ let shownDay = -1;
 let shownBillDay = -1;
 let shownName = '';
 let shownDaysText = '';
+let shownConditionTag: string | null = null;
 let lastPxX = Number.NaN;
 let lastPxY = Number.NaN;
 let labelW = 110;
@@ -115,20 +120,23 @@ export function updateRoomDoorLabel(host: RoomDoorLabelHost): void {
     hideRoomDoorLabel(label);
     return;
   }
-  const tenant = host.state.rooms[bestRoomIndex]?.tenant;
-  if (!tenant) {
+  const roomObj = host.state.rooms[bestRoomIndex];
+  const tenant = roomObj?.tenant;
+  if (!roomObj || !tenant) {
     hideRoomDoorLabel(label);
     return;
   }
 
-  // Teks hanya disusun/ditulis saat kamar target, hari, atau nama penyewa berubah
+  // Teks hanya disusun/ditulis saat kamar target, hari, nama penyewa, atau kondisi kamar berubah
   // (tanpa alokasi string/objek di frame biasa).
   const billDayNow = tenant.nextBillDay ?? -1;
+  const condNow = getRoomConditionIndicator(roomObj);
   if (
     shownRoomIndex !== bestRoomIndex ||
     shownDay !== host.state.day ||
     shownBillDay !== billDayNow ||
-    shownName !== tenant.name
+    shownName !== tenant.name ||
+    shownConditionTag !== condNow.tag
   ) {
     const infoRoom = getRoomDoorInfo(host.state, bestRoomIndex);
     if (!infoRoom) {
@@ -139,8 +147,9 @@ export function updateRoomDoorLabel(host: RoomDoorLabelHost): void {
     shownDay = host.state.day;
     shownBillDay = billDayNow;
     shownName = infoRoom.tenantName;
+    shownConditionTag = infoRoom.conditionTag;
     if (host.nameEl) host.nameEl.textContent = infoRoom.tenantName;
-    const daysText = formatRoomDoorDaysLeft(infoRoom.daysLeft);
+    const daysText = formatRoomDoorDaysLeft(infoRoom.daysLeft, infoRoom.conditionTag);
     if (daysText !== shownDaysText) {
       shownDaysText = daysText;
       if (host.daysEl) host.daysEl.textContent = daysText;

@@ -2,6 +2,7 @@ import { generateProspectiveTenant } from '../../data/data.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { isStaffOnStrike } from '../../game/economy/staffSalary.ts';
 import { runUjangMorningAutomation } from '../../game/core/automationUpgrades.ts';
+import { isPreventiveMaintenanceActive } from '../../game/core/preventiveMaintenance.ts';
 import { isProspectiveArrivalWindowOpen } from '../../game/core/gameClockTick.ts';
 import { groundFloorFullyOccupied, isRoomFloorFull } from '../../game/progressionRules.ts';
 import { createRandomComplaintForRoom } from '../../game/tenant/complaints.ts';
@@ -13,6 +14,7 @@ import type { AdvanceDayCtx } from './types.ts';
 /** Fase 5: keluhan spontan, reset energi, gangguan pagi, progres utang/darurat rating, & spawn calon penghuni. */
 export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
   const { host, st, rooms, trashSpots, events, risk, sp } = ctx;
+  const preventiveActive = isPreventiveMaintenanceActive(st);
   // Room renovation request / maintenance complaint via WA (every 2-3 days)
   const hasAnyUnresolvedComplaint = rooms.some((r) => r.tenant?.complaint && !r.tenant.complaint.resolved);
   const daysSinceLastComplaint = st.day - (sp.lastComplaintDay ?? -99);
@@ -31,6 +33,7 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
       hasWifiPro: Boolean(st.upgrades.wifi_pro),
       hasRakSepatu: Boolean(st.upgrades.rak_sepatu),
       occupiedCount: ctx.occupiedCount,
+      preventiveActive,
     });
     targetRoom.tenant!.complaint = cmp;
     sp.lastComplaintDay = st.day;
@@ -47,12 +50,12 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
     if (yardSpots.length > 0) yardSpots[Math.floor(Math.random() * yardSpots.length)].active = true;
   }
 
-  // Random WiFi outage & broken lamp
-  if (!st.wifiBroken && ctx.occupiedCount > 0 && Math.random() < (st.upgrades.wifi_pro ? 0.12 : 0.3)) {
+  // Random WiFi outage & broken lamp (diredam saat Servis Preventif Mingguan Kang Ujang aktif)
+  if (!preventiveActive && !st.wifiBroken && ctx.occupiedCount > 0 && Math.random() < (st.upgrades.wifi_pro ? 0.12 : 0.3)) {
     st.wifiBroken = true;
     events.push('Router WiFi di teras mendadak merah! Segera restart.');
   }
-  if (Math.random() < 0.2) {
+  if (!preventiveActive && Math.random() < 0.2) {
     const workingRooms = rooms.filter((r) => !r.lampBroken);
     if (workingRooms.length > 0) {
       const picked = workingRooms[Math.floor(Math.random() * workingRooms.length)];
