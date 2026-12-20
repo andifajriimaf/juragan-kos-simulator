@@ -14,6 +14,27 @@ import {
 /** Jumlah detik nyata untuk 1 jam in-game pada kecepatan 1× (06.00–18.00 = 9 menit). */
 export const SECONDS_PER_IN_GAME_HOUR = 45;
 
+/** Jam kedatangan calon penghuni kos pada hari reguler (siang–malam agar pagi bebas urus Lahan Usaha). */
+export const PROSPECTIVE_ARRIVAL_START_HOUR = 12;
+export const PROSPECTIVE_ARRIVAL_END_HOUR = 21;
+/** Pengecualian intro/Hari 1: calon penghuni pertama boleh datang sejak pagi agar tutorial mulus. */
+export const PROSPECTIVE_INTRO_START_HOUR = 8;
+
+/**
+ * Tentukan apakah calon penyewa baru boleh datang ke gerbang saat ini.
+ * - Hari 2+ (setelah menerima penghuni pertama): hanya siang–malam (12.00–21.00).
+ * - Hari 1 / sebelum menerima penghuni pertama: mulai 08.00–21.00 agar alur intro lancar.
+ */
+export function isProspectiveArrivalWindowOpen(
+  day: number,
+  timeOfDay: number,
+  tenantsServed: number
+): boolean {
+  const isIntroException = day <= 1 || tenantsServed === 0;
+  const startHour = isIntroException ? PROSPECTIVE_INTRO_START_HOUR : PROSPECTIVE_ARRIVAL_START_HOUR;
+  return timeOfDay >= startHour && timeOfDay <= PROSPECTIVE_ARRIVAL_END_HOUR;
+}
+
 /** Bagian JuraganKosGame yang dibaca & ditulis tick jam permainan. */
 export interface GameClockTickHost {
   readonly state: GameState;

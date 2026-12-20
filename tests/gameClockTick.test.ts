@@ -2,6 +2,10 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/game/save/saveState.ts';
 import {
+  isProspectiveArrivalWindowOpen,
+  PROSPECTIVE_ARRIVAL_END_HOUR,
+  PROSPECTIVE_ARRIVAL_START_HOUR,
+  PROSPECTIVE_INTRO_START_HOUR,
   SECONDS_PER_IN_GAME_HOUR,
   tickGameClockState,
   type GameClockTickHost,
@@ -85,5 +89,34 @@ describe('gameClockTick — laju waktu 45 detik per jam in-game (1×)', () => {
     tickGameClockState(host, 90);
     assert.equal(host.state.timeOfDay, 23.5);
     assert.equal(getEnergySpent(), 0);
+  });
+});
+
+describe('isProspectiveArrivalWindowOpen — aturan jam datang calon penyewa kos', () => {
+  it('konstanta jam datang sesuai: reguler 12.00–21.00 & pengecualian intro 08.00–21.00', () => {
+    assert.equal(PROSPECTIVE_ARRIVAL_START_HOUR, 12);
+    assert.equal(PROSPECTIVE_ARRIVAL_END_HOUR, 21);
+    assert.equal(PROSPECTIVE_INTRO_START_HOUR, 8);
+  });
+
+  it('Hari 2+ (setelah punya penghuni pertama): pagi 06.00–11.59 bebas tanpa calon penyewa', () => {
+    assert.equal(isProspectiveArrivalWindowOpen(2, 6, 1), false);
+    assert.equal(isProspectiveArrivalWindowOpen(2, 8.5, 1), false);
+    assert.equal(isProspectiveArrivalWindowOpen(5, 11.99, 3), false);
+  });
+
+  it('Hari 2+ (setelah punya penghuni pertama): calon penyewa boleh datang siang–malam 12.00–21.00', () => {
+    assert.equal(isProspectiveArrivalWindowOpen(2, 12, 1), true);
+    assert.equal(isProspectiveArrivalWindowOpen(2, 16.5, 2), true);
+    assert.equal(isProspectiveArrivalWindowOpen(4, 21, 3), true);
+    assert.equal(isProspectiveArrivalWindowOpen(4, 21.01, 3), false);
+    assert.equal(isProspectiveArrivalWindowOpen(4, 23, 3), false);
+  });
+
+  it('Pengecualian Hari 1 (intro) & sebelum menerima penghuni pertama: boleh datang sejak 08.00', () => {
+    assert.equal(isProspectiveArrivalWindowOpen(1, 7.9, 0), false);
+    assert.equal(isProspectiveArrivalWindowOpen(1, 8, 0), true);
+    assert.equal(isProspectiveArrivalWindowOpen(1, 10.5, 1), true);
+    assert.equal(isProspectiveArrivalWindowOpen(2, 9, 0), true);
   });
 });
