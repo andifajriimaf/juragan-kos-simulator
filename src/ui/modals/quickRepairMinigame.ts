@@ -126,14 +126,14 @@ export function launchQuickRepairMinigame(
     if (inZone) {
       progress += 50;
       perfectHits += 1;
-      sfx.playCash();
+      sfx.playComboStep(perfectHits + 1);
       if (fb) {
         fb.style.color = '#15803d';
         fb.textContent = 'PAS SEMPURNA! Kerja super rapi!';
       }
     } else {
       progress += 34;
-      sfx.playClick();
+      sfx.playComboStep(1);
       if (fb) {
         fb.style.color = '#b45309';
         fb.textContent = 'Lumayan! Coba pas di zona hijau ya.';

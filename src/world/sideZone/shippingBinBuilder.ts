@@ -29,6 +29,9 @@ export class ShippingBinBuilder {
   private readonly lidPivot = new THREE.Group();
   private readonly filledBundleGroup = new THREE.Group();
   private readonly trigger: THREE.Mesh;
+  private readonly hotItemCanvas: HTMLCanvasElement | null;
+  private readonly hotItemTex: THREE.CanvasTexture | null;
+  private lastHotItemKey = '';
 
   constructor() {
     this.group.position.set(BIN_X, 0, BIN_Z);
@@ -144,6 +147,31 @@ export class ShippingBinBuilder {
     signBoard.castShadow = true;
     this.group.add(signBoard);
 
+    // Papan kanvas 3D "🔥 Hot Item Hari Ini" (pre-allocated, nol alokasi di sync)
+    const hotX = -1.42;
+    const hotPost = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.25, 0.08), darkTrimMat);
+    hotPost.position.set(hotX, 0.625, -0.05);
+    hotPost.castShadow = true;
+    this.group.add(hotPost);
+
+    if (typeof document !== 'undefined') {
+      const c = document.createElement('canvas');
+      c.width = 320;
+      c.height = 160;
+      this.hotItemCanvas = c;
+      this.hotItemTex = new THREE.CanvasTexture(c);
+      this.hotItemTex.colorSpace = THREE.SRGBColorSpace;
+      const hotMat = new THREE.MeshStandardMaterial({ map: this.hotItemTex, roughness: 0.68 });
+      const hotBoard = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.56, 0.07), hotMat);
+      hotBoard.position.set(hotX, 1.16, -0.01);
+      hotBoard.castShadow = true;
+      this.group.add(hotBoard);
+      this.syncHotItem('🔥', 'Cek Kotak Kirim');
+    } else {
+      this.hotItemCanvas = null;
+      this.hotItemTex = null;
+    }
+
     // Collider terpisah & pas badan untuk kotak kayu dan tiang papan (nol penghalang tak terlihat di depan papan)
     this.colliders.push(
       {
@@ -191,7 +219,37 @@ export class ShippingBinBuilder {
     }
   }
 
+  /** Perbarui papan 3D "🔥 Hot Item Hari Ini" tanpa alokasi GPU baru (hanya gambar ulang bila item berganti). */
+  public syncHotItem(emoji: string, label: string): void {
+    const key = `${emoji}|${label}`;
+    if (key === this.lastHotItemKey || !this.hotItemCanvas || !this.hotItemTex) return;
+    this.lastHotItemKey = key;
+    const ctx = this.hotItemCanvas.getContext('2d');
+    if (!ctx) return;
+    const w = this.hotItemCanvas.width;
+    const h = this.hotItemCanvas.height;
+    ctx.fillStyle = '#fff7ed';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(8, 8, w - 16, 48);
+    ctx.strokeStyle = '#9a3412';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🔥 HOT ITEM HARI INI', w / 2, 41);
+    ctx.fillStyle = '#7c2d12';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText(`${emoji} ${label.slice(0, 18)}`, w / 2, 98);
+    ctx.fillStyle = '#15803d';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText('Bonus +35% Bang Ucok!', w / 2, 136);
+    this.hotItemTex.needsUpdate = true;
+  }
+
   public dispose(): void {
     disposeObject3D(this.group);
+    this.hotItemTex?.dispose();
   }
 }

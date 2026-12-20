@@ -13,8 +13,9 @@ import type {
 } from '../../types.ts';
 import { createDefaultRiskState } from '../save/saveState.ts';
 import { hasBagSpace } from './bagRules.ts';
-import { ensureLeftLotGarden } from './gardenRules.ts';
+import { ensureLeftLotGarden, GARDEN_CROP_LIST } from './gardenRules.ts';
 import { depositToShippingBin } from './shippingBinRules.ts';
+import { FISHING_CATCH_LIST, clampTrophyFishStock } from './fishingRules.ts';
 
 export type ExpansionSide = 'left' | 'right';
 export type ExpansionHarvestMode = 'bag' | 'shipping_bin' | 'warung_stock' | 'sell_quick';
@@ -43,22 +44,22 @@ export interface ExpansionPlotSpec {
 export const EXPANSION_PLOT_SPECS: Readonly<Record<LeftLotExpansionPlotId, ExpansionPlotSpec>> = {
   extra_veggie: {
     id: 'extra_veggie',
-    side: 'left',
+    side: 'right',
     tier: 'mid',
-    name: 'Perluasan Kebun Sayur',
+    name: 'Full Lahan Tanah',
     emoji: '🥬',
     price: 1_200_000,
     minRating: 0,
     requiredInitialGardenPlots: 4,
     daysPerBatch: 2,
-    baseHarvestPrice: 110_000,
-    warungPortions: 6,
-    harvestLabel: 'Panen Sayur Petak Tambahan',
-    description: 'Bedeng sayur tambahan di sisi kiri — panen melimpah setiap 2 hari.',
+    baseHarvestPrice: 150_000,
+    warungPortions: 8,
+    harvestLabel: 'Hasil Full Lahan Tanah',
+    description: 'Lahan tanah perkebunan luas terbuka penuh bedeng subur di sisi kanan — panen raya tiap 2 hari!',
   },
   fruit_orchard: {
     id: 'fruit_orchard',
-    side: 'left',
+    side: 'right',
     tier: 'mid',
     name: 'Kebun Buah Stroberi & Jeruk',
     emoji: '🍓',
@@ -74,7 +75,7 @@ export const EXPANSION_PLOT_SPECS: Readonly<Record<LeftLotExpansionPlotId, Expan
   },
   greenhouse: {
     id: 'greenhouse',
-    side: 'right',
+    side: 'left',
     tier: 'late',
     name: 'Rumah Kaca (Greenhouse)',
     emoji: '🏡',
@@ -86,7 +87,7 @@ export const EXPANSION_PLOT_SPECS: Readonly<Record<LeftLotExpansionPlotId, Expan
     baseHarvestPrice: 240_000,
     warungPortions: 10,
     harvestLabel: 'Sayur Premium Rumah Kaca',
-    description: 'Tetap tumbuh cepat (panen tiap hari!) bahkan saat musim salju membeku.',
+    description: 'Rumah kaca luas di sisi kiri tahan hujan & salju + Meja Olahan 2× nilai jual (Ikan Asap & Selai Buah)!',
   },
   fish_smokehouse: {
     id: 'fish_smokehouse',
@@ -111,6 +112,12 @@ export const EXPANSION_PLOT_IDS: readonly LeftLotExpansionPlotId[] = [
   'fruit_orchard',
   'greenhouse',
   'fish_smokehouse',
+];
+
+/** 2 Petak Ekspansi Besar aktif di Lahan Usaha: Kiri = Rumah Kaca, Kanan = Full Lahan Tanah. */
+export const ACTIVE_EXPANSION_PLOT_IDS: readonly LeftLotExpansionPlotId[] = [
+  'greenhouse',
+  'extra_veggie',
 ];
 
 export interface ArtisanProductSpec {
@@ -305,6 +312,13 @@ export function ensureLeftLotExpansion(state: GameState): LeftLotExpansionState 
         Number.isFinite(p.totalHarvested) && p.totalHarvested >= 0 ? Math.floor(p.totalHarvested) : 0;
     }
   }
+  // Migrasi aman save lama yang dulu membuka fruit_orchard / fish_smokehouse -> buka petak besar aktif tanpa menghapus batch lama
+  if (exp.plots.fruit_orchard.unlocked && !exp.plots.extra_veggie.unlocked) {
+    exp.plots.extra_veggie.unlocked = true;
+  }
+  if (exp.plots.fish_smokehouse.unlocked && !exp.plots.greenhouse.unlocked) {
+    exp.plots.greenhouse.unlocked = true;
+  }
   if (!Number.isFinite(exp.lastAdvancedDay)) exp.lastAdvancedDay = state.day;
   if (!Number.isFinite(exp.totalProcessedShipped) || exp.totalProcessedShipped < 0) {
     exp.totalProcessedShipped = 0;
@@ -488,8 +502,8 @@ export function advanceLeftLotExpansionDay(state: GameState, weather = 'sunny'):
   if (!state.leftLotExpansion) return;
   const exp = ensureLeftLotExpansion(state);
   const isSnow = weather === 'snow';
-  for (let i = 0; i < EXPANSION_PLOT_IDS.length; i++) {
-    const id = EXPANSION_PLOT_IDS[i];
+  for (let i = 0; i < ACTIVE_EXPANSION_PLOT_IDS.length; i++) {
+    const id = ACTIVE_EXPANSION_PLOT_IDS[i];
     const plot = exp.plots[id];
     if (!plot.unlocked) continue;
     if (plot.readyBatches >= MAX_READY_BATCHES_PER_PLOT) continue;
@@ -499,8 +513,6 @@ export function advanceLeftLotExpansionDay(state: GameState, weather = 'sunny'):
     if (id === 'greenhouse') {
       // Rumah Kaca kebal musim salju — tetap tumbuh 1.5x sehingga selalu siap panen tiap pagi!
       delta = 1.5;
-    } else if (id === 'fish_smokehouse') {
-      delta = 1.0;
     } else {
       delta = isSnow ? 0.5 : 1.0;
     }
@@ -607,11 +619,17 @@ export function processArtisanBatchToShippingBin(
   productId: ArtisanProductId
 ): ExpansionHarvestResult {
   const exp = ensureLeftLotExpansion(state);
-  if (!exp.plots.fish_smokehouse.unlocked) {
-    return { ok: false, reason: 'Buka dulu Tambak Ikan & Gubuk Olahan untuk membuat olahan 2×.' };
+  if (!exp.plots.greenhouse.unlocked && !exp.plots.fish_smokehouse.unlocked) {
+    return { ok: false, reason: 'Buka dulu Rumah Kaca (Meja Olahan) untuk membuat olahan 2×.' };
   }
   const sourcePlotId: LeftLotExpansionPlotId =
-    productId === 'selai_buah' ? 'fruit_orchard' : 'fish_smokehouse';
+    productId === 'selai_buah'
+      ? exp.plots.fruit_orchard.readyBatches > 0
+        ? 'fruit_orchard'
+        : 'extra_veggie'
+      : exp.plots.fish_smokehouse.readyBatches > 0
+        ? 'fish_smokehouse'
+        : 'greenhouse';
   const sourcePlot = exp.plots[sourcePlotId];
   if (!sourcePlot.unlocked || sourcePlot.readyBatches <= 0) {
     return {
@@ -656,11 +674,17 @@ export function processArtisanBatchToBag(
   productId: ArtisanProductId
 ): ExpansionHarvestResult {
   const exp = ensureLeftLotExpansion(state);
-  if (!exp.plots.fish_smokehouse.unlocked) {
-    return { ok: false, reason: 'Buka dulu Tambak Ikan & Gubuk Olahan untuk membuat olahan 2×.' };
+  if (!exp.plots.greenhouse.unlocked && !exp.plots.fish_smokehouse.unlocked) {
+    return { ok: false, reason: 'Buka dulu Rumah Kaca (Meja Olahan) untuk membuat olahan 2×.' };
   }
   const sourcePlotId: LeftLotExpansionPlotId =
-    productId === 'selai_buah' ? 'fruit_orchard' : 'fish_smokehouse';
+    productId === 'selai_buah'
+      ? exp.plots.fruit_orchard.readyBatches > 0
+        ? 'fruit_orchard'
+        : 'extra_veggie'
+      : exp.plots.fish_smokehouse.readyBatches > 0
+        ? 'fish_smokehouse'
+        : 'greenhouse';
   const sourcePlot = exp.plots[sourcePlotId];
   if (!sourcePlot.unlocked || sourcePlot.readyBatches <= 0) {
     return {
@@ -690,4 +714,99 @@ export function processArtisanBatchToBag(
     storedInBag: true,
     shippedValue: ARTISAN_PRODUCTS[productId].shippedPrice * take,
   };
+}
+
+/**
+ * Olah langsung 1 ikan / hasil panen dari Tas pemain menjadi produk olahan 2× (`ikan_asap` / `selai_buah`).
+ * Aktif bila Rumah Kaca (atau Gubuk Olahan dari save lama) sudah terbuka.
+ * Net kapasitas Tas = 0 (1 bahan keluar, 1 produk olahan masuk), sehingga aman meski Tas penuh!
+ */
+export function processBagItemToArtisan(
+  state: GameState,
+  productId: ArtisanProductId
+): ExpansionHarvestResult & { consumedLabel?: string; productLabel?: string } {
+  const exp = ensureLeftLotExpansion(state);
+  if (!exp.plots.greenhouse.unlocked && !exp.plots.fish_smokehouse.unlocked) {
+    return { ok: false, reason: 'Buka dulu Rumah Kaca di Kebun & Danau untuk memakai Meja Olahan 2× nilai jual.' };
+  }
+  const product = ARTISAN_PRODUCTS[productId];
+  if (productId === 'ikan_asap') {
+    const fishStock = state.leftLotFishing?.fishStock;
+    if (!fishStock) {
+      return { ok: false, reason: 'Belum ada ikan di Tas untuk diasap.' };
+    }
+    for (let i = 0; i < FISHING_CATCH_LIST.length; i++) {
+      const spec = FISHING_CATCH_LIST[i];
+      if (spec.isTrash) continue;
+      const qty = fishStock[spec.id] ?? 0;
+      if (qty > 0) {
+        if (qty - 1 > 0) fishStock[spec.id] = qty - 1;
+        else delete fishStock[spec.id];
+        if (state.leftLotFishing) clampTrophyFishStock(state.leftLotFishing, spec.id);
+        exp.harvestStock ??= {};
+        exp.harvestStock.ikan_asap = (exp.harvestStock.ikan_asap ?? 0) + 1;
+        return {
+          ok: true,
+          batchesHarvested: 1,
+          storedInBag: true,
+          shippedValue: product.shippedPrice,
+          consumedLabel: spec.name,
+          productLabel: product.name,
+        };
+      }
+    }
+    return { ok: false, reason: 'Belum ada ikan di Tas untuk diasap.' };
+  }
+
+  // selai_buah: terima hasil kebun dari Tas (utamakan hasil Full Lahan Tanah / Kebun Buah, lalu hasil kebun biasa)
+  exp.harvestStock ??= {};
+  if ((exp.harvestStock.fruit_orchard ?? 0) > 0) {
+    const left = (exp.harvestStock.fruit_orchard ?? 0) - 1;
+    if (left > 0) exp.harvestStock.fruit_orchard = left;
+    else delete exp.harvestStock.fruit_orchard;
+    exp.harvestStock.selai_buah = (exp.harvestStock.selai_buah ?? 0) + 1;
+    return {
+      ok: true,
+      batchesHarvested: 1,
+      storedInBag: true,
+      shippedValue: product.shippedPrice,
+      consumedLabel: EXPANSION_PLOT_SPECS.fruit_orchard.harvestLabel,
+      productLabel: product.name,
+    };
+  }
+  if ((exp.harvestStock.extra_veggie ?? 0) > 0) {
+    const left = (exp.harvestStock.extra_veggie ?? 0) - 1;
+    if (left > 0) exp.harvestStock.extra_veggie = left;
+    else delete exp.harvestStock.extra_veggie;
+    exp.harvestStock.selai_buah = (exp.harvestStock.selai_buah ?? 0) + 1;
+    return {
+      ok: true,
+      batchesHarvested: 1,
+      storedInBag: true,
+      shippedValue: product.shippedPrice,
+      consumedLabel: EXPANSION_PLOT_SPECS.extra_veggie.harvestLabel,
+      productLabel: product.name,
+    };
+  }
+  const gardenStock = state.leftLotGarden?.harvestStock;
+  if (gardenStock) {
+    for (let i = 0; i < GARDEN_CROP_LIST.length; i++) {
+      const crop = GARDEN_CROP_LIST[i];
+      const qty = gardenStock[crop.id] ?? 0;
+      if (qty > 0) {
+        if (qty - 1 > 0) gardenStock[crop.id] = qty - 1;
+        else delete gardenStock[crop.id];
+        exp.harvestStock.selai_buah = (exp.harvestStock.selai_buah ?? 0) + 1;
+        return {
+          ok: true,
+          batchesHarvested: 1,
+          storedInBag: true,
+          shippedValue: product.shippedPrice,
+          consumedLabel: crop.name,
+          productLabel: product.name,
+        };
+      }
+    }
+  }
+  return { ok: false, reason: 'Belum ada hasil panen/buah di Tas untuk diolah jadi Selai Buah.' };
 }

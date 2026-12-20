@@ -8,6 +8,7 @@ import type {
 } from '../../types.ts';
 import { computeRoomRent, formatClock, formatRp, getMaxRoomRent } from '../../data/data.ts';
 import { getRatingTierInfo } from '../../data/economyConfig.ts';
+import { scaleMonthlyRentForContract } from './rentContracts.ts';
 import {
   clampCustomRentDelta,
   computeEffectiveRoomRent,
@@ -251,17 +252,18 @@ export function applyRoomUpgradeRentAdjustment(
   if (!room) {
     return { status: 'empty', roomId: 0, oldRent: 0, newRent: 0, satisfactionDelta: 0 };
   }
-  const targetRent = computeRoomEffectiveRentForState(st, room);
+  const baseTargetRent = computeRoomEffectiveRentForState(st, room);
   const tenant = room.tenant;
   if (!tenant) {
     return {
       status: 'empty',
       roomId: room.id,
-      oldRent: targetRent,
-      newRent: targetRent,
+      oldRent: baseTargetRent,
+      newRent: baseTargetRent,
       satisfactionDelta: 0,
     };
   }
+  const targetRent = scaleMonthlyRentForContract(baseTargetRent, tenant.contractType, st.day);
 
   const currentRent = tenant.agreedRent || computeRoomRent(
     room.furniture,
@@ -604,6 +606,26 @@ export function applyManualCustomRentDelta(
 
   const block = getRoomBlock(room);
   const capBonus = getAccreditationRentCapBonus(st);
+  const isFlexibleContract = tenant.contractType === 'quarterly' || tenant.contractType === 'weekly';
+  if (isFlexibleContract) {
+    const scaledNext = scaleMonthlyRentForContract(
+      computeRoomEffectiveRentForState(st, room),
+      tenant.contractType,
+      st.day
+    );
+    if (deltaDiff < 0) {
+      tenant.agreedRent = scaledNext;
+      if (typeof tenant.pendingRent === 'number' && tenant.pendingRent > 0) {
+        tenant.pendingRent = scaledNext;
+      }
+      const gain = nextDelta < 0 ? 6 : 2;
+      adjustSatisfactionClamped(tenant, gain);
+      return { changed: true, nextDelta, satisfactionDelta: gain };
+    }
+    tenant.pendingRent = scaledNext;
+    adjustSatisfactionClamped(tenant, -3);
+    return { changed: true, nextDelta, satisfactionDelta: -3 };
+  }
   if (deltaDiff < 0) {
     tenant.agreedRent = clampRoomRent((tenant.agreedRent || 350_000) + deltaDiff, block, capBonus);
     if (typeof tenant.pendingRent === 'number' && tenant.pendingRent > 0) {

@@ -166,12 +166,13 @@ export function launchBrewCoffeeMinigame(
       btn.disabled = true;
       btn.textContent = 'Sedang meracik kopi…';
     }
-    sfx.playClick();
+    sfx.playComboStep(1);
     renderStepVisual(0);
 
     window.setTimeout(() => {
       if (!host.modalOpen || finished) return;
       sfx.playSizzle('fry');
+      sfx.playComboStep(2);
       renderStepVisual(1);
       window.setTimeout(() => {
         if (!host.modalOpen || finished) return;

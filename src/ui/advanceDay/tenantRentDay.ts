@@ -5,8 +5,12 @@ import {
   ECONOMY_CONFIG,
   effectiveLateChance,
   getRatingTierInfo,
-  nextRentBillDay,
 } from '../../data/economyConfig.ts';
+import { nextContractBillDay } from '../../game/economy/rentContracts.ts';
+import {
+  getRoomChemistrySummary,
+  pickNeighborClashForWaMediation,
+} from '../../game/tenant/neighborChemistry.ts';
 import { getDifficulty, scaleLateChance } from '../../game/core/difficulty.ts';
 import { ALL_FURNITURE_TYPES } from '../../game/core/furniture.ts';
 import {
@@ -36,8 +40,28 @@ export function settleTenantsAndRating(ctx: AdvanceDayCtx): void {
   const rival = getRivalStats(st);
   rooms.forEach((r, rIdx) => {
     const roomHasBroken = applyFurnitureWearRoom(st, r, events);
+    if (r.tenant) {
+      const chem = getRoomChemistrySummary(rooms, r.id);
+      if (chem.satisfactionDailyDelta !== 0) {
+        ctx.host.adjustTenantSatisfaction(r.tenant, chem.satisfactionDailyDelta);
+      }
+    }
     settleRoomRentDay(ctx, r, rIdx, roomHasBroken, disciplineActive, difficulty, rival);
   });
+  // #35 Mediasi ringan via WA bila ada tetangga kamar bersebelahan yang bentrok kebiasaan
+  const clash = pickNeighborClashForWaMediation(st);
+  if (clash) {
+    const rIdx = rooms.findIndex((r) => r.id === clash.roomAId);
+    if (rIdx >= 0) {
+      ctx.sp.lastNeighborMediationDay = st.day;
+      ctx.host.pushWaSimple(
+        rIdx,
+        `Juragan, boleh bantu tengahi sebentar? Kamar ${clash.roomAId} (${clash.tenantAName}) & Kamar ${clash.roomBId} (${clash.tenantBName}) agak beda jam aktivitas (${clash.label}). Mampir ngobrol atau ingatkan jam tenang ya!`,
+        { name: clash.tenantAName, role: `Tetangga Kamar ${clash.roomAId}` }
+      );
+      events.push(`⚡ Gesekan tetangga Kamar ${clash.roomAId} & ${clash.roomBId} (${clash.label}) — cek WA untuk mediasi ringan.`);
+    }
+  }
   settleCleanlinessRatingBump(ctx);
 }
 
@@ -92,8 +116,8 @@ function settleRoomRentDay(
   const t = r.tenant;
   t.daysStayed += 1;
   if (!t.nextBillDay) {
-    t.nextBillDay = nextRentBillDay(st.day);
-  } else if (!t.contractBonusMonths && t.nextBillDay > st.day + BILLING_CYCLE_DAYS) {
+    t.nextBillDay = nextContractBillDay(st.day, t.contractType);
+  } else if (!t.contractBonusMonths && t.contractType !== 'quarterly' && t.nextBillDay > st.day + BILLING_CYCLE_DAYS) {
     // Clamp legacy 30-day saves so existing tenants switch smoothly to the 10-day billing cycle
     t.nextBillDay = st.day + BILLING_CYCLE_DAYS;
   }
@@ -169,7 +193,7 @@ function settleRoomRentDay(
     t.politePayDay = undefined;
     t.politeEvictOnMiss = false;
     t.partialRentPaid = 0;
-    t.nextBillDay = nextRentBillDay(st.day);
+    t.nextBillDay = nextContractBillDay(st.day, t.contractType);
     st.money += rent;
     st.totalEarned += rent;
     host.logBankTx(`Pelunasan Sewa Kamar ${r.id} (${t.name})`, rent, 'sewa');

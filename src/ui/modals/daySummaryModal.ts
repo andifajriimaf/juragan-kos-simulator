@@ -9,7 +9,38 @@ import { formatRp as formatRupiah } from '../../data/data.ts';
 import { getRatingTierInfo } from '../../data/economyConfig.ts';
 import { getDailyVillageGossip } from '../../story/gossip.ts';
 import { getNightCliffhanger, getTomorrowTargets } from '../../story/hints.ts';
+import { getDailyHotItem } from '../../game/sideZone/shippingBinRules.ts';
+import { getSeasonForDay } from '../../game/core/seasons.ts';
+import { SEASONAL_FESTIVAL_DAY } from '../../story/events.ts';
 import { sfx } from '../../audio/index.ts';
+
+const FESTIVAL_LABELS: Readonly<Record<'spring' | 'summer' | 'autumn' | 'winter', string>> = {
+  spring: 'Festival Panen & Sakura',
+  summer: 'Pesta Lampion & Bakar Ikan',
+  autumn: 'Pasar Malam & Kenduri Gugur',
+  winter: 'Malam Hangat & Festival Salju',
+};
+
+/** Highlight pagi: Hot Item Bang Ucok hari ini & hitung mundur H-X Festival musiman. */
+export function buildMorningHighlightHtml(day: number): string {
+  const hot = getDailyHotItem(day);
+  const bonusPct = Math.round(hot.bonusRate * 100);
+  const season = getSeasonForDay(day);
+  const daysLeft = SEASONAL_FESTIVAL_DAY - season.dayInSeason;
+  const festName = FESTIVAL_LABELS[season.id];
+  const festPill =
+    daysLeft === 0
+      ? `<span class="ds-hi-pill fest">🏮 <b>HARI INI:</b> ${festName} RT 04!</span>`
+      : daysLeft > 0 && daysLeft <= 3
+        ? `<span class="ds-hi-pill fest">🏮 <b>H-${daysLeft}</b> menuju ${festName}</span>`
+        : `<span class="ds-hi-pill season">${season.icon} ${season.label} · Hari ${season.dayInSeason}/10</span>`;
+  return `
+      <div class="ds-morning-highlights">
+        <span class="ds-hi-pill hot">🔥 Hot Item Bang Ucok: <b>${hot.emoji} ${hot.label}</b> (+${bonusPct}%)</span>
+        ${festPill}
+      </div>
+    `;
+}
 
 /** Bagian `JuraganKosGame` yang dipakai kartu ringkasan malam. */
 export interface DaySummaryModalHost {
@@ -59,6 +90,9 @@ export function openDaySummaryModal(
     .join('');
   const cliffhanger = getNightCliffhanger(st);
   const listHtml = events.map((e) => `<li>${e}</li>`).join('');
+  const morningHighlightHtml = buildMorningHighlightHtml(st.day);
+
+  sfx.playMorningChime();
 
   host.openModal(
     `Ringkasan Malam → Pagi Hari ${st.day}`,
@@ -84,6 +118,7 @@ export function openDaySummaryModal(
         <div class="ds-bill-note" style="border-left:4px solid ${tierFinal.badgeColor};background:#f8fafc;">
           <b style="color:${tierFinal.badgeColor};">${tierFinal.label}</b> — ${tierFinal.effectsSummary}
         </div>
+        ${morningHighlightHtml}
         ${monthlyBillSummaryHtml}
         ${satRows ? `<div style="margin:6px 0;"><div style="font-size:11.5px;font-weight:700;color:#475569;margin-bottom:3px;">Kepuasan Penghuni:</div>${satRows}</div>` : ''}
         <div class="ds-bill-note" style="background:#fef3c7;border-color:#fde68a;color:#92400e;">📰 ${getDailyVillageGossip(st)}</div>

@@ -125,6 +125,26 @@ class SoundEngine {
     this.effects.playPlace();
   }
 
+  playReelTick(progress01 = 0.5) {
+    this.effects.playReelTick(progress01);
+  }
+
+  playFishEscape() {
+    this.effects.playFishEscape();
+  }
+
+  playMorningChime() {
+    this.effects.playMorningChime();
+  }
+
+  playZoneTransition() {
+    this.effects.playZoneTransition();
+  }
+
+  playComboStep(combo = 1) {
+    this.effects.playComboStep(combo);
+  }
+
   // ── Pengaturan, BGM, ambience, lifecycle ────────────────────────────────
   public get settings(): AudioSettings {
     return this.core.settings;
@@ -138,6 +158,11 @@ class SoundEngine {
   /** Smoothly duck BGM by ~6 dB while dialogs, phone, or modals are open */
   public setDucking(ducked: boolean) {
     this.core.setDucking(ducked);
+  }
+
+  /** Duck BGM singkat (~0.4 dtk) untuk transisi zona yang lembut */
+  public pulseZoneCrossfade(durationMs = 400) {
+    this.core.pulseZoneCrossfade(durationMs);
   }
 
   /** Called every animation frame from main loop for dynamic weather/time ambience & walking footsteps */

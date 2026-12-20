@@ -2,10 +2,21 @@
 // dan getaran haptik opsional (navigator.vibrate) mengikuti setelan Pengaturan (getHapticsEnabled).
 
 import { getHapticsEnabled } from '../settings/touchControlsPref.ts';
+import { getMotionPreference, resolveReducedMotion } from '../settings/motionPref.ts';
 
 export type ActionJuiceTone = 'money' | 'item' | 'harvest' | 'fish';
 
 const MAX_ACTIVE_FLOATS = 4;
+
+export function isActionJuiceReducedMotion(storage?: Pick<Storage, 'getItem'>): boolean {
+  const pref = getMotionPreference(storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined));
+  const osReduced =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const bodyReduced = typeof document !== 'undefined' && document.body?.classList.contains('reduce-motion');
+  return Boolean(bodyReduced) || resolveReducedMotion(pref, osReduced);
+}
 
 /** Getaran haptik singkat (default 15ms) bila fitur Haptik aktif di Pengaturan & didukung perangkat. */
 export function triggerActionHaptic(durationMs = 15, storage?: Storage): boolean {
@@ -39,13 +50,14 @@ export function spawnFloatingActionText(text: string, tone: ActionJuiceTone = 'm
   while (host.childElementCount >= MAX_ACTIVE_FLOATS && host.firstElementChild) {
     host.firstElementChild.remove();
   }
+  const reduced = isActionJuiceReducedMotion();
   const badge = document.createElement('div');
-  badge.className = `action-juice-float tone-${tone}`;
+  badge.className = reduced ? `action-juice-float tone-${tone} reduced-motion` : `action-juice-float tone-${tone}`;
   badge.textContent = text;
   host.appendChild(badge);
   window.setTimeout(() => {
     badge.remove();
-  }, 1150);
+  }, reduced ? 650 : 1150);
 }
 
 export interface ActionJuiceOptions {

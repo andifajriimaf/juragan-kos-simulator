@@ -3,6 +3,12 @@
 
 import type { GameState } from '../types';
 import { ensureStoryProgress } from './story.ts';
+import {
+  buildBirthdayWaReply,
+  getVillageNpcDisplayName,
+  isNpcBirthdayToday,
+  recordBirthdayMemory,
+} from './socialLifeEvents.ts';
 import { consumeAnyFreshFishForGift, getTotalFishInBag } from '../game/sideZone/fishingRules.ts';
 import {
   consumeAnyGardenHarvestForGift,
@@ -56,6 +62,8 @@ export interface GiftResult {
   pointsAfter: number;
   delta: number;
   isFavorite?: boolean;
+  isBirthday?: boolean;
+  birthdayWaReply?: string;
   reactionText: string;
   unlockedHeartEvent: HeartEventDef | null;
 }
@@ -439,7 +447,9 @@ export function applyNpcGift(state: GameState, key: AffinityKey, giftId: GiftIte
   const isFavorite =
     exactFavorite ||
     (giftId === 'olahan_kebun' && (key === 'bu_dewi' || key === 'mbak_rini'));
-  const delta = (isFavorite ? item.baseAffinity + FAVORITE_GIFT_BONUS : item.baseAffinity) + goldBonus;
+  const baseDelta = (isFavorite ? item.baseAffinity + FAVORITE_GIFT_BONUS : item.baseAffinity) + goldBonus;
+  const isBirthday = isNpcBirthdayToday(state, key);
+  const delta = isBirthday ? baseDelta * 2 : baseDelta;
   const pointsAfter = addNpcAffinity(state, key, delta);
   const heartsAfter = getHeartLevel(pointsAfter);
 
@@ -451,7 +461,21 @@ export function applyNpcGift(state: GameState, key: AffinityKey, giftId: GiftIte
     sp.discoveredNpcFavorites[key] = giftId;
   }
 
+  let birthdayWaReply: string | undefined;
+  if (isBirthday) {
+    const displayName = isVillageNpc(key)
+      ? getVillageNpcDisplayName(key)
+      : state.rooms.find((r) => r.tenant && key.endsWith(`:${r.tenant.name.trim().toLowerCase()}`))?.tenant?.name ??
+        (key.split(':').pop() ?? 'Penghuni');
+    recordBirthdayMemory(state, key, displayName);
+    birthdayWaReply = buildBirthdayWaReply(displayName, isVillageNpc(key));
+  }
+
   const unlockedHeartEvent = isVillageNpc(key) ? pickNextHeartEvent(state, key) : null;
+  const baseReaction =
+    goldBonus > 0
+      ? `${getGiftReactionText(key, giftId, isFavorite)} (★ Panen Kualitas Emas +5 ♥!)`
+      : getGiftReactionText(key, giftId, isFavorite);
 
   return {
     applied: true,
@@ -461,10 +485,11 @@ export function applyNpcGift(state: GameState, key: AffinityKey, giftId: GiftIte
     pointsAfter,
     delta,
     isFavorite,
-    reactionText:
-      goldBonus > 0
-        ? `${getGiftReactionText(key, giftId, isFavorite)} (★ Panen Kualitas Emas +5 ♥!)`
-        : getGiftReactionText(key, giftId, isFavorite),
+    isBirthday,
+    birthdayWaReply,
+    reactionText: isBirthday
+      ? `${baseReaction} 🎂 Selamat Ulang Tahun! (2× ♥ + Kartu Kenangan di Album RT 04)`
+      : baseReaction,
     unlockedHeartEvent,
   };
 }

@@ -12,6 +12,7 @@ import { ensureStoryProgress } from '../../story/story.ts';
 import { hasBagSpace } from './bagRules.ts';
 import { depositToShippingBin } from './shippingBinRules.ts';
 import { getSeasonForDay, type WeatherId } from '../core/seasons.ts';
+import { applyMarketDailyPromoPrice } from './marketRules.ts';
 
 export const GARDEN_PLOT_COUNT = 4;
 export const FERTILIZER_PRICE = 30_000;
@@ -425,7 +426,8 @@ export function buyGardenSeedsInMarket(
     };
   }
   const qty = Math.max(1, Math.min(20, Math.floor(Number.isFinite(quantity) ? quantity : 1)));
-  const totalCost = state.testMode ? 0 : spec.seedCost * qty;
+  const unitCost = applyMarketDailyPromoPrice(spec.seedCost, state.day, 'seed');
+  const totalCost = state.testMode ? 0 : unitCost * qty;
   if (state.money < totalCost) {
     return { ok: false, reason: `Saldo belum cukup untuk beli ${qty}× bibit ${spec.name}.` };
   }
@@ -442,7 +444,8 @@ export function buyFertilizerInMarket(
   quantity = 1
 ): MarketSeedPurchaseResult {
   const qty = Math.max(1, Math.min(20, Math.floor(Number.isFinite(quantity) ? quantity : 1)));
-  const totalCost = state.testMode ? 0 : FERTILIZER_PRICE * qty;
+  const unitCost = applyMarketDailyPromoPrice(FERTILIZER_PRICE, state.day, 'seed');
+  const totalCost = state.testMode ? 0 : unitCost * qty;
   if (state.money < totalCost) {
     return { ok: false, reason: `Saldo belum cukup untuk beli ${qty}× Pupuk Subur.` };
   }

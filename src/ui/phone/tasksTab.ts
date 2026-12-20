@@ -8,6 +8,7 @@ import { buildRecentTaskHistory, computeDailyTaskSummary } from '../../game/core
 import { getCommunityOrderProgress } from '../../game/sideZone/communityOrderRules.ts';
 import { GARDEN_CROPS } from '../../game/sideZone/gardenRules.ts';
 import { getCollectionBookSummary } from '../../story/collectionBook.ts';
+import { ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
 
 function renderTaskHistory(st: GameState): string {
@@ -124,7 +125,7 @@ export function renderCollectionAlbumCard(st: GameState): string {
   const fishChips = col.fish
     .map(
       (f) =>
-        `<span style="display:inline-flex;align-items:center;gap:3px;padding:3px 7px;border-radius:999px;font-size:10.5px;font-weight:700;background:${f.discovered ? '#ecfdf5' : '#f1f5f9'};color:${f.discovered ? '#047857' : '#94a3b8'};border:1px solid ${f.discovered ? '#a7f3d0' : '#e2e8f0'};">${f.discovered ? f.emoji : '❓'} ${f.discovered ? f.name : '???'}</span>`
+        `<span style="display:inline-flex;align-items:center;gap:3px;padding:3px 7px;border-radius:999px;font-size:10.5px;font-weight:700;background:${f.discovered ? '#ecfdf5' : '#f1f5f9'};color:${f.discovered ? '#047857' : '#94a3b8'};border:1px solid ${f.discovered ? '#a7f3d0' : '#e2e8f0'};">${f.discovered ? f.emoji : '❓'} ${f.discovered ? f.name : '???'}${f.discovered && typeof f.bestWeightKg === 'number' ? ` · 🏆 ${f.bestWeightKg.toFixed(1)}kg` : ''}</span>`
     )
     .join('');
   const cropChips = col.crops
@@ -153,6 +154,12 @@ export function renderCollectionAlbumCard(st: GameState): string {
       <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;">${cropChips}</div>
       <div style="font-size:10.5px;font-weight:700;color:#475569;margin-bottom:3px;">♥ Kenangan Heart Events (${col.heartsFound}/${col.heartsTotal})</div>
       ${heartItems || '<div style="font-size:10.5px;color:#94a3b8;">Beri bingkisan favorit ke warga RT 04 untuk membuka kenangan Heart Event!</div>'}
+      ${(() => {
+        const bdayMemories: string[] = ensureStoryProgress(st).birthdayMemories ?? [];
+        if (bdayMemories.length === 0) return '';
+        return `<div style="font-size:10.5px;font-weight:700;color:#475569;margin:6px 0 3px;">🎂 Kartu Kenangan Ulang Tahun (${bdayMemories.length})</div>` +
+          bdayMemories.map((m: string) => `<div style="font-size:10.5px;color:#be185d;padding:2px 0;">🎂 ${escapeHtml(m)}</div>`).join('');
+      })()}
       <div style="font-size:10.5px;font-weight:700;color:#475569;margin:6px 0 4px;">★ Favorit Bingkisan Warga & Penghuni</div>
       <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;">
         ${col.npcFavorites

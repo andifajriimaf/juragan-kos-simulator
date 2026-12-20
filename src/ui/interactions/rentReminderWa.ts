@@ -2,7 +2,7 @@ import { sfx } from '../../audio';
 import { computeRoomRent, formatRp as formatRupiah } from '../../data/data';
 import { finalizeBillingCycleForTenant } from '../../game/economy/rentUpgrade';
 import { getRoomBlock } from '../../game/economy/roomRent';
-import { nextRentBillDay } from '../../data/economyConfig';
+import { nextContractBillDay } from '../../game/economy/rentContracts';
 import { ensureStoryProgress } from '../../story/story';
 import type { GameState } from '../../types';
 import type { JuraganPhoneUI } from '../phone/JuraganPhoneUI';
@@ -79,7 +79,7 @@ export function sendRentReminderWaAction(host: RentReminderWaHost, roomIndex: nu
     t.politePayDay = undefined;
     t.politeEvictOnMiss = false;
     t.partialRentPaid = 0;
-    t.nextBillDay = nextRentBillDay(host.state.day);
+    t.nextBillDay = nextContractBillDay(host.state.day, t.contractType);
     ensureStoryProgress(host.state).rentsCollectedCount += 1;
     const cycleRes = finalizeBillingCycleForTenant(host.state, roomIndex);
 

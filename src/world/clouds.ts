@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { SkyPhase } from './lighting.ts';
 
 interface PuffDatum {
   readonly x: number;
@@ -54,8 +55,12 @@ function makeCloudTexture(): THREE.CanvasTexture | null {
 /** Background clouds drawn as one InstancedMesh (semua puff -> 1 draw call). */
 export class CloudSystem {
   private instanced: THREE.InstancedMesh | null = null;
+  private cloudMat: THREE.MeshStandardMaterial | null = null;
   private data: CloudDatum[] = [];
   private readonly tmp = new THREE.Object3D();
+  private readonly tmpColor = new THREE.Color();
+  private readonly tmpTarget = new THREE.Color();
+  private readonly tmpEmissive = new THREE.Color();
 
   build(scene: THREE.Scene): void {
     const cloudMap = makeCloudTexture();
@@ -67,6 +72,8 @@ export class CloudSystem {
     };
     if (cloudMap) params.map = cloudMap;
     const cloudMat = new THREE.MeshStandardMaterial(params);
+    cloudMat.userData.mutable = true;
+    this.cloudMat = cloudMat;
     // Enam puff menggumpal: lebar di tengah, pipih di bawah supaya bentuknya awan, bukan bola.
     const puffs: readonly PuffDatum[] = [
       { x: 0, y: 0.12, z: 0, radius: 1.35, flat: 0.62 },
@@ -119,11 +126,52 @@ export class CloudSystem {
     this.instanced.instanceMatrix.needsUpdate = true;
   }
 
+  /** Selaraskan rona awan 3D dengan fase hari & cuaca (zero-alloc). */
+  syncAtmosphere(phase: SkyPhase, t: number, isRaining: boolean, isSnow: boolean): void {
+    const mat = this.cloudMat;
+    if (!mat) return;
+    const k = t < 0 ? 0 : t > 1 ? 1 : t;
+    let emissiveIntensity = 0;
+    this.tmpEmissive.setHex(0x000000);
+
+    if (phase === 'morning') {
+      this.tmpColor.setHex(0xffe5c8).lerp(this.tmpTarget.setHex(0xfffaf3), k);
+      this.tmpEmissive.setHex(0xffd2a6);
+      emissiveIntensity = (1 - k) * 0.14;
+    } else if (phase === 'day') {
+      this.tmpColor.setHex(0xfffaf3);
+    } else if (phase === 'evening') {
+      this.tmpColor.setHex(0xfffaf3).lerp(this.tmpTarget.setHex(0xffb47a), k);
+      this.tmpEmissive.setHex(0xff9a52);
+      emissiveIntensity = k * 0.24;
+    } else if (phase === 'dusk') {
+      this.tmpColor.setHex(0xffb47a).lerp(this.tmpTarget.setHex(0x4d5d84), k);
+      this.tmpEmissive.setHex(0xd97757);
+      emissiveIntensity = (1 - k) * 0.16;
+    } else {
+      this.tmpColor.setHex(0x2d3b5c);
+      this.tmpEmissive.setHex(0x1e293b);
+      emissiveIntensity = 0.08;
+    }
+
+    if (isRaining) {
+      this.tmpColor.lerp(this.tmpTarget.setHex(0x7a8899), 0.65);
+      emissiveIntensity = 0;
+    } else if (isSnow) {
+      this.tmpColor.lerp(this.tmpTarget.setHex(0xdce8f5), 0.45);
+    }
+
+    mat.color.copy(this.tmpColor);
+    mat.emissive.copy(this.tmpEmissive);
+    mat.emissiveIntensity = emissiveIntensity;
+  }
+
   /** Removes the instanced cloud mesh from its parent and frees its GPU buffers. */
   dispose(): void {
     if (!this.instanced) return;
     const inst = this.instanced;
     this.instanced = null;
+    this.cloudMat = null;
     inst.parent?.remove(inst);
     inst.dispose();
     inst.geometry.dispose();

@@ -18,6 +18,9 @@ export function settleSideBusinessAndOvernight(ctx: AdvanceDayCtx): void {
   // Side Business daily summary & Warung net income (modal bahan baku ~30% margin!)
   if (st.sideBusiness === 'laundry') {
     const l = host.ensureLaundry();
+    if (l.todayRevenue > (ctx.sp.bestLaundryDayRevenue ?? 0)) {
+      ctx.sp.bestLaundryDayRevenue = l.todayRevenue;
+    }
     events.push(
       `Omzet Laundry kemarin: ${l.todayCustomersServed} pelanggan (${l.todayClothesWashed} pakaian) = ${formatRupiah(l.todayRevenue)} · Sisa deterjen: ${risk.laundrySupplies ?? 0} pcs`
     );
@@ -173,7 +176,7 @@ export function advanceDayClockAndStreak(ctx: AdvanceDayCtx): void {
       events.push(`🏆 ${shippingRes.bangUcokDialogue}`);
     }
   }
-  const todayHot = getDailyHotItem(st.day);
+  const todayHot = getDailyHotItem(st.day, st);
   events.push(
     `🔥 Hot Item Bang Ucok Hari Ini: ${todayHot.emoji} ${todayHot.label} (+35% di Kotak Kirim Kebun & Danau)!`
   );

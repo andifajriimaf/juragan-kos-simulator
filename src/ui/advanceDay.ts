@@ -9,6 +9,11 @@ import type { GameState, RoomState, TrashSpotState } from '../types.ts';
 import { recordDailyReportSnapshot } from '../game/core/weeklyReport.ts';
 import { growBackWeeds } from '../game/core/weedRegrow.ts';
 import { ensureStoryProgress } from '../story/story.ts';
+import {
+  buildSeasonalNewspaperIfDue,
+  markSeasonalNewspaperSeen,
+  renderSeasonalNewspaperHtml,
+} from '../story/socialLifeEvents.ts';
 import { advanceDayClockAndStreak, settleSideBusinessAndOvernight } from './advanceDay/overnight.ts';
 import { settleTenDayBillingAndStaff } from './advanceDay/tenDayBilling.ts';
 import { settleTenantsAndRating } from './advanceDay/tenantRentDay.ts';
@@ -57,6 +62,13 @@ export function advanceToNextDay(host: AdvanceDayHost): void {
     events.push(
       `🌿 ${regrownWeeds.length} rumpun rumput liar tumbuh lagi di halaman — sempat dicabut beberapa hari lalu.`
     );
+  }
+
+  // #43 Koran RT 04 Akhir Musim: terbit 1 halaman tiap ganti musim berisi rekor pribadi & tajuk Rival Somad
+  const newspaper = buildSeasonalNewspaperIfDue(st);
+  if (newspaper) {
+    markSeasonalNewspaperSeen(st, newspaper.seasonIndex);
+    ctx.monthlyBillSummaryHtml = `${renderSeasonalNewspaperHtml(newspaper)}${ctx.monthlyBillSummaryHtml}`;
   }
 
   host.syncAndSave();

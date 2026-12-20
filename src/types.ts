@@ -187,6 +187,8 @@ export interface PendingRentNegotiation {
   remindedDay?: number;
 }
 
+export type RentContractType = 'monthly' | 'quarterly' | 'weekly';
+
 export interface TenantData {
   id: string;
   name: string;
@@ -250,6 +252,12 @@ export interface TenantData {
   contractBonusMonths?: number; // Perpanjangan kontrak 6 bulan (mis. Sari)
   lastArcTriggerDay?: number;
   lastSideStoryDay?: number;
+  /** #34 Jenis kontrak sewa (default 'monthly' untuk save lama). */
+  contractType?: RentContractType;
+  /** #33 Nama penghuni yang merekomendasikan calon penyewa ini lewat jalur referensi WA. */
+  referredByName?: string;
+  /** #38 Tanggal ulang tahun penghuni (1..30 pada kalender RT 04). */
+  birthdayDate?: number;
 }
 
 export interface RoomState {
@@ -454,12 +462,26 @@ export interface StoryProgress {
   seenHeartEvents?: string[];
   /** Buku Koleksi RT 04: daftar jenis ikan yang pernah ditangkap. */
   discoveredFish?: FishingCatchId[];
+  /** Buku Koleksi RT 04: rekor berat terbesar (kg) per spesies ikan. */
+  bestFishWeightKg?: Partial<Record<FishingCatchId, number>>;
   /** Buku Koleksi RT 04: daftar jenis hasil panen kebun yang pernah dipanen. */
   discoveredCrops?: GardenCropId[];
   /** Buku Koleksi RT 04: favorit bingkisan NPC yang sudah terungkap (key NPC -> GiftItemId). */
   discoveredNpcFavorites?: Record<string, string>;
   /** Milestone Buku Koleksi / Album RT 04 yang sudah diklaim ('half' = 50%, 'full' = 100%). */
   claimedAlbumMilestones?: ('half' | 'full')[];
+  /** #33 Hari terakhir penghuni mengirim rekomendasi teman via WA. */
+  lastReferralDay?: number;
+  /** #35 Hari terakhir drama bentrok kebiasaan antar-tetangga muncul di WA. */
+  lastNeighborMediationDay?: number;
+  /** #38 Kenangan ulang tahun yang sudah dirayakan di Album RT 04 (`key:date`). */
+  birthdayMemories?: string[];
+  /** #41 Hari terakhir alumni mengirim kabar & oleh-oleh via WA. */
+  lastAlumniGiftDay?: number;
+  /** #43 Rekor omzet Laundry harian tertinggi (untuk Koran RT 04 Akhir Musim). */
+  bestLaundryDayRevenue?: number;
+  /** #43 Indeks musim terakhir yang sudah diterbitkan Koran RT 04-nya. */
+  lastNewspaperSeasonIndex?: number;
 }
 
 export interface RetentionState {
@@ -534,6 +556,7 @@ export interface LeftLotGardenState {
 }
 
 export type FishingCatchId = 'lele' | 'nila' | 'gurame' | 'patin' | 'sepatu_tua';
+export type FishingBaitId = 'cacing' | 'pelet_emas';
 
 export interface LeftLotFishingState {
   lastFishedDay: number;
@@ -545,10 +568,18 @@ export interface LeftLotFishingState {
   pendingWeightKg?: number;
   /** Stok ikan/tangkapan di Tas pemain (bisa ditaruh ke Kotak Kirim, Warung, atau bingkisan warga). */
   fishStock?: Partial<Record<FishingCatchId, number>>;
+  /** Jumlah ikan "Ikan Babon" (+20% harga jual, berat >= 85% maxKg) yang berada di dalam `fishStock`. */
+  trophyFishStock?: Partial<Record<FishingCatchId, number>>;
   /** Status kepemilikan joran pancing (dibeli di Toko Pancing Pasar RT 04; save lama dengan totalCaught > 0 otomatis dianggap punya). */
   ownedFishingRod?: boolean;
   /** Level joran: 0 = belum punya, 1 = Joran Pemula, 2 = Joran Pro. */
   fishingRodTier?: 0 | 1 | 2;
+  /** Stok umpan pancing habis pakai dari Toko Pancing Pasar RT 04. */
+  baitStock?: Partial<Record<FishingBaitId, number>>;
+  /** Umpan pancing yang sedang dipilih/dipasang sebelum melempar kail. */
+  activeBait?: FishingBaitId | null;
+  /** Rekor berat terbesar (kg) per spesies ikan yang pernah ditangkap. */
+  bestWeightBySpecies?: Partial<Record<FishingCatchId, number>>;
 }
 
 export type ShippingBinSource = 'garden' | 'fishing';
@@ -569,10 +600,13 @@ export interface LeftLotShippingBinState {
   lastPayoutAmount?: number;
   /** Rekor setoran Kotak Kirim tertinggi yang pernah dicairkan Bang Ucok (untuk dialog spesial). */
   bestPayoutAmount?: number;
+  /** Kunci Hot Item harian saat setoran pertama hari itu agar pembelian petak ekspansi siang tidak membatalkan bonus +35%. */
+  lockedHotItemDay?: number;
+  lockedHotItemId?: string;
 }
 
 export interface CommunityOrderRequirement {
-  kind: 'garden' | 'fish';
+  kind: 'garden' | 'fish' | 'expansion';
   itemId: string;
   label: string;
   qty: number;

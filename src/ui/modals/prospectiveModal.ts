@@ -12,9 +12,15 @@ import {
   roomHasBed,
   WALL_PAINT_CATALOG,
 } from '../../data/data.ts';
-import { computeDeposit, getRatingTierInfo, nextRentBillDay } from '../../data/economyConfig.ts';
+import { computeDeposit, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { computeEffectiveRoomRent, getRoomBlock } from '../../game/economy/roomRent.ts';
 import { getAccreditationRentCapBonus } from '../../game/core/accreditation.ts';
+import {
+  buildRentContractOptions,
+  nextContractBillDay,
+  type RentContractOption,
+} from '../../game/economy/rentContracts.ts';
+import { getTenantBirthdayDate } from '../../story/socialLifeEvents.ts';
 import { pushPhoneBadge } from '../../game/core/phoneBadge.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
@@ -441,49 +447,78 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
       }
       choices.push({
         label: `Tempatkan di Kamar ${room.id} (${formatRupiah(finalRent)}/10 hari)`,
-        sublabel: `${reason}${match.labels.length > 0 ? ' · ' + match.labels.join(', ') : ''}${lampNote}`,
+        sublabel: `${reason}${pt.referredByName ? ` · 🤝 Referensi ${pt.referredByName} (+10% puas)` : ''}${match.labels.length > 0 ? ' · ' + match.labels.join(', ') : ''}${lampNote}`,
         tone: canAccept ? 'success' : 'default',
         disabled: !canAccept,
         onSelect: () => {
-          const depositAmt = computeDeposit(finalRent);
-          room.tenant = {
-            ...pt,
-            rentStatus: 'paid',
-            daysStayed: 1,
-            nextBillDay: nextRentBillDay(st.day),
-            agreedRent: finalRent,
-            depositPaid: depositAmt,
-            satisfaction: pt.satisfaction ?? 76,
-            lastSatisfactionDelta: 0,
-            matchScore: match.matchedCount,
-            activity: 'in_room',
-            movedInDay: st.day,
-            movedInHour: st.timeOfDay,
-          };
-          // Notifikasi badge HP: penyewa baru mulai pindah masuk.
-          pushPhoneBadge(st, 'tenant');
-          if (pt.storyArcId) {
-            const spArc = ensureStoryProgress(st);
-            if (!spArc.spawnedNamedTenants?.includes(pt.storyArcId)) {
-              spArc.spawnedNamedTenants?.push(pt.storyArcId);
+          const finalizeMoveIn = (contract: RentContractOption) => {
+            const depositAmt = computeDeposit(finalRent);
+            room.tenant = {
+              ...pt,
+              rentStatus: 'paid',
+              daysStayed: 1,
+              nextBillDay: nextContractBillDay(st.day, contract.type),
+              agreedRent: contract.cycleRent,
+              contractType: contract.type,
+              birthdayDate: getTenantBirthdayDate(pt),
+              depositPaid: depositAmt,
+              satisfaction: pt.satisfaction ?? 76,
+              lastSatisfactionDelta: 0,
+              matchScore: match.matchedCount,
+              activity: 'in_room',
+              movedInDay: st.day,
+              movedInHour: st.timeOfDay,
+            };
+            // Notifikasi badge HP: penyewa baru mulai pindah masuk.
+            pushPhoneBadge(st, 'tenant');
+            if (pt.storyArcId) {
+              const spArc = ensureStoryProgress(st);
+              if (!spArc.spawnedNamedTenants?.includes(pt.storyArcId)) {
+                spArc.spawnedNamedTenants?.push(pt.storyArcId);
+              }
             }
-          }
-          // Walk the accepted tenant naturally from the front gate straight into their new room!
-          host.walkProspectiveIntoRoom(rIdx);
-          st.prospectiveTenant = null;
-          st.money += finalRent;
-          st.totalEarned += finalRent;
-          host.logBankTx(`Sewa bulan ke-1 Kamar ${room.id} (${pt.name}) + Deposit ditahan`, finalRent, 'sewa');
-          st.tenantsServed += 1;
-          host.clampRating(0.08 + match.matchedCount * 0.05, 'routine');
-          sfx.playCash();
-          host.playPlayerGesture('celebrate', 1.1);
-          host.spawnPlayerFeedback('cash');
-          host.toast(
-            `${pt.name} masuk Kamar ${room.id}! Sewa +${formatRupiah(finalRent)} (Deposit ${formatRupiah(depositAmt)} aman ditahan).`
-          );
-          host.syncAndSave();
-          host.closeModal();
+            // Walk the accepted tenant naturally from the front gate straight into their new room!
+            host.walkProspectiveIntoRoom(rIdx);
+            st.prospectiveTenant = null;
+            st.money += contract.upfrontPayment;
+            st.totalEarned += contract.upfrontPayment;
+            host.logBankTx(
+              `Sewa ${contract.shortLabel} Kamar ${room.id} (${pt.name}) + Deposit ditahan`,
+              contract.upfrontPayment,
+              'sewa'
+            );
+            st.tenantsServed += 1;
+            host.clampRating(0.08 + match.matchedCount * 0.05, 'routine');
+            sfx.playCash();
+            host.playPlayerGesture('celebrate', 1.1);
+            host.spawnPlayerFeedback('cash');
+            host.toast(
+              `${pt.name} masuk Kamar ${room.id} (${contract.shortLabel})! Kas +${formatRupiah(contract.upfrontPayment)}.`
+            );
+            host.syncAndSave();
+            host.closeModal();
+          };
+
+          const contractOptions = buildRentContractOptions(finalRent, st.day);
+          const contractChoices: DialogueChoice[] = contractOptions.map((opt) => ({
+            label: `${opt.label} — Cair +${formatRupiah(opt.upfrontPayment)}`,
+            sublabel: opt.description,
+            tone: opt.type === 'quarterly' ? 'primary' : opt.type === 'weekly' ? 'default' : 'success',
+            onSelect: () => finalizeMoveIn(opt),
+          }));
+          contractChoices.push({
+            label: '← Kembali pilih kamar',
+            onSelect: () => host.openProspectiveModal('rooms', rentMultiplier),
+          });
+          sfx.playClick();
+          host.openRpgDialogue({
+            speakerName: pt.name,
+            speakerRole: `Pilih Kontrak Sewa · Kamar ${room.id}`,
+            portrait,
+            portraitImage: host.portraitImageForTenant(pt),
+            text: `Oke Juragan, aku cocok sama Kamar ${room.id}! Mau pakai skema kontrak sewa yang mana?`,
+            choices: contractChoices,
+          });
         },
       });
     }

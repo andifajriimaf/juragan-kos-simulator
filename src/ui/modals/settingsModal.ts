@@ -17,12 +17,18 @@ import {
 } from '../settings/motionPref.ts';
 import {
   applyControlHandednessToBody,
+  applyJoystickSizeToBody,
+  getCameraSensitivity,
   getControlHandedness,
   getHapticsEnabled,
+  getJoystickSize,
+  setCameraSensitivity,
   setControlHandedness,
   setHapticsEnabled,
+  setJoystickSize,
   triggerHaptic,
   type ControlHandedness,
+  type JoystickSizePreset,
 } from '../settings/touchControlsPref.ts';
 import { getTextSpeedId } from '../settings/textSpeed.ts';
 import { getDifficulty } from '../../game/core/difficulty.ts';
@@ -105,6 +111,8 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       motion: getMotionPreference(localStorage),
       hapticsEnabled: getHapticsEnabled(localStorage),
       handedness: getControlHandedness(localStorage),
+      cameraSensitivity: getCameraSensitivity(localStorage),
+      joystickSize: getJoystickSize(localStorage),
       difficulty: getDifficulty(st).id,
       errorLogCount: loadErrorLog(localStorage).length,
       // Log Error & ganti Cuaca/Musim manual hanya untuk build dev — di test/main disembunyikan.
@@ -181,6 +189,30 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
         mode === 'left'
           ? 'Tata letak Tangan Kiri aktif (Joystick & Lari pindah ke kanan, HP di kiri).'
           : 'Tata letak Tangan Kanan (standar) aktif.'
+      );
+      host.openSettingsModal('kos');
+    });
+  }
+
+  const rngCamSens = document.getElementById('rng-cam-sens') as HTMLInputElement | null;
+  rngCamSens?.addEventListener('input', () => {
+    const val = setCameraSensitivity(Number(rngCamSens.value) / 10, localStorage);
+    const lbl = document.getElementById('lbl-cam-sens');
+    if (lbl) lbl.textContent = `${val.toFixed(1)}×`;
+  });
+
+  for (const size of ['compact', 'normal', 'large'] as JoystickSizePreset[]) {
+    document.getElementById(`btn-joy-${size}`)?.addEventListener('click', () => {
+      sfx.playClick();
+      setJoystickSize(size, localStorage);
+      applyJoystickSizeToBody(size, document.body.classList);
+      triggerHaptic('tap', localStorage);
+      host.toast(
+        size === 'compact'
+          ? 'Ukuran Joystick: Kompak.'
+          : size === 'large'
+            ? 'Ukuran Joystick: Besar (nyaman untuk jempol besar).'
+            : 'Ukuran Joystick: Normal.'
       );
       host.openSettingsModal('kos');
     });
@@ -327,10 +359,16 @@ function bindSettingsAudio(host: SettingsModalHost): void {
     document.getElementById('lbl-vol-master')!.textContent = `${rngMaster.value}%`;
     sfx.updateSettings({ master: v });
   });
+  let lastSfxPreviewAt = 0;
   rngSfx?.addEventListener('input', () => {
     const v = Number(rngSfx.value) / 100;
     document.getElementById('lbl-vol-sfx')!.textContent = `${rngSfx.value}%`;
     sfx.updateSettings({ sfx: v });
+    const now = Date.now();
+    if (!sfx.settings.muted && v > 0.02 && now - lastSfxPreviewAt >= 180) {
+      lastSfxPreviewAt = now;
+      sfx.playClick();
+    }
   });
   rngBgm?.addEventListener('input', () => {
     const v = Number(rngBgm.value) / 100;

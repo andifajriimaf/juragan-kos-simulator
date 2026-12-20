@@ -22,6 +22,7 @@ export interface HudBindingsHost {
   toast(msg: string, variant?: 'ok' | 'warn' | 'danger'): void;
   openPhone(): void;
   openBagModal?: () => void;
+  openFastTravelMap?: () => void;
   setCameraPanelOpen(open: boolean): void;
   toggleCameraMode(): 'third_person' | 'isometric';
   togglePhotoMode(): void;
@@ -56,6 +57,12 @@ export function bindMainHudButtons(host: HudBindingsHost): void {
     if (host.pakRtIntroLocked) return;
     sfx.playClick();
     host.openBagModal?.();
+  });
+
+  document.getElementById('hud-zone-badge')?.addEventListener('click', () => {
+    if (host.pakRtIntroLocked) return;
+    sfx.playClick();
+    host.openFastTravelMap?.();
   });
 
   document.getElementById('btn-cam-menu')?.addEventListener('click', () => {
@@ -148,6 +155,19 @@ export function bindMainHudButtons(host: HudBindingsHost): void {
 
 /** Binding tombol menu Pause & modal (Lanjut, Simpan, Panduan, Pengaturan, Menu Utama). */
 export function bindPauseMenuButtons(host: HudBindingsHost): void {
+  const pauseMuteBtn = document.getElementById('btn-pause-mute');
+  pauseMuteBtn?.addEventListener('click', () => {
+    const nextMuted = !sfx.settings.muted;
+    sfx.updateSettings({ muted: nextMuted });
+    if (pauseMuteBtn) {
+      pauseMuteBtn.textContent = nextMuted ? '🔇' : '🔊';
+      pauseMuteBtn.classList.toggle('muted', nextMuted);
+      pauseMuteBtn.setAttribute('aria-pressed', String(nextMuted));
+    }
+    if (!nextMuted) sfx.playClick();
+    host.toast(nextMuted ? 'Audio dibisukan.' : 'Audio dinyalakan kembali.');
+  });
+
   document.getElementById('btn-pause-resume')?.addEventListener('click', () => {
     sfx.playClick();
     host.closePauseMenu();

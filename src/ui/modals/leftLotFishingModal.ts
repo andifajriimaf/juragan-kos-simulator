@@ -3,20 +3,28 @@
 // animasi 3D joran, tali, pelampung, cipratan, & ikan melompat tetap terlihat jelas!
 // PENTING: TIDAK ada tombol jual langsung — semua tangkapan disimpan ke Tas pemain.
 
-import type { FishingCatchId, GameState } from '../../types.ts';
+import type { FishingBaitId, FishingCatchId, GameState } from '../../types.ts';
 import type { FishingAnimPhase } from '../../world/sideZone/fishingPondBuilder.ts';
 import {
   canCastFishingLine,
   computeReelTapGain,
+  consumeActiveFishingBait,
   ensureLeftLotFishing,
+  FISHING_BAITS,
+  FISHING_BAIT_IDS,
   FISHING_CATCHES,
   FISHING_ENERGY_COST,
   FISHING_MAX_CASTS_PER_DAY,
+  getActiveFishingBait,
+  getFishingBaitStock,
   hasOwnedFishingRod,
+  isFishingGoldenHour,
+  isTrophyFishWeight,
   isValidFishingCatchId,
   resolveFishingReelCompletion,
   rollCatchWeightKg,
   rollFishingCatch,
+  selectActiveFishingBait,
   spendFishingCastAttempt,
   storeCatchInBag,
   type FishingCatchSpec,
@@ -93,6 +101,9 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
 
   // State tangkapan aktif (Fase 3 & 4)
   let activeCatch: FishingCatchSpec | null = null;
+  let activeBaitUsed: FishingBaitId | null = null;
+  let activeIsTrophy = false;
+  let activeIsNewRecord = false;
   let activeWeightKg = 1.0;
   let sweetSpotHit = false;
 
@@ -200,6 +211,12 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
 
     if (phase === 'result' && activeCatch) {
       const rarityCss = hexToCss(activeCatch.rarityColorHex);
+      const trophyBadge = activeIsTrophy
+        ? `<span style="padding:1px 6px;border-radius:999px;background:#f59e0b;color:#0f172a;font-size:10px;font-weight:900;">🏆 Ikan Babon +20%</span>`
+        : '';
+      const recordBadge = activeIsNewRecord
+        ? `<span style="padding:1px 6px;border-radius:999px;background:#10b981;color:#0f172a;font-size:10px;font-weight:900;">🆕 Rekor Berat!</span>`
+        : '';
       card.innerHTML = `
         ${headerHtml}
         <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(30,41,59,0.85);border:1px solid ${rarityCss};margin-bottom:8px;">
@@ -208,6 +225,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <span style="font-size:13.5px;font-weight:800;color:#f8fafc;">${activeCatch.name}</span>
               <span style="padding:1px 6px;border-radius:999px;background:${rarityCss};color:#0f172a;font-size:10px;font-weight:800;">${activeCatch.rarity}</span>
+              ${trophyBadge}${recordBadge}
             </div>
             <div style="font-size:11px;color:#cbd5e1;margin-top:2px;">
               Berat: <b>${activeWeightKg.toFixed(1)} kg</b> · ${activeCatch.flavor}
@@ -221,7 +239,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
       bindCommonButtons();
       card.querySelector<HTMLButtonElement>('#fi-store-bag')?.addEventListener('click', () => {
         if (!activeCatch) return;
-        const res = storeCatchInBag(st, activeCatch.id);
+        const res = storeCatchInBag(st, activeCatch.id, activeWeightKg);
         if (!res.ok) {
           host.toast(res.reason ?? 'Tas penuh!', 'warn');
           render();
@@ -256,8 +274,40 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
           ? `<div style="padding:6px 9px;border-radius:9px;background:rgba(120,53,15,0.5);border:1px solid rgba(251,191,36,0.4);font-size:11px;color:#fde68a;margin-bottom:7px;">${check.reason}</div>`
           : '';
 
+      const goldenActive = isFishingGoldenHour(st.timeOfDay);
+      const rainActive = host.getWeather() === 'rain';
+      const bonusBadges: string[] = [];
+      if (goldenActive) bonusBadges.push('✨ Golden Hour (+35% Langka)');
+      if (rainActive) bonusBadges.push('🌧️ Hujan (Ikan Lebih Besar)');
+      const bonusBarHtml =
+        bonusBadges.length > 0
+          ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">${bonusBadges
+              .map(
+                (b) =>
+                  `<span style="padding:2px 7px;border-radius:999px;background:rgba(250,204,21,0.2);border:1px solid rgba(250,204,21,0.5);color:#fde047;font-size:10px;font-weight:800;">${b}</span>`
+              )
+              .join('')}</div>`
+          : '';
+
+      const baitStock = getFishingBaitStock(st);
+      const activeBait = getActiveFishingBait(st);
+      const baitPillsHtml = `
+        <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:7px;font-size:10.5px;">
+          <span style="color:#94a3b8;font-weight:700;">Umpan:</span>
+          <button type="button" data-fi-bait="none" style="padding:2px 7px;border-radius:999px;border:1px solid ${activeBait === null ? '#38bdf8' : '#334155'};background:${activeBait === null ? 'rgba(56,189,248,0.25)' : 'rgba(30,41,59,0.7)'};color:#e2e8f0;font-size:10px;font-weight:700;cursor:pointer;">Tanpa</button>
+          ${FISHING_BAIT_IDS.map((bid) => {
+            const sp = FISHING_BAITS[bid];
+            const cnt = baitStock[bid];
+            const sel = activeBait === bid;
+            return `<button type="button" data-fi-bait="${bid}" ${cnt > 0 ? '' : 'disabled'} style="padding:2px 7px;border-radius:999px;border:1px solid ${sel ? '#facc15' : '#334155'};background:${sel ? 'rgba(250,204,21,0.25)' : 'rgba(30,41,59,0.7)'};color:${cnt > 0 ? '#f8fafc' : '#64748b'};font-size:10px;font-weight:700;cursor:${cnt > 0 ? 'pointer' : 'not-allowed'};">${sp.emoji} ${bid === 'cacing' ? 'Cacing' : 'Pelet Emas'} (${cnt})</button>`;
+          }).join('')}
+        </div>
+      `;
+
       card.innerHTML = `
         ${headerHtml}
+        ${bonusBarHtml}
+        ${baitPillsHtml}
         ${fullWarningHtml}
         <div style="margin-bottom:7px;">
           <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#94a3b8;margin-bottom:3px;">
@@ -277,6 +327,15 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
       card.querySelector<HTMLButtonElement>('#fi-upgrade-shop')?.addEventListener('click', () => {
         closeLeftLotFishingOverlay();
         host.openShopModal();
+      });
+      card.querySelectorAll<HTMLButtonElement>('[data-fi-bait]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.fiBait;
+          selectActiveFishingBait(host.state, val === 'cacing' || val === 'pelet_emas' ? val : null);
+          sfx.playClick();
+          host.syncAndSave();
+          render();
+        });
       });
 
       const markerEl = card.querySelector<HTMLDivElement>('#fi-power-marker');
@@ -307,11 +366,17 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
           render();
           return;
         }
+        activeBaitUsed = consumeActiveFishingBait(host.state);
         host.syncAndSave();
         sweetSpotHit = powerPos >= 0.4 && powerPos <= 0.64;
         // Pre-roll ikan target supaya kelincahan & warna animasi 3D sesuai ikan yang menyambar
-        activeCatch = rollFishingCatch(Math.random(), sweetSpotHit, Boolean(host.state.toolUpgrades?.proFishingRod));
-        activeWeightKg = rollCatchWeightKg(activeCatch, Math.random());
+        activeCatch = rollFishingCatch(Math.random(), sweetSpotHit, Boolean(host.state.toolUpgrades?.proFishingRod), {
+          timeOfDay: host.state.timeOfDay,
+          baitId: activeBaitUsed,
+        });
+        activeWeightKg = rollCatchWeightKg(activeCatch, Math.random(), host.getWeather());
+        activeIsTrophy = isTrophyFishWeight(activeCatch, activeWeightKg);
+        activeIsNewRecord = false;
         sfx.playClick();
         phase = 'casting';
         host.setFishingAnimState('casting', activeCatch.rarityColorHex, 0.2);
@@ -400,10 +465,13 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
           host.state,
           activeCatch.id,
           sweetSpotHit,
-          activeWeightKg
+          activeWeightKg,
+          Math.random,
+          activeBaitUsed
         );
         sfx.playSplash();
         if (outcome.escaped) {
+          sfx.playFishEscape();
           phase = 'escaped';
           host.setFishingAnimState('idle');
           host.toast('💨 Waduh! Ikan terlalu licin dan berhasil lepas di ujung joran!', 'warn');
@@ -411,6 +479,8 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
           render();
           return;
         }
+        activeIsTrophy = Boolean(outcome.isTrophy);
+        activeIsNewRecord = Boolean(outcome.isNewRecord);
         sfx.playCheer();
         playActionJuice({ text: `🐟 +1 ${activeCatch.name}!`, tone: 'fish', hapticMs: 20 });
         phase = 'result';
@@ -430,7 +500,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
       const onTap = () => {
         if (phase !== 'reel' || !activeCatch) return;
         reelProgress = Math.min(100, reelProgress + tapGain);
-        sfx.playClick();
+        sfx.playReelTick(reelProgress / 100);
         if (reelProgress >= lastSplashMilestone) {
           lastSplashMilestone += 25;
           sfx.playSplash();
