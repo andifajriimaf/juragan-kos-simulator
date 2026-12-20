@@ -12,8 +12,9 @@ KosKita Simulator dibundel **100% offline** menggunakan Vite + Capacitor (`capac
 npm ci
 npm run build
 ```
-Tambahkan platform native sekali saja di mesin build:
+Pasang CLI & paket platform native sekali saja di mesin build (sengaja tidak dibundel di build web agar instalasi GitHub Pages tetap ringan), lalu tambahkan platform:
 ```bash
+npm install -D @capacitor/cli @capacitor/android @capacitor/ios
 npx cap add android
 npx cap add ios
 ```
