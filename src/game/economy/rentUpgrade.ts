@@ -614,9 +614,10 @@ export function applyManualCustomRentDelta(
       st.day
     );
     if (deltaDiff < 0) {
-      tenant.agreedRent = scaledNext;
+      const curAgreed = tenant.agreedRent || scaledNext;
+      tenant.agreedRent = Math.min(curAgreed, scaledNext);
       if (typeof tenant.pendingRent === 'number' && tenant.pendingRent > 0) {
-        tenant.pendingRent = scaledNext;
+        tenant.pendingRent = Math.min(tenant.pendingRent, scaledNext);
       }
       const gain = nextDelta < 0 ? 6 : 2;
       adjustSatisfactionClamped(tenant, gain);
