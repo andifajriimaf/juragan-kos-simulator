@@ -1544,6 +1544,9 @@ export class KosWorld {
   }
 
   private readonly boxGeoCache = new BoxGeometryCache();
+  private readonly matCache = new Map<string, THREE.MeshStandardMaterial>();
+  private readonly normalScaleCache = new Map<number, THREE.Vector2>();
+  private vipBedFloorTex: THREE.Texture | null = null;
   /** Tema kos aktif untuk warna sprei (klasik/minimalis/industrial/japandi/sultan). */
   private bedSheetTheme = 'klasik';
   /** Semua material sprei yang dibuat, supaya warnanya ikut berganti saat tema kos berubah. */
@@ -1554,11 +1557,26 @@ export class KosWorld {
   private isAndroidGpu =
     typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
 
+  private getNormalScale(scale: number): THREE.Vector2 {
+    let v = this.normalScaleCache.get(scale);
+    if (!v) {
+      v = new THREE.Vector2(scale, scale);
+      this.normalScaleCache.set(scale, v);
+    }
+    return v;
+  }
+
   private mat(
     color: number,
     roughness = 0.78,
-    map?: THREE.Texture
+    map?: THREE.Texture,
+    mutable = false
   ): THREE.MeshStandardMaterial {
+    const cacheKey = mutable ? '' : `${color}|${roughness}|${map ? map.uuid : ''}`;
+    if (!mutable) {
+      const cached = this.matCache.get(cacheKey);
+      if (cached) return cached;
+    }
     // Material polos (tanpa tekstur dari pemanggil) tetap diberi tekstur detail mikro prosedural
     // yang netral & kontras rendah, supaya permukaannya tidak terlihat seperti plastik datar.
     const detailKind = pickDetailKind(roughness);
@@ -1566,7 +1584,9 @@ export class KosWorld {
     if (this.isAndroidGpu) {
       // Fast Lambert shader on Android GPUs (3x-4x faster fragment throughput on Adreno 610/Mali, same crisp colors & textures!)
       const lambertParams: THREE.MeshLambertMaterialParameters = { color, map: surfaceMap };
-      return new THREE.MeshLambertMaterial(lambertParams) as unknown as THREE.MeshStandardMaterial;
+      const out = new THREE.MeshLambertMaterial(lambertParams) as unknown as THREE.MeshStandardMaterial;
+      if (!mutable) this.matCache.set(cacheKey, out);
+      return out;
     }
     const params: THREE.MeshStandardMaterialParameters = {
       color,
@@ -1586,32 +1606,38 @@ export class KosWorld {
         : null;
     if (patternNormal) {
       params.normalMap = patternNormal;
-      params.normalScale = new THREE.Vector2(0.55, 0.55);
+      params.normalScale = this.getNormalScale(0.55);
     } else {
       const normalScale = detailNormalScale(detailKind);
       params.normalMap = getDetailNormalTexture(detailKind);
-      params.normalScale = new THREE.Vector2(normalScale, normalScale);
+      params.normalScale = this.getNormalScale(normalScale);
     }
 
-    // Tambahkan roughness map: jika ada tekstur pola dunia (genteng, bata, ubin, kayu),
-    // pakai roughness map turunan pola supaya nat/celah lebih kasar daripada permukaan ubin/kayu.
-    const patternRoughness =
-      patternNormal && map
-        ? getPatternRoughnessTexture(map, map.userData?.reliefInvert === true)
-        : null;
-    const roughnessTex = patternRoughness ?? getDetailRoughnessTexture(detailKind);
-    if (roughnessTex) {
-      params.roughnessMap = roughnessTex;
-      params.roughness = roughness; // tetap pakai nilai dasar sebagai multiplier
-    }
-    // Metalness map sangat ringan (0..0.15) agar kilau logam/keramik tidak rata.
-    const metalTex = getDetailMetalnessTexture(detailKind);
-    if (metalTex) {
-      params.metalnessMap = metalTex;
-      params.metalness = 0.04;
+    // Di iOS/iPad (mobile non-Android), hemat 2 texture sampler per fragmen pada material polos
+    // dengan tetap memakai scalar roughness & metalness + map + normalMap.
+    if (!this.isMobileGpu) {
+      // Tambahkan roughness map: jika ada tekstur pola dunia (genteng, bata, ubin, kayu),
+      // pakai roughness map turunan pola supaya nat/celah lebih kasar daripada permukaan ubin/kayu.
+      const patternRoughness =
+        patternNormal && map
+          ? getPatternRoughnessTexture(map, map.userData?.reliefInvert === true)
+          : null;
+      const roughnessTex = patternRoughness ?? getDetailRoughnessTexture(detailKind);
+      if (roughnessTex) {
+        params.roughnessMap = roughnessTex;
+        params.roughness = roughness; // tetap pakai nilai dasar sebagai multiplier
+      }
+      // Metalness map sangat ringan (0..0.15) agar kilau logam/keramik tidak rata.
+      const metalTex = getDetailMetalnessTexture(detailKind);
+      if (metalTex) {
+        params.metalnessMap = metalTex;
+        params.metalness = 0.04;
+      }
     }
 
-    return new THREE.MeshStandardMaterial(params);
+    const out = new THREE.MeshStandardMaterial(params);
+    if (!mutable) this.matCache.set(cacheKey, out);
+    return out;
   }
 
   /** Material sprei bermotif: warna dari palet tema kos aktif, motif dari nomor kamar. */
@@ -1620,7 +1646,8 @@ export class KosWorld {
     const mat = this.mat(
       sheetRoleColor(palette, role),
       roughness,
-      getSheetPatternTexture(sheetPatternForRoom(roomIndex))
+      getSheetPatternTexture(sheetPatternForRoom(roomIndex)),
+      true
     );
     this.bedSheetMats.push({ mat, roomIdx: roomIndex, role });
     return mat;
@@ -1634,9 +1661,9 @@ export class KosWorld {
     }
   }
 
-  /** Disables shadow casting on small static decor meshes for mobile/tablet GPUs (characters keep their shadows). */
+  /** Disables shadow casting on small static decor meshes across mobile (<0.75m) & desktop (<0.45m); characters keep their shadows. */
   public pruneMobileShadowCasters() {
-    if (!this.isMobileGpu) return;
+    const minRadius = this.isMobileGpu ? 0.75 : 0.45;
     const sphere = new THREE.Sphere();
     const ws = new THREE.Vector3();
     this.scene.traverse((o) => {
@@ -1649,7 +1676,7 @@ export class KosWorld {
       sphere.copy(g.boundingSphere);
       o.getWorldScale(ws);
       const radius = sphere.radius * Math.max(Math.abs(ws.x), Math.abs(ws.y), Math.abs(ws.z));
-      if (radius < 0.75) o.castShadow = false;
+      if (radius < minRadius) o.castShadow = false;
     });
   }
 
@@ -1667,8 +1694,9 @@ export class KosWorld {
   ): THREE.Mesh {
     const mesh = new THREE.Mesh(this.boxGeoCache.get(w, h, d), material);
     mesh.position.set(x, y, z);
-    // On mobile/tablet GPUs, skip shadow casting for small decor/trim boxes (<1.5m) to slash shadow draw calls
-    mesh.castShadow = castShadow && (!this.isMobileGpu || Math.max(w, h, d) >= 1.5);
+    // Skip shadow casting for tiny decor/trim boxes (<1.5m mobile, <0.45m desktop) to slash shadow-pass draw calls
+    const minShadowDim = this.isMobileGpu ? 1.5 : 0.45;
+    mesh.castShadow = castShadow && Math.max(w, h, d) >= minShadowDim;
     mesh.receiveShadow = receiveShadow;
     parent.add(mesh);
     return mesh;
@@ -1691,7 +1719,7 @@ export class KosWorld {
       set yardFloorMat(v) { self.yardFloorMat = v; },
       get laundryExpansionLotGroup() { return self.laundryExpansionLotGroup; },
       set laundryExpansionLotGroup(v) { self.laundryExpansionLotGroup = v; },
-      mat: (color, roughness, map) => this.mat(color, roughness, map),
+      mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
         this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
       addFluffyTree: (x, z, scale) => this.addFluffyTree(x, z, scale),
@@ -1800,7 +1828,7 @@ export class KosWorld {
       set starterCleanVerandaTex(v) { self.starterCleanVerandaTex = v; },
       get starterAbandonedVerandaTex() { return self.starterAbandonedVerandaTex; },
       set starterAbandonedVerandaTex(v) { self.starterAbandonedVerandaTex = v; },
-      mat: (color, roughness, map) => this.mat(color, roughness, map),
+      mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
         this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
     });
@@ -1858,7 +1886,7 @@ export class KosWorld {
       set wifiLedMat(v) { self.wifiLedMat = v; },
       get wifiAlertSprite() { return self.wifiAlertSprite; },
       set wifiAlertSprite(v) { self.wifiAlertSprite = v; },
-      mat: (color, roughness, map) => self.mat(color, roughness, map),
+      mat: (color, roughness, map, mutable?: boolean) => self.mat(color, roughness, map, mutable),
       addBox: (w, h, d, x, y, z, material, parent, cast, receive) =>
         self.addBox(w, h, d, x, y, z, material, parent, cast, receive),
       buildStarterKumuhDetails: () => self.buildStarterKumuhDetails(),
@@ -1934,8 +1962,11 @@ export class KosWorld {
     // Expanded spacious bedroom depth (Blok A: z = -3.5 .. -8.15; Blok B VIP: z = -3.5 .. -9.35!)
     const leftWallMesh = this.addBox(0.04, 3.05, bedDepth, cx - 1.88, baseY + 1.64, bedCenterZ, wallMat, parent, false, true);
     const rightWallMesh = this.addBox(0.04, 3.05, bedDepth, cx + 1.88, baseY + 1.64, bedCenterZ, wallMat, parent, false, true);
+    if (isVipB && !this.vipBedFloorTex) {
+      this.vipBedFloorTex = makeWarmFloorTexture('#f8f4ee', '#efe7dc', '#dfd3c3', 6, 4);
+    }
     const bedFloorMat = isVipB
-      ? this.mat(0xffffff, 0.28, makeWarmFloorTexture('#f8f4ee', '#efe7dc', '#dfd3c3', 6, 4))
+      ? this.mat(0xffffff, 0.28, this.vipBedFloorTex ?? undefined)
       : this.mat(0xf5e6cc, 0.85, getRoomSurfaceTexture('woodPlank'));
     const bedFloorExtDepth = 0.6 + bedExt;
     const bedFloorSlab = this.addBox(3.96, 0.16, bedFloorExtDepth, cx, baseY + 0.08, -7.6 - bedFloorExtDepth / 2, bedFloorMat, parent, false, true);
@@ -2054,7 +2085,7 @@ export class KosWorld {
       {
         isMobileGpu: this.isMobileGpu,
         colliders: this.colliders,
-        mat: (color, roughness, map) => this.mat(color, roughness, map),
+        mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
         addBox: (w, h, d, x, y, z, material, p, cast, receive) =>
           this.addBox(w, h, d, x, y, z, material, p, cast, receive),
       },
@@ -2080,7 +2111,7 @@ export class KosWorld {
       bedModelGroups: this.bedModelGroups,
       lightSwitchMounts: this.lightSwitchMounts,
       fanModelGroups: this.fanModelGroups,
-      mat: (color, roughness, map) => this.mat(color, roughness, map),
+      mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
       sheetMat: (roomIndex, role, roughness) => this.bedSheetMaterial(roomIndex, role, roughness),
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
         this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
@@ -2116,7 +2147,7 @@ export class KosWorld {
         secondFloorGroup: this.secondFloorGroup,
         blockBGroup: this.blockBGroup,
         blockBSecondFloorGroup: this.blockBSecondFloorGroup,
-        mat: (color, roughness, map) => this.mat(color, roughness, map),
+        mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
         addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
           this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
       },
@@ -2143,7 +2174,7 @@ export class KosWorld {
         tamanFerns: this.tamanFerns,
         kolamFerns: this.kolamFerns,
         tamanButterflies: this.tamanButterflies,
-        mat: (color, roughness, map) => this.mat(color, roughness, map),
+        mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
         addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
           this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
       },
@@ -2168,7 +2199,7 @@ export class KosWorld {
         get resSignMesh() { return self.resSignMesh; },
         set resSignMesh(v) { self.resSignMesh = v; },
         makeResidenceSignTexture: (name) => this.makeResidenceSignTexture(name),
-        mat: (color, roughness, map) => this.mat(color, roughness, map),
+        mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
         addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
           this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
       },
@@ -2191,7 +2222,7 @@ export class KosWorld {
         get starterVerandaMat() { return self.starterVerandaMat; },
         get floor2RightRailMesh() { return self.floor2RightRailMesh; },
         set floor2RightRailMesh(v) { self.floor2RightRailMesh = v; },
-        mat: (color, roughness, map) => this.mat(color, roughness, map),
+        mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
         addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
           this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
         buildRoomFrontAndInterior: (cx, idx, roomNum, wc, wm, dwm, parent, baseY, addColliders, floor, block) =>
@@ -2235,7 +2266,7 @@ export class KosWorld {
         starterVerandaMat: this.starterVerandaMat,
         get yardBMat() { return self.yardBMat; },
         set yardBMat(v) { self.yardBMat = v; },
-        mat: (color, roughness, map) => this.mat(color, roughness, map),
+        mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
         addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
           this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
         buildRoomFrontAndInterior: (cx, idx, roomNum, wc, wm, dwm, parent, baseY, addColliders, floor, block) =>
@@ -2831,7 +2862,7 @@ export class KosWorld {
       set laundryLeftWallGroup(v) { self.laundryLeftWallGroup = v; },
       get laundryDoorPivot() { return self.laundryDoorPivot; },
       set laundryDoorPivot(v) { self.laundryDoorPivot = v; },
-      mat: (color, roughness, map) => this.mat(color, roughness, map),
+      mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
         this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
     };
@@ -2867,7 +2898,7 @@ export class KosWorld {
         elevatorDoors: this.elevatorDoors,
         get elevatorCabinGroup() { return self.elevatorCabinGroup; },
         set elevatorCabinGroup(v) { self.elevatorCabinGroup = v; },
-        mat: (color, roughness, map) => this.mat(color, roughness, map),
+        mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
         addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
           this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
       },
@@ -2993,7 +3024,7 @@ export class KosWorld {
   private createLaundryBasketMesh(clean: boolean, clothesCount = 2): THREE.Group {
     return buildLaundryBasketMesh(
       {
-        mat: (color, roughness, map) => this.mat(color, roughness, map),
+        mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
         addBox: (w, h, d, x, y, z, material, p, cast, receive) =>
           this.addBox(w, h, d, x, y, z, material, p, cast, receive),
       },
@@ -3049,7 +3080,7 @@ export class KosWorld {
         set doorDroppedKresekGroup(v) { self.doorDroppedKresekGroup = v; },
         get doorDroppedPkgGroup() { return self.doorDroppedPkgGroup; },
         set doorDroppedPkgGroup(v) { self.doorDroppedPkgGroup = v; },
-        mat: (color, roughness, map) => self.mat(color, roughness, map),
+        mat: (color, roughness, map, mutable?: boolean) => self.mat(color, roughness, map, mutable),
         createLaundryBasketMesh: (clean, count) => self.createLaundryBasketMesh(clean, count),
       },
       state
@@ -3151,7 +3182,7 @@ export class KosWorld {
   private getVehicleFactoryHost(): VehicleFactoryHost {
     return {
       isMobileGpu: this.isMobileGpu,
-      mat: (color, roughness, map) => this.mat(color, roughness, map),
+      mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
         this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
     };
@@ -4593,6 +4624,13 @@ export class KosWorld {
     this.renovationSpotFx.dispose(this.scene);
     disposeObject3D(this.scene);
     this.boxGeoCache.dispose();
+    for (const m of this.matCache.values()) {
+      m.dispose();
+    }
+    this.matCache.clear();
+    this.normalScaleCache.clear();
+    this.vipBedFloorTex?.dispose();
+    this.vipBedFloorTex = null;
     disposeRoomSurfaceTextures();
     disposePatternTextures();
     this.interactables.length = 0;
