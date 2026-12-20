@@ -1293,7 +1293,7 @@ class JuraganKosGame {
       this.syncAndSave();
       this.phone.close();
       this.toast('🔔 Lonceng angin terpasang di tiang teras!');
-      this.triggerRenovationSpot('Lonceng Angin Teras', 3.0, 2.4, -1.25, 0xfbbf24, 2.2);
+      this.triggerRenovationSpot('Lonceng Angin Teras', 0.0, 2.4, -1.25, 0xfbbf24, 2.2);
       return;
     }
     if (decorId === 'jam_dinding') {

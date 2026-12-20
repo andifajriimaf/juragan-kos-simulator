@@ -7,8 +7,8 @@ import * as THREE from 'three';
 
 export type WindChimeWeather = 'sunny' | 'rain' | 'snow';
 
-/** Titik gantung di balok teras (bawah balok y 3.01, di antara tiang x 2 & 6). */
-export const WIND_CHIME_X = 3.0;
+/** Titik gantung di tengah balok teras (bawah balok y 3.01, tepat di tengah x 0) supaya terlihat jelas. */
+export const WIND_CHIME_X = 0.0;
 export const WIND_CHIME_Z = -1.25;
 export const WIND_CHIME_PIVOT_Y = 3.01;
 export const WIND_CHIME_HANGER_LENGTH = 0.14;
@@ -31,7 +31,7 @@ export const WIND_CHIME_NIGHT_VOLUME = 0.5;
 export const WIND_CHIME_NIGHT_START_HOUR = 18.5;
 export const WIND_CHIME_NIGHT_END_HOUR = 5.5;
 
-const TUBE_LENGTHS = [0.28, 0.23, 0.3, 0.21, 0.26] as const;
+const TUBE_LENGTHS = [0.32, 0.26, 0.34, 0.24, 0.3] as const;
 
 /** True saat jam malam (18.30–05.30) yang membuat bunyi lonceng lebih pelan. */
 export function isWindChimeNightHour(hour: number): boolean {
@@ -142,14 +142,14 @@ export function buildTerraceWindChime(parent: THREE.Object3D): TerraceWindChimeR
   group.add(hanger);
 
   const discY = -WIND_CHIME_HANGER_LENGTH - 0.011;
-  const discGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.022, 12);
+  const discGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.022, 12);
   const disc = new THREE.Mesh(discGeo, woodMat);
   disc.name = 'terrace-wind-chime-disc';
   disc.position.y = discY;
   group.add(disc);
 
   // Pipa logam: satu geometri satuan + satu material bersama, diskalakan per pipa.
-  const tubeGeo = new THREE.CylinderGeometry(0.011, 0.011, 1, 8);
+  const tubeGeo = new THREE.CylinderGeometry(0.013, 0.013, 1, 8);
   const tubeTopY = discY - 0.011;
   const tubes: THREE.Mesh[] = [];
   for (let i = 0; i < WIND_CHIME_TUBE_COUNT; i++) {
@@ -157,7 +157,7 @@ export function buildTerraceWindChime(parent: THREE.Object3D): TerraceWindChimeR
     const len = TUBE_LENGTHS[i % TUBE_LENGTHS.length];
     const tube = new THREE.Mesh(tubeGeo, metalMat);
     tube.name = `terrace-wind-chime-tube-${i}`;
-    tube.position.set(Math.cos(angle) * 0.055, tubeTopY - len / 2, Math.sin(angle) * 0.055);
+    tube.position.set(Math.cos(angle) * 0.065, tubeTopY - len / 2, Math.sin(angle) * 0.065);
     tube.scale.y = len;
     tube.castShadow = true;
     group.add(tube);

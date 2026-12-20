@@ -97,7 +97,16 @@ export function buildCheapUpgradesGroup(
     });
     host.addBox(0.36, 0.86, 0.36, 0, 0.56, 0, bodyMat, host.dispenserGroup);
     host.addBox(0.28, 0.16, 0.04, 0, 0.76, 0.17, darkMat, host.dispenserGroup);
-    // Botol galon plastik merah bening: tekstur rusuk, kilau, & label melingkar
+    // Dudukan galon di atas dispenser (galon terbalik, leher masuk ke soket)
+    host.addBox(0.32, 0.035, 0.32, 0, 1.0, 0, darkMat, host.dispenserGroup);
+    const socketRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.105, 0.022, 8, 18),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.55, map: steelMap })
+    );
+    socketRing.rotation.x = Math.PI / 2;
+    socketRing.position.set(0, 1.02, 0);
+    host.dispenserGroup.add(socketRing);
+    // Botol galon plastik merah bening terbalik: tekstur rusuk, kilau, & label melingkar
     const galonTex = makeCanvasTexture(256, 256, (ctx, w, h) => {
       const base = ctx.createLinearGradient(0, 0, w, 0);
       base.addColorStop(0, '#9f2f2f');
@@ -147,20 +156,32 @@ export function buildCheapUpgradesGroup(
       transparent: true,
       opacity: 0.9,
     });
-    const galonBody = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.14, 0.34, 16), galonMat);
-    galonBody.position.set(0, 1.16, 0);
+    // Leher & tutup menghadap ke bawah, masuk ke soket dispenser.
+    const galonCap = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.072, 0.045, 12), host.mat(0x7f1d1d, 0.35));
+    galonCap.position.set(0, 1.03, 0);
+    host.dispenserGroup.add(galonCap);
+    const galonNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.062, 0.09, 12), galonMat);
+    galonNeck.position.set(0, 1.075, 0);
+    galonNeck.rotation.y = Math.PI;
+    host.dispenserGroup.add(galonNeck);
+    const galonShoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.085, 0.1, 16), galonMat);
+    galonShoulder.position.set(0, 1.16, 0);
+    galonShoulder.rotation.y = Math.PI;
+    host.dispenserGroup.add(galonShoulder);
+    const galonBody = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.142, 0.34, 16), galonMat);
+    galonBody.position.set(0, 1.37, 0);
     // Putar agar sambungan tekstur berada di belakang botol, bukan menghadap pemain.
     galonBody.rotation.y = Math.PI;
     host.dispenserGroup.add(galonBody);
-    const galonShoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.145, 0.08, 16), galonMat);
-    galonShoulder.position.set(0, 1.37, 0);
-    galonShoulder.rotation.y = Math.PI;
-    host.dispenserGroup.add(galonShoulder);
-    const galonNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 12), galonMat);
-    galonNeck.position.set(0, 1.435, 0);
-    galonNeck.rotation.y = Math.PI;
-    host.dispenserGroup.add(galonNeck);
-    // Pita label melingkar botol (label besar menghadap depan, kecil di samping)
+    // Bingkai bawah botol (bagian atas saat terbalik) agar terlihat seperti galon asli
+    const galonFoot = new THREE.Mesh(
+      new THREE.TorusGeometry(0.128, 0.012, 6, 18),
+      new THREE.MeshStandardMaterial({ color: 0xb23a3a, roughness: 0.24, metalness: 0.05 })
+    );
+    galonFoot.rotation.x = Math.PI / 2;
+    galonFoot.position.set(0, 1.535, 0);
+    host.dispenserGroup.add(galonFoot);
+    // Pita label melingkar botol (label besar menghadap depan)
     const labelTex = makeCanvasTexture(256, 64, (ctx, w, h) => {
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(0, 0, w, h);
@@ -183,12 +204,9 @@ export function buildCheapUpgradesGroup(
       new THREE.CylinderGeometry(0.148, 0.148, 0.085, 18, 1, true),
       new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.55, side: THREE.DoubleSide })
     );
-    labelBand.position.set(0, 1.16, 0);
+    labelBand.position.set(0, 1.32, 0);
     labelBand.rotation.y = Math.PI;
     host.dispenserGroup.add(labelBand);
-    const galonCap = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.072, 0.04, 12), host.mat(0x7f1d1d, 0.35));
-    galonCap.position.set(0, 1.48, 0);
-    host.dispenserGroup.add(galonCap);
     // Panel "AIR MINUM" di muka dispenser
     const labelCanvasTex = makeCanvasTexture(128, 96, (ctx, w, h) => {
       ctx.fillStyle = '#0f172a';
