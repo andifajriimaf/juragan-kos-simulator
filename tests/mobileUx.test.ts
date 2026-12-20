@@ -102,3 +102,35 @@ test('style.css: target sentuh mobile, grid landscape HP, dan sinkronisasi auto-
   assert.ok(css.includes('.phone-device.phone-landscape .phone-rooms-body {'));
   assert.ok(css.includes('.phone-device.phone-landscape .map-floor-list {'));
 });
+
+test('style.css: tombol interaksi & bar aksi kontekstual konsisten di kanan bawah (bukan tengah)', () => {
+  const css = readFileSync(resolve('src/style.css'), 'utf8');
+  // #interact-prompt, #touch-interact-btn, dan #carry-plant-bar memakai anchor kanan bawah + safe-area
+  const interactPrompt = css.match(/#interact-prompt\s*\{[\s\S]*?\}/);
+  assert.ok(interactPrompt, '#interact-prompt rule harus ada');
+  assert.match(interactPrompt[0], /right:\s*calc\(max\(/);
+  assert.doesNotMatch(interactPrompt[0], /left:\s*50%/);
+
+  const touchInteract = css.match(/#touch-interact-btn\s*\{[\s\S]*?\}/);
+  assert.ok(touchInteract, '#touch-interact-btn rule harus ada');
+  assert.match(touchInteract[0], /min-height:\s*var\(--touch-min\)/);
+  assert.match(touchInteract[0], /right:\s*calc\(max\(/);
+
+  // Di @media (max-width: 600px), #touch-interact-btn tidak boleh pindah ke left: 50%
+  const portraitBlock = css.match(/@media\s*\(max-width:\s*600px\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(portraitBlock, '@media (max-width: 600px) harus ada');
+  assert.match(portraitBlock[0], /#touch-interact-btn\s*\{[\s\S]*?right:\s*calc\(max\(/);
+  assert.doesNotMatch(portraitBlock[0], /#touch-interact-btn\s*\{[\s\S]*?left:\s*50%/);
+
+  // Mode auto-landscape-rotated & #carry-plant-bar juga tetap di kanan bawah
+  assert.match(css, /body\.auto-landscape-rotated\s+#touch-interact-btn\s*\{[\s\S]*?right:\s*calc\(max\(/);
+  const carryBar = css.match(/#carry-plant-bar\s*\{[\s\S]*?\}/);
+  assert.ok(carryBar, '#carry-plant-bar rule harus ada');
+  assert.match(carryBar[0], /right:\s*calc\(max\(/);
+  assert.doesNotMatch(carryBar[0], /left:\s*50%/);
+
+  // Mode tangan kiri membalik seluruh aksi interaksi ke kiri bawah (tidak kembali ke tengah)
+  assert.ok(css.includes('body.controls-left-handed #interact-prompt'));
+  assert.ok(css.includes('body.controls-left-handed #carry-plant-bar'));
+  assert.doesNotMatch(css, /body\.controls-left-handed[\s\S]*?left:\s*50%/);
+});
