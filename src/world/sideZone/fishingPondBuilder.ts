@@ -63,6 +63,15 @@ export class FishingPondBuilder {
   private readonly sparkles: THREE.Mesh[] = [];
   private readonly scratchTip = new THREE.Vector3();
 
+  // Siluet ikan kecil bawah air & capung tepi alang-alang (pre-allocated, 0 castShadow, nol alokasi di update())
+  private readonly ambientFishGroup: THREE.Group;
+  private readonly ambientFish: THREE.Group[] = [];
+  private readonly ambientFishTails: THREE.Mesh[] = [];
+  private readonly dragonfliesGroup: THREE.Group;
+  private readonly dragonflies: THREE.Group[] = [];
+  private readonly dragonflyWingsL: THREE.Mesh[] = [];
+  private readonly dragonflyWingsR: THREE.Mesh[] = [];
+
   private bobberPhase = 0;
   private flowSpeed = 0.14;
   private isFrozen = false;
@@ -598,6 +607,76 @@ export class FishingPondBuilder {
     }
     this.group.add(this.sparkleGroup);
 
+    // 8c. 3 siluet ikan kecil berputar pelan di bawah permukaan air danau (Y = +0.045, 0 castShadow)
+    // renderOrder = -1 memastikan siluet digambar sebelum waterMesh (renderOrder = 0, depthWrite = true)
+    // dari sudut kamera mana pun, sehingga tidak pernah tertolak oleh depth buffer permukaan air.
+    this.ambientFishGroup = new THREE.Group();
+    this.ambientFishGroup.name = 'lake_ambient_fish';
+    const shadowFishMat = new THREE.MeshBasicMaterial({
+      color: 0x0b2232,
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false,
+    });
+    const shadowFishBodyGeo = new THREE.SphereGeometry(0.11, 8, 6);
+    const shadowFishTailGeo = new THREE.ConeGeometry(0.08, 0.17, 5);
+    for (let i = 0; i < 3; i++) {
+      const fishGrp = new THREE.Group();
+      const body = new THREE.Mesh(shadowFishBodyGeo, shadowFishMat);
+      body.scale.set(1.65, 0.35, 0.6);
+      body.renderOrder = -1;
+      fishGrp.add(body);
+      const tail = new THREE.Mesh(shadowFishTailGeo, shadowFishMat);
+      tail.rotation.z = -Math.PI / 2;
+      tail.position.set(-0.2, 0, 0);
+      tail.renderOrder = -1;
+      fishGrp.add(tail);
+      const sc = 0.85 + i * 0.14;
+      fishGrp.scale.set(sc, sc, sc);
+      this.ambientFishGroup.add(fishGrp);
+      this.ambientFish.push(fishGrp);
+      this.ambientFishTails.push(tail);
+    }
+    this.group.add(this.ambientFishGroup);
+
+    // 8d. 2 capung ringan di sekitar alang-alang tepi danau saat siang cerah (0 castShadow)
+    this.dragonfliesGroup = new THREE.Group();
+    this.dragonfliesGroup.name = 'lake_ambient_dragonflies';
+    const dfBodyGeo = new THREE.CylinderGeometry(0.012, 0.008, 0.19, 5);
+    dfBodyGeo.rotateX(Math.PI / 2);
+    const dfWingGeo = new THREE.PlaneGeometry(0.16, 0.045);
+    const dfWingMat = new THREE.MeshBasicMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.68,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const dfColors = [0x0ea5e9, 0x10b981] as const;
+    for (let i = 0; i < 2; i++) {
+      const dfGrp = new THREE.Group();
+      const dfBodyMat = new THREE.MeshStandardMaterial({
+        color: dfColors[i],
+        roughness: 0.35,
+        metalness: 0.15,
+      });
+      const body = new THREE.Mesh(dfBodyGeo, dfBodyMat);
+      dfGrp.add(body);
+      const wingL = new THREE.Mesh(dfWingGeo, dfWingMat);
+      wingL.rotation.x = -Math.PI / 2;
+      wingL.position.set(-0.085, 0.012, 0.02);
+      dfGrp.add(wingL);
+      const wingR = new THREE.Mesh(dfWingGeo, dfWingMat);
+      wingR.rotation.x = -Math.PI / 2;
+      wingR.position.set(0.085, 0.012, 0.02);
+      dfGrp.add(wingR);
+      this.dragonfliesGroup.add(dfGrp);
+      this.dragonflies.push(dfGrp);
+      this.dragonflyWingsL.push(wingL);
+      this.dragonflyWingsR.push(wingR);
+    }
+    this.group.add(this.dragonfliesGroup);
+
     // 8. Trigger interaktif diposisikan persis di atas dek jembatan dermaga (X = 4.78..6.84, Z = -3.06..-1.34)
     //    agar tombol Mancing hanya muncul saat pemain sudah naik ke dermaga dan langsung hilang begitu menjauh.
     const triggerMat = new THREE.MeshBasicMaterial({ visible: false });
@@ -673,6 +752,19 @@ export class FishingPondBuilder {
       this.dockSnowGroup.visible = false;
       this.flowSpeed = 0.14;
     }
+    const clearWater = !this.isFrozen && !this.isRaining;
+    this.ambientFishGroup.visible = clearWater;
+    if (!clearWater) {
+      this.dragonfliesGroup.visible = false;
+    }
+  }
+
+  public isAmbientFishVisible(): boolean {
+    return this.ambientFishGroup.visible;
+  }
+
+  public isDragonfliesVisible(): boolean {
+    return this.dragonfliesGroup.visible;
   }
 
   /** Atur fase animasi mancing 3D ala Fish It (nol alokasi). */
@@ -713,9 +805,10 @@ export class FishingPondBuilder {
     }
   }
 
-  /** Animasi aliran arus danau (berhenti saat beku di musim salju), kilau basah dermaga, & animasi Fish It 3D (nol alokasi). */
-  public update(dt: number): void {
+  /** Animasi aliran arus danau (berhenti saat beku di musim salju), kilau basah dermaga, satwa air/capung, & animasi Fish It 3D (nol alokasi). */
+  public update(dt: number, hour = 10): void {
     const safeDt = dt > 0 && dt < 0.2 ? dt : 0.016;
+    const safeHour = Number.isFinite(hour) ? hour : 10;
     this.bobberPhase += safeDt * 2.5;
     this.animTimer += safeDt;
 
@@ -724,6 +817,54 @@ export class FishingPondBuilder {
     } else {
       this.waterTex.offset.x = (this.waterTex.offset.x - safeDt * this.flowSpeed * 0.55) % 1;
       this.waterTex.offset.y = (this.waterTex.offset.y - safeDt * this.flowSpeed) % 1;
+    }
+
+    // Siluet 3 ikan kecil bawah air (berputar pelan saat air tidak beku & tidak hujan)
+    const clearWater = !this.isFrozen && !this.isRaining;
+    this.ambientFishGroup.visible = clearWater;
+    if (clearWater) {
+      const t = this.bobberPhase * 0.4;
+      for (let i = 0; i < this.ambientFish.length; i++) {
+        const cx = i === 0 ? 8.6 : i === 1 ? 9.4 : 7.8;
+        const cz = i === 0 ? -3.4 : i === 1 ? 0.4 : -5.8;
+        const rx = i === 0 ? 1.15 : i === 1 ? 1.35 : 0.95;
+        const rz = i === 0 ? 0.72 : i === 1 ? 0.85 : 0.65;
+        const speed = i === 0 ? 0.42 : i === 1 ? -0.36 : 0.48;
+        const ang = t * speed + i * 2.1;
+        const fx = cx + Math.cos(ang) * rx;
+        const fz = cz + Math.sin(ang) * rz;
+        const vx = -Math.sin(ang) * rx * speed;
+        const vz = Math.cos(ang) * rz * speed;
+        const fish = this.ambientFish[i];
+        fish.position.set(fx, 0.045, fz);
+        fish.rotation.y = Math.atan2(-vz, vx);
+        this.ambientFishTails[i].rotation.y = Math.sin(this.bobberPhase * 3.4 + i * 1.9) * 0.32;
+      }
+    }
+
+    // 2 capung melayang ringan di sekitar alang-alang tepi danau saat siang cerah
+    const isDaytime = safeHour >= 6.0 && safeHour < 18.5;
+    const showDragonflies = clearWater && isDaytime;
+    this.dragonfliesGroup.visible = showDragonflies;
+    if (showDragonflies) {
+      const t = this.bobberPhase * 0.55;
+      for (let i = 0; i < this.dragonflies.length; i++) {
+        const baseX = i === 0 ? 5.15 : 5.1;
+        const baseY = i === 0 ? 0.95 : 0.9;
+        const baseZ = i === 0 ? 0.65 : -5.3;
+        const phase = t * (i === 0 ? 0.9 : -0.78) + i * 2.4;
+        const dx = Math.sin(phase) * 0.62;
+        const dz = Math.sin(phase * 2) * 0.45;
+        const dy = Math.sin(phase * 3.1) * 0.14;
+        const vx = Math.cos(phase) * 0.62 * (i === 0 ? 0.9 : -0.78);
+        const vz = Math.cos(phase * 2) * 0.9 * (i === 0 ? 0.9 : -0.78);
+        const df = this.dragonflies[i];
+        df.position.set(baseX + dx, baseY + dy, baseZ + dz);
+        df.rotation.y = Math.atan2(vx, vz);
+        const flap = Math.sin(this.bobberPhase * 16 + i * 1.7) * 0.42;
+        this.dragonflyWingsL[i].rotation.z = flap;
+        this.dragonflyWingsR[i].rotation.z = -flap;
+      }
     }
 
     // Target permukaan air / lubang es saat musim salju
