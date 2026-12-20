@@ -32,6 +32,7 @@ import { createInitialState, loadState, SAVE_KEY } from '../../game/save/saveSta
 import { isValidSaveState } from '../../game/save/saveCode.ts';
 import { rotateBackup } from '../../game/save/saveBackup.ts';
 import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from '../../game/save/saveSlots.ts';
+import { getDefaultSaveStorage } from '../../game/save/saveStorage.ts';
 import { formatErrorReport, loadErrorLog } from '../../game/core/errorLog.ts';
 import { clearAllSaveProgress } from '../../game/save/saveState.ts';
 import type { CameraMode } from '../../controls/PlayerControls.ts';
@@ -98,7 +99,7 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       branchCount: st.branchCount ?? 1,
       rating: st.rating,
       hasLandUpgrade: Boolean(st.upgrades.lahan_baru),
-      saveSlots: listSaveSlots(localStorage),
+      saveSlots: listSaveSlots(getDefaultSaveStorage()),
       textSpeed: getTextSpeedId(localStorage),
       textScale: getTextScaleId(localStorage),
       motion: getMotionPreference(localStorage),
@@ -190,7 +191,7 @@ function commitSaveToSlot(host: SettingsModalHost, slotIndex: number, note: stri
   const cleanNote = note.trim().slice(0, 40);
   sfx.playCash();
   host.save();
-  if (saveToSlot(localStorage, slotIndex, Date.now(), cleanNote)) {
+  if (saveToSlot(getDefaultSaveStorage(), slotIndex, Date.now(), cleanNote)) {
     host.toast(
       cleanNote
         ? `Progres disimpan ke Slot ${slotIndex} ("${cleanNote}", Hari ${host.currentState().day}).`
@@ -250,7 +251,7 @@ function openSlotDeleteConfirmModal(host: SettingsModalHost, slotIndex: number, 
   });
   document.getElementById('btn-slot-del-confirm')?.addEventListener('click', () => {
     sfx.playClick();
-    deleteSlot(localStorage, slotIndex);
+    deleteSlot(getDefaultSaveStorage(), slotIndex);
     host.toast(`Slot ${slotIndex} berhasil dikosongkan.`);
     host.openSettingsModal('save');
   });
@@ -260,7 +261,7 @@ function bindSettingsSaveSlots(host: SettingsModalHost): void {
   for (const i of [1, 2, 3]) {
     document.getElementById(`btn-slot-save-${i}`)?.addEventListener('click', () => {
       sfx.playClick();
-      const existing = listSaveSlots(localStorage)[i - 1];
+      const existing = listSaveSlots(getDefaultSaveStorage())[i - 1];
       // Slot yang sudah ada namanya: simpan ulang langsung pakai catatan lama.
       if (existing?.note) {
         commitSaveToSlot(host, i, existing.note);
@@ -269,7 +270,8 @@ function bindSettingsSaveSlots(host: SettingsModalHost): void {
       openSlotNoteModal(host, i);
     });
     document.getElementById(`btn-slot-load-${i}`)?.addEventListener('click', () => {
-      const raw = readSlot(localStorage, i);
+      const storage = getDefaultSaveStorage();
+      const raw = readSlot(storage, i);
       if (!raw) {
         sfx.playAlert();
         host.toast(`Slot ${i} kosong.`, 'warn');
@@ -280,8 +282,8 @@ function bindSettingsSaveSlots(host: SettingsModalHost): void {
         if (!isValidSaveState(parsed)) throw new Error('invalid');
         // Simpan progres sekarang ke ring backup dulu supaya salah muat masih bisa dipulihkan.
         host.save();
-        rotateBackup(localStorage);
-        localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
+        rotateBackup(storage);
+        storage.setItem(SAVE_KEY, JSON.stringify(parsed));
         const loaded = loadState();
         if (!loaded) throw new Error('invalid');
         host.replaceState(loaded);
@@ -298,7 +300,7 @@ function bindSettingsSaveSlots(host: SettingsModalHost): void {
     });
     document.getElementById(`btn-slot-delete-${i}`)?.addEventListener('click', () => {
       sfx.playClick();
-      const meta = listSaveSlots(localStorage)[i - 1];
+      const meta = listSaveSlots(getDefaultSaveStorage())[i - 1];
       const desc = meta ? `"${meta.kosName}" (Hari ${meta.day})` : `Slot ${i}`;
       openSlotDeleteConfirmModal(host, i, desc);
     });
@@ -459,7 +461,7 @@ function bindSettingsMiscActions(host: SettingsModalHost): void {
   document.getElementById('btn-reset-in-menu')?.addEventListener('click', () => {
     sfx.playAlert();
     const difficultyId = getDifficulty(host.currentState()).id;
-    clearAllSaveProgress(localStorage);
+    clearAllSaveProgress(getDefaultSaveStorage());
     host.replaceState(createInitialState(difficultyId));
     host.syncAndSave();
     host.closeModal();
