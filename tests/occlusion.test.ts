@@ -56,3 +56,18 @@ test('mesh kecil tidak dianggap penghalang, mesh besar di dalam area dianggap', 
   assert.equal(isOccluderCandidate({ width: 3, height: 3, depth: 3, x: 100, z: 0 }), false);
   assert.equal(isOccluderCandidate({ width: 3, height: 3, depth: 3, x: 0, z: -50 }), false);
 });
+
+test('helper occlusion mendukung scratch out dan referensi offset tetap (nol alokasi)', () => {
+  assert.equal(occlusionRayOffsets(true), occlusionRayOffsets(true));
+  assert.equal(occlusionRayOffsets(false), occlusionRayOffsets(false));
+
+  const sideOut = { rx: 0, rz: 0 };
+  const sideRes = sideAxis({ x: 0, z: 0 }, { x: 0, z: 5 }, sideOut);
+  assert.equal(sideRes, sideOut);
+  assert.ok(Math.abs(sideOut.rx) > 0.99);
+
+  const targetOut = { x: 0, y: 0, z: 0 };
+  const targetRes = rayTarget({ x: 1, y: 0, z: 2 }, { rx: 1, rz: 0 }, [0.5, 1.35], targetOut);
+  assert.equal(targetRes, targetOut);
+  assert.deepEqual(targetOut, { x: 1.5, y: 1.35, z: 2 });
+});

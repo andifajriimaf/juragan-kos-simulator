@@ -4,15 +4,16 @@
 
 export type RayOffset = readonly [side: number, dy: number];
 
+const MOBILE_RAY_OFFSETS: readonly RayOffset[] = [[0, 1.25]];
+const DESKTOP_RAY_OFFSETS: readonly RayOffset[] = [
+  [0, 1.2],
+  [0.85, 1.35],
+  [-0.85, 1.35],
+];
+
 /** 1 ray cepat di HP (hemat), 3 ray di desktop supaya pilar & dinding tidak menutupi. */
-export function occlusionRayOffsets(isMobile: boolean): RayOffset[] {
-  return isMobile
-    ? [[0, 1.25]]
-    : [
-        [0, 1.2],
-        [0.85, 1.35],
-        [-0.85, 1.35],
-      ];
+export function occlusionRayOffsets(isMobile: boolean): readonly RayOffset[] {
+  return isMobile ? MOBILE_RAY_OFFSETS : DESKTOP_RAY_OFFSETS;
 }
 
 /**
@@ -21,14 +22,21 @@ export function occlusionRayOffsets(isMobile: boolean): RayOffset[] {
  */
 export function sideAxis(
   cameraPos: { x: number; z: number },
-  playerPos: { x: number; z: number }
+  playerPos: { x: number; z: number },
+  out?: { rx: number; rz: number }
 ): { rx: number; rz: number } {
   const rightX = -(playerPos.z - cameraPos.z);
   const rightZ = playerPos.x - cameraPos.x;
   const len = Math.hypot(rightX, rightZ);
   // Kamera & pemain berimpit: tidak ada arah samping, pakai sumbu X sebagai fallback.
-  if (len < 1e-6) return { rx: 1, rz: 0 };
-  return { rx: rightX / len, rz: rightZ / len };
+  const rx = len < 1e-6 ? 1 : rightX / len;
+  const rz = len < 1e-6 ? 0 : rightZ / len;
+  if (out) {
+    out.rx = rx;
+    out.rz = rz;
+    return out;
+  }
+  return { rx, rz };
 }
 
 export interface OccluderBoxInfo {
@@ -57,12 +65,18 @@ export function isOccluderCandidate(box: OccluderBoxInfo): boolean {
 export function rayTarget(
   playerPos: { x: number; y: number; z: number },
   side: { rx: number; rz: number },
-  offset: RayOffset
+  offset: RayOffset,
+  out?: { x: number; y: number; z: number }
 ): { x: number; y: number; z: number } {
   const [offSide, dy] = offset;
-  return {
-    x: playerPos.x + side.rx * offSide,
-    y: playerPos.y + dy,
-    z: playerPos.z + side.rz * offSide,
-  };
+  const x = playerPos.x + side.rx * offSide;
+  const y = playerPos.y + dy;
+  const z = playerPos.z + side.rz * offSide;
+  if (out) {
+    out.x = x;
+    out.y = y;
+    out.z = z;
+    return out;
+  }
+  return { x, y, z };
 }

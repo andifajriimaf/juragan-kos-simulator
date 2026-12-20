@@ -90,16 +90,28 @@ export class WeatherSkySystem {
   public readonly currentSky = new THREE.Color(0x9bd6f2);
   private readonly tmpSkyHorizon = new THREE.Color();
   private readonly tmpSkyZenith = new THREE.Color();
+  private readonly wetSurfaces: {
+    road: THREE.MeshStandardMaterial | null;
+    roadTile: THREE.MeshStandardMaterial | null;
+    yard: THREE.MeshStandardMaterial | null;
+    yardB: THREE.MeshStandardMaterial | null;
+    exterior: readonly THREE.MeshStandardMaterial[];
+  } = {
+    road: null,
+    roadTile: null,
+    yard: null,
+    yardB: null,
+    exterior: [],
+  };
 
   public updateWeather(host: WeatherSkyHost, dt: number, state: GameState, playerPos: THREE.Vector3): boolean {
     const raining = state.weather === 'rain';
-    host.rainWetness.update(dt, raining, {
-      road: host.roadMat,
-      roadTile: host.roadTileMat,
-      yard: host.yardFloorMat,
-      yardB: host.yardBMat,
-      exterior: host.rainWetExtMats,
-    });
+    this.wetSurfaces.road = host.roadMat;
+    this.wetSurfaces.roadTile = host.roadTileMat;
+    this.wetSurfaces.yard = host.yardFloorMat;
+    this.wetSurfaces.yardB = host.yardBMat;
+    this.wetSurfaces.exterior = host.rainWetExtMats;
+    host.rainWetness.update(dt, raining, this.wetSurfaces);
 
     const rainChanged = raining !== this.isRaining;
     if (rainChanged) {
@@ -179,9 +191,10 @@ export class WeatherSkySystem {
     }
 
     if (raining || rainChanged) {
-      host.rooms.forEach((rv, idx) => {
+      for (let idx = 0; idx < host.rooms.length; idx++) {
+        const rv = host.rooms[idx];
         const rState = state.rooms[idx];
-        if (!rv.tenantRig || !rState?.tenant) return;
+        if (!rv.tenantRig || !rState?.tenant) continue;
         // Payung mengikuti posisi nyata penghuni, bukan status aktivitasnya: penghuni dengan
         // aktivitas 'in_room'/'sleeping'/'out' tetap bisa sedang berjalan di halaman (pulang
         // atau pergi), jadi payung hanya dilepas saat benar-benar berada di bawah atap.
@@ -189,7 +202,7 @@ export class WeatherSkySystem {
         const tp = rig.group.position;
         const isOutdoors = rig.group.visible && !host.isUnderRoof(tp.x, tp.y, tp.z, state);
         rig.setUmbrella(raining && isOutdoors, TENANT_UMBRELLA_COLORS[idx % TENANT_UMBRELLA_COLORS.length]);
-      });
+      }
     }
 
     return raining;
@@ -307,13 +320,18 @@ export class WeatherSkySystem {
       host.skyDomeMat.uniforms.sunStrength.value = light.sunStrength;
     }
 
+    // Biarkan PointLight.visible tetap true (cukup set intensity=0 saat siang) agar Three.js
+    // tidak mengubah NUM_POINT_LIGHTS dan merekompilasi ulang semua shader scene saat senja/fajar/hujan.
     const lampOn = nightLampIntensity > 0.02;
-    for (const pl of host.porchLights) {
-      pl.intensity = nightLampIntensity;
-      pl.visible = lampOn;
+    const porchIntensity = lampOn ? nightLampIntensity : 0;
+    for (let i = 0; i < host.porchLights.length; i++) {
+      const pl = host.porchLights[i];
+      if (pl.intensity !== porchIntensity) pl.intensity = porchIntensity;
     }
-    host.streetLight.intensity = nightLampIntensity * 1.4;
-    host.streetLight.visible = lampOn;
+    const streetIntensity = lampOn ? nightLampIntensity * 1.4 : 0;
+    if (host.streetLight.intensity !== streetIntensity) {
+      host.streetLight.intensity = streetIntensity;
+    }
     host.nightLampHalos.set(light.haloOpacity, lampOn);
   }
 
