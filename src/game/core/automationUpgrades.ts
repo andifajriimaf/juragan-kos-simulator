@@ -98,7 +98,7 @@ export function buyStaffAutomation(state: GameState, id: StaffAutomationId): Upg
   const cost = state.testMode ? 0 : spec.price;
   if (cost > 0) {
     state.money -= cost;
-    state.totalSpent = (state.totalSpent ?? 0) + cost;
+    // Pengurangan `totalSpent` dicatat oleh pemanggil lewat `logBankTx` agar tidak dobel hitung.
   }
   state.staffAutomation ??= {};
   state.staffAutomation[id] = true;
@@ -126,7 +126,7 @@ export function buyToolUpgrade(state: GameState, id: ToolUpgradeId): UpgradePurc
   const cost = state.testMode ? 0 : spec.price;
   if (cost > 0) {
     state.money -= cost;
-    state.totalSpent = (state.totalSpent ?? 0) + cost;
+    // Pengurangan `totalSpent` dicatat oleh pemanggil lewat `logBankTx` agar tidak dobel hitung.
   }
   state.toolUpgrades ??= {};
   state.toolUpgrades[id] = true;
