@@ -194,6 +194,12 @@ export interface TenantData {
   wishSummary: string;
   preferredPaint?: WallPaintId;
   preferredFurniture: FurnitureType[];
+  /**
+   * Persyaratan WAJIB dari calon penghuni ini sendiri (subset dari wishlist):
+   * kamar belum bisa ditempati bila satu pun belum terpenuhi (tombol kamar disable).
+   * Selain ini (preferredFurniture sisanya + cat) bersifat opsional/pelengkap bonus.
+   */
+  requiredFurniture?: FurnitureType[];
   excuse: string;
   dailyBudget: number;
   shirtColor: number;

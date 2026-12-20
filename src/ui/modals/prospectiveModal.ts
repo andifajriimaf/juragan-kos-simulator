@@ -256,6 +256,8 @@ interface MissingRoomWish {
   roomIndex: number;
   roomId: number;
   rent: number;
+  /** Wajib menurut calon penghuninya (tanpa ini tombol kamar disable) vs pelengkap bonus. */
+  isRequired: boolean;
 }
 
 interface WishRef {
@@ -271,6 +273,27 @@ function listWantedRoomWishes(pt: NonNullable<GameState['prospectiveTenant']>): 
   if (pt.needsAC && !wanted.includes('ac')) wanted.push('ac');
   for (const fId of wanted) wishes.push({ kind: 'furniture', id: fId });
   return wishes;
+}
+
+/**
+ * Wish yang WAJIB menurut calon penghuni ini: AC bila needsAC, plus
+ * requiredFurniture dari ceritanya. Cat & furnitur wishlist lainnya opsional.
+ */
+function listRequiredRoomWishes(pt: NonNullable<GameState['prospectiveTenant']>): WishRef[] {
+  const required: WishRef[] = [];
+  const requiredIds = new Set<FurnitureType>(pt.requiredFurniture ?? []);
+  if (pt.needsAC) requiredIds.add('ac');
+  for (const fId of requiredIds) required.push({ kind: 'furniture', id: fId });
+  return required;
+}
+
+/** Nama wishlist untuk pesan (cat / furnitur). */
+function wishDisplayName(wish: WishRef): string {
+  const catalog =
+    wish.kind === 'paint'
+      ? WALL_PAINT_CATALOG.find((p) => p.id === wish.id)
+      : FURNITURE_CATALOG.find((f) => f.id === wish.id);
+  return wish.kind === 'paint' ? `Cat ${catalog?.name ?? wish.id}` : (catalog?.name ?? wish.id);
 }
 
 /** Apakah kamar ini sudah memenuhi satu permintaan khusus (termasuk versi upgrade). */
@@ -309,6 +332,9 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
     }
   }
   const satisfiedWishCount = wantedWishes.filter((w) =>
+    satisfiedWishKeys.has(`${w.kind}:${w.id}`)
+  ).length;
+  const requiredSatisfiedCount = listRequiredRoomWishes(pt).filter((w) =>
     satisfiedWishKeys.has(`${w.kind}:${w.id}`)
   ).length;
   if (readyRooms.length === 0) {
@@ -366,21 +392,30 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
         targetRent = c.baseRent;
       }
     }
+    const requiredWishes = listRequiredRoomWishes(pt);
     for (const { room, rIdx, baseRent, match, missing } of candidates) {
       const finalRent = Math.round((baseRent + match.bonusRent) * rentMultiplier);
       const hasAC = Boolean(room.furniture.ac);
       const acWarning = pt.needsAC && !hasAC;
       const floorWarning = pt.storyArcId === 'mbah_darmi' && room.floor !== 1;
       const overBudget = baseRent > pt.dailyBudget + match.bonusRent + 80_000;
-      const canAccept = !acWarning && !floorWarning && !overBudget;
+      // Wajib menurut calon penghuninya: kamar tidak bisa ditempati bila ada yang kurang.
+      const missingRequired = requiredWishes.filter((w) => !roomSatisfiesWish(room, w));
+      const canAccept = !acWarning && !floorWarning && !overBudget && missingRequired.length === 0;
+      const missingRequiredNames = missingRequired.map(wishDisplayName).join(', ');
+      const missingOptional = missing.filter(
+        (w) => !requiredWishes.some((r) => r.kind === w.kind && r.id === w.id),
+      );
       const reason = floorWarning
         ? 'Mbah Darmi wajib Lantai 1!'
         : acWarning
         ? 'Wajib AC!'
-        : overBudget
+        : missingRequired.length > 0
+          ? `Kurang wajib: ${missingRequiredNames}`
+          : overBudget
         ? 'Di atas budget'
         : match.matchedCount > 0
-        ? `★ Cocok ${match.matchedCount}/${match.totalWishes} (+${formatRupiah(match.bonusRent)})`
+        ? `★ Cocok ${match.matchedCount}/${match.totalWishes} (+${formatRupiah(match.bonusRent)})${missingOptional.length > 0 ? ` · pelengkap kurang: ${missingOptional.map(wishDisplayName).join(', ')}` : ''}`
         : 'Siap huni';
       const lampNote = room.lampBroken ? ' · ⚠️ Lampu mati' : '';
       if (rIdx === targetIdx) {
@@ -398,6 +433,7 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
             roomIndex: rIdx,
             roomId: room.id,
             rent: baseRent,
+            isRequired: requiredWishes.some((r) => r.kind === wish.kind && r.id === wish.id),
           });
         }
       }
@@ -452,8 +488,12 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
     for (const wish of missingWishes.values()) {
       const shopTabLabel = wish.kind === 'paint' ? 'Dekor & Cat' : 'Furnitur';
       choices.push({
-        label: `🛒 Beli ${wish.name} untuk Kamar ${wish.roomId} (${formatRupiah(wish.price)})`,
-        sublabel: `Belum ada kamar yang cocok · buka Toko Online → ${shopTabLabel} · permintaan ${pt.name}`,
+        label: wish.isRequired
+          ? `🛒 Beli ${wish.name} untuk Kamar ${wish.roomId} (${formatRupiah(wish.price)}) — WAJIB`
+          : `🛒 Beli ${wish.name} untuk Kamar ${wish.roomId} (${formatRupiah(wish.price)}) — pelengkap (+bonus)`,
+        sublabel: wish.isRequired
+          ? `Wajib menurut ${pt.name} · buka Toko Online → ${shopTabLabel}`
+          : `Opsional — kamar tetap bisa ditempati tanpa ini · buka Toko Online → ${shopTabLabel} · permintaan ${pt.name}`,
         tone: 'primary',
         onSelect: () => {
           sfx.playClick();
@@ -481,8 +521,8 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
     speakerRole: `Pilih Kamar · ${pt.archetypeLabel}`,
     text: `"Siap Juragan! Saya mau masuk kamar yang mana nih?"`,
     metaHtml: `<b>Permintaan Khusus:</b> ${escapeHtml(pt.wishSummary)}${
-      wantedWishes.length > 0
-        ? `<br/><b>Status kamar siap huni:</b> ${satisfiedWishCount}/${wantedWishes.length} permintaan sudah ada`
+      listRequiredRoomWishes(pt).length > 0 || wantedWishes.length > 0
+        ? `<br/><b>Status:</b> ${requiredSatisfiedCount}/${listRequiredRoomWishes(pt).length} wajib terpenuhi · ${satisfiedWishCount}/${wantedWishes.length} permintaan ada di kamar siap huni`
         : ''
     }`,
     portrait,
