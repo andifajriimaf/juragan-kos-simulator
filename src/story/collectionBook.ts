@@ -166,10 +166,13 @@ export function getCollectionBookSummary(state: GameState): CollectionBookSummar
   }
 
   const cropSet = new Set<string>(sp.discoveredCrops ?? []);
-  const plots = state.leftLotGarden?.plots ?? [];
-  for (const p of plots) {
-    if (p.crop && p.growthDays > 0 && (state.leftLotGarden?.totalHarvested ?? 0) > 0) {
-      cropSet.add(p.crop);
+  // Auto-backfill hanya untuk save lama yang belum punya field discoveredCrops
+  if (sp.discoveredCrops === undefined && (state.leftLotGarden?.totalHarvested ?? 0) > 0) {
+    const plots = state.leftLotGarden?.plots ?? [];
+    for (const p of plots) {
+      if (p.crop && p.growthDays > 0) {
+        cropSet.add(p.crop);
+      }
     }
   }
 
