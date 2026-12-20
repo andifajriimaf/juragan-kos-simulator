@@ -13,6 +13,7 @@ import {
   getPlotVisualStage,
   harvestGardenPlot,
   plantGardenCrop,
+  syncRainAutoWater,
   unlockGardenPlot,
   waterGardenPlot,
 } from '../../game/sideZone/gardenRules.ts';
@@ -42,6 +43,7 @@ function cropAnimColorHex(cropId?: GardenCropId | null): number {
 
 export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: number): void {
   const st = host.currentState();
+  syncRainAutoWater(st);
   const garden = ensureLeftLotGarden(st);
   const plot = garden.plots[plotIndex];
   if (!plot) return;
@@ -119,21 +121,32 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
   } else if (plot.crop) {
     const spec = GARDEN_CROPS[plot.crop];
     const progressText = `${plot.growthDays}/${spec.growDays} hari tumbuh`;
-    const waterStatus = plot.wateredToday
-      ? 'Sudah disiram hari ini — tunggu besok pagi untuk tumbuh.'
-      : 'Belum disiram hari ini. Siram supaya besok makin besar!';
+    const isRainWatered = st.weather === 'rain' && plot.wateredToday;
+    const waterStatus = isRainWatered
+      ? '🌧️ Tersiram Hujan — tanaman otomatis basah hari ini, tidak perlu disiram lagi!'
+      : plot.wateredToday
+        ? '💧 Sudah disiram hari ini — tunggu besok pagi untuk tumbuh.'
+        : 'Belum disiram hari ini. Siram supaya besok makin besar!';
     bodyHtml = `
       <div style="display:flex;flex-direction:column;gap:8px;">
-        <div style="font-size:13px;color:#292524;">
-          <b>${spec.name}</b> · ${progressText}
+        <div style="font-size:13px;color:#292524;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+          <span><b>${spec.name}</b> · ${progressText}</span>
+          ${
+            isRainWatered
+              ? `<span style="padding:2px 7px;border-radius:999px;background:#dbeafe;color:#1d4ed8;font-size:11px;font-weight:700;">🌧️ Tersiram Hujan</span>`
+              : ''
+          }
         </div>
-        <p style="margin:0;font-size:12.5px;color:${plot.wateredToday ? '#15803d' : '#b45309'};">
+        <p style="margin:0;font-size:12.5px;color:${isRainWatered ? '#1d4ed8' : plot.wateredToday ? '#15803d' : '#b45309'};">
           ${waterStatus}
         </p>
         ${
           plot.wateredToday
-            ? `<button id="btn-garden-close" class="btn-secondary" style="width:100%;">Sip, Tutup</button>`
-            : `<button id="btn-garden-water" class="btn-primary" style="width:100%;">Siram Bedeng #${plotNum}</button>`
+            ? `<div style="display:flex;gap:6px;">
+                <button class="btn-secondary" disabled style="flex:1;opacity:0.6;cursor:not-allowed;">${isRainWatered ? '🌧️ Tersiram Hujan' : '💧 Sudah Disiram'}</button>
+                <button id="btn-garden-close" class="btn-secondary">Tutup</button>
+              </div>`
+            : `<button id="btn-garden-water" class="btn-primary" style="width:100%;">💧 Siram Bedeng #${plotNum}</button>`
         }
       </div>
     `;

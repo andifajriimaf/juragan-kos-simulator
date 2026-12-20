@@ -13,6 +13,14 @@ import { hasBagSpace } from './bagRules.ts';
 
 export const FISHING_ENERGY_COST = 8;
 export const FISHING_MAX_CASTS_PER_DAY = 30;
+export const FISHING_OPEN_HOUR = 6;
+export const FISHING_CLOSE_HOUR = 18;
+
+/** Cek apakah jam sekarang berada dalam jam buka mancing (pagi–sore 06.00–18.00). */
+export function isFishingOpenHour(timeOfDay?: number): boolean {
+  if (typeof timeOfDay !== 'number' || !Number.isFinite(timeOfDay)) return true;
+  return timeOfDay >= FISHING_OPEN_HOUR && timeOfDay < FISHING_CLOSE_HOUR;
+}
 
 export type FishingRarity = 'Biasa' | 'Segar' | 'Langka' | 'Rongsokan';
 
@@ -272,6 +280,13 @@ export function canCastFishingLine(state: GameState): FishingCheckResult {
   }
   if (state.testMode) {
     return { ok: true, remainingCasts: FISHING_MAX_CASTS_PER_DAY };
+  }
+  if (!isFishingOpenHour(state.timeOfDay)) {
+    return {
+      ok: false,
+      reason: '🌙 Danau sudah gelap — mancing hanya buka pagi sampai sore (06.00–18.00).',
+      remainingCasts,
+    };
   }
   if (remainingCasts <= 0) {
     return {

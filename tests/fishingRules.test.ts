@@ -293,4 +293,20 @@ describe('fishingRules (Mancing Sungai Lahan Kiri)', () => {
     // Saldo kurang untuk upgrade ke Lv.2 ditolak
     assert.equal(upgradeBagInShop(legacyOver).ok, false);
   });
+
+  it('mancing hanya buka pagi–sore (06.00–18.00) dan diblokir saat malam kecuali Mode Tes', () => {
+    const nightSt = makeStubState({ timeOfDay: 19.5 });
+    const nightCheck = canCastFishingLine(nightSt);
+    assert.equal(nightCheck.ok, false);
+    assert.match(nightCheck.reason ?? '', /06\.00–18\.00/);
+
+    const dawnSt = makeStubState({ timeOfDay: 5.5 });
+    assert.equal(canCastFishingLine(dawnSt).ok, false);
+
+    const daySt = makeStubState({ timeOfDay: 10.0 });
+    assert.equal(canCastFishingLine(daySt).ok, true);
+
+    const testNightSt = makeStubState({ timeOfDay: 22.0, testMode: true });
+    assert.equal(canCastFishingLine(testNightSt).ok, true);
+  });
 });

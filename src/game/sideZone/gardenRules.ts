@@ -210,8 +210,26 @@ export function plantGardenCrop(
   }
   plot.crop = cropId;
   plot.growthDays = 0;
-  plot.wateredToday = false;
+  plot.wateredToday = state.weather === 'rain';
   return { ok: true, cost: paid, crop: spec };
+}
+
+/**
+ * Saat hujan (`weather === 'rain'`), semua bedeng kebun terbuka yang sedang tumbuh
+ * otomatis tersiram air hujan (`wateredToday = true`). Mengembalikan jumlah bedeng yang baru tersiram.
+ */
+export function syncRainAutoWater(state: GameState): number {
+  if (state.weather !== 'rain') return 0;
+  const garden = ensureLeftLotGarden(state);
+  let newlyWatered = 0;
+  for (let i = 0; i < GARDEN_PLOT_COUNT; i++) {
+    const plot = garden.plots[i];
+    if (plot.unlocked && plot.crop && !isPlotReadyToHarvest(plot) && !plot.wateredToday) {
+      plot.wateredToday = true;
+      newlyWatered += 1;
+    }
+  }
+  return newlyWatered;
 }
 
 export function waterGardenPlot(state: GameState, plotIndex: number): GardenActionResult {

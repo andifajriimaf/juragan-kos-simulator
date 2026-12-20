@@ -13,6 +13,7 @@ import {
   harvestGardenPlot,
   isPlotReadyToHarvest,
   plantGardenCrop,
+  syncRainAutoWater,
   unlockGardenPlot,
   waterGardenPlot,
 } from '../src/game/sideZone/gardenRules.ts';
@@ -155,5 +156,22 @@ describe('gardenRules (Kebun KosKita Lahan Kiri)', () => {
     advanceLeftLotGardenDay(st, true);
     advanceLeftLotGardenDay(st, true);
     assert.match(getGardenPlotInteractLabel(garden.plots[0], 0), /Panen Cabai Rawit/);
+  });
+
+  it('saat hujan (weather === rain), tanaman otomatis tersiram termasuk yang baru ditanam', () => {
+    const st = makeStubState({ money: 200_000, weather: 'sunny' });
+    plantGardenCrop(st, 0, 'kangkung');
+    assert.equal(ensureLeftLotGarden(st).plots[0].wateredToday, false);
+
+    // Begitu cuaca berubah hujan, syncRainAutoWater otomatis menyiram bedeng yang sedang tumbuh
+    st.weather = 'rain';
+    assert.equal(syncRainAutoWater(st), 1);
+    assert.equal(ensureLeftLotGarden(st).plots[0].wateredToday, true);
+    assert.equal(syncRainAutoWater(st), 0); // idempoten
+
+    // Menanam bibit baru di hari hujan langsung berstatus tersiram
+    const plantRes = plantGardenCrop(st, 1, 'tomat');
+    assert.equal(plantRes.ok, true);
+    assert.equal(ensureLeftLotGarden(st).plots[1].wateredToday, true);
   });
 });

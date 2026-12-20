@@ -82,6 +82,7 @@ export class LeftLotZone {
   private grassMat!: THREE.MeshStandardMaterial;
   private pavingMat!: THREE.MeshStandardMaterial;
   private lampBulbMat!: THREE.MeshStandardMaterial;
+  private lampGlowDiscMat!: THREE.MeshBasicMaterial;
   private readonly nightPointLights: THREE.PointLight[] = [];
   private roofMat!: THREE.MeshStandardMaterial;
   private roofSnowMat!: THREE.MeshStandardMaterial;
@@ -660,42 +661,73 @@ export class LeftLotZone {
   }
 
   /** Partikel hujan & salju ringan dengan buffer pre-allocated (nol alokasi di update). */
-  /** Lampu taman / tiang lentera kampung hangat + 3 PointLight persisten (nol shadow, nol shader recompile). */
+  /** Lampu jalan tinggi (PJU kampung) + piringan pendar tanah + 3 PointLight persisten (nol shadow, nol shader recompile). */
   private buildGardenLanterns(): void {
-    const poleMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.86,
-      map: makeWoodTexture('#6b4423', '#4a2e16'),
-    });
-    const capMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 });
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.58, metalness: 0.35 });
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.72 });
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
     this.lampBulbMat = new THREE.MeshStandardMaterial({
-      color: 0xfef3c7,
-      emissive: 0xf59e0b,
-      emissiveIntensity: 0.1,
-      roughness: 0.25,
+      color: 0xfffbeb,
+      emissive: 0xffc857,
+      emissiveIntensity: 0.12,
+      roughness: 0.2,
+    });
+    this.lampGlowDiscMat = new THREE.MeshBasicMaterial({
+      color: 0xffe4a0,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
     });
 
-    const lanternSpots: readonly [number, number][] = [
-      [9.6, 4.7],
-      [2.2, 4.7],
-      [-6.8, 4.7],
-      [-1.8, 1.5],
-      [4.5, -0.5],
+    // 6 tiang lampu jalan tinggi (4.4 m) di sepanjang jalan kerikil, depan kebun/Kotak Kirim, & tepi dermaga
+    // [x, z, armDirX, armDirZ]
+    const streetLampSpots: readonly [number, number, number, number][] = [
+      [10.2, 4.75, 0, 1],
+      [3.2, 4.75, 0, 1],
+      [-4.6, 4.75, 0, 1],
+      [-11.2, 4.75, 0, 1],
+      [-1.8, 0.9, 0, -1],
+      [4.2, -0.8, 1, 0],
     ];
-    for (const [lx, lz] of lanternSpots) {
-      this.addBox(0.11, 2.35, 0.11, lx, 1.18, lz, poleMat, this.scene, false, false);
-      this.addBox(0.26, 0.3, 0.26, lx, 2.45, lz, this.lampBulbMat, this.scene, false, false);
-      this.addBox(0.38, 0.08, 0.38, lx, 2.64, lz, capMat, this.scene, false, false);
+    const glowGeo = new THREE.CircleGeometry(2.6, 16);
+    glowGeo.userData.shared = true;
+    for (const [lx, lz, dx, dz] of streetLampSpots) {
+      // Pondasi & tiang PJU tinggi 4.4 m
+      this.addBox(0.32, 0.34, 0.32, lx, 0.17, lz, baseMat, this.scene, false, false);
+      this.addBox(0.11, 4.35, 0.11, lx, 2.2, lz, poleMat, this.scene, false, false);
+      // Lengan lengkung horizontal ke arah jalan / kebun / danau
+      const hx = lx + dx * 0.65;
+      const hz = lz + dz * 0.65;
+      this.addBox(
+        dx !== 0 ? 0.85 : 0.08,
+        0.08,
+        dz !== 0 ? 0.85 : 0.08,
+        lx + dx * 0.38,
+        4.32,
+        lz + dz * 0.38,
+        poleMat,
+        this.scene,
+        false,
+        false
+      );
+      // Kap & lampu jalan terang
+      this.addBox(0.48, 0.1, 0.32, hx, 4.34, hz, capMat, this.scene, false, false);
+      this.addBox(0.4, 0.12, 0.24, hx, 4.24, hz, this.lampBulbMat, this.scene, false, false);
+      // Pendar cahaya hangat lembut di atas permukaan tanah (Y = 0.048 > jalan 0.03 -> nol z-fighting)
+      const glow = new THREE.Mesh(glowGeo, this.lampGlowDiscMat);
+      glow.rotation.x = -Math.PI / 2;
+      glow.position.set(hx, 0.048, hz);
+      this.scene.add(glow);
     }
 
-    // 3 PointLight persisten (selalu ada di scene sejak awal, hanya intensity diubah di syncLighting)
+    // 3 PointLight persisten jangkauan luas (selalu ada sejak awal, hanya .intensity diubah di syncLighting)
     const lightCoords: readonly [number, number, number, number][] = [
-      [6.5, 3.4, 6.2, 22],
-      [-1.8, 3.4, -1.6, 22],
-      [5.2, 3.2, -2.0, 20],
+      [7.2, 4.5, 6.2, 36],
+      [-4.2, 4.5, 2.2, 38],
+      [4.5, 4.3, -2.0, 34],
     ];
     for (const [x, y, z, dist] of lightCoords) {
-      const pl = new THREE.PointLight(0xffd28a, 0, dist, 1.6);
+      const pl = new THREE.PointLight(0xffe09e, 0, dist, 1.15);
       pl.position.set(x, y, z);
       this.scene.add(pl);
       this.nightPointLights.push(pl);
@@ -802,21 +834,21 @@ export class LeftLotZone {
 
     if (isNight) {
       if (isSnow) {
-        this.skyColor.setHex(0x1e293b);
-        this.fogColor.setHex(0x2b3b54);
-        this.sunColor.setHex(0xbfdbfe);
-        this.hemiSky.setHex(0x7c93b5);
-        this.hemiGround.setHex(0x475569);
-        this.sunLight.intensity = 0.62;
-        this.hemiLight.intensity = 0.84;
+        this.skyColor.setHex(0x26354d);
+        this.fogColor.setHex(0x364b6b);
+        this.sunColor.setHex(0xdbeafe);
+        this.hemiSky.setHex(0xa8c5e8);
+        this.hemiGround.setHex(0x64748b);
+        this.sunLight.intensity = 0.92;
+        this.hemiLight.intensity = 1.24;
       } else {
-        this.skyColor.setHex(isRain ? 0x111827 : 0x162138);
-        this.fogColor.setHex(isRain ? 0x1e293b : 0x1b2944);
-        this.sunColor.setHex(isRain ? 0x94a3b8 : 0x93c5fd);
-        this.hemiSky.setHex(0x526b96);
-        this.hemiGround.setHex(0x334155);
-        this.sunLight.intensity = isRain ? 0.48 : 0.58;
-        this.hemiLight.intensity = isRain ? 0.72 : 0.78;
+        this.skyColor.setHex(isRain ? 0x1b263b : 0x203152);
+        this.fogColor.setHex(isRain ? 0x28364d : 0x273b5e);
+        this.sunColor.setHex(isRain ? 0xcbd5e1 : 0xdbeafe);
+        this.hemiSky.setHex(0x88a9d6);
+        this.hemiGround.setHex(0x52627a);
+        this.sunLight.intensity = isRain ? 0.82 : 0.9;
+        this.hemiLight.intensity = isRain ? 1.12 : 1.18;
       }
     } else if (isDusk) {
       if (isSnow) {
@@ -854,9 +886,10 @@ export class LeftLotZone {
       this.hemiLight.intensity = isRain ? 0.8 : 0.98;
     }
 
-    // Lampu taman & lentera kampung menyala otomatis saat sore/malam, redup di siang hari
-    const lampIntensity = isNight ? 2.6 : isDusk ? 1.15 : 0;
-    this.lampBulbMat.emissiveIntensity = isNight ? 1.65 : isDusk ? 0.9 : 0.08;
+    // Lampu jalan PJU menyala terang otomatis saat sore/malam, mati di siang hari
+    const lampIntensity = isNight ? 5.4 : isDusk ? 2.1 : 0;
+    this.lampBulbMat.emissiveIntensity = isNight ? 2.4 : isDusk ? 1.15 : 0.08;
+    this.lampGlowDiscMat.opacity = isNight ? 0.24 : isDusk ? 0.1 : 0;
     for (let i = 0; i < this.nightPointLights.length; i++) {
       this.nightPointLights[i].intensity = lampIntensity;
     }
