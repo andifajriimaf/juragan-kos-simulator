@@ -3645,7 +3645,6 @@ class JuraganKosGame {
       durationSec,
     );
     sfx.playPlace();
-    this.toast(`✨ ${label} dipasang!`);
   }
 
   private triggerExpansionConstruction(
