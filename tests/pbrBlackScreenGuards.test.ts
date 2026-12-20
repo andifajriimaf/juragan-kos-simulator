@@ -45,29 +45,41 @@ test('webglcontextrestored di main.ts me-reset & membangun ulang proceduralEnv',
   assert.ok(block.includes('this.rebuildEnvironmentMap(true)'), 'webglcontextrestored harus rebuild environment map dengan force=true');
 });
 
-test('syncSceneMetalnessFallback mengamankan material logam saat scene.environment null lalu memulihkannya', () => {
+test('syncSceneMetalnessFallback mengamankan material logam saat scene.environment null lalu memulihkannya tanpa menimpa tema baru', () => {
   const scene = new THREE.Scene();
   const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 });
+  const sultanRoofMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.55, roughness: 0.3 });
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, metalness: 0.05, roughness: 0.8 });
   const lambertMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
   const geo = new THREE.BoxGeometry(1, 1, 1);
-  scene.add(new THREE.Mesh(geo, chromeMat), new THREE.Mesh(geo, woodMat), new THREE.Mesh(geo, lambertMat));
+  scene.add(
+    new THREE.Mesh(geo, chromeMat),
+    new THREE.Mesh(geo, sultanRoofMat),
+    new THREE.Mesh(geo, woodMat),
+    new THREE.Mesh(geo, lambertMat)
+  );
 
   scene.environment = null;
   syncSceneMetalnessFallback(scene, 0.25);
   assert.equal(chromeMat.metalness, 0.25);
+  assert.equal(sultanRoofMat.metalness, 0.25);
   assert.equal(woodMat.metalness, 0.05);
 
-  // Begitu scene.environment tersedia, metalness asli dipulihkan
+  // Simulasikan tema Sultan mengubah metalness atap sebelum envMap selesai dibangun
+  sultanRoofMat.metalness = 0.72;
+
+  // Begitu scene.environment tersedia, chromeMat pulih ke 0.85, sementara nilai tema Sultan (0.72) tidak ditimpa
   const dummyEnv = new THREE.Texture();
   scene.environment = dummyEnv;
   syncSceneMetalnessFallback(scene, 0.25);
   assert.equal(chromeMat.metalness, 0.85);
+  assert.equal(sultanRoofMat.metalness, 0.72);
   assert.equal(woodMat.metalness, 0.05);
 
   dummyEnv.dispose();
   geo.dispose();
   chromeMat.dispose();
+  sultanRoofMat.dispose();
   woodMat.dispose();
   lambertMat.dispose();
 });

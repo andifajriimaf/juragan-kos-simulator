@@ -126,10 +126,16 @@ export function syncSceneMetalnessFallback(scene: THREE.Scene, maxMetalness = 0.
             m.userData.origMetalness = m.metalness;
           }
           m.metalness = maxMetalness;
+          m.userData.clampedMetalness = maxMetalness;
         }
       } else if (typeof m.userData.origMetalness === 'number') {
-        m.metalness = m.userData.origMetalness;
+        // Pulihkan nilai asli hanya jika belum ditimpa oleh tema/sinkronisasi lain (mis. tema Sultan).
+        const clamped = typeof m.userData.clampedMetalness === 'number' ? m.userData.clampedMetalness : maxMetalness;
+        if (Math.abs(m.metalness - clamped) < 1e-4) {
+          m.metalness = m.userData.origMetalness;
+        }
         delete m.userData.origMetalness;
+        delete m.userData.clampedMetalness;
       }
     }
   });
