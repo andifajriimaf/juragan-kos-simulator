@@ -36,6 +36,26 @@ export interface StarterKumuhBuilderHost {
   ): THREE.Mesh;
 }
 
+/**
+ * Satu helai rumput liar: pita tipis yang meruncing & melengkung ke samping,
+ * dibuat sekali lalu dipakai bersama semua rumpun (geometri dibagi).
+ */
+function makeGrassBladeGeometry(height: number): THREE.BufferGeometry {
+  const geo = new THREE.PlaneGeometry(0.06, height, 1, 4);
+  geo.translate(0, height / 2, 0);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.max(0, Math.min(1, pos.getY(i) / height));
+    // Lebar menyusut ke ujung & ujungnya melengkung, seperti helai rumput.
+    pos.setX(i, pos.getX(i) * (1 - t * 0.86));
+    pos.setZ(i, t * t * height * 0.42);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.userData.shared = true;
+  return geo;
+}
+
 export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): void {
   // Stage 1 (Hari 1): Kosan Warisan Terbengkalai — plester kelupas bata, lumut, seng karat + terpal biru,
   // palang jendela 103, papan miring pudar, sulur liar di tiang, semen retak, & rumput liar.
@@ -57,8 +77,6 @@ export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): vo
   const dampMat = host.mat(0x6b6356, 0.94);
   const plasterMat = host.mat(0x8c857b, 0.92);
   const oldWoodMat = host.mat(0x6b4d33, 0.94);
-  const weedMat = host.mat(0x4b7028, 0.94);
-  const dryWeedMat = host.mat(0x827745, 0.95);
   const vineMat = host.mat(0x3b5e26, 0.95);
 
   // 1. Damp/moss water-damage stains & peeling plaster patches strictly on SOLID wall sections (NEVER across open doorways!)
@@ -182,19 +200,36 @@ export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): vo
     [-6.2, 5.1], [-4.8, 5.25], [-2.4, 5.3], [2.8, 5.2], [5.1, 5.15], [6.4, 4.8],
     [-6.5, 1.8], [-6.4, -0.4], [6.5, 1.4], [6.4, -0.6],
   ];
-  const shortBladeGeo = new THREE.ConeGeometry(0.11, 0.34, 5);
-  const tallBladeGeo = new THREE.ConeGeometry(0.11, 0.48, 5);
+  // Satu geometri helai rumput berbagi: pita tipis yang meruncing & melengkung ke
+  // ujung (bukan kerucut runcing), jadi rumpun terlihat seperti rumput liar sungguhan.
+  const bladeGeo = makeGrassBladeGeometry(0.36);
+  const weedBladeMat = new THREE.MeshStandardMaterial({
+    color: 0x4e7a2c,
+    roughness: 0.92,
+    side: THREE.DoubleSide,
+  });
+  const dryWeedBladeMat = new THREE.MeshStandardMaterial({
+    color: 0x8a7c46,
+    roughness: 0.95,
+    side: THREE.DoubleSide,
+  });
   weedSpots.forEach(([wx, wz], wIdx) => {
     const weedId = `weed_${wIdx}`;
     const weedGrp = new THREE.Group();
     weedGrp.position.set(wx, 0, wz);
-    for (let i = 0; i < 3; i++) {
-      const blade = new THREE.Mesh(
-        i % 2 === 1 ? tallBladeGeo : shortBladeGeo,
-        i === 1 ? dryWeedMat : weedMat
-      );
-      blade.position.set((i - 1) * 0.12, 0.18, ((i * 7) % 3 - 1) * 0.09);
-      blade.rotation.z = (i - 1) * 0.24;
+    // 9 helai yang menyebar ke segala arah dengan tinggi & kemiringan berbeda,
+    // supaya siluetnya berumbai (bukan tiga duri berdiri).
+    const BLADES = 11;
+    for (let i = 0; i < BLADES; i++) {
+      const blade = new THREE.Mesh(bladeGeo, i % 4 === 3 ? dryWeedBladeMat : weedBladeMat);
+      const ang = i * 2.399 + wIdx * 0.7;
+      const rad = 0.012 + (i % 3) * 0.03;
+      blade.position.set(Math.cos(ang) * rad, 0, Math.sin(ang) * rad);
+      // Urutan YXZ: helai dimiringkan dulu lalu diputar mengelilingi pangkalnya.
+      blade.rotation.order = 'YXZ';
+      blade.rotation.y = ang;
+      blade.rotation.z = 0.16 + ((i * 3) % 5) * 0.1;
+      blade.scale.set(0.85 + (i % 4) * 0.12, 0.7 + ((i * 5) % 7) * 0.1, 1);
       weedGrp.add(blade);
     }
     tagInteractable(weedGrp, {
