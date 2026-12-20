@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameState } from '../types';
 import { computeLighting, computeMorningMist, MORNING_MIST_SKY_HEX, type MistWeather } from './lighting.ts';
+import { computeAtmosphereColors } from './atmosphereColors.ts';
 import { updateRoofEdgeLights, type RoofEdgeLightRefs } from './roofEdgeLights.ts';
 import { updateGardenLamps, type GardenLampRefs } from './gardenLamps.ts';
 import type { NightLampHalos } from './nightLampHalos';
@@ -71,6 +72,10 @@ export class WeatherSkySystem {
   public isSnowing = false;
   /** Eksposur tone-mapping terakhir yang dihitung dari pencahayaan siang-malam. */
   public exposure = 1.18;
+  /** Kekuatan pendar lampu hangat di horizon PMREM saat senja/malam. */
+  public warmBounceStrength = 0;
+  /** Warna pantulan tanah aktif (dipakai PMREM ground dome agar ikut gelap saat malam). */
+  public readonly currentGroundColor = new THREE.Color(0xa08870);
 
   private lastLitHour = -1;
   private lastLitRain = false;
@@ -284,18 +289,24 @@ export class WeatherSkySystem {
       this.lastShadowSunY = newSunY;
       host.markShadowDirty();
     }
+    const atmo = computeAtmosphereColors(light.phase, light.t, sunIntensity, isRaining, mist);
     host.sunLight.intensity = sunIntensity;
     host.sunLight.color.setHex(light.sunColorHex);
     host.hemiLight.intensity = hemiIntensity;
+    host.hemiLight.color.setHex(atmo.hemiSkyHex);
+    host.hemiLight.groundColor.setHex(atmo.hemiGroundHex);
+    this.currentGroundColor.setHex(atmo.hemiGroundHex);
+    this.warmBounceStrength = atmo.warmBounceStrength;
     host.ambientLight.intensity = ambientIntensity;
     host.ambientLight.color.setHex(light.ambientColorHex);
     host.fillLight.intensity = light.fillLightIntensity;
+    host.fillLight.color.setHex(atmo.fillColorHex);
     // Basis lampu baru ditulis: boost kilat sebelumnya sudah tidak berlaku.
     this.lastFlashBoost = 0;
 
     // Pantulan lingkungan (PMREM) ikut meredup di malam/hujan — tanpa ini material
     // logam & keramik tetap terlihat "menyala" di ruangan gelap.
-    const envIntensity = Math.min(0.6, 0.08 + sunIntensity * 0.21);
+    const envIntensity = atmo.envIntensity;
     const envScene = host.scene as THREE.Scene & { environmentIntensity?: number };
     if (envScene.environmentIntensity !== envIntensity) {
       envScene.environmentIntensity = envIntensity;

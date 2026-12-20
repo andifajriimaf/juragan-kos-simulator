@@ -4,6 +4,7 @@ import { makeCanvasTexture, tagInteractable } from './kosUtils';
 import type { RainWetness } from './rainWetness';
 import {
   makeAsphaltBumpTexture,
+  makeAsphaltRoughnessTexture,
   makeAsphaltTexture,
   makeGrassTexture,
   makeRoofTexture,
@@ -61,7 +62,7 @@ function buildGrassAndDistant(host: EnvironmentBuilderHost): void {
   // Rich tropical grass surround (wide 260×260 so the map horizon dissolves seamlessly into atmospheric fog!)
   const grass = new THREE.Mesh(
     new THREE.PlaneGeometry(260, 260),
-    host.mat(0xffffff, 0.92, makeGrassTexture())
+    host.mat(0xffffff, 0.94, makeGrassTexture())
   );
   grass.rotation.x = -Math.PI / 2;
   grass.receiveShadow = true;
@@ -133,12 +134,13 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
   yardFloor.receiveShadow = true;
   host.scene.add(yardFloor);
 
-  // Realistic 1024px HD Indonesian pebbled asphalt road with dedicated 512px crushed-stone bump map
+  // Realistic 1024px HD Indonesian pebbled asphalt road with dedicated 512px crushed-stone bump & roughness map
   host.roadMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: makeAsphaltTexture(20, 2, true),
     bumpMap: makeAsphaltBumpTexture(20, 2),
     bumpScale: 0.22,
+    roughnessMap: makeAsphaltRoughnessTexture(20, 2),
     roughness: 0.92,
     metalness: 0.03,
     polygonOffset: true,
@@ -151,6 +153,7 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
     map: makeAsphaltTexture(4, 2, false),
     bumpMap: makeAsphaltBumpTexture(4, 2),
     bumpScale: 0.24,
+    roughnessMap: makeAsphaltRoughnessTexture(4, 2),
     roughness: 0.92,
     metalness: 0.03,
   });
