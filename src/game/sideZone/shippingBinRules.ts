@@ -56,7 +56,11 @@ function sanitizeShippingLabel(raw: string): string {
 
 /** Pastikan `state.leftLotShippingBin` valid & aman terhadap save lama/impor. */
 export function ensureLeftLotShippingBin(state: GameState): LeftLotShippingBinState {
-  if (!state.leftLotShippingBin || typeof state.leftLotShippingBin !== 'object') {
+  if (
+    !state.leftLotShippingBin ||
+    typeof state.leftLotShippingBin !== 'object' ||
+    Array.isArray(state.leftLotShippingBin)
+  ) {
     state.leftLotShippingBin = createInitialShippingBinState();
     return state.leftLotShippingBin;
   }

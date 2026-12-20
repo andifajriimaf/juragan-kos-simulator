@@ -170,4 +170,16 @@ describe('shippingBinRules (Kotak Kirim Lahan Kiri)', () => {
     assert.ok(!cleaned.items[0].label.includes('<'));
     assert.ok(!cleaned.items[0].label.includes('>'));
   });
+
+  it('menolak leftLotShippingBin berbentuk array dari save impor agar setor bertahan setelah JSON save/reload', () => {
+    const st = makeStubState();
+    st.leftLotShippingBin = [] as unknown as GameState['leftLotShippingBin'];
+
+    depositToShippingBin(st, 'garden', 'kangkung', 'Kangkung', 40_000, 1);
+    assert.equal(Array.isArray(st.leftLotShippingBin), false);
+
+    const reloaded = JSON.parse(JSON.stringify(st)) as GameState;
+    assert.equal(ensureLeftLotShippingBin(reloaded).items.length, 1);
+    assert.equal(ensureLeftLotShippingBin(reloaded).items[0].itemId, 'kangkung');
+  });
 });
