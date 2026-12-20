@@ -166,10 +166,11 @@ export function buildFloor2BlockAGroup(
     host.secondFloorGroup.add(halo);
   }
   for (const lx of [-4.0, 0.0, 4.0]) {
-    host.addBox(0.22, 0.08, 0.06, lx, floor2Y + 2.68, -3.52, stepLampHousingMat, host.secondFloorGroup, false, false);
-    host.addBox(0.18, 0.05, 0.04, lx, floor2Y + 2.66, -3.48, stepLampEmissiveMat, host.secondFloorGroup, false, false);
+    // Tempel di depan dinding header pintu (wajah depan z = -3.39, di atas bovenlicht y = +2.96)
+    host.addBox(0.22, 0.08, 0.06, lx, floor2Y + 3.08, -3.36, stepLampHousingMat, host.secondFloorGroup, false, false);
+    host.addBox(0.18, 0.05, 0.04, lx, floor2Y + 3.06, -3.32, stepLampEmissiveMat, host.secondFloorGroup, false, false);
     const halo = new THREE.Mesh(stepHaloGeo, stepHaloMat);
-    halo.position.set(lx, floor2Y + 2.66, -3.45);
+    halo.position.set(lx, floor2Y + 3.06, -3.29);
     host.secondFloorGroup.add(halo);
   }
 
