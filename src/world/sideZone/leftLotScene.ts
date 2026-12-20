@@ -350,11 +350,11 @@ export class LeftLotZone {
     });
     const returnSignMat = new THREE.MeshStandardMaterial({ map: returnSignTex, roughness: 0.65 });
     this.addBox(0.12, 0.68, 1.85, -0.18, 2.35, 6.25, returnSignMat, rg, false, false);
-    // Bingkai kayu tipis di sekeliling papan arah
-    this.addBox(0.12, 0.07, 2.05, -0.18, 2.72, 6.25, woodBeamMat, rg, false, false);
-    this.addBox(0.12, 0.07, 2.05, -0.18, 1.98, 6.25, woodBeamMat, rg, false, false);
-    this.addBox(0.12, 0.81, 0.07, -0.18, 2.35, 5.27, woodBeamMat, rg, false, false);
-    this.addBox(0.12, 0.81, 0.07, -0.18, 2.35, 7.23, woodBeamMat, rg, false, false);
+    // Bingkai kayu tipis di sekeliling papan arah (lebih tebal 1 cm agar tidak z-fighting dengan papan)
+    this.addBox(0.14, 0.07, 2.05, -0.18, 2.72, 6.25, woodBeamMat, rg, false, false);
+    this.addBox(0.14, 0.07, 2.05, -0.18, 1.98, 6.25, woodBeamMat, rg, false, false);
+    this.addBox(0.14, 0.81, 0.07, -0.18, 2.35, 5.27, woodBeamMat, rg, false, false);
+    this.addBox(0.14, 0.81, 0.07, -0.18, 2.35, 7.23, woodBeamMat, rg, false, false);
     this.scene.add(rg);
 
     // Trigger interaktif untuk pulang ke KosKita

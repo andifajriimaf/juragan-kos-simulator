@@ -72,20 +72,20 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   });
 
   host.addBox(0.3, 1.25, 13.8, -8.0, 0.62, -0.8, wallFenceMat);
-  host.addBox(0.42, 0.09, 13.84, -8.0, 1.295, -0.8, fenceCapMat, host.scene, false, true);
+  host.addBox(0.42, 0.09, 13.84, -8.0, 1.29, -0.8, fenceCapMat, host.scene, false, true);
   host.addBox(0.36, 0.12, 13.74, -8.0, 0.06, -0.8, fencePlinthMat, host.scene, false, true);
   host.colliders.push({ minX: -8.3, maxX: -7.7, minZ: -8.0, maxZ: 6.2 });
   host.rightFenceMesh = host.addBox(0.3, 1.25, 13.8, 8.0, 0.62, -0.8, wallFenceMat);
   // Tutup & plinth pagar kanan ikut anak dari rightFenceMesh agar tersembunyi saat Blok B dibangun
-  host.addBox(0.42, 0.09, 13.84, 0, 0.675, 0, fenceCapMat, host.rightFenceMesh, false, true);
+  host.addBox(0.42, 0.09, 13.84, 0, 0.67, 0, fenceCapMat, host.rightFenceMesh, false, true);
   host.addBox(0.36, 0.12, 13.74, 0, -0.56, 0, fencePlinthMat, host.rightFenceMesh, false, true);
   host.colliders.push({ minX: 7.7, maxX: 8.3, minZ: -8.0, maxZ: 6.2, requireNoBlockB: true });
   host.addBox(6.4, 1.15, 0.3, -4.8, 0.58, 5.9, wallFenceMat);
-  host.addBox(6.46, 0.09, 0.4, -4.8, 1.2, 5.9, fenceCapMat, host.scene, false, true);
+  host.addBox(6.46, 0.09, 0.4, -4.8, 1.195, 5.9, fenceCapMat, host.scene, false, true);
   host.addBox(6.36, 0.12, 0.36, -4.8, 0.06, 5.9, fencePlinthMat, host.scene, false, true);
   host.colliders.push({ minX: -8.2, maxX: -1.6, minZ: 5.65, maxZ: 6.15 });
   host.addBox(6.4, 1.15, 0.3, 4.8, 0.58, 5.9, wallFenceMat);
-  host.addBox(6.46, 0.09, 0.4, 4.8, 1.2, 5.9, fenceCapMat, host.scene, false, true);
+  host.addBox(6.46, 0.09, 0.4, 4.8, 1.195, 5.9, fenceCapMat, host.scene, false, true);
   host.addBox(6.36, 0.12, 0.36, 4.8, 0.06, 5.9, fencePlinthMat, host.scene, false, true);
   host.colliders.push({ minX: 1.6, maxX: 8.2, minZ: 5.65, maxZ: 6.15 });
 
