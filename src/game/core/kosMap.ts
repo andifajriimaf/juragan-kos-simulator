@@ -56,6 +56,81 @@ export interface KosMapPlayerPos {
   z: number;
 }
 
+export type FastTravelTargetId = 'gerbang' | 'lahan_kiri' | 'pasar' | 'laundry' | 'warung_pecel';
+
+export interface FastTravelSpot {
+  readonly id: FastTravelTargetId;
+  readonly label: string;
+  readonly zone: 'kos' | 'left_lot' | 'market';
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly unlocked: boolean;
+  readonly lockReason?: string;
+}
+
+/** Daftar titik lompat cepat (fast travel) di Peta Kos dengan koordinat aman bebas collider. */
+export function buildFastTravelSpots(
+  state: Pick<GameState, 'upgrades' | 'sideBusiness'>
+): FastTravelSpot[] {
+  const hasLaundry = Boolean(state.upgrades?.lahan_baru && state.sideBusiness === 'laundry');
+  const isLuxLaundry = Boolean(state.upgrades?.laundry_mewah);
+  return [
+    {
+      id: 'gerbang',
+      label: 'Gerbang Kos',
+      zone: 'kos',
+      x: 0,
+      y: 0,
+      z: 4.5,
+      yaw: Math.PI,
+      unlocked: true,
+    },
+    {
+      id: 'lahan_kiri',
+      label: 'Lahan Kiri',
+      zone: 'left_lot',
+      x: 11.4,
+      y: 0,
+      z: 6.25,
+      yaw: -Math.PI / 2,
+      unlocked: true,
+    },
+    {
+      id: 'pasar',
+      label: 'Pasar RT 04',
+      zone: 'market',
+      x: -18.8,
+      y: 0,
+      z: 6.1,
+      yaw: Math.PI / 2,
+      unlocked: true,
+    },
+    {
+      id: 'laundry',
+      label: 'Laundry',
+      zone: 'kos',
+      x: isLuxLaundry ? 26.75 : 19.2,
+      y: 0,
+      z: isLuxLaundry ? 4.7 : -1.1,
+      yaw: isLuxLaundry ? Math.PI : 0,
+      unlocked: hasLaundry,
+      lockReason: hasLaundry ? undefined : 'Buka usaha Laundry di Blok B dulu',
+    },
+    {
+      id: 'warung_pecel',
+      label: 'Warung Bu Dewi',
+      zone: 'kos',
+      x: 4.7,
+      y: 0,
+      z: 16.4,
+      yaw: 0,
+      unlocked: true,
+    },
+  ];
+}
+
 /** Status satu kamar untuk kotak peta: terisi, kosong, atau jatuh tempo. */
 export function roomMapStatus(room: RoomState): KosMapStatus {
   const tenant = room.tenant;

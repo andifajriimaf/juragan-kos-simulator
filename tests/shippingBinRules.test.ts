@@ -4,11 +4,13 @@ import type { GameState } from '../src/types.ts';
 import { createDefaultRiskState } from '../src/game/save/saveState.ts';
 import {
   GARDEN_CROPS,
+  buyGardenSeedsInMarket,
   harvestGardenPlot,
   plantGardenCrop,
 } from '../src/game/sideZone/gardenRules.ts';
 import {
   FISHING_CATCHES,
+  buyFishingRodInMarket,
   performFishingCast,
   resolveFishingCatch,
 } from '../src/game/sideZone/fishingRules.ts';
@@ -93,7 +95,9 @@ describe('shippingBinRules (Kotak Kirim Lahan Kiri)', () => {
   });
 
   it('integrasi panen kebun & tangkapan mancing: bisa masuk Kotak Kirim, sampah mancing ditolak', () => {
-    const st = makeStubState({ money: 100_000 });
+    const st = makeStubState({ money: 250_000 });
+    assert.equal(buyGardenSeedsInMarket(st, 'tomat', 1).ok, true);
+    assert.equal(buyFishingRodInMarket(st, 1).ok, true);
     assert.equal(plantGardenCrop(st, 0, 'tomat').ok, true);
     st.leftLotGarden!.plots[0].growthDays = GARDEN_CROPS.tomat.growDays;
 

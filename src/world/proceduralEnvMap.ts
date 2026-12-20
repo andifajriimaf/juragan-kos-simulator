@@ -141,7 +141,7 @@ export function syncSceneMetalnessFallback(scene: THREE.Scene, maxMetalness = 0.
   });
 }
 
-const MAX_CACHED_ENV_PHASES = 10;
+const DEFAULT_MAX_CACHED_ENV_PHASES = 6;
 
 /**
  * Kunci kuantisai kasar fase langit untuk cache PMREM.
@@ -182,10 +182,44 @@ export function supportsPmremHalfFloat(renderer: THREE.WebGLRenderer): boolean {
 export class ProceduralEnvMap {
   private envRT: THREE.WebGLRenderTarget | null = null;
   private readonly envCache = new Map<string, THREE.WebGLRenderTarget>();
+  private maxCachedPhases: number;
   private envScene: THREE.Scene | null = null;
   private envGeo: THREE.SphereGeometry | null = null;
   private envMat: THREE.ShaderMaterial | null = null;
   private pmrem: THREE.PMREMGenerator | null = null;
+
+  constructor(maxCachedPhases = DEFAULT_MAX_CACHED_ENV_PHASES) {
+    this.maxCachedPhases = Math.max(1, Math.floor(maxCachedPhases));
+  }
+
+  /**
+   * Sesuaikan batas jumlah fase PMREM yang di-cache di VRAM (mis. 2–3 di mobile/iOS,
+   * 6 di desktop). Bila cache saat ini melampaui batas baru, entry tertua langsung di-dispose.
+   */
+  public setMaxCachedPhases(limit: number): void {
+    this.maxCachedPhases = Math.max(1, Math.floor(limit));
+    this.trimCache(null);
+  }
+
+  public getMaxCachedPhases(): number {
+    return this.maxCachedPhases;
+  }
+
+  public getCachedPhaseCount(): number {
+    return this.envCache.size;
+  }
+
+  private trimCache(keepKey: string | null): void {
+    for (const key of this.envCache.keys()) {
+      if (this.envCache.size <= this.maxCachedPhases) break;
+      if (key === keepKey) continue;
+      const rt = this.envCache.get(key);
+      if (rt && rt !== this.envRT) {
+        rt.dispose();
+        this.envCache.delete(key);
+      }
+    }
+  }
 
   private readonly builtTop = new THREE.Color(0x5ea9e8);
   private readonly builtHorizon = new THREE.Color(0xfff1dc);
@@ -289,13 +323,7 @@ export class ProceduralEnvMap {
     const nextRT = this.pmrem.fromScene(this.envScene, 0.04);
     this.envCache.set(cacheKey, nextRT);
     this.envRT = nextRT;
-    if (this.envCache.size > MAX_CACHED_ENV_PHASES) {
-      const oldestKey = this.envCache.keys().next().value;
-      if (oldestKey !== undefined && oldestKey !== cacheKey) {
-        this.envCache.get(oldestKey)?.dispose();
-        this.envCache.delete(oldestKey);
-      }
-    }
+    this.trimCache(cacheKey);
     return nextRT.texture;
   }
 

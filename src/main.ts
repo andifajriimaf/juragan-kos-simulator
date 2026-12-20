@@ -1,10 +1,37 @@
 import * as THREE from 'three';
 import './style.css';
-import { setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
+import { setMaxProceduralTextureSize, setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { ProceduralEnvMap, syncSceneMetalnessFallback } from './world/proceduralEnvMap';
 import { LeftLotZone } from './world/sideZone/leftLotScene';
-import { advanceLeftLotGardenDay, ensureLeftLotGarden } from './game/sideZone/gardenRules';
+import { MarketZone } from './world/sideZone/marketScene';
+import {
+  applyGraphicsPresetToScene,
+  disposeSideZoneGpuExtras,
+  SideZoneIdleDisposer,
+  SideZoneLightOcclusion,
+} from './world/sideZone/sideZonePerf';
+import {
+  createPortalFloorMarker,
+  pulsePortalFloorMarker,
+  pulsePortalFloorMarkers,
+  ZonePortalWalkthroughTracker,
+  type PortalFloorMarker,
+} from './world/zonePortalWalkthrough';
+import { advanceLeftLotGardenDay, ensureLeftLotGarden, syncRainAutoWater } from './game/sideZone/gardenRules';
+import {
+  canSleepNow,
+  EARLY_SLEEP_HOUR,
+  hasActiveLaundryWork,
+  needsEarlySleepConfirmation,
+} from './game/core/sleepRules';
+import {
+  checkDailyLoginReward,
+  claimDailyLoginReward,
+  claimOfflineIncome,
+  computeOfflineIncome,
+  touchLastSeenTimestamp,
+} from './game/core/retentionRules';
 import { ensureLeftLotShippingBin } from './game/sideZone/shippingBinRules';
 import { advanceLeftLotExpansionDay, ensureLeftLotExpansion } from './game/sideZone/leftLotExpansionRules';
 import { upgradeBagInShop } from './game/sideZone/bagRules';
@@ -16,6 +43,16 @@ import {
 } from './ui/modals/leftLotFishingModal';
 import { openLeftLotShippingBinModal, type LeftLotShippingBinModalHost } from './ui/modals/leftLotShippingBinModal';
 import { openLeftLotExpansionModal, type LeftLotExpansionModalHost } from './ui/modals/leftLotExpansionModal';
+import {
+  openMarketDecorMaterialShopModal,
+  openMarketElectronicsShopModal,
+  openMarketFishingShopModal,
+  openMarketFurnitureShopModal,
+  openMarketPetShopModal,
+  openMarketSanitationShopModal,
+  openMarketSeedShopModal,
+  type MarketShopModalHost,
+} from './ui/modals/marketShopModal';
 import { openLeftLotBagModal, type LeftLotBagModalHost } from './ui/modals/leftLotBagModal';
 import { getSeasonForDay, pickWeatherForSeason } from './game/core/seasons.ts';
 import {
@@ -39,6 +76,15 @@ import {
 } from './game/progressionRules';
 import { backupCurrentSave } from './game/save/saveBackup';
 import { SaveManager } from './game/save/saveManager';
+import {
+  getDefaultSaveStorage,
+  hydrateDefaultSaveStorage,
+  isCapacitorNativePlatform,
+} from './game/save/saveStorage';
+import {
+  initCapacitorLifecycle,
+  type CapacitorLifecycleHandle,
+} from './native/capacitorLifecycle';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/save/checkpoint';
 import { listSaveSlots } from './game/save/saveSlots';
 import {
@@ -73,11 +119,13 @@ import {
   YARD_DECOR_CATALOG,
 } from './data/data';
 import {
+  createNamedArcTenant,
   ensureStoryProgress,
   getActiveChapter,
   getCurrentPlayerLevel,
   getRivalStats,
   MAX_STORY_LEVEL,
+  pickNextNamedArcForChapter,
   syncAlumni,
 } from './story/story';
 import { TENANT_SIDE_STORIES } from './story/sideStories';
@@ -201,6 +249,13 @@ import { launchBrewCoffeeMinigame } from './ui/modals/brewCoffeeMinigame';
 import { launchSweepCleanMinigame } from './ui/modals/sweepCleanMinigame';
 import { isPointInsideLaundryInterior, LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './world/laundryBounds';
 import { updateAutoCloseDoorsState, type AutoCloseDoorsHost } from './ui/autoCloseDoors';
+import { buildFastTravelSpots, type FastTravelTargetId } from './game/core/kosMap';
+import {
+  defaultGraphicsPresetForDevice,
+  GRAPHICS_PRESETS,
+  parseGraphicsPreset,
+  type GraphicsPresetId,
+} from './game/core/graphicsPreset';
 import {
   checkTenantRoomPrivacyState,
   isTenantPhysicallyInRoomState,
@@ -217,7 +272,12 @@ import {
   tickSpontaneousComplaintState,
   type SpontaneousComplaintHost,
 } from './game/tenant/spontaneousComplaint';
-import { tickGameClockState, type GameClockTickHost } from './game/core/gameClockTick';
+import {
+  getProspectiveArrivalRateMultiplier,
+  isProspectiveArrivalWindowOpen,
+  tickGameClockState,
+  type GameClockTickHost,
+} from './game/core/gameClockTick';
 import { tickNightGuestEventsState, type NightGuestTickHost } from './game/core/nightGuestTick';
 import {
   updatePlayerAudioAndEnergyState,
@@ -236,56 +296,19 @@ import { updateRoomDoorLabel, type RoomDoorLabelHost } from './ui/hud/roomDoorLa
 import { openDaySummaryModal, type DaySummaryModalHost } from './ui/modals/daySummaryModal';
 import { openBuDewiWarungModal, type BuDewiWarungModalHost } from './ui/modals/buDewiWarungModal';
 import { advanceToNextDay, type AdvanceDayHost } from './ui/advanceDay';
-import { performBathDoorInteraction, performRoomDoorInteraction, type RoomDoorHost } from './ui/interactions/roomDoor';
-import {
-  performAdjacentLotInteraction,
-  performBannerInteraction,
-  performFutureLotInteraction,
-  type LotAndBannerHost,
-} from './ui/interactions/lotAndBanner';
-import {
-  performBedSleepInteraction,
-  performNightGuestInteraction,
-  performProspectiveInteraction,
-  performTenantInteraction,
-  type TenantsAndGuestsHost,
-} from './ui/interactions/tenantsAndGuests';
-import {
-  performBenchInteraction,
-  performElevatorInteraction,
-  performOjolCourierInteraction,
-  type OutdoorHost,
-} from './ui/interactions/outdoor';
-import {
-  performLaundryCustomerInteraction,
-  performLaundryDoorInteraction,
-  performLaundryIroningInteraction,
-  performLaundryMachineInteraction,
-  performLaundryStainBoardInteraction,
-  performSideBusinessInteraction,
-  performWarungCustomerInteraction,
-  performWarungTendaInteraction,
-  type BusinessInteractionHost,
-} from './ui/interactions/business';
-import {
-  performPetCatInteraction,
-  performPetDogInteraction,
-  performPlacedPlantInteraction,
-  performRivalSomadInteraction,
-  performStaffNpcInteraction,
-  performStreetNpcInteraction,
-  type PlantsPetsAndNpcsHost,
-} from './ui/interactions/plantsPetsAndNpcs';
-import { performTrashInteraction, performWeedInteraction, performYardChoreInteraction, type YardTrashHost } from './ui/interactions/yardTrash';
-import { performDispenserInteraction, type KioskHost } from './ui/interactions/kiosk';
-import { performNoticeBoardInteraction, type TerraceNoticeHost } from './ui/interactions/terraceNotice';
+import type { RoomDoorHost } from './ui/interactions/roomDoor';
+import type { LotAndBannerHost } from './ui/interactions/lotAndBanner';
+import type { TenantsAndGuestsHost } from './ui/interactions/tenantsAndGuests';
+import type { OutdoorHost } from './ui/interactions/outdoor';
+import type { BusinessInteractionHost } from './ui/interactions/business';
+import type { PlantsPetsAndNpcsHost } from './ui/interactions/plantsPetsAndNpcs';
+import { performYardChoreInteraction, type YardTrashHost } from './ui/interactions/yardTrash';
+import type { KioskHost } from './ui/interactions/kiosk';
+import type { TerraceNoticeHost } from './ui/interactions/terraceNotice';
 import { computeTerraceNotice } from './game/core/terraceNotice';
-import {
-  performFurnitureSlotInteraction,
-  performLampInteraction,
-  performWifiInteraction,
-  type RoomFacilitiesHost,
-} from './ui/interactions/roomFacilities';
+import type { RoomFacilitiesHost } from './ui/interactions/roomFacilities';
+import { dispatchWorldInteraction } from './ui/interactions/performInteraction';
+import { runIntroCutscene } from './ui/intro/introCutscene';
 import { openHelpModal } from './ui/modals/helpModal';
 import { openAdoptPetModal } from './ui/modals/petAdoptModal';
 import { openStoryChaptersModal } from './ui/modals/storyChaptersModal';
@@ -321,9 +344,17 @@ class JuraganKosGame {
   private timer = new THREE.Timer();
 
   private currentTarget: InteractableInfo | null = null;
-  private activeZone: 'kos' | 'left_lot' = 'kos';
+  private activeZone: 'kos' | 'left_lot' | 'market' = 'kos';
   private leftLotZone: LeftLotZone | null = null;
+  private marketZone: MarketZone | null = null;
   private zoneTransitioning = false;
+  private readonly portalWalkthrough = new ZonePortalWalkthroughTracker();
+  private readonly sideZoneDisposer = new SideZoneIdleDisposer();
+  private readonly sideZoneOcclusion = new SideZoneLightOcclusion();
+  private readonly kosPortalMarkers: PortalFloorMarker[] = [];
+  private leftLotPortalMarker: PortalFloorMarker | null = null;
+  private marketPortalMarker: PortalFloorMarker | null = null;
+  private sideZoneIdleCheckTimer = 0;
   private elZoneFade: HTMLDivElement | null = null;
   private modalOpen = false;
   private modalBackToPause = false;
@@ -339,8 +370,11 @@ class JuraganKosGame {
   // frame so the raycast pass never allocates a new array (~60×/sec on desktop).
   private readonly _rayTargets: THREE.Object3D[] = [];
   private graphicsLite = false;
+  private graphicsPreset: GraphicsPresetId = 'standar';
   private timeSpeed: 1 | 2 | 3 = 1;
   private started = false;
+  private retentionWelcomePending = false;
+  private isBackgrounded = false;
   private titleScreenFrozen = false;
   private titleBootFramesLeft = 45;
   private introWalkActive = false;
@@ -465,7 +499,7 @@ class JuraganKosGame {
       }
     } else {
       this.state = createInitialState(loadDifficultyPreference(localStorage));
-      if (listSaveSlots(localStorage).some(Boolean)) {
+      if (listSaveSlots(getDefaultSaveStorage()).some(Boolean)) {
         document.getElementById('btn-load-slot-title')?.classList.remove('hidden');
       }
     }
@@ -494,8 +528,9 @@ class JuraganKosGame {
   }
 
   private lastQuotaToastAt = 0;
+  private capacitorLifecycle: CapacitorLifecycleHandle | null = null;
   private saveManager = new SaveManager(
-    localStorage,
+    getDefaultSaveStorage(),
     () => clearErrorLog(localStorage),
     () => {
       const now = performance.now();
@@ -545,6 +580,8 @@ class JuraganKosGame {
     }, { signal: this.uiAbort.signal });
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
       this.world.scene.environment = null;
+      if (this.leftLotZone) this.leftLotZone.scene.environment = null;
+      if (this.marketZone) this.marketZone.scene.environment = null;
       this.proceduralEnv.dispose();
       this.rebuildEnvironmentMap(true);
       this.world.syncState(this.state);
@@ -571,21 +608,30 @@ class JuraganKosGame {
       220
     );
 
-    // Desktop boleh anisotropi 8 (tekstur tajam saat dilihat miring); HP dibatasi 4 demi suhu.
+    // Desktop boleh anisotropi 8 (tekstur tajam saat dilihat miring); HP dibatasi 2 demi VRAM & suhu.
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
-    setTextureMaxAnisotropy(this.isMobileDevice ? Math.min(4, maxAniso) : maxAniso);
-    // Desktop: tekstur prosedural digambar 1.5× lebih besar supaya tidak blur saat kamera dekat.
-    // HP tetap 1× demi memori & waktu muat.
+    setTextureMaxAnisotropy(this.isMobileDevice ? Math.min(2, maxAniso) : maxAniso);
+    // Desktop: tekstur prosedural digambar 1.5× (cap 768px) supaya tajam saat kamera dekat.
+    // HP/iOS (RAM 3–4 GB): skala 1× dengan batas maksimum 256px agar VRAM hemat tanpa menurunkan pixelRatio.
     setTextureQualityScale(this.isMobileDevice ? 1 : 1.5);
+    setMaxProceduralTextureSize(this.isMobileDevice ? 256 : 768);
     this.world = new KosWorld();
+    const leftLotGateMarker = createPortalFloorMarker(-10.2, 0.04, -4.3, Math.PI, 0x4ade80);
+    const marketGateMarker = createPortalFloorMarker(34.2, 0.06, 6.25, Math.PI / 2, 0x38bdf8);
+    this.world.scene.add(leftLotGateMarker.group);
+    this.world.scene.add(marketGateMarker.group);
+    this.kosPortalMarkers.push(leftLotGateMarker, marketGateMarker);
     let savedGfx: string | null = null;
     try {
       savedGfx = localStorage.getItem(GFX_PRESET_KEY);
     } catch {
       savedGfx = null;
     }
-    this.graphicsLite = savedGfx ? savedGfx === 'lite' : this.isAndroidDevice;
-    this.applyGraphicsPreset(this.graphicsLite, false);
+    const defaultPreset = defaultGraphicsPresetForDevice(this.isAndroidDevice, this.isMobileDevice);
+    this.graphicsPreset = parseGraphicsPreset(savedGfx, defaultPreset);
+    this.graphicsLite = this.graphicsPreset === 'hemat';
+    this.proceduralEnv.setMaxCachedPhases(this.graphicsLite ? 2 : this.isMobileDevice ? 3 : 6);
+    this.applyGraphicsPreset(this.graphicsPreset, false);
     // Sebelum PMREM selesai dibangun, clamp metalness tinggi agar material logam tidak sempat gelap.
     syncSceneMetalnessFallback(this.world.scene);
     // Procedural HDRI Sky Environment Map via PMREMGenerator (deferred after first frame so boot loader stays smooth).
@@ -609,22 +655,39 @@ class JuraganKosGame {
       }
       const tex = this.proceduralEnv.rebuild(this.renderer, this.world.getSkyEnv());
       this.world.scene.environment = tex ?? null;
+      if (this.leftLotZone) {
+        this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
+      }
+      if (this.marketZone) {
+        applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
+      }
       // environmentIntensity diatur weatherSkySystem (mengikuti fase & kekuatan matahari).
     } catch {
       this.world.scene.environment = null;
       // Fallback safely on restricted WebGL contexts
     } finally {
       syncSceneMetalnessFallback(this.world.scene);
+      const weather = this.state?.weather ?? 'sunny';
+      const hour = this.state?.timeOfDay;
+      if (this.leftLotZone) {
+        this.world.applySharedEnvironmentTo(this.leftLotZone.scene, hour, weather);
+      }
+      if (this.marketZone) {
+        this.world.applySharedEnvironmentTo(this.marketZone.scene, hour, weather);
+      }
     }
   }
 
   /** Cek berkala apakah langit berubah cukup jauh untuk membangun ulang environment map. */
   private maybeRefreshEnvironmentMap(dt: number): void {
-    // Mode ringan (termasuk default Android) atau saat di Lahan Kiri: tanpa refresh envMap kos utama.
-    if (this.graphicsLite || this.activeZone !== 'kos') return;
+    // Mode hemat (termasuk default Android): tanpa refresh envMap berkala.
+    if (!GRAPHICS_PRESETS[this.graphicsPreset].envRefreshEnabled) return;
     this.envRefreshTimer -= dt;
     if (this.envRefreshTimer > 0) return;
     this.envRefreshTimer = this.isMobileDevice ? 8 : 4;
+    if (this.activeZone !== 'kos') {
+      this.world.syncDayNightLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+    }
     const sky = this.world.getSkyEnv();
     if (!sky) return;
     if (this.proceduralEnv.needsRefresh(sky)) {
@@ -632,9 +695,14 @@ class JuraganKosGame {
     }
   }
 
-  /** Render satu frame lewat post-processing (desktop non-ringan) atau langsung (HP & mode ringan). */
+  /** Render satu frame lewat post-processing (desktop preset Tinggi) atau langsung (HP & preset Hemat/Standar). */
   private renderScene(): void {
-    if (this.activeZone === 'kos' && !this.graphicsLite && !this.isMobileDevice && !this.postProcessDisabled) {
+    if (
+      this.activeZone === 'kos' &&
+      GRAPHICS_PRESETS[this.graphicsPreset].postProcessDesktop &&
+      !this.isMobileDevice &&
+      !this.postProcessDisabled
+    ) {
       if (!this.postProcess) {
         try {
           this.postProcess = createPostProcess(this.renderer, this.scene(), this.camera, {
@@ -776,7 +844,11 @@ class JuraganKosGame {
     }, { signal: this.uiAbort.signal });
     window.addEventListener('pageshow', () => {
       // Kembali dari bfcache/background: pastikan AudioContext & BGM hidup lagi.
+      this.isBackgrounded = false;
       sfx.resumeFromBackground();
+      if (this.started && ensureStoryProgress(this.state).prologueSeen) {
+        this.maybeShowRetentionWelcomeModal();
+      }
     }, { signal: this.uiAbort.signal });
     let lastAssetErrToastAt = 0;
     window.addEventListener('kos-asset-error', () => {
@@ -793,11 +865,64 @@ class JuraganKosGame {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.flushSaveNow();
+        this.isBackgrounded = true;
         sfx.pauseForBackground();
       } else {
+        this.isBackgrounded = false;
         sfx.resumeFromBackground();
+        if (this.started && ensureStoryProgress(this.state).prologueSeen) {
+          this.maybeShowRetentionWelcomeModal();
+        }
       }
     }, { signal: this.uiAbort.signal });
+    // Native Capacitor lifecycle (lock landscape, auto-pause/mute background, & tombol Back Android in-game).
+    const self = this;
+    void initCapacitorLifecycle({
+      get started() {
+        return self.started;
+      },
+      get dialogueVisible() {
+        return self.dialogue.visible;
+      },
+      get modalOpen() {
+        return self.modalOpen;
+      },
+      get phoneVisible() {
+        return self.phone.visible;
+      },
+      closeDialogue: () => {
+        if (this.pakRtIntroLocked) return;
+        this.dialogue.close();
+      },
+      closeModal: () => {
+        if (!this.elPauseOverlay.classList.contains('hidden')) {
+          this.closePauseMenu();
+        } else {
+          this.closeModal();
+        }
+      },
+      closePhone: () => this.phone.close(),
+      openExitConfirmModal: (onConfirmExit) => this.openNativeExitConfirmModal(onConfirmExit),
+      flushSaveNow: () => this.flushSaveNow(),
+      flushNativeStorage: () => getDefaultSaveStorage().flushPendingWrites(),
+      pauseForBackground: () => {
+        this.isBackgrounded = true;
+        sfx.pauseForBackground();
+      },
+      resumeFromBackground: () => {
+        this.isBackgrounded = false;
+        sfx.resumeFromBackground();
+        if (this.started && ensureStoryProgress(this.state).prologueSeen) {
+          this.maybeShowRetentionWelcomeModal();
+        }
+      },
+    }).then((handle) => {
+      if (this.disposed) {
+        void handle.dispose();
+      } else {
+        this.capacitorLifecycle = handle;
+      }
+    });
     // Android / WebView Hardware Back guard: tutup modal/HP aktif atau buka Menu Pause (jangan langsung keluar game).
     try {
       window.history.pushState({ koskitaGuard: true }, '');
@@ -895,6 +1020,7 @@ class JuraganKosGame {
       renderPhone: () => this.phone.render(),
       openPhone: (tab) => this.openPhone(tab),
       openRoomsModal: (roomId) => this.openRoomsModal(roomId),
+      fastTravelTo: (targetId) => this.fastTravelTo(targetId),
       openTenantModal: (roomIdx) => this.openTenantModal(roomIdx),
       openAdoptPetModal: (kind, price) => this.openAdoptPetModal(kind, price),
       openLaundryPanelModal: () => this.openLaundryPanelModal(),
@@ -957,10 +1083,16 @@ class JuraganKosGame {
   }
 
   private flushSaveNow() {
+    if (this.started && !this.retentionWelcomePending && !this.isBackgrounded) {
+      touchLastSeenTimestamp(this.state, Date.now());
+    }
     this.saveOrchestrator.flushSaveNow();
   }
 
   private save() {
+    if (this.started && !this.retentionWelcomePending && !this.isBackgrounded) {
+      touchLastSeenTimestamp(this.state, Date.now());
+    }
     this.saveOrchestrator.save();
   }
 
@@ -1560,11 +1692,94 @@ class JuraganKosGame {
       this.lockLandscapeNow();
       const sp = ensureStoryProgress(this.state);
       if (!sp.prologueSeen) {
+        this.retentionWelcomePending = false;
         this.startIntroCutscene();
       } else {
+        this.retentionWelcomePending = true;
         this.toast(`Selamat datang, ${this.state.player.name}!`);
-        window.setTimeout(() => this.startHudOnboardingTour(), 450);
+        window.setTimeout(() => {
+          if (!this.maybeShowRetentionWelcomeModal()) {
+            this.startHudOnboardingTour();
+          }
+        }, 450);
       }
+  }
+
+  /** Tampilkan modal ringkas klaim Offline Income & Daily Login Streak (1×/hari) untuk pemain yang kembali. */
+  private maybeShowRetentionWelcomeModal(): boolean {
+    if (this.modalOpen || this.pakRtIntroLocked) return false;
+    const now = Date.now();
+    const offline = computeOfflineIncome(this.state, now);
+    const daily = checkDailyLoginReward(this.state, now);
+    if (!offline.eligible && !daily.canClaim) {
+      this.retentionWelcomePending = false;
+      touchLastSeenTimestamp(this.state, now);
+      return false;
+    }
+    this.retentionWelcomePending = true;
+
+    const blocks: string[] = [];
+    if (offline.eligible) {
+      const bizParts: string[] = [];
+      if (offline.occupiedRooms > 0) bizParts.push(`${offline.occupiedRooms} kamar terisi`);
+      if (offline.hasWarung) bizParts.push('Warung Bu Dewi');
+      if (offline.hasLaundry) bizParts.push('Laundry');
+      blocks.push(`
+        <div class="dialog-bubble" style="margin-bottom:8px;">
+          <strong>💤 Pendapatan Saat Offline (${offline.cappedHours} jam)</strong>
+          <p style="margin:4px 0 0;font-size:12.5px;">Dari ${bizParts.join(' · ')} → <b style="color:#15803d;">+${formatRupiah(offline.amount)}</b></p>
+        </div>
+      `);
+    }
+    if (daily.canClaim) {
+      blocks.push(`
+        <div class="dialog-bubble" style="margin-bottom:8px;">
+          <strong>🎁 Absen Harian · Hari ${daily.nextStreak}/7</strong>
+          <p style="margin:4px 0 0;font-size:12.5px;">${daily.tier.label} → <b style="color:#0f766e;">${daily.tier.summary}</b></p>
+        </div>
+      `);
+    }
+
+    this.openModal(
+      '👋 Selamat datang kembali, Juragan!',
+      `
+        ${blocks.join('')}
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">
+          <button class="btn-success" id="btn-claim-retention-welcome">✨ Klaim Semua Hadiah</button>
+        </div>
+      `
+    );
+
+    document.getElementById('btn-claim-retention-welcome')?.addEventListener('click', () => {
+      const claimNow = Date.now();
+      const parts: string[] = [];
+      if (offline.eligible) {
+        const res = claimOfflineIncome(this.state, claimNow);
+        if (res.eligible) {
+          this.logBankTx(`Pendapatan Offline (${res.cappedHours} jam)`, res.amount, 'usaha');
+          parts.push(`Offline +${formatRupiah(res.amount)}`);
+        }
+      } else {
+        touchLastSeenTimestamp(this.state, claimNow);
+      }
+      if (daily.canClaim) {
+        const res = claimDailyLoginReward(this.state, claimNow);
+        if (res.claimed) {
+          if (res.tier.money > 0) {
+            this.logBankTx(`Absen Harian (Hari ${res.streak}/7)`, res.tier.money, 'lainnya');
+          }
+          parts.push(`Absen Hari ${res.streak}/7 (${res.tier.summary})`);
+        }
+      }
+      sfx.playCash();
+      this.world.playPlayerGesture('celebrate', 0.9);
+      this.world.spawnPlayerFeedback('sparkle');
+      if (parts.length > 0) this.toast(`Diklaim: ${parts.join(' · ')}`);
+      this.closeModal();
+      this.syncAndSave();
+      window.setTimeout(() => this.startHudOnboardingTour(), 300);
+    });
+    return true;
   }
 
   /** Wiring tombol HUD atas ada di `./ui/hudTopBindings.ts`. */
@@ -1750,6 +1965,12 @@ class JuraganKosGame {
         return self._rayWorldPos;
       },
       get interactables() {
+        if (self.activeZone === 'left_lot' && self.leftLotZone) {
+          return self.leftLotZone.interactables;
+        }
+        if (self.activeZone === 'market' && self.marketZone) {
+          return self.marketZone.interactables;
+        }
         return self.world.interactables;
       },
       get isCameraModeIsometric() {
@@ -2105,6 +2326,11 @@ class JuraganKosGame {
   private placeCarriedPlant() {
     const kind = this.carriedPlantKind;
     if (!kind) return;
+    if (this.activeZone !== 'kos') {
+      sfx.playAlert();
+      this.toast('Taruh tanaman hias di area halaman Lantai 1 KosKita ya!', 'warn');
+      return;
+    }
     if (!this.state.plantStock || (this.state.plantStock[kind] || 0) <= 0) {
       this.cancelCarryingPlant();
       this.toast('Stok tanaman habis — beli dulu di Toko Online!', 'warn');
@@ -2297,6 +2523,7 @@ class JuraganKosGame {
   closeModal() {
     this.dialogue.close(true);
     this.modalOpen = false;
+    this.retentionWelcomePending = false;
     this.modalBackToPause = false;
     this.elModalBack?.classList.add('hidden');
     this.laundryPanelOpen = false;
@@ -2572,170 +2799,34 @@ class JuraganKosGame {
   }
 
   private performInteraction(target: InteractableInfo) {
-    switch (target.kind) {
-      case 'bath_door': {
-        performBathDoorInteraction(this.roomDoorHost(), target.roomIndex!);
-        break;
-      }
-      case 'door': {
-        performRoomDoorInteraction(this.roomDoorHost(), target.roomIndex!);
-        break;
-      }
-      case 'trash': {
-        performTrashInteraction(this.yardTrashHost(), target.trashId);
-        break;
-      }
-      case 'weed': {
-        performWeedInteraction(this.yardTrashHost(), target.weedId);
-        break;
-      }
-      case 'future_lot_sale': {
-        performFutureLotInteraction(this.lotAndBannerHost());
-        break;
-      }
-      case 'adjacent_lot_sale': {
-        performAdjacentLotInteraction(this.lotAndBannerHost());
-        break;
-      }
-      case 'banner_kos': {
-        performBannerInteraction(this.lotAndBannerHost());
-        break;
-      }
-      case 'yard_chore': {
-        performYardChoreInteraction(this.yardTrashHost());
-        break;
-      }
-      case 'zone_portal_left': {
-        this.transitionToZone('left_lot');
-        break;
-      }
-      case 'zone_portal_kos': {
-        this.transitionToZone('kos');
-        break;
-      }
-      case 'left_lot_garden_plot': {
-        openLeftLotGardenModal(this.leftLotGardenHost(), target.gardenPlotIndex ?? 0);
-        break;
-      }
-      case 'left_lot_fishing_spot': {
-        openLeftLotFishingModal(this.leftLotFishingHost());
-        break;
-      }
-      case 'left_lot_shipping_bin': {
-        openLeftLotShippingBinModal(this.leftLotShippingBinHost());
-        break;
-      }
-      case 'left_lot_expansion_plot': {
-        if (target.expansionPlotId) {
-          openLeftLotExpansionModal(this.leftLotExpansionHost(), target.expansionPlotId);
-        }
-        break;
-      }
-      case 'dispenser_galon': {
-        performDispenserInteraction(this.kioskHost(), target);
-        break;
-      }
-      case 'notice_board': {
-        performNoticeBoardInteraction(this.noticeBoardHost());
-        break;
-      }
-      case 'wifi': {
-        performWifiInteraction(this.roomFacilitiesHost());
-        break;
-      }
-      case 'lamp': {
-        performLampInteraction(this.roomFacilitiesHost(), target.roomIndex!);
-        break;
-      }
-      case 'furniture_slot': {
-        performFurnitureSlotInteraction(this.roomFacilitiesHost(), target.roomIndex!, target.slotType!);
-        break;
-      }
-      case 'prospective': {
-        performProspectiveInteraction(this.tenantsAndGuestsHost());
-        break;
-      }
-      case 'tenant': {
-        performTenantInteraction(this.tenantsAndGuestsHost(), target.roomIndex!);
-        break;
-      }
-      case 'night_guest': {
-        performNightGuestInteraction(this.tenantsAndGuestsHost());
-        break;
-      }
-      case 'bed_sleep': {
-        performBedSleepInteraction(this.tenantsAndGuestsHost());
-        break;
-      }
-      case 'garden_bench': {
-        performBenchInteraction(this.outdoorHost(), target);
-        break;
-      }
-      case 'elevator': {
-        performElevatorInteraction(this.outdoorHost(), target);
-        break;
-      }
-      case 'ojol_courier': {
-        performOjolCourierInteraction(this.outdoorHost());
-        break;
-      }
-      case 'side_business': {
-        performSideBusinessInteraction(this.businessInteractionHost());
-        break;
-      }
-      case 'laundry_customer': {
-        performLaundryCustomerInteraction(this.businessInteractionHost(), target.laundryIndex ?? 0);
-        break;
-      }
-      case 'laundry_machine': {
-        performLaundryMachineInteraction(this.businessInteractionHost(), target.laundryIndex ?? 0);
-        break;
-      }
-      case 'laundry_stain_board': {
-        performLaundryStainBoardInteraction(this.businessInteractionHost());
-        break;
-      }
-      case 'laundry_ironing': {
-        performLaundryIroningInteraction(this.businessInteractionHost());
-        break;
-      }
-      case 'laundry_door': {
-        performLaundryDoorInteraction(this.businessInteractionHost());
-        break;
-      }
-      case 'warung_tenda': {
-        performWarungTendaInteraction(this.businessInteractionHost());
-        break;
-      }
-      case 'warung_customer': {
-        performWarungCustomerInteraction(this.businessInteractionHost(), target.warungIndex ?? 0);
-        break;
-      }
-      case 'placed_plant': {
-        performPlacedPlantInteraction(this.plantsPetsAndNpcsHost(), target);
-        break;
-      }
-      case 'pet_cat': {
-        performPetCatInteraction(this.plantsPetsAndNpcsHost());
-        break;
-      }
-      case 'pet_dog': {
-        performPetDogInteraction(this.plantsPetsAndNpcsHost());
-        break;
-      }
-      case 'staff_npc': {
-        performStaffNpcInteraction(this.plantsPetsAndNpcsHost());
-        break;
-      }
-      case 'rival_somad': {
-        performRivalSomadInteraction(this.plantsPetsAndNpcsHost());
-        break;
-      }
-      case 'street_npc': {
-        performStreetNpcInteraction(this.plantsPetsAndNpcsHost(), target);
-        break;
-      }
-    }
+    dispatchWorldInteraction(
+      {
+        roomDoorHost: () => this.roomDoorHost(),
+        yardTrashHost: () => this.yardTrashHost(),
+        lotAndBannerHost: () => this.lotAndBannerHost(),
+        kioskHost: () => this.kioskHost(),
+        noticeBoardHost: () => this.noticeBoardHost(),
+        roomFacilitiesHost: () => this.roomFacilitiesHost(),
+        tenantsAndGuestsHost: () => this.tenantsAndGuestsHost(),
+        outdoorHost: () => this.outdoorHost(),
+        businessInteractionHost: () => this.businessInteractionHost(),
+        plantsPetsAndNpcsHost: () => this.plantsPetsAndNpcsHost(),
+        transitionToZone: (zone) => this.transitionToZone(zone),
+        openLeftLotGarden: (plotIndex) => openLeftLotGardenModal(this.leftLotGardenHost(), plotIndex),
+        openLeftLotFishing: () => openLeftLotFishingModal(this.leftLotFishingHost()),
+        openLeftLotShippingBin: () => openLeftLotShippingBinModal(this.leftLotShippingBinHost()),
+        openLeftLotExpansion: (plotId) => openLeftLotExpansionModal(this.leftLotExpansionHost(), plotId),
+        openMarketSeedShop: () => openMarketSeedShopModal(this.marketShopHost()),
+        openMarketFishingShop: () => openMarketFishingShopModal(this.marketShopHost()),
+        openMarketFurnitureShop: () => openMarketFurnitureShopModal(this.marketShopHost()),
+        openMarketElectronicsShop: () => openMarketElectronicsShopModal(this.marketShopHost()),
+        openMarketSanitationShop: () => openMarketSanitationShopModal(this.marketShopHost()),
+        openMarketDecorMaterialShop: () => openMarketDecorMaterialShopModal(this.marketShopHost()),
+        openMarketPetShop: () => openMarketPetShopModal(this.marketShopHost()),
+        toast: (msg, kind) => this.toast(msg, kind),
+      },
+      target
+    );
   }
 
   private laundrySpawnTimer = 2.0;
@@ -2879,38 +2970,49 @@ class JuraganKosGame {
 
   private settingsTab: SettingsTab = 'audio';
 
-  private applyGraphicsPreset(lite: boolean, showToast = false) {
+  private applyGraphicsPreset(preset: GraphicsPresetId, showToast = false) {
+    const cfg = GRAPHICS_PRESETS[preset];
+    const lite = preset === 'hemat';
+    this.graphicsPreset = preset;
     this.graphicsLite = lite;
     try {
-      localStorage.setItem(GFX_PRESET_KEY, lite ? 'lite' : 'standard');
+      localStorage.setItem(GFX_PRESET_KEY, preset);
     } catch {
       // ignore storage errors
     }
-    this.renderer.shadowMap.enabled = !lite;
-    if (!lite) {
+    this.renderer.shadowMap.enabled = cfg.shadowsEnabled;
+    if (cfg.shadowsEnabled) {
       this.renderer.shadowMap.needsUpdate = true;
     }
-    // Mode ringan: buang composer post-processing supaya GPU tidak menanggung pass tambahan.
-    if (lite && this.postProcess) {
+    // Jarak pandang menyesuaikan preset grafis — TANPA pernah menurunkan pixelRatio dinamis.
+    if (this.camera.far !== cfg.cameraFar) {
+      this.camera.far = cfg.cameraFar;
+      this.camera.updateProjectionMatrix();
+    }
+    // Non-Tinggi: buang composer post-processing supaya GPU tidak menanggung pass tambahan.
+    if (!cfg.postProcessDesktop && this.postProcess) {
       this.postProcess.dispose();
       this.postProcess = null;
       // Matikan jitter subpiksel temporal AA agar proyeksi kamera kembali normal.
       this.camera.clearViewOffset();
       this.aaResetPending = true;
     }
-    // Kembali ke grafis standar setelah boot: environment map dinamis dibangun lagi.
-    if (!lite && this.bootLoaderDismissed) {
+    // Saat env refresh aktif setelah boot: environment map dinamis dibangun lagi.
+    if (cfg.envRefreshEnabled && this.bootLoaderDismissed) {
       this.rebuildEnvironmentMap();
     } else {
       syncSceneMetalnessFallback(this.world.scene);
     }
-    this.world.setGraphicsLite(lite);
+    this.world.setGraphicsPreset(preset);
+    if (this.leftLotZone) {
+      this.leftLotZone.setGraphicsPreset(preset, this.world.scene.environment);
+    }
+    if (this.marketZone) {
+      applyGraphicsPresetToScene(this.marketZone.scene, preset, this.world.scene.environment);
+    }
+    this.proceduralEnv.setMaxCachedPhases(this.graphicsLite ? 2 : this.isMobileDevice ? 3 : 6);
     if (showToast) {
-      this.toast(
-        lite
-          ? 'Grafis: Ringan aktif (hemat baterai & lebih mulus di HP/Android, resolusi tetap tajam 1,0×).'
-          : 'Grafis: Standar aktif (bayangan & lalu lintas penuh).'
-      );
+      this.toast(`Grafis: ${cfg.label} aktif — ${cfg.desc}`);
     }
   }
 
@@ -2938,7 +3040,8 @@ class JuraganKosGame {
         this.controls.toggleCameraMode();
       },
       graphicsLite: () => this.graphicsLite,
-      applyGraphicsPreset: (lite, showToast) => this.applyGraphicsPreset(lite, showToast),
+      graphicsPreset: () => this.graphicsPreset,
+      applyGraphicsPreset: (preset, showToast) => this.applyGraphicsPreset(preset, showToast),
       replaceState: (next) => {
         this.world.cancelConstructionAnimation();
         this.world.setPlayerSitting(false);
@@ -3546,14 +3649,42 @@ class JuraganKosGame {
 
   private startSleepSequence(force = false) {
     if (this.modalOpen || this.isSleepingWalk || this.pakRtIntroLocked) return;
-    const canSleepNow =
+    const canSleep =
       force ||
-      this.state.timeOfDay >= 21 ||
-      this.state.timeOfDay < 5 ||
-      (this.state.energy ?? 100) <= 0 ||
-      Boolean(this.state.testMode);
-    if (!canSleepNow) {
-      this.toast('Belum malam — tidur baru bisa mulai jam 21.00 (atau saat Energi 0%).', 'warn');
+      canSleepNow(this.state.timeOfDay, this.state.energy ?? 100, Boolean(this.state.testMode));
+    if (!canSleep) {
+      this.toast(`Belum sore — tidur lebih awal bisa mulai jam ${EARLY_SLEEP_HOUR}.00 (atau saat Energi 0%).`, 'warn');
+      return;
+    }
+    if (!force && needsEarlySleepConfirmation(this.state.timeOfDay, this.state.energy ?? 100, Boolean(this.state.testMode))) {
+      if (hasActiveLaundryWork(this.state)) {
+        this.toast('Selesaikan cucian & pelanggan Laundry dulu sebelum tidur lebih awal!', 'warn');
+        return;
+      }
+      const hh = Math.floor(this.state.timeOfDay);
+      const mm = Math.floor((this.state.timeOfDay - hh) * 60);
+      const clockStr = `${String(hh).padStart(2, '0')}.${String(mm).padStart(2, '0')}`;
+      this.openModal(
+        '🌙 Istirahat Lebih Awal?',
+        `
+          <div class="dialog-bubble">
+            Sekarang masih jam <b>${clockStr}</b>. Yakin mau pulang tidur sekarang untuk ganti ke <b>Hari ${this.state.day + 1}</b> dan memulihkan Energi 100%?
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+            <button class="btn-primary" id="btn-confirm-early-sleep">🛏️ Ya, Tidur Sekarang (Ganti Hari)</button>
+            <button class="btn-secondary" id="btn-cancel-early-sleep">Lanjut Keliling Dulu</button>
+          </div>
+        `
+      );
+      document.getElementById('btn-confirm-early-sleep')?.addEventListener('click', () => {
+        sfx.playClick();
+        this.closeModal();
+        this.startSleepSequence(true);
+      });
+      document.getElementById('btn-cancel-early-sleep')?.addEventListener('click', () => {
+        sfx.playClick();
+        this.closeModal();
+      });
       return;
     }
     this.returnToKosZoneImmediate();
@@ -3781,12 +3912,13 @@ class JuraganKosGame {
   }
 
   private saveChapterCheckpoint() {
+    const storage = getDefaultSaveStorage();
     const lvl = getCurrentPlayerLevel(this.state);
-    const existing = readCheckpoint(localStorage);
+    const existing = readCheckpoint(storage);
     if (!existing || existing.level < lvl) {
       // Simpan ringkas di kunci sendiri (bukan di dalam GameState) agar save utama tidak dobel.
       const { chapterCheckpointJson: _ignoredJson, chapterCheckpointLevel: _ignoredLevel, ...rest } = this.state;
-      writeCheckpoint(localStorage, lvl, JSON.stringify(rest));
+      writeCheckpoint(storage, lvl, JSON.stringify(rest));
     }
   }
 
@@ -3822,7 +3954,8 @@ class JuraganKosGame {
   private openBankruptcyModal(reasonTitle: string) {
     if (this.state.testMode) return;
     const risk = this.ensureRisk();
-    const checkpoint = readCheckpoint(localStorage);
+    const checkpointStorage = getDefaultSaveStorage();
+    const checkpoint = readCheckpoint(checkpointStorage);
     const ctx = {
       reasonTitle,
       rating: this.state.rating,
@@ -3836,7 +3969,7 @@ class JuraganKosGame {
 
     this.openModal('💸 JURAGAN BANGKRUT — Kos Disita!', renderBankruptcyModalHtml(ctx));
     document.getElementById('btn-bankrupt-retry')?.addEventListener('click', () => {
-      const saved = readCheckpoint(localStorage);
+      const saved = readCheckpoint(checkpointStorage);
       if (saved) {
         try {
           const restored = JSON.parse(saved.state) as GameState;
@@ -3864,7 +3997,7 @@ class JuraganKosGame {
       ensureStoryProgress(fresh).prologueSeen = true;
       ensureStoryProgress(fresh).mbahDarmiRecipeUnlocked = true;
       this.state = fresh;
-      clearCheckpoint(localStorage);
+      clearCheckpoint(checkpointStorage);
       this.toast('Mulai baru dengan bonus 1 Resep Warung Rahasia sudah terbuka!');
       this.closeModal();
       this.syncAndSave();
@@ -3900,6 +4033,17 @@ class JuraganKosGame {
       logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
       syncGardenVisuals: () => this.leftLotZone?.syncGarden(this.state.leftLotGarden),
       syncShippingBinVisuals: () => this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin),
+      playGardenAnim: (kind, plotIndex, colorHex) => {
+        const yaw = this.leftLotZone?.playGardenActionAnim(
+          kind,
+          plotIndex,
+          colorHex,
+          this.world.playerRoot
+        );
+        if (yaw !== null && yaw !== undefined) {
+          this.controls.charFacingYaw = yaw;
+        }
+      },
       syncAndSave: () => this.syncAndSave(),
       refreshPhone: () => this.phone.refresh(this.state),
     };
@@ -3983,6 +4127,17 @@ class JuraganKosGame {
       toast: (msg, variant) => this.toast(msg, variant),
       syncExpansionVisuals: () => this.leftLotZone?.syncExpansion(this.state.leftLotExpansion),
       syncShippingBinVisuals: () => this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin),
+      playExpansionAnim: (kind, plotId, colorHex) => {
+        const yaw = this.leftLotZone?.playExpansionActionAnim(
+          kind,
+          plotId,
+          colorHex,
+          this.world.playerRoot
+        );
+        if (yaw !== null && yaw !== undefined) {
+          this.controls.charFacingYaw = yaw;
+        }
+      },
       syncAndSave: () => this.syncAndSave(),
       refreshPhone: () => this.phone.refresh(this.state),
     };
@@ -4247,132 +4402,41 @@ class JuraganKosGame {
     return this.hudHost;
   }
   private startIntroCutscene() {
-    // Show vintage polaroid + inheritance letter + starter trait picker before Juragan walks in.
-    this.pakRtIntroLocked = true;
-    document.body.classList.add('cutscene-locked');
-    this.controls.setEnabled(false);
-    this.controls.playerPos.set(0.0, 0.02, 7.05);
-    this.controls.charFacingYaw = Math.PI;
-    let selectedTrait: StarterTraitId = this.state.starterTrait ?? 'ramah';
-    let walkStarted = false;
-
-    const beginWalk = () => {
-      if (walkStarted) return;
-      walkStarted = true;
-      sfx.playClick();
-      this.state.starterTrait = selectedTrait;
-      if (selectedTrait === 'ramah') {
-        this.clampRating(0.15, 'story');
-      } else if (selectedTrait === 'hemat') {
-        this.state.money += 50_000;
-        this.logBankTx('Tabungan Awal (Bakat Hemat)', 50_000, 'lainnya');
-      }
-      this.save();
-      this.closeModal();
-      this.controls.setEnabled(false);
-      this.playIntroMorningFade();
-      this.world.setPlayerWalking(true);
-      this.introWalkActive = true;
-      this.introCinActive = true;
-      this.introCamElapsed = 0;
-      const traitLabel =
-        selectedTrait === 'ramah'
-          ? 'Bakat Ramah (+0,15 Rating)'
-          : selectedTrait === 'cekatan'
-            ? 'Bakat Cekatan (Hemat 20% Energi)'
-            : 'Bakat Hemat (+Rp 50rb Modal)';
-      this.toast(`Hari 1 dimulai · ${traitLabel}`);
-
-      let pakRtArrived = false;
-      let cinDone = false;
-      let prologueOpened = false;
-      const removeSkipBtn = () => document.getElementById('btn-skip-intro-cin')?.remove();
-      const openPrologueOnce = () => {
-        if (prologueOpened) return;
-        prologueOpened = true;
-        this.introCinActive = false;
-        this.introCinDoneCb = null;
-        removeSkipBtn();
-        this.showStoryPrologue();
-      };
-
-      this.introCinDoneCb = () => {
-        cinDone = true;
-        this.introCinActive = false;
-        this.introCinDoneCb = null;
-        removeSkipBtn();
-        if (pakRtArrived) openPrologueOnce();
-      };
-
-      removeSkipBtn();
-      const skipBtn = document.createElement('button');
-      skipBtn.id = 'btn-skip-intro-cin';
-      skipBtn.type = 'button';
-      skipBtn.textContent = 'Lewati ⏭';
-      skipBtn.style.cssText =
-        'position:fixed;right:16px;bottom:16px;z-index:430;padding:8px 14px;border-radius:999px;' +
-        'border:1px solid rgba(255,255,255,0.35);background:rgba(28,25,23,0.72);color:#fefce8;' +
-        'font-size:12.5px;font-weight:800;cursor:pointer;backdrop-filter:blur(4px);';
-      skipBtn.addEventListener(
-        'click',
-        () => {
-          sfx.playClick();
-          this.introWalkActive = false;
-          this.world.setPlayerWalking(false);
-          this.controls.playerPos.z = 3.72;
-          pakRtArrived = true;
-          cinDone = true;
-          openPrologueOnce();
-        },
-        { once: true }
-      );
-      document.body.appendChild(skipBtn);
-
-      this.world.startPakRtIntro(() => {
-        this.introWalkActive = false;
-        this.world.setPlayerWalking(false);
-        pakRtArrived = true;
-        if (cinDone) openPrologueOnce();
-      });
-    };
-
-    const renderLetter = () => {
-      this.openModal(
-        'Surat Wasiat Orang Tua',
-        renderIntroLetterModalHtml(this.state.player.name, selectedTrait)
-      );
-      document.querySelectorAll<HTMLButtonElement>('#intro-trait-list .intro-trait-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const picked = btn.dataset.trait as StarterTraitId | undefined;
-          if (!picked || picked === selectedTrait) return;
-          sfx.playClick();
-          selectedTrait = picked;
-          renderLetter();
-        });
-      });
-      document.getElementById('btn-start-intro-walk')?.addEventListener('click', beginWalk, { once: true });
-      document.getElementById('modal-close')?.addEventListener('click', beginWalk, { once: true });
-    };
-
-    renderLetter();
-  }
-
-  private playIntroMorningFade() {
-    document.getElementById('intro-morning-fade')?.remove();
-    const curtain = document.createElement('div');
-    curtain.id = 'intro-morning-fade';
-    curtain.style.cssText =
-      'position:fixed;inset:0;z-index:410;pointer-events:none;' +
-      'background:radial-gradient(circle at 50% 35%,rgba(254,243,199,0.35),rgba(28,25,23,0.92));' +
-      'opacity:1;transition:opacity 0.9s ease-out;';
-    document.body.appendChild(curtain);
-    sfx.playBell();
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        curtain.style.opacity = '0';
-      });
+    runIntroCutscene({
+      state: this.state,
+      setPakRtIntroLocked: (locked) => {
+        this.pakRtIntroLocked = locked;
+      },
+      setControlsEnabled: (enabled) => {
+        this.controls.setEnabled(enabled);
+      },
+      setPlayerStartTransform: (x, y, z, yaw) => {
+        this.controls.playerPos.set(x, y, z);
+        this.controls.charFacingYaw = yaw;
+      },
+      setPlayerZ: (z) => {
+        this.controls.playerPos.z = z;
+      },
+      setPlayerWalking: (walking) => {
+        this.world.setPlayerWalking(walking);
+      },
+      setIntroWalkActive: (active) => {
+        this.introWalkActive = active;
+      },
+      setIntroCinState: (active, elapsed, doneCb) => {
+        this.introCinActive = active;
+        if (elapsed !== undefined) this.introCamElapsed = elapsed;
+        if (doneCb !== undefined) this.introCinDoneCb = doneCb;
+      },
+      clampRating: (delta, source) => this.clampRating(delta, source),
+      logBankTx: (desc, amount, category) => this.logBankTx(desc, amount, category),
+      save: () => this.save(),
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      toast: (msg, kind) => this.toast(msg, kind),
+      startPakRtIntro: (onArrive) => this.world.startPakRtIntro(onArrive),
+      showStoryPrologue: () => this.showStoryPrologue(),
     });
-    window.setTimeout(() => curtain.remove(), 950);
   }
 
   private showStoryPrologue() {
@@ -4595,13 +4659,39 @@ class JuraganKosGame {
     if (this.state.day === 1 && this.state.tenantsServed === 0 && this.state.rooms.some((r) => r.lampBroken)) {
       return;
     }
-    // Daytime arrival window 08:00 - 20:00, only when at least 1 empty room has a bed ready
-    if (this.state.timeOfDay < 8 || this.state.timeOfDay >= 20) return;
+    // Hari 2+: calon penyewa hanya datang siang–malam (12.00–21.00) agar pagi bebas urus Lahan Usaha;
+    // Hari 1 / belum terima penghuni pertama tetap boleh datang sejak 08.00.
+    if (!isProspectiveArrivalWindowOpen(this.state.day, this.state.timeOfDay, this.state.tenantsServed)) return;
     const hasReadyRoom = this.state.rooms.some((r) => !r.tenant && roomHasBed(r));
     if (!hasReadyRoom) return;
 
-    this.prospectiveSpawnTimer -= dt * (this.state.promoDiscountActive ? 2.0 : 1.0);
+    const risk = this.ensureRisk();
+    const arrivalRate = getProspectiveArrivalRateMultiplier({
+      promoDiscountActive: this.state.promoDiscountActive,
+      bannerInstalled: this.state.bannerInstalled,
+      badReviewPenaltyUntilDay: risk.badReviewPenaltyUntilDay,
+      day: this.state.day,
+    });
+    this.prospectiveSpawnTimer -= dt * arrivalRate;
     if (this.prospectiveSpawnTimer <= 0) {
+      const sp = ensureStoryProgress(this.state);
+      const nextNamed =
+        this.state.day > 1 && sp.namedArcProspectDay !== this.state.day
+          ? pickNextNamedArcForChapter(this.state)
+          : null;
+      if (nextNamed) {
+        sp.namedArcProspectDay = this.state.day;
+        this.state.prospectiveTenant = createNamedArcTenant(nextNamed, this.getAvailableRoomRents());
+        this.state.prospectiveArrivedDay = this.state.day;
+        this.state.prospectiveArrivedHour = this.state.timeOfDay;
+        this.prospectiveSpawnTimer = (26 + Math.random() * 10) * this.getKosAttractivenessDelayFactor();
+        sfx.playBell();
+        this.toast(
+          `⭐ Calon anak kos spesial (${this.state.prospectiveTenant.name} — ${CHARACTER_ARCS[nextNamed].roleLabel}) mendekati gerbang depan!`
+        );
+        this.syncAndSave();
+        return;
+      }
       const hasACRoom = this.state.rooms.some((r) => !r.tenant && Boolean(r.furniture.ac));
       this.state.prospectiveTenant = generateProspectiveTenant(
         hasACRoom,
@@ -5081,9 +5171,13 @@ class JuraganKosGame {
         get cameraMode() { return self.controls.cameraMode; },
         get playerPos() { return self.controls.playerPos; },
         get interactables() {
-          return self.activeZone === 'left_lot' && self.leftLotZone
-            ? self.leftLotZone.interactables
-            : self.world.interactables;
+          if (self.activeZone === 'left_lot' && self.leftLotZone) {
+            return self.leftLotZone.interactables;
+          }
+          if (self.activeZone === 'market' && self.marketZone) {
+            return self.marketZone.interactables;
+          }
+          return self.world.interactables;
         },
         rayNdc: this._rayNdc,
         rayHits: this._rayHits,
@@ -5152,10 +5246,36 @@ class JuraganKosGame {
   private readonly uiAbort = new AbortController();
   private disposed = false;
 
+  /** Modal konfirmasi keluar in-game untuk tombol Back Android di aplikasi native Capacitor (tanpa window.confirm). */
+  private openNativeExitConfirmModal(onConfirmExit: () => void): void {
+    sfx.playClick();
+    this.openModal(
+      'Keluar dari KosKita?',
+      `<div class="setting-card">
+        <p class="setting-hint">Progres kosanmu akan disimpan otomatis sebelum aplikasi ditutup.</p>
+        <div class="newgame-diff-actions">
+          <button id="btn-native-exit-cancel" class="btn-secondary" type="button">Lanjut Main</button>
+          <button id="btn-native-exit-confirm" class="btn-danger" type="button">Simpan &amp; Keluar</button>
+        </div>
+      </div>`
+    );
+    document.getElementById('btn-native-exit-cancel')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.closeModal();
+    });
+    document.getElementById('btn-native-exit-confirm')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.closeModal();
+      onConfirmExit();
+    });
+  }
+
   /** Tears down the game: stops the render loop, input listeners, world GPU resources, and the renderer. Safe to call once on page unload (non-persisted). */
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    void this.capacitorLifecycle?.dispose();
+    this.capacitorLifecycle = null;
     this.viewportResizeObserver?.disconnect();
     this.viewportResizeObserver = null;
     this.uiAbort.abort();
@@ -5164,6 +5284,8 @@ class JuraganKosGame {
     this.world.dispose();
     this.leftLotZone?.dispose();
     this.leftLotZone = null;
+    this.marketZone?.dispose();
+    this.marketZone = null;
     this.dialogue.dispose();
     this.postProcess?.dispose();
     this.postProcess = null;
@@ -5248,7 +5370,9 @@ class JuraganKosGame {
       const activeColliders =
         this.activeZone === 'left_lot' && this.leftLotZone
           ? this.leftLotZone.colliders
-          : this.world.fillAllColliders(this.combinedColliders);
+          : this.activeZone === 'market' && this.marketZone
+            ? this.marketZone.colliders
+            : this.world.fillAllColliders(this.combinedColliders);
       this.controls.update(
         dt,
         this.elapsed,
@@ -5272,9 +5396,44 @@ class JuraganKosGame {
     this.world.setPlayerSprinting(isSprintingNow);
     this.world.setPlayerHoldingPhone(this.phone.visible);
     if (this.activeZone === 'left_lot' && this.leftLotZone) {
+      if (this.state.weather === 'rain' && syncRainAutoWater(this.state) > 0) {
+        this.leftLotZone.syncGarden(this.state.leftLotGarden);
+      }
       this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
-      this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
-      this.leftLotZone.update(photoModeNow ? 0 : dt);
+      const zoneWeather = this.state.weather ?? 'sunny';
+      this.leftLotZone.syncLighting(this.state.timeOfDay, zoneWeather);
+      this.world.syncSharedEnvironmentIntensity(this.leftLotZone.scene, this.state.timeOfDay, zoneWeather);
+      this.leftLotZone.update(photoModeNow ? 0 : dt, this.world.playerRoot);
+      if (this.leftLotPortalMarker) {
+        pulsePortalFloorMarker(this.leftLotPortalMarker, this.elapsed);
+      }
+      if (!photoModeNow) {
+        this.sideZoneOcclusion.update(
+          this.leftLotZone.scene,
+          this.world.playerRoot,
+          this.controls.playerPos,
+          this.camera.position,
+          this.isMobileDevice
+        );
+      }
+    } else if (this.activeZone === 'market' && this.marketZone) {
+      this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
+      const zoneWeather = this.state.weather ?? 'sunny';
+      this.marketZone.syncLighting(this.state.timeOfDay, zoneWeather);
+      this.world.syncSharedEnvironmentIntensity(this.marketZone.scene, this.state.timeOfDay, zoneWeather);
+      this.marketZone.update(photoModeNow ? 0 : dt);
+      if (this.marketPortalMarker) {
+        pulsePortalFloorMarker(this.marketPortalMarker, this.elapsed);
+      }
+      if (!photoModeNow) {
+        this.sideZoneOcclusion.update(
+          this.marketZone.scene,
+          this.world.playerRoot,
+          this.controls.playerPos,
+          this.camera.position,
+          this.isMobileDevice
+        );
+      }
     } else {
       this.world.update(
         photoModeNow ? 0 : dt,
@@ -5284,6 +5443,27 @@ class JuraganKosGame {
         this.camera.position,
         this.controls.cameraMode === 'isometric'
       );
+      pulsePortalFloorMarkers(this.kosPortalMarkers, this.elapsed);
+      this.maybeDisposeIdleSideZones(dt);
+    }
+    const canWalkthrough =
+      this.started &&
+      !photoModeNow &&
+      !this.zoneTransitioning &&
+      !this.modalOpen &&
+      !this.controls.isSitting &&
+      !this.isSleepingWalk &&
+      !this.introCinActive &&
+      !this.pakRtIntroLocked;
+    const autoZoneTarget = this.portalWalkthrough.update(
+      photoModeNow ? 0 : dt,
+      this.activeZone,
+      this.controls.playerPos.x,
+      this.controls.playerPos.z,
+      canWalkthrough
+    );
+    if (autoZoneTarget) {
+      this.transitionToZone(autoZoneTarget);
     }
     if (onTitleScreen) {
       this.state.timeOfDay = savedTime;
@@ -5310,7 +5490,7 @@ class JuraganKosGame {
           this.controls.playerPos.z - prevPz
         );
         const moved =
-          this.activeZone === 'left_lot'
+          this.activeZone !== 'kos'
             ? playerStep > 0.002
             : this.world.hasMovingActors(this.controls.playerPos);
         actorsMoving = moved;
@@ -5675,7 +5855,9 @@ class JuraganKosGame {
         get timeSpeed() { return self.timeSpeed; },
         get combinedColliders() { return self.combinedColliders; },
         get overrideColliders() {
-          return self.activeZone === 'left_lot' && self.leftLotZone ? self.leftLotZone.colliders : null;
+          if (self.activeZone === 'left_lot' && self.leftLotZone) return self.leftLotZone.colliders;
+          if (self.activeZone === 'market' && self.marketZone) return self.marketZone.colliders;
+          return null;
         },
         get forceMovementLocked() { return self.zoneTransitioning; },
         get introWalkActive() { return self.introWalkActive; },
@@ -5693,7 +5875,7 @@ class JuraganKosGame {
         set lastSprintVisual(v) { self.lastSprintVisual = v; },
         get lastSprintLockedVisual() { return self.lastSprintLockedVisual; },
         set lastSprintLockedVisual(v) { self.lastSprintLockedVisual = v; },
-        checkRoadCrossing: (x, z) => (self.activeZone === 'left_lot' ? false : self.checkRoadCrossing(x, z)),
+        checkRoadCrossing: (x, z) => (self.activeZone !== 'kos' ? false : self.checkRoadCrossing(x, z)),
         handleRoadCrossingHonk: () => {
           if (self.activeZone === 'kos') self.handleRoadCrossingHonk();
         },
@@ -5832,6 +6014,10 @@ class JuraganKosGame {
         get state() { return self.state; },
         get playerPos() { return self.controls.playerPos; },
         get passedDoors() { return self.passedDoors; },
+        onDoorOpened: () => {
+          sfx.playDoor(true);
+          self.world.syncState(self.state);
+        },
         onDoorClosed: () => {
           sfx.playDoor(false);
           self.world.syncState(self.state);
@@ -5852,54 +6038,211 @@ class JuraganKosGame {
     return this.elZoneFade;
   }
 
+  private fastTravelTo(targetId: FastTravelTargetId): void {
+    const spots = buildFastTravelSpots(this.state);
+    const spot = spots.find((s) => s.id === targetId);
+    if (!spot) return;
+    if (!spot.unlocked) {
+      sfx.playAlert();
+      this.toast(spot.lockReason ?? `${spot.label} belum terbuka.`, 'warn');
+      return;
+    }
+    this.controls.walkTarget = null;
+    this.controls.standUp();
+    this.world.setPlayerSitting(false);
+    if (spot.zone === 'left_lot') {
+      if (this.activeZone === 'left_lot') {
+        this.controls.teleportTo(spot.x, spot.y, spot.z, spot.yaw);
+        this.controls.syncCameraImmediate();
+        this.toast(`Tiba di ${spot.label}!`, 'ok');
+      } else {
+        this.transitionToZone('left_lot');
+      }
+      return;
+    }
+    if (spot.zone === 'market') {
+      if (this.activeZone === 'market') {
+        this.controls.teleportTo(spot.x, spot.y, spot.z, spot.yaw);
+        this.controls.syncCameraImmediate();
+        this.toast(`Tiba di ${spot.label}!`, 'ok');
+      } else {
+        this.transitionToZone('market');
+      }
+      return;
+    }
+    if (this.activeZone !== 'kos') {
+      this.returnToKosZoneImmediate();
+    }
+    this.controls.teleportTo(spot.x, spot.y, spot.z, spot.yaw);
+    this.controls.syncCameraImmediate();
+    this.currentTarget = null;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.aaResetPending = true;
+    this.toast(`Tiba di ${spot.label}!`, 'ok');
+  }
+
+  private marketShopHost(): MarketShopModalHost {
+    const cbs = this.createPhoneCallbacks();
+    return {
+      currentState: () => this.state,
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      toast: (msg, variant) => this.toast(msg, variant),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      syncAndSave: () => this.syncAndSave(),
+      refreshPhone: () => this.phone.refresh(this.state),
+      buyGlobalUpgrade: (id) => cbs.onBuyUpgrade(id),
+      buyExteriorPaint: (paintId) => cbs.onBuyExteriorPaint(paintId),
+      buyOrEquipKosTheme: (themeId) => this.buyOrEquipKosTheme(themeId),
+      buyYardDecor: (decorId) => this.buyYardDecor(decorId),
+      openAdoptPetModal: (kind, price) => this.openAdoptPetModal(kind, price),
+    };
+  }
+
+  /** Auto-dispose zona samping yang lama tidak dikunjungi saat di preset Hemat / mobile untuk menjaga VRAM. */
+  private maybeDisposeIdleSideZones(dt: number): void {
+    this.sideZoneIdleCheckTimer += dt;
+    if (this.sideZoneIdleCheckTimer < 5) return;
+    this.sideZoneIdleCheckTimer = 0;
+    const now = Date.now();
+    if (
+      this.leftLotZone &&
+      this.sideZoneDisposer.shouldDispose('left_lot', this.activeZone, this.graphicsPreset, this.isMobileDevice, now)
+    ) {
+      this.sideZoneOcclusion.clearForScene(this.leftLotZone.scene);
+      disposeSideZoneGpuExtras(this.leftLotZone.scene);
+      this.leftLotZone.dispose();
+      this.leftLotZone = null;
+      this.leftLotPortalMarker = null;
+      this.sideZoneDisposer.clear('left_lot');
+    }
+    if (
+      this.marketZone &&
+      this.sideZoneDisposer.shouldDispose('market', this.activeZone, this.graphicsPreset, this.isMobileDevice, now)
+    ) {
+      this.sideZoneOcclusion.clearForScene(this.marketZone.scene);
+      disposeSideZoneGpuExtras(this.marketZone.scene);
+      this.marketZone.dispose();
+      this.marketZone = null;
+      this.marketPortalMarker = null;
+      this.sideZoneDisposer.clear('market');
+    }
+  }
+
   private returnToKosZoneImmediate(): void {
     if (this.activeZone === 'kos') return;
+    const prevZone = this.activeZone;
+    this.sideZoneOcclusion.restoreAll();
+    this.sideZoneDisposer.touch(prevZone, Date.now());
     closeLeftLotFishingOverlay();
+    this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
     this.activeZone = 'kos';
     this.controls.customWalkBounds = null;
+    this.controls.customGroundY = null;
     this.controls.walkTarget = null;
     this.world.scene.add(this.world.playerRoot);
-    this.controls.playerPos.set(-31.2, 0, 6.25);
-    this.controls.charFacingYaw = Math.PI / 2;
+    if (prevZone === 'market') {
+      this.controls.playerPos.set(33.5, 0, 6.25);
+      this.controls.charFacingYaw = -Math.PI / 2;
+    } else {
+      this.controls.playerPos.set(-10.2, 0, 4.4);
+      this.controls.charFacingYaw = 0;
+    }
+    this.portalWalkthrough.armSpawnCooldown();
     this.controls.syncCameraImmediate();
     this.currentTarget = null;
     this.renderer.shadowMap.needsUpdate = true;
     this.aaResetPending = true;
   }
 
-  private transitionToZone(target: 'kos' | 'left_lot'): void {
+  private transitionToZone(target: 'kos' | 'left_lot' | 'market'): void {
     if (this.zoneTransitioning || this.activeZone === target) return;
+    const prevZone = this.activeZone;
     this.zoneTransitioning = true;
+    this.portalWalkthrough.armSpawnCooldown();
+    this.sideZoneOcclusion.restoreAll();
+    if (prevZone !== 'kos') {
+      this.sideZoneDisposer.touch(prevZone, Date.now());
+    }
     this.controls.walkTarget = null;
     this.controls.standUp();
     const fade = this.ensureZoneFadeEl();
-    fade.textContent = target === 'left_lot' ? '← Menuju Lahan Kiri...' : 'Kembali ke KosKita →';
+    fade.textContent =
+      target === 'left_lot'
+        ? '↑ Menuju Lahan Usaha...'
+        : target === 'market'
+          ? '→ Menuju Pasar Kampung RT 04...'
+          : '← Kembali ke KosKita...';
     fade.classList.add('visible');
     sfx.playClick();
 
     window.setTimeout(() => {
+      closeLeftLotFishingOverlay();
+      this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
       if (target === 'left_lot') {
         if (!this.leftLotZone) {
           this.leftLotZone = new LeftLotZone();
+          this.leftLotPortalMarker = createPortalFloorMarker(12.15, 0.05, 6.25, Math.PI / 2, 0xfbbf24);
+          this.leftLotZone.scene.add(this.leftLotPortalMarker.group);
+          this.leftLotZone.onLightningThunder = (distance, pan) => {
+            sfx.playThunder(distance, pan);
+          };
         }
+        this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
+        this.sideZoneDisposer.touch('left_lot', Date.now());
         this.activeZone = 'left_lot';
         this.leftLotZone.scene.add(this.world.playerRoot);
+        syncRainAutoWater(this.state);
         this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
         this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
         this.leftLotZone.syncExpansion(ensureLeftLotExpansion(this.state));
         this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+        this.world.applySharedEnvironmentTo(
+          this.leftLotZone.scene,
+          this.state.timeOfDay,
+          this.state.weather ?? 'sunny'
+        );
         this.controls.customWalkBounds = this.leftLotZone.walkBounds;
+        this.controls.customGroundY = (x, z) =>
+          this.leftLotZone ? this.leftLotZone.getGroundY(x, z) : 0;
         this.controls.playerPos.set(11.4, 0, 6.25);
         this.controls.charFacingYaw = -Math.PI / 2;
-        this.toast('🌱 Kebun KosKita (Lahan Kiri) — siap tanam & panen!', 'ok');
+        this.toast('🌱 Kebun KosKita (Lahan Usaha) — siap tanam & panen!', 'ok');
+      } else if (target === 'market') {
+        if (!this.marketZone) {
+          this.marketZone = new MarketZone();
+          this.marketPortalMarker = createPortalFloorMarker(-16.2, 0.06, 6.1, -Math.PI / 2, 0x38bdf8);
+          this.marketZone.scene.add(this.marketPortalMarker.group);
+        }
+        applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
+        this.sideZoneDisposer.touch('market', Date.now());
+        this.activeZone = 'market';
+        this.marketZone.scene.add(this.world.playerRoot);
+        this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+        this.world.applySharedEnvironmentTo(
+          this.marketZone.scene,
+          this.state.timeOfDay,
+          this.state.weather ?? 'sunny'
+        );
+        this.controls.customWalkBounds = this.marketZone.walkBounds;
+        this.controls.customGroundY = null;
+        this.controls.playerPos.set(-18.8, 0, 6.1);
+        this.controls.charFacingYaw = Math.PI / 2;
+        this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja buka tanpa ongkir!', 'ok');
       } else {
-        closeLeftLotFishingOverlay();
         this.activeZone = 'kos';
         this.world.scene.add(this.world.playerRoot);
         this.controls.customWalkBounds = null;
-        this.controls.playerPos.set(-31.2, 0, 6.25);
-        this.controls.charFacingYaw = Math.PI / 2;
-        this.toast('🏠 Kembali ke KosKita', 'ok');
+        this.controls.customGroundY = null;
+        if (prevZone === 'market') {
+          this.controls.playerPos.set(33.5, 0, 6.25);
+          this.controls.charFacingYaw = -Math.PI / 2;
+          this.toast('🏠 Kembali ke KosKita (Ujung Jalan Kanan)', 'ok');
+        } else {
+          this.controls.playerPos.set(-10.2, 0, 4.4);
+          this.controls.charFacingYaw = 0;
+          this.toast('🏠 Kembali ke KosKita (Gang Samping)', 'ok');
+        }
       }
       this.controls.syncCameraImmediate();
       this.currentTarget = null;
@@ -5916,7 +6259,9 @@ class JuraganKosGame {
   }
 
   private scene() {
-    return this.activeZone === 'left_lot' && this.leftLotZone ? this.leftLotZone.scene : this.world.scene;
+    if (this.activeZone === 'left_lot' && this.leftLotZone) return this.leftLotZone.scene;
+    if (this.activeZone === 'market' && this.marketZone) return this.marketZone.scene;
+    return this.world.scene;
   }
 }
 
@@ -5924,7 +6269,15 @@ requestAnimationFrame(() => {
   requestAnimationFrame(() => {
     // `?seed=123` membuat urutan acak bisa diulang untuk reproduksi bug; tanpa seed tidak berubah apa pun.
     installSeededRandomFromQuery(window.location.search);
-    new JuraganKosGame();
+    if (isCapacitorNativePlatform()) {
+      void hydrateDefaultSaveStorage()
+        .catch(() => {})
+        .finally(() => {
+          new JuraganKosGame();
+        });
+    } else {
+      new JuraganKosGame();
+    }
   });
 });
 

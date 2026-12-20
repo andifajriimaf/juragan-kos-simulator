@@ -3,16 +3,23 @@ import assert from 'node:assert/strict';
 import type { GameState } from '../src/types.ts';
 import { createDefaultRiskState } from '../src/game/save/saveState.ts';
 import {
+  FERTILIZER_PRICE,
   GARDEN_CROPS,
   GARDEN_PLOT_COUNT,
   GARDEN_PLOT_UNLOCK_COSTS,
   advanceLeftLotGardenDay,
+  applyFertilizerToPlot,
+  buyFertilizerInMarket,
+  buyGardenSeedsInMarket,
   ensureLeftLotGarden,
+  getGardenFertilizerStock,
   getGardenPlotInteractLabel,
+  getGardenSeedStock,
   getPlotVisualStage,
   harvestGardenPlot,
   isPlotReadyToHarvest,
   plantGardenCrop,
+  syncRainAutoWater,
   unlockGardenPlot,
   waterGardenPlot,
 } from '../src/game/sideZone/gardenRules.ts';
@@ -68,14 +75,25 @@ describe('gardenRules (Kebun KosKita Lahan Kiri)', () => {
     assert.equal(ensureLeftLotGarden(testModeState).plots[3].unlocked, true);
   });
 
-  it('tanam kangkung/cabai/tomat validasi bedeng terkunci, terisi, dan saldo', () => {
+  it('tanam kangkung/cabai/tomat validasi bedeng terkunci, terisi, dan stok bibit dari Pasar RT 04', () => {
     const st = makeStubState({ money: 20_000 });
     assert.equal(plantGardenCrop(st, 2, 'kangkung').ok, false); // terkunci
-    assert.equal(plantGardenCrop(st, 0, 'tomat').ok, false); // saldo < 35rb
+    // Belum punya stok bibit -> ditolak dengan arahan ke Pasar RT 04
+    const noSeed = plantGardenCrop(st, 0, 'kangkung');
+    assert.equal(noSeed.ok, false);
+    assert.match(noSeed.reason ?? '', /Toko Tanaman Pasar RT 04/);
+    // Saldo kurang untuk beli bibit tomat (35rb) ditolak
+    assert.equal(buyGardenSeedsInMarket(st, 'tomat', 1).ok, false);
+
+    // Beli 1 bibit kangkung (15rb) lalu tanam
+    const bought = buyGardenSeedsInMarket(st, 'kangkung', 1);
+    assert.equal(bought.ok, true);
+    assert.equal(st.money, 20_000 - GARDEN_CROPS.kangkung.seedCost);
+    assert.equal(getGardenSeedStock(st).kangkung, 1);
 
     const planted = plantGardenCrop(st, 0, 'kangkung');
     assert.equal(planted.ok, true);
-    assert.equal(st.money, 20_000 - GARDEN_CROPS.kangkung.seedCost);
+    assert.equal(getGardenSeedStock(st).kangkung, 0);
     assert.equal(getPlotVisualStage(ensureLeftLotGarden(st).plots[0]), 'seedling');
 
     // Bedeng sudah terisi tidak bisa ditanami ulang
@@ -84,6 +102,8 @@ describe('gardenRules (Kebun KosKita Lahan Kiri)', () => {
 
   it('siram harian & ganti hari: hanya tumbuh bila disiram atau hujan, lalu reset wateredToday', () => {
     const st = makeStubState({ money: 200_000 });
+    buyGardenSeedsInMarket(st, 'kangkung', 1);
+    buyGardenSeedsInMarket(st, 'cabai', 1);
     plantGardenCrop(st, 0, 'kangkung'); // 2 hari tumbuh
     plantGardenCrop(st, 1, 'cabai'); // 3 hari tumbuh
 
@@ -113,6 +133,8 @@ describe('gardenRules (Kebun KosKita Lahan Kiri)', () => {
 
   it('panen mode sell menambah uang & totalEarned, mode warung_stock menambah warungSupplies', () => {
     const st = makeStubState({ money: 100_000 });
+    buyGardenSeedsInMarket(st, 'kangkung', 1);
+    buyGardenSeedsInMarket(st, 'tomat', 1);
     plantGardenCrop(st, 0, 'kangkung'); // 2 hari
     plantGardenCrop(st, 1, 'tomat'); // 3 hari
 
@@ -145,6 +167,7 @@ describe('gardenRules (Kebun KosKita Lahan Kiri)', () => {
     assert.match(getGardenPlotInteractLabel(garden.plots[2], 2), /Buka Bedeng #3/);
     assert.match(getGardenPlotInteractLabel(garden.plots[0], 0), /Tanam di Bedeng #1/);
 
+    buyGardenSeedsInMarket(st, 'cabai', 1);
     plantGardenCrop(st, 0, 'cabai');
     assert.match(getGardenPlotInteractLabel(garden.plots[0], 0), /Siram Cabai Rawit/);
 
@@ -155,5 +178,43 @@ describe('gardenRules (Kebun KosKita Lahan Kiri)', () => {
     advanceLeftLotGardenDay(st, true);
     advanceLeftLotGardenDay(st, true);
     assert.match(getGardenPlotInteractLabel(garden.plots[0], 0), /Panen Cabai Rawit/);
+  });
+
+  it('saat hujan (weather === rain), tanaman otomatis tersiram termasuk yang baru ditanam', () => {
+    const st = makeStubState({ money: 200_000, weather: 'sunny' });
+    buyGardenSeedsInMarket(st, 'kangkung', 1);
+    buyGardenSeedsInMarket(st, 'tomat', 1);
+    plantGardenCrop(st, 0, 'kangkung');
+    assert.equal(ensureLeftLotGarden(st).plots[0].wateredToday, false);
+
+    // Begitu cuaca berubah hujan, syncRainAutoWater otomatis menyiram bedeng yang sedang tumbuh
+    st.weather = 'rain';
+    assert.equal(syncRainAutoWater(st), 1);
+    assert.equal(ensureLeftLotGarden(st).plots[0].wateredToday, true);
+    assert.equal(syncRainAutoWater(st), 0); // idempoten
+
+    // Menanam bibit baru di hari hujan langsung berstatus tersiram
+    const plantRes = plantGardenCrop(st, 1, 'tomat');
+    assert.equal(plantRes.ok, true);
+    assert.equal(ensureLeftLotGarden(st).plots[1].wateredToday, true);
+  });
+
+  it('Toko Tanaman Pasar RT 04: beli & pakai Pupuk Subur (+1 hari tumbuh) + Mode Tes bebas stok', () => {
+    const st = makeStubState({ money: 200_000 });
+    buyGardenSeedsInMarket(st, 'kangkung', 1);
+    plantGardenCrop(st, 0, 'kangkung'); // 2 hari tumbuh
+
+    const buyFert = buyFertilizerInMarket(st, 2);
+    assert.equal(buyFert.ok, true);
+    assert.equal(buyFert.costPaid, FERTILIZER_PRICE * 2);
+    assert.equal(getGardenFertilizerStock(st), 2);
+
+    assert.equal(applyFertilizerToPlot(st, 0).ok, true);
+    assert.equal(ensureLeftLotGarden(st).plots[0].growthDays, 1);
+    assert.equal(getGardenFertilizerStock(st), 1);
+
+    // Mode Tes bisa menanam tanpa stok bibit
+    const testSt = makeStubState({ money: 0, testMode: true });
+    assert.equal(plantGardenCrop(testSt, 0, 'tomat').ok, true);
   });
 });

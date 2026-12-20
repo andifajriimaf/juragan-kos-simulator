@@ -4,14 +4,25 @@
 
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
-import type { LeftLotExpansionState, LeftLotGardenState, LeftLotShippingBinState } from '../../types';
+import type {
+  LeftLotExpansionPlotId,
+  LeftLotExpansionState,
+  LeftLotGardenState,
+  LeftLotShippingBinState,
+} from '../../types';
 import { makeCanvasTexture, tagInteractable } from '../kosUtils';
-import { makeCrackedCementTexture, makeGrassTexture, makeRoofTexture, makeWallTexture, makeWoodTexture } from '../stylized';
+import { makeGrassTexture, makeRoofTexture, makeWallTexture, makeWoodTexture } from '../stylized';
+import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
+import { applyGraphicsPresetToScene } from './sideZonePerf';
 import { disposeObject3D } from '../disposeObject';
 import { GardenPlotBuilder } from './gardenPlotBuilder';
-import { FishingPondBuilder, type FishingAnimPhase } from './fishingPondBuilder';
+import { FishingPondBuilder, getDockWalkableY, type FishingAnimPhase } from './fishingPondBuilder';
 import { ShippingBinBuilder } from './shippingBinBuilder';
-import { LeftLotExpansionBuilder } from './leftLotExpansionBuilder';
+import { EXPANSION_PLOT_PLACEMENTS, LeftLotExpansionBuilder } from './leftLotExpansionBuilder';
+import { GardenActionAnimator, type GardenAnimTargetCallbacks } from './gardenActionAnimator';
+import type { GardenActionKind } from '../../game/sideZone/gardenAnimState';
+import { LightningStorm } from '../lightningStorm';
+import { computeLeftLotStreetLampLevels } from './leftLotLighting';
 
 export interface ZoneWalkBounds {
   readonly minX: number;
@@ -24,6 +35,7 @@ export type LeftLotWeather = 'sunny' | 'rain' | 'snow';
 
 const RAIN_PARTICLE_COUNT = 260;
 const SNOW_PARTICLE_COUNT = 180;
+const LIGHTNING_BOLT_POINTS = 6;
 
 /** Warna dedaunan pohon saat cerah & saat tertutup salju (dipakai ulang, tanpa alokasi). */
 const LEAF_NORMAL_COLORS = [0x2c6a34, 0x3f8a3d, 0x59a544] as const;
@@ -49,6 +61,8 @@ export class LeftLotZone {
   public readonly scene = new THREE.Scene();
   public readonly colliders: AABB[] = [];
   public readonly interactables: THREE.Object3D[] = [];
+  /** Guntur lembut dipicu setelah kilatan petir saat hujan (jarak 0..1 & pan -0.7..0.7). */
+  public onLightningThunder: ((distance: number, pan: number) => void) | null = null;
   public readonly walkBounds: ZoneWalkBounds = {
     minX: -12.6,
     maxX: 12.8,
@@ -60,18 +74,35 @@ export class LeftLotZone {
   private readonly sunLight: THREE.DirectionalLight;
   private readonly skyColor = new THREE.Color(0x9bd3f7);
   private readonly fogColor = new THREE.Color(0xbce0f7);
+  private readonly baseSkyColor = new THREE.Color(0x9bd3f7);
+  private readonly baseFogColor = new THREE.Color(0xbce0f7);
+  private readonly lightningFlashColor = new THREE.Color(0xcbdcff);
   private readonly sunColor = new THREE.Color(0xfff4dd);
   private readonly hemiSky = new THREE.Color(0x9fd7ff);
   private readonly hemiGround = new THREE.Color(0x557543);
+  private baseSunIntensity = 1.45;
+  private baseHemiIntensity = 0.95;
+  private lastTimeOfDay = 10;
+  private lastLightningPower = 0;
+  private readonly lightningStorm = new LightningStorm();
+  private lightningBoltLine!: THREE.Line;
+  private lightningBoltMat!: THREE.LineBasicMaterial;
+  private lightningBoltPositions!: Float32Array;
+  private lightningBoltPosAttr!: THREE.BufferAttribute;
   private readonly fog: THREE.Fog;
   private readonly gardenPlots: GardenPlotBuilder;
   private readonly fishingPond: FishingPondBuilder;
   private readonly shippingBin: ShippingBinBuilder;
   private readonly expansionPlots: LeftLotExpansionBuilder;
+  private readonly gardenAnimator: GardenActionAnimator;
+  private readonly gardenAnimCallbacks: GardenAnimTargetCallbacks;
   private gravelPathTex: THREE.CanvasTexture | null = null;
 
   private grassMat!: THREE.MeshStandardMaterial;
   private pavingMat!: THREE.MeshStandardMaterial;
+  private lampBulbMat!: THREE.MeshStandardMaterial;
+  private lampGlowDiscMat!: THREE.MeshBasicMaterial;
+  private readonly nightPointLights: THREE.PointLight[] = [];
   private roofMat!: THREE.MeshStandardMaterial;
   private roofSnowMat!: THREE.MeshStandardMaterial;
   private readonly roofSnowCaps = new THREE.Group();
@@ -112,8 +143,7 @@ export class LeftLotZone {
 
     // Satu tekstur plester & genteng dipakai ulang agar hemat memori HP.
     const plasterTex = makeWallTexture();
-    const roofTex = makeRoofTexture();
-    roofTex.repeat.set(2, 1);
+    const roofTex = makeRoofTexture(2, 1);
     this.roofMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.86,
@@ -130,7 +160,9 @@ export class LeftLotZone {
     this.buildRoofSnowCaps();
     this.buildPerimeterTrees();
     this.buildLotNatureDetails(plasterTex);
+    this.buildGardenLanterns();
     this.buildWeatherParticles();
+    this.buildLightningBolt();
 
     this.gardenPlots = new GardenPlotBuilder();
     this.scene.add(this.gardenPlots.group);
@@ -151,6 +183,19 @@ export class LeftLotZone {
     this.scene.add(this.expansionPlots.group);
     this.colliders.push(...this.expansionPlots.colliders);
     this.interactables.push(...this.expansionPlots.interactables);
+
+    this.gardenAnimator = new GardenActionAnimator();
+    this.scene.add(this.gardenAnimator.group);
+    this.gardenAnimCallbacks = {
+      onWaterWetness: (plotIndex, w) => this.gardenPlots.setWateringWetness(plotIndex, w),
+      onSproutPopScale: (plotIndex, s) => this.gardenPlots.setSproutPopScale(plotIndex, s),
+      onFinish: (plotIndex, kind) => {
+        this.gardenPlots.resetPlotAnimOverrides(plotIndex);
+        if (kind === 'water') {
+          this.gardenPlots.setWateringWetness(plotIndex, 1);
+        }
+      },
+    };
   }
 
   private addBox(
@@ -178,8 +223,7 @@ export class LeftLotZone {
    * Setiap lapisan horizontal dipisahkan ketinggiannya secara tegas untuk menjamin nol z-fighting.
    */
   private buildGroundAndVillagePath(plasterTex: THREE.Texture): void {
-    const grassTex = makeGrassTexture();
-    grassTex.repeat.set(14, 12);
+    const grassTex = makeGrassTexture(14, 12);
     this.grassMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95 });
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(76, 62), this.grassMat);
     ground.rotation.x = -Math.PI / 2;
@@ -267,14 +311,8 @@ export class LeftLotZone {
       roughness: 0.88,
       map: makeWoodTexture('#7a4a26', '#553018'),
     });
-    const gravelMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.94,
-      map: makeCrackedCementTexture(),
-    });
-
-    // Area masuk kerikil (Z = 1.6..4.6, tepat berhenti sebelum bahu jalan Z = 4.6 -> nol overlap)
-    this.addBox(5.6, 0.04, 3.0, 0, -0.005, 3.1, gravelMat, this.scene, false, true);
+    // Area masuk kerikil menyatu mulus dengan badan jalan kerikil utama (Z = 1.6..5.0, nol strip aspal abu-abu)
+    this.addBox(5.6, 0.04, 3.4, 0, 0.0, 3.3, this.pavingMat, this.scene, false, true);
 
     // Pagar kayu keliling lahan (x = -12.4..9.4, z = -8.8..4.65) dengan pintu terbuka x = -2.8..2.8
     const addFenceSpan = (x1: number, z1: number, x2: number, z2: number) => {
@@ -643,6 +681,79 @@ export class LeftLotZone {
   }
 
   /** Partikel hujan & salju ringan dengan buffer pre-allocated (nol alokasi di update). */
+  /** Lampu jalan tinggi (PJU kampung) + piringan pendar tanah + 3 PointLight persisten (nol shadow, nol shader recompile). */
+  private buildGardenLanterns(): void {
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.58, metalness: 0.35 });
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.72 });
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+    this.lampBulbMat = new THREE.MeshStandardMaterial({
+      color: 0xfffbeb,
+      emissive: 0xffc857,
+      emissiveIntensity: 0.12,
+      roughness: 0.2,
+    });
+    this.lampGlowDiscMat = new THREE.MeshBasicMaterial({
+      color: 0xffe4a0,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+
+    // 6 tiang lampu jalan tinggi (4.4 m) di sepanjang jalan kerikil, depan kebun/Kotak Kirim, & tepi dermaga
+    // [x, z, armDirX, armDirZ]
+    const streetLampSpots: readonly [number, number, number, number][] = [
+      [10.2, 4.75, 0, 1],
+      [3.2, 4.75, 0, 1],
+      [-4.6, 4.75, 0, 1],
+      [-11.2, 4.75, 0, 1],
+      [-1.8, 0.9, 0, -1],
+      [4.2, -0.8, 1, 0],
+    ];
+    const glowGeo = new THREE.CircleGeometry(2.6, 16);
+    glowGeo.userData.shared = true;
+    for (const [lx, lz, dx, dz] of streetLampSpots) {
+      // Pondasi & tiang PJU tinggi 4.4 m
+      this.addBox(0.32, 0.34, 0.32, lx, 0.17, lz, baseMat, this.scene, false, false);
+      this.addBox(0.11, 4.35, 0.11, lx, 2.2, lz, poleMat, this.scene, false, false);
+      // Lengan lengkung horizontal ke arah jalan / kebun / danau
+      const hx = lx + dx * 0.65;
+      const hz = lz + dz * 0.65;
+      this.addBox(
+        dx !== 0 ? 0.85 : 0.08,
+        0.08,
+        dz !== 0 ? 0.85 : 0.08,
+        lx + dx * 0.38,
+        4.32,
+        lz + dz * 0.38,
+        poleMat,
+        this.scene,
+        false,
+        false
+      );
+      // Kap & lampu jalan terang
+      this.addBox(0.48, 0.1, 0.32, hx, 4.34, hz, capMat, this.scene, false, false);
+      this.addBox(0.4, 0.12, 0.24, hx, 4.24, hz, this.lampBulbMat, this.scene, false, false);
+      // Pendar cahaya hangat lembut di atas permukaan tanah (Y = 0.048 > jalan 0.03 -> nol z-fighting)
+      const glow = new THREE.Mesh(glowGeo, this.lampGlowDiscMat);
+      glow.rotation.x = -Math.PI / 2;
+      glow.position.set(hx, 0.048, hz);
+      this.scene.add(glow);
+    }
+
+    // 3 PointLight persisten jangkauan luas (selalu ada sejak awal, hanya .intensity diubah di syncLighting)
+    const lightCoords: readonly [number, number, number, number][] = [
+      [7.2, 4.5, 6.2, 36],
+      [-4.2, 4.5, 2.2, 38],
+      [4.5, 4.3, -2.0, 34],
+    ];
+    for (const [x, y, z, dist] of lightCoords) {
+      const pl = new THREE.PointLight(0xffe09e, 0, dist, 1.15);
+      pl.position.set(x, y, z);
+      this.scene.add(pl);
+      this.nightPointLights.push(pl);
+    }
+  }
+
   private buildWeatherParticles(): void {
     this.rainPositions = new Float32Array(RAIN_PARTICLE_COUNT * 3);
     for (let i = 0; i < RAIN_PARTICLE_COUNT; i++) {
@@ -687,6 +798,11 @@ export class LeftLotZone {
     this.scene.add(this.snowPoints);
   }
 
+  /** Terapkan 3 Preset Grafis (Hemat / Standar / Tinggi) ke Lahan Usaha (shadow, partikel, fog, envMap). */
+  public setGraphicsPreset(preset: GraphicsPresetId, envMap?: THREE.Texture | null): void {
+    applyGraphicsPresetToScene(this.scene, preset, envMap);
+  }
+
   /** Sinkronkan visual 4 bedeng kebun dengan state game (nol alokasi). */
   public syncGarden(garden?: LeftLotGardenState): void {
     this.gardenPlots.syncState(garden);
@@ -710,11 +826,13 @@ export class LeftLotZone {
   }
   /** Sinkronkan warna langit, kabut, matahari, partikel & nuansa cuaca ('sunny' | 'rain' | 'snow'). */
   public syncLighting(timeOfDay: number, weather: string): void {
+    const safeHour = Number.isFinite(timeOfDay) ? timeOfDay : 10;
+    this.lastTimeOfDay = safeHour;
     const w: LeftLotWeather = weather === 'rain' ? 'rain' : weather === 'snow' ? 'snow' : 'sunny';
     const isRain = w === 'rain';
     const isSnow = w === 'snow';
-    const isNight = timeOfDay < 5.5 || timeOfDay >= 19.2;
-    const isDusk = (timeOfDay >= 16.8 && timeOfDay < 19.2) || (timeOfDay >= 5.5 && timeOfDay < 7.2);
+    const isNight = safeHour < 5.5 || safeHour >= 19.2;
+    const isDusk = (safeHour >= 16.8 && safeHour < 19.2) || (safeHour >= 5.5 && safeHour < 7.2);
     const weatherCode = isRain ? 1 : isSnow ? 2 : 0;
     const phaseCode = isNight ? 2 : isDusk ? 1 : 0;
     const bucket = phaseCode * 3 + weatherCode;
@@ -743,21 +861,21 @@ export class LeftLotZone {
 
     if (isNight) {
       if (isSnow) {
-        this.skyColor.setHex(0x1e293b);
-        this.fogColor.setHex(0x2b3b54);
-        this.sunColor.setHex(0xbfdbfe);
-        this.hemiSky.setHex(0x64748b);
-        this.hemiGround.setHex(0x334155);
-        this.sunLight.intensity = 0.52;
-        this.hemiLight.intensity = 0.68;
+        this.skyColor.setHex(0x26354d);
+        this.fogColor.setHex(0x364b6b);
+        this.sunColor.setHex(0xdbeafe);
+        this.hemiSky.setHex(0xa8c5e8);
+        this.hemiGround.setHex(0x64748b);
+        this.sunLight.intensity = 0.92;
+        this.hemiLight.intensity = 1.24;
       } else {
-        this.skyColor.setHex(isRain ? 0x111827 : 0x162138);
-        this.fogColor.setHex(isRain ? 0x1e293b : 0x1b2944);
-        this.sunColor.setHex(isRain ? 0x64748b : 0x93c5fd);
-        this.hemiSky.setHex(0x3b5280);
-        this.hemiGround.setHex(0x1e293b);
-        this.sunLight.intensity = isRain ? 0.32 : 0.42;
-        this.hemiLight.intensity = isRain ? 0.48 : 0.55;
+        this.skyColor.setHex(isRain ? 0x1b263b : 0x203152);
+        this.fogColor.setHex(isRain ? 0x28364d : 0x273b5e);
+        this.sunColor.setHex(isRain ? 0xcbd5e1 : 0xdbeafe);
+        this.hemiSky.setHex(0x88a9d6);
+        this.hemiGround.setHex(0x52627a);
+        this.sunLight.intensity = isRain ? 0.82 : 0.9;
+        this.hemiLight.intensity = isRain ? 1.12 : 1.18;
       }
     } else if (isDusk) {
       if (isSnow) {
@@ -795,20 +913,169 @@ export class LeftLotZone {
       this.hemiLight.intensity = isRain ? 0.8 : 0.98;
     }
 
+    // Lampu jalan PJU menyala terang otomatis saat sore/malam & saat hujan (termasuk hujan siang hari)
+    const lampLevels = computeLeftLotStreetLampLevels(isNight, isDusk, isRain);
+    this.lampBulbMat.emissiveIntensity = lampLevels.bulbEmissive;
+    this.lampGlowDiscMat.opacity = lampLevels.glowOpacity;
+    for (let i = 0; i < this.nightPointLights.length; i++) {
+      this.nightPointLights[i].intensity = lampLevels.pointIntensity;
+    }
+
+    // Simpan basis warna & intensitas agar kilat petir selalu kembali mulus tanpa drift
+    this.baseSkyColor.copy(this.skyColor);
+    this.baseFogColor.copy(this.fogColor);
+    this.baseSunIntensity = this.sunLight.intensity;
+    this.baseHemiIntensity = this.hemiLight.intensity;
+
     this.fog.color.copy(this.fogColor);
     this.sunLight.color.copy(this.sunColor);
     this.hemiLight.color.copy(this.hemiSky);
     this.hemiLight.groundColor.copy(this.hemiGround);
+    if (this.lastLightningPower > 0.001) {
+      this.applyLightningFlash(this.lastLightningPower);
+    }
   }
 
-  /** Update animasi air/es danau, basah genteng/jalan saat hujan, tutup salju genteng, & partikel (nol alokasi). */
-  public update(dt: number): void {
-    if (dt <= 0) return;
+  /** Garis kilat petir pre-allocated di cakrawala langit hujan (nol alokasi per frame). */
+  private buildLightningBolt(): void {
+    this.lightningBoltPositions = new Float32Array(LIGHTNING_BOLT_POINTS * 3);
+    this.lightningBoltPosAttr = new THREE.BufferAttribute(this.lightningBoltPositions, 3);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', this.lightningBoltPosAttr);
+    this.lightningBoltMat = new THREE.LineBasicMaterial({
+      color: 0xe8f3ff,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      fog: false,
+    });
+    this.lightningBoltLine = new THREE.Line(geo, this.lightningBoltMat);
+    this.lightningBoltLine.name = 'left-lot-lightning-bolt';
+    this.lightningBoltLine.visible = false;
+    this.lightningBoltLine.frustumCulled = false;
+    this.scene.add(this.lightningBoltLine);
+  }
+
+  /** Perbarui titik garis petir di cakrawala utara agar terlihat di kamera isometrik & 3rd-person (nol alokasi). */
+  private positionLightningBolt(dirX: number, dirZ: number): void {
+    const horizLen = Math.hypot(dirX, dirZ);
+    const nx = horizLen > 1e-4 ? dirX / horizLen : 0;
+    const nz = horizLen > 1e-4 ? dirZ / horizLen : -1;
+    // Tempatkan di latar belakang kebun/danau (Z = -10..-15, Y = 1.2..11.5) agar masuk frustum isometrik default
+    const bx = nx * 11.5;
+    const bz = -10.5 - Math.abs(nz) * 4.5;
+    // Vektor tegak lurus untuk zig-zag
+    const px = -nz;
+    const pz = nx;
+    const pos = this.lightningBoltPositions;
+    const topY = 11.5;
+    const botY = 1.2;
+    for (let i = 0; i < LIGHTNING_BOLT_POINTS; i++) {
+      const t = i / (LIGHTNING_BOLT_POINTS - 1);
+      const y = topY - t * (topY - botY);
+      const zig = i === 0 || i === LIGHTNING_BOLT_POINTS - 1 ? 0 : (i % 2 === 0 ? 1.05 : -0.95) * (1 - t * 0.3);
+      const idx = i * 3;
+      pos[idx] = bx + px * zig;
+      pos[idx + 1] = y;
+      pos[idx + 2] = bz + pz * zig;
+    }
+    this.lightningBoltPosAttr.needsUpdate = true;
+  }
+
+  /** Terapkan flash kilat petir ke langit, kabut, lampu, & garis petir tanpa alokasi. */
+  private applyLightningFlash(rawPower: number): void {
+    const power = Number.isFinite(rawPower) ? Math.max(0, Math.min(1, rawPower)) : 0;
+    this.lastLightningPower = power;
+    if (power > 0.001) {
+      this.skyColor.copy(this.baseSkyColor).lerp(this.lightningFlashColor, power * 0.65);
+      this.fog.color.copy(this.baseFogColor).lerp(this.lightningFlashColor, power * 0.55);
+      this.hemiLight.intensity = this.baseHemiIntensity + power * 1.45;
+      this.sunLight.intensity = this.baseSunIntensity + power * 1.15;
+      this.lightningBoltLine.visible = power > 0.06;
+      this.lightningBoltMat.opacity = Math.min(1, power * 1.15);
+    } else {
+      this.skyColor.copy(this.baseSkyColor);
+      this.fog.color.copy(this.baseFogColor);
+      this.hemiLight.intensity = this.baseHemiIntensity;
+      this.sunLight.intensity = this.baseSunIntensity;
+      this.lightningBoltLine.visible = false;
+      this.lightningBoltMat.opacity = 0;
+    }
+  }
+
+  /** Putar animasi 3D tanam / siram / panen di salah satu bedeng Kebun KosKita. Mengembalikan yaw menghadap bedeng. */
+  public playGardenActionAnim(
+    kind: GardenActionKind,
+    plotIndex: number,
+    colorHex = 0x4ade80,
+    playerRoot?: THREE.Object3D | null
+  ): number | null {
+    const center = this.gardenPlots.getPlotWorldCenter(plotIndex);
+    if (!center) return null;
+    if (kind === 'water') {
+      // Mulai dari warna tanah kering agar perubahan membasah terlihat mulus
+      this.gardenPlots.setWateringWetness(plotIndex, 0.15);
+    } else if (kind === 'plant') {
+      this.gardenPlots.setSproutPopScale(plotIndex, 0.05);
+    }
+    this.gardenAnimator.trigger(kind, center[0], center[1], plotIndex, colorHex, playerRoot);
+    if (!playerRoot) return null;
+    const dx = center[0] - playerRoot.position.x;
+    const dz = center[1] - playerRoot.position.z;
+    return dx * dx + dz * dz > 0.001 ? Math.atan2(dx, dz) : null;
+  }
+
+  /** Putar animasi 3D panen di petak ekspansi Hybrid 2+2. Mengembalikan yaw menghadap petak. */
+  public playExpansionActionAnim(
+    kind: GardenActionKind,
+    plotId: LeftLotExpansionPlotId,
+    colorHex = 0x4ade80,
+    playerRoot?: THREE.Object3D | null
+  ): number | null {
+    for (let i = 0; i < EXPANSION_PLOT_PLACEMENTS.length; i++) {
+      const p = EXPANSION_PLOT_PLACEMENTS[i];
+      if (p.id === plotId) {
+        this.gardenAnimator.trigger(kind, p.x, p.z, -1, colorHex, playerRoot);
+        if (!playerRoot) return null;
+        const dx = p.x - playerRoot.position.x;
+        const dz = p.z - playerRoot.position.z;
+        return dx * dx + dz * dz > 0.001 ? Math.atan2(dx, dz) : null;
+      }
+    }
+    return null;
+  }
+
+  /** Batalkan animasi kebun yang sedang berjalan (aman saat pindah zona). */
+  public cancelGardenActionAnim(playerRoot?: THREE.Object3D | null): void {
+    this.gardenAnimator.state.active = false;
+    this.gardenAnimator.update(0.016, playerRoot, this.gardenAnimCallbacks);
+  }
+
+  /** Ketinggian Y lantai/dermaga yang bisa dinaiki di Lahan Kiri (nol alokasi). */
+  public getGroundY(x: number, z: number): number {
+    return getDockWalkableY(x, z);
+  }
+
+  /** Update animasi air/es danau, basah genteng/jalan saat hujan, tutup salju genteng, kilat petir, & partikel (nol alokasi). */
+  public update(dt: number, playerRoot?: THREE.Object3D | null): void {
+    if (!Number.isFinite(dt) || dt <= 0) return;
     const safeDt = dt < 0.2 ? dt : 0.016;
     this.fishingPond.update(safeDt);
+    const baseY = playerRoot ? getDockWalkableY(playerRoot.position.x, playerRoot.position.z) : 0;
+    this.gardenAnimator.update(safeDt, playerRoot, this.gardenAnimCallbacks, baseY);
+
+    // Kilat & petir berkala saat hujan (memakai LightningStorm konsisten dengan KosWorld, nol alokasi)
+    const isRain = this.activeWeather === 'rain';
+    this.lightningStorm.update(safeDt, isRain, this.lastTimeOfDay);
+    if (this.lightningStorm.struckThisFrame) {
+      this.positionLightningBolt(this.lightningStorm.flashDirX, this.lightningStorm.flashDirZ);
+      this.onLightningThunder?.(this.lightningStorm.strikeDistance, this.lightningStorm.strikePan);
+    }
+    if (this.lightningStorm.flashPower > 0.001 || this.lastLightningPower > 0.001) {
+      this.applyLightningFlash(this.lightningStorm.flashPower);
+    }
 
     // Animasi kilau basah genteng & jalan paving saat hujan (mengering pelan saat reda, nol alokasi)
-    const isRain = this.activeWeather === 'rain';
     const targetWet = isRain ? 1 : 0;
     if (isRain || this.rainWetness > 0.001) {
       this.rainWetness += (targetWet - this.rainWetness) * Math.min(1, safeDt * (isRain ? 0.9 : 0.45));
@@ -862,6 +1129,7 @@ export class LeftLotZone {
     this.fishingPond.dispose();
     this.shippingBin.dispose();
     this.expansionPlots.dispose();
+    this.gardenAnimator.dispose();
     this.gravelPathTex?.dispose();
     disposeObject3D(this.scene);
   }

@@ -1,6 +1,7 @@
 // SaveManager: envelope aman + validasi unknown + metadata slot ringan, di atas sistem save lama.
 // GameState/migrasi/backup ring TIDAKdiganti — hanya cara tulis/baca dan indeks metadata slot.
 import { SAVE_KEY, SAVE_BACKUP_KEYS, SAVE_SLOT_KEYS, type SaveStorage } from './saveBackup.ts';
+import { getDefaultSaveStorage } from './saveStorage.ts';
 import type { SaveSlotInfo } from './saveSlots.ts';
 import { CURRENT_SAVE_VERSION } from './saveMigration.ts';
 import type { GameState } from '../../types.ts';
@@ -108,7 +109,7 @@ export class SaveManager {
   private debounceTimer: number | null = null;
   private dirty = false;
 
-  constructor(storage: SaveStorage = localStorage, onQuotaRecover?: () => void, onQuotaError?: () => void) {
+  constructor(storage: SaveStorage = getDefaultSaveStorage(), onQuotaRecover?: () => void, onQuotaError?: () => void) {
     this.storage = storage;
     this.onQuotaRecover = onQuotaRecover;
     this.onQuotaError = onQuotaError;

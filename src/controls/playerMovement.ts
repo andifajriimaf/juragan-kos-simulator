@@ -30,6 +30,7 @@ export interface PlayerMovementHost extends CameraAutoAlignHost {
   readonly hasBlockB: boolean;
   readonly hasLaundryLot: boolean;
   readonly customWalkBounds?: { readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number } | null;
+  readonly customGroundY?: ((x: number, z: number) => number) | null;
   readonly onWalkState: (walking: boolean) => void;
   isSitting: boolean;
   isSprinting: boolean;
@@ -215,13 +216,15 @@ export function applyPlayerMovement(
   }
   host.playerPos.x = nextX;
   host.playerPos.z = nextZ;
-  resolvePlayerCollisions(host.playerPos, host.playerRadius, colliders, state);
+  resolvePlayerCollisions(host.playerPos, host.playerRadius, colliders, state, !host.customWalkBounds);
 
   if (host.customWalkBounds) {
     const b = host.customWalkBounds;
     host.playerPos.x = Math.max(b.minX, Math.min(b.maxX, host.playerPos.x));
     host.playerPos.z = Math.max(b.minZ, Math.min(b.maxZ, host.playerPos.z));
-    host.playerPos.y = 0;
+    if (!host.customGroundY) {
+      host.playerPos.y = 0;
+    }
   } else {
     const walk = clampPlayerPosition(host.playerPos.x, host.playerPos.z, curZ, host.hasBlockB, host.hasLaundryLot);
     host.playerPos.x = walk.x;

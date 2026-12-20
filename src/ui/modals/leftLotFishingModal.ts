@@ -12,8 +12,9 @@ import {
   FISHING_CATCHES,
   FISHING_ENERGY_COST,
   FISHING_MAX_CASTS_PER_DAY,
+  hasOwnedFishingRod,
   isValidFishingCatchId,
-  recordLandedFishingCatch,
+  resolveFishingReelCompletion,
   rollCatchWeightKg,
   rollFishingCatch,
   spendFishingCastAttempt,
@@ -22,6 +23,7 @@ import {
 } from '../../game/sideZone/fishingRules.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
 import { sfx } from '../../audio/index.ts';
+import { playActionJuice } from '../hud/actionJuice.ts';
 
 export interface LeftLotFishingModalHost {
   state: GameState;
@@ -33,7 +35,7 @@ export interface LeftLotFishingModalHost {
   syncAndSave: () => void;
 }
 
-type UiPhase = 'cast' | 'casting' | 'wait' | 'bite' | 'reel' | 'result';
+type UiPhase = 'cast' | 'casting' | 'wait' | 'bite' | 'reel' | 'result' | 'escaped';
 
 let activeOverlay: HTMLDivElement | null = null;
 let activeCleanup: (() => void) | null = null;
@@ -152,6 +154,36 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
       </div>
     `;
 
+    if (phase === 'escaped' && activeCatch) {
+      const rarityCss = hexToCss(activeCatch.rarityColorHex);
+      card.innerHTML = `
+        ${headerHtml}
+        <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(120,53,15,0.45);border:1px solid ${rarityCss};margin-bottom:8px;">
+          <div style="font-size:28px;line-height:1;">💨</div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13px;font-weight:800;color:#fef3c7;">
+              Waduh! ${activeCatch.name} terlalu licin dan berhasil lepas di ujung joran!
+            </div>
+            <div style="font-size:11px;color:#fde68a;margin-top:2px;">
+              Kuota tangkapan harian tidak berkurang (${check.remainingCasts}/${FISHING_MAX_CASTS_PER_DAY}). Coba lempar lagi!
+            </div>
+          </div>
+        </div>
+        <button id="fi-retry-cast" style="width:100%;padding:9px 12px;border-radius:10px;border:none;background:linear-gradient(135deg,#0284c7,#10b981);color:#fff;font-weight:800;font-size:13px;cursor:pointer;">
+          🎣 Lempar Lagi
+        </button>
+      `;
+      bindCommonButtons();
+      card.querySelector<HTMLButtonElement>('#fi-retry-cast')?.addEventListener('click', () => {
+        sfx.playClick();
+        activeCatch = null;
+        phase = 'cast';
+        host.setFishingAnimState('idle');
+        render();
+      });
+      return;
+    }
+
     if (phase === 'result' && activeCatch) {
       const rarityCss = hexToCss(activeCatch.rarityColorHex);
       card.innerHTML = `
@@ -199,7 +231,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
     if (phase === 'cast') {
       const fullWarningHtml = bag.isFull
         ? `<div style="padding:7px 9px;border-radius:9px;background:rgba(127,29,29,0.55);border:1px solid rgba(252,165,165,0.45);font-size:11px;color:#fecaca;margin-bottom:7px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span>Tas penuh (${bag.used}/${bag.capacity})! Setor ke Kotak Kirim / Warung atau upgrade Tas di Toko.</span>
+            <span>Tas penuh (${bag.used}/${bag.capacity})! Setor dulu ke Kotak Kirim atau upgrade Tas.</span>
             ${
               bag.nextLevel
                 ? `<button id="fi-upgrade-shop" style="flex-shrink:0;padding:4px 8px;border-radius:7px;border:none;background:#f59e0b;color:#0f172a;font-size:10.5px;font-weight:800;cursor:pointer;">🛒 Upgrade</button>`
@@ -224,7 +256,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
           </div>
         </div>
         <button id="fi-cast-btn" ${check.ok ? '' : 'disabled'} style="width:100%;padding:9px 12px;border-radius:10px;border:none;background:${check.ok ? 'linear-gradient(135deg,#0284c7,#10b981)' : '#334155'};color:${check.ok ? '#fff' : '#94a3b8'};font-weight:800;font-size:13px;cursor:${check.ok ? 'pointer' : 'not-allowed'};">
-          ${isSnow ? '❄️ Lempar Kail ke Lubang Es' : '🎣 Lempar Pancing'}
+          ${!check.ok && !hasOwnedFishingRod(st) ? '🔒 Belum Punya Joran (Beli di Pasar RT 04)' : !check.ok && (st.timeOfDay < 6 || st.timeOfDay >= 18) ? '🌙 Mancing Tutup (Buka 06.00–18.00)' : isSnow ? '❄️ Lempar Kail ke Lubang Es' : '🎣 Lempar Pancing'}
         </button>
       `;
       bindCommonButtons();
@@ -264,7 +296,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
         host.syncAndSave();
         sweetSpotHit = powerPos >= 0.4 && powerPos <= 0.64;
         // Pre-roll ikan target supaya kelincahan & warna animasi 3D sesuai ikan yang menyambar
-        activeCatch = rollFishingCatch(Math.random(), sweetSpotHit);
+        activeCatch = rollFishingCatch(Math.random(), sweetSpotHit, Boolean(host.state.toolUpgrades?.proFishingRod));
         activeWeightKg = rollCatchWeightKg(activeCatch, Math.random());
         sfx.playClick();
         phase = 'casting';
@@ -350,9 +382,23 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
         if (!activeCatch || phase !== 'reel') return;
         handleTapReel = null;
         stopLoops();
-        recordLandedFishingCatch(host.state, activeCatch.id, sweetSpotHit, activeWeightKg);
+        const outcome = resolveFishingReelCompletion(
+          host.state,
+          activeCatch.id,
+          sweetSpotHit,
+          activeWeightKg
+        );
         sfx.playSplash();
+        if (outcome.escaped) {
+          phase = 'escaped';
+          host.setFishingAnimState('idle');
+          host.toast('💨 Waduh! Ikan terlalu licin dan berhasil lepas di ujung joran!', 'warn');
+          host.syncAndSave();
+          render();
+          return;
+        }
         sfx.playCheer();
+        playActionJuice({ text: `🐟 +1 ${activeCatch.name}!`, tone: 'fish', hapticMs: 20 });
         phase = 'result';
         host.setFishingAnimState('caught', activeCatch.rarityColorHex, 1);
         host.syncAndSave();

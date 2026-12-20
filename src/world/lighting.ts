@@ -65,10 +65,10 @@ export interface LightingState {
 }
 
 /**
- * Pencahayaan untuk satu jam in-game (0..24) dengan opsi hujan.
+ * Pencahayaan untuk satu jam in-game (0..24) dengan opsi hujan & salju.
  * Nilai dikembalikan apa adanya; pemanggil yang menerapkan ke THREE.
  */
-export function computeLighting(hour: number, isRaining = false): LightingState {
+export function computeLighting(hour: number, isRaining = false, isSnow = false): LightingState {
   let phase: SkyPhase;
   let t: number;
   let sunIntensity: number;
@@ -138,6 +138,10 @@ export function computeLighting(hour: number, isRaining = false): LightingState 
     exposure = Math.min(1.34, exposure + 0.06);
     fogNear *= 0.7;
     fogFar *= 0.68;
+  } else if (isSnow) {
+    // Salju membawa kabut tipis biru-perak lembut agar terasa cozy winter.
+    fogNear *= 0.84;
+    fogFar *= 0.82;
   }
 
   const cozyGlow = isRaining ? 0.48 : hour >= 17.0 || hour < 6.2 ? 0.58 : 0;

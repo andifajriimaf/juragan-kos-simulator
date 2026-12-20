@@ -16,6 +16,7 @@ import { disposeObject3D } from '../disposeObject.ts';
 
 interface PlotVisualRefs {
   readonly soilMesh: THREE.Mesh;
+  readonly soilMat: THREE.MeshStandardMaterial;
   readonly lockOverlay: THREE.Group;
   readonly seedlingGroup: THREE.Group;
   readonly growingGroup: THREE.Group;
@@ -23,6 +24,10 @@ interface PlotVisualRefs {
   readonly fruitMeshes: readonly THREE.Mesh[];
   readonly trigger: THREE.Mesh;
 }
+
+const SOIL_DRY_COLOR = new THREE.Color(0x7c5334);
+const SOIL_WET_COLOR = new THREE.Color(0x422a18);
+const SOIL_LOCKED_COLOR = new THREE.Color(0x9ca3af);
 
 const PLOT_COORDS: readonly [number, number][] = [
   [-5.2, -0.4],
@@ -40,9 +45,6 @@ export class GardenPlotBuilder {
   public readonly interactables: THREE.Object3D[] = [];
 
   private readonly plotRefs: PlotVisualRefs[] = [];
-  private readonly soilDryMat: THREE.MeshStandardMaterial;
-  private readonly soilWetMat: THREE.MeshStandardMaterial;
-  private readonly soilLockedMat: THREE.MeshStandardMaterial;
   private readonly kangkungFruitMat: THREE.MeshStandardMaterial;
   private readonly cabaiFruitMat: THREE.MeshStandardMaterial;
   private readonly tomatFruitMat: THREE.MeshStandardMaterial;
@@ -56,10 +58,6 @@ export class GardenPlotBuilder {
     const leafMidMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.82 });
     const leafLushMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 });
     const triggerMat = new THREE.MeshBasicMaterial({ visible: false });
-
-    this.soilDryMat = new THREE.MeshStandardMaterial({ color: 0x7c5334, roughness: 0.96 });
-    this.soilWetMat = new THREE.MeshStandardMaterial({ color: 0x422a18, roughness: 0.88 });
-    this.soilLockedMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.95 });
 
     this.kangkungFruitMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.72 });
     this.cabaiFruitMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.55 });
@@ -115,8 +113,9 @@ export class GardenPlotBuilder {
       east.receiveShadow = true;
       plotGroup.add(east);
 
-      // Soil slab
-      const soilMesh = new THREE.Mesh(soilGeo, this.soilDryMat);
+      // Soil slab (material dinamis per bedeng agar bisa membasah bertahap saat disiram)
+      const soilMat = new THREE.MeshStandardMaterial({ color: 0x7c5334, roughness: 0.96 });
+      const soilMesh = new THREE.Mesh(soilGeo, soilMat);
       soilMesh.position.set(0, 0.12, 0);
       soilMesh.receiveShadow = true;
       plotGroup.add(soilMesh);
@@ -188,6 +187,7 @@ export class GardenPlotBuilder {
       this.group.add(plotGroup);
       this.plotRefs.push({
         soilMesh,
+        soilMat,
         lockOverlay,
         seedlingGroup,
         growingGroup,
@@ -221,9 +221,14 @@ export class GardenPlotBuilder {
       ref.readyGroup.visible = stage === 'ready';
 
       if (stage === 'locked') {
-        ref.soilMesh.material = this.soilLockedMat;
+        ref.soilMat.color.copy(SOIL_LOCKED_COLOR);
+        ref.soilMat.roughness = 0.95;
+      } else if (plot.wateredToday) {
+        ref.soilMat.color.copy(SOIL_WET_COLOR);
+        ref.soilMat.roughness = 0.8;
       } else {
-        ref.soilMesh.material = plot.wateredToday ? this.soilWetMat : this.soilDryMat;
+        ref.soilMat.color.copy(SOIL_DRY_COLOR);
+        ref.soilMat.roughness = 0.96;
       }
 
       if (stage === 'ready') {
@@ -240,11 +245,36 @@ export class GardenPlotBuilder {
     }
   }
 
+  public getPlotWorldCenter(plotIndex: number): readonly [number, number] | null {
+    return PLOT_COORDS[plotIndex] ?? null;
+  }
+
+  /** Gelapkan tanah bedeng secara bertahap (0..1) saat animasi siram berlangsung (nol alokasi). */
+  public setWateringWetness(plotIndex: number, wetness: number): void {
+    const ref = this.plotRefs[plotIndex];
+    if (!ref) return;
+    const w = Math.max(0, Math.min(1, wetness));
+    ref.soilMat.color.lerpColors(SOIL_DRY_COLOR, SOIL_WET_COLOR, w);
+    ref.soilMat.roughness = 0.96 - w * 0.18;
+  }
+
+  /** Skala pop-in tunas bibit yang baru ditanam (nol alokasi). */
+  public setSproutPopScale(plotIndex: number, scale: number): void {
+    const ref = this.plotRefs[plotIndex];
+    if (!ref) return;
+    const s = Math.max(0.05, scale);
+    ref.seedlingGroup.scale.set(s, s, s);
+  }
+
+  /** Kembalikan skala tunas normal saat animasi selesai. */
+  public resetPlotAnimOverrides(plotIndex: number): void {
+    const ref = this.plotRefs[plotIndex];
+    if (!ref) return;
+    ref.seedlingGroup.scale.set(1, 1, 1);
+  }
+
   public dispose(): void {
     disposeObject3D(this.group);
-    this.soilDryMat.dispose();
-    this.soilWetMat.dispose();
-    this.soilLockedMat.dispose();
     this.kangkungFruitMat.dispose();
     this.cabaiFruitMat.dispose();
     this.tomatFruitMat.dispose();

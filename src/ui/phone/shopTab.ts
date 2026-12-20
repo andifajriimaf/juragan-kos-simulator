@@ -23,6 +23,17 @@ import {
 } from '../../game/economy/staffSalary.ts';
 import { escapeHtml } from '../html.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
+import { computeOnlinePrice, getPendingOnlineOrderCount, hasPendingOnlineOrder } from '../../game/sideZone/marketRules.ts';
+import {
+  canBuyStaffAutomation,
+  canBuyToolUpgrade,
+  isStaffAutomationOwned,
+  isToolUpgradeOwned,
+  STAFF_AUTOMATION_CATALOG,
+  TOOL_UPGRADE_CATALOG,
+  type StaffAutomationId,
+  type ToolUpgradeId,
+} from '../../game/core/automationUpgrades.ts';
 import {
   blockBFloor1Filled,
   canBuildBlockBFloor2,
@@ -199,18 +210,31 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
     const installed = items.filter((item) => !!activeRoom.furniture[item.id]);
     const showInstalled = !!view.showInstalledItems;
 
+    const pendingOrdersCount = getPendingOnlineOrderCount(st);
+    const shippingBannerHtml = `
+      <div style="font-size:11px;line-height:1.35;padding:7px 10px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;margin-bottom:8px;">
+        🚚 <b>Toko Online HP (+15% ongkir · paket tiba besok pagi)</b>. Beli langsung tanpa ongkir di <b>Pasar RT 04</b>!${
+          pendingOrdersCount > 0
+            ? ` <span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#fb923c;color:#fff;font-weight:700;">📦 ${pendingOrdersCount} dikirim</span>`
+            : ''
+        }
+      </div>
+    `;
+
     const buyableHtml =
       buyable.length > 0
         ? `
+          ${shippingBannerHtml}
           <div class="shop-sec-head">
-            <span>Bisa Dibeli</span>
+            <span>Bisa Dipesan / Pasang Stok</span>
             <span class="shop-sec-badge">${buyable.length} item</span>
           </div>
           <div class="shop-grid-2">
             ${buyable
               .map((item) => {
                 const stock = ownedCount(item.id);
-                const canBuy = st.money >= item.price;
+                const onlineQuote = computeOnlinePrice(item.price);
+                const canBuy = st.testMode || st.money >= onlineQuote.totalPrice;
                 const upgTag = upgradeHint(item.id);
                 const isProspectWish = (() => {
                   if (!prospect) return false;
@@ -249,10 +273,12 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
                 let btnHtml = '';
                 if (stock > 0) {
                   btnHtml = `<button type="button" class="phone-shop-btn stock shop-grid-cta" data-shop-stock="${item.id}">Pasang (${stock})</button>`;
+                } else if (hasPendingOnlineOrder(st, 'furniture', item.id, shopRoomIdx)) {
+                  btnHtml = `<button type="button" class="phone-shop-btn locked shop-grid-cta" disabled>📦 Dipesan (Besok)</button>`;
                 } else if (needsWaRequest) {
                   btnHtml = `<button type="button" class="phone-shop-btn locked shop-grid-cta" disabled>Tunggu Request WA</button>`;
                 } else {
-                  btnHtml = `<button type="button" class="phone-shop-btn ${canBuy ? 'buy' : 'locked'} shop-grid-cta${upgTag ? ' is-upg' : ''}" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>${formatRp(item.price)}</button>`;
+                  btnHtml = `<button type="button" class="phone-shop-btn ${canBuy ? 'buy' : 'locked'} shop-grid-cta${upgTag ? ' is-upg' : ''}" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>Pesan ${formatRp(onlineQuote.totalPrice)}</button>`;
                 }
                 return `
                   <div class="shop-grid-card${upgTag ? ' is-upgrade' : ''}${isReqItem ? ' shop-requested' : ''}">
@@ -509,7 +535,7 @@ function renderShopDecorCatSection(ctx: ShopSectionCtx): string {
 
 function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
   const { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds } = ctx;
-    const curBiz = SIDE_BUSINESS_CATALOG.find((b) => b.id === st.sideBusiness);
+    const curBiz = st.sideBusiness === 'laundry' ? SIDE_BUSINESS_CATALOG.find((b) => b.id === 'laundry') : undefined;
     const blockBFloor1Rooms = st.rooms.filter((r) => (r.block ?? 'A') === 'B' && r.floor === 1);
     const blockBFloor1Total = Math.max(blockBFloor1Rooms.length, 3);
     const laundryBizReqs = curBiz
@@ -678,24 +704,28 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
     }).join('');
     const bonsaiStock = st.plantStock?.bonsai ?? 0;
     const mapleStock = st.plantStock?.maple ?? 0;
+    const bonsaiOnlinePrice = computeOnlinePrice(75_000).totalPrice;
+    const mapleOnlinePrice = computeOnlinePrice(180_000).totalPrice;
+    const canBuyBonsaiOnline = st.testMode || st.money >= bonsaiOnlinePrice;
+    const canBuyMapleOnline = st.testMode || st.money >= mapleOnlinePrice;
     const placedPlants = st.customPlants?.length ?? 0;
     const showTaman = rf === 'all' || rf === 'taman';
     const plantCards = showTaman ? `
         <div class="phone-shop-card">
           <span class="phone-renov-tag tag-fasad">Tanaman Hias</span>
           <div class="phone-shop-card-name">Pohon Bonsai (${bonsaiStock} stok)</div>
-          <div class="phone-shop-card-meta">Taruh bebas di halaman</div>
+          <div class="phone-shop-card-meta">Taruh bebas di halaman · Online +15% ongkir (tiba besok)</div>
           <div class="phone-card-actions">
-            <button data-buy-plant="bonsai" class="phone-shop-btn ${st.money >= 75_000 ? 'buy' : 'locked'}" ${st.money >= 75_000 ? '' : 'disabled'}>Beli ${formatRp(75_000)}</button>
+            <button data-buy-plant="bonsai" class="phone-shop-btn ${canBuyBonsaiOnline ? 'buy' : 'locked'}" ${canBuyBonsaiOnline ? '' : 'disabled'}>Pesan ${formatRp(bonsaiOnlinePrice)}</button>
             <button data-place-plant="bonsai" class="phone-shop-btn ${bonsaiStock > 0 ? 'install' : 'locked'}" ${bonsaiStock > 0 ? '' : 'disabled'}>Taruh Sini</button>
           </div>
         </div>
         <div class="phone-shop-card">
           <span class="phone-renov-tag tag-fasad">Tanaman Hias</span>
           <div class="phone-shop-card-name">Japanese Maple (${mapleStock} stok)</div>
-          <div class="phone-shop-card-meta">Terpasang: ${placedPlants} pohon</div>
+          <div class="phone-shop-card-meta">Terpasang: ${placedPlants} pohon · Online +15% ongkir (tiba besok)</div>
           <div class="phone-card-actions">
-            <button data-buy-plant="maple" class="phone-shop-btn ${st.money >= 180_000 ? 'buy' : 'locked'}" ${st.money >= 180_000 ? '' : 'disabled'}>Beli ${formatRp(180_000)}</button>
+            <button data-buy-plant="maple" class="phone-shop-btn ${canBuyMapleOnline ? 'buy' : 'locked'}" ${canBuyMapleOnline ? '' : 'disabled'}>Pesan ${formatRp(mapleOnlinePrice)}</button>
             <button data-place-plant="maple" class="phone-shop-btn ${mapleStock > 0 ? 'install' : 'locked'}" ${mapleStock > 0 ? '' : 'disabled'}>Taruh Sini</button>
           </div>
           ${placedPlants > 0 ? `<button id="phone-remove-nearest-plant" class="phone-shop-btn" style="margin-top:5px;width:100%;background:#fee2e2;color:#b91c1c;">Cabut Terdekat</button>` : ''}
@@ -758,6 +788,23 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
               ${!bagNext ? 'Maksimal ✓' : formatRp(bagNext.price)}
             </button>
           </div>
+          ${(['autoSprinkler'] as ToolUpgradeId[])
+            .map((tid) => {
+              const spec = TOOL_UPGRADE_CATALOG[tid];
+              const owned = isToolUpgradeOwned(st, tid);
+              const check = canBuyToolUpgrade(st, tid);
+              return `
+                <div class="phone-shop-card ${owned ? 'installed' : ''}">
+                  <span class="phone-renov-tag tag-fasilitas">Alat Lahan Kiri</span>
+                  <div class="phone-shop-card-name">${spec.icon} ${spec.name}</div>
+                  <div class="phone-shop-card-meta">${spec.description}</div>
+                  <button data-tool-upgrade="${tid}" class="phone-shop-btn ${owned ? 'done' : check.ok ? 'buy' : 'locked'}" ${owned || !check.ok ? 'disabled' : ''}>
+                    ${owned ? 'Terpasang ✓' : formatRp(spec.price)}
+                  </button>
+                </div>
+              `;
+            })
+            .join('')}
         `
       : '';
     const kosThemeCardsHtml = rf === 'tema' ? renderKosThemeCardsHtml(st) : '';
@@ -810,6 +857,20 @@ function renderShopStaffSection(ctx: ShopSectionCtx): string {
     const laundryStaffOwned = Boolean(st.laundryStaffHired);
     const hasLaundry = st.sideBusiness === 'laundry';
     const canBuyLaundryStaff = !laundryStaffOwned && hasLaundry && st.money >= 1_500_000;
+    const renderAutoUpgradeBtn = (aid: StaffAutomationId): string => {
+      const spec = STAFF_AUTOMATION_CATALOG[aid];
+      const owned = isStaffAutomationOwned(st, aid);
+      const check = canBuyStaffAutomation(st, aid);
+      return `
+        <div style="margin-top:8px;padding-top:7px;border-top:1px dashed #cbd5e1;">
+          <div style="font-size:11px;font-weight:700;color:#0f766e;">⚡ ${spec.name}</div>
+          <div class="cal-detail-desc" style="font-size:10.5px;margin:2px 0 5px;">${spec.description}</div>
+          <button data-staff-automation="${aid}" class="phone-shop-btn ${owned ? 'done' : check.ok ? 'buy' : 'locked'}" style="width:100%;font-size:11px;" ${owned || !check.ok ? 'disabled' : ''}>
+            ${owned ? 'Otomasi Aktif ✓' : `Upgrade ${formatRp(spec.price)}`}
+          </button>
+        </div>
+      `;
+    };
     return `
         <div class="phone-shop-staff-grid">
           <div class="phone-shop-card ${staffOwned ? 'installed' : ''}">
@@ -819,7 +880,7 @@ function renderShopStaffSection(ctx: ShopSectionCtx): string {
             ${staffReqHtml}
             ${
               staffOwned
-                ? staffSalaryPanel('ujang', st)
+                ? `${staffSalaryPanel('ujang', st)}${renderAutoUpgradeBtn('ujangAutoMaintain')}`
                 : `<button id="phone-hire-staff" class="phone-shop-btn ${canBuyStaff ? 'buy' : 'locked'}" ${canBuyStaff ? '' : 'disabled'}>
               ${!staffUnlocked ? 'Syarat Belum Lengkap' : formatRp(2_500_000)}
             </button>`
@@ -831,7 +892,7 @@ function renderShopStaffSection(ctx: ShopSectionCtx): string {
             <div class="phone-shop-card-meta">Auto terima &amp; cuci laundry</div>
             ${
               laundryStaffOwned
-                ? staffSalaryPanel('rini', st)
+                ? `${staffSalaryPanel('rini', st)}${renderAutoUpgradeBtn('riniAutoLaundry')}`
                 : `<button id="phone-hire-laundry-staff" class="phone-shop-btn ${canBuyLaundryStaff ? 'buy' : 'locked'}" ${canBuyLaundryStaff ? '' : 'disabled'}>
               ${!hasLaundry ? 'Buka Laundry dulu' : formatRp(1_500_000)}
             </button>`

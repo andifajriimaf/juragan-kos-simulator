@@ -20,6 +20,15 @@ const LAKE_MAX_X = 32.0;
 const LAKE_MIN_Z = -32.0;
 const LAKE_MAX_Z = 3.75;
 
+import {
+  DOCK_DECK_START_X,
+  DOCK_DECK_Y,
+  DOCK_RAMP_START_X,
+  getDockWalkableY,
+} from '../../game/sideZone/gardenAnimState';
+
+export { DOCK_DECK_Y, getDockWalkableY };
+
 export class FishingPondBuilder {
   public readonly group = new THREE.Group();
   public readonly colliders: AABB[] = [];
@@ -192,43 +201,86 @@ export class FishingPondBuilder {
     bankInst.instanceMatrix.needsUpdate = true;
     this.group.add(bankInst);
 
-    // 4. Batu-batu tepi danau (InstancedMesh tunggal, tanpa shadow caster agar ringan di HP)
-    //    Setiap batu juga diberi AABB collider solid agar kaki pemain tidak bisa menembus batu.
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x857f77, roughness: 0.92 });
-    const rockGeo = new THREE.DodecahedronGeometry(0.36, 0);
+    // 4. Cluster batu sungai alami di keliling danau (3 InstancedMesh ringan: batu utama organik,
+    //    batu pendamping bertumpuk, & aksen lumut hijau; 0 shadow caster agar tetap dingin di HP).
+    //    Setiap cluster batu tepi diberi AABB collider solid (pintu masuk ramp dermaga dibiarkan lapang).
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.04 });
+    const rockGeo = new THREE.IcosahedronGeometry(0.38, 1);
+    const pebbleGeo = new THREE.DodecahedronGeometry(0.22, 1);
+    const mossMat = new THREE.MeshStandardMaterial({ color: 0x4d7c3f, roughness: 0.94 });
+    const mossGeo = new THREE.IcosahedronGeometry(0.2, 0);
     const rockSpots: readonly [number, number, number][] = [
-      // Sepanjang tepi barat
-      [5.28, -9.4, 1.15],
-      [5.18, -7.9, 0.95],
-      [5.35, -6.3, 1.25],
-      [5.15, -4.2, 0.9],
-      [5.26, -0.45, 1.05],
-      [5.18, 1.25, 1.15],
-      [5.42, 2.95, 1.2],
+      // Sepanjang tepi barat (menjaga mulut dermaga Z = -3.6..-0.8 tetap lapang)
+      [5.28, -9.8, 1.25],
+      [5.18, -8.1, 1.0],
+      [5.35, -6.4, 1.3],
+      [5.16, -4.45, 0.95],
+      [5.24, -0.35, 1.08],
+      [5.18, 1.35, 1.22],
+      [5.42, 3.0, 1.28],
       // Sepanjang tepi selatan hingga pojok kanan
-      [6.45, 3.75, 1.15],
-      [7.65, 3.9, 0.9],
-      [9.1, 3.82, 1.25],
-      [10.8, 3.88, 1.0],
-      [12.6, 3.78, 1.3],
-      [14.8, 3.9, 1.15],
-      [16.9, 3.82, 1.2],
-      // Beberapa batu kecil menyembul alami di dangkal tepi danau
-      [7.4, -7.2, 0.85],
-      [10.2, 1.9, 0.95],
+      [6.48, 3.74, 1.2],
+      [7.75, 3.92, 0.95],
+      [9.15, 3.8, 1.32],
+      [10.85, 3.88, 1.05],
+      [12.65, 3.76, 1.35],
+      [14.85, 3.9, 1.2],
+      [17.0, 3.82, 1.25],
+      // Beberapa batu sungai menyembul alami di dangkal tepi danau
+      [7.4, -7.2, 0.9],
+      [10.2, 1.9, 1.0],
     ];
     const rockInst = new THREE.InstancedMesh(rockGeo, rockMat, rockSpots.length);
+    const pebbleInst = new THREE.InstancedMesh(pebbleGeo, rockMat, rockSpots.length * 2);
+    const mossInst = new THREE.InstancedMesh(mossGeo, mossMat, Math.ceil(rockSpots.length / 2));
     rockInst.receiveShadow = true;
-    const rockToneA = new THREE.Color(0x78716c);
-    const rockToneB = new THREE.Color(0xa8a29e);
+    pebbleInst.receiveShadow = true;
+    const rockPalette = [
+      new THREE.Color(0x78716c), // abu hangat
+      new THREE.Color(0x9a9186), // batu sungai krem-abu
+      new THREE.Color(0x64676b), // granit slate
+      new THREE.Color(0xb0a698), // kerikil terang
+    ];
+    let pebbleIdx = 0;
+    let mossIdx = 0;
     for (let i = 0; i < rockSpots.length; i++) {
       const [rx, rz, sc] = rockSpots[i];
+      const yaw = i * 1.17;
+      // Batu utama pipih membulat seperti batu kali alami
       scratch.position.set(rx, 0.14 * sc, rz);
-      scratch.rotation.set(0, i * 0.95, 0);
-      scratch.scale.set(sc * 1.2, sc * 0.68, sc);
+      scratch.rotation.set((i % 3 - 1) * 0.12, yaw, ((i * 2) % 3 - 1) * 0.1);
+      scratch.scale.set(sc * 1.28, sc * 0.62, sc * 1.02);
       scratch.updateMatrix();
       rockInst.setMatrixAt(i, scratch.matrix);
-      rockInst.setColorAt(i, i % 2 === 0 ? rockToneA : rockToneB);
+      rockInst.setColorAt(i, rockPalette[i % rockPalette.length]);
+
+      // 2 batu pendamping lebih kecil bertumpuk natural di sisi batu utama
+      for (let p = 0; p < 2; p++) {
+        const ang = yaw + (p === 0 ? 1.15 : -1.35);
+        const dist = 0.34 * sc + p * 0.08;
+        const psc = sc * (p === 0 ? 0.82 : 0.62);
+        scratch.position.set(
+          rx + Math.cos(ang) * dist,
+          0.09 * psc,
+          rz + Math.sin(ang) * dist
+        );
+        scratch.rotation.set(0.15 * (p + 1), ang * 1.4, -0.1);
+        scratch.scale.set(psc * 1.2, psc * 0.56, psc * 0.92);
+        scratch.updateMatrix();
+        pebbleInst.setMatrixAt(pebbleIdx, scratch.matrix);
+        pebbleInst.setColorAt(pebbleIdx, rockPalette[(i + p + 1) % rockPalette.length]);
+        pebbleIdx++;
+      }
+
+      // Aksen lumut lembut di puncak separuh batu sungai
+      if (i % 2 === 0 && mossIdx < mossInst.count) {
+        scratch.position.set(rx - 0.06 * sc, 0.25 * sc, rz + 0.04 * sc);
+        scratch.rotation.set(0, yaw, 0);
+        scratch.scale.set(sc * 0.82, sc * 0.28, sc * 0.68);
+        scratch.updateMatrix();
+        mossInst.setMatrixAt(mossIdx++, scratch.matrix);
+      }
+
       const halfX = 0.42 * sc;
       const halfZ = 0.36 * sc;
       this.colliders.push({
@@ -241,7 +293,10 @@ export class FishingPondBuilder {
     }
     rockInst.instanceMatrix.needsUpdate = true;
     if (rockInst.instanceColor) rockInst.instanceColor.needsUpdate = true;
-    this.group.add(rockInst);
+    pebbleInst.instanceMatrix.needsUpdate = true;
+    if (pebbleInst.instanceColor) pebbleInst.instanceColor.needsUpdate = true;
+    mossInst.instanceMatrix.needsUpdate = true;
+    this.group.add(rockInst, pebbleInst, mossInst);
 
     // 5. Rumpun semak & alang-alang tepi danau (InstancedMesh tunggal, nol shadow caster)
     this.reedMat = new THREE.MeshStandardMaterial({ color: 0x3f8f47, roughness: 0.86 });
@@ -315,6 +370,16 @@ export class FishingPondBuilder {
       plank.receiveShadow = true;
       dockGroup.add(plank);
     }
+
+    // Ramp kayu landai lebar di pangkal barat dermaga (X = 3.95..4.78) agar pemain bisa naik mulus
+    const rampLen = DOCK_DECK_START_X - DOCK_RAMP_START_X;
+    const rampGeo = new THREE.BoxGeometry(rampLen + 0.08, 0.07, 1.88);
+    const ramp = new THREE.Mesh(rampGeo, plankMat);
+    ramp.position.set((DOCK_RAMP_START_X + DOCK_DECK_START_X) * 0.5 - 5.8, DOCK_DECK_Y * 0.46, 0);
+    ramp.rotation.z = Math.atan2(DOCK_DECK_Y, rampLen);
+    ramp.castShadow = true;
+    ramp.receiveShadow = true;
+    dockGroup.add(ramp);
 
     // Pagar sandaran kayu rendah di sisi utara dermaga + tiang lentera hangat
     const railPostGeo = new THREE.BoxGeometry(0.09, 0.72, 0.09);
@@ -533,11 +598,11 @@ export class FishingPondBuilder {
     }
     this.group.add(this.sparkleGroup);
 
-    // 8. Trigger interaktif mencakup tepi depan dermaga & area danau sekitarnya
-    //    (diperluas ke X = 3.9..6.9 agar pemain cukup berdiri tepat di tepi dermaga tanpa menembus papan kayu)
+    // 8. Trigger interaktif diposisikan persis di atas dek jembatan dermaga (X = 4.78..6.84, Z = -3.06..-1.34)
+    //    agar tombol Mancing hanya muncul saat pemain sudah naik ke dermaga dan langsung hilang begitu menjauh.
     const triggerMat = new THREE.MeshBasicMaterial({ visible: false });
-    const trigger = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.2, 3.4), triggerMat);
-    trigger.position.set(5.35, 1.1, -2.2);
+    const trigger = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.8, 1.72), triggerMat);
+    trigger.position.set(5.81, 1.15, -2.2);
     tagInteractable(trigger, {
       id: 'left_lot_fishing_spot',
       kind: 'left_lot_fishing_spot',
@@ -546,16 +611,18 @@ export class FishingPondBuilder {
     this.group.add(trigger);
     this.interactables.push(trigger);
 
-    // 9. Collider solid dermaga & badan air danau:
-    //    Karena kaki pemain di Lahan Kiri berjalan di Y = 0 sedangkan papan dermaga berada di Y = +0.28,
-    //    seluruh badan/tiang/pagar dermaga dibuat solid agar kaki tidak menembus papan kayu maupun air.
+    // 9. Collider solid tepi dermaga & badan air danau:
+    //    Mulut ramp (X = 3.95..5.05) terbuka lapang & dek dermaga (X = 4.78..6.84, Z = -3.06..-1.34)
+    //    BISA DINAIKI mulus lewat getDockWalkableY(); sisi pagar utara, tepi selatan air, & ujung timur solid.
     this.colliders.push(
-      // Dermaga / jembatan mancing solid (X = 4.78..6.9, Z = -3.18..-1.22)
-      { minX: 4.78, maxX: 6.9, minZ: -3.18, maxZ: -1.22, floor: 1 },
+      // Pagar & tepi utara dermaga (solid di luar koridor papan, mulai setelah mulut ramp)
+      { minX: 5.05, maxX: 6.92, minZ: -3.38, maxZ: -3.06, floor: 1 },
+      // Tepi selatan dermaga (solid di luar koridor papan agar tidak jatuh ke air)
+      { minX: 5.05, maxX: 6.92, minZ: -1.34, maxZ: -1.02, floor: 1 },
       // Bagian utara dermaga sampai pojok
       { minX: 5.35, maxX: LAKE_MAX_X, minZ: LAKE_MIN_Z, maxZ: -3.18, floor: 1 },
-      // Air di depan ujung timur dermaga
-      { minX: 6.9, maxX: LAKE_MAX_X, minZ: -3.18, maxZ: -1.22, floor: 1 },
+      // Air di depan ujung timur dermaga (solid tepat di ujung papan)
+      { minX: 6.84, maxX: LAKE_MAX_X, minZ: -3.18, maxZ: -1.22, floor: 1 },
       // Bagian selatan dermaga sampai tepi jalan kampung
       { minX: 5.35, maxX: LAKE_MAX_X, minZ: -1.22, maxZ: LAKE_MAX_Z + 0.15, floor: 1 }
     );

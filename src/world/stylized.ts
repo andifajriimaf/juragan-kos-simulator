@@ -15,10 +15,58 @@ export function getTextureMaxAnisotropy(): number {
 }
 
 let textureQualityScale = 1;
+let maxProceduralTextureSize = 768;
 
 /** Skala resolusi tekstur prosedural (1 = standar HP, 1.5 = desktop lebih tajam). */
 export function setTextureQualityScale(scale: number) {
   textureQualityScale = Math.max(0.5, Math.min(2, scale));
+}
+
+/**
+ * Batas maksimum dimensi (lebar/tinggi piksel) tekstur prosedural kanvas.
+ * Di perangkat mobile/iOS (RAM 3–4 GB), dibatasi 256 px agar VRAM tetap hemat
+ * tanpa menurunkan `pixelRatio` renderer.
+ */
+export function setMaxProceduralTextureSize(maxDim: number) {
+  maxProceduralTextureSize = Math.max(64, Math.min(1024, Math.floor(maxDim || 256)));
+}
+
+export function getMaxProceduralTextureSize(): number {
+  return maxProceduralTextureSize;
+}
+
+/** Hitung dimensi kanvas akhir dengan menghormati `scale` dan batas maksimum `maxDim` (rasio aspek tetap). */
+export function computeProceduralCanvasDimensions(
+  w: number,
+  h: number,
+  scale = textureQualityScale,
+  maxDim = maxProceduralTextureSize
+): { cw: number; ch: number; scaleX: number; scaleY: number } {
+  const safeW = Math.max(1, w);
+  const safeH = Math.max(1, h);
+  let cw = Math.max(16, Math.round(safeW * scale));
+  let ch = Math.max(16, Math.round(safeH * scale));
+  const longest = Math.max(cw, ch);
+  if (longest > maxDim) {
+    const ratio = maxDim / longest;
+    cw = Math.max(16, Math.round(cw * ratio));
+    ch = Math.max(16, Math.round(ch * ratio));
+  }
+  return { cw, ch, scaleX: cw / safeW, scaleY: ch / safeH };
+}
+
+const proceduralTexCache = new Map<string, THREE.CanvasTexture>();
+
+function getOrCreateCachedTex(
+  key: string,
+  create: () => THREE.CanvasTexture
+): THREE.CanvasTexture {
+  const existing = proceduralTexCache.get(key);
+  if (existing) return existing;
+  const tex = create();
+  tex.userData.shared = true;
+  proceduralTexCache.set(key, tex);
+  return tex;
 }
 
 function createCanvasTex(
@@ -29,16 +77,14 @@ function createCanvasTex(
   repeatY = 1
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  const s = textureQualityScale;
-  const cw = Math.max(16, Math.round(w * s));
-  const ch = Math.max(16, Math.round(h * s));
+  const { cw, ch, scaleX, scaleY } = computeProceduralCanvasDimensions(w, h);
   canvas.width = cw;
   canvas.height = ch;
   const ctx = canvas.getContext('2d')!;
   // Gambar di koordinat logis (w×h) lalu di-transform: pola, kerapatan butiran, &
-  // ketebalan garis tetap sama persis, hanya resolusi kanvasnya yang naik — jadi
-  // tepi tekstur lebih tajam tanpa mengubah tampilan/kerapatan tekstur.
-  if (s !== 1) ctx.scale(s, s);
+  // ketebalan garis tetap sama persis, hanya resolusi kanvasnya yang disesuaikan dengan
+  // budget VRAM perangkat.
+  if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
   draw(ctx, w, h);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -60,11 +106,12 @@ function makeProceduralRand(seed: number): () => number {
   };
 }
 
-export function makeGrassTexture(): THREE.CanvasTexture {
-  return createCanvasTex(
-    512,
-    512,
-    (ctx, w, h) => {
+export function makeGrassTexture(repX = 18, repY = 18): THREE.CanvasTexture {
+  return getOrCreateCachedTex(`grass|${repX}|${repY}`, () =>
+    createCanvasTex(
+      512,
+      512,
+      (ctx, w, h) => {
       const rand = makeProceduralRand(20260412);
       // Gambar satu objek di posisi x,y lalu ulangi salinannya di tepi kanvas
       // yang berlawanan supaya tekstur rumput mulus saat diulang 18×18.
@@ -180,14 +227,16 @@ export function makeGrassTexture(): THREE.CanvasTexture {
           ctx.fill();
         });
       }
-    },
-    18,
-    18
+      },
+      repX,
+      repY
+    )
   );
 }
 
 export function makeAsphaltTexture(repX = 22, repY = 1, withEdgeLines = true): THREE.CanvasTexture {
-  const tex = createCanvasTex(
+  return getOrCreateCachedTex(`asphalt|${repX}|${repY}|${withEdgeLines ? 1 : 0}`, () => {
+    const tex = createCanvasTex(
     1024,
     512,
     (ctx, w, h) => {
@@ -351,15 +400,19 @@ export function makeAsphaltTexture(repX = 22, repY = 1, withEdgeLines = true): T
     repX,
     repY
   );
-  tex.anisotropy = maxTexAnisotropy;
-  return tex;
+    tex.anisotropy = maxTexAnisotropy;
+    return tex;
+  });
 }
 
 export function makeAsphaltBumpTexture(repX = 22, repY = 1): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d')!;
+  return getOrCreateCachedTex(`asphaltBump|${repX}|${repY}`, () => {
+    const canvas = document.createElement('canvas');
+    const { cw, ch, scaleX, scaleY } = computeProceduralCanvasDimensions(512, 512, 1);
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx = canvas.getContext('2d')!;
+    if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
   ctx.fillStyle = '#787878';
   ctx.fillRect(0, 0, 512, 512);
   // Dense crisp pebble relief + dark aggregate pore pits
@@ -397,11 +450,13 @@ export function makeAsphaltBumpTexture(repX = 22, repY = 1): THREE.CanvasTexture
     ctx.stroke();
   }
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.NoColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repX, repY);
   tex.anisotropy = maxTexAnisotropy;
   return tex;
+  });
 }
 
 const asphaltRoughnessCache = new Map<string, THREE.CanvasTexture>();
@@ -416,11 +471,13 @@ export function makeAsphaltRoughnessTexture(repX = 20, repY = 2): THREE.CanvasTe
   if (cached) return cached;
 
   const size = 256;
+  const { cw, ch, scaleX, scaleY } = computeProceduralCanvasDimensions(size, size, 1);
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = cw;
+  canvas.height = ch;
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
     const rand = makeProceduralRand(8821);
     ctx.fillStyle = '#e0e0e0';
     ctx.fillRect(0, 0, size, size);
@@ -454,10 +511,13 @@ export function makeAsphaltRoughnessTexture(repX = 20, repY = 2): THREE.CanvasTe
 }
 
 export function makePuddleTexture(): THREE.CanvasTexture {
+  return getOrCreateCachedTex('puddle', () => {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
+  const { cw, ch, scaleX, scaleY } = computeProceduralCanvasDimensions(512, 512, 1);
+  canvas.width = cw;
+  canvas.height = ch;
   const ctx = canvas.getContext('2d')!;
+  if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
   ctx.clearRect(0, 0, 512, 512);
 
   // Build organic irregular multi-lobed puddle silhouette using harmonic polar radius
@@ -528,8 +588,11 @@ export function makePuddleTexture(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = maxTexAnisotropy;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.anisotropy = 1;
   return tex;
+  });
 }
 
 export function makeWarmFloorTexture(
@@ -539,7 +602,8 @@ export function makeWarmFloorTexture(
   repeatX = 6,
   repeatY = 3
 ): THREE.CanvasTexture {
-  return createCanvasTex(
+  return getOrCreateCachedTex(`warmFloor|${base}|${alt}|${grout}|${repeatX}|${repeatY}`, () =>
+    createCanvasTex(
     512,
     512,
     (ctx, w, h) => {
@@ -620,11 +684,12 @@ export function makeWarmFloorTexture(
     },
     repeatX,
     repeatY
-  );
+  ));
 }
 
-export function makeRoofTexture(): THREE.CanvasTexture {
-  return createCanvasTex(
+export function makeRoofTexture(repX = 8, repY = 3): THREE.CanvasTexture {
+  return getOrCreateCachedTex(`roof|${repX}|${repY}`, () =>
+    createCanvasTex(
     256,
     256,
     (ctx, w, h) => {
@@ -678,9 +743,9 @@ export function makeRoofTexture(): THREE.CanvasTexture {
         ctx.fillRect(rand() * w, rand() * h, 1.6, 1.6);
       }
     },
-    8,
-    3
-  );
+    repX,
+    repY
+  ));
 }
 
 const kosRoofTextureCache: Partial<Record<KosThemeId, THREE.CanvasTexture>> = {};
@@ -986,7 +1051,8 @@ function drawKosWallTexture(
 }
 
 export function makeNeutralWallTexture(): THREE.CanvasTexture {
-  return createCanvasTex(
+  return getOrCreateCachedTex('neutralWall', () =>
+    createCanvasTex(
     512,
     512,
     (ctx, w, h) => {
@@ -1008,11 +1074,12 @@ export function makeNeutralWallTexture(): THREE.CanvasTexture {
     },
     4,
     2
-  );
+  ));
 }
 
 export function makeWallTexture(): THREE.CanvasTexture {
-  return createCanvasTex(
+  return getOrCreateCachedTex('wall', () =>
+    createCanvasTex(
     512,
     512,
     (ctx, w, h) => {
@@ -1067,11 +1134,12 @@ export function makeWallTexture(): THREE.CanvasTexture {
     },
     4,
     2
-  );
+  ));
 }
 
 export function makeWoodTexture(base = '#874f26', grain = '#633516'): THREE.CanvasTexture {
-  return createCanvasTex(
+  return getOrCreateCachedTex(`wood|${base}|${grain}`, () =>
+    createCanvasTex(
     256,
     256,
     (ctx, w, h) => {
@@ -1138,7 +1206,7 @@ export function makeWoodTexture(base = '#874f26', grain = '#633516'): THREE.Canv
     },
     2,
     2
-  );
+  ));
 }
 
 /** Tekstur bata merah ekspos khas pagar & pilar kos Indonesia (256×256 ringan untuk HP). */
@@ -1149,6 +1217,7 @@ export function makeBrickTexture(
   repX = 1.5,
   repY = 3.5
 ): THREE.CanvasTexture {
+  return getOrCreateCachedTex(`brick|${base}|${alt}|${mortar}|${repX}|${repY}`, () => {
   const texture = createCanvasTex(
     256,
     256,
@@ -1183,6 +1252,7 @@ export function makeBrickTexture(
   // Mortar lebih terang dari bata, tapi di dunia nyata mortar masuk (rendah) — balik reliefnya.
   texture.userData.reliefInvert = true;
   return texture;
+  });
 }
 
 /**
@@ -1190,6 +1260,7 @@ export function makeBrickTexture(
  * bata pudar belang, mortar kotor retak, rembesan hujan dari atas, & lumut lembap di bawah.
  */
 export function makeAbandonedBrickTexture(repX = 1.5, repY = 3.5): THREE.CanvasTexture {
+  return getOrCreateCachedTex(`abandonedBrick|${repX}|${repY}`, () => {
   const texture = createCanvasTex(
     256,
     256,
@@ -1269,11 +1340,13 @@ export function makeAbandonedBrickTexture(repX = 1.5, repY = 3.5): THREE.CanvasT
   );
   texture.userData.reliefInvert = true;
   return texture;
+  });
 }
 
 /** Tekstur dinding kos terbengkalai (plester retak, rembesan hujan, lumut bawah, & bata kelupas — 256×256 ringan untuk HP). */
 export function makeAbandonedWallTexture(): THREE.CanvasTexture {
-  return createCanvasTex(
+  return getOrCreateCachedTex('abandonedWall', () =>
+    createCanvasTex(
     256,
     256,
     (ctx, w, h) => {
@@ -1350,12 +1423,13 @@ export function makeAbandonedWallTexture(): THREE.CanvasTexture {
     },
     2,
     1
-  );
+  ));
 }
 
 /** Tekstur lantai teras semen kasar retak untuk kondisi awal terbengkalai (256×256 ringan untuk HP). */
 export function makeCrackedCementTexture(): THREE.CanvasTexture {
-  return createCanvasTex(
+  return getOrCreateCachedTex('crackedCement', () =>
+    createCanvasTex(
     256,
     256,
     (ctx, w, h) => {
@@ -1387,5 +1461,27 @@ export function makeCrackedCementTexture(): THREE.CanvasTexture {
     },
     4,
     1.5
-  );
+  ));
+}
+
+/** Bersihkan seluruh cache tekstur prosedural stylized saat teardown dunia. */
+export function disposeStylizedTextures(): void {
+  const seen = new Set<THREE.CanvasTexture>();
+  const release = (tex: THREE.CanvasTexture | undefined) => {
+    if (!tex || seen.has(tex)) return;
+    seen.add(tex);
+    tex.dispose();
+  };
+  for (const tex of proceduralTexCache.values()) release(tex);
+  proceduralTexCache.clear();
+  for (const tex of asphaltRoughnessCache.values()) release(tex);
+  asphaltRoughnessCache.clear();
+  for (const key of Object.keys(kosRoofTextureCache) as KosThemeId[]) {
+    release(kosRoofTextureCache[key]);
+    delete kosRoofTextureCache[key];
+  }
+  for (const key of Object.keys(kosWallTextureCache) as KosThemeId[]) {
+    release(kosWallTextureCache[key]);
+    delete kosWallTextureCache[key];
+  }
 }

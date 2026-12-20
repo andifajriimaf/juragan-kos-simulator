@@ -2,7 +2,12 @@
 // Bebas DOM & Three.js agar mudah dites dan backward-compatible dengan save lama.
 
 import type { GameState } from '../../types.ts';
-import { getTotalFishInBag } from './fishingRules.ts';
+import { depositAllFishFromBagToShippingBin, getTotalFishInBag } from './fishingRules.ts';
+import { depositAllGardenHarvestFromBagToShippingBin, getTotalGardenHarvestInBag } from './gardenRules.ts';
+import {
+  depositAllExpansionHarvestFromBagToShippingBin,
+  getTotalExpansionHarvestInBag,
+} from './leftLotExpansionRules.ts';
 
 export type BagLevel = 1 | 2 | 3;
 
@@ -73,7 +78,54 @@ export function getBagCapacity(state: GameState): number {
 }
 
 export function getBagUsedCount(state: GameState): number {
-  return getTotalFishInBag(state, false);
+  return (
+    getTotalFishInBag(state, false) +
+    getTotalGardenHarvestInBag(state) +
+    getTotalExpansionHarvestInBag(state)
+  );
+}
+
+/** Jumlah total item yang bisa disetor ke Kotak Kirim (ikan segar + panen kebun + panen ekspansi/olahan). */
+export function getTotalShippableInBag(state: GameState): number {
+  return (
+    getTotalFishInBag(state, true) +
+    getTotalGardenHarvestInBag(state) +
+    getTotalExpansionHarvestInBag(state)
+  );
+}
+
+export interface BagShipAllResult {
+  readonly ok: boolean;
+  readonly totalMoved: number;
+  readonly fishMoved: number;
+  readonly gardenMoved: number;
+  readonly expansionMoved: number;
+  readonly reason?: string;
+}
+
+/** Setor seluruh hasil panen kebun, hasil ekspansi/olahan, & ikan segar dari Tas ke Kotak Kirim sekaligus. */
+export function depositAllFromBagToShippingBin(state: GameState): BagShipAllResult {
+  const fishRes = depositAllFishFromBagToShippingBin(state);
+  const gardenRes = depositAllGardenHarvestFromBagToShippingBin(state);
+  const expRes = depositAllExpansionHarvestFromBagToShippingBin(state);
+  const totalMoved = fishRes.totalMoved + gardenRes.totalMoved + expRes.totalMoved;
+  if (totalMoved <= 0) {
+    return {
+      ok: false,
+      totalMoved: 0,
+      fishMoved: 0,
+      gardenMoved: 0,
+      expansionMoved: 0,
+      reason: 'Tidak ada hasil panen atau ikan segar di Tas untuk disetor.',
+    };
+  }
+  return {
+    ok: true,
+    totalMoved,
+    fishMoved: fishRes.totalMoved,
+    gardenMoved: gardenRes.totalMoved,
+    expansionMoved: expRes.totalMoved,
+  };
 }
 
 export function getBagStatus(state: GameState): BagStatus {
@@ -101,7 +153,7 @@ export function hasBagSpace(state: GameState, needed = 1): BagSpaceCheck {
   if (status.used + req > status.capacity) {
     return {
       ok: false,
-      reason: `Tas penuh (${status.used}/${status.capacity})! Setor dulu ke Kotak Kirim / Warung Pecel atau upgrade Tas di Toko.`,
+      reason: `Tas penuh (${status.used}/${status.capacity})! Setor dulu ke Kotak Kirim atau upgrade Tas.`,
       status,
     };
   }

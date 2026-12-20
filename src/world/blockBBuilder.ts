@@ -468,9 +468,19 @@ export function buildBlockBExpansionGroup(
   host.addBox(12.8, 0.56, 0.22, bx, 3.05, -1.18, steelMat, host.blockBLuxGroup);
   host.addBox(12.6, 0.07, 0.07, bx, 2.77, -1.08, ledStripMat, host.blockBLuxGroup);
   host.addBox(12.8, 0.06, 0.24, bx, 3.34, -1.16, goldMat, host.blockBLuxGroup);
-  for (let sx = -5.8; sx <= 5.8; sx += 0.34) {
-    host.addBox(0.11, 0.44, 0.09, bx + sx, 3.05, -1.06, teakMat, host.blockBLuxGroup);
+  const luxSlatXs: number[] = [];
+  for (let sx = -5.8; sx <= 5.8; sx += 0.34) luxSlatXs.push(sx);
+  const luxSlatInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.44, 0.09), teakMat, luxSlatXs.length);
+  luxSlatInst.name = 'blockb-lux-slats-instanced';
+  luxSlatInst.userData.noOcclusion = true;
+  const slatDummy = new THREE.Object3D();
+  for (let i = 0; i < luxSlatXs.length; i++) {
+    slatDummy.position.set(bx + luxSlatXs[i], 3.05, -1.06);
+    slatDummy.updateMatrix();
+    luxSlatInst.setMatrixAt(i, slatDummy.matrix);
   }
+  luxSlatInst.instanceMatrix.needsUpdate = true;
+  host.blockBLuxGroup.add(luxSlatInst);
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
     host.addBox(0.42, 2.9, 0.42, bx + px, 1.52, -1.25, marbleMat, host.blockBLuxGroup);
     host.addBox(0.48, 0.14, 0.48, bx + px, 0.16, -1.25, steelMat, host.blockBLuxGroup);

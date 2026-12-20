@@ -1,7 +1,8 @@
 import type { GameState, GlobalUpgradeType, LaundryState, PlayerAppearance, RoomState, TrashSpotState } from '../../types.ts';
 import { computeRoomRent, WALL_PAINT_CATALOG } from '../../data/data.ts';
 import { createEmptyFurniture, createEmptyInventory, migrateFurniture } from '../core/furniture.ts';
-import { SAVE_BACKUP_KEYS, SAVE_KEY } from './saveBackup.ts';
+import { SAVE_BACKUP_KEYS, SAVE_KEY, type SaveStorage } from './saveBackup.ts';
+import { getDefaultSaveStorage } from './saveStorage.ts';
 import { clearCheckpoint, stripLegacyCheckpoint, writeCheckpoint, type CheckpointStorage } from './checkpoint.ts';
 import { DIFFICULTY_PRESETS, isDifficultyId, type DifficultyId } from '../core/difficulty.ts';
 import { applyVersionedSaveMigrations, CURRENT_SAVE_VERSION, detectSaveVersion } from './saveMigration.ts';
@@ -32,7 +33,7 @@ export const GUIDE_STORAGE_KEYS = [
 ] as const;
 
 /** Hapus seluruh save utama, backup, checkpoint bab, dan penanda panduan sekaligus. */
-export function clearAllSaveProgress(storage: CheckpointStorage = localStorage): void {
+export function clearAllSaveProgress(storage: CheckpointStorage = getDefaultSaveStorage()): void {
   try {
     storage.removeItem(SAVE_KEY);
     for (const bk of SAVE_BACKUP_KEYS) storage.removeItem(bk);
@@ -195,12 +196,12 @@ export function createInitialState(difficulty: DifficultyId = 'normal'): GameSta
   };
 }
 
-export function loadState(): GameState | null {
+export function loadState(storage: SaveStorage = getDefaultSaveStorage()): GameState | null {
   let candidates: (string | null)[] = [];
   try {
     candidates = [
-      localStorage.getItem(SAVE_KEY),
-      ...SAVE_BACKUP_KEYS.map((k) => localStorage.getItem(k)),
+      storage.getItem(SAVE_KEY),
+      ...SAVE_BACKUP_KEYS.map((k) => storage.getItem(k)),
     ];
   } catch {
     return null;
@@ -208,7 +209,7 @@ export function loadState(): GameState | null {
   for (const raw of candidates) {
     if (!raw) continue;
     const state = migrateSave(raw);
-    if (state) return migrateLegacyCheckpoint(state);
+    if (state) return migrateLegacyCheckpoint(state, storage);
   }
   return null;
 }
@@ -217,10 +218,10 @@ export function loadState(): GameState | null {
  * Save lama menaruh salinan SELURUH state di dalam state (`chapterCheckpointJson`).
  * Pindahkan ke kunci sendiri sekali, lalu bersihkan dari state supaya save tidak dobel.
  */
-export function migrateLegacyCheckpoint(state: GameState): GameState {
+export function migrateLegacyCheckpoint(state: GameState, storage: CheckpointStorage = getDefaultSaveStorage()): GameState {
   if (!state.chapterCheckpointJson) return state;
   try {
-    writeCheckpoint(localStorage, state.chapterCheckpointLevel ?? 1, state.chapterCheckpointJson);
+    writeCheckpoint(storage, state.chapterCheckpointLevel ?? 1, state.chapterCheckpointJson);
   } catch {
     /* storage penuh: tetap lanjut tanpa checkpoint */
   }

@@ -82,9 +82,19 @@ export function buildFloor2BlockAGroup(
   host.secondFloorGroup.add(host.floor2BasePillars);
   host.addBox(12.2, 0.08, 0.08, 0, floor2Y + 0.98, -1.22, darkWoodMat, host.secondFloorGroup);
   host.addBox(12.2, 0.05, 0.05, 0, floor2Y + 0.52, -1.22, steelMat, host.secondFloorGroup);
-  for (let bx = -5.8; bx <= 5.8; bx += 0.65) {
-    host.addBox(0.05, 0.92, 0.05, bx, floor2Y + 0.5, -1.22, steelMat, host.secondFloorGroup);
+  const balusterXs: number[] = [];
+  for (let bx = -5.8; bx <= 5.8; bx += 0.65) balusterXs.push(bx);
+  const balusterInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.92, 0.05), steelMat, balusterXs.length);
+  balusterInst.name = 'floor2-balusters-instanced';
+  balusterInst.userData.noOcclusion = true;
+  const balDummy = new THREE.Object3D();
+  for (let i = 0; i < balusterXs.length; i++) {
+    balDummy.position.set(balusterXs[i], floor2Y + 0.5, -1.22);
+    balDummy.updateMatrix();
+    balusterInst.setMatrixAt(i, balDummy.matrix);
   }
+  balusterInst.instanceMatrix.needsUpdate = true;
+  host.secondFloorGroup.add(balusterInst);
   // Realistic exterior staircase on the left side with side stringers, handrails & balusters on BOTH sides!
   const railMat = host.mat(0x1f2937, 0.45);
   const stairRunZ = 1.5 - 10 * 0.28; // -1.3

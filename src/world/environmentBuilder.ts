@@ -37,6 +37,8 @@ export interface EnvironmentBuilderHost {
   laundryExpansionLotGroup?: THREE.Group | null;
   neighborRoofSnowCaps?: NeighborRoofSnowRefs | null;
   neighborRoofRunoff?: NeighborRoofRunoffRefs | null;
+  porchBulbMats?: THREE.MeshStandardMaterial[];
+  porchLights?: THREE.PointLight[];
   addRainWetExt?(mat: THREE.Material | null | undefined): void;
   mat(color: number, roughness?: number, map?: THREE.Texture, mutable?: boolean): THREE.MeshStandardMaterial;
   addBox(
@@ -61,6 +63,7 @@ export function buildEnvironmentWorld(host: EnvironmentBuilderHost): void {
   buildGrassAndDistant(host, neighborSnowCaps);
   buildRoadAndSidewalks(host);
   buildStreetBarriersAndPortal(host);
+  buildLahanUsahaAlley(host);
   buildExpansionLots(host);
   // Neighboring realistic Indonesian houses across the street (z=22.9)
   const roofTex = makeRoofTexture();
@@ -103,24 +106,53 @@ function buildGrassAndDistant(host: EnvironmentBuilderHost, neighborSnowCaps: TH
     [16, -30, 1.15], [26, -28, 1.05], [36, -25, 1.1], [44, -22, 1.05],
     [-40, -10, 1.1], [-38, 2, 1.0], [44, -8, 1.1], [46, 4, 1.0],
   ];
+  const crownOffsets: readonly [number, number, number, number, number, number][] = [
+    [0, 2.75, 0, 1.35, 1.0, 1.3],
+    [-0.75, 2.45, 0.35, 0.92, 0.78, 0.9],
+    [0.72, 2.52, -0.3, 0.95, 0.8, 0.92],
+    [0.12, 3.35, 0.1, 0.85, 0.72, 0.85],
+  ];
+  const instDummy = new THREE.Object3D();
+  const distTrunkInst = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.16, 0.24, 2.4, 7),
+    distTrunkMat,
+    distantTrees.length
+  );
+  distTrunkInst.name = 'distant-tree-trunks-instanced';
+  distTrunkInst.userData.noOcclusion = true;
   const distCrownGeo = new THREE.SphereGeometry(1, 10, 8);
+  const crownCounts = [0, 0, 0];
+  for (let ti = 0; ti < distantTrees.length; ti++) {
+    crownCounts[ti % distLeafMats.length] += crownOffsets.length;
+  }
+  const distCrownInsts = distLeafMats.map((leafMat, mi) => {
+    const inst = new THREE.InstancedMesh(distCrownGeo, leafMat, crownCounts[mi]);
+    inst.name = `distant-tree-crowns-instanced-${mi}`;
+    inst.userData.noOcclusion = true;
+    return inst;
+  });
+  const crownWriteIdx = [0, 0, 0];
   distantTrees.forEach(([tx, tz, sc], ti) => {
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * sc, 0.24 * sc, 2.4 * sc, 7), distTrunkMat);
-    trunk.position.set(tx, 1.2 * sc, tz);
-    host.scene.add(trunk);
-    const leafMat = distLeafMats[ti % distLeafMats.length];
-    for (const [ox, oy, oz, rx, ry, rz] of [
-      [0, 2.75, 0, 1.35, 1.0, 1.3],
-      [-0.75, 2.45, 0.35, 0.92, 0.78, 0.9],
-      [0.72, 2.52, -0.3, 0.95, 0.8, 0.92],
-      [0.12, 3.35, 0.1, 0.85, 0.72, 0.85],
-    ]) {
-      const crown = new THREE.Mesh(distCrownGeo, leafMat);
-      crown.position.set(tx + ox * sc, oy * sc, tz + oz * sc);
-      crown.scale.set(rx * sc, ry * sc, rz * sc);
-      host.scene.add(crown);
+    instDummy.position.set(tx, 1.2 * sc, tz);
+    instDummy.rotation.set(0, 0, 0);
+    instDummy.scale.set(sc, sc, sc);
+    instDummy.updateMatrix();
+    distTrunkInst.setMatrixAt(ti, instDummy.matrix);
+    const matIdx = ti % distLeafMats.length;
+    const crownInst = distCrownInsts[matIdx];
+    for (const [ox, oy, oz, rx, ry, rz] of crownOffsets) {
+      instDummy.position.set(tx + ox * sc, oy * sc, tz + oz * sc);
+      instDummy.scale.set(rx * sc, ry * sc, rz * sc);
+      instDummy.updateMatrix();
+      crownInst.setMatrixAt(crownWriteIdx[matIdx]++, instDummy.matrix);
     }
   });
+  distTrunkInst.instanceMatrix.needsUpdate = true;
+  host.scene.add(distTrunkInst);
+  for (const crownInst of distCrownInsts) {
+    crownInst.instanceMatrix.needsUpdate = true;
+    host.scene.add(crownInst);
+  }
   const distantHouses: [number, number, number, number][] = [
     [-28, -22, 6.2, 4.4], [-14, -24, 7.0, 4.8], [6, -25, 6.8, 4.6], [26, -23, 6.4, 4.5],
     [-34, -14, 5.8, 4.2], [43.5, -14, 6.2, 4.4],
@@ -219,47 +251,80 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
   host.addBox(160, 0.12, 1.65, 0, 0.06, 6.9, kosSidewalkMat, host.scene, false, true);
   host.addBox(160, 0.12, 3.5, 0, 0.06, 16.47, oppSidewalkMat, host.scene, false, true);
 
-  // Stormwater iron drainage grates (besi selokan) flush along both curbs
+  // Stormwater iron drainage grates (besi selokan) flush along both curbs — instanced (32 meshes -> 2 draw calls)
   const grateFrameMat = host.mat(0x334155, 0.6);
   const grateSlotMat = host.mat(0x0f172a, 0.9);
-  for (const gx of [-15, -6.5, 6.5, 16]) {
-    for (const gz of [8.02, 14.42]) {
-      host.addBox(0.76, 0.02, 0.34, gx, 0.015, gz, grateFrameMat, host.scene, false, true);
-      host.addBox(0.62, 0.024, 0.05, gx, 0.016, gz - 0.08, grateSlotMat, host.scene, false, false);
-      host.addBox(0.62, 0.024, 0.05, gx, 0.016, gz, grateSlotMat, host.scene, false, false);
-      host.addBox(0.62, 0.024, 0.05, gx, 0.016, gz + 0.08, grateSlotMat, host.scene, false, false);
+  const grateXs = [-15, -6.5, 6.5, 16];
+  const grateZs = [8.02, 14.42];
+  const roadDummy = new THREE.Object3D();
+  const grateFrameInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.76, 0.02, 0.34),
+    grateFrameMat,
+    grateXs.length * grateZs.length
+  );
+  grateFrameInst.name = 'road-grate-frames-instanced';
+  grateFrameInst.receiveShadow = true;
+  grateFrameInst.userData.noOcclusion = true;
+  const grateSlotInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.62, 0.024, 0.05),
+    grateSlotMat,
+    grateXs.length * grateZs.length * 3
+  );
+  grateSlotInst.name = 'road-grate-slots-instanced';
+  grateSlotInst.userData.noOcclusion = true;
+  let gfIdx = 0;
+  let gsIdx = 0;
+  for (const gx of grateXs) {
+    for (const gz of grateZs) {
+      roadDummy.position.set(gx, 0.015, gz);
+      roadDummy.updateMatrix();
+      grateFrameInst.setMatrixAt(gfIdx++, roadDummy.matrix);
+      for (const dz of [-0.08, 0, 0.08]) {
+        roadDummy.position.set(gx, 0.016, gz + dz);
+        roadDummy.updateMatrix();
+        grateSlotInst.setMatrixAt(gsIdx++, roadDummy.matrix);
+      }
     }
   }
+  grateFrameInst.instanceMatrix.needsUpdate = true;
+  grateSlotInst.instanceMatrix.needsUpdate = true;
+  host.scene.add(grateFrameInst, grateSlotInst);
 
   // Iconic Indonesian Black-and-White painted curbs on BOTH sides of the road (Kanstin Hitam-Putih!)
+  // InstancedMesh cuts 186 individual curb draw calls down to 2.
   const curbBlack = host.mat(0x27272a, 0.8);
   const curbWhite = host.mat(0xf8fafc, 0.8);
+  const curbGeo = new THREE.BoxGeometry(0.95, 0.18, 0.24);
+  let blackCount = 0;
+  let whiteCount = 0;
   for (let i = -46; i <= 46; i++) {
-    host.addBox(
-      0.95,
-      0.18,
-      0.24,
-      i * 0.96,
-      0.09,
-      7.72,
-      i % 2 === 0 ? curbBlack : curbWhite,
-      host.scene,
-      true,
-      true
-    );
-    host.addBox(
-      0.95,
-      0.18,
-      0.24,
-      i * 0.96,
-      0.09,
-      14.72,
-      i % 2 === 0 ? curbBlack : curbWhite,
-      host.scene,
-      true,
-      true
-    );
+    if (i % 2 === 0) blackCount += 2;
+    else whiteCount += 2;
   }
+  const curbBlackInst = new THREE.InstancedMesh(curbGeo, curbBlack, blackCount);
+  curbBlackInst.name = 'road-curb-black-instanced';
+  curbBlackInst.castShadow = true;
+  curbBlackInst.receiveShadow = true;
+  curbBlackInst.userData.noOcclusion = true;
+  const curbWhiteInst = new THREE.InstancedMesh(curbGeo, curbWhite, whiteCount);
+  curbWhiteInst.name = 'road-curb-white-instanced';
+  curbWhiteInst.castShadow = true;
+  curbWhiteInst.receiveShadow = true;
+  curbWhiteInst.userData.noOcclusion = true;
+  let bIdx = 0;
+  let wIdx = 0;
+  for (let i = -46; i <= 46; i++) {
+    const isBlack = i % 2 === 0;
+    const target = isBlack ? curbBlackInst : curbWhiteInst;
+    for (const cz of [7.72, 14.72]) {
+      roadDummy.position.set(i * 0.96, 0.09, cz);
+      roadDummy.updateMatrix();
+      target.setMatrixAt(isBlack ? bIdx++ : wIdx++, roadDummy.matrix);
+    }
+  }
+  curbBlackInst.instanceMatrix.needsUpdate = true;
+  curbWhiteInst.instanceMatrix.needsUpdate = true;
+  host.scene.add(curbBlackInst, curbWhiteInst);
 }
 
 function buildStreetBarriersAndPortal(host: EnvironmentBuilderHost): void {
@@ -267,23 +332,55 @@ function buildStreetBarriersAndPortal(host: EnvironmentBuilderHost): void {
   const barrierPostMat = host.mat(0x334155, 0.72);
   const barrierStripeMat = host.mat(0xf59e0b, 0.55);
   const barrierWhiteMat = host.mat(0xf8fafc, 0.6);
+  const lockedSignTex = makeCanvasTexture(360, 140, (ctx, w, h) => {
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🔒 MAP BELUM DIBUKA', w / 2, 62);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('Segera Hadir', w / 2, 106);
+  });
+  const lockedSignMat = host.mat(0xffffff, 0.62, lockedSignTex);
+
+  const marketSignTex = makeCanvasTexture(384, 140, (ctx, w, h) => {
+    ctx.fillStyle = '#0c4a6e';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('PASAR RT 04 →', w / 2, 62);
+    ctx.fillStyle = '#bae6fd';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('Toko Bibit & Toko Pancing', w / 2, 106);
+  });
+  const marketSignMat = host.mat(0xffffff, 0.56, marketSignTex);
+
   for (const bx of [-33.5, 35.5]) {
     const bg = new THREE.Group();
     bg.position.set(bx, 0, 0);
-    // Kos-side sidewalk barrier & across-street sidewalk barrier (spanning the widened
-    // sidewalks); every post/pillar gets a collider so none can be walked through.
-    for (const [z1, z2] of [
-      [4.85, 7.65],
-      [14.85, 17.6],
-    ] as const) {
-      const isOpenLeftSidewalk = bx < 0 && z1 < 10;
-      const len = z2 - z1;
-      const cz = (z1 + z2) / 2;
-      host.addBox(0.14, 1.05, 0.14, 0, 0.52, z1, barrierPostMat, bg, false, false);
-      host.addBox(0.14, 1.05, 0.14, 0, 0.52, z2, barrierPostMat, bg, false, false);
-      host.colliders.push({ minX: bx - 0.1, maxX: bx + 0.1, minZ: z1 - 0.1, maxZ: z1 + 0.1, floor: 1 });
-      host.colliders.push({ minX: bx - 0.1, maxX: bx + 0.1, minZ: z2 - 0.1, maxZ: z2 + 0.1, floor: 1 });
-      if (!isOpenLeftSidewalk) {
+    const isLeft = bx < 0;
+    // Ujung jalan kiri (-33.5) TETAP tertutup palang solid ("Map belum dibuka").
+    // Ujung jalan kanan (+35.5) dibuka akses trotoarnya sebagai portal ke Pasar Kampung RT 04!
+    if (isLeft) {
+      for (const [z1, z2] of [
+        [4.85, 7.65],
+        [14.85, 17.6],
+      ] as const) {
+        const len = z2 - z1;
+        const cz = (z1 + z2) / 2;
+        host.addBox(0.14, 1.05, 0.14, 0, 0.52, z1, barrierPostMat, bg, false, false);
+        host.addBox(0.14, 1.05, 0.14, 0, 0.52, z2, barrierPostMat, bg, false, false);
+        host.colliders.push({ minX: bx - 0.1, maxX: bx + 0.1, minZ: z1 - 0.1, maxZ: z1 + 0.1, floor: 1 });
+        host.colliders.push({ minX: bx - 0.1, maxX: bx + 0.1, minZ: z2 - 0.1, maxZ: z2 + 0.1, floor: 1 });
         host.addBox(0.1, 0.12, len, 0, 0.82, cz, barrierStripeMat, bg, false, false);
         host.addBox(0.1, 0.12, len, 0, 0.48, cz, barrierWhiteMat, bg, false, false);
         host.colliders.push({ minX: bx - 0.09, maxX: bx + 0.09, minZ: z1, maxZ: z2, floor: 1 });
@@ -295,33 +392,236 @@ function buildStreetBarriersAndPortal(host: EnvironmentBuilderHost): void {
     host.colliders.push({ minX: bx - 0.16, maxX: bx + 0.16, minZ: 7.59, maxZ: 7.91, floor: 1 });
     host.colliders.push({ minX: bx - 0.16, maxX: bx + 0.16, minZ: 14.52, maxZ: 14.84, floor: 1 });
     host.addBox(0.22, 0.24, 7.2, 0, 3.55, 11.22, barrierStripeMat, bg, false, false);
-    if (bx < 0) {
-      // Plang arah ke Lahan Kiri + trigger interaksi pintu pindah layar ala Harvest Moon
-      const leftSignTex = makeCanvasTexture(320, 120, (ctx, w, h) => {
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 8;
-        ctx.strokeRect(6, 6, w - 12, h - 12);
-        ctx.fillStyle = '#fef3c7';
-        ctx.font = 'bold 34px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('←  LAHAN KIRI', w / 2, 74);
-      });
-      const leftSignMat = host.mat(0xffffff, 0.65, leftSignTex);
-      host.addBox(0.12, 0.68, 1.85, 0.18, 2.55, 6.25, leftSignMat, bg, false, false);
 
+    if (isLeft) {
+      // Papan & trigger "Map Belum Dibuka" di ujung jalan kiri
+      host.addBox(0.12, 0.68, 1.85, 0.18, 2.35, 6.25, lockedSignMat, bg, false, false);
       const trigger = new THREE.Mesh(
-        new THREE.BoxGeometry(2.6, 2.4, 3.2),
+        new THREE.BoxGeometry(2.4, 2.4, 3.4),
         new THREE.MeshBasicMaterial({ visible: false })
       );
-      trigger.position.set(bx + 1.3, 1.2, 6.25);
-      tagInteractable(trigger, { id: 'zone_portal_left', kind: 'zone_portal_left', label: '← Masuk Lahan Kiri' });
+      trigger.position.set(bx + 1.25, 1.2, 6.25);
+      tagInteractable(trigger, {
+        id: 'street_end_locked_left',
+        kind: 'street_end_locked',
+        label: '🔒 Batas Jalan Kiri (Map Belum Dibuka)',
+      });
       host.scene.add(trigger);
       host.interactables.push(trigger);
+    } else {
+      // Gapura & portal masuk Pasar Kampung RT 04 di ujung jalan kanan (+35.5)
+      host.addBox(0.24, 3.6, 0.24, 0, 1.8, 4.7, barrierPostMat, bg, false, false);
+      host.addBox(0.22, 0.24, 3.3, 0, 3.55, 6.22, barrierStripeMat, bg, false, false);
+      host.addBox(0.14, 0.82, 2.35, -0.18, 2.72, 6.25, marketSignMat, bg, false, false);
+
+      const portalTrigger = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 2.4, 3.6),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      portalTrigger.position.set(bx - 1.25, 1.2, 6.25);
+      tagInteractable(portalTrigger, {
+        id: 'zone_portal_market',
+        kind: 'zone_portal_market',
+        label: '→ Masuk Pasar Kampung RT 04 (Toko Bibit & Pancing)',
+      });
+      host.scene.add(portalTrigger);
+      host.interactables.push(portalTrigger);
     }
     host.scene.add(bg);
   }
+}
+
+/** Gang kecil berkerikil perkebunan di samping kiri kosan menuju Lahan Usaha (Kebun & Danau). */
+function buildLahanUsahaAlley(host: EnvironmentBuilderHost): void {
+  const alleyCenterX = -10.2;
+  const alleyTex = makeCanvasTexture(512, 512, (ctx, w, h) => {
+    // Tekstur jalan batu kerikil perkebunan (selaras dengan jalan utama di Lahan Usaha)
+    ctx.fillStyle = '#9c8365';
+    ctx.fillRect(0, 0, w, h);
+    let seed = 7319;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    const tones = ['#7d6c58', '#b5a28a', '#6b5c4c', '#cbb99e', '#8e7a63', '#5c4e40'];
+    for (let i = 0; i < 650; i++) {
+      const gx = rand() * w;
+      const gy = rand() * h;
+      const rx = 2.6 + rand() * 5.2;
+      const ry = 2.0 + rand() * 3.8;
+      ctx.fillStyle = tones[Math.floor(rand() * tones.length)];
+      ctx.beginPath();
+      ctx.ellipse(gx, gy, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+  alleyTex.wrapS = THREE.RepeatWrapping;
+  alleyTex.wrapT = THREE.RepeatWrapping;
+  alleyTex.repeat.set(1.4, 5.5);
+
+  const alleyMat = host.mat(0xffffff, 0.9, alleyTex, true);
+  host.addRainWetExt?.(alleyMat);
+
+  // Badan jalan gang kerikil dari trotoar depan (Z = 6.2) masuk ke belakang (Z = -6.8), Y = +0.025 (nol z-fighting)
+  const alleyRoad = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.03, 13.0), alleyMat);
+  alleyRoad.position.set(alleyCenterX, 0.025, -0.3);
+  alleyRoad.receiveShadow = true;
+  host.scene.add(alleyRoad);
+
+  // Gapura kayu kampung + plang "↑ LAHAN USAHA" di ujung gang
+  const postMat = host.mat(0x6b4423, 0.88, getPropTexture('wood'));
+  const roofMat = host.mat(0x9a3412, 0.84, makeRoofTexture(), true);
+  host.addRainWetExt?.(roofMat);
+  const gateGroup = new THREE.Group();
+  gateGroup.position.set(alleyCenterX, 0, -5.5);
+  host.addBox(0.2, 2.85, 0.2, -1.32, 1.42, 0, postMat, gateGroup, true, false);
+  host.addBox(0.2, 2.85, 0.2, 1.32, 1.42, 0, postMat, gateGroup, true, false);
+  host.addBox(2.95, 0.2, 0.24, 0, 2.78, 0, postMat, gateGroup, true, false);
+  const roofSlopeA = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.1, 0.85), roofMat);
+  roofSlopeA.position.set(0, 3.04, 0.34);
+  roofSlopeA.rotation.x = 0.38;
+  gateGroup.add(roofSlopeA);
+  const roofSlopeB = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.1, 0.85), roofMat);
+  roofSlopeB.position.set(0, 3.04, -0.34);
+  roofSlopeB.rotation.x = -0.38;
+  gateGroup.add(roofSlopeB);
+
+  const alleySignTex = makeCanvasTexture(360, 140, (ctx, w, h) => {
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#fde68a';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.fillStyle = '#fefce8';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('↑ LAHAN USAHA', w / 2, 64);
+    ctx.fillStyle = '#bbf7d0';
+    ctx.font = 'bold 21px sans-serif';
+    ctx.fillText('Kebun & Danau Mancing', w / 2, 108);
+  });
+  const alleySignMat = host.mat(0xffffff, 0.62, alleySignTex);
+  host.addBox(2.35, 0.72, 0.12, 0, 2.32, 0.15, alleySignMat, gateGroup, false, false);
+  host.scene.add(gateGroup);
+
+  // Dua tiang lentera kampung hangat di sepanjang gang kecil (ikut siklus senja/malam/hujan)
+  const alleyBulbMat = new THREE.MeshStandardMaterial({
+    color: 0xfef3c7,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 0,
+    roughness: 0.25,
+  });
+  alleyBulbMat.userData.mutable = true;
+  host.porchBulbMats?.push(alleyBulbMat);
+  const alleyCapMat = host.mat(0x334155, 0.7);
+  for (const lz of [2.6, -2.6]) {
+    const lx = alleyCenterX - 1.32;
+    host.addBox(0.11, 2.25, 0.11, lx, 1.12, lz, postMat, host.scene, false, false);
+    host.addBox(0.24, 0.28, 0.24, lx, 2.35, lz, alleyBulbMat, host.scene, false, false);
+    host.addBox(0.34, 0.08, 0.34, lx, 2.52, lz, alleyCapMat, host.scene, false, false);
+  }
+  const alleyLight = new THREE.PointLight(0xffd28a, 0, 14, 1.8);
+  alleyLight.position.set(alleyCenterX, 2.8, 0.0);
+  host.scene.add(alleyLight);
+  host.porchLights?.push(alleyLight);
+
+  // Tepian batu kali & semak rendah di kiri-kanan gang agar tidak tampak seperti kotak kaku
+  const stoneMats = [
+    host.mat(0x78716c, 0.92),
+    host.mat(0x8c857b, 0.9),
+    host.mat(0x645e57, 0.93),
+  ];
+  const stoneGeo = new THREE.BoxGeometry(0.24, 0.11, 0.44);
+  stoneGeo.userData.shared = true;
+  for (let i = 0; i < 18; i++) {
+    const sz = 5.4 - i * 0.68;
+    const matL = stoneMats[i % stoneMats.length];
+    const matR = stoneMats[(i + 1) % stoneMats.length];
+    const sL = new THREE.Mesh(stoneGeo, matL);
+    sL.position.set(alleyCenterX - 1.5, 0.055, sz);
+    sL.rotation.y = ((i % 3) - 1) * 0.08;
+    sL.receiveShadow = true;
+    host.scene.add(sL);
+
+    const sR = new THREE.Mesh(stoneGeo, matR);
+    sR.position.set(alleyCenterX + 1.5, 0.055, sz - 0.14);
+    sR.rotation.y = (((i + 1) % 3) - 1) * 0.08;
+    sR.receiveShadow = true;
+    host.scene.add(sR);
+  }
+
+  const shrubMats = [host.mat(0x3f7d38, 0.88), host.mat(0x4f9442, 0.86)];
+  const shrubGeo = new THREE.SphereGeometry(0.32, 7, 6);
+  shrubGeo.userData.shared = true;
+  const shrubCoords: readonly [number, number, number][] = [
+    [alleyCenterX - 1.72, 4.6, 0.95],
+    [alleyCenterX - 1.68, 1.1, 1.08],
+    [alleyCenterX - 1.74, -1.4, 0.9],
+    [alleyCenterX - 1.68, -4.3, 1.12],
+    [alleyCenterX + 1.72, 4.1, 1.0],
+    [alleyCenterX + 1.68, 0.6, 0.92],
+    [alleyCenterX + 1.74, -2.3, 1.05],
+    [alleyCenterX + 1.68, -4.6, 0.95],
+  ];
+  for (let i = 0; i < shrubCoords.length; i++) {
+    const [sx, sz, sc] = shrubCoords[i];
+    const bush = new THREE.Mesh(shrubGeo, shrubMats[i % shrubMats.length]);
+    bush.position.set(sx, 0.2 * sc, sz);
+    bush.scale.set(1.15 * sc, 0.72 * sc, 1.05 * sc);
+    bush.receiveShadow = true;
+    host.scene.add(bush);
+  }
+
+  // Latar pagar bambu & pepohonan rimbun di balik gapura (Z = -6.8) agar ujung gang terasa menyambung ke kebun
+  const bambooMat = host.mat(0x9a8453, 0.84, getPropTexture('wood'));
+  const bambooTieMat = host.mat(0x5c4628, 0.88);
+  const bambooFence = new THREE.Group();
+  bambooFence.position.set(alleyCenterX, 0, -6.95);
+  const slatGeo = new THREE.CylinderGeometry(0.055, 0.062, 1.65, 6);
+  slatGeo.userData.shared = true;
+  for (let i = -11; i <= 11; i++) {
+    const slat = new THREE.Mesh(slatGeo, bambooMat);
+    const jitterH = ((Math.abs(i) * 3) % 4) * 0.05;
+    slat.position.set(i * 0.21, 0.82 + jitterH * 0.5, 0);
+    slat.scale.y = 1 + jitterH * 0.35;
+    slat.receiveShadow = true;
+    bambooFence.add(slat);
+  }
+  host.addBox(4.9, 0.08, 0.09, 0, 0.55, 0.06, bambooTieMat, bambooFence, false, false);
+  host.addBox(4.9, 0.08, 0.09, 0, 1.25, 0.06, bambooTieMat, bambooFence, false, false);
+  host.scene.add(bambooFence);
+
+  for (let i = -2; i <= 2; i++) {
+    const backBush = new THREE.Mesh(shrubGeo, shrubMats[Math.abs(i) % shrubMats.length]);
+    backBush.position.set(alleyCenterX + i * 1.05, 0.32, -7.45);
+    backBush.scale.set(1.6, 1.05, 1.3);
+    backBush.receiveShadow = true;
+    host.scene.add(backBush);
+  }
+  host.addFluffyTree(alleyCenterX - 2.1, -8.35, 0.92);
+  host.addFluffyTree(alleyCenterX + 0.05, -8.95, 1.05);
+  host.addFluffyTree(alleyCenterX + 2.15, -8.25, 0.9);
+
+  // Collider batas kiri, kanan, & ujung belakang gang agar pemain berjalan rapi di dalam gang
+  host.colliders.push(
+    { minX: -12.02, maxX: -11.68, minZ: -6.8, maxZ: 5.9, floor: 1 },
+    { minX: -8.72, maxX: -8.38, minZ: -6.8, maxZ: 5.9, floor: 1 },
+    { minX: -12.0, maxX: -8.4, minZ: -6.95, maxZ: -6.45, floor: 1 }
+  );
+
+  // Trigger portal menuju Lahan Usaha (Kebun & Danau) di dalam gang kecil
+  const portalTrigger = new THREE.Mesh(
+    new THREE.BoxGeometry(2.6, 2.4, 2.8),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  portalTrigger.position.set(alleyCenterX, 1.2, -4.6);
+  tagInteractable(portalTrigger, {
+    id: 'zone_portal_left',
+    kind: 'zone_portal_left',
+    label: '↑ Masuk Lahan Usaha (Kebun & Danau)',
+  });
+  host.scene.add(portalTrigger);
+  host.interactables.push(portalTrigger);
 }
 
 function buildExpansionLots(host: EnvironmentBuilderHost): void {
@@ -349,8 +649,9 @@ function buildExpansionLots(host: EnvironmentBuilderHost): void {
   const futureLotBackMat = host.mat(0x64748b, 0.78);
   let futureLotIdx = 0;
   for (const lot of [
-    { cx: -26.4, cz: -1.14, w: 10.6, d: 14.32, signX: -26.4, signZ: 5.15, rotY: 0.12, faceNegZ: false },
-    { cx: -14.8, cz: -1.14, w: 10.6, d: 14.32, signX: -14.8, signZ: 5.15, rotY: 0.12, faceNegZ: false },
+    // Dua petak kiri digeser ke -X agar terbuka gang kecil selebar ~3.6 m di samping kiri kos (X = -12..-8.4)
+    { cx: -28.0, cz: -1.14, w: 10.0, d: 14.32, signX: -28.0, signZ: 5.15, rotY: 0.12, faceNegZ: false },
+    { cx: -17.0, cz: -1.14, w: 10.0, d: 14.32, signX: -17.0, signZ: 5.15, rotY: 0.12, faceNegZ: false },
     { cx: 28.4, cz: -1.14, w: 10.6, d: 14.32, signX: 28.4, signZ: 5.15, rotY: -0.12, faceNegZ: false },
     // Across-the-street far-left & far-right expansion lots (flush to across-street sidewalk z=18.28, facing road -Z)
     { cx: -25.4, cz: 24.28, w: 12.6, d: 12.0, signX: -25.4, signZ: 19.15, rotY: Math.PI - 0.12, faceNegZ: true },

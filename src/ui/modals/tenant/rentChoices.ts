@@ -4,6 +4,7 @@ import { BILLING_CYCLE_DAYS, ECONOMY_CONFIG, nextRentBillDay, politePayDelayDays
 import { ensureStoryProgress } from '../../../story/story.ts';
 import { CHARACTER_ARCS } from '../../../story/arcs.ts';
 import { sfx } from '../../../audio/index.ts';
+import { playActionJuice } from '../../hud/actionJuice.ts';
 import type { TenantChoiceCtx } from './context.ts';
 
 /** Terima sewa jatuh tempo, atau opsi penagihan penghuni yang nunggak (baik-baik, tempo, paksa). */
@@ -25,9 +26,13 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
         host.logBankTx(`Sewa bulanan Kamar ${room.id} (${t.name})`, rent, 'sewa');
         const cycleRes = finalizeBillingCycleForTenant(st, roomIndex);
         sfx.playCash();
+        playActionJuice({
+          text: `+${formatRupiah(rent)}`,
+          tone: 'money',
+          onBurst: () => host.spawnRoomFeedback(roomIndex, 'cash'),
+        });
         host.playPlayerGesture('celebrate', 1.1);
         if (!cycleRes.movedOut) host.playTenantGesture(roomIndex, 'nod', 1.1);
-        host.spawnRoomFeedback(roomIndex, 'cash');
         host.toast(
           cycleRes.movedOut
             ? `Terima sewa terakhir ${cycleRes.tenantName} +${formatRupiah(rent)}. ${cycleRes.tenantName} pamit pindah & Kamar ${room.id} kini kosong.`

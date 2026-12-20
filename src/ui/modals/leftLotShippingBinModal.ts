@@ -1,8 +1,9 @@
 // Modal ringkas Kotak Kirim (Shipping Bin) Lahan Kiri:
-// menampilkan daftar panen/ikan yang dititipkan untuk dijemput Bang Ucok esok pagi,
-// tombol cepat setor ikan dari Tas, rincian bonus pengepul (+15%) & borongan (+10% bila >= 3 item).
+// pemain menyetor sendiri hasil panen kebun, hasil panen ekspansi/olahan, & ikan dari Tas
+// (per item maupun "Setor Semua Hasil Panen & Ikan dari Tas"), dengan rincian bonus
+// pengepul Bang Ucok (+15%) & borongan (+10% bila >= 3 item) yang cair besok pagi.
 
-import type { GameState } from '../../types.ts';
+import type { ExpansionBagItemId, FishingCatchId, GameState, GardenCropId } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import { escapeHtml } from '../html.ts';
 import {
@@ -11,11 +12,28 @@ import {
   ensureLeftLotShippingBin,
 } from '../../game/sideZone/shippingBinRules.ts';
 import {
-  depositAllFishFromBagToShippingBin,
-  getTotalFishInBag,
+  consumeFishFromBag,
+  FISHING_CATCH_LIST,
+  getFishBagStock,
 } from '../../game/sideZone/fishingRules.ts';
-import { getBagStatus } from '../../game/sideZone/bagRules.ts';
+import {
+  consumeGardenHarvestFromBag,
+  GARDEN_CROP_LIST,
+  getGardenHarvestBagStock,
+} from '../../game/sideZone/gardenRules.ts';
+import {
+  consumeExpansionHarvestFromBag,
+  EXPANSION_BAG_ITEM_IDS,
+  EXPANSION_BAG_ITEM_SPECS,
+  getExpansionHarvestBagStock,
+} from '../../game/sideZone/leftLotExpansionRules.ts';
+import {
+  depositAllFromBagToShippingBin,
+  getBagStatus,
+  getTotalShippableInBag,
+} from '../../game/sideZone/bagRules.ts';
 import { sfx } from '../../audio/index.ts';
+import { playActionJuice } from '../hud/actionJuice.ts';
 
 export interface LeftLotShippingBinModalHost {
   currentState(): GameState;
@@ -26,18 +44,65 @@ export interface LeftLotShippingBinModalHost {
   syncAndSave?: () => void;
 }
 
+const CROP_EMOJI: Readonly<Record<GardenCropId, string>> = {
+  kangkung: '🥬',
+  cabai: '🌶️',
+  tomat: '🍅',
+};
+
 export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): void {
   const st = host.currentState();
   const bin = ensureLeftLotShippingBin(st);
   const quote = calculateShippingBinPayout(bin);
-  const freshFishInBag = getTotalFishInBag(st, true);
   const bag = getBagStatus(st);
+  const totalShippable = getTotalShippableInBag(st);
+
+  const fishStock = getFishBagStock(st);
+  const gardenStock = getGardenHarvestBagStock(st);
+  const expStock = getExpansionHarvestBagStock(st);
+
+  const bagRows: string[] = [];
+  for (let i = 0; i < GARDEN_CROP_LIST.length; i++) {
+    const spec = GARDEN_CROP_LIST[i];
+    const qty = gardenStock[spec.id];
+    if (qty <= 0) continue;
+    bagRows.push(`
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 7px;border-radius:7px;background:#ffffff;border:1px solid #bae6fd;font-size:11.5px;">
+        <span>${CROP_EMOJI[spec.id]} <b>${escapeHtml(spec.name)}</b> ×${qty}</span>
+        <button data-ship-kind="garden" data-ship-id="${spec.id}" class="btn-secondary" style="padding:3px 8px;font-size:11px;">📦 Setor 1</button>
+      </div>
+    `);
+  }
+  for (let i = 0; i < EXPANSION_BAG_ITEM_IDS.length; i++) {
+    const id = EXPANSION_BAG_ITEM_IDS[i];
+    const qty = expStock[id];
+    if (qty <= 0) continue;
+    const spec = EXPANSION_BAG_ITEM_SPECS[id];
+    bagRows.push(`
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 7px;border-radius:7px;background:#ffffff;border:1px solid #bae6fd;font-size:11.5px;">
+        <span>${spec.emoji} <b>${escapeHtml(spec.name)}</b> ×${qty}</span>
+        <button data-ship-kind="expansion" data-ship-id="${spec.id}" class="btn-secondary" style="padding:3px 8px;font-size:11px;">📦 Setor 1</button>
+      </div>
+    `);
+  }
+  for (let i = 0; i < FISHING_CATCH_LIST.length; i++) {
+    const spec = FISHING_CATCH_LIST[i];
+    if (spec.isTrash) continue;
+    const qty = fishStock[spec.id];
+    if (qty <= 0) continue;
+    bagRows.push(`
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 7px;border-radius:7px;background:#ffffff;border:1px solid #bae6fd;font-size:11.5px;">
+        <span>${spec.emoji} <b>${escapeHtml(spec.name)}</b> ×${qty}</span>
+        <button data-ship-kind="fish" data-ship-id="${spec.id}" class="btn-secondary" style="padding:3px 8px;font-size:11px;">📦 Setor 1</button>
+      </div>
+    `);
+  }
 
   let itemsHtml = '';
   if (bin.items.length === 0) {
     itemsHtml = `
       <div style="padding:10px;border-radius:10px;background:#fafaf9;border:1px dashed #d6d3d1;font-size:12.5px;color:#57534e;">
-        Kotak kirim masih kosong. Masukkan hasil <b>panen kebun</b> atau <b>ikan dari Tas</b> ke sini — setiap pagi saat ganti hari, <b>Bang Ucok</b> otomatis menjemput & membayar dengan harga pengepul <b>+15%</b> (jadi <b>+25%</b> kalau setor ≥${SHIPPING_BIN_BULK_THRESHOLD} item sekaligus!).
+        Kotak kirim masih kosong. Setor hasil <b>panen kebun</b>, <b>panen lahan ekspansi</b>, atau <b>ikan dari Tas</b> ke sini — setiap pagi saat ganti hari, <b>Bang Ucok</b> otomatis menjemput & membayar dengan harga pengepul <b>+15%</b> (jadi <b>+25%</b> kalau setor ≥${SHIPPING_BIN_BULK_THRESHOLD} item sekaligus!).
       </div>
     `;
   } else {
@@ -60,7 +125,7 @@ export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): 
         : `<div style="font-size:11.5px;color:#b45309;">Tambah ${SHIPPING_BIN_BULK_THRESHOLD - quote.itemCount} item lagi biar dapat Bonus Borongan +10% (total +25%)!</div>`;
 
     itemsHtml = `
-      <div style="display:flex;flex-direction:column;gap:5px;max-height:130px;overflow-y:auto;">
+      <div style="display:flex;flex-direction:column;gap:5px;max-height:110px;overflow-y:auto;">
         ${rows}
       </div>
       <div style="padding:8px 10px;border-radius:10px;background:#ecfdf5;border:1px solid #6ee7b7;font-size:12.5px;display:flex;flex-direction:column;gap:3px;">
@@ -82,10 +147,15 @@ export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): 
   }
 
   const bagDepositHtml =
-    freshFishInBag > 0
-      ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;background:#f0f9ff;border:1px solid #bae6fd;font-size:12px;">
-          <span>🎒 Di Tas ada <b>${freshFishInBag} ikan segar</b> (${bag.used}/${bag.capacity})</span>
-          <button id="btn-shipping-deposit-bag" class="btn-primary" style="padding:5px 9px;font-size:11.5px;white-space:nowrap;">📦 Setor Semua</button>
+    totalShippable > 0
+      ? `<div style="display:flex;flex-direction:column;gap:6px;padding:8px 9px;border-radius:10px;background:#f0f9ff;border:1px solid #bae6fd;font-size:12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span>🎒 Di Tas siap setor: <b>${totalShippable} item</b> (${bag.used}/${bag.capacity})</span>
+            <button id="btn-shipping-deposit-bag" class="btn-primary" style="padding:5px 9px;font-size:11.5px;white-space:nowrap;">📦 Setor Semua Hasil Panen & Ikan dari Tas</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;max-height:95px;overflow-y:auto;">
+            ${bagRows.join('')}
+          </div>
         </div>`
       : '';
 
@@ -112,15 +182,52 @@ export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): 
   );
 
   document.getElementById('btn-shipping-deposit-bag')?.addEventListener('click', () => {
-    const res = depositAllFishFromBagToShippingBin(st);
+    const res = depositAllFromBagToShippingBin(st);
     if (!res.ok) {
-      host.toast?.(res.reason ?? 'Tidak ada ikan segar di Tas.', 'warn');
+      host.toast?.(res.reason ?? 'Tidak ada hasil panen atau ikan segar di Tas.', 'warn');
       return;
     }
     sfx.playShippingBox();
-    host.toast?.(`${res.totalMoved} ikan dari Tas masuk Kotak Kirim!`, 'ok');
+    playActionJuice({ text: `📦 +${res.totalMoved} Item ke Kotak Kirim`, tone: 'harvest' });
+    host.toast?.(`${res.totalMoved} hasil panen & ikan dari Tas masuk Kotak Kirim!`, 'ok');
     host.syncAndSave?.();
     openLeftLotShippingBinModal(host);
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-ship-kind]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const kind = btn.dataset.shipKind;
+      const id = btn.dataset.shipId;
+      if (!kind || !id) return;
+      if (kind === 'garden') {
+        const res = consumeGardenHarvestFromBag(st, id as GardenCropId, 'shipping_bin', 1);
+        if (!res.ok) {
+          host.toast?.(res.reason ?? 'Gagal setor hasil kebun.', 'warn');
+          return;
+        }
+        sfx.playShippingBox();
+        host.toast?.(`${res.crop?.name ?? 'Hasil kebun'} disetor ke Kotak Kirim!`, 'ok');
+      } else if (kind === 'expansion') {
+        const itemId = id as ExpansionBagItemId;
+        const res = consumeExpansionHarvestFromBag(st, itemId, 1);
+        if (!res.ok) {
+          host.toast?.(res.reason ?? 'Gagal setor hasil ekspansi.', 'warn');
+          return;
+        }
+        sfx.playShippingBox();
+        host.toast?.(`${EXPANSION_BAG_ITEM_SPECS[itemId].name} disetor ke Kotak Kirim!`, 'ok');
+      } else if (kind === 'fish') {
+        const res = consumeFishFromBag(st, id as FishingCatchId, 'shipping_bin', 1);
+        if (!res.ok) {
+          host.toast?.(res.reason ?? 'Gagal setor ikan.', 'warn');
+          return;
+        }
+        sfx.playShippingBox();
+        host.toast?.(`${res.catchSpec?.name ?? 'Ikan'} disetor ke Kotak Kirim!`, 'ok');
+      }
+      host.syncAndSave?.();
+      openLeftLotShippingBinModal(host);
+    });
   });
 
   document.getElementById('btn-shipping-open-bag')?.addEventListener('click', () => {

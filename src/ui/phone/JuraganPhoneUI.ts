@@ -13,13 +13,13 @@ import { formatClock } from '../../data/data';
 import { sfx } from '../../audio';
 import { renderBillingTab, type BillingBlockFilter } from './billingTab.ts';
 import { renderBankTab, type BankSubTab } from './bankTab.ts';
-import { isPhoneTourActive, renderHomeTab } from './homeTab.ts';
+import { isPhoneTourActive, renderHomeTab, renderPhoneContextTip } from './homeTab.ts';
 import { renderCalendarTab } from './calendarTab.ts';
 import { renderTasksTab } from './tasksTab.ts';
 import { renderRoomsTab } from './roomsTab.ts';
 import { renderReportTab } from './reportTab.ts';
 import { renderMapTab } from './mapTab.ts';
-import type { KosMapPlayerPos } from '../../game/core/kosMap.ts';
+import type { FastTravelTargetId, KosMapPlayerPos } from '../../game/core/kosMap.ts';
 import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
 import { renderRivalTab } from './rivalTab.ts';
 import { handlePhoneScreenClick } from './screenActions.ts';
@@ -73,6 +73,8 @@ export interface PhoneCallbacks {
   onNegotiateStaffSalary?: (id: StaffId, offer: number) => void;
   onPayStaffArrears?: () => void;
   onUpgradeBag?: () => void;
+  onBuyStaffAutomation?: (id: 'ujangAutoMaintain' | 'riniAutoLaundry') => void;
+  onBuyToolUpgrade?: (id: 'autoSprinkler' | 'proFishingRod') => void;
   onBuyPlant: (kind: 'bonsai' | 'maple') => void;
   onPlacePlant: (kind: 'bonsai' | 'maple') => void;
   onRemoveNearestPlant: () => void;
@@ -94,6 +96,8 @@ export interface PhoneCallbacks {
   onClaimWeeklyChallenge?: () => void;
   onPayLebaranThr?: () => void;
   onOpenRooms?: (roomId?: number) => void;
+  /** Lompat cepat (fast travel) dari Peta Kos ke titik strategis. */
+  onFastTravel?: (targetId: FastTravelTargetId) => void;
   /** Ketuk baris tugas di aplikasi Tugas (langsung kerjakan / diarahkan ke lokasinya). */
   onTapDailyTask?: (taskId: DailyTaskId) => void;
   onClose: () => void;
@@ -398,6 +402,13 @@ export class JuraganPhoneUI {
         rivalTab: this.rivalTab,
         rivalAchTab: this.rivalAchTab,
       });
+    }
+
+    if (this.activeTab !== 'home') {
+      const tipHtml = renderPhoneContextTip(this.activeTab);
+      if (tipHtml) {
+        this.screenEl.insertAdjacentHTML('afterbegin', tipHtml);
+      }
     }
 
     this.lastRenderKey = renderKey;

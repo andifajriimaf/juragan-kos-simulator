@@ -195,3 +195,11 @@ export function getPropTexture(kind: PropTextureKind): THREE.CanvasTexture {
   cache[kind] = tex;
   return tex;
 }
+
+/** Bersihkan cache tekstur properti saat teardown dunia. */
+export function disposePropTextures(): void {
+  for (const key of Object.keys(cache) as PropTextureKind[]) {
+    cache[key]?.dispose();
+    delete cache[key];
+  }
+}

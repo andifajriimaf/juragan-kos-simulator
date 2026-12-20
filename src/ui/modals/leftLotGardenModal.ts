@@ -5,17 +5,23 @@
 import type { DebtAndRiskState, GameState, GardenCropId } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import { sfx } from '../../audio/index.ts';
+import { playActionJuice } from '../hud/actionJuice.ts';
 import {
   GARDEN_CROP_LIST,
   GARDEN_CROPS,
+  applyFertilizerToPlot,
   ensureLeftLotGarden,
+  getGardenFertilizerStock,
+  getGardenSeedStock,
   getPlotUnlockCost,
   getPlotVisualStage,
   harvestGardenPlot,
   plantGardenCrop,
+  syncRainAutoWater,
   unlockGardenPlot,
   waterGardenPlot,
 } from '../../game/sideZone/gardenRules.ts';
+import { getBagStatus } from '../../game/sideZone/bagRules.ts';
 import { getEstimatedShippingUnitPrice } from '../../game/sideZone/shippingBinRules.ts';
 
 export type GardenBankTxCategory = 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya';
@@ -29,20 +35,27 @@ export interface LeftLotGardenModalHost {
   logBankTx(title: string, amount: number, category: GardenBankTxCategory): void;
   syncGardenVisuals(): void;
   syncShippingBinVisuals?(): void;
+  playGardenAnim?(kind: 'plant' | 'water' | 'harvest', plotIndex: number, colorHex?: number): void;
   syncAndSave(): void;
   refreshPhone(): void;
 }
 
+function cropAnimColorHex(cropId?: GardenCropId | null): number {
+  if (cropId === 'cabai') return 0xef4444;
+  if (cropId === 'tomat') return 0xf97316;
+  return 0x4ade80;
+}
+
 export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: number): void {
   const st = host.currentState();
+  syncRainAutoWater(st);
   const garden = ensureLeftLotGarden(st);
   const plot = garden.plots[plotIndex];
   if (!plot) return;
 
-  const risk = host.ensureRisk();
   const plotNum = plotIndex + 1;
   const stage = getPlotVisualStage(plot);
-  const warungStock = risk.warungSupplies ?? 0;
+  const bag = getBagStatus(st);
 
   let bodyHtml = '';
 
@@ -60,73 +73,104 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       </div>
     `;
   } else if (stage === 'empty') {
+    const seedStock = getGardenSeedStock(st);
+    const totalSeeds = seedStock.kangkung + seedStock.cabai + seedStock.tomat;
     const cropButtons = GARDEN_CROP_LIST.map((crop) => {
-      const priceLabel = st.testMode ? 'Gratis' : formatRupiah(crop.seedCost);
+      const owned = seedStock[crop.id];
+      const canPlant = Boolean(st.testMode) || owned > 0;
+      const badgeLabel = st.testMode ? 'Mode Tes' : `Stok: ${owned}`;
       return `
         <button
           type="button"
           class="btn-secondary garden-plant-btn"
           data-crop="${crop.id}"
-          style="width:100%;text-align:left;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;"
+          ${canPlant ? '' : 'disabled'}
+          style="width:100%;text-align:left;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;${canPlant ? '' : 'opacity:0.55;cursor:not-allowed;'}"
         >
           <span>
             <b>${crop.name}</b>
             <small style="display:block;color:#57534e;">
-              ${crop.growDays} hari · Jual ${formatRupiah(crop.sellPrice)} / +${crop.warungPortions} porsi Warung
+              ${crop.growDays} hari · Kotak Kirim ~${formatRupiah(getEstimatedShippingUnitPrice(crop.sellPrice))}+
             </small>
           </span>
-          <b style="white-space:nowrap;">${priceLabel}</b>
+          <b style="white-space:nowrap;color:${canPlant ? '#166534' : '#b45309'};">${badgeLabel}</b>
         </button>
       `;
     }).join('');
 
+    const emptyNoticeHtml =
+      !st.testMode && totalSeeds <= 0
+        ? `<div style="padding:7px 9px;border-radius:9px;background:#fef3c7;border:1px solid #f59e0b;font-size:12px;color:#92400e;">
+            🌱 Stok bibit habis! Beli dulu di <b>Toko Tanaman Pasar RT 04</b> (ujung jalan kanan KosKita).
+          </div>`
+        : '';
+
     bodyHtml = `
       <div style="display:flex;flex-direction:column;gap:7px;">
         <p style="margin:0;font-size:12.5px;color:#57534e;">
-          Tanah gembur siap tanam. Siram 1× tiap hari (atau tunggu hujan) sampai panen.
+          Tanah gembur siap tanam. Gunakan stok bibit dari Pasar RT 04, lalu siram 1× tiap hari (atau tunggu hujan).
         </p>
+        ${emptyNoticeHtml}
         ${cropButtons}
       </div>
     `;
   } else if (stage === 'ready' && plot.crop) {
     const spec = GARDEN_CROPS[plot.crop];
     const shipEst = getEstimatedShippingUnitPrice(spec.sellPrice);
+    const fullNote = bag.isFull
+      ? `<div style="padding:7px 9px;border-radius:9px;background:#fef2f2;border:1px solid #fca5a5;font-size:11.5px;color:#b91c1c;">
+          Tas penuh (${bag.used}/${bag.capacity})! Setor dulu ke Kotak Kirim atau upgrade Tas.
+        </div>`
+      : '';
     bodyHtml = `
       <div style="display:flex;flex-direction:column;gap:8px;">
         <p style="margin:0;font-size:13px;color:#166534;font-weight:700;">
           ${spec.name} di Bedeng #${plotNum} sudah ranum & siap dipanen!
         </p>
-        <div style="display:flex;flex-direction:column;gap:6px;">
-          <button id="btn-garden-harvest-ship" class="btn-primary" style="width:100%;">
-            📦 Masuk Kotak Kirim (est. ${formatRupiah(shipEst)}+ · Cair Pagi)
-          </button>
-          <button id="btn-garden-harvest-sell" class="btn-secondary" style="width:100%;">
-            Jual Cepat Sekarang (+${formatRupiah(spec.sellPrice)})
-          </button>
-          <button id="btn-garden-harvest-warung" class="btn-secondary" style="width:100%;">
-            Simpan ke Stok Warung (+${spec.warungPortions} porsi · sekarang ${warungStock})
-          </button>
-        </div>
+        ${fullNote}
+        <button id="btn-garden-harvest-bag" class="btn-primary" style="width:100%;">
+          🎒 Panen ke Tas (${bag.used}/${bag.capacity}) · est. Kotak Kirim ${formatRupiah(shipEst)}+
+        </button>
+        <p style="margin:0;font-size:11px;color:#64748b;">
+          Hasil panen masuk ke Tas dulu — setor sendiri ke <b>Kotak Kirim</b> untuk cair besok pagi + bonus Bang Ucok!
+        </p>
       </div>
     `;
   } else if (plot.crop) {
     const spec = GARDEN_CROPS[plot.crop];
     const progressText = `${plot.growthDays}/${spec.growDays} hari tumbuh`;
-    const waterStatus = plot.wateredToday
-      ? 'Sudah disiram hari ini — tunggu besok pagi untuk tumbuh.'
-      : 'Belum disiram hari ini. Siram supaya besok makin besar!';
+    const isRainWatered = st.weather === 'rain' && plot.wateredToday;
+    const waterStatus = isRainWatered
+      ? '🌧️ Tersiram Hujan — tanaman otomatis basah hari ini, tidak perlu disiram lagi!'
+      : plot.wateredToday
+        ? '💧 Sudah disiram hari ini — tunggu besok pagi untuk tumbuh.'
+        : 'Belum disiram hari ini. Siram supaya besok makin besar!';
+    const fertStock = getGardenFertilizerStock(st);
+    const fertBtnHtml =
+      fertStock > 0 || st.testMode
+        ? `<button id="btn-garden-fertilize" class="btn-secondary" style="width:100%;">🧪 Pakai Pupuk Subur (+1 Hari Tumbuh · Stok: ${st.testMode ? '∞' : fertStock})</button>`
+        : '';
     bodyHtml = `
       <div style="display:flex;flex-direction:column;gap:8px;">
-        <div style="font-size:13px;color:#292524;">
-          <b>${spec.name}</b> · ${progressText}
+        <div style="font-size:13px;color:#292524;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+          <span><b>${spec.name}</b> · ${progressText}</span>
+          ${
+            isRainWatered
+              ? `<span style="padding:2px 7px;border-radius:999px;background:#dbeafe;color:#1d4ed8;font-size:11px;font-weight:700;">🌧️ Tersiram Hujan</span>`
+              : ''
+          }
         </div>
-        <p style="margin:0;font-size:12.5px;color:${plot.wateredToday ? '#15803d' : '#b45309'};">
+        <p style="margin:0;font-size:12.5px;color:${isRainWatered ? '#1d4ed8' : plot.wateredToday ? '#15803d' : '#b45309'};">
           ${waterStatus}
         </p>
+        ${fertBtnHtml}
         ${
           plot.wateredToday
-            ? `<button id="btn-garden-close" class="btn-secondary" style="width:100%;">Sip, Tutup</button>`
-            : `<button id="btn-garden-water" class="btn-primary" style="width:100%;">Siram Bedeng #${plotNum}</button>`
+            ? `<div style="display:flex;gap:6px;">
+                <button class="btn-secondary" disabled style="flex:1;opacity:0.6;cursor:not-allowed;">${isRainWatered ? '🌧️ Tersiram Hujan' : '💧 Sudah Disiram'}</button>
+                <button id="btn-garden-close" class="btn-secondary">Tutup</button>
+              </div>`
+            : `<button id="btn-garden-water" class="btn-primary" style="width:100%;">💧 Siram Bedeng #${plotNum}</button>`
         }
       </div>
     `;
@@ -138,7 +182,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       <div style="display:flex;flex-direction:column;gap:8px;">
         <div style="font-size:12px;color:#57534e;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
           <span>Saldo: <b>${formatRupiah(st.money)}</b></span>
-          <span>Stok Warung: <b>${warungStock} porsi</b> · Panen: <b>${garden.totalHarvested}×</b></span>
+          <span>🎒 Tas: <b>${bag.used}/${bag.capacity}</b> · Panen: <b>${garden.totalHarvested}×</b></span>
         </div>
         ${bodyHtml}
       </div>
@@ -176,12 +220,13 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       if ((res.cost ?? 0) > 0 && res.crop) {
         host.logBankTx(`Bibit ${res.crop.name} (Bedeng #${plotNum})`, -(res.cost ?? 0), 'belanja');
       }
-      sfx.playClick();
+      sfx.playPlace();
       host.syncGardenVisuals();
+      host.playGardenAnim?.('plant', plotIndex, cropAnimColorHex(cropId));
       host.syncAndSave();
       host.refreshPhone();
-      host.toast(`Bibit ${res.crop?.name ?? 'sayur'} ditanam! Jangan lupa disiram ya.`);
-      openLeftLotGardenModal(host, plotIndex);
+      host.toast(`🌱 Bibit ${res.crop?.name ?? 'sayur'} ditanam! Jangan lupa disiram ya.`);
+      host.closeModal();
     });
   });
 
@@ -192,65 +237,48 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       host.toast(res.reason ?? 'Gagal menyiram.', 'warn');
       return;
     }
-    sfx.playClick();
+    sfx.playWaterPlant();
+    host.syncGardenVisuals();
+    host.playGardenAnim?.('water', plotIndex, 0x38bdf8);
+    host.syncAndSave();
+    host.toast(`💧 Bedeng #${plotNum} disiram segar!`);
+    host.closeModal();
+  });
+
+  document.getElementById('btn-garden-fertilize')?.addEventListener('click', () => {
+    const res = applyFertilizerToPlot(st, plotIndex);
+    if (!res.ok) {
+      sfx.playAlert();
+      host.toast(res.reason ?? 'Gagal memberi pupuk.', 'warn');
+      return;
+    }
+    sfx.playCheer();
     host.syncGardenVisuals();
     host.syncAndSave();
-    host.toast(`Bedeng #${plotNum} sudah disiram segar!`);
-    host.closeModal();
+    host.toast(`🧪 Pupuk Subur ditabur! ${res.crop?.name ?? 'Tanaman'} tumbuh +1 hari lebih cepat.`);
+    openLeftLotGardenModal(host, plotIndex);
   });
 
   document.getElementById('btn-garden-close')?.addEventListener('click', () => {
     host.closeModal();
   });
 
-  document.getElementById('btn-garden-harvest-ship')?.addEventListener('click', () => {
-    const res = harvestGardenPlot(st, plotIndex, 'shipping_bin');
+  document.getElementById('btn-garden-harvest-bag')?.addEventListener('click', () => {
+    const res = harvestGardenPlot(st, plotIndex, 'bag');
     if (!res.ok) {
       sfx.playAlert();
-      host.toast(res.reason ?? 'Belum siap dipanen.', 'warn');
+      host.toast(res.reason ?? 'Gagal memanen ke Tas.', 'warn');
       return;
     }
-    sfx.playClick();
+    sfx.playPlace();
+    playActionJuice({ text: `🎒 +Panen ${res.crop?.name ?? 'Sayur'}`, tone: 'harvest' });
     host.syncGardenVisuals();
-    host.syncShippingBinVisuals?.();
+    host.playGardenAnim?.('harvest', plotIndex, cropAnimColorHex(res.crop?.id));
     host.syncAndSave();
     host.refreshPhone();
-    host.toast(`Panen ${res.crop?.name ?? 'sayur'} masuk Kotak Kirim! Besok pagi Bang Ucok jemput.`);
-    host.closeModal();
-  });
-
-  document.getElementById('btn-garden-harvest-sell')?.addEventListener('click', () => {
-    const res = harvestGardenPlot(st, plotIndex, 'sell');
-    if (!res.ok) {
-      sfx.playAlert();
-      host.toast(res.reason ?? 'Belum siap dipanen.', 'warn');
-      return;
-    }
-    const earned = res.earned ?? 0;
-    if (earned > 0 && res.crop) {
-      host.logBankTx(`Panen ${res.crop.name} (Bedeng #${plotNum})`, earned, 'usaha');
-    }
-    sfx.playCash();
-    host.syncGardenVisuals();
-    host.syncAndSave();
-    host.refreshPhone();
-    host.toast(`Panen ${res.crop?.name ?? 'sayur'} laku ${formatRupiah(earned)}!`);
-    host.closeModal();
-  });
-
-  document.getElementById('btn-garden-harvest-warung')?.addEventListener('click', () => {
-    const res = harvestGardenPlot(st, plotIndex, 'warung_stock');
-    if (!res.ok) {
-      sfx.playAlert();
-      host.toast(res.reason ?? 'Belum siap dipanen.', 'warn');
-      return;
-    }
-    sfx.playCash();
-    host.syncGardenVisuals();
-    host.syncAndSave();
-    host.refreshPhone();
+    const afterBag = getBagStatus(st);
     host.toast(
-      `Panen ${res.crop?.name ?? 'sayur'} masuk stok Warung (+${res.warungPortionsAdded ?? 0} porsi)!`
+      `🎒 Panen ${res.crop?.name ?? 'sayur'} masuk Tas (${afterBag.used}/${afterBag.capacity})! Setor ke Kotak Kirim untuk cair besok pagi.`
     );
     host.closeModal();
   });

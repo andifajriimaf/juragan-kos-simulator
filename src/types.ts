@@ -403,6 +403,8 @@ export interface StoryProgress {
   waOpenedCount?: number;
   dailyActivityCount?: number;
   lastComplaintDay?: number;
+  /** Hari terakhir calon penghuni arc cerita sempat datang (maks 1×/hari). */
+  namedArcProspectDay?: number;
   rivalSomadStage?: number;
   buDewiEpisode?: number;
   kangUjangEpisode?: number;
@@ -440,6 +442,33 @@ export interface StoryProgress {
   lastGiftDayByNpc?: Record<string, number>;
   /** ID heart event yang sudah pernah dipicu agar tidak berulang. */
   seenHeartEvents?: string[];
+  /** Buku Koleksi RT 04: daftar jenis ikan yang pernah ditangkap. */
+  discoveredFish?: FishingCatchId[];
+  /** Buku Koleksi RT 04: daftar jenis hasil panen kebun yang pernah dipanen. */
+  discoveredCrops?: GardenCropId[];
+}
+
+export interface RetentionState {
+  /** Tanggal kalender lokal terakhir klaim absen harian (YYYY-MM-DD). */
+  lastLoginDate?: string;
+  /** Panjang streak absen harian (1..7). */
+  loginStreak?: number;
+  /** Timestamp (ms) terakhir kali pemain aktif/menyimpan game untuk hitung offline income. */
+  lastSeenTimestamp?: number;
+}
+
+export interface StaffAutomationState {
+  /** Kang Ujang otomatis membersihkan sampah halaman & perbaikan ringan harian. */
+  ujangAutoMaintain?: boolean;
+  /** Mbak Rini bekerja 2× lebih cepat menyelesaikan antrean laundry. */
+  riniAutoLaundry?: boolean;
+}
+
+export interface ToolUpgradesState {
+  /** Penyiram Otomatis Kebun KosKita (semua bedeng tersiram otomatis tiap pagi). */
+  autoSprinkler?: boolean;
+  /** Joran Pro Lahan Kiri (peluang ikan Segar & Langka lebih tinggi, kurangi sampah). */
+  proFishingRod?: boolean;
 }
 
 export interface DebtAndRiskState {
@@ -475,6 +504,12 @@ export interface LeftLotGardenPlotState {
 export interface LeftLotGardenState {
   plots: LeftLotGardenPlotState[];
   totalHarvested: number;
+  /** Stok bibit sayur yang dibeli di Toko Tanaman Pasar RT 04 (opsional demi kompatibilitas save lama). */
+  seedStock?: Partial<Record<GardenCropId, number>>;
+  /** Stok pupuk percepat tumbuh (+1 hari) dari Toko Tanaman Pasar RT 04. */
+  fertilizerStock?: number;
+  /** Stok hasil panen kebun yang tersimpan di Tas pemain sebelum disetor ke Kotak Kirim. */
+  harvestStock?: Partial<Record<GardenCropId, number>>;
 }
 
 export type FishingCatchId = 'lele' | 'nila' | 'gurame' | 'patin' | 'sepatu_tua';
@@ -489,6 +524,10 @@ export interface LeftLotFishingState {
   pendingWeightKg?: number;
   /** Stok ikan/tangkapan di Tas pemain (bisa ditaruh ke Kotak Kirim, Warung, atau bingkisan warga). */
   fishStock?: Partial<Record<FishingCatchId, number>>;
+  /** Status kepemilikan joran pancing (dibeli di Toko Pancing Pasar RT 04; save lama dengan totalCaught > 0 otomatis dianggap punya). */
+  ownedFishingRod?: boolean;
+  /** Level joran: 0 = belum punya, 1 = Joran Pemula, 2 = Joran Pro. */
+  fishingRodTier?: 0 | 1 | 2;
 }
 
 export type ShippingBinSource = 'garden' | 'fishing';
@@ -524,10 +563,29 @@ export interface LeftLotExpansionPlotState {
   totalHarvested: number;
 }
 
+export type ExpansionBagItemId = LeftLotExpansionPlotId | 'ikan_asap' | 'selai_buah';
+
 export interface LeftLotExpansionState {
   plots: Record<LeftLotExpansionPlotId, LeftLotExpansionPlotState>;
   lastAdvancedDay: number;
   totalProcessedShipped: number;
+  /** Stok hasil panen petak ekspansi & produk olahan 2× yang tersimpan di Tas pemain. */
+  harvestStock?: Partial<Record<ExpansionBagItemId, number>>;
+}
+
+export type PendingOnlineOrderKind = 'furniture' | 'plant';
+
+export interface PendingOnlineOrder {
+  readonly id: string;
+  readonly kind: PendingOnlineOrderKind;
+  readonly itemId: string;
+  readonly label: string;
+  readonly quantity: number;
+  readonly basePrice: number;
+  readonly shippingFee: number;
+  readonly orderedDay: number;
+  /** Indeks kamar tujuan pesanan (opsional; dipakai mencegah double-tap per kamar tanpa memblokir kamar lain). */
+  readonly roomIndex?: number;
 }
 
 export interface GameState {
@@ -540,6 +598,8 @@ export interface GameState {
   branchCount?: number; // New Game+ Prestige branch multiplier (1 = Cabang 1, 2 = Cabang 2 +25% rent, etc.)
   bannerInstalled?: boolean; // Spanduk "TERIMA KOS" di pagar depan (mempercepat calon penghuni di awal game)
   plantStock?: { bonsai: number; maple: number };
+  /** Pesanan Toko Online HP (+15% ongkir) yang dikirim kurir dan tiba besok pagi (opsional demi kompatibilitas save lama). */
+  pendingOnlineOrders?: PendingOnlineOrder[];
   saveVersion?: number; // Schema version untuk migrasi save yang aman
   galonStock?: number; // Stok galon siap jual di Kios Teras
   tokenQuota?: number; // Kuota saldo agen Token Listrik PLN
@@ -657,6 +717,12 @@ export interface GameState {
   activeSeasonEvent?: SeasonEventState | null;
   cariKosReviews?: CariKosReview[];
   weeklyChallenge?: WeeklyChallengeState;
+  /** Retensi mobile: streak absen harian & timestamp terakhir main untuk offline income. */
+  retention?: RetentionState;
+  /** Upgrade otomasi staf (mid-late game). */
+  staffAutomation?: StaffAutomationState;
+  /** Upgrade alat kebun & pancing Lahan Kiri (money sink mid-late game). */
+  toolUpgrades?: ToolUpgradesState;
   seenExpansionReminders?: string[];
 }
 
@@ -742,11 +808,20 @@ export interface InteractableInfo {
     | 'yard_chore'
     | 'weed'
     | 'zone_portal_left'
+    | 'zone_portal_market'
     | 'zone_portal_kos'
+    | 'street_end_locked'
     | 'left_lot_garden_plot'
     | 'left_lot_fishing_spot'
     | 'left_lot_shipping_bin'
-    | 'left_lot_expansion_plot';
+    | 'left_lot_expansion_plot'
+    | 'market_seed_shop'
+    | 'market_fishing_shop'
+    | 'market_furniture_shop'
+    | 'market_electronics_shop'
+    | 'market_sanitation_shop'
+    | 'market_decor_material_shop'
+    | 'market_pet_shop';
   label: string;
   roomIndex?: number;
   trashId?: string;

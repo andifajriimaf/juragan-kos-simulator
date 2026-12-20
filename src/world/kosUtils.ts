@@ -1,63 +1,109 @@
 import * as THREE from 'three';
 import type { InteractableInfo } from '../types';
+import { computeProceduralCanvasDimensions, getMaxProceduralTextureSize } from './stylized.ts';
 
-/** Creates an sRGB canvas texture and draws into it. */
+export interface CanvasTextureOptions {
+  /** Nonaktifkan mipmaps untuk sprite/badge/plang 2D agar hemat ~33% VRAM. */
+  generateMipmaps?: boolean;
+}
+
+/** Creates an sRGB canvas texture and draws into it, respecting the device VRAM texture cap. */
 export function makeCanvasTexture(
   w: number,
   h: number,
-  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  options?: CanvasTextureOptions
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  const { cw, ch, scaleX, scaleY } = computeProceduralCanvasDimensions(
+    w,
+    h,
+    1,
+    getMaxProceduralTextureSize()
+  );
+  canvas.width = cw;
+  canvas.height = ch;
   const ctx = canvas.getContext('2d')!;
+  if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
   draw(ctx, w, h);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  if (options?.generateMipmaps === false) {
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+  }
   return tex;
 }
 
 export function disposeSprite(sprite: THREE.Sprite | null | undefined) {
   if (!sprite) return;
   const mat = sprite.material as THREE.SpriteMaterial | undefined;
-  mat?.map?.dispose();
+  if (mat?.map && !mat.map.userData?.shared) {
+    mat.map.dispose();
+  }
   mat?.dispose();
 }
 
+const badgeTextureCache = new Map<string, THREE.CanvasTexture>();
+
+/** Bersihkan cache tekstur badge sprite saat teardown dunia. */
+export function disposeBadgeTextures(): void {
+  for (const tex of badgeTextureCache.values()) tex.dispose();
+  badgeTextureCache.clear();
+}
+
 /** Rounded badge or circular icon sprite used above characters and objects. */
-export function makeBadgeSprite(text: string, bg: string, fg = '#ffffff'): THREE.Sprite {
+export function makeBadgeSprite(
+  text: string,
+  bg: string,
+  fg = '#ffffff',
+  cache = true
+): THREE.Sprite {
   const isLong = text.length > 3;
-  const cw = isLong ? 256 : 128;
-  const tex = makeCanvasTexture(cw, 128, (ctx, w, h) => {
-    ctx.clearRect(0, 0, w, h);
-    if (isLong) {
-      ctx.beginPath();
-      ctx.roundRect(10, 16, w - 20, h - 32, 44);
-      ctx.fillStyle = bg;
-      ctx.fill();
-      ctx.lineWidth = 8;
-      ctx.strokeStyle = '#ffffff';
-      ctx.stroke();
-      ctx.fillStyle = fg;
-      ctx.font = `bold ${text.length > 6 ? 34 : 40}px sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, w / 2, h / 2 + 2, w - 44);
-    } else {
-      ctx.beginPath();
-      ctx.arc(w / 2, h / 2, 48, 0, Math.PI * 2);
-      ctx.fillStyle = bg;
-      ctx.fill();
-      ctx.lineWidth = 8;
-      ctx.strokeStyle = '#ffffff';
-      ctx.stroke();
-      ctx.fillStyle = fg;
-      ctx.font = `bold ${text.length > 2 ? 32 : 52}px sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, w / 2, h / 2 + 3);
+  const key = `${text}|${bg}|${fg}`;
+  let tex = cache ? badgeTextureCache.get(key) : undefined;
+  if (!tex) {
+    const cw = isLong ? 256 : 128;
+    tex = makeCanvasTexture(
+      cw,
+      128,
+      (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        if (isLong) {
+          ctx.beginPath();
+          ctx.roundRect(10, 16, w - 20, h - 32, 44);
+          ctx.fillStyle = bg;
+          ctx.fill();
+          ctx.lineWidth = 8;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+          ctx.fillStyle = fg;
+          ctx.font = `bold ${text.length > 6 ? 34 : 40}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, w / 2, h / 2 + 2, w - 44);
+        } else {
+          ctx.beginPath();
+          ctx.arc(w / 2, h / 2, 48, 0, Math.PI * 2);
+          ctx.fillStyle = bg;
+          ctx.fill();
+          ctx.lineWidth = 8;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+          ctx.fillStyle = fg;
+          ctx.font = `bold ${text.length > 2 ? 32 : 52}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, w / 2, h / 2 + 3);
+        }
+      },
+      { generateMipmaps: false }
+    );
+    if (cache) {
+      tex.userData.shared = true;
+      badgeTextureCache.set(key, tex);
     }
-  });
+  }
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
   const sprite = new THREE.Sprite(mat);
   sprite.scale.set(isLong ? 1.05 : 0.62, 0.56, 1);

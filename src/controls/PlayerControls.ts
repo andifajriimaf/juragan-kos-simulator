@@ -45,6 +45,7 @@ export class PlayerControls {
   /** Preset jarak kamera aktif (dekat/sedang/lebar); jaraknya meluncur halus ke target. */
   public cameraPreset: CameraDistancePreset = 'sedang';
   public customWalkBounds: { readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number } | null = null;
+  public customGroundY: ((x: number, z: number) => number) | null = null;
   private zoomTarget: number | null = null;
   /** State kamera bebas Mode Foto (orbit/zoom/geser). */
   public readonly photo: PhotoCameraState = createPhotoCameraState();
@@ -489,8 +490,10 @@ export class PlayerControls {
   private syncPlayerGroundAndCamera(dt: number, state: GameState, movingSpeed: number): void {
     this.tweenZoom(dt);
     this.onWalkState(movingSpeed > 0.05);
-    const groundY = targetGroundY(this.playerPos, this.isSitting, state);
-    this.playerPos.y += (groundY - this.playerPos.y) * Math.min(1, dt * 15);
+    const groundY = this.customGroundY
+      ? this.customGroundY(this.playerPos.x, this.playerPos.z)
+      : targetGroundY(this.playerPos, this.isSitting, state);
+    this.playerPos.y += (groundY - this.playerPos.y) * Math.min(1, dt * 18);
 
     this.playerRoot.position.copy(this.playerPos);
     this.playerRoot.rotation.y = this.charFacingYaw;

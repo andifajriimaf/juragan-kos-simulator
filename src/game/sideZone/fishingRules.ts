@@ -7,11 +7,33 @@ import type {
   LeftLotFishingState,
 } from '../../types.ts';
 import { createDefaultRiskState } from '../save/saveState.ts';
+import { ensureStoryProgress } from '../../story/story.ts';
 import { depositToShippingBin } from './shippingBinRules.ts';
 import { hasBagSpace } from './bagRules.ts';
 
 export const FISHING_ENERGY_COST = 8;
-export const FISHING_MAX_CASTS_PER_DAY = 6;
+export const FISHING_MAX_CASTS_PER_DAY = 30;
+export const FISHING_OPEN_HOUR = 6;
+export const FISHING_CLOSE_HOUR = 18;
+export const FISHING_ROD_STARTER_PRICE = 120_000;
+export const FISHING_ROD_PRO_PRICE = 450_000;
+/** Peluang minimal ikan lepas saat reel 100% meski joran sudah di-upgrade maksimal. */
+export const FISHING_MIN_ESCAPE_CHANCE = 0.05;
+
+export type FishingRodTier = 0 | 1 | 2;
+
+export interface FishingRodPurchaseResult {
+  readonly ok: boolean;
+  readonly reason?: string;
+  readonly tier?: 1 | 2;
+  readonly costPaid?: number;
+}
+
+/** Cek apakah jam sekarang berada dalam jam buka mancing (pagi–sore 06.00–18.00). */
+export function isFishingOpenHour(timeOfDay?: number): boolean {
+  if (typeof timeOfDay !== 'number' || !Number.isFinite(timeOfDay)) return true;
+  return timeOfDay >= FISHING_OPEN_HOUR && timeOfDay < FISHING_CLOSE_HOUR;
+}
 
 export type FishingRarity = 'Biasa' | 'Segar' | 'Langka' | 'Rongsokan';
 
@@ -130,6 +152,7 @@ export interface FishingCheckResult {
 export interface FishingCastResult {
   ok: boolean;
   reason?: string;
+  escaped?: boolean;
   catchSpec?: FishingCatchSpec;
   weightKg?: number;
   remainingCasts: number;
@@ -177,6 +200,75 @@ export function computeReelTapGain(reelAgility: number): number {
   return 16;
 }
 
+/**
+ * Hitung peluang ikan lepas meski tarikan reel mencapai 100%.
+ * Semakin langka ikannya semakin besar peluang lepas; upgrade joran menurunkan peluang
+ * secara bertahap namun selalu menyisakan batas bawah `FISHING_MIN_ESCAPE_CHANCE` (5%).
+ * Rongsokan tidak bisa berenang lepas (0%).
+ */
+export function computeFishingEscapeChance(
+  spec: FishingCatchSpec,
+  rodTier: number = 1
+): number {
+  if (spec.isTrash || spec.rarity === 'Rongsokan') return 0;
+  let base = 0.1;
+  if (spec.rarity === 'Langka') {
+    base = 0.33;
+  } else if (spec.rarity === 'Segar') {
+    base = 0.2;
+  }
+  const normalizedTier = Number.isFinite(rodTier) ? Math.floor(rodTier) : 1;
+  const upgradeLevels = Math.max(0, normalizedTier - 1);
+  const reduction = upgradeLevels * 0.08;
+  return Math.max(FISHING_MIN_ESCAPE_CHANCE, Math.round((base - reduction) * 1000) / 1000);
+}
+
+/** Tentukan secara deterministik (pakai `rng`) apakah ikan berhasil lepas di ujung joran saat reel 100%. */
+export function rollFishingEscape(
+  spec: FishingCatchSpec,
+  rodTier: number = 1,
+  rng: () => number = Math.random
+): boolean {
+  const chance = computeFishingEscapeChance(spec, rodTier);
+  if (chance <= 0) return false;
+  const raw = rng();
+  const clamped = Number.isFinite(raw) ? Math.max(0, Math.min(0.999999, raw)) : 0.5;
+  return clamped < chance;
+}
+
+/**
+ * Selesaikan tarikan reel 100%: cek peluang ikan lepas terlebih dahulu.
+ * Jika ikan lepas: `escaped: true`, kuota tangkapan harian (`castsToday`) & Tas TIDAK berubah.
+ * Jika berhasil: catat tangkapan via `recordLandedFishingCatch`.
+ */
+export function resolveFishingReelCompletion(
+  state: GameState,
+  catchId: FishingCatchId,
+  sweetSpotHit: boolean,
+  weightKg: number,
+  rng: () => number = Math.random
+): FishingCastResult {
+  if (!isValidFishingCatchId(catchId)) {
+    return { ok: false, reason: 'Hasil tangkapan tidak valid.', remainingCasts: 0 };
+  }
+  const catchSpec = FISHING_CATCHES[catchId];
+  const rodTier = getFishingRodTier(state);
+  if (rollFishingEscape(catchSpec, rodTier, rng)) {
+    const f = ensureLeftLotFishing(state);
+    const remainingCasts = state.testMode
+      ? FISHING_MAX_CASTS_PER_DAY
+      : Math.max(0, FISHING_MAX_CASTS_PER_DAY - f.castsToday);
+    return {
+      ok: true,
+      escaped: true,
+      catchSpec,
+      weightKg,
+      remainingCasts,
+    };
+  }
+  return recordLandedFishingCatch(state, catchId, sweetSpotHit, weightKg);
+}
+
 function sanitizeFishStock(raw: unknown): Partial<Record<FishingCatchId, number>> {
   const clean: Partial<Record<FishingCatchId, number>> = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
@@ -220,7 +312,80 @@ export function ensureLeftLotFishing(state: GameState): LeftLotFishingState {
   if (f.fishStock !== undefined) {
     f.fishStock = sanitizeFishStock(f.fishStock);
   }
+  // Kompatibilitas save lama: pemain yang sudah pernah mancing atau punya Joran Pro otomatis memiliki joran.
+  if (f.ownedFishingRod === undefined && (f.totalCaught > 0 || Boolean(state.toolUpgrades?.proFishingRod))) {
+    f.ownedFishingRod = true;
+    f.fishingRodTier = state.toolUpgrades?.proFishingRod ? 2 : 1;
+  } else if (state.toolUpgrades?.proFishingRod) {
+    f.ownedFishingRod = true;
+    f.fishingRodTier = 2;
+  } else if (f.fishingRodTier === 1 || f.fishingRodTier === 2) {
+    f.ownedFishingRod = true;
+  }
   return f;
+}
+
+/** Cek apakah pemain sudah memiliki joran pancing (read-only, aman untuk save lama). */
+export function hasOwnedFishingRod(state: GameState): boolean {
+  if (state.testMode) return true;
+  if (state.toolUpgrades?.proFishingRod) return true;
+  const f = state.leftLotFishing;
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return false;
+  if (f.ownedFishingRod === true) return true;
+  if (f.fishingRodTier === 1 || f.fishingRodTier === 2) return true;
+  return Number.isFinite(f.totalCaught) && f.totalCaught > 0;
+}
+
+/** Ambil tier joran yang dimiliki: 0 = belum punya, 1 = Pemula, 2 = Pro. */
+export function getFishingRodTier(state: GameState): FishingRodTier {
+  if (state.toolUpgrades?.proFishingRod) return 2;
+  const f = state.leftLotFishing;
+  if (f && typeof f === 'object' && !Array.isArray(f)) {
+    if (f.fishingRodTier === 2) return 2;
+    if (f.ownedFishingRod === true || f.fishingRodTier === 1) return 1;
+    if (Number.isFinite(f.totalCaught) && f.totalCaught > 0) return 1;
+  }
+  return 0;
+}
+
+/**
+ * Beli atau upgrade Joran Pancing di Toko Pancing Pasar RT 04.
+ * Tier 1 = Joran Pemula (Rp 120.000), Tier 2 = Joran Pro (Rp 450.000, peluang ikan Langka & Segar jauh naik).
+ */
+export function buyFishingRodInMarket(
+  state: GameState,
+  targetTier: 1 | 2
+): FishingRodPurchaseResult {
+  const f = ensureLeftLotFishing(state);
+  const current = getFishingRodTier(state);
+  if (targetTier === 1) {
+    if (current >= 1) {
+      return { ok: false, reason: 'Kamu sudah punya Joran Pancing!' };
+    }
+    const price = state.testMode ? 0 : FISHING_ROD_STARTER_PRICE;
+    if (state.money < price) {
+      return { ok: false, reason: 'Saldo belum cukup untuk beli Joran Pancing Pemula.' };
+    }
+    if (price > 0) state.money -= price;
+    f.ownedFishingRod = true;
+    f.fishingRodTier = 1;
+    return { ok: true, tier: 1, costPaid: price };
+  }
+  if (current >= 2) {
+    return { ok: false, reason: 'Joran Pancing kamu sudah level Pro maksimal!' };
+  }
+  if (current < 1) {
+    return { ok: false, reason: 'Beli Joran Pancing Pemula dulu sebelum upgrade ke Joran Pro.' };
+  }
+  const price = state.testMode ? 0 : FISHING_ROD_PRO_PRICE;
+  if (state.money < price) {
+    return { ok: false, reason: 'Saldo belum cukup untuk upgrade ke Joran Pancing Pro.' };
+  }
+  if (price > 0) state.money -= price;
+  f.ownedFishingRod = true;
+  f.fishingRodTier = 2;
+  state.toolUpgrades = { ...(state.toolUpgrades ?? {}), proFishingRod: true };
+  return { ok: true, tier: 2, costPaid: price };
 }
 
 /** Ambil salinan stok ikan di Tas pemain secara read-only (tidak memutasi save lama). */
@@ -272,6 +437,20 @@ export function canCastFishingLine(state: GameState): FishingCheckResult {
   if (state.testMode) {
     return { ok: true, remainingCasts: FISHING_MAX_CASTS_PER_DAY };
   }
+  if (!hasOwnedFishingRod(state)) {
+    return {
+      ok: false,
+      reason: '🎣 Belum punya joran! Beli dulu di Toko Pancing Pasar RT 04 (ujung jalan kanan).',
+      remainingCasts,
+    };
+  }
+  if (!isFishingOpenHour(state.timeOfDay)) {
+    return {
+      ok: false,
+      reason: '🌙 Danau sudah gelap — mancing hanya buka pagi sampai sore (06.00–18.00).',
+      remainingCasts,
+    };
+  }
   if (remainingCasts <= 0) {
     return {
       ok: false,
@@ -292,34 +471,44 @@ export function canCastFishingLine(state: GameState): FishingCheckResult {
 
 /**
  * Pilih hasil tangkapan berdasarkan nilai acak [0, 1).
- * Jika `sweetSpotHit` true (lemparan power/tarikan mantap), sampah disingkirkan
- * dan peluang ikan bernilai lebih tinggi sedikit meningkat.
+ * Jika `sweetSpotHit` true (lemparan power/tarikan mantap), sampah disingkirkan.
+ * Jika `hasProRod` true (Joran Pro), peluang ikan Segar (Patin) & Langka (Gurame) meningkat jauh.
  */
-export function rollFishingCatch(rngValue: number, sweetSpotHit = false): FishingCatchSpec {
+export function rollFishingCatch(
+  rngValue: number,
+  sweetSpotHit = false,
+  hasProRod = false
+): FishingCatchSpec {
   const clamped = Math.max(0, Math.min(0.999999, Number.isFinite(rngValue) ? rngValue : 0));
   const pool = sweetSpotHit
     ? FISHING_CATCH_LIST.filter((c) => !c.isTrash)
     : FISHING_CATCH_LIST;
+  const effectiveWeight = (spec: FishingCatchSpec): number => {
+    if (!hasProRod) return spec.weight;
+    if (spec.rarity === 'Langka') return spec.weight * 2.5;
+    if (spec.rarity === 'Segar') return spec.weight * 1.6;
+    if (spec.isTrash) return spec.weight * 0.25;
+    return spec.weight;
+  };
   let totalWeight = 0;
   for (let i = 0; i < pool.length; i++) {
-    totalWeight += pool[i].weight;
+    totalWeight += effectiveWeight(pool[i]);
   }
   let cursor = clamped * totalWeight;
   for (let i = 0; i < pool.length; i++) {
-    cursor -= pool[i].weight;
+    cursor -= effectiveWeight(pool[i]);
     if (cursor < 0) return pool[i];
   }
   return pool[pool.length - 1];
 }
 
-/** Potong energi & kuota lemparan harian saat pemain melempar pancing (termasuk jika ikan nanti lepas). */
+/** Potong energi saat pemain melempar pancing (kuota harian HANYA berkurang jika ikan benar-benar tertangkap). */
 export function spendFishingCastAttempt(state: GameState): FishingCheckResult {
   const check = canCastFishingLine(state);
   if (!check.ok) return check;
   const f = ensureLeftLotFishing(state);
   if (!state.testMode) {
     state.energy = Math.max(0, (state.energy ?? 100) - FISHING_ENERGY_COST);
-    f.castsToday += 1;
   }
   const remainingCasts = state.testMode
     ? FISHING_MAX_CASTS_PER_DAY
@@ -327,7 +516,7 @@ export function spendFishingCastAttempt(state: GameState): FishingCheckResult {
   return { ok: true, remainingCasts };
 }
 
-/** Catat ikan yang benar-benar berhasil ditarik (tanpa mengundi ulang & tanpa potong kuota lagi). */
+/** Catat ikan yang benar-benar berhasil ditarik & hitung ke kuota tangkapan harian (gagal tarik/sampah tidak mengurangi kuota). */
 export function recordLandedFishingCatch(
   state: GameState,
   catchId: FishingCatchId,
@@ -348,10 +537,18 @@ export function recordLandedFishingCatch(
   f.pendingSweetSpot = sweetSpotHit;
   f.pendingWeightKg = weightKg;
   if (!catchSpec.isTrash) {
+    if (!state.testMode) {
+      f.castsToday += 1;
+    }
     f.totalCaught += 1;
     const prevBest = f.bestCatchId && isValidFishingCatchId(f.bestCatchId) ? FISHING_CATCHES[f.bestCatchId] : null;
     if (!prevBest || catchSpec.sellPrice > prevBest.sellPrice) {
       f.bestCatchId = catchSpec.id;
+    }
+    const sp = ensureStoryProgress(state);
+    sp.discoveredFish ??= [];
+    if (!sp.discoveredFish.includes(catchSpec.id)) {
+      sp.discoveredFish.push(catchSpec.id);
     }
   }
   const remainingCasts = state.testMode
@@ -369,7 +566,7 @@ export function performFishingCast(
   if (!spent.ok) {
     return { ok: false, reason: spent.reason, remainingCasts: spent.remainingCasts };
   }
-  const catchSpec = rollFishingCatch(rngValue, sweetSpotHit);
+  const catchSpec = rollFishingCatch(rngValue, sweetSpotHit, Boolean(state.toolUpgrades?.proFishingRod));
   const weightKg = rollCatchWeightKg(catchSpec, (rngValue * 7.13) % 1);
   return recordLandedFishingCatch(state, catchSpec.id, sweetSpotHit, weightKg);
 }

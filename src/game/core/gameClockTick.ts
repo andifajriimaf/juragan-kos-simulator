@@ -1,15 +1,55 @@
-// Tick jam permainan: majukan timeOfDay (~1 jam per 28 dtk), kuras energi tiap
+// Tick jam permainan: majukan timeOfDay (1 jam in-game per 45 dtk pada 1×), kuras energi tiap
 // ganti jam, bersihkan titipan Bu Dewi yang kamarnya kosong, spawn WA pesanan
 // Bu Dewi 18:00–20:00, tegakkan tenggat 21:30, & pengingat jam 21:00.
 // Dipisah dari main.ts; host menyediakan state & aksi game.
 
-import type { GameState, RoomState } from '../../types';
-import { sfx } from '../../audio/index';
+import type { GameState, RoomState } from '../../types.ts';
+import { sfx } from '../../audio/index.ts';
 import {
   cleanupBuDewiOrderForVacatedRoom,
   evaluateBuDewiDeadline,
   trySpawnWaBuDewiRequest,
-} from '../economy/buDewiErrand';
+} from '../economy/buDewiErrand.ts';
+
+/** Jumlah detik nyata untuk 1 jam in-game pada kecepatan 1× (06.00–18.00 = 9 menit). */
+export const SECONDS_PER_IN_GAME_HOUR = 45;
+
+/** Jam kedatangan calon penghuni kos pada hari reguler (siang–malam 12.00–20.00 agar pagi bebas urus Lahan Usaha & batas tunggu 3 jam tuntas sebelum cap 23.30). */
+export const PROSPECTIVE_ARRIVAL_START_HOUR = 12;
+export const PROSPECTIVE_ARRIVAL_END_HOUR = 20;
+/** Pengecualian intro/Hari 1: calon penghuni pertama boleh datang sejak pagi agar tutorial mulus. */
+export const PROSPECTIVE_INTRO_START_HOUR = 8;
+
+/**
+ * Tentukan apakah calon penyewa baru boleh datang ke gerbang saat ini.
+ * - Hari 2+ (setelah menerima penghuni pertama): hanya siang–malam (12.00–20.00).
+ * - Hari 1 / sebelum menerima penghuni pertama: mulai 08.00–20.00 agar alur intro lancar.
+ */
+export function isProspectiveArrivalWindowOpen(
+  day: number,
+  timeOfDay: number,
+  tenantsServed: number
+): boolean {
+  const isIntroException = day <= 1 || tenantsServed === 0;
+  const startHour = isIntroException ? PROSPECTIVE_INTRO_START_HOUR : PROSPECTIVE_ARRIVAL_START_HOUR;
+  return timeOfDay >= startHour && timeOfDay < PROSPECTIVE_ARRIVAL_END_HOUR;
+}
+
+/** Pengali laju countdown kedatangan calon penyewa (promo, spanduk, & penalti review buruk). */
+export function getProspectiveArrivalRateMultiplier(params: {
+  promoDiscountActive?: boolean;
+  bannerInstalled?: boolean;
+  badReviewPenaltyUntilDay?: number;
+  day: number;
+}): number {
+  let rate = 1.0;
+  if (params.promoDiscountActive) rate *= 2.0;
+  if (params.bannerInstalled) rate *= 1.45;
+  if (params.badReviewPenaltyUntilDay && params.day <= params.badReviewPenaltyUntilDay) {
+    rate *= 0.45;
+  }
+  return rate;
+}
 
 /** Bagian JuraganKosGame yang dibaca & ditulis tick jam permainan. */
 export interface GameClockTickHost {
@@ -31,9 +71,9 @@ export interface GameClockTickHost {
 
 export function tickGameClockState(host: GameClockTickHost, dt: number): { prevHour: number; curHour: number } {
   host.laundryPanelOpen = false;
-  // Progress in-game clock (~1 hour per 28 real seconds at 1× — sengaja pelan biar santai)
+  // Progress in-game clock (1 hour per 45 real seconds at 1× — 06.00–18.00 = 9 menit nyata)
   const prevHour = Math.floor(host.state.timeOfDay);
-  host.state.timeOfDay += (dt / 28) * host.timeSpeed;
+  host.state.timeOfDay += (dt / SECONDS_PER_IN_GAME_HOUR) * host.timeSpeed;
   if (host.state.timeOfDay >= 23.5) {
     host.state.timeOfDay = 23.5;
   }

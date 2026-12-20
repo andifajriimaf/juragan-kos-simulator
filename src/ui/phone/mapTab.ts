@@ -4,7 +4,7 @@
 // bawah denah. Ketuk kotak kamar untuk membuka Kamar Kos di kamar itu.
 
 import type { GameState } from '../../types.ts';
-import { buildKosMap, KOS_MAP_STATUS_LABELS, type KosMapPlayerPos } from '../../game/core/kosMap.ts';
+import { buildFastTravelSpots, buildKosMap, KOS_MAP_STATUS_LABELS, type KosMapPlayerPos } from '../../game/core/kosMap.ts';
 
 export interface MapTabView {
   playerPos?: KosMapPlayerPos | null;
@@ -43,6 +43,13 @@ export function renderMapTab(st: GameState, view?: MapTabView): string {
   // Jalur penanda di pita halaman ditempatkan di kanan label supaya tidak menimpa tulisan.
   const yardClamped = Math.max(0, Math.min(1, (map.player.xRatio - 0.22) / 0.72));
   const yardPinRatio = 0.18 + yardClamped * 0.64;
+  const fastTravelSpots = buildFastTravelSpots(st);
+  const fastTravelHtml = fastTravelSpots
+    .map(
+      (spot) =>
+        `<button type="button" class="map-ft-btn${spot.unlocked ? '' : ' locked'}" data-fast-travel="${spot.id}"${spot.unlocked ? '' : ` disabled title="${spot.lockReason ?? 'Terkunci'}"`} aria-label="Lompat cepat ke ${spot.label}">${spot.label}</button>`
+    )
+    .join('');
   return `
       <div class="phone-app-header map-header">
         <div class="phone-header-copy">
@@ -59,6 +66,10 @@ export function renderMapTab(st: GameState, view?: MapTabView): string {
             <span class="map-yard-label">Halaman &amp; Teras</span>
             ${yardHasPlayer ? `<span class="map-yard-track">${playerPinHtml(yardPinRatio)}</span>` : ''}
           </div>
+        </div>
+        <div class="map-fast-travel" aria-label="Lompat cepat ke lokasi penting">
+          <div class="map-ft-title">Lompat Cepat</div>
+          <div class="map-ft-grid">${fastTravelHtml}</div>
         </div>
         <div class="map-legend" aria-label="Legenda status kamar">
           <span class="map-legend-item"><span class="map-legend-dot occupied" aria-hidden="true"></span>Terisi</span>

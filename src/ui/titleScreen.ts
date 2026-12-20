@@ -9,6 +9,7 @@ import {
 } from '../game/save/saveState';
 import { isValidSaveState } from '../game/save/saveCode';
 import { deleteSlot, listSaveSlots, readSlot } from '../game/save/saveSlots';
+import { getDefaultSaveStorage } from '../game/save/saveStorage';
 import { rotateBackup } from '../game/save/saveBackup';
 import {
   DIFFICULTY_ORDER,
@@ -50,7 +51,8 @@ export interface TitleScreenHost {
 /** Menampilkan modal pilihan Autosave & 3 Slot Save Manual dari Layar Judul. */
 export function openTitleSlotPickerModal(host: TitleScreenHost): void {
   const state = host.getState();
-  const slots = listSaveSlots(localStorage);
+  const storage = getDefaultSaveStorage();
+  const slots = listSaveSlots(storage);
   const autosaveCard = host.hasExistingSave()
     ? `<div class="setting-card">
         <div class="setting-card-head">Autosave Terakhir</div>
@@ -105,16 +107,16 @@ export function openTitleSlotPickerModal(host: TitleScreenHost): void {
 
   for (const i of [1, 2, 3]) {
     document.getElementById(`btn-title-slot-play-${i}`)?.addEventListener('click', async () => {
-      const raw = readSlot(localStorage, i);
+      const raw = readSlot(storage, i);
       if (!raw) return;
       try {
         const parsed = JSON.parse(raw) as GameState;
         if (!isValidSaveState(parsed)) throw new Error('invalid');
         if (host.hasExistingSave()) {
           host.save();
-          rotateBackup(localStorage);
+          rotateBackup(storage);
         }
-        localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
+        storage.setItem(SAVE_KEY, JSON.stringify(parsed));
         const loaded = loadState();
         if (!loaded) throw new Error('invalid');
         host.setState(loaded);
@@ -140,10 +142,27 @@ export function openTitleSlotPickerModal(host: TitleScreenHost): void {
       const desc = meta
         ? `"${meta.kosName}" (Hari ${meta.day})${meta.note ? ` — ${meta.note}` : ''}`
         : `Slot ${i}`;
-      if (!window.confirm(`Yakin hapus permanen Slot ${i}: ${desc}?`)) return;
-      deleteSlot(localStorage, i);
-      host.toast(`Slot ${i} dikosongkan.`);
-      openTitleSlotPickerModal(host);
+      host.openModal(
+        `Hapus Slot ${i}?`,
+        `<div class="setting-card">
+          <div class="setting-card-head">Konfirmasi Hapus Permanen</div>
+          <p class="setting-desc">Yakin ingin mengosongkan <strong>Slot ${i}: ${escapeHtml(desc)}</strong>? Data di slot ini tidak bisa dikembalikan.</p>
+          <div class="btn-row" style="margin-top:12px;">
+            <button type="button" id="btn-title-del-cancel" class="btn-secondary">Batal</button>
+            <button type="button" id="btn-title-del-confirm" class="btn-danger">Hapus Permanen</button>
+          </div>
+        </div>`
+      );
+      document.getElementById('btn-title-del-cancel')?.addEventListener('click', () => {
+        sfx.playClick();
+        openTitleSlotPickerModal(host);
+      });
+      document.getElementById('btn-title-del-confirm')?.addEventListener('click', () => {
+        sfx.playClick();
+        deleteSlot(storage, i);
+        host.toast(`Slot ${i} dikosongkan.`);
+        openTitleSlotPickerModal(host);
+      });
     });
   }
 }
@@ -201,7 +220,7 @@ export function openNewGameDifficultyModal(host: TitleScreenHost): void {
       freshState.player,
       false,
       async (appearance, kosName) => {
-        clearAllSaveProgress(localStorage);
+        clearAllSaveProgress(getDefaultSaveStorage());
         freshState.player = appearance;
         freshState.kosName = kosName;
         host.setState(freshState);

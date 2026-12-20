@@ -24,14 +24,93 @@ export const PHONE_GUIDE_STEPS: readonly PhoneGuideStep[] = [
   { appId: 'bank', title: 'm-Banking', desc: 'Cek saldo, sub-menu Ringkasan & Keuangan (grafik arus kas bulanan), Pinjaman, serta Mutasi.' },
   { appId: 'laporan', title: 'Laporan', desc: 'Pantau ringkasan performa mingguan, pemasukan, pengeluaran, dan perkembangan rating kos.' },
   { appId: 'shop', title: 'Toko Online', desc: 'Beli kasur, AC, kipas, cat, perlengkapan kamar, hingga Peliharaan (Kucing / Anjing Pug).' },
-  { appId: 'renovasi', title: 'Renovasi', desc: 'Upgrade kos bertahap: taman, kolam, Lantai 2, Blok B, Lift, hingga Laundry & Warung.' },
+  { appId: 'renovasi', title: 'Renovasi', desc: 'Upgrade kos bertahap: taman, kolam, Lantai 2, Blok B, Lift, hingga Laundry Kiloan.' },
   { appId: 'staf', title: 'Staf Kos', desc: 'Rekrut & kelola staf kebersihan/operasional supaya kos tetap terurus saat makin ramai.' },
   { appId: 'rival', title: 'Rival & Misi', desc: 'Pantau persaingan dengan Juragan Somad & klaim hadiah prestasi uang tunai.' },
   { appId: 'theme', title: 'Tema HP', desc: 'Ganti tampilan layar beranda HP sesukamu (Daylight, Glass, atau Superapp).' },
 ];
 
 export const PHONE_TOUR_SEEN_KEY = 'juragan_kos_phone_tour_v1';
+export const PHONE_TIPS_SEEN_KEY = 'juragan_kos_phone_tips_v1';
 let phoneTourDismissedInSession = false;
+const dismissedAppTipsInSession = new Set<string>();
+
+/** Tips kontekstual singkat yang tampil 1× saat pemain pertama kali membuka aplikasi tertentu. */
+export const PHONE_APP_TIPS: Readonly<Record<string, { title: string; desc: string }>> = {
+  wa: { title: 'Tips WhatsApp', desc: 'Ketuk chat untuk membalas cepat, terima titipan warung, atau tangani keluhan anak kos.' },
+  calendar: { title: 'Tips Kalender', desc: 'Ketuk tanggal untuk melihat jadwal jatuh tempo sewa, acara RT, dan pergantian musim.' },
+  billing: { title: 'Tips Tagihan', desc: 'Kirim pengingat WA sekali ketuk ke penghuni yang jatuh tempo agar sewa cepat cair.' },
+  rooms: { title: 'Tips Kamar Kos', desc: 'Pantau kebersihan, fasilitas, dan tarif sewa kamar. Gunakan filter di atas untuk cari cepat.' },
+  peta: { title: 'Tips Peta Kos', desc: 'Titik kuning menandakan posisimu sekarang—pakai denah untuk cek kamar & fasilitas sekitar.' },
+  bank: { title: 'Tips m-Banking', desc: 'Cek arus kas, mutasi transaksi, dan opsi pinjaman modal darurat di sub-menu atas.' },
+  laporan: { title: 'Tips Laporan', desc: 'Bandingkan pemasukan & pengeluaran mingguan untuk menjaga arus kas kos tetap sehat.' },
+  shop: { title: 'Tips Toko Online', desc: 'Pilih target kamar di atas lalu beli kasur, kipas/AC, atau cat untuk menaikkan tarif sewa.' },
+  renovasi: { title: 'Tips Renovasi', desc: 'Upgrade bertahap membuka Lantai 2, Blok B, hingga Laundry Kiloan untuk penghasilan ekstra.' },
+  staf: { title: 'Tips Staf Kos', desc: 'Staf membantu menyapu dan menjaga operasional harian saat kamar makin penuh.' },
+  rival: { title: 'Tips Rival & Misi', desc: 'Klaim hadiah prestasi uang tunai di sini sambil memantau progres melawan Kos Melati.' },
+  tugas: { title: 'Tips Tugas Harian', desc: 'Ketuk tugas yang belum selesai untuk langsung diarahkan ke lokasinya.' },
+};
+
+function loadSeenAppTips(): Set<string> {
+  const seen = new Set<string>(dismissedAppTipsInSession);
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(PHONE_TIPS_SEEN_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw) as unknown;
+        if (Array.isArray(arr)) {
+          for (const item of arr) {
+            if (typeof item === 'string') seen.add(item);
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore storage parse error
+  }
+  return seen;
+}
+
+/** Kembalikan tip kontekstual untuk tab aplikasi HP jika belum pernah dilihat (backward-compatible dengan save lama). */
+export function getContextualPhoneTip(appId: string): { appId: string; title: string; desc: string } | null {
+  const tip = PHONE_APP_TIPS[appId];
+  if (!tip) return null;
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage.getItem(PHONE_TOUR_SEEN_KEY) === '1') {
+      return null;
+    }
+  } catch {
+    // ignore
+  }
+  if (loadSeenAppTips().has(appId)) return null;
+  return { appId, title: tip.title, desc: tip.desc };
+}
+
+/** Tandai tip kontekstual aplikasi tertentu sudah dipahami. */
+export function dismissContextualPhoneTip(appId: string): void {
+  dismissedAppTipsInSession.add(appId);
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const seen = loadSeenAppTips();
+      seen.add(appId);
+      localStorage.setItem(PHONE_TIPS_SEEN_KEY, JSON.stringify(Array.from(seen)));
+    }
+  } catch {
+    // ignore storage errors; in-memory set keeps it dismissed this session
+  }
+}
+
+/** Render banner tip kontekstual kompak (non-blocking) di atas konten aplikasi HP. */
+export function renderPhoneContextTip(appId: string): string {
+  const tip = getContextualPhoneTip(appId);
+  if (!tip) return '';
+  return `<div class="phone-ctx-tip" role="status">
+    <div class="phone-ctx-tip-copy">
+      <strong>${escapeHtml(tip.title)}:</strong> ${escapeHtml(tip.desc)}
+    </div>
+    <button type="button" class="phone-ctx-tip-btn" id="btn-dismiss-phone-tip" data-tip-app="${escapeHtml(tip.appId)}">Paham</button>
+  </div>`;
+}
 
 /** Tandai Panduan HP selesai/dilewati; fallback memori sesi hanya dipakai jika localStorage gagal. */
 export function markPhoneTourDismissed(): void {
@@ -49,20 +128,18 @@ export function markPhoneTourDismissed(): void {
   phoneTourDismissedInSession = true;
 }
 
-/** Reset state sesi Panduan HP (khusus unit test). */
+/** Reset state sesi Panduan HP & tips kontekstual (khusus unit test). */
 export function resetPhoneTourSessionForTests(): void {
   phoneTourDismissedInSession = false;
+  dismissedAppTipsInSession.clear();
 }
 
-/** True saat Panduan HP aktif (belum pernah selesai/dilewati atau dibuka ulang manual). */
+/**
+ * True hanya saat pemain membuka ulang Panduan HP secara manual (`showPhoneGuide = true`).
+ * Saat pertama kali membuka HP, pemain langsung bebas memakai aplikasi & dipandu tips kontekstual singkat per aplikasi.
+ */
 export function isPhoneTourActive(showPhoneGuide: boolean): boolean {
-  if (showPhoneGuide) return true;
-  if (phoneTourDismissedInSession) return false;
-  try {
-    return typeof localStorage === 'undefined' || localStorage.getItem(PHONE_TOUR_SEEN_KEY) !== '1';
-  } catch {
-    return false;
-  }
+  return Boolean(showPhoneGuide) && !phoneTourDismissedInSession;
 }
 
 export interface HomeTabView {

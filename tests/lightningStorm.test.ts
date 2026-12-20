@@ -12,6 +12,7 @@ import {
   LIGHTNING_NIGHT_MIN_GAP,
 } from '../src/world/lightningStorm.ts';
 import { WeatherSkySystem, type WeatherSkyHost } from '../src/world/weatherSkySystem.ts';
+import { computeLeftLotStreetLampLevels } from '../src/world/sideZone/leftLotLighting.ts';
 import { buildThunderProfile } from '../src/audio/effects.ts';
 import { sfx } from '../src/audio/index.ts';
 
@@ -173,4 +174,22 @@ test('kilatan petir menyalakan langit & lampu sebentar lalu mengembalikan intens
   assert.equal(uniforms.lightningPower.value, 0);
   assert.ok(Math.abs(hemiLight.intensity - 0.26) < 1e-6);
   assert.ok(Math.abs(ambientLight.intensity - 0.16) < 1e-6);
+});
+
+test('PJU Lahan Usaha menyala saat hujan siang hari, lebih terang saat senja hujan, & mati saat siang cerah', () => {
+  const sunnyDay = computeLeftLotStreetLampLevels(false, false, false);
+  assert.equal(sunnyDay.pointIntensity, 0);
+  assert.equal(sunnyDay.glowOpacity, 0);
+
+  const rainDay = computeLeftLotStreetLampLevels(false, false, true);
+  assert.ok(rainDay.pointIntensity > 0, 'PJU harus menyala saat hujan siang hari');
+  assert.ok(rainDay.bulbEmissive > sunnyDay.bulbEmissive);
+  assert.ok(rainDay.glowOpacity > 0);
+
+  const sunnyDusk = computeLeftLotStreetLampLevels(false, true, false);
+  const rainDusk = computeLeftLotStreetLampLevels(false, true, true);
+  assert.ok(rainDusk.pointIntensity > sunnyDusk.pointIntensity, 'PJU senja hujan lebih terang');
+
+  const night = computeLeftLotStreetLampLevels(true, false, false);
+  assert.ok(night.pointIntensity >= rainDusk.pointIntensity);
 });
