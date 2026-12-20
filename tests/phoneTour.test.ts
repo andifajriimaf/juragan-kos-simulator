@@ -80,6 +80,7 @@ test('screenActions & JuraganPhoneUI: mengunci semua klik/navigasi HP saat Pandu
   // Keempat listener luar layar (#phone-nav-back, #phone-home-bar, #phone-nav-close, overlay) dijaga isTourLocked().
   const guardMatches = uiSrc.match(/if \(this\.isTourLocked\(\)\) return;/g) ?? [];
   assert.equal(guardMatches.length, 4);
+  assert.ok(uiSrc.includes('if (!force && this.isTourLocked()) return;'));
   assert.ok(uiSrc.includes("classList.toggle('phone-tour-locked', this.isTourLocked())"));
 });
 

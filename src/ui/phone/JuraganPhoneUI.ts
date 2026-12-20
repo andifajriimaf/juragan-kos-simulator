@@ -223,7 +223,8 @@ export class JuraganPhoneUI {
     return this.activeTab === 'home' && isPhoneTourActive(this.showPhoneGuide);
   }
 
-  public close() {
+  public close(force = false) {
+    if (!force && this.isTourLocked()) return;
     this.overlay.classList.add('hidden');
     this.cb.onClose();
   }
