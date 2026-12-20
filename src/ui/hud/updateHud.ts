@@ -101,6 +101,7 @@ export interface HudCache {
   bagText?: string;
   bagState?: string;
   lowEnergyWarned?: boolean;
+  alertsExpanded?: boolean;
 }
 
 /** Spawn a lightweight CSS-animated floating delta pill anchored beneath a HUD stat element. */
@@ -374,8 +375,10 @@ function updateHudAlertPills(host: HudUpdateHost): void {
   const alertsEl = els.alerts;
   if (alertsEl) {
     const alerts = computeHudAlerts(st);
-    if (alerts.key !== cache.alertsKey) {
-      cache.alertsKey = alerts.key;
+    const expanded = Boolean(cache.alertsExpanded);
+    const renderKey = `${alerts.key}:${expanded ? 'exp' : 'col'}`;
+    if (renderKey !== cache.alertsKey) {
+      cache.alertsKey = renderKey;
       const pills: string[] = [];
       if (alerts.hasRival) {
         pills.push(`<button type="button" class="hud-alert-pill rival" data-alert-act="rival">😠 Rival di Gerbang</button>`);
@@ -415,10 +418,16 @@ function updateHudAlertPills(host: HudUpdateHost): void {
         pills.push(`<button type="button" class="hud-alert-pill laundry" data-alert-act="laundry">${laundryLabel}</button>`);
       }
       const capped = capHudAlertPills(pills, MAX_VISIBLE_HUD_ALERTS);
-      const renderedPills = [...capped.visible];
+      if (capped.overflowCount === 0 && cache.alertsExpanded) {
+        cache.alertsExpanded = false;
+      }
+      const renderedPills =
+        capped.overflowCount > 0 && cache.alertsExpanded ? [...pills] : [...capped.visible];
       if (capped.overflowCount > 0) {
         renderedPills.push(
-          `<button type="button" class="hud-alert-pill overflow" data-alert-act="more" title="Lihat semua ringkasan kegiatan di HP">+${capped.overflowCount} lainnya</button>`
+          cache.alertsExpanded
+            ? `<button type="button" class="hud-alert-pill overflow" data-alert-act="more" title="Ringkas daftar pengingat">Ringkas ▲</button>`
+            : `<button type="button" class="hud-alert-pill overflow" data-alert-act="more" title="Tampilkan semua pengingat aktif">+${capped.overflowCount} lainnya</button>`
         );
       }
       alertsEl.innerHTML = renderedPills.join('');
@@ -427,8 +436,8 @@ function updateHudAlertPills(host: HudUpdateHost): void {
           sfx.playClick();
           const act = btn.dataset.alertAct;
           if (act === 'more') {
-            host.openPhone('home');
-            host.toast(`Ada ${pills.length} pengingat aktif — cek Ringkasan Operasional di HP Juragan!`, 'warn');
+            cache.alertsExpanded = !cache.alertsExpanded;
+            updateHUD(host);
             return;
           }
           if (act === 'wa') host.openPhone('wa');
