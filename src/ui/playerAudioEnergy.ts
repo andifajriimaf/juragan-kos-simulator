@@ -2,7 +2,7 @@
 // lalu lintas, penutupan pintu otomatis, privasi kamar, energi lari/duduk, dan
 // tampilan tombol lari/joystick. Dipisah dari main.ts.
 
-import { sfx } from '../audio/index';
+import { sfx, type AmbienceZone } from '../audio/index';
 import type { AABB } from '../world/KosWorld';
 import type { GameState } from '../types';
 import { computeSprintEnergyAfter, SPRINT_ENERGY_FLOOR } from '../game/core/sleepRules';
@@ -39,6 +39,7 @@ export interface PlayerAudioEnergyHost {
   readonly timeSpeed: 1 | 2 | 3;
   readonly combinedColliders: AABB[];
   readonly overrideColliders?: AABB[] | null;
+  readonly activeZone?: AmbienceZone;
   readonly forceMovementLocked?: boolean;
   readonly introWalkActive: boolean;
   readonly isStarted: boolean;
@@ -99,7 +100,8 @@ export function updatePlayerAudioAndEnergyState(
     isIndoorsNow,
     surfaceNow,
     moveSpeedRatio,
-    host.timeSpeed
+    host.timeSpeed,
+    host.activeZone ?? 'kos'
   );
   const uiOverlayOpen = !host.isStarted || host.isModalOpen || host.isDialogueVisible || host.isPhoneVisible;
   sfx.setDucking(uiOverlayOpen);

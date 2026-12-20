@@ -184,7 +184,7 @@ export function openLeftLotExpansionModal(
         host.toast(res.reason ?? 'Belum siap panen.', 'warn');
         return;
       }
-      sfx.playPlace();
+      sfx.playHarvestPop();
       const afterBag = getBagStatus(cur);
       const remNote =
         (res.remainingBatches ?? 0) > 0
@@ -209,7 +209,7 @@ export function openLeftLotExpansionModal(
         host.toast(res.reason ?? 'Belum ada ikan tambak siap olah.', 'warn');
         return;
       }
-      sfx.playPlace();
+      sfx.playHarvestPop();
       const afterBag = getBagStatus(cur);
       host.toast(
         `🔥 ${res.batchesHarvested} Ikan Asap 2× masuk Tas (${afterBag.used}/${afterBag.capacity})! Setor ke Kotak Kirim.`,
@@ -228,7 +228,7 @@ export function openLeftLotExpansionModal(
         host.toast(res.reason ?? 'Belum ada buah siap olah di Kebun Buah.', 'warn');
         return;
       }
-      sfx.playPlace();
+      sfx.playHarvestPop();
       const afterBag = getBagStatus(cur);
       host.toast(
         `🍓 ${res.batchesHarvested} Selai Buah 2× masuk Tas (${afterBag.used}/${afterBag.capacity})! Setor ke Kotak Kirim.`,

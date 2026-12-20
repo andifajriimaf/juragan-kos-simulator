@@ -269,7 +269,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       host.toast(res.reason ?? 'Gagal memanen ke Tas.', 'warn');
       return;
     }
-    sfx.playPlace();
+    sfx.playHarvestPop();
     host.syncGardenVisuals();
     host.playGardenAnim?.('harvest', plotIndex, cropAnimColorHex(res.crop?.id));
     host.syncAndSave();

@@ -1,9 +1,10 @@
 import { AudioCore, type AudioSettings, type FootstepSurface } from './core.ts';
-import { AmbiencePlayer } from './ambience.ts';
+import { AmbiencePlayer, type AmbienceZone } from './ambience.ts';
 import { BgmPlayer } from './bgm.ts';
 import { SoundEffects } from './effects.ts';
 
 export type { AudioSettings, FootstepSurface } from './core.ts';
+export type { AmbienceZone } from './ambience.ts';
 
 /**
  * Game-wide audio facade: one-shot effects plus music, ambience, settings and lifecycle.
@@ -100,6 +101,14 @@ class SoundEngine {
     this.effects.playShippingBox();
   }
 
+  playHarvestPop() {
+    this.effects.playHarvestPop();
+  }
+
+  playLaundryDone() {
+    this.effects.playLaundryDone();
+  }
+
   playThunder(distance = 0.5, pan = 0) {
     this.effects.playThunder(distance, pan);
   }
@@ -140,9 +149,10 @@ class SoundEngine {
     isIndoors: boolean,
     surface: FootstepSurface,
     moveSpeedRatio = 1,
-    timeSpeed = 1
+    timeSpeed = 1,
+    zone: AmbienceZone = 'kos'
   ) {
-    this.ambience.update(dt, timeOfDay, weather, isWalking, isIndoors, surface, moveSpeedRatio, timeSpeed);
+    this.ambience.update(dt, timeOfDay, weather, isWalking, isIndoors, surface, moveSpeedRatio, timeSpeed, zone);
   }
 
   public updateTrafficAudio(

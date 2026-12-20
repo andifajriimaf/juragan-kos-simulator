@@ -6,6 +6,7 @@ import { ProceduralEnvMap, syncSceneMetalnessFallback } from './world/procedural
 import { LeftLotZone } from './world/sideZone/leftLotScene';
 import { MarketZone } from './world/sideZone/marketScene';
 import { advanceLeftLotGardenDay, ensureLeftLotGarden, syncRainAutoWater } from './game/sideZone/gardenRules';
+import { isPlayerOnFishingPier } from './game/sideZone/gardenAnimState';
 import {
   canSleepNow,
   EARLY_SLEEP_HOUR,
@@ -25,6 +26,7 @@ import { upgradeBagInShop } from './game/sideZone/bagRules';
 import { openLeftLotGardenModal, type LeftLotGardenModalHost } from './ui/modals/leftLotGardenModal';
 import {
   closeLeftLotFishingOverlay,
+  isLeftLotFishingOverlayOpen,
   openLeftLotFishingModal,
   type LeftLotFishingModalHost,
 } from './ui/modals/leftLotFishingModal';
@@ -402,6 +404,9 @@ class JuraganKosGame {
   private elPhoneUnreadBadge = document.getElementById('phone-unread-badge');
   private elHudObjective = document.getElementById('hud-objective');
   private elHudAlerts = document.getElementById('hud-alerts');
+  private elHudZoneBadge = document.getElementById('hud-zone-badge');
+  private elHudBagBtn = document.getElementById('btn-hud-bag');
+  private elHudBagVal = document.getElementById('hud-bag-val');
   private elRoomDoorLabel = document.getElementById('room-door-label');
   private elRoomDoorLabelName = document.getElementById('room-door-label-name');
   private elRoomDoorLabelDays = document.getElementById('room-door-label-days');
@@ -1848,6 +1853,7 @@ class JuraganKosGame {
       setCameraPanelOpen: (open) => this.setCameraPanelOpen(open),
       toggleCameraMode: () => this.controls.toggleCameraMode(),
       togglePhotoMode: () => this.togglePhotoMode(),
+      openBagModal: () => openLeftLotBagModal(this.leftLotBagHost()),
       exitPhotoMode: () => this.exitPhotoMode(),
       startSleepSequence: () => this.startSleepSequence(),
       openPauseMenu: () => this.openPauseMenu(),
@@ -4342,6 +4348,7 @@ class JuraganKosGame {
     if (!this.hudHost) {
       this.hudHost = {
         currentState: () => this.state,
+        activeZone: () => this.activeZone,
         updateLaundryServeBar: () => this.updateLaundryServeBar(),
         elements: {
           money: this.elMoney,
@@ -4356,6 +4363,9 @@ class JuraganKosGame {
           obj: this.elObj,
           sleepBtn: this.elSleepBtn,
           alerts: this.elHudAlerts,
+          zoneBadge: this.elHudZoneBadge,
+          bagBtn: this.elHudBagBtn,
+          bagVal: this.elHudBagVal,
         },
         cache: this.hudCache,
         openPhone: (tab) => this.openPhone(tab),
@@ -5359,6 +5369,12 @@ class JuraganKosGame {
     this.world.setPlayerSprinting(isSprintingNow);
     this.world.setPlayerHoldingPhone(this.phone.visible);
     if (this.activeZone === 'left_lot' && this.leftLotZone) {
+      if (
+        isLeftLotFishingOverlayOpen() &&
+        !isPlayerOnFishingPier(this.controls.playerPos.x, this.controls.playerPos.z)
+      ) {
+        closeLeftLotFishingOverlay();
+      }
       if (this.state.weather === 'rain' && syncRainAutoWater(this.state) > 0) {
         this.leftLotZone.syncGarden(this.state.leftLotGarden);
       }
@@ -5777,6 +5793,7 @@ class JuraganKosGame {
           if (self.activeZone === 'market' && self.marketZone) return self.marketZone.colliders;
           return null;
         },
+        get activeZone() { return self.activeZone; },
         get forceMovementLocked() { return self.zoneTransitioning; },
         get introWalkActive() { return self.introWalkActive; },
         get isStarted() { return self.started; },

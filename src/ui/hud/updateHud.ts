@@ -15,7 +15,34 @@ import {
   getCurrentPlayerLevel,
   MAX_STORY_LEVEL,
 } from '../../story/story.ts';
+import { getBagStatus } from '../../game/sideZone/bagRules.ts';
 import { sfx } from '../../audio/index.ts';
+
+export type HudZoneId = 'kos' | 'left_lot' | 'market';
+export type HudBagVisualState = 'ok' | 'warn' | 'full';
+
+export function formatHudZoneBadge(zone: HudZoneId): string {
+  if (zone === 'left_lot') return '🌿 Lahan Usaha';
+  if (zone === 'market') return '🏪 Pasar RT 04';
+  return '📍 KosKita';
+}
+
+export function computeHudBagDisplay(state: GameState): {
+  text: string;
+  visualState: HudBagVisualState;
+  used: number;
+  capacity: number;
+} {
+  const bag = getBagStatus(state);
+  const ratio = bag.capacity > 0 ? bag.used / bag.capacity : 0;
+  const visualState: HudBagVisualState = bag.isFull ? 'full' : ratio >= 0.8 ? 'warn' : 'ok';
+  return {
+    text: `${bag.used}/${bag.capacity}`,
+    visualState,
+    used: bag.used,
+    capacity: bag.capacity,
+  };
+}
 
 /** Elemen DOM HUD yang dipegang main. */
 export interface HudElements {
@@ -32,6 +59,9 @@ export interface HudElements {
   obj: HTMLElement;
   sleepBtn: HTMLElement | null;
   alerts: HTMLElement | null;
+  zoneBadge?: HTMLElement | null;
+  bagBtn?: HTMLElement | null;
+  bagVal?: HTMLElement | null;
 }
 
 /** Nilai HUD terakhir yang sudah ditulis, supaya tidak menulis DOM tiap frame. */
@@ -51,6 +81,9 @@ export interface HudCache {
   lastMoney: number | null;
   lastRating: number | null;
   lastLevel: number | null;
+  zone?: string;
+  bagText?: string;
+  bagState?: string;
 }
 
 /** Spawn a lightweight CSS-animated floating delta pill anchored beneath a HUD stat element. */
@@ -74,6 +107,8 @@ function spawnHudFloatDelta(anchor: HTMLElement, text: string, tone: 'gain' | 'l
 /** Bagian `JuraganKosGame` yang dipakai HUD. */
 export interface HudUpdateHost {
   currentState(): GameState;
+  /** Zona aktif pemain (KosKita / Lahan Usaha / Pasar RT 04). */
+  activeZone?: () => HudZoneId;
   /** Bar "melayani pelanggan" Laundry di HUD. */
   updateLaundryServeBar(): void;
   elements: HudElements;
@@ -188,6 +223,32 @@ function updateHudStats(host: HudUpdateHost): void {
       energyFill.style.width = `${en}%`;
       energyFill.style.background =
         en <= 25 ? '#ef4444' : en <= 55 ? '#f59e0b' : 'linear-gradient(90deg, #f59e0b, #4ade80)';
+    }
+  }
+  const zoneBadge = els.zoneBadge;
+  if (zoneBadge && host.activeZone) {
+    const zone = host.activeZone();
+    if (zone !== cache.zone) {
+      cache.zone = zone;
+      zoneBadge.dataset.zone = zone;
+      zoneBadge.textContent = formatHudZoneBadge(zone);
+    }
+  }
+  const bagBtn = els.bagBtn;
+  const bagVal = els.bagVal;
+  if (bagBtn || bagVal) {
+    const bagDisplay = computeHudBagDisplay(st);
+    if (bagDisplay.text !== cache.bagText) {
+      cache.bagText = bagDisplay.text;
+      if (bagVal) bagVal.textContent = bagDisplay.text;
+      if (bagBtn) {
+        bagBtn.title = `Buka Tas Panen & Ikan (${bagDisplay.text})`;
+        bagBtn.setAttribute('aria-label', `Buka Tas Panen dan Ikan (${bagDisplay.used} dari ${bagDisplay.capacity})`);
+      }
+    }
+    if (bagDisplay.visualState !== cache.bagState) {
+      cache.bagState = bagDisplay.visualState;
+      if (bagBtn) bagBtn.dataset.bagState = bagDisplay.visualState;
     }
   }
 }
@@ -314,6 +375,15 @@ function updateHudAlertPills(host: HudUpdateHost): void {
       if (alerts.staffStrikeCount > 0) {
         pills.push(`<button type="button" class="hud-alert-pill rival" data-alert-act="staff_strike">⚠️ Staf Mogok</button>`);
       }
+      if (alerts.laundryDoneCount > 0 || alerts.laundryWaitingCount > 0) {
+        const laundryLabel =
+          alerts.laundryDoneCount > 0 && alerts.laundryWaitingCount > 0
+            ? `🧺 Laundry: ${alerts.laundryDoneCount} Siap · ${alerts.laundryWaitingCount} Antre`
+            : alerts.laundryDoneCount > 0
+              ? `🧺 ${alerts.laundryDoneCount} Cucian Siap`
+              : `🧺 ${alerts.laundryWaitingCount} Antre Laundry`;
+        pills.push(`<button type="button" class="hud-alert-pill laundry" data-alert-act="laundry">${laundryLabel}</button>`);
+      }
       alertsEl.innerHTML = pills.join('');
       alertsEl.querySelectorAll<HTMLButtonElement>('[data-alert-act]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -332,6 +402,16 @@ function updateHudAlertPills(host: HudUpdateHost): void {
           else if (act === 'staff_strike') {
             host.openPhone('staf');
             host.toast('Staf sedang mogok karena gaji tertunggak — lunasi di menu Staf HP!', 'warn');
+          } else if (act === 'laundry') {
+            const liveAlerts = computeHudAlerts(host.currentState());
+            const parts: string[] = [];
+            if (liveAlerts.laundryDoneCount > 0) parts.push(`${liveAlerts.laundryDoneCount} mesin cuci selesai`);
+            if (liveAlerts.laundryWaitingCount > 0) parts.push(`${liveAlerts.laundryWaitingCount} pelanggan menunggu`);
+            host.toast(
+              parts.length > 0
+                ? `Kios Laundry KosKita: ${parts.join(' & ')} — kembali ke kios Laundry untuk ambil/layani!`
+                : 'Semua cucian & antrean Laundry sedang beres.'
+            );
           }
           else if (act === 'gate') host.toast('Calon anak kos sedang menunggu di depan gerbang kos!');
           else if (act === 'rival')
