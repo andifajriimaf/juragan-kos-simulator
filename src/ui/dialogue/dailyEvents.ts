@@ -53,7 +53,6 @@ function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
   if (seasonal) {
     sp.seenSeasonalFestivals ??= [];
     if (!sp.seenSeasonalFestivals.includes(seasonal.seasonCycleKey)) {
-      sp.seenSeasonalFestivals.push(seasonal.seasonCycleKey);
       sp.lastWeeklyEventDay = host.state.day;
       const fest = seasonal.festival;
       const applyFest = (opt: typeof fest.optionA, isA: boolean) => {
@@ -62,6 +61,11 @@ function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
           sfx.playAlert();
           host.toast(`Saldo belum cukup ${formatRupiah(cost)}!`, 'warn');
           return true;
+        }
+        const spCur = ensureStoryProgress(host.state);
+        spCur.seenSeasonalFestivals ??= [];
+        if (!spCur.seenSeasonalFestivals.includes(seasonal.seasonCycleKey)) {
+          spCur.seenSeasonalFestivals.push(seasonal.seasonCycleKey);
         }
         if (cost > 0) {
           host.state.money -= cost;
@@ -73,7 +77,6 @@ function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
           if (r.tenant) host.adjustTenantSatisfaction(r.tenant, opt.satisfactionAllDelta);
         });
         if (isA) {
-          const spCur = ensureStoryProgress(host.state);
           spCur.communityEventsDone = (spCur.communityEventsDone ?? 0) + 1;
           if (fest.id === 'festival_semi') {
             host.state.trashSpots.forEach((s) => {
