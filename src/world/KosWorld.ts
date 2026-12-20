@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
+import type { SkyEnvParams } from './proceduralEnvMap';
 import { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './tenantModels';
 import { makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox2D, tagInteractable } from './kosUtils';
 import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion';
@@ -200,8 +201,13 @@ import {
 } from './stylized';
 import { detailNormalScale, getDetailMetalnessTexture, getDetailNormalTexture, getDetailRoughnessTexture, getDetailTexture, pickDetailKind } from './detailTextures';
 import { addContactShadowDecal, addPropContactShadow } from './buildingContactShadows';
-import { getPatternNormalTexture } from './textureNormals';
-import { getRoomSurfaceTexture } from './roomSurfaceTextures';
+import { disposePatternTextures, getPatternNormalTexture, getPatternRoughnessTexture } from './textureNormals';
+import {
+  disposeRoomSurfaceTextures,
+  getRoomSurfaceBumpTexture,
+  getRoomSurfaceRoughnessTexture,
+  getRoomSurfaceTexture,
+} from './roomSurfaceTextures';
 import {
   getSheetPatternTexture,
   sheetPaletteForTheme,
@@ -703,10 +709,27 @@ export class KosWorld {
         void main() {
           vec3 dir = normalize(vPos);
           float h = clamp(dir.y, 0.0, 1.0);
-          vec3 col = mix(horizonColor, topColor, pow(h, 0.52));
+          vec3 col = mix(horizonColor, topColor, pow(h, 0.54));
+          // Pita kabut atmosfer halus di dekat cakrawala + pendar Mie di sekitar matahari
+          float horizonBand = exp(-h * 7.5);
           float sd = max(dot(dir, sunDir), 0.0);
-          col += vec3(1.0, 0.94, 0.80) * pow(sd, 120.0) * 1.4 * sunStrength;
-          col += vec3(1.0, 0.88, 0.68) * pow(sd, 12.0) * 0.25 * sunStrength;
+          col += horizonColor * horizonBand * 0.14 * (0.35 + 0.65 * sunStrength);
+          col += vec3(1.0, 0.94, 0.80) * pow(sd, 128.0) * 1.45 * sunStrength;
+          col += vec3(1.0, 0.86, 0.64) * pow(sd, 10.0) * 0.28 * sunStrength;
+          col += vec3(1.0, 0.78, 0.52) * pow(sd, 3.0) * horizonBand * 0.22 * sunStrength;
+          // Bintang malam halus (aktif otomatis saat langit gelap & matahari terbenam)
+          float skyLuma = dot(topColor, vec3(0.299, 0.587, 0.114));
+          float nightMask = smoothstep(0.18, 0.04, skyLuma) * smoothstep(0.12, 0.45, h) * (1.0 - clamp(sunStrength, 0.0, 1.0));
+          if (nightMask > 0.01) {
+            vec2 starUv = floor(dir.xz / (dir.y + 0.18) * 120.0);
+            float starHash = fract(sin(dot(starUv, vec2(127.1, 311.7))) * 43758.5453);
+            float star = step(0.9965, starHash) * (0.55 + 0.45 * fract(starHash * 19.3));
+            col += vec3(0.88, 0.93, 1.0) * star * nightMask * 0.9;
+          }
+          // Redupkan bagian bawah cakrawala secara halus agar menyatu dengan fog tanah
+          if (dir.y < 0.0) {
+            col = mix(col, horizonColor * 0.78, clamp(-dir.y * 4.0, 0.0, 1.0));
+          }
           float ld = max(dot(dir, lightningDir), 0.0);
           col += vec3(0.78, 0.86, 1.0) * (pow(ld, 22.0) * 1.8 + 0.22) * lightningPower;
           gl_FragColor = vec4(col, 1.0);
@@ -773,8 +796,8 @@ export class KosWorld {
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.00035;
-    this.sunLight.shadow.normalBias = 0.025;
+    this.sunLight.shadow.bias = -0.00025;
+    this.sunLight.shadow.normalBias = 0.028;
     this.sunLight.shadow.radius = 3.5;
     this.scene.add(this.sunLight);
 
@@ -1570,9 +1593,13 @@ export class KosWorld {
       params.normalScale = new THREE.Vector2(normalScale, normalScale);
     }
 
-    // Tambahkan roughness map sederhana (berbasis pola detail) supaya permukaan tidak
-    // terlihat terlalu glossy seragam. Nilainya di-clamp agar tidak terlalu kasar.
-    const roughnessTex = getDetailRoughnessTexture(detailKind);
+    // Tambahkan roughness map: jika ada tekstur pola dunia (genteng, bata, ubin, kayu),
+    // pakai roughness map turunan pola supaya nat/celah lebih kasar daripada permukaan ubin/kayu.
+    const patternRoughness =
+      patternNormal && map
+        ? getPatternRoughnessTexture(map, map.userData?.reliefInvert === true)
+        : null;
+    const roughnessTex = patternRoughness ?? getDetailRoughnessTexture(detailKind);
     if (roughnessTex) {
       params.roughnessMap = roughnessTex;
       params.roughness = roughness; // tetap pakai nilai dasar sebagai multiplier
@@ -1880,12 +1907,21 @@ export class KosWorld {
     block: 'A' | 'B' = 'A'
   ) {
     // Dedicated paintable interior wall material per room!
-    const wallMat = new THREE.MeshStandardMaterial({
-      color: getWallPaint('krem').hex,
-      roughness: 0.88,
-      metalness: 0.02,
-      map: getRoomSurfaceTexture('plaster'),
-    });
+    // Dilengkapi bumpMap & roughnessMap plester bersama (di-cache) untuk relief halus di non-Android.
+    const wallMat = this.isAndroidGpu
+      ? (new THREE.MeshLambertMaterial({
+          color: getWallPaint('krem').hex,
+          map: getRoomSurfaceTexture('plaster'),
+        }) as unknown as THREE.MeshStandardMaterial)
+      : new THREE.MeshStandardMaterial({
+          color: getWallPaint('krem').hex,
+          roughness: 0.9,
+          metalness: 0.02,
+          map: getRoomSurfaceTexture('plaster'),
+          bumpMap: getRoomSurfaceBumpTexture('plaster'),
+          bumpScale: 0.018,
+          roughnessMap: getRoomSurfaceRoughnessTexture('plaster'),
+        });
     const isVipB = block === 'B';
     const bedExt = isVipB ? 1.2 : 0; // Blok B bedrooms are +1.2m deeper (5.85m VIP suite!)
     const divZ = -8.15 - bedExt; // -8.15 for Blok A, -9.35 for Blok B
@@ -3861,21 +3897,27 @@ export class KosWorld {
     return this.weatherSky.exposure;
   }
 
-  private skyEnvCache: { top: THREE.Color; horizon: THREE.Color; sunDir: THREE.Vector3 } | null = null;
+  private skyEnvCache: SkyEnvParams | null = null;
 
   /**
-   * Referensi langsung ke warna langit & arah matahari yang sedang aktif (tanpa alokasi).
+   * Referensi langsung ke warna langit, pantulan tanah, & arah matahari yang sedang aktif (tanpa alokasi).
    * Dipakai main.ts untuk membangun ulang environment map PMREM saat jam berganti.
    */
-  public getSkyEnv(): { top: THREE.Color; horizon: THREE.Color; sunDir: THREE.Vector3 } | null {
+  public getSkyEnv(): SkyEnvParams | null {
     if (!this.skyDomeMat) return null;
+    const u = this.skyDomeMat.uniforms;
     if (!this.skyEnvCache) {
-      const u = this.skyDomeMat.uniforms;
       this.skyEnvCache = {
         top: u.topColor.value as THREE.Color,
         horizon: u.horizonColor.value as THREE.Color,
+        ground: this.weatherSky.currentGroundColor,
         sunDir: u.sunDir.value as THREE.Vector3,
+        sunStrength: u.sunStrength.value as number,
+        warmBounceStrength: this.weatherSky.warmBounceStrength,
       };
+    } else {
+      this.skyEnvCache.sunStrength = u.sunStrength.value as number;
+      this.skyEnvCache.warmBounceStrength = this.weatherSky.warmBounceStrength;
     }
     return this.skyEnvCache;
   }
@@ -4551,6 +4593,8 @@ export class KosWorld {
     this.renovationSpotFx.dispose(this.scene);
     disposeObject3D(this.scene);
     this.boxGeoCache.dispose();
+    disposeRoomSurfaceTextures();
+    disposePatternTextures();
     this.interactables.length = 0;
     this.colliders.length = 0;
     this.actorPositions.length = 0;

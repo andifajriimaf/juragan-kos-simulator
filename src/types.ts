@@ -405,6 +405,8 @@ export interface StoryProgress {
   rivalSomadStage?: number;
   buDewiEpisode?: number;
   kangUjangEpisode?: number;
+  mbakRiniEpisode?: number;
+  pakRtEpisode?: number;
   celebratedChapters?: number[];
   epilogueSeen?: boolean;
   lastEventDay?: number;
@@ -416,6 +418,7 @@ export interface StoryProgress {
   completedDilemmas?: string[];
   lastWeeklyEventDay?: number;
   seenWeeklyEvents?: string[];
+  seenSeasonalFestivals?: string[];
   lastIncidentDay?: number;
   kosMelatiBought?: boolean;
   kosMelatiDefeated?: boolean;
@@ -428,6 +431,14 @@ export interface StoryProgress {
   mbahDarmiRecipeUnlocked?: boolean;
   ucokCourierActive?: boolean;
   curfewAllowedForUcok?: boolean;
+  anggitaInternetActive?: boolean;
+  anggitaPartnerActive?: boolean;
+  /** Poin kedekatan (0–100, setara 0–5 ♥ ala Harvest Moon) per warga/penghuni. */
+  npcAffinity?: Record<string, number>;
+  /** Hari terakhir memberi bingkisan per NPC (maks. 1x per hari per NPC). */
+  lastGiftDayByNpc?: Record<string, number>;
+  /** ID heart event yang sudah pernah dipicu agar tidak berulang. */
+  seenHeartEvents?: string[];
 }
 
 export interface DebtAndRiskState {
@@ -476,6 +487,24 @@ export interface LeftLotFishingState {
   pendingSweetSpot?: boolean;
 }
 
+export type ShippingBinSource = 'garden' | 'fishing';
+
+export interface ShippingBinItem {
+  source: ShippingBinSource;
+  itemId: string;
+  label: string;
+  basePrice: number;
+  quantity: number;
+}
+
+export interface LeftLotShippingBinState {
+  items: ShippingBinItem[];
+  totalShippedCount: number;
+  totalShippedEarned: number;
+  lastPayoutDay?: number | null;
+  lastPayoutAmount?: number;
+}
+
 export interface GameState {
   kosName: string;
   player: PlayerAppearance;
@@ -504,6 +533,8 @@ export interface GameState {
   leftLotGarden?: LeftLotGardenState;
   /** Aktivitas mancing di sungai Lahan Kiri (opsional agar save lama tetap kompatibel). */
   leftLotFishing?: LeftLotFishingState;
+  /** Kotak Kirim hasil panen & mancing Lahan Kiri (opsional agar save lama tetap kompatibel). */
+  leftLotShippingBin?: LeftLotShippingBinState;
   wifiBroken: boolean;
   trashSpots: TrashSpotState[];
   pulledWeedIds?: string[];
@@ -684,7 +715,8 @@ export interface InteractableInfo {
     | 'zone_portal_left'
     | 'zone_portal_kos'
     | 'left_lot_garden_plot'
-    | 'left_lot_fishing_spot';
+    | 'left_lot_fishing_spot'
+    | 'left_lot_shipping_bin';
   label: string;
   roomIndex?: number;
   trashId?: string;

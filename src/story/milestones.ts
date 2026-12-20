@@ -25,7 +25,12 @@ export const STORY_MILESTONES: StoryMilestoneDef[] = [
     title: 'Babak 1 Rival: Sindiran Juragan Somad',
     body: (kosName) =>
       `"Hahaha, jadi ini ${kosName} yang katanya mau bersaing sama Kos Melati saya? Kamar masih sedikit begini mana betah anak kuliahan! Coba lihat aja, sebulan lagi juga pada pindah ke tempat saya!"`,
-    isTriggered: (st) => !st.story?.kosMelatiBought && st.day >= 2 && st.rooms.some((r) => r.tenant !== null),
+    isTriggered: (st) =>
+      !st.story?.kosMelatiBought &&
+      !st.story?.kosMelatiDefeated &&
+      (st.story?.rivalSomadStage ?? 0) === 0 &&
+      st.day >= 2 &&
+      st.rooms.some((r) => r.tenant !== null),
   },
   {
     id: 'milestone_floor1_full',
@@ -84,7 +89,12 @@ export const STORY_MILESTONES: StoryMilestoneDef[] = [
       `"Oke, saya akui saya salah meremehkanmu dulu... ${kosName} memang pantas jadi kos nomor 1 di kampung ini! Pelayanannya tulus, lingkungannya asri. Ini bingkisan persahabatan Rp 250.000 dariku — lain kali kita ngopi bareng bahas bisnis properti ya!"`,
     rewardMoney: 250_000,
     rewardRating: 0.2,
-    isTriggered: (st) => st.rating >= 4.4 && st.rooms.filter((r) => r.tenant !== null).length >= 5,
+    isTriggered: (st) =>
+      !st.story?.kosMelatiBought &&
+      !st.story?.kosMelatiDefeated &&
+      (st.story?.rivalSomadStage ?? 0) < 3 &&
+      st.rating >= 4.4 &&
+      st.rooms.filter((r) => r.tenant !== null).length >= 5,
   },
   {
     id: 'milestone_rating_5',
@@ -96,5 +106,42 @@ export const STORY_MILESTONES: StoryMilestoneDef[] = [
       `"Selamat Juragan! ${kosName} resmi meraih Rating Sempurna ★5.0 dan dinobatkan sebagai Kos Percontohan se-Kecamatan! Perjalananmu dari warisan kos kumuh sampai jadi juragan legendaris bakal terus dikenang warga!"`,
     rewardMoney: 500_000,
     isTriggered: (st) => st.rating >= 4.99,
+  },
+  {
+    id: 'milestone_lahan_kiri_panen',
+    speaker: 'Bu Dewi',
+    speakerRole: 'Pemilik Warung Pecel · Lahan Kiri',
+    avatarEmoji: '🥬',
+    title: 'Panen Perdana Kebun Lahan Kiri!',
+    body: (kosName) =>
+      `"Ya ampun Juragan, sayur petikan pertama dari kebun Lahan Kiri segar banget! Kangkung dan cabainya langsung Ibu olah buat tumisan makan malam bareng anak kos ${kosName}. Rasanya kayak hidup di desa yang adem & guyub!"`,
+    rewardMoney: 75_000,
+    rewardRating: 0.1,
+    isTriggered: (st) => (st.leftLotGarden?.totalHarvested ?? 0) >= 1,
+  },
+  {
+    id: 'milestone_lahan_kiri_mancing',
+    speaker: 'Pak RT Hendra',
+    speakerRole: 'Ketua RT 04 · Dermaga Lahan Kiri',
+    avatarEmoji: '🎣',
+    title: 'Tangkapan Ikan Pertama di Lahan Kiri!',
+    body: (kosName) =>
+      `"Wah mantap betul, Juragan! Baru kali ini saya lihat kolam Lahan Kiri ramai lagi — Kang Ujang sampai ikut bersorak lihat ikan pertamamu naik! Lain kali sore-sore kita mancing santai bareng sambil ngobrolin kabar ${kosName} ya!"`,
+    rewardMoney: 65_000,
+    rewardRating: 0.08,
+    isTriggered: (st) => (st.leftLotFishing?.totalCaught ?? 0) >= 1,
+  },
+  {
+    id: 'milestone_lahan_kiri_panen_raya',
+    speaker: 'Pak RT Hendra',
+    speakerRole: 'Ketua RT 04 · Kebun Komunitas',
+    avatarEmoji: '🌾',
+    title: 'Lahan Kiri Jadi Kebun & Kolam Komunitas RT 04!',
+    body: (kosName) =>
+      `"Luar biasa, Nak! Dari hasil kebun dan ikan kolam Lahan Kiri yang rutin kamu bagikan ke anak kos ${kosName} dan Warung Bu Dewi, warga RT 04 sepakat menobatkan Lahan Kiri sebagai Kebun Komunitas kebanggaan kampung!"`,
+    rewardMoney: 150_000,
+    rewardRating: 0.15,
+    isTriggered: (st) =>
+      (st.leftLotGarden?.totalHarvested ?? 0) >= 5 && (st.leftLotFishing?.totalCaught ?? 0) >= 3,
   },
 ];

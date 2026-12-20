@@ -4,12 +4,13 @@
 
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
-import type { LeftLotGardenState } from '../../types';
+import type { LeftLotGardenState, LeftLotShippingBinState } from '../../types';
 import { makeCanvasTexture, tagInteractable } from '../kosUtils';
 import { makeCrackedCementTexture, makeGrassTexture, makeWallTexture, makeWoodTexture } from '../stylized';
 import { disposeObject3D } from '../disposeObject';
 import { GardenPlotBuilder } from './gardenPlotBuilder';
 import { FishingPondBuilder } from './fishingPondBuilder';
+import { ShippingBinBuilder } from './shippingBinBuilder';
 
 export interface ZoneWalkBounds {
   readonly minX: number;
@@ -64,6 +65,7 @@ export class LeftLotZone {
   private readonly fog: THREE.Fog;
   private readonly gardenPlots: GardenPlotBuilder;
   private readonly fishingPond: FishingPondBuilder;
+  private readonly shippingBin: ShippingBinBuilder;
 
   private grassMat!: THREE.MeshStandardMaterial;
   private treeLeafMats: THREE.MeshStandardMaterial[] = [];
@@ -116,6 +118,11 @@ export class LeftLotZone {
     this.scene.add(this.fishingPond.group);
     this.colliders.push(...this.fishingPond.colliders);
     this.interactables.push(...this.fishingPond.interactables);
+
+    this.shippingBin = new ShippingBinBuilder();
+    this.scene.add(this.shippingBin.group);
+    this.colliders.push(...this.shippingBin.colliders);
+    this.interactables.push(...this.shippingBin.interactables);
   }
 
   private addBox(
@@ -615,6 +622,10 @@ export class LeftLotZone {
     this.gardenPlots.syncState(garden);
   }
 
+  public syncShippingBin(bin?: LeftLotShippingBinState | null): void {
+    this.shippingBin.syncState(bin);
+  }
+
   /** Sinkronkan warna langit, kabut, matahari, partikel & nuansa cuaca ('sunny' | 'rain' | 'snow'). */
   public syncLighting(timeOfDay: number, weather: string): void {
     const w: LeftLotWeather = weather === 'rain' ? 'rain' : weather === 'snow' ? 'snow' : 'sunny';
@@ -734,6 +745,7 @@ export class LeftLotZone {
   public dispose(): void {
     this.gardenPlots.dispose();
     this.fishingPond.dispose();
+    this.shippingBin.dispose();
     disposeObject3D(this.scene);
   }
 }

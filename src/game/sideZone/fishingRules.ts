@@ -7,6 +7,7 @@ import type {
   LeftLotFishingState,
 } from '../../types.ts';
 import { createDefaultRiskState } from '../save/saveState.ts';
+import { depositToShippingBin } from './shippingBinRules.ts';
 
 export const FISHING_ENERGY_COST = 8;
 export const FISHING_MAX_CASTS_PER_DAY = 6;
@@ -83,7 +84,7 @@ export const FISHING_CATCH_LIST: readonly FishingCatchSpec[] = [
   FISHING_CATCHES.sepatu_tua,
 ];
 
-export type FishingResolveMode = 'sell' | 'warung_stock';
+export type FishingResolveMode = 'sell' | 'warung_stock' | 'shipping_bin';
 
 export interface FishingCheckResult {
   ok: boolean;
@@ -103,6 +104,7 @@ export interface FishingResolveResult {
   reason?: string;
   earned?: number;
   warungPortionsAdded?: number;
+  shipped?: boolean;
   catchSpec?: FishingCatchSpec;
 }
 
@@ -247,6 +249,17 @@ export function resolveFishingCatch(
       state.leftLotFishing.pendingSweetSpot = false;
     }
     return { ok: true, earned: spec.sellPrice, catchSpec: spec };
+  }
+  if (mode === 'shipping_bin') {
+    if (spec.isTrash) {
+      return { ok: false, reason: 'Sampah sungai tidak diterima pengepul di Kotak Kirim.' };
+    }
+    depositToShippingBin(state, 'fishing', spec.id, spec.name, spec.sellPrice, 1);
+    if (state.leftLotFishing?.pendingCatchId === catchId) {
+      state.leftLotFishing.pendingCatchId = null;
+      state.leftLotFishing.pendingSweetSpot = false;
+    }
+    return { ok: true, shipped: true, catchSpec: spec };
   }
   if (spec.isTrash || spec.warungPortions <= 0) {
     return { ok: false, reason: 'Barang ini tidak bisa dimasukkan ke stok Warung.' };

@@ -2,10 +2,13 @@ import * as THREE from 'three';
 import './style.css';
 import { setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
+import { ProceduralEnvMap } from './world/proceduralEnvMap';
 import { LeftLotZone } from './world/sideZone/leftLotScene';
 import { advanceLeftLotGardenDay, ensureLeftLotGarden } from './game/sideZone/gardenRules';
+import { ensureLeftLotShippingBin } from './game/sideZone/shippingBinRules';
 import { openLeftLotGardenModal, type LeftLotGardenModalHost } from './ui/modals/leftLotGardenModal';
 import { openLeftLotFishingModal, type LeftLotFishingModalHost } from './ui/modals/leftLotFishingModal';
+import { openLeftLotShippingBinModal, type LeftLotShippingBinModalHost } from './ui/modals/leftLotShippingBinModal';
 import { getSeasonForDay, pickWeatherForSeason } from './game/core/seasons.ts';
 import {
   CameraDistancePreset,
@@ -100,9 +103,13 @@ import {
   openChapterCelebrationDialogue as openChapterCelebrationDialog,
   openEpilogueEndingModal as openEpilogueEndingDialog,
   openKangUjangStoryEpisode as openKangUjangStoryEpisodeDialog,
+  openMbakRiniStoryEpisode as openMbakRiniStoryEpisodeDialog,
+  openNpcGiftDialogue as openNpcGiftDialog,
+  openPakRtStoryEpisode as openPakRtStoryEpisodeDialog,
   openRivalSomadVisitDialogue as openRivalSomadVisitDialog,
   type StoryEpisodesHost,
 } from './ui/dialogue/storyEpisodes';
+import type { VillageNpcId } from './story/friendship';
 import {
   maybeTriggerDailyDramaDialog,
   maybeTriggerDilemmaOrWeeklyOrIncidentDialog,
@@ -568,83 +575,21 @@ class JuraganKosGame {
     }
   }
 
-  // ── Environment map dinamis (PMREM) ───────────────────────────────────────
-  private envRT: THREE.WebGLRenderTarget | null = null;
-  private envScene: THREE.Scene | null = null;
-  private envGeo: THREE.SphereGeometry | null = null;
-  private envMat: THREE.ShaderMaterial | null = null;
-  private pmrem: THREE.PMREMGenerator | null = null;
-  private readonly envBuiltTop = new THREE.Color(0x5ea9e8);
-  private readonly envBuiltHorizon = new THREE.Color(0xfff1dc);
-  private readonly envBuiltSunDir = new THREE.Vector3(0.5, 0.72, 0.48);
+  // ── Environment map dinamis (PMREM prosedural ringan) ─────────────────────
+  private readonly proceduralEnv = new ProceduralEnvMap();
   private envRefreshTimer = 0;
 
   /**
-   * Bangun (atau bangun ulang) environment map dari warna langit & arah matahari saat ini,
-   * supaya pantulan di logam/keramik ikut berubah saat pagi → siang → senja → malam.
+   * Bangun (atau bangun ulang) environment map dari warna langit, pantulan tanah, & arah
+   * matahari saat ini, supaya pantulan di kayu/keramik/air/logam ikut berubah alami.
    */
   private rebuildEnvironmentMap(): void {
     try {
-      const sky = this.world.getSkyEnv();
-      if (sky) {
-        this.envBuiltTop.copy(sky.top);
-        this.envBuiltHorizon.copy(sky.horizon);
-        this.envBuiltSunDir.copy(sky.sunDir).normalize();
+      const tex = this.proceduralEnv.rebuild(this.renderer, this.world.getSkyEnv());
+      if (tex) {
+        this.world.scene.environment = tex;
       }
-      if (!this.envScene) {
-        this.envScene = new THREE.Scene();
-        this.envGeo = new THREE.SphereGeometry(20, 24, 16);
-        this.envMat = new THREE.ShaderMaterial({
-          side: THREE.BackSide,
-          uniforms: {
-            topColor: { value: new THREE.Color(0x5ea9e8) },
-            horizonColor: { value: new THREE.Color(0xfff1dc) },
-            bottomColor: { value: new THREE.Color(0x7c6550) },
-            sunDir: { value: new THREE.Vector3(0.5, 0.72, 0.48).normalize() },
-          },
-          vertexShader: `
-            varying vec3 vWorldPos;
-            void main() {
-              vWorldPos = position;
-              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }
-          `,
-          fragmentShader: `
-            uniform vec3 topColor;
-            uniform vec3 horizonColor;
-            uniform vec3 bottomColor;
-            uniform vec3 sunDir;
-            varying vec3 vWorldPos;
-            void main() {
-              vec3 dir = normalize(vWorldPos);
-              float h = dir.y;
-              vec3 col = h >= 0.0
-                ? mix(horizonColor, topColor, pow(clamp(h, 0.0, 1.0), 0.55))
-                : mix(horizonColor, bottomColor, pow(clamp(-h, 0.0, 1.0), 0.5));
-              float sunDot = max(dot(dir, sunDir), 0.0);
-              col += vec3(1.0, 0.92, 0.76) * pow(sunDot, 24.0) * 1.6;
-              gl_FragColor = vec4(col, 1.0);
-            }
-          `,
-        });
-        this.envScene.add(new THREE.Mesh(this.envGeo, this.envMat));
-      }
-      const envMat = this.envMat;
-      if (!envMat) return;
-      (envMat.uniforms.topColor.value as THREE.Color).copy(this.envBuiltTop);
-      (envMat.uniforms.horizonColor.value as THREE.Color).copy(this.envBuiltHorizon);
-      (envMat.uniforms.sunDir.value as THREE.Vector3).copy(this.envBuiltSunDir).normalize();
-
-      if (!this.pmrem) {
-        this.pmrem = new THREE.PMREMGenerator(this.renderer);
-        this.pmrem.compileEquirectangularShader();
-      }
-      const nextRT = this.pmrem.fromScene(this.envScene, 0.04);
-      const prevRT = this.envRT;
-      this.world.scene.environment = nextRT.texture;
-      this.envRT = nextRT;
-      prevRT?.dispose();
-      // environmentIntensity diatur weatherSkySystem (mengikuti kekuatan matahari).
+      // environmentIntensity diatur weatherSkySystem (mengikuti fase & kekuatan matahari).
     } catch {
       // Fallback safely on restricted WebGL contexts
     }
@@ -659,18 +604,7 @@ class JuraganKosGame {
     this.envRefreshTimer = this.isMobileDevice ? 3 : 1.5;
     const sky = this.world.getSkyEnv();
     if (!sky) return;
-    const dTop =
-      Math.abs(sky.top.r - this.envBuiltTop.r) +
-      Math.abs(sky.top.g - this.envBuiltTop.g) +
-      Math.abs(sky.top.b - this.envBuiltTop.b);
-    const dHor =
-      Math.abs(sky.horizon.r - this.envBuiltHorizon.r) +
-      Math.abs(sky.horizon.g - this.envBuiltHorizon.g) +
-      Math.abs(sky.horizon.b - this.envBuiltHorizon.b);
-    const dSun = sky.sunDir.distanceTo(this.envBuiltSunDir);
-    // Ambang lebar: lingkungan hanya dibangun ulang beberapa kali per hari in-game,
-    // jadi pantulan ikut jam tanpa biaya PMREM tiap beberapa detik.
-    if (dTop > 0.16 || dHor > 0.16 || dSun > 0.35) {
+    if (this.proceduralEnv.needsRefresh(sky)) {
       this.rebuildEnvironmentMap();
     }
   }
@@ -2584,6 +2518,9 @@ class JuraganKosGame {
       clampRating: (delta, source) => this.clampRating(delta, source),
       logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
       openKangUjangStoryEpisode: (ep) => this.openKangUjangStoryEpisode(ep),
+      openMbakRiniStoryEpisode: (ep) => this.openMbakRiniStoryEpisode(ep),
+      openPakRtStoryEpisode: (ep) => this.openPakRtStoryEpisode(ep),
+      openNpcGiftDialogue: (npcId) => this.openNpcGiftDialogue(npcId),
       openRivalSomadVisitDialogue: () => this.openRivalSomadVisitDialogue(),
       setTalkingStreetNpc: (id) => this.world.setTalkingStreetNpc(id),
       hasGreetedStreetNpc: (id) => this.greetedStreetNpcIds.has(id),
@@ -2653,6 +2590,10 @@ class JuraganKosGame {
       }
       case 'left_lot_fishing_spot': {
         openLeftLotFishingModal(this.leftLotFishingHost());
+        break;
+      }
+      case 'left_lot_shipping_bin': {
+        openLeftLotShippingBinModal(this.leftLotShippingBinHost());
         break;
       }
       case 'dispenser_galon': {
@@ -3211,6 +3152,7 @@ class JuraganKosGame {
       adjustTenantSatisfaction: (t, delta) => this.adjustTenantSatisfaction(t, delta),
       openBuDewiWarungModal: () => this.openBuDewiWarungModal(),
       openBuDewiStoryEpisode: (ep) => this.openBuDewiStoryEpisode(ep),
+      openBuDewiGiftDialogue: () => this.openNpcGiftDialogue('bu_dewi'),
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
     };
@@ -3813,7 +3755,7 @@ class JuraganKosGame {
 
   private maybeShowBab6Ending() {
     const sp = ensureStoryProgress(this.state);
-    if (sp.endingSeen) return;
+    if (sp.endingSeen || this.modalOpen || this.dialogue.visible) return;
     const rival = getRivalStats(this.state);
     const hasBlokB = Boolean(this.state.upgrades.lahan_baru);
     if ((sp.kosMelatiBought || (rival.defeated && hasBlokB && getCurrentPlayerLevel(this.state) >= 6))) {
@@ -3903,6 +3845,7 @@ class JuraganKosGame {
     if (this.state.day > prevDay) {
       advanceLeftLotGardenDay(this.state, wasRain);
       this.leftLotZone?.syncGarden(this.state.leftLotGarden);
+      this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin);
       this.syncAndSave();
     }
   }
@@ -3916,6 +3859,7 @@ class JuraganKosGame {
       toast: (msg, variant) => this.toast(msg, variant),
       logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
       syncGardenVisuals: () => this.leftLotZone?.syncGarden(this.state.leftLotGarden),
+      syncShippingBinVisuals: () => this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin),
       syncAndSave: () => this.syncAndSave(),
       refreshPhone: () => this.phone.refresh(this.state),
     };
@@ -3929,8 +3873,17 @@ class JuraganKosGame {
       closeModal: () => this.closeModal(),
       toast: (msg, variant) => this.toast(msg, variant),
       logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      syncShippingBinVisuals: () => this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin),
       syncAndSave: () => this.syncAndSave(),
       refreshPhone: () => this.phone.refresh(this.state),
+    };
+  }
+
+  private leftLotShippingBinHost(): LeftLotShippingBinModalHost {
+    return {
+      currentState: () => this.state,
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
     };
   }
 
@@ -4091,6 +4044,7 @@ class JuraganKosGame {
     this.world.syncState(this.state);
     if (this.leftLotZone) {
       this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
+      this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
     }
     this.updateHUD();
     this.save();
@@ -4361,7 +4315,7 @@ class JuraganKosGame {
         </p>
         <input id="intro-kos-name-input" type="text" maxlength="20"
           value="${(this.state.kosName || 'Kos Berkah').replace(/"/g, '&quot;')}"
-          placeholder="Contoh: Kos Melati / Kos Sultan"
+          placeholder="Contoh: Kos Harmoni / Kos Sejahtera"
           style="width:100%;padding:11px 13px;border-radius:12px;border:2px solid #d6d3d1;font-size:15px;font-weight:700;margin-bottom:12px;" />
         <button id="btn-confirm-intro-kos" class="btn-primary" style="width:100%;">
           Pasang Nama Kosan!
@@ -4740,7 +4694,9 @@ class JuraganKosGame {
       closeModal: () => this.closeModal(),
       openStoryChaptersModal: () => this.openStoryChaptersModal(),
       clampRating: (delta) => this.clampRating(delta),
+      adjustReputation: (delta) => this.adjustReputation(delta),
       adjustTenantSatisfaction: (tenant, delta) => this.adjustTenantSatisfaction(tenant, delta),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
       spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
       toast: (msg, tone) => this.toast(msg, tone),
       save: () => this.save(),
@@ -4758,6 +4714,78 @@ class JuraganKosGame {
 
   private openKangUjangStoryEpisode(ep: number) {
     openKangUjangStoryEpisodeDialog(this.getStoryEpisodesHost(), ep);
+  }
+
+  private openMbakRiniStoryEpisode(ep: number) {
+    openMbakRiniStoryEpisodeDialog(this.getStoryEpisodesHost(), ep);
+  }
+
+  private openPakRtStoryEpisode(ep: number) {
+    openPakRtStoryEpisodeDialog(this.getStoryEpisodesHost(), ep);
+  }
+
+  private openNpcGiftDialogue(npcId: VillageNpcId) {
+    const meta: Record<
+      VillageNpcId,
+      { name: string; role: string; portrait: QuaterniusCharOptions & { isPakRt?: boolean } }
+    > = {
+      bu_dewi: {
+        name: 'Bu Dewi',
+        role: 'Pemilik Warung Pecel',
+        portrait: {
+          gender: 'female',
+          outfitStyle: 'batik',
+          accessory: 'none',
+          skinColor: 0xe6b89c,
+          hairColor: 0x1c1917,
+          shirtColor: 0xd97706,
+          pantsColor: 0x1e293b,
+          customGlbUrl: './models/smooth/bu-dewi.glb',
+        },
+      },
+      kang_ujang: {
+        name: 'Kang Ujang',
+        role: 'Staf Penjaga Kos',
+        portrait: {
+          gender: 'male',
+          outfitStyle: 'polo',
+          accessory: 'cap',
+          skinColor: 0xd69e72,
+          hairColor: 0x1c1917,
+          shirtColor: 0x15803d,
+          pantsColor: 0x1e293b,
+        },
+      },
+      mbak_rini: {
+        name: 'Mbak Rini',
+        role: 'Staf Laundry Kos',
+        portrait: {
+          gender: 'female',
+          outfitStyle: 'polo',
+          accessory: 'none',
+          skinColor: 0xe6b89c,
+          hairColor: 0x1c1917,
+          shirtColor: 0x0284c7,
+          pantsColor: 0x1e293b,
+        },
+      },
+      pak_rt: {
+        name: 'Pak RT Hendra',
+        role: 'Ketua RT 04',
+        portrait: {
+          gender: 'male',
+          outfitStyle: 'batik',
+          accessory: 'glasses',
+          skinColor: 0xd69e72,
+          hairColor: 0x334155,
+          shirtColor: 0x475569,
+          pantsColor: 0x1e293b,
+          isPakRt: true,
+        },
+      },
+    };
+    const info = meta[npcId];
+    openNpcGiftDialog(this.getStoryEpisodesHost(), npcId, info.name, info.role, info.portrait);
   }
 
   private openChapterCelebrationDialogue(chapterId: number) {
@@ -4796,7 +4824,7 @@ class JuraganKosGame {
     const sp = ensureStoryProgress(this.state);
     if (chapterId === 15 && !sp.epilogueSeen) {
       this.openEpilogueEndingModal();
-    } else if ([3, 5, 6, 8, 13].includes(chapterId) && !(sp.celebratedChapters || []).includes(chapterId)) {
+    } else if ([3, 10, 13, 20].includes(chapterId) && !(sp.celebratedChapters || []).includes(chapterId)) {
       this.openChapterCelebrationDialogue(chapterId);
     } else {
       this.openStoryChaptersModal();
@@ -5006,14 +5034,7 @@ class JuraganKosGame {
     this.dialogue.dispose();
     this.postProcess?.dispose();
     this.postProcess = null;
-    this.envRT?.dispose();
-    this.envRT = null;
-    this.envGeo?.dispose();
-    this.envGeo = null;
-    this.envMat?.dispose();
-    this.envMat = null;
-    this.pmrem?.dispose();
-    this.pmrem = null;
+    this.proceduralEnv.dispose();
     this.renderer.dispose();
   }
 
@@ -5729,6 +5750,7 @@ class JuraganKosGame {
         this.activeZone = 'left_lot';
         this.leftLotZone.scene.add(this.world.playerRoot);
         this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
+        this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
         this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
         this.controls.customWalkBounds = this.leftLotZone.walkBounds;
         this.controls.playerPos.set(11.4, 0, 6.25);

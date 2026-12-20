@@ -15,6 +15,7 @@ import {
   performFishingCast,
   resolveFishingCatch,
 } from '../../game/sideZone/fishingRules.ts';
+import { getEstimatedShippingUnitPrice } from '../../game/sideZone/shippingBinRules.ts';
 
 export type FishingBankTxCategory = 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya';
 
@@ -25,6 +26,7 @@ export interface LeftLotFishingModalHost {
   closeModal(): void;
   toast(msg: string, variant?: 'ok' | 'warn' | 'danger'): void;
   logBankTx(title: string, amount: number, category: FishingBankTxCategory): void;
+  syncShippingBinVisuals?(): void;
   syncAndSave(): void;
   refreshPhone(): void;
 }
@@ -172,14 +174,23 @@ function renderCatchResult(
     ? '<span style="color:#15803d;font-weight:700;">Tarikan Pas!</span> · '
     : '';
 
+  const shipEst = !spec.isTrash ? getEstimatedShippingUnitPrice(spec.sellPrice) : 0;
+
   stage.innerHTML = `
     <div style="padding:8px 10px;border-radius:10px;background:${spec.isTrash ? '#fef3c7' : '#ecfdf5'};border:1px solid ${spec.isTrash ? '#f59e0b' : '#34d399'};">
       <div style="font-size:14px;font-weight:800;color:#1c1917;">${spec.emoji} Dapat ${spec.name}!</div>
       <div style="font-size:12px;color:#44403c;margin-top:2px;">${badge}${spec.flavor}</div>
     </div>
     <div style="display:flex;flex-direction:column;gap:6px;">
-      <button id="btn-fishing-sell" class="btn-primary" style="width:100%;">
-        ${spec.isTrash ? 'Jual Loak' : 'Jual Cepat'} (+${formatRupiah(spec.sellPrice)})
+      ${
+        !spec.isTrash
+          ? `<button id="btn-fishing-ship" class="btn-primary" style="width:100%;">
+               📦 Masuk Kotak Kirim (est. ${formatRupiah(shipEst)}+ · Cair Pagi)
+             </button>`
+          : ''
+      }
+      <button id="btn-fishing-sell" class="${spec.isTrash ? 'btn-primary' : 'btn-secondary'}" style="width:100%;">
+        ${spec.isTrash ? 'Jual Loak' : 'Jual Cepat Sekarang'} (+${formatRupiah(spec.sellPrice)})
       </button>
       ${
         !spec.isTrash && spec.warungPortions > 0
@@ -190,6 +201,21 @@ function renderCatchResult(
       }
     </div>
   `;
+
+  document.getElementById('btn-fishing-ship')?.addEventListener('click', () => {
+    const res = resolveFishingCatch(st, catchId, 'shipping_bin');
+    if (!res.ok) {
+      sfx.playAlert();
+      host.toast(res.reason ?? 'Gagal simpan ke Kotak Kirim.', 'warn');
+      return;
+    }
+    sfx.playClick();
+    host.syncShippingBinVisuals?.();
+    host.syncAndSave();
+    host.refreshPhone();
+    host.toast(`${spec.name} masuk Kotak Kirim! Besok pagi Bang Ucok jemput.`);
+    openLeftLotFishingModal(host);
+  });
 
   document.getElementById('btn-fishing-sell')?.addEventListener('click', () => {
     const res = resolveFishingCatch(st, catchId, 'sell');

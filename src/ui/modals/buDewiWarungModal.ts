@@ -6,6 +6,7 @@
 import type { GameState } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
+import { formatHeartMeter, getNpcAffinity } from '../../story/friendship.ts';
 import { sfx } from '../../audio/index.ts';
 
 /** Kategori mutasi m-Banking (sama dengan `logBankTx` di main). */
@@ -30,6 +31,8 @@ export interface BuDewiWarungModalHost {
   openBuDewiWarungModal(): void;
   /** Obrolan cerita pribadi Bu Dewi (episode 1–3). */
   openBuDewiStoryEpisode(ep: number): void;
+  /** Dialog kasih bingkisan & Heart Events Bu Dewi. */
+  openBuDewiGiftDialogue(): void;
   playPlayerGesture(gesture: 'wave' | 'celebrate', duration?: number): void;
   spawnPlayerFeedback(kind: 'sparkle'): void;
 }
@@ -126,6 +129,13 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
       `
     : '';
 
+  const dewiHearts = formatHeartMeter(getNpcAffinity(st, 'bu_dewi'));
+  const dewiGiftHtml = `
+    <button id="btn-budewi-gift" class="btn-success" style="width:100%;margin-bottom:10px;font-weight:800;">
+      💝 Beri Bingkisan ke Bu Dewi (Kedekatan ${dewiHearts})
+    </button>
+  `;
+
   host.openModal(
     '🍢 Warung Pecel Bu Dewi',
     `
@@ -133,6 +143,7 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
           <b>Bu Dewi:</b> "Monggo Juragan! Baru goreng ayam & bakar sate usus hangat nih. Mau makan buat isi energi (sekarang <b>${curEnergy}%⚡</b>) atau beli titipan anak kos?"
         </div>
         ${dewiStoryHtml}
+        ${dewiGiftHtml}
         ${errandHtml}
         <div style="font-size:12px;font-weight:800;color:#9a3412;margin-bottom:6px;">🍽️ Jajan Sendiri (Isi Energi Juragan):</div>
         <div class="shop-list">${itemsHtml}</div>
@@ -141,6 +152,10 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
 
   document.getElementById('btn-budewi-story')?.addEventListener('click', () => {
     host.openBuDewiStoryEpisode(dewiEp);
+  });
+
+  document.getElementById('btn-budewi-gift')?.addEventListener('click', () => {
+    host.openBuDewiGiftDialogue();
   });
 
   document.getElementById('btn-budewi-errand')?.addEventListener('click', () => {

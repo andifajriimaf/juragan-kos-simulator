@@ -8,6 +8,7 @@ import type {
   LeftLotGardenState,
 } from '../../types.ts';
 import { createDefaultRiskState } from '../save/saveState.ts';
+import { depositToShippingBin } from './shippingBinRules.ts';
 
 export const GARDEN_PLOT_COUNT = 4;
 
@@ -58,7 +59,7 @@ export const GARDEN_CROP_LIST: readonly GardenCropSpec[] = [
 
 export type GardenPlotVisualStage = 'locked' | 'empty' | 'seedling' | 'growing' | 'ready';
 
-export type GardenHarvestMode = 'sell' | 'warung_stock';
+export type GardenHarvestMode = 'sell' | 'warung_stock' | 'shipping_bin';
 
 export interface GardenActionResult {
   ok: boolean;
@@ -66,6 +67,7 @@ export interface GardenActionResult {
   cost?: number;
   earned?: number;
   warungPortionsAdded?: number;
+  shipped?: boolean;
   crop?: GardenCropSpec;
 }
 
@@ -253,6 +255,11 @@ export function harvestGardenPlot(
     state.money += spec.sellPrice;
     state.totalEarned += spec.sellPrice;
     return { ok: true, earned: spec.sellPrice, crop: spec };
+  }
+
+  if (mode === 'shipping_bin') {
+    depositToShippingBin(state, 'garden', spec.id, spec.name, spec.sellPrice, 1);
+    return { ok: true, shipped: true, crop: spec };
   }
 
   const risk = state.risk ?? createDefaultRiskState();

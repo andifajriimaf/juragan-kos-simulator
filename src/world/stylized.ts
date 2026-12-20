@@ -404,6 +404,55 @@ export function makeAsphaltBumpTexture(repX = 22, repY = 1): THREE.CanvasTexture
   return tex;
 }
 
+const asphaltRoughnessCache = new Map<string, THREE.CanvasTexture>();
+
+/**
+ * Roughness map prosedural untuk aspal jalan (jalur ban lebih halus, agregat & retakan lebih kasar).
+ * Di-cache berdasarkan repeat agar ringan di memori GPU.
+ */
+export function makeAsphaltRoughnessTexture(repX = 20, repY = 2): THREE.CanvasTexture {
+  const key = `${repX}x${repY}`;
+  const cached = asphaltRoughnessCache.get(key);
+  if (cached) return cached;
+
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const rand = makeProceduralRand(8821);
+    ctx.fillStyle = '#e0e0e0';
+    ctx.fillRect(0, 0, size, size);
+
+    // Jalur roda kendaraan (sedikit lebih halus & mengkilap saat kena cahaya miring)
+    for (const laneY of [size * 0.28, size * 0.72]) {
+      const g = ctx.createLinearGradient(0, laneY - 26, 0, laneY + 26);
+      g.addColorStop(0, 'rgba(224, 224, 224, 0)');
+      g.addColorStop(0.5, 'rgba(176, 176, 176, 0.52)');
+      g.addColorStop(1, 'rgba(224, 224, 224, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, laneY - 26, size, 52);
+    }
+
+    // Butiran agregat batu & pori kasar
+    for (let i = 0; i < 2400; i++) {
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 255, 255, 0.24)' : 'rgba(182, 182, 182, 0.2)';
+      ctx.fillRect(rand() * size, rand() * size, 1.8, 1.8);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repX, repY);
+  tex.anisotropy = maxTexAnisotropy;
+  tex.userData.shared = true;
+  asphaltRoughnessCache.set(key, tex);
+  return tex;
+}
+
 export function makePuddleTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -494,8 +543,16 @@ export function makeWarmFloorTexture(
     512,
     512,
     (ctx, w, h) => {
+      const rand = makeProceduralRand(4127);
       ctx.fillStyle = grout;
       ctx.fillRect(0, 0, w, h);
+
+      // Butiran halus pada semen nat
+      for (let i = 0; i < 420; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(72, 54, 40, 0.16)' : 'rgba(255, 248, 238, 0.12)';
+        ctx.fillRect(rand() * w, rand() * h, 2, 2);
+      }
+
       const cells = 4;
       const step = w / cells;
       const pad = 4;
@@ -504,17 +561,49 @@ export function makeWarmFloorTexture(
           const x = gx * step + pad;
           const y = gy * step + pad;
           const sz = step - pad * 2;
-          // Subtle diagonal porcelain/ceramic sheen gradient on each tile
+
+          // Bayangan cekung tipis di tepi bawah-kanan ubin (kedalaman nat)
+          ctx.fillStyle = 'rgba(78, 56, 38, 0.24)';
+          ctx.beginPath();
+          ctx.roundRect(x + 1.5, y + 1.5, sz, sz, 5);
+          ctx.fill();
+
+          // Subtle diagonal porcelain/stone sheen gradient on each tile
           const grad = ctx.createLinearGradient(x, y, x + sz, y + sz);
           grad.addColorStop(0, (gx + gy) % 2 === 0 ? base : alt);
-          grad.addColorStop(1, (gx + gy) % 2 === 0 ? alt : grout);
+          grad.addColorStop(0.75, (gx + gy) % 2 === 0 ? alt : base);
+          grad.addColorStop(1, grout);
           ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.roundRect(x, y, sz, sz, 5);
           ctx.fill();
 
+          // Variasi tonal organik tipis antar ubin (supaya tidak terlihat papan catur rata)
+          const tint = rand();
+          ctx.fillStyle =
+            tint > 0.55
+              ? 'rgba(255, 250, 242, 0.09)'
+              : tint < 0.35
+                ? 'rgba(116, 86, 58, 0.08)'
+                : 'rgba(255, 255, 255, 0.03)';
+          ctx.beginPath();
+          ctx.roundRect(x, y, sz, sz, 5);
+          ctx.fill();
+
+          // Urat batu / motif keramik samar
+          ctx.strokeStyle = 'rgba(136, 102, 72, 0.08)';
+          ctx.lineWidth = 1.4;
+          for (let v = 0; v < 2; v++) {
+            const vx = x + 10 + rand() * (sz - 20);
+            const vy = y + 10 + rand() * (sz - 20);
+            ctx.beginPath();
+            ctx.moveTo(vx, vy);
+            ctx.quadraticCurveTo(vx + (rand() - 0.5) * 34, vy + (rand() - 0.5) * 28, vx + (rand() - 0.5) * 44, vy + (rand() - 0.5) * 36);
+            ctx.stroke();
+          }
+
           // Crisp sunlit top-left bevel highlight
-          ctx.strokeStyle = 'rgba(255, 252, 245, 0.32)';
+          ctx.strokeStyle = 'rgba(255, 252, 245, 0.34)';
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.moveTo(x + 4, y + sz - 4);
@@ -523,10 +612,10 @@ export function makeWarmFloorTexture(
           ctx.stroke();
         }
       }
-      // Natural stone/ceramic micro-grain
-      for (let i = 0; i < 650; i++) {
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,248,238,0.12)' : 'rgba(130,96,68,0.08)';
-        ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      // Natural stone/ceramic micro-grain (deterministik)
+      for (let i = 0; i < 900; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,248,238,0.13)' : 'rgba(126,92,64,0.09)';
+        ctx.fillRect(rand() * w, rand() * h, 1.8, 1.8);
       }
     },
     repeatX,
@@ -539,32 +628,54 @@ export function makeRoofTexture(): THREE.CanvasTexture {
     256,
     256,
     (ctx, w, h) => {
-      ctx.fillStyle = '#8c2d14';
+      const rand = makeProceduralRand(6421);
+      ctx.fillStyle = '#7a2510';
       ctx.fillRect(0, 0, w, h);
       const rows = 8;
       const cols = 7;
       const rh = h / rows;
       const cw = w / cols;
+      // Variasi alami tanah liat genteng Indonesia (matang hangat, oker terbakar matahari, & agak tua)
+      const topTones = ['#f07e4d', '#e87242', '#ec8554', '#dd693b'];
+      const midTones = ['#c94d25', '#be4620', '#cf562c', '#b4401c'];
+      const botTones = ['#7d260e', '#6f200b', '#862b12', '#681d09'];
       for (let r = 0; r < rows; r++) {
+        const y = r * rh;
+        // Bayangan tumpang-tindih tipis di bawah setiap baris genteng
+        ctx.fillStyle = 'rgba(42, 12, 4, 0.36)';
+        ctx.fillRect(0, y + rh - 3, w, 3);
         for (let c = 0; c < cols; c++) {
           const x = c * cw;
-          const y = r * rh;
+          const idx = Math.floor(rand() * topTones.length);
           // Scalloped curved Indonesian genteng shading
           const grad = ctx.createLinearGradient(x, y, x + cw, y + rh);
-          grad.addColorStop(0, '#ee7848');
-          grad.addColorStop(0.55, '#c94c24');
-          grad.addColorStop(1, '#7d260e');
+          grad.addColorStop(0, topTones[idx]);
+          grad.addColorStop(0.55, midTones[idx]);
+          grad.addColorStop(1, botTones[idx]);
           ctx.fillStyle = grad;
           ctx.beginPath();
-          ctx.roundRect(x + 2, y + 1.5, cw - 4, rh - 2, [4, 4, 14, 14]);
+          ctx.roundRect(x + 2, y + 1.5, cw - 4, rh - 2.5, [4, 4, 14, 14]);
           ctx.fill();
 
           // Warm specular highlight ridge on each clay tile
-          ctx.fillStyle = 'rgba(255, 222, 185, 0.25)';
+          ctx.fillStyle = 'rgba(255, 226, 192, 0.24)';
           ctx.beginPath();
-          ctx.roundRect(x + 6, y + 4, cw * 0.35, rh * 0.55, 6);
+          ctx.roundRect(x + 5.5, y + 3.5, cw * 0.34, rh * 0.56, 6);
           ctx.fill();
+
+          // Noda cuaca tipis (tanah liat tua/debu halus) pada sebagian genteng
+          if (rand() < 0.28) {
+            ctx.fillStyle = 'rgba(54, 24, 12, 0.14)';
+            ctx.beginPath();
+            ctx.roundRect(x + 4, y + rh * 0.45, cw - 8, rh * 0.42, 5);
+            ctx.fill();
+          }
         }
+      }
+      // Micro-grain terakota halus
+      for (let i = 0; i < 420; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 232, 208, 0.1)' : 'rgba(56, 18, 8, 0.12)';
+        ctx.fillRect(rand() * w, rand() * h, 1.6, 1.6);
       }
     },
     8,
@@ -1018,7 +1129,12 @@ export function makeWoodTexture(base = '#874f26', grain = '#633516'): THREE.Canv
         ctx.ellipse(kx, ky, 3.2, 2, 0.4, 0, Math.PI * 2);
         ctx.fill();
       }
+      // Sorotan serat gubal tipis & micro-grain pori kayu
       ctx.globalAlpha = 1;
+      for (let i = 0; i < 360; i++) {
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 240, 218, 0.09)' : 'rgba(32, 16, 6, 0.1)';
+        ctx.fillRect(rand() * w, rand() * h, 2 + rand() * 5, 1);
+      }
     },
     2,
     2

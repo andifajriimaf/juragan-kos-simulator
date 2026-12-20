@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import type { GameState, InteractableInfo } from '../../types.ts';
 import { formatRp as formatRupiah, FURNITURE_CATALOG, roomHasBed } from '../../data/data.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
+import { formatHeartMeter, getNpcAffinity, type VillageNpcId } from '../../story/friendship.ts';
 import type { DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
 import { sfx } from '../../audio/index.ts';
 
@@ -35,6 +36,9 @@ export interface PlantsPetsAndNpcsHost {
   clampRating(delta: number, source?: 'routine' | 'satisfaction'): void;
   logBankTx(title: string, amount: number, category: BankTxCategory): void;
   openKangUjangStoryEpisode(ep: number): void;
+  openMbakRiniStoryEpisode(ep: number): void;
+  openPakRtStoryEpisode(ep: number): void;
+  openNpcGiftDialogue(npcId: VillageNpcId): void;
   openRivalSomadVisitDialogue(): void;
   setTalkingStreetNpc(id: string): void;
   hasGreetedStreetNpc(id: string): boolean;
@@ -124,9 +128,15 @@ export function performStaffNpcInteraction(host: PlantsPetsAndNpcsHost): void {
   const spStaff = ensureStoryProgress(st);
   const ujEp = spStaff.kangUjangEpisode ?? 0;
   const ujReady = ujEp < 3;
+  const riniEp = spStaff.mbakRiniEpisode ?? 0;
+  const riniReady = Boolean(st.laundryStaffHired) && riniEp < 3;
+  const pakRtEp = spStaff.pakRtEpisode ?? 0;
+  const pakRtMinDays = [3, 7, 12];
+  const pakRtReady = pakRtEp < 3 && st.day >= pakRtMinDays[pakRtEp];
+  const ujangHearts = formatHeartMeter(getNpcAffinity(st, 'kang_ujang'));
   host.openRpgDialogue({
     speakerName: 'Kang Ujang',
-    speakerRole: 'Staf Penjaga & Kebersihan Kos',
+    speakerRole: `Staf Penjaga & Kebersihan Kos · ${ujangHearts}`,
     portrait: {
       gender: 'male',
       outfitStyle: 'polo',
@@ -169,6 +179,48 @@ export function performStaffNpcInteraction(host: PlantsPetsAndNpcsHost): void {
             },
           ]
         : []),
+      {
+        label: `💝 Beri Bingkisan ke Kang Ujang (${ujangHearts})`,
+        sublabel: 'Bagikan hasil kebun / ikan Lahan Kiri atau kopi hangat',
+        tone: 'success' as const,
+        onSelect: () => host.openNpcGiftDialogue('kang_ujang'),
+      },
+      ...(riniReady
+        ? [
+            {
+              label: `💬 Mampir Ngobrol bareng Mbak Rini Laundry (Ep. ${riniEp + 1}/3)`,
+              sublabel: 'Dengarkan kisah Mbak Rini & racikan pewangi rahasianya',
+              tone: 'primary' as const,
+              onSelect: () => host.openMbakRiniStoryEpisode(riniEp),
+            },
+          ]
+        : []),
+      ...(st.laundryStaffHired
+        ? [
+            {
+              label: `💝 Titip Bingkisan untuk Mbak Rini (${formatHeartMeter(getNpcAffinity(st, 'mbak_rini'))})`,
+              sublabel: 'Naikkan kedekatan ♥ dengan Mbak Rini',
+              tone: 'primary' as const,
+              onSelect: () => host.openNpcGiftDialogue('mbak_rini'),
+            },
+          ]
+        : []),
+      ...(pakRtReady
+        ? [
+            {
+              label: `💬 Ngobrol Sejarah Kos bareng Pak RT Hendra (Ep. ${pakRtEp + 1}/3)`,
+              sublabel: 'Kenangan kos warisan & perjalanan RT 04',
+              tone: 'primary' as const,
+              onSelect: () => host.openPakRtStoryEpisode(pakRtEp),
+            },
+          ]
+        : []),
+      {
+        label: `💝 Titip Bingkisan untuk Pak RT Hendra (${formatHeartMeter(getNpcAffinity(st, 'pak_rt'))})`,
+        sublabel: 'Bagikan hasil kebun/ikan Lahan Kiri ke Ketua RT 04',
+        tone: 'primary' as const,
+        onSelect: () => host.openNpcGiftDialogue('pak_rt'),
+      },
       {
         label: 'Mantap Kang, lanjutkan patrolinya!',
         tone: 'primary',
