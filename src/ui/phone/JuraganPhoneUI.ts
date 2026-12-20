@@ -309,7 +309,7 @@ export class JuraganPhoneUI {
       });
       const spot = this.screenEl.querySelector<HTMLElement>('.phone-app-icon.tour-spotlight');
       if (spot && typeof spot.scrollIntoView === 'function') {
-        spot.scrollIntoView({ block: 'nearest' });
+        spot.scrollIntoView({ block: 'start' });
       }
     } else if (this.activeTab === 'wa') {
       const out = renderWhatsAppTab(st, {
