@@ -132,7 +132,9 @@ export async function initCapacitorLifecycle(
     const stateHandle = await bridge.addAppStateChangeListener(({ isActive }) => {
       if (disposed) return;
       if (!isActive) {
-        host.flushSaveNow();
+        if (host.started) {
+          host.flushSaveNow();
+        }
         void host.flushNativeStorage?.();
         host.pauseForBackground();
       } else {
@@ -148,7 +150,9 @@ export async function initCapacitorLifecycle(
     const backHandle = await bridge.addBackButtonListener(() => {
       if (disposed) return;
       handleAndroidBackButton(host, () => {
-        host.flushSaveNow();
+        if (host.started) {
+          host.flushSaveNow();
+        }
         const flushPromise = host.flushNativeStorage ? host.flushNativeStorage() : Promise.resolve();
         void flushPromise.catch(() => {}).finally(() => {
           void bridge.exitApp().catch(() => {});

@@ -144,4 +144,32 @@ test('initCapacitorLifecycle (native): lock landscape, auto-pause/mute backgroun
 
   await handle.dispose();
   assert.equal(removedCount, 2);
+
+  // Saat masih di title screen (started = false), background maupun keluar lewat Back TIDAK boleh menulis autosave.
+  const titleListeners: {
+    stateCb: ((s: { isActive: boolean }) => void) | null;
+    backCb: (() => void) | null;
+  } = { stateCb: null, backCb: null };
+  const titleBridge: CapacitorNativeBridge = {
+    async lockLandscape() {},
+    async addAppStateChangeListener(cb) {
+      titleListeners.stateCb = cb;
+      return { async remove() {} };
+    },
+    async addBackButtonListener(cb) {
+      titleListeners.backCb = cb;
+      return { async remove() {} };
+    },
+    async exitApp() {
+      exitCount += 1;
+    },
+  };
+  const titleMock = createMockHost({ started: false });
+  const titleHandle = await initCapacitorLifecycle(titleMock.host, { bridge: titleBridge, forceActive: true });
+  titleListeners.stateCb?.({ isActive: false });
+  titleListeners.backCb?.();
+  titleMock.confirmExitTrigger();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(titleMock.calls.includes('flushSaveNow'), false);
+  await titleHandle.dispose();
 });
