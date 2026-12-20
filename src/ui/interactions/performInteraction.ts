@@ -66,11 +66,13 @@ export interface PerformInteractionHost {
   outdoorHost(): OutdoorHost;
   businessInteractionHost(): BusinessInteractionHost;
   plantsPetsAndNpcsHost(): PlantsPetsAndNpcsHost;
-  transitionToZone(zone: 'kos' | 'left_lot'): void;
+  transitionToZone(zone: 'kos' | 'left_lot' | 'market'): void;
   openLeftLotGarden(plotIndex: number): void;
   openLeftLotFishing(): void;
   openLeftLotShippingBin(): void;
   openLeftLotExpansion(plotId: LeftLotExpansionPlotId): void;
+  openMarketSeedShop(): void;
+  openMarketFishingShop(): void;
   toast(msg: string, kind?: 'ok' | 'warn' | 'danger'): void;
 }
 
@@ -119,8 +121,20 @@ export function dispatchWorldInteraction(
       host.transitionToZone('left_lot');
       break;
     }
+    case 'zone_portal_market': {
+      host.transitionToZone('market');
+      break;
+    }
     case 'zone_portal_kos': {
       host.transitionToZone('kos');
+      break;
+    }
+    case 'market_seed_shop': {
+      host.openMarketSeedShop();
+      break;
+    }
+    case 'market_fishing_shop': {
+      host.openMarketFishingShop();
       break;
     }
     case 'street_end_locked': {

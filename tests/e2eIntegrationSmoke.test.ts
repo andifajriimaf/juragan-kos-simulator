@@ -6,6 +6,7 @@ import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from '../src/game/sav
 import { runSelfChecks } from '../src/game/core/selfChecks.ts';
 import {
   advanceLeftLotGardenDay,
+  buyGardenSeedsInMarket,
   ensureLeftLotGarden,
   harvestGardenPlot,
   plantGardenCrop,
@@ -13,6 +14,7 @@ import {
   waterGardenPlot,
 } from '../src/game/sideZone/gardenRules.ts';
 import {
+  buyFishingRodInMarket,
   depositAllFishFromBagToShippingBin,
   ensureLeftLotFishing,
   getTotalFishInBag,
@@ -63,7 +65,8 @@ describe('E2E Integration Smoke — Lahan Usaha, Save/Reload, & Kompatibilitas S
     st.money = 10_000_000;
     st.energy = 100;
 
-    // 1. Kebun KosKita: tanam kangkung (2 hari tumbuh), siram, maju hari, panen ke Kotak Kirim
+    // 1. Pasar RT 04 + Kebun KosKita: beli bibit kangkung, tanam (2 hari tumbuh), siram, maju hari, panen ke Kotak Kirim
+    assert.equal(buyGardenSeedsInMarket(st, 'kangkung', 1).ok, true);
     const plantRes = plantGardenCrop(st, 0, 'kangkung');
     assert.equal(plantRes.ok, true);
     assert.equal(waterGardenPlot(st, 0).ok, true);
@@ -74,7 +77,8 @@ describe('E2E Integration Smoke — Lahan Usaha, Save/Reload, & Kompatibilitas S
     assert.equal(harvestRes.ok, true);
     assert.ok((ensureLeftLotGarden(st).totalHarvested ?? 0) >= 1);
 
-    // 2. Danau Mancing: lempar pancing, daratkan gurame & lele ke Tas, lalu setor semua ke Kotak Kirim
+    // 2. Pasar RT 04 + Danau Mancing: beli joran, lempar pancing, daratkan gurame & lele ke Tas, lalu setor semua ke Kotak Kirim
+    assert.equal(buyFishingRodInMarket(st, 1).ok, true);
     assert.equal(spendFishingCastAttempt(st).ok, true);
     recordLandedFishingCatch(st, 'gurame', true, 1.8);
     const store1 = storeCatchInBag(st, 'gurame');

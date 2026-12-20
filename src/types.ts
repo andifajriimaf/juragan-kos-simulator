@@ -504,6 +504,10 @@ export interface LeftLotGardenPlotState {
 export interface LeftLotGardenState {
   plots: LeftLotGardenPlotState[];
   totalHarvested: number;
+  /** Stok bibit sayur yang dibeli di Toko Tanaman Pasar RT 04 (opsional demi kompatibilitas save lama). */
+  seedStock?: Partial<Record<GardenCropId, number>>;
+  /** Stok pupuk percepat tumbuh (+1 hari) dari Toko Tanaman Pasar RT 04. */
+  fertilizerStock?: number;
 }
 
 export type FishingCatchId = 'lele' | 'nila' | 'gurame' | 'patin' | 'sepatu_tua';
@@ -518,6 +522,10 @@ export interface LeftLotFishingState {
   pendingWeightKg?: number;
   /** Stok ikan/tangkapan di Tas pemain (bisa ditaruh ke Kotak Kirim, Warung, atau bingkisan warga). */
   fishStock?: Partial<Record<FishingCatchId, number>>;
+  /** Status kepemilikan joran pancing (dibeli di Toko Pancing Pasar RT 04; save lama dengan totalCaught > 0 otomatis dianggap punya). */
+  ownedFishingRod?: boolean;
+  /** Level joran: 0 = belum punya, 1 = Joran Pemula, 2 = Joran Pro. */
+  fishingRodTier?: 0 | 1 | 2;
 }
 
 export type ShippingBinSource = 'garden' | 'fishing';
@@ -777,12 +785,15 @@ export interface InteractableInfo {
     | 'yard_chore'
     | 'weed'
     | 'zone_portal_left'
+    | 'zone_portal_market'
     | 'zone_portal_kos'
     | 'street_end_locked'
     | 'left_lot_garden_plot'
     | 'left_lot_fishing_spot'
     | 'left_lot_shipping_bin'
-    | 'left_lot_expansion_plot';
+    | 'left_lot_expansion_plot'
+    | 'market_seed_shop'
+    | 'market_fishing_shop';
   label: string;
   roomIndex?: number;
   trashId?: string;
