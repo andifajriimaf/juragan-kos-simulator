@@ -183,6 +183,7 @@ import {
   stepOutOfRoomState,
   type TenantRoomPrivacyHost,
 } from './ui/tenantRoomPrivacy';
+import { triggerRouterInstallFx, type RouterInstallFxHost } from './ui/routerInstallFx';
 import type { LaundryCamView } from './controls/camera';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
@@ -3698,58 +3699,21 @@ class JuraganKosGame {
   }
 
   /** Animasi pasang Router WiFi: sorot router di dinding teras + gelombang sinyal (bukan animasi bangun gedung). */
+  private _routerInstallFxHost: RouterInstallFxHost | null = null;
+
+  /** Pemasangan router WiFi (FX + banner progres) — isinya di `./ui/routerInstallFx.ts`. */
   private triggerRouterInstall(label: string) {
-    const focus = this.world.playRouterInstallFx();
-    this.controls.startCinematicOrbit(
-      focus.targetX,
-      focus.targetY,
-      focus.targetZ,
-      focus.radius,
-      focus.height,
-      1.6,
-    );
-    sfx.playRepair();
-
-    document.getElementById('hud-build-progress')?.remove();
-    const banner = document.createElement('div');
-    banner.id = 'hud-build-progress';
-    banner.className = 'hud-build-progress';
-    banner.innerHTML = `
-      <div class="hud-build-head">
-        <div class="hud-build-title">📡 Memasang ${escapeHtml(label)}...</div>
-        <button type="button" class="hud-build-skip" id="btn-skip-construction">Lewati</button>
-      </div>
-      <div class="hud-build-track"><div class="hud-build-fill" id="hud-build-fill"></div></div>
-    `;
-    document.body.appendChild(banner);
-
-    let finished = false;
-    const startAt = performance.now();
-    const durationMs = 1600;
-    const finish = (skipped: boolean) => {
-      if (finished) return;
-      finished = true;
-      banner.remove();
-      if (skipped) {
-        this.world.cancelRouterInstallFx();
-        this.controls.stopCinematicOrbit();
-      }
-      sfx.playBell();
-      this.toast(`📡 ${label} terpasang! WiFi kos makin kencang & jarang gangguan.`);
-    };
-    document.getElementById('btn-skip-construction')?.addEventListener('click', () => {
-      sfx.playClick();
-      finish(true);
-    });
-    const tickBar = () => {
-      if (finished) return;
-      const pct = Math.min(100, Math.round(((performance.now() - startAt) / durationMs) * 100));
-      const fill = document.getElementById('hud-build-fill');
-      if (fill) fill.style.width = `${pct}%`;
-      if (pct < 100) window.requestAnimationFrame(tickBar);
-      else finish(false);
-    };
-    window.requestAnimationFrame(tickBar);
+    let host = this._routerInstallFxHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get world() { return self.world; },
+        get controls() { return self.controls; },
+        toast: (msg, variant) => this.toast(msg, variant),
+      };
+      this._routerInstallFxHost = host;
+    }
+    triggerRouterInstallFx(host, label);
   }
 
   /** State yang sedang aktif (dipakai modal backup save). */
