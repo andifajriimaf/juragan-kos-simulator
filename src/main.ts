@@ -1308,6 +1308,15 @@ class JuraganKosGame {
       this.triggerRenovationSpot('Lonceng Angin Teras', 3.0, 2.4, -1.25, 0xfbbf24, 2.2);
       return;
     }
+    if (decorId === 'jam_dinding') {
+      // Jam dinding teras: hiasan dinding, langsung terpasang dengan sorot penempatan singkat.
+      sfx.playCash();
+      this.syncAndSave();
+      this.phone.close();
+      this.toast('🕒 Jam dinding terpasang di dinding teras!');
+      this.triggerRenovationSpot('Jam Dinding Teras', -1.2, 2.7, -3.1, 0xfbbf24, 2.2);
+      return;
+    }
     this.clampRating(item.ratingBonus);
     this.addCariKosReview(
       'Anak Kos',
