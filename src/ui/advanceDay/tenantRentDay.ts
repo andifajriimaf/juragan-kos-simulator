@@ -113,7 +113,7 @@ function settleRoomRentDay(
   t.daysStayed += 1;
   if (!t.nextBillDay) {
     t.nextBillDay = nextContractBillDay(st.day, t.contractType);
-  } else if (!t.contractBonusMonths && t.nextBillDay > st.day + BILLING_CYCLE_DAYS) {
+  } else if (!t.contractBonusMonths && t.contractType !== 'quarterly' && t.nextBillDay > st.day + BILLING_CYCLE_DAYS) {
     // Clamp legacy 30-day saves so existing tenants switch smoothly to the 10-day billing cycle
     t.nextBillDay = st.day + BILLING_CYCLE_DAYS;
   }
