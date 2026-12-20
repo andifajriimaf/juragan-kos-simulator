@@ -949,25 +949,24 @@ export class LeftLotZone {
     this.scene.add(this.lightningBoltLine);
   }
 
-  /** Perbarui titik garis petir di cakrawala saat kilatan baru terjadi (nol alokasi). */
+  /** Perbarui titik garis petir di cakrawala utara agar terlihat di kamera isometrik & 3rd-person (nol alokasi). */
   private positionLightningBolt(dirX: number, dirZ: number): void {
     const horizLen = Math.hypot(dirX, dirZ);
     const nx = horizLen > 1e-4 ? dirX / horizLen : 0;
     const nz = horizLen > 1e-4 ? dirZ / horizLen : -1;
-    // Tempatkan di belakang cakrawala utara/timur/barat agar tampak jelas dari kamera
-    const dist = 28;
-    const bx = nx * dist;
-    const bz = nz > 0.25 ? -Math.abs(nz) * dist : nz * dist;
+    // Tempatkan di latar belakang kebun/danau (Z = -10..-15, Y = 1.2..11.5) agar masuk frustum isometrik default
+    const bx = nx * 11.5;
+    const bz = -10.5 - Math.abs(nz) * 4.5;
     // Vektor tegak lurus untuk zig-zag
     const px = -nz;
     const pz = nx;
     const pos = this.lightningBoltPositions;
-    const topY = 22;
-    const botY = 4.5;
+    const topY = 11.5;
+    const botY = 1.2;
     for (let i = 0; i < LIGHTNING_BOLT_POINTS; i++) {
       const t = i / (LIGHTNING_BOLT_POINTS - 1);
       const y = topY - t * (topY - botY);
-      const zig = i === 0 || i === LIGHTNING_BOLT_POINTS - 1 ? 0 : (i % 2 === 0 ? 1.45 : -1.35) * (1 - t * 0.35);
+      const zig = i === 0 || i === LIGHTNING_BOLT_POINTS - 1 ? 0 : (i % 2 === 0 ? 1.05 : -0.95) * (1 - t * 0.3);
       const idx = i * 3;
       pos[idx] = bx + px * zig;
       pos[idx + 1] = y;
