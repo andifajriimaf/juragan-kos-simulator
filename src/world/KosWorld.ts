@@ -1585,7 +1585,10 @@ export class KosWorld {
       // Fast Lambert shader on Android GPUs (3x-4x faster fragment throughput on Adreno 610/Mali, same crisp colors & textures!)
       const lambertParams: THREE.MeshLambertMaterialParameters = { color, map: surfaceMap };
       const out = new THREE.MeshLambertMaterial(lambertParams) as unknown as THREE.MeshStandardMaterial;
-      if (!mutable) this.matCache.set(cacheKey, out);
+      if (!mutable) {
+        out.userData.shared = true;
+        this.matCache.set(cacheKey, out);
+      }
       return out;
     }
     const params: THREE.MeshStandardMaterialParameters = {
@@ -1636,7 +1639,10 @@ export class KosWorld {
     }
 
     const out = new THREE.MeshStandardMaterial(params);
-    if (!mutable) this.matCache.set(cacheKey, out);
+    if (!mutable) {
+      out.userData.shared = true;
+      this.matCache.set(cacheKey, out);
+    }
     return out;
   }
 
@@ -2862,7 +2868,9 @@ export class KosWorld {
       set laundryLeftWallGroup(v) { self.laundryLeftWallGroup = v; },
       get laundryDoorPivot() { return self.laundryDoorPivot; },
       set laundryDoorPivot(v) { self.laundryDoorPivot = v; },
-      mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
+      // Side business & premium laundry groups are destroyed and rebuilt on upgrade / save-slot switch;
+      // bypass matCache for per-rebuild custom textures so removeAndDispose() can reclaim their canvases.
+      mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable ?? Boolean(map)),
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
         this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
     };
