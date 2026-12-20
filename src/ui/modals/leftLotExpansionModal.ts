@@ -42,15 +42,32 @@ export function openLeftLotExpansionModal(
 
     if (!plot.unlocked) {
       const check = canUnlockExpansionPlot(st, plotId);
-      const reqLines: string[] = [
-        `Minimal ${spec.requiredInitialGardenPlots} bedeng Kebun KosKita awal terbuka`,
+      const gardenPlots = st.leftLotGarden?.plots ?? [];
+      const unlockedGardenCount = gardenPlots.filter((p) => p.unlocked).length;
+      const gardenOk = unlockedGardenCount >= spec.requiredInitialGardenPlots;
+      const reqPlotSpec = spec.requiredPlotId ? EXPANSION_PLOT_SPECS[spec.requiredPlotId] : null;
+      const reqPlotOk = !spec.requiredPlotId || exp.plots[spec.requiredPlotId].unlocked;
+      const ratingOk = spec.minRating <= 0 || st.rating >= spec.minRating;
+      const moneyOk = Boolean(st.testMode) || st.money >= spec.price;
+
+      const reqItems: string[] = [
+        `${gardenOk ? '✅' : '❌'} Buka ${spec.requiredInitialGardenPlots} bedeng Kebun KosKita awal (${unlockedGardenCount}/${spec.requiredInitialGardenPlots})`,
       ];
-      if (spec.requiredPlotId) {
-        reqLines.push(`Sudah membeli ${EXPANSION_PLOT_SPECS[spec.requiredPlotId].name}`);
+      if (reqPlotSpec) {
+        reqItems.push(`${reqPlotOk ? '✅' : '❌'} Beli ${reqPlotSpec.name} terlebih dulu`);
       }
       if (spec.minRating > 0) {
-        reqLines.push(`Rating kos minimal ${spec.minRating.toFixed(1)}★ (sekarang ${st.rating.toFixed(1)}★)`);
+        reqItems.push(
+          `${ratingOk ? '✅' : '❌'} Rating kos minimal ${spec.minRating.toFixed(1)}★ (sekarang ${st.rating.toFixed(1)}★)`
+        );
       }
+      reqItems.push(
+        `${moneyOk ? '✅' : '❌'} Saldo ${st.testMode ? 'Gratis (Mode Tes)' : formatRp(spec.price)} (sekarang ${formatRp(st.money)})`
+      );
+
+      const buyBtnStyle = check.ok
+        ? 'flex:1;'
+        : 'flex:1;opacity:0.55;cursor:not-allowed;background:#94a3b8;color:#f8fafc;border-color:#94a3b8;';
 
       const html = `
         <div style="display:flex;flex-direction:column;gap:8px;">
@@ -59,13 +76,17 @@ export function openLeftLotExpansionModal(
             <div style="margin-top:3px;">${spec.description}</div>
           </div>
           <div style="padding:8px 10px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;font-size:11.5px;color:#334155;">
-            <div><b>Harga:</b> ${st.testMode ? 'Gratis (Mode Tes)' : formatRp(spec.price)} · <b>Saldo:</b> ${formatRp(st.money)}</div>
-            <div style="margin-top:4px;"><b>Syarat:</b> ${reqLines.join(' · ')}</div>
-            ${!check.ok ? `<div style="margin-top:4px;color:#b91c1c;font-weight:700;">⚠️ ${check.reason}</div>` : ''}
+            <div style="font-weight:700;margin-bottom:4px;">Syarat Pembelian Lahan:</div>
+            <div style="display:flex;flex-direction:column;gap:2px;">${reqItems.map((line) => `<div>${line}</div>`).join('')}</div>
+            ${
+              !check.ok
+                ? `<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c;font-weight:700;">🔒 ${check.reason}</div>`
+                : ''
+            }
           </div>
           <div style="display:flex;gap:8px;">
-            <button id="exp-buy-btn" class="btn-primary" style="flex:1;" ${check.ok ? '' : 'disabled'}>
-              ${spec.emoji} Beli Lahan (${st.testMode ? 'Gratis' : formatRp(spec.price)})
+            <button id="exp-buy-btn" class="btn-primary" style="${buyBtnStyle}" ${check.ok ? '' : 'disabled'}>
+              ${check.ok ? `${spec.emoji} Beli Lahan (${st.testMode ? 'Gratis' : formatRp(spec.price)})` : '🔒 Belum Memenuhi Syarat'}
             </button>
             <button id="exp-close-btn" class="btn-secondary">Tutup</button>
           </div>
@@ -73,6 +94,9 @@ export function openLeftLotExpansionModal(
       `;
 
       host.openModal(`🪧 ${spec.name}`, html);
+      if (!check.ok && check.reason) {
+        host.toast(`🔒 ${spec.name}: ${check.reason}`, 'warn');
+      }
       document.getElementById('exp-close-btn')?.addEventListener('click', () => host.closeModal());
       document.getElementById('exp-buy-btn')?.addEventListener('click', () => {
         const res = unlockExpansionPlot(host.currentState(), plotId);

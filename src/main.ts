@@ -4,7 +4,7 @@ import { setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylize
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { ProceduralEnvMap, syncSceneMetalnessFallback } from './world/proceduralEnvMap';
 import { LeftLotZone } from './world/sideZone/leftLotScene';
-import { advanceLeftLotGardenDay, ensureLeftLotGarden } from './game/sideZone/gardenRules';
+import { advanceLeftLotGardenDay, ensureLeftLotGarden, syncRainAutoWater } from './game/sideZone/gardenRules';
 import {
   canSleepNow,
   EARLY_SLEEP_HOUR,
@@ -5462,12 +5462,9 @@ class JuraganKosGame {
     this.world.setPlayerSprinting(isSprintingNow);
     this.world.setPlayerHoldingPhone(this.phone.visible);
     if (this.activeZone === 'left_lot' && this.leftLotZone) {
-      const dockGroundY = this.leftLotZone.getGroundY(
-        this.controls.playerPos.x,
-        this.controls.playerPos.z
-      );
-      this.controls.playerPos.y = dockGroundY;
-      this.world.playerRoot.position.y = dockGroundY;
+      if (this.state.weather === 'rain' && syncRainAutoWater(this.state) > 0) {
+        this.leftLotZone.syncGarden(this.state.leftLotGarden);
+      }
       this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
       this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
       this.leftLotZone.update(photoModeNow ? 0 : dt, this.world.playerRoot);
@@ -6091,6 +6088,7 @@ class JuraganKosGame {
     this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
     this.activeZone = 'kos';
     this.controls.customWalkBounds = null;
+    this.controls.customGroundY = null;
     this.controls.walkTarget = null;
     this.world.scene.add(this.world.playerRoot);
     this.controls.playerPos.set(-10.2, 0, 4.4);
@@ -6118,11 +6116,14 @@ class JuraganKosGame {
         }
         this.activeZone = 'left_lot';
         this.leftLotZone.scene.add(this.world.playerRoot);
+        syncRainAutoWater(this.state);
         this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
         this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
         this.leftLotZone.syncExpansion(ensureLeftLotExpansion(this.state));
         this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
         this.controls.customWalkBounds = this.leftLotZone.walkBounds;
+        this.controls.customGroundY = (x, z) =>
+          this.leftLotZone ? this.leftLotZone.getGroundY(x, z) : 0;
         this.controls.playerPos.set(11.4, 0, 6.25);
         this.controls.charFacingYaw = -Math.PI / 2;
         this.toast('🌱 Kebun KosKita (Lahan Kiri) — siap tanam & panen!', 'ok');
@@ -6131,6 +6132,7 @@ class JuraganKosGame {
         this.activeZone = 'kos';
         this.world.scene.add(this.world.playerRoot);
         this.controls.customWalkBounds = null;
+        this.controls.customGroundY = null;
         this.controls.playerPos.set(-10.2, 0, 4.4);
         this.controls.charFacingYaw = 0;
         this.toast('🏠 Kembali ke KosKita (Gang Samping)', 'ok');

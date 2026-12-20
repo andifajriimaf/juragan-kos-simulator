@@ -224,7 +224,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
           </div>
         </div>
         <button id="fi-cast-btn" ${check.ok ? '' : 'disabled'} style="width:100%;padding:9px 12px;border-radius:10px;border:none;background:${check.ok ? 'linear-gradient(135deg,#0284c7,#10b981)' : '#334155'};color:${check.ok ? '#fff' : '#94a3b8'};font-weight:800;font-size:13px;cursor:${check.ok ? 'pointer' : 'not-allowed'};">
-          ${isSnow ? '❄️ Lempar Kail ke Lubang Es' : '🎣 Lempar Pancing'}
+          ${!check.ok && (st.timeOfDay < 6 || st.timeOfDay >= 18) ? '🌙 Mancing Tutup (Buka 06.00–18.00)' : isSnow ? '❄️ Lempar Kail ke Lubang Es' : '🎣 Lempar Pancing'}
         </button>
       `;
       bindCommonButtons();
