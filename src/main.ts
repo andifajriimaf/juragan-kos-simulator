@@ -2264,6 +2264,11 @@ class JuraganKosGame {
   private placeCarriedPlant() {
     const kind = this.carriedPlantKind;
     if (!kind) return;
+    if (this.activeZone !== 'kos') {
+      sfx.playAlert();
+      this.toast('Taruh tanaman hias di area halaman Lantai 1 KosKita ya!', 'warn');
+      return;
+    }
     if (!this.state.plantStock || (this.state.plantStock[kind] || 0) <= 0) {
       this.cancelCarryingPlant();
       this.toast('Stok tanaman habis — beli dulu di Toko Online!', 'warn');
