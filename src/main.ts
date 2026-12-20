@@ -176,6 +176,13 @@ import { launchBrewCoffeeMinigame } from './ui/modals/brewCoffeeMinigame';
 import { launchSweepCleanMinigame } from './ui/modals/sweepCleanMinigame';
 import { isPointInsideLaundryInterior, LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './world/laundryBounds';
 import { updateAutoCloseDoorsState, type AutoCloseDoorsHost } from './ui/autoCloseDoors';
+import {
+  checkTenantRoomPrivacyState,
+  isTenantPhysicallyInRoomState,
+  requestTenantRoomPermissionState,
+  stepOutOfRoomState,
+  type TenantRoomPrivacyHost,
+} from './ui/tenantRoomPrivacy';
 import type { LaundryCamView } from './controls/camera';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
@@ -5775,170 +5782,56 @@ class JuraganKosGame {
     return getRoomCenterXCoord(roomIdx);
   }
 
+  private _tenantRoomPrivacyHost: TenantRoomPrivacyHost | null = null;
+
+  private getTenantRoomPrivacyHost(): TenantRoomPrivacyHost {
+    let host = this._tenantRoomPrivacyHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get state() { return self.state; },
+        get world() { return self.world; },
+        get playerPos() { return self.controls.playerPos; },
+        get roomPrivacyPermitted() { return self.roomPrivacyPermitted; },
+        get isStarted() { return self.started; },
+        get isModalOpen() { return self.modalOpen; },
+        get isDialogueVisible() { return self.dialogue.visible; },
+        get roomPrivacyCooldown() { return self.roomPrivacyCooldown; },
+        set roomPrivacyCooldown(v) { self.roomPrivacyCooldown = v; },
+        movePlayerTo: (x, y, z) => this.controls.playerPos.set(x, y, z),
+        setWalkTarget: (x, z) => this.controls.setWalkTarget(x, z),
+        playDoor: () => sfx.playDoor(false),
+        syncAndSave: () => this.syncAndSave(),
+        getJuraganCallName: () => this.getJuraganCallName(),
+        openRpgDialogue: (cfg) => this.openRpgDialogue(cfg),
+        portraitForTenant: (t) => this.portraitForTenant(t),
+        portraitImageForTenant: (t) => this.portraitImageForTenant(t),
+        toast: (msg) => this.toast(msg),
+        closeModal: () => this.closeModal(),
+      };
+      this._tenantRoomPrivacyHost = host;
+    }
+    return host;
+  }
+
+  /** Keluar dari kamar penghuni — isinya di `./ui/tenantRoomPrivacy.ts`. */
   private stepOutOfRoom(roomIdx: number) {
-    const room = this.state.rooms[roomIdx];
-    const cx = this.getRoomCenterX(roomIdx);
-    const outY = room.floor === 2 ? FLOOR2_Y : 0;
-    this.controls.playerPos.set(cx, outY, -1.95);
-    this.controls.setWalkTarget(cx, -1.95);
-    room.doorOpen = false;
-    room.bathDoorOpen = false;
-    room.invitedIn = false;
-    this.roomPrivacyPermitted.delete(roomIdx);
-    sfx.playDoor(false);
-    this.syncAndSave();
+    stepOutOfRoomState(this.getTenantRoomPrivacyHost(), roomIdx);
   }
 
+  /** Apakah penghuni benar-benar di dalam kamar — isinya di `./ui/tenantRoomPrivacy.ts`. */
   private isTenantPhysicallyInRoom(roomIdx: number): boolean {
-    const room = this.state.rooms[roomIdx];
-    const t = room?.tenant;
-    if (!t) return false;
-    // Physical presence wins over the schedule: a tenant visibly inside counts as in-room
-    // even when their scheduled activity still says otherwise (e.g. just walked back in).
-    if (this.world.isTenantRigInsideRoom(roomIdx)) return true;
-    const act = t.activity || 'in_room';
-    const walkState = this.world.getTenantWalkState(roomIdx);
-    return (
-      walkState === 'in_room_brief' ||
-      ((act === 'in_room' || act === 'sleeping') && walkState !== 'moving_in' && walkState !== 'walking_back')
-    );
+    return isTenantPhysicallyInRoomState(this.getTenantRoomPrivacyHost(), roomIdx);
   }
 
+  /** Minta izin masuk kamar yang ditempati — isinya di `./ui/tenantRoomPrivacy.ts`. */
   private requestTenantRoomPermission(roomIdx: number, actionDesc: string, onGranted: () => void) {
-    const room = this.state.rooms[roomIdx];
-    const t = room?.tenant;
-    const act = t?.activity || 'in_room';
-    const tenantInRoom = this.isTenantPhysicallyInRoom(roomIdx);
-    if (!tenantInRoom || this.roomPrivacyPermitted.has(roomIdx)) {
-      onGranted();
-      return;
-    }
-
-    const title = this.getJuraganCallName();
-    sfx.playClick();
-    this.openRpgDialogue({
-      speakerName: `${t!.name} (Penghuni Kamar ${room.id})`,
-      speakerRole: `Privasi Kamar ${room.id}`,
-      text: `Kamar ${room.id} sedang ditempati ${t!.name}. Minta izin dulu sebelum ${actionDesc}?`,
-      portrait: this.portraitForTenant(t!),
-      portraitImage: this.portraitImageForTenant(t!),
-      choices: [
-        {
-          label: `"Permisi ${t!.name}, boleh saya ${actionDesc}?"`,
-          sublabel: 'Minta izin sopan ke penghuni kamar',
-          tone: 'primary',
-          onSelect: () => {
-            const hasUrgentIssue = Boolean(room.lampBroken || (t!.complaint && !t!.complaint.resolved));
-            const wantsPrivacy =
-              !hasUrgentIssue &&
-              (this.world.isTenantRigSleeping(roomIdx) ||
-                this.state.timeOfDay >= 20.8 ||
-                Math.random() < 0.22);
-            if (wantsPrivacy) {
-              sfx.playClick();
-              this.world.playTenantGesture(roomIdx, 'shake', 1.0);
-              this.openRpgDialogue({
-                speakerName: t!.name,
-                speakerRole: `Penghuni Kamar ${room.id}`,
-                text:
-                  act === 'sleeping' || this.state.timeOfDay >= 20.8
-                    ? `"Maaf ${title}, saya mau tidur dulu ya. Lagi nggak bisa diganggu, boleh saya istirahat sebentar?"`
-                    : `"Maaf ${title}, saya lagi nggak bisa diganggu dulu ya. Boleh nanti aja?"`,
-                portrait: this.portraitForTenant(t!),
-                portraitImage: this.portraitImageForTenant(t!),
-                choices: [
-                  {
-                    label: 'Oh iya maaf, saya keluar dulu ya.',
-                    sublabel: `Keluar dari Kamar ${room.id} & tutup pintu`,
-                    tone: 'primary',
-                    onSelect: () => {
-                      this.closeModal();
-                      this.stepOutOfRoom(roomIdx);
-                      this.roomPrivacyCooldown = 8;
-                      this.toast(`Kamu keluar dari Kamar ${room.id} agar ${t!.name} bisa istirahat.`);
-                    },
-                  },
-                ],
-              });
-              return;
-            }
-            this.roomPrivacyPermitted.add(roomIdx);
-            this.world.playTenantGesture(roomIdx, 'nod', 1.0);
-            this.toast(`${t!.name}: "Oh iya silakan ${title}, nggak apa-apa kok!"`);
-            this.closeModal();
-            onGranted();
-          },
-        },
-        {
-          label: 'Oh maaf, nggak jadi deh.',
-          onSelect: () => {
-            sfx.playClick();
-            this.closeModal();
-          },
-        },
-      ],
-    });
+    requestTenantRoomPermissionState(this.getTenantRoomPrivacyHost(), roomIdx, actionDesc, onGranted);
   }
 
+  /** Teguran privasi kamar saat jam tidur/istirahat — isinya di `./ui/tenantRoomPrivacy.ts`. */
   private checkTenantRoomPrivacy(dt: number) {
-    if (!this.started) return;
-    if (this.roomPrivacyCooldown > 0) this.roomPrivacyCooldown = Math.max(0, this.roomPrivacyCooldown - dt);
-
-    const px = this.controls.playerPos.x;
-    const py = this.controls.playerPos.y;
-    const pz = this.controls.playerPos.z;
-    const playerFloor: 1 | 2 = py > 1.8 ? 2 : 1;
-
-    // Clear visit permissions whenever Juragan is outside rooms
-    if (pz > -3.45) {
-      this.roomPrivacyPermitted.clear();
-      return;
-    }
-
-    if (this.modalOpen || this.dialogue.visible || this.roomPrivacyCooldown > 0) return;
-
-    for (let i = 0; i < this.state.rooms.length; i++) {
-      const room = this.state.rooms[i];
-      if (!room.tenant || room.floor !== playerFloor) continue;
-      const cx = this.getRoomCenterX(i);
-      if (Math.abs(px - cx) > 1.85 || pz > -3.7) continue;
-
-      const t = room.tenant;
-      if (!this.isTenantPhysicallyInRoom(i)) continue;
-      const act = t.activity || 'in_room';
-      const hasUrgentIssue = Boolean(room.lampBroken || (t.complaint && !t.complaint.resolved));
-      const isBedtime = this.world.isTenantRigSleeping(i) || this.state.timeOfDay >= 20.8;
-      const wantsAlone = this.state.timeOfDay >= 13.0 && this.state.timeOfDay <= 14.0 && !room.invitedIn;
-
-      if (!hasUrgentIssue && (isBedtime || wantsAlone)) {
-        const title = this.getJuraganCallName();
-        this.roomPrivacyCooldown = 12;
-        sfx.playClick();
-        this.world.playTenantGesture(i, 'wave', 1.1);
-        this.openRpgDialogue({
-          speakerName: t.name,
-          speakerRole: `Penghuni Kamar ${room.id}`,
-          text: isBedtime
-            ? `"Permisi ${title}, sudah malam nih saya mau tidur dulu ya. Boleh saya istirahat sekarang?"`
-            : `"Maaf ${title}, saya lagi nggak bisa diganggu dulu ya. Boleh saya minta privasi sebentar?"`,
-          portrait: this.portraitForTenant(t),
-          portraitImage: this.portraitImageForTenant(t),
-          choices: [
-            {
-              label: isBedtime ? 'Oh iya, selamat istirahat ya!' : 'Oh iya maaf, saya keluar dulu ya.',
-              sublabel: `Keluar dari Kamar ${room.id} & tutup pintu`,
-              tone: 'primary',
-              onSelect: () => {
-                this.closeModal();
-                this.stepOutOfRoom(i);
-                this.toast(`Kamu keluar dari Kamar ${room.id} supaya ${t.name} bisa istirahat.`);
-              },
-            },
-          ],
-        });
-        break;
-      }
-    }
+    checkTenantRoomPrivacyState(this.getTenantRoomPrivacyHost(), dt);
   }
 
   private _autoCloseDoorsHost: AutoCloseDoorsHost | null = null;
