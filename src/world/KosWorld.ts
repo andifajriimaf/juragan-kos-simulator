@@ -125,6 +125,7 @@ import { stepFountainAnimation, stepPetsAnimation, type FountainAnimHost, type P
 import { stepGardenLifeAnimation, type ButterflyRef, type FernSwayRef, type GardenLifeHost } from './gardenLifeSystem';
 import { stepCameraOcclusionFade, type CameraOcclusionHost } from './cameraOcclusionSystem';
 import { syncStaffActorsVisual } from './staffActorSync';
+import { updateQuestMarkerSystem, type QuestMarkerHost } from './questMarkerSystem';
 import {
   syncLaundryCustomersVisuals,
   type DepartingLaundryCustomerEntry,
@@ -5632,50 +5633,36 @@ export class KosWorld {
     }
   }
 
-  private updateQuestMarker(dt: number, elapsed: number, state: GameState) {
-    // Update bobbing 3D Quest Waypoint Marker (throttle target scan to 4Hz, keep 60fps smooth bobbing!)
-    if (this.questMarker) {
-      this.questTargetTimer -= dt;
-      if (this.questTargetTimer <= 0) {
-        this.questTargetTimer = 0.25;
-        let target: { x: number; y: number; z: number } | null = null;
-        const activeTrash = state.trashSpots.find((t) => t.active);
-        const brokenRoomIdx = state.rooms.findIndex((r) => r.lampBroken);
-        const claimedChaps = state.story?.claimedChapters ?? [];
-        const isEarlyTutorial = !claimedChaps.includes(1);
-        const bannerUnlocked = state.tenantsServed > 0 || state.rooms.some((r) => r.tenant !== null);
-        const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant);
+  private _questMarkerHost: QuestMarkerHost | null = null;
 
-        if (state.ojolOrder?.active && state.ojolOrder.pickedUp && !state.ojolOrder.placedAtDoor) {
-          const rv = this.rooms[state.ojolOrder.roomIndex];
-          if (rv) target = { x: rv.centerX, y: rv.baseY + 2.55, z: -3.15 };
-        } else if (state.buDewiOrder && state.buDewiOrder.pickedUp && !state.buDewiOrder.placedAtDoor) {
-          const rv = this.rooms[state.buDewiOrder.roomIndex];
-          if (rv) target = { x: rv.centerX, y: rv.baseY + 2.55, z: -3.15 };
-        } else if (isEarlyTutorial && activeTrash) {
-          target = { x: activeTrash.x, y: 1.25, z: activeTrash.z };
-        } else if (isEarlyTutorial && brokenRoomIdx >= 0 && this.rooms[brokenRoomIdx]) {
-          const rv = this.rooms[brokenRoomIdx];
-          target = { x: rv.centerX + 0.72, y: rv.baseY + 2.35, z: -3.2 };
-        } else if (isEarlyTutorial && state.prospectiveTenant) {
-          target = { x: 1.45, y: 2.45, z: 3.85 };
-        } else if (!claimedChaps.includes(2) && bannerUnlocked && !state.bannerInstalled && hasEmptyRoomForBanner) {
-          target = { x: -3.6, y: 2.05, z: 5.75 };
-        }
-        this.cachedQuestTarget = target;
-      }
-      if (this.cachedQuestTarget) {
-        this.questMarker.visible = true;
-        this.questMarker.position.set(
-          this.cachedQuestTarget.x,
-          this.cachedQuestTarget.y + Math.sin(elapsed * 4.2) * 0.16,
-          this.cachedQuestTarget.z
-        );
-        this.questMarker.rotation.y = elapsed * 2.2;
-      } else {
-        this.questMarker.visible = false;
-      }
+  /** Penanda tugas 3D (logikanya di `./questMarkerSystem.ts`). */
+  private updateQuestMarker(dt: number, elapsed: number, state: GameState) {
+    let host = this._questMarkerHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get questMarker() {
+          return self.questMarker;
+        },
+        get rooms() {
+          return self.rooms;
+        },
+        get questTargetTimer() {
+          return self.questTargetTimer;
+        },
+        set questTargetTimer(v: number) {
+          self.questTargetTimer = v;
+        },
+        get cachedQuestTarget() {
+          return self.cachedQuestTarget;
+        },
+        set cachedQuestTarget(v) {
+          self.cachedQuestTarget = v;
+        },
+      };
+      this._questMarkerHost = host;
     }
+    updateQuestMarkerSystem(host, dt, elapsed, state);
   }
   private updateRoomCutaway(
     dt: number,
