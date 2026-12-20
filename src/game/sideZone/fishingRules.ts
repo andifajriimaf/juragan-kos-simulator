@@ -167,6 +167,16 @@ export function rollCatchWeightKg(spec: FishingCatchSpec, rngValue = Math.random
   return Math.round(raw * 10) / 10;
 }
 
+/**
+ * Penambahan progress (%) per tap pada mini-game mancing tap-tap (tanpa zona hijau).
+ * Ikan biasa +16%/tap, ikan segar +14%/tap, ikan langka +11%/tap agar mudah & seru di HP.
+ */
+export function computeReelTapGain(reelAgility: number): number {
+  if (reelAgility >= 1.35) return 11;
+  if (reelAgility >= 1.15) return 14;
+  return 16;
+}
+
 function sanitizeFishStock(raw: unknown): Partial<Record<FishingCatchId, number>> {
   const clean: Partial<Record<FishingCatchId, number>> = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
