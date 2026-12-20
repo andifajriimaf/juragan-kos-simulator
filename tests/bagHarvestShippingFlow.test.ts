@@ -48,8 +48,8 @@ describe('Panen ke Tas → Setor Sendiri ke Kotak Kirim (tanpa Usaha Warung pema
       advanceLeftLotGardenDay(st, false);
     }
 
-    // Panen ke Tas
-    const res = harvestGardenPlot(st, 0, 'bag');
+    // Panen ke Tas (RNG deterministik kualitas normal)
+    const res = harvestGardenPlot(st, 0, 'bag', () => 0.99);
     assert.equal(res.ok, true);
     assert.equal(res.storedInBag, true);
     assert.equal(getGardenHarvestBagStock(st).kangkung, 1);

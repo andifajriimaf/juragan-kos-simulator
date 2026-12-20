@@ -584,6 +584,7 @@ export function syncRainAutoWater(state: GameState): number {
     const plot = garden.plots[i];
     if (plot.unlocked && plot.crop && !isPlotReadyToHarvest(plot) && !plot.wateredToday) {
       plot.wateredToday = true;
+      plot.careCount = (plot.careCount ?? 0) + 1;
       newlyWatered += 1;
     }
   }

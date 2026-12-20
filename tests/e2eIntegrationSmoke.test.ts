@@ -73,7 +73,7 @@ describe('E2E Integration Smoke — Lahan Usaha, Save/Reload, & Kompatibilitas S
     advanceLeftLotGardenDay(st, false);
     assert.equal(waterGardenPlot(st, 0).ok, true);
     advanceLeftLotGardenDay(st, false);
-    const harvestRes = harvestGardenPlot(st, 0, 'shipping_bin');
+    const harvestRes = harvestGardenPlot(st, 0, 'shipping_bin', () => 0.99);
     assert.equal(harvestRes.ok, true);
     assert.ok((ensureLeftLotGarden(st).totalHarvested ?? 0) >= 1);
 
