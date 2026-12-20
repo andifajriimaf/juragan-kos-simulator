@@ -6019,6 +6019,9 @@ class JuraganKosGame {
       if (target === 'left_lot') {
         if (!this.leftLotZone) {
           this.leftLotZone = new LeftLotZone();
+          this.leftLotZone.onLightningThunder = (distance, pan) => {
+            sfx.playThunder(distance, pan);
+          };
         }
         this.activeZone = 'left_lot';
         this.leftLotZone.scene.add(this.world.playerRoot);
