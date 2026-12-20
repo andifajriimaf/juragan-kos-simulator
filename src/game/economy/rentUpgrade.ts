@@ -69,8 +69,9 @@ function roundTo5k(amount: number): number {
   return Math.round(amount / 5_000) * 5_000;
 }
 
-function clampRoomRent(amount: number, block?: 'A' | 'B'): number {
-  return Math.min(getMaxRoomRent(block), Math.max(MIN_EFFECTIVE_ROOM_RENT, roundTo5k(amount)));
+function clampRoomRent(amount: number, block?: 'A' | 'B', accreditationCapBonus = 0): number {
+  const maxRent = getMaxRoomRent(block) + Math.max(0, accreditationCapBonus);
+  return Math.min(maxRent, Math.max(MIN_EFFECTIVE_ROOM_RENT, roundTo5k(amount)));
 }
 
 /** Hitung tarif efektif sebuah kamar pada state saat ini (sudah termasuk Blok B VIP +35%, tier, markup, & batas min/maks). */
@@ -490,7 +491,11 @@ export function resolveRentNegotiation(
       }
 
       // Ronde 2: penghuni naikkan tawarannya satu langkah lagi sebagai tawaran terakhir
-      const rawFinal = clampRoomRent((nego.offerRent + middleRent) * 0.5, getRoomBlock(room));
+      const rawFinal = clampRoomRent(
+        (nego.offerRent + middleRent) * 0.5,
+        getRoomBlock(room),
+        getAccreditationRentCapBonus(st)
+      );
       const finalOffer =
         rawFinal > nego.offerRent && rawFinal < middleRent
           ? rawFinal
@@ -598,10 +603,11 @@ export function applyManualCustomRentDelta(
   if (!tenant) return { changed: true, nextDelta, satisfactionDelta: 0 };
 
   const block = getRoomBlock(room);
+  const capBonus = getAccreditationRentCapBonus(st);
   if (deltaDiff < 0) {
-    tenant.agreedRent = clampRoomRent((tenant.agreedRent || 350_000) + deltaDiff, block);
+    tenant.agreedRent = clampRoomRent((tenant.agreedRent || 350_000) + deltaDiff, block, capBonus);
     if (typeof tenant.pendingRent === 'number' && tenant.pendingRent > 0) {
-      tenant.pendingRent = clampRoomRent(tenant.pendingRent + deltaDiff, block);
+      tenant.pendingRent = clampRoomRent(tenant.pendingRent + deltaDiff, block, capBonus);
     }
     const gain = nextDelta < 0 ? 6 : 2;
     adjustSatisfactionClamped(tenant, gain);
@@ -610,7 +616,7 @@ export function applyManualCustomRentDelta(
 
   // Kenaikan manual berlaku di siklus berikutnya agar adil bagi penghuni yang sedang due/late
   const baseForNext = tenant.pendingRent ?? tenant.agreedRent ?? 350_000;
-  tenant.pendingRent = clampRoomRent(baseForNext + deltaDiff, block);
+  tenant.pendingRent = clampRoomRent(baseForNext + deltaDiff, block, capBonus);
   adjustSatisfactionClamped(tenant, -3);
   return { changed: true, nextDelta, satisfactionDelta: -3 };
 }
@@ -638,7 +644,7 @@ export function finalizeBillingCycleForTenant(
     return { movedOut: true, tenantName, promotedRent: null };
   }
   if (typeof tenant.pendingRent === 'number' && tenant.pendingRent > 0) {
-    tenant.agreedRent = clampRoomRent(tenant.pendingRent, getRoomBlock(room));
+    tenant.agreedRent = clampRoomRent(tenant.pendingRent, getRoomBlock(room), getAccreditationRentCapBonus(st));
     tenant.pendingRent = undefined;
     tenant.pendingRentReasons = undefined;
     return { movedOut: false, tenantName, promotedRent: tenant.agreedRent };
