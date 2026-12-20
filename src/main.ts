@@ -265,56 +265,19 @@ import { updateRoomDoorLabel, type RoomDoorLabelHost } from './ui/hud/roomDoorLa
 import { openDaySummaryModal, type DaySummaryModalHost } from './ui/modals/daySummaryModal';
 import { openBuDewiWarungModal, type BuDewiWarungModalHost } from './ui/modals/buDewiWarungModal';
 import { advanceToNextDay, type AdvanceDayHost } from './ui/advanceDay';
-import { performBathDoorInteraction, performRoomDoorInteraction, type RoomDoorHost } from './ui/interactions/roomDoor';
-import {
-  performAdjacentLotInteraction,
-  performBannerInteraction,
-  performFutureLotInteraction,
-  type LotAndBannerHost,
-} from './ui/interactions/lotAndBanner';
-import {
-  performBedSleepInteraction,
-  performNightGuestInteraction,
-  performProspectiveInteraction,
-  performTenantInteraction,
-  type TenantsAndGuestsHost,
-} from './ui/interactions/tenantsAndGuests';
-import {
-  performBenchInteraction,
-  performElevatorInteraction,
-  performOjolCourierInteraction,
-  type OutdoorHost,
-} from './ui/interactions/outdoor';
-import {
-  performLaundryCustomerInteraction,
-  performLaundryDoorInteraction,
-  performLaundryIroningInteraction,
-  performLaundryMachineInteraction,
-  performLaundryStainBoardInteraction,
-  performSideBusinessInteraction,
-  performWarungCustomerInteraction,
-  performWarungTendaInteraction,
-  type BusinessInteractionHost,
-} from './ui/interactions/business';
-import {
-  performPetCatInteraction,
-  performPetDogInteraction,
-  performPlacedPlantInteraction,
-  performRivalSomadInteraction,
-  performStaffNpcInteraction,
-  performStreetNpcInteraction,
-  type PlantsPetsAndNpcsHost,
-} from './ui/interactions/plantsPetsAndNpcs';
-import { performTrashInteraction, performWeedInteraction, performYardChoreInteraction, type YardTrashHost } from './ui/interactions/yardTrash';
-import { performDispenserInteraction, type KioskHost } from './ui/interactions/kiosk';
-import { performNoticeBoardInteraction, type TerraceNoticeHost } from './ui/interactions/terraceNotice';
+import type { RoomDoorHost } from './ui/interactions/roomDoor';
+import type { LotAndBannerHost } from './ui/interactions/lotAndBanner';
+import type { TenantsAndGuestsHost } from './ui/interactions/tenantsAndGuests';
+import type { OutdoorHost } from './ui/interactions/outdoor';
+import type { BusinessInteractionHost } from './ui/interactions/business';
+import type { PlantsPetsAndNpcsHost } from './ui/interactions/plantsPetsAndNpcs';
+import { performYardChoreInteraction, type YardTrashHost } from './ui/interactions/yardTrash';
+import type { KioskHost } from './ui/interactions/kiosk';
+import type { TerraceNoticeHost } from './ui/interactions/terraceNotice';
 import { computeTerraceNotice } from './game/core/terraceNotice';
-import {
-  performFurnitureSlotInteraction,
-  performLampInteraction,
-  performWifiInteraction,
-  type RoomFacilitiesHost,
-} from './ui/interactions/roomFacilities';
+import type { RoomFacilitiesHost } from './ui/interactions/roomFacilities';
+import { dispatchWorldInteraction } from './ui/interactions/performInteraction';
+import { runIntroCutscene } from './ui/intro/introCutscene';
 import { openHelpModal } from './ui/modals/helpModal';
 import { openAdoptPetModal } from './ui/modals/petAdoptModal';
 import { openStoryChaptersModal } from './ui/modals/storyChaptersModal';
@@ -2762,175 +2725,27 @@ class JuraganKosGame {
   }
 
   private performInteraction(target: InteractableInfo) {
-    switch (target.kind) {
-      case 'bath_door': {
-        performBathDoorInteraction(this.roomDoorHost(), target.roomIndex!);
-        break;
-      }
-      case 'door': {
-        performRoomDoorInteraction(this.roomDoorHost(), target.roomIndex!);
-        break;
-      }
-      case 'trash': {
-        performTrashInteraction(this.yardTrashHost(), target.trashId);
-        break;
-      }
-      case 'weed': {
-        performWeedInteraction(this.yardTrashHost(), target.weedId);
-        break;
-      }
-      case 'future_lot_sale': {
-        performFutureLotInteraction(this.lotAndBannerHost());
-        break;
-      }
-      case 'adjacent_lot_sale': {
-        performAdjacentLotInteraction(this.lotAndBannerHost());
-        break;
-      }
-      case 'banner_kos': {
-        performBannerInteraction(this.lotAndBannerHost());
-        break;
-      }
-      case 'yard_chore': {
-        performYardChoreInteraction(this.yardTrashHost());
-        break;
-      }
-      case 'zone_portal_left': {
-        this.transitionToZone('left_lot');
-        break;
-      }
-      case 'zone_portal_kos': {
-        this.transitionToZone('kos');
-        break;
-      }
-      case 'street_end_locked': {
-        sfx.playAlert();
-        this.toast('🔒 Map belum dibuka (Segera Hadir)', 'warn');
-        break;
-      }
-      case 'left_lot_garden_plot': {
-        openLeftLotGardenModal(this.leftLotGardenHost(), target.gardenPlotIndex ?? 0);
-        break;
-      }
-      case 'left_lot_fishing_spot': {
-        openLeftLotFishingModal(this.leftLotFishingHost());
-        break;
-      }
-      case 'left_lot_shipping_bin': {
-        openLeftLotShippingBinModal(this.leftLotShippingBinHost());
-        break;
-      }
-      case 'left_lot_expansion_plot': {
-        if (target.expansionPlotId) {
-          openLeftLotExpansionModal(this.leftLotExpansionHost(), target.expansionPlotId);
-        }
-        break;
-      }
-      case 'dispenser_galon': {
-        performDispenserInteraction(this.kioskHost(), target);
-        break;
-      }
-      case 'notice_board': {
-        performNoticeBoardInteraction(this.noticeBoardHost());
-        break;
-      }
-      case 'wifi': {
-        performWifiInteraction(this.roomFacilitiesHost());
-        break;
-      }
-      case 'lamp': {
-        performLampInteraction(this.roomFacilitiesHost(), target.roomIndex!);
-        break;
-      }
-      case 'furniture_slot': {
-        performFurnitureSlotInteraction(this.roomFacilitiesHost(), target.roomIndex!, target.slotType!);
-        break;
-      }
-      case 'prospective': {
-        performProspectiveInteraction(this.tenantsAndGuestsHost());
-        break;
-      }
-      case 'tenant': {
-        performTenantInteraction(this.tenantsAndGuestsHost(), target.roomIndex!);
-        break;
-      }
-      case 'night_guest': {
-        performNightGuestInteraction(this.tenantsAndGuestsHost());
-        break;
-      }
-      case 'bed_sleep': {
-        performBedSleepInteraction(this.tenantsAndGuestsHost());
-        break;
-      }
-      case 'garden_bench': {
-        performBenchInteraction(this.outdoorHost(), target);
-        break;
-      }
-      case 'elevator': {
-        performElevatorInteraction(this.outdoorHost(), target);
-        break;
-      }
-      case 'ojol_courier': {
-        performOjolCourierInteraction(this.outdoorHost());
-        break;
-      }
-      case 'side_business': {
-        performSideBusinessInteraction(this.businessInteractionHost());
-        break;
-      }
-      case 'laundry_customer': {
-        performLaundryCustomerInteraction(this.businessInteractionHost(), target.laundryIndex ?? 0);
-        break;
-      }
-      case 'laundry_machine': {
-        performLaundryMachineInteraction(this.businessInteractionHost(), target.laundryIndex ?? 0);
-        break;
-      }
-      case 'laundry_stain_board': {
-        performLaundryStainBoardInteraction(this.businessInteractionHost());
-        break;
-      }
-      case 'laundry_ironing': {
-        performLaundryIroningInteraction(this.businessInteractionHost());
-        break;
-      }
-      case 'laundry_door': {
-        performLaundryDoorInteraction(this.businessInteractionHost());
-        break;
-      }
-      case 'warung_tenda': {
-        performWarungTendaInteraction(this.businessInteractionHost());
-        break;
-      }
-      case 'warung_customer': {
-        performWarungCustomerInteraction(this.businessInteractionHost(), target.warungIndex ?? 0);
-        break;
-      }
-      case 'placed_plant': {
-        performPlacedPlantInteraction(this.plantsPetsAndNpcsHost(), target);
-        break;
-      }
-      case 'pet_cat': {
-        performPetCatInteraction(this.plantsPetsAndNpcsHost());
-        break;
-      }
-      case 'pet_dog': {
-        performPetDogInteraction(this.plantsPetsAndNpcsHost());
-        break;
-      }
-      case 'staff_npc': {
-        performStaffNpcInteraction(this.plantsPetsAndNpcsHost());
-        break;
-      }
-      case 'rival_somad': {
-        performRivalSomadInteraction(this.plantsPetsAndNpcsHost());
-        break;
-      }
-      case 'street_npc': {
-        performStreetNpcInteraction(this.plantsPetsAndNpcsHost(), target);
-        break;
-      }
-    }
+    dispatchWorldInteraction(
+      {
+        roomDoorHost: () => this.roomDoorHost(),
+        yardTrashHost: () => this.yardTrashHost(),
+        lotAndBannerHost: () => this.lotAndBannerHost(),
+        kioskHost: () => this.kioskHost(),
+        noticeBoardHost: () => this.noticeBoardHost(),
+        roomFacilitiesHost: () => this.roomFacilitiesHost(),
+        tenantsAndGuestsHost: () => this.tenantsAndGuestsHost(),
+        outdoorHost: () => this.outdoorHost(),
+        businessInteractionHost: () => this.businessInteractionHost(),
+        plantsPetsAndNpcsHost: () => this.plantsPetsAndNpcsHost(),
+        transitionToZone: (zone) => this.transitionToZone(zone),
+        openLeftLotGarden: (plotIndex) => openLeftLotGardenModal(this.leftLotGardenHost(), plotIndex),
+        openLeftLotFishing: () => openLeftLotFishingModal(this.leftLotFishingHost()),
+        openLeftLotShippingBin: () => openLeftLotShippingBinModal(this.leftLotShippingBinHost()),
+        openLeftLotExpansion: (plotId) => openLeftLotExpansionModal(this.leftLotExpansionHost(), plotId),
+        toast: (msg, kind) => this.toast(msg, kind),
+      },
+      target
+    );
   }
 
   private laundrySpawnTimer = 2.0;
@@ -4500,132 +4315,41 @@ class JuraganKosGame {
     return this.hudHost;
   }
   private startIntroCutscene() {
-    // Show vintage polaroid + inheritance letter + starter trait picker before Juragan walks in.
-    this.pakRtIntroLocked = true;
-    document.body.classList.add('cutscene-locked');
-    this.controls.setEnabled(false);
-    this.controls.playerPos.set(0.0, 0.02, 7.05);
-    this.controls.charFacingYaw = Math.PI;
-    let selectedTrait: StarterTraitId = this.state.starterTrait ?? 'ramah';
-    let walkStarted = false;
-
-    const beginWalk = () => {
-      if (walkStarted) return;
-      walkStarted = true;
-      sfx.playClick();
-      this.state.starterTrait = selectedTrait;
-      if (selectedTrait === 'ramah') {
-        this.clampRating(0.15, 'story');
-      } else if (selectedTrait === 'hemat') {
-        this.state.money += 50_000;
-        this.logBankTx('Tabungan Awal (Bakat Hemat)', 50_000, 'lainnya');
-      }
-      this.save();
-      this.closeModal();
-      this.controls.setEnabled(false);
-      this.playIntroMorningFade();
-      this.world.setPlayerWalking(true);
-      this.introWalkActive = true;
-      this.introCinActive = true;
-      this.introCamElapsed = 0;
-      const traitLabel =
-        selectedTrait === 'ramah'
-          ? 'Bakat Ramah (+0,15 Rating)'
-          : selectedTrait === 'cekatan'
-            ? 'Bakat Cekatan (Hemat 20% Energi)'
-            : 'Bakat Hemat (+Rp 50rb Modal)';
-      this.toast(`Hari 1 dimulai · ${traitLabel}`);
-
-      let pakRtArrived = false;
-      let cinDone = false;
-      let prologueOpened = false;
-      const removeSkipBtn = () => document.getElementById('btn-skip-intro-cin')?.remove();
-      const openPrologueOnce = () => {
-        if (prologueOpened) return;
-        prologueOpened = true;
-        this.introCinActive = false;
-        this.introCinDoneCb = null;
-        removeSkipBtn();
-        this.showStoryPrologue();
-      };
-
-      this.introCinDoneCb = () => {
-        cinDone = true;
-        this.introCinActive = false;
-        this.introCinDoneCb = null;
-        removeSkipBtn();
-        if (pakRtArrived) openPrologueOnce();
-      };
-
-      removeSkipBtn();
-      const skipBtn = document.createElement('button');
-      skipBtn.id = 'btn-skip-intro-cin';
-      skipBtn.type = 'button';
-      skipBtn.textContent = 'Lewati ⏭';
-      skipBtn.style.cssText =
-        'position:fixed;right:16px;bottom:16px;z-index:430;padding:8px 14px;border-radius:999px;' +
-        'border:1px solid rgba(255,255,255,0.35);background:rgba(28,25,23,0.72);color:#fefce8;' +
-        'font-size:12.5px;font-weight:800;cursor:pointer;backdrop-filter:blur(4px);';
-      skipBtn.addEventListener(
-        'click',
-        () => {
-          sfx.playClick();
-          this.introWalkActive = false;
-          this.world.setPlayerWalking(false);
-          this.controls.playerPos.z = 3.72;
-          pakRtArrived = true;
-          cinDone = true;
-          openPrologueOnce();
-        },
-        { once: true }
-      );
-      document.body.appendChild(skipBtn);
-
-      this.world.startPakRtIntro(() => {
-        this.introWalkActive = false;
-        this.world.setPlayerWalking(false);
-        pakRtArrived = true;
-        if (cinDone) openPrologueOnce();
-      });
-    };
-
-    const renderLetter = () => {
-      this.openModal(
-        'Surat Wasiat Orang Tua',
-        renderIntroLetterModalHtml(this.state.player.name, selectedTrait)
-      );
-      document.querySelectorAll<HTMLButtonElement>('#intro-trait-list .intro-trait-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const picked = btn.dataset.trait as StarterTraitId | undefined;
-          if (!picked || picked === selectedTrait) return;
-          sfx.playClick();
-          selectedTrait = picked;
-          renderLetter();
-        });
-      });
-      document.getElementById('btn-start-intro-walk')?.addEventListener('click', beginWalk, { once: true });
-      document.getElementById('modal-close')?.addEventListener('click', beginWalk, { once: true });
-    };
-
-    renderLetter();
-  }
-
-  private playIntroMorningFade() {
-    document.getElementById('intro-morning-fade')?.remove();
-    const curtain = document.createElement('div');
-    curtain.id = 'intro-morning-fade';
-    curtain.style.cssText =
-      'position:fixed;inset:0;z-index:410;pointer-events:none;' +
-      'background:radial-gradient(circle at 50% 35%,rgba(254,243,199,0.35),rgba(28,25,23,0.92));' +
-      'opacity:1;transition:opacity 0.9s ease-out;';
-    document.body.appendChild(curtain);
-    sfx.playBell();
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        curtain.style.opacity = '0';
-      });
+    runIntroCutscene({
+      state: this.state,
+      setPakRtIntroLocked: (locked) => {
+        this.pakRtIntroLocked = locked;
+      },
+      setControlsEnabled: (enabled) => {
+        this.controls.setEnabled(enabled);
+      },
+      setPlayerStartTransform: (x, y, z, yaw) => {
+        this.controls.playerPos.set(x, y, z);
+        this.controls.charFacingYaw = yaw;
+      },
+      setPlayerZ: (z) => {
+        this.controls.playerPos.z = z;
+      },
+      setPlayerWalking: (walking) => {
+        this.world.setPlayerWalking(walking);
+      },
+      setIntroWalkActive: (active) => {
+        this.introWalkActive = active;
+      },
+      setIntroCinState: (active, elapsed, doneCb) => {
+        this.introCinActive = active;
+        if (elapsed !== undefined) this.introCamElapsed = elapsed;
+        if (doneCb !== undefined) this.introCinDoneCb = doneCb;
+      },
+      clampRating: (delta, source) => this.clampRating(delta, source),
+      logBankTx: (desc, amount, category) => this.logBankTx(desc, amount, category),
+      save: () => this.save(),
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      toast: (msg, kind) => this.toast(msg, kind),
+      startPakRtIntro: (onArrive) => this.world.startPakRtIntro(onArrive),
+      showStoryPrologue: () => this.showStoryPrologue(),
     });
-    window.setTimeout(() => curtain.remove(), 950);
   }
 
   private showStoryPrologue() {

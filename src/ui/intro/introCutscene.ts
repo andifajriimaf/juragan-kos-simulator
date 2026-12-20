@@ -1,0 +1,150 @@
+import type { BankTransaction, GameState, StarterTraitId } from '../../types.ts';
+import { sfx } from '../../audio/index.ts';
+import { renderIntroLetterModalHtml } from '../modals/introLetterModal.ts';
+
+export interface IntroCutsceneHost {
+  readonly state: GameState;
+  setPakRtIntroLocked(locked: boolean): void;
+  setControlsEnabled(enabled: boolean): void;
+  setPlayerStartTransform(x: number, y: number, z: number, yaw: number): void;
+  setPlayerZ(z: number): void;
+  setPlayerWalking(walking: boolean): void;
+  setIntroWalkActive(active: boolean): void;
+  setIntroCinState(active: boolean, elapsed?: number, doneCb?: (() => void) | null): void;
+  clampRating(delta: number, source?: 'story' | 'routine' | 'upgrade' | 'cleanliness' | 'satisfaction'): void;
+  logBankTx(desc: string, amount: number, category: BankTransaction['category']): void;
+  save(): void;
+  openModal(title: string, html: string): void;
+  closeModal(): void;
+  toast(msg: string, kind?: 'ok' | 'warn' | 'danger'): void;
+  startPakRtIntro(onArrive: () => void): void;
+  showStoryPrologue(): void;
+}
+
+/** Efek tirai fajar pagi saat cutscene pembuka Hari 1 mulai berjalan. */
+export function playIntroMorningFade(): void {
+  document.getElementById('intro-morning-fade')?.remove();
+  const curtain = document.createElement('div');
+  curtain.id = 'intro-morning-fade';
+  curtain.style.cssText =
+    'position:fixed;inset:0;z-index:410;pointer-events:none;' +
+    'background:radial-gradient(circle at 50% 35%,rgba(254,243,199,0.35),rgba(28,25,23,0.92));' +
+    'opacity:1;transition:opacity 0.9s ease-out;';
+  document.body.appendChild(curtain);
+  sfx.playBell();
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      curtain.style.opacity = '0';
+    });
+  });
+  window.setTimeout(() => curtain.remove(), 950);
+}
+
+/**
+ * Menjalankan rangkaian cutscene intro Hari 1: surat wasiat + pilih bakat awal,
+ * jalan kaki masuk gerbang kos, tombol Lewati, hingga dialog prolog Pak RT.
+ */
+export function runIntroCutscene(host: IntroCutsceneHost): void {
+  host.setPakRtIntroLocked(true);
+  document.body.classList.add('cutscene-locked');
+  host.setControlsEnabled(false);
+  host.setPlayerStartTransform(0.0, 0.02, 7.05, Math.PI);
+  let selectedTrait: StarterTraitId = host.state.starterTrait ?? 'ramah';
+  let walkStarted = false;
+
+  const beginWalk = () => {
+    if (walkStarted) return;
+    walkStarted = true;
+    sfx.playClick();
+    host.state.starterTrait = selectedTrait;
+    if (selectedTrait === 'ramah') {
+      host.clampRating(0.15, 'story');
+    } else if (selectedTrait === 'hemat') {
+      host.state.money += 50_000;
+      host.logBankTx('Tabungan Awal (Bakat Hemat)', 50_000, 'lainnya');
+    }
+    host.save();
+    host.closeModal();
+    host.setControlsEnabled(false);
+    playIntroMorningFade();
+    host.setPlayerWalking(true);
+    host.setIntroWalkActive(true);
+    const traitLabel =
+      selectedTrait === 'ramah'
+        ? 'Bakat Ramah (+0,15 Rating)'
+        : selectedTrait === 'cekatan'
+          ? 'Bakat Cekatan (Hemat 20% Energi)'
+          : 'Bakat Hemat (+Rp 50rb Modal)';
+    host.toast(`Hari 1 dimulai · ${traitLabel}`);
+
+    let pakRtArrived = false;
+    let cinDone = false;
+    let prologueOpened = false;
+    const removeSkipBtn = () => document.getElementById('btn-skip-intro-cin')?.remove();
+    const openPrologueOnce = () => {
+      if (prologueOpened) return;
+      prologueOpened = true;
+      host.setIntroCinState(false, undefined, null);
+      removeSkipBtn();
+      host.showStoryPrologue();
+    };
+
+    host.setIntroCinState(true, 0, () => {
+      cinDone = true;
+      host.setIntroCinState(false, undefined, null);
+      removeSkipBtn();
+      if (pakRtArrived) openPrologueOnce();
+    });
+
+    removeSkipBtn();
+    const skipBtn = document.createElement('button');
+    skipBtn.id = 'btn-skip-intro-cin';
+    skipBtn.type = 'button';
+    skipBtn.textContent = 'Lewati ⏭';
+    skipBtn.style.cssText =
+      'position:fixed;right:16px;bottom:16px;z-index:430;padding:8px 14px;border-radius:999px;' +
+      'border:1px solid rgba(255,255,255,0.35);background:rgba(28,25,23,0.72);color:#fefce8;' +
+      'font-size:12.5px;font-weight:800;cursor:pointer;backdrop-filter:blur(4px);';
+    skipBtn.addEventListener(
+      'click',
+      () => {
+        sfx.playClick();
+        host.setIntroWalkActive(false);
+        host.setPlayerWalking(false);
+        host.setPlayerZ(3.72);
+        pakRtArrived = true;
+        cinDone = true;
+        openPrologueOnce();
+      },
+      { once: true }
+    );
+    document.body.appendChild(skipBtn);
+
+    host.startPakRtIntro(() => {
+      host.setIntroWalkActive(false);
+      host.setPlayerWalking(false);
+      pakRtArrived = true;
+      if (cinDone) openPrologueOnce();
+    });
+  };
+
+  const renderLetter = () => {
+    host.openModal(
+      'Surat Wasiat Orang Tua',
+      renderIntroLetterModalHtml(host.state.player.name, selectedTrait)
+    );
+    document.querySelectorAll<HTMLButtonElement>('#intro-trait-list .intro-trait-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const picked = btn.dataset.trait as StarterTraitId | undefined;
+        if (!picked || picked === selectedTrait) return;
+        sfx.playClick();
+        selectedTrait = picked;
+        renderLetter();
+      });
+    });
+    document.getElementById('btn-start-intro-walk')?.addEventListener('click', beginWalk, { once: true });
+    document.getElementById('modal-close')?.addEventListener('click', beginWalk, { once: true });
+  };
+
+  renderLetter();
+}
