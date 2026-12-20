@@ -1531,6 +1531,9 @@ class JuraganKosGame {
       this.titleScreenFrozen = false;
       this.modalOpen = false;
       this.started = true;
+      // Di mode Lite, envMap saat layar judul masih merekam sunset menu; bangun ulang sekali
+      // setelah frame gameplay pertama memperbarui langit sesuai jam in-game.
+      window.setTimeout(() => this.rebuildEnvironmentMap(), 120);
       this.elPauseOverlay.classList.add('hidden');
       this.elStartOverlay.classList.add('hidden');
       // Ingat pilihan preset jarak kamera dari save (langsung pas, tanpa animasi).

@@ -128,3 +128,11 @@ test('supportsPmremHalfFloat & ProceduralEnvMap.rebuild mengembalikan null saat 
   assert.equal(env.rebuild(unsupportedRenderer, null), null);
   env.dispose();
 });
+
+test('enterGame di main.ts me-refresh environment map agar refleksi sunset menu tidak nyangkut di mode Lite', () => {
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.ts'), 'utf8');
+  const idx = mainSrc.indexOf('private enterGame(): void');
+  assert.ok(idx > 0, 'enterGame harus ditemukan');
+  const block = mainSrc.slice(idx, idx + 700);
+  assert.ok(block.includes('this.rebuildEnvironmentMap()'), 'enterGame harus memanggil rebuildEnvironmentMap()');
+});
