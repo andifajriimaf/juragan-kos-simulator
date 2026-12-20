@@ -596,12 +596,12 @@ function placeYardTenantFor(
       chatSpots.push([4.85, -2.55, Math.PI * 0.5]);
     }
     if (state.upgrades.taman_mewah) {
-      // Kumpul santai dekat air mancur Taman Mewah (bebas collider)
-      chatSpots.push([-2.65, 1.55, -Math.PI * 0.45], [-2.95, 2.75, -Math.PI * 0.65]);
+      // Kumpul santai dekat air mancur Taman Mewah (di luar collider [-5.92..-2.68, -0.25..2.98] + radius NPC 0.34)
+      chatSpots.push([-1.85, 1.55, -Math.PI * 0.45], [-2.15, 3.48, -Math.PI * 0.65]);
     }
     if (state.upgrades.kolam_mewah) {
-      // Kumpul santai tepi Kolam Koi Mewah (bebas collider)
-      chatSpots.push([1.85, 2.35, Math.PI * 0.35], [2.95, 1.95, -Math.PI * 0.4]);
+      // Kumpul santai tepi Kolam Koi Mewah (di luar collider [5.53..9.37, -0.27..3.57] + radius NPC 0.34)
+      chatSpots.push([4.75, 2.35, Math.PI * 0.35], [2.95, 1.95, -Math.PI * 0.4]);
     }
     if (state.upgrades.lahan_baru) {
       chatSpots.push(
