@@ -312,6 +312,8 @@ export type SideBusinessType = 'none' | 'warung' | 'laundry' | 'kios';
 /** Staf yang bisa digaji & dinegosiasikan upahnya */
 export type StaffId = 'ujang' | 'rini';
 
+export type LaundryServiceTier = 'reguler' | 'kilat';
+
 export interface LaundryCustomer {
   id: string;
   name: string;
@@ -320,6 +322,12 @@ export interface LaundryCustomer {
   machineIndex?: number;
   paymentMethod?: 'cash' | 'qris'; // Tunai (butuh kembalian) atau QRIS
   cashGiven?: number; // Uang tunai yang diserahkan pelanggan (misal Rp 20.000 / 50.000 / 100.000)
+  /** Paket layanan Laundry: reguler (standar) atau kilat (+45% tarif & batas waktu ketat). */
+  serviceTier?: LaundryServiceTier;
+  /** Sisa waktu layanan (detik nyata) khusus order Kilat untuk bonus tepat waktu. */
+  deadlineSeconds?: number;
+  /** ID kamar jika pelanggan ini adalah penghuni kos yang berlangganan Laundry. */
+  tenantRoomId?: number;
   shirtColor: number;
   pantsColor: number;
   skinColor: number;
@@ -444,6 +452,8 @@ export interface StoryProgress {
   seenHeartEvents?: string[];
   /** Buku Koleksi RT 04: daftar jenis ikan yang pernah ditangkap. */
   discoveredFish?: FishingCatchId[];
+  /** Buku Koleksi RT 04: rekor berat terbesar (kg) per spesies ikan. */
+  bestFishWeightKg?: Partial<Record<FishingCatchId, number>>;
   /** Buku Koleksi RT 04: daftar jenis hasil panen kebun yang pernah dipanen. */
   discoveredCrops?: GardenCropId[];
   /** Buku Koleksi RT 04: favorit bingkisan NPC yang sudah terungkap (key NPC -> GiftItemId). */
@@ -487,6 +497,7 @@ export interface DebtAndRiskState {
   forceCollectDates?: number[]; // Daftar hari menagih paksa (untuk cek >=3x/bulan)
   badReviewPenaltyUntilDay?: number; // Penalti review jelek di WA grup kampung
   evictDisciplineUntilDay?: number; // 14 hari peluang telat bayar penghuni lain turun
+  preventiveServiceUntilDay?: number; // Servis preventif mingguan Kang Ujang aktif sampai hari ini
   emergencyRescueStartDay?: number | null; // Misi darurat <1.5★ "Selamatkan Nama Kos" (7 hari)
   lateRepairsCount?: number; // Statistik penyebab bangkrut
   forceCollectTotalCount?: number;
@@ -523,6 +534,7 @@ export interface LeftLotGardenState {
 }
 
 export type FishingCatchId = 'lele' | 'nila' | 'gurame' | 'patin' | 'sepatu_tua';
+export type FishingBaitId = 'cacing' | 'pelet_emas';
 
 export interface LeftLotFishingState {
   lastFishedDay: number;
@@ -534,10 +546,18 @@ export interface LeftLotFishingState {
   pendingWeightKg?: number;
   /** Stok ikan/tangkapan di Tas pemain (bisa ditaruh ke Kotak Kirim, Warung, atau bingkisan warga). */
   fishStock?: Partial<Record<FishingCatchId, number>>;
+  /** Jumlah ikan "Ikan Babon" (+20% harga jual, berat >= 85% maxKg) yang berada di dalam `fishStock`. */
+  trophyFishStock?: Partial<Record<FishingCatchId, number>>;
   /** Status kepemilikan joran pancing (dibeli di Toko Pancing Pasar RT 04; save lama dengan totalCaught > 0 otomatis dianggap punya). */
   ownedFishingRod?: boolean;
   /** Level joran: 0 = belum punya, 1 = Joran Pemula, 2 = Joran Pro. */
   fishingRodTier?: 0 | 1 | 2;
+  /** Stok umpan pancing habis pakai dari Toko Pancing Pasar RT 04. */
+  baitStock?: Partial<Record<FishingBaitId, number>>;
+  /** Umpan pancing yang sedang dipilih/dipasang sebelum melempar kail. */
+  activeBait?: FishingBaitId | null;
+  /** Rekor berat terbesar (kg) per spesies ikan yang pernah ditangkap. */
+  bestWeightBySpecies?: Partial<Record<FishingCatchId, number>>;
 }
 
 export type ShippingBinSource = 'garden' | 'fishing';
@@ -558,10 +578,13 @@ export interface LeftLotShippingBinState {
   lastPayoutAmount?: number;
   /** Rekor setoran Kotak Kirim tertinggi yang pernah dicairkan Bang Ucok (untuk dialog spesial). */
   bestPayoutAmount?: number;
+  /** Kunci Hot Item harian saat setoran pertama hari itu agar pembelian petak ekspansi siang tidak membatalkan bonus +35%. */
+  lockedHotItemDay?: number;
+  lockedHotItemId?: string;
 }
 
 export interface CommunityOrderRequirement {
-  kind: 'garden' | 'fish';
+  kind: 'garden' | 'fish' | 'expansion';
   itemId: string;
   label: string;
   qty: number;

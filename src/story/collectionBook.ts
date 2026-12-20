@@ -70,6 +70,7 @@ export interface CollectionFishEntry {
   readonly emoji: string;
   readonly rarity: string;
   readonly discovered: boolean;
+  readonly bestWeightKg?: number;
 }
 
 export interface CollectionCropEntry {
@@ -196,10 +197,19 @@ export function getCollectionBookSummary(state: GameState): CollectionBookSummar
 
   const heartSet = new Set<string>(sp.seenHeartEvents ?? []);
 
-  const fish: CollectionFishEntry[] = COLLECTIBLE_FISH.map((f) => ({
-    ...f,
-    discovered: fishSet.has(f.id),
-  }));
+  const fish: CollectionFishEntry[] = COLLECTIBLE_FISH.map((f) => {
+    const w1 = state.leftLotFishing?.bestWeightBySpecies?.[f.id];
+    const w2 = sp.bestFishWeightKg?.[f.id];
+    const best = Math.max(
+      typeof w1 === 'number' && Number.isFinite(w1) ? w1 : 0,
+      typeof w2 === 'number' && Number.isFinite(w2) ? w2 : 0
+    );
+    return {
+      ...f,
+      discovered: fishSet.has(f.id),
+      ...(best > 0 ? { bestWeightKg: best } : {}),
+    };
+  });
   const crops: CollectionCropEntry[] = COLLECTIBLE_CROPS.map((c) => ({
     ...c,
     discovered: cropSet.has(c.id),

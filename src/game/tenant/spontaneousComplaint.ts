@@ -5,6 +5,7 @@
 import type { GameState, TenantComplaint } from '../../types';
 import { sfx } from '../../audio/index';
 import { groundFloorFullyOccupied, isRoomFloorFull } from '../progressionRules';
+import { isPreventiveMaintenanceActive } from '../core/preventiveMaintenance';
 import { createRandomComplaintForRoom } from './complaints';
 import { ensureStoryProgress, getCurrentPlayerLevel } from '../../story/story';
 
@@ -47,6 +48,7 @@ export function tickSpontaneousComplaintState(host: SpontaneousComplaintHost, dt
       hasWifiPro: Boolean(host.state.upgrades.wifi_pro),
       hasRakSepatu: Boolean(host.state.upgrades.rak_sepatu),
       occupiedCount: occupiedRoomsCount,
+      preventiveActive: isPreventiveMaintenanceActive(host.state),
     }
   );
   targetRoom.tenant!.complaint = cmp;

@@ -7,6 +7,7 @@ import type { AABB } from '../KosWorld';
 import type { GardenCropId, LeftLotGardenState } from '../../types';
 import {
   GARDEN_PLOT_COUNT,
+  computeGoldHarvestChance,
   createInitialLeftLotGarden,
   getGardenPlotInteractLabel,
   getPlotVisualStage,
@@ -21,6 +22,8 @@ interface PlotVisualRefs {
   readonly seedlingGroup: THREE.Group;
   readonly growingGroup: THREE.Group;
   readonly readyGroup: THREE.Group;
+  readonly goldSparkleGroup: THREE.Group;
+  readonly goldSparkles: readonly THREE.Mesh[];
   readonly fruitMeshes: readonly THREE.Mesh[];
   readonly trigger: THREE.Mesh;
 }
@@ -184,6 +187,25 @@ export class GardenPlotBuilder {
         floor: 1,
       });
 
+      // Kilau emas ringan pre-allocated untuk bedeng siap panen Kualitas Emas ★ (nol alokasi di update)
+      const goldSparkleGroup = new THREE.Group();
+      goldSparkleGroup.visible = false;
+      const goldSparkles: THREE.Mesh[] = [];
+      const sparkleGeo = new THREE.OctahedronGeometry(0.065, 0);
+      const sparkleMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      const sparkleOffsets: readonly [number, number, number][] = [
+        [-0.95, 0.72, -0.35],
+        [0.05, 0.88, 0.15],
+        [0.95, 0.76, -0.2],
+      ];
+      for (let s = 0; s < sparkleOffsets.length; s++) {
+        const sp = new THREE.Mesh(sparkleGeo, sparkleMat);
+        sp.position.set(sparkleOffsets[s][0], sparkleOffsets[s][1], sparkleOffsets[s][2]);
+        goldSparkleGroup.add(sp);
+        goldSparkles.push(sp);
+      }
+      plotGroup.add(goldSparkleGroup);
+
       this.group.add(plotGroup);
       this.plotRefs.push({
         soilMesh,
@@ -192,6 +214,8 @@ export class GardenPlotBuilder {
         seedlingGroup,
         growingGroup,
         readyGroup,
+        goldSparkleGroup,
+        goldSparkles,
         fruitMeshes,
         trigger,
       });
@@ -219,6 +243,7 @@ export class GardenPlotBuilder {
       ref.seedlingGroup.visible = stage === 'seedling';
       ref.growingGroup.visible = stage === 'growing';
       ref.readyGroup.visible = stage === 'ready';
+      ref.goldSparkleGroup.visible = stage === 'ready' && computeGoldHarvestChance(plot) >= 0.3;
 
       if (stage === 'locked') {
         ref.soilMat.color.copy(SOIL_LOCKED_COLOR);
@@ -241,6 +266,22 @@ export class GardenPlotBuilder {
       const meta = ref.trigger.userData.interactable as { label?: string } | undefined;
       if (meta) {
         meta.label = getGardenPlotInteractLabel(plot, i);
+      }
+    }
+  }
+
+  /** Animasi kilau emas ringan pada bedeng siap panen Kualitas Emas ★ (zero allocation). */
+  public updateSparkles(elapsedSec: number): void {
+    for (let i = 0; i < this.plotRefs.length; i++) {
+      const ref = this.plotRefs[i];
+      if (!ref.goldSparkleGroup.visible) continue;
+      for (let s = 0; s < ref.goldSparkles.length; s++) {
+        const mesh = ref.goldSparkles[s];
+        const phase = elapsedSec * 3.1 + i * 1.3 + s * 2.1;
+        mesh.position.y = 0.76 + Math.sin(phase) * 0.14;
+        mesh.rotation.y = phase;
+        const sc = 0.8 + 0.35 * Math.sin(phase * 1.6);
+        mesh.scale.set(sc, sc, sc);
       }
     }
   }

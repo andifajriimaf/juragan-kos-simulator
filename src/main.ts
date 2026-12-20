@@ -103,7 +103,7 @@ import {
 import { createRandomComplaintForRoom } from './game/tenant/complaints';
 import { applySatisfactionChange } from './game/tenant/tenantRules';
 import { describeJuraganLevel } from './game/core/progression';
-import { computeEffectiveRoomRent, getRoomBlock } from './game/economy/roomRent';
+import { computeEffectiveRoomRent, getHighestAvailableRoomClass, getRoomBlock } from './game/economy/roomRent';
 import {
   applyGlobalUpgradeRentAdjustment,
   applyRoomUpgradeRentAdjustment,
@@ -138,6 +138,8 @@ import { CHARACTER_ARCS } from './story/arcs';
 import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './story/endings';
 import { applyRatingDelta, BILLING_CYCLE_DAYS, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
 import { decideRentDay } from './game/economy/rentDay';
+import { getTenantPetWarmReaction } from './game/tenant/yardPetHarmony';
+import { playActionJuice } from './ui/hud/actionJuice';
 import { sfx } from './audio';
 import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
 import { CONSTRUCTION_DURATION_SEC, type ConstructionKind } from './world/constructionAnimation';
@@ -229,7 +231,13 @@ import { clearErrorLog, formatErrorReport, loadErrorLog, recordRuntimeError } fr
 import { installSeededRandomFromQuery } from './game/core/rng';
 import { isInteractionSkipped, type InteractionProbe } from './game/core/interactionRules';
 import { computeObjectiveHint } from './game/core/objectiveHint';
-import { consumeLaundrySupplies, laundryPricePerItem } from './game/economy/laundryService';
+import {
+  LAUNDRY_KILAT_DEADLINE_SECONDS,
+  consumeLaundrySupplies,
+  laundryPricePerItem,
+  pickLaundryServiceTier,
+  pickTenantLaundrySubscriber,
+} from './game/economy/laundryService';
 import { supplyPackCost } from './game/economy/supplyService';
 import { isBuDewiOpenTime, isLaundryOpenTime } from './game/economy/businessHours';
 import { staffGoingHomeWaMessages } from './game/economy/staffHomeWa';
@@ -356,6 +364,8 @@ class JuraganKosGame {
   private readonly portalWalkthrough = new ZonePortalWalkthroughTracker();
   private readonly sideZoneDisposer = new SideZoneIdleDisposer();
   private readonly sideZoneOcclusion = new SideZoneLightOcclusion();
+  private readonly tenantPetGreetedDayByRoom = new Map<number, number>();
+  private tenantPetRatingDay = -1;
   private readonly kosPortalMarkers: PortalFloorMarker[] = [];
   private leftLotPortalMarker: PortalFloorMarker | null = null;
   private marketPortalMarker: PortalFloorMarker | null = null;
@@ -624,6 +634,21 @@ class JuraganKosGame {
     setTextureQualityScale(this.isMobileDevice ? 1 : 1.5);
     setMaxProceduralTextureSize(this.isMobileDevice ? 256 : 768);
     this.world = new KosWorld();
+    this.world.onTenantPetWarmMoment = (roomIndex, petKind) => {
+      const room = this.state.rooms[roomIndex];
+      const tenant = room?.tenant;
+      if (!tenant) return;
+      if (this.tenantPetGreetedDayByRoom.get(roomIndex) === this.state.day) return;
+      this.tenantPetGreetedDayByRoom.set(roomIndex, this.state.day);
+      const petName = petKind === 'cat' ? this.state.petCatName : this.state.petDogName;
+      const reaction = getTenantPetWarmReaction(tenant.name, petKind, petName);
+      this.adjustTenantSatisfaction(tenant, reaction.satisfactionDelta);
+      if (this.tenantPetRatingDay !== this.state.day) {
+        this.tenantPetRatingDay = this.state.day;
+        this.clampRating(0.02, 'satisfaction');
+      }
+      playActionJuice({ text: reaction.floatingText, tone: 'harvest', hapticMs: 0 });
+    };
     const leftLotGateMarker = createPortalFloorMarker(-10.2, 0.04, -4.3, Math.PI, 0x4ade80);
     const marketGateMarker = createPortalFloorMarker(34.2, 0.06, 6.25, Math.PI / 2, 0x38bdf8);
     this.world.scene.add(leftLotGateMarker.group);
@@ -3263,18 +3288,21 @@ class JuraganKosGame {
     const laundry = this.ensureLaundry();
     if (laundry.customers.length >= 3) return;
     const usedNames = new Set(laundry.customers.map((c) => c.name));
+    const tenantSub = pickTenantLaundrySubscriber(this.state, usedNames);
     const pool = LAUNDRY_CUSTOMER_POOL.filter((p) => !usedNames.has(p.name));
-    const pick = pool.length > 0
+    const fallbackPick = pool.length > 0
       ? pool[Math.floor(Math.random() * pool.length)]
       : LAUNDRY_CUSTOMER_POOL[Math.floor(Math.random() * LAUNDRY_CUSTOMER_POOL.length)];
-    const clothesCount = 1 + Math.floor(Math.random() * 4); // 1..4 pakaian (Rp 5.000 - Rp 20.000)
-    const pricePerItem = laundryPricePerItem(Boolean(this.state.upgrades.laundry_mewah));
+    const pick = tenantSub ?? fallbackPick;
+    const serviceTier = pickLaundryServiceTier(this.state.weather);
+    const clothesCount = 1 + Math.floor(Math.random() * 4); // 1..4 pakaian
+    const pricePerItem = laundryPricePerItem(Boolean(this.state.upgrades.laundry_mewah), serviceTier);
     const baseTotal = clothesCount * pricePerItem;
     const paymentMethod: 'cash' | 'qris' = Math.random() < 0.42 ? 'qris' : 'cash';
     let cashGiven = baseTotal;
     if (paymentMethod === 'cash') {
-      const bills = [10_000, 15_000, 20_000, 25_000, 30_000, 50_000, 100_000].filter((b) => b >= baseTotal + 2_000);
-      const larger = bills.filter((b) => b > baseTotal + 2_000);
+      const bills = [10_000, 15_000, 20_000, 25_000, 30_000, 50_000, 100_000].filter((b) => b >= baseTotal + 5_000);
+      const larger = bills.filter((b) => b > baseTotal + 5_000);
       const pickPool = larger.length > 0 && Math.random() < 0.85 ? larger : bills;
       cashGiven = pickPool[Math.floor(Math.random() * Math.min(3, pickPool.length))] ?? 50_000;
     }
@@ -3285,6 +3313,9 @@ class JuraganKosGame {
       status: 'waiting_dropoff',
       paymentMethod,
       cashGiven,
+      serviceTier,
+      ...(serviceTier === 'kilat' ? { deadlineSeconds: LAUNDRY_KILAT_DEADLINE_SECONDS } : {}),
+      ...(tenantSub ? { tenantRoomId: tenantSub.roomId } : {}),
       shirtColor: pick.shirtColor,
       pantsColor: pick.pantsColor,
       skinColor: pick.skinColor,
@@ -4347,7 +4378,11 @@ class JuraganKosGame {
     if (this.leftLotZone) {
       this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
       this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
+      this.leftLotZone.syncHotItem(this.state.day, this.state);
       this.leftLotZone.syncExpansion(this.state.leftLotExpansion);
+    }
+    if (this.marketZone) {
+      this.marketZone.syncDailyPromo(this.state.day);
     }
     this.updateHUD();
     this.save();
@@ -4746,7 +4781,8 @@ class JuraganKosGame {
       this.state.prospectiveTenant = generateProspectiveTenant(
         hasACRoom,
         this.getAvailableRoomRents(),
-        this.getExistingTenantNames()
+        this.getExistingTenantNames(),
+        getHighestAvailableRoomClass(this.state.rooms)
       );
       this.state.prospectiveArrivedDay = this.state.day;
       this.state.prospectiveArrivedHour = this.state.timeOfDay;
@@ -6252,6 +6288,7 @@ class JuraganKosGame {
         syncRainAutoWater(this.state);
         this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
         this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
+        this.leftLotZone.syncHotItem(this.state.day, this.state);
         this.leftLotZone.syncExpansion(ensureLeftLotExpansion(this.state));
         this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
         this.world.applySharedEnvironmentTo(
@@ -6275,6 +6312,7 @@ class JuraganKosGame {
         this.sideZoneDisposer.touch('market', Date.now());
         this.activeZone = 'market';
         this.marketZone.scene.add(this.world.playerRoot);
+        this.marketZone.syncDailyPromo(this.state.day);
         this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
         this.world.applySharedEnvironmentTo(
           this.marketZone.scene,

@@ -173,7 +173,7 @@ export function advanceDayClockAndStreak(ctx: AdvanceDayCtx): void {
       events.push(`🏆 ${shippingRes.bangUcokDialogue}`);
     }
   }
-  const todayHot = getDailyHotItem(st.day);
+  const todayHot = getDailyHotItem(st.day, st);
   events.push(
     `🔥 Hot Item Bang Ucok Hari Ini: ${todayHot.emoji} ${todayHot.label} (+35% di Kotak Kirim Kebun & Danau)!`
   );

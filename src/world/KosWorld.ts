@@ -144,6 +144,7 @@ import { buildRoomVipExtrasGroup } from './roomVipExtrasBuilder';
 import { buildLaundryBasketMesh } from './laundryBasketMesh';
 import { syncPlayerCarryPropsVisuals, updatePlayerCarryKresekHand } from './playerCarryVisuals';
 import { stepFountainAnimation, stepPetsAnimation, type FountainAnimHost, type PetsAnimHost } from './yardAmbientAnimations';
+import { stepRoomDamageVisuals } from './roomDamageFx';
 import { stepGardenLifeAnimation, type ButterflyRef, type FernSwayRef, type GardenLifeHost } from './gardenLifeSystem';
 import { stepCameraOcclusionFade, type CameraOcclusionHost } from './cameraOcclusionSystem';
 import { syncStaffActorsVisual } from './staffActorSync';
@@ -311,6 +312,8 @@ export interface RoomVisuals {
   bathBulbMat: THREE.MeshStandardMaterial;
   darknessBox: THREE.Mesh;
   leakPuddle: THREE.Mesh;
+  leakDropsGroup: THREE.Group;
+  leakDrops: THREE.Mesh[];
   brokenAlertSprite: THREE.Sprite;
   lastDarkState?: 'normal' | 'off' | 'broken';
   interiorCulled?: boolean;
@@ -328,6 +331,11 @@ export class KosWorld {
   public interactables: THREE.Object3D[] = [];
   public playerRoot = new THREE.Group();
   public groundPlane!: THREE.Mesh;
+  /** Callback saat penghuni kos di halaman berpapasan akrab dengan kucing/anjing kos. */
+  public onTenantPetWarmMoment: ((roomIndex: number, petKind: 'cat' | 'dog') => void) | null = null;
+  private petGreetCheckTimer = 0;
+  private readonly petGreetCooldownByRoom = new Float32Array(12);
+  private readonly tmpPetWorld = new THREE.Vector3();
 
   private playerRig: AnimatedFbxCharacter | null = null;
   private playerReqId = 0;
@@ -1934,7 +1942,7 @@ export class KosWorld {
 
     this.buildRoomVipExtras(cx, baseY, divZ, backZ, isVipB, parent, floor, addColliders);
 
-    const { frontWallGroup, doorPivot, doorSandals, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, brokenAlertSprite } = this.buildRoomFront(cx, idx, roomNum, wallCream, darkWoodMat, woodMat, parent, baseY, isVipB, bathCenterZ, addColliders, floor, block);
+    const { frontWallGroup, doorPivot, doorSandals, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, leakDropsGroup, leakDrops, brokenAlertSprite } = this.buildRoomFront(cx, idx, roomNum, wallCream, darkWoodMat, woodMat, parent, baseY, isVipB, bathCenterZ, addColliders, floor, block);
 
     const { furnitureMeshes, slotMeshes, fanBlades } = this.buildRoomFurniture(cx, idx, baseY, divZ, bedExt, isVipB, parent, darkWoodMat, woodMat, backZ, addColliders, floor, block);
     this.buildRoomDecor(cx, idx, baseY, divZ, parent, darkWoodMat, furnitureMeshes, slotMeshes, frontWallGroup);
@@ -1961,6 +1969,8 @@ export class KosWorld {
       bathBulbMat,
       darknessBox,
       leakPuddle,
+      leakDropsGroup,
+      leakDrops,
       brokenAlertSprite,
       furnitureMeshes,
       slotMeshes,
@@ -4383,6 +4393,7 @@ export class KosWorld {
       }
 
       const rState = state.rooms[idx];
+      stepRoomDamageVisuals(rv, rState, elapsed, idx, shouldCullInterior);
       if (!shouldCullInterior && rv.furnitureMeshes.kipas.visible && rState?.fanOn !== false) {
         rv.fanBlades.rotation.z += dt * 11;
         rv.furnitureMeshes.kipas.rotation.y = Math.PI * 0.25 + Math.sin(elapsed * 1.4 + idx) * 0.42;
@@ -4499,6 +4510,64 @@ export class KosWorld {
       this._petsHost = host;
     }
     stepPetsAnimation(host, dt, elapsed, state);
+    this.stepTenantPetWarmReactions(dt, state);
+  }
+
+  private stepTenantPetWarmReactions(dt: number, state: GameState): void {
+    const hasCat = Boolean(this.petCatGroup && this.petCatGroup.visible);
+    const hasDog = Boolean(this.petDogGroup && this.petDogGroup.visible);
+    if (!hasCat && !hasDog) return;
+    for (let i = 0; i < this.petGreetCooldownByRoom.length; i++) {
+      if (this.petGreetCooldownByRoom[i] > 0) {
+        this.petGreetCooldownByRoom[i] = Math.max(0, this.petGreetCooldownByRoom[i] - dt);
+      }
+    }
+    this.petGreetCheckTimer -= dt;
+    if (this.petGreetCheckTimer > 0) return;
+    this.petGreetCheckTimer = 1.25;
+
+    for (let idx = 0; idx < this.rooms.length; idx++) {
+      if (this.petGreetCooldownByRoom[idx] > 0) continue;
+      const rv = this.rooms[idx];
+      const rig = rv.tenantRig;
+      const rState = state.rooms[idx];
+      const act = rState?.tenant?.activity;
+      if (
+        !rig ||
+        !rig.group.visible ||
+        (act !== 'chatting_yard' && act !== 'garden_bench' && act !== 'strolling_yard')
+      ) {
+        continue;
+      }
+      rig.group.getWorldPosition(this.tmpTenantWorld);
+      if (this.tmpTenantWorld.y > 0.6) continue;
+
+      let matchedKind: 'cat' | 'dog' | null = null;
+      if (hasCat && this.petCatGroup) {
+        this.petCatGroup.getWorldPosition(this.tmpPetWorld);
+        const dx = this.tmpTenantWorld.x - this.tmpPetWorld.x;
+        const dz = this.tmpTenantWorld.z - this.tmpPetWorld.z;
+        if (dx * dx + dz * dz < 2.6 * 2.6) {
+          matchedKind = 'cat';
+        }
+      }
+      if (!matchedKind && hasDog && this.petDogGroup) {
+        this.petDogGroup.getWorldPosition(this.tmpPetWorld);
+        const dx = this.tmpTenantWorld.x - this.tmpPetWorld.x;
+        const dz = this.tmpTenantWorld.z - this.tmpPetWorld.z;
+        if (dx * dx + dz * dz < 2.6 * 2.6) {
+          matchedKind = 'dog';
+        }
+      }
+      if (matchedKind) {
+        this.petGreetCooldownByRoom[idx] = 45;
+        this.triggerPetHappy(matchedKind);
+        this.tmpPetWorld.y += 0.65;
+        this.spawnFeedbackBurst(this.tmpPetWorld, 'heart');
+        this.onTenantPetWarmMoment?.(idx, matchedKind);
+        break;
+      }
+    }
   }
 
   private _staffHost: StaffSystemHost | null = null;

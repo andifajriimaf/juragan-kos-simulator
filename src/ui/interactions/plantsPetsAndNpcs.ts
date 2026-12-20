@@ -9,6 +9,12 @@ import type { GameState, InteractableInfo } from '../../types.ts';
 import { formatRp as formatRupiah, FURNITURE_CATALOG, roomHasBed } from '../../data/data.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import { formatHeartMeter, getNpcAffinity, type VillageNpcId } from '../../story/friendship.ts';
+import {
+  computePreventiveMaintenanceCost,
+  getPreventiveMaintenanceDaysLeft,
+  runWeeklyPreventiveMaintenance,
+} from '../../game/core/preventiveMaintenance.ts';
+import { playActionJuice } from '../hud/actionJuice.ts';
 import type { DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
 import { sfx } from '../../audio/index.ts';
 
@@ -134,6 +140,9 @@ export function performStaffNpcInteraction(host: PlantsPetsAndNpcsHost): void {
   const pakRtMinDays = [3, 7, 12];
   const pakRtReady = pakRtEp < 3 && st.day >= pakRtMinDays[pakRtEp];
   const ujangHearts = formatHeartMeter(getNpcAffinity(st, 'kang_ujang'));
+  const preventiveDaysLeft = getPreventiveMaintenanceDaysLeft(st);
+  const preventiveCost = computePreventiveMaintenanceCost(st);
+  const canPayPreventive = st.testMode || st.money >= preventiveCost;
   host.openRpgDialogue({
     speakerName: 'Kang Ujang',
     speakerRole: `Staf Penjaga & Kebersihan Kos · ${ujangHearts}`,
@@ -149,7 +158,9 @@ export function performStaffNpcInteraction(host: PlantsPetsAndNpcsHost): void {
     text:
       dirtyNow > 0
         ? `"Siap Juragan! Ini masih ada ${dirtyNow} titik sampah. Mau saya bereskan semua sekarang juga biar kosan kinclong?"`
-        : `"Aman terkendali, Juragan! Halaman bersih, gerbang aman, anak kos juga betah semua hari ini!"`,
+        : preventiveDaysLeft > 0
+          ? `"Aman terkendali, Juragan! Servis Preventif Mingguan masih aktif (${preventiveDaysLeft} hari lagi) — instalasi listrik, plafon, & furnitur terpantau aman!"`
+          : `"Aman terkendali, Juragan! Halaman bersih, gerbang aman, anak kos juga betah semua hari ini!"`,
     choices: [
       ...(dirtyNow > 0
         ? [
@@ -169,6 +180,42 @@ export function performStaffNpcInteraction(host: PlantsPetsAndNpcsHost): void {
             },
           ]
         : []),
+      {
+        label:
+          preventiveDaysLeft > 0
+            ? `🔧 Servis Preventif Mingguan Aktif (Sisa ${preventiveDaysLeft} hr)`
+            : `🔧 Servis Preventif Mingguan (${preventiveCost === 0 ? 'Gratis · Mode Tes' : formatRupiah(preventiveCost)})`,
+        sublabel:
+          preventiveDaysLeft > 0
+            ? 'Keausan furnitur -65% & mencegah lampu putus/AC bocor/plafon rusak mendadak'
+            : 'Pulihkan +22% kondisi furnitur, betulkan lampu putus, & cegah kerusakan darurat 7 hari',
+        tone: preventiveDaysLeft > 0 ? ('primary' as const) : ('success' as const),
+        disabled: preventiveDaysLeft > 0 || !canPayPreventive,
+        onSelect: () => {
+          const live = host.currentState();
+          const res = runWeeklyPreventiveMaintenance(live);
+          if (!res.ok) {
+            sfx.playAlert();
+            host.toast(res.reason ?? 'Gagal menjalankan Servis Preventif.', 'warn');
+            return;
+          }
+          if (res.costPaid > 0) {
+            host.logBankTx('Servis Preventif Mingguan (Kang Ujang)', -res.costPaid, 'perbaikan');
+          }
+          sfx.playCheer();
+          host.playPlayerGesture('celebrate', 0.9);
+          host.spawnPlayerFeedback('sparkle');
+          playActionJuice({ text: '🔧 Servis Preventif Aktif 7 Hari!', tone: 'item' });
+          host.closeModal();
+          const extras: string[] = [];
+          if (res.restoredItems > 0) extras.push(`${res.restoredItems} furnitur dirawat`);
+          if (res.lampsFixed > 0) extras.push(`${res.lampsFixed} lampu diperbaiki`);
+          host.toast(
+            `🔧 Kang Ujang selesai Servis Preventif 7 hari${extras.length > 0 ? ` (${extras.join(', ')})` : ''}! Kerusakan darurat & keausan jauh berkurang.`
+          );
+          host.syncAndSave();
+        },
+      },
       ...(ujReady
         ? [
             {

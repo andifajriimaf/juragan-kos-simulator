@@ -1,5 +1,7 @@
-import type { GameState, RoomState } from '../../types';
-import { getMaxRoomRent } from '../../data/data.ts';
+import type { FurnitureType, GameState, RoomState } from '../../types';
+import { FURNITURE_CATALOG, getMaxRoomRent, roomHasBed } from '../../data/data.ts';
+import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
+import { ALL_FURNITURE_TYPES } from '../core/furniture.ts';
 import { isStaffOnStrike } from './staffSalary.ts';
 
 export const MIN_CUSTOM_RENT_DELTA = -100_000;
@@ -8,6 +10,226 @@ export const MIN_EFFECTIVE_ROOM_RENT = 250_000;
 
 export function getRoomBlock(room: Pick<RoomState, 'id' | 'block'>): 'A' | 'B' {
   return room.block === 'B' || room.id >= 300 ? 'B' : 'A';
+}
+
+export type RoomClassId = 'ekonomis' | 'nyaman' | 'vip';
+
+export interface RoomClassInfo {
+  readonly id: RoomClassId;
+  readonly label: string;
+  readonly badgeBg: string;
+  readonly badgeColor: string;
+  readonly score: number;
+  readonly segmentLabel: string;
+}
+
+const PREMIUM_FURNITURE: ReadonlySet<FurnitureType> = new Set([
+  'ac',
+  'kasur_mewah',
+  'meja_bagus',
+  'shower',
+  'wastafel',
+]);
+
+/**
+ * Hitung kelas kamar otomatis (Ekonomis -> Nyaman -> VIP) berdasarkan
+ * kelengkapan furnitur, cat dinding, kondisi barang, & blok kamar.
+ */
+export function computeRoomClass(room: RoomState): RoomClassInfo {
+  let score = 0;
+  let installedCount = 0;
+  let brokenCount = 0;
+
+  for (let i = 0; i < ALL_FURNITURE_TYPES.length; i++) {
+    const ft = ALL_FURNITURE_TYPES[i];
+    if (!room.furniture[ft]) continue;
+    installedCount += 1;
+    score += PREMIUM_FURNITURE.has(ft) ? 16 : 9;
+    const cond = room.furnitureCondition?.[ft] ?? 100;
+    if (cond < ECONOMY_CONFIG.maintenance.brokenThreshold) {
+      brokenCount += 1;
+      score -= 10;
+    } else if (cond >= 80) {
+      score += 2;
+    }
+  }
+
+  if (room.wallPaint && room.wallPaint !== 'krem') {
+    score += 10;
+  }
+  if (room.lampBroken) {
+    score -= 12;
+  }
+  if (getRoomBlock(room) === 'B') {
+    score += 14;
+  }
+  if (installedCount === 0) {
+    score = 0;
+  }
+
+  const clampedScore = Math.max(0, Math.min(100, Math.round(score)));
+  if (clampedScore >= 70 && brokenCount === 0 && !room.lampBroken) {
+    return {
+      id: 'vip',
+      label: 'VIP',
+      badgeBg: '#fef3c7',
+      badgeColor: '#92400e',
+      score: clampedScore,
+      segmentLabel: 'Remote Worker / Profesional',
+    };
+  }
+  if (clampedScore >= 36) {
+    return {
+      id: 'nyaman',
+      label: 'Nyaman',
+      badgeBg: '#dbeafe',
+      badgeColor: '#1d4ed8',
+      score: clampedScore,
+      segmentLabel: 'Pekerja Kantoran / Kreator',
+    };
+  }
+  return {
+    id: 'ekonomis',
+    label: 'Ekonomis',
+    badgeBg: '#f1f5f9',
+    badgeColor: '#475569',
+    score: clampedScore,
+    segmentLabel: 'Mahasiswa / Anak Rantau',
+  };
+}
+
+/** Cari kelas tertinggi dari kamar kosong yang siap disewa (untuk menarik segmen calon penyewa). */
+export function getHighestAvailableRoomClass(rooms: readonly RoomState[]): RoomClassId {
+  let best: RoomClassId = 'ekonomis';
+  for (let i = 0; i < rooms.length; i++) {
+    const r = rooms[i];
+    if (r.tenant || !roomHasBed(r)) continue;
+    const cls = computeRoomClass(r).id;
+    if (cls === 'vip') return 'vip';
+    if (cls === 'nyaman') best = 'nyaman';
+  }
+  return best;
+}
+
+export const ROOM_LAMP_REPAIR_COST = 25_000;
+
+export function getFurnitureRepairCost(ft: FurnitureType): number {
+  const cat = FURNITURE_CATALOG.find((c) => c.id === ft);
+  return Math.max(20_000, Math.round(((cat?.price ?? 250_000) * 0.25) / 5_000) * 5_000);
+}
+
+export interface BulkRoomMaintenanceSummary {
+  readonly brokenFurnitureCount: number;
+  readonly brokenLampCount: number;
+  readonly totalItems: number;
+  readonly totalCost: number;
+}
+
+/** Ringkasan seluruh barang aus & lampu mati di semua kamar (untuk Aksi Massal). */
+export function computeBulkRoomMaintenanceSummary(
+  state: Pick<GameState, 'rooms'>
+): BulkRoomMaintenanceSummary {
+  let brokenFurnitureCount = 0;
+  let brokenLampCount = 0;
+  let totalCost = 0;
+
+  for (let i = 0; i < state.rooms.length; i++) {
+    const r = state.rooms[i];
+    for (let j = 0; j < ALL_FURNITURE_TYPES.length; j++) {
+      const ft = ALL_FURNITURE_TYPES[j];
+      if (r.furniture[ft] && (r.furnitureCondition?.[ft] ?? 100) < ECONOMY_CONFIG.maintenance.brokenThreshold) {
+        brokenFurnitureCount += 1;
+        totalCost += getFurnitureRepairCost(ft);
+      }
+    }
+    if (r.lampBroken) {
+      brokenLampCount += 1;
+      totalCost += ROOM_LAMP_REPAIR_COST;
+    }
+  }
+
+  return {
+    brokenFurnitureCount,
+    brokenLampCount,
+    totalItems: brokenFurnitureCount + brokenLampCount,
+    totalCost,
+  };
+}
+
+export interface BulkRoomMaintenanceResult {
+  readonly ok: boolean;
+  readonly repairedFurniture: number;
+  readonly fixedLamps: number;
+  readonly totalCost: number;
+  readonly affectedRooms: number;
+  readonly reason?: string;
+}
+
+/** Aksi Massal: servis semua furnitur aus & ganti semua lampu mati di seluruh kamar sekaligus. */
+export function performBulkRoomMaintenance(state: GameState): BulkRoomMaintenanceResult {
+  const summary = computeBulkRoomMaintenanceSummary(state);
+  if (summary.totalItems === 0) {
+    return {
+      ok: false,
+      repairedFurniture: 0,
+      fixedLamps: 0,
+      totalCost: 0,
+      affectedRooms: 0,
+      reason: 'Semua kamar sudah rapi & tidak ada barang aus.',
+    };
+  }
+  if (!state.testMode && state.money < summary.totalCost) {
+    return {
+      ok: false,
+      repairedFurniture: 0,
+      fixedLamps: 0,
+      totalCost: summary.totalCost,
+      affectedRooms: 0,
+      reason: `Saldo belum cukup untuk servis massal (butuh Rp ${summary.totalCost.toLocaleString('id-ID')}).`,
+    };
+  }
+
+  if (!state.testMode) {
+    state.money -= summary.totalCost;
+    state.totalSpent = (state.totalSpent ?? 0) + summary.totalCost;
+  }
+
+  let repairedFurniture = 0;
+  let fixedLamps = 0;
+  let affectedRooms = 0;
+
+  for (let i = 0; i < state.rooms.length; i++) {
+    const r = state.rooms[i];
+    let roomFixed = false;
+    for (let j = 0; j < ALL_FURNITURE_TYPES.length; j++) {
+      const ft = ALL_FURNITURE_TYPES[j];
+      if (r.furniture[ft] && (r.furnitureCondition?.[ft] ?? 100) < ECONOMY_CONFIG.maintenance.brokenThreshold) {
+        r.furnitureCondition = { ...(r.furnitureCondition ?? {}), [ft]: 100 };
+        if (r.cheapRepairRiskUntilDay) delete r.cheapRepairRiskUntilDay[ft];
+        repairedFurniture += 1;
+        roomFixed = true;
+      }
+    }
+    if (r.lampBroken) {
+      r.lampBroken = false;
+      fixedLamps += 1;
+      roomFixed = true;
+    }
+    if (roomFixed) {
+      affectedRooms += 1;
+      if (r.tenant) {
+        r.tenant.satisfaction = Math.max(0, Math.min(100, Math.round((r.tenant.satisfaction ?? 75) + 6)));
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    repairedFurniture,
+    fixedLamps,
+    totalCost: summary.totalCost,
+    affectedRooms,
+  };
 }
 
 export function clampCustomRentDelta(delta?: number): number {

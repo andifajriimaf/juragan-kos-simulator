@@ -339,6 +339,12 @@ function handlePhoneRoomsSection(ctx: PhoneClickCtx): boolean {
     host.render();
     return true;
   }
+  if (pick('#btn-rooms-bulk-maintain')) {
+    click();
+    host.cb.onRoomsBulkMaintain?.();
+    host.render();
+    return true;
+  }
   const lampBtn = pick('[data-fix-lamp-room]');
   if (lampBtn) {
     const rIdx = Number(lampBtn.dataset.fixLampRoom);
