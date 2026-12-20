@@ -391,4 +391,93 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
         `Lewat petunjuk arah jalan, ${name} akhirnya menemukan kuncinya dengan cepat.`,
     },
   },
+  {
+    id: 'spanduk_somad_lahan_kiri',
+    title: 'Brosur Kos Melati di Portal Lahan Kiri',
+    intro: (name) =>
+      `"Juragan! Tadi saya (${name}) lewat dekat plang Lahan Kiri, ada orang suruhan Juragan Somad nempelin brosur diskon Kos Melati di pagar kita. Mau langsung dibereskan?"`,
+    optionA: {
+      label: 'Ajak Kang Ujang copot sopan & pasang papan info kos',
+      sublabel: 'Biaya Rp 20.000 · +Rp 50.000 efek pendaftar · +0.24 Rating',
+      cost: 20_000,
+      rewardMoney: 50_000,
+      rewardRating: 0.24,
+      outcome: (name) =>
+        `Bareng ${name} dan Kang Ujang, papan info kos jadi jauh lebih rapi! Beberapa pencari kos langsung mampir (+Rp 50.000 & +0.24 Rating).`,
+    },
+    optionB: {
+      label: 'Foto buktinya & lapor santai ke Pak RT Hendra',
+      sublabel: 'Gratis · +0.12 Rating',
+      rewardRating: 0.12,
+      outcome: (name) =>
+        `Pak RT Hendra langsung menegur halus Juragan Somad soal etika bertetangga. ${name} salut sama sikap tenangmu (+0.12 Rating).`,
+    },
+  },
+  {
+    id: 'mbak_rini_kursus_setrika',
+    title: 'Lanjutan: Pelatihan Setrika Uap Mbak Rini',
+    requiresCompleted: 'staf_mbak_rini_lembur',
+    intro: (name) =>
+      `"Juragan, setelah kemarin kita bantu di Laundry, Mbak Rini cerita ada kursus singkat setrika uap di kelurahan biar kerjaannya 2x lebih cepat. Saya (${name}) rasa worth it banget kalau didukung!"`,
+    optionA: {
+      label: 'Biayai kursus setrika uap Mbak Rini!',
+      sublabel: 'Biaya Rp 40.000 · +Rp 110.000 omset Laundry · +0.28 Rating',
+      cost: 40_000,
+      rewardMoney: 110_000,
+      rewardRating: 0.28,
+      outcome: (name) =>
+        `Mbak Rini pulang dengan teknik baru! Cucian ${name} dan penghuni lain rapi wangi lebih cepat, omset Laundry melonjak (+Rp 110.000 & +0.28 Rating).`,
+    },
+    optionB: {
+      label: 'Beri waktu latihan mandiri di jam sepi',
+      sublabel: 'Gratis · +0.14 Rating',
+      rewardRating: 0.14,
+      outcome: (name) =>
+        `Mbak Rini tetap semangat belajar dari video tutorial. ${name} mengapresiasi perhatian Juragan (+0.14 Rating).`,
+    },
+  },
+  {
+    id: 'bu_dewi_menu_sarapan',
+    title: 'Paket Sarapan Hemat Warung Bu Dewi',
+    intro: (name) =>
+      `"Juragan, pagi-pagi anak kos sering telat kuliah & kerja gara-gara bingung cari sarapan. Saya (${name}) sama teman-teman usul bikin paket sarapan Rp 10rb di Warung Bu Dewi, gimana?"`,
+    optionA: {
+      label: 'Subsidi bahan awal & bantu promosikan!',
+      sublabel: 'Biaya Rp 30.000 · +Rp 80.000 omset Warung · +0.26 Rating',
+      cost: 30_000,
+      rewardMoney: 80_000,
+      rewardRating: 0.26,
+      outcome: (name) =>
+        `Paket nasi uduk & pecel pagi Bu Dewi langsung ludes diserbu ${name} dan anak kos! (+Rp 80.000 & +0.26 Rating).`,
+    },
+    optionB: {
+      label: 'Atur lewat pre-order grup WA kos saja',
+      sublabel: 'Gratis · +0.12 Rating',
+      rewardRating: 0.12,
+      outcome: (name) =>
+        `${name} membantu catat pesanan pagi di grup WA, Bu Dewi jadi lebih gampang menyiapkan porsi (+0.12 Rating).`,
+    },
+  },
+  {
+    id: 'kebun_herbal_lahan_kiri',
+    title: 'Petak Sayur & Cabai di Lahan Kiri',
+    intro: (name) =>
+      `"Juragan, saya (${name}) lihat sudut Lahan Kiri kena sinar matahari pagi bagus banget! Boleh nggak anak kos bikin petak kecil buat tanam cabai & kangkung biar bisa panen bareng?"`,
+    optionA: {
+      label: 'Belikan bibit, polybag & pupuk organik!',
+      sublabel: 'Biaya Rp 25.000 · +Rp 65.000 hasil panen · +0.25 Rating',
+      cost: 25_000,
+      rewardMoney: 65_000,
+      rewardRating: 0.25,
+      outcome: (name) =>
+        `Pojok Lahan Kiri jadi hijau asri! Panen pertama ${name} dibagi ke anak kos & dapur Bu Dewi (+Rp 65.000 & +0.25 Rating).`,
+    },
+    optionB: {
+      label: 'Boleh pakai pot bekas yang ada dulu',
+      sublabel: 'Gratis · +0.11 Rating',
+      rewardRating: 0.11,
+      outcome: (name) =>
+        `${name} senang dapat izin dan mulai menata pot bekas rapi di pojok Lahan Kiri (+0.11 Rating).`,
+    },
+  },
 ];
