@@ -6,12 +6,32 @@ import type * as THREE from 'three';
 import type { GameState } from '../types';
 import { EXTERIOR_PAINT_CATALOG, KOS_THEME_CATALOG } from '../data/data';
 import { getKosRoofTexture, getKosWallTexture } from './stylized';
+import { getPatternNormalTexture, getPatternRoughnessTexture } from './textureNormals';
 import { setRoofAccentTheme, type RoofAccentTiles } from './roofAccentTiles';
 import { blockBRoofTrimFor } from './blockBRoofTrim';
 import { LAUNDRY_LOT } from './laundryBounds';
 import type { SultanThemeFx } from './sultanThemeFx';
 
 const CLASSIC_KOS_THEME = KOS_THEME_CATALOG.find((theme) => theme.id === 'klasik')!;
+
+/**
+ * Ganti tekstur diffuse pada material fasad sekaligus menyelaraskan `normalMap` dan
+ * `roughnessMap` turunan polanya (di non-Android) agar kilap mengikuti tema baru.
+ */
+function swapFacadeTexture(mat: THREE.MeshStandardMaterial, nextMap: THREE.Texture): void {
+  if (mat.map === nextMap) return;
+  mat.map = nextMap;
+  if (mat.normalMap && nextMap.userData?.relief === true) {
+    const invert = nextMap.userData?.reliefInvert === true;
+    const nextNormal = getPatternNormalTexture(nextMap, invert);
+    if (nextNormal) mat.normalMap = nextNormal;
+    if (mat.roughnessMap) {
+      const nextRoughness = getPatternRoughnessTexture(nextMap, invert);
+      if (nextRoughness) mat.roughnessMap = nextRoughness;
+    }
+  }
+  mat.needsUpdate = true;
+}
 
 /** Bagian KosWorld yang dibaca & ditulis sinkronisasi tata letak/fasad. */
 export interface LayoutFacadeSyncHost {
@@ -149,10 +169,7 @@ export function syncLayoutFacadeState(host: LayoutFacadeSyncHost, state: GameSta
     const targetWallMap = !isCleanedUp
       ? host.starterAbandonedWallTex
       : getKosWallTexture(activeTheme?.id ?? 'klasik');
-    if (targetWallMap && host.starterWallMat.map !== targetWallMap) {
-      host.starterWallMat.map = targetWallMap;
-      host.starterWallMat.needsUpdate = true;
-    }
+    if (targetWallMap) swapFacadeTexture(host.starterWallMat, targetWallMap);
     host.starterWallMat.color.setHex(
       activeTheme ? activeTheme.wallHex : extPaint ? extPaint.hex : hasLuxFacade ? 0xffffff : 0xdad4c8
     );
@@ -161,30 +178,21 @@ export function syncLayoutFacadeState(host: LayoutFacadeSyncHost, state: GameSta
   }
   if (host.exteriorFenceMat) {
     const targetFenceMap = getKosWallTexture(activeTheme?.id ?? 'klasik');
-    if (targetFenceMap && host.exteriorFenceMat.map !== targetFenceMap) {
-      host.exteriorFenceMat.map = targetFenceMap;
-      host.exteriorFenceMat.needsUpdate = true;
-    }
+    if (targetFenceMap) swapFacadeTexture(host.exteriorFenceMat, targetFenceMap);
     host.exteriorFenceMat.color.setHex(
       activeTheme ? activeTheme.wallHex : extPaint ? extPaint.hex : hasLuxFacade ? 0xf8fafc : 0xf0dfd0
     );
   }
   if (host.starterVerandaMat) {
     const targetVerandaMap = isCleanedUp ? host.starterCleanVerandaTex : host.starterAbandonedVerandaTex;
-    if (targetVerandaMap && host.starterVerandaMat.map !== targetVerandaMap) {
-      host.starterVerandaMat.map = targetVerandaMap;
-      host.starterVerandaMat.needsUpdate = true;
-    }
+    if (targetVerandaMap) swapFacadeTexture(host.starterVerandaMat, targetVerandaMap);
     host.starterVerandaMat.color.setHex(activeTheme ? activeTheme.trimHex : isCleanedUp ? 0xffffff : 0xb8b3a8);
     host.starterVerandaMat.roughness = activeTheme?.id === 'sultan' ? 0.38 : activeTheme?.id === 'japandi' ? 0.62 : 0.85;
     host.starterVerandaMat.metalness = activeTheme?.id === 'sultan' ? 0.18 : 0.0;
   }
   if (host.starterRoofMat) {
     const targetRoofMap = getKosRoofTexture(activeTheme?.id ?? 'klasik');
-    if (host.starterRoofMat.map !== targetRoofMap) {
-      host.starterRoofMat.map = targetRoofMap;
-      host.starterRoofMat.needsUpdate = true;
-    }
+    swapFacadeTexture(host.starterRoofMat, targetRoofMap);
     const roofTint =
       activeTheme?.id === 'japandi'
         ? 0xa66b3f
