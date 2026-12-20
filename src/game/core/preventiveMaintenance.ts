@@ -52,7 +52,7 @@ export function getPreventiveMaintenanceDaysLeft(
 ): number {
   if (!isPreventiveMaintenanceActive(state)) return 0;
   const untilDay = state.risk?.preventiveServiceUntilDay ?? 0;
-  return Math.max(0, untilDay - state.day + 1);
+  return Math.max(0, untilDay - state.day);
 }
 
 /**
@@ -99,15 +99,23 @@ export function runWeeklyPreventiveMaintenance(state: GameState): PreventiveMain
   if (!state.risk) {
     state.risk = { loanBalance: 0 };
   }
-  const untilDay = state.day + PREVENTIVE_SERVICE_DURATION_DAYS - 1;
+  // advanceToNextDay menaikkan state.day sebelum menghitung keausan furnitur & kejutan pagi,
+  // jadi untilDay = state.day + 7 mencakup tepat 7 transisi malam (day+1 .. day+7).
+  const untilDay = state.day + PREVENTIVE_SERVICE_DURATION_DAYS;
   state.risk.preventiveServiceUntilDay = untilDay;
 
   let restoredItems = 0;
   let lampsFixed = 0;
   for (let i = 0; i < state.rooms.length; i++) {
     const r = state.rooms[i];
-    if (r.lampBroken) {
+    const hasLampComplaint = Boolean(
+      r.tenant?.complaint && !r.tenant.complaint.resolved && r.tenant.complaint.kind === 'mati_lampu'
+    );
+    if (r.lampBroken || hasLampComplaint) {
       r.lampBroken = false;
+      if (hasLampComplaint && r.tenant?.complaint) {
+        r.tenant.complaint.resolved = true;
+      }
       lampsFixed += 1;
     }
     if (!r.furnitureCondition) r.furnitureCondition = {};
