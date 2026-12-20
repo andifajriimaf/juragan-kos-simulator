@@ -171,6 +171,7 @@ import {
 import { updateRaycastTarget, type RaycastTargetHost } from './ui/interactions/raycastTargetSystem';
 import { launchRpgDialogue } from './ui/dialogue/rpgDialogueLauncher';
 import { launchQuickRepairMinigame } from './ui/modals/quickRepairMinigame';
+import { launchWateringMinigame } from './ui/modals/wateringMinigame';
 import { launchBrewCoffeeMinigame } from './ui/modals/brewCoffeeMinigame';
 import { launchSweepCleanMinigame } from './ui/modals/sweepCleanMinigame';
 import { isPointInsideLaundryInterior, LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './world/laundryBounds';
@@ -923,6 +924,8 @@ class JuraganKosGame {
       startCarryingPlant: (kind) => this.startCarryingPlant(kind),
       triggerExpansionConstruction: (kind, label, duration) =>
         this.triggerExpansionConstruction(kind as ConstructionKind, label, duration),
+      triggerRenovationSpot: (label, x, y, z, colorHex, duration) =>
+        this.triggerRenovationSpot(label, x, y, z, colorHex, duration),
       triggerRouterInstall: (label) => this.triggerRouterInstall(label),
       ensureRoomsAligned: () => this.ensureRoomsAligned(),
       resolvePaidComplaint: (roomIdx) => this.resolvePaidComplaint(roomIdx),
@@ -1297,10 +1300,12 @@ class JuraganKosGame {
     }
     this.state.yardDecor[decorId] = true;
     if (decorId === 'lonceng_angin') {
-      // Hiasan kecil di tiang teras: langsung terpasang tanpa animasi renovasi & HP tetap terbuka.
+      // Hiasan kecil di tiang teras: langsung terpasang dengan sorot penempatan singkat di lokasinya.
       sfx.playCash();
       this.syncAndSave();
+      this.phone.close();
       this.toast('🔔 Lonceng angin terpasang di tiang teras!');
+      this.triggerRenovationSpot('Lonceng Angin Teras', 3.0, 2.4, -1.25, 0xfbbf24, 2.2);
       return;
     }
     this.clampRating(item.ratingBonus);
@@ -2110,6 +2115,7 @@ class JuraganKosGame {
       z: Number(pz.toFixed(2)),
     });
     sfx.playRepair();
+    this.world.playRenovationSpot(px, 0.45, pz, kind === 'maple' ? 0xf97316 : 0x22c55e, 0.9);
     this.world.spawnPlayerFeedback('sparkle');
     const name = kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai';
     this.toast(`${name} berhasil ditaruh di posisimu!`);
@@ -2149,6 +2155,27 @@ class JuraganKosGame {
   ) {
     const self = this;
     launchQuickRepairMinigame(
+      {
+        get staffHired() { return Boolean(self.state.staffHired); },
+        get modalOpen() { return self.modalOpen; },
+        openModal: (t, h) => this.openModal(t, h),
+        closeModal: () => this.closeModal(),
+        recordWeeklyProgress: (k, d) => this.recordWeeklyProgress(k, d),
+        clampRating: (d) => this.clampRating(d),
+      },
+      title,
+      desc,
+      onDone
+    );
+  }
+
+  private openWateringMinigame(
+    title: string,
+    desc: string,
+    onDone: (perfect?: boolean) => void
+  ) {
+    const self = this;
+    launchWateringMinigame(
       {
         get staffHired() { return Boolean(self.state.staffHired); },
         get modalOpen() { return self.modalOpen; },
@@ -2354,6 +2381,7 @@ class JuraganKosGame {
       recordDailyActivity: () => this.recordDailyActivity(),
       adjustTenantSatisfaction: (t, delta) => this.adjustTenantSatisfaction(t, delta),
       openQuickRepairMinigame: (title, desc, onDone) => this.openQuickRepairMinigame(title, desc, onDone),
+      openWateringMinigame: (title, desc, onDone) => this.openWateringMinigame(title, desc, onDone),
       openSweepCleanMinigame: (title, desc, onDone) => this.openSweepCleanMinigame(title, desc, onDone),
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       setPlayerHandProp: (kind, duration) => this.world.setPlayerHandProp(kind, duration),
@@ -3526,6 +3554,27 @@ class JuraganKosGame {
       recordWeeklyProgress: (kind, delta) => self.recordWeeklyProgress(kind, delta),
       toast: (msg, tone) => self.toast(msg, tone),
     });
+  }
+
+  /** Sorot penempatan barang renovasi kecil (tanaman/lonceng/hiasan) + fokus kamera singkat. */
+  private triggerRenovationSpot(
+    label: string,
+    x: number,
+    y: number,
+    z: number,
+    colorHex = 0xfacc15,
+    durationSec = 2.0,
+  ) {
+    const focus = this.world.playRenovationSpot(x, y, z, colorHex);
+    this.controls.startCinematicOrbit(
+      focus.targetX,
+      focus.targetY,
+      focus.targetZ,
+      focus.radius,
+      focus.height,
+      durationSec,
+    );
+    sfx.playPlace();
   }
 
   private triggerExpansionConstruction(
@@ -4857,6 +4906,7 @@ class JuraganKosGame {
         },
         get isIsometric() { return self.controls.cameraMode === 'isometric'; },
         camera: this.camera,
+        get playerPos() { return self.controls.playerPos; },
         get interactables() { return self.world.interactables; },
         get stageWidth() {
           return document.body.classList.contains('auto-landscape-rotated') ? window.innerHeight : window.innerWidth;

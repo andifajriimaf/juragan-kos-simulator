@@ -385,9 +385,8 @@ export function buildBlockBExpansionGroup(
     emissiveIntensity: 0.72,
     roughness: 0.25,
   });
-  // Front fence left section (x: 8.0 -> 12.8, z: 5.9)
+  // Front fence left section (x: 8.0 -> 12.8, z: 5.9) — polos sampai tanah seperti pagar Blok A
   host.addBox(4.8, 1.15, 0.3, 10.4, 0.58, 5.9, fenceMatB, host.blockBGroup);
-  host.addBox(4.84, 0.2, 0.36, 10.4, 0.1, 5.9, fencePlinthMatB, host.blockBGroup, false, true);
   host.addBox(4.88, 0.09, 0.4, 10.4, 1.19, 5.9, fenceCapMatB, host.blockBGroup, true, true);
   for (const rx of [9.5, 11.3]) {
     host.addBox(0.68, 0.34, 0.33, rx, 0.84, 5.9, rosterFrameB, host.blockBGroup, false, true);
@@ -397,7 +396,6 @@ export function buildBlockBExpansionGroup(
   host.colliders.push({ minX: 8.0, maxX: 12.8, minZ: 5.65, maxZ: 6.15, floor: 1, requireBlockB: true });
   // Front fence right section (x: 16.2 -> 21.5, z: 5.9)
   host.addBox(5.3, 1.15, 0.3, 18.85, 0.58, 5.9, fenceMatB, host.blockBGroup);
-  host.addBox(5.34, 0.2, 0.36, 18.85, 0.1, 5.9, fencePlinthMatB, host.blockBGroup, false, true);
   host.addBox(5.38, 0.09, 0.4, 18.85, 1.19, 5.9, fenceCapMatB, host.blockBGroup, true, true);
   for (const rx of [17.7, 19.9]) {
     host.addBox(0.68, 0.34, 0.33, rx, 0.84, 5.9, rosterFrameB, host.blockBGroup, false, true);
@@ -405,19 +403,51 @@ export function buildBlockBExpansionGroup(
     host.addBox(0.56, 0.04, 0.35, rx, 0.84, 5.9, rosterFrameB, host.blockBGroup, false, false);
   }
   host.colliders.push({ minX: 16.2, maxX: 21.6, minZ: 5.65, maxZ: 6.15, floor: 1, requireBlockB: true });
-  // Textured red-brick gate pillars with plinth, stepped coping, & warm sconce lanterns (matching Blok A!)
+  // Textured red-brick gate pillars with stepped coping & warm sconce lanterns (matching Blok A!)
   for (const gx of [12.85, 16.15]) {
-    host.addBox(0.56, 0.3, 0.56, gx, 0.15, 5.9, fencePlinthMatB, host.blockBGroup, false, true);
-    host.addBox(0.46, 1.92, 0.46, gx, 1.06, 5.9, brickMatB, host.blockBGroup);
+    host.addBox(0.46, 2.02, 0.46, gx, 1.01, 5.9, brickMatB, host.blockBGroup);
     host.addBox(0.58, 0.1, 0.58, gx, 2.02, 5.9, fenceCapMatB, host.blockBGroup, true, true);
     host.addBox(0.48, 0.06, 0.48, gx, 2.1, 5.9, fencePlinthMatB, host.blockBGroup, false, true);
     host.addBox(0.2, 0.05, 0.16, gx, 1.62, 6.19, sconceIronB, host.blockBGroup, false, false);
     host.addBox(0.15, 0.22, 0.14, gx, 1.75, 6.19, sconceGlowB, host.blockBGroup, false, false);
     host.addBox(0.22, 0.05, 0.18, gx, 1.88, 6.19, sconceIronB, host.blockBGroup, false, false);
   }
+  // Gapura gerbang Blok B: papan nama di antara dua tiang gerbang (seperti gapura Blok A).
+  const gateSignTexB = makeCanvasTexture(512, 128, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#0f172a');
+    g.addColorStop(1, '#1e293b');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'bold 46px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('BLOK B · VIP RESIDENCE', w / 2, h / 2 - 10, w - 30);
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText('KOS PUTRA / PUTRI · FREE WIFI', w / 2, h / 2 + 34, w - 40);
+  });
+  const gateSideMatB = host.mat(0x0f172a, 0.55);
+  const gateSignBoardB = new THREE.Mesh(
+    new THREE.BoxGeometry(3.6, 0.92, 0.14),
+    [
+      gateSideMatB,
+      gateSideMatB,
+      gateSideMatB,
+      gateSideMatB,
+      new THREE.MeshBasicMaterial({ map: gateSignTexB }),
+      new THREE.MeshBasicMaterial({ map: gateSignTexB }),
+    ]
+  );
+  gateSignBoardB.position.set(14.5, 2.64, 5.9);
+  gateSignBoardB.castShadow = true;
+  host.blockBGroup.add(gateSignBoardB);
   // Right perimeter fence enclosing Blok B (x: 21.5, z: -7.5 -> 5.9)
   host.addBox(0.3, 1.25, 13.5, 21.5, 0.62, -0.8, fenceMatB, host.blockBGroup);
-  host.addBox(0.38, 0.22, 13.56, 21.5, 0.11, -0.8, fencePlinthMatB, host.blockBGroup, false, true);
   host.addBox(0.4, 0.09, 13.6, 21.5, 1.28, -0.8, fenceCapMatB, host.blockBGroup, true, true);
   host.colliders.push({ minX: 21.2, maxX: 21.8, minZ: -7.6, maxZ: 6.1, floor: 1, requireBlockB: true });
 

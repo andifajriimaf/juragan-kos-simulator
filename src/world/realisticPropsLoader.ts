@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
 import { addPropContactShadow } from './buildingContactShadows';
+import { buildSnowMounds } from './snowDeco';
 
 export interface RealisticPropsHost {
   readonly scene: THREE.Scene;
@@ -36,7 +37,9 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
   loadLightSwitchProp(host, loader);
   loadStandingFanProp(host, loader);
   buildSnowfall(host, loader);
-  buildSnowMounds(host, loader);
+  buildSnowMounds(host.snowCoverGroup);
+  host.snowCoverGroup.visible = false;
+  host.scene.add(host.snowCoverGroup);
   loadSnowPineProp(host, loader);
   loadHighwayRoadProp(host, loader);
 }
@@ -285,65 +288,6 @@ function buildSnowfall(host: RealisticPropsHost, loader: ReturnType<typeof creat
     host.snowGroup.visible = false;
     host.scene.add(host.snowGroup);
   }
-}
-
-function buildSnowMounds(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {
-  // Small decorative snow mounds/drifts around kos fences, corners, yard edges, & expansion lots (no flat white sheets over grass!)
-    const moundSpots: [number, number, number, number][] = [
-      // Front fence inner/outer edges (left & right of gate, never blocking gate x=-1.6..1.6)
-      [-6.6, 5.45, 0.72, 0.24],
-      [-4.9, 5.55, 0.58, 0.2],
-      [-2.4, 5.5, 0.52, 0.18],
-      [2.5, 5.5, 0.56, 0.2],
-      // Scattered natural snow mounds along left & right expansion lots
-      [-17.2, 4.4, 0.95, 0.26],
-      [-12.2, 4.2, 0.85, 0.24],
-      [-15.0, -3.5, 1.05, 0.28],
-      [25.6, 4.4, 0.9, 0.26],
-      [30.8, 4.2, 0.95, 0.26],
-      [28.5, -3.5, 1.05, 0.28],
-      [4.8, 5.55, 0.68, 0.23],
-      [6.9, 5.42, 0.62, 0.21],
-      // Left & right yard perimeter edges
-      [-7.15, 3.6, 0.65, 0.22],
-      [-7.15, 1.3, 0.55, 0.19],
-      [-7.0, -1.2, 0.48, 0.17],
-      [7.35, 3.2, 0.58, 0.2],
-      [7.35, 0.4, 0.52, 0.18],
-      // Blok B edges & fence corners
-      [10.2, 5.5, 0.66, 0.22],
-      [13.8, 5.52, 0.6, 0.2],
-      [18.2, 5.45, 0.72, 0.24],
-      [20.4, 3.5, 0.62, 0.21],
-      [20.4, 0.5, 0.58, 0.19],
-      // Outer lawn & roadside snow drifts
-      [-9.2, 5.2, 0.95, 0.3],
-      [-9.8, 1.5, 1.05, 0.34],
-      [-9.4, -3.2, 0.9, 0.28],
-      [22.4, 5.0, 0.92, 0.3],
-      [22.8, 0.8, 1.0, 0.32],
-      [-6.2, 18.6, 1.1, 0.34],
-      [0.8, 18.7, 0.95, 0.28],
-      [8.5, 18.6, 1.15, 0.35],
-      [16.2, 18.6, 1.0, 0.3],
-    ];
-    const moundGeo = new THREE.SphereGeometry(1, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.5);
-    const moundMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.92, metalness: 0.02 });
-    const moundInst = new THREE.InstancedMesh(moundGeo, moundMat, moundSpots.length);
-    const dummy = new THREE.Object3D();
-    moundSpots.forEach(([mx, mz, rad, h], idx) => {
-      dummy.position.set(mx, 0.01, mz);
-      dummy.rotation.set(0, idx * 1.1, 0);
-      dummy.scale.set(rad, h, rad * (0.82 + (idx % 3) * 0.14));
-      dummy.updateMatrix();
-      moundInst.setMatrixAt(idx, dummy.matrix);
-    });
-    moundInst.instanceMatrix.needsUpdate = true;
-    moundInst.castShadow = false;
-    moundInst.receiveShadow = true;
-    host.snowCoverGroup.add(moundInst);
-    host.snowCoverGroup.visible = false;
-    host.scene.add(host.snowCoverGroup);
 }
 
 function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): void {

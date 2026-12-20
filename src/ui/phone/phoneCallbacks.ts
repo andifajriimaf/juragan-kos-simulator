@@ -2,7 +2,7 @@
 // Dipindah dari `main.ts` supaya orkestrator tidak lagi memegang aturan bisnis HP.
 // Teks, harga, urutan cek, dan angka TIDAK diubah — hanya sumber `this` diganti host.
 
-import type { GameState, KosThemeId, RoomState, StaffId, WallPaintId, YardDecorId } from '../../types.ts';
+import type { FurnitureType, GameState, KosThemeId, RoomState, StaffId, WallPaintId, YardDecorId } from '../../types.ts';
 import type { PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
 import { sfx } from '../../audio/index.ts';
@@ -53,6 +53,14 @@ import {
 } from '../../data/economyConfig.ts';
 import { supplyPackCost } from '../../game/economy/supplyService.ts';
 import { getWhatsAppThreadKey } from './whatsAppTab.ts';
+import {
+  applyRoomRentDeltaAction,
+  fixRoomLampAction,
+  installFurnitureStockAction,
+  repairRoomFurnitureAction,
+  setRoomsMarkupAction,
+  type RoomsActionHost,
+} from '../modals/roomsModal.ts';
 
 type Tenant = NonNullable<RoomState['tenant']>;
 type RatingSource = 'routine' | 'upgrade' | 'story' | 'cleanliness' | 'satisfaction';
@@ -94,6 +102,14 @@ export interface PhoneCallbacksHost {
   performYardChore(): void;
   startCarryingPlant(kind: 'bonsai' | 'maple'): void;
   triggerExpansionConstruction(kind: string, label: string, duration?: number): void;
+  triggerRenovationSpot(
+    label: string,
+    x: number,
+    y: number,
+    z: number,
+    colorHex?: number,
+    duration?: number
+  ): void;
   triggerRouterInstall(label: string): void;
   ensureRoomsAligned(): void;
 
@@ -148,9 +164,9 @@ function handleDailyTaskTap(host: PhoneCallbacksHost, taskId: DailyTaskId): void
     return;
   }
   if (taskId === 'coffee') {
-    if (chores.coffeeSoldCount >= 3) {
+    if (chores.coffeeSoldCount > 0) {
       sfx.playClick();
-      host.toast('Traktir kopi sudah 3× hari ini ✓');
+      host.toast('Traktir kopi hangat hari ini sudah beres ✓');
       return;
     }
     const roomIdx = st.rooms.findIndex((r) => Boolean(r.tenant));
@@ -252,6 +268,25 @@ function phoneWaCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
 function phoneTaskCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
   return {
     onTapDailyTask: (taskId) => handleDailyTaskTap(host, taskId),
+  };
+}
+
+/** Aksi aplikasi Kamar Kos di layar HP (atur tarif, pasang furnitur, servis, ganti lampu). */
+function phoneRoomsCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
+  const actionHost: RoomsActionHost = {
+    currentState: () => host.state,
+    toast: (msg, variant) => host.toast(msg, variant),
+    ensureRisk: () => host.ensureRisk(),
+    adjustTenantSatisfaction: (t, delta) => host.adjustTenantSatisfaction(t, delta),
+    clampRating: (delta) => host.clampRating(delta),
+    syncAndSave: () => host.syncAndSave(),
+  };
+  return {
+    onRoomsMarkup: (nextPct) => setRoomsMarkupAction(actionHost, nextPct),
+    onRoomsRentDelta: (roomIdx, step) => applyRoomRentDeltaAction(actionHost, roomIdx, step),
+    onRoomsInstall: (roomIdx, ft) => installFurnitureStockAction(actionHost, roomIdx, ft),
+    onRoomsRepair: (roomIdx, ft) => repairRoomFurnitureAction(actionHost, roomIdx, ft),
+    onRoomsFixLamp: (roomIdx) => fixRoomLampAction(actionHost, roomIdx),
   };
 }
 
@@ -563,6 +598,15 @@ function phonePlantCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
       host.syncAndSave();
       host.closePhone();
       host.startCarryingPlant(kind);
+      const p = host.playerPos();
+      host.triggerRenovationSpot(
+        kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai',
+        p.x,
+        0.65,
+        p.z,
+        kind === 'maple' ? 0xf97316 : 0x22c55e,
+        1.8
+      );
       host.toast(
         `${kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai'} sudah di tangan! Jalan ke titik halaman lalu klik "Taruh di Sini".`
       );
@@ -880,6 +924,7 @@ export function createPhoneCallbacks(host: PhoneCallbacksHost): PhoneCallbacks {
     ...phoneEmergencyCallbacks(host),
     ...phoneThemeCallbacks(host),
     ...phoneTaskCallbacks(host),
+    ...phoneRoomsCallbacks(host),
   } as PhoneCallbacks;
 }
 

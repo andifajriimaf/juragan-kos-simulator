@@ -19,6 +19,7 @@ export interface YardTrashHost {
   recordDailyActivity(): void;
   adjustTenantSatisfaction(t: NonNullable<RoomState['tenant']>, delta: number): void;
   openQuickRepairMinigame(title: string, desc: string, onDone: (perfect?: boolean) => void): void;
+  openWateringMinigame?(title: string, desc: string, onDone: (perfect?: boolean) => void): void;
   openSweepCleanMinigame(title: string, desc: string, onDone: (sweptManually: boolean) => void): void;
   playPlayerGesture(gesture: 'repair' | 'drop', duration?: number): void;
   setPlayerHandProp(kind: 'broom' | 'watering', duration?: number): void;
@@ -128,13 +129,11 @@ export function performYardChoreInteraction(host: YardTrashHost): void {
   }
   const chorePay = host.scaleRewardByLevel(2_500);
   const coinPay = host.scaleRewardByLevel(2_500);
-  const runChore = isMorning ? host.openSweepCleanMinigame : host.openQuickRepairMinigame;
-  runChore(
-    isMorning ? '🧹 Sapu Halaman Pagi' : '🌿 Siram Tanaman & Rapikan Teras',
-    isMorning
-      ? `Usap untuk menyapu daun, debu & sampah di halaman pagi (+${formatRupiah(chorePay)} & +0,08★ Rating)!`
-      : `Ketuk 3× untuk menyiram tanaman, merapikan teras & bersihkan sampah halaman (+${formatRupiah(chorePay)} & +0,08★ Rating)!`,
-    () => {
+  const choreTitle = isMorning ? '🧹 Sapu Halaman Pagi' : '🌿 Siram Tanaman & Rapikan Teras';
+  const choreDesc = isMorning
+    ? `Usap untuk menyapu daun, debu & sampah di halaman pagi (+${formatRupiah(chorePay)} & +0,08★ Rating)!`
+    : `Siram 3 tanaman sampai tanah lembap, rapikan teras & bersihkan sampah halaman (+${formatRupiah(chorePay)} & +0,08★ Rating)!`;
+  const onChoreDone = () => {
       if (isMorning) chores.sweptMorning = true;
       else chores.wateredAfternoon = true;
       let clearedYard = 0;
@@ -177,6 +176,12 @@ export function performYardChoreInteraction(host: YardTrashHost): void {
           : `Tanaman segar & teras rapi!${trashNote} +${formatRupiah(reward)}, +0,08★ Rating & kepuasan penghuni naik!`
       );
       host.syncAndSave();
-    }
-  );
+  };
+  if (isMorning) {
+    host.openSweepCleanMinigame(choreTitle, choreDesc, onChoreDone);
+  } else {
+    const openWatering = host.openWateringMinigame;
+    if (openWatering) openWatering(choreTitle, choreDesc, onChoreDone);
+    else host.openQuickRepairMinigame(choreTitle, choreDesc, onChoreDone);
+  }
 }

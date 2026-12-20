@@ -49,7 +49,7 @@ test('daftar tugas harian berisi 4 kegiatan dengan progres dari dailyChores', ()
   assert.equal(half.tasks[1].done, false);
   assert.equal(half.tasks[2].done, true);
   assert.equal(half.tasks[3].done, false);
-  assert.match(half.tasks[2].hint, /\(1\/3\)/);
+  assert.match(half.tasks[2].hint, /Kopi hangat sudah ditraktir/);
 
   const all = computeDailyTaskSummary(
     withChores({ sweptMorning: true, wateredAfternoon: true, coffeeSoldCount: 2, codDelivered: true })

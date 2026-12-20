@@ -52,51 +52,140 @@ function createCanvasTex(
   return tex;
 }
 
+function makeProceduralRand(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
 export function makeGrassTexture(): THREE.CanvasTexture {
   return createCanvasTex(
     512,
     512,
     (ctx, w, h) => {
-      ctx.fillStyle = '#5a9e44';
+      const rand = makeProceduralRand(20260412);
+      // Gambar satu objek di posisi x,y lalu ulangi salinannya di tepi kanvas
+      // yang berlawanan supaya tekstur rumput mulus saat diulang 18×18.
+      const wrapped = (x: number, y: number, margin: number, draw: (px: number, py: number) => void) => {
+        const xs = [x];
+        const ys = [y];
+        if (x < margin) xs.push(x + w);
+        else if (x > w - margin) xs.push(x - w);
+        if (y < margin) ys.push(y + h);
+        else if (y > h - margin) ys.push(y - h);
+        for (let xi = 0; xi < xs.length; xi++) {
+          for (let yi = 0; yi < ys.length; yi++) draw(xs[xi], ys[yi]);
+        }
+      };
+
+      // 1) Dasar rumput tropis yang natural (tidak hijau neon).
+      ctx.fillStyle = '#568642';
       ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 180; i++) {
-        const x = Math.random() * w;
-        const y = Math.random() * h;
-        const r = 8 + Math.random() * 20;
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(132, 198, 92, 0.24)' : 'rgba(58, 120, 46, 0.24)';
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // Fine tropical grass blade strokes for Warung Life Simulator organic richness
-      ctx.lineWidth = 1.3;
-      for (let i = 0; i < 240; i++) {
-        const x = Math.random() * w;
-        const y = Math.random() * h;
-        ctx.strokeStyle = i % 3 === 0 ? 'rgba(155, 214, 102, 0.34)' : 'rgba(46, 102, 38, 0.26)';
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + (Math.random() - 0.5) * 4, y - 5 - Math.random() * 6);
-        ctx.stroke();
-      }
-      // Bekas injakan / bercak tanah kering supaya rumput tidak merata hijau sempurna
+
+      // 2) Bercak tonal lembut (terang & gelap) supaya rumput tidak tampak rata.
       for (let i = 0; i < 26; i++) {
-        const x = Math.random() * w;
-        const y = Math.random() * h;
-        const r = 12 + Math.random() * 34;
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(122, 96, 62, 0.16)' : 'rgba(88, 110, 56, 0.2)';
-        ctx.beginPath();
-        ctx.ellipse(x, y, r, r * (0.5 + Math.random() * 0.5), Math.random() * Math.PI, 0, Math.PI * 2);
-        ctx.fill();
+        const x = rand() * w;
+        const y = rand() * h;
+        const r = 52 + rand() * 86;
+        const lightTone = i % 2 === 0;
+        const inner = lightTone ? 'rgba(128, 174, 78, 0.24)' : 'rgba(40, 84, 34, 0.22)';
+        wrapped(x, y, r, (px, py) => {
+          const g = ctx.createRadialGradient(px, py, r * 0.12, px, py, r);
+          g.addColorStop(0, inner);
+          g.addColorStop(1, 'rgba(86, 134, 66, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.fill();
+        });
       }
-      // Bunga liar kecil (kuning/putih) tersebar tipis
-      for (let i = 0; i < 70; i++) {
-        const x = Math.random() * w;
-        const y = Math.random() * h;
-        ctx.fillStyle = i % 3 === 0 ? 'rgba(250, 244, 180, 0.4)' : 'rgba(255, 255, 255, 0.32)';
-        ctx.beginPath();
-        ctx.arc(x, y, 1.2 + Math.random() * 1.5, 0, Math.PI * 2);
-        ctx.fill();
+
+      // 3) Bercak tanah kering tipis (radial lembut, bukan elips coklat keras).
+      for (let i = 0; i < 16; i++) {
+        const x = rand() * w;
+        const y = rand() * h;
+        const r = 22 + rand() * 38;
+        const ry = r * (0.45 + rand() * 0.4);
+        const rot = rand() * Math.PI;
+        wrapped(x, y, r, (px, py) => {
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(rot);
+          const g = ctx.createRadialGradient(0, 0, 1, 0, 0, r);
+          g.addColorStop(0, i % 2 === 0 ? 'rgba(133, 112, 70, 0.19)' : 'rgba(98, 112, 62, 0.17)');
+          g.addColorStop(1, 'rgba(133, 112, 70, 0)');
+          ctx.fillStyle = g;
+          ctx.scale(1, ry / r);
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      // 4) Rumpun bilah rumput: tiap rumpun 3–5 goresan melengkung dengan
+      //    gradasi gelap→terang supaya terlihat seperti helai rumput sungguhan.
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 360; i++) {
+        const x = rand() * w;
+        const y = rand() * h;
+        const blades = 3 + Math.floor(rand() * 3);
+        const shade = i % 5;
+        ctx.strokeStyle =
+          shade === 0
+            ? 'rgba(42, 92, 36, 0.42)'
+            : shade === 1
+              ? 'rgba(62, 112, 46, 0.34)'
+              : shade === 2
+                ? 'rgba(112, 168, 74, 0.34)'
+                : shade === 3
+                  ? 'rgba(150, 196, 98, 0.3)'
+                  : 'rgba(170, 160, 96, 0.26)';
+        ctx.lineWidth = 1 + rand() * 0.7;
+        for (let b = 0; b < blades; b++) {
+          const bx = x + (rand() - 0.5) * 12;
+          const by = y + (rand() - 0.5) * 8;
+          const len = 6 + rand() * 8;
+          const lean = (rand() - 0.5) * 6;
+          wrapped(bx, by, 16, (px, py) => {
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.quadraticCurveTo(px + lean * 0.4, py - len * 0.6, px + lean, py - len);
+            ctx.stroke();
+          });
+        }
+      }
+
+      // 5) Butiran halus (tekstur mikro) agar bidang rumput tidak terlihat datar.
+      for (let i = 0; i < 1800; i++) {
+        const x = rand() * w;
+        const y = rand() * h;
+        ctx.fillStyle = rand() < 0.5 ? 'rgba(178, 214, 122, 0.12)' : 'rgba(34, 72, 30, 0.12)';
+        const s = rand() < 0.3 ? 2 : 1;
+        ctx.fillRect(x, y, s, s);
+      }
+
+      // 6) Bunga liar kecil & semanggi jarang-jarang supaya tetap hidup tapi kalem.
+      for (let i = 0; i < 34; i++) {
+        const x = rand() * w;
+        const y = rand() * h;
+        const flowerColor = i % 3 === 0 ? 'rgba(255, 248, 190, 0.5)' : 'rgba(250, 252, 245, 0.42)';
+        const petals = 4 + Math.floor(rand() * 2);
+        wrapped(x, y, 8, (px, py) => {
+          for (let p = 0; p < petals; p++) {
+            const ang = (p / petals) * Math.PI * 2 + i;
+            ctx.fillStyle = flowerColor;
+            ctx.beginPath();
+            ctx.arc(px + Math.cos(ang) * 1.6, py + Math.sin(ang) * 1.6, 0.9, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = 'rgba(245, 196, 70, 0.55)';
+          ctx.beginPath();
+          ctx.arc(px, py, 0.8, 0, Math.PI * 2);
+          ctx.fill();
+        });
       }
     },
     18,

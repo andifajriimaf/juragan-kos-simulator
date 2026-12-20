@@ -51,6 +51,7 @@ import { FeedbackSystem } from './feedback';
 import { InteractionRing } from './interactionRing';
 import { NightLampHalos } from './nightLampHalos';
 import { ConstructionAnimation, type ConstructionKind } from './constructionAnimation';
+import { RenovationSpotFx } from './renovationSpotFx';
 import { WeatherSkySystem, type WeatherSkyHost } from './weatherSkySystem';
 import { LightningStorm } from './lightningStorm';
 import { ShootingStar } from './shootingStar';
@@ -97,6 +98,7 @@ import {
 } from './roomInteriorBuilder';
 import { buildStreetLifeWorld } from './streetLifeBuilder';
 import { loadRealisticPropsWorld } from './realisticPropsLoader';
+import { buildBlockBRoofSnowCaps, buildKosRoofSnowCaps, updateSnowRoofCaps, type SnowRoofRefs } from './snowDeco';
 import { SeasonalFoliageSystem } from './seasonalFoliageSystem';
 import { OJOL_RIDER_SEAT_Y, updateOjolSystem, type OjolSystemHost } from './ojolSystem';
 import { buildKosBuildingMesh, type KosBuildingHost } from './kosBuildingBuilder';
@@ -351,6 +353,7 @@ export class KosWorld {
   private elevatorDoorHoldTimer = 0;
   private elevatorDoors: { floor: 1 | 2; baseY: number; doorL: THREE.Mesh; doorR: THREE.Mesh; open: number }[] = [];
   private construction = new ConstructionAnimation();
+  private readonly renovationSpotFx = new RenovationSpotFx();
   private sideBusinessGroup = new THREE.Group();
   private laundryExpansionLotGroup: THREE.Group | null = null;
   private currentSideBusiness: string = '';
@@ -440,6 +443,8 @@ export class KosWorld {
   private fanModelGroups: THREE.Group[] = [];
   private snowGroup = new THREE.Group();
   private snowCoverGroup = new THREE.Group();
+  private roofSnowCaps: SnowRoofRefs | null = null;
+  private blockBRoofSnowCaps: SnowRoofRefs | null = null;
   private snowGeo: THREE.BufferGeometry | null = null;
   private snowSpeeds: Float32Array | null = null;
   private isSnowing = false;
@@ -774,6 +779,9 @@ export class KosWorld {
     // Lampu taman dibuat sekali sebelum bangunan taman/kolam (kaca lampu taman memakai material bersama).
     this.gardenLamps = buildGardenLamps(this.scene, this.isMobileGpu);
     this.buildKosBuilding();
+    // Tutup salju di genteng Blok A (Lt.1/Lt.2) & Blok B (Lt.1/Lt.2); ikut naik bersama atapnya.
+    this.roofSnowCaps = buildKosRoofSnowCaps(this.roofGroup);
+    this.blockBRoofSnowCaps = buildBlockBRoofSnowCaps(this.blockBRoof);
     // Untaian lampu hias di tepi atap teras (menyala & berkelip pelan saat malam).
     this.terraceStringLights = buildTerraceStringLights(this.roofGroup);
     // Lonceng angin kecil di tiang teras (tersembunyi sampai dibeli di Toko).
@@ -950,11 +958,12 @@ export class KosWorld {
     height: number;
   } {
     if (kind === 'cat_bangunan') {
-      this.construction.start(this.scene, kind, this.starterRenovatedGroup, null, 0, 0, {
+      this.construction.start(this.scene, kind, null, null, 0, 0, {
         centerZ: -4.35,
         halfW: 6.55,
         scafH: 3.35,
         duration: 3.2,
+        scanColor: this.starterWallMat?.color ? this.starterWallMat.color.getHex() : 0xfde68a,
       });
       return { targetX: 0, targetY: 2.0, targetZ: -3.4, radius: 13.5, height: 4.8 };
     }
@@ -968,11 +977,12 @@ export class KosWorld {
       return { targetX: 0, targetY: 2.2, targetZ: -2.2, radius: 14.5, height: 5.2 };
     }
     if (kind === 'tema_kos') {
-      this.construction.start(this.scene, kind, this.starterRenovatedGroup, null, 0, 0, {
+      this.construction.start(this.scene, kind, null, null, 0, 0, {
         centerZ: -4.35,
         halfW: 6.55,
         scafH: 3.35,
         duration: 2.6,
+        scanColor: this.starterRoofMat?.color ? this.starterRoofMat.color.getHex() : 0xf59e0b,
       });
       return { targetX: 0, targetY: 2.1, targetZ: -3.2, radius: 13.8, height: 4.9 };
     }
@@ -1013,20 +1023,22 @@ export class KosWorld {
       return { targetX: 5.4, targetY: 1.2, targetZ: -2.6, radius: 7.5, height: 3.6 };
     }
     if (kind === 'fasilitas') {
-      this.construction.start(this.scene, kind, this.starterRenovatedGroup, null, 0, 0, {
+      this.construction.start(this.scene, kind, null, null, 0, 0, {
         centerZ: -3.2,
         halfW: 5.6,
         scafH: 3.2,
         duration: 2.4,
+        scanColor: 0x94a3b8,
       });
       return { targetX: 0, targetY: 2.0, targetZ: -2.8, radius: 12.6, height: 4.6 };
     }
     if (kind === 'yard_decor') {
-      this.construction.start(this.scene, kind, this.starterRenovatedGroup, null, 0, 0, {
+      this.construction.start(this.scene, kind, null, null, 0, 0, {
         centerZ: 2.4,
         halfW: 4.2,
         scafH: 2.2,
         duration: 2.4,
+        scanColor: 0xfacc15,
       });
       return { targetX: 0, targetY: 1.4, targetZ: 2.2, radius: 10.5, height: 4.4 };
     }
@@ -1095,11 +1107,34 @@ export class KosWorld {
 
   public cancelConstructionAnimation(): void {
     this.construction.cancel(this.scene);
+    this.renovationSpotFx.cancel(this.scene);
     this.shadowDirty = true;
+  }
+
+  /**
+   * Sorot penempatan barang renovasi di titik tertentu (lonceng angin, tanaman,
+   * hiasan halaman). Mengembalikan fokus kamera sinematik singkat di titik itu.
+   */
+  public playRenovationSpot(
+    x: number,
+    y: number,
+    z: number,
+    colorHex = 0xfacc15,
+    radius = 1.0
+  ): { targetX: number; targetY: number; targetZ: number; radius: number; height: number } {
+    this.renovationSpotFx.start(this.scene, x, y, z, colorHex, radius);
+    return {
+      targetX: x,
+      targetY: Math.max(0.8, y + 0.5),
+      targetZ: z,
+      radius: 6.6,
+      height: 4.0,
+    };
   }
 
   private updateConstructionAnimation(dt: number) {
     if (this.construction.update(dt, this.scene)) this.shadowDirty = true;
+    this.renovationSpotFx.update(dt, this.scene);
   }
 
   public isOjolReadyForPickup(): boolean {
@@ -5145,6 +5180,8 @@ export class KosWorld {
         if (!(m instanceof THREE.Material)) continue;
         const sm = m as THREE.MeshStandardMaterial;
         if (!(sm.color instanceof THREE.Color)) continue;
+        // Material salju bersama tidak perlu ikut digelapkan basah hujan.
+        if (sm.userData?.shared) continue;
         // Lampu/LED yang menyala tetap terang — jangan digelapkan basah hujan
         if (sm.emissive && sm.emissive.r + sm.emissive.g + sm.emissive.b > 0.05) continue;
         this.addRainWetExt(m);
@@ -5240,6 +5277,10 @@ export class KosWorld {
     const isRaining = this.weatherSky.updateWeather(this.getWeatherSkyHost(), dt, state, playerPos);
     this.seasonalFoliage.update(dt, elapsed, state.day, state.weather ?? 'sunny', this.treeModelMounts);
     updateRoofRunoff(this.roofRunoffStreams, dt, isRaining);
+    // Salju di genteng Blok A & Blok B hanya tampil saat cuaca salju (tanpa alokasi per frame).
+    const snowing = state.weather === 'snow';
+    updateSnowRoofCaps(this.roofSnowCaps, snowing);
+    updateSnowRoofCaps(this.blockBRoofSnowCaps, snowing);
     return isRaining;
   }
 
@@ -6138,6 +6179,7 @@ export class KosWorld {
     this.rainWetness.dispose();
     this.sultanFx.dispose();
     this.construction.dispose(this.scene);
+    this.renovationSpotFx.dispose(this.scene);
     disposeObject3D(this.scene);
     this.boxGeoCache.dispose();
     this.interactables.length = 0;
