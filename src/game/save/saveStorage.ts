@@ -7,6 +7,8 @@
  *   salinan tahan eviction ke `Directory.Data/koskita-saves/` sambil menjaga baca/tulis sinkron via cache.
  */
 
+import { CHECKPOINT_KEY } from './checkpoint.ts';
+
 export interface SaveStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
@@ -69,7 +71,7 @@ export const KNOWN_SAVE_KEYS = [
   'juragan_kos_slot_2',
   'juragan_kos_slot_3',
   'juragan_kos_slot_meta_v1',
-  'juragan_kos_chapter_checkpoint_v1',
+  CHECKPOINT_KEY,
 ] as const;
 
 /** Deteksi ringan apakah game berjalan di dalam wrapper native Capacitor (Android/iOS). */

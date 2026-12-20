@@ -3986,12 +3986,13 @@ class JuraganKosGame {
   }
 
   private saveChapterCheckpoint() {
+    const storage = getDefaultSaveStorage();
     const lvl = getCurrentPlayerLevel(this.state);
-    const existing = readCheckpoint(localStorage);
+    const existing = readCheckpoint(storage);
     if (!existing || existing.level < lvl) {
       // Simpan ringkas di kunci sendiri (bukan di dalam GameState) agar save utama tidak dobel.
       const { chapterCheckpointJson: _ignoredJson, chapterCheckpointLevel: _ignoredLevel, ...rest } = this.state;
-      writeCheckpoint(localStorage, lvl, JSON.stringify(rest));
+      writeCheckpoint(storage, lvl, JSON.stringify(rest));
     }
   }
 
@@ -4027,7 +4028,8 @@ class JuraganKosGame {
   private openBankruptcyModal(reasonTitle: string) {
     if (this.state.testMode) return;
     const risk = this.ensureRisk();
-    const checkpoint = readCheckpoint(localStorage);
+    const checkpointStorage = getDefaultSaveStorage();
+    const checkpoint = readCheckpoint(checkpointStorage);
     const ctx = {
       reasonTitle,
       rating: this.state.rating,
@@ -4041,7 +4043,7 @@ class JuraganKosGame {
 
     this.openModal('💸 JURAGAN BANGKRUT — Kos Disita!', renderBankruptcyModalHtml(ctx));
     document.getElementById('btn-bankrupt-retry')?.addEventListener('click', () => {
-      const saved = readCheckpoint(localStorage);
+      const saved = readCheckpoint(checkpointStorage);
       if (saved) {
         try {
           const restored = JSON.parse(saved.state) as GameState;
@@ -4069,7 +4071,7 @@ class JuraganKosGame {
       ensureStoryProgress(fresh).prologueSeen = true;
       ensureStoryProgress(fresh).mbahDarmiRecipeUnlocked = true;
       this.state = fresh;
-      clearCheckpoint(localStorage);
+      clearCheckpoint(checkpointStorage);
       this.toast('Mulai baru dengan bonus 1 Resep Warung Rahasia sudah terbuka!');
       this.closeModal();
       this.syncAndSave();
