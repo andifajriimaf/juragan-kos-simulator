@@ -48,6 +48,72 @@ function cropAnimColorHex(cropId?: GardenCropId | null): number {
   return 0x4ade80;
 }
 
+export interface GardenPlotTabInfo {
+  readonly index: number;
+  readonly num: number;
+  readonly stage: ReturnType<typeof getPlotVisualStage>;
+  readonly icon: string;
+  readonly needsWater: boolean;
+  readonly isReady: boolean;
+}
+
+export function getGardenPlotTabSummary(st: GameState): GardenPlotTabInfo[] {
+  const garden = ensureLeftLotGarden(st);
+  return garden.plots.map((plot, index) => {
+    const stage = getPlotVisualStage(plot);
+    const isReady = stage === 'ready' && Boolean(plot.crop);
+    const needsWater = stage !== 'locked' && stage !== 'empty' && !isReady && Boolean(plot.crop) && !plot.wateredToday;
+    const icon =
+      stage === 'locked'
+        ? '🔒'
+        : isReady
+          ? '🌾'
+          : needsWater
+            ? '💧'
+            : stage === 'empty'
+              ? '🌱'
+              : '✅';
+    return { index, num: index + 1, stage, icon, needsWater, isReady };
+  });
+}
+
+export function waterAllGardenPlots(st: GameState): { wateredIndices: number[] } {
+  syncRainAutoWater(st);
+  const garden = ensureLeftLotGarden(st);
+  const wateredIndices: number[] = [];
+  for (let i = 0; i < garden.plots.length; i++) {
+    const plot = garden.plots[i];
+    const stage = getPlotVisualStage(plot);
+    if (stage === 'locked' || stage === 'empty' || stage === 'ready' || plot.wateredToday) continue;
+    const res = waterGardenPlot(st, i);
+    if (res.ok) wateredIndices.push(i);
+  }
+  return { wateredIndices };
+}
+
+export function harvestAllGardenPlotsToBag(st: GameState): {
+  harvestedIndices: number[];
+  goldCount: number;
+  stoppedByFullBag: boolean;
+} {
+  const garden = ensureLeftLotGarden(st);
+  const harvestedIndices: number[] = [];
+  let goldCount = 0;
+  let stoppedByFullBag = false;
+  for (let i = 0; i < garden.plots.length; i++) {
+    const plot = garden.plots[i];
+    if (getPlotVisualStage(plot) !== 'ready' || !plot.crop) continue;
+    const res = harvestGardenPlot(st, i, 'bag');
+    if (!res.ok) {
+      if (getBagStatus(st).isFull) stoppedByFullBag = true;
+      break;
+    }
+    harvestedIndices.push(i);
+    if (res.isGold) goldCount += 1;
+  }
+  return { harvestedIndices, goldCount, stoppedByFullBag };
+}
+
 export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: number): void {
   const st = host.currentState();
   syncRainAutoWater(st);
@@ -182,18 +248,99 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
     `;
   }
 
+  const plotTabs = getGardenPlotTabSummary(st);
+  const waterableCount = plotTabs.filter((t) => t.needsWater).length;
+  const readyCount = plotTabs.filter((t) => t.isReady).length;
+  const tabsHtml = `
+    <div class="garden-plot-tabs" role="tablist" aria-label="Pilih bedeng kebun">
+      ${plotTabs
+        .map(
+          (t) => `<button type="button" class="garden-plot-tab${t.index === plotIndex ? ' active' : ''}" data-garden-tab="${t.index}" aria-selected="${t.index === plotIndex ? 'true' : 'false'}">${t.icon} #${t.num}</button>`
+        )
+        .join('')}
+    </div>
+  `;
+  const stickyFooterHtml = `
+    <div class="garden-sticky-footer">
+      <button type="button" id="btn-garden-water-all" class="btn-secondary" ${waterableCount === 0 ? 'disabled' : ''}>
+        💧 Siram Semua${waterableCount > 0 ? ` (${waterableCount})` : ''}
+      </button>
+      <button type="button" id="btn-garden-harvest-all" class="btn-primary" ${readyCount === 0 ? 'disabled' : ''}>
+        🧺 Panen Semua ke Tas${readyCount > 0 ? ` (${readyCount})` : ''}
+      </button>
+    </div>
+  `;
+
   host.openModal(
     `Kebun KosKita · Bedeng #${plotNum}`,
     `
       <div style="display:flex;flex-direction:column;gap:8px;">
+        ${tabsHtml}
         <div style="font-size:12px;color:#57534e;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
           <span>Saldo: <b>${formatRupiah(st.money)}</b></span>
           <span>🎒 Tas: <b>${bag.used}/${bag.capacity}</b> · Panen: <b>${garden.totalHarvested}×</b></span>
         </div>
         ${bodyHtml}
+        ${stickyFooterHtml}
       </div>
     `
   );
+
+  document.querySelectorAll<HTMLButtonElement>('[data-garden-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextIdx = Number(btn.dataset.gardenTab);
+      if (!Number.isFinite(nextIdx) || nextIdx === plotIndex) return;
+      sfx.playClick();
+      openLeftLotGardenModal(host, nextIdx);
+    });
+  });
+
+  document.getElementById('btn-garden-water-all')?.addEventListener('click', () => {
+    const res = waterAllGardenPlots(st);
+    if (res.wateredIndices.length === 0) {
+      sfx.playAlert();
+      host.toast('Semua bedeng aktif sudah disiram hari ini!', 'warn');
+      return;
+    }
+    sfx.playWaterPlant();
+    host.syncGardenVisuals();
+    for (const idx of res.wateredIndices) {
+      host.playGardenAnim?.('water', idx, 0x38bdf8);
+    }
+    host.syncAndSave();
+    host.toast(`💧 ${res.wateredIndices.length} bedeng disiram sekaligus!`);
+    openLeftLotGardenModal(host, plotIndex);
+  });
+
+  document.getElementById('btn-garden-harvest-all')?.addEventListener('click', () => {
+    const res = harvestAllGardenPlotsToBag(st);
+    if (res.harvestedIndices.length === 0) {
+      sfx.playAlert();
+      host.toast(
+        res.stoppedByFullBag
+          ? 'Tas sudah penuh! Setor hasil panen ke Kotak Kirim dulu.'
+          : 'Belum ada bedeng yang siap dipanen.',
+        'warn'
+      );
+      return;
+    }
+    sfx.playHarvestPop();
+    playActionJuice({ text: `🎒 +${res.harvestedIndices.length} Panen Kebun`, tone: 'harvest' });
+    host.syncGardenVisuals();
+    for (const idx of res.harvestedIndices) {
+      host.playGardenAnim?.('harvest', idx, 0x4ade80);
+    }
+    host.syncAndSave();
+    host.refreshPhone();
+    const afterBag = getBagStatus(st);
+    const goldNote = res.goldCount > 0 ? ` (${res.goldCount}× ★ Emas!)` : '';
+    const fullTail = res.stoppedByFullBag ? ' Tas penuh — sisa bedeng belum terpanen.' : '';
+    host.toast(
+      `🧺 ${res.harvestedIndices.length} bedeng dipanen ke Tas (${afterBag.used}/${afterBag.capacity})${goldNote}!${fullTail}`,
+      res.stoppedByFullBag ? 'warn' : 'ok'
+    );
+    openLeftLotGardenModal(host, plotIndex);
+  });
 
   document.getElementById('btn-garden-unlock')?.addEventListener('click', () => {
     const res = unlockGardenPlot(st, plotIndex);

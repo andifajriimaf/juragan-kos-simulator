@@ -11103,3 +11103,90 @@ body.joy-size-large #joystick-knob {
   background: rgba(56, 189, 248, 0.2);
   color: #f8fafc;
 }
+
+/* ===== Batch 2 QoL: Garden Tabs/Sticky Footer (#7), Market Bisa Dibeli (#27), Laundry Collect All (#28) ===== */
+.garden-plot-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.garden-plot-tab {
+  min-height: 40px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1.5px solid #d6d3d1;
+  background: #fafaf9;
+  color: #44403c;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.garden-plot-tab.active {
+  background: #166534;
+  border-color: #15803d;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(22, 101, 52, 0.25);
+}
+.garden-sticky-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 8px 0 2px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), #ffffff 28%);
+  border-top: 1px solid #e7e5e4;
+}
+.garden-sticky-footer button {
+  min-height: 42px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.mkt-filter-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mkt-filter-toggle {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mkt-filter-toggle.active {
+  background: #166534;
+  border-color: #15803d;
+  color: #ffffff;
+}
+.mkt-empty-filter {
+  padding: 12px;
+  border-radius: 10px;
+  background: #fefce8;
+  border: 1px solid #fde68a;
+  color: #854d0e;
+  font-size: 12px;
+  text-align: center;
+}
+.laundry-machines-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.laundry-collect-all-btn {
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}

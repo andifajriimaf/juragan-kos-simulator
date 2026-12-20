@@ -64,6 +64,43 @@ import {
 
 export type MarketBankTxCategory = 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya';
 
+let marketAffordableOnly = false;
+
+export function isMarketAffordableFilterOn(): boolean {
+  return marketAffordableOnly;
+}
+
+export function setMarketAffordableFilter(on: boolean): void {
+  marketAffordableOnly = Boolean(on);
+}
+
+export function renderMarketAffordableToggleHtml(active = marketAffordableOnly): string {
+  return `
+    <div class="mkt-filter-bar">
+      <button
+        type="button"
+        class="mkt-filter-toggle${active ? ' active' : ''}"
+        data-mkt-filter-affordable="1"
+        aria-pressed="${active ? 'true' : 'false'}"
+      >${active ? '✓ 💰 Bisa Dibeli' : '💰 Bisa Dibeli'}</button>
+    </div>
+  `;
+}
+
+function bindMarketAffordableToggle(reopen: () => void): void {
+  document.querySelectorAll<HTMLButtonElement>('[data-mkt-filter-affordable]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sfx.playClick();
+      marketAffordableOnly = !marketAffordableOnly;
+      reopen();
+    });
+  });
+}
+
+function renderEmptyAffordableNotice(): string {
+  return `<div class="mkt-empty-filter">💰 Belum ada item yang bisa dibeli dengan saldo saat ini — ketuk <b>Bisa Dibeli</b> untuk menampilkan semua item.</div>`;
+}
+
 export interface MarketShopModalHost {
   currentState(): GameState;
   openModal(title: string, html: string): void;
@@ -86,13 +123,15 @@ export function openMarketSeedShopModal(host: MarketShopModalHost): void {
   const hotItem = getDailyHotItem(st.day, st);
   const keeper = getMarketKeeperDialogue(st.day, st.weather, 'seed');
 
-  const cropRows = GARDEN_CROP_LIST.map((crop) => {
+  const affordableOnly = marketAffordableOnly;
+  const cropRowsList = GARDEN_CROP_LIST.map((crop) => {
     const owned = stock[crop.id];
     const inSeason = st.testMode || isCropInSeason(crop, st.day, st.weather);
     const unitPrice = st.testMode ? 0 : applyMarketDailyPromoPrice(crop.seedCost, st.day, 'seed');
     const bulkPrice = unitPrice * 5;
     const canBuy1 = inSeason && (st.testMode || st.money >= unitPrice);
     const canBuy5 = inSeason && (st.testMode || st.money >= bulkPrice);
+    if (affordableOnly && !canBuy1) return '';
     const seasonBadge = crop.seasonLabel
       ? `<span style="margin-left:4px;padding:1px 6px;border-radius:999px;background:${inSeason ? '#fef3c7' : '#e2e8f0'};color:${inSeason ? '#92400e' : '#64748b'};font-size:10px;font-weight:700;">${crop.seasonLabel}${inSeason ? '' : ' · Tutup'}</span>`
       : '';
@@ -128,28 +167,15 @@ export function openMarketSeedShopModal(host: MarketShopModalHost): void {
         </div>
       </div>
     `;
-  }).join('');
+  }).filter(Boolean);
+  const cropRows = cropRowsList.join('');
 
   const fertPrice = st.testMode ? 0 : applyMarketDailyPromoPrice(FERTILIZER_PRICE, st.day, 'seed');
   const canFert1 = st.testMode || st.money >= fertPrice;
   const canFert3 = st.testMode || st.money >= fertPrice * 3;
-
-  host.openModal(
-    '🌱 Kios Bibit & Tani RT 04',
-    `
-      <div style="display:flex;flex-direction:column;gap:8px;">
-        ${renderMarketPromoBanner(st.day, 'seed')}
-        <div style="padding:6px 9px;border-radius:9px;background:${keeper.isFestivalCountdown ? '#fdf2f8' : '#f0fdfa'};border:1px solid ${keeper.isFestivalCountdown ? '#f9a8d4' : '#99f6e4'};font-size:11.5px;color:#134e4a;">
-          <b>${escapeHtml(keeper.speaker)}:</b> ${escapeHtml(keeper.quote)}
-        </div>
-        <div style="padding:6px 9px;border-radius:9px;background:#fff7ed;border:1px solid #fdba74;font-size:11.5px;color:#9a3412;">
-          🔥 <b>Papan Hot Item Bang Ucok Hari Ini:</b> ${hotItem.emoji} <b>${escapeHtml(hotItem.label)}</b> (+35% di Kotak Kirim!)
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#57534e;background:#fafaf9;border:1px solid #e7e5e4;border-radius:10px;padding:6px 10px;">
-          <span>Saldo: <b>${formatRupiah(st.money)}</b></span>
-          <span>Bawa bibit ke <b>Kebun &amp; Danau</b> untuk ditanam!</span>
-        </div>
-        ${cropRows}
+  const showFert = !affordableOnly || canFert1;
+  const fertCardHtml = showFert
+    ? `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:#fefce8;border:1px solid #fde68a;">
           <div style="min-width:0;">
             <div style="font-weight:800;font-size:13px;color:#854d0e;">
@@ -177,12 +203,35 @@ export function openMarketSeedShopModal(host: MarketShopModalHost): void {
             >+3</button>
           </div>
         </div>
+      `
+    : '';
+  const seedEmptyHtml = cropRowsList.length === 0 && !showFert ? renderEmptyAffordableNotice() : '';
+
+  host.openModal(
+    '🌱 Kios Bibit & Tani RT 04',
+    `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${renderMarketPromoBanner(st.day, 'seed')}
+        <div style="padding:6px 9px;border-radius:9px;background:${keeper.isFestivalCountdown ? '#fdf2f8' : '#f0fdfa'};border:1px solid ${keeper.isFestivalCountdown ? '#f9a8d4' : '#99f6e4'};font-size:11.5px;color:#134e4a;">
+          <b>${escapeHtml(keeper.speaker)}:</b> ${escapeHtml(keeper.quote)}
+        </div>
+        <div style="padding:6px 9px;border-radius:9px;background:#fff7ed;border:1px solid #fdba74;font-size:11.5px;color:#9a3412;">
+          🔥 <b>Papan Hot Item Bang Ucok Hari Ini:</b> ${hotItem.emoji} <b>${escapeHtml(hotItem.label)}</b> (+35% di Kotak Kirim!)
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#57534e;background:#fafaf9;border:1px solid #e7e5e4;border-radius:10px;padding:6px 10px;">
+          <span>Saldo: <b>${formatRupiah(st.money)}</b></span>
+          ${renderMarketAffordableToggleHtml(affordableOnly)}
+        </div>
+        ${cropRows}
+        ${fertCardHtml}
+        ${seedEmptyHtml}
         <button id="btn-market-seed-close" type="button" class="btn-secondary" style="width:100%;">
           Tutup
         </button>
       </div>
     `
   );
+  bindMarketAffordableToggle(() => openMarketSeedShopModal(host));
 
   document.querySelectorAll<HTMLButtonElement>('.market-buy-seed').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -305,16 +354,15 @@ export function openMarketFishingShopModal(host: MarketShopModalHost): void {
     ? `<div style="padding:6px 9px;border-radius:9px;background:#fef2f2;border:1px solid #fca5a5;font-size:11.5px;color:#b91c1c;font-weight:800;">🏷️ PROMO HARI INI: Diskon 15% untuk Umpan Pancing di ruko ini!</div>`
     : `<div style="padding:5px 9px;border-radius:9px;background:#f8fafc;border:1px solid #e2e8f0;font-size:11px;color:#475569;">🏷️ Promo Pasar Hari Ini (-15%): <b>${dailyPromo.emoji} ${escapeHtml(dailyPromo.shopName)}</b></div>`;
 
+  const affordableOnly = marketAffordableOnly;
   const baitStock = getFishingBaitStock(st);
-  const baitSectionHtml = `
-    <div style="padding:9px 10px;border-radius:10px;background:#f0fdf4;border:1px solid #86efac;display:flex;flex-direction:column;gap:6px;">
-      <div style="font-weight:800;font-size:12.5px;color:#166534;">🪱 Umpan Pancing Habis Pakai</div>
-      ${FISHING_BAIT_IDS.map((bid) => {
+  const baitRows = FISHING_BAIT_IDS.map((bid) => {
         const sp = FISHING_BAITS[bid];
         const unit = st.testMode ? 0 : applyMarketDailyPromoPrice(sp.price, st.day, 'fishing');
         const unit5 = unit * 5;
         const can1 = st.testMode || st.money >= unit;
         const can5 = st.testMode || st.money >= unit5;
+        if (affordableOnly && !can1) return '';
         return `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:#fff;border:1px solid #dcfce7;">
             <div style="flex:1;min-width:0;">
@@ -327,9 +375,18 @@ export function openMarketFishingShopModal(host: MarketShopModalHost): void {
             </div>
           </div>
         `;
-      }).join('')}
+      }).filter(Boolean).join('');
+  const baitSectionHtml = baitRows
+    ? `
+    <div style="padding:9px 10px;border-radius:10px;background:#f0fdf4;border:1px solid #86efac;display:flex;flex-direction:column;gap:6px;">
+      <div style="font-weight:800;font-size:12.5px;color:#166534;">🪱 Umpan Pancing Habis Pakai</div>
+      ${baitRows}
     </div>
-  `;
+  `
+    : '';
+  const showRodSection = !affordableOnly || canBuyStarter || canBuyPro;
+  const showBagSection = !affordableOnly || canBuyBag;
+  const fishEmptyHtml = !showRodSection && !baitSectionHtml && !showBagSection ? renderEmptyAffordableNotice() : '';
 
   host.openModal(
     '🎣 Toko Pancing & Tas RT 04',
@@ -342,19 +399,21 @@ export function openMarketFishingShopModal(host: MarketShopModalHost): void {
         <div style="padding:6px 9px;border-radius:9px;background:#fff7ed;border:1px solid #fdba74;font-size:11.5px;color:#9a3412;">
           🔥 <b>Hot Item Bang Ucok Hari Ini:</b> ${hotItem.emoji} <b>${escapeHtml(hotItem.label)}</b> (+35% di Kotak Kirim Kebun & Danau!)
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#57534e;background:#fafaf9;border:1px solid #e7e5e4;border-radius:10px;padding:6px 10px;">
-          <span>Saldo: <b>${formatRupiah(st.money)}</b></span>
-          <span>Joran: <b>${rodTier === 0 ? 'Belum Punya' : rodTier === 1 ? 'Pemula' : 'Pro ✨'}</b> · Tas: <b>Lv.${bag.level}</b></span>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#57534e;background:#fafaf9;border:1px solid #e7e5e4;border-radius:10px;padding:6px 10px;">
+          <span>Saldo: <b>${formatRupiah(st.money)}</b> · Tas: <b>${bag.used}/${bag.capacity}</b></span>
+          ${renderMarketAffordableToggleHtml(affordableOnly)}
         </div>
-        ${rodSectionHtml}
+        ${showRodSection ? rodSectionHtml : ''}
         ${baitSectionHtml}
-        ${bagSectionHtml}
+        ${showBagSection ? bagSectionHtml : ''}
+        ${fishEmptyHtml}
         <button id="btn-market-fish-close" type="button" class="btn-secondary" style="width:100%;">
           Tutup
         </button>
       </div>
     `
   );
+  bindMarketAffordableToggle(() => openMarketFishingShopModal(host));
 
   document.querySelectorAll<HTMLButtonElement>('.market-buy-bait').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -446,9 +505,13 @@ function renderMarketPromoBanner(day: number, category: MarketPromoCategoryId): 
   return `<div style="padding:5px 9px;border-radius:9px;background:#f8fafc;border:1px solid #e2e8f0;font-size:11px;color:#475569;">🏷️ Promo Diskon 15% Hari Ini: <b>${promo.emoji} ${escapeHtml(promo.shopName)}</b></div>`;
 }
 
-function renderMarketFurnitureRows(st: GameState, ids: readonly FurnitureType[]): string {
+export function renderMarketFurnitureRows(
+  st: GameState,
+  ids: readonly FurnitureType[],
+  affordableOnly = marketAffordableOnly
+): string {
   const promoCategory = getDailyMarketPromo(st.day).category;
-  return ids
+  const rows = ids
     .map((id) => {
       const spec = FURNITURE_CATALOG.find((c) => c.id === id);
       if (!spec) return '';
@@ -458,6 +521,7 @@ function renderMarketFurnitureRows(st: GameState, ids: readonly FurnitureType[])
       const unitPrice = applyMarketDailyPromoPrice(spec.price, st.day, cat);
       const cost1 = st.testMode ? 0 : unitPrice;
       const canBuy1 = st.money >= cost1;
+      if (affordableOnly && !canBuy1) return '';
       const priceLabel = isPromo
         ? `<s style="color:#94a3b8;">${formatRupiah(spec.price)}</s> <b style="color:#dc2626;">${formatRupiah(unitPrice)} (-15%)</b>`
         : `<b>${formatRupiah(unitPrice)}</b> (tanpa ongkir)`;
@@ -478,7 +542,8 @@ function renderMarketFurnitureRows(st: GameState, ids: readonly FurnitureType[])
         </div>
       `;
     })
-    .join('');
+    .filter(Boolean);
+  return rows.join('');
 }
 
 function bindMarketFurnitureBuyButtons(host: MarketShopModalHost, reopen: () => void): void {
@@ -510,19 +575,24 @@ function bindMarketFurnitureBuyButtons(host: MarketShopModalHost, reopen: () => 
 export function openMarketFurnitureShopModal(host: MarketShopModalHost): void {
   const st = host.currentState();
   const ids: readonly FurnitureType[] = ['kasur', 'kasur_mewah', 'meja', 'meja_bagus', 'lemari'];
+  const rowsHtml = renderMarketFurnitureRows(st, ids, marketAffordableOnly);
   const html = `
     <div style="margin-bottom:8px;">${renderMarketPromoBanner(st.day, 'furniture')}</div>
-    <p style="font-size:12.5px;color:#57534e;margin:0 0 10px;">
-      Beli furnitur <b>harga normal (0% ongkir)</b> langsung masuk stok gudang & siap dipasang di kamar KosKita! Saldo: <b>${formatRupiah(st.money)}</b>
-    </p>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;">
+      <p style="font-size:12.5px;color:#57534e;margin:0;">
+        Furnitur <b>0% ongkir</b> langsung masuk gudang! Saldo: <b>${formatRupiah(st.money)}</b>
+      </p>
+      ${renderMarketAffordableToggleHtml(marketAffordableOnly)}
+    </div>
     <div style="display:flex;flex-direction:column;gap:8px;">
-      ${renderMarketFurnitureRows(st, ids)}
+      ${rowsHtml || renderEmptyAffordableNotice()}
     </div>
     <div class="btn-row" style="margin-top:12px;">
       <button type="button" class="btn-secondary" id="btn-market-cat-close">Tutup</button>
     </div>
   `;
   host.openModal('🛋️ Toko Furnitur & Mebel RT 04', html);
+  bindMarketAffordableToggle(() => openMarketFurnitureShopModal(host));
   bindMarketFurnitureBuyButtons(host, () => openMarketFurnitureShopModal(host));
   document.getElementById('btn-market-cat-close')?.addEventListener('click', () => host.closeModal());
 }
@@ -530,6 +600,7 @@ export function openMarketFurnitureShopModal(host: MarketShopModalHost): void {
 /** 4. Toko Elektronik RT 04: kipas, ac, plus fasilitas elektronik (WiFi Pro, CCTV, Lift, Penyiram Otomatis). */
 export function openMarketElectronicsShopModal(host: MarketShopModalHost): void {
   const st = host.currentState();
+  const affordableOnly = marketAffordableOnly;
   const furnIds: readonly FurnitureType[] = ['kipas', 'ac'];
   const elecUpgradeIds: readonly GlobalUpgradeType[] = ['wifi_pro', 'dispenser_bersama', 'lift'];
   const upgRows = elecUpgradeIds
@@ -539,10 +610,14 @@ export function openMarketElectronicsShopModal(host: MarketShopModalHost): void 
       const owned = Boolean(st.upgrades[uid]);
       const needsBlockB = uid === 'lift' && (!st.upgrades.lahan_baru || !st.upgrades.lantai_2);
       const canBuy = !owned && !needsBlockB && (st.testMode || st.money >= upg.price);
+      if (affordableOnly && !canBuy) return '';
       return `
         <div class="card-row" style="justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;">
           <div style="flex:1;min-width:0;">
-            <div style="font-weight:700;font-size:13.5px;color:#1c1917;">${upg.name}</div>
+            <div style="font-weight:700;font-size:13.5px;color:#1c1917;">
+              ${upg.name}
+              <span class="pill-tag" style="margin-left:4px;">Stok: ${owned ? '1' : '0'}</span>
+            </div>
             <div style="font-size:11.5px;color:#57534e;">${upg.description}${needsBlockB ? ' (Butuh Blok B & Lt.2)' : ''}</div>
           </div>
           <button type="button" class="${owned ? 'btn-secondary' : 'btn-success'}" data-mkt-buy-upg="${uid}" ${canBuy ? '' : 'disabled'} style="padding:7px 12px;font-size:12px;white-space:nowrap;">
@@ -551,34 +626,48 @@ export function openMarketElectronicsShopModal(host: MarketShopModalHost): void 
         </div>
       `;
     })
+    .filter(Boolean)
     .join('');
 
   const sprinkler = TOOL_UPGRADE_CATALOG.autoSprinkler;
   const sprinklerOwned = isToolUpgradeOwned(st, 'autoSprinkler');
   const sprinklerCheck = canBuyToolUpgrade(st, 'autoSprinkler');
-
-  const html = `
-    <p style="font-size:12.5px;color:#57534e;margin:0 0 10px;">
-      Elektronik kamar & fasilitas pintar langsung aktif tanpa ongkir! Saldo: <b>${formatRupiah(st.money)}</b>
-    </p>
-    <div style="display:flex;flex-direction:column;gap:8px;">
-      ${renderMarketFurnitureRows(st, furnIds)}
-      ${upgRows}
+  const showSprinkler = !affordableOnly || (!sprinklerOwned && sprinklerCheck.ok);
+  const furnRows = renderMarketFurnitureRows(st, furnIds, affordableOnly);
+  const sprinklerHtml = showSprinkler
+    ? `
       <div class="card-row" style="justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;">
         <div style="flex:1;min-width:0;">
-          <div style="font-weight:700;font-size:13.5px;color:#1c1917;">${sprinkler.icon} ${sprinkler.name}</div>
+          <div style="font-weight:700;font-size:13.5px;color:#1c1917;">
+            ${sprinkler.icon} ${sprinkler.name}
+            <span class="pill-tag" style="margin-left:4px;">Stok: ${sprinklerOwned ? '1' : '0'}</span>
+          </div>
           <div style="font-size:11.5px;color:#57534e;">${sprinkler.description}</div>
         </div>
         <button type="button" class="${sprinklerOwned ? 'btn-secondary' : 'btn-success'}" id="btn-mkt-sprinkler" ${sprinklerOwned || !sprinklerCheck.ok ? 'disabled' : ''} style="padding:7px 12px;font-size:12px;white-space:nowrap;">
           ${sprinklerOwned ? 'Terpasang ✓' : formatRupiah(sprinkler.price)}
         </button>
       </div>
+    `
+    : '';
+  const allElecHtml = `${furnRows}${upgRows}${sprinklerHtml}` || renderEmptyAffordableNotice();
+
+  const html = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;">
+      <p style="font-size:12.5px;color:#57534e;margin:0;">
+        Elektronik kamar & fasilitas pintar (0% ongkir)! Saldo: <b>${formatRupiah(st.money)}</b>
+      </p>
+      ${renderMarketAffordableToggleHtml(affordableOnly)}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      ${allElecHtml}
     </div>
     <div class="btn-row" style="margin-top:12px;">
       <button type="button" class="btn-secondary" id="btn-market-cat-close">Tutup</button>
     </div>
   `;
   host.openModal('❄️ Toko Elektronik RT 04', html);
+  bindMarketAffordableToggle(() => openMarketElectronicsShopModal(host));
   bindMarketFurnitureBuyButtons(host, () => openMarketElectronicsShopModal(host));
   document.querySelectorAll<HTMLButtonElement>('[data-mkt-buy-upg]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -610,19 +699,24 @@ export function openMarketElectronicsShopModal(host: MarketShopModalHost): void 
 export function openMarketSanitationShopModal(host: MarketShopModalHost): void {
   const st = host.currentState();
   const ids: readonly FurnitureType[] = ['kloset', 'shower', 'wastafel'];
+  const rowsHtml = renderMarketFurnitureRows(st, ids, marketAffordableOnly);
   const html = `
     <div style="margin-bottom:8px;">${renderMarketPromoBanner(st.day, 'sanitation')}</div>
-    <p style="font-size:12.5px;color:#57534e;margin:0 0 10px;">
-      Perlengkapan kamar mandi <b>harga normal Pasar (0% ongkir)</b> langsung masuk stok gudang! Saldo: <b>${formatRupiah(st.money)}</b>
-    </p>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;">
+      <p style="font-size:12.5px;color:#57534e;margin:0;">
+        Perlengkapan kamar mandi <b>0% ongkir</b> masuk gudang! Saldo: <b>${formatRupiah(st.money)}</b>
+      </p>
+      ${renderMarketAffordableToggleHtml(marketAffordableOnly)}
+    </div>
     <div style="display:flex;flex-direction:column;gap:8px;">
-      ${renderMarketFurnitureRows(st, ids)}
+      ${rowsHtml || renderEmptyAffordableNotice()}
     </div>
     <div class="btn-row" style="margin-top:12px;">
       <button type="button" class="btn-secondary" id="btn-market-cat-close">Tutup</button>
     </div>
   `;
   host.openModal('🚿 Toko Sanitasi & K. Mandi RT 04', html);
+  bindMarketAffordableToggle(() => openMarketSanitationShopModal(host));
   bindMarketFurnitureBuyButtons(host, () => openMarketSanitationShopModal(host));
   document.getElementById('btn-market-cat-close')?.addEventListener('click', () => host.closeModal());
 }
@@ -630,12 +724,14 @@ export function openMarketSanitationShopModal(host: MarketShopModalHost): void {
 /** 6. Toko Cat, Dekor & Material RT 04: dekor kamar, tanaman halaman, cat luar, renovasi bangunan, tema & dekor taman. */
 export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): void {
   const st = host.currentState();
+  const affordableOnly = marketAffordableOnly;
   const decorIds: readonly FurnitureType[] = ['karpet', 'tanaman', 'poster'];
   const plantStock = st.plantStock ?? { bonsai: 0, maple: 0 };
   const plantRows = (['bonsai', 'maple'] as const)
     .map((kind) => {
       const price = DECOR_PLANT_PRICES[kind];
       const canBuy = st.testMode || st.money >= price;
+      if (affordableOnly && !canBuy) return '';
       return `
         <div class="card-row" style="justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;">
           <div style="flex:1;min-width:0;">
@@ -651,6 +747,7 @@ export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): voi
         </div>
       `;
     })
+    .filter(Boolean)
     .join('');
 
   const renovIds: readonly GlobalUpgradeType[] = [
@@ -668,10 +765,14 @@ export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): voi
       if (!upg) return '';
       const owned = Boolean(st.upgrades[uid]);
       const canBuy = !owned && (st.testMode || st.money >= upg.price);
+      if (affordableOnly && !canBuy) return '';
       return `
         <div class="card-row" style="justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;">
           <div style="flex:1;min-width:0;">
-            <div style="font-weight:700;font-size:13px;color:#1c1917;">🏗️ ${upg.name}</div>
+            <div style="font-weight:700;font-size:13px;color:#1c1917;">
+              🏗️ ${upg.name}
+              <span class="pill-tag" style="margin-left:4px;">Stok: ${owned ? '1' : '0'}</span>
+            </div>
             <div style="font-size:11.5px;color:#57534e;">${upg.description}</div>
           </div>
           <button type="button" class="${owned ? 'btn-secondary' : 'btn-success'}" data-mkt-buy-upg="${uid}" ${canBuy ? '' : 'disabled'} style="padding:6px 10px;font-size:12px;white-space:nowrap;">
@@ -680,6 +781,7 @@ export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): voi
         </div>
       `;
     })
+    .filter(Boolean)
     .join('');
 
   const extPaintBtns = EXTERIOR_PAINT_CATALOG.map((p) => {
@@ -701,12 +803,16 @@ export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): voi
     return `<button type="button" class="${owned ? 'btn-secondary' : 'btn-success'}" data-mkt-yard-decor="${d.id}" ${canBuy ? '' : 'disabled'} style="padding:6px 10px;font-size:11.5px;">${d.name}${owned ? ' ✓' : ` (${formatRupiah(d.price)})`}</button>`;
   }).join('');
 
+  const decorFurnRows = renderMarketFurnitureRows(st, decorIds, affordableOnly);
   const html = `
-    <p style="font-size:12.5px;color:#57534e;margin:0 0 10px;">
-      Dekor kamar, tanaman hias, cat luar, tema, & paket material renovasi langsung aktif (0% ongkir)! Saldo: <b>${formatRupiah(st.money)}</b>
-    </p>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;">
+      <p style="font-size:12.5px;color:#57534e;margin:0;">
+        Dekor, tanaman, cat, tema, & renovasi (0% ongkir)! Saldo: <b>${formatRupiah(st.money)}</b>
+      </p>
+      ${renderMarketAffordableToggleHtml(affordableOnly)}
+    </div>
     <div style="display:flex;flex-direction:column;gap:8px;">
-      ${renderMarketFurnitureRows(st, decorIds)}
+      ${decorFurnRows}
       ${plantRows}
       ${renovRows}
       <div class="card-row" style="flex-direction:column;align-items:stretch;gap:6px;padding:10px 12px;">
@@ -727,6 +833,7 @@ export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): voi
     </div>
   `;
   host.openModal('🎨 Toko Cat, Dekor & Material RT 04', html);
+  bindMarketAffordableToggle(() => openMarketDecorMaterialShopModal(host));
   bindMarketFurnitureBuyButtons(host, () => openMarketDecorMaterialShopModal(host));
   document.querySelectorAll<HTMLButtonElement>('[data-mkt-buy-plant]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -794,13 +901,18 @@ export function openMarketPetShopModal(host: MarketShopModalHost): void {
     { kind: 'cat', ico: '🐱', name: 'Kucing Kampung Oren', desc: 'Manja & bikin penghuni makin betah di halaman kos.', price: 350_000, owned: catOwned, ownedLabel: catNameSafe },
     { kind: 'dog', ico: '🐶', name: 'Anjing Kampung Setia', desc: 'Menjaga halaman kos & ramah menyapa penghuni.', price: 450_000, owned: dogOwned, ownedLabel: dogNameSafe },
   ];
+  const affordableOnly = marketAffordableOnly;
   const rows = petOffers
     .map((p) => {
       const canBuy = !p.owned && (st.testMode || st.money >= p.price);
+      if (affordableOnly && !canBuy) return '';
       return `
         <div class="card-row" style="justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;">
           <div style="flex:1;min-width:0;">
-            <div style="font-weight:700;font-size:13.5px;color:#1c1917;">${p.ico} ${p.name}</div>
+            <div style="font-weight:700;font-size:13.5px;color:#1c1917;">
+              ${p.ico} ${p.name}
+              <span class="pill-tag" style="margin-left:4px;">Stok: ${p.owned ? '1' : '0'}</span>
+            </div>
             <div style="font-size:11.5px;color:#57534e;">${p.desc}</div>
           </div>
           <button type="button" class="${p.owned ? 'btn-secondary' : 'btn-success'}" data-mkt-adopt-pet="${p.kind}" data-mkt-pet-price="${p.price}" ${canBuy ? '' : 'disabled'} style="padding:7px 12px;font-size:12px;white-space:nowrap;">
@@ -809,6 +921,7 @@ export function openMarketPetShopModal(host: MarketShopModalHost): void {
         </div>
       `;
     })
+    .filter(Boolean)
     .join('');
 
   const adoptedLabels = [catOwned ? `🐱 ${catNameSafe}` : '', dogOwned ? `🐶 ${dogNameSafe}` : '']
@@ -816,17 +929,21 @@ export function openMarketPetShopModal(host: MarketShopModalHost): void {
     .join(', ');
 
   const html = `
-    <p style="font-size:12.5px;color:#57534e;margin:0 0 10px;">
-      ${adoptedLabels ? `Peliharaan di KosKita: <b>${adoptedLabels}</b>. ` : ''}Adopsi sahabat berbulu langsung di Pet Shop RT 04! Saldo: <b>${formatRupiah(st.money)}</b>
-    </p>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;">
+      <p style="font-size:12.5px;color:#57534e;margin:0;">
+        ${adoptedLabels ? `Peliharaan di KosKita: <b>${adoptedLabels}</b>. ` : ''}Adopsi langsung di Pet Shop RT 04! Saldo: <b>${formatRupiah(st.money)}</b>
+      </p>
+      ${renderMarketAffordableToggleHtml(affordableOnly)}
+    </div>
     <div style="display:flex;flex-direction:column;gap:8px;">
-      ${rows}
+      ${rows || renderEmptyAffordableNotice()}
     </div>
     <div class="btn-row" style="margin-top:12px;">
       <button type="button" class="btn-secondary" id="btn-market-cat-close">Tutup</button>
     </div>
   `;
   host.openModal('🐾 Pet Shop RT 04', html);
+  bindMarketAffordableToggle(() => openMarketPetShopModal(host));
   document.querySelectorAll<HTMLButtonElement>('[data-mkt-adopt-pet]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const kind = btn.dataset.mktAdoptPet === 'dog' ? 'dog' : 'cat';
