@@ -16,7 +16,8 @@ export function resolvePlayerCollisions(
   pos: MutablePoint,
   radius: number,
   colliders: AABB[],
-  state: GameState
+  state: GameState,
+  includeKosProps = true
 ): boolean {
   // Sleek circle-vs-AABB depenetration (2 passes) so Juragan glides smoothly around furniture & corners and NEVER gets stuck!
   const r = Math.min(radius, 0.25);
@@ -77,7 +78,7 @@ export function resolvePlayerCollisions(
     }
     // Hard circular push-out for the PLN utility poles along the street (mirrors
     // KosWorld poleXs/poleZ; pole radius up to 0.16) so the player walks around them.
-    if (playerFloor === 1) {
+    if (includeKosProps && playerFloor === 1) {
       for (let pi = 0; pi < PLN_POLE_XS.length; pi++) {
         const dxP = pos.x - PLN_POLE_XS[pi];
         const dzP = pos.z - PLN_POLE_Z;
@@ -93,7 +94,7 @@ export function resolvePlayerCollisions(
       }
     }
     // Hard circular push-out for Central Luxury Koi Pond (cx=7.45, cz=1.65, radius=2.55) so player can never clip inside
-    if (playerFloor === 1 && state.upgrades.kolam_mewah && state.upgrades.lahan_baru) {
+    if (includeKosProps && playerFloor === 1 && state.upgrades.kolam_mewah && state.upgrades.lahan_baru) {
       const dxK = pos.x - 7.45;
       const dzK = pos.z - 1.65;
       const distK = Math.hypot(dxK, dzK);

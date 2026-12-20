@@ -216,7 +216,7 @@ export function applyPlayerMovement(
   }
   host.playerPos.x = nextX;
   host.playerPos.z = nextZ;
-  resolvePlayerCollisions(host.playerPos, host.playerRadius, colliders, state);
+  resolvePlayerCollisions(host.playerPos, host.playerRadius, colliders, state, !host.customWalkBounds);
 
   if (host.customWalkBounds) {
     const b = host.customWalkBounds;
