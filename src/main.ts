@@ -597,11 +597,11 @@ class JuraganKosGame {
 
   /** Cek berkala apakah langit berubah cukup jauh untuk membangun ulang environment map. */
   private maybeRefreshEnvironmentMap(dt: number): void {
-    // Mode ringan (termasuk default Android): tanpa environment map dinamis.
-    if (this.graphicsLite) return;
+    // Mode ringan (termasuk default Android) atau saat di Lahan Kiri: tanpa refresh envMap kos utama.
+    if (this.graphicsLite || this.activeZone !== 'kos') return;
     this.envRefreshTimer -= dt;
     if (this.envRefreshTimer > 0) return;
-    this.envRefreshTimer = this.isMobileDevice ? 3 : 1.5;
+    this.envRefreshTimer = this.isMobileDevice ? 8 : 4;
     const sky = this.world.getSkyEnv();
     if (!sky) return;
     if (this.proceduralEnv.needsRefresh(sky)) {
@@ -676,12 +676,11 @@ class JuraganKosGame {
     this.updateHUD();
     this.bindUI();
 
-    if (this.isMobileDevice) {
-      // Prune shadow casting on small/late-loaded GLB decor meshes once after boot & late loads (no infinite 3s interval stutter!)
-      this.world.pruneMobileShadowCasters();
-      window.setTimeout(() => this.world.pruneMobileShadowCasters(), 2500);
-      window.setTimeout(() => this.world.pruneMobileShadowCasters(), 7000);
-    }
+    // Prune shadow casting on small/late-loaded static decor meshes once after boot & late loads
+    // (<0.75m mobile, <0.45m desktop; characters keep crisp shadows) — slashes shadow-pass draw calls!
+    this.world.pruneMobileShadowCasters();
+    window.setTimeout(() => this.world.pruneMobileShadowCasters(), 2500);
+    window.setTimeout(() => this.world.pruneMobileShadowCasters(), 7000);
   }
 
   private initViewportSync(): void {
@@ -5172,14 +5171,15 @@ class JuraganKosGame {
         this.renderer.shadowMap.needsUpdate = true;
       } else {
         // Aktor bergerak → segarkan shadow map berkala supaya bayangan tidak tertinggal.
-        const moved = this.world.hasMovingActors(this.controls.playerPos);
-        actorsMoving = moved;
-        // Pemain lari / bergerak cepat: refresh tiap frame supaya bayangan pemain
-        // tidak pernah tertinggal (semua perangkat).
         const playerStep = Math.hypot(
           this.controls.playerPos.x - prevPx,
           this.controls.playerPos.z - prevPz
         );
+        const moved =
+          this.activeZone === 'left_lot'
+            ? playerStep > 0.002
+            : this.world.hasMovingActors(this.controls.playerPos);
+        actorsMoving = moved;
         const rushing = this.started && (isSprintingNow || playerStep > 0.085);
         this.shadowActorRefreshTimer -= dt;
         if (moved && !photoModeNow && this.shadowActorRefreshTimer <= 0) {
@@ -5188,8 +5188,8 @@ class JuraganKosGame {
               ? 0.14
               : 0.25
             : rushing
-              ? 0
-              : 0.08;
+              ? 0.05
+              : 0.12;
           this.renderer.shadowMap.needsUpdate = true;
         }
       }

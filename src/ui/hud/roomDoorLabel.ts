@@ -150,7 +150,6 @@ export function updateRoomDoorLabel(host: RoomDoorLabelHost): void {
   // Jangkar label sedikit di atas daun pintu.
   bestObj.getWorldPosition(doorAnchor);
   doorAnchor.y += 1.15;
-  camera.updateMatrixWorld();
   doorNdc.copy(doorAnchor).project(camera);
 
   const w = host.stageWidth;

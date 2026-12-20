@@ -76,6 +76,7 @@ export class LeftLotZone {
   private rainPosAttr!: THREE.BufferAttribute;
   private snowPosAttr!: THREE.BufferAttribute;
   private activeWeather: LeftLotWeather = 'sunny';
+  private lastLightingBucket = -1;
   private snowPhase = 0;
 
   constructor() {
@@ -635,6 +636,11 @@ export class LeftLotZone {
     const isSnow = w === 'snow';
     const isNight = timeOfDay < 5.5 || timeOfDay >= 19.2;
     const isDusk = (timeOfDay >= 16.8 && timeOfDay < 19.2) || (timeOfDay >= 5.5 && timeOfDay < 7.2);
+    const weatherCode = isRain ? 1 : isSnow ? 2 : 0;
+    const phaseCode = isNight ? 2 : isDusk ? 1 : 0;
+    const bucket = phaseCode * 3 + weatherCode;
+    if (bucket === this.lastLightingBucket) return;
+    this.lastLightingBucket = bucket;
 
     if (w !== this.activeWeather) {
       this.activeWeather = w;

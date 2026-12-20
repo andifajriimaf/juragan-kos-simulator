@@ -38,7 +38,7 @@ export interface KosBuildingHost {
   roofGroup: THREE.Group;
   wifiLedMat: THREE.MeshStandardMaterial;
   wifiAlertSprite: THREE.Sprite;
-  mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
+  mat(color: number, roughness?: number, map?: THREE.Texture, mutable?: boolean): THREE.MeshStandardMaterial;
   addBox(
     w: number,
     h: number,
@@ -73,7 +73,7 @@ export function buildKosBuildingMesh(host: KosBuildingHost): void {
   host.acModelGroups = [];
   host.basinModelGroups = [];
   host.chairModelGroups = [];
-  const wallCream = host.mat(0xffffff, 0.84, getKosWallTexture('klasik'));
+  const wallCream = host.mat(0xffffff, 0.84, getKosWallTexture('klasik'), true);
   host.starterWallMat = wallCream;
   const woodMat = host.mat(0xffffff, 0.74, makeWoodTexture('#8f5428', '#6b3b18'));
   const darkWoodMat = host.mat(0xffffff, 0.76, makeWoodTexture('#5e3418', '#42220d'));
@@ -85,10 +85,11 @@ export function buildKosBuildingMesh(host: KosBuildingHost): void {
   const verandaTileMat = host.mat(
     0xffffff,
     0.74,
-    makeWarmFloorTexture('#f3d4b8', '#ecc8a7', '#d4ad8c', 9, 2)
+    makeWarmFloorTexture('#f3d4b8', '#ecc8a7', '#d4ad8c', 9, 2),
+    true
   );
   host.starterVerandaMat = verandaTileMat;
-  const roofTileMat = host.mat(0xffffff, 0.72, getKosRoofTexture('klasik'));
+  const roofTileMat = host.mat(0xffffff, 0.72, getKosRoofTexture('klasik'), true);
   host.starterRoofMat = roofTileMat;
 
   buildKosBaseStructure(host, wallCream, innerFloorMat, verandaTileMat);
@@ -147,7 +148,7 @@ function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat:
   host.roofGroup.add(roofFront);
 
   // Sculpted 3D clay rib columns on front roof slope — share 1 geometry across all 25 ribs!
-  const ribMat = host.mat(0xd45a2c, 0.72);
+  const ribMat = host.mat(0xd45a2c, 0.72, undefined, true);
   host.starterRibMat = ribMat;
   const ribGeo = new THREE.CylinderGeometry(0.08, 0.095, 4.65, 8);
   for (let rx = -6.6; rx <= 6.6; rx += 0.55) {
@@ -159,7 +160,7 @@ function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat:
   }
 
   // Theme-tinted segmented ridge caps share one instance geometry and material.
-  const ridgeMat = host.mat(0x9e3514);
+  const ridgeMat = host.mat(0x9e3514, undefined, undefined, true);
   host.starterRidgeMat = ridgeMat;
 
   // Solid triangular gable end walls (dinding gunungan segitiga) on left & right
@@ -187,7 +188,7 @@ function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat:
   host.addBox(12.24, 0.22, 0.2, 0, 3.22, -10.65, wallCream, host.roofGroup);
 
   // Realistic Indonesian roof eaves: dark wood fascia board (lisplang) + metal rainwater gutter (talang) + corner downspouts!
-  const lisplangMat = host.mat(0x451a03, 0.78);
+  const lisplangMat = host.mat(0x451a03, 0.78, undefined, true);
   host.starterFasciaMat = lisplangMat;
   host.roofAccentTiles = addRoofAccentTiles(host.roofGroup, ridgeMat, lisplangMat);
   const gutterMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.42, metalness: 0.45 });

@@ -26,7 +26,7 @@ export interface BlockBExpansionHost {
   blockBRoofFasciaMat: THREE.MeshStandardMaterial | null;
   blockBRoofEdgeMat: THREE.MeshStandardMaterial | null;
   blockBRoofMetalMat: THREE.MeshStandardMaterial | null;
-  mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
+  mat(color: number, roughness?: number, map?: THREE.Texture, mutable?: boolean): THREE.MeshStandardMaterial;
   addBox(
     w: number,
     h: number,
@@ -134,7 +134,7 @@ export function buildBlockBExpansionGroup(
   host.blockBGroup.visible = false;
   const bx = 14.5;
   // Connecting paved yard courtyard from Blok A to Blok B — exact same paving tone & roughness so there is ZERO seam!
-  host.yardBMat = host.mat(0xffffff, 0.72, makeWarmFloorTexture('#cbb8a2', '#bfa991', '#9a8672', 6, 3));
+  host.yardBMat = host.mat(0xffffff, 0.72, makeWarmFloorTexture('#cbb8a2', '#bfa991', '#9a8672', 6, 3), true);
   const yardB = new THREE.Mesh(
     new THREE.PlaneGeometry(13.9, 7.2),
     host.yardBMat

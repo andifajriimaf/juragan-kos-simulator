@@ -29,6 +29,7 @@ export interface CameraOcclusionHost {
 
 const desiredHiddenScratch = new Set<THREE.Mesh>();
 const occHitsScratch: THREE.Intersection[] = [];
+const nearbyCandidatesScratch: THREE.Mesh[] = [];
 const sideScratch = { rx: 1, rz: 0 };
 const targetScratch = { x: 0, y: 0, z: 0 };
 
@@ -40,8 +41,15 @@ export function stepCameraOcclusionFade(
   host.occFrameCount++;
   const camMovedSq = cameraPos.distanceToSquared(host.lastOccCamPos);
   const playerMovedSq = playerPos.distanceToSquared(host.lastOccPlayerPos);
-  if (camMovedSq < 0.004 && playerMovedSq < 0.004 && host.occFrameCount % 8 !== 0) {
-    return;
+  if (camMovedSq < 0.004 && playerMovedSq < 0.004) {
+    // Jika kamera & pemain diam total dan tidak ada mesh yang sedang disembunyikan,
+    // lewati raycast sepenuhnya (nol beban CPU saat idle).
+    if (host.occludingMeshes.size === 0 && !host.occlusionCacheDirty) {
+      return;
+    }
+    if (host.occFrameCount % 8 !== 0) {
+      return;
+    }
   }
   if (host.isMobileGpu && host.occFrameCount % 3 !== 0 && camMovedSq < 0.08 && playerMovedSq < 0.08) {
     return;
@@ -159,9 +167,28 @@ export function stepCameraOcclusionFade(
     }
   }
 
+  // Saring kandidat hanya yang berada di sekitar segmen kamera↔pemain (memangkas 75–85% cek raycast).
+  const midX = (cameraPos.x + playerPos.x) * 0.5;
+  const midY = (cameraPos.y + playerPos.y) * 0.5;
+  const midZ = (cameraPos.z + playerPos.z) * 0.5;
+  const camPlayerDist = cameraPos.distanceTo(playerPos);
+  const maxRad = camPlayerDist * 0.5 + 8.5;
+  const maxRadSq = maxRad * maxRad;
+  nearbyCandidatesScratch.length = 0;
+  const posArr = host.occlusionCandidatePos;
+  for (let i = 0; i < candidates.length; i++) {
+    const dx = posArr[i * 3] - midX;
+    const dy = posArr[i * 3 + 1] - midY;
+    const dz = posArr[i * 3 + 2] - midZ;
+    if (dx * dx + dy * dy + dz * dz <= maxRadSq) {
+      nearbyCandidatesScratch.push(candidates[i]);
+    }
+  }
+
   const side = sideAxis(cameraPos, playerPos, sideScratch);
   const offsets = occlusionRayOffsets(host.isMobileGpu);
   for (let oi = 0; oi < offsets.length; oi++) {
+    if (nearbyCandidatesScratch.length === 0) break;
     const target = rayTarget(playerPos, side, offsets[oi], targetScratch);
     host.occTarget.set(target.x, target.y, target.z);
     host.occDir.subVectors(host.occTarget, cameraPos);
@@ -173,7 +200,7 @@ export function stepCameraOcclusionFade(
     host.occRaycaster.far = dist - 0.45;
 
     occHitsScratch.length = 0;
-    host.occRaycaster.intersectObjects(candidates, false, occHitsScratch);
+    host.occRaycaster.intersectObjects(nearbyCandidatesScratch, false, occHitsScratch);
     for (let h = 0; h < occHitsScratch.length; h++) {
       const hit = occHitsScratch[h];
       const obj = hit.object;

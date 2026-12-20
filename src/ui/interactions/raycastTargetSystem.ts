@@ -28,6 +28,9 @@ const benchForwardScratch = new THREE.Vector3();
 const benchQuatScratch = new THREE.Quaternion();
 const PET_INTERACT_MAX_DIST = 1.45;
 const DOOR_INTERACT_MAX_DIST = 1.55;
+let lastPromptVisible = false;
+let lastPromptText = '';
+let lastTouchText = '';
 
 function isPetKind(kind: InteractableInfo['kind']): boolean {
   return kind === 'pet_cat' || kind === 'pet_dog';
@@ -61,8 +64,11 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
   if (!host.started || host.modalOpen) {
     host.currentTarget = null;
     host.setInteractHighlight(null);
-    host.elPrompt.classList.add('hidden');
-    host.elTouchInteract.classList.add('hidden');
+    if (lastPromptVisible) {
+      lastPromptVisible = false;
+      host.elPrompt.classList.add('hidden');
+      host.elTouchInteract.classList.add('hidden');
+    }
     return;
   }
 
@@ -227,13 +233,24 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
           (dc.promotedStreetNpcIds?.includes(found.id) ?? false));
       if (doneToday) promptLabel = `${found.label} · Sudah hari ini`;
     }
-    host.elPromptLabel.textContent = promptLabel;
-    host.elPrompt.classList.remove('hidden');
-    const actionOnly = promptLabel.split(' (')[0].trim() || promptLabel;
-    host.elTouchInteract.textContent =
-      actionOnly.length > 26 ? `${actionOnly.slice(0, 25).trimEnd()}…` : actionOnly;
-    host.elTouchInteract.classList.remove('hidden');
-  } else {
+    if (promptLabel !== lastPromptText) {
+      lastPromptText = promptLabel;
+      host.elPromptLabel.textContent = promptLabel;
+      const actionOnly = promptLabel.split(' (')[0].trim() || promptLabel;
+      const touchText =
+        actionOnly.length > 26 ? `${actionOnly.slice(0, 25).trimEnd()}…` : actionOnly;
+      if (touchText !== lastTouchText) {
+        lastTouchText = touchText;
+        host.elTouchInteract.textContent = touchText;
+      }
+    }
+    if (!lastPromptVisible) {
+      lastPromptVisible = true;
+      host.elPrompt.classList.remove('hidden');
+      host.elTouchInteract.classList.remove('hidden');
+    }
+  } else if (lastPromptVisible) {
+    lastPromptVisible = false;
     host.elPrompt.classList.add('hidden');
     host.elTouchInteract.classList.add('hidden');
   }

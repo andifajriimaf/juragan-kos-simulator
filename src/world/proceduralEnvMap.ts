@@ -98,13 +98,31 @@ const ENV_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
+const MAX_CACHED_ENV_PHASES = 10;
+
+/**
+ * Kunci kuantisai kasar fase langit untuk cache PMREM.
+ * Hari ke-2, ke-3, dst. langsung mengambil tekstur dari cache (0 ms, nol stall GPU).
+ */
+export function quantizeSkyEnvKey(sky: SkyEnvParams): string {
+  const q = (v: number, step: number) => Math.round(v / step);
+  return (
+    `${q(sky.top.r, 0.08)},${q(sky.top.g, 0.08)},${q(sky.top.b, 0.08)}|` +
+    `${q(sky.horizon.r, 0.08)},${q(sky.horizon.g, 0.08)},${q(sky.horizon.b, 0.08)}|` +
+    `${q(sky.ground.r, 0.08)},${q(sky.ground.g, 0.08)},${q(sky.ground.b, 0.08)}|` +
+    `${q(sky.sunDir.x, 0.25)},${q(sky.sunDir.y, 0.25)},${q(sky.sunDir.z, 0.25)}|` +
+    `${q(sky.sunStrength, 0.25)}|${q(sky.warmBounceStrength, 0.2)}`
+  );
+}
+
 /**
  * Generator PMREM environment map prosedural yang ringan (tanpa file HDR eksternal).
- * Dibuat sekali saat startup, di-refresh hanya saat fase langit berubah jauh, dan
- * seluruh resource GPU di-dispose rapi saat cleanup.
+ * Menyimpan cache per fase langit (pagi/siang/sore/malam/hujan) agar transisi hari berikutnya
+ * tidak pernah memicu stall `pmrem.fromScene()` berulang, dan seluruh resource GPU di-dispose rapi.
  */
 export class ProceduralEnvMap {
   private envRT: THREE.WebGLRenderTarget | null = null;
+  private readonly envCache = new Map<string, THREE.WebGLRenderTarget>();
   private envScene: THREE.Scene | null = null;
   private envGeo: THREE.SphereGeometry | null = null;
   private envMat: THREE.ShaderMaterial | null = null;
@@ -157,9 +175,21 @@ export class ProceduralEnvMap {
       this.builtWarmBounce = sky.warmBounceStrength;
     }
 
+    const cacheKey = sky
+      ? quantizeSkyEnvKey(sky)
+      : 'default';
+    const cached = this.envCache.get(cacheKey);
+    if (cached) {
+      // LRU bump: pindahkan ke akhir agar fase yang sering dipakai tetap di cache.
+      this.envCache.delete(cacheKey);
+      this.envCache.set(cacheKey, cached);
+      this.envRT = cached;
+      return cached.texture;
+    }
+
     if (!this.envScene) {
       this.envScene = new THREE.Scene();
-      this.envGeo = new THREE.SphereGeometry(20, 24, 16);
+      this.envGeo = new THREE.SphereGeometry(20, 12, 8);
       this.envMat = new THREE.ShaderMaterial({
         side: THREE.BackSide,
         uniforms: {
@@ -191,14 +221,23 @@ export class ProceduralEnvMap {
     }
 
     const nextRT = this.pmrem.fromScene(this.envScene, 0.04);
-    const prevRT = this.envRT;
+    this.envCache.set(cacheKey, nextRT);
     this.envRT = nextRT;
-    prevRT?.dispose();
+    if (this.envCache.size > MAX_CACHED_ENV_PHASES) {
+      const oldestKey = this.envCache.keys().next().value;
+      if (oldestKey !== undefined && oldestKey !== cacheKey) {
+        this.envCache.get(oldestKey)?.dispose();
+        this.envCache.delete(oldestKey);
+      }
+    }
     return nextRT.texture;
   }
 
   public dispose(): void {
-    this.envRT?.dispose();
+    for (const rt of this.envCache.values()) {
+      rt.dispose();
+    }
+    this.envCache.clear();
     this.envRT = null;
     this.envGeo?.dispose();
     this.envGeo = null;

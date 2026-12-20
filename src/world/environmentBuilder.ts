@@ -25,7 +25,7 @@ export interface EnvironmentBuilderHost {
   roadTileMat: THREE.MeshStandardMaterial | null;
   yardFloorMat: THREE.MeshStandardMaterial | null;
   laundryExpansionLotGroup?: THREE.Group | null;
-  mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
+  mat(color: number, roughness?: number, map?: THREE.Texture, mutable?: boolean): THREE.MeshStandardMaterial;
   addBox(
     w: number,
     h: number,
@@ -124,7 +124,7 @@ function buildGrassAndDistant(host: EnvironmentBuilderHost): void {
 
 function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
   // Natural warm stone/paving courtyard (grounded outdoor tone — no bleached pastel glare!)
-  host.yardFloorMat = host.mat(0xffffff, 0.72, makeWarmFloorTexture('#cbb8a2', '#bfa991', '#9a8672', 7, 3));
+  host.yardFloorMat = host.mat(0xffffff, 0.72, makeWarmFloorTexture('#cbb8a2', '#bfa991', '#9a8672', 7, 3), true);
   const yardFloor = new THREE.Mesh(
     new THREE.PlaneGeometry(15.6, 7.2),
     host.yardFloorMat
