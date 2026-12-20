@@ -555,6 +555,8 @@ class JuraganKosGame {
     }, { signal: this.uiAbort.signal });
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
       this.world.scene.environment = null;
+      if (this.leftLotZone) this.leftLotZone.scene.environment = null;
+      if (this.marketZone) this.marketZone.scene.environment = null;
       this.proceduralEnv.dispose();
       this.rebuildEnvironmentMap(true);
       this.world.syncState(this.state);
@@ -629,6 +631,14 @@ class JuraganKosGame {
       // Fallback safely on restricted WebGL contexts
     } finally {
       syncSceneMetalnessFallback(this.world.scene);
+      const weather = this.state?.weather ?? 'sunny';
+      const hour = this.state?.timeOfDay;
+      if (this.leftLotZone) {
+        this.world.applySharedEnvironmentTo(this.leftLotZone.scene, hour, weather);
+      }
+      if (this.marketZone) {
+        this.world.applySharedEnvironmentTo(this.marketZone.scene, hour, weather);
+      }
     }
   }
 
@@ -5340,11 +5350,15 @@ class JuraganKosGame {
         this.leftLotZone.syncGarden(this.state.leftLotGarden);
       }
       this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
-      this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+      const zoneWeather = this.state.weather ?? 'sunny';
+      this.leftLotZone.syncLighting(this.state.timeOfDay, zoneWeather);
+      this.world.syncSharedEnvironmentIntensity(this.leftLotZone.scene, this.state.timeOfDay, zoneWeather);
       this.leftLotZone.update(photoModeNow ? 0 : dt, this.world.playerRoot);
     } else if (this.activeZone === 'market' && this.marketZone) {
       this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
-      this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+      const zoneWeather = this.state.weather ?? 'sunny';
+      this.marketZone.syncLighting(this.state.timeOfDay, zoneWeather);
+      this.world.syncSharedEnvironmentIntensity(this.marketZone.scene, this.state.timeOfDay, zoneWeather);
       this.marketZone.update(photoModeNow ? 0 : dt);
     } else {
       this.world.update(
@@ -6027,6 +6041,11 @@ class JuraganKosGame {
         this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
         this.leftLotZone.syncExpansion(ensureLeftLotExpansion(this.state));
         this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+        this.world.applySharedEnvironmentTo(
+          this.leftLotZone.scene,
+          this.state.timeOfDay,
+          this.state.weather ?? 'sunny'
+        );
         this.controls.customWalkBounds = this.leftLotZone.walkBounds;
         this.controls.customGroundY = (x, z) =>
           this.leftLotZone ? this.leftLotZone.getGroundY(x, z) : 0;
@@ -6040,6 +6059,11 @@ class JuraganKosGame {
         this.activeZone = 'market';
         this.marketZone.scene.add(this.world.playerRoot);
         this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+        this.world.applySharedEnvironmentTo(
+          this.marketZone.scene,
+          this.state.timeOfDay,
+          this.state.weather ?? 'sunny'
+        );
         this.controls.customWalkBounds = this.marketZone.walkBounds;
         this.controls.customGroundY = null;
         this.controls.playerPos.set(-14.6, 0, 6.1);

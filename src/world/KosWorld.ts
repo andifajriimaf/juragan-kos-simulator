@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { GRAPHICS_PRESETS, type GraphicsPresetId } from '../game/core/graphicsPreset';
 import { createGltfLoader } from './gltfLoader';
-import type { SkyEnvParams } from './proceduralEnvMap';
+import { syncSceneMetalnessFallback, type SkyEnvParams } from './proceduralEnvMap';
+import { computeLighting, computeMorningMist, type MistWeather } from './lighting';
+import { computeAtmosphereColors } from './atmosphereColors';
 import { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './tenantModels';
 import { disposeBadgeTextures, makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox2D, tagInteractable } from './kosUtils';
 import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion';
@@ -1663,6 +1665,8 @@ export class KosWorld {
       set neighborRoofSnowCaps(v) { self.neighborRoofSnowCaps = v; },
       get neighborRoofRunoff() { return self.neighborRoofRunoff; },
       set neighborRoofRunoff(v) { self.neighborRoofRunoff = v; },
+      porchBulbMats: this.porchBulbMats,
+      porchLights: this.porchLights,
       addRainWetExt: (mat) => self.addRainWetExt(mat),
       mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
@@ -3841,6 +3845,57 @@ export class KosWorld {
       this.skyEnvCache.warmBounceStrength = this.weatherSky.warmBounceStrength;
     }
     return this.skyEnvCache;
+  }
+
+  /** Ambil intensitas pantulan lingkungan (PMREM) aktif agar zona samping bisa berbagi tanpa membuat PMREM baru. */
+  public getEnvironmentIntensity(): number {
+    const envScene = this.scene as THREE.Scene & { environmentIntensity?: number };
+    const v = envScene.environmentIntensity;
+    return typeof v === 'number' && Number.isFinite(v) ? v : 0.35;
+  }
+
+  /**
+   * Bagikan PMREM `scene.environment` milik KosWorld ke scene zona samping (0 VRAM tambahan),
+   * selaraskan `environmentIntensity`, dan terapkan fallback metalness aman jika envMap belum siap.
+   */
+  public applySharedEnvironmentTo(
+    targetScene: THREE.Scene,
+    timeOfDay?: number,
+    weather: MistWeather = 'sunny'
+  ): void {
+    targetScene.environment = this.scene.environment;
+    this.syncSharedEnvironmentIntensity(targetScene, timeOfDay, weather);
+    syncSceneMetalnessFallback(targetScene);
+  }
+
+  /**
+   * Perbarui `environmentIntensity` scene zona samping mengikuti jam & cuaca secara ringan (zero-alloc,
+   * tanpa traverse seluruh scene tiap frame).
+   */
+  public syncSharedEnvironmentIntensity(
+    targetScene: THREE.Scene,
+    timeOfDay?: number,
+    weather: MistWeather = 'sunny'
+  ): void {
+    let intensity = this.getEnvironmentIntensity();
+    if (typeof timeOfDay === 'number' && Number.isFinite(timeOfDay)) {
+      const isRaining = weather === 'rain';
+      const isSnow = weather === 'snow';
+      const light = computeLighting(timeOfDay, isRaining);
+      const mist = computeMorningMist(timeOfDay, weather);
+      intensity = computeAtmosphereColors(
+        light.phase,
+        light.t,
+        light.sunIntensity,
+        isRaining,
+        mist,
+        isSnow
+      ).envIntensity;
+    }
+    const envTarget = targetScene as THREE.Scene & { environmentIntensity?: number };
+    if (envTarget.environmentIntensity !== intensity) {
+      envTarget.environmentIntensity = intensity;
+    }
   }
 
   private updateCloudMatrices() {
