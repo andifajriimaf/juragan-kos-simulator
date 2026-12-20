@@ -117,6 +117,24 @@ test('CapacitorFilesystemStorageAdapter: persist ke Directory.Data, tahan iOS ev
   assert.equal(recovered.getItem(SAVE_KEY), null);
   assert.equal(files.has(`koskita-saves/${encodeURIComponent(SAVE_KEY)}.json`), false);
 
+  // Bila tulis native sempat gagal sehingga localStorage lebih baru, hydrate() tidak boleh rollback ke file lama.
+  const staleFs = makeMockFilesystem();
+  staleFs.files.set(
+    `koskita-saves/${encodeURIComponent(SAVE_KEY)}.json`,
+    JSON.stringify({ schemaVersion: 3, savedAt: 1000, state: '{"day":2}' })
+  );
+  const newerLocal = makeMockStorage();
+  const newerRaw = JSON.stringify({ schemaVersion: 3, savedAt: 5000, state: '{"day":8}' });
+  newerLocal.setItem(SAVE_KEY, newerRaw);
+  const guarded = new CapacitorFilesystemStorageAdapter({
+    filesystem: staleFs.bridge,
+    fallbackStorage: newerLocal,
+  });
+  await guarded.hydrate();
+  await guarded.flushPendingWrites();
+  assert.equal(guarded.getItem(SAVE_KEY), newerRaw);
+  assert.equal(staleFs.files.get(`koskita-saves/${encodeURIComponent(SAVE_KEY)}.json`), newerRaw);
+
   // Migrasi satu arah: Directory.Data kosong tetapi localStorage lama punya save.
   const legacyStorage = makeMockStorage();
   legacyStorage.setItem(SAVE_KEY, '{"day":5}');

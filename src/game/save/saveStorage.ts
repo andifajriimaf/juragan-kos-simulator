@@ -106,6 +106,17 @@ function fileNameToKey(fileName: string): string | null {
   }
 }
 
+/** Baca `savedAt` dari envelope SaveManager / wrapper slot untuk mencegah file lama menimpa salinan lebih baru. */
+function extractSavedAt(raw: string | null): number {
+  if (!raw) return 0;
+  try {
+    const parsed = JSON.parse(raw) as { savedAt?: unknown };
+    return typeof parsed?.savedAt === 'number' && Number.isFinite(parsed.savedAt) ? parsed.savedAt : 0;
+  } catch {
+    return 0;
+  }
+}
+
 /**
  * Adapter default untuk browser & GitHub Pages.
  * Membungkus `localStorage` dengan fallback memori aman bila storage diblokir oleh WebView.
@@ -318,13 +329,28 @@ export class CapacitorFilesystemStorageAdapter implements SaveStorageAdapter {
             encoding: NATIVE_ENCODING_UTF8,
           });
           if (typeof read.data === 'string') {
-            this.cache.set(key, read.data);
             loadedAny = true;
+            let fallbackVal: string | null = null;
             if (this.fallbackStorage) {
               try {
-                this.fallbackStorage.setItem(key, read.data);
+                fallbackVal = this.fallbackStorage.getItem(key);
               } catch {
-                // Abaikan bila kuota WebView terbatas
+                fallbackVal = null;
+              }
+            }
+            const nativeTs = extractSavedAt(read.data);
+            const fallbackTs = extractSavedAt(fallbackVal);
+            if (fallbackVal !== null && fallbackTs > nativeTs) {
+              // Salinan browser-storage lebih baru (mis. tulis native sebelumnya gagal): pertahankan & sinkronkan ulang ke Directory.Data.
+              this.setItem(key, fallbackVal);
+            } else {
+              this.cache.set(key, read.data);
+              if (this.fallbackStorage) {
+                try {
+                  this.fallbackStorage.setItem(key, read.data);
+                } catch {
+                  // Abaikan bila kuota WebView terbatas
+                }
               }
             }
           }
