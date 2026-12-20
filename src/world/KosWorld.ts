@@ -3069,7 +3069,7 @@ export class KosWorld {
       this.warungClosedBadge = this.warungTendaGroup.getObjectByName('warung_closed_badge') ?? null;
     }
     if (this.warungBuDewi) this.warungBuDewi.visible = isOpen;
-    if (this.warungEmbers) this.warungEmbers.visible = isOpen;
+    if (this.warungEmbers) this.warungEmbers.visible = isOpen && this.buDewiWalkState === 'present';
     if (this.warungClosedBadge) this.warungClosedBadge.visible = !isOpen;
     const tag = this.warungTendaGroup.userData.interactable as { label?: string } | undefined;
     if (tag) {
@@ -3723,6 +3723,9 @@ export class KosWorld {
       this._buDewiWalkHost = host;
     }
     updateBuDewiWalkState(host, dt, state);
+    if (this.warungEmbers) {
+      this.warungEmbers.visible = this.buDewiWalkState === 'present';
+    }
   }
 
   private _mobilePerfHost: MobilePerfHost | null = null;
@@ -3879,6 +3882,7 @@ export class KosWorld {
         get walkers() { return self.streetWalkers; },
         get talkingStreetNpcId() { return self.talkingStreetNpcId; },
         get animFrameParity() { return self.animFrameParity; },
+        get buDewiPresent() { return self.buDewiWalkState === 'present'; },
         rotateStreetWalker: (w: StreetWalkerEntity, spawnX: number) =>
           self.rotateStreetWalker(w as (typeof self.streetWalkers)[number], spawnX),
       };
