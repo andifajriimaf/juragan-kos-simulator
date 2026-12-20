@@ -509,9 +509,12 @@ body.cutscene-locked #camera-panel {
 
 #interact-prompt {
   position: fixed;
-  bottom: max(68px, calc(env(safe-area-inset-bottom) + 56px));
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px);
+  right: calc(max(16px, env(safe-area-inset-right)) + 76px);
+  left: auto;
+  transform: none;
+  max-width: min(320px, calc(100vw - 120px));
+  min-height: var(--touch-min);
   background: rgba(24, 18, 15, 0.9);
   color: #fffbeb;
   padding: 7px 15px;
@@ -525,6 +528,8 @@ body.cutscene-locked #camera-panel {
   z-index: 30;
   pointer-events: none;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
 }
 
@@ -739,7 +744,10 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   position: fixed;
   bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px);
   right: calc(max(16px, env(safe-area-inset-right)) + 76px);
+  left: auto;
+  transform: none;
   max-width: 230px;
+  min-height: var(--touch-min);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -798,13 +806,14 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
     height: 40px;
   }
   #touch-interact-btn {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 154px);
-    max-width: calc(100vw - 28px);
-    padding: 9px 16px;
-    font-size: 12.5px;
+    left: auto;
+    right: calc(max(12px, env(safe-area-inset-right)) + 64px);
+    transform: none;
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 68px);
+    max-width: min(210px, calc(100vw - 156px));
+    min-height: var(--touch-min);
+    padding: 8px 13px;
+    font-size: 12px;
   }
 }
 
@@ -8265,6 +8274,15 @@ body.auto-landscape-rotated > .cinematic-overlay {
   position: absolute !important;
 }
 
+body.auto-landscape-rotated #touch-interact-btn {
+  position: absolute;
+  left: auto;
+  right: calc(max(12px, env(safe-area-inset-right)) + 64px);
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 68px);
+  transform: none;
+  max-width: 210px;
+}
+
 body.auto-landscape-rotated .phone-device {
   width: clamp(212px, calc((100vw - 10px) * 0.57), 270px) !important;
   max-width: 88% !important;
@@ -8649,9 +8667,10 @@ body.reduce-motion *::after {
 
 #carry-plant-bar {
   position: fixed;
-  left: 50%;
-  bottom: 84px;
-  transform: translateX(-50%);
+  left: auto;
+  right: calc(max(16px, env(safe-area-inset-right)) + 76px);
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 130px);
+  transform: none;
   z-index: 82;
   display: flex;
   align-items: center;
@@ -8669,12 +8688,16 @@ body.reduce-motion *::after {
 
 body.auto-landscape-rotated > #carry-plant-bar {
   position: absolute !important;
-  bottom: 56px;
+  left: auto;
+  right: calc(max(12px, env(safe-area-inset-right)) + 64px);
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 122px);
+  transform: none;
 }
 
 #btn-place-carried-plant {
   border: none;
   border-radius: 10px;
+  min-height: var(--touch-min);
   padding: 7px 13px;
   background: linear-gradient(135deg, #22c55e, #15803d);
   color: #fff;
@@ -8686,6 +8709,7 @@ body.auto-landscape-rotated > #carry-plant-bar {
 #btn-cancel-carried-plant {
   border: 1px solid rgba(148, 163, 184, 0.45);
   border-radius: 10px;
+  min-height: var(--touch-min);
   padding: 7px 11px;
   background: rgba(30, 41, 59, 0.85);
   color: #cbd5e1;
@@ -10664,15 +10688,19 @@ body.controls-left-handed #hud-dock {
   right: auto !important;
   left: max(14px, env(safe-area-inset-left)) !important;
 }
-body.controls-left-handed #touch-interact-btn {
+body.controls-left-handed #touch-interact-btn,
+body.controls-left-handed #interact-prompt,
+body.controls-left-handed #carry-plant-bar {
   right: auto !important;
   left: calc(max(16px, env(safe-area-inset-left)) + 76px) !important;
   transform: none !important;
 }
-@media (max-width: 600px) {
-  body.controls-left-handed:not(.auto-landscape-rotated) #touch-interact-btn {
-    left: 50% !important;
+@media (max-width: 600px), (max-height: 520px) {
+  body.controls-left-handed #touch-interact-btn,
+  body.controls-left-handed #interact-prompt,
+  body.controls-left-handed #carry-plant-bar {
     right: auto !important;
-    transform: translateX(-50%) !important;
+    left: calc(max(12px, env(safe-area-inset-left)) + 64px) !important;
+    transform: none !important;
   }
 }
