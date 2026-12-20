@@ -5,6 +5,7 @@ import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { LeftLotZone } from './world/sideZone/leftLotScene';
 import { advanceLeftLotGardenDay, ensureLeftLotGarden } from './game/sideZone/gardenRules';
 import { openLeftLotGardenModal, type LeftLotGardenModalHost } from './ui/modals/leftLotGardenModal';
+import { openLeftLotFishingModal, type LeftLotFishingModalHost } from './ui/modals/leftLotFishingModal';
 import { getSeasonForDay, pickWeatherForSeason } from './game/core/seasons.ts';
 import {
   CameraDistancePreset,
@@ -2641,6 +2642,10 @@ class JuraganKosGame {
         openLeftLotGardenModal(this.leftLotGardenHost(), target.gardenPlotIndex ?? 0);
         break;
       }
+      case 'left_lot_fishing_spot': {
+        openLeftLotFishingModal(this.leftLotFishingHost());
+        break;
+      }
       case 'dispenser_galon': {
         performDispenserInteraction(this.kioskHost(), target);
         break;
@@ -3907,6 +3912,19 @@ class JuraganKosGame {
     };
   }
 
+  private leftLotFishingHost(): LeftLotFishingModalHost {
+    return {
+      currentState: () => this.state,
+      ensureRisk: () => this.ensureRisk(),
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      toast: (msg, variant) => this.toast(msg, variant),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      syncAndSave: () => this.syncAndSave(),
+      refreshPhone: () => this.phone.refresh(this.state),
+    };
+  }
+
   /** Bagian kelas yang dipakai siklus ganti hari (efek pagi, tagihan, staf, penghuni). */
   private advanceDayHost(): AdvanceDayHost {
     return {
@@ -5093,6 +5111,7 @@ class JuraganKosGame {
     if (this.activeZone === 'left_lot' && this.leftLotZone) {
       this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
       this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+      this.leftLotZone.update(photoModeNow ? 0 : dt);
     } else {
       this.world.update(
         photoModeNow ? 0 : dt,

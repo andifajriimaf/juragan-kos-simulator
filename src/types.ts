@@ -465,6 +465,17 @@ export interface LeftLotGardenState {
   totalHarvested: number;
 }
 
+export type FishingCatchId = 'lele' | 'nila' | 'gurame' | 'patin' | 'sepatu_tua';
+
+export interface LeftLotFishingState {
+  lastFishedDay: number;
+  castsToday: number;
+  totalCaught: number;
+  bestCatchId?: FishingCatchId | null;
+  pendingCatchId?: FishingCatchId | null;
+  pendingSweetSpot?: boolean;
+}
+
 export interface GameState {
   kosName: string;
   player: PlayerAppearance;
@@ -491,6 +502,8 @@ export interface GameState {
   warung?: WarungState;
   /** Kebun sayur mini di Lahan Kiri (opsional agar save lama tetap kompatibel). */
   leftLotGarden?: LeftLotGardenState;
+  /** Aktivitas mancing di sungai Lahan Kiri (opsional agar save lama tetap kompatibel). */
+  leftLotFishing?: LeftLotFishingState;
   wifiBroken: boolean;
   trashSpots: TrashSpotState[];
   pulledWeedIds?: string[];
@@ -670,7 +683,8 @@ export interface InteractableInfo {
     | 'weed'
     | 'zone_portal_left'
     | 'zone_portal_kos'
-    | 'left_lot_garden_plot';
+    | 'left_lot_garden_plot'
+    | 'left_lot_fishing_spot';
   label: string;
   roomIndex?: number;
   trashId?: string;
