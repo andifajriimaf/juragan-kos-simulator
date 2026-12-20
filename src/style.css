@@ -11206,3 +11206,19 @@ body.joy-size-large #joystick-knob {
   gap: 8px;
   padding: 12px 12px 10px;
 }
+
+
+.phone-ops-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid #fdba74;
+  background: #fff7ed;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}

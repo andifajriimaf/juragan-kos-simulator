@@ -294,6 +294,22 @@ export function renderOperationalSummaryCard(
     ? `<div class="phone-ops-mini-laundry">🧺 <b>${laundryDone} selesai</b> · <b>${laundryQueue} antre</b> · Deterjen <b>${detergentStock} pcs</b>${detergentStock < 8 ? ' ⚠️' : ''}</div>`
     : '';
 
+  // Ikon aksi kecil (satu baris) supaya kartu tetap mini tapi pintasan ke aplikasi HP tetap ada.
+  const quickBtns: string[] = [];
+  if (dueCount > 0) {
+    quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="billing" title="Tagihan (${dueCount})" aria-label="Buka Tagihan">💰</button>`);
+  }
+  if (complaintCount > 0 || unreadWa > 0) {
+    quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="wa" title="WhatsApp (${complaintCount > 0 ? `${complaintCount} keluhan` : unreadWa})" aria-label="Buka WhatsApp">💬</button>`);
+  }
+  if (bulkMaint.totalItems > 0) {
+    quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="rooms" title="Kamar perlu servis (${bulkMaint.totalItems})" aria-label="Buka Kamar Kos">🔧</button>`);
+  }
+  quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="tugas" title="Tugas & Album" aria-label="Buka Tugas & Album">📋</button>`);
+  if (hasLaundry && detergentStock < 8) {
+    quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="bank" title="Restok Deterjen" aria-label="Buka m-Banking">🧴</button>`);
+  }
+
   // Mini: satu strip ringkas saja supaya grid aplikasi di Beranda tidak terdorong ke bawah.
   return `
           <div class="phone-ops-card phone-ops-mini" data-ops-summary="1">
@@ -303,6 +319,7 @@ export function renderOperationalSummaryCard(
             <span class="phone-ops-mini-pill ${complaintCount > 0 ? 'danger' : 'ok'}" title="Keluhan aktif">🔧 ${complaintCount}</span>
             ${bulkMaint.totalItems > 0 ? `<span class="phone-ops-mini-pill warn" title="Kamar perlu servis">🛠 ${bulkMaint.totalItems}</span>` : ''}
             ${unreadWa > 0 ? `<span class="phone-ops-mini-pill" title="Pesan WA belum dibaca">💬 ${unreadWa}</span>` : ''}
+            ${quickBtns.join('')}
             ${laundryLine}
           </div>
         `;
