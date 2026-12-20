@@ -101,9 +101,9 @@ import { loadRealisticPropsWorld } from './realisticPropsLoader';
 import { buildBlockBRoofSnowCaps, buildKosRoofSnowCaps, updateSnowRoofCaps, type SnowRoofRefs } from './snowDeco';
 import { SeasonalFoliageSystem } from './seasonalFoliageSystem';
 import { OJOL_RIDER_SEAT_Y, updateOjolSystem, type OjolSystemHost } from './ojolSystem';
+import { syncOjolCourierActor, type OjolCourierSyncHost } from './ojolCourierSync';
 import { buildKosBuildingMesh, type KosBuildingHost } from './kosBuildingBuilder';
-import { setRoofAccentTheme, type RoofAccentTiles } from './roofAccentTiles';
-import { blockBRoofTrimFor } from './blockBRoofTrim';
+import { type RoofAccentTiles } from './roofAccentTiles';
 import { updateRoofRunoff, type RoofRunoffRefs } from './roofRunoff';
 import type { RoofEdgeLightRefs } from './roofEdgeLights';
 import { buildGardenLamps, type GardenLampRefs } from './gardenLamps';
@@ -130,6 +130,8 @@ import { buildLuxuryElevatorGroup } from './elevatorBuilder';
 import { buildCheapUpgradesGroup } from './cheapUpgradesBuilder';
 import { buildLuxuryFacadeGroup } from './luxuryFacadeBuilder';
 import { buildFloor2BlockAGroup } from './floor2Builder';
+import { buildStarterKumuhDetailsGroup } from './starterKumuhBuilder';
+import { syncLayoutFacadeState, type LayoutFacadeSyncHost } from './layoutFacadeSync';
 import {
   syncLaundryCustomersVisuals,
   type DepartingLaundryCustomerEntry,
@@ -146,11 +148,9 @@ import {
   PlayerAppearance,
   WallPaintId,
 } from '../types';
-import { EXTERIOR_PAINT_CATALOG, getWallPaint, KOS_THEME_CATALOG, roomHasBed } from '../data/data';
+import { getWallPaint, roomHasBed } from '../data/data';
 import { ALL_FURNITURE_TYPES } from '../game/core/furniture';
 import { recordRuntimeError } from '../game/core/errorLog';
-
-const CLASSIC_KOS_THEME = KOS_THEME_CATALOG.find((theme) => theme.id === 'klasik')!;
 
 function logAssetError(context: string, err: unknown): void {
   console.error(context, err);
@@ -177,13 +177,9 @@ function logAssetError(context: string, err: unknown): void {
 }
 
 import {
-  makeAbandonedWallTexture,
   makeAsphaltBumpTexture,
   makeAsphaltTexture,
-  makeCrackedCementTexture,
   makeGrassTexture,
-  getKosRoofTexture,
-  getKosWallTexture,
   makeWarmFloorTexture,
   makeWoodTexture,
 } from './stylized';
@@ -1771,212 +1767,29 @@ export class KosWorld {
     this.scene.add(g);
   }
 
+  /** Detail kos terbengkalai (Stage 1) & renovasi rapi (Stage 2) — isinya di `./starterKumuhBuilder.ts`. */
   private buildStarterKumuhDetails() {
-    // Stage 1 (Hari 1): Kosan Warisan Terbengkalai — plester kelupas bata, lumut, seng karat + terpal biru,
-    // palang jendela 103, papan miring pudar, sulur liar di tiang, semen retak, & rumput liar.
-    // Stage 2 (Cat Eksterior): Semua hilang -> starterRenovatedGroup (papan Tamu Wajib Lapor, keran air).
-    // Stage 3 (fasad_mewah): Kos Berkah Residence modern mewah!
-    if (this.starterWallMat) {
-      this.starterAbandonedWallTex = makeAbandonedWallTexture();
-      this.starterWallMat.map = this.starterAbandonedWallTex;
-      this.starterWallMat.needsUpdate = true;
-    }
-    if (this.starterVerandaMat) {
-      this.starterCleanVerandaTex = this.starterVerandaMat.map;
-      this.starterAbandonedVerandaTex = makeCrackedCementTexture();
-      this.starterVerandaMat.map = this.starterAbandonedVerandaTex;
-      this.starterVerandaMat.needsUpdate = true;
-    }
-
-    const mossMat = this.mat(0x45582e, 0.96);
-    const dampMat = this.mat(0x6b6356, 0.94);
-    const plasterMat = this.mat(0x8c857b, 0.92);
-    const rustMat = this.mat(0x7c3f23, 0.88);
-    const oldWoodMat = this.mat(0x6b4d33, 0.94);
-    const weedMat = this.mat(0x4b7028, 0.94);
-    const dryWeedMat = this.mat(0x827745, 0.95);
-    const vineMat = this.mat(0x3b5e26, 0.95);
-
-    // 1. Damp/moss water-damage stains & peeling plaster patches strictly on SOLID wall sections (NEVER across open doorways!)
-    const wallPatches: [number, number, number, number, number][] = [
-      [-5.68, 0.52, 0.45, 0.68, 0],
-      [-3.18, 0.46, 0.85, 0.56, 1],
-      [-2.02, 0.55, 0.48, 0.72, 0],
-      [0.82, 0.48, 0.85, 0.58, 0],
-      [2.02, 0.52, 0.48, 0.68, 1],
-      [4.82, 0.5, 0.85, 0.6, 0],
-      [5.68, 0.58, 0.42, 0.74, 1],
-      [-3.2, 2.38, 0.72, 0.38, 2],
-      [0.85, 2.42, 0.78, 0.38, 2],
-      [4.85, 2.35, 0.68, 0.4, 2],
-    ];
-    for (const [px, py, pw, ph, kind] of wallPatches) {
-      const m = kind === 0 ? mossMat : kind === 1 ? dampMat : plasterMat;
-      this.addBox(pw, ph, 0.04, px, py, -3.4, m, this.starterKumuhGroup, false, false);
-    }
-
-    // 2. Cracked/stained patches on front concrete veranda floor
-    for (const [vx, vz, vw, vd] of [
-      [-4.6, -2.0, 1.35, 0.85],
-      [-1.1, -2.45, 1.1, 0.7],
-      [2.6, -1.9, 1.4, 0.9],
-      [5.1, -2.6, 0.95, 0.75],
-    ]) {
-      this.addBox(vw, 0.02, vd, vx, 0.155, vz, dampMat, this.starterKumuhGroup, false, false);
-    }
-
-    // 3. Corrugated rusty zinc patches + faded blue leak tarp + moss patches on starter roof
-    const corrugatedTex = makeCanvasTexture(128, 128, (ctx, w, h) => {
-      ctx.fillStyle = '#7b8084';
-      ctx.fillRect(0, 0, w, h);
-      for (let x = 0; x < w; x += 8) {
-        ctx.fillStyle = x % 16 === 0 ? 'rgba(205,212,218,0.35)' : 'rgba(40,44,48,0.38)';
-        ctx.fillRect(x, 0, 4, h);
-      }
-      ctx.fillStyle = 'rgba(138,56,22,0.58)';
-      ctx.fillRect(12, 16, 52, 42);
-      ctx.fillRect(62, 62, 48, 38);
-      ctx.fillStyle = 'rgba(98,42,18,0.45)';
-      ctx.fillRect(24, 74, 34, 28);
+    const self = this;
+    buildStarterKumuhDetailsGroup({
+      scene: this.scene,
+      interactables: this.interactables,
+      roofGroup: this.roofGroup,
+      starterKumuhGroup: this.starterKumuhGroup,
+      starterRoofPatchGroup: this.starterRoofPatchGroup,
+      starterRenovatedGroup: this.starterRenovatedGroup,
+      starterWeedGroups: this.starterWeedGroups,
+      get starterWallMat() { return self.starterWallMat; },
+      get starterVerandaMat() { return self.starterVerandaMat; },
+      get starterAbandonedWallTex() { return self.starterAbandonedWallTex; },
+      set starterAbandonedWallTex(v) { self.starterAbandonedWallTex = v; },
+      get starterCleanVerandaTex() { return self.starterCleanVerandaTex; },
+      set starterCleanVerandaTex(v) { self.starterCleanVerandaTex = v; },
+      get starterAbandonedVerandaTex() { return self.starterAbandonedVerandaTex; },
+      set starterAbandonedVerandaTex(v) { self.starterAbandonedVerandaTex = v; },
+      mat: (color, roughness, map) => this.mat(color, roughness, map),
+      addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
+        this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
     });
-    const texturedZincMat = new THREE.MeshStandardMaterial({ map: corrugatedTex, roughness: 0.86, metalness: 0.22 });
-    const zincPatch = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.04, 1.75), texturedZincMat);
-    zincPatch.position.set(2.35, 4.13, -2.5);
-    zincPatch.rotation.set(0.34, 0, 0.03);
-    this.starterRoofPatchGroup.add(zincPatch);
-    const rustPatch = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.04, 1.45), texturedZincMat);
-    rustPatch.position.set(-3.35, 4.17, -2.55);
-    rustPatch.rotation.set(0.34, 0, -0.02);
-    this.starterRoofPatchGroup.add(rustPatch);
-    // Faded blue plastic tarp patched over roof leak
-    const tarpMat = new THREE.MeshStandardMaterial({ color: 0x2563a6, roughness: 0.78 });
-    const tarpPatch = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.038, 1.6), tarpMat);
-    tarpPatch.position.set(-0.6, 4.22, -2.75);
-    tarpPatch.rotation.set(0.34, 0, 0.04);
-    this.starterRoofPatchGroup.add(tarpPatch);
-    // Roof moss patches
-    const roofMoss1 = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.03, 1.15), mossMat);
-    roofMoss1.position.set(4.85, 4.02, -2.1);
-    roofMoss1.rotation.x = 0.34;
-    this.starterRoofPatchGroup.add(roofMoss1);
-    const roofMoss2 = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.03, 1.05), mossMat);
-    roofMoss2.position.set(-5.1, 3.98, -2.0);
-    roofMoss2.rotation.x = 0.34;
-    this.starterRoofPatchGroup.add(roofMoss2);
-    this.roofGroup.add(this.starterRoofPatchGroup);
-
-    // 4. Boarded wooden planks on Room 103 window + crooked faded "TERIMA KOS (LAMA KOSONG)" plaque (clear of WiFi router at x=-2!)
-    const board1 = this.addBox(1.06, 0.15, 0.045, 5.275, 1.6, -3.35, oldWoodMat, this.starterKumuhGroup, false, false);
-    board1.rotation.z = -0.16;
-    const board2 = this.addBox(1.0, 0.14, 0.045, 5.275, 1.92, -3.34, oldWoodMat, this.starterKumuhGroup, false, false);
-    board2.rotation.z = 0.11;
-
-    const oldSignTex = makeCanvasTexture(256, 128, (ctx, w, h) => {
-      ctx.fillStyle = '#c7beaa';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#5c4b3b';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(6, 6, w - 12, h - 12);
-      ctx.fillStyle = '#4a3c31';
-      ctx.font = 'bold 28px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('TERIMA KOS', w / 2, 54);
-      ctx.font = '600 20px sans-serif';
-      ctx.fillText('(LAMA KOSONG)', w / 2, 92);
-      ctx.fillStyle = 'rgba(72,62,48,0.34)';
-      ctx.fillRect(10, 82, 92, 38);
-      ctx.fillRect(162, 10, 82, 34);
-    });
-    const oldSign = this.addBox(
-      0.86,
-      0.42,
-      0.035,
-      2.0,
-      2.08,
-      -3.35,
-      new THREE.MeshStandardMaterial({ map: oldSignTex, roughness: 0.78 }),
-      this.starterKumuhGroup,
-      false,
-      false
-    );
-    oldSign.rotation.z = -0.15;
-
-    // 5. Creeping wild vines climbing the outer left & right veranda pillars
-    const vineGeo = new THREE.DodecahedronGeometry(0.14, 0);
-    for (const vx of [-6.0, 6.0]) {
-      for (let i = 0; i < 10; i++) {
-        const leaf = new THREE.Mesh(vineGeo, vineMat);
-        leaf.scale.setScalar(0.85 + (i % 3) * 0.22);
-        leaf.position.set(vx + Math.sin(i * 1.4) * 0.18, 0.34 + i * 0.26, -1.22 + Math.cos(i * 1.3) * 0.14);
-        this.starterKumuhGroup.add(leaf);
-      }
-    }
-
-    // 7. Wild weed clumps along veranda edge, front fence, & yard edges (bisa dicabut satu-satu ala Harvest Moon!)
-    const weedSpots: [number, number][] = [
-      [-5.7, -0.96], [-3.7, -0.98], [-1.6, -0.96], [1.8, -0.97], [4.5, -0.95], [6.1, -0.94],
-      [-6.2, 5.1], [-4.8, 5.25], [-2.4, 5.3], [2.8, 5.2], [5.1, 5.15], [6.4, 4.8],
-      [-6.5, 1.8], [-6.4, -0.4], [6.5, 1.4], [6.4, -0.6],
-    ];
-    const shortBladeGeo = new THREE.ConeGeometry(0.11, 0.34, 5);
-    const tallBladeGeo = new THREE.ConeGeometry(0.11, 0.48, 5);
-    weedSpots.forEach(([wx, wz], wIdx) => {
-      const weedId = `weed_${wIdx}`;
-      const weedGrp = new THREE.Group();
-      weedGrp.position.set(wx, 0, wz);
-      for (let i = 0; i < 3; i++) {
-        const blade = new THREE.Mesh(
-          i % 2 === 1 ? tallBladeGeo : shortBladeGeo,
-          i === 1 ? dryWeedMat : weedMat
-        );
-        blade.position.set((i - 1) * 0.12, 0.18, ((i * 7) % 3 - 1) * 0.09);
-        blade.rotation.z = (i - 1) * 0.24;
-        weedGrp.add(blade);
-      }
-      tagInteractable(weedGrp, {
-        id: weedId,
-        kind: 'weed',
-        weedId,
-        label: '🌿 Cabut Rumput Liar',
-      });
-      this.starterKumuhGroup.add(weedGrp);
-      this.starterWeedGroups.set(weedId, weedGrp);
-      this.interactables.push(weedGrp);
-    });
-
-    this.scene.add(this.starterKumuhGroup);
-
-    // Stage 2 (Cat Eksterior / Renovasi Rapi): tidy veranda details (shown once painted, before Fasad Mewah)
-    const cleanSignTex = makeCanvasTexture(256, 128, (ctx, w, h) => {
-      ctx.fillStyle = '#fef3c7';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(6, 6, w - 12, h - 12);
-      ctx.fillStyle = '#78350f';
-      ctx.font = 'bold 24px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('TAMU WAJIB LAPOR', w / 2, 54);
-      ctx.font = '600 18px sans-serif';
-      ctx.fillText('1x24 JAM · KOS BERKAH', w / 2, 92);
-    });
-    this.addBox(
-      0.86,
-      0.42,
-      0.035,
-      2.0,
-      2.08,
-      -3.35,
-      new THREE.MeshStandardMaterial({ map: cleanSignTex, roughness: 0.45 }),
-      this.starterRenovatedGroup,
-      false,
-      false
-    );
-    // Wall water faucet on far-left veranda wall
-    this.addBox(0.04, 0.62, 0.04, -5.58, 0.45, -3.36, this.mat(0x64748b, 0.55), this.starterRenovatedGroup, false, false);
-    this.addBox(0.04, 0.04, 0.15, -5.58, 0.74, -3.28, this.mat(0x334155, 0.4), this.starterRenovatedGroup, false, false);
-    this.starterRenovatedGroup.visible = false;
-    this.scene.add(this.starterRenovatedGroup);
   }
 
   private buildKosBuilding() {
@@ -2575,224 +2388,87 @@ export class KosWorld {
     this.syncOjolActor(state);
   }
 
+  private _layoutFacadeHost: LayoutFacadeSyncHost | null = null;
+
+  /** Sinkronisasi tata letak & fasad dari state — isinya di `./layoutFacadeSync.ts`. */
   private syncLayoutFacade(state: GameState) {
-    // Only rebuild architectural occlusion cache when actual building layout changes (avoids full-scene traversal freeze on trash clean!)
-    const yd = state.yardDecor || {};
-    const ydKey = Object.keys(yd).filter((k) => Boolean((yd as Record<string, boolean>)[k])).sort().join(',');
-    const layoutKey = `${state.upgrades.lantai_2 ? 1 : 0}|${state.upgrades.lahan_baru ? 1 : 0}|${state.upgrades.blok_b_lantai_2 ? 1 : 0}|${state.upgrades.taman_mewah ? 1 : 0}|${state.upgrades.kolam_mewah ? 1 : 0}|${state.upgrades.fasad_mewah ? 1 : 0}|${state.sideBusiness || ''}|${ydKey}`;
-    if (layoutKey !== this.lastOcclusionLayoutKey) {
-      this.lastOcclusionLayoutKey = layoutKey;
-      this.occlusionCacheDirty = true;
-      this.shadowDirty = true;
+    let host = this._layoutFacadeHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get lastOcclusionLayoutKey() { return self.lastOcclusionLayoutKey; },
+        set lastOcclusionLayoutKey(v) { self.lastOcclusionLayoutKey = v; },
+        get occlusionCacheDirty() { return self.occlusionCacheDirty; },
+        set occlusionCacheDirty(v) { self.occlusionCacheDirty = v; },
+        get shadowDirty() { return self.shadowDirty; },
+        set shadowDirty(v) { self.shadowDirty = v; },
+        get bedSheetTheme() { return self.bedSheetTheme; },
+        set bedSheetTheme(v) { self.bedSheetTheme = v; },
+        get currentKosName() { return self.currentKosName; },
+        get currentSideBusiness() { return self.currentSideBusiness; },
+        get tamanMewahGroup() { return self.tamanMewahGroup; },
+        get tamanLampsGroup() { return self.tamanLampsGroup; },
+        get kolamMewahGroup() { return self.kolamMewahGroup; },
+        get oldGardenBench() { return self.oldGardenBench; },
+        get gateBannerMesh() { return self.gateBannerMesh; },
+        get gateBannerPlaceholder() { return self.gateBannerPlaceholder; },
+        get kumuhDecalGroup() { return self.kumuhDecalGroup; },
+        get rakSepatuGroup() { return self.rakSepatuGroup; },
+        get rakSepatuFloor2Group() { return self.rakSepatuFloor2Group; },
+        get rakSepatuBlockBGroup() { return self.rakSepatuBlockBGroup; },
+        get rakSepatuBlockBFloor2Group() { return self.rakSepatuBlockBFloor2Group; },
+        get dispenserGroup() { return self.dispenserGroup; },
+        get jemuranGroup() { return self.jemuranGroup; },
+        get roofAccentTiles() { return self.roofAccentTiles; },
+        get starterKumuhGroup() { return self.starterKumuhGroup; },
+        get starterWeedGroups() { return self.starterWeedGroups; },
+        get starterRoofPatchGroup() { return self.starterRoofPatchGroup; },
+        get starterRenovatedGroup() { return self.starterRenovatedGroup; },
+        get fasadMewahGroup() { return self.fasadMewahGroup; },
+        get secondFloorGroup() { return self.secondFloorGroup; },
+        get roofGroup() { return self.roofGroup; },
+        get ceilingMesh() { return self.ceilingMesh; },
+        get resSignMesh() { return self.resSignMesh; },
+        get adjacentLotSign() { return self.adjacentLotSign; },
+        get blockBGroup() { return self.blockBGroup; },
+        get blockBSecondFloorGroup() { return self.blockBSecondFloorGroup; },
+        get blokBSignMesh() { return self.blokBSignMesh; },
+        get elevatorGroup() { return self.elevatorGroup; },
+        get skybridgeBackRailGroup() { return self.skybridgeBackRailGroup; },
+        get liftFloor2LandingGroup() { return self.liftFloor2LandingGroup; },
+        get blockBRoof() { return self.blockBRoof; },
+        get rightFenceMesh() { return self.rightFenceMesh; },
+        get laundryExpansionLotGroup() { return self.laundryExpansionLotGroup; },
+        get sideBusinessGroup() { return self.sideBusinessGroup; },
+        get starterWallMat() { return self.starterWallMat; },
+        get starterAbandonedWallTex() { return self.starterAbandonedWallTex; },
+        get exteriorFenceMat() { return self.exteriorFenceMat; },
+        get starterVerandaMat() { return self.starterVerandaMat; },
+        get starterCleanVerandaTex() { return self.starterCleanVerandaTex; },
+        get starterAbandonedVerandaTex() { return self.starterAbandonedVerandaTex; },
+        get starterRoofMat() { return self.starterRoofMat; },
+        get starterRibMat() { return self.starterRibMat; },
+        get starterRidgeMat() { return self.starterRidgeMat; },
+        get starterGutterMat() { return self.starterGutterMat; },
+        get starterFasciaMat() { return self.starterFasciaMat; },
+        get blockBRoofFasciaMat() { return self.blockBRoofFasciaMat; },
+        get blockBRoofEdgeMat() { return self.blockBRoofEdgeMat; },
+        get blockBRoofMetalMat() { return self.blockBRoofMetalMat; },
+        get sultanFx() { return self.sultanFx; },
+        syncCustomPlants: (list) => this.syncCustomPlants(list),
+        refreshBedSheets: (themeId) => this.refreshBedSheets(themeId),
+        syncYardDecor3D: (s) => this.syncYardDecor3D(s),
+        syncDramaBadge3D: (s) => this.syncDramaBadge3D(s),
+        setKosName: (name) => this.setKosName(name),
+        rebuildSideBusinessVisual: (type, laundryLuxury, kosName, cacheKey) =>
+          this.rebuildSideBusinessVisual(type, laundryLuxury, kosName, cacheKey),
+        syncLaundryVisuals: (s) => this.syncLaundryVisuals(s),
+        syncWarungTendaVisual: (s) => this.syncWarungTendaVisual(s),
+        syncWarungVisuals: (s) => this.syncWarungVisuals(s),
+      };
+      this._layoutFacadeHost = host;
     }
-    // Sync luxury & property expansion upgrades
-    const hasKolamMewah = Boolean(state.upgrades.kolam_mewah) && Boolean(state.upgrades.lahan_baru);
-    this.tamanMewahGroup.visible = Boolean(state.upgrades.taman_mewah) && !hasKolamMewah;
-    this.tamanLampsGroup.visible = Boolean(state.upgrades.taman_mewah);
-    this.kolamMewahGroup.visible = hasKolamMewah;
-    if (this.oldGardenBench) this.oldGardenBench.visible = !hasKolamMewah;
-    const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant);
-    const bannerUnlocked = state.tenantsServed > 0 || state.rooms.some((r) => r.tenant !== null);
-    if (this.gateBannerMesh) this.gateBannerMesh.visible = Boolean(state.bannerInstalled) && hasEmptyRoomForBanner;
-    if (this.gateBannerPlaceholder) {
-      this.gateBannerPlaceholder.name = 'gateBannerPlaceholder';
-      this.gateBannerPlaceholder.visible = bannerUnlocked && !state.bannerInstalled && hasEmptyRoomForBanner;
-    }
-    this.kumuhDecalGroup.visible =
-      !state.upgrades.fasad_mewah && (!state.exteriorPaint || state.exteriorPaint === 'default');
-    this.syncCustomPlants(state.customPlants ?? []);
-    const hasRakSepatu = Boolean(state.upgrades.rak_sepatu);
-    this.rakSepatuGroup.visible = hasRakSepatu;
-    this.rakSepatuFloor2Group.visible = hasRakSepatu;
-    this.rakSepatuBlockBGroup.visible = hasRakSepatu;
-    this.rakSepatuBlockBFloor2Group.visible = hasRakSepatu;
-    this.dispenserGroup.visible = Boolean(state.upgrades.dispenser_bersama);
-    // Jemuran deferred to a future update per user request
-    this.jemuranGroup.visible = false;
-    const hasLuxFacade = Boolean(state.upgrades.fasad_mewah);
-    const extPaint =
-      state.exteriorPaint && state.exteriorPaint !== 'default'
-        ? EXTERIOR_PAINT_CATALOG.find((p) => p.id === state.exteriorPaint)
-        : null;
-    const activeTheme =
-      state.kosTheme && state.kosTheme !== 'klasik'
-        ? KOS_THEME_CATALOG.find((t) => t.id === state.kosTheme)
-        : null;
-    // Warna sprei mengikuti tema kos aktif (motif tiap kamar tetap, tanpa tekstur baru)
-    const sheetTheme = state.kosTheme && state.kosTheme !== 'klasik' ? state.kosTheme : 'klasik';
-    if (sheetTheme !== this.bedSheetTheme) {
-      this.bedSheetTheme = sheetTheme;
-      this.refreshBedSheets(sheetTheme);
-      if (this.roofAccentTiles) setRoofAccentTheme(this.roofAccentTiles, sheetTheme);
-    }
-    // 3-stage progression: Stage 1 (abandoned) -> Stage 2 (painted/cleaned up) -> Stage 3 (fasad_mewah)
-    const isCleanedUp = hasLuxFacade || Boolean(extPaint) || Boolean(activeTheme);
-    const roofTrimTheme = activeTheme ?? (isCleanedUp ? CLASSIC_KOS_THEME : null);
-    this.fasadMewahGroup.visible = hasLuxFacade;
-    this.starterKumuhGroup.visible = !isCleanedUp;
-    const pulledWeeds = state.pulledWeedIds;
-    this.starterWeedGroups.forEach((grp, weedId) => {
-      grp.visible = !isCleanedUp && !(pulledWeeds && pulledWeeds.includes(weedId));
-    });
-    this.starterRoofPatchGroup.visible = !isCleanedUp;
-    this.starterRenovatedGroup.visible = isCleanedUp && !hasLuxFacade;
-    if (this.starterWallMat) {
-      const targetWallMap = !isCleanedUp
-        ? this.starterAbandonedWallTex
-        : getKosWallTexture(activeTheme?.id ?? 'klasik');
-      if (targetWallMap && this.starterWallMat.map !== targetWallMap) {
-        this.starterWallMat.map = targetWallMap;
-        this.starterWallMat.needsUpdate = true;
-      }
-      this.starterWallMat.color.setHex(
-        activeTheme ? activeTheme.wallHex : extPaint ? extPaint.hex : hasLuxFacade ? 0xffffff : 0xdad4c8
-      );
-      this.starterWallMat.roughness = activeTheme?.id === 'sultan' ? 0.45 : activeTheme?.id === 'japandi' ? 0.72 : 0.88;
-      this.starterWallMat.metalness = activeTheme?.id === 'sultan' ? 0.08 : 0.0;
-    }
-    if (this.exteriorFenceMat) {
-      const targetFenceMap = getKosWallTexture(activeTheme?.id ?? 'klasik');
-      if (targetFenceMap && this.exteriorFenceMat.map !== targetFenceMap) {
-        this.exteriorFenceMat.map = targetFenceMap;
-        this.exteriorFenceMat.needsUpdate = true;
-      }
-      this.exteriorFenceMat.color.setHex(
-        activeTheme ? activeTheme.wallHex : extPaint ? extPaint.hex : hasLuxFacade ? 0xf8fafc : 0xf0dfd0
-      );
-    }
-    if (this.starterVerandaMat) {
-      const targetVerandaMap = isCleanedUp ? this.starterCleanVerandaTex : this.starterAbandonedVerandaTex;
-      if (targetVerandaMap && this.starterVerandaMat.map !== targetVerandaMap) {
-        this.starterVerandaMat.map = targetVerandaMap;
-        this.starterVerandaMat.needsUpdate = true;
-      }
-      this.starterVerandaMat.color.setHex(activeTheme ? activeTheme.trimHex : isCleanedUp ? 0xffffff : 0xb8b3a8);
-      this.starterVerandaMat.roughness = activeTheme?.id === 'sultan' ? 0.38 : activeTheme?.id === 'japandi' ? 0.62 : 0.85;
-      this.starterVerandaMat.metalness = activeTheme?.id === 'sultan' ? 0.18 : 0.0;
-    }
-    if (this.starterRoofMat) {
-      const targetRoofMap = getKosRoofTexture(activeTheme?.id ?? 'klasik');
-      if (this.starterRoofMat.map !== targetRoofMap) {
-        this.starterRoofMat.map = targetRoofMap;
-        this.starterRoofMat.needsUpdate = true;
-      }
-      const roofTint =
-        activeTheme?.id === 'japandi'
-          ? 0xa66b3f
-          : activeTheme?.id === 'industrial'
-            ? 0x53565a
-            : activeTheme?.roofHex;
-      this.starterRoofMat.color.setHex(roofTint ?? (isCleanedUp ? 0xffffff : 0x7d604e));
-      this.starterRoofMat.roughness =
-        activeTheme?.id === 'sultan' ? 0.34 : activeTheme?.id === 'japandi' ? 0.52 : activeTheme?.id === 'industrial' ? 0.65 : 0.82;
-      this.starterRoofMat.metalness = activeTheme?.id === 'sultan' ? 0.28 : activeTheme?.id === 'minimalis' ? 0.12 : 0.04;
-    }
-    if (this.starterRibMat) {
-      this.starterRibMat.color.setHex(
-        roofTrimTheme ? (roofTrimTheme.ribHex ?? roofTrimTheme.trimHex) : isCleanedUp ? 0xd45a2c : 0x654533
-      );
-      this.starterRibMat.roughness = activeTheme?.id === 'sultan' ? 0.25 : activeTheme?.id === 'japandi' ? 0.5 : 0.78;
-      this.starterRibMat.metalness = activeTheme?.id === 'sultan' ? 0.62 : activeTheme?.id === 'industrial' ? 0.22 : 0.05;
-    }
-    if (this.starterRidgeMat) {
-      this.starterRidgeMat.color.setHex(roofTrimTheme?.ridgeHex ?? (isCleanedUp ? 0x9e3514 : 0x654533));
-      this.starterRidgeMat.roughness = activeTheme?.id === 'sultan' ? 0.25 : activeTheme?.id === 'japandi' ? 0.5 : 0.72;
-      this.starterRidgeMat.metalness = activeTheme?.id === 'sultan' ? 0.58 : activeTheme?.id === 'industrial' ? 0.18 : 0.05;
-    }
-    if (this.starterGutterMat) {
-      this.starterGutterMat.color.setHex(roofTrimTheme?.gutterHex ?? 0x64748b);
-      this.starterGutterMat.roughness = activeTheme?.id === 'sultan' ? 0.24 : 0.42;
-      this.starterGutterMat.metalness = activeTheme?.id === 'sultan' ? 0.72 : activeTheme?.id === 'japandi' ? 0.25 : 0.45;
-    }
-    if (this.starterFasciaMat) {
-      this.starterFasciaMat.color.setHex(roofTrimTheme?.fasciaHex ?? 0x451a03);
-      this.starterFasciaMat.roughness = activeTheme?.id === 'sultan' ? 0.32 : activeTheme?.id === 'japandi' ? 0.52 : 0.78;
-      this.starterFasciaMat.metalness = activeTheme?.id === 'sultan' ? 0.55 : activeTheme?.id === 'industrial' ? 0.16 : 0.04;
-    }
-    // Blok B: lisplang, tepi atap & aksen metal ikut tema kos yang sama dengan Blok A
-    if (roofTrimTheme) {
-      const blockBTrim = blockBRoofTrimFor(roofTrimTheme);
-      if (this.blockBRoofFasciaMat) {
-        this.blockBRoofFasciaMat.color.setHex(blockBTrim.fasciaHex);
-        this.blockBRoofFasciaMat.roughness = blockBTrim.fasciaRoughness;
-        this.blockBRoofFasciaMat.metalness = blockBTrim.fasciaMetalness;
-      }
-      if (this.blockBRoofEdgeMat) {
-        this.blockBRoofEdgeMat.color.setHex(blockBTrim.edgeHex);
-        this.blockBRoofEdgeMat.roughness = blockBTrim.edgeRoughness;
-        this.blockBRoofEdgeMat.metalness = blockBTrim.edgeMetalness;
-      }
-      if (this.blockBRoofMetalMat) {
-        this.blockBRoofMetalMat.color.setHex(blockBTrim.metalHex);
-        this.blockBRoofMetalMat.roughness = blockBTrim.metalRoughness;
-        this.blockBRoofMetalMat.metalness = blockBTrim.metalMetalness;
-      }
-    }
-    this.sultanFx.setState(
-      activeTheme?.id === 'sultan',
-      state.upgrades.lantai_2,
-      this.starterRibMat,
-      this.starterWallMat
-    );
-
-    // 3D Hiasan Halaman Late-Game (Kanopi Parkiran Motor & Gazebo Taman)
-    this.syncYardDecor3D(state);
-    // 3D Emosi Bubble Drama Sosial Antar Anak Kos
-    this.syncDramaBadge3D(state);
-    const hasFloor2 = Boolean(state.upgrades.lantai_2);
-    this.secondFloorGroup.visible = hasFloor2;
-    this.roofGroup.position.y = hasFloor2 ? 3.18 : 0;
-    this.ceilingMesh.position.y = hasFloor2 ? 6.4 : 3.22;
-    if (this.resSignMesh) {
-      this.resSignMesh.position.set(0, hasFloor2 ? 3.38 : 3.04, hasFloor2 ? -1.0 : -0.92);
-    }
-
-    const hasBlockB = Boolean(state.upgrades.lahan_baru);
-    const hasBlockBFloor2 = hasBlockB && Boolean(state.upgrades.blok_b_lantai_2);
-    this.adjacentLotSign.visible = !hasBlockB;
-    this.blockBGroup.visible = hasBlockB;
-    this.blockBSecondFloorGroup.visible = hasBlockBFloor2;
-    // Plang nama Blok B tertutup selama Blok B masih lantai 1.
-    if (this.blokBSignMesh) this.blokBSignMesh.visible = hasBlockBFloor2;
-    const hasLift = hasBlockB && Boolean(state.upgrades.lantai_2) && Boolean(state.upgrades.lift);
-    this.elevatorGroup.visible = hasLift;
-    this.skybridgeBackRailGroup.visible = !hasLift;
-    this.liftFloor2LandingGroup.visible = hasLift && !hasBlockBFloor2;
-    this.blockBRoof.position.y = hasBlockBFloor2 ? 3.18 : 0;
-    if (this.rightFenceMesh) {
-      this.rightFenceMesh.visible = !hasBlockB;
-    }
-
-    // Update custom Kos Name on gate & residence signboards
-    const nextKosName = (state.kosName || 'Kos Berkah').trim() || 'Kos Berkah';
-    if (nextKosName !== this.currentKosName) {
-      this.setKosName(nextKosName);
-    }
-
-    // Rebuild side business kiosk (front of Blok B for basic Laundry/Warung/Kios; dedicated adjacent-lot building AFTER `laundry_mewah`)
-    const sbType = state.sideBusiness || 'none';
-    const laundryLux = Boolean(state.upgrades.laundry_mewah);
-    const hasDedicatedLaundry = hasBlockB && sbType === 'laundry' && laundryLux;
-    if (this.laundryExpansionLotGroup) {
-      this.laundryExpansionLotGroup.visible = !hasDedicatedLaundry;
-    }
-    const sbKey =
-      sbType === 'laundry'
-        ? `laundry_${laundryLux ? 'lux' : 'std'}_${nextKosName}`
-        : sbType;
-    if (sbKey !== this.currentSideBusiness) {
-      if (sbType === 'laundry' && laundryLux) {
-        this.sideBusinessGroup.position.set(LAUNDRY_LOT.centerX, 0, LAUNDRY_LOT.centerZ);
-        this.sideBusinessGroup.rotation.y = 0;
-      } else {
-        this.sideBusinessGroup.position.set(19.65, 0, 2.55);
-        this.sideBusinessGroup.rotation.y = -Math.PI / 2;
-      }
-      this.rebuildSideBusinessVisual(sbType, laundryLux, nextKosName, sbKey);
-    }
-    this.syncLaundryVisuals(state);
-    this.syncWarungTendaVisual(state);
-    this.syncWarungVisuals(state);
+    syncLayoutFacadeState(host, state);
   }
 
   private syncPets(state: GameState) {
@@ -3452,101 +3128,42 @@ export class KosWorld {
     );
   }
 
+  private _ojolCourierHost: OjolCourierSyncHost | null = null;
+
+  /** Aktor kurir Ojol (datang/pulang) — isinya di `./ojolCourierSync.ts`. */
   private syncOjolActor(state: GameState) {
-    // Ojol Food/Package Delivery Courier — rides in on an Indonesian green matic scooter with rear thermal bag,
-    // parks outside the front gate, dismounts, opens the rear bag to take out the package, walks in, then rides away!
-    const ojolActive = Boolean(state.ojolOrder?.active && !state.ojolOrder.pickedUp);
-    if (ojolActive && !this.ojolRig && !this.ojolSpawning) {
-      this.ojolSpawning = true;
-      const ojolReqId = ++this.ojolReqId;
-      const orderLabel = state.ojolOrder.itemLabel;
-      const tName = state.ojolOrder.tenantName;
-      // Always ride in from the left along the north asphalt lane (dir = +1) so Ojol never rides against traffic or on the sidewalk!
-      const entryDir: -1 | 1 = -1;
-      quaterniusChars
-        .createAsync({
-          gender: 'male',
-          outfitStyle: 'hoodie',
-          bodyBuild: 48,
-          heightRatio: 52,
-          accessory: 'cap',
-          skinColor: 0xd9a066,
-          hairColor: 0x1c1917,
-          shirtColor: 0x16a34a, // Iconic Indonesian green Ojol jacket!
-          pantsColor: 0x1e293b,
-          isOjol: true,
-        })
-        .then((oj) => {
-          this.ojolSpawning = false;
-          if (ojolReqId !== this.ojolReqId) return;
-          const scooter = buildOjolScooterMesh((c, r) => this.mat(c, r));
-          const startX = -22.5;
-          const rideZ = 8.45; // Real asphalt road lane (sidewalk ends at z=7.72)!
-          const faceYaw = Math.PI / 2;
-          scooter.group.position.set(startX, 0.02, rideZ);
-          scooter.group.rotation.y = faceYaw;
-          // Bayangan kontak lembut di bawah motor ojol (ikut bergerak bersama motornya).
-          addPropContactShadow(scooter.group, 0, 0, 1.0);
-          this.scene.add(scooter.group);
-
-          // Driver sits on the scooter while riding in (package is still inside the rear bag!)
-          oj.group.position.set(startX - 0.12, OJOL_RIDER_SEAT_Y, rideZ);
-          oj.group.rotation.y = faceYaw;
-          oj.setWalking(false);
-          oj.setSitting(true);
-          oj.setRiding?.(true);
-          oj.setCarrying(false);
-
-          // Realistic kraft cardboard parcel / food box (hidden until driver opens the rear bag after parking!)
-          const pkgBox = createDetailedParcelMesh((c, r) => this.mat(c, r), 0.34, 0.24, 0.28);
-          pkgBox.position.set(0.0, 1.12, 0.34);
-          pkgBox.visible = false;
-          oj.group.add(pkgBox);
-          const badge = makeBadgeSprite('OJOL', '#16a34a');
-          badge.position.set(0, 2.2, 0);
-          oj.group.add(badge);
-          tagInteractable(oj.group, {
-            id: 'ojol_courier',
-            kind: 'ojol_courier',
-            label: `Terima ${orderLabel} (${tName})`,
-          });
-          this.scene.add(oj.group);
-          this.interactables.push(oj.group);
-          this.ojolRig = oj;
-          this.ojolScooter = scooter;
-          this.ojolPkgBox = pkgBox;
-          this.ojolBadge = badge;
-          this.ojolEntryDir = entryDir;
-          this.ojolPhase = 'riding_in';
-          this.ojolPhaseTimer = 0;
-        })
-        .catch(() => {
-          this.ojolSpawning = false;
-        });
-    } else if (!ojolActive && this.ojolRig) {
-      // Instead of disappearing, Ojol courier walks back out to his parked scooter, mounts up, & rides away!
-      this.removeInteractable(this.ojolRig.group);
-      if (this.ojolPkgBox) this.ojolPkgBox.visible = false;
-      if (this.ojolBadge) this.ojolBadge.visible = false;
-      this.ojolRig.setCarrying(false);
-      this.ojolRig.setSitting(false);
-      this.ojolRig.setRiding?.(false);
-      this.ojolRig.playGesture?.('nod', 0.8);
-      if (this.departingOjol) {
-        removeAndDispose(this.scene, this.departingOjol.rig.group);
-        if (this.departingOjol.scooter) removeAndDispose(this.scene, this.departingOjol.scooter.group);
-      }
-      this.departingOjol = {
-        rig: this.ojolRig,
-        scooter: this.ojolScooter,
-        stage: 0,
-        exitX: -this.ojolEntryDir * 24.0,
+    let host = this._ojolCourierHost;
+    if (!host) {
+      const self = this;
+      host = {
+        scene: this.scene,
+        interactables: this.interactables,
+        get ojolRig() { return self.ojolRig; },
+        set ojolRig(v) { self.ojolRig = v; },
+        get ojolScooter() { return self.ojolScooter; },
+        set ojolScooter(v) { self.ojolScooter = v; },
+        get ojolPkgBox() { return self.ojolPkgBox; },
+        set ojolPkgBox(v) { self.ojolPkgBox = v; },
+        get ojolBadge() { return self.ojolBadge; },
+        set ojolBadge(v) { self.ojolBadge = v; },
+        get ojolEntryDir() { return self.ojolEntryDir; },
+        set ojolEntryDir(v) { self.ojolEntryDir = v; },
+        get ojolSpawning() { return self.ojolSpawning; },
+        set ojolSpawning(v) { self.ojolSpawning = v; },
+        get ojolReqId() { return self.ojolReqId; },
+        set ojolReqId(v) { self.ojolReqId = v; },
+        get ojolPhase() { return self.ojolPhase; },
+        set ojolPhase(v) { self.ojolPhase = v; },
+        get ojolPhaseTimer() { return self.ojolPhaseTimer; },
+        set ojolPhaseTimer(v) { self.ojolPhaseTimer = v; },
+        get departingOjol() { return self.departingOjol; },
+        set departingOjol(v) { self.departingOjol = v; },
+        mat: (c, r, m) => this.mat(c, r, m),
+        removeInteractable: (obj) => this.removeInteractable(obj),
       };
-      this.ojolRig = null;
-      this.ojolScooter = null;
-      this.ojolPkgBox = null;
-      this.ojolBadge = null;
+      this._ojolCourierHost = host;
     }
+    syncOjolCourierActor(host, state);
   }
 
   private isUnderRoof(x: number, y: number, z: number, state: GameState): boolean {

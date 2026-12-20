@@ -1,0 +1,244 @@
+// Detail "Kos Warisan Terbengkalai" (Stage 1): plester kelupas, lumut, seng karat &
+// terpal biru di atap, papan jendela 103, papan "TERIMA KOS" pudar, sulur liar, &
+// rumput liar yang bisa dicabut. Ditambah detail Stage 2 (papan tamu + keran).
+// Dipisah dari KosWorld; host menyediakan grup, tekstur, & material factory.
+
+import * as THREE from 'three';
+import { makeCanvasTexture, tagInteractable } from './kosUtils';
+import { makeAbandonedWallTexture, makeCrackedCementTexture } from './stylized';
+
+/** Bagian KosWorld yang diisi oleh builder detail kumuh awal. */
+export interface StarterKumuhBuilderHost {
+  readonly scene: THREE.Scene;
+  readonly interactables: THREE.Object3D[];
+  readonly roofGroup: THREE.Group;
+  readonly starterKumuhGroup: THREE.Group;
+  readonly starterRoofPatchGroup: THREE.Group;
+  readonly starterRenovatedGroup: THREE.Group;
+  readonly starterWeedGroups: Map<string, THREE.Group>;
+  readonly starterWallMat: THREE.MeshStandardMaterial | null;
+  readonly starterVerandaMat: THREE.MeshStandardMaterial | null;
+  starterAbandonedWallTex: THREE.Texture | null;
+  starterCleanVerandaTex: THREE.Texture | null;
+  starterAbandonedVerandaTex: THREE.Texture | null;
+  mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
+  addBox(
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    material: THREE.Material,
+    parent?: THREE.Object3D,
+    castShadow?: boolean,
+    receiveShadow?: boolean
+  ): THREE.Mesh;
+}
+
+export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): void {
+  // Stage 1 (Hari 1): Kosan Warisan Terbengkalai — plester kelupas bata, lumut, seng karat + terpal biru,
+  // palang jendela 103, papan miring pudar, sulur liar di tiang, semen retak, & rumput liar.
+  // Stage 2 (Cat Eksterior): Semua hilang -> starterRenovatedGroup (papan Tamu Wajib Lapor, keran air).
+  // Stage 3 (fasad_mewah): Kos Berkah Residence modern mewah!
+  if (host.starterWallMat) {
+    host.starterAbandonedWallTex = makeAbandonedWallTexture();
+    host.starterWallMat.map = host.starterAbandonedWallTex;
+    host.starterWallMat.needsUpdate = true;
+  }
+  if (host.starterVerandaMat) {
+    host.starterCleanVerandaTex = host.starterVerandaMat.map;
+    host.starterAbandonedVerandaTex = makeCrackedCementTexture();
+    host.starterVerandaMat.map = host.starterAbandonedVerandaTex;
+    host.starterVerandaMat.needsUpdate = true;
+  }
+
+  const mossMat = host.mat(0x45582e, 0.96);
+  const dampMat = host.mat(0x6b6356, 0.94);
+  const plasterMat = host.mat(0x8c857b, 0.92);
+  const oldWoodMat = host.mat(0x6b4d33, 0.94);
+  const weedMat = host.mat(0x4b7028, 0.94);
+  const dryWeedMat = host.mat(0x827745, 0.95);
+  const vineMat = host.mat(0x3b5e26, 0.95);
+
+  // 1. Damp/moss water-damage stains & peeling plaster patches strictly on SOLID wall sections (NEVER across open doorways!)
+  const wallPatches: [number, number, number, number, number][] = [
+    [-5.68, 0.52, 0.45, 0.68, 0],
+    [-3.18, 0.46, 0.85, 0.56, 1],
+    [-2.02, 0.55, 0.48, 0.72, 0],
+    [0.82, 0.48, 0.85, 0.58, 0],
+    [2.02, 0.52, 0.48, 0.68, 1],
+    [4.82, 0.5, 0.85, 0.6, 0],
+    [5.68, 0.58, 0.42, 0.74, 1],
+    [-3.2, 2.38, 0.72, 0.38, 2],
+    [0.85, 2.42, 0.78, 0.38, 2],
+    [4.85, 2.35, 0.68, 0.4, 2],
+  ];
+  for (const [px, py, pw, ph, kind] of wallPatches) {
+    const m = kind === 0 ? mossMat : kind === 1 ? dampMat : plasterMat;
+    host.addBox(pw, ph, 0.04, px, py, -3.4, m, host.starterKumuhGroup, false, false);
+  }
+
+  // 2. Cracked/stained patches on front concrete veranda floor
+  for (const [vx, vz, vw, vd] of [
+    [-4.6, -2.0, 1.35, 0.85],
+    [-1.1, -2.45, 1.1, 0.7],
+    [2.6, -1.9, 1.4, 0.9],
+    [5.1, -2.6, 0.95, 0.75],
+  ]) {
+    host.addBox(vw, 0.02, vd, vx, 0.155, vz, dampMat, host.starterKumuhGroup, false, false);
+  }
+
+  // 3. Corrugated rusty zinc patches + faded blue leak tarp + moss patches on starter roof
+  const corrugatedTex = makeCanvasTexture(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#7b8084';
+    ctx.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 8) {
+      ctx.fillStyle = x % 16 === 0 ? 'rgba(205,212,218,0.35)' : 'rgba(40,44,48,0.38)';
+      ctx.fillRect(x, 0, 4, h);
+    }
+    ctx.fillStyle = 'rgba(138,56,22,0.58)';
+    ctx.fillRect(12, 16, 52, 42);
+    ctx.fillRect(62, 62, 48, 38);
+    ctx.fillStyle = 'rgba(98,42,18,0.45)';
+    ctx.fillRect(24, 74, 34, 28);
+  });
+  const texturedZincMat = new THREE.MeshStandardMaterial({ map: corrugatedTex, roughness: 0.86, metalness: 0.22 });
+  const zincPatch = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.04, 1.75), texturedZincMat);
+  zincPatch.position.set(2.35, 4.13, -2.5);
+  zincPatch.rotation.set(0.34, 0, 0.03);
+  host.starterRoofPatchGroup.add(zincPatch);
+  const rustPatch = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.04, 1.45), texturedZincMat);
+  rustPatch.position.set(-3.35, 4.17, -2.55);
+  rustPatch.rotation.set(0.34, 0, -0.02);
+  host.starterRoofPatchGroup.add(rustPatch);
+  // Faded blue plastic tarp patched over roof leak
+  const tarpMat = new THREE.MeshStandardMaterial({ color: 0x2563a6, roughness: 0.78 });
+  const tarpPatch = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.038, 1.6), tarpMat);
+  tarpPatch.position.set(-0.6, 4.22, -2.75);
+  tarpPatch.rotation.set(0.34, 0, 0.04);
+  host.starterRoofPatchGroup.add(tarpPatch);
+  // Roof moss patches
+  const roofMoss1 = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.03, 1.15), mossMat);
+  roofMoss1.position.set(4.85, 4.02, -2.1);
+  roofMoss1.rotation.x = 0.34;
+  host.starterRoofPatchGroup.add(roofMoss1);
+  const roofMoss2 = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.03, 1.05), mossMat);
+  roofMoss2.position.set(-5.1, 3.98, -2.0);
+  roofMoss2.rotation.x = 0.34;
+  host.starterRoofPatchGroup.add(roofMoss2);
+  host.roofGroup.add(host.starterRoofPatchGroup);
+
+  // 4. Boarded wooden planks on Room 103 window + crooked faded "TERIMA KOS (LAMA KOSONG)" plaque (clear of WiFi router at x=-2!)
+  const board1 = host.addBox(1.06, 0.15, 0.045, 5.275, 1.6, -3.35, oldWoodMat, host.starterKumuhGroup, false, false);
+  board1.rotation.z = -0.16;
+  const board2 = host.addBox(1.0, 0.14, 0.045, 5.275, 1.92, -3.34, oldWoodMat, host.starterKumuhGroup, false, false);
+  board2.rotation.z = 0.11;
+
+  const oldSignTex = makeCanvasTexture(256, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#c7beaa';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#5c4b3b';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.fillStyle = '#4a3c31';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('TERIMA KOS', w / 2, 54);
+    ctx.font = '600 20px sans-serif';
+    ctx.fillText('(LAMA KOSONG)', w / 2, 92);
+    ctx.fillStyle = 'rgba(72,62,48,0.34)';
+    ctx.fillRect(10, 82, 92, 38);
+    ctx.fillRect(162, 10, 82, 34);
+  });
+  const oldSign = host.addBox(
+    0.86,
+    0.42,
+    0.035,
+    2.0,
+    2.08,
+    -3.35,
+    new THREE.MeshStandardMaterial({ map: oldSignTex, roughness: 0.78 }),
+    host.starterKumuhGroup,
+    false,
+    false
+  );
+  oldSign.rotation.z = -0.15;
+
+  // 5. Creeping wild vines climbing the outer left & right veranda pillars
+  const vineGeo = new THREE.DodecahedronGeometry(0.14, 0);
+  for (const vx of [-6.0, 6.0]) {
+    for (let i = 0; i < 10; i++) {
+      const leaf = new THREE.Mesh(vineGeo, vineMat);
+      leaf.scale.setScalar(0.85 + (i % 3) * 0.22);
+      leaf.position.set(vx + Math.sin(i * 1.4) * 0.18, 0.34 + i * 0.26, -1.22 + Math.cos(i * 1.3) * 0.14);
+      host.starterKumuhGroup.add(leaf);
+    }
+  }
+
+  // 7. Wild weed clumps along veranda edge, front fence, & yard edges (bisa dicabut satu-satu ala Harvest Moon!)
+  const weedSpots: [number, number][] = [
+    [-5.7, -0.96], [-3.7, -0.98], [-1.6, -0.96], [1.8, -0.97], [4.5, -0.95], [6.1, -0.94],
+    [-6.2, 5.1], [-4.8, 5.25], [-2.4, 5.3], [2.8, 5.2], [5.1, 5.15], [6.4, 4.8],
+    [-6.5, 1.8], [-6.4, -0.4], [6.5, 1.4], [6.4, -0.6],
+  ];
+  const shortBladeGeo = new THREE.ConeGeometry(0.11, 0.34, 5);
+  const tallBladeGeo = new THREE.ConeGeometry(0.11, 0.48, 5);
+  weedSpots.forEach(([wx, wz], wIdx) => {
+    const weedId = `weed_${wIdx}`;
+    const weedGrp = new THREE.Group();
+    weedGrp.position.set(wx, 0, wz);
+    for (let i = 0; i < 3; i++) {
+      const blade = new THREE.Mesh(
+        i % 2 === 1 ? tallBladeGeo : shortBladeGeo,
+        i === 1 ? dryWeedMat : weedMat
+      );
+      blade.position.set((i - 1) * 0.12, 0.18, ((i * 7) % 3 - 1) * 0.09);
+      blade.rotation.z = (i - 1) * 0.24;
+      weedGrp.add(blade);
+    }
+    tagInteractable(weedGrp, {
+      id: weedId,
+      kind: 'weed',
+      weedId,
+      label: '🌿 Cabut Rumput Liar',
+    });
+    host.starterKumuhGroup.add(weedGrp);
+    host.starterWeedGroups.set(weedId, weedGrp);
+    host.interactables.push(weedGrp);
+  });
+
+  host.scene.add(host.starterKumuhGroup);
+
+  // Stage 2 (Cat Eksterior / Renovasi Rapi): tidy veranda details (shown once painted, before Fasad Mewah)
+  const cleanSignTex = makeCanvasTexture(256, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.fillStyle = '#78350f';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('TAMU WAJIB LAPOR', w / 2, 54);
+    ctx.font = '600 18px sans-serif';
+    ctx.fillText('1x24 JAM · KOS BERKAH', w / 2, 92);
+  });
+  host.addBox(
+    0.86,
+    0.42,
+    0.035,
+    2.0,
+    2.08,
+    -3.35,
+    new THREE.MeshStandardMaterial({ map: cleanSignTex, roughness: 0.45 }),
+    host.starterRenovatedGroup,
+    false,
+    false
+  );
+  // Wall water faucet on far-left veranda wall
+  host.addBox(0.04, 0.62, 0.04, -5.58, 0.45, -3.36, host.mat(0x64748b, 0.55), host.starterRenovatedGroup, false, false);
+  host.addBox(0.04, 0.04, 0.15, -5.58, 0.74, -3.28, host.mat(0x334155, 0.4), host.starterRenovatedGroup, false, false);
+  host.starterRenovatedGroup.visible = false;
+  host.scene.add(host.starterRenovatedGroup);
+}
