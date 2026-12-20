@@ -90,3 +90,14 @@ export function getContractShortLabel(contractType?: RentContractType): string {
   if (contractType === 'weekly') return 'Kontrak Mingguan';
   return 'Kontrak Bulanan';
 }
+
+/** Konversi tarif dasar 10-harian (bulanan) ke tarif per-siklus sesuai jenis kontrak aktif. */
+export function scaleMonthlyRentForContract(
+  baseMonthlyRent: number,
+  contractType?: RentContractType,
+  day = 1
+): number {
+  if (!contractType || contractType === 'monthly') return baseMonthlyRent;
+  const opt = buildRentContractOptions(baseMonthlyRent, day).find((o) => o.type === contractType);
+  return opt ? opt.cycleRent : baseMonthlyRent;
+}
