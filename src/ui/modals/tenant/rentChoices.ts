@@ -1,5 +1,5 @@
 import { formatRp as formatRupiah } from '../../../data/data.ts';
-import { finalizeBillingCycleForTenant } from '../../../game/economy/rentUpgrade.ts';
+import { computeRoomEffectiveRentForState, finalizeBillingCycleForTenant } from '../../../game/economy/rentUpgrade.ts';
 import { ECONOMY_CONFIG, politePayDelayDays } from '../../../data/economyConfig.ts';
 import {
   buildRentContractOptions,
@@ -57,7 +57,9 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
       },
     });
     if (t.contractType !== 'quarterly') {
-      const qOpt = buildRentContractOptions(rent, st.day).find((o) => o.type === 'quarterly');
+      const monthlyBaseForRenewal =
+        t.contractType === 'weekly' ? computeRoomEffectiveRentForState(st, room) : rent;
+      const qOpt = buildRentContractOptions(monthlyBaseForRenewal, st.day).find((o) => o.type === 'quarterly');
       if (qOpt) {
         choices.push({
           label: `Perpanjang Kontrak 3 Bulan DP (+${formatRupiah(qOpt.upfrontPayment)} cair di muka!)`,
