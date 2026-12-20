@@ -171,6 +171,7 @@ test('pejalan kaki tidak mampir beli di Warung Bu Dewi sebelum Bu Dewi sampai di
 
   const passing = makeWalker('w1', 4.7, 'walk');
   const approaching = makeWalker('w2', 4.7, 'to_warung');
+  approaching.rig.group.position.z = 17.1; // sudah setengah jalan menuju tenda warung
   const state = createInitialState();
   state.timeOfDay = 17.05; // jam buka, tapi Bu Dewi masih berjalan ke warung
 
