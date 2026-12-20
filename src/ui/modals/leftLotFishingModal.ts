@@ -82,6 +82,10 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
   document.getElementById('btn-fishing-cast')?.addEventListener('click', () => {
     startFishingMiniBar(host);
   });
+
+  if (fishing.pendingCatchId && FISHING_CATCHES[fishing.pendingCatchId]) {
+    renderCatchResult(host, fishing.pendingCatchId, Boolean(fishing.pendingSweetSpot), false);
+  }
 }
 
 function startFishingMiniBar(host: LeftLotFishingModalHost): void {
@@ -145,7 +149,8 @@ function startFishingMiniBar(host: LeftLotFishingModalHost): void {
 function renderCatchResult(
   host: LeftLotFishingModalHost,
   catchId: FishingCatchId,
-  sweetSpotHit: boolean
+  sweetSpotHit: boolean,
+  playIntroSfx = true
 ): void {
   const stage = document.getElementById('fishing-stage-area');
   if (!stage) return;
@@ -154,10 +159,12 @@ function renderCatchResult(
   const risk = host.ensureRisk();
   const warungStock = risk.warungSupplies ?? 0;
 
-  if (spec.isTrash) {
-    sfx.playAlert();
-  } else {
-    sfx.playCash();
+  if (playIntroSfx) {
+    if (spec.isTrash) {
+      sfx.playAlert();
+    } else {
+      sfx.playCash();
+    }
   }
 
   const badge = sweetSpotHit && !spec.isTrash

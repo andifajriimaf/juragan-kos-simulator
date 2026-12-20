@@ -472,6 +472,8 @@ export interface LeftLotFishingState {
   castsToday: number;
   totalCaught: number;
   bestCatchId?: FishingCatchId | null;
+  pendingCatchId?: FishingCatchId | null;
+  pendingSweetSpot?: boolean;
 }
 
 export interface GameState {

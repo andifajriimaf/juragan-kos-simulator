@@ -136,12 +136,23 @@ export function ensureLeftLotFishing(state: GameState): LeftLotFishingState {
   if (f.bestCatchId && !(f.bestCatchId in FISHING_CATCHES)) {
     f.bestCatchId = null;
   }
+  if (f.pendingCatchId && !(f.pendingCatchId in FISHING_CATCHES)) {
+    f.pendingCatchId = null;
+    f.pendingSweetSpot = false;
+  }
   return f;
 }
 
 export function canCastFishingLine(state: GameState): FishingCheckResult {
   const f = ensureLeftLotFishing(state);
   const remainingCasts = Math.max(0, FISHING_MAX_CASTS_PER_DAY - f.castsToday);
+  if (f.pendingCatchId) {
+    return {
+      ok: false,
+      reason: 'Klaim dulu hasil tangkapan sebelumnya.',
+      remainingCasts: state.testMode ? FISHING_MAX_CASTS_PER_DAY : remainingCasts,
+    };
+  }
   if (state.testMode) {
     return { ok: true, remainingCasts: FISHING_MAX_CASTS_PER_DAY };
   }
@@ -200,6 +211,8 @@ export function performFishingCast(
     f.castsToday += 1;
   }
   const catchSpec = rollFishingCatch(rngValue, sweetSpotHit);
+  f.pendingCatchId = catchSpec.id;
+  f.pendingSweetSpot = sweetSpotHit;
   if (!catchSpec.isTrash) {
     f.totalCaught += 1;
     const prevBest = f.bestCatchId ? FISHING_CATCHES[f.bestCatchId] : null;
@@ -225,6 +238,10 @@ export function resolveFishingCatch(
   if (mode === 'sell') {
     state.money += spec.sellPrice;
     state.totalEarned += spec.sellPrice;
+    if (state.leftLotFishing?.pendingCatchId === catchId) {
+      state.leftLotFishing.pendingCatchId = null;
+      state.leftLotFishing.pendingSweetSpot = false;
+    }
     return { ok: true, earned: spec.sellPrice, catchSpec: spec };
   }
   if (spec.isTrash || spec.warungPortions <= 0) {
@@ -233,5 +250,9 @@ export function resolveFishingCatch(
   const risk = state.risk ?? createDefaultRiskState();
   state.risk = risk;
   risk.warungSupplies = (risk.warungSupplies ?? 0) + spec.warungPortions;
+  if (state.leftLotFishing?.pendingCatchId === catchId) {
+    state.leftLotFishing.pendingCatchId = null;
+    state.leftLotFishing.pendingSweetSpot = false;
+  }
   return { ok: true, warungPortionsAdded: spec.warungPortions, catchSpec: spec };
 }

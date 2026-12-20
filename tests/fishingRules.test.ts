@@ -54,6 +54,8 @@ describe('fishingRules (Mancing Sungai Lahan Kiri)', () => {
     for (let i = 0; i < FISHING_MAX_CASTS_PER_DAY; i++) {
       const res = performFishingCast(st, 0.1, true);
       assert.equal(res.ok, true);
+      assert.ok(res.catchSpec);
+      assert.equal(resolveFishingCatch(st, res.catchSpec.id, 'sell').ok, true);
     }
     assert.equal(st.energy, 100 - FISHING_MAX_CASTS_PER_DAY * FISHING_ENERGY_COST);
     assert.equal(canCastFishingLine(st).ok, false);
@@ -82,6 +84,7 @@ describe('fishingRules (Mancing Sungai Lahan Kiri)', () => {
     assert.equal(trashCast.catchSpec?.id, 'sepatu_tua');
     assert.equal(ensureLeftLotFishing(st).totalCaught, 0);
     assert.equal(ensureLeftLotFishing(st).bestCatchId, null);
+    assert.equal(resolveFishingCatch(st, 'sepatu_tua', 'sell').ok, true);
 
     const fishCast = performFishingCast(st, 0.99, true); // gurame
     assert.equal(fishCast.ok, true);
@@ -106,5 +109,23 @@ describe('fishingRules (Mancing Sungai Lahan Kiri)', () => {
     // Sepatu tua tidak boleh masuk stok warung, tapi masih bisa dijual loak
     assert.equal(resolveFishingCatch(st, 'sepatu_tua', 'warung_stock').ok, false);
     assert.equal(resolveFishingCatch(st, 'sepatu_tua', 'sell').ok, true);
+  });
+
+  it('tangkapan yang belum diklaim tersimpan di pendingCatchId sampai dijual atau masuk stok Warung', () => {
+    const st = makeStubState();
+    const castRes = performFishingCast(st, 0.99, true);
+    assert.equal(castRes.ok, true);
+    assert.equal(castRes.catchSpec?.id, 'gurame');
+    assert.equal(ensureLeftLotFishing(st).pendingCatchId, 'gurame');
+    assert.equal(ensureLeftLotFishing(st).pendingSweetSpot, true);
+
+    // Tidak bisa lempar ulang sebelum tangkapan diklaim
+    assert.equal(canCastFishingLine(st).ok, false);
+    assert.equal(performFishingCast(st, 0.1, false).ok, false);
+
+    // Setelah diklaim, pendingCatchId bersih dan bisa mancing lagi
+    assert.equal(resolveFishingCatch(st, 'gurame', 'warung_stock').ok, true);
+    assert.equal(ensureLeftLotFishing(st).pendingCatchId, null);
+    assert.equal(canCastFishingLine(st).ok, true);
   });
 });
