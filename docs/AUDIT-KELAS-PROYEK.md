@@ -71,6 +71,9 @@ lalu dikeluarkan dengan pola yang sama:
    Tiap kelompok jadi satu modul `src/ui/...` atau `src/game/...` dengan host
    interface kecil; `main.ts` akhirnya tinggal konstruktor, wiring, dan loop.
 
+   Sudah keluar: `bindUI` (kini delegasi tipis ke binding per bagian: HUD, layar
+   judul, input dunia) & `updateAutoCloseDoors` (`src/ui/autoCloseDoors.ts`).
+
 ## Sisa pekerjaan `KosWorld`
 
 Sudah keluar ke modul kecil oleh agent lain: `feedback`, `rainWetness`,

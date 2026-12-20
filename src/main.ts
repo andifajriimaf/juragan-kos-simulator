@@ -175,6 +175,7 @@ import { launchWateringMinigame } from './ui/modals/wateringMinigame';
 import { launchBrewCoffeeMinigame } from './ui/modals/brewCoffeeMinigame';
 import { launchSweepCleanMinigame } from './ui/modals/sweepCleanMinigame';
 import { isPointInsideLaundryInterior, LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './world/laundryBounds';
+import { updateAutoCloseDoorsState, type AutoCloseDoorsHost } from './ui/autoCloseDoors';
 import type { LaundryCamView } from './controls/camera';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
@@ -5940,69 +5941,25 @@ class JuraganKosGame {
     }
   }
 
+  private _autoCloseDoorsHost: AutoCloseDoorsHost | null = null;
+
+  /** Tutup otomatis pintu kamar/mandi/laundry yang ditinggal — isinya di `./ui/autoCloseDoors.ts`. */
   private updateAutoCloseDoors() {
-    const px = this.controls.playerPos.x;
-    const py = this.controls.playerPos.y;
-    const pz = this.controls.playerPos.z;
-    const playerFloor: 1 | 2 = py > 1.8 ? 2 : 1;
-    let anyClosed = false;
-
-    const rooms = this.state.rooms;
-    for (let i = 0; i < rooms.length; i++) {
-      const room = rooms[i];
-      const floor: 1 | 2 = room.floor === 2 ? 2 : 1;
-      if (room.doorOpen) {
-        const key = `room_${i}`;
-        const cx = this.getRoomCenterX(i);
-        const dist = playerFloor === floor ? Math.hypot(px - cx, pz - -2.4) : 99;
-        if (dist < 1.25) {
-          this.passedDoors.add(key);
-        } else if ((this.passedDoors.has(key) && dist > 1.55) || dist > 3.6) {
-          this.passedDoors.delete(key);
-          room.doorOpen = false;
-          room.invitedIn = false;
-          anyClosed = true;
-        }
-      } else if (this.passedDoors.size > 0) {
-        this.passedDoors.delete(`room_${i}`);
-      }
-
-      if (room.bathDoorOpen) {
-        const key = `bath_${i}`;
-        const cx = this.getRoomCenterX(i);
-        const dist = playerFloor === floor ? Math.hypot(px - cx, pz - -8.15) : 99;
-        if (dist < 1.25) {
-          this.passedDoors.add(key);
-        } else if ((this.passedDoors.has(key) && dist > 1.55) || dist > 3.6) {
-          this.passedDoors.delete(key);
-          room.bathDoorOpen = false;
-          anyClosed = true;
-        }
-      } else if (this.passedDoors.size > 0) {
-        this.passedDoors.delete(`bath_${i}`);
-      }
+    let host = this._autoCloseDoorsHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get state() { return self.state; },
+        get playerPos() { return self.controls.playerPos; },
+        get passedDoors() { return self.passedDoors; },
+        onDoorClosed: () => {
+          sfx.playDoor(false);
+          self.world.syncState(self.state);
+        },
+      };
+      this._autoCloseDoorsHost = host;
     }
-
-    const laundry = this.state.laundry;
-    if (laundry?.doorOpen) {
-      const activeLot = this.state.upgrades.laundry_mewah ? LAUNDRY_LOT : LAUNDRY_BASIC_LOT;
-      const doorCx = (activeLot.doorMinX + activeLot.doorMaxX) * 0.5;
-      const dist = playerFloor === 1 ? Math.hypot(px - doorCx, pz - activeLot.doorZ) : 99;
-      if (dist < 1.35) {
-        this.passedDoors.add('laundry_door');
-      } else if ((this.passedDoors.has('laundry_door') && dist > 1.75) || dist > 4.2) {
-        this.passedDoors.delete('laundry_door');
-        laundry.doorOpen = false;
-        anyClosed = true;
-      }
-    } else if (this.passedDoors.size > 0) {
-      this.passedDoors.delete('laundry_door');
-    }
-
-    if (anyClosed) {
-      sfx.playDoor(false);
-      this.world.syncState(this.state);
-    }
+    updateAutoCloseDoorsState(host);
   }
 
   private scene() {
