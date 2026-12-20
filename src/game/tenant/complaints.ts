@@ -40,12 +40,25 @@ export function createRandomComplaintForRoom(
           },
         ]
       : []),
-    {
-      kind: 'paint',
-      targetPaint: 'sage',
-      message: 'Juragan, saya pengen ganti cat tembok kamar jadi Sage Green biar adem. Saya ganti biaya cat + bonus Rp 10.000!',
-      rewardMoney: getWallPaint('sage').price + 10_000,
-    },
+    ...(targetRoom.wallPaint === 'sage'
+      ? [
+          {
+            kind: 'paint' as const,
+            targetPaint: 'biru' as const,
+            message:
+              'Juragan, saya pengen ganti cat tembok kamar jadi Biru Langit biar segar. Saya ganti biaya cat + bonus Rp 10.000!',
+            rewardMoney: getWallPaint('biru').price + 10_000,
+          },
+        ]
+      : [
+          {
+            kind: 'paint' as const,
+            targetPaint: 'sage' as const,
+            message:
+              'Juragan, saya pengen ganti cat tembok kamar jadi Sage Green biar adem. Saya ganti biaya cat + bonus Rp 10.000!',
+            rewardMoney: getWallPaint('sage').price + 10_000,
+          },
+        ]),
   ];
   if (!preventive && targetRoom.furniture.ac) {
     emergencies.push({
