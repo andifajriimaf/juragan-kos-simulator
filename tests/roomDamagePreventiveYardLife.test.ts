@@ -232,4 +232,52 @@ test('Halaman sore Taman/Kolam Mewah & peliharaan meningkatkan aktivitas & bonus
   const warm = getTenantPetWarmReaction('Raka', 'cat', 'Mochi');
   assert.equal(warm.satisfactionDelta, 2);
   assert.ok(warm.floatingText.includes('Raka') && warm.floatingText.includes('Mochi'));
+
+  // Sanitasi nama pet dari karakter HTML agar aman di ringkasan/review
+  st.petCatName = '<img src=x onerror=alert(1)>Mochi';
+  const htmlEvents: string[] = [];
+  const htmlReviews: string[] = [];
+  applyDailyYardPetHarmony(
+    st,
+    (_a, _s, text) => htmlReviews.push(text),
+    htmlEvents,
+    () => 0.1
+  );
+  assert.ok(!htmlEvents.join('').includes('<') && !htmlReviews.join('').includes('<'));
+});
+
+test('Regresi review: 7 transisi malam penuh, selesaikan keluhan mati_lampu, & cat tidak minta warna sama', () => {
+  const st = createInitialState();
+  st.day = 5;
+  st.staffHired = true;
+  st.money = 500_000;
+  for (const r of st.rooms) r.lampBroken = false;
+  const tenant = makeDummyTenant('t1', 'Budi');
+  tenant.complaint = {
+    id: 'c-lamp',
+    kind: 'mati_lampu',
+    message: 'Lampu mati',
+    rewardMoney: 0,
+    repairCost: 95_000,
+    resolved: false,
+  };
+  st.rooms[0].tenant = tenant;
+
+  const res = runWeeklyPreventiveMaintenance(st);
+  assert.equal(res.ok, true);
+  assert.equal(res.lampsFixed, 1);
+  assert.equal(tenant.complaint.resolved, true);
+  assert.equal(res.untilDay, 12);
+
+  // Transisi malam ke-7 (day = 12) masih aktif; malam ke-8 (day = 13) berakhir
+  st.day = 12;
+  assert.equal(isPreventiveMaintenanceActive(st), true);
+  st.day = 13;
+  assert.equal(isPreventiveMaintenanceActive(st), false);
+
+  // Kamar yang sudah dicat sage tidak diminta cat sage lagi saat preventif aktif
+  st.rooms[0].wallPaint = 'sage';
+  const cmp = createRandomComplaintForRoom(st.rooms[0], 10, () => 0.5, 6, { preventiveActive: true });
+  assert.equal(cmp.kind, 'paint');
+  assert.notEqual(cmp.targetPaint, 'sage');
 });
