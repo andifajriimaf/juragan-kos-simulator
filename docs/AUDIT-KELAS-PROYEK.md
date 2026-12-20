@@ -78,8 +78,9 @@ lalu dikeluarkan dengan pola yang sama:
    (`src/ui/routerInstallFx.ts`), animasi pembangunan ekspansi
    (`src/ui/expansionConstructionBanner.ts`), keluhan spontan
    (`src/game/tenant/spontaneousComplaint.ts`), update pemain per frame
-   (`src/ui/playerAudioEnergy.ts`), & tick jam permainan
-   (`src/game/core/gameClockTick.ts`).
+   (`src/ui/playerAudioEnergy.ts`), tick jam permainan
+   (`src/game/core/gameClockTick.ts`), & event tamu jam malam
+   (`src/game/core/nightGuestTick.ts`).
 
 ## Sisa pekerjaan `KosWorld`
 

@@ -92,7 +92,7 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
     }
     // Sleek modern matte-black framed panoramic window (NO traditional iron bars!) + warm LED header
     host.addBox(0.92, 1.22, 0.05, cx + 1.275, baseY + 1.72, -3.49, glassMat, frontWallGroup, false, false);
-    host.addBox(1.02, 0.07, 0.28, cx + 1.275, baseY + 1.09, -3.48, bPlinth, frontWallGroup);
+    host.addBox(1.02, 0.07, 0.28, cx + 1.275, baseY + 1.098, -3.48, bPlinth, frontWallGroup);
     host.addBox(1.02, 0.07, 0.28, cx + 1.275, baseY + 2.34, -3.48, bPlinth, frontWallGroup);
     host.addBox(0.065, 1.32, 0.28, cx + 0.8, baseY + 1.71, -3.48, bPlinth, frontWallGroup);
     host.addBox(0.065, 1.32, 0.28, cx + 1.75, baseY + 1.71, -3.48, bPlinth, frontWallGroup);
@@ -146,8 +146,8 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
   host.addBox(0.07, 2.26, 0.26, cx - 0.54, baseY + 1.24, -3.5, darkWoodMat, frontWallGroup);
   host.addBox(0.07, 2.26, 0.26, cx + 0.54, baseY + 1.24, -3.5, darkWoodMat, frontWallGroup);
   host.addBox(1.16, 0.08, 0.27, cx, baseY + 2.33, -3.5, darkWoodMat, frontWallGroup);
-  // Air vent (ventilasi boven) above door
-  host.addBox(0.96, 0.16, 0.18, cx, baseY + 2.88, -3.48, darkWoodMat, frontWallGroup);
+  // Air vent (ventilasi boven) above door — proud of front wall header (z = -3.39) to prevent coplanar z-fighting
+  host.addBox(0.96, 0.16, 0.18, cx, baseY + 2.88, -3.465, darkWoodMat, frontWallGroup);
   for (let vx = -0.36; vx <= 0.36; vx += 0.18) {
     host.addBox(0.03, 0.12, 0.14, cx + vx, baseY + 2.88, -3.44, host.mat(0x1c1917, 0.8), frontWallGroup, false, false);
   }
@@ -929,10 +929,16 @@ function buildRoomAmbientDetails(host: RoomInteriorHost, cx: number, idx: number
   });
   const tikar = new THREE.Mesh(
     new THREE.PlaneGeometry(1.55, 1.2),
-    new THREE.MeshStandardMaterial({ map: tikarTex, roughness: 0.92 })
+    new THREE.MeshStandardMaterial({
+      map: tikarTex,
+      roughness: 0.92,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    })
   );
   tikar.rotation.x = -Math.PI / 2;
-  tikar.position.set(cx - 0.1, baseY + 0.168, -5.05);
+  tikar.position.set(cx - 0.1, baseY + 0.172, -5.05);
   parent.add(tikar);
 
   // Wall clock & Indonesian calendar on back wall
@@ -994,12 +1000,15 @@ function buildRoomAmbientDetails(host: RoomInteriorHost, cx: number, idx: number
     transparent: true,
     opacity: 0.24,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
   for (let si = 0; si < 3; si++) {
     const shaft = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 1.25), sunShaftMat);
     shaft.rotation.x = -Math.PI / 2;
     shaft.rotation.z = -0.35;
-    shaft.position.set(cx - 0.85 + si * 0.42, baseY + 0.174, -4.65);
+    shaft.position.set(cx - 0.85 + si * 0.42, baseY + 0.174 + si * 0.001, -4.65);
     parent.add(shaft);
   }
 }

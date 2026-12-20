@@ -141,6 +141,9 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
     bumpScale: 0.22,
     roughness: 0.92,
     metalness: 0.03,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
   // Crisp square-aspect gravel asphalt material specifically scaled for 14.75m x 7m highway_road.glb tiles
   host.roadTileMat = new THREE.MeshStandardMaterial({
@@ -156,7 +159,7 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
     host.roadMat
   );
   road.rotation.x = -Math.PI / 2;
-  road.position.set(0, 0.004, 11.2);
+  road.position.set(0, 0.014, 11.2);
   road.receiveShadow = true;
   host.scene.add(road);
 

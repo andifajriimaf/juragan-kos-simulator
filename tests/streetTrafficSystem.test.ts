@@ -2,10 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {
+  updateStreetWalkersSystem,
   updateTrafficSystem,
+  type StreetWalkerEntity,
   type TrafficUpdateContext,
   type TrafficVehicleEntity,
 } from '../src/world/streetTrafficSystem.ts';
+import { createInitialState } from '../src/game/save/saveState.ts';
 
 function makeVehicle(overrides: Partial<TrafficVehicleEntity> = {}): TrafficVehicleEntity {
   const group = new THREE.Group();
@@ -92,4 +95,49 @@ test('traffic vehicle wraps around at road boundary', () => {
 
   updateTrafficSystem(ctx, 0.2, new THREE.Vector3(0, 0, 0));
   assert.ok(v.group.position.x <= -78, 'vehicle should wrap to <= -78 after passing +48');
+});
+
+test('street walker leaving warung frees the slot for a later walker in the same frame', () => {
+  const makeWalker = (id: string, x: number, phase: StreetWalkerEntity['pecelPhase'], timer = 0): StreetWalkerEntity => {
+    const group = new THREE.Group();
+    group.position.set(x, 0.12, 16.0);
+    return {
+      id,
+      rig: {
+        group,
+        setWalking: () => {},
+        update: () => {},
+      } as unknown as StreetWalkerEntity['rig'],
+      dir: 1,
+      speed: 1.5,
+      laneZ: 16.0,
+      zOffset: 0,
+      spawnT: 1,
+      pecelPhase: phase,
+      pecelTimer: timer,
+      pecelCooldown: 0,
+      kresekMesh: new THREE.Object3D(),
+      umbrellaColor: 0x0ea5e9,
+    };
+  };
+
+  const leaving = makeWalker('w1', 4.7, 'waiting', 3.15);
+  const passing = makeWalker('w2', 5.1, 'walk', 0);
+  const state = createInitialState();
+  state.timeOfDay = 19;
+
+  updateStreetWalkersSystem(
+    {
+      walkers: [leaving, passing],
+      talkingStreetNpcId: null,
+      animFrameParity: 0,
+      rotateStreetWalker: () => {},
+    },
+    0.1,
+    state,
+    new THREE.Vector3(0, 0, 0)
+  );
+
+  assert.equal(leaving.pecelPhase, 'from_warung');
+  assert.equal(passing.pecelPhase, 'to_warung');
 });

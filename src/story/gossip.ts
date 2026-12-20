@@ -47,6 +47,10 @@ export function getDailyVillageGossip(state: GameState): string {
   if (state.weather === 'rain') {
     pool.push(`Cuaca Kampung: "Hujan rintik bikin suasana teras ${kos} adem, anak kos pada asyik ngopi di kamar."`);
   }
+  if (state.day >= 5) {
+    pool.push(`Obrolan Ujung Trotoar: "Lahan Kiri di sebelah ${kos} makin sering dilirik warga — katanya Pak RT Hendra mau bikin acara akhir pekan di sana!"`);
+    pool.push(`Gosip Warung Kopi: "Juragan Somad sewot gara-gara rencananya nebeng parkir di Lahan Kiri dekat ${kos} langsung ketahuan Kang Ujang."`);
+  }
   if (pool.length === 0) {
     pool.push(`Kabar RT 04: "Warga mulai melirik ${kos} yang pelan-pelan makin bersih dan terawat."`);
   }

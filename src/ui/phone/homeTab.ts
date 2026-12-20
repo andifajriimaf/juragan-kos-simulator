@@ -30,6 +30,41 @@ export const PHONE_GUIDE_STEPS: readonly PhoneGuideStep[] = [
   { appId: 'theme', title: 'Tema HP', desc: 'Ganti tampilan layar beranda HP sesukamu (Daylight, Glass, atau Superapp).' },
 ];
 
+export const PHONE_TOUR_SEEN_KEY = 'juragan_kos_phone_tour_v1';
+let phoneTourDismissedInSession = false;
+
+/** Tandai Panduan HP selesai/dilewati; fallback memori sesi hanya dipakai jika localStorage gagal. */
+export function markPhoneTourDismissed(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(PHONE_TOUR_SEEN_KEY, '1');
+      if (localStorage.getItem(PHONE_TOUR_SEEN_KEY) === '1') {
+        phoneTourDismissedInSession = false;
+        return;
+      }
+    }
+  } catch {
+    // ignore storage errors; fallback in-memory flag prevents lockout
+  }
+  phoneTourDismissedInSession = true;
+}
+
+/** Reset state sesi Panduan HP (khusus unit test). */
+export function resetPhoneTourSessionForTests(): void {
+  phoneTourDismissedInSession = false;
+}
+
+/** True saat Panduan HP aktif (belum pernah selesai/dilewati atau dibuka ulang manual). */
+export function isPhoneTourActive(showPhoneGuide: boolean): boolean {
+  if (showPhoneGuide) return true;
+  if (phoneTourDismissedInSession) return false;
+  try {
+    return typeof localStorage === 'undefined' || localStorage.getItem(PHONE_TOUR_SEEN_KEY) !== '1';
+  } catch {
+    return false;
+  }
+}
+
 export interface HomeTabView {
   phoneTheme: PhoneTheme;
   showPhoneGuide: boolean;
@@ -52,8 +87,7 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
   const kosTitle = escapeHtml(st.kosName || 'Kos Berkah');
   const theme = view.phoneTheme;
 
-  const guideSeen = typeof localStorage !== 'undefined' && localStorage.getItem('juragan_kos_phone_tour_v1') === '1';
-  const tourActive = !guideSeen || view.showPhoneGuide;
+  const tourActive = isPhoneTourActive(view.showPhoneGuide);
   const stepIdx = Math.max(0, Math.min(PHONE_GUIDE_STEPS.length - 1, view.phoneGuideStep ?? 0));
   const activeStep = tourActive ? PHONE_GUIDE_STEPS[stepIdx] : null;
   const isLastStep = stepIdx === PHONE_GUIDE_STEPS.length - 1;

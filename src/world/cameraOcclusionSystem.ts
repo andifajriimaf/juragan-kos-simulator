@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion';
+import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion.ts';
 
 export interface CameraOcclusionHost {
   readonly scene: THREE.Scene;
@@ -29,6 +29,8 @@ export interface CameraOcclusionHost {
 
 const desiredHiddenScratch = new Set<THREE.Mesh>();
 const occHitsScratch: THREE.Intersection[] = [];
+const sideScratch = { rx: 1, rz: 0 };
+const targetScratch = { x: 0, y: 0, z: 0 };
 
 export function stepCameraOcclusionFade(
   host: CameraOcclusionHost,
@@ -82,7 +84,8 @@ export function stepCameraOcclusionFade(
         obj instanceof THREE.InstancedMesh ||
         obj instanceof THREE.Points ||
         obj.name === 'roomDarknessBox' ||
-        obj.name === 'gateBannerPlaceholder'
+        obj.name === 'gateBannerPlaceholder' ||
+        obj.userData?.noOcclusion === true
       ) {
         return;
       }
@@ -90,6 +93,7 @@ export function stepCameraOcclusionFade(
         const p = obj.geometry.parameters;
         obj.getWorldPosition(host.occWorldPos);
         if (
+          !(p.height <= 0.25 && host.occWorldPos.y < 0.5) &&
           isOccluderCandidate({
             width: p.width,
             height: p.height,
@@ -155,10 +159,10 @@ export function stepCameraOcclusionFade(
     }
   }
 
-  const side = sideAxis(cameraPos, playerPos);
+  const side = sideAxis(cameraPos, playerPos, sideScratch);
   const offsets = occlusionRayOffsets(host.isMobileGpu);
-  for (const offset of offsets) {
-    const target = rayTarget(playerPos, side, offset);
+  for (let oi = 0; oi < offsets.length; oi++) {
+    const target = rayTarget(playerPos, side, offsets[oi], targetScratch);
     host.occTarget.set(target.x, target.y, target.z);
     host.occDir.subVectors(host.occTarget, cameraPos);
     const dist = host.occDir.length();

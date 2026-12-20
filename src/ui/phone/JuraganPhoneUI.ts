@@ -13,7 +13,7 @@ import { formatClock } from '../../data/data';
 import { sfx } from '../../audio';
 import { renderBillingTab, type BillingBlockFilter } from './billingTab.ts';
 import { renderBankTab, type BankSubTab } from './bankTab.ts';
-import { renderHomeTab } from './homeTab.ts';
+import { isPhoneTourActive, renderHomeTab } from './homeTab.ts';
 import { renderCalendarTab } from './calendarTab.ts';
 import { renderTasksTab } from './tasksTab.ts';
 import { renderRoomsTab } from './roomsTab.ts';
@@ -31,6 +31,20 @@ import { isPhoneTheme, PHONE_THEME_KEY, renderPhoneThemeTab, type PhoneTheme } f
 export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'tugas' | 'laporan' | 'peta' | 'rooms' | 'billing' | 'bank' | 'keuangan' | 'shop' | 'renovasi' | 'tema_kos' | 'staf' | 'rival' | 'theme';
 export type { ShopCategoryTab };
 import type { ShopCategoryTab } from './shopTab.ts';
+
+/** Tab HP Juragan yang memakai chassis landscape lebar agar muat di layar HP landscape pendek. */
+export function isLandscapePhoneTab(tab: PhoneAppTab): boolean {
+  return (
+    tab === 'shop' ||
+    tab === 'renovasi' ||
+    tab === 'tema_kos' ||
+    tab === 'rooms' ||
+    tab === 'peta' ||
+    tab === 'laporan' ||
+    tab === 'bank' ||
+    tab === 'keuangan'
+  );
+}
 
 export { makeUniqueNpcAvatar };
 
@@ -129,6 +143,7 @@ export class JuraganPhoneUI {
     }
 
     document.getElementById('phone-nav-back')?.addEventListener('click', () => {
+      if (this.isTourLocked()) return;
       sfx.playClick();
       if (this.activeTab === 'wa' && this.activeWaMsgId) {
         this.activeWaMsgId = null;
@@ -142,17 +157,20 @@ export class JuraganPhoneUI {
       }
     }, { signal: this.abort.signal });
     document.getElementById('phone-home-bar')?.addEventListener('click', () => {
+      if (this.isTourLocked()) return;
       sfx.playClick();
       this.activeTab = 'home';
       this.activeWaMsgId = null;
       this.render();
     }, { signal: this.abort.signal });
     document.getElementById('phone-nav-close')?.addEventListener('click', () => {
+      if (this.isTourLocked()) return;
       sfx.playClick();
       this.close();
     }, { signal: this.abort.signal });
     this.overlay.addEventListener('click', (e) => {
       if (e.target === this.overlay) {
+        if (this.isTourLocked()) return;
         sfx.playClick();
         this.close();
       }
@@ -201,7 +219,12 @@ export class JuraganPhoneUI {
     if (this.visible) this.render();
   }
 
-  public close() {
+  private isTourLocked(): boolean {
+    return this.activeTab === 'home' && isPhoneTourActive(this.showPhoneGuide);
+  }
+
+  public close(force = false) {
+    if (!force && this.isTourLocked()) return;
     this.overlay.classList.add('hidden');
     this.cb.onClose();
   }
@@ -212,7 +235,7 @@ export class JuraganPhoneUI {
   private syncPhoneOrientation(animate: boolean): void {
     const dev = this.deviceEl;
     if (!dev) return;
-    const isLandscape = this.activeTab === 'shop' || this.activeTab === 'renovasi' || this.activeTab === 'tema_kos';
+    const isLandscape = isLandscapePhoneTab(this.activeTab);
     const changed = isLandscape !== this.wasLandscapeApp;
     this.wasLandscapeApp = isLandscape;
     dev.classList.toggle('phone-landscape', isLandscape);
@@ -273,6 +296,7 @@ export class JuraganPhoneUI {
     if (statusTime) statusTime.textContent = formatClock(st.timeOfDay);
     if (this.deviceEl) {
       this.deviceEl.dataset.phoneTheme = this.phoneTheme;
+      this.deviceEl.classList.toggle('phone-tour-locked', this.isTourLocked());
       this.syncPhoneOrientation(this.lastRenderKey !== null);
     }
 
@@ -286,7 +310,7 @@ export class JuraganPhoneUI {
       });
       const spot = this.screenEl.querySelector<HTMLElement>('.phone-app-icon.tour-spotlight');
       if (spot && typeof spot.scrollIntoView === 'function') {
-        spot.scrollIntoView({ block: 'nearest' });
+        spot.scrollIntoView({ block: 'start' });
       }
     } else if (this.activeTab === 'wa') {
       const out = renderWhatsAppTab(st, {

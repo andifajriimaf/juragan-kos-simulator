@@ -3,6 +3,9 @@ import './style.css';
 import { setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { LeftLotZone } from './world/sideZone/leftLotScene';
+import { advanceLeftLotGardenDay, ensureLeftLotGarden } from './game/sideZone/gardenRules';
+import { openLeftLotGardenModal, type LeftLotGardenModalHost } from './ui/modals/leftLotGardenModal';
+import { openLeftLotFishingModal, type LeftLotFishingModalHost } from './ui/modals/leftLotFishingModal';
 import { getSeasonForDay, pickWeatherForSeason } from './game/core/seasons.ts';
 import {
   CameraDistancePreset,
@@ -194,6 +197,7 @@ import {
   type SpontaneousComplaintHost,
 } from './game/tenant/spontaneousComplaint';
 import { tickGameClockState, type GameClockTickHost } from './game/core/gameClockTick';
+import { tickNightGuestEventsState, type NightGuestTickHost } from './game/core/nightGuestTick';
 import {
   updatePlayerAudioAndEnergyState,
   type PlayerAudioEnergyHost,
@@ -539,7 +543,7 @@ class JuraganKosGame {
     this.camera = new THREE.PerspectiveCamera(
       62,
       window.innerWidth / window.innerHeight,
-      0.1,
+      0.4,
       220
     );
 
@@ -2643,6 +2647,14 @@ class JuraganKosGame {
         this.transitionToZone('kos');
         break;
       }
+      case 'left_lot_garden_plot': {
+        openLeftLotGardenModal(this.leftLotGardenHost(), target.gardenPlotIndex ?? 0);
+        break;
+      }
+      case 'left_lot_fishing_spot': {
+        openLeftLotFishingModal(this.leftLotFishingHost());
+        break;
+      }
       case 'dispenser_galon': {
         performDispenserInteraction(this.kioskHost(), target);
         break;
@@ -3885,7 +3897,41 @@ class JuraganKosGame {
   }
 
   private advanceToNextDay() {
+    const prevDay = this.state.day;
+    const wasRain = this.state.weather === 'rain';
     advanceToNextDay(this.advanceDayHost());
+    if (this.state.day > prevDay) {
+      advanceLeftLotGardenDay(this.state, wasRain);
+      this.leftLotZone?.syncGarden(this.state.leftLotGarden);
+      this.syncAndSave();
+    }
+  }
+
+  private leftLotGardenHost(): LeftLotGardenModalHost {
+    return {
+      currentState: () => this.state,
+      ensureRisk: () => this.ensureRisk(),
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      toast: (msg, variant) => this.toast(msg, variant),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      syncGardenVisuals: () => this.leftLotZone?.syncGarden(this.state.leftLotGarden),
+      syncAndSave: () => this.syncAndSave(),
+      refreshPhone: () => this.phone.refresh(this.state),
+    };
+  }
+
+  private leftLotFishingHost(): LeftLotFishingModalHost {
+    return {
+      currentState: () => this.state,
+      ensureRisk: () => this.ensureRisk(),
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      toast: (msg, variant) => this.toast(msg, variant),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      syncAndSave: () => this.syncAndSave(),
+      refreshPhone: () => this.phone.refresh(this.state),
+    };
   }
 
   /** Bagian kelas yang dipakai siklus ganti hari (efek pagi, tagihan, staf, penghuni). */
@@ -4043,6 +4089,9 @@ class JuraganKosGame {
     }
     this.ensureRoomsAligned();
     this.world.syncState(this.state);
+    if (this.leftLotZone) {
+      this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
+    }
     this.updateHUD();
     this.save();
     this.checkStoryMilestones();
@@ -5071,6 +5120,7 @@ class JuraganKosGame {
     if (this.activeZone === 'left_lot' && this.leftLotZone) {
       this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
       this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+      this.leftLotZone.update(photoModeNow ? 0 : dt);
     } else {
       this.world.update(
         photoModeNow ? 0 : dt,
@@ -5204,53 +5254,24 @@ class JuraganKosGame {
     return tickGameClockState(host, dt);
   }
 
+  private _nightGuestTickHost: NightGuestTickHost | null = null;
+
+  /** Event tamu jam malam (patroli 20:00 & penertiban Kang Ujang) — isinya di `./game/core/nightGuestTick.ts`. */
   private tickNightGuestEvents(prevHour: number, curHour: number): void {
-      // Tamu malam tidak boleh tersisa di pagi/siang hari (06:00-19:30)
-      if (this.state.nightGuest.active && this.state.timeOfDay >= 6 && this.state.timeOfDay < 19.5) {
-        this.state.nightGuest.active = false;
-        this.world.despawnNightGuestImmediate();
-      }
-
-      // Night patrol event at 20:00 if tenants exist
-      if (prevHour < 20 && curHour >= 20 && !this.state.nightGuest.active) {
-        const occupied = this.state.rooms.filter((r) => r.tenant);
-        const guestChance = this.state.upgrades.cctv_gerbang ? 0.25 : 0.6;
-        if (occupied.length > 0 && Math.random() < guestChance) {
-          const picked = occupied[Math.floor(Math.random() * occupied.length)];
-          const pickedIdx = this.state.rooms.indexOf(picked);
-          this.state.nightGuest = {
-            active: true,
-            roomIndex: Math.max(0, pickedIdx),
-            name: 'Tamu Jam Malam',
-          };
-          sfx.playAlert();
-          this.toast(`Patroli Malam: ada tamu mencurigakan di depan Kamar ${picked.id}!`, 'danger');
-          this.world.syncState(this.state);
-        }
-      }
-
-      // Kang Ujang automatically confronts & expels unauthorized night guests during duty hours (06:00-23:00)!
-      if (
-        this.state.staffHired &&
-        this.state.nightGuest.active &&
-        this.state.timeOfDay >= 6 &&
-        this.state.timeOfDay < 23 &&
-        this.world.isStaffNearNightGuest()
-      ) {
-        this.state.nightGuest.active = false;
-        this.clampRating(0.15);
-        sfx.playBell();
-        this.world.playStaffGesture('shake', 1.1);
-        this.world.playNightGuestGesture('shake', 1.1);
-        this.toast('Kang Ujang berhasil menertibkan & memulangkan tamu jam malam! (+Rating)');
-        // Aturan 5: kerja selesai dikabarkan sendiri lewat WA, tanpa disuruh.
-        this.pushWaSimple(
-          Math.max(0, this.state.nightGuest.roomIndex),
-          'Juragan, tamu jam malam tanpa izin sudah saya tertibkan & pulangkan. Kos aman lagi 👍',
-          { name: 'Kang Ujang', role: 'Penjaga & Kebersihan Kos' }
-        );
-        this.syncAndSave();
-      }
+    let host = this._nightGuestTickHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get state() { return self.state; },
+        get world() { return self.world; },
+        clampRating: (delta) => this.clampRating(delta),
+        toast: (msg, variant) => this.toast(msg, variant),
+        pushWaSimple: (roomIndex, text, senderOverride) => this.pushWaSimple(roomIndex, text, senderOverride),
+        syncAndSave: () => this.syncAndSave(),
+      };
+      this._nightGuestTickHost = host;
+    }
+    tickNightGuestEventsState(host, prevHour, curHour);
   }
 
   private tickHourChangeEvents(prevHour: number, curHour: number): void {
@@ -5707,11 +5728,12 @@ class JuraganKosGame {
         }
         this.activeZone = 'left_lot';
         this.leftLotZone.scene.add(this.world.playerRoot);
+        this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
         this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
         this.controls.customWalkBounds = this.leftLotZone.walkBounds;
         this.controls.playerPos.set(11.4, 0, 6.25);
         this.controls.charFacingYaw = -Math.PI / 2;
-        this.toast('🗺️ Lahan Kiri — area baru siap diisi!', 'ok');
+        this.toast('🌱 Kebun KosKita (Lahan Kiri) — siap tanam & panen!', 'ok');
       } else {
         this.activeZone = 'kos';
         this.world.scene.add(this.world.playerRoot);

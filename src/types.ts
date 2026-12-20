@@ -451,6 +451,31 @@ export interface DebtAndRiskState {
   bonusStarterRecipe?: boolean; // Bonus 1 resep warung saat mulai baru pasca bangkrut
 }
 
+export type GardenCropId = 'kangkung' | 'cabai' | 'tomat';
+
+export interface LeftLotGardenPlotState {
+  unlocked: boolean;
+  crop: GardenCropId | null;
+  growthDays: number;
+  wateredToday: boolean;
+}
+
+export interface LeftLotGardenState {
+  plots: LeftLotGardenPlotState[];
+  totalHarvested: number;
+}
+
+export type FishingCatchId = 'lele' | 'nila' | 'gurame' | 'patin' | 'sepatu_tua';
+
+export interface LeftLotFishingState {
+  lastFishedDay: number;
+  castsToday: number;
+  totalCaught: number;
+  bestCatchId?: FishingCatchId | null;
+  pendingCatchId?: FishingCatchId | null;
+  pendingSweetSpot?: boolean;
+}
+
 export interface GameState {
   kosName: string;
   player: PlayerAppearance;
@@ -475,6 +500,10 @@ export interface GameState {
   warungTendaOwned?: boolean; // Warung Tenda Pecel Ayam, Lele & Sate di trotoar seberang kos (bisa jalan barengan sama Laundry!)
   laundry?: LaundryState;
   warung?: WarungState;
+  /** Kebun sayur mini di Lahan Kiri (opsional agar save lama tetap kompatibel). */
+  leftLotGarden?: LeftLotGardenState;
+  /** Aktivitas mancing di sungai Lahan Kiri (opsional agar save lama tetap kompatibel). */
+  leftLotFishing?: LeftLotFishingState;
   wifiBroken: boolean;
   trashSpots: TrashSpotState[];
   pulledWeedIds?: string[];
@@ -653,7 +682,9 @@ export interface InteractableInfo {
     | 'yard_chore'
     | 'weed'
     | 'zone_portal_left'
-    | 'zone_portal_kos';
+    | 'zone_portal_kos'
+    | 'left_lot_garden_plot'
+    | 'left_lot_fishing_spot';
   label: string;
   roomIndex?: number;
   trashId?: string;
@@ -661,6 +692,7 @@ export interface InteractableInfo {
   slotType?: FurnitureType;
   laundryIndex?: number;
   warungIndex?: number;
+  gardenPlotIndex?: number;
   npcName?: string;
   npcRole?: string;
 }
