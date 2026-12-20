@@ -598,11 +598,11 @@ export class FishingPondBuilder {
     }
     this.group.add(this.sparkleGroup);
 
-    // 8. Trigger interaktif mencakup tepi depan dermaga & area danau sekitarnya
-    //    (diperluas ke X = 3.9..6.9 agar pemain cukup berdiri tepat di tepi dermaga tanpa menembus papan kayu)
+    // 8. Trigger interaktif diposisikan persis di atas dek jembatan dermaga (X = 4.78..6.84, Z = -3.06..-1.34)
+    //    agar tombol Mancing hanya muncul saat pemain sudah naik ke dermaga dan langsung hilang begitu menjauh.
     const triggerMat = new THREE.MeshBasicMaterial({ visible: false });
-    const trigger = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.2, 3.4), triggerMat);
-    trigger.position.set(5.35, 1.1, -2.2);
+    const trigger = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.8, 1.72), triggerMat);
+    trigger.position.set(5.81, 1.15, -2.2);
     tagInteractable(trigger, {
       id: 'left_lot_fishing_spot',
       kind: 'left_lot_fishing_spot',

@@ -17,6 +17,8 @@ export const FISHING_OPEN_HOUR = 6;
 export const FISHING_CLOSE_HOUR = 18;
 export const FISHING_ROD_STARTER_PRICE = 120_000;
 export const FISHING_ROD_PRO_PRICE = 450_000;
+/** Peluang minimal ikan lepas saat reel 100% meski joran sudah di-upgrade maksimal. */
+export const FISHING_MIN_ESCAPE_CHANCE = 0.05;
 
 export type FishingRodTier = 0 | 1 | 2;
 
@@ -150,6 +152,7 @@ export interface FishingCheckResult {
 export interface FishingCastResult {
   ok: boolean;
   reason?: string;
+  escaped?: boolean;
   catchSpec?: FishingCatchSpec;
   weightKg?: number;
   remainingCasts: number;
@@ -195,6 +198,75 @@ export function computeReelTapGain(reelAgility: number): number {
   if (reelAgility >= 1.35) return 11;
   if (reelAgility >= 1.15) return 14;
   return 16;
+}
+
+/**
+ * Hitung peluang ikan lepas meski tarikan reel mencapai 100%.
+ * Semakin langka ikannya semakin besar peluang lepas; upgrade joran menurunkan peluang
+ * secara bertahap namun selalu menyisakan batas bawah `FISHING_MIN_ESCAPE_CHANCE` (5%).
+ * Rongsokan tidak bisa berenang lepas (0%).
+ */
+export function computeFishingEscapeChance(
+  spec: FishingCatchSpec,
+  rodTier: number = 1
+): number {
+  if (spec.isTrash || spec.rarity === 'Rongsokan') return 0;
+  let base = 0.1;
+  if (spec.rarity === 'Langka') {
+    base = 0.33;
+  } else if (spec.rarity === 'Segar') {
+    base = 0.2;
+  }
+  const normalizedTier = Number.isFinite(rodTier) ? Math.floor(rodTier) : 1;
+  const upgradeLevels = Math.max(0, normalizedTier - 1);
+  const reduction = upgradeLevels * 0.08;
+  return Math.max(FISHING_MIN_ESCAPE_CHANCE, Math.round((base - reduction) * 1000) / 1000);
+}
+
+/** Tentukan secara deterministik (pakai `rng`) apakah ikan berhasil lepas di ujung joran saat reel 100%. */
+export function rollFishingEscape(
+  spec: FishingCatchSpec,
+  rodTier: number = 1,
+  rng: () => number = Math.random
+): boolean {
+  const chance = computeFishingEscapeChance(spec, rodTier);
+  if (chance <= 0) return false;
+  const raw = rng();
+  const clamped = Number.isFinite(raw) ? Math.max(0, Math.min(0.999999, raw)) : 0.5;
+  return clamped < chance;
+}
+
+/**
+ * Selesaikan tarikan reel 100%: cek peluang ikan lepas terlebih dahulu.
+ * Jika ikan lepas: `escaped: true`, kuota tangkapan harian (`castsToday`) & Tas TIDAK berubah.
+ * Jika berhasil: catat tangkapan via `recordLandedFishingCatch`.
+ */
+export function resolveFishingReelCompletion(
+  state: GameState,
+  catchId: FishingCatchId,
+  sweetSpotHit: boolean,
+  weightKg: number,
+  rng: () => number = Math.random
+): FishingCastResult {
+  if (!isValidFishingCatchId(catchId)) {
+    return { ok: false, reason: 'Hasil tangkapan tidak valid.', remainingCasts: 0 };
+  }
+  const catchSpec = FISHING_CATCHES[catchId];
+  const rodTier = getFishingRodTier(state);
+  if (rollFishingEscape(catchSpec, rodTier, rng)) {
+    const f = ensureLeftLotFishing(state);
+    const remainingCasts = state.testMode
+      ? FISHING_MAX_CASTS_PER_DAY
+      : Math.max(0, FISHING_MAX_CASTS_PER_DAY - f.castsToday);
+    return {
+      ok: true,
+      escaped: true,
+      catchSpec,
+      weightKg,
+      remainingCasts,
+    };
+  }
+  return recordLandedFishingCatch(state, catchId, sweetSpotHit, weightKg);
 }
 
 function sanitizeFishStock(raw: unknown): Partial<Record<FishingCatchId, number>> {
