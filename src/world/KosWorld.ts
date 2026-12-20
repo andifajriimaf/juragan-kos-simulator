@@ -1,18 +1,17 @@
 import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
 import { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './tenantModels';
-import { disposeSprite, makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox2D, tagInteractable } from './kosUtils';
+import { makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox2D, tagInteractable } from './kosUtils';
 import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion';
 import { disposeObject3D, removeAndDispose } from './disposeObject';
 import { clampPlayerPosition } from './walkArea';
 import { SultanThemeFx } from './sultanThemeFx';
 import { BoxGeometryCache } from './geometryCache';
-import { chooseObstacleTurnSign, computeSideDetour, findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam';
+import { chooseObstacleTurnSign, computeSideDetour, isBenchSeatTaken } from './tenantRoam';
 import { STREET_WALKER_POOL } from './streetWalkers';
 import {
   getExitRoomBaseWaypoints,
   getSkybridgeJunctionWaypoint,
-  getStairwayDownWaypoints,
   getStairwayUpWaypoints,
 } from './tenantWaypoints';
 import {
@@ -128,11 +127,14 @@ import { stepCameraOcclusionFade, type CameraOcclusionHost } from './cameraOcclu
 import { syncStaffActorsVisual } from './staffActorSync';
 import { updateQuestMarkerSystem, type QuestMarkerHost } from './questMarkerSystem';
 import { buildLuxuryElevatorGroup } from './elevatorBuilder';
+import { updateElevatorSystem, type ElevatorSystemHost } from './elevatorSystem';
 import { buildCheapUpgradesGroup } from './cheapUpgradesBuilder';
 import { buildLuxuryFacadeGroup } from './luxuryFacadeBuilder';
 import { buildFloor2BlockAGroup } from './floor2Builder';
 import { buildStarterKumuhDetailsGroup } from './starterKumuhBuilder';
 import { syncLayoutFacadeState, type LayoutFacadeSyncHost } from './layoutFacadeSync';
+import { syncRoomShellState, syncTenantPlacementState, type RoomTenantSyncHost } from './roomTenantSync';
+import { fillAllCollidersFrom, type ColliderFillHost } from './colliderFill';
 import {
   syncLaundryCustomersVisuals,
   type DepartingLaundryCustomerEntry,
@@ -150,7 +152,6 @@ import {
   WallPaintId,
 } from '../types';
 import { getWallPaint, roomHasBed } from '../data/data';
-import { ALL_FURNITURE_TYPES } from '../game/core/furniture';
 import { recordRuntimeError } from '../game/core/errorLog';
 
 function logAssetError(context: string, err: unknown): void {
@@ -238,13 +239,13 @@ export interface AABB {
   isLaundryDoor?: boolean;
 }
 
-interface DoorVisual {
+export interface DoorVisual {
   pivot: THREE.Group;
   targetAngle: number;
   currentAngle: number;
 }
 
-interface RoomVisuals {
+export interface RoomVisuals {
   roomId: number;
   floor: 1 | 2;
   block: 'A' | 'B';
@@ -2559,535 +2560,51 @@ export class KosWorld {
     });
   }
 
+  private _roomTenantHost: RoomTenantSyncHost | null = null;
+
+  private getRoomTenantHost(): RoomTenantSyncHost {
+    let host = this._roomTenantHost;
+    if (!host) {
+      const self = this;
+      host = {
+        scene: this.scene,
+        interactables: this.interactables,
+        get blockBGroup() { return self.blockBGroup; },
+        get blockBSecondFloorGroup() { return self.blockBSecondFloorGroup; },
+        get secondFloorGroup() { return self.secondFloorGroup; },
+        get tamanMewahGroup() { return self.tamanMewahGroup; },
+        get tenantIds() { return self.tenantIds; },
+        get tenantGlbByRoom() { return self.tenantGlbByRoom; },
+        get tenantPlacementKeys() { return self.tenantPlacementKeys; },
+        get movingInTenant() { return self.movingInTenant; },
+        mat: (c, r, m) => this.mat(c, r, m),
+        addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
+          this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
+        isFemaleName: (name, hasHijab) => this.isFemaleName(name, hasHijab),
+        removeInteractable: (obj) => this.removeInteractable(obj),
+        collectOccupiedBenchSeats: (excludeRoomIdx, includePlayer) =>
+          this.collectOccupiedBenchSeats(excludeRoomIdx, includePlayer),
+        pushKolamSafeWaypoints: (wps, fromX, fromZ, toX, toZ) =>
+          this.pushKolamSafeWaypoints(wps, fromX, fromZ, toX, toZ),
+        buildExitRoomWaypoints: (rv, spot) => this.buildExitRoomWaypoints(rv, spot),
+        logAssetError: (ctx, err) => logAssetError(ctx, err),
+      };
+      this._roomTenantHost = host;
+    }
+    return host;
+  }
+
+  /** Sinkronisasi shell kamar (cat, lampu, furnitur, rig penghuni) — isinya di `./roomTenantSync.ts`. */
   private syncRoomShell(state: GameState, rState: GameState['rooms'][number], idx: number, rv: RoomVisuals): { hasBrokenItem: boolean; hasRepairComplaint: boolean } {
-      // Sync wall paint color & dark state immediately!
-      const paintId = rState.wallPaint ?? 'krem';
-      const roomLampOn = rState.lampOn !== false;
-      const bathLampOn = rState.bathLampOn !== false;
-      const lampFault = Boolean(
-        rState.lampBroken ||
-          (rState.tenant?.complaint &&
-            !rState.tenant.complaint.resolved &&
-            rState.tenant.complaint.kind === 'mati_lampu')
-      );
-      const darkState: 'normal' | 'off' | 'broken' = lampFault
-        ? 'broken'
-        : !roomLampOn
-          ? 'off'
-          : 'normal';
-      if (rv.currentPaint !== paintId || rv.lastDarkState !== darkState) {
-        rv.currentPaint = paintId;
-        rv.lastDarkState = darkState;
-        const paintInfo = getWallPaint(paintId);
-        rv.wallMat.color.setHex(paintInfo.hex);
-        if (darkState === 'broken') {
-          rv.wallMat.color.multiplyScalar(0.16);
-        } else if (darkState === 'off') {
-          rv.wallMat.color.multiplyScalar(0.45);
-        }
-      }
-
-      rv.door.targetAngle = rState.doorOpen ? -Math.PI * 0.52 : 0;
-      rv.bathDoor.targetAngle = rState.bathDoorOpen ? -Math.PI * 0.52 : 0;
-
-      if (lampFault) {
-        rv.bulbMat.emissive.setHex(0x450a0a);
-        rv.bulbMat.emissiveIntensity = 0.22;
-        rv.ceilingLight.intensity = 0;
-        rv.darknessBox.visible = true;
-        (rv.darknessBox.material as THREE.MeshBasicMaterial).opacity = 0.76;
-      } else if (!roomLampOn) {
-        rv.bulbMat.emissive.setHex(0x334155);
-        rv.bulbMat.emissiveIntensity = 0.05;
-        rv.ceilingLight.intensity = 0.02;
-        rv.darknessBox.visible = true;
-        (rv.darknessBox.material as THREE.MeshBasicMaterial).opacity = 0.42;
-      } else {
-        rv.bulbMat.emissive.setHex(0xfde047);
-        rv.bulbMat.emissiveIntensity = 0.65;
-        rv.ceilingLight.intensity = state.timeOfDay >= 17 || state.timeOfDay < 6.5 ? 1.35 : 0.65;
-        rv.darknessBox.visible = false;
-      }
-      if (lampFault || !bathLampOn) {
-        rv.bathBulbMat.emissive.setHex(0x334155);
-        rv.bathBulbMat.emissiveIntensity = 0.05;
-        rv.bathLight.intensity = 0.02;
-      } else {
-        rv.bathBulbMat.emissive.setHex(0xfef9c3);
-        rv.bathBulbMat.emissiveIntensity = 0.7;
-        rv.bathLight.intensity = state.timeOfDay >= 17 || state.timeOfDay < 6.5 ? 1.05 : 0.48;
-      }
-
-      for (const ft of ALL_FURNITURE_TYPES) {
-        const installed = Boolean(rState.furniture[ft]);
-        // If upgraded bed/desk is installed, hide basic counterpart so they don't overlap!
-        const hiddenByUpgrade =
-          (ft === 'kasur' && Boolean(rState.furniture.kasur_mewah)) ||
-          (ft === 'meja' && Boolean(rState.furniture.meja_bagus));
-        const shouldShow = installed && !hiddenByUpgrade;
-        rv.furnitureMeshes[ft].userData.installed = shouldShow;
-        rv.furnitureMeshes[ft].visible = shouldShow && !rv.interiorCulled;
-        rv.slotMeshes[ft].visible = !installed && (state.inventory[ft] ?? 0) > 0;
-      }
-
-      // 3D visual feedback for broken furniture (<30% condition) & active leak/repair complaints
-      const hasBrokenItem = Object.entries(rState.furnitureCondition || {}).some(
-        ([k, v]) => Boolean(rState.furniture[k as FurnitureType]) && typeof v === 'number' && v < 30
-      );
-      const hasRepairComplaint = Boolean(
-        rState.tenant?.complaint && !rState.tenant.complaint.resolved && (rState.tenant.complaint.repairCost ?? 0) > 0
-      );
-      rv.leakPuddle.visible = hasRepairComplaint;
-      rv.brokenAlertSprite.visible = hasBrokenItem || hasRepairComplaint;
-
-      const wantedId = rState.tenant ? rState.tenant.id : null;
-      if (this.tenantIds[idx] !== wantedId) {
-        if (rv.tenantRig) {
-          this.removeInteractable(rv.tenantRig.group);
-          rv.tenantRig.group.parent?.remove(rv.tenantRig.group);
-          disposeSprite(rv.tenantBadge);
-          rv.tenantRig = null;
-          rv.tenantBadge = null;
-        }
-        this.tenantIds[idx] = wantedId;
-        if (!rState.tenant) {
-          this.tenantGlbByRoom[idx] = null;
-        }
-        if (rState.tenant) {
-          const t = rState.tenant;
-          const female = this.isFemaleName(t.name, t.hasHijab);
-          const outfitStyle =
-            t.archetype === 'karyawan' || t.archetype === 'wfh'
-              ? 'batik'
-              : t.archetype === 'gamer' || t.archetype === 'desainer'
-              ? 'hoodie'
-              : t.archetype === 'kreator'
-              ? 'shirt'
-              : 'polo';
-          const bodyBuild = 20 + ((t.name.length * 17) % 68);
-          const heightRatio = 30 + ((t.name.charCodeAt(0) * 13) % 55);
-          const customGlb = pickUniqueTenantGlbForRoom(state.rooms, idx);
-          this.tenantGlbByRoom[idx] = customGlb;
-          quaterniusChars
-            .createAsync({
-              gender: female ? 'female' : 'male',
-              outfitStyle,
-              bodyBuild,
-              heightRatio,
-              accessory: t.hasCap ? 'cap' : t.archetype === 'karyawan' || t.archetype === 'wfh' ? 'glasses' : 'none',
-              skinColor: t.skinColor,
-              hairColor: t.hairColor,
-              shirtColor: t.shirtColor,
-              pantsColor: t.pantsColor,
-              customGlbUrl: customGlb.url,
-              customGlbHeight: customGlb.height,
-            })
-            .then((rig) => {
-              if (this.tenantIds[idx] !== wantedId) return;
-              rig.group.position.set(rv.centerX - 0.15, rv.baseY + 0.16, -5.05);
-              tagInteractable(rig.group, {
-                id: `tenant_${idx}`,
-                kind: 'tenant',
-                roomIndex: idx,
-                label: `Ngobrol / Tagih Sewa: ${t.name}`,
-              });
-              const parentObj =
-                rState.floor === 2
-                  ? rState.block === 'B'
-                    ? this.blockBSecondFloorGroup
-                    : this.secondFloorGroup
-                  : rState.block === 'B'
-                  ? this.blockBGroup
-                  : this.scene;
-              const bedZ = rState.block === 'B' ? -8.3 : -7.1;
-              if ((rState.tenant?.activity || 'in_room') === 'in_room' && !rState.invitedIn) {
-                rig.setSitting(true);
-                rig.group.position.set(rv.centerX - 0.44, rv.baseY + 0.16, bedZ + 0.05);
-                rig.group.rotation.set(0, Math.PI / 2, 0);
-              }
-              if (this.movingInTenant && this.movingInTenant.roomIndex === idx) {
-                rig.group.visible = false;
-              }
-              parentObj.add(rig.group);
-              this.interactables.push(rig.group);
-              rv.tenantRig = rig;
-            })
-            .catch((err) => logAssetError('Gagal memuat anak kos:', err));
-        }
-      }
-    return { hasBrokenItem, hasRepairComplaint };
+    return syncRoomShellState(this.getRoomTenantHost(), state, rState, idx, rv);
   }
 
+  /** Penempatan aktivitas penghuni (tidur, taman, kios, halaman, jalan pulang) — isinya di `./roomTenantSync.ts`. */
   private syncTenantPlacement(state: GameState, rState: GameState['rooms'][number], idx: number, rv: RoomVisuals, hasBrokenItem: boolean, hasRepairComplaint: boolean) {
-      if (rv.tenantRig && rState.tenant) {
-        const act = rState.tenant.activity || 'in_room';
-        if (rv.tenantBadge) {
-          rv.tenantRig.group.remove(rv.tenantBadge);
-          disposeSprite(rv.tenantBadge);
-          rv.tenantBadge = null;
-        }
-
-        // Rebuilding waypoints is the allocation-heavy part of placement; when the tenant's
-        // activity/room context is unchanged and a roam state already exists, only the badge
-        // needs refreshing (movement itself is driven per-frame by updateRoamWalking).
-        const placementKey = `${act}|${rState.invitedIn ? 1 : 0}|${rState.doorOpen ? 1 : 0}|${rState.floor}|${rState.block}`;
-        if (rv.tenantRoam && this.tenantPlacementKeys[idx] === placementKey) {
-          this.syncTenantBadge(state, rState, rv, act, hasBrokenItem, hasRepairComplaint);
-          return;
-        }
-        this.tenantPlacementKeys[idx] = placementKey;
-
-        // Dynamic tenant activity placement (in_room, sleeping, out, garden_bench, shopping_kios, chatting_yard, strolling_yard, waiting_ojol)
-        let walkingBackToRoom = false;
-        if (act !== 'chatting_yard' && act !== 'garden_bench' && act !== 'strolling_yard' && act !== 'shopping_kios') {
-          if (
-            (act === 'sleeping' || act === 'in_room') &&
-            rv.tenantRoam &&
-            (rv.tenantRoam.returningForActivity || rv.tenantRig.group.position.z > -3.5)
-          ) {
-            walkingBackToRoom = true;
-            if (rv.tenantRoam.returningForActivity !== act) {
-              rv.tenantRoam.returningForActivity = act;
-              rv.tenantRoam.mode = 'walking_to_room';
-              const curPos = rv.tenantRig.group.position;
-              const wps: { x: number; y: number; z: number }[] = [];
-              if (curPos.z > 5.9) {
-                wps.push({ x: 0.0, y: 0.0, z: 6.85 });
-                wps.push({ x: 0.0, y: 0.0, z: 4.35 });
-              }
-              const startX = wps.length > 0 ? wps[wps.length - 1].x : curPos.x;
-              const startZ = wps.length > 0 ? wps[wps.length - 1].z : curPos.z;
-              if (rv.floor === 2) {
-                // If already upstairs on Floor 2 balcony/stairs, walk directly along balcony into room — NEVER fly down to ground!
-                if (curPos.y > 1.8) {
-                  if (rv.block === 'B' && curPos.x < 7.25) {
-                    wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
-                  }
-                  wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
-                  wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.1 });
-                } else {
-                  this.pushKolamSafeWaypoints(wps, startX, startZ, -6.82, 2.05);
-                  wps.push(...getStairwayUpWaypoints(FLOOR2_Y));
-                  if (rv.block === 'B') wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
-                  wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -2.22 });
-                  wps.push({ x: rv.centerX, y: FLOOR2_Y, z: -5.1 });
-                }
-              } else {
-                const entryX = rv.block === 'B' ? 11.8 : rv.centerX;
-                const entryZ = rv.block === 'B' ? -0.35 : -1.95;
-                this.pushKolamSafeWaypoints(wps, startX, startZ, entryX, entryZ);
-                if (rv.block === 'B') wps.push({ x: 11.8, y: 0.0, z: -0.35 });
-                wps.push({ x: rv.centerX, y: 0.08, z: -1.95 });
-                wps.push({ x: rv.centerX, y: 0.14, z: -5.1 });
-              }
-              rv.tenantRoam.waypoints = wps;
-              rv.tenantRoam.wpIdx = 0;
-            }
-          } else if (
-            act === 'out' &&
-            (rv.tenantRoam?.returningForActivity === 'out' || rv.tenantRig.group.visible)
-          ) {
-            // Walk out of room -> down the stairs (if Floor 2) -> out the front gate instead of vanishing on the spot!
-            walkingBackToRoom = true;
-            if (rv.tenantRoam?.returningForActivity !== 'out') {
-              const curPos = rv.tenantRig.group.position;
-              const wasUpstairs = curPos.y > 1.8 || (rv.floor === 2 && curPos.z < -3.0);
-              const wps: { x: number; y: number; z: number }[] = [];
-              if (curPos.z < -3.2) {
-                rv.door.targetAngle = Math.PI * 0.56;
-                wps.push({ x: rv.centerX, y: wasUpstairs ? FLOOR2_Y : 0.08, z: wasUpstairs ? -2.22 : -1.95 });
-              }
-              if (wasUpstairs) {
-                if (rv.block === 'B' || curPos.x > 7.25) {
-                  wps.push(getSkybridgeJunctionWaypoint(FLOOR2_Y));
-                }
-                wps.push(...getStairwayDownWaypoints(FLOOR2_Y));
-              } else if (rv.block === 'A' && rv.centerX < -2.0 && this.tamanMewahGroup.visible) {
-                wps.push({ x: 0.0, y: 0.08, z: -1.95 });
-                wps.push({ x: 0.0, y: 0.0, z: -0.4 });
-              } else if (rv.block === 'B' && curPos.z < -1.0) {
-                wps.push({ x: 11.8, y: 0.0, z: -0.35 });
-              }
-              const lastPt = wps.length > 0 ? wps[wps.length - 1] : curPos;
-              this.pushKolamSafeWaypoints(wps, lastPt.x, lastPt.z, 0.0, 4.35);
-              const exitSideX = (idx % 2 === 0 ? -1 : 1) * 24;
-              wps.push({ x: 0.0, y: 0.0, z: 4.35 });
-              wps.push({ x: 0.0, y: 0.13, z: 6.92 });
-              wps.push({ x: exitSideX, y: 0.13, z: 6.92 });
-              if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
-              rv.tenantRoam = {
-                mode: 'walking_out_gate',
-                returningForActivity: 'out',
-                waypoints: wps,
-                wpIdx: 0,
-                timer: 0,
-                faceYaw: 0,
-                doorAutoClose: true,
-              };
-            }
-          } else {
-            rv.tenantRoam = undefined;
-          }
-        }
-        if (act === 'out' && !walkingBackToRoom) {
-          rv.tenantRig.group.visible = false;
-          rv.tenantRig.setSitting(false);
-          rv.tenantRig.setWalking(false);
-        } else if (walkingBackToRoom) {
-          // Let tenant visibly walk back into their own room instead of popping/vanishing in the yard!
-          if (rv.tenantRig.group.parent !== this.scene) this.scene.add(rv.tenantRig.group);
-          rv.tenantRig.group.visible = true;
-          rv.tenantRig.group.rotation.x = 0;
-          rv.tenantRig.group.rotation.z = 0;
-          rv.tenantRig.setSitting(false);
-          rv.tenantRig.setWalking(true);
-          const phoneProp = rv.tenantRig.group.getObjectByName('tenant_phone_prop');
-          if (phoneProp) phoneProp.visible = false;
-        } else {
-          rv.tenantRig.group.visible = true;
-          const chillingOnBed = act === 'in_room' && !rState.invitedIn;
-          rv.tenantRig.setSitting(act === 'garden_bench' || chillingOnBed);
-          rv.tenantRig.setWalking(act === 'strolling_yard');
-          this.syncTenantPhoneProp(rv, chillingOnBed);
-          if (act === 'sleeping') {
-            this.placeSleepingTenant(rState, rv);
-          } else if (act === 'garden_bench') {
-            this.placeGardenBenchTenant(state, rState, idx, rv);
-          } else if (act === 'shopping_kios' && state.upgrades.lahan_baru && state.sideBusiness === 'warung') {
-            this.placeShoppingKiosTenant(state, rState, idx, rv);
-          } else if (act === 'chatting_yard' || act === 'strolling_yard') {
-            this.placeYardTenant(state, rState, idx, rv, chillingOnBed);
-          } else {
-            const parentObj =
-              rState.floor === 2
-                ? rState.block === 'B'
-                  ? this.blockBSecondFloorGroup
-                  : this.secondFloorGroup
-                : rState.block === 'B'
-                  ? this.blockBGroup
-                  : this.scene;
-            if (rv.tenantRig.group.parent !== parentObj) parentObj.add(rv.tenantRig.group);
-            const bedZ = rState.block === 'B' ? -8.3 : -7.1;
-            if (chillingOnBed) {
-              // Awake tenant chills sitting right on the side edge of the mattress (aligned to Blok A & Blok B beds!)
-              rv.tenantRig.group.position.set(rv.centerX - 0.44, rv.baseY + 0.16, bedZ + 0.05);
-              rv.tenantRig.group.rotation.set(0, Math.PI / 2, 0);
-            } else {
-              // Once Juragan has been invited in, tenant stands up politely facing Juragan / doorway!
-              rv.tenantRig.group.position.set(rv.centerX - 0.15, rv.baseY + 0.16, -5.05);
-              rv.tenantRig.group.rotation.set(0, 0, 0);
-            }
-          }
-          this.syncTenantBadge(state, rState, rv, act, hasBrokenItem, hasRepairComplaint);
-
-        }
-      }
+    syncTenantPlacementState(this.getRoomTenantHost(), state, rState, idx, rv, hasBrokenItem, hasRepairComplaint);
   }
 
-  private syncTenantBadge(state: GameState, rState: GameState['rooms'][number], rv: RoomVisuals, act: string, hasBrokenItem: boolean, hasRepairComplaint: boolean): void {
-    const tenant = rState.tenant;
-    if (!tenant) return;
-          const hasReadyArc = Boolean(
-            tenant.storyArcId &&
-              !tenant.storyArcDone &&
-              !tenant.storyArcFailed &&
-              (tenant.storyArcStep ?? 0) < 3 &&
-              state.day >= (tenant.lastArcTriggerDay ?? 0) + 1
-          );
-          let badge: THREE.Sprite | null = null;
-          const isSleepingInBed =
-            act === 'sleeping' &&
-            !rv.tenantRoam &&
-            Boolean(
-              rv.tenantRig &&
-                rv.tenantRig.group.position.z < -3.5 &&
-                Math.abs(rv.tenantRig.group.rotation.x) > 0.5
-            );
-          if (isSleepingInBed) {
-            badge = makeBadgeSprite('Zzz', '#4f46e5');
-          } else if (act === 'sleeping') {
-            // Sedang jalan pulang ke kamar untuk tidur — jangan tampilkan badge Zzz di luar kamar!
-            badge = null;
-          } else if (hasReadyArc) {
-            badge = makeBadgeSprite('★!', '#eab308');
-          } else if (tenant.rentStatus === 'late') {
-            badge = makeBadgeSprite('!', '#dc2626');
-          } else if (hasBrokenItem || hasRepairComplaint) {
-            badge = makeBadgeSprite('🔧', '#ea580c');
-          } else if (tenant.complaint && !tenant.complaint.resolved) {
-            badge = makeBadgeSprite('💬', '#0284c7');
-          } else if (tenant.rentStatus === 'due') {
-            badge = makeBadgeSprite('Rp', '#16a34a');
-          } else if (act === 'garden_bench') {
-            badge = makeBadgeSprite('☕', '#0d9488');
-          } else if (act === 'shopping_kios' && state.sideBusiness === 'warung') {
-            badge = makeBadgeSprite('🛍', '#ea580c');
-          } else if (act === 'chatting_yard') {
-            badge = makeBadgeSprite('💬', '#059669');
-          } else if ((tenant.satisfaction ?? 74) >= 88) {
-            badge = makeBadgeSprite('😊', '#16a34a');
-          } else if ((tenant.satisfaction ?? 74) <= 45) {
-            badge = makeBadgeSprite('😟', '#d97706');
-          }
-          if (badge) {
-            badge.position.set(0, act === 'sleeping' ? 0.65 : 2.25, act === 'sleeping' ? 0.65 : 0);
-            rv.tenantRig?.group.add(badge);
-            rv.tenantBadge = badge;
-          }
-  }
 
-  private syncTenantPhoneProp(rv: RoomVisuals, chillingOnBed: boolean): void {
-    const rig = rv.tenantRig;
-    if (!rig) return;
-          // Mini glowing smartphone shown while tenant chills on bed scrolling HP!
-          let phoneProp = rig.group.getObjectByName('tenant_phone_prop');
-          if (chillingOnBed && !phoneProp) {
-            const pg = new THREE.Group();
-            pg.name = 'tenant_phone_prop';
-            this.addBox(0.085, 0.145, 0.014, 0, 0, 0, this.mat(0x0f172a, 0.35), pg);
-            this.addBox(
-              0.072,
-              0.125,
-              0.006,
-              0,
-              0,
-              -0.008,
-              new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.9 }),
-              pg
-            );
-            pg.position.set(0.04, 0.96, 0.34);
-            pg.rotation.x = -0.55;
-            rig.group.add(pg);
-            phoneProp = pg;
-          }
-          if (phoneProp) phoneProp.visible = chillingOnBed;
-  }
-
-  private placeSleepingTenant(rState: GameState['rooms'][number], rv: RoomVisuals): void {
-    const rig = rv.tenantRig;
-    if (!rig) return;
-            // Lie cleanly ON TOP of the bed aligned to Blok A (z=-7.1) & Blok B VIP (z=-8.3)!
-            const parentObj =
-              rState.floor === 2
-                ? rState.block === 'B'
-                  ? this.blockBSecondFloorGroup
-                  : this.secondFloorGroup
-                : rState.block === 'B'
-                  ? this.blockBGroup
-                  : this.scene;
-            if (rig.group.parent !== parentObj) parentObj.add(rig.group);
-            const bedZ = rState.block === 'B' ? -8.3 : -7.1;
-            rig.group.position.set(rv.centerX - 1.07, rv.baseY + 0.68, bedZ + 0.85);
-            rig.group.rotation.set(-Math.PI / 2, 0, 0);
-  }
-
-  private placeGardenBenchTenant(state: GameState, rState: GameState['rooms'][number], idx: number, rv: RoomVisuals): void {
-    const rig = rv.tenantRig;
-    if (!rig) return;
-            // Dynamic garden bench hangout — ALWAYS walks out from their own room first (never teleports straight into the yard!)
-            if (rig.group.parent !== this.scene) this.scene.add(rig.group);
-            if (!rv.tenantRoam) {
-              const benchSpots = getYardBenchSeats(Boolean(state.upgrades.kolam_mewah));
-              const occupiedSeats = this.collectOccupiedBenchSeats(idx, true);
-              const freeSeat = findFreeBenchSeat(benchSpots, occupiedSeats);
-              const sitOnBench = Boolean(freeSeat);
-              const seat: [number, number, number] = freeSeat ?? [3.15, 1.85, Math.PI / 2];
-              rig.setSitting(false);
-              rig.setWalking(true);
-              rig.group.position.set(rv.centerX, rv.baseY + 0.14, -5.1);
-              rig.group.rotation.set(0, 0, 0);
-              rv.door.targetAngle = Math.PI * 0.56;
-              rv.tenantRoam = {
-                mode: 'returning_yard',
-                waypoints: this.buildExitRoomWaypoints(rv, seat),
-                wpIdx: 0,
-                timer: 35 + ((idx * 4.3) % 20),
-                faceYaw: seat[2],
-                doorAutoClose: true,
-                benchSeat: sitOnBench ? seat : undefined,
-                sitAtHangout: sitOnBench,
-              };
-            }
-  }
-
-  private placeShoppingKiosTenant(state: GameState, rState: GameState['rooms'][number], idx: number, rv: RoomVisuals): void {
-    const rig = rv.tenantRig;
-    if (!rig) return;
-            // Spaced queue in front of the sideways Blok B Warung — walks out from room first!
-            if (rig.group.parent !== this.scene) this.scene.add(rig.group);
-            if (!rv.tenantRoam) {
-              const shopSpots: [number, number, number][] = [
-                [17.55, 1.65, Math.PI / 2],
-                [17.55, 2.75, Math.PI / 2],
-                [17.55, 3.85, Math.PI / 2],
-                [16.35, 2.15, Math.PI / 2],
-                [16.35, 3.35, Math.PI / 2],
-                [15.25, 2.75, Math.PI / 2],
-              ];
-              const spot = shopSpots[idx % shopSpots.length];
-              rig.setSitting(false);
-              rig.setWalking(true);
-              rig.group.position.set(rv.centerX, rv.baseY + 0.14, -5.1);
-              rig.group.rotation.set(0, 0, 0);
-              rv.door.targetAngle = Math.PI * 0.56;
-              rv.tenantRoam = {
-                mode: 'returning_yard',
-                waypoints: this.buildExitRoomWaypoints(rv, spot),
-                wpIdx: 0,
-                timer: 30 + ((idx * 3.5) % 16),
-                faceYaw: spot[2],
-                doorAutoClose: true,
-              };
-            }
-  }
-
-  private placeYardTenant(state: GameState, rState: GameState['rooms'][number], idx: number, rv: RoomVisuals, chillingOnBed: boolean): void {
-    const rig = rv.tenantRig;
-    if (!rig) return;
-            // Dynamic living yard hangout — ALWAYS walks out of their room first (opening door & descending stairs if Floor 2!)
-            if (rig.group.parent !== this.scene) this.scene.add(rig.group);
-            if (!rv.tenantRoam) {
-              // Fixed, obstacle-free hangout spots (own veranda, dispenser, gazebo, or spaced yard spots)
-              const chatSpots: [number, number, number][] = [];
-              if (rv.floor === 1) {
-                chatSpots.push([rv.centerX + 0.65, -1.85, 0]);
-              }
-              if (state.upgrades.dispenser_bersama) {
-                chatSpots.push([4.85, -2.55, Math.PI * 0.5]);
-              }
-              if (state.upgrades.lahan_baru) {
-                chatSpots.push(
-                  [-2.35, 3.85, Math.PI * 0.28],
-                  [12.4, 4.45, Math.PI * 0.72],
-                  [15.6, 4.1, -Math.PI * 0.75],
-                  [2.4, 0.3, Math.PI * 0.35],
-                  [13.6, 2.25, Math.PI * 0.45]
-                );
-              } else {
-                chatSpots.push(
-                  [-2.35, 3.85, Math.PI * 0.28],
-                  [2.8, 3.85, -Math.PI * 0.65],
-                  [2.4, 0.3, Math.PI * 0.35],
-                  [-1.85, 0.45, Math.PI * 0.25],
-                  [1.6, 4.55, Math.PI]
-                );
-              }
-              const spot = chatSpots[idx % chatSpots.length];
-              rig.setSitting(false);
-              rig.setWalking(true);
-              rig.group.position.set(rv.centerX, rv.baseY + 0.14, -5.1);
-              rig.group.rotation.set(0, 0, 0);
-              rv.door.targetAngle = Math.PI * 0.56;
-              rv.tenantRoam = {
-                mode: 'returning_yard',
-                waypoints: this.buildExitRoomWaypoints(rv, spot),
-                wpIdx: 0,
-                timer: 30 + ((idx * 3.7) % 18),
-                faceYaw: spot[2],
-                doorAutoClose: true,
-              };
-            }
-  }
 
   private syncVisitorsAndTrash(state: GameState) {
     const self = this;
@@ -3800,106 +3317,45 @@ export class KosWorld {
   }
 
   /** Zero-allocation combined collider fill for PlayerControls.update() (avoids per-frame array/object GC churn). */
+  private _colliderFillHost: ColliderFillHost | null = null;
+
+  /** Collider aktif frame ini (statis + kendaraan + aktor) — isinya di `./colliderFill.ts`. */
   public fillAllColliders(out: AABB[]): AABB[] {
-    out.length = 0;
-    for (let i = 0; i < this.colliders.length; i++) {
-      out.push(this.colliders[i]);
+    let host = this._colliderFillHost;
+    if (!host) {
+      const self = this;
+      host = {
+        colliders: this.colliders,
+        dynamicColliderPool: this.dynamicColliderPool,
+        get trafficVehicles() { return self.trafficVehicles; },
+        get ojolScooter() { return self.ojolScooter; },
+        get trashMeshes() { return self.trashMeshes; },
+        get departingOjol() { return self.departingOjol; },
+        get rooms() { return self.rooms; },
+        get prospectiveRig() { return self.prospectiveRig; },
+        get staffRig() { return self.staffRig; },
+        get laundryStaffRig() { return self.laundryStaffRig; },
+        get pakRtRig() { return self.pakRtRig; },
+        get nightGuestRig() { return self.nightGuestRig; },
+        get movingInTenant() { return self.movingInTenant; },
+        get ojolRig() { return self.ojolRig; },
+        get rivalSomadRig() { return self.rivalSomadRig; },
+        get buDewiRig() { return self.buDewiRig; },
+        get departingProspective() { return self.departingProspective; },
+        get departingNightGuest() { return self.departingNightGuest; },
+        get petCatGroup() { return self.petCatGroup; },
+        get petDogGroup() { return self.petDogGroup; },
+        get streetWalkers() { return self.streetWalkers; },
+        get laundryCustomerVisuals() { return self.laundryCustomerVisuals; },
+        get warungCustomerVisuals() { return self.warungCustomerVisuals; },
+        get departingWarungCustomers() { return self.departingWarungCustomers; },
+        get departingLaundryCustomers() { return self.departingLaundryCustomers; },
+        isInVisibleScene: (obj) => this.isInVisibleScene(obj),
+        getActorWorldPos: (obj) => this.getActorWorldPos(obj),
+      };
+      this._colliderFillHost = host;
     }
-    let poolIdx = 0;
-    const allocBox = (minX: number, maxX: number, minZ: number, maxZ: number, floor: 1 | 2) => {
-      let box = this.dynamicColliderPool[poolIdx];
-      if (!box) {
-        box = { minX, maxX, minZ, maxZ, floor };
-        this.dynamicColliderPool[poolIdx] = box;
-      } else {
-        box.minX = minX;
-        box.maxX = maxX;
-        box.minZ = minZ;
-        box.maxZ = maxZ;
-        box.floor = floor;
-      }
-      poolIdx++;
-      out.push(box);
-    };
-    for (let i = 0; i < this.trafficVehicles.length; i++) {
-      const v = this.trafficVehicles[i];
-      if (!v.group.visible) continue;
-      allocBox(
-        v.group.position.x - v.halfLen,
-        v.group.position.x + v.halfLen,
-        v.laneZ - v.halfWidth,
-        v.laneZ + v.halfWidth,
-        1
-      );
-    }
-    // Ojol courier scooter (parked/riding/departing): yaw-aware AABB so the whole bike
-    // is solid, not just the center circle — previously the ends could be walked through.
-    const pushScooter = (grp: THREE.Group) => {
-      const yaw = grp.rotation.y;
-      const fx = Math.sin(yaw);
-      const fz = Math.cos(yaw);
-      const ex = Math.abs(fx) * 0.95 + Math.abs(fz) * 0.3;
-      const ez = Math.abs(fz) * 0.95 + Math.abs(fx) * 0.3;
-      const p = grp.position;
-      allocBox(p.x - ex, p.x + ex, p.z - ez, p.z + ez, 1);
-    };
-    if (this.ojolScooter?.group.visible) pushScooter(this.ojolScooter.group);
-    // Active trash piles are solid little heaps you bump into, not walk through.
-    for (const grp of this.trashMeshes.values()) {
-      if (!grp.visible) continue;
-      const p = grp.position;
-      allocBox(p.x - 0.4, p.x + 0.4, p.z - 0.4, p.z + 0.4, 1);
-    }
-    if (this.departingOjol?.scooter?.group.visible) pushScooter(this.departingOjol.scooter.group);
-    const pushChar = (pos: THREE.Vector3, visible = true) => {
-      if (!visible) return;
-      const inDoorway = pos.z > -4.05 && pos.z < -2.85;
-      const half = inDoorway ? 0.16 : 0.28;
-      allocBox(pos.x - half, pos.x + half, pos.z - half, pos.z + half, pos.y > 1.8 ? 2 : 1);
-    };
-    for (let i = 0; i < this.rooms.length; i++) {
-      const rv = this.rooms[i];
-      if (rv.tenantRig && rv.tenantRig.group.visible) {
-        pushChar(rv.tenantRig.group.position, true);
-      }
-    }
-    if (this.prospectiveRig && this.prospectiveRig.group.visible) {
-      pushChar(this.prospectiveRig.group.position, true);
-    }
-    if (this.staffRig && this.staffRig.group.visible) {
-      pushChar(this.staffRig.group.position, true);
-    }
-    for (let i = 0; i < this.streetWalkers.length; i++) {
-      const w = this.streetWalkers[i];
-      pushChar(w.rig.group.position, w.rig.group.visible);
-    }
-    // Full cast pass-through guard: every other rigged character/group that can stand
-    // or walk in the world also blocks the player.
-    if (this.laundryStaffRig) pushChar(this.laundryStaffRig.group.position, this.laundryStaffRig.group.visible);
-    if (this.pakRtRig) pushChar(this.pakRtRig.group.position, this.pakRtRig.group.visible);
-    if (this.nightGuestRig) pushChar(this.nightGuestRig.group.position, this.nightGuestRig.group.visible);
-    if (this.movingInTenant) pushChar(this.movingInTenant.rig.group.position, true);
-    if (this.ojolRig) pushChar(this.ojolRig.group.position, this.ojolRig.group.visible);
-    if (this.departingOjol) pushChar(this.departingOjol.rig.group.position, this.departingOjol.rig.group.visible);
-    if (this.rivalSomadRig) pushChar(this.rivalSomadRig.group.position, this.rivalSomadRig.group.visible);
-    if (this.buDewiRig) pushChar(this.buDewiRig.group.position, this.buDewiRig.group.visible);
-    if (this.departingProspective) pushChar(this.departingProspective.rig.group.position, this.departingProspective.rig.group.visible);
-    if (this.departingNightGuest) pushChar(this.departingNightGuest.rig.group.position, this.departingNightGuest.rig.group.visible);
-    if (this.petCatGroup) pushChar(this.petCatGroup.position, this.petCatGroup.visible);
-    if (this.petDogGroup) pushChar(this.petDogGroup.position, this.petDogGroup.visible);
-    const pushObjChar = (obj: THREE.Object3D | null | undefined) => {
-      if (!obj || !this.isInVisibleScene(obj)) return;
-      pushChar(this.getActorWorldPos(obj), true);
-    };
-    for (const vis of this.laundryCustomerVisuals.values()) {
-      pushObjChar(vis.root);
-    }
-    for (const vis of this.warungCustomerVisuals.values()) {
-      pushObjChar(vis.rig?.group ?? vis.root);
-    }
-    for (const dep of this.departingWarungCustomers) pushObjChar(dep.root);
-    for (const dep of this.departingLaundryCustomers) pushObjChar(dep.root);
-    return out;
+    return fillAllCollidersFrom(host, out);
   }
 
   /** Live AABB colliders for moving traffic vehicles so Juragan can NEVER walk through cars or motorbikes! */
@@ -4895,56 +4351,26 @@ export class KosWorld {
     }
   }
 
+  private _elevatorHost: ElevatorSystemHost | null = null;
+
+  /** Animasi kabin & pintu lift — isinya di `./elevatorSystem.ts`. */
   private updateElevator(dt: number, playerPos: THREE.Vector3) {
-    // Smoothly glide luxury elevator cabin between Floor 1 & Floor 2 + slide doors open when Juragan or tenants use it
-    if (this.elevatorCabinGroup && this.elevatorGroup.visible) {
-      const diffY = this.elevatorTargetY - this.elevatorCabinGroup.position.y;
-      if (Math.abs(diffY) > 0.005) {
-        this.elevatorCabinGroup.position.y += diffY * Math.min(1, dt * 6.5);
-      } else {
-        this.elevatorCabinGroup.position.y = this.elevatorTargetY;
-      }
-      if (this.elevatorDoorHoldTimer > 0) {
-        this.elevatorDoorHoldTimer = Math.max(0, this.elevatorDoorHoldTimer - dt);
-      }
-      const cabinY = this.elevatorCabinGroup.position.y;
-      const cabinMoving = Math.abs(this.elevatorTargetY - cabinY) > 0.14;
-      for (const ed of this.elevatorDoors) {
-        const cabinAtFloor = !cabinMoving && Math.abs(cabinY - ed.baseY) < 0.16;
-        let wantOpen = false;
-        if (cabinAtFloor) {
-          if (this.elevatorDoorHoldTimer > 0 && Math.abs(this.elevatorTargetY - ed.baseY) < 0.2) {
-            wantOpen = true;
-          } else if (
-            Math.abs(playerPos.x - 7.25) < 1.35 &&
-            playerPos.z < -2.35 &&
-            playerPos.z > -4.35 &&
-            Math.abs(playerPos.y - ed.baseY) < 0.8
-          ) {
-            wantOpen = true;
-          } else {
-            for (const rv of this.rooms) {
-              const tPos = rv.tenantRig?.group.position;
-              if (
-                tPos &&
-                rv.tenantRig?.group.parent === this.scene &&
-                Math.abs(tPos.x - 7.25) < 1.25 &&
-                tPos.z < -2.2 &&
-                tPos.z > -4.55 &&
-                Math.abs(tPos.y - ed.baseY) < 0.65
-              ) {
-                wantOpen = true;
-                break;
-              }
-            }
-          }
-        }
-        const targetOpen = wantOpen ? 1 : 0;
-        ed.open += (targetOpen - ed.open) * Math.min(1, dt * 5.5);
-        ed.doorL.position.x = -0.36 - ed.open * 0.44;
-        ed.doorR.position.x = 0.36 + ed.open * 0.44;
-      }
+    let host = this._elevatorHost;
+    if (!host) {
+      const self = this;
+      host = {
+        scene: this.scene,
+        get rooms() { return self.rooms; },
+        get elevatorGroup() { return self.elevatorGroup; },
+        get elevatorCabinGroup() { return self.elevatorCabinGroup; },
+        get elevatorTargetY() { return self.elevatorTargetY; },
+        get elevatorDoors() { return self.elevatorDoors; },
+        get elevatorDoorHoldTimer() { return self.elevatorDoorHoldTimer; },
+        set elevatorDoorHoldTimer(v) { self.elevatorDoorHoldTimer = v; },
+      };
+      this._elevatorHost = host;
     }
+    updateElevatorSystem(host, dt, playerPos);
   }
 
   private updatePlayerHandProp(dt: number, elapsed: number, state: GameState) {
