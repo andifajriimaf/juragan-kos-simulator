@@ -84,6 +84,7 @@ import type { TestModeVariant, TestScenarioConfig } from './game/testScenarios';
 import { DialogueChoice, NpcDialogueUI } from './ui/dialogue/NpcDialogueUI';
 import { JuraganPhoneUI, makeUniqueNpcAvatar } from './ui/phone/JuraganPhoneUI';
 import type { PhoneCallbacks } from './ui/phone/JuraganPhoneUI';
+import { createSaveOrchestrator, type SaveOrchestrator } from './game/save/saveOrchestration';
 import { createPhoneCallbacks, type PhoneCallbacksHost } from './ui/phone/phoneCallbacks';
 import { bindMainHudButtons, bindPauseMenuButtons, type HudBindingsHost } from './ui/hudButtonBindings';
 import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
@@ -456,7 +457,6 @@ class JuraganKosGame {
       this.toast('Memori penyimpanan HP penuh — autosave gagal! Hapus slot lama atau ekspor save JSON.', 'danger');
     }
   );
-  private saveDebounceTimer: number | null = null;
 
   private calcPixelRatio(w: number, h: number): number {
     if (!this.isMobileDevice) return Math.min(window.devicePixelRatio, 1.5);
@@ -947,50 +947,36 @@ class JuraganKosGame {
     };
   }
 
-  private flushSaveNow() {
-    if (this.saveDebounceTimer !== null) {
-      window.clearTimeout(this.saveDebounceTimer);
-      this.saveDebounceTimer = null;
+  private saveOrchestratorInstance: SaveOrchestrator | null = null;
+
+  /** Orkestrasi simpan (debounce, mode tes, backup, jam simpan) ada di `./game/save/saveOrchestration.ts`. */
+  private get saveOrchestrator(): SaveOrchestrator {
+    if (!this.saveOrchestratorInstance) {
+      const self = this;
+      this.saveOrchestratorInstance = createSaveOrchestrator({
+        get testMode() {
+          return Boolean(self.state.testMode);
+        },
+        get elPauseSaveNote() {
+          return self.elPauseSaveNote;
+        },
+        backup: () => backupCurrentSave(),
+        writeNow: () => self.saveManager.writeNow(self.state),
+        cancelPending: () => self.saveManager.cancelPending(),
+        onSaved: (clockText) => {
+          self.lastSavedClockText = clockText;
+        },
+      });
     }
-    // Mode Tes runs in-memory only so it NEVER overwrites the player's real progress save!
-    if (this.state.testMode) {
-      this.saveManager.cancelPending();
-      if (this.elPauseSaveNote) {
-        this.elPauseSaveNote.textContent = 'Mode Tes aktif · progres aslimu tetap aman (tidak tertimpa).';
-      }
-      return;
-    }
-    // Ring backup dulu (lapis terakhir bila HP mati di tengah tulis), lalu envelope SaveManager.
-    // Kuota penuh ditangani SaveManager dengan mengosongkan log error lalu mencoba sekali lagi.
-    backupCurrentSave();
-    const result = this.saveManager.writeNow(this.state);
-    if (result.ok) {
-      this.markSavedNow();
-    } else if (this.elPauseSaveNote) {
-      this.elPauseSaveNote.textContent = 'Peringatan: gagal menyimpan ke penyimpanan browser (kuota penuh).';
-    }
+    return this.saveOrchestratorInstance;
   }
 
-  /** Catat jam simpan terakhir di catatan menu Pause. */
-  private markSavedNow() {
-    const now = new Date();
-    const hh = String(now.getHours()).padStart(2, '0');
-    const mm = String(now.getMinutes()).padStart(2, '0');
-    this.lastSavedClockText = `${hh}.${mm}`;
-    if (this.elPauseSaveNote) {
-      this.elPauseSaveNote.textContent = `Tersimpan otomatis · terakhir pukul ${this.lastSavedClockText}. Dimuat lagi di tempat yang sama.`;
-    }
+  private flushSaveNow() {
+    this.saveOrchestrator.flushSaveNow();
   }
 
   private save() {
-    // Debounce synchronous localStorage writes so rapid actions (cleaning trash, doors, etc.) never freeze mobile frames!
-    if (this.saveDebounceTimer !== null) {
-      window.clearTimeout(this.saveDebounceTimer);
-    }
-    this.saveDebounceTimer = window.setTimeout(() => {
-      this.saveDebounceTimer = null;
-      this.flushSaveNow();
-    }, 220);
+    this.saveOrchestrator.save();
   }
 
   toast(msg: string, variant: 'ok' | 'warn' | 'danger' = 'ok') {
