@@ -35,6 +35,22 @@ export function isProspectiveArrivalWindowOpen(
   return timeOfDay >= startHour && timeOfDay < PROSPECTIVE_ARRIVAL_END_HOUR;
 }
 
+/** Pengali laju countdown kedatangan calon penyewa (promo, spanduk, & penalti review buruk). */
+export function getProspectiveArrivalRateMultiplier(params: {
+  promoDiscountActive?: boolean;
+  bannerInstalled?: boolean;
+  badReviewPenaltyUntilDay?: number;
+  day: number;
+}): number {
+  let rate = 1.0;
+  if (params.promoDiscountActive) rate *= 2.0;
+  if (params.bannerInstalled) rate *= 1.45;
+  if (params.badReviewPenaltyUntilDay && params.day <= params.badReviewPenaltyUntilDay) {
+    rate *= 0.45;
+  }
+  return rate;
+}
+
 /** Bagian JuraganKosGame yang dibaca & ditulis tick jam permainan. */
 export interface GameClockTickHost {
   readonly state: GameState;

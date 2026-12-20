@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/game/save/saveState.ts';
 import {
+  getProspectiveArrivalRateMultiplier,
   isProspectiveArrivalWindowOpen,
   PROSPECTIVE_ARRIVAL_END_HOUR,
   PROSPECTIVE_ARRIVAL_START_HOUR,
@@ -118,5 +119,25 @@ describe('isProspectiveArrivalWindowOpen — aturan jam datang calon penyewa kos
     assert.equal(isProspectiveArrivalWindowOpen(1, 8, 0), true);
     assert.equal(isProspectiveArrivalWindowOpen(1, 10.5, 1), true);
     assert.equal(isProspectiveArrivalWindowOpen(2, 9, 0), true);
+  });
+
+  it('pengali laju kedatangan memperhitungkan promo (2×), spanduk (1.45×), & penalti review buruk (0.45×)', () => {
+    assert.equal(getProspectiveArrivalRateMultiplier({ day: 3 }), 1);
+    assert.ok(Math.abs(getProspectiveArrivalRateMultiplier({ day: 3, bannerInstalled: true }) - 1.45) < 1e-9);
+    assert.ok(
+      Math.abs(getProspectiveArrivalRateMultiplier({ day: 3, badReviewPenaltyUntilDay: 5 }) - 0.45) < 1e-9
+    );
+    assert.equal(getProspectiveArrivalRateMultiplier({ day: 6, badReviewPenaltyUntilDay: 5 }), 1);
+    assert.ok(
+      Math.abs(
+        getProspectiveArrivalRateMultiplier({
+          day: 3,
+          promoDiscountActive: true,
+          bannerInstalled: true,
+          badReviewPenaltyUntilDay: 4,
+        }) -
+          2 * 1.45 * 0.45
+      ) < 1e-9
+    );
   });
 });

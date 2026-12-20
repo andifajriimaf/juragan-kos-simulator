@@ -249,6 +249,7 @@ import {
   type SpontaneousComplaintHost,
 } from './game/tenant/spontaneousComplaint';
 import {
+  getProspectiveArrivalRateMultiplier,
   isProspectiveArrivalWindowOpen,
   tickGameClockState,
   type GameClockTickHost,
@@ -4861,7 +4862,14 @@ class JuraganKosGame {
     const hasReadyRoom = this.state.rooms.some((r) => !r.tenant && roomHasBed(r));
     if (!hasReadyRoom) return;
 
-    this.prospectiveSpawnTimer -= dt * (this.state.promoDiscountActive ? 2.0 : 1.0);
+    const risk = this.ensureRisk();
+    const arrivalRate = getProspectiveArrivalRateMultiplier({
+      promoDiscountActive: this.state.promoDiscountActive,
+      bannerInstalled: this.state.bannerInstalled,
+      badReviewPenaltyUntilDay: risk.badReviewPenaltyUntilDay,
+      day: this.state.day,
+    });
+    this.prospectiveSpawnTimer -= dt * arrivalRate;
     if (this.prospectiveSpawnTimer <= 0) {
       const nextNamed =
         this.state.day > 1 && this.namedArcProspectAttemptedDay !== this.state.day
