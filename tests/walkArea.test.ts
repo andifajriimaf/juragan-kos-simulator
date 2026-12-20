@@ -4,6 +4,7 @@ import {
   buildDepartureWaypoints,
   clampPlayerPosition,
   clampWalkArea,
+  LAHAN_USAHA_ALLEY,
   WALK_AREA,
 } from '../src/world/walkArea.ts';
 
@@ -89,4 +90,19 @@ test('buildDepartureWaypoints: saat tidur dari luar kos langsung tinggalkan trot
   assert.equal(fromFloor2.length, 5);
   assert.deepEqual(fromFloor2[0], { x: -6.85, z: -1.6 });
   assert.deepEqual(fromFloor2[4], { x: 4.5, z: 7.2 });
+});
+
+test('gang kecil samping kiri kos (LAHAN_USAHA_ALLEY) bisa dilalui mulus menuju Lahan Usaha', () => {
+  // Masuk ke tengah gang kecil (x = -10.2, z = -4.0) tidak diturunkan ke roadZ
+  assert.deepEqual(clampWalkArea(LAHAN_USAHA_ALLEY.centerX, -4.0, false), {
+    x: LAHAN_USAHA_ALLEY.centerX,
+    z: -4.0,
+  });
+  // Di dalam gang nabrak dinding kiri/kanan gang -> ditahan di batas gang, tidak teleport ke roadZ
+  assert.deepEqual(clampPlayerPosition(LAHAN_USAHA_ALLEY.minX - 0.3, -2.0, -2.0, false), {
+    x: LAHAN_USAHA_ALLEY.minX,
+    z: -2.0,
+  });
+  // Di luar gang (petak tanah dijual x = -15) tetap ditahan di trotoar roadZ
+  assert.equal(clampWalkArea(-15.0, 2.0, false).z, WALK_AREA.roadZ);
 });

@@ -16,6 +16,23 @@ export const WALK_AREA = {
   roadZ: 6.35,
 } as const;
 
+export const LAHAN_USAHA_ALLEY = {
+  minX: -11.35,
+  maxX: -9.05,
+  minZ: -6.2,
+  maxZ: 6.35,
+  centerX: -10.2,
+} as const;
+
+function isInsideLahanUsahaAlley(x: number, z: number): boolean {
+  return (
+    x >= LAHAN_USAHA_ALLEY.minX &&
+    x <= LAHAN_USAHA_ALLEY.maxX &&
+    z >= LAHAN_USAHA_ALLEY.minZ &&
+    z <= LAHAN_USAHA_ALLEY.maxZ
+  );
+}
+
 function isInsideLaundryLotFootprint(x: number, z: number): boolean {
   return (
     x >= LAUNDRY_LOT.lotMinX &&
@@ -38,6 +55,9 @@ export function clampWalkArea(
 ): { x: number; z: number } {
   const clampedX = Math.max(WALK_AREA.minX, Math.min(WALK_AREA.maxX, x));
   let clampedZ = Math.max(WALK_AREA.minZ, Math.min(WALK_AREA.maxZ, z));
+  if (isInsideLahanUsahaAlley(clampedX, clampedZ)) {
+    return { x: clampedX, z: clampedZ };
+  }
   if (hasLaundryLot && isInsideLaundryLotFootprint(clampedX, clampedZ)) {
     return { x: clampedX, z: clampedZ };
   }
@@ -62,11 +82,23 @@ export function clampPlayerPosition(
 ): { x: number; z: number } {
   let clampedX = Math.max(WALK_AREA.minX, Math.min(WALK_AREA.maxX, x));
   let clampedZ = Math.max(WALK_AREA.minZ, Math.min(WALK_AREA.maxZ, z));
+  if (isInsideLahanUsahaAlley(clampedX, clampedZ)) {
+    return { x: clampedX, z: clampedZ };
+  }
   if (hasLaundryLot && isInsideLaundryLotFootprint(clampedX, clampedZ)) {
     return { x: clampedX, z: clampedZ };
   }
   const yardMaxX = hasBlockB ? WALK_AREA.yardMaxXWithBlockB : WALK_AREA.yardMaxXWithoutBlockB;
   if ((clampedX < WALK_AREA.yardMinX || clampedX > yardMaxX) && clampedZ < WALK_AREA.roadZ) {
+    const nearAlleyWall =
+      prevZ < WALK_AREA.roadZ &&
+      clampedX >= LAHAN_USAHA_ALLEY.minX - 0.85 &&
+      clampedX <= LAHAN_USAHA_ALLEY.maxX + 0.85;
+    if (nearAlleyWall) {
+      clampedX = Math.max(LAHAN_USAHA_ALLEY.minX, Math.min(LAHAN_USAHA_ALLEY.maxX, clampedX));
+      clampedZ = Math.max(LAHAN_USAHA_ALLEY.minZ, clampedZ);
+      return { x: clampedX, z: clampedZ };
+    }
     const nearYardSideWall = clampedX >= WALK_AREA.yardMinX - 0.85 && clampedX <= yardMaxX + 0.85;
     if (prevZ < WALK_AREA.roadZ && nearYardSideWall) {
       if (hasLaundryLot && clampedX >= LAUNDRY_LOT.lotMinX - 0.6) {

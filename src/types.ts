@@ -743,6 +743,7 @@ export interface InteractableInfo {
     | 'weed'
     | 'zone_portal_left'
     | 'zone_portal_kos'
+    | 'street_end_locked'
     | 'left_lot_garden_plot'
     | 'left_lot_fishing_spot'
     | 'left_lot_shipping_bin'
