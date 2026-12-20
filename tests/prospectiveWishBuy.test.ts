@@ -116,7 +116,8 @@ test('kekurangan WAJIB menampilkan tombol keranjang yang mengarah ke toko', () =
   assert.ok(acChoice, labels.join(' | '));
   assert.match(acChoice!.label, /WAJIB/);
   acChoice!.onSelect();
-  assert.deepEqual(shopCalls[0], { kind: 'furniture', id: 'ac', roomIndex: 0 });
+  // Kamar rekomendasi = yang paling sedikit kurang, tie-break sewa termurah (102).
+  assert.deepEqual(shopCalls[0], { kind: 'furniture', id: 'ac', roomIndex: 1 });
 });
 
 test('setelah cat dibeli, tombol Beli Cat hilang — tidak perlu mengecat semua kamar', () => {
