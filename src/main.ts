@@ -4727,6 +4727,13 @@ class JuraganKosGame {
     sfx.setDucking(true);
     this.hasExistingSave = true;
     syncReturnToTitleDom(this.state, this.elStartOverlay);
+    // Kembalikan refleksi sunset layar judul (cache hit di ProceduralEnvMap) untuk mode Lite juga.
+    window.setTimeout(() => {
+      if (!this.started) {
+        this.rebuildEnvironmentMap();
+        if (this.titleScreenFrozen) this.renderScene();
+      }
+    }, 120);
   }
 
   private expandedStoryLevels = new Set<number>();
