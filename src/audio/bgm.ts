@@ -348,6 +348,7 @@ export class BgmPlayer {
   setGamePaused(paused: boolean) {
     if (paused === this.bgmPausedByMenu) return;
     this.bgmPausedByMenu = paused;
+    this.core.gamePaused = paused;
     if (paused) {
       if (this.bgmTimer !== null) {
         window.clearInterval(this.bgmTimer);

@@ -219,7 +219,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       host.toast(res.reason ?? 'Belum siap dipanen.', 'warn');
       return;
     }
-    sfx.playCheer();
+    sfx.playShippingBox();
     host.syncGardenVisuals();
     host.syncShippingBinVisuals?.();
     host.playGardenAnim?.('harvest', plotIndex, cropAnimColorHex(res.crop?.id));

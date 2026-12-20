@@ -107,7 +107,7 @@ export function launchWateringMinigame(
   btn?.addEventListener('click', () => {
     if (finished || pours >= 3) return;
     pours += 1;
-    sfx.playSweep();
+    sfx.playWaterPlant();
     if (garden) {
       garden.classList.remove('pouring');
       // Restart animasi kaleng & tetesan pada setiap siraman.
