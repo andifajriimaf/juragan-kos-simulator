@@ -8,6 +8,12 @@ import { groundFloorFullyOccupied, isRoomFloorFull } from '../../game/progressio
 import { createRandomComplaintForRoom } from '../../game/tenant/complaints.ts';
 import { CHARACTER_ARCS } from '../../story/arcs.ts';
 import { createNamedArcTenant, getCurrentPlayerLevel, pickNextNamedArcForChapter } from '../../story/story.ts';
+import {
+  getBirthdaysForDate,
+  getCalendarDateNumber,
+  tryCreateTenantReferralProspect,
+  tryTriggerAlumniGiftEvent,
+} from '../../story/socialLifeEvents.ts';
 import { getHighestAvailableRoomClass } from '../../game/economy/roomRent.ts';
 import { sfx } from '../../audio/index.ts';
 import type { AdvanceDayCtx } from './types.ts';
@@ -127,6 +133,56 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
       risk.emergencyRescueStartDay = null;
       events.push('🎉 Misi Darurat "Selamatkan Nama Kos" BERHASIL! Reputasi kos mulai pulih.');
     }
+  }
+
+  // #38 Pengingat hari ulang tahun warga RT 04 & penghuni kos di pagi hari
+  const todayBirthdays = getBirthdaysForDate(st, getCalendarDateNumber(st.day));
+  if (todayBirthdays.length > 0) {
+    const names = todayBirthdays.map((b) => b.name).join(', ');
+    events.push(`🎂 Hari ini ulang tahun ${names}! Beri bingkisan untuk 2× ♥, WA spesial, & kartu kenangan Album RT 04.`);
+  }
+
+  // #41 Kabar & oleh-oleh dari alumni kos yang sudah lulus/pindah
+  const alumniGift = tryTriggerAlumniGiftEvent(st);
+  if (alumniGift.triggered && alumniGift.alumniName && alumniGift.waMessage) {
+    host.pushWaSimple(0, alumniGift.waMessage, { name: alumniGift.alumniName, role: 'Alumni KosKita' });
+    if (alumniGift.ratingDelta && alumniGift.ratingDelta > 0) {
+      host.clampRating(alumniGift.ratingDelta, 'satisfaction');
+    }
+    if (alumniGift.kind === 'five_star_review') {
+      host.addCariKosReview(
+        alumniGift.alumniName,
+        5,
+        'Dulu nyaman banget ngekos di sini, Juragannya ramah & fasilitas terawat! Rekomendasi ★★★★★ buat anak rantau!',
+        'Alumni KosKita'
+      );
+    }
+    if (alumniGift.moneyDelta && alumniGift.moneyDelta > 0) {
+      host.logBankTx(`Oleh-oleh Alumni (${alumniGift.alumniName})`, alumniGift.moneyDelta, 'lainnya');
+    }
+    if (alumniGift.summaryLine) events.push(alumniGift.summaryLine);
+  }
+
+  // #33 Jalur Referensi Teman: penghuni puas (≥85%) & ♥≥3 mengirim rekomendasi teman via WA
+  const referral = tryCreateTenantReferralProspect(
+    st,
+    host.getAvailableRoomRents(),
+    host.getExistingTenantNames()
+  );
+  if (referral.triggered && referral.prospect && referral.referrerName && referral.waMessage) {
+    const refIdx = Math.max(0, rooms.findIndex((r) => r.id === referral.referrerRoomId));
+    st.prospectiveTenant = referral.prospect;
+    st.prospectiveArrivedDay = st.day;
+    st.prospectiveArrivedHour = st.timeOfDay;
+    host.pushWaSimple(refIdx, referral.waMessage, {
+      name: referral.referrerName,
+      role: `Penghuni Kamar ${referral.referrerRoomId}`,
+    });
+    events.push(
+      `🤝 Referensi Teman dari ${referral.referrerName}: ${referral.prospect.name} langsung datang ke gerbang (kepuasan awal +10%)!`
+    );
+    sfx.playBell();
+    return;
   }
 
   // Mulai Hari 2+ (setelah intro/penghuni pertama): pagi 06.00–12.00 bebas tanpa calon penyewa
