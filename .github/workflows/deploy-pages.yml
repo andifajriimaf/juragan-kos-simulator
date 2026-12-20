@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: "deploy-vercel-${{ github.ref }}"
+  group: "deploy-vercel-${{ github.ref }}-${{ github.event_name }}"
   cancel-in-progress: true
 
 jobs:
