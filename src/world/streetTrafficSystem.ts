@@ -234,7 +234,10 @@ export function updateTrafficSystem(
     }
     if (!yieldedAtZebra && playerPos.z >= 7.15 && playerPos.z <= 14.95 && Math.abs(v.laneZ - playerPos.z) < 2.05) {
       const aheadPlayer = v.dir === 1 ? playerPos.x - vx : vx - playerPos.x;
-      if (aheadPlayer > 0.2 && aheadPlayer < v.halfLen + 5.8) {
+      // Hanya rem darurat jika pemain memang masih di depan bumper depan kendaraan;
+      // bila badan kendaraan sudah melintang melewati X pemain, biarkan kendaraan tuntas melintas agar tidak mogok menutup zebra cross.
+      const minBrakeAhead = playerOnZebra ? v.halfLen - 0.15 : 0.2;
+      if (aheadPlayer > minBrakeAhead && aheadPlayer < v.halfLen + 5.8) {
         brakedForPlayer = true;
       }
     }
