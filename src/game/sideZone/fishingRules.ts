@@ -207,7 +207,9 @@ export function ensureLeftLotFishing(state: GameState): LeftLotFishingState {
     f.pendingSweetSpot = false;
     f.pendingWeightKg = undefined;
   }
-  f.fishStock = sanitizeFishStock(f.fishStock);
+  if (f.fishStock !== undefined) {
+    f.fishStock = sanitizeFishStock(f.fishStock);
+  }
   return f;
 }
 
