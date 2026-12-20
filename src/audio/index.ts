@@ -84,6 +84,22 @@ class SoundEngine {
     this.effects.playCheer();
   }
 
+  playLevelUp() {
+    this.effects.playLevelUp();
+  }
+
+  playWaterPlant() {
+    this.effects.playWaterPlant();
+  }
+
+  playSplash() {
+    this.effects.playSplash();
+  }
+
+  playShippingBox() {
+    this.effects.playShippingBox();
+  }
+
   playThunder(distance = 0.5, pan = 0) {
     this.effects.playThunder(distance, pan);
   }
