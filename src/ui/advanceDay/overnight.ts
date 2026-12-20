@@ -49,20 +49,6 @@ export function settleSideBusinessAndOvernight(ctx: AdvanceDayCtx): void {
     events.push(`Warung kemarin: Omzet ${formatRupiah(gross)} − Modal ${formatRupiah(modal)} = Bersih +${formatRupiah(net)}`);
   }
 
-  // Pencairan Kotak Kirim Lahan Kiri oleh pengepul/kurir Bang Ucok setiap pagi
-  const shippingRes = settleShippingBinMorning(st);
-  if (shippingRes.settled) {
-    host.logBankTx(
-      `Kotak Kirim Lahan Kiri (${shippingRes.itemCount} item · Bang Ucok)`,
-      shippingRes.totalPayout,
-      'usaha'
-    );
-    const bonusNote = shippingRes.bulkBonus > 0 ? 'termasuk bonus borongan +25%' : 'harga pengepul +15%';
-    events.push(
-      `Bang Ucok jemput Kotak Kirim Lahan Kiri (${shippingRes.itemSummary}) → cair +${formatRupiah(shippingRes.totalPayout)} (${bonusNote})!`
-    );
-  }
-
   // Light daily operational cost (only non-testMode)
   ctx.occupiedCount = rooms.filter((r) => r.tenant).length;
   if (!st.testMode) {
@@ -159,6 +145,20 @@ export function advanceDayClockAndStreak(ctx: AdvanceDayCtx): void {
   st.day += 1;
   st.timeOfDay = 7.0;
   st.weather = Math.random() < 0.35 ? 'rain' : 'sunny';
+
+  // Pencairan Kotak Kirim Lahan Kiri oleh pengepul/kurir Bang Ucok di pagi hari baru
+  const shippingRes = settleShippingBinMorning(st);
+  if (shippingRes.settled) {
+    host.logBankTx(
+      `Kotak Kirim Lahan Kiri (${shippingRes.itemCount} item · Bang Ucok)`,
+      shippingRes.totalPayout,
+      'usaha'
+    );
+    const bonusNote = shippingRes.bulkBonus > 0 ? 'termasuk bonus borongan +25%' : 'harga pengepul +15%';
+    events.push(
+      `Bang Ucok jemput Kotak Kirim Lahan Kiri (${shippingRes.itemSummary}) → cair +${formatRupiah(shippingRes.totalPayout)} (${bonusNote})!`
+    );
+  }
   host.ensureWeeklyChallenge();
   host.updateSeasonEventOnNewDay(events);
   host.maybeTriggerSocialDrama(events);

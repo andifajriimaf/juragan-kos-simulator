@@ -233,7 +233,7 @@ export function settleShippingBinMorning(state: GameState): ShippingBinSettlemen
   state.totalEarned += quote.totalPayout;
   bin.totalShippedCount += quote.itemCount;
   bin.totalShippedEarned += quote.totalPayout;
-  bin.lastPayoutDay = Number.isFinite(state.day) ? state.day + 1 : 1;
+  bin.lastPayoutDay = Number.isFinite(state.day) ? state.day : 1;
   bin.lastPayoutAmount = quote.totalPayout;
   bin.items = [];
 

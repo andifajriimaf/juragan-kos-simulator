@@ -146,7 +146,7 @@ describe('shippingBinRules (Kotak Kirim Lahan Kiri)', () => {
     assert.equal(bin.items.length, 0);
     assert.equal(bin.totalShippedCount, 3);
     assert.equal(bin.totalShippedEarned, expectedPayout);
-    assert.equal(bin.lastPayoutDay, 8);
+    assert.equal(bin.lastPayoutDay, 7);
     assert.equal(bin.lastPayoutAmount, expectedPayout);
   });
 
