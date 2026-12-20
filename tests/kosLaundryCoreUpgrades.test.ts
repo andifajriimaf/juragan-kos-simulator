@@ -27,11 +27,13 @@ test('#6 Laundry: tarif Reguler vs Kilat, lonjakan hujan, langganan penghuni, & 
   const kilatStd = laundryPricePerItem(false, 'kilat');
   assert.equal(laundryPricePerItem(false), regStd);
   assert.ok(kilatStd > regStd);
-  assert.equal(kilatStd, Math.round((regStd * LAUNDRY_KILAT_RATE_MULTIPLIER) / 500) * 500);
+  assert.equal(kilatStd % 1_000, 0);
+  assert.equal(kilatStd, Math.round((regStd * LAUNDRY_KILAT_RATE_MULTIPLIER) / 1_000) * 1_000);
 
   const regLux = laundryPricePerItem(true, 'reguler');
   const kilatLux = laundryPricePerItem(true, 'kilat');
   assert.ok(kilatLux > regLux);
+  assert.equal(kilatLux % 1_000, 0);
 
   assert.equal(getLaundrySpawnDelayMultiplier('rain'), LAUNDRY_RAIN_SPAWN_DELAY_MULT);
   assert.equal(getLaundrySpawnDelayMultiplier('sunny'), 1);

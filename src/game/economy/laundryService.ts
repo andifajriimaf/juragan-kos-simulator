@@ -25,7 +25,8 @@ export function laundryPricePerItem(
 ): number {
   const base = laundryLuxury ? 7_000 : LAUNDRY_PRICE_PER_ITEM;
   if (serviceTier === 'kilat') {
-    return Math.round((base * LAUNDRY_KILAT_RATE_MULTIPLIER) / 500) * 500;
+    // Bulatkan ke kelipatan Rp1.000 agar kembalian tunai di kasir selalu bisa diberikan (pecahan terkecil Rp1.000)
+    return Math.round((base * LAUNDRY_KILAT_RATE_MULTIPLIER) / 1_000) * 1_000;
   }
   return base;
 }
