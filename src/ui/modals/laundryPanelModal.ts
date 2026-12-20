@@ -68,10 +68,19 @@ export function openLaundryPanelModal(host: LaundryPanelModalHost): void {
            </div>`
       : laundry.customers
           .map((c, idx) => {
-            const pricePerItem = laundryPricePerItem(Boolean(st.upgrades.laundry_mewah));
+            const serviceTier = c.serviceTier ?? 'reguler';
+            const pricePerItem = laundryPricePerItem(Boolean(st.upgrades.laundry_mewah), serviceTier);
             const pay = c.clothesCount * pricePerItem;
             const canHandBack = Boolean(held && held.clean && held.customerId === c.id);
             const methodTag = c.paymentMethod === 'qris' ? '📱 QRIS' : '💵 Tunai';
+            const tierBadge =
+              serviceTier === 'kilat'
+                ? `<span class="pill-tag" style="background:#fef3c7;color:#92400e;">⚡ Kilat${typeof c.deadlineSeconds === 'number' ? ` · ${Math.ceil(c.deadlineSeconds)}d` : ''}</span>`
+                : `<span class="pill-tag">🧺 Reguler</span>`;
+            const tenantBadge =
+              typeof c.tenantRoomId === 'number'
+                ? `<span class="pill-tag ok">🏠 Penghuni K.${c.tenantRoomId}</span>`
+                : '';
             let btnHtml = '';
             if (c.status === 'waiting_dropoff') {
               btnHtml = `<button class="btn-primary" data-l-cust="${idx}" ${held || !isOpen ? 'disabled' : ''}>Terima (${c.clothesCount} pcs)</button>`;
@@ -83,8 +92,8 @@ export function openLaundryPanelModal(host: LaundryPanelModalHost): void {
             return `
                 <div class="card-row">
                   <div class="card-info">
-                    <h3>${c.name} <span class="pill-tag">${c.clothesCount} Pakaian</span> <span class="pill-tag ${c.paymentMethod === 'qris' ? 'ok' : ''}">${methodTag}</span></h3>
-                    <div class="card-meta">Tarif: ${formatRupiah(pay)} (${c.clothesCount} × ${formatRupiah(pricePerItem)})</div>
+                    <h3>${c.name} ${tenantBadge} ${tierBadge} <span class="pill-tag">${c.clothesCount} Pakaian</span> <span class="pill-tag ${c.paymentMethod === 'qris' ? 'ok' : ''}">${methodTag}</span></h3>
+                    <div class="card-meta">Tarif: ${formatRupiah(pay)} (${c.clothesCount} × ${formatRupiah(pricePerItem)})${serviceTier === 'kilat' ? ' · Tip tepat waktu +Rp 5.000' : ''}${typeof c.tenantRoomId === 'number' ? ' · +Kepuasan penghuni' : ''}</div>
                   </div>
                   <div class="card-actions">${btnHtml}</div>
                 </div>
@@ -134,9 +143,10 @@ export function openLaundryPanelModal(host: LaundryPanelModalHost): void {
         <div style="font-size:12.5px; color:#0c4a6e; margin-top:4px;">
           Omset Hari Ini: <b>${formatRupiah(laundry.todayRevenue)}</b> (${laundry.todayCustomersServed} pelanggan · ${laundry.todayClothesWashed} pakaian) &bull; Total: <b>${formatRupiah(laundry.totalRevenue)}</b>
         </div>
+        ${st.weather === 'rain' ? `<div style="font-size:12px; color:#0369a1; font-weight:700; margin-top:4px;">🌧️ Cuaca Hujan: order Laundry &amp; paket Kilat sedang ramai!</div>` : ''}
       </div>
       ${heldBanner}
-      <div class="shop-section-title">👥 Pelanggan Laundry di Konter (Rp 5.000 / pakaian)</div>
+      <div class="shop-section-title">👥 Pelanggan Laundry di Konter (Reguler &amp; ⚡ Kilat +45%)</div>
       ${customerRows}
       <div class="shop-section-title">🫧 Mesin Cuci (3 Unit)</div>
       ${machineRows}

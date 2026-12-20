@@ -98,9 +98,9 @@ test('layar Tugas menampilkan header hijau, persentase, progress bar, dan centan
   assert.match(html, /data-task="package"/);
 });
 
-test('ikon Tugas dan Keuangan mandiri dihapus dari beranda HP (Keuangan pindah ke m-Banking)', () => {
+test('ikon Tugas & Album hadir di beranda HP, sedangkan Keuangan tetap di m-Banking', () => {
   const html = renderHomeTab(createInitialState(), { phoneTheme: 'daylight', showPhoneGuide: false });
-  assert.equal(html.includes('data-app="tugas"'), false);
+  assert.equal(html.includes('data-app="tugas"'), true);
   assert.equal(html.includes('data-app="keuangan"'), false);
   assert.equal(html.includes('data-app="bank"'), true);
 });

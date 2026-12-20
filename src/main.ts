@@ -103,7 +103,7 @@ import {
 import { createRandomComplaintForRoom } from './game/tenant/complaints';
 import { applySatisfactionChange } from './game/tenant/tenantRules';
 import { describeJuraganLevel } from './game/core/progression';
-import { computeEffectiveRoomRent, getRoomBlock } from './game/economy/roomRent';
+import { computeEffectiveRoomRent, getHighestAvailableRoomClass, getRoomBlock } from './game/economy/roomRent';
 import {
   applyGlobalUpgradeRentAdjustment,
   applyRoomUpgradeRentAdjustment,
@@ -229,7 +229,13 @@ import { clearErrorLog, formatErrorReport, loadErrorLog, recordRuntimeError } fr
 import { installSeededRandomFromQuery } from './game/core/rng';
 import { isInteractionSkipped, type InteractionProbe } from './game/core/interactionRules';
 import { computeObjectiveHint } from './game/core/objectiveHint';
-import { consumeLaundrySupplies, laundryPricePerItem } from './game/economy/laundryService';
+import {
+  LAUNDRY_KILAT_DEADLINE_SECONDS,
+  consumeLaundrySupplies,
+  laundryPricePerItem,
+  pickLaundryServiceTier,
+  pickTenantLaundrySubscriber,
+} from './game/economy/laundryService';
 import { supplyPackCost } from './game/economy/supplyService';
 import { isBuDewiOpenTime, isLaundryOpenTime } from './game/economy/businessHours';
 import { staffGoingHomeWaMessages } from './game/economy/staffHomeWa';
@@ -3263,18 +3269,21 @@ class JuraganKosGame {
     const laundry = this.ensureLaundry();
     if (laundry.customers.length >= 3) return;
     const usedNames = new Set(laundry.customers.map((c) => c.name));
+    const tenantSub = pickTenantLaundrySubscriber(this.state, usedNames);
     const pool = LAUNDRY_CUSTOMER_POOL.filter((p) => !usedNames.has(p.name));
-    const pick = pool.length > 0
+    const fallbackPick = pool.length > 0
       ? pool[Math.floor(Math.random() * pool.length)]
       : LAUNDRY_CUSTOMER_POOL[Math.floor(Math.random() * LAUNDRY_CUSTOMER_POOL.length)];
-    const clothesCount = 1 + Math.floor(Math.random() * 4); // 1..4 pakaian (Rp 5.000 - Rp 20.000)
-    const pricePerItem = laundryPricePerItem(Boolean(this.state.upgrades.laundry_mewah));
+    const pick = tenantSub ?? fallbackPick;
+    const serviceTier = pickLaundryServiceTier(this.state.weather);
+    const clothesCount = 1 + Math.floor(Math.random() * 4); // 1..4 pakaian
+    const pricePerItem = laundryPricePerItem(Boolean(this.state.upgrades.laundry_mewah), serviceTier);
     const baseTotal = clothesCount * pricePerItem;
     const paymentMethod: 'cash' | 'qris' = Math.random() < 0.42 ? 'qris' : 'cash';
     let cashGiven = baseTotal;
     if (paymentMethod === 'cash') {
-      const bills = [10_000, 15_000, 20_000, 25_000, 30_000, 50_000, 100_000].filter((b) => b >= baseTotal + 2_000);
-      const larger = bills.filter((b) => b > baseTotal + 2_000);
+      const bills = [10_000, 15_000, 20_000, 25_000, 30_000, 50_000, 100_000].filter((b) => b >= baseTotal + 5_000);
+      const larger = bills.filter((b) => b > baseTotal + 5_000);
       const pickPool = larger.length > 0 && Math.random() < 0.85 ? larger : bills;
       cashGiven = pickPool[Math.floor(Math.random() * Math.min(3, pickPool.length))] ?? 50_000;
     }
@@ -3285,6 +3294,9 @@ class JuraganKosGame {
       status: 'waiting_dropoff',
       paymentMethod,
       cashGiven,
+      serviceTier,
+      ...(serviceTier === 'kilat' ? { deadlineSeconds: LAUNDRY_KILAT_DEADLINE_SECONDS } : {}),
+      ...(tenantSub ? { tenantRoomId: tenantSub.roomId } : {}),
       shirtColor: pick.shirtColor,
       pantsColor: pick.pantsColor,
       skinColor: pick.skinColor,
@@ -4746,7 +4758,8 @@ class JuraganKosGame {
       this.state.prospectiveTenant = generateProspectiveTenant(
         hasACRoom,
         this.getAvailableRoomRents(),
-        this.getExistingTenantNames()
+        this.getExistingTenantNames(),
+        getHighestAvailableRoomClass(this.state.rooms)
       );
       this.state.prospectiveArrivedDay = this.state.day;
       this.state.prospectiveArrivedHour = this.state.timeOfDay;

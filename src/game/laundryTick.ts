@@ -3,7 +3,13 @@ import { LAUNDRY_CLOSE_HOUR, LAUNDRY_WASH_SECONDS } from '../data/data';
 import { LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from '../world/laundryBounds';
 import { type applyRatingDelta, hasSuppliesInStock } from '../data/economyConfig';
 import { ensureStoryProgress } from '../story/story';
-import { consumeLaundrySupplies, laundryPricePerItem } from './economy/laundryService';
+import {
+  LAUNDRY_KILAT_ONTIME_TIP,
+  applyTenantLaundryReward,
+  consumeLaundrySupplies,
+  getLaundrySpawnDelayMultiplier,
+  laundryPricePerItem,
+} from './economy/laundryService';
 import { isStaffOnStrike } from './economy/staffSalary';
 import { getRiniLaundrySpeedMultiplier } from './core/automationUpgrades';
 import type { GameState, LaundryState } from '../types';
@@ -99,7 +105,15 @@ function syncLaundryCustomerSpawning(host: LaundryTickHost, laundry: ReturnType<
       host.laundrySpawnTimer -= dt;
       if (host.laundrySpawnTimer <= 0) {
         host.spawnLaundryCustomer();
-        host.laundrySpawnTimer = (11 + Math.random() * 7) * host.getKosAttractivenessDelayFactor();
+        const weatherMult = getLaundrySpawnDelayMultiplier(host.state.weather);
+        host.laundrySpawnTimer = (11 + Math.random() * 7) * host.getKosAttractivenessDelayFactor() * weatherMult;
+      }
+    }
+    // Hitung mundur timer layanan Kilat untuk pelanggan aktif
+    for (let i = 0; i < laundry.customers.length; i++) {
+      const cust = laundry.customers[i];
+      if (cust.serviceTier === 'kilat' && typeof cust.deadlineSeconds === 'number' && cust.deadlineSeconds > 0) {
+        cust.deadlineSeconds = Math.max(0, cust.deadlineSeconds - dt);
       }
     }
   } else {
@@ -272,16 +286,26 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
           host.world.setLaundryStaffTask(homeX, homeZ, 0, 'none');
           return;
         }
+        const deliveredCust = laundry.customers[cIdx];
         const risk = host.ensureRisk();
         const count = job.clothesCount || 1;
         if (!host.state.testMode) {
           risk.laundrySupplies = consumeLaundrySupplies(risk.laundrySupplies ?? 0, count);
         }
-        const pricePerItem = laundryPricePerItem(Boolean(host.state.upgrades.laundry_mewah));
-        const revenue = count * pricePerItem;
+        const serviceTier = deliveredCust?.serviceTier ?? 'reguler';
+        const pricePerItem = laundryPricePerItem(Boolean(host.state.upgrades.laundry_mewah), serviceTier);
+        const kilatTip =
+          serviceTier === 'kilat' && (deliveredCust?.deadlineSeconds ?? 0) > 0
+            ? LAUNDRY_KILAT_ONTIME_TIP
+            : 0;
+        const revenue = count * pricePerItem + kilatTip;
         const custName = job.customerName || 'Pelanggan';
+        const tenantRoomId = deliveredCust?.tenantRoomId;
         laundry.customers.splice(cIdx, 1);
 
+        if (typeof tenantRoomId === 'number') {
+          applyTenantLaundryReward(host.state, tenantRoomId);
+        }
         laundry.todayCustomersServed += 1;
         laundry.todayClothesWashed += count;
         laundry.todayRevenue += revenue;
@@ -290,7 +314,8 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
         host.state.totalEarned += revenue;
         const sp = ensureStoryProgress(host.state);
         sp.laundryServedCount = (sp.laundryServedCount ?? 0) + 1;
-        host.logBankTx(`Laundry (Mbak Rini): ${custName} (${count} ptg)`, revenue, 'usaha');
+        const tierLabel = serviceTier === 'kilat' ? ' Kilat' : '';
+        host.logBankTx(`Laundry${tierLabel} (Mbak Rini): ${custName} (${count} ptg)`, revenue, 'usaha');
         host.clampRating(0.015);
         host.save();
         job.phase = 'idle';

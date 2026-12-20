@@ -777,14 +777,25 @@ export function evaluateTenantRoomMatch(
 export function generateProspectiveTenant(
   hasACRoom: boolean,
   availableRents?: number[],
-  existingNames?: Iterable<string>
+  existingNames?: Iterable<string>,
+  preferredRoomClass?: 'ekonomis' | 'nyaman' | 'vip'
 ): TenantData {
   // Never spawn AC-demanding prospective tenants when no empty AC room exists yet (prevents impossible Day 1 demands!)
   const isNonAcStory = (s: { needsAC?: boolean; preferredFurniture: FurnitureType[] }) =>
     !s.needsAC && !s.preferredFurniture.includes('ac');
-  const pool = hasACRoom
+  const basePool = hasACRoom
     ? TENANT_ARCHETYPES
     : TENANT_ARCHETYPES.filter((a) => a.stories.some(isNonAcStory));
+  // Tarik segmen calon penyewa sesuai kelas kamar kosong (Ekonomis -> mahasiswa, Nyaman -> pekerja, VIP -> remote worker/profesional)
+  const classArchetypeMap: Record<'ekonomis' | 'nyaman' | 'vip', readonly string[]> = {
+    ekonomis: ['mahasiswa', 'anak_rantau'],
+    nyaman: ['karyawan', 'gamer', 'desainer', 'mahasiswa'],
+    vip: ['wfh', 'kreator', 'desainer', 'karyawan'],
+  };
+  const classFiltered = preferredRoomClass
+    ? basePool.filter((a) => classArchetypeMap[preferredRoomClass].includes(a.archetype))
+    : [];
+  const pool = classFiltered.length > 0 ? classFiltered : basePool;
   const usedNames = new Set(
     Array.from(existingNames ?? [], (n) => n.trim().toLowerCase()).filter(Boolean)
   );
@@ -811,15 +822,19 @@ export function generateProspectiveTenant(
 
   // Match prospective tenant's requested monthly budget to available rooms in the kos!
   let monthlyBudget: number;
+  const classBudgetBonus = preferredRoomClass === 'vip' ? 1.1 : preferredRoomClass === 'nyaman' ? 1.04 : 1;
   if (availableRents && availableRents.length > 0) {
     const pickedRent = pick(availableRents);
     const wiggle = Math.round((Math.random() * 60_000) / 10_000) * 10_000;
     const budgetCeiling = pickedRent > MAX_ROOM_RENT ? MAX_ROOM_RENT_BLOCK_B : MAX_ROOM_RENT;
-    monthlyBudget = Math.min(budgetCeiling, Math.max(200_000, pickedRent + wiggle));
+    monthlyBudget = Math.min(
+      budgetCeiling,
+      Math.max(200_000, Math.round((pickedRent * classBudgetBonus + wiggle) / 5_000) * 5_000)
+    );
   } else {
     monthlyBudget = hasACRoom
-      ? Math.round((600_000 + Math.random() * 900_000) / 10_000) * 10_000
-      : Math.round((200_000 + Math.random() * 80_000) / 10_000) * 10_000;
+      ? Math.round(((600_000 + Math.random() * 900_000) * classBudgetBonus) / 10_000) * 10_000
+      : Math.round(((200_000 + Math.random() * 80_000) * classBudgetBonus) / 10_000) * 10_000;
   }
 
   return {

@@ -5,7 +5,12 @@
 
 import type { GameState } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
-import { consumeLaundrySupplies, laundryPricePerItem } from '../../game/economy/laundryService.ts';
+import {
+  LAUNDRY_KILAT_ONTIME_TIP,
+  applyTenantLaundryReward,
+  consumeLaundrySupplies,
+  laundryPricePerItem,
+} from '../../game/economy/laundryService.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
 import { sfx } from '../../audio/index.ts';
@@ -53,6 +58,7 @@ class LaundryCashierSession {
   private completed = false;
   private readonly pricePerItem: number;
   private readonly basePay: number;
+  private readonly kilatOnTimeTip: number;
   private readonly softenerTip: number;
   private readonly totalDue: number;
   private readonly method: 'cash' | 'qris';
@@ -69,12 +75,18 @@ class LaundryCashierSession {
     private readonly held: NonNullable<NonNullable<GameState['laundry']>['held']>
   ) {
 
-  this.pricePerItem = laundryPricePerItem(Boolean(this.st.upgrades.laundry_mewah));
+  const serviceTier = this.cust.serviceTier ?? 'reguler';
+  this.pricePerItem = laundryPricePerItem(Boolean(this.st.upgrades.laundry_mewah), serviceTier);
   this.basePay = this.cust.clothesCount * this.pricePerItem;
+  this.kilatOnTimeTip =
+    serviceTier === 'kilat' && (this.cust.deadlineSeconds ?? 0) > 0
+      ? LAUNDRY_KILAT_ONTIME_TIP
+      : 0;
   this.softenerTip =
     (this.held.fragrant ? 2_000 : 0) +
     (this.held.stainBonus ? 2_000 : 0) +
-    (this.held.ironBonus ? 2_000 : 0);
+    (this.held.ironBonus ? 2_000 : 0) +
+    this.kilatOnTimeTip;
   this.totalDue = this.basePay + this.softenerTip;
   this.method = this.cust.paymentMethod ?? (Math.random() < 0.42 ? 'qris' : 'cash');
   this.cashGiven = Math.max(
@@ -104,21 +116,26 @@ class LaundryCashierSession {
     this.laundry.totalRevenue += this.totalDue;
     this.laundry.held = null;
     this.laundry.customers.splice(activeIdx, 1);
+    const tenantReward = applyTenantLaundryReward(this.st, this.cust.tenantRoomId);
     const sp = ensureStoryProgress(this.st);
     sp.laundryServedCount = (sp.laundryServedCount ?? 0) + 1;
+    const tierSuffix = this.cust.serviceTier === 'kilat' ? ' Kilat' : '';
     this.host.logBankTx(
-      `Laundry ${this.method === 'qris' ? 'QRIS' : 'Tunai'}: ${this.cust.name} (${this.cust.clothesCount} ptg${this.held.fragrant ? ' +Wangi' : ''})`,
+      `Laundry${tierSuffix} ${this.method === 'qris' ? 'QRIS' : 'Tunai'}: ${this.cust.name} (${this.cust.clothesCount} ptg${this.held.fragrant ? ' +Wangi' : ''})`,
       this.totalDue,
       'usaha'
     );
-    this.host.clampRating(this.held.fragrant ? 0.045 : 0.03, 'routine');
+    this.host.clampRating(this.held.fragrant || this.kilatOnTimeTip > 0 ? 0.045 : 0.03, 'routine');
     sfx.playCash();
     this.host.playPlayerGesture('wave', 0.9);
     this.host.spawnPlayerFeedback('cash');
+    const tenantNote = tenantReward.applied
+      ? ` · Penghuni K.${tenantReward.roomId} makin puas (+8%)!`
+      : '';
     this.host.toast(
       this.method === 'qris'
-        ? `Pembayaran QRIS ${this.cust.name} berhasil! +${formatRupiah(this.totalDue)} masuk saldo.`
-        : `Kembalian pas diserahkan ke ${this.cust.name}! Terima +${formatRupiah(this.totalDue)}${this.held.fragrant ? ' (termasuk tip wangi!)' : ''}.`
+        ? `Pembayaran QRIS ${this.cust.name} berhasil! +${formatRupiah(this.totalDue)} masuk saldo${tenantNote}`
+        : `Kembalian pas diserahkan ke ${this.cust.name}! Terima +${formatRupiah(this.totalDue)}${this.held.fragrant ? ' (termasuk tip wangi!)' : ''}${tenantNote}`
     );
     this.host.syncAndSave();
     if (this.returnToLaundryPanel) {
@@ -133,6 +150,7 @@ class LaundryCashierSession {
     if (this.held.fragrant) bonusParts.push('Pewangi');
     if (this.held.stainBonus) bonusParts.push('Noda Kinclong');
     if (this.held.ironBonus) bonusParts.push('Setrika Rapi');
+    if (this.kilatOnTimeTip > 0) bonusParts.push('⚡ Kilat Tepat Waktu');
     const bonusLine =
       this.softenerTip > 0
         ? `✨ Bonus Tip (${bonusParts.join(' + ')}): <b style="color:#16a34a;">+${formatRupiah(this.softenerTip)}</b><br/>`
