@@ -32,14 +32,27 @@ export function shouldRebuildEnvMap(
   nextHorB: number,
   sunDotDelta: number,
   prevSunStrength: number,
-  nextSunStrength: number
+  nextSunStrength: number,
+  prevGroundR = 0,
+  prevGroundG = 0,
+  prevGroundB = 0,
+  nextGroundR = prevGroundR,
+  nextGroundG = prevGroundG,
+  nextGroundB = prevGroundB,
+  prevWarmBounce = 0,
+  nextWarmBounce = prevWarmBounce
 ): boolean {
   const dTop =
     Math.abs(nextTopR - prevTopR) + Math.abs(nextTopG - prevTopG) + Math.abs(nextTopB - prevTopB);
   const dHor =
     Math.abs(nextHorR - prevHorR) + Math.abs(nextHorG - prevHorG) + Math.abs(nextHorB - prevHorB);
+  const dGround =
+    Math.abs(nextGroundR - prevGroundR) +
+    Math.abs(nextGroundG - prevGroundG) +
+    Math.abs(nextGroundB - prevGroundB);
   const dStrength = Math.abs(nextSunStrength - prevSunStrength);
-  return dTop > 0.16 || dHor > 0.16 || sunDotDelta > 0.35 || dStrength > 0.35;
+  const dWarm = Math.abs(nextWarmBounce - prevWarmBounce);
+  return dTop > 0.16 || dHor > 0.16 || dGround > 0.16 || sunDotDelta > 0.35 || dStrength > 0.35 || dWarm > 0.2;
 }
 
 const ENV_VERTEX_SHADER = /* glsl */ `
@@ -122,7 +135,15 @@ export class ProceduralEnvMap {
       sky.horizon.b,
       dSun,
       this.builtSunStrength,
-      sky.sunStrength
+      sky.sunStrength,
+      this.builtGround.r,
+      this.builtGround.g,
+      this.builtGround.b,
+      sky.ground.r,
+      sky.ground.g,
+      sky.ground.b,
+      this.builtWarmBounce,
+      sky.warmBounceStrength
     );
   }
 

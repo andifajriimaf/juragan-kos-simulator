@@ -129,7 +129,7 @@ test('WeatherSkySystem menyelaraskan warna hemiLight, fillLight, & ground PMREM 
   assert.ok(sys.warmBounceStrength >= 0.8);
 });
 
-test('shouldRebuildEnvMap hanya memicu rebuild saat langit atau kekuatan matahari berubah jauh', () => {
+test('shouldRebuildEnvMap hanya memicu rebuild saat langit, tanah, matahari, atau pendar lampu berubah jauh', () => {
   assert.equal(
     shouldRebuildEnvMap(0.3, 0.5, 0.8, 0.31, 0.51, 0.8, 0.9, 0.8, 0.7, 0.9, 0.8, 0.71, 0.05, 1.0, 1.0),
     false
@@ -140,6 +140,27 @@ test('shouldRebuildEnvMap hanya memicu rebuild saat langit atau kekuatan matahar
   );
   assert.equal(
     shouldRebuildEnvMap(0.3, 0.5, 0.8, 0.3, 0.5, 0.8, 0.9, 0.8, 0.7, 0.9, 0.8, 0.7, 0.05, 1.0, 0.05),
+    true
+  );
+  // Transisi senja -> malam (warna langit & sunStrength tetap, tapi ground & warmBounce berubah)
+  assert.equal(
+    shouldRebuildEnvMap(
+      0.04, 0.07, 0.17, 0.04, 0.07, 0.17,
+      0.12, 0.18, 0.31, 0.12, 0.18, 0.31,
+      0.02, 0.05, 0.05,
+      0.66, 0.45, 0.3, 0.12, 0.17, 0.26,
+      0.55, 0.55
+    ),
+    true
+  );
+  assert.equal(
+    shouldRebuildEnvMap(
+      0.04, 0.07, 0.17, 0.04, 0.07, 0.17,
+      0.12, 0.18, 0.31, 0.12, 0.18, 0.31,
+      0.02, 0.05, 0.05,
+      0.12, 0.17, 0.26, 0.12, 0.17, 0.26,
+      0.55, 0.85
+    ),
     true
   );
 });
