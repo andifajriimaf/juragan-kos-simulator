@@ -11,6 +11,7 @@ import {
   FISHING_MAX_CASTS_PER_DAY,
   canCastFishingLine,
   ensureLeftLotFishing,
+  isValidFishingCatchId,
   performFishingCast,
   resolveFishingCatch,
 } from '../../game/sideZone/fishingRules.ts';
@@ -83,7 +84,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
     startFishingMiniBar(host);
   });
 
-  if (fishing.pendingCatchId && FISHING_CATCHES[fishing.pendingCatchId]) {
+  if (isValidFishingCatchId(fishing.pendingCatchId)) {
     renderCatchResult(host, fishing.pendingCatchId, Boolean(fishing.pendingSweetSpot), false);
   }
 }

@@ -128,4 +128,28 @@ describe('fishingRules (Mancing Sungai Lahan Kiri)', () => {
     assert.equal(ensureLeftLotFishing(st).pendingCatchId, null);
     assert.equal(canCastFishingLine(st).ok, true);
   });
+
+  it('menolak key bawaan prototype (toString/constructor) dari save impor agar saldo tidak jadi NaN', () => {
+    const st = makeStubState({ money: 150_000, totalEarned: 50_000 });
+    st.leftLotFishing = {
+      lastFishedDay: 1,
+      castsToday: 1,
+      totalCaught: 1,
+      bestCatchId: 'constructor' as unknown as typeof FISHING_CATCHES.lele.id,
+      pendingCatchId: 'toString' as unknown as typeof FISHING_CATCHES.lele.id,
+    };
+
+    const sanitized = ensureLeftLotFishing(st);
+    assert.equal(sanitized.bestCatchId, null);
+    assert.equal(sanitized.pendingCatchId, null);
+
+    const invalidSell = resolveFishingCatch(
+      st,
+      'toString' as unknown as typeof FISHING_CATCHES.lele.id,
+      'sell'
+    );
+    assert.equal(invalidSell.ok, false);
+    assert.equal(st.money, 150_000);
+    assert.equal(st.totalEarned, 50_000);
+  });
 });

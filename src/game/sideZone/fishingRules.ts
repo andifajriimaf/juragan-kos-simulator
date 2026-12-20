@@ -115,6 +115,10 @@ export function createInitialLeftLotFishing(day = 1): LeftLotFishingState {
   };
 }
 
+export function isValidFishingCatchId(id: unknown): id is FishingCatchId {
+  return typeof id === 'string' && Object.hasOwn(FISHING_CATCHES, id);
+}
+
 /** Pastikan `state.leftLotFishing` valid & reset kuota harian bila hari sudah berganti. */
 export function ensureLeftLotFishing(state: GameState): LeftLotFishingState {
   const today = Number.isFinite(state.day) && state.day >= 1 ? state.day : 1;
@@ -133,10 +137,10 @@ export function ensureLeftLotFishing(state: GameState): LeftLotFishingState {
     f.lastFishedDay = today;
     f.castsToday = 0;
   }
-  if (f.bestCatchId && !(f.bestCatchId in FISHING_CATCHES)) {
+  if (f.bestCatchId && !isValidFishingCatchId(f.bestCatchId)) {
     f.bestCatchId = null;
   }
-  if (f.pendingCatchId && !(f.pendingCatchId in FISHING_CATCHES)) {
+  if (f.pendingCatchId && !isValidFishingCatchId(f.pendingCatchId)) {
     f.pendingCatchId = null;
     f.pendingSweetSpot = false;
   }
@@ -231,10 +235,10 @@ export function resolveFishingCatch(
   catchId: FishingCatchId,
   mode: FishingResolveMode
 ): FishingResolveResult {
-  const spec = FISHING_CATCHES[catchId];
-  if (!spec) {
+  if (!isValidFishingCatchId(catchId)) {
     return { ok: false, reason: 'Hasil tangkapan tidak valid.' };
   }
+  const spec = FISHING_CATCHES[catchId];
   if (mode === 'sell') {
     state.money += spec.sellPrice;
     state.totalEarned += spec.sellPrice;
