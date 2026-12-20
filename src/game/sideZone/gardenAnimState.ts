@@ -159,7 +159,7 @@ export function getDockWalkableY(x: number, z: number): number {
  */
 export function isPlayerOnFishingPier(x: number, z: number): boolean {
   return (
-    x >= DOCK_DECK_START_X - 0.15 &&
+    x >= DOCK_DECK_START_X &&
     x <= DOCK_DECK_END_X &&
     z >= DOCK_MIN_Z &&
     z <= DOCK_MAX_Z
