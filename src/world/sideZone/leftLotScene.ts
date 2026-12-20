@@ -37,6 +37,7 @@ export type LeftLotWeather = 'sunny' | 'rain' | 'snow';
 
 const RAIN_PARTICLE_COUNT = 260;
 const SNOW_PARTICLE_COUNT = 180;
+const POLLEN_PARTICLE_COUNT = 14;
 const LIGHTNING_BOLT_POINTS = 6;
 
 /** Warna dedaunan pohon saat cerah & saat tertutup salju (dipakai ulang, tanpa alokasi). */
@@ -112,10 +113,15 @@ export class LeftLotZone {
   private treeLeafMats: THREE.MeshStandardMaterial[] = [];
   private rainPoints!: THREE.Points;
   private snowPoints!: THREE.Points;
+  private pollenPoints!: THREE.Points;
   private rainPositions!: Float32Array;
   private snowPositions!: Float32Array;
+  private pollenBasePositions!: Float32Array;
+  private pollenPositions!: Float32Array;
   private rainPosAttr!: THREE.BufferAttribute;
   private snowPosAttr!: THREE.BufferAttribute;
+  private pollenPosAttr!: THREE.BufferAttribute;
+  private pollenMat!: THREE.PointsMaterial;
   private activeWeather: LeftLotWeather = 'sunny';
   private lastLightingBucket = -1;
   private snowPhase = 0;
@@ -799,6 +805,74 @@ export class LeftLotZone {
     this.snowPoints.visible = false;
     this.snowPoints.frustumCulled = false;
     this.scene.add(this.snowPoints);
+
+    // 14 partikel serbuk sari keemasan (sun motes, 1 draw call, zero-alloc) di atas 4 bedeng subur & sekitar Rumah Kaca
+    this.pollenBasePositions = new Float32Array(POLLEN_PARTICLE_COUNT * 3);
+    this.pollenPositions = new Float32Array(POLLEN_PARTICLE_COUNT * 3);
+    const pollenAnchors: readonly [number, number, number][] = [
+      // 8 titik di atas 4 bedeng subur ([-5.2/-0.4], [1.6/-0.4], [-5.2/-4.8], [1.6/-4.8])
+      [-5.9, 0.85, -0.7],
+      [-4.4, 1.35, 0.1],
+      [0.8, 0.95, -0.9],
+      [2.3, 1.5, 0.2],
+      [-5.8, 1.1, -5.2],
+      [-4.5, 1.65, -4.3],
+      [0.9, 1.0, -5.3],
+      [2.4, 1.55, -4.2],
+      // 6 titik di sekitar Rumah Kaca ([-5.2, 13.0]) & petak selatan ([5.2, 13.0])
+      [-6.8, 1.2, 12.1],
+      [-5.1, 1.85, 13.4],
+      [-3.5, 1.05, 14.2],
+      [3.6, 1.15, 12.3],
+      [5.3, 1.7, 13.6],
+      [6.7, 0.95, 14.1],
+    ];
+    for (let i = 0; i < POLLEN_PARTICLE_COUNT; i++) {
+      const [px, py, pz] = pollenAnchors[i];
+      const idx = i * 3;
+      this.pollenBasePositions[idx] = px;
+      this.pollenBasePositions[idx + 1] = py;
+      this.pollenBasePositions[idx + 2] = pz;
+      this.pollenPositions[idx] = px;
+      this.pollenPositions[idx + 1] = py;
+      this.pollenPositions[idx + 2] = pz;
+    }
+    const pollenGeo = new THREE.BufferGeometry();
+    this.pollenPosAttr = new THREE.BufferAttribute(this.pollenPositions, 3);
+    pollenGeo.setAttribute('position', this.pollenPosAttr);
+    this.pollenMat = new THREE.PointsMaterial({
+      color: 0xfde68a,
+      size: 0.16,
+      transparent: true,
+      opacity: 0.75,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.pollenPoints = new THREE.Points(pollenGeo, this.pollenMat);
+    this.pollenPoints.name = 'left-lot-pollen-motes';
+    this.pollenPoints.visible = false;
+    this.pollenPoints.frustumCulled = false;
+    this.scene.add(this.pollenPoints);
+  }
+
+  /** Tampilkan serbuk sari keemasan hanya saat pagi/sore cerah (otomatis hilang saat hujan, salju, siang terik, atau malam). */
+  private syncPollenVisibility(): void {
+    const h = this.lastTimeOfDay;
+    const isMorningOrAfternoon = (h >= 6.0 && h < 10.5) || (h >= 15.0 && h < 18.6);
+    const active = this.activeWeather === 'sunny' && isMorningOrAfternoon;
+    this.pollenPoints.visible = active;
+    if (active) {
+      let fade = 1;
+      if (h < 7.0) fade = Math.max(0.25, h - 6.0);
+      else if (h > 9.5 && h < 10.5) fade = Math.max(0.25, 10.5 - h);
+      else if (h >= 15.0 && h < 16.0) fade = Math.max(0.25, h - 15.0);
+      else if (h > 17.6) fade = Math.max(0.25, 18.6 - h);
+      this.pollenMat.opacity = 0.76 * fade;
+    }
+  }
+
+  public isPollenVisible(): boolean {
+    return this.pollenPoints.visible;
   }
 
   /** Terapkan 3 Preset Grafis (Hemat / Standar / Tinggi) ke Lahan Usaha (shadow, partikel, fog, envMap). */
@@ -844,7 +918,10 @@ export class LeftLotZone {
     const weatherCode = isRain ? 1 : isSnow ? 2 : 0;
     const phaseCode = isNight ? 2 : isDusk ? 1 : 0;
     const bucket = phaseCode * 3 + weatherCode;
-    if (bucket === this.lastLightingBucket) return;
+    if (bucket === this.lastLightingBucket) {
+      this.syncPollenVisibility();
+      return;
+    }
     this.lastLightingBucket = bucket;
 
     if (w !== this.activeWeather) {
@@ -942,6 +1019,7 @@ export class LeftLotZone {
     if (this.lastLightningPower > 0.001) {
       this.applyLightningFlash(this.lastLightningPower);
     }
+    this.syncPollenVisibility();
   }
 
   /** Garis kilat petir pre-allocated di cakrawala langit hujan (nol alokasi per frame). */
@@ -1069,7 +1147,7 @@ export class LeftLotZone {
     if (!Number.isFinite(dt) || dt <= 0) return;
     const safeDt = dt < 0.2 ? dt : 0.016;
     this.sparkleClock += safeDt;
-    this.fishingPond.update(safeDt);
+    this.fishingPond.update(safeDt, this.lastTimeOfDay);
     this.gardenPlots.updateSparkles(this.sparkleClock);
     const baseY = playerRoot ? getDockWalkableY(playerRoot.position.x, playerRoot.position.z) : 0;
     this.gardenAnimator.update(safeDt, playerRoot, this.gardenAnimCallbacks, baseY);
@@ -1131,6 +1209,21 @@ export class LeftLotZone {
         if (pos[idx + 1] < 0.2) pos[idx + 1] = 13.4;
       }
       this.snowPosAttr.needsUpdate = true;
+    }
+
+    this.syncPollenVisibility();
+    if (this.pollenPoints.visible) {
+      const t = this.sparkleClock;
+      const base = this.pollenBasePositions;
+      const pos = this.pollenPositions;
+      for (let i = 0; i < POLLEN_PARTICLE_COUNT; i++) {
+        const idx = i * 3;
+        const phase = t * (0.65 + (i % 4) * 0.14) + i * 1.37;
+        pos[idx] = base[idx] + Math.sin(phase) * 0.55;
+        pos[idx + 1] = base[idx + 1] + Math.sin(phase * 1.35 + 0.8) * 0.28;
+        pos[idx + 2] = base[idx + 2] + Math.cos(phase * 0.85) * 0.48;
+      }
+      this.pollenPosAttr.needsUpdate = true;
     }
   }
 
