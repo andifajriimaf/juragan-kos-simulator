@@ -7,6 +7,7 @@ import type { FishingCatchId, GameState } from '../../types.ts';
 import type { FishingAnimPhase } from '../../world/sideZone/fishingPondBuilder.ts';
 import {
   canCastFishingLine,
+  computeReelTapGain,
   ensureLeftLotFishing,
   FISHING_CATCHES,
   FISHING_ENERGY_COST,
@@ -80,16 +81,11 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
   let activeWeightKg = 1.0;
   let sweetSpotHit = false;
 
-  // State mini-game reel (Fase 3)
-  let indicatorPos = 0.45;
-  let indicatorVel = 0;
-  let zonePos = 0.5;
-  let zoneVel = 0.28;
-  let zoneTargetTimer = 0;
-  let reelProgress = 24;
-  let isHoldingReel = false;
+  // State mini-game reel (Fase 3: tap-tap sederhana sampai 100% penuh, tanpa zona hijau)
+  let reelProgress = 20;
   let lastFrameTime = 0;
   let lastSplashMilestone = 25;
+  let handleTapReel: (() => void) | null = null;
 
   const stopLoops = () => {
     if (rafId) {
@@ -104,9 +100,8 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
 
   const cleanup = () => {
     stopLoops();
-    isHoldingReel = false;
+    handleTapReel = null;
     window.removeEventListener('keydown', onKeyDown);
-    window.removeEventListener('keyup', onKeyUp);
     host.setFishingAnimState('idle');
   };
   activeCleanup = cleanup;
@@ -116,18 +111,12 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
       closeLeftLotFishingOverlay();
       return;
     }
-    if (ev.code === 'Space' && phase === 'reel') {
+    if (ev.code === 'Space' && phase === 'reel' && !ev.repeat) {
       ev.preventDefault();
-      isHoldingReel = true;
-    }
-  };
-  const onKeyUp = (ev: KeyboardEvent) => {
-    if (ev.code === 'Space') {
-      isHoldingReel = false;
+      handleTapReel?.();
     }
   };
   window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
 
   // Restore pending catch kalau pemain sempat menutup overlay sebelum menekan "Simpan ke Tas"
   const initFishing = ensureLeftLotFishing(host.state);
@@ -323,15 +312,9 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
         if (phase !== 'bite') return;
         sfx.playSplash();
         phase = 'reel';
-        indicatorPos = 0.45;
-        indicatorVel = 0;
-        zonePos = 0.5;
-        zoneVel = 0.24 * (activeCatch?.reelAgility ?? 1);
-        zoneTargetTimer = 0.8;
-        reelProgress = 26;
-        isHoldingReel = false;
-        lastSplashMilestone = 30;
-        host.setFishingAnimState('reeling', activeCatch?.rarityColorHex, 0.4);
+        reelProgress = 20;
+        lastSplashMilestone = 35;
+        host.setFishingAnimState('reeling', activeCatch?.rarityColorHex, 0.25);
         render();
       };
       card.querySelector<HTMLButtonElement>('#fi-bite-btn')?.addEventListener('click', startReel);
@@ -341,130 +324,85 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
     }
 
     if (phase === 'reel' && activeCatch) {
-      const agility = activeCatch.reelAgility;
-      const zoneWidth = Math.max(0.22, 0.34 - (agility - 1) * 0.14);
-      const halfZone = zoneWidth * 0.5;
+      const tapGain = computeReelTapGain(activeCatch.reelAgility);
+      const decayPerSec = 5.5;
 
       card.innerHTML = `
         ${headerHtml}
-        <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#cbd5e1;margin-bottom:3px;">
-          <span>Tahan / Tap <b>🎣 TARIK</b> agar kursor tetap di zona hijau!</span>
-          <span id="fi-prog-label" style="font-weight:800;color:#4ade80;">26%</span>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#cbd5e1;margin-bottom:4px;">
+          <span>Tap-tap <b>🎣 TARIK!</b> sampai bar penuh 100%!</span>
+          <span id="fi-prog-label" style="font-weight:800;color:#4ade80;">20%</span>
         </div>
-        <div style="position:relative;height:18px;border-radius:999px;background:#1e293b;border:1px solid #475569;overflow:hidden;margin-bottom:6px;">
-          <div id="fi-zone" style="position:absolute;top:1px;bottom:1px;left:35%;width:${(zoneWidth * 100).toFixed(1)}%;border-radius:999px;background:rgba(34,197,94,0.65);border:1px solid #86efac;"></div>
-          <div id="fi-cursor" style="position:absolute;top:1px;bottom:1px;left:45%;width:10px;margin-left:-5px;border-radius:999px;background:#f8fafc;box-shadow:0 0 8px #ffffff;"></div>
+        <div style="height:14px;border-radius:999px;background:#0f172a;border:1px solid #475569;overflow:hidden;margin-bottom:8px;">
+          <div id="fi-prog-fill" style="height:100%;width:20%;background:linear-gradient(90deg,#22c55e,#38bdf8);transition:width 60ms linear;"></div>
         </div>
-        <div style="height:7px;border-radius:999px;background:#0f172a;border:1px solid #334155;overflow:hidden;margin-bottom:8px;">
-          <div id="fi-prog-fill" style="height:100%;width:26%;background:linear-gradient(90deg,#22c55e,#38bdf8);"></div>
-        </div>
-        <button id="fi-reel-btn" style="width:100%;padding:10px 12px;border-radius:10px;border:none;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:900;font-size:14px;cursor:pointer;touch-action:none;user-select:none;">
-          🎣 TARIK (Tahan / Tap)
+        <button id="fi-reel-btn" style="width:100%;padding:11px 12px;border-radius:10px;border:none;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:900;font-size:14.5px;cursor:pointer;touch-action:manipulation;user-select:none;">
+          🎣 TAP TARIK!
         </button>
       `;
       bindCommonButtons();
 
-      const zoneEl = card.querySelector<HTMLDivElement>('#fi-zone');
-      const cursorEl = card.querySelector<HTMLDivElement>('#fi-cursor');
       const progFillEl = card.querySelector<HTMLDivElement>('#fi-prog-fill');
       const progLabelEl = card.querySelector<HTMLSpanElement>('#fi-prog-label');
       const reelBtn = card.querySelector<HTMLButtonElement>('#fi-reel-btn');
 
-      const setHold = (v: boolean) => {
-        isHoldingReel = v;
-        if (reelBtn) {
-          reelBtn.style.background = v
-            ? 'linear-gradient(135deg,#16a34a,#0ea5e9)'
-            : 'linear-gradient(135deg,#0284c7,#2563eb)';
+      const finishCatch = () => {
+        if (!activeCatch || phase !== 'reel') return;
+        handleTapReel = null;
+        stopLoops();
+        recordLandedFishingCatch(host.state, activeCatch.id, sweetSpotHit, activeWeightKg);
+        sfx.playSplash();
+        sfx.playCheer();
+        phase = 'result';
+        host.setFishingAnimState('caught', activeCatch.rarityColorHex, 1);
+        host.syncAndSave();
+        render();
+      };
+
+      const syncBarUi = () => {
+        if (progFillEl) progFillEl.style.width = `${reelProgress.toFixed(1)}%`;
+        if (progLabelEl) {
+          progLabelEl.textContent = `${Math.round(reelProgress)}%`;
+          progLabelEl.style.color = reelProgress >= 65 ? '#4ade80' : '#38bdf8';
         }
       };
 
+      const onTap = () => {
+        if (phase !== 'reel' || !activeCatch) return;
+        reelProgress = Math.min(100, reelProgress + tapGain);
+        sfx.playClick();
+        if (reelProgress >= lastSplashMilestone) {
+          lastSplashMilestone += 25;
+          sfx.playSplash();
+        }
+        host.setFishingAnimState('reeling', activeCatch.rarityColorHex, reelProgress / 100);
+        syncBarUi();
+        if (reelBtn) {
+          reelBtn.style.transform = 'scale(0.97)';
+          window.setTimeout(() => {
+            if (reelBtn) reelBtn.style.transform = 'scale(1)';
+          }, 70);
+        }
+        if (reelProgress >= 100) {
+          finishCatch();
+        }
+      };
+      handleTapReel = onTap;
+
       reelBtn?.addEventListener('pointerdown', (e) => {
         e.preventDefault();
-        setHold(true);
+        onTap();
       });
-      reelBtn?.addEventListener('pointerup', () => setHold(false));
-      reelBtn?.addEventListener('pointerleave', () => setHold(false));
-      reelBtn?.addEventListener('pointercancel', () => setHold(false));
 
       lastFrameTime = performance.now();
       const tickReel = (now: number) => {
         const dt = Math.min(0.05, Math.max(0.004, (now - lastFrameTime) / 1000));
         lastFrameTime = now;
 
-        // Gerak kursor pemain: naik kanan saat ditahan, turun kiri saat dilepas
-        const accel = isHoldingReel ? 1.85 : -1.55;
-        indicatorVel = Math.max(-0.95, Math.min(0.95, indicatorVel + accel * dt));
-        indicatorPos += indicatorVel * dt;
-        if (indicatorPos < 0.03) {
-          indicatorPos = 0.03;
-          indicatorVel = Math.max(0, indicatorVel * -0.2);
-        } else if (indicatorPos > 0.97) {
-          indicatorPos = 0.97;
-          indicatorVel = Math.min(0, indicatorVel * -0.2);
-        }
-
-        // Gerak zona hijau ikan (ikan langka lebih gesit sedikit, tetap adil)
-        zoneTargetTimer -= dt;
-        if (zoneTargetTimer <= 0) {
-          zoneTargetTimer = 0.55 + Math.random() * 0.7;
-          const speed = (0.18 + Math.random() * 0.24) * agility;
-          zoneVel = (Math.random() < 0.5 ? -1 : 1) * speed;
-        }
-        zonePos += zoneVel * dt;
-        const minZone = halfZone + 0.02;
-        const maxZone = 1 - halfZone - 0.02;
-        if (zonePos < minZone) {
-          zonePos = minZone;
-          zoneVel = Math.abs(zoneVel);
-        } else if (zonePos > maxZone) {
-          zonePos = maxZone;
-          zoneVel = -Math.abs(zoneVel);
-        }
-
-        const inGreen = Math.abs(indicatorPos - zonePos) <= halfZone + 0.025;
-        if (inGreen) {
-          reelProgress = Math.min(100, reelProgress + dt * 36);
-        } else {
-          reelProgress = Math.max(0, reelProgress - dt * 16);
-        }
-
+        // Decay pelan agar terasa hidup tapi tetap super mudah ditap-tap sampai penuh
+        reelProgress = Math.max(5, reelProgress - decayPerSec * dt);
         host.setFishingAnimState('reeling', activeCatch?.rarityColorHex, reelProgress / 100);
-
-        if (reelProgress >= lastSplashMilestone) {
-          lastSplashMilestone += 25;
-          sfx.playSplash();
-        }
-
-        if (zoneEl) zoneEl.style.left = `${((zonePos - halfZone) * 100).toFixed(1)}%`;
-        if (cursorEl) cursorEl.style.left = `${(indicatorPos * 100).toFixed(1)}%`;
-        if (progFillEl) progFillEl.style.width = `${reelProgress.toFixed(1)}%`;
-        if (progLabelEl) {
-          progLabelEl.textContent = `${Math.round(reelProgress)}%`;
-          progLabelEl.style.color = inGreen ? '#4ade80' : '#fbbf24';
-        }
-
-        if (reelProgress >= 100 && activeCatch) {
-          // Catat persis ikan yang berhasil ditarik (energi & kuota sudah dipotong saat lempar)
-          recordLandedFishingCatch(host.state, activeCatch.id, sweetSpotHit, activeWeightKg);
-          sfx.playSplash();
-          sfx.playCheer();
-          phase = 'result';
-          host.setFishingAnimState('caught', activeCatch.rarityColorHex, 1);
-          host.syncAndSave();
-          render();
-          return;
-        }
-
-        if (reelProgress <= 0) {
-          sfx.playAlert();
-          host.toast('Yah, ikan lepas! Coba lempar pancing lagi ya.', 'warn');
-          activeCatch = null;
-          phase = 'cast';
-          host.setFishingAnimState('idle');
-          render();
-          return;
-        }
+        syncBarUi();
 
         rafId = requestAnimationFrame(tickReel);
       };

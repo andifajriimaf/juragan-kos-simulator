@@ -10,9 +10,9 @@
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
 import type { LeftLotExpansionPlotId, LeftLotExpansionState } from '../../types';
-import { makeCanvasTexture, tagInteractable } from '../kosUtils';
-import { disposeObject3D } from '../disposeObject';
-import { EXPANSION_PLOT_IDS, EXPANSION_PLOT_SPECS } from '../../game/sideZone/leftLotExpansionRules';
+import { makeCanvasTexture, tagInteractable } from '../kosUtils.ts';
+import { disposeObject3D } from '../disposeObject.ts';
+import { EXPANSION_PLOT_IDS, EXPANSION_PLOT_SPECS } from '../../game/sideZone/leftLotExpansionRules.ts';
 
 export type ExpansionWeatherMode = 'sunny' | 'rain' | 'snow';
 
@@ -22,12 +22,12 @@ interface PlotPlacement {
   readonly z: number;
 }
 
-// 4 petak rapi di sisi selatan jalan setapak kerikil (Z = 12.3..15.7, bebas dari kebun/danau/kotak kirim)
-const PLOT_PLACEMENTS: readonly PlotPlacement[] = [
-  { id: 'extra_veggie', x: -8.8, z: 14.0 },
-  { id: 'fruit_orchard', x: -3.2, z: 14.0 },
-  { id: 'greenhouse', x: 3.0, z: 14.0 },
-  { id: 'fish_smokehouse', x: 8.6, z: 14.0 },
+// 4 petak rapi tepat di seberang selatan jalan kerikil (Z = 11.4..14.6, langsung terlihat jelas dari jalan utama!)
+export const EXPANSION_PLOT_PLACEMENTS: readonly PlotPlacement[] = [
+  { id: 'extra_veggie', x: -8.6, z: 13.0 },
+  { id: 'fruit_orchard', x: -3.0, z: 13.0 },
+  { id: 'greenhouse', x: 2.8, z: 13.0 },
+  { id: 'fish_smokehouse', x: 8.4, z: 13.0 },
 ];
 
 interface PlotVisualHandle {
@@ -89,8 +89,8 @@ export class LeftLotExpansionBuilder {
 
     const scratch = new THREE.Object3D();
 
-    for (let pIdx = 0; pIdx < PLOT_PLACEMENTS.length; pIdx++) {
-      const place = PLOT_PLACEMENTS[pIdx];
+    for (let pIdx = 0; pIdx < EXPANSION_PLOT_PLACEMENTS.length; pIdx++) {
+      const place = EXPANSION_PLOT_PLACEMENTS[pIdx];
       const spec = EXPANSION_PLOT_SPECS[place.id];
       const plotRoot = new THREE.Group();
       plotRoot.position.set(place.x, 0, place.z);
@@ -125,33 +125,37 @@ export class LeftLotExpansionBuilder {
       railS.position.set(0, 0.56, 1.5);
       lockedGroup.add(railN, railS);
 
-      // Papan kayu "TANAH DIJUAL"
-      const signTex = makeCanvasTexture(256, 128, (ctx, w, h) => {
-        ctx.fillStyle = '#fef3c7';
+      // Papan kayu "TANAH DIJUAL" besar & kontras tinggi tepat di tepi jalan (langsung terlihat jelas)
+      const signTex = makeCanvasTexture(384, 192, (ctx, w, h) => {
+        ctx.fillStyle = '#fffbeb';
         ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(10, 10, w - 20, 62);
         ctx.strokeStyle = '#92400e';
-        ctx.lineWidth = 8;
-        ctx.strokeRect(4, 4, w - 8, h - 8);
-        ctx.fillStyle = '#b91c1c';
-        ctx.font = 'bold 28px sans-serif';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(5, 5, w - 10, h - 10);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 38px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('TANAH DIJUAL', w / 2, 46);
+        ctx.fillText('TANAH DIJUAL', w / 2, 54);
         ctx.fillStyle = '#1e293b';
-        ctx.font = 'bold 18px sans-serif';
-        ctx.fillText(spec.name.slice(0, 24), w / 2, 80);
+        ctx.font = 'bold 25px sans-serif';
+        ctx.fillText(spec.name.slice(0, 24), w / 2, 114);
         ctx.fillStyle = '#047857';
-        ctx.font = 'bold 19px sans-serif';
-        ctx.fillText(`Rp ${(spec.price / 1_000_000).toFixed(1)} jt`, w / 2, 108);
+        ctx.font = 'bold 29px sans-serif';
+        ctx.fillText(`Rp ${(spec.price / 1_000_000).toFixed(1)} jt`, w / 2, 158);
       });
       this.signTextures.push(signTex);
-      const signPost = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.35, 0.11), woodMat);
-      signPost.position.set(0, 0.67, -1.1);
+      const signPostL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.85, 0.12), woodMat);
+      signPostL.position.set(-0.75, 0.92, -1.22);
+      const signPostR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.85, 0.12), woodMat);
+      signPostR.position.set(0.75, 0.92, -1.22);
       const signBoard = new THREE.Mesh(
-        new THREE.BoxGeometry(1.55, 0.78, 0.07),
-        new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.75 })
+        new THREE.BoxGeometry(2.2, 1.1, 0.09),
+        new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.72 })
       );
-      signBoard.position.set(0, 1.28, -1.1);
-      lockedGroup.add(signPost, signBoard);
+      signBoard.position.set(0, 1.65, -1.22);
+      lockedGroup.add(signPostL, signPostR, signBoard);
       plotRoot.add(lockedGroup);
 
       // --- B. Tampilan sesudah dibeli (sesuai tipe petak) ---

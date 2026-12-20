@@ -187,70 +187,59 @@ export class LeftLotZone {
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    // Jalan tanah padat hangat & batu kerikil perkebunan (seamless, nol pola jalan raya/paving)
-    const gravelTex = makeCanvasTexture(256, 256, (ctx, w, h) => {
-      ctx.fillStyle = '#a98a64';
+    // Badan jalan utama: tekstur jalan batu kerikil perkebunan yang padat & jelas butirannya (seamless)
+    const gravelTex = makeCanvasTexture(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#9c8364';
       ctx.fillRect(0, 0, w, h);
-      // Lapisan tanah padat lembut
-      for (let i = 0; i < 42; i++) {
-        const px = (i * 61 + 17) % w;
-        const py = (i * 97 + 29) % h;
-        const rw = 26 + (i % 4) * 10;
-        const rh = 12 + (i % 3) * 6;
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(138, 108, 72, 0.25)' : 'rgba(196, 170, 134, 0.22)';
+      // Variasi tanah padat hangat di sela-sela kerikil
+      for (let i = 0; i < 64; i++) {
+        const px = (i * 83 + 19) % w;
+        const py = (i * 131 + 37) % h;
+        const rw = 42 + (i % 5) * 14;
+        const rh = 20 + (i % 4) * 9;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(116, 92, 64, 0.28)' : 'rgba(182, 160, 130, 0.24)';
         ctx.fillRect(px, py, rw, rh);
         if (px + rw > w) ctx.fillRect(px - w, py, rw, rh);
       }
-      // Taburan batu kerikil alami seamless
-      for (let i = 0; i < 220; i++) {
-        const x = (i * 37 + (i % 7) * 13) % w;
-        const y = (i * 53 + (i % 5) * 19) % h;
-        const r = 1.8 + (i % 4) * 1.1;
-        const shade = 148 + ((i * 23) % 58);
-        ctx.fillStyle = `rgb(${shade}, ${shade - 10}, ${shade - 22})`;
+      // Lapisan batu kerikil perkebunan rapat (seamless wrap di tepi kanvas)
+      const tones = ['#7d7469', '#948b7e', '#aba294', '#c2b9aa', '#6e655b', '#b5a38c'];
+      const drawPebble = (x: number, y: number, rx: number, ry: number, rot: number, fill: string) => {
+        ctx.fillStyle = 'rgba(48, 38, 28, 0.34)';
         ctx.beginPath();
-        ctx.ellipse(x, y, r * 1.25, r * 0.85, (i % 6) * 0.5, 0, Math.PI * 2);
+        ctx.ellipse(x + 1.5, y + 1.8, rx, ry, rot, 0, Math.PI * 2);
         ctx.fill();
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      for (let i = 0; i < 720; i++) {
+        const x = (i * 47 + (i % 11) * 29) % w;
+        const y = (i * 73 + (i % 7) * 41) % h;
+        const rx = 5.2 + (i % 5) * 2.1;
+        const ry = 3.6 + ((i * 3) % 4) * 1.5;
+        const rot = ((i * 19) % 31) * 0.1;
+        const fill = tones[i % tones.length];
+        drawPebble(x, y, rx, ry, rot, fill);
+        if (x + rx > w) drawPebble(x - w, y, rx, ry, rot, fill);
+        if (x - rx < 0) drawPebble(x + w, y, rx, ry, rot, fill);
+        if (y + ry > h) drawPebble(x, y - h, rx, ry, rot, fill);
+        if (y - ry < 0) drawPebble(x, y + h, rx, ry, rot, fill);
       }
     });
     gravelTex.wrapS = THREE.RepeatWrapping;
     gravelTex.wrapT = THREE.RepeatWrapping;
-    gravelTex.repeat.set(14, 2.2);
+    gravelTex.repeat.set(11, 1.8);
     this.gravelPathTex = gravelTex;
 
-    // Jalan setapak kerikil perkebunan Z = 5.0..10.6 (permukaan atas Y = +0.03, jelas di atas rumput -0.04)
+    // Badan jalan batu kerikil perkebunan Z = 5.0..10.6 (permukaan atas Y = +0.03, jelas di atas rumput -0.04)
     this.pavingMat = new THREE.MeshStandardMaterial({ map: gravelTex, roughness: 0.94 });
     this.addBox(64, 0.06, 5.6, 0, 0.0, 7.8, this.pavingMat, this.scene, false, true);
 
-    // Bahu jalan tanah perkebunan di sisi utara (Z = 4.6..5.0) & selatan (Z = 10.6..11.2)
-    // Tidak tumpang tindih XZ dengan jalan utama & permukaan atas Y = +0.005 (nol z-fighting)
+    // Bahu jalan tanah perkebunan rapi tanpa batu-batu menumpuk di pinggir jalan (nol z-fighting)
     const shoulderMat = new THREE.MeshStandardMaterial({ color: 0x9c7f5b, roughness: 0.97, map: plasterTex });
     this.addBox(64, 0.04, 0.4, 0, -0.015, 4.8, shoulderMat, this.scene, false, true);
     this.addBox(64, 0.04, 0.6, 0, -0.015, 10.9, shoulderMat, this.scene, false, true);
-
-    // Batu kerikil & batu pijakan tepi rumput memakai 1 InstancedMesh bersama (ringan di HP)
-    const edgeStoneMat = new THREE.MeshStandardMaterial({ color: 0x9c9488, roughness: 0.92, map: plasterTex });
-    const stoneGeo = new THREE.DodecahedronGeometry(0.17, 0);
-    const edgePositions: [number, number, number][] = [];
-    for (let sx = -12; sx <= 12; sx += 1.6) {
-      edgePositions.push([sx, 0.06, 11.3 + (Math.abs(Math.round(sx)) % 2) * 0.14]);
-      if (Math.abs(sx) > 3.1) {
-        edgePositions.push([sx + 0.5, 0.055, 4.48 - (Math.abs(Math.round(sx)) % 2) * 0.1]);
-      }
-    }
-    const edgeStoneInst = new THREE.InstancedMesh(stoneGeo, edgeStoneMat, edgePositions.length);
-    const stoneScratch = new THREE.Object3D();
-    for (let i = 0; i < edgePositions.length; i++) {
-      const [ex, ey, ez] = edgePositions[i];
-      stoneScratch.position.set(ex, ey, ez);
-      stoneScratch.rotation.set(0, i * 0.7, 0);
-      stoneScratch.scale.set(1.15 + (i % 3) * 0.14, 0.48, 0.9);
-      stoneScratch.updateMatrix();
-      edgeStoneInst.setMatrixAt(i, stoneScratch.matrix);
-    }
-    edgeStoneInst.instanceMatrix.needsUpdate = true;
-    edgeStoneInst.receiveShadow = true;
-    this.scene.add(edgeStoneInst);
 
     // Batu pijakan santai dari gerbang masuk melingkari depan kebun menuju dermaga danau pancing (Y = +0.03)
     const stepMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.88, map: plasterTex });

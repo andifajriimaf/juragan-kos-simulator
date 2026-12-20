@@ -193,6 +193,7 @@ export class FishingPondBuilder {
     this.group.add(bankInst);
 
     // 4. Batu-batu tepi danau (InstancedMesh tunggal, tanpa shadow caster agar ringan di HP)
+    //    Setiap batu juga diberi AABB collider solid agar kaki pemain tidak bisa menembus batu.
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x857f77, roughness: 0.92 });
     const rockGeo = new THREE.DodecahedronGeometry(0.36, 0);
     const rockSpots: readonly [number, number, number][] = [
@@ -228,6 +229,15 @@ export class FishingPondBuilder {
       scratch.updateMatrix();
       rockInst.setMatrixAt(i, scratch.matrix);
       rockInst.setColorAt(i, i % 2 === 0 ? rockToneA : rockToneB);
+      const halfX = 0.42 * sc;
+      const halfZ = 0.36 * sc;
+      this.colliders.push({
+        minX: rx - halfX,
+        maxX: rx + halfX,
+        minZ: rz - halfZ,
+        maxZ: rz + halfZ,
+        floor: 1,
+      });
     }
     rockInst.instanceMatrix.needsUpdate = true;
     if (rockInst.instanceColor) rockInst.instanceColor.needsUpdate = true;
@@ -523,10 +533,11 @@ export class FishingPondBuilder {
     }
     this.group.add(this.sparkleGroup);
 
-    // 8. Trigger interaktif mencakup dermaga kayu & tepi danau sekitarnya
+    // 8. Trigger interaktif mencakup tepi depan dermaga & area danau sekitarnya
+    //    (diperluas ke X = 3.9..6.9 agar pemain cukup berdiri tepat di tepi dermaga tanpa menembus papan kayu)
     const triggerMat = new THREE.MeshBasicMaterial({ visible: false });
-    const trigger = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.2, 3.2), triggerMat);
-    trigger.position.set(5.55, 1.1, -2.2);
+    const trigger = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.2, 3.4), triggerMat);
+    trigger.position.set(5.35, 1.1, -2.2);
     tagInteractable(trigger, {
       id: 'left_lot_fishing_spot',
       kind: 'left_lot_fishing_spot',
@@ -535,15 +546,18 @@ export class FishingPondBuilder {
     this.group.add(trigger);
     this.interactables.push(trigger);
 
-    // 9. Collider badan air danau — dipisah di sekitar dermaga supaya pemain bisa berjalan
-    //    leluasa di sepanjang tepi danau & melangkah sampai ujung papan dermaga (X = 6.89) tanpa tercebur.
+    // 9. Collider solid dermaga & badan air danau:
+    //    Karena kaki pemain di Lahan Kiri berjalan di Y = 0 sedangkan papan dermaga berada di Y = +0.28,
+    //    seluruh badan/tiang/pagar dermaga dibuat solid agar kaki tidak menembus papan kayu maupun air.
     this.colliders.push(
+      // Dermaga / jembatan mancing solid (X = 4.78..6.9, Z = -3.18..-1.22)
+      { minX: 4.78, maxX: 6.9, minZ: -3.18, maxZ: -1.22, floor: 1 },
       // Bagian utara dermaga sampai pojok
-      { minX: 5.35, maxX: LAKE_MAX_X, minZ: LAKE_MIN_Z, maxZ: -3.2, floor: 1 },
-      // Air di depan ujung timur dermaga (tepat di luar tepi papan dermaga X = 6.89)
-      { minX: 6.9, maxX: LAKE_MAX_X, minZ: -3.2, maxZ: -1.2, floor: 1 },
+      { minX: 5.35, maxX: LAKE_MAX_X, minZ: LAKE_MIN_Z, maxZ: -3.18, floor: 1 },
+      // Air di depan ujung timur dermaga
+      { minX: 6.9, maxX: LAKE_MAX_X, minZ: -3.18, maxZ: -1.22, floor: 1 },
       // Bagian selatan dermaga sampai tepi jalan kampung
-      { minX: 5.35, maxX: LAKE_MAX_X, minZ: -1.2, maxZ: LAKE_MAX_Z + 0.15, floor: 1 }
+      { minX: 5.35, maxX: LAKE_MAX_X, minZ: -1.22, maxZ: LAKE_MAX_Z + 0.15, floor: 1 }
     );
   }
 
