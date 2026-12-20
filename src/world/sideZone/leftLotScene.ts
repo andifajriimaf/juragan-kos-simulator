@@ -14,7 +14,7 @@ import { makeCanvasTexture, tagInteractable } from '../kosUtils';
 import { makeCrackedCementTexture, makeGrassTexture, makeRoofTexture, makeWallTexture, makeWoodTexture } from '../stylized';
 import { disposeObject3D } from '../disposeObject';
 import { GardenPlotBuilder } from './gardenPlotBuilder';
-import { FishingPondBuilder, type FishingAnimPhase } from './fishingPondBuilder';
+import { FishingPondBuilder, getDockWalkableY, type FishingAnimPhase } from './fishingPondBuilder';
 import { ShippingBinBuilder } from './shippingBinBuilder';
 import { EXPANSION_PLOT_PLACEMENTS, LeftLotExpansionBuilder } from './leftLotExpansionBuilder';
 import { GardenActionAnimator, type GardenAnimTargetCallbacks } from './gardenActionAnimator';
@@ -866,12 +866,18 @@ export class LeftLotZone {
     this.gardenAnimator.update(0.016, playerRoot, this.gardenAnimCallbacks);
   }
 
+  /** Ketinggian Y lantai/dermaga yang bisa dinaiki di Lahan Kiri (nol alokasi). */
+  public getGroundY(x: number, z: number): number {
+    return getDockWalkableY(x, z);
+  }
+
   /** Update animasi air/es danau, basah genteng/jalan saat hujan, tutup salju genteng, & partikel (nol alokasi). */
   public update(dt: number, playerRoot?: THREE.Object3D | null): void {
     if (dt <= 0) return;
     const safeDt = dt < 0.2 ? dt : 0.016;
     this.fishingPond.update(safeDt);
-    this.gardenAnimator.update(safeDt, playerRoot, this.gardenAnimCallbacks);
+    const baseY = playerRoot ? getDockWalkableY(playerRoot.position.x, playerRoot.position.z) : 0;
+    this.gardenAnimator.update(safeDt, playerRoot, this.gardenAnimCallbacks, baseY);
 
     // Animasi kilau basah genteng & jalan paving saat hujan (mengering pelan saat reda, nol alokasi)
     const isRain = this.activeWeather === 'rain';

@@ -5294,6 +5294,12 @@ class JuraganKosGame {
     this.world.setPlayerSprinting(isSprintingNow);
     this.world.setPlayerHoldingPhone(this.phone.visible);
     if (this.activeZone === 'left_lot' && this.leftLotZone) {
+      const dockGroundY = this.leftLotZone.getGroundY(
+        this.controls.playerPos.x,
+        this.controls.playerPos.z
+      );
+      this.controls.playerPos.y = dockGroundY;
+      this.world.playerRoot.position.y = dockGroundY;
       this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
       this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
       this.leftLotZone.update(photoModeNow ? 0 : dt, this.world.playerRoot);

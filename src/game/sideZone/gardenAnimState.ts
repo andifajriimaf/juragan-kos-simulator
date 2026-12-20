@@ -134,3 +134,21 @@ export function computeSproutPopScale(t: number): number {
   const overshoot = 1 + Math.sin(u * Math.PI) * 0.14;
   return Math.min(1.14, 0.05 + u * 0.95 * overshoot);
 }
+
+export const DOCK_DECK_Y = 0.315;
+export const DOCK_RAMP_START_X = 4.12;
+export const DOCK_DECK_START_X = 4.74;
+export const DOCK_DECK_END_X = 6.92;
+export const DOCK_MIN_Z = -3.18;
+export const DOCK_MAX_Z = -1.22;
+
+/** Tinggi permukaan Y yang bisa dinaiki pemain di dermaga mancing Lahan Kiri (ramp mulus 0 -> 0.315 m). */
+export function getDockWalkableY(x: number, z: number): number {
+  if (z < DOCK_MIN_Z || z > DOCK_MAX_Z) return 0;
+  if (x >= DOCK_DECK_START_X && x <= DOCK_DECK_END_X) return DOCK_DECK_Y;
+  if (x >= DOCK_RAMP_START_X && x < DOCK_DECK_START_X) {
+    const t = (x - DOCK_RAMP_START_X) / (DOCK_DECK_START_X - DOCK_RAMP_START_X);
+    return t * DOCK_DECK_Y;
+  }
+  return 0;
+}

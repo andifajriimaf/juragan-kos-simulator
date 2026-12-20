@@ -174,12 +174,13 @@ export class GardenActionAnimator {
   public update(
     dt: number,
     playerRoot?: THREE.Object3D | null,
-    callbacks?: GardenAnimTargetCallbacks
+    callbacks?: GardenAnimTargetCallbacks,
+    baseGroundY = 0
   ): void {
     if (!this.state.active) {
       if (this.hadActiveLastFrame) {
         this.hideAllProps();
-        if (playerRoot) playerRoot.position.y = 0;
+        if (playerRoot) playerRoot.position.y = baseGroundY;
         if (this.lastPlotIndex >= 0) {
           callbacks?.onFinish?.(this.lastPlotIndex);
           this.lastPlotIndex = -1;
@@ -202,16 +203,16 @@ export class GardenActionAnimator {
 
     if (t < 0 || !kind) {
       this.hideAllProps();
-      if (playerRoot) playerRoot.position.y = 0;
+      if (playerRoot) playerRoot.position.y = baseGroundY;
       if (plotIndex >= 0) callbacks?.onFinish?.(plotIndex);
       this.lastPlotIndex = -1;
       this.hadActiveLastFrame = false;
       return;
     }
 
-    // 1. Pose membungkuk/jongkok halus karakter
+    // 1. Pose membungkuk/jongkok halus karakter (relatif terhadap ketinggian tanah/dermaga)
     if (playerRoot) {
-      playerRoot.position.y = computeGardenCrouchOffset(kind, t);
+      playerRoot.position.y = baseGroundY + computeGardenCrouchOffset(kind, t);
     }
 
     const px = playerRoot ? playerRoot.position.x : tx;
