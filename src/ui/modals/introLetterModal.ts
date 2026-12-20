@@ -68,10 +68,10 @@ export function renderIntroLetterModalHtml(playerName: string, selectedTrait: St
       <div style="flex:1 1 190px;min-width:170px;">
         <div style="font-weight:800;color:#78350f;margin-bottom:4px;">Untuk ${safeName} tersayang,</div>
         <p style="margin:0 0 6px 0;">
-          Ayah &amp; Ibu menitipkan kosan lama 3 kamar di <b>RT 04</b> ini untukmu. Sudah lama kosong &amp; terbengkalai — tembok kelupas, atap tambalan, dan halaman berantakan.
+          Ayah &amp; Ibu menitipkan kosan lama 3 kamar di <b>RT 04</b> beserta <b>Lahan Kiri</b> (kebun sayur &amp; danau mancing kecil di seberang trotoar) untukmu.
         </p>
         <p style="margin:0;">
-          Bersihkan pelan-pelan, cat lagi, lalu buat ramai seperti di foto ini ya. Pak RT Hendra sudah menunggu di depan.
+          Rapikan kosnya, rawat kebun &amp; warga sekitar, lalu buat RT 04 ramai dan hangat lagi ya. Pak RT Hendra sudah menunggu di depan.
         </p>
         <div style="text-align:right;font-style:italic;color:#78716c;margin-top:5px;font-size:11.5px;">— Ayah &amp; Ibu</div>
       </div>

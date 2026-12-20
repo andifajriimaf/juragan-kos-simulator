@@ -230,7 +230,15 @@ function addSocialMissions(level: number, objective: string, lower: string, out:
     });
   }
 
-  if (lower.includes('rekrut staf')) {
+  if (lower.includes('rekrut penjaga kos')) {
+    const isDone = (st: GameState) => Boolean(st.staffHired);
+    out.push({
+      id: `l${level}_guard_staff`,
+      label: 'Rekrut penjaga kos Kang Ujang (HP → Staf Kos)',
+      progressText: (st) => (st.staffHired ? '1/1' : '0/1'),
+      isDone,
+    });
+  } else if (lower.includes('rekrut staf')) {
     const isDone = (st: GameState) => Boolean(st.staffHired && st.laundryStaffHired);
     out.push({
       id: `l${level}_staff`,
@@ -240,12 +248,91 @@ function addSocialMissions(level: number, objective: string, lower: string, out:
     });
   }
 
+  const reputationMatch = objective.match(/reputasi\s+(\d+)/i);
+  if (reputationMatch) {
+    const targetRep = Number(reputationMatch[1]);
+    out.push({
+      id: `l${level}_reputation`,
+      label: `Capai Reputasi Juragan minimal ${targetRep}`,
+      progressText: (st) => `${Math.min(targetRep, Math.round(st.reputation ?? 50))}/${targetRep}`,
+      isDone: (st) => Math.round(st.reputation ?? 50) >= targetRep,
+    });
+  }
+
+  const harvestMatch = objective.match(/panen\s+(\d+)\s+sayur/i);
+  if (harvestMatch) {
+    const count = Number(harvestMatch[1]);
+    out.push({
+      id: `l${level}_harvest`,
+      label: `Panen total ${count} sayur di Kebun KosKita (Lahan Kiri)`,
+      progressText: (st) => `${Math.min(count, st.leftLotGarden?.totalHarvested ?? 0)}/${count}`,
+      isDone: (st) => (st.leftLotGarden?.totalHarvested ?? 0) >= count,
+    });
+  }
+
+  const fishingMatch = objective.match(/pancing\s+(\d+)\s+ikan/i);
+  if (fishingMatch) {
+    const count = Number(fishingMatch[1]);
+    out.push({
+      id: `l${level}_fishing`,
+      label: `Pancing total ${count} ikan di Danau Lahan Kiri`,
+      progressText: (st) => `${Math.min(count, st.leftLotFishing?.totalCaught ?? 0)}/${count}`,
+      isDone: (st) => (st.leftLotFishing?.totalCaught ?? 0) >= count,
+    });
+  }
+
+  const shippingMatch = objective.match(/setor\s+(\d+)(?:\s+hasil)?\s+ke\s+kotak\s+kirim/i);
+  if (shippingMatch) {
+    const count = Number(shippingMatch[1]);
+    out.push({
+      id: `l${level}_shipping`,
+      label: `Setor total ${count} hasil panen/mancing ke Kotak Kirim (Lahan Kiri)`,
+      progressText: (st) => `${Math.min(count, st.leftLotShippingBin?.totalShippedCount ?? 0)}/${count}`,
+      isDone: (st) => (st.leftLotShippingBin?.totalShippedCount ?? 0) >= count,
+    });
+  }
+
+  const giftMatch = objective.match(/beri\s+(\d+)\s+bingkisan/i);
+  if (giftMatch) {
+    const count = Number(giftMatch[1]);
+    const getGifted = (st: GameState) => Object.keys(ensureStoryProgress(st).lastGiftDayByNpc ?? {}).length;
+    out.push({
+      id: `l${level}_gifts`,
+      label: `Beri bingkisan ke minimal ${count} warga/penghuni RT 04`,
+      progressText: (st) => `${Math.min(count, getGifted(st))}/${count}`,
+      isDone: (st) => getGifted(st) >= count,
+    });
+  }
+
+  const heartMatch = objective.match(/buka\s+(\d+)\s+heart\s+event/i);
+  if (heartMatch) {
+    const count = Number(heartMatch[1]);
+    out.push({
+      id: `l${level}_hearts`,
+      label: `Buka minimal ${count} Heart Event kedekatan warga/penghuni`,
+      progressText: (st) => `${Math.min(count, ensureStoryProgress(st).seenHeartEvents?.length ?? 0)}/${count}`,
+      isDone: (st) => (ensureStoryProgress(st).seenHeartEvents?.length ?? 0) >= count,
+    });
+  }
+
+  const festivalMatch = objective.match(/ikuti\s+(\d+)\s+festival\s+musiman/i);
+  if (festivalMatch) {
+    const count = Number(festivalMatch[1]);
+    out.push({
+      id: `l${level}_festivals`,
+      label: `Ikuti minimal ${count} Festival Musiman RT 04`,
+      progressText: (st) => `${Math.min(count, ensureStoryProgress(st).seenSeasonalFestivals?.length ?? 0)}/${count}`,
+      isDone: (st) => (ensureStoryProgress(st).seenSeasonalFestivals?.length ?? 0) >= count,
+    });
+  }
+
   const servedMatch = objective.match(/(\d+)\s+pelanggan/i);
   if (servedMatch) {
     const count = Number(servedMatch[1]);
     const getServed = (st: GameState) => {
       const sp = ensureStoryProgress(st);
-      return (sp.warungServedCount ?? 0) + (sp.laundryServedCount ?? 0) + (st.laundry?.todayCustomersServed ?? 0);
+      const laundryTotal = Math.max(sp.laundryServedCount ?? 0, st.laundry?.todayCustomersServed ?? 0);
+      return (sp.warungServedCount ?? 0) + laundryTotal;
     };
     out.push({
       id: `l${level}_served`,
@@ -315,7 +402,7 @@ function addSocialMissions(level: number, objective: string, lower: string, out:
         isDone: (st) => st.rooms.filter((r) => r.tenant !== null).length >= count,
       });
     } else {
-      const prospectMatch = objective.match(/(?:sambut|layani)\s+(\d+)\s+calon penghuni/i);
+      const prospectMatch = objective.match(/(?:sambut|layani)\s+(\d+)\s+(?:calon\s+)?penghuni/i);
       if (prospectMatch) {
         const count = Number(prospectMatch[1]);
         out.push({
@@ -329,7 +416,7 @@ function addSocialMissions(level: number, objective: string, lower: string, out:
   }
 }
 
-function buildBeatMissions(level: number, objective: string): StoryMission[] {
+export function buildBeatMissions(level: number, objective: string): StoryMission[] {
   const out: StoryMission[] = [];
   const lower = objective.toLowerCase();
 
@@ -346,74 +433,134 @@ function buildMasterLevel(level: number): StoryChapter {
   const titleName = level === MAX_STORY_LEVEL ? 'Legenda Abadi Juragan Kos' : MASTER_TIER_TITLES[tierIdx];
   const title = beat ? `Level ${level}: ${beat.title}` : `Level ${level}: ${titleName}`;
   const narrative = beat ? beat.narrative : MASTER_TIER_NARRATIVES[tierIdx];
-  // Smooth income curve from Rp 36 jt (Lv.16) to Rp 100 jt (Lv.100) so it matches late milestones
-  const targetIncome = Math.round((35 + (step / 85) * 65) * 2) * 500_000;
-  const targetGreets = 10 + step * 2;
-  const targetServed = 25 + step * 3;
-  const targetComplaints = 5 + Math.ceil(step * 0.5);
-  const targetDays = 14 + step * 2;
-  const targetTenants = Math.min(12, 9 + Math.floor(step / 8));
 
-  const m1: StoryMission = {
+  // Smooth monotonic income curve: Lv.16..40 (Rp 6jt -> 38jt), Lv.41..80 (Rp 40jt -> 85jt), Lv.81..100 (Rp 86jt -> 100jt)
+  const targetIncome =
+    level <= 40
+      ? Math.round(6 + ((level - 16) / 24) * 32) * 1_000_000
+      : level <= 80
+        ? Math.round(40 + ((level - 41) / 39) * 44) * 1_000_000
+        : Math.round(85 + ((level - 80) / 20) * 15) * 1_000_000;
+  const lateStep = Math.max(0, level - 40);
+  const targetGreets = 16 + Math.floor(lateStep * 1.6);
+  const targetServed = 40 + Math.floor(lateStep * 2.2);
+  const targetComplaints = 8 + Math.ceil(lateStep * 0.45);
+  const targetDays = 24 + Math.floor(lateStep * 1.8);
+  const maxCapacityForLevel = level < 20 ? 6 : level < 40 ? 9 : 12;
+  const targetTenants = Math.min(maxCapacityForLevel, level < 40 ? 8 : 10 + Math.floor(lateStep / 20));
+  const targetHarvest = Math.min(40, 12 + Math.floor(lateStep * 0.48));
+  const targetFish = Math.min(24, 6 + Math.floor(lateStep * 0.3));
+  const targetShipped = Math.min(30, 8 + Math.floor(lateStep * 0.38));
+  const targetReputation = Math.min(92, 74 + Math.floor(lateStep * 0.3));
+  const targetHearts = Math.min(6, 2 + Math.floor(lateStep / 14));
+  const targetFestivals = Math.min(4, 2 + Math.floor(lateStep / 24));
+
+  const mIncome: StoryMission = {
     id: `l${level}_income`,
     label: `Capai total omset Rp ${(targetIncome / 1_000_000).toFixed(1).replace('.0', '')} juta`,
-    progressText: (st) => `${Math.min(targetIncome / 1_000_000, st.totalEarned / 1_000_000).toFixed(1)}/${(targetIncome / 1_000_000).toFixed(1)}jt`,
+    progressText: (st) =>
+      `${Math.min(targetIncome / 1_000_000, st.totalEarned / 1_000_000).toFixed(1)}/${(targetIncome / 1_000_000).toFixed(1)}jt`,
     isDone: (st) => st.totalEarned >= targetIncome,
   };
+  const mHarvest: StoryMission = {
+    id: `l${level}_harvest`,
+    label: `Panen total ${targetHarvest} sayur di Kebun KosKita (Lahan Kiri)`,
+    progressText: (st) => `${Math.min(targetHarvest, st.leftLotGarden?.totalHarvested ?? 0)}/${targetHarvest}`,
+    isDone: (st) => (st.leftLotGarden?.totalHarvested ?? 0) >= targetHarvest,
+  };
+  const mFish: StoryMission = {
+    id: `l${level}_fishing`,
+    label: `Pancing total ${targetFish} ikan di Danau Lahan Kiri`,
+    progressText: (st) => `${Math.min(targetFish, st.leftLotFishing?.totalCaught ?? 0)}/${targetFish}`,
+    isDone: (st) => (st.leftLotFishing?.totalCaught ?? 0) >= targetFish,
+  };
+  const mShip: StoryMission = {
+    id: `l${level}_shipping`,
+    label: `Setor total ${targetShipped} hasil panen/mancing ke Kotak Kirim`,
+    progressText: (st) => `${Math.min(targetShipped, st.leftLotShippingBin?.totalShippedCount ?? 0)}/${targetShipped}`,
+    isDone: (st) => (st.leftLotShippingBin?.totalShippedCount ?? 0) >= targetShipped,
+  };
+  const mReputation: StoryMission = {
+    id: `l${level}_reputation`,
+    label: `Capai Reputasi Juragan minimal ${targetReputation}`,
+    progressText: (st) => `${Math.min(targetReputation, Math.round(st.reputation ?? 50))}/${targetReputation}`,
+    isDone: (st) => Math.round(st.reputation ?? 50) >= targetReputation,
+  };
+  const mHearts: StoryMission = {
+    id: `l${level}_hearts`,
+    label: `Buka minimal ${targetHearts} Heart Event kedekatan warga/penghuni`,
+    progressText: (st) => `${Math.min(targetHearts, ensureStoryProgress(st).seenHeartEvents?.length ?? 0)}/${targetHearts}`,
+    isDone: (st) => (ensureStoryProgress(st).seenHeartEvents?.length ?? 0) >= targetHearts,
+  };
+  const mFestivals: StoryMission = {
+    id: `l${level}_festivals`,
+    label: `Ikuti minimal ${targetFestivals} Festival Musiman RT 04`,
+    progressText: (st) => `${Math.min(targetFestivals, ensureStoryProgress(st).seenSeasonalFestivals?.length ?? 0)}/${targetFestivals}`,
+    isDone: (st) => (ensureStoryProgress(st).seenSeasonalFestivals?.length ?? 0) >= targetFestivals,
+  };
+  const mGreet: StoryMission = {
+    id: `l${level}_greet`,
+    label: `Sapa total ${targetGreets} warga yang lewat di depan kos`,
+    progressText: (st) => `${Math.min(targetGreets, ensureStoryProgress(st).passersbyGreetedCount ?? 0)}/${targetGreets}`,
+    isDone: (st) => (ensureStoryProgress(st).passersbyGreetedCount ?? 0) >= targetGreets,
+  };
+  const mServed: StoryMission = {
+    id: `l${level}_served`,
+    label: `Layani total ${targetServed} pelanggan Warung/Laundry`,
+    progressText: (st) => {
+      const sp = ensureStoryProgress(st);
+      const served =
+        (sp.warungServedCount ?? 0) +
+        Math.max(sp.laundryServedCount ?? 0, st.laundry?.todayCustomersServed ?? 0);
+      return `${Math.min(targetServed, served)}/${targetServed}`;
+    },
+    isDone: (st) => {
+      const sp = ensureStoryProgress(st);
+      const served =
+        (sp.warungServedCount ?? 0) +
+        Math.max(sp.laundryServedCount ?? 0, st.laundry?.todayCustomersServed ?? 0);
+      return served >= targetServed;
+    },
+  };
+  const mComplaints: StoryMission = {
+    id: `l${level}_complaints`,
+    label: `Selesaikan total ${targetComplaints} keluhan/perbaikan`,
+    progressText: (st) => `${Math.min(targetComplaints, ensureStoryProgress(st).complaintsResolvedCount)}/${targetComplaints}`,
+    isDone: (st) => ensureStoryProgress(st).complaintsResolvedCount >= targetComplaints,
+  };
+  const mTenants: StoryMission = {
+    id: `l${level}_tenants`,
+    label: `Pertahankan minimal ${targetTenants} penghuni aktif`,
+    progressText: (st) => `${Math.min(targetTenants, st.rooms.filter((r) => r.tenant !== null).length)}/${targetTenants}`,
+    isDone: (st) => st.rooms.filter((r) => r.tenant !== null).length >= targetTenants,
+  };
+  const mDays: StoryMission = {
+    id: `l${level}_days`,
+    label: `Kelola kosan hingga Hari ke-${targetDays}`,
+    progressText: (st) => `Hari ${Math.min(targetDays, st.day)}/${targetDays}`,
+    isDone: (st) => st.day >= targetDays,
+  };
 
-  const m2: StoryMission =
-    step % 2 === 1
-      ? {
-          id: `l${level}_greet`,
-          label: `Sapa total ${targetGreets} warga yang lewat di depan kos`,
-          progressText: (st) => `${Math.min(targetGreets, ensureStoryProgress(st).passersbyGreetedCount ?? 0)}/${targetGreets}`,
-          isDone: (st) => (ensureStoryProgress(st).passersbyGreetedCount ?? 0) >= targetGreets,
-        }
-      : {
-          id: `l${level}_served`,
-          label: `Layani total ${targetServed} pelanggan Warung/Laundry`,
-          progressText: (st) => {
-            const sp = ensureStoryProgress(st);
-            const served =
-              (sp.warungServedCount ?? 0) +
-              (sp.laundryServedCount ?? 0) +
-              (st.laundry?.todayCustomersServed ?? 0);
-            return `${Math.min(targetServed, served)}/${targetServed}`;
-          },
-          isDone: (st) => {
-            const sp = ensureStoryProgress(st);
-            const served =
-              (sp.warungServedCount ?? 0) +
-              (sp.laundryServedCount ?? 0) +
-              (st.laundry?.todayCustomersServed ?? 0);
-            return served >= targetServed;
-          },
-        };
-
-  const m3: StoryMission =
-    step % 3 === 0
-      ? {
-          id: `l${level}_complaints`,
-          label: `Selesaikan total ${targetComplaints} keluhan/perbaikan`,
-          progressText: (st) => `${Math.min(targetComplaints, ensureStoryProgress(st).complaintsResolvedCount)}/${targetComplaints}`,
-          isDone: (st) => ensureStoryProgress(st).complaintsResolvedCount >= targetComplaints,
-        }
-      : step % 3 === 1
-        ? {
-            id: `l${level}_tenants`,
-            label: `Pertahankan minimal ${targetTenants} penghuni aktif`,
-            progressText: (st) => `${Math.min(targetTenants, st.rooms.filter((r) => r.tenant !== null).length)}/${targetTenants}`,
-            isDone: (st) => st.rooms.filter((r) => r.tenant !== null).length >= targetTenants,
-          }
-        : {
-            id: `l${level}_days`,
-            label: `Kelola kosan hingga Hari ke-${targetDays}`,
-            progressText: (st) => `Hari ${Math.min(targetDays, st.day)}/${targetDays}`,
-            isDone: (st) => st.day >= targetDays,
-          };
+  // Variasi rotasi 6 pola untuk Master Level 41–100 (ekonomi, kebun, mancing, Kotak Kirim, reputasi, Heart Event, Festival)
+  const variedMissions: StoryMission[] = (() => {
+    switch (level % 6) {
+      case 0:
+        return [mIncome, mHarvest, mTenants];
+      case 1:
+        return [mFish, mReputation, mGreet];
+      case 2:
+        return [mIncome, mShip, mServed];
+      case 3:
+        return [mHearts, mComplaints, mDays];
+      case 4:
+        return [mIncome, mFestivals, mTenants];
+      default:
+        return [mHarvest, mFish, mReputation];
+    }
+  })();
 
   const beatMissions = beat ? buildBeatMissions(level, beat.objective) : [];
-  const missions = beatMissions.length > 0 ? beatMissions : [m1, m2, m3];
+  const missions = beatMissions.length > 0 ? beatMissions : variedMissions;
 
   const rewardMoney = 300_000 + Math.min(2_500_000, step * 50_000);
   return makeChapter({
