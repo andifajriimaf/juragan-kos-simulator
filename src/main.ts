@@ -3874,12 +3874,18 @@ class JuraganKosGame {
     };
   }
 
+  private openBagUpgradeShop() {
+    this.phone.renovasiFilter = 'fasilitas';
+    this.openPhone('renovasi');
+    this.phone.refresh(this.state);
+  }
+
   private leftLotBagHost(): LeftLotBagModalHost {
     return {
       currentState: () => this.state,
       openModal: (title, html) => this.openModal(title, html),
       closeModal: () => this.closeModal(),
-      openShopModal: () => this.openShopModal(),
+      openShopModal: () => this.openBagUpgradeShop(),
       toast: (msg, variant) => this.toast(msg, variant),
       syncAndSave: () => {
         this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin);
@@ -3912,7 +3918,7 @@ class JuraganKosGame {
       setFishingAnimState: (phase, rarityColorHex, reelTension) =>
         this.leftLotZone?.setFishingAnimState(phase, rarityColorHex, reelTension),
       openBagModal: () => openLeftLotBagModal(this.leftLotBagHost()),
-      openShopModal: () => this.openShopModal(),
+      openShopModal: () => this.openBagUpgradeShop(),
       toast: (msg, variant) => this.toast(msg, variant),
       syncAndSave: () => {
         this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin);
