@@ -506,6 +506,27 @@ export interface LeftLotShippingBinState {
   lastPayoutAmount?: number;
 }
 
+export type LeftLotExpansionPlotId =
+  | 'extra_veggie'
+  | 'fruit_orchard'
+  | 'greenhouse'
+  | 'fish_smokehouse';
+
+export interface LeftLotExpansionPlotState {
+  unlocked: boolean;
+  /** Akumulasi hari tumbuh (mendukung pecahan saat melambat di salju / cepat di Rumah Kaca). */
+  growthProgress: number;
+  /** Jumlah panen siap ambil yang menumpuk di petak (maks 4). */
+  readyBatches: number;
+  totalHarvested: number;
+}
+
+export interface LeftLotExpansionState {
+  plots: Record<LeftLotExpansionPlotId, LeftLotExpansionPlotState>;
+  lastAdvancedDay: number;
+  totalProcessedShipped: number;
+}
+
 export interface GameState {
   kosName: string;
   player: PlayerAppearance;
@@ -536,6 +557,8 @@ export interface GameState {
   leftLotFishing?: LeftLotFishingState;
   /** Kotak Kirim hasil panen & mancing Lahan Kiri (opsional agar save lama tetap kompatibel). */
   leftLotShippingBin?: LeftLotShippingBinState;
+  /** Ekspansi 4 petak Hybrid 2+2 Lahan Kiri (opsional agar save lama tetap kompatibel). */
+  leftLotExpansion?: LeftLotExpansionState;
   wifiBroken: boolean;
   trashSpots: TrashSpotState[];
   pulledWeedIds?: string[];
@@ -717,7 +740,8 @@ export interface InteractableInfo {
     | 'zone_portal_kos'
     | 'left_lot_garden_plot'
     | 'left_lot_fishing_spot'
-    | 'left_lot_shipping_bin';
+    | 'left_lot_shipping_bin'
+    | 'left_lot_expansion_plot';
   label: string;
   roomIndex?: number;
   trashId?: string;
@@ -726,6 +750,7 @@ export interface InteractableInfo {
   laundryIndex?: number;
   warungIndex?: number;
   gardenPlotIndex?: number;
+  expansionPlotId?: LeftLotExpansionPlotId;
   npcName?: string;
   npcRole?: string;
 }

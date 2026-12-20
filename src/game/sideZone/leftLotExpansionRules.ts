@@ -1,0 +1,427 @@
+// Logika murni Ekspansi Lahan Kiri — Opsi C: Hybrid 2+2 Bertahap.
+// 2 Petak Kiri (mid-game: Perluasan Kebun Sayur & Kebun Buah) +
+// 2 Petak Seberang/Kanan (late-game Sultan >= 4.3★: Rumah Kaca & Tambak/Gubuk Olahan 2x nilai jual).
+// Bebas DOM & Three.js, 100% backward-compatible dengan save lama.
+
+import type {
+  GameState,
+  LeftLotExpansionPlotId,
+  LeftLotExpansionPlotState,
+  LeftLotExpansionState,
+} from '../../types.ts';
+import { createDefaultRiskState } from '../save/saveState.ts';
+import { ensureLeftLotGarden } from './gardenRules.ts';
+import { depositToShippingBin } from './shippingBinRules.ts';
+
+export type ExpansionSide = 'left' | 'right';
+export type ExpansionHarvestMode = 'shipping_bin' | 'warung_stock' | 'sell_quick';
+export type ArtisanProductId = 'selai_buah' | 'ikan_asap';
+
+export const PROCESSED_SHIPPING_MULTIPLIER = 2;
+export const MAX_READY_BATCHES_PER_PLOT = 4;
+
+export interface ExpansionPlotSpec {
+  readonly id: LeftLotExpansionPlotId;
+  readonly side: ExpansionSide;
+  readonly tier: 'mid' | 'late';
+  readonly name: string;
+  readonly emoji: string;
+  readonly price: number;
+  readonly minRating: number;
+  readonly requiredInitialGardenPlots: number;
+  readonly requiredPlotId?: LeftLotExpansionPlotId;
+  readonly daysPerBatch: number;
+  readonly baseHarvestPrice: number;
+  readonly warungPortions: number;
+  readonly harvestLabel: string;
+  readonly description: string;
+}
+
+export const EXPANSION_PLOT_SPECS: Readonly<Record<LeftLotExpansionPlotId, ExpansionPlotSpec>> = {
+  extra_veggie: {
+    id: 'extra_veggie',
+    side: 'left',
+    tier: 'mid',
+    name: 'Perluasan Kebun Sayur',
+    emoji: '🥬',
+    price: 1_200_000,
+    minRating: 0,
+    requiredInitialGardenPlots: 4,
+    daysPerBatch: 2,
+    baseHarvestPrice: 110_000,
+    warungPortions: 6,
+    harvestLabel: 'Panen Sayur Petak Tambahan',
+    description: 'Bedeng sayur tambahan di sisi kiri — panen melimpah setiap 2 hari.',
+  },
+  fruit_orchard: {
+    id: 'fruit_orchard',
+    side: 'left',
+    tier: 'mid',
+    name: 'Kebun Buah Stroberi & Jeruk',
+    emoji: '🍓',
+    price: 2_000_000,
+    minRating: 0,
+    requiredInitialGardenPlots: 4,
+    requiredPlotId: 'extra_veggie',
+    daysPerBatch: 2,
+    baseHarvestPrice: 165_000,
+    warungPortions: 8,
+    harvestLabel: 'Buah Stroberi & Jeruk Segar',
+    description: 'Kebun buah panen berulang setiap 2 hari — cocok untuk Kotak Kirim & bahan selai!',
+  },
+  greenhouse: {
+    id: 'greenhouse',
+    side: 'right',
+    tier: 'late',
+    name: 'Rumah Kaca (Greenhouse)',
+    emoji: '🏡',
+    price: 3_800_000,
+    minRating: 4.3,
+    requiredInitialGardenPlots: 4,
+    requiredPlotId: 'extra_veggie',
+    daysPerBatch: 1.5,
+    baseHarvestPrice: 240_000,
+    warungPortions: 10,
+    harvestLabel: 'Sayur Premium Rumah Kaca',
+    description: 'Tetap tumbuh cepat (panen tiap hari!) bahkan saat musim salju membeku.',
+  },
+  fish_smokehouse: {
+    id: 'fish_smokehouse',
+    side: 'right',
+    tier: 'late',
+    name: 'Tambak Ikan & Gubuk Olahan',
+    emoji: '🐟',
+    price: 5_000_000,
+    minRating: 4.3,
+    requiredInitialGardenPlots: 4,
+    requiredPlotId: 'greenhouse',
+    daysPerBatch: 2,
+    baseHarvestPrice: 220_000,
+    warungPortions: 10,
+    harvestLabel: 'Ikan Tambak & Olahan Asap',
+    description: 'Panen ikan tambak pasif + olahan Selai Buah / Ikan Asap bernilai 2× di Kotak Kirim!',
+  },
+};
+
+export const EXPANSION_PLOT_IDS: readonly LeftLotExpansionPlotId[] = [
+  'extra_veggie',
+  'fruit_orchard',
+  'greenhouse',
+  'fish_smokehouse',
+];
+
+export interface ArtisanProductSpec {
+  readonly id: ArtisanProductId;
+  readonly name: string;
+  readonly emoji: string;
+  readonly basePrice: number;
+  readonly shippedPrice: number;
+}
+
+export const ARTISAN_PRODUCTS: Readonly<Record<ArtisanProductId, ArtisanProductSpec>> = {
+  selai_buah: {
+    id: 'selai_buah',
+    name: 'Selai Buah Kebun (Olahan 2×)',
+    emoji: '🍓',
+    basePrice: 165_000,
+    shippedPrice: 165_000 * PROCESSED_SHIPPING_MULTIPLIER,
+  },
+  ikan_asap: {
+    id: 'ikan_asap',
+    name: 'Ikan Asap Tambak (Olahan 2×)',
+    emoji: '🔥',
+    basePrice: 220_000,
+    shippedPrice: 220_000 * PROCESSED_SHIPPING_MULTIPLIER,
+  },
+};
+
+export interface ExpansionCheckResult {
+  readonly ok: boolean;
+  readonly reason?: string;
+}
+
+export interface ExpansionUnlockResult {
+  readonly ok: boolean;
+  readonly reason?: string;
+  readonly costPaid?: number;
+  readonly spec?: ExpansionPlotSpec;
+}
+
+export interface ExpansionHarvestResult {
+  readonly ok: boolean;
+  readonly reason?: string;
+  readonly batchesHarvested?: number;
+  readonly earned?: number;
+  readonly warungPortionsAdded?: number;
+  readonly shippedValue?: number;
+}
+
+function makeDefaultPlotState(): LeftLotExpansionPlotState {
+  return {
+    unlocked: false,
+    growthProgress: 0,
+    readyBatches: 0,
+    totalHarvested: 0,
+  };
+}
+
+export function createInitialLeftLotExpansion(day = 1): LeftLotExpansionState {
+  return {
+    plots: {
+      extra_veggie: makeDefaultPlotState(),
+      fruit_orchard: makeDefaultPlotState(),
+      greenhouse: makeDefaultPlotState(),
+      fish_smokehouse: makeDefaultPlotState(),
+    },
+    lastAdvancedDay: day,
+    totalProcessedShipped: 0,
+  };
+}
+
+export function isValidExpansionPlotId(id: unknown): id is LeftLotExpansionPlotId {
+  return typeof id === 'string' && Object.hasOwn(EXPANSION_PLOT_SPECS, id);
+}
+
+export function ensureLeftLotExpansion(state: GameState): LeftLotExpansionState {
+  if (
+    !state.leftLotExpansion ||
+    typeof state.leftLotExpansion !== 'object' ||
+    Array.isArray(state.leftLotExpansion)
+  ) {
+    state.leftLotExpansion = createInitialLeftLotExpansion(state.day);
+  }
+  const exp = state.leftLotExpansion;
+  if (!exp.plots || typeof exp.plots !== 'object' || Array.isArray(exp.plots)) {
+    exp.plots = createInitialLeftLotExpansion(state.day).plots;
+  }
+  for (let i = 0; i < EXPANSION_PLOT_IDS.length; i++) {
+    const id = EXPANSION_PLOT_IDS[i];
+    const p = exp.plots[id];
+    if (!p || typeof p !== 'object') {
+      exp.plots[id] = makeDefaultPlotState();
+    } else {
+      p.unlocked = Boolean(p.unlocked);
+      p.growthProgress = Number.isFinite(p.growthProgress) && p.growthProgress >= 0 ? p.growthProgress : 0;
+      p.readyBatches =
+        Number.isFinite(p.readyBatches) && p.readyBatches >= 0
+          ? Math.min(MAX_READY_BATCHES_PER_PLOT, Math.floor(p.readyBatches))
+          : 0;
+      p.totalHarvested =
+        Number.isFinite(p.totalHarvested) && p.totalHarvested >= 0 ? Math.floor(p.totalHarvested) : 0;
+    }
+  }
+  if (!Number.isFinite(exp.lastAdvancedDay)) exp.lastAdvancedDay = state.day;
+  if (!Number.isFinite(exp.totalProcessedShipped) || exp.totalProcessedShipped < 0) {
+    exp.totalProcessedShipped = 0;
+  }
+  return exp;
+}
+
+export function canUnlockExpansionPlot(
+  state: GameState,
+  plotId: LeftLotExpansionPlotId
+): ExpansionCheckResult {
+  if (!isValidExpansionPlotId(plotId)) {
+    return { ok: false, reason: 'Petak lahan tidak valid.' };
+  }
+  const exp = ensureLeftLotExpansion(state);
+  if (exp.plots[plotId].unlocked) {
+    return { ok: false, reason: 'Petak lahan ini sudah dimiliki.' };
+  }
+  if (state.testMode) return { ok: true };
+
+  const spec = EXPANSION_PLOT_SPECS[plotId];
+  const garden = ensureLeftLotGarden(state);
+  const openedGardenCount = garden.plots.filter((p) => p.unlocked).length;
+  if (openedGardenCount < spec.requiredInitialGardenPlots) {
+    return {
+      ok: false,
+      reason: `Buka minimal ${spec.requiredInitialGardenPlots} bedeng Kebun KosKita awal dulu.`,
+    };
+  }
+  if (spec.requiredPlotId && !exp.plots[spec.requiredPlotId].unlocked) {
+    const reqSpec = EXPANSION_PLOT_SPECS[spec.requiredPlotId];
+    return {
+      ok: false,
+      reason: `Beli dulu ${reqSpec.name} sebelum membuka petak ini.`,
+    };
+  }
+  if (spec.minRating > 0 && state.rating < spec.minRating) {
+    return {
+      ok: false,
+      reason: `Butuh rating kos minimal ${spec.minRating.toFixed(1)}★ (sekarang ${state.rating.toFixed(1)}★).`,
+    };
+  }
+  if (state.money < spec.price) {
+    return {
+      ok: false,
+      reason: `Saldo kurang (butuh Rp ${spec.price.toLocaleString('id-ID')}).`,
+    };
+  }
+  return { ok: true };
+}
+
+/**
+ * Beli & buka salah satu dari 4 petak ekspansi Hybrid 2+2.
+ * Pengurangan `totalSpent` dicatat pemanggil lewat `logBankTx` agar tidak dobel hitung.
+ */
+export function unlockExpansionPlot(
+  state: GameState,
+  plotId: LeftLotExpansionPlotId
+): ExpansionUnlockResult {
+  const check = canUnlockExpansionPlot(state, plotId);
+  if (!check.ok) {
+    return { ok: false, reason: check.reason };
+  }
+  const spec = EXPANSION_PLOT_SPECS[plotId];
+  const cost = state.testMode ? 0 : spec.price;
+  if (cost > 0) {
+    state.money -= cost;
+  }
+  const exp = ensureLeftLotExpansion(state);
+  exp.plots[plotId].unlocked = true;
+  exp.plots[plotId].growthProgress = 0;
+  exp.plots[plotId].readyBatches = 0;
+  return { ok: true, costPaid: cost, spec };
+}
+
+/**
+ * Majukan pertumbuhan harian semua petak ekspansi yang sudah dibuka.
+ * - Petak luar ruangan melambat saat musim salju (`+0.5` hari/hari, normal `+1.0`).
+ * - **Rumah Kaca (`greenhouse`)** tetap tumbuh cepat (`+1.5`/hari = panen setiap hari!) meski sedang `'snow'`!
+ */
+export function advanceLeftLotExpansionDay(state: GameState, weather = 'sunny'): void {
+  if (!state.leftLotExpansion) return;
+  const exp = ensureLeftLotExpansion(state);
+  const isSnow = weather === 'snow';
+  for (let i = 0; i < EXPANSION_PLOT_IDS.length; i++) {
+    const id = EXPANSION_PLOT_IDS[i];
+    const plot = exp.plots[id];
+    if (!plot.unlocked) continue;
+    if (plot.readyBatches >= MAX_READY_BATCHES_PER_PLOT) continue;
+
+    const spec = EXPANSION_PLOT_SPECS[id];
+    let delta: number;
+    if (id === 'greenhouse') {
+      // Rumah Kaca kebal musim salju — tetap tumbuh 1.5x sehingga selalu siap panen tiap pagi!
+      delta = 1.5;
+    } else if (id === 'fish_smokehouse') {
+      delta = 1.0;
+    } else {
+      delta = isSnow ? 0.5 : 1.0;
+    }
+
+    plot.growthProgress += delta;
+    while (plot.growthProgress >= spec.daysPerBatch && plot.readyBatches < MAX_READY_BATCHES_PER_PLOT) {
+      plot.growthProgress -= spec.daysPerBatch;
+      plot.readyBatches += 1;
+    }
+  }
+  exp.lastAdvancedDay = state.day;
+}
+
+/**
+ * Panen hasil dari petak ekspansi yang sudah siap (`readyBatches > 0`).
+ * Untuk `fish_smokehouse` yang disetor ke Kotak Kirim, otomatis diolah menjadi **Ikan Asap 2×**!
+ */
+export function harvestExpansionPlot(
+  state: GameState,
+  plotId: LeftLotExpansionPlotId,
+  mode: ExpansionHarvestMode
+): ExpansionHarvestResult {
+  if (!isValidExpansionPlotId(plotId)) {
+    return { ok: false, reason: 'Petak lahan tidak valid.' };
+  }
+  const exp = ensureLeftLotExpansion(state);
+  const plot = exp.plots[plotId];
+  if (!plot.unlocked) {
+    return { ok: false, reason: 'Petak lahan belum dibeli.' };
+  }
+  if (plot.readyBatches <= 0) {
+    return { ok: false, reason: 'Belum ada hasil siap panen di petak ini.' };
+  }
+
+  const spec = EXPANSION_PLOT_SPECS[plotId];
+  const qty = plot.readyBatches;
+  plot.readyBatches = 0;
+  plot.totalHarvested += qty;
+
+  if (mode === 'sell_quick') {
+    const earned = spec.baseHarvestPrice * qty;
+    state.money += earned;
+    state.totalEarned += earned;
+    return { ok: true, batchesHarvested: qty, earned };
+  }
+
+  if (mode === 'warung_stock') {
+    if (!state.risk) state.risk = createDefaultRiskState();
+    const added = spec.warungPortions * qty;
+    state.risk.warungSupplies = (state.risk.warungSupplies ?? 0) + added;
+    return { ok: true, batchesHarvested: qty, warungPortionsAdded: added };
+  }
+
+  // shipping_bin: jika berasal dari Tambak/Gubuk Olahan, nilai olahan 2x!
+  const isProcessed = plotId === 'fish_smokehouse';
+  const unitPrice = isProcessed
+    ? spec.baseHarvestPrice * PROCESSED_SHIPPING_MULTIPLIER
+    : spec.baseHarvestPrice;
+  const label = isProcessed ? ARTISAN_PRODUCTS.ikan_asap.name : spec.harvestLabel;
+  depositToShippingBin(
+    state,
+    isProcessed ? 'fishing' : 'garden',
+    `exp_${plotId}`,
+    label,
+    unitPrice,
+    qty
+  );
+  if (isProcessed) {
+    exp.totalProcessedShipped += qty;
+  }
+  return { ok: true, batchesHarvested: qty, shippedValue: unitPrice * qty };
+}
+
+/**
+ * Olah hasil Kebun Buah / Tambak di Gubuk Olahan menjadi Selai Buah / Ikan Asap
+ * lalu langsung titipkan ke Kotak Kirim dengan nilai jual **2×**!
+ */
+export function processArtisanBatchToShippingBin(
+  state: GameState,
+  productId: ArtisanProductId
+): ExpansionHarvestResult {
+  const exp = ensureLeftLotExpansion(state);
+  if (!exp.plots.fish_smokehouse.unlocked) {
+    return { ok: false, reason: 'Buka dulu Tambak Ikan & Gubuk Olahan untuk membuat olahan 2×.' };
+  }
+  const sourcePlotId: LeftLotExpansionPlotId =
+    productId === 'selai_buah' ? 'fruit_orchard' : 'fish_smokehouse';
+  const sourcePlot = exp.plots[sourcePlotId];
+  if (!sourcePlot.unlocked || sourcePlot.readyBatches <= 0) {
+    return {
+      ok: false,
+      reason:
+        productId === 'selai_buah'
+          ? 'Belum ada buah siap panen di Kebun Buah untuk diolah jadi selai.'
+          : 'Belum ada ikan tambak siap olah di Tambak Ikan.',
+    };
+  }
+
+  const product = ARTISAN_PRODUCTS[productId];
+  const qty = sourcePlot.readyBatches;
+  sourcePlot.readyBatches = 0;
+  sourcePlot.totalHarvested += qty;
+  exp.totalProcessedShipped += qty;
+
+  depositToShippingBin(
+    state,
+    productId === 'ikan_asap' ? 'fishing' : 'garden',
+    `artisan_${productId}`,
+    product.name,
+    product.shippedPrice,
+    qty
+  );
+  return {
+    ok: true,
+    batchesHarvested: qty,
+    shippedValue: product.shippedPrice * qty,
+  };
+}

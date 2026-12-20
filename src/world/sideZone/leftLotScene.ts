@@ -4,13 +4,14 @@
 
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
-import type { LeftLotGardenState, LeftLotShippingBinState } from '../../types';
+import type { LeftLotExpansionState, LeftLotGardenState, LeftLotShippingBinState } from '../../types';
 import { makeCanvasTexture, tagInteractable } from '../kosUtils';
 import { makeCrackedCementTexture, makeGrassTexture, makeRoofTexture, makeWallTexture, makeWoodTexture } from '../stylized';
 import { disposeObject3D } from '../disposeObject';
 import { GardenPlotBuilder } from './gardenPlotBuilder';
 import { FishingPondBuilder } from './fishingPondBuilder';
 import { ShippingBinBuilder } from './shippingBinBuilder';
+import { LeftLotExpansionBuilder } from './leftLotExpansionBuilder';
 
 export interface ZoneWalkBounds {
   readonly minX: number;
@@ -66,6 +67,8 @@ export class LeftLotZone {
   private readonly gardenPlots: GardenPlotBuilder;
   private readonly fishingPond: FishingPondBuilder;
   private readonly shippingBin: ShippingBinBuilder;
+  private readonly expansionPlots: LeftLotExpansionBuilder;
+  private gravelPathTex: THREE.CanvasTexture | null = null;
 
   private grassMat!: THREE.MeshStandardMaterial;
   private pavingMat!: THREE.MeshStandardMaterial;
@@ -143,6 +146,11 @@ export class LeftLotZone {
     this.scene.add(this.shippingBin.group);
     this.colliders.push(...this.shippingBin.colliders);
     this.interactables.push(...this.shippingBin.interactables);
+
+    this.expansionPlots = new LeftLotExpansionBuilder();
+    this.scene.add(this.expansionPlots.group);
+    this.colliders.push(...this.expansionPlots.colliders);
+    this.interactables.push(...this.expansionPlots.interactables);
   }
 
   private addBox(
@@ -179,55 +187,70 @@ export class LeftLotZone {
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    // Tekstur jalan paving/cor kampung yang hangat & santai (bukan aspal jalan raya)
-    const pavingTex = makeCanvasTexture(256, 256, (ctx, w, h) => {
-      ctx.fillStyle = '#c9bfae';
+    // Jalan tanah padat hangat & batu kerikil perkebunan (seamless, nol pola jalan raya/paving)
+    const gravelTex = makeCanvasTexture(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#a98a64';
       ctx.fillRect(0, 0, w, h);
-      const rows = 8;
-      const cols = 4;
-      const rh = h / rows;
-      const cw = w / cols;
-      for (let r = 0; r < rows; r++) {
-        const offset = (r % 2) * (cw * 0.5);
-        for (let c = -1; c <= cols; c++) {
-          const tone = 192 + ((r * 7 + c * 13) % 18);
-          ctx.fillStyle = `rgb(${tone}, ${tone - 9}, ${tone - 22})`;
-          ctx.fillRect(c * cw + offset + 2, r * rh + 2, cw - 4, rh - 4);
-        }
+      // Lapisan tanah padat lembut
+      for (let i = 0; i < 42; i++) {
+        const px = (i * 61 + 17) % w;
+        const py = (i * 97 + 29) % h;
+        const rw = 26 + (i % 4) * 10;
+        const rh = 12 + (i % 3) * 6;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(138, 108, 72, 0.25)' : 'rgba(196, 170, 134, 0.22)';
+        ctx.fillRect(px, py, rw, rh);
+        if (px + rw > w) ctx.fillRect(px - w, py, rw, rh);
       }
-      ctx.strokeStyle = 'rgba(120, 108, 92, 0.35)';
-      ctx.lineWidth = 2;
-      for (let r = 0; r <= rows; r++) {
+      // Taburan batu kerikil alami seamless
+      for (let i = 0; i < 220; i++) {
+        const x = (i * 37 + (i % 7) * 13) % w;
+        const y = (i * 53 + (i % 5) * 19) % h;
+        const r = 1.8 + (i % 4) * 1.1;
+        const shade = 148 + ((i * 23) % 58);
+        ctx.fillStyle = `rgb(${shade}, ${shade - 10}, ${shade - 22})`;
         ctx.beginPath();
-        ctx.moveTo(0, r * rh);
-        ctx.lineTo(w, r * rh);
-        ctx.stroke();
+        ctx.ellipse(x, y, r * 1.25, r * 0.85, (i % 6) * 0.5, 0, Math.PI * 2);
+        ctx.fill();
       }
     });
-    pavingTex.wrapS = THREE.RepeatWrapping;
-    pavingTex.wrapT = THREE.RepeatWrapping;
-    pavingTex.repeat.set(16, 2.2);
+    gravelTex.wrapS = THREE.RepeatWrapping;
+    gravelTex.wrapT = THREE.RepeatWrapping;
+    gravelTex.repeat.set(14, 2.2);
+    this.gravelPathTex = gravelTex;
 
-    // Jalan gang kampung Z = 5.0..10.6 (permukaan atas Y = +0.03, jelas di atas rumput -0.04)
-    this.pavingMat = new THREE.MeshStandardMaterial({ map: pavingTex, roughness: 0.9 });
+    // Jalan setapak kerikil perkebunan Z = 5.0..10.6 (permukaan atas Y = +0.03, jelas di atas rumput -0.04)
+    this.pavingMat = new THREE.MeshStandardMaterial({ map: gravelTex, roughness: 0.94 });
     this.addBox(64, 0.06, 5.6, 0, 0.0, 7.8, this.pavingMat, this.scene, false, true);
 
-    // Bahu jalan tanah/kerikil tipis di sisi utara (Z = 4.6..5.0) & selatan (Z = 10.6..11.2)
-    // Tidak tumpang tindih XZ dengan paving & permukaan atas Y = +0.005 (nol z-fighting)
-    const shoulderMat = new THREE.MeshStandardMaterial({ color: 0xb7a78e, roughness: 0.96, map: plasterTex });
+    // Bahu jalan tanah perkebunan di sisi utara (Z = 4.6..5.0) & selatan (Z = 10.6..11.2)
+    // Tidak tumpang tindih XZ dengan jalan utama & permukaan atas Y = +0.005 (nol z-fighting)
+    const shoulderMat = new THREE.MeshStandardMaterial({ color: 0x9c7f5b, roughness: 0.97, map: plasterTex });
     this.addBox(64, 0.04, 0.4, 0, -0.015, 4.8, shoulderMat, this.scene, false, true);
     this.addBox(64, 0.04, 0.6, 0, -0.015, 10.9, shoulderMat, this.scene, false, true);
 
-    // Batu tepi alami & patok kayu pendek di pinggir gang selatan (pengganti trotoar jalan raya)
+    // Batu kerikil & batu pijakan tepi rumput memakai 1 InstancedMesh bersama (ringan di HP)
     const edgeStoneMat = new THREE.MeshStandardMaterial({ color: 0x9c9488, roughness: 0.92, map: plasterTex });
-    const stoneGeo = new THREE.DodecahedronGeometry(0.18, 0);
-    for (let sx = -12; sx <= 12; sx += 2.2) {
-      const stone = new THREE.Mesh(stoneGeo, edgeStoneMat);
-      stone.position.set(sx, 0.07, 11.35 + ((Math.abs(Math.round(sx)) % 2) * 0.14));
-      stone.scale.set(1.2, 0.55, 0.95);
-      stone.receiveShadow = true;
-      this.scene.add(stone);
+    const stoneGeo = new THREE.DodecahedronGeometry(0.17, 0);
+    const edgePositions: [number, number, number][] = [];
+    for (let sx = -12; sx <= 12; sx += 1.6) {
+      edgePositions.push([sx, 0.06, 11.3 + (Math.abs(Math.round(sx)) % 2) * 0.14]);
+      if (Math.abs(sx) > 3.1) {
+        edgePositions.push([sx + 0.5, 0.055, 4.48 - (Math.abs(Math.round(sx)) % 2) * 0.1]);
+      }
     }
+    const edgeStoneInst = new THREE.InstancedMesh(stoneGeo, edgeStoneMat, edgePositions.length);
+    const stoneScratch = new THREE.Object3D();
+    for (let i = 0; i < edgePositions.length; i++) {
+      const [ex, ey, ez] = edgePositions[i];
+      stoneScratch.position.set(ex, ey, ez);
+      stoneScratch.rotation.set(0, i * 0.7, 0);
+      stoneScratch.scale.set(1.15 + (i % 3) * 0.14, 0.48, 0.9);
+      stoneScratch.updateMatrix();
+      edgeStoneInst.setMatrixAt(i, stoneScratch.matrix);
+    }
+    edgeStoneInst.instanceMatrix.needsUpdate = true;
+    edgeStoneInst.receiveShadow = true;
+    this.scene.add(edgeStoneInst);
 
     // Batu pijakan santai dari gerbang masuk melingkari depan kebun menuju dermaga danau pancing (Y = +0.03)
     const stepMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.88, map: plasterTex });
@@ -684,6 +707,10 @@ export class LeftLotZone {
     this.shippingBin.syncState(bin);
   }
 
+  public syncExpansion(expansion?: LeftLotExpansionState | null): void {
+    this.expansionPlots.syncState(expansion);
+  }
+
   /** Sinkronkan warna langit, kabut, matahari, partikel & nuansa cuaca ('sunny' | 'rain' | 'snow'). */
   public syncLighting(timeOfDay: number, weather: string): void {
     const w: LeftLotWeather = weather === 'rain' ? 'rain' : weather === 'snow' ? 'snow' : 'sunny';
@@ -702,8 +729,10 @@ export class LeftLotZone {
       this.rainPoints.visible = isRain;
       this.snowPoints.visible = isSnow;
       this.fishingPond.syncWeather(w);
+      this.expansionPlots.syncWeather(w);
       if (isSnow) {
         this.grassMat.color.setHex(0xdcebf7);
+        this.pavingMat.color.setHex(0xdce8f4);
         for (let i = 0; i < this.treeLeafMats.length; i++) {
           this.treeLeafMats[i].color.setHex(LEAF_SNOW_COLORS[i % LEAF_SNOW_COLORS.length]);
         }
@@ -835,6 +864,8 @@ export class LeftLotZone {
     this.gardenPlots.dispose();
     this.fishingPond.dispose();
     this.shippingBin.dispose();
+    this.expansionPlots.dispose();
+    this.gravelPathTex?.dispose();
     disposeObject3D(this.scene);
   }
 }
