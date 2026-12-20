@@ -19,6 +19,7 @@ import {
   formatRp as formatRupiah,
 } from '../../data/data.ts';
 import { sfx } from '../../audio/index.ts';
+import { escapeHtml } from '../html.ts';
 import {
   FERTILIZER_PRICE,
   GARDEN_CROP_LIST,
@@ -415,7 +416,7 @@ export function openMarketFurnitureShopModal(host: MarketShopModalHost): void {
 export function openMarketElectronicsShopModal(host: MarketShopModalHost): void {
   const st = host.currentState();
   const furnIds: readonly FurnitureType[] = ['kipas', 'ac'];
-  const elecUpgradeIds: readonly GlobalUpgradeType[] = ['wifi_pro', 'cctv_gerbang', 'mcb_baru', 'dispenser_bersama', 'lift'];
+  const elecUpgradeIds: readonly GlobalUpgradeType[] = ['wifi_pro', 'dispenser_bersama', 'lift'];
   const upgRows = elecUpgradeIds
     .map((uid) => {
       const upg = GLOBAL_UPGRADES.find((u) => u.id === uid);
@@ -538,7 +539,6 @@ export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): voi
   const renovIds: readonly GlobalUpgradeType[] = [
     'rak_sepatu',
     'jemuran_bersama',
-    'talang_air',
     'lantai_2',
     'lahan_baru',
     'fasad_mewah',
@@ -668,29 +668,32 @@ export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): voi
 /** 7. Pet Shop RT 04: adopsi peliharaan langsung (Kucing Kampung & Anjing Kampung). */
 export function openMarketPetShopModal(host: MarketShopModalHost): void {
   const st = host.currentState();
-  const petOffers: readonly { kind: 'cat' | 'dog'; ico: string; name: string; desc: string; price: number; ownedName?: string }[] = [
-    { kind: 'cat', ico: '🐱', name: 'Kucing Kampung Oren', desc: 'Manja & bikin penghuni makin betah di halaman kos.', price: 350_000, ownedName: st.petCatName },
-    { kind: 'dog', ico: '🐶', name: 'Anjing Kampung Setia', desc: 'Menjaga halaman kos & ramah menyapa penghuni.', price: 450_000, ownedName: st.petDogName },
+  const catOwned = Boolean(st.hasPetCat || st.petCatName);
+  const dogOwned = Boolean(st.hasPetDog || st.petDogName);
+  const catNameSafe = escapeHtml(st.petCatName || 'Kucing Kos');
+  const dogNameSafe = escapeHtml(st.petDogName || 'Anjing Pug');
+  const petOffers: readonly { kind: 'cat' | 'dog'; ico: string; name: string; desc: string; price: number; owned: boolean; ownedLabel: string }[] = [
+    { kind: 'cat', ico: '🐱', name: 'Kucing Kampung Oren', desc: 'Manja & bikin penghuni makin betah di halaman kos.', price: 350_000, owned: catOwned, ownedLabel: catNameSafe },
+    { kind: 'dog', ico: '🐶', name: 'Anjing Kampung Setia', desc: 'Menjaga halaman kos & ramah menyapa penghuni.', price: 450_000, owned: dogOwned, ownedLabel: dogNameSafe },
   ];
   const rows = petOffers
     .map((p) => {
-      const owned = Boolean(p.ownedName);
-      const canBuy = !owned && (st.testMode || st.money >= p.price);
+      const canBuy = !p.owned && (st.testMode || st.money >= p.price);
       return `
         <div class="card-row" style="justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;">
           <div style="flex:1;min-width:0;">
             <div style="font-weight:700;font-size:13.5px;color:#1c1917;">${p.ico} ${p.name}</div>
             <div style="font-size:11.5px;color:#57534e;">${p.desc}</div>
           </div>
-          <button type="button" class="${owned ? 'btn-secondary' : 'btn-success'}" data-mkt-adopt-pet="${p.kind}" data-mkt-pet-price="${p.price}" ${canBuy ? '' : 'disabled'} style="padding:7px 12px;font-size:12px;white-space:nowrap;">
-            ${owned ? `Dipelihara (${p.ownedName})` : `Adopsi ${formatRupiah(p.price)}`}
+          <button type="button" class="${p.owned ? 'btn-secondary' : 'btn-success'}" data-mkt-adopt-pet="${p.kind}" data-mkt-pet-price="${p.price}" ${canBuy ? '' : 'disabled'} style="padding:7px 12px;font-size:12px;white-space:nowrap;">
+            ${p.owned ? `Dipelihara (${p.ownedLabel})` : `Adopsi ${formatRupiah(p.price)}`}
           </button>
         </div>
       `;
     })
     .join('');
 
-  const adoptedLabels = [st.petCatName ? `🐱 ${st.petCatName}` : '', st.petDogName ? `🐶 ${st.petDogName}` : '']
+  const adoptedLabels = [catOwned ? `🐱 ${catNameSafe}` : '', dogOwned ? `🐶 ${dogNameSafe}` : '']
     .filter(Boolean)
     .join(', ');
 
