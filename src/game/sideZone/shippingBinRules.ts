@@ -52,14 +52,13 @@ export function matchesHotItem(itemId: string, hotItemId: string): boolean {
   return itemId === hotItemId || itemId === `${hotItemId}:gold`;
 }
 
-/** Hitung bonus permanen pengepul dari Milestone Buku Koleksi / Album RT 04 (+5% per milestone). */
+/** Hitung bonus permanen pengepul dari Milestone Buku Koleksi / Album RT 04 (+5% untuk 50%, +10% total untuk 100%). */
 export function getAlbumCollectorBonusRate(state?: GameState | null): number {
   const claimed = state?.story?.claimedAlbumMilestones;
   if (!Array.isArray(claimed) || claimed.length === 0) return 0;
-  let rate = 0;
-  if (claimed.includes('half')) rate += 0.05;
-  if (claimed.includes('full')) rate += 0.05;
-  return rate;
+  if (claimed.includes('full')) return 0.10;
+  if (claimed.includes('half')) return 0.05;
+  return 0;
 }
 
 export interface ShippingBinQuote {
