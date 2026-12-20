@@ -39,6 +39,7 @@ type UiPhase = 'cast' | 'casting' | 'wait' | 'bite' | 'reel' | 'result' | 'escap
 
 let activeOverlay: HTMLDivElement | null = null;
 let activeCleanup: (() => void) | null = null;
+let activePhase: UiPhase = 'cast';
 
 function hexToCss(hex: number): string {
   return `#${hex.toString(16).padStart(6, '0')}`;
@@ -48,7 +49,15 @@ export function isLeftLotFishingOverlayOpen(): boolean {
   return activeOverlay !== null;
 }
 
+export function isLeftLotFishingCastInProgress(): boolean {
+  return (
+    activeOverlay !== null &&
+    (activePhase === 'casting' || activePhase === 'wait' || activePhase === 'bite' || activePhase === 'reel')
+  );
+}
+
 export function closeLeftLotFishingOverlay(): void {
+  activePhase = 'cast';
   if (activeCleanup) {
     activeCleanup();
     activeCleanup = null;
@@ -134,6 +143,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
   }
 
   const render = () => {
+    activePhase = phase;
     stopLoops();
     const st = host.state;
     const f = ensureLeftLotFishing(st);

@@ -39,6 +39,7 @@ import { upgradeBagInShop } from './game/sideZone/bagRules';
 import { openLeftLotGardenModal, type LeftLotGardenModalHost } from './ui/modals/leftLotGardenModal';
 import {
   closeLeftLotFishingOverlay,
+  isLeftLotFishingCastInProgress,
   isLeftLotFishingOverlayOpen,
   openLeftLotFishingModal,
   type LeftLotFishingModalHost,
@@ -1885,6 +1886,10 @@ class JuraganKosGame {
       toggleCameraMode: () => this.controls.toggleCameraMode(),
       togglePhotoMode: () => this.togglePhotoMode(),
       openBagModal: () => {
+        if (isLeftLotFishingCastInProgress()) {
+          this.toast('Selesaikan tarikan pancing dulu sebelum membuka Tas!', 'warn');
+          return;
+        }
         closeLeftLotFishingOverlay();
         openLeftLotBagModal(this.leftLotBagHost());
       },
