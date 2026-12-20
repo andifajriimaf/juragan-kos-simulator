@@ -787,23 +787,59 @@ export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): voi
   const extPaintBtns = EXTERIOR_PAINT_CATALOG.map((p) => {
     const active = (st.exteriorPaint || 'default') === p.id;
     const canBuy = !active && (st.testMode || st.money >= p.price);
+    if (affordableOnly && !canBuy) return '';
     return `<button type="button" class="${active ? 'btn-secondary' : 'btn-success'}" data-mkt-ext-paint="${p.id}" ${canBuy ? '' : 'disabled'} style="padding:6px 10px;font-size:11.5px;">${p.name}${active ? ' ✓' : ` (${formatRupiah(p.price)})`}</button>`;
-  }).join('');
+  })
+    .filter(Boolean)
+    .join('');
 
   const themeBtns = KOS_THEME_CATALOG.map((t) => {
     const owned = t.id === 'klasik' || Boolean(st.unlockedThemes?.includes(t.id));
     const equipped = (st.kosTheme || 'klasik') === t.id;
     const canBuy = equipped ? false : owned || st.testMode || st.money >= t.price;
+    if (affordableOnly && !canBuy) return '';
     return `<button type="button" class="${equipped ? 'btn-secondary' : 'btn-success'}" data-mkt-theme="${t.id}" ${canBuy ? '' : 'disabled'} style="padding:6px 10px;font-size:11.5px;">${t.name}${equipped ? ' (Aktif)' : owned ? ' (Pasang)' : ` (${formatRupiah(t.price)})`}</button>`;
-  }).join('');
+  })
+    .filter(Boolean)
+    .join('');
 
   const decorYardBtns = YARD_DECOR_CATALOG.map((d) => {
     const owned = Boolean(st.yardDecor?.[d.id]);
     const canBuy = !owned && (st.testMode || st.money >= d.price);
+    if (affordableOnly && !canBuy) return '';
     return `<button type="button" class="${owned ? 'btn-secondary' : 'btn-success'}" data-mkt-yard-decor="${d.id}" ${canBuy ? '' : 'disabled'} style="padding:6px 10px;font-size:11.5px;">${d.name}${owned ? ' ✓' : ` (${formatRupiah(d.price)})`}</button>`;
-  }).join('');
+  })
+    .filter(Boolean)
+    .join('');
 
   const decorFurnRows = renderMarketFurnitureRows(st, decorIds, affordableOnly);
+  const extPaintSection = extPaintBtns
+    ? `
+      <div class="card-row" style="flex-direction:column;align-items:stretch;gap:6px;padding:10px 12px;">
+        <div style="font-weight:700;font-size:13px;color:#1c1917;">🎨 Cat Luar Bangunan Kos</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">${extPaintBtns}</div>
+      </div>
+    `
+    : '';
+  const themeSection = themeBtns
+    ? `
+      <div class="card-row" style="flex-direction:column;align-items:stretch;gap:6px;padding:10px 12px;">
+        <div style="font-weight:700;font-size:13px;color:#1c1917;">🏛️ Tema Arsitektur KosKita</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">${themeBtns}</div>
+      </div>
+    `
+    : '';
+  const decorYardSection = decorYardBtns
+    ? `
+      <div class="card-row" style="flex-direction:column;align-items:stretch;gap:6px;padding:10px 12px;">
+        <div style="font-weight:700;font-size:13px;color:#1c1917;">🏡 Dekorasi Halaman & Taman</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">${decorYardBtns}</div>
+      </div>
+    `
+    : '';
+  const allDecorHtml =
+    `${decorFurnRows}${plantRows}${renovRows}${extPaintSection}${themeSection}${decorYardSection}` ||
+    renderEmptyAffordableNotice();
   const html = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;">
       <p style="font-size:12.5px;color:#57534e;margin:0;">
@@ -812,21 +848,7 @@ export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): voi
       ${renderMarketAffordableToggleHtml(affordableOnly)}
     </div>
     <div style="display:flex;flex-direction:column;gap:8px;">
-      ${decorFurnRows}
-      ${plantRows}
-      ${renovRows}
-      <div class="card-row" style="flex-direction:column;align-items:stretch;gap:6px;padding:10px 12px;">
-        <div style="font-weight:700;font-size:13px;color:#1c1917;">🎨 Cat Luar Bangunan Kos</div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;">${extPaintBtns}</div>
-      </div>
-      <div class="card-row" style="flex-direction:column;align-items:stretch;gap:6px;padding:10px 12px;">
-        <div style="font-weight:700;font-size:13px;color:#1c1917;">🏛️ Tema Arsitektur KosKita</div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;">${themeBtns}</div>
-      </div>
-      <div class="card-row" style="flex-direction:column;align-items:stretch;gap:6px;padding:10px 12px;">
-        <div style="font-weight:700;font-size:13px;color:#1c1917;">🏡 Dekorasi Halaman & Taman</div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;">${decorYardBtns}</div>
-      </div>
+      ${allDecorHtml}
     </div>
     <div class="btn-row" style="margin-top:12px;">
       <button type="button" class="btn-secondary" id="btn-market-cat-close">Tutup</button>
