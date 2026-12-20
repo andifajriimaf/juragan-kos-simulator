@@ -405,6 +405,8 @@ export interface StoryProgress {
   rivalSomadStage?: number;
   buDewiEpisode?: number;
   kangUjangEpisode?: number;
+  mbakRiniEpisode?: number;
+  pakRtEpisode?: number;
   celebratedChapters?: number[];
   epilogueSeen?: boolean;
   lastEventDay?: number;
@@ -416,6 +418,7 @@ export interface StoryProgress {
   completedDilemmas?: string[];
   lastWeeklyEventDay?: number;
   seenWeeklyEvents?: string[];
+  seenSeasonalFestivals?: string[];
   lastIncidentDay?: number;
   kosMelatiBought?: boolean;
   kosMelatiDefeated?: boolean;
@@ -428,6 +431,14 @@ export interface StoryProgress {
   mbahDarmiRecipeUnlocked?: boolean;
   ucokCourierActive?: boolean;
   curfewAllowedForUcok?: boolean;
+  anggitaInternetActive?: boolean;
+  anggitaPartnerActive?: boolean;
+  /** Poin kedekatan (0–100, setara 0–5 ♥ ala Harvest Moon) per warga/penghuni. */
+  npcAffinity?: Record<string, number>;
+  /** Hari terakhir memberi bingkisan per NPC (maks. 1x per hari per NPC). */
+  lastGiftDayByNpc?: Record<string, number>;
+  /** ID heart event yang sudah pernah dipicu agar tidak berulang. */
+  seenHeartEvents?: string[];
 }
 
 export interface DebtAndRiskState {

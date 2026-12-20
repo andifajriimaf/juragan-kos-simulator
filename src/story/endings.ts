@@ -104,7 +104,7 @@ export const ENDING_CATALOG: EndingCatalogEntry[] = [
 /** Catat ending yang baru pertama kali tercapai (hanya setelah ending benar-benar tampil). */
 export function recordEndingIfNeeded(state: GameState): EndingId | null {
   const sp = ensureStoryProgress(state);
-  if (!sp.endingSeen) return null;
+  if (!sp.endingSeen && !sp.epilogueSeen) return null;
   const id = getEndingSummary(state).id;
   if (sp.seenEndings!.includes(id)) return null;
   sp.seenEndings!.push(id);

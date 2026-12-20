@@ -480,4 +480,71 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
         `${name} senang dapat izin dan mulai menata pot bekas rapi di pojok Lahan Kiri (+0.11 Rating).`,
     },
   },
+  {
+    id: 'masak_panen_lahan_kiri',
+    title: 'Masak Bareng Hasil Panen Lahan Kiri',
+    requiresCompleted: 'kebun_herbal_lahan_kiri',
+    intro: (name) =>
+      `"Juragan! Sayur di Lahan Kiri lagi subur banget nih. Saya (${name}) dan anak kos pengen masak tumis kangkung & sambal cabai bareng di teras, sekalian ngajak Bu Dewi cicipi!"`,
+    optionA: {
+      label: 'Belikan lauk tempe-tahu & makan lesehan bareng!',
+      sublabel: 'Biaya Rp 25.000 · +Rp 60.000 patungan · +0.26 Rating',
+      cost: 25_000,
+      rewardMoney: 60_000,
+      rewardRating: 0.26,
+      outcome: (name) =>
+        `Makan malam lesehan di teras bareng ${name} & Bu Dewi sukses besar! Suasana kos serasa rumah sendiri (+Rp 60.000 & +0.26 Rating).`,
+    },
+    optionB: {
+      label: 'Pinjamkan kompor & tikar buat masak sederhana',
+      sublabel: 'Gratis · +0.12 Rating',
+      rewardRating: 0.12,
+      outcome: (name) =>
+        `${name} dan anak kos tetap seru masak bareng pakai bumbu seadanya (+0.12 Rating).`,
+    },
+  },
+  {
+    id: 'mancing_sore_pak_rt',
+    title: 'Mancing Sore Bareng Pak RT Hendra & Kang Ujang',
+    intro: (name) =>
+      `"Juragan, tadi saya (${name}) lihat Pak RT Hendra sama Kang Ujang lagi siap-siap mancing santai di kolam Lahan Kiri. Boleh kita ikut gabung bawa kopi hangat buat nemenin sore ini?"`,
+    optionA: {
+      label: 'Bawa kopi hangat, umpan ekstra & ikut mancing bareng!',
+      sublabel: 'Biaya Rp 20.000 · +Rp 55.000 hasil ikan · +0.24 Rating',
+      cost: 20_000,
+      rewardMoney: 55_000,
+      rewardRating: 0.24,
+      outcome: (name) =>
+        `Sore yang adem di kolam Lahan Kiri! ${name}, Pak RT Hendra, & Kang Ujang pulang bawa ikan segar & tawa (+Rp 55.000 & +0.24 Rating).`,
+    },
+    optionB: {
+      label: 'Titip salam saja, biar mereka mancing tenang',
+      sublabel: 'Gratis · +0.10 Rating',
+      rewardRating: 0.1,
+      outcome: (name) =>
+        `${name} tetap menyapa Pak RT Hendra dari pinggir dermaga sambil menikmati angin sore (+0.10 Rating).`,
+    },
+  },
+  {
+    id: 'antar_ikan_bu_dewi',
+    title: 'Antar Ikan Segar Lahan Kiri ke Warung Bu Dewi',
+    intro: (name) =>
+      `"Juragan! Hasil mancing kolam Lahan Kiri hari ini lumayan banyak — saya (${name}) mau bantu antar ke Warung Bu Dewi biar dibakar pakai sambal kecap buat makan malam anak kos!"`,
+    optionA: {
+      label: 'Sekalian pesan nasi hangat & lalapan di Bu Dewi!',
+      sublabel: 'Biaya Rp 30.000 · +Rp 75.000 traktiran warga · +0.26 Rating',
+      cost: 30_000,
+      rewardMoney: 75_000,
+      rewardRating: 0.26,
+      outcome: (name) =>
+        `Ikan bakar Lahan Kiri racikan Bu Dewi laris manis! ${name} & semua penghuni makan kenyang penuh tawa (+Rp 75.000 & +0.26 Rating).`,
+    },
+    optionB: {
+      label: 'Berikan ikannya saja sebagai tanda terima kasih ke Bu Dewi',
+      sublabel: 'Gratis · +0.13 Rating',
+      rewardRating: 0.13,
+      outcome: (name) =>
+        `Bu Dewi terharu menerima ikan segar dari ${name} dan membalas dengan sebungkus kerupuk hangat (+0.13 Rating).`,
+    },
+  },
 ];

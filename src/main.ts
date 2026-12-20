@@ -103,9 +103,13 @@ import {
   openChapterCelebrationDialogue as openChapterCelebrationDialog,
   openEpilogueEndingModal as openEpilogueEndingDialog,
   openKangUjangStoryEpisode as openKangUjangStoryEpisodeDialog,
+  openMbakRiniStoryEpisode as openMbakRiniStoryEpisodeDialog,
+  openNpcGiftDialogue as openNpcGiftDialog,
+  openPakRtStoryEpisode as openPakRtStoryEpisodeDialog,
   openRivalSomadVisitDialogue as openRivalSomadVisitDialog,
   type StoryEpisodesHost,
 } from './ui/dialogue/storyEpisodes';
+import type { VillageNpcId } from './story/friendship';
 import {
   maybeTriggerDailyDramaDialog,
   maybeTriggerDilemmaOrWeeklyOrIncidentDialog,
@@ -2514,6 +2518,9 @@ class JuraganKosGame {
       clampRating: (delta, source) => this.clampRating(delta, source),
       logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
       openKangUjangStoryEpisode: (ep) => this.openKangUjangStoryEpisode(ep),
+      openMbakRiniStoryEpisode: (ep) => this.openMbakRiniStoryEpisode(ep),
+      openPakRtStoryEpisode: (ep) => this.openPakRtStoryEpisode(ep),
+      openNpcGiftDialogue: (npcId) => this.openNpcGiftDialogue(npcId),
       openRivalSomadVisitDialogue: () => this.openRivalSomadVisitDialogue(),
       setTalkingStreetNpc: (id) => this.world.setTalkingStreetNpc(id),
       hasGreetedStreetNpc: (id) => this.greetedStreetNpcIds.has(id),
@@ -3145,6 +3152,7 @@ class JuraganKosGame {
       adjustTenantSatisfaction: (t, delta) => this.adjustTenantSatisfaction(t, delta),
       openBuDewiWarungModal: () => this.openBuDewiWarungModal(),
       openBuDewiStoryEpisode: (ep) => this.openBuDewiStoryEpisode(ep),
+      openBuDewiGiftDialogue: () => this.openNpcGiftDialogue('bu_dewi'),
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
     };
@@ -3747,7 +3755,7 @@ class JuraganKosGame {
 
   private maybeShowBab6Ending() {
     const sp = ensureStoryProgress(this.state);
-    if (sp.endingSeen) return;
+    if (sp.endingSeen || this.modalOpen || this.dialogue.visible) return;
     const rival = getRivalStats(this.state);
     const hasBlokB = Boolean(this.state.upgrades.lahan_baru);
     if ((sp.kosMelatiBought || (rival.defeated && hasBlokB && getCurrentPlayerLevel(this.state) >= 6))) {
@@ -4307,7 +4315,7 @@ class JuraganKosGame {
         </p>
         <input id="intro-kos-name-input" type="text" maxlength="20"
           value="${(this.state.kosName || 'Kos Berkah').replace(/"/g, '&quot;')}"
-          placeholder="Contoh: Kos Melati / Kos Sultan"
+          placeholder="Contoh: Kos Harmoni / Kos Sejahtera"
           style="width:100%;padding:11px 13px;border-radius:12px;border:2px solid #d6d3d1;font-size:15px;font-weight:700;margin-bottom:12px;" />
         <button id="btn-confirm-intro-kos" class="btn-primary" style="width:100%;">
           Pasang Nama Kosan!
@@ -4686,7 +4694,9 @@ class JuraganKosGame {
       closeModal: () => this.closeModal(),
       openStoryChaptersModal: () => this.openStoryChaptersModal(),
       clampRating: (delta) => this.clampRating(delta),
+      adjustReputation: (delta) => this.adjustReputation(delta),
       adjustTenantSatisfaction: (tenant, delta) => this.adjustTenantSatisfaction(tenant, delta),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
       spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
       toast: (msg, tone) => this.toast(msg, tone),
       save: () => this.save(),
@@ -4704,6 +4714,78 @@ class JuraganKosGame {
 
   private openKangUjangStoryEpisode(ep: number) {
     openKangUjangStoryEpisodeDialog(this.getStoryEpisodesHost(), ep);
+  }
+
+  private openMbakRiniStoryEpisode(ep: number) {
+    openMbakRiniStoryEpisodeDialog(this.getStoryEpisodesHost(), ep);
+  }
+
+  private openPakRtStoryEpisode(ep: number) {
+    openPakRtStoryEpisodeDialog(this.getStoryEpisodesHost(), ep);
+  }
+
+  private openNpcGiftDialogue(npcId: VillageNpcId) {
+    const meta: Record<
+      VillageNpcId,
+      { name: string; role: string; portrait: QuaterniusCharOptions & { isPakRt?: boolean } }
+    > = {
+      bu_dewi: {
+        name: 'Bu Dewi',
+        role: 'Pemilik Warung Pecel',
+        portrait: {
+          gender: 'female',
+          outfitStyle: 'batik',
+          accessory: 'none',
+          skinColor: 0xe6b89c,
+          hairColor: 0x1c1917,
+          shirtColor: 0xd97706,
+          pantsColor: 0x1e293b,
+          customGlbUrl: './models/smooth/bu-dewi.glb',
+        },
+      },
+      kang_ujang: {
+        name: 'Kang Ujang',
+        role: 'Staf Penjaga Kos',
+        portrait: {
+          gender: 'male',
+          outfitStyle: 'polo',
+          accessory: 'cap',
+          skinColor: 0xd69e72,
+          hairColor: 0x1c1917,
+          shirtColor: 0x15803d,
+          pantsColor: 0x1e293b,
+        },
+      },
+      mbak_rini: {
+        name: 'Mbak Rini',
+        role: 'Staf Laundry Kos',
+        portrait: {
+          gender: 'female',
+          outfitStyle: 'polo',
+          accessory: 'none',
+          skinColor: 0xe6b89c,
+          hairColor: 0x1c1917,
+          shirtColor: 0x0284c7,
+          pantsColor: 0x1e293b,
+        },
+      },
+      pak_rt: {
+        name: 'Pak RT Hendra',
+        role: 'Ketua RT 04',
+        portrait: {
+          gender: 'male',
+          outfitStyle: 'batik',
+          accessory: 'glasses',
+          skinColor: 0xd69e72,
+          hairColor: 0x334155,
+          shirtColor: 0x475569,
+          pantsColor: 0x1e293b,
+          isPakRt: true,
+        },
+      },
+    };
+    const info = meta[npcId];
+    openNpcGiftDialog(this.getStoryEpisodesHost(), npcId, info.name, info.role, info.portrait);
   }
 
   private openChapterCelebrationDialogue(chapterId: number) {
@@ -4742,7 +4824,7 @@ class JuraganKosGame {
     const sp = ensureStoryProgress(this.state);
     if (chapterId === 15 && !sp.epilogueSeen) {
       this.openEpilogueEndingModal();
-    } else if ([3, 5, 6, 8, 13].includes(chapterId) && !(sp.celebratedChapters || []).includes(chapterId)) {
+    } else if ([3, 10, 13, 20].includes(chapterId) && !(sp.celebratedChapters || []).includes(chapterId)) {
       this.openChapterCelebrationDialogue(chapterId);
     } else {
       this.openStoryChaptersModal();

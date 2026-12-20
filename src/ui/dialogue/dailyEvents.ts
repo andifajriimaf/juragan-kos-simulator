@@ -2,7 +2,11 @@ import { sfx } from '../../audio';
 import { formatRp as formatRupiah } from '../../data/data';
 import { type applyRatingDelta, ECONOMY_CONFIG } from '../../data/economyConfig';
 import { DILEMMA_CARDS } from '../../story/dilemmas';
-import { WEEKLY_EVENTS } from '../../story/events';
+import {
+  getSeasonalFestivalForDay,
+  pickWeeklyEventForDay,
+  WEEKLY_EVENTS,
+} from '../../story/events';
 import { ensureStoryProgress, getCurrentPlayerLevel } from '../../story/story';
 import type { GameState } from '../../types';
 import type { NpcDialogueUI } from './NpcDialogueUI';
@@ -44,11 +48,63 @@ export function maybeTriggerDilemmaOrWeeklyOrIncidentDialog(host: DailyEventsHos
 }
 
 function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensureStoryProgress>): boolean {
-  // 1) Weekly Event (every 7 days: Kerja Bakti / Mati Listrik / 17-an)
+  // 0) Festival 4 Musim RT 04 (ala Harvest Moon: hari ke-7 tiap musim)
+  const seasonal = getSeasonalFestivalForDay(host.state.day);
+  if (seasonal) {
+    sp.seenSeasonalFestivals ??= [];
+    if (!sp.seenSeasonalFestivals.includes(seasonal.seasonCycleKey)) {
+      sp.seenSeasonalFestivals.push(seasonal.seasonCycleKey);
+      sp.lastWeeklyEventDay = host.state.day;
+      const fest = seasonal.festival;
+      const applyFest = (opt: typeof fest.optionA, isA: boolean) => {
+        const cost = host.state.testMode ? 0 : opt.cost;
+        if (cost > 0 && host.state.money < cost) {
+          sfx.playAlert();
+          host.toast(`Saldo belum cukup ${formatRupiah(cost)}!`, 'warn');
+          return true;
+        }
+        if (cost > 0) {
+          host.state.money -= cost;
+          host.logBankTx(fest.title, -cost, 'lainnya');
+        }
+        host.clampRating(opt.ratingDelta, opt.ratingDelta > 0 ? 'cleanliness' : 'routine');
+        host.adjustReputation(opt.reputationDelta);
+        host.state.rooms.forEach((r) => {
+          if (r.tenant) host.adjustTenantSatisfaction(r.tenant, opt.satisfactionAllDelta);
+        });
+        if (isA) {
+          const spCur = ensureStoryProgress(host.state);
+          spCur.communityEventsDone = (spCur.communityEventsDone ?? 0) + 1;
+          if (fest.id === 'festival_semi') {
+            host.state.trashSpots.forEach((s) => {
+              if (s.roomIndex === null) s.active = false;
+            });
+          }
+        }
+        sfx.playCash();
+        host.toast(opt.outcome, 'ok');
+        host.syncAndSave();
+        host.closeModal();
+      };
+      host.openRpgDialogue({
+        speakerName: fest.speaker,
+        speakerRole: 'Festival Musiman RT 04',
+        text: fest.text,
+        metaHtml: `<b>${fest.title}</b>`,
+        portrait: host.portraitForStreetNpc(fest.speaker),
+        choices: [
+          { label: fest.optionA.label, sublabel: fest.optionA.sublabel, tone: 'success', onSelect: () => applyFest(fest.optionA, true) },
+          { label: fest.optionB.label, sublabel: fest.optionB.sublabel, tone: 'primary', onSelect: () => applyFest(fest.optionB, false) },
+        ],
+      });
+      return true;
+    }
+  }
+
+  // 1) Weekly Event (every 7 days: Kerja Bakti / Mati Listrik / Pasar Kaget Lahan Kiri, dll.)
   if (host.state.day % 7 === 0 && sp.lastWeeklyEventDay !== host.state.day) {
     sp.lastWeeklyEventDay = host.state.day;
-    const idx = Math.floor(host.state.day / 7 - 1) % WEEKLY_EVENTS.length;
-    const ev = WEEKLY_EVENTS[Math.max(0, idx)];
+    const ev = WEEKLY_EVENTS.length > 0 ? pickWeeklyEventForDay(host.state.day) : WEEKLY_EVENTS[0];
     const applyWeekly = (opt: typeof ev.optionA, isA: boolean) => {
       const cost = host.state.testMode ? 0 : opt.cost;
       if (cost > 0 && host.state.money < cost) {
@@ -65,7 +121,15 @@ function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
       host.state.rooms.forEach((r) => {
         if (r.tenant) host.adjustTenantSatisfaction(r.tenant, opt.satisfactionAllDelta);
       });
-      if (isA && (ev.id === 'kerja_bakti' || ev.id === 'tujuh_belasan' || ev.id === 'banjir_kampung' || ev.id === 'posyandu_donor' || ev.id === 'bazar_umkm')) {
+      if (
+        isA &&
+        (ev.id === 'kerja_bakti' ||
+          ev.id === 'tujuh_belasan' ||
+          ev.id === 'banjir_kampung' ||
+          ev.id === 'posyandu_donor' ||
+          ev.id === 'bazar_umkm' ||
+          ev.id === 'pasar_kaget_lahan_kiri')
+      ) {
         const spCur = ensureStoryProgress(host.state);
         spCur.communityEventsDone = (spCur.communityEventsDone ?? 0) + 1;
       }

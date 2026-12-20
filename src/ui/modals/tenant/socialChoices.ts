@@ -7,6 +7,14 @@ import {
   isBuDewiOrderAccepted,
 } from '../../../game/economy/buDewiErrand.ts';
 import { ensureStoryProgress } from '../../../story/story.ts';
+import {
+  applyNpcGift,
+  canGiftNpcToday,
+  formatHeartMeter,
+  getAvailableGiftItems,
+  getNpcAffinity,
+  getTenantAffinityKey,
+} from '../../../story/friendship.ts';
 import { TENANT_SIDE_STORIES } from '../../../story/sideStories.ts';
 import { sfx } from '../../../audio/index.ts';
 import type { TenantChoiceCtx } from './context.ts';
@@ -21,6 +29,40 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
   const coffeeKey = `${room.id}:${t.name}`;
   const alreadyCoffeeToday = coffeeTenantIds.includes(coffeeKey);
   const isHangout = t.activity === 'chatting_yard' || t.activity === 'garden_bench';
+  const tenantKey = getTenantAffinityKey(t.name, room.id, st.day - (t.daysStayed ?? 0));
+  const tenantHearts = formatHeartMeter(getNpcAffinity(st, tenantKey));
+  if (canGiftNpcToday(st, tenantKey)) {
+    const giftItems = getAvailableGiftItems(st);
+    const bestGift = giftItems[0];
+    if (bestGift) {
+      choices.push({
+        label: `💝 Beri ${bestGift.label.replace(/^[^ ]+ /, '')} ke ${t.name} (${tenantHearts})`,
+        sublabel: `${bestGift.cost === 0 ? 'Gratis (hasil Lahan Kiri)' : `Biaya ${formatRupiah(bestGift.cost)}`} · Kedekatan ♥ naik & +8% kepuasan`,
+        tone: 'success',
+        onSelect: () => {
+          const res = applyNpcGift(st, tenantKey, bestGift.id);
+          if (!res.applied) {
+            sfx.playAlert();
+            host.toast(res.reactionText, 'warn');
+            return;
+          }
+          if (res.costPaid > 0) host.logBankTx(`Bingkisan untuk ${t.name}`, -res.costPaid, 'lainnya');
+          host.adjustTenantSatisfaction(t, 8);
+          host.clampRating(0.05, 'satisfaction');
+          sfx.playBell();
+          host.playPlayerGesture('celebrate', 0.9);
+          host.playTenantGesture(roomIndex, 'wave', 1.1);
+          host.spawnRoomFeedback(roomIndex, 'heart');
+          host.closeModal();
+          host.toast(
+            `${t.name}: ${res.reactionText} (${formatHeartMeter(res.pointsAfter)})`,
+            'ok'
+          );
+          host.syncAndSave();
+        },
+      });
+    }
+  }
   if (isHangout && host.hangoutDay() !== st.day) {
     choices.push({
       label: `Nimbrung nongkrong santai bareng ${t.name} & anak kos`,
