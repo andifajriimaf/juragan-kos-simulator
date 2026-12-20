@@ -1897,10 +1897,11 @@ export class KosWorld {
     const bedFloorMat = isVipB
       ? this.mat(0xffffff, 0.28, makeWarmFloorTexture('#f8f4ee', '#efe7dc', '#dfd3c3', 6, 4))
       : this.mat(0xf5e6cc, 0.85, getRoomSurfaceTexture('woodPlank'));
-    const bedFloorSlab = this.addBox(3.96, 0.16, 0.95 + bedExt, cx, baseY + 0.08, -7.72 - bedExt / 2, bedFloorMat, parent, false, true);
+    const bedFloorExtDepth = 0.6 + bedExt;
+    const bedFloorSlab = this.addBox(3.96, 0.16, bedFloorExtDepth, cx, baseY + 0.08, -7.6 - bedFloorExtDepth / 2, bedFloorMat, parent, false, true);
     bedFloorSlab.userData.noOcclusion = true;
     // Seamless full-depth bedroom floor overlay for all rooms (Blok A & Blok B),
-    // kept at top y = baseY + 0.166 so base slab (0.16) doesn't z-fight and floor decals (tikar 0.168, leakPuddle/rug 0.175) stay visible
+    // kept at top y = baseY + 0.166 so base slab (0.16) doesn't z-fight and floor decals (tikar 0.172, leakPuddle/rug 0.175) stay visible
     const bedFloorOverlay = this.addBox(3.84, 0.004, bedDepth, cx, baseY + 0.164, bedCenterZ, bedFloorMat, parent, false, true);
     bedFloorOverlay.userData.noOcclusion = true;
     this.addBox(0.18, 3.08, 0.85 + bedExt, cx - 1.92, baseY + 1.64, -7.75 - bedExt / 2, wallMat, parent);

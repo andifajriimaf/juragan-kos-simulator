@@ -134,7 +134,7 @@ function buildKosBaseStructure(host: KosBuildingHost, wallCream: THREE.Material,
 function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material): void {
   // Rich 3D Scalloped Terracotta Roof (Warung Life signature genteng!)
   host.roofGroup = new THREE.Group();
-  const roofBack = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.18, 6.9), roofTileMat);
+  const roofBack = new THREE.Mesh(new THREE.BoxGeometry(13.78, 0.18, 6.9), roofTileMat);
   roofBack.position.set(0, 3.98, -7.65);
   roofBack.rotation.x = -0.22;
   roofBack.castShadow = true;
@@ -302,17 +302,7 @@ function buildKosFacadeDetails(host: KosBuildingHost, darkWoodMat: THREE.Materia
     roughness: 0.3,
   });
 
-  // 1. Stone skirting plinth along front room walls (cleanly skipping the 3 doorways at cx = -4, 0, +4)
-  for (const [segMinX, segMaxX] of [
-    [-6.05, -4.62],
-    [-3.38, -0.62],
-    [0.62, 3.38],
-    [4.62, 6.05],
-  ] as const) {
-    const w = segMaxX - segMinX;
-    host.addBox(w, 0.24, 0.06, (segMinX + segMaxX) / 2, 0.26, -3.37, stonePlinthMat, host.scene, false, true);
-  }
-  // Side exterior wall base plinth (left & right ends of Blok A)
+  // 1. Side exterior wall base plinth (left & right ends of Blok A; front room plinths are built per room in roomInteriorBuilder)
   host.addBox(0.06, 0.28, 7.3, -6.12, 0.14, -7.08, stonePlinthMat, host.scene, false, true);
   host.addBox(0.06, 0.28, 7.3, 6.12, 0.14, -7.08, stonePlinthMat, host.scene, false, true);
 

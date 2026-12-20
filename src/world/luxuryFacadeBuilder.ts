@@ -107,11 +107,11 @@ export function buildLuxuryFacadeGroup(
   host.addBox(6.4, 0.05, 0.44, -4.8, 1.3, 5.9, goldMat, host.fasadMewahGroup);
   host.addBox(6.4, 0.14, 0.42, 4.8, 1.22, 5.9, steelMat, host.fasadMewahGroup);
   host.addBox(6.4, 0.05, 0.44, 4.8, 1.3, 5.9, goldMat, host.fasadMewahGroup);
-  for (const gx of [-1.75, 1.75]) {
-    host.addBox(0.56, 2.35, 0.56, gx, 1.18, 5.9, marbleMat, host.fasadMewahGroup);
-    host.addBox(0.6, 0.08, 0.6, gx, 2.35, 5.9, goldMat, host.fasadMewahGroup);
+  for (const gx of [-1.65, 1.65]) {
+    host.addBox(0.58, 2.38, 0.58, gx, 1.19, 5.9, marbleMat, host.fasadMewahGroup);
+    host.addBox(0.62, 0.08, 0.62, gx, 2.38, 5.9, goldMat, host.fasadMewahGroup);
     const gateLamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.32), ledStripMat);
-    gateLamp.position.set(gx, 2.52, 5.9);
+    gateLamp.position.set(gx, 2.55, 5.9);
     host.fasadMewahGroup.add(gateLamp);
   }
   // Luxury gold-trimmed residence board (dynamically updated with kosName!)

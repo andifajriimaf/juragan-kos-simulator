@@ -136,11 +136,11 @@ export function buildBlockBExpansionGroup(
   // Connecting paved yard courtyard from Blok A to Blok B — exact same paving tone & roughness so there is ZERO seam!
   host.yardBMat = host.mat(0xffffff, 0.72, makeWarmFloorTexture('#cbb8a2', '#bfa991', '#9a8672', 6, 3));
   const yardB = new THREE.Mesh(
-    new THREE.PlaneGeometry(14.2, 7.2),
+    new THREE.PlaneGeometry(13.9, 7.2),
     host.yardBMat
   );
   yardB.rotation.x = -Math.PI / 2;
-  yardB.position.set(14.6, 0.014, 2.3);
+  yardB.position.set(14.75, 0.012, 2.3);
   yardB.receiveShadow = true;
   host.blockBGroup.add(yardB);
   // Floor slab & veranda for Blok B (wider VIP depth covering extended bedrooms + spa bathrooms!)
@@ -260,10 +260,10 @@ export function buildBlockBExpansionGroup(
   for (const dlx of [-4.6, -2.8, -0.9, 0.9, 2.8, 4.6]) {
     host.addBox(0.18, 0.03, 0.18, bx + dlx, floor2Y + 3.0, -1.65, modLedWarm, host.blockBSecondFloorGroup, false, false);
   }
-  // Connecting skybridge walkway between Blok A Lt.2 (x=6.0) & Blok B Lt.2 (x=8.5) — back side opens cleanly into the Glass Elevator!
-  host.addBox(2.9, 0.2, 2.0, 7.25, floor2Y + 0.08, -2.15, modSlateMat, host.blockBSecondFloorGroup);
-  host.addBox(2.9, 0.07, 0.07, 7.25, floor2Y + 1.0, -1.22, modSlateMat, host.blockBSecondFloorGroup);
-  host.addBox(2.85, 0.84, 0.04, 7.25, floor2Y + 0.54, -1.22, modGlassRail, host.blockBSecondFloorGroup, false, false);
+  // Connecting skybridge walkway between Blok A Lt.2 (x=6.3) & Blok B Lt.2 (x=8.3) — back side opens cleanly into the Glass Elevator!
+  host.addBox(2.0, 0.2, 2.0, 7.3, floor2Y + 0.08, -2.15, modSlateMat, host.blockBSecondFloorGroup);
+  host.addBox(2.15, 0.07, 0.07, 7.375, floor2Y + 1.0, -1.22, modSlateMat, host.blockBSecondFloorGroup);
+  host.addBox(2.15, 0.84, 0.04, 7.375, floor2Y + 0.54, -1.22, modGlassRail, host.blockBSecondFloorGroup, false, false);
   // Back safety glass railing on skybridge when Lift is NOT yet installed (hidden once Lift connects to the back!)
   host.addBox(2.9, 0.07, 0.07, 7.25, floor2Y + 1.0, -3.08, modSlateMat, host.skybridgeBackRailGroup);
   host.addBox(2.85, 0.84, 0.04, 7.25, floor2Y + 0.54, -3.08, modGlassRail, host.skybridgeBackRailGroup, false, false);

@@ -52,8 +52,8 @@ export function buildFloor2BlockAGroup(
   // 2nd-floor slab + balcony deck (shares starterVerandaMat so Kos Theme colors apply seamlessly)
   const floor2DeckMat = host.starterVerandaMat ?? host.mat(0xe7e5e4, 0.78);
   host.addBox(12.6, 0.22, 6.45, 0, floor2Y, -4.35, floor2DeckMat, host.secondFloorGroup);
-  // Landing bridge flush with 2nd-floor slab & Room 201 wall (zero gap!) + safety guard rails
-  host.addBox(1.88, 0.22, 2.48, -6.74, floor2Y, -2.35, floor2DeckMat, host.secondFloorGroup);
+  // Landing bridge flush with 2nd-floor slab (x = -7.68 .. -6.30, zero gap & zero overlap!) + safety guard rails
+  host.addBox(1.38, 0.22, 2.48, -6.99, floor2Y, -2.35, floor2DeckMat, host.secondFloorGroup);
   // Back safety railing on landing (flush with Room 201 front wall line)
   host.addBox(1.75, 0.95, 0.08, -6.8, floor2Y + 0.52, -3.54, steelMat, host.secondFloorGroup);
   // Left safety railing on landing
@@ -66,17 +66,7 @@ export function buildFloor2BlockAGroup(
   host.addBox(12.22, 3.2, 0.18, 0, floor2Y + 1.65, -10.68, wallCream, host.secondFloorGroup);
   host.addBox(0.18, 3.18, 4.0, -2.0, floor2Y + 1.65, -5.5, wallCream, host.secondFloorGroup);
   host.addBox(0.18, 3.18, 4.0, 2.0, floor2Y + 1.65, -5.5, wallCream, host.secondFloorGroup);
-  // 2nd-floor veranda pillars, wooden knee-braces, stone wall plinth & sleek railing (open at left stair entrance)
-  const f2PlinthMat = host.mat(0x64748b, 0.88);
-  for (const [segMinX, segMaxX] of [
-    [-6.05, -4.62],
-    [-3.38, -0.62],
-    [0.62, 3.38],
-    [4.62, 6.05],
-  ] as const) {
-    const w = segMaxX - segMinX;
-    host.addBox(w, 0.22, 0.06, (segMinX + segMaxX) / 2, floor2Y + 0.25, -3.37, f2PlinthMat, host.secondFloorGroup, false, true);
-  }
+  // 2nd-floor veranda pillars, wooden knee-braces & sleek railing (open at left stair entrance; stone plinths are built per room in roomInteriorBuilder)
   host.addBox(12.24, 0.16, 0.2, 0, floor2Y + 3.06, -1.25, darkWoodMat, host.secondFloorGroup);
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 3.1, 14), woodMat);
