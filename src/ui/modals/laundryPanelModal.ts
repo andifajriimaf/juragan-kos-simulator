@@ -4,12 +4,13 @@
 // Dipindah dari `main.ts` supaya modal punya modul sendiri; teks, tarif, &
 // urutan tombolnya tidak diubah.
 
-import type { GameState } from '../../types.ts';
+import type { DebtAndRiskState, GameState } from '../../types.ts';
 import { formatRp as formatRupiah, LAUNDRY_CLOSE_HOUR, LAUNDRY_OPEN_HOUR } from '../../data/data.ts';
 import { isWithinOpenHours } from '../../game/economy/businessHours.ts';
 import {
   LAUNDRY_KILAT_ONTIME_TIP,
   applyTenantLaundryReward,
+  consumeLaundrySupplies,
   laundryPricePerItem,
 } from '../../game/economy/laundryService.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
@@ -26,10 +27,16 @@ export interface CollectAllLaundryResult {
   readonly totalClothes: number;
 }
 
+export interface CollectAllLaundryOptions {
+  readonly ensureRisk?: () => DebtAndRiskState;
+  readonly logBankTx?: (label: string, amount: number, category: 'usaha') => void;
+}
+
 /** Ambil semua mesin Laundry yang selesai sekaligus dan selesaikan serah-terima pelanggan terkait. */
 export function collectAllDoneLaundryMachines(
   st: GameState,
-  laundry: NonNullable<GameState['laundry']>
+  laundry: NonNullable<GameState['laundry']>,
+  opts?: CollectAllLaundryOptions
 ): CollectAllLaundryResult {
   let collectedCount = 0;
   let servedCount = 0;
@@ -49,6 +56,12 @@ export function collectAllDoneLaundryMachines(
       const bonusTip = (m.hasSoftener ? 2_000 : 0) + (m.stainBonus ? 2_000 : 0) + kilatTip;
       const totalDue = cust.clothesCount * pricePerItem + bonusTip;
 
+      if (!st.testMode) {
+        const risk = opts?.ensureRisk ? opts.ensureRisk() : st.risk;
+        if (risk) {
+          risk.laundrySupplies = consumeLaundrySupplies(risk.laundrySupplies ?? 0, cust.clothesCount);
+        }
+      }
       st.money += totalDue;
       st.totalEarned += totalDue;
       laundry.todayCustomersServed += 1;
@@ -59,6 +72,13 @@ export function collectAllDoneLaundryMachines(
       applyTenantLaundryReward(st, cust.tenantRoomId);
       const sp = ensureStoryProgress(st);
       sp.laundryServedCount = (sp.laundryServedCount ?? 0) + 1;
+      const tierSuffix = serviceTier === 'kilat' ? ' Kilat' : '';
+      const methodLabel = cust.paymentMethod === 'qris' ? 'QRIS' : 'Tunai';
+      opts?.logBankTx?.(
+        `Laundry${tierSuffix} ${methodLabel}: ${cust.name} (${cust.clothesCount} ptg${m.hasSoftener ? ' +Wangi' : ''})`,
+        totalDue,
+        'usaha'
+      );
 
       servedCount += 1;
       totalEarned += totalDue;
@@ -82,6 +102,8 @@ export function collectAllDoneLaundryMachines(
 export interface LaundryPanelModalHost {
   currentState(): GameState;
   ensureLaundry(): NonNullable<GameState['laundry']>;
+  ensureRisk(): DebtAndRiskState;
+  logBankTx(label: string, amount: number, category: 'usaha'): void;
   isLaundryOpen(): boolean;
   elModalBody: HTMLElement;
   openModal(title: string, html: string): void;
@@ -255,7 +277,10 @@ export function openLaundryPanelModal(host: LaundryPanelModalHost): void {
     });
   });
   document.getElementById('btn-laundry-collect-all')?.addEventListener('click', () => {
-    const res = collectAllDoneLaundryMachines(st, laundry);
+    const res = collectAllDoneLaundryMachines(st, laundry, {
+      ensureRisk: () => host.ensureRisk(),
+      logBankTx: (label, amount, category) => host.logBankTx(label, amount, category),
+    });
     if (res.collectedCount === 0) {
       sfx.playAlert();
       host.toast('Belum ada mesin Laundry yang selesai.', 'warn');

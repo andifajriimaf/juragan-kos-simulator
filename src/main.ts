@@ -3672,6 +3672,8 @@ class JuraganKosGame {
     return {
       currentState: () => this.state,
       ensureLaundry: () => this.ensureLaundry(),
+      ensureRisk: () => this.ensureRisk(),
+      logBankTx: (label, amount, category) => this.logBankTx(label, amount, category),
       isLaundryOpen: () => this.isLaundryOpen(),
       elModalBody: this.elModalBody,
       openModal: (title, html) => this.openModal(title, html),

@@ -146,14 +146,27 @@ test('#28 laundry Ambil Semua Selesai collects all done machines, credits revenu
     ],
   };
   st.laundry = laundry;
+  const risk = { loanBalance: 0, laundrySupplies: 20 };
+  st.risk = risk;
+  const loggedTx: Array<{ label: string; amount: number; category: string }> = [];
 
   assert.equal(countDoneLaundryMachines(laundry), 2);
-  const res = collectAllDoneLaundryMachines(st, laundry);
+  const res = collectAllDoneLaundryMachines(st, laundry, {
+    ensureRisk: () => risk,
+    logBankTx: (label, amount, category) => loggedTx.push({ label, amount, category }),
+  });
   assert.equal(res.collectedCount, 2);
   assert.equal(res.servedCount, 2);
   assert.equal(res.totalClothes, 9);
   assert.ok(res.totalEarned > 0);
   assert.equal(st.money, 100_000 + res.totalEarned);
+  assert.equal(risk.laundrySupplies, 11);
+  assert.equal(loggedTx.length, 2);
+  assert.equal(
+    loggedTx.reduce((sum, tx) => sum + tx.amount, 0),
+    res.totalEarned
+  );
+  assert.ok(loggedTx.every((tx) => tx.category === 'usaha'));
   assert.equal(laundry.todayCustomersServed, 2);
   assert.equal(laundry.customers.length, 0);
   assert.equal(laundry.machines[0].status, 'idle');
