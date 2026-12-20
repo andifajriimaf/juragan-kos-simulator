@@ -94,6 +94,8 @@ export interface PhoneCallbacks {
   onRoomsRepair?: (roomIdx: number, itemId: FurnitureType) => void;
   onRoomsFixLamp?: (roomIdx: number) => void;
   onClaimWeeklyChallenge?: () => void;
+  onFulfillCommunityOrder?: () => void;
+  onClaimAlbumMilestone?: (milestoneId: 'half' | 'full') => void;
   onPayLebaranThr?: () => void;
   onOpenRooms?: (roomId?: number) => void;
   /** Lompat cepat (fast travel) dari Peta Kos ke titik strategis. */

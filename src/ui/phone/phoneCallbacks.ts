@@ -136,6 +136,8 @@ export interface PhoneCallbacksHost {
   buyOrEquipKosTheme(themeId: KosThemeId): void;
   buyYardDecor(decorId: YardDecorId): void;
   claimWeeklyChallenge(): void;
+  fulfillCommunityOrder?(): void;
+  claimAlbumMilestone?(milestoneId: 'half' | 'full'): void;
   payLebaranThr(): void;
   maybeShowBab6Ending(): void;
   hireLaundryStaff(): void;
@@ -950,6 +952,12 @@ function phoneThemeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     },
     onClaimWeeklyChallenge: () => {
       host.claimWeeklyChallenge();
+    },
+    onFulfillCommunityOrder: () => {
+      host.fulfillCommunityOrder?.();
+    },
+    onClaimAlbumMilestone: (milestoneId) => {
+      host.claimAlbumMilestone?.(milestoneId);
     },
     onPayLebaranThr: () => {
       host.payLebaranThr();

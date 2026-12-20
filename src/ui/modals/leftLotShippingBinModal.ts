@@ -10,6 +10,8 @@ import {
   SHIPPING_BIN_BULK_THRESHOLD,
   calculateShippingBinPayout,
   ensureLeftLotShippingBin,
+  getAlbumCollectorBonusRate,
+  getDailyHotItem,
 } from '../../game/sideZone/shippingBinRules.ts';
 import {
   consumeFishFromBag,
@@ -19,6 +21,7 @@ import {
 import {
   consumeGardenHarvestFromBag,
   GARDEN_CROP_LIST,
+  getGardenGoldHarvestBagStock,
   getGardenHarvestBagStock,
 } from '../../game/sideZone/gardenRules.ts';
 import {
@@ -47,30 +50,46 @@ const CROP_EMOJI: Readonly<Record<GardenCropId, string>> = {
   kangkung: '🥬',
   cabai: '🌶️',
   tomat: '🍅',
+  jagung: '🌽',
+  sawi: '🥬',
+  wortel: '🥕',
 };
 
 export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): void {
   const st = host.currentState();
   const bin = ensureLeftLotShippingBin(st);
-  const quote = calculateShippingBinPayout(bin);
+  const hotItem = getDailyHotItem(st.day);
+  const albumRate = getAlbumCollectorBonusRate(st);
+  const quote = calculateShippingBinPayout(bin, st.day, albumRate);
   const bag = getBagStatus(st);
   const totalShippable = getTotalShippableInBag(st);
 
   const fishStock = getFishBagStock(st);
   const gardenStock = getGardenHarvestBagStock(st);
+  const gardenGoldStock = getGardenGoldHarvestBagStock(st);
   const expStock = getExpansionHarvestBagStock(st);
 
   const bagRows: string[] = [];
   for (let i = 0; i < GARDEN_CROP_LIST.length; i++) {
     const spec = GARDEN_CROP_LIST[i];
     const qty = gardenStock[spec.id];
-    if (qty <= 0) continue;
-    bagRows.push(`
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 7px;border-radius:7px;background:#ffffff;border:1px solid #bae6fd;font-size:11.5px;">
-        <span>${CROP_EMOJI[spec.id]} <b>${escapeHtml(spec.name)}</b> ×${qty}</span>
-        <button data-ship-kind="garden" data-ship-id="${spec.id}" class="btn-secondary" style="padding:3px 8px;font-size:11px;">📦 Setor 1</button>
-      </div>
-    `);
+    if (qty > 0) {
+      bagRows.push(`
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 7px;border-radius:7px;background:#ffffff;border:1px solid #bae6fd;font-size:11.5px;">
+          <span>${CROP_EMOJI[spec.id]} <b>${escapeHtml(spec.name)}</b> ×${qty}</span>
+          <button data-ship-kind="garden" data-ship-id="${spec.id}" class="btn-secondary" style="padding:3px 8px;font-size:11px;">📦 Setor 1</button>
+        </div>
+      `);
+    }
+    const gQty = gardenGoldStock[spec.id];
+    if (gQty > 0) {
+      bagRows.push(`
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 7px;border-radius:7px;background:#fefce8;border:1px solid #fde047;font-size:11.5px;">
+          <span>${CROP_EMOJI[spec.id]} <b>${escapeHtml(spec.name)} ★ Emas</b> ×${gQty}</span>
+          <button data-ship-kind="garden_gold" data-ship-id="${spec.id}" class="btn-secondary" style="padding:3px 8px;font-size:11px;">📦 Setor 1</button>
+        </div>
+      `);
+    }
   }
   for (let i = 0; i < EXPANSION_BAG_ITEM_IDS.length; i++) {
     const id = EXPANSION_BAG_ITEM_IDS[i];
@@ -123,6 +142,15 @@ export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): 
         ? `<div style="display:flex;justify-content:space-between;color:#15803d;"><span>Bonus Borongan (≥${SHIPPING_BIN_BULK_THRESHOLD} item · +10%)</span><b>+${formatRupiah(quote.bulkBonus)}</b></div>`
         : `<div style="font-size:11.5px;color:#b45309;">Tambah ${SHIPPING_BIN_BULK_THRESHOLD - quote.itemCount} item lagi biar dapat Bonus Borongan +10% (total +25%)!</div>`;
 
+    const hotLine =
+      quote.hotItemBonus > 0
+        ? `<div style="display:flex;justify-content:space-between;color:#c2410c;"><span>🔥 Bonus Hot Item (${escapeHtml(quote.hotItemLabel ?? hotItem.label)} · +35%)</span><b>+${formatRupiah(quote.hotItemBonus)}</b></div>`
+        : '';
+    const albumLine =
+      quote.albumBonus > 0
+        ? `<div style="display:flex;justify-content:space-between;color:#0f766e;"><span>📖 Bonus Permanen Album RT 04 (+${Math.round(albumRate * 100)}%)</span><b>+${formatRupiah(quote.albumBonus)}</b></div>`
+        : '';
+
     itemsHtml = `
       <div style="display:flex;flex-direction:column;gap:5px;max-height:110px;overflow-y:auto;">
         ${rows}
@@ -137,6 +165,8 @@ export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): 
           <b>+${formatRupiah(quote.collectorBonus)}</b>
         </div>
         ${bulkHint}
+        ${hotLine}
+        ${albumLine}
         <div style="display:flex;justify-content:space-between;padding-top:4px;margin-top:2px;border-top:1px solid #a7f3d0;font-size:13.5px;color:#065f46;">
           <b>Estimasi Cair Besok Pagi</b>
           <b>${formatRupiah(quote.totalPayout)}</b>
@@ -167,6 +197,9 @@ export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): 
     'Kotak Kirim · Lahan Kiri',
     `
       <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="padding:6px 9px;border-radius:9px;background:#fff7ed;border:1px solid #fdba74;font-size:11.5px;color:#9a3412;">
+          🔥 <b>Hot Item Bang Ucok Hari Ini:</b> ${hotItem.emoji} <b>${escapeHtml(hotItem.label)}</b> — bonus <b>+35%</b> ekstra saat cair pagi!
+        </div>
         <div style="font-size:11.5px;color:#78716c;">
           Total terkirim: <b>${bin.totalShippedCount} item</b> (${formatRupiah(bin.totalShippedEarned)})${lastPayoutNote}
         </div>
@@ -197,14 +230,15 @@ export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): 
       const kind = btn.dataset.shipKind;
       const id = btn.dataset.shipId;
       if (!kind || !id) return;
-      if (kind === 'garden') {
-        const res = consumeGardenHarvestFromBag(st, id as GardenCropId, 'shipping_bin', 1);
+      if (kind === 'garden' || kind === 'garden_gold') {
+        const isGold = kind === 'garden_gold';
+        const res = consumeGardenHarvestFromBag(st, id as GardenCropId, 'shipping_bin', 1, isGold);
         if (!res.ok) {
           host.toast?.(res.reason ?? 'Gagal setor hasil kebun.', 'warn');
           return;
         }
         sfx.playShippingBox();
-        host.toast?.(`${res.crop?.name ?? 'Hasil kebun'} disetor ke Kotak Kirim!`, 'ok');
+        host.toast?.(`${res.crop?.name ?? 'Hasil kebun'}${isGold ? ' ★ Emas' : ''} disetor ke Kotak Kirim!`, 'ok');
       } else if (kind === 'expansion') {
         const itemId = id as ExpansionBagItemId;
         const res = consumeExpansionHarvestFromBag(st, itemId, 1);

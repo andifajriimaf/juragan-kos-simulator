@@ -202,7 +202,7 @@ export class GardenPlotBuilder {
 
   private fruitMaterialForCrop(crop: GardenCropId | null): THREE.MeshStandardMaterial {
     if (crop === 'cabai') return this.cabaiFruitMat;
-    if (crop === 'tomat') return this.tomatFruitMat;
+    if (crop === 'tomat' || crop === 'wortel' || crop === 'jagung') return this.tomatFruitMat;
     return this.kangkungFruitMat;
   }
 

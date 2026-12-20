@@ -4,10 +4,25 @@
 import type { GameState } from '../types';
 import { ensureStoryProgress } from './story.ts';
 import { consumeAnyFreshFishForGift, getTotalFishInBag } from '../game/sideZone/fishingRules.ts';
+import {
+  consumeAnyGardenHarvestForGift,
+  getTotalGardenHarvestInBag,
+} from '../game/sideZone/gardenRules.ts';
+import {
+  consumeAnyExpansionHarvestForGift,
+  getTotalExpansionHarvestInBag,
+} from '../game/sideZone/leftLotExpansionRules.ts';
 
 export type VillageNpcId = 'bu_dewi' | 'kang_ujang' | 'mbak_rini' | 'pak_rt';
 export type AffinityKey = VillageNpcId | `tenant:${string}`;
-export type GiftItemId = 'sayur_kebun' | 'ikan_kolam' | 'kopi_hangat';
+export type GiftItemId = 'sayur_kebun' | 'olahan_kebun' | 'ikan_kolam' | 'kopi_hangat';
+
+export const GIFT_ITEM_LABELS: Readonly<Record<GiftItemId, string>> = {
+  sayur_kebun: '🥬 Sayur Segar Kebun',
+  olahan_kebun: '🍯 Buah & Olahan Lahan Kiri',
+  ikan_kolam: '🐟 Ikan Segar Danau',
+  kopi_hangat: '☕ Kopi & Gorengan Hangat',
+};
 
 export interface GiftItemDef {
   id: GiftItemId;
@@ -219,18 +234,36 @@ export function addNpcAffinity(state: GameState, key: AffinityKey, delta: number
 export function getAvailableGiftItems(state: GameState): GiftItemDef[] {
   const items: GiftItemDef[] = [];
   const harvested = state.leftLotGarden?.totalHarvested ?? 0;
+  const hasLegacyHarvest =
+    harvested > 0 &&
+    state.leftLotGarden?.harvestStock === undefined &&
+    state.leftLotGarden?.goldHarvestStock === undefined;
+  const gardenInBag = getTotalGardenHarvestInBag(state);
+  const expInBag = getTotalExpansionHarvestInBag(state);
   const caught = state.leftLotFishing?.totalCaught ?? 0;
   const hasLegacyCatch = caught > 0 && state.leftLotFishing?.fishStock === undefined;
   const fishInBag = getTotalFishInBag(state, true);
 
-  if (harvested > 0) {
+  if (gardenInBag > 0 || hasLegacyHarvest) {
+    const bagNote = gardenInBag > 0 ? `Stok di Tas: ${gardenInBag} panen · ` : '';
     items.push({
       id: 'sayur_kebun',
       label: '🥬 Bingkisan Sayur Segar Lahan Kiri (Gratis)',
-      sublabel: `Hasil panen kebun sendiri · Kedekatan +18 (★ Favorit +${18 + FAVORITE_GIFT_BONUS}: Bu Dewi & beberapa penghuni)`,
+      sublabel: `${bagNote}Hasil panen kebun sendiri · Kedekatan +18 (★ Favorit +${18 + FAVORITE_GIFT_BONUS}: Bu Dewi & beberapa penghuni)`,
       cost: 0,
       baseAffinity: 18,
       favoriteFor: ['bu_dewi'],
+    });
+  }
+
+  if (expInBag > 0) {
+    items.push({
+      id: 'olahan_kebun',
+      label: '🍯 Buah & Olahan Lahan Kiri dari Tas (Gratis)',
+      sublabel: `Stok di Tas: ${expInBag} item · Buah/Selai/Asapan · Kedekatan +22 (Spesial +5 untuk semua warga!)`,
+      cost: 0,
+      baseAffinity: 22,
+      favoriteFor: ['bu_dewi', 'mbak_rini'],
     });
   }
 
@@ -263,6 +296,21 @@ function isVillageNpc(key: AffinityKey): key is VillageNpcId {
 }
 
 function getGiftReactionText(key: AffinityKey, giftId: GiftItemId, isFavorite: boolean): string {
+  if (giftId === 'olahan_kebun') {
+    if (key === 'bu_dewi') {
+      return '"Masya Allah, buah & olahan kebun sendiri! Harum banget selainya, Nak — boleh nih buat stok meja tamu warung!"';
+    }
+    if (key === 'mbak_rini') {
+      return '"Wah, buah & olahan buatan Juragan sendiri! Manis dan rapi banget kemasannya — makasih banyak ya, Juragan!"';
+    }
+    if (key === 'pak_rt') {
+      return '"Luar biasa, Lahan Usaha KosKita sudah bisa produksi olahan khas RT 04! Cocok buat oleh-oleh tamu kelurahan, Nak!"';
+    }
+    if (key === 'kang_ujang') {
+      return '"Wih, mantap betul buah & olahan dari Lahan Ekspansi, Bos! Baru lihat aromanya aja sudah bikin semangat kerja!"';
+    }
+    return '"Serius dikasih buah & olahan khas Lahan Usaha KosKita? Enak banget ini, Juragan — makasih banyak ya! ★"';
+  }
   if (key === 'bu_dewi') {
     if (giftId === 'sayur_kebun') {
       return '"Ya ampun, sayur segar petikan Lahan Kiri! Hijau banget ini, Nak! Langsung Ibu masak buat pecel spesial hari ini!"';
@@ -377,17 +425,30 @@ export function applyNpcGift(state: GameState, key: AffinityKey, giftId: GiftIte
   }
 
   if (cost > 0) state.money -= cost;
+  let goldBonus = 0;
   if (giftId === 'ikan_kolam') {
     consumeAnyFreshFishForGift(state);
+  } else if (giftId === 'sayur_kebun') {
+    const consumed = consumeAnyGardenHarvestForGift(state);
+    if (consumed.isGold) goldBonus = 5;
+  } else if (giftId === 'olahan_kebun') {
+    consumeAnyExpansionHarvestForGift(state);
   }
 
-  const isFavorite = getFavoriteGiftForNpc(key) === giftId;
-  const delta = isFavorite ? item.baseAffinity + FAVORITE_GIFT_BONUS : item.baseAffinity;
+  const isFavorite =
+    getFavoriteGiftForNpc(key) === giftId ||
+    (giftId === 'olahan_kebun' && (key === 'bu_dewi' || key === 'mbak_rini'));
+  const delta = (isFavorite ? item.baseAffinity + FAVORITE_GIFT_BONUS : item.baseAffinity) + goldBonus;
   const pointsAfter = addNpcAffinity(state, key, delta);
   const heartsAfter = getHeartLevel(pointsAfter);
 
   sp.lastGiftDayByNpc ??= {};
   sp.lastGiftDayByNpc[key] = state.day;
+
+  if (isFavorite) {
+    sp.discoveredNpcFavorites ??= {};
+    sp.discoveredNpcFavorites[key] = getFavoriteGiftForNpc(key);
+  }
 
   const unlockedHeartEvent = isVillageNpc(key) ? pickNextHeartEvent(state, key) : null;
 
@@ -399,7 +460,10 @@ export function applyNpcGift(state: GameState, key: AffinityKey, giftId: GiftIte
     pointsAfter,
     delta,
     isFavorite,
-    reactionText: getGiftReactionText(key, giftId, isFavorite),
+    reactionText:
+      goldBonus > 0
+        ? `${getGiftReactionText(key, giftId, isFavorite)} (★ Panen Kualitas Emas +5 ♥!)`
+        : getGiftReactionText(key, giftId, isFavorite),
     unlockedHeartEvent,
   };
 }

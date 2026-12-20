@@ -3,6 +3,7 @@
 
 import type { FurnitureType, GameState, PendingOnlineOrder } from '../../types.ts';
 import { FURNITURE_CATALOG } from '../../data/data.ts';
+import { DAYS_PER_SEASON, getSeasonForDay, type WeatherId } from '../core/seasons.ts';
 
 /** Ongkos kirim Toko Online di HP (+15% dari harga normal Pasar RT 04). */
 export const ONLINE_SHIPPING_FEE_RATE = 0.15;
@@ -283,5 +284,71 @@ export function deliverPendingOnlineOrdersMorning(state: GameState): OnlineDeliv
     delivered: totalItems > 0,
     totalItems,
     summaryLines,
+  };
+}
+
+export interface MarketKeeperDialogue {
+  readonly speaker: string;
+  readonly quote: string;
+  readonly isFestivalCountdown: boolean;
+}
+
+const SEASON_FESTIVAL_NAMES: Readonly<Record<'spring' | 'summer' | 'autumn' | 'winter', string>> = {
+  spring: 'Festival Panen & Sakura RT 04',
+  summer: 'Pesta Lampion & Bakar Ikan RT 04',
+  autumn: 'Pasar Malam & Kenduri Gugur RT 04',
+  winter: 'Malam Hangat & Festival Salju RT 04',
+};
+
+/**
+ * Obrolan slice-of-life penjaga kios Pasar Kampung RT 04 (termasuk hitung mundur H-2 s.d. H-0 festival musiman).
+ */
+export function getMarketKeeperDialogue(
+  day: number,
+  weather: WeatherId | undefined,
+  shopKind: 'seed' | 'fishing'
+): MarketKeeperDialogue {
+  const safeDay = Number.isFinite(day) && day >= 1 ? Math.floor(day) : 1;
+  const season = getSeasonForDay(safeDay);
+  const daysUntilFestival = DAYS_PER_SEASON - season.dayInSeason;
+  const festName = SEASON_FESTIVAL_NAMES[season.id];
+  const speaker = shopKind === 'seed' ? 'Pak Tani (Kios Bibit RT 04)' : 'Mang Dede (Toko Pancing RT 04)';
+
+  if (daysUntilFestival >= 0 && daysUntilFestival <= 2) {
+    const countdown = daysUntilFestival === 0 ? 'hari ini' : `H-${daysUntilFestival}`;
+    const quote =
+      shopKind === 'seed'
+        ? `"${countdown} menuju ${festName}, Juragan! Warga sudah pada nyiapin hasil kebun terbaik — stok bibit musiman lagi laris manis nih!"`
+        : `"${countdown} lagi ${festName}, Juragan! Danau Lahan Kiri lagi ramai ikan besar, siap-siap bawa tangkapan mantap ya!"`;
+    return { speaker, quote, isFestivalCountdown: true };
+  }
+
+  if (weather === 'rain') {
+    return {
+      speaker,
+      quote:
+        shopKind === 'seed'
+          ? '"Hujan turun enak banget buat kebun, Juragan! Bedeng otomatis tersiram, pas juga buat tanam Sawi & Bayam musiman."'
+          : '"Gerimis begini ikan di danau biasanya suka naik ke permukaan, Juragan. Cobain lempar pancing sore ini!"',
+      isFestivalCountdown: false,
+    };
+  }
+  if (weather === 'snow' || season.id === 'winter') {
+    return {
+      speaker,
+      quote:
+        shopKind === 'seed'
+          ? '"Udara salju dingin begini, bibit Wortel & Lobak lagi subur-suburnya, Juragan! Pakai Pupuk Subur biar peluang Panen Emas ★ makin tinggi."'
+          : '"Musim salju air danau mulai membeku, Juragan — kalau dapat Gurame Babon, Bang Ucok pasti berani bayar mahal!"',
+      isFestivalCountdown: false,
+    };
+  }
+  return {
+    speaker,
+    quote:
+      shopKind === 'seed'
+        ? `"Selamat pagi, Juragan! ${season.label} begini enak buat rawat kebun — rajin siram & beri pupuk biar panen Kualitas Emas ★!"`
+        : `"Halo Juragan! Jangan lupa cek Hot Item Bang Ucok hari ini sebelum mancing di Danau Lahan Kiri, lumayan banget bonus +35%-nya!"`,
+    isFestivalCountdown: false,
   };
 }

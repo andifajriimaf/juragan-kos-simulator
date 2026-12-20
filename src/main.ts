@@ -20,6 +20,8 @@ import {
   touchLastSeenTimestamp,
 } from './game/core/retentionRules';
 import { ensureLeftLotShippingBin } from './game/sideZone/shippingBinRules';
+import { fulfillCommunityOrder } from './game/sideZone/communityOrderRules';
+import { claimAlbumMilestone, type AlbumMilestoneId } from './story/collectionBook';
 import { advanceLeftLotExpansionDay, ensureLeftLotExpansion } from './game/sideZone/leftLotExpansionRules';
 import { upgradeBagInShop } from './game/sideZone/bagRules';
 import { openLeftLotGardenModal, type LeftLotGardenModalHost } from './ui/modals/leftLotGardenModal';
@@ -1018,6 +1020,8 @@ class JuraganKosGame {
       buyOrEquipKosTheme: (themeId) => this.buyOrEquipKosTheme(themeId),
       buyYardDecor: (decorId) => this.buyYardDecor(decorId),
       claimWeeklyChallenge: () => this.claimWeeklyChallenge(),
+      fulfillCommunityOrder: () => this.handleFulfillCommunityOrder(),
+      claimAlbumMilestone: (milestoneId) => this.handleClaimAlbumMilestone(milestoneId),
       payLebaranThr: () => this.payLebaranThr(),
       maybeShowBab6Ending: () => this.maybeShowBab6Ending(),
       hireLaundryStaff: () => this.hireLaundryStaff(),
@@ -1179,6 +1183,36 @@ class JuraganKosGame {
     this.logBankTx(`Hadiah Target Mingguan #${wc.week}`, wc.rewardMoney, 'lainnya');
     sfx.playCash();
     this.toast(`Hadiah Mingguan diklaim: +${formatRupiah(wc.rewardMoney)} & +${wc.rewardRating.toFixed(2)}★!`);
+    this.syncAndSave();
+  }
+
+  private handleFulfillCommunityOrder() {
+    const res = fulfillCommunityOrder(this.state);
+    if (!res.ok || !res.order) {
+      sfx.playAlert();
+      this.toast(res.reason ?? 'Pesanan Komunitas belum bisa diselesaikan.', 'warn');
+      return;
+    }
+    this.logBankTx(`Pesanan Komunitas: ${res.order.title}`, res.order.rewardMoney, 'usaha');
+    sfx.playCash();
+    this.toast(
+      `📣 Pesanan ${res.order.requester} selesai! +${formatRupiah(res.order.rewardMoney)}, Reputasi +${res.order.rewardReputation}, & ${res.order.rewardSeedQty}× Bibit ${res.seedName ?? 'sayur'}!`
+    );
+    this.syncAndSave();
+  }
+
+  private handleClaimAlbumMilestone(milestoneId: AlbumMilestoneId) {
+    const res = claimAlbumMilestone(this.state, milestoneId);
+    if (!res.ok || !res.milestone) {
+      sfx.playAlert();
+      this.toast(res.reason ?? 'Milestone Album RT 04 belum bisa diklaim.', 'warn');
+      return;
+    }
+    this.logBankTx(`Milestone ${res.milestone.title}`, res.milestone.rewardMoney, 'lainnya');
+    sfx.playCash();
+    this.toast(
+      `🏆 ${res.milestone.title} diklaim! +${formatRupiah(res.milestone.rewardMoney)} · Reputasi +${res.milestone.rewardReputation} · ${res.milestone.collectorBonusLabel}!`
+    );
     this.syncAndSave();
   }
 

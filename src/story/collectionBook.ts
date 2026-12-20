@@ -3,7 +3,66 @@
 
 import type { FishingCatchId, GameState, GardenCropId } from '../types.ts';
 import { ensureStoryProgress } from './story.ts';
-import { HEART_EVENTS } from './friendship.ts';
+import {
+  GIFT_ITEM_LABELS,
+  HEART_EVENTS,
+  getFavoriteGiftForNpc,
+  type AffinityKey,
+  type GiftItemId,
+  type VillageNpcId,
+} from './friendship.ts';
+
+export type AlbumMilestoneId = 'half' | 'full';
+
+export interface AlbumMilestoneDef {
+  readonly id: AlbumMilestoneId;
+  readonly requiredPercent: number;
+  readonly title: string;
+  readonly rewardMoney: number;
+  readonly rewardReputation: number;
+  readonly rewardRating: number;
+  readonly collectorBonusLabel: string;
+}
+
+export const ALBUM_MILESTONES: readonly AlbumMilestoneDef[] = [
+  {
+    id: 'half',
+    requiredPercent: 50,
+    title: 'Kolektor Aktif RT 04 (50%)',
+    rewardMoney: 350_000,
+    rewardReputation: 8,
+    rewardRating: 0,
+    collectorBonusLabel: 'Bonus Pengepul Bang Ucok +5% permanen',
+  },
+  {
+    id: 'full',
+    requiredPercent: 100,
+    title: 'Legenda Album RT 04 (100%)',
+    rewardMoney: 1_000_000,
+    rewardReputation: 15,
+    rewardRating: 0.15,
+    collectorBonusLabel: 'Bonus Pengepul Bang Ucok +10% total permanen',
+  },
+];
+
+export interface CollectionNpcFavoriteEntry {
+  readonly key: AffinityKey;
+  readonly npcName: string;
+  readonly discovered: boolean;
+  readonly favoriteLabel: string;
+}
+
+export interface AlbumMilestoneStatus {
+  readonly def: AlbumMilestoneDef;
+  readonly unlocked: boolean;
+  readonly claimed: boolean;
+}
+
+export interface AlbumMilestoneClaimResult {
+  readonly ok: boolean;
+  readonly reason?: string;
+  readonly milestone?: AlbumMilestoneDef;
+}
 
 export interface CollectionFishEntry {
   readonly id: Exclude<FishingCatchId, 'sepatu_tua'>;
@@ -37,6 +96,8 @@ export interface CollectionBookSummary {
   hearts: CollectionHeartEntry[];
   heartsFound: number;
   heartsTotal: number;
+  npcFavorites: CollectionNpcFavoriteEntry[];
+  milestones: AlbumMilestoneStatus[];
   totalFound: number;
   totalItems: number;
   percent: number;
@@ -58,6 +119,16 @@ const COLLECTIBLE_CROPS: readonly { id: GardenCropId; name: string; emoji: strin
   { id: 'kangkung', name: 'Kangkung', emoji: '🥬' },
   { id: 'cabai', name: 'Cabai Rawit', emoji: '🌶️' },
   { id: 'tomat', name: 'Tomat Segar', emoji: '🍅' },
+  { id: 'jagung', name: 'Jagung Manis', emoji: '🌽' },
+  { id: 'sawi', name: 'Sawi & Bayam', emoji: '🥬' },
+  { id: 'wortel', name: 'Wortel & Lobak', emoji: '🥕' },
+];
+
+const VILLAGE_FAVORITE_NPCS: readonly { id: VillageNpcId; name: string }[] = [
+  { id: 'bu_dewi', name: 'Bu Dewi' },
+  { id: 'pak_rt', name: 'Pak RT Hendra' },
+  { id: 'kang_ujang', name: 'Kang Ujang' },
+  { id: 'mbak_rini', name: 'Mbak Rini' },
 ];
 
 /** Catat jenis ikan yang pernah ditangkap ke Buku Koleksi (abaikan rongsokan sepatu_tua). */
@@ -126,6 +197,36 @@ export function getCollectionBookSummary(state: GameState): CollectionBookSummar
   const totalItems = fish.length + crops.length + hearts.length;
   const percent = totalItems > 0 ? Math.round((totalFound / totalItems) * 100) : 0;
 
+  const discoveredFavs = sp.discoveredNpcFavorites ?? {};
+  const npcFavorites: CollectionNpcFavoriteEntry[] = VILLAGE_FAVORITE_NPCS.map((npc) => {
+    const isDiscovered = Boolean(discoveredFavs[npc.id]);
+    const favId = getFavoriteGiftForNpc(npc.id);
+    return {
+      key: npc.id,
+      npcName: npc.name,
+      discovered: isDiscovered,
+      favoriteLabel: isDiscovered ? GIFT_ITEM_LABELS[favId] : '???',
+    };
+  });
+  for (const key of Object.keys(discoveredFavs)) {
+    if (!key.startsWith('tenant:')) continue;
+    const rawFav = discoveredFavs[key] as GiftItemId;
+    const label = GIFT_ITEM_LABELS[rawFav] ?? GIFT_ITEM_LABELS[getFavoriteGiftForNpc(key as AffinityKey)];
+    npcFavorites.push({
+      key: key as AffinityKey,
+      npcName: key.slice('tenant:'.length),
+      discovered: true,
+      favoriteLabel: label,
+    });
+  }
+
+  const claimedList = sp.claimedAlbumMilestones ?? [];
+  const milestones: AlbumMilestoneStatus[] = ALBUM_MILESTONES.map((def) => ({
+    def,
+    unlocked: percent >= def.requiredPercent,
+    claimed: claimedList.includes(def.id),
+  }));
+
   return {
     fish,
     fishFound,
@@ -136,8 +237,39 @@ export function getCollectionBookSummary(state: GameState): CollectionBookSummar
     hearts,
     heartsFound,
     heartsTotal: hearts.length,
+    npcFavorites,
+    milestones,
     totalFound,
     totalItems,
     percent,
   };
+}
+
+/** Klaim hadiah Milestone Buku Koleksi / Album RT 04 (50% atau 100%). */
+export function claimAlbumMilestone(
+  state: GameState,
+  milestoneId: AlbumMilestoneId
+): AlbumMilestoneClaimResult {
+  const def = ALBUM_MILESTONES.find((m) => m.id === milestoneId);
+  if (!def) return { ok: false, reason: 'Milestone Album tidak ditemukan.' };
+  const sp = ensureStoryProgress(state);
+  sp.claimedAlbumMilestones ??= [];
+  if (sp.claimedAlbumMilestones.includes(milestoneId)) {
+    return { ok: false, reason: 'Hadiah milestone ini sudah pernah diklaim.' };
+  }
+  const summary = getCollectionBookSummary(state);
+  if (summary.percent < def.requiredPercent) {
+    return {
+      ok: false,
+      reason: `Koleksi baru ${summary.percent}% — butuh minimal ${def.requiredPercent}% untuk klaim!`,
+    };
+  }
+  sp.claimedAlbumMilestones.push(milestoneId);
+  state.money += def.rewardMoney;
+  state.totalEarned += def.rewardMoney;
+  state.reputation = Math.min(100, (state.reputation ?? 0) + def.rewardReputation);
+  if (def.rewardRating > 0) {
+    state.rating = Math.min(5, Math.round(((state.rating ?? 3) + def.rewardRating) * 100) / 100);
+  }
+  return { ok: true, milestone: def };
 }

@@ -27,7 +27,9 @@ import {
   buyGardenSeedsInMarket,
   getGardenFertilizerStock,
   getGardenSeedStock,
+  isCropInSeason,
 } from '../../game/sideZone/gardenRules.ts';
+import { getDailyHotItem } from '../../game/sideZone/shippingBinRules.ts';
 import {
   FISHING_ROD_PRO_PRICE,
   FISHING_ROD_STARTER_PRICE,
@@ -40,6 +42,7 @@ import {
   DECOR_PLANT_PRICES,
   buyFurnitureInMarket,
   buyPlantInMarket,
+  getMarketKeeperDialogue,
 } from '../../game/sideZone/marketRules.ts';
 import {
   TOOL_UPGRADE_CATALOG,
@@ -69,19 +72,26 @@ export function openMarketSeedShopModal(host: MarketShopModalHost): void {
   const st = host.currentState();
   const stock = getGardenSeedStock(st);
   const fertStock = getGardenFertilizerStock(st);
+  const hotItem = getDailyHotItem(st.day);
+  const keeper = getMarketKeeperDialogue(st.day, st.weather, 'seed');
 
   const cropRows = GARDEN_CROP_LIST.map((crop) => {
     const owned = stock[crop.id];
+    const inSeason = st.testMode || isCropInSeason(crop, st.day, st.weather);
     const unitPrice = st.testMode ? 0 : crop.seedCost;
     const bulkPrice = unitPrice * 5;
-    const canBuy1 = st.testMode || st.money >= unitPrice;
-    const canBuy5 = st.testMode || st.money >= bulkPrice;
+    const canBuy1 = inSeason && (st.testMode || st.money >= unitPrice);
+    const canBuy5 = inSeason && (st.testMode || st.money >= bulkPrice);
+    const seasonBadge = crop.seasonLabel
+      ? `<span style="margin-left:4px;padding:1px 6px;border-radius:999px;background:${inSeason ? '#fef3c7' : '#e2e8f0'};color:${inSeason ? '#92400e' : '#64748b'};font-size:10px;font-weight:700;">${crop.seasonLabel}${inSeason ? '' : ' · Tutup'}</span>`
+      : '';
     return `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:#f0fdf4;border:1px solid #bbf7d0;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:${inSeason ? '#f0fdf4' : '#f8fafc'};border:1px solid ${inSeason ? '#bbf7d0' : '#e2e8f0'};${inSeason ? '' : 'opacity:0.72;'}">
         <div style="min-width:0;">
-          <div style="font-weight:800;font-size:13px;color:#14532d;">
-            🌱 Bibit ${crop.name}
-            <span style="margin-left:6px;padding:1px 7px;border-radius:999px;background:#dcfce7;color:#166534;font-size:11px;">Stok: ${owned}</span>
+          <div style="font-weight:800;font-size:13px;color:#14532d;display:flex;align-items:center;flex-wrap:wrap;gap:3px;">
+            <span>${crop.emoji} Bibit ${crop.name}</span>
+            <span style="padding:1px 7px;border-radius:999px;background:#dcfce7;color:#166534;font-size:11px;">Stok: ${owned}</span>
+            ${seasonBadge}
           </div>
           <div style="font-size:11.5px;color:#4b5563;">
             Tumbuh ${crop.growDays} hari · Jual panen ${formatRupiah(crop.sellPrice)} · ${unitPrice === 0 ? 'Gratis (Mode Tes)' : `${formatRupiah(unitPrice)}/bibit`}
@@ -117,6 +127,12 @@ export function openMarketSeedShopModal(host: MarketShopModalHost): void {
     '🌱 Kios Bibit & Tani RT 04',
     `
       <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="padding:6px 9px;border-radius:9px;background:${keeper.isFestivalCountdown ? '#fdf2f8' : '#f0fdfa'};border:1px solid ${keeper.isFestivalCountdown ? '#f9a8d4' : '#99f6e4'};font-size:11.5px;color:#134e4a;">
+          <b>${escapeHtml(keeper.speaker)}:</b> ${escapeHtml(keeper.quote)}
+        </div>
+        <div style="padding:6px 9px;border-radius:9px;background:#fff7ed;border:1px solid #fdba74;font-size:11.5px;color:#9a3412;">
+          🔥 <b>Papan Hot Item Bang Ucok Hari Ini:</b> ${hotItem.emoji} <b>${escapeHtml(hotItem.label)}</b> (+35% di Kotak Kirim!)
+        </div>
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#57534e;background:#fafaf9;border:1px solid #e7e5e4;border-radius:10px;padding:6px 10px;">
           <span>Saldo: <b>${formatRupiah(st.money)}</b></span>
           <span>Bawa bibit ke <b>Kebun Lahan Usaha</b> untuk ditanam!</span>
@@ -267,10 +283,19 @@ export function openMarketFishingShopModal(host: MarketShopModalHost): void {
       </div>
     `;
 
+  const hotItem = getDailyHotItem(st.day);
+  const keeper = getMarketKeeperDialogue(st.day, st.weather, 'fishing');
+
   host.openModal(
     '🎣 Toko Pancing & Tas RT 04',
     `
       <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="padding:6px 9px;border-radius:9px;background:${keeper.isFestivalCountdown ? '#fdf2f8' : '#f0f9ff'};border:1px solid ${keeper.isFestivalCountdown ? '#f9a8d4' : '#bae6fd'};font-size:11.5px;color:#0c4a6e;">
+          <b>${escapeHtml(keeper.speaker)}:</b> ${escapeHtml(keeper.quote)}
+        </div>
+        <div style="padding:6px 9px;border-radius:9px;background:#fff7ed;border:1px solid #fdba74;font-size:11.5px;color:#9a3412;">
+          🔥 <b>Hot Item Bang Ucok Hari Ini:</b> ${hotItem.emoji} <b>${escapeHtml(hotItem.label)}</b> (+35% di Kotak Kirim!)
+        </div>
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#57534e;background:#fafaf9;border:1px solid #e7e5e4;border-radius:10px;padding:6px 10px;">
           <span>Saldo: <b>${formatRupiah(st.money)}</b></span>
           <span>Joran: <b>${rodTier === 0 ? 'Belum Punya' : rodTier === 1 ? 'Pemula' : 'Pro ✨'}</b> · Tas: <b>Lv.${bag.level}</b></span>

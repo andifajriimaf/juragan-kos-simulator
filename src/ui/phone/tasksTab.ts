@@ -3,8 +3,12 @@
 // berikon (centang hijau bila selesai, latar krem hangat untuk yang belum).
 
 import type { GameState } from '../../types.ts';
+import { formatRp } from '../../data/data.ts';
 import { buildRecentTaskHistory, computeDailyTaskSummary } from '../../game/core/dailyTaskList.ts';
+import { getCommunityOrderProgress } from '../../game/sideZone/communityOrderRules.ts';
+import { GARDEN_CROPS } from '../../game/sideZone/gardenRules.ts';
 import { getCollectionBookSummary } from '../../story/collectionBook.ts';
+import { escapeHtml } from '../html.ts';
 
 function renderTaskHistory(st: GameState): string {
   const days = buildRecentTaskHistory(st);
@@ -70,10 +74,48 @@ export function renderTasksTab(st: GameState): string {
           </div>
         </div>
         <div class="task-list">${rows}</div>
+        ${renderCommunityOrderCard(st)}
         ${renderTaskHistory(st)}
         ${renderCollectionAlbumCard(st)}
       </div>
     `;
+}
+
+/** Kartu Pesanan Komunitas Mingguan RT 04 (target 3 hari sayur/ikan dari Tas). */
+export function renderCommunityOrderCard(st: GameState): string {
+  const prog = getCommunityOrderProgress(st);
+  const { order } = prog;
+  const seedName = GARDEN_CROPS[order.rewardSeedCropId]?.name ?? order.rewardSeedCropId;
+  const reqRows = prog.items
+    .map(
+      (it) => `
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;padding:2px 0;color:${it.met ? '#15803d' : '#334155'};">
+        <span>${it.met ? '✅' : '▫️'} ${escapeHtml(it.req.label)}</span>
+        <b>${it.have}/${it.req.qty} di Tas</b>
+      </div>`
+    )
+    .join('');
+
+  const actionHtml = order.completed
+    ? `<div style="margin-top:5px;font-size:11px;font-weight:700;color:#15803d;">✅ Pesanan selesai! Pesanan RT 04 baru muncul siklus berikutnya.</div>`
+    : `<button id="phone-fulfill-community-order" type="button" class="btn-primary" ${prog.canFulfill ? '' : 'disabled'} style="width:100%;margin-top:6px;padding:6px 10px;font-size:11.5px;${prog.canFulfill ? '' : 'opacity:0.55;cursor:not-allowed;'}">
+        ${prog.canFulfill ? '📦 Serahkan dari Tas & Klaim Hadiah' : '🎒 Kumpulkan Bahan di Tas Dulu'}
+      </button>`;
+
+  return `
+    <div class="task-history" style="margin-top:8px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+        <div class="task-history-title" style="margin:0;color:#92400e;">📣 Pesanan Komunitas RT 04</div>
+        <span style="font-size:10.5px;font-weight:800;color:#b45309;">${order.completed ? 'Selesai' : `Sisa ${prog.daysLeft} hari`}</span>
+      </div>
+      <div style="font-size:11.5px;font-weight:800;color:#78350f;">${escapeHtml(order.title)}</div>
+      <div style="font-size:10.5px;color:#57534e;margin:2px 0 5px;">${escapeHtml(order.description)}</div>
+      ${reqRows}
+      <div style="font-size:10.5px;color:#92400e;margin-top:4px;">
+        🎁 Hadiah: <b>${formatRp(order.rewardMoney)}</b> · Reputasi <b>+${order.rewardReputation}</b> · <b>${order.rewardSeedQty}× Bibit ${escapeHtml(seedName)}</b>
+      </div>
+      ${actionHtml}
+    </div>`;
 }
 
 /** Kartu ringkas Buku Koleksi / Album RT 04 (Ikan, Panen Kebun, & Kenangan Heart Events). */
@@ -111,5 +153,34 @@ export function renderCollectionAlbumCard(st: GameState): string {
       <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;">${cropChips}</div>
       <div style="font-size:10.5px;font-weight:700;color:#475569;margin-bottom:3px;">♥ Kenangan Heart Events (${col.heartsFound}/${col.heartsTotal})</div>
       ${heartItems || '<div style="font-size:10.5px;color:#94a3b8;">Beri bingkisan favorit ke warga RT 04 untuk membuka kenangan Heart Event!</div>'}
+      <div style="font-size:10.5px;font-weight:700;color:#475569;margin:6px 0 4px;">★ Favorit Bingkisan Warga & Penghuni</div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;">
+        ${col.npcFavorites
+          .map(
+            (fav) =>
+              `<span style="display:inline-flex;align-items:center;gap:3px;padding:3px 7px;border-radius:999px;font-size:10px;font-weight:700;background:${fav.discovered ? '#fdf2f8' : '#f1f5f9'};color:${fav.discovered ? '#9d174d' : '#64748b'};border:1px solid ${fav.discovered ? '#fbcfe8' : '#e2e8f0'};"><b>${escapeHtml(fav.npcName)}:</b> ${escapeHtml(fav.favoriteLabel)}</span>`
+          )
+          .join('')}
+      </div>
+      <div style="font-size:10.5px;font-weight:700;color:#475569;margin:6px 0 4px;">🏆 Milestone Koleksi Album RT 04</div>
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        ${col.milestones
+          .map((m) => {
+            const btn = m.claimed
+              ? `<span style="font-size:10.5px;font-weight:800;color:#15803d;">✅ Diklaim</span>`
+              : m.unlocked
+                ? `<button type="button" data-claim-album-milestone="${m.def.id}" class="btn-primary" style="padding:4px 8px;font-size:10.5px;">🎁 Klaim</button>`
+                : `<span style="font-size:10px;color:#94a3b8;">Butuh ${m.def.requiredPercent}%</span>`;
+            return `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 7px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;">
+                <div style="min-width:0;">
+                  <div style="font-size:11px;font-weight:800;color:#0f172a;">${escapeHtml(m.def.title)}</div>
+                  <div style="font-size:10px;color:#475569;">${formatRp(m.def.rewardMoney)} · Rep +${m.def.rewardReputation} · ${escapeHtml(m.def.collectorBonusLabel)}</div>
+                </div>
+                <div style="flex-shrink:0;">${btn}</div>
+              </div>`;
+          })
+          .join('')}
+      </div>
     </div>`;
 }

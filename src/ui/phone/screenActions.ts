@@ -523,6 +523,22 @@ function handlePhoneRivalSection(ctx: PhoneClickCtx): boolean {
     host.render();
     return true;
   }
+  if (pick('#phone-fulfill-community-order')) {
+    click();
+    host.cb.onFulfillCommunityOrder?.();
+    host.render();
+    return true;
+  }
+  const albumMsBtn = pick('[data-claim-album-milestone]');
+  if (albumMsBtn) {
+    const id = albumMsBtn.dataset.claimAlbumMilestone;
+    if (id === 'half' || id === 'full') {
+      click();
+      host.cb.onClaimAlbumMilestone?.(id);
+      host.render();
+      return true;
+    }
+  }
   if (pick('#phone-pay-thr')) {
     click();
     host.cb.onPayLebaranThr?.();

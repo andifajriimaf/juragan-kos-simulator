@@ -11,26 +11,35 @@ import { createDefaultRiskState } from '../save/saveState.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import { hasBagSpace } from './bagRules.ts';
 import { depositToShippingBin } from './shippingBinRules.ts';
+import { getSeasonForDay, type WeatherId } from '../core/seasons.ts';
 
 export const GARDEN_PLOT_COUNT = 4;
 export const FERTILIZER_PRICE = 30_000;
+export const GOLD_HARVEST_PRICE_MULTIPLIER = 1.5;
 
 /** Biaya buka bedeng (index 0 & 1 gratis sejak awal, index 2 & 3 bertahap). */
 export const GARDEN_PLOT_UNLOCK_COSTS: readonly number[] = [0, 0, 150_000, 250_000];
 
+export type SeasonalCropTag = 'cerah' | 'hujan' | 'salju';
+
 export interface GardenCropSpec {
   readonly id: GardenCropId;
   readonly name: string;
+  readonly emoji: string;
   readonly seedCost: number;
   readonly growDays: number;
   readonly sellPrice: number;
   readonly warungPortions: number;
+  /** Bila terisi, bibit ini eksklusif musiman/cuaca di Kios Bibit Pasar RT 04. */
+  readonly seasonTag?: SeasonalCropTag;
+  readonly seasonLabel?: string;
 }
 
 export const GARDEN_CROPS: Readonly<Record<GardenCropId, GardenCropSpec>> = {
   kangkung: {
     id: 'kangkung',
     name: 'Kangkung',
+    emoji: '🥬',
     seedCost: 15_000,
     growDays: 2,
     sellPrice: 40_000,
@@ -39,6 +48,7 @@ export const GARDEN_CROPS: Readonly<Record<GardenCropId, GardenCropSpec>> = {
   cabai: {
     id: 'cabai',
     name: 'Cabai Rawit',
+    emoji: '🌶️',
     seedCost: 25_000,
     growDays: 3,
     sellPrice: 70_000,
@@ -47,10 +57,44 @@ export const GARDEN_CROPS: Readonly<Record<GardenCropId, GardenCropSpec>> = {
   tomat: {
     id: 'tomat',
     name: 'Tomat Segar',
+    emoji: '🍅',
     seedCost: 35_000,
     growDays: 3,
     sellPrice: 95_000,
     warungPortions: 7,
+  },
+  jagung: {
+    id: 'jagung',
+    name: 'Jagung Manis',
+    emoji: '🌽',
+    seedCost: 40_000,
+    growDays: 3,
+    sellPrice: 120_000,
+    warungPortions: 8,
+    seasonTag: 'cerah',
+    seasonLabel: '☀️ Musiman: Cerah/Panas',
+  },
+  sawi: {
+    id: 'sawi',
+    name: 'Sawi & Bayam',
+    emoji: '🥬',
+    seedCost: 30_000,
+    growDays: 2,
+    sellPrice: 88_000,
+    warungPortions: 6,
+    seasonTag: 'hujan',
+    seasonLabel: '🌧️ Musiman: Hujan/Gugur',
+  },
+  wortel: {
+    id: 'wortel',
+    name: 'Wortel & Lobak',
+    emoji: '🥕',
+    seedCost: 45_000,
+    growDays: 3,
+    sellPrice: 135_000,
+    warungPortions: 9,
+    seasonTag: 'salju',
+    seasonLabel: '❄️ Musiman: Salju',
   },
 };
 
@@ -58,7 +102,45 @@ export const GARDEN_CROP_LIST: readonly GardenCropSpec[] = [
   GARDEN_CROPS.kangkung,
   GARDEN_CROPS.cabai,
   GARDEN_CROPS.tomat,
+  GARDEN_CROPS.jagung,
+  GARDEN_CROPS.sawi,
+  GARDEN_CROPS.wortel,
 ];
+
+/** Cek apakah bibit tersedia di Kios Bibit Pasar RT 04 berdasarkan musim/cuaca hari ini. */
+export function isCropInSeason(
+  crop: GardenCropSpec,
+  day: number,
+  weather?: WeatherId
+): boolean {
+  if (!crop.seasonTag) return true;
+  const season = getSeasonForDay(day).id;
+  if (crop.seasonTag === 'cerah') {
+    return season === 'summer' || season === 'spring' || weather === 'sunny';
+  }
+  if (crop.seasonTag === 'hujan') {
+    return season === 'autumn' || weather === 'rain';
+  }
+  return season === 'winter' || weather === 'snow';
+}
+
+/** Harga dasar panen Kualitas Emas (★ 1,5× harga normal). */
+export function getGoldHarvestPrice(spec: GardenCropSpec): number {
+  return Math.round(spec.sellPrice * GOLD_HARVEST_PRICE_MULTIPLIER);
+}
+
+/** Hitung peluang Panen Kualitas Emas (★) berdasarkan pupuk & kerajinan menyiram. */
+export function computeGoldHarvestChance(plot: LeftLotGardenPlotState): number {
+  if (!plot.crop) return 0;
+  const spec = GARDEN_CROPS[plot.crop];
+  let chance = 0.05;
+  const fert = typeof plot.fertilizedCount === 'number' && plot.fertilizedCount > 0 ? plot.fertilizedCount : 0;
+  if (fert >= 1) chance += 0.45;
+  if (fert >= 2) chance += 0.25;
+  const care = typeof plot.careCount === 'number' && plot.careCount > 0 ? plot.careCount : 0;
+  if (care >= spec.growDays) chance += 0.25;
+  return Math.min(0.85, chance);
+}
 
 export type GardenPlotVisualStage = 'locked' | 'empty' | 'seedling' | 'growing' | 'ready';
 
@@ -72,6 +154,7 @@ export interface GardenActionResult {
   warungPortionsAdded?: number;
   shipped?: boolean;
   storedInBag?: boolean;
+  isGold?: boolean;
   crop?: GardenCropSpec;
 }
 
@@ -163,23 +246,48 @@ export function ensureLeftLotGarden(state: GameState): LeftLotGardenState {
   if (garden.harvestStock !== undefined) {
     garden.harvestStock = sanitizeSeedStock(garden.harvestStock);
   }
+  if (garden.goldHarvestStock !== undefined) {
+    garden.goldHarvestStock = sanitizeSeedStock(garden.goldHarvestStock);
+  }
   return garden;
 }
 
-/** Ambil salinan stok hasil panen kebun yang sedang disimpan di Tas pemain. */
+/** Ambil salinan stok hasil panen kebun normal yang sedang disimpan di Tas pemain. */
 export function getGardenHarvestBagStock(state: GameState): Record<GardenCropId, number> {
   const clean = sanitizeSeedStock(state.leftLotGarden?.harvestStock);
   return {
     kangkung: clean.kangkung ?? 0,
     cabai: clean.cabai ?? 0,
     tomat: clean.tomat ?? 0,
+    jagung: clean.jagung ?? 0,
+    sawi: clean.sawi ?? 0,
+    wortel: clean.wortel ?? 0,
   };
 }
 
-/** Jumlah total item hasil panen kebun yang sedang ada di Tas pemain. */
+/** Ambil salinan stok hasil panen kebun Kualitas Emas (★) di Tas pemain. */
+export function getGardenGoldHarvestBagStock(state: GameState): Record<GardenCropId, number> {
+  const clean = sanitizeSeedStock(state.leftLotGarden?.goldHarvestStock);
+  return {
+    kangkung: clean.kangkung ?? 0,
+    cabai: clean.cabai ?? 0,
+    tomat: clean.tomat ?? 0,
+    jagung: clean.jagung ?? 0,
+    sawi: clean.sawi ?? 0,
+    wortel: clean.wortel ?? 0,
+  };
+}
+
+/** Jumlah total item hasil panen kebun (normal + Kualitas Emas ★) di Tas pemain. */
 export function getTotalGardenHarvestInBag(state: GameState): number {
   const stock = getGardenHarvestBagStock(state);
-  return stock.kangkung + stock.cabai + stock.tomat;
+  const gold = getGardenGoldHarvestBagStock(state);
+  let total = 0;
+  for (let i = 0; i < GARDEN_CROP_LIST.length; i++) {
+    const id = GARDEN_CROP_LIST[i].id;
+    total += stock[id] + gold[id];
+  }
+  return total;
 }
 
 /** Ambil hasil panen kebun dari Tas untuk disetor ke Kotak Kirim atau dijual. */
@@ -187,45 +295,92 @@ export function consumeGardenHarvestFromBag(
   state: GameState,
   cropId: GardenCropId,
   mode: 'shipping_bin' | 'sell',
-  quantity = 1
+  quantity = 1,
+  isGold = false
 ): GardenActionResult {
   const spec = GARDEN_CROPS[cropId];
   if (!spec) return { ok: false, reason: 'Jenis sayur tidak valid.' };
   const qty = Math.max(1, Math.floor(Number.isFinite(quantity) ? quantity : 1));
   const garden = ensureLeftLotGarden(state);
-  const current = getGardenHarvestBagStock(state)[cropId];
+  const current = isGold
+    ? getGardenGoldHarvestBagStock(state)[cropId]
+    : getGardenHarvestBagStock(state)[cropId];
   if (current < qty) {
-    return { ok: false, reason: `Stok ${spec.name} di Tas kurang (tersedia ${current}).` };
+    return { ok: false, reason: `Stok ${spec.name}${isGold ? ' ★' : ''} di Tas kurang (tersedia ${current}).` };
   }
-  garden.harvestStock ??= {};
+  const bucket = isGold
+    ? (garden.goldHarvestStock ??= {})
+    : (garden.harvestStock ??= {});
   const next = current - qty;
   if (next > 0) {
-    garden.harvestStock[cropId] = next;
+    bucket[cropId] = next;
   } else {
-    delete garden.harvestStock[cropId];
+    delete bucket[cropId];
   }
+  const unitPrice = isGold ? getGoldHarvestPrice(spec) : spec.sellPrice;
   if (mode === 'shipping_bin') {
-    depositToShippingBin(state, 'garden', spec.id, spec.name, spec.sellPrice, qty);
-    return { ok: true, shipped: true, crop: spec };
+    const itemId = isGold ? `${spec.id}:gold` : spec.id;
+    const label = isGold ? `${spec.name} ★ Emas` : spec.name;
+    depositToShippingBin(state, 'garden', itemId, label, unitPrice, qty);
+    return { ok: true, shipped: true, isGold, crop: spec };
   }
-  const earned = spec.sellPrice * qty;
+  const earned = unitPrice * qty;
   state.money += earned;
   state.totalEarned += earned;
-  return { ok: true, earned, crop: spec };
+  return { ok: true, earned, isGold, crop: spec };
 }
 
-/** Setor seluruh hasil panen kebun dari Tas ke Kotak Kirim sekaligus. */
+/** Konsumsi 1 hasil panen kebun dari Tas untuk bingkisan NPC (utamakan biasa dulu, lalu Kualitas Emas ★). */
+export function consumeAnyGardenHarvestForGift(state: GameState): {
+  consumed: boolean;
+  isGold: boolean;
+  cropName?: string;
+} {
+  const garden = ensureLeftLotGarden(state);
+  const regular = getGardenHarvestBagStock(state);
+  for (let i = 0; i < GARDEN_CROP_LIST.length; i++) {
+    const spec = GARDEN_CROP_LIST[i];
+    if (regular[spec.id] > 0) {
+      garden.harvestStock ??= {};
+      const next = regular[spec.id] - 1;
+      if (next > 0) garden.harvestStock[spec.id] = next;
+      else delete garden.harvestStock[spec.id];
+      return { consumed: true, isGold: false, cropName: spec.name };
+    }
+  }
+  const gold = getGardenGoldHarvestBagStock(state);
+  for (let i = 0; i < GARDEN_CROP_LIST.length; i++) {
+    const spec = GARDEN_CROP_LIST[i];
+    if (gold[spec.id] > 0) {
+      garden.goldHarvestStock ??= {};
+      const next = gold[spec.id] - 1;
+      if (next > 0) garden.goldHarvestStock[spec.id] = next;
+      else delete garden.goldHarvestStock[spec.id];
+      return { consumed: true, isGold: true, cropName: `${spec.name} ★ Emas` };
+    }
+  }
+  return { consumed: false, isGold: false };
+}
+
+/** Setor seluruh hasil panen kebun (normal & Kualitas Emas ★) dari Tas ke Kotak Kirim sekaligus. */
 export function depositAllGardenHarvestFromBagToShippingBin(
   state: GameState
 ): { ok: boolean; totalMoved: number; reason?: string } {
   const stock = getGardenHarvestBagStock(state);
+  const gold = getGardenGoldHarvestBagStock(state);
   let totalMoved = 0;
   for (let i = 0; i < GARDEN_CROP_LIST.length; i++) {
     const spec = GARDEN_CROP_LIST[i];
     const qty = stock[spec.id];
-    if (qty <= 0) continue;
-    const res = consumeGardenHarvestFromBag(state, spec.id, 'shipping_bin', qty);
-    if (res.ok) totalMoved += qty;
+    if (qty > 0) {
+      const res = consumeGardenHarvestFromBag(state, spec.id, 'shipping_bin', qty, false);
+      if (res.ok) totalMoved += qty;
+    }
+    const gQty = gold[spec.id];
+    if (gQty > 0) {
+      const gRes = consumeGardenHarvestFromBag(state, spec.id, 'shipping_bin', gQty, true);
+      if (gRes.ok) totalMoved += gQty;
+    }
   }
   if (totalMoved <= 0) {
     return { ok: false, totalMoved: 0, reason: 'Tidak ada hasil panen kebun di Tas.' };
@@ -241,6 +396,9 @@ export function getGardenSeedStock(state: GameState): Record<GardenCropId, numbe
     kangkung: clean.kangkung ?? 0,
     cabai: clean.cabai ?? 0,
     tomat: clean.tomat ?? 0,
+    jagung: clean.jagung ?? 0,
+    sawi: clean.sawi ?? 0,
+    wortel: clean.wortel ?? 0,
   };
 }
 
@@ -259,6 +417,12 @@ export function buyGardenSeedsInMarket(
   const spec = GARDEN_CROPS[cropId];
   if (!spec) {
     return { ok: false, reason: 'Jenis bibit tidak valid.' };
+  }
+  if (!state.testMode && !isCropInSeason(spec, state.day, state.weather)) {
+    return {
+      ok: false,
+      reason: `Bibit ${spec.name} sedang tidak musim (${spec.seasonLabel ?? 'musiman'}).`,
+    };
   }
   const qty = Math.max(1, Math.min(20, Math.floor(Number.isFinite(quantity) ? quantity : 1)));
   const totalCost = state.testMode ? 0 : spec.seedCost * qty;
@@ -313,6 +477,7 @@ export function applyFertilizerToPlot(state: GameState, plotIndex: number): Gard
   }
   const spec = GARDEN_CROPS[plot.crop];
   plot.growthDays = Math.min(spec.growDays, plot.growthDays + 1);
+  plot.fertilizedCount = (plot.fertilizedCount ?? 0) + 1;
   return { ok: true, crop: spec };
 }
 
@@ -402,6 +567,8 @@ export function plantGardenCrop(
   plot.crop = cropId;
   plot.growthDays = 0;
   plot.wateredToday = state.weather === 'rain';
+  plot.fertilizedCount = 0;
+  plot.careCount = plot.wateredToday ? 1 : 0;
   return { ok: true, cost: 0, crop: spec };
 }
 
@@ -439,13 +606,15 @@ export function waterGardenPlot(state: GameState, plotIndex: number): GardenActi
     return { ok: false, reason: 'Bedeng ini sudah disiram hari ini.' };
   }
   plot.wateredToday = true;
+  plot.careCount = (plot.careCount ?? 0) + 1;
   return { ok: true, crop: GARDEN_CROPS[plot.crop] };
 }
 
 export function harvestGardenPlot(
   state: GameState,
   plotIndex: number,
-  mode: GardenHarvestMode
+  mode: GardenHarvestMode,
+  rng: () => number = Math.random
 ): GardenActionResult {
   if (plotIndex < 0 || plotIndex >= GARDEN_PLOT_COUNT) {
     return { ok: false, reason: 'Bedeng tidak ditemukan.' };
@@ -462,9 +631,15 @@ export function harvestGardenPlot(
       return { ok: false, reason: space.reason };
     }
   }
+  const goldChance = computeGoldHarvestChance(plot);
+  const isGold = rng() < goldChance;
+  const effectivePrice = isGold ? getGoldHarvestPrice(spec) : spec.sellPrice;
+
   plot.crop = null;
   plot.growthDays = 0;
   plot.wateredToday = false;
+  plot.fertilizedCount = 0;
+  plot.careCount = 0;
   garden.totalHarvested += 1;
   const sp = ensureStoryProgress(state);
   sp.discoveredCrops ??= [];
@@ -473,26 +648,33 @@ export function harvestGardenPlot(
   }
 
   if (mode === 'bag') {
-    garden.harvestStock ??= {};
-    garden.harvestStock[spec.id] = (garden.harvestStock[spec.id] ?? 0) + 1;
-    return { ok: true, storedInBag: true, crop: spec };
+    if (isGold) {
+      garden.goldHarvestStock ??= {};
+      garden.goldHarvestStock[spec.id] = (garden.goldHarvestStock[spec.id] ?? 0) + 1;
+    } else {
+      garden.harvestStock ??= {};
+      garden.harvestStock[spec.id] = (garden.harvestStock[spec.id] ?? 0) + 1;
+    }
+    return { ok: true, storedInBag: true, isGold, crop: spec };
   }
 
   if (mode === 'sell') {
-    state.money += spec.sellPrice;
-    state.totalEarned += spec.sellPrice;
-    return { ok: true, earned: spec.sellPrice, crop: spec };
+    state.money += effectivePrice;
+    state.totalEarned += effectivePrice;
+    return { ok: true, earned: effectivePrice, isGold, crop: spec };
   }
 
   if (mode === 'shipping_bin') {
-    depositToShippingBin(state, 'garden', spec.id, spec.name, spec.sellPrice, 1);
-    return { ok: true, shipped: true, crop: spec };
+    const itemId = isGold ? `${spec.id}:gold` : spec.id;
+    const label = isGold ? `${spec.name} ★ Emas` : spec.name;
+    depositToShippingBin(state, 'garden', itemId, label, effectivePrice, 1);
+    return { ok: true, shipped: true, isGold, crop: spec };
   }
 
   const risk = state.risk ?? createDefaultRiskState();
   state.risk = risk;
   risk.warungSupplies = (risk.warungSupplies ?? 0) + spec.warungPortions;
-  return { ok: true, warungPortionsAdded: spec.warungPortions, crop: spec };
+  return { ok: true, warungPortionsAdded: spec.warungPortions, isGold, crop: spec };
 }
 
 /**
@@ -516,6 +698,9 @@ export function advanceLeftLotGardenDay(
     const spec = GARDEN_CROPS[plot.crop];
     if (plot.growthDays < spec.growDays && (plot.wateredToday || isRain || hasAutoSprinkler)) {
       plot.growthDays = Math.min(spec.growDays, plot.growthDays + 1);
+      if (!plot.wateredToday && (isRain || hasAutoSprinkler)) {
+        plot.careCount = (plot.careCount ?? 0) + 1;
+      }
       grownCount += 1;
     }
     plot.wateredToday = false;

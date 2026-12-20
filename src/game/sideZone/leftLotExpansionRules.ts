@@ -338,6 +338,28 @@ export function getTotalExpansionHarvestInBag(state: GameState): number {
   return total;
 }
 
+/** Konsumsi 1 hasil buah/olahan Lahan Ekspansi dari Tas untuk bingkisan NPC. */
+export function consumeAnyExpansionHarvestForGift(state: GameState): {
+  consumed: boolean;
+  itemName?: string;
+  isProcessed?: boolean;
+} {
+  const exp = ensureLeftLotExpansion(state);
+  const stock = getExpansionHarvestBagStock(state);
+  for (let i = 0; i < EXPANSION_BAG_ITEM_IDS.length; i++) {
+    const id = EXPANSION_BAG_ITEM_IDS[i];
+    if (stock[id] > 0) {
+      exp.harvestStock ??= {};
+      const next = stock[id] - 1;
+      if (next > 0) exp.harvestStock[id] = next;
+      else delete exp.harvestStock[id];
+      const spec = EXPANSION_BAG_ITEM_SPECS[id];
+      return { consumed: true, itemName: spec.name, isProcessed: spec.isProcessed };
+    }
+  }
+  return { consumed: false };
+}
+
 /** Setor hasil panen ekspansi / olahan 2× dari Tas ke Kotak Kirim. */
 export function consumeExpansionHarvestFromBag(
   state: GameState,

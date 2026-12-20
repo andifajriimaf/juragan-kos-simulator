@@ -9,6 +9,7 @@ import {
   GARDEN_CROP_LIST,
   GARDEN_CROPS,
   applyFertilizerToPlot,
+  computeGoldHarvestChance,
   ensureLeftLotGarden,
   getGardenFertilizerStock,
   getGardenSeedStock,
@@ -41,7 +42,8 @@ export interface LeftLotGardenModalHost {
 
 function cropAnimColorHex(cropId?: GardenCropId | null): number {
   if (cropId === 'cabai') return 0xef4444;
-  if (cropId === 'tomat') return 0xf97316;
+  if (cropId === 'tomat' || cropId === 'wortel') return 0xf97316;
+  if (cropId === 'jagung') return 0xeab308;
   return 0x4ade80;
 }
 
@@ -73,7 +75,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
     `;
   } else if (stage === 'empty') {
     const seedStock = getGardenSeedStock(st);
-    const totalSeeds = seedStock.kangkung + seedStock.cabai + seedStock.tomat;
+    const totalSeeds = GARDEN_CROP_LIST.reduce((acc, c) => acc + (seedStock[c.id] ?? 0), 0);
     const cropButtons = GARDEN_CROP_LIST.map((crop) => {
       const owned = seedStock[crop.id];
       const canPlant = Boolean(st.testMode) || owned > 0;
@@ -87,9 +89,9 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
           style="width:100%;text-align:left;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;${canPlant ? '' : 'opacity:0.55;cursor:not-allowed;'}"
         >
           <span>
-            <b>${crop.name}</b>
+            <b>${crop.emoji} ${crop.name}</b>
             <small style="display:block;color:#57534e;">
-              ${crop.growDays} hari · Kotak Kirim ~${formatRupiah(getEstimatedShippingUnitPrice(crop.sellPrice))}+
+              ${crop.growDays} hari · Kotak Kirim ~${formatRupiah(getEstimatedShippingUnitPrice(crop.sellPrice))}+${crop.seasonLabel ? ` · ${crop.seasonLabel}` : ''}
             </small>
           </span>
           <b style="white-space:nowrap;color:${canPlant ? '#166534' : '#b45309'};">${badgeLabel}</b>
@@ -116,6 +118,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
   } else if (stage === 'ready' && plot.crop) {
     const spec = GARDEN_CROPS[plot.crop];
     const shipEst = getEstimatedShippingUnitPrice(spec.sellPrice);
+    const goldPct = Math.round(computeGoldHarvestChance(plot) * 100);
     const fullNote = bag.isFull
       ? `<div style="padding:7px 9px;border-radius:9px;background:#fef2f2;border:1px solid #fca5a5;font-size:11.5px;color:#b91c1c;">
           Tas penuh (${bag.used}/${bag.capacity})! Setor dulu ke Kotak Kirim atau upgrade Tas.
@@ -124,8 +127,11 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
     bodyHtml = `
       <div style="display:flex;flex-direction:column;gap:8px;">
         <p style="margin:0;font-size:13px;color:#166534;font-weight:700;">
-          ${spec.name} di Bedeng #${plotNum} sudah ranum & siap dipanen!
+          ${spec.emoji} ${spec.name} di Bedeng #${plotNum} sudah ranum & siap dipanen!
         </p>
+        <div style="font-size:11.5px;color:#854d0e;background:#fefce8;border:1px solid #fde68a;border-radius:8px;padding:5px 8px;">
+          ★ Peluang Panen Kualitas Emas (1,5× harga): <b>${goldPct}%</b>
+        </div>
         ${fullNote}
         <button id="btn-garden-harvest-bag" class="btn-primary" style="width:100%;">
           🎒 Panen ke Tas (${bag.used}/${bag.capacity}) · est. Kotak Kirim ${formatRupiah(shipEst)}+
@@ -275,8 +281,9 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
     host.syncAndSave();
     host.refreshPhone();
     const afterBag = getBagStatus(st);
+    const goldTag = res.isGold ? ' ★ Kualitas Emas (1,5× harga)!' : '';
     host.toast(
-      `🎒 Panen ${res.crop?.name ?? 'sayur'} masuk Tas (${afterBag.used}/${afterBag.capacity})! Setor ke Kotak Kirim untuk cair besok pagi.`
+      `🎒 Panen ${res.crop?.name ?? 'sayur'}${goldTag} masuk Tas (${afterBag.used}/${afterBag.capacity})! Setor ke Kotak Kirim untuk cair besok pagi.`
     );
     host.closeModal();
   });

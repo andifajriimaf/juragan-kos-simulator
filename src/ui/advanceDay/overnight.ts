@@ -6,8 +6,9 @@ import {
   tickPendingRentNegotiations,
 } from '../../game/core/qaResilience.ts';
 import { areAllTenantsHappy, nextHappyStreak } from '../../game/economy/dayTick.ts';
-import { settleShippingBinMorning } from '../../game/sideZone/shippingBinRules.ts';
+import { getDailyHotItem, settleShippingBinMorning } from '../../game/sideZone/shippingBinRules.ts';
 import { deliverPendingOnlineOrdersMorning } from '../../game/sideZone/marketRules.ts';
+import { ensureActiveCommunityOrder } from '../../game/sideZone/communityOrderRules.ts';
 import { escapeHtml } from '../html.ts';
 import type { AdvanceDayCtx } from './types.ts';
 
@@ -156,11 +157,27 @@ export function advanceDayClockAndStreak(ctx: AdvanceDayCtx): void {
       shippingRes.totalPayout,
       'usaha'
     );
-    const bonusNote = shippingRes.bulkBonus > 0 ? 'termasuk bonus borongan +25%' : 'harga pengepul +15%';
+    const bonusParts: string[] = [];
+    if (shippingRes.bulkBonus > 0) bonusParts.push('borongan +25%');
+    else bonusParts.push('pengepul +15%');
+    if (shippingRes.hotItemBonus > 0 && shippingRes.hotItemLabel) {
+      bonusParts.push(`Hot Item ${shippingRes.hotItemLabel} +35%`);
+    }
+    if (shippingRes.albumBonus > 0) {
+      bonusParts.push('bonus Album RT 04');
+    }
     events.push(
-      `Bang Ucok jemput Kotak Kirim Lahan Kiri (${shippingRes.itemSummary}) → cair +${formatRupiah(shippingRes.totalPayout)} (${bonusNote})!`
+      `Bang Ucok jemput Kotak Kirim Lahan Kiri (${shippingRes.itemSummary}) → cair +${formatRupiah(shippingRes.totalPayout)} (${bonusParts.join(' + ')})!`
     );
+    if (shippingRes.isNewRecord && shippingRes.bangUcokDialogue) {
+      events.push(`🏆 ${shippingRes.bangUcokDialogue}`);
+    }
   }
+  const todayHot = getDailyHotItem(st.day);
+  events.push(
+    `🔥 Hot Item Bang Ucok Hari Ini: ${todayHot.emoji} ${todayHot.label} (+35% di Kotak Kirim Lahan Kiri)!`
+  );
+  ensureActiveCommunityOrder(st);
   // Pengiriman paket pesanan Toko Online HP (+15% ongkir) tiba pagi hari ke stok gudang
   const deliveryRes = deliverPendingOnlineOrdersMorning(st);
   if (deliveryRes.delivered) {
