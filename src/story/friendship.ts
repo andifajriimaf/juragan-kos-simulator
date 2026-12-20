@@ -435,8 +435,9 @@ export function applyNpcGift(state: GameState, key: AffinityKey, giftId: GiftIte
     consumeAnyExpansionHarvestForGift(state);
   }
 
+  const exactFavorite = getFavoriteGiftForNpc(key) === giftId;
   const isFavorite =
-    getFavoriteGiftForNpc(key) === giftId ||
+    exactFavorite ||
     (giftId === 'olahan_kebun' && (key === 'bu_dewi' || key === 'mbak_rini'));
   const delta = (isFavorite ? item.baseAffinity + FAVORITE_GIFT_BONUS : item.baseAffinity) + goldBonus;
   const pointsAfter = addNpcAffinity(state, key, delta);
@@ -445,9 +446,9 @@ export function applyNpcGift(state: GameState, key: AffinityKey, giftId: GiftIte
   sp.lastGiftDayByNpc ??= {};
   sp.lastGiftDayByNpc[key] = state.day;
 
-  if (isFavorite) {
+  if (exactFavorite) {
     sp.discoveredNpcFavorites ??= {};
-    sp.discoveredNpcFavorites[key] = getFavoriteGiftForNpc(key);
+    sp.discoveredNpcFavorites[key] = giftId;
   }
 
   const unlockedHeartEvent = isVillageNpc(key) ? pickNextHeartEvent(state, key) : null;
