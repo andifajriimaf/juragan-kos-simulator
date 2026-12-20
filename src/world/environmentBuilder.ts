@@ -14,6 +14,16 @@ import {
 } from './stylized';
 import { getPropTexture } from './propTextures';
 import { addPropContactShadow } from './buildingContactShadows';
+import {
+  attachNeighborCanopySnowCap,
+  attachNeighborRoofSnowCap,
+  type NeighborRoofSnowRefs,
+} from './snowDeco';
+import {
+  attachNeighborHouseRunoff,
+  createNeighborRoofRunoffRefs,
+  type NeighborRoofRunoffRefs,
+} from './roofRunoff';
 
 export interface EnvironmentBuilderHost {
   readonly scene: THREE.Scene;
@@ -25,6 +35,9 @@ export interface EnvironmentBuilderHost {
   roadTileMat: THREE.MeshStandardMaterial | null;
   yardFloorMat: THREE.MeshStandardMaterial | null;
   laundryExpansionLotGroup?: THREE.Group | null;
+  neighborRoofSnowCaps?: NeighborRoofSnowRefs | null;
+  neighborRoofRunoff?: NeighborRoofRunoffRefs | null;
+  addRainWetExt?(mat: THREE.Material | null | undefined): void;
   mat(color: number, roughness?: number, map?: THREE.Texture, mutable?: boolean): THREE.MeshStandardMaterial;
   addBox(
     w: number,
@@ -43,7 +56,9 @@ export interface EnvironmentBuilderHost {
 
 /** Membangun lingkungan luar kos: rumput, jalan aspal, trotoar, tembok keliling, & pohon. */
 export function buildEnvironmentWorld(host: EnvironmentBuilderHost): void {
-  buildGrassAndDistant(host);
+  const neighborSnowCaps: THREE.Object3D[] = [];
+  const neighborRunoff = createNeighborRoofRunoffRefs();
+  buildGrassAndDistant(host, neighborSnowCaps);
   buildRoadAndSidewalks(host);
   buildStreetBarriersAndPortal(host);
   buildExpansionLots(host);
@@ -54,11 +69,13 @@ export function buildEnvironmentWorld(host: EnvironmentBuilderHost): void {
     { x: -1.5, z: 22.9, w: 6.6, h: 3.4, d: 5.0, wall: 0xe6f4ea, roof: 0x9a3412, faceRoad: true },
     { x: 11, z: 22.9, w: 6.8, h: 3.4, d: 5.2, wall: 0xe3e8fa, roof: 0xb54420, faceRoad: true },
   ];
-  buildNeighborHouses(host, houseConfigs, roofTex);
+  buildNeighborHouses(host, houseConfigs, roofTex, neighborSnowCaps, neighborRunoff);
+  host.neighborRoofSnowCaps = { caps: neighborSnowCaps, lastVisible: false };
+  host.neighborRoofRunoff = neighborRunoff;
   buildPerimeterTreesAndLamp(host);
 }
 
-function buildGrassAndDistant(host: EnvironmentBuilderHost): void {
+function buildGrassAndDistant(host: EnvironmentBuilderHost, neighborSnowCaps: THREE.Object3D[]): void {
   // Rich tropical grass surround (wide 260×260 so the map horizon dissolves seamlessly into atmospheric fog!)
   const grass = new THREE.Mesh(
     new THREE.PlaneGeometry(260, 260),
@@ -79,7 +96,8 @@ function buildGrassAndDistant(host: EnvironmentBuilderHost): void {
   ];
   const distTrimMat = host.mat(0xf8fafc, 0.85);
   const distWinMat = host.mat(0x64748b, 0.45);
-  const distRoofMat = host.mat(0x9a3f22, 0.84, makeRoofTexture());
+  const distRoofMat = host.mat(0x9a3f22, 0.84, makeRoofTexture(), true);
+  host.addRainWetExt?.(distRoofMat);
   const distantTrees: [number, number, number][] = [
     [-36, -24, 1.05], [-26, -28, 1.15], [-16, -30, 1.05], [-6, -31, 1.15], [5, -31, 1.1],
     [16, -30, 1.15], [26, -28, 1.05], [36, -25, 1.1], [44, -22, 1.05],
@@ -115,9 +133,11 @@ function buildGrassAndDistant(host: EnvironmentBuilderHost): void {
       host.addBox(1.05, 1.05, 0.08, hx + wx, 1.8, hz + hd / 2 + 0.02, distTrimMat, host.scene, false, false);
       host.addBox(0.9, 0.9, 0.06, hx + wx, 1.8, hz + hd / 2 + 0.04, distWinMat, host.scene, false, false);
     }
-    const hr = new THREE.Mesh(new THREE.ConeGeometry(Math.max(hw, hd) * 0.75, 2.25, 4), distRoofMat);
+    const distRoofRadius = Math.max(hw, hd) * 0.75;
+    const hr = new THREE.Mesh(new THREE.ConeGeometry(distRoofRadius, 2.25, 4), distRoofMat);
     hr.rotation.y = Math.PI / 4;
     hr.position.set(hx, 4.35, hz);
+    neighborSnowCaps.push(attachNeighborRoofSnowCap(hr, distRoofRadius, 2.25));
     host.scene.add(hr);
   });
 }
@@ -374,13 +394,20 @@ function buildExpansionLots(host: EnvironmentBuilderHost): void {
   }
 }
 
-function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: number; z: number; w: number; h: number; d: number; wall: number; roof: number; faceRoad: boolean }[], roofTex: ReturnType<typeof makeRoofTexture>): void {
+function buildNeighborHouses(
+  host: EnvironmentBuilderHost,
+  houseConfigs: { x: number; z: number; w: number; h: number; d: number; wall: number; roof: number; faceRoad: boolean }[],
+  roofTex: ReturnType<typeof makeRoofTexture>,
+  neighborSnowCaps: THREE.Object3D[],
+  neighborRunoff: NeighborRoofRunoffRefs
+): void {
   const hWoodMat = host.mat(0x7c2d12, 0.72);
   const hFrameMat = host.mat(0xf8fafc, 0.65);
   const hGlassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.14, metalness: 0.35 });
   const hPlinthMat = host.mat(0x64748b, 0.85);
   const hTileMat = host.mat(0xe2e8f0, 0.78);
-  const hCanopyMat = host.mat(0x334155, 0.6);
+  const hCanopyMat = host.mat(0x334155, 0.6, undefined, true);
+  host.addRainWetExt?.(hCanopyMat);
   const hLampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.75 });
   const hFenceMat = host.mat(0xf1f5f9, 0.8);
 
@@ -397,15 +424,19 @@ function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: nu
     host.addBox(h.w, h.h, h.d, 0, h.h / 2 + 0.12, 0, host.mat(h.wall, 0.86, hWallTex), g);
     host.addBox(h.w + 0.45, 0.16, h.d + 0.45, 0, h.h + 0.16, 0, hFrameMat, g);
 
-    // Pitched tiled roof with overhanging eaves
+    // Pitched tiled roof with overhanging eaves (mutable so rain wetness & snow cap animate like kos roof)
+    const roofRadius = Math.max(h.w, h.d) * 0.8;
+    const roofMat = host.mat(h.roof, 0.76, roofTex, true);
+    host.addRainWetExt?.(roofMat);
     const roof = new THREE.Mesh(
-      new THREE.ConeGeometry(Math.max(h.w, h.d) * 0.8, 2.25, 4),
-      host.mat(h.roof, 0.76, roofTex)
+      new THREE.ConeGeometry(roofRadius, 2.25, 4),
+      roofMat
     );
     roof.position.y = h.h + 1.25;
     roof.rotation.y = Math.PI / 4;
     roof.name = 'simsRoof';
     roof.castShadow = true;
+    neighborSnowCaps.push(attachNeighborRoofSnowCap(roof, roofRadius, 2.25));
     g.add(roof);
 
     // Raised tiled front porch (teras) + step + 2 veranda pillars + sloped canopy roof
@@ -417,6 +448,8 @@ function buildNeighborHouses(host: EnvironmentBuilderHost, houseConfigs: { x: nu
     }
     const canopy = host.addBox(h.w * 0.92, 0.12, 1.55, 0, 2.82, frontZ + 0.72, hCanopyMat, g);
     canopy.rotation.x = 0.14;
+    neighborSnowCaps.push(attachNeighborCanopySnowCap(canopy, h.w * 0.88, 1.45));
+    attachNeighborHouseRunoff(neighborRunoff, g, h.w, h.h, h.d);
 
     // Wooden front door with white frame, brass handle, & warm porch lamp above
     host.addBox(1.12, 2.22, 0.09, -0.35, 1.32, frontZ + 0.03, hFrameMat, g);

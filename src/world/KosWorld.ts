@@ -98,13 +98,25 @@ import {
 } from './roomInteriorBuilder';
 import { buildStreetLifeWorld } from './streetLifeBuilder';
 import { loadRealisticPropsWorld } from './realisticPropsLoader';
-import { buildBlockBRoofSnowCaps, buildKosRoofSnowCaps, updateSnowRoofCaps, type SnowRoofRefs } from './snowDeco';
+import {
+  buildBlockBRoofSnowCaps,
+  buildKosRoofSnowCaps,
+  updateNeighborRoofSnowCaps,
+  updateSnowRoofCaps,
+  type NeighborRoofSnowRefs,
+  type SnowRoofRefs,
+} from './snowDeco';
 import { SeasonalFoliageSystem } from './seasonalFoliageSystem';
 import { OJOL_RIDER_SEAT_Y, updateOjolSystem, type OjolSystemHost } from './ojolSystem';
 import { syncOjolCourierActor, type OjolCourierSyncHost } from './ojolCourierSync';
 import { buildKosBuildingMesh, type KosBuildingHost } from './kosBuildingBuilder';
 import { type RoofAccentTiles } from './roofAccentTiles';
-import { updateRoofRunoff, type RoofRunoffRefs } from './roofRunoff';
+import {
+  updateNeighborRoofRunoff,
+  updateRoofRunoff,
+  type NeighborRoofRunoffRefs,
+  type RoofRunoffRefs,
+} from './roofRunoff';
 import type { RoofEdgeLightRefs } from './roofEdgeLights';
 import { buildGardenLamps, type GardenLampRefs } from './gardenLamps';
 import { buildTerraceNoticeBoard, updateTerraceNoticeBoard, type TerraceNoticeBoardRefs } from './terraceNoticeBoard';
@@ -323,6 +335,7 @@ export class KosWorld {
   private starterGutterMat: THREE.MeshStandardMaterial | null = null;
   private starterFasciaMat: THREE.MeshStandardMaterial | null = null;
   private roofRunoffStreams: RoofRunoffRefs | null = null;
+  private neighborRoofRunoff: NeighborRoofRunoffRefs | null = null;
   private roofEdgeLights: RoofEdgeLightRefs | null = null;
   private gardenLamps: GardenLampRefs | null = null;
   private terraceStringLights: TerraceStringLightsRefs | null = null;
@@ -469,6 +482,7 @@ export class KosWorld {
   private snowCoverGroup = new THREE.Group();
   private roofSnowCaps: SnowRoofRefs | null = null;
   private blockBRoofSnowCaps: SnowRoofRefs | null = null;
+  private neighborRoofSnowCaps: NeighborRoofSnowRefs | null = null;
   private snowGeo: THREE.BufferGeometry | null = null;
   private snowSpeeds: Float32Array | null = null;
   private isSnowing = false;
@@ -1725,6 +1739,11 @@ export class KosWorld {
       set yardFloorMat(v) { self.yardFloorMat = v; },
       get laundryExpansionLotGroup() { return self.laundryExpansionLotGroup; },
       set laundryExpansionLotGroup(v) { self.laundryExpansionLotGroup = v; },
+      get neighborRoofSnowCaps() { return self.neighborRoofSnowCaps; },
+      set neighborRoofSnowCaps(v) { self.neighborRoofSnowCaps = v; },
+      get neighborRoofRunoff() { return self.neighborRoofRunoff; },
+      set neighborRoofRunoff(v) { self.neighborRoofRunoff = v; },
+      addRainWetExt: (mat) => self.addRainWetExt(mat),
       mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
         this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
@@ -3813,10 +3832,12 @@ export class KosWorld {
     const isRaining = this.weatherSky.updateWeather(this.getWeatherSkyHost(), dt, state, playerPos);
     this.seasonalFoliage.update(dt, elapsed, state.day, state.weather ?? 'sunny', this.treeModelMounts);
     updateRoofRunoff(this.roofRunoffStreams, dt, isRaining);
-    // Salju di genteng Blok A & Blok B hanya tampil saat cuaca salju (tanpa alokasi per frame).
+    updateNeighborRoofRunoff(this.neighborRoofRunoff, dt, isRaining);
+    // Salju di genteng Blok A, Blok B, & rumah tetangga hanya tampil saat cuaca salju (tanpa alokasi per frame).
     const snowing = state.weather === 'snow';
     updateSnowRoofCaps(this.roofSnowCaps, snowing);
     updateSnowRoofCaps(this.blockBRoofSnowCaps, snowing);
+    updateNeighborRoofSnowCaps(this.neighborRoofSnowCaps, snowing);
     return isRaining;
   }
 
