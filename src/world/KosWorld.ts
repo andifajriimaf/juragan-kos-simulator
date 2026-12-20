@@ -3129,10 +3129,12 @@ export class KosWorld {
     );
   }
 
-  private setSpriteBadge(sprite: THREE.Sprite, text: string, bg: string) {
-    const fresh = makeBadgeSprite(text, bg);
+  private setSpriteBadge(sprite: THREE.Sprite, text: string, bg: string, cache = true) {
+    const fresh = makeBadgeSprite(text, bg, '#ffffff', cache);
     const oldMat = sprite.material as THREE.SpriteMaterial;
-    oldMat.map?.dispose();
+    if (oldMat.map && !oldMat.map.userData?.shared) {
+      oldMat.map.dispose();
+    }
     oldMat.dispose();
     sprite.material = fresh.material;
   }
@@ -3243,7 +3245,8 @@ export class KosWorld {
       const key = `${badgeText}|${badgeBg}`;
       if (vm.lastBadgeKey !== key) {
         vm.lastBadgeKey = key;
-        this.setSpriteBadge(vm.badge, badgeText, badgeBg);
+        const cacheBadge = m.status !== 'washing' && m.status !== 'drying';
+        this.setSpriteBadge(vm.badge, badgeText, badgeBg, cacheBadge);
       }
     });
   }

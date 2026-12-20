@@ -218,6 +218,23 @@ test('makeCanvasTexture and makeBadgeSprite respect mobile VRAM cap, share badge
     // disposeBadgeTextures membuang tekstur shared saat teardown
     disposeBadgeTextures();
     assert.equal(mapDisposeCalls, 1);
+
+    // Badge ephemeral (seperti persentase cuci/kering) tidak disimpan di cache dan langsung dibuang oleh disposeSprite
+    const pct1 = makeBadgeSprite('C 42%', '#0284c7', '#ffffff', false);
+    const pct2 = makeBadgeSprite('C 42%', '#0284c7', '#ffffff', false);
+    const pctMap1 = (pct1.material as THREE.SpriteMaterial).map!;
+    const pctMap2 = (pct2.material as THREE.SpriteMaterial).map!;
+    assert.notStrictEqual(pctMap1, pctMap2);
+    assert.notEqual(pctMap1.userData.shared, true);
+    let pctDisposed = 0;
+    const origPctDispose = pctMap1.dispose.bind(pctMap1);
+    pctMap1.dispose = () => {
+      pctDisposed += 1;
+      origPctDispose();
+    };
+    disposeSprite(pct1);
+    assert.equal(pctDisposed, 1);
+    disposeSprite(pct2);
     setMaxProceduralTextureSize(768);
   });
 });

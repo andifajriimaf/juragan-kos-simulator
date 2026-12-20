@@ -53,10 +53,15 @@ export function disposeBadgeTextures(): void {
 }
 
 /** Rounded badge or circular icon sprite used above characters and objects. */
-export function makeBadgeSprite(text: string, bg: string, fg = '#ffffff'): THREE.Sprite {
+export function makeBadgeSprite(
+  text: string,
+  bg: string,
+  fg = '#ffffff',
+  cache = true
+): THREE.Sprite {
   const isLong = text.length > 3;
   const key = `${text}|${bg}|${fg}`;
-  let tex = badgeTextureCache.get(key);
+  let tex = cache ? badgeTextureCache.get(key) : undefined;
   if (!tex) {
     const cw = isLong ? 256 : 128;
     tex = makeCanvasTexture(
@@ -94,8 +99,10 @@ export function makeBadgeSprite(text: string, bg: string, fg = '#ffffff'): THREE
       },
       { generateMipmaps: false }
     );
-    tex.userData.shared = true;
-    badgeTextureCache.set(key, tex);
+    if (cache) {
+      tex.userData.shared = true;
+      badgeTextureCache.set(key, tex);
+    }
   }
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
   const sprite = new THREE.Sprite(mat);
