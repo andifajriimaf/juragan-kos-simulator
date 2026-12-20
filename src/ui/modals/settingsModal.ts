@@ -77,7 +77,7 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
     'Pengaturan',
     renderSettingsModalHtml({
       activeTab,
-      audio: { master: s.master, sfx: s.sfx, bgm: s.bgm, muted: s.muted },
+      audio: { master: s.master, sfx: s.sfx, bgm: s.bgm, muted: s.muted, ambience: s.ambience },
       kosName: st.kosName || 'Kos Berkah',
       cameraMode: host.cameraMode(),
       graphicsLite: host.graphicsLite(),
@@ -237,6 +237,7 @@ function bindSettingsAudio(host: SettingsModalHost): void {
   const rngMaster = document.getElementById('rng-master') as HTMLInputElement | null;
   const rngSfx = document.getElementById('rng-sfx') as HTMLInputElement | null;
   const rngBgm = document.getElementById('rng-bgm') as HTMLInputElement | null;
+  const rngAmbience = document.getElementById('rng-ambience') as HTMLInputElement | null;
 
   rngMaster?.addEventListener('input', () => {
     const v = Number(rngMaster.value) / 100;
@@ -252,6 +253,11 @@ function bindSettingsAudio(host: SettingsModalHost): void {
     const v = Number(rngBgm.value) / 100;
     document.getElementById('lbl-vol-bgm')!.textContent = `${rngBgm.value}%`;
     sfx.updateSettings({ bgm: v });
+  });
+  rngAmbience?.addEventListener('input', () => {
+    const v = Number(rngAmbience.value) / 100;
+    document.getElementById('lbl-vol-ambience')!.textContent = `${rngAmbience.value}%`;
+    sfx.updateSettings({ ambience: v });
   });
 
   document.getElementById('btn-toggle-mute')?.addEventListener('click', () => {

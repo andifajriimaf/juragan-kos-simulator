@@ -47,8 +47,15 @@ test('audio tab renders volume percentages and mute state', () => {
   assert.match(html, /Volume Utama \(Master\)<\/span>\s*<span id="lbl-vol-master">80%/);
   assert.match(html, /id="lbl-vol-sfx">50%/);
   assert.match(html, /id="lbl-vol-bgm">25%/);
+  assert.match(html, /id="rng-ambience"/);
   assert.match(html, /Suara: NYALA/);
   assert.match(renderSettingsModalHtml(input({ audio: { ...input().audio, muted: true } })), /Suara: MATI/);
+
+  const withAmb = renderSettingsModalHtml(
+    input({ audio: { ...input().audio, ambience: 0.4 } })
+  );
+  assert.match(withAmb, /id="lbl-vol-ambience">40%/);
+  assert.match(withAmb, /id="rng-ambience"[^>]*value="40"/);
 });
 
 test('kos name is escaped before it reaches the input value', () => {

@@ -182,6 +182,13 @@ test('gains are damped above 4.0 stars and the rating stays in 1..5', () => {
   assert.equal(applyRatingDelta(3.456, 0), 3.46);
 });
 
+test('rem darurat memperlambat penurunan rating saat sudah di zona darurat (<1,5★)', () => {
+  const normalLoss = 2.5 - applyRatingDelta(2.5, -0.4);
+  const emergencyLoss = 1.2 - applyRatingDelta(1.2, -0.4);
+  assert.ok(Math.abs(emergencyLoss - normalLoss * ECONOMY_CONFIG.ratingPacing.emergencyLossScale) < 0.011);
+  assert.ok(emergencyLoss < normalLoss);
+});
+
 test('stok bahan (deterjen & porsi Warung) wajib cukup, kecuali di Mode Tes', () => {
   // Cukup / kurang / stok kosong / angka aneh
   assert.equal(hasSuppliesInStock(5, 3), true);

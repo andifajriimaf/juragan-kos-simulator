@@ -39,7 +39,12 @@ jobs:
           npx --yes vercel@latest link --yes --project=kos-kita --token="$VERCEL_TOKEN"
           rm -rf /tmp/vercel-out
           mkdir -p /tmp/vercel-out/.vercel/output/static
-          cp .vercel/project.json /tmp/vercel-out/.vercel/project.json
+          if [ -f .vercel/project.json ]; then
+            cp .vercel/project.json /tmp/vercel-out/.vercel/project.json
+          else
+            # `.vercel/` tidak ikut di-commit, jadi tautkan ulang proyek dari folder keluaran.
+            (cd /tmp/vercel-out && npx --yes vercel@latest link --yes --project=kos-kita --token="$VERCEL_TOKEN")
+          fi
           printf '{"version":3}\n' > /tmp/vercel-out/.vercel/output/config.json
           cp -R dist/. /tmp/vercel-out/.vercel/output/static/
           cd /tmp/vercel-out

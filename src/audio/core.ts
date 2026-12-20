@@ -5,6 +5,7 @@ export interface AudioSettings {
   master: number; // 0..1
   sfx: number; // 0..1
   bgm: number; // 0..1
+  ambience?: number; // 0..1 suara lingkungan (jangkrik, burung, hujan, lalu lintas)
 }
 
 export type FootstepSurface = 'tile' | 'road' | 'grass';
@@ -26,6 +27,7 @@ export class AudioCore {
     master: 0.8,
     sfx: 0.85,
     bgm: 0.45,
+    ambience: 0.6,
   };
 
   constructor() {
@@ -107,9 +109,10 @@ export class AudioCore {
 
   effectiveAmbienceVol(base: number): number {
     if (this.settings.muted) return 0;
-    // Dedicated ambience level stays alive even when BGM music is muted (scales with master * sfx/bgm floor)
-    const ambScale = Math.max(this.settings.sfx * 0.72, this.settings.bgm);
-    return base * this.settings.master * ambScale;
+    // Suara lingkungan punya slider sendiri; kalau belum tersimpan (save lama),
+    // pakai gabungan sfx/bgm supaya perilaku lama tetap sama.
+    const amb = typeof this.settings.ambience === 'number' ? this.settings.ambience : Math.max(this.settings.sfx * 0.72, this.settings.bgm);
+    return base * this.settings.master * amb;
   }
 
   getNoiseBuffer(ctx: AudioContext): AudioBuffer {

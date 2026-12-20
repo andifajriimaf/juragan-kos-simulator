@@ -65,7 +65,7 @@ Butuh Node 22.18+ (Vite 8, TypeScript 5.9, dan `node --experimental-strip-types`
 
 ## PWA & update
 
-- Publikasi otomatis ke GitHub Pages lewat `.github/workflows/deploy-pages.yml` setiap push ke `main`; pull request hanya menjalankan build check.
+- Publikasi otomatis ke Vercel lewat `.github/workflows/deploy-pages.yml`: push ke `main` men-deploy produksi, push ke `dev` / `test` men-deploy preview dengan alias `kos-kita-delta-dev.vercel.app` / `kos-kita-delta-test.vercel.app`; pull request hanya menjalankan build check.
 - Di HP: buka situs → Bagikan (iOS) / menu (Android) → "Tambahkan ke Layar Utama".
 - Service worker menyimpan aset untuk offline. Saat ada versi baru, muncul tombol **"Versi baru tersedia"** — tap untuk memuat ulang.
 - Cache di `public/sw.js` dipisah otomatis saat build menjadi `APP_CACHE` (bundle JS/CSS per versi), `MODELS_CACHE` (model 3D `.glb` persisten) dan `STATIC_CACHE` (tekstur & potret) supaya update kode tidak mengunduh ulang aset 3D.
@@ -86,7 +86,7 @@ Dua lapis, tanpa dependency test pihak ketiga:
 - **Self-test di browser** — buka `https://<alamat-game>/?selftest=1` untuk cek cerita, misi, ending, alumni, tier rating, dan angka ekonomi pada build yang sedang jalan. Hasil muncul di toast, modal, dan `console.table`.
 - **Reproduksi bug** — tambahkan `?seed=123` (mis. `?seed=123&selftest=1`) untuk mengulang urutan acak yang sama persis; tanpa `seed`, permainan tetap acak seperti biasa.
 
-CI (`.github/workflows/deploy-pages.yml`) menjalankan `npm ci` → `npm test` → `npm run build`; job deploy hanya jalan di `main`.
+CI (`.github/workflows/deploy-pages.yml`) menjalankan `npm ci` → `npm test` → `npm run build`; `main` men-deploy produksi, `dev`/`test` men-deploy preview beralias.
 
 ## Struktur
 
