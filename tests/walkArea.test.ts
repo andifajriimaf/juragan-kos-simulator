@@ -105,4 +105,11 @@ test('gang kecil samping kiri kos (LAHAN_USAHA_ALLEY) bisa dilalui mulus menuju 
   });
   // Di luar gang (petak tanah dijual x = -15) tetap ditahan di trotoar roadZ
   assert.equal(clampWalkArea(-15.0, 2.0, false).z, WALK_AREA.roadZ);
+
+  // Tidur dari dalam gang kecil (mis. baru pulang dari Lahan Usaha) langsung keluar lurus ke trotoar depan
+  const fromAlley = buildDepartureWaypoints(LAHAN_USAHA_ALLEY.centerX, 0, 4.4);
+  assert.deepEqual(fromAlley, [
+    { x: LAHAN_USAHA_ALLEY.centerX, z: 7.2 },
+    { x: LAHAN_USAHA_ALLEY.centerX - 4.5, z: 7.2 },
+  ]);
 });

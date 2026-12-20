@@ -132,6 +132,15 @@ const SIDEWALK_DEPARTURE_STEP = 4.5;
  * - Jika di dalam kos, turun tangga (bila di Lt.2) lalu keluar melewati gerbang depan.
  */
 export function buildDepartureWaypoints(x: number, y: number, z: number): DepartureWaypoint[] {
+  if (isInsideLahanUsahaAlley(x, z)) {
+    const startX = Math.max(LAHAN_USAHA_ALLEY.minX, Math.min(LAHAN_USAHA_ALLEY.maxX, x));
+    const exitX = Math.max(WALK_AREA.minX, startX - SIDEWALK_DEPARTURE_STEP);
+    return [
+      { x: startX, z: SIDEWALK_DEPARTURE_Z },
+      { x: exitX, z: SIDEWALK_DEPARTURE_Z },
+    ];
+  }
+
   if (z >= WALK_AREA.roadZ - 0.15) {
     const waypoints: DepartureWaypoint[] = [];
     const startX = Math.max(WALK_AREA.minX, Math.min(WALK_AREA.maxX, x));
