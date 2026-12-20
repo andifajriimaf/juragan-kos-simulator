@@ -109,6 +109,7 @@ import type { RoofEdgeLightRefs } from './roofEdgeLights';
 import { buildGardenLamps, type GardenLampRefs } from './gardenLamps';
 import { buildTerraceNoticeBoard, updateTerraceNoticeBoard, type TerraceNoticeBoardRefs } from './terraceNoticeBoard';
 import { buildTerraceStringLights, updateTerraceStringLights, type TerraceStringLightsRefs } from './terraceStringLights';
+import { buildTerraceWallClock, updateTerraceWallClock, type TerraceWallClockRefs } from './terraceWallClock';
 import {
   buildTerraceWindChime,
   updateTerraceWindChime,
@@ -305,6 +306,7 @@ export class KosWorld {
   private gardenLamps: GardenLampRefs | null = null;
   private terraceStringLights: TerraceStringLightsRefs | null = null;
   private terraceWindChime: TerraceWindChimeRefs | null = null;
+  private terraceWallClock: TerraceWallClockRefs | null = null;
   private noticeBoard: TerraceNoticeBoardRefs | null = null;
   private sultanFx!: SultanThemeFx;
   private ceilingMesh!: THREE.Mesh;
@@ -790,6 +792,8 @@ export class KosWorld {
     this.buildYardAndProps();
     // Papan pengumuman kecil di dinding teras (dibuat sekali, teks diperbarui saat pengingat berubah).
     this.noticeBoard = buildTerraceNoticeBoard(this.scene, this.interactables);
+    // Jam dinding teras: dial digambar sekali, jarum hanya diputar saat menit in-game berubah.
+    this.terraceWallClock = buildTerraceWallClock(this.scene);
     this.loadRealisticProps();
     this.seasonalFoliage.init(this.scene);
     this.buildClouds();
@@ -4815,6 +4819,7 @@ export class KosWorld {
       state.weather ?? 'sunny',
       Boolean(state.yardDecor?.lonceng_angin)
     );
+    this.updateTerraceWallClock(state.timeOfDay, Boolean(state.yardDecor?.jam_dinding));
   }
 
   private updateWallCutaway(cameraPos: THREE.Vector3, playerPos: THREE.Vector3, isIsometric: boolean, inRoom: boolean, playerFloor: number) {
@@ -5484,6 +5489,11 @@ export class KosWorld {
     updateTerraceWindChime(this.terraceWindChime, elapsed, owned);
     const volume = this.windChimeTimer.update(dt, hour, weather, owned);
     if (volume > 0) this.onWindChime?.(volume);
+  }
+
+  /** Jam dinding teras: terlihat setelah dibeli, jarumnya mengikuti jam in-game. */
+  private updateTerraceWallClock(hour: number, owned: boolean) {
+    updateTerraceWallClock(this.terraceWallClock, hour, owned);
   }
 
   /** Kilatan petir singkat di langit + picu suara guntur; berhenti saat hujan reda. */
