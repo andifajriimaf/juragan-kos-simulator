@@ -3,6 +3,10 @@ import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { getDifficulty } from '../../game/core/difficulty.ts';
 import { isBillingDay, settleBillingCycle } from '../../game/economy/dayTick.ts';
 import {
+  applyGreenUpgradeDiscountsToBills,
+  computeDailyUtilityBill,
+} from '../../game/economy/greenUtilities.ts';
+import {
   getStaffMorale,
   getStaffSalary,
   isStaffOnStrike,
@@ -16,6 +20,23 @@ import type { AdvanceDayCtx } from './types.ts';
 /** Fase 3: tagihan rutin 10 hari, gaji & moral/mogok staf, bunga pinjaman, & sapu halaman Kang Ujang. */
 export function settleTenDayBillingAndStaff(ctx: AdvanceDayCtx): void {
   const { host, st, rooms, trashSpots, events, risk } = ctx;
+  // Utilitas harian (listrik AC/mesin Laundry & air) dengan diskon Panel Surya & Filter Air Tandon
+  const dailyUtil = computeDailyUtilityBill(st);
+  if (!st.testMode && dailyUtil.total > 0) {
+    st.money -= dailyUtil.total;
+    const savedParts: string[] = [];
+    if (dailyUtil.solarSaved > 0) savedParts.push(`Panel Surya hemat ${formatRupiah(dailyUtil.solarSaved)}`);
+    if (dailyUtil.filterSaved > 0) savedParts.push(`Filter Tandon hemat ${formatRupiah(dailyUtil.filterSaved)}`);
+    const savedSuffix = savedParts.length > 0 ? ` (${savedParts.join(', ')})` : '';
+    host.logBankTx(
+      `Utilitas Harian (Listrik ${formatRupiah(dailyUtil.electricity)}, Air ${formatRupiah(dailyUtil.water)})`,
+      -dailyUtil.total,
+      'lainnya'
+    );
+    events.push(
+      `⚡ Utilitas harian: Listrik ${formatRupiah(dailyUtil.electricity)} · Air ${formatRupiah(dailyUtil.water)} = −${formatRupiah(dailyUtil.total)}${savedSuffix}.`
+    );
+  }
   // Tagihan & gaji rutin tiap siklus 10 hari (hari ke-11, 21, 31, dst; Mode Tes dilewati)!
   let monthlyBillTotal = 0;
   if (isBillingDay(st.day) && !st.testMode) {
@@ -41,12 +62,14 @@ export function settleTenDayBillingAndStaff(ctx: AdvanceDayCtx): void {
       billMultiplier: getDifficulty(st).billMultiplier * (getCurrentPlayerLevel(st) <= 5 ? 0.65 : 1),
     });
     const bill = settle.bills!;
-    const elecBill = bill.electricity;
-    const waterBill = bill.water;
+    const greenDisc = applyGreenUpgradeDiscountsToBills(bill.electricity, bill.water, st.upgrades);
+    const elecBill = greenDisc.electricity;
+    const waterBill = greenDisc.water;
+    const greenRefund = greenDisc.solarSaved + greenDisc.filterSaved;
     const rtBill = bill.rt;
     const pbbBill = bill.pbb;
-    monthlyBillTotal = bill.total;
-    st.money = settle.money;
+    monthlyBillTotal = Math.max(0, bill.total - greenRefund);
+    st.money = settle.money + greenRefund;
     risk.unpaidStaffSalary = settle.unpaidStaffSalary;
     host.logBankTx(
       `Tagihan Rutin 10 Hari (Listrik ${formatRupiah(elecBill)}, Air ${formatRupiah(waterBill)}, RT ${formatRupiah(rtBill)}${pbbBill > 0 ? `, PBB ${formatRupiah(pbbBill)}` : ''})`,

@@ -104,6 +104,7 @@ import { createRandomComplaintForRoom } from './game/tenant/complaints';
 import { applySatisfactionChange } from './game/tenant/tenantRules';
 import { describeJuraganLevel } from './game/core/progression';
 import { computeEffectiveRoomRent, getHighestAvailableRoomClass, getRoomBlock } from './game/economy/roomRent';
+import { getAccreditationRentCapBonus } from './game/core/accreditation';
 import {
   applyGlobalUpgradeRentAdjustment,
   applyRoomUpgradeRentAdjustment,
@@ -3181,7 +3182,7 @@ class JuraganKosGame {
     return source.map((r) => {
       const block = getRoomBlock(r);
       const base = computeRoomRent(r.furniture, r.wallPaint, lux, this.state.kosTheme, block);
-      return computeEffectiveRoomRent(base, tierMult, markupPct, r.customRentDelta, block);
+      return computeEffectiveRoomRent(base, tierMult, markupPct, r.customRentDelta, block, getAccreditationRentCapBonus(this.state));
     });
   }
 

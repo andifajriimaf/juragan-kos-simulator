@@ -242,13 +242,15 @@ export function computeEffectiveRoomRent(
   tierMultiplier: number,
   markupPct: number,
   customDelta?: number,
-  block?: 'A' | 'B'
+  block?: 'A' | 'B',
+  accreditationCapBonus = 0
 ): number {
   const safeBase = Math.max(0, baseRent);
   const clampedMarkup = Math.max(-20, Math.min(25, markupPct || 0));
   const roundedBase = Math.round((safeBase * tierMultiplier * (1 + clampedMarkup / 100)) / 5_000) * 5_000;
+  const maxRent = getMaxRoomRent(block) + Math.max(0, accreditationCapBonus);
   return Math.min(
-    getMaxRoomRent(block),
+    maxRent,
     Math.max(MIN_EFFECTIVE_ROOM_RENT, roundedBase + clampCustomRentDelta(customDelta))
   );
 }

@@ -15,6 +15,7 @@ import {
   MIN_EFFECTIVE_ROOM_RENT,
 } from './roomRent.ts';
 import { syncPhoneBadgeSeen } from '../core/phoneBadge.ts';
+import { getAccreditationRentCapBonus } from '../core/accreditation.ts';
 
 export interface RentUpgradeOptions {
   furnitureId?: FurnitureType;
@@ -74,7 +75,7 @@ function clampRoomRent(amount: number, block?: 'A' | 'B'): number {
 
 /** Hitung tarif efektif sebuah kamar pada state saat ini (sudah termasuk Blok B VIP +35%, tier, markup, & batas min/maks). */
 export function computeRoomEffectiveRentForState(
-  st: Pick<GameState, 'upgrades' | 'kosTheme' | 'rating' | 'risk'>,
+  st: Pick<GameState, 'upgrades' | 'kosTheme' | 'rating' | 'risk'> & Partial<Pick<GameState, 'accreditation'>>,
   room: Pick<RoomState, 'id' | 'block' | 'furniture' | 'wallPaint' | 'customRentDelta'>
 ): number {
   const block = getRoomBlock(room);
@@ -87,7 +88,8 @@ export function computeRoomEffectiveRentForState(
   );
   const tierMult = getRatingTierInfo(st.rating ?? 2).rentMultiplier;
   const markupPct = st.risk?.rentMarkupPct ?? 0;
-  return computeEffectiveRoomRent(baseRent, tierMult, markupPct, room.customRentDelta, block);
+  const capBonus = getAccreditationRentCapBonus(st);
+  return computeEffectiveRoomRent(baseRent, tierMult, markupPct, room.customRentDelta, block, capBonus);
 }
 
 /** Hitung ambang batas budget penghuni dengan mempertimbangkan matchScore & sifat karakter. */

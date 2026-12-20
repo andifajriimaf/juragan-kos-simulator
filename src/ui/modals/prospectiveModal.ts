@@ -14,6 +14,7 @@ import {
 } from '../../data/data.ts';
 import { computeDeposit, getRatingTierInfo, nextRentBillDay } from '../../data/economyConfig.ts';
 import { computeEffectiveRoomRent, getRoomBlock } from '../../game/economy/roomRent.ts';
+import { getAccreditationRentCapBonus } from '../../game/core/accreditation.ts';
 import { pushPhoneBadge } from '../../game/core/phoneBadge.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
@@ -369,7 +370,8 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
         tierMult,
         st.risk?.rentMarkupPct ?? 0,
         room.customRentDelta,
-        roomBlock
+        roomBlock,
+        getAccreditationRentCapBonus(st)
       );
       return {
         room,

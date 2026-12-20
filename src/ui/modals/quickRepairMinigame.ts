@@ -1,4 +1,5 @@
 import { sfx } from '../../audio';
+import { QUICK_REPAIR_DURATION_SEC } from '../../game/core/minigameBonuses';
 
 export interface QuickRepairMinigameHost {
   readonly staffHired: boolean;
@@ -23,6 +24,7 @@ export function launchQuickRepairMinigame(
   let pos = 10;
   let dir = 1;
   let rafId = 0;
+  let timeLeft = QUICK_REPAIR_DURATION_SEC;
   let lastTs = performance.now();
   let finished = false;
 
@@ -35,8 +37,9 @@ export function launchQuickRepairMinigame(
     title,
     `
         <div style="font-size:12px;color:#44403c;margin-bottom:6px;line-height:1.35;">${desc}</div>
-        <div style="font-size:11.5px;color:#15803d;font-weight:700;margin-bottom:4px;text-align:center;">
-          Ketuk tepat saat jarum di <strong>Zona Hijau</strong> (+0,04★ Rating)!
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:700;margin-bottom:4px;">
+          <span style="color:#15803d;">Ketuk di <strong>Zona Hijau</strong> → Sempurna = Hemat 40% &amp; Lebih Awet!</span>
+          <span id="repair-timer" style="color:#b45309;white-space:nowrap;">⏱ ${QUICK_REPAIR_DURATION_SEC.toFixed(1)} dtk</span>
         </div>
         <div id="repair-track" style="position:relative;height:30px;border-radius:999px;background:#cbd5e1;overflow:hidden;border:2px solid #94a3b8;margin-bottom:6px;">
           <div style="position:absolute;left:35%;width:30%;top:0;bottom:0;background:rgba(34,197,94,0.55);border-left:2px solid #15803d;border-right:2px solid #15803d;"></div>
@@ -46,9 +49,12 @@ export function launchQuickRepairMinigame(
           <div id="repair-bar-fill" style="height:100%;width:0%;background:linear-gradient(90deg,#f59e0b,#22c55e);transition:width 0.14s;"></div>
         </div>
         <div id="repair-feedback" style="text-align:center;font-size:11.5px;font-weight:700;min-height:16px;color:#0f766e;margin-bottom:6px;"></div>
-        <div class="btn-row" style="gap:6px;">
+        <div class="btn-row" style="gap:6px;flex-wrap:wrap;">
           <button id="btn-repair-tap" class="btn-success" style="flex:1;font-size:13.5px;padding:9px 10px;">
-            Kerjakan Sekarang! (0%)
+            🔧 Sambung / Putar! (0%)
+          </button>
+          <button id="btn-repair-instant" class="btn-secondary" style="font-size:12px;padding:9px 10px;">
+            ⚡ Bayar Instan
           </button>
           ${
             host.staffHired
@@ -62,10 +68,24 @@ export function launchQuickRepairMinigame(
   const track = document.getElementById('repair-track') as HTMLElement | null;
   const needle = document.getElementById('repair-needle') as HTMLElement | null;
   const bar = document.getElementById('repair-bar-fill') as HTMLElement | null;
+  const timerEl = document.getElementById('repair-timer') as HTMLElement | null;
   const fb = document.getElementById('repair-feedback') as HTMLElement | null;
   const btn = document.getElementById('btn-repair-tap') as HTMLButtonElement | null;
+  const instantBtn = document.getElementById('btn-repair-instant') as HTMLButtonElement | null;
   const skipBtn = document.getElementById('btn-repair-skip') as HTMLButtonElement | null;
   const trackW = Math.max(120, (track?.clientWidth || 260) - 8);
+
+  const finishAction = (isPerfect: boolean) => {
+    if (finished) return;
+    finished = true;
+    cleanup();
+    host.closeModal();
+    host.recordWeeklyProgress('repair_or_clean', 1);
+    if (isPerfect) {
+      host.clampRating(0.04);
+    }
+    onDone(isPerfect);
+  };
 
   const tick = (now: number) => {
     if (finished || !host.modalOpen || !needle) {
@@ -74,6 +94,14 @@ export function launchQuickRepairMinigame(
     }
     const dt = Math.min(0.05, (now - lastTs) / 1000);
     lastTs = now;
+    timeLeft = Math.max(0, timeLeft - dt);
+    if (timerEl) {
+      timerEl.textContent = `⏱ ${timeLeft.toFixed(1)} dtk`;
+    }
+    if (timeLeft <= 0) {
+      finishAction(false);
+      return;
+    }
     pos += dir * dt * 112;
     if (pos >= 96) {
       pos = 96;
@@ -88,17 +116,10 @@ export function launchQuickRepairMinigame(
   };
   rafId = requestAnimationFrame(tick);
 
-  const finishAction = (isPerfect: boolean) => {
-    if (finished) return;
-    finished = true;
-    cleanup();
-    host.closeModal();
-    host.recordWeeklyProgress('repair_or_clean', 1);
-    if (isPerfect) {
-      host.clampRating(0.04);
-    }
-    onDone(isPerfect);
-  };
+  instantBtn?.addEventListener('click', () => {
+    sfx.playClick();
+    finishAction(false);
+  });
 
   btn?.addEventListener('click', () => {
     const inZone = pos >= 36 && pos <= 64;

@@ -12,6 +12,11 @@ import {
   laundryPricePerItem,
 } from '../../game/economy/laundryService.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
+import {
+  LAUNDRY_FOLD_DURATION_SEC,
+  LAUNDRY_FOLD_TARGET_HITS,
+  evaluateLaundryFoldResult,
+} from '../../game/core/minigameBonuses.ts';
 import { escapeHtml } from '../html.ts';
 import { sfx } from '../../audio/index.ts';
 
@@ -49,21 +54,29 @@ export function openLaundryCashierModal(
   const cust = laundry.customers[slotIdx];
   const held = laundry.held;
   if (!cust || !held || !held.clean || held.customerId !== cust.id) return;
-  new LaundryCashierSession(host, slotIdx, returnToLaundryPanel, st, laundry, cust, held).renderCashier();
+  const session = new LaundryCashierSession(host, slotIdx, returnToLaundryPanel, st, laundry, cust, held);
+  if (cust.serviceTier === 'kilat') {
+    session.renderFoldIronMinigame();
+  } else {
+    session.renderCashier();
+  }
 }
 
 class LaundryCashierSession {
   private givenChange = 0;
   private qrisVerified = false;
   private completed = false;
+  private rapiEkstra = false;
+  private rapiEkstraTip = 0;
+  private rapiEkstraRating = 0;
   private readonly pricePerItem: number;
   private readonly basePay: number;
   private readonly kilatOnTimeTip: number;
-  private readonly softenerTip: number;
-  private readonly totalDue: number;
+  private softenerTip: number;
+  private totalDue: number;
   private readonly method: 'cash' | 'qris';
-  private readonly cashGiven: number;
-  private readonly exactChange: number;
+  private cashGiven: number;
+  private exactChange: number;
 
   constructor(
     private readonly host: LaundryCashierModalHost,
@@ -125,7 +138,13 @@ class LaundryCashierSession {
       this.totalDue,
       'usaha'
     );
-    this.host.clampRating(this.held.fragrant || this.kilatOnTimeTip > 0 ? 0.045 : 0.03, 'routine');
+    this.host.clampRating(
+      (this.held.fragrant || this.kilatOnTimeTip > 0 ? 0.045 : 0.03) + this.rapiEkstraRating,
+      'routine'
+    );
+    if (this.rapiEkstra) {
+      this.st.reputation = Math.min(100, (this.st.reputation ?? 0) + 2);
+    }
     sfx.playCash();
     this.host.playPlayerGesture('wave', 0.9);
     this.host.spawnPlayerFeedback('cash');
@@ -145,12 +164,118 @@ class LaundryCashierSession {
     }
   }
 
+  /** Mini-game opsional 3 ketukan ritme 4 detik sebelum serah Laundry Kilat (#42). */
+  renderFoldIronMinigame(): void {
+    let hits = 0;
+    let finished = false;
+    let rafId = 0;
+    const startTs = performance.now();
+    const steps = ['Lipat Kerah', 'Setrika Uap', 'Kemas Rapi'];
+
+    const cleanup = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+    };
+
+    const proceedToCashier = (elapsedSec: number) => {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      const res = evaluateLaundryFoldResult(hits, elapsedSec);
+      if (res.rapiEkstra) {
+        this.rapiEkstra = true;
+        this.rapiEkstraTip = res.tipBonus;
+        this.rapiEkstraRating = res.ratingBonus;
+        this.softenerTip += res.tipBonus;
+        this.totalDue = this.basePay + this.softenerTip;
+        this.cashGiven = Math.max(
+          this.totalDue,
+          this.cust.cashGiven ?? Math.ceil(this.totalDue / 10_000) * 10_000 + (this.totalDue % 10_000 === 0 ? 10_000 : 0)
+        );
+        this.exactChange = Math.max(0, this.cashGiven - this.totalDue);
+        sfx.playCash();
+        this.host.toast(`✨ Label "Rapi Ekstra" aktif! +${formatRupiah(res.tipBonus)} tip & reputasi Laundry naik!`);
+      }
+      this.renderCashier();
+    };
+
+    this.host.setLaundryPanelOpen(false);
+    this.host.openModal(
+      '👔 Lipat & Setrika Kilat (Opsional)',
+      `
+        <div class="dialog-bubble" style="background:#f0fdf4; border-color:#86efac; margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-weight:800; color:#166534;">
+            <span>Pesanan Kilat — ${escapeHtml(this.cust.name)}</span>
+            <span id="fold-timer" style="color:#b45309;">⏱ ${LAUNDRY_FOLD_DURATION_SEC.toFixed(1)} dtk</span>
+          </div>
+          <div style="font-size:12px; color:#334155; margin-top:4px;">
+            Ketuk <b>${LAUNDRY_FOLD_TARGET_HITS}× ritme</b> dalam 4 detik untuk label <b>✨ Rapi Ekstra</b> (+Rp 3.000 tip &amp; reputasi Laundry)!
+          </div>
+        </div>
+        <div style="background:#e2e8f0; border-radius:999px; height:12px; overflow:hidden; margin-bottom:8px;">
+          <div id="fold-bar" style="height:100%; width:0%; background:linear-gradient(90deg,#38bdf8,#22c55e); transition:width 0.12s;"></div>
+        </div>
+        <div id="fold-status" style="text-align:center; font-size:12.5px; font-weight:700; color:#0f766e; min-height:18px; margin-bottom:10px;">
+          Langkah 1/${LAUNDRY_FOLD_TARGET_HITS}: ${steps[0]}
+        </div>
+        <div class="btn-row" style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-success" id="btn-fold-tap" style="flex:1; font-size:14px; padding:10px;">
+            👔 Ketuk Ritme (${steps[0]} · 0/${LAUNDRY_FOLD_TARGET_HITS})
+          </button>
+          <button class="btn-secondary" id="btn-fold-skip" style="padding:10px 12px;">
+            ⚡ Serah Cepat
+          </button>
+        </div>
+      `
+    );
+
+    const timerEl = document.getElementById('fold-timer') as HTMLElement | null;
+    const barEl = document.getElementById('fold-bar') as HTMLElement | null;
+    const statusEl = document.getElementById('fold-status') as HTMLElement | null;
+    const tapBtn = document.getElementById('btn-fold-tap') as HTMLButtonElement | null;
+    const skipBtn = document.getElementById('btn-fold-skip') as HTMLButtonElement | null;
+
+    const tick = (now: number) => {
+      if (finished) return;
+      const elapsed = (now - startTs) / 1000;
+      const left = Math.max(0, LAUNDRY_FOLD_DURATION_SEC - elapsed);
+      if (timerEl) timerEl.textContent = `⏱ ${left.toFixed(1)} dtk`;
+      if (left <= 0) {
+        proceedToCashier(elapsed);
+        return;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+
+    tapBtn?.addEventListener('click', () => {
+      if (finished) return;
+      hits += 1;
+      sfx.playClick();
+      const pct = Math.min(100, Math.round((hits / LAUNDRY_FOLD_TARGET_HITS) * 100));
+      if (barEl) barEl.style.width = `${pct}%`;
+      if (hits >= LAUNDRY_FOLD_TARGET_HITS) {
+        proceedToCashier((performance.now() - startTs) / 1000);
+        return;
+      }
+      const nextStep = steps[hits] ?? 'Kemas Rapi';
+      if (statusEl) statusEl.textContent = `Langkah ${hits + 1}/${LAUNDRY_FOLD_TARGET_HITS}: ${nextStep}`;
+      tapBtn.textContent = `👔 Ketuk Ritme (${nextStep} · ${hits}/${LAUNDRY_FOLD_TARGET_HITS})`;
+    });
+
+    skipBtn?.addEventListener('click', () => {
+      sfx.playClick();
+      proceedToCashier(LAUNDRY_FOLD_DURATION_SEC + 1);
+    });
+  }
+
   renderCashier(): void {
     const bonusParts: string[] = [];
     if (this.held.fragrant) bonusParts.push('Pewangi');
     if (this.held.stainBonus) bonusParts.push('Noda Kinclong');
     if (this.held.ironBonus) bonusParts.push('Setrika Rapi');
     if (this.kilatOnTimeTip > 0) bonusParts.push('⚡ Kilat Tepat Waktu');
+    if (this.rapiEkstra && this.rapiEkstraTip > 0) bonusParts.push('✨ Rapi Ekstra');
     const bonusLine =
       this.softenerTip > 0
         ? `✨ Bonus Tip (${bonusParts.join(' + ')}): <b style="color:#16a34a;">+${formatRupiah(this.softenerTip)}</b><br/>`
