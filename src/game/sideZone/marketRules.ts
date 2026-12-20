@@ -125,7 +125,6 @@ export function buyFurnitureInMarket(
     return { ok: false, reason: `Saldo kurang! Butuh Rp ${cost.toLocaleString('id-ID')}.` };
   }
   state.money -= cost;
-  state.totalSpent = (state.totalSpent || 0) + cost;
   const nextStock = (state.inventory[id] ?? 0) + qty;
   state.inventory[id] = nextStock;
   return {
@@ -154,7 +153,6 @@ export function orderFurnitureOnline(
     };
   }
   state.money -= cost;
-  state.totalSpent = (state.totalSpent || 0) + cost;
   const orders = ensurePendingOnlineOrders(state);
   orders.push({
     id: `ord_${state.day}_${orders.length + 1}_${id}`,
@@ -185,7 +183,6 @@ export function buyPlantInMarket(state: GameState, kind: 'maple' | 'bonsai'): Ma
     return { ok: false, reason: `Saldo kurang! Butuh Rp ${cost.toLocaleString('id-ID')}.` };
   }
   state.money -= cost;
-  state.totalSpent = (state.totalSpent || 0) + cost;
   if (!state.plantStock) state.plantStock = { bonsai: 0, maple: 0 };
   state.plantStock[kind] = (state.plantStock[kind] || 0) + 1;
   return {
@@ -209,7 +206,6 @@ export function orderPlantOnline(state: GameState, kind: 'maple' | 'bonsai'): On
     };
   }
   state.money -= cost;
-  state.totalSpent = (state.totalSpent || 0) + cost;
   const orders = ensurePendingOnlineOrders(state);
   orders.push({
     id: `ord_${state.day}_${orders.length + 1}_${kind}`,
