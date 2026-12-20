@@ -16,6 +16,7 @@ import {
   unlockGardenPlot,
   waterGardenPlot,
 } from '../../game/sideZone/gardenRules.ts';
+import { getEstimatedShippingUnitPrice } from '../../game/sideZone/shippingBinRules.ts';
 
 export type GardenBankTxCategory = 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya';
 
@@ -27,6 +28,7 @@ export interface LeftLotGardenModalHost {
   toast(msg: string, variant?: 'ok' | 'warn' | 'danger'): void;
   logBankTx(title: string, amount: number, category: GardenBankTxCategory): void;
   syncGardenVisuals(): void;
+  syncShippingBinVisuals?(): void;
   syncAndSave(): void;
   refreshPhone(): void;
 }
@@ -88,14 +90,18 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
     `;
   } else if (stage === 'ready' && plot.crop) {
     const spec = GARDEN_CROPS[plot.crop];
+    const shipEst = getEstimatedShippingUnitPrice(spec.sellPrice);
     bodyHtml = `
       <div style="display:flex;flex-direction:column;gap:8px;">
         <p style="margin:0;font-size:13px;color:#166534;font-weight:700;">
           ${spec.name} di Bedeng #${plotNum} sudah ranum & siap dipanen!
         </p>
         <div style="display:flex;flex-direction:column;gap:6px;">
-          <button id="btn-garden-harvest-sell" class="btn-primary" style="width:100%;">
-            Jual Cepat (+${formatRupiah(spec.sellPrice)})
+          <button id="btn-garden-harvest-ship" class="btn-primary" style="width:100%;">
+            📦 Masuk Kotak Kirim (est. ${formatRupiah(shipEst)}+ · Cair Pagi)
+          </button>
+          <button id="btn-garden-harvest-sell" class="btn-secondary" style="width:100%;">
+            Jual Cepat Sekarang (+${formatRupiah(spec.sellPrice)})
           </button>
           <button id="btn-garden-harvest-warung" class="btn-secondary" style="width:100%;">
             Simpan ke Stok Warung (+${spec.warungPortions} porsi · sekarang ${warungStock})
@@ -194,6 +200,22 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
   });
 
   document.getElementById('btn-garden-close')?.addEventListener('click', () => {
+    host.closeModal();
+  });
+
+  document.getElementById('btn-garden-harvest-ship')?.addEventListener('click', () => {
+    const res = harvestGardenPlot(st, plotIndex, 'shipping_bin');
+    if (!res.ok) {
+      sfx.playAlert();
+      host.toast(res.reason ?? 'Belum siap dipanen.', 'warn');
+      return;
+    }
+    sfx.playClick();
+    host.syncGardenVisuals();
+    host.syncShippingBinVisuals?.();
+    host.syncAndSave();
+    host.refreshPhone();
+    host.toast(`Panen ${res.crop?.name ?? 'sayur'} masuk Kotak Kirim! Besok pagi Bang Ucok jemput.`);
     host.closeModal();
   });
 

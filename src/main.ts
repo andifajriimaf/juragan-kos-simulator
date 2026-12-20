@@ -4,8 +4,10 @@ import { setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylize
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { LeftLotZone } from './world/sideZone/leftLotScene';
 import { advanceLeftLotGardenDay, ensureLeftLotGarden } from './game/sideZone/gardenRules';
+import { ensureLeftLotShippingBin } from './game/sideZone/shippingBinRules';
 import { openLeftLotGardenModal, type LeftLotGardenModalHost } from './ui/modals/leftLotGardenModal';
 import { openLeftLotFishingModal, type LeftLotFishingModalHost } from './ui/modals/leftLotFishingModal';
+import { openLeftLotShippingBinModal, type LeftLotShippingBinModalHost } from './ui/modals/leftLotShippingBinModal';
 import { getSeasonForDay, pickWeatherForSeason } from './game/core/seasons.ts';
 import {
   CameraDistancePreset,
@@ -2646,6 +2648,10 @@ class JuraganKosGame {
         openLeftLotFishingModal(this.leftLotFishingHost());
         break;
       }
+      case 'left_lot_shipping_bin': {
+        openLeftLotShippingBinModal(this.leftLotShippingBinHost());
+        break;
+      }
       case 'dispenser_galon': {
         performDispenserInteraction(this.kioskHost(), target);
         break;
@@ -3894,6 +3900,7 @@ class JuraganKosGame {
     if (this.state.day > prevDay) {
       advanceLeftLotGardenDay(this.state, wasRain);
       this.leftLotZone?.syncGarden(this.state.leftLotGarden);
+      this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin);
       this.syncAndSave();
     }
   }
@@ -3907,6 +3914,7 @@ class JuraganKosGame {
       toast: (msg, variant) => this.toast(msg, variant),
       logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
       syncGardenVisuals: () => this.leftLotZone?.syncGarden(this.state.leftLotGarden),
+      syncShippingBinVisuals: () => this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin),
       syncAndSave: () => this.syncAndSave(),
       refreshPhone: () => this.phone.refresh(this.state),
     };
@@ -3920,8 +3928,17 @@ class JuraganKosGame {
       closeModal: () => this.closeModal(),
       toast: (msg, variant) => this.toast(msg, variant),
       logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
+      syncShippingBinVisuals: () => this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin),
       syncAndSave: () => this.syncAndSave(),
       refreshPhone: () => this.phone.refresh(this.state),
+    };
+  }
+
+  private leftLotShippingBinHost(): LeftLotShippingBinModalHost {
+    return {
+      currentState: () => this.state,
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
     };
   }
 
@@ -4082,6 +4099,7 @@ class JuraganKosGame {
     this.world.syncState(this.state);
     if (this.leftLotZone) {
       this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
+      this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
     }
     this.updateHUD();
     this.save();
@@ -5720,6 +5738,7 @@ class JuraganKosGame {
         this.activeZone = 'left_lot';
         this.leftLotZone.scene.add(this.world.playerRoot);
         this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
+        this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
         this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
         this.controls.customWalkBounds = this.leftLotZone.walkBounds;
         this.controls.playerPos.set(11.4, 0, 6.25);

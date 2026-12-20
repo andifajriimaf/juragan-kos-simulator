@@ -6,6 +6,7 @@ import {
   tickPendingRentNegotiations,
 } from '../../game/core/qaResilience.ts';
 import { areAllTenantsHappy, nextHappyStreak } from '../../game/economy/dayTick.ts';
+import { settleShippingBinMorning } from '../../game/sideZone/shippingBinRules.ts';
 import type { AdvanceDayCtx } from './types.ts';
 
 /** Fase 1: ringkasan usaha sampingan, biaya operasional harian, & penalti masalah semalam. */
@@ -46,6 +47,20 @@ export function settleSideBusinessAndOvernight(ctx: AdvanceDayCtx): void {
     if (net > 0) st.totalEarned += net;
     host.logBankTx(`Warung Harian (Omzet ${formatRupiah(gross)} − Modal ${formatRupiah(modal)})`, net, 'usaha');
     events.push(`Warung kemarin: Omzet ${formatRupiah(gross)} − Modal ${formatRupiah(modal)} = Bersih +${formatRupiah(net)}`);
+  }
+
+  // Pencairan Kotak Kirim Lahan Kiri oleh pengepul/kurir Bang Ucok setiap pagi
+  const shippingRes = settleShippingBinMorning(st);
+  if (shippingRes.settled) {
+    host.logBankTx(
+      `Kotak Kirim Lahan Kiri (${shippingRes.itemCount} item · Bang Ucok)`,
+      shippingRes.totalPayout,
+      'usaha'
+    );
+    const bonusNote = shippingRes.bulkBonus > 0 ? 'termasuk bonus borongan +25%' : 'harga pengepul +15%';
+    events.push(
+      `Bang Ucok jemput Kotak Kirim Lahan Kiri (${shippingRes.itemSummary}) → cair +${formatRupiah(shippingRes.totalPayout)} (${bonusNote})!`
+    );
   }
 
   // Light daily operational cost (only non-testMode)
