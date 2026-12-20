@@ -42,8 +42,10 @@ export function tryCreateTenantReferralProspect(
     const sat = r.tenant.satisfaction ?? 75;
     if (sat < 85) return false;
     const moveInDay = r.tenant.movedInDay ?? state.day - (r.tenant.daysStayed ?? 0);
+    const socialKeyDay = state.day - (r.tenant.daysStayed ?? 0);
     const pts = Math.max(
       getNpcAffinity(state, getTenantAffinityKey(r.tenant.name, r.id, moveInDay)),
+      getNpcAffinity(state, getTenantAffinityKey(r.tenant.name, r.id, socialKeyDay)),
       getNpcAffinity(state, getTenantAffinityKey(r.tenant.name)),
       getNpcAffinity(state, `tenant:${r.tenant.name}`)
     );
