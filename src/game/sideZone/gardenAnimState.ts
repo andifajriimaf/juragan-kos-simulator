@@ -152,3 +152,16 @@ export function getDockWalkableY(x: number, z: number): number {
   }
   return 0;
 }
+
+/**
+ * True hanya saat pemain sudah naik / berdiri di atas dek jembatan dermaga mancing.
+ * Mencegah tombol Mancing muncul saat pemain masih di rumput atau jauh dari danau.
+ */
+export function isPlayerOnFishingPier(x: number, z: number): boolean {
+  return (
+    x >= DOCK_DECK_START_X &&
+    x <= DOCK_DECK_END_X &&
+    z >= DOCK_MIN_Z &&
+    z <= DOCK_MAX_Z
+  );
+}
