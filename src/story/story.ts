@@ -496,6 +496,7 @@ export function getRivalStats(state: GameState) {
 const NAMED_ARC_PRESETS: Record<
     NamedArcId,
     {
+      gender: 'male' | 'female';
       archetype: TenantData['archetype'];
       bio: string;
       wishSummary: string;
@@ -513,6 +514,7 @@ const NAMED_ARC_PRESETS: Record<
     }
   > = {
     dimas: {
+      gender: 'male',
       archetype: 'mahasiswa',
       bio: 'Mahasiswa semester akhir pejuang skripsi. Ramah, rajin, tapi kadang kiriman dari kampung agak telat.',
       wishSummary: 'Butuh kamar tenang buat nugas skripsi (Meja Belajar sangat membantu!)',
@@ -529,6 +531,7 @@ const NAMED_ARC_PRESETS: Record<
       messiness: 0.25,
     },
     sari: {
+      gender: 'female',
       archetype: 'karyawan',
       bio: 'Karyawati kantoran yang super rapi dan disiplin. Butuh kamar hening dan nyaman untuk istirahat & meeting.',
       wishSummary: 'Cari kamar rapi, tenang, dan kalau bisa ada AC / Kipas',
@@ -545,6 +548,7 @@ const NAMED_ARC_PRESETS: Record<
       messiness: 0.1,
     },
     ucok: {
+      gender: 'male',
       archetype: 'anak_rantau',
       bio: 'Driver ojol pekerja keras asal Medan. Suaranya lantang & sering pulang malam, tapi setia kawan!',
       wishSummary: 'Butuh kamar praktis & parkiran motor aman buat narik ojol',
@@ -561,6 +565,7 @@ const NAMED_ARC_PRESETS: Record<
       messiness: 0.45,
     },
     rina_tono: {
+      gender: 'female',
       archetype: 'wfh',
       bio: 'Pasangan muda baru menikah yang merantau kerja. Kadang agak berantakan & emosian kalau capek, tapi hatinya baik.',
       wishSummary: 'Cari kamar nyaman buat berdua (Kasur & Lemari)',
@@ -577,6 +582,7 @@ const NAMED_ARC_PRESETS: Record<
       messiness: 0.55,
     },
     mbah_darmi: {
+      gender: 'female',
       archetype: 'anak_rantau',
       bio: 'Nenek pensiunan yang ramah dan jago masak masakan Jawa. Butuh kamar Lantai 1 karena lutut tidak kuat tangga.',
       wishSummary: 'WAJIB Kamar Lantai 1 (lutut tidak kuat naik tangga) · Suka berbagi masakan',
@@ -593,6 +599,7 @@ const NAMED_ARC_PRESETS: Record<
       messiness: 0.08,
     },
     bayu: {
+      gender: 'male',
       archetype: 'mahasiswa',
       bio: 'Mahasiswa baru rantau dari luar kota. Ramah, antusias, tapi masih bingung soal kos & lingkungan barunya.',
       wishSummary: 'Cari kamar dekat kampus dengan meja belajar & WiFi lancar',
@@ -609,6 +616,7 @@ const NAMED_ARC_PRESETS: Record<
       messiness: 0.35,
     },
     anggita: {
+      gender: 'female',
       archetype: 'karyawan',
       bio: 'Karyawati yang baru pindah tugas ke kantor dekat kos. Rapi, disiplin, dan butuh kamar tenang untuk lembur.',
       wishSummary: 'Cari kamar rapi & tenang, kalau bisa ada AC / WiFi Pro',
@@ -625,6 +633,7 @@ const NAMED_ARC_PRESETS: Record<
       messiness: 0.12,
     },
     fajar: {
+      gender: 'male',
       archetype: 'mahasiswa',
       bio: 'Mahasiswa akhir yang sedang kejar deadline skripsi. Rapi, fokus, dan butuh kamar paling tenang.',
       wishSummary: 'Butuh kamar tenang + meja belajar buat nugas skripsi',
@@ -641,6 +650,7 @@ const NAMED_ARC_PRESETS: Record<
       messiness: 0.15,
     },
     lintang: {
+      gender: 'female',
       archetype: 'kreator',
       bio: 'Kreator konten yang ramah dan kreatif. Sering bikin video di area kos, butuh tempat estetik & izin penghuni.',
       wishSummary: 'Cari kamar terang & estetik buat bikin konten, WiFi lancar',
@@ -670,6 +680,7 @@ export function createNamedArcTenant(arcId: NamedArcId, availableRents?: number[
   return {
     id: `named_${arcId}_${Date.now()}`,
     name: def.name,
+    gender: p.gender,
     archetype: p.archetype,
     archetypeLabel: `${def.roleLabel} · ${TRAIT_LABELS[def.trait].label}`,
     bio: p.bio,

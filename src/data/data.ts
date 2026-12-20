@@ -527,7 +527,7 @@ interface ArchetypeTemplate {
   shirtColors: number[];
 }
 
-const ARCHETYPES: ArchetypeTemplate[] = [
+export const TENANT_ARCHETYPES: ArchetypeTemplate[] = [
   {
     archetype: 'kreator',
     label: 'Beauty & Lifestyle Vlogger',
@@ -783,12 +783,12 @@ export function generateProspectiveTenant(
   const isNonAcStory = (s: { needsAC?: boolean; preferredFurniture: FurnitureType[] }) =>
     !s.needsAC && !s.preferredFurniture.includes('ac');
   const pool = hasACRoom
-    ? ARCHETYPES
-    : ARCHETYPES.filter((a) => a.stories.some(isNonAcStory));
+    ? TENANT_ARCHETYPES
+    : TENANT_ARCHETYPES.filter((a) => a.stories.some(isNonAcStory));
   const usedNames = new Set(
     Array.from(existingNames ?? [], (n) => n.trim().toLowerCase()).filter(Boolean)
   );
-  const tpl = pick(pool.length ? pool : ARCHETYPES);
+  const tpl = pick(pool.length ? pool : TENANT_ARCHETYPES);
   const validStories = hasACRoom ? tpl.stories : tpl.stories.filter(isNonAcStory);
   const story = pick(validStories.length ? validStories : tpl.stories);
   let isFemale =
@@ -803,7 +803,7 @@ export function generateProspectiveTenant(
     name = pickUnused(isFemale ? tpl.namesFemale : tpl.namesMale);
   }
   if (!name) {
-    const allPool = (pool.length ? pool : ARCHETYPES).flatMap((a) =>
+    const allPool = (pool.length ? pool : TENANT_ARCHETYPES).flatMap((a) =>
       isFemale ? a.namesFemale : a.namesMale
     );
     name = pickUnused(allPool) ?? pick(isFemale ? tpl.namesFemale : tpl.namesMale);
@@ -825,6 +825,7 @@ export function generateProspectiveTenant(
   return {
     id: `t_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
     name,
+    gender: isFemale ? 'female' : 'male',
     archetype: tpl.archetype,
     archetypeLabel: tpl.label,
     bio: story.bio,
