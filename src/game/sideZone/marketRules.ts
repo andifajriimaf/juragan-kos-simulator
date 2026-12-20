@@ -99,6 +99,21 @@ export function ensurePendingOnlineOrders(state: GameState): PendingOnlineOrder[
   return state.pendingOnlineOrders;
 }
 
+/** Cek apakah item tertentu sudah memiliki pesanan online pending menuju besok pagi. */
+export function hasPendingOnlineOrder(
+  state: GameState,
+  kind: 'furniture' | 'plant',
+  itemId: string
+): boolean {
+  const list = state.pendingOnlineOrders;
+  if (!Array.isArray(list) || list.length === 0) return false;
+  for (let i = 0; i < list.length; i++) {
+    const o = list[i];
+    if (o && o.kind === kind && o.itemId === itemId) return true;
+  }
+  return false;
+}
+
 /** Total unit barang pesanan online yang sedang dikirim kurir menuju besok pagi. */
 export function getPendingOnlineOrderCount(state: GameState): number {
   const list = state.pendingOnlineOrders;

@@ -14,6 +14,7 @@ import {
 } from '../../game/core/automationUpgrades.ts';
 import {
   computeOnlinePrice,
+  hasPendingOnlineOrder,
   orderFurnitureOnline,
   orderPlantOnline,
 } from '../../game/sideZone/marketRules.ts';
@@ -353,6 +354,10 @@ function phoneShopCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
       const item = FURNITURE_CATALOG.find((c) => c.id === id);
       const room = host.state.rooms[roomIdx];
       if (!item || !room || room.furniture[id]) return;
+      if (hasPendingOnlineOrder(host.state, 'furniture', id)) {
+        host.toast(`📦 ${item.name} sudah dipesan online — kurir antar besok pagi!`, 'warn');
+        return;
+      }
       const quote = computeOnlinePrice(item.price);
       if (!host.state.testMode && host.state.money < quote.totalPrice) {
         sfx.playAlert();
