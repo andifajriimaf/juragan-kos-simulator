@@ -355,6 +355,7 @@ class JuraganKosGame {
   private timeSpeed: 1 | 2 | 3 = 1;
   private started = false;
   private retentionWelcomePending = false;
+  private isBackgrounded = false;
   private titleScreenFrozen = false;
   private titleBootFramesLeft = 45;
   private introWalkActive = false;
@@ -790,6 +791,7 @@ class JuraganKosGame {
     }, { signal: this.uiAbort.signal });
     window.addEventListener('pageshow', () => {
       // Kembali dari bfcache/background: pastikan AudioContext & BGM hidup lagi.
+      this.isBackgrounded = false;
       sfx.resumeFromBackground();
       if (this.started && ensureStoryProgress(this.state).prologueSeen) {
         this.maybeShowRetentionWelcomeModal();
@@ -810,8 +812,10 @@ class JuraganKosGame {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.flushSaveNow();
+        this.isBackgrounded = true;
         sfx.pauseForBackground();
       } else {
+        this.isBackgrounded = false;
         sfx.resumeFromBackground();
         if (this.started && ensureStoryProgress(this.state).prologueSeen) {
           this.maybeShowRetentionWelcomeModal();
@@ -977,14 +981,14 @@ class JuraganKosGame {
   }
 
   private flushSaveNow() {
-    if (this.started && !this.retentionWelcomePending) {
+    if (this.started && !this.retentionWelcomePending && !this.isBackgrounded) {
       touchLastSeenTimestamp(this.state, Date.now());
     }
     this.saveOrchestrator.flushSaveNow();
   }
 
   private save() {
-    if (this.started && !this.retentionWelcomePending) {
+    if (this.started && !this.retentionWelcomePending && !this.isBackgrounded) {
       touchLastSeenTimestamp(this.state, Date.now());
     }
     this.saveOrchestrator.save();
@@ -1602,14 +1606,15 @@ class JuraganKosGame {
   /** Tampilkan modal ringkas klaim Offline Income & Daily Login Streak (1×/hari) untuk pemain yang kembali. */
   private maybeShowRetentionWelcomeModal(): boolean {
     if (this.modalOpen || this.pakRtIntroLocked) return false;
-    this.retentionWelcomePending = false;
     const now = Date.now();
     const offline = computeOfflineIncome(this.state, now);
     const daily = checkDailyLoginReward(this.state, now);
     if (!offline.eligible && !daily.canClaim) {
+      this.retentionWelcomePending = false;
       touchLastSeenTimestamp(this.state, now);
       return false;
     }
+    this.retentionWelcomePending = true;
 
     const blocks: string[] = [];
     if (offline.eligible) {
@@ -2405,6 +2410,7 @@ class JuraganKosGame {
   closeModal() {
     this.dialogue.close(true);
     this.modalOpen = false;
+    this.retentionWelcomePending = false;
     this.modalBackToPause = false;
     this.elModalBack?.classList.add('hidden');
     this.laundryPanelOpen = false;
