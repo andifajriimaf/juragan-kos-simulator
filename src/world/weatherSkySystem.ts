@@ -88,6 +88,7 @@ export class WeatherSkySystem {
   private lastFlashBoost = 0;
 
   private readonly skyColorRain = new THREE.Color(0x64748b);
+  private readonly skyColorSnow = new THREE.Color(0xcde1f5);
   private readonly skyColorDay = new THREE.Color(0x9bd6f2);
   private readonly skyColorMorning = new THREE.Color(0xffdcb5);
   private readonly skyColorEvening = new THREE.Color(0xf59d67);
@@ -231,7 +232,8 @@ export class WeatherSkySystem {
     this.lastLitRain = isRaining;
     this.lastLitWeather = effWeather;
 
-    const light = computeLighting(hour, isRaining);
+    const isSnow = !isRaining && effWeather === 'snow';
+    const light = computeLighting(hour, isRaining, isSnow);
     const mist = computeMorningMist(hour, effWeather);
     this.exposure = light.exposure;
     const {
@@ -258,6 +260,9 @@ export class WeatherSkySystem {
 
     if (isRaining) {
       this.currentSky.lerp(this.skyColorRain, 0.52);
+    } else if (isSnow) {
+      // Sentuhan biru-perak dingin lembut saat cuaca salju.
+      this.currentSky.lerp(this.skyColorSnow, light.phase === 'night' ? 0.16 : 0.36);
     }
     // Kabut pagi: langit sedikit lebih pucat di halaman saat pagi cerah.
     if (mist > 0) {
@@ -276,7 +281,7 @@ export class WeatherSkySystem {
     host.scene.background = this.currentSky;
     if (host.scene.fog instanceof THREE.Fog) {
       host.scene.fog.color.copy(this.currentSky);
-      // Kabut pagi mendekatkan jarak fog agar halaman terlihat berkabut tipis.
+      // Kabut pagi mendekatkan jarak fog agar halaman terlihat berkabut tipis (fog salju sudah di computeLighting).
       host.scene.fog.near = light.fogNear * (1 - mist * 0.45);
       host.scene.fog.far = light.fogFar * (1 - mist * 0.38);
     }
@@ -289,7 +294,7 @@ export class WeatherSkySystem {
       this.lastShadowSunY = newSunY;
       host.markShadowDirty();
     }
-    const atmo = computeAtmosphereColors(light.phase, light.t, sunIntensity, isRaining, mist);
+    const atmo = computeAtmosphereColors(light.phase, light.t, sunIntensity, isRaining, mist, isSnow);
     host.sunLight.intensity = sunIntensity;
     host.sunLight.color.setHex(light.sunColorHex);
     host.hemiLight.intensity = hemiIntensity;
@@ -320,6 +325,10 @@ export class WeatherSkySystem {
         horizon.setHex(light.horizonHex);
       } else {
         zenith.multiplyScalar(0.76);
+      }
+      if (isSnow) {
+        zenith.lerp(this.skyColorSnow, light.phase === 'night' ? 0.14 : 0.24);
+        horizon.lerp(this.skyColorSnow, light.phase === 'night' ? 0.2 : 0.36);
       }
       if (mist > 0) {
         zenith.lerp(this.mistSkyColor, mist * 0.32);

@@ -43,6 +43,7 @@ const HEMI_SKY_DUSK = 0x5c72a8;
 const HEMI_SKY_NIGHT = 0x2a4072;
 const HEMI_SKY_RAIN = 0x8d9fb2;
 const HEMI_SKY_MIST = 0xe8eff6;
+const HEMI_SKY_SNOW = 0xd6e8f8;
 
 const HEMI_GROUND_MORNING = 0x94806c;
 const HEMI_GROUND_DAY = 0xa08870;
@@ -50,6 +51,7 @@ const HEMI_GROUND_EVENING = 0xa8744c;
 const HEMI_GROUND_DUSK = 0x454a5e;
 const HEMI_GROUND_NIGHT = 0x1f2b42;
 const HEMI_GROUND_RAIN = 0x4c5764;
+const HEMI_GROUND_SNOW = 0x9aaec2;
 
 const FILL_MORNING = 0xd8e2ee;
 const FILL_DAY = 0xa8c8ea;
@@ -57,19 +59,23 @@ const FILL_EVENING = 0xf4b67e;
 const FILL_DUSK = 0x627ba8;
 const FILL_NIGHT = 0x4a6ca4;
 const FILL_RAIN = 0x8a9cae;
+const FILL_SNOW = 0xc6dcf2;
 
 /**
  * Hitung warna HemisphereLight, FillLight, dan intensitas PMREM secara mulus
- * mengikuti fase hari, kekuatan matahari, hujan, dan kabut pagi.
+ * mengikuti fase hari, kekuatan matahari, hujan, kabut pagi, dan salju.
  */
 export function computeAtmosphereColors(
   phase: SkyPhase,
   phaseT: number,
   sunIntensity: number,
   isRaining = false,
-  mist = 0
+  mist = 0,
+  isSnow = false
 ): AtmosphereColors {
-  const t = clamp01(phaseT);
+  const safeT = Number.isFinite(phaseT) ? phaseT : 0;
+  const safeSun = Number.isFinite(sunIntensity) ? sunIntensity : 0;
+  const t = clamp01(safeT);
   let hemiSkyHex: number;
   let hemiGroundHex: number;
   let fillColorHex: number;
@@ -107,21 +113,29 @@ export function computeAtmosphereColors(
     hemiGroundHex = lerpHex(hemiGroundHex, HEMI_GROUND_RAIN, 0.52);
     fillColorHex = lerpHex(fillColorHex, FILL_RAIN, 0.55);
     warmBounceStrength = Math.max(warmBounceStrength, 0.35);
+  } else if (isSnow) {
+    const snowSkyMix = phase === 'night' ? 0.24 : 0.42;
+    const snowGroundMix = phase === 'night' ? 0.22 : 0.46;
+    hemiSkyHex = lerpHex(hemiSkyHex, HEMI_SKY_SNOW, snowSkyMix);
+    hemiGroundHex = lerpHex(hemiGroundHex, HEMI_GROUND_SNOW, snowGroundMix);
+    fillColorHex = lerpHex(fillColorHex, FILL_SNOW, phase === 'night' ? 0.28 : 0.45);
   }
 
-  const m = clamp01(mist);
+  const m = clamp01(Number.isFinite(mist) ? mist : 0);
   if (m > 0 && !isRaining) {
     hemiSkyHex = lerpHex(hemiSkyHex, HEMI_SKY_MIST, m * 0.35);
   }
 
   // Pantulan lingkungan: cerah alami saat siang, hangat saat golden hour, lembut di malam,
-  // dan sedikit diangkat saat hujan supaya permukaan basah memantulkan langit mendung.
-  let envIntensity = Math.min(0.64, 0.11 + Math.max(0, sunIntensity) * 0.22);
+  // dan sedikit diangkat saat hujan/salju supaya permukaan basah & salju memantulkan langit.
+  let envIntensity = Math.min(0.64, 0.11 + Math.max(0, safeSun) * 0.22);
   if (phase === 'evening') {
     envIntensity = Math.max(envIntensity, 0.42);
   }
   if (isRaining) {
     envIntensity = Math.min(0.56, envIntensity + 0.08);
+  } else if (isSnow) {
+    envIntensity = Math.min(0.64, envIntensity + 0.05);
   }
 
   return {

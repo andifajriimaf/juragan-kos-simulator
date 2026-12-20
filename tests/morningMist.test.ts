@@ -109,9 +109,9 @@ test('kabut pagi mendekatkan fog & memucatkan langit lalu normal lagi siang atau
   assert.ok(Math.abs(fog.near - lightRain.fogNear) < 1e-9);
   assert.ok(Math.abs(fog.far - lightRain.fogFar) < 1e-9);
 
-  // Salju di pagi hari (isRaining tetap false): kabut pagi juga mati.
+  // Salju di pagi hari (isRaining tetap false): kabut pagi mati, fog mengikuti fog salju biasa.
   sys.updateDayNightLighting(morning.host, 6, false, 'snow');
-  const lightSnow = computeLighting(6, false);
+  const lightSnow = computeLighting(6, false, true);
   assert.ok(Math.abs(fog.near - lightSnow.fogNear) < 1e-9);
   assert.ok(Math.abs(fog.far - lightSnow.fogFar) < 1e-9);
 });
