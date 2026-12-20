@@ -13,6 +13,14 @@ import { disposeObject3D } from '../disposeObject.ts';
 const BIN_X = -3.45;
 const BIN_Z = 3.25;
 
+/** Konstanta tata letak untuk menjamin papan "KOTAK KIRIM" tidak pernah menabrak badan/tutup kotak. */
+export const SHIPPING_BIN_LAYOUT = {
+  crateHalfWidth: 0.62,
+  lidHalfWidth: 0.66,
+  signCenterX: 1.56,
+  signHalfWidth: 0.45,
+} as const;
+
 export class ShippingBinBuilder {
   public readonly group = new THREE.Group();
   public readonly colliders: AABB[] = [];
@@ -106,9 +114,10 @@ export class ShippingBinBuilder {
     this.lidPivot.add(handle);
     this.group.add(this.lidPivot);
 
-    // Papan tanda kecil kayu di samping kotak (x = +0.92)
+    // Papan tanda kayu "KOTAK KIRIM" berdiri terpisah rapi di samping kotak (clearance +0.45 m dari tutup kotak)
+    const signX = SHIPPING_BIN_LAYOUT.signCenterX;
     const signPost = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.15, 0.09), darkTrimMat);
-    signPost.position.set(0.92, 0.575, -0.05);
+    signPost.position.set(signX, 0.575, -0.05);
     signPost.castShadow = true;
     this.group.add(signPost);
 
@@ -127,19 +136,31 @@ export class ShippingBinBuilder {
       ctx.fillText('Jemput Pagi · +15–25%', w / 2, 102);
     });
     const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.72 });
-    const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.48, 0.07), signMat);
-    signBoard.position.set(0.92, 1.05, -0.01);
+    const signBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(SHIPPING_BIN_LAYOUT.signHalfWidth * 2, 0.48, 0.07),
+      signMat
+    );
+    signBoard.position.set(signX, 1.05, -0.01);
     signBoard.castShadow = true;
     this.group.add(signBoard);
 
-    // Collider kotak + papan
-    this.colliders.push({
-      minX: BIN_X - 0.75,
-      maxX: BIN_X + 1.4,
-      minZ: BIN_Z - 0.55,
-      maxZ: BIN_Z + 0.55,
-      floor: 1,
-    });
+    // Collider terpisah & pas badan untuk kotak kayu dan tiang papan (nol penghalang tak terlihat di depan papan)
+    this.colliders.push(
+      {
+        minX: BIN_X - 0.72,
+        maxX: BIN_X + 0.72,
+        minZ: BIN_Z - 0.52,
+        maxZ: BIN_Z + 0.52,
+        floor: 1,
+      },
+      {
+        minX: BIN_X + 0.72,
+        maxX: BIN_X + signX + SHIPPING_BIN_LAYOUT.signHalfWidth + 0.04,
+        minZ: BIN_Z - 0.14,
+        maxZ: BIN_Z + 0.14,
+        floor: 1,
+      }
+    );
 
     // Trigger interaktif kotak kirim
     const triggerMat = new THREE.MeshBasicMaterial({ visible: false });

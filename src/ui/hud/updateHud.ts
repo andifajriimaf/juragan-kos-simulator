@@ -6,6 +6,7 @@ import type { GameState } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import { describeJuraganLevel } from '../../game/core/progression.ts';
 import { computeObjectiveHint } from '../../game/core/objectiveHint.ts';
+import { canSleepNow, NORMAL_SLEEP_HOUR, SLEEP_CUTOFF_MORNING_HOUR } from '../../game/core/sleepRules.ts';
 import { computeHudAlerts } from '../../game/economy/roomRent.ts';
 import { formatSeasonBadge, getSeasonForDay } from '../../game/core/seasons.ts';
 import { computePhoneBadgeCount } from '../../game/core/phoneBadge.ts';
@@ -229,12 +230,11 @@ function updateHudObjectiveBanner(host: HudUpdateHost): void {
     hudObjEl.style.cursor = 'pointer';
     hudObjEl.classList.toggle('obj-ready', chapReady);
   }
-  const canSleepNow =
-    st.timeOfDay >= 21 || st.timeOfDay < 5 || (st.energy ?? 100) <= 0 || Boolean(st.testMode);
-  const sleepRemind = st.timeOfDay >= 21 || st.timeOfDay < 5;
+  const canSleep = canSleepNow(st.timeOfDay, st.energy ?? 100, Boolean(st.testMode));
+  const sleepRemind = st.timeOfDay >= NORMAL_SLEEP_HOUR || st.timeOfDay < SLEEP_CUTOFF_MORNING_HOUR;
   const sleepBtnEl = els.sleepBtn;
   if (sleepBtnEl) {
-    sleepBtnEl.classList.toggle('sleep-locked', !canSleepNow);
+    sleepBtnEl.classList.toggle('sleep-locked', !canSleep);
     if (sleepRemind !== cache.sleepRemind) {
       cache.sleepRemind = sleepRemind;
       sleepBtnEl.classList.toggle('sleep-remind', sleepRemind);

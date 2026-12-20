@@ -34,9 +34,11 @@ export function blockStairClipping(pos: MutablePoint, curX: number, curZ: number
     if (prevOnStairBand && pos.y > 0.22) {
       pos.x = Math.max(-7.38, Math.min(-6.32, pos.x));
     } else if (pos.y <= 0.35) {
-      // Block entering the side or underneath the staircase footprint (x < -5.82, z between -2.55 and 1.32)
+      // Block entering the side or underneath the staircase footprint inside Kos yard (-8.0 <= x < -5.82, z between -2.55 and 1.32)
+      // (harus dibatasi x >= -8.0 agar tidak memblokir gang kecil Lahan Usaha di x = -11.35..-9.05!)
       const insideUnderStair =
         pos.x < -5.82 &&
+        pos.x >= -8.0 &&
         pos.z < 1.32 &&
         pos.z > -2.55;
       if (insideUnderStair) {

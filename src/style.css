@@ -10563,3 +10563,116 @@ body.auto-landscape-rotated .icon-menu-btn {
   color: #64748b;
   border-color: rgba(100, 116, 139, 0.25);
 }
+
+/* ==========================================================================
+   Store-Ready Mobile Polish (#3, #4, #8, #9): Safe-area, touch targets >=44px,
+   no-wrap action buttons, contextual phone tips, & left-handed layout
+   ========================================================================== */
+#modal-overlay {
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+#phone-overlay {
+  padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+
+/* Target sentuh >=44px untuk tombol kecil di HP & modal (standar Play Store / App Store) */
+.phone-app-header .shop-help-btn,
+.shop-help-btn {
+  min-width: 44px !important;
+  min-height: 44px !important;
+  width: 44px !important;
+  height: 44px !important;
+  font-size: 15px !important;
+  flex-shrink: 0;
+}
+.phone-nav-btn,
+.phone-back-btn,
+.modal-close-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Perbaiki filter Kamar Kos agar tidak terpotong jadi garis tipis di landscape pendek (844x390) */
+.phone-rooms-body .room-filter-row {
+  min-height: 44px;
+  align-items: center;
+  padding: 4px 2px;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.phone-rooms-body .room-filter-chip {
+  min-height: 36px;
+  padding: 6px 12px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Cegah teks tombol aksi terpotong/patah kata (mis. "Lewa/ti") di 844x390 */
+.phone-tour-actions button,
+.hud-tour-actions button,
+.phone-ctx-tip-btn {
+  white-space: nowrap;
+  word-break: keep-all;
+  flex-shrink: 0;
+  min-height: 36px;
+}
+
+/* Banner tips kontekstual singkat (non-blocking) saat pertama kali buka aplikasi HP */
+.phone-ctx-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 8px 4px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 1px solid #f59e0b;
+  color: #78350f;
+  font-size: calc(11px * var(--ui-text-scale));
+  line-height: 1.35;
+  flex-shrink: 0;
+}
+.phone-ctx-tip-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.phone-ctx-tip-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: none;
+  background: #d97706;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: calc(11px * var(--ui-text-scale));
+  cursor: pointer;
+}
+
+/* Tata letak kontrol Tangan Kiri (Pengaturan -> Tata Letak Kontrol: Tangan Kiri) */
+body.controls-left-handed #touch-sprint-btn {
+  left: auto !important;
+  right: max(16px, env(safe-area-inset-right)) !important;
+}
+body.controls-left-handed #btn-phone {
+  right: auto !important;
+  left: max(14px, env(safe-area-inset-left)) !important;
+}
+body.controls-left-handed #hud-dock {
+  right: auto !important;
+  left: max(14px, env(safe-area-inset-left)) !important;
+}
+body.controls-left-handed #touch-interact-btn {
+  right: auto !important;
+  left: calc(max(16px, env(safe-area-inset-left)) + 76px) !important;
+  transform: none !important;
+}
+@media (max-width: 600px) {
+  body.controls-left-handed:not(.auto-landscape-rotated) #touch-interact-btn {
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+  }
+}

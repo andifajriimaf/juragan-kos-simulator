@@ -14,6 +14,9 @@ import {
   processArtisanBatchToShippingBin,
   unlockExpansionPlot,
 } from '../src/game/sideZone/leftLotExpansionRules.ts';
+import { computeReelTapGain } from '../src/game/sideZone/fishingRules.ts';
+import { SHIPPING_BIN_LAYOUT } from '../src/world/sideZone/shippingBinBuilder.ts';
+import { EXPANSION_PLOT_PLACEMENTS } from '../src/world/sideZone/leftLotExpansionBuilder.ts';
 
 function makeStubState(overrides: Partial<GameState> = {}): GameState {
   const risk = createDefaultRiskState();
@@ -124,5 +127,24 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
     assert.equal(st.leftLotShippingBin?.items.length, 2);
     assert.equal(st.leftLotShippingBin?.items[0].basePrice, ARTISAN_PRODUCTS.selai_buah.shippedPrice);
     assert.equal(st.leftLotShippingBin?.items[1].basePrice, ARTISAN_PRODUCTS.ikan_asap.shippedPrice);
+  });
+
+  it('guard layout: papan Kotak Kirim bebas tabrakan >= 0.35m, 4 petak TANAH DIJUAL terlihat di dalam walkBounds, & mancing tap-tap adil', () => {
+    // 1) Clearance papan Kotak Kirim terhadap badan & tutup kotak
+    const signLeftEdge = SHIPPING_BIN_LAYOUT.signCenterX - SHIPPING_BIN_LAYOUT.signHalfWidth;
+    const clearance = signLeftEdge - SHIPPING_BIN_LAYOUT.lidHalfWidth;
+    assert.ok(clearance >= 0.35, `Clearance papan Kotak Kirim terlalu sempit: ${clearance}`);
+
+    // 2) Keempat petak (2 kiri + 2 seberang/kanan) berada dalam walkBounds & dekat tepi jalan (Z=13.0)
+    assert.equal(EXPANSION_PLOT_PLACEMENTS.length, 4);
+    for (const p of EXPANSION_PLOT_PLACEMENTS) {
+      assert.ok(p.x >= -11.5 && p.x <= 11.5, `Plot ${p.id} X=${p.x} di luar area pandang`);
+      assert.ok(p.z >= 12.0 && p.z <= 14.5, `Plot ${p.id} Z=${p.z} terlalu jauh dari jalan`);
+    }
+
+    // 3) Mini-game mancing tap-tap (tanpa zona hijau): common >= fresh >= rare >= 10%
+    assert.equal(computeReelTapGain(0.9), 16);
+    assert.equal(computeReelTapGain(1.2), 14);
+    assert.equal(computeReelTapGain(1.45), 11);
   });
 });

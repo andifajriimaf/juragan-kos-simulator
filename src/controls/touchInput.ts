@@ -1,7 +1,23 @@
 import type { InputHost } from './inputHost';
+import {
+  applyControlHandednessToBody,
+  getControlHandedness,
+  type ControlHandedness,
+} from '../ui/settings/touchControlsPref.ts';
 
 export const JOYSTICK_LEFT_SPLIT_RATIO = 0.48;
 export const JOYSTICK_EDGE_MARGIN = 68;
+
+/** Return true when a touch X position falls in the joystick half for the chosen handedness. */
+export function isJoystickZoneX(
+  x: number,
+  w: number,
+  handedness: ControlHandedness = 'right'
+): boolean {
+  return handedness === 'left'
+    ? x >= w * (1 - JOYSTICK_LEFT_SPLIT_RATIO)
+    : x < w * JOYSTICK_LEFT_SPLIT_RATIO;
+}
 
 /** Clamp floating joystick origin so the 114–124px ring never clips past viewport edges. */
 export function clampFloatingJoyOrigin(
@@ -29,20 +45,24 @@ export function clampFloatingJoyOrigin(
 export function shouldStartPinchZoom(
   touches: readonly { x: number; w: number }[],
   joyTouchId: number | null,
-  photoMode: boolean
+  photoMode: boolean,
+  joyActivated = false,
+  handedness: ControlHandedness = 'right'
 ): boolean {
   if (touches.length !== 2) return false;
   if (photoMode) return true;
-  if (joyTouchId !== null) return false;
-  const split0 = touches[0].w * JOYSTICK_LEFT_SPLIT_RATIO;
-  const split1 = touches[1].w * JOYSTICK_LEFT_SPLIT_RATIO;
-  const left0 = touches[0].x < split0;
-  const left1 = touches[1].x < split1;
-  return left0 === left1;
+  const inJoy0 = isJoystickZoneX(touches[0].x, touches[0].w, handedness);
+  const inJoy1 = isJoystickZoneX(touches[1].x, touches[1].w, handedness);
+  // 1 jari di zona joystick + 1 jari di zona kamera -> jalan & putar kamera bersamaan.
+  if (inJoy0 !== inJoy1) return false;
+  // Joystick yang sudah diseret aktif tidak boleh dibajak jadi pinch meski jempol melewati garis tengah layar.
+  if (joyTouchId !== null && joyActivated) return false;
+  return true;
 }
 
 /** Floating joystick (left half), 1-finger orbit (right half) and 2-finger pinch zoom on the canvas. */
 export function bindTouchInput(host: InputHost, dom: HTMLElement, signal?: AbortSignal) {
+  applyControlHandednessToBody(getControlHandedness());
   new TouchInputBinder(host, signal).bind(dom);
 }
 
@@ -134,13 +154,15 @@ class TouchInputBinder {
     surface.addEventListener('touchstart', (e) => {
       if (!this.host.enabled) return;
       if (e.touches.length === 2) {
+        const handedness = getControlHandedness();
         const mapped = [this.mapTouch(e.touches[0]), this.mapTouch(e.touches[1])];
-        if (shouldStartPinchZoom(mapped, this.joyTouchId, this.host.photoMode)) {
+        if (shouldStartPinchZoom(mapped, this.joyTouchId, this.host.photoMode, this.joyActivated, handedness)) {
           e.preventDefault();
-          if (this.host.photoMode && this.joyTouchId !== null) {
-            // Di Mode Foto dua jari selalu cubit zoom (geser fokus dilepas dulu).
+          if (this.joyTouchId !== null) {
+            // Lepas touch joystick yang belum diseret aktif (atau di Mode Foto) agar cubit 2 jari mulus tanpa gerak nyangkut.
             this.joyTouchId = null;
             this.joyActivated = false;
+            this.host.setJoystick(0, 0);
             this.hideFloatingJoy();
           }
           this.lookTouchId = null;
@@ -152,10 +174,11 @@ class TouchInputBinder {
           return;
         }
       }
+      const handedness = getControlHandedness();
       for (const t of Array.from(e.changedTouches)) {
         const pt = this.mapTouch(t);
-        const isLeftHalf = pt.x < pt.w * JOYSTICK_LEFT_SPLIT_RATIO;
-        if (isLeftHalf && this.joyTouchId === null) {
+        const isJoyHalf = isJoystickZoneX(pt.x, pt.w, handedness);
+        if (isJoyHalf && this.joyTouchId === null) {
           this.joyTouchId = t.identifier;
           this.joyOriginX = pt.x;
           this.joyOriginY = pt.y;

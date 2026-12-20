@@ -24,6 +24,16 @@ import {
 import { escapeHtml } from '../html.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
 import {
+  canBuyStaffAutomation,
+  canBuyToolUpgrade,
+  isStaffAutomationOwned,
+  isToolUpgradeOwned,
+  STAFF_AUTOMATION_CATALOG,
+  TOOL_UPGRADE_CATALOG,
+  type StaffAutomationId,
+  type ToolUpgradeId,
+} from '../../game/core/automationUpgrades.ts';
+import {
   blockBFloor1Filled,
   canBuildBlockBFloor2,
   canBuildFloor2,
@@ -758,6 +768,23 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
               ${!bagNext ? 'Maksimal ✓' : formatRp(bagNext.price)}
             </button>
           </div>
+          ${(['autoSprinkler', 'proFishingRod'] as ToolUpgradeId[])
+            .map((tid) => {
+              const spec = TOOL_UPGRADE_CATALOG[tid];
+              const owned = isToolUpgradeOwned(st, tid);
+              const check = canBuyToolUpgrade(st, tid);
+              return `
+                <div class="phone-shop-card ${owned ? 'installed' : ''}">
+                  <span class="phone-renov-tag tag-fasilitas">Alat Lahan Kiri</span>
+                  <div class="phone-shop-card-name">${spec.icon} ${spec.name}</div>
+                  <div class="phone-shop-card-meta">${spec.description}</div>
+                  <button data-tool-upgrade="${tid}" class="phone-shop-btn ${owned ? 'done' : check.ok ? 'buy' : 'locked'}" ${owned || !check.ok ? 'disabled' : ''}>
+                    ${owned ? 'Terpasang ✓' : formatRp(spec.price)}
+                  </button>
+                </div>
+              `;
+            })
+            .join('')}
         `
       : '';
     const kosThemeCardsHtml = rf === 'tema' ? renderKosThemeCardsHtml(st) : '';
@@ -810,6 +837,20 @@ function renderShopStaffSection(ctx: ShopSectionCtx): string {
     const laundryStaffOwned = Boolean(st.laundryStaffHired);
     const hasLaundry = st.sideBusiness === 'laundry';
     const canBuyLaundryStaff = !laundryStaffOwned && hasLaundry && st.money >= 1_500_000;
+    const renderAutoUpgradeBtn = (aid: StaffAutomationId): string => {
+      const spec = STAFF_AUTOMATION_CATALOG[aid];
+      const owned = isStaffAutomationOwned(st, aid);
+      const check = canBuyStaffAutomation(st, aid);
+      return `
+        <div style="margin-top:8px;padding-top:7px;border-top:1px dashed #cbd5e1;">
+          <div style="font-size:11px;font-weight:700;color:#0f766e;">⚡ ${spec.name}</div>
+          <div class="cal-detail-desc" style="font-size:10.5px;margin:2px 0 5px;">${spec.description}</div>
+          <button data-staff-automation="${aid}" class="phone-shop-btn ${owned ? 'done' : check.ok ? 'buy' : 'locked'}" style="width:100%;font-size:11px;" ${owned || !check.ok ? 'disabled' : ''}>
+            ${owned ? 'Otomasi Aktif ✓' : `Upgrade ${formatRp(spec.price)}`}
+          </button>
+        </div>
+      `;
+    };
     return `
         <div class="phone-shop-staff-grid">
           <div class="phone-shop-card ${staffOwned ? 'installed' : ''}">
@@ -819,7 +860,7 @@ function renderShopStaffSection(ctx: ShopSectionCtx): string {
             ${staffReqHtml}
             ${
               staffOwned
-                ? staffSalaryPanel('ujang', st)
+                ? `${staffSalaryPanel('ujang', st)}${renderAutoUpgradeBtn('ujangAutoMaintain')}`
                 : `<button id="phone-hire-staff" class="phone-shop-btn ${canBuyStaff ? 'buy' : 'locked'}" ${canBuyStaff ? '' : 'disabled'}>
               ${!staffUnlocked ? 'Syarat Belum Lengkap' : formatRp(2_500_000)}
             </button>`
@@ -831,7 +872,7 @@ function renderShopStaffSection(ctx: ShopSectionCtx): string {
             <div class="phone-shop-card-meta">Auto terima &amp; cuci laundry</div>
             ${
               laundryStaffOwned
-                ? staffSalaryPanel('rini', st)
+                ? `${staffSalaryPanel('rini', st)}${renderAutoUpgradeBtn('riniAutoLaundry')}`
                 : `<button id="phone-hire-laundry-staff" class="phone-shop-btn ${canBuyLaundryStaff ? 'buy' : 'locked'}" ${canBuyLaundryStaff ? '' : 'disabled'}>
               ${!hasLaundry ? 'Buka Laundry dulu' : formatRp(1_500_000)}
             </button>`

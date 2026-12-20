@@ -440,6 +440,33 @@ export interface StoryProgress {
   lastGiftDayByNpc?: Record<string, number>;
   /** ID heart event yang sudah pernah dipicu agar tidak berulang. */
   seenHeartEvents?: string[];
+  /** Buku Koleksi RT 04: daftar jenis ikan yang pernah ditangkap. */
+  discoveredFish?: FishingCatchId[];
+  /** Buku Koleksi RT 04: daftar jenis hasil panen kebun yang pernah dipanen. */
+  discoveredCrops?: GardenCropId[];
+}
+
+export interface RetentionState {
+  /** Tanggal kalender lokal terakhir klaim absen harian (YYYY-MM-DD). */
+  lastLoginDate?: string;
+  /** Panjang streak absen harian (1..7). */
+  loginStreak?: number;
+  /** Timestamp (ms) terakhir kali pemain aktif/menyimpan game untuk hitung offline income. */
+  lastSeenTimestamp?: number;
+}
+
+export interface StaffAutomationState {
+  /** Kang Ujang otomatis membersihkan sampah halaman & perbaikan ringan harian. */
+  ujangAutoMaintain?: boolean;
+  /** Mbak Rini bekerja 2× lebih cepat menyelesaikan antrean laundry. */
+  riniAutoLaundry?: boolean;
+}
+
+export interface ToolUpgradesState {
+  /** Penyiram Otomatis Kebun KosKita (semua bedeng tersiram otomatis tiap pagi). */
+  autoSprinkler?: boolean;
+  /** Joran Pro Lahan Kiri (peluang ikan Segar & Langka lebih tinggi, kurangi sampah). */
+  proFishingRod?: boolean;
 }
 
 export interface DebtAndRiskState {
@@ -657,6 +684,12 @@ export interface GameState {
   activeSeasonEvent?: SeasonEventState | null;
   cariKosReviews?: CariKosReview[];
   weeklyChallenge?: WeeklyChallengeState;
+  /** Retensi mobile: streak absen harian & timestamp terakhir main untuk offline income. */
+  retention?: RetentionState;
+  /** Upgrade otomasi staf (mid-late game). */
+  staffAutomation?: StaffAutomationState;
+  /** Upgrade alat kebun & pancing Lahan Kiri (money sink mid-late game). */
+  toolUpgrades?: ToolUpgradesState;
   seenExpansionReminders?: string[];
 }
 
@@ -743,6 +776,7 @@ export interface InteractableInfo {
     | 'weed'
     | 'zone_portal_left'
     | 'zone_portal_kos'
+    | 'street_end_locked'
     | 'left_lot_garden_plot'
     | 'left_lot_fishing_spot'
     | 'left_lot_shipping_bin'

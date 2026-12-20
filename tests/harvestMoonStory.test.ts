@@ -85,7 +85,7 @@ describe('Paket C: Sistem Kedekatan (♥), Bingkisan, & Heart Events', () => {
     const first = applyNpcGift(state, 'bu_dewi', 'sayur_kebun');
     assert.equal(first.applied, true);
     assert.equal(first.costPaid, 0);
-    assert.equal(first.delta, 24); // favorit Bu Dewi!
+    assert.equal(first.delta, 28); // favorit Bu Dewi (+10 bonus favorit)!
     assert.equal(canGiftNpcToday(state, 'bu_dewi'), false);
 
     const secondSameDay = applyNpcGift(state, 'bu_dewi', 'kopi_hangat');
