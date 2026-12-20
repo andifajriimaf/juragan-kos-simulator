@@ -85,6 +85,7 @@ import { DialogueChoice, NpcDialogueUI } from './ui/dialogue/NpcDialogueUI';
 import { JuraganPhoneUI, makeUniqueNpcAvatar } from './ui/phone/JuraganPhoneUI';
 import type { PhoneCallbacks } from './ui/phone/JuraganPhoneUI';
 import { createPhoneCallbacks, type PhoneCallbacksHost } from './ui/phone/phoneCallbacks';
+import { bindMainHudButtons, bindPauseMenuButtons, type HudBindingsHost } from './ui/hudButtonBindings';
 import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
 import { playCinematic } from './ui/dialogue/cinematic';
 import {
@@ -1441,9 +1442,8 @@ class JuraganKosGame {
   private bindUI() {
     this.bindHudButtons();
     this.bindTitleScreenButtons();
-    this.bindMainHudButtons();
+    this.bindHudAndPauseUi();
     this.bindCameraPresetButtons();
-    this.bindPauseMenuButtons();
     this.bindWorldClick();
     this.bindTouchButtons();
     this.bindKeyboardShortcuts();
@@ -1828,161 +1828,78 @@ class JuraganKosGame {
     });
   }
 
-  private bindMainHudButtons(): void {
-    document.getElementById('btn-phone')!.addEventListener('click', () => {
-      sfx.playClick();
-      this.openPhone();
-    });
-
-    document.getElementById('btn-cam-menu')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.setCameraPanelOpen(!this.cameraPanelOpen);
-    });
-
-    document.getElementById('btn-cam')!.addEventListener('click', () => {
-      sfx.playClick();
-      const mode = this.controls.toggleCameraMode();
-      this.toast(mode === 'isometric' ? 'Kamera: Diorama Isometrik' : 'Kamera: Third-Person Dekat');
-    });
-
-    document.getElementById('btn-hud-photo')?.addEventListener('click', () => {
-      if (this.pakRtIntroLocked) return;
-      sfx.playClick();
-      this.togglePhotoMode();
-    });
-
-    document.getElementById('btn-exit-photo-mode')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.exitPhotoMode();
-    });
-
-    if (this.elTouchSprint) {
-      this.elTouchSprint.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
-      this.elTouchSprint.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (this.pakRtIntroLocked) return;
-        sfx.playClick();
-        const active = this.controls.toggleSprintLock();
-        this.lastSprintLockedVisual = active;
-        this.elTouchSprint!.classList.toggle('active', active);
-        this.elTouchSprint!.textContent = active ? '🏃 Lari: ON' : '🏃 Lari';
-      });
-    }
-
-    document.getElementById('btn-sleep')!.addEventListener('click', () => {
-      if (this.pakRtIntroLocked) return;
-      sfx.playClick();
-      this.startSleepSequence();
-    });
-
-    document.getElementById('btn-settings')!.addEventListener('click', () => {
-      if (this.pakRtIntroLocked) return;
-      sfx.playClick();
-      this.openPauseMenu();
-    });
-
-    document.getElementById('laundry-serve-bar')?.addEventListener('click', (e) => {
-      const target = (e.target as HTMLElement)?.closest('button') as HTMLButtonElement | null;
-      if (!target) return;
-      if (target.dataset.lbarView) {
-        sfx.playClick();
-        const v = target.dataset.lbarView as LaundryCamView;
-        this.controls.laundryCamView = v;
-        if (v === 'machines') this.controls.charFacingYaw = Math.PI;
-        else if (v === 'counter') this.controls.charFacingYaw = 0;
-        else if (v === 'ironing') this.controls.charFacingYaw = Math.PI / 2;
-        this.updateLaundryServeBar();
-        return;
-      }
-      if (target.dataset.lbarExit) {
-        sfx.playClick();
-        this.controls.laundryCamView = 'free';
-        if (this.state.upgrades.laundry_mewah) {
-          this.controls.playerPos.set(LAUNDRY_LOT.centerX - 1.65, 0, LAUNDRY_LOT.doorZ + 1.25);
-          this.controls.charFacingYaw = 0;
-        } else {
-          this.controls.playerPos.set((LAUNDRY_BASIC_LOT.doorMinX + LAUNDRY_BASIC_LOT.doorMaxX) * 0.5, 0, LAUNDRY_BASIC_LOT.doorZ - 0.95);
-          this.controls.charFacingYaw = Math.PI;
-        }
-        this.controls.clearWalkTarget();
-        this.updateLaundryServeBar();
-        return;
-      }
-      if (target.dataset.lbarCust !== undefined) {
-        this.handleLaundryCustomerInteract(Number(target.dataset.lbarCust), false);
-        this.updateLaundryServeBar();
-        return;
-      }
-      if (target.dataset.lbarMach !== undefined) {
-        this.handleLaundryMachineInteract(Number(target.dataset.lbarMach), false);
-        this.updateLaundryServeBar();
-      }
-    });
-  }
-
-  private bindPauseMenuButtons(): void {
-    document.getElementById('btn-pause-resume')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.closePauseMenu();
-    });
-    document.getElementById('btn-pause-save')?.addEventListener('click', () => {
-      sfx.playClick();
-      if (this.state.testMode) {
-        this.toast('Mode Tes aktif — progres tes tidak menimpa save asli.', 'warn');
-        return;
-      }
-      this.save();
-      this.closePauseMenu();
-      this.modalBackToPause = true;
-      this.openSettingsModal('save');
-    });
-    document.getElementById('btn-pause-exit-test')?.addEventListener('click', () => {
-      sfx.playClick();
-      window.location.reload();
-    });
-    document.getElementById('btn-pause-guide')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.closePauseMenu();
-      this.modalBackToPause = true;
-      this.openHelpModal();
-    });
-    document.getElementById('btn-pause-settings')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.closePauseMenu();
-      this.modalBackToPause = true;
-      this.openSettingsModal();
-    });
-    this.elModalBack?.addEventListener('click', () => {
-      sfx.playClick();
-      this.closeModal();
-      this.openPauseMenu();
-    });
-    document.getElementById('btn-pause-mainmenu')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.save();
-      this.elPauseOverlay.classList.add('hidden');
-      this.returnToMainMenu();
-    });
-    this.elPauseOverlay?.addEventListener('click', (e) => {
-      if (e.target === this.elPauseOverlay) {
-        sfx.playClick();
-        this.closePauseMenu();
-      }
-    });
-
-    document.getElementById('modal-close')!.addEventListener('click', () => {
-      if (this.pakRtIntroLocked) {
-        this.toast('Selesaikan obrolan dengan Pak RT dulu ya!', 'warn');
-        return;
-      }
-      sfx.playClick();
-      this.closeModal();
-    });
-
-    this.elModalBackdrop.addEventListener('click', (e) => {
-      if (this.pakRtIntroLocked) return;
-      if (e.target === this.elModalBackdrop) this.closeModal();
-    });
+  /** Wiring tombol HUD utama & menu Pause ada di `./ui/hudButtonBindings.ts`. */
+  private bindHudAndPauseUi(): void {
+    const host: HudBindingsHost = {
+      get started() {
+        return self.started;
+      },
+      get modalOpen() {
+        return self.modalOpen;
+      },
+      get pakRtIntroLocked() {
+        return self.pakRtIntroLocked;
+      },
+      get cameraPanelOpen() {
+        return self.cameraPanelOpen;
+      },
+      get isTestMode() {
+        return Boolean(self.state.testMode);
+      },
+      get hasMewahLaundry() {
+        return Boolean(self.state.upgrades.laundry_mewah);
+      },
+      get elTouchSprint() {
+        return (self.elTouchSprint as HTMLButtonElement | null) ?? null;
+      },
+      get elPauseOverlay() {
+        return self.elPauseOverlay;
+      },
+      get elModalBack() {
+        return self.elModalBack;
+      },
+      get elModalBackdrop() {
+        return self.elModalBackdrop;
+      },
+      toast: (msg, variant) => this.toast(msg, variant),
+      openPhone: () => this.openPhone(),
+      setCameraPanelOpen: (open) => this.setCameraPanelOpen(open),
+      toggleCameraMode: () => this.controls.toggleCameraMode(),
+      togglePhotoMode: () => this.togglePhotoMode(),
+      exitPhotoMode: () => this.exitPhotoMode(),
+      startSleepSequence: () => this.startSleepSequence(),
+      openPauseMenu: () => this.openPauseMenu(),
+      closePauseMenu: () => this.closePauseMenu(),
+      toggleSprintLock: () => this.controls.toggleSprintLock(),
+      setSprintLockedVisual: (locked) => {
+        this.lastSprintLockedVisual = locked;
+      },
+      updateLaundryServeBar: () => this.updateLaundryServeBar(),
+      setLaundryCamView: (view, facingYaw) => {
+        this.controls.laundryCamView = view;
+        if (facingYaw !== undefined) this.controls.charFacingYaw = facingYaw;
+      },
+      movePlayerTo: (x, z, facingYaw) => {
+        this.controls.playerPos.set(x, 0, z);
+        this.controls.charFacingYaw = facingYaw;
+      },
+      clearWalkTarget: () => this.controls.clearWalkTarget(),
+      handleLaundryCustomerInteract: (index, fromDialogue) =>
+        this.handleLaundryCustomerInteract(index, fromDialogue),
+      handleLaundryMachineInteract: (index, fromDialogue) =>
+        this.handleLaundryMachineInteract(index, fromDialogue),
+      save: () => this.save(),
+      closeModal: () => this.closeModal(),
+      openSettingsModal: (tab) => this.openSettingsModal(tab),
+      openHelpModal: () => this.openHelpModal(),
+      returnToMainMenu: () => this.returnToMainMenu(),
+      setModalBackToPause: (value) => {
+        this.modalBackToPause = value;
+      },
+    };
+    const self = this;
+    bindMainHudButtons(host);
+    bindPauseMenuButtons(host);
   }
 
   private bindWorldClick(): void {
