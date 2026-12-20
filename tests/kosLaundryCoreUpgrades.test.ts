@@ -65,6 +65,14 @@ test('#6 Laundry: tarif Reguler vs Kilat, lonjakan hujan, langganan penghuni, & 
   assert.equal(st.rooms[0].tenant?.satisfaction, 78);
   assert.equal(st.rooms[0].tenant?.rentStatus, 'due');
 
+  // Penghuni yang sudah mencicil sebagian sewa tetap berstatus 'late' agar sisa cicilan tidak tertagih penuh lagi
+  tenant.rentStatus = 'late';
+  tenant.partialRentPaid = 200_000;
+  const partialReward = applyTenantLaundryReward(st, st.rooms[0].id);
+  assert.equal(partialReward.applied, true);
+  assert.equal(partialReward.rentImproved, false);
+  assert.equal(tenant.rentStatus, 'late');
+
   const noop = applyTenantLaundryReward(st, undefined);
   assert.equal(noop.applied, false);
 });

@@ -113,8 +113,9 @@ export function applyTenantLaundryReward(
 
   t.satisfaction = Math.max(0, Math.min(100, Math.round((t.satisfaction ?? 75) + 8)));
   let rentImproved = false;
-  if (t.rentStatus === 'late') {
+  if (t.rentStatus === 'late' && (t.partialRentPaid ?? 0) <= 0) {
     // Penghuni yang puas dengan layanan Laundry kos jadi lebih tertib membayar sewa
+    // (jangan ubah jika sudah ada cicilan partialRentPaid agar sisa cicilan tidak tertagih penuh lagi)
     t.rentStatus = 'due';
     rentImproved = true;
   }
