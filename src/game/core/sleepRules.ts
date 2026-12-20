@@ -1,6 +1,8 @@
 // Aturan tidur & energi harian (Item #7: kurangi dead time & longgarkan energi).
 // Pure logic tanpa DOM/Three.js agar mudah diuji unit test.
 
+import type { GameState } from '../../types.ts';
+
 /** Jam paling awal pemain boleh memilih istirahat/tidur lebih awal (dengan konfirmasi). */
 export const EARLY_SLEEP_HOUR = 18;
 
@@ -47,4 +49,20 @@ export function computeSprintEnergyAfter(currentEnergy: number, dt: number): num
   const safeEnergy = Number.isFinite(currentEnergy) ? currentEnergy : 100;
   const safeDt = Number.isFinite(dt) && dt > 0 ? dt : 0;
   return Math.max(SPRINT_ENERGY_FLOOR, safeEnergy - safeDt * SPRINT_ENERGY_DRAIN_PER_SEC);
+}
+
+/**
+ * True jika usaha Laundry masih memiliki cucian/pelanggan aktif yang belum selesai
+ * (pelanggan menunggu, cucian sedang dipegang, atau mesin masih berjalan/menunggu diambil).
+ */
+export function hasActiveLaundryWork(state: GameState): boolean {
+  if (state.sideBusiness !== 'laundry') return false;
+  const laundry = state.laundry;
+  if (!laundry) return false;
+  if (laundry.held != null) return true;
+  if (Array.isArray(laundry.customers) && laundry.customers.length > 0) return true;
+  if (Array.isArray(laundry.machines) && laundry.machines.some((m) => m.status !== 'idle')) {
+    return true;
+  }
+  return false;
 }

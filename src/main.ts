@@ -8,6 +8,7 @@ import { advanceLeftLotGardenDay, ensureLeftLotGarden } from './game/sideZone/ga
 import {
   canSleepNow,
   EARLY_SLEEP_HOUR,
+  hasActiveLaundryWork,
   needsEarlySleepConfirmation,
 } from './game/core/sleepRules';
 import {
@@ -3646,6 +3647,10 @@ class JuraganKosGame {
       return;
     }
     if (!force && needsEarlySleepConfirmation(this.state.timeOfDay, this.state.energy ?? 100, Boolean(this.state.testMode))) {
+      if (hasActiveLaundryWork(this.state)) {
+        this.toast('Selesaikan cucian & pelanggan Laundry dulu sebelum tidur lebih awal!', 'warn');
+        return;
+      }
       const hh = Math.floor(this.state.timeOfDay);
       const mm = Math.floor((this.state.timeOfDay - hh) * 60);
       const clockStr = `${String(hh).padStart(2, '0')}.${String(mm).padStart(2, '0')}`;

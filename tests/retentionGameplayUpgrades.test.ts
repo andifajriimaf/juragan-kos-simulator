@@ -6,6 +6,7 @@ import {
   canSleepNow,
   computeSprintEnergyAfter,
   EARLY_SLEEP_HOUR,
+  hasActiveLaundryWork,
   needsEarlySleepConfirmation,
   NORMAL_SLEEP_HOUR,
   SPRINT_ENERGY_DRAIN_PER_SEC,
@@ -65,6 +66,29 @@ describe('Item #7: Tidur lebih awal 18.00 & konsumsi energi lebih longgar', () =
     const after2s = computeSprintEnergyAfter(50, 2);
     assert.ok(Math.abs(after2s - (50 - 2 * SPRINT_ENERGY_DRAIN_PER_SEC)) < 1e-6);
     assert.equal(computeSprintEnergyAfter(10, 10), SPRINT_ENERGY_FLOOR);
+  });
+
+  it('hasActiveLaundryWork mendeteksi cucian dipegang, pelanggan menunggu, atau mesin berjalan', () => {
+    const st = createInitialState();
+    assert.equal(hasActiveLaundryWork(st), false);
+    st.sideBusiness = 'laundry';
+    st.laundry = {
+      machines: [
+        { id: 0, status: 'idle', customerId: null, customerName: '', clothesCount: 0, progress: 0 },
+      ],
+      customers: [],
+      held: null,
+      todayRevenue: 0,
+      todayCustomersServed: 0,
+      todayClothesWashed: 0,
+      doorOpen: false,
+    };
+    assert.equal(hasActiveLaundryWork(st), false);
+    st.laundry.machines[0].status = 'washing';
+    assert.equal(hasActiveLaundryWork(st), true);
+    st.laundry.machines[0].status = 'idle';
+    st.laundry.held = { customerId: 'c1', customerName: 'Rina', clothesCount: 4, stage: 'dirty' };
+    assert.equal(hasActiveLaundryWork(st), true);
   });
 });
 
