@@ -1,0 +1,192 @@
+// Binding klik dunia 3D, tombol sentuh (interact/tanam), dan pintasan keyboard.
+// Dipindah dari `main.ts`; guard, teks toast, dan urutan cek tidak diubah.
+
+import * as THREE from 'three';
+import type { InteractableInfo } from '../types.ts';
+import { sfx } from '../audio/index.ts';
+
+export interface WorldInputBindingsHost {
+  readonly started: boolean;
+  readonly modalOpen: boolean;
+  readonly dialogueVisible: boolean;
+  readonly pakRtIntroLocked: boolean;
+  readonly photoModeActive: boolean;
+  readonly currentTarget: InteractableInfo | null;
+  readonly elTouchInteract: HTMLElement;
+  readonly btnPlaceCarriedPlant: HTMLElement;
+  readonly btnCancelCarriedPlant: HTMLElement;
+  readonly elPauseOverlay: HTMLElement;
+  readonly canvasEl: HTMLCanvasElement;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly raycaster: THREE.Raycaster;
+  readonly rayNdc: THREE.Vector2;
+  readonly rayWorldPos: THREE.Vector3;
+  readonly interactables: THREE.Object3D[];
+  readonly isCameraModeIsometric: boolean;
+  readonly wasDragging: boolean;
+  readonly playerPos: THREE.Vector3;
+  readonly uiAbortSignal: AbortSignal;
+  readonly phoneVisible: boolean;
+
+  toggleCameraMode(): 'isometric' | 'third_person';
+  performInteraction(info: InteractableInfo): void;
+  isInteractableSkipped(info: InteractableInfo): boolean;
+  exitPhotoMode(): void;
+  closePauseMenu(): void;
+  closeModal(): void;
+  openPauseMenu(): void;
+  openShopModal(): void;
+  closePhone(): void;
+  openPhone(): void;
+  openRoomsModal(): void;
+  toast(msg: string): void;
+  placeCarriedPlant(): void;
+  cancelCarryingPlant(): void;
+}
+
+export function bindWorldClick(host: WorldInputBindingsHost): void {
+  // Click / Tap on 3D world: interact directly or walk to clicked ground point!
+  host.canvasEl.addEventListener('click', (e) => {
+    if (
+      !host.started ||
+      host.modalOpen ||
+      host.pakRtIntroLocked ||
+      host.photoModeActive ||
+      host.wasDragging
+    ) {
+      return;
+    }
+
+    if (host.isCameraModeIsometric) {
+      const rect = host.canvasEl.getBoundingClientRect();
+      const isRot = document.body.classList.contains('auto-landscape-rotated');
+      const ndc = host.rayNdc.set(
+        isRot
+          ? ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1
+          : ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+        isRot
+          ? ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1
+          : -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1
+      );
+      host.raycaster.setFromCamera(ndc, host.camera);
+      host.raycaster.far = 45;
+
+      // 1. Did user click an interactable object directly?
+      const objHits = host.raycaster.intersectObjects(host.interactables, true);
+      for (const hit of objHits) {
+        let visible = true;
+        let cur: THREE.Object3D | null = hit.object;
+        while (cur) {
+          if (!cur.visible) {
+            visible = false;
+            break;
+          }
+          cur = cur.parent;
+        }
+        if (!visible) continue;
+        const info = hit.object.userData.interactable as InteractableInfo | undefined;
+        if (info && !host.isInteractableSkipped(info)) {
+          hit.object.getWorldPosition(host.rayWorldPos);
+          const dist = Math.hypot(
+            host.rayWorldPos.x - host.playerPos.x,
+            host.rayWorldPos.z - host.playerPos.z
+          );
+          const dy = Math.abs(host.rayWorldPos.y - (host.playerPos.y + 0.9));
+          const maxDist =
+            info.kind === 'garden_bench' ||
+            info.kind === 'elevator' ||
+            info.kind === 'side_business' ||
+            info.kind === 'laundry_customer' ||
+            info.kind === 'laundry_machine' ||
+            info.kind === 'laundry_stain_board' ||
+            info.kind === 'laundry_ironing' ||
+            info.kind === 'street_npc'
+              ? 5.5
+              : 3.6;
+          if (dist <= maxDist && dy <= 2.2) {
+            host.performInteraction(info);
+          }
+          return;
+        }
+      }
+
+      // Tap-to-walk dihapus — pergerakan karakter murni lewat joystick / WASD
+      return;
+    }
+
+    if (host.currentTarget) {
+      host.performInteraction(host.currentTarget);
+    }
+  });
+}
+
+export function bindTouchButtons(host: WorldInputBindingsHost): void {
+  // Touch interact button
+  host.elTouchInteract.addEventListener('click', () => {
+    if (host.currentTarget && !host.modalOpen) {
+      host.performInteraction(host.currentTarget);
+    }
+  });
+  host.btnPlaceCarriedPlant.addEventListener('click', () => {
+    host.placeCarriedPlant();
+  });
+  host.btnCancelCarriedPlant.addEventListener('click', () => {
+    host.cancelCarryingPlant();
+  });
+}
+
+export function bindKeyboardShortcuts(host: WorldInputBindingsHost): void {
+  // Keyboard shortcuts
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (!host.started || host.pakRtIntroLocked) return;
+      if (host.photoModeActive) {
+        // Saat Mode Foto hanya Esc yang aktif (kamera bebas pakai drag + WASD/Q/E).
+        if (e.code === 'Escape') {
+          sfx.playClick();
+          host.exitPhotoMode();
+        }
+        return;
+      }
+      if (e.code === 'Escape') {
+        if (!host.elPauseOverlay.classList.contains('hidden')) {
+          host.closePauseMenu();
+          return;
+        }
+        if (host.modalOpen || host.dialogueVisible) {
+          host.closeModal();
+          return;
+        }
+        host.openPauseMenu();
+        return;
+      }
+      if (e.code === 'KeyB') {
+        if (host.modalOpen) host.closeModal();
+        else host.openShopModal();
+        return;
+      }
+      if (e.code === 'KeyP') {
+        if (host.phoneVisible) host.closePhone();
+        else host.openPhone();
+        return;
+      }
+      if (e.code === 'Tab') {
+        e.preventDefault();
+        if (host.modalOpen) host.closeModal();
+        else host.openRoomsModal();
+        return;
+      }
+      if (e.code === 'KeyV' && !host.modalOpen) {
+        sfx.playClick();
+        const mode = host.toggleCameraMode();
+        host.toast(mode === 'isometric' ? 'Kamera: Diorama Isometrik' : 'Kamera: Third-Person Dekat');
+        return;
+      }
+      if ((e.code === 'KeyE' || e.code === 'KeyF') && !host.modalOpen && host.currentTarget) {
+        host.performInteraction(host.currentTarget);
+      }
+    },
+    { signal: host.uiAbortSignal }
+  );
+}
