@@ -6,6 +6,7 @@
 import type { GameState } from '../../types.ts';
 import { ALL_FURNITURE_TYPES } from './furniture.ts';
 import { isStaffOnStrike } from '../economy/staffSalary.ts';
+import { ensureStoryProgress } from '../../story/story.ts';
 
 export const PREVENTIVE_SERVICE_DURATION_DAYS = 7;
 export const PREVENTIVE_SERVICE_BASE_COST = 45_000;
@@ -115,6 +116,7 @@ export function runWeeklyPreventiveMaintenance(state: GameState): PreventiveMain
       r.lampBroken = false;
       if (hasLampComplaint && r.tenant?.complaint) {
         r.tenant.complaint.resolved = true;
+        ensureStoryProgress(state).complaintsResolvedCount += 1;
       }
       lampsFixed += 1;
     }

@@ -267,6 +267,7 @@ test('Regresi review: 7 transisi malam penuh, selesaikan keluhan mati_lampu, & c
   assert.equal(res.ok, true);
   assert.equal(res.lampsFixed, 1);
   assert.equal(tenant.complaint.resolved, true);
+  assert.equal(st.story?.complaintsResolvedCount, 1);
   assert.equal(res.untilDay, 12);
 
   // Transisi malam ke-7 (day = 12) masih aktif; malam ke-8 (day = 13) berakhir
