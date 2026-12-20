@@ -40,6 +40,8 @@ export interface HudAlertSummary {
   brokenLampCount: number;
   dueCount: number;
   staffStrikeCount: number;
+  laundryDoneCount: number;
+  laundryWaitingCount: number;
   key: string;
 }
 
@@ -58,7 +60,12 @@ export function isRivalSomadAtGate(
 
 export function computeHudAlerts(
   state: Pick<GameState, 'rooms' | 'prospectiveTenant' | 'ojolOrder'> &
-    Partial<Pick<GameState, 'story' | 'upgrades' | 'rating' | 'buDewiOrder' | 'day' | 'risk' | 'staffHired' | 'laundryStaffHired'>>
+    Partial<
+      Pick<
+        GameState,
+        'story' | 'upgrades' | 'rating' | 'buDewiOrder' | 'day' | 'risk' | 'staffHired' | 'laundryStaffHired' | 'laundry'
+      >
+    >
 ): HudAlertSummary {
   const complaintCount = state.rooms.filter(
     (r: RoomState) => Boolean(r.tenant?.complaint && !r.tenant.complaint.resolved)
@@ -91,6 +98,22 @@ export function computeHudAlerts(
     if (state.staffHired && isStaffOnStrike(strikeState, 'ujang', state.day)) staffStrikeCount += 1;
     if (state.laundryStaffHired && isStaffOnStrike(strikeState, 'rini', state.day)) staffStrikeCount += 1;
   }
+  let laundryDoneCount = 0;
+  let laundryWaitingCount = 0;
+  if (state.laundry) {
+    for (let i = 0; i < state.laundry.machines.length; i++) {
+      if (state.laundry.machines[i].status === 'done') laundryDoneCount += 1;
+    }
+    for (let i = 0; i < state.laundry.customers.length; i++) {
+      const cStatus = state.laundry.customers[i].status;
+      if (cStatus === 'waiting_dropoff' || cStatus === 'waiting_pickup') {
+        laundryWaitingCount += 1;
+      }
+    }
+  }
+  const baseKey = `${hasProspective ? 1 : 0}|${hasOjol ? 1 : 0}|${hasRival ? 1 : 0}|${buDewiStatus}|${complaintCount}|${brokenLampCount}|${dueCount}|${staffStrikeCount}`;
+  const laundryKeySuffix =
+    laundryDoneCount > 0 || laundryWaitingCount > 0 ? `|L${laundryDoneCount}:${laundryWaitingCount}` : '';
   return {
     hasProspective,
     hasOjol,
@@ -100,6 +123,8 @@ export function computeHudAlerts(
     brokenLampCount,
     dueCount,
     staffStrikeCount,
-    key: `${hasProspective ? 1 : 0}|${hasOjol ? 1 : 0}|${hasRival ? 1 : 0}|${buDewiStatus}|${complaintCount}|${brokenLampCount}|${dueCount}|${staffStrikeCount}`,
+    laundryDoneCount,
+    laundryWaitingCount,
+    key: `${baseKey}${laundryKeySuffix}`,
   };
 }

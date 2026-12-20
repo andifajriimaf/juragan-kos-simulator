@@ -230,6 +230,22 @@ export class SoundEffects {
     this.core.tone(880.0, 0.22, 'sine', 0.11, 0.16, undefined, false, 3000, 'sfx', 0.08, 0.005, true);
   }
 
+  /** Bunyi petik panen segar (gesekan daun halus + pop ceria masuk Tas). */
+  playHarvestPop() {
+    triggerHaptic('light');
+    this.core.noiseBurst(0.065, 0.085, 'highpass', 2400, 1.1, 0);
+    this.core.tone(420, 0.075, 'sine', 0.11, 0.01, 760, false, 2400, 'sfx', -0.08, 0.004, true);
+    this.core.tone(660, 0.11, 'triangle', 0.105, 0.065, 990, false, 2800, 'sfx', 0.08, 0.004, true);
+  }
+
+  /** Bel selesai mesin cuci Laundry yang lembut dan mudah dikenali dari jauh. */
+  playLaundryDone() {
+    triggerHaptic('light');
+    this.core.tone(659.25, 0.16, 'sine', 0.11, 0, undefined, false, 3200, 'sfx', -0.08, 0.005, true);
+    this.core.tone(880.0, 0.22, 'sine', 0.12, 0.11, undefined, false, 3400, 'sfx', 0.06, 0.005, true);
+    this.core.tone(1318.5, 0.26, 'triangle', 0.075, 0.2, undefined, false, 3800, 'sfx', 0.1, 0.006, true);
+  }
+
   /**
    * Guntur lembut prosedural dari AudioCore. `distance` 0..1: 0 = dekat (lebih
    * keras, crack singkat, jeda pendek), 1 = jauh (lirih, gemuruh dalam, jeda lama).

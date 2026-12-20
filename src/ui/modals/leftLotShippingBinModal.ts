@@ -151,9 +151,8 @@ export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): 
       ? `<div style="display:flex;flex-direction:column;gap:6px;padding:8px 9px;border-radius:10px;background:#f0f9ff;border:1px solid #bae6fd;font-size:12px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
             <span>🎒 Di Tas siap setor: <b>${totalShippable} item</b> (${bag.used}/${bag.capacity})</span>
-            <button id="btn-shipping-deposit-bag" class="btn-primary" style="padding:5px 9px;font-size:11.5px;white-space:nowrap;">📦 Setor Semua Hasil Panen & Ikan dari Tas</button>
           </div>
-          <div style="display:flex;flex-direction:column;gap:4px;max-height:95px;overflow-y:auto;">
+          <div style="display:flex;flex-direction:column;gap:4px;max-height:110px;overflow-y:auto;">
             ${bagRows.join('')}
           </div>
         </div>`
@@ -173,9 +172,14 @@ export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): 
         </div>
         ${bagDepositHtml}
         ${itemsHtml}
-        <div style="display:flex;gap:8px;">
-          ${host.openBagModal ? `<button id="btn-shipping-open-bag" class="btn-secondary" style="flex:1;">🎒 Buka Tas (${bag.used}/${bag.capacity})</button>` : ''}
-          <button id="btn-shipping-bin-close" class="btn-primary" style="flex:1;">Sip, Tutup</button>
+        <div class="modal-sticky-footer">
+          ${
+            totalShippable > 0
+              ? `<button id="btn-shipping-deposit-bag" class="btn-primary modal-touch-btn" style="flex:1 1 100%;">📦 Setor Semua dari Tas (${totalShippable})</button>`
+              : ''
+          }
+          ${host.openBagModal ? `<button id="btn-shipping-open-bag" class="btn-secondary modal-touch-btn" style="flex:1;">🎒 Tas (${bag.used}/${bag.capacity})</button>` : ''}
+          <button id="btn-shipping-bin-close" class="btn-secondary modal-touch-btn" style="flex:1;">Tutup</button>
         </div>
       </div>
     `

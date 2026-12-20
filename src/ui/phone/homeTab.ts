@@ -37,7 +37,7 @@ const dismissedAppTipsInSession = new Set<string>();
 
 /** Tips kontekstual singkat yang tampil 1× saat pemain pertama kali membuka aplikasi tertentu. */
 export const PHONE_APP_TIPS: Readonly<Record<string, { title: string; desc: string }>> = {
-  wa: { title: 'Tips WhatsApp', desc: 'Ketuk chat untuk membalas cepat, terima titipan warung, atau tangani keluhan anak kos.' },
+  wa: { title: 'Tips WhatsApp', desc: 'Ketuk chat untuk membalas cepat, bantu pesanan penghuni, atau tangani keluhan anak kos.' },
   calendar: { title: 'Tips Kalender', desc: 'Ketuk tanggal untuk melihat jadwal jatuh tempo sewa, acara RT, dan pergantian musim.' },
   billing: { title: 'Tips Tagihan', desc: 'Kirim pengingat WA sekali ketuk ke penghuni yang jatuh tempo agar sewa cepat cair.' },
   rooms: { title: 'Tips Kamar Kos', desc: 'Pantau kebersihan, fasilitas, dan tarif sewa kamar. Gunakan filter di atas untuk cari cepat.' },

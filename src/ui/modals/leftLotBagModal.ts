@@ -173,8 +173,8 @@ export function openLeftLotBagModal(host: LeftLotBagModalHost): void {
 
     const upgradeCardHtml = bag.nextLevel
       ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:9px;background:#fffbeb;border:1px solid #fcd34d;margin-bottom:8px;font-size:11.5px;color:#92400e;">
-          <span>Ingin muat lebih banyak? <b>${bag.nextLevel.name}</b> (${bag.nextLevel.capacity} slot) tersedia di Toko Online (${formatRp(bag.nextLevel.price)}).</span>
-          <button id="bag-open-shop" class="btn-primary" style="padding:5px 9px;font-size:11px;white-space:nowrap;">🛒 Toko</button>
+          <span>Ingin muat lebih banyak? <b>${bag.nextLevel.name}</b> (${bag.nextLevel.capacity} slot) tersedia di <b>Toko Pancing &amp; Tas Pasar RT 04</b> (${formatRp(bag.nextLevel.price)}).</span>
+          <button id="bag-open-shop" class="btn-primary modal-touch-btn" style="white-space:nowrap;">🏪 Pasar RT 04</button>
         </div>`
       : '';
 
@@ -193,13 +193,13 @@ export function openLeftLotBagModal(host: LeftLotBagModalHost): void {
       </div>
       ${upgradeCardHtml}
       ${rowsHtml}
-      <div style="display:flex;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap;">
+      <div class="modal-sticky-footer">
         ${
           totalShippable > 0
-            ? `<button id="bag-ship-all" class="btn-primary" style="padding:7px 11px;font-size:12px;">📦 Setor Semua Hasil Panen & Ikan (${totalShippable})</button>`
+            ? `<button id="bag-ship-all" class="btn-primary modal-touch-btn" style="flex:1 1 auto;">📦 Setor Semua (${totalShippable})</button>`
             : '<span></span>'
         }
-        <button id="bag-close" class="btn-secondary" style="padding:7px 12px;font-size:12px;">Tutup</button>
+        <button id="bag-close" class="btn-secondary modal-touch-btn">Tutup</button>
       </div>
     `;
 

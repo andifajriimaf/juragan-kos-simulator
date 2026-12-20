@@ -81,6 +81,7 @@ function advanceLaundryMachines(host: LaundryTickHost, laundry: ReturnType<Laund
       if (m.progress >= 1) {
         m.progress = 1;
         m.status = 'done';
+        sfx.playLaundryDone();
         flags.needsSync = true;
       }
     }

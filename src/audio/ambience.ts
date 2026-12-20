@@ -1,11 +1,14 @@
 import type { AudioCore, FootstepSurface } from './core.ts';
 
+export type AmbienceZone = 'kos' | 'left_lot' | 'market';
+
 /** Weather/time-of-day ambience: rain loop, footsteps, nature and neighborhood sounds, passing traffic. */
 export class AmbiencePlayer {
   timeOfDay = 8;
   isRaining = false;
   isSnowing = false;
   private isIndoors = false;
+  private zone: AmbienceZone = 'kos';
 
   // Continuous rain/snow ambience nodes (dual-layer filtered patter + soft drizzle)
   private rainSource: AudioBufferSourceNode | null = null;
@@ -21,6 +24,7 @@ export class AmbiencePlayer {
   private cicadaCooldown = 4.5;
   private breezeCooldown = 9.0;
   private waterTrickleCooldown = 7.5;
+  private marketChatterCooldown = 4.2;
   private rainDropCooldown = 1.4;
   private winterWindCooldown = 5.0;
   private baksoCooldown = 16.0;
@@ -108,9 +112,11 @@ export class AmbiencePlayer {
     isIndoors: boolean,
     surface: FootstepSurface,
     moveSpeedRatio = 1,
-    timeSpeed = 1
+    timeSpeed = 1,
+    zone: AmbienceZone = 'kos'
   ) {
     this.timeOfDay = timeOfDay;
+    this.zone = zone;
     const rainingNow = weather === 'rain';
     const snowingNow = weather === 'snow';
     if (rainingNow !== this.isRaining || snowingNow !== this.isSnowing || isIndoors !== this.isIndoors) {
@@ -198,8 +204,9 @@ export class AmbiencePlayer {
       if (!isIndoors) {
         this.waterTrickleCooldown -= dt;
         if (this.waterTrickleCooldown <= 0) {
-          this.waterTrickleCooldown = 6.5 + Math.random() * 6.0;
-          this.playWaterTrickle();
+          this.waterTrickleCooldown =
+            this.zone === 'left_lot' ? 3.1 + Math.random() * 2.8 : 6.5 + Math.random() * 6.0;
+          this.playWaterTrickle(this.zone === 'left_lot' ? 1.45 : 1.0);
         }
       }
     } else if (timeOfDay >= 16.5 && timeOfDay < 18.5) {
@@ -244,6 +251,22 @@ export class AmbiencePlayer {
         if (this.rondaCooldown <= 0) {
           this.rondaCooldown = 28 + Math.random() * 20;
           this.playKentongan(indoorMul);
+        }
+      }
+    }
+    // Zone-specific ambient accents (pond trickle in Lahan Usaha & gentle stall bustle in Pasar RT 04)
+    if (!this.isRaining && !this.isSnowing && !isIndoors) {
+      if (this.zone === 'left_lot' && (timeOfDay >= 16.5 || timeOfDay < 5.3)) {
+        this.waterTrickleCooldown -= dt;
+        if (this.waterTrickleCooldown <= 0) {
+          this.waterTrickleCooldown = 3.8 + Math.random() * 3.4;
+          this.playWaterTrickle(1.25);
+        }
+      } else if (this.zone === 'market' && timeOfDay >= 6.0 && timeOfDay < 21.0) {
+        this.marketChatterCooldown -= dt;
+        if (this.marketChatterCooldown <= 0) {
+          this.marketChatterCooldown = 3.6 + Math.random() * 3.4;
+          this.playMarketChatter(indoorMul);
         }
       }
     }
@@ -491,12 +514,24 @@ export class AmbiencePlayer {
   }
 
   /** Subtle outdoor garden pond / fountain water trickle */
-  private playWaterTrickle() {
+  private playWaterTrickle(volMul = 1) {
     if (!this.core.ctx || this.core.settings.muted) return;
     const pan = (Math.random() * 2 - 1) * 0.45;
-    this.core.noiseBurst(0.45, 0.015, 'bandpass', 1450, 1.6, 0, false, 'ambience', pan);
+    this.core.noiseBurst(0.45, 0.015 * volMul, 'bandpass', 1450, 1.6, 0, false, 'ambience', pan);
     const f = 760 + Math.random() * 340;
-    this.core.tone(f, 0.06, 'sine', 0.011, 0.08, f * 1.28, false, 2200, 'ambience', pan, 0.005, false);
-    this.core.tone(f * 1.18, 0.06, 'sine', 0.009, 0.2, f * 1.45, false, 2400, 'ambience', pan, 0.005, false);
+    this.core.tone(f, 0.06, 'sine', 0.011 * volMul, 0.08, f * 1.28, false, 2200, 'ambience', pan, 0.005, false);
+    this.core.tone(f * 1.18, 0.06, 'sine', 0.009 * volMul, 0.2, f * 1.45, false, 2400, 'ambience', pan, 0.005, false);
+  }
+
+  /** Gentle kampung market stall murmur + occasional soft brass stall clink */
+  private playMarketChatter(volMul = 1) {
+    if (!this.core.ctx || this.core.settings.muted) return;
+    const pan = (Math.random() * 2 - 1) * 0.55;
+    this.core.noiseBurst(0.55, 0.016 * volMul, 'bandpass', 620 + Math.random() * 260, 2.2, 0, false, 'ambience', pan);
+    this.core.noiseBurst(0.38, 0.012 * volMul, 'bandpass', 980 + Math.random() * 320, 2.6, 0.14, false, 'ambience', -pan * 0.7);
+    if (Math.random() < 0.45) {
+      const bellFreq = 1180 + Math.random() * 260;
+      this.core.tone(bellFreq, 0.12, 'triangle', 0.011 * volMul, 0.08, undefined, false, 2800, 'ambience', pan * 0.6, 0.006, false);
+    }
   }
 }

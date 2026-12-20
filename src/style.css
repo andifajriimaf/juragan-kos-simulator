@@ -285,6 +285,43 @@ button, input, select, textarea {
 #hud-left-stack:has(.hud-tour-highlight) {
   z-index: 125 !important;
 }
+.hud-zone-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.24);
+  user-select: none;
+}
+.hud-zone-pill[data-zone="left_lot"] {
+  background: rgba(20, 83, 45, 0.88);
+  border-color: rgba(134, 239, 172, 0.55);
+  color: #dcfce7;
+}
+.hud-zone-pill[data-zone="market"] {
+  background: rgba(146, 64, 14, 0.9);
+  border-color: rgba(253, 224, 71, 0.6);
+  color: #fef3c7;
+}
+.dock-bag-btn[data-bag-state="warn"] {
+  background: rgba(180, 83, 9, 0.92) !important;
+  border-color: rgba(253, 224, 71, 0.72) !important;
+  color: #fef3c7 !important;
+}
+.dock-bag-btn[data-bag-state="full"] {
+  background: rgba(185, 28, 28, 0.94) !important;
+  border-color: rgba(254, 202, 202, 0.78) !important;
+  color: #fee2e2 !important;
+}
 #hud-objective {
   max-width: 100%;
   background: rgba(24, 18, 15, 0.78);
@@ -8750,6 +8787,84 @@ body.cutscene-locked #hud-alerts { display: none !important; }
 .hud-alert-pill.ojol { background: rgba(14, 116, 144, 0.88); border-color: rgba(103, 232, 249, 0.55); }
 .hud-alert-pill.complaint { background: rgba(185, 28, 28, 0.88); border-color: rgba(252, 165, 165, 0.55); }
 .hud-alert-pill.due { background: rgba(180, 83, 9, 0.9); border-color: rgba(253, 224, 71, 0.55); }
+.hud-alert-pill.laundry { background: rgba(3, 105, 161, 0.92); border-color: rgba(125, 211, 252, 0.68); }
+
+/* Touch-friendly action buttons (40–44px) & sticky footer for Market, Bag, and Shipping Bin modals */
+#modal-body .modal-touch-btn,
+#modal-body .market-buy-seed,
+#modal-body .market-buy-fert,
+#modal-body [data-bag-act],
+#modal-body [data-ship-id],
+#modal-body [data-mkt-buy-furn],
+#modal-body [data-mkt-buy-upg],
+#modal-body [data-mkt-buy-plant],
+#modal-body [data-mkt-yard-decor],
+#modal-body [data-mkt-ext-paint],
+#modal-body [data-mkt-theme],
+#modal-body [data-mkt-adopt-pet],
+#modal-body #bag-ship-all,
+#modal-body #bag-close,
+#modal-body #bag-open-shop,
+#modal-body #btn-shipping-deposit-bag,
+#modal-body #btn-shipping-open-bag,
+#modal-body #btn-shipping-bin-close,
+#modal-body #btn-market-seed-close,
+#modal-body #btn-market-fish-close,
+#modal-body #btn-market-cat-close,
+#modal-body #btn-buy-rod-starter,
+#modal-body #btn-buy-rod-pro,
+#modal-body #btn-market-upgrade-bag,
+#modal-body #btn-mkt-sprinkler {
+  min-height: 42px;
+  padding: 8px 12px !important;
+  font-size: 12px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.modal-sticky-footer {
+  position: sticky;
+  bottom: -2px;
+  z-index: 6;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding: 8px 0 4px;
+  border-top: 1px solid #e7e5e4;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), #ffffff 28%);
+}
+@media (max-height: 420px) {
+  #modal-body .modal-touch-btn,
+  #modal-body .market-buy-seed,
+  #modal-body .market-buy-fert,
+  #modal-body [data-bag-act],
+  #modal-body [data-ship-id],
+  #modal-body [data-mkt-buy-furn],
+  #modal-body [data-mkt-buy-upg],
+  #modal-body [data-mkt-buy-plant],
+  #modal-body [data-mkt-yard-decor],
+  #modal-body [data-mkt-ext-paint],
+  #modal-body [data-mkt-theme],
+  #modal-body [data-mkt-adopt-pet],
+  #modal-body #bag-ship-all,
+  #modal-body #bag-close,
+  #modal-body #bag-open-shop,
+  #modal-body #btn-shipping-deposit-bag,
+  #modal-body #btn-shipping-open-bag,
+  #modal-body #btn-shipping-bin-close,
+  #modal-body #btn-market-seed-close,
+  #modal-body #btn-market-fish-close,
+  #modal-body #btn-market-cat-close,
+  #modal-body #btn-buy-rod-starter,
+  #modal-body #btn-buy-rod-pro,
+  #modal-body #btn-market-upgrade-bag,
+  #modal-body #btn-mkt-sprinkler {
+    min-height: 40px;
+  }
+}
 
 /* ── Smooth Sleep Fade Overlay ───────────────────────────── */
 .sleep-fade-overlay {

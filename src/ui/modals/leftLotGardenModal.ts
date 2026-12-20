@@ -270,7 +270,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       host.toast(res.reason ?? 'Gagal memanen ke Tas.', 'warn');
       return;
     }
-    sfx.playPlace();
+    sfx.playHarvestPop();
     playActionJuice({ text: `🎒 +Panen ${res.crop?.name ?? 'Sayur'}`, tone: 'harvest' });
     host.syncGardenVisuals();
     host.playGardenAnim?.('harvest', plotIndex, cropAnimColorHex(res.crop?.id));

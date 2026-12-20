@@ -21,6 +21,7 @@ export interface HudBindingsHost {
 
   toast(msg: string, variant?: 'ok' | 'warn' | 'danger'): void;
   openPhone(): void;
+  openBagModal?: () => void;
   setCameraPanelOpen(open: boolean): void;
   toggleCameraMode(): 'third_person' | 'isometric';
   togglePhotoMode(): void;
@@ -49,6 +50,12 @@ export function bindMainHudButtons(host: HudBindingsHost): void {
   document.getElementById('btn-phone')!.addEventListener('click', () => {
     sfx.playClick();
     host.openPhone();
+  });
+
+  document.getElementById('btn-hud-bag')?.addEventListener('click', () => {
+    if (host.pakRtIntroLocked) return;
+    sfx.playClick();
+    host.openBagModal?.();
   });
 
   document.getElementById('btn-cam-menu')?.addEventListener('click', () => {

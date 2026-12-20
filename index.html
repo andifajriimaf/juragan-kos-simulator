@@ -193,8 +193,9 @@
     </div>
   </header>
 
-  <!-- Compact Objective Pill + Alert Chips Stack (Top-Left below topbar, never overlaps) -->
+  <!-- Compact Zone Badge + Objective Pill + Alert Chips Stack (Top-Left below topbar, never overlaps) -->
   <div id="hud-left-stack">
+    <div id="hud-zone-badge" class="hud-zone-pill" data-zone="kos" aria-live="polite">📍 KosKita</div>
     <div id="hud-objective" role="button" tabindex="0" aria-label="Buka detail misi saat ini">
       <span class="obj-dot"></span>
       <span id="obj-text">Bersihkan sampah di halaman, lalu wawancara calon anak kos di gerbang.</span>
@@ -274,6 +275,7 @@
 
   <!-- Bottom-Right Sleek Action Dock (Warung Life style) -->
   <nav id="hud-dock" aria-label="Aksi cepat">
+    <button id="btn-hud-bag" class="dock-btn dock-bag-btn" type="button" data-bag-state="ok" title="Buka Tas Panen &amp; Ikan" aria-label="Buka Tas Panen dan Ikan"><span class="dock-ico" aria-hidden="true">🎒</span><span id="hud-bag-val">0/10</span></button>
     <button id="btn-cam-menu" class="dock-btn" type="button" aria-expanded="false" aria-controls="camera-panel" title="Kamera &amp; Foto" aria-label="Buka tutup kontrol kamera dan foto"><span class="dock-ico" aria-hidden="true">🎥</span><span>Kamera</span></button>
     <button id="btn-sleep" class="dock-btn dock-accent" title="Lanjut Hari Berikutnya" aria-label="Tidur, lanjut hari"><span class="dock-ico" aria-hidden="true">🌙</span><span>Tidur</span></button>
   </nav>
