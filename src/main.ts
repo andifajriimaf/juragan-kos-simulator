@@ -4059,9 +4059,7 @@ class JuraganKosGame {
   }
 
   private openBagUpgradeShop() {
-    this.phone.renovasiFilter = 'fasilitas';
-    this.openPhone('renovasi');
-    this.phone.refresh(this.state);
+    openMarketFishingShopModal(this.marketShopHost());
   }
 
   private leftLotBagHost(): LeftLotBagModalHost {
