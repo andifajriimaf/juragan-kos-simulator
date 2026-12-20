@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
-import { ProceduralEnvMap } from './world/proceduralEnvMap';
+import { ProceduralEnvMap, syncSceneMetalnessFallback } from './world/proceduralEnvMap';
 import { LeftLotZone } from './world/sideZone/leftLotScene';
 import { advanceLeftLotGardenDay, ensureLeftLotGarden } from './game/sideZone/gardenRules';
 import { ensureLeftLotShippingBin } from './game/sideZone/shippingBinRules';
@@ -542,6 +542,9 @@ class JuraganKosGame {
       this.toast('Tampilan 3D terputus sementara (RAM HP penuh) — memulihkan otomatis...', 'warn');
     }, { signal: this.uiAbort.signal });
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.world.scene.environment = null;
+      this.proceduralEnv.dispose();
+      this.rebuildEnvironmentMap(true);
       this.world.syncState(this.state);
       this.renderer.render(this.scene(), this.camera);
       this.toast('Tampilan 3D berhasil dipulihkan!', 'ok');
@@ -581,10 +584,12 @@ class JuraganKosGame {
     }
     this.graphicsLite = savedGfx ? savedGfx === 'lite' : this.isAndroidDevice;
     this.applyGraphicsPreset(this.graphicsLite, false);
-    // Procedural HDRI Sky Environment Map via PMREMGenerator (deferred after first frame so boot loader stays smooth; skip on Android GPUs)
-    if (!this.isAndroidDevice || !this.graphicsLite) {
-      window.setTimeout(() => this.rebuildEnvironmentMap(), 150);
-    }
+    // Sebelum PMREM selesai dibangun, clamp metalness tinggi agar material logam tidak sempat gelap.
+    syncSceneMetalnessFallback(this.world.scene);
+    // Procedural HDRI Sky Environment Map via PMREMGenerator (deferred after first frame so boot loader stays smooth).
+    // Di graphicsLite/Android tetap dibangun 1× (di-cache, tanpa refresh per-frame di maybeRefreshEnvironmentMap)
+    // supaya material logam tetap mendapat refleksi langit & tidak pernah tampil hitam pekat.
+    window.setTimeout(() => this.rebuildEnvironmentMap(), 150);
   }
 
   // ── Environment map dinamis (PMREM prosedural ringan) ─────────────────────
@@ -595,15 +600,19 @@ class JuraganKosGame {
    * Bangun (atau bangun ulang) environment map dari warna langit, pantulan tanah, & arah
    * matahari saat ini, supaya pantulan di kayu/keramik/air/logam ikut berubah alami.
    */
-  private rebuildEnvironmentMap(): void {
+  private rebuildEnvironmentMap(force = false): void {
     try {
-      const tex = this.proceduralEnv.rebuild(this.renderer, this.world.getSkyEnv());
-      if (tex) {
-        this.world.scene.environment = tex;
+      if (force) {
+        this.proceduralEnv.dispose();
       }
+      const tex = this.proceduralEnv.rebuild(this.renderer, this.world.getSkyEnv());
+      this.world.scene.environment = tex ?? null;
       // environmentIntensity diatur weatherSkySystem (mengikuti fase & kekuatan matahari).
     } catch {
+      this.world.scene.environment = null;
       // Fallback safely on restricted WebGL contexts
+    } finally {
+      syncSceneMetalnessFallback(this.world.scene);
     }
   }
 
@@ -1529,6 +1538,9 @@ class JuraganKosGame {
       this.titleScreenFrozen = false;
       this.modalOpen = false;
       this.started = true;
+      // Di mode Lite, envMap saat layar judul masih merekam sunset menu; bangun ulang sekali
+      // setelah frame gameplay pertama memperbarui langit sesuai jam in-game.
+      window.setTimeout(() => this.rebuildEnvironmentMap(), 120);
       this.elPauseOverlay.classList.add('hidden');
       this.elStartOverlay.classList.add('hidden');
       // Ingat pilihan preset jarak kamera dari save (langsung pas, tanpa animasi).
@@ -2881,6 +2893,8 @@ class JuraganKosGame {
     // Kembali ke grafis standar setelah boot: environment map dinamis dibangun lagi.
     if (!lite && this.bootLoaderDismissed) {
       this.rebuildEnvironmentMap();
+    } else {
+      syncSceneMetalnessFallback(this.world.scene);
     }
     this.world.setGraphicsLite(lite);
     if (showToast) {
@@ -4767,6 +4781,13 @@ class JuraganKosGame {
     sfx.setDucking(true);
     this.hasExistingSave = true;
     syncReturnToTitleDom(this.state, this.elStartOverlay);
+    // Kembalikan refleksi sunset layar judul (cache hit di ProceduralEnvMap) untuk mode Lite juga.
+    window.setTimeout(() => {
+      if (!this.started) {
+        this.rebuildEnvironmentMap();
+        if (this.titleScreenFrozen) this.renderScene();
+      }
+    }, 120);
   }
 
   private expandedStoryLevels = new Set<number>();

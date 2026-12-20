@@ -727,16 +727,21 @@ export class KosWorld {
         uniform float lightningPower;
         varying vec3 vPos;
         void main() {
-          vec3 dir = normalize(vPos);
+          float vLen = length(vPos);
+          vec3 dir = vLen > 1e-5 ? vPos / vLen : vec3(0.0, 1.0, 0.0);
           float h = clamp(dir.y, 0.0, 1.0);
-          vec3 col = mix(horizonColor, topColor, pow(h, 0.54));
+          float hSafe = max(h, 1e-4);
+          vec3 col = mix(horizonColor, topColor, pow(hSafe, 0.54));
           // Pita kabut atmosfer halus di dekat cakrawala + pendar Mie di sekitar matahari
+          // Guard pow(0.0, y) agar tidak menghasilkan NaN pada GPU Metal/Adreno/Mali.
           float horizonBand = exp(-h * 7.5);
           float sd = max(dot(dir, sunDir), 0.0);
+          float sdSafe = max(sd, 1e-4);
+          float sdMask = step(1e-4, sd);
           col += horizonColor * horizonBand * 0.14 * (0.35 + 0.65 * sunStrength);
-          col += vec3(1.0, 0.94, 0.80) * pow(sd, 128.0) * 1.45 * sunStrength;
-          col += vec3(1.0, 0.86, 0.64) * pow(sd, 10.0) * 0.28 * sunStrength;
-          col += vec3(1.0, 0.78, 0.52) * pow(sd, 3.0) * horizonBand * 0.22 * sunStrength;
+          col += vec3(1.0, 0.94, 0.80) * (pow(sdSafe, 128.0) * sdMask) * 1.45 * sunStrength;
+          col += vec3(1.0, 0.86, 0.64) * (pow(sdSafe, 10.0) * sdMask) * 0.28 * sunStrength;
+          col += vec3(1.0, 0.78, 0.52) * (pow(sdSafe, 3.0) * sdMask) * horizonBand * 0.22 * sunStrength;
           // Bintang malam halus (aktif otomatis saat langit gelap & matahari terbenam)
           float skyLuma = dot(topColor, vec3(0.299, 0.587, 0.114));
           float nightMask = smoothstep(0.18, 0.04, skyLuma) * smoothstep(0.12, 0.45, h) * (1.0 - clamp(sunStrength, 0.0, 1.0));
@@ -751,7 +756,10 @@ export class KosWorld {
             col = mix(col, horizonColor * 0.78, clamp(-dir.y * 4.0, 0.0, 1.0));
           }
           float ld = max(dot(dir, lightningDir), 0.0);
-          col += vec3(0.78, 0.86, 1.0) * (pow(ld, 22.0) * 1.8 + 0.22) * lightningPower;
+          float ldSafe = max(ld, 1e-4);
+          float ldMask = step(1e-4, ld);
+          col += vec3(0.78, 0.86, 1.0) * (pow(ldSafe, 22.0) * ldMask * 1.8 + 0.22) * lightningPower;
+          col = clamp(col, vec3(0.0), vec3(4.0));
           gl_FragColor = vec4(col, 1.0);
         }
       `,
