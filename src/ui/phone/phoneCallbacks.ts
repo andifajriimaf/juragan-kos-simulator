@@ -354,8 +354,8 @@ function phoneShopCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
       const item = FURNITURE_CATALOG.find((c) => c.id === id);
       const room = host.state.rooms[roomIdx];
       if (!item || !room || room.furniture[id]) return;
-      if (hasPendingOnlineOrder(host.state, 'furniture', id)) {
-        host.toast(`📦 ${item.name} sudah dipesan online — kurir antar besok pagi!`, 'warn');
+      if (hasPendingOnlineOrder(host.state, 'furniture', id, roomIdx)) {
+        host.toast(`📦 ${item.name} untuk K.${room.id} sudah dipesan online — kurir antar besok pagi!`, 'warn');
         return;
       }
       const quote = computeOnlinePrice(item.price);
@@ -392,7 +392,7 @@ function phoneShopCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
         host.toast('Simpan modal untuk beli Kasur dulu ya Juragan, supaya kamar pertama bisa langsung disewa!', 'warn');
         return;
       }
-      const orderRes = orderFurnitureOnline(host.state, id, 1);
+      const orderRes = orderFurnitureOnline(host.state, id, 1, roomIdx);
       if (!orderRes.ok) {
         sfx.playAlert();
         host.toast(orderRes.reason ?? 'Gagal memesan barang.', 'warn');

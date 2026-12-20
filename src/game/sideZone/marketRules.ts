@@ -84,6 +84,10 @@ export function ensurePendingOnlineOrders(state: GameState): PendingOnlineOrder[
     const basePrice = typeof raw.basePrice === 'number' && Number.isFinite(raw.basePrice) ? Math.max(0, Math.round(raw.basePrice)) : 0;
     const shippingFee = typeof raw.shippingFee === 'number' && Number.isFinite(raw.shippingFee) ? Math.max(0, Math.round(raw.shippingFee)) : 0;
     const orderedDay = typeof raw.orderedDay === 'number' && Number.isFinite(raw.orderedDay) ? Math.max(1, Math.floor(raw.orderedDay)) : state.day;
+    const roomIndex =
+      typeof raw.roomIndex === 'number' && Number.isFinite(raw.roomIndex) && raw.roomIndex >= 0
+        ? Math.floor(raw.roomIndex)
+        : undefined;
     cleaned.push({
       id: typeof raw.id === 'string' && raw.id ? raw.id : `ord_${orderedDay}_${i}`,
       kind: raw.kind,
@@ -93,23 +97,26 @@ export function ensurePendingOnlineOrders(state: GameState): PendingOnlineOrder[
       basePrice,
       shippingFee,
       orderedDay,
+      ...(roomIndex !== undefined ? { roomIndex } : {}),
     });
   }
   state.pendingOnlineOrders = cleaned;
   return state.pendingOnlineOrders;
 }
 
-/** Cek apakah item tertentu sudah memiliki pesanan online pending menuju besok pagi. */
+/** Cek apakah item tertentu sudah memiliki pesanan online pending (opsional per `roomIndex`). */
 export function hasPendingOnlineOrder(
   state: GameState,
   kind: 'furniture' | 'plant',
-  itemId: string
+  itemId: string,
+  roomIndex?: number
 ): boolean {
   const list = state.pendingOnlineOrders;
   if (!Array.isArray(list) || list.length === 0) return false;
   for (let i = 0; i < list.length; i++) {
     const o = list[i];
-    if (o && o.kind === kind && o.itemId === itemId) return true;
+    if (!o || o.kind !== kind || o.itemId !== itemId) continue;
+    if (roomIndex === undefined || o.roomIndex === roomIndex) return true;
   }
   return false;
 }
@@ -154,7 +161,8 @@ export function buyFurnitureInMarket(
 export function orderFurnitureOnline(
   state: GameState,
   id: FurnitureType,
-  quantity = 1
+  quantity = 1,
+  roomIndex?: number
 ): OnlineOrderResult {
   const spec = FURNITURE_CATALOG.find((c) => c.id === id);
   if (!spec) return { ok: false, reason: 'Barang tidak ditemukan di katalog.' };
@@ -178,6 +186,9 @@ export function orderFurnitureOnline(
     basePrice: quote.basePrice,
     shippingFee: state.testMode ? 0 : quote.shippingFee,
     orderedDay: state.day,
+    ...(typeof roomIndex === 'number' && Number.isFinite(roomIndex) && roomIndex >= 0
+      ? { roomIndex: Math.floor(roomIndex) }
+      : {}),
   });
   return {
     ok: true,

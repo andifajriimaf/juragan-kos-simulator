@@ -578,6 +578,8 @@ export interface PendingOnlineOrder {
   readonly basePrice: number;
   readonly shippingFee: number;
   readonly orderedDay: number;
+  /** Indeks kamar tujuan pesanan (opsional; dipakai mencegah double-tap per kamar tanpa memblokir kamar lain). */
+  readonly roomIndex?: number;
 }
 
 export interface GameState {

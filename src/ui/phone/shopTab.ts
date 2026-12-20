@@ -273,7 +273,7 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
                 let btnHtml = '';
                 if (stock > 0) {
                   btnHtml = `<button type="button" class="phone-shop-btn stock shop-grid-cta" data-shop-stock="${item.id}">Pasang (${stock})</button>`;
-                } else if (hasPendingOnlineOrder(st, 'furniture', item.id)) {
+                } else if (hasPendingOnlineOrder(st, 'furniture', item.id, shopRoomIdx)) {
                   btnHtml = `<button type="button" class="phone-shop-btn locked shop-grid-cta" disabled>📦 Dipesan (Besok)</button>`;
                 } else if (needsWaRequest) {
                   btnHtml = `<button type="button" class="phone-shop-btn locked shop-grid-cta" disabled>Tunggu Request WA</button>`;
