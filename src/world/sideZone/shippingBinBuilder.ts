@@ -144,14 +144,23 @@ export class ShippingBinBuilder {
     signBoard.castShadow = true;
     this.group.add(signBoard);
 
-    // Collider kotak + papan
-    this.colliders.push({
-      minX: BIN_X - 0.75,
-      maxX: BIN_X + signX + SHIPPING_BIN_LAYOUT.signHalfWidth + 0.08,
-      minZ: BIN_Z - 0.55,
-      maxZ: BIN_Z + 0.55,
-      floor: 1,
-    });
+    // Collider terpisah & pas badan untuk kotak kayu dan tiang papan (nol penghalang tak terlihat di depan papan)
+    this.colliders.push(
+      {
+        minX: BIN_X - 0.72,
+        maxX: BIN_X + 0.72,
+        minZ: BIN_Z - 0.52,
+        maxZ: BIN_Z + 0.52,
+        floor: 1,
+      },
+      {
+        minX: BIN_X + signX - SHIPPING_BIN_LAYOUT.signHalfWidth - 0.04,
+        maxX: BIN_X + signX + SHIPPING_BIN_LAYOUT.signHalfWidth + 0.04,
+        minZ: BIN_Z - 0.14,
+        maxZ: BIN_Z + 0.14,
+        floor: 1,
+      }
+    );
 
     // Trigger interaktif kotak kirim
     const triggerMat = new THREE.MeshBasicMaterial({ visible: false });
