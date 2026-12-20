@@ -149,4 +149,25 @@ describe('shippingBinRules (Kotak Kirim Lahan Kiri)', () => {
     assert.equal(bin.lastPayoutDay, 8);
     assert.equal(bin.lastPayoutAmount, expectedPayout);
   });
+
+  it('sanitasi label dari save impor membuang karakter HTML agar aman dari XSS', () => {
+    const st = makeStubState();
+    st.leftLotShippingBin = {
+      items: [
+        {
+          source: 'garden',
+          itemId: 'kangkung',
+          label: '<img src=x onerror=alert(1)>Kangkung',
+          basePrice: 40_000,
+          quantity: 1,
+        },
+      ],
+      totalShippedCount: 0,
+      totalShippedEarned: 0,
+    };
+    const cleaned = ensureLeftLotShippingBin(st);
+    assert.equal(cleaned.items.length, 1);
+    assert.ok(!cleaned.items[0].label.includes('<'));
+    assert.ok(!cleaned.items[0].label.includes('>'));
+  });
 });

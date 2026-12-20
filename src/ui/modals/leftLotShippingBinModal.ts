@@ -4,6 +4,7 @@
 
 import type { GameState } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
+import { escapeHtml } from '../html.ts';
 import {
   SHIPPING_BIN_BULK_THRESHOLD,
   calculateShippingBinPayout,
@@ -35,7 +36,7 @@ export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): 
         const lineTotal = it.basePrice * it.quantity;
         return `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;background:#ffffff;border:1px solid #e7e5e4;font-size:12.5px;">
-            <span>${icon} <b>${it.label}</b> ×${it.quantity}</span>
+            <span>${icon} <b>${escapeHtml(it.label)}</b> ×${it.quantity}</span>
             <span style="color:#57534e;">${formatRupiah(lineTotal)}</span>
           </div>
         `;

@@ -50,6 +50,10 @@ function isValidSource(src: unknown): src is ShippingBinSource {
   return src === 'garden' || src === 'fishing';
 }
 
+function sanitizeShippingLabel(raw: string): string {
+  return raw.replace(/[<>&"']/g, '').trim().slice(0, 60);
+}
+
 /** Pastikan `state.leftLotShippingBin` valid & aman terhadap save lama/impor. */
 export function ensureLeftLotShippingBin(state: GameState): LeftLotShippingBinState {
   if (!state.leftLotShippingBin || typeof state.leftLotShippingBin !== 'object') {
@@ -66,14 +70,16 @@ export function ensureLeftLotShippingBin(state: GameState): LeftLotShippingBinSt
       if (!it || typeof it !== 'object') continue;
       if (!isValidSource(it.source)) continue;
       if (typeof it.itemId !== 'string' || !it.itemId) continue;
-      if (typeof it.label !== 'string' || !it.label) continue;
+      if (typeof it.label !== 'string') continue;
+      const safeLabel = sanitizeShippingLabel(it.label);
+      if (!safeLabel) continue;
       if (!Number.isFinite(it.basePrice) || it.basePrice <= 0) continue;
       const qty = Math.floor(it.quantity);
       if (!Number.isFinite(qty) || qty <= 0) continue;
       clean.push({
         source: it.source,
         itemId: it.itemId,
-        label: it.label,
+        label: safeLabel,
         basePrice: Math.round(it.basePrice),
         quantity: qty,
       });
@@ -169,7 +175,8 @@ export function depositToShippingBin(
 ): ShippingBinDepositResult {
   const bin = ensureLeftLotShippingBin(state);
   const qty = Math.floor(quantity);
-  if (!isValidSource(source) || !itemId || !label || !Number.isFinite(basePrice) || basePrice <= 0 || qty <= 0) {
+  const safeLabel = typeof label === 'string' ? sanitizeShippingLabel(label) : '';
+  if (!isValidSource(source) || !itemId || !safeLabel || !Number.isFinite(basePrice) || basePrice <= 0 || qty <= 0) {
     return {
       ok: false,
       reason: 'Barang tidak valid untuk dimasukkan ke Kotak Kirim.',
@@ -180,12 +187,12 @@ export function depositToShippingBin(
   if (existing) {
     existing.quantity += qty;
     existing.basePrice = Math.round(basePrice);
-    existing.label = label;
+    existing.label = safeLabel;
   } else {
     bin.items.push({
       source,
       itemId,
-      label,
+      label: safeLabel,
       basePrice: Math.round(basePrice),
       quantity: qty,
     });
