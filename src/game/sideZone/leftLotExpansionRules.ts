@@ -15,7 +15,7 @@ import { createDefaultRiskState } from '../save/saveState.ts';
 import { hasBagSpace } from './bagRules.ts';
 import { ensureLeftLotGarden, GARDEN_CROP_LIST } from './gardenRules.ts';
 import { depositToShippingBin } from './shippingBinRules.ts';
-import { FISHING_CATCH_LIST } from './fishingRules.ts';
+import { FISHING_CATCH_LIST, clampTrophyFishStock } from './fishingRules.ts';
 
 export type ExpansionSide = 'left' | 'right';
 export type ExpansionHarvestMode = 'bag' | 'shipping_bin' | 'warung_stock' | 'sell_quick';
@@ -732,6 +732,7 @@ export function processBagItemToArtisan(
       if (qty > 0) {
         if (qty - 1 > 0) fishStock[spec.id] = qty - 1;
         else delete fishStock[spec.id];
+        if (state.leftLotFishing) clampTrophyFishStock(state.leftLotFishing, spec.id);
         exp.harvestStock ??= {};
         exp.harvestStock.ikan_asap = (exp.harvestStock.ikan_asap ?? 0) + 1;
         return {

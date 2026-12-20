@@ -10,7 +10,7 @@ import type {
   GameState,
   GardenCropId,
 } from '../../types.ts';
-import { getFishBagStock } from './fishingRules.ts';
+import { clampTrophyFishStock, getFishBagStock } from './fishingRules.ts';
 import { getExpansionHarvestBagStock } from './leftLotExpansionRules.ts';
 import {
   GARDEN_CROPS,
@@ -271,6 +271,7 @@ export function fulfillCommunityOrder(state: GameState): CommunityOrderFulfillRe
       const left = Math.max(0, have - req.qty);
       if (left > 0) state.leftLotFishing.fishStock[fishId] = left;
       else delete state.leftLotFishing.fishStock[fishId];
+      clampTrophyFishStock(state.leftLotFishing, fishId);
     }
   }
 

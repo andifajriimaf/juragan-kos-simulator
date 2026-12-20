@@ -797,6 +797,16 @@ export function storeCatchInBag(state: GameState, catchId: FishingCatchId, weigh
  * Ambil ikan dari Tas pemain untuk ditaruh ke Kotak Kirim, stok Warung Pecel, atau bingkisan warga.
  * (Tidak ada jual instan dari tas — pencairan uang lewat Kotak Kirim / Warung).
  */
+/** Pastikan jumlah stok Ikan Babon tidak melebihi sisa stok ikan spesies terkait di Tas. */
+export function clampTrophyFishStock(f: LeftLotFishingState, catchId: FishingCatchId): void {
+  if (!f.trophyFishStock) return;
+  const remaining = Math.max(0, Math.floor(f.fishStock?.[catchId] ?? 0));
+  const curTrophy = Math.max(0, Math.floor(f.trophyFishStock[catchId] ?? 0));
+  const clamped = Math.min(curTrophy, remaining);
+  if (clamped > 0) f.trophyFishStock[catchId] = clamped;
+  else delete f.trophyFishStock[catchId];
+}
+
 export function consumeFishFromBag(
   state: GameState,
   catchId: FishingCatchId,
@@ -849,12 +859,14 @@ export function consumeFishFromBag(
     risk.warungSupplies = (risk.warungSupplies ?? 0) + added;
     stock[catchId] = available - amount;
     if (stock[catchId] <= 0) delete stock[catchId];
+    clampTrophyFishStock(f, catchId);
     return { ok: true, warungPortionsAdded: added, consumedCount: amount, catchSpec: spec };
   }
 
   // mode === 'gift'
   stock[catchId] = available - amount;
   if (stock[catchId] <= 0) delete stock[catchId];
+  clampTrophyFishStock(f, catchId);
   return { ok: true, consumedCount: amount, catchSpec: spec };
 }
 
