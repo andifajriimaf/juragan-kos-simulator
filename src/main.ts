@@ -5,6 +5,18 @@ import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { ProceduralEnvMap, syncSceneMetalnessFallback } from './world/proceduralEnvMap';
 import { LeftLotZone } from './world/sideZone/leftLotScene';
 import { advanceLeftLotGardenDay, ensureLeftLotGarden } from './game/sideZone/gardenRules';
+import {
+  canSleepNow,
+  EARLY_SLEEP_HOUR,
+  needsEarlySleepConfirmation,
+} from './game/core/sleepRules';
+import {
+  checkDailyLoginReward,
+  claimDailyLoginReward,
+  claimOfflineIncome,
+  computeOfflineIncome,
+  touchLastSeenTimestamp,
+} from './game/core/retentionRules';
 import { ensureLeftLotShippingBin } from './game/sideZone/shippingBinRules';
 import { advanceLeftLotExpansionDay, ensureLeftLotExpansion } from './game/sideZone/leftLotExpansionRules';
 import { upgradeBagInShop } from './game/sideZone/bagRules';
@@ -961,6 +973,7 @@ class JuraganKosGame {
   }
 
   private save() {
+    touchLastSeenTimestamp(this.state, Date.now());
     this.saveOrchestrator.save();
   }
 
@@ -1563,8 +1576,87 @@ class JuraganKosGame {
         this.startIntroCutscene();
       } else {
         this.toast(`Selamat datang, ${this.state.player.name}!`);
-        window.setTimeout(() => this.startHudOnboardingTour(), 450);
+        window.setTimeout(() => {
+          if (!this.maybeShowRetentionWelcomeModal()) {
+            this.startHudOnboardingTour();
+          }
+        }, 450);
       }
+  }
+
+  /** Tampilkan modal ringkas klaim Offline Income & Daily Login Streak (1×/hari) untuk pemain yang kembali. */
+  private maybeShowRetentionWelcomeModal(): boolean {
+    if (this.modalOpen || this.pakRtIntroLocked) return false;
+    const now = Date.now();
+    const offline = computeOfflineIncome(this.state, now);
+    const daily = checkDailyLoginReward(this.state, now);
+    if (!offline.eligible && !daily.canClaim) {
+      touchLastSeenTimestamp(this.state, now);
+      return false;
+    }
+
+    const blocks: string[] = [];
+    if (offline.eligible) {
+      const bizParts: string[] = [];
+      if (offline.occupiedRooms > 0) bizParts.push(`${offline.occupiedRooms} kamar terisi`);
+      if (offline.hasWarung) bizParts.push('Warung Bu Dewi');
+      if (offline.hasLaundry) bizParts.push('Laundry');
+      blocks.push(`
+        <div class="dialog-bubble" style="margin-bottom:8px;">
+          <strong>💤 Pendapatan Saat Offline (${offline.cappedHours} jam)</strong>
+          <p style="margin:4px 0 0;font-size:12.5px;">Dari ${bizParts.join(' · ')} → <b style="color:#15803d;">+${formatRupiah(offline.amount)}</b></p>
+        </div>
+      `);
+    }
+    if (daily.canClaim) {
+      blocks.push(`
+        <div class="dialog-bubble" style="margin-bottom:8px;">
+          <strong>🎁 Absen Harian · Hari ${daily.nextStreak}/7</strong>
+          <p style="margin:4px 0 0;font-size:12.5px;">${daily.tier.label} → <b style="color:#0f766e;">${daily.tier.summary}</b></p>
+        </div>
+      `);
+    }
+
+    this.openModal(
+      '👋 Selamat datang kembali, Juragan!',
+      `
+        ${blocks.join('')}
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">
+          <button class="btn-success" id="btn-claim-retention-welcome">✨ Klaim Semua Hadiah</button>
+        </div>
+      `
+    );
+
+    document.getElementById('btn-claim-retention-welcome')?.addEventListener('click', () => {
+      const claimNow = Date.now();
+      const parts: string[] = [];
+      if (offline.eligible) {
+        const res = claimOfflineIncome(this.state, claimNow);
+        if (res.eligible) {
+          this.logBankTx(`Pendapatan Offline (${res.cappedHours} jam)`, res.amount, 'usaha');
+          parts.push(`Offline +${formatRupiah(res.amount)}`);
+        }
+      } else {
+        touchLastSeenTimestamp(this.state, claimNow);
+      }
+      if (daily.canClaim) {
+        const res = claimDailyLoginReward(this.state, claimNow);
+        if (res.claimed) {
+          if (res.tier.money > 0) {
+            this.logBankTx(`Absen Harian (Hari ${res.streak}/7)`, res.tier.money, 'lainnya');
+          }
+          parts.push(`Absen Hari ${res.streak}/7 (${res.tier.summary})`);
+        }
+      }
+      sfx.playCash();
+      this.world.playPlayerGesture('celebrate', 0.9);
+      this.world.spawnPlayerFeedback('sparkle');
+      if (parts.length > 0) this.toast(`Diklaim: ${parts.join(' · ')}`);
+      this.closeModal();
+      this.syncAndSave();
+      window.setTimeout(() => this.startHudOnboardingTour(), 300);
+    });
+    return true;
   }
 
   /** Wiring tombol HUD atas ada di `./ui/hudTopBindings.ts`. */
@@ -3546,14 +3638,38 @@ class JuraganKosGame {
 
   private startSleepSequence(force = false) {
     if (this.modalOpen || this.isSleepingWalk || this.pakRtIntroLocked) return;
-    const canSleepNow =
+    const canSleep =
       force ||
-      this.state.timeOfDay >= 21 ||
-      this.state.timeOfDay < 5 ||
-      (this.state.energy ?? 100) <= 0 ||
-      Boolean(this.state.testMode);
-    if (!canSleepNow) {
-      this.toast('Belum malam — tidur baru bisa mulai jam 21.00 (atau saat Energi 0%).', 'warn');
+      canSleepNow(this.state.timeOfDay, this.state.energy ?? 100, Boolean(this.state.testMode));
+    if (!canSleep) {
+      this.toast(`Belum sore — tidur lebih awal bisa mulai jam ${EARLY_SLEEP_HOUR}.00 (atau saat Energi 0%).`, 'warn');
+      return;
+    }
+    if (!force && needsEarlySleepConfirmation(this.state.timeOfDay, this.state.energy ?? 100, Boolean(this.state.testMode))) {
+      const hh = Math.floor(this.state.timeOfDay);
+      const mm = Math.floor((this.state.timeOfDay - hh) * 60);
+      const clockStr = `${String(hh).padStart(2, '0')}.${String(mm).padStart(2, '0')}`;
+      this.openModal(
+        '🌙 Istirahat Lebih Awal?',
+        `
+          <div class="dialog-bubble">
+            Sekarang masih jam <b>${clockStr}</b>. Yakin mau pulang tidur sekarang untuk ganti ke <b>Hari ${this.state.day + 1}</b> dan memulihkan Energi 100%?
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+            <button class="btn-primary" id="btn-confirm-early-sleep">🛏️ Ya, Tidur Sekarang (Ganti Hari)</button>
+            <button class="btn-secondary" id="btn-cancel-early-sleep">Lanjut Keliling Dulu</button>
+          </div>
+        `
+      );
+      document.getElementById('btn-confirm-early-sleep')?.addEventListener('click', () => {
+        sfx.playClick();
+        this.closeModal();
+        this.startSleepSequence(true);
+      });
+      document.getElementById('btn-cancel-early-sleep')?.addEventListener('click', () => {
+        sfx.playClick();
+        this.closeModal();
+      });
       return;
     }
     this.returnToKosZoneImmediate();

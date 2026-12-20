@@ -8,6 +8,7 @@ import type {
   LeftLotGardenState,
 } from '../../types.ts';
 import { createDefaultRiskState } from '../save/saveState.ts';
+import { ensureStoryProgress } from '../../story/story.ts';
 import { depositToShippingBin } from './shippingBinRules.ts';
 
 export const GARDEN_PLOT_COUNT = 4;
@@ -250,6 +251,11 @@ export function harvestGardenPlot(
   plot.growthDays = 0;
   plot.wateredToday = false;
   garden.totalHarvested += 1;
+  const sp = ensureStoryProgress(state);
+  sp.discoveredCrops ??= [];
+  if (!sp.discoveredCrops.includes(spec.id)) {
+    sp.discoveredCrops.push(spec.id);
+  }
 
   if (mode === 'sell') {
     state.money += spec.sellPrice;
@@ -277,6 +283,7 @@ export function advanceLeftLotGardenDay(
   isRain = false
 ): GardenDayAdvanceSummary {
   const garden = ensureLeftLotGarden(state);
+  const hasAutoSprinkler = Boolean(state.toolUpgrades?.autoSprinkler);
   let grownCount = 0;
   let readyCount = 0;
   for (let i = 0; i < GARDEN_PLOT_COUNT; i++) {
@@ -286,7 +293,7 @@ export function advanceLeftLotGardenDay(
       continue;
     }
     const spec = GARDEN_CROPS[plot.crop];
-    if (plot.growthDays < spec.growDays && (plot.wateredToday || isRain)) {
+    if (plot.growthDays < spec.growDays && (plot.wateredToday || isRain || hasAutoSprinkler)) {
       plot.growthDays = Math.min(spec.growDays, plot.growthDays + 1);
       grownCount += 1;
     }

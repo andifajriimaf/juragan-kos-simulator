@@ -73,6 +73,8 @@ export interface PhoneCallbacks {
   onNegotiateStaffSalary?: (id: StaffId, offer: number) => void;
   onPayStaffArrears?: () => void;
   onUpgradeBag?: () => void;
+  onBuyStaffAutomation?: (id: 'ujangAutoMaintain' | 'riniAutoLaundry') => void;
+  onBuyToolUpgrade?: (id: 'autoSprinkler' | 'proFishingRod') => void;
   onBuyPlant: (kind: 'bonsai' | 'maple') => void;
   onPlacePlant: (kind: 'bonsai' | 'maple') => void;
   onRemoveNearestPlant: () => void;

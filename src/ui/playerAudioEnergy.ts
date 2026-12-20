@@ -5,6 +5,7 @@
 import { sfx } from '../audio/index';
 import type { AABB } from '../world/KosWorld';
 import type { GameState } from '../types';
+import { computeSprintEnergyAfter, SPRINT_ENERGY_FLOOR } from '../game/core/sleepRules';
 
 type AmbienceSurface = 'tile' | 'road' | 'grass';
 
@@ -108,11 +109,11 @@ export function updatePlayerAudioAndEnergyState(
   sfx.updateTrafficAudio(dt, host.isStarted && !isIndoorsNow && pzNow >= 2.2, passingVeh);
   host.updateAutoCloseDoors();
   host.checkTenantRoomPrivacy(dt);
-  host.controls.canSprint = (host.state.energy ?? 100) > 8;
+  host.controls.canSprint = (host.state.energy ?? 100) > SPRINT_ENERGY_FLOOR;
   const isSprintingNow = host.isStarted && isWalkingNow && host.controls.isSprinting;
   if (isSprintingNow) {
-    // Gentle realistic stamina drain while sprinting (~2.1% energy/sec; stops automatically at 8%)
-    host.state.energy = Math.max(8, (host.state.energy ?? 100) - dt * 2.1);
+    // Pengurangan stamina santai saat lari (~1.35%/dtk; berhenti otomatis di 8%)
+    host.state.energy = computeSprintEnergyAfter(host.state.energy ?? 100, dt);
     const pct = Math.round(host.state.energy);
     if (host.elEnergyFill && pct !== host.lastEnergyPct) {
       host.lastEnergyPct = pct;

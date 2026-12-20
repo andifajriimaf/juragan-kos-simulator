@@ -6,6 +6,9 @@ import type { GameState } from '../../types.ts';
 import { computeRoomRent, formatRp } from '../../data/data.ts';
 import { getRoomBlock } from '../../game/economy/roomRent.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
+import { DAYS_PER_SEASON, getSeasonForDay, type SeasonId } from '../../game/core/seasons.ts';
+import { SEASONAL_FESTIVAL_DAY, SEASONAL_FESTIVALS } from '../../story/events.ts';
+import { ensureStoryProgress } from '../../story/story.ts';
 
 export const WEEKDAY_NAMES = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as const;
 export const WEEKDAY_SHORT = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] as const;
@@ -254,7 +257,56 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
           </div>
           ${selBodyHtml}
         </div>
+        ${renderRt04FestivalCalendarCard(st)}
       </div>
     `;
   return { html, selectedCalDate: selDate };
+}
+
+const SEASON_ORDER: readonly SeasonId[] = ['spring', 'summer', 'autumn', 'winter'];
+const SEASON_LABEL: Record<SeasonId, string> = {
+  spring: '🌸 Semi',
+  summer: '☀️ Panas',
+  autumn: '🍂 Gugur',
+  winter: '❄️ Salju',
+};
+
+/** Ringkasan Kalender RT 04: musim aktif, hitung mundur Festival 4 Musim, & status keikutsertaan. */
+export function renderRt04FestivalCalendarCard(st: GameState): string {
+  const seasonMeta = getSeasonForDay(st.day);
+  const daysToFest =
+    seasonMeta.dayInSeason <= SEASONAL_FESTIVAL_DAY
+      ? SEASONAL_FESTIVAL_DAY - seasonMeta.dayInSeason
+      : DAYS_PER_SEASON - seasonMeta.dayInSeason + SEASONAL_FESTIVAL_DAY;
+  const currentFest = SEASONAL_FESTIVALS[seasonMeta.id];
+  const sp = ensureStoryProgress(st);
+  const seen = sp.seenSeasonalFestivals ?? [];
+  const countdownText =
+    daysToFest === 0
+      ? `🎉 Hari ini! ${currentFest.title}`
+      : `⏳ ${daysToFest} hari lagi → ${currentFest.title}`;
+
+  const rows = SEASON_ORDER.map((sid) => {
+    const fest = SEASONAL_FESTIVALS[sid];
+    const participated = seen.some((k) => k.startsWith(`${sid}_`));
+    const isNow = sid === seasonMeta.id;
+    return `
+      <div class="cal-detail-item ${isNow ? 'event' : ''}" style="padding:7px 8px;">
+        <div class="cal-detail-top">
+          <strong style="font-size:11.5px;">${SEASON_LABEL[sid]} · Hari ke-${SEASONAL_FESTIVAL_DAY}</strong>
+          <span class="cal-pill ${participated ? 'event' : ''}" style="font-size:10px;">${participated ? 'Sudah Ikut ✓' : isNow ? 'Musim Ini' : 'Akan Datang'}</span>
+        </div>
+        <div class="cal-detail-desc" style="font-size:11px;">${fest.title}</div>
+      </div>`;
+  }).join('');
+
+  return `
+    <div class="cal-detail-card" style="margin-top:8px;">
+      <div class="cal-detail-head">
+        <span>🗓️ Kalender RT 04 · Festival 4 Musim</span>
+        <span class="cal-today-tag">${SEASON_LABEL[seasonMeta.id]} (${seasonMeta.dayInSeason}/${DAYS_PER_SEASON})</span>
+      </div>
+      <div class="cal-detail-desc" style="margin-bottom:6px;font-weight:700;color:#0f766e;">${countdownText}</div>
+      ${rows}
+    </div>`;
 }
