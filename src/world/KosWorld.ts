@@ -149,6 +149,7 @@ import { resetTransientActorsState, type TransientResetHost } from './transientR
 import { updateBuDewiWalkState, type BuDewiWalkHost } from './buDewiWalkSystem';
 import { updateMobilePerfState, type MobilePerfHost } from './mobilePerfSystem';
 import { rebuildSideBusinessVisualState, type SideBusinessRebuildHost } from './sideBusinessRebuild';
+import { createEmptyLaundryRealismRefs, type LaundryRealismRefs } from './laundryRealismEnhancements';
 import {
   syncLaundryCustomersVisuals,
   type DepartingLaundryCustomerEntry,
@@ -382,6 +383,7 @@ export class KosWorld {
   private laundryExpansionLotGroup: THREE.Group | null = null;
   private currentSideBusiness: string = '';
   private laundryRoofGroup: THREE.Group | null = null;
+  private laundryRealismRefs: LaundryRealismRefs = createEmptyLaundryRealismRefs();
   private laundryBackWall: THREE.Object3D | null = null;
   private laundryRightWall: THREE.Object3D | null = null;
   private laundryLeftWallGroup: THREE.Group | null = null;
@@ -2822,6 +2824,8 @@ export class KosWorld {
         set currentSideBusiness(v) { self.currentSideBusiness = v; },
         get laundryMachines() { return self.laundryMachines; },
         set laundryMachines(v) { self.laundryMachines = v; },
+        get laundryRealismRefs() { return self.laundryRealismRefs; },
+        set laundryRealismRefs(v) { self.laundryRealismRefs = v; },
         get laundryRoofGroup() { return self.laundryRoofGroup; },
         set laundryRoofGroup(v) { self.laundryRoofGroup = v; },
         get laundryBackWall() { return self.laundryBackWall; },
@@ -2858,6 +2862,7 @@ export class KosWorld {
       sideBusinessGroup: this.sideBusinessGroup,
       laundryCustomersGroup: this.laundryCustomersGroup,
       laundryMachines: this.laundryMachines,
+      get laundryRealismRefs() { return self.laundryRealismRefs; },
       get laundryRoofGroup() { return self.laundryRoofGroup; },
       set laundryRoofGroup(v) { self.laundryRoofGroup = v; },
       get laundryBackWall() { return self.laundryBackWall; },
@@ -4251,6 +4256,7 @@ export class KosWorld {
       const self = this;
       host = {
         get laundryMachines() { return self.laundryMachines; },
+        get laundryRealismRefs() { return self.laundryRealismRefs; },
         get laundryCustomerVisuals() { return self.laundryCustomerVisuals; },
         get departingLaundryCustomers() { return self.departingLaundryCustomers; },
         get warungCustomerVisuals() { return self.warungCustomerVisuals; },
@@ -4631,6 +4637,7 @@ export class KosWorld {
     this.construction.dispose(this.scene);
     this.renovationSpotFx.dispose(this.scene);
     disposeObject3D(this.scene);
+    this.laundryRealismRefs = createEmptyLaundryRealismRefs();
     this.boxGeoCache.dispose();
     for (const m of this.matCache.values()) {
       m.dispose();
