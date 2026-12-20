@@ -29,7 +29,6 @@ export function openLeftLotBagModal(host: LeftLotBagModalHost): void {
     const st = host.currentState();
     const bag = getBagStatus(st);
     const stock = getFishBagStock(st);
-    const hasWarung = st.sideBusiness === 'warung' && Boolean(st.upgrades.lahan_baru);
     const harvestedTotal = st.leftLotGarden?.totalHarvested ?? 0;
 
     const entries = FISHING_CATCH_LIST.filter((spec) => stock[spec.id] > 0);
@@ -64,7 +63,7 @@ export function openLeftLotBagModal(host: LeftLotBagModalHost): void {
                         ? `<button data-bag-act="discard" data-bag-id="${spec.id}" class="btn-secondary" style="padding:5px 8px;font-size:11px;">🗑️ Buang 1</button>`
                         : `
                           <button data-bag-act="ship" data-bag-id="${spec.id}" class="btn-primary" style="padding:5px 8px;font-size:11px;">📦 Kotak Kirim</button>
-                          <button data-bag-act="warung" data-bag-id="${spec.id}" class="btn-secondary" style="padding:5px 8px;font-size:11px;" ${hasWarung ? '' : 'disabled title="Buka Warung Pecel dulu"'}>🍛 Warung (+${spec.warungPortions})</button>
+                          <button data-bag-act="warung" data-bag-id="${spec.id}" class="btn-secondary" style="padding:5px 8px;font-size:11px;">🍛 Warung (+${spec.warungPortions})</button>
                         `
                     }
                   </div>
