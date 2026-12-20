@@ -154,7 +154,8 @@ export default defineConfig({
           ) {
             return 'game-content';
           }
-          if (id.includes('/src/ui/phone/JuraganPhoneUI.ts')) return 'phone-ui';
+          if (id.includes('/src/ui/phone/')) return 'phone-ui';
+          if (id.includes('/src/world/')) return 'world-3d';
         },
       },
     },
