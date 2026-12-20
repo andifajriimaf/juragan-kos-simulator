@@ -44,10 +44,10 @@ export const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: stri
     objective: 'Bersihkan halaman, setor 4 ke Kotak Kirim, & capai Rating 4.4',
   },
   19: {
-    title: 'Kerja Sama Warung & Katering Kampung',
+    title: 'Kerja Sama Katering Bu Dewi & Lahan Usaha',
     narrative:
-      'Bu Dewi menawarkan kerja sama katering untuk anak kos. Kembangkan Warung & Kios Teras biar arus kas makin mantap menjelang ekspansi Blok B.',
-    objective: 'Layani 20 pelanggan Warung/Laundry & omset Rp 10 juta',
+      'Bu Dewi menawarkan kerja sama pasokan bahan segar dari Lahan Usaha. Setor hasil kebun atau mancing ke Kotak Kirim biar arus kas makin mantap menjelang ekspansi Blok B.',
+    objective: 'Setor 6 hasil ke Kotak Kirim & omset Rp 10 juta',
   },
   20: {
     title: 'Ujian: Kos Seberang Pasang Tarif Murah',
@@ -124,8 +124,8 @@ export const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: stri
   32: {
     title: 'Tawaran Kerja Sama Katering & Ikan Segar',
     narrative:
-      'Katering kampus dan Bu Dewi melirik pasokan lauk dari kosanmu. Layani pelanggan Warung/Laundry sambil memancing ikan segar di Danau Lahan Kiri.',
-    objective: 'Layani 45 pelanggan Warung/Laundry & pancing 6 ikan',
+      'Katering kampus dan Bu Dewi melirik kerja sama bareng kosanmu. Layani pelanggan Laundry sambil memancing ikan segar di Danau Lahan Kiri.',
+    objective: 'Layani 45 pelanggan Laundry & pancing 6 ikan',
   },
   33: {
     title: 'Musim Liburan & Kos Sepi',
@@ -217,7 +217,7 @@ export const LATE_MASTER_BEATS: Record<number, { title: string; narrative: strin
     title: 'Warung & Laundry Mulai Banjir Pelanggan',
     narrative:
       'Pelanggan Warung Pecel mulai berdatangan dari luar komplek. Usaha sampinganmu sudah waktunya punya cabang sendiri.',
-    objective: 'Layani 120 pelanggan Warung/Laundry',
+    objective: 'Layani 120 pelanggan Laundry',
   },
   75: {
     title: 'Kos Jadi Lokasi Foto & Kiriman Borongan',

@@ -77,7 +77,8 @@ test('Item #5: AudioCore memiliki auto-resume mobile & SFX baru terpasang di mod
   assert.ok(coreSrc.includes("'focus'"));
   assert.ok(readFileSync(resolve('src/ui/modals/wateringMinigame.ts'), 'utf8').includes('sfx.playWaterPlant()'));
   assert.ok(readFileSync(resolve('src/ui/modals/leftLotGardenModal.ts'), 'utf8').includes('sfx.playWaterPlant()'));
-  assert.ok(readFileSync(resolve('src/ui/modals/leftLotGardenModal.ts'), 'utf8').includes('sfx.playShippingBox()'));
+  assert.ok(readFileSync(resolve('src/ui/modals/leftLotShippingBinModal.ts'), 'utf8').includes('sfx.playShippingBox()'));
+  assert.ok(readFileSync(resolve('src/ui/modals/leftLotBagModal.ts'), 'utf8').includes('sfx.playShippingBox()'));
   assert.ok(readFileSync(resolve('src/ui/modals/storyChaptersModal.ts'), 'utf8').includes('sfx.playLevelUp()'));
 });
 

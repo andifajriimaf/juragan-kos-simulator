@@ -556,7 +556,7 @@ function handlePhoneBankSection(ctx: PhoneClickCtx): boolean {
   }
   if (pick('#phone-buy-supplies')) {
     click();
-    host.cb.onBuySupplies(st.sideBusiness === 'laundry' ? 'laundry' : 'warung');
+    host.cb.onBuySupplies('laundry');
     return true;
   }
   if (pick('#phone-loan-kur')) {

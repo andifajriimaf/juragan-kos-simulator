@@ -5,6 +5,7 @@
 import type { GameState, LeftLotExpansionPlotId } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { sfx } from '../../audio/index.ts';
+import { getBagStatus } from '../../game/sideZone/bagRules.ts';
 import {
   ARTISAN_PRODUCTS,
   canUnlockExpansionPlot,
@@ -12,7 +13,7 @@ import {
   EXPANSION_PLOT_SPECS,
   harvestExpansionPlot,
   MAX_READY_BATCHES_PER_PLOT,
-  processArtisanBatchToShippingBin,
+  processArtisanBatchToBag,
   unlockExpansionPlot,
 } from '../../game/sideZone/leftLotExpansionRules.ts';
 
@@ -119,6 +120,7 @@ export function openLeftLotExpansionModal(
     }
 
     const ready = plot.readyBatches;
+    const bag = getBagStatus(st);
     const isGreenhouse = plotId === 'greenhouse';
     const isSmokehouse = plotId === 'fish_smokehouse';
     const hasFruitReady = exp.plots.fruit_orchard.unlocked && exp.plots.fruit_orchard.readyBatches > 0;
@@ -128,10 +130,16 @@ export function openLeftLotExpansionModal(
         ? `<span style="color:#0369a1;">❄️ Musim salju memperlambat tumbuh 50% di luar ruangan.</span>`
         : `<span style="color:#475569;">Siklus panen: tiap ${spec.daysPerBatch} hari · Total panen: ${plot.totalHarvested}×</span>`;
 
+    const fullNote = bag.isFull
+      ? `<div style="padding:7px 9px;border-radius:9px;background:#fef2f2;border:1px solid #fca5a5;font-size:11.5px;color:#b91c1c;">
+          Tas penuh (${bag.used}/${bag.capacity})! Setor dulu ke Kotak Kirim atau upgrade Tas.
+        </div>`
+      : '';
+
     const artisanHtml = isSmokehouse
       ? `
         <div style="padding:8px 10px;border-radius:10px;background:#fff7ed;border:1px solid #fdba74;font-size:11.5px;color:#9a3412;display:flex;flex-direction:column;gap:6px;">
-          <b>🔥 Gubuk Olahan 2× (Langsung Masuk Kotak Kirim)</b>
+          <b>🔥 Gubuk Olahan 2× (Simpan ke Tas → Setor ke Kotak Kirim)</b>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button id="exp-artisan-fish" class="btn-primary" style="flex:1;font-size:11.5px;padding:6px 8px;" ${ready > 0 ? '' : 'disabled'}>
               🔥 Olah Ikan Asap (${formatRp(ARTISAN_PRODUCTS.ikan_asap.shippedPrice)}/batch)
@@ -147,17 +155,19 @@ export function openLeftLotExpansionModal(
     const html = `
       <div style="display:flex;flex-direction:column;gap:8px;">
         <div style="padding:8px 10px;border-radius:10px;background:#f0fdf4;border:1px solid #86efac;font-size:12px;">
-          <div><b>${spec.emoji} ${spec.name}</b> · Siap panen: <b>${ready}/${MAX_READY_BATCHES_PER_PLOT} batch</b></div>
+          <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+            <span><b>${spec.emoji} ${spec.name}</b> · Siap panen: <b>${ready}/${MAX_READY_BATCHES_PER_PLOT} batch</b></span>
+            <span>🎒 Tas: <b>${bag.used}/${bag.capacity}</b></span>
+          </div>
           <div style="font-size:11px;margin-top:3px;">${weatherBadge}</div>
         </div>
+        ${fullNote}
         ${artisanHtml}
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button id="exp-ship-btn" class="btn-primary" style="flex:1;font-size:12px;" ${ready > 0 ? '' : 'disabled'}>
-            📦 Masuk Kotak Kirim (${formatRp(spec.baseHarvestPrice * (isSmokehouse ? 2 : 1) * Math.max(1, ready))})
-          </button>
-          <button id="exp-warung-btn" class="btn-secondary" style="flex:1;font-size:12px;" ${ready > 0 ? '' : 'disabled'}>
-            🍛 Stok Warung (+${spec.warungPortions * Math.max(1, ready)} porsi)
-          </button>
+        <button id="exp-bag-btn" class="btn-primary" style="width:100%;font-size:12px;" ${ready > 0 ? '' : 'disabled'}>
+          🎒 Panen ke Tas (${ready} batch · est. Kotak Kirim ${formatRp(spec.baseHarvestPrice * (isSmokehouse ? 2 : 1) * Math.max(1, ready))})
+        </button>
+        <div style="font-size:11px;color:#64748b;">
+          Hasil panen masuk ke Tas dulu — setor sendiri ke <b>Kotak Kirim</b> untuk cair besok pagi + bonus Bang Ucok!
         </div>
         <button id="exp-close-btn" class="btn-secondary" style="width:100%;">Tutup</button>
       </div>
@@ -166,62 +176,65 @@ export function openLeftLotExpansionModal(
     host.openModal(`${spec.emoji} ${spec.name}`, html);
     document.getElementById('exp-close-btn')?.addEventListener('click', () => host.closeModal());
 
-    document.getElementById('exp-ship-btn')?.addEventListener('click', () => {
-      const res = harvestExpansionPlot(host.currentState(), plotId, 'shipping_bin');
+    document.getElementById('exp-bag-btn')?.addEventListener('click', () => {
+      const cur = host.currentState();
+      const res = harvestExpansionPlot(cur, plotId, 'bag');
       if (!res.ok) {
-        host.toast(res.reason ?? 'Belum siap panen.', 'warn');
-        return;
-      }
-      sfx.playShippingBox();
-      host.toast(
-        `${res.batchesHarvested} batch masuk Kotak Kirim (${formatRp(res.shippedValue ?? 0)} + bonus Bang Ucok)!`,
-        'ok'
-      );
-      host.syncExpansionVisuals();
-      host.syncShippingBinVisuals();
-      host.playExpansionAnim?.('harvest', plotId, plotId === 'fruit_orchard' ? 0xf97316 : 0x4ade80);
-      host.syncAndSave();
-      host.closeModal();
-    });
-
-    document.getElementById('exp-warung-btn')?.addEventListener('click', () => {
-      const res = harvestExpansionPlot(host.currentState(), plotId, 'warung_stock');
-      if (!res.ok) {
+        sfx.playAlert();
         host.toast(res.reason ?? 'Belum siap panen.', 'warn');
         return;
       }
       sfx.playPlace();
-      host.toast(`+${res.warungPortionsAdded ?? 0} porsi masuk stok Warung Pecel!`, 'ok');
+      const afterBag = getBagStatus(cur);
+      const remNote =
+        (res.remainingBatches ?? 0) > 0
+          ? ` (${res.remainingBatches} batch masih tersisa di petak karena Tas penuh)`
+          : '';
+      host.toast(
+        `🎒 ${res.batchesHarvested} batch masuk Tas (${afterBag.used}/${afterBag.capacity})!${remNote}`,
+        'ok'
+      );
       host.syncExpansionVisuals();
-      host.playExpansionAnim?.('harvest', plotId, plotId === 'fruit_orchard' ? 0xef4444 : 0x22c55e);
+      host.playExpansionAnim?.('harvest', plotId, plotId === 'fruit_orchard' ? 0xf97316 : 0x4ade80);
       host.syncAndSave();
+      host.refreshPhone();
       host.closeModal();
     });
 
     document.getElementById('exp-artisan-fish')?.addEventListener('click', () => {
-      const res = processArtisanBatchToShippingBin(host.currentState(), 'ikan_asap');
+      const cur = host.currentState();
+      const res = processArtisanBatchToBag(cur, 'ikan_asap');
       if (!res.ok) {
+        sfx.playAlert();
         host.toast(res.reason ?? 'Belum ada ikan tambak siap olah.', 'warn');
         return;
       }
-      sfx.playShippingBox();
-      host.toast(`🔥 Ikan Asap 2× (${formatRp(res.shippedValue ?? 0)}) masuk Kotak Kirim!`, 'ok');
+      sfx.playPlace();
+      const afterBag = getBagStatus(cur);
+      host.toast(
+        `🔥 ${res.batchesHarvested} Ikan Asap 2× masuk Tas (${afterBag.used}/${afterBag.capacity})! Setor ke Kotak Kirim.`,
+        'ok'
+      );
       host.syncExpansionVisuals();
-      host.syncShippingBinVisuals();
       host.syncAndSave();
       render();
     });
 
     document.getElementById('exp-artisan-jam')?.addEventListener('click', () => {
-      const res = processArtisanBatchToShippingBin(host.currentState(), 'selai_buah');
+      const cur = host.currentState();
+      const res = processArtisanBatchToBag(cur, 'selai_buah');
       if (!res.ok) {
+        sfx.playAlert();
         host.toast(res.reason ?? 'Belum ada buah siap olah di Kebun Buah.', 'warn');
         return;
       }
-      sfx.playShippingBox();
-      host.toast(`🍓 Selai Buah 2× (${formatRp(res.shippedValue ?? 0)}) masuk Kotak Kirim!`, 'ok');
+      sfx.playPlace();
+      const afterBag = getBagStatus(cur);
+      host.toast(
+        `🍓 ${res.batchesHarvested} Selai Buah 2× masuk Tas (${afterBag.used}/${afterBag.capacity})! Setor ke Kotak Kirim.`,
+        'ok'
+      );
       host.syncExpansionVisuals();
-      host.syncShippingBinVisuals();
       host.syncAndSave();
       render();
     });

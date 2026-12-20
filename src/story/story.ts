@@ -336,7 +336,7 @@ function addSocialMissions(level: number, objective: string, lower: string, out:
     };
     out.push({
       id: `l${level}_served`,
-      label: `Layani total ${count} pelanggan Warung/Laundry`,
+      label: `Layani total ${count} pelanggan Laundry`,
       progressText: (st) => `${Math.min(count, getServed(st))}/${count}`,
       isDone: (st) => getServed(st) >= count,
     });
@@ -506,7 +506,7 @@ function buildMasterLevel(level: number): StoryChapter {
   };
   const mServed: StoryMission = {
     id: `l${level}_served`,
-    label: `Layani total ${targetServed} pelanggan Warung/Laundry`,
+    label: `Layani total ${targetServed} pelanggan Laundry`,
     progressText: (st) => {
       const sp = ensureStoryProgress(st);
       const served =

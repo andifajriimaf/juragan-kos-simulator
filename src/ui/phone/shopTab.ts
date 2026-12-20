@@ -519,7 +519,7 @@ function renderShopDecorCatSection(ctx: ShopSectionCtx): string {
 
 function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
   const { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds } = ctx;
-    const curBiz = SIDE_BUSINESS_CATALOG.find((b) => b.id === st.sideBusiness);
+    const curBiz = st.sideBusiness === 'laundry' ? SIDE_BUSINESS_CATALOG.find((b) => b.id === 'laundry') : undefined;
     const blockBFloor1Rooms = st.rooms.filter((r) => (r.block ?? 'A') === 'B' && r.floor === 1);
     const blockBFloor1Total = Math.max(blockBFloor1Rooms.length, 3);
     const laundryBizReqs = curBiz
