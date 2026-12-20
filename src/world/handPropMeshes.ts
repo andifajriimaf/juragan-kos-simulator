@@ -11,6 +11,33 @@ let cachedBristleTex: THREE.CanvasTexture | null = null;
 let cachedRoseHolesTex: THREE.CanvasTexture | null = null;
 let cachedCoffeeTopTex: THREE.CanvasTexture | null = null;
 
+function makeSharedCanvasTex(c: HTMLCanvasElement, srgb = true): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.userData.shared = true;
+  return tex;
+}
+
+/** Bersihkan seluruh cache tekstur prop tangan saat teardown dunia. */
+export function disposeHandPropTextures(): void {
+  cachedKraftTex?.dispose();
+  cachedKraftTex = null;
+  cachedShippingLabelTex?.dispose();
+  cachedShippingLabelTex = null;
+  cachedPlasticCrinkleTex?.dispose();
+  cachedPlasticCrinkleTex = null;
+  cachedUmbrellaNylonTex?.dispose();
+  cachedUmbrellaNylonTex = null;
+  cachedWoodGrainTex?.dispose();
+  cachedWoodGrainTex = null;
+  cachedBristleTex?.dispose();
+  cachedBristleTex = null;
+  cachedRoseHolesTex?.dispose();
+  cachedRoseHolesTex = null;
+  cachedCoffeeTopTex?.dispose();
+  cachedCoffeeTopTex = null;
+}
+
 function getKraftCardboardTexture(): THREE.CanvasTexture {
   if (cachedKraftTex) return cachedKraftTex;
   const c = document.createElement('canvas');
@@ -37,8 +64,7 @@ function getKraftCardboardTexture(): THREE.CanvasTexture {
     ctx.lineWidth = 8;
     ctx.strokeRect(4, 4, 248, 248);
   }
-  cachedKraftTex = new THREE.CanvasTexture(c);
-  cachedKraftTex.colorSpace = THREE.SRGBColorSpace;
+  cachedKraftTex = makeSharedCanvasTex(c, true);
   return cachedKraftTex;
 }
 
@@ -97,8 +123,7 @@ function getShippingLabelTexture(): THREE.CanvasTexture {
       bx += widths[i] + 2;
     }
   }
-  cachedShippingLabelTex = new THREE.CanvasTexture(c);
-  cachedShippingLabelTex.colorSpace = THREE.SRGBColorSpace;
+  cachedShippingLabelTex = makeSharedCanvasTex(c, true);
   return cachedShippingLabelTex;
 }
 
@@ -131,7 +156,7 @@ function getPlasticCrinkleBump(): THREE.CanvasTexture {
       ctx.stroke();
     }
   }
-  cachedPlasticCrinkleTex = new THREE.CanvasTexture(c);
+  cachedPlasticCrinkleTex = makeSharedCanvasTex(c, false);
   cachedPlasticCrinkleTex.wrapS = THREE.RepeatWrapping;
   cachedPlasticCrinkleTex.wrapT = THREE.RepeatWrapping;
   return cachedPlasticCrinkleTex;
@@ -156,7 +181,7 @@ function getUmbrellaNylonBump(): THREE.CanvasTexture {
       ctx.fillRect(i * 32, 0, 3, 256);
     }
   }
-  cachedUmbrellaNylonTex = new THREE.CanvasTexture(c);
+  cachedUmbrellaNylonTex = makeSharedCanvasTex(c, false);
   cachedUmbrellaNylonTex.wrapS = THREE.RepeatWrapping;
   cachedUmbrellaNylonTex.wrapT = THREE.RepeatWrapping;
   return cachedUmbrellaNylonTex;
@@ -180,8 +205,7 @@ function getWoodGrainTexture(): THREE.CanvasTexture {
     ctx.fillRect(0, 82, 128, 4);
     ctx.fillRect(0, 174, 128, 4);
   }
-  cachedWoodGrainTex = new THREE.CanvasTexture(c);
-  cachedWoodGrainTex.colorSpace = THREE.SRGBColorSpace;
+  cachedWoodGrainTex = makeSharedCanvasTex(c, true);
   return cachedWoodGrainTex;
 }
 
@@ -205,8 +229,7 @@ function getBroomBristleTexture(): THREE.CanvasTexture {
     ctx.fillRect(0, 18, 128, 5);
     ctx.fillRect(0, 32, 128, 4);
   }
-  cachedBristleTex = new THREE.CanvasTexture(c);
-  cachedBristleTex.colorSpace = THREE.SRGBColorSpace;
+  cachedBristleTex = makeSharedCanvasTex(c, true);
   return cachedBristleTex;
 }
 
@@ -238,8 +261,7 @@ function getWateringRoseTexture(): THREE.CanvasTexture {
       }
     }
   }
-  cachedRoseHolesTex = new THREE.CanvasTexture(c);
-  cachedRoseHolesTex.colorSpace = THREE.SRGBColorSpace;
+  cachedRoseHolesTex = makeSharedCanvasTex(c, true);
   return cachedRoseHolesTex;
 }
 
@@ -267,8 +289,7 @@ function getCoffeeSurfaceTexture(): THREE.CanvasTexture {
       ctx.fill();
     }
   }
-  cachedCoffeeTopTex = new THREE.CanvasTexture(c);
-  cachedCoffeeTopTex.colorSpace = THREE.SRGBColorSpace;
+  cachedCoffeeTopTex = makeSharedCanvasTex(c, true);
   return cachedCoffeeTopTex;
 }
 

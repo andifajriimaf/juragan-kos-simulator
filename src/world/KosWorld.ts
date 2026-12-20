@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
 import type { SkyEnvParams } from './proceduralEnvMap';
 import { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './tenantModels';
-import { makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox2D, tagInteractable } from './kosUtils';
+import { disposeBadgeTextures, makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox2D, tagInteractable } from './kosUtils';
 import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion';
 import { disposeObject3D, removeAndDispose } from './disposeObject';
 import { clampPlayerPosition } from './walkArea';
@@ -34,7 +34,7 @@ import {
 } from './signTextures';
 import { buildPetCatMesh, buildPetDogMesh } from './petMeshes';
 import { createFurnitureSlotBox } from './propMeshes';
-import { buildOjolScooterMesh } from './ojolScooterMesh';
+import { buildOjolScooterMesh, disposeOjolScooterTextures } from './ojolScooterMesh';
 import {
   createDetailedBroomMesh,
   createDetailedCoffeeMugMesh,
@@ -42,6 +42,7 @@ import {
   createDetailedParcelMesh,
   createDetailedUmbrellaMesh,
   createDetailedWateringCanMesh,
+  disposeHandPropTextures,
 } from './handPropMeshes';
 import { CloudSystem } from './clouds';
 import { RainParticles } from './rainParticles';
@@ -206,14 +207,17 @@ function logAssetError(context: string, err: unknown): void {
 }
 
 import {
+  disposeStylizedTextures,
   makeAsphaltBumpTexture,
   makeAsphaltTexture,
   makeGrassTexture,
   makeWarmFloorTexture,
   makeWoodTexture,
 } from './stylized';
-import { detailNormalScale, getDetailMetalnessTexture, getDetailNormalTexture, getDetailRoughnessTexture, getDetailTexture, pickDetailKind } from './detailTextures';
-import { addContactShadowDecal, addPropContactShadow } from './buildingContactShadows';
+import { detailNormalScale, disposeDetailTextures, getDetailMetalnessTexture, getDetailNormalTexture, getDetailRoughnessTexture, getDetailTexture, pickDetailKind } from './detailTextures';
+import { addContactShadowDecal, addPropContactShadow, disposeContactShadowResources } from './buildingContactShadows';
+import { disposePropTextures } from './propTextures';
+import { disposeWaterTextures } from './waterTextures';
 import { disposePatternTextures, getPatternNormalTexture, getPatternRoughnessTexture } from './textureNormals';
 import {
   disposeRoomSurfaceTextures,
@@ -222,6 +226,7 @@ import {
   getRoomSurfaceTexture,
 } from './roomSurfaceTextures';
 import {
+  disposeBedSheetTextures,
   getSheetPatternTexture,
   sheetPaletteForTheme,
   sheetPatternForRoom,
@@ -4699,14 +4704,29 @@ export class KosWorld {
     }
     this.matCache.clear();
     this.normalScaleCache.clear();
-    this.vipBedFloorTex?.dispose();
+    if (this.vipBedFloorTex && !this.vipBedFloorTex.userData?.shared) {
+      this.vipBedFloorTex.dispose();
+    }
     this.vipBedFloorTex = null;
-    this.gatePillarCleanTex?.dispose();
+    if (this.gatePillarCleanTex && !this.gatePillarCleanTex.userData?.shared) {
+      this.gatePillarCleanTex.dispose();
+    }
     this.gatePillarCleanTex = null;
-    this.gatePillarAbandonedTex?.dispose();
+    if (this.gatePillarAbandonedTex && !this.gatePillarAbandonedTex.userData?.shared) {
+      this.gatePillarAbandonedTex.dispose();
+    }
     this.gatePillarAbandonedTex = null;
+    disposeStylizedTextures();
+    disposeBadgeTextures();
     disposeRoomSurfaceTextures();
     disposePatternTextures();
+    disposeDetailTextures();
+    disposePropTextures();
+    disposeBedSheetTextures();
+    disposeWaterTextures();
+    disposeContactShadowResources();
+    disposeHandPropTextures();
+    disposeOjolScooterTextures();
     this.interactables.length = 0;
     this.colliders.length = 0;
     this.actorPositions.length = 0;

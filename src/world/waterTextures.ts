@@ -155,3 +155,11 @@ export function scrollWaterTextures(elapsed: number): void {
     sky.offset.y = (elapsed * 0.003) % 1;
   }
 }
+
+/** Bersihkan cache tekstur air kolam saat teardown dunia. */
+export function disposeWaterTextures(): void {
+  for (const key of Object.keys(cache) as WaterTextureKind[]) {
+    cache[key]?.dispose();
+    delete cache[key];
+  }
+}

@@ -112,8 +112,7 @@ export class LeftLotZone {
 
     // Satu tekstur plester & genteng dipakai ulang agar hemat memori HP.
     const plasterTex = makeWallTexture();
-    const roofTex = makeRoofTexture();
-    roofTex.repeat.set(2, 1);
+    const roofTex = makeRoofTexture(2, 1);
     this.roofMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.86,
@@ -178,8 +177,7 @@ export class LeftLotZone {
    * Setiap lapisan horizontal dipisahkan ketinggiannya secara tegas untuk menjamin nol z-fighting.
    */
   private buildGroundAndVillagePath(plasterTex: THREE.Texture): void {
-    const grassTex = makeGrassTexture();
-    grassTex.repeat.set(14, 12);
+    const grassTex = makeGrassTexture(14, 12);
     this.grassMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95 });
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(76, 62), this.grassMat);
     ground.rotation.x = -Math.PI / 2;

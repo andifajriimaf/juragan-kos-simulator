@@ -59,6 +59,8 @@ function ensureShared(): void {
     }
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
     tex.userData.shared = true;
     sharedMat = new THREE.MeshBasicMaterial({
       map: tex,
@@ -117,4 +119,17 @@ export function addPropContactShadow(
   mesh.renderOrder = 0;
   parent.add(mesh);
   return mesh;
+}
+
+/** Bersihkan geometri, material, dan tekstur decal bayangan kontak saat teardown dunia. */
+export function disposeContactShadowResources(): void {
+  if (sharedMat) {
+    sharedMat.map?.dispose();
+    sharedMat.dispose();
+    sharedMat = null;
+  }
+  if (sharedGeo) {
+    sharedGeo.dispose();
+    sharedGeo = null;
+  }
 }

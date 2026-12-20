@@ -311,3 +311,13 @@ export function getDetailMetalnessTexture(kind: DetailTextureKind): THREE.Canvas
   metalnessCache[kind] = tex;
   return tex;
 }
+
+/** Bersihkan seluruh cache tekstur detail mikro saat teardown dunia. */
+export function disposeDetailTextures(): void {
+  for (const map of [cache, normalCache, roughnessCache, metalnessCache]) {
+    for (const key of Object.keys(map) as DetailTextureKind[]) {
+      map[key]?.dispose();
+      delete map[key];
+    }
+  }
+}
