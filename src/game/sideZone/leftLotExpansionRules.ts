@@ -502,8 +502,8 @@ export function advanceLeftLotExpansionDay(state: GameState, weather = 'sunny'):
   if (!state.leftLotExpansion) return;
   const exp = ensureLeftLotExpansion(state);
   const isSnow = weather === 'snow';
-  for (let i = 0; i < EXPANSION_PLOT_IDS.length; i++) {
-    const id = EXPANSION_PLOT_IDS[i];
+  for (let i = 0; i < ACTIVE_EXPANSION_PLOT_IDS.length; i++) {
+    const id = ACTIVE_EXPANSION_PLOT_IDS[i];
     const plot = exp.plots[id];
     if (!plot.unlocked) continue;
     if (plot.readyBatches >= MAX_READY_BATCHES_PER_PLOT) continue;
@@ -513,8 +513,6 @@ export function advanceLeftLotExpansionDay(state: GameState, weather = 'sunny'):
     if (id === 'greenhouse') {
       // Rumah Kaca kebal musim salju — tetap tumbuh 1.5x sehingga selalu siap panen tiap pagi!
       delta = 1.5;
-    } else if (id === 'fish_smokehouse') {
-      delta = 1.0;
     } else {
       delta = isSnow ? 0.5 : 1.0;
     }
@@ -621,11 +619,17 @@ export function processArtisanBatchToShippingBin(
   productId: ArtisanProductId
 ): ExpansionHarvestResult {
   const exp = ensureLeftLotExpansion(state);
-  if (!exp.plots.fish_smokehouse.unlocked) {
-    return { ok: false, reason: 'Buka dulu Tambak Ikan & Gubuk Olahan untuk membuat olahan 2×.' };
+  if (!exp.plots.greenhouse.unlocked && !exp.plots.fish_smokehouse.unlocked) {
+    return { ok: false, reason: 'Buka dulu Rumah Kaca (Meja Olahan) untuk membuat olahan 2×.' };
   }
   const sourcePlotId: LeftLotExpansionPlotId =
-    productId === 'selai_buah' ? 'fruit_orchard' : 'fish_smokehouse';
+    productId === 'selai_buah'
+      ? exp.plots.fruit_orchard.readyBatches > 0
+        ? 'fruit_orchard'
+        : 'extra_veggie'
+      : exp.plots.fish_smokehouse.readyBatches > 0
+        ? 'fish_smokehouse'
+        : 'greenhouse';
   const sourcePlot = exp.plots[sourcePlotId];
   if (!sourcePlot.unlocked || sourcePlot.readyBatches <= 0) {
     return {
@@ -670,11 +674,17 @@ export function processArtisanBatchToBag(
   productId: ArtisanProductId
 ): ExpansionHarvestResult {
   const exp = ensureLeftLotExpansion(state);
-  if (!exp.plots.fish_smokehouse.unlocked) {
-    return { ok: false, reason: 'Buka dulu Tambak Ikan & Gubuk Olahan untuk membuat olahan 2×.' };
+  if (!exp.plots.greenhouse.unlocked && !exp.plots.fish_smokehouse.unlocked) {
+    return { ok: false, reason: 'Buka dulu Rumah Kaca (Meja Olahan) untuk membuat olahan 2×.' };
   }
   const sourcePlotId: LeftLotExpansionPlotId =
-    productId === 'selai_buah' ? 'fruit_orchard' : 'fish_smokehouse';
+    productId === 'selai_buah'
+      ? exp.plots.fruit_orchard.readyBatches > 0
+        ? 'fruit_orchard'
+        : 'extra_veggie'
+      : exp.plots.fish_smokehouse.readyBatches > 0
+        ? 'fish_smokehouse'
+        : 'greenhouse';
   const sourcePlot = exp.plots[sourcePlotId];
   if (!sourcePlot.unlocked || sourcePlot.readyBatches <= 0) {
     return {
