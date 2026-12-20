@@ -138,6 +138,8 @@ import { CHARACTER_ARCS } from './story/arcs';
 import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './story/endings';
 import { applyRatingDelta, BILLING_CYCLE_DAYS, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
 import { decideRentDay } from './game/economy/rentDay';
+import { getTenantPetWarmReaction } from './game/tenant/yardPetHarmony';
+import { playActionJuice } from './ui/hud/actionJuice';
 import { sfx } from './audio';
 import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
 import { CONSTRUCTION_DURATION_SEC, type ConstructionKind } from './world/constructionAnimation';
@@ -356,6 +358,8 @@ class JuraganKosGame {
   private readonly portalWalkthrough = new ZonePortalWalkthroughTracker();
   private readonly sideZoneDisposer = new SideZoneIdleDisposer();
   private readonly sideZoneOcclusion = new SideZoneLightOcclusion();
+  private readonly tenantPetGreetedDayByRoom = new Map<number, number>();
+  private tenantPetRatingDay = -1;
   private readonly kosPortalMarkers: PortalFloorMarker[] = [];
   private leftLotPortalMarker: PortalFloorMarker | null = null;
   private marketPortalMarker: PortalFloorMarker | null = null;
@@ -624,6 +628,21 @@ class JuraganKosGame {
     setTextureQualityScale(this.isMobileDevice ? 1 : 1.5);
     setMaxProceduralTextureSize(this.isMobileDevice ? 256 : 768);
     this.world = new KosWorld();
+    this.world.onTenantPetWarmMoment = (roomIndex, petKind) => {
+      const room = this.state.rooms[roomIndex];
+      const tenant = room?.tenant;
+      if (!tenant) return;
+      if (this.tenantPetGreetedDayByRoom.get(roomIndex) === this.state.day) return;
+      this.tenantPetGreetedDayByRoom.set(roomIndex, this.state.day);
+      const petName = petKind === 'cat' ? this.state.petCatName : this.state.petDogName;
+      const reaction = getTenantPetWarmReaction(tenant.name, petKind, petName);
+      this.adjustTenantSatisfaction(tenant, reaction.satisfactionDelta);
+      if (this.tenantPetRatingDay !== this.state.day) {
+        this.tenantPetRatingDay = this.state.day;
+        this.clampRating(0.02, 'satisfaction');
+      }
+      playActionJuice({ text: reaction.floatingText, tone: 'harvest', hapticMs: 0 });
+    };
     const leftLotGateMarker = createPortalFloorMarker(-10.2, 0.04, -4.3, Math.PI, 0x4ade80);
     const marketGateMarker = createPortalFloorMarker(34.2, 0.06, 6.25, Math.PI / 2, 0x38bdf8);
     this.world.scene.add(leftLotGateMarker.group);

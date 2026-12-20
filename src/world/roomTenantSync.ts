@@ -16,6 +16,7 @@ import {
   getStairwayUpWaypoints,
 } from './tenantWaypoints';
 import { FLOOR2_Y, type RoomVisuals } from './KosWorld';
+import { isRoomLeakActive } from './roomDamageFx';
 
 type RoomState = GameState['rooms'][number];
 
@@ -139,10 +140,9 @@ export function syncRoomShellState(
   const hasBrokenItem = Object.entries(rState.furnitureCondition || {}).some(
     ([k, v]) => Boolean(rState.furniture[k as FurnitureType]) && typeof v === 'number' && v < 30
   );
-  const hasRepairComplaint = Boolean(
-    rState.tenant?.complaint && !rState.tenant.complaint.resolved && (rState.tenant.complaint.repairCost ?? 0) > 0
-  );
+  const hasRepairComplaint = isRoomLeakActive(rState);
   rv.leakPuddle.visible = hasRepairComplaint;
+  rv.leakDropsGroup.visible = hasRepairComplaint;
   rv.brokenAlertSprite.visible = hasBrokenItem || hasRepairComplaint;
 
   const wantedId = rState.tenant ? rState.tenant.id : null;
@@ -594,6 +594,14 @@ function placeYardTenantFor(
     }
     if (state.upgrades.dispenser_bersama) {
       chatSpots.push([4.85, -2.55, Math.PI * 0.5]);
+    }
+    if (state.upgrades.taman_mewah) {
+      // Kumpul santai dekat air mancur Taman Mewah (bebas collider)
+      chatSpots.push([-2.65, 1.55, -Math.PI * 0.45], [-2.95, 2.75, -Math.PI * 0.65]);
+    }
+    if (state.upgrades.kolam_mewah) {
+      // Kumpul santai tepi Kolam Koi Mewah (bebas collider)
+      chatSpots.push([1.85, 2.35, Math.PI * 0.35], [2.95, 1.95, -Math.PI * 0.4]);
     }
     if (state.upgrades.lahan_baru) {
       chatSpots.push(

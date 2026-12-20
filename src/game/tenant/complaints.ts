@@ -8,6 +8,8 @@ export interface ComplaintSpawnContext {
   hasWifiPro?: boolean;
   hasRakSepatu?: boolean;
   occupiedCount?: number;
+  /** True jika Servis Preventif Mingguan Kang Ujang sedang aktif (meredam kerusakan darurat). */
+  preventiveActive?: boolean;
 }
 
 /** Pick a random complaint/request for a room; AC/WiFi/Rak Sepatu only appear when relevant. */
@@ -20,19 +22,24 @@ export function createRandomComplaintForRoom(
 ): TenantComplaint {
   const earlyScale = chapterLevel <= 5 ? 0.4 : 1;
   const scaleRepair = (base: number) => Math.max(15_000, Math.round((base * earlyScale) / 5_000) * 5_000);
+  const preventive = Boolean(ctx?.preventiveActive);
   const emergencies: Omit<TenantComplaint, 'id' | 'resolved'>[] = [
-    {
-      kind: 'mati_lampu',
-      message: 'Juragan! Lampu kamar saya mati & MCB jepret, butuh tukang listrik nih!',
-      rewardMoney: 0,
-      repairCost: scaleRepair(95_000),
-    },
-    {
-      kind: 'plafon_rusak',
-      message: 'Aduh Juragan, plafon kamar saya rusak & bocor netes air! Tolong segera dibetulin!',
-      rewardMoney: 0,
-      repairCost: scaleRepair(175_000),
-    },
+    ...(!preventive
+      ? [
+          {
+            kind: 'mati_lampu' as const,
+            message: 'Juragan! Lampu kamar saya mati & MCB jepret, butuh tukang listrik nih!',
+            rewardMoney: 0,
+            repairCost: scaleRepair(95_000),
+          },
+          {
+            kind: 'plafon_rusak' as const,
+            message: 'Aduh Juragan, plafon kamar saya rusak & bocor netes air! Tolong segera dibetulin!',
+            rewardMoney: 0,
+            repairCost: scaleRepair(175_000),
+          },
+        ]
+      : []),
     {
       kind: 'paint',
       targetPaint: 'sage',
@@ -40,7 +47,7 @@ export function createRandomComplaintForRoom(
       rewardMoney: getWallPaint('sage').price + 10_000,
     },
   ];
-  if (targetRoom.furniture.ac) {
+  if (!preventive && targetRoom.furniture.ac) {
     emergencies.push({
       kind: 'ac_bocor',
       message: 'Juragan, AC kamar saya bocor netes air nih! Tolong panggil teknisi AC ya.',

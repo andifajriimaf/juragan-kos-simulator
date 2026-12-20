@@ -27,8 +27,9 @@ export function updateTenantActivities(
 ): boolean {
   const h = state.timeOfDay;
   const day = state.day;
+  const hasLuxuryYard = Boolean(state.upgrades.taman_mewah || state.upgrades.kolam_mewah);
   const maxYardTenants = state.upgrades.lahan_baru ? 3 : 2;
-  const maxBenchSitters = state.upgrades.kolam_mewah ? 2 : 1;
+  const maxBenchSitters = state.upgrades.kolam_mewah || state.upgrades.taman_mewah ? 2 : 1;
   let yardCount = 0;
   let benchCount = 0;
   let chattingCount = 0;
@@ -88,15 +89,15 @@ export function updateTenantActivities(
     } else if (
       yardCount < maxYardTenants &&
       benchCount < maxBenchSitters &&
-      roll < (isEveningPeak ? 0.56 : 0.36)
+      roll < (isEveningPeak ? (hasLuxuryYard ? 0.78 : 0.56) : 0.36)
     ) {
       next = 'garden_bench';
       benchCount++;
       yardCount++;
     } else if (
       yardCount < maxYardTenants &&
-      chattingCount < (isEveningPeak ? 2 : 1) &&
-      roll < (isEveningPeak ? 0.78 : 0.54)
+      chattingCount < (isEveningPeak ? (hasLuxuryYard ? 3 : 2) : 1) &&
+      roll < (isEveningPeak ? (hasLuxuryYard ? 0.94 : 0.78) : 0.54)
     ) {
       next = 'chatting_yard';
       chattingCount++;

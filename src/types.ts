@@ -487,6 +487,7 @@ export interface DebtAndRiskState {
   forceCollectDates?: number[]; // Daftar hari menagih paksa (untuk cek >=3x/bulan)
   badReviewPenaltyUntilDay?: number; // Penalti review jelek di WA grup kampung
   evictDisciplineUntilDay?: number; // 14 hari peluang telat bayar penghuni lain turun
+  preventiveServiceUntilDay?: number; // Servis preventif mingguan Kang Ujang aktif sampai hari ini
   emergencyRescueStartDay?: number | null; // Misi darurat <1.5★ "Selamatkan Nama Kos" (7 hari)
   lateRepairsCount?: number; // Statistik penyebab bangkrut
   forceCollectTotalCount?: number;
