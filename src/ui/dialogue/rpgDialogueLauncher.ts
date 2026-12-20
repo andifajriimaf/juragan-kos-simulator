@@ -139,18 +139,30 @@ export function launchRpgDialogue(
   host.setControlsEnabled(false);
   host.releasePointerLock();
 
+  const wrapOnClose = () => {
+    host.modalOpen = false;
+    host.setTalkingStreetNpc(null);
+    host.setTalkingTenantRoom(null);
+    if (host.started) host.setControlsEnabled(true);
+    cfg.onClose?.();
+  };
+
   const nonHumanIcon = resolveNonHumanSpeakerIcon(cfg.speakerName || '');
   if (nonHumanIcon) {
     host.dialogue.open({
       ...cfg,
       portrait: undefined,
       portraitImage: cfg.portraitImage ?? makeSpeakerIconDataUrl(nonHumanIcon.emoji, nonHumanIcon.bg),
+      onClose: wrapOnClose,
     });
     return;
   }
 
   if (!cfg.portrait) {
-    host.dialogue.open(cfg);
+    host.dialogue.open({
+      ...cfg,
+      onClose: wrapOnClose,
+    });
     return;
   }
 
@@ -172,12 +184,6 @@ export function launchRpgDialogue(
   }
   host.dialogue.open({
     ...nextCfg,
-    onClose: () => {
-      host.modalOpen = false;
-      host.setTalkingStreetNpc(null);
-      host.setTalkingTenantRoom(null);
-      if (host.started) host.setControlsEnabled(true);
-      nextCfg.onClose?.();
-    },
+    onClose: wrapOnClose,
   });
 }
