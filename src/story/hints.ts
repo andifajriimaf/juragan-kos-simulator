@@ -4,6 +4,7 @@
 import type { GameState } from '../types';
 import { ECONOMY_CONFIG } from '../data/economyConfig.ts';
 import { CHARACTER_ARCS } from './arcs.ts';
+import { getUpcomingFestivalTomorrow } from './events.ts';
 import {
   getCurrentPlayerLevel,
   getRivalStats,
@@ -60,6 +61,10 @@ export function getNightCliffhanger(state: GameState): string {
     if (stepDef && t.daysStayed + 1 >= stepDef.minDaysStayed) {
       return `Besok ${t.name} (Kamar ${r.id}) kelihatannya mau ngomong sesuatu yang penting...`;
     }
+  }
+  const tomorrowFestival = getUpcomingFestivalTomorrow(state.day);
+  if (tomorrowFestival) {
+    return tomorrowFestival.tomorrowHint;
   }
   if (state.day % 10 === 0) {
     return 'Besok hari tagihan 10 harian! Tagihan listrik, air, iuran RT, & gaji staf siap jatuh tempo...';

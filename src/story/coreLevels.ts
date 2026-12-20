@@ -190,7 +190,8 @@ export const CORE_LEVELS: StoryChapter[] = [
   makeChapter({
     id: 4,
     title: 'Level 4: Lengkapi Isi Kamar',
-    narrative: 'Anak kos betah kalau kamarnya lengkap. Lengkapi kebutuhan pokok tiap kamar.',
+    narrative:
+      'Suasana kos makin hangat, tapi beberapa anak kos sempat curhat di teras sambil minum teh Bu Dewi kalau meja belajar & lemari belum lengkap. Lengkapi kebutuhan pokok tiap kamar biar mereka betah seperti di rumah sendiri.',
     objectiveLabel: 'Lengkapi 5 kebutuhan pokok di 2 kamar & Rating 3.2',
     rewardMoney: 200_000,
     rewardRating: 0.2,
@@ -212,7 +213,8 @@ export const CORE_LEVELS: StoryChapter[] = [
   makeChapter({
     id: 5,
     title: 'Level 5: Keakraban & Modal',
-    narrative: 'Dengarkan cerita anak kos, adopsi peliharaan, dan kumpulkan modal ekspansi.',
+    narrative:
+      'Sore-sore anak kos mulai sering nongkrong di halaman, dan seekor kucing kampung sering melongok di gerbang. Dengarkan cerita mereka, adopsi peliharaan kos, sambil menabung modal pelan-pelan.',
     objectiveLabel: '2 cerita pribadi, 1 peliharaan, & omset Rp 500rb',
     rewardMoney: 250_000,
     rewardRating: 0.2,
@@ -240,7 +242,8 @@ export const CORE_LEVELS: StoryChapter[] = [
   makeChapter({
     id: 6,
     title: 'Level 6: Kamar Lengkap Semua',
-    narrative: 'Pastikan semua kamar Lantai 1 benar-benar lengkap, bukan cuma terisi.',
+    narrative:
+      'Pak RT Hendra cerita kalau beberapa orang tua calon penghuni mulai melirik kosanmu. Pastikan seluruh 3 kamar Lantai 1 benar-benar lengkap supaya tidak ada penghuni yang merasa kurang nyaman.',
     objectiveLabel: 'Lengkapi 5 kebutuhan pokok di 3 kamar Lantai 1',
     rewardMoney: 250_000,
     rewardRating: 0.2,
@@ -256,7 +259,8 @@ export const CORE_LEVELS: StoryChapter[] = [
   makeChapter({
     id: 7,
     title: 'Level 7: Reputasi Naik',
-    narrative: 'Kos yang rapi mulai dikenal. Naikkan rating sedikit lagi.',
+    narrative:
+      'Kabar kosanmu yang ramah dan halaman yang bersih mulai ramai dibahas di Warung Pecel Bu Dewi. Jaga pelayanan dan bantu warga sekitar agar rating kos makin melejit!',
     objectiveLabel: 'Capai Rating Kos minimal 3.6',
     rewardMoney: 250_000,
     rewardRating: 0.2,
@@ -272,7 +276,8 @@ export const CORE_LEVELS: StoryChapter[] = [
   makeChapter({
     id: 8,
     title: 'Level 8: Cerita Anak Kos',
-    narrative: 'Makin banyak penghuni, makin banyak cerita. Dengarkan mereka.',
+    narrative:
+      'Makin banyak penghuni, makin banyak kisah kecil yang hangat — dari tugas kuliah sampai rindu masakan rumah. Luangkan waktu ngobrol dan dengarkan cerita pribadi mereka.',
     objectiveLabel: 'Selesaikan 4 cerita pribadi',
     rewardMoney: 300_000,
     rewardRating: 0.2,
@@ -288,7 +293,8 @@ export const CORE_LEVELS: StoryChapter[] = [
   makeChapter({
     id: 9,
     title: 'Level 9: Kumpulkan Modal Ekspansi',
-    narrative: 'Lantai 2 butuh dana. Kumpulkan modal dulu sebelum membangun.',
+    narrative:
+      'Banyak pencari kos yang harus balik kanan karena Lantai 1 sudah penuh. Kang Ujang menyarankan mulai kumpulkan tabungan untuk membangun Lantai 2 — dan Lahan Kiri juga bisa jadi sumber panen tambahan!',
     objectiveLabel: 'Capai total omset Rp 1.500.000',
     rewardMoney: 300_000,
     rewardRating: 0.2,
@@ -324,7 +330,8 @@ export const CORE_LEVELS: StoryChapter[] = [
   makeChapter({
     id: 11,
     title: 'Level 11: Isi Lantai 2',
-    narrative: 'Kamar baru sudah berdiri. Isi supaya kos makin ramai.',
+    narrative:
+      'Tangga menuju Lantai 2 akhirnya ramai langkah kaki! Pak RT Hendra ikut mempromosikan kamar baru ke perantau yang baru tiba di RT 04 — sambut penghuni baru di lantai atas.',
     objectiveLabel: 'Isi minimal 2 kamar di Lantai 2',
     rewardMoney: 300_000,
     rewardRating: 0.2,
@@ -340,7 +347,8 @@ export const CORE_LEVELS: StoryChapter[] = [
   makeChapter({
     id: 12,
     title: 'Level 12: Penghuni Bertambah',
-    narrative: 'Kos dua lantai butuh lebih banyak penghuni.',
+    narrative:
+      'Dari balkon Lantai 2, obrolan anak kos tiap malam terdengar akrab dan hidup. Penuhi kosanmu hingga 6 penghuni aktif agar keluarga besar RT 04 makin ramai.',
     objectiveLabel: 'Miliki minimal 6 penghuni aktif',
     rewardMoney: 350_000,
     rewardRating: 0.2,
@@ -356,7 +364,8 @@ export const CORE_LEVELS: StoryChapter[] = [
   makeChapter({
     id: 13,
     title: 'Level 13: Rating Makin Baik',
-    narrative: 'Kos dua lantai yang rapi menarik perhatian.',
+    narrative:
+      'Panitia Lomba Kos Bersih se-Kecamatan diam-diam sudah mulai menilai! Jaga kerapian kamar, halaman, dan senyum penghuni untuk menembus rating ★4.0.',
     objectiveLabel: 'Capai Rating Kos minimal 4.0',
     rewardMoney: 350_000,
     rewardRating: 0.2,
@@ -372,7 +381,8 @@ export const CORE_LEVELS: StoryChapter[] = [
   makeChapter({
     id: 14,
     title: 'Level 14: Omset Meningkat',
-    narrative: 'Pendapatan kos mulai stabil.',
+    narrative:
+      'Warung Bu Dewi, Laundry Mbak Rini, kebun & kolam Lahan Kiri, sampai kamar bertingkat semuanya berputar serasi. Mantapkan arus kasmu menuju Rp 5 juta!',
     objectiveLabel: 'Capai total omset Rp 5.000.000',
     rewardMoney: 400_000,
     rewardRating: 0.2,
@@ -389,7 +399,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     id: 15,
     title: 'Level 15: Taipan Properti Nusantara',
     narrative:
-      'Dari kos 3 kamar kumuh warisan keluarga, kini namamu mulai dikenal. Siap menembus puncak Master Level 16–100.',
+      'Dari kos 3 kamar kumuh warisan orang tua yang dulu diremehkan Juragan Somad, kini rumah ini jadi kebanggaan seluruh RT 04. Tuntaskan bab inti & raih epilog perjalananmu!',
     objectiveLabel: 'Rating 4.4 & selesaikan 6 cerita pribadi',
     rewardMoney: 2_000_000,
     rewardRating: 0.25,

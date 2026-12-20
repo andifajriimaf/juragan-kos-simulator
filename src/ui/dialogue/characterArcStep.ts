@@ -121,6 +121,16 @@ export function openCharacterArcStepDialog(
       if (opt.grantsFlag === 'ucok_courier') sp.ucokCourierActive = true;
       if (opt.grantsFlag === 'ucok_curfew_ok' && !isB) sp.curfewAllowedForUcok = true;
       if (opt.grantsFlag === 'sari_contract6' && !isB) t.contractBonusMonths = 6;
+      if (opt.grantsFlag === 'anggita_internet' && !isB) {
+        sp.anggitaInternetActive = true;
+        host.state.upgrades.wifi_pro = true;
+      }
+      if (opt.grantsFlag === 'anggita_partner') {
+        sp.anggitaPartnerActive = true;
+        if (!isB && host.state.risk) {
+          host.state.risk.warungSupplies = (host.state.risk.warungSupplies ?? 0) + 15;
+        }
+      }
       if (opt.grantsFlag === 'dimas_recommend') {
         host.state.cariKosReviews = host.state.cariKosReviews || [];
         host.state.cariKosReviews.unshift({

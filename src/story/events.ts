@@ -1,5 +1,7 @@
-// Event mingguan (7 kartu, dipilih per 7 hari di main.ts).
+// Event mingguan (7 kartu, dipilih per 7 hari di main.ts) & Festival 4 Musim RT 04 (ala Harvest Moon).
 // Dipindah dari story.ts supaya teks & angka event bisa diedit tanpa membuka logika cerita.
+
+import { DAYS_PER_SEASON, getSeasonForDay, type SeasonId } from '../game/core/seasons.ts';
 
 export interface WeeklyEventDef {
   id:
@@ -203,3 +205,170 @@ export const WEEKLY_EVENTS: WeeklyEventDef[] = [
     },
   },
 ];
+
+// ============================================================================
+// FESTIVAL 4 MUSIM RT 04 (ALA HARVEST MOON — TIAP HARI KE-7 DALAM MUSIM)
+// ============================================================================
+
+export type SeasonalFestivalId =
+  | 'festival_semi'
+  | 'festival_panas'
+  | 'festival_gugur'
+  | 'festival_salju';
+
+export interface SeasonalFestivalDef {
+  id: SeasonalFestivalId;
+  season: SeasonId;
+  dayInSeason: number;
+  title: string;
+  speaker: string;
+  tomorrowHint: string;
+  text: string;
+  optionA: WeeklyEventDef['optionA'];
+  optionB: WeeklyEventDef['optionB'];
+}
+
+export const SEASONAL_FESTIVAL_DAY = 7;
+
+export const SEASONAL_FESTIVALS: Record<SeasonId, SeasonalFestivalDef> = {
+  spring: {
+    id: 'festival_semi',
+    season: 'spring',
+    dayInSeason: SEASONAL_FESTIVAL_DAY,
+    title: '🌸 Festival Musim Semi: Tanam & Gotong Royong RT 04',
+    speaker: 'Pak RT Hendra',
+    tomorrowHint: 'Besok 🌸 Festival Musim Semi RT 04! Warga & Pak RT Hendra mau gotong royong tanam bunga & bibit di Lahan Kiri.',
+    text: '"Selamat pagi Juragan! Hari ke-7 Musim Semi waktunya Festival Tanam RT 04! Warga & anak kos mau menanam bunga teras dan bibit sayur bareng di Lahan Kiri. Kosanmu ikut patungan bibit & snack pagi?"',
+    optionA: {
+      label: 'Patungan bibit bunga & snack pagi (Rp 80.000)',
+      sublabel: 'Biaya Rp 80.000 · Rating +0,20★ · Reputasi +16 · Kepuasan +14 · Halaman bersih',
+      cost: 80_000,
+      ratingDelta: 0.2,
+      reputationDelta: 16,
+      satisfactionAllDelta: 14,
+      outcome: '🌸 Festival Musim Semi berlangsung hangat! Bunga bermekaran di sepanjang trotoar dan halaman kos langsung kinclong.',
+    },
+    optionB: {
+      label: 'Ikut bantu tanam dengan tenaga saja (Gratis)',
+      sublabel: 'Gratis · Rating +0,07★ · Reputasi +7 · Kepuasan +5',
+      cost: 0,
+      ratingDelta: 0.07,
+      reputationDelta: 7,
+      satisfactionAllDelta: 5,
+      outcome: 'Pak RT Hendra dan warga senang melihatmu ikut turun tangan menanam bersama.',
+    },
+  },
+  summer: {
+    id: 'festival_panas',
+    season: 'summer',
+    dayInSeason: SEASONAL_FESTIVAL_DAY,
+    title: '☀️ Festival Musim Panas: Lomba 17-an & Pasar Malam',
+    speaker: 'Panitia 17-an Kampung',
+    tomorrowHint: 'Besok ☀️ Festival Musim Panas RT 04! Ada lomba 17-an, balap karung, & pasar malam kuliner bareng Bu Dewi.',
+    text: '"Merdeka Juragan! Puncak Musim Panas tiba — sore ini RT 04 gelar lomba 17-an & pasar malam kuliner bareng Warung Bu Dewi! Ikut sponsori hadiah lomba & pasang lampu hias di depan kos?"',
+    optionA: {
+      label: 'Sponsori hadiah lomba & lampu hias (Rp 120.000)',
+      sublabel: 'Biaya Rp 120.000 · Rating +0,24★ · Reputasi +18 · Kepuasan semua +16',
+      cost: 120_000,
+      ratingDelta: 0.24,
+      reputationDelta: 18,
+      satisfactionAllDelta: 16,
+      outcome: '☀️ Sorak sorai menggema se-RT 04! Tim anak kosmu menang tarik tambang dan kosanmu jadi pusat keceriaan pasar malam!',
+    },
+    optionB: {
+      label: 'Pasang bendera & ramaikan sebagai penonton (Gratis)',
+      sublabel: 'Gratis · Rating +0,06★ · Reputasi +5 · Kepuasan +4',
+      cost: 0,
+      ratingDelta: 0.06,
+      reputationDelta: 5,
+      satisfactionAllDelta: 4,
+      outcome: 'Suasana musim panas tetap seru dan meriah bersama anak kos di pinggir lapangan.',
+    },
+  },
+  autumn: {
+    id: 'festival_gugur',
+    season: 'autumn',
+    dayInSeason: SEASONAL_FESTIVAL_DAY,
+    title: '🍂 Festival Musim Gugur: Syukuran Panen Lahan Kiri',
+    speaker: 'Bu Dewi',
+    tomorrowHint: 'Besok 🍂 Syukuran Panen Musim Gugur di Lahan Kiri! Bu Dewi & anak kos bakal masak besar bareng warga.',
+    text: '"Juragan! Angin Musim Gugur lagi sejuk banget nih! Warga RT 04 & anak kos ngajak bikin Syukuran Panen di Lahan Kiri — bakar ikan, tumis sayur kebun, & makan lesehan bareng. Ikut sumbang bumbu & tikar?"',
+    optionA: {
+      label: 'Sumbang bumbu, lauk & tikar lesehan (Rp 95.000)',
+      sublabel: 'Biaya Rp 95.000 · Rating +0,22★ · Reputasi +17 · Kepuasan semua +16',
+      cost: 95_000,
+      ratingDelta: 0.22,
+      reputationDelta: 17,
+      satisfactionAllDelta: 16,
+      outcome: '🍂 Aroma tumis kangkung & ikan bakar memenuhi Lahan Kiri! Semua anak kos bilang malam ini seperti keluarga besar.',
+    },
+    optionB: {
+      label: 'Pinjamkan meja & bantu siapkan tempat (Gratis)',
+      sublabel: 'Gratis · Rating +0,08★ · Reputasi +6 · Kepuasan +6',
+      cost: 0,
+      ratingDelta: 0.08,
+      reputationDelta: 6,
+      satisfactionAllDelta: 6,
+      outcome: 'Syukuran Panen berjalan hangat dan akrab meski digelar secara sederhana.',
+    },
+  },
+  winter: {
+    id: 'festival_salju',
+    season: 'winter',
+    dayInSeason: SEASONAL_FESTIVAL_DAY,
+    title: '❄️ Festival Musim Salju: Malam Wedang Hangat & Tukar Kado',
+    speaker: 'Pak RT Hendra',
+    tomorrowHint: 'Besok ❄️ Malam Wedang Hangat & Tukar Kado Musim Salju! Siapkan suasana cozy di teras kos.',
+    text: '"Brrr, salju langka menyelimuti RT 04 malam ini, Juragan! Warga, Bu Dewi, Kang Ujang, & anak kos mau ngumpul di teras kos minum wedang jahe hangat & tukar kado akhir tahun. Mau sediakan wedang & kue hangat?"',
+    optionA: {
+      label: 'Sediakan wedang jahe, kue hangat & kado kecil (Rp 100.000)',
+      sublabel: 'Biaya Rp 100.000 · Rating +0,24★ · Reputasi +18 · Kepuasan semua +18',
+      cost: 100_000,
+      ratingDelta: 0.24,
+      reputationDelta: 18,
+      satisfactionAllDelta: 18,
+      outcome: '❄️ Malam bersalju terasa super hangat di teras kos! Tawa anak kos & warga jadi kenangan terindah tahun ini.',
+    },
+    optionB: {
+      label: 'Buka teras buat ngumpul bawa bekal sendiri (Gratis)',
+      sublabel: 'Gratis · Rating +0,08★ · Reputasi +6 · Kepuasan +6',
+      cost: 0,
+      ratingDelta: 0.08,
+      reputationDelta: 6,
+      satisfactionAllDelta: 6,
+      outcome: 'Anak kos tetap antusias tukar kado sederhana sambil menikmati pemandangan salju dari teras.',
+    },
+  },
+};
+
+/** Kembalikan festival musiman jika hari ini tepat hari festival (hari ke-7 tiap musim). */
+export function getSeasonalFestivalForDay(day: number): {
+  festival: SeasonalFestivalDef;
+  seasonCycleKey: string;
+} | null {
+  const safeDay = Math.max(1, Math.floor(Number.isFinite(day) ? day : 1));
+  const meta = getSeasonForDay(safeDay);
+  if (meta.dayInSeason !== SEASONAL_FESTIVAL_DAY) return null;
+  const cycle = Math.floor((safeDay - 1) / DAYS_PER_SEASON);
+  return {
+    festival: SEASONAL_FESTIVALS[meta.id],
+    seasonCycleKey: `${meta.id}_${cycle}`,
+  };
+}
+
+/** Kembalikan festival musiman yang akan berlangsung besok (untuk pengingat H-1 ala Harvest Moon). */
+export function getUpcomingFestivalTomorrow(day: number): SeasonalFestivalDef | null {
+  const tomorrow = getSeasonalFestivalForDay(day + 1);
+  return tomorrow ? tomorrow.festival : null;
+}
+
+/** Pilih event mingguan sesuai musim (hindari Banjir Musim Hujan saat Musim Salju). */
+export function pickWeeklyEventForDay(day: number): WeeklyEventDef {
+  const meta = getSeasonForDay(day);
+  const pool =
+    meta.id === 'winter'
+      ? WEEKLY_EVENTS.filter((e) => e.id !== 'banjir_kampung')
+      : WEEKLY_EVENTS;
+  const idx = Math.max(0, Math.floor(day / 7 - 1)) % pool.length;
+  return pool[idx];
+}
