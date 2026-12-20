@@ -3,8 +3,10 @@ import { TEST_CUSTOM_ROOM_CHOICES, TEST_SCENARIOS } from '../../game/testScenari
 import type { TextSpeedId } from './textSpeed.ts';
 import { TEXT_SCALE_ORDER, TEXT_SCALES, type TextScaleId } from './textScale.ts';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../../game/core/difficulty.ts';
+import { GRAPHICS_PRESET_ORDER, GRAPHICS_PRESETS, type GraphicsPresetId } from '../../game/core/graphicsPreset.ts';
 import { getSeasonForDay } from '../../game/core/seasons.ts';
 import type { MotionPreference } from './motionPref.ts';
+import type { ControlHandedness } from './touchControlsPref.ts';
 
 export type SettingsTab = 'audio' | 'kos' | 'save' | 'tes';
 
@@ -23,6 +25,8 @@ export interface SettingsContentInput {
   kosName: string;
   cameraMode: string;
   graphicsLite: boolean;
+  /** Preset grafis 3 tingkat (hemat / standar / tinggi); fallback ke graphicsLite bila tidak diisi. */
+  graphicsPreset?: GraphicsPresetId;
   weather?: string;
   branchCount: number;
   rating: number;
@@ -37,6 +41,10 @@ export interface SettingsContentInput {
   difficulty?: DifficultyId;
   /** Preferensi animasi UI: ikut setelan HP atau dikurangi. */
   motion?: MotionPreference;
+  /** Getar haptik halus untuk interaksi sentuh HP. */
+  hapticsEnabled?: boolean;
+  /** Tata letak kontrol tangan kanan (default) atau tangan kiri. */
+  handedness?: ControlHandedness;
   /** Jumlah catatan error runtime yang tersimpan lokal. */
   errorLogCount?: number;
   /** Tombol Log Error hanya tampil di build dev (untuk laporan bug pengembang). */
@@ -135,6 +143,8 @@ function renderSettingsAudioTab(input: SettingsContentInput): string {
 
 function renderSettingsKosTab(input: SettingsContentInput): string {
     const diffPreset = DIFFICULTY_PRESETS[input.difficulty ?? 'normal'];
+    const activeGfxPreset: GraphicsPresetId = input.graphicsPreset ?? (input.graphicsLite ? 'hemat' : 'standar');
+    const activeGfxInfo = GRAPHICS_PRESETS[activeGfxPreset];
     return `
       <div class="settings-cols-2">
         <div class="settings-col-stack">
@@ -154,8 +164,8 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
               <button id="btn-set-cam" class="btn-secondary">
                 Kamera: ${input.cameraMode === 'isometric' ? 'Isometrik' : 'Dekat (3rd Person)'}
               </button>
-              <button id="btn-toggle-gfx" class="${input.graphicsLite ? 'btn-primary' : 'btn-secondary'}">
-                Grafis: ${input.graphicsLite ? 'Ringan (Hemat HP)' : 'Standar'}
+              <button id="btn-toggle-gfx" class="${activeGfxPreset === 'hemat' ? 'btn-primary' : 'btn-secondary'}">
+                Grafis: ${activeGfxInfo.shortLabel}
               </button>
               ${
                 input.showDevWeatherControls
@@ -172,6 +182,15 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
                   : ''
               }
               <button id="btn-photo-mode" class="btn-secondary">Mode Foto</button>
+            </div>
+            <div class="setting-inline-row" style="margin-top:8px;">
+              <span class="setting-inline-lbl">Preset Grafis</span>
+              <div class="setting-seg">
+                ${GRAPHICS_PRESET_ORDER.map((pid) => {
+                  const active = activeGfxPreset === pid;
+                  return `<button id="btn-gfx-preset-${pid}" class="${active ? 'btn-primary' : 'btn-secondary'}">${GRAPHICS_PRESETS[pid].label}</button>`;
+                }).join('')}
+              </div>
             </div>
           </div>
         </div>
@@ -194,6 +213,22 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
             <div class="setting-seg">
               <button id="btn-motion-auto" class="${(input.motion ?? 'auto') === 'auto' ? 'btn-primary' : 'btn-secondary'}">Ikut HP</button>
               <button id="btn-motion-reduce" class="${(input.motion ?? 'auto') === 'reduce' ? 'btn-primary' : 'btn-secondary'}">Kurangi</button>
+            </div>
+          </div>
+
+          <div class="setting-inline-row">
+            <span class="setting-inline-lbl">Getar Haptik</span>
+            <div class="setting-seg">
+              <button id="btn-haptics-on" class="${(input.hapticsEnabled ?? true) ? 'btn-primary' : 'btn-secondary'}">Aktif</button>
+              <button id="btn-haptics-off" class="${!(input.hapticsEnabled ?? true) ? 'btn-primary' : 'btn-secondary'}">Mati</button>
+            </div>
+          </div>
+
+          <div class="setting-inline-row">
+            <span class="setting-inline-lbl">Tata Letak Kontrol</span>
+            <div class="setting-seg">
+              <button id="btn-hand-right" class="${(input.handedness ?? 'right') === 'right' ? 'btn-primary' : 'btn-secondary'}">Tangan Kanan</button>
+              <button id="btn-hand-left" class="${(input.handedness ?? 'right') === 'left' ? 'btn-primary' : 'btn-secondary'}">Tangan Kiri</button>
             </div>
           </div>
         </div>

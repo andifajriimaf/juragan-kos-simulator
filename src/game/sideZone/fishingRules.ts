@@ -7,11 +7,12 @@ import type {
   LeftLotFishingState,
 } from '../../types.ts';
 import { createDefaultRiskState } from '../save/saveState.ts';
+import { ensureStoryProgress } from '../../story/story.ts';
 import { depositToShippingBin } from './shippingBinRules.ts';
 import { hasBagSpace } from './bagRules.ts';
 
 export const FISHING_ENERGY_COST = 8;
-export const FISHING_MAX_CASTS_PER_DAY = 6;
+export const FISHING_MAX_CASTS_PER_DAY = 30;
 
 export type FishingRarity = 'Biasa' | 'Segar' | 'Langka' | 'Rongsokan';
 
@@ -292,34 +293,44 @@ export function canCastFishingLine(state: GameState): FishingCheckResult {
 
 /**
  * Pilih hasil tangkapan berdasarkan nilai acak [0, 1).
- * Jika `sweetSpotHit` true (lemparan power/tarikan mantap), sampah disingkirkan
- * dan peluang ikan bernilai lebih tinggi sedikit meningkat.
+ * Jika `sweetSpotHit` true (lemparan power/tarikan mantap), sampah disingkirkan.
+ * Jika `hasProRod` true (Joran Pro), peluang ikan Segar (Patin) & Langka (Gurame) meningkat jauh.
  */
-export function rollFishingCatch(rngValue: number, sweetSpotHit = false): FishingCatchSpec {
+export function rollFishingCatch(
+  rngValue: number,
+  sweetSpotHit = false,
+  hasProRod = false
+): FishingCatchSpec {
   const clamped = Math.max(0, Math.min(0.999999, Number.isFinite(rngValue) ? rngValue : 0));
   const pool = sweetSpotHit
     ? FISHING_CATCH_LIST.filter((c) => !c.isTrash)
     : FISHING_CATCH_LIST;
+  const effectiveWeight = (spec: FishingCatchSpec): number => {
+    if (!hasProRod) return spec.weight;
+    if (spec.rarity === 'Langka') return spec.weight * 2.5;
+    if (spec.rarity === 'Segar') return spec.weight * 1.6;
+    if (spec.isTrash) return spec.weight * 0.25;
+    return spec.weight;
+  };
   let totalWeight = 0;
   for (let i = 0; i < pool.length; i++) {
-    totalWeight += pool[i].weight;
+    totalWeight += effectiveWeight(pool[i]);
   }
   let cursor = clamped * totalWeight;
   for (let i = 0; i < pool.length; i++) {
-    cursor -= pool[i].weight;
+    cursor -= effectiveWeight(pool[i]);
     if (cursor < 0) return pool[i];
   }
   return pool[pool.length - 1];
 }
 
-/** Potong energi & kuota lemparan harian saat pemain melempar pancing (termasuk jika ikan nanti lepas). */
+/** Potong energi saat pemain melempar pancing (kuota harian HANYA berkurang jika ikan benar-benar tertangkap). */
 export function spendFishingCastAttempt(state: GameState): FishingCheckResult {
   const check = canCastFishingLine(state);
   if (!check.ok) return check;
   const f = ensureLeftLotFishing(state);
   if (!state.testMode) {
     state.energy = Math.max(0, (state.energy ?? 100) - FISHING_ENERGY_COST);
-    f.castsToday += 1;
   }
   const remainingCasts = state.testMode
     ? FISHING_MAX_CASTS_PER_DAY
@@ -327,7 +338,7 @@ export function spendFishingCastAttempt(state: GameState): FishingCheckResult {
   return { ok: true, remainingCasts };
 }
 
-/** Catat ikan yang benar-benar berhasil ditarik (tanpa mengundi ulang & tanpa potong kuota lagi). */
+/** Catat ikan yang benar-benar berhasil ditarik & hitung ke kuota tangkapan harian (gagal tarik/sampah tidak mengurangi kuota). */
 export function recordLandedFishingCatch(
   state: GameState,
   catchId: FishingCatchId,
@@ -348,10 +359,18 @@ export function recordLandedFishingCatch(
   f.pendingSweetSpot = sweetSpotHit;
   f.pendingWeightKg = weightKg;
   if (!catchSpec.isTrash) {
+    if (!state.testMode) {
+      f.castsToday += 1;
+    }
     f.totalCaught += 1;
     const prevBest = f.bestCatchId && isValidFishingCatchId(f.bestCatchId) ? FISHING_CATCHES[f.bestCatchId] : null;
     if (!prevBest || catchSpec.sellPrice > prevBest.sellPrice) {
       f.bestCatchId = catchSpec.id;
+    }
+    const sp = ensureStoryProgress(state);
+    sp.discoveredFish ??= [];
+    if (!sp.discoveredFish.includes(catchSpec.id)) {
+      sp.discoveredFish.push(catchSpec.id);
     }
   }
   const remainingCasts = state.testMode
@@ -369,7 +388,7 @@ export function performFishingCast(
   if (!spent.ok) {
     return { ok: false, reason: spent.reason, remainingCasts: spent.remainingCasts };
   }
-  const catchSpec = rollFishingCatch(rngValue, sweetSpotHit);
+  const catchSpec = rollFishingCatch(rngValue, sweetSpotHit, Boolean(state.toolUpgrades?.proFishingRod));
   const weightKg = rollCatchWeightKg(catchSpec, (rngValue * 7.13) % 1);
   return recordLandedFishingCatch(state, catchSpec.id, sweetSpotHit, weightKg);
 }

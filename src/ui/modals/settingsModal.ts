@@ -6,6 +6,7 @@
 import type { GameState } from '../../types.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import { renderSettingsModalHtml, type SettingsTab } from '../settings/settingsContent.ts';
+import { escapeHtml } from '../html.ts';
 import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, TEXT_SCALES } from '../settings/textScale.ts';
 import {
   applyReducedMotionToBody,
@@ -14,8 +15,18 @@ import {
   setMotionPreference,
   type MotionPreference,
 } from '../settings/motionPref.ts';
+import {
+  applyControlHandednessToBody,
+  getControlHandedness,
+  getHapticsEnabled,
+  setControlHandedness,
+  setHapticsEnabled,
+  triggerHaptic,
+  type ControlHandedness,
+} from '../settings/touchControlsPref.ts';
 import { getTextSpeedId } from '../settings/textSpeed.ts';
 import { getDifficulty } from '../../game/core/difficulty.ts';
+import { GRAPHICS_PRESET_ORDER, nextGraphicsPreset, type GraphicsPresetId } from '../../game/core/graphicsPreset.ts';
 import { DAYS_PER_SEASON, getSeasonForDay } from '../../game/core/seasons.ts';
 import { createInitialState, loadState, SAVE_KEY } from '../../game/save/saveState.ts';
 import { isValidSaveState } from '../../game/save/saveCode.ts';
@@ -44,7 +55,8 @@ export interface SettingsModalHost {
   cameraMode(): CameraMode;
   toggleCameraMode(): void;
   graphicsLite(): boolean;
-  applyGraphicsPreset(lite: boolean, showToast?: boolean): void;
+  graphicsPreset(): GraphicsPresetId;
+  applyGraphicsPreset(preset: GraphicsPresetId, showToast?: boolean): void;
   /** Pasang save yang sudah dimuat / diimpor sebagai state aktif. */
   replaceState(next: GameState): void;
   /** Sinkronkan nama kos & tampilan pemain dari state ke dunia 3D. */
@@ -81,6 +93,7 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       kosName: st.kosName || 'Kos Berkah',
       cameraMode: host.cameraMode(),
       graphicsLite: host.graphicsLite(),
+      graphicsPreset: host.graphicsPreset(),
       weather: st.weather,
       branchCount: st.branchCount ?? 1,
       rating: st.rating,
@@ -89,6 +102,8 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       textSpeed: getTextSpeedId(localStorage),
       textScale: getTextScaleId(localStorage),
       motion: getMotionPreference(localStorage),
+      hapticsEnabled: getHapticsEnabled(localStorage),
+      handedness: getControlHandedness(localStorage),
       difficulty: getDifficulty(st).id,
       errorLogCount: loadErrorLog(localStorage).length,
       // Log Error & ganti Cuaca/Musim manual hanya untuk build dev — di test/main disembunyikan.
@@ -144,6 +159,101 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
       host.openSettingsModal('kos');
     });
   }
+
+  for (const enabled of [true, false]) {
+    document.getElementById(enabled ? 'btn-haptics-on' : 'btn-haptics-off')?.addEventListener('click', () => {
+      sfx.playClick();
+      setHapticsEnabled(enabled, localStorage);
+      if (enabled) triggerHaptic('light', localStorage);
+      host.toast(enabled ? 'Getar haptik HP diaktifkan.' : 'Getar haptik dimatikan.');
+      host.openSettingsModal('kos');
+    });
+  }
+
+  for (const mode of ['right', 'left'] as ControlHandedness[]) {
+    document.getElementById(`btn-hand-${mode}`)?.addEventListener('click', () => {
+      sfx.playClick();
+      setControlHandedness(mode, localStorage);
+      applyControlHandednessToBody(mode, document.body.classList);
+      triggerHaptic('tap', localStorage);
+      host.toast(
+        mode === 'left'
+          ? 'Tata letak Tangan Kiri aktif (Joystick & Lari pindah ke kanan, HP di kiri).'
+          : 'Tata letak Tangan Kanan (standar) aktif.'
+      );
+      host.openSettingsModal('kos');
+    });
+  }
+}
+
+function commitSaveToSlot(host: SettingsModalHost, slotIndex: number, note: string): void {
+  const cleanNote = note.trim().slice(0, 40);
+  sfx.playCash();
+  host.save();
+  if (saveToSlot(localStorage, slotIndex, Date.now(), cleanNote)) {
+    host.toast(
+      cleanNote
+        ? `Progres disimpan ke Slot ${slotIndex} ("${cleanNote}", Hari ${host.currentState().day}).`
+        : `Progres disimpan ke Slot ${slotIndex} (Hari ${host.currentState().day}).`
+    );
+  } else {
+    sfx.playAlert();
+    host.toast('Belum ada save aktif untuk disalin ke slot.', 'warn');
+  }
+  host.openSettingsModal('save');
+}
+
+function openSlotNoteModal(host: SettingsModalHost, slotIndex: number): void {
+  host.openModal(
+    `Simpan ke Slot ${slotIndex}`,
+    `<div class="setting-card">
+      <div class="setting-card-head">Beri Catatan Slot (Opsional)</div>
+      <p class="setting-hint">Tambahkan nama singkat supaya mudah diingat (maks. 40 karakter).</p>
+      <input id="inp-slot-note" type="text" maxlength="40" placeholder="Mis. Sebelum beli Blok B" style="width:100%;margin:8px 0 12px;" />
+      <div class="btn-row">
+        <button type="button" id="btn-slot-note-cancel" class="btn-secondary">Batal</button>
+        <button type="button" id="btn-slot-note-confirm" class="btn-primary">Simpan ke Slot ${slotIndex}</button>
+      </div>
+    </div>`
+  );
+  const inp = document.getElementById('inp-slot-note') as HTMLInputElement | null;
+  const doConfirm = () => commitSaveToSlot(host, slotIndex, inp?.value ?? '');
+  document.getElementById('btn-slot-note-cancel')?.addEventListener('click', () => {
+    sfx.playClick();
+    host.openSettingsModal('save');
+  });
+  document.getElementById('btn-slot-note-confirm')?.addEventListener('click', doConfirm);
+  inp?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      doConfirm();
+    }
+  });
+  inp?.focus();
+}
+
+function openSlotDeleteConfirmModal(host: SettingsModalHost, slotIndex: number, desc: string): void {
+  host.openModal(
+    `Hapus Slot ${slotIndex}?`,
+    `<div class="setting-card">
+      <div class="setting-card-head">Konfirmasi Hapus Permanen</div>
+      <p class="setting-desc">Yakin ingin mengosongkan <strong>Slot ${slotIndex}: ${escapeHtml(desc)}</strong>? Data di slot ini tidak bisa dikembalikan.</p>
+      <div class="btn-row" style="margin-top:12px;">
+        <button type="button" id="btn-slot-del-cancel" class="btn-secondary">Batal</button>
+        <button type="button" id="btn-slot-del-confirm" class="btn-danger">Hapus Permanen</button>
+      </div>
+    </div>`
+  );
+  document.getElementById('btn-slot-del-cancel')?.addEventListener('click', () => {
+    sfx.playClick();
+    host.openSettingsModal('save');
+  });
+  document.getElementById('btn-slot-del-confirm')?.addEventListener('click', () => {
+    sfx.playClick();
+    deleteSlot(localStorage, slotIndex);
+    host.toast(`Slot ${slotIndex} berhasil dikosongkan.`);
+    host.openSettingsModal('save');
+  });
 }
 
 function bindSettingsSaveSlots(host: SettingsModalHost): void {
@@ -151,38 +261,12 @@ function bindSettingsSaveSlots(host: SettingsModalHost): void {
     document.getElementById(`btn-slot-save-${i}`)?.addEventListener('click', () => {
       sfx.playClick();
       const existing = listSaveSlots(localStorage)[i - 1];
-      // Slot yang sudah ada namanya: simpan ulang tidak perlu ditanya lagi, nama lama dipakai terus.
-      // Prompt hanya muncul untuk slot baru / yang belum punya catatan.
-      let noteInput: string | null = existing?.note ?? '';
-      if (!existing?.note) {
-        // Sebagian webview memblokir window.prompt: jangan sampai tombol Simpan jadi diam saja.
-        try {
-          noteInput =
-            typeof window.prompt === 'function'
-              ? window.prompt(
-                  `Beri nama / catatan untuk Slot ${i} (opsional, mis. "Sebelum beli Blok B"):`,
-                  ''
-                )
-              : '';
-        } catch {
-          noteInput = '';
-        }
-        if (noteInput === null) return;
+      // Slot yang sudah ada namanya: simpan ulang langsung pakai catatan lama.
+      if (existing?.note) {
+        commitSaveToSlot(host, i, existing.note);
+        return;
       }
-      const cleanNote = noteInput.trim().slice(0, 40);
-      sfx.playCash();
-      host.save();
-      if (saveToSlot(localStorage, i, Date.now(), cleanNote)) {
-        host.toast(
-          cleanNote
-            ? `Progres disimpan ke Slot ${i} ("${cleanNote}", Hari ${host.currentState().day}).`
-            : `Progres disimpan ke Slot ${i} (Hari ${host.currentState().day}).`
-        );
-      } else {
-        sfx.playAlert();
-        host.toast('Belum ada save aktif untuk disalin ke slot.', 'warn');
-      }
-      host.openSettingsModal('save');
+      openSlotNoteModal(host, i);
     });
     document.getElementById(`btn-slot-load-${i}`)?.addEventListener('click', () => {
       const raw = readSlot(localStorage, i);
@@ -216,10 +300,7 @@ function bindSettingsSaveSlots(host: SettingsModalHost): void {
       sfx.playClick();
       const meta = listSaveSlots(localStorage)[i - 1];
       const desc = meta ? `"${meta.kosName}" (Hari ${meta.day})` : `Slot ${i}`;
-      if (!window.confirm(`Yakin hapus permanen Slot ${i}: ${desc}?`)) return;
-      deleteSlot(localStorage, i);
-      host.toast(`Slot ${i} berhasil dikosongkan.`);
-      host.openSettingsModal('save');
+      openSlotDeleteConfirmModal(host, i, desc);
     });
   }
 }
@@ -314,9 +395,16 @@ function bindSettingsMiscActions(host: SettingsModalHost): void {
   });
   document.getElementById('btn-toggle-gfx')?.addEventListener('click', () => {
     sfx.playClick();
-    host.applyGraphicsPreset(!host.graphicsLite(), true);
+    host.applyGraphicsPreset(nextGraphicsPreset(host.graphicsPreset()), true);
     host.openSettingsModal('kos');
   });
+  for (const pid of GRAPHICS_PRESET_ORDER) {
+    document.getElementById(`btn-gfx-preset-${pid}`)?.addEventListener('click', () => {
+      sfx.playClick();
+      host.applyGraphicsPreset(pid, true);
+      host.openSettingsModal('kos');
+    });
+  }
   document.getElementById('btn-prestige-branch')?.addEventListener('click', () => {
     const before = host.currentState();
     if (!before.upgrades.lahan_baru || before.rating < 4.8) {

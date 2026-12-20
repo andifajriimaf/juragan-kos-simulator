@@ -29,8 +29,15 @@ export interface LeftLotGardenModalHost {
   logBankTx(title: string, amount: number, category: GardenBankTxCategory): void;
   syncGardenVisuals(): void;
   syncShippingBinVisuals?(): void;
+  playGardenAnim?(kind: 'plant' | 'water' | 'harvest', plotIndex: number, colorHex?: number): void;
   syncAndSave(): void;
   refreshPhone(): void;
+}
+
+function cropAnimColorHex(cropId?: GardenCropId | null): number {
+  if (cropId === 'cabai') return 0xef4444;
+  if (cropId === 'tomat') return 0xf97316;
+  return 0x4ade80;
 }
 
 export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: number): void {
@@ -176,12 +183,13 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       if ((res.cost ?? 0) > 0 && res.crop) {
         host.logBankTx(`Bibit ${res.crop.name} (Bedeng #${plotNum})`, -(res.cost ?? 0), 'belanja');
       }
-      sfx.playClick();
+      sfx.playPlace();
       host.syncGardenVisuals();
+      host.playGardenAnim?.('plant', plotIndex, cropAnimColorHex(cropId));
       host.syncAndSave();
       host.refreshPhone();
-      host.toast(`Bibit ${res.crop?.name ?? 'sayur'} ditanam! Jangan lupa disiram ya.`);
-      openLeftLotGardenModal(host, plotIndex);
+      host.toast(`🌱 Bibit ${res.crop?.name ?? 'sayur'} ditanam! Jangan lupa disiram ya.`);
+      host.closeModal();
     });
   });
 
@@ -192,10 +200,11 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       host.toast(res.reason ?? 'Gagal menyiram.', 'warn');
       return;
     }
-    sfx.playClick();
+    sfx.playWaterPlant();
     host.syncGardenVisuals();
+    host.playGardenAnim?.('water', plotIndex, 0x38bdf8);
     host.syncAndSave();
-    host.toast(`Bedeng #${plotNum} sudah disiram segar!`);
+    host.toast(`💧 Bedeng #${plotNum} disiram segar!`);
     host.closeModal();
   });
 
@@ -210,9 +219,10 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       host.toast(res.reason ?? 'Belum siap dipanen.', 'warn');
       return;
     }
-    sfx.playClick();
+    sfx.playShippingBox();
     host.syncGardenVisuals();
     host.syncShippingBinVisuals?.();
+    host.playGardenAnim?.('harvest', plotIndex, cropAnimColorHex(res.crop?.id));
     host.syncAndSave();
     host.refreshPhone();
     host.toast(`Panen ${res.crop?.name ?? 'sayur'} masuk Kotak Kirim! Besok pagi Bang Ucok jemput.`);
@@ -232,6 +242,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
     }
     sfx.playCash();
     host.syncGardenVisuals();
+    host.playGardenAnim?.('harvest', plotIndex, cropAnimColorHex(res.crop?.id));
     host.syncAndSave();
     host.refreshPhone();
     host.toast(`Panen ${res.crop?.name ?? 'sayur'} laku ${formatRupiah(earned)}!`);
@@ -245,8 +256,9 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       host.toast(res.reason ?? 'Belum siap dipanen.', 'warn');
       return;
     }
-    sfx.playCash();
+    sfx.playCheer();
     host.syncGardenVisuals();
+    host.playGardenAnim?.('harvest', plotIndex, cropAnimColorHex(res.crop?.id));
     host.syncAndSave();
     host.refreshPhone();
     host.toast(

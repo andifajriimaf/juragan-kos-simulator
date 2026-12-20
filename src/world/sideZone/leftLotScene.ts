@@ -4,14 +4,21 @@
 
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
-import type { LeftLotExpansionState, LeftLotGardenState, LeftLotShippingBinState } from '../../types';
+import type {
+  LeftLotExpansionPlotId,
+  LeftLotExpansionState,
+  LeftLotGardenState,
+  LeftLotShippingBinState,
+} from '../../types';
 import { makeCanvasTexture, tagInteractable } from '../kosUtils';
-import { makeCrackedCementTexture, makeGrassTexture, makeRoofTexture, makeWallTexture, makeWoodTexture } from '../stylized';
+import { makeGrassTexture, makeRoofTexture, makeWallTexture, makeWoodTexture } from '../stylized';
 import { disposeObject3D } from '../disposeObject';
 import { GardenPlotBuilder } from './gardenPlotBuilder';
-import { FishingPondBuilder, type FishingAnimPhase } from './fishingPondBuilder';
+import { FishingPondBuilder, getDockWalkableY, type FishingAnimPhase } from './fishingPondBuilder';
 import { ShippingBinBuilder } from './shippingBinBuilder';
-import { LeftLotExpansionBuilder } from './leftLotExpansionBuilder';
+import { EXPANSION_PLOT_PLACEMENTS, LeftLotExpansionBuilder } from './leftLotExpansionBuilder';
+import { GardenActionAnimator, type GardenAnimTargetCallbacks } from './gardenActionAnimator';
+import type { GardenActionKind } from '../../game/sideZone/gardenAnimState';
 
 export interface ZoneWalkBounds {
   readonly minX: number;
@@ -68,10 +75,14 @@ export class LeftLotZone {
   private readonly fishingPond: FishingPondBuilder;
   private readonly shippingBin: ShippingBinBuilder;
   private readonly expansionPlots: LeftLotExpansionBuilder;
+  private readonly gardenAnimator: GardenActionAnimator;
+  private readonly gardenAnimCallbacks: GardenAnimTargetCallbacks;
   private gravelPathTex: THREE.CanvasTexture | null = null;
 
   private grassMat!: THREE.MeshStandardMaterial;
   private pavingMat!: THREE.MeshStandardMaterial;
+  private lampBulbMat!: THREE.MeshStandardMaterial;
+  private readonly nightPointLights: THREE.PointLight[] = [];
   private roofMat!: THREE.MeshStandardMaterial;
   private roofSnowMat!: THREE.MeshStandardMaterial;
   private readonly roofSnowCaps = new THREE.Group();
@@ -129,6 +140,7 @@ export class LeftLotZone {
     this.buildRoofSnowCaps();
     this.buildPerimeterTrees();
     this.buildLotNatureDetails(plasterTex);
+    this.buildGardenLanterns();
     this.buildWeatherParticles();
 
     this.gardenPlots = new GardenPlotBuilder();
@@ -150,6 +162,19 @@ export class LeftLotZone {
     this.scene.add(this.expansionPlots.group);
     this.colliders.push(...this.expansionPlots.colliders);
     this.interactables.push(...this.expansionPlots.interactables);
+
+    this.gardenAnimator = new GardenActionAnimator();
+    this.scene.add(this.gardenAnimator.group);
+    this.gardenAnimCallbacks = {
+      onWaterWetness: (plotIndex, w) => this.gardenPlots.setWateringWetness(plotIndex, w),
+      onSproutPopScale: (plotIndex, s) => this.gardenPlots.setSproutPopScale(plotIndex, s),
+      onFinish: (plotIndex, kind) => {
+        this.gardenPlots.resetPlotAnimOverrides(plotIndex);
+        if (kind === 'water') {
+          this.gardenPlots.setWateringWetness(plotIndex, 1);
+        }
+      },
+    };
   }
 
   private addBox(
@@ -265,14 +290,8 @@ export class LeftLotZone {
       roughness: 0.88,
       map: makeWoodTexture('#7a4a26', '#553018'),
     });
-    const gravelMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.94,
-      map: makeCrackedCementTexture(),
-    });
-
-    // Area masuk kerikil (Z = 1.6..4.6, tepat berhenti sebelum bahu jalan Z = 4.6 -> nol overlap)
-    this.addBox(5.6, 0.04, 3.0, 0, -0.005, 3.1, gravelMat, this.scene, false, true);
+    // Area masuk kerikil menyatu mulus dengan badan jalan kerikil utama (Z = 1.6..5.0, nol strip aspal abu-abu)
+    this.addBox(5.6, 0.04, 3.4, 0, 0.0, 3.3, this.pavingMat, this.scene, false, true);
 
     // Pagar kayu keliling lahan (x = -12.4..9.4, z = -8.8..4.65) dengan pintu terbuka x = -2.8..2.8
     const addFenceSpan = (x1: number, z1: number, x2: number, z2: number) => {
@@ -641,6 +660,48 @@ export class LeftLotZone {
   }
 
   /** Partikel hujan & salju ringan dengan buffer pre-allocated (nol alokasi di update). */
+  /** Lampu taman / tiang lentera kampung hangat + 3 PointLight persisten (nol shadow, nol shader recompile). */
+  private buildGardenLanterns(): void {
+    const poleMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.86,
+      map: makeWoodTexture('#6b4423', '#4a2e16'),
+    });
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 });
+    this.lampBulbMat = new THREE.MeshStandardMaterial({
+      color: 0xfef3c7,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.1,
+      roughness: 0.25,
+    });
+
+    const lanternSpots: readonly [number, number][] = [
+      [9.6, 4.7],
+      [2.2, 4.7],
+      [-6.8, 4.7],
+      [-1.8, 1.5],
+      [4.5, -0.5],
+    ];
+    for (const [lx, lz] of lanternSpots) {
+      this.addBox(0.11, 2.35, 0.11, lx, 1.18, lz, poleMat, this.scene, false, false);
+      this.addBox(0.26, 0.3, 0.26, lx, 2.45, lz, this.lampBulbMat, this.scene, false, false);
+      this.addBox(0.38, 0.08, 0.38, lx, 2.64, lz, capMat, this.scene, false, false);
+    }
+
+    // 3 PointLight persisten (selalu ada di scene sejak awal, hanya intensity diubah di syncLighting)
+    const lightCoords: readonly [number, number, number, number][] = [
+      [6.5, 3.4, 6.2, 22],
+      [-1.8, 3.4, -1.6, 22],
+      [5.2, 3.2, -2.0, 20],
+    ];
+    for (const [x, y, z, dist] of lightCoords) {
+      const pl = new THREE.PointLight(0xffd28a, 0, dist, 1.6);
+      pl.position.set(x, y, z);
+      this.scene.add(pl);
+      this.nightPointLights.push(pl);
+    }
+  }
+
   private buildWeatherParticles(): void {
     this.rainPositions = new Float32Array(RAIN_PARTICLE_COUNT * 3);
     for (let i = 0; i < RAIN_PARTICLE_COUNT; i++) {
@@ -744,18 +805,18 @@ export class LeftLotZone {
         this.skyColor.setHex(0x1e293b);
         this.fogColor.setHex(0x2b3b54);
         this.sunColor.setHex(0xbfdbfe);
-        this.hemiSky.setHex(0x64748b);
-        this.hemiGround.setHex(0x334155);
-        this.sunLight.intensity = 0.52;
-        this.hemiLight.intensity = 0.68;
+        this.hemiSky.setHex(0x7c93b5);
+        this.hemiGround.setHex(0x475569);
+        this.sunLight.intensity = 0.62;
+        this.hemiLight.intensity = 0.84;
       } else {
         this.skyColor.setHex(isRain ? 0x111827 : 0x162138);
         this.fogColor.setHex(isRain ? 0x1e293b : 0x1b2944);
-        this.sunColor.setHex(isRain ? 0x64748b : 0x93c5fd);
-        this.hemiSky.setHex(0x3b5280);
-        this.hemiGround.setHex(0x1e293b);
-        this.sunLight.intensity = isRain ? 0.32 : 0.42;
-        this.hemiLight.intensity = isRain ? 0.48 : 0.55;
+        this.sunColor.setHex(isRain ? 0x94a3b8 : 0x93c5fd);
+        this.hemiSky.setHex(0x526b96);
+        this.hemiGround.setHex(0x334155);
+        this.sunLight.intensity = isRain ? 0.48 : 0.58;
+        this.hemiLight.intensity = isRain ? 0.72 : 0.78;
       }
     } else if (isDusk) {
       if (isSnow) {
@@ -793,17 +854,79 @@ export class LeftLotZone {
       this.hemiLight.intensity = isRain ? 0.8 : 0.98;
     }
 
+    // Lampu taman & lentera kampung menyala otomatis saat sore/malam, redup di siang hari
+    const lampIntensity = isNight ? 2.6 : isDusk ? 1.15 : 0;
+    this.lampBulbMat.emissiveIntensity = isNight ? 1.65 : isDusk ? 0.9 : 0.08;
+    for (let i = 0; i < this.nightPointLights.length; i++) {
+      this.nightPointLights[i].intensity = lampIntensity;
+    }
+
     this.fog.color.copy(this.fogColor);
     this.sunLight.color.copy(this.sunColor);
     this.hemiLight.color.copy(this.hemiSky);
     this.hemiLight.groundColor.copy(this.hemiGround);
   }
 
+  /** Putar animasi 3D tanam / siram / panen di salah satu bedeng Kebun KosKita. Mengembalikan yaw menghadap bedeng. */
+  public playGardenActionAnim(
+    kind: GardenActionKind,
+    plotIndex: number,
+    colorHex = 0x4ade80,
+    playerRoot?: THREE.Object3D | null
+  ): number | null {
+    const center = this.gardenPlots.getPlotWorldCenter(plotIndex);
+    if (!center) return null;
+    if (kind === 'water') {
+      // Mulai dari warna tanah kering agar perubahan membasah terlihat mulus
+      this.gardenPlots.setWateringWetness(plotIndex, 0.15);
+    } else if (kind === 'plant') {
+      this.gardenPlots.setSproutPopScale(plotIndex, 0.05);
+    }
+    this.gardenAnimator.trigger(kind, center[0], center[1], plotIndex, colorHex, playerRoot);
+    if (!playerRoot) return null;
+    const dx = center[0] - playerRoot.position.x;
+    const dz = center[1] - playerRoot.position.z;
+    return dx * dx + dz * dz > 0.001 ? Math.atan2(dx, dz) : null;
+  }
+
+  /** Putar animasi 3D panen di petak ekspansi Hybrid 2+2. Mengembalikan yaw menghadap petak. */
+  public playExpansionActionAnim(
+    kind: GardenActionKind,
+    plotId: LeftLotExpansionPlotId,
+    colorHex = 0x4ade80,
+    playerRoot?: THREE.Object3D | null
+  ): number | null {
+    for (let i = 0; i < EXPANSION_PLOT_PLACEMENTS.length; i++) {
+      const p = EXPANSION_PLOT_PLACEMENTS[i];
+      if (p.id === plotId) {
+        this.gardenAnimator.trigger(kind, p.x, p.z, -1, colorHex, playerRoot);
+        if (!playerRoot) return null;
+        const dx = p.x - playerRoot.position.x;
+        const dz = p.z - playerRoot.position.z;
+        return dx * dx + dz * dz > 0.001 ? Math.atan2(dx, dz) : null;
+      }
+    }
+    return null;
+  }
+
+  /** Batalkan animasi kebun yang sedang berjalan (aman saat pindah zona). */
+  public cancelGardenActionAnim(playerRoot?: THREE.Object3D | null): void {
+    this.gardenAnimator.state.active = false;
+    this.gardenAnimator.update(0.016, playerRoot, this.gardenAnimCallbacks);
+  }
+
+  /** Ketinggian Y lantai/dermaga yang bisa dinaiki di Lahan Kiri (nol alokasi). */
+  public getGroundY(x: number, z: number): number {
+    return getDockWalkableY(x, z);
+  }
+
   /** Update animasi air/es danau, basah genteng/jalan saat hujan, tutup salju genteng, & partikel (nol alokasi). */
-  public update(dt: number): void {
+  public update(dt: number, playerRoot?: THREE.Object3D | null): void {
     if (dt <= 0) return;
     const safeDt = dt < 0.2 ? dt : 0.016;
     this.fishingPond.update(safeDt);
+    const baseY = playerRoot ? getDockWalkableY(playerRoot.position.x, playerRoot.position.z) : 0;
+    this.gardenAnimator.update(safeDt, playerRoot, this.gardenAnimCallbacks, baseY);
 
     // Animasi kilau basah genteng & jalan paving saat hujan (mengering pelan saat reda, nol alokasi)
     const isRain = this.activeWeather === 'rain';
@@ -860,6 +983,7 @@ export class LeftLotZone {
     this.fishingPond.dispose();
     this.shippingBin.dispose();
     this.expansionPlots.dispose();
+    this.gardenAnimator.dispose();
     this.gravelPathTex?.dispose();
     disposeObject3D(this.scene);
   }

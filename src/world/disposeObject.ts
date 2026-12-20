@@ -70,6 +70,13 @@ export function disposeObject3D(root: THREE.Object3D | null | undefined, options
       }
       mat.dispose();
     }
+
+    const occFadeMat = obj.userData?.__occFadeMat as THREE.Material | undefined;
+    if (occFadeMat && !seenMat.has(occFadeMat) && !skip?.has(occFadeMat)) {
+      seenMat.add(occFadeMat);
+      occFadeMat.dispose();
+      obj.userData.__occFadeMat = undefined;
+    }
   });
 }
 

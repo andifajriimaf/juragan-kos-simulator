@@ -8,6 +8,7 @@ import { formatRp as formatRupiah } from '../data/data.ts';
 import { isCameraDistancePreset } from '../controls/cameraPresets.ts';
 import { getRatingTierInfo } from '../data/economyConfig.ts';
 import { getActiveChapter, getCurrentPlayerLevel, MAX_STORY_LEVEL } from '../story/story.ts';
+import { canSleepNow, EARLY_SLEEP_HOUR } from '../game/core/sleepRules.ts';
 
 export interface HudTopBindingsHost {
   readonly started: boolean;
@@ -189,11 +190,7 @@ export function bindHudTopButtons(host: HudTopBindingsHost): void {
     const cur = Math.round(host.state.energy ?? 100);
     const coffeePrice = host.state.testMode ? 0 : 15_000;
     const canBuy = host.state.money >= coffeePrice;
-    const canSleepModal =
-      host.state.timeOfDay >= 21 ||
-      host.state.timeOfDay < 5 ||
-      cur <= 0 ||
-      Boolean(host.state.testMode);
+    const canSleepModal = canSleepNow(host.state.timeOfDay, cur, Boolean(host.state.testMode));
     host.openModal(
       '☕ Istirahat & Pulihkan Energi',
       `
@@ -206,7 +203,7 @@ export function bindHudTopButtons(host: HudTopBindingsHost): void {
             ☕ Beli Kopi Panas (+45% Energi · ${coffeePrice === 0 ? 'GRATIS · Mode Tes' : `Bayar ${formatRupiah(coffeePrice)}`})${cur >= 98 ? ' — Energi Penuh' : !canBuy ? ' — Saldo Kurang' : ''}
           </button>
           <button class="btn-primary" id="btn-opt-go-sleep" ${canSleepModal ? '' : 'disabled style="opacity:0.5;"'}>
-            ${canSleepModal ? '🛏️ Tidur / Pulang (Pulih 100% → Ganti Hari)' : '🛏️ Tidur Aktif Mulai Jam 21.00 (atau Energi 0%)'}
+            ${canSleepModal ? '🛏️ Tidur / Pulang (Pulih 100% → Ganti Hari)' : `🛏️ Tidur Aktif Mulai Jam ${EARLY_SLEEP_HOUR}.00 (atau Energi 0%)`}
           </button>
           <button class="btn-secondary" id="btn-opt-cancel-coffee">Nanti dulu</button>
         </div>

@@ -14,9 +14,11 @@ import {
   getFishBagStock,
   getTotalFishInBag,
   performFishingCast,
+  recordLandedFishingCatch,
   resolveFishingCatch,
   rollCatchWeightKg,
   rollFishingCatch,
+  spendFishingCastAttempt,
   storeCatchInBag,
 } from '../src/game/sideZone/fishingRules.ts';
 import {
@@ -65,15 +67,35 @@ describe('fishingRules (Mancing Sungai Lahan Kiri)', () => {
     assert.equal(canCastFishingLine(tired).ok, false);
 
     const st = makeStubState({ energy: 100 });
-    for (let i = 0; i < FISHING_MAX_CASTS_PER_DAY; i++) {
+    const firstRes = performFishingCast(st, 0.1, true);
+    assert.equal(firstRes.ok, true);
+    assert.ok(firstRes.catchSpec);
+    assert.equal(st.energy, 100 - FISHING_ENERGY_COST);
+    assert.equal(resolveFishingCatch(st, firstRes.catchSpec.id, 'sell').ok, true);
+
+    for (let i = 1; i < FISHING_MAX_CASTS_PER_DAY; i++) {
+      st.energy = 100;
       const res = performFishingCast(st, 0.1, true);
       assert.equal(res.ok, true);
       assert.ok(res.catchSpec);
       assert.equal(resolveFishingCatch(st, res.catchSpec.id, 'sell').ok, true);
     }
-    assert.equal(st.energy, 100 - FISHING_MAX_CASTS_PER_DAY * FISHING_ENERGY_COST);
+    st.energy = 100;
     assert.equal(canCastFishingLine(st).ok, false);
     assert.equal(performFishingCast(st, 0.1, true).ok, false);
+
+    // Gagal tarik (spendFishingCastAttempt tanpa recordLandedFishingCatch) tidak mengurangi kuota harian
+    const missSt = makeStubState({ energy: 100 });
+    const missSpend = spendFishingCastAttempt(missSt);
+    assert.equal(missSpend.ok, true);
+    assert.equal(missSpend.remainingCasts, FISHING_MAX_CASTS_PER_DAY);
+    assert.equal(missSt.leftLotFishing?.castsToday, 0);
+
+    // Berhasil mendaratkan ikan baru mengurangi kuota harian sebanyak 1
+    const landed = recordLandedFishingCatch(missSt, 'lele', false, 0.9);
+    assert.equal(landed.ok, true);
+    assert.equal(missSt.leftLotFishing?.castsToday, 1);
+    assert.equal(landed.remainingCasts, FISHING_MAX_CASTS_PER_DAY - 1);
 
     // Mode Tes selalu bisa mancing tanpa potong energi/kuota
     const testSt = makeStubState({ energy: 0, testMode: true });

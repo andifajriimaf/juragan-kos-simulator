@@ -4,7 +4,14 @@
 
 import type { FurnitureType, GameState, KosThemeId, RoomState, StaffId, WallPaintId, YardDecorId } from '../../types.ts';
 import type { PhoneCallbacks } from './JuraganPhoneUI.ts';
+import type { FastTravelTargetId } from '../../game/core/kosMap.ts';
 import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
+import {
+  buyStaffAutomation,
+  buyToolUpgrade,
+  STAFF_AUTOMATION_CATALOG,
+  TOOL_UPGRADE_CATALOG,
+} from '../../game/core/automationUpgrades.ts';
 import { sfx } from '../../audio/index.ts';
 import {
   EXTERIOR_PAINT_CATALOG,
@@ -87,6 +94,7 @@ export interface PhoneCallbacksHost {
   renderPhone(): void;
   openPhone(tab: 'home' | 'wa' | 'calendar' | 'tugas' | 'peta' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' | 'rival'): void;
   openRoomsModal(roomId?: number): void;
+  fastTravelTo?(targetId: FastTravelTargetId): void;
   openTenantModal(roomIndex: number): void;
   openAdoptPetModal(kind: 'cat' | 'dog', price: number): void;
   openLaundryPanelModal(): void;
@@ -582,6 +590,32 @@ function phoneStaffCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     onUpgradeBag: () => {
       host.upgradeBag();
     },
+    onBuyStaffAutomation: (id) => {
+      const res = buyStaffAutomation(host.state, id);
+      if (!res.ok) {
+        sfx.playAlert();
+        host.toast(res.reason || 'Upgrade otomasi staf gagal.', 'warn');
+        return;
+      }
+      const spec = STAFF_AUTOMATION_CATALOG[id];
+      if (res.cost > 0) host.logBankTx(spec.name, -res.cost, 'belanja');
+      sfx.playCash();
+      host.toast(`⚡ ${spec.name} aktif!`);
+      host.syncAndSave();
+    },
+    onBuyToolUpgrade: (id) => {
+      const res = buyToolUpgrade(host.state, id);
+      if (!res.ok) {
+        sfx.playAlert();
+        host.toast(res.reason || 'Upgrade alat gagal.', 'warn');
+        return;
+      }
+      const spec = TOOL_UPGRADE_CATALOG[id];
+      if (res.cost > 0) host.logBankTx(spec.name, -res.cost, 'belanja');
+      sfx.playCash();
+      host.toast(`${spec.icon} ${spec.name} terpasang!`);
+      host.syncAndSave();
+    },
   };
 }
 
@@ -907,6 +941,10 @@ function phoneThemeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     onOpenRooms: (roomId) => {
       host.closePhone();
       host.openRoomsModal(roomId);
+    },
+    onFastTravel: (targetId) => {
+      host.closePhone();
+      host.fastTravelTo?.(targetId);
     },
     onClose: () => {
       host.setModalOpen(false);

@@ -6,6 +6,14 @@ export interface RoadTrafficVehicle {
   currentSpeed: number;
 }
 
+/** Setengah lebar zona zebra cross di depan gerbang kos (x = 0, lebar marka 2.8m + margin ramah). */
+export const ZEBRA_CROSS_HALF_X = 2.15;
+
+/** True bila posisi pemain berada di area penyeberangan zebra cross (termasuk tepi trotoar masuk). */
+export function isPlayerOnZebraCross(x: number, z: number): boolean {
+  return Math.abs(x) <= ZEBRA_CROSS_HALF_X && z >= 6.85 && z <= 15.35;
+}
+
 export function getNearestRoadVehicleKind(
   vehicles: readonly RoadTrafficVehicle[],
   x: number,
@@ -49,8 +57,11 @@ export function isVehicleNearRoadCrossing(
   z: number
 ): boolean {
   if (z < 7.75 || z > 14.65) return false;
+  const onZebra = isPlayerOnZebraCross(x, z);
   for (const vehicle of vehicles) {
     if (!vehicle.group.visible) continue;
+    // Di zebra cross, kendaraan yang sudah melambat/berhenti ramah tidak boleh mendorong/menahan pemain.
+    if (onZebra && vehicle.currentSpeed < 0.85) continue;
     const dx = x - vehicle.group.position.x;
     const aheadDist = vehicle.dir === 1 ? dx : -dx;
     const nearX = aheadDist > -3.4 && aheadDist < 6.2;
