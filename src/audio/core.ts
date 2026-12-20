@@ -25,6 +25,8 @@ export class AudioCore {
   private fxNodes: AudioNode[] = [];
   private noiseBuf: AudioBuffer | null = null;
   private bgmDucked = false;
+  private zoneCrossfadeDucked = false;
+  private zoneCrossfadeTimer: ReturnType<typeof setTimeout> | null = null;
   private resumeBound = false;
   private needsTouchResume = false;
   private resumeAbort: AbortController | null = null;
@@ -91,7 +93,7 @@ export class AudioCore {
 
       // BGM bus with gentle warm low-pass smoothing so synth tones never sound harsh/8-bit
       const bgmBus = ctx.createGain();
-      bgmBus.gain.value = this.bgmDucked ? 0.45 : 1.0;
+      bgmBus.gain.value = (this.bgmDucked || this.zoneCrossfadeDucked) ? 0.45 : 1.0;
       const bgmWarm = ctx.createBiquadFilter();
       bgmWarm.type = 'lowpass';
       bgmWarm.frequency.value = 3600;
@@ -227,12 +229,34 @@ export class AudioCore {
     window.addEventListener('touchstart', onFirstTouchBack, passiveOpts);
   }
 
+  private applyBgmDuckGain() {
+    if (this.ctx && this.bgmBus) {
+      const effectiveDucked = this.bgmDucked || this.zoneCrossfadeDucked;
+      this.bgmBus.gain.setTargetAtTime(effectiveDucked ? 0.45 : 1.0, this.ctx.currentTime, 0.14);
+    }
+  }
+
   /** Smoothly duck BGM by ~6.5 dB while dialogs, phone, or modals are open */
   setDucking(ducked: boolean) {
     if (this.bgmDucked === ducked) return;
     this.bgmDucked = ducked;
-    if (this.ctx && this.bgmBus) {
-      this.bgmBus.gain.setTargetAtTime(ducked ? 0.45 : 1.0, this.ctx.currentTime, 0.14);
+    this.applyBgmDuckGain();
+  }
+
+  /** Independent brief BGM ducking (~0.4s) for zone transitions, unaffected by per-frame setDucking(false). */
+  pulseZoneCrossfade(durationMs = 400) {
+    this.zoneCrossfadeDucked = true;
+    this.applyBgmDuckGain();
+    if (this.zoneCrossfadeTimer !== null) {
+      clearTimeout(this.zoneCrossfadeTimer);
+      this.zoneCrossfadeTimer = null;
+    }
+    if (typeof setTimeout !== 'undefined') {
+      this.zoneCrossfadeTimer = setTimeout(() => {
+        this.zoneCrossfadeTimer = null;
+        this.zoneCrossfadeDucked = false;
+        this.applyBgmDuckGain();
+      }, Math.max(50, durationMs));
     }
   }
 
@@ -431,6 +455,11 @@ export class AudioCore {
     this.resumeBound = false;
     this.needsTouchResume = false;
     this.gamePaused = false;
+    if (this.zoneCrossfadeTimer !== null) {
+      clearTimeout(this.zoneCrossfadeTimer);
+      this.zoneCrossfadeTimer = null;
+    }
+    this.zoneCrossfadeDucked = false;
     for (const node of this.fxNodes) {
       try {
         node.disconnect();

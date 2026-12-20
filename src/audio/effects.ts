@@ -304,4 +304,45 @@ export class SoundEffects {
     this.core.noiseBurst(0.04, 0.095, 'bandpass', 720, 1.5, 0);
     this.core.tone(540, 0.14, 'sine', 0.095, 0.055, 680, false, 2200, 'sfx', 0, 0.005, true);
   }
+
+  /** Tarikan reel mancing dinamis: pitch naik mengikuti progres 0..1 + haptik ringan */
+  playReelTick(progress01 = 0.5) {
+    const p = Math.max(0, Math.min(1, progress01));
+    triggerHaptic('light');
+    const freq = 320 + p * 460;
+    this.core.tone(freq, 0.055, 'triangle', 0.09, 0, freq * 1.12, false, 2400, 'sfx', (p - 0.5) * 0.2, 0.003, false);
+    this.core.noiseBurst(0.024, 0.045, 'highpass', 1800 + p * 900, 1.3, 0);
+  }
+
+  /** Ikan lepas di ujung joran: cipratan + nada turun lembut */
+  playFishEscape() {
+    triggerHaptic('warn');
+    this.core.noiseBurst(0.16, 0.12, 'bandpass', 950, 0.9, 0);
+    this.core.tone(520, 0.16, 'sine', 0.1, 0.02, 290, false, 1800, 'sfx', -0.06, 0.005, false);
+    this.core.tone(330, 0.2, 'triangle', 0.085, 0.14, 195, false, 1400, 'sfx', 0.06, 0.006, false);
+  }
+
+  /** Jingle pagi hangat saat Ringkasan Hari Baru terbuka */
+  playMorningChime() {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    for (let i = 0; i < notes.length; i++) {
+      this.core.tone(notes[i], 0.34, 'sine', 0.085, i * 0.085, undefined, false, 3600, 'sfx', (i - 1.5) * 0.1, 0.008, true);
+    }
+  }
+
+  /** Transisi zona lembut (KosKita <-> Kebun & Danau <-> Pasar RT 04) */
+  playZoneTransition() {
+    this.core.noiseBurst(0.24, 0.065, 'bandpass', 920, 1.1, 0);
+    this.core.tone(392, 0.16, 'sine', 0.07, 0.04, 523.25, false, 2200, 'sfx', -0.08, 0.01, true);
+    this.core.tone(523.25, 0.2, 'triangle', 0.06, 0.14, 659.25, false, 2400, 'sfx', 0.08, 0.01, true);
+  }
+
+  /** Nada combo naik bertahap tiap ketukan/sapuan berhasil di mini-game */
+  playComboStep(combo = 1) {
+    const step = Math.max(0, Math.min(10, Math.floor(combo) - 1));
+    const semitones = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+    const freq = 440 * Math.pow(2, semitones[step] / 12);
+    triggerHaptic('light');
+    this.core.tone(freq, 0.095, 'sine', 0.1, 0, freq * 1.06, false, 2800, 'sfx', 0, 0.004, true);
+  }
 }

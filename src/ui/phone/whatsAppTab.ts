@@ -10,10 +10,13 @@ import { computeMiddleCounterRent } from '../../game/economy/rentUpgrade.ts';
 import { escapeHtml } from '../html.ts';
 import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
 
+export type WaFilterMode = 'all' | 'unread' | 'urgent';
+
 export interface WhatsAppTabView {
   /** Key ruang chat yang sedang dibuka (null = daftar ruang chat). */
   activeWaMsgId: string | null;
   showWaGuide: boolean;
+  waFilter?: WaFilterMode;
 }
 
 export interface WhatsAppTabResult {
@@ -22,15 +25,51 @@ export interface WhatsAppTabResult {
   scrollThreadToBottom: boolean;
 }
 
+/** Filter daftar ruang chat WA berdasarkan chip Semua / Belum Dibaca / Keluhan & Tagihan. */
+export function filterWhatsAppThreads(
+  st: GameState,
+  threads: readonly WaThread[],
+  filter: WaFilterMode = 'all'
+): WaThread[] {
+  if (filter === 'all') return [...threads];
+  if (filter === 'unread') {
+    return threads.filter((th) => th.items.some((m) => !m.read));
+  }
+  return threads.filter((th) => {
+    if (threadNeedsAction(st, th) > 0) return true;
+    return th.items.some(
+      (m) =>
+        Boolean(m.complaintId) ||
+        m.waContext === 'rent_nego_followup' ||
+        m.waContext === 'rent_upgrade' ||
+        /sewa|tagihan|bayar|tunggak|keluhan|rusak|bocor|lampu|kamar/i.test(m.text || '')
+    );
+  });
+}
+
 /** HTML layar WhatsApp: daftar ruang chat, atau isi ruang chat yang sedang dibuka. */
 export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAppTabResult {
   const allMsgs = collectWhatsAppMessages(st);
   const threads = groupWhatsAppThreads(st, allMsgs);
   const threadView = renderWhatsAppThreadView(st, threads, view);
   if (threadView) return threadView;
-  const listHtml = renderWhatsAppThreadList(st, threads);
+  const activeFilter: WaFilterMode = view.waFilter ?? 'all';
+  const filteredThreads = filterWhatsAppThreads(st, threads, activeFilter);
+  const listHtml =
+    filteredThreads.length > 0
+      ? renderWhatsAppThreadList(st, filteredThreads)
+      : `<div class="phone-empty">${activeFilter === 'unread' ? 'Semua pesan sudah dibaca!' : activeFilter === 'urgent' ? 'Tidak ada chat keluhan atau tagihan saat ini.' : 'Belum ada pesan WhatsApp.'}</div>`;
   const pkgBannerHtml = renderWhatsAppPackageBanner(st);
   const unreadCount = allMsgs.filter((m) => !m.read).length;
+  const unreadThreadCount = threads.filter((th) => th.items.some((m) => !m.read)).length;
+  const urgentThreadCount = filterWhatsAppThreads(st, threads, 'urgent').length;
+  const filterChipsHtml = `
+      <div class="wa-filter-chips" role="tablist" aria-label="Filter Chat WhatsApp">
+        <button type="button" class="wa-filter-chip ${activeFilter === 'all' ? 'active' : ''}" data-wa-filter="all">Semua (${threads.length})</button>
+        <button type="button" class="wa-filter-chip ${activeFilter === 'unread' ? 'active' : ''}" data-wa-filter="unread">Belum Dibaca${unreadThreadCount > 0 ? ` (${unreadThreadCount})` : ''}</button>
+        <button type="button" class="wa-filter-chip ${activeFilter === 'urgent' ? 'active' : ''}" data-wa-filter="urgent">Keluhan/Tagihan${urgentThreadCount > 0 ? ` (${urgentThreadCount})` : ''}</button>
+      </div>
+    `;
   const waGuideHtml = view.showWaGuide
     ? `
         <div class="phone-guide-card">
@@ -56,6 +95,7 @@ export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAp
         <button id="btn-toggle-wa-guide" class="phone-back-btn shop-help-btn ${view.showWaGuide ? 'active' : ''}" type="button" title="Panduan WhatsApp">?</button>
       </div>
       <div class="wa-list">
+        ${filterChipsHtml}
         ${waGuideHtml}
         ${pkgBannerHtml}
         ${listHtml}

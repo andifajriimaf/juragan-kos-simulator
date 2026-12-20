@@ -1,7 +1,10 @@
 import type { InputHost } from './inputHost';
 import {
   applyControlHandednessToBody,
+  applyJoystickSizeToBody,
+  getCameraSensitivity,
   getControlHandedness,
+  getJoystickSize,
   type ControlHandedness,
 } from '../ui/settings/touchControlsPref.ts';
 
@@ -63,6 +66,7 @@ export function shouldStartPinchZoom(
 /** Floating joystick (left half), 1-finger orbit (right half) and 2-finger pinch zoom on the canvas. */
 export function bindTouchInput(host: InputHost, dom: HTMLElement, signal?: AbortSignal) {
   applyControlHandednessToBody(getControlHandedness());
+  applyJoystickSizeToBody(getJoystickSize());
   new TouchInputBinder(host, signal).bind(dom);
 }
 
@@ -245,16 +249,17 @@ class TouchInputBinder {
           if (touchDragDist > 5) {
             e.preventDefault();
             this.host.wasDragging = true;
+            const sens = getCameraSensitivity();
             if (this.host.photoMode) {
-              this.host.photoOrbit(-dx * 0.0065, dy * 0.0045);
+              this.host.photoOrbit(-dx * 0.0065 * sens, dy * 0.0045 * sens);
             } else {
               this.host.cancelAutoCamera();
               if (this.host.cameraMode === 'isometric') {
-                this.host.isoYaw -= dx * 0.008;
-                this.host.isoPitch = Math.max(0.28, Math.min(1.18, this.host.isoPitch + dy * 0.0055));
+                this.host.isoYaw -= dx * 0.008 * sens;
+                this.host.isoPitch = Math.max(0.28, Math.min(1.18, this.host.isoPitch + dy * 0.0055 * sens));
               } else {
-                this.host.yaw -= dx * 0.0065;
-                this.host.pitch = Math.max(-0.75, Math.min(0.35, this.host.pitch - dy * 0.006));
+                this.host.yaw -= dx * 0.0065 * sens;
+                this.host.pitch = Math.max(-0.75, Math.min(0.35, this.host.pitch - dy * 0.006 * sens));
               }
             }
           }

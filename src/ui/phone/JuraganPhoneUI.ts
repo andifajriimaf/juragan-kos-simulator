@@ -23,7 +23,7 @@ import type { FastTravelTargetId, KosMapPlayerPos } from '../../game/core/kosMap
 import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
 import { renderRivalTab } from './rivalTab.ts';
 import { handlePhoneScreenClick } from './screenActions.ts';
-import { renderWhatsAppTab } from './whatsAppTab.ts';
+import { renderWhatsAppTab, type WaFilterMode } from './whatsAppTab.ts';
 import { renderKosThemeApp, renderRenovasiApp, renderShopTab, renderStaffApp, type RenovasiFilter } from './shopTab.ts';
 import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, renderPhoneThemeTab, type PhoneTheme } from './themeTab.ts';
@@ -131,6 +131,7 @@ export class JuraganPhoneUI {
   showShopGuide = false;
   showInstalledItems = false;
   showWaGuide = false;
+  waFilter: WaFilterMode = 'all';
   showInstallmentForm = false;
   phoneTheme: PhoneTheme = 'daylight';
   state: GameState | null = null;
@@ -270,7 +271,7 @@ export class JuraganPhoneUI {
       case 'rival':
         return `rival:${this.rivalTab}:${this.rivalAchTab}`;
       case 'wa':
-        return `wa:${this.activeWaMsgId ?? 'list'}`;
+        return `wa:${this.activeWaMsgId ?? 'list'}:${this.waFilter}`;
       case 'laporan':
         return `laporan:${this.reportWeekOffset}:${this.selectedReportDay ?? 'x'}`;
       case 'rooms':
@@ -324,6 +325,7 @@ export class JuraganPhoneUI {
       const out = renderWhatsAppTab(st, {
         activeWaMsgId: this.activeWaMsgId,
         showWaGuide: this.showWaGuide,
+        waFilter: this.waFilter,
       });
       this.screenEl.innerHTML = out.html;
       if (out.scrollThreadToBottom) {
@@ -411,6 +413,18 @@ export class JuraganPhoneUI {
       const tipHtml = renderPhoneContextTip(this.activeTab);
       if (tipHtml) {
         this.screenEl.insertAdjacentHTML('afterbegin', tipHtml);
+      }
+      if (!isPhoneTourActive(this.showPhoneGuide)) {
+        const unreadWa = (st.whatsappMessages || []).filter((m) => !m.read).length;
+        const dockHtml = `
+          <nav class="phone-quick-dock" aria-label="Pintasan aplikasi inti HP">
+            <button type="button" class="phone-qd-btn ${this.activeTab === 'rooms' ? 'active' : ''}" data-app="rooms">🚪<span>Kamar</span></button>
+            <button type="button" class="phone-qd-btn ${this.activeTab === 'billing' ? 'active' : ''}" data-app="billing">🧾<span>Tagihan</span></button>
+            <button type="button" class="phone-qd-btn ${this.activeTab === 'wa' ? 'active' : ''}" data-app="wa">💬<span>WA${unreadWa > 0 ? ` (${unreadWa})` : ''}</span></button>
+            <button type="button" class="phone-qd-btn ${this.activeTab === 'peta' ? 'active' : ''}" data-app="peta">🗺️<span>Peta</span></button>
+          </nav>
+        `;
+        this.screenEl.insertAdjacentHTML('beforeend', dockHtml);
       }
     }
 
