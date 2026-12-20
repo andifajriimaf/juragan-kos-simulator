@@ -608,12 +608,14 @@ export class FishingPondBuilder {
     this.group.add(this.sparkleGroup);
 
     // 8c. 3 siluet ikan kecil berputar pelan di bawah permukaan air danau (Y = +0.045, 0 castShadow)
+    // renderOrder = -1 memastikan siluet digambar sebelum waterMesh (renderOrder = 0, depthWrite = true)
+    // dari sudut kamera mana pun, sehingga tidak pernah tertolak oleh depth buffer permukaan air.
     this.ambientFishGroup = new THREE.Group();
     this.ambientFishGroup.name = 'lake_ambient_fish';
     const shadowFishMat = new THREE.MeshBasicMaterial({
-      color: 0x0f293a,
+      color: 0x0b2232,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.82,
       depthWrite: false,
     });
     const shadowFishBodyGeo = new THREE.SphereGeometry(0.11, 8, 6);
@@ -622,10 +624,12 @@ export class FishingPondBuilder {
       const fishGrp = new THREE.Group();
       const body = new THREE.Mesh(shadowFishBodyGeo, shadowFishMat);
       body.scale.set(1.65, 0.35, 0.6);
+      body.renderOrder = -1;
       fishGrp.add(body);
       const tail = new THREE.Mesh(shadowFishTailGeo, shadowFishMat);
       tail.rotation.z = -Math.PI / 2;
       tail.position.set(-0.2, 0, 0);
+      tail.renderOrder = -1;
       fishGrp.add(tail);
       const sc = 0.85 + i * 0.14;
       fishGrp.scale.set(sc, sc, sc);
