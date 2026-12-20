@@ -125,34 +125,26 @@ export function makeGrassTexture(): THREE.CanvasTexture {
         });
       }
 
-      // 4) Rumpun bilah rumput: tiap rumpun 3–5 goresan melengkung dengan
-      //    gradasi gelap→terang supaya terlihat seperti helai rumput sungguhan.
+      // 4) Helai rumput halus: goresan pendek & kontras rendah (bukan garis
+      //    panjang terang) supaya dari jauh rumput menyatu, bukan seperti coretan.
       ctx.lineCap = 'round';
-      for (let i = 0; i < 360; i++) {
-        const x = rand() * w;
-        const y = rand() * h;
-        const blades = 3 + Math.floor(rand() * 3);
-        const shade = i % 5;
-        ctx.strokeStyle =
-          shade === 0
-            ? 'rgba(42, 92, 36, 0.42)'
-            : shade === 1
-              ? 'rgba(62, 112, 46, 0.34)'
-              : shade === 2
-                ? 'rgba(112, 168, 74, 0.34)'
-                : shade === 3
-                  ? 'rgba(150, 196, 98, 0.3)'
-                  : 'rgba(170, 160, 96, 0.26)';
-        ctx.lineWidth = 1 + rand() * 0.7;
-        for (let b = 0; b < blades; b++) {
-          const bx = x + (rand() - 0.5) * 12;
-          const by = y + (rand() - 0.5) * 8;
-          const len = 6 + rand() * 8;
-          const lean = (rand() - 0.5) * 6;
-          wrapped(bx, by, 16, (px, py) => {
+      const bladePasses: ReadonlyArray<readonly [number, string, number]> = [
+        [760, 'rgba(44, 86, 36, 0.2)', 1.0],
+        [640, 'rgba(96, 146, 62, 0.15)', 0.9],
+        [420, 'rgba(128, 170, 84, 0.12)', 0.8],
+      ];
+      for (const [count, color, baseWidth] of bladePasses) {
+        ctx.strokeStyle = color;
+        for (let i = 0; i < count; i++) {
+          const x = rand() * w;
+          const y = rand() * h;
+          const len = 2.4 + rand() * 3.2;
+          const lean = (rand() - 0.5) * 2.4;
+          ctx.lineWidth = baseWidth * (0.7 + rand() * 0.7);
+          wrapped(x, y, 8, (px, py) => {
             ctx.beginPath();
             ctx.moveTo(px, py);
-            ctx.quadraticCurveTo(px + lean * 0.4, py - len * 0.6, px + lean, py - len);
+            ctx.quadraticCurveTo(px + lean * 0.35, py - len * 0.55, px + lean, py - len);
             ctx.stroke();
           });
         }
@@ -168,22 +160,23 @@ export function makeGrassTexture(): THREE.CanvasTexture {
       }
 
       // 6) Bunga liar kecil & semanggi jarang-jarang supaya tetap hidup tapi kalem.
-      for (let i = 0; i < 34; i++) {
+      //    Sengaja kecil & samar agar dari jauh tidak terlihat seperti sampah putih.
+      for (let i = 0; i < 18; i++) {
         const x = rand() * w;
         const y = rand() * h;
-        const flowerColor = i % 3 === 0 ? 'rgba(255, 248, 190, 0.5)' : 'rgba(250, 252, 245, 0.42)';
+        const flowerColor = i % 3 === 0 ? 'rgba(255, 246, 190, 0.26)' : 'rgba(240, 248, 226, 0.22)';
         const petals = 4 + Math.floor(rand() * 2);
-        wrapped(x, y, 8, (px, py) => {
+        wrapped(x, y, 6, (px, py) => {
           for (let p = 0; p < petals; p++) {
             const ang = (p / petals) * Math.PI * 2 + i;
             ctx.fillStyle = flowerColor;
             ctx.beginPath();
-            ctx.arc(px + Math.cos(ang) * 1.6, py + Math.sin(ang) * 1.6, 0.9, 0, Math.PI * 2);
+            ctx.arc(px + Math.cos(ang) * 0.85, py + Math.sin(ang) * 0.85, 0.52, 0, Math.PI * 2);
             ctx.fill();
           }
-          ctx.fillStyle = 'rgba(245, 196, 70, 0.55)';
+          ctx.fillStyle = 'rgba(232, 190, 78, 0.28)';
           ctx.beginPath();
-          ctx.arc(px, py, 0.8, 0, Math.PI * 2);
+          ctx.arc(px, py, 0.45, 0, Math.PI * 2);
           ctx.fill();
         });
       }
