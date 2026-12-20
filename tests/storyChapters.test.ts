@@ -126,6 +126,14 @@ test('Parser buildBeatMissions parses all new Harvest Moon & reputation clauses 
   assert.equal(parsed.find((m) => m.id === 'l25_harvest')!.isDone({ ...rich, leftLotGarden: undefined }), false);
   assert.equal(parsed.find((m) => m.id === 'l25_fishing')!.isDone({ ...rich, leftLotFishing: undefined }), false);
   assert.equal(parsed.find((m) => m.id === 'l25_shipping')!.isDone({ ...rich, leftLotShippingBin: undefined }), false);
+  // Conversation-earned affinity alone must NOT credit gift missions
+  assert.equal(
+    parsed.find((m) => m.id === 'l25_gifts')!.isDone({
+      ...rich,
+      story: { ...rich.story!, lastGiftDayByNpc: {}, npcAffinity: { bu_dewi: 80, pak_rt: 80 } },
+    }),
+    false
+  );
 
   const guardOnly = buildBeatMissions(24, 'Rekrut penjaga kos Kang Ujang & capai omset Rp 18 juta');
   assert.ok(guardOnly.some((m) => m.id === 'l24_guard_staff'));

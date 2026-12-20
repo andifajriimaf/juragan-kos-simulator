@@ -325,22 +325,12 @@ export const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l9_gift',
-        label: 'Beri bingkisan (hasil kebun/mancing) ke minimal 1 penghuni atau warga RT 04',
+        label: 'Beri bingkisan ke minimal 1 penghuni atau warga RT 04',
         progressText: (st) => {
-          const sp = ensureStoryProgress(st);
-          const gifted = Math.max(
-            Object.keys(sp.lastGiftDayByNpc ?? {}).length,
-            Object.values(sp.npcAffinity ?? {}).filter((v) => v >= 20).length
-          );
+          const gifted = Object.keys(ensureStoryProgress(st).lastGiftDayByNpc ?? {}).length;
           return `${Math.min(1, gifted)}/1`;
         },
-        isDone: (st) => {
-          const sp = ensureStoryProgress(st);
-          return (
-            Object.keys(sp.lastGiftDayByNpc ?? {}).length >= 1 ||
-            Object.values(sp.npcAffinity ?? {}).some((v) => v >= 20)
-          );
-        },
+        isDone: (st) => Object.keys(ensureStoryProgress(st).lastGiftDayByNpc ?? {}).length >= 1,
       },
     ],
   }),

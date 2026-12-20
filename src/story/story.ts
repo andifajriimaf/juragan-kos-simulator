@@ -295,16 +295,10 @@ function addSocialMissions(level: number, objective: string, lower: string, out:
   const giftMatch = objective.match(/beri\s+(\d+)\s+bingkisan/i);
   if (giftMatch) {
     const count = Number(giftMatch[1]);
-    const getGifted = (st: GameState) => {
-      const sp = ensureStoryProgress(st);
-      return Math.max(
-        Object.keys(sp.lastGiftDayByNpc ?? {}).length,
-        Object.values(sp.npcAffinity ?? {}).filter((v) => v >= 20).length
-      );
-    };
+    const getGifted = (st: GameState) => Object.keys(ensureStoryProgress(st).lastGiftDayByNpc ?? {}).length;
     out.push({
       id: `l${level}_gifts`,
-      label: `Beri bingkisan (hasil kebun/mancing) ke minimal ${count} warga/penghuni`,
+      label: `Beri bingkisan ke minimal ${count} warga/penghuni RT 04`,
       progressText: (st) => `${Math.min(count, getGifted(st))}/${count}`,
       isDone: (st) => getGifted(st) >= count,
     });
