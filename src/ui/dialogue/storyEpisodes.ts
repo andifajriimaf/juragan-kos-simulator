@@ -31,6 +31,7 @@ export interface StoryEpisodesHost {
   clampRating(delta: number): void;
   adjustReputation?(delta: number): void;
   adjustTenantSatisfaction(tenant: NonNullable<GameState['rooms'][number]['tenant']>, delta: number): void;
+  logBankTx?(title: string, amount: number, category: 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya'): void;
   spawnPlayerFeedback(kind: 'cash' | 'sparkle' | 'heart' | 'dust' | 'alert'): void;
   toast(msg: string, tone?: 'ok' | 'warn' | 'danger'): void;
   save(): void;
@@ -588,6 +589,9 @@ export function openNpcGiftDialogue(
         sfx.playAlert();
         host.toast(res.reactionText, 'warn');
         return true;
+      }
+      if (res.costPaid > 0) {
+        host.logBankTx?.(`Bingkisan untuk ${npcName}`, -res.costPaid, 'lainnya');
       }
       sfx.playBell();
       host.spawnPlayerFeedback('heart');

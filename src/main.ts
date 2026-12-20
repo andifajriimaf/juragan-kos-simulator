@@ -4741,6 +4741,7 @@ class JuraganKosGame {
       clampRating: (delta) => this.clampRating(delta),
       adjustReputation: (delta) => this.adjustReputation(delta),
       adjustTenantSatisfaction: (tenant, delta) => this.adjustTenantSatisfaction(tenant, delta),
+      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
       spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
       toast: (msg, tone) => this.toast(msg, tone),
       save: () => this.save(),
