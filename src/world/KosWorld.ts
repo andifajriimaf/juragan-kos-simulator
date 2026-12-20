@@ -137,6 +137,7 @@ import { syncRoomShellState, syncTenantPlacementState, type RoomTenantSyncHost }
 import { fillAllCollidersFrom, type ColliderFillHost } from './colliderFill';
 import { updateWallCutawayState, type WallCutawayHost } from './wallCutaway';
 import { updateOutdoorSeparationState, type OutdoorSeparationHost } from './outdoorSeparation';
+import { updatePakRtIntroState, type PakRtIntroHost } from './pakRtIntroSystem';
 import {
   syncLaundryCustomersVisuals,
   type DepartingLaundryCustomerEntry,
@@ -4537,95 +4538,31 @@ export class KosWorld {
     });
   }
 
-  private updatePakRtIntro(dt: number, elapsed: number, playerPos: THREE.Vector3, state: GameState) {
-    // Animate 3D Pak RT Hendra Intro Cutscene (approach Juragan -> talk -> walk out gate & down sidewalk!)
-    if (this.pakRtRig) {
-      this.pakRtRig.setUmbrella(state.weather === 'rain', 0x7c2d12);
-      this.pakRtRig.update(dt);
-      const pos = this.pakRtRig.group.position;
-      if (this.pakRtPhase === 'approach') {
-        const tx = 0.0;
-        const tz = 2.35;
-        const dx = tx - pos.x;
-        const dz = tz - pos.z;
-        const d = Math.hypot(dx, dz);
-        if (d > 0.14) {
-          const step = Math.min(d, dt * 1.65);
-          pos.x += (dx / d) * step;
-          pos.z += (dz / d) * step;
-          this.pakRtRig.group.rotation.y = Math.atan2(dx, dz);
-          this.pakRtRig.setWalking(true);
-        } else {
-          pos.set(tx, 0.02, tz);
-          this.pakRtRig.group.rotation.y = 0; // face Juragan at z ~ 3.65
-          this.pakRtRig.setWalking(false);
-          this.pakRtRig.playGesture?.('wave', 1.2);
-          this.pakRtPhase = 'talking';
-          const cb = this.pakRtOnArrived;
-          this.pakRtOnArrived = null;
-          cb?.();
-        }
-      } else if (this.pakRtPhase === 'leaving_sidestep') {
-        // Step cleanly around Juragan (standing at x = 0, z = 3.72) without ever colliding/clipping!
-        const tx = -1.05;
-        const tz = 3.95;
-        const dx = tx - pos.x;
-        const dz = tz - pos.z;
-        const d = Math.hypot(dx, dz);
-        if (d > 0.16) {
-          const step = Math.min(d, dt * 1.85);
-          pos.x += (dx / d) * step;
-          pos.z += (dz / d) * step;
-          this.pakRtRig.group.rotation.y = Math.atan2(dx, dz);
-          this.pakRtRig.setWalking(true);
-        } else {
-          this.pakRtPhase = 'leaving_gate';
-        }
-      } else if (this.pakRtPhase === 'leaving_gate') {
-        const tx = -0.35;
-        const tz = 6.95;
-        const dx = tx - pos.x;
-        const dz = tz - pos.z;
-        const d = Math.hypot(dx, dz);
-        if (d > 0.2) {
-          const step = Math.min(d, dt * 1.9);
-          pos.x += (dx / d) * step;
-          pos.z += (dz / d) * step;
-          this.pakRtRig.group.rotation.y = Math.atan2(dx, dz);
-          this.pakRtRig.setWalking(true);
-        } else {
-          pos.y = 0.13;
-          this.pakRtPhase = 'leaving_sidewalk';
-        }
-      } else if (this.pakRtPhase === 'leaving_sidewalk') {
-        const tx = 17.8;
-        const tz = 6.95;
-        const dx = tx - pos.x;
-        const dz = tz - pos.z;
-        const d = Math.hypot(dx, dz);
-        const step = Math.min(d, dt * 2.1);
-        pos.x += (dx / (d || 1)) * step;
-        pos.z += (dz / (d || 1)) * step;
-        this.pakRtRig.group.rotation.y = Math.atan2(dx, dz);
-        this.pakRtRig.setWalking(true);
-        if (!this.pakRtLeftNotified && pos.x >= 5.2) {
-          this.pakRtLeftNotified = true;
-          const cb = this.pakRtOnLeft;
-          this.pakRtOnLeft = null;
-          cb?.();
-        }
-        if (pos.x >= 17.2) {
-          this.scene.remove(this.pakRtRig.group);
-          this.pakRtRig = null;
-          this.pakRtBadge = null;
-          this.pakRtPhase = 'done';
-        }
-      }
-      if (this.pakRtBadge) {
-        this.pakRtBadge.position.y = 2.38 + Math.sin(elapsed * 3.5) * 0.05;
-      }
-    }
+  private _pakRtIntroHost: PakRtIntroHost | null = null;
 
+  /** Cutscene Pak RT Hendra — isinya di `./pakRtIntroSystem.ts`. */
+  private updatePakRtIntro(dt: number, elapsed: number, _playerPos: THREE.Vector3, state: GameState) {
+    let host = this._pakRtIntroHost;
+    if (!host) {
+      const self = this;
+      host = {
+        scene: this.scene,
+        get pakRtRig() { return self.pakRtRig; },
+        set pakRtRig(v) { self.pakRtRig = v; },
+        get pakRtBadge() { return self.pakRtBadge; },
+        set pakRtBadge(v) { self.pakRtBadge = v; },
+        get pakRtPhase() { return self.pakRtPhase; },
+        set pakRtPhase(v) { self.pakRtPhase = v; },
+        get pakRtOnArrived() { return self.pakRtOnArrived; },
+        set pakRtOnArrived(v) { self.pakRtOnArrived = v; },
+        get pakRtOnLeft() { return self.pakRtOnLeft; },
+        set pakRtOnLeft(v) { self.pakRtOnLeft = v; },
+        get pakRtLeftNotified() { return self.pakRtLeftNotified; },
+        set pakRtLeftNotified(v) { self.pakRtLeftNotified = v; },
+      };
+      this._pakRtIntroHost = host;
+    }
+    updatePakRtIntroState(host, dt, elapsed, state);
   }
 
   private updatePets(dt: number, elapsed: number, state: GameState) {
