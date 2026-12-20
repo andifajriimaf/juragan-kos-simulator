@@ -228,15 +228,17 @@ test('zebra cross: isPlayerOnZebraCross & kendaraan berhenti ramah saat pemain m
   assert.ok(vehicle.currentSpeed > 3.5, `kendaraan yang sudah melintang harus tuntas melintas, aktual=${vehicle.currentSpeed}`);
 });
 
-test('fast travel Peta Kos: 4 titik strategis tersedia dan Laundry terkunci sampai usaha dibuka', () => {
+test('fast travel Peta Kos: 5 titik strategis (termasuk Pasar RT 04) tersedia dan Laundry terkunci sampai usaha dibuka', () => {
   const st = createInitialState();
   const initialSpots = buildFastTravelSpots(st);
   assert.deepEqual(
     initialSpots.map((s) => s.id),
-    ['gerbang', 'lahan_kiri', 'laundry', 'warung_pecel']
+    ['gerbang', 'lahan_kiri', 'pasar', 'laundry', 'warung_pecel']
   );
   assert.equal(initialSpots.find((s) => s.id === 'gerbang')?.unlocked, true);
   assert.equal(initialSpots.find((s) => s.id === 'lahan_kiri')?.unlocked, true);
+  assert.equal(initialSpots.find((s) => s.id === 'pasar')?.unlocked, true);
+  assert.equal(initialSpots.find((s) => s.id === 'pasar')?.zone, 'market');
   assert.equal(initialSpots.find((s) => s.id === 'warung_pecel')?.unlocked, true);
   assert.equal(initialSpots.find((s) => s.id === 'laundry')?.unlocked, false);
 

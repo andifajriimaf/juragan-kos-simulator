@@ -3,6 +3,7 @@
 
 import type { GameState, InteractableInfo } from '../../types';
 import { WALK_AREA } from '../../world/walkArea.ts';
+import { isPlayerOnFishingPier } from '../sideZone/gardenAnimState.ts';
 
 export interface InteractionProbe {
   player: { x: number; y: number; z: number };
@@ -99,6 +100,9 @@ export function isInteractionSkipped(
 
   // Jangan tampilkan "Terima paket" saat ojol masih melaju / turun / buka bagasi.
   if (info.kind === 'ojol_courier' && !probe.ojolReadyForPickup) return true;
+
+  // Tombol Mancing hanya aktif saat pemain benar-benar sudah naik/berdiri di atas dek jembatan dermaga.
+  if (info.kind === 'left_lot_fishing_spot' && !isPlayerOnFishingPier(p.x, p.z)) return true;
 
   return false;
 }

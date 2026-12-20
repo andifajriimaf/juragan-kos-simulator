@@ -7,6 +7,8 @@ import {
 } from '../../game/core/qaResilience.ts';
 import { areAllTenantsHappy, nextHappyStreak } from '../../game/economy/dayTick.ts';
 import { settleShippingBinMorning } from '../../game/sideZone/shippingBinRules.ts';
+import { deliverPendingOnlineOrdersMorning } from '../../game/sideZone/marketRules.ts';
+import { escapeHtml } from '../html.ts';
 import type { AdvanceDayCtx } from './types.ts';
 
 /** Fase 1: ringkasan usaha sampingan, biaya operasional harian, & penalti masalah semalam. */
@@ -157,6 +159,13 @@ export function advanceDayClockAndStreak(ctx: AdvanceDayCtx): void {
     const bonusNote = shippingRes.bulkBonus > 0 ? 'termasuk bonus borongan +25%' : 'harga pengepul +15%';
     events.push(
       `Bang Ucok jemput Kotak Kirim Lahan Kiri (${shippingRes.itemSummary}) → cair +${formatRupiah(shippingRes.totalPayout)} (${bonusNote})!`
+    );
+  }
+  // Pengiriman paket pesanan Toko Online HP (+15% ongkir) tiba pagi hari ke stok gudang
+  const deliveryRes = deliverPendingOnlineOrdersMorning(st);
+  if (deliveryRes.delivered) {
+    events.push(
+      `📦 Kurir Paket Toko Online tiba! ${escapeHtml(deliveryRes.summaryLines.join(', '))} (${deliveryRes.totalItems} item) sudah masuk stok gudang KosKita.`
     );
   }
   host.ensureWeeklyChallenge();

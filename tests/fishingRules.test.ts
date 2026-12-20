@@ -6,10 +6,12 @@ import {
   FISHING_CATCHES,
   FISHING_ENERGY_COST,
   FISHING_MAX_CASTS_PER_DAY,
+  FISHING_MIN_ESCAPE_CHANCE,
   FISHING_ROD_PRO_PRICE,
   FISHING_ROD_STARTER_PRICE,
   buyFishingRodInMarket,
   canCastFishingLine,
+  computeFishingEscapeChance,
   consumeFishFromBag,
   depositAllFishFromBagToShippingBin,
   discardTrashFromBag,
@@ -21,8 +23,10 @@ import {
   performFishingCast,
   recordLandedFishingCatch,
   resolveFishingCatch,
+  resolveFishingReelCompletion,
   rollCatchWeightKg,
   rollFishingCatch,
+  rollFishingEscape,
   spendFishingCastAttempt,
   storeCatchInBag,
 } from '../src/game/sideZone/fishingRules.ts';
@@ -366,5 +370,57 @@ describe('fishingRules (Mancing Sungai Lahan Kiri)', () => {
     ensureLeftLotFishing(legacy);
     assert.equal(legacy.leftLotFishing?.ownedFishingRod, true);
     assert.equal(canCastFishingLine(legacy).ok, true);
+  });
+
+  it('peluang ikan lepas saat reel 100%: naik sesuai kelangkaan, turun oleh joran dengan batas minimum >= 5%', () => {
+    const commonT1 = computeFishingEscapeChance(FISHING_CATCHES.lele, 1);
+    const freshT1 = computeFishingEscapeChance(FISHING_CATCHES.patin, 1);
+    const rareT1 = computeFishingEscapeChance(FISHING_CATCHES.gurame, 1);
+    const trashT1 = computeFishingEscapeChance(FISHING_CATCHES.sepatu_tua, 1);
+
+    assert.equal(commonT1, 0.1);
+    assert.equal(freshT1, 0.2);
+    assert.equal(rareT1, 0.33);
+    assert.equal(trashT1, 0);
+    assert.ok(commonT1 < freshT1 && freshT1 < rareT1);
+
+    // Upgrade joran (Tier 2 Joran Pro) mengurangi peluang lepas namun tidak pernah di bawah batas min (5%)
+    const commonT2 = computeFishingEscapeChance(FISHING_CATCHES.lele, 2);
+    const freshT2 = computeFishingEscapeChance(FISHING_CATCHES.patin, 2);
+    const rareT2 = computeFishingEscapeChance(FISHING_CATCHES.gurame, 2);
+    assert.ok(commonT2 < commonT1 && commonT2 >= FISHING_MIN_ESCAPE_CHANCE);
+    assert.ok(freshT2 < freshT1 && freshT2 >= FISHING_MIN_ESCAPE_CHANCE);
+    assert.ok(rareT2 < rareT1 && rareT2 >= FISHING_MIN_ESCAPE_CHANCE);
+    // Tier sangat tinggi pun tetap menyisakan peluang lepas minimal
+    assert.equal(computeFishingEscapeChance(FISHING_CATCHES.gurame, 99), FISHING_MIN_ESCAPE_CHANCE);
+
+    // rollFishingEscape deterministik dengan rng
+    assert.equal(rollFishingEscape(FISHING_CATCHES.gurame, 1, () => 0.01), true);
+    assert.equal(rollFishingEscape(FISHING_CATCHES.gurame, 1, () => 0.99), false);
+    assert.equal(rollFishingEscape(FISHING_CATCHES.sepatu_tua, 1, () => 0), false);
+  });
+
+  it('saat ikan lepas di 100%: kuota tangkapan harian (castsToday) & Tas tidak berubah', () => {
+    const st = makeStubState({ energy: 100 });
+    const spent = spendFishingCastAttempt(st);
+    assert.equal(spent.ok, true);
+    assert.equal(st.leftLotFishing?.castsToday, 0);
+
+    // Paksa ikan lepas (rng = 0 < escapeChance)
+    const escaped = resolveFishingReelCompletion(st, 'gurame', true, 4.2, () => 0.0);
+    assert.equal(escaped.ok, true);
+    assert.equal(escaped.escaped, true);
+    assert.equal(st.leftLotFishing?.castsToday, 0);
+    assert.equal(st.leftLotFishing?.totalCaught, 0);
+    assert.equal(st.leftLotFishing?.pendingCatchId, null);
+    assert.equal(getTotalFishInBag(st), 0);
+
+    // Paksa ikan berhasil ditangkap (rng = 0.99 >= escapeChance) -> kuota & totalCaught naik
+    const landed = resolveFishingReelCompletion(st, 'gurame', true, 4.2, () => 0.99);
+    assert.equal(landed.ok, true);
+    assert.equal(Boolean(landed.escaped), false);
+    assert.equal(st.leftLotFishing?.castsToday, 1);
+    assert.equal(st.leftLotFishing?.totalCaught, 1);
+    assert.equal(st.leftLotFishing?.pendingCatchId, 'gurame');
   });
 });

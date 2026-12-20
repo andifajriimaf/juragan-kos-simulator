@@ -14,7 +14,7 @@ import {
   FISHING_MAX_CASTS_PER_DAY,
   hasOwnedFishingRod,
   isValidFishingCatchId,
-  recordLandedFishingCatch,
+  resolveFishingReelCompletion,
   rollCatchWeightKg,
   rollFishingCatch,
   spendFishingCastAttempt,
@@ -35,7 +35,7 @@ export interface LeftLotFishingModalHost {
   syncAndSave: () => void;
 }
 
-type UiPhase = 'cast' | 'casting' | 'wait' | 'bite' | 'reel' | 'result';
+type UiPhase = 'cast' | 'casting' | 'wait' | 'bite' | 'reel' | 'result' | 'escaped';
 
 let activeOverlay: HTMLDivElement | null = null;
 let activeCleanup: (() => void) | null = null;
@@ -153,6 +153,36 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
         </div>
       </div>
     `;
+
+    if (phase === 'escaped' && activeCatch) {
+      const rarityCss = hexToCss(activeCatch.rarityColorHex);
+      card.innerHTML = `
+        ${headerHtml}
+        <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(120,53,15,0.45);border:1px solid ${rarityCss};margin-bottom:8px;">
+          <div style="font-size:28px;line-height:1;">💨</div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13px;font-weight:800;color:#fef3c7;">
+              Waduh! ${activeCatch.name} terlalu licin dan berhasil lepas di ujung joran!
+            </div>
+            <div style="font-size:11px;color:#fde68a;margin-top:2px;">
+              Kuota tangkapan harian tidak berkurang (${check.remainingCasts}/${FISHING_MAX_CASTS_PER_DAY}). Coba lempar lagi!
+            </div>
+          </div>
+        </div>
+        <button id="fi-retry-cast" style="width:100%;padding:9px 12px;border-radius:10px;border:none;background:linear-gradient(135deg,#0284c7,#10b981);color:#fff;font-weight:800;font-size:13px;cursor:pointer;">
+          🎣 Lempar Lagi
+        </button>
+      `;
+      bindCommonButtons();
+      card.querySelector<HTMLButtonElement>('#fi-retry-cast')?.addEventListener('click', () => {
+        sfx.playClick();
+        activeCatch = null;
+        phase = 'cast';
+        host.setFishingAnimState('idle');
+        render();
+      });
+      return;
+    }
 
     if (phase === 'result' && activeCatch) {
       const rarityCss = hexToCss(activeCatch.rarityColorHex);
@@ -352,8 +382,21 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
         if (!activeCatch || phase !== 'reel') return;
         handleTapReel = null;
         stopLoops();
-        recordLandedFishingCatch(host.state, activeCatch.id, sweetSpotHit, activeWeightKg);
+        const outcome = resolveFishingReelCompletion(
+          host.state,
+          activeCatch.id,
+          sweetSpotHit,
+          activeWeightKg
+        );
         sfx.playSplash();
+        if (outcome.escaped) {
+          phase = 'escaped';
+          host.setFishingAnimState('idle');
+          host.toast('💨 Waduh! Ikan terlalu licin dan berhasil lepas di ujung joran!', 'warn');
+          host.syncAndSave();
+          render();
+          return;
+        }
         sfx.playCheer();
         playActionJuice({ text: `🐟 +1 ${activeCatch.name}!`, tone: 'fish', hapticMs: 20 });
         phase = 'result';

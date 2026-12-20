@@ -573,6 +573,21 @@ export interface LeftLotExpansionState {
   harvestStock?: Partial<Record<ExpansionBagItemId, number>>;
 }
 
+export type PendingOnlineOrderKind = 'furniture' | 'plant';
+
+export interface PendingOnlineOrder {
+  readonly id: string;
+  readonly kind: PendingOnlineOrderKind;
+  readonly itemId: string;
+  readonly label: string;
+  readonly quantity: number;
+  readonly basePrice: number;
+  readonly shippingFee: number;
+  readonly orderedDay: number;
+  /** Indeks kamar tujuan pesanan (opsional; dipakai mencegah double-tap per kamar tanpa memblokir kamar lain). */
+  readonly roomIndex?: number;
+}
+
 export interface GameState {
   kosName: string;
   player: PlayerAppearance;
@@ -583,6 +598,8 @@ export interface GameState {
   branchCount?: number; // New Game+ Prestige branch multiplier (1 = Cabang 1, 2 = Cabang 2 +25% rent, etc.)
   bannerInstalled?: boolean; // Spanduk "TERIMA KOS" di pagar depan (mempercepat calon penghuni di awal game)
   plantStock?: { bonsai: number; maple: number };
+  /** Pesanan Toko Online HP (+15% ongkir) yang dikirim kurir dan tiba besok pagi (opsional demi kompatibilitas save lama). */
+  pendingOnlineOrders?: PendingOnlineOrder[];
   saveVersion?: number; // Schema version untuk migrasi save yang aman
   galonStock?: number; // Stok galon siap jual di Kios Teras
   tokenQuota?: number; // Kuota saldo agen Token Listrik PLN
@@ -799,7 +816,12 @@ export interface InteractableInfo {
     | 'left_lot_shipping_bin'
     | 'left_lot_expansion_plot'
     | 'market_seed_shop'
-    | 'market_fishing_shop';
+    | 'market_fishing_shop'
+    | 'market_furniture_shop'
+    | 'market_electronics_shop'
+    | 'market_sanitation_shop'
+    | 'market_decor_material_shop'
+    | 'market_pet_shop';
   label: string;
   roomIndex?: number;
   trashId?: string;

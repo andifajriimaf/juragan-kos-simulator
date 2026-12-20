@@ -87,3 +87,19 @@ test('ojol hanya bisa menerima paket saat benar-benar siap', () => {
   assert.equal(isInteractionSkipped(at('ojol_courier'), st, probe({ ojolReadyForPickup: false })), true);
   assert.equal(isInteractionSkipped(at('ojol_courier'), st, probe({ ojolReadyForPickup: true })), false);
 });
+
+test('tombol Mancing hanya muncul saat pemain sudah naik di atas dek jembatan dermaga', () => {
+  const st = createInitialState('normal');
+  const fishingSpot = at('left_lot_fishing_spot');
+  // Di kebun / jauh dari danau -> skip
+  assert.equal(isInteractionSkipped(fishingSpot, st, probe({ player: { x: 1.5, y: 0, z: -2.2 } })), true);
+  // Masih di rumput pangkal ramp atau bagian atas ramp (belum menginjak dek) -> skip
+  assert.equal(isInteractionSkipped(fishingSpot, st, probe({ player: { x: 4.1, y: 0.05, z: -2.2 } })), true);
+  assert.equal(isInteractionSkipped(fishingSpot, st, probe({ player: { x: 4.7, y: 0.3, z: -2.2 } })), true);
+  // Di samping pagar utara / selatan luar lebar dermaga -> skip
+  assert.equal(isInteractionSkipped(fishingSpot, st, probe({ player: { x: 5.8, y: 0, z: -3.8 } })), true);
+  assert.equal(isInteractionSkipped(fishingSpot, st, probe({ player: { x: 5.8, y: 0, z: -0.6 } })), true);
+  // Sudah berdiri di atas dek jembatan dermaga -> aktif
+  assert.equal(isInteractionSkipped(fishingSpot, st, probe({ player: { x: 5.2, y: 0.34, z: -2.2 } })), false);
+  assert.equal(isInteractionSkipped(fishingSpot, st, probe({ player: { x: 6.5, y: 0.34, z: -2.0 } })), false);
+});

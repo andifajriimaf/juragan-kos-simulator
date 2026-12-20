@@ -232,3 +232,65 @@ test('makeAsphaltRoughnessTexture di-cache & memakai NoColorSpace linier', () =>
     assert.equal(a1.userData.shared, true);
   });
 });
+
+test('computeAtmosphereColors & WeatherSkySystem mendukung palet salju dingin lembut tanpa NaN', () => {
+  const dayClear = computeAtmosphereColors('day', 0.5, 2.42, false, 0, false);
+  const daySnow = computeAtmosphereColors('day', 0.5, 2.42, false, 0, true);
+  const nanSafe = computeAtmosphereColors('day', Number.NaN, Number.NaN, false, Number.NaN, true);
+
+  assert.notEqual(daySnow.hemiSkyHex, dayClear.hemiSkyHex);
+  assert.notEqual(daySnow.hemiGroundHex, dayClear.hemiGroundHex);
+  assert.notEqual(daySnow.fillColorHex, dayClear.fillColorHex);
+  assert.ok(daySnow.envIntensity >= dayClear.envIntensity && daySnow.envIntensity <= 0.64);
+  assert.ok(Number.isFinite(nanSafe.envIntensity));
+  assert.ok(Number.isFinite(nanSafe.warmBounceStrength));
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x9bd6f2, 36, 96);
+  const alleyBulb = new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xf59e0b, emissiveIntensity: 0 });
+  const alleyLight = new THREE.PointLight(0xffd28a, 0, 14, 1.8);
+  const host = {
+    scene,
+    skyDomeMat: {
+      uniforms: {
+        topColor: { value: new THREE.Color(0x3a8fd8) },
+        horizonColor: { value: new THREE.Color(0xffe9cf) },
+        sunDir: { value: new THREE.Vector3(0.45, 0.72, 0.52) },
+        sunStrength: { value: 1 },
+        lightningDir: { value: new THREE.Vector3(0, 1, 0) },
+        lightningPower: { value: 0 },
+      },
+    },
+    sunLight: new THREE.DirectionalLight(),
+    hemiLight: new THREE.HemisphereLight(),
+    ambientLight: new THREE.AmbientLight(),
+    fillLight: new THREE.DirectionalLight(),
+    porchLights: [alleyLight],
+    streetLight: new THREE.PointLight(),
+    nightLampHalos: { set: () => {} },
+    cozyWindowMats: [],
+    porchBulbMats: [alleyBulb],
+    roofEdgeLights: null,
+    gardenLamps: null,
+    markShadowDirty: () => {},
+  } as unknown as WeatherSkyHost;
+
+  const sys = new WeatherSkySystem();
+  sys.updateDayNightLighting(host, 12, false, 'sunny');
+  const sunnyFogFar = (scene.fog as THREE.Fog).far;
+  const sunnySkyHex = sys.currentSky.getHex();
+  // Siang cerah: PointLight lentera gang mati & bohlam redup
+  assert.equal(alleyLight.intensity, 0);
+  const dayBulbGlow = alleyBulb.emissiveIntensity;
+  assert.ok(dayBulbGlow < 0.5);
+
+  // Salju siang: langit bergeser dingin & fog sedikit merapat
+  sys.updateDayNightLighting(host, 12, false, 'snow');
+  assert.notEqual(sys.currentSky.getHex(), sunnySkyHex);
+  assert.ok((scene.fog as THREE.Fog).far < sunnyFogFar);
+
+  // Malam / hujan: lentera gang menyala hangat
+  sys.updateDayNightLighting(host, 21.5, false, 'sunny');
+  assert.ok(alleyLight.intensity > 0);
+  assert.ok(alleyBulb.emissiveIntensity > dayBulbGlow);
+});

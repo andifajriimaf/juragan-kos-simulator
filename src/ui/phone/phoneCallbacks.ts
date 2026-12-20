@@ -12,6 +12,12 @@ import {
   STAFF_AUTOMATION_CATALOG,
   TOOL_UPGRADE_CATALOG,
 } from '../../game/core/automationUpgrades.ts';
+import {
+  computeOnlinePrice,
+  hasPendingOnlineOrder,
+  orderFurnitureOnline,
+  orderPlantOnline,
+} from '../../game/sideZone/marketRules.ts';
 import { sfx } from '../../audio/index.ts';
 import {
   EXTERIOR_PAINT_CATALOG,
@@ -347,47 +353,64 @@ function phoneShopCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
     onBuyFurniture: (roomIdx, id) => {
       const item = FURNITURE_CATALOG.find((c) => c.id === id);
       const room = host.state.rooms[roomIdx];
-      if (item && room && !room.furniture[id] && host.state.money >= item.price) {
-        if (!host.state.testMode && (id === 'ac' || id === 'kasur_mewah')) {
-          const req = room.tenant?.complaint;
-          const hasMatchingReq = Boolean(req && !req.resolved && req.kind === id);
-          const prospect = host.state.prospectiveTenant;
-          const wantedByProspect = Boolean(
-            prospect &&
-              !room.tenant &&
-              ((id === 'ac' && (prospect.needsAC || prospect.preferredFurniture.includes('ac'))) ||
-                (id === 'kasur_mewah' && prospect.preferredFurniture.includes('kasur_mewah')))
-          );
-          if (!hasMatchingReq && !wantedByProspect) {
-            sfx.playAlert();
-            host.toast(
-              `${item.name} hanya bisa dipasang saat penghuni kamar ini memintanya lewat WA (setelah lantai terisi penuh).`,
-              'warn'
-            );
-            return;
-          }
-        }
-        const isBed = id === 'kasur' || id === 'kasur_mewah';
-        if (shouldGuardBuyBedFirst(host.state, item.price, isBed)) {
+      if (!item || !room || room.furniture[id]) return;
+      if (hasPendingOnlineOrder(host.state, 'furniture', id, roomIdx)) {
+        host.toast(`📦 ${item.name} untuk K.${room.id} sudah dipesan online — kurir antar besok pagi!`, 'warn');
+        return;
+      }
+      const quote = computeOnlinePrice(item.price);
+      if (!host.state.testMode && host.state.money < quote.totalPrice) {
+        sfx.playAlert();
+        host.toast(
+          `Saldo kurang! Pesan online ${item.name} butuh ${formatRupiah(quote.totalPrice)} (termasuk +15% ongkir).`,
+          'warn'
+        );
+        return;
+      }
+      if (!host.state.testMode && (id === 'ac' || id === 'kasur_mewah')) {
+        const req = room.tenant?.complaint;
+        const hasMatchingReq = Boolean(req && !req.resolved && req.kind === id);
+        const prospect = host.state.prospectiveTenant;
+        const wantedByProspect = Boolean(
+          prospect &&
+            !room.tenant &&
+            ((id === 'ac' && (prospect.needsAC || prospect.preferredFurniture.includes('ac'))) ||
+              (id === 'kasur_mewah' && prospect.preferredFurniture.includes('kasur_mewah')))
+        );
+        if (!hasMatchingReq && !wantedByProspect) {
           sfx.playAlert();
-          host.toast('Simpan modal untuk beli Kasur dulu ya Juragan, supaya kamar pertama bisa langsung disewa!', 'warn');
+          host.toast(
+            `${item.name} hanya bisa dipesan saat penghuni kamar ini memintanya lewat WA (setelah lantai terisi penuh).`,
+            'warn'
+          );
           return;
         }
-        host.state.money -= item.price;
-        room.furniture[id] = true;
-        host.clampRating(item.ratingBonus);
-        host.logBankTx(`Beli ${item.name} (K.${room.id})`, -item.price, 'belanja');
-        sfx.playPlace();
-        const rentRes = applyRoomUpgradeRentAdjustment(host.state, roomIdx, item.name, {
-          furnitureId: id,
-          avatarUrl: room.tenant ? host.portraitImageForTenant(room.tenant) : '',
-        });
-        host.toast(
-          rentRes.toastText ?? `${item.name} terpasang di K.${room.id}! Sewa ${formatRupiah(rentRes.newRent)}/10 hari.`
-        );
-        host.syncAndSave();
-        host.refreshPhone();
       }
+      const isBed = id === 'kasur' || id === 'kasur_mewah';
+      if (shouldGuardBuyBedFirst(host.state, quote.totalPrice, isBed)) {
+        sfx.playAlert();
+        host.toast('Simpan modal untuk beli Kasur dulu ya Juragan, supaya kamar pertama bisa langsung disewa!', 'warn');
+        return;
+      }
+      const orderRes = orderFurnitureOnline(host.state, id, 1, roomIdx);
+      if (!orderRes.ok) {
+        sfx.playAlert();
+        host.toast(orderRes.reason ?? 'Gagal memesan barang.', 'warn');
+        return;
+      }
+      if ((orderRes.totalPrice ?? 0) > 0) {
+        host.logBankTx(
+          `Pesan Online ${item.name} (+15% ongkir)`,
+          -(orderRes.totalPrice ?? 0),
+          'belanja'
+        );
+      }
+      sfx.playCash();
+      host.toast(
+        `📦 ${item.name} dipesan online (${formatRupiah(orderRes.totalPrice ?? 0)}, +15% ongkir) — kurir antar besok pagi!`
+      );
+      host.syncAndSave();
+      host.refreshPhone();
     },
     onBuyExteriorPaint: (paintId) => {
       const paint = EXTERIOR_PAINT_CATALOG.find((p) => p.id === paintId);
@@ -622,31 +645,24 @@ function phoneStaffCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
 function phonePlantCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
   return {
     onBuyPlant: (kind) => {
-      const price = kind === 'maple' ? 180_000 : 75_000;
-      if (host.state.money < price) {
+      const res = orderPlantOnline(host.state, kind);
+      if (!res.ok) {
         sfx.playAlert();
-        host.toast('Uang kurang untuk beli tanaman hias!', 'danger');
+        host.toast(res.reason ?? 'Uang kurang untuk pesan tanaman hias!', 'danger');
         return;
       }
-      host.state.money -= price;
-      if (!host.state.plantStock) host.state.plantStock = { bonsai: 0, maple: 0 };
-      host.state.plantStock[kind] = (host.state.plantStock[kind] || 0) + 1;
-      host.logBankTx(kind === 'maple' ? 'Beli Japanese Maple' : 'Beli Pohon Bonsai', -price, 'belanja');
+      if ((res.totalPrice ?? 0) > 0) {
+        host.logBankTx(
+          `Pesan Online ${res.label ?? kind} (+15% ongkir)`,
+          -(res.totalPrice ?? 0),
+          'belanja'
+        );
+      }
       sfx.playCash();
       host.syncAndSave();
-      host.closePhone();
-      host.startCarryingPlant(kind);
-      const p = host.playerPos();
-      host.triggerRenovationSpot(
-        kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai',
-        p.x,
-        0.65,
-        p.z,
-        kind === 'maple' ? 0xf97316 : 0x22c55e,
-        1.8
-      );
+      host.refreshPhone();
       host.toast(
-        `${kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai'} sudah di tangan! Jalan ke titik halaman lalu klik "Taruh di Sini".`
+        `📦 ${res.label} dipesan online (${formatRupiah(res.totalPrice ?? 0)}, +15% ongkir) — kurir antar besok pagi!`
       );
     },
     onPlacePlant: (kind) => {
