@@ -144,6 +144,9 @@ describe('#37 Pasar Loak Akhir Pekan RT 04', () => {
     st.money = 5_000_000;
     const offers = getWeekendFleaMarketOffers(st);
     assert.equal(offers.length, 3);
+    for (const o of offers) {
+      assert.ok(o.price < o.originalPrice, `harga diskon ${o.name} harus di bawah harga normal`);
+    }
     const furnOffer = offers.find((o) => o.kind === 'furniture')!;
     assert.ok(furnOffer);
     assert.ok(furnOffer.discountPct >= 35 && furnOffer.discountPct <= 50);
