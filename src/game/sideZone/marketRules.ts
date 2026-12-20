@@ -3,7 +3,8 @@
 
 import type { FurnitureType, GameState, PendingOnlineOrder } from '../../types.ts';
 import { FURNITURE_CATALOG } from '../../data/data.ts';
-import { DAYS_PER_SEASON, getSeasonForDay, type WeatherId } from '../core/seasons.ts';
+import { getSeasonForDay, type WeatherId } from '../core/seasons.ts';
+import { SEASONAL_FESTIVAL_DAY } from '../../story/events.ts';
 
 /** Ongkos kirim Toko Online di HP (+15% dari harga normal Pasar RT 04). */
 export const ONLINE_SHIPPING_FEE_RATE = 0.15;
@@ -310,7 +311,7 @@ export function getMarketKeeperDialogue(
 ): MarketKeeperDialogue {
   const safeDay = Number.isFinite(day) && day >= 1 ? Math.floor(day) : 1;
   const season = getSeasonForDay(safeDay);
-  const daysUntilFestival = DAYS_PER_SEASON - season.dayInSeason;
+  const daysUntilFestival = SEASONAL_FESTIVAL_DAY - season.dayInSeason;
   const festName = SEASON_FESTIVAL_NAMES[season.id];
   const speaker = shopKind === 'seed' ? 'Pak Tani (Kios Bibit RT 04)' : 'Mang Dede (Toko Pancing RT 04)';
 

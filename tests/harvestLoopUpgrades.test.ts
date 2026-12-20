@@ -199,8 +199,8 @@ describe('Paket 5 Upgrade Gameplay Loop D1–D30 (#1–#5)', () => {
   });
 
   it('#5 Obrolan Penjaga Kios Pasar H-2 Festival & Milestone Album RT 04 (50%/100%)', () => {
-    // Hari 8 = H-2 menuju Festival Hari 10 Musim Semi
-    const h2 = getMarketKeeperDialogue(8, 'sunny', 'seed');
+    // Hari 5 = H-2 menuju Festival Hari 7 Musim Semi (SEASONAL_FESTIVAL_DAY = 7)
+    const h2 = getMarketKeeperDialogue(5, 'sunny', 'seed');
     assert.equal(h2.isFestivalCountdown, true);
     assert.ok(h2.quote.includes('H-2'));
 
