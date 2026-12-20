@@ -27,7 +27,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Deploy dist to Vercel
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_name == 'dev')
         env:
           REF_NAME: ${{ github.ref_name }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
