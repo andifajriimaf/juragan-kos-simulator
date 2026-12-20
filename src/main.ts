@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
-import { setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
+import { setMaxProceduralTextureSize, setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { ProceduralEnvMap, syncSceneMetalnessFallback } from './world/proceduralEnvMap';
 import { LeftLotZone } from './world/sideZone/leftLotScene';
@@ -604,12 +604,13 @@ class JuraganKosGame {
       220
     );
 
-    // Desktop boleh anisotropi 8 (tekstur tajam saat dilihat miring); HP dibatasi 4 demi suhu.
+    // Desktop boleh anisotropi 8 (tekstur tajam saat dilihat miring); HP dibatasi 2 demi VRAM & suhu.
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
-    setTextureMaxAnisotropy(this.isMobileDevice ? Math.min(4, maxAniso) : maxAniso);
-    // Desktop: tekstur prosedural digambar 1.5× lebih besar supaya tidak blur saat kamera dekat.
-    // HP tetap 1× demi memori & waktu muat.
+    setTextureMaxAnisotropy(this.isMobileDevice ? Math.min(2, maxAniso) : maxAniso);
+    // Desktop: tekstur prosedural digambar 1.5× (cap 768px) supaya tajam saat kamera dekat.
+    // HP/iOS (RAM 3–4 GB): skala 1× dengan batas maksimum 256px agar VRAM hemat tanpa menurunkan pixelRatio.
     setTextureQualityScale(this.isMobileDevice ? 1 : 1.5);
+    setMaxProceduralTextureSize(this.isMobileDevice ? 256 : 768);
     this.world = new KosWorld();
     let savedGfx: string | null = null;
     try {
@@ -620,6 +621,7 @@ class JuraganKosGame {
     const defaultPreset = defaultGraphicsPresetForDevice(this.isAndroidDevice, this.isMobileDevice);
     this.graphicsPreset = parseGraphicsPreset(savedGfx, defaultPreset);
     this.graphicsLite = this.graphicsPreset === 'hemat';
+    this.proceduralEnv.setMaxCachedPhases(this.graphicsLite ? 2 : this.isMobileDevice ? 3 : 6);
     this.applyGraphicsPreset(this.graphicsPreset, false);
     // Sebelum PMREM selesai dibangun, clamp metalness tinggi agar material logam tidak sempat gelap.
     syncSceneMetalnessFallback(this.world.scene);
@@ -3106,6 +3108,7 @@ class JuraganKosGame {
       syncSceneMetalnessFallback(this.world.scene);
     }
     this.world.setGraphicsPreset(preset);
+    this.proceduralEnv.setMaxCachedPhases(this.graphicsLite ? 2 : this.isMobileDevice ? 3 : 6);
     if (showToast) {
       this.toast(`Grafis: ${cfg.label} aktif — ${cfg.desc}`);
     }

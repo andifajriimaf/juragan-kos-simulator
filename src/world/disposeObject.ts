@@ -5,9 +5,25 @@ export interface DisposeOptions {
   skip?: ReadonlySet<unknown>;
 }
 
+const MATERIAL_TEX_SLOTS = [
+  'map',
+  'normalMap',
+  'roughnessMap',
+  'bumpMap',
+  'alphaMap',
+  'emissiveMap',
+  'metalnessMap',
+  'aoMap',
+  'lightMap',
+] as const;
+
+type MaterialWithTexSlots = THREE.Material &
+  Partial<Record<(typeof MATERIAL_TEX_SLOTS)[number], THREE.Texture | null | undefined>>;
+
 /**
- * Recursively disposes GPU resources (geometries, materials, and non-shared CanvasTextures)
- * inside an Object3D subtree before or after removing it from the scene.
+ * Recursively disposes GPU resources (geometries, materials, and non-shared Canvas/Data textures
+ * across all PBR material texture slots) inside an Object3D subtree before or after removing it
+ * from the scene.
  *
  * SkinnedMesh geometries/materials/textures are preserved because SkeletonUtils.clone()
  * shares buffers with cached GLTF templates in QuaterniusCharacterLoader.
@@ -38,16 +54,19 @@ export function disposeObject3D(root: THREE.Object3D | null | undefined, options
       if (!mat || seenMat.has(mat) || skip?.has(mat) || mat.userData?.shared) continue;
       seenMat.add(mat);
 
-      const map = (mat as THREE.MeshStandardMaterial | THREE.SpriteMaterial).map;
-      if (
-        map &&
-        !seenTex.has(map) &&
-        !skip?.has(map) &&
-        !map.userData?.shared &&
-        map instanceof THREE.CanvasTexture
-      ) {
-        seenTex.add(map);
-        map.dispose();
+      const m = mat as MaterialWithTexSlots;
+      for (let i = 0; i < MATERIAL_TEX_SLOTS.length; i++) {
+        const tex = m[MATERIAL_TEX_SLOTS[i]];
+        if (
+          tex &&
+          !seenTex.has(tex) &&
+          !skip?.has(tex) &&
+          !tex.userData?.shared &&
+          (tex instanceof THREE.CanvasTexture || tex instanceof THREE.DataTexture)
+        ) {
+          seenTex.add(tex);
+          tex.dispose();
+        }
       }
       mat.dispose();
     }

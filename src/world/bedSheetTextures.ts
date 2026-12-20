@@ -186,3 +186,11 @@ export function getSheetPatternTexture(pattern: SheetPattern): THREE.CanvasTextu
 export function allSheetPatterns(): readonly SheetPattern[] {
   return PATTERNS;
 }
+
+/** Bersihkan cache tekstur motif sprei saat teardown dunia. */
+export function disposeBedSheetTextures(): void {
+  for (const key of Object.keys(cache) as SheetPattern[]) {
+    cache[key]?.dispose();
+    delete cache[key];
+  }
+}

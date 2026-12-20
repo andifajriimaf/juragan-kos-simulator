@@ -15,6 +15,27 @@ let cachedTireBumpTex: THREE.CanvasTexture | null = null;
 let cachedBodyDecalTex: THREE.CanvasTexture | null = null;
 let cachedSeatLeatherTex: THREE.CanvasTexture | null = null;
 
+function makeSharedScooterTex(c: HTMLCanvasElement, srgb = true): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.userData.shared = true;
+  return tex;
+}
+
+/** Bersihkan seluruh cache tekstur skuter ojol saat teardown dunia. */
+export function disposeOjolScooterTextures(): void {
+  cachedPlateTex?.dispose();
+  cachedPlateTex = null;
+  cachedBagTex?.dispose();
+  cachedBagTex = null;
+  cachedTireBumpTex?.dispose();
+  cachedTireBumpTex = null;
+  cachedBodyDecalTex?.dispose();
+  cachedBodyDecalTex = null;
+  cachedSeatLeatherTex?.dispose();
+  cachedSeatLeatherTex = null;
+}
+
 function getLicensePlateTexture(): THREE.CanvasTexture {
   if (cachedPlateTex) return cachedPlateTex;
   const c = document.createElement('canvas');
@@ -35,8 +56,7 @@ function getLicensePlateTexture(): THREE.CanvasTexture {
     ctx.fillStyle = '#cbd5e1';
     ctx.fillText('08 · 29', 80, 64);
   }
-  cachedPlateTex = new THREE.CanvasTexture(c);
-  cachedPlateTex.colorSpace = THREE.SRGBColorSpace;
+  cachedPlateTex = makeSharedScooterTex(c, true);
   return cachedPlateTex;
 }
 
@@ -59,7 +79,7 @@ function getTireTreadBump(): THREE.CanvasTexture {
       ctx.stroke();
     }
   }
-  cachedTireBumpTex = new THREE.CanvasTexture(c);
+  cachedTireBumpTex = makeSharedScooterTex(c, false);
   cachedTireBumpTex.wrapS = THREE.RepeatWrapping;
   cachedTireBumpTex.wrapT = THREE.RepeatWrapping;
   cachedTireBumpTex.repeat.set(8, 2);
@@ -102,8 +122,7 @@ function getBodyDecalTexture(): THREE.CanvasTexture {
     ctx.font = 'italic bold 16px system-ui, sans-serif';
     ctx.fillText('MATIC 125', 140, 36);
   }
-  cachedBodyDecalTex = new THREE.CanvasTexture(c);
-  cachedBodyDecalTex.colorSpace = THREE.SRGBColorSpace;
+  cachedBodyDecalTex = makeSharedScooterTex(c, true);
   return cachedBodyDecalTex;
 }
 
@@ -129,7 +148,7 @@ function getSeatLeatherTexture(): THREE.CanvasTexture {
     ctx.lineWidth = 1.5;
     ctx.strokeRect(10, 6, 108, 116);
   }
-  cachedSeatLeatherTex = new THREE.CanvasTexture(c);
+  cachedSeatLeatherTex = makeSharedScooterTex(c, false);
   cachedSeatLeatherTex.colorSpace = THREE.SRGBColorSpace;
   return cachedSeatLeatherTex;
 }
@@ -192,8 +211,7 @@ function getOjolThermalBagTexture(): THREE.CanvasTexture {
     ctx.font = 'bold 18px system-ui, sans-serif';
     ctx.fillText('DELIVERY', 128, 198);
   }
-  cachedBagTex = new THREE.CanvasTexture(c);
-  cachedBagTex.colorSpace = THREE.SRGBColorSpace;
+  cachedBagTex = makeSharedScooterTex(c, true);
   return cachedBagTex;
 }
 
