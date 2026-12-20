@@ -824,7 +824,14 @@ export function generateProspectiveTenant(
   let monthlyBudget: number;
   const classBudgetBonus = preferredRoomClass === 'vip' ? 1.1 : preferredRoomClass === 'nyaman' ? 1.04 : 1;
   if (availableRents && availableRents.length > 0) {
-    const pickedRent = pick(availableRents);
+    // Bila calon penyewa butuh AC atau tertarik kamar VIP, cocokkan budget ke tarif kamar teratas agar tidak mentok di kamar ekonomis
+    const sortedRents = [...availableRents].sort((a, b) => a - b);
+    const pickedRent =
+      story.needsAC || preferredRoomClass === 'vip'
+        ? sortedRents[sortedRents.length - 1]
+        : preferredRoomClass === 'nyaman'
+          ? sortedRents[Math.floor(sortedRents.length / 2)]
+          : pick(sortedRents);
     const wiggle = Math.round((Math.random() * 60_000) / 10_000) * 10_000;
     const budgetCeiling = pickedRent > MAX_ROOM_RENT ? MAX_ROOM_RENT_BLOCK_B : MAX_ROOM_RENT;
     monthlyBudget = Math.min(

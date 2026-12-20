@@ -99,8 +99,9 @@ test('#7 Kelas Kamar otomatis (Ekonomis/Nyaman/VIP), segmen calon penyewa, & Aks
   assert.equal(computeRoomClass(r0).id, 'vip');
 
   assert.equal(getHighestAvailableRoomClass(st.rooms), 'vip');
-  const vipProspect = generateProspectiveTenant(true, [900_000], [], 'vip');
+  const vipProspect = generateProspectiveTenant(true, [300_000, 900_000], [], 'vip');
   assert.ok(['wfh', 'kreator', 'desainer', 'karyawan'].includes(vipProspect.archetype));
+  assert.ok(vipProspect.dailyBudget >= 900_000);
 
   const ecoProspect = generateProspectiveTenant(false, [350_000], [], 'ekonomis');
   assert.ok(['mahasiswa', 'anak_rantau'].includes(ecoProspect.archetype));
