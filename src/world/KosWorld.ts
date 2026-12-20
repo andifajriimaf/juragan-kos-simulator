@@ -1545,7 +1545,7 @@ export class KosWorld {
     // Kalau material memakai tekstur pola dunia (genteng, bata, ubin, kayu), normal map
     // diturunkan dari pola itu: mortar bata masuk, lengkung genteng & nat ubin kena cahaya.
     const patternNormal =
-      map && map.userData?.relief === true && !this.isAndroidGpu
+      map && map.userData?.relief === true && !this.isMobileGpu
         ? getPatternNormalTexture(map, map.userData?.reliefInvert === true)
         : null;
     if (patternNormal) {
