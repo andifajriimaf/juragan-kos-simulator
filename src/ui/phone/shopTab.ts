@@ -768,7 +768,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
               ${!bagNext ? 'Maksimal ✓' : formatRp(bagNext.price)}
             </button>
           </div>
-          ${(['autoSprinkler', 'proFishingRod'] as ToolUpgradeId[])
+          ${(['autoSprinkler'] as ToolUpgradeId[])
             .map((tid) => {
               const spec = TOOL_UPGRADE_CATALOG[tid];
               const owned = isToolUpgradeOwned(st, tid);
