@@ -72,9 +72,9 @@ export function getDailyHotItem(day: number, state?: GameState | null): DailyHot
   return pool[idx];
 }
 
-/** Cek apakah item Kotak Kirim (termasuk varian Kualitas Emas `:gold`) cocok dengan Hot Item harian. */
+/** Cek apakah item Kotak Kirim (termasuk varian Kualitas Emas `:gold` & Ikan Babon `:trophy`) cocok dengan Hot Item harian. */
 export function matchesHotItem(itemId: string, hotItemId: string): boolean {
-  return itemId === hotItemId || itemId === `${hotItemId}:gold`;
+  return itemId === hotItemId || itemId === `${hotItemId}:gold` || itemId === `${hotItemId}:trophy`;
 }
 
 /** Hitung bonus permanen pengepul dari Milestone Buku Koleksi / Album RT 04 (+5% untuk 50%, +10% total untuk 100%). */

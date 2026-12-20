@@ -824,7 +824,7 @@ export function consumeFishFromBag(
     const normalCount = amount - trophyCount;
     if (trophyCount > 0) {
       const trophyPrice = computeFishSellPrice(spec, spec.maxKg);
-      depositToShippingBin(state, 'fishing', spec.id, `${spec.name} (Babon +20%)`, trophyPrice, trophyCount);
+      depositToShippingBin(state, 'fishing', `${spec.id}:trophy`, `${spec.name} (Babon +20%)`, trophyPrice, trophyCount);
       if (f.trophyFishStock) {
         const nextTrophy = trophyAvail - trophyCount;
         if (nextTrophy > 0) f.trophyFishStock[catchId] = nextTrophy;
