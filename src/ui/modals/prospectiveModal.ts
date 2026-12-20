@@ -485,7 +485,9 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
         },
       });
     }
-    for (const wish of missingWishes.values()) {
+    // Tombol keranjang (beli) HANYA untuk yang wajib — yang opsional cukup disebut
+    // di keterangan kamar, tidak dibuatkan tombol belanja.
+    for (const wish of [...missingWishes.values()].filter((w) => w.isRequired)) {
       const shopTabLabel = wish.kind === 'paint' ? 'Dekor & Cat' : 'Furnitur';
       choices.push({
         label: wish.isRequired
