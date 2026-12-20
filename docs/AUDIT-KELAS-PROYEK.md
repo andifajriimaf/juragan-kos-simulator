@@ -71,13 +71,20 @@ lalu dikeluarkan dengan pola yang sama:
    Tiap kelompok jadi satu modul `src/ui/...` atau `src/game/...` dengan host
    interface kecil; `main.ts` akhirnya tinggal konstruktor, wiring, dan loop.
 
+   Sudah keluar: `bindUI` (kini delegasi tipis ke binding per bagian: HUD, layar
+   judul, input dunia), `updateAutoCloseDoors` (`src/ui/autoCloseDoors.ts`), & privasi
+   kamar penghuni (`src/ui/tenantRoomPrivacy.ts`: `stepOutOfRoom`, `isTenantPhysicallyInRoom`,
+   `requestTenantRoomPermission`, `checkTenantRoomPrivacy`), pemasangan router WiFi
+   (`src/ui/routerInstallFx.ts`), & animasi pembangunan ekspansi
+   (`src/ui/expansionConstructionBanner.ts`).
+
 ## Sisa pekerjaan `KosWorld`
 
 Sudah keluar ke modul kecil oleh agent lain: `feedback`, `rainWetness`,
 `constructionAnimation`, `nightLampHalos`, `interactionRing`, `clouds`,
 `rainParticles`, `lighting`, `occlusion`, `tenantRoam`, `tenantWaypoints`,
 `tenantModels`, `streetWalkers`, `petMeshes`, `propMeshes`, `signTextures`,
-`roadTraffic`, `roomNavigation`, `actorCollision`, `disposeObject`, `questMarkerSystem`, `elevatorBuilder`, `elevatorSystem`, `cheapUpgradesBuilder`, `luxuryFacadeBuilder`, `floor2Builder`, `starterKumuhBuilder`, `layoutFacadeSync`, `ojolCourierSync`, `roomTenantSync`, `colliderFill`, `wallCutaway`, `outdoorSeparation`, `pakRtIntroSystem`, `streetWalkerSwap`, `transientReset`, dan
+`roadTraffic`, `roomNavigation`, `actorCollision`, `disposeObject`, `questMarkerSystem`, `elevatorBuilder`, `elevatorSystem`, `cheapUpgradesBuilder`, `luxuryFacadeBuilder`, `floor2Builder`, `starterKumuhBuilder`, `layoutFacadeSync`, `ojolCourierSync`, `roomTenantSync`, `colliderFill`, `wallCutaway`, `outdoorSeparation`, `pakRtIntroSystem`, `streetWalkerSwap`, `transientReset`, `buDewiWalkSystem`, `mobilePerfSystem`, `sideBusinessRebuild`, dan
 `world/characters/*`.
 
 Sisa di `KosWorld` (132 method) harus dipetakan per method, lalu

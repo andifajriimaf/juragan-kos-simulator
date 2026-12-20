@@ -175,6 +175,19 @@ import { launchWateringMinigame } from './ui/modals/wateringMinigame';
 import { launchBrewCoffeeMinigame } from './ui/modals/brewCoffeeMinigame';
 import { launchSweepCleanMinigame } from './ui/modals/sweepCleanMinigame';
 import { isPointInsideLaundryInterior, LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './world/laundryBounds';
+import { updateAutoCloseDoorsState, type AutoCloseDoorsHost } from './ui/autoCloseDoors';
+import {
+  checkTenantRoomPrivacyState,
+  isTenantPhysicallyInRoomState,
+  requestTenantRoomPermissionState,
+  stepOutOfRoomState,
+  type TenantRoomPrivacyHost,
+} from './ui/tenantRoomPrivacy';
+import { triggerRouterInstallFx, type RouterInstallFxHost } from './ui/routerInstallFx';
+import {
+  triggerExpansionConstructionFx,
+  type ExpansionConstructionHost,
+} from './ui/expansionConstructionBanner';
 import type { LaundryCamView } from './controls/camera';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
@@ -644,9 +657,9 @@ class JuraganKosGame {
     }
   }
 
-  /** Render satu frame lewat post-processing (desktop & HP non-ringan) atau langsung (mode ringan). */
+  /** Render satu frame lewat post-processing (desktop non-ringan) atau langsung (HP & mode ringan). */
   private renderScene(): void {
-    if (!this.graphicsLite && !this.postProcessDisabled) {
+    if (!this.graphicsLite && !this.isMobileDevice && !this.postProcessDisabled) {
       if (!this.postProcess) {
         try {
           this.postProcess = createPostProcess(this.renderer, this.scene(), this.camera, {
@@ -3586,162 +3599,43 @@ class JuraganKosGame {
     sfx.playPlace();
   }
 
+  private _expansionConstructionHost: ExpansionConstructionHost | null = null;
+
+  /** Animasi pembangunan/renovasi ekspansi — isinya di `./ui/expansionConstructionBanner.ts`. */
   private triggerExpansionConstruction(
     kind: ConstructionKind,
     label: string,
     durationSec: number = CONSTRUCTION_DURATION_SEC,
   ) {
-    const focus = this.world.playConstructionAnimation(kind);
-    this.controls.startCinematicOrbit(
-      focus.targetX,
-      focus.targetY,
-      focus.targetZ,
-      focus.radius,
-      focus.height,
-      durationSec,
-    );
-    sfx.playRepair();
-
-    // Floating construction progress banner on HUD with optional Skip button
-    document.getElementById('hud-build-progress')?.remove();
-    const banner = document.createElement('div');
-    banner.id = 'hud-build-progress';
-    banner.className = 'hud-build-progress';
-    const actionVerb =
-      kind === 'cat_bangunan'
-        ? 'Mengecat'
-        : kind === 'fasad_mewah'
-          ? 'Merenovasi'
-          : kind === 'tema_kos'
-            ? 'Mengganti'
-            : kind === 'rak_sepatu' || kind === 'dispenser_bersama' || kind === 'fasilitas'
-              ? 'Memasang'
-              : 'Membangun';
-    banner.innerHTML = `
-      <div class="hud-build-head">
-        <div class="hud-build-title">🏗️ ${actionVerb} ${escapeHtml(label)}...</div>
-        <button type="button" class="hud-build-skip" id="btn-skip-construction">Lewati</button>
-      </div>
-      <div class="hud-build-track"><div class="hud-build-fill" id="hud-build-fill"></div></div>
-    `;
-    document.body.appendChild(banner);
-
-    let finished = false;
-    const startAt = performance.now();
-    const durationMs = durationSec * 1000;
-    const hammerDelays = [400, 1250, 2150, 3050, 3950, 4650].filter((ms) => ms < durationMs - 300);
-    const timers: number[] = [];
-    for (const ms of hammerDelays) {
-      timers.push(window.setTimeout(() => {
-        if (!finished) sfx.playPlace();
-      }, ms));
+    let host = this._expansionConstructionHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get world() { return self.world; },
+        get controls() { return self.controls; },
+        toast: (msg, variant) => this.toast(msg, variant),
+      };
+      this._expansionConstructionHost = host;
     }
-
-    const finishConstruction = (skipped: boolean) => {
-      if (finished) return;
-      finished = true;
-      for (const tid of timers) window.clearTimeout(tid);
-      banner.remove();
-      if (skipped) {
-        this.world.cancelConstructionAnimation();
-        this.controls.stopCinematicOrbit();
-      }
-      sfx.playBell();
-      if (kind === 'lahan_baru') {
-        this.toast(
-          `🎉 ${label} selesai dibangun! Fitur baru terbuka: warga yang lewat di jalan kadang menawarkan Promo Furnitur Keliling (-30%)!`,
-        );
-      } else if (kind === 'lift') {
-        this.toast(`🎉 ${label} siap dipakai! Penghuni & Juragan kini bisa naik-turun lewat Lift Kaca!`);
-      } else if (kind === 'laundry' || kind === 'laundry_mewah') {
-        this.toast(`🎉 ${label} selesai dibangun & siap melayani pelanggan!`);
-      } else if (kind === 'fasad_mewah') {
-        this.toast(`✨ ${label} selesai! Tiang marmer, lampu LED, & fasad mewah aktif!`);
-      } else if (kind === 'tema_kos') {
-        this.toast(`🎨 ${label} berhasil diterapkan ke seluruh bangunan kos!`);
-      } else if (kind === 'cat_bangunan') {
-        this.toast(`🎨 ${label} selesai! Tampilan bangunan kos makin segar!`);
-      } else if (kind === 'taman_mewah' || kind === 'kolam_mewah' || kind === 'yard_decor') {
-        this.toast(`🌿 ${label} selesai dibangun di halaman kos! Makin asri & nyaman!`);
-      } else if (kind === 'rak_sepatu' || kind === 'dispenser_bersama' || kind === 'fasilitas') {
-        this.toast(`🔧 ${label} selesai dipasang & langsung aktif untuk seluruh penghuni!`);
-      } else {
-        this.toast(`🎉 ${label} resmi selesai dibangun! Kamar baru siap disewakan, Juragan!`);
-      }
-    };
-
-    document.getElementById('btn-skip-construction')?.addEventListener('click', () => {
-      sfx.playClick();
-      finishConstruction(true);
-    });
-
-    const tickBar = () => {
-      if (finished) return;
-      const pct = Math.min(100, Math.round(((performance.now() - startAt) / durationMs) * 100));
-      const fill = document.getElementById('hud-build-fill');
-      if (fill) fill.style.width = `${pct}%`;
-      if (pct < 100) {
-        window.requestAnimationFrame(tickBar);
-      } else {
-        finishConstruction(false);
-      }
-    };
-    window.requestAnimationFrame(tickBar);
+    triggerExpansionConstructionFx(host, kind, label, durationSec);
   }
 
   /** Animasi pasang Router WiFi: sorot router di dinding teras + gelombang sinyal (bukan animasi bangun gedung). */
+  private _routerInstallFxHost: RouterInstallFxHost | null = null;
+
+  /** Pemasangan router WiFi (FX + banner progres) — isinya di `./ui/routerInstallFx.ts`. */
   private triggerRouterInstall(label: string) {
-    const focus = this.world.playRouterInstallFx();
-    this.controls.startCinematicOrbit(
-      focus.targetX,
-      focus.targetY,
-      focus.targetZ,
-      focus.radius,
-      focus.height,
-      1.6,
-    );
-    sfx.playRepair();
-
-    document.getElementById('hud-build-progress')?.remove();
-    const banner = document.createElement('div');
-    banner.id = 'hud-build-progress';
-    banner.className = 'hud-build-progress';
-    banner.innerHTML = `
-      <div class="hud-build-head">
-        <div class="hud-build-title">📡 Memasang ${escapeHtml(label)}...</div>
-        <button type="button" class="hud-build-skip" id="btn-skip-construction">Lewati</button>
-      </div>
-      <div class="hud-build-track"><div class="hud-build-fill" id="hud-build-fill"></div></div>
-    `;
-    document.body.appendChild(banner);
-
-    let finished = false;
-    const startAt = performance.now();
-    const durationMs = 1600;
-    const finish = (skipped: boolean) => {
-      if (finished) return;
-      finished = true;
-      banner.remove();
-      if (skipped) {
-        this.world.cancelRouterInstallFx();
-        this.controls.stopCinematicOrbit();
-      }
-      sfx.playBell();
-      this.toast(`📡 ${label} terpasang! WiFi kos makin kencang & jarang gangguan.`);
-    };
-    document.getElementById('btn-skip-construction')?.addEventListener('click', () => {
-      sfx.playClick();
-      finish(true);
-    });
-    const tickBar = () => {
-      if (finished) return;
-      const pct = Math.min(100, Math.round(((performance.now() - startAt) / durationMs) * 100));
-      const fill = document.getElementById('hud-build-fill');
-      if (fill) fill.style.width = `${pct}%`;
-      if (pct < 100) window.requestAnimationFrame(tickBar);
-      else finish(false);
-    };
-    window.requestAnimationFrame(tickBar);
+    let host = this._routerInstallFxHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get world() { return self.world; },
+        get controls() { return self.controls; },
+        toast: (msg, variant) => this.toast(msg, variant),
+      };
+      this._routerInstallFxHost = host;
+    }
+    triggerRouterInstallFx(host, label);
   }
 
   /** State yang sedang aktif (dipakai modal backup save). */
@@ -5169,7 +5063,13 @@ class JuraganKosGame {
         const rushing = this.started && (isSprintingNow || playerStep > 0.085);
         this.shadowActorRefreshTimer -= dt;
         if (moved && !photoModeNow && this.shadowActorRefreshTimer <= 0) {
-          this.shadowActorRefreshTimer = rushing ? 0 : this.isMobileDevice ? 0.2 : 0.08;
+          this.shadowActorRefreshTimer = this.isMobileDevice
+            ? rushing
+              ? 0.14
+              : 0.25
+            : rushing
+              ? 0
+              : 0.08;
           this.renderer.shadowMap.needsUpdate = true;
         }
       }
@@ -5211,10 +5111,13 @@ class JuraganKosGame {
       }
     }
     if (!this.shadersWarmed) {
-      // Pre-compile every shader program in the built scene once, behind the boot
-      // loader, so materials first revealed mid-gameplay cannot hitch on compile.
+      // Pre-compile shader tanpa memblokir main thread agar awal game tidak freeze.
       this.shadersWarmed = true;
-      this.renderer.compile(this.scene(), this.camera);
+      if (typeof this.renderer.compileAsync === 'function') {
+        void this.renderer.compileAsync(this.scene(), this.camera).catch(() => {});
+      } else if (!this.isMobileDevice) {
+        this.renderer.compile(this.scene(), this.camera);
+      }
     }
     if (!this.bootLoaderDismissed) {
       this.bootLoaderDismissed = true;
@@ -5765,235 +5668,77 @@ class JuraganKosGame {
     return getRoomCenterXCoord(roomIdx);
   }
 
+  private _tenantRoomPrivacyHost: TenantRoomPrivacyHost | null = null;
+
+  private getTenantRoomPrivacyHost(): TenantRoomPrivacyHost {
+    let host = this._tenantRoomPrivacyHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get state() { return self.state; },
+        get world() { return self.world; },
+        get playerPos() { return self.controls.playerPos; },
+        get roomPrivacyPermitted() { return self.roomPrivacyPermitted; },
+        get isStarted() { return self.started; },
+        get isModalOpen() { return self.modalOpen; },
+        get isDialogueVisible() { return self.dialogue.visible; },
+        get roomPrivacyCooldown() { return self.roomPrivacyCooldown; },
+        set roomPrivacyCooldown(v) { self.roomPrivacyCooldown = v; },
+        movePlayerTo: (x, y, z) => this.controls.playerPos.set(x, y, z),
+        setWalkTarget: (x, z) => this.controls.setWalkTarget(x, z),
+        playDoor: () => sfx.playDoor(false),
+        syncAndSave: () => this.syncAndSave(),
+        getJuraganCallName: () => this.getJuraganCallName(),
+        openRpgDialogue: (cfg) => this.openRpgDialogue(cfg),
+        portraitForTenant: (t) => this.portraitForTenant(t),
+        portraitImageForTenant: (t) => this.portraitImageForTenant(t),
+        toast: (msg) => this.toast(msg),
+        closeModal: () => this.closeModal(),
+      };
+      this._tenantRoomPrivacyHost = host;
+    }
+    return host;
+  }
+
+  /** Keluar dari kamar penghuni — isinya di `./ui/tenantRoomPrivacy.ts`. */
   private stepOutOfRoom(roomIdx: number) {
-    const room = this.state.rooms[roomIdx];
-    const cx = this.getRoomCenterX(roomIdx);
-    const outY = room.floor === 2 ? FLOOR2_Y : 0;
-    this.controls.playerPos.set(cx, outY, -1.95);
-    this.controls.setWalkTarget(cx, -1.95);
-    room.doorOpen = false;
-    room.bathDoorOpen = false;
-    room.invitedIn = false;
-    this.roomPrivacyPermitted.delete(roomIdx);
-    sfx.playDoor(false);
-    this.syncAndSave();
+    stepOutOfRoomState(this.getTenantRoomPrivacyHost(), roomIdx);
   }
 
+  /** Apakah penghuni benar-benar di dalam kamar — isinya di `./ui/tenantRoomPrivacy.ts`. */
   private isTenantPhysicallyInRoom(roomIdx: number): boolean {
-    const room = this.state.rooms[roomIdx];
-    const t = room?.tenant;
-    if (!t) return false;
-    // Physical presence wins over the schedule: a tenant visibly inside counts as in-room
-    // even when their scheduled activity still says otherwise (e.g. just walked back in).
-    if (this.world.isTenantRigInsideRoom(roomIdx)) return true;
-    const act = t.activity || 'in_room';
-    const walkState = this.world.getTenantWalkState(roomIdx);
-    return (
-      walkState === 'in_room_brief' ||
-      ((act === 'in_room' || act === 'sleeping') && walkState !== 'moving_in' && walkState !== 'walking_back')
-    );
+    return isTenantPhysicallyInRoomState(this.getTenantRoomPrivacyHost(), roomIdx);
   }
 
+  /** Minta izin masuk kamar yang ditempati — isinya di `./ui/tenantRoomPrivacy.ts`. */
   private requestTenantRoomPermission(roomIdx: number, actionDesc: string, onGranted: () => void) {
-    const room = this.state.rooms[roomIdx];
-    const t = room?.tenant;
-    const act = t?.activity || 'in_room';
-    const tenantInRoom = this.isTenantPhysicallyInRoom(roomIdx);
-    if (!tenantInRoom || this.roomPrivacyPermitted.has(roomIdx)) {
-      onGranted();
-      return;
-    }
-
-    const title = this.getJuraganCallName();
-    sfx.playClick();
-    this.openRpgDialogue({
-      speakerName: `${t!.name} (Penghuni Kamar ${room.id})`,
-      speakerRole: `Privasi Kamar ${room.id}`,
-      text: `Kamar ${room.id} sedang ditempati ${t!.name}. Minta izin dulu sebelum ${actionDesc}?`,
-      portrait: this.portraitForTenant(t!),
-      portraitImage: this.portraitImageForTenant(t!),
-      choices: [
-        {
-          label: `"Permisi ${t!.name}, boleh saya ${actionDesc}?"`,
-          sublabel: 'Minta izin sopan ke penghuni kamar',
-          tone: 'primary',
-          onSelect: () => {
-            const hasUrgentIssue = Boolean(room.lampBroken || (t!.complaint && !t!.complaint.resolved));
-            const wantsPrivacy =
-              !hasUrgentIssue &&
-              (this.world.isTenantRigSleeping(roomIdx) ||
-                this.state.timeOfDay >= 20.8 ||
-                Math.random() < 0.22);
-            if (wantsPrivacy) {
-              sfx.playClick();
-              this.world.playTenantGesture(roomIdx, 'shake', 1.0);
-              this.openRpgDialogue({
-                speakerName: t!.name,
-                speakerRole: `Penghuni Kamar ${room.id}`,
-                text:
-                  act === 'sleeping' || this.state.timeOfDay >= 20.8
-                    ? `"Maaf ${title}, saya mau tidur dulu ya. Lagi nggak bisa diganggu, boleh saya istirahat sebentar?"`
-                    : `"Maaf ${title}, saya lagi nggak bisa diganggu dulu ya. Boleh nanti aja?"`,
-                portrait: this.portraitForTenant(t!),
-                portraitImage: this.portraitImageForTenant(t!),
-                choices: [
-                  {
-                    label: 'Oh iya maaf, saya keluar dulu ya.',
-                    sublabel: `Keluar dari Kamar ${room.id} & tutup pintu`,
-                    tone: 'primary',
-                    onSelect: () => {
-                      this.closeModal();
-                      this.stepOutOfRoom(roomIdx);
-                      this.roomPrivacyCooldown = 8;
-                      this.toast(`Kamu keluar dari Kamar ${room.id} agar ${t!.name} bisa istirahat.`);
-                    },
-                  },
-                ],
-              });
-              return;
-            }
-            this.roomPrivacyPermitted.add(roomIdx);
-            this.world.playTenantGesture(roomIdx, 'nod', 1.0);
-            this.toast(`${t!.name}: "Oh iya silakan ${title}, nggak apa-apa kok!"`);
-            this.closeModal();
-            onGranted();
-          },
-        },
-        {
-          label: 'Oh maaf, nggak jadi deh.',
-          onSelect: () => {
-            sfx.playClick();
-            this.closeModal();
-          },
-        },
-      ],
-    });
+    requestTenantRoomPermissionState(this.getTenantRoomPrivacyHost(), roomIdx, actionDesc, onGranted);
   }
 
+  /** Teguran privasi kamar saat jam tidur/istirahat — isinya di `./ui/tenantRoomPrivacy.ts`. */
   private checkTenantRoomPrivacy(dt: number) {
-    if (!this.started) return;
-    if (this.roomPrivacyCooldown > 0) this.roomPrivacyCooldown = Math.max(0, this.roomPrivacyCooldown - dt);
-
-    const px = this.controls.playerPos.x;
-    const py = this.controls.playerPos.y;
-    const pz = this.controls.playerPos.z;
-    const playerFloor: 1 | 2 = py > 1.8 ? 2 : 1;
-
-    // Clear visit permissions whenever Juragan is outside rooms
-    if (pz > -3.45) {
-      this.roomPrivacyPermitted.clear();
-      return;
-    }
-
-    if (this.modalOpen || this.dialogue.visible || this.roomPrivacyCooldown > 0) return;
-
-    for (let i = 0; i < this.state.rooms.length; i++) {
-      const room = this.state.rooms[i];
-      if (!room.tenant || room.floor !== playerFloor) continue;
-      const cx = this.getRoomCenterX(i);
-      if (Math.abs(px - cx) > 1.85 || pz > -3.7) continue;
-
-      const t = room.tenant;
-      if (!this.isTenantPhysicallyInRoom(i)) continue;
-      const act = t.activity || 'in_room';
-      const hasUrgentIssue = Boolean(room.lampBroken || (t.complaint && !t.complaint.resolved));
-      const isBedtime = this.world.isTenantRigSleeping(i) || this.state.timeOfDay >= 20.8;
-      const wantsAlone = this.state.timeOfDay >= 13.0 && this.state.timeOfDay <= 14.0 && !room.invitedIn;
-
-      if (!hasUrgentIssue && (isBedtime || wantsAlone)) {
-        const title = this.getJuraganCallName();
-        this.roomPrivacyCooldown = 12;
-        sfx.playClick();
-        this.world.playTenantGesture(i, 'wave', 1.1);
-        this.openRpgDialogue({
-          speakerName: t.name,
-          speakerRole: `Penghuni Kamar ${room.id}`,
-          text: isBedtime
-            ? `"Permisi ${title}, sudah malam nih saya mau tidur dulu ya. Boleh saya istirahat sekarang?"`
-            : `"Maaf ${title}, saya lagi nggak bisa diganggu dulu ya. Boleh saya minta privasi sebentar?"`,
-          portrait: this.portraitForTenant(t),
-          portraitImage: this.portraitImageForTenant(t),
-          choices: [
-            {
-              label: isBedtime ? 'Oh iya, selamat istirahat ya!' : 'Oh iya maaf, saya keluar dulu ya.',
-              sublabel: `Keluar dari Kamar ${room.id} & tutup pintu`,
-              tone: 'primary',
-              onSelect: () => {
-                this.closeModal();
-                this.stepOutOfRoom(i);
-                this.toast(`Kamu keluar dari Kamar ${room.id} supaya ${t.name} bisa istirahat.`);
-              },
-            },
-          ],
-        });
-        break;
-      }
-    }
+    checkTenantRoomPrivacyState(this.getTenantRoomPrivacyHost(), dt);
   }
 
+  private _autoCloseDoorsHost: AutoCloseDoorsHost | null = null;
+
+  /** Tutup otomatis pintu kamar/mandi/laundry yang ditinggal — isinya di `./ui/autoCloseDoors.ts`. */
   private updateAutoCloseDoors() {
-    const px = this.controls.playerPos.x;
-    const py = this.controls.playerPos.y;
-    const pz = this.controls.playerPos.z;
-    const playerFloor: 1 | 2 = py > 1.8 ? 2 : 1;
-    let anyClosed = false;
-
-    const rooms = this.state.rooms;
-    for (let i = 0; i < rooms.length; i++) {
-      const room = rooms[i];
-      const floor: 1 | 2 = room.floor === 2 ? 2 : 1;
-      if (room.doorOpen) {
-        const key = `room_${i}`;
-        const cx = this.getRoomCenterX(i);
-        const dist = playerFloor === floor ? Math.hypot(px - cx, pz - -2.4) : 99;
-        if (dist < 1.25) {
-          this.passedDoors.add(key);
-        } else if ((this.passedDoors.has(key) && dist > 1.55) || dist > 3.6) {
-          this.passedDoors.delete(key);
-          room.doorOpen = false;
-          room.invitedIn = false;
-          anyClosed = true;
-        }
-      } else if (this.passedDoors.size > 0) {
-        this.passedDoors.delete(`room_${i}`);
-      }
-
-      if (room.bathDoorOpen) {
-        const key = `bath_${i}`;
-        const cx = this.getRoomCenterX(i);
-        const dist = playerFloor === floor ? Math.hypot(px - cx, pz - -8.15) : 99;
-        if (dist < 1.25) {
-          this.passedDoors.add(key);
-        } else if ((this.passedDoors.has(key) && dist > 1.55) || dist > 3.6) {
-          this.passedDoors.delete(key);
-          room.bathDoorOpen = false;
-          anyClosed = true;
-        }
-      } else if (this.passedDoors.size > 0) {
-        this.passedDoors.delete(`bath_${i}`);
-      }
+    let host = this._autoCloseDoorsHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get state() { return self.state; },
+        get playerPos() { return self.controls.playerPos; },
+        get passedDoors() { return self.passedDoors; },
+        onDoorClosed: () => {
+          sfx.playDoor(false);
+          self.world.syncState(self.state);
+        },
+      };
+      this._autoCloseDoorsHost = host;
     }
-
-    const laundry = this.state.laundry;
-    if (laundry?.doorOpen) {
-      const activeLot = this.state.upgrades.laundry_mewah ? LAUNDRY_LOT : LAUNDRY_BASIC_LOT;
-      const doorCx = (activeLot.doorMinX + activeLot.doorMaxX) * 0.5;
-      const dist = playerFloor === 1 ? Math.hypot(px - doorCx, pz - activeLot.doorZ) : 99;
-      if (dist < 1.35) {
-        this.passedDoors.add('laundry_door');
-      } else if ((this.passedDoors.has('laundry_door') && dist > 1.75) || dist > 4.2) {
-        this.passedDoors.delete('laundry_door');
-        laundry.doorOpen = false;
-        anyClosed = true;
-      }
-    } else if (this.passedDoors.size > 0) {
-      this.passedDoors.delete('laundry_door');
-    }
-
-    if (anyClosed) {
-      sfx.playDoor(false);
-      this.world.syncState(this.state);
-    }
+    updateAutoCloseDoorsState(host);
   }
 
   private scene() {

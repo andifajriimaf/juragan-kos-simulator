@@ -144,6 +144,9 @@ import {
   type StreetWalkerSwapHost,
 } from './streetWalkerSwap';
 import { resetTransientActorsState, type TransientResetHost } from './transientReset';
+import { updateBuDewiWalkState, type BuDewiWalkHost } from './buDewiWalkSystem';
+import { updateMobilePerfState, type MobilePerfHost } from './mobilePerfSystem';
+import { rebuildSideBusinessVisualState, type SideBusinessRebuildHost } from './sideBusinessRebuild';
 import {
   syncLaundryCustomersVisuals,
   type DepartingLaundryCustomerEntry,
@@ -1545,7 +1548,7 @@ export class KosWorld {
     // Kalau material memakai tekstur pola dunia (genteng, bata, ubin, kayu), normal map
     // diturunkan dari pola itu: mortar bata masuk, lengkung genteng & nat ubin kena cahaya.
     const patternNormal =
-      map && map.userData?.relief === true && !this.isAndroidGpu
+      map && map.userData?.relief === true && !this.isMobileGpu
         ? getPatternNormalTexture(map, map.userData?.reliefInvert === true)
         : null;
     if (patternNormal) {
@@ -2720,82 +2723,46 @@ export class KosWorld {
     }
   }
 
+  private _sideBusinessRebuildHost: SideBusinessRebuildHost | null = null;
+
+  /** Bangun ulang visual bangunan usaha sampingan — isinya di `./sideBusinessRebuild.ts`. */
   private rebuildSideBusinessVisual(type: string, laundryLuxury = false, kosName = 'Kos Berkah', cacheKey?: string) {
-    this.currentSideBusiness = cacheKey ?? (type === 'laundry' && laundryLuxury ? 'laundry_lux' : type);
-    this.laundryMachines = [];
-    this.laundryRoofGroup = null;
-    this.laundryBackWall = null;
-    this.laundryRightWall = null;
-    this.laundryLeftWallGroup = null;
-    this.laundryDoorPivot = null;
-    this.laundryDoorAngle = 0;
-    for (const [, v] of this.laundryCustomerVisuals) {
-      this.removeInteractable(v.root);
-      removeAndDispose(v.root.parent, v.root);
+    let host = this._sideBusinessRebuildHost;
+    if (!host) {
+      const self = this;
+      host = {
+        interactables: this.interactables,
+        get currentSideBusiness() { return self.currentSideBusiness; },
+        set currentSideBusiness(v) { self.currentSideBusiness = v; },
+        get laundryMachines() { return self.laundryMachines; },
+        set laundryMachines(v) { self.laundryMachines = v; },
+        get laundryRoofGroup() { return self.laundryRoofGroup; },
+        set laundryRoofGroup(v) { self.laundryRoofGroup = v; },
+        get laundryBackWall() { return self.laundryBackWall; },
+        set laundryBackWall(v) { self.laundryBackWall = v; },
+        get laundryRightWall() { return self.laundryRightWall; },
+        set laundryRightWall(v) { self.laundryRightWall = v; },
+        get laundryLeftWallGroup() { return self.laundryLeftWallGroup; },
+        set laundryLeftWallGroup(v) { self.laundryLeftWallGroup = v; },
+        get laundryDoorPivot() { return self.laundryDoorPivot; },
+        set laundryDoorPivot(v) { self.laundryDoorPivot = v; },
+        get laundryDoorAngle() { return self.laundryDoorAngle; },
+        set laundryDoorAngle(v) { self.laundryDoorAngle = v; },
+        get laundryCustomerVisuals() { return self.laundryCustomerVisuals; },
+        get laundryCustomersGroup() { return self.laundryCustomersGroup; },
+        get sideBusinessGroup() { return self.sideBusinessGroup; },
+        get warungCustomersGroup() { return self.warungCustomersGroup; },
+        removeInteractable: (obj) => this.removeInteractable(obj),
+        getSideBusinessHost: () => this.getSideBusinessHost(),
+        buildSideBusinessShell: (t, g, isLaundry, isLuxLaundry, accent) =>
+          this.buildSideBusinessShell(t, g, isLaundry, isLuxLaundry, accent),
+        buildSideBusinessProps: (t, g, isLuxLaundry) => this.buildSideBusinessProps(t, g, isLuxLaundry),
+        buildSideBusinessSign: (t, g, accent, title, isLaundry, isLuxLaundry) =>
+          this.buildSideBusinessSign(t, g, accent, title, isLaundry, isLuxLaundry),
+      };
+      this._sideBusinessRebuildHost = host;
     }
-    this.laundryCustomerVisuals.clear();
-    while (this.laundryCustomersGroup.children.length > 0) {
-      removeAndDispose(this.laundryCustomersGroup, this.laundryCustomersGroup.children[0]);
-    }
-    while (this.sideBusinessGroup.children.length > 0) {
-      const child = this.sideBusinessGroup.children[0];
-      this.removeInteractable(child);
-      removeAndDispose(this.sideBusinessGroup, child);
-    }
-
-    const g = new THREE.Group();
-    if (type === 'none') {
-      this.buildEmptySideBusinessPlot(g);
-    } else {
-      const isLaundry = type === 'laundry';
-      const isLuxLaundry = isLaundry && laundryLuxury;
-      const accent = type === 'warung' ? 0xea580c : isLuxLaundry ? 0x0f172a : type === 'laundry' ? 0x0284c7 : 0x16a34a;
-      const title =
-        type === 'warung'
-          ? 'WARUNG MAKAN & KOPI'
-          : isLuxLaundry
-          ? 'LAUNDRY PREMIUM'
-          : type === 'laundry'
-          ? 'LAUNDRY KILOAN'
-          : 'KIOS & MART 24 JAM';
-      if (isLuxLaundry) {
-        buildDedicatedLaundryBuilding(this.getSideBusinessHost(), g, kosName, isLuxLaundry);
-      } else {
-        this.buildSideBusinessShell(type, g, isLaundry, isLuxLaundry, accent);
-        this.buildSideBusinessProps(type, g, isLuxLaundry);
-        this.buildSideBusinessSign(type, g, accent, title, isLaundry, isLuxLaundry);
-      }
-      if (type !== 'laundry') {
-        tagInteractable(g, {
-          id: 'side_business',
-          kind: 'side_business',
-          label: `Kelola ${title}`,
-        });
-      }
-    }
-    if (type === 'laundry' && laundryLuxury) {
-      // Gedung Laundry premium di lot sendiri: floor 9.8 x 7.4 di pusat grup.
-      addContactShadowDecal(g, { centerX: 0, centerZ: 0, halfWidth: 4.9, halfDepth: 3.7 });
-    } else if (type === 'laundry') {
-      // Kios laundry standar: floor 5.15 x 3.55, z bergeser 0.4.
-      addContactShadowDecal(g, { centerX: 0, centerZ: 0.4, halfWidth: 2.58, halfDepth: 1.78 });
-    } else if (type !== 'none') {
-      // Kios / warung: floor 3.85 x 2.6 di pusat grup.
-      addContactShadowDecal(g, { centerX: 0, centerZ: 0, halfWidth: 1.93, halfDepth: 1.3 });
-    }
-    this.sideBusinessGroup.add(g);
-    if (type === 'warung') {
-      this.sideBusinessGroup.add(this.warungCustomersGroup);
-    }
-    if (type !== 'laundry') {
-      this.interactables.push(g);
-    }
-  }
-
-  private buildEmptySideBusinessPlot(g: THREE.Group) {
-      // Lahan kosong polos: pembukaan laundry dipindah ke HP → Toko Online → Renovasi,
-      // jadi tidak ada papan "KLIK BUKA USAHA" yang berdiri di lahan kosong lagi.
-      // Sengaja kosong total — tidak ada slab/pondasi putih yang tertinggal.
+    rebuildSideBusinessVisualState(host, type, laundryLuxury, kosName, cacheKey);
   }
 
   private getSideBusinessHost(): SideBusinessHost {
@@ -3598,132 +3565,48 @@ export class KosWorld {
    * instead of popping in/out. She follows the sidewalk up to Warung Pecel, then loops
    * around the east side behind the stall so she never clips through the warung counter.
    */
+  private _buDewiWalkHost: BuDewiWalkHost | null = null;
+
+  /** Langkah Bu Dewi ke/pulang warung — isinya di `./buDewiWalkSystem.ts`. */
   private updateBuDewiWalk(dt: number, state: GameState): void {
-    const rig = this.buDewiRig;
-    if (!rig) return;
-    const h = ((state.timeOfDay % 24) + 24) % 24;
-    const isOpen = h >= 17 || h < 3;
-    const pos = rig.group.position;
-    const route = KosWorld.BU_DEWI_ARRIVE_ROUTE;
-    const lastIdx = route.length - 1;
-    if (isOpen && this.buDewiWalkState === 'away') {
-      this.buDewiWalkState = 'arriving';
-      this.buDewiRouteIdx = 1;
-      pos.set(route[0].x, route[0].y, route[0].z);
-      rig.group.visible = true;
-      rig.setWalking(true);
-    } else if (isOpen && this.buDewiWalkState === 'leaving') {
-      this.buDewiWalkState = 'arriving';
-      this.buDewiRouteIdx = Math.min(lastIdx, this.buDewiRouteIdx + 1);
-      rig.setWalking(true);
-    } else if (!isOpen && this.buDewiWalkState === 'present') {
-      this.buDewiWalkState = 'leaving';
-      this.buDewiRouteIdx = lastIdx - 1;
-      rig.setWalking(true);
-    } else if (!isOpen && this.buDewiWalkState === 'arriving') {
-      this.buDewiWalkState = 'leaving';
-      this.buDewiRouteIdx = Math.max(0, this.buDewiRouteIdx - 1);
-      rig.setWalking(true);
+    let host = this._buDewiWalkHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get buDewiRig() { return self.buDewiRig; },
+        buDewiRoute: KosWorld.BU_DEWI_ARRIVE_ROUTE,
+        get isRaining() { return self.isRaining; },
+        get buDewiWalkState() { return self.buDewiWalkState; },
+        set buDewiWalkState(v) { self.buDewiWalkState = v; },
+        get buDewiRouteIdx() { return self.buDewiRouteIdx; },
+        set buDewiRouteIdx(v) { self.buDewiRouteIdx = v; },
+      };
+      this._buDewiWalkHost = host;
     }
-    if (this.buDewiWalkState === 'arriving' || this.buDewiWalkState === 'leaving') {
-      const target = route[this.buDewiRouteIdx];
-      const dx = target.x - pos.x;
-      const dz = target.z - pos.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist < 0.14) {
-        pos.set(target.x, target.y, target.z);
-        if (this.buDewiWalkState === 'arriving') {
-          if (this.buDewiRouteIdx < lastIdx) {
-            this.buDewiRouteIdx++;
-          } else {
-            this.buDewiWalkState = 'present';
-            rig.setWalking(false);
-            rig.group.rotation.y = Math.PI;
-          }
-        } else {
-          if (this.buDewiRouteIdx > 0) {
-            this.buDewiRouteIdx--;
-          } else {
-            this.buDewiWalkState = 'away';
-            rig.setWalking(false);
-            rig.group.visible = false;
-          }
-        }
-      } else {
-        const step = Math.min(dist, dt * 1.35);
-        pos.x += (dx / dist) * step;
-        pos.z += (dz / dist) * step;
-        pos.y += (target.y - pos.y) * Math.min(1, dt * 6);
-        rig.group.rotation.y = Math.atan2(dx, dz);
-        rig.setWalking(true);
-      }
-    }
-    const buDewiWalkingOutside =
-      this.buDewiWalkState === 'arriving' || this.buDewiWalkState === 'leaving';
-    rig.setUmbrella(this.isRaining && buDewiWalkingOutside, 0xd97706);
+    updateBuDewiWalkState(host, dt, state);
   }
 
-  private updateMobilePerf(dt: number, elapsed: number, playerPos: THREE.Vector3) {
-    // On mobile/tablet GPUs (Android & iOS), cull distant room interiors to slash draw calls as kos expands to Floor 2 & Blok B
-    if (this.buDewiRig) {
-      const buDewiDist = Math.hypot(
-        this.buDewiRig.group.position.x - playerPos.x,
-        this.buDewiRig.group.position.z - playerPos.z
-      );
-      if (buDewiDist < 15) {
-        this.buDewiRig.update(dt);
-      } else if (buDewiDist < 24 && this.animFrameParity === 0) {
-        this.buDewiRig.update(dt * 2);
-      }
-    }
-    this.mobileCullFrame++;
-    if (this.isMobileGpu && this.rooms.length > 0 && (!this.isAndroidGpu || this.mobileCullFrame % 4 === 0)) {
-      const cullDistSq = this.isAndroidGpu ? 132 : 196;
-      for (const rv of this.rooms) {
-        const dx = playerPos.x - rv.centerX;
-        const dy = (playerPos.y - rv.baseY) * 2.2;
-        const dz = playerPos.z - -6.0;
-        const showInterior = dx * dx + dy * dy + dz * dz < cullDistSq;
-        const fm = rv.furnitureMeshes as Record<string, THREE.Group>;
-        for (const k in fm) {
-          const fg = fm[k];
-          if (fg.userData.installed) {
-            fg.visible = showInterior;
-          }
-        }
-      }
-    }
+  private _mobilePerfHost: MobilePerfHost | null = null;
 
-    // On mobile/tablet GPUs, move the 2 pooled room PointLights to whichever room the player is closest to
-    // (cuts active PointLights in WebGL fragment shaders from 31 down to 4 — massive tablet FPS boost!)
-    if (this.mobileRoomLight && this.mobileBathLight && this.rooms.length > 0) {
-      let bestRv = this.rooms[0];
-      let bestD2 = Infinity;
-      for (const rv of this.rooms) {
-        const dx = playerPos.x - rv.centerX;
-        const dy = (playerPos.y - rv.baseY) * 2.5;
-        const dz = playerPos.z - -6.5;
-        const d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 < bestD2) {
-          bestD2 = d2;
-          bestRv = rv;
-        }
-      }
-      if (bestD2 < 72) {
-        this.mobileRoomLight.position.copy(bestRv.ceilingLight.position);
-        this.mobileRoomLight.intensity = bestRv.ceilingLight.intensity;
-        this.mobileRoomLight.visible = bestRv.ceilingLight.intensity > 0.02;
-        this.mobileBathLight.position.copy(bestRv.bathLight.position);
-        this.mobileBathLight.intensity = bestRv.bathLight.intensity;
-        this.mobileBathLight.visible = bestRv.bathLight.intensity > 0.02;
-      } else {
-        this.mobileRoomLight.intensity = 0;
-        this.mobileRoomLight.visible = false;
-        this.mobileBathLight.intensity = 0;
-        this.mobileBathLight.visible = false;
-      }
+  /** Optimasi mobile (cull interior & lampu kamar) — isinya di `./mobilePerfSystem.ts`. */
+  private updateMobilePerf(dt: number, _elapsed: number, playerPos: THREE.Vector3) {
+    let host = this._mobilePerfHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get buDewiRig() { return self.buDewiRig; },
+        get animFrameParity() { return self.animFrameParity; },
+        get isMobileGpu() { return self.isMobileGpu; },
+        get isAndroidGpu() { return self.isAndroidGpu; },
+        get mobileCullFrame() { return self.mobileCullFrame; },
+        set mobileCullFrame(v) { self.mobileCullFrame = v; },
+        get rooms() { return self.rooms; },
+        get mobileRoomLight() { return self.mobileRoomLight; },
+        get mobileBathLight() { return self.mobileBathLight; },
+      };
+      this._mobilePerfHost = host;
     }
-
+    updateMobilePerfState(host, dt, playerPos);
   }
 
   /** Daftarkan material atap/teras/pagar supaya ikut basah saat hujan (satu material sekali). */

@@ -98,50 +98,11 @@ test('layar Tugas menampilkan header hijau, persentase, progress bar, dan centan
   assert.match(html, /data-task="package"/);
 });
 
-function tugasButtonHtml(st: GameState): string {
-  const html = renderHomeTab(st, { phoneTheme: 'daylight', showPhoneGuide: false });
-  const at = html.indexOf('data-app="tugas"');
-  assert.notEqual(at, -1);
-  const btnStart = html.lastIndexOf('<button', at);
-  const btnEnd = html.indexOf('</button>', at);
-  return html.slice(btnStart, btnEnd);
-}
-
-test('sisa tugas harian dihitung 4 dikurangi yang selesai dan reset saat ganti hari', () => {
-  assert.equal(countPendingDailyTasks(createInitialState()), 4);
-  assert.equal(countPendingDailyTasks(withChores({ sweptMorning: true, coffeeSoldCount: 1 })), 2);
-  assert.equal(
-    countPendingDailyTasks(
-      withChores({ sweptMorning: true, wateredAfternoon: true, coffeeSoldCount: 2, codDelivered: true })
-    ),
-    0
-  );
-
-  const st = withChores({ sweptMorning: true, wateredAfternoon: true, coffeeSoldCount: 2, codDelivered: true });
-  st.day += 1;
-  assert.equal(countPendingDailyTasks(st), 4);
-});
-
-test('badge sisa tugas tampil di ikon Tugas beranda dan hilang saat semua selesai', () => {
-  const fresh = tugasButtonHtml(createInitialState());
-  assert.match(fresh, /aria-label="Tugas \(4\)"/);
-  assert.match(fresh, /class="phone-app-badge" aria-hidden="true">4<\/span>/);
-
-  const half = tugasButtonHtml(withChores({ sweptMorning: true, coffeeSoldCount: 1 }));
-  assert.match(half, /aria-label="Tugas \(2\)"/);
-  assert.match(half, /class="phone-app-badge" aria-hidden="true">2<\/span>/);
-
-  const done = tugasButtonHtml(
-    withChores({ sweptMorning: true, wateredAfternoon: true, coffeeSoldCount: 2, codDelivered: true })
-  );
-  assert.match(done, /aria-label="Tugas"/);
-  assert.equal(done.includes('phone-app-badge'), false);
-
-  const st = withChores({ sweptMorning: true, coffeeSoldCount: 1 });
-  st.day += 1;
-  const nextDay = tugasButtonHtml(st);
-  assert.match(nextDay, /aria-label="Tugas \(4\)"/);
-  assert.match(nextDay, /class="phone-app-badge" aria-hidden="true">4<\/span>/);
+test('ikon Tugas dan Keuangan mandiri dihapus dari beranda HP (Keuangan pindah ke m-Banking)', () => {
+  const html = renderHomeTab(createInitialState(), { phoneTheme: 'daylight', showPhoneGuide: false });
+  assert.equal(html.includes('data-app="tugas"'), false);
+  assert.equal(html.includes('data-app="keuangan"'), false);
+  assert.equal(html.includes('data-app="bank"'), true);
 });
 
 test('perayaan semua tugas tuntas hanya sekali per hari dan siap lagi besok', () => {
