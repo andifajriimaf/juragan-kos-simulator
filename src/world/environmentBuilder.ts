@@ -462,7 +462,9 @@ function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
   // Bayangan kontak lembut di kaki tiang lampu jalan.
   addPropContactShadow(host.scene, -7.2, 6.22, 0.5);
   host.colliders.push({ minX: -7.38, maxX: -7.02, minZ: 6.04, maxZ: 6.4, floor: 1 });
-  host.addBox(0.9, 0.1, 0.1, -6.8, 4.55, 7.0, poleMat);
+  // Lengan horizontal menyambung langsung dari puncak tiang (-7.2, 6.22) ke arah jalan (+Z)
+  host.addBox(0.1, 0.1, 1.15, -7.2, 4.55, 6.76, poleMat);
+  host.addBox(0.32, 0.08, 0.42, -7.2, 4.54, 7.26, poleMat);
   const lampGlobe = new THREE.Mesh(
     new THREE.SphereGeometry(0.22, 16, 12),
     new THREE.MeshStandardMaterial({
@@ -472,7 +474,7 @@ function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
       roughness: 0.2,
     })
   );
-  lampGlobe.position.set(-6.5, 4.42, 7.2);
+  lampGlobe.position.set(-7.2, 4.38, 7.26);
   host.scene.add(lampGlobe);
 }
 
