@@ -9,9 +9,12 @@ import { computeMinInstallment, ECONOMY_CONFIG, getRatingTierInfo } from '../../
 import { getStaffSalary } from '../../game/economy/staffSalary.ts';
 import { supplyPackCost } from '../../game/economy/supplyService.ts';
 import { escapeHtml } from '../html.ts';
+import { renderFinanceBody } from './financeTab.ts';
+
+export type BankSubTab = 'ringkasan' | 'keuangan' | 'pinjaman' | 'mutasi';
 
 export interface BankTabView {
-  bankTab: 'ringkasan' | 'pinjaman' | 'mutasi';
+  bankTab: BankSubTab;
   showInstallmentForm: boolean;
 }
 
@@ -61,6 +64,7 @@ export function renderBankTab(st: GameState, view: BankTabView): string {
       </div>
       <div class="phone-sub-tabs bank-tabs">
         <button type="button" class="phone-sub-tab ${view.bankTab === 'ringkasan' ? 'active' : ''}" data-bank-tab="ringkasan">Ringkasan</button>
+        <button type="button" class="phone-sub-tab ${view.bankTab === 'keuangan' ? 'active' : ''}" data-bank-tab="keuangan">Keuangan</button>
         <button type="button" class="phone-sub-tab ${view.bankTab === 'pinjaman' ? 'active' : ''}" data-bank-tab="pinjaman">Pinjaman${loanBal > 0 ? ' <span class="sub-tab-dot danger">!</span>' : ''}</button>
         <button type="button" class="phone-sub-tab ${view.bankTab === 'mutasi' ? 'active' : ''}" data-bank-tab="mutasi">Mutasi</button>
       </div>
@@ -95,7 +99,9 @@ interface BankTabContentCtx {
 
 function renderBankTabContent(ctx: BankTabContentCtx): string {
   const { st, view, sewaIn, usahaIn, totalOut, netProfit, estMonthlyTotal, acCount, fanCount, estElec, estWater, mb, estStaff, laundryPackCost, warungPackCost, promoOn, tier, loanCardHtml, txHtml, history, risk } = ctx;
-  return     view.bankTab === 'ringkasan'
+  return     view.bankTab === 'keuangan'
+      ? renderFinanceBody(st)
+      : view.bankTab === 'ringkasan'
       ? `
           <div class="bank-card">
             <div class="bank-card-lbl">SALDO REKENING AKTIF</div>
