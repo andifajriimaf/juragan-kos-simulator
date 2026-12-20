@@ -18,6 +18,7 @@ import { resolvePlayerCollisions } from './collision';
 import { blockStairClipping, clampToUpperFloor, targetGroundY } from './floorGuards';
 import { bindDesktopInput } from './desktopInput';
 import { bindTouchInput } from './touchInput';
+import { CinematicOrbit } from './cinematicOrbit';
 
 export type { CameraMode } from './camera';
 
@@ -49,17 +50,8 @@ export class PlayerControls {
   public charFacingYaw = Math.PI;
   private smoothCamPos = new THREE.Vector3(7.5, 9.5, 12.2);
   private smoothLookTarget = new THREE.Vector3(0, 1.0, 2.0);
-  private cinematicPos = new THREE.Vector3();
-  private cinematicLook = new THREE.Vector3();
-  private cinematicOrbit: {
-    targetX: number;
-    targetY: number;
-    targetZ: number;
-    radius: number;
-    height: number;
-    elapsed: number;
-    duration: number;
-  } | null = null;
+  /** Sorotan kamera sinematik saat konstruksi (logikanya di `./cinematicOrbit.ts`). */
+  private readonly cinematic = new CinematicOrbit();
   private walkTarget: THREE.Vector3 | null = null;
 
   // Touch joystick & look state (iOS / Android)
@@ -164,24 +156,16 @@ export class PlayerControls {
     duration: number,
   ): void {
     this.walkTarget = null;
-    this.cinematicOrbit = {
-      targetX,
-      targetY,
-      targetZ,
-      radius,
-      height,
-      elapsed: 0,
-      duration: Math.max(0.5, duration),
-    };
+    this.cinematic.start(targetX, targetY, targetZ, radius, height, duration);
   }
 
   /** Hentikan sorotan kamera sinematik dan kembalikan kamera secara halus ke pemain. */
   public stopCinematicOrbit(): void {
-    this.cinematicOrbit = null;
+    this.cinematic.stop();
   }
 
   public isCinematicActive(): boolean {
-    return this.cinematicOrbit !== null;
+    return this.cinematic.isActive();
   }
 
   public startDepartureWalk(onDone: () => void) {
@@ -702,27 +686,7 @@ export class PlayerControls {
       this.camera.updateProjectionMatrix();
     }
 
-    if (this.cinematicOrbit) {
-      const c = this.cinematicOrbit;
-      c.elapsed += dt;
-      const t = Math.min(1, c.elapsed / c.duration);
-      const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      const angle = -0.42 + ease * 0.84;
-      const zoomFactor = 1.08 - ease * 0.14;
-      const r = c.radius * zoomFactor;
-      this.cinematicPos.set(
-        c.targetX + Math.sin(angle) * r,
-        c.height + Math.sin(ease * Math.PI) * 0.9,
-        c.targetZ + Math.cos(angle) * r,
-      );
-      this.cinematicLook.set(c.targetX, c.targetY, c.targetZ);
-      this.smoothCamPos.lerp(this.cinematicPos, Math.min(1, dt * 4.2));
-      this.smoothLookTarget.lerp(this.cinematicLook, Math.min(1, dt * 5.2));
-      this.camera.position.copy(this.smoothCamPos);
-      this.camera.lookAt(this.smoothLookTarget);
-      if (t >= 1) this.cinematicOrbit = null;
-      return;
-    }
+    if (this.cinematic.update(dt, this.camera, this.smoothCamPos, this.smoothLookTarget)) return;
 
     const { pos, look } = this.computeDesiredCamera(state);
     this.smoothCamPos.lerp(pos, Math.min(1, dt * 8));
