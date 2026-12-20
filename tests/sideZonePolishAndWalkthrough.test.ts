@@ -145,7 +145,11 @@ test('SideZoneLightOcclusion memudarkan atap/pohon penghalang tanpa mengubah mat
 
   occ.restoreAll();
   assert.equal(canopy.material, sharedMat, 'material asli harus pulih');
+  // Simulasikan kunjungan ke zona kedua sehingga cachedScene berpindah, lalu clearForScene zona pertama
+  const secondScene = new THREE.Scene();
+  occ.update(secondScene, playerRoot, playerPos, camPos, false);
   occ.clearForScene(scene);
+  assert.equal(canopy.userData.__sideOccFadeMat, undefined, 'klon material fade harus di-dispose walau bukan cachedScene');
 });
 
 test('playActionJuice & triggerActionHaptic aman di lingkungan tanpa DOM/vibrate', () => {

@@ -283,21 +283,29 @@ export class SideZoneLightOcclusion {
     this.desired.clear();
   }
 
-  /** Lepas referensi & dispose klon material fade saat scene di-dispose. */
+  /**
+   * Lepas referensi & dispose seluruh klon material fade milik `scene` saat di-dispose,
+   * termasuk bila pemain sempat mengunjungi zona samping lain (`cachedScene !== scene`).
+   */
   public clearForScene(scene: THREE.Scene): void {
-    if (this.cachedScene !== scene) return;
-    this.restoreAll();
-    for (let i = 0; i < this.candidates.length; i++) {
-      const mesh = this.candidates[i];
-      const fade = mesh.userData.__sideOccFadeMat as THREE.Material | undefined;
+    if (this.cachedScene === scene) {
+      this.restoreAll();
+      this.candidates.length = 0;
+      this.cachedScene = null;
+    }
+    scene.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const orig = obj.userData.__sideOccOrigMat as THREE.Material | undefined;
+      const fade = obj.userData.__sideOccFadeMat as THREE.Material | undefined;
+      if (orig && obj.material === fade) {
+        obj.material = orig;
+      }
       if (fade) {
         fade.dispose();
-        delete mesh.userData.__sideOccFadeMat;
+        delete obj.userData.__sideOccFadeMat;
       }
-      delete mesh.userData.__sideOccOrigMat;
-      delete mesh.userData.__sideOccRestoring;
-    }
-    this.candidates.length = 0;
-    this.cachedScene = null;
+      delete obj.userData.__sideOccOrigMat;
+      delete obj.userData.__sideOccRestoring;
+    });
   }
 }
