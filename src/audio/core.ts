@@ -25,6 +25,9 @@ export class AudioCore {
   private fxNodes: AudioNode[] = [];
   private noiseBuf: AudioBuffer | null = null;
   private bgmDucked = false;
+  private resumeBound = false;
+  private needsTouchResume = false;
+  private resumeAbort: AbortController | null = null;
 
   public settings: AudioSettings = {
     muted: false,
@@ -171,10 +174,56 @@ export class AudioCore {
       this.ambienceBus = ambBus;
       this.fxNodes = fxNodes;
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
+    if (this.ctx && this.ctx.state !== 'running') {
       this.ctx.resume().catch(() => {});
     }
+    this.bindAutoResume();
     return this.ctx;
+  }
+
+  /** Resume AudioContext when mobile OS/browser suspends or interrupts it (e.g. background/call). */
+  resumeIfNeeded(): void {
+    if (!this.ctx) return;
+    const state = this.ctx.state as string;
+    if (state === 'suspended' || state === 'interrupted') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  /** Auto-resume listeners for mobile lifecycle (visibilitychange, pageshow, focus, & first touch back). */
+  private bindAutoResume(): void {
+    if (this.resumeBound || typeof window === 'undefined' || typeof document === 'undefined') return;
+    this.resumeBound = true;
+    const ac = new AbortController();
+    this.resumeAbort = ac;
+    const opts: AddEventListenerOptions = { signal: ac.signal };
+    const passiveOpts: AddEventListenerOptions = { passive: true, signal: ac.signal };
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        this.needsTouchResume = true;
+      } else if (document.visibilityState === 'visible') {
+        this.resumeIfNeeded();
+      }
+    }, opts);
+
+    window.addEventListener('pageshow', () => {
+      this.resumeIfNeeded();
+    }, opts);
+
+    window.addEventListener('focus', () => {
+      this.resumeIfNeeded();
+    }, opts);
+
+    const onFirstTouchBack = () => {
+      if (!this.ctx) return;
+      if (this.needsTouchResume || this.ctx.state !== 'running') {
+        this.needsTouchResume = false;
+        this.resumeIfNeeded();
+      }
+    };
+    window.addEventListener('pointerdown', onFirstTouchBack, passiveOpts);
+    window.addEventListener('touchstart', onFirstTouchBack, passiveOpts);
   }
 
   /** Smoothly duck BGM by ~6.5 dB while dialogs, phone, or modals are open */
@@ -376,6 +425,10 @@ export class AudioCore {
 
   /** Close the AudioContext and drop every node that belonged to it. */
   dispose() {
+    this.resumeAbort?.abort();
+    this.resumeAbort = null;
+    this.resumeBound = false;
+    this.needsTouchResume = false;
     for (const node of this.fxNodes) {
       try {
         node.disconnect();

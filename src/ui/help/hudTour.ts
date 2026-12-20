@@ -7,28 +7,28 @@ export interface HudTourStep {
 export const HUD_TOUR_STEPS: HudTourStep[] = [
   {
     selector: '#touch-sprint-btn',
-    title: '1. Joystick Jalan, Putar Kamera & Cara Lari',
-    desc: 'Geser sisi kiri layar untuk memunculkan Joystick (jalan santai), geser sisi kanan layar untuk putar kamera, dan cubit 2 jari untuk zoom. Mau lari? Ketuk tombol 🏃 Lari di kiri bawah (gaya PUBG) atau tahan Shift di PC!',
+    title: '1. Jalan, Kamera & Lari',
+    desc: 'Geser sisi kiri untuk jalan, kanan untuk putar kamera, cubit 2 jari untuk zoom, dan ketuk 🏃 Lari (atau Shift di PC) untuk berlari.',
   },
   {
     selector: '#hud-objective',
-    title: '2. Kotak Misi & Klaim Hadiah',
-    desc: 'Kotak ini selalu memandu tugasmu sekarang. Kalau misi Bab selesai, kotak akan menyala hijau — ketuk langsung kotak ini untuk melihat 8 Bab Cerita & klaim hadiah uang!',
+    title: '2. Misi & Hadiah',
+    desc: 'Ikuti target di kotak ini; saat menyala hijau, ketuk langsung untuk klaim hadiah & naik level.',
   },
   {
     selector: '#hud-topbar',
-    title: '3. Jam, Reputasi Kos, Saldo & Energi',
-    desc: 'Di atas ada jam harian, Level & Rating bintang kos, saldo uang, serta bar ⚡ Energi. Kalau energi menipis, ketuk ☕ untuk ngopi atau duduk santai gratis di kursi taman!',
+    title: '3. Status & Energi',
+    desc: 'Pantau jam, rating, saldo, dan ⚡ Energi. Ketuk ☕ atau duduk di kursi taman saat energi menipis.',
   },
   {
     selector: '#btn-phone',
-    title: '4. HP Juragan (Pusat Kendali & Status Kamar)',
-    desc: 'Ketuk gambar HP di kanan bawah untuk cek Status Kamar Kos, belanja furnitur & renovasi, baca WA anak kos, Kalender Event, Tagihan Sewa, m-Banking, & Rival Prestasi!',
+    title: '4. HP Juragan',
+    desc: 'Pusat kelola kos: WA anak kos, Kamar Kos, Toko furnitur, Renovasi, Tagihan, hingga m-Banking.',
   },
   {
     selector: '#hud-dock',
     title: '5. Kamera & Tidur',
-    desc: 'Ketuk Kamera untuk ganti sudut pandang (Diorama / Dekat), dekati objek atau NPC untuk interaksi, dan ketuk Tidur saat malam untuk ganti hari & pulihkan Energi 100%!',
+    desc: 'Ganti sudut kamera kapan saja dan ketuk Tidur saat malam untuk ganti hari & pulihkan energi 100%.',
   },
 ];
 
@@ -41,7 +41,7 @@ export function renderHudTourCard(step: HudTourStep, index: number, total: numbe
           <div class="hud-tour-title">${step.title}</div>
           <p class="hud-tour-desc">${step.desc}</p>
           <div class="hud-tour-actions">
-            <button type="button" class="btn-secondary" id="hud-tour-skip">Lewati</button>
+            <button type="button" class="btn-secondary" id="hud-tour-skip">Lewati Semua</button>
             <button type="button" class="btn-primary" id="hud-tour-next">${isLast ? 'Siap Main!' : 'Lanjut →'}</button>
           </div>
         </div>

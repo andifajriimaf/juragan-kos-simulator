@@ -1,4 +1,5 @@
 import type { AudioCore, FootstepSurface } from './core.ts';
+import { triggerHaptic } from '../ui/settings/touchControlsPref.ts';
 
 /** Profil suara guntur prosedural berdasarkan jarak kilat (0 = dekat, 1 = jauh). */
 export interface ThunderProfile {
@@ -96,6 +97,7 @@ export class SoundEffects {
 
   /** Natural metallic coin clink + warm harmonic cash chime */
   playCash() {
+    triggerHaptic('success');
     this.core.noiseBurst(0.032, 0.085, 'highpass', 3600, 1.5, 0, false, 'sfx', -0.08);
     this.core.tone(1046.5, 0.12, 'triangle', 0.125, 0, undefined, false, 3200, 'sfx', -0.1, 0.005, true);
     this.core.tone(1318.51, 0.17, 'sine', 0.13, 0.06, undefined, false, 3600, 'sfx', 0.08, 0.005, true);
@@ -105,6 +107,7 @@ export class SoundEffects {
 
   /** Soft organic bamboo/wood UI tap */
   playClick() {
+    triggerHaptic('tap');
     this.core.noiseBurst(0.016, 0.048, 'bandpass', 1900, 1.8, 0);
     this.core.tone(230, 0.032, 'sine', 0.052, 0, 165, false, 720, 'sfx', 0, 0.003, false);
     this.core.tone(520, 0.044, 'sine', 0.068, 0, 640, false, 1800, 'sfx', 0, 0.004, false);
@@ -168,6 +171,7 @@ export class SoundEffects {
   }
 
   playAlert() {
+    triggerHaptic('warn');
     this.core.tone(520, 0.12, 'sine', 0.1, 0);
     this.core.tone(390, 0.18, 'sine', 0.1, 0.13);
   }
@@ -185,6 +189,7 @@ export class SoundEffects {
 
   /** Fanfare naik level / pencapaian besar: progresi hangat + shimmer celesta. */
   playLevelUp() {
+    triggerHaptic('success');
     this.core.tone(261.63, 0.55, 'sine', 0.1, 0, undefined, false, 600, 'sfx', 0, 0.015, true);
     const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
     for (let i = 0; i < notes.length; i++) {
@@ -197,6 +202,7 @@ export class SoundEffects {
 
   /** Gemericik gembor siram tanaman yang lembut dan segar. */
   playWaterPlant() {
+    triggerHaptic('light');
     this.core.noiseBurst(0.32, 0.095, 'bandpass', 1650, 1.1, 0);
     this.core.noiseBurst(0.24, 0.06, 'highpass', 2800, 1.0, 0.06);
     const drops = [620, 780, 940, 1120];
@@ -207,6 +213,7 @@ export class SoundEffects {
 
   /** Suara cebur air / pancingan jatuh ke kolam. */
   playSplash() {
+    triggerHaptic('light');
     this.core.tone(175, 0.11, 'sine', 0.12, 0, 68, false, 420);
     this.core.noiseBurst(0.24, 0.135, 'bandpass', 1050, 0.9, 0.02);
     this.core.noiseBurst(0.18, 0.075, 'highpass', 2400, 1.1, 0.05);
@@ -216,6 +223,7 @@ export class SoundEffects {
 
   /** Tutup kayu Kotak Kirim + bunyi konfirmasi setor hasil panen/tangkapan. */
   playShippingBox() {
+    triggerHaptic('light');
     this.core.tone(140, 0.1, 'sine', 0.145, 0, 66, false, 360);
     this.core.noiseBurst(0.045, 0.11, 'bandpass', 640, 1.6, 0.01);
     this.core.tone(587.33, 0.12, 'triangle', 0.1, 0.09, undefined, false, 2400, 'sfx', -0.06, 0.005, true);
