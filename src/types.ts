@@ -476,6 +476,24 @@ export interface LeftLotFishingState {
   pendingSweetSpot?: boolean;
 }
 
+export type ShippingBinSource = 'garden' | 'fishing';
+
+export interface ShippingBinItem {
+  source: ShippingBinSource;
+  itemId: string;
+  label: string;
+  basePrice: number;
+  quantity: number;
+}
+
+export interface LeftLotShippingBinState {
+  items: ShippingBinItem[];
+  totalShippedCount: number;
+  totalShippedEarned: number;
+  lastPayoutDay?: number | null;
+  lastPayoutAmount?: number;
+}
+
 export interface GameState {
   kosName: string;
   player: PlayerAppearance;
@@ -504,6 +522,8 @@ export interface GameState {
   leftLotGarden?: LeftLotGardenState;
   /** Aktivitas mancing di sungai Lahan Kiri (opsional agar save lama tetap kompatibel). */
   leftLotFishing?: LeftLotFishingState;
+  /** Kotak Kirim hasil panen & mancing Lahan Kiri (opsional agar save lama tetap kompatibel). */
+  leftLotShippingBin?: LeftLotShippingBinState;
   wifiBroken: boolean;
   trashSpots: TrashSpotState[];
   pulledWeedIds?: string[];
@@ -684,7 +704,8 @@ export interface InteractableInfo {
     | 'zone_portal_left'
     | 'zone_portal_kos'
     | 'left_lot_garden_plot'
-    | 'left_lot_fishing_spot';
+    | 'left_lot_fishing_spot'
+    | 'left_lot_shipping_bin';
   label: string;
   roomIndex?: number;
   trashId?: string;

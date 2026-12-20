@@ -6,6 +6,7 @@ import {
   tickPendingRentNegotiations,
 } from '../../game/core/qaResilience.ts';
 import { areAllTenantsHappy, nextHappyStreak } from '../../game/economy/dayTick.ts';
+import { settleShippingBinMorning } from '../../game/sideZone/shippingBinRules.ts';
 import type { AdvanceDayCtx } from './types.ts';
 
 /** Fase 1: ringkasan usaha sampingan, biaya operasional harian, & penalti masalah semalam. */
@@ -144,6 +145,20 @@ export function advanceDayClockAndStreak(ctx: AdvanceDayCtx): void {
   st.day += 1;
   st.timeOfDay = 7.0;
   st.weather = Math.random() < 0.35 ? 'rain' : 'sunny';
+
+  // Pencairan Kotak Kirim Lahan Kiri oleh pengepul/kurir Bang Ucok di pagi hari baru
+  const shippingRes = settleShippingBinMorning(st);
+  if (shippingRes.settled) {
+    host.logBankTx(
+      `Kotak Kirim Lahan Kiri (${shippingRes.itemCount} item · Bang Ucok)`,
+      shippingRes.totalPayout,
+      'usaha'
+    );
+    const bonusNote = shippingRes.bulkBonus > 0 ? 'termasuk bonus borongan +25%' : 'harga pengepul +15%';
+    events.push(
+      `Bang Ucok jemput Kotak Kirim Lahan Kiri (${shippingRes.itemSummary}) → cair +${formatRupiah(shippingRes.totalPayout)} (${bonusNote})!`
+    );
+  }
   host.ensureWeeklyChallenge();
   host.updateSeasonEventOnNewDay(events);
   host.maybeTriggerSocialDrama(events);
