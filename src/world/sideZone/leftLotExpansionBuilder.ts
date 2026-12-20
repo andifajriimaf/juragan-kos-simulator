@@ -22,12 +22,11 @@ interface PlotPlacement {
   readonly z: number;
 }
 
-// 4 petak rapi tepat di seberang selatan jalan kerikil (Z = 11.4..14.6, langsung terlihat jelas dari jalan utama!)
+// 2 petak ekspansi besar & lega di seberang selatan jalan kerikil (Z = 13.0):
+// Kiri = Rumah Kaca (Greenhouse), Kanan = Full Lahan Tanah.
 export const EXPANSION_PLOT_PLACEMENTS: readonly PlotPlacement[] = [
-  { id: 'extra_veggie', x: -8.6, z: 13.0 },
-  { id: 'fruit_orchard', x: -3.0, z: 13.0 },
-  { id: 'greenhouse', x: 2.8, z: 13.0 },
-  { id: 'fish_smokehouse', x: 8.4, z: 13.0 },
+  { id: 'greenhouse', x: -5.2, z: 13.0 },
+  { id: 'extra_veggie', x: 5.2, z: 13.0 },
 ];
 
 interface PlotVisualHandle {
@@ -95,18 +94,20 @@ export class LeftLotExpansionBuilder {
       const plotRoot = new THREE.Group();
       plotRoot.position.set(place.x, 0, place.z);
 
-      // --- A. Tampilan terkunci: pagar patok ringan + papan "TANAH DIJUAL" ---
+      // --- A. Tampilan terkunci: pagar patok ringan + papan "TANAH DIJUAL" (petak besar 8,4 m × 3,4 m) ---
       const lockedGroup = new THREE.Group();
-      const stakeInst = new THREE.InstancedMesh(stakeGeo, woodMat, 8);
+      const stakeInst = new THREE.InstancedMesh(stakeGeo, woodMat, 10);
       const stakePos: readonly [number, number][] = [
-        [-2.1, -1.5],
-        [0, -1.5],
-        [2.1, -1.5],
-        [-2.1, 0],
-        [2.1, 0],
-        [-2.1, 1.5],
-        [0, 1.5],
-        [2.1, 1.5],
+        [-4.1, -1.65],
+        [-2.05, -1.65],
+        [0, -1.65],
+        [2.05, -1.65],
+        [4.1, -1.65],
+        [-4.1, 1.65],
+        [-2.05, 1.65],
+        [0, 1.65],
+        [2.05, 1.65],
+        [4.1, 1.65],
       ];
       for (let i = 0; i < stakePos.length; i++) {
         scratch.position.set(stakePos[i][0], 0.36, stakePos[i][1]);
@@ -119,11 +120,15 @@ export class LeftLotExpansionBuilder {
       lockedGroup.add(stakeInst);
 
       // Tali/palang tipis antar patok
-      const railN = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.05, 0.05), woodMat);
-      railN.position.set(0, 0.56, -1.5);
-      const railS = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.05, 0.05), woodMat);
-      railS.position.set(0, 0.56, 1.5);
-      lockedGroup.add(railN, railS);
+      const railN = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.05, 0.05), woodMat);
+      railN.position.set(0, 0.56, -1.65);
+      const railS = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.05, 0.05), woodMat);
+      railS.position.set(0, 0.56, 1.65);
+      const railW = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 3.3), woodMat);
+      railW.position.set(-4.1, 0.56, 0);
+      const railE = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 3.3), woodMat);
+      railE.position.set(4.1, 0.56, 0);
+      lockedGroup.add(railN, railS, railW, railE);
 
       // Papan kayu "TANAH DIJUAL" besar & kontras tinggi tepat di tepi jalan (langsung terlihat jelas)
       const signTex = makeCanvasTexture(384, 192, (ctx, w, h) => {
@@ -163,89 +168,49 @@ export class LeftLotExpansionBuilder {
       unlockedGroup.visible = false;
 
       if (place.id === 'extra_veggie') {
-        // 2 bedeng panjang + 16 tanaman sayur InstancedMesh
-        for (const bz of [-0.72, 0.72]) {
-          const frame = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.18, 1.15), woodMat);
-          frame.position.set(0, 0.09, bz);
-          const soil = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.08, 0.98), soilMat);
-          soil.position.set(0, 0.19, bz);
+        // Petak Kanan: Full Lahan Tanah luas (8,4 m × 3,4 m) dengan 3 bedeng tanah subur panjang & 36 tanaman InstancedMesh
+        const soilPad = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.08, 3.3), soilMat);
+        soilPad.position.set(0, 0.04, 0);
+        unlockedGroup.add(soilPad);
+        for (const bz of [-1.02, 0, 1.02]) {
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(7.7, 0.16, 0.84), woodMat);
+          frame.position.set(0, 0.12, bz);
+          const soil = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.08, 0.72), soilMat);
+          soil.position.set(0, 0.21, bz);
           unlockedGroup.add(frame, soil);
         }
-        const crops = new THREE.InstancedMesh(cropGeo, leafMat, 16);
+        const crops = new THREE.InstancedMesh(cropGeo, leafMat, 36);
         let idx = 0;
-        for (const bz of [-0.72, 0.72]) {
-          for (let c = 0; c < 8; c++) {
-            scratch.position.set(-1.65 + c * 0.47, 0.39, bz);
-            scratch.rotation.set(0, c * 0.6, 0);
-            scratch.scale.set(1, 1, 1);
+        for (const bz of [-1.02, 0, 1.02]) {
+          for (let c = 0; c < 12; c++) {
+            scratch.position.set(-3.3 + c * 0.6, 0.41, bz);
+            scratch.rotation.set(0, c * 0.55, 0);
+            scratch.scale.set(1.05, 1.1, 1.05);
             scratch.updateMatrix();
             crops.setMatrixAt(idx++, scratch.matrix);
           }
         }
         crops.instanceMatrix.needsUpdate = true;
         unlockedGroup.add(crops);
-      } else if (place.id === 'fruit_orchard') {
-        // 4 pohon buah InstancedMesh + 12 buah stroberi/jeruk
-        const pad = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.06, 3.0), soilMat);
-        pad.position.set(0, 0.03, 0);
-        unlockedGroup.add(pad);
-
-        const treePos: readonly [number, number][] = [
-          [-1.25, -0.75],
-          [1.25, -0.75],
-          [-1.25, 0.75],
-          [1.25, 0.75],
-        ];
-        const trunks = new THREE.InstancedMesh(trunkGeo, woodMat, 4);
-        const crowns = new THREE.InstancedMesh(crownGeo, orchardLeafMat, 4);
-        const berries = new THREE.InstancedMesh(fruitGeo, berryMat, 6);
-        const oranges = new THREE.InstancedMesh(fruitGeo, orangeMat, 6);
-        let bIdx = 0;
-        let oIdx = 0;
-        for (let t = 0; t < treePos.length; t++) {
-          const [tx, tz] = treePos[t];
-          scratch.position.set(tx, 0.46, tz);
-          scratch.rotation.set(0, 0, 0);
-          scratch.scale.set(1, 1, 1);
-          scratch.updateMatrix();
-          trunks.setMatrixAt(t, scratch.matrix);
-
-          scratch.position.set(tx, 1.15, tz);
-          scratch.scale.set(1.15, 0.95, 1.15);
-          scratch.updateMatrix();
-          crowns.setMatrixAt(t, scratch.matrix);
-
-          for (let f = 0; f < 3; f++) {
-            const ang = (f * Math.PI * 2) / 3 + t * 0.5;
-            scratch.position.set(tx + Math.cos(ang) * 0.42, 1.08 + (f % 2) * 0.16, tz + Math.sin(ang) * 0.42);
-            scratch.scale.set(1, 1, 1);
-            scratch.updateMatrix();
-            if (t < 2) berries.setMatrixAt(bIdx++, scratch.matrix);
-            else oranges.setMatrixAt(oIdx++, scratch.matrix);
-          }
-        }
-        trunks.instanceMatrix.needsUpdate = true;
-        crowns.instanceMatrix.needsUpdate = true;
-        berries.instanceMatrix.needsUpdate = true;
-        oranges.instanceMatrix.needsUpdate = true;
-        unlockedGroup.add(trunks, crowns, berries, oranges);
-      } else if (place.id === 'greenhouse') {
-        // Rumah Kaca ringan: lantai kayu + bedeng hijau abadi + rangka + 1 cangkang kaca transparan
-        const base = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.12, 3.0), woodMat);
+      } else {
+        // Petak Kiri: Rumah Kaca (Greenhouse) luas (8,2 m × 3,4 m), tahan hujan & salju + 24 tanaman hijau abadi
+        const base = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.12, 3.4), woodMat);
         base.position.set(0, 0.06, 0);
         unlockedGroup.add(base);
 
-        const innerBed = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.18, 2.1), soilMat);
-        innerBed.position.set(0, 0.21, 0);
-        unlockedGroup.add(innerBed);
+        for (const bz of [-0.72, 0.72]) {
+          const innerBed = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.2, 1.05), soilMat);
+          innerBed.position.set(0, 0.21, bz);
+          unlockedGroup.add(innerBed);
+        }
 
-        const ghCrops = new THREE.InstancedMesh(cropGeo, ghLeafMat, 12);
+        const ghCrops = new THREE.InstancedMesh(cropGeo, ghLeafMat, 24);
         let idx = 0;
-        for (const bz of [-0.52, 0.52]) {
-          for (let c = 0; c < 6; c++) {
-            scratch.position.set(-1.35 + c * 0.54, 0.44, bz);
+        for (const bz of [-0.72, 0.72]) {
+          for (let c = 0; c < 12; c++) {
+            scratch.position.set(-3.15 + c * 0.57, 0.46, bz);
             scratch.rotation.set(0, c * 0.5, 0);
-            scratch.scale.set(1.1, 1.2, 1.1);
+            scratch.scale.set(1.15, 1.25, 1.15);
             scratch.updateMatrix();
             ghCrops.setMatrixAt(idx++, scratch.matrix);
           }
@@ -253,51 +218,36 @@ export class LeftLotExpansionBuilder {
         ghCrops.instanceMatrix.needsUpdate = true;
         unlockedGroup.add(ghCrops);
 
-        // 4 tiang sudut + kaca transparan tunggal
+        // 6 tiang rangka + kaca transparan tunggal yang lega
         for (const [cx, cz] of [
-          [-2.0, -1.4],
-          [2.0, -1.4],
-          [-2.0, 1.4],
-          [2.0, 1.4],
+          [-3.95, -1.6],
+          [0, -1.6],
+          [3.95, -1.6],
+          [-3.95, 1.6],
+          [0, 1.6],
+          [3.95, 1.6],
         ]) {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.85, 0.1), woodMat);
-          post.position.set(cx, 0.98, cz);
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.05, 0.11), woodMat);
+          post.position.set(cx, 1.08, cz);
           unlockedGroup.add(post);
         }
-        const glassBox = new THREE.Mesh(new THREE.BoxGeometry(4.06, 1.75, 2.86), glassMat);
-        glassBox.position.set(0, 1.0, 0);
-        const glassRoof = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 4.08, 4), glassMat);
+        const glassBox = new THREE.Mesh(new THREE.BoxGeometry(7.96, 1.95, 3.24), glassMat);
+        glassBox.position.set(0, 1.1, 0);
+        const glassRoof = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 8.0, 4), glassMat);
         glassRoof.rotation.z = Math.PI / 2;
         glassRoof.rotation.x = Math.PI / 4;
         glassRoof.scale.set(1, 1, 0.52);
-        glassRoof.position.set(0, 2.18, 0);
+        glassRoof.position.set(0, 2.42, 0);
         unlockedGroup.add(glassBox, glassRoof);
-      } else {
-        // Tambak Ikan (kiri) + Gubuk Olahan Asap & Selai (kanan)
-        const pondRim = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.24, 2.7), woodMat);
-        pondRim.position.set(-0.98, 0.12, 0);
-        const pondWater = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.08, 2.46), this.pondWaterMat);
-        pondWater.position.set(-0.98, 0.23, 0);
-        unlockedGroup.add(pondRim, pondWater);
 
-        const hutBody = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.45, 2.2), hutWallMat);
-        hutBody.position.set(1.08, 0.78, 0);
-        const hutRoof = new THREE.Mesh(new THREE.ConeGeometry(1.55, 0.72, 4), hutRoofMat);
-        hutRoof.rotation.y = Math.PI / 4;
-        hutRoof.position.set(1.08, 1.84, 0);
-        const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.65, 6), woodMat);
-        chimney.position.set(1.52, 2.12, -0.45);
-        unlockedGroup.add(hutBody, hutRoof, chimney);
-
-        const hutSnow = new THREE.Mesh(new THREE.ConeGeometry(1.58, 0.18, 4), snowCapMat);
-        hutSnow.rotation.y = Math.PI / 4;
-        hutSnow.position.set(place.x + 1.08, 2.12, place.z);
-        this.snowCapsGroup.add(hutSnow);
+        const ghSnow = new THREE.Mesh(new THREE.BoxGeometry(7.9, 0.12, 3.1), snowCapMat);
+        ghSnow.position.set(place.x, 2.52, place.z);
+        this.snowCapsGroup.add(ghSnow);
       }
 
       // Penanda kuning kecil melayang saat panen siap diambil
       const readyBeacon = new THREE.Mesh(beaconGeo, beaconMat);
-      readyBeacon.position.set(0, 2.35, -0.6);
+      readyBeacon.position.set(0, 2.85, -0.6);
       readyBeacon.visible = false;
       unlockedGroup.add(readyBeacon);
 
@@ -306,10 +256,10 @@ export class LeftLotExpansionBuilder {
 
       // Trigger interaktif di sisi utara (dekat jalan setapak kerikil)
       const trigger = new THREE.Mesh(
-        new THREE.BoxGeometry(4.4, 2.2, 3.6),
+        new THREE.BoxGeometry(8.4, 2.4, 3.8),
         new THREE.MeshBasicMaterial({ visible: false })
       );
-      trigger.position.set(place.x, 1.1, place.z - 0.3);
+      trigger.position.set(place.x, 1.2, place.z - 0.3);
       tagInteractable(trigger, {
         id: `left_lot_exp_${place.id}`,
         kind: 'left_lot_expansion_plot',
@@ -319,12 +269,12 @@ export class LeftLotExpansionBuilder {
       this.group.add(trigger);
       this.interactables.push(trigger);
 
-      // Collider petak agar pemain berjalan di jalan setapak tanpa menembus bangunan/pohon
+      // Collider petak besar agar pemain berjalan di jalan setapak tanpa menembus bangunan/bedeng
       this.colliders.push({
-        minX: place.x - 2.15,
-        maxX: place.x + 2.15,
-        minZ: place.z - 1.5,
-        maxZ: place.z + 1.55,
+        minX: place.x - 4.18,
+        maxX: place.x + 4.18,
+        minZ: place.z - 1.68,
+        maxZ: place.z + 1.68,
         floor: 1,
       });
 
@@ -348,7 +298,13 @@ export class LeftLotExpansionBuilder {
       const unlocked = Boolean(plot?.unlocked);
       h.lockedGroup.visible = !unlocked;
       h.unlockedGroup.visible = unlocked;
-      h.readyBeacon.visible = unlocked && (plot?.readyBatches ?? 0) > 0;
+      const legacyReady =
+        h.id === 'extra_veggie'
+          ? (expansion?.plots?.fruit_orchard?.readyBatches ?? 0)
+          : h.id === 'greenhouse'
+            ? (expansion?.plots?.fish_smokehouse?.readyBatches ?? 0)
+            : 0;
+      h.readyBeacon.visible = unlocked && ((plot?.readyBatches ?? 0) > 0 || legacyReady > 0);
     }
   }
 

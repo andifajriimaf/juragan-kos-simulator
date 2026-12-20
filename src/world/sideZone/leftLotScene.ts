@@ -5,11 +5,13 @@
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
 import type {
+  GameState,
   LeftLotExpansionPlotId,
   LeftLotExpansionState,
   LeftLotGardenState,
   LeftLotShippingBinState,
 } from '../../types';
+import { getDailyHotItem } from '../../game/sideZone/shippingBinRules';
 import { makeCanvasTexture, tagInteractable } from '../kosUtils';
 import { makeGrassTexture, makeRoofTexture, makeWallTexture, makeWoodTexture } from '../stylized';
 import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
@@ -83,6 +85,7 @@ export class LeftLotZone {
   private baseSunIntensity = 1.45;
   private baseHemiIntensity = 0.95;
   private lastTimeOfDay = 10;
+  private sparkleClock = 0;
   private lastLightningPower = 0;
   private readonly lightningStorm = new LightningStorm();
   private lightningBoltLine!: THREE.Line;
@@ -812,6 +815,11 @@ export class LeftLotZone {
     this.shippingBin.syncState(bin);
   }
 
+  public syncHotItem(day: number, state?: GameState | null): void {
+    const hot = getDailyHotItem(day, state);
+    this.shippingBin.syncHotItem(hot.emoji, hot.label);
+  }
+
   public syncExpansion(expansion?: LeftLotExpansionState | null): void {
     this.expansionPlots.syncState(expansion);
   }
@@ -1060,7 +1068,9 @@ export class LeftLotZone {
   public update(dt: number, playerRoot?: THREE.Object3D | null): void {
     if (!Number.isFinite(dt) || dt <= 0) return;
     const safeDt = dt < 0.2 ? dt : 0.016;
+    this.sparkleClock += safeDt;
     this.fishingPond.update(safeDt);
+    this.gardenPlots.updateSparkles(this.sparkleClock);
     const baseY = playerRoot ? getDockWalkableY(playerRoot.position.x, playerRoot.position.z) : 0;
     this.gardenAnimator.update(safeDt, playerRoot, this.gardenAnimCallbacks, baseY);
 

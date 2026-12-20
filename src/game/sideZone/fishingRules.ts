@@ -2,6 +2,7 @@
 // Bebas DOM & Three.js agar mudah di-unit-test dan aman untuk save lama.
 
 import type {
+  FishingBaitId,
   FishingCatchId,
   GameState,
   LeftLotFishingState,
@@ -10,6 +11,7 @@ import { createDefaultRiskState } from '../save/saveState.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import { depositToShippingBin } from './shippingBinRules.ts';
 import { hasBagSpace } from './bagRules.ts';
+import { applyMarketDailyPromoPrice } from './marketRules.ts';
 
 export const FISHING_ENERGY_COST = 8;
 export const FISHING_MAX_CASTS_PER_DAY = 30;
@@ -149,12 +151,164 @@ export interface FishingCheckResult {
   remainingCasts: number;
 }
 
+/** Bonus harga Ikan Babon (+20% bila berat >= 85% dari maxKg spesies). */
+export const FISHING_TROPHY_WEIGHT_RATIO = 0.85;
+export const FISHING_TROPHY_PRICE_BONUS_RATE = 0.2;
+
+/** Pengali bobot ikan Langka saat Golden Hour (06.00–09.00 & 15.30–18.00). */
+export const FISHING_GOLDEN_HOUR_RARE_MULT = 1.35;
+
+export interface FishingBaitSpec {
+  readonly id: FishingBaitId;
+  readonly name: string;
+  readonly emoji: string;
+  readonly price: number;
+  readonly description: string;
+  readonly trashWeightMult: number;
+  readonly rareWeightMult: number;
+  readonly escapeReduction: number;
+}
+
+export const FISHING_BAITS: Readonly<Record<FishingBaitId, FishingBaitSpec>> = {
+  cacing: {
+    id: 'cacing',
+    name: 'Umpan Cacing Segar',
+    emoji: '🪱',
+    price: 8_000,
+    description: 'Kurangi sampah 60% & turunkan peluang ikan lepas -5%.',
+    trashWeightMult: 0.4,
+    rareWeightMult: 1.0,
+    escapeReduction: 0.05,
+  },
+  pelet_emas: {
+    id: 'pelet_emas',
+    name: 'Pelet Emas RT 04',
+    emoji: '✨',
+    price: 25_000,
+    description: '2× peluang ikan Langka (Gurame Babon) & kurangi sampah 50%.',
+    trashWeightMult: 0.5,
+    rareWeightMult: 2.0,
+    escapeReduction: 0.02,
+  },
+};
+
+export const FISHING_BAIT_IDS: readonly FishingBaitId[] = ['cacing', 'pelet_emas'];
+
+/** Cek apakah jam saat ini masuk Golden Hour Mancing (06.00–09.00 atau 15.30–18.00). */
+export function isFishingGoldenHour(timeOfDay: number): boolean {
+  if (!Number.isFinite(timeOfDay)) return false;
+  return (timeOfDay >= 6 && timeOfDay <= 9) || (timeOfDay >= 15.5 && timeOfDay <= 18);
+}
+
+/** Cek apakah tangkapan tergolong "Ikan Babon" (berat >= 85% maxKg spesies, bukan rongsokan). */
+export function isTrophyFishWeight(spec: FishingCatchSpec, weightKg: number): boolean {
+  if (spec.isTrash || !Number.isFinite(weightKg)) return false;
+  return weightKg >= Math.round(spec.maxKg * FISHING_TROPHY_WEIGHT_RATIO * 10) / 10;
+}
+
+/** Hitung harga jual ikan dengan bonus Ikan Babon (+20% bila berat >= 85% maxKg). */
+export function computeFishSellPrice(spec: FishingCatchSpec, weightKg?: number): number {
+  if (typeof weightKg === 'number' && isTrophyFishWeight(spec, weightKg)) {
+    return Math.round(spec.sellPrice * (1 + FISHING_TROPHY_PRICE_BONUS_RATE));
+  }
+  return spec.sellPrice;
+}
+
+/** Ambil stok umpan pancing habis pakai milik pemain. */
+export function getFishingBaitStock(state: GameState): Record<FishingBaitId, number> {
+  const raw = state.leftLotFishing?.baitStock;
+  const cacing = typeof raw?.cacing === 'number' && Number.isFinite(raw.cacing) && raw.cacing > 0 ? Math.floor(raw.cacing) : 0;
+  const pelet_emas =
+    typeof raw?.pelet_emas === 'number' && Number.isFinite(raw.pelet_emas) && raw.pelet_emas > 0
+      ? Math.floor(raw.pelet_emas)
+      : 0;
+  return { cacing, pelet_emas };
+}
+
+/** Ambil umpan aktif yang masih punya stok (null bila tidak memakai umpan atau stok habis). */
+export function getActiveFishingBait(state: GameState): FishingBaitId | null {
+  const active = state.leftLotFishing?.activeBait;
+  if (active !== 'cacing' && active !== 'pelet_emas') return null;
+  const stock = getFishingBaitStock(state);
+  return stock[active] > 0 ? active : null;
+}
+
+/** Pilih atau lepas umpan aktif sebelum melempar kail. */
+export function selectActiveFishingBait(state: GameState, baitId: FishingBaitId | null): boolean {
+  const f = ensureLeftLotFishing(state);
+  if (baitId === null) {
+    f.activeBait = null;
+    return true;
+  }
+  if (baitId !== 'cacing' && baitId !== 'pelet_emas') return false;
+  const stock = getFishingBaitStock(state);
+  if (stock[baitId] <= 0) return false;
+  f.activeBait = baitId;
+  return true;
+}
+
+/** Beli Umpan Pancing habis pakai di Toko Pancing Pasar RT 04 (ikut Promo Harian -15% bila Toko Pancing promo). */
+export function buyFishingBaitInMarket(
+  state: GameState,
+  baitId: FishingBaitId,
+  quantity = 1
+): { ok: boolean; reason?: string; costPaid?: number; newStock?: number; baitName?: string } {
+  const spec = FISHING_BAITS[baitId];
+  if (!spec) return { ok: false, reason: 'Jenis umpan tidak valid.' };
+  const qty = Math.max(1, Math.min(20, Math.floor(Number.isFinite(quantity) ? quantity : 1)));
+  const unitPrice = applyMarketDailyPromoPrice(spec.price, state.day, 'fishing');
+  const cost = state.testMode ? 0 : unitPrice * qty;
+  if (state.money < cost) {
+    return { ok: false, reason: `Saldo kurang! Butuh Rp ${cost.toLocaleString('id-ID')}.` };
+  }
+  state.money -= cost;
+  const f = ensureLeftLotFishing(state);
+  f.baitStock ??= {};
+  const nextStock = (getFishingBaitStock(state)[baitId] ?? 0) + qty;
+  f.baitStock[baitId] = nextStock;
+  if (!f.activeBait) {
+    f.activeBait = baitId;
+  }
+  return { ok: true, costPaid: cost, newStock: nextStock, baitName: spec.name };
+}
+
+/** Pakai 1 umpan aktif saat melempar pancing; mengembalikan jenis umpan yang dipakai (atau null). */
+export function consumeActiveFishingBait(state: GameState): FishingBaitId | null {
+  const active = getActiveFishingBait(state);
+  if (!active) return null;
+  const f = ensureLeftLotFishing(state);
+  const current = getFishingBaitStock(state)[active];
+  const next = Math.max(0, current - 1);
+  f.baitStock ??= {};
+  if (next > 0) {
+    f.baitStock[active] = next;
+  } else {
+    delete f.baitStock[active];
+    f.activeBait = null;
+  }
+  return active;
+}
+
+/** Ambil rekor berat terbesar (kg) untuk spesies ikan tertentu. */
+export function getBestFishWeightKg(state: GameState, catchId: FishingCatchId): number | null {
+  const w1 = state.leftLotFishing?.bestWeightBySpecies?.[catchId];
+  const w2 = state.story?.bestFishWeightKg?.[catchId];
+  const best = Math.max(
+    typeof w1 === 'number' && Number.isFinite(w1) ? w1 : 0,
+    typeof w2 === 'number' && Number.isFinite(w2) ? w2 : 0
+  );
+  return best > 0 ? best : null;
+}
+
 export interface FishingCastResult {
   ok: boolean;
   reason?: string;
   escaped?: boolean;
   catchSpec?: FishingCatchSpec;
   weightKg?: number;
+  isTrophy?: boolean;
+  isNewRecord?: boolean;
+  baitUsed?: FishingBaitId | null;
   remainingCasts: number;
 }
 
@@ -183,10 +337,18 @@ export function isValidFishingCatchId(id: unknown): id is FishingCatchId {
   return typeof id === 'string' && Object.hasOwn(FISHING_CATCHES, id);
 }
 
-/** Hitung berat tangkapan (1 desimal kg) secara deterministik dari rngValue [0, 1). */
-export function rollCatchWeightKg(spec: FishingCatchSpec, rngValue = Math.random()): number {
+/** Hitung berat tangkapan (1 desimal kg) secara deterministik dari rngValue [0, 1). Saat hujan, ikan sungai cenderung lebih besar! */
+export function rollCatchWeightKg(
+  spec: FishingCatchSpec,
+  rngValue = Math.random(),
+  weather?: string
+): number {
   const clamped = Math.max(0, Math.min(0.999999, Number.isFinite(rngValue) ? rngValue : 0.5));
-  const raw = spec.minKg + clamped * (spec.maxKg - spec.minKg);
+  const boosted =
+    weather === 'rain' && !spec.isTrash
+      ? Math.min(0.999999, clamped + (1 - clamped) * 0.25)
+      : clamped;
+  const raw = spec.minKg + boosted * (spec.maxKg - spec.minKg);
   return Math.round(raw * 10) / 10;
 }
 
@@ -208,7 +370,8 @@ export function computeReelTapGain(reelAgility: number): number {
  */
 export function computeFishingEscapeChance(
   spec: FishingCatchSpec,
-  rodTier: number = 1
+  rodTier: number = 1,
+  baitId?: FishingBaitId | null
 ): number {
   if (spec.isTrash || spec.rarity === 'Rongsokan') return 0;
   let base = 0.1;
@@ -219,7 +382,8 @@ export function computeFishingEscapeChance(
   }
   const normalizedTier = Number.isFinite(rodTier) ? Math.floor(rodTier) : 1;
   const upgradeLevels = Math.max(0, normalizedTier - 1);
-  const reduction = upgradeLevels * 0.08;
+  const baitReduction = baitId && FISHING_BAITS[baitId] ? FISHING_BAITS[baitId].escapeReduction : 0;
+  const reduction = upgradeLevels * 0.08 + baitReduction;
   return Math.max(FISHING_MIN_ESCAPE_CHANCE, Math.round((base - reduction) * 1000) / 1000);
 }
 
@@ -227,9 +391,10 @@ export function computeFishingEscapeChance(
 export function rollFishingEscape(
   spec: FishingCatchSpec,
   rodTier: number = 1,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  baitId?: FishingBaitId | null
 ): boolean {
-  const chance = computeFishingEscapeChance(spec, rodTier);
+  const chance = computeFishingEscapeChance(spec, rodTier, baitId);
   if (chance <= 0) return false;
   const raw = rng();
   const clamped = Number.isFinite(raw) ? Math.max(0, Math.min(0.999999, raw)) : 0.5;
@@ -246,14 +411,15 @@ export function resolveFishingReelCompletion(
   catchId: FishingCatchId,
   sweetSpotHit: boolean,
   weightKg: number,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  baitId?: FishingBaitId | null
 ): FishingCastResult {
   if (!isValidFishingCatchId(catchId)) {
     return { ok: false, reason: 'Hasil tangkapan tidak valid.', remainingCasts: 0 };
   }
   const catchSpec = FISHING_CATCHES[catchId];
   const rodTier = getFishingRodTier(state);
-  if (rollFishingEscape(catchSpec, rodTier, rng)) {
+  if (rollFishingEscape(catchSpec, rodTier, rng, baitId)) {
     const f = ensureLeftLotFishing(state);
     const remainingCasts = state.testMode
       ? FISHING_MAX_CASTS_PER_DAY
@@ -477,18 +643,30 @@ export function canCastFishingLine(state: GameState): FishingCheckResult {
 export function rollFishingCatch(
   rngValue: number,
   sweetSpotHit = false,
-  hasProRod = false
+  hasProRod = false,
+  opts?: { timeOfDay?: number; baitId?: FishingBaitId | null }
 ): FishingCatchSpec {
   const clamped = Math.max(0, Math.min(0.999999, Number.isFinite(rngValue) ? rngValue : 0));
   const pool = sweetSpotHit
     ? FISHING_CATCH_LIST.filter((c) => !c.isTrash)
     : FISHING_CATCH_LIST;
+  const goldenHour = opts?.timeOfDay !== undefined && isFishingGoldenHour(opts.timeOfDay);
+  const bait = opts?.baitId ? FISHING_BAITS[opts.baitId] : undefined;
   const effectiveWeight = (spec: FishingCatchSpec): number => {
-    if (!hasProRod) return spec.weight;
-    if (spec.rarity === 'Langka') return spec.weight * 2.5;
-    if (spec.rarity === 'Segar') return spec.weight * 1.6;
-    if (spec.isTrash) return spec.weight * 0.25;
-    return spec.weight;
+    let w = spec.weight;
+    if (hasProRod) {
+      if (spec.rarity === 'Langka') w *= 2.5;
+      else if (spec.rarity === 'Segar') w *= 1.6;
+      else if (spec.isTrash) w *= 0.25;
+    }
+    if (goldenHour && spec.rarity === 'Langka') {
+      w *= FISHING_GOLDEN_HOUR_RARE_MULT;
+    }
+    if (bait) {
+      if (spec.isTrash) w *= bait.trashWeightMult;
+      if (spec.rarity === 'Langka') w *= bait.rareWeightMult;
+    }
+    return w;
   };
   let totalWeight = 0;
   for (let i = 0; i < pool.length; i++) {
@@ -536,6 +714,8 @@ export function recordLandedFishingCatch(
   f.pendingCatchId = catchSpec.id;
   f.pendingSweetSpot = sweetSpotHit;
   f.pendingWeightKg = weightKg;
+  let isNewRecord = false;
+  const isTrophy = isTrophyFishWeight(catchSpec, weightKg);
   if (!catchSpec.isTrash) {
     if (!state.testMode) {
       f.castsToday += 1;
@@ -545,16 +725,26 @@ export function recordLandedFishingCatch(
     if (!prevBest || catchSpec.sellPrice > prevBest.sellPrice) {
       f.bestCatchId = catchSpec.id;
     }
+    const prevSpeciesWeight = getBestFishWeightKg(state, catchSpec.id) ?? 0;
+    if (Number.isFinite(weightKg) && weightKg > prevSpeciesWeight) {
+      f.bestWeightBySpecies ??= {};
+      f.bestWeightBySpecies[catchSpec.id] = weightKg;
+      isNewRecord = true;
+    }
     const sp = ensureStoryProgress(state);
     sp.discoveredFish ??= [];
     if (!sp.discoveredFish.includes(catchSpec.id)) {
       sp.discoveredFish.push(catchSpec.id);
     }
+    if (isNewRecord) {
+      sp.bestFishWeightKg ??= {};
+      sp.bestFishWeightKg[catchSpec.id] = weightKg;
+    }
   }
   const remainingCasts = state.testMode
     ? FISHING_MAX_CASTS_PER_DAY
     : Math.max(0, FISHING_MAX_CASTS_PER_DAY - f.castsToday);
-  return { ok: true, catchSpec, weightKg, remainingCasts };
+  return { ok: true, catchSpec, weightKg, isTrophy, isNewRecord, remainingCasts };
 }
 
 export function performFishingCast(
@@ -566,13 +756,18 @@ export function performFishingCast(
   if (!spent.ok) {
     return { ok: false, reason: spent.reason, remainingCasts: spent.remainingCasts };
   }
-  const catchSpec = rollFishingCatch(rngValue, sweetSpotHit, Boolean(state.toolUpgrades?.proFishingRod));
-  const weightKg = rollCatchWeightKg(catchSpec, (rngValue * 7.13) % 1);
-  return recordLandedFishingCatch(state, catchSpec.id, sweetSpotHit, weightKg);
+  const baitUsed = consumeActiveFishingBait(state);
+  const catchSpec = rollFishingCatch(rngValue, sweetSpotHit, Boolean(state.toolUpgrades?.proFishingRod), {
+    timeOfDay: state.timeOfDay,
+    baitId: baitUsed,
+  });
+  const weightKg = rollCatchWeightKg(catchSpec, (rngValue * 7.13) % 1, state.weather);
+  const res = recordLandedFishingCatch(state, catchSpec.id, sweetSpotHit, weightKg);
+  return { ...res, baitUsed };
 }
 
 /** Simpan hasil tangkapan ke Tas pemain (`leftLotFishing.fishStock`) dan bersihkan pendingCatchId. */
-export function storeCatchInBag(state: GameState, catchId: FishingCatchId): FishingResolveResult {
+export function storeCatchInBag(state: GameState, catchId: FishingCatchId, weightKg?: number): FishingResolveResult {
   if (!isValidFishingCatchId(catchId)) {
     return { ok: false, reason: 'Hasil tangkapan tidak valid.' };
   }
@@ -581,21 +776,37 @@ export function storeCatchInBag(state: GameState, catchId: FishingCatchId): Fish
     return { ok: false, reason: space.reason };
   }
   const f = ensureLeftLotFishing(state);
+  const spec = FISHING_CATCHES[catchId];
+  const effectiveWeight = typeof weightKg === 'number' && Number.isFinite(weightKg) ? weightKg : f.pendingWeightKg;
   const stock = f.fishStock ?? {};
   stock[catchId] = (stock[catchId] ?? 0) + 1;
   f.fishStock = stock;
+  if (typeof effectiveWeight === 'number' && isTrophyFishWeight(spec, effectiveWeight)) {
+    f.trophyFishStock ??= {};
+    f.trophyFishStock[catchId] = (f.trophyFishStock[catchId] ?? 0) + 1;
+  }
   if (f.pendingCatchId === catchId) {
     f.pendingCatchId = null;
     f.pendingSweetSpot = false;
     f.pendingWeightKg = undefined;
   }
-  return { ok: true, storedInBag: true, catchSpec: FISHING_CATCHES[catchId] };
+  return { ok: true, storedInBag: true, catchSpec: spec };
 }
 
 /**
  * Ambil ikan dari Tas pemain untuk ditaruh ke Kotak Kirim, stok Warung Pecel, atau bingkisan warga.
  * (Tidak ada jual instan dari tas — pencairan uang lewat Kotak Kirim / Warung).
  */
+/** Pastikan jumlah stok Ikan Babon tidak melebihi sisa stok ikan spesies terkait di Tas. */
+export function clampTrophyFishStock(f: LeftLotFishingState, catchId: FishingCatchId): void {
+  if (!f.trophyFishStock) return;
+  const remaining = Math.max(0, Math.floor(f.fishStock?.[catchId] ?? 0));
+  const curTrophy = Math.max(0, Math.floor(f.trophyFishStock[catchId] ?? 0));
+  const clamped = Math.min(curTrophy, remaining);
+  if (clamped > 0) f.trophyFishStock[catchId] = clamped;
+  else delete f.trophyFishStock[catchId];
+}
+
 export function consumeFishFromBag(
   state: GameState,
   catchId: FishingCatchId,
@@ -618,7 +829,21 @@ export function consumeFishFromBag(
   }
 
   if (mode === 'shipping_bin') {
-    depositToShippingBin(state, 'fishing', spec.id, spec.name, spec.sellPrice, amount);
+    const trophyAvail = Math.min(available, Math.max(0, Math.floor(f.trophyFishStock?.[catchId] ?? 0)));
+    const trophyCount = Math.min(trophyAvail, amount);
+    const normalCount = amount - trophyCount;
+    if (trophyCount > 0) {
+      const trophyPrice = computeFishSellPrice(spec, spec.maxKg);
+      depositToShippingBin(state, 'fishing', `${spec.id}:trophy`, `${spec.name} (Babon +20%)`, trophyPrice, trophyCount);
+      if (f.trophyFishStock) {
+        const nextTrophy = trophyAvail - trophyCount;
+        if (nextTrophy > 0) f.trophyFishStock[catchId] = nextTrophy;
+        else delete f.trophyFishStock[catchId];
+      }
+    }
+    if (normalCount > 0) {
+      depositToShippingBin(state, 'fishing', spec.id, spec.name, spec.sellPrice, normalCount);
+    }
     stock[catchId] = available - amount;
     if (stock[catchId] <= 0) delete stock[catchId];
     return { ok: true, shipped: true, consumedCount: amount, catchSpec: spec };
@@ -634,12 +859,14 @@ export function consumeFishFromBag(
     risk.warungSupplies = (risk.warungSupplies ?? 0) + added;
     stock[catchId] = available - amount;
     if (stock[catchId] <= 0) delete stock[catchId];
+    clampTrophyFishStock(f, catchId);
     return { ok: true, warungPortionsAdded: added, consumedCount: amount, catchSpec: spec };
   }
 
   // mode === 'gift'
   stock[catchId] = available - amount;
   if (stock[catchId] <= 0) delete stock[catchId];
+  clampTrophyFishStock(f, catchId);
   return { ok: true, consumedCount: amount, catchSpec: spec };
 }
 

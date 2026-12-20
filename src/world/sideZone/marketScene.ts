@@ -11,6 +11,7 @@ import { makeGrassTexture, makePuddleTexture, makeRoofTexture, makeWallTexture, 
 import { addContactShadowDecal } from '../buildingContactShadows';
 import { disposeObject3D } from '../disposeObject';
 import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
+import { getDailyMarketPromo, type MarketPromoCategoryId } from '../../game/sideZone/marketRules';
 
 const RAIN_PARTICLE_COUNT = 220;
 const SNOW_PARTICLE_COUNT = 150;
@@ -49,6 +50,8 @@ export class MarketZone {
   private readonly shopWindowMats: THREE.MeshStandardMaterial[] = [];
   private readonly pennantMeshes: THREE.Mesh[] = [];
   private readonly trafficVehicles: { group: THREE.Group; dir: 1 | -1; speed: number }[] = [];
+  private readonly promoBanners: { category: MarketPromoCategoryId; mesh: THREE.Mesh }[] = [];
+  private lastPromoDay = -1;
   private stringBulbMat!: THREE.MeshStandardMaterial;
   private puddleMat!: THREE.MeshStandardMaterial;
   private readonly puddleGroup = new THREE.Group();
@@ -89,6 +92,7 @@ export class MarketZone {
     this.buildFishingShop();
     this.buildNorthCategoryRukos();
     this.buildAcrossStreetRukos();
+    this.buildPromoBanners();
     this.buildStreetLamps();
     this.buildFestiveStringLightsAndPennants();
     this.buildRoadsideTrees();
@@ -1167,6 +1171,56 @@ export class MarketZone {
     }
   }
 
+  /** Pre-allocated banner penanda "🏷️ DISKON 15%" untuk 7 ruko Pasar RT 04 (1 tekstur bersama, nol alokasi di sync/update). */
+  private buildPromoBanners(): void {
+    const tex = makeCanvasTexture(280, 96, (ctx, w, h) => {
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 28px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🏷️ PROMO HARI INI', w / 2, 38);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.fillText('DISKON 15%!', w / 2, 80);
+    });
+    const geo = new THREE.BoxGeometry(2.6, 0.78, 0.08);
+    const mat = new THREE.MeshBasicMaterial({ map: tex });
+    const placements: readonly { category: MarketPromoCategoryId; x: number; y: number; z: number; rotY: number }[] = [
+      { category: 'seed', x: -15.6, y: 4.35, z: -2.6, rotY: 0 },
+      { category: 'fishing', x: -5.2, y: 4.35, z: -2.6, rotY: 0 },
+      { category: 'furniture', x: 5.2, y: 4.35, z: -2.6, rotY: 0 },
+      { category: 'electronics', x: 15.6, y: 4.35, z: -2.6, rotY: 0 },
+      { category: 'sanitation', x: -11.5, y: 4.35, z: 16.5, rotY: Math.PI },
+      { category: 'decor_material', x: 0.0, y: 4.35, z: 16.5, rotY: Math.PI },
+      { category: 'pet', x: 11.5, y: 4.35, z: 16.5, rotY: Math.PI },
+    ];
+    for (let i = 0; i < placements.length; i++) {
+      const p = placements[i];
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(p.x, p.y, p.z);
+      mesh.rotation.y = p.rotY;
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.promoBanners.push({ category: p.category, mesh });
+    }
+  }
+
+  /** Tampilkan banner DISKON 15% hanya pada ruko Pasar yang sedang promo hari ini (nol alokasi). */
+  public syncDailyPromo(day: number): void {
+    const safeDay = Number.isFinite(day) && day >= 1 ? Math.floor(day) : 1;
+    if (safeDay === this.lastPromoDay) return;
+    this.lastPromoDay = safeDay;
+    const promoCategory = getDailyMarketPromo(safeDay).category;
+    for (let i = 0; i < this.promoBanners.length; i++) {
+      const b = this.promoBanners[i];
+      b.mesh.visible = b.category === promoCategory;
+    }
+  }
+
   public dispose(): void {
     disposeObject3D(this.scene);
     this.colliders.length = 0;
@@ -1176,5 +1230,6 @@ export class MarketZone {
     this.shopWindowMats.length = 0;
     this.pennantMeshes.length = 0;
     this.trafficVehicles.length = 0;
+    this.promoBanners.length = 0;
   }
 }

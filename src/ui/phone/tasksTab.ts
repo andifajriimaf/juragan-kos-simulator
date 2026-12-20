@@ -124,7 +124,7 @@ export function renderCollectionAlbumCard(st: GameState): string {
   const fishChips = col.fish
     .map(
       (f) =>
-        `<span style="display:inline-flex;align-items:center;gap:3px;padding:3px 7px;border-radius:999px;font-size:10.5px;font-weight:700;background:${f.discovered ? '#ecfdf5' : '#f1f5f9'};color:${f.discovered ? '#047857' : '#94a3b8'};border:1px solid ${f.discovered ? '#a7f3d0' : '#e2e8f0'};">${f.discovered ? f.emoji : '❓'} ${f.discovered ? f.name : '???'}</span>`
+        `<span style="display:inline-flex;align-items:center;gap:3px;padding:3px 7px;border-radius:999px;font-size:10.5px;font-weight:700;background:${f.discovered ? '#ecfdf5' : '#f1f5f9'};color:${f.discovered ? '#047857' : '#94a3b8'};border:1px solid ${f.discovered ? '#a7f3d0' : '#e2e8f0'};">${f.discovered ? f.emoji : '❓'} ${f.discovered ? f.name : '???'}${f.discovered && typeof f.bestWeightKg === 'number' ? ` · 🏆 ${f.bestWeightKg.toFixed(1)}kg` : ''}</span>`
     )
     .join('');
   const cropChips = col.crops

@@ -59,9 +59,9 @@ const CROP_EMOJI: Readonly<Record<GardenCropId, string>> = {
 export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): void {
   const st = host.currentState();
   const bin = ensureLeftLotShippingBin(st);
-  const hotItem = getDailyHotItem(st.day);
+  const hotItem = getDailyHotItem(st.day, st);
   const albumRate = getAlbumCollectorBonusRate(st);
-  const quote = calculateShippingBinPayout(bin, st.day, albumRate);
+  const quote = calculateShippingBinPayout(bin, st.day, albumRate, st);
   const bag = getBagStatus(st);
   const totalShippable = getTotalShippableInBag(st);
 

@@ -14,6 +14,7 @@ import {
   harvestExpansionPlot,
   MAX_READY_BATCHES_PER_PLOT,
   processArtisanBatchToBag,
+  processBagItemToArtisan,
   unlockExpansionPlot,
 } from '../../game/sideZone/leftLotExpansionRules.ts';
 
@@ -130,27 +131,55 @@ export function openLeftLotExpansionModal(
         ? `<span style="color:#0369a1;">❄️ Musim salju memperlambat tumbuh 50% di luar ruangan.</span>`
         : `<span style="color:#475569;">Siklus panen: tiap ${spec.daysPerBatch} hari · Total panen: ${plot.totalHarvested}×</span>`;
 
+    const legacyId: LeftLotExpansionPlotId | null =
+      plotId === 'extra_veggie' && exp.plots.fruit_orchard.readyBatches > 0
+        ? 'fruit_orchard'
+        : plotId === 'greenhouse' && exp.plots.fish_smokehouse.readyBatches > 0
+          ? 'fish_smokehouse'
+          : null;
+    const legacyReady = legacyId ? exp.plots[legacyId].readyBatches : 0;
+    const legacyClaimHtml =
+      legacyId && legacyReady > 0
+        ? `<div style="padding:7px 9px;border-radius:9px;background:#ecfdf5;border:1px solid #6ee7b7;font-size:11.5px;color:#065f46;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span>Sisa panen save lama (${EXPANSION_PLOT_SPECS[legacyId].emoji} ${legacyReady} batch) siap diambil:</span>
+            <button id="exp-claim-legacy" class="btn-secondary" style="font-size:11px;padding:5px 8px;" ${bag.isFull ? 'disabled' : ''}>🎒 Ambil ke Tas</button>
+          </div>`
+        : '';
+
     const fullNote = bag.isFull
       ? `<div style="padding:7px 9px;border-radius:9px;background:#fef2f2;border:1px solid #fca5a5;font-size:11.5px;color:#b91c1c;">
           Tas penuh (${bag.used}/${bag.capacity})! Setor dulu ke Kotak Kirim atau upgrade Tas.
         </div>`
       : '';
 
-    const artisanHtml = isSmokehouse
-      ? `
+    const artisanHtml =
+      isGreenhouse || isSmokehouse
+        ? `
         <div style="padding:8px 10px;border-radius:10px;background:#fff7ed;border:1px solid #fdba74;font-size:11.5px;color:#9a3412;display:flex;flex-direction:column;gap:6px;">
-          <b>🔥 Gubuk Olahan 2× (Simpan ke Tas → Setor ke Kotak Kirim)</b>
+          <b>🔥 Meja Olahan 2× Nilai Jual (Olah dari Tas → Setor ke Kotak Kirim)</b>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button id="exp-artisan-fish" class="btn-primary" style="flex:1;font-size:11.5px;padding:6px 8px;" ${ready > 0 ? '' : 'disabled'}>
-              🔥 Olah Ikan Asap (${formatRp(ARTISAN_PRODUCTS.ikan_asap.shippedPrice)}/batch)
+            <button id="exp-bag-artisan-fish" class="btn-primary" style="flex:1;font-size:11.5px;padding:6px 8px;">
+              🔥 Olah Ikan di Tas → Ikan Asap (${formatRp(ARTISAN_PRODUCTS.ikan_asap.shippedPrice)})
             </button>
-            <button id="exp-artisan-jam" class="btn-secondary" style="flex:1;font-size:11.5px;padding:6px 8px;" ${hasFruitReady ? '' : 'disabled'}>
-              🍓 Olah Selai Buah (${formatRp(ARTISAN_PRODUCTS.selai_buah.shippedPrice)}/batch)
+            <button id="exp-bag-artisan-jam" class="btn-secondary" style="flex:1;font-size:11.5px;padding:6px 8px;">
+              🍓 Olah Panen di Tas → Selai Buah (${formatRp(ARTISAN_PRODUCTS.selai_buah.shippedPrice)})
             </button>
           </div>
+          ${
+            isSmokehouse
+              ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button id="exp-artisan-fish" class="btn-secondary" style="flex:1;font-size:11px;padding:5px 7px;" ${ready > 0 ? '' : 'disabled'}>
+                    🔥 Olah Batch Tambak
+                  </button>
+                  <button id="exp-artisan-jam" class="btn-secondary" style="flex:1;font-size:11px;padding:5px 7px;" ${hasFruitReady ? '' : 'disabled'}>
+                    🍓 Olah Batch Kebun Buah
+                  </button>
+                </div>`
+              : ''
+          }
         </div>
       `
-      : '';
+        : '';
 
     const html = `
       <div style="display:flex;flex-direction:column;gap:8px;">
@@ -162,6 +191,7 @@ export function openLeftLotExpansionModal(
           <div style="font-size:11px;margin-top:3px;">${weatherBadge}</div>
         </div>
         ${fullNote}
+        ${legacyClaimHtml}
         ${artisanHtml}
         <button id="exp-bag-btn" class="btn-primary" style="width:100%;font-size:12px;" ${ready > 0 ? '' : 'disabled'}>
           🎒 Panen ke Tas (${ready} batch · est. Kotak Kirim ${formatRp(spec.baseHarvestPrice * (isSmokehouse ? 2 : 1) * Math.max(1, ready))})
@@ -199,6 +229,61 @@ export function openLeftLotExpansionModal(
       host.syncAndSave();
       host.refreshPhone();
       host.closeModal();
+    });
+
+    document.getElementById('exp-claim-legacy')?.addEventListener('click', () => {
+      if (!legacyId) return;
+      const cur = host.currentState();
+      const res = harvestExpansionPlot(cur, legacyId, 'bag');
+      if (!res.ok) {
+        sfx.playAlert();
+        host.toast(res.reason ?? 'Gagal mengambil sisa panen save lama.', 'warn');
+        return;
+      }
+      sfx.playHarvestPop();
+      host.toast(
+        `🎒 ${res.batchesHarvested} batch sisa panen save lama masuk Tas! Setor ke Kotak Kirim Kebun & Danau.`,
+        'ok'
+      );
+      host.syncExpansionVisuals();
+      host.syncAndSave();
+      render();
+    });
+
+    document.getElementById('exp-bag-artisan-fish')?.addEventListener('click', () => {
+      const cur = host.currentState();
+      const res = processBagItemToArtisan(cur, 'ikan_asap');
+      if (!res.ok) {
+        sfx.playAlert();
+        host.toast(res.reason ?? 'Belum ada ikan di Tas untuk diasap.', 'warn');
+        return;
+      }
+      sfx.playHarvestPop();
+      host.toast(
+        `🔥 1× ${res.consumedLabel ?? 'Ikan'} diolah jadi Ikan Asap 2× (${formatRp(ARTISAN_PRODUCTS.ikan_asap.shippedPrice)})! Setor ke Kotak Kirim Kebun & Danau.`,
+        'ok'
+      );
+      host.syncExpansionVisuals();
+      host.syncAndSave();
+      render();
+    });
+
+    document.getElementById('exp-bag-artisan-jam')?.addEventListener('click', () => {
+      const cur = host.currentState();
+      const res = processBagItemToArtisan(cur, 'selai_buah');
+      if (!res.ok) {
+        sfx.playAlert();
+        host.toast(res.reason ?? 'Belum ada hasil panen di Tas untuk dibuat Selai Buah.', 'warn');
+        return;
+      }
+      sfx.playHarvestPop();
+      host.toast(
+        `🍓 1× ${res.consumedLabel ?? 'Hasil Panen'} diolah jadi Selai Buah 2× (${formatRp(ARTISAN_PRODUCTS.selai_buah.shippedPrice)})! Setor ke Kotak Kirim Kebun & Danau.`,
+        'ok'
+      );
+      host.syncExpansionVisuals();
+      host.syncAndSave();
+      render();
     });
 
     document.getElementById('exp-artisan-fish')?.addEventListener('click', () => {

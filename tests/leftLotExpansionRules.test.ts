@@ -109,11 +109,13 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
     assert.equal(unlockExpansionPlot(st, 'fruit_orchard').ok, true);
     assert.equal(unlockExpansionPlot(st, 'fish_smokehouse').ok, true);
 
-    // Maju 2 hari cerah -> Kebun Buah & Tambak masing-masing siap 1 batch
+    // Maju 2 hari cerah -> petak aktif (Full Lahan Tanah 1 batch, Rumah Kaca 2 batch) tumbuh; petak lama tidak tumbuh ganda
     st.day = 2;
     advanceLeftLotExpansionDay(st, 'sunny');
     st.day = 3;
     advanceLeftLotExpansionDay(st, 'sunny');
+    assert.equal(st.leftLotExpansion?.plots.fruit_orchard.readyBatches, 0);
+    assert.equal(st.leftLotExpansion?.plots.fish_smokehouse.readyBatches, 0);
 
     const jamRes = processArtisanBatchToShippingBin(st, 'selai_buah');
     assert.equal(jamRes.ok, true);
@@ -121,9 +123,12 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
 
     const smokedRes = processArtisanBatchToShippingBin(st, 'ikan_asap');
     assert.equal(smokedRes.ok, true);
-    assert.equal(smokedRes.shippedValue, ARTISAN_PRODUCTS.ikan_asap.basePrice * PROCESSED_SHIPPING_MULTIPLIER);
+    assert.equal(
+      smokedRes.shippedValue,
+      ARTISAN_PRODUCTS.ikan_asap.basePrice * PROCESSED_SHIPPING_MULTIPLIER * (smokedRes.batchesHarvested ?? 1)
+    );
 
-    assert.equal(st.leftLotExpansion?.totalProcessedShipped, 2);
+    assert.equal(st.leftLotExpansion?.totalProcessedShipped, 1 + (smokedRes.batchesHarvested ?? 0));
     assert.equal(st.leftLotShippingBin?.items.length, 2);
     assert.equal(st.leftLotShippingBin?.items[0].basePrice, ARTISAN_PRODUCTS.selai_buah.shippedPrice);
     assert.equal(st.leftLotShippingBin?.items[1].basePrice, ARTISAN_PRODUCTS.ikan_asap.shippedPrice);
@@ -135,8 +140,12 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
     const clearance = signLeftEdge - SHIPPING_BIN_LAYOUT.lidHalfWidth;
     assert.ok(clearance >= 0.35, `Clearance papan Kotak Kirim terlalu sempit: ${clearance}`);
 
-    // 2) Keempat petak (2 kiri + 2 seberang/kanan) berada dalam walkBounds & dekat tepi jalan (Z=13.0)
-    assert.equal(EXPANSION_PLOT_PLACEMENTS.length, 4);
+    // 2) 2 petak besar (Kiri: Rumah Kaca, Kanan: Full Lahan Tanah) berada dalam walkBounds & dekat tepi jalan (Z=13.0)
+    assert.equal(EXPANSION_PLOT_PLACEMENTS.length, 2);
+    assert.equal(EXPANSION_PLOT_PLACEMENTS[0].id, 'greenhouse');
+    assert.equal(EXPANSION_PLOT_PLACEMENTS[1].id, 'extra_veggie');
+    assert.ok(EXPANSION_PLOT_PLACEMENTS[0].x < 0, 'Rumah Kaca harus di sisi kiri');
+    assert.ok(EXPANSION_PLOT_PLACEMENTS[1].x > 0, 'Full Lahan Tanah harus di sisi kanan');
     for (const p of EXPANSION_PLOT_PLACEMENTS) {
       assert.ok(p.x >= -11.5 && p.x <= 11.5, `Plot ${p.id} X=${p.x} di luar area pandang`);
       assert.ok(p.z >= 12.0 && p.z <= 14.5, `Plot ${p.id} Z=${p.z} terlalu jauh dari jalan`);
