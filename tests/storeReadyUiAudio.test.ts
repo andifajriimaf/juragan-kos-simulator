@@ -54,6 +54,22 @@ test('Item #3 & #4 CSS: safe-area, target sentuh >=44px, filter Kamar Kos, & now
 test('Item #5: AudioCore memiliki auto-resume mobile & SFX baru terpasang di modal terkait', () => {
   const core = new AudioCore();
   assert.doesNotThrow(() => core.resumeIfNeeded());
+  let resumedCount = 0;
+  core.ctx = {
+    state: 'suspended',
+    resume: () => {
+      resumedCount += 1;
+      return Promise.resolve();
+    },
+  } as unknown as AudioContext;
+  // Saat game sedang pause, auto-resume tidak boleh menyalakan AudioContext (ambience hujan/salju tetap senyap).
+  core.gamePaused = true;
+  core.resumeIfNeeded();
+  assert.equal(resumedCount, 0);
+  core.gamePaused = false;
+  core.resumeIfNeeded();
+  assert.equal(resumedCount, 1);
+  core.ctx = null;
   const coreSrc = readFileSync(resolve('src/audio/core.ts'), 'utf8');
   assert.ok(coreSrc.includes("'visibilitychange'"));
   assert.ok(coreSrc.includes("'pageshow'"));

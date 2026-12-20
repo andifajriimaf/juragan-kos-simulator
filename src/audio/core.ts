@@ -28,6 +28,7 @@ export class AudioCore {
   private resumeBound = false;
   private needsTouchResume = false;
   private resumeAbort: AbortController | null = null;
+  public gamePaused = false;
 
   public settings: AudioSettings = {
     muted: false,
@@ -183,7 +184,7 @@ export class AudioCore {
 
   /** Resume AudioContext when mobile OS/browser suspends or interrupts it (e.g. background/call). */
   resumeIfNeeded(): void {
-    if (!this.ctx) return;
+    if (!this.ctx || this.gamePaused) return;
     const state = this.ctx.state as string;
     if (state === 'suspended' || state === 'interrupted') {
       this.ctx.resume().catch(() => {});
@@ -429,6 +430,7 @@ export class AudioCore {
     this.resumeAbort = null;
     this.resumeBound = false;
     this.needsTouchResume = false;
+    this.gamePaused = false;
     for (const node of this.fxNodes) {
       try {
         node.disconnect();
