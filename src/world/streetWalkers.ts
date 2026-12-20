@@ -37,7 +37,10 @@ export function resolveNonHumanSpeakerIcon(name: string): { emoji: string; bg: s
   if (!clean) return null;
   if (clean.includes('anjing') || clean.includes('pug')) return { emoji: '🐶', bg: '#fef3c7' };
   if (clean.includes('kucing')) return { emoji: '🐱', bg: '#ffedd5' };
-  if (clean.includes('pln') || clean.includes('listrik') || clean.includes('pdam')) return { emoji: '⚡', bg: '#fef9c3' };
+  if (clean.includes('pln') || clean.includes('listrik') || clean.includes('pdam') || clean.includes('tagihan')) return { emoji: '⚡', bg: '#fef9c3' };
+  if (clean.includes('grup wa') || clean.includes('whatsapp')) return { emoji: '💬', bg: '#dcfce7' };
+  if (clean.includes('kejadian') || clean.includes('insiden')) return { emoji: '⚠️', bg: '#fee2e2' };
+  if (clean.includes('pos ronda')) return { emoji: '🛡️', bg: '#e0f2fe' };
   if (clean.includes('catatan') || clean.includes('keuangan') || clean.includes('kas ') || clean.includes('pajak')) {
     return { emoji: '📒', bg: '#dcfce7' };
   }

@@ -2,18 +2,18 @@
 // Dipindah dari `JuraganPhoneUI` supaya bisa dipakai modul HP mana pun tanpa
 // saling impor. Perilaku tidak diubah, hanya pindah file.
 
-const FEMALE_NAME_RE =
-  /dinda|siti|rina|ayu|putri|lestari|nadia|sari|tari|bella|mega|maya|citra|dewi|intan|wulan|nisa|tia|tiara|fitri|zahra|mbah|darmi|dina|luna|rani|siska|vivi|linda|sinta|ani|yuni|laila|farah|amel|cinta|nina|ibu|nenek/i;
+import { isFemaleTenantName } from '../../world/tenantModels.ts';
 
 /** Avatar SVG data-URL yang deterministik dari nama NPC (warna & aksesori ikut nama). */
 export function makeUniqueNpcAvatar(
   name: string,
   role = '',
   shirtColorHex?: number,
-  skinColorHex?: number
+  skinColorHex?: number,
+  gender?: 'male' | 'female'
 ): string {
   const hash = [...name].reduce((acc, ch) => ((acc * 31 + ch.charCodeAt(0)) >>> 0), 7);
-  const isFemale = FEMALE_NAME_RE.test(name);
+  const isFemale = isFemaleTenantName(name, false, gender);
   const isElder = /mbah|darmi|nenek|pak rt|hendra/i.test(name);
   const isOjol = /ucok|ojol|kurir/i.test(name + ' ' + role);
   const isRival = /melati|saingan|rival/i.test(name + ' ' + role);

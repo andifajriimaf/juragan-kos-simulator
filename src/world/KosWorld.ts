@@ -607,6 +607,7 @@ export class KosWorld {
 
   private prospectiveRig: AnimatedFbxCharacter | null = null;
   private prospectiveId: string | null = null;
+  private prospectiveGlb: { url: string; height: number } | null = null;
   private prospectiveBadge: THREE.Sprite | null = null;
   private prospectivePhase: 'arriving_sidewalk' | 'arriving_gate' | 'waiting' = 'waiting';
   private prospectiveEntryDir: -1 | 1 = 1;
@@ -883,6 +884,10 @@ export class KosWorld {
 
   public getTenantGlbForRoom(roomIdx: number): { url: string; height: number } | null {
     return this.tenantGlbByRoom[roomIdx] ?? null;
+  }
+
+  public getProspectiveGlb(): { url: string; height: number } | null {
+    return this.prospectiveGlb;
   }
 
   public setTalkingTenantRoom(roomIndex: number | null) {
@@ -1477,6 +1482,7 @@ export class KosWorld {
     this.prospectiveRig = null;
     this.prospectiveBadge = null;
     this.prospectiveId = null;
+    this.prospectiveGlb = null;
 
     if (this.movingInTenant) {
       this.scene.remove(this.movingInTenant.rig.group);
@@ -2379,8 +2385,8 @@ export class KosWorld {
     }
   }
 
-  private isFemaleName(name: string, hasHijab: boolean): boolean {
-    return isFemaleTenantName(name, hasHijab);
+  private isFemaleName(name: string, hasHijab: boolean, gender?: 'male' | 'female'): boolean {
+    return isFemaleTenantName(name, hasHijab, gender);
   }
 
   private syncCustomPlants(list: { id: string; kind: 'bonsai' | 'maple'; x: number; z: number }[]) {
@@ -2638,7 +2644,7 @@ export class KosWorld {
         mat: (c, r, m) => this.mat(c, r, m),
         addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
           this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
-        isFemaleName: (name, hasHijab) => this.isFemaleName(name, hasHijab),
+        isFemaleName: (name, hasHijab, gender) => this.isFemaleName(name, hasHijab, gender),
         removeInteractable: (obj) => this.removeInteractable(obj),
         collectOccupiedBenchSeats: (excludeRoomIdx, includePlayer) =>
           this.collectOccupiedBenchSeats(excludeRoomIdx, includePlayer),
@@ -2678,6 +2684,8 @@ export class KosWorld {
         get isRaining() { return self.isRaining; },
         get prospectiveId() { return self.prospectiveId; },
         set prospectiveId(v) { self.prospectiveId = v; },
+        get prospectiveGlb() { return self.prospectiveGlb; },
+        set prospectiveGlb(v) { self.prospectiveGlb = v; },
         get prospectiveRig() { return self.prospectiveRig; },
         set prospectiveRig(v) { self.prospectiveRig = v; },
         get prospectiveBadge() { return self.prospectiveBadge; },
@@ -2700,7 +2708,7 @@ export class KosWorld {
         set departingNightGuest(v) { self.departingNightGuest = v; },
         mat: (c, r, m) => this.mat(c, r, m),
         removeInteractable: (obj) => this.removeInteractable(obj),
-        isFemaleName: (n, h) => this.isFemaleName(n, Boolean(h)),
+        isFemaleName: (n, h, g) => this.isFemaleName(n, Boolean(h), g),
         logAssetError: (ctx, err) => logAssetError(ctx, err),
       },
       state

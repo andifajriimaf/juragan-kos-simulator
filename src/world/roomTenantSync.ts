@@ -44,7 +44,7 @@ export interface RoomTenantSyncHost {
     castShadow?: boolean,
     receiveShadow?: boolean
   ): THREE.Mesh;
-  isFemaleName(name: string, hasHijab: boolean): boolean;
+  isFemaleName(name: string, hasHijab: boolean, gender?: 'male' | 'female'): boolean;
   removeInteractable(obj: THREE.Object3D): void;
   collectOccupiedBenchSeats(excludeRoomIdx: number, includePlayer: boolean): [number, number, number][];
   pushKolamSafeWaypoints(
@@ -160,7 +160,7 @@ export function syncRoomShellState(
     }
     if (rState.tenant) {
       const t = rState.tenant;
-      const female = host.isFemaleName(t.name, t.hasHijab);
+      const female = host.isFemaleName(t.name, t.hasHijab, t.gender);
       const outfitStyle =
         t.archetype === 'karyawan' || t.archetype === 'wfh'
           ? 'batik'

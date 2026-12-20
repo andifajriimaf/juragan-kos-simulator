@@ -70,7 +70,7 @@ export function openCharacterArcStepDialog(
 ): void {
   const room = host.state.rooms[roomIndex];
   const t = room?.tenant;
-  if (!t) return;
+  if (!t || (t.storyArcId && t.storyArcId !== arcId)) return;
   const def = CHARACTER_ARCS[arcId];
   const step = def?.steps[stepIdx];
   if (!step) return;

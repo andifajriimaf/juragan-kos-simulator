@@ -2000,18 +2000,19 @@ class JuraganKosGame {
 
   private portraitImageForTenant(t: {
     name: string;
+    gender?: 'male' | 'female';
     archetypeLabel?: string;
     shirtColor?: number;
     skinColor?: number;
   }): string {
-    return makeUniqueNpcAvatar(t.name, t.archetypeLabel || '', t.shirtColor, t.skinColor);
+    return makeUniqueNpcAvatar(t.name, t.archetypeLabel || '', t.shirtColor, t.skinColor, t.gender);
   }
 
   private portraitForTenant(
-    t: { id?: string; name: string; shirtColor: number; archetype?: string; hasHijab?: boolean },
+    t: { id?: string; name: string; gender?: 'male' | 'female'; shirtColor: number; archetype?: string; hasHijab?: boolean },
     roomIdxOverride?: number
   ): QuaterniusCharOptions {
-    const female = isFemaleTenantName(t.name, t.hasHijab);
+    const female = isFemaleTenantName(t.name, t.hasHijab, t.gender);
     const gender: 'male' | 'female' = female ? 'female' : 'male';
     const roomIdx =
       roomIdxOverride !== undefined && roomIdxOverride >= 0
@@ -2019,8 +2020,10 @@ class JuraganKosGame {
         : t.id
           ? this.state.rooms.findIndex((r) => r.tenant && r.tenant.id === t.id)
           : this.state.rooms.findIndex((r) => r.tenant && r.tenant.name === t.name);
+    const isProspective = Boolean(t.id && this.state.prospectiveTenant?.id === t.id);
     const glb =
       (roomIdx >= 0 ? this.world.getTenantGlbForRoom(roomIdx) : null) ??
+      (isProspective ? this.world.getProspectiveGlb() : null) ??
       (roomIdx >= 0
         ? pickUniqueTenantGlbForRoom(this.state.rooms, roomIdx)
         : pickDynamicTenantGlb(t.name, female, t.archetype));

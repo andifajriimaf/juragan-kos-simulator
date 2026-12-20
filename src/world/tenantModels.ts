@@ -17,9 +17,15 @@ export const SMOOTH_MALE_GLBS = [
 ];
 
 const FEMALE_NAME_RE =
-  /\b(rina|nabila|putri|dinda|siska|ayu|citra|maya|tia|vina|dewi|lestari|fitri|tasya|bella|nadia|sari|tari|mega|intan|wulan|nisa|tiara|zahra|anggita|lintang|darmi|rini|ibu|bu|mbak|mbah)\b/i;
+  /\b(rina|nabila|putri|dinda|siska|ayu|citra|maya|tia|vina|dewi|lestari|fitri|tasya|bella|nadia|nadine|clarissa|keisha|alya|laras|sari|tari|mega|intan|wulan|nisa|tiara|zahra|anggita|lintang|darmi|rini|tini|wati|siti|dina|luna|rani|vivi|linda|sinta|ani|yuni|laila|farah|amel|cinta|nina|ibu|bu|mbak|mbah|teh|nenek)\b/i;
 
-export function isFemaleTenantName(name: string, hasHijab?: boolean): boolean {
+export function isFemaleTenantName(
+  name: string,
+  hasHijab?: boolean,
+  explicitGender?: 'male' | 'female'
+): boolean {
+  if (explicitGender === 'female') return true;
+  if (explicitGender === 'male') return false;
   if (hasHijab) return true;
   return FEMALE_NAME_RE.test(name);
 }
@@ -59,7 +65,7 @@ export function pickDynamicTenantGlb(
 }
 
 export interface RoomTenantGlbRef {
-  tenant: { name: string; archetype?: string; hasHijab?: boolean } | null;
+  tenant: { name: string; archetype?: string; hasHijab?: boolean; gender?: 'male' | 'female' } | null;
 }
 
 /**
@@ -74,7 +80,7 @@ export function pickUniqueTenantGlbForRoom(
   for (let i = 0; i < rooms.length; i++) {
     const t = rooms[i]?.tenant;
     if (!t) continue;
-    const female = isFemaleTenantName(t.name, t.hasHijab);
+    const female = isFemaleTenantName(t.name, t.hasHijab, t.gender);
     const picked = pickDynamicTenantGlb(t.name, female, t.archetype, used);
     if (i === targetIdx) return picked;
     used.add(picked.url);
@@ -83,7 +89,7 @@ export function pickUniqueTenantGlbForRoom(
   if (fallbackTenant) {
     return pickDynamicTenantGlb(
       fallbackTenant.name,
-      isFemaleTenantName(fallbackTenant.name, fallbackTenant.hasHijab),
+      isFemaleTenantName(fallbackTenant.name, fallbackTenant.hasHijab, fallbackTenant.gender),
       fallbackTenant.archetype
     );
   }

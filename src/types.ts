@@ -188,6 +188,7 @@ export interface PendingRentNegotiation {
 export interface TenantData {
   id: string;
   name: string;
+  gender?: 'male' | 'female';
   archetype: TenantArchetype;
   archetypeLabel: string;
   bio: string;

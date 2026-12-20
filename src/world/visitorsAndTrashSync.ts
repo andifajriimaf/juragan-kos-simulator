@@ -28,6 +28,7 @@ export interface VisitorsAndTrashSyncHost {
   readonly interactables: THREE.Object3D[];
   readonly isRaining: boolean;
   prospectiveId: string | null;
+  prospectiveGlb: { url: string; height: number } | null;
   prospectiveRig: AnimatedFbxCharacter | null;
   prospectiveBadge: THREE.Sprite | null;
   prospectiveEntryDir: -1 | 1;
@@ -47,7 +48,7 @@ export interface VisitorsAndTrashSyncHost {
   departingNightGuest: { rig: AnimatedFbxCharacter; stage: 0 | 1 } | null;
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.Material;
   removeInteractable(obj: THREE.Object3D): void;
-  isFemaleName(name: string, hasHijab?: boolean): boolean;
+  isFemaleName(name: string, hasHijab?: boolean, gender?: 'male' | 'female'): boolean;
   logAssetError(context: string, err: unknown): void;
 }
 
@@ -153,9 +154,10 @@ function syncProspectiveVisual(host: VisitorsAndTrashSyncHost, state: GameState)
       host.prospectiveBadge = null;
     }
     host.prospectiveId = pId;
+    host.prospectiveGlb = null;
     if (state.prospectiveTenant) {
       const pt = state.prospectiveTenant;
-      const female = host.isFemaleName(pt.name, pt.hasHijab);
+      const female = host.isFemaleName(pt.name, pt.hasHijab, pt.gender);
       const outfitStyle =
         pt.archetype === 'karyawan' || pt.archetype === 'wfh'
           ? 'batik'
@@ -172,6 +174,7 @@ function syncProspectiveVisual(host: VisitorsAndTrashSyncHost, state: GameState)
         if (rm.tenant) usedRoomGlbs.add(pickUniqueTenantGlbForRoom(state.rooms, rIdx).url);
       });
       const customGlb = pickDynamicTenantGlb(pt.name, female, pt.archetype, usedRoomGlbs);
+      host.prospectiveGlb = customGlb;
       quaterniusChars
         .createAsync({
           gender: female ? 'female' : 'male',
