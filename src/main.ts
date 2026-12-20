@@ -88,6 +88,7 @@ import { createPhoneCallbacks, type PhoneCallbacksHost } from './ui/phone/phoneC
 import { bindMainHudButtons, bindPauseMenuButtons, type HudBindingsHost } from './ui/hudButtonBindings';
 import { bindCameraPresetButtons, bindHudTopButtons, syncCameraPresetUi, type HudTopBindingsHost } from './ui/hudTopBindings';
 import { bindKeyboardShortcuts, bindTouchButtons, bindWorldClick, type WorldInputBindingsHost } from './ui/worldInputBindings';
+import { bindTitleScreenButtons, type TitleScreenBindingsHost } from './ui/titleScreenBindings';
 import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
 import { playCinematic } from './ui/dialogue/cinematic';
 import {
@@ -115,12 +116,7 @@ import { renderIntroLetterModalHtml } from './ui/modals/introLetterModal';
 import type { StarterTraitId } from './types';
 import { HUD_TOUR_STEPS, renderHudTourCard } from './ui/help/hudTour';
 import { pauseMenuText } from './ui/modals/pauseMenu';
-import {
-  openNewGameDifficultyModal,
-  openTitleSlotPickerModal,
-  syncReturnToTitleDom,
-  type TitleScreenHost,
-} from './ui/titleScreen';
+import { syncReturnToTitleDom } from './ui/titleScreen';
 import { playIntroReveal } from './ui/introReveal';
 import { runSelfTests, showSelfTestResults } from './ui/selftest';
 import { getRoomCenterX as getRoomCenterXCoord, updateTenantActivities } from './game/tenant/tenantSchedule';
@@ -137,13 +133,10 @@ import {
 import { areAllTenantsHappy, isBillingDay, nextHappyStreak, settleBillingCycle } from './game/economy/dayTick';
 import {
   DIFFICULTY_ORDER,
-  DIFFICULTY_PRESETS,
   getDifficulty,
   loadDifficultyPreference,
-  saveDifficultyPreference,
   scaleLateChance,
   setDifficulty,
-  type DifficultyId,
 } from './game/core/difficulty';
 import { getTextSpeedId, setTextSpeed, TEXT_SPEED_ORDER, TEXT_SPEEDS } from './ui/settings/textSpeed';
 import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, TEXT_SCALES } from './ui/settings/textScale';
@@ -1579,121 +1572,58 @@ class JuraganKosGame {
     bindHudTopButtons(this.hudTopBindingsHost());
   }
 
-  private bindTitleScreenButtons(): void {
-    document.getElementById('btn-play')!.addEventListener('click', () => {
-      sfx.playClick();
-      if (this.hasExistingSave) {
-        this.enterGame();
-      } else {
-        this.lockLandscapeNow();
-        this.elStartOverlay.classList.add('hidden');
-        this.creator.open(
-          this.state.player,
-          false,
-          async (appearance, kosName) => {
-            this.state.player = appearance;
-            this.state.kosName = kosName;
-            this.world.setKosName(kosName);
-            this.hasExistingSave = true;
-            this.save();
-            await this.world.setPlayerAppearance(appearance);
-            this.enterGame();
-          },
-          this.state.kosName,
-          () => {
-            this.elStartOverlay.classList.remove('hidden');
-          }
-        );
-      }
-    });
-
-    // Pilih kesulitan di layar judul: hanya berlaku untuk game baru (belum ada save).
-    const syncDifficultyChips = () => {
-      const current = this.hasExistingSave ? getDifficulty(this.state).id : loadDifficultyPreference(localStorage);
-      document.getElementById('title-difficulty')?.classList.toggle('hidden', this.hasExistingSave);
-      document.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((chip) => {
-        chip.classList.toggle('active', chip.dataset.difficulty === current);
-      });
-    };
-    document.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((chip) => {
-      chip.addEventListener('click', () => {
-        const id = chip.dataset.difficulty as DifficultyId;
-        sfx.playClick();
-        saveDifficultyPreference(id, localStorage);
-        if (!this.hasExistingSave) {
-          this.state = createInitialState(id);
-        } else {
-          setDifficulty(this.state, id);
-          this.save();
-        }
-        syncDifficultyChips();
-        this.toast(`Kesulitan ${DIFFICULTY_PRESETS[id].label}: ${DIFFICULTY_PRESETS[id].desc}`, 'ok');
-      });
-    });
-    syncDifficultyChips();
-
-    document.getElementById('btn-sandbox-start')?.addEventListener('click', () => {
-      this.lockLandscapeNow();
-      sfx.playCash();
-      if (!this.hasExistingSave) {
-        this.world.setPlayerAppearance(this.state.player);
-      }
-      this.unlockAllForTesting();
-      this.hasExistingSave = true;
-      this.enterGame();
-    });
-    // Tombol Mode Tes hanya untuk build dev — di test/main disembunyikan.
-    if (__GIT_BRANCH__ !== 'dev') {
-      document.getElementById('btn-sandbox-start')?.classList.add('hidden');
-    }
-
-    document.getElementById('btn-title-settings')?.addEventListener('click', () => {
-      sfx.playClick();
-      this.openSettingsModal();
-    });
-
-    const titleHost: TitleScreenHost = {
-      getState: () => this.state,
+  /** Host binding layar judul (mulai, kesulitan, Mode Tes, pengaturan, muat slot). */
+  private titleScreenBindingsHost(): TitleScreenBindingsHost {
+    const self = this;
+    return {
+      get state() {
+        return self.state;
+      },
       setState: (next) => {
         this.state = next;
       },
-      hasExistingSave: () => this.hasExistingSave,
+      setPlayerAndKosName: (appearance, kosName) => {
+        this.state.player = appearance;
+        this.state.kosName = kosName;
+      },
+      get hasExistingSave() {
+        return self.hasExistingSave;
+      },
       setHasExistingSave: (value) => {
         this.hasExistingSave = value;
       },
-      getStartOverlay: () => this.elStartOverlay,
-      openModal: (title, bodyHtml) => this.openModal(title, bodyHtml),
-      closeModal: () => this.closeModal(),
-      toast: (msg, tone) => this.toast(msg, tone),
+      get elStartOverlay() {
+        return self.elStartOverlay;
+      },
       lockLandscapeNow: () => this.lockLandscapeNow(),
       enterGame: () => this.enterGame(),
       save: () => this.save(),
       syncAndSave: () => this.syncAndSave(),
-      ensureRoomsAligned: () => this.ensureRoomsAligned(),
-      resetTransientWorldForNewGame: (kosName, freshState) => {
-        this.pakRtIntroLocked = false;
-        this.isSleepingWalk = false;
-        document.body.classList.remove('cutscene-locked');
-        this.world.resetTransientActors();
-        this.world.setKosName(kosName);
-        this.world.syncState(freshState);
-      },
-      setKosName: (kosName) => this.world.setKosName(kosName),
-      setPlayerAppearance: (appearance) => this.world.setPlayerAppearance(appearance),
+      toast: (msg, tone) => this.toast(msg, tone),
+      openModal: (title, bodyHtml) => this.openModal(title, bodyHtml),
+      closeModal: () => this.closeModal(),
+      openSettingsModal: () => this.openSettingsModal(),
       updateHUD: () => this.updateHUD(),
+      ensureRoomsAligned: () => this.ensureRoomsAligned(),
+      unlockAllForTesting: () => this.unlockAllForTesting(),
+      worldSetKosName: (kosName) => this.world.setKosName(kosName),
+      worldSetPlayerAppearance: (appearance) => this.world.setPlayerAppearance(appearance),
+      worldResetTransientActors: () => this.world.resetTransientActors(),
+      worldSyncState: (state) => this.world.syncState(state),
+      setSleepingWalk: (value) => {
+        this.isSleepingWalk = value;
+      },
+      setPakRtIntroLocked: (value) => {
+        this.pakRtIntroLocked = value;
+      },
       openCharacterCreator: (appearance, isEdit, onConfirm, kosName, onCancel) =>
         this.creator.open(appearance, isEdit, onConfirm, kosName, onCancel),
     };
+  }
 
-    document.getElementById('btn-load-slot-title')?.addEventListener('click', () => {
-      sfx.playClick();
-      openTitleSlotPickerModal(titleHost);
-    });
-
-    document.getElementById('btn-reset-save')!.addEventListener('click', () => {
-      sfx.playClick();
-      openNewGameDifficultyModal(titleHost);
-    });
+  /** Wiring tombol layar judul ada di `./ui/titleScreenBindings.ts`. */
+  private bindTitleScreenButtons(): void {
+    bindTitleScreenButtons(this.titleScreenBindingsHost());
   }
 
   /** Wiring tombol HUD utama & menu Pause ada di `./ui/hudButtonBindings.ts`. */

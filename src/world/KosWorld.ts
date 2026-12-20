@@ -126,6 +126,11 @@ import { stepFountainAnimation, stepPetsAnimation, type FountainAnimHost, type P
 import { stepGardenLifeAnimation, type ButterflyRef, type FernSwayRef, type GardenLifeHost } from './gardenLifeSystem';
 import { stepCameraOcclusionFade, type CameraOcclusionHost } from './cameraOcclusionSystem';
 import { syncStaffActorsVisual } from './staffActorSync';
+import { updateQuestMarkerSystem, type QuestMarkerHost } from './questMarkerSystem';
+import { buildLuxuryElevatorGroup } from './elevatorBuilder';
+import { buildCheapUpgradesGroup } from './cheapUpgradesBuilder';
+import { buildLuxuryFacadeGroup } from './luxuryFacadeBuilder';
+import { buildFloor2BlockAGroup } from './floor2Builder';
 import {
   syncLaundryCustomersVisuals,
   type DepartingLaundryCustomerEntry,
@@ -2058,10 +2063,10 @@ export class KosWorld {
       roughness: 0.2,
     });
     const floor2Y = 3.18;
-    this.buildCheapUpgrades(wallCream, woodMat, darkWoodMat);
+    this.buildCheapUpgrades(woodMat, darkWoodMat);
     this.buildGardenPonds(wallCream, woodMat, darkWoodMat, roofTileMat);
-    this.buildLuxuryFacade(wallCream, woodMat, darkWoodMat, roofTileMat, steelMat, marbleMat, goldMat, teakMat, ledStripMat);
-    this.buildFloor2BlockA(wallCream, woodMat, darkWoodMat, roofTileMat, steelMat, marbleMat, goldMat, teakMat, ledStripMat, floor2Y);
+    this.buildLuxuryFacade(steelMat, marbleMat, goldMat, teakMat, ledStripMat);
+    this.buildFloor2BlockA(wallCream, woodMat, darkWoodMat, steelMat, floor2Y);
     this.buildBlockBExpansion(wallCream, woodMat, darkWoodMat, roofTileMat, steelMat, marbleMat, goldMat, teakMat, ledStripMat, floor2Y);
   }
 
@@ -2261,86 +2266,28 @@ export class KosWorld {
     buildRoomDecorGroup(this.getRoomInteriorHost(), cx, idx, baseY, divZ, parent, darkWoodMat, furnitureMeshes, slotMeshes, frontWallGroup);
   }
 
-  private buildCheapUpgrades(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material) {
-    // 0. UPGRADE MURAH AWAL (Rak Sepatu & Keset Teras merata per kamar & blok, Dispenser Galon) + Sapu & Penyiram Harian
-    const shoeMatBlue = this.mat(0x2563eb, 0.75);
-    const shoeMatRed = this.mat(0xdc2626, 0.75);
-    const shoeMatGreen = this.mat(0x16a34a, 0.75);
-    const kesetMat = this.mat(0x92400e, 0.92);
-    const addRoomRackAndMat = (
-      cx: number,
-      baseY: number,
-      pairAlt: boolean,
-      target: THREE.Group
-    ) => {
-      const rx = cx - 1.18;
-      const rz = -3.18;
-      this.addBox(0.72, 0.035, 0.28, rx, baseY + 0.14, rz, woodMat, target);
-      this.addBox(0.72, 0.035, 0.28, rx, baseY + 0.40, rz, woodMat, target);
-      this.addBox(0.72, 0.035, 0.28, rx, baseY + 0.66, rz, woodMat, target);
-      this.addBox(0.045, 0.70, 0.28, rx - 0.34, baseY + 0.35, rz, darkWoodMat, target);
-      this.addBox(0.045, 0.70, 0.28, rx + 0.34, baseY + 0.35, rz, darkWoodMat, target);
-      const s1 = pairAlt ? shoeMatGreen : shoeMatBlue;
-      const s2 = pairAlt ? shoeMatBlue : shoeMatRed;
-      this.addBox(0.10, 0.04, 0.20, rx - 0.18, baseY + 0.18, rz, s1, target);
-      this.addBox(0.10, 0.04, 0.20, rx - 0.06, baseY + 0.18, rz, s1, target);
-      this.addBox(0.10, 0.04, 0.20, rx + 0.08, baseY + 0.44, rz, s2, target);
-      this.addBox(0.10, 0.04, 0.20, rx + 0.20, baseY + 0.44, rz, s2, target);
-      this.addBox(0.75, 0.02, 0.45, cx, baseY + 0.16, -2.55, kesetMat, target);
-    };
-
-    this.rakSepatuGroup.visible = false;
-    this.rakSepatuFloor2Group.visible = false;
-    this.rakSepatuBlockBGroup.visible = false;
-    this.rakSepatuBlockBFloor2Group.visible = false;
-    [-4.0, 0, 4.0].forEach((cx, i) => {
-      addRoomRackAndMat(cx, 0, i % 2 === 1, this.rakSepatuGroup);
-      addRoomRackAndMat(cx, 3.18, i % 2 === 0, this.rakSepatuFloor2Group);
-    });
-    [10.5, 14.5, 18.5].forEach((cx, i) => {
-      addRoomRackAndMat(cx, 0, i % 2 === 0, this.rakSepatuBlockBGroup);
-      addRoomRackAndMat(cx, 3.18, i % 2 === 1, this.rakSepatuBlockBFloor2Group);
-    });
-    this.scene.add(this.rakSepatuGroup);
-    this.secondFloorGroup.add(this.rakSepatuFloor2Group);
-    this.blockBGroup.add(this.rakSepatuBlockBGroup);
-    this.blockBSecondFloorGroup.add(this.rakSepatuBlockBFloor2Group);
-
-    this.dispenserGroup.visible = false;
-    {
-      // Place dispenser group origin right on the dispenser on the front veranda/teras (so yellow ring & interaction sit on the dispenser, not at world 0,0,0!)
-      this.dispenserGroup.position.set(5.45, 0, -3.08);
-      const bodyMat = this.mat(0xf8fafc, 0.32);
-      const galonMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 });
-      this.addBox(0.36, 0.86, 0.36, 0, 0.56, 0, bodyMat, this.dispenserGroup);
-      this.addBox(0.28, 0.16, 0.04, 0, 0.76, 0.17, this.mat(0x1e293b, 0.5), this.dispenserGroup);
-      const galon = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.44, 10), galonMat);
-      galon.position.set(0, 1.21, 0);
-      this.dispenserGroup.add(galon);
-      tagInteractable(this.dispenserGroup, {
-        id: 'dispenser_galon',
-        kind: 'dispenser_galon',
-        label: 'Isi Ulang Galon Bersama',
-      });
-      this.scene.add(this.dispenserGroup);
-      this.interactables.push(this.dispenserGroup);
-    }
-
-    this.jemuranGroup.visible = false;
-    {
-      const jx = -6.75;
-      const jz = 1.65;
-      const metalMat = this.mat(0xcbd5e1, 0.28);
-      this.addBox(0.04, 1.15, 0.04, jx - 0.65, 0.58, jz, metalMat, this.jemuranGroup);
-      this.addBox(0.04, 1.15, 0.04, jx + 0.65, 0.58, jz, metalMat, this.jemuranGroup);
-      this.addBox(1.36, 0.035, 0.035, jx, 1.12, jz, metalMat, this.jemuranGroup);
-      this.addBox(1.36, 0.035, 0.035, jx, 0.82, jz, metalMat, this.jemuranGroup);
-      // 3 baju warna-warni dijemur
-      this.addBox(0.32, 0.42, 0.04, jx - 0.38, 0.90, jz, this.mat(0x3b82f6, 0.85), this.jemuranGroup);
-      this.addBox(0.32, 0.38, 0.04, jx, 0.92, jz, this.mat(0xf59e0b, 0.85), this.jemuranGroup);
-      this.addBox(0.32, 0.40, 0.04, jx + 0.38, 0.91, jz, this.mat(0x10b981, 0.85), this.jemuranGroup);
-      this.scene.add(this.jemuranGroup);
-    }
+  /** Upgrade murah awal (rak sepatu, keset, dispenser, jemuran) — isinya di `./cheapUpgradesBuilder.ts`. */
+  private buildCheapUpgrades(woodMat: THREE.Material, darkWoodMat: THREE.Material) {
+    buildCheapUpgradesGroup(
+      {
+        scene: this.scene,
+        interactables: this.interactables,
+        rakSepatuGroup: this.rakSepatuGroup,
+        rakSepatuFloor2Group: this.rakSepatuFloor2Group,
+        rakSepatuBlockBGroup: this.rakSepatuBlockBGroup,
+        rakSepatuBlockBFloor2Group: this.rakSepatuBlockBFloor2Group,
+        dispenserGroup: this.dispenserGroup,
+        jemuranGroup: this.jemuranGroup,
+        secondFloorGroup: this.secondFloorGroup,
+        blockBGroup: this.blockBGroup,
+        blockBSecondFloorGroup: this.blockBSecondFloorGroup,
+        mat: (color, roughness, map) => this.mat(color, roughness, map),
+        addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
+          this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
+      },
+      woodMat,
+      darkWoodMat
+    );
   }
 
   private buildGardenPonds(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material) {
@@ -2372,183 +2319,55 @@ export class KosWorld {
     );
   }
 
-  private buildLuxuryFacade(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material, steelMat: THREE.Material, marbleMat: THREE.Material, goldMat: THREE.Material, teakMat: THREE.Material, ledStripMat: THREE.Material) {
-    // 2. RENOVASI KOS MEWAH MODERN (sleek resort-style luxury architecture: full marble pillars, warm LED strips, designer planters, grand entrance!)
-    this.fasadMewahGroup.visible = false;
-    // Modern dark-slate architectural fascia + warm teak wood louvers + continuous warm LED strip!
-    this.addBox(12.8, 0.56, 0.22, 0, 3.05, -1.18, steelMat, this.fasadMewahGroup);
-    this.addBox(12.6, 0.07, 0.07, 0, 2.77, -1.08, ledStripMat, this.fasadMewahGroup);
-    this.addBox(12.8, 0.06, 0.24, 0, 3.34, -1.16, goldMat, this.fasadMewahGroup);
-    for (let sx = -5.8; sx <= 5.8; sx += 0.34) {
-      this.addBox(0.11, 0.44, 0.09, sx, 3.05, -1.06, teakMat, this.fasadMewahGroup);
-    }
-    // Full-height white marble pillars with gold capitals, base plinths & dual warm LED sconces!
-    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-      this.addBox(0.42, 2.9, 0.42, px, 1.52, -1.25, marbleMat, this.fasadMewahGroup);
-      this.addBox(0.48, 0.14, 0.48, px, 0.16, -1.25, steelMat, this.fasadMewahGroup);
-      this.addBox(0.46, 0.07, 0.46, px, 0.88, -1.25, goldMat, this.fasadMewahGroup);
-      this.addBox(0.46, 0.07, 0.46, px, 2.75, -1.25, goldMat, this.fasadMewahGroup);
-      // Warm architectural up/down LED wall sconce
-      this.addBox(0.13, 0.32, 0.14, px, 2.05, -1.01, steelMat, this.fasadMewahGroup);
-      const ledTop = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
-      ledTop.position.set(px, 2.22, -0.98);
-      this.fasadMewahGroup.add(ledTop);
-      const ledBot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
-      ledBot.position.set(px, 1.88, -0.98);
-      this.fasadMewahGroup.add(ledBot);
-    }
-    // Designer marble planter box on Blok A left veranda only (right side kept completely clear behind central pond!)
-    for (const px of [-4.0]) {
-      this.addBox(1.15, 0.44, 0.46, px, 0.28, -0.78, marbleMat, this.fasadMewahGroup);
-      this.addBox(1.18, 0.05, 0.48, px, 0.48, -0.78, goldMat, this.fasadMewahGroup);
-      this.colliders.push({
-        minX: px - 0.62,
-        maxX: px + 0.62,
-        minZ: -1.06,
-        maxZ: -0.5,
-        floor: 1,
-        requireFasadMewah: true,
-      });
-      for (const ox of [-0.32, 0, 0.32]) {
-        const bush = new THREE.Mesh(
-          new THREE.SphereGeometry(0.24, 12, 10),
-          this.mat(0x15803d, 0.7)
-        );
-        bush.position.set(px + ox, 0.64, -0.78);
-        bush.scale.set(1, 1.25, 0.9);
-        this.fasadMewahGroup.add(bush);
-      }
-    }
-    // Matching luxury white-marble pillars + gold trim + warm LED sconces for Lantai 2 (auto-shown when both Lantai 2 & Kos Mewah are active!)
-    this.floor2LuxPillars.visible = false;
-    const f2Y = 3.18;
-    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-      this.addBox(0.42, 2.95, 0.42, px, f2Y + 1.54, -1.25, marbleMat, this.floor2LuxPillars);
-      this.addBox(0.48, 0.14, 0.48, px, f2Y + 0.18, -1.25, steelMat, this.floor2LuxPillars);
-      this.addBox(0.46, 0.07, 0.46, px, f2Y + 0.92, -1.25, goldMat, this.floor2LuxPillars);
-      this.addBox(0.46, 0.07, 0.46, px, f2Y + 2.78, -1.25, goldMat, this.floor2LuxPillars);
-      this.addBox(0.13, 0.32, 0.14, px, f2Y + 2.05, -1.01, steelMat, this.floor2LuxPillars);
-      const ledTop2 = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
-      ledTop2.position.set(px, f2Y + 2.22, -0.98);
-      this.floor2LuxPillars.add(ledTop2);
-      const ledBot2 = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
-      ledBot2.position.set(px, f2Y + 1.88, -0.98);
-      this.floor2LuxPillars.add(ledBot2);
-    }
-    this.addBox(12.6, 0.07, 0.07, 0, f2Y + 2.96, -1.08, ledStripMat, this.floor2LuxPillars);
-    this.secondFloorGroup.add(this.floor2LuxPillars);
-    // Modern luxury dark-marble fence cap + grand illuminated gate pillars with gold bands
-    this.addBox(6.4, 0.14, 0.42, -4.8, 1.22, 5.9, steelMat, this.fasadMewahGroup);
-    this.addBox(6.4, 0.05, 0.44, -4.8, 1.3, 5.9, goldMat, this.fasadMewahGroup);
-    this.addBox(6.4, 0.14, 0.42, 4.8, 1.22, 5.9, steelMat, this.fasadMewahGroup);
-    this.addBox(6.4, 0.05, 0.44, 4.8, 1.3, 5.9, goldMat, this.fasadMewahGroup);
-    for (const gx of [-1.75, 1.75]) {
-      this.addBox(0.56, 2.35, 0.56, gx, 1.18, 5.9, marbleMat, this.fasadMewahGroup);
-      this.addBox(0.6, 0.08, 0.6, gx, 2.35, 5.9, goldMat, this.fasadMewahGroup);
-      const gateLamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.32), ledStripMat);
-      gateLamp.position.set(gx, 2.52, 5.9);
-      this.fasadMewahGroup.add(gateLamp);
-    }
-    // Luxury gold-trimmed residence board (dynamically updated with kosName!)
-    const resSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.6, 0.98),
-      new THREE.MeshBasicMaterial({ map: this.makeResidenceSignTexture(this.currentKosName), transparent: true })
+  /** Fasad Kos Mewah (pilar marmer, LED, planter, pagar gerbang, papan nama) — isinya di `./luxuryFacadeBuilder.ts`. */
+  private buildLuxuryFacade(steelMat: THREE.Material, marbleMat: THREE.Material, goldMat: THREE.Material, teakMat: THREE.Material, ledStripMat: THREE.Material) {
+    const self = this;
+    buildLuxuryFacadeGroup(
+      {
+        scene: this.scene,
+        colliders: this.colliders,
+        fasadMewahGroup: this.fasadMewahGroup,
+        floor2LuxPillars: this.floor2LuxPillars,
+        secondFloorGroup: this.secondFloorGroup,
+        get currentKosName() { return self.currentKosName; },
+        get resSignMesh() { return self.resSignMesh; },
+        set resSignMesh(v) { self.resSignMesh = v; },
+        makeResidenceSignTexture: (name) => this.makeResidenceSignTexture(name),
+        mat: (color, roughness, map) => this.mat(color, roughness, map),
+        addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
+          this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
+      },
+      steelMat,
+      marbleMat,
+      goldMat,
+      teakMat,
+      ledStripMat
     );
-    resSign.position.set(0, 3.38, -1.0);
-    this.resSignMesh = resSign;
-    this.fasadMewahGroup.add(resSign);
-    this.scene.add(this.fasadMewahGroup);
   }
 
-  private buildFloor2BlockA(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material, steelMat: THREE.Material, marbleMat: THREE.Material, goldMat: THREE.Material, teakMat: THREE.Material, ledStripMat: THREE.Material, floor2Y: number) {
-    // 3. LANTAI 2 (2nd Story: Balcony, Walkable Staircase, & Rooms 201–203)
-    this.secondFloorGroup.visible = false;
-    // 2nd-floor slab + balcony deck (shares starterVerandaMat so Kos Theme colors apply seamlessly)
-    const floor2DeckMat = this.starterVerandaMat ?? this.mat(0xe7e5e4, 0.78);
-    this.addBox(12.6, 0.22, 6.45, 0, floor2Y, -4.35, floor2DeckMat, this.secondFloorGroup);
-    // Landing bridge flush with 2nd-floor slab & Room 201 wall (zero gap!) + safety guard rails
-    this.addBox(1.88, 0.22, 2.48, -6.74, floor2Y, -2.35, floor2DeckMat, this.secondFloorGroup);
-    // Back safety railing on landing (flush with Room 201 front wall line)
-    this.addBox(1.75, 0.95, 0.08, -6.8, floor2Y + 0.52, -3.54, steelMat, this.secondFloorGroup);
-    // Left safety railing on landing
-    this.addBox(0.08, 0.95, 2.44, -7.62, floor2Y + 0.52, -2.34, steelMat, this.secondFloorGroup);
-    // Right safety railing on 2nd-floor balcony (hidden automatically once Blok B Lantai 2 skybridge connects!)
-    this.floor2RightRailMesh = this.addBox(0.08, 0.95, 2.35, 6.22, floor2Y + 0.52, -2.35, steelMat, this.secondFloorGroup);
-    // Outer side, rear, & divider walls for 2nd floor — full-depth cream exterior matching front facade uniformly!
-    this.addBox(0.22, 3.2, 7.25, -6.0, floor2Y + 1.65, -7.08, wallCream, this.secondFloorGroup);
-    this.addBox(0.22, 3.2, 7.25, 6.0, floor2Y + 1.65, -7.08, wallCream, this.secondFloorGroup);
-    this.addBox(12.22, 3.2, 0.18, 0, floor2Y + 1.65, -10.68, wallCream, this.secondFloorGroup);
-    this.addBox(0.18, 3.18, 4.0, -2.0, floor2Y + 1.65, -5.5, wallCream, this.secondFloorGroup);
-    this.addBox(0.18, 3.18, 4.0, 2.0, floor2Y + 1.65, -5.5, wallCream, this.secondFloorGroup);
-    // 2nd-floor veranda pillars, wooden knee-braces, stone wall plinth & sleek railing (open at left stair entrance)
-    const f2PlinthMat = this.mat(0x64748b, 0.88);
-    for (const [segMinX, segMaxX] of [
-      [-6.05, -4.62],
-      [-3.38, -0.62],
-      [0.62, 3.38],
-      [4.62, 6.05],
-    ] as const) {
-      const w = segMaxX - segMinX;
-      this.addBox(w, 0.22, 0.06, (segMinX + segMaxX) / 2, floor2Y + 0.25, -3.37, f2PlinthMat, this.secondFloorGroup, false, true);
-    }
-    this.addBox(12.24, 0.16, 0.2, 0, floor2Y + 3.06, -1.25, darkWoodMat, this.secondFloorGroup);
-    for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 3.1, 14), woodMat);
-      p.position.set(px, floor2Y + 1.6, -1.25);
-      this.floor2BasePillars.add(p);
-      this.addBox(0.32, 0.09, 0.32, px, floor2Y + 2.98, -1.25, darkWoodMat, this.floor2BasePillars, false, false);
-      for (const dir of [-1, 1] as const) {
-        if ((px === -6.0 && dir === -1) || (px === 6.0 && dir === 1)) continue;
-        const brace = this.addBox(0.36, 0.07, 0.075, px + dir * 0.2, floor2Y + 2.83, -1.25, darkWoodMat, this.floor2BasePillars, false, false);
-        brace.rotation.z = dir * 0.72;
-      }
-    }
-    this.secondFloorGroup.add(this.floor2BasePillars);
-    this.addBox(12.2, 0.08, 0.08, 0, floor2Y + 0.98, -1.22, darkWoodMat, this.secondFloorGroup);
-    this.addBox(12.2, 0.05, 0.05, 0, floor2Y + 0.52, -1.22, steelMat, this.secondFloorGroup);
-    for (let bx = -5.8; bx <= 5.8; bx += 0.65) {
-      this.addBox(0.05, 0.92, 0.05, bx, floor2Y + 0.5, -1.22, steelMat, this.secondFloorGroup);
-    }
-    // Realistic exterior staircase on the left side with side stringers, handrails & balusters on BOTH sides!
-    const railMat = this.mat(0x1f2937, 0.45);
-    const stairRunZ = 1.5 - 10 * 0.28; // -1.3
-    const stairRiseY = 0.22 + 10 * 0.295; // 3.17
-    const stairLen = Math.hypot(1.5 - stairRunZ + 0.35, stairRiseY);
-    const stairSlope = Math.atan2(stairRiseY, 1.5 - stairRunZ);
-    for (let s = 0; s < 11; s++) {
-      const sy = 0.22 + s * 0.295;
-      const sz = 1.5 - s * 0.28;
-      // Solid wooden step + dark riser flush with side wall (zero gap!)
-      this.addBox(1.56, 0.14, 0.36, -6.82, sy, sz, woodMat, this.secondFloorGroup);
-      this.addBox(1.52, 0.26, 0.06, -6.82, sy - 0.14, sz - 0.14, darkWoodMat, this.secondFloorGroup);
-      // Vertical handrail posts (balusters) on BOTH left (-7.58) and right (-6.04) sides every 2 steps
-      if (s % 2 === 0 || s === 10) {
-        this.addBox(0.06, 0.98, 0.06, -7.58, sy + 0.52, sz, railMat, this.secondFloorGroup);
-        this.addBox(0.06, 0.98, 0.06, -6.04, sy + 0.52, sz, railMat, this.secondFloorGroup);
-      }
-    }
-    // Sloped top handrails & side stringer beams on BOTH left and right sides!
-    [-7.58, -6.04].forEach((rx) => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, stairLen), darkWoodMat);
-      rail.position.set(rx, stairRiseY / 2 + 0.98, (1.5 + stairRunZ) / 2);
-      rail.rotation.x = stairSlope;
-      this.secondFloorGroup.add(rail);
-
-      const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, stairLen), railMat);
-      midRail.position.set(rx, stairRiseY / 2 + 0.54, (1.5 + stairRunZ) / 2);
-      midRail.rotation.x = stairSlope;
-      this.secondFloorGroup.add(midRail);
-
-      const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, stairLen), darkWoodMat);
-      stringer.position.set(rx, stairRiseY / 2 + 0.04, (1.5 + stairRunZ) / 2);
-      stringer.rotation.x = stairSlope;
-      this.secondFloorGroup.add(stringer);
-    });
-    // Build upstairs rooms 201, 202, 203 (indices 3, 4, 5) with floor-2 colliders!
-    [-4.0, 0.0, 4.0].forEach((cx, i) => {
-      this.buildRoomFrontAndInterior(cx, 3 + i, 201 + i, wallCream, woodMat, darkWoodMat, this.secondFloorGroup, floor2Y, true, 2, 'A');
-    });
-    this.scene.add(this.secondFloorGroup);
+  /** Lantai 2 Blok A (slab, balkon, pilar, tangga, kamar 201–203) — isinya di `./floor2Builder.ts`. */
+  private buildFloor2BlockA(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, steelMat: THREE.Material, floor2Y: number) {
+    const self = this;
+    buildFloor2BlockAGroup(
+      {
+        scene: this.scene,
+        secondFloorGroup: this.secondFloorGroup,
+        floor2BasePillars: this.floor2BasePillars,
+        get starterVerandaMat() { return self.starterVerandaMat; },
+        get floor2RightRailMesh() { return self.floor2RightRailMesh; },
+        set floor2RightRailMesh(v) { self.floor2RightRailMesh = v; },
+        mat: (color, roughness, map) => this.mat(color, roughness, map),
+        addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
+          this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
+        buildRoomFrontAndInterior: (cx, idx, roomNum, wc, wm, dwm, parent, baseY, addColliders, floor, block) =>
+          this.buildRoomFrontAndInterior(cx, idx, roomNum, wc, wm, dwm, parent, baseY, addColliders, floor, block),
+      },
+      wallCream,
+      woodMat,
+      darkWoodMat,
+      steelMat,
+      floor2Y
+    );
   }
 
   private buildBlockBExpansion(wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material, steelMat: THREE.Material, marbleMat: THREE.Material, goldMat: THREE.Material, teakMat: THREE.Material, ledStripMat: THREE.Material, floor2Y: number) {
@@ -3916,109 +3735,25 @@ export class KosWorld {
     this.elevatorDoorHoldTimer = 1.9;
   }
 
+  /** Lift kaca (shaft, pintu 2 lantai, kabin, landing) — isinya di `./elevatorBuilder.ts`. */
   private buildLuxuryElevator(floor2Y: number) {
-    const g = this.elevatorGroup;
-    g.visible = false;
-    g.position.set(7.25, 0, -4.05);
-    // Floor 1 tiled elevator lobby apron (covers grass cleanly between Blok A & Blok B porches)
-    const lobbyTileMat = this.mat(0xffffff, 0.3, makeWarmFloorTexture('#f5f2ec', '#eae4da', '#d6cec2', 4, 4));
-    this.addBox(2.95, 0.1, 3.45, 0, 0.05, 1.55, lobbyTileMat, g, false, true);
-    const frameMat = this.mat(0x1e293b, 0.35);
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.28, metalness: 0.65 });
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0xbae6fd,
-      roughness: 0.12,
-      metalness: 0.25,
-      transparent: true,
-      opacity: 0.34,
-    });
-    const doorMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.55 });
-    const ledWarm = new THREE.MeshStandardMaterial({
-      color: 0xfef08a,
-      emissive: 0xfacc15,
-      emissiveIntensity: 0.9,
-      roughness: 0.25,
-    });
-    const shaftH = floor2Y + 3.35;
-    for (const sx of [-0.96, 0.96]) {
-      for (const sz of [-0.82, 0.82]) {
-        this.addBox(0.14, shaftH, 0.14, sx, shaftH / 2, sz, frameMat, g);
-      }
-    }
-    this.addBox(2.08, 0.24, 1.8, 0, shaftH + 0.1, 0, frameMat, g);
-    this.addBox(2.12, 0.07, 1.84, 0, shaftH - 0.04, 0, goldMat, g);
-    this.addBox(1.92, shaftH, 0.12, 0, shaftH / 2, -0.82, frameMat, g);
-    this.addBox(0.05, shaftH - 0.2, 1.56, -0.96, shaftH / 2, 0, glassMat, g, false, false);
-    this.addBox(0.05, shaftH - 0.2, 1.56, 0.96, shaftH / 2, 0, glassMat, g, false, false);
-
-    const liftSignTex = makeCanvasTexture(220, 72, (ctx, w, h) => {
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 5;
-      ctx.strokeRect(4, 4, w - 8, h - 8);
-      ctx.fillStyle = '#fef08a';
-      ctx.font = 'bold 34px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('▲ LIFT ▼', w / 2, 48);
-    });
-    const liftSignMat = new THREE.MeshStandardMaterial({
-      map: liftSignTex,
-      emissive: 0xf59e0b,
-      emissiveIntensity: 0.25,
-      roughness: 0.35,
-    });
-
-    for (const f of [
-      { floor: 1 as const, baseY: 0, id: 'elevator_f1', label: 'Naik Lift ke Lantai 2' },
-      { floor: 2 as const, baseY: floor2Y, id: 'elevator_f2', label: 'Turun Lift ke Lantai 1' },
-    ]) {
-      this.addBox(2.04, 0.16, 1.8, 0, f.baseY + 0.08, 0, frameMat, g);
-      this.addBox(2.04, 0.28, 0.16, 0, f.baseY + 2.48, 0.82, frameMat, g);
-      this.addBox(1.56, 0.06, 0.18, 0, f.baseY + 2.34, 0.82, goldMat, g);
-      const doorL = this.addBox(0.68, 2.16, 0.07, -0.36, f.baseY + 1.24, 0.81, doorMat, g);
-      const doorR = this.addBox(0.68, 2.16, 0.07, 0.36, f.baseY + 1.24, 0.81, doorMat, g);
-      this.elevatorDoors.push({ floor: f.floor, baseY: f.baseY, doorL, doorR, open: 0 });
-      const panel = this.addBox(0.2, 0.38, 0.08, 0.84, f.baseY + 1.28, 0.88, frameMat, g);
-      this.addBox(0.08, 0.08, 0.04, 0.84, f.baseY + 1.35, 0.93, ledWarm, g, false, false);
-      this.addBox(0.08, 0.08, 0.04, 0.84, f.baseY + 1.21, 0.93, ledWarm, g, false, false);
-      const signFace = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.38), liftSignMat);
-      signFace.position.set(0, f.baseY + 2.52, 0.91);
-      g.add(signFace);
-
-      const info = { kind: 'elevator' as const, id: f.id, label: f.label };
-      tagInteractable(doorL, info);
-      tagInteractable(doorR, info);
-      tagInteractable(panel, info);
-      this.interactables.push(doorL, doorR, panel);
-    }
-
-    const cabin = new THREE.Group();
-    this.addBox(1.66, 0.14, 1.48, 0, 0.18, 0, goldMat, cabin);
-    this.addBox(1.66, 0.12, 1.48, 0, 2.26, 0, frameMat, cabin);
-    this.addBox(1.3, 0.05, 1.1, 0, 2.19, 0, ledWarm, cabin, false, false);
-    this.addBox(1.6, 2.02, 0.04, 0, 1.22, 0.72, glassMat, cabin, false, false);
-    g.add(cabin);
-    this.elevatorCabinGroup = cabin;
-
-    // Floor 2 connecting landing bridge from Blok A balcony to Elevator door (shown only before Blok B Lt.2 skybridge replaces it!)
-    this.addBox(2.55, 0.2, 2.0, -0.05, floor2Y + 0.08, 1.9, frameMat, this.liftFloor2LandingGroup);
-    this.addBox(2.55, 0.07, 0.07, -0.05, floor2Y + 1.0, 2.83, frameMat, this.liftFloor2LandingGroup);
-    this.addBox(2.48, 0.84, 0.04, -0.05, floor2Y + 0.54, 2.83, glassMat, this.liftFloor2LandingGroup, false, false);
-    this.addBox(0.07, 0.07, 2.0, 1.18, floor2Y + 1.0, 1.9, frameMat, this.liftFloor2LandingGroup);
-    this.addBox(0.04, 0.84, 1.92, 1.18, floor2Y + 0.54, 1.9, glassMat, this.liftFloor2LandingGroup, false, false);
-    g.add(this.liftFloor2LandingGroup);
-
-    this.scene.add(g);
-    this.colliders.push({
-      minX: 6.22,
-      maxX: 8.28,
-      minZ: -4.96,
-      maxZ: -3.14,
-      floor: 1,
-      requireBlockB: true,
-      requireLift: true,
-    });
+    const self = this;
+    buildLuxuryElevatorGroup(
+      {
+        scene: this.scene,
+        colliders: this.colliders,
+        interactables: this.interactables,
+        elevatorGroup: this.elevatorGroup,
+        liftFloor2LandingGroup: this.liftFloor2LandingGroup,
+        elevatorDoors: this.elevatorDoors,
+        get elevatorCabinGroup() { return self.elevatorCabinGroup; },
+        set elevatorCabinGroup(v) { self.elevatorCabinGroup = v; },
+        mat: (color, roughness, map) => this.mat(color, roughness, map),
+        addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
+          this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
+      },
+      floor2Y
+    );
   }
 
   private syncYardDecor3D(_state: GameState) {
@@ -5642,50 +5377,36 @@ export class KosWorld {
     }
   }
 
-  private updateQuestMarker(dt: number, elapsed: number, state: GameState) {
-    // Update bobbing 3D Quest Waypoint Marker (throttle target scan to 4Hz, keep 60fps smooth bobbing!)
-    if (this.questMarker) {
-      this.questTargetTimer -= dt;
-      if (this.questTargetTimer <= 0) {
-        this.questTargetTimer = 0.25;
-        let target: { x: number; y: number; z: number } | null = null;
-        const activeTrash = state.trashSpots.find((t) => t.active);
-        const brokenRoomIdx = state.rooms.findIndex((r) => r.lampBroken);
-        const claimedChaps = state.story?.claimedChapters ?? [];
-        const isEarlyTutorial = !claimedChaps.includes(1);
-        const bannerUnlocked = state.tenantsServed > 0 || state.rooms.some((r) => r.tenant !== null);
-        const hasEmptyRoomForBanner = state.rooms.some((r) => !r.tenant);
+  private _questMarkerHost: QuestMarkerHost | null = null;
 
-        if (state.ojolOrder?.active && state.ojolOrder.pickedUp && !state.ojolOrder.placedAtDoor) {
-          const rv = this.rooms[state.ojolOrder.roomIndex];
-          if (rv) target = { x: rv.centerX, y: rv.baseY + 2.55, z: -3.15 };
-        } else if (state.buDewiOrder && state.buDewiOrder.pickedUp && !state.buDewiOrder.placedAtDoor) {
-          const rv = this.rooms[state.buDewiOrder.roomIndex];
-          if (rv) target = { x: rv.centerX, y: rv.baseY + 2.55, z: -3.15 };
-        } else if (isEarlyTutorial && activeTrash) {
-          target = { x: activeTrash.x, y: 1.25, z: activeTrash.z };
-        } else if (isEarlyTutorial && brokenRoomIdx >= 0 && this.rooms[brokenRoomIdx]) {
-          const rv = this.rooms[brokenRoomIdx];
-          target = { x: rv.centerX + 0.72, y: rv.baseY + 2.35, z: -3.2 };
-        } else if (isEarlyTutorial && state.prospectiveTenant) {
-          target = { x: 1.45, y: 2.45, z: 3.85 };
-        } else if (!claimedChaps.includes(2) && bannerUnlocked && !state.bannerInstalled && hasEmptyRoomForBanner) {
-          target = { x: -3.6, y: 2.05, z: 5.75 };
-        }
-        this.cachedQuestTarget = target;
-      }
-      if (this.cachedQuestTarget) {
-        this.questMarker.visible = true;
-        this.questMarker.position.set(
-          this.cachedQuestTarget.x,
-          this.cachedQuestTarget.y + Math.sin(elapsed * 4.2) * 0.16,
-          this.cachedQuestTarget.z
-        );
-        this.questMarker.rotation.y = elapsed * 2.2;
-      } else {
-        this.questMarker.visible = false;
-      }
+  /** Penanda tugas 3D (logikanya di `./questMarkerSystem.ts`). */
+  private updateQuestMarker(dt: number, elapsed: number, state: GameState) {
+    let host = this._questMarkerHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get questMarker() {
+          return self.questMarker;
+        },
+        get rooms() {
+          return self.rooms;
+        },
+        get questTargetTimer() {
+          return self.questTargetTimer;
+        },
+        set questTargetTimer(v: number) {
+          self.questTargetTimer = v;
+        },
+        get cachedQuestTarget() {
+          return self.cachedQuestTarget;
+        },
+        set cachedQuestTarget(v) {
+          self.cachedQuestTarget = v;
+        },
+      };
+      this._questMarkerHost = host;
     }
+    updateQuestMarkerSystem(host, dt, elapsed, state);
   }
   private updateRoomCutaway(
     dt: number,

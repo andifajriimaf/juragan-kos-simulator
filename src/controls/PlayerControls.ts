@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AABB } from '../world/KosWorld';
 import { GameState, type CameraDistancePreset } from '../types';
-import { buildDepartureWaypoints, clampPlayerPosition, clampWalkArea } from '../world/walkArea';
+import { buildDepartureWaypoints, clampWalkArea } from '../world/walkArea';
 import { computeDesiredCamera, isInsideLaundryArea, type CameraMode, type CameraPose, type LaundryCamView } from './camera';
 import { cameraPresetZoom } from './cameraPresets';
 import {
@@ -14,11 +14,16 @@ import {
   zoomPhotoCamera as zoomPhotoCam,
   type PhotoCameraState,
 } from './photoCamera';
-import { resolvePlayerCollisions } from './collision';
-import { blockStairClipping, clampToUpperFloor, targetGroundY } from './floorGuards';
+import { targetGroundY } from './floorGuards';
 import { bindDesktopInput } from './desktopInput';
 import { bindTouchInput } from './touchInput';
 import { CinematicOrbit } from './cinematicOrbit';
+import {
+  advanceDepartureWalk,
+  applyPlayerMovement,
+  computeManualMoveVelocity,
+  type MoveVelocity,
+} from './playerMovement';
 
 export type { CameraMode } from './camera';
 
@@ -34,8 +39,9 @@ export class PlayerControls {
   public isoPitch = 0.66; // 0.36 (low) .. 1.12 (high)
   public wasDragging = false; // true after drag so click-to-walk doesn't fire accidentally
   public laundryCamView: LaundryCamView = 'free';
-  private autoYawTarget: number | null = null;
-  private autoPitchTarget: number | null = null;
+  /** Target auto-align kamera (dibaca/ditulis oleh `./cameraAutoAlign.ts`). */
+  public autoYawTarget: number | null = null;
+  public autoPitchTarget: number | null = null;
   /** Preset jarak kamera aktif (dekat/sedang/lebar); jaraknya meluncur halus ke target. */
   public cameraPreset: CameraDistancePreset = 'sedang';
   private zoomTarget: number | null = null;
@@ -43,8 +49,8 @@ export class PlayerControls {
   public readonly photo: PhotoCameraState = createPhotoCameraState();
 
   private playerRoot: THREE.Group;
-  private onWalkState: (walking: boolean) => void;
-  private keys = new Set<string>();
+  public readonly onWalkState: (walking: boolean) => void;
+  public readonly keys = new Set<string>();
   private domElement: HTMLElement;
 
   public charFacingYaw = Math.PI;
@@ -52,11 +58,11 @@ export class PlayerControls {
   private smoothLookTarget = new THREE.Vector3(0, 1.0, 2.0);
   /** Sorotan kamera sinematik saat konstruksi (logikanya di `./cinematicOrbit.ts`). */
   private readonly cinematic = new CinematicOrbit();
-  private walkTarget: THREE.Vector3 | null = null;
+  public walkTarget: THREE.Vector3 | null = null;
 
   // Touch joystick & look state (iOS / Android)
-  private joyX = 0;
-  private joyY = 0;
+  public joyX = 0;
+  public joyY = 0;
   private isTouchDevice = false;
 
   public isSitting = false;
@@ -65,12 +71,14 @@ export class PlayerControls {
   public canSprint = true;
   /** Kunci gerak sementara (misal selama animasi menyapu sampah). */
   public movementLocked = false;
-  private departureWaypoints: { x: number; z: number }[] = [];
-  private onDepartureDone: (() => void) | null = null;
-  private lastTrafficWarnTime = -10;
-  private readonly playerRadius = 0.3;
-  private readonly moveSpeed = 4.6;
+  public departureWaypoints: { x: number; z: number }[] = [];
+  public onDepartureDone: (() => void) | null = null;
+  public lastTrafficWarnTime = -10;
+  public readonly playerRadius = 0.3;
+  public readonly moveSpeed = 4.6;
   private inputAbort = new AbortController();
+  /** Vektor kecepatan scratch untuk logika gerak (tanpa alokasi per frame). */
+  private readonly moveVec: MoveVelocity = { vx: 0, vz: 0, movingSpeed: 0 };
 
   constructor(
     camera: THREE.PerspectiveCamera,
@@ -121,8 +129,8 @@ export class PlayerControls {
   }
 
   /** Apakah lahan Blok B & lahan Laundry sebelah kanan sudah aktif; disinkronkan dari `update(state)` tiap frame. */
-  private hasBlockB = false;
-  private hasLaundryLot = false;
+  public hasBlockB = false;
+  public hasLaundryLot = false;
 
   public setWalkTarget(x: number, z: number) {
     this.standUpForward();
@@ -401,9 +409,9 @@ export class PlayerControls {
     isTrafficBlocking?: (x: number, z: number) => boolean,
     onTrafficWarning?: () => void
   ) {
-    let vx = 0;
-    let vz = 0;
-    let movingSpeed = 0;
+    this.moveVec.vx = 0;
+    this.moveVec.vz = 0;
+    this.moveVec.movingSpeed = 0;
     // Sinkronkan tiap frame (bukan hanya saat bergerak!) supaya tap-to-walk pertama setelah
     // memuat save atau membeli Lahan Blok B sudah memakai batas area yang benar.
     this.hasBlockB = Boolean(state.upgrades.lahan_baru);
@@ -415,221 +423,27 @@ export class PlayerControls {
     }
 
     if (this.departureWaypoints.length > 0) {
-      const wp = this.departureWaypoints[0];
-      const dx = wp.x - this.playerPos.x;
-      const dz = wp.z - this.playerPos.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist < 0.35) {
-        this.departureWaypoints.shift();
-        if (this.departureWaypoints.length === 0 && this.onDepartureDone) {
-          const cb = this.onDepartureDone;
-          this.onDepartureDone = null;
-          this.onWalkState(false);
-          cb();
-          return;
-        }
-      } else {
-        const step = Math.min(dist, this.moveSpeed * 1.15 * dt);
-        vx = (dx / dist) * step;
-        vz = (dz / dist) * step;
-        this.playerPos.x += vx;
-        this.playerPos.z += vz;
-        movingSpeed = 1;
-        const targetFacing = Math.atan2(vx, vz);
-        let diff = targetFacing - this.charFacingYaw;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        this.charFacingYaw += diff * Math.min(1, dt * 13);
-      }
+      if (advanceDepartureWalk(this, dt, this.moveVec)) return;
     } else if (this.movementLocked) {
       this.walkTarget = null;
       this.isSprinting = false;
       this.onWalkState(false);
     } else if (this.enabled) {
-      const move = this.computeManualMoveVelocity(dt, state);
-      vx = move.vx;
-      vz = move.vz;
-      movingSpeed = move.movingSpeed;
-      this.applyPlayerMovement(dt, elapsed, colliders, state, vx, vz, movingSpeed, isTrafficBlocking, onTrafficWarning);
+      const move = computeManualMoveVelocity(this, dt, state, this.moveVec);
+      applyPlayerMovement(
+        this,
+        dt,
+        elapsed,
+        colliders,
+        state,
+        move.vx,
+        move.vz,
+        move.movingSpeed,
+        isTrafficBlocking,
+        onTrafficWarning
+      );
     }
-    this.syncPlayerGroundAndCamera(dt, state, movingSpeed);
-  }
-
-  private computeManualMoveVelocity(dt: number, state: GameState): { vx: number; vz: number; movingSpeed: number } {
-    let vx = 0;
-    let vz = 0;
-    let movingSpeed = 0;
-      let forward = 0;
-      let strafe = 0;
-      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) forward += 1;
-      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) forward -= 1;
-      if (this.keys.has('KeyD') || (this.cameraMode === 'isometric' && this.keys.has('ArrowRight'))) strafe += 1;
-      if (this.keys.has('KeyA') || (this.cameraMode === 'isometric' && this.keys.has('ArrowLeft'))) strafe -= 1;
-
-      this.updateCameraAutoAlign(dt);
-      forward -= this.joyY;
-      strafe += this.joyX;
-
-      // PUBG-style Auto-Sprint lock: hands-free forward run when idle, or sprint in any 360° direction you steer!
-      if (this.sprintLocked) {
-        const pullBackIn3p =
-          this.cameraMode !== 'isometric' &&
-          (forward < -0.25 || this.keys.has('KeyS') || this.keys.has('ArrowDown'));
-        if (!this.canSprint || pullBackIn3p) {
-          this.sprintLocked = false;
-        } else if (Math.hypot(forward, strafe) < 0.08) {
-          forward = 1;
-        }
-      }
-
-      const shiftHeld = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-      const wantsSprint = this.canSprint && !this.isSitting && (shiftHeld || this.sprintLocked);
-
-      const inputLen = Math.hypot(forward, strafe);
-      if (inputLen > 0.05) {
-        this.standUpForward();
-        this.walkTarget = null;
-        if (inputLen > 1) {
-          forward /= inputLen;
-          strafe /= inputLen;
-        }
-        const activeSpeed = wantsSprint ? this.moveSpeed * 1.38 : this.moveSpeed;
-        this.isSprinting = wantsSprint;
-        if (this.isInsideLaundry(state) && this.laundryCamView !== 'free') {
-          // Align WASD / joystick directly to the active Laundry camera angle
-          let fwdX = 0;
-          let fwdZ = -1;
-          if (this.laundryCamView === 'overview') {
-            fwdX = 0.54;
-            fwdZ = -0.84;
-          } else if (this.laundryCamView === 'counter') {
-            fwdX = 0;
-            fwdZ = 1;
-          } else if (this.laundryCamView === 'machines') {
-            fwdX = 0;
-            fwdZ = -1;
-          } else if (this.laundryCamView === 'ironing') {
-            fwdX = 1;
-            fwdZ = 0;
-          }
-          const rightX = -fwdZ;
-          const rightZ = fwdX;
-          vx = (fwdX * forward + rightX * strafe) * activeSpeed * dt;
-          vz = (fwdZ * forward + rightZ * strafe) * activeSpeed * dt;
-        } else if (this.cameraMode === 'isometric') {
-          // Move aligned to current rotated isometric camera yaw (works inside Laundry 360° POV too!)
-          const fwdX = -Math.sin(this.isoYaw);
-          const fwdZ = -Math.cos(this.isoYaw);
-          const rightX = -fwdZ;
-          const rightZ = fwdX;
-          vx = (fwdX * forward + rightX * strafe) * activeSpeed * dt;
-          vz = (fwdZ * forward + rightZ * strafe) * activeSpeed * dt;
-        } else {
-          const sin = Math.sin(this.yaw);
-          const cos = Math.cos(this.yaw);
-          vx = (-sin * forward + cos * strafe) * activeSpeed * dt;
-          vz = (-cos * forward - sin * strafe) * activeSpeed * dt;
-        }
-        movingSpeed = Math.min(1, inputLen);
-      } else if (this.walkTarget) {
-        // Click/Tap-to-walk smoothly!
-        const dx = this.walkTarget.x - this.playerPos.x;
-        const dz = this.walkTarget.z - this.playerPos.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 0.25) {
-          this.walkTarget = null;
-          this.isSprinting = false;
-        } else {
-          const activeSpeed = wantsSprint ? this.moveSpeed * 1.38 : this.moveSpeed;
-          this.isSprinting = wantsSprint;
-          const step = Math.min(dist, activeSpeed * dt);
-          vx = (dx / dist) * step;
-          vz = (dz / dist) * step;
-          movingSpeed = 1;
-        }
-      } else {
-        this.isSprinting = false;
-      }
-    return { vx, vz, movingSpeed };
-  }
-
-  private updateCameraAutoAlign(dt: number): void {
-      if (this.autoYawTarget !== null) {
-        const curYaw = this.cameraMode === 'isometric' ? this.isoYaw : this.yaw;
-        let diff = this.autoYawTarget - curYaw;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        const step = diff * Math.min(1, dt * 6.5);
-        if (this.cameraMode === 'isometric') this.isoYaw += step;
-        else this.yaw += step;
-        if (Math.abs(diff) < 0.02) {
-          if (this.cameraMode === 'isometric') this.isoYaw = this.autoYawTarget;
-          else this.yaw = this.autoYawTarget;
-          this.autoYawTarget = null;
-        }
-      }
-      if (this.autoPitchTarget !== null && this.cameraMode === 'isometric') {
-        const pDiff = this.autoPitchTarget - this.isoPitch;
-        this.isoPitch += pDiff * Math.min(1, dt * 6.5);
-        if (Math.abs(pDiff) < 0.015) {
-          this.isoPitch = this.autoPitchTarget;
-          this.autoPitchTarget = null;
-        }
-      }
-
-      if (this.cameraMode === 'isometric') {
-        if (this.keys.has('KeyQ')) this.isoYaw -= 1.8 * dt;
-        if (this.keys.has('KeyR')) this.isoYaw += 1.8 * dt;
-      } else {
-        if (this.keys.has('ArrowLeft')) this.yaw += 2.0 * dt;
-        if (this.keys.has('ArrowRight')) this.yaw -= 2.0 * dt;
-      }
-  }
-
-  private applyPlayerMovement(dt: number, elapsed: number, colliders: AABB[], state: GameState, vx: number, vz: number, movingSpeed: number, isTrafficBlocking?: (x: number, z: number) => boolean, onTrafficWarning?: () => void): void {
-      if (movingSpeed > 0.02) {
-        const curX = this.playerPos.x;
-        const curZ = this.playerPos.z;
-        const nextX = curX + vx;
-        const nextZ = curZ + vz;
-        // Let Juragan step onto the road so approaching vehicles brake & shout omelan, while solid vehicle AABBs block walking through any car/motorbike!
-        if (
-          isTrafficBlocking &&
-          nextZ >= 7.7 &&
-          nextZ <= 14.65 &&
-          isTrafficBlocking(nextX, nextZ) &&
-          elapsed - this.lastTrafficWarnTime > 2.6
-        ) {
-          this.lastTrafficWarnTime = elapsed;
-          onTrafficWarning?.();
-        }
-        this.playerPos.x = nextX;
-        this.playerPos.z = nextZ;
-        resolvePlayerCollisions(this.playerPos, this.playerRadius, colliders, state);
-
-        const walk = clampPlayerPosition(this.playerPos.x, this.playerPos.z, curZ, this.hasBlockB, this.hasLaundryLot);
-        this.playerPos.x = walk.x;
-        this.playerPos.z = walk.z;
-
-        clampToUpperFloor(this.playerPos, state);
-
-        // Cancel tap-to-walk if collision or world/balcony boundary stopped forward progress (prevents walking in place)
-        if (this.walkTarget) {
-          const movedDist = Math.hypot(this.playerPos.x - curX, this.playerPos.z - curZ);
-          const intendedDist = Math.hypot(vx, vz);
-          if (intendedDist > 0.001 && movedDist < intendedDist * 0.15) {
-            this.walkTarget = null;
-          }
-        }
-
-        blockStairClipping(this.playerPos, curX, curZ, state);
-
-        const targetFacing = Math.atan2(vx, vz);
-        let diff = targetFacing - this.charFacingYaw;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        this.charFacingYaw += diff * Math.min(1, dt * 13);
-      }
+    this.syncPlayerGroundAndCamera(dt, state, this.moveVec.movingSpeed);
   }
 
   /** Luncurkan isoZoom ke target preset dengan halus (hanya angka, tanpa alokasi). */
