@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { AABB } from './KosWorld';
 import { makeCanvasTexture, tagInteractable } from './kosUtils';
 import { LAUNDRY_LOT } from './laundryBounds';
-import { makeBrickTexture, makeWallTexture, makeWarmFloorTexture, makeWoodTexture } from './stylized';
+import { makeAbandonedBrickTexture, makeBrickTexture, makeWallTexture, makeWarmFloorTexture, makeWoodTexture } from './stylized';
 import { getPropTexture } from './propTextures';
 
 export interface BlockBExpansionHost {
@@ -21,6 +21,9 @@ export interface BlockBExpansionHost {
   readonly blockBRoof: THREE.Group;
   readonly sideBusinessGroup: THREE.Group;
   exteriorFenceMat: THREE.MeshStandardMaterial | null;
+  gatePillarMat: THREE.MeshStandardMaterial | null;
+  gatePillarCleanTex: THREE.Texture | null;
+  gatePillarAbandonedTex: THREE.Texture | null;
   readonly starterVerandaMat: THREE.MeshStandardMaterial | null;
   yardBMat: THREE.MeshStandardMaterial | null;
   blockBRoofFasciaMat: THREE.MeshStandardMaterial | null;
@@ -360,7 +363,7 @@ export function buildBlockBExpansionGroup(
 
   // Matching Front Fence (with Gate opening) + Right Perimeter Fence for Blok B — unified with Blok A!
   if (!host.exteriorFenceMat) {
-    host.exteriorFenceMat = host.mat(0xf0dfd0, 0.86, makeWallTexture());
+    host.exteriorFenceMat = host.mat(0xf0dfd0, 0.86, makeWallTexture(), true);
   }
   const fenceMatB = host.exteriorFenceMat;
   const fenceCapMatB = new THREE.MeshStandardMaterial({
@@ -370,7 +373,16 @@ export function buildBlockBExpansionGroup(
     map: getPropTexture('brushedSteel'),
   });
   const fencePlinthMatB = host.mat(0x64748b, 0.88);
-  const brickMatB = host.mat(0xffffff, 0.84, makeBrickTexture());
+  if (!host.gatePillarAbandonedTex) {
+    host.gatePillarAbandonedTex = makeAbandonedBrickTexture();
+  }
+  if (!host.gatePillarCleanTex) {
+    host.gatePillarCleanTex = makeBrickTexture();
+  }
+  if (!host.gatePillarMat) {
+    host.gatePillarMat = host.mat(0xb8aea0, 0.94, host.gatePillarAbandonedTex, true);
+  }
+  const brickMatB = host.gatePillarMat;
   const rosterFrameB = host.mat(0x78716c, 0.85);
   const rosterVoidB = host.mat(0x334155, 0.92);
   const sconceIronB = new THREE.MeshStandardMaterial({

@@ -7,6 +7,7 @@ import type { GameState } from '../types';
 import { EXTERIOR_PAINT_CATALOG, KOS_THEME_CATALOG } from '../data/data';
 import { getKosRoofTexture, getKosWallTexture } from './stylized';
 import { getPatternNormalTexture, getPatternRoughnessTexture } from './textureNormals';
+import { syncGatePillarMaterial } from './gatePillarProgression';
 import { setRoofAccentTheme, type RoofAccentTiles } from './roofAccentTiles';
 import { blockBRoofTrimFor } from './blockBRoofTrim';
 import { LAUNDRY_LOT } from './laundryBounds';
@@ -80,6 +81,9 @@ export interface LayoutFacadeSyncHost {
   readonly starterWallMat: THREE.MeshStandardMaterial | null;
   readonly starterAbandonedWallTex: THREE.Texture | null;
   readonly exteriorFenceMat: THREE.MeshStandardMaterial | null;
+  readonly gatePillarMat: THREE.MeshStandardMaterial | null;
+  readonly gatePillarCleanTex: THREE.Texture | null;
+  readonly gatePillarAbandonedTex: THREE.Texture | null;
   readonly starterVerandaMat: THREE.MeshStandardMaterial | null;
   readonly starterCleanVerandaTex: THREE.Texture | null;
   readonly starterAbandonedVerandaTex: THREE.Texture | null;
@@ -181,6 +185,16 @@ export function syncLayoutFacadeState(host: LayoutFacadeSyncHost, state: GameSta
     if (targetFenceMap) swapFacadeTexture(host.exteriorFenceMat, targetFenceMap);
     host.exteriorFenceMat.color.setHex(
       activeTheme ? activeTheme.wallHex : extPaint ? extPaint.hex : hasLuxFacade ? 0xf8fafc : 0xf0dfd0
+    );
+  }
+  if (host.gatePillarMat) {
+    syncGatePillarMaterial(
+      host.gatePillarMat,
+      host.gatePillarCleanTex,
+      host.gatePillarAbandonedTex,
+      isCleanedUp,
+      activeTheme?.id,
+      swapFacadeTexture
     );
   }
   if (host.starterVerandaMat) {

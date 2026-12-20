@@ -313,6 +313,9 @@ export class KosWorld {
   private starterWallMat: THREE.MeshStandardMaterial | null = null;
   private starterAbandonedWallTex: THREE.Texture | null = null;
   private exteriorFenceMat: THREE.MeshStandardMaterial | null = null;
+  private gatePillarMat: THREE.MeshStandardMaterial | null = null;
+  private gatePillarCleanTex: THREE.Texture | null = null;
+  private gatePillarAbandonedTex: THREE.Texture | null = null;
   private starterVerandaMat: THREE.MeshStandardMaterial | null = null;
   private starterCleanVerandaTex: THREE.Texture | null = null;
   private starterAbandonedVerandaTex: THREE.Texture | null = null;
@@ -2269,6 +2272,12 @@ export class KosWorld {
         sideBusinessGroup: this.sideBusinessGroup,
         get exteriorFenceMat() { return self.exteriorFenceMat; },
         set exteriorFenceMat(v) { self.exteriorFenceMat = v; self.addRainWetExt(v); },
+        get gatePillarMat() { return self.gatePillarMat; },
+        set gatePillarMat(v) { self.gatePillarMat = v; self.addRainWetExt(v); },
+        get gatePillarCleanTex() { return self.gatePillarCleanTex; },
+        set gatePillarCleanTex(v) { self.gatePillarCleanTex = v; },
+        get gatePillarAbandonedTex() { return self.gatePillarAbandonedTex; },
+        set gatePillarAbandonedTex(v) { self.gatePillarAbandonedTex = v; },
         starterVerandaMat: this.starterVerandaMat,
         get yardBMat() { return self.yardBMat; },
         set yardBMat(v) { self.yardBMat = v; },
@@ -2324,6 +2333,12 @@ export class KosWorld {
       currentKosName: this.currentKosName,
       get exteriorFenceMat() { return self.exteriorFenceMat; },
       set exteriorFenceMat(v) { self.exteriorFenceMat = v; self.addRainWetExt(v); },
+      get gatePillarMat() { return self.gatePillarMat; },
+      set gatePillarMat(v) { self.gatePillarMat = v; self.addRainWetExt(v); },
+      get gatePillarCleanTex() { return self.gatePillarCleanTex; },
+      set gatePillarCleanTex(v) { self.gatePillarCleanTex = v; },
+      get gatePillarAbandonedTex() { return self.gatePillarAbandonedTex; },
+      set gatePillarAbandonedTex(v) { self.gatePillarAbandonedTex = v; },
       get rightFenceMesh() { return self.rightFenceMesh; },
       set rightFenceMesh(v) { self.rightFenceMesh = v; },
       get gateSignMesh() { return self.gateSignMesh; },
@@ -2334,7 +2349,7 @@ export class KosWorld {
       set gateBannerMesh(v) { self.gateBannerMesh = v; },
       get gateBannerPlaceholder() { return self.gateBannerPlaceholder; },
       set gateBannerPlaceholder(v) { self.gateBannerPlaceholder = v; },
-      mat: (c, r, m) => this.mat(c, r, m),
+      mat: (c, r, m, mutable?: boolean) => this.mat(c, r, m, mutable),
       addBox: (w, h, d, x, y, z, mat, parent, cs, rs) => this.addBox(w, h, d, x, y, z, mat, parent, cs, rs),
       makeGateSignTexture: (name) => this.makeGateSignTexture(name),
     });
@@ -2506,6 +2521,9 @@ export class KosWorld {
         get starterWallMat() { return self.starterWallMat; },
         get starterAbandonedWallTex() { return self.starterAbandonedWallTex; },
         get exteriorFenceMat() { return self.exteriorFenceMat; },
+        get gatePillarMat() { return self.gatePillarMat; },
+        get gatePillarCleanTex() { return self.gatePillarCleanTex; },
+        get gatePillarAbandonedTex() { return self.gatePillarAbandonedTex; },
         get starterVerandaMat() { return self.starterVerandaMat; },
         get starterCleanVerandaTex() { return self.starterCleanVerandaTex; },
         get starterAbandonedVerandaTex() { return self.starterAbandonedVerandaTex; },
@@ -4639,6 +4657,10 @@ export class KosWorld {
     this.normalScaleCache.clear();
     this.vipBedFloorTex?.dispose();
     this.vipBedFloorTex = null;
+    this.gatePillarCleanTex?.dispose();
+    this.gatePillarCleanTex = null;
+    this.gatePillarAbandonedTex?.dispose();
+    this.gatePillarAbandonedTex = null;
     disposeRoomSurfaceTextures();
     disposePatternTextures();
     this.interactables.length = 0;
