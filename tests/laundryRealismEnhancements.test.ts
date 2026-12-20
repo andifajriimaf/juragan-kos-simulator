@@ -131,16 +131,22 @@ test('stepLaundryRealismEffects menyalakan bungkusan rak pickup, uap pooled, & k
   const fan = new THREE.Group();
   const steamGeo = new THREE.PlaneGeometry(0.2, 0.2);
   const ironMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 });
-  const dryerMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 });
+  const dryerMat0 = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 });
+  const dryerMat1 = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 });
+  const dryerMat2 = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 });
   const ironMesh = new THREE.Mesh(steamGeo, ironMat);
-  const dryerMesh = new THREE.Mesh(steamGeo, dryerMat);
+  const dryerMesh0 = new THREE.Mesh(steamGeo, dryerMat0);
+  const dryerMesh1 = new THREE.Mesh(steamGeo, dryerMat1);
+  const dryerMesh2 = new THREE.Mesh(steamGeo, dryerMat2);
   refs.interiorLight = light;
   refs.pendantMats.push(pendantMat);
   refs.openSignMat = openMat;
   refs.outdoorAcFan = fan;
   refs.steamPuffs.push(
     { mesh: ironMesh, material: ironMat, baseX: 4, baseY: 1.2, baseZ: -2, phase: 0.2, kind: 'iron' },
-    { mesh: dryerMesh, material: dryerMat, baseX: 0.5, baseY: 2.1, baseZ: -2.9, phase: 0.4, kind: 'dryer' }
+    { mesh: dryerMesh0, material: dryerMat0, baseX: -0.65, baseY: 2.1, baseZ: -2.9, phase: 0.1, kind: 'dryer', machineIndex: 0 },
+    { mesh: dryerMesh1, material: dryerMat1, baseX: 0.45, baseY: 2.1, baseZ: -2.9, phase: 0.4, kind: 'dryer', machineIndex: 1 },
+    { mesh: dryerMesh2, material: dryerMat2, baseX: 1.55, baseY: 2.1, baseZ: -2.9, phase: 0.7, kind: 'dryer', machineIndex: 2 }
   );
 
   const laundry = makeSampleLaundry(['drying', 'done', 'idle'], ['waiting_pickup']);
@@ -149,15 +155,19 @@ test('stepLaundryRealismEffects menyalakan bungkusan rak pickup, uap pooled, & k
   const visibleCount = refs.pickupBundles.filter((b) => b.visible).length;
   assert.equal(visibleCount, 5);
   assert.equal(ironMesh.visible, true);
-  assert.equal(dryerMesh.visible, true);
-  assert.ok(dryerMesh.position.y > 2.1);
+  assert.equal(dryerMesh0.visible, true);
+  assert.equal(dryerMesh1.visible, false);
+  assert.equal(dryerMesh2.visible, false);
+  assert.ok(dryerMesh0.position.y > 2.1);
   assert.ok(fan.rotation.x > 0);
   assert.ok(light.intensity > 1.3);
   assert.ok(openMat.emissiveIntensity > 1.0);
 
   steamGeo.dispose();
   ironMat.dispose();
-  dryerMat.dispose();
+  dryerMat0.dispose();
+  dryerMat1.dispose();
+  dryerMat2.dispose();
   pendantMat.dispose();
   openMat.dispose();
 });

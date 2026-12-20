@@ -32,6 +32,7 @@ export interface LaundrySteamPuffRef {
   readonly baseZ: number;
   readonly phase: number;
   readonly kind: 'iron' | 'dryer';
+  readonly machineIndex?: number;
 }
 
 export interface LaundryRealismRefs {
@@ -484,16 +485,24 @@ export function buildLaundryInteriorDetails(
     g.add(jGrp);
   }
 
-  // 2. Pool 6 puff uap setrika & pengering (shared PlaneGeometry + shared texture, zero-alloc di update)
+  // 2. Pool 7 puff uap setrika & pengering (shared PlaneGeometry + shared texture, zero-alloc di update)
   const steamGeo = new THREE.PlaneGeometry(0.28, 0.28);
   const steamTex = makeSteamPuffTexture();
-  const steamSpots: readonly { x: number; y: number; z: number; kind: 'iron' | 'dryer'; phase: number }[] = [
+  const steamSpots: readonly {
+    x: number;
+    y: number;
+    z: number;
+    kind: 'iron' | 'dryer';
+    phase: number;
+    machineIndex?: number;
+  }[] = [
     { x: 4.18, y: 1.18, z: -2.02, kind: 'iron', phase: 0.0 },
     { x: 4.22, y: 1.18, z: -2.14, kind: 'iron', phase: 0.5 },
     { x: 4.18, y: 1.18, z: -0.22, kind: 'iron', phase: 0.25 },
     { x: 4.22, y: 1.18, z: -0.34, kind: 'iron', phase: 0.75 },
-    { x: 0.45, y: 2.08, z: -2.92, kind: 'dryer', phase: 0.15 },
-    { x: 1.55, y: 2.08, z: -2.92, kind: 'dryer', phase: 0.65 },
+    { x: -0.65, y: 2.08, z: -2.92, kind: 'dryer', phase: 0.1, machineIndex: 0 },
+    { x: 0.45, y: 2.08, z: -2.92, kind: 'dryer', phase: 0.45, machineIndex: 1 },
+    { x: 1.55, y: 2.08, z: -2.92, kind: 'dryer', phase: 0.8, machineIndex: 2 },
   ];
   for (const spot of steamSpots) {
     const material = new THREE.MeshBasicMaterial({
@@ -515,6 +524,7 @@ export function buildLaundryInteriorDetails(
       baseZ: spot.z,
       phase: spot.phase,
       kind: spot.kind,
+      machineIndex: spot.machineIndex,
     });
   }
 }
@@ -557,7 +567,7 @@ export function stepLaundryRealismEffects(
     if (laundry) {
       for (let i = 0; i < laundry.machines.length; i++) {
         const s = laundry.machines[i].status;
-        if (s === 'drying' || s === 'done') anyDrying = true;
+        if (s === 'drying') anyDrying = true;
         if (s !== 'idle') anyActiveOrder = true;
       }
       if (!anyActiveOrder && laundry.customers.length > 0) anyActiveOrder = true;
@@ -565,7 +575,12 @@ export function stepLaundryRealismEffects(
     const ironSteamActive = lighting.outdoorAcFanSpeed > 0 && (anyActiveOrder || Boolean(laundry?.held));
     for (let i = 0; i < refs.steamPuffs.length; i++) {
       const p = refs.steamPuffs[i];
-      const active = p.kind === 'dryer' ? anyDrying : ironSteamActive;
+      const active =
+        p.kind === 'dryer'
+          ? p.machineIndex !== undefined
+            ? laundry?.machines[p.machineIndex]?.status === 'drying'
+            : anyDrying
+          : ironSteamActive;
       p.mesh.visible = active;
       if (!active) continue;
       const t = (elapsed * 0.55 + p.phase) % 1;
