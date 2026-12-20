@@ -110,16 +110,11 @@ class TouchInputBinder {
       this.joyActivated = true;
       this.host.wasDragging = true;
       const clamped = clampFloatingJoyOrigin(this.joyOriginX, this.joyOriginY, pt.w, pt.h);
-      this.joyOriginX = clamped.x;
-      this.joyOriginY = clamped.y;
-      dx = pt.x - this.joyOriginX;
-      dy = pt.y - this.joyOriginY;
-      this.showFloatingJoy(this.joyOriginX, this.joyOriginY);
+      this.showFloatingJoy(clamped.x, clamped.y);
     }
-    const clampedDist = Math.hypot(dx, dy);
-    if (clampedDist > 56) {
-      dx = (dx / clampedDist) * 56;
-      dy = (dy / clampedDist) * 56;
+    if (dist > 56) {
+      dx = (dx / dist) * 56;
+      dy = (dy / dist) * 56;
     }
     this.host.setJoystick(dx / 56, dy / 56);
     this.host.clearWalkTarget();
