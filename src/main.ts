@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
+import { LeftLotZone } from './world/sideZone/leftLotScene';
 import { getSeasonForDay, pickWeatherForSeason } from './game/core/seasons.ts';
 import {
   CameraDistancePreset,
@@ -294,6 +295,10 @@ class JuraganKosGame {
   private timer = new THREE.Timer();
 
   private currentTarget: InteractableInfo | null = null;
+  private activeZone: 'kos' | 'left_lot' = 'kos';
+  private leftLotZone: LeftLotZone | null = null;
+  private zoneTransitioning = false;
+  private elZoneFade: HTMLDivElement | null = null;
   private modalOpen = false;
   private modalBackToPause = false;
   private lastFocusedBeforeModal: HTMLElement | null = null;
@@ -667,7 +672,7 @@ class JuraganKosGame {
 
   /** Render satu frame lewat post-processing (desktop non-ringan) atau langsung (HP & mode ringan). */
   private renderScene(): void {
-    if (!this.graphicsLite && !this.isMobileDevice && !this.postProcessDisabled) {
+    if (this.activeZone === 'kos' && !this.graphicsLite && !this.isMobileDevice && !this.postProcessDisabled) {
       if (!this.postProcess) {
         try {
           this.postProcess = createPostProcess(this.renderer, this.scene(), this.camera, {
@@ -2620,6 +2625,14 @@ class JuraganKosGame {
         performYardChoreInteraction(this.yardTrashHost());
         break;
       }
+      case 'zone_portal_left': {
+        this.transitionToZone('left_lot');
+        break;
+      }
+      case 'zone_portal_kos': {
+        this.transitionToZone('kos');
+        break;
+      }
       case 'dispenser_galon': {
         performDispenserInteraction(this.kioskHost(), target);
         break;
@@ -3542,6 +3555,7 @@ class JuraganKosGame {
       this.toast('Belum malam — tidur baru bisa mulai jam 21.00 (atau saat Energi 0%).', 'warn');
       return;
     }
+    this.returnToKosZoneImmediate();
     this.isSleepingWalk = true;
     this.toast(`${this.state.player.name} berjalan pulang beristirahat...`);
     this.controls.startDepartureWalk(() => {
@@ -4846,7 +4860,11 @@ class JuraganKosGame {
         raycaster: this.raycaster,
         get cameraMode() { return self.controls.cameraMode; },
         get playerPos() { return self.controls.playerPos; },
-        get interactables() { return self.world.interactables; },
+        get interactables() {
+          return self.activeZone === 'left_lot' && self.leftLotZone
+            ? self.leftLotZone.interactables
+            : self.world.interactables;
+        },
         rayNdc: this._rayNdc,
         rayHits: this._rayHits,
         rayWorldPos: this._rayWorldPos,
@@ -4924,6 +4942,8 @@ class JuraganKosGame {
     this.phone.dispose();
     this.controls.dispose();
     this.world.dispose();
+    this.leftLotZone?.dispose();
+    this.leftLotZone = null;
     this.dialogue.dispose();
     this.postProcess?.dispose();
     this.postProcess = null;
@@ -5012,10 +5032,14 @@ class JuraganKosGame {
     let isSprintingNow = false;
     if (photoModeNow) {
       // Mode Foto: waktu & simulasi beku, hanya kamera bebas yang bergerak.
+      const activeColliders =
+        this.activeZone === 'left_lot' && this.leftLotZone
+          ? this.leftLotZone.colliders
+          : this.world.fillAllColliders(this.combinedColliders);
       this.controls.update(
         dt,
         this.elapsed,
-        this.world.fillAllColliders(this.combinedColliders),
+        activeColliders,
         this.state,
         this.checkRoadCrossing,
         this.handleRoadCrossingHonk
@@ -5034,14 +5058,19 @@ class JuraganKosGame {
     this.world.setPlayerSitting(this.controls.isSitting);
     this.world.setPlayerSprinting(isSprintingNow);
     this.world.setPlayerHoldingPhone(this.phone.visible);
-    this.world.update(
-      photoModeNow ? 0 : dt,
-      this.elapsed,
-      this.state,
-      this.controls.playerPos,
-      this.camera.position,
-      this.controls.cameraMode === 'isometric'
-    );
+    if (this.activeZone === 'left_lot' && this.leftLotZone) {
+      this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
+      this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+    } else {
+      this.world.update(
+        photoModeNow ? 0 : dt,
+        this.elapsed,
+        this.state,
+        this.controls.playerPos,
+        this.camera.position,
+        this.controls.cameraMode === 'isometric'
+      );
+    }
     if (onTitleScreen) {
       this.state.timeOfDay = savedTime;
       this.state.weather = savedWeather;
@@ -5053,7 +5082,9 @@ class JuraganKosGame {
     }
     if (onTitleScreen) this.updateTitleCamera();
     else if (this.introCinActive) this.updateIntroCinematicCamera(dt);
-    this.updateRoomDoorLabel();
+    if (this.activeZone === 'kos') {
+      this.updateRoomDoorLabel();
+    }
     let actorsMoving = true;
     if (this.renderer.shadowMap.enabled) {
       if (this.world.consumeShadowDirty()) {
@@ -5510,6 +5541,10 @@ class JuraganKosGame {
         get elapsed() { return self.elapsed; },
         get timeSpeed() { return self.timeSpeed; },
         get combinedColliders() { return self.combinedColliders; },
+        get overrideColliders() {
+          return self.activeZone === 'left_lot' && self.leftLotZone ? self.leftLotZone.colliders : null;
+        },
+        get forceMovementLocked() { return self.zoneTransitioning; },
         get introWalkActive() { return self.introWalkActive; },
         get isStarted() { return self.started; },
         get isModalOpen() { return self.modalOpen; },
@@ -5525,10 +5560,16 @@ class JuraganKosGame {
         set lastSprintVisual(v) { self.lastSprintVisual = v; },
         get lastSprintLockedVisual() { return self.lastSprintLockedVisual; },
         set lastSprintLockedVisual(v) { self.lastSprintLockedVisual = v; },
-        checkRoadCrossing: (x, z) => self.checkRoadCrossing(x, z),
-        handleRoadCrossingHonk: () => self.handleRoadCrossingHonk(),
-        updateAutoCloseDoors: () => this.updateAutoCloseDoors(),
-        checkTenantRoomPrivacy: (d) => this.checkTenantRoomPrivacy(d),
+        checkRoadCrossing: (x, z) => (self.activeZone === 'left_lot' ? false : self.checkRoadCrossing(x, z)),
+        handleRoadCrossingHonk: () => {
+          if (self.activeZone === 'kos') self.handleRoadCrossingHonk();
+        },
+        updateAutoCloseDoors: () => {
+          if (self.activeZone === 'kos') this.updateAutoCloseDoors();
+        },
+        checkTenantRoomPrivacy: (d) => {
+          if (self.activeZone === 'kos') this.checkTenantRoomPrivacy(d);
+        },
       };
       this._playerAudioEnergyHost = host;
     }
@@ -5668,8 +5709,76 @@ class JuraganKosGame {
     updateAutoCloseDoorsState(host);
   }
 
+  private ensureZoneFadeEl(): HTMLDivElement {
+    if (!this.elZoneFade) {
+      const el = document.createElement('div');
+      el.id = 'zone-transition-overlay';
+      document.body.appendChild(el);
+      this.elZoneFade = el;
+    }
+    return this.elZoneFade;
+  }
+
+  private returnToKosZoneImmediate(): void {
+    if (this.activeZone === 'kos') return;
+    this.activeZone = 'kos';
+    this.controls.customWalkBounds = null;
+    this.controls.walkTarget = null;
+    this.world.scene.add(this.world.playerRoot);
+    this.controls.playerPos.set(-31.2, 0, 6.25);
+    this.controls.charFacingYaw = Math.PI / 2;
+    this.controls.syncCameraImmediate();
+    this.currentTarget = null;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.aaResetPending = true;
+  }
+
+  private transitionToZone(target: 'kos' | 'left_lot'): void {
+    if (this.zoneTransitioning || this.activeZone === target) return;
+    this.zoneTransitioning = true;
+    this.controls.walkTarget = null;
+    this.controls.standUp();
+    const fade = this.ensureZoneFadeEl();
+    fade.textContent = target === 'left_lot' ? '← Menuju Lahan Kiri...' : 'Kembali ke KosKita →';
+    fade.classList.add('visible');
+    sfx.playClick();
+
+    window.setTimeout(() => {
+      if (target === 'left_lot') {
+        if (!this.leftLotZone) {
+          this.leftLotZone = new LeftLotZone();
+        }
+        this.activeZone = 'left_lot';
+        this.leftLotZone.scene.add(this.world.playerRoot);
+        this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+        this.controls.customWalkBounds = this.leftLotZone.walkBounds;
+        this.controls.playerPos.set(11.4, 0, 6.25);
+        this.controls.charFacingYaw = -Math.PI / 2;
+        this.toast('🗺️ Lahan Kiri — area baru siap diisi!', 'ok');
+      } else {
+        this.activeZone = 'kos';
+        this.world.scene.add(this.world.playerRoot);
+        this.controls.customWalkBounds = null;
+        this.controls.playerPos.set(-31.2, 0, 6.25);
+        this.controls.charFacingYaw = Math.PI / 2;
+        this.toast('🏠 Kembali ke KosKita', 'ok');
+      }
+      this.controls.syncCameraImmediate();
+      this.currentTarget = null;
+      this.renderer.shadowMap.needsUpdate = true;
+      this.aaResetPending = true;
+
+      requestAnimationFrame(() => {
+        fade.classList.remove('visible');
+        window.setTimeout(() => {
+          this.zoneTransitioning = false;
+        }, 260);
+      });
+    }, 260);
+  }
+
   private scene() {
-    return this.world.scene;
+    return this.activeZone === 'left_lot' && this.leftLotZone ? this.leftLotZone.scene : this.world.scene;
   }
 }
 
