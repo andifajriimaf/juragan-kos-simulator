@@ -644,9 +644,9 @@ class JuraganKosGame {
     }
   }
 
-  /** Render satu frame lewat post-processing (desktop & HP non-ringan) atau langsung (mode ringan). */
+  /** Render satu frame lewat post-processing (desktop non-ringan) atau langsung (HP & mode ringan). */
   private renderScene(): void {
-    if (!this.graphicsLite && !this.postProcessDisabled) {
+    if (!this.graphicsLite && !this.isMobileDevice && !this.postProcessDisabled) {
       if (!this.postProcess) {
         try {
           this.postProcess = createPostProcess(this.renderer, this.scene(), this.camera, {
@@ -5211,10 +5211,13 @@ class JuraganKosGame {
       }
     }
     if (!this.shadersWarmed) {
-      // Pre-compile every shader program in the built scene once, behind the boot
-      // loader, so materials first revealed mid-gameplay cannot hitch on compile.
+      // Pre-compile shader tanpa memblokir main thread agar awal game tidak freeze.
       this.shadersWarmed = true;
-      this.renderer.compile(this.scene(), this.camera);
+      if (typeof this.renderer.compileAsync === 'function') {
+        void this.renderer.compileAsync(this.scene(), this.camera).catch(() => {});
+      } else if (!this.isMobileDevice) {
+        this.renderer.compile(this.scene(), this.camera);
+      }
     }
     if (!this.bootLoaderDismissed) {
       this.bootLoaderDismissed = true;

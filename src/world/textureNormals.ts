@@ -11,7 +11,7 @@ import { getTextureMaxAnisotropy } from './stylized';
  * menambah beban saat boot di HP Android.
  */
 const cache = new Map<string, THREE.CanvasTexture>();
-const MAX_DIM = 256;
+const MAX_DIM = 128;
 
 export function getPatternNormalTexture(
   source: THREE.Texture,
