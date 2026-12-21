@@ -29,7 +29,7 @@ test('HP: arus kas tidak menghitung sewa, pinjaman atau bonus sebagai usaha', ()
 });
 
 test('HP: setiap ikon ada tepat sekali di panduan dan grid', () => {
-  const src = readFileSync(new URL('../src/ui/phone/homeTab.ts', import.meta.url),'utf8');
+  const src = readFileSync(new URL('../src/ui/phone/homeTab.ts', import.meta.url).pathname,'utf8');
   const ids = Array.from(src.matchAll(/\{ id: '([^']+)', color:/g), m => m[1]).sort();
   const guided = Array.from(src.matchAll(/\{ appId: '([^']+)', title:/g), m => m[1]).sort();
   const sections = Array.from(src.matchAll(/ids: \[([^\]]+)\]/g), m => m[1].split(', ').map(s => s.slice(1,-1)));
