@@ -93,3 +93,13 @@ body.high-contrast #phone-screen-body .task-progress-bar { outline: 1px solid wh
   #rpg-dialogue-overlay .rpg-portrait-wrap { display:none; }
   #rpg-dialogue-overlay .rpg-dialogue-box { padding-inline:12px; }
 }
+
+/* UT-07: beri ruang untuk label besar pada HP landscape yang pendek. */
+body.text-scale-besar .phone-home .phone-app-grid.hp-four {
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)) !important;
+  max-width: 100%;
+}
+body.text-scale-besar .phone-app-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
