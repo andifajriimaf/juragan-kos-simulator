@@ -777,13 +777,13 @@ class JuraganKosGame {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.basePixelRatio = this.calcPixelRatio(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(this.basePixelRatio);
-    // Soft real-time sun shadows (PCFSoft = the wide, soft penumbra that reads as "real light").
+    // Soft real-time sun shadows (PCF = soft penumbra; PCFSoftShadowMap sudah tidak didukung di three 0.187).
     // The shadow map is only re-rendered when the sun moves or the layout changes (autoUpdate=false),
     // so even phones pay a depth pass a few times per in-game hour, not every frame.
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.18;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1348,6 +1348,7 @@ class JuraganKosGame {
           // Bergantung pada `started` agar layar judul tidak pernah menahan save.
           return self.started && self.controls.isInputActive();
         },
+        isDayAdvancing: () => self.isAdvancingDay || self.pendingDayCtx !== null,
         backup: () => backupCurrentSave(),
         writeNow: () => self.saveManager.writeNow(self.state),
         cancelPending: () => self.saveManager.cancelPending(),
@@ -4494,7 +4495,28 @@ class JuraganKosGame {
     if (!ctx) return;
     const phase = this.pendingDayCtxPrevDayPhase;
     if (phase < ADVANCE_DAY_PHASE_COUNT) {
-      runAdvanceDayPhase(phase, ctx);
+      try {
+        runAdvanceDayPhase(phase, ctx);
+      } catch (err) {
+        // Fase gagal tidak boleh membuat game terkunci di status "sedang ganti hari":
+        // catat ke log error, lewati sisa fase, lalu tetap tutup pergantian hari (isAdvancingDay=false).
+        recordRuntimeError(
+          {
+            source: 'error',
+            message: `Ganti hari gagal di fase ${phase}`,
+            detail: err instanceof Error ? err.message : String(err),
+          },
+          localStorage
+        );
+        ctx.events.push('Ada kendala saat pergantian hari — sebagian perubahan hari ini dilewati.');
+        this.pendingDayCtxPrevDayPhase = ADVANCE_DAY_PHASE_COUNT;
+        if (this.dayPhaseFrameToken !== 0) {
+          cancelAnimationFrame(this.dayPhaseFrameToken);
+          this.dayPhaseFrameToken = 0;
+        }
+        this.finishPendingDay(ctx);
+        return;
+      }
       this.pendingDayCtxPrevDayPhase = phase + 1;
       if (this.pendingDayCtxPrevDayPhase < ADVANCE_DAY_PHASE_COUNT) {
         // Satu frame jeda: biarkan render + input jalan sebelum fase berikutnya.

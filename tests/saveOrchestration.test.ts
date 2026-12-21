@@ -52,6 +52,25 @@ test('flushSaveNow() tetap menulis segera walau pemain bergerak', () => {
   assert.equal(writes(), 1, 'lifecycle (pagehide/background) harus selalu menulis');
 });
 
+test('tulis save ditunda selama ganti hari berjalan, lalu ditulis setelah selesai', async () => {
+  let advancing = true;
+  const { host, writes } = makeHost({ isDayAdvancing: () => advancing });
+  const orchestrator = createSaveOrchestrator(host);
+  orchestrator.save();
+  await new Promise((resolve) => setTimeout(resolve, 260));
+  assert.equal(writes(), 0, 'state setengah jadi saat ganti hari belum boleh disimpan');
+  advancing = false;
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  assert.equal(writes(), 1, 'setelah ganti hari selesai save langsung ditulis');
+});
+
+test('flushSaveNow() tetap menulis saat ganti hari berjalan (pagehide/background)', () => {
+  const { host, writes } = makeHost({ isDayAdvancing: () => true });
+  const orchestrator = createSaveOrchestrator(host);
+  orchestrator.flushSaveNow();
+  assert.equal(writes(), 1);
+});
+
 test('Mode Tes tidak pernah menulis save asli', () => {
   const { host, writes } = makeHost({ testMode: true });
   const orchestrator = createSaveOrchestrator(host);

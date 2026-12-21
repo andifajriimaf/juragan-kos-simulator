@@ -26,6 +26,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run build
+      - name: Smoke test E2E (Chrome headless, pakai hasil build)
+        run: node scripts/smoke-e2e.mjs --skip-build
       - name: Deploy dist to Vercel (dev only)
         if: github.ref_name == 'dev' && github.event_name != 'pull_request'
         env:
