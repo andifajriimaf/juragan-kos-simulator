@@ -160,6 +160,12 @@ test('estimasi balik modal renovasi dihitung dari kenaikan sewa aktual & asumsi 
   st.money = 50_000_000;
   st.day = 5;
   st.rating = 4.0; // tier normal (pengali sewa 1.0)
+  // Furnitur dasar agar tarif kamar di atas batas minimum efektif (Rp 250.000) — delta sewa jadi nyata.
+  for (const room of st.rooms) {
+    room.furniture.kasur = true;
+    room.furniture.meja = true;
+    room.furniture.lemari = true;
+  }
 
   const ac = estimateFurniturePayback(st, st.rooms[1], 'ac');
   assert.ok(ac.rentIncrease10Day > 0);
