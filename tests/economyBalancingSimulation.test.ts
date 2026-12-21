@@ -108,7 +108,9 @@ test('P4-58: keuntungan laundry mengikuti pelanggan & kapasitas mesin aktual', (
   assert.ok(machine3.profit > machine1.profit);
   assert.equal(machine3.profit, machine3.revenue - machine3.supplyCost);
   assert.ok(machine3.revenue > 0 && machine3.supplyCost > 0);
-  assert.ok(machine3.customersLost > 0, 'sisanya tidak terlayani saat kapasitas kurang');
+  // Dengan 1 mesin, kapasitas (28 pelanggan) di bawah pelanggan datang (78) → sisanya hilang.
+  assert.ok(machine1.customersLost > 0, 'sisanya tidak terlayani saat kapasitas kurang');
+  assert.equal(machine1.customersLost, machine1.customersArrived - machine1.customersServed);
 
   // Rating lebih tinggi → pelanggan lebih banyak → untung lebih besar.
   const rating2 = simulateLaundryDay({ rating: 2, weather: 'sunny', machineCount: 3 });
