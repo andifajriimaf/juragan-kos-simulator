@@ -16,6 +16,7 @@ import {
   MAX_STORY_LEVEL,
 } from '../../story/story.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
+import { getCalendarDate } from '../phone/calendarTab.ts';
 import { sfx } from '../../audio/index.ts';
 
 export type HudZoneId = 'kos' | 'left_lot' | 'market';
@@ -45,6 +46,43 @@ export function computeHudBagDisplay(state: GameState): {
 }
 
 export const MAX_VISIBLE_HUD_ALERTS = 3;
+
+export type HudWeatherKind = 'sunny' | 'rain' | 'snow';
+
+/** Jenis cuaca untuk chip Jam & Cuaca HUD (default cerah bila data cuaca belum ada). */
+export function getHudWeatherKind(weather: GameState['weather']): HudWeatherKind {
+  if (weather === 'rain') return 'rain';
+  if (weather === 'snow') return 'snow';
+  return 'sunny';
+}
+
+/** Ikon cuaca chip HUD: cerah, hujan, atau salju. */
+export function formatHudWeatherIcon(kind: HudWeatherKind): string {
+  if (kind === 'rain') return '🌧️';
+  if (kind === 'snow') return '❄️';
+  return '☀️';
+}
+
+/** Label cuaca chip HUD: Cerah, Hujan, atau Salju. */
+export function formatHudWeatherLabel(kind: HudWeatherKind): string {
+  if (kind === 'rain') return 'Hujan';
+  if (kind === 'snow') return 'Salju';
+  return 'Cerah';
+}
+
+/** Menit in-game 0..1439 dari timeOfDay (0..24) untuk deteksi perubahan per menit. */
+export function getHudMinuteOfDay(timeOfDay: number): number {
+  const safeHour = Number.isFinite(timeOfDay) ? timeOfDay : 0;
+  return Math.floor((((safeHour % 24) + 24) % 24) * 60);
+}
+
+/** Format jam in-game 0–24 dua digit (mis. 07.30) untuk HUD & chip Jam & Cuaca. */
+export function formatHudClock(timeOfDay: number): string {
+  const totalMinutes = getHudMinuteOfDay(timeOfDay);
+  const hh = Math.floor(totalMinutes / 60);
+  const mm = totalMinutes % 60;
+  return `${hh < 10 ? '0' : ''}${hh}.${mm < 10 ? '0' : ''}${mm}`;
+}
 
 export function capHudAlertPills(
   pills: readonly string[],
@@ -78,6 +116,11 @@ export interface HudElements {
   zoneBadge?: HTMLElement | null;
   bagBtn?: HTMLElement | null;
   bagVal?: HTMLElement | null;
+  /** Chip kecil Jam & Cuaca di HUD atas (jam, ikon cuaca, & nama hari). */
+  weatherChip?: HTMLElement | null;
+  weatherTime?: HTMLElement | null;
+  weatherIco?: HTMLElement | null;
+  weatherDay?: HTMLElement | null;
 }
 
 /** Nilai HUD terakhir yang sudah ditulis, supaya tidak menulis DOM tiap frame. */
@@ -102,6 +145,11 @@ export interface HudCache {
   bagState?: string;
   lowEnergyWarned?: boolean;
   alertsExpanded?: boolean;
+  /** Menit in-game terakhir (0..1439) untuk jam HUD & chip Jam & Cuaca. */
+  clockMinute?: number;
+  weatherMinute?: number;
+  weatherKind?: string;
+  weatherDayNum?: number;
 }
 
 /** Spawn a lightweight CSS-animated floating delta pill anchored beneath a HUD stat element. */
@@ -148,6 +196,7 @@ export function updateHUD(host: HudUpdateHost): void {
   const cache = host.cache;
 
   updateHudStats(host);
+  updateHudWeatherChip(host);
   updateHudPhoneBadge(host);
   updateHudObjectiveBanner(host);
   updateHudAlertPills(host);
@@ -188,14 +237,15 @@ function updateHudStats(host: HudUpdateHost): void {
       els.season.title = `${seasonMeta.label} — Hari ke-${seasonMeta.dayInSeason} dari 10`;
     }
   }
-  const h = Math.floor(st.timeOfDay) % 24;
-  const m = Math.floor((st.timeOfDay % 1) * 60);
-  const clockStr = `${String(h).padStart(2, '0')}.${String(m).padStart(2, '0')}`;
-  if (clockStr !== cache.clock) {
+  const minuteOfDay = getHudMinuteOfDay(st.timeOfDay);
+  if (minuteOfDay !== cache.clockMinute) {
+    cache.clockMinute = minuteOfDay;
+    const clockStr = formatHudClock(st.timeOfDay);
     cache.clock = clockStr;
     els.clock.textContent = clockStr;
   }
 
+  const h = Math.floor(minuteOfDay / 60);
   let phase = 'Pagi';
   if (h >= 11 && h < 15) phase = 'Siang';
   else if (h >= 15 && h < 18) phase = 'Sore';
@@ -281,6 +331,40 @@ function updateHudStats(host: HudUpdateHost): void {
       cache.bagState = bagDisplay.visualState;
       if (bagBtn) bagBtn.dataset.bagState = bagDisplay.visualState;
     }
+  }
+}
+
+/** Chip kecil Jam & Cuaca di HUD atas: jam 0–24, ikon cuaca, & nama hari.
+ *  Teks hanya ditulis ulang saat menit in-game, cuaca, atau hari berubah (nol alokasi per frame). */
+function updateHudWeatherChip(host: HudUpdateHost): void {
+  const st = host.currentState();
+  const els = host.elements;
+  const cache = host.cache;
+  const chip = els.weatherChip;
+  if (!chip) return;
+  const minuteOfDay = getHudMinuteOfDay(st.timeOfDay);
+  if (minuteOfDay !== cache.weatherMinute) {
+    cache.weatherMinute = minuteOfDay;
+    const timeEl = els.weatherTime;
+    if (timeEl) timeEl.textContent = formatHudClock(st.timeOfDay);
+  }
+  const weatherKind = getHudWeatherKind(st.weather);
+  if (weatherKind !== cache.weatherKind) {
+    cache.weatherKind = weatherKind;
+    const icoEl = els.weatherIco;
+    if (icoEl) {
+      icoEl.textContent = formatHudWeatherIcon(weatherKind);
+      icoEl.setAttribute('aria-label', formatHudWeatherLabel(weatherKind));
+    }
+    chip.dataset.weather = weatherKind;
+  }
+  const dayNum = Math.max(1, Math.floor(Number.isFinite(st.day) ? st.day : 1));
+  if (dayNum !== cache.weatherDayNum) {
+    cache.weatherDayNum = dayNum;
+    const cal = getCalendarDate(dayNum);
+    const dayEl = els.weatherDay;
+    if (dayEl) dayEl.textContent = cal.dayName;
+    chip.title = `Jam & Cuaca: ${cal.dayName}, Hari ${dayNum}`;
   }
 }
 

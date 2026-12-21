@@ -11222,3 +11222,72 @@ body.joy-size-large #joystick-knob {
   line-height: 1;
   cursor: pointer;
 }
+
+/* ── Chip kecil Jam & Cuaca di HUD atas (di samping saldo) ──────────────── */
+.hud-weather-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--surface-hud);
+  border: 1.5px solid var(--border-hud);
+  border-radius: var(--radius-md);
+  padding: 5px var(--sp-2);
+  color: var(--c-cream-50);
+  box-shadow: var(--shadow-hud);
+  line-height: 1.1;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  user-select: none;
+  pointer-events: none;
+}
+.hud-weather-time {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #fde68a;
+}
+.hud-weather-ico {
+  font-size: 13px;
+  line-height: 1;
+}
+.hud-weather-day {
+  font-size: var(--text-min);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--c-amber-200);
+}
+.hud-weather-chip[data-weather="rain"] {
+  border-color: rgba(56, 189, 248, 0.55);
+}
+.hud-weather-chip[data-weather="snow"] {
+  border-color: rgba(191, 219, 254, 0.6);
+}
+@media (pointer: coarse) {
+  .hud-weather-chip {
+    background: rgba(24, 18, 15, 0.88);
+  }
+}
+/* Layar HP landscape pendek: chip lebih rapat agar tidak menutupi layar */
+@media (max-height: 500px) and (orientation: landscape) {
+  .hud-weather-chip {
+    padding: 3px 8px;
+    border-radius: 10px;
+    gap: 4px;
+  }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  .hud-weather-chip {
+    padding: 2px 6px;
+    gap: 3px;
+  }
+  .hud-weather-time,
+  .hud-weather-ico {
+    font-size: 12px;
+  }
+}
+body.auto-landscape-rotated .hud-weather-chip {
+  padding: 3px 8px;
+  border-radius: 10px;
+  gap: 4px;
+}
