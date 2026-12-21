@@ -708,6 +708,8 @@ export class KosWorld {
   public onLightningThunder: ((distance: number, pan: number) => void) | null = null;
   /** Denting lonceng angin teras (volume 0..1) saat sudah dimiliki & tertiup angin. */
   public onWindChime: ((volume: number) => void) | null = null;
+  /** Detak jam dinding teras (volume 0..1) saat menit in-game berganti & pemain dekat jam. */
+  public onClockTick: ((volume: number) => void) | null = null;
   private readonly lightningStorm = new LightningStorm();
   private readonly shootingStar = new ShootingStar();
   private readonly windChimeTimer = new WindChimeTimer();
@@ -3511,7 +3513,13 @@ export class KosWorld {
       state.weather ?? 'sunny',
       Boolean(state.yardDecor?.lonceng_angin)
     );
-    this.updateTerraceWallClock(state.timeOfDay, Boolean(state.yardDecor?.jam_dinding));
+    this.updateTerraceWallClock(
+      state.timeOfDay,
+      Boolean(state.yardDecor?.jam_dinding),
+      playerPos.x,
+      playerPos.z,
+      state.weather ?? 'sunny'
+    );
     this.updateTerraceHangingPot(elapsed, Boolean(state.yardDecor?.pot_gantung));
     this.atmosphereFx.update(
       dt,
@@ -4066,9 +4074,16 @@ export class KosWorld {
     if (volume > 0) this.onWindChime?.(volume);
   }
 
-  /** Jam dinding teras: terlihat setelah dibeli, jarumnya mengikuti jam in-game. */
-  private updateTerraceWallClock(hour: number, owned: boolean) {
-    updateTerraceWallClock(this.terraceWallClock, hour, owned);
+  /** Jam dinding teras: terlihat setelah dibeli, jarum mengikuti jam in-game, & berdetak saat pemain dekat. */
+  private updateTerraceWallClock(
+    hour: number,
+    owned: boolean,
+    playerX: number,
+    playerZ: number,
+    weather: 'sunny' | 'rain' | 'snow'
+  ) {
+    const volume = updateTerraceWallClock(this.terraceWallClock, hour, owned, playerX, playerZ, weather);
+    if (volume > 0) this.onClockTick?.(volume);
   }
 
   /** Pot gantung teras: terlihat setelah dibeli, pot & daun sulurnya bergoyang pelan. */

@@ -797,6 +797,9 @@ class JuraganKosGame {
     this.world.onWindChime = (volume) => {
       sfx.playWindChime(volume);
     };
+    this.world.onClockTick = (volume) => {
+      sfx.playClockTick(volume);
+    };
     this.controls = new PlayerControls(
       this.camera,
       this.renderer.domElement,

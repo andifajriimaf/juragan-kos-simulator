@@ -292,6 +292,19 @@ export class SoundEffects {
     this.core.noiseBurst(0.025, 0.025 * v, 'highpass', 5200, 1.2, 0);
   }
 
+  /** Jam dinding teras: detak "tik-tok" kayu-logam lembut prosedural dari AudioCore. */
+  playClockTick(volume = 1) {
+    const v = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 1));
+    if (v <= 0) return;
+    const pitch = 0.97 + Math.random() * 0.06;
+    // "Tik" — ketukan kayu pendek yang sedikit lebih tinggi.
+    this.core.tone(1480 * pitch, 0.024, 'triangle', 0.038 * v, 0, 1080 * pitch, false, 3800);
+    this.core.noiseBurst(0.014, 0.018 * v, 'bandpass', 2600 * pitch, 2.8, 0);
+    // "Tok" — balasan lebih rendah & lirih, 0.17 detik kemudian.
+    this.core.tone(1120 * pitch, 0.03, 'triangle', 0.028 * v, 0.17, 840 * pitch, false, 3000);
+    this.core.noiseBurst(0.018, 0.014 * v, 'bandpass', 2000 * pitch, 2.8, 0.17);
+  }
+
   playBell() {
     this.core.tone(784, 0.17, 'sine', 0.105, 0, undefined, false, 2800, 'sfx', -0.06, 0.005, true);
     this.core.tone(1046.5, 0.32, 'sine', 0.11, 0.11, undefined, false, 3400, 'sfx', 0.06, 0.005, true);

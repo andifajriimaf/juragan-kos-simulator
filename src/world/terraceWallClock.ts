@@ -1,7 +1,9 @@
 // Jam dinding di dinding teras kos: menampilkan jam in-game (0–24) dengan jarum
 // jam & menit yang mengikuti state.timeOfDay. Dial 24 jam digambar sekali ke
 // tekstur kanvas; jarum hanya diputar ulang saat menit in-game berubah, jadi
-// tidak ada kerja maupun alokasi per frame.
+// tidak ada kerja maupun alokasi per frame. Saat menit in-game berganti, jam
+// juga memberi detak "tik-tok" lembut bila sudah dibeli, pemain sedang dekat
+// jam (±6 m), dan tidak sedang hujan deras.
 
 import * as THREE from 'three';
 
@@ -15,6 +17,16 @@ export const WALL_CLOCK_DEPTH = 0.05;
 /** Satu putaran jarum jam = 24 jam in-game; dial diberi angka 0–23. */
 export const WALL_CLOCK_HOUR_MARKS = 24;
 export const WALL_CLOCK_FACE_SIZE = 512;
+
+export type WallClockTickWeather = 'sunny' | 'rain' | 'snow';
+
+/** Jarak maksimum pemain (meter) agar detak jam terdengar dari teras. */
+export const WALL_CLOCK_TICK_RANGE = 6;
+/** Saat malam detak jam lebih pelan (0..1). */
+export const WALL_CLOCK_TICK_NIGHT_VOLUME = 0.45;
+/** Jam malam untuk detak lebih pelan (18.30–05.30, sama dengan hiasan teras lain). */
+export const WALL_CLOCK_TICK_NIGHT_START_HOUR = 18.5;
+export const WALL_CLOCK_TICK_NIGHT_END_HOUR = 5.5;
 
 export interface TerraceWallClockRefs {
   readonly group: THREE.Group;
@@ -47,6 +59,44 @@ export function wallClockHourAngle(hour: number): number {
 /** Sudut jarum menit (radian, searah jarum jam dari angka 0 di atas). */
 export function wallClockMinuteAngle(hour: number): number {
   return ((wallClockMinuteOfDay(hour) % 60) / 60) * Math.PI * 2;
+}
+
+/** True saat jam malam (18.30–05.30) yang membuat detak jam lebih pelan. */
+export function isWallClockTickNightHour(hour: number): boolean {
+  const h = normalizeClockHour(hour);
+  return h >= WALL_CLOCK_TICK_NIGHT_START_HOUR || h < WALL_CLOCK_TICK_NIGHT_END_HOUR;
+}
+
+/** Volume detak jam 0..1: lebih pelan saat malam. */
+export function computeWallClockTickVolume(hour: number): number {
+  return isWallClockTickNightHour(hour) ? WALL_CLOCK_TICK_NIGHT_VOLUME : 1;
+}
+
+/** True bila pemain berada dalam jarak dengar detak jam (horizontal, ±6 m). */
+export function isPlayerNearTerraceWallClock(
+  playerX: number,
+  playerZ: number,
+  range = WALL_CLOCK_TICK_RANGE
+): boolean {
+  if (!Number.isFinite(playerX) || !Number.isFinite(playerZ)) return false;
+  const dx = playerX - WALL_CLOCK_X;
+  const dz = playerZ - WALL_CLOCK_Z;
+  return dx * dx + dz * dz <= range * range;
+}
+
+/**
+ * Volume detak jam 0..1 saat menit in-game berganti; 0 = tidak berbunyi.
+ * Berhenti saat hujan deras atau pemain menjauh dari jam, dan lebih pelan saat malam.
+ */
+export function computeWallClockTickSoundVolume(
+  hour: number,
+  weather: WallClockTickWeather = 'sunny',
+  playerX = Number.NaN,
+  playerZ = Number.NaN
+): number {
+  if (weather === 'rain') return 0;
+  if (!isPlayerNearTerraceWallClock(playerX, playerZ)) return 0;
+  return computeWallClockTickVolume(hour);
 }
 
 function drawClockFace(ctx: CanvasRenderingContext2D, size: number): void {
@@ -205,20 +255,29 @@ export function buildTerraceWallClock(parent: THREE.Object3D): TerraceWallClockR
 /**
  * Perbarui jam dinding dari `state.timeOfDay`. Jam hanya terlihat setelah
  * dibeli, dan jarumnya hanya diputar saat menit in-game berubah (tanpa
- * alokasi per frame).
+ * alokasi per frame). Mengembalikan volume 0..1 bila detak "tik-tok" perlu
+ * dibunyikan pada menit in-game yang baru berganti (0 = tidak berbunyi):
+ * hanya saat sudah dibeli, pemain dekat jam (±6 m), & tidak hujan deras.
  */
 export function updateTerraceWallClock(
   refs: TerraceWallClockRefs | null,
   hour: number,
-  owned = true
-): void {
-  if (!refs) return;
+  owned = true,
+  playerX = Number.NaN,
+  playerZ = Number.NaN,
+  weather: WallClockTickWeather = 'sunny'
+): number {
+  if (!refs) return 0;
   refs.group.visible = owned;
-  if (!owned) return;
+  if (!owned) return 0;
   const minute = wallClockMinuteOfDay(hour);
-  if (minute === refs.lastMinute) return;
+  if (minute === refs.lastMinute) return 0;
+  const alreadySynced = refs.lastMinute !== -1;
   refs.lastMinute = minute;
   // Sumbu +Z jam menghadap pemain, jadi putaran searah jarum jam = sudut negatif.
   refs.hourHand.rotation.z = -wallClockHourAngle(hour);
   refs.minuteHand.rotation.z = -wallClockMinuteAngle(hour);
+  // Sinkronisasi pertama (baru dibeli/dimuat) hanya memutar jarum, belum berdetak.
+  if (!alreadySynced) return 0;
+  return computeWallClockTickSoundVolume(hour, weather, playerX, playerZ);
 }
