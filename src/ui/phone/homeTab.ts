@@ -315,6 +315,8 @@ export function renderOperationalSummaryCard(
   if (hasLaundry && detergentStock < 8) {
     quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="usaha" title="Restok Deterjen" aria-label="Buka Usaha Saya">🧴</button>`);
   }
+  // Akses cepat m-Banking tetap ada di kartu ringkasan operasional.
+  quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="bank" title="m-Banking" aria-label="Buka m-Banking">🏦</button>`);
 
   // Mini: satu strip ringkas saja supaya grid aplikasi di Beranda tidak terdorong ke bawah.
   return `
