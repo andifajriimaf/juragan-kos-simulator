@@ -1150,7 +1150,10 @@ class JuraganKosGame {
         return self.dialogue.visible;
       },
       get modalOpen() {
-        return self.modalOpen;
+        // HP juga mengunci kontrol tanpa menampilkan modal.
+        return self.modalOpen && (!self.phone.visible ||
+          !self.elModalBackdrop.classList.contains('hidden') ||
+          !self.elPauseOverlay.classList.contains('hidden'));
       },
       get phoneVisible() {
         return self.phone.visible;
@@ -1166,7 +1169,7 @@ class JuraganKosGame {
           this.closeModal();
         }
       },
-      closePhone: () => this.phone.close(),
+      closePhone: () => this.phone.navigateBack(),
       openExitConfirmModal: (onConfirmExit) => this.openNativeExitConfirmModal(onConfirmExit),
       flushSaveNow: () => this.flushSaveNow(),
       flushNativeStorage: () => getDefaultSaveStorage().flushPendingWrites(),
@@ -1528,7 +1531,7 @@ class JuraganKosGame {
     const due = summarizeDueSoonBills(this.state);
     if (due && !this._dailyAlertKeys.has(`due:${day}`)) {
       this._dailyAlertKeys.add(`due:${day}`);
-      this.notify('peringatan', 'tagihan', `⏳ ${due.text} — tagih sekarang biar tidak menumpuk.`);
+      this.notify('peringatan', 'tagihan', `⏳ ${due.text}.`);
     }
     const cash = predictCashShortfall(this.state);
     if (cash && !this._dailyAlertKeys.has(`cash:${day}`)) {

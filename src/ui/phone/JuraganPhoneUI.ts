@@ -147,6 +147,21 @@ export class JuraganPhoneUI {
   private playerPos: KosMapPlayerPos | null = null;
   cb: PhoneCallbacks;
 
+  public navigateBack(): void {
+    if (this.isTourLocked()) return;
+    sfx.playClick();
+    if (this.activeTab === 'wa' && this.activeWaMsgId) {
+      this.activeWaMsgId = null;
+      this.render();
+    } else if (this.activeTab !== 'home') {
+      this.activeTab = 'home';
+      this.activeWaMsgId = null;
+      this.render();
+    } else {
+      this.close();
+    }
+  }
+
   constructor(cb: PhoneCallbacks) {
     this.cb = cb;
     this.overlay = document.getElementById('phone-overlay')!;
@@ -159,20 +174,7 @@ export class JuraganPhoneUI {
       // ignore storage errors
     }
 
-    document.getElementById('phone-nav-back')?.addEventListener('click', () => {
-      if (this.isTourLocked()) return;
-      sfx.playClick();
-      if (this.activeTab === 'wa' && this.activeWaMsgId) {
-        this.activeWaMsgId = null;
-        this.render();
-      } else if (this.activeTab !== 'home') {
-        this.activeTab = 'home';
-        this.activeWaMsgId = null;
-        this.render();
-      } else {
-        this.close();
-      }
-    }, { signal: this.abort.signal });
+    document.getElementById('phone-nav-back')?.addEventListener('click', () => this.navigateBack(), { signal: this.abort.signal });
     document.getElementById('phone-home-bar')?.addEventListener('click', () => {
       if (this.isTourLocked()) return;
       sfx.playClick();
