@@ -21,6 +21,7 @@ import { settleMorningSurprises } from './advanceDay/morningSurprises.ts';
 import type { AdvanceDayCtx, AdvanceDayHost } from './advanceDay/types.ts';
 
 export type { AdvanceDayHost, BankTxCategory, DayTenant } from './advanceDay/types.ts';
+export type { AdvanceDayCtx } from './advanceDay/types.ts';
 
 /** Ganti hari: semua efek pagi, tagihan, staf, penghuni, & calon penghuni baru. */
 export function advanceToNextDay(host: AdvanceDayHost): void {
@@ -51,11 +52,46 @@ export function advanceToNextDay(host: AdvanceDayHost): void {
     bankruptcyTriggered: null,
     occupiedCount: 0,
   };
-  settleSideBusinessAndOvernight(ctx);
-  advanceDayClockAndStreak(ctx);
-  settleTenDayBillingAndStaff(ctx);
-  settleTenantsAndRating(ctx);
-  settleMorningSurprises(ctx);
+  // Tiap fase dijalankan terpisah oleh `runAdvanceDayPhase` supaya frame tidak terblok
+  // saat kos sudah besar (12 kamar + laundry + warung + 2 blok).
+  for (let phase = 0; phase < ADVANCE_DAY_PHASE_COUNT; phase++) {
+    runAdvanceDayPhase(phase, ctx);
+  }
+  finishAdvanceDay(ctx);
+}
+
+/** Jumlah fase pergantian hari (dipakai pemanggil bertahap di `main.ts`). */
+export const ADVANCE_DAY_PHASE_COUNT = 5;
+
+/**
+ * Jalankan satu fase pergantian hari. Aman dipanggil terpisah antar-frame:
+ * fase 0 harus jalan paling dulu, lalu 1, 2, 3, 4 berurutan.
+ */
+export function runAdvanceDayPhase(phase: number, ctx: AdvanceDayCtx): void {
+  switch (phase) {
+    case 0:
+      settleSideBusinessAndOvernight(ctx);
+      break;
+    case 1:
+      advanceDayClockAndStreak(ctx);
+      break;
+    case 2:
+      settleTenDayBillingAndStaff(ctx);
+      break;
+    case 3:
+      settleTenantsAndRating(ctx);
+      break;
+    case 4:
+      settleMorningSurprises(ctx);
+      break;
+    default:
+      break;
+  }
+}
+
+/** Fase penutup: rumput liar, koran musiman, simpan, lalu modal ringkasan/bangkrut. */
+export function finishAdvanceDay(ctx: AdvanceDayCtx): void {
+  const { host, st, events } = ctx;
   // Rumput liar yang dicabut beberapa hari lalu tumbuh lagi (jarang, tidak tiap hari).
   const regrownWeeds = growBackWeeds(st);
   if (regrownWeeds.length > 0) {

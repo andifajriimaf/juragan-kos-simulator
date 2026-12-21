@@ -103,6 +103,7 @@ import {
 } from './game/economy/buDewiErrand';
 import { createRandomComplaintForRoom } from './game/tenant/complaints';
 import { applySatisfactionChange } from './game/tenant/tenantRules';
+import { recordDailyReportSnapshot } from './game/core/weeklyReport';
 import { describeJuraganLevel } from './game/core/progression';
 import { computeEffectiveRoomRent, getHighestAvailableRoomClass, getRoomBlock } from './game/economy/roomRent';
 import {
@@ -317,7 +318,13 @@ import { computeOffscreenArrow, resolveActiveObjectiveTarget } from './ui/hud/ob
 import { updateRoomDoorLabel, type RoomDoorLabelHost } from './ui/hud/roomDoorLabel';
 import { openDaySummaryModal, type DaySummaryModalHost } from './ui/modals/daySummaryModal';
 import { openBuDewiWarungModal, type BuDewiWarungModalHost } from './ui/modals/buDewiWarungModal';
-import { advanceToNextDay, type AdvanceDayHost } from './ui/advanceDay';
+import {
+  ADVANCE_DAY_PHASE_COUNT,
+  finishAdvanceDay,
+  runAdvanceDayPhase,
+  type AdvanceDayCtx,
+  type AdvanceDayHost,
+} from './ui/advanceDay';
 import type { RoomDoorHost } from './ui/interactions/roomDoor';
 import type { LotAndBannerHost } from './ui/interactions/lotAndBanner';
 import type { TenantsAndGuestsHost } from './ui/interactions/tenantsAndGuests';
@@ -387,6 +394,14 @@ class JuraganKosGame {
   private isSleepingWalk = false;
   /** Kunci idempotensi pergantian hari (lihat `advanceToNextDay`). */
   private isAdvancingDay = false;
+  /** Konteks pergantian hari yang sedang berjalan bertahap antar-frame. */
+  private pendingDayCtx: AdvanceDayCtx | null = null;
+  private pendingDayCtxPrevDayPhase = 0;
+  private dayPhaseFrameToken = 0;
+  private pendingDayStartedAt = 0;
+  private pendingDayPrevDay = 0;
+  private pendingDayWasRain = false;
+  private pendingDayPrevWeather = 'sunny';
   private waMsgSeq = 0;
   private readonly _rayNdc = new THREE.Vector2(0, 0);
   private readonly _rayWorldPos = new THREE.Vector3();
@@ -4214,22 +4229,67 @@ class JuraganKosGame {
     if (this.isAdvancingDay) return;
     this.isAdvancingDay = true;
     const dayStartedAt = performance.now();
+    const st = this.state;
+    const rooms = st.rooms;
+    this.pendingDayCtx = {
+      host: this.advanceDayHost(),
+      st,
+      rooms,
+      trashSpots: st.trashSpots,
+      events: [],
+      risk: this.ensureRisk(),
+      sp: ensureStoryProgress(st),
+      monthlyBillSummaryHtml: '',
+      bankruptcyTriggered: null,
+      occupiedCount: 0,
+    };
+    this.pendingDayStartedAt = dayStartedAt;
+    this.pendingDayPrevDay = st.day;
+    this.pendingDayWasRain = st.weather === 'rain';
+    this.pendingDayPrevWeather = st.weather ?? 'sunny';
+    this.saveChapterCheckpoint();
+    recordDailyReportSnapshot(st);
+    rooms.forEach((r) => {
+      if (r.tenant) r.tenant.lastSatisfactionDelta = 0;
+    });
+    this.pendingDayCtxPrevDayPhase = 0;
+    // Fase dijalankan satu per frame supaya kos besar tidak membekukan satu frame panjang.
+    this.stepAdvanceDay();
+  }
+
+  /** Jalankan fase pergantian hari berikutnya (0..4), lalu fase penutup saat sudah habis. */
+  private stepAdvanceDay() {
+    const ctx = this.pendingDayCtx;
+    if (!ctx) return;
+    const phase = this.pendingDayCtxPrevDayPhase;
+    if (phase < ADVANCE_DAY_PHASE_COUNT) {
+      runAdvanceDayPhase(phase, ctx);
+      this.pendingDayCtxPrevDayPhase = phase + 1;
+      if (this.pendingDayCtxPrevDayPhase < ADVANCE_DAY_PHASE_COUNT) {
+        // Satu frame jeda: biarkan render + input jalan sebelum fase berikutnya.
+        this.dayPhaseFrameToken = requestAnimationFrame(() => this.stepAdvanceDay());
+        return;
+      }
+    }
+    this.finishPendingDay(ctx);
+  }
+
+  private finishPendingDay(ctx: AdvanceDayCtx) {
     try {
-      const prevDay = this.state.day;
-      const wasRain = this.state.weather === 'rain';
-      const prevWeather = this.state.weather ?? 'sunny';
-      advanceToNextDay(this.advanceDayHost());
-      if (this.state.day > prevDay) {
-        advanceLeftLotGardenDay(this.state, wasRain);
-        advanceLeftLotExpansionDay(this.state, prevWeather);
+      finishAdvanceDay(ctx);
+      if (this.state.day > this.pendingDayPrevDay) {
+        advanceLeftLotGardenDay(this.state, this.pendingDayWasRain);
+        advanceLeftLotExpansionDay(this.state, this.pendingDayPrevWeather);
         this.leftLotZone?.syncGarden(this.state.leftLotGarden);
         this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin);
         this.leftLotZone?.syncExpansion(this.state.leftLotExpansion);
         this.syncAndSave();
       }
     } finally {
+      this.pendingDayCtx = null;
+      this.pendingDayCtxPrevDayPhase = 0;
       this.isAdvancingDay = false;
-      this.lastDayAdvanceMs = performance.now() - dayStartedAt;
+      this.lastDayAdvanceMs = performance.now() - this.pendingDayStartedAt;
     }
   }
 
