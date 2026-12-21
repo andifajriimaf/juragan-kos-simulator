@@ -119,6 +119,8 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       showErrorLog: __GIT_BRANCH__ === 'dev',
       day: st.day,
       showDevWeatherControls: __GIT_BRANCH__ === 'dev',
+      isNightTime: st.timeOfDay >= 18 || st.timeOfDay < 5.5,
+      allRoomLampsOn: st.rooms.every((r) => Boolean(r.lampOn) && !r.lampBroken),
       showTestMode: __GIT_BRANCH__ === 'dev',
     })
   );
@@ -410,6 +412,29 @@ function bindSettingsKos(host: SettingsModalHost): void {
         ? 'Musim Salju tiba! Salju turun menyelimuti halaman & pohon pinus bersalju muncul!'
         : 'Cuaca kembali Cerah!'
     );
+    host.openSettingsModal('kos');
+  });
+  // Alat uji dev: paksa siang/malam & nyalakan semua lampu kamar (skenario ST-04/ST-05).
+  document.getElementById('btn-dev-night')?.addEventListener('click', () => {
+    sfx.playClick();
+    const live = host.currentState();
+    const isNight = live.timeOfDay >= 18 || live.timeOfDay < 5.5;
+    live.timeOfDay = isNight ? 10 : 20.5;
+    host.syncAndSave();
+    host.toast(isNight ? 'Jam dipaksa ke 10.00 (siang).' : 'Jam dipaksa ke 20.30 (malam).');
+    host.openSettingsModal('kos');
+  });
+  document.getElementById('btn-dev-all-lamps')?.addEventListener('click', () => {
+    sfx.playClick();
+    const live = host.currentState();
+    const allOn = live.rooms.every((r) => Boolean(r.lampOn) && !r.lampBroken);
+    for (const room of live.rooms) {
+      room.lampBroken = false;
+      room.lampOn = !allOn;
+      room.bathLampOn = !allOn;
+    }
+    host.syncAndSave();
+    host.toast(allOn ? 'Semua lampu kamar dimatikan.' : 'Semua lampu kamar dinyalakan (uji beban lampu).');
     host.openSettingsModal('kos');
   });
   document.getElementById('btn-toggle-season')?.addEventListener('click', () => {

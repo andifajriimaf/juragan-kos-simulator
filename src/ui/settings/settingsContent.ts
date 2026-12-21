@@ -57,6 +57,10 @@ export interface SettingsContentInput {
   day?: number;
   /** Tombol ganti Cuaca & Musim manual hanya tampil di build dev (nonaktif di test/main). */
   showDevWeatherControls?: boolean;
+  /** Jam permainan sekarang malam? Menentukan label tombol uji jam (dev). */
+  isNightTime?: boolean;
+  /** Semua lampu kamar sedang dipaksa nyala? (alat uji stress, dev). */
+  allRoomLampsOn?: boolean;
   /** Tab Mode Tes hanya tampil di build dev. */
   showTestMode?: boolean;
 }
@@ -175,12 +179,20 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
                 input.showDevWeatherControls
                   ? (() => {
                       const sm = getSeasonForDay(input.day ?? 1);
+                      // Tombol jam & lampu hanya alat uji dev: memaksa kondisi malam terang.
+                      const isNight = Boolean(input.isNightTime);
                       return `
               <button id="btn-toggle-weather" class="${input.weather === 'rain' || input.weather === 'snow' ? 'btn-primary' : 'btn-secondary'}">
                 Cuaca: ${input.weather === 'rain' ? 'Hujan' : input.weather === 'snow' ? 'Salju' : 'Cerah'}
               </button>
               <button id="btn-toggle-season" class="btn-secondary">
                 Musim: ${sm.icon} ${sm.shortLabel}
+              </button>
+              <button id="btn-dev-night" class="${isNight ? 'btn-primary' : 'btn-secondary'}">
+                Jam: ${isNight ? 'Malam' : 'Siang'}
+              </button>
+              <button id="btn-dev-all-lamps" class="btn-secondary">
+                Semua Lampu: ${input.allRoomLampsOn ? 'Nyala' : 'Mati'}
               </button>`;
                     })()
                   : ''
