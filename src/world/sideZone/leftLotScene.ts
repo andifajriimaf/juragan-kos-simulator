@@ -410,21 +410,23 @@ export class LeftLotZone {
     this.scene.add(signGroup);
   }
 
-  /** Gapura kecil di ujung utara kebun (atas danau) yang menembus ke Gang Pasar. */
+  /**
+   * Gapura di kebun bagian atas (di antara dua bedeng, bukan di pagar keliling) yang
+   * menembus ke Gang Pasar. Bentuk gapura sama persis dengan gapura gang samping kos.
+   */
   private buildMarketGate(): void {
-    // Bentuk, material, atap, papan, & bingkai persis sama dengan gapura gang Pasar.
     buildGangGate(this.scene, {
-      x: 1.2,
-      z: -8.2,
+      x: -1.8,
+      z: -5.6,
       title: '→ GANG PASAR',
       subtitle: 'Tembus ke Pasar Kampung RT 04',
     });
 
     const trigger = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 2.3, 1.5),
+      new THREE.BoxGeometry(2.4, 2.3, 1.8),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    trigger.position.set(1.2, 1.15, -7.45);
+    trigger.position.set(-1.8, 1.15, -4.8);
     tagInteractable(trigger, {
       id: 'zone_portal_market_in',
       kind: 'zone_portal_market_in',

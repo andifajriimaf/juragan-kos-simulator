@@ -36,6 +36,15 @@ const benchQuatScratch = new THREE.Quaternion();
 const reasonWorldPosScratch = new THREE.Vector3();
 const PET_INTERACT_MAX_DIST = 1.45;
 const DOOR_INTERACT_MAX_DIST = 1.55;
+/** Jangkauan fallback objek biasa (pemain harus hampir menyentuhnya). */
+export const INTERACT_MAX_DIST = 2.35;
+export const INTERACT_MAX_DIST_ISO = 2.65;
+/**
+ * Rumpun rumput liar kecil: harus benar-benar berdiri di sampingnya (± satu langkah).
+ * Sebelumnya ikut jangkauan objek biasa (2,35 m / 4,5 m saat dibidik) sehingga tombol
+ * "Cabut Rumput Liar" sudah muncul padahal pemain masih jauh.
+ */
+export const WEED_INTERACT_MAX_DIST = 1.2;
 /** Jarak pemain→objek terkunci supaya alasannya ditampilkan di label bawah. */
 const UNAVAILABLE_REASON_MAX_DIST = 1.35;
 let lastPromptVisible = false;
@@ -50,6 +59,14 @@ function isPetKind(kind: InteractableInfo['kind']): boolean {
 
 function isDoorKind(kind: InteractableInfo['kind']): boolean {
   return kind === 'door' || kind === 'bath_door';
+}
+
+/** Jangkauan interaksi (meter) untuk satu jenis objek pada mode kamera saat ini. */
+export function interactMaxDistance(kind: InteractableInfo['kind'], isIso: boolean): number {
+  if (isPetKind(kind)) return PET_INTERACT_MAX_DIST;
+  if (isDoorKind(kind)) return DOOR_INTERACT_MAX_DIST;
+  if (kind === 'weed') return WEED_INTERACT_MAX_DIST;
+  return isIso ? INTERACT_MAX_DIST_ISO : INTERACT_MAX_DIST;
 }
 
 export function isPlayerNearBenchFront(obj: THREE.Object3D, playerPos: THREE.Vector3): boolean {
@@ -128,11 +145,14 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
         }
         hit.object.getWorldPosition(host.rayWorldPos);
         const d = host.rayWorldPos.distanceTo(host.playerPos);
-        const maxHitDist = isPetKind(info.kind)
-          ? PET_INTERACT_MAX_DIST
-          : isDoorKind(info.kind)
-            ? DOOR_INTERACT_MAX_DIST
-            : 4.5;
+        const maxHitDist =
+          info.kind === 'weed'
+            ? WEED_INTERACT_MAX_DIST
+            : isPetKind(info.kind)
+              ? PET_INTERACT_MAX_DIST
+              : isDoorKind(info.kind)
+                ? DOOR_INTERACT_MAX_DIST
+                : 4.5;
         if (d <= maxHitDist && !host.isInteractableSkipped(info, host.rayWorldPos, d)) {
           found = info;
           host.highlightPos.copy(host.rayWorldPos);
@@ -170,7 +190,7 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
   }
 
   if (!found) {
-    const maxRange = isIso ? 2.65 : 2.35;
+    const maxRange = isIso ? INTERACT_MAX_DIST_ISO : INTERACT_MAX_DIST;
     let bestScore = Infinity;
     const worldPos = host.rayWorldPos;
     for (const obj of host.interactables) {
@@ -193,11 +213,7 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
         worldPos.x - host.playerPos.x,
         worldPos.z - host.playerPos.z
       );
-      const infoRange = objInfo && isPetKind(objInfo.kind)
-        ? PET_INTERACT_MAX_DIST
-        : objInfo && isDoorKind(objInfo.kind)
-          ? DOOR_INTERACT_MAX_DIST
-          : maxRange;
+      const infoRange = objInfo ? interactMaxDistance(objInfo.kind, isIso) : maxRange;
       if (d < infoRange) {
         const info = obj.userData.interactable as InteractableInfo | undefined;
         if (info && !host.isInteractableSkipped(info, worldPos, d)) {

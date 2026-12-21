@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import type { InteractableInfo } from '../../types.ts';
-import { isPlayerNearBenchFront } from './raycastTargetSystem.ts';
+import { isPlayerNearBenchFront, WEED_INTERACT_MAX_DIST } from './raycastTargetSystem.ts';
 
 /** Radius jari minimum (piksel panggung) untuk menerima tap pada objek kecil. */
 export const TOUCH_PICK_RADIUS_PX = 40;
@@ -100,9 +100,11 @@ export function pickTouchInteractable(
       ? TOUCH_PICK_PET_MAX_DIST
       : isDoorKind(info.kind)
         ? TOUCH_PICK_DOOR_MAX_DIST
-        : host.isIsometric
-          ? TOUCH_PICK_MAX_DIST_ISO
-          : TOUCH_PICK_MAX_DIST;
+        : info.kind === 'weed'
+          ? WEED_INTERACT_MAX_DIST
+          : host.isIsometric
+            ? TOUCH_PICK_MAX_DIST_ISO
+            : TOUCH_PICK_MAX_DIST;
     if (d >= infoRange) continue;
     if (host.isInteractableSkipped(info, pickWorldScratch, d)) continue;
     if (info.kind === 'garden_bench' && !isPlayerNearBenchFront(obj, host.playerPos)) continue;

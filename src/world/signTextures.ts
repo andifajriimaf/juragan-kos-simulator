@@ -1,26 +1,238 @@
 import * as THREE from 'three';
 import { makeCanvasTexture } from './kosUtils.ts';
+import { createSeededRandom } from '../game/core/rng.ts';
 
-/** Red gate sign with the kos name. */
-export function makeGateSignTexture(name: string): THREE.CanvasTexture {
-  return makeCanvasTexture(512, 160, (ctx, w, h) => {
-    ctx.fillStyle = '#991b1b';
+/** Palet plang kosan yang sudah dicat rapi, mengikuti tema kos aktif. */
+export interface GateSignPalette {
+  boardLight: string;
+  boardDark: string;
+  ink: string;
+  trim: string;
+}
+
+const GATE_SIGN_PALETTES: Record<string, GateSignPalette> = {
+  klasik: { boardLight: '#7b3428', boardDark: '#4a1f18', ink: '#fdf4e0', trim: '#d8a94b' },
+  minimalis: { boardLight: '#3d4a52', boardDark: '#22303a', ink: '#f4f8fb', trim: '#c2ced6' },
+  industrial: { boardLight: '#33312e', boardDark: '#1c1b1a', ink: '#f3efe9', trim: '#a49a90' },
+  japandi: { boardLight: '#523d2c', boardDark: '#32261b', ink: '#f7edda', trim: '#bd8d60' },
+  sultan: { boardLight: '#1b1d24', boardDark: '#0a0b0f', ink: '#fde68a', trim: '#e3b64c' },
+};
+
+/** Palet plang untuk tema kos (tanpa tema / 'klasik' memakai palet klasik). */
+export function resolveGateSignPalette(themeId?: string | null): GateSignPalette {
+  return (themeId ? GATE_SIGN_PALETTES[themeId] : undefined) ?? GATE_SIGN_PALETTES.klasik;
+}
+
+/** Huruf plang: kecilkan font kalau namanya panjang supaya tetap muat. */
+function gateSignFont(size: number, length: number): string {
+  return `bold ${length > 12 ? size * 0.78 : size}px "Plus Jakarta Sans", system-ui, sans-serif`;
+}
+
+/** Plang kosan lapuk: papan kayu pudar, sisa cat lama mengelupas, huruf pudar & berkarat. */
+function drawWeatheredGateSign(ctx: CanvasRenderingContext2D, w: number, h: number, name: string): void {
+  const rand = createSeededRandom(9137);
+  const base = ctx.createLinearGradient(0, 0, 0, h);
+  base.addColorStop(0, '#7a6a57');
+  base.addColorStop(0.58, '#6c5c49');
+  base.addColorStop(1, '#584a3a');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+
+  // Serat kayu memanjang (tipis & melengkung, bukan garis lurus sempurna).
+  for (let i = 0; i < 64; i++) {
+    const y = rand() * h;
+    ctx.strokeStyle = rand() > 0.45 ? 'rgba(38, 30, 22, 0.16)' : 'rgba(214, 200, 178, 0.10)';
+    ctx.lineWidth = 1 + rand() * 1.5;
     ctx.beginPath();
-    ctx.roundRect(0, 0, w, h, 18);
-    ctx.fill();
-    ctx.strokeStyle = '#fde68a';
-    ctx.lineWidth = 10;
-    ctx.beginPath();
-    ctx.roundRect(8, 8, w - 16, h - 16, 12);
+    ctx.moveTo(0, y);
+    for (let x = 64; x <= w; x += 64) {
+      ctx.lineTo(x, y + Math.sin((x / w) * 6 + i) * 2.4);
+    }
     ctx.stroke();
-    ctx.fillStyle = '#fffbeb';
-    const upper = name.toUpperCase().slice(0, 18);
-    ctx.font = `bold ${upper.length > 12 ? 42 : 54}px sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.fillText(upper, w / 2, 76);
-    ctx.fillStyle = '#fde68a';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('TERIMA KOS PUTRA / PUTRI - FREE WIFI', w / 2, 126, w - 40);
+  }
+
+  // Sambungan tiga papan: celah gelap dengan pantulan tipis di atasnya.
+  for (const ty of [h / 3, (2 * h) / 3]) {
+    ctx.fillStyle = 'rgba(28, 20, 14, 0.45)';
+    ctx.fillRect(0, ty - 1.5, w, 3);
+    ctx.fillStyle = 'rgba(226, 214, 192, 0.13)';
+    ctx.fillRect(0, ty - 3.5, w, 2);
+  }
+
+  // Sisa cat merah kusam yang mengelupas — tidak menutupi seluruh papan.
+  for (let i = 0; i < 26; i++) {
+    const px = rand() * w;
+    const py = rand() * h;
+    const pr = 18 + rand() * 70;
+    ctx.globalAlpha = 0.10 + rand() * 0.16;
+    ctx.fillStyle = '#7d352a';
+    ctx.beginPath();
+    ctx.ellipse(px, py, pr, pr * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Lumut kehijauan di bagian bawah & aliran air kotor dari atas.
+  for (let i = 0; i < 16; i++) {
+    const px = rand() * w;
+    const py = h * 0.62 + rand() * h * 0.4;
+    const pr = 14 + rand() * 42;
+    ctx.globalAlpha = 0.10 + rand() * 0.10;
+    ctx.fillStyle = '#56683f';
+    ctx.beginPath();
+    ctx.ellipse(px, py, pr, pr * 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  for (const sx of [0.12, 0.38, 0.66, 0.86]) {
+    ctx.fillStyle = 'rgba(60, 45, 30, 0.15)';
+    ctx.fillRect(w * sx, 0, 6 + rand() * 12, 30 + rand() * 70);
+  }
+
+  // Huruf lama: pudar, tulisan tangan papan reklame sekadarnya.
+  const upper = name.toUpperCase().slice(0, 18);
+  ctx.save();
+  ctx.globalAlpha = 0.66;
+  ctx.fillStyle = '#efe3c9';
+  ctx.font = gateSignFont(54, upper.length);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(upper, w / 2, 76);
+  ctx.globalAlpha = 0.4;
+  ctx.font = 'bold 20px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText('TERIMA KOS PUTRA / PUTRI - FREE WIFI', w / 2, 126, w - 40);
+  ctx.restore();
+
+  // Cat huruf terkelupas: bintik papan menutupi sebagian huruf.
+  for (let i = 0; i < 90; i++) {
+    ctx.fillStyle = `rgba(96, 82, 64, ${0.35 + rand() * 0.5})`;
+    ctx.fillRect(rand() * w, 30 + rand() * (h - 44), 2 + rand() * 9, 2 + rand() * 7);
+  }
+
+  // Bingkai cat emas yang hampir habis.
+  ctx.strokeStyle = 'rgba(216, 169, 75, 0.34)';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.roundRect(11, 11, w - 22, h - 22, 12);
+  ctx.stroke();
+
+  // Paku berkarat di keempat sudut + aliran karat ke bawah.
+  for (const [nx, ny] of [
+    [22, 22],
+    [w - 22, 22],
+    [22, h - 22],
+    [w - 22, h - 22],
+  ]) {
+    ctx.fillStyle = 'rgba(58, 40, 28, 0.85)';
+    ctx.beginPath();
+    ctx.arc(nx, ny, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(126, 74, 38, 0.28)';
+    ctx.fillRect(nx - 1.5, ny, 3, 8 + rand() * 16);
+  }
+
+  // Tepi lebih gelap supaya papan terlihat kusam & tua.
+  const vignette = ctx.createRadialGradient(w / 2, h / 2, h * 0.25, w / 2, h / 2, w * 0.62);
+  vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  vignette.addColorStop(1, 'rgba(24, 18, 12, 0.4)');
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, w, h);
+}
+
+/** Plang kosan rapi setelah dicat: enamel baru, huruf tegas, bingkai & keling ikut tema kos. */
+function drawPaintedGateSign(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  name: string,
+  themeId?: string | null
+): void {
+  const pal = resolveGateSignPalette(themeId);
+  const board = ctx.createLinearGradient(0, 0, 0, h);
+  board.addColorStop(0, pal.boardLight);
+  board.addColorStop(1, pal.boardDark);
+  ctx.fillStyle = board;
+  ctx.fillRect(0, 0, w, h);
+
+  // Kilap enamel di bagian atas.
+  const gloss = ctx.createLinearGradient(0, 0, 0, h * 0.55);
+  gloss.addColorStop(0, 'rgba(255, 255, 255, 0.18)');
+  gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = gloss;
+  ctx.fillRect(0, 0, w, h * 0.55);
+
+  // Bingkai ganda: lis tema + garis dalam gelap.
+  ctx.strokeStyle = pal.trim;
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.roundRect(9, 9, w - 18, h - 18, 12);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(17, 17, w - 34, h - 34, 8);
+  ctx.stroke();
+
+  const upper = name.toUpperCase().slice(0, 18);
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+  ctx.shadowBlur = 7;
+  ctx.shadowOffsetY = 3;
+  ctx.fillStyle = pal.ink;
+  ctx.font = gateSignFont(54, upper.length);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(upper, w / 2, 74);
+  ctx.restore();
+
+  ctx.fillStyle = pal.trim;
+  ctx.font = 'bold 20px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText('TERIMA KOS PUTRA / PUTRI - FREE WIFI', w / 2, 127, w - 46);
+
+  // Keling logam di tiap sudut.
+  for (const [nx, ny] of [
+    [24, 24],
+    [w - 24, 24],
+    [24, h - 24],
+    [w - 24, h - 24],
+  ]) {
+    ctx.fillStyle = pal.trim;
+    ctx.beginPath();
+    ctx.arc(nx, ny, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+    ctx.beginPath();
+    ctx.arc(nx, ny, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Pantulan tipis menyilang supaya terlihat seperti papan dicat baru.
+  const sheen = ctx.createLinearGradient(0, h, w, 0);
+  sheen.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  sheen.addColorStop(0.5, 'rgba(255, 255, 255, 0.07)');
+  sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, w, h);
+}
+
+/**
+ * Plang nama kos di gerbang. Sebelum kos dicat, plangnya papan kayu lapuk dengan
+ * sisa cat mengelupas (`painted = false`); setelah upgrade cat / tema / fasad mewah
+ * dipakai, plangnya ikut rapi & warnanya menyatu dengan tema kos.
+ */
+export function makeGateSignTexture(
+  name: string,
+  painted = false,
+  themeId?: string | null
+): THREE.CanvasTexture {
+  return makeCanvasTexture(512, 160, (ctx, w, h) => {
+    if (painted) {
+      drawPaintedGateSign(ctx, w, h, name, themeId);
+    } else {
+      drawWeatheredGateSign(ctx, w, h, name);
+    }
   });
 }
 

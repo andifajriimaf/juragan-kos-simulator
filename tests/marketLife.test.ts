@@ -35,8 +35,8 @@ test('gang kecil di antara dua toko awal menembus ke Kebun & Danau, dan sebalikn
   assert.match(marketScene, /const cx = -10\.4;/);
   assert.match(marketScene, /KEBUN & DANAU/);
   assert.match(marketScene, /kind: 'zone_portal_left_top'/);
-  // Batas jalan pasar diperlebar supaya mulut gang bisa dimasuki.
-  assert.match(marketScene, /minZ: -0\.6,/);
+  // Batas jalan pasar diperlebar sampai ujung gang di belakang toko.
+  assert.match(marketScene, /minZ: -5\.0,/);
 
   // Sisi danau: gapura "GANG PASAR" di ujung utara kebun.
   assert.match(leftLot, /private buildMarketGate\(\): void/);
@@ -50,6 +50,8 @@ test('gang kecil di antara dua toko awal menembus ke Kebun & Danau, dan sebalikn
   assert.match(main, /spawn: 'default' \| 'lake_top' \| 'market_gang' = 'default'/);
   assert.match(main, /spawn === 'lake_top'/);
   assert.match(main, /spawn === 'market_gang'/);
+  assert.match(main, /activeZone === 'left_lot' && autoZoneTarget === 'market'[\s\S]*?transitionToZone\('market', 'market_gang'\)/);
+  assert.match(main, /activeZone === 'market' && autoZoneTarget === 'left_lot'[\s\S]*?transitionToZone\('left_lot', 'lake_top'\)/);
 });
 
 test('gapura & jalan gang Pasar sama persis dengan gang samping kos', () => {

@@ -6104,6 +6104,18 @@ class JuraganKosGame {
     if (dt > 0) {
       this.fpsSmoothed = this.fpsSmoothed * 0.9 + (1 / dt) * 0.1;
     }
+    // Perangkat kewalahan (mis. tablet Android kelas menengah)? Kalau frame benar-benar
+    // lambat sementara pemain bergerak, turunkan preset grafis otomatis SEKALI per sesi
+    // (pixelRatio tidak pernah diubah dinamis — hanya preset: bayangan, partikel, jarak).
+    if (this.started && this.isMobileDevice && !this.photoModeActive && !this.batterySaver) {
+      if (dt > 0.045 && this.controls.isInputActive()) this.slowFrameAcc += dt;
+      else this.slowFrameAcc = Math.max(0, this.slowFrameAcc - dt * 0.6);
+      if (!this.autoPresetDropped && this.slowFrameAcc > 4 && this.graphicsPreset !== 'hemat') {
+        this.autoPresetDropped = true;
+        this.applyGraphicsPreset('hemat', false);
+        this.toast('Grafis diturunkan otomatis ke Hemat biar lancar. Bisa diubah di Pause → Pengaturan.', 'warn');
+      }
+    }
     const photoModeNow = this.started && this.photoModeActive;
     if (!photoModeNow) this.elapsed += dt;
 
@@ -6245,7 +6257,13 @@ class JuraganKosGame {
       canWalkthrough
     );
     if (autoZoneTarget) {
-      this.transitionToZone(autoZoneTarget);
+      if (this.activeZone === 'left_lot' && autoZoneTarget === 'market') {
+        this.transitionToZone('market', 'market_gang');
+      } else if (this.activeZone === 'market' && autoZoneTarget === 'left_lot') {
+        this.transitionToZone('left_lot', 'lake_top');
+      } else {
+        this.transitionToZone(autoZoneTarget);
+      }
     }
     if (onTitleScreen) {
       this.state.timeOfDay = savedTime;
@@ -6702,6 +6720,9 @@ class JuraganKosGame {
   private bootDurationMs: number | null = null;
   private lastDayAdvanceMs: number | null = null;
   private fpsSmoothed = 60;
+  /** Akumulasi detik frame lambat saat pemain bergerak (untuk turun preset otomatis sekali). */
+  private slowFrameAcc = 0;
+  private autoPresetDropped = false;
   private _perfOverlayHost: PerfOverlayHost | null = null;
 
   /** Host overlay perf: angka mentah dari renderer & loop, tanpa alokasi per frame. */
@@ -7201,8 +7222,8 @@ class JuraganKosGame {
         this.controls.playerPos.set(11.4, 0, 6.25);
         this.controls.charFacingYaw = -Math.PI / 2;
         if (spawn === 'lake_top') {
-          // Mendarat di gerbang atas danau (ujung utara kebun), menghadap ke danau.
-          this.controls.playerPos.set(1.2, 0, -7.2);
+          // Mendarat di kebun bagian atas, tepat di depan gapura Gang Pasar, menghadap danau.
+          this.controls.playerPos.set(-1.8, 0, -4.4);
           this.controls.charFacingYaw = 0;
         }
         this.toast('🌱 Kebun & Danau KosKita — siap tanam & panen!', 'ok');
@@ -7228,9 +7249,9 @@ class JuraganKosGame {
         this.controls.playerPos.set(-18.8, 0, 6.1);
         this.controls.charFacingYaw = Math.PI / 2;
         if (spawn === 'market_gang') {
-          // Dari gang danau: muncul di mulut gang Pasar, menghadap jalan pasar.
-          this.controls.playerPos.set(-10.4, 0, 4.6);
-          this.controls.charFacingYaw = Math.PI;
+          // Dari kebun: muncul di ujung gang Pasar (belakang toko), menghadap jalan pasar.
+          this.controls.playerPos.set(-10.4, 0, -4.4);
+          this.controls.charFacingYaw = 0;
         }
         this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja buka tanpa ongkir!', 'ok');
       } else {
