@@ -2,11 +2,10 @@
 // Dipindah dari `main.ts` supaya orkestrator tidak lagi memegang aturan bisnis HP.
 // Teks, harga, urutan cek, dan angka TIDAK diubah — hanya sumber `this` diganti host.
 
-import type { FurnitureType, GameState, KosThemeId, RoomState, StaffId, WallPaintId, YardDecorId } from '../../types.ts';
+import type { FurnitureType, GameState, KosThemeId, RoomState, StaffId, WallPaintId, YardDecorId, DailyTaskFocusId } from '../../types.ts';
 import type { PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { FastTravelTargetId } from '../../game/core/kosMap.ts';
 import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
-import type { DailyTaskFocusId } from '../../game/core/dailyTaskVariety.ts';
 import { getDailyTaskFocusOption, setDailyTaskFocus } from '../../game/core/dailyTaskVariety.ts';
 import {
   buyStaffAutomation,

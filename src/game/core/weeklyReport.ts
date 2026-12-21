@@ -4,7 +4,8 @@
 // perubahan rating tiap hari bisa direkap. Murni tanpa DOM/Three.js.
 
 import type { BankTransaction, DailyReportSnapshot, GameState } from '../../types.ts';
-import { computeDailyTaskSummary, type DailyTaskPlanState } from './dailyTaskList.ts';
+import { computeDailyTaskSummary } from './dailyTaskList.ts';
+import type { DailyTaskPlanState } from './dailyTaskVariety.ts';
 
 export const REPORT_DAYS = 7;
 /** Simpan cukup 8 minggu riwayat harian supaya save tetap ringan. */
