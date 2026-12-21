@@ -11591,3 +11591,186 @@ body.auto-landscape-rotated .weather-now-ico {
 body.auto-landscape-rotated .weather-hour-ico {
   font-size: calc(14px * var(--ui-text-scale));
 }
+
+
+
+/* ── HUD info tambahan: kamar terisi (UX-20), XP (UX-23), mode & ukuran HUD
+      (UX-27/UX-30), dan pudar otomatis saat dekat objek interaktif (UX-28) ── */
+body {
+  --ui-hud-scale: 1;
+}
+body.hud-size-kecil { --ui-hud-scale: 0.9; }
+body.hud-size-besar { --ui-hud-scale: 1.12; }
+
+.hud-rooms-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+  font-size: calc(11px * var(--ui-text-scale) * var(--ui-hud-scale));
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.24);
+  pointer-events: auto;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+.hud-rooms-pill:hover { border-color: rgba(251, 191, 36, 0.72); }
+.hud-rooms-pill:active { transform: scale(0.96); }
+
+.hud-xp-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+.hud-xp-track {
+  flex: 1 1 auto;
+  min-width: 42px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+.hud-xp-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #fbbf24, #f97316);
+  transition: width 0.25s ease;
+}
+.hud-xp-val {
+  font-size: calc(9.5px * var(--ui-text-scale) * var(--ui-hud-scale));
+  font-weight: 800;
+  color: #fde68a;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+
+/* UX-27: mode HUD Ringkas & Sembunyi */
+body.hud-mode-ringkas #hud-left-stack,
+body.hud-mode-ringkas .hud-weather-chip,
+body.hud-mode-ringkas #hud-obj-arrow,
+body.hud-mode-ringkas #hud-autosave-dot,
+body.hud-mode-ringkas .room-door-label {
+  display: none !important;
+}
+body.hud-mode-sembunyi #hud-topbar,
+body.hud-mode-sembunyi #hud-left-stack,
+body.hud-mode-sembunyi #hud-dock,
+body.hud-mode-sembunyi .hud-phone-widget,
+body.hud-mode-sembunyi #hud-obj-arrow,
+body.hud-mode-sembunyi #hud-autosave-dot,
+body.hud-mode-sembunyi .room-door-label,
+body.hud-mode-sembunyi #interact-prompt,
+body.hud-mode-sembunyi #touch-interact-btn,
+body.hud-mode-sembunyi #touch-sprint-btn,
+body.hud-mode-sembunyi #toast-container {
+  display: none !important;
+}
+.hud-show-btn {
+  display: none;
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 26;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 23, 42, 0.82);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+}
+body.hud-mode-sembunyi #btn-hud-show { display: inline-flex; }
+body.photo-mode #btn-hud-show,
+body.on-title-screen #btn-hud-show { display: none !important; }
+
+/* UX-28: pudarkan panel HUD sekunder saat dekat objek interaktif */
+#hud-left-stack,
+.hud-weather-chip {
+  transition: opacity 0.22s ease;
+}
+body.hud-focus-dim #hud-left-stack,
+body.hud-focus-dim .hud-weather-chip {
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+/* UX-30: skala ukuran HUD (terpisah dari ukuran teks UI) */
+body.hud-size-kecil #hud-clock-val,
+body.hud-size-besar #hud-clock-val { font-size: calc(19px * var(--ui-text-scale) * var(--ui-hud-scale)); }
+body.hud-size-kecil #hud-money-val,
+body.hud-size-besar #hud-money-val { font-size: calc(16px * var(--ui-text-scale) * var(--ui-hud-scale)); }
+body.hud-size-kecil #hud-rating-val,
+body.hud-size-besar #hud-rating-val { font-size: calc(14px * var(--ui-text-scale) * var(--ui-hud-scale)); }
+body.hud-size-kecil #hud-topbar .clock-sub,
+body.hud-size-besar #hud-topbar .clock-sub,
+body.hud-size-kecil .hud-season-pill,
+body.hud-size-besar .hud-season-pill,
+body.hud-size-kecil .stat-label,
+body.hud-size-besar .stat-label,
+body.hud-size-kecil .hud-weather-day,
+body.hud-size-besar .hud-weather-day { font-size: calc(11px * var(--ui-text-scale) * var(--ui-hud-scale)); }
+body.hud-size-kecil .hud-zone-pill,
+body.hud-size-besar .hud-zone-pill,
+body.hud-size-kecil .hud-rooms-pill,
+body.hud-size-besar .hud-rooms-pill {
+  font-size: calc(11px * var(--ui-text-scale) * var(--ui-hud-scale));
+  padding: calc(2px * var(--ui-hud-scale)) calc(9px * var(--ui-hud-scale));
+}
+body.hud-size-kecil #hud-objective,
+body.hud-size-besar #hud-objective {
+  font-size: calc(12px * var(--ui-text-scale) * var(--ui-hud-scale));
+  padding: calc(6px * var(--ui-hud-scale)) calc(12px * var(--ui-hud-scale));
+}
+body.hud-size-kecil .hud-alert-pill,
+body.hud-size-besar .hud-alert-pill { font-size: calc(11px * var(--ui-text-scale) * var(--ui-hud-scale)); }
+body.hud-size-kecil .clock-block,
+body.hud-size-kecil .stat-block,
+body.hud-size-kecil .money-block,
+body.hud-size-besar .clock-block,
+body.hud-size-besar .stat-block,
+body.hud-size-besar .money-block {
+  padding: calc(6px * var(--ui-hud-scale)) calc(12px * var(--ui-hud-scale));
+}
+body.hud-size-kecil .dock-btn,
+body.hud-size-besar .dock-btn {
+  font-size: calc(12px * var(--ui-text-scale) * var(--ui-hud-scale));
+  padding: calc(7px * var(--ui-hud-scale)) calc(11px * var(--ui-hud-scale));
+}
+body.hud-size-kecil #hud-dock,
+body.hud-size-besar #hud-dock { padding: calc(5px * var(--ui-hud-scale)); }
+body.hud-size-kecil .hud-phone-widget,
+body.hud-size-besar .hud-phone-widget {
+  width: calc(54px * var(--ui-hud-scale));
+  height: calc(94px * var(--ui-hud-scale));
+}
+body.hud-size-kecil .hud-weather-chip,
+body.hud-size-besar .hud-weather-chip {
+  padding: calc(5px * var(--ui-hud-scale)) calc(8px * var(--ui-hud-scale));
+}
+body.hud-size-kecil .hud-weather-time,
+body.hud-size-besar .hud-weather-time,
+body.hud-size-kecil .hud-weather-ico,
+body.hud-size-besar .hud-weather-ico { font-size: calc(13px * var(--ui-text-scale) * var(--ui-hud-scale)); }
+body.hud-size-kecil .hud-xp-val,
+body.hud-size-besar .hud-xp-val { font-size: calc(9.5px * var(--ui-text-scale) * var(--ui-hud-scale)); }
+body.hud-size-kecil #interact-prompt,
+body.hud-size-besar #interact-prompt,
+body.hud-size-kecil #touch-interact-btn,
+body.hud-size-besar #touch-interact-btn,
+body.hud-size-kecil #touch-sprint-btn,
+body.hud-size-besar #touch-sprint-btn { font-size: calc(13px * var(--ui-text-scale) * var(--ui-hud-scale)); }

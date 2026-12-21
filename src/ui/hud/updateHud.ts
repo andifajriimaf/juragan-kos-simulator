@@ -5,6 +5,7 @@
 import type { GameState } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import { describeJuraganLevel } from '../../game/core/progression.ts';
+import { computeLevelXpProgress } from '../../game/core/levelProgress.ts';
 import { computeObjectiveHint } from '../../game/core/objectiveHint.ts';
 import { canSleepNow, NORMAL_SLEEP_HOUR, SLEEP_CUTOFF_MORNING_HOUR } from '../../game/core/sleepRules.ts';
 import { computeHudAlerts } from '../../game/economy/roomRent.ts';
@@ -98,6 +99,36 @@ export function capHudAlertPills(
   };
 }
 
+/** Label pill HUD untuk tagihan yang mendekati jatuh tempo (H-1/H-2). */
+export function formatHudUpcomingDueLabel(count: number, days: number): string {
+  const safeCount = Math.max(0, Math.floor(count));
+  const safeDays = Math.max(1, Math.ceil(days));
+  return `⏳ ${safeCount} Tagihan H-${safeDays}`;
+}
+
+/** Ringkasan jumlah kamar terisi vs total kamar untuk pill HUD. */
+export interface HudRoomsSummary {
+  occupied: number;
+  total: number;
+  text: string;
+  ariaLabel: string;
+}
+
+/** Hitung ringkasan kamar terisi/total (murni, tanpa DOM). */
+export function computeHudRoomsSummary(state: Pick<GameState, 'rooms'>): HudRoomsSummary {
+  const total = state.rooms.length;
+  let occupied = 0;
+  for (const r of state.rooms) {
+    if (r.tenant) occupied += 1;
+  }
+  return {
+    occupied,
+    total,
+    text: `${occupied}/${total}`,
+    ariaLabel: `Kamar terisi ${occupied} dari ${total} — ketuk untuk buka Kamar Kos`,
+  };
+}
+
 /** Elemen DOM HUD yang dipegang main. */
 export interface HudElements {
   money: HTMLElement;
@@ -121,6 +152,13 @@ export interface HudElements {
   weatherTime?: HTMLElement | null;
   weatherIco?: HTMLElement | null;
   weatherDay?: HTMLElement | null;
+  /** Pill jumlah kamar terisi/total di HUD (UX-20). */
+  roomsPill?: HTMLElement | null;
+  roomsVal?: HTMLElement | null;
+  /** Bar progres level/XP di kartu reputasi (UX-23). */
+  xpBar?: HTMLElement | null;
+  xpFill?: HTMLElement | null;
+  xpVal?: HTMLElement | null;
 }
 
 /** Nilai HUD terakhir yang sudah ditulis, supaya tidak menulis DOM tiap frame. */
@@ -150,6 +188,10 @@ export interface HudCache {
   weatherMinute?: number;
   weatherKind?: string;
   weatherDayNum?: number;
+  /** Teks terakhir pill kamar terisi (UX-20). */
+  roomsText?: string;
+  /** Kunci terakhir bar progres level/XP (UX-23). */
+  xpKey?: string;
 }
 
 /** Spawn a lightweight CSS-animated floating delta pill anchored beneath a HUD stat element. */
@@ -197,6 +239,8 @@ export function updateHUD(host: HudUpdateHost): void {
 
   updateHudStats(host);
   updateHudWeatherChip(host);
+  updateHudRoomsPill(host);
+  updateHudXpBar(host);
   updateHudPhoneBadge(host);
   updateHudObjectiveBanner(host);
   updateHudAlertPills(host);
@@ -368,6 +412,50 @@ function updateHudWeatherChip(host: HudUpdateHost): void {
   }
 }
 
+/** Pill kecil jumlah kamar terisi vs total kamar di HUD (UX-20). */
+function updateHudRoomsPill(host: HudUpdateHost): void {
+  const st = host.currentState();
+  const els = host.elements;
+  const cache = host.cache;
+  const valEl = els.roomsVal;
+  if (!valEl) return;
+  const summary = computeHudRoomsSummary(st);
+  if (summary.text === cache.roomsText) return;
+  cache.roomsText = summary.text;
+  valEl.textContent = summary.text;
+  const pill = els.roomsPill;
+  if (pill) {
+    pill.setAttribute('aria-label', summary.ariaLabel);
+    pill.title = summary.ariaLabel;
+  }
+}
+
+/** Bar tipis progres level & XP di kartu reputasi HUD (UX-23). */
+function updateHudXpBar(host: HudUpdateHost): void {
+  const st = host.currentState();
+  const els = host.elements;
+  const cache = host.cache;
+  const fill = els.xpFill;
+  const val = els.xpVal;
+  const bar = els.xpBar;
+  if (!fill && !val && !bar) return;
+  const p = computeLevelXpProgress(st);
+  const key = `${p.level}|${p.xp}|${p.xpMax}|${p.percent}`;
+  if (key === cache.xpKey) return;
+  cache.xpKey = key;
+  if (fill) fill.style.width = `${p.maxLevel ? 100 : p.percent}%`;
+  if (val) val.textContent = p.label;
+  if (bar) {
+    bar.setAttribute('aria-valuemax', String(p.maxLevel ? 1 : p.xpMax));
+    bar.setAttribute('aria-valuenow', String(p.maxLevel ? 1 : p.xp));
+    const valueText = p.maxLevel
+      ? `Level ${p.level} — level maksimal`
+      : `Level ${p.level}: ${p.xp} dari ${p.xpMax} misi selesai (${p.percent}%)`;
+    bar.setAttribute('aria-valuetext', valueText);
+    bar.title = valueText;
+  }
+}
+
 function updateHudPhoneBadge(host: HudUpdateHost): void {
   const st = host.currentState();
   const els = host.elements;
@@ -488,6 +576,12 @@ function updateHudAlertPills(host: HudUpdateHost): void {
       }
       if (alerts.dueCount > 0) {
         pills.push(`<button type="button" class="hud-alert-pill due" data-alert-act="billing">💸 ${alerts.dueCount} Tagihan</button>`);
+      }
+      if (alerts.upcomingDueCount > 0) {
+        const upcomingLabel = formatHudUpcomingDueLabel(alerts.upcomingDueCount, alerts.upcomingDueDays);
+        pills.push(
+          `<button type="button" class="hud-alert-pill due" data-alert-act="billing" title="Tagihan mendekati jatuh tempo — ketuk untuk buka Tagihan">${upcomingLabel}</button>`
+        );
       }
       if (alerts.staffStrikeCount > 0) {
         pills.push(`<button type="button" class="hud-alert-pill rival" data-alert-act="staff_strike">⚠️ Staf Mogok</button>`);

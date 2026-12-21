@@ -176,6 +176,10 @@
       <div id="hud-reputation-card" class="stat-block" role="button" tabindex="0" title="Klik untuk lihat Rating, Syarat Naik Level, & Energi">
         <div class="stat-label">REPUTASI KOS</div>
         <div id="hud-rating-val" class="stat-rating">★ 3.0 / 5.0</div>
+        <div id="hud-xp-bar" class="hud-xp-row" role="progressbar" aria-label="Progres level" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-valuetext="Progres level">
+          <div class="hud-xp-track"><div id="hud-xp-fill" class="hud-xp-fill" style="width:0%"></div></div>
+          <span id="hud-xp-val" class="hud-xp-val">XP 0/5</span>
+        </div>
         <div class="energy-row" title="Energi Juragan — klik untuk ngopi (+45⚡ Rp 15rb)">
           <span class="energy-bolt">⚡</span>
           <div class="energy-track"><div id="hud-energy-fill" class="energy-fill" style="width:100%"></div></div>
@@ -201,6 +205,9 @@
   <!-- Compact Zone Badge + Objective Pill + Alert Chips Stack (Top-Left below topbar, never overlaps) -->
   <div id="hud-left-stack">
     <button type="button" id="hud-zone-badge" class="hud-zone-pill" data-zone="kos" aria-live="polite" title="Ketuk untuk buka Fast Travel Peta Kos">📍 KosKita</button>
+    <button type="button" id="hud-rooms-pill" class="hud-rooms-pill" aria-label="Kamar terisi 0 dari 3 — ketuk untuk buka Kamar Kos" title="Kamar terisi — ketuk untuk buka Kamar Kos">
+      <span aria-hidden="true">🏠</span> <span id="hud-rooms-val">0/3</span> kamar
+    </button>
     <div id="hud-objective" role="button" tabindex="0" aria-label="Buka detail misi saat ini">
       <span class="obj-dot"></span>
       <span id="obj-text">Bersihkan sampah di halaman, lalu wawancara calon anak kos di gerbang.</span>
@@ -209,6 +216,7 @@
   </div>
   <div id="hud-obj-arrow" class="hud-obj-arrow hidden" aria-hidden="true"></div>
   <div id="hud-autosave-dot" class="hud-autosave-dot hidden" aria-live="polite">💾 Tersimpan</div>
+  <button id="btn-hud-show" class="hud-show-btn" type="button" title="Tampilkan HUD lagi" aria-label="Tampilkan HUD lagi">👁️ Tampilkan HUD</button>
 
   <!-- Smooth Sleep Transition Overlay -->
   <div id="sleep-fade-overlay" class="sleep-fade-overlay" aria-hidden="true">

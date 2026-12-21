@@ -8,6 +8,8 @@ import { ensureStoryProgress } from '../../story/story.ts';
 import { renderSettingsModalHtml, type SettingsTab } from '../settings/settingsContent.ts';
 import { escapeHtml } from '../html.ts';
 import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, TEXT_SCALES } from '../settings/textScale.ts';
+import { applyHudModeToBody, getHudModeId, HUD_MODE_ORDER, HUD_MODES, setHudMode } from '../settings/hudMode.ts';
+import { applyHudSizeToBody, getHudSizeId, HUD_SIZE_ORDER, HUD_SIZES, setHudSize } from '../settings/hudSize.ts';
 import {
   applyReducedMotionToBody,
   getMotionPreference,
@@ -119,6 +121,8 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       saveSlots: listSaveSlots(getDefaultSaveStorage()),
       textSpeed: getTextSpeedId(localStorage),
       textScale: getTextScaleId(localStorage),
+      hudMode: getHudModeId(localStorage),
+      hudSize: getHudSizeId(localStorage),
       motion: getMotionPreference(localStorage),
       hapticsEnabled: getHapticsEnabled(localStorage),
       handedness: getControlHandedness(localStorage),
@@ -161,6 +165,26 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
       setTextScale(id, localStorage);
       applyTextScaleToBody(id, document.body.classList);
       host.toast(`Ukuran teks UI: ${TEXT_SCALES[id].label}.`);
+      host.openSettingsModal('kos');
+    });
+  }
+
+  for (const id of HUD_MODE_ORDER) {
+    document.getElementById(`btn-hud-mode-${id}`)?.addEventListener('click', () => {
+      sfx.playClick();
+      setHudMode(id, localStorage);
+      applyHudModeToBody(id, document.body.classList);
+      host.toast(`Tampilan HUD: ${HUD_MODES[id].label}.`);
+      host.openSettingsModal('kos');
+    });
+  }
+
+  for (const id of HUD_SIZE_ORDER) {
+    document.getElementById(`btn-hud-size-${id}`)?.addEventListener('click', () => {
+      sfx.playClick();
+      setHudSize(id, localStorage);
+      applyHudSizeToBody(id, document.body.classList);
+      host.toast(`Ukuran HUD: ${HUD_SIZES[id].label}.`);
       host.openSettingsModal('kos');
     });
   }

@@ -2,6 +2,8 @@ import { escapeHtml } from '../html.ts';
 import { TEST_CUSTOM_ROOM_CHOICES, TEST_SCENARIOS } from '../../game/testScenarios.ts';
 import type { TextSpeedId } from './textSpeed.ts';
 import { TEXT_SCALE_ORDER, TEXT_SCALES, type TextScaleId } from './textScale.ts';
+import { HUD_MODE_ORDER, HUD_MODES, type HudModeId } from './hudMode.ts';
+import { HUD_SIZE_ORDER, HUD_SIZES, type HudSizeId } from './hudSize.ts';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../../game/core/difficulty.ts';
 import { GRAPHICS_PRESET_ORDER, GRAPHICS_PRESETS, type GraphicsPresetId } from '../../game/core/graphicsPreset.ts';
 import { getSeasonForDay } from '../../game/core/seasons.ts';
@@ -37,6 +39,10 @@ export interface SettingsContentInput {
   textSpeed?: TextSpeedId;
   /** Skala ukuran teks UI (Kecil / Normal / Besar). */
   textScale?: TextScaleId;
+  /** Tampilan HUD: Lengkap / Ringkas / Sembunyi. */
+  hudMode?: HudModeId;
+  /** Skala ukuran HUD: Kecil / Normal / Besar (terpisah dari ukuran teks). */
+  hudSize?: HudSizeId;
   /** Preset kesulitan aktif (berlaku untuk game baru / reset). */
   difficulty?: DifficultyId;
   /** Preferensi animasi UI: ikut setelan HP atau dikurangi. */
@@ -239,6 +245,26 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
               ${TEXT_SCALE_ORDER.map((id) => {
                 const active = (input.textScale ?? 'normal') === id;
                 return `<button id="btn-text-scale-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${TEXT_SCALES[id].label}</button>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="setting-inline-row">
+            <span class="setting-inline-lbl">Tampilan HUD</span>
+            <div class="setting-seg">
+              ${HUD_MODE_ORDER.map((id) => {
+                const active = (input.hudMode ?? 'lengkap') === id;
+                return `<button id="btn-hud-mode-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}" title="${escapeHtml(HUD_MODES[id].desc)}">${HUD_MODES[id].label}</button>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="setting-inline-row">
+            <span class="setting-inline-lbl">Ukuran HUD</span>
+            <div class="setting-seg">
+              ${HUD_SIZE_ORDER.map((id) => {
+                const active = (input.hudSize ?? 'normal') === id;
+                return `<button id="btn-hud-size-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${HUD_SIZES[id].label}</button>`;
               }).join('')}
             </div>
           </div>

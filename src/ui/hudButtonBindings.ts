@@ -5,6 +5,7 @@
 import { sfx } from '../audio/index.ts';
 import { LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from '../world/laundryBounds';
 import type { LaundryCamView } from '../controls/camera';
+import { applyHudModeToBody, setHudMode } from './settings/hudMode.ts';
 
 /** Kemampuan orkestrator yang dipakai binding HUD & Pause. */
 export interface HudBindingsHost {
@@ -21,6 +22,7 @@ export interface HudBindingsHost {
 
   toast(msg: string, variant?: 'ok' | 'warn' | 'danger'): void;
   openPhone(): void;
+  openRooms?: () => void;
   openBagModal?: () => void;
   openFastTravelMap?: () => void;
   setCameraPanelOpen(open: boolean): void;
@@ -63,6 +65,20 @@ export function bindMainHudButtons(host: HudBindingsHost): void {
     if (host.pakRtIntroLocked) return;
     sfx.playClick();
     host.openFastTravelMap?.();
+  });
+
+  document.getElementById('hud-rooms-pill')?.addEventListener('click', () => {
+    if (host.pakRtIntroLocked) return;
+    sfx.playClick();
+    if (host.openRooms) host.openRooms();
+    else host.openPhone();
+  });
+
+  document.getElementById('btn-hud-show')?.addEventListener('click', () => {
+    sfx.playClick();
+    setHudMode('lengkap', localStorage);
+    applyHudModeToBody('lengkap', document.body.classList);
+    host.toast('HUD ditampilkan lagi.', 'ok');
   });
 
   document.getElementById('btn-cam-menu')?.addEventListener('click', () => {

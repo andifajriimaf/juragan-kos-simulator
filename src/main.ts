@@ -260,6 +260,8 @@ import {
 } from './game/core/difficulty';
 import { getTextSpeedId, setTextSpeed, TEXT_SPEED_ORDER, TEXT_SPEEDS } from './ui/settings/textSpeed';
 import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, TEXT_SCALES } from './ui/settings/textScale';
+import { applyHudModeToBody, getHudModeId } from './ui/settings/hudMode';
+import { applyHudSizeToBody, getHudSizeId } from './ui/settings/hudSize';
 import {
   applyReducedMotionToBody,
   getMotionPreference,
@@ -471,6 +473,8 @@ class JuraganKosGame {
   private introCamElapsed = 0;
   private introCinDoneCb: (() => void) | null = null;
   private firstProspectScheduled = false;
+  /** Kelas body hud-focus-dim terakhir (UX-28: pudarkan panel sekunder saat dekat objek). */
+  private lastHudFocusDim = false;
   /** Langkah kartu tutorial penghuni pertama yang sedang tampil (null = tidak tampil). */
   private onboardingGuideCardStage: 'greet' | 'place' | null = null;
   /** Langkah kartu tutorial yang sudah ditutup pemain (tidak tampil ulang sampai langkah berubah). */
@@ -524,6 +528,11 @@ class JuraganKosGame {
   private elHudWeatherTime = document.getElementById('hud-weather-time');
   private elHudWeatherIco = document.getElementById('hud-weather-ico');
   private elHudWeatherDay = document.getElementById('hud-weather-day');
+  private elHudRoomsPill = document.getElementById('hud-rooms-pill');
+  private elHudRoomsVal = document.getElementById('hud-rooms-val');
+  private elHudXpBar = document.getElementById('hud-xp-bar');
+  private elHudXpFill = document.getElementById('hud-xp-fill');
+  private elHudXpVal = document.getElementById('hud-xp-val');
   private elRoomDoorLabel = document.getElementById('room-door-label');
   private elRoomDoorLabelName = document.getElementById('room-door-label-name');
   private elRoomDoorLabelDays = document.getElementById('room-door-label-days');
@@ -598,6 +607,8 @@ class JuraganKosGame {
       }
     }
     applyTextScaleToBody(getTextScaleId(localStorage), document.body.classList);
+    applyHudModeToBody(getHudModeId(localStorage), document.body.classList);
+    applyHudSizeToBody(getHudSizeId(localStorage), document.body.classList);
     applyReducedMotionToBody(
       resolveReducedMotion(
         getMotionPreference(localStorage),
@@ -2123,6 +2134,7 @@ class JuraganKosGame {
       },
       toast: (msg, variant) => this.toast(msg, variant),
       openPhone: () => this.openPhone(),
+      openRooms: () => this.openPhone('rooms'),
       setCameraPanelOpen: (open) => this.setCameraPanelOpen(open),
       toggleCameraMode: () => this.controls.toggleCameraMode(),
       togglePhotoMode: () => this.togglePhotoMode(),
@@ -2330,7 +2342,7 @@ class JuraganKosGame {
     this.updateHUD();
   }
 
-  private openPhone(tab: 'home' | 'wa' | 'calendar' | 'tugas' | 'peta' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' | 'rival' = 'home') {
+  private openPhone(tab: 'home' | 'wa' | 'calendar' | 'tugas' | 'peta' | 'rooms' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' | 'rival' = 'home') {
     if (this.photoModeActive) this.exitPhotoMode(false);
     this.setCameraPanelOpen(false);
     // HP dibuka: notifikasi dianggap sudah dilihat, badge merah hilang.
@@ -4780,6 +4792,11 @@ class JuraganKosGame {
           weatherTime: this.elHudWeatherTime,
           weatherIco: this.elHudWeatherIco,
           weatherDay: this.elHudWeatherDay,
+          roomsPill: this.elHudRoomsPill,
+          roomsVal: this.elHudRoomsVal,
+          xpBar: this.elHudXpBar,
+          xpFill: this.elHudXpFill,
+          xpVal: this.elHudXpVal,
         },
         cache: this.hudCache,
         openPhone: (tab) => this.openPhone(tab),
@@ -6062,6 +6079,7 @@ class JuraganKosGame {
       this.updateRoomDoorLabel();
     }
     this.updateOffscreenObjectiveArrow(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
+    this.updateHudFocusDim(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
     let actorsMoving = true;
     if (this.renderer.shadowMap.enabled) {
       if (this.world.consumeShadowDirty()) {
@@ -6821,6 +6839,24 @@ class JuraganKosGame {
     this.currentTarget = null;
     this.renderer.shadowMap.needsUpdate = true;
     this.aaResetPending = true;
+  }
+
+  /** Pudarkan panel HUD sekunder saat dekat objek interaktif atau kamera terlalu dekat (UX-28). */
+  private updateHudFocusDim(suppressed: boolean): void {
+    let near = false;
+    if (!suppressed && this.started) {
+      if (this.currentTarget !== null) {
+        near = true;
+      } else {
+        const dx = this.camera.position.x - this.controls.playerPos.x;
+        const dy = this.camera.position.y - (this.controls.playerPos.y + 1.2);
+        const dz = this.camera.position.z - this.controls.playerPos.z;
+        near = dx * dx + dy * dy + dz * dz < 2.1 * 2.1;
+      }
+    }
+    if (near === this.lastHudFocusDim) return;
+    this.lastHudFocusDim = near;
+    document.body.classList.toggle('hud-focus-dim', near);
   }
 
   private updateOffscreenObjectiveArrow(hide: boolean): void {

@@ -1,6 +1,6 @@
 import type { FurnitureType, GameState, RoomState } from '../../types';
 import { FURNITURE_CATALOG, getMaxRoomRent, roomHasBed } from '../../data/data.ts';
-import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
+import { ECONOMY_CONFIG, nextRentBillDay } from '../../data/economyConfig.ts';
 import { ALL_FURNITURE_TYPES } from '../core/furniture.ts';
 import { isStaffOnStrike } from './staffSalary.ts';
 
@@ -261,6 +261,10 @@ export interface HudAlertSummary {
   complaintCount: number;
   brokenLampCount: number;
   dueCount: number;
+  /** Jumlah penghuni yang tagihannya jatuh tempo H-1/H-2 (belum due/late). */
+  upcomingDueCount: number;
+  /** Sisa hari paling dekat menuju jatuh tempo (1–2, 0 bila tidak ada). */
+  upcomingDueDays: number;
   staffStrikeCount: number;
   laundryDoneCount: number;
   laundryWaitingCount: number;
@@ -296,6 +300,27 @@ export function computeHudAlerts(
   const dueCount = state.rooms.filter(
     (r: RoomState) => Boolean(r.tenant && (r.tenant.rentStatus === 'due' || r.tenant.rentStatus === 'late'))
   ).length;
+  // Tagihan mendekati jatuh tempo (H-2/H-1): penghuni aktif yang belum due/late.
+  let upcomingDueCount = 0;
+  let upcomingDueDays = 0;
+  if (typeof state.day === 'number' && Number.isFinite(state.day)) {
+    let minDays = 99;
+    for (const r of state.rooms) {
+      const t = r.tenant;
+      if (!t) continue;
+      if (t.rentStatus === 'due' || t.rentStatus === 'late') continue;
+      const billDay =
+        typeof t.nextBillDay === 'number' && Number.isFinite(t.nextBillDay)
+          ? t.nextBillDay
+          : nextRentBillDay(state.day);
+      const daysLeft = Math.max(0, billDay - state.day);
+      if (daysLeft >= 1 && daysLeft <= 2) {
+        upcomingDueCount += 1;
+        if (daysLeft < minDays) minDays = daysLeft;
+      }
+    }
+    if (upcomingDueCount > 0) upcomingDueDays = minDays;
+  }
   const hasProspective = Boolean(state.prospectiveTenant);
   const hasOjol = Boolean(state.ojolOrder?.active && !state.ojolOrder.pickedUp);
   const hasRival = isRivalSomadAtGate({
@@ -334,6 +359,8 @@ export function computeHudAlerts(
     }
   }
   const baseKey = `${hasProspective ? 1 : 0}|${hasOjol ? 1 : 0}|${hasRival ? 1 : 0}|${buDewiStatus}|${complaintCount}|${brokenLampCount}|${dueCount}|${staffStrikeCount}`;
+  const upcomingKeySuffix =
+    upcomingDueCount > 0 ? `|U${upcomingDueCount}:${upcomingDueDays}` : '';
   const laundryKeySuffix =
     laundryDoneCount > 0 || laundryWaitingCount > 0 ? `|L${laundryDoneCount}:${laundryWaitingCount}` : '';
   return {
@@ -344,9 +371,11 @@ export function computeHudAlerts(
     complaintCount,
     brokenLampCount,
     dueCount,
+    upcomingDueCount,
+    upcomingDueDays,
     staffStrikeCount,
     laundryDoneCount,
     laundryWaitingCount,
-    key: `${baseKey}${laundryKeySuffix}`,
+    key: `${baseKey}${upcomingKeySuffix}${laundryKeySuffix}`,
   };
 }
