@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 const marketScene = readFileSync(resolve('src/world/sideZone/marketScene.ts'), 'utf8');
 const villagers = readFileSync(resolve('src/world/sideZone/marketVillagers.ts'), 'utf8');
 const leftLot = readFileSync(resolve('src/world/sideZone/leftLotScene.ts'), 'utf8');
+const gangGate = readFileSync(resolve('src/world/sideZone/gangGate.ts'), 'utf8');
 const interactions = readFileSync(resolve('src/ui/interactions/performInteraction.ts'), 'utf8');
 const main = readFileSync(resolve('src/main.ts'), 'utf8');
 
@@ -49,6 +50,25 @@ test('gang kecil di antara dua toko awal menembus ke Kebun & Danau, dan sebalikn
   assert.match(main, /spawn: 'default' \| 'lake_top' \| 'market_gang' = 'default'/);
   assert.match(main, /spawn === 'lake_top'/);
   assert.match(main, /spawn === 'market_gang'/);
+});
+
+test('gapura & jalan gang Pasar sama persis dengan gang samping kos', () => {
+  // Satu builder gapura dipakai pasar & kebun: kayu, atap genteng, papan berbingkai, lentera.
+  assert.match(gangGate, /export function buildGangGate\(/);
+  assert.match(gangGate, /export function makeGangGravelMaterial\(/);
+  assert.match(gangGate, /makeWoodTexture\('#6b4423', '#452a15'\)/);
+  assert.match(gangGate, /makeRoofTexture\(\)/);
+  assert.match(gangGate, /ctx\.fillText\(opts\.title/);
+
+  // Gang pasar memakai gapura bersama + jalan kerikil yang sama (bukan ubin hangat lagi).
+  assert.match(marketScene, /import \{ buildGangGate, makeGangGravelMaterial \} from '\.\/gangGate'/);
+  assert.match(marketScene, /const gravelMat = makeGangGravelMaterial\(\)/);
+  assert.match(marketScene, /buildGangGate\(this\.scene, \{[\s\S]*?title: '↑ KEBUN & DANAU'/);
+  assert.doesNotMatch(marketScene, /pavingMat/);
+
+  // Gerbang kebun memakai builder yang sama supaya bentuknya identik.
+  assert.match(leftLot, /import \{ buildGangGate \} from '\.\/gangGate'/);
+  assert.match(leftLot, /buildGangGate\(this\.scene, \{[\s\S]*?title: '→ GANG PASAR'/);
 });
 
 test('bentuk toko pasar lebih menarik: lantai atas, lis, jendela, & talang untuk semua ruko', () => {

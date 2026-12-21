@@ -16,6 +16,7 @@ import { makeCanvasTexture, tagInteractable } from '../kosUtils';
 import { makeGrassTexture, makeRoofTexture, makeWallTexture, makeWoodTexture } from '../stylized';
 import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
 import { applyGraphicsPresetToScene } from './sideZonePerf';
+import { buildGangGate } from './gangGate';
 import { disposeObject3D } from '../disposeObject';
 import { GardenPlotBuilder } from './gardenPlotBuilder';
 import { FishingPondBuilder, getDockWalkableY, type FishingAnimPhase } from './fishingPondBuilder';
@@ -411,57 +412,19 @@ export class LeftLotZone {
 
   /** Gapura kecil di ujung utara kebun (atas danau) yang menembus ke Gang Pasar. */
   private buildMarketGate(): void {
-    const woodPostMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.85,
-      map: makeWoodTexture('#6b4423', '#452a15'),
+    // Bentuk, material, atap, papan, & bingkai persis sama dengan gapura gang Pasar.
+    buildGangGate(this.scene, {
+      x: 1.2,
+      z: -8.2,
+      title: '→ GANG PASAR',
+      subtitle: 'Tembus ke Pasar Kampung RT 04',
     });
-    const woodBeamMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.82,
-      map: makeWoodTexture('#9a6337', '#6f4723'),
-    });
-    const gx = 1.2;
-    const gz = -8.2;
-    const g = new THREE.Group();
-    g.position.set(gx, 0, gz);
-    this.addBox(0.2, 2.85, 0.2, -1.2, 1.42, 0, woodPostMat, g, true, true);
-    this.addBox(0.2, 2.85, 0.2, 1.2, 1.42, 0, woodPostMat, g, true, true);
-    this.addBox(2.75, 0.2, 0.22, 0, 2.82, 0, woodBeamMat, g, true, true);
-    const roofL = this.addBox(1.5, 0.08, 0.95, -0.36, 3.04, 0, this.roofMat, g, false, true);
-    roofL.rotation.z = 0.26;
-    const roofR = this.addBox(1.5, 0.08, 0.95, 0.36, 3.04, 0, this.roofMat, g, false, true);
-    roofR.rotation.z = -0.26;
-    this.addBox(2.9, 0.1, 1.05, 0, 3.12, 0, this.roofMat, g, false, true);
-
-    const signTex = makeCanvasTexture(384, 128, (ctx, w, h) => {
-      const grad = ctx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, '#7c2d12');
-      grad.addColorStop(1, '#9a3412');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#fbbf24';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(6, 6, w - 12, h - 12);
-      ctx.fillStyle = '#fef3c7';
-      ctx.font = 'bold 30px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('→ GANG PASAR', w / 2, 56);
-      ctx.fillStyle = '#fed7aa';
-      ctx.font = 'bold 20px sans-serif';
-      ctx.fillText('Tembus ke Pasar Kampung RT 04', w / 2, 98);
-    });
-    const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.62 });
-    this.addBox(1.85, 0.62, 0.1, 0, 2.36, 0.11, signMat, g, false, false);
-    this.addBox(1.99, 0.06, 0.12, 0, 2.7, 0.11, woodBeamMat, g, false, false);
-    this.addBox(1.99, 0.06, 0.12, 0, 2.02, 0.11, woodBeamMat, g, false, false);
-    this.scene.add(g);
 
     const trigger = new THREE.Mesh(
       new THREE.BoxGeometry(2.4, 2.3, 1.5),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    trigger.position.set(gx, 1.15, gz + 0.75);
+    trigger.position.set(1.2, 1.15, -7.45);
     tagInteractable(trigger, {
       id: 'zone_portal_market_in',
       kind: 'zone_portal_market_in',

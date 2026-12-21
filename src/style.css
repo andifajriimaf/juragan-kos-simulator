@@ -12090,6 +12090,7 @@ body.auto-landscape-rotated .phone-app-section-title { font-size: 9px; }
   right: max(12px, env(safe-area-inset-right));
   bottom: calc(max(14px, env(safe-area-inset-bottom)) + 214px);
   z-index: 30;
+  max-width: calc(100vw - 24px);
   padding: 5px 10px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.26);
@@ -12097,6 +12098,7 @@ body.auto-landscape-rotated .phone-app-section-title { font-size: 9px; }
   color: #e2e8f0;
   font-size: calc(10.5px * var(--ui-text-scale));
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
 }
@@ -12119,16 +12121,16 @@ body.auto-landscape-rotated .phone-app-section-title { font-size: 9px; }
 }
 .hud-notif-history-panel.hidden { display: none; }
 /* Landscape HP pendek: tombol riwayat & panelnya pindah ke samping HP Juragan supaya
-   tidak ketutupi kolom notifikasi yang sekarang mulai di bawah topbar. */
+   tidak ketutupi kolom notifikasi yang mulai di bawah topbar, dan tetap di atas tombol aksi. */
 @media (max-height: 560px) and (pointer: coarse) {
   .hud-notif-history {
     right: calc(max(16px, env(safe-area-inset-right)) + 62px);
-    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 96px);
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 130px);
   }
   .hud-notif-history-panel {
     right: calc(max(16px, env(safe-area-inset-right)) + 62px);
-    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 130px);
-    max-height: 44vh;
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 166px);
+    max-height: 40vh;
   }
 }
 .hud-notif-history-row {

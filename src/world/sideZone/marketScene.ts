@@ -21,6 +21,7 @@ import {
 import { buildRealisticCar, type VehicleFactoryHost } from '../vehicleFactory';
 import { upgradeGroupWithCarGlb } from '../streetLifeBuilder';
 import { buildMarketVillagers, type MarketVillagers } from './marketVillagers';
+import { buildGangGate, makeGangGravelMaterial } from './gangGate';
 import { addContactShadowDecal } from '../buildingContactShadows';
 import { disposeObject3D } from '../disposeObject';
 import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
@@ -1334,89 +1335,37 @@ export class MarketZone {
   private buildGangAlley(): void {
     const g = new THREE.Group();
     const cx = -10.4;
-    const pavingMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.88,
-      map: makeWarmFloorTexture('#d8c3a5', '#cbb494', '#a99174', 30, 3),
-    });
-    const postMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.85,
-      map: makeWoodTexture('#6b4423', '#452a15'),
-    });
-    const beamMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.82,
-      map: makeWoodTexture('#9a6337', '#6f4723'),
-    });
-    const roofMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.84,
-      map: makeRoofTexture(3, 2),
-    });
     const brickMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.9 });
 
-    // Lantai gang (batu hangat) dari trotoar sampai ujung belakang toko.
-    this.addBox(2.7, 0.07, 5.6, 0, 0.035, 1.1, pavingMat, g, false, true);
+    // Jalan kerikil gang persis seperti gang samping kos (tekstur & lebar sama).
+    const gravelMat = makeGangGravelMaterial();
+    this.addBox(2.9, 0.03, 5.6, 0, 0.03, 1.1, gravelMat, g, false, true);
     // Plint bata rendah di kedua sisi supaya terasa seperti gang, bukan sela bangunan.
-    this.addBox(0.2, 0.46, 5.6, -1.28, 0.23, 1.1, brickMat, g, false, true);
-    this.addBox(0.2, 0.46, 5.6, 1.28, 0.23, 1.1, brickMat, g, false, true);
-    // Talang air & batu pijakan supaya jalur terlihat terawat.
-    this.addBox(2.2, 0.05, 0.4, 0, 0.075, 3.4, pavingMat, g, false, true);
-    this.addBox(2.2, 0.05, 0.4, 0, 0.075, 0.4, pavingMat, g, false, true);
+    this.addBox(0.2, 0.46, 5.6, -1.36, 0.23, 1.1, brickMat, g, false, true);
+    this.addBox(0.2, 0.46, 5.6, 1.36, 0.23, 1.1, brickMat, g, false, true);
 
-    // Gerbang kayu + atap genteng di ujung gang (senada gapura Kebun & Danau).
-    this.addBox(0.16, 2.7, 0.16, -1.15, 1.35, -1.15, postMat, g, true, true);
-    this.addBox(0.16, 2.7, 0.16, 1.15, 1.35, -1.15, postMat, g, true, true);
-    this.addBox(2.7, 0.2, 0.2, 0, 2.72, -1.15, beamMat, g, false, true);
-    const roofA = this.addBox(1.5, 0.08, 0.85, -0.36, 2.94, -1.15, roofMat, g, false, true);
-    roofA.rotation.z = 0.26;
-    const roofB = this.addBox(1.5, 0.08, 0.85, 0.36, 2.94, -1.15, roofMat, g, false, true);
-    roofB.rotation.z = -0.26;
-    this.addBox(2.9, 0.1, 1.9, 0, 3.02, -1.15, roofMat, g, false, true);
-
-    const signTex = makeCanvasTexture(384, 128, (ctx, w, h) => {
-      const grad = ctx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, '#14532d');
-      grad.addColorStop(1, '#166534');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#fbbf24';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(6, 6, w - 12, h - 12);
-      ctx.fillStyle = '#fef3c7';
-      ctx.font = 'bold 32px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('↑ KEBUN & DANAU', w / 2, 56);
-      ctx.fillStyle = '#dcfce7';
-      ctx.font = 'bold 20px sans-serif';
-      ctx.fillText('Gang Pasar · Jalan Tembus', w / 2, 98);
-    });
-    const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.62 });
-    this.addBox(1.8, 0.62, 0.1, 0, 2.28, -1.05, signMat, g, false, false);
-    this.addBox(1.94, 0.06, 0.12, 0, 2.62, -1.05, beamMat, g, false, false);
-    this.addBox(1.94, 0.06, 0.12, 0, 1.94, -1.05, beamMat, g, false, false);
-
-    // Lampu gantung hangat di tengah gang + pot tanaman di kaki gerbang.
-    const bulbMat = new THREE.MeshStandardMaterial({
-      color: 0xfff7d6,
-      emissive: 0xffc857,
-      emissiveIntensity: 0.55,
-      roughness: 0.3,
-    });
-    this.addBox(0.05, 0.05, 0.05, 0, 2.35, 0.9, bulbMat, g, false, false);
+    // Pot tanaman di kaki gang (di luar pagar gapura).
     const potMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 });
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.75 });
-    for (const px of [-1.0, 1.0]) {
+    for (const px of [-1.05, 1.05]) {
       const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.3, 8), potMat);
-      pot.position.set(px, 0.15, 3.0);
+      pot.position.set(px, 0.15, 2.9);
       g.add(pot);
       const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 0), leafMat);
-      leaf.position.set(px, 0.44, 3.0);
+      leaf.position.set(px, 0.44, 2.9);
       g.add(leaf);
     }
 
     this.scene.add(g);
+
+    // Gapura kayu + atap genteng + papan arah: bentuknya sama persis dengan gapura
+    // gang samping kos dan gapura Kebun & Danau (satu builder bersama).
+    buildGangGate(this.scene, {
+      x: cx,
+      z: -1.2,
+      title: '↑ KEBUN & DANAU',
+      subtitle: 'Gang Pasar · Jalan Tembus',
+    });
 
     const trigger = new THREE.Mesh(
       new THREE.BoxGeometry(2.4, 2.3, 1.6),
