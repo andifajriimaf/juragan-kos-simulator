@@ -10,6 +10,7 @@ import { GRAPHICS_PRESET_ORDER, GRAPHICS_PRESETS, type GraphicsPresetId } from '
 import { getSeasonForDay } from '../../game/core/seasons.ts';
 import type { MotionPreference } from './motionPref.ts';
 import type { ControlHandedness, JoystickMode, JoystickSizePreset } from './touchControlsPref.ts';
+import { NOTIFICATION_CATEGORIES, type NotificationCategory } from './notificationPrefs.ts';
 
 export type SettingsTab = 'audio' | 'kos' | 'save' | 'tes';
 
@@ -50,6 +51,8 @@ export interface SettingsContentInput {
   motion?: MotionPreference;
   /** Getar haptik halus untuk interaksi sentuh HP. */
   hapticsEnabled?: boolean;
+  /** Kategori notifikasi yang dimatikan pemain (UX-95). */
+  notifDisabled?: NotificationCategory[];
   /** Tata letak kontrol tangan kanan (default) atau tangan kiri. */
   handedness?: ControlHandedness;
   /** Sensitivitas orbit kamera (0.6–1.6). */
@@ -291,6 +294,18 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
               <button id="btn-haptics-off" class="${!(input.hapticsEnabled ?? true) ? 'btn-primary' : 'btn-secondary'}">Mati</button>
             </div>
           </div>
+
+          <div class="setting-block-title" style="font-size:11px;font-weight:800;color:#64748b;margin-top:2px;">Jenis Notifikasi</div>
+          ${NOTIFICATION_CATEGORIES.map((cat) => {
+            const on = !(input.notifDisabled ?? []).includes(cat.id);
+            return `<div class="setting-inline-row">
+            <span class="setting-inline-lbl" title="${escapeHtml(cat.desc)}">Notif ${escapeHtml(cat.label)}</span>
+            <div class="setting-seg">
+              <button id="btn-notif-${cat.id}-on" class="${on ? 'btn-primary' : 'btn-secondary'}">Aktif</button>
+              <button id="btn-notif-${cat.id}-off" class="${on ? 'btn-secondary' : 'btn-primary'}">Mati</button>
+            </div>
+          </div>`;
+          }).join('')}
 
           <div class="setting-inline-row">
             <span class="setting-inline-lbl">Tata Letak Kontrol</span>

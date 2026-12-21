@@ -1,3 +1,24 @@
+import {
+  createNotificationCenter,
+  isBannerLevel,
+  pushIncomeNotification,
+  pushNotification,
+  recentHistory,
+  reopenNotification,
+  tickNotificationCenter,
+  TOAST_VISIBLE_MS,
+  type NotificationCenter,
+  type NotificationEntry,
+  type NotificationLevel,
+} from './ui/notifications/notificationCenter';
+import { isNotificationEnabled, type NotificationCategory } from './ui/settings/notificationPrefs';
+import {
+  findNearBrokenFurniture,
+  forecastLeavingTenants,
+  predictCashShortfall,
+  summarizeDueSoonBills,
+} from './game/core/dailyAlerts';
+
 import * as THREE from 'three';
 import './style.css';
 import { setMaxProceduralTextureSize, setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
@@ -1353,14 +1374,169 @@ class JuraganKosGame {
     this.saveOrchestrator.save();
   }
 
+  private readonly _notifications: NotificationCenter = createNotificationCenter();
+  private readonly _notifOut: NotificationEntry[] = [];
+  private _notifBannerEl: HTMLElement | null = null;
+  private _notifBannerUntil = 0;
+  private _notifHistoryBtn: HTMLButtonElement | null = null;
+  private _notifHistoryPanel: HTMLElement | null = null;
+  private _dailyAlertDay = -1;
+  private readonly _dailyAlertKeys = new Set<string>();
+
   toast(msg: string, variant: 'ok' | 'warn' | 'danger' = 'ok') {
+    const nowMs = performance.now();
+    // Pemasukan sewa yang terjadi berdekatan digabung jadi satu notifikasi (UX-88).
+    if (variant === 'ok' && /Sewa/i.test(msg) && msg.includes('+Rp') && isNotificationEnabled('pemasukan', localStorage)) {
+      const m = msg.match(/\+Rp\s*([\d.]+)/);
+      const amount = m ? Number(m[1].replace(/\./g, '')) : 0;
+      if (amount > 0) {
+        pushIncomeNotification(this._notifications, 'Sewa', amount, nowMs, formatRupiah);
+        this.flushNotifications(nowMs);
+        return;
+      }
+    }
+    const level: NotificationLevel = variant === 'danger' ? 'kritis' : variant === 'warn' ? 'peringatan' : 'sukses';
+    pushNotification(this._notifications, level, msg, nowMs);
+    this.flushNotifications(nowMs);
+  }
+
+  /** Notifikasi berkategori: ikut setelan jenis notifikasi, kecuali kritis (gagal simpan). */
+  private notify(level: NotificationLevel, category: NotificationCategory, msg: string) {
+    if (level !== 'kritis' && !isNotificationEnabled(category, localStorage)) return;
+    pushNotification(this._notifications, level, msg, performance.now());
+    this.flushNotifications(performance.now());
+  }
+
+  private flushNotifications(nowMs: number) {
+    const out = this._notifOut;
+    tickNotificationCenter(this._notifications, nowMs, out);
+    for (let i = 0; i < out.length; i++) this.renderNotification(out[i], nowMs);
+  }
+
+  private renderNotification(entry: NotificationEntry, nowMs: number) {
+    if (isBannerLevel(entry.level)) {
+      this.showNotificationBanner(entry, nowMs);
+    } else {
+      this.appendToastEl(entry.level, entry.level === 'pencapaian' ? `✨ ${entry.message}` : entry.message);
+    }
+    this.refreshNotifHistoryUi(nowMs);
+  }
+
+  private appendToastEl(level: NotificationLevel, msg: string) {
     const div = document.createElement('div');
-    div.className = `toast ${variant === 'ok' ? '' : variant}`;
+    const legacy = level === 'peringatan' ? 'warn' : level === 'kritis' ? 'danger' : '';
+    div.className = `toast ${legacy} notif-${level}`.trim();
     div.textContent = msg;
     this.elToastContainer.appendChild(div);
     setTimeout(() => {
       div.remove();
-    }, 3600);
+    }, TOAST_VISIBLE_MS);
+  }
+
+  /** Banner atas untuk peringatan & kritis (hilang sendiri). */
+  private showNotificationBanner(entry: NotificationEntry, nowMs: number) {
+    let el = this._notifBannerEl;
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'notif-banner';
+      el.className = 'notif-banner hidden';
+      el.setAttribute('role', 'status');
+      document.body.appendChild(el);
+      this._notifBannerEl = el;
+    }
+    el.textContent = `${entry.level === 'kritis' ? '⛔' : '⚠️'} ${entry.message}`;
+    el.classList.toggle('notif-banner-kritis', entry.level === 'kritis');
+    el.classList.remove('hidden');
+    this._notifBannerUntil = nowMs + TOAST_VISIBLE_MS * 1.6;
+  }
+
+  private tickNotifications(nowMs: number) {
+    this.flushNotifications(nowMs);
+    const banner = this._notifBannerEl;
+    if (banner && !banner.classList.contains('hidden') && nowMs >= this._notifBannerUntil) {
+      banner.classList.add('hidden');
+    }
+  }
+
+  /** Tombol "riwayat" + panel notifikasi yang bisa dibuka kembali (UX-93). */
+  private refreshNotifHistoryUi(nowMs: number) {
+    const entries = recentHistory(this._notifications, 10);
+    let btn = this._notifHistoryBtn;
+    if (!btn) {
+      if (entries.length === 0) return;
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'hud-notif-history';
+      btn.className = 'hud-notif-history';
+      btn.setAttribute('aria-label', 'Riwayat notifikasi');
+      btn.textContent = '🔔 Riwayat';
+      btn.addEventListener('click', () => this.toggleNotifHistoryPanel(nowMs));
+      document.body.appendChild(btn);
+      this._notifHistoryBtn = btn;
+      const panel = document.createElement('div');
+      panel.id = 'hud-notif-history-panel';
+      panel.className = 'hud-notif-history-panel hidden';
+      document.body.appendChild(panel);
+      this._notifHistoryPanel = panel;
+    }
+    const panel = this._notifHistoryPanel;
+    if (!panel || panel.classList.contains('hidden')) return;
+    panel.innerHTML = '';
+    for (const e of entries) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = `hud-notif-history-row notif-${e.level}`;
+      row.textContent = e.message;
+      row.addEventListener('click', () => {
+        reopenNotification(this._notifications, e.id, performance.now());
+        this.flushNotifications(performance.now());
+      });
+      panel.appendChild(row);
+    }
+  }
+
+  private toggleNotifHistoryPanel(nowMs: number) {
+    const panel = this._notifHistoryPanel;
+    if (!panel) return;
+    const wasHidden = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !wasHidden);
+    if (wasHidden) this.refreshNotifHistoryUi(nowMs);
+  }
+
+  /** Peringatan harian sekali per hari: tagihan besok, saldo kurang, furnitur, penghuni keluar. */
+  private checkDailyAlerts() {
+    if (!this.started) return;
+    const day = this.state.day;
+    if (this._dailyAlertDay !== day) {
+      this._dailyAlertDay = day;
+      this._dailyAlertKeys.clear();
+    }
+    const due = summarizeDueSoonBills(this.state);
+    if (due && !this._dailyAlertKeys.has(`due:${day}`)) {
+      this._dailyAlertKeys.add(`due:${day}`);
+      this.notify('peringatan', 'tagihan', `⏳ ${due.text} — tagih sekarang biar tidak menumpuk.`);
+    }
+    const cash = predictCashShortfall(this.state);
+    if (cash && !this._dailyAlertKeys.has(`cash:${day}`)) {
+      this._dailyAlertKeys.add(`cash:${day}`);
+      this.notify('peringatan', 'tagihan', `⚠️ ${cash.text}`);
+    }
+    for (const f of findNearBrokenFurniture(this.state)) {
+      const key = `furn:${day}:${f.roomIndex}:${f.furnitureId}`;
+      if (this._dailyAlertKeys.has(key)) continue;
+      this._dailyAlertKeys.add(key);
+      this.notify(
+        'peringatan',
+        'furnitur',
+        `🔧 ${f.name} Kamar ${f.roomId} tinggal ${f.condition}% — servis preventif biar tidak rusak.`
+      );
+    }
+    for (const lv of forecastLeavingTenants(this.state)) {
+      const key = `leave:${day}:${lv.roomIndex}:${lv.reason}`;
+      if (this._dailyAlertKeys.has(key)) continue;
+      this._dailyAlertKeys.add(key);
+      this.notify('mendesak', 'penghuni', `🚪 ${lv.text}`);
+    }
   }
 
   private ensureDailyChores() {
@@ -5900,6 +6076,7 @@ class JuraganKosGame {
       }
 
       if (curHour !== prevHour || Math.floor(this.elapsed * 2) !== Math.floor((this.elapsed - dt) * 2)) {
+        this.checkDailyAlerts();
         this.updateHUD();
       }
     } else if (this.started && this.modalOpen && this.laundryPanelOpen) {
@@ -6039,6 +6216,7 @@ class JuraganKosGame {
     this.updateOffscreenObjectiveArrow(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
     this.updateHudFocusDim(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
     this.updateActivityBar(now, onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
+    this.tickNotifications(now);
     let actorsMoving = true;
     if (this.renderer.shadowMap.enabled) {
       if (this.world.consumeShadowDirty()) {

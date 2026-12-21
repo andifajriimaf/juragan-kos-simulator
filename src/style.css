@@ -12026,3 +12026,128 @@ body.auto-landscape-rotated > #hud-activity-bar {
 }
 body.auto-landscape-rotated .phone-app-section { margin-bottom: 5px; gap: 3px; }
 body.auto-landscape-rotated .phone-app-section-title { font-size: 9px; }
+
+
+/* ── Pusat notifikasi: banner atas, riwayat notifikasi, riwayat dialog ─────── */
+.notif-banner {
+  position: fixed;
+  top: calc(max(10px, env(safe-area-inset-top)) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 125;
+  max-width: min(92vw, 420px);
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(120, 53, 15, 0.94);
+  border: 1.5px solid rgba(251, 191, 36, 0.8);
+  color: #fffbeb;
+  font-size: calc(12.5px * var(--ui-text-scale));
+  font-weight: 700;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  white-space: normal;
+  line-height: 1.32;
+}
+.notif-banner.hidden { display: none; }
+.notif-banner.notif-banner-kritis {
+  background: rgba(127, 29, 29, 0.95);
+  border-color: rgba(248, 113, 113, 0.85);
+}
+.toast.notif-pencapaian {
+  border-color: rgba(250, 204, 21, 0.85);
+  background: rgba(24, 24, 27, 0.94);
+  color: #fde68a;
+}
+.hud-notif-history {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 214px);
+  z-index: 30;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(15, 23, 42, 0.84);
+  color: #e2e8f0;
+  font-size: calc(10.5px * var(--ui-text-scale));
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.hud-notif-history-panel {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 250px);
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(78vw, 260px);
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  pointer-events: auto;
+}
+.hud-notif-history-panel.hidden { display: none; }
+.hud-notif-history-row {
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: none;
+  background: rgba(30, 41, 59, 0.9);
+  color: #e2e8f0;
+  font-size: calc(11px * var(--ui-text-scale));
+  font-weight: 600;
+  cursor: pointer;
+}
+.hud-notif-history-row.notif-peringatan { border-left: 3px solid #f59e0b; }
+.hud-notif-history-row.notif-kritis { border-left: 3px solid #ef4444; }
+.hud-notif-history-row.notif-mendesak { border-left: 3px solid #fb923c; }
+body.auto-landscape-rotated > #hud-notif-history {
+  position: absolute !important;
+  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 160px);
+}
+body.auto-landscape-rotated > #hud-notif-history-panel {
+  position: absolute !important;
+  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 190px);
+  max-height: 40%;
+}
+
+/* Riwayat percakapan & tombol lipat pilihan di dialog NPC */
+.rpg-history-btn {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.72);
+  color: #e2e8f0;
+  font-size: calc(10px * var(--ui-text-scale));
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.rpg-history-panel {
+  position: absolute;
+  top: 38px;
+  right: 10px;
+  width: min(72%, 320px);
+  max-height: 46%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  color: #e2e8f0;
+  font-size: calc(10.5px * var(--ui-text-scale));
+  line-height: 1.32;
+  pointer-events: auto;
+}
+.rpg-history-panel.hidden { display: none; }
+.rpg-choice-more .rpg-choice-label { color: #fbbf24; }

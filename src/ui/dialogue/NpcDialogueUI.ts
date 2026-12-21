@@ -1,3 +1,7 @@
+import { escapeHtml } from '../html';
+
+import { pushDialogueHistory, splitDialogueChoices, type DialogueHistoryLine } from './dialogueHistory';
+
 import * as THREE from 'three';
 import {
   AnimatedFbxCharacter,
@@ -35,6 +39,9 @@ export class NpcDialogueUI {
   private textEl: HTMLElement;
   private metaEl: HTMLElement;
   private choicesEl: HTMLElement;
+  private history: DialogueHistoryLine[] = [];
+  private historyBtn: HTMLButtonElement | null = null;
+  private historyPanel: HTMLElement | null = null;
 
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene;
@@ -64,6 +71,17 @@ export class NpcDialogueUI {
     this.textEl = document.getElementById('rpg-dialogue-text')!;
     this.metaEl = document.getElementById('rpg-dialogue-meta')!;
     this.choicesEl = document.getElementById('rpg-dialogue-choices')!;
+
+    // Riwayat percakapan (maks 6 bubble) & tombol lipat pilihan (UX-98, UX-99).
+    this.historyBtn = document.createElement('button');
+    this.historyBtn.type = 'button';
+    this.historyBtn.className = 'rpg-history-btn';
+    this.historyBtn.textContent = '🕘 Riwayat';
+    this.historyBtn.addEventListener('click', () => this.toggleHistoryPanel());
+    this.rootEl.appendChild(this.historyBtn);
+    this.historyPanel = document.createElement('div');
+    this.historyPanel.className = 'rpg-history-panel hidden';
+    this.rootEl.appendChild(this.historyPanel);
 
     const isMobile =
       window.matchMedia?.('(pointer: coarse)').matches ||
@@ -108,6 +126,23 @@ export class NpcDialogueUI {
     this.textEl.addEventListener('click', () => this.finishTyping());
   }
 
+  private toggleHistoryPanel(): void {
+    const panel = this.historyPanel;
+    if (!panel) return;
+    const wasHidden = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !wasHidden);
+    if (wasHidden) this.refreshHistoryPanel();
+  }
+
+  private refreshHistoryPanel(): void {
+    const panel = this.historyPanel;
+    if (!panel) return;
+    panel.innerHTML =
+      this.history
+        .map((h) => `<div class="rpg-history-line"><b>${escapeHtml(h.speaker)}:</b> ${escapeHtml(h.text)}</div>`)
+        .join('') || '<div class="rpg-history-line">Belum ada percakapan sebelumnya.</div>';
+  }
+
   public get visible(): boolean {
     return this.isOpen;
   }
@@ -124,6 +159,8 @@ export class NpcDialogueUI {
     }
     this.textEl.textContent = cfg.text;
     this.startTyping(cfg.text);
+    pushDialogueHistory(this.history, cfg.speakerName, cfg.text);
+    this.refreshHistoryPanel();
 
     if (cfg.metaHtml) {
       this.metaEl.innerHTML = cfg.metaHtml;
@@ -135,7 +172,9 @@ export class NpcDialogueUI {
 
     this.choicesEl.innerHTML = '';
     this.lastChoiceAt = 0;
-    cfg.choices.forEach((choice) => {
+    const { primary, extra } = splitDialogueChoices(cfg.choices);
+    type ChoiceT = (typeof cfg.choices)[number];
+    const makeChoiceBtn = (choice: ChoiceT): HTMLButtonElement => {
       const btn = document.createElement('button');
       btn.className = `rpg-choice-btn tone-${choice.tone ?? 'default'}`;
       if (choice.disabled) btn.disabled = true;
@@ -155,8 +194,27 @@ export class NpcDialogueUI {
         this.lastChoiceAt = now;
         choice.onSelect();
       });
-      this.choicesEl.appendChild(btn);
-    });
+      return btn;
+    };
+    for (const choice of primary) this.choicesEl.appendChild(makeChoiceBtn(choice));
+    if (extra.length > 0) {
+      // Pilihan ekstra dilipat supaya dialog tidak penuh tombol di HP landscape pendek (UX-99).
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'rpg-choice-btn rpg-choice-more tone-default';
+      more.innerHTML = `
+        <span class="rpg-choice-arrow">▸</span>
+        <span class="rpg-choice-body">
+          <span class="rpg-choice-label">Pilihan lain (${extra.length})</span>
+          <span class="rpg-choice-sub">Tampilkan ${extra.length} pilihan lainnya</span>
+        </span>
+      `;
+      more.addEventListener('click', () => {
+        more.remove();
+        for (const choice of extra) this.choicesEl.appendChild(makeChoiceBtn(choice));
+      });
+      this.choicesEl.appendChild(more);
+    }
 
     this.rootEl.classList.remove('hidden');
     // Always prefer the live 3D GLB portrait matching the exact in-world character model!
