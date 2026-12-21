@@ -195,7 +195,8 @@ import {
 import { handleWarungCustomerInteraction } from './ui/interactions/warungCustomer';
 import { notifyDoorPackageWaAction } from './ui/interactions/doorPackageWa';
 import { openCharacterArcStepDialog } from './ui/dialogue/characterArcStep';
-import { tickLaundrySystem, fillActiveLaundryActivity, type LaundryTickHost } from './game/laundryTick';
+import { tickLaundrySystem, type LaundryTickHost } from './game/laundryTick';
+import { fillActiveLaundryActivity } from './game/core/laundryActivity';
 import type { HelpTab } from './ui/help/helpContent';
 import { renderSettingsModalHtml, type SettingsTab } from './ui/settings/settingsContent';
 import { escapeHtml } from './ui/html';

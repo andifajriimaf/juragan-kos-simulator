@@ -24,7 +24,7 @@ import {
   renderHudActivity,
   type HudActivityElements,
 } from '../src/ui/hud/activityProgress.ts';
-import { fillActiveLaundryActivity } from '../src/game/laundryTick.ts';
+import { fillActiveLaundryActivity } from '../src/game/core/laundryActivity.ts';
 import type { GameState, InteractableInfo } from '../src/types.ts';
 
 const at = (kind: InteractableInfo['kind'], extra: Partial<InteractableInfo> = {}): InteractableInfo => ({
