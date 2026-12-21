@@ -173,6 +173,7 @@ export class PlayerControls {
     duration: number,
   ): void {
     this.walkTarget = null;
+    if (this.steadyCamera()) return;
     this.cinematic.start(targetX, targetY, targetZ, radius, height, duration);
   }
 
@@ -502,6 +503,10 @@ export class PlayerControls {
     this.applyPhotoPose();
   }
 
+  private steadyCamera(): boolean {
+    return typeof document !== 'undefined' && document.body?.classList.contains('steady-camera') === true;
+  }
+
   private syncPlayerGroundAndCamera(dt: number, state: GameState, movingSpeed: number): void {
     this.tweenZoom(dt);
     this.onWalkState(movingSpeed > 0.05);
@@ -517,7 +522,9 @@ export class PlayerControls {
 
     const nowInLaundry = this.isInsideLaundry(state);
 
-    const sprintFovBoost = !nowInLaundry && this.isSprinting ? 3.5 : 0;
+    const steady = this.steadyCamera();
+    if (steady && this.cinematic.isActive()) this.cinematic.stop();
+    const sprintFovBoost = !steady && !nowInLaundry && this.isSprinting ? 3.5 : 0;
     const targetFov = (this.cameraMode === 'isometric' ? 35 : 58) + sprintFovBoost;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 8);

@@ -55,7 +55,8 @@ import {
   type JoystickMode,
   type JoystickSizePreset,
 } from '../settings/touchControlsPref.ts';
-import { getTextSpeedId } from '../settings/textSpeed.ts';
+import { setAccess } from '../settings/accessibility.ts';
+import { getTextSpeedId, setTextSpeed } from '../settings/textSpeed.ts';
 import { getDifficulty } from '../../game/core/difficulty.ts';
 import { GRAPHICS_PRESET_ORDER, nextGraphicsPreset, type GraphicsPresetId } from '../../game/core/graphicsPreset.ts';
 import type { FpsCap } from '../../game/core/perfPrefs.ts';
@@ -143,6 +144,8 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       hasLandUpgrade: Boolean(st.upgrades.lahan_baru),
       saveSlots: listSaveSlots(getDefaultSaveStorage()),
       textSpeed: getTextSpeedId(localStorage),
+      highContrast: document.body.classList.contains('high-contrast'),
+      steadyCamera: document.body.classList.contains('steady-camera'),
       autoSkipReadDialogs: getAutoSkipReadDialogs(localStorage),
       textScale: getTextScaleId(localStorage),
       hudMode: getHudModeId(localStorage),
@@ -187,13 +190,50 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
 }
 
 function bindSettingsTextPrefs(host: SettingsModalHost): void {
+  const redraw = () => {
+    const id = document.activeElement?.id;
+    const body = document.getElementById('modal-body');
+    const offset = body?.scrollTop ?? 0;
+    host.openSettingsModal('kos');
+    if (body) body.scrollTop = offset;
+    const next = document.getElementById(id === 'btn-access-reset' ? 'btn-text-speed-cepat' : id ?? '');
+    next?.focus({ preventScroll: true });
+    next?.scrollIntoView({block:'nearest', inline:'nearest'});
+  };
+  for (const key of ['contrast','steady'] as const) {
+    const button = document.getElementById('btn-access-' + key);
+    button?.addEventListener('click', () => {
+      setAccess(key, button.getAttribute('aria-pressed') !== 'true', localStorage);
+      redraw();
+    });
+  }
+  document.getElementById('btn-access-reset')?.addEventListener('click', () => {
+    const classes = document.body.classList;
+    setAccess('contrast', false, localStorage);
+    setAccess('steady', false, localStorage);
+    setTextSpeed('cepat', localStorage);
+    setTextScale('normal', localStorage);
+    applyTextScaleToBody('normal', classes);
+    setHudMode('lengkap', localStorage);
+    applyHudModeToBody('lengkap', classes);
+    setHudSize('normal', localStorage);
+    applyHudSizeToBody('normal', classes);
+    setControlButtonSize('normal', localStorage);
+    applyControlButtonSizeToBody('normal', classes);
+    setMotionPreference('auto', localStorage);
+    applyReducedMotionToBody(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, classes);
+    setHapticsEnabled(true, localStorage);
+    redraw();
+    host.toast('Setelan aksesibilitas dikembalikan.');
+  });
+
   for (const id of TEXT_SCALE_ORDER) {
     document.getElementById(`btn-text-scale-${id}`)?.addEventListener('click', () => {
       sfx.playClick();
       setTextScale(id, localStorage);
       applyTextScaleToBody(id, document.body.classList);
       host.toast(`Ukuran teks UI: ${TEXT_SCALES[id].label}.`);
-      host.openSettingsModal('kos');
+      redraw();
     });
   }
 
@@ -203,7 +243,7 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
       setHudMode(id, localStorage);
       applyHudModeToBody(id, document.body.classList);
       host.toast(`Tampilan HUD: ${HUD_MODES[id].label}.`);
-      host.openSettingsModal('kos');
+      redraw();
     });
   }
 
@@ -213,7 +253,7 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
       setHudSize(id, localStorage);
       applyHudSizeToBody(id, document.body.classList);
       host.toast(`Ukuran HUD: ${HUD_SIZES[id].label}.`);
-      host.openSettingsModal('kos');
+      redraw();
     });
   }
 
@@ -223,7 +263,7 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
       setControlButtonSize(id, localStorage);
       applyControlButtonSizeToBody(id, document.body.classList);
       host.toast(`Ukuran tombol kontrol: ${CONTROL_BUTTON_SIZES[id].label}.`);
-      host.openSettingsModal('kos');
+      redraw();
     });
   }
 
@@ -243,7 +283,7 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
             ? 'Animasi UI ikut setelan HP — HP kamu meminta animasi dikurangi.'
             : 'Animasi UI kembali normal.'
       );
-      host.openSettingsModal('kos');
+      redraw();
     });
   }
 
@@ -253,7 +293,7 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
       setHapticsEnabled(enabled, localStorage);
       if (enabled) triggerHaptic('light', localStorage);
       host.toast(enabled ? 'Getar haptik HP diaktifkan.' : 'Getar haptik dimatikan.');
-      host.openSettingsModal('kos');
+      redraw();
     });
   }
 
@@ -263,7 +303,7 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
         sfx.playClick();
         setNotificationEnabled(cat.id, enabled, localStorage);
         host.toast(enabled ? `Notifikasi ${cat.label} diaktifkan.` : `Notifikasi ${cat.label} dimatikan.`);
-        host.openSettingsModal('kos');
+        redraw();
       });
     }
   }
@@ -276,7 +316,7 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
       } catch {
         // ignore storage errors
       }
-      host.openSettingsModal('kos');
+      redraw();
     });
   }
 
@@ -291,7 +331,7 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
             ? 'Dialog yang sudah pernah dibaca akan dilewati otomatis.'
             : 'Dialog yang sudah pernah dibaca tetap tampil dengan tombol Lewati.'
         );
-        host.openSettingsModal('kos');
+        redraw();
       });
   }
 
@@ -306,7 +346,7 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
           ? 'Tata letak Tangan Kiri aktif (Joystick & Lari pindah ke kanan, HP di kiri).'
           : 'Tata letak Tangan Kanan (standar) aktif.'
       );
-      host.openSettingsModal('kos');
+      redraw();
     });
   }
 
@@ -331,7 +371,7 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
     setCameraInvertY(next, localStorage);
     triggerHaptic('tap', localStorage);
     host.toast(next ? 'Balik arah kamera (Invert Y) aktif.' : 'Balik arah kamera (Invert Y) nonaktif.');
-    host.openSettingsModal('kos');
+    redraw();
   });
   for (const mode of ['dynamic', 'fixed'] as JoystickMode[]) {
     document.getElementById(`btn-joymode-${mode}`)?.addEventListener('click', () => {
@@ -343,7 +383,7 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
           ? 'Mode joystick: Tetap (terkunci di pojok bawah).'
           : 'Mode joystick: Dinamis (muncul di tempat disentuh).'
       );
-      host.openSettingsModal('kos');
+      redraw();
     });
   }
 
@@ -360,7 +400,7 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
             ? 'Ukuran Joystick: Besar (nyaman untuk jempol besar).'
             : 'Ukuran Joystick: Normal.'
       );
-      host.openSettingsModal('kos');
+      redraw();
     });
   }
 }

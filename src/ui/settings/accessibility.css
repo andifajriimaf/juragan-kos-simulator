@@ -1,0 +1,95 @@
+/* Phase 3: aksesibilitas. Batasi aturan ke antarmuka, jangan ubah kanvas 3D. */
+#modal-body, .phone-scroll-body, .rpg-dialogue-box {
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+  overflow-wrap: anywhere;
+}
+#modal-body > .settings-shell { flex: none; min-width: 0; }
+.settings-shell :is(.setting-card,.setting-inline-lbl,.setting-seg,.settings-stage) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.settings-shell .settings-tabs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr)); }
+.settings-shell :is(button, summary), .rpg-dialogue-box .rpg-choice-btn {
+  white-space: normal;
+  height: auto;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.access-reset { margin-block: 8px; font-size: calc(13px * var(--ui-text-scale, 1)); }
+.access-reset summary { cursor: pointer; padding-block: 10px; font-weight: 700; }
+body.text-scale-besar :is(.hp-card, .hp-tools > *, .setting-hint, .rpg-choice-sub, .task-row-hint) {
+  font-size: calc(13px * var(--ui-text-scale)) !important;
+  white-space: normal;
+  line-height: 1.4;
+}
+body :is(button, summary, input, select, textarea):focus-visible {
+  outline: 3px solid #005fcc !important;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px white !important;
+}
+@media (pointer: coarse), (max-width: 900px) {
+  .settings-shell :is(button,summary), #modal-close, #modal-back, #rpg-dialogue-close,
+  .rpg-dialogue-box .rpg-choice-btn, #phone-screen-body :is(.task-row, .hp-tools button, .hp-card, .room-filter-chip) {
+    min-height: 44px; min-width: 44px;
+  }
+  .settings-shell .setting-inline-lbl { flex-shrink: 1; }
+  .settings-shell .setting-seg { flex-wrap: wrap; }
+  #modal-body input:not([type=range]), #phone-screen-body :is(input,select), textarea { font-size: 16px !important; }
+}
+@media (max-width: 480px), (max-height: 420px) {
+  #modal-backdrop { padding: 6px max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left)); }
+  #modal-box { max-height: calc(100dvh - 16px); max-width: 100%; }
+  #modal-body { padding: 8px; }
+  .settings-shell .settings-cols-2 { grid-template-columns: minmax(0, 1fr); }
+  #rpg-dialogue-overlay .rpg-dialogue-box { max-height: calc(100dvh - 36px); overflow-y: auto; }
+  #rpg-dialogue-choices { grid-template-columns: minmax(0, 1fr); }
+  #rpg-dialogue-text { max-height: none; white-space: pre-wrap; }
+}
+body.keyboard-visible:not(.auto-landscape-rotated) :is(#modal-backdrop,#phone-overlay) {
+  top: var(--usable-top); bottom: auto; height: var(--usable-height); overflow-y: auto;
+}
+body.keyboard-visible #modal-box { max-height: calc(var(--usable-height) - 20px); }
+body.keyboard-visible #phone-device { max-height: calc(var(--usable-height) - 8px); }
+body.reduce-motion :is(#modal-box,#phone-device,#rpg-dialogue-overlay,#toast-container) *,
+body.reduce-motion :is(.toast,.rpg-dialogue-box,.phone-device) {
+  transition: none !important; animation: none !important; scroll-behavior: auto !important;
+}
+body.high-contrast :is(#modal-box,#phone-screen-body,.rpg-dialogue-box,#hud-objective,.hud-alert-pill,#toast-container .toast) {
+  background: #101820 !important; color: white !important; border-color: white !important;
+}
+body.high-contrast :is(#modal-box,#phone-screen-body,.rpg-dialogue-box,#hud-objective,.hud-alert-pill,#toast-container .toast)
+  :is(div,span,p,b,strong,small,label,summary,details,h2,h3,h4,section,li) {
+  color: #fff !important; background-color: transparent !important; background-image: none !important;
+  text-shadow: none !important;
+}
+body.high-contrast :is(#modal-box,#phone-screen-body,.rpg-dialogue-box)
+  :is(button,input,textarea,select,.setting-card,.hp-card,.phone-app-glyph) {
+  background: #172d42 !important; color: white !important; border: 1px solid #c3e9ff !important;
+}
+body.high-contrast :is(#modal-box,#phone-screen-body,.rpg-dialogue-box)
+  :is(button.active,button.btn-primary,button[aria-pressed=true],.task-progress-bar > span,.phone-app-badge) {
+  color: white !important; background: #00594e !important; outline: 2px solid #ffdd57; outline-offset: -2px;
+}
+body.high-contrast :is(#modal-box,#phone-screen-body,.rpg-dialogue-box) button:disabled {
+  opacity: 1; border-style: dashed !important; text-decoration: line-through;
+}
+
+/* Simbol yang sama di kamar dan legenda tetap terbaca tanpa warna. */
+.map-room.occupied .map-room-num::before, .map-legend-dot.occupied::before { content: "● "; }
+.map-room.empty .map-room-num::before, .map-legend-dot.empty::before { content: "○ "; }
+.map-room.due .map-room-num::before, .map-legend-dot.due::before { content: "! "; }
+.map-legend .map-legend-dot { width: 1.3em; height: 1.3em; text-align: center; line-height: 1.2; }
+#phone-screen-body .map-room { min-height: 44px; height: auto; }
+body.high-contrast #phone-screen-body :is(.map-legend-player,.map-player-pin) { background: #ffd43b !important; }
+body.high-contrast #phone-screen-body .task-progress-bar > span { background: #57ebc2 !important; }
+body.high-contrast #phone-screen-body .task-progress-bar { outline: 1px solid white; }
+@media (max-height: 420px) {
+  #phone-screen-body .phone-home { padding-inline: 6px; }
+  #phone-screen-body .phone-app-grid.hp-four { column-gap: 0; }
+}
+@media (max-width: 400px) {
+  #rpg-dialogue-overlay .rpg-portrait-wrap { display:none; }
+  #rpg-dialogue-overlay .rpg-dialogue-box { padding-inline:12px; }
+}
