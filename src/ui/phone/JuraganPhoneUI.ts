@@ -18,6 +18,7 @@ import { renderCalendarTab } from './calendarTab.ts';
 import { renderTasksTab } from './tasksTab.ts';
 import { renderRoomsTab } from './roomsTab.ts';
 import { renderReportTab } from './reportTab.ts';
+import { renderWeatherApp } from './weatherTab.ts';
 import { renderMapTab } from './mapTab.ts';
 import type { FastTravelTargetId, KosMapPlayerPos } from '../../game/core/kosMap.ts';
 import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
@@ -28,7 +29,7 @@ import { renderKosThemeApp, renderRenovasiApp, renderShopTab, renderStaffApp, ty
 import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, renderPhoneThemeTab, type PhoneTheme } from './themeTab.ts';
 
-export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'tugas' | 'laporan' | 'peta' | 'rooms' | 'billing' | 'bank' | 'keuangan' | 'shop' | 'renovasi' | 'tema_kos' | 'staf' | 'rival' | 'theme';
+export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'tugas' | 'laporan' | 'cuaca' | 'peta' | 'rooms' | 'billing' | 'bank' | 'keuangan' | 'shop' | 'renovasi' | 'tema_kos' | 'staf' | 'rival' | 'theme';
 export type { ShopCategoryTab };
 import type { ShopCategoryTab } from './shopTab.ts';
 
@@ -41,6 +42,7 @@ export function isLandscapePhoneTab(tab: PhoneAppTab): boolean {
     tab === 'rooms' ||
     tab === 'peta' ||
     tab === 'laporan' ||
+    tab === 'cuaca' ||
     tab === 'bank' ||
     tab === 'keuangan'
   );
@@ -343,6 +345,8 @@ export class JuraganPhoneUI {
         weekOffset: this.reportWeekOffset,
         selectedDay: this.selectedReportDay,
       });
+    } else if (this.activeTab === 'cuaca') {
+      this.screenEl.innerHTML = renderWeatherApp(st);
     } else if (this.activeTab === 'peta') {
       this.screenEl.innerHTML = renderMapTab(st, { playerPos: this.playerPos });
     } else if (this.activeTab === 'rooms') {
