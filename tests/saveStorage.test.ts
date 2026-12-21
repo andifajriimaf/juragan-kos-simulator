@@ -9,10 +9,12 @@ import {
   pullKeyFromCloud,
   registerCloudSaveProvider,
   setDefaultSaveStorage,
+  setSaveWriteErrorHandler,
   syncKeyToCloud,
   type CapacitorFilesystemBridge,
   type CloudSaveProvider,
   type CloudSaveSnapshot,
+  type SaveWriteErrorInfo,
 } from '../src/game/save/saveStorage.ts';
 import { SAVE_KEY } from '../src/game/save/saveBackup.ts';
 
@@ -145,6 +147,43 @@ test('CapacitorFilesystemStorageAdapter: persist ke Directory.Data, tahan iOS ev
   });
   await migrated.hydrate();
   assert.equal(freshFs.files.get(`koskita-saves/${encodeURIComponent(SAVE_KEY)}.json`), '{"day":5}');
+});
+
+test('CapacitorFilesystemStorageAdapter melaporkan kegagalan tulis native, bukan menelannya', async () => {
+  const failingBridge: CapacitorFilesystemBridge = {
+    async mkdir() {
+      return {};
+    },
+    async writeFile() {
+      throw new Error('disk penuh');
+    },
+    async readFile() {
+      throw new Error('ENOENT');
+    },
+    async deleteFile() {
+      throw new Error('ENOENT');
+    },
+    async readdir() {
+      return { files: [] };
+    },
+  };
+  const reported: SaveWriteErrorInfo[] = [];
+  setSaveWriteErrorHandler((info) => {
+    reported.push(info);
+  });
+  try {
+    const adapter = new CapacitorFilesystemStorageAdapter({
+      filesystem: failingBridge,
+      fallbackStorage: makeMockStorage(),
+    });
+    adapter.setItem(SAVE_KEY, '{"day":1}');
+    await adapter.flushPendingWrites();
+    assert.equal(reported.length, 1);
+    assert.equal(reported[0]?.key, SAVE_KEY);
+    assert.equal(reported[0]?.operation, 'write');
+  } finally {
+    setSaveWriteErrorHandler(null);
+  }
 });
 
 test('isCapacitorNativePlatform & default storage singleton', () => {

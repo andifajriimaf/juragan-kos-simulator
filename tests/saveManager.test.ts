@@ -92,3 +92,40 @@ test('slot lawas tanpa indeks tetap terbaca dan diindeks sekali', () => {
   assert.equal(slots[1]?.savedAt, 42);
   assert.ok(storage.getItem(SLOT_META_INDEX_KEY));
 });
+
+test('SaveManager mencoba ulang tulis yang gagal lalu melapor saat pulih', async () => {
+  const map = new Map<string, string>();
+  let failuresLeft = 2; // gagal saat tulis awal + setelah recovery kuota, berhasil di percobaan ulang
+  const storage = {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      if (failuresLeft > 0) {
+        failuresLeft -= 1;
+        throw new Error('QUOTA_EXCEEDED');
+      }
+      map.set(k, v);
+    },
+    removeItem: (k: string) => {
+      map.delete(k);
+    },
+  };
+  let quotaErrors = 0;
+  let recovered = 0;
+  const mgr = new SaveManager(
+    storage,
+    undefined,
+    () => {
+      quotaErrors += 1;
+    },
+    { onRetrySucceeded: () => { recovered += 1; }, retryDelaysMs: [0] }
+  );
+
+  const res = mgr.writeNow(createInitialState('normal'));
+  assert.equal(res.ok, false);
+  assert.equal(quotaErrors, 1);
+  assert.equal(recovered, 0);
+
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.equal(recovered, 1);
+  assert.ok(map.get(SAVE_KEY), 'save harus tertulis setelah percobaan ulang berhasil');
+});

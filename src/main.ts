@@ -73,7 +73,7 @@ import {
   WeeklyChallengeState,
   YardDecorId,
 } from './types';
-import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadState } from './game/save/saveState';
+import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadStateDetailed, type SaveLoadSource } from './game/save/saveState';
 import {
   canUseKosTheme,
   groundFloorFullyOccupied,
@@ -85,6 +85,7 @@ import {
   getDefaultSaveStorage,
   hydrateDefaultSaveStorage,
   isCapacitorNativePlatform,
+  setSaveWriteErrorHandler,
 } from './game/save/saveStorage';
 import {
   initCapacitorLifecycle,
@@ -505,7 +506,19 @@ class JuraganKosGame {
       ),
       document.body.classList
     );
-    const saved = loadState();
+    // Adapter native menulis save secara asinkron; kegagalannya dulu ditelan diam-diam.
+    setSaveWriteErrorHandler((info) => {
+      if (info.operation !== 'write') return;
+      const now = performance.now();
+      if (now - this.lastSaveFailToastAt < 8000) return;
+      this.lastSaveFailToastAt = now;
+      this.toast(
+        'Gagal menulis save ke penyimpanan HP — progres hanya aman selama aplikasi tetap terbuka. Cek ruang penyimpanan.',
+        'danger'
+      );
+    });
+    const loaded = loadStateDetailed();
+    const saved = loaded.state;
     this.hasExistingSave = saved !== null;
     document.body.classList.add('on-title-screen');
     if (saved) {
@@ -524,10 +537,15 @@ class JuraganKosGame {
       }
     } else {
       this.state = createInitialState(loadDifficultyPreference(localStorage));
+      if (loaded.source === 'corrupt') {
+        // Save ada tetapi semua salinannya tak terbaca: jangan diam-diam mulai dari nol.
+        document.getElementById('btn-reset-save')?.classList.remove('hidden');
+      }
       if (listSaveSlots(getDefaultSaveStorage()).some(Boolean)) {
         document.getElementById('btn-load-slot-title')?.classList.remove('hidden');
       }
     }
+    this.showSaveRecoveryNotice(loaded.source);
 
     this.creator = new CharacterCreatorUI();
     this.dialogue = new NpcDialogueUI();
@@ -553,6 +571,22 @@ class JuraganKosGame {
   }
 
   private lastQuotaToastAt = 0;
+  private lastSaveFailToastAt = 0;
+
+  /**
+   * Beri tahu pemain saat progres dipulihkan dari cadangan atau saat semua salinan rusak.
+   * Dulu kedua kondisi ini lolos tanpa pesan apa pun.
+   */
+  private showSaveRecoveryNotice(source: SaveLoadSource): void {
+    if (source === 'backup') {
+      this.toast('Save utama rusak — progres dipulihkan otomatis dari cadangan terakhir.', 'warn');
+    } else if (source === 'corrupt') {
+      this.toast(
+        'Save tidak terbaca & semua cadangan ikut rusak. Salinan mentahnya disimpan — coba Muat Slot atau impor JSON sebelum mulai baru.',
+        'danger'
+      );
+    }
+  }
   private capacitorLifecycle: CapacitorLifecycleHandle | null = null;
   private saveManager = new SaveManager(
     getDefaultSaveStorage(),
@@ -562,6 +596,16 @@ class JuraganKosGame {
       if (now - this.lastQuotaToastAt < 8000) return;
       this.lastQuotaToastAt = now;
       this.toast('Memori penyimpanan HP penuh — autosave gagal! Hapus slot lama atau ekspor save JSON.', 'danger');
+    },
+    {
+      // Kuota bisa pulih sendiri (cache dibersihkan / ruang HP lega): retry berhasil → beri tahu.
+      onRetrySucceeded: () => {
+        this.lastQuotaToastAt = 0;
+        if (this.elPauseSaveNote && this.started) {
+          this.elPauseSaveNote.textContent = 'Penyimpanan pulih — progres berhasil disimpan lagi.';
+        }
+        this.flashAutosaveDot();
+      },
     }
   );
 

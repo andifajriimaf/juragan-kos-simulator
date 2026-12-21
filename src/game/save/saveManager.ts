@@ -69,6 +69,24 @@ export type SaveWriteResult =
   | { ok: true; savedAt: number }
   | { ok: false; reason: 'quota' | 'unavailable' };
 
+/** Jeda percobaan ulang setelah tulis gagal (1 dtk, 4 dtk, 10 dtk) sebelum menyerah. */
+export const SAVE_RETRY_DELAYS_MS = [1_000, 4_000, 10_000] as const;
+
+export interface SaveManagerOptions {
+  /** Dipanggil sekali saat percobaan ulang berhasil (mis. untuk menghapus peringatan gagal simpan). */
+  onRetrySucceeded?: () => void;
+  /** Override jeda retry (dipakai unit test agar tidak menunggu detik nyata). */
+  retryDelaysMs?: readonly number[];
+}
+
+/** setTimeout yang tidak menahan proses Node tetap hidup saat dijalankan di unit test. */
+function scheduleUnrefedTimeout(fn: () => void, delay: number): ReturnType<typeof setTimeout> {
+  const timer = setTimeout(fn, delay);
+  const maybeUnref = timer as unknown as { unref?: () => void };
+  maybeUnref.unref?.();
+  return timer;
+}
+
 /** Indeks metadata slot: ringkasan ringan tanpa mem-parse payload. */
 export function readSlotMetaIndex(storage: SaveStorage): (SaveSlotInfo | null)[] {
   const empty: (SaveSlotInfo | null)[] = Array.from({ length: SLOT_COUNT }, () => null);
@@ -106,18 +124,32 @@ export class SaveManager {
   private storage: SaveStorage;
   private onQuotaRecover?: () => void;
   private onQuotaError?: () => void;
+  private onRetrySucceeded?: () => void;
+  private readonly retryDelaysMs: readonly number[];
   private debounceTimer: number | null = null;
   private dirty = false;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private retryAttempts = 0;
+  private pendingRaw: string | null = null;
 
-  constructor(storage: SaveStorage = getDefaultSaveStorage(), onQuotaRecover?: () => void, onQuotaError?: () => void) {
+  constructor(
+    storage: SaveStorage = getDefaultSaveStorage(),
+    onQuotaRecover?: () => void,
+    onQuotaError?: () => void,
+    options?: SaveManagerOptions
+  ) {
     this.storage = storage;
     this.onQuotaRecover = onQuotaRecover;
     this.onQuotaError = onQuotaError;
+    this.onRetrySucceeded = options?.onRetrySucceeded;
+    this.retryDelaysMs = options?.retryDelaysMs ?? SAVE_RETRY_DELAYS_MS;
   }
 
   /** Serialize -> envelope -> storage. Hanya dari milestone/lifecycle, tidak per-frame. */
   writeNow(state: GameState): SaveWriteResult {
     this.clearDebounce();
+    // Tulis baru selalu mengalahkan percobaan ulang payload lama (isinya sudah basi).
+    this.clearRetry();
     const savedAt = Date.now();
     const raw = JSON.stringify({
       schemaVersion: CURRENT_SAVE_VERSION, savedAt, state: JSON.stringify(state),
@@ -134,9 +166,49 @@ export class SaveManager {
         return { ok: true, savedAt };
       } catch {
         this.onQuotaError?.();
+        // Kuota bisa pulih sendiri (mis. cache browser dibersihkan): coba lagi dengan jeda naik.
+        this.scheduleRetry(raw);
         return { ok: false, reason: 'quota' };
       }
     }
+  }
+
+  /** Jadwalkan percobaan tulis ulang pertama untuk payload yang baru gagal. */
+  private scheduleRetry(raw: string): void {
+    if (this.retryTimer !== null) return;
+    this.pendingRaw = raw;
+    this.retryAttempts = 0;
+    this.queueRetry();
+  }
+
+  private queueRetry(): void {
+    const delay = this.retryDelaysMs[this.retryAttempts];
+    const raw = this.pendingRaw;
+    if (delay === undefined || raw === null) {
+      this.clearRetry();
+      return;
+    }
+    this.retryTimer = scheduleUnrefedTimeout(() => {
+      this.retryTimer = null;
+      if (this.pendingRaw === null) return;
+      try {
+        this.storage.setItem(SAVE_KEY, this.pendingRaw);
+        this.clearRetry();
+        this.onRetrySucceeded?.();
+      } catch {
+        this.retryAttempts += 1;
+        this.queueRetry();
+      }
+    }, delay);
+  }
+
+  private clearRetry(): void {
+    if (this.retryTimer !== null) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+    this.pendingRaw = null;
+    this.retryAttempts = 0;
   }
 
   /** Auto-save event-driven dengan debounce 220ms (pengganti timer manual di main.ts). */
@@ -160,6 +232,7 @@ export class SaveManager {
 
   cancelPending(): void {
     this.clearDebounce();
+    this.clearRetry();
     this.dirty = false;
   }
 

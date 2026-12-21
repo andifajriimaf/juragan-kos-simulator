@@ -196,22 +196,66 @@ export function createInitialState(difficulty: DifficultyId = 'normal'): GameSta
   };
 }
 
-export function loadState(storage: SaveStorage = getDefaultSaveStorage()): GameState | null {
-  let candidates: (string | null)[] = [];
+/**
+ * Kunci karantina: isi mentah save utama yang gagal dibaca, disalin sekali sebelum autosave
+ * berikutnya menimpanya — supaya pemain masih punya bahan untuk pemulihan manual (impor JSON).
+ */
+export const CORRUPT_SAVE_KEY = 'juragan_kos_save_corrupt_v1';
+
+/** Asal progres yang berhasil dimuat. */
+export type SaveLoadSource = 'primary' | 'backup' | 'none' | 'corrupt';
+
+export interface SaveLoadResult {
+  state: GameState | null;
+  source: SaveLoadSource;
+  /** Isi mentah save utama yang gagal dibaca (null bila tidak ada / terbaca normal). */
+  corruptRaw: string | null;
+}
+
+/** Salin save rusak ke kunci karantina (sekali saja) tanpa mengganggu pemuatan. */
+function quarantineCorruptSave(storage: SaveStorage, raw: string): void {
   try {
-    candidates = [
-      storage.getItem(SAVE_KEY),
-      ...SAVE_BACKUP_KEYS.map((k) => storage.getItem(k)),
-    ];
+    if (!storage.getItem(CORRUPT_SAVE_KEY)) storage.setItem(CORRUPT_SAVE_KEY, raw);
   } catch {
-    return null;
+    /* kuota penuh: karantina hanya bonus, jangan sampai menggagalkan pemuatan */
   }
-  for (const raw of candidates) {
+}
+
+/**
+ * Muat progres sekaligus laporkan asalnya: save utama, cadangan (`backup`), belum pernah ada
+ * (`none`), atau ada save tetapi semua salinannya rusak (`corrupt`).
+ */
+export function loadStateDetailed(storage: SaveStorage = getDefaultSaveStorage()): SaveLoadResult {
+  let primary: string | null = null;
+  const backups: (string | null)[] = [];
+  try {
+    primary = storage.getItem(SAVE_KEY);
+    for (const key of SAVE_BACKUP_KEYS) backups.push(storage.getItem(key));
+  } catch {
+    return { state: null, source: 'none', corruptRaw: null };
+  }
+
+  if (primary) {
+    const state = migrateSave(primary);
+    if (state) return { state: migrateLegacyCheckpoint(state, storage), source: 'primary', corruptRaw: null };
+  }
+
+  for (const raw of backups) {
     if (!raw) continue;
     const state = migrateSave(raw);
-    if (state) return migrateLegacyCheckpoint(state, storage);
+    if (state) {
+      if (primary) quarantineCorruptSave(storage, primary);
+      return { state: migrateLegacyCheckpoint(state, storage), source: 'backup', corruptRaw: primary };
+    }
   }
-  return null;
+
+  const hadAnySave = Boolean(primary) || backups.some((raw) => Boolean(raw));
+  if (primary) quarantineCorruptSave(storage, primary);
+  return { state: null, source: hadAnySave ? 'corrupt' : 'none', corruptRaw: primary };
+}
+
+export function loadState(storage: SaveStorage = getDefaultSaveStorage()): GameState | null {
+  return loadStateDetailed(storage).state;
 }
 
 /**
@@ -266,6 +310,9 @@ export function migrateSave(raw: string): GameState | null {
           }
         : null;
       return {
+        // Field kamar yang belum dikenal build ini (versi save lebih baru) ikut dipertahankan,
+        // supaya membuka save di build lama tidak menghapus data saat disimpan ulang.
+        ...r,
         id,
         name: r.name ?? `Kamar ${id}`,
         floor,

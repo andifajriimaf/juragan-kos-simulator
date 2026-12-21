@@ -21,6 +21,32 @@ export interface SaveStorageAdapter extends SaveStorage {
   flushPendingWrites(): Promise<void>;
 }
 
+/** Kegagalan tulis/hapus di adapter yang tidak bisa dilempar ke pemanggil (tulis native asinkron). */
+export interface SaveWriteErrorInfo {
+  readonly key: string;
+  readonly operation: 'write' | 'delete';
+  readonly error: unknown;
+}
+
+let activeWriteErrorHandler: ((info: SaveWriteErrorInfo) => void) | null = null;
+
+/**
+ * Daftarkan pelapor kegagalan tulis adapter (dipakai `main.ts` untuk memberi tahu pemain
+ * saat berkas save native gagal ditulis). `null` mengembalikan ke mode diam.
+ */
+export function setSaveWriteErrorHandler(handler: ((info: SaveWriteErrorInfo) => void) | null): void {
+  activeWriteErrorHandler = handler;
+}
+
+/** Teruskan kegagalan tulis ke penangan aktif; tidak pernah melempar agar alur simpan tetap jalan. */
+export function reportSaveWriteError(info: SaveWriteErrorInfo): void {
+  try {
+    activeWriteErrorHandler?.(info);
+  } catch {
+    /* penangan UI yang gagal tidak boleh menggagalkan penyimpanan */
+  }
+}
+
 /** Snapshot netral untuk sinkronisasi cloud opsional (Google Play Games / iCloud). */
 export interface CloudSaveSnapshot {
   readonly key: string;
@@ -240,9 +266,16 @@ export class CapacitorFilesystemStorageAdapter implements SaveStorageAdapter {
     this.dirReady = true;
   }
 
-  private enqueueKeyOp(key: string, op: () => Promise<void>): void {
+  private enqueueKeyOp(key: string, operation: 'write' | 'delete', op: () => Promise<void>): void {
     const prev = this.keyChains.get(key) ?? Promise.resolve();
-    const next = prev.catch(() => {}).then(op).catch(() => {});
+    const next = prev
+      .catch(() => {})
+      .then(op)
+      .catch((error: unknown) => {
+        // Dulu kegagalan ditelan diam-diam: berkas di Directory.Data bisa tertinggal
+        // sementara UI tetap bilang "tersimpan". Sekarang dilaporkan ke penangan aktif.
+        reportSaveWriteError({ key, operation, error });
+      });
     this.keyChains.set(key, next);
   }
 
@@ -273,7 +306,7 @@ export class CapacitorFilesystemStorageAdapter implements SaveStorageAdapter {
         // Tetap aman: salinan utama disimpan ke Directory.Data
       }
     }
-    this.enqueueKeyOp(key, async () => {
+    this.enqueueKeyOp(key, 'write', async () => {
       const fs = await this.getBridge();
       if (!fs) return;
       await this.ensureDir(fs);
@@ -296,7 +329,7 @@ export class CapacitorFilesystemStorageAdapter implements SaveStorageAdapter {
         // Abaikan error fallback
       }
     }
-    this.enqueueKeyOp(key, async () => {
+    this.enqueueKeyOp(key, 'delete', async () => {
       const fs = await this.getBridge();
       if (!fs) return;
       await fs.deleteFile({

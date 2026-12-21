@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import {
   ALL_GLOBAL_UPGRADES,
   clearAllSaveProgress,
+  CORRUPT_SAVE_KEY,
   createDefaultUpgrades,
   createInitialState,
   CURRENT_SAVE_VERSION,
   GUIDE_STORAGE_KEYS,
   loadState,
+  loadStateDetailed,
   migrateSave,
   SAVE_BACKUP_KEYS,
   SAVE_KEY,
@@ -136,6 +138,56 @@ test('loadState otomatis fallback ke backup jika save utama korup', () => {
   assert.equal(loaded.day, 8);
   assert.equal(loaded.kosName, 'Kos Cadangan');
   assert.equal(loaded.difficulty, 'santai');
+});
+
+test('loadStateDetailed melaporkan asal progres & mengarantina save rusak', () => {
+  // Belum pernah ada save sama sekali.
+  const empty = createMemoryStorage();
+  assert.equal(loadStateDetailed(empty).source, 'none');
+
+  // Save utama sehat.
+  const primaryStorage = createMemoryStorage();
+  primaryStorage.setItem(SAVE_KEY, JSON.stringify(createInitialState('normal')));
+  const primary = loadStateDetailed(primaryStorage);
+  assert.equal(primary.source, 'primary');
+  assert.equal(primary.corruptRaw, null);
+
+  // Save utama rusak -> cadangan dipakai & salinan mentahnya dikarantina.
+  const backupStorage = createMemoryStorage();
+  const healthy = createInitialState('santai');
+  healthy.day = 9;
+  backupStorage.setItem(SAVE_KEY, '{rusak-total');
+  backupStorage.setItem(SAVE_BACKUP_KEYS[0], JSON.stringify(healthy));
+  const fromBackup = loadStateDetailed(backupStorage);
+  assert.equal(fromBackup.source, 'backup');
+  assert.equal(fromBackup.state?.day, 9);
+  assert.equal(fromBackup.corruptRaw, '{rusak-total');
+  assert.equal(backupStorage.getItem(CORRUPT_SAVE_KEY), '{rusak-total');
+
+  // Semua salinan rusak -> 'corrupt', bukan 'none' (dulu pemain diam-diam mulai dari nol).
+  const allBad = createMemoryStorage();
+  allBad.setItem(SAVE_KEY, '{rusak');
+  for (const bk of SAVE_BACKUP_KEYS) allBad.setItem(bk, 'juga-rusak');
+  const corrupt = loadStateDetailed(allBad);
+  assert.equal(corrupt.state, null);
+  assert.equal(corrupt.source, 'corrupt');
+  assert.equal(allBad.getItem(CORRUPT_SAVE_KEY), '{rusak');
+});
+
+test('migrateSave mempertahankan field kamar dari save versi lebih baru', () => {
+  const migrated = migrateSave(
+    JSON.stringify({
+      rooms: [
+        { id: 101, futureField: 'jangan-hilang', roomMood: 7 },
+        { id: 102 },
+        { id: 103 },
+      ],
+    })
+  );
+  assert.ok(migrated);
+  const room = migrated.rooms[0] as unknown as { futureField?: string; roomMood?: number };
+  assert.equal(room.futureField, 'jangan-hilang');
+  assert.equal(room.roomMood, 7);
 });
 
 test('loadState memindahkan chapterCheckpointJson lama ke kunci terpisah', () => {
