@@ -333,6 +333,19 @@ async function run() {
     await cdp.send('Runtime.enable');
     await cdp.send('Network.enable');
     await cdp.send('Network.setBypassServiceWorker', { bypass: true });
+    // Service worker situs mendaftar saat load pertama lalu me-reload halaman begitu ia
+    // mengambil kendali (`controllerchange`). Reload itu membuat navigasi CDP gagal
+    // "-32000 Inspected target navigated or closed" dan ringkasan self-test ter-reset di
+    // tengah jalan. Untuk smoke test, pendaftaran SW dinonaktifkan (aplikasi tetap jalan
+    // normal tanpa cache offline).
+    try {
+      await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+        source:
+          'if (navigator.serviceWorker) { try { navigator.serviceWorker.register = function () { return new Promise(function () {}); }; } catch (e) {} }',
+      });
+    } catch {
+      // Blokir SW hanya pengaman tambahan; abaikan bila CDP tidak mendukung.
+    }
     try {
       await cdp.send('Page.bringToFront');
     } catch {
