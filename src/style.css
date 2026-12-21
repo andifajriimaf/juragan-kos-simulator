@@ -12151,3 +12151,57 @@ body.auto-landscape-rotated > #hud-notif-history-panel {
 }
 .rpg-history-panel.hidden { display: none; }
 .rpg-choice-more .rpg-choice-label { color: #fbbf24; }
+
+
+/* ── Dialog: tombol Lanjut terpisah, konsekuensi pilihan, lewati terbaca, gulir ── */
+.rpg-next-btn {
+  align-self: stretch;
+  margin-top: 4px;
+  padding: 9px 14px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(251, 191, 36, 0.8);
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #1c1917;
+  font-size: calc(12.5px * var(--ui-text-scale));
+  font-weight: 800;
+  cursor: pointer;
+}
+.rpg-next-btn:disabled { opacity: 0.45; cursor: default; }
+.rpg-skip-read-btn {
+  align-self: flex-end;
+  margin-top: 2px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  background: rgba(15, 23, 42, 0.72);
+  color: #e2e8f0;
+  font-size: calc(10.5px * var(--ui-text-scale));
+  font-weight: 700;
+  cursor: pointer;
+}
+.rpg-choice-consequence {
+  display: block;
+  margin-top: 2px;
+  color: #fca5a5;
+  font-size: calc(9.5px * var(--ui-text-scale));
+  font-weight: 700;
+  line-height: 1.25;
+}
+.rpg-speed-hint {
+  position: absolute;
+  bottom: -16px;
+  right: 4px;
+  font-size: calc(9px * var(--ui-text-scale));
+  color: rgba(226, 232, 240, 0.6);
+  pointer-events: none;
+}
+.rpg-dialogue-text {
+  max-height: 40vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+}
+.rpg-dialogue-meta { max-height: 18vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+body.auto-landscape-rotated .rpg-dialogue-text { max-height: 34vh; }
+body.auto-landscape-rotated .rpg-dialogue-meta { max-height: 14vh; }

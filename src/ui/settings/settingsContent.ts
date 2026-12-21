@@ -1,6 +1,6 @@
 import { escapeHtml } from '../html.ts';
 import { TEST_CUSTOM_ROOM_CHOICES, TEST_SCENARIOS } from '../../game/testScenarios.ts';
-import type { TextSpeedId } from './textSpeed.ts';
+import { TEXT_SPEED_ORDER, TEXT_SPEEDS, type TextSpeedId } from './textSpeed.ts';
 import { TEXT_SCALE_ORDER, TEXT_SCALES, type TextScaleId } from './textScale.ts';
 import { HUD_MODE_ORDER, HUD_MODES, type HudModeId } from './hudMode.ts';
 import { HUD_SIZE_ORDER, HUD_SIZES, type HudSizeId } from './hudSize.ts';
@@ -39,6 +39,8 @@ export interface SettingsContentInput {
   saveSlots?: (SettingsSaveSlotInfo | null)[];
   /** Kecepatan efek ketik dialog. Opsional agar kompatibel dengan pemanggil lama. */
   textSpeed?: TextSpeedId;
+  /** Otomatis lewati dialog narasi yang sudah pernah dibaca (UX-105). */
+  autoSkipReadDialogs?: boolean;
   /** Skala ukuran teks UI (Kecil / Normal / Besar). */
   textScale?: TextScaleId;
   /** Tampilan HUD: Lengkap / Ringkas / Sembunyi. */
@@ -276,6 +278,24 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
                 const active = (input.hudSize ?? 'normal') === id;
                 return `<button id="btn-hud-size-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${HUD_SIZES[id].label}</button>`;
               }).join('')}
+            </div>
+          </div>
+
+          <div class="setting-inline-row">
+            <span class="setting-inline-lbl">Kecepatan Teks Dialog</span>
+            <div class="setting-seg">
+              ${TEXT_SPEED_ORDER.map(
+                (id) =>
+                  `<button id="btn-text-speed-${id}" class="${(input.textSpeed ?? 'cepat') === id ? 'btn-primary' : 'btn-secondary'}">${TEXT_SPEEDS[id].label}</button>`
+              ).join('')}
+            </div>
+          </div>
+
+          <div class="setting-inline-row">
+            <span class="setting-inline-lbl">Lewati Dialog Terbaca</span>
+            <div class="setting-seg">
+              <button id="btn-autoskip-dialog-on" class="${input.autoSkipReadDialogs ? 'btn-primary' : 'btn-secondary'}">Otomatis</button>
+              <button id="btn-autoskip-dialog-off" class="${!input.autoSkipReadDialogs ? 'btn-primary' : 'btn-secondary'}">Manual</button>
             </div>
           </div>
 

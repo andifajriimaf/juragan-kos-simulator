@@ -1,3 +1,6 @@
+import { TEXT_SPEED_KEY, TEXT_SPEED_ORDER, type TextSpeedId } from '../settings/textSpeed';
+import { getAutoSkipReadDialogs, setAutoSkipReadDialogs } from '../dialogue/dialogueExtras';
+
 import { NOTIFICATION_CATEGORIES, getDisabledNotificationCategories, setNotificationEnabled } from '../settings/notificationPrefs';
 
 // Modal "Pengaturan": tab Suara, Kos & Kamera, Save & Panduan (slot save,
@@ -140,6 +143,7 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       hasLandUpgrade: Boolean(st.upgrades.lahan_baru),
       saveSlots: listSaveSlots(getDefaultSaveStorage()),
       textSpeed: getTextSpeedId(localStorage),
+      autoSkipReadDialogs: getAutoSkipReadDialogs(localStorage),
       textScale: getTextScaleId(localStorage),
       hudMode: getHudModeId(localStorage),
       hudSize: getHudSizeId(localStorage),
@@ -262,6 +266,33 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
         host.openSettingsModal('kos');
       });
     }
+  }
+
+  for (const id of TEXT_SPEED_ORDER) {
+    document.getElementById(`btn-text-speed-${id}`)?.addEventListener('click', () => {
+      sfx.playClick();
+      try {
+        localStorage.setItem(TEXT_SPEED_KEY, id as TextSpeedId);
+      } catch {
+        // ignore storage errors
+      }
+      host.openSettingsModal('kos');
+    });
+  }
+
+  for (const enabled of [true, false]) {
+    document
+      .getElementById(enabled ? 'btn-autoskip-dialog-on' : 'btn-autoskip-dialog-off')
+      ?.addEventListener('click', () => {
+        sfx.playClick();
+        setAutoSkipReadDialogs(enabled, localStorage);
+        host.toast(
+          enabled
+            ? 'Dialog yang sudah pernah dibaca akan dilewati otomatis.'
+            : 'Dialog yang sudah pernah dibaca tetap tampil dengan tombol Lewati.'
+        );
+        host.openSettingsModal('kos');
+      });
   }
 
   for (const mode of ['right', 'left'] as ControlHandedness[]) {

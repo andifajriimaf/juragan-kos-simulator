@@ -98,10 +98,10 @@ test('new branch button only unlocks with the land upgrade and 4.8 rating', () =
   assert.match(unlocked, /Buka Cabang #3/);
 });
 
-test('text speed setting is hidden so dialogs use default speed', () => {
+test('text speed setting is back in settings (Cepat default)', () => {
   const html = renderSettingsModalHtml(input({ activeTab: 'kos' }));
-  assert.doesNotMatch(html, /btn-text-speed-/);
-  assert.doesNotMatch(html, /Kecepatan Teks/);
+  assert.match(html, /btn-text-speed-cepat/);
+  assert.match(html, /Kecepatan Teks Dialog/);
 });
 
 test('difficulty badge reflects active preset and character cannot be edited mid-game', () => {

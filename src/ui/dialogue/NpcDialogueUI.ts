@@ -1,4 +1,13 @@
 import { escapeHtml } from '../html';
+import {
+  describeDecisionConsequence,
+  dialogueKey,
+  estimateTypingMs,
+  getAutoSkipReadDialogs,
+  isDialogueSeen,
+  markDialogueSeen,
+} from './dialogueExtras';
+import { TEXT_SPEEDS, getTextSpeedId } from '../settings/textSpeed';
 
 import { pushDialogueHistory, splitDialogueChoices, type DialogueHistoryLine } from './dialogueHistory';
 
@@ -42,6 +51,10 @@ export class NpcDialogueUI {
   private history: DialogueHistoryLine[] = [];
   private historyBtn: HTMLButtonElement | null = null;
   private historyPanel: HTMLElement | null = null;
+  private nextBtn: HTMLButtonElement | null = null;
+  private speedHintEl: HTMLElement | null = null;
+  private lastSpeedUpAt = -1e9;
+  private nextEnableTimer = 0;
 
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene;
@@ -122,8 +135,8 @@ export class NpcDialogueUI {
       if (document.body.classList.contains('cutscene-locked')) return;
       this.close();
     });
-    // Ketuk kotak dialog untuk langsung menampilkan seluruh teks (skip efek ketik)
-    this.textEl.addEventListener('click', () => this.finishTyping());
+    // Ketuk teks untuk langsung menampilkan seluruh teks (percepat ketikan)
+    this.textEl.addEventListener('click', () => this.speedUpTyping());
   }
 
   private toggleHistoryPanel(): void {
@@ -143,6 +156,17 @@ export class NpcDialogueUI {
         .join('') || '<div class="rpg-history-line">Belum ada percakapan sebelumnya.</div>';
   }
 
+  /** Ketuk teks: langsung tampilkan seluruh teks; pilihan keputusan di-hold 250ms supaya tidak salah pilih. */
+  private speedUpTyping(): void {
+    this.finishTyping();
+    this.lastSpeedUpAt = performance.now();
+    this.enableNextBtn();
+  }
+
+  private enableNextBtn(): void {
+    if (this.nextBtn) this.nextBtn.disabled = false;
+  }
+
   public get visible(): boolean {
     return this.isOpen;
   }
@@ -158,9 +182,21 @@ export class NpcDialogueUI {
       this.roleEl.classList.add('hidden');
     }
     this.textEl.textContent = cfg.text;
+    this.textEl.scrollTop = 0;
+    this.metaEl.scrollTop = 0;
     this.startTyping(cfg.text);
     pushDialogueHistory(this.history, cfg.speakerName, cfg.text);
     this.refreshHistoryPanel();
+
+    // Penanda dialog sudah pernah dibaca → tombol "Lewati dialog" (UX-105).
+    const key = dialogueKey(cfg.speakerName, cfg.text);
+    const seenBefore = isDialogueSeen(key);
+    markDialogueSeen(key);
+    const isDecision = cfg.choices.length > 0;
+    if (seenBefore && !isDecision && getAutoSkipReadDialogs()) {
+      this.close();
+      return;
+    }
 
     if (cfg.metaHtml) {
       this.metaEl.innerHTML = cfg.metaHtml;
@@ -178,17 +214,20 @@ export class NpcDialogueUI {
       const btn = document.createElement('button');
       btn.className = `rpg-choice-btn tone-${choice.tone ?? 'default'}`;
       if (choice.disabled) btn.disabled = true;
+      const cons = describeDecisionConsequence(choice.label);
       btn.innerHTML = `
         <span class="rpg-choice-arrow">▸</span>
         <span class="rpg-choice-body">
           <span class="rpg-choice-label">${choice.label}</span>
           ${choice.sublabel ? `<span class="rpg-choice-sub">${choice.sublabel}</span>` : ''}
+          ${cons ? `<span class="rpg-choice-consequence">${escapeHtml(cons.text)}</span>` : ''}
         </span>
       `;
       let consumed = false;
       btn.addEventListener('click', () => {
         if (choice.disabled || consumed) return;
         const now = performance.now();
+        if (now - this.lastSpeedUpAt < 250) return;
         if (now - this.lastChoiceAt < NpcDialogueUI.CHOICE_REENTRY_GUARD_MS) return;
         consumed = true;
         this.lastChoiceAt = now;
@@ -214,6 +253,41 @@ export class NpcDialogueUI {
         for (const choice of extra) this.choicesEl.appendChild(makeChoiceBtn(choice));
       });
       this.choicesEl.appendChild(more);
+    }
+
+    // Dialog narasi (tanpa pilihan): tombol "Lanjut ▸" sendiri, bukan tombol X di pojok (UX-100).
+    this.nextBtn = null;
+    if (cfg.choices.length === 0) {
+      const next = document.createElement('button');
+      next.type = 'button';
+      next.className = 'rpg-next-btn';
+      next.textContent = 'Lanjut ▸';
+      next.disabled = true;
+      next.addEventListener('click', () => {
+        if (next.disabled) return;
+        this.close();
+      });
+      this.choicesEl.appendChild(next);
+      this.nextBtn = next;
+      const msPerChar = TEXT_SPEEDS[getTextSpeedId(localStorage)].msPerChar;
+      const waitMs = estimateTypingMs(cfg.text, msPerChar);
+      if (this.nextEnableTimer) window.clearTimeout(this.nextEnableTimer);
+      this.nextEnableTimer = window.setTimeout(() => this.enableNextBtn(), waitMs);
+      if (seenBefore) {
+        const skip = document.createElement('button');
+        skip.type = 'button';
+        skip.className = 'rpg-skip-read-btn';
+        skip.textContent = '⏭ Lewati dialog';
+        skip.addEventListener('click', () => this.close());
+        this.choicesEl.appendChild(skip);
+      }
+    }
+    if (!this.speedHintEl) {
+      const hint = document.createElement('div');
+      hint.className = 'rpg-speed-hint';
+      hint.textContent = 'Ketuk teks untuk percepat';
+      this.rootEl.appendChild(hint);
+      this.speedHintEl = hint;
     }
 
     this.rootEl.classList.remove('hidden');
