@@ -114,6 +114,7 @@ export class SoundEffects {
   }
 
   playDoor(open: boolean) {
+    triggerHaptic('light');
     // Latch click + warm wooden swing
     this.core.noiseBurst(0.028, 0.1, 'bandpass', 1450, 2.0, 0);
     this.core.tone(open ? 195 : 255, 0.17, 'triangle', 0.088, 0.02, open ? 290 : 142, false, 540, 'sfx', 0, 0.012, false);
@@ -125,6 +126,7 @@ export class SoundEffects {
   }
 
   playSweep() {
+    triggerHaptic('light');
     // Natural 2-stroke bamboo broom bristle swoosh (srek-srek!)
     this.core.noiseBurst(0.16, 0.145, 'bandpass', 1320, 1.15, 0);
     this.core.noiseBurst(0.1, 0.055, 'lowpass', 460, 0.8, 0.02);
@@ -132,6 +134,7 @@ export class SoundEffects {
   }
 
   playRepair() {
+    triggerHaptic('light');
     // Tool ratchet clicks + warm bright done chime
     this.core.noiseBurst(0.035, 0.13, 'bandpass', 1900, 2.2, 0);
     this.core.noiseBurst(0.035, 0.13, 'bandpass', 2250, 2.2, 0.09);
@@ -306,12 +309,14 @@ export class SoundEffects {
   }
 
   playBell() {
+    triggerHaptic('tap');
     this.core.tone(784, 0.17, 'sine', 0.105, 0, undefined, false, 2800, 'sfx', -0.06, 0.005, true);
     this.core.tone(1046.5, 0.32, 'sine', 0.11, 0.11, undefined, false, 3400, 'sfx', 0.06, 0.005, true);
     this.core.tone(2093, 0.18, 'sine', 0.035, 0.115, undefined, false, 4400, 'sfx', 0.06, 0.004, true);
   }
 
   playPlace() {
+    triggerHaptic('light');
     // Solid wood placement thud + cozy bamboo pop
     this.core.tone(148, 0.095, 'sine', 0.145, 0, 70, false, 380);
     this.core.noiseBurst(0.04, 0.095, 'bandpass', 720, 1.5, 0);

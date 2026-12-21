@@ -5,6 +5,7 @@
 import { sfx } from '../audio/index';
 import { escapeHtml } from './html';
 import { CONSTRUCTION_DURATION_SEC, type ConstructionKind } from '../world/constructionAnimation';
+import { beginHudActivity, endHudActivity } from './hud/activityProgress';
 
 /** Bagian JuraganKosGame yang dipakai animasi konstruksi ekspansi. */
 export interface ExpansionConstructionHost {
@@ -72,6 +73,8 @@ export function triggerExpansionConstructionFx(
       <div class="hud-build-track"><div class="hud-build-fill" id="hud-build-fill"></div></div>
     `;
   document.body.appendChild(banner);
+  // Bar progres kecil di HUD: nama aktivitas + sisa waktu (hilang saat selesai/dilewati).
+  beginHudActivity(`🏗️ ${actionVerb} ${label}`, durationSec);
 
   let finished = false;
   const startAt = performance.now();
@@ -87,6 +90,7 @@ export function triggerExpansionConstructionFx(
   const finishConstruction = (skipped: boolean) => {
     if (finished) return;
     finished = true;
+    endHudActivity();
     for (const tid of timers) window.clearTimeout(tid);
     banner.remove();
     if (skipped) {

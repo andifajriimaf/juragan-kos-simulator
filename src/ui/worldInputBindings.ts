@@ -31,6 +31,8 @@ export interface WorldInputBindingsHost {
   toggleCameraMode(): 'isometric' | 'third_person';
   performInteraction(info: InteractableInfo): void;
   isInteractableSkipped(info: InteractableInfo): boolean;
+  /** Cari objek interaktif dalam radius jari (mode sentuh, UX-50); null di desktop. */
+  pickTouchInteractableAt?(clientX: number, clientY: number): InteractableInfo | null;
   exitPhotoMode(): void;
   closePauseMenu(): void;
   closeModal(): void;
@@ -111,9 +113,20 @@ export function bindWorldClick(host: WorldInputBindingsHost): void {
       }
 
       // Tap-to-walk dihapus — pergerakan karakter murni lewat joystick / WASD
+      // Fallback mode sentuh: objek kecil (saklar/router/papan) tetap kena walau jari meleset.
+      const nearbyPick = host.pickTouchInteractableAt?.(e.clientX, e.clientY) ?? null;
+      if (nearbyPick) {
+        host.performInteraction(nearbyPick);
+      }
       return;
     }
 
+    // Mode sentuh: utamakan objek yang jatuh di dekat jari, lalu target raycast depan.
+    const picked = host.pickTouchInteractableAt?.(e.clientX, e.clientY) ?? null;
+    if (picked) {
+      host.performInteraction(picked);
+      return;
+    }
     if (host.currentTarget) {
       host.performInteraction(host.currentTarget);
     }

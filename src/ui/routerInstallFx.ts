@@ -4,6 +4,7 @@
 
 import { sfx } from '../audio/index';
 import { escapeHtml } from './html';
+import { beginHudActivity, endHudActivity } from './hud/activityProgress';
 
 /** Bagian JuraganKosGame yang dipakai animasi pemasangan router. */
 export interface RouterInstallFxHost {
@@ -49,6 +50,7 @@ export function triggerRouterInstallFx(host: RouterInstallFxHost, label: string)
       <div class="hud-build-track"><div class="hud-build-fill" id="hud-build-fill"></div></div>
     `;
   document.body.appendChild(banner);
+  beginHudActivity(`📡 Memasang ${label}`, 1.6);
 
   let finished = false;
   const startAt = performance.now();
@@ -56,6 +58,7 @@ export function triggerRouterInstallFx(host: RouterInstallFxHost, label: string)
   const finish = (skipped: boolean) => {
     if (finished) return;
     finished = true;
+    endHudActivity();
     banner.remove();
     if (skipped) {
       host.world.cancelRouterInstallFx();

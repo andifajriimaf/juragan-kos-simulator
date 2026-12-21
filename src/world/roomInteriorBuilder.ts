@@ -196,7 +196,8 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
     id: `door_${idx}`,
     kind: 'door',
     roomIndex: idx,
-    label: `Buka / Tutup Pintu Kamar ${roomNum}`,
+    // Label dasar; prompt sebenarnya mengikuti keadaan kamar lewat `resolveInteractionLabel`.
+    label: `Buka Pintu Kamar ${roomNum}`,
   });
   parent.add(doorPivot);
   host.interactables.push(doorPanel);
@@ -243,7 +244,8 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
     id: `lamp_${idx}`,
     kind: 'lamp',
     roomIndex: idx,
-    label: `Perbaiki Lampu Kamar ${roomNum}`,
+    // Label dasar; "Perbaiki" hanya saat lampu rusak (lihat `resolveInteractionLabel`).
+    label: `Sakelar Lampu Kamar ${roomNum}`,
   });
   parent.add(bulbMesh);
   host.interactables.push(bulbMesh);

@@ -195,7 +195,7 @@ import {
 import { handleWarungCustomerInteraction } from './ui/interactions/warungCustomer';
 import { notifyDoorPackageWaAction } from './ui/interactions/doorPackageWa';
 import { openCharacterArcStepDialog } from './ui/dialogue/characterArcStep';
-import { tickLaundrySystem, type LaundryTickHost } from './game/laundryTick';
+import { tickLaundrySystem, fillActiveLaundryActivity, type LaundryTickHost } from './game/laundryTick';
 import type { HelpTab } from './ui/help/helpContent';
 import { renderSettingsModalHtml, type SettingsTab } from './ui/settings/settingsContent';
 import { escapeHtml } from './ui/html';
@@ -273,6 +273,18 @@ import {
 import { clearErrorLog, formatErrorReport, loadErrorLog, recordRuntimeError } from './game/core/errorLog';
 import { installSeededRandomFromQuery } from './game/core/rng';
 import { isInteractionSkipped, type InteractionProbe } from './game/core/interactionRules';
+import { interactionUnavailableReason } from './game/core/interactionUnavailable';
+import { pickTouchInteractable, type TouchPickHost } from './ui/interactions/touchPick';
+import {
+  beginHudActivity,
+  createHudActivityCache,
+  createHudActivitySnapshot,
+  readTimedActivity,
+  renderHudActivity,
+  type HudActivityCache,
+  type HudActivityElements,
+  type HudActivitySnapshot,
+} from './ui/hud/activityProgress';
 import { computeObjectiveHint } from './game/core/objectiveHint';
 import {
   LAUNDRY_KILAT_DEADLINE_SECONDS,
@@ -507,6 +519,13 @@ class JuraganKosGame {
   private lastEnergyPct = -1;
   private elCarryPlantBar = document.getElementById('carry-plant-bar')!;
   private elCarryPlantLabel = document.getElementById('carry-plant-label')!;
+  private elHudActivityBar = document.getElementById('hud-activity-bar');
+  private elHudActivityName = document.getElementById('hud-activity-name');
+  private elHudActivityTime = document.getElementById('hud-activity-time');
+  private elHudActivityFill = document.getElementById('hud-activity-fill');
+  private _activityBarElements: HudActivityElements | null = null;
+  private readonly _activitySnapshot: HudActivitySnapshot = createHudActivitySnapshot();
+  private readonly _activityCache: HudActivityCache = createHudActivityCache();
   private btnPlaceCarriedPlant = document.getElementById('btn-place-carried-plant')!;
   private btnCancelCarriedPlant = document.getElementById('btn-cancel-carried-plant')!;
   private carriedPlantKind: 'bonsai' | 'maple' | null = null;
@@ -2277,6 +2296,7 @@ class JuraganKosGame {
       toggleCameraMode: () => this.controls.toggleCameraMode(),
       performInteraction: (info) => this.performInteraction(info),
       isInteractableSkipped: (info) => this.isInteractableSkipped(info),
+      pickTouchInteractableAt: (clientX, clientY) => this.pickTouchInteractableAt(clientX, clientY),
       exitPhotoMode: () => this.exitPhotoMode(),
       closePauseMenu: () => this.closePauseMenu(),
       closeModal: () => this.closeModal(),
@@ -4094,6 +4114,8 @@ class JuraganKosGame {
       durationSec,
     );
     sfx.playPlace();
+    // Bar progres kecil di HUD (label + sisa waktu) — hilang otomatis saat durasi habis.
+    beginHudActivity(`🛠️ Memasang ${label}`, durationSec);
   }
 
   private _expansionConstructionHost: ExpansionConstructionHost | null = null;
@@ -5763,13 +5785,7 @@ class JuraganKosGame {
         get cameraMode() { return self.controls.cameraMode; },
         get playerPos() { return self.controls.playerPos; },
         get interactables() {
-          if (self.activeZone === 'left_lot' && self.leftLotZone) {
-            return self.leftLotZone.interactables;
-          }
-          if (self.activeZone === 'market' && self.marketZone) {
-            return self.marketZone.interactables;
-          }
-          return self.world.interactables;
+          return self.activeZoneInteractables();
         },
         rayNdc: this._rayNdc,
         rayHits: this._rayHits,
@@ -5779,14 +5795,44 @@ class JuraganKosGame {
         elPromptLabel: this.elPromptLabel,
         elTouchInteract: this.elTouchInteract,
         elTargetInfo: this.elHudTargetInfo,
+        get touchUi() { return self.isMobileDevice; },
         get currentTarget() { return self.currentTarget; },
         set currentTarget(v) { self.currentTarget = v; },
         setInteractHighlight: (pos) => this.world.setInteractHighlight(pos),
         isInteractableSkipped: (info, wp, d) => this.isInteractableSkipped(info, wp, d),
+        unavailableReason: (info, wp, d) => this.unavailableInteractionReason(info, wp, d),
       };
       this._raycastHost = host;
     }
     updateRaycastTarget(host);
+  }
+
+  /** Daftar objek interaktif untuk zona yang sedang aktif (KosKita / Lahan Kiri / Pasar). */
+  private activeZoneInteractables(): ReadonlyArray<THREE.Object3D> {
+    if (this.activeZone === 'left_lot' && this.leftLotZone) return this.leftLotZone.interactables;
+    if (this.activeZone === 'market' && this.marketZone) return this.marketZone.interactables;
+    return this.world.interactables;
+  }
+
+  private _touchPickHost: TouchPickHost | null = null;
+
+  /** Pilih objek interaktif dalam radius jari (mode sentuh) — objek kecil tetap mudah ditekan. */
+  private pickTouchInteractableAt(clientX: number, clientY: number): InteractableInfo | null {
+    if (!this.isMobileDevice) return null;
+    let host = this._touchPickHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get interactables() { return self.activeZoneInteractables(); },
+        get camera() { return self.camera; },
+        get playerPos() { return self.controls.playerPos; },
+        get isIsometric() { return self.controls.cameraMode === 'isometric'; },
+        isInteractableSkipped: (info, wp, d) => this.isInteractableSkipped(info, wp, d),
+      };
+      this._touchPickHost = host;
+    }
+    const rotated = document.body.classList.contains('auto-landscape-rotated');
+    return pickTouchInteractable(host, clientX, clientY, rotated, window.innerWidth, window.innerHeight);
   }
 
   // Scratch probe for `isInteractionSkipped` (dipanggil puluhan kali per frame saat raycast):
@@ -5801,7 +5847,7 @@ class JuraganKosGame {
     ojolReadyForPickup: false,
   };
 
-  private isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean {
+  private fillSkipProbe(worldPos?: THREE.Vector3, dist?: number): InteractionProbe {
     const probe = this._skipProbe;
     probe.player.x = this.controls.playerPos.x;
     probe.player.y = this.controls.playerPos.y;
@@ -5818,7 +5864,20 @@ class JuraganKosGame {
     probe.dist = dist;
     probe.carryingPlant = Boolean(this.carriedPlantKind);
     probe.ojolReadyForPickup = this.world.isOjolReadyForPickup();
-    return isInteractionSkipped(info, this.state, probe);
+    return probe;
+  }
+
+  private isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean {
+    return isInteractionSkipped(info, this.state, this.fillSkipProbe(worldPos, dist));
+  }
+
+  /** Alasan singkat objek ini sedang tidak bisa dipakai (null kalau tidak ada alasan jelas). */
+  private unavailableInteractionReason(
+    info: InteractableInfo,
+    worldPos?: THREE.Vector3,
+    dist?: number
+  ): string | null {
+    return interactionUnavailableReason(info, this.state, this.fillSkipProbe(worldPos, dist));
   }
 
   private readonly checkRoadCrossing = (x: number, z: number): boolean =>
@@ -6094,6 +6153,7 @@ class JuraganKosGame {
     }
     this.updateOffscreenObjectiveArrow(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
     this.updateHudFocusDim(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
+    this.updateActivityBar(now, onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
     let actorsMoving = true;
     if (this.renderer.shadowMap.enabled) {
       if (this.world.consumeShadowDirty()) {
@@ -6879,6 +6939,32 @@ class JuraganKosGame {
       sfx.playAlert();
       this.toast('⚡ Stamina kurang — ngopi atau istirahat dulu ya!', 'warn');
     }
+  }
+
+  /**
+   * Bar progres kecil di HUD untuk aktivitas berdurasi (UX-53): pembangunan/renovasi,
+   * pemasangan router, & mesin cuci/pengering yang sedang jalan. Hilang otomatis saat
+   * aktivitas selesai/dibatalkan; DOM hanya disentuh saat label/waktu/persen berubah.
+   */
+  private updateActivityBar(nowMs: number, hidden: boolean): void {
+    let els = this._activityBarElements;
+    if (!els) {
+      els = {
+        root: this.elHudActivityBar,
+        name: this.elHudActivityName,
+        time: this.elHudActivityTime,
+        fill: this.elHudActivityFill,
+      };
+      this._activityBarElements = els;
+    }
+    const snap = this._activitySnapshot;
+    if (hidden) {
+      snap.active = false;
+    } else {
+      readTimedActivity(nowMs, snap);
+      if (!snap.active) fillActiveLaundryActivity(this.state, snap);
+    }
+    renderHudActivity(els, this._activityCache, snap);
   }
 
   /** Pudarkan panel HUD sekunder saat dekat objek interaktif atau kamera terlalu dekat (UX-28). */

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GameState, InteractableInfo } from '../../types';
+import { resolveInteractionLabel } from '../../game/core/interactionLabels.ts';
 
 export interface RaycastTargetHost {
   readonly state: GameState;
@@ -19,20 +20,29 @@ export interface RaycastTargetHost {
   readonly elTouchInteract: HTMLElement;
   /** Label info objek target di tengah bawah layar (HP/touch, UX penempatan HUD). */
   readonly elTargetInfo?: HTMLElement | null;
+  /** True di perangkat sentuh: label info bawah juga menampilkan alasan objek terkunci. */
+  readonly touchUi?: boolean;
   currentTarget: InteractableInfo | null;
   setInteractHighlight(pos: THREE.Vector3 | null): void;
   isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean;
+  /** Alasan singkat kenapa objek ini sedang dilewati (null kalau tidak ada alasan jelas). */
+  unavailableReason?(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): string | null;
 }
 
 const nearbyTargetsScratch: THREE.Object3D[] = [];
 const benchWorldPosScratch = new THREE.Vector3();
 const benchForwardScratch = new THREE.Vector3();
 const benchQuatScratch = new THREE.Quaternion();
+const reasonWorldPosScratch = new THREE.Vector3();
 const PET_INTERACT_MAX_DIST = 1.45;
 const DOOR_INTERACT_MAX_DIST = 1.55;
+/** Jarak pemain→objek terkunci supaya alasannya ditampilkan di label bawah. */
+const UNAVAILABLE_REASON_MAX_DIST = 1.35;
 let lastPromptVisible = false;
 let lastPromptText = '';
 let lastTouchText = '';
+let lastTargetInfoText = '';
+let lastTargetInfoVisible = false;
 
 function isPetKind(kind: InteractableInfo['kind']): boolean {
   return kind === 'pet_cat' || kind === 'pet_dog';
@@ -42,7 +52,7 @@ function isDoorKind(kind: InteractableInfo['kind']): boolean {
   return kind === 'door' || kind === 'bath_door';
 }
 
-function isPlayerNearBenchFront(obj: THREE.Object3D, playerPos: THREE.Vector3): boolean {
+export function isPlayerNearBenchFront(obj: THREE.Object3D, playerPos: THREE.Vector3): boolean {
   let benchRoot = obj;
   while (
     benchRoot.parent &&
@@ -70,6 +80,10 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
       lastPromptVisible = false;
       host.elPrompt.classList.add('hidden');
       host.elTouchInteract.classList.add('hidden');
+    }
+    if (lastTargetInfoVisible || lastTargetInfoText !== '') {
+      lastTargetInfoVisible = false;
+      lastTargetInfoText = '';
       host.elTargetInfo?.classList.add('hidden');
     }
     return;
@@ -225,8 +239,13 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
 
   host.currentTarget = found;
   host.setInteractHighlight(found && hasFoundPos ? host.highlightPos : null);
+
+  let promptLabel = '';
+  let reasonText = '';
   if (found) {
-    let promptLabel = found.label;
+    // Label diambil dari state terkini tiap frame (pintu kosong/terisi, lampu rusak/normal)
+    // sehingga prompt ikut berubah tanpa perlu keluar-masuk fokus.
+    promptLabel = resolveInteractionLabel(found, host.state);
     if (found.kind === 'street_npc') {
       const dc = host.state.dailyChores;
       const doneToday =
@@ -234,12 +253,27 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
         dc.day === host.state.day &&
         ((dc.helpedStreetNpcIds?.includes(found.id) ?? false) ||
           (dc.promotedStreetNpcIds?.includes(found.id) ?? false));
-      if (doneToday) promptLabel = `${found.label} · Sudah hari ini`;
+      if (doneToday) promptLabel = `${promptLabel} · Sudah hari ini`;
     }
+  } else if (host.touchUi && host.unavailableReason) {
+    reasonText = nearestUnavailableReason(host);
+  }
+
+  const targetInfoText = found ? `🎯 ${promptLabel}` : reasonText ? `⛔ ${reasonText}` : '';
+  if (targetInfoText !== lastTargetInfoText) {
+    lastTargetInfoText = targetInfoText;
+    if (host.elTargetInfo) host.elTargetInfo.textContent = targetInfoText;
+  }
+  const showTargetInfo = targetInfoText !== '';
+  if (showTargetInfo !== lastTargetInfoVisible) {
+    lastTargetInfoVisible = showTargetInfo;
+    host.elTargetInfo?.classList.toggle('hidden', !showTargetInfo);
+  }
+
+  if (found) {
     if (promptLabel !== lastPromptText) {
       lastPromptText = promptLabel;
       host.elPromptLabel.textContent = promptLabel;
-      if (host.elTargetInfo) host.elTargetInfo.textContent = `🎯 ${promptLabel}`;
       const actionOnly = promptLabel.split(' (')[0].trim() || promptLabel;
       const touchText =
         actionOnly.length > 26 ? `${actionOnly.slice(0, 25).trimEnd()}…` : actionOnly;
@@ -252,12 +286,46 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
       lastPromptVisible = true;
       host.elPrompt.classList.remove('hidden');
       host.elTouchInteract.classList.remove('hidden');
-      host.elTargetInfo?.classList.remove('hidden');
     }
   } else if (lastPromptVisible) {
     lastPromptVisible = false;
     host.elPrompt.classList.add('hidden');
     host.elTouchInteract.classList.add('hidden');
-    host.elTargetInfo?.classList.add('hidden');
   }
+}
+
+/** Alasan objek terkunci terdekat (yang sedang dilewati aturan skip) untuk label bawah. */
+function nearestUnavailableReason(host: RaycastTargetHost): string {
+  const getReason = host.unavailableReason;
+  if (!getReason) return '';
+  let bestDist = UNAVAILABLE_REASON_MAX_DIST;
+  let bestReason = '';
+  for (const obj of host.interactables) {
+    const info = obj.userData.interactable as InteractableInfo | undefined;
+    if (!info) continue;
+    let visible = true;
+    let cur: THREE.Object3D | null = obj;
+    while (cur) {
+      if (!cur.visible) {
+        visible = false;
+        break;
+      }
+      cur = cur.parent;
+    }
+    if (!visible) continue;
+    obj.getWorldPosition(reasonWorldPosScratch);
+    const dy = reasonWorldPosScratch.y - host.playerPos.y;
+    if (dy < -1.15 || dy > 2.85) continue;
+    const d = Math.hypot(
+      reasonWorldPosScratch.x - host.playerPos.x,
+      reasonWorldPosScratch.z - host.playerPos.z
+    );
+    if (d > bestDist) continue;
+    if (!host.isInteractableSkipped(info, reasonWorldPosScratch, d)) continue;
+    const reason = getReason(info, reasonWorldPosScratch, d);
+    if (!reason) continue;
+    bestDist = d;
+    bestReason = reason;
+  }
+  return bestReason;
 }
