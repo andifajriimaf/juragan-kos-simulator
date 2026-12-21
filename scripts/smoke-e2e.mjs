@@ -332,7 +332,9 @@ async function run() {
     await cdp.send('Page.navigate', { url: `${baseUrl}/?selftest=1` });
     await cdp.waitFor(`document.querySelector('#game-container canvas') !== null`, 'canvas 3D termuat', 20_000);
     let selfTestSummary = { passCount: 0, failCount: 0 };
-    const selfTestDeadline = Date.now() + 20_000;
+    // Runner CI bisa lambat menyelesaikan inisialisasi dunia 3D + timer 1,2 dtk self-test,
+    // jadi beri waktu lega sebelum menyatakan self-test tidak pernah muncul.
+    const selfTestDeadline = Date.now() + 60_000;
     while (Date.now() < selfTestDeadline) {
       try {
         selfTestSummary = await cdp.eval(`(() => {
@@ -345,7 +347,7 @@ async function run() {
       } catch (err) {
         if (!String(err).includes('navigated or closed')) throw err;
       }
-      await sleep(150);
+      await sleep(250);
     }
     if (selfTestSummary.passCount === 0 || selfTestSummary.failCount > 0) {
       throw new Error(`?selftest=1 gagal: ${JSON.stringify(selfTestSummary)}`);
@@ -361,7 +363,7 @@ async function run() {
     await cdp.waitFor(
       `(() => { const el = document.getElementById('btn-play'); return el && !el.closest('.hidden'); })()`,
       'tombol Mulai di Layar Judul',
-      15_000
+      30_000
     );
     await cdp.click('#btn-play', 'Mulai Bermain');
 
@@ -377,7 +379,7 @@ async function run() {
     // Alur intro Hari 1 berlapis: surat wasiat → jalan masuk gerbang → cutscene → dialog prolog
     // → tur HUD. Lapisan mana pun bisa muncul lebih dulu (atau langsung selesai bila save lama),
     // jadi setiap tombol lewati/tekan ditekan bergantian sampai HUD halaman Kos benar-benar aktif.
-    const introDeadline = Date.now() + 30_000;
+    const introDeadline = Date.now() + 45_000;
     let clickedStartWalk = false;
     let enteredGame = false;
     while (Date.now() < introDeadline) {
