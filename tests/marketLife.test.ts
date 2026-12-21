@@ -54,8 +54,8 @@ test('gang kecil di antara dua toko awal menembus ke Kebun & Danau, dan sebalikn
 test('bentuk toko pasar lebih menarik: lantai atas, lis, jendela, & talang untuk semua ruko', () => {
   assert.match(marketScene, /private addShopUpperFloor\(/);
   const calls = marketScene.match(/this\.addShopUpperFloor\(/g) ?? [];
-  // Dipakai Kios Bibit, Toko Pancing, 2 ruko kategori utara, & 3 ruko seberang.
-  assert.ok(calls.length >= 6, `addShopUpperFloor dipakai minimal enam ruko, dapat ${calls.length - 1}`);
+  // Empat pemanggilan: Kios Bibit, Toko Pancing, loop 2 ruko utara, & loop 3 ruko seberang.
+  assert.ok(calls.length >= 4, `addShopUpperFloor dipakai minimal di empat builder, dapat ${calls.length}`);
   // Atap kios utama ikut naik ke atas lantai baru.
   assert.match(marketScene, /const roof = this\.addBox\(7\.9, 0\.28, 4\.9, 0, 5\.5, 0\.1, roofMat/);
   assert.match(marketScene, /snowCap\.position\.set\(cx, 5\.7, cz \+ 0\.1\)/);
