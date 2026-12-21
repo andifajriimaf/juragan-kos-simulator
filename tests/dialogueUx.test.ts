@@ -48,7 +48,7 @@ test('penanda dialog sudah dibaca & setelan otomatis lewati', () => {
   assert.equal(isDialogueSeen(key, storage), false);
   markDialogueSeen(key, storage);
   assert.equal(isDialogueSeen(key, storage), true);
-  assert.ok((storage.getItem(DIALOGUE_SEEN_KEY) ?? '').includes('Bu Dewi'));
+  assert.ok((storage.getItem(DIALOGUE_SEEN_KEY) ?? '').includes('bu dewi'));
 
   assert.equal(getAutoSkipReadDialogs(storage), false);
   setAutoSkipReadDialogs(true, storage);
