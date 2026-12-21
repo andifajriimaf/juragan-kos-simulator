@@ -4,16 +4,106 @@
 // Dipindah dari `main.ts` supaya modal punya modul sendiri; teks, tarif, &
 // urutan tombolnya tidak diubah.
 
-import type { GameState } from '../../types.ts';
+import type { DebtAndRiskState, GameState } from '../../types.ts';
 import { formatRp as formatRupiah, LAUNDRY_CLOSE_HOUR, LAUNDRY_OPEN_HOUR } from '../../data/data.ts';
 import { isWithinOpenHours } from '../../game/economy/businessHours.ts';
-import { laundryPricePerItem } from '../../game/economy/laundryService.ts';
+import {
+  LAUNDRY_KILAT_ONTIME_TIP,
+  applyTenantLaundryReward,
+  consumeLaundrySupplies,
+  laundryPricePerItem,
+} from '../../game/economy/laundryService.ts';
+import { ensureStoryProgress } from '../../story/story.ts';
 import { sfx } from '../../audio/index.ts';
+
+export function countDoneLaundryMachines(laundry: NonNullable<GameState['laundry']>): number {
+  return laundry.machines.filter((m) => m.status === 'done').length;
+}
+
+export interface CollectAllLaundryResult {
+  readonly collectedCount: number;
+  readonly servedCount: number;
+  readonly totalEarned: number;
+  readonly totalClothes: number;
+}
+
+export interface CollectAllLaundryOptions {
+  readonly ensureRisk?: () => DebtAndRiskState;
+  readonly logBankTx?: (label: string, amount: number, category: 'usaha') => void;
+}
+
+/** Ambil semua mesin Laundry yang selesai sekaligus dan selesaikan serah-terima pelanggan terkait. */
+export function collectAllDoneLaundryMachines(
+  st: GameState,
+  laundry: NonNullable<GameState['laundry']>,
+  opts?: CollectAllLaundryOptions
+): CollectAllLaundryResult {
+  let collectedCount = 0;
+  let servedCount = 0;
+  let totalEarned = 0;
+  let totalClothes = 0;
+
+  for (const m of laundry.machines) {
+    if (m.status !== 'done') continue;
+    collectedCount += 1;
+    const custIdx = laundry.customers.findIndex((c) => c.id === m.customerId);
+    if (custIdx >= 0) {
+      const cust = laundry.customers[custIdx];
+      const serviceTier = cust.serviceTier ?? 'reguler';
+      const pricePerItem = laundryPricePerItem(Boolean(st.upgrades.laundry_mewah), serviceTier);
+      const kilatTip =
+        serviceTier === 'kilat' && (cust.deadlineSeconds ?? 0) > 0 ? LAUNDRY_KILAT_ONTIME_TIP : 0;
+      const bonusTip = (m.hasSoftener ? 2_000 : 0) + (m.stainBonus ? 2_000 : 0) + kilatTip;
+      const totalDue = cust.clothesCount * pricePerItem + bonusTip;
+
+      if (!st.testMode) {
+        const risk = opts?.ensureRisk ? opts.ensureRisk() : st.risk;
+        if (risk) {
+          risk.laundrySupplies = consumeLaundrySupplies(risk.laundrySupplies ?? 0, cust.clothesCount);
+        }
+      }
+      st.money += totalDue;
+      st.totalEarned += totalDue;
+      laundry.todayCustomersServed += 1;
+      laundry.todayClothesWashed += cust.clothesCount;
+      laundry.todayRevenue += totalDue;
+      laundry.totalRevenue += totalDue;
+      laundry.customers.splice(custIdx, 1);
+      applyTenantLaundryReward(st, cust.tenantRoomId);
+      const sp = ensureStoryProgress(st);
+      sp.laundryServedCount = (sp.laundryServedCount ?? 0) + 1;
+      const tierSuffix = serviceTier === 'kilat' ? ' Kilat' : '';
+      const methodLabel = cust.paymentMethod === 'qris' ? 'QRIS' : 'Tunai';
+      opts?.logBankTx?.(
+        `Laundry${tierSuffix} ${methodLabel}: ${cust.name} (${cust.clothesCount} ptg${m.hasSoftener ? ' +Wangi' : ''})`,
+        totalDue,
+        'usaha'
+      );
+
+      servedCount += 1;
+      totalEarned += totalDue;
+      totalClothes += cust.clothesCount;
+    }
+
+    m.status = 'idle';
+    m.customerId = null;
+    m.customerName = '';
+    m.clothesCount = 0;
+    m.progress = 0;
+    m.hasDetergent = false;
+    m.hasSoftener = false;
+    m.stainBonus = false;
+  }
+
+  return { collectedCount, servedCount, totalEarned, totalClothes };
+}
 
 /** Bagian `JuraganKosGame` yang dipakai panel Laundry. */
 export interface LaundryPanelModalHost {
   currentState(): GameState;
   ensureLaundry(): NonNullable<GameState['laundry']>;
+  ensureRisk(): DebtAndRiskState;
+  logBankTx(label: string, amount: number, category: 'usaha'): void;
   isLaundryOpen(): boolean;
   elModalBody: HTMLElement;
   openModal(title: string, html: string): void;
@@ -134,6 +224,12 @@ export function openLaundryPanelModal(host: LaundryPanelModalHost): void {
     })
     .join('');
 
+  const doneMachineCount = countDoneLaundryMachines(laundry);
+  const collectAllBtnHtml =
+    doneMachineCount > 0
+      ? `<button type="button" id="btn-laundry-collect-all" class="btn-success laundry-collect-all-btn">🧺 Ambil Semua Selesai (${doneMachineCount})</button>`
+      : '';
+
   const html = `
       <div class="dialog-bubble" style="background:linear-gradient(135deg,#e0f2fe,#bae6fd); border-color:#0284c7; margin-bottom:10px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
@@ -148,7 +244,10 @@ export function openLaundryPanelModal(host: LaundryPanelModalHost): void {
       ${heldBanner}
       <div class="shop-section-title">👥 Pelanggan Laundry di Konter (Reguler &amp; ⚡ Kilat +45%)</div>
       ${customerRows}
-      <div class="shop-section-title">🫧 Mesin Cuci (3 Unit)</div>
+      <div class="shop-section-title laundry-machines-header">
+        <span>🫧 Mesin Cuci (3 Unit)</span>
+        ${collectAllBtnHtml}
+      </div>
       ${machineRows}
       <div class="btn-row" style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
         ${
@@ -176,6 +275,28 @@ export function openLaundryPanelModal(host: LaundryPanelModalHost): void {
     btn.addEventListener('click', () => {
       host.handleLaundryMachineInteract(Number(btn.dataset.lMach), true);
     });
+  });
+  document.getElementById('btn-laundry-collect-all')?.addEventListener('click', () => {
+    const res = collectAllDoneLaundryMachines(st, laundry, {
+      ensureRisk: () => host.ensureRisk(),
+      logBankTx: (label, amount, category) => host.logBankTx(label, amount, category),
+    });
+    if (res.collectedCount === 0) {
+      sfx.playAlert();
+      host.toast('Belum ada mesin Laundry yang selesai.', 'warn');
+      return;
+    }
+    if (res.totalEarned > 0) {
+      sfx.playCash();
+      host.toast(
+        `🧺 ${res.collectedCount} mesin selesai diambil & diserahkan (${res.servedCount} pelanggan, ${res.totalClothes} pcs) · +${formatRupiah(res.totalEarned)}!`
+      );
+    } else {
+      sfx.playPlace();
+      host.toast(`🧺 ${res.collectedCount} mesin Laundry dikosongkan dan siap dipakai lagi!`);
+    }
+    host.syncAndSave();
+    host.openLaundryPanelModal();
   });
   document.getElementById('btn-toggle-laundry-open')?.addEventListener('click', () => {
     const now = host.currentState().timeOfDay;
