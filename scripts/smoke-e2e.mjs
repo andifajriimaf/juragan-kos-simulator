@@ -332,15 +332,22 @@ async function run() {
     await cdp.send('Page.navigate', { url: `${baseUrl}/?selftest=1` });
     await cdp.waitFor(`document.querySelector('#game-container canvas') !== null`, 'canvas 3D termuat', 20_000);
     let selfTestSummary = { passCount: 0, failCount: 0 };
-    // Runner CI bisa lambat menyelesaikan inisialisasi dunia 3D + timer 1,2 dtk self-test,
-    // jadi beri waktu lega sebelum menyatakan self-test tidak pernah muncul.
+    // Boot di runner CI (SwiftShader) bisa jauh lebih lambat dari mesin lokal, jadi beri
+    // waktu lebih dan pakai toast "Self-test lolos semua (N cek)" sebagai cadangan bila
+    // modal ringkasannya belum sempat terisi.
     const selfTestDeadline = Date.now() + 60_000;
     while (Date.now() < selfTestDeadline) {
       try {
         selfTestSummary = await cdp.eval(`(() => {
           const text = document.getElementById('modal-body')?.textContent || '';
-          const passCount = (text.match(/✓/g) || []).length;
-          const failCount = (text.match(/✗/g) || []).length;
+          let passCount = (text.match(/✓/g) || []).length;
+          let failCount = (text.match(/✗/g) || []).length;
+          if (passCount === 0 && failCount === 0) {
+            const toast = document.getElementById('toast-container')?.textContent || '';
+            const ok = toast.match(/lolos semua \\((\\d+) cek\\)/);
+            if (ok) passCount = Number(ok[1]);
+            else if (/Self-test gagal/i.test(toast)) failCount = 1;
+          }
           return { passCount, failCount };
         })()`);
         if (selfTestSummary.passCount > 0 || selfTestSummary.failCount > 0) break;
