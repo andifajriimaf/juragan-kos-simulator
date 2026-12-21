@@ -1,0 +1,26 @@
+name: Debug failing test (temporary)
+
+on:
+  push:
+    branches: ["dev"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Show failing tests only
+        run: |
+          node --experimental-strip-types --test tests/*.test.ts > /tmp/test.log 2>&1 || true
+          echo "=== FAILING TESTS ==="
+          grep -n "not ok" -A 24 /tmp/test.log | head -160 || true
+          echo "=== END DEBUG ==="
