@@ -126,8 +126,6 @@ export class SaveManager {
   private onQuotaError?: () => void;
   private onRetrySucceeded?: () => void;
   private readonly retryDelaysMs: readonly number[];
-  private debounceTimer: number | null = null;
-  private dirty = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryAttempts = 0;
   private pendingRaw: string | null = null;
@@ -147,7 +145,6 @@ export class SaveManager {
 
   /** Serialize -> envelope -> storage. Hanya dari milestone/lifecycle, tidak per-frame. */
   writeNow(state: GameState): SaveWriteResult {
-    this.clearDebounce();
     // Tulis baru selalu mengalahkan percobaan ulang payload lama (isinya sudah basi).
     this.clearRetry();
     const savedAt = Date.now();
@@ -156,13 +153,11 @@ export class SaveManager {
     } satisfies SaveEnvelope);
     try {
       this.storage.setItem(SAVE_KEY, raw);
-      this.dirty = false;
       return { ok: true, savedAt };
     } catch {
       try {
         this.onQuotaRecover?.();
         this.storage.setItem(SAVE_KEY, raw);
-        this.dirty = false;
         return { ok: true, savedAt };
       } catch {
         this.onQuotaError?.();
@@ -211,36 +206,9 @@ export class SaveManager {
     this.retryAttempts = 0;
   }
 
-  /** Auto-save event-driven dengan debounce 220ms (pengganti timer manual di main.ts). */
-  scheduleSave(getState: () => GameState): void {
-    this.dirty = true;
-    this.clearDebounce();
-    this.debounceTimer = window.setTimeout(() => {
-      this.debounceTimer = null;
-      this.writeNow(getState());
-    }, 220);
-  }
-
-  /** Flush sinkron untuk visibilitychange/pagehide. */
-  flushNow(getState: () => GameState): SaveWriteResult {
-    if (!this.dirty) {
-      this.clearDebounce();
-      return { ok: true, savedAt: Date.now() };
-    }
-    return this.writeNow(getState());
-  }
-
+  /** Batalkan retry tertunda SaveManager (dipakai Mode Tes). */
   cancelPending(): void {
-    this.clearDebounce();
     this.clearRetry();
-    this.dirty = false;
-  }
-
-  private clearDebounce(): void {
-    if (this.debounceTimer !== null) {
-      window.clearTimeout(this.debounceTimer);
-      this.debounceTimer = null;
-    }
   }
 
   /** Baca state JSON utama, jatuh ke backup berurutan bila rusak. */

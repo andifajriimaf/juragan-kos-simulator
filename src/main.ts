@@ -446,11 +446,8 @@ class JuraganKosGame {
   private introCinDoneCb: (() => void) | null = null;
   private firstProspectScheduled = false;
   private elapsed = 0;
-  // Adaptive render quality: lower the pixel ratio when actual GPU frame time stays over budget.
+  // Resolusi render sengaja tetap (tanpa penurunan pixel ratio dinamis — AGENTS.md §4.4).
   private basePixelRatio = 1;
-  private dynQualityScale = 1;
-  private renderCostAccum = 0;
-  private renderCostSamples = 0;
 
   // DOM refs
   private elMoney = document.getElementById('hud-money-val')!;
@@ -698,7 +695,7 @@ class JuraganKosGame {
     });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.basePixelRatio = this.calcPixelRatio(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(this.basePixelRatio * this.dynQualityScale);
+    this.renderer.setPixelRatio(this.basePixelRatio);
     // Soft real-time sun shadows (PCFSoft = the wide, soft penumbra that reads as "real light").
     // The shadow map is only re-rendered when the sun moves or the layout changes (autoUpdate=false),
     // so even phones pay a depth pass a few times per in-game hour, not every frame.
@@ -963,7 +960,7 @@ class JuraganKosGame {
         document.body.style.top = '';
         document.body.style.left = '';
       }
-      const nextDpr = (this.basePixelRatio = this.calcPixelRatio(w, h)) * this.dynQualityScale;
+      const nextDpr = (this.basePixelRatio = this.calcPixelRatio(w, h));
       if (w !== lastViewportW || h !== lastViewportH || Math.abs(nextDpr - lastAppliedDpr) > 0.001) {
         lastViewportW = w;
         lastViewportH = h;
@@ -3238,11 +3235,14 @@ class JuraganKosGame {
       syncSceneMetalnessFallback(this.world.scene);
     }
     this.world.setGraphicsPreset(preset);
+    this.world.setWeatherFxEnabled(this.weatherFxEnabled);
     if (this.leftLotZone) {
       this.leftLotZone.setGraphicsPreset(preset, this.world.scene.environment);
+      this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
     }
     if (this.marketZone) {
       applyGraphicsPresetToScene(this.marketZone.scene, preset, this.world.scene.environment);
+      this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
     }
     this.proceduralEnv.setMaxCachedPhases(this.graphicsLite ? 2 : this.isMobileDevice ? 3 : 6);
     if (showToast) {
@@ -6326,13 +6326,6 @@ class JuraganKosGame {
   togglePerfOverlay(): void {
     const on = togglePerfOverlay(this.perfOverlayHost());
     this.toast(on ? 'Overlay performa: ON' : 'Overlay performa: OFF');
-  }
-
-  /**
-   * Keep pixel ratio sharp (user preference: never downgrade rendering resolution dynamically).
-   */
-  private sampleRenderCost(_ms: number) {
-    // Intentionally a no-op so rendering stays crisp at basePixelRatio.
   }
 
   private passedDoors = new Set<string>();

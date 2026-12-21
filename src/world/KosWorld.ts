@@ -1021,6 +1021,9 @@ export class KosWorld {
 
   private graphicsPreset: GraphicsPresetId = 'standar';
   private roomCullDistSq = 196;
+  /** Ambang jarak animasi penghuni penuh & setengah laju (ikut preset grafis). */
+  private tenantAnimNearDist = 11;
+  private tenantAnimMidDist = 20;
   /** Efek cuaca visual (hujan/salju/kilat) boleh digambar? (OPT-40) */
   private weatherFxEnabled = true;
 
@@ -1038,6 +1041,8 @@ export class KosWorld {
     this.graphicsPreset = preset;
     const cfg = GRAPHICS_PRESETS[preset];
     this.roomCullDistSq = cfg.roomCullDistSq;
+    this.tenantAnimNearDist = cfg.tenantAnimNearDist;
+    this.tenantAnimMidDist = cfg.tenantAnimMidDist;
     this.rain.setDensityScale(cfg.weatherParticleScale);
     this.streetWalkers.forEach((w, idx) => {
       w.rig.group.visible = idx < cfg.maxStreetWalkers;
@@ -4476,10 +4481,11 @@ export class KosWorld {
               this.talkingTenantRoomIndex === idx || nearJuragan ? playerPos : null
             );
             // Tiered LOD animation rate for large kos (12–16+ tenants): full rate nearby, 1/2 mid, 1/4 far!
+            // Ambang jaraknya mengikuti preset grafis (Hemat lebih agresif daripada Tinggi).
             const tenantDist = Math.hypot(tp.x - playerPos.x, tp.z - playerPos.z);
-            if (tenantDist < 11) {
+            if (tenantDist < this.tenantAnimNearDist) {
               rv.tenantRig.update(dt);
-            } else if (tenantDist < 20) {
+            } else if (tenantDist < this.tenantAnimMidDist) {
               if ((this.animFrameCounter & 1) === (idx & 1)) {
                 rv.tenantRig.update(dt * 2);
               }
