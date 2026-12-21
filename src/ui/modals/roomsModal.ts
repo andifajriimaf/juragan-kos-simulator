@@ -16,6 +16,7 @@ import {
 import { getContractShortLabel } from '../../game/economy/rentContracts.ts';
 import { getRoomChemistrySummary } from '../../game/tenant/neighborChemistry.ts';
 import { applyManualCustomRentDelta, applyRoomUpgradeRentAdjustment } from '../../game/economy/rentUpgrade.ts';
+import { getAccreditationRentCapBonus } from '../../game/core/accreditation.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { sfx } from '../../audio/index.ts';
 
@@ -252,7 +253,14 @@ export function renderRoomCardHtml(
     const roomBlock = getRoomBlock(r);
     const baseRent = computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, roomBlock);
     const customDelta = clampCustomRentDelta(r.customRentDelta);
-    const rent = computeEffectiveRoomRent(baseRent, tierInfo.rentMultiplier, markupPct, customDelta, roomBlock);
+    const rent = computeEffectiveRoomRent(
+      baseRent,
+      tierInfo.rentMultiplier,
+      markupPct,
+      customDelta,
+      roomBlock,
+      getAccreditationRentCapBonus(st)
+    );
     const deltaLabel =
       customDelta === 0
         ? 'Standar'

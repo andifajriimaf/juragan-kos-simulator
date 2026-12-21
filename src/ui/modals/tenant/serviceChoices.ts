@@ -5,6 +5,7 @@ import { ECONOMY_CONFIG } from '../../../data/economyConfig.ts';
 import { ensureStoryProgress } from '../../../story/story.ts';
 import { CHARACTER_ARCS } from '../../../story/arcs.ts';
 import { sfx } from '../../../audio/index.ts';
+import { computeRepairCostWithTiming } from '../../../game/core/minigameBonuses.ts';
 import type { TenantChoiceCtx } from './context.ts';
 
 /** Titipan Ojol, arc cerita pribadi, servis furnitur rusak, drama kos, dan keluhan/kendala darurat. */
@@ -126,29 +127,59 @@ function addComplaintChoices(ctx: TenantChoiceCtx): void {
       // Emergency expense complaint (Mati Lampu / Atap Bocor / Pipa Bocor -> costs Juragan money!)
       ctx.metaHtml += `<br/><b>⚠️ Kendala Darurat:</b> "${c.message}" (Biaya perbaikan: <b>−${formatRupiah(c.repairCost)}</b>)`;
       const canAfford = st.money >= c.repairCost;
+      const canAffordPerfect = st.money >= computeRepairCostWithTiming(c.repairCost, true);
+      const settleEmergency = (perfect: boolean) => {
+        if (!t.complaint || t.complaint.resolved || !t.complaint.repairCost) return;
+        const finalCost = computeRepairCostWithTiming(t.complaint.repairCost, perfect);
+        if (st.money < finalCost) {
+          sfx.playAlert();
+          host.toast('Saldo tidak cukup untuk biaya perbaikan!');
+          return;
+        }
+        st.money -= finalCost;
+        t.complaint.resolved = true;
+        if (t.complaint.kind === 'mati_lampu') {
+          room.lampBroken = false;
+        }
+        if (perfect) {
+          if (room.cheapRepairRiskUntilDay) room.cheapRepairRiskUntilDay = {};
+          if (t.complaint.kind === 'ac_bocor' && room.furniture.ac) {
+            room.furnitureCondition = { ...(room.furnitureCondition ?? {}), ac: 100 };
+          }
+        }
+        ensureStoryProgress(st).complaintsResolvedCount += 1;
+        host.clampRating(0.15);
+        sfx.playCash();
+        host.toast(
+          perfect
+            ? `✨ Servis sempurna! Hemat 40% (−${formatRupiah(finalCost)}) & lebih awet! ${t.name} lega (+0,15★)`
+            : `Biaya perbaikan −${formatRupiah(finalCost)}. ${t.name} lega & Rating +0,15★!`
+        );
+        host.syncAndSave();
+        host.closeModal();
+      };
       choices.push({
-        label: `Panggil tukang & perbaiki sekarang (−${formatRupiah(c.repairCost)})`,
-        sublabel: canAfford ? 'Langsung beres! Penghuni lega (+0.15 Rating)' : 'Saldo belum cukup!',
+        label: `🔧 Servis Sendiri (Mini-Game 4 dtk — Sempurna Hemat 40%!)`,
+        sublabel: canAffordPerfect
+          ? `Ketuk zona hijau: biaya turun jadi ${formatRupiah(computeRepairCostWithTiming(c.repairCost, true))} & lebih awet`
+          : 'Saldo belum cukup!',
+        tone: 'primary',
+        disabled: !canAffordPerfect,
+        onSelect: () => {
+          host.closeRpgDialogue();
+          host.openQuickRepairMinigame(
+            `Servis Darurat Kamar ${room.id}`,
+            `Putar katup / sambung kabel dalam 4 detik! Sempurna = hemat 40% biaya (${formatRupiah(computeRepairCostWithTiming(c.repairCost!, true))}) & durabilitas lebih awet.`,
+            (perfect) => settleEmergency(Boolean(perfect))
+          );
+        },
+      });
+      choices.push({
+        label: `Panggil tukang — Bayar Instan (−${formatRupiah(c.repairCost)})`,
+        sublabel: canAfford ? 'Langsung beres tanpa mini-game (+0,15★ Rating)' : 'Saldo belum cukup!',
         tone: 'danger',
         disabled: !canAfford,
-        onSelect: () => {
-          if (t.complaint && !t.complaint.resolved && t.complaint.repairCost) {
-            const cost = t.complaint.repairCost;
-            if (st.money < cost) {
-              sfx.playAlert();
-              host.toast('Saldo tidak cukup untuk biaya perbaikan!');
-              return;
-            }
-            st.money -= cost;
-            t.complaint.resolved = true;
-            ensureStoryProgress(st).complaintsResolvedCount += 1;
-            host.clampRating(0.15);
-            sfx.playCash();
-            host.toast(`Biaya perbaikan −${formatRupiah(cost)}. ${t.name} lega & Rating +0.15!`);
-            host.syncAndSave();
-            host.closeModal();
-          }
-        },
+        onSelect: () => settleEmergency(false),
       });
       choices.push({
         label: 'Tunda perbaikan dulu (−0.15 Rating)',

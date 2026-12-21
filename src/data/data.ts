@@ -261,6 +261,20 @@ export const GLOBAL_UPGRADES: GlobalUpgradeItem[] = [
     description: 'Mencegah korsleting listrik mendadak & menjaga peralatan elektronik lebih awet.',
   },
   {
+    id: 'panel_surya',
+    name: 'Panel Surya Atap (-40% Listrik)',
+    price: 1_250_000,
+    ratingBonus: 0.35,
+    description: 'Pasang panel surya ramah lingkungan di atap kos — hemat 40% biaya listrik harian & tagihan 10 hari!',
+  },
+  {
+    id: 'filter_tandon',
+    name: 'Filter Air Tandon (WC Awet & Hemat Air)',
+    price: 780_000,
+    ratingBonus: 0.25,
+    description: 'Air tandon lebih jernih — keausan fasilitas kamar mandi 45% lebih pelan & biaya air harian/10 hari hemat 20%!',
+  },
+  {
     id: 'taman_mewah',
     name: 'Taman Hias & Kolam Mini',
     price: 900_000,
@@ -833,7 +847,9 @@ export function generateProspectiveTenant(
           ? sortedRents[Math.floor(sortedRents.length / 2)]
           : pick(sortedRents);
     const wiggle = Math.round((Math.random() * 60_000) / 10_000) * 10_000;
-    const budgetCeiling = pickedRent > MAX_ROOM_RENT ? MAX_ROOM_RENT_BLOCK_B : MAX_ROOM_RENT;
+    const baseCeiling = pickedRent > MAX_ROOM_RENT ? MAX_ROOM_RENT_BLOCK_B : MAX_ROOM_RENT;
+    // Izinkan budget calon penyewa mengikuti tarif kamar terakreditasi di atas plafon dasar
+    const budgetCeiling = Math.max(baseCeiling, pickedRent + 50_000);
     monthlyBudget = Math.min(
       budgetCeiling,
       Math.max(200_000, Math.round((pickedRent * classBudgetBonus + wiggle) / 5_000) * 5_000)

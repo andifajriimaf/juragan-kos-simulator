@@ -25,6 +25,11 @@ import { escapeHtml } from '../html.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
 import { computeOnlinePrice, getPendingOnlineOrderCount, hasPendingOnlineOrder } from '../../game/sideZone/marketRules.ts';
 import {
+  getDaysUntilFleaMarket,
+  getWeekendFleaMarketOffers,
+  isWeekendFleaMarketDay,
+} from '../../game/economy/fleaMarket.ts';
+import {
   canBuyStaffAutomation,
   canBuyToolUpgrade,
   isStaffAutomationOwned,
@@ -317,14 +322,52 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
     return `${buyableHtml}${installedHtml}`;
   };
 
+  const renderFleaMarketSection = (): string => {
+    if (!isWeekendFleaMarketDay(st.day)) {
+      const daysLeft = getDaysUntilFleaMarket(st.day);
+      return `<div style="margin-bottom:8px;padding:7px 10px;border-radius:10px;background:#fefce8;border:1px solid #fde047;color:#854d0e;font-size:11px;">🏷️ <b>Pasar Loak Akhir Pekan RT 04</b> buka Sabtu–Minggu (${daysLeft} hari lagi · diskon 35–50% furnitur bekas &amp; dekor kolektor).</div>`;
+    }
+    const offers = getWeekendFleaMarketOffers(st);
+    if (offers.length === 0) return '';
+    const cards = offers
+      .map((o) => {
+        const canAfford = st.testMode || st.money >= o.price;
+        const alreadyInRoom = o.kind === 'furniture' && Boolean(activeRoom.furniture[o.itemId as FurnitureType]);
+        const disabled = o.bought || alreadyInRoom || !canAfford;
+        const btnLabel = o.bought
+          ? 'Terbeli ✓'
+          : alreadyInRoom
+            ? `Sudah Ada di K.${activeRoom.id}`
+            : canAfford
+              ? `Beli ${formatRp(o.price)}`
+              : 'Saldo Kurang';
+        return `
+          <div style="padding:7px 9px;border-radius:9px;background:#fff;border:1px solid #fed7aa;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="min-width:0;">
+              <div style="font-size:11.5px;font-weight:700;color:#7c2d12;">${escapeHtml(o.name)} <span style="background:#ef4444;color:#fff;padding:1px 5px;border-radius:999px;font-size:9.5px;">−${o.discountPct}%</span></div>
+              <div style="font-size:10px;color:#9a3412;"><s>${formatRp(o.originalPrice)}</s> → <b>${formatRp(o.price)}</b> · ${escapeHtml(o.note)}</div>
+            </div>
+            <button data-flea-buy="${o.id}" class="phone-shop-btn ${o.bought ? 'done' : disabled ? 'locked' : 'buy'}" style="padding:5px 8px;font-size:10.5px;white-space:nowrap;" ${disabled ? 'disabled' : ''}>${btnLabel}</button>
+          </div>
+        `;
+      })
+      .join('');
+    return `
+      <div style="margin-bottom:10px;padding:9px 10px;border-radius:11px;background:linear-gradient(135deg,#fff7ed,#fef3c7);border:1px solid #fb923c;">
+        <div style="font-size:12px;font-weight:800;color:#9a3412;margin-bottom:6px;">🏷️ Pasar Loak Akhir Pekan RT 04 — Diskon 35–50%!</div>
+        <div style="display:flex;flex-direction:column;gap:6px;">${cards}</div>
+      </div>
+    `;
+  };
+
   const ctx: ShopSectionCtx = { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds };
   let bodyHtml = '';
   if (activeShopCat === 'furnitur') {
-    bodyHtml = renderCatalogCards(furnIds);
+    bodyHtml = `${renderFleaMarketSection()}${renderCatalogCards(furnIds)}`;
   } else if (activeShopCat === 'kamar_mandi') {
     bodyHtml = renderCatalogCards(bathIds);
   } else if (activeShopCat === 'dekor_cat') {
-    bodyHtml = renderShopDecorCatSection(ctx);
+    bodyHtml = `${renderFleaMarketSection()}${renderShopDecorCatSection(ctx)}`;
   } else if (activeShopCat === 'peliharaan') {
     bodyHtml = renderShopPetSection(ctx);
   }

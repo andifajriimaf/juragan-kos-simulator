@@ -17,6 +17,8 @@ import {
   PREVENTIVE_SERVICE_WEAR_SCALE,
   isPreventiveMaintenanceActive,
 } from '../../game/core/preventiveMaintenance.ts';
+import { runPakRtAccreditationInspection } from '../../game/core/accreditation.ts';
+import { getBathroomWearScale } from '../../game/economy/greenUtilities.ts';
 import { pushPhoneBadge } from '../../game/core/phoneBadge.ts';
 import { evaluateZeroSatisfactionMoveOut } from '../../game/core/qaResilience.ts';
 import { decideRentDay } from '../../game/economy/rentDay.ts';
@@ -74,12 +76,14 @@ export function applyFurnitureWearRoom(st: GameState, r: RoomState, events: stri
   for (const fId of ALL_FURNITURE_TYPES) {
     if (!r.furniture[fId]) continue;
     const cur = r.furnitureCondition[fId] ?? 100;
+    const bathroomWearScale = getBathroomWearScale(st, fId);
     const wear =
       (fId === 'ac'
         ? ECONOMY_CONFIG.maintenance.acDailyWear
         : ECONOMY_CONFIG.maintenance.dailyWearMin +
           Math.random() * (ECONOMY_CONFIG.maintenance.dailyWearMax - ECONOMY_CONFIG.maintenance.dailyWearMin)) *
-      totalWearScale;
+      totalWearScale *
+      bathroomWearScale;
     let nextCond = Math.max(0, +(cur - wear).toFixed(1));
     if (
       r.cheapRepairRiskUntilDay?.[fId] &&
@@ -320,6 +324,11 @@ export function settleCleanlinessRatingBump(ctx: AdvanceDayCtx): void {
     if (harmony.reviewPosted) {
       host.clampRating(0.05, 'satisfaction');
     }
+  }
+  // Inspeksi Akreditasi Kos Teladan (tiap 14 hari) oleh Pak RT Hendra
+  const accred = runPakRtAccreditationInspection(st, events);
+  if (accred.promoted) {
+    host.clampRating(0.15, 'cleanliness');
   }
   // Cleanliness & high-satisfaction daily rating bump (slow & meaningful!)
   const dirtyNow = trashSpots.filter((s) => s.active).length;

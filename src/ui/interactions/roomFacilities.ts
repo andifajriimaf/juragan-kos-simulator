@@ -9,6 +9,7 @@ import { ensureStoryProgress } from '../../story/story.ts';
 import { repairRoomAc, roomAcNeedsRepair } from '../../game/core/roomAcState.ts';
 import type { DialogueChoice, DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
 import { sfx } from '../../audio/index.ts';
+import { computeRepairCostWithTiming } from '../../game/core/minigameBonuses.ts';
 import type { BankTxCategory } from './lotAndBanner.ts';
 
 /** Bagian `JuraganKosGame` yang dipakai interaksi fasilitas kamar. */
@@ -107,21 +108,29 @@ export function performLampInteraction(host: RoomFacilitiesHost, roomIndex: numb
         }
         host.openQuickRepairMinigame(
           `Pasang Bohlam Kamar ${room.id}`,
-          `Pasang bohlam baru (biaya −${formatRupiah(cost)}) supaya kamar terang & nyaman lagi (+0,15★ Rating)!`,
-          () => {
-            st.money -= cost;
+          `Sambung kabel & pasang bohlam baru (biaya normal −${formatRupiah(cost)}; sempurna di zona hijau hemat 40%!)`,
+          (perfect) => {
+            const finalCost = computeRepairCostWithTiming(cost, Boolean(perfect));
+            st.money -= finalCost;
             room.lampBroken = false;
             room.lampOn = true;
             if (lampComplaint) {
               lampComplaint.resolved = true;
             }
+            if (perfect && room.cheapRepairRiskUntilDay) {
+              room.cheapRepairRiskUntilDay = {};
+            }
             ensureStoryProgress(st).complaintsResolvedCount += 1;
-            host.logBankTx(`Ganti Bohlam Kamar ${room.id}`, -cost, 'perbaikan');
+            host.logBankTx(`Ganti Bohlam Kamar ${room.id}`, -finalCost, 'perbaikan');
             host.clampRating(0.15);
             sfx.playRepair();
             host.playPlayerGesture('bulb', 1.25);
             host.spawnRoomFeedback(roomIndex, 'sparkle');
-            host.toast(`Bohlam Kamar ${room.id} menyala terang (−${formatRupiah(cost)}, +0,15★ Rating)!`);
+            host.toast(
+              perfect
+                ? `✨ Servis sempurna! Bohlam K.${room.id} menyala terang (−${formatRupiah(finalCost)}, hemat 40%!)`
+                : `Bohlam Kamar ${room.id} menyala terang (−${formatRupiah(finalCost)}, +0,15★ Rating)!`
+            );
             host.syncAndSave();
             host.scheduleFirstProspectiveAfterLamp();
           }

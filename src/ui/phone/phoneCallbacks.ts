@@ -19,6 +19,7 @@ import {
   orderPlantOnline,
 } from '../../game/sideZone/marketRules.ts';
 import { sfx } from '../../audio/index.ts';
+import { buyWeekendFleaMarketOffer } from '../../game/economy/fleaMarket.ts';
 import {
   EXTERIOR_PAINT_CATALOG,
   FURNITURE_CATALOG,
@@ -354,6 +355,27 @@ function phoneShopCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
         host.syncAndSave();
         host.refreshPhone();
       }
+    },
+    onBuyFleaMarketOffer: (roomIdx, offerId) => {
+      const res = buyWeekendFleaMarketOffer(host.state, offerId, roomIdx);
+      if (!res.ok || !res.offer) {
+        sfx.playAlert();
+        host.toast(res.reason || 'Gagal membeli barang Pasar Loak.', 'warn');
+        return;
+      }
+      sfx.playCash();
+      host.logBankTx(
+        `Pasar Loak RT 04: ${res.offer.name}${res.roomId ? ` (K.${res.roomId})` : ''}`,
+        -res.pricePaid,
+        'belanja'
+      );
+      host.toast(
+        res.offer.kind === 'furniture'
+          ? `🏷️ ${res.offer.name} terpasang di K.${res.roomId} (kondisi ${res.offer.conditionPct}%, hemat ${res.offer.discountPct}%)!`
+          : `🏷️ Dekorasi kolektor ${res.offer.name} berhasil dibeli (diskon ${res.offer.discountPct}%)!`
+      );
+      host.syncAndSave();
+      host.renderPhone();
     },
     onBuyFurniture: (roomIdx, id) => {
       const item = FURNITURE_CATALOG.find((c) => c.id === id);

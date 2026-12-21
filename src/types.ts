@@ -50,7 +50,9 @@ export type GlobalUpgradeType =
   | 'blok_b_lantai_2'
   | 'kolam_mewah'
   | 'laundry_mewah'
-  | 'lift';
+  | 'lift'
+  | 'panel_surya'
+  | 'filter_tandon';
 
 export type TenantTrait = 'rapi' | 'jorok' | 'berisik' | 'pelit' | 'ramah';
 
@@ -681,6 +683,14 @@ export interface GameState {
   leftLotExpansion?: LeftLotExpansionState;
   /** Level kapasitas Tas pemain (1=10, 2=20, 3=35; opsional agar save lama tetap kompatibel). */
   bagLevel?: 1 | 2 | 3;
+  /** Akreditasi Kos Teladan 4 tingkat dari inspeksi 14-harian Pak RT Hendra (opsional). */
+  accreditation?: {
+    tier: 0 | 1 | 2 | 3 | 4;
+    lastInspectionDay: number;
+    lastScore: number;
+  };
+  /** Penanda barang Pasar Loak Akhir Pekan RT 04 yang sudah dibeli (opsional). */
+  fleaMarketBought?: Record<string, boolean>;
   wifiBroken: boolean;
   trashSpots: TrashSpotState[];
   pulledWeedIds?: string[];

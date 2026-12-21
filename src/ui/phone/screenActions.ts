@@ -725,6 +725,11 @@ function handlePhoneShopSection(ctx: PhoneClickCtx): boolean {
     host.cb.onInstallStock(host.shopRoomIdx, stockBtn.dataset.shopStock as FurnitureType);
     return true;
   }
+  const fleaBtn = pick('[data-flea-buy]');
+  if (fleaBtn && fleaBtn.dataset.fleaBuy) {
+    host.cb.onBuyFleaMarketOffer?.(host.shopRoomIdx, fleaBtn.dataset.fleaBuy);
+    return true;
+  }
   const buyBtn = pick('[data-shop-buy]');
   if (buyBtn) {
     host.cb.onBuyFurniture(host.shopRoomIdx, buyBtn.dataset.shopBuy as FurnitureType);

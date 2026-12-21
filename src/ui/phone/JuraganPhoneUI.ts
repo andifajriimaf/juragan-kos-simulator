@@ -70,6 +70,7 @@ export interface PhoneCallbacks {
   onTogglePromo: () => void;
   onInstallStock: (roomIndex: number, itemId: FurnitureType) => void;
   onBuyFurniture: (roomIndex: number, itemId: FurnitureType) => void;
+  onBuyFleaMarketOffer?: (roomIndex: number, offerId: string) => void;
   onBuyUpgrade: (upgId: GlobalUpgradeType) => void;
   onOpenSideBusiness: () => void;
   onClaimAchievement: (achievementId: string) => void;

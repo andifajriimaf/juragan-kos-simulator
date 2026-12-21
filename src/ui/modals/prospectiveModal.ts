@@ -14,6 +14,7 @@ import {
 } from '../../data/data.ts';
 import { computeDeposit, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { computeEffectiveRoomRent, getRoomBlock } from '../../game/economy/roomRent.ts';
+import { getAccreditationRentCapBonus } from '../../game/core/accreditation.ts';
 import {
   buildRentContractOptions,
   nextContractBillDay,
@@ -375,7 +376,8 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
         tierMult,
         st.risk?.rentMarkupPct ?? 0,
         room.customRentDelta,
-        roomBlock
+        roomBlock,
+        getAccreditationRentCapBonus(st)
       );
       return {
         room,

@@ -14,6 +14,11 @@ import {
   getPreventiveMaintenanceDaysLeft,
   runWeeklyPreventiveMaintenance,
 } from '../../game/core/preventiveMaintenance.ts';
+import {
+  evaluateAccreditationScore,
+  getAccreditationTierInfo,
+  getDaysUntilNextInspection,
+} from '../../game/core/accreditation.ts';
 import { playActionJuice } from '../hud/actionJuice.ts';
 import type { DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
 import { sfx } from '../../audio/index.ts';
@@ -278,6 +283,22 @@ export function performStaffNpcInteraction(host: PlantsPetsAndNpcsHost): void {
         tone: 'primary' as const,
         onSelect: () => host.openNpcGiftDialogue('pak_rt'),
       },
+      (() => {
+        const curTier = getAccreditationTierInfo(st.accreditation?.tier);
+        const preview = evaluateAccreditationScore(st);
+        const daysLeft = getDaysUntilNextInspection(st.day);
+        return {
+          label: `${curTier.badge} Cek Akreditasi Kos Teladan (${curTier.name})`,
+          sublabel: `Skor saat ini ${preview.totalScore}/100 · Inspeksi Pak RT ${daysLeft} hari lagi`,
+          tone: 'default' as const,
+          onSelect: () => {
+            sfx.playClick();
+            host.toast(
+              `${curTier.badge} ${curTier.name} (+Rp ${curTier.rentCapBonus.toLocaleString('id-ID')} plafon sewa) · Skor: Kebersihan ${preview.cleanlinessScore}/35, Kelas ${preview.roomClassScore}/35, Kepuasan ${preview.satisfactionScore}/30. Inspeksi ${daysLeft} hari lagi.`
+            );
+          },
+        };
+      })(),
       {
         label: 'Mantap Kang, lanjutkan patrolinya!',
         tone: 'primary',

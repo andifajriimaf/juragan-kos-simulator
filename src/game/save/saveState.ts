@@ -139,6 +139,8 @@ export const ALL_GLOBAL_UPGRADES: readonly GlobalUpgradeType[] = [
   'kolam_mewah',
   'laundry_mewah',
   'lift',
+  'panel_surya',
+  'filter_tandon',
 ];
 
 export function createDefaultUpgrades(
