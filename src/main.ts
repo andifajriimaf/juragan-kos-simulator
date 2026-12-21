@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import './style.css';
+import './ui/phone/hub.css';
+import { rememberNotice } from './ui/phone/hubData.ts';
 import { setMaxProceduralTextureSize, setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { ProceduralEnvMap, syncSceneMetalnessFallback } from './world/proceduralEnvMap';
@@ -1235,6 +1237,7 @@ class JuraganKosGame {
   private phoneCallbacksHost(): PhoneCallbacksHost {
     const self = this;
     return {
+      openPhoneSettings: () => this.openSettingsModal(),
       get state() {
         return self.state;
       },
@@ -1354,6 +1357,7 @@ class JuraganKosGame {
   }
 
   toast(msg: string, variant: 'ok' | 'warn' | 'danger' = 'ok') {
+    rememberNotice(this.state, msg, variant);
     const div = document.createElement('div');
     div.className = `toast ${variant === 'ok' ? '' : variant}`;
     div.textContent = msg;
