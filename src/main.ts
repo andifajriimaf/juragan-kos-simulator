@@ -7197,8 +7197,8 @@ class JuraganKosGame {
         this.controls.playerPos.set(11.4, 0, 6.25);
         this.controls.charFacingYaw = -Math.PI / 2;
         if (spawn === 'lake_top') {
-          // Mendarat di gerbang atas danau (ujung utara kebun), menghadap ke danau.
-          this.controls.playerPos.set(1.2, 0, -7.2);
+          // Mendarat di kebun bagian atas, tepat di depan gapura Gang Pasar, menghadap danau.
+          this.controls.playerPos.set(-1.8, 0, -4.4);
           this.controls.charFacingYaw = 0;
         }
         this.toast('🌱 Kebun & Danau KosKita — siap tanam & panen!', 'ok');
@@ -7224,9 +7224,9 @@ class JuraganKosGame {
         this.controls.playerPos.set(-18.8, 0, 6.1);
         this.controls.charFacingYaw = Math.PI / 2;
         if (spawn === 'market_gang') {
-          // Dari gang danau: muncul di mulut gang Pasar, menghadap jalan pasar.
-          this.controls.playerPos.set(-10.4, 0, 4.6);
-          this.controls.charFacingYaw = Math.PI;
+          // Dari kebun: muncul di ujung gang Pasar (belakang toko), menghadap jalan pasar.
+          this.controls.playerPos.set(-10.4, 0, -4.4);
+          this.controls.charFacingYaw = 0;
         }
         this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja buka tanpa ongkir!', 'ok');
       } else {

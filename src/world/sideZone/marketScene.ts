@@ -40,8 +40,8 @@ export class MarketZone {
   public readonly walkBounds: ZoneWalkBounds = {
     minX: -22.2,
     maxX: 22.0,
-    // minZ diturunkan sedikit supaya gang di antara Kios Bibit & Toko Pancing bisa dimasuki.
-    minZ: -0.6,
+    // minZ diturunkan sampai ujung gang di belakang toko supaya gang bisa ditelusuri.
+    minZ: -5.0,
     maxZ: 17.5,
   };
 
@@ -1331,47 +1331,76 @@ export class MarketZone {
     this.scene.add(eastGate);
   }
 
-  /** Gang kecil di antara Kios Bibit & Toko Pancing: jalur sempit ke Kebun & Danau (bagian atas). */
+  /**
+   * Gang di antara Kios Bibit & Toko Pancing: dibuat semirip gang samping kos —
+   * jalan kerikil 2,9 m, plint bata, dua tiang lentera, dan gapura kayu beratap genteng
+   * di ujung gang (bentuknya dari builder yang sama dengan gapura gang samping kos).
+   * Gang menembus ke belakang toko supaya terasa seperti gang sungguhan, lalu tembus ke
+   * Kebun & Danau bagian atas.
+   */
   private buildGangAlley(): void {
     const g = new THREE.Group();
     const cx = -10.4;
     const brickMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.9 });
 
-    // Jalan kerikil gang persis seperti gang samping kos (tekstur & lebar sama).
+    // Jalan kerikil gang (tekstur, lebar, & tinggi permukaan sama dengan gang samping kos).
     const gravelMat = makeGangGravelMaterial();
-    this.addBox(2.9, 0.03, 5.6, 0, 0.03, 1.1, gravelMat, g, false, true);
+    this.addBox(2.9, 0.03, 9.8, 0, 0.03, -0.8, gravelMat, g, false, true);
     // Plint bata rendah di kedua sisi supaya terasa seperti gang, bukan sela bangunan.
-    this.addBox(0.2, 0.46, 5.6, -1.36, 0.23, 1.1, brickMat, g, false, true);
-    this.addBox(0.2, 0.46, 5.6, 1.36, 0.23, 1.1, brickMat, g, false, true);
+    this.addBox(0.2, 0.46, 9.8, -1.36, 0.23, -0.8, brickMat, g, false, true);
+    this.addBox(0.2, 0.46, 9.8, 1.36, 0.23, -0.8, brickMat, g, false, true);
 
-    // Pot tanaman di kaki gang (di luar pagar gapura).
+    // Dua tiang lentera kampung di sisi kiri gang (persis seperti gang samping kos).
+    const lampPostMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.85,
+      map: makeWoodTexture('#6b4423', '#452a15'),
+    });
+    const lampBulbMat = new THREE.MeshStandardMaterial({
+      color: 0xfef3c7,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.35,
+      roughness: 0.25,
+    });
+    const lampCapMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
+    for (const lz of [1.6, -2.6]) {
+      this.addBox(0.11, 2.25, 0.11, -1.32, 1.12, lz, lampPostMat, g, false, false);
+      this.addBox(0.24, 0.28, 0.24, -1.32, 2.35, lz, lampBulbMat, g, false, false);
+      this.addBox(0.34, 0.08, 0.34, -1.32, 2.52, lz, lampCapMat, g, false, false);
+    }
+
+    // Pot tanaman di mulut gang.
     const potMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 });
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.75 });
     for (const px of [-1.05, 1.05]) {
       const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.3, 8), potMat);
-      pot.position.set(px, 0.15, 2.9);
+      pot.position.set(px, 0.15, 3.0);
       g.add(pot);
       const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 0), leafMat);
-      leaf.position.set(px, 0.44, 2.9);
+      leaf.position.set(px, 0.44, 3.0);
       g.add(leaf);
     }
 
     this.scene.add(g);
 
-    // Gapura kayu + atap genteng + papan arah: bentuknya sama persis dengan gapura
-    // gang samping kos dan gapura Kebun & Danau (satu builder bersama).
+    // Dinding gang di belakang deretan toko supaya pemain tetap di dalam jalur.
+    this.colliders.push({ minX: cx - 3.4, maxX: cx - 1.45, minZ: -5.3, maxZ: -1.2, floor: 1 });
+    this.colliders.push({ minX: cx + 1.45, maxX: cx + 3.4, minZ: -5.3, maxZ: -1.2, floor: 1 });
+
+    // Gapura kayu di ujung gang: sama persis dengan gapura gang samping kos.
     buildGangGate(this.scene, {
       x: cx,
-      z: -1.2,
+      z: -5.5,
       title: '↑ KEBUN & DANAU',
-      subtitle: 'Gang Pasar · Jalan Tembus',
+      subtitle: 'Tanam Sayur & Mancing',
+      lamps: false,
     });
 
     const trigger = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 2.3, 1.6),
+      new THREE.BoxGeometry(2.4, 2.3, 1.8),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    trigger.position.set(cx, 1.15, -0.5);
+    trigger.position.set(cx, 1.15, -4.7);
     tagInteractable(trigger, {
       id: 'zone_portal_left_top',
       kind: 'zone_portal_left_top',
