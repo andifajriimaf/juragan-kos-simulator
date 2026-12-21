@@ -6100,6 +6100,18 @@ class JuraganKosGame {
     if (dt > 0) {
       this.fpsSmoothed = this.fpsSmoothed * 0.9 + (1 / dt) * 0.1;
     }
+    // Perangkat kewalahan (mis. tablet Android kelas menengah)? Kalau frame benar-benar
+    // lambat sementara pemain bergerak, turunkan preset grafis otomatis SEKALI per sesi
+    // (pixelRatio tidak pernah diubah dinamis — hanya preset: bayangan, partikel, jarak).
+    if (this.started && this.isMobileDevice && !this.photoModeActive && !this.batterySaver) {
+      if (dt > 0.045 && this.controls.isInputActive()) this.slowFrameAcc += dt;
+      else this.slowFrameAcc = Math.max(0, this.slowFrameAcc - dt * 0.6);
+      if (!this.autoPresetDropped && this.slowFrameAcc > 4 && this.graphicsPreset !== 'hemat') {
+        this.autoPresetDropped = true;
+        this.applyGraphicsPreset('hemat', false);
+        this.toast('Grafis diturunkan otomatis ke Hemat biar lancar. Bisa diubah di Pause → Pengaturan.', 'warn');
+      }
+    }
     const photoModeNow = this.started && this.photoModeActive;
     if (!photoModeNow) this.elapsed += dt;
 
@@ -6698,6 +6710,9 @@ class JuraganKosGame {
   private bootDurationMs: number | null = null;
   private lastDayAdvanceMs: number | null = null;
   private fpsSmoothed = 60;
+  /** Akumulasi detik frame lambat saat pemain bergerak (untuk turun preset otomatis sekali). */
+  private slowFrameAcc = 0;
+  private autoPresetDropped = false;
   private _perfOverlayHost: PerfOverlayHost | null = null;
 
   /** Host overlay perf: angka mentah dari renderer & loop, tanpa alokasi per frame. */
