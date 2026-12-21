@@ -205,13 +205,15 @@
       <button type="button" id="hud-rooms-pill" class="hud-rooms-pill" aria-label="Kamar terisi 0 dari 3 — ketuk untuk buka Kamar Kos" title="Kamar terisi — ketuk untuk buka Kamar Kos">
         <span aria-hidden="true">🏠</span> <span id="hud-rooms-val">0/3</span><span class="hud-rooms-word"> kamar</span>
       </button>
-      <div id="hud-rating-chip" class="stat-block hud-rating-chip" role="button" tabindex="0" title="Rating kos — ketuk untuk lihat Reputasi &amp; Level">
-        <div class="stat-label">RATING KOS</div>
-        <div id="hud-rating-val" class="stat-rating">★ 3.0 / 5.0</div>
-      </div>
-      <div class="money-block">
-        <div class="stat-label">SALDO JURAGAN</div>
-        <div id="hud-money-val">Rp 1.200.000</div>
+      <div id="hud-rating-chip" class="stat-block hud-rating-chip hud-stat-stack" role="button" tabindex="0" title="Rating kos &amp; saldo juragan — ketuk untuk lihat Reputasi &amp; Level">
+        <div class="hud-stat-row">
+          <div class="stat-label">RATING KOS</div>
+          <div id="hud-rating-val" class="stat-rating">★ 3.0 / 5.0</div>
+        </div>
+        <div class="money-block hud-stat-row hud-stat-money">
+          <div class="stat-label">SALDO JURAGAN</div>
+          <div id="hud-money-val">Rp 1.200.000</div>
+        </div>
       </div>
       <button id="btn-settings" class="icon-menu-btn" title="Jeda / Menu Pause (Esc)" aria-label="Menu Pause">⏸</button>
     </div>

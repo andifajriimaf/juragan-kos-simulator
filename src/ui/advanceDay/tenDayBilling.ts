@@ -1,26 +1,22 @@
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
-import { getDifficulty } from '../../game/core/difficulty.ts';
-import { isBillingDay, settleBillingCycle } from '../../game/economy/dayTick.ts';
+import { calculateKosBills } from '../../game/economy/kosBills.ts';
+import { isBillingDay } from '../../game/economy/dayTick.ts';
 import {
-  SOLAR_ELECTRICITY_DISCOUNT,
-  WATER_FILTER_WATER_DISCOUNT,
   computeDailyUtilityBill,
 } from '../../game/economy/greenUtilities.ts';
 import {
   getStaffMorale,
-  getStaffSalary,
   isStaffOnStrike,
   setStaffStrikeUntil,
   staffProductivityRatingBonus,
   staffStrikeChance,
 } from '../../game/economy/staffSalary.ts';
-import { getCurrentPlayerLevel } from '../../story/story.ts';
 import type { AdvanceDayCtx } from './types.ts';
 
 /** Fase 3: tagihan rutin 10 hari, gaji & moral/mogok staf, bunga pinjaman, & sapu halaman Kang Ujang. */
 export function settleTenDayBillingAndStaff(ctx: AdvanceDayCtx): void {
-  const { host, st, rooms, trashSpots, events, risk } = ctx;
+  const { host, st, trashSpots, events, risk } = ctx;
   // Utilitas harian (listrik AC/mesin Laundry & air) dengan diskon Panel Surya & Filter Air Tandon
   const dailyUtil = computeDailyUtilityBill(st);
   if (!st.testMode && dailyUtil.total > 0) {
@@ -41,29 +37,8 @@ export function settleTenDayBillingAndStaff(ctx: AdvanceDayCtx): void {
   // Tagihan & gaji rutin tiap siklus 10 hari (hari ke-11, 21, 31, dst; Mode Tes dilewati)!
   let monthlyBillTotal = 0;
   if (isBillingDay(st.day) && !st.testMode) {
-    const occRooms = rooms.filter((r) => r.tenant);
-    const acCount = occRooms.filter((r) => r.furniture.ac).length;
-    const fanTvCount = occRooms.filter((r) => r.furniture.kipas || r.block === 'B').length;
-    const staffDue =
-      (st.staffHired ? getStaffSalary(st, 'ujang') : 0) +
-      (st.laundryStaffHired && st.sideBusiness === 'laundry' ? getStaffSalary(st, 'rini') : 0);
-    // Tagihan, gaji staf (+ tunggakan), lalu bunga pinjaman dihitung satu pintu di dayTick.
     const unpaidCarry = risk.unpaidStaffSalary ?? 0;
-    const settle = settleBillingCycle({
-      day: st.day,
-      money: st.money,
-      occupiedRooms: occRooms.length,
-      acRooms: acCount,
-      fanOrTvRooms: fanTvCount,
-      staffDue,
-      unpaidStaffSalary: unpaidCarry,
-      loanBalance: risk.loanBalance,
-      loanRate: risk.loanInterestRate || ECONOMY_CONFIG.debt.bankMonthlyInterestRate,
-      loanAutoDebit: Boolean(risk.loanAutoDebit),
-      billMultiplier: getDifficulty(st).billMultiplier * (getCurrentPlayerLevel(st) <= 5 ? 0.65 : 1),
-      electricityDiscount: st.upgrades.panel_surya ? SOLAR_ELECTRICITY_DISCOUNT : 0,
-      waterDiscount: st.upgrades.filter_tandon ? WATER_FILTER_WATER_DISCOUNT : 0,
-    });
+    const settle = calculateKosBills(st, st.day, risk);
     const bill = settle.bills!;
     const elecBill = bill.electricity;
     const waterBill = bill.water;

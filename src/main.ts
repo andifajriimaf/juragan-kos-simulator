@@ -1072,6 +1072,25 @@ class JuraganKosGame {
       this.viewportResizeObserver = new ResizeObserver(syncViewportSize);
       this.viewportResizeObserver.observe(canvasHost);
     }
+    // Tinggi topbar dipakai panel misi & kolom notifikasi (CSS `--hud-topbar-h`) supaya
+    // tidak ada lagi strip yang menutupi bar XP/energi maupun kartu rating & saldo.
+    this.syncHudTopbarHeight();
+    const topbarEl = document.getElementById('hud-topbar');
+    if (topbarEl && typeof ResizeObserver !== 'undefined') {
+      this.hudTopbarResizeObserver?.disconnect();
+      this.hudTopbarResizeObserver = new ResizeObserver(() => this.syncHudTopbarHeight());
+      this.hudTopbarResizeObserver.observe(topbarEl);
+    }
+  }
+
+  /** Ukur tinggi topbar HUD lalu simpan sebagai variabel CSS (hanya saat nilainya berubah). */
+  private syncHudTopbarHeight(): void {
+    const topbar = document.getElementById('hud-topbar');
+    if (!topbar) return;
+    const h = Math.round(topbar.getBoundingClientRect().height);
+    if (h <= 0 || h === this.hudTopbarHeight) return;
+    this.hudTopbarHeight = h;
+    document.documentElement.style.setProperty('--hud-topbar-h', `${h}px`);
   }
 
   private registerLifecycleListeners(): void {
@@ -1131,7 +1150,10 @@ class JuraganKosGame {
         return self.dialogue.visible;
       },
       get modalOpen() {
-        return self.modalOpen;
+        // HP juga mengunci kontrol tanpa menampilkan modal.
+        return self.modalOpen && (!self.phone.visible ||
+          !self.elModalBackdrop.classList.contains('hidden') ||
+          !self.elPauseOverlay.classList.contains('hidden'));
       },
       get phoneVisible() {
         return self.phone.visible;
@@ -1147,7 +1169,7 @@ class JuraganKosGame {
           this.closeModal();
         }
       },
-      closePhone: () => this.phone.close(),
+      closePhone: () => this.phone.navigateBack(),
       openExitConfirmModal: (onConfirmExit) => this.openNativeExitConfirmModal(onConfirmExit),
       flushSaveNow: () => this.flushSaveNow(),
       flushNativeStorage: () => getDefaultSaveStorage().flushPendingWrites(),
@@ -1510,7 +1532,7 @@ class JuraganKosGame {
     const due = summarizeDueSoonBills(this.state);
     if (due && !this._dailyAlertKeys.has(`due:${day}`)) {
       this._dailyAlertKeys.add(`due:${day}`);
-      this.notify('peringatan', 'tagihan', `⏳ ${due.text} — tagih sekarang biar tidak menumpuk.`);
+      this.notify('peringatan', 'tagihan', `⏳ ${due.text}.`);
     }
     const cash = predictCashShortfall(this.state);
     if (cash && !this._dailyAlertKeys.has(`cash:${day}`)) {
@@ -5976,6 +5998,8 @@ class JuraganKosGame {
   };
 
   private viewportResizeObserver: ResizeObserver | null = null;
+  private hudTopbarResizeObserver: ResizeObserver | null = null;
+  private hudTopbarHeight = 0;
   private readonly uiAbort = new AbortController();
   private disposed = false;
 
@@ -6011,6 +6035,8 @@ class JuraganKosGame {
     this.capacitorLifecycle = null;
     this.viewportResizeObserver?.disconnect();
     this.viewportResizeObserver = null;
+    this.hudTopbarResizeObserver?.disconnect();
+    this.hudTopbarResizeObserver = null;
     this.uiAbort.abort();
     this.phone.dispose();
     this.controls.dispose();
@@ -7116,7 +7142,7 @@ class JuraganKosGame {
     }
   }
 
-  private transitionToZone(target: 'kos' | 'left_lot' | 'market'): void {
+  private transitionToZone(target: 'kos' | 'left_lot' | 'market', spawn: 'default' | 'lake_top' | 'market_gang' = 'default'): void {
     if (this.zoneTransitioning || this.activeZone === target) return;
     const prevZone = this.activeZone;
     this.zoneTransitioning = true;
@@ -7170,6 +7196,11 @@ class JuraganKosGame {
           this.leftLotZone ? this.leftLotZone.getGroundY(x, z) : 0;
         this.controls.playerPos.set(11.4, 0, 6.25);
         this.controls.charFacingYaw = -Math.PI / 2;
+        if (spawn === 'lake_top') {
+          // Mendarat di gerbang atas danau (ujung utara kebun), menghadap ke danau.
+          this.controls.playerPos.set(1.2, 0, -7.2);
+          this.controls.charFacingYaw = 0;
+        }
         this.toast('🌱 Kebun & Danau KosKita — siap tanam & panen!', 'ok');
       } else if (target === 'market') {
         if (!this.marketZone) {
@@ -7192,6 +7223,11 @@ class JuraganKosGame {
         this.controls.customGroundY = null;
         this.controls.playerPos.set(-18.8, 0, 6.1);
         this.controls.charFacingYaw = Math.PI / 2;
+        if (spawn === 'market_gang') {
+          // Dari gang danau: muncul di mulut gang Pasar, menghadap jalan pasar.
+          this.controls.playerPos.set(-10.4, 0, 4.6);
+          this.controls.charFacingYaw = Math.PI;
+        }
         this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja buka tanpa ongkir!', 'ok');
       } else {
         this.activeZone = 'kos';

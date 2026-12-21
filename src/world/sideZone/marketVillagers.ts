@@ -1,0 +1,288 @@
+// Warga & pedagang di Pasar Kampung RT 04: sebagian berdiri menjaga dagangan di depan
+// kios, sebagian lagi berjalan mondar-mandir di trotoar utara & selatan pasar.
+// Karakter memakai loader yang sama dengan pejalan kaki depan kos, dan pembaruan
+// animasi memakai satu `update(dt)` tanpa alokasi per frame.
+
+import * as THREE from 'three';
+import { type AnimatedFbxCharacter, quaterniusChars } from '../QuaterniusCharacterLoader';
+import { tagInteractable } from '../kosUtils';
+
+export interface MarketVillagerHost {
+  readonly scene: THREE.Scene;
+  readonly interactables: THREE.Object3D[];
+}
+
+/** Satu warga pasar: pedagang yang berdiri atau pejalan yang mondar-mandir. */
+interface MarketVillagerSpec {
+  id: string;
+  name: string;
+  role: string;
+  gender: 'male' | 'female';
+  shirt: number;
+  pants: number;
+  skin: number;
+  hair: number;
+  /** Posisi awal (x, z). */
+  x: number;
+  z: number;
+  /** Hadapan karakter (radian). */
+  yaw: number;
+  /** Kecepatan jalan; 0 = berdiri menjaga dagangan. */
+  speed: number;
+  /** Batas kiri-kanan saat berjalan (hanya untuk pejalan). */
+  minX: number;
+  maxX: number;
+}
+
+export interface MarketVillagers {
+  /** Menunggu karakter GLB selesai dimuat; aman dipanggil sekali saja. */
+  load(): void;
+  /** Animasi jalan/idle + giliran arah pejalan (nol alokasi). */
+  update(dt: number): void;
+  /** Payung muncul saat hujan, sama seperti pejalan kaki depan kos. */
+  setRaining(isRaining: boolean): void;
+  /** Lepas mixer & karakter saat scene pasar dibuang. */
+  dispose(): void;
+}
+
+const UMBRELLA_COLORS = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981] as const;
+
+/**
+ * Warga pasar: 3 pedagang berdiri di depan kios + 4 pejalan di kedua trotoar.
+ * Posisi mengikuti tata letak pasar (kios utara di z≈3.6, trotoar utara z≈6.9,
+ * ruko seberang di z≈17.6, trotoar selatan z≈15.2).
+ */
+const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
+  {
+    id: 'market_villager_seed',
+    name: 'Bu Tarmi',
+    role: 'Pedagang Bibit & Tani',
+    gender: 'female',
+    shirt: 0x15803d,
+    pants: 0x365314,
+    skin: 0xd9a066,
+    hair: 0x2f221a,
+    x: -13.4,
+    z: 3.55,
+    yaw: 0,
+    speed: 0,
+    minX: -13.4,
+    maxX: -13.4,
+  },
+  {
+    id: 'market_villager_fishing',
+    name: 'Bang Ujang',
+    role: 'Penjaga Toko Pancing',
+    gender: 'male',
+    shirt: 0x0369a1,
+    pants: 0x1e293b,
+    skin: 0xc9884e,
+    hair: 0x1c1917,
+    x: -3.1,
+    z: 3.55,
+    yaw: 0,
+    speed: 0,
+    minX: -3.1,
+    maxX: -3.1,
+  },
+  {
+    id: 'market_villager_furniture',
+    name: 'Pak Harun',
+    role: 'Pemilik Toko Mebel',
+    gender: 'male',
+    shirt: 0x9a3412,
+    pants: 0x292524,
+    skin: 0xb87a4b,
+    hair: 0x111827,
+    x: 7.0,
+    z: 3.6,
+    yaw: 0,
+    speed: 0,
+    minX: 7.0,
+    maxX: 7.0,
+  },
+  {
+    id: 'market_villager_walk_1',
+    name: 'Mbak Rina',
+    role: 'Warga Belanja',
+    gender: 'female',
+    shirt: 0xdb2777,
+    pants: 0x334155,
+    skin: 0xe8bd93,
+    hair: 0x1f2937,
+    x: -14,
+    z: 6.9,
+    yaw: Math.PI / 2,
+    speed: 1.25,
+    minX: -20.5,
+    maxX: 20.5,
+  },
+  {
+    id: 'market_villager_walk_2',
+    name: 'Mas Dedi',
+    role: 'Warga Belanja',
+    gender: 'male',
+    shirt: 0x2563eb,
+    pants: 0x1f2937,
+    skin: 0xd6a271,
+    hair: 0x111827,
+    x: 6,
+    z: 6.9,
+    yaw: -Math.PI / 2,
+    speed: 1.15,
+    minX: -20.5,
+    maxX: 20.5,
+  },
+  {
+    id: 'market_villager_walk_3',
+    name: 'Bu Yati',
+    role: 'Warga Belanja',
+    gender: 'female',
+    shirt: 0xf59e0b,
+    pants: 0x44403c,
+    skin: 0xc98f5f,
+    hair: 0x292524,
+    x: -8,
+    z: 15.25,
+    yaw: Math.PI / 2,
+    speed: 1.1,
+    minX: -18,
+    maxX: 18,
+  },
+  {
+    id: 'market_villager_walk_4',
+    name: 'Koh Ahong',
+    role: 'Warga Belanja',
+    gender: 'male',
+    shirt: 0x0f766e,
+    pants: 0x1e293b,
+    skin: 0xe2b98d,
+    hair: 0x0b0b0b,
+    x: 12,
+    z: 15.25,
+    yaw: -Math.PI / 2,
+    speed: 1.3,
+    minX: -18,
+    maxX: 18,
+  },
+];
+
+interface MarketVillagerEntity {
+  rig: AnimatedFbxCharacter;
+  spec: MarketVillagerSpec;
+  dir: 1 | -1;
+  umbrellaColor: number;
+}
+
+export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers {
+  const villagers: MarketVillagerEntity[] = [];
+  let raining = false;
+  let disposed = false;
+  let loadTimer = 0;
+
+  const mount = (rig: AnimatedFbxCharacter, spec: MarketVillagerSpec, index: number) => {
+    if (disposed) {
+      rig.dispose?.();
+      return;
+    }
+    rig.group.position.set(spec.x, 0.12, spec.z);
+    rig.group.rotation.y = spec.yaw;
+    rig.setWalking(spec.speed > 0);
+    tagInteractable(rig.group, {
+      id: spec.id,
+      kind: 'street_npc',
+      label: `Ngobrol dengan ${spec.name} (${spec.role})`,
+      npcName: spec.name,
+      npcRole: spec.role,
+    });
+    const umbrellaColor = UMBRELLA_COLORS[index % UMBRELLA_COLORS.length];
+    rig.setUmbrella(raining, umbrellaColor);
+    host.scene.add(rig.group);
+    host.interactables.push(rig.group);
+    villagers.push({ rig, spec, dir: spec.yaw > 0 ? -1 : 1, umbrellaColor });
+  };
+
+  const spawn = (spec: MarketVillagerSpec, index: number) => {
+    quaterniusChars
+      .createAsync({
+        gender: spec.gender,
+        outfitStyle: spec.gender === 'female' ? 'polo' : 'shirt',
+        bodyBuild: 45,
+        heightRatio: 47,
+        accessory: 'none',
+        skinColor: spec.skin,
+        hairColor: spec.hair,
+        shirtColor: spec.shirt,
+        pantsColor: spec.pants,
+      })
+      .then((rig) => mount(rig, spec, index))
+      .catch(() => {
+        // Karakter cadangan tanpa GLB supaya pasar tidak pernah kosong lagi.
+        quaterniusChars
+          .createAsync({
+            gender: spec.gender,
+            outfitStyle: 'shirt',
+            bodyBuild: 45,
+            heightRatio: 47,
+            accessory: 'none',
+            skinColor: spec.skin,
+            hairColor: spec.hair,
+            shirtColor: spec.shirt,
+            pantsColor: spec.pants,
+          })
+          .then((rig) => mount(rig, spec, index))
+          .catch(() => {});
+      });
+  };
+
+  return {
+    load() {
+      // Ditunda seperti pejalan kaki depan kos supaya boot pasar tetap mulus di HP.
+      loadTimer = window.setTimeout(() => {
+        loadTimer = 0;
+        if (disposed) return;
+        for (let i = 0; i < MARKET_VILLAGER_SPECS.length; i++) spawn(MARKET_VILLAGER_SPECS[i], i);
+      }, 1200);
+    },
+    update(dt: number) {
+      if (dt <= 0) return;
+      for (let i = 0; i < villagers.length; i++) {
+        const v = villagers[i];
+        v.rig.update(dt);
+        if (v.spec.speed <= 0) continue;
+        const step = v.spec.speed * dt * v.dir;
+        const g = v.rig.group;
+        g.position.x += step;
+        if (g.position.x <= v.spec.minX) {
+          g.position.x = v.spec.minX;
+          v.dir = 1;
+          g.rotation.y = Math.PI / 2;
+        } else if (g.position.x >= v.spec.maxX) {
+          g.position.x = v.spec.maxX;
+          v.dir = -1;
+          g.rotation.y = -Math.PI / 2;
+        }
+      }
+    },
+    setRaining(isRaining: boolean) {
+      if (raining === isRaining) return;
+      raining = isRaining;
+      for (let i = 0; i < villagers.length; i++) {
+        villagers[i].rig.setUmbrella(raining, villagers[i].umbrellaColor);
+      }
+    },
+    dispose() {
+      disposed = true;
+      if (loadTimer) {
+        window.clearTimeout(loadTimer);
+        loadTimer = 0;
+      }
+      for (let i = 0; i < villagers.length; i++) {
+        const v = villagers[i];
+        v.rig.dispose?.();
+        v.rig.group.removeFromParent();
+      }
+      villagers.length = 0;
+    },
+  };
+}

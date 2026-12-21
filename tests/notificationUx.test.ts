@@ -142,7 +142,7 @@ test('preferensi jenis notifikasi tersimpan & dibaca dari storage', () => {
   assert.ok(html.includes('id="btn-notif-tagihan-on" class="btn-primary"'));
 });
 
-test('peringatan harian: tagihan besok, saldo diprediksi kurang, furnitur hampir rusak, penghuni akan keluar', () => {
+test('peringatan harian: tagihan besok, sewa bukan pengeluaran, furnitur hampir rusak, penghuni akan keluar', () => {
   const st = createInitialState('normal');
   const t = {
     name: 'Rina',
@@ -158,9 +158,10 @@ test('peringatan harian: tagihan besok, saldo diprediksi kurang, furnitur hampir
   assert.ok(due);
   assert.equal(due.count, 1);
   assert.equal(due.total, 600_000);
-  const cash = predictCashShortfall(st);
-  assert.ok(cash);
-  assert.equal(cash.shortfall, 400_000);
+  assert.equal(predictCashShortfall(st), null);
+  assert.match(due.text, /besok/);
+  t.nextBillDay = st.day;
+  assert.match(summarizeDueSoonBills(st)!.text, /hari ini/);
   st.money = 1_000_000;
   assert.equal(predictCashShortfall(st), null);
 
@@ -222,4 +223,20 @@ test('wiring: pusat notifikasi, peringatan harian, & riwayat dialog terpasang di
   assert.ok(css.includes('.notif-banner {'));
   assert.ok(css.includes('.hud-notif-history-panel {'));
   assert.ok(css.includes('.rpg-history-panel {'));
+});
+
+test('saldo rutin besok mencakup tunggakan dan autodebit hanya saat jatuh tempo', () => {
+  const st = createInitialState('normal');
+  st.money = 0;
+  st.day = 10;
+  const base = predictCashShortfall(st)!;
+  assert.ok(base.shortfall > 0);
+  st.money = base.dueTotal;
+  assert.equal(predictCashShortfall(st), null);
+  st.risk = { ...st.risk, unpaidStaffSalary: 120000, loanBalance: 500000, loanAutoDebit: true } as NonNullable<typeof st.risk>;
+  assert.equal(predictCashShortfall(st)?.shortfall, 120000);
+  st.day = 30;
+  assert.ok(predictCashShortfall(st)!.shortfall > 120000);
+  st.testMode = true;
+  assert.equal(predictCashShortfall(st), null);
 });
