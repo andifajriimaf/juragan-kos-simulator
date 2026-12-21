@@ -26,10 +26,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run build
-      - name: Deploy dist to Vercel
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_name == 'dev')
+      - name: Deploy dist to Vercel (dev only)
+        if: github.ref_name == 'dev' && github.event_name != 'pull_request'
         env:
-          REF_NAME: ${{ github.ref_name }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           if [ -z "$VERCEL_TOKEN" ]; then
@@ -48,14 +47,6 @@ jobs:
           printf '{"version":3}\n' > /tmp/vercel-out/.vercel/output/config.json
           cp -R dist/. /tmp/vercel-out/.vercel/output/static/
           cd /tmp/vercel-out
-          if [ "$REF_NAME" = "main" ]; then
-            npx --yes vercel@latest deploy --prebuilt --prod --yes --token="$VERCEL_TOKEN"
-          else
-            DEPLOY_URL=$(npx --yes vercel@latest deploy --prebuilt --yes --token="$VERCEL_TOKEN" | tail -n 1 | tr -d '\r\n ')
-            echo "Preview deployment URL: $DEPLOY_URL"
-            if [ "$REF_NAME" = "dev" ]; then
-              npx --yes vercel@latest alias set "$DEPLOY_URL" kos-kita-delta-dev.vercel.app --token="$VERCEL_TOKEN"
-            elif [ "$REF_NAME" = "test" ]; then
-              npx --yes vercel@latest alias set "$DEPLOY_URL" kos-kita-delta-test.vercel.app --token="$VERCEL_TOKEN"
-            fi
-          fi
+          DEPLOY_URL=$(npx --yes vercel@latest deploy --prebuilt --yes --token="$VERCEL_TOKEN" | tail -n 1 | tr -d '\r\n ')
+          echo "Preview deployment URL: $DEPLOY_URL"
+          npx --yes vercel@latest alias set "$DEPLOY_URL" kos-kita-delta-dev.vercel.app --token="$VERCEL_TOKEN"
