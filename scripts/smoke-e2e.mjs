@@ -374,21 +374,54 @@ async function run() {
       await cdp.click('#btn-creator-confirm', 'Konfirmasi Karakter');
     }
 
-    // Intro letter modal (Hari 1)
-    await cdp.waitFor(
-      `document.getElementById('btn-start-intro-walk') !== null`,
-      'modal surat pengantar Intro',
-      15_000
-    );
-    await cdp.click('#btn-start-intro-walk', 'Masuk ke Halaman Kos');
-
-    // Tunggu overlay judul hilang & HUD atas aktif
-    await cdp.waitFor(
-      `document.getElementById('start-overlay')?.classList.contains('hidden') && Boolean(document.getElementById('hud-day-val')?.textContent)`,
-      'masuk halaman Kos utama',
-      15_000
-    );
-    await sleep(1000);
+    // Alur intro Hari 1 berlapis: surat wasiat → jalan masuk gerbang → cutscene → dialog prolog
+    // → tur HUD. Lapisan mana pun bisa muncul lebih dulu (atau langsung selesai bila save lama),
+    // jadi setiap tombol lewati/tekan ditekan bergantian sampai HUD halaman Kos benar-benar aktif.
+    const introDeadline = Date.now() + 30_000;
+    let clickedStartWalk = false;
+    let enteredGame = false;
+    while (Date.now() < introDeadline) {
+      const snapshot = await cdp.eval(`(() => {
+        const vis = (id) => {
+          const el = document.getElementById(id);
+          if (!el || el.closest('.hidden')) return false;
+          const cs = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+        };
+        return {
+          inGame: Boolean(document.getElementById('start-overlay')?.classList.contains('hidden') && document.getElementById('hud-day-val')?.textContent),
+          startWalk: vis('btn-start-intro-walk'),
+          skipCin: vis('btn-skip-intro-cin'),
+          skipPrologue: vis('btn-skip-prologue'),
+          skipGuide: vis('btn-onboarding-guide-skip'),
+          closeDialogue: vis('rpg-dialogue-close'),
+        };
+      })()`);
+      const press = async (id) => {
+        await cdp.eval(`(() => { const el = document.getElementById(${JSON.stringify(id)}); if (el) el.click(); })()`);
+      };
+      if (snapshot.startWalk && !clickedStartWalk) {
+        await press('btn-start-intro-walk');
+        clickedStartWalk = true;
+      } else if (snapshot.skipCin) {
+        await press('btn-skip-intro-cin');
+      } else if (snapshot.skipPrologue) {
+        await press('btn-skip-prologue');
+      } else if (snapshot.skipGuide) {
+        await press('btn-onboarding-guide-skip');
+      } else if (snapshot.closeDialogue) {
+        await press('rpg-dialogue-close');
+      } else if (snapshot.inGame) {
+        enteredGame = true;
+        break;
+      }
+      await sleep(200);
+    }
+    if (!enteredGame) {
+      throw new Error('Timeout menunggu masuk halaman Kos utama setelah alur intro Hari 1.');
+    }
+    await sleep(800);
 
     // Tutup dialog/modal pembuka bila sedang tampil agar HUD interaktif
     await cdp.eval(`(() => {

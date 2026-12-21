@@ -6,6 +6,8 @@ export interface SaveOrchestrationHost {
   readonly elPauseSaveNote: HTMLElement | null;
   /** Pemain sedang menekan gerak/joystick — tulis save ditunda agar tidak memotong frame. */
   readonly isPlayerBusy?: boolean;
+  /** Pergantian hari sedang berjalan bertahap — tulis save ditunda agar state setengah jadi tidak tersimpan. */
+  isDayAdvancing?: () => boolean;
   /** Backup cepat sebelum envelope SaveManager ditulis. */
   backup(): void;
   /** Tulis save sekarang; `ok: false` berarti penyimpanan penuh/gagal. */
@@ -73,7 +75,8 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
    * `MAX_DEFER_MS` supaya progres tidak pernah tertahan terlalu lama.
    */
   const flushWhenIdle = (): void => {
-    if (host.isPlayerBusy) {
+    const dayAdvancing = host.isDayAdvancing?.() ?? false;
+    if (host.isPlayerBusy || dayAdvancing) {
       if (deferredSince === 0) deferredSince = Date.now();
       if (Date.now() - deferredSince < MAX_DEFER_MS) {
         if (debounceTimer !== null) clearTimeout(debounceTimer);
