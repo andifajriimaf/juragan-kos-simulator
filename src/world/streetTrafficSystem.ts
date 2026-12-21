@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GameState } from '../types';
+import { isBuDewiOpenTime } from '../game/economy/businessHours.ts';
 import { disposeSprite } from './kosUtils.ts';
 import { isPlayerOnZebraCross, ZEBRA_CROSS_HALF_X } from './roadTraffic.ts';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
@@ -59,6 +60,7 @@ export interface StreetWalkerUpdateContext {
   readonly walkers: readonly StreetWalkerEntity[];
   readonly talkingStreetNpcId: string | null;
   readonly animFrameParity: number;
+  readonly buDewiPresent: boolean;
   rotateStreetWalker(w: StreetWalkerEntity, spawnX: number): void;
 }
 
@@ -78,7 +80,7 @@ export function updateStreetWalkersSystem(
   playerPos: THREE.Vector3
 ): void {
   const { walkers, talkingStreetNpcId, animFrameParity } = ctx;
-  const warungOpenNow = state.timeOfDay >= 17 || state.timeOfDay < 3;
+  const warungOpenNow = isBuDewiOpenTime(state.timeOfDay) && ctx.buDewiPresent;
   let warungOccupants = 0;
   if (warungOpenNow) {
     for (let k = 0; k < walkers.length; k++) {
@@ -122,6 +124,10 @@ export function updateStreetWalkersSystem(
     }
 
     if (w.pecelPhase !== 'walk') {
+      if (w.pecelPhase === 'to_warung' && !warungOpenNow) {
+        w.pecelPhase = 'from_warung';
+        w.pecelCooldown = 12;
+      }
       const targetX = 4.7;
       const targetZ = w.pecelPhase === 'from_warung' ? w.laneZ : 17.75;
       if (w.pecelPhase === 'waiting') {
