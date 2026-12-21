@@ -82,6 +82,7 @@ type BankCategory = 'sewa' | 'usaha' | 'belanja' | 'perbaikan' | 'lainnya';
 
 /** Kemampuan orkestrator yang dipakai callback HP (antarmuka sempit, pola host-interface). */
 export interface PhoneCallbacksHost {
+  openPhoneSettings?(): void;
   readonly state: GameState;
   toast(msg: string, variant?: 'ok' | 'warn' | 'danger'): void;
   clampRating(delta: number, source?: RatingSource): void;
@@ -235,6 +236,7 @@ function phoneWaCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
   return {
     onResolvePaidComplaint: (roomIdx) => host.resolvePaidComplaint(roomIdx),
     onClaimWishReward: (roomIdx) => host.claimWishReward(roomIdx),
+    onSettings: () => { host.closePhone(); host.openPhoneSettings?.(); },
     onOpenShop: () => host.openPhone('shop'),
     onSendRentReminder: (roomIdx) => host.sendRentReminderWa(roomIdx),
     onResolveRentNegotiation: (roomIdx, decision) => {

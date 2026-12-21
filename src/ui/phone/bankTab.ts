@@ -7,7 +7,7 @@ import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { computeMinInstallment, ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { getStaffSalary } from '../../game/economy/staffSalary.ts';
-import { supplyPackCost } from '../../game/economy/supplyService.ts';
+
 import { escapeHtml } from '../html.ts';
 import { renderFinanceBody } from './financeTab.ts';
 
@@ -21,12 +21,12 @@ export interface BankTabView {
 /** HTML layar m-Banking sesuai sub-tab aktif. */
 export function renderBankTab(st: GameState, view: BankTabView): string {
   const allTx = st.bankHistory || [];
-  const history = [...allTx].reverse().slice(0, 25);
+  const history = [...allTx].reverse();
   const sewaIn = allTx.filter((t) => t.amount > 0 && t.category === 'sewa').reduce((s, t) => s + t.amount, 0);
   const usahaIn = allTx.filter((t) => t.amount > 0 && t.category !== 'sewa').reduce((s, t) => s + t.amount, 0);
   const totalOut = st.totalSpent || allTx.filter((t) => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
   const netProfit = st.totalEarned - totalOut;
-  const promoOn = Boolean(st.promoDiscountActive);
+
   const tier = getRatingTierInfo(st.rating);
   const occRooms = st.rooms.filter((r) => r.tenant);
   const acCount = occRooms.filter((r) => r.furniture.ac).length;
@@ -42,15 +42,14 @@ export function renderBankTab(st: GameState, view: BankTabView): string {
   const loanBal = risk?.loanBalance ?? 0;
   const loanSource = risk?.loanSource ?? 'none';
   const unpaidStaffArrears = risk?.unpaidStaffSalary ?? 0;
-  const laundryPackCost = supplyPackCost('laundry', Boolean(st.story?.ucokCourierActive));
-  const warungPackCost = supplyPackCost('warung', Boolean(st.story?.ucokCourierActive));
+
   const criticalLeft =
     risk?.criticalDebtStartDay != null
       ? Math.max(0, ECONOMY_CONFIG.debt.criticalDebtDays - (st.day - risk.criticalDebtStartDay))
       : null;
-  const txHtml = renderBankTxList(history);
+  const txHtml = renderBankTxList(history, st.day);
   const loanCardHtml = renderBankLoanCard(st, view, loanBal, loanSource, unpaidStaffArrears, criticalLeft, risk, tier, occRooms);
-  const ctx: BankTabContentCtx = { st, view, sewaIn, usahaIn, totalOut, netProfit, estMonthlyTotal, acCount, fanCount, estElec, estWater, mb, estStaff, laundryPackCost, warungPackCost, promoOn, tier, loanCardHtml, txHtml, history, risk };
+  const ctx: BankTabContentCtx = { st, view, sewaIn, usahaIn, totalOut, netProfit, estMonthlyTotal, acCount, fanCount, estElec, estWater, mb, estStaff, tier, loanCardHtml, txHtml, history, risk };
   const bankTabContent = renderBankTabContent(ctx);
   return `
       <div class="phone-app-header bank-header">
@@ -87,9 +86,7 @@ interface BankTabContentCtx {
   estWater: number;
   mb: typeof ECONOMY_CONFIG.monthlyBills;
   estStaff: number;
-  laundryPackCost: number;
-  warungPackCost: number;
-  promoOn: boolean;
+
   tier: ReturnType<typeof getRatingTierInfo>;
   loanCardHtml: string;
   txHtml: string;
@@ -98,7 +95,7 @@ interface BankTabContentCtx {
 }
 
 function renderBankTabContent(ctx: BankTabContentCtx): string {
-  const { st, view, sewaIn, usahaIn, totalOut, netProfit, estMonthlyTotal, acCount, fanCount, estElec, estWater, mb, estStaff, laundryPackCost, warungPackCost, promoOn, tier, loanCardHtml, txHtml, history, risk } = ctx;
+  const { st, view, sewaIn, usahaIn, totalOut, netProfit, estMonthlyTotal, acCount, fanCount, estElec, estWater, mb, estStaff, tier, loanCardHtml, txHtml, history } = ctx;
   return     view.bankTab === 'keuangan'
       ? renderFinanceBody(st)
       : view.bankTab === 'ringkasan'
@@ -141,28 +138,7 @@ function renderBankTabContent(ctx: BankTabContentCtx): string {
               Iuran RT: <b>${formatRp(mb.rtAndTrashFee)}</b>${estStaff > 0 ? ` · Staf: <b>${formatRp(estStaff)}</b>` : ''} · PBB/thn: <b>${formatRp(mb.annualPbbTax)}</b>
             </div>
           </div>
-          ${
-            st.sideBusiness === 'laundry'
-              ? `<div class="bill-card bank-section-card" style="background:#ecfeff;border-color:#a5f3fc;">
-                  <div class="bank-section-title" style="color:#155e75;">📦 Stok Deterjen Laundry (${st.story?.ucokCourierActive ? 'Diskon 20%!' : 'Untung ±30%'})</div>
-                  <div class="cal-detail-desc bank-section-desc">
-                    Stok Deterjen: <b>${risk?.laundrySupplies ?? 0} pakaian</b>
-                  </div>
-                  <button id="phone-buy-supplies" class="phone-shop-btn buy bank-section-btn">
-                    Beli Stok Deterjen +${ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits} pcs (${st.testMode ? 'GRATIS' : formatRp(laundryPackCost)})
-                  </button>
-                </div>`
-              : ''
-          }
-          <div class="bank-promo-card ${promoOn ? 'active' : ''}">
-            <div style="min-width:0;">
-              <div class="bank-promo-title">Promo Diskon 15% Kamar</div>
-              <div class="bank-promo-sub">${promoOn ? 'Aktif — calon penyewa 2× lebih cepat!' : 'Tarik calon penghuni 2× lebih cepat'}</div>
-            </div>
-            <button id="phone-toggle-promo" class="phone-shop-btn ${promoOn ? 'done' : 'buy'} bank-promo-btn">
-              ${promoOn ? 'Aktif ✓' : 'Aktifkan'}
-            </button>
-          </div>
+
         `
       : view.bankTab === 'pinjaman'
       ? `
@@ -177,19 +153,24 @@ function renderBankTabContent(ctx: BankTabContentCtx): string {
         `
       : `
           <div class="phone-sub-heading" style="margin-top:0;">Riwayat Mutasi (${history.length})</div>
+          <div class="hp-tools">
+            <select aria-label="Arah mutasi" data-hp-filter="flow"><option value="">Semua</option><option value="in">Masuk</option><option value="out">Keluar</option></select>
+            <select aria-label="Kategori" data-hp-filter="cat"><option value="">Kategori</option>${['sewa','perbaikan','usaha','belanja','lainnya'].map(c => '<option>'+c+'</option>').join('')}</select>
+            <select aria-label="Periode" data-hp-filter="age"><option value="">Riwayat</option><option value="1">Hari ini</option><option value="7">7 hari</option><option value="10">10 hari</option><option value="30">30 hari</option></select>
+          </div><small data-hp-empty hidden>Tidak ada transaksi yang cocok.</small>
           ${txHtml}
         `;;
 }
 
-function renderBankTxList(history: NonNullable<GameState['bankHistory']>): string {
+function renderBankTxList(history: NonNullable<GameState['bankHistory']>, today: number): string {
   return     history.length === 0
       ? `<div class="phone-empty">Belum ada mutasi transaksi rekening.</div>`
       : history
           .map(
             (tx) => `
-              <div class="bank-tx-row">
+              <div class="bank-tx-row" data-flow="${tx.amount >= 0 ? 'in' : 'out'}" data-cat="${tx.category}" data-age="${today - tx.day}">
                 <div>
-                  <div class="bank-tx-title">${tx.title}</div>
+                  <div class="bank-tx-title">${escapeHtml(tx.title)}</div>
                   <div class="bank-tx-sub">Hari ${tx.day} · ${tx.category.toUpperCase()}</div>
                 </div>
                 <div class="bank-tx-amt ${tx.amount >= 0 ? 'in' : 'out'}">

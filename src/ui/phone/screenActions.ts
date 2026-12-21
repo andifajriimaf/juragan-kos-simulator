@@ -211,6 +211,11 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
     host.screenEl.querySelector<HTMLElement>(`[data-phone-theme="${next}"]`)?.focus({ preventScroll: true });
     return true;
   }
+  if (pick('#hp-settings')) {
+    click();
+    host.cb.onSettings?.();
+    return true;
+  }
   const appBtn = pick('[data-app]');
   if (appBtn) {
     click();
@@ -611,6 +616,7 @@ function handlePhoneBankSection(ctx: PhoneClickCtx): boolean {
   if (pick('#phone-buy-supplies')) {
     click();
     host.cb.onBuySupplies('laundry');
+    host.render();
     return true;
   }
   if (pick('#phone-loan-kur')) {

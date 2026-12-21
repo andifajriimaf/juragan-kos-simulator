@@ -2,6 +2,7 @@
 // (header + daftar kamar yang bisa di-scroll), bukan modal terpisah.
 // Isi & aksi memakai modul yang sama dengan modal Kamar Kos.
 
+import { maintenance } from './hubViews.ts';
 import type { GameState } from '../../types.ts';
 import {
   buildRoomsListHtml,
@@ -28,6 +29,7 @@ export function renderRoomsTab(st: GameState, focusRoomId?: number | null): stri
     due: 'Jatuh Tempo',
   };
   const activeFilter = getActiveRoomFilter();
+  const promoOn = Boolean(st.promoDiscountActive);
   const bodyHtml = buildRoomsListHtml(st, risk, typeof focusRoomId === 'number' ? focusRoomId : undefined);
   return `
       <div class="phone-app-header rooms-header">
@@ -39,6 +41,18 @@ export function renderRoomsTab(st: GameState, focusRoomId?: number | null): stri
         </div>
       </div>
       <div class="phone-scroll-body phone-clean-body phone-rooms-body">
+                  <div class="bank-promo-card ${promoOn ? 'active' : ''}">
+            <div style="min-width:0;">
+              <div class="bank-promo-title">Promo Diskon 15% Kamar</div>
+              <div class="bank-promo-sub">${promoOn ? 'Aktif — calon penyewa 2× lebih cepat!' : 'Tarik calon penghuni 2× lebih cepat'}</div>
+            </div>
+            <button id="phone-toggle-promo" class="phone-shop-btn ${promoOn ? 'done' : 'buy'} bank-promo-btn">
+              ${promoOn ? 'Aktif ✓' : 'Aktifkan'}
+            </button>
+          </div>
+        ${maintenance(st)}
+        <div class="hp-tools"><input type="search" aria-label="Cari kamar" placeholder="Nama, kamar, blok" data-hp-filter="room"><select data-hp-filter="status" aria-label="Rincian status"><option value="">Semua kondisi</option><option value="late">Menunggak</option><option value="due">Jatuh tempo saja</option><option value="broken">Rusak</option></select></div>
+        <small data-hp-empty hidden>Tidak ada hasil dalam filter kamar ini.</small>
         ${bodyHtml}
       </div>
     `;
