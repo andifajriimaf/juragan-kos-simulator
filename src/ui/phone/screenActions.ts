@@ -106,6 +106,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
   if (handlePhoneHomeSection(ctx)) return;
   if (handlePhoneTasksSection(ctx)) return;
   if (handlePhoneReportSection(ctx)) return;
+  if (handlePhoneWeatherSection(ctx)) return;
   if (handlePhoneMapSection(ctx)) return;
   if (handlePhoneRoomsSection(ctx)) return;
   if (handlePhoneWaSection(ctx)) return;
@@ -266,6 +267,15 @@ function handlePhoneReportSection(ctx: PhoneClickCtx): boolean {
     return true;
   }
   return false;
+}
+
+function handlePhoneWeatherSection(ctx: PhoneClickCtx): boolean {
+  const { pick, click, goHome } = ctx;
+  // ── Cuaca & Jam: tombol kembali di header ──
+  if (!pick('[data-weather-back]')) return false;
+  click();
+  goHome();
+  return true;
 }
 
 function handlePhoneMapSection(ctx: PhoneClickCtx): boolean {

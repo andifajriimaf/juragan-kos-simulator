@@ -1,4 +1,5 @@
 import type { AudioCore, FootstepSurface } from './core.ts';
+import { getRainAmbienceMix, getRainOneShotMix } from './rainMuffle.ts';
 
 export type AmbienceZone = 'kos' | 'left_lot' | 'market';
 
@@ -43,26 +44,26 @@ export class AmbiencePlayer {
     this.playFootstep = playFootstep;
   }
 
+  /** Setel volume & nada lapisan hujan/drizzle pada node yang sudah ada sesuai status indoor (di dalam kamar = lebih teredam dari balik atap). */
   syncRainGain() {
     if (!this.core.ctx || !this.rainGain || !this.rainFilter) return;
     const now = this.core.ctx.currentTime;
+    const mix = getRainAmbienceMix(this.isIndoors);
     const targetVol = this.isRaining
-      ? this.core.effectiveAmbienceVol(this.isIndoors ? 0.072 : 0.165)
+      ? this.core.effectiveAmbienceVol(mix.rainGain)
       : this.isSnowing
-      ? this.core.effectiveAmbienceVol(this.isIndoors ? 0.028 : 0.075)
-      : 0.0001;
+        ? this.core.effectiveAmbienceVol(mix.snowGain)
+        : 0.0001;
     this.rainGain.gain.setTargetAtTime(Math.max(0.0001, targetVol), now, 0.35);
     this.rainFilter.frequency.setTargetAtTime(
-      this.isSnowing ? (this.isIndoors ? 240 : 380) : this.isIndoors ? 440 : 840,
+      this.isSnowing ? mix.snowFilterHz : mix.rainFilterHz,
       now,
       0.32
     );
     if (this.drizzleGain && this.drizzleFilter) {
-      const drizzleVol = this.isRaining
-        ? this.core.effectiveAmbienceVol(this.isIndoors ? 0.022 : 0.062)
-        : 0.0001;
+      const drizzleVol = this.isRaining ? this.core.effectiveAmbienceVol(mix.drizzleGain) : 0.0001;
       this.drizzleGain.gain.setTargetAtTime(Math.max(0.0001, drizzleVol), now, 0.35);
-      this.drizzleFilter.frequency.setTargetAtTime(this.isIndoors ? 1450 : 2350, now, 0.32);
+      this.drizzleFilter.frequency.setTargetAtTime(mix.drizzleFilterHz, now, 0.32);
     }
   }
 
@@ -152,7 +153,7 @@ export class AmbiencePlayer {
       this.rainDropCooldown -= dt;
       if (this.rainDropCooldown <= 0) {
         this.rainDropCooldown = 0.9 + Math.random() * 1.6;
-        this.playRainDrop(indoorMul);
+        this.playRainDrop(isIndoors);
       }
       if (isNightHour) {
         this.frogCooldown -= dt;
@@ -489,12 +490,26 @@ export class AmbiencePlayer {
     this.core.noiseBurst(1.6, 0.022, 'bandpass', 520, 1.2, 0, false, 'ambience', pan);
   }
 
-  /** Delicate close raindrop plinks on terrace/leaves during rain */
-  private playRainDrop(volMul = 1) {
+  /** Delicate close raindrop plinks on terrace/leaves during rain; lebih teredam di dalam kamar. */
+  private playRainDrop(indoors = false) {
     if (!this.core.ctx || this.core.settings.muted) return;
     const pan = (Math.random() * 2 - 1) * 0.65;
-    const f = 920 + Math.random() * 680;
-    this.core.tone(f, 0.055, 'sine', 0.016 * volMul, 0, f * 1.38, false, 2400, 'ambience', pan, 0.004, false);
+    const mix = getRainOneShotMix(indoors);
+    const f = (920 + Math.random() * 680) * mix.toneMul;
+    this.core.tone(
+      f,
+      mix.decaySec,
+      'sine',
+      0.016 * mix.volumeMul,
+      0,
+      f * 1.38,
+      false,
+      mix.filterHz,
+      'ambience',
+      pan,
+      0.004,
+      false
+    );
   }
 
   /** Soft cold winter wind swell during snow */
