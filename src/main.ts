@@ -224,6 +224,7 @@ import {
   shouldShowRentCycleGuide,
   shouldStartFirstTenantTutorial,
   claimTutorialReward,
+  claimDay1CompletionReward,
 } from './game/core/onboardingGuide';
 import {
   removePrologueSkipButton,
@@ -4380,6 +4381,8 @@ class JuraganKosGame {
 
   private finishPendingDay(ctx: AdvanceDayCtx) {
     try {
+      // Hari 1 pertama kali selesai: beri hadiah kecil sebelum Ringkasan Malam → Pagi.
+      if (this.state.day > this.pendingDayPrevDay) this.maybeAwardDay1CompletionReward();
       finishAdvanceDay(ctx);
       if (this.state.day > this.pendingDayPrevDay) {
         advanceLeftLotGardenDay(this.state, this.pendingDayWasRain);
@@ -5242,6 +5245,20 @@ class JuraganKosGame {
     this.toast(`🎁 Hadiah tutorial: +${formatRupiah(res.money)} & +${res.energy}⚡ Energi!`, 'ok');
     this.updateHUD();
     this.save();
+  }
+
+  /** Hadiah kecil sekali saja saat pemain menyelesaikan Hari 1 (alur 10 menit pertama). */
+  private maybeAwardDay1CompletionReward(): void {
+    const storage = defaultGuideStorage();
+    if (!storage) return;
+    const res = claimDay1CompletionReward(this.state, storage);
+    if (!res.granted) return;
+    this.logBankTx('Hadiah Selesai Hari Pertama', res.money, 'lainnya');
+    sfx.playCash();
+    this.toast(
+      `🎁 Hari 1 selesai! Bonus +${formatRupiah(res.money)} & +${res.energy}⚡ Energi — target Hari 2 ada di Ringkasan!`,
+      'ok'
+    );
   }
 
   /** Host modal panduan onboarding (penjelasan sewa/utang & fitur baru terbuka). */

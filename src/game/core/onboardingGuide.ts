@@ -36,6 +36,7 @@ export const DEBT_GUIDE_MINUS_KEY = 'juragan_kos_debt_minus_guide_v1';
 export const DEBT_GUIDE_LOAN_KEY = 'juragan_kos_debt_loan_guide_v1';
 export const FEATURE_GUIDES_SEEN_KEY = 'juragan_kos_feature_guides_v1';
 export const TUTORIAL_REWARD_KEY = 'juragan_kos_tutorial_reward_v1';
+export const DAY1_COMPLETE_REWARD_KEY = 'juragan_kos_day1_reward_v1';
 /** Penanda Panduan HP selesai (ditulis oleh `markPhoneTourDismissed` di `homeTab.ts`). */
 export const PHONE_TOUR_DONE_KEY = 'juragan_kos_phone_tour_v1';
 /** Penanda tur HUD selesai/terlewati (ditulis oleh `startHudOnboardingTour` di `main.ts`). */
@@ -49,6 +50,7 @@ export const ONBOARDING_GUIDE_KEYS = [
   DEBT_GUIDE_LOAN_KEY,
   FEATURE_GUIDES_SEEN_KEY,
   TUTORIAL_REWARD_KEY,
+  DAY1_COMPLETE_REWARD_KEY,
 ] as const;
 
 function readFlag(storage: GuideStorage | null | undefined, key: string): boolean {
@@ -131,9 +133,9 @@ export function firstTenantTutorialCard(
   if (stage === 'greet') {
     return {
       step: 'Panduan Penghuni Pertama (1/2)',
-      title: 'Sambut calon penghuni di gerbang',
+      title: 'Siapkan kamar & sambut calon penghuni',
       desc:
-        'Calon anak kos sudah menunggu di gerbang depan (datang jam 08.00–20.00). Dekati lalu ketuk dia atau tombol Interaksi untuk wawancara singkat.',
+        'Calon anak kos sudah menunggu di gerbang depan (datang jam 08.00–20.00). Lengkapi dulu 1 furnitur kamar (HP → Toko Online → Furnitur), lalu dekati & ketuk dia untuk wawancara singkat.',
       actionLabel: 'Siap!',
     };
   }
@@ -375,4 +377,40 @@ export function claimTutorialReward(
 /** Tur HUD sudah pernah ditutup/dilewati? (dipakai untuk cek cepat, bukan hadiah). */
 export function hasSeenHudTour(storage: GuideStorage | null | undefined): boolean {
   return readFlag(storage, HUD_TOUR_DONE_KEY);
+}
+
+// ── 6) Hadiah menyelesaikan Hari 1 (alur 10 menit pertama) ────────────────────
+
+export const DAY1_REWARD_MONEY = 30_000;
+export const DAY1_REWARD_ENERGY = 15;
+
+export function isDay1CompletionRewardClaimed(
+  storage: GuideStorage | null | undefined
+): boolean {
+  return readFlag(storage, DAY1_COMPLETE_REWARD_KEY);
+}
+
+/** Hari 1 sudah selesai (hari berganti ke Hari 2) dan hadiahnya belum pernah diklaim. */
+export function shouldAwardDay1CompletionReward(
+  state: GameState,
+  storage: GuideStorage | null | undefined
+): boolean {
+  return state.day >= 2 && !readFlag(storage, DAY1_COMPLETE_REWARD_KEY);
+}
+
+/**
+ * Berikan hadiah kecil sekali saja saat pemain menyelesaikan Hari 1.
+ * Mengembalikan `{ granted: false }` jika sudah pernah diklaim.
+ */
+export function claimDay1CompletionReward(
+  state: GameState,
+  storage: GuideStorage | null | undefined
+): { granted: boolean; money: number; energy: number } {
+  if (!shouldAwardDay1CompletionReward(state, storage)) {
+    return { granted: false, money: 0, energy: 0 };
+  }
+  writeFlag(storage, DAY1_COMPLETE_REWARD_KEY);
+  state.money += DAY1_REWARD_MONEY;
+  state.energy = Math.min(100, (state.energy ?? 100) + DAY1_REWARD_ENERGY);
+  return { granted: true, money: DAY1_REWARD_MONEY, energy: DAY1_REWARD_ENERGY };
 }

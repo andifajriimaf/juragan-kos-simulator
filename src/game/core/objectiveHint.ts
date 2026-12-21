@@ -70,17 +70,6 @@ export function computeObjectiveHint(input: ObjectiveHintInput): string {
   if (input.dueTenant?.tenant) {
     return `Tagih uang sewa ke ${input.dueTenant.tenant.name} di Kamar ${input.dueTenant.id}!`;
   }
-  if (state.prospectiveTenant && state.rooms.some((r) => !r.tenant && roomHasBed(r))) {
-    return `${input.day1Prefix}Temui calon anak kos (${state.prospectiveTenant.name}) di gerbang depan.`;
-  }
-  if (
-    !state.rooms.some((r) => !r.tenant && roomHasBed(r)) &&
-    state.rooms.some((r) => !r.tenant && !roomHasBed(r)) &&
-    (state.prospectiveTenant || (activeChap && activeChap.id <= 2))
-  ) {
-    const needBedRoom = state.rooms.find((r) => !r.tenant && !roomHasBed(r));
-    return `🛏️ Buka HP → Toko Online → Furnitur, pilih Kamar ${needBedRoom?.id ?? 101} & beli Kasur dulu biar calon penyewa bisa masuk!`;
-  }
   if (input.activeTrash > 0) {
     const yardCount = state.trashSpots.filter((t) => t.active && t.roomIndex === null).length;
     const roomNums = state.trashSpots
@@ -96,11 +85,23 @@ export function computeObjectiveHint(input: ObjectiveHintInput): string {
     return `${input.day1Prefix}Perbaiki lampu rusak di Kamar ${input.brokenLamp.id} (masuk kamar lalu ketuk saklar lampu).`;
   }
   if (
+    !state.rooms.some((r) => !r.tenant && roomHasBed(r)) &&
+    state.rooms.some((r) => !r.tenant && !roomHasBed(r)) &&
+    (state.prospectiveTenant || (activeChap && activeChap.id <= 2))
+  ) {
+    const needBedRoom = state.rooms.find((r) => !r.tenant && !roomHasBed(r));
+    return `🛏️ Buka HP → Toko Online → Furnitur, pilih Kamar ${needBedRoom?.id ?? 101} & beli Kasur dulu biar calon penyewa bisa masuk!`;
+  }
+  // Urutan Hari 1 mengikuti alur 10 menit pertama: rapikan halaman → perbaiki lampu →
+  // beli furnitur pertama → baru sambut calon penghuni, wawancara, & tentukan harga sewa.
+  if (
     activeChap?.id === 1 &&
-    state.rooms.some((r) => r.tenant !== null) &&
     !activeChap.missions.find((m) => m.id === 'l1_upgrade')?.isDone(state)
   ) {
-    return 'Panduan Toko Online: ketuk tombol HP → Toko Online, pilih kamar (mis. K.102), lalu beli & pasang Kasur/furnitur!';
+    return `${input.day1Prefix}🛋️ Panduan Toko Online: ketuk HP → Toko Online, pilih kamar (mis. K.102), lalu beli furnitur pertama (Kipas Angin Berdiri / Lukisan & Wall Art) sebelum menyambut calon penghuni!`;
+  }
+  if (state.prospectiveTenant && state.rooms.some((r) => !r.tenant && roomHasBed(r))) {
+    return `${input.day1Prefix}Temui calon anak kos (${state.prospectiveTenant.name}) di gerbang depan.`;
   }
   if (activeChap?.id === 2 && (ensureStoryProgress(state).waOpenedCount ?? 0) < 1) {
     return 'Panduan Chat WA: ketuk tombol HP → WhatsApp untuk cek pesan, keluhan, & info paket anak kos!';

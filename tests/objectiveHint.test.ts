@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/game/save/saveState.ts';
+import { generateProspectiveTenant } from '../src/data/data.ts';
 import { getActiveChapter } from '../src/story/story.ts';
 import { computeObjectiveHint } from '../src/game/core/objectiveHint.ts';
 
@@ -59,6 +60,8 @@ test('tanpa gangguan lain, petunjuk jatuh ke sampah / bab / fallback', () => {
   st.trashSpots = st.trashSpots.map((t) => ({ ...t, active: false }));
   st.rooms = st.rooms.map((r) => ({ ...r, lampBroken: false }));
   st.prospectiveTenant = null;
+  // Misi furnitur Bab 1 (l1_upgrade) sudah selesai supaya tidak menutupi petunjuk bab.
+  st.rooms[0].furniture.kipas = true;
   const chap = getActiveChapter(st);
   assert.equal(
     computeObjectiveHint({
@@ -81,6 +84,31 @@ test('tanpa gangguan lain, petunjuk jatuh ke sampah / bab / fallback', () => {
     }),
     'Semua Bab Cerita tamat! Kamu adalah Juragan Sultan Kos Berkah!'
   );
+});
+
+test('setelah sampah & lampu beres, petunjuk menyarankan furnitur dulu sebelum menyambut calon', () => {
+  const st = base();
+  st.trashSpots = st.trashSpots.map((t) => ({ ...t, active: false }));
+  st.rooms = st.rooms.map((r) => ({ ...r, lampBroken: false }));
+  st.prospectiveTenant = generateProspectiveTenant(false);
+
+  const furnitureHint = hint(st, { activeTrash: 0 });
+  assert.match(furnitureHint, /Panduan Toko Online/);
+  assert.match(furnitureHint, /furnitur pertama/);
+  assert.match(furnitureHint, /sebelum menyambut calon penghuni/);
+
+  // Begitu furnitur pertama dibeli, petunjuk beralih ke menyambut calon di gerbang.
+  st.rooms[0].furniture.kipas = true;
+  assert.match(hint(st, { activeTrash: 0 }), /Temui calon anak kos/);
+});
+
+test('sampah & lampu tetap didahulukan sebelum petunjuk furnitur', () => {
+  const st = base();
+  st.prospectiveTenant = generateProspectiveTenant(false);
+  assert.match(hint(st), /Bersihkan .* tumpukan sampah/);
+
+  st.trashSpots = st.trashSpots.map((t) => ({ ...t, active: false }));
+  assert.match(hint(st, { activeTrash: 0 }), /Perbaiki lampu rusak di Kamar 103/);
 });
 
 test('malam hari mengingatkan tombol Tidur', () => {

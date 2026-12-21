@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { createInitialState } from '../src/game/save/saveState.ts';
 import { generateProspectiveTenant } from '../src/data/data.ts';
 import {
+  DAY1_COMPLETE_REWARD_KEY,
+  DAY1_REWARD_ENERGY,
+  DAY1_REWARD_MONEY,
   DEBT_GUIDE_LOAN_KEY,
   DEBT_GUIDE_MINUS_KEY,
   FEATURE_GUIDES,
@@ -11,10 +14,12 @@ import {
   TUTORIAL_REWARD_ENERGY,
   TUTORIAL_REWARD_KEY,
   TUTORIAL_REWARD_MONEY,
+  claimDay1CompletionReward,
   claimTutorialReward,
   getFirstTenantTutorialStage,
   getSeenFeatureGuides,
   hasFirstTenant,
+  isDay1CompletionRewardClaimed,
   isFeatureGuideAvailable,
   isTutorialRewardClaimed,
   markDebtGuideSeen,
@@ -23,6 +28,7 @@ import {
   nextPendingFeatureGuide,
   readyRoomIds,
   setFirstTenantTutorialStage,
+  shouldAwardDay1CompletionReward,
   shouldShowDebtGuide,
   shouldShowRentCycleGuide,
   shouldStartFirstTenantTutorial,
@@ -170,4 +176,34 @@ test('hadiah menuntaskan tutorial hanya diberikan sekali', () => {
   assert.equal(second.granted, false);
   assert.equal(st.money, moneyBefore + TUTORIAL_REWARD_MONEY);
   assert.equal(isTutorialRewardClaimed(storage), true);
+});
+
+test('hadiah menyelesaikan Hari 1 diberikan sekali saat hari berganti ke Hari 2', () => {
+  const st = createInitialState();
+  st.day = 1;
+  st.energy = 60;
+  const storage = makeStorage();
+
+  // Hari 1 belum selesai → belum boleh dapat hadiah.
+  assert.equal(shouldAwardDay1CompletionReward(st, storage), false);
+  assert.equal(claimDay1CompletionReward(st, storage).granted, false);
+  assert.equal(isDay1CompletionRewardClaimed(storage), false);
+
+  // Pemain tidur dan menyelesaikan Hari 1 → Hari 2.
+  st.day = 2;
+  const moneyBefore = st.money;
+  assert.equal(shouldAwardDay1CompletionReward(st, storage), true);
+  const first = claimDay1CompletionReward(st, storage);
+  assert.equal(first.granted, true);
+  assert.equal(first.money, DAY1_REWARD_MONEY);
+  assert.equal(st.money, moneyBefore + DAY1_REWARD_MONEY);
+  assert.equal(st.energy, Math.min(100, 60 + DAY1_REWARD_ENERGY));
+  assert.equal(storage.getItem(DAY1_COMPLETE_REWARD_KEY), '1');
+  assert.equal(isDay1CompletionRewardClaimed(storage), true);
+
+  // Hari-hari berikutnya tidak dobel.
+  const second = claimDay1CompletionReward(st, storage);
+  assert.equal(second.granted, false);
+  assert.equal(st.money, moneyBefore + DAY1_REWARD_MONEY);
+  assert.equal(shouldAwardDay1CompletionReward(st, storage), false);
 });
