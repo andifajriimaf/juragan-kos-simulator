@@ -48,6 +48,7 @@ test('SoundEffects & sfx facade: seluruh SFX lama & baru aman dipanggil di lingk
     effects.playBell();
     effects.playPlace();
     effects.playWindChime(0.8);
+    effects.playClockTick(0.7);
     effects.playThunder(0.4, -0.2);
   });
   // Pastikan semua method publik juga tersedia di facade sfx
@@ -55,6 +56,7 @@ test('SoundEffects & sfx facade: seluruh SFX lama & baru aman dipanggil di lingk
   assert.equal(typeof sfx.playSplash, 'function');
   assert.equal(typeof sfx.playShippingBox, 'function');
   assert.equal(typeof sfx.playLevelUp, 'function');
+  assert.equal(typeof sfx.playClockTick, 'function');
 
   const near = buildThunderProfile(0.1, 0.3);
   const far = buildThunderProfile(0.9, -0.3);

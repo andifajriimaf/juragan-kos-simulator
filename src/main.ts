@@ -445,6 +445,10 @@ class JuraganKosGame {
   private lastObjArrowKey = '';
   private elHudBagBtn = document.getElementById('btn-hud-bag');
   private elHudBagVal = document.getElementById('hud-bag-val');
+  private elHudWeatherChip = document.getElementById('hud-weather-chip');
+  private elHudWeatherTime = document.getElementById('hud-weather-time');
+  private elHudWeatherIco = document.getElementById('hud-weather-ico');
+  private elHudWeatherDay = document.getElementById('hud-weather-day');
   private elRoomDoorLabel = document.getElementById('room-door-label');
   private elRoomDoorLabelName = document.getElementById('room-door-label-name');
   private elRoomDoorLabelDays = document.getElementById('room-door-label-days');
@@ -836,6 +840,9 @@ class JuraganKosGame {
     };
     this.world.onWindChime = (volume) => {
       sfx.playWindChime(volume);
+    };
+    this.world.onClockTick = (volume) => {
+      sfx.playClockTick(volume);
     };
     this.controls = new PlayerControls(
       this.camera,
@@ -4554,6 +4561,10 @@ class JuraganKosGame {
           zoneBadge: this.elHudZoneBadge,
           bagBtn: this.elHudBagBtn,
           bagVal: this.elHudBagVal,
+          weatherChip: this.elHudWeatherChip,
+          weatherTime: this.elHudWeatherTime,
+          weatherIco: this.elHudWeatherIco,
+          weatherDay: this.elHudWeatherDay,
         },
         cache: this.hudCache,
         openPhone: (tab) => this.openPhone(tab),

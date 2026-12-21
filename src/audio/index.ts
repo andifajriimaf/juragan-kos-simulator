@@ -117,6 +117,10 @@ class SoundEngine {
     this.effects.playWindChime(volume);
   }
 
+  playClockTick(volume = 1) {
+    this.effects.playClockTick(volume);
+  }
+
   playBell() {
     this.effects.playBell();
   }
