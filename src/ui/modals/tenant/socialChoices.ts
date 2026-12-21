@@ -17,6 +17,7 @@ import {
 } from '../../../story/friendship.ts';
 import { TENANT_SIDE_STORIES } from '../../../story/sideStories.ts';
 import { sfx } from '../../../audio/index.ts';
+import { getDailyTaskBonusPct } from '../../../game/core/dailyTaskVariety.ts';
 import type { TenantChoiceCtx } from './context.ts';
 
 /** Nongkrong bareng, titipan Warung Bu Dewi, traktir kopi, dan cerita pribadi harian. */
@@ -202,8 +203,12 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
             if (!coffeeTenantIds.includes(coffeeKey)) coffeeTenantIds.push(coffeeKey);
             st.money -= coffeeCost;
             host.logBankTx(`Traktir Kopi ke ${t.name}`, -coffeeCost, 'lainnya');
-            host.adjustTenantSatisfaction(t, 8);
-            host.clampRating(0.08, 'satisfaction');
+            const coffeeBonusPct = getDailyTaskBonusPct(st, 'coffee');
+            const coffeeBonusMult = 1 + coffeeBonusPct / 100;
+            const coffeeSatisfaction = Math.round(8 * coffeeBonusMult);
+            const coffeeRating = Math.round(0.08 * coffeeBonusMult * 100) / 100;
+            host.adjustTenantSatisfaction(t, coffeeSatisfaction);
+            host.clampRating(coffeeRating, 'satisfaction');
             host.recordDailyActivity();
             sfx.playBell();
             host.setPlayerHandProp('serve_coffee', 1.6);

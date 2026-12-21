@@ -1,17 +1,36 @@
 // Daftar tugas harian di HP Juragan: checklist kegiatan harian kos (sapu halaman,
 // siram tanaman, seduh kopi, antar paket). Progres dibaca dari dailyChores yang
-// sudah ada dan otomatis ter-reset saat ganti hari. Murni tanpa DOM/Three.js.
+// sudah ada dan otomatis ter-reset saat ganti hari. Varian harian, tugas tambahan
+// (level & fasilitas), fokus, & tantangan late game diambil dari `dailyTaskVariety.ts`.
+// Murni tanpa DOM/Three.js.
 
 import type { GameState } from '../../types.ts';
+import {
+  buildDailyExtraTasks,
+  getDailyTaskFocus,
+  getDailyTaskFocusOption,
+  getDailyTaskVariant,
+  type DailyTaskAnyId,
+  type DailyTaskPlanState,
+} from './dailyTaskVariety.ts';
 
 export type DailyTaskId = 'sweep' | 'water' | 'coffee' | 'package';
 
+/** Field state yang dibaca ringkasan tugas harian (semua tambahan opsional). */
+export type DailyTaskSummaryInput = Pick<GameState, 'day'> & DailyTaskPlanState;
+
 export interface DailyTaskItem {
-  id: DailyTaskId;
+  id: DailyTaskAnyId;
   icon: string;
   title: string;
   hint: string;
   done: boolean;
+  /** P4-01: id varian harian yang dipilih dari rotasi 4 aktivitas (khusus 4 tugas inti). */
+  variantId?: string;
+  /** P4-01/P4-03: teks bonus varian & fokus (kosong bila tanpa bonus). */
+  bonusLabel?: string;
+  /** P4-02: true untuk tugas tambahan dari level/fasilitas. */
+  extra?: boolean;
 }
 
 export interface DailyTaskSummary {
@@ -28,83 +47,126 @@ export function isDailyTaskId(value: unknown): value is DailyTaskId {
   return value === 'sweep' || value === 'water' || value === 'coffee' || value === 'package';
 }
 
+/** Teks bonus (varian + fokus) untuk satu tugas inti, kosong bila tidak ada bonus. */
+function buildBonusLabel(state: DailyTaskSummaryInput, activity: DailyTaskId, day: number): string {
+  const variant = getDailyTaskVariant(activity, day);
+  const parts: string[] = [];
+  if (variant.bonusPct > 0) {
+    parts.push(
+      variant.bonusBeforeHour > 0
+        ? `Bonus +${variant.bonusPct}% (${variant.title}) sebelum ${variant.bonusBeforeHour}.00`
+        : `Bonus +${variant.bonusPct}% (${variant.title})`
+    );
+  }
+  const focusOpt = getDailyTaskFocusOption(getDailyTaskFocus(state));
+  if (focusOpt.boostedActivities.includes(activity)) {
+    parts.push(`Fokus ${focusOpt.label} +${focusOpt.bonusPct}%`);
+  }
+  return parts.join(' · ');
+}
+
 /** Ringkasan checklist tugas harian dari dailyChores hari ini (null = belum ada = reset). */
-export function computeDailyTaskSummary(
-  state: Pick<GameState, 'day'> & Partial<Pick<GameState, 'dailyChores'>>
-): DailyTaskSummary {
-  const chores = state.dailyChores && state.dailyChores.day === state.day ? state.dailyChores : null;
+export function computeDailyTaskSummary(state: DailyTaskSummaryInput): DailyTaskSummary {
+  const day = Number.isFinite(state.day) ? Math.max(1, Math.floor(state.day)) : 1;
+  const chores = state.dailyChores && state.dailyChores.day === day ? state.dailyChores : null;
   const coffeeCount = Math.max(0, chores?.coffeeSoldCount ?? 0);
   const sweepDone = Boolean(chores?.sweptMorning);
   const waterDone = Boolean(chores?.wateredAfternoon);
   const coffeeDone = coffeeCount > 0;
   const packageDone = Boolean(chores?.codDelivered);
 
+  const sweepVariant = getDailyTaskVariant('sweep', day);
+  const waterVariant = getDailyTaskVariant('water', day);
+  const coffeeVariant = getDailyTaskVariant('coffee', day);
+  const packageVariant = getDailyTaskVariant('package', day);
+
   const tasks: DailyTaskItem[] = [
     {
       id: 'sweep',
-      icon: '🧹',
-      title: 'Sapu Halaman',
-      hint: 'Ketuk di sini atau sapu halaman pagi (sebelum 14.00)',
+      icon: sweepVariant.icon,
+      title: sweepVariant.title,
+      hint: sweepVariant.hint,
       done: sweepDone,
+      variantId: sweepVariant.id,
+      bonusLabel: buildBonusLabel(state, 'sweep', day),
     },
     {
       id: 'water',
-      icon: '🌿',
-      title: 'Siram Tanaman',
-      hint: 'Ketuk di sini atau siram tanaman sore (≥14.00)',
+      icon: waterVariant.icon,
+      title: waterVariant.title,
+      hint: waterVariant.hint,
       done: waterDone,
+      variantId: waterVariant.id,
+      bonusLabel: buildBonusLabel(state, 'water', day),
     },
     {
       id: 'coffee',
-      icon: '☕',
-      title: 'Seduh Kopi',
-      hint: coffeeDone ? 'Kopi hangat sudah ditraktir hari ini ✓' : 'Traktir 1 kopi hangat ke penghuni lewat Kamar Kos',
+      icon: coffeeVariant.icon,
+      title: coffeeVariant.title,
+      hint: coffeeDone ? 'Kopi hangat sudah ditraktir hari ini ✓' : coffeeVariant.hint,
       done: coffeeDone,
+      variantId: coffeeVariant.id,
+      bonusLabel: buildBonusLabel(state, 'coffee', day),
     },
     {
       id: 'package',
-      icon: '📦',
-      title: 'Antar Paket',
-      hint: 'Tunggu paket Ojol/COD di gerbang, ambil, lalu antar ke kamar penghuni',
+      icon: packageVariant.icon,
+      title: packageVariant.title,
+      hint: packageVariant.hint,
       done: packageDone,
+      variantId: packageVariant.id,
+      bonusLabel: buildBonusLabel(state, 'package', day),
     },
   ];
+
+  const extras = buildDailyExtraTasks(state);
+  for (let i = 0; i < extras.length; i++) {
+    tasks.push({
+      id: extras[i].id,
+      icon: extras[i].icon,
+      title: extras[i].title,
+      hint: extras[i].hint,
+      done: extras[i].done,
+      extra: true,
+    });
+  }
 
   let doneCount = 0;
   for (let i = 0; i < tasks.length; i++) {
     if (tasks[i].done) doneCount++;
   }
   const total = tasks.length;
+  const focusId = getDailyTaskFocus(state);
+  let extraKey = '';
+  for (let i = 0; i < extras.length; i++) extraKey += extras[i].done ? '1' : '0';
   return {
     tasks,
     doneCount,
     total,
-    percent: Math.round((doneCount / total) * 100),
-    key: `${sweepDone ? 1 : 0}${waterDone ? 1 : 0}${coffeeDone ? 1 : 0}${packageDone ? 1 : 0}|${coffeeCount}|${chores?.day ?? 0}`,
+    percent: total > 0 ? Math.round((doneCount / total) * 100) : 0,
+    key: `${sweepDone ? 1 : 0}${waterDone ? 1 : 0}${coffeeDone ? 1 : 0}${packageDone ? 1 : 0}|${coffeeCount}|${
+      chores?.day ?? 0
+    }|${sweepVariant.id},${waterVariant.id},${coffeeVariant.id},${packageVariant.id}|${focusId}|${extraKey}`,
   };
 }
 
 /**
- * Jumlah tugas harian yang belum selesai hari ini (4 dikurangi yang sudah) untuk
- * badge kecil di ikon aplikasi Tugas. Ikut reset otomatis saat ganti hari.
+ * Jumlah tugas harian yang belum selesai hari ini untuk badge kecil di ikon
+ * aplikasi Tugas. Ikut reset otomatis saat ganti hari.
  */
-export function countPendingDailyTasks(
-  state: Pick<GameState, 'day'> & Partial<Pick<GameState, 'dailyChores'>>
-): number {
+export function countPendingDailyTasks(state: DailyTaskSummaryInput): number {
   const summary = computeDailyTaskSummary(state);
   return Math.max(0, summary.total - summary.doneCount);
 }
 
-/** Teks toast perayaan kecil saat keempat tugas harian tuntas. */
+/** Teks toast perayaan kecil saat semua tugas harian tuntas. */
 export const DAILY_TASKS_ALL_DONE_TOAST = '🎉 Semua Tugas Harian Tuntas!';
 
 /**
- * True bila keempat tugas hari ini sudah beres tapi perayaannya belum dijalankan
+ * True bila semua tugas hari ini sudah beres tapi perayaannya belum dijalankan
  * hari ini. Flag `celebratedAllDone` ikut tersimpan di dailyChores & reset besok.
  */
-export function shouldCelebrateDailyTasks(
-  state: Pick<GameState, 'day'> & Partial<Pick<GameState, 'dailyChores'>>
-): boolean {
+export function shouldCelebrateDailyTasks(state: DailyTaskSummaryInput): boolean {
   const summary = computeDailyTaskSummary(state);
   if (summary.total === 0 || summary.doneCount < summary.total) return false;
   const chores = state.dailyChores && state.dailyChores.day === state.day ? state.dailyChores : null;
@@ -112,9 +174,7 @@ export function shouldCelebrateDailyTasks(
 }
 
 /** Tandai perayaan hari ini sudah dijalankan supaya tidak terulang di hari yang sama. */
-export function markDailyTasksCelebrated(
-  state: Pick<GameState, 'day'> & Partial<Pick<GameState, 'dailyChores'>>
-): void {
+export function markDailyTasksCelebrated(state: DailyTaskSummaryInput): void {
   const chores = state.dailyChores;
   if (chores && chores.day === state.day) chores.celebratedAllDone = true;
 }
@@ -137,11 +197,13 @@ export interface TaskHistoryDay {
  * mengubah progres hari ini.
  */
 export function buildRecentTaskHistory(
-  state: Pick<GameState, 'day'> & Partial<Pick<GameState, 'dailyChores' | 'dailyReportHistory'>>
+  state: Pick<GameState, 'day'> &
+    DailyTaskPlanState &
+    Partial<Pick<GameState, 'dailyReportHistory'>>
 ): TaskHistoryDay[] {
   const rawDay = Number.isFinite(state.day) ? state.day : 1;
   const today = Math.max(1, Math.floor(rawDay));
-  const summary = computeDailyTaskSummary({ day: today, dailyChores: state.dailyChores });
+  const summary = computeDailyTaskSummary({ ...state, day: today });
   const total = summary.total || 4;
   const recorded = new Map<number, number>();
   const history = state.dailyReportHistory ?? [];

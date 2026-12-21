@@ -4,7 +4,20 @@
 
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
-import { buildRecentTaskHistory, computeDailyTaskSummary } from '../../game/core/dailyTaskList.ts';
+import {
+  buildRecentTaskHistory,
+  computeDailyTaskSummary,
+  isDailyTaskId,
+  type DailyTaskId,
+  type DailyTaskItem,
+} from '../../game/core/dailyTaskList.ts';
+import {
+  DAILY_TASK_FOCUS_OPTIONS,
+  evaluateIdleWait,
+  getDailyTaskChallenge,
+  getDailyTaskFocus,
+  getDailyTaskFocusOption,
+} from '../../game/core/dailyTaskVariety.ts';
 import { getCommunityOrderProgress } from '../../game/sideZone/communityOrderRules.ts';
 import { GARDEN_CROPS } from '../../game/sideZone/gardenRules.ts';
 import { getCollectionBookSummary } from '../../story/collectionBook.ts';
@@ -62,7 +75,44 @@ export function renderTasksTab(st: GameState): string {
     const receipts = (snap.taskReceipts ?? []).map(tx=>escapeHtml(tx.title)+' +'+formatRp(tx.amount));
     return `<p><b>Hari ${d.day}</b><br>${[...lines,...receipts].join('<br>')}</p>`;
   }).join('');
+  const focusId = getDailyTaskFocus(st);
+  const focusOption = getDailyTaskFocusOption(focusId);
+  const idleWait = evaluateIdleWait(st);
+  const challenge = getDailyTaskChallenge(st);
+  const focusChips = DAILY_TASK_FOCUS_OPTIONS.map((opt) => {
+    const active = opt.id === focusId;
+    return `<button type="button" class="task-focus-chip${active ? ' active' : ''}" data-task-focus="${opt.id}" aria-pressed="${active ? 'true' : 'false'}">${opt.icon} ${escapeHtml(opt.label)}</button>`;
+  }).join('');
+  const idleCard = idleWait.active
+    ? `
+        <div class="task-idle-card" role="note">
+          <div class="task-idle-title">${escapeHtml(idleWait.title)}</div>
+          <div class="task-idle-detail">${escapeHtml(idleWait.detail)}</div>
+          ${idleWait.suggestions.length
+            ? `<div class="task-idle-tags">${idleWait.suggestions.map((s) => `<span class="task-idle-tag">${escapeHtml(s)}</span>`).join('')}</div>`
+            : ''}
+        </div>`
+    : '';
+  const challengeCard = challenge
+    ? `
+        <div class="task-challenge-card${challenge.done ? ' done' : ''}">
+          <div class="task-challenge-head">
+            <span class="task-challenge-title">${challenge.def.icon} ${escapeHtml(challenge.def.title)}</span>
+            <span class="task-challenge-progress">${challenge.progress}/${challenge.def.target}</span>
+          </div>
+          <div class="task-challenge-desc">${escapeHtml(challenge.def.desc)}</div>
+          <div class="task-challenge-reward">🏆 Hadiah: ${formatRp(challenge.def.rewardBaseRp)} + ${challenge.def.rewardRating}★ (ikut skala Level) · Tantangan late game</div>
+          ${
+            challenge.claimed
+              ? '<span class="task-challenge-claimed">✓ Sudah diklaim</span>'
+              : challenge.done
+                ? '<button type="button" class="task-challenge-claim" data-claim-daily-challenge="1">Klaim Hadiah</button>'
+                : '<span class="task-challenge-hint">Selesaikan tantangan ini untuk klaim hadiah</span>'
+          }
+        </div>`
+    : '';
   const rows = summary.tasks
+    .filter((task): task is DailyTaskItem & { id: DailyTaskId } => isDailyTaskId(task.id))
     .map((task) => {
       const pinned = pin?.id === task.id;
       const step = taskStep(st,task.id,pinned ? pin?.room : undefined);
@@ -81,11 +131,32 @@ export function renderTasksTab(st: GameState): string {
           <span class="task-row-copy">
             <span class="task-row-title">${task.title}</span>
             <span class="task-row-hint">${step.status} · ${escapeHtml(step.hint)}${!task.done && (task.id==='sweep'||task.id==='water') && step.status!=='Terlewat' ? ' · Dasar ' + formatRp(rewardForLevel(2500, chapter?.id ?? 6)) + ' + bonus bila ada sampah' : ''}</span>
+            ${task.bonusLabel ? `<span class="task-row-bonus">⭐ ${escapeHtml(task.bonusLabel)}</span>` : ''}
           </span>
           <span class="${checkCls}" aria-hidden="true">✓</span>
         </button><div class="hp-tools">${track}${people}</div>`;
     })
     .join('');
+  const extraRows = summary.tasks
+    .filter((task) => !isDailyTaskId(task.id))
+    .map(
+      (task) => `
+        <div class="task-extra-row${task.done ? ' done' : ''}" data-extra-task="${task.id}">
+          <span class="task-row-ico" aria-hidden="true">${task.icon}</span>
+          <span class="task-row-copy">
+            <span class="task-row-title">${escapeHtml(task.title)}</span>
+            <span class="task-row-hint">${escapeHtml(task.hint)}</span>
+          </span>
+          <span class="${task.done ? 'task-row-check done' : 'task-row-check'}" aria-hidden="true">✓</span>
+        </div>`
+    )
+    .join('');
+  const extrasBlock = extraRows
+    ? `
+        <div class="task-extra-list">
+          <div class="task-extra-title">⭐ Tugas Tambahan · Level & Fasilitas</div>${extraRows}
+        </div>`
+    : '';
   return `
       <div class="phone-app-header task-header">
         <div class="phone-header-copy phone-header-summary">
@@ -102,7 +173,18 @@ export function renderTasksTab(st: GameState): string {
             <span style="width:${summary.percent}%"></span>
           </div>
         </div>
+        ${idleCard}
+        <div class="task-focus-card">
+          <div class="task-focus-head">
+            <span class="task-focus-title">🎯 Target Aktivitas Hari Ini</span>
+            <span class="task-focus-current">${focusOption.icon} ${escapeHtml(focusOption.label)}</span>
+          </div>
+          <div class="task-focus-chips" role="group" aria-label="Pilih fokus aktivitas harian">${focusChips}</div>
+          <div class="task-focus-hint">${escapeHtml(focusOption.hint)}</div>
+        </div>
         <div class="task-list task-agenda">${rows}</div>
+        ${extrasBlock}
+        ${challengeCard}
         ${pin ? '<button data-app="peta" class="hp-card">📌 Buka Peta Kos</button>' : ''}
         <details class="hp-card"><summary>Cerita utama</summary>
         ${chapter ? `<h4>Bab ${chapter.id} · ${escapeHtml(chapter.title)}</h4>

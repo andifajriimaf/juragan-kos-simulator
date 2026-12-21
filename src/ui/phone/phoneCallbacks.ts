@@ -6,6 +6,8 @@ import type { FurnitureType, GameState, KosThemeId, RoomState, StaffId, WallPain
 import type { PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { FastTravelTargetId } from '../../game/core/kosMap.ts';
 import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
+import type { DailyTaskFocusId } from '../../game/core/dailyTaskVariety.ts';
+import { getDailyTaskFocusOption, setDailyTaskFocus } from '../../game/core/dailyTaskVariety.ts';
 import {
   buyStaffAutomation,
   buyToolUpgrade,
@@ -151,6 +153,8 @@ export interface PhoneCallbacksHost {
   buyOrEquipKosTheme(themeId: KosThemeId): void;
   buyYardDecor(decorId: YardDecorId): void;
   claimWeeklyChallenge(): void;
+  /** P4-05: klaim hadiah tantangan aktivitas harian late game. */
+  claimDailyTaskChallenge?(): void;
   fulfillCommunityOrder?(): void;
   claimAlbumMilestone?(milestoneId: 'half' | 'full'): void;
   payLebaranThr(): void;
@@ -296,9 +300,25 @@ function phoneWaCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
   };
 }
 
+/** P4-03: pilih fokus target aktivitas harian sesuai strategi pemain (gratis, bisa diganti). */
+function handleSelectDailyTaskFocus(host: PhoneCallbacksHost, focusId: DailyTaskFocusId): void {
+  if (!setDailyTaskFocus(host.state, focusId)) return;
+  const opt = getDailyTaskFocusOption(focusId);
+  sfx.playClick();
+  host.toast(
+    opt.id === 'seimbang'
+      ? '⚖️ Fokus harian: Seimbang (tanpa bonus fokus)'
+      : `🎯 Fokus harian: ${opt.label} — ${opt.hint}`
+  );
+  host.syncAndSave();
+  host.refreshPhone();
+}
+
 function phoneTaskCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
   return {
     onTapDailyTask: (taskId, roomId) => handleDailyTaskTap(host, taskId, roomId),
+    onSelectDailyTaskFocus: (focusId) => handleSelectDailyTaskFocus(host, focusId),
+    onClaimDailyTaskChallenge: () => host.claimDailyTaskChallenge?.(),
   };
 }
 

@@ -10,6 +10,7 @@ import { ensureStoryProgress } from '../../../story/story.ts';
 import { CHARACTER_ARCS } from '../../../story/arcs.ts';
 import { sfx } from '../../../audio/index.ts';
 import { computeRepairCostWithTiming } from '../../../game/core/minigameBonuses.ts';
+import { getDailyTaskBonusPct } from '../../../game/core/dailyTaskVariety.ts';
 import type { TenantChoiceCtx } from './context.ts';
 
 /** Titipan Ojol, arc cerita pribadi, servis furnitur rusak, drama kos, dan keluhan/kendala darurat. */
@@ -41,7 +42,8 @@ function addOjolHandoffChoice(ctx: TenantChoiceCtx): void {
         ord.placedAtDoor = false;
         ord.notifiedViaWa = false;
         host.ensureDailyChores().codDelivered = true;
-        const tip = host.scaleRewardByLevel(5_000);
+        const tipBonusPct = getDailyTaskBonusPct(st, 'package');
+        const tip = Math.round(host.scaleRewardByLevel(5_000) * (1 + tipBonusPct / 100));
         st.money += tip;
         st.totalEarned += tip;
         host.recordDailyActivity();

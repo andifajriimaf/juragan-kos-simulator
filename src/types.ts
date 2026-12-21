@@ -194,6 +194,9 @@ export type RentContractType = 'monthly' | 'quarterly' | 'weekly';
 /** Target investasi akhir permainan yang opsional (berbiaya besar untuk kas berlebih). */
 export type LateGameInvestmentGoalId = 'reksa_kos' | 'dana_renovasi_megah';
 
+/** P4-03: fokus target aktivitas harian pilihan pemain sesuai strategi. */
+export type DailyTaskFocusId = 'seimbang' | 'bersih' | 'sosial';
+
 export interface LateGameInvestmentState {
   /** Target investasi yang sedang dikumpulkan (opsional, tidak pernah wajib). */
   activeGoalId?: LateGameInvestmentGoalId | null;
@@ -804,6 +807,10 @@ export interface GameState {
   toolUpgrades?: ToolUpgradesState;
   /** Target investasi akhir permainan opsional (opsional agar save lama tetap kompatibel). */
   lateGameInvestment?: LateGameInvestmentState;
+  /** P4-03: fokus target aktivitas harian pilihan pemain hari ini (opsional agar save lama kompatibel). */
+  dailyTaskFocus?: { day: number; focusId: DailyTaskFocusId };
+  /** P4-05: status klaim tantangan aktivitas harian late game (opsional agar save lama kompatibel). */
+  dailyTaskChallenge?: { day: number; claimed?: boolean };
   seenExpansionReminders?: string[];
 }
 

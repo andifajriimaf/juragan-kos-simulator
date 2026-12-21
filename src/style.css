@@ -5244,6 +5244,198 @@ body.reduce-motion .phone-device.phone-rot-to-port {
   opacity: 0.85;
 }
 
+/* ── P4-01..P4-05: variasi, fokus, waktu kosong & tantangan tugas harian ── */
+.task-row-bonus {
+  font-size: calc(8.5px * var(--ui-text-scale));
+  font-weight: 700;
+  line-height: 1.2;
+  color: #b45309;
+  overflow-wrap: anywhere;
+}
+.task-idle-card {
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+.task-idle-title {
+  font-size: calc(10.5px * var(--ui-text-scale));
+  font-weight: 800;
+  line-height: 1.25;
+}
+.task-idle-detail {
+  margin-top: 2px;
+  font-size: calc(9.5px * var(--ui-text-scale));
+  line-height: 1.3;
+  opacity: 0.92;
+  overflow-wrap: anywhere;
+}
+.task-idle-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.task-idle-tag {
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: #dbeafe;
+  border: 1px solid #93c5fd;
+  font-size: calc(8.5px * var(--ui-text-scale));
+  font-weight: 700;
+  color: #1d4ed8;
+  white-space: nowrap;
+}
+.task-focus-card {
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+}
+.task-focus-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.task-focus-title {
+  font-size: calc(9.5px * var(--ui-text-scale));
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #92400e;
+}
+.task-focus-current {
+  font-size: calc(9.5px * var(--ui-text-scale));
+  font-weight: 800;
+  color: #b45309;
+  white-space: nowrap;
+}
+.task-focus-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.task-focus-chip {
+  padding: 4px 8px;
+  min-height: 30px;
+  border-radius: 99px;
+  border: 1px solid #fcd34d;
+  background: #ffffff;
+  color: #78350f;
+  font-size: calc(9.5px * var(--ui-text-scale));
+  font-weight: 700;
+  cursor: pointer;
+}
+.task-focus-chip.active {
+  background: #f59e0b;
+  border-color: #b45309;
+  color: #ffffff;
+}
+.task-focus-hint {
+  margin-top: 4px;
+  font-size: calc(8.8px * var(--ui-text-scale));
+  line-height: 1.25;
+  color: #92400e;
+  opacity: 0.9;
+  overflow-wrap: anywhere;
+}
+.task-extra-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.task-extra-title {
+  font-size: calc(8.8px * var(--ui-text-scale));
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #0f766e;
+}
+.task-extra-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid #a5b4fc;
+  background: #eef2ff;
+  color: #3730a3;
+}
+.task-extra-row.done {
+  background: #ecfdf5;
+  border-color: #86efac;
+  color: #166534;
+}
+.task-challenge-card {
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid #c4b5fd;
+  background: #f5f3ff;
+  color: #4c1d95;
+}
+.task-challenge-card.done {
+  border-color: #86efac;
+  background: #ecfdf5;
+  color: #166534;
+}
+.task-challenge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.task-challenge-title {
+  font-size: calc(10.5px * var(--ui-text-scale));
+  font-weight: 800;
+  line-height: 1.25;
+}
+.task-challenge-progress {
+  font-size: calc(10px * var(--ui-text-scale));
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.task-challenge-desc {
+  margin-top: 2px;
+  font-size: calc(9.3px * var(--ui-text-scale));
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+}
+.task-challenge-reward {
+  margin-top: 3px;
+  font-size: calc(8.8px * var(--ui-text-scale));
+  font-weight: 700;
+  opacity: 0.9;
+}
+.task-challenge-claim {
+  margin-top: 5px;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1px solid #7c3aed;
+  background: #7c3aed;
+  color: #ffffff;
+  font-size: calc(10px * var(--ui-text-scale));
+  font-weight: 800;
+  cursor: pointer;
+}
+.task-challenge-claimed {
+  display: inline-block;
+  margin-top: 5px;
+  font-size: calc(9.5px * var(--ui-text-scale));
+  font-weight: 800;
+  color: #15803d;
+}
+.task-challenge-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: calc(8.8px * var(--ui-text-scale));
+  opacity: 0.75;
+}
+
 /* ── Aplikasi Peta Kos di HP Juragan ───────────────────────── */
 .map-header {
   background: #0f766e;

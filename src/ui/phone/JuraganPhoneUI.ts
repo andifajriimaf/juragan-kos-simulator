@@ -7,6 +7,7 @@ import {
   GlobalUpgradeType,
   KosThemeId,
   LateGameInvestmentGoalId,
+  DailyTaskFocusId,
   RoomState,
   StaffId,
   WallPaintId,
@@ -116,6 +117,10 @@ export interface PhoneCallbacks {
   onFastTravel?: (targetId: FastTravelTargetId) => void;
   /** Ketuk baris tugas di aplikasi Tugas (langsung kerjakan / diarahkan ke lokasinya). */
   onTapDailyTask?: (taskId: DailyTaskId, roomId?: number) => void;
+  /** P4-03: pilih fokus target aktivitas harian (seimbang / bersih / sosial). */
+  onSelectDailyTaskFocus?: (focusId: DailyTaskFocusId) => void;
+  /** P4-05: klaim hadiah tantangan aktivitas harian late game. */
+  onClaimDailyTaskChallenge?: () => void;
   onClose: () => void;
 }
 

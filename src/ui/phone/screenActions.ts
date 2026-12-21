@@ -30,6 +30,7 @@ import {
 import type { BankSubTab } from './bankTab.ts';
 import type { FastTravelTargetId } from '../../game/core/kosMap.ts';
 import { isDailyTaskId } from '../../game/core/dailyTaskList.ts';
+import { isDailyTaskFocusId } from '../../game/core/dailyTaskVariety.ts';
 import { createTapDebounce } from '../../game/core/qaResilience.ts';
 import { getActiveRoomFilter, isRoomStatusFilter, setActiveRoomFilter } from '../modals/roomsModal.ts';
 
@@ -249,6 +250,24 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
 function handlePhoneTasksSection(ctx: PhoneClickCtx): boolean {
   const { host, pick, click } = ctx;
   // ── Tugas Harian ──
+  // P4-03: pilih fokus target aktivitas harian sesuai strategi pemain.
+  const focusBtn = pick('[data-task-focus]');
+  if (focusBtn) {
+    const focusId = focusBtn.dataset.taskFocus;
+    if (!isDailyTaskFocusId(focusId)) return true;
+    click();
+    host.cb.onSelectDailyTaskFocus?.(focusId);
+    host.render();
+    return true;
+  }
+  // P4-05: klaim hadiah tantangan aktivitas harian late game.
+  const claimChallenge = pick('[data-claim-daily-challenge]');
+  if (claimChallenge) {
+    click();
+    host.cb.onClaimDailyTaskChallenge?.();
+    host.render();
+    return true;
+  }
   const pin = pick('[data-pin-task]');
   if (pin && isDailyTaskId(pin.dataset.pinTask)) {
     click();

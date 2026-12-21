@@ -154,6 +154,7 @@ import { getContractPeriodText, scaleMonthlyRentForContract } from './game/econo
 import { DEFAULT_CAMERA_PRESET, isCameraDistancePreset } from './controls/cameraPresets';
 import { clearPhoneBadge, pushPhoneBadge } from './game/core/phoneBadge';
 import { DAILY_TASKS_ALL_DONE_TOAST, markDailyTasksCelebrated, shouldCelebrateDailyTasks } from './game/core/dailyTaskList';
+import { getDailyTaskChallenge, markDailyTaskChallengeClaimed } from './game/core/dailyTaskVariety';
 import {
   computeRoomRent,
   formatRp as formatRupiah,
@@ -1321,6 +1322,7 @@ class JuraganKosGame {
       buyOrEquipKosTheme: (themeId) => this.buyOrEquipKosTheme(themeId),
       buyYardDecor: (decorId) => this.buyYardDecor(decorId),
       claimWeeklyChallenge: () => this.claimWeeklyChallenge(),
+      claimDailyTaskChallenge: () => this.claimDailyTaskChallenge(),
       fulfillCommunityOrder: () => this.handleFulfillCommunityOrder(),
       claimAlbumMilestone: (milestoneId) => this.handleClaimAlbumMilestone(milestoneId),
       payLebaranThr: () => this.payLebaranThr(),
@@ -1661,6 +1663,34 @@ class JuraganKosGame {
     this.logBankTx(`Hadiah Target Mingguan #${wc.week}`, wc.rewardMoney, 'lainnya');
     sfx.playCash();
     this.toast(`Hadiah Mingguan diklaim: +${formatRupiah(wc.rewardMoney)} & +${wc.rewardRating.toFixed(2)}★!`);
+    this.syncAndSave();
+  }
+
+  /** P4-05: klaim hadiah tantangan aktivitas harian late game (sekali per hari). */
+  private claimDailyTaskChallenge() {
+    const challenge = getDailyTaskChallenge(this.state);
+    if (!challenge) return;
+    if (challenge.claimed) {
+      sfx.playClick();
+      this.toast('🏆 Tantangan harian hari ini sudah diklaim ✓');
+      return;
+    }
+    if (!challenge.done) {
+      sfx.playAlert();
+      this.toast(`🏆 Tantangan harian belum tuntas (${challenge.progress}/${challenge.def.target}).`, 'warn');
+      return;
+    }
+    const reward = this.scaleRewardByLevel(challenge.def.rewardBaseRp);
+    markDailyTaskChallengeClaimed(this.state);
+    this.state.money += reward;
+    this.state.totalEarned += reward;
+    this.logBankTx(`Tantangan Harian: ${challenge.def.title}`, reward, 'lainnya');
+    this.clampRating(challenge.def.rewardRating, 'satisfaction');
+    this.adjustReputation(3);
+    sfx.playCash();
+    this.toast(
+      `🏆 ${challenge.def.title} tuntas! +${formatRupiah(reward)} & +${challenge.def.rewardRating.toFixed(2)}★`
+    );
     this.syncAndSave();
   }
 

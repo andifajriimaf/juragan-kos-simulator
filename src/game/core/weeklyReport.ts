@@ -4,7 +4,7 @@
 // perubahan rating tiap hari bisa direkap. Murni tanpa DOM/Three.js.
 
 import type { BankTransaction, DailyReportSnapshot, GameState } from '../../types.ts';
-import { computeDailyTaskSummary } from './dailyTaskList.ts';
+import { computeDailyTaskSummary, type DailyTaskPlanState } from './dailyTaskList.ts';
 
 export const REPORT_DAYS = 7;
 /** Simpan cukup 8 minggu riwayat harian supaya save tetap ringan. */
@@ -47,16 +47,18 @@ export interface WeeklyReport {
 }
 
 export type WeeklyReportInput = Pick<GameState, 'day' | 'rating'> &
-  Partial<Pick<GameState, 'bankHistory' | 'dailyChores' | 'dailyReportHistory' | 'story'>>;
+  DailyTaskPlanState &
+  Partial<Pick<GameState, 'bankHistory' | 'dailyReportHistory'>>;
 
 export type DailyReportRecordInput = Pick<GameState, 'day' | 'rating' | 'dailyReportHistory'> &
-  Partial<Pick<GameState, 'dailyChores' | 'story' | 'bankHistory'>>;
+  DailyTaskPlanState &
+  Partial<Pick<GameState, 'bankHistory'>>;
 
 /** Catat ringkasan hari yang sedang berjalan saat ganti hari (idempoten per hari). */
 export function recordDailyReportSnapshot(state: DailyReportRecordInput): void {
   const day = Math.max(1, Math.floor(state.day));
   const list = (state.dailyReportHistory ??= []);
-  const summary = computeDailyTaskSummary({ day, dailyChores: state.dailyChores });
+  const summary = computeDailyTaskSummary({ ...state, day });
   const snapshot: DailyReportSnapshot = {
     day,
     tasksDone: summary.doneCount,
@@ -93,7 +95,7 @@ export function buildWeeklyReport(state: WeeklyReportInput, weekOffset = 0): Wee
   const history = state.dailyReportHistory ?? [];
   for (let i = 0; i < history.length; i++) snapByDay.set(history[i].day, history[i]);
 
-  const taskSummary = computeDailyTaskSummary({ day, dailyChores: state.dailyChores });
+  const taskSummary = computeDailyTaskSummary({ ...state, day });
   const todayTasks = taskSummary.doneCount;
   const tasksTotal = taskSummary.total || 4;
   const todayComplaints = state.story?.complaintsResolvedCount ?? 0;

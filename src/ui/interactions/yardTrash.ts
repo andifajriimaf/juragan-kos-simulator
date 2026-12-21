@@ -5,6 +5,7 @@
 import type { GameState, RoomState } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import { markWeedPulled } from '../../game/core/weedRegrow.ts';
+import { getDailyTaskBonusPct } from '../../game/core/dailyTaskVariety.ts';
 import { sfx } from '../../audio/index.ts';
 import type { BankTxCategory } from './lotAndBanner.ts';
 
@@ -129,12 +130,15 @@ export function performYardChoreInteraction(host: YardTrashHost): void {
     );
     return;
   }
-  const chorePay = host.scaleRewardByLevel(2_500);
+  const choreBonusPct = getDailyTaskBonusPct(st, isMorning ? 'sweep' : 'water');
+  const baseChorePay = host.scaleRewardByLevel(2_500);
+  const chorePay = baseChorePay + Math.round((baseChorePay * choreBonusPct) / 100);
   const coinPay = host.scaleRewardByLevel(2_500);
   const choreTitle = isMorning ? '🧹 Sapu Halaman Pagi' : '🌿 Siram Tanaman & Rapikan Teras';
+  const bonusNote = choreBonusPct > 0 ? ` · bonus tugas +${choreBonusPct}%` : '';
   const choreDesc = isMorning
-    ? `Usap untuk menyapu daun, debu & sampah di halaman pagi (+${formatRupiah(chorePay)} & +0,08★ Rating)!`
-    : `Siram 3 tanaman sampai tanah lembap, rapikan teras & bersihkan sampah halaman (+${formatRupiah(chorePay)} & +0,08★ Rating)!`;
+    ? `Usap untuk menyapu daun, debu & sampah di halaman pagi (+${formatRupiah(chorePay)}${bonusNote} & +0,08★ Rating)!`
+    : `Siram 3 tanaman sampai tanah lembap, rapikan teras & bersihkan sampah halaman (+${formatRupiah(chorePay)}${bonusNote} & +0,08★ Rating)!`;
   const onChoreDone = () => {
       if (isMorning) chores.sweptMorning = true;
       else chores.wateredAfternoon = true;
@@ -174,8 +178,8 @@ export function performYardChoreInteraction(host: YardTrashHost): void {
       const trashNote = clearedYard > 0 ? ` (${clearedYard} sampah halaman ikut bersih!)` : '';
       host.toast(
         isMorning
-          ? `Halaman kinclong!${trashNote} +${formatRupiah(reward)}, +0,08★ Rating & semua penghuni makin betah!`
-          : `Tanaman segar & teras rapi!${trashNote} +${formatRupiah(reward)}, +0,08★ Rating & kepuasan penghuni naik!`
+          ? `Halaman kinclong!${trashNote} +${formatRupiah(reward)}${bonusNote}, +0,08★ Rating & semua penghuni makin betah!`
+          : `Tanaman segar & teras rapi!${trashNote} +${formatRupiah(reward)}${bonusNote}, +0,08★ Rating & kepuasan penghuni naik!`
       );
       host.syncAndSave();
   };
