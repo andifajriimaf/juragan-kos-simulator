@@ -1,3 +1,4 @@
+import { renderBreakdown } from './hubViews.ts';
 // Layar aplikasi Laporan di HP Juragan: header biru tua "Laporan Minggu Ini"
 // dengan tombol panah minggu di kanan, kartu ringkasan pemasukan/pengeluaran +
 // statistik minggu, lalu daftar baris hari (pemasukan, pengeluaran, tugas harian).
@@ -72,6 +73,7 @@ export function renderReportTab(st: GameState, view: ReportTabView): string {
         </div>
       </div>
       <div class="phone-scroll-body phone-clean-body report-body">
+        ${renderBreakdown(st, report.startDay, lastDayInView)}
         <div class="report-summary-card">
           <div class="report-summary-top">
             <span class="report-summary-lbl">Ringkasan 7 Hari</span>

@@ -136,6 +136,8 @@ export interface BankTransaction {
 export interface DailyReportSnapshot {
   day: number;
   tasksDone: number;
+  completedTaskIds?: string[];
+  taskReceipts?: { title: string; amount: number }[];
   /** Capaian kumulatif keluhan tuntas saat hari itu berakhir. */
   complaintsTotal: number;
   /** Rating kos saat hari itu berakhir. */

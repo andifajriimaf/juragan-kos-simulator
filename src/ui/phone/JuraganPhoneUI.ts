@@ -1,3 +1,6 @@
+import { filterPhoneRows } from './hubFilters.ts';
+import { visitApp } from './hubData.ts';
+import { renderBusiness, renderGuide, renderNotices } from './hubViews.ts';
 import {
   FurnitureType,
   GameState,
@@ -29,7 +32,7 @@ import { renderKosThemeApp, renderRenovasiApp, renderShopTab, renderStaffApp, ty
 import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
 import { isPhoneTheme, PHONE_THEME_KEY, renderPhoneThemeTab, type PhoneTheme } from './themeTab.ts';
 
-export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'tugas' | 'laporan' | 'cuaca' | 'peta' | 'rooms' | 'billing' | 'bank' | 'keuangan' | 'shop' | 'renovasi' | 'tema_kos' | 'staf' | 'rival' | 'theme';
+export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'tugas' | 'laporan' | 'cuaca' | 'peta' | 'rooms' | 'billing' | 'bank' | 'keuangan' | 'shop' | 'renovasi' | 'tema_kos' | 'staf' | 'rival' | 'theme' | 'usaha' | 'panduan' | 'notices';
 export type { ShopCategoryTab };
 import type { ShopCategoryTab } from './shopTab.ts';
 
@@ -51,6 +54,8 @@ export function isLandscapePhoneTab(tab: PhoneAppTab): boolean {
 export { makeUniqueNpcAvatar };
 
 export interface PhoneCallbacks {
+  onSettings?: () => void;
+  phoneNotices?: () => readonly {level: string; message: string}[];
   onResolvePaidComplaint: (roomIndex: number) => void;
   onClaimWishReward: (roomIndex: number) => void;
   onOpenShop: () => void;
@@ -104,7 +109,7 @@ export interface PhoneCallbacks {
   /** Lompat cepat (fast travel) dari Peta Kos ke titik strategis. */
   onFastTravel?: (targetId: FastTravelTargetId) => void;
   /** Ketuk baris tugas di aplikasi Tugas (langsung kerjakan / diarahkan ke lokasinya). */
-  onTapDailyTask?: (taskId: DailyTaskId) => void;
+  onTapDailyTask?: (taskId: DailyTaskId, roomId?: number) => void;
   onClose: () => void;
 }
 
@@ -189,6 +194,11 @@ export class JuraganPhoneUI {
     // Satu listener untuk seluruh isi layar HP (event delegation).
     // Render cukup mengganti innerHTML, jadi tidak ada listener baru tiap render.
     this.screenEl.addEventListener('click', (e) => this.handleScreenClick(e), { signal: this.abort.signal });
+    this.screenEl.addEventListener('input', e => {
+      if (this.state && e.target instanceof HTMLElement && e.target.matches('[data-hp-filter]')) {
+        filterPhoneRows(this.screenEl, this.state);
+      }
+    }, { signal: this.abort.signal });
     this.screenEl.addEventListener('change', (e) => {
       const target = e.target;
       if (target instanceof HTMLSelectElement && target.id === 'phone-shop-room-select') {
@@ -214,6 +224,10 @@ export class JuraganPhoneUI {
   }
 
   public open(state: GameState, tab: PhoneAppTab = 'home') {
+    if (this.state !== state) {
+      this.scrollPositions.clear();
+      this.lastRenderKey = null;
+    }
     this.state = state;
     this.activeTab = tab;
     this.activeWaMsgId = null;
@@ -240,6 +254,7 @@ export class JuraganPhoneUI {
     this.cb.onClose();
   }
 
+  private readonly scrollPositions = new Map<string, [number, number]>();
   private lastRenderKey: string | null = null;
   private wasLandscapeApp = false;
 
@@ -287,14 +302,16 @@ export class JuraganPhoneUI {
     const st = this.state;
     if (!st) return;
 
-    // Pertahankan posisi scroll & angka cicilan hanya jika masih di tab & sub-tab yang sama;
-    // setiap pindah aplikasi / kategori / sub-tab otomatis kembali ke paling atas.
     const renderKey = this.getRenderKey();
     const sameView = this.lastRenderKey === renderKey;
-    const prevScreenScroll = sameView ? this.screenEl.scrollTop : 0;
-    const prevBodyScroll = sameView
-      ? (this.screenEl.querySelector<HTMLElement>('.phone-scroll-body, .phone-shop-body')?.scrollTop ?? 0)
-      : 0;
+    const filters = new Map<string, string>();
+    if (sameView) this.screenEl.querySelectorAll<HTMLInputElement>('[data-hp-filter]').forEach(el => filters.set(el.dataset.hpFilter!, el.value));
+    const prevScreenScroll = this.screenEl.scrollTop;
+    const prevBodyScroll = this.screenEl.querySelector<HTMLElement>('.phone-scroll-body, .phone-shop-body')?.scrollTop ?? 0;
+    if (this.lastRenderKey && !sameView) {
+      this.scrollPositions.set(this.lastRenderKey, [prevScreenScroll, prevBodyScroll]);
+      if (this.scrollPositions.size > 64) this.scrollPositions.delete(this.scrollPositions.keys().next().value!);
+    }
     const prevInst = sameView
       ? (document.getElementById('phone-installment-input') as HTMLInputElement | null)
       : null;
@@ -311,7 +328,14 @@ export class JuraganPhoneUI {
       this.syncPhoneOrientation(this.lastRenderKey !== null);
     }
 
-    if (this.activeTab === 'theme') {
+    visitApp(st, this.activeTab);
+    if (this.activeTab === 'usaha') {
+      this.screenEl.innerHTML = renderBusiness(st);
+    } else if (this.activeTab === 'panduan') {
+      this.screenEl.innerHTML = renderGuide();
+    } else if (this.activeTab === 'notices') {
+      this.screenEl.innerHTML = renderNotices(this.cb.phoneNotices?.() ?? []);
+    } else if (this.activeTab === 'theme') {
       this.screenEl.innerHTML = renderPhoneThemeTab(this.phoneTheme);
     } else if (this.activeTab === 'home') {
       this.screenEl.innerHTML = renderHomeTab(st, {
@@ -420,6 +444,12 @@ export class JuraganPhoneUI {
       }
     }
 
+    if (filters.size) {
+      this.screenEl.querySelectorAll<HTMLInputElement>('[data-hp-filter]').forEach(el => {
+        el.value = filters.get(el.dataset.hpFilter!) ?? '';
+      });
+      filterPhoneRows(this.screenEl, st);
+    }
     this.lastRenderKey = renderKey;
 
     if (sameView) {
@@ -445,10 +475,11 @@ export class JuraganPhoneUI {
         }
       }
     } else {
-      this.screenEl.scrollTop = 0;
+      const saved = this.scrollPositions.get(renderKey);
+      this.screenEl.scrollTop = saved?.[0] ?? 0;
       if (!(this.activeTab === 'wa' && this.activeWaMsgId)) {
         const nextBody = this.screenEl.querySelector<HTMLElement>('.phone-scroll-body, .phone-shop-body');
-        if (nextBody) nextBody.scrollTop = 0;
+        if (nextBody) nextBody.scrollTop = saved?.[1] ?? 0;
       }
     }
   }

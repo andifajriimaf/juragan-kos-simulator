@@ -8,7 +8,8 @@ import { buildRecentTaskHistory, computeDailyTaskSummary } from '../../game/core
 import { getCommunityOrderProgress } from '../../game/sideZone/communityOrderRules.ts';
 import { GARDEN_CROPS } from '../../game/sideZone/gardenRules.ts';
 import { getCollectionBookSummary } from '../../story/collectionBook.ts';
-import { ensureStoryProgress } from '../../story/story.ts';
+import { activePin, coffeeRooms, taskStep, rewardForLevel } from '../../game/core/questAgenda.ts';
+import { getActiveChapter, ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
 
 function renderTaskHistory(st: GameState): string {
@@ -43,26 +44,53 @@ function renderTaskHistory(st: GameState): string {
 /** HTML layar Tugas Harian di HP Juragan. */
 export function renderTasksTab(st: GameState): string {
   const summary = computeDailyTaskSummary(st);
+  const pin = activePin(st);
+  const coffee = coffeeRooms(st);
+  const chapter = getActiveChapter(st);
+  const wc = st.weeklyChallenge;
+  const complaints = (st.rooms ?? []).map(r => {
+    const t = r.tenant;
+    const c = t?.complaint;
+    if (!t || !c || c.resolved) return '';
+    return `<p><b>${escapeHtml(t.name)} · Kamar ${r.id}</b><br>${escapeHtml(c.message)}
+      <br>Hadiah ${formatRp(c.rewardMoney)}${c.repairCost ? ' · Biaya ' + formatRp(c.repairCost) : ''}</p>`;
+  }).join('');
+  const history = buildRecentTaskHistory(st).filter(d=>d.hasData && !d.isToday).reverse().map(d=>{
+    const snap = st.dailyReportHistory?.find(s=>s.day===d.day);
+    if (!snap?.completedTaskIds) return `<p>Hari ${d.day} · ${d.done}/${d.total} · Detail belum tercatat</p>`;
+    const lines = summary.tasks.map(t=>t.title + (snap.completedTaskIds!.includes(t.id) ? ' ✓' : ' · Terlewat'));
+    const receipts = (snap.taskReceipts ?? []).map(tx=>escapeHtml(tx.title)+' +'+formatRp(tx.amount));
+    return `<p><b>Hari ${d.day}</b><br>${[...lines,...receipts].join('<br>')}</p>`;
+  }).join('');
   const rows = summary.tasks
     .map((task) => {
+      const pinned = pin?.id === task.id;
+      const step = taskStep(st,task.id,pinned ? pin?.room : undefined);
+      const recipient = task.id === 'coffee' && step.room != null ? 'data-target-room="' + step.room + '"' : '';
+      const track = task.done || step.status === 'Terlewat' || step.status === 'Terkunci' ? '' :
+        `<button type="button" data-pin-task="${task.id}" ${recipient} aria-pressed="${pinned}">${pinned?'Berhenti melacak':'Lacak'}</button>`;
+      const people = task.id === 'coffee' && !task.done && coffee.length ? `
+        <details><summary>Pilih penghuni · kepuasan terendah dulu</summary>
+        ${coffee.map(r=>`<div class="hp-tools"><button data-task="coffee" data-target-room="${r.id}">${escapeHtml(r.tenant!.name)} · ${r.id} · ${Math.round(r.tenant!.satisfaction ?? 72)}%</button>
+          <button data-pin-task="coffee" data-target-room="${r.id}">${pinned && step.room===r.id?'Berhenti melacak':'Lacak'}</button></div>`).join('')}</details>` : '';
       const cls = task.done ? 'task-row done' : 'task-row';
       const checkCls = task.done ? 'task-row-check done' : 'task-row-check';
       return `
-        <button type="button" class="${cls}" data-task="${task.id}" aria-pressed="${task.done ? 'true' : 'false'}">
+        <button type="button" class="${cls}" data-task="${task.id}" ${recipient} aria-pressed="${task.done ? 'true' : 'false'}">
           <span class="task-row-ico" aria-hidden="true">${task.icon}</span>
           <span class="task-row-copy">
             <span class="task-row-title">${task.title}</span>
-            <span class="task-row-hint">${task.hint}</span>
+            <span class="task-row-hint">${step.status} · ${escapeHtml(step.hint)}${!task.done && (task.id==='sweep'||task.id==='water') && step.status!=='Terlewat' ? ' · Dasar ' + formatRp(rewardForLevel(2500, chapter?.id ?? 6)) + ' + bonus bila ada sampah' : ''}</span>
           </span>
           <span class="${checkCls}" aria-hidden="true">✓</span>
-        </button>`;
+        </button><div class="hp-tools">${track}${people}</div>`;
     })
     .join('');
   return `
       <div class="phone-app-header task-header">
         <div class="phone-header-copy phone-header-summary">
           <div>
-            <div class="wa-chat-name">Tugas Hari Ini</div>
+            <div class="wa-chat-name">Agenda · Tugas Hari Ini</div>
             <div class="wa-chat-sub">${summary.doneCount}/${summary.total} tugas selesai</div>
           </div>
           <span class="task-percent">${summary.percent}%</span>
@@ -74,9 +102,21 @@ export function renderTasksTab(st: GameState): string {
             <span style="width:${summary.percent}%"></span>
           </div>
         </div>
-        <div class="task-list">${rows}</div>
+        <div class="task-list task-agenda">${rows}</div>
+        ${pin ? '<button data-app="peta" class="hp-card">📌 Buka Peta Kos</button>' : ''}
+        <details class="hp-card"><summary>Cerita utama</summary>
+        ${chapter ? `<h4>Bab ${chapter.id} · ${escapeHtml(chapter.title)}</h4>
+          <p>${escapeHtml(chapter.objectiveLabel)}</p>
+          ${chapter.missions.map(m=>`<p>${m.isDone(st)?'✓':'○'} ${escapeHtml(m.label)} · ${escapeHtml(m.progressText(st))}</p>`).join('')}
+          Hadiah bab · ${formatRp(chapter.rewardMoney)} · +${chapter.rewardRating}★` : 'Semua bab telah tuntas.'}</details>
+        <details class="hp-card"><summary>Sampingan · Keluhan penghuni</summary>
+          ${complaints || 'Tidak ada keluhan aktif.'}<button class="hp-card" data-app="wa">Buka WhatsApp</button></details>
+        <details class="hp-card"><summary>Tantangan mingguan</summary>
+          ${wc ? `<p>${escapeHtml(wc.title)} · ${wc.progress}/${wc.target}</p>Hadiah · ${escapeHtml(wc.rewardLabel)}
+            ${wc.claimed ? ' · Sudah diklaim' : wc.progress>=wc.target ? '<button id="phone-claim-weekly" class="hp-card">Klaim hadiah</button>' : ' · Selesaikan target dulu'}` : 'Belum ada tantangan aktif.'}</details>
         ${renderCommunityOrderCard(st)}
         ${renderTaskHistory(st)}
+        <details class="hp-card"><summary>Rincian riwayat harian</summary>${history || "Selesaikan satu hari untuk melihat riwayat."}</details>
         ${renderCollectionAlbumCard(st)}
       </div>
     `;

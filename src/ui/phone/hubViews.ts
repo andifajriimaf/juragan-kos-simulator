@@ -1,0 +1,61 @@
+import type { GameState, FurnitureType } from '../../types.ts';
+import { formatRp, FURNITURE_CATALOG } from '../../data/data.ts';
+import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
+import { supplyPackCost } from '../../game/economy/supplyService.ts';
+import { escapeHtml } from '../html.ts';
+import { businessSummary } from './hubData.ts';
+import { PHONE_GUIDE_STEPS } from './homeTab.ts';
+
+function page(title: string, html: string) {
+  return `<div class="phone-app-header rooms-header"><strong>${title}</strong></div>
+    <div class="phone-scroll-body phone-clean-body hp-hub">${html}</div>`;
+}
+
+export function renderGuide() {
+  return page('Panduan Juragan', PHONE_GUIDE_STEPS.map(step =>
+    `<button class="hp-card" data-app="${step.appId}"><strong>${escapeHtml(step.title)}</strong>
+      <span>${escapeHtml(step.desc)}</span></button>`).join(''));
+}
+
+export function renderNotices(rows: readonly {level: string; message: string}[]) {
+  return page('Notifikasi', `<p>Riwayat notifikasi sesi ini</p>
+    ${rows.map(n => `<div class="hp-card"><strong>${escapeHtml(n.level)}</strong>
+      <span>${escapeHtml(n.message)}</span></div>`).join('') || '<p>Belum ada kabar.</p>'}
+    <button data-app="billing">Tagihan</button> <button data-app="wa">WhatsApp</button>`);
+}
+
+export function renderBusiness(st: GameState) {
+  const cost = st.testMode ? 0 : supplyPackCost('laundry', !!st.story?.ucokCourierActive);
+  const stock = st.risk?.laundrySupplies ?? 0;
+  const machines = st.laundry?.machines ?? [];
+  const laundry = (st.sideBusiness === 'laundry' || st.laundry) ? `
+    <div class="hp-card"><strong>Laundry · ${st.laundry?.customers.length ?? 0} pelanggan</strong>
+    <span>Mesin aktif ${machines.filter(m => m.status !== 'idle').length}/${machines.length} · Mbak Rini ${st.laundryStaffHired ? 'direkrut' : 'belum direkrut'}</span>
+    ${machines.map((m,i) => `<span>Mesin ${i+1} · kondisi ${Math.round(m.condition ?? 100)}%</span>`).join('')}
+    <span>Deterjen untuk ${stock} pakaian${stock < 8 ? ' · Stok menipis' : ''}</span>
+    <button id="phone-buy-supplies">Beli stok +${ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits} · ${formatRp(cost)}</button></div>`
+    : '<button data-app="renovasi">Lihat renovasi Laundry</button>';
+  return page('Usaha Saya', `${laundry}
+    <div class="hp-card"><strong>Kios Teras</strong><span>Galon · ${st.galonStock ?? '—'}</span>
+    <span>Kuota token · ${st.tokenQuota == null ? '—' : formatRp(st.tokenQuota)}</span></div>
+    <button data-app="staf">Staf Kos</button> <button data-app="peta">Peta</button>
+    <button data-app="laporan">Laporan</button>`);
+}
+
+export function renderBreakdown(st: GameState, start: number, end: number) {
+  const groups = businessSummary((st.bankHistory ?? []).filter(tx => tx.day >= start && tx.day <= end));
+  return `<details class="hp-card"><summary>Arus kas usaha · Hari ${start}–${end}</summary>
+    ${groups.map(g => `<p><b>${g.name}</b> · Masuk ${formatRp(g.masuk)} · Keluar ${formatRp(g.keluar)} · Selisih ${formatRp(g.masuk-g.keluar)}</p>`).join('') || '<p>Belum ada transaksi usaha.</p>'}
+    <small>Estimasi dari kategori dan judul mutasi tersimpan. Belanja hanya mencakup stok deterjen. Biaya bersama belum dibagi.</small></details>`;
+}
+
+export function maintenance(st: GameState) {
+  return `<details class="hp-card hp-care"><summary>Perawatan kos · Kondisi fasilitas</summary>
+    ${st.rooms.map(room => {
+      const parts = (Object.keys(room.furniture) as FurnitureType[]).filter(k => room.furniture[k]).map(k => {
+        const name = FURNITURE_CATALOG.find(f => f.id === k)?.name ?? k;
+        return escapeHtml(name) + ' ' + Math.round(room.furnitureCondition?.[k] ?? 100) + '%';
+      });
+      return `<p><b>Kamar ${room.id}</b> · ${room.lampBroken ? 'Lampu mati' : 'Lampu OK'}<br>${parts.join(' · ')}</p>`;
+    }).join('')}<small>Gunakan tombol servis pada daftar kamar untuk barang rusak.</small></details>`;
+}
