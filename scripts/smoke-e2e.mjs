@@ -131,6 +131,27 @@ class CdpClient {
     throw new Error(`Timeout menunggu kondisi: ${label}`);
   }
 
+  /**
+   * Navigasi ke URL baru. Chrome bisa mengganti proses target saat navigasi lintas-origin
+   * (about:blank → http) sehingga balasan CDP berupa -32000 "Inspected target navigated or
+   * closed"; halamannya tetap berpindah, jadi balasan itu diabaikan dan kondisi ditunggu saja.
+   */
+  async navigate(url) {
+    try {
+      await this.send('Page.navigate', { url });
+    } catch (err) {
+      if (!String(err).includes('navigated or closed')) throw err;
+    }
+  }
+
+  async reload() {
+    try {
+      await this.send('Page.reload', { ignoreCache: true });
+    } catch (err) {
+      if (!String(err).includes('navigated or closed')) throw err;
+    }
+  }
+
   async click(selector, label = selector) {
     await this.waitFor(
       `(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el || el.closest('.hidden')) return false; const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0; })()`,
@@ -295,6 +316,10 @@ async function run() {
         '--use-angle=swiftshader',
         '--enable-webgl',
         '--ignore-gpu-blocklist',
+        // Cegah rAF/timer di-throttle saat jendela headless tidak aktif (boot game bergantung rAF).
+        '--disable-background-timer-throttling',
+        '--disable-renderer-backgrounding',
+        '--disable-backgrounding-occluded-windows',
         `--remote-debugging-port=${cdpPort}`,
         `--window-size=${VIEWPORT.width},${VIEWPORT.height}`,
         `--user-data-dir=${userDataDir}`,
@@ -308,6 +333,11 @@ async function run() {
     await cdp.send('Runtime.enable');
     await cdp.send('Network.enable');
     await cdp.send('Network.setBypassServiceWorker', { bypass: true });
+    try {
+      await cdp.send('Page.bringToFront');
+    } catch {
+      // headless lama tidak selalu mendukung bringToFront
+    }
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: VIEWPORT.width,
       height: VIEWPORT.height,
@@ -329,10 +359,19 @@ async function run() {
 
     // --- CHECK 1: ?selftest=1 & WebGL Canvas ---
     console.log('[3/6] Cek ?selftest=1, WebGL glError === 0, & kanvas 3D tidak hitam...');
-    await cdp.send('Page.navigate', { url: `${baseUrl}/?selftest=1` });
     // Runner CI (SwiftShader, CPU bersama) bisa butuh puluhan detik untuk membangun dunia 3D
-    // dan memuat GLB, jadi kanvas diberi waktu lega sebelum dinyatakan gagal.
-    await cdp.waitFor(`document.querySelector('#game-container canvas') !== null`, 'canvas 3D termuat', 60_000);
+    // dan memuat GLB; kalau percobaan pertama macet, muat ulang halaman sekali lagi.
+    for (let attempt = 1; ; attempt++) {
+      await cdp.navigate(`${baseUrl}/?selftest=1`);
+      try {
+        await cdp.waitFor(`document.querySelector('#game-container canvas') !== null`, 'canvas 3D termuat', 60_000);
+        break;
+      } catch (err) {
+        if (attempt >= 2) throw err;
+        console.warn(`      ⚠ Percobaan ${attempt} memuat kanvas 3D gagal (${err.message}) — muat ulang sekali lagi...`);
+        await sleep(1000);
+      }
+    }
     let selfTestSummary = { passCount: 0, failCount: 0 };
     // Boot di runner CI (SwiftShader) bisa jauh lebih lambat dari mesin lokal, jadi beri
     // waktu lebih dan pakai toast "Self-test lolos semua (N cek)" sebagai cadangan bila
@@ -368,7 +407,7 @@ async function run() {
     // --- CHECK 2: Start Game Baru → Intro → Masuk Halaman Kos Utama ---
     console.log('[4/6] Uji alur Start Game Baru → Intro → Halaman Kos utama...');
     await cdp.eval(`localStorage.clear()`);
-    await cdp.send('Page.navigate', { url: baseUrl });
+    await cdp.navigate(baseUrl);
     await cdp.waitFor(
       `(() => { const el = document.getElementById('btn-play'); return el && !el.closest('.hidden'); })()`,
       'tombol Mulai di Layar Judul',
@@ -509,7 +548,7 @@ async function run() {
     }
 
     // Muat ulang halaman dan verifikasi save tetap utuh & tombol Lanjutkan muncul
-    await cdp.send('Page.reload', { ignoreCache: true });
+    await cdp.reload();
     await cdp.waitFor(
       `(() => { const el = document.getElementById('btn-play'); return el && !el.closest('.hidden'); })()`,
       'Layar Judul muncul kembali setelah reload',
