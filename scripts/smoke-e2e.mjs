@@ -421,15 +421,24 @@ async function run() {
     console.log('[4/6] Uji alur Start Game Baru → Intro → Halaman Kos utama...');
     await cdp.eval(`localStorage.clear()`);
     await cdp.navigate(baseUrl);
+    // Tombol Mulai sudah ada di HTML statis, jadi tunggu kanvas 3D (tanda game selesai init
+    // dan handler tombol sudah terpasang) sebelum mengklik — kalau tidak, klik bisa hilang.
     await cdp.waitFor(
-      `(() => { const el = document.getElementById('btn-play'); return el && !el.closest('.hidden'); })()`,
+      `(() => { const el = document.getElementById('btn-play'); const canvas = document.querySelector('#game-container canvas'); return Boolean(canvas) && el && !el.closest('.hidden'); })()`,
       'tombol Mulai di Layar Judul',
-      30_000
+      60_000
     );
     await cdp.click('#btn-play', 'Mulai Bermain');
 
-    // Jika Character Creator muncul, klik konfirmasi
-    await sleep(500);
+    // Tunggu layar berikutnya: Character Creator (pemain baru) atau langsung modal intro Hari 1.
+    await cdp.waitFor(
+      `(() => {
+        const vis = (id) => { const el = document.getElementById(id); if (!el || el.closest('.hidden')) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+        return vis('btn-creator-confirm') || vis('btn-start-intro-walk');
+      })()`,
+      'Character Creator atau surat pengantar Intro',
+      30_000
+    );
     const hasCreatorConfirm = await cdp.eval(
       `(() => { const el = document.getElementById('btn-creator-confirm'); if (!el || el.closest('.hidden')) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`
     );
