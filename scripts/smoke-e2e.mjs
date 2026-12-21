@@ -330,7 +330,9 @@ async function run() {
     // --- CHECK 1: ?selftest=1 & WebGL Canvas ---
     console.log('[3/6] Cek ?selftest=1, WebGL glError === 0, & kanvas 3D tidak hitam...');
     await cdp.send('Page.navigate', { url: `${baseUrl}/?selftest=1` });
-    await cdp.waitFor(`document.querySelector('#game-container canvas') !== null`, 'canvas 3D termuat', 20_000);
+    // Runner CI (SwiftShader, CPU bersama) bisa butuh puluhan detik untuk membangun dunia 3D
+    // dan memuat GLB, jadi kanvas diberi waktu lega sebelum dinyatakan gagal.
+    await cdp.waitFor(`document.querySelector('#game-container canvas') !== null`, 'canvas 3D termuat', 60_000);
     let selfTestSummary = { passCount: 0, failCount: 0 };
     // Boot di runner CI (SwiftShader) bisa jauh lebih lambat dari mesin lokal, jadi beri
     // waktu lebih dan pakai toast "Self-test lolos semua (N cek)" sebagai cadangan bila
