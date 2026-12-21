@@ -23,6 +23,8 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
       label: `Terima uang sewa ${getContractShortLabel(t.contractType)} (+${formatRupiah(totalRentWithHarmony)}${harmonyBonus > 0 ? ', incl. Harmoni +5%' : ''})`,
       tone: 'success',
       onSelect: () => {
+        // Idempotensi: klik kedua (spam/double-tap) tidak boleh menerima sewa dua kali.
+        if (t.rentStatus !== 'due') return;
         t.rentStatus = 'paid';
         host.recordWeeklyProgress('collect_rent', 1);
         t.missedPayments = 0;
@@ -66,6 +68,8 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
           sublabel: qOpt.description,
           tone: 'primary',
           onSelect: () => {
+            // Idempotensi: perpanjangan hanya sekali per tagihan jatuh tempo.
+            if (t.rentStatus !== 'due') return;
             t.contractType = 'quarterly';
             t.agreedRent = qOpt.cycleRent;
             t.rentStatus = 'paid';
@@ -98,6 +102,8 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
         sublabel: 'Kepuasan tetap · Kalau besok tidak bayar, dia dipersilakan keluar',
         tone: 'primary',
         onSelect: () => {
+          // Idempotensi: janji tempo/cicilan hanya diberikan sekali per hari.
+          if (t.politePayDay && t.politePayDay >= st.day) return;
           const delay = politePayDelayDays(Math.random());
           t.politePayDay = st.day + delay;
           t.politeEvictOnMiss = true;
@@ -140,6 +146,8 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
       sublabel: `${alreadyGivenGrace ? `Sudah diberi tempo s/d Hari ${t.politePayDay} · ` : ''}Rating ${cc.forceRatingPenalty}★ · Kepuasan turun drastis${isSensitive ? ' (Sensitif: arc bisa gagal!)' : isBandel ? ' (Bandel: kapok telat)' : ''}`,
       tone: 'danger',
       onSelect: () => {
+        // Idempotensi: tagih paksa hanya sekali per status nunggak.
+        if (t.rentStatus !== 'late') return;
         t.rentStatus = 'paid';
         host.recordWeeklyProgress('collect_rent', 1);
         t.missedPayments = 0;

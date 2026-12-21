@@ -46,6 +46,13 @@ export class NpcDialogueUI {
   private isOpen = false;
   private onCloseCb: (() => void) | null = null;
   private typingTimer = 0;
+  /**
+   * Kunci klik-ganda: `close()` hanya menambah `.hidden`, tombol pilihan tetap menempel di DOM,
+   * jadi dua event klik dari satu ketukan cepat masih bisa memicu `onSelect()` dua kali
+   * (mis. terima sewa dua kali). Semua aksi pilihan dikunci sejenak per ketukan.
+   */
+  private lastChoiceAt = 0;
+  private static readonly CHOICE_REENTRY_GUARD_MS = 250;
   private fullText = '';
 
   constructor() {
@@ -127,6 +134,7 @@ export class NpcDialogueUI {
     }
 
     this.choicesEl.innerHTML = '';
+    this.lastChoiceAt = 0;
     cfg.choices.forEach((choice) => {
       const btn = document.createElement('button');
       btn.className = `rpg-choice-btn tone-${choice.tone ?? 'default'}`;
@@ -138,10 +146,14 @@ export class NpcDialogueUI {
           ${choice.sublabel ? `<span class="rpg-choice-sub">${choice.sublabel}</span>` : ''}
         </span>
       `;
+      let consumed = false;
       btn.addEventListener('click', () => {
-        if (!choice.disabled) {
-          choice.onSelect();
-        }
+        if (choice.disabled || consumed) return;
+        const now = performance.now();
+        if (now - this.lastChoiceAt < NpcDialogueUI.CHOICE_REENTRY_GUARD_MS) return;
+        consumed = true;
+        this.lastChoiceAt = now;
+        choice.onSelect();
       });
       this.choicesEl.appendChild(btn);
     });
