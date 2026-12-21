@@ -149,7 +149,7 @@ export interface PhoneCallbacksHost {
 }
 
 /** Ketuk baris Tugas Harian: langsung kerjakan atau arahkan ke lokasinya. */
-function handleDailyTaskTap(host: PhoneCallbacksHost, taskId: DailyTaskId): void {
+function handleDailyTaskTap(host: PhoneCallbacksHost, taskId: DailyTaskId, roomId?: number): void {
   const st = host.state;
   const chores = host.ensureDailyChores();
   if (taskId === 'sweep') {
@@ -188,7 +188,7 @@ function handleDailyTaskTap(host: PhoneCallbacksHost, taskId: DailyTaskId): void
       host.toast('Traktir kopi hangat hari ini sudah beres ✓');
       return;
     }
-    const roomIdx = st.rooms.findIndex((r) => Boolean(r.tenant));
+    const roomIdx = st.rooms.findIndex((r) => Boolean(r.tenant) && (roomId == null || r.id === roomId));
     if (roomIdx < 0) {
       sfx.playAlert();
       host.toast('Belum ada penghuni — isi kamar dulu buat traktir kopi hangat.', 'warn');
@@ -221,13 +221,10 @@ function handleDailyTaskTap(host: PhoneCallbacksHost, taskId: DailyTaskId): void
     return;
   }
   if (order.placedAtDoor) {
-    host.closePhone();
-    sfx.playClick();
-    host.toast(
-      `Paket sudah di depan pintu Kamar ${room?.id ?? order.roomIndex + 101} — buka HP → WA buat kabari ${order.tenantName}.`
-    );
+    host.openPhone('wa');
     return;
-  }  host.closePhone();
+  }
+  host.closePhone();
   if (room?.tenant) host.openTenantModal(order.roomIndex);
   else host.toast(`Antar ${order.itemLabel} ke Kamar ${room?.id ?? order.roomIndex + 101}.`, 'warn');
 }
@@ -287,7 +284,7 @@ function phoneWaCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
 
 function phoneTaskCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
   return {
-    onTapDailyTask: (taskId) => handleDailyTaskTap(host, taskId),
+    onTapDailyTask: (taskId, roomId) => handleDailyTaskTap(host, taskId, roomId),
   };
 }
 

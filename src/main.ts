@@ -1,3 +1,4 @@
+import { activePin, rewardForLevel } from './game/core/questAgenda.ts';
 import * as THREE from 'three';
 import './style.css';
 import './ui/phone/hub.css';
@@ -1394,8 +1395,7 @@ class JuraganKosGame {
 
   private scaleRewardByLevel(baseRp: number): number {
     const lvl = getActiveChapter(this.state)?.id ?? 6;
-    const mult = [1.0, 1.25, 1.6, 2.0, 2.5, 3.0][Math.max(0, Math.min(5, lvl - 1))] ?? 1.0;
-    return Math.round((baseRp * mult) / 500) * 500;
+    return rewardForLevel(baseRp, lvl);
   }
 
   private getEffectiveUnlockLevel(): number {
@@ -6912,13 +6912,15 @@ class JuraganKosGame {
       }
       return;
     }
-    const key = `${target.label}:${arrow.leftPx}:${arrow.topPx}:${arrow.angleDeg}`;
+    const distance = this.activeZone === 'kos' && activePin(this.state)
+      ? Math.round(Math.hypot(target.x - this.controls.playerPos.x, target.z - this.controls.playerPos.z)) : null;
+    const key = `${distance}:${target.label}:${arrow.leftPx}:${arrow.topPx}:${arrow.angleDeg}`;
     if (key !== this.lastObjArrowKey) {
       this.lastObjArrowKey = key;
       el.classList.remove('hidden');
       el.style.left = `${arrow.leftPx}px`;
       el.style.top = `${arrow.topPx}px`;
-      el.innerHTML = `<span class="obj-arrow-chev" style="transform:rotate(${arrow.angleDeg}deg)">➤</span><span class="obj-arrow-lbl">${target.label}</span>`;
+      el.innerHTML = `<span class="obj-arrow-chev" style="transform:rotate(${arrow.angleDeg}deg)">➤</span><span class="obj-arrow-lbl">${target.label}${distance == null ? "" : " · " + distance + " m"}</span>`;
     }
   }
 

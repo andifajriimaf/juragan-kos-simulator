@@ -17,3 +17,10 @@
 .hp-card summary {font-weight:700}
 [data-room-card][hidden], [data-flow][hidden], [data-hp-empty][hidden] {display:none !important}
 .hp-new {font-size:10px; font-weight:800; background:#ffda76; color:#503600; padding:2px 4px; border-radius:6px; position:absolute; top:0; right:0}
+
+.task-agenda .task-row {height:auto; min-height:52px; text-align:left}
+.task-agenda .task-row-hint {white-space:normal; overflow:visible; display:block; overflow-wrap:anywhere; -webkit-line-clamp:unset}
+.task-agenda .hp-tools:empty {display:none}
+.task-agenda .hp-tools summary {cursor:pointer}
+.task-agenda .hp-tools button[aria-pressed="true"] {background:#115e59;color:white}
+.task-body .hp-card p {white-space:normal}

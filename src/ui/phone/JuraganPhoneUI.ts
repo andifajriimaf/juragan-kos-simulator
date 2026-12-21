@@ -108,7 +108,7 @@ export interface PhoneCallbacks {
   /** Lompat cepat (fast travel) dari Peta Kos ke titik strategis. */
   onFastTravel?: (targetId: FastTravelTargetId) => void;
   /** Ketuk baris tugas di aplikasi Tugas (langsung kerjakan / diarahkan ke lokasinya). */
-  onTapDailyTask?: (taskId: DailyTaskId) => void;
+  onTapDailyTask?: (taskId: DailyTaskId, roomId?: number) => void;
   onClose: () => void;
 }
 

@@ -1,0 +1,76 @@
+import type { GameState } from '../../types.ts';
+import type { DailyTaskId } from './dailyTaskList.ts';
+import { getRoomCenterX } from '../tenant/tenantSchedule.ts';
+
+export function rewardForLevel(baseRp: number, level: number) {
+  const mult = [1, 1.25, 1.6, 2, 2.5, 3][Math.max(0, Math.min(5, level - 1))] ?? 1;
+  return Math.round((baseRp * mult) / 500) * 500;
+}
+
+type Status = 'Tersedia' | 'Menunggu' | 'Dikerjakan' | 'Selesai' | 'Terlewat' | 'Terkunci';
+type Step = { status: Status; hint: string; room?: number; gate?: boolean };
+const pins = new WeakMap<GameState, {day: number; id: DailyTaskId; room?: number}>();
+
+export function coffeeRooms(st: GameState) {
+  return (st.rooms ?? []).filter(r => r.tenant).sort((a,b) =>
+    (a.tenant?.satisfaction ?? 72) - (b.tenant?.satisfaction ?? 72));
+}
+
+export function taskStep(st: GameState, id: DailyTaskId, selected?: number): Step {
+  const c = st.dailyChores?.day === st.day ? st.dailyChores : undefined;
+  const done = id === 'sweep' ? c?.sweptMorning : id === 'water' ? c?.wateredAfternoon :
+    id === 'coffee' ? (c?.coffeeSoldCount ?? 0) > 0 : c?.codDelivered;
+  if (done) return {status:'Selesai',hint:'Sudah beres hari ini ✓'};
+  if (id === 'sweep' || id === 'water') {
+    const mins = 840 - Math.floor((st.timeOfDay ?? 0)*60);
+    if (id === 'sweep') return mins > 0
+      ? {status:'Tersedia', hint:`Sapu sebelum 14.00 · Sisa ${Math.floor(mins/60)} j ${mins%60} mnt`}
+      : {status:'Terlewat',hint:'Lewat batas 14.00. Coba besok pagi.'};
+    return mins > 0 ? {status:'Menunggu', hint:'Mulai 14.00 · Siram tanaman sore'}
+      : {status:'Tersedia',hint:'Siram tanaman dan rapikan teras'};
+  }
+  if (id === 'coffee') {
+    const r = (selected != null && st.rooms.find(r=>r.id === selected && r.tenant)) || coffeeRooms(st)[0];
+    return r?.tenant ? {status:'Tersedia',room:r.id,hint:`Traktir ${r.tenant.name} · Kamar ${r.id}`}
+      : {status:'Terkunci',hint:'Isi kamar dulu untuk mentraktir kopi.'};
+  }
+  const o = st.ojolOrder;
+  if (!o?.active) return {status:'Menunggu',hint:'Menunggu pesanan Ojol/COD di gerbang.'};
+  const room = st.rooms[o.roomIndex]?.id;
+  const dest = o.tenantName + (room == null ? '' : ' · Kamar ' + room);
+  if (!o.pickedUp) return {status:'Tersedia',gate:true,hint:`Ambil ${o.itemLabel} di gerbang untuk ${dest}`};
+  if (o.placedAtDoor) return {status:'Dikerjakan',hint:(o.notifiedViaWa ? 'Menunggu konfirmasi ' : 'Di depan pintu. Kabari lewat WA · ') + dest};
+  return {status:'Dikerjakan',room,hint:`Antar ${o.itemLabel} ke ${dest}. Jika terkunci, taruh di pintu.`};
+}
+
+export function togglePin(st: GameState, id: DailyTaskId, room?:number) {
+  const old = pins.get(st);
+  if (old?.day === st.day && old.id === id && (id !== 'coffee' || activePin(st)?.room === room)) pins.delete(st);
+  else pins.set(st,{day:st.day,id,room});
+}
+
+export function activePin(st:GameState) {
+  const pin = pins.get(st);
+  if (!pin) return;
+  if (pin.day !== st.day) { pins.delete(st); return; }
+  const step = taskStep(st,pin.id,pin.room);
+  if (step.status === 'Selesai' || step.status === 'Terlewat' || step.status === 'Terkunci') {
+    pins.delete(st); return;
+  }
+  return { id:pin.id, ...step };
+}
+
+export function pinTarget(st: GameState) {
+  const pin = activePin(st);
+  if (pin == null) return null;
+  if (pin.gate) return {x:0,y:1.3,z:7.4,label:'Gerbang Kos'};
+  if (pin.room != null) {
+    const i = st.rooms.findIndex(r=>r.id===pin.room);
+    if (i>=0) return {x:getRoomCenterX(i),y:st.rooms[i].floor===2?4.4:1.4,z:-3.6,label:'Kamar '+st.rooms[i].id};
+  }
+  if (pin.id==='sweep' || pin.id==='water') {
+    const spot = st.trashSpots?.find(t=>t.active);
+    if (spot && pin.status === 'Tersedia') return {x:spot.x,y:0.6,z:spot.z,label:'Halaman'};
+  }
+  return null;
+}

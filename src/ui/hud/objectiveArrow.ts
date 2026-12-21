@@ -1,3 +1,4 @@
+import { activePin, pinTarget } from '../../game/core/questAgenda.ts';
 // Panah arah tepi layar tipis (off-screen objective indicator) untuk 1 objektif aktif.
 // Pure math + zero per-frame allocation (tidak membuat Vector3/Matrix4 baru di render loop).
 
@@ -37,6 +38,7 @@ export function resolveActiveObjectiveTarget(
   if (zone === 'market') {
     return { label: 'Kios Pasar', x: 0, y: 1.2, z: -3.5 };
   }
+  if (activePin(state)) return pinTarget(state);
   // Zona utama KosKita
   const alerts = computeHudAlerts(state);
   if (alerts.hasProspective || alerts.hasRival || alerts.hasOjol) {

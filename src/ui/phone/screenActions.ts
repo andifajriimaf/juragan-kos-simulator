@@ -1,3 +1,4 @@
+import { togglePin } from '../../game/core/questAgenda.ts';
 // Satu listener klik untuk seluruh layar HP (event delegation). Semua tombol
 // `[data-*]` dan `#id` di layar HP ditangani di sini, dikelompokkan per aplikasi
 // (Navigasi, WhatsApp, Kalender, Tagihan, Rival, m-Banking, Toko, dll).
@@ -239,11 +240,18 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
 function handlePhoneTasksSection(ctx: PhoneClickCtx): boolean {
   const { host, pick, click } = ctx;
   // ── Tugas Harian ──
+  const pin = pick('[data-pin-task]');
+  if (pin && isDailyTaskId(pin.dataset.pinTask)) {
+    click();
+    togglePin(ctx.st, pin.dataset.pinTask, pin.dataset.targetRoom ? Number(pin.dataset.targetRoom) : undefined);
+    host.render();
+    return true;
+  }
   const taskRow = pick('[data-task]');
   if (!taskRow) return false;
   click();
   const id = taskRow.dataset.task;
-  if (isDailyTaskId(id)) host.cb.onTapDailyTask?.(id);
+  if (isDailyTaskId(id)) host.cb.onTapDailyTask?.(id, taskRow.dataset.targetRoom ? Number(taskRow.dataset.targetRoom) : undefined);
   return true;
 }
 
