@@ -31,6 +31,7 @@ import {
   steerAroundActors as steerAroundActorsImpl,
 } from './actorCollision';
 import {
+  makeBlockBSignTexture as makeBlockBSignTextureImpl,
   makeGateSignTexture as makeGateSignTextureImpl,
   makeOmelanSprite as makeOmelanSpriteImpl,
   makeResidenceSignTexture as makeResidenceSignTextureImpl,
@@ -416,6 +417,14 @@ export class KosWorld {
   private skybridgeBackRailGroup = new THREE.Group();
   private liftFloor2LandingGroup = new THREE.Group();
   private blokBSignMesh!: THREE.Mesh;
+  /** Papan nama di gapura gerbang Blok B (ikut gaya plang Blok A). */
+  private blockBGateSignMesh: THREE.Mesh | null = null;
+  /** Plang Blok B mengikuti plang Blok A: lapuk sebelum dicat, enamel tema setelah dicat. */
+  private blockBSignPainted = true;
+  private blockBSignThemeId: string | null = null;
+  private blockBSignStyleKey = '';
+  /** Tema kos aktif (dipakai juga saat membangun plang Blok B). */
+  private kosThemeId: string | null = null;
   private blockBFloor1BasePillars = new THREE.Group();
   private blockBFloor2BasePillars = new THREE.Group();
   private blockBFloor2LuxPillars = new THREE.Group();
@@ -2185,6 +2194,8 @@ export class KosWorld {
         skybridgeBackRailGroup: this.skybridgeBackRailGroup,
         get blokBSignMesh() { return self.blokBSignMesh; },
         set blokBSignMesh(v) { self.blokBSignMesh = v; },
+        get blockBGateSignMesh() { return self.blockBGateSignMesh; },
+        set blockBGateSignMesh(v) { self.blockBGateSignMesh = v; },
         blockBFloor1BasePillars: this.blockBFloor1BasePillars,
         blockBFloor2BasePillars: this.blockBFloor2BasePillars,
         blockBFloor2LuxPillars: this.blockBFloor2LuxPillars,
@@ -2197,6 +2208,10 @@ export class KosWorld {
         get blockBRoofMetalMat() { return self.blockBRoofMetalMat; },
         set blockBRoofMetalMat(v) { self.blockBRoofMetalMat = v; self.addRainWetExt(v); },
         sideBusinessGroup: this.sideBusinessGroup,
+        get currentKosName() { return self.currentKosName; },
+        get kosThemeId() { return self.kosThemeId; },
+        makeBlockBSignTexture: (name, painted, themeId) =>
+          this.makeBlockBSignTexture(name, painted, themeId),
         get exteriorFenceMat() { return self.exteriorFenceMat; },
         set exteriorFenceMat(v) { self.exteriorFenceMat = v; self.addRainWetExt(v); },
         get gatePillarMat() { return self.gatePillarMat; },
@@ -2466,6 +2481,7 @@ export class KosWorld {
         syncCustomPlants: (list) => this.syncCustomPlants(list),
         refreshBedSheets: (themeId) => this.refreshBedSheets(themeId),
         syncGateSignAppearance: (painted, themeId) => this.syncGateSignAppearance(painted, themeId),
+        syncBlockBSignAppearance: (painted, themeId) => this.syncBlockBSignAppearance(painted, themeId),
         syncYardDecor3D: (s) => this.syncYardDecor3D(s),
         syncDramaBadge3D: (s) => this.syncDramaBadge3D(s),
         setKosName: (name) => this.setKosName(name),
@@ -2734,6 +2750,47 @@ export class KosWorld {
     return makeGateSignTextureImpl(name, this.gateSignPainted, this.gateSignThemeId);
   }
 
+  private makeBlockBSignTexture(
+    name: string,
+    painted = this.blockBSignPainted,
+    themeId: string | null = this.blockBSignThemeId
+  ): THREE.CanvasTexture {
+    return makeBlockBSignTextureImpl(name, painted, themeId);
+  }
+
+  /**
+   * Plang Blok B memakai gaya yang sama dengan plang Blok A supaya kedua bangunan
+   * tidak terlihat berbeda: lapuk sebelum dicat, lalu enamel rapi mengikuti tema kos.
+   * Tekstur hanya digambar ulang saat status/tema benar-benar berubah.
+   */
+  public syncBlockBSignAppearance(painted: boolean, themeId?: string | null): void {
+    this.kosThemeId = themeId && themeId !== 'klasik' ? themeId : 'klasik';
+    if (!this.blokBSignMesh && !this.blockBGateSignMesh) return;
+    const key = `${painted ? 1 : 0}|${this.kosThemeId}`;
+    if (key === this.blockBSignStyleKey) return;
+    this.blockBSignStyleKey = key;
+    this.blockBSignPainted = painted;
+    this.blockBSignThemeId = this.kosThemeId;
+    const tex = this.makeBlockBSignTexture(this.currentKosName);
+    const oldMaps: (THREE.Texture | null)[] = [];
+    for (const mesh of [this.blokBSignMesh, this.blockBGateSignMesh]) {
+      if (!mesh) continue;
+      const mats = mesh.material as THREE.Material[];
+      if (!Array.isArray(mats)) continue;
+      const front = mats[4] as THREE.MeshBasicMaterial;
+      const back = mats[5] as THREE.MeshBasicMaterial;
+      if (front.map !== tex && front.map && !oldMaps.includes(front.map)) oldMaps.push(front.map);
+      front.map = tex;
+      back.map = tex;
+      front.needsUpdate = true;
+      back.needsUpdate = true;
+    }
+    // Papan lama dibuang sekali saja (dipakai bersama oleh dua papan), bukan per mesh.
+    for (const oldMap of oldMaps) {
+      if (oldMap && oldMap !== tex) oldMap.dispose();
+    }
+  }
+
   /**
    * Plang kosan mengikuti progres cat: papan kayu lapuk saat kos masih warisan,
    * lalu papan dicat & bingkai berwarna tema begitu upgrade cat/tema dibeli.
@@ -2770,6 +2827,10 @@ export class KosWorld {
       // Nama berubah: gambar ulang plang dengan gaya (lapuk/dicat) yang sedang dipakai.
       this.gateSignStyleKey = '';
       this.syncGateSignAppearance(this.gateSignPainted, this.gateSignThemeId);
+    }
+    if (this.blokBSignMesh || this.blockBGateSignMesh) {
+      this.blockBSignStyleKey = '';
+      this.syncBlockBSignAppearance(this.blockBSignPainted, this.blockBSignThemeId);
     }
     if (this.resSignMesh) {
       const mat = this.resSignMesh.material as THREE.MeshBasicMaterial;

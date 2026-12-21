@@ -101,6 +101,8 @@ export interface LayoutFacadeSyncHost {
   refreshBedSheets(themeId: string): void;
   /** Plang kosan di gerbang: lapuk sebelum dicat, rapi & ikut tema setelah upgrade cat. */
   syncGateSignAppearance(painted: boolean, themeId?: string | null): void;
+  /** Plang Blok B: gaya sama dengan plang Blok A. */
+  syncBlockBSignAppearance(painted: boolean, themeId?: string | null): void;
   syncYardDecor3D(state: GameState): void;
   syncDramaBadge3D(state: GameState): void;
   setKosName(name: string): void;
@@ -200,6 +202,7 @@ export function syncLayoutFacadeState(host: LayoutFacadeSyncHost, state: GameSta
     );
   }
   host.syncGateSignAppearance(isCleanedUp, activeTheme?.id);
+  host.syncBlockBSignAppearance(isCleanedUp, activeTheme?.id);
   if (host.starterVerandaMat) {
     const targetVerandaMap = isCleanedUp ? host.starterCleanVerandaTex : host.starterAbandonedVerandaTex;
     if (targetVerandaMap) swapFacadeTexture(host.starterVerandaMat, targetVerandaMap);

@@ -23,13 +23,24 @@ export function resolveGateSignPalette(themeId?: string | null): GateSignPalette
   return (themeId ? GATE_SIGN_PALETTES[themeId] : undefined) ?? GATE_SIGN_PALETTES.klasik;
 }
 
+/** Isi teks satu plang: judul besar + baris kecil di bawahnya. */
+interface SignBoardText {
+  title: string;
+  subtitle: string;
+}
+
 /** Huruf plang: kecilkan font kalau namanya panjang supaya tetap muat. */
 function gateSignFont(size: number, length: number): string {
   return `bold ${length > 12 ? size * 0.78 : size}px "Plus Jakarta Sans", system-ui, sans-serif`;
 }
 
 /** Plang kosan lapuk: papan kayu pudar, sisa cat lama mengelupas, huruf pudar & berkarat. */
-function drawWeatheredGateSign(ctx: CanvasRenderingContext2D, w: number, h: number, name: string): void {
+function drawWeatheredGateSign(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  text: SignBoardText
+): void {
   const rand = createSeededRandom(9137);
   const base = ctx.createLinearGradient(0, 0, 0, h);
   base.addColorStop(0, '#7a6a57');
@@ -90,7 +101,7 @@ function drawWeatheredGateSign(ctx: CanvasRenderingContext2D, w: number, h: numb
   }
 
   // Huruf lama: pudar, tulisan tangan papan reklame sekadarnya.
-  const upper = name.toUpperCase().slice(0, 18);
+  const upper = text.title;
   ctx.save();
   ctx.globalAlpha = 0.66;
   ctx.fillStyle = '#efe3c9';
@@ -100,7 +111,7 @@ function drawWeatheredGateSign(ctx: CanvasRenderingContext2D, w: number, h: numb
   ctx.fillText(upper, w / 2, 76);
   ctx.globalAlpha = 0.4;
   ctx.font = 'bold 20px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('TERIMA KOS PUTRA / PUTRI - FREE WIFI', w / 2, 126, w - 40);
+  ctx.fillText(text.subtitle, w / 2, 126, w - 40);
   ctx.restore();
 
   // Cat huruf terkelupas: bintik papan menutupi sebagian huruf.
@@ -144,7 +155,7 @@ function drawPaintedGateSign(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  name: string,
+  text: SignBoardText,
   themeId?: string | null
 ): void {
   const pal = resolveGateSignPalette(themeId);
@@ -173,7 +184,7 @@ function drawPaintedGateSign(
   ctx.roundRect(17, 17, w - 34, h - 34, 8);
   ctx.stroke();
 
-  const upper = name.toUpperCase().slice(0, 18);
+  const upper = text.title;
   ctx.save();
   ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
   ctx.shadowBlur = 7;
@@ -189,7 +200,7 @@ function drawPaintedGateSign(
   ctx.font = 'bold 20px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('TERIMA KOS PUTRA / PUTRI - FREE WIFI', w / 2, 127, w - 46);
+  ctx.fillText(text.subtitle, w / 2, 127, w - 46);
 
   // Keling logam di tiap sudut.
   for (const [nx, ny] of [
@@ -217,10 +228,46 @@ function drawPaintedGateSign(
   ctx.fillRect(0, 0, w, h);
 }
 
+/** Susunan teks plang Blok A (gerbang): nama kos + informasi kos. */
+export function gateSignText(name: string): SignBoardText {
+  return {
+    title: name.toUpperCase().slice(0, 18),
+    subtitle: 'TERIMA KOS PUTRA / PUTRI - FREE WIFI',
+  };
+}
+
+/** Susunan teks plang Blok B: nama kos yang sama, ditandai bloknya. */
+export function blockBSignText(name: string): SignBoardText {
+  return {
+    title: name.toUpperCase().slice(0, 18),
+    subtitle: 'BLOK B · VIP RESIDENCE - FREE WIFI',
+  };
+}
+
 /**
- * Plang nama kos di gerbang. Sebelum kos dicat, plangnya papan kayu lapuk dengan
- * sisa cat mengelupas (`painted = false`); setelah upgrade cat / tema / fasad mewah
- * dipakai, plangnya ikut rapi & warnanya menyatu dengan tema kos.
+ * Gambar papan plang dengan gaya yang sama untuk Blok A maupun Blok B:
+ * sebelum kos dicat papannya kayu lapuk, setelah upgrade cat/tema jadi enamel rapi
+ * dengan palet tema aktif.
+ */
+function drawSignBoard(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  text: SignBoardText,
+  painted: boolean,
+  themeId?: string | null
+): void {
+  if (painted) {
+    drawPaintedGateSign(ctx, w, h, text, themeId);
+  } else {
+    drawWeatheredGateSign(ctx, w, h, text);
+  }
+}
+
+/**
+ * Plang nama kos di gerbang Blok A. Sebelum kos dicat, plangnya papan kayu lapuk
+ * dengan sisa cat mengelupas (`painted = false`); setelah upgrade cat / tema /
+ * fasad mewah dipakai, plangnya ikut rapi & warnanya menyatu dengan tema kos.
  */
 export function makeGateSignTexture(
   name: string,
@@ -228,11 +275,21 @@ export function makeGateSignTexture(
   themeId?: string | null
 ): THREE.CanvasTexture {
   return makeCanvasTexture(512, 160, (ctx, w, h) => {
-    if (painted) {
-      drawPaintedGateSign(ctx, w, h, name, themeId);
-    } else {
-      drawWeatheredGateSign(ctx, w, h, name);
-    }
+    drawSignBoard(ctx, w, h, gateSignText(name), painted, themeId);
+  });
+}
+
+/**
+ * Plang Blok B — gaya & progresinya sama dengan plang Blok A supaya kedua
+ * bangunan tidak terlihat berbeda gaya.
+ */
+export function makeBlockBSignTexture(
+  name: string,
+  painted = true,
+  themeId?: string | null
+): THREE.CanvasTexture {
+  return makeCanvasTexture(512, 160, (ctx, w, h) => {
+    drawSignBoard(ctx, w, h, blockBSignText(name), painted, themeId);
   });
 }
 

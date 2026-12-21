@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeGateSignTexture, resolveGateSignPalette } from '../src/world/signTextures.ts';
+import {
+  blockBSignText,
+  gateSignText,
+  makeBlockBSignTexture,
+  makeGateSignTexture,
+  resolveGateSignPalette,
+} from '../src/world/signTextures.ts';
 import { WEED_INTERACT_MAX_DIST, interactMaxDistance } from '../src/ui/interactions/raycastTargetSystem.ts';
 
 /** Canvas tiruan: semua metode gambar jadi no-op, properti bisa ditulis. */
@@ -68,6 +74,25 @@ test('plang lapuk sebelum dicat dan plang rapi setelah dicat memakai tekstur ter
     lapuk.dispose();
     rapi.dispose();
     sultan.dispose();
+  });
+});
+
+test('plang Blok B memakai nama kos yang sama seperti plang Blok A, hanya subjudulnya beda', () => {
+  const gate = gateSignText('Kos Zena');
+  const blokB = blockBSignText('Kos Zena');
+  assert.equal(gate.title, 'KOS ZENA');
+  assert.equal(blokB.title, gate.title, 'judul plang Blok B harus sama dengan Blok A');
+  assert.notEqual(blokB.subtitle, gate.subtitle);
+  assert.match(blokB.subtitle, /BLOK B/);
+  // Nama panjang tetap dipotong supaya tidak meluber keluar papan.
+  assert.equal(gateSignText('Kos Sangat Panjang Sekali Namanya').title.length, 18);
+
+  withMockCanvas(() => {
+    const a = makeGateSignTexture('Kos Zena', true, 'japandi');
+    const b = makeBlockBSignTexture('Kos Zena', true, 'japandi');
+    assert.notEqual(a, b, 'dua papan berbeda tetap tekstur berbeda');
+    a.dispose();
+    b.dispose();
   });
 });
 

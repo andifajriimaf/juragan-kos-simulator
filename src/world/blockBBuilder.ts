@@ -14,12 +14,18 @@ export interface BlockBExpansionHost {
   readonly blockBSecondFloorGroup: THREE.Group;
   readonly skybridgeBackRailGroup: THREE.Group;
   blokBSignMesh: THREE.Mesh;
+  /** Papan nama di gapura gerbang Blok B (gaya sama dengan gapura Blok A). */
+  blockBGateSignMesh: THREE.Mesh | null;
   readonly blockBFloor1BasePillars: THREE.Group;
   readonly blockBFloor2BasePillars: THREE.Group;
   readonly blockBFloor2LuxPillars: THREE.Group;
   readonly blockBLuxGroup: THREE.Group;
   readonly blockBRoof: THREE.Group;
   readonly sideBusinessGroup: THREE.Group;
+  readonly currentKosName: string;
+  /** Tema kos aktif untuk warna plang Blok B (sama dengan plang Blok A). */
+  readonly kosThemeId: string | null;
+  makeBlockBSignTexture(name: string, painted?: boolean, themeId?: string | null): THREE.CanvasTexture;
   exteriorFenceMat: THREE.MeshStandardMaterial | null;
   gatePillarMat: THREE.MeshStandardMaterial | null;
   gatePillarCleanTex: THREE.Texture | null;
@@ -212,31 +218,29 @@ export function buildBlockBExpansionGroup(
   host.blockBRoofMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.5 });
   host.addBox(12.7, 0.24, 0.36, bx, 3.12, -1.16, host.blockBRoofFasciaMat, host.blockBGroup);
   host.addBox(12.5, 0.05, 0.06, bx, 2.98, -1.04, modLedWarm, host.blockBGroup, false, false);
-  // Exclusive Blok B VIP Suite signboard (navy-charcoal & gold frame — wide 512px canvas so text never clips!)
-  const blokBTex = makeCanvasTexture(512, 96, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, '#0f172a');
-    g.addColorStop(1, '#1e293b');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.roundRect(0, 0, w, h, 14);
-    ctx.fill();
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.roundRect(5, 5, w - 10, h - 10, 10);
-    ctx.stroke();
-    ctx.fillStyle = '#fef3c7';
-    ctx.font = 'bold 28px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('BLOK B · VIP RESIDENCE', w / 2, h / 2 + 2, w - 36);
-  });
+  // Plang nama Blok B — gaya, bahan, & bingkai kayunya disamakan dengan plang gerbang
+  // Blok A (lihat syncBlockBSignAppearance): papan dicat enamel warna tema kos.
+  const blokBTex = host.makeBlockBSignTexture(host.currentKosName, true, host.kosThemeId);
+  const blockBSignFrameMat = host.mat(0x4a3a2c, 0.82, getPropTexture('wood'));
   const blokBSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.0, 0.62),
-    new THREE.MeshBasicMaterial({ map: blokBTex, transparent: true })
+    new THREE.BoxGeometry(3.2, 0.84, 0.12),
+    [
+      blockBSignFrameMat,
+      blockBSignFrameMat,
+      blockBSignFrameMat,
+      blockBSignFrameMat,
+      new THREE.MeshBasicMaterial({ map: blokBTex }),
+      new THREE.MeshBasicMaterial({ map: blokBTex }),
+    ]
   );
-  blokBSign.position.set(bx, 3.45, -0.84);
+  blokBSign.position.set(bx, 3.52, -0.82);
+  // Bingkai kayu tipis mengelilingi papan (anak dari papan agar ikut tersembunyi saat plang disembunyikan).
+  for (const by of [0.46, -0.46]) {
+    host.addBox(3.32, 0.07, 0.16, 0, by, 0, blockBSignFrameMat, blokBSign, false, false);
+  }
+  for (const blx of [-1.635, 1.635]) {
+    host.addBox(0.07, 0.99, 0.16, blx, 0, 0, blockBSignFrameMat, blokBSign, false, false);
+  }
   // Plang nama Blok B tertutup selama Blok B masih lantai 1 — muncul setelah Lt.2 Blok B dibangun.
   blokBSign.visible = false;
   host.blokBSignMesh = blokBSign;
@@ -424,33 +428,17 @@ export function buildBlockBExpansionGroup(
     host.addBox(0.15, 0.22, 0.14, gx, 1.75, 6.19, sconceGlowB, host.blockBGroup, false, false);
     host.addBox(0.22, 0.05, 0.18, gx, 1.88, 6.19, sconceIronB, host.blockBGroup, false, false);
   }
-  // Gapura gerbang Blok B: papan nama di antara dua tiang gerbang (seperti gapura Blok A).
-  const gateSignTexB = makeCanvasTexture(512, 128, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, '#0f172a');
-    g.addColorStop(1, '#1e293b');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(6, 6, w - 12, h - 12);
-    ctx.fillStyle = '#fef3c7';
-    ctx.font = 'bold 46px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('BLOK B · VIP RESIDENCE', w / 2, h / 2 - 10, w - 30);
-    ctx.fillStyle = '#fbbf24';
-    ctx.font = 'bold 24px sans-serif';
-    ctx.fillText('KOS PUTRA / PUTRI · FREE WIFI', w / 2, h / 2 + 34, w - 40);
-  });
-  const gateSideMatB = host.mat(0x0f172a, 0.55);
+  // Gapura gerbang Blok B: papan nama di antara dua tiang gerbang — dibuat sama persis
+  // dengan gapura Blok A (papan enamel tema + bingkai kayu), lihat syncBlockBSignAppearance.
+  const gateSignTexB = host.makeBlockBSignTexture(host.currentKosName, true, host.kosThemeId);
+  const gateSignFrameMatB = host.mat(0x4a3a2c, 0.82, getPropTexture('wood'));
   const gateSignBoardB = new THREE.Mesh(
     new THREE.BoxGeometry(3.6, 0.92, 0.14),
     [
-      gateSideMatB,
-      gateSideMatB,
-      gateSideMatB,
-      gateSideMatB,
+      gateSignFrameMatB,
+      gateSignFrameMatB,
+      gateSignFrameMatB,
+      gateSignFrameMatB,
       new THREE.MeshBasicMaterial({ map: gateSignTexB }),
       new THREE.MeshBasicMaterial({ map: gateSignTexB }),
     ]
@@ -458,6 +446,13 @@ export function buildBlockBExpansionGroup(
   gateSignBoardB.position.set(14.5, 2.64, 5.9);
   gateSignBoardB.castShadow = true;
   host.blockBGroup.add(gateSignBoardB);
+  for (const gby of [0.5, -0.5]) {
+    host.addBox(3.72, 0.07, 0.18, 0, gby, 0, gateSignFrameMatB, gateSignBoardB, false, false);
+  }
+  for (const gbx of [-1.835, 1.835]) {
+    host.addBox(0.07, 1.05, 0.18, gbx, 0, 0, gateSignFrameMatB, gateSignBoardB, false, false);
+  }
+  host.blockBGateSignMesh = gateSignBoardB;
   // Right perimeter fence enclosing Blok B (x: 21.5, z: -7.5 -> 5.9)
   host.addBox(0.3, 1.25, 13.5, 21.5, 0.62, -0.8, fenceMatB, host.blockBGroup);
   host.addBox(0.4, 0.09, 13.6, 21.5, 1.28, -0.8, fenceCapMatB, host.blockBGroup, true, true);
