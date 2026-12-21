@@ -6253,7 +6253,13 @@ class JuraganKosGame {
       canWalkthrough
     );
     if (autoZoneTarget) {
-      this.transitionToZone(autoZoneTarget);
+      if (this.activeZone === 'left_lot' && autoZoneTarget === 'market') {
+        this.transitionToZone('market', 'market_gang');
+      } else if (this.activeZone === 'market' && autoZoneTarget === 'left_lot') {
+        this.transitionToZone('left_lot', 'lake_top');
+      } else {
+        this.transitionToZone(autoZoneTarget);
+      }
     }
     if (onTitleScreen) {
       this.state.timeOfDay = savedTime;

@@ -17,7 +17,7 @@ export interface ZonePortalBox {
 }
 
 /**
- * Koordinat kotak walk-through 4 portal antar zona (diselaraskan dengan trigger manual
+ * Koordinat kotak walk-through portal antar zona (diselaraskan dengan trigger manual
  * dan dipisahkan aman dari titik spawn masing-masing zona).
  */
 export const ZONE_PORTAL_BOXES: readonly ZonePortalBox[] = [
@@ -56,6 +56,24 @@ export const ZONE_PORTAL_BOXES: readonly ZonePortalBox[] = [
     maxX: -15.35,
     minZ: 4.3,
     maxZ: 7.9,
+  },
+  {
+    id: 'left_lot_to_market',
+    fromZone: 'left_lot',
+    toZone: 'market',
+    minX: -3.0,
+    maxX: -0.6,
+    minZ: -5.7,
+    maxZ: -3.9,
+  },
+  {
+    id: 'market_to_left_lot',
+    fromZone: 'market',
+    toZone: 'left_lot',
+    minX: -11.6,
+    maxX: -9.2,
+    minZ: -5.6,
+    maxZ: -3.8,
   },
 ];
 

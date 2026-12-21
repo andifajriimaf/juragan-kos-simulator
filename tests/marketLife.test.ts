@@ -50,6 +50,8 @@ test('gang kecil di antara dua toko awal menembus ke Kebun & Danau, dan sebalikn
   assert.match(main, /spawn: 'default' \| 'lake_top' \| 'market_gang' = 'default'/);
   assert.match(main, /spawn === 'lake_top'/);
   assert.match(main, /spawn === 'market_gang'/);
+  assert.match(main, /activeZone === 'left_lot' && autoZoneTarget === 'market'[\s\S]*?transitionToZone\('market', 'market_gang'\)/);
+  assert.match(main, /activeZone === 'market' && autoZoneTarget === 'left_lot'[\s\S]*?transitionToZone\('left_lot', 'lake_top'\)/);
 });
 
 test('gapura & jalan gang Pasar sama persis dengan gang samping kos', () => {
