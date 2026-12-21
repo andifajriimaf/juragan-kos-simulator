@@ -131,6 +131,11 @@ import { buildTerraceNoticeBoard, updateTerraceNoticeBoard, type TerraceNoticeBo
 import { buildTerraceStringLights, updateTerraceStringLights, type TerraceStringLightsRefs } from './terraceStringLights';
 import { buildTerraceWallClock, updateTerraceWallClock, type TerraceWallClockRefs } from './terraceWallClock';
 import {
+  buildTerraceWeatherBoard,
+  updateTerraceWeatherBoard,
+  type TerraceWeatherBoardRefs,
+} from './terraceWeatherBoard';
+import {
   buildTerraceWindChime,
   updateTerraceWindChime,
   WindChimeTimer,
@@ -367,6 +372,7 @@ export class KosWorld {
   private terraceWindChime: TerraceWindChimeRefs | null = null;
   private terraceHangingPot: TerraceHangingPotRefs | null = null;
   private terraceWallClock: TerraceWallClockRefs | null = null;
+  private terraceWeatherBoard: TerraceWeatherBoardRefs | null = null;
   private noticeBoard: TerraceNoticeBoardRefs | null = null;
   private sultanFx!: SultanThemeFx;
   private ceilingMesh!: THREE.Mesh;
@@ -905,6 +911,8 @@ export class KosWorld {
     this.noticeBoard = buildTerraceNoticeBoard(this.scene, this.interactables);
     // Jam dinding teras: dial digambar sekali, jarum hanya diputar saat menit in-game berubah.
     this.terraceWallClock = buildTerraceWallClock(this.scene);
+    // Papan prakiraan cuaca kecil di samping jam dinding (satu tekstur kanvas, diperbarui saat jam/hari berubah).
+    this.terraceWeatherBoard = buildTerraceWeatherBoard(this.scene);
     this.loadRealisticProps();
     this.seasonalFoliage.init(this.scene);
     this.buildClouds();
@@ -3538,6 +3546,7 @@ export class KosWorld {
       playerPos.z,
       state.weather ?? 'sunny'
     );
+    this.updateTerraceWeatherBoard(state.day, state.timeOfDay);
     this.updateTerraceHangingPot(elapsed, Boolean(state.yardDecor?.pot_gantung));
     this.atmosphereFx.update(
       dt,
@@ -4110,6 +4119,11 @@ export class KosWorld {
   ) {
     const volume = updateTerraceWallClock(this.terraceWallClock, hour, owned, playerX, playerZ, weather);
     if (volume > 0) this.onClockTick?.(volume);
+  }
+
+  /** Papan prakiraan cuaca teras: 3 jam terdekat & terbit/terbenam, digambar ulang saat jam/hari berubah. */
+  private updateTerraceWeatherBoard(day: number, hour: number) {
+    updateTerraceWeatherBoard(this.terraceWeatherBoard, day, hour);
   }
 
   /** Pot gantung teras: terlihat setelah dibeli, pot & daun sulurnya bergoyang pelan. */
