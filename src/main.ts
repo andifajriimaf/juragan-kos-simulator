@@ -150,6 +150,7 @@ import {
   computeRoomEffectiveRentForState,
   resolveRentNegotiation,
 } from './game/economy/rentUpgrade';
+import { getContractPeriodText, scaleMonthlyRentForContract } from './game/economy/rentContracts';
 import { DEFAULT_CAMERA_PRESET, isCameraDistancePreset } from './controls/cameraPresets';
 import { clearPhoneBadge, pushPhoneBadge } from './game/core/phoneBadge';
 import { DAILY_TASKS_ALL_DONE_TOAST, markDailyTasksCelebrated, shouldCelebrateDailyTasks } from './game/core/dailyTaskList';
@@ -2632,7 +2633,10 @@ class JuraganKosGame {
     if (!t || !c || c.resolved) return;
     c.resolved = true;
     ensureStoryProgress(this.state).complaintsResolvedCount += 1;
-    const newRent = computeRoomEffectiveRentForState(this.state, room);
+    // Tarif baru selalu diselaraskan ke siklus kontrak penyewa (mingguan 5 / standar 10 / 3 bulan 30 hari)
+    // supaya perbandingan dengan agreedRent/pendingRent tidak mencampur satuan.
+    const newRentStandard = computeRoomEffectiveRentForState(this.state, room);
+    const newRent = scaleMonthlyRentForContract(newRentStandard, t.contractType, this.state.day);
     if (newRent > Math.max(t.agreedRent || 0, t.pendingRent || 0)) {
       t.pendingRent = newRent;
       t.pendingRentDay = this.state.day;
@@ -2649,7 +2653,7 @@ class JuraganKosGame {
     sfx.playCash();
     const displayRent = t.pendingRent || t.agreedRent || newRent;
     this.toast(
-      `${t.name} super senang! Kepuasan +15%, Rating +0,25★, & sewa Kamar ${room.id} jadi ${formatRupiah(displayRent)}/10 hari mulai tagihan depan!`
+      `${t.name} super senang! Kepuasan +15%, Rating +0,25★, & sewa Kamar ${room.id} jadi ${formatRupiah(displayRent)}/${getContractPeriodText(t.contractType)} mulai tagihan depan!`
     );
     this.syncAndSave();
     this.phone.refresh(this.state);

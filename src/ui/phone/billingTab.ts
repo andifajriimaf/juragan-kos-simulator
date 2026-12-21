@@ -5,6 +5,12 @@
 import type { GameState } from '../../types.ts';
 import { computeRoomRent, formatRp } from '../../data/data.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
+import {
+  computeRemainingCycleDue,
+  getContractPeriodLabel,
+  getContractPeriodShort,
+  normalizeRentTo10Day,
+} from '../../game/economy/rentContracts.ts';
 import { escapeHtml } from '../html.ts';
 
 export type BillingBlockFilter = 'A' | 'B' | 'all';
@@ -38,11 +44,13 @@ function getRoomFloor(room: GameState['rooms'][number]): number {
 /** HTML layar Tagihan: ringkasan potensi sewa + filter per blok + grup lantai agar tidak perlu scroll jauh. */
 export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilter): string {
   const occupied = st.rooms.filter((r) => r.tenant);
+  // Ringkasan potensi selalu dinormalkan ke ekuivalen 10 hari agar kontrak mingguan/3 bulan
+  // bisa dibandingkan adil (mingguan 5 hari, standar 10 hari, 3 bulan 30 hari).
   const totalMonthly = occupied.reduce((acc, r) => {
     const rent =
       r.tenant!.agreedRent ||
       computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, getRoomBlock(r));
-    return acc + rent;
+    return acc + normalizeRentTo10Day(rent, r.tenant!.contractType);
   }, 0);
   const lateCount = occupied.filter((r) => r.tenant!.rentStatus === 'late').length;
   const dueCount = occupied.filter((r) => r.tenant!.rentStatus === 'due').length;
@@ -65,6 +73,15 @@ export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilt
     const rent =
       t.agreedRent ||
       computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, getRoomBlock(r));
+    const partialPaid = Math.max(0, t.partialRentPaid ?? 0);
+    const remainingDue = computeRemainingCycleDue(rent, partialPaid);
+    const periodShort = getContractPeriodShort(t.contractType);
+    const contractNote =
+      t.contractType && t.contractType !== 'monthly'
+        ? ` · ${getContractPeriodLabel(t.contractType)}`
+        : '';
+    const partialNote =
+      partialPaid > 0 ? ` · sisa ${formatRp(remainingDue)} dari ${formatRp(rent)}` : '';
     const itemCount = Object.values(r.furniture).filter(Boolean).length;
     const billDay = t.nextBillDay ?? st.day;
     const remain = Math.max(0, billDay - st.day);
@@ -103,7 +120,7 @@ export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilt
           <div class="bill-card-top">
             <div class="bill-room-col">
               <div class="bill-room">Kamar ${r.id} · ${escapeHtml(t.name)}</div>
-              <div class="bill-meta">${formatRp(rent)}/10 hr · ${itemCount} barang${promiseNote}${nextRentNote}</div>
+              <div class="bill-meta">${formatRp(rent)}/${periodShort} · ${itemCount} barang${contractNote}${partialNote}${promiseNote}${nextRentNote}</div>
             </div>
             ${statusBadge}
           </div>
@@ -195,6 +212,9 @@ export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilt
             <span class="bill-hero-pill paid">✓ ${paidCount} Lunas</span>
             ${dueCount > 0 ? `<span class="bill-hero-pill due">⏳ ${dueCount} Jatuh Tempo</span>` : ''}
             ${lateCount > 0 ? `<span class="bill-hero-pill late">⚠ ${lateCount} Nunggak</span>` : ''}
+          </div>
+          <div class="bill-schedule-note" style="margin-top:6px;font-size:10.5px;line-height:1.35;color:#64748b;">
+            Siklus sewa: mingguan 5 hari · standar 10 hari · 3 bulan 30 hari. Potensi di atas = ekuivalen 10 hari.
           </div>
         </div>
         ${remindAllHtml}

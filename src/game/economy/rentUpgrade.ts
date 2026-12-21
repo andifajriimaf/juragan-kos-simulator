@@ -8,7 +8,7 @@ import type {
 } from '../../types.ts';
 import { computeRoomRent, formatClock, formatRp, getMaxRoomRent } from '../../data/data.ts';
 import { getRatingTierInfo } from '../../data/economyConfig.ts';
-import { scaleMonthlyRentForContract } from './rentContracts.ts';
+import { getContractPeriodText, scaleMonthlyRentForContract } from './rentContracts.ts';
 import {
   clampCustomRentDelta,
   computeEffectiveRoomRent,
@@ -323,7 +323,8 @@ export function applyRoomUpgradeRentAdjustment(
     tenant.moveOutOnCycleEnd = false;
 
     if (!opts?.suppressWa) {
-      const waText = `Juragan, Kamar ${room.id} makin bagus nih (${reasonText}), tapi tarif ${formatRp(targetRent)}/10 hari agak berat buat budget saya 😅 Boleh nego jadi ${formatRp(offerRent)} mulai tagihan depan nggak?`;
+      const periodText = getContractPeriodText(tenant.contractType);
+      const waText = `Juragan, Kamar ${room.id} makin bagus nih (${reasonText}), tapi tarif ${formatRp(targetRent)}/${periodText} agak berat buat budget saya 😅 Boleh nego jadi ${formatRp(offerRent)} mulai tagihan depan nggak?`;
       upsertRentUpgradeWaMessage(st, roomIndex, room, tenant, waText, true, opts?.avatarUrl);
     }
 
@@ -353,7 +354,8 @@ export function applyRoomUpgradeRentAdjustment(
   tenant.moveOutOnCycleEnd = false;
 
   if (!opts?.suppressWa) {
-    const waText = `Wah makasih banyak Juragan, Kamar ${room.id} sekarang tambah ${reasonText}! Siap, mulai tagihan depan sewanya jadi ${formatRp(targetRent)}/10 hari ya 😊`;
+    const periodText = getContractPeriodText(tenant.contractType);
+    const waText = `Wah makasih banyak Juragan, Kamar ${room.id} sekarang tambah ${reasonText}! Siap, mulai tagihan depan sewanya jadi ${formatRp(targetRent)}/${periodText} ya 😊`;
     upsertRentUpgradeWaMessage(st, roomIndex, room, tenant, waText, false, opts?.avatarUrl);
   }
 
@@ -417,6 +419,9 @@ export function resolveRentNegotiation(
     return { ok: false, satisfactionDelta: 0 };
   }
 
+  // Semua nominal nego mengikuti siklus kontrak penyewa (5/10/30 hari) — jangan hardcode 10 hari.
+  const periodText = getContractPeriodText(tenant.contractType);
+
   const waList = (st.whatsappMessages ??= []);
   const negoWa = [...waList]
     .reverse()
@@ -456,7 +461,7 @@ export function resolveRentNegotiation(
     tenant.moveOutOnCycleEnd = false;
     adjustSatisfactionClamped(tenant, 6);
     pushFollowUp(
-      `Boleh, khusus buat ${tenant.name} saya kasih ${formatRp(nego.offerRent)}/10 hari mulai tagihan depan ya 👍`,
+      `Boleh, khusus buat ${tenant.name} saya kasih ${formatRp(nego.offerRent)}/${periodText} mulai tagihan depan ya 👍`,
       `Asik makasih banget Juragan baik hati! Deal ${formatRp(nego.offerRent)} mulai tagihan depan ya 😊🙏`
     );
     return {
@@ -480,7 +485,7 @@ export function resolveRentNegotiation(
         tenant.moveOutOnCycleEnd = false;
         adjustSatisfactionClamped(tenant, 2);
         pushFollowUp(
-          `Kalau ${formatRp(nego.offerRent)} belum masuk nih ${tenant.name}, gimana kalau kita ambil tengah di ${formatRp(middleRent)}/10 hari mulai tagihan depan?`,
+          `Kalau ${formatRp(nego.offerRent)} belum masuk nih ${tenant.name}, gimana kalau kita ambil tengah di ${formatRp(middleRent)}/${periodText} mulai tagihan depan?`,
           `Oke deh Juragan, ${formatRp(middleRent)} masih adil buat saya soalnya kamarnya makin nyaman. Deal ya! 🤝😊`
         );
         return {
@@ -509,8 +514,8 @@ export function resolveRentNegotiation(
       nego.day = st.day;
       nego.remindedDay = undefined;
       pushFollowUp(
-        `Kalau ${formatRp(prevOffer)} masih terlalu rendah ${tenant.name}, gimana kalau kita ketemu tengah di ${formatRp(middleRent)}/10 hari?`,
-        `Aduh masih agak mepet buat saya Juragan 😅 Mentok banget saya sanggup di ${formatRp(nextOffer)}/10 hari mulai tagihan depan, gimana bisa? 🙏`,
+        `Kalau ${formatRp(prevOffer)} masih terlalu rendah ${tenant.name}, gimana kalau kita ketemu tengah di ${formatRp(middleRent)}/${periodText}?`,
+        `Aduh masih agak mepet buat saya Juragan 😅 Mentok banget saya sanggup di ${formatRp(nextOffer)}/${periodText} mulai tagihan depan, gimana bisa? 🙏`,
         true
       );
       return {
@@ -554,7 +559,7 @@ export function resolveRentNegotiation(
     tenant.moveOutOnCycleEnd = true;
     adjustSatisfactionClamped(tenant, -8);
     pushFollowUp(
-      `Maaf ya ${tenant.name}, tarif Kamar ${room.id} sudah fix di ${formatRp(nego.proposedRent)}/10 hari mulai tagihan depan.`,
+      `Maaf ya ${tenant.name}, tarif Kamar ${room.id} sudah fix di ${formatRp(nego.proposedRent)}/${periodText} mulai tagihan depan.`,
       `Waduh berat banget buat kantong saya Juragan 😅 Saya lanjut sampai siklus tagihan ini selesai dulu, habis itu saya pamit pindah ya. Makasih selama ini 🙏`
     );
     return {
@@ -571,7 +576,7 @@ export function resolveRentNegotiation(
   tenant.moveOutOnCycleEnd = false;
   adjustSatisfactionClamped(tenant, -8);
   pushFollowUp(
-    `Maaf ya ${tenant.name}, tarif Kamar ${room.id} tetap ${formatRp(nego.proposedRent)}/10 hari mulai tagihan depan.`,
+    `Maaf ya ${tenant.name}, tarif Kamar ${room.id} tetap ${formatRp(nego.proposedRent)}/${periodText} mulai tagihan depan.`,
     `Baik Juragan, agak berat sih tapi kamarnya memang makin nyaman. Saya coba usahakan ${formatRp(nego.proposedRent)} mulai tagihan depan ya.`
   );
   return {
@@ -659,6 +664,8 @@ export function finalizeBillingCycleForTenant(
     return { movedOut: false, tenantName: '', promotedRent: null };
   }
   const tenantName = tenant.name;
+  // Siklus berjalan sudah lunas → reset catatan cicilan agar tidak mengurangi tagihan siklus berikutnya.
+  tenant.partialRentPaid = 0;
   if (tenant.moveOutOnCycleEnd) {
     room.tenant = null;
     if (st.story?.tenantRoster) {

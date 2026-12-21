@@ -10,6 +10,10 @@ import { repairRoomAc, roomAcNeedsRepair } from '../../game/core/roomAcState.ts'
 import type { DialogueChoice, DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
 import { sfx } from '../../audio/index.ts';
 import { computeRepairCostWithTiming } from '../../game/core/minigameBonuses.ts';
+import {
+  getContractPeriodText,
+  scaleMonthlyRentForContract,
+} from '../../game/economy/rentContracts.ts';
 import type { BankTxCategory } from './lotAndBanner.ts';
 
 /** Bagian `JuraganKosGame` yang dipakai interaksi fasilitas kamar. */
@@ -241,7 +245,13 @@ export function performFurnitureSlotInteraction(
     sfx.playPlace();
     host.playPlayerGesture('repair', 0.9);
     host.spawnRoomFeedback(roomIndex, 'sparkle');
-    host.toast(`${item.name} dipasang di Kamar ${room.id}! Sewa naik jadi ${formatRupiah(computeRoomRent(room.furniture, room.wallPaint, st.upgrades.fasad_mewah, st.kosTheme))}/10 hari.`);
+    const contractType = room.tenant?.contractType;
+    const cycleRent = scaleMonthlyRentForContract(
+      computeRoomRent(room.furniture, room.wallPaint, st.upgrades.fasad_mewah, st.kosTheme),
+      contractType,
+      st.day
+    );
+    host.toast(`${item.name} dipasang di Kamar ${room.id}! Sewa naik jadi ${formatRupiah(cycleRent)}/${getContractPeriodText(contractType)}.`);
     host.syncAndSave();
   }
 }

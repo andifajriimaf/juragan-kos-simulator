@@ -1,5 +1,9 @@
 import type { GameState, RoomState } from '../../../types.ts';
 import { formatRp as formatRupiah } from '../../../data/data.ts';
+import {
+  computeRemainingCycleDue,
+  getContractPeriodText,
+} from '../../../game/economy/rentContracts.ts';
 import { TRAIT_LABELS } from '../../../story/traits.ts';
 import type { Tenant } from './context.ts';
 
@@ -36,6 +40,10 @@ export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: 
 
   const traitInfo = TRAIT_LABELS[t.trait ?? 'ramah'];
   const sat = t.satisfaction ?? 74;
-  let metaHtml = `<b>Kamar ${room.id}</b> &bull; Sewa <b>${formatRupiah(rent)}/10 hari</b> &bull; Sifat: <b style="color:${traitInfo.color};">${traitInfo.label}</b> &bull; Kepuasan: <b>${sat}%</b> &bull; ${actText}`;
+  const periodText = getContractPeriodText(t.contractType);
+  const partialPaid = Math.max(0, t.partialRentPaid ?? 0);
+  const remainingDue = computeRemainingCycleDue(rent, partialPaid);
+  const partialNote = partialPaid > 0 ? ` (sisa ${formatRupiah(remainingDue)})` : '';
+  let metaHtml = `<b>Kamar ${room.id}</b> &bull; Sewa <b>${formatRupiah(rent)}/${periodText}</b>${partialNote} &bull; Sifat: <b style="color:${traitInfo.color};">${traitInfo.label}</b> &bull; Kepuasan: <b>${sat}%</b> &bull; ${actText}`;
   return { text, metaHtml };
 }

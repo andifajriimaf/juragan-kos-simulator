@@ -22,6 +22,15 @@ import {
   salaryOfferOptions,
 } from '../../game/economy/staffSalary.ts';
 import { escapeHtml } from '../html.ts';
+import {
+  estimateFurniturePayback,
+  estimateGlobalUpgradePayback,
+  estimatePaintPayback,
+  estimateThemePayback,
+  formatPaybackCompact,
+  formatPaybackShort,
+  FULL_OCCUPANCY_NOTE,
+} from '../../game/economy/renovationPayback.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
 import { computeOnlinePrice, getPendingOnlineOrderCount, hasPendingOnlineOrder } from '../../game/sideZone/marketRules.ts';
 import {
@@ -230,6 +239,9 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
       buyable.length > 0
         ? `
           ${shippingBannerHtml}
+          <div class="shop-payback-note" style="font-size:10px;line-height:1.35;padding:5px 8px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;color:#475569;margin-bottom:8px;">
+            ↩ Estimasi balik modal dari kenaikan sewa aktual — ${FULL_OCCUPANCY_NOTE}
+          </div>
           <div class="shop-sec-head">
             <span>Bisa Dipesan / Pasang Stok</span>
             <span class="shop-sec-badge">${buyable.length} item</span>
@@ -275,6 +287,9 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
                   !st.testMode &&
                   stock === 0 &&
                   ((item.id === 'ac' && !requestedAc) || (item.id === 'kasur_mewah' && !requestedSpringbed));
+                const payback = formatPaybackCompact(
+                  estimateFurniturePayback(st, activeRoom, item.id, onlineQuote.totalPrice)
+                );
                 let btnHtml = '';
                 if (stock > 0) {
                   btnHtml = `<button type="button" class="phone-shop-btn stock shop-grid-cta" data-shop-stock="${item.id}">Pasang (${stock})</button>`;
@@ -291,6 +306,7 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
                     <span class="shop-grid-ico" aria-hidden="true">${furnIcons[item.id] || '📦'}</span>
                     <div class="shop-grid-name">${item.name}</div>
                     <span class="shop-grid-rent">+${formatRp(item.rentBonus * 4)}/10 hr</span>
+                    <span class="shop-grid-payback" style="font-size:9.5px;line-height:1.25;color:#0f766e;text-align:center;">${payback}</span>
                     ${btnHtml}
                   </div>
                 `;
@@ -489,6 +505,7 @@ function renderKosThemeCardsHtml(st: GameState): string {
           ${previewStateLabel ? `<span class="phone-theme-preview-state" aria-hidden="true">${previewStateLabel}</span>` : ''}
         </div>
         <div class="phone-shop-card-meta">${t.description}</div>
+        <div class="phone-shop-card-meta" style="color:#0f766e;">${formatPaybackCompact(estimateThemePayback(st, t.id))}</div>
         <button data-kos-theme="${t.id}" class="phone-shop-btn ${isActive ? 'done' : isLocked ? 'locked' : canBuy ? 'buy' : 'locked'}" ${isActive || !canBuy ? 'disabled' : ''}>
           ${isActive ? 'Aktif ✓' : isLocked ? lockText : isOwned ? 'Pakai Tema' : formatRp(t.price)}
         </button>
@@ -557,6 +574,7 @@ function renderShopDecorCatSection(ctx: ShopSectionCtx): string {
       const isCurrent = activeRoom.wallPaint === p.id;
       const isReqPaint = p.id === requestedPaint;
       const canBuy = !isCurrent && st.money >= p.price;
+      const paybackShort = formatPaybackShort(estimatePaintPayback(st, activeRoom, p.id));
       return `
           <button class="phone-paint-chip ${isCurrent ? 'active' : ''}${isReqPaint ? ' shop-requested' : ''}" data-shop-paint="${p.id}" ${isCurrent || !canBuy ? 'disabled' : ''}>
             <span class="phone-paint-dot" style="background:${p.cssHex};"></span>
@@ -564,12 +582,16 @@ function renderShopDecorCatSection(ctx: ShopSectionCtx): string {
               <b>${p.name}</b>
               <small>${isCurrent ? 'Aktif' : p.price === 0 ? 'Gratis' : formatRp(p.price)}</small>
               ${isReqPaint ? `<span class="shop-req-badge">${prospectPaint ? `Diminta Calon K.${activeRoom.id}` : `Diminta K.${activeRoom.id}`}</span>` : ''}
+              <small class="phone-paint-payback" style="display:block;font-size:9px;line-height:1.2;color:#0f766e;">${paybackShort}</small>
             </span>
           </button>
         `;
     }).join('');
     return `
         <div class="phone-sub-heading" style="margin-top:2px;">Cat Dinding K.${activeRoom.id}</div>
+        <div class="phone-payback-note" style="font-size:10px;line-height:1.35;padding:5px 8px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;color:#475569;margin-bottom:6px;">
+          ↩ Estimasi balik modal dari kenaikan sewa aktual — ${FULL_OCCUPANCY_NOTE}
+        </div>
         <div class="phone-paint-grid">${paintHtml}</div>
         <div class="phone-sub-heading" style="margin-top:10px;">Dekorasi K.${activeRoom.id}</div>
         ${renderCatalogCards(decorIds)}
@@ -732,11 +754,13 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
             : undefined;
       const isReqUpg = Boolean(reqRoomForUpg);
       const showLoanHint = upg.id === 'lantai_2' && !bought && !lockedByPre && !canBuy;
+      const paybackLine = formatPaybackCompact(estimateGlobalUpgradePayback(st, upg.id));
       return `
           <div class="phone-shop-card ${bought ? 'installed' : ''}${isReqUpg ? ' shop-requested' : ''}">
             <span class="phone-renov-tag tag-${cat}">${upgBadgeLabel(cat)}</span>
             <div class="phone-shop-card-name">${upg.name}${isReqUpg && reqRoomForUpg ? ` <span class="shop-req-badge">Diminta K.${reqRoomForUpg.id}</span>` : ''}</div>
             <div class="phone-shop-card-meta">+${upg.ratingBonus.toFixed(2)} Rating</div>
+            <div class="phone-shop-card-meta" style="color:#0f766e;">${paybackLine}</div>
             ${reqListHtml}
             <button class="phone-shop-btn ${bought ? 'done' : canBuy ? 'buy' : 'locked'}" data-shop-upg="${upg.id}" ${canBuy ? '' : 'disabled'}>
               ${btnText}
@@ -851,7 +875,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
         `
       : '';
     const kosThemeCardsHtml = rf === 'tema' ? renderKosThemeCardsHtml(st) : '';
-    return `${filterBar}<div class="phone-shop-grid">${kosThemeCardsHtml}${bagUpgradeCardHtml}${extPaintCardHtml}${upgCards}${showBizCard ? bizCardHtml : ''}${specialCards}</div>`;
+    return `${filterBar}<div class="phone-payback-note" style="font-size:10px;line-height:1.35;padding:5px 8px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;color:#475569;margin-bottom:8px;">↩ Estimasi balik modal dari kenaikan sewa aktual — ${FULL_OCCUPANCY_NOTE}</div><div class="phone-shop-grid">${kosThemeCardsHtml}${bagUpgradeCardHtml}${extPaintCardHtml}${upgCards}${showBizCard ? bizCardHtml : ''}${specialCards}</div>`;
 }
 
 function renderShopPetSection(ctx: ShopSectionCtx): string {

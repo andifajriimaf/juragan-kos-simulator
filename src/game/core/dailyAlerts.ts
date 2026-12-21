@@ -10,6 +10,7 @@ import { calculateKosBills } from '../economy/kosBills.ts';
 import { computeDailyUtilityBill } from '../economy/greenUtilities.ts';
 import { isBillingDay, isLoanInterestDay } from '../economy/dayTick.ts';
 import { ECONOMY_CONFIG, computeMinInstallment } from '../../data/economyConfig.ts';
+import { computeRemainingCycleDue } from '../economy/rentContracts.ts';
 
 /** Ambang kondisi furnitur "hampir rusak" (belum rusak, tapi perlu servis). */
 export const FURNITURE_NEAR_BROKEN_CONDITION = 40;
@@ -36,7 +37,8 @@ export function summarizeDueSoonBills(state: GameState): DueSoonSummary | null {
     if (delta < 0 || delta > 1) continue;
     if (delta === 0) today++;
     count++;
-    total += t.agreedRent ?? 0;
+    // Pakai sisa setelah cicilan yang sudah masuk agar peringatan tidak melebih-lebihkan tagihan.
+    total += computeRemainingCycleDue(t.agreedRent ?? 0, t.partialRentPaid);
   }
   if (count === 0) return null;
   return {

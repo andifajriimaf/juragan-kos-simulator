@@ -26,7 +26,6 @@ import {
   GLOBAL_UPGRADES,
   formatRp as formatRupiah,
   getWallPaint,
-  roomHasBed,
 } from '../../data/data.ts';
 import {
   blockBFloor2MissingRequirements,
@@ -52,6 +51,7 @@ import {
   wifiProMissingRequirements,
 } from '../../game/progressionRules.ts';
 import { applyGlobalUpgradeRentAdjustment, applyRoomUpgradeRentAdjustment, resolveRentNegotiation } from '../../game/economy/rentUpgrade.ts';
+import { getContractPeriodText } from '../../game/economy/rentContracts.ts';
 import { shouldGuardBuyBedFirst } from '../../game/core/qaResilience.ts';
 import { syncPhoneBadgeSeen } from '../../game/core/phoneBadge.ts';
 import { createRoom } from '../../game/save/saveState.ts';
@@ -67,6 +67,17 @@ import {
 } from '../../data/economyConfig.ts';
 import { supplyPackCost } from '../../game/economy/supplyService.ts';
 import { getWhatsAppThreadKey } from './whatsAppTab.ts';
+import {
+  getEmergencyAdvanceRentOffer,
+  getEmergencyDailyRentOffer,
+  getEmergencySellOffer,
+} from '../../game/economy/cashRecoveryPlan.ts';
+import {
+  cancelInvestmentGoal,
+  depositInvestmentGoal,
+  getActiveInvestmentGoal,
+  startInvestmentGoal,
+} from '../../game/economy/lateGameInvestment.ts';
 import {
   applyRoomRentDeltaAction,
   bulkMaintainRoomsAction,
@@ -350,7 +361,7 @@ function phoneShopCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
         });
         host.toast(
           rentRes.toastText ??
-            `${item.name} terpasang di K.${room.id}! Sewa ${formatRupiah(rentRes.newRent)}/10 hari.`
+            `${item.name} terpasang di K.${room.id}! Sewa ${formatRupiah(rentRes.newRent)}/${getContractPeriodText(room.tenant?.contractType)}.`
         );
         host.syncAndSave();
         host.refreshPhone();
@@ -894,24 +905,20 @@ function phoneRepayCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
 function phoneEmergencyCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
   return {
     onEmergencySellFurniture: () => {
-      // Jual satu furnitur non-kasur seharga 50% harga beli.
-      for (const r of host.state.rooms) {
-        const sellable = FURNITURE_CATALOG.find(
-          (f) => f.id !== 'kasur' && f.id !== 'kasur_mewah' && r.furniture[f.id]
-        );
-        if (sellable) {
-          r.furniture[sellable.id] = false;
-          const refund = Math.round(sellable.price * ECONOMY_CONFIG.debt.sellFurnitureRefundRatio);
-          host.state.money += refund;
-          host.logBankTx(`Jual Darurat ${sellable.name} (Kamar ${r.id}, 50%)`, refund, 'lainnya');
-          if (r.tenant) host.adjustTenantSatisfaction(r.tenant, -12);
-          sfx.playCash();
-          host.toast(`Jual ${sellable.name} Kamar ${r.id} → dapat +${formatRupiah(refund)}!`);
-          host.syncAndSave();
-          return;
-        }
+      // Jual satu furnitur non-kasur seharga 50% harga beli (perkiraan sama dengan rencana pemulihan).
+      const offer = getEmergencySellOffer(host.state);
+      if (!offer) {
+        host.toast('Tidak ada furnitur non-kasur yang bisa dijual.', 'warn');
+        return;
       }
-      host.toast('Tidak ada furnitur non-kasur yang bisa dijual.', 'warn');
+      const room = host.state.rooms[offer.roomIndex];
+      room.furniture[offer.furnitureId] = false;
+      host.state.money += offer.refund;
+      host.logBankTx(`Jual Darurat ${offer.label} (Kamar ${offer.roomId}, 50%)`, offer.refund, 'lainnya');
+      if (room.tenant) host.adjustTenantSatisfaction(room.tenant, -12);
+      sfx.playCash();
+      host.toast(`Jual ${offer.label} Kamar ${offer.roomId} → dapat +${formatRupiah(offer.refund)}!`);
+      host.syncAndSave();
     },
     onEmergencyDailyRent: () => {
       const chores = host.ensureDailyChores();
@@ -919,19 +926,18 @@ function phoneEmergencyCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbac
         host.toast('Sewa harian darurat sudah dipakai hari ini (maks. 1×/hari).', 'warn');
         return;
       }
-      const emptyRoom = host.state.rooms.find((r) => !r.tenant && roomHasBed(r));
-      if (!emptyRoom) {
+      const offer = getEmergencyDailyRentOffer(host.state);
+      if (!offer) {
         host.toast('Butuh minimal 1 kamar kosong berkasur untuk sewa harian darurat.', 'warn');
         return;
       }
       chores.emergencyDailyRentUsed = true;
-      const income = ECONOMY_CONFIG.debt.dailyRentalMinIncome + (emptyRoom.furniture.ac ? 35_000 : 0);
-      host.state.money += income;
-      host.state.totalEarned += income;
-      host.logBankTx(`Sewa Harian Darurat Kamar ${emptyRoom.id}`, income, 'sewa');
+      host.state.money += offer.income;
+      host.state.totalEarned += offer.income;
+      host.logBankTx(`Sewa Harian Darurat Kamar ${offer.roomId}`, offer.income, 'sewa');
       host.clampRating(-0.04, 'routine');
       sfx.playCash();
-      host.toast(`Kamar ${emptyRoom.id} disewakan harian +${formatRupiah(income)}!`);
+      host.toast(`Kamar ${offer.roomId} disewakan harian +${formatRupiah(offer.income)}!`);
       host.syncAndSave();
     },
   };
@@ -945,28 +951,26 @@ function phoneThemeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
         host.toast('Minta bayar di muka sudah dipakai hari ini (maks. 1×/hari).', 'warn');
         return;
       }
-      const target = host.state.rooms.find(
-        (r) =>
-          r.tenant &&
-          r.tenant.rentStatus === 'paid' &&
-          ((r.tenant.nextBillDay ?? nextRentBillDay(host.state.day)) - host.state.day) <= BILLING_CYCLE_DAYS
-      );
-      if (!target?.tenant) {
+      const offer = getEmergencyAdvanceRentOffer(host.state);
+      if (!offer) {
         host.toast(
           `Tidak ada penghuni aktif (jatuh tempo ≤${BILLING_CYCLE_DAYS} hari) yang bisa dimintai bayar di muka.`,
           'warn'
         );
         return;
       }
+      const target = host.state.rooms[offer.roomIndex];
+      const tenant = target?.tenant;
+      if (!tenant) return;
       chores.emergencyAdvanceRentUsed = true;
-      const advance = Math.round((target.tenant.agreedRent || 250_000) * 0.5);
-      host.state.money += advance;
-      host.state.totalEarned += advance;
-      target.tenant.nextBillDay = (target.tenant.nextBillDay ?? nextRentBillDay(host.state.day)) + Math.ceil(BILLING_CYCLE_DAYS / 2);
-      host.adjustTenantSatisfaction(target.tenant, ECONOMY_CONFIG.debt.advanceRentSatisfactionPenalty);
-      host.logBankTx(`Minta Bayar di Muka Kamar ${target.id} (${target.tenant.name})`, advance, 'sewa');
+      host.state.money += offer.advance;
+      host.state.totalEarned += offer.advance;
+      // Jatuh tempo mundur sesuai perkiraan di rencana pemulihan (setengah siklus).
+      tenant.nextBillDay = offer.newBillDay;
+      host.adjustTenantSatisfaction(tenant, offer.satisfactionPenalty);
+      host.logBankTx(`Minta Bayar di Muka Kamar ${offer.roomId} (${tenant.name})`, offer.advance, 'sewa');
       sfx.playCash();
-      host.toast(`${target.tenant.name} bayar di muka +${formatRupiah(advance)}, tapi kepuasannya turun!`, 'warn');
+      host.toast(`${tenant.name} bayar di muka +${formatRupiah(offer.advance)}, tapi kepuasannya turun!`, 'warn');
       host.syncAndSave();
     },
     onBuyKosTheme: (themeId) => {
@@ -1003,6 +1007,72 @@ function phoneThemeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
   };
 }
 
+/** Callback target investasi akhir permainan (opsional, tiket b7067e3b). */
+function phoneInvestmentCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
+  return {
+    onStartInvestmentGoal: (id) => {
+      const res = startInvestmentGoal(host.state, id);
+      if (!res.ok || !res.spec) {
+        sfx.playAlert();
+        host.toast(res.reason ?? 'Target investasi belum bisa dipilih.', 'warn');
+        return;
+      }
+      sfx.playClick();
+      host.toast(
+        `🎯 Target investasi ${res.spec.name} dipilih (${formatRupiah(res.spec.target)}). Setor bertahap kapan saja — opsional & tanpa penalti.`
+      );
+      host.syncAndSave();
+      host.refreshPhone();
+    },
+    onDepositInvestmentGoal: (amount) => {
+      const res = depositInvestmentGoal(host.state, amount);
+      if (!res.ok || !res.spec) {
+        sfx.playAlert();
+        host.toast(res.reason ?? 'Setoran investasi gagal.', 'warn');
+        return;
+      }
+      const spec = res.spec;
+      if ((res.costPaid ?? 0) > 0) {
+        host.logBankTx(`Setor Investasi ${spec.name}`, -(res.costPaid ?? 0), 'lainnya');
+      }
+      if (res.completed) {
+        if ((res.payout ?? 0) > 0) {
+          host.logBankTx(`Pencairan Investasi ${spec.name}`, res.payout ?? 0, 'lainnya');
+        }
+        sfx.playCash();
+        host.playPlayerGesture('celebrate', 1.2);
+        host.spawnPlayerFeedback('cash');
+        host.toast(
+          `🎉 Target investasi ${spec.name} tercapai! Dana cair ${formatRupiah(res.payout ?? 0)} · ${spec.benefitLabel}`
+        );
+      } else {
+        const active = getActiveInvestmentGoal(host.state);
+        sfx.playClick();
+        host.toast(
+          `💰 Setor ${formatRupiah(res.deposited ?? 0)} ke ${spec.name} (${formatRupiah(active?.saved ?? 0)}/${formatRupiah(spec.target)}).`
+        );
+      }
+      host.syncAndSave();
+      host.refreshPhone();
+    },
+    onCancelInvestmentGoal: () => {
+      const res = cancelInvestmentGoal(host.state);
+      if (!res.ok) return;
+      if (res.refund > 0) {
+        host.logBankTx('Pembatalan Target Investasi (dana dikembalikan)', res.refund, 'lainnya');
+      }
+      sfx.playClick();
+      host.toast(
+        res.refund > 0
+          ? `Target investasi dibatalkan — dana ${formatRupiah(res.refund)} kembali ke saldo.`
+          : 'Target investasi dibatalkan.'
+      );
+      host.syncAndSave();
+      host.refreshPhone();
+    },
+  };
+}
+
 /** Semua callback aplikasi HP Juragan, dirakit dari kelompok fitur di atas. */
 export function createPhoneCallbacks(host: PhoneCallbacksHost): PhoneCallbacks {
   return {
@@ -1013,6 +1083,7 @@ export function createPhoneCallbacks(host: PhoneCallbacksHost): PhoneCallbacks {
     ...phoneLoanTakeCallbacks(host),
     ...phoneRepayCallbacks(host),
     ...phoneEmergencyCallbacks(host),
+    ...phoneInvestmentCallbacks(host),
     ...phoneThemeCallbacks(host),
     ...phoneTaskCallbacks(host),
     ...phoneRoomsCallbacks(host),

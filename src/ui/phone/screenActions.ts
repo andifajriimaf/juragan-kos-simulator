@@ -5,7 +5,16 @@ import { togglePin } from '../../game/core/questAgenda.ts';
 // Dipindah dari `JuraganPhoneUI.handleScreenClick` supaya kelas shell HP tinggal
 // render + state; perilakunya tidak diubah.
 
-import type { FurnitureType, GameState, GlobalUpgradeType, KosThemeId, StaffId, WallPaintId, YardDecorId } from '../../types.ts';
+import type {
+  FurnitureType,
+  GameState,
+  GlobalUpgradeType,
+  KosThemeId,
+  LateGameInvestmentGoalId,
+  StaffId,
+  WallPaintId,
+  YardDecorId,
+} from '../../types.ts';
 import { sfx } from '../../audio/index.ts';
 import type { PhoneAppTab, PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { RenovasiFilter, ShopCategoryTab } from './shopTab.ts';
@@ -686,6 +695,27 @@ function handlePhoneBankSection(ctx: PhoneClickCtx): boolean {
   if (pick('#phone-emg-advance')) {
     click();
     host.cb.onEmergencyAdvanceRent();
+    return true;
+  }
+  const investGoalBtn = pick('[data-invest-goal]');
+  if (investGoalBtn) {
+    click();
+    const goalId = investGoalBtn.dataset.investGoal;
+    if (goalId === 'reksa_kos' || goalId === 'dana_renovasi_megah') {
+      host.cb.onStartInvestmentGoal?.(goalId as LateGameInvestmentGoalId);
+    }
+    return true;
+  }
+  const investDepositBtn = pick('[data-invest-deposit]');
+  if (investDepositBtn) {
+    click();
+    const amount = Number(investDepositBtn.dataset.investDeposit);
+    if (Number.isFinite(amount)) host.cb.onDepositInvestmentGoal?.(amount);
+    return true;
+  }
+  if (pick('[data-invest-cancel]')) {
+    click();
+    host.cb.onCancelInvestmentGoal?.();
     return true;
   }
   return false;

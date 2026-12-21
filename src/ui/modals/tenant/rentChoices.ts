@@ -3,6 +3,7 @@ import { computeRoomEffectiveRentForState, finalizeBillingCycleForTenant } from 
 import { ECONOMY_CONFIG, politePayDelayDays } from '../../../data/economyConfig.ts';
 import {
   buildRentContractOptions,
+  computeRemainingCycleDue,
   getContractShortLabel,
   nextContractBillDay,
 } from '../../../game/economy/rentContracts.ts';
@@ -17,10 +18,13 @@ import type { TenantChoiceCtx } from './context.ts';
 export function addRentChoices(ctx: TenantChoiceCtx): void {
   const { host, st, room, t, roomIndex, rent, choices } = ctx;
   if (t.rentStatus === 'due') {
-    const harmonyBonus = computeHarmonyRentBonus(st.rooms, room.id, rent);
-    const totalRentWithHarmony = rent + harmonyBonus;
+    const remainingDue = computeRemainingCycleDue(rent, t.partialRentPaid);
+    const harmonyBonus = computeHarmonyRentBonus(st.rooms, room.id, remainingDue);
+    const totalRentWithHarmony = remainingDue + harmonyBonus;
+    const partialNote =
+      Math.max(0, t.partialRentPaid ?? 0) > 0 ? ` (sisa dari ${formatRupiah(rent)})` : '';
     choices.push({
-      label: `Terima uang sewa ${getContractShortLabel(t.contractType)} (+${formatRupiah(totalRentWithHarmony)}${harmonyBonus > 0 ? ', incl. Harmoni +5%' : ''})`,
+      label: `Terima uang sewa ${getContractShortLabel(t.contractType)} (+${formatRupiah(totalRentWithHarmony)}${partialNote}${harmonyBonus > 0 ? ', incl. Harmoni +5%' : ''})`,
       tone: 'success',
       onSelect: () => {
         // Idempotensi: klik kedua (spam/double-tap) tidak boleh menerima sewa dua kali.
@@ -64,8 +68,8 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
       const qOpt = buildRentContractOptions(monthlyBaseForRenewal, st.day).find((o) => o.type === 'quarterly');
       if (qOpt) {
         choices.push({
-          label: `Perpanjang Kontrak 3 Bulan DP (+${formatRupiah(qOpt.upfrontPayment)} cair di muka!)`,
-          sublabel: qOpt.description,
+          label: `Perpanjang Kontrak 3 Bulan DP (+${formatRupiah(qOpt.upfrontPayment)} cair di muka · ekuiv. ${formatRupiah(qOpt.equivalent10Day)}/10 hr)`,
+          sublabel: `${qOpt.description} · total 30 hari ${formatRupiah(qOpt.total30Day)}`,
           tone: 'primary',
           onSelect: () => {
             // Idempotensi: perpanjangan hanya sekali per tagihan jatuh tempo.

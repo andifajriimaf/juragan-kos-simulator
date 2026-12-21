@@ -6,7 +6,7 @@ import {
   effectiveLateChance,
   getRatingTierInfo,
 } from '../../data/economyConfig.ts';
-import { nextContractBillDay } from '../../game/economy/rentContracts.ts';
+import { getContractPeriodText, nextContractBillDay } from '../../game/economy/rentContracts.ts';
 import {
   getRoomChemistrySummary,
   pickNeighborClashForWaMediation,
@@ -217,7 +217,7 @@ function settleRoomRentDay(
       );
       return;
     } else if (cycleRes.promotedRent) {
-      events.push(`📈 Tarif baru Kamar ${r.id} (${cycleRes.tenantName}) mulai aktif: ${formatRupiah(cycleRes.promotedRent)}/10 hari.`);
+      events.push(`📈 Tarif baru Kamar ${r.id} (${cycleRes.tenantName}) mulai aktif: ${formatRupiah(cycleRes.promotedRent)}/${getContractPeriodText(t.contractType)}.`);
     }
   } else if (rentDay.kind === 'keep_late') {
     t.missedPayments = rentDay.missedPayments;

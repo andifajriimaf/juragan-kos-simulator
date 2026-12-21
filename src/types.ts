@@ -191,6 +191,18 @@ export interface PendingRentNegotiation {
 
 export type RentContractType = 'monthly' | 'quarterly' | 'weekly';
 
+/** Target investasi akhir permainan yang opsional (berbiaya besar untuk kas berlebih). */
+export type LateGameInvestmentGoalId = 'reksa_kos' | 'dana_renovasi_megah';
+
+export interface LateGameInvestmentState {
+  /** Target investasi yang sedang dikumpulkan (opsional, tidak pernah wajib). */
+  activeGoalId?: LateGameInvestmentGoalId | null;
+  /** Jumlah kas yang sudah disetor ke target aktif. */
+  saved?: number;
+  /** Target investasi yang sudah selesai (dibayar sekali, tidak bisa diulang). */
+  completedGoalIds?: LateGameInvestmentGoalId[];
+}
+
 export interface TenantData {
   id: string;
   name: string;
@@ -790,6 +802,8 @@ export interface GameState {
   staffAutomation?: StaffAutomationState;
   /** Upgrade alat kebun & pancing Lahan Kiri (money sink mid-late game). */
   toolUpgrades?: ToolUpgradesState;
+  /** Target investasi akhir permainan opsional (opsional agar save lama tetap kompatibel). */
+  lateGameInvestment?: LateGameInvestmentState;
   seenExpansionReminders?: string[];
 }
 

@@ -6,6 +6,7 @@ import {
   GameState,
   GlobalUpgradeType,
   KosThemeId,
+  LateGameInvestmentGoalId,
   RoomState,
   StaffId,
   WallPaintId,
@@ -94,6 +95,10 @@ export interface PhoneCallbacks {
   onEmergencySellFurniture: () => void;
   onEmergencyDailyRent: () => void;
   onEmergencyAdvanceRent: () => void;
+  /** Target investasi akhir permainan (opsional): pilih, setor, atau batalkan. */
+  onStartInvestmentGoal?: (id: LateGameInvestmentGoalId) => void;
+  onDepositInvestmentGoal?: (amount: number) => void;
+  onCancelInvestmentGoal?: () => void;
   onBuyKosTheme?: (themeId: KosThemeId) => void;
   onBuyYardDecor?: (decorId: YardDecorId) => void;
   onRoomsMarkup?: (nextPct: number) => void;
