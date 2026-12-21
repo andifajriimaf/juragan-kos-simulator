@@ -1,3 +1,4 @@
+import { activePin } from '../../game/core/questAgenda.ts';
 // Pembaruan HUD utama: uang, hari, jam, fase hari, rating/level, energi, badge
 // HP Juragan, banner objektif pintar, dan pill peringatan interaktif. Dipindah
 // dari `main.ts` supaya HUD punya modul sendiri; teks & cache-nya tidak diubah.
@@ -540,7 +541,8 @@ function updateHudObjectiveBanner(host: HudUpdateHost): void {
           : 'Panduan 3/3 · '
       : '';
 
-  const nextObjText = computeObjectiveHint({
+  const pin = activePin(st);
+  const nextObjText = pin ? '📌 ' + (host.activeZone && host.activeZone() !== 'kos' ? 'Kembali ke kos · ' : '') + pin.hint : computeObjectiveHint({
     state: st,
     activeChap,
     chapReady,

@@ -1,3 +1,5 @@
+import { escapeHtml } from '../html.ts';
+import { activePin } from '../../game/core/questAgenda.ts';
 // Layar aplikasi Peta Kos di HP Juragan: header hijau "Peta Kos" dengan
 // subjudul jumlah kamar terisi/total, denah krem lembut berisi grid kamar
 // bernomor berwarna status + penanda posisi pemain, lalu legenda kecil di
@@ -17,6 +19,7 @@ function playerPinHtml(xRatio: number): string {
 
 /** HTML layar Peta Kos di HP Juragan. */
 export function renderMapTab(st: GameState, view?: MapTabView): string {
+  const pin = activePin(st);
   const map = buildKosMap(st, view?.playerPos ?? null);
   const sections = map.floors
     .map((floor) => {
@@ -25,7 +28,7 @@ export function renderMapTab(st: GameState, view?: MapTabView): string {
       const roomsHtml = floor.rooms
         .map((room) => {
           const label = KOS_MAP_STATUS_LABELS[room.status].toLowerCase();
-          return `<button type="button" class="map-room ${room.status}" data-map-room="${room.id}" aria-label="Kamar ${room.id}: ${label}"><span class="map-room-num">${room.id}</span></button>`;
+          return `<button type="button" class="map-room ${room.status}" data-map-room="${room.id}" aria-label="Kamar ${room.id}: ${label}"><span class="map-room-num">${pin?.room === room.id ? "📌 " : ""}${room.id}</span></button>`;
         })
         .join('');
       return `
@@ -60,6 +63,7 @@ export function renderMapTab(st: GameState, view?: MapTabView): string {
         </div>
       </div>
       <div class="phone-scroll-body phone-clean-body map-body">
+        ${pin ? `<button class="hp-card" data-app="tugas">📌 ${escapeHtml(pin.hint)}</button>` : ""}
         <div class="map-canvas" data-map-key="${map.key}">
           <div class="map-floor-list">${sections}</div>
           <div class="map-yard${yardHasPlayer ? ' has-player' : ''}">

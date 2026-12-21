@@ -50,15 +50,20 @@ export type WeeklyReportInput = Pick<GameState, 'day' | 'rating'> &
   Partial<Pick<GameState, 'bankHistory' | 'dailyChores' | 'dailyReportHistory' | 'story'>>;
 
 export type DailyReportRecordInput = Pick<GameState, 'day' | 'rating' | 'dailyReportHistory'> &
-  Partial<Pick<GameState, 'dailyChores' | 'story'>>;
+  Partial<Pick<GameState, 'dailyChores' | 'story' | 'bankHistory'>>;
 
 /** Catat ringkasan hari yang sedang berjalan saat ganti hari (idempoten per hari). */
 export function recordDailyReportSnapshot(state: DailyReportRecordInput): void {
   const day = Math.max(1, Math.floor(state.day));
   const list = (state.dailyReportHistory ??= []);
+  const summary = computeDailyTaskSummary({ day, dailyChores: state.dailyChores });
   const snapshot: DailyReportSnapshot = {
     day,
-    tasksDone: computeDailyTaskSummary({ day, dailyChores: state.dailyChores }).doneCount,
+    tasksDone: summary.doneCount,
+    completedTaskIds: summary.tasks.filter(t => t.done).map(t => t.id),
+    taskReceipts: (state.bankHistory ?? []).filter(t => t.day === day && t.amount > 0 &&
+      /^(Kebersihan Pagi|Bonus Kebersihan Pagi|Bonus Perawatan Teras Sore)/.test(t.title))
+      .map(({title,amount})=>({title,amount})),
     complaintsTotal: state.story?.complaintsResolvedCount ?? 0,
     rating: state.rating,
   };
