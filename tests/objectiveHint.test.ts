@@ -12,6 +12,7 @@ const hint = (state = base(), overrides: Partial<Parameters<typeof computeObject
     state,
     activeChap: getActiveChapter(state),
     chapReady: false,
+    brokenLamp: state.rooms.find((r) => r.lampBroken),
     day1Prefix: '',
     activeTrash: state.trashSpots.filter((t) => t.active).length,
     ...overrides,
