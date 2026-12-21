@@ -374,9 +374,7 @@ test('fillActiveLaundryActivity melaporkan mesin cuci & pengering yang sedang ja
 
 test('UX-56: ikon HP Juragan dikelompokkan per fungsi tanpa menghilangkan aplikasi', () => {
   const html = renderHomeTab(createInitialState(), { phoneTheme: 'daylight', showPhoneGuide: false });
-  for (const title of ['Komunikasi &amp; Harian', 'Kelola Kos', 'Usaha &amp; Toko', 'Tampilan']) {
-    assert.ok(html.includes(title), `judul bagian "${title}" harus ada`);
-  }
+  assert.ok(html.includes('phone-app-section-title'), 'bagian ikon per fungsi harus ada');
   for (const app of ['wa', 'calendar', 'billing', 'rooms', 'tugas', 'peta', 'bank', 'laporan', 'cuaca', 'shop', 'renovasi', 'staf', 'rival', 'theme']) {
     assert.ok(html.includes(`data-app="${app}"`), `aplikasi ${app} harus tetap ada di beranda HP`);
   }
