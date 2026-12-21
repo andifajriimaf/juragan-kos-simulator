@@ -5,9 +5,12 @@ export const HAPTICS_STORAGE_KEY = 'juragan_kos_haptics_v1';
 export const HANDEDNESS_STORAGE_KEY = 'juragan_kos_handedness_v1';
 export const CAMERA_SENSITIVITY_STORAGE_KEY = 'juragan_kos_cam_sens_v1';
 export const JOYSTICK_SIZE_STORAGE_KEY = 'juragan_kos_joy_size_v1';
+export const JOYSTICK_MODE_STORAGE_KEY = 'juragan_kos_joystick_mode_v1';
+export const CAMERA_INVERT_Y_STORAGE_KEY = 'juragan_kos_cam_invert_v1';
 
 export type ControlHandedness = 'right' | 'left';
 export type JoystickSizePreset = 'compact' | 'normal' | 'large';
+export type JoystickMode = 'dynamic' | 'fixed';
 export type HapticKind = 'tap' | 'light' | 'success' | 'warn';
 
 const HAPTIC_PATTERNS: Record<HapticKind, number | number[]> = {
@@ -130,4 +133,54 @@ export function applyJoystickSizeToBody(
   const target = classList ?? (typeof document !== 'undefined' ? document.body?.classList : undefined);
   target?.toggle('joy-size-compact', size === 'compact');
   target?.toggle('joy-size-large', size === 'large');
+}
+
+/** Mode joystick: Dinamis (floating di separuh layar) atau Tetap (terkunci di pojok sesuai handedness). */
+export function getJoystickMode(storage: Storage | undefined = defaultStorage()): JoystickMode {
+  try {
+    const raw = storage?.getItem(JOYSTICK_MODE_STORAGE_KEY);
+    return raw === 'fixed' ? 'fixed' : 'dynamic';
+  } catch {
+    return 'dynamic';
+  }
+}
+
+export function setJoystickMode(mode: JoystickMode, storage: Storage | undefined = defaultStorage()): void {
+  try {
+    storage?.setItem(JOYSTICK_MODE_STORAGE_KEY, mode === 'fixed' ? 'fixed' : 'dynamic');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/** Balik arah vertikal kamera (Invert Y) untuk orbit sentuh & mouse. */
+export function getCameraInvertY(storage: Storage | undefined = defaultStorage()): boolean {
+  try {
+    return storage?.getItem(CAMERA_INVERT_Y_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setCameraInvertY(enabled: boolean, storage: Storage | undefined = defaultStorage()): void {
+  try {
+    storage?.setItem(CAMERA_INVERT_Y_STORAGE_KEY, enabled ? '1' : '0');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/** Delta pitch kamera yang sudah dikalikan sensitivitas & opsi Invert Y (murni, bisa diuji). */
+export function scaleCameraPitchDelta(
+  dy: number,
+  baseScale: number,
+  sensitivity: number,
+  invertY: boolean
+): number {
+  return dy * baseScale * sensitivity * (invertY ? -1 : 1);
+}
+
+/** Delta yaw kamera yang sudah dikalikan sensitivitas (murni, bisa diuji). */
+export function scaleCameraYawDelta(dx: number, baseScale: number, sensitivity: number): number {
+  return dx * baseScale * sensitivity;
 }

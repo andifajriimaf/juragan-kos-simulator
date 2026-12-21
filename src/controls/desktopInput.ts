@@ -1,4 +1,10 @@
 import type { InputHost } from './inputHost';
+import {
+  getCameraInvertY,
+  getCameraSensitivity,
+  scaleCameraPitchDelta,
+  scaleCameraYawDelta,
+} from '../ui/settings/touchControlsPref.ts';
 
 /** Keyboard keys, wheel zoom and mouse-drag camera orbit. */
 export function bindDesktopInput(
@@ -80,18 +86,33 @@ export function bindDesktopInput(
     }
     if (host.photoMode) {
       if (dragDist > 4) {
-        host.photoOrbit(-dx * 0.0065, dy * 0.0045);
+        const sens = getCameraSensitivity();
+        const invertY = getCameraInvertY();
+        host.photoOrbit(
+          -scaleCameraYawDelta(dx, 0.0065, sens),
+          scaleCameraPitchDelta(dy, 0.0045, sens, invertY)
+        );
       }
     } else if (host.cameraMode === 'isometric') {
       if (dragDist > 4) {
+        const sens = getCameraSensitivity();
+        const invertY = getCameraInvertY();
         host.cancelAutoCamera();
-        host.isoYaw -= dx * 0.0065;
-        host.isoPitch = Math.max(0.36, Math.min(1.12, host.isoPitch + dy * 0.0045));
+        host.isoYaw -= scaleCameraYawDelta(dx, 0.0065, sens);
+        host.isoPitch = Math.max(
+          0.36,
+          Math.min(1.12, host.isoPitch + scaleCameraPitchDelta(dy, 0.0045, sens, invertY))
+        );
       }
     } else {
+      const sens = getCameraSensitivity();
+      const invertY = getCameraInvertY();
       host.cancelAutoCamera();
-      host.yaw -= dx * 0.0045;
-      host.pitch = Math.max(-0.75, Math.min(0.3, host.pitch - dy * 0.0045));
+      host.yaw -= scaleCameraYawDelta(dx, 0.0045, sens);
+      host.pitch = Math.max(
+        -0.75,
+        Math.min(0.3, host.pitch - scaleCameraPitchDelta(dy, 0.0045, sens, invertY))
+      );
     }
   }, opts);
   window.addEventListener('mouseup', () => {

@@ -4,11 +4,12 @@ import type { TextSpeedId } from './textSpeed.ts';
 import { TEXT_SCALE_ORDER, TEXT_SCALES, type TextScaleId } from './textScale.ts';
 import { HUD_MODE_ORDER, HUD_MODES, type HudModeId } from './hudMode.ts';
 import { HUD_SIZE_ORDER, HUD_SIZES, type HudSizeId } from './hudSize.ts';
+import { CONTROL_BUTTON_SIZE_ORDER, CONTROL_BUTTON_SIZES, type ControlButtonSizeId } from './controlButtonSize.ts';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS, type DifficultyId } from '../../game/core/difficulty.ts';
 import { GRAPHICS_PRESET_ORDER, GRAPHICS_PRESETS, type GraphicsPresetId } from '../../game/core/graphicsPreset.ts';
 import { getSeasonForDay } from '../../game/core/seasons.ts';
 import type { MotionPreference } from './motionPref.ts';
-import type { ControlHandedness, JoystickSizePreset } from './touchControlsPref.ts';
+import type { ControlHandedness, JoystickMode, JoystickSizePreset } from './touchControlsPref.ts';
 
 export type SettingsTab = 'audio' | 'kos' | 'save' | 'tes';
 
@@ -53,6 +54,12 @@ export interface SettingsContentInput {
   handedness?: ControlHandedness;
   /** Sensitivitas orbit kamera (0.6–1.6). */
   cameraSensitivity?: number;
+  /** Balik arah vertikal kamera (Invert Y). */
+  cameraInvertY?: boolean;
+  /** Mode joystick: Dinamis atau Tetap. */
+  joystickMode?: JoystickMode;
+  /** Ukuran tombol kontrol sentuh (Kecil / Normal / Besar). */
+  controlButtonSize?: ControlButtonSizeId;
   /** Ukuran joystick virtual (Kompak / Normal / Besar). */
   joystickSize?: JoystickSizePreset;
   /** Jumlah catatan error runtime yang tersimpan lokal. */
@@ -296,6 +303,32 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
           <div class="setting-inline-row">
             <span class="setting-inline-lbl">Sensitivitas Kamera (<strong id="lbl-cam-sens">${(input.cameraSensitivity ?? 1.0).toFixed(1)}×</strong>)</span>
             <input id="rng-cam-sens" type="range" min="6" max="16" step="1" value="${Math.round((input.cameraSensitivity ?? 1.0) * 10)}" style="max-width:130px;accent-color:#f97316;" />
+            <button id="btn-reset-cam-sens" class="btn-secondary" type="button" title="Reset sensitivitas kamera ke 1.0×">↺ 1.0×</button>
+          </div>
+
+          <div class="setting-inline-row">
+            <span class="setting-inline-lbl">Balik Arah Kamera</span>
+            <button id="btn-camera-invert" class="${input.cameraInvertY ? 'btn-primary' : 'btn-secondary'}" type="button">
+              Invert Y: ${input.cameraInvertY ? 'Aktif' : 'Mati'}
+            </button>
+          </div>
+
+          <div class="setting-inline-row">
+            <span class="setting-inline-lbl">Mode Joystick</span>
+            <div class="setting-seg">
+              <button id="btn-joymode-dynamic" class="${(input.joystickMode ?? 'dynamic') === 'dynamic' ? 'btn-primary' : 'btn-secondary'}">Dinamis</button>
+              <button id="btn-joymode-fixed" class="${(input.joystickMode ?? 'dynamic') === 'fixed' ? 'btn-primary' : 'btn-secondary'}">Tetap</button>
+            </div>
+          </div>
+
+          <div class="setting-inline-row">
+            <span class="setting-inline-lbl">Ukuran Tombol</span>
+            <div class="setting-seg">
+              ${CONTROL_BUTTON_SIZE_ORDER.map((id) => {
+                const active = (input.controlButtonSize ?? 'normal') === id;
+                return `<button id="btn-ctrl-size-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${CONTROL_BUTTON_SIZES[id].label}</button>`;
+              }).join('')}
+            </div>
           </div>
 
           <div class="setting-inline-row">

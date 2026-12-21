@@ -262,6 +262,7 @@ import { getTextSpeedId, setTextSpeed, TEXT_SPEED_ORDER, TEXT_SPEEDS } from './u
 import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, TEXT_SCALES } from './ui/settings/textScale';
 import { applyHudModeToBody, getHudModeId } from './ui/settings/hudMode';
 import { applyHudSizeToBody, getHudSizeId } from './ui/settings/hudSize';
+import { applyControlButtonSizeToBody, getControlButtonSizeId } from './ui/settings/controlButtonSize';
 import {
   applyReducedMotionToBody,
   getMotionPreference,
@@ -475,6 +476,8 @@ class JuraganKosGame {
   private firstProspectScheduled = false;
   /** Kelas body hud-focus-dim terakhir (UX-28: pudarkan panel sekunder saat dekat objek). */
   private lastHudFocusDim = false;
+  /** Cooldown feedback stamina tidak cukup (ms). */
+  private lastStaminaWarnAt = 0;
   /** Langkah kartu tutorial penghuni pertama yang sedang tampil (null = tidak tampil). */
   private onboardingGuideCardStage: 'greet' | 'place' | null = null;
   /** Langkah kartu tutorial yang sudah ditutup pemain (tidak tampil ulang sampai langkah berubah). */
@@ -612,6 +615,7 @@ class JuraganKosGame {
     applyTextScaleToBody(getTextScaleId(localStorage), document.body.classList);
     applyHudModeToBody(getHudModeId(localStorage), document.body.classList);
     applyHudSizeToBody(getHudSizeId(localStorage), document.body.classList);
+    applyControlButtonSizeToBody(getControlButtonSizeId(localStorage), document.body.classList);
     applyReducedMotionToBody(
       resolveReducedMotion(
         getMotionPreference(localStorage),
@@ -1053,6 +1057,7 @@ class JuraganKosGame {
     window.addEventListener('pageshow', () => {
       // Kembali dari bfcache/background: pastikan AudioContext & BGM hidup lagi.
       this.isBackgrounded = false;
+      this.controls.resetInputState();
       sfx.resumeFromBackground();
       if (this.started && ensureStoryProgress(this.state).prologueSeen) {
         this.maybeShowRetentionWelcomeModal();
@@ -1072,11 +1077,13 @@ class JuraganKosGame {
     }, { signal: this.uiAbort.signal });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
+        this.controls.resetInputState();
         this.flushSaveNow();
         this.isBackgrounded = true;
         sfx.pauseForBackground();
       } else {
         this.isBackgrounded = false;
+        this.controls.resetInputState();
         sfx.resumeFromBackground();
         if (this.started && ensureStoryProgress(this.state).prologueSeen) {
           this.maybeShowRetentionWelcomeModal();
@@ -1119,6 +1126,7 @@ class JuraganKosGame {
       },
       resumeFromBackground: () => {
         this.isBackgrounded = false;
+        this.controls.resetInputState();
         sfx.resumeFromBackground();
         if (this.started && ensureStoryProgress(this.state).prologueSeen) {
           this.maybeShowRetentionWelcomeModal();
@@ -2161,7 +2169,7 @@ class JuraganKosGame {
       startSleepSequence: () => this.startSleepSequence(),
       openPauseMenu: () => this.openPauseMenu(),
       closePauseMenu: () => this.closePauseMenu(),
-      toggleSprintLock: () => this.controls.toggleSprintLock(),
+      toggleSprintLock: () => this.tryToggleSprintLock(),
       setSprintLockedVisual: (locked) => {
         this.lastSprintLockedVisual = locked;
       },
@@ -6494,6 +6502,7 @@ class JuraganKosGame {
         checkTenantRoomPrivacy: (d) => {
           if (self.activeZone === 'kos') this.checkTenantRoomPrivacy(d);
         },
+        staminaLowFeedback: () => this.staminaLowFeedback(),
       };
       this._playerAudioEnergyHost = host;
     }
@@ -6845,6 +6854,31 @@ class JuraganKosGame {
     this.currentTarget = null;
     this.renderer.shadowMap.needsUpdate = true;
     this.aaResetPending = true;
+  }
+
+  /** Coba aktifkan/matikan sprint lock; bila ditolak karena stamina kurang, beri feedback. */
+  private tryToggleSprintLock(): boolean {
+    const wasLocked = this.controls.sprintLocked;
+    const active = this.controls.toggleSprintLock();
+    if (!active && !wasLocked && !this.controls.sprintLocked) this.staminaLowFeedback();
+    return active;
+  }
+
+  /** Feedback singkat saat stamina tidak cukup untuk lari (cooldown 2,5 detik). */
+  staminaLowFeedback(): void {
+    const now = performance.now();
+    if (now - this.lastStaminaWarnAt < 2500) return;
+    this.lastStaminaWarnAt = now;
+    const fill = this.elEnergyFill;
+    if (fill?.parentElement) {
+      fill.parentElement.classList.remove('energy-low-pulse');
+      void fill.parentElement.offsetWidth;
+      fill.parentElement.classList.add('energy-low-pulse');
+    }
+    if (this.started) {
+      sfx.playAlert();
+      this.toast('⚡ Stamina kurang — ngopi atau istirahat dulu ya!', 'warn');
+    }
   }
 
   /** Pudarkan panel HUD sekunder saat dekat objek interaktif atau kamera terlalu dekat (UX-28). */

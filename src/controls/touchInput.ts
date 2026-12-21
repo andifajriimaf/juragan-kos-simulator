@@ -2,14 +2,36 @@ import type { InputHost } from './inputHost';
 import {
   applyControlHandednessToBody,
   applyJoystickSizeToBody,
+  getCameraInvertY,
   getCameraSensitivity,
   getControlHandedness,
+  getJoystickMode,
   getJoystickSize,
+  scaleCameraPitchDelta,
+  scaleCameraYawDelta,
   type ControlHandedness,
 } from '../ui/settings/touchControlsPref.ts';
 
 export const JOYSTICK_LEFT_SPLIT_RATIO = 0.48;
 export const JOYSTICK_EDGE_MARGIN = 68;
+export const FIXED_JOYSTICK_MARGIN = 92;
+
+/** Titik tetap joystick mode "Tetap" di pojok bawah sesuai handedness (aman dari tepi layar). */
+export function computeFixedJoystickOrigin(
+  viewportW: number,
+  viewportH: number,
+  handedness: ControlHandedness = 'right',
+  margin = FIXED_JOYSTICK_MARGIN
+): { x: number; y: number } {
+  const safeW = Math.max(0, viewportW);
+  const safeH = Math.max(0, viewportH);
+  const mx = Math.min(margin, safeW * 0.5);
+  const my = Math.min(margin, safeH * 0.5);
+  return {
+    x: handedness === 'left' ? Math.max(mx, safeW - mx) : mx,
+    y: Math.max(my, safeH - my),
+  };
+}
 
 /** Return true when a touch X position falls in the joystick half for the chosen handedness. */
 export function isJoystickZoneX(
@@ -63,11 +85,18 @@ export function shouldStartPinchZoom(
   return true;
 }
 
+/** Handle untuk mematikan state sentuhan yang tertinggal (menu dibuka / app kembali aktif). */
+export interface TouchInputHandle {
+  reset(): void;
+}
+
 /** Floating joystick (left half), 1-finger orbit (right half) and 2-finger pinch zoom on the canvas. */
-export function bindTouchInput(host: InputHost, dom: HTMLElement, signal?: AbortSignal) {
+export function bindTouchInput(host: InputHost, dom: HTMLElement, signal?: AbortSignal): TouchInputHandle {
   applyControlHandednessToBody(getControlHandedness());
   applyJoystickSizeToBody(getJoystickSize());
-  new TouchInputBinder(host, signal).bind(dom);
+  const binder = new TouchInputBinder(host, signal);
+  binder.bind(dom);
+  return { reset: () => binder.reset() };
 }
 
 class TouchInputBinder {
@@ -80,6 +109,8 @@ class TouchInputBinder {
   private joyOriginX = 0;
   private joyOriginY = 0;
   private joyActivated = false;
+  private pinchDist = 0;
+  private touchDragDist = 0;
   // Mode Foto: seretan sisi kiri = geser fokus kamera bebas.
   private lastPanX = 0;
   private lastPanY = 0;
@@ -118,6 +149,19 @@ class TouchInputBinder {
     if (this.joyKnob) this.joyKnob.style.transform = 'translate(-50%, -50%)';
   }
 
+  /** Bersihkan state sentuhan tertinggal (touch cancel dari OS tidak terkirim saat app ke background). */
+  public reset(): void {
+    this.joyTouchId = null;
+    this.lookTouchId = null;
+    this.joyActivated = false;
+    this.pinchDist = 0;
+    this.touchDragDist = 0;
+    this.panDragDist = 0;
+    this.host.setJoystick(0, 0);
+    this.host.wasDragging = false;
+    this.hideFloatingJoy();
+  }
+
   private mapTouch(t: Touch) {
     return document.body.classList.contains('auto-landscape-rotated')
       ? { x: t.clientY, y: window.innerWidth - t.clientX, w: window.innerHeight, h: window.innerWidth }
@@ -150,9 +194,6 @@ class TouchInputBinder {
   // Bind floating joystick (left half) + 1-finger 360° orbit (right half) + 2-finger pinch zoom directly on canvas!
   private bindOrbitSurface(surface: HTMLElement): void {
     surface.style.touchAction = 'none';
-    let pinchDist = 0;
-    let touchDragDist = 0;
-
     const touchOpts: AddEventListenerOptions = this.signal ? { passive: false, signal: this.signal } : { passive: false };
     const endOpts: AddEventListenerOptions | undefined = this.signal ? { signal: this.signal } : undefined;
     surface.addEventListener('touchstart', (e) => {
@@ -171,7 +212,7 @@ class TouchInputBinder {
           }
           this.lookTouchId = null;
           this.host.wasDragging = true;
-          pinchDist = Math.hypot(
+          this.pinchDist = Math.hypot(
             e.touches[0].clientX - e.touches[1].clientX,
             e.touches[0].clientY - e.touches[1].clientY
           );
@@ -184,8 +225,16 @@ class TouchInputBinder {
         const isJoyHalf = isJoystickZoneX(pt.x, pt.w, handedness);
         if (isJoyHalf && this.joyTouchId === null) {
           this.joyTouchId = t.identifier;
-          this.joyOriginX = pt.x;
-          this.joyOriginY = pt.y;
+          if (getJoystickMode() === 'fixed') {
+            // Mode Tetap: joystick terkunci di pojok sesuai handedness & langsung tampil.
+            const fixed = computeFixedJoystickOrigin(pt.w, pt.h, handedness);
+            this.joyOriginX = fixed.x;
+            this.joyOriginY = fixed.y;
+            this.showFloatingJoy(fixed.x, fixed.y);
+          } else {
+            this.joyOriginX = pt.x;
+            this.joyOriginY = pt.y;
+          }
           this.lastPanX = pt.x;
           this.lastPanY = pt.y;
           this.panDragDist = 0;
@@ -195,7 +244,7 @@ class TouchInputBinder {
           this.lookTouchId = t.identifier;
           this.lastLookX = pt.x;
           this.lastLookY = pt.y;
-          touchDragDist = 0;
+          this.touchDragDist = 0;
           this.host.wasDragging = false;
         }
       }
@@ -203,21 +252,21 @@ class TouchInputBinder {
 
     surface.addEventListener('touchmove', (e) => {
       if (!this.host.enabled) return;
-      if (e.touches.length === 2 && pinchDist > 0 && (this.host.photoMode || this.joyTouchId === null)) {
+      if (e.touches.length === 2 && this.pinchDist > 0 && (this.host.photoMode || this.joyTouchId === null)) {
         e.preventDefault();
         const curDist = Math.hypot(
           e.touches[0].clientX - e.touches[1].clientX,
           e.touches[0].clientY - e.touches[1].clientY
         );
-        if (pinchDist > 0) {
+        if (this.pinchDist > 0) {
           if (this.host.photoMode) {
-            this.host.photoZoom(Math.exp(-(curDist - pinchDist) * 0.004));
+            this.host.photoZoom(Math.exp(-(curDist - this.pinchDist) * 0.004));
           } else {
             this.host.clearZoomTarget();
-            this.host.isoZoom = Math.max(0.38, Math.min(1.85, this.host.isoZoom - (curDist - pinchDist) * 0.004));
+            this.host.isoZoom = Math.max(0.38, Math.min(1.85, this.host.isoZoom - (curDist - this.pinchDist) * 0.004));
           }
         }
-        pinchDist = curDist;
+        this.pinchDist = curDist;
         this.host.wasDragging = true;
         return;
       }
@@ -245,21 +294,31 @@ class TouchInputBinder {
           const dy = pt.y - this.lastLookY;
           this.lastLookX = pt.x;
           this.lastLookY = pt.y;
-          touchDragDist += Math.hypot(dx, dy);
-          if (touchDragDist > 5) {
+          this.touchDragDist += Math.hypot(dx, dy);
+          if (this.touchDragDist > 5) {
             e.preventDefault();
             this.host.wasDragging = true;
             const sens = getCameraSensitivity();
+            const invertY = getCameraInvertY();
             if (this.host.photoMode) {
-              this.host.photoOrbit(-dx * 0.0065 * sens, dy * 0.0045 * sens);
+              this.host.photoOrbit(
+                -scaleCameraYawDelta(dx, 0.0065, sens),
+                scaleCameraPitchDelta(dy, 0.0045, sens, invertY)
+              );
             } else {
               this.host.cancelAutoCamera();
               if (this.host.cameraMode === 'isometric') {
-                this.host.isoYaw -= dx * 0.008 * sens;
-                this.host.isoPitch = Math.max(0.28, Math.min(1.18, this.host.isoPitch + dy * 0.0055 * sens));
+                this.host.isoYaw -= scaleCameraYawDelta(dx, 0.008, sens);
+                this.host.isoPitch = Math.max(
+                  0.28,
+                  Math.min(1.18, this.host.isoPitch + scaleCameraPitchDelta(dy, 0.0055, sens, invertY))
+                );
               } else {
-                this.host.yaw -= dx * 0.0065 * sens;
-                this.host.pitch = Math.max(-0.75, Math.min(0.35, this.host.pitch - dy * 0.006 * sens));
+                this.host.yaw -= scaleCameraYawDelta(dx, 0.0065, sens);
+                this.host.pitch = Math.max(
+                  -0.75,
+                  Math.min(0.35, this.host.pitch - scaleCameraPitchDelta(dy, 0.006, sens, invertY))
+                );
               }
             }
           }
@@ -268,7 +327,7 @@ class TouchInputBinder {
     }, touchOpts);
 
     const endTouch = (e: TouchEvent) => {
-      if (e.touches.length < 2) pinchDist = 0;
+      if (e.touches.length < 2) this.pinchDist = 0;
       for (const t of Array.from(e.changedTouches)) {
         if (t.identifier === this.joyTouchId) {
           this.joyTouchId = null;

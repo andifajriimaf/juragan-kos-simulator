@@ -146,7 +146,7 @@ import { syncPlayerCarryPropsVisuals, updatePlayerCarryKresekHand } from './play
 import { stepFountainAnimation, stepPetsAnimation, type FountainAnimHost, type PetsAnimHost } from './yardAmbientAnimations';
 import { stepRoomDamageVisuals } from './roomDamageFx';
 import { stepGardenLifeAnimation, type ButterflyRef, type FernSwayRef, type GardenLifeHost } from './gardenLifeSystem';
-import { stepCameraOcclusionFade, type CameraOcclusionHost } from './cameraOcclusionSystem';
+import { applyCameraWallClamp, stepCameraOcclusionFade, type CameraOcclusionHost } from './cameraOcclusionSystem';
 import { syncStaffActorsVisual } from './staffActorSync';
 import { updateQuestMarkerSystem, type QuestMarkerHost } from './questMarkerSystem';
 import { buildLuxuryElevatorGroup } from './elevatorBuilder';
@@ -456,6 +456,8 @@ export class KosWorld {
   private lastOccCamPos = new THREE.Vector3(999, 999, 999);
   private lastOccPlayerPos = new THREE.Vector3(999, 999, 999);
   private occFrameCount = 0;
+  /** Jarak kamera→tembok terdekat dari pass raycast terakhir (untuk collision kamera). */
+  private cameraWallHitDist = Number.POSITIVE_INFINITY;
   private questTargetTimer = 0;
   private cachedQuestTarget: { x: number; y: number; z: number } | null = null;
   private animFrameParity = 0;
@@ -4029,7 +4031,7 @@ export class KosWorld {
 
   private _occlusionHost: CameraOcclusionHost | null = null;
 
-  private updateCameraOcclusionFade(cameraPos: THREE.Vector3, playerPos: THREE.Vector3) {
+  private updateCameraOcclusionFade(cameraPos: THREE.Vector3, playerPos: THREE.Vector3, cameraClampEnabled = true) {
     let host = this._occlusionHost;
     if (!host) {
       const self = this;
@@ -4058,10 +4060,14 @@ export class KosWorld {
         set occFrameCount(v) { self.occFrameCount = v; },
         get occlusionCacheDirty() { return self.occlusionCacheDirty; },
         set occlusionCacheDirty(v) { self.occlusionCacheDirty = v; },
+        get cameraWallHitDist() { return self.cameraWallHitDist; },
+        set cameraWallHitDist(v) { self.cameraWallHitDist = v; },
       };
       this._occlusionHost = host;
     }
+    if (!cameraClampEnabled) host.cameraWallHitDist = Number.POSITIVE_INFINITY;
     stepCameraOcclusionFade(host, cameraPos, playerPos);
+    if (cameraClampEnabled) applyCameraWallClamp(host, cameraPos, playerPos);
   }
 
   private updateDayNightLighting(
@@ -4393,7 +4399,7 @@ export class KosWorld {
   ) {
     // Universal Camera-to-Juragan Raycast Occlusion Fade:
     // Any 3D object (wall, fence, pillar, roof, tree, awning, kiosk) standing between camera & Juragan turns translucent automatically!
-    this.updateCameraOcclusionFade(cameraPos, playerPos);
+    this.updateCameraOcclusionFade(cameraPos, playerPos, dt > 0);
 
     if (this.playerRig) {
       // Postur lari tetap tegak lurus (tanpa condong miring ke depan).

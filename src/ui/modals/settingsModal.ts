@@ -9,7 +9,20 @@ import { renderSettingsModalHtml, type SettingsTab } from '../settings/settingsC
 import { escapeHtml } from '../html.ts';
 import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, TEXT_SCALES } from '../settings/textScale.ts';
 import { applyHudModeToBody, getHudModeId, HUD_MODE_ORDER, HUD_MODES, setHudMode } from '../settings/hudMode.ts';
-import { applyHudSizeToBody, getHudSizeId, HUD_SIZE_ORDER, HUD_SIZES, setHudSize } from '../settings/hudSize.ts';
+import {
+  applyHudSizeToBody,
+  getHudSizeId,
+  HUD_SIZE_ORDER,
+  HUD_SIZES,
+  setHudSize,
+} from '../settings/hudSize.ts';
+import {
+  applyControlButtonSizeToBody,
+  CONTROL_BUTTON_SIZE_ORDER,
+  CONTROL_BUTTON_SIZES,
+  getControlButtonSizeId,
+  setControlButtonSize,
+} from '../settings/controlButtonSize.ts';
 import {
   applyReducedMotionToBody,
   getMotionPreference,
@@ -20,16 +33,21 @@ import {
 import {
   applyControlHandednessToBody,
   applyJoystickSizeToBody,
+  getCameraInvertY,
   getCameraSensitivity,
   getControlHandedness,
   getHapticsEnabled,
+  getJoystickMode,
   getJoystickSize,
+  setCameraInvertY,
   setCameraSensitivity,
   setControlHandedness,
   setHapticsEnabled,
+  setJoystickMode,
   setJoystickSize,
   triggerHaptic,
   type ControlHandedness,
+  type JoystickMode,
   type JoystickSizePreset,
 } from '../settings/touchControlsPref.ts';
 import { getTextSpeedId } from '../settings/textSpeed.ts';
@@ -123,6 +141,9 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       textScale: getTextScaleId(localStorage),
       hudMode: getHudModeId(localStorage),
       hudSize: getHudSizeId(localStorage),
+      cameraInvertY: getCameraInvertY(localStorage),
+      joystickMode: getJoystickMode(localStorage),
+      controlButtonSize: getControlButtonSizeId(localStorage),
       motion: getMotionPreference(localStorage),
       hapticsEnabled: getHapticsEnabled(localStorage),
       handedness: getControlHandedness(localStorage),
@@ -189,6 +210,16 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
     });
   }
 
+  for (const id of CONTROL_BUTTON_SIZE_ORDER) {
+    document.getElementById(`btn-ctrl-size-${id}`)?.addEventListener('click', () => {
+      sfx.playClick();
+      setControlButtonSize(id, localStorage);
+      applyControlButtonSizeToBody(id, document.body.classList);
+      host.toast(`Ukuran tombol kontrol: ${CONTROL_BUTTON_SIZES[id].label}.`);
+      host.openSettingsModal('kos');
+    });
+  }
+
   for (const pref of ['auto', 'reduce'] as MotionPreference[]) {
     document.getElementById(`btn-motion-${pref}`)?.addEventListener('click', () => {
       sfx.playClick();
@@ -240,6 +271,36 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
     const lbl = document.getElementById('lbl-cam-sens');
     if (lbl) lbl.textContent = `${val.toFixed(1)}×`;
   });
+  document.getElementById('btn-reset-cam-sens')?.addEventListener('click', () => {
+    sfx.playClick();
+    const val = setCameraSensitivity(1, localStorage);
+    if (rngCamSens) rngCamSens.value = String(Math.round(val * 10));
+    const lbl = document.getElementById('lbl-cam-sens');
+    if (lbl) lbl.textContent = `${val.toFixed(1)}×`;
+    triggerHaptic('tap', localStorage);
+    host.toast('Sensitivitas kamera direset ke 1.0×.');
+  });
+  document.getElementById('btn-camera-invert')?.addEventListener('click', () => {
+    sfx.playClick();
+    const next = !getCameraInvertY(localStorage);
+    setCameraInvertY(next, localStorage);
+    triggerHaptic('tap', localStorage);
+    host.toast(next ? 'Balik arah kamera (Invert Y) aktif.' : 'Balik arah kamera (Invert Y) nonaktif.');
+    host.openSettingsModal('kos');
+  });
+  for (const mode of ['dynamic', 'fixed'] as JoystickMode[]) {
+    document.getElementById(`btn-joymode-${mode}`)?.addEventListener('click', () => {
+      sfx.playClick();
+      setJoystickMode(mode, localStorage);
+      triggerHaptic('tap', localStorage);
+      host.toast(
+        mode === 'fixed'
+          ? 'Mode joystick: Tetap (terkunci di pojok bawah).'
+          : 'Mode joystick: Dinamis (muncul di tempat disentuh).'
+      );
+      host.openSettingsModal('kos');
+    });
+  }
 
   for (const size of ['compact', 'normal', 'large'] as JoystickSizePreset[]) {
     document.getElementById(`btn-joy-${size}`)?.addEventListener('click', () => {

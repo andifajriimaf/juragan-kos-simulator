@@ -1,5 +1,11 @@
 import * as THREE from 'three';
-import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion.ts';
+import {
+  cameraWallClampPull,
+  isOccluderCandidate,
+  occlusionRayOffsets,
+  rayTarget,
+  sideAxis,
+} from './occlusion.ts';
 
 export interface CameraOcclusionHost {
   readonly scene: THREE.Scene;
@@ -25,6 +31,11 @@ export interface CameraOcclusionHost {
   occlusionCandidatePos: Float32Array;
   occFrameCount: number;
   occlusionCacheDirty: boolean;
+  /**
+   * Jarak kamera→tembok terdekat dari pass raycast terakhir (Infinity bila tidak terhalang).
+   * Dipakai `applyCameraWallClamp` tiap frame agar kamera tidak menembus tembok.
+   */
+  cameraWallHitDist?: number;
 }
 
 const desiredHiddenScratch = new Set<THREE.Mesh>();
@@ -278,6 +289,7 @@ export function stepCameraOcclusionFade(
 
   const side = sideAxis(cameraPos, playerPos, sideScratch);
   const offsets = occlusionRayOffsets(host.isMobileGpu);
+  let nearestWallHitDist = Number.POSITIVE_INFINITY;
   for (let oi = 0; oi < offsets.length; oi++) {
     if (nearbyCandidatesScratch.length === 0) break;
     const target = rayTarget(playerPos, side, offsets[oi], targetScratch);
@@ -300,8 +312,10 @@ export function stepCameraOcclusionFade(
       if (!obj.visible && !host.occludingMeshes.has(obj)) continue;
       if (hit.point.y <= playerPos.y + 0.35) continue;
       desiredHidden.add(obj);
+      if (hit.distance < nearestWallHitDist) nearestWallHitDist = hit.distance;
     }
   }
+  host.cameraWallHitDist = nearestWallHitDist;
 
   // Apply with hysteresis + smooth opacity fade: begin fade-out immediately on hit;
   // start fading back to solid only after 3 consecutive passes without a hit.
@@ -330,4 +344,28 @@ export function stepCameraOcclusionFade(
   }
   // Beri 1 langkah fade awal langsung pada pass deteksi agar transisi terasa responsif.
   advanceSmoothOcclusionFade(host);
+}
+
+/**
+ * Tarik kamera mendekati pemain bila ada tembok di antara kamera & pemain,
+ * memakai hasil raycast pass terakhir (tanpa raycast baru per frame).
+ */
+export function applyCameraWallClamp(
+  host: CameraOcclusionHost,
+  cameraPos: THREE.Vector3,
+  playerPos: THREE.Vector3
+): void {
+  const hitDist = host.cameraWallHitDist;
+  if (hitDist === undefined || !Number.isFinite(hitDist) || hitDist < 0) return;
+  const lookY = playerPos.y + 1.2;
+  const dx = cameraPos.x - playerPos.x;
+  const dy = cameraPos.y - lookY;
+  const dz = cameraPos.z - playerPos.z;
+  const camDist = Math.hypot(dx, dy, dz);
+  const pull = cameraWallClampPull(camDist, hitDist);
+  if (pull <= 0.01) return;
+  const keep = Math.max(0, camDist - pull) / Math.max(0.001, camDist);
+  cameraPos.x = playerPos.x + dx * keep;
+  cameraPos.y = lookY + dy * keep;
+  cameraPos.z = playerPos.z + dz * keep;
 }

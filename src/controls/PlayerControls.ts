@@ -16,7 +16,7 @@ import {
 } from './photoCamera';
 import { targetGroundY } from './floorGuards';
 import { bindDesktopInput } from './desktopInput';
-import { bindTouchInput } from './touchInput';
+import { bindTouchInput, type TouchInputHandle } from './touchInput';
 import { CinematicOrbit } from './cinematicOrbit';
 import {
   advanceDepartureWalk,
@@ -79,6 +79,8 @@ export class PlayerControls {
   public readonly playerRadius = 0.3;
   public readonly moveSpeed = 4.6;
   private inputAbort = new AbortController();
+  /** Handle reset state sentuhan (joystick/orbit/pinch) saat menu dibuka atau app kembali aktif. */
+  private touchInput: TouchInputHandle | null = null;
   /** Vektor kecepatan scratch untuk logika gerak (tanpa alokasi per frame). */
   private readonly moveVec: MoveVelocity = { vx: 0, vz: 0, movingSpeed: 0 };
 
@@ -98,7 +100,7 @@ export class PlayerControls {
 
     this.applyFovForMode();
     bindDesktopInput(this, this.domElement, this.keys, this.inputAbort.signal);
-    bindTouchInput(this, this.domElement, this.inputAbort.signal);
+    this.touchInput = bindTouchInput(this, this.domElement, this.inputAbort.signal);
     this.syncCameraImmediate();
   }
 
@@ -221,7 +223,7 @@ export class PlayerControls {
     this.syncCameraImmediate();
   }
 
-  /** Satu-satunya jalan mengubah status gerak dari luar kelas; kunci & joystick tertahan dibuang saat dimatikan. */
+  /** Satu-satunya jalan mengubah status gerak dari luar kelas; kunci, walk target & joystick tertahan dibuang saat dimatikan. */
   public setEnabled(enabled: boolean) {
     this.enabled = enabled;
     if (!enabled) {
@@ -229,7 +231,20 @@ export class PlayerControls {
       this.joyX = 0;
       this.joyY = 0;
       this.isSprinting = false;
+      // Menu/modal/HP dibuka: hentikan tap-to-walk & state sentuhan agar karakter tidak lanjut berjalan setelah ditutup.
+      this.walkTarget = null;
+      this.touchInput?.reset();
     }
+  }
+
+  /** Reset seluruh input gerak/sentuhan (dipakai saat app kembali dari background). */
+  public resetInputState(): void {
+    this.keys.clear();
+    this.joyX = 0;
+    this.joyY = 0;
+    this.isSprinting = false;
+    this.walkTarget = null;
+    this.touchInput?.reset();
   }
 
   public isInputActive(): boolean {

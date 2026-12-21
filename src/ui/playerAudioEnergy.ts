@@ -19,6 +19,8 @@ export interface PlayerAudioEnergyHost {
     isSprinting: boolean;
     canSprint: boolean;
     sprintLocked: boolean;
+    /** Tombol keyboard aktif (opsional; dipakai mendeteksi Shift saat stamina kurang). */
+    readonly keys?: ReadonlySet<string>;
     update(
       dt: number,
       elapsed: number,
@@ -57,6 +59,8 @@ export interface PlayerAudioEnergyHost {
   handleRoadCrossingHonk(): void;
   updateAutoCloseDoors(): void;
   checkTenantRoomPrivacy(dt: number): void;
+  /** Feedback singkat saat stamina tidak cukup untuk lari. */
+  staminaLowFeedback?: () => void;
 }
 
 export function updatePlayerAudioAndEnergyState(
@@ -130,9 +134,21 @@ export function updatePlayerAudioAndEnergyState(
     }
   }
   if (isSprintingNow !== host.lastSprintVisual) {
+    const prevSprint = host.lastSprintVisual;
     host.lastSprintVisual = isSprintingNow;
     host.elJoyBase?.classList.toggle('sprinting', isSprintingNow);
     host.elJoyKnob?.classList.toggle('sprinting', isSprintingNow);
+    // Sprint berhenti otomatis karena stamina habis → beri feedback singkat.
+    if (prevSprint && !isSprintingNow && host.isStarted && host.controls.sprintLocked) {
+      host.staminaLowFeedback?.();
+    }
+  }
+  // Menahan Shift saat stamina di bawah batas lari → beri feedback (cooldown di pemanggil).
+  const shiftHeld = Boolean(
+    host.controls.keys?.has('ShiftLeft') || host.controls.keys?.has('ShiftRight')
+  );
+  if (shiftHeld && isWalkingNow && !host.controls.canSprint) {
+    host.staminaLowFeedback?.();
   }
   const locked = host.controls.sprintLocked;
   if (host.elTouchSprint && locked !== host.lastSprintLockedVisual) {

@@ -11912,3 +11912,37 @@ body.hud-mode-sembunyi .hud-target-info { display: none !important; }
 
 /* Panel sekunder ikut pudar saat dekat objek interaktif */
 body.hud-focus-dim #hud-right-stack { opacity: 0.25; }
+
+
+
+/* ── Ukuran tombol kontrol sentuh (Kecil / Normal / Besar) ──────────────────── */
+body {
+  --ctrl-btn-scale: 1;
+}
+body.ctrl-btn-kecil { --ctrl-btn-scale: 0.88; }
+body.ctrl-btn-besar { --ctrl-btn-scale: 1.15; }
+body.ctrl-btn-kecil #touch-interact-btn,
+body.ctrl-btn-besar #touch-interact-btn {
+  padding: calc(8px * var(--ctrl-btn-scale)) calc(14px * var(--ctrl-btn-scale));
+  font-size: calc(12px * var(--ui-text-scale) * var(--ctrl-btn-scale));
+  min-height: calc(var(--touch-min) * var(--ctrl-btn-scale));
+  max-width: calc(230px * var(--ctrl-btn-scale));
+}
+body.ctrl-btn-kecil #touch-sprint-btn,
+body.ctrl-btn-besar #touch-sprint-btn {
+  padding: calc(10px * var(--ctrl-btn-scale)) calc(15px * var(--ctrl-btn-scale));
+  font-size: calc(12px * var(--ui-text-scale) * var(--ctrl-btn-scale));
+  min-width: calc(var(--touch-min) * var(--ctrl-btn-scale));
+  min-height: calc(var(--touch-min) * var(--ctrl-btn-scale));
+}
+body.ctrl-btn-kecil .hud-phone-widget,
+body.ctrl-btn-besar .hud-phone-widget {
+  width: calc(54px * var(--ctrl-btn-scale));
+  height: calc(94px * var(--ctrl-btn-scale));
+}
+body.ctrl-btn-kecil #hud-dock .dock-btn,
+body.ctrl-btn-besar #hud-dock .dock-btn {
+  padding: calc(7px * var(--ctrl-btn-scale)) calc(11px * var(--ctrl-btn-scale));
+  font-size: calc(12px * var(--ui-text-scale) * var(--ctrl-btn-scale));
+  min-height: calc(44px * var(--ctrl-btn-scale));
+}

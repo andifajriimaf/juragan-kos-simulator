@@ -80,3 +80,25 @@ export function rayTarget(
   }
   return { x, y, z };
 }
+
+/** Jarak minimum kamera dari pemain saat ditarik menjauh dari tembok (meter). */
+export const CAMERA_WALL_MIN_DIST = 1.6;
+/** Jarak aman kamera di depan tembok setelah ditarik (meter). */
+export const CAMERA_WALL_MARGIN = 0.35;
+
+/**
+ * Hitung seberapa jauh kamera harus ditarik mendekati pemain agar tidak menembus tembok.
+ * `wallHitDist` = jarak dari kamera ke tembok terdekat di raycast kamera→pemain.
+ */
+export function cameraWallClampPull(
+  camDist: number,
+  wallHitDist: number,
+  margin = CAMERA_WALL_MARGIN,
+  minDist = CAMERA_WALL_MIN_DIST
+): number {
+  if (!Number.isFinite(wallHitDist) || wallHitDist < 0) return 0;
+  if (!Number.isFinite(camDist) || camDist <= minDist) return 0;
+  const wanted = wallHitDist + margin;
+  const maxPull = camDist - minDist;
+  return Math.max(0, Math.min(wanted, maxPull));
+}
