@@ -1193,6 +1193,10 @@ class JuraganKosGame {
         get elPauseSaveNote() {
           return self.elPauseSaveNote;
         },
+        get isPlayerBusy() {
+          // Bergantung pada `started` agar layar judul tidak pernah menahan save.
+          return self.started && self.controls.isInputActive();
+        },
         backup: () => backupCurrentSave(),
         writeNow: () => self.saveManager.writeNow(self.state),
         cancelPending: () => self.saveManager.cancelPending(),

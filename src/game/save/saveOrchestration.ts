@@ -4,6 +4,8 @@
 export interface SaveOrchestrationHost {
   readonly testMode: boolean;
   readonly elPauseSaveNote: HTMLElement | null;
+  /** Pemain sedang menekan gerak/joystick — tulis save ditunda agar tidak memotong frame. */
+  readonly isPlayerBusy?: boolean;
   /** Backup cepat sebelum envelope SaveManager ditulis. */
   backup(): void;
   /** Tulis save sekarang; `ok: false` berarti penyimpanan penuh/gagal. */
@@ -21,8 +23,13 @@ export interface SaveOrchestrator {
   flushSaveNow(): void;
 }
 
+/** Selama pemain menekan gerak, tulis save ditunda paling lama selama ini agar progres tidak tertahan. */
+const MAX_DEFER_MS = 4000;
+
 export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchestrator {
   let debounceTimer: number | null = null;
+  /** Waktu (ms) sejak tulis save ditunda karena pemain sedang bergerak; 0 = tidak menunda. */
+  let deferredSince = 0;
 
   const markSavedNow = (): void => {
     const now = new Date();
@@ -40,6 +47,7 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
       window.clearTimeout(debounceTimer);
       debounceTimer = null;
     }
+    deferredSince = 0;
     // Mode Tes runs in-memory only so it NEVER overwrites the player's real progress save!
     if (host.testMode) {
       host.cancelPending();
@@ -59,13 +67,33 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
     }
   };
 
+  /**
+   * Tulis save yang tidak mendesak. Saat pemain sedang bergerak, serialisasi state
+   * (ratusan KB) bisa memotong frame, jadi ditunda sampai dia berhenti — dengan batas
+   * `MAX_DEFER_MS` supaya progres tidak pernah tertahan terlalu lama.
+   */
+  const flushWhenIdle = (): void => {
+    if (host.isPlayerBusy) {
+      if (deferredSince === 0) deferredSince = Date.now();
+      if (Date.now() - deferredSince < MAX_DEFER_MS) {
+        if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+        debounceTimer = window.setTimeout(() => {
+          debounceTimer = null;
+          flushWhenIdle();
+        }, 400);
+        return;
+      }
+    }
+    flushSaveNow();
+  };
+
   const save = (): void => {
     if (debounceTimer !== null) {
       window.clearTimeout(debounceTimer);
     }
     debounceTimer = window.setTimeout(() => {
       debounceTimer = null;
-      flushSaveNow();
+      flushWhenIdle();
     }, 220);
   };
 
