@@ -279,6 +279,13 @@ import {
 } from './ui/tenantRoomPrivacy';
 import { triggerRouterInstallFx, type RouterInstallFxHost } from './ui/routerInstallFx';
 import {
+  disposePerfOverlay,
+  setPerfOverlayVisible,
+  togglePerfOverlay,
+  type PerfOverlayHost,
+  type PerfStats,
+} from './ui/perfOverlay';
+import {
   triggerExpansionConstructionFx,
   type ExpansionConstructionHost,
 } from './ui/expansionConstructionBanner';
@@ -503,6 +510,26 @@ class JuraganKosGame {
       const envName = branch === 'dev' ? 'DEV' : branch === 'test' ? 'TEST' : 'MAIN';
       envBadge.className = `env-badge env-${envName.toLowerCase()}`;
       envBadge.textContent = [envName, __GIT_VERSION__].filter(Boolean).join(' · ');
+      if (branch === 'dev') {
+        // Build dev: F3 (desktop) atau ketuk badge 3× (HP) membuka overlay performa.
+        window.addEventListener('keydown', (ev) => {
+          if (ev.key === 'F3') {
+            ev.preventDefault();
+            this.togglePerfOverlay();
+          }
+        }, { signal: this.uiAbort.signal });
+        let badgeTaps = 0;
+        let lastTapAt = 0;
+        envBadge.addEventListener('pointerdown', () => {
+          const now = performance.now();
+          badgeTaps = now - lastTapAt < 600 ? badgeTaps + 1 : 1;
+          lastTapAt = now;
+          if (badgeTaps >= 3) {
+            badgeTaps = 0;
+            this.togglePerfOverlay();
+          }
+        }, { signal: this.uiAbort.signal });
+      }
     }
     applyTextScaleToBody(getTextScaleId(localStorage), document.body.classList);
     applyReducedMotionToBody(
@@ -4182,6 +4209,7 @@ class JuraganKosGame {
     // tagihan, dan tanggal, jadi pemicu ganda (timer fade, tombol, event) harus ditolak.
     if (this.isAdvancingDay) return;
     this.isAdvancingDay = true;
+    const dayStartedAt = performance.now();
     try {
       const prevDay = this.state.day;
       const wasRain = this.state.weather === 'rain';
@@ -4197,6 +4225,7 @@ class JuraganKosGame {
       }
     } finally {
       this.isAdvancingDay = false;
+      this.lastDayAdvanceMs = performance.now() - dayStartedAt;
     }
   }
 
@@ -5486,6 +5515,7 @@ class JuraganKosGame {
     this.postProcess?.dispose();
     this.postProcess = null;
     this.proceduralEnv.dispose();
+    disposePerfOverlay();
     this.renderer.dispose();
   }
 
@@ -5529,6 +5559,10 @@ class JuraganKosGame {
     }
     this.timer.update(now);
     const dt = Math.min(this.timer.getDelta(), 0.05);
+    // FPS halus untuk overlay dev (EMA ringan, tanpa alokasi).
+    if (dt > 0) {
+      this.fpsSmoothed = this.fpsSmoothed * 0.9 + (1 / dt) * 0.1;
+    }
     const photoModeNow = this.started && this.photoModeActive;
     if (!photoModeNow) this.elapsed += dt;
 
@@ -5758,6 +5792,7 @@ class JuraganKosGame {
     }
     if (!this.bootLoaderDismissed) {
       this.bootLoaderDismissed = true;
+      this.bootDurationMs = performance.now() - this.bootStartedAt;
       playIntroReveal();
     }
   };
@@ -6111,6 +6146,52 @@ class JuraganKosGame {
 
   private bootLoaderDismissed = false;
   private shadersWarmed = false;
+
+  // ── Instrumen performa (hanya build dev) ────────────────────────────────
+  private readonly bootStartedAt = performance.now();
+  private bootDurationMs: number | null = null;
+  private lastDayAdvanceMs: number | null = null;
+  private fpsSmoothed = 60;
+  private _perfOverlayHost: PerfOverlayHost | null = null;
+
+  /** Host overlay perf: angka mentah dari renderer & loop, tanpa alokasi per frame. */
+  private perfOverlayHost(): PerfOverlayHost {
+    let host = this._perfOverlayHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get isDevBuild() {
+          return __GIT_BRANCH__ === 'dev';
+        },
+        stats: () => self.perfStats(),
+      };
+      this._perfOverlayHost = host;
+    }
+    return host;
+  }
+
+  private perfStats(): PerfStats {
+    const info = this.renderer?.info;
+    const memory = info?.memory;
+    const perfMemory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+    return {
+      fps: this.fpsSmoothed,
+      calls: info?.render.calls ?? 0,
+      triangles: info?.render.triangles ?? 0,
+      geometries: memory?.geometries ?? 0,
+      textures: memory?.textures ?? 0,
+      heapMb: perfMemory ? perfMemory.usedJSHeapSize / (1024 * 1024) : null,
+      bootMs: this.bootDurationMs,
+      dayMs: this.lastDayAdvanceMs,
+      preset: this.graphicsPreset,
+    };
+  }
+
+  /** Nyalakan/matikan overlay perf. Hanya berfungsi di build dev. */
+  togglePerfOverlay(): void {
+    const on = togglePerfOverlay(this.perfOverlayHost());
+    this.toast(on ? 'Overlay performa: ON' : 'Overlay performa: OFF');
+  }
 
   /**
    * Keep pixel ratio sharp (user preference: never downgrade rendering resolution dynamically).
