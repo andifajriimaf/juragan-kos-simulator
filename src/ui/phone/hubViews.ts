@@ -3,7 +3,7 @@ import { formatRp, FURNITURE_CATALOG } from '../../data/data.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { supplyPackCost } from '../../game/economy/supplyService.ts';
 import { escapeHtml } from '../html.ts';
-import { recentNotices, businessSummary } from './hubData.ts';
+import { businessSummary } from './hubData.ts';
 import { PHONE_GUIDE_STEPS } from './homeTab.ts';
 
 function page(title: string, html: string) {
@@ -17,11 +17,10 @@ export function renderGuide() {
       <span>${escapeHtml(step.desc)}</span></button>`).join(''));
 }
 
-export function renderNotices(st: GameState) {
-  const rows = recentNotices(st);
-  return page('Notifikasi', `<p>50 kabar terakhir sesi ini</p>
-    ${rows.map(n => `<div class="hp-card"><strong>Hari ${n.day} · ${n.variant === 'ok' ? 'Info' : 'Perhatian'}</strong>
-      <span>${escapeHtml(n.msg)}</span></div>`).join('') || '<p>Belum ada kabar.</p>'}
+export function renderNotices(rows: readonly {level: string; message: string}[]) {
+  return page('Notifikasi', `<p>Riwayat notifikasi sesi ini</p>
+    ${rows.map(n => `<div class="hp-card"><strong>${escapeHtml(n.level)}</strong>
+      <span>${escapeHtml(n.message)}</span></div>`).join('') || '<p>Belum ada kabar.</p>'}
     <button data-app="billing">Tagihan</button> <button data-app="wa">WhatsApp</button>`);
 }
 

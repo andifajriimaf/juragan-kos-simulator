@@ -55,6 +55,7 @@ export { makeUniqueNpcAvatar };
 
 export interface PhoneCallbacks {
   onSettings?: () => void;
+  phoneNotices?: () => readonly {level: string; message: string}[];
   onResolvePaidComplaint: (roomIndex: number) => void;
   onClaimWishReward: (roomIndex: number) => void;
   onOpenShop: () => void;
@@ -333,7 +334,7 @@ export class JuraganPhoneUI {
     } else if (this.activeTab === 'panduan') {
       this.screenEl.innerHTML = renderGuide();
     } else if (this.activeTab === 'notices') {
-      this.screenEl.innerHTML = renderNotices(st);
+      this.screenEl.innerHTML = renderNotices(this.cb.phoneNotices?.() ?? []);
     } else if (this.activeTab === 'theme') {
       this.screenEl.innerHTML = renderPhoneThemeTab(this.phoneTheme);
     } else if (this.activeTab === 'home') {

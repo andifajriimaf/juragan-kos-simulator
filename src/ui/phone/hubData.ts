@@ -1,20 +1,5 @@
 import type { GameState, BankTransaction } from '../../types.ts';
 
-type Notice = { day: number; msg: string; variant: 'ok' | 'warn' | 'danger' };
-const history = new WeakMap<GameState, Notice[]>();
-
-export function rememberNotice(st: GameState, msg: string, variant: Notice['variant']) {
-  if (!st) return;
-  const items = history.get(st) ?? [];
-  items.unshift({ day: st.day, msg, variant });
-  items.length = Math.min(50, items.length);
-  history.set(st, items);
-}
-
-export function recentNotices(st: GameState): readonly Notice[] {
-  return history.get(st) ?? [];
-}
-
 // Kategori usaha lama tidak menyimpan ID gerai. Pisahkan hanya transaksi
 // dengan nama usaha yang jelas dan tampilkan sisanya sebagai usaha lain.
 export function businessSummary(rows: BankTransaction[]) {

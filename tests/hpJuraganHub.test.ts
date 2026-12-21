@@ -1,15 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { GameState, BankTransaction } from '../src/types.ts';
-import { businessSummary, recentNotices, rememberNotice, newApp, visitApp } from '../src/ui/phone/hubData.ts';
+import { businessSummary, newApp, visitApp } from '../src/ui/phone/hubData.ts';
 import { readFileSync } from 'node:fs';
 
-test('HP: notifikasi dibatasi 50, terbaru dulu dan terpisah tiap sesi', () => {
-  const st = { day: 3 } as GameState;
-  for (let i = 0; i < 60; i++) rememberNotice(st, String(i), 'warn');
-  assert.equal(recentNotices(st).length, 50);
-  assert.equal(recentNotices(st)[0].msg, '59');
-  assert.equal(recentNotices({ ...st }).length, 0);
+test('HP: notifikasi mengikuti pusat notifikasi HUD dan teks aman', async () => {
+  const { renderNotices } = await import('../src/ui/phone/hubViews.ts');
+  const html = renderNotices([{level:'info',message:'<b>Penghuni</b>'}]);
+  assert.match(html,/&lt;b&gt;Penghuni/);
+  assert.match(renderNotices([]),/Belum ada kabar/);
 });
 
 test('HP: badge usaha mengikuti pembukaan fitur', () => {

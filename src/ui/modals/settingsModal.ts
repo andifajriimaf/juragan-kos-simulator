@@ -1,3 +1,5 @@
+import { NOTIFICATION_CATEGORIES, getDisabledNotificationCategories, setNotificationEnabled } from '../settings/notificationPrefs';
+
 // Modal "Pengaturan": tab Suara, Kos & Kamera, Save & Panduan (slot save,
 // ekspor/impor .json, edit karakter, cabang baru, reset), plus kecepatan &
 // skala teks, animasi UI, dan laporan log error. Dipindah dari `main.ts` supaya
@@ -146,6 +148,7 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       controlButtonSize: getControlButtonSizeId(localStorage),
       motion: getMotionPreference(localStorage),
       hapticsEnabled: getHapticsEnabled(localStorage),
+      notifDisabled: getDisabledNotificationCategories(localStorage),
       handedness: getControlHandedness(localStorage),
       cameraSensitivity: getCameraSensitivity(localStorage),
       joystickSize: getJoystickSize(localStorage),
@@ -248,6 +251,17 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
       host.toast(enabled ? 'Getar haptik HP diaktifkan.' : 'Getar haptik dimatikan.');
       host.openSettingsModal('kos');
     });
+  }
+
+  for (const cat of NOTIFICATION_CATEGORIES) {
+    for (const enabled of [true, false]) {
+      document.getElementById(`btn-notif-${cat.id}-${enabled ? 'on' : 'off'}`)?.addEventListener('click', () => {
+        sfx.playClick();
+        setNotificationEnabled(cat.id, enabled, localStorage);
+        host.toast(enabled ? `Notifikasi ${cat.label} diaktifkan.` : `Notifikasi ${cat.label} dimatikan.`);
+        host.openSettingsModal('kos');
+      });
+    }
   }
 
   for (const mode of ['right', 'left'] as ControlHandedness[]) {
