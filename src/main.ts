@@ -393,6 +393,8 @@ class JuraganKosGame {
   private zoneTransitioning = false;
   private readonly portalWalkthrough = new ZonePortalWalkthroughTracker();
   private readonly sideZoneDisposer = new SideZoneIdleDisposer();
+  /** Detik tanpa input saat menunggu preload zona berikutnya (OPT-50). */
+  private zonePreloadIdleSec = 0;
   private readonly sideZoneOcclusion = new SideZoneLightOcclusion();
   private readonly tenantPetGreetedDayByRoom = new Map<number, number>();
   private tenantPetRatingDay = -1;
@@ -5708,6 +5710,7 @@ class JuraganKosGame {
       this.tickNightGuestEvents(prevHour, curHour);
       this.tickHourChangeEvents(prevHour, curHour);
       this.tickOjolTimeout();
+      this.maybePreloadNextZone(dt);
 
       if (curHour !== prevHour || Math.floor(this.elapsed * 2) !== Math.floor((this.elapsed - dt) * 2)) {
         this.updateHUD();
@@ -6546,8 +6549,52 @@ class JuraganKosGame {
     }
   }
 
-  private returnToKosZoneImmediate(): void {
-    if (this.activeZone === 'kos') return;
+  /**
+   * OPT-50: setelah beberapa detik tanpa input, bangun zona samping berikutnya di latar
+   * belakang supaya transisi portal tidak terasa jeda. Dibatasi desktop + preset Tinggi —
+   * di HP & preset rendah zonanya justru sengaja dibuang untuk menghemat VRAM.
+   */
+  private maybePreloadNextZone(dt: number): void {
+    if (!this.started || this.activeZone !== 'kos' || this.zoneTransitioning) return;
+    if (this.batterySaver || this.isMobileDevice || this.graphicsPreset !== 'tinggi') return;
+    if (this.modalOpen || this.phone.visible || this.controls.isInputActive()) {
+      this.zonePreloadIdleSec = 0;
+      return;
+    }
+    if (this.leftLotZone && this.marketZone) return;
+    this.zonePreloadIdleSec += dt;
+    if (this.zonePreloadIdleSec < 3) return;
+    this.zonePreloadIdleSec = 0;
+    if (!this.leftLotZone) {
+      this.buildSideZone('left_lot');
+    } else if (!this.marketZone) {
+      this.buildSideZone('market');
+    }
+  }
+
+  /** Bangun zona samping tanpa memindahkan pemain (dipakai preload idle & transisi portal). */
+  private buildSideZone(target: 'left_lot' | 'market'): void {
+    if (target === 'left_lot' && !this.leftLotZone) {
+      this.leftLotZone = new LeftLotZone();
+      this.leftLotPortalMarker = createPortalFloorMarker(12.15, 0.05, 6.25, Math.PI / 2, 0xfbbf24);
+      this.leftLotZone.scene.add(this.leftLotPortalMarker.group);
+      this.leftLotZone.onLightningThunder = (distance, pan) => {
+        sfx.playThunder(distance, pan);
+      };
+      this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
+      this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
+      this.sideZoneDisposer.touch('left_lot', Date.now());
+    } else if (target === 'market' && !this.marketZone) {
+      this.marketZone = new MarketZone();
+      this.marketPortalMarker = createPortalFloorMarker(-16.2, 0.06, 6.1, -Math.PI / 2, 0x38bdf8);
+      this.marketZone.scene.add(this.marketPortalMarker.group);
+      applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
+      this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
+      this.sideZoneDisposer.touch('market', Date.now());
+    }
+  }
+
+  private returnToKosZoneImmediate(): void {    if (this.activeZone === 'kos') return;
     const prevZone = this.activeZone;
     this.sideZoneOcclusion.restoreAll();
     this.sideZoneDisposer.touch(prevZone, Date.now());
