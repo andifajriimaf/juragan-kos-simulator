@@ -6,7 +6,10 @@
 import type { GameState, RoomState } from '../../types.ts';
 import { FURNITURE_CATALOG } from '../../data/data.ts';
 import { formatRp } from '../../data/data.ts';
-import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
+import { calculateKosBills } from '../economy/kosBills.ts';
+import { computeDailyUtilityBill } from '../economy/greenUtilities.ts';
+import { isBillingDay, isLoanInterestDay } from '../economy/dayTick.ts';
+import { ECONOMY_CONFIG, computeMinInstallment } from '../../data/economyConfig.ts';
 
 /** Ambang kondisi furnitur "hampir rusak" (belum rusak, tapi perlu servis). */
 export const FURNITURE_NEAR_BROKEN_CONDITION = 40;
@@ -21,6 +24,7 @@ export interface DueSoonSummary {
 
 /** Tagihan sewa yang jatuh tempo hari ini/besok (belum termasuk yang sudah nunggak). */
 export function summarizeDueSoonBills(state: GameState): DueSoonSummary | null {
+  let today = 0;
   let count = 0;
   let total = 0;
   for (const r of state.rooms) {
@@ -30,6 +34,7 @@ export function summarizeDueSoonBills(state: GameState): DueSoonSummary | null {
     if (typeof due !== 'number') continue;
     const delta = due - state.day;
     if (delta < 0 || delta > 1) continue;
+    if (delta === 0) today++;
     count++;
     total += t.agreedRent ?? 0;
   }
@@ -37,7 +42,7 @@ export function summarizeDueSoonBills(state: GameState): DueSoonSummary | null {
   return {
     count,
     total,
-    text: `${count} tagihan jatuh tempo ${'besok'} (${formatRp(total)})`,
+    text: `${count} tagihan jatuh tempo ${today === count ? 'hari ini' : today ? 'hari ini dan besok' : 'besok'} (${formatRp(total)})`,
   };
 }
 
@@ -48,22 +53,27 @@ export interface CashflowWarning {
   text: string;
 }
 
-/**
- * Proyeksi saldo setelah tagihan jatuh tempo (hari ini/besok) dibayar:
- * kalau berakhir minus, pemain diberi peringatan lebih awal.
- */
+/** Kebutuhan kas besok, tanpa mengandalkan sewa yang belum diterima. */
 export function predictCashShortfall(state: GameState): CashflowWarning | null {
-  const due = summarizeDueSoonBills(state);
-  if (!due) return null;
-  // Kalau ada yang menunggak, uangnya belum masuk — abaikan dari proyeksi pemasukan.
-  const projected = state.money - due.total;
+  if (state.testMode) return null;
+  const day = state.day + 1;
+  let dueTotal = computeDailyUtilityBill(state).total;
+  if (isBillingDay(day)) {
+    const cycle = calculateKosBills(state, day);
+    dueTotal += (cycle.bills?.total ?? 0) + cycle.totalStaffDue;
+    if (state.risk?.loanAutoDebit && state.risk.loanBalance > 0 && isLoanInterestDay(day)) {
+      dueTotal += computeMinInstallment(state.risk.loanBalance);
+    }
+  }
+  if (!dueTotal) return null;
+  const projected = state.money - dueTotal;
   if (projected >= 0) return null;
   const shortfall = -projected;
   return {
-    dueTotal: due.total,
+    dueTotal,
     projectedMoney: projected,
     shortfall,
-    text: `Saldo diprediksi tidak cukup: ${due.count} tagihan ${formatRp(due.total)} → kurang ${formatRp(shortfall)}. Tagih cepat atau ambil pinjaman.`,
+    text: `Estimasi biaya rutin besok ${formatRp(dueTotal)}. Saldo saat ini kurang ${formatRp(shortfall)}.`,
   };
 }
 
