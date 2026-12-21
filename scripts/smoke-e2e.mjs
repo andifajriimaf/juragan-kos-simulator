@@ -175,13 +175,16 @@ class CdpClient {
 
 async function connectCdp(cdpPort) {
   const listUrl = `http://127.0.0.1:${cdpPort}/json/list`;
-  const deadline = Date.now() + 15_000;
+  // Chrome di runner CI bersama kadang butuh puluhan detik untuk membuka target pertamanya.
+  const deadline = Date.now() + 45_000;
   let wsUrl = null;
+  let lastTargets = [];
   while (Date.now() < deadline) {
     try {
       const res = await fetch(listUrl);
       if (res.ok) {
         const targets = await res.json();
+        lastTargets = Array.isArray(targets) ? targets.map((t) => `${t.type}:${t.url}`) : [];
         const page = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
         if (page) {
           wsUrl = page.webSocketDebuggerUrl;
@@ -193,7 +196,9 @@ async function connectCdp(cdpPort) {
     }
     await sleep(200);
   }
-  if (!wsUrl) throw new Error('Gagal menemukan target page CDP Chrome.');
+  if (!wsUrl) {
+    throw new Error(`Gagal menemukan target page CDP Chrome (target terlihat: ${lastTargets.join(', ') || 'tidak ada'}).`);
+  }
 
   const ws = new WebSocket(wsUrl);
   await new Promise((resolve, reject) => {
