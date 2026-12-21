@@ -181,6 +181,8 @@ export class NpcDialogueUI {
     } else {
       this.roleEl.classList.add('hidden');
     }
+    this.textEl.setAttribute('aria-label', cfg.text);
+    this.textEl.setAttribute('role', 'group');
     this.textEl.textContent = cfg.text;
     this.textEl.scrollTop = 0;
     this.metaEl.scrollTop = 0;

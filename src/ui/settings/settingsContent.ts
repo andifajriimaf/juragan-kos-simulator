@@ -51,6 +51,8 @@ export interface SettingsContentInput {
   difficulty?: DifficultyId;
   /** Preferensi animasi UI: ikut setelan HP atau dikurangi. */
   motion?: MotionPreference;
+  highContrast?: boolean;
+  steadyCamera?: boolean;
   /** Getar haptik halus untuk interaksi sentuh HP. */
   hapticsEnabled?: boolean;
   /** Kategori notifikasi yang dimatikan pemain (UX-95). */
@@ -250,6 +252,16 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
 
         <div class="setting-card">
           <div class="setting-card-head">Teks &amp; Tampilan</div>
+          ${([['contrast', 'Kontras tinggi', input.highContrast], ['steady', 'Kamera stabil', input.steadyCamera]] as const).map(([key, label, enabled]) =>
+            `<div class="setting-inline-row">
+              <span class="setting-inline-lbl">${label}</span>
+              <button type="button" id="btn-access-${key}" class="${enabled ? 'btn-primary' : 'btn-secondary'}" aria-label="${label}" aria-pressed="${!!enabled}">${enabled ? '✓ Aktif' : 'Mati'}</button>
+            </div>`).join('')}
+          <p class="setting-hint">Kamera stabil meniadakan putaran konstruksi dan perubahan sudut pandang saat berlari.</p>
+          <details class="access-reset"><summary>Atur ulang aksesibilitas</summary>
+            <p>Teks, HUD, ukuran tombol, animasi, getaran, kontras dan kamera stabil kembali ke setelan awal. Progres tetap aman.</p>
+            <button id="btn-access-reset" type="button" class="btn-secondary">Kembalikan setelan awal</button>
+          </details>
 
           <div class="setting-inline-row">
             <span class="setting-inline-lbl">Ukuran Teks</span>
@@ -283,10 +295,10 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
 
           <div class="setting-inline-row">
             <span class="setting-inline-lbl">Kecepatan Teks Dialog</span>
-            <div class="setting-seg">
+            <div class="setting-seg" role="group" aria-label="Kecepatan teks dialog">
               ${TEXT_SPEED_ORDER.map(
                 (id) =>
-                  `<button id="btn-text-speed-${id}" class="${(input.textSpeed ?? 'cepat') === id ? 'btn-primary' : 'btn-secondary'}">${TEXT_SPEEDS[id].label}</button>`
+                  `<button id="btn-text-speed-${id}" class="${(input.textSpeed ?? 'cepat') === id ? 'btn-primary' : 'btn-secondary'}" aria-pressed="${(input.textSpeed ?? 'cepat') === id}">${TEXT_SPEEDS[id].label}</button>`
               ).join('')}
             </div>
           </div>

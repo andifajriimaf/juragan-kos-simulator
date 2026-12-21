@@ -23,6 +23,8 @@ import {
 
 import * as THREE from 'three';
 import './style.css';
+import './ui/settings/accessibility.css';
+import { bindAccessibility } from './ui/settings/accessibility';
 import { setMaxProceduralTextureSize, setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { ProceduralEnvMap, syncSceneMetalnessFallback } from './world/proceduralEnvMap';
@@ -286,13 +288,6 @@ import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, T
 import { applyHudModeToBody, getHudModeId } from './ui/settings/hudMode';
 import { applyHudSizeToBody, getHudSizeId } from './ui/settings/hudSize';
 import { applyControlButtonSizeToBody, getControlButtonSizeId } from './ui/settings/controlButtonSize';
-import {
-  applyReducedMotionToBody,
-  getMotionPreference,
-  resolveReducedMotion,
-  setMotionPreference,
-  type MotionPreference,
-} from './ui/settings/motionPref';
 import { clearErrorLog, formatErrorReport, loadErrorLog, recordRuntimeError } from './game/core/errorLog';
 import { installSeededRandomFromQuery } from './game/core/rng';
 import { isInteractionSkipped, type InteractionProbe } from './game/core/interactionRules';
@@ -657,13 +652,7 @@ class JuraganKosGame {
     applyHudModeToBody(getHudModeId(localStorage), document.body.classList);
     applyHudSizeToBody(getHudSizeId(localStorage), document.body.classList);
     applyControlButtonSizeToBody(getControlButtonSizeId(localStorage), document.body.classList);
-    applyReducedMotionToBody(
-      resolveReducedMotion(
-        getMotionPreference(localStorage),
-        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-      ),
-      document.body.classList
-    );
+    bindAccessibility(this.uiAbort.signal);
     // Adapter native menulis save secara asinkron; kegagalannya dulu ditelan diam-diam.
     setSaveWriteErrorHandler((info) => {
       if (info.operation !== 'write') return;
@@ -1430,7 +1419,8 @@ class JuraganKosGame {
     const div = document.createElement('div');
     const legacy = level === 'peringatan' ? 'warn' : level === 'kritis' ? 'danger' : '';
     div.className = `toast ${legacy} notif-${level}`.trim();
-    div.textContent = msg;
+    const cue = level === 'kritis' ? 'Kritis · ' : level === 'peringatan' ? 'Perhatian · ' : '';
+    div.textContent = cue + msg;
     this.elToastContainer.appendChild(div);
     setTimeout(() => {
       div.remove();
