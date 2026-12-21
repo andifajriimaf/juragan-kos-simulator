@@ -378,6 +378,8 @@ class JuraganKosGame {
   private lastFocusedBeforeModal: HTMLElement | null = null;
   private pakRtIntroLocked = false;
   private isSleepingWalk = false;
+  /** Kunci idempotensi pergantian hari (lihat `advanceToNextDay`). */
+  private isAdvancingDay = false;
   private waMsgSeq = 0;
   private readonly _rayNdc = new THREE.Vector2(0, 0);
   private readonly _rayWorldPos = new THREE.Vector3();
@@ -3855,7 +3857,12 @@ class JuraganKosGame {
     this.controls.startDepartureWalk(() => {
       const fadeEl = this.elSleepFade;
       const labelEl = this.elSleepFadeLabel;
+      // Satu-satunya jalan bangun: timer fade dan fallback tanpa overlay tidak boleh
+      // sama-sama memicu pergantian hari.
+      let woke = false;
       const finishWake = () => {
+        if (woke) return;
+        woke = true;
         this.isSleepingWalk = false;
         this.controls.resetToYard();
         this.advanceToNextDay();
@@ -4171,17 +4178,25 @@ class JuraganKosGame {
   }
 
   private advanceToNextDay() {
-    const prevDay = this.state.day;
-    const wasRain = this.state.weather === 'rain';
-    const prevWeather = this.state.weather ?? 'sunny';
-    advanceToNextDay(this.advanceDayHost());
-    if (this.state.day > prevDay) {
-      advanceLeftLotGardenDay(this.state, wasRain);
-      advanceLeftLotExpansionDay(this.state, prevWeather);
-      this.leftLotZone?.syncGarden(this.state.leftLotGarden);
-      this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin);
-      this.leftLotZone?.syncExpansion(this.state.leftLotExpansion);
-      this.syncAndSave();
+    // Idempotensi: satu pergantian hari diproses sekali. Efeknya menyentuh uang, rating,
+    // tagihan, dan tanggal, jadi pemicu ganda (timer fade, tombol, event) harus ditolak.
+    if (this.isAdvancingDay) return;
+    this.isAdvancingDay = true;
+    try {
+      const prevDay = this.state.day;
+      const wasRain = this.state.weather === 'rain';
+      const prevWeather = this.state.weather ?? 'sunny';
+      advanceToNextDay(this.advanceDayHost());
+      if (this.state.day > prevDay) {
+        advanceLeftLotGardenDay(this.state, wasRain);
+        advanceLeftLotExpansionDay(this.state, prevWeather);
+        this.leftLotZone?.syncGarden(this.state.leftLotGarden);
+        this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin);
+        this.leftLotZone?.syncExpansion(this.state.leftLotExpansion);
+        this.syncAndSave();
+      }
+    } finally {
+      this.isAdvancingDay = false;
     }
   }
 
