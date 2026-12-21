@@ -163,19 +163,14 @@
   <!-- Sleek Single-Row Warung Life Style Top Bar (No Overlap!) -->
   <header id="hud-topbar">
     <div class="hud-left">
-      <div id="hud-clock-card" class="clock-block" role="button" tabindex="0" title="Klik untuk buka Kalender Kos">
-        <div class="clock-top-row">
-          <div id="hud-clock-val">07.30</div>
-          <button id="btn-time-speed" class="time-speed-btn" type="button" title="Percepat Waktu (1× / 2× / 3×)" aria-label="Percepat waktu">1×</button>
+      <div id="hud-reputation-card" class="stat-block hud-profile-card" role="button" tabindex="0" title="Klik untuk lihat Profil Juragan, Level, Syarat Naik Level, &amp; Energi">
+        <div class="hud-profile-row">
+          <span class="hud-profile-ico" aria-hidden="true">👤</span>
+          <div class="hud-profile-copy">
+            <div id="hud-profile-name" class="stat-label">Juragan</div>
+            <div id="hud-level-val" class="hud-level-val">Lv.1</div>
+          </div>
         </div>
-        <div class="clock-sub">
-          <span id="hud-day-val">Hari 1</span> &bull; <span id="hud-phase-badge">Pagi</span>
-          <span id="hud-season-badge" class="hud-season-pill" data-season="spring">🌸 Semi · H1</span>
-        </div>
-      </div>
-      <div id="hud-reputation-card" class="stat-block" role="button" tabindex="0" title="Klik untuk lihat Rating, Syarat Naik Level, & Energi">
-        <div class="stat-label">REPUTASI KOS</div>
-        <div id="hud-rating-val" class="stat-rating">★ 3.0 / 5.0</div>
         <div id="hud-xp-bar" class="hud-xp-row" role="progressbar" aria-label="Progres level" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-valuetext="Progres level">
           <div class="hud-xp-track"><div id="hud-xp-fill" class="hud-xp-fill" style="width:0%"></div></div>
           <span id="hud-xp-val" class="hud-xp-val">XP 0/5</span>
@@ -188,11 +183,31 @@
       </div>
     </div>
 
+    <div class="hud-center">
+      <div id="hud-clock-card" class="clock-block" role="button" tabindex="0" title="Klik untuk buka Kalender Kos">
+        <div id="hud-weather-chip" class="hud-weather-chip hud-weather-inline" data-weather="sunny" title="Jam, cuaca, & hari in-game">
+          <div class="clock-top-row">
+            <div id="hud-clock-val">07.30</div>
+            <span id="hud-weather-ico" class="hud-weather-ico" role="img" aria-label="Cerah">☀️</span>
+            <button id="btn-time-speed" class="time-speed-btn" type="button" title="Percepat Waktu (1× / 2× / 3×)" aria-label="Percepat waktu">1×</button>
+          </div>
+          <div class="clock-sub">
+            <span id="hud-day-val">Hari 1</span> &bull; <span id="hud-phase-badge">Pagi</span>
+            <span id="hud-season-badge" class="hud-season-pill" data-season="spring">🌸 Semi · H1</span>
+            <span id="hud-weather-day" class="hud-weather-day">Senin</span>
+          </div>
+        </div>
+        <span id="hud-weather-time" class="hidden" aria-hidden="true">07.30</span>
+      </div>
+    </div>
+
     <div class="hud-right">
-      <div id="hud-weather-chip" class="hud-weather-chip" data-weather="sunny" title="Jam, cuaca, & hari in-game">
-        <span id="hud-weather-time" class="hud-weather-time">07.30</span>
-        <span id="hud-weather-ico" class="hud-weather-ico" role="img" aria-label="Cerah">☀️</span>
-        <span id="hud-weather-day" class="hud-weather-day">Senin</span>
+      <button type="button" id="hud-rooms-pill" class="hud-rooms-pill" aria-label="Kamar terisi 0 dari 3 — ketuk untuk buka Kamar Kos" title="Kamar terisi — ketuk untuk buka Kamar Kos">
+        <span aria-hidden="true">🏠</span> <span id="hud-rooms-val">0/3</span><span class="hud-rooms-word"> kamar</span>
+      </button>
+      <div id="hud-rating-chip" class="stat-block hud-rating-chip" role="button" tabindex="0" title="Rating kos — ketuk untuk lihat Reputasi &amp; Level">
+        <div class="stat-label">RATING KOS</div>
+        <div id="hud-rating-val" class="stat-rating">★ 3.0 / 5.0</div>
       </div>
       <div class="money-block">
         <div class="stat-label">SALDO JURAGAN</div>
@@ -202,16 +217,17 @@
     </div>
   </header>
 
-  <!-- Compact Zone Badge + Objective Pill + Alert Chips Stack (Top-Left below topbar, never overlaps) -->
+  <!-- Compact Zone Badge + Objective Pill (Top-Left below topbar, never overlaps) -->
   <div id="hud-left-stack">
     <button type="button" id="hud-zone-badge" class="hud-zone-pill" data-zone="kos" aria-live="polite" title="Ketuk untuk buka Fast Travel Peta Kos">📍 KosKita</button>
-    <button type="button" id="hud-rooms-pill" class="hud-rooms-pill" aria-label="Kamar terisi 0 dari 3 — ketuk untuk buka Kamar Kos" title="Kamar terisi — ketuk untuk buka Kamar Kos">
-      <span aria-hidden="true">🏠</span> <span id="hud-rooms-val">0/3</span> kamar
-    </button>
     <div id="hud-objective" role="button" tabindex="0" aria-label="Buka detail misi saat ini">
       <span class="obj-dot"></span>
       <span id="obj-text">Bersihkan sampah di halaman, lalu wawancara calon anak kos di gerbang.</span>
     </div>
+  </div>
+
+  <!-- Right-Middle Important Notifications (alerts) -->
+  <div id="hud-right-stack">
     <div id="hud-alerts" aria-live="polite"></div>
   </div>
   <div id="hud-obj-arrow" class="hud-obj-arrow hidden" aria-hidden="true"></div>
@@ -314,11 +330,12 @@
     <span id="photo-mode-hint" class="photo-mode-hint" aria-hidden="true">Seret: putar · Gulir: zoom · WASD: geser</span>
   </div>
 
-  <!-- Floating Interact Prompt -->
+  <!-- Floating Interact Prompt (bottom-center target info on desktop; HP uses #hud-target-info) -->
   <div id="interact-prompt" class="hidden">
     <span class="key-badge" id="interact-key">E</span>
     <span id="interact-label">Interaksi</span>
   </div>
+  <div id="hud-target-info" class="hud-target-info hidden" role="status" aria-live="polite"></div>
 
   <!-- Label ringkas pintu kamar terisi: nama penyewa & sisa hari sewa -->
   <div id="room-door-label" class="room-door-label" aria-hidden="true">

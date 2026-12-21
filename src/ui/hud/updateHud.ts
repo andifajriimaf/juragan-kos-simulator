@@ -159,6 +159,10 @@ export interface HudElements {
   xpBar?: HTMLElement | null;
   xpFill?: HTMLElement | null;
   xpVal?: HTMLElement | null;
+  /** Nama Juragan di kartu profil kiri atas. */
+  profileName?: HTMLElement | null;
+  /** Nilai level terpisah di kartu profil kiri atas (rating di kanan atas). */
+  levelVal?: HTMLElement | null;
 }
 
 /** Nilai HUD terakhir yang sudah ditulis, supaya tidak menulis DOM tiap frame. */
@@ -192,6 +196,8 @@ export interface HudCache {
   roomsText?: string;
   /** Kunci terakhir bar progres level/XP (UX-23). */
   xpKey?: string;
+  /** Nama Juragan terakhir di kartu profil. */
+  profileName?: string;
 }
 
 /** Spawn a lightweight CSS-animated floating delta pill anchored beneath a HUD stat element. */
@@ -250,6 +256,11 @@ function updateHudStats(host: HudUpdateHost): void {
   const st = host.currentState();
   const els = host.elements;
   const cache = host.cache;
+  const profileName = (st.player?.name || 'Juragan').trim() || 'Juragan';
+  if (profileName !== cache.profileName) {
+    cache.profileName = profileName;
+    if (els.profileName) els.profileName.textContent = profileName;
+  }
   const moneyStr = formatRupiah(st.money);
   if (moneyStr !== cache.money) {
     const prevMoney = cache.lastMoney;
@@ -299,19 +310,23 @@ function updateHudStats(host: HudUpdateHost): void {
     els.phase.textContent = phase;
   }
   const lvl = getJuraganLevel(st);
-  const ratingStr = `Lv.${lvl.level} · ★ ${st.rating.toFixed(1)}`;
-  if (ratingStr !== cache.rating) {
+  const levelStr = `Lv.${lvl.level}`;
+  const ratingStr = `★ ${st.rating.toFixed(1)} / 5.0`;
+  const statsKey = `${levelStr}|${ratingStr}`;
+  if (statsKey !== cache.rating) {
     const prevRating = cache.lastRating;
     const prevLevel = cache.lastLevel;
-    cache.rating = ratingStr;
+    cache.rating = statsKey;
     cache.lastRating = st.rating;
     cache.lastLevel = lvl.level;
+    if (els.levelVal) els.levelVal.textContent = levelStr;
     els.rating.textContent = ratingStr;
     if (prevLevel !== null && lvl.level > prevLevel) {
-      spawnHudFloatDelta(els.rating, `Naik Lv.${lvl.level}!`, 'star-gain');
-      els.rating.classList.remove('hud-level-pop');
-      void els.rating.offsetWidth;
-      els.rating.classList.add('hud-level-pop');
+      const popTarget = els.levelVal ?? els.rating;
+      spawnHudFloatDelta(popTarget, `Naik Lv.${lvl.level}!`, 'star-gain');
+      popTarget.classList.remove('hud-level-pop');
+      void popTarget.offsetWidth;
+      popTarget.classList.add('hud-level-pop');
     } else if (prevRating !== null) {
       const rDiff = st.rating - prevRating;
       if (Math.abs(rDiff) >= 0.045) {
@@ -357,6 +372,8 @@ function updateHudStats(host: HudUpdateHost): void {
       cache.zone = zone;
       zoneBadge.dataset.zone = zone;
       zoneBadge.textContent = formatHudZoneBadge(zone);
+      // Info bisnis sekunder diringkas: badge zona hanya tampil di Lahan Kiri/Pasar.
+      zoneBadge.classList.toggle('hidden', zone === 'kos');
     }
   }
   const bagBtn = els.bagBtn;

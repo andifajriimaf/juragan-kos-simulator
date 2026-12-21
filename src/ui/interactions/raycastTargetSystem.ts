@@ -17,6 +17,8 @@ export interface RaycastTargetHost {
   readonly elPrompt: HTMLElement;
   readonly elPromptLabel: HTMLElement;
   readonly elTouchInteract: HTMLElement;
+  /** Label info objek target di tengah bawah layar (HP/touch, UX penempatan HUD). */
+  readonly elTargetInfo?: HTMLElement | null;
   currentTarget: InteractableInfo | null;
   setInteractHighlight(pos: THREE.Vector3 | null): void;
   isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean;
@@ -68,6 +70,7 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
       lastPromptVisible = false;
       host.elPrompt.classList.add('hidden');
       host.elTouchInteract.classList.add('hidden');
+      host.elTargetInfo?.classList.add('hidden');
     }
     return;
   }
@@ -236,6 +239,7 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
     if (promptLabel !== lastPromptText) {
       lastPromptText = promptLabel;
       host.elPromptLabel.textContent = promptLabel;
+      if (host.elTargetInfo) host.elTargetInfo.textContent = `🎯 ${promptLabel}`;
       const actionOnly = promptLabel.split(' (')[0].trim() || promptLabel;
       const touchText =
         actionOnly.length > 26 ? `${actionOnly.slice(0, 25).trimEnd()}…` : actionOnly;
@@ -248,10 +252,12 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
       lastPromptVisible = true;
       host.elPrompt.classList.remove('hidden');
       host.elTouchInteract.classList.remove('hidden');
+      host.elTargetInfo?.classList.remove('hidden');
     }
   } else if (lastPromptVisible) {
     lastPromptVisible = false;
     host.elPrompt.classList.add('hidden');
     host.elTouchInteract.classList.add('hidden');
+    host.elTargetInfo?.classList.add('hidden');
   }
 }

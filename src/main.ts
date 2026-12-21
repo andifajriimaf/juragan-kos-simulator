@@ -533,6 +533,9 @@ class JuraganKosGame {
   private elHudXpBar = document.getElementById('hud-xp-bar');
   private elHudXpFill = document.getElementById('hud-xp-fill');
   private elHudXpVal = document.getElementById('hud-xp-val');
+  private elHudProfileName = document.getElementById('hud-profile-name');
+  private elHudLevelVal = document.getElementById('hud-level-val');
+  private elHudTargetInfo = document.getElementById('hud-target-info');
   private elRoomDoorLabel = document.getElementById('room-door-label');
   private elRoomDoorLabelName = document.getElementById('room-door-label-name');
   private elRoomDoorLabelDays = document.getElementById('room-door-label-days');
@@ -4797,6 +4800,8 @@ class JuraganKosGame {
           xpBar: this.elHudXpBar,
           xpFill: this.elHudXpFill,
           xpVal: this.elHudXpVal,
+          profileName: this.elHudProfileName,
+          levelVal: this.elHudLevelVal,
         },
         cache: this.hudCache,
         openPhone: (tab) => this.openPhone(tab),
@@ -5765,6 +5770,7 @@ class JuraganKosGame {
         elPrompt: this.elPrompt,
         elPromptLabel: this.elPromptLabel,
         elTouchInteract: this.elTouchInteract,
+        elTargetInfo: this.elHudTargetInfo,
         get currentTarget() { return self.currentTarget; },
         set currentTarget(v) { self.currentTarget = v; },
         setInteractHighlight: (pos) => this.world.setInteractHighlight(pos),

@@ -103,13 +103,16 @@ test('style.css: target sentuh mobile, grid landscape HP, dan sinkronisasi auto-
   assert.ok(css.includes('.phone-device.phone-landscape .map-floor-list {'));
 });
 
-test('style.css: tombol interaksi & bar aksi kontekstual konsisten di kanan bawah (bukan tengah)', () => {
+test('style.css: target info di tengah bawah, tombol interaksi & bar aksi tetap kanan bawah', () => {
   const css = readFileSync(resolve('src/style.css'), 'utf8');
-  // #interact-prompt, #touch-interact-btn, dan #carry-plant-bar memakai anchor kanan bawah + safe-area
+  // #interact-prompt kini strip info objek target di tengah bawah (bukan kanan).
   const interactPrompt = css.match(/#interact-prompt\s*\{[\s\S]*?\}/);
   assert.ok(interactPrompt, '#interact-prompt rule harus ada');
-  assert.match(interactPrompt[0], /right:\s*calc\(max\(/);
-  assert.doesNotMatch(interactPrompt[0], /left:\s*50%/);
+  assert.match(interactPrompt[0], /left:\s*50%/);
+  assert.match(interactPrompt[0], /right:\s*auto/);
+  assert.match(interactPrompt[0], /transform:\s*translateX\(-50%\)/);
+  assert.doesNotMatch(interactPrompt[0], /right:\s*calc\(max\(/);
+  assert.match(css, /\.hud-target-info\s*\{[\s\S]*?left:\s*50%/);
 
   const touchInteract = css.match(/#touch-interact-btn\s*\{[\s\S]*?\}/);
   assert.ok(touchInteract, '#touch-interact-btn rule harus ada');
@@ -131,8 +134,10 @@ test('style.css: tombol interaksi & bar aksi kontekstual konsisten di kanan bawa
   assert.doesNotMatch(carryBar[0], /left:\s*50%/);
   assert.match(css, /body\.auto-landscape-rotated\s*>\s*#carry-plant-bar\s*\{[\s\S]*?\+\s*122px\)/);
 
-  // Mode tangan kiri membalik seluruh aksi interaksi ke kiri bawah (tidak kembali ke tengah)
+  // Mode tangan kiri membalik tombol interaksi & bar aksi ke kiri bawah (bukan tengah)
   assert.ok(css.includes('body.controls-left-handed #interact-prompt'));
   assert.ok(css.includes('body.controls-left-handed #carry-plant-bar'));
-  assert.doesNotMatch(css, /body\.controls-left-handed[\s\S]*?left:\s*50%/);
+  const leftHandedBlock = css.match(/body\.controls-left-handed #touch-interact-btn,[\s\S]*?\}/);
+  assert.ok(leftHandedBlock, 'blok mode tangan kiri harus ada');
+  assert.doesNotMatch(leftHandedBlock[0], /left:\s*50%/);
 });

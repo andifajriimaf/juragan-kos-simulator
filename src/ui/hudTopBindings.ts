@@ -184,6 +184,15 @@ export function bindHudTopButtons(host: HudTopBindingsHost): void {
       openReputationPopup();
     }
   });
+  // Chip rating di kanan atas membuka popup reputasi & level yang sama.
+  const hudRatingChip = document.getElementById('hud-rating-chip');
+  hudRatingChip?.addEventListener('click', openReputationPopup);
+  hudRatingChip?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openReputationPopup();
+    }
+  });
 
   document.getElementById('btn-coffee')?.addEventListener('click', (e) => {
     e.stopPropagation();

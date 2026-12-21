@@ -93,20 +93,23 @@ button, input, select, textarea {
   top: max(10px, env(safe-area-inset-top));
   left: max(12px, env(safe-area-inset-left));
   right: max(12px, env(safe-area-inset-right));
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   z-index: 25;
   pointer-events: none;
 }
 
-.hud-left, .hud-right {
+.hud-left, .hud-right, .hud-center {
   display: flex;
   align-items: center;
   gap: 10px;
   pointer-events: auto;
 }
+.hud-left { justify-self: start; }
+.hud-center { justify-self: center; justify-content: center; }
+.hud-right { justify-self: end; }
 
 .clock-block, .stat-block, .money-block {
   background: var(--surface-hud);
@@ -547,10 +550,10 @@ body.cutscene-locked #camera-panel {
 #interact-prompt {
   position: fixed;
   bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px);
-  right: calc(max(16px, env(safe-area-inset-right)) + 76px);
-  left: auto;
-  transform: none;
-  max-width: min(320px, calc(100vw - 120px));
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  max-width: min(360px, calc(100vw - 140px));
   min-height: var(--touch-min);
   background: rgba(24, 18, 15, 0.9);
   color: #fffbeb;
@@ -11700,11 +11703,10 @@ body.on-title-screen #btn-hud-show { display: none !important; }
 
 /* UX-28: pudarkan panel HUD sekunder saat dekat objek interaktif */
 #hud-left-stack,
-.hud-weather-chip {
+#hud-right-stack {
   transition: opacity 0.22s ease;
 }
-body.hud-focus-dim #hud-left-stack,
-body.hud-focus-dim .hud-weather-chip {
+body.hud-focus-dim #hud-left-stack {
   opacity: 0.16;
   pointer-events: none;
 }
@@ -11774,3 +11776,139 @@ body.hud-size-kecil #touch-interact-btn,
 body.hud-size-besar #touch-interact-btn,
 body.hud-size-kecil #touch-sprint-btn,
 body.hud-size-besar #touch-sprint-btn { font-size: calc(13px * var(--ui-text-scale) * var(--ui-hud-scale)); }
+
+
+
+/* ── Tata ulang penempatan HUD: panel tengah atas (jam/hari/cuaca), profil kiri atas,
+      rating & kamar kanan atas, notifikasi kanan tengah, target tengah bawah,
+      ringkasan info bisnis ──────────────────────────────────────────────────── */
+.hud-weather-inline {
+  display: block;
+  width: 100%;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 0;
+  gap: 0;
+}
+.hud-weather-inline .clock-top-row {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.hud-weather-inline .time-speed-btn {
+  margin-left: auto;
+}
+.hud-weather-inline .hud-weather-time {
+  display: none;
+}
+.hud-weather-inline .hud-weather-day {
+  font-size: calc(11px * var(--ui-text-scale) * var(--ui-hud-scale));
+}
+
+.hud-profile-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hud-profile-ico {
+  font-size: 18px;
+  line-height: 1;
+}
+.hud-profile-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+#hud-profile-name {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hud-level-val {
+  font-size: 13px;
+  font-weight: 800;
+  color: #fbbf24;
+  line-height: 1.1;
+}
+.hud-rating-chip {
+  text-align: right;
+}
+#hud-rating-chip {
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+#hud-rating-chip:hover {
+  border-color: rgba(251, 191, 36, 0.72);
+  background: rgba(34, 25, 20, 0.88);
+}
+#hud-rating-chip:active { transform: scale(0.97); }
+
+/* Notifikasi penting: kolom kanan tengah */
+#hud-right-stack {
+  position: fixed;
+  top: 46%;
+  right: max(12px, env(safe-area-inset-right));
+  transform: translateY(-50%);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: min(280px, 62vw);
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+#hud-right-stack #hud-alerts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+@media (max-width: 600px) {
+  #hud-right-stack { top: 40%; }
+}
+@media (max-height: 520px) and (pointer: coarse) {
+  #hud-right-stack { top: calc(max(10px, env(safe-area-inset-top)) + 86px); transform: none; }
+}
+
+/* Info objek target di tengah bawah (khusus HP/touch) */
+.hud-target-info {
+  position: fixed;
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 128px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  align-items: center;
+  gap: 6px;
+  max-width: min(340px, calc(100vw - 180px));
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(24, 18, 15, 0.9);
+  border: 1.5px solid #f59e0b;
+  color: #fffbeb;
+  font-size: calc(12.5px * var(--ui-text-scale) * var(--ui-hud-scale));
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 29;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+}
+@media (pointer: coarse), (max-width: 900px) {
+  .hud-target-info:not(.hidden) { display: flex; }
+}
+body.photo-mode .hud-target-info,
+body.hud-mode-sembunyi .hud-target-info { display: none !important; }
+
+/* Info bisnis sekunder diringkas: angka tas hanya saat ≥80%/penuh */
+#btn-hud-bag[data-bag-state="ok"] #hud-bag-val { display: none; }
+@media (max-width: 760px) {
+  .hud-rooms-word { display: none; }
+}
+
+/* Panel sekunder ikut pudar saat dekat objek interaktif */
+body.hud-focus-dim #hud-right-stack { opacity: 0.25; }
