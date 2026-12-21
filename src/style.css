@@ -12008,3 +12008,21 @@ body.auto-landscape-rotated > #hud-activity-bar {
 @media (prefers-reduced-motion: reduce) {
   .hud-activity-fill { transition: none; }
 }
+
+/* ── UX-56: ikon HP Juragan dikelompokkan per fungsi ─────────────────────── */
+.phone-app-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.phone-app-section-title {
+  font-size: calc(10px * var(--ui-text-scale));
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(148, 163, 184, 0.95);
+  padding: 0 2px;
+}
+body.auto-landscape-rotated .phone-app-section { margin-bottom: 5px; gap: 3px; }
+body.auto-landscape-rotated .phone-app-section-title { font-size: 9px; }

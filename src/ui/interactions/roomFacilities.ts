@@ -6,6 +6,7 @@
 import type { FurnitureType, GameState } from '../../types.ts';
 import { formatRp as formatRupiah, FURNITURE_CATALOG, computeRoomRent } from '../../data/data.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
+import { repairRoomAc, roomAcNeedsRepair } from '../../game/core/roomAcState.ts';
 import type { DialogueChoice, DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
 import { sfx } from '../../audio/index.ts';
 import type { BankTxCategory } from './lotAndBanner.ts';
@@ -48,6 +49,31 @@ export function performWifiInteraction(host: RoomFacilitiesHost): void {
     sfx.playClick();
     host.toast('WiFi lancar jaya! Sinyal hijau semua.');
   }
+}
+
+/** AC kamar rusak: perbaiki lewat mini-game ketuk, pulihkan kondisi & selesaikan keluhan AC. */
+export function performAcInteraction(host: RoomFacilitiesHost, roomIndex: number): void {
+  const st = host.currentState();
+  const room = st.rooms[roomIndex];
+  if (!room) return;
+  if (!roomAcNeedsRepair(room)) {
+    sfx.playClick();
+    host.toast(`AC Kamar ${room.id} dingin & sehat! Tidak ada yang perlu diperbaiki.`);
+    return;
+  }
+  host.openQuickRepairMinigame(
+    `Perbaiki AC Kamar ${room.id}`,
+    'Ketuk saat jarum di zona hijau untuk servis AC — kamar adem lagi & keluhan penghuni beres (+0,15★ Rating)!',
+    () => {
+      repairRoomAc(room);
+      host.clampRating(0.15);
+      sfx.playRepair();
+      host.playPlayerGesture('repair', 1.4);
+      host.spawnRoomFeedback(roomIndex, 'sparkle');
+      host.toast(`AC Kamar ${room.id} dingin lagi! Keluhan AC beres (+0,15★ Rating).`);
+      host.syncAndSave();
+    }
+  );
 }
 
 /** Saklar lampu ganda kamar: bohlam, lampu kamar, kipas angin, lampu WC. */

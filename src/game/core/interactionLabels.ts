@@ -1,27 +1,90 @@
 // Label prompt yang menyesuaikan keadaan objek (bukan teks statis):
-// - Pintu kamar kosong → "Periksa Kamar N", terisi → buka/tutup pintu kamarnya.
-// - Lampu kamar → "Perbaiki Lampu" hanya saat rusak, selain itu "Sakelar Lampu".
+// - Pintu kamar: kosong → "Periksa Kamar", terisi → "Ketuk/Buka-Tutup", menunggak → "Tagih Sewa".
+// - Penghuni: ada keluhan → "Dengarkan Keluhan", menunggak → "Tagih Sewa", selain itu "Ngobrol".
+// - Kasur → "Tidur" saat malam; AC rusak → "Perbaiki AC"; tanaman pot kering → "Siram".
+// - Mesin laundry selesai → "Ambil Cucian"; warung Bu Dewi → beli / ambil titipan;
+//   kurir Ojol siap → "Ambil Paket".
 // Murni (tanpa DOM/THREE) supaya bisa dites & dipanggil tiap frame tanpa alokasi.
 
-import type { GameState, InteractableInfo } from '../../types.ts';
+import type { GameState, InteractableInfo, RoomState } from '../../types.ts';
+import { isBuDewiOpenTime } from '../economy/businessHours.ts';
+import { roomAcNeedsRepair } from './roomAcState.ts';
 
-export function resolveInteractionLabel(
-  info: InteractableInfo,
-  state: Pick<GameState, 'rooms'>
-): string {
-  if (info.roomIndex === undefined) return info.label;
-  const room = state.rooms[info.roomIndex];
-  if (!room) return info.label;
+/** Jam malam untuk tombol "Tidur" di kasur (mulai 21.00 s/d 05.00). */
+export function isBedtimeHour(timeOfDay: number): boolean {
+  const h = ((timeOfDay % 24) + 24) % 24;
+  return h >= 21 || h < 5;
+}
 
-  if (info.kind === 'door') {
+/** True kalau penghuni kamar sedang menunggak / jatuh tempo sewa. */
+function rentOverdue(room: RoomState): boolean {
+  const status = room.tenant?.rentStatus;
+  return status === 'due' || status === 'late';
+}
+
+export function resolveInteractionLabel(info: InteractableInfo, state: GameState): string {
+  const room = info.roomIndex !== undefined ? state.rooms[info.roomIndex] : undefined;
+
+  if (info.kind === 'door' && room) {
     // Kamar kosong: pemain membuka pintu untuk memeriksa kamarnya.
     if (!room.tenant) return `Periksa Kamar ${room.id}`;
-    return room.doorOpen ? `Tutup Pintu Kamar ${room.id}` : `Buka Pintu Kamar ${room.id}`;
+    if (rentOverdue(room)) return `Tagih Sewa Kamar ${room.id}`;
+    return room.doorOpen ? `Tutup Pintu Kamar ${room.id}` : `Ketuk Pintu Kamar ${room.id}`;
   }
 
-  if (info.kind === 'lamp' && info.id.startsWith('lamp_') && !info.id.startsWith('lamp_switch_')) {
+  if (info.kind === 'tenant' && room?.tenant) {
+    const t = room.tenant;
+    const cmp = t.complaint;
+    if (cmp && !cmp.resolved) return `Dengarkan Keluhan ${t.name}`;
+    if (rentOverdue(room)) return `Tagih Sewa: ${t.name}`;
+    return `Ngobrol: ${t.name}`;
+  }
+
+  if (info.kind === 'lamp' && room && info.id.startsWith('lamp_') && !info.id.startsWith('lamp_switch_')) {
     // Bohlam kamar: aksi "Perbaiki" hanya saat rusak; sakelar lampu sudah punya labelnya sendiri.
     return room.lampBroken ? `Perbaiki Lampu Kamar ${room.id}` : `Sakelar Lampu Kamar ${room.id}`;
+  }
+
+  if (info.kind === 'bed_sleep' && room) {
+    return isBedtimeHour(state.timeOfDay) ? `Tidur di Kasur Kamar ${room.id}` : `Kasur Kamar ${room.id}`;
+  }
+
+  if (info.kind === 'ac' && room) {
+    return roomAcNeedsRepair(room) ? `Perbaiki AC Kamar ${room.id}` : `Cek AC Kamar ${room.id}`;
+  }
+
+  if (info.kind === 'laundry_machine') {
+    const mIdx = info.laundryIndex ?? 0;
+    const machine = state.laundry?.machines?.[mIdx];
+    if (machine?.status === 'done') return `Ambil Cucian #${mIdx + 1}`;
+    return info.label;
+  }
+
+  if (info.kind === 'warung_tenda') {
+    // Warung Pecel seberang milik Bu Dewi: Juragan cuma bisa beli & antar titipan.
+    const order = state.buDewiOrder;
+    if (order && !order.pickedUp && order.status !== 'pending_wa') {
+      return `Ambil Titipan ${order.itemLabel} Bu Dewi`;
+    }
+    return isBuDewiOpenTime(state.timeOfDay)
+      ? 'Beli di Warung Bu Dewi'
+      : 'Warung Bu Dewi (buka 17.00)';
+  }
+
+  if (info.kind === 'ojol_courier') {
+    const order = state.ojolOrder;
+    if (order?.active) return `Ambil Paket ${order.itemLabel} (${order.tenantName})`;
+    return info.label;
+  }
+
+  if (info.kind === 'placed_plant') {
+    const plantId = info.id.replace(/^plant_/, '');
+    const plant = state.customPlants?.find((p) => p.id === plantId);
+    if (plant && plant.wateredDay !== state.day) {
+      const plantLabel = plant.kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai';
+      return `Siram ${plantLabel}`;
+    }
+    return info.label;
   }
 
   return info.label;

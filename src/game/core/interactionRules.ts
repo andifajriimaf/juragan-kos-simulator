@@ -4,6 +4,7 @@
 import type { GameState, InteractableInfo } from '../../types';
 import { WALK_AREA } from '../../world/walkArea.ts';
 import { isPlayerOnFishingPier } from '../sideZone/gardenAnimState.ts';
+import { roomAcNeedsRepair } from './roomAcState.ts';
 
 export interface InteractionProbe {
   player: { x: number; y: number; z: number };
@@ -89,6 +90,32 @@ export function isInteractionSkipped(
       const maxLampDist = isBroken ? 2.2 : 1.65;
       if (Math.hypot(dx, probe.worldPos.z - p.z) > maxLampDist) return true;
     }
+  }
+
+  if (info.kind === 'bed_sleep') {
+    // Kasur ada di dalam kamar: hanya muncul saat Juragan benar-benar di dalam & dekat kasur.
+    if (p.z > -3.72) return true;
+    const room = info.roomIndex !== undefined ? state.rooms[info.roomIndex] : undefined;
+    if (!room) return true;
+    if (probe.worldPos) {
+      const dx = probe.worldPos.x - p.x;
+      if (Math.abs(dx) > 1.85) return true;
+      if (Math.hypot(dx, probe.worldPos.z - p.z) > 2.45) return true;
+    }
+    return false;
+  }
+
+  if (info.kind === 'ac') {
+    // AC kamar: tombol "Perbaiki AC" hanya saat AC rusak & pemain di dalam kamar dekat AC.
+    const room = info.roomIndex !== undefined ? state.rooms[info.roomIndex] : undefined;
+    if (!roomAcNeedsRepair(room)) return true;
+    if (p.z > -3.72) return true;
+    if (probe.worldPos) {
+      const dx = probe.worldPos.x - p.x;
+      if (Math.abs(dx) > 2.25) return true;
+      if (Math.hypot(dx, probe.worldPos.z - p.z) > 2.65) return true;
+    }
+    return false;
   }
 
   if (info.kind === 'street_npc') {

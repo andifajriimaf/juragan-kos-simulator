@@ -90,10 +90,7 @@ export function performRoomDoorInteraction(host: RoomDoorHost, roomIndex: number
     const act = resolveDoorAct(
       host,
       roomIndex,
-      walkState === 'in_room_brief' ||
-        (rawAct === 'shopping_kios' && !(st.upgrades.lahan_baru && st.sideBusiness === 'warung'))
-        ? 'in_room'
-        : rawAct
+      walkState === 'in_room_brief' ? 'in_room' : rawAct
     );
     const hasLampRepairRequest = Boolean(
       room.lampBroken || (t.complaint && !t.complaint.resolved && t.complaint.kind === 'mati_lampu')

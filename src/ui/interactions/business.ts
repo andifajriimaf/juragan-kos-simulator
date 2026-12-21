@@ -1,7 +1,8 @@
-// Interaksi usaha sampingan di dunia: papan usaha (Laundry/Warung), pelanggan &
-// mesin Laundry, pintu masuk ruang Laundry, warung tenda Bu Dewi, dan pelanggan
-// warung. Dipindah dari `performInteraction` di `main.ts` supaya tiap kelompok
-// interaksi punya modul sendiri; teks & efeknya tidak diubah.
+// Interaksi usaha sampingan di dunia: papan usaha (Laundry), pelanggan & mesin
+// Laundry, pintu masuk ruang Laundry, dan warung tenda Bu Dewi (tempat beli
+// makanan / antar titipan kresek, bukan usaha Juragan). Dipindah dari
+// `performInteraction` di `main.ts` supaya tiap kelompok interaksi punya modul
+// sendiri; teks & efeknya tidak diubah.
 
 import type { GameState } from '../../types.ts';
 import type { LaundryCamView } from '../../controls/camera.ts';
@@ -25,7 +26,6 @@ export interface BusinessInteractionHost {
   openBuDewiWarungModal(): void;
   handleLaundryCustomerInteract(slotIdx: number): void;
   handleLaundryMachineInteract(machineIdx: number): void;
-  handleWarungCustomerInteract(slotIdx: number): void;
   readonly modalOpen: boolean;
   openModal(title: string, bodyHtml: string): void;
   closeModal(): void;
@@ -180,14 +180,8 @@ export function performLaundryDoorInteraction(host: BusinessInteractionHost): vo
   }
 }
 
-/** Warung Tenda Pecel & Sate: buka panel jajan Bu Dewi. */
+/** Warung Tenda Pecel & Sate: buka panel jajan Bu Dewi (beli makanan / ambil titipan kresek). */
 export function performWarungTendaInteraction(host: BusinessInteractionHost): void {
   sfx.playClick();
   host.openBuDewiWarungModal();
-}
-
-/** Pelanggan warung: makan waktu (energi) lalu layani di kasir. */
-export function performWarungCustomerInteraction(host: BusinessInteractionHost, slotIdx: number): void {
-  host.spendEnergy(3);
-  host.handleWarungCustomerInteract(slotIdx);
 }

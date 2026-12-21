@@ -351,6 +351,13 @@ function renderHomeApps(ctx: HomeSectionCtx): string {
     { id: 'rival', color: 'rival', label: 'Rival & Misi', short: 'Rival', icon: svgRival, count: claimableAchCount },
     { id: 'theme', color: 'theme', label: 'Tema HP', short: 'Tema HP', icon: svgTheme },
   ];
+  // Ikon dikelompokkan per fungsi supaya beranda HP Juragan rapi & gampang dicari (UX-56).
+  const sections: { title: string; ids: readonly string[] }[] = [
+    { title: 'Komunikasi & Harian', ids: ['wa', 'calendar', 'billing', 'cuaca'] },
+    { title: 'Kelola Kos', ids: ['rooms', 'tugas', 'peta', 'bank', 'laporan'] },
+    { title: 'Usaha & Toko', ids: ['shop', 'renovasi', 'staf', 'rival'] },
+    { title: 'Tampilan', ids: ['theme'] },
+  ];
   const renderApp = ({ id, color, label, short, icon, count = 0 }: (typeof apps)[number]) => {
     const name = escapeHtml(label);
     const isSpot = highlightAppId === id;
@@ -361,6 +368,26 @@ function renderHomeApps(ctx: HomeSectionCtx): string {
         ${count > 0 ? `<span class="phone-app-badge" aria-hidden="true">${Math.min(count, 99)}${count > 99 ? '+' : ''}</span>` : ''}
       </button>`;
   };
-  return `<div class="phone-app-grid">${apps.map((app) => renderApp(app)).join('')}</div>`;
+  const used = new Set<string>();
+  const groupsHtml = sections
+    .map((sec) => {
+      const items = apps.filter((app) => sec.ids.includes(app.id));
+      for (const item of items) used.add(item.id);
+      if (items.length === 0) return '';
+      return `<div class="phone-app-section">
+        <div class="phone-app-section-title" aria-hidden="true">${escapeHtml(sec.title)}</div>
+        <div class="phone-app-grid">${items.map((app) => renderApp(app)).join('')}</div>
+      </div>`;
+    })
+    .join('');
+  const rest = apps.filter((app) => !used.has(app.id));
+  const restHtml =
+    rest.length > 0
+      ? `<div class="phone-app-section">
+        <div class="phone-app-section-title" aria-hidden="true">Lainnya</div>
+        <div class="phone-app-grid">${rest.map((app) => renderApp(app)).join('')}</div>
+      </div>`
+      : '';
+  return `${groupsHtml}${restHtml}`;
 }
 

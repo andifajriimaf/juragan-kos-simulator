@@ -315,7 +315,7 @@ export interface PlayerAppearance {
   pantsColor: number;
 }
 
-export type SideBusinessType = 'none' | 'warung' | 'laundry' | 'kios';
+export type SideBusinessType = 'none' | 'laundry' | 'kios';
 
 /** Staf yang bisa digaji & dinegosiasikan upahnya */
 export type StaffId = 'ujang' | 'rini';
@@ -377,28 +377,6 @@ export interface LaundryState {
   manuallyClosed?: boolean;
   todayCustomersServed: number;
   todayClothesWashed: number;
-  todayRevenue: number;
-  totalRevenue: number;
-}
-
-export interface WarungCustomer {
-  id: string;
-  name: string;
-  itemName: string;
-  price: number;
-  paymentMethod?: 'cash' | 'qris';
-  cashGiven?: number;
-  shirtColor: number;
-  pantsColor: number;
-  skinColor: number;
-  hairColor: number;
-  isFemale: boolean;
-  hasHijab: boolean;
-}
-
-export interface WarungState {
-  customers: WarungCustomer[];
-  todayServed: number;
   todayRevenue: number;
   totalRevenue: number;
 }
@@ -682,7 +660,7 @@ export interface GameState {
   saveVersion?: number; // Schema version untuk migrasi save yang aman
   galonStock?: number; // Stok galon siap jual di Kios Teras
   tokenQuota?: number; // Kuota saldo agen Token Listrik PLN
-  customPlants?: { id: string; kind: 'bonsai' | 'maple'; x: number; z: number }[];
+  customPlants?: { id: string; kind: 'bonsai' | 'maple'; x: number; z: number; wateredDay?: number }[];
   story?: StoryProgress;
   starterTrait?: StarterTraitId;
   rating: number; // 1.0..5.0
@@ -690,9 +668,7 @@ export interface GameState {
   inventory: Record<FurnitureType, number>;
   upgrades: Record<GlobalUpgradeType, boolean>;
   sideBusiness: SideBusinessType;
-  warungTendaOwned?: boolean; // Warung Tenda Pecel Ayam, Lele & Sate di trotoar seberang kos (bisa jalan barengan sama Laundry!)
   laundry?: LaundryState;
-  warung?: WarungState;
   /** Kebun sayur mini di Lahan Kiri (opsional agar save lama tetap kompatibel). */
   leftLotGarden?: LeftLotGardenState;
   /** Aktivitas mancing di sungai Lahan Kiri (opsional agar save lama tetap kompatibel). */
@@ -873,8 +849,8 @@ export interface InteractableInfo {
     | 'laundry_stain_board'
     | 'laundry_ironing'
     | 'laundry_door'
-    | 'warung_customer'
     | 'warung_tenda'
+    | 'ac'
     | 'pet_cat'
     | 'pet_dog'
     | 'staff_npc'

@@ -80,7 +80,6 @@ export function updateTenantActivities(
       yardCount < maxYardTenants &&
       shoppingCount < 1 &&
       state.upgrades.lahan_baru &&
-      state.sideBusiness === 'warung' &&
       roll < (isEveningPeak ? 0.28 : 0.18)
     ) {
       next = 'shopping_kios';

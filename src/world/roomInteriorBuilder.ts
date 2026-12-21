@@ -407,6 +407,13 @@ function buildRoomBeds(host: RoomInteriorHost, cx: number, idx: number, baseY: n
   }
   bedGroup.visible = false;
   parent.add(bedGroup);
+  tagInteractable(bedGroup, {
+    id: `bed_${idx}`,
+    kind: 'bed_sleep',
+    roomIndex: idx,
+    // Label lengkap (dengan nomor kamar & "Tidur" saat malam) diatur `resolveInteractionLabel`.
+    label: 'Kasur Kamar',
+  });
   host.bedModelGroups.push({ group: bedGroup, isLuxury: false });
   furnitureMeshes.kasur = bedGroup;
   slotMeshes.kasur = host.createSlotBox(cx - 1.07, baseY + 0.45, bedZ, 1.5, 0.55, 1.9, idx, 'kasur', 'Pasang Kasur', parent);
@@ -452,6 +459,13 @@ function buildRoomBeds(host: RoomInteriorHost, cx: number, idx: number, baseY: n
   }
   luxBed.visible = false;
   parent.add(luxBed);
+  tagInteractable(luxBed, {
+    id: `bed_lux_${idx}`,
+    kind: 'bed_sleep',
+    roomIndex: idx,
+    // Label lengkap (dengan nomor kamar & "Tidur" saat malam) diatur `resolveInteractionLabel`.
+    label: 'Kasur Kamar',
+  });
   host.bedModelGroups.push({ group: luxBed, isLuxury: true });
   furnitureMeshes.kasur_mewah = luxBed;
   slotMeshes.kasur_mewah = host.createSlotBox(cx - 0.96, baseY + 0.55, -6.88, 1.7, 0.65, 2.0, idx, 'kasur_mewah', 'Pasang Springbed Empuk', parent);
@@ -915,6 +929,13 @@ function buildRoomAcUnit(host: RoomInteriorHost, cx: number, idx: number, baseY:
   acGroup.add(acPipe);
   acGroup.visible = false;
   parent.add(acGroup);
+  tagInteractable(acGroup, {
+    id: `ac_${idx}`,
+    kind: 'ac',
+    roomIndex: idx,
+    // Label lengkap ("Perbaiki AC Kamar N" saat rusak) diatur `resolveInteractionLabel`.
+    label: 'AC Kamar',
+  });
   furnitureMeshes.ac = acGroup;
   slotMeshes.ac = host.createSlotBox(cx - 0.9, baseY + 2.55, divZ + 0.17, 1.15, 0.36, 0.3, idx, 'ac', 'Pasang AC 1/2 PK', parent);
 }

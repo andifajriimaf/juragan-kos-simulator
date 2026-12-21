@@ -319,7 +319,7 @@ export const GLOBAL_UPGRADES: GlobalUpgradeItem[] = [
 ];
 
 export interface SideBusinessCatalogItem {
-  id: 'warung' | 'laundry' | 'kios';
+  id: 'laundry' | 'kios';
   name: string;
   price: number;
   dailyIncome: number;

@@ -354,7 +354,13 @@ export function migrateSave(raw: string): GameState | null {
     if (!isDifficultyId(parsed.difficulty)) parsed.difficulty = 'normal';
     parsed.risk = { ...createDefaultRiskState(), ...(parsed.risk ?? {}) };
     parsed.kosName = parsed.kosName || 'Kos Berkah';
-    parsed.sideBusiness = parsed.sideBusiness || 'none';
+    // Warung Pecel seberang dikelola Bu Dewi (bukan usaha Juragan) → save lama
+    // dengan sideBusiness 'warung' dinormalkan ke 'none' (usaha Juragan hanya Laundry).
+    const rawSideBiz = parsed.sideBusiness as string | undefined;
+    parsed.sideBusiness = !rawSideBiz || rawSideBiz === 'warung' ? 'none' : parsed.sideBusiness;
+    // Field usaha warung pemain sudah dihapus dari state.
+    delete (parsed as { warung?: unknown }).warung;
+    delete (parsed as { warungTendaOwned?: unknown }).warungTendaOwned;
     if (!parsed.laundry || !Array.isArray(parsed.laundry.machines) || parsed.laundry.machines.length < 3) {
       parsed.laundry = createDefaultLaundryState();
     }

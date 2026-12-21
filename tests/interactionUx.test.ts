@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import * as THREE from 'three';
 import { createInitialState } from '../src/game/save/saveState.ts';
 import { resolveInteractionLabel } from '../src/game/core/interactionLabels.ts';
+import { repairRoomAc, roomAcNeedsRepair } from '../src/game/core/roomAcState.ts';
 import { interactionUnavailableReason } from '../src/game/core/interactionUnavailable.ts';
 import type { InteractionProbe } from '../src/game/core/interactionRules.ts';
 import {
@@ -25,6 +26,7 @@ import {
   type HudActivityElements,
 } from '../src/ui/hud/activityProgress.ts';
 import { fillActiveLaundryActivity } from '../src/game/core/laundryActivity.ts';
+import { renderHomeTab } from '../src/ui/phone/homeTab.ts';
 import type { GameState, InteractableInfo } from '../src/types.ts';
 
 const at = (kind: InteractableInfo['kind'], extra: Partial<InteractableInfo> = {}): InteractableInfo => ({
@@ -42,16 +44,102 @@ const probe = (overrides: Partial<InteractionProbe> = {}): InteractionProbe => (
   ...overrides,
 });
 
-test('label pintu kamar mengikuti keadaan: kosong = Periksa, terisi = buka/tutup', () => {
+test('label pintu kamar mengikuti keadaan: kosong = Periksa, terisi = Ketuk/Tutup, menunggak = Tagih Sewa', () => {
   const st = createInitialState('normal');
   const door = at('door', { id: 'door_0', roomIndex: 0, label: 'Buka Pintu Kamar 101' });
   assert.equal(resolveInteractionLabel(door, st), `Periksa Kamar ${st.rooms[0].id}`);
 
   st.rooms[0].tenant = { name: 'Rina', activity: 'in_room' } as NonNullable<typeof st.rooms[0]['tenant']>;
   st.rooms[0].doorOpen = false;
-  assert.equal(resolveInteractionLabel(door, st), `Buka Pintu Kamar ${st.rooms[0].id}`);
+  assert.equal(resolveInteractionLabel(door, st), `Ketuk Pintu Kamar ${st.rooms[0].id}`);
   st.rooms[0].doorOpen = true;
   assert.equal(resolveInteractionLabel(door, st), `Tutup Pintu Kamar ${st.rooms[0].id}`);
+  // Menunggak: aksi tagih sewa didahulukan dari buka/tutup pintu.
+  st.rooms[0].doorOpen = false;
+  st.rooms[0].tenant!.rentStatus = 'late';
+  assert.equal(resolveInteractionLabel(door, st), `Tagih Sewa Kamar ${st.rooms[0].id}`);
+  st.rooms[0].tenant!.rentStatus = 'due';
+  assert.equal(resolveInteractionLabel(door, st), `Tagih Sewa Kamar ${st.rooms[0].id}`);
+});
+
+test('label penghuni: keluhan didahulukan, lalu tagih sewa, lalu ngobrol', () => {
+  const st = createInitialState('normal');
+  st.rooms[0].tenant = { name: 'Rina', activity: 'in_room' } as NonNullable<typeof st.rooms[0]['tenant']>;
+  const tenant = at('tenant', { id: 'tenant_0', roomIndex: 0, label: 'Ngobrol / Tagih Sewa: Rina' });
+  assert.equal(resolveInteractionLabel(tenant, st), 'Ngobrol: Rina');
+  st.rooms[0].tenant!.rentStatus = 'late';
+  assert.equal(resolveInteractionLabel(tenant, st), 'Tagih Sewa: Rina');
+  st.rooms[0].tenant!.complaint = {
+    id: 'c1',
+    kind: 'mati_lampu',
+    message: 'Lampu mati',
+    rewardMoney: 0,
+    resolved: false,
+  };
+  assert.equal(resolveInteractionLabel(tenant, st), 'Dengarkan Keluhan Rina');
+});
+
+test('label kasur malam, AC rusak, mesin laundry selesai, warung Bu Dewi, & paket Ojol', () => {
+  const st = createInitialState('normal');
+  const bed = at('bed_sleep', { id: 'bed_0', roomIndex: 0, label: 'Kasur Kamar' });
+  st.timeOfDay = 13;
+  assert.equal(resolveInteractionLabel(bed, st), `Kasur Kamar ${st.rooms[0].id}`);
+  st.timeOfDay = 21.5;
+  assert.equal(resolveInteractionLabel(bed, st), `Tidur di Kasur Kamar ${st.rooms[0].id}`);
+
+  // AC: "Perbaiki AC" hanya kalau rusak / ada keluhan AC.
+  const ac = at('ac', { id: 'ac_0', roomIndex: 0, label: 'AC Kamar' });
+  st.rooms[0].furniture.ac = true;
+  st.rooms[0].furnitureCondition = { ...st.rooms[0].furnitureCondition, ac: 90 };
+  assert.equal(resolveInteractionLabel(ac, st), `Cek AC Kamar ${st.rooms[0].id}`);
+  assert.equal(roomAcNeedsRepair(st.rooms[0]), false);
+  st.rooms[0].furnitureCondition = { ...st.rooms[0].furnitureCondition, ac: 20 };
+  assert.equal(resolveInteractionLabel(ac, st), `Perbaiki AC Kamar ${st.rooms[0].id}`);
+  assert.equal(roomAcNeedsRepair(st.rooms[0]), true);
+  assert.equal(repairRoomAc(st.rooms[0]), true);
+  assert.equal(roomAcNeedsRepair(st.rooms[0]), false);
+
+  // Mesin laundry selesai → "Ambil Cucian".
+  const machine = at('laundry_machine', { id: 'laundry_machine_0', laundryIndex: 0, label: 'Mesin Cuci & Pengering #1' });
+  st.sideBusiness = 'laundry';
+  st.laundry!.machines = [
+    { status: 'idle', customerId: null, customerName: '', clothesCount: 0, progress: 0 },
+    { status: 'done', customerId: 'c1', customerName: 'Rina', clothesCount: 2, progress: 1 },
+  ];
+  assert.equal(resolveInteractionLabel(machine, st), 'Mesin Cuci & Pengering #1');
+  assert.equal(
+    resolveInteractionLabel({ ...machine, laundryIndex: 1 }, st),
+    'Ambil Cucian #2'
+  );
+
+  // Warung Bu Dewi: buka → beli; ada titipan → ambil titipan; tutup → info buka 17.00.
+  const tenda = at('warung_tenda', { id: 'warung_tenda', label: 'Warung Pecel Bu Dewi' });
+  st.timeOfDay = 19;
+  assert.equal(resolveInteractionLabel(tenda, st), 'Beli di Warung Bu Dewi');
+  st.buDewiOrder = {
+    roomIndex: 0,
+    tenantName: 'Rina',
+    itemLabel: 'Pecel Ayam',
+    cost: 22_000,
+    tip: 2_000,
+    pickedUp: false,
+    day: 1,
+  };
+  assert.equal(resolveInteractionLabel(tenda, st), 'Ambil Titipan Pecel Ayam Bu Dewi');
+  st.buDewiOrder = null;
+  st.timeOfDay = 10;
+  assert.equal(resolveInteractionLabel(tenda, st), 'Warung Bu Dewi (buka 17.00)');
+
+  // Kurir Ojol siap → "Ambil Paket".
+  st.ojolOrder = { ...st.ojolOrder, active: true, itemLabel: 'Paket Shopee', tenantName: 'Budi' };
+  assert.equal(resolveInteractionLabel(at('ojol_courier', { id: 'ojol_courier' }), st), 'Ambil Paket Paket Shopee (Budi)');
+
+  // Tanaman pot kering → "Siram"; sudah disiram → label angkat/pindah.
+  const plant = at('placed_plant', { id: 'plant_p1', label: 'Angkat / Pindahkan Pohon Bonsai' });
+  st.customPlants = [{ id: 'p1', kind: 'bonsai', x: 0, z: 2 }];
+  assert.equal(resolveInteractionLabel(plant, st), 'Siram Pohon Bonsai');
+  st.customPlants[0].wateredDay = st.day;
+  assert.equal(resolveInteractionLabel(plant, st), 'Angkat / Pindahkan Pohon Bonsai');
 });
 
 test('label lampu kamar: Perbaiki hanya saat rusak, selain itu Sakelar', () => {
@@ -282,6 +370,34 @@ test('fillActiveLaundryActivity melaporkan mesin cuci & pengering yang sedang ja
   const idle = { ...st, laundry: { machines: [{ status: 'done', customerId: null, customerName: '', clothesCount: 0, progress: 1 }] } } as unknown as GameState;
   fillActiveLaundryActivity(idle, out);
   assert.equal(out.active, false);
+});
+
+test('UX-56: ikon HP Juragan dikelompokkan per fungsi tanpa menghilangkan aplikasi', () => {
+  const html = renderHomeTab(createInitialState(), { phoneTheme: 'daylight', showPhoneGuide: false });
+  for (const title of ['Komunikasi &amp; Harian', 'Kelola Kos', 'Usaha &amp; Toko', 'Tampilan']) {
+    assert.ok(html.includes(title), `judul bagian "${title}" harus ada`);
+  }
+  for (const app of ['wa', 'calendar', 'billing', 'rooms', 'tugas', 'peta', 'bank', 'laporan', 'cuaca', 'shop', 'renovasi', 'staf', 'rival', 'theme']) {
+    assert.ok(html.includes(`data-app="${app}"`), `aplikasi ${app} harus tetap ada di beranda HP`);
+  }
+  const css = readFileSync(resolve('src/style.css'), 'utf8');
+  assert.ok(css.includes('.phone-app-section-title {'));
+});
+
+test('Warung Bu Dewi bukan usaha Juragan: state & logika usaha warung pemain sudah dihapus', () => {
+  const st = createInitialState();
+  assert.equal('warung' in st, false);
+  assert.equal('warungTendaOwned' in st, false);
+  const mainSrc = readFileSync(resolve('src/main.ts'), 'utf8');
+  assert.equal(mainSrc.includes('ensureWarung'), false);
+  assert.equal(mainSrc.includes('tickWarung'), false);
+  assert.equal(mainSrc.includes('warungTendaOwned'), false);
+  const saveSrc = readFileSync(resolve('src/game/save/saveState.ts'), 'utf8');
+  assert.ok(saveSrc.includes("rawSideBiz === 'warung' ? 'none'"));
+  // Warung tenda tetap ada di dunia sebagai tempat beli / ambil titipan Bu Dewi.
+  const businessSrc = readFileSync(resolve('src/ui/interactions/business.ts'), 'utf8');
+  assert.ok(businessSrc.includes('performWarungTendaInteraction'));
+  assert.equal(businessSrc.includes('performWarungCustomerInteraction'), false);
 });
 
 test('wiring: label kontekstual, alasan terkunci, area sentuh, bar aktivitas, & getar terpasang', () => {

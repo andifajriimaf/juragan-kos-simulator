@@ -180,7 +180,7 @@ function updateRoamIdleMode(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx:
         if (state.upgrades.lahan_baru && state.sideBusiness === 'laundry') {
           facilitySpots.push([LAUNDRY_LOT.centerX - 1.65, LAUNDRY_LOT.doorZ + 1.2, Math.PI]);
         }
-        if (state.upgrades.lahan_baru && state.sideBusiness === 'warung') {
+        if (state.upgrades.lahan_baru) {
           facilitySpots.push([17.55, 2.75, Math.PI / 2]);
         }
         const farFacilitySpots = facilitySpots.filter((s) => Math.hypot(s[0] - pos.x, s[1] - pos.z) >= 2.2);
@@ -513,9 +513,7 @@ function pickYardSpotForRoam(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx
       if (state.sideBusiness === 'laundry') {
         spots.push([LAUNDRY_LOT.centerX - 1.65, LAUNDRY_LOT.doorZ + 1.2, Math.PI]);
       }
-      if (state.sideBusiness === 'warung') {
-        spots.push([17.55, 2.75, Math.PI / 2]);
-      }
+      spots.push([17.55, 2.75, Math.PI / 2]);
     }
 
     const takenCoords: [number, number][] = [];

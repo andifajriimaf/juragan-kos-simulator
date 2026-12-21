@@ -132,12 +132,10 @@ describe('Panen ke Tas → Setor Sendiri ke Kotak Kirim (tanpa Usaha Warung pema
     assert.equal(ensureLeftLotShippingBin(st).items.length, 0);
   });
 
-  it('save lama tanpa harvestStock & dengan warungTendaOwned tetap kompatibel, serta modal bebas tombol Stok Warung', () => {
+  it('save lama tanpa harvestStock tetap kompatibel, serta modal bebas tombol Stok Warung', () => {
     const legacy = createInitialState();
     delete legacy.leftLotGarden;
     delete legacy.leftLotExpansion;
-    legacy.warungTendaOwned = true;
-    legacy.sideBusiness = 'warung';
 
     assert.equal(getBagUsedCount(legacy), 0);
     assert.equal(hasBagSpace(legacy, 1).ok, true);

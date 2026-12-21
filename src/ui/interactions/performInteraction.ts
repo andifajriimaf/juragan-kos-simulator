@@ -27,7 +27,6 @@ import {
   performLaundryMachineInteraction,
   performLaundryStainBoardInteraction,
   performSideBusinessInteraction,
-  performWarungCustomerInteraction,
   performWarungTendaInteraction,
   type BusinessInteractionHost,
 } from './business.ts';
@@ -49,6 +48,7 @@ import {
 import { performDispenserInteraction, type KioskHost } from './kiosk.ts';
 import { performNoticeBoardInteraction, type TerraceNoticeHost } from './terraceNotice.ts';
 import {
+  performAcInteraction,
   performFurnitureSlotInteraction,
   performLampInteraction,
   performWifiInteraction,
@@ -201,6 +201,10 @@ export function dispatchWorldInteraction(
       performLampInteraction(host.roomFacilitiesHost(), target.roomIndex!);
       break;
     }
+    case 'ac': {
+      performAcInteraction(host.roomFacilitiesHost(), target.roomIndex!);
+      break;
+    }
     case 'furniture_slot': {
       performFurnitureSlotInteraction(host.roomFacilitiesHost(), target.roomIndex!, target.slotType!);
       break;
@@ -259,10 +263,6 @@ export function dispatchWorldInteraction(
     }
     case 'warung_tenda': {
       performWarungTendaInteraction(host.businessInteractionHost());
-      break;
-    }
-    case 'warung_customer': {
-      performWarungCustomerInteraction(host.businessInteractionHost(), target.warungIndex ?? 0);
       break;
     }
     case 'placed_plant': {

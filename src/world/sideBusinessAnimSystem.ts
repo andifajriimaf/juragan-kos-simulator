@@ -268,7 +268,8 @@ export function stepWarungAnimation(
   elapsed: number,
   state: GameState
 ): void {
-  if (state.sideBusiness !== 'warung') return;
+  // Warung seberang dikelola Bu Dewi — visual pelanggan warung pemain kini selalu kosong.
+  if (host.warungCustomerVisuals.size === 0 && host.departingWarungCustomers.length === 0) return;
 
   for (const vis of host.warungCustomerVisuals.values()) {
     const dx = vis.targetX - vis.root.position.x;

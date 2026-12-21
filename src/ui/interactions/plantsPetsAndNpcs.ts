@@ -68,6 +68,17 @@ export function performPlacedPlantInteraction(host: PlantsPetsAndNpcsHost, targe
   const list = st.customPlants || [];
   const idx = list.findIndex((p) => p.id === plantId);
   if (idx < 0) return;
+  const pName = list[idx].kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai';
+  // Tanaman hias yang belum disiram hari ini: tombol "Siram" menyiram dulu, bukan mengangkat.
+  if (list[idx].wateredDay !== st.day) {
+    list[idx].wateredDay = st.day;
+    sfx.playWaterPlant();
+    host.playPlayerGesture('repair', 0.9);
+    host.spawnPlayerFeedback('sparkle');
+    host.syncAndSave();
+    host.toast(`💧 ${pName} disiram segar! Daunnya makin hijau & rimbun.`);
+    return;
+  }
   const [removed] = list.splice(idx, 1);
   if (!st.plantStock) st.plantStock = { bonsai: 0, maple: 0 };
   st.plantStock[removed.kind] = (st.plantStock[removed.kind] || 0) + 1;
@@ -75,7 +86,6 @@ export function performPlacedPlantInteraction(host: PlantsPetsAndNpcsHost, targe
   host.playPlayerGesture('repair', 0.6);
   host.syncAndSave();
   host.startCarryingPlant(removed.kind);
-  const pName = removed.kind === 'maple' ? 'Japanese Maple' : 'Pohon Bonsai';
   host.toast(`${pName} diangkat! Jalan ke lokasi baru lalu klik "Taruh di Sini".`);
 }
 
@@ -298,13 +308,11 @@ export function performStreetNpcInteraction(host: PlantsPetsAndNpcsHost, target:
   const npcRole = target.npcRole || 'Pejalan Kaki';
   const kosName = st.kosName || 'Kos Berkah';
   const bizHint =
-    st.sideBusiness === 'warung'
-      ? 'Warung pecel di seberang rame terus ya, bau pecel ayam sama sate ususnya bikin laper!'
-      : st.sideBusiness === 'laundry'
+    st.sideBusiness === 'laundry'
       ? 'Enak sekarang ada laundry kiloan di sebelah, warga sini pada nyuci di situ!'
       : st.sideBusiness === 'kios'
       ? 'Kios 24 jam di lahan sebelah membantu banget buat belanja malam-malam!'
-      : 'Kalau lahan sebelahnya dibuka usaha warung atau laundry pasti makin rame nih!';
+      : 'Kalau lahan sebelahnya dibuka usaha laundry pasti makin rame nih!';
   const lines = [
     `Halo Juragan! ${kosName} makin rapi dan enak dilihat aja nih dari depan jalan.`,
     `Permisi Juragan ${kosName}, denger-denger kamar di sini nyaman ya? Temen saya lagi cari kosan nih!`,

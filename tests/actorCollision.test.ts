@@ -65,7 +65,7 @@ test('NPC pushout skips upstairs, interior-facing and locked-upgrade colliders',
     assert.equal(pos.x, 1.2, JSON.stringify(c));
   }
   const laundryPos = new THREE.Vector3(1.2, 0, 0);
-  resolveNpcColliderPushout(laundryPos, [box({ requireLaundry: true })], state({ sideBusiness: 'warung' }));
+  resolveNpcColliderPushout(laundryPos, [box({ requireLaundry: true })], state({ sideBusiness: 'none' }));
   assert.equal(laundryPos.x, 1.2);
 });
 

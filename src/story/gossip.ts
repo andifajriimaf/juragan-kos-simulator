@@ -31,9 +31,7 @@ export function getDailyVillageGossip(state: GameState): string {
   } else if (state.upgrades.lantai_2) {
     pool.push(`Obrolan Pagi: "Lantai 2 ${kos} sekarang kelihatan gagah dari jalan raya!"`);
   }
-  if (state.sideBusiness === 'warung') {
-    pool.push(`Kabar Kuliner: "Masakan Warung depan ${kos} laris manis, banyak warga mampir pas jam makan siang."`);
-  } else if (state.sideBusiness === 'laundry') {
+  if (state.sideBusiness === 'laundry') {
     pool.push(`Kabar Warga: "Laundry Kiloan di ${kos} wangi banget, pelanggan setia terus berdatangan."`);
   }
   if (state.hasPetCat && state.hasPetDog) {

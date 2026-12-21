@@ -43,16 +43,6 @@ export function settleSideBusinessAndOvernight(ctx: AdvanceDayCtx): void {
       }
     });
     host.setLaundrySpawnTimer(2.0);
-  } else if (st.sideBusiness === 'warung') {
-    const sb = ECONOMY_CONFIG.sideBusiness;
-    const tier = getRatingTierInfo(st.rating);
-    const gross = Math.round(sb.warungBaseDailyGross * tier.bizTrafficMultiplier);
-    const modal = st.testMode ? 0 : sb.warungDailySupplyCost;
-    const net = gross - modal;
-    st.money += net;
-    if (net > 0) st.totalEarned += net;
-    host.logBankTx(`Warung Harian (Omzet ${formatRupiah(gross)} − Modal ${formatRupiah(modal)})`, net, 'usaha');
-    events.push(`Warung kemarin: Omzet ${formatRupiah(gross)} − Modal ${formatRupiah(modal)} = Bersih +${formatRupiah(net)}`);
   }
 
   // Light daily operational cost (only non-testMode)

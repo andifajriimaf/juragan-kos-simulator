@@ -69,7 +69,7 @@ test('yard tenants are strictly capped at max 2 (Blok A) and max 3 (with Blok B)
       const st = mockScheduleState(hour, names);
       st.upgrades.lahan_baru = hasBlockB;
       st.upgrades.kolam_mewah = hasBlockB;
-      st.sideBusiness = hasBlockB ? 'warung' : 'none';
+      st.sideBusiness = 'none';
       updateTenantActivities(st);
       const inYard = st.rooms.filter((r) => r.tenant && yardActs.has(r.tenant.activity ?? '')).length;
       assert.ok(inYard <= cap, `Expected <= ${cap} in yard at ${hour}:00 (Blok B=${hasBlockB}), got ${inYard}`);

@@ -192,7 +192,6 @@ import {
   maybeTriggerDilemmaOrWeeklyOrIncidentDialog,
   type DailyEventsHost,
 } from './ui/dialogue/dailyEvents';
-import { handleWarungCustomerInteraction } from './ui/interactions/warungCustomer';
 import { notifyDoorPackageWaAction } from './ui/interactions/doorPackageWa';
 import { openCharacterArcStepDialog } from './ui/dialogue/characterArcStep';
 import { tickLaundrySystem, type LaundryTickHost } from './game/laundryTick';
@@ -364,7 +363,6 @@ import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
 import { openSettingsModal, type SettingsModalHost } from './ui/modals/settingsModal';
 import { openProspectiveModal, type ProspectiveModalHost } from './ui/modals/prospectiveModal';
-import { openWarungCashierModal, type WarungCashierModalHost } from './ui/modals/warungCashierModal';
 import { openLaundryCashierModal, type LaundryCashierModalHost } from './ui/modals/laundryCashierModal';
 import { openLaundryPanelModal, type LaundryPanelModalHost } from './ui/modals/laundryPanelModal';
 import { updateHUD, type HudUpdateHost } from './ui/hud/updateHud';
@@ -3022,7 +3020,7 @@ class JuraganKosGame {
     };
   }
 
-  /** Bagian kelas yang dipakai interaksi usaha sampingan (Laundry & Warung). */
+  /** Bagian kelas yang dipakai interaksi usaha sampingan (Laundry) & warung Bu Dewi. */
   private businessInteractionHost(): BusinessInteractionHost {
     const game = this;
     return {
@@ -3048,7 +3046,6 @@ class JuraganKosGame {
       openBuDewiWarungModal: () => this.openBuDewiWarungModal(),
       handleLaundryCustomerInteract: (slotIdx) => this.handleLaundryCustomerInteract(slotIdx),
       handleLaundryMachineInteract: (machineIdx) => this.handleLaundryMachineInteract(machineIdx),
-      handleWarungCustomerInteract: (slotIdx) => this.handleWarungCustomerInteract(slotIdx),
       get modalOpen() {
         return game.modalOpen;
       },
@@ -3154,7 +3151,6 @@ class JuraganKosGame {
   private laundryNotifiedOpenDay = -1;
   private laundryNotifiedCloseDay = -1;
   private buDewiRemindDay = -1;
-  private warungSpawnTimer = 2.5;
   private prospectiveSpawnTimer = 24;
   private streetHelpDay = 0;
   private streetHelpCount = 0;
@@ -3608,22 +3604,6 @@ class JuraganKosGame {
     }
   }
 
-  private ensureWarung() {
-    if (!this.state.warung) {
-      this.state.warung = {
-        customers: [],
-        todayServed: 0,
-        todayRevenue: 0,
-        totalRevenue: 0,
-      };
-    }
-    return this.state.warung;
-  }
-
-  private isWarungOwned(): boolean {
-    return Boolean(this.state.warungTendaOwned || this.state.sideBusiness === 'warung');
-  }
-
   private openWarungTendaPurchaseModal() {
     openWarungTendaPurchaseModal(this.sideBusinessHost());
   }
@@ -3652,91 +3632,6 @@ class JuraganKosGame {
       openBuDewiWarungModal: () => this.openBuDewiWarungModal(),
       openBuDewiStoryEpisode: (ep) => this.openBuDewiStoryEpisode(ep),
       openBuDewiGiftDialogue: () => this.openNpcGiftDialogue('bu_dewi'),
-      playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
-      spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
-    };
-  }
-
-  private tickWarung(_dt: number) {
-    // Warung Tenda is now operated by NPC Bu Dewi across the street.
-  }
-
-  private spawnWarungCustomer() {
-    const w = this.ensureWarung();
-    if (w.customers.length >= 3) return;
-    const menu = [
-      { itemName: 'Pecel Ayam + Nasi + Es Teh Manis', price: 22_000 },
-      { itemName: 'Pecel Lele + Nasi + Es Teh Manis', price: 18_000 },
-      { itemName: 'Sate Usus + Nasi + Es Teh Manis', price: 16_000 },
-      { itemName: 'Sate Kulit Ayam + Nasi + Es Teh Manis', price: 17_000 },
-      { itemName: 'Pecel Ayam + Nasi + Kopi', price: 23_000 },
-      { itemName: 'Pecel Lele + Nasi + Susu', price: 20_000 },
-      { itemName: 'Sate Kulit Ayam + Nasi + Kopi', price: 18_000 },
-      { itemName: 'Sate Usus + Nasi + Susu', price: 18_000 },
-    ];
-    const names = ['Budi', 'Siti', 'Rian', 'Dewi', 'Fajar', 'Lestari', 'Agus', 'Nadia', 'Hendra', 'Putri'];
-    const pickMenu = menu[Math.floor(Math.random() * menu.length)];
-    const name = names[Math.floor(Math.random() * names.length)];
-    const isFemale = /siti|dewi|lestari|nadia|putri/i.test(name);
-    const shirts = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0x8b5cf6, 0xec4899, 0x0ea5e9];
-    const pants = [0x1e293b, 0x334155, 0x3f3f46, 0x451a03];
-    const paymentMethod: 'cash' | 'qris' = Math.random() < 0.3 ? 'qris' : 'cash';
-    let cashGiven = pickMenu.price;
-    if (paymentMethod === 'cash') {
-      const bills = [20_000, 25_000, 30_000, 40_000, 50_000, 100_000].filter((b) => b >= pickMenu.price + 3_000);
-      const bigger = bills.filter((b) => b > pickMenu.price + 3_000);
-      const pool = bigger.length > 0 && Math.random() < 0.85 ? bigger : bills;
-      cashGiven = pool[Math.floor(Math.random() * Math.min(3, pool.length))] ?? 50_000;
-    }
-    w.customers.push({
-      id: `wc_${Date.now()}_${Math.floor(Math.random() * 999)}`,
-      name,
-      itemName: pickMenu.itemName,
-      price: pickMenu.price,
-      paymentMethod,
-      cashGiven,
-      shirtColor: shirts[Math.floor(Math.random() * shirts.length)],
-      pantsColor: pants[Math.floor(Math.random() * pants.length)],
-      skinColor: 0xe6b89c,
-      hairColor: 0x1c1917,
-      isFemale,
-      hasHijab: isFemale && Math.random() < 0.4,
-    });
-    this.world.syncState(this.state);
-  }
-
-  private handleWarungCustomerInteract(slotIdx: number) {
-    handleWarungCustomerInteraction(
-      {
-        state: this.state,
-        modalOpen: this.modalOpen,
-        ensureRisk: () => this.ensureRisk(),
-        ensureWarung: () => this.ensureWarung(),
-        openModal: (title, bodyHtml) => this.openModal(title, bodyHtml),
-        openWarungCashierModal: (idx, cust, cookTip) => this.openWarungCashierModal(idx, cust, cookTip),
-        toast: (msg, tone) => this.toast(msg, tone),
-      },
-      slotIdx
-    );
-  }
-
-  private openWarungCashierModal(slotIdx: number, cust: import('./types').WarungCustomer, cookTip = 0) {
-    openWarungCashierModal(this.warungCashierHost(), slotIdx, cust, cookTip);
-  }
-
-  /** Bagian kelas yang dipakai kasir Warung Tenda (bayar tunai / QRIS). */
-  private warungCashierHost(): WarungCashierModalHost {
-    return {
-      currentState: () => this.state,
-      ensureRisk: () => this.ensureRisk(),
-      ensureWarung: () => this.ensureWarung(),
-      elModalBody: this.elModalBody,
-      openModal: (title, html) => this.openModal(title, html),
-      closeModal: () => this.closeModal(),
-      toast: (msg, variant) => this.toast(msg, variant),
-      syncAndSave: () => this.syncAndSave(),
-      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
-      clampRating: (delta, source) => this.clampRating(delta, source),
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
     };
@@ -3951,7 +3846,7 @@ class JuraganKosGame {
     };
   }
 
-  /** Bagian kelas yang dipakai modal usaha sampingan (Warung Tenda & Laundry). */
+  /** Bagian kelas yang dipakai modal usaha sampingan (Laundry). */
   private sideBusinessHost(): SideBusinessModalHost {
     return {
       currentState: () => this.state,
@@ -3960,15 +3855,6 @@ class JuraganKosGame {
       toast: (msg, variant) => this.toast(msg, variant),
       clampRating: (delta) => this.clampRating(delta),
       syncAndSave: () => this.syncAndSave(),
-      isWarungOwned: () => this.isWarungOwned(),
-      openWarung: () => {
-        this.state.warungTendaOwned = true;
-        this.ensureWarung();
-        this.warungSpawnTimer = 1.5;
-        if (this.state.timeOfDay >= 10 && this.state.timeOfDay < 23 && this.state.warung!.customers.length === 0) {
-          this.spawnWarungCustomer();
-        }
-      },
       openLaundry: () => {
         this.state.sideBusiness = 'laundry';
         this.ensureLaundry();
@@ -6000,7 +5886,6 @@ class JuraganKosGame {
     if (this.started && !this.modalOpen && !photoModeNow) {
       const { prevHour, curHour } = this.tickGameClock(dt);
       this.tickLaundry(dt);
-      this.tickWarung(dt);
       this.tickProspectiveArrival(dt);
       this.tickSpontaneousComplaint(dt);
 
@@ -6020,7 +5905,6 @@ class JuraganKosGame {
     } else if (this.started && this.modalOpen && this.laundryPanelOpen) {
       // Keep washing machine timers ticking live while viewing the Laundry Kasir panel!
       this.tickLaundry(dt);
-      this.tickWarung(dt);
       this.tickProspectiveArrival(dt);
       this.laundryModalRefreshTimer += dt;
       if (this.laundryModalRefreshTimer >= 0.6) {

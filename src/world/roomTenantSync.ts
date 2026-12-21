@@ -370,7 +370,7 @@ export function syncTenantPlacementState(
         placeSleepingTenantFor(host, rState, rv);
       } else if (act === 'garden_bench') {
         placeGardenBenchTenantFor(host, state, rState, idx, rv);
-      } else if (act === 'shopping_kios' && state.upgrades.lahan_baru && state.sideBusiness === 'warung') {
+      } else if (act === 'shopping_kios') {
         placeShoppingKiosTenantFor(host, state, rState, idx, rv);
       } else if (act === 'chatting_yard' || act === 'strolling_yard') {
         placeYardTenantFor(host, state, rState, idx, rv, chillingOnBed);
@@ -445,7 +445,7 @@ function syncTenantBadgeFor(
     badge = makeBadgeSprite('Rp', '#16a34a');
   } else if (act === 'garden_bench') {
     badge = makeBadgeSprite('☕', '#0d9488');
-  } else if (act === 'shopping_kios' && state.sideBusiness === 'warung') {
+  } else if (act === 'shopping_kios') {
     badge = makeBadgeSprite('🛍', '#ea580c');
   } else if (act === 'chatting_yard') {
     badge = makeBadgeSprite('💬', '#059669');
