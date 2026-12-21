@@ -636,6 +636,10 @@ export class KosWorld {
   private porchBulbMats: THREE.MeshStandardMaterial[] = [];
   private rightFenceMesh!: THREE.Mesh;
   private gateSignMesh!: THREE.Mesh;
+  /** Plang kosan sudah dicat rapi? (false = papan kayu lapuk warisan kos lama). */
+  private gateSignPainted = false;
+  private gateSignThemeId: string | null = null;
+  private gateSignStyleKey = '';
   private resSignMesh!: THREE.Mesh;
   private currentKosName = 'Kos Berkah';
   private sunLight: THREE.DirectionalLight;
@@ -2461,6 +2465,7 @@ export class KosWorld {
         get sultanFx() { return self.sultanFx; },
         syncCustomPlants: (list) => this.syncCustomPlants(list),
         refreshBedSheets: (themeId) => this.refreshBedSheets(themeId),
+        syncGateSignAppearance: (painted, themeId) => this.syncGateSignAppearance(painted, themeId),
         syncYardDecor3D: (s) => this.syncYardDecor3D(s),
         syncDramaBadge3D: (s) => this.syncDramaBadge3D(s),
         setKosName: (name) => this.setKosName(name),
@@ -2726,7 +2731,33 @@ export class KosWorld {
   }
 
   private makeGateSignTexture(name: string): THREE.CanvasTexture {
-    return makeGateSignTextureImpl(name);
+    return makeGateSignTextureImpl(name, this.gateSignPainted, this.gateSignThemeId);
+  }
+
+  /**
+   * Plang kosan mengikuti progres cat: papan kayu lapuk saat kos masih warisan,
+   * lalu papan dicat & bingkai berwarna tema begitu upgrade cat/tema dibeli.
+   * Tekstur hanya digambar ulang saat statusnya benar-benar berubah.
+   */
+  public syncGateSignAppearance(painted: boolean, themeId?: string | null): void {
+    if (!this.gateSignMesh) return;
+    const theme = themeId && themeId !== 'klasik' ? themeId : 'klasik';
+    const key = `${painted ? 1 : 0}|${theme}`;
+    if (key === this.gateSignStyleKey) return;
+    this.gateSignStyleKey = key;
+    this.gateSignPainted = painted;
+    this.gateSignThemeId = theme;
+    const mats = this.gateSignMesh.material as THREE.Material[];
+    if (!Array.isArray(mats)) return;
+    const front = mats[4] as THREE.MeshBasicMaterial;
+    const back = mats[5] as THREE.MeshBasicMaterial;
+    const oldMap = front.map;
+    const tex = this.makeGateSignTexture(this.currentKosName);
+    front.map = tex;
+    back.map = tex;
+    front.needsUpdate = true;
+    back.needsUpdate = true;
+    if (oldMap && oldMap !== tex) oldMap.dispose();
   }
 
   private makeResidenceSignTexture(name: string): THREE.CanvasTexture {
@@ -2736,14 +2767,9 @@ export class KosWorld {
   public setKosName(name: string) {
     this.currentKosName = name;
     if (this.gateSignMesh) {
-      const tex = this.makeGateSignTexture(name);
-      const mats = this.gateSignMesh.material as THREE.Material[];
-      if (Array.isArray(mats)) {
-        (mats[4] as THREE.MeshBasicMaterial).map = tex;
-        (mats[5] as THREE.MeshBasicMaterial).map = tex;
-        mats[4].needsUpdate = true;
-        mats[5].needsUpdate = true;
-      }
+      // Nama berubah: gambar ulang plang dengan gaya (lapuk/dicat) yang sedang dipakai.
+      this.gateSignStyleKey = '';
+      this.syncGateSignAppearance(this.gateSignPainted, this.gateSignThemeId);
     }
     if (this.resSignMesh) {
       const mat = this.resSignMesh.material as THREE.MeshBasicMaterial;

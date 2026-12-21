@@ -99,6 +99,8 @@ export interface LayoutFacadeSyncHost {
 
   syncCustomPlants(list: { id: string; kind: 'bonsai' | 'maple'; x: number; z: number }[]): void;
   refreshBedSheets(themeId: string): void;
+  /** Plang kosan di gerbang: lapuk sebelum dicat, rapi & ikut tema setelah upgrade cat. */
+  syncGateSignAppearance(painted: boolean, themeId?: string | null): void;
   syncYardDecor3D(state: GameState): void;
   syncDramaBadge3D(state: GameState): void;
   setKosName(name: string): void;
@@ -197,6 +199,7 @@ export function syncLayoutFacadeState(host: LayoutFacadeSyncHost, state: GameSta
       swapFacadeTexture
     );
   }
+  host.syncGateSignAppearance(isCleanedUp, activeTheme?.id);
   if (host.starterVerandaMat) {
     const targetVerandaMap = isCleanedUp ? host.starterCleanVerandaTex : host.starterAbandonedVerandaTex;
     if (targetVerandaMap) swapFacadeTexture(host.starterVerandaMat, targetVerandaMap);

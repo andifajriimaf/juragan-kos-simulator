@@ -43,7 +43,7 @@ export interface YardPropsBuilderHost {
     castShadow?: boolean,
     receiveShadow?: boolean
   ): THREE.Mesh;
-  makeGateSignTexture(name: string): THREE.CanvasTexture;
+  makeGateSignTexture(name: string, painted?: boolean, themeId?: string | null): THREE.CanvasTexture;
 }
 
 export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
@@ -113,14 +113,17 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   host.colliders.push({ minX: -1.95, maxX: -1.35, minZ: 5.60, maxZ: 6.20 });
   host.colliders.push({ minX: 1.35, maxX: 1.95, minZ: 5.60, maxZ: 6.20 });
 
+  // Plang kosan: papan kayu tua yang mulai lapuk sebelum kos dicat (tekstur pudar),
+  // lalu dipasangi papan dicat rapi begitu upgrade cat/tema dibeli (lihat syncGateSignAppearance).
   const signTex = host.makeGateSignTexture(host.currentKosName);
+  const signFrameMat = host.mat(0x4a3a2c, 0.82, getPropTexture('wood'));
   const signBoard = new THREE.Mesh(
     new THREE.BoxGeometry(3.6, 0.92, 0.14),
     [
-      host.mat(0x991b1b),
-      host.mat(0x991b1b),
-      host.mat(0x991b1b),
-      host.mat(0x991b1b),
+      signFrameMat,
+      signFrameMat,
+      signFrameMat,
+      signFrameMat,
       new THREE.MeshBasicMaterial({ map: signTex }),
       new THREE.MeshBasicMaterial({ map: signTex }),
     ]
@@ -129,6 +132,13 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   signBoard.castShadow = true;
   host.gateSignMesh = signBoard;
   host.scene.add(signBoard);
+  // Bingkai kayu tipis mengelilingi papan: plang tampak dipasang rapi, bukan papan telanjang.
+  for (const by of [3.17, 2.19]) {
+    host.addBox(3.72, 0.07, 0.18, 0, by, 5.9, signFrameMat, host.scene, false, false);
+  }
+  for (const bx of [-1.83, 1.83]) {
+    host.addBox(0.07, 1.05, 0.18, bx, 2.68, 5.9, signFrameMat, host.scene, false, false);
+  }
 
   const bench = new THREE.Group();
   bench.position.set(-4.3, 0, 4.15);
