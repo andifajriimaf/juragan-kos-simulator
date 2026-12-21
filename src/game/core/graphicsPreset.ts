@@ -26,6 +26,12 @@ export interface GraphicsPresetConfig {
   readonly postProcessDesktop: boolean;
   /** Refresh berkala PMREM environment map saat fase langit berubah. */
   readonly envRefreshEnabled: boolean;
+  /** Batas FPS bawaan preset ini (dipakai saat pemain memilih "Otomatis"). */
+  readonly targetFps: 30 | 45 | 60;
+  /** Ambang jarak (meter) animasi penghuni penuh; di atasnya animasi di-throttle. */
+  readonly tenantAnimNearDist: number;
+  /** Ambang jarak (meter) animasi penghuni seperempat laju. */
+  readonly tenantAnimMidDist: number;
 }
 
 export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, GraphicsPresetConfig>> = {
@@ -38,11 +44,14 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, GraphicsPresetC
     shadowMapSize: 0,
     maxStreetWalkers: 2,
     maxTrafficVehicles: 2,
-    weatherParticleScale: 0.45,
+    weatherParticleScale: 0.25,
     roomCullDistSq: 121,
     cameraFar: 145,
     postProcessDesktop: false,
     envRefreshEnabled: false,
+    targetFps: 30,
+    tenantAnimNearDist: 8,
+    tenantAnimMidDist: 15,
   },
   standar: {
     id: 'standar',
@@ -53,11 +62,14 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, GraphicsPresetC
     shadowMapSize: 1024,
     maxStreetWalkers: 5,
     maxTrafficVehicles: 4,
-    weatherParticleScale: 0.78,
+    weatherParticleScale: 0.6,
     roomCullDistSq: 196,
     cameraFar: 185,
     postProcessDesktop: false,
     envRefreshEnabled: true,
+    targetFps: 45,
+    tenantAnimNearDist: 11,
+    tenantAnimMidDist: 20,
   },
   tinggi: {
     id: 'tinggi',
@@ -73,6 +85,9 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, GraphicsPresetC
     cameraFar: 220,
     postProcessDesktop: true,
     envRefreshEnabled: true,
+    targetFps: 60,
+    tenantAnimNearDist: 14,
+    tenantAnimMidDist: 26,
   },
 };
 

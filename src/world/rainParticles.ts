@@ -7,10 +7,17 @@ export class RainParticles {
   private velocities: Float32Array | null = null;
   private maxVerts = 0;
   private densityScale = 1;
+  private enabled = true;
 
   /** Atur skala kepadatan partikel hujan (0.25..1) sesuai preset grafis tanpa realokasi buffer. */
   setDensityScale(scale: number): void {
     this.densityScale = Math.max(0.25, Math.min(1, scale));
+  }
+
+  /** Matikan total partikel hujan (opsi "Efek cuaca" di Pengaturan) tanpa menghapus buffer. */
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    if (!enabled) this.geo?.setDrawRange(0, 0);
   }
 
   build(scene: THREE.Scene, count: number): void {
@@ -47,6 +54,10 @@ export class RainParticles {
   /** Animate falling streaks; heavy rain draws every streak, normal rain draws 62%, scaled by graphics preset. */
   update(dt: number, heavyRain: boolean): void {
     if (!this.geo || !this.velocities) return;
+    if (!this.enabled) {
+      this.geo.setDrawRange(0, 0);
+      return;
+    }
     const baseRatio = heavyRain ? 1 : 0.62;
     const activeVerts = Math.max(2, Math.floor((this.maxVerts * baseRatio * this.densityScale) / 2) * 2);
     this.geo.setDrawRange(0, activeVerts);

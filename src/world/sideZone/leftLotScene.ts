@@ -123,6 +123,8 @@ export class LeftLotZone {
   private pollenPosAttr!: THREE.BufferAttribute;
   private pollenMat!: THREE.PointsMaterial;
   private activeWeather: LeftLotWeather = 'sunny';
+  /** Opsi "Efek cuaca" (OPT-40): false = hujan/salju zona ini tidak digambar. */
+  private weatherFxEnabled = true;
   private lastLightingBucket = -1;
   private snowPhase = 0;
   private rainWetness = 0;
@@ -880,6 +882,17 @@ export class LeftLotZone {
     applyGraphicsPresetToScene(this.scene, preset, envMap);
   }
 
+  /** Opsi "Efek cuaca" OFF: sembunyikan hujan & salju zona ini (mekanik tetap jalan). */
+  public setWeatherFxEnabled(enabled: boolean): void {
+    this.weatherFxEnabled = enabled;
+    if (!enabled) {
+      this.rainPoints.visible = false;
+      this.snowPoints.visible = false;
+    } else {
+      this.activeWeather = 'sunny';
+    }
+  }
+
   /** Sinkronkan visual 4 bedeng kebun dengan state game (nol alokasi). */
   public syncGarden(garden?: LeftLotGardenState): void {
     this.gardenPlots.syncState(garden);
@@ -926,8 +939,8 @@ export class LeftLotZone {
 
     if (w !== this.activeWeather) {
       this.activeWeather = w;
-      this.rainPoints.visible = isRain;
-      this.snowPoints.visible = isSnow;
+      this.rainPoints.visible = isRain && this.weatherFxEnabled;
+      this.snowPoints.visible = isSnow && this.weatherFxEnabled;
       this.fishingPond.syncWeather(w);
       this.expansionPlots.syncWeather(w);
       if (isSnow) {

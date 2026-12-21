@@ -1021,6 +1021,17 @@ export class KosWorld {
 
   private graphicsPreset: GraphicsPresetId = 'standar';
   private roomCullDistSq = 196;
+  /** Efek cuaca visual (hujan/salju/kilat) boleh digambar? (OPT-40) */
+  private weatherFxEnabled = true;
+
+  /**
+   * Matikan/nyalakan efek cuaca visual (OPT-40). Mekanik tetap sama — hanya hujan,
+   * salju, & kilat yang disembunyikan supaya GPU hemat di perangkat lemah.
+   */
+  public setWeatherFxEnabled(enabled: boolean) {
+    this.weatherFxEnabled = enabled;
+    this.rain.setEnabled(enabled);
+  }
 
   /** Terapkan salah satu dari 3 preset grafis (hemat / standar / tinggi) tanpa menurunkan pixelRatio. */
   public setGraphicsPreset(preset: GraphicsPresetId) {
@@ -4093,6 +4104,8 @@ export class KosWorld {
 
   /** Kilatan petir singkat di langit + picu suara guntur; berhenti saat hujan reda. */
   private updateLightning(dt: number, hour: number, raining: boolean) {
+    // Opsi "Efek cuaca" OFF: jangan gambar kilat sama sekali (mekanik tidak berubah).
+    if (!this.weatherFxEnabled) return;
     const storm = this.lightningStorm;
     storm.update(dt, raining, hour);
     this.weatherSky.applyLightning(

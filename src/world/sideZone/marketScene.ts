@@ -84,6 +84,8 @@ export class MarketZone {
   private snowPoints!: THREE.Points;
   private snowPosArr!: Float32Array;
   private activeWeather: LeftLotWeather = 'sunny';
+  /** Opsi "Efek cuaca" (OPT-40): false = hujan/salju tidak digambar. */
+  private weatherFxEnabled = true;
   private lastSyncedHour = -999;
   private lastSyncedWeather: LeftLotWeather | null = null;
 
@@ -1543,8 +1545,21 @@ export class MarketZone {
     for (let i = 0; i < this.treeLeafMats.length; i++) {
       this.treeLeafMats[i].color.setHex(isSnow ? LEAF_SNOW_COLORS[i] : LEAF_NORMAL_COLORS[i]);
     }
-    this.rainPoints.visible = isRain;
-    this.snowPoints.visible = isSnow;
+    this.rainPoints.visible = isRain && this.weatherFxEnabled;
+    this.snowPoints.visible = isSnow && this.weatherFxEnabled;
+  }
+
+  /** Opsi "Efek cuaca" OFF: sembunyikan hujan & salju pasar (mekanik tetap jalan). */
+  public setWeatherFxEnabled(enabled: boolean): void {
+    this.weatherFxEnabled = enabled;
+    if (!enabled) {
+      this.rainPoints.visible = false;
+      this.snowPoints.visible = false;
+      this.puddleGroup.visible = false;
+      this.roofSnowCaps.visible = false;
+    } else {
+      this.activeWeather = 'sunny';
+    }
   }
 
   public update(dt: number): void {

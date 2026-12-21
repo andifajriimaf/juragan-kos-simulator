@@ -103,6 +103,18 @@ import {
 } from './game/economy/buDewiErrand';
 import { createRandomComplaintForRoom } from './game/tenant/complaints';
 import { applySatisfactionChange } from './game/tenant/tenantRules';
+import {
+  FPS_CAP_ORDER,
+  fpsCapLabel,
+  getBatterySaver,
+  getFpsCap,
+  minFrameMsForFps,
+  nextFpsCap,
+  resolveFpsTarget,
+  setBatterySaver,
+  setFpsCap,
+  type FpsCap,
+} from './game/core/perfPrefs';
 import { recordDailyReportSnapshot } from './game/core/weeklyReport';
 import { describeJuraganLevel } from './game/core/progression';
 import { computeEffectiveRoomRent, getHighestAvailableRoomClass, getRoomBlock } from './game/economy/roomRent';
@@ -348,6 +360,8 @@ import {
 } from './ui/modals/sideBusinessModal';
 
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
+/** Preferensi efek cuaca visual (OPT-40). */
+const WEATHER_FX_KEY = 'juragan_kos_weather_fx_v1';
 const APP_VERSION = '0.2.0';
 
 function getJuraganLevel(state: GameState): { level: number; title: string; nextHint: string } {
@@ -412,6 +426,12 @@ class JuraganKosGame {
   private readonly _rayTargets: THREE.Object3D[] = [];
   private graphicsLite = false;
   private graphicsPreset: GraphicsPresetId = 'standar';
+  /** Batas FPS pilihan pemain (OPT-61). `auto` mengikuti preset grafis. */
+  private fpsCap: FpsCap = 'auto';
+  /** Mode hemat baterai (OPT-62): memaksa 30 FPS & preset Hemat. */
+  private batterySaver = false;
+  /** Efek cuaca visual (OPT-40): mematikan hujan/salju/kilat tanpa mengubah mekanik. */
+  private weatherFxEnabled = true;
   private timeSpeed: 1 | 2 | 3 = 1;
   private started = false;
   private retentionWelcomePending = false;
@@ -761,6 +781,14 @@ class JuraganKosGame {
     }
     const defaultPreset = defaultGraphicsPresetForDevice(this.isAndroidDevice, this.isMobileDevice);
     this.graphicsPreset = parseGraphicsPreset(savedGfx, defaultPreset);
+    this.fpsCap = getFpsCap(localStorage);
+    this.batterySaver = getBatterySaver(localStorage);
+    try {
+      this.weatherFxEnabled = localStorage.getItem(WEATHER_FX_KEY) !== '0';
+    } catch {
+      this.weatherFxEnabled = true;
+    }
+    if (this.batterySaver) this.graphicsPreset = 'hemat';
     this.graphicsLite = this.graphicsPreset === 'hemat';
     this.proceduralEnv.setMaxCachedPhases(this.graphicsLite ? 2 : this.isMobileDevice ? 3 : 6);
     this.applyGraphicsPreset(this.graphicsPreset, false);
@@ -3245,6 +3273,43 @@ class JuraganKosGame {
       },
       graphicsLite: () => this.graphicsLite,
       graphicsPreset: () => this.graphicsPreset,
+      fpsCap: () => this.fpsCap,
+      fpsCapLabel: () => fpsCapLabel(this.fpsCap),
+      cycleFpsCap: () => {
+        this.fpsCap = nextFpsCap(this.fpsCap);
+        setFpsCap(localStorage, this.fpsCap);
+        this.toast(`Batas FPS: ${fpsCapLabel(this.fpsCap)}${this.batterySaver ? ' (hemat baterai aktif → 30 FPS)' : ''}`);
+      },
+      batterySaver: () => this.batterySaver,
+      toggleBatterySaver: () => {
+        this.batterySaver = !this.batterySaver;
+        setBatterySaver(localStorage, this.batterySaver);
+        if (this.batterySaver) {
+          this.applyGraphicsPreset('hemat', false);
+        }
+        this.toast(
+          this.batterySaver
+            ? 'Mode Hemat Baterai aktif: grafis Hemat & batas 30 FPS — HP lebih dingin.'
+            : 'Mode Hemat Baterai nonaktif: kualitas grafis kembali ke preset pilihanmu.'
+        );
+      },
+      weatherFxEnabled: () => this.weatherFxEnabled,
+      toggleWeatherFx: () => {
+        this.weatherFxEnabled = !this.weatherFxEnabled;
+        try {
+          localStorage.setItem(WEATHER_FX_KEY, this.weatherFxEnabled ? '1' : '0');
+        } catch {
+          // abaikan storage diblokir
+        }
+        this.world.setWeatherFxEnabled(this.weatherFxEnabled);
+        this.leftLotZone?.setWeatherFxEnabled(this.weatherFxEnabled);
+        this.marketZone?.setWeatherFxEnabled(this.weatherFxEnabled);
+        this.toast(
+          this.weatherFxEnabled
+            ? 'Efek cuaca visual: ON (hujan/salju & kilat tampil).'
+            : 'Efek cuaca visual: OFF — hujan & salju disembunyikan, mekanik tetap jalan.'
+        );
+      },
       applyGraphicsPreset: (preset, showToast) => this.applyGraphicsPreset(preset, showToast),
       replaceState: (next) => {
         this.world.cancelConstructionAnimation();
@@ -5610,14 +5675,17 @@ class JuraganKosGame {
       // - Dialogue open: ~25 FPS (38ms)
       // - Standing idle >1.5s: locked 20 FPS (45ms, never drops to 15 FPS)
       // - Walking / camera drag: locked 30 FPS (30ms = every 2nd 60Hz vsync, silky smooth & cool!)
+      // Pemain bisa membatasi FPS sendiri (OPT-61); mode hemat baterai selalu memaksa 30.
       const isStandingIdle = !this.controls.isInputActive() && now - this.lastPlayerInputAt > 1500;
+      const fpsTarget = resolveFpsTarget(this.fpsCap, this.graphicsPreset, this.batterySaver);
+      const activeFrameMs = minFrameMsForFps(fpsTarget);
       const minFrameMs = !this.started
-        ? 75
+        ? Math.max(75, activeFrameMs)
         : this.dialogue.visible
-          ? 38
+          ? Math.max(38, activeFrameMs)
           : isStandingIdle
-            ? 45
-            : 30;
+            ? Math.max(45, activeFrameMs)
+            : activeFrameMs;
       if (now - this.lastRenderTime < minFrameMs) return;
       this.lastRenderTime = now;
     }

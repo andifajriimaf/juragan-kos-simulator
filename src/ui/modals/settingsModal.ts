@@ -33,6 +33,7 @@ import {
 import { getTextSpeedId } from '../settings/textSpeed.ts';
 import { getDifficulty } from '../../game/core/difficulty.ts';
 import { GRAPHICS_PRESET_ORDER, nextGraphicsPreset, type GraphicsPresetId } from '../../game/core/graphicsPreset.ts';
+import type { FpsCap } from '../../game/core/perfPrefs.ts';
 import { DAYS_PER_SEASON, getSeasonForDay } from '../../game/core/seasons.ts';
 import { createInitialState, loadState, SAVE_KEY } from '../../game/save/saveState.ts';
 import { isValidSaveState } from '../../game/save/saveCode.ts';
@@ -63,6 +64,16 @@ export interface SettingsModalHost {
   toggleCameraMode(): void;
   graphicsLite(): boolean;
   graphicsPreset(): GraphicsPresetId;
+  /** Batas FPS pilihan pemain (OPT-61). */
+  fpsCap(): FpsCap;
+  fpsCapLabel(): string;
+  cycleFpsCap(): void;
+  /** Mode hemat baterai (OPT-62). */
+  batterySaver(): boolean;
+  toggleBatterySaver(): void;
+  /** Efek cuaca visual (OPT-40). */
+  weatherFxEnabled(): boolean;
+  toggleWeatherFx(): void;
   applyGraphicsPreset(preset: GraphicsPresetId, showToast?: boolean): void;
   /** Pasang save yang sudah dimuat / diimpor sebagai state aktif. */
   replaceState(next: GameState): void;
@@ -121,6 +132,9 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       showDevWeatherControls: __GIT_BRANCH__ === 'dev',
       isNightTime: st.timeOfDay >= 18 || st.timeOfDay < 5.5,
       allRoomLampsOn: st.rooms.every((r) => Boolean(r.lampOn) && !r.lampBroken),
+      fpsCapLabel: host.fpsCapLabel(),
+      batterySaver: host.batterySaver(),
+      weatherFxEnabled: host.weatherFxEnabled(),
       showTestMode: __GIT_BRANCH__ === 'dev',
     })
   );
@@ -470,6 +484,21 @@ function bindSettingsMiscActions(host: SettingsModalHost): void {
       host.openSettingsModal('kos');
     });
   }
+  document.getElementById('btn-fps-cap')?.addEventListener('click', () => {
+    sfx.playClick();
+    host.cycleFpsCap();
+    host.openSettingsModal('kos');
+  });
+  document.getElementById('btn-battery-saver')?.addEventListener('click', () => {
+    sfx.playClick();
+    host.toggleBatterySaver();
+    host.openSettingsModal('kos');
+  });
+  document.getElementById('btn-weather-fx')?.addEventListener('click', () => {
+    sfx.playClick();
+    host.toggleWeatherFx();
+    host.openSettingsModal('kos');
+  });
   document.getElementById('btn-prestige-branch')?.addEventListener('click', () => {
     const before = host.currentState();
     if (!before.upgrades.lahan_baru || before.rating < 4.8) {

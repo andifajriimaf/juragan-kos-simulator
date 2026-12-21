@@ -61,6 +61,12 @@ export interface SettingsContentInput {
   isNightTime?: boolean;
   /** Semua lampu kamar sedang dipaksa nyala? (alat uji stress, dev). */
   allRoomLampsOn?: boolean;
+  /** Label batas FPS aktif (OPT-61). */
+  fpsCapLabel?: string;
+  /** Mode hemat baterai aktif? (OPT-62) */
+  batterySaver?: boolean;
+  /** Efek cuaca visual aktif? (OPT-40) */
+  weatherFxEnabled?: boolean;
   /** Tab Mode Tes hanya tampil di build dev. */
   showTestMode?: boolean;
 }
@@ -207,6 +213,19 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
                   return `<button id="btn-gfx-preset-${pid}" class="${active ? 'btn-primary' : 'btn-secondary'}">${GRAPHICS_PRESETS[pid].label}</button>`;
                 }).join('')}
               </div>
+            </div>
+            <div class="setting-inline-row" style="margin-top:8px;">
+              <span class="setting-inline-lbl">Batas FPS</span>
+              <button id="btn-fps-cap" class="btn-secondary">${input.fpsCapLabel ?? 'Otomatis'}</button>
+              <button id="btn-battery-saver" class="${input.batterySaver ? 'btn-primary' : 'btn-secondary'}">
+                Hemat Baterai: ${input.batterySaver ? 'Aktif' : 'Mati'}
+              </button>
+            </div>
+            <div class="setting-inline-row" style="margin-top:8px;">
+              <span class="setting-inline-lbl">Efek Cuaca</span>
+              <button id="btn-weather-fx" class="${input.weatherFxEnabled ? 'btn-primary' : 'btn-secondary'}">
+                ${input.weatherFxEnabled ? 'Tampil' : 'Disembunyikan'}
+              </button>
             </div>
           </div>
         </div>
