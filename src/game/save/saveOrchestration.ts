@@ -44,7 +44,7 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
 
   const flushSaveNow = (): void => {
     if (debounceTimer !== null) {
-      window.clearTimeout(debounceTimer);
+      clearTimeout(debounceTimer);
       debounceTimer = null;
     }
     deferredSince = 0;
@@ -76,8 +76,8 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
     if (host.isPlayerBusy) {
       if (deferredSince === 0) deferredSince = Date.now();
       if (Date.now() - deferredSince < MAX_DEFER_MS) {
-        if (debounceTimer !== null) window.clearTimeout(debounceTimer);
-        debounceTimer = window.setTimeout(() => {
+        if (debounceTimer !== null) clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
           debounceTimer = null;
           flushWhenIdle();
         }, 400);
@@ -89,9 +89,9 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
 
   const save = (): void => {
     if (debounceTimer !== null) {
-      window.clearTimeout(debounceTimer);
+      clearTimeout(debounceTimer);
     }
-    debounceTimer = window.setTimeout(() => {
+    debounceTimer = setTimeout(() => {
       debounceTimer = null;
       flushWhenIdle();
     }, 220);
